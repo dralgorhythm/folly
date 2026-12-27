@@ -127,6 +127,21 @@ inline int ccValue(const LearnedSpot& s, int cc) {
     return s.lo + ((s.hi - s.lo) * cc + kCcTop / 2) / kCcTop;
 }
 
+// Where a controller would stand for the knob to be where it is
+DBOY_COLD inline int ccOf(const LearnedSpot& s, int v) {
+    int best = 0, off = INT32_MAX;
+    for (int cc = 0; cc <= kCcTop; ++cc) {
+        const int d = ccValue(s, cc) - v, far = d < 0 ? -d : d;
+        if (far < off) off = far, best = cc;
+    }
+    return best;
+}
+
+DBOY_COLD inline int spotValue(const LearnedSpot& s) {
+    if (s.wide == 2) { int16_t v; memcpy(&v, s.at, 2); return v; }   // count-ok: bytes
+    return *(const uint8_t*)s.at;
+}
+
 // One controller and its knob. `want`: the last value it sent that the knob has not had yet (-1: none), so a sweep costs one turn a pass.
 struct Learned {
     uint8_t cc = 0, channel = 0;   // channel 0..15

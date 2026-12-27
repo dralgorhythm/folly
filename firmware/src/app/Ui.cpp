@@ -532,6 +532,10 @@ void Ui::apply(const Bind& bd, int d) {
         const BindDesc& e = bindDesc(bd.bd);
         const BindCtx x = bindCtx(bd);
         const int8_t note = ex_.note;
+        if (sg > 0 && (bd.bd == BD::SendsTo || bd.bd == BD::AsNote)) {   // from where it stands, not from the far end: the channel shown, the drum it is
+            uint8_t& to = bd.bd == BD::SendsTo ? pj_.sounds[x.midiLane].out.ch : pj_.sounds[x.midiLane].out.note;
+            if (!to) to = (uint8_t)(bd.bd == BD::SendsTo ? channelOut(pj_, x.midiLane) : drumOf(pj_.sounds[x.midiLane]) - 1);   // (the click itself goes the last one)
+        }
         bindApply(e, x, d);
         if (ex_.note != note) setStepNotch(pj_, x.g, ps.sel, ps.cursor, ex_.note);   // NOTE, PITCH: the position they turned (app/Spelling.h), spelt into the step
         if (stepExRow(bd.bd)) {
@@ -547,7 +551,7 @@ void Ui::apply(const Bind& bd, int d) {
         if (bd.bd == BD::LanePump && x.arg == pj_.fx.comp[kFxDuckSource]) say(Toast::LaneIsPump, x.arg + 1);   // (HOME's PUMP n, dim: the lane that pumps never pumps itself)
         return;
     }
-    if (onCables()) unkeptAt_ = undo_.undos() + 1;   // (every knob of CABLES is the device's)
+    if (onCables()) wireTurns();   // (every knob of CABLES is the device's)
     if (controller().apply(bd, d)) return;
     switch (bd.id) {
         case B::Root:
@@ -1028,7 +1032,7 @@ void Ui::keyDown(Key k) {
     if (learnKey(k)) return;
     if (k != Key::Clear) deleteAsked_ = -1;
     if (k != Key::Shift) toasts_.pressed();   // (SHIFT may be half of what the error asks for)
-    if (k != Key::Shift && k != (ask_ == Ask::Song ? Key::SongK : ask_ == Ask::Forget ? Key::Clear : Key::Ok)) letAskGo();
+    if (k != Key::Shift && k != (ask_ == Ask::Song ? Key::SongK : ask_ == Ask::Forget || ask_ == Ask::Sockets ? Key::Clear : Key::Ok)) letAskGo();
     const bool alone = stepMode_.house();   // (a step at a time: each its own UNDO)
     if (k != Key::Shift) stepMode_.usedDown();   // (what is held is held for this key: let go, it is not tapped)
     if (k == Key::Clear && !ps.shift && !alone) undo_.begin(clock_.nowMs(), Undo::kRunClear + ((uint32_t)(ps.sel + 1) << 8), kDoubleClearMs);   // (again: the same gesture goes further)
@@ -2257,6 +2261,7 @@ uint32_t Ui::idleGrounds() const {
 void Ui::undoNow(bool again) {
     keysRec_ = 0;
     kitSettles();   // (the locks a kit took go back with it)
+    if (!again && undoDevice()) return;
     undo_.ready();
     const Undo::Tag* top = again ? undo_.next() : undo_.top();
     if (tp_.playing && songOn()) {   // recording: the take is not in the song yet, and goes on
@@ -2267,9 +2272,8 @@ void Ui::undoNow(bool again) {
     if (!top) { say(again ? Toast::NothingToRedo : Toast::NothingToUndo); return; }
     const Undo::Tag t = *top;
     const bool song = t.kind == Undo::Kind::Song;
-    if (!again && unkeptAt_ == undo_.undos() + 1 && (onCables() || onTaught())) {   // the last thing done here was a cable's knob or a controller forgotten: the device's, which UNDO keeps no record of. It says so, and what it would take back instead
+    if (!again && song && (onCables() || onTaught())) {   // the device's pages: what is not theirs is asked about, before a whole song goes
         if (!confirmed(Ask::Song, undo_.undos() * 2, Toast::UndoNotThat, t.name.c_str())) return;
-        unkeptAt_ = 0;
     }
     if (song && songs_.turnsBack(t, again)) return;   // the other song is still beside this one: they change places on the bar line, playing
     if (song && tp_.playing) {   // (as a load does, but nobody asked for a load: the music stops on the second press)
@@ -2405,6 +2409,7 @@ void Ui::pressLayer(int i) {
         else if (!(slotPages_.holders() >> i & 1)) say(Toast::LaneHasNone, slotPages_.desc()->name, i + 1);
         return;
     }
+    if (onWires() && !onTaught() && !ps.shift && !tp_.playing) playLane(i);   // (is that cable in? While the song plays its own notes answer)
     selectLane(i);
 }
 
@@ -3203,14 +3208,16 @@ void Ui::tick() {
     if (const uint32_t run = tp_.playGen; shown != lastShown_ || run != shownRun_) { lastShown_ = shown; shownRun_ = run; shownAt_ = now; dirty(); }   // (a leader can begin again on the step it stopped on)
     if (const bool waits = waitsForClock(); waits != waited_) { waited_ = waits; dirty(); }
     if (ps.mode == Mode::Play || onWires())
-        if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; dirty(); }
+        if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; wiresAt_ = now; dirty(); }
     {
         const uint32_t words[] = {tp_.ticksIn, tp_.pulsesIn, tp_.ticksOut, tp_.pulsesOut}, tempo = (uint32_t)tempoHeard(pj_, tp_, pj_.grounds[tp_.pat].bpm);
         const uint32_t likely[] = {0, 0, tempo * 24, tempo * (uint32_t)tp_.wires.rateOut()};   // count-ok: MIDI's clocks a beat
         for (int i = 0; i < kCables; ++i) if (cables_[i].look(words[i], now, likely[i]) || cables_[i].on) wiresAt_ = now;
         if (tp_.playing) wiresAt_ = now;
     }
-    if (onCables() && now - wiresAt_ < 600) dirty();   // what runs along its wires, and fades when it ends
+    if (onCables() && now - wiresAt_ < 800) dirty();   // what runs along its wires, and fades when it ends
+    if (came_.e.type != midi::Type::None && now - came_.at >= 2000) { came_.e.type = midi::Type::None; if (onCables()) dirty(); }
+    if (movedCc_.cc >= 0 && onTaught() && now - movedCc_.at < 400) dirty();   // (its row lights, and goes out)
     if (heardLately_ && now - heardAt_ >= 2000) { heardLately_ = false; if (onWires()) dirty(); }
     if (const uint8_t n = tp_.notesHeard; n != heardCount_) { heardCount_ = n; heardAt_ = now; heardFresh_ = heardLately_ = true; if (onWires()) dirty(); }
     else if (heardFresh_ && now - heardAt_ >= (uint32_t)(kGlowSteps * kGlowMs)) { heardFresh_ = false; if (onWires()) dirty(); }

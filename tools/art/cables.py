@@ -13,9 +13,9 @@ for y,c in ((0,S0),(40,S1),(70,S2),(94,S3),(110,S4),(130,S5)):
     p.rect(0,y,W,H,c)
 g=((p.xx-60)/52)**2+((p.yy-137)/7)**2; p.dither(g<1.5,EMBER,1); p.m(g<1,EMBER)
 for _ in range(18):
-    x,y=int(r.integers(4,W-4)),int(r.integers(20,29))
+    x,y=int(r.integers(4,W-4)),19+int(r.integers(0,9))%4
     if HX-20<x<HX+HW+20: continue
-    p.rect(x,y,x+1,y+1,MOONLIT); p.dm[y,x]=True
+    p.rect(x,y,x+1,y+1,MOONLIT); p.dm[y,x]=True   # (rows 19 to 22: between the knobs and the words)
 d=(p.xx-212)**2+(p.yy-36)**2; bite=(p.xx-216)**2+(p.yy-32)**2; p.m((d<64)&(bite>46),MOON)
 p.m(p.ridge(136-np.round(3*np.sin(np.arange(W)/23)+2*np.sin(np.arange(W)/7+1))),WOOD)
 for i in range(34): pine(p,i*29%W,139,5+int(r.integers(0,5)),WOOD)

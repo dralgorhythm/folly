@@ -69,10 +69,10 @@
     X(ReadOnly, "@ IS ONLY SHOWN")                           \
     /* the transport, patterns and lanes */                 \
     X(WaitingSync, "WAITING FOR SYNC")                      \
-    X(StartIgnored, "START IGNORED: CLOCK IN")         \
+    X(StartIgnored, "NO START: SEE CABLES")           \
     X(FollyLeads, "FOLLY LEADS: STOP FIRST")               \
     X(OutIsIn, "OUT GOES INTO IN")                         \
-    X(SongChangeOff, "SONG CHANGE IS OFF")                  \
+    X(SongChangeOff, "SONG CHANGE: SEE CABLES")              \
     X(StayingOn, "STAYING ON GROUND #")                      \
     X(ShowOn, "DEMO: ANY KEY ENDS")                  \
     X(ShowOver, "@ IS BACK")                               \
@@ -109,6 +109,10 @@
     X(ControllerForgot, "CC # FORGOTTEN")                   \
     X(ControllerNone, "@ HAS NO CONTROLLER")                \
     X(NothingTaught, "NO CONTROLLER TAUGHT")               \
+    X(ControllerLeaves, "CC # NOW @")                      \
+    X(NotInThisSong, "NOT IN THIS SONG")                    \
+    X(SocketsAgain, GLYPH_RING " AGAIN RESETS SOCKETS") \
+    X(SocketsNew, "SOCKETS AS NEW")                       \
     X(ControllersFull, "CONTROLLER LIST FULL")              \
     X(NotLearnable, "NO CONTROLLER FOR @")                  \
     X(ThrowLatched, "LANE # THROW STAYS")                 \

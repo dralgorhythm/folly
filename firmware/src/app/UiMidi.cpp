@@ -17,6 +17,10 @@ static uint32_t midiRun(midi::Ctl what, int index) { return Undo::kRunMidi + ((u
 
 void Ui::midiIn(const midi::Event& e) {
     if (show_.on) return;   // (nobody is playing: a wire does not end the show, and changes nothing in it)
+    if (e.type == midi::Type::ControlChange || e.type == midi::Type::ProgramChange || e.type == midi::Type::NoteOn) {
+        came_ = {e, clock_.nowMs()};
+        if (onCables()) dirty();
+    }
     if (e.type == midi::Type::ControlChange && !exportSess_.running()) {
         constexpr uint32_t kHalfMs = 20;   // the two halves of one fader come together
         const bool near = movedCc_.channel == e.channel && clock_.nowMs() - movedCc_.at < kHalfMs;
@@ -218,8 +222,49 @@ void Ui::forgetTaught(int i) {
     if (confirmed(Ask::Forget, l.channel * (kCcTop + 1) + l.cc, Toast::ForgetAgain, cc.c_str())) forget(i);   // (of this one: a row that moved meanwhile is asked about by itself)
 }
 
+// CABLES: a turn, or a run of them within a second, is one thing UNDO takes back
+void Ui::wireTurns() {
+    const uint32_t now = clock_.nowMs();
+    if (!wireTurned_ || now - wireAt_ >= 1000) wiresWere_ = tp_.wires;
+    wireTurned_ = true;
+    wireAt_ = now;
+    unkeptAt_ = undo_.undos() + 1;
+}
+
+void Ui::clearCables() {
+    Wires fresh;
+    if (tp_.wires == fresh) { say(Toast::SocketsNew); return; }
+    if (!confirmed(Ask::Sockets, 0, Toast::SocketsAgain)) return;
+    wireTurned_ = false;
+    wireTurns();
+    tp_.wires = fresh;
+    turnAt_ = clock_.nowMs();   // (writeCables waits for the hand)
+    say(Toast::SocketsNew);
+}
+
+bool Ui::undoDevice() {
+    if (unkeptAt_ != undo_.undos() + 1) return false;   // (the song has changed since)
+    if (onCables() && wireTurned_) {
+        Str<40> what;
+        for (int i = 0; i < kWireCount; ++i) if (tp_.wires.get((Wire)i) != wiresWere_.get((Wire)i)) { if (what.n) { what.clear(); what.add("THE SOCKETS"); break; } what.add(kWires[i].name); }
+        tp_.wires = wiresWere_;
+        wireTurned_ = false;
+        say(Toast::Undone, what.c_str());
+    } else if (onTaught() && gone_.knob.kind) {
+        learned_.learn(gone_.cc, gone_.channel, gone_.knob);
+        learnedDue_ = true;
+        Str<40> cc;
+        say(Toast::Undone, cc.add("CC ").num(gone_.cc).c_str());
+        gone_ = Learned{};
+    } else return false;
+    unkeptAt_ = 0;
+    dirty();
+    return true;
+}
+
 void Ui::forget(int i) {
     say(Toast::ControllerForgot, learned_.at(i).cc);
+    gone_ = learned_.at(i);
     learned_.forget(i);
     learnedDue_ = true;
     unkeptAt_ = undo_.undos() + 1;
@@ -228,11 +273,13 @@ void Ui::forget(int i) {
 void Ui::learnFrom(int cc, int channel, int value) {
     const KnobRef r = learnKnob_;
     learnKnob_ = KnobRef{};
+    const int had = learned_.find(cc, channel);
+    const bool leaves = had >= 0 && !(learned_.at(had).knob == r);
     if (!learned_.learn(cc, channel, r)) { say(Toast::ControllersFull); return; }
     learned_.at(learned_.count() - 1).last = (int8_t)value;
     learnedDue_ = true;
     toasts_.pressed();
-    say(Toast::ControllerHas, learnName_.c_str(), cc);
+    say(leaves ? Toast::ControllerLeaves : Toast::ControllerHas, learnName_.c_str(), cc);
 }
 
 void Ui::midiControl(const midi::Control& c) {

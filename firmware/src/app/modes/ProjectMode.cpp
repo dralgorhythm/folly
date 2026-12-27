@@ -3,12 +3,15 @@
 #include "app/Row.h"
 
 #include "app/Fmt.h"
+#include "app/KnobWords.h"
+#include "app/Learned.h"
 #include "app/MidiMap.h"
 #include "app/Panel.h"
 #include "app/Cards.h"
 #include "app/Starters.h"
 #include "app/Toasts.h"
 #include "app/modes/SaveMode.h"
+#include "app/modes/SoundMode.h"
 #include "audio/Sounds.h"
 
 namespace app {
@@ -24,6 +27,13 @@ void ProjectMode::taughtMoved(int i) {
 }
 int ProjectMode::starter() const { return p_.slot_ >= kNewRow && p_.slot_ < 0 ? p_.slot_ - kNewRow : -1; }
 
+int ProjectMode::ground() const { const int g = p_.transport().pat; return g < kGrounds ? g : 0; }
+bool ProjectMode::spot(LearnedSpot& s) const {
+    const int i = taughtRow();
+    return i >= 0 && knobSpot(p_.project(), ground(), p_.controllers().at(i).knob, s);
+}
+TempEdit ProjectMode::at(const LearnedSpot& s) const { return {(uint32_t)((uint8_t*)s.at - (uint8_t*)&p_.project()), 0, (uint8_t)s.wide, 0}; }
+
 void ProjectMode::bindings(Bind b[8]) const {
     if (info()) {
         if (p_.onCables()) {
@@ -34,10 +44,10 @@ void ProjectMode::bindings(Bind b[8]) const {
             if (p_.lights().brightness()) { setBind(b, 2, ScreenLight); setBind(b, 3, KeyLights); }
             return;
         }
-        if (p_.onTaught()) { setBind(b, 4, TaughtAt); return; }   // (where a list has its row)
-        setBind(b, 0, BD::MidiCh); setBind(b, 1, BD::MidiNote); setBind(b, 2, BD::SendsTo); setBind(b, 3, BD::AsNote);
-        setBind(b, 4, BD::PartVoices, p_.ps.sel); setBind(b, 5, BD::PartPrio, p_.ps.sel);   // the lane's sound's setup, off MIX since design 5 (C4)
-        setBind(b, 6, BD::Plays); setBind(b, 7, BD::Patch);
+        if (p_.onTaught()) { setBind(b, 4, TaughtAt); if (p_.taughtCount()) setBind(b, 5, TaughtKnob); return; }   // (where a list has its row, and the row's own knob beside it)
+        setBind(b, 0, BD::SendsTo); setBind(b, 1, BD::Plays); setBind(b, 2, BD::AsNote); setBind(b, 3, BD::Patch);   // out, over in
+        setBind(b, 4, BD::MidiCh); setBind(b, 5, BD::MidiNote);
+        setBind(b, 6, BD::PartVoices, p_.ps.sel); setBind(b, 7, BD::PartPrio, p_.ps.sel);   // the lane's sound's setup, off MIX since design 5 (C4)
         return;
     }
     if (!exportRow()) { setBind(b, 0, NameAt); setBind(b, 1, NameChar); }
@@ -85,6 +95,18 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
             if (c.dis) { c.value.ch('-'); c.why = Toast::NothingTaught; }
             else c.value.num(taughtRow() + 1).ch('/').num(p_.taughtCount());
             return true;
+        case TaughtKnob: {
+            const KnobRef& r = p_.controllers().at(taughtRow()).knob;
+            LearnedSpot s;
+            c.label.add(knobWords(pj, ground(), r).knob.c_str());
+            if (!spot(s)) { c.value.ch('-'); c.dis = true; c.why = Toast::NotInThisSong; return true; }
+            const int v = tempGet(pj, at(s));
+            if (s.def) formatDisplay(c.value, *s.def, v);
+            else if (r.kind == KnobRef::Value && r.unit == core::unit::Sampler) formatParam(c.value, kLanePageIds[r.index / kParamsPerPage], r.index % kParamsPerPage, v, nullptr);
+            else c.value.num(v);
+            if (!ofAll(r) && r.at < kLanes && r.kind != KnobRef::World && r.kind != KnobRef::Master) c.col = kPartHex[r.at];
+            return true;
+        }
         case CardSlot: {
             SlotInfo si;
             if (p_.slot_ >= kCardSlots) { c.label.add("ROW"); c.value.add("EXPORT"); return true; }
@@ -149,6 +171,16 @@ bool ProjectMode::apply(const Bind& bd, int d) {
             return true;
         }
         case TaughtAt: if (p_.taughtCount()) setTaughtRow(clampi(taughtRow() + sg, 0, p_.taughtCount() - 1)); return true;
+        case TaughtKnob: {   // as its controller goes, a click at a time
+            LearnedSpot s;
+            if (!spot(s)) return true;
+            const int was = tempGet(p_.project(), at(s));
+            int cc = ccOf(s, was) + (s.down ? -d : d), to = was;
+            for (; to == was && cc >= 0 && cc <= kCcTop; cc += s.down ? -sg : sg) to = ccValue(s, cc);
+            if (to == was) to = ccValue(s, clampi(cc, 0, kCcTop));
+            tempPut(p_.project(), at(s), to);
+            return true;
+        }
         case CardSlot:
             if (p_.ps.knobKey) {   // from part to part of the shelf: DEMO, the new songs (the empty one leads them), yours, EXPORT
                 static constexpr int kShelfStops[] = {kDemoRow, kEmptyRow, 0, kCardSlots};
@@ -190,6 +222,7 @@ bool ProjectMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
         case PackAt: if (starter() < 0) return false; value = packOf(starter()).pack; lo = 0; hi = kStarterPackCount - 1; return true;
         case ExportKindB: value = p_.exportSession().kind(); lo = 0; hi = kExportKinds - 1; return true;
         case TaughtAt: if (!p_.taughtCount()) return false; value = taughtRow(); lo = 0; hi = p_.taughtCount() - 1; return true;
+        case TaughtKnob: { LearnedSpot s; if (!spot(s)) return false; value = ccOf(s, tempGet(p_.project(), at(s))); lo = 0; hi = kCcTop; return true; }
         case CardSlot: value = p_.slot_; lo = kDemoRow; hi = kCardSlots; return true;
         case ScreenLight: case KeyLights: {
             const Brightness* l = p_.lights().brightness();
@@ -233,6 +266,7 @@ bool ProjectMode::key(Key k) {
         case Key::Clear:
             if (p_.ps.shift) return false;   // (SHIFT + CLEAR says where UNDO is: the same everywhere)
             if (p_.onTaught() && p_.taughtCount()) { p_.forgetTaught(taughtRow()); p_.dirty(); return true; }
+            if (p_.onCables()) { p_.clearCables(); p_.dirty(); return true; }
             if (info() || exportRow()) p_.say(Toast::NothingToClear); else p_.deleteSlot();
             return true;
         default: return false;

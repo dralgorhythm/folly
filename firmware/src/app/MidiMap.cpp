@@ -1,6 +1,7 @@
 #include "app/MidiMap.h"
 
 #include "app/Roles.h"
+#include "app/Transport.h"
 
 namespace app {
 
@@ -62,6 +63,28 @@ int noteOut(const Project& pj, int lane, int pitch, bool sampler) {
     else if (!m.out.ch && m.midiCh && lanesOnChannel(pj, m.midiCh) > 1) n = m.midiNote;   // a shared channel: the lane is its trigger note
     else n = sampler ? m.midiNote + pitch : pitch;
     return n < 0 ? 0 : n > 127 ? 127 : n;
+}
+
+DBOY_COLD bool laneSends(const Project& pj, const Transport& tp, int lane) {
+    return (tp.wires.sends() & wires::kNotes) && channelOut(pj, lane) && pj.sounds[lane].out.plays != PLAYS_HERE && laneHeard(tp.solo, lane, laneMuted(pj, tp, lane));
+}
+DBOY_COLD uint8_t drumOf(const Sound& s) {
+    int note = s.midiNote;
+    switch ((Role)s.role) {   // count-ok: General MIDI's drums
+        case Role::Kick: note = 36; break;
+        case Role::Snare: note = 38; break;
+        case Role::Hat: note = 42; break;
+        case Role::Ride: note = 51; break;
+        case Role::Perc: note = 39; break;
+        case Role::Tom: note = 45; break;
+        default: break;
+    }
+    return (uint8_t)(note + 1);
+}
+DBOY_COLD const char* drumName(int note) {
+    static const char* const kDrums[] = {"KICK", "RIM", "SNARE", "CLAP", "SNARE", "TOM", "HAT", "TOM", "HAT", "TOM", "OPEN HAT", "TOM", "TOM", "CRASH", "TOM", "RIDE"};
+    constexpr int kFirst = 36;   // count-ok: General MIDI's bass drum
+    return note >= kFirst && note < kFirst + (int)(sizeof(kDrums) / sizeof(kDrums[0])) ? kDrums[note - kFirst] : nullptr;
 }
 
 }  // namespace app

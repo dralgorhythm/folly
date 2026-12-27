@@ -1240,6 +1240,60 @@ static void unpluggedRun() {
 }
 
 // Found by an attack on the three MIDI pages (27 December): what a player meets with a cable, a slip of a knob or a key held at the wrong moment.
+// The three pages after their second round: what a first click does, what UNDO and CLEAR reach, the row's own knob
+static void iterated() {
+    std::unique_ptr<Project> a(new Project);
+    makeSong(*a, "ITERATED", 0, 120, 0);
+    a->sounds[0].midiCh = 1;
+    a->sounds[0].role = (uint8_t)Role::Kick;
+    Rig r(*a);
+    const auto open = [&](int faces) {
+        r.ui->keyDown(Key::Shift); r.key(Key::Info); r.ui->keyUp(Key::Shift);
+        for (int i = 0; i < faces; ++i) r.key(Key::Right);
+    };
+    open(1);
+    r.ui->turn(0, 1); r.blocks(2);
+    ok(r.pj->sounds[0].out.ch == 2, "SENDS TO goes on from the channel it shows: " + std::to_string(r.pj->sounds[0].out.ch));
+    r.ui->turn(0, -2); r.blocks(2);
+    ok(r.pj->sounds[0].out.ch == 0, "and back to SAME");
+    r.ui->turn(2, 1); r.blocks(2);
+    ok(r.pj->sounds[0].out.note == 37, "AS NOTE begins at the kick's note: " + std::to_string(r.pj->sounds[0].out.note - 1));
+    r.key(Key::Left);
+    const Wires fresh;
+    const int undos = r.ui->undoing().undos();
+    r.tp->wires.reset();
+    r.ui->turn(0, 1); r.blocks(2);
+    ok(r.tp->wires.get(Wire::ClockIn) == 1, "(the knob is CLOCK IN)");
+    r.key(Key::SongK);
+    ok(r.tp->wires == fresh && r.ui->undoing().undos() == undos, "UNDO on CABLES takes the turn back, and leaves the song alone");
+    r.tp->wires.set(Wire::Thru, 1); r.tp->wires.set(Wire::RateOut, 4);
+    r.key(Key::Clear); r.seconds(0.6);
+    ok(r.tp->wires.get(Wire::Thru) == 1, "CLEAR asks first");
+    r.key(Key::Clear); r.blocks(2);
+    ok(r.tp->wires == fresh, "and pressed again has every socket as new");
+    r.key(Key::SongK);
+    ok(r.tp->wires.get(Wire::Thru) == 1 && r.tp->wires.get(Wire::RateOut) == 4, "UNDO brings them back");
+    // stopped, a lane key on CABLES plays: is that cable in?
+    r.f.notes.clear();
+    r.ui->layerDown(0); r.blocks(4); r.ui->layerUp(0); r.blocks(4);
+    ok(!r.f.notes.empty(), "a lane key there sends its note");
+    // TAUGHT: the row's own knob
+    r.key(Key::Right); r.key(Key::Right);
+    KnobRef k;
+    k.kind = KnobRef::Master;
+    const_cast<LearnedList&>(r.ui->controllers()).learn(74, 0, k);
+    r.pj->master = 40;
+    r.ui->turn(5, 3); r.blocks(2);
+    const int up = r.pj->master;
+    ok(up > 40, "the knob beside ROW is the row's: " + std::to_string(up));
+    r.ui->turn(5, -3); r.blocks(2);
+    ok(r.pj->master < up, "both ways");
+    r.key(Key::Clear); r.seconds(0.6); r.key(Key::Clear); r.blocks(2);
+    ok(r.ui->controllers().count() == 0, "CLEAR twice forgets the row");
+    r.key(Key::SongK);
+    ok(r.ui->controllers().count() == 1 && r.ui->controllers().at(0).cc == 74, "and UNDO has it back");
+}
+
 static void attacked() {
     std::unique_ptr<Project> a(new Project);
     makeSong(*a, "ATTACKED", 0, 120, 0);
@@ -1313,7 +1367,7 @@ static void attacked() {
         r.ui->keyDown(Key::Shift); r.key(Key::Info); r.ui->keyUp(Key::Shift); r.key(Key::Right);
         r.seconds(0.5);
         r.f.patches.clear();
-        for (int i = 0; i < 12; ++i) { r.ui->turn(2, 1); r.blocks(20); }
+        for (int i = 0; i < 12 && r.pj->sounds[0].out.ch != 12; ++i) { r.ui->turn(0, 1); r.blocks(20); }   // (from the channel it shows)
         ok(r.pj->sounds[0].out.ch == 12, "(the knob is SENDS TO)");
         ok(r.f.patches.empty(), "a channel the knob passes hears no program change: " + std::to_string(r.f.patches.size()));
         r.seconds(0.5);
@@ -1400,6 +1454,7 @@ int main() {
     cableRun();
     unpluggedRun();
     attacked();
+    iterated();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
