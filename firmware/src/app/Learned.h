@@ -66,7 +66,11 @@ DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, LearnedSpot
                 if (amp >= 0) k = {core::unit::LaneAmp, MoveKind::Slot, (uint8_t)(amp * kSlotStride + old_amp::slotValue(r.index)), r.at}, d = knobDef(k, engines::paramsOf);   // learned on a lane's old insert, which is in a slot now
                 break;
             }
-            if (r.unit == core::unit::Sampler) { if (!r.index) return false; range = samplerRange(r.index); break; }   // (0: the sample)
+            if (r.unit == core::unit::Sampler) {   // (0: the sample; past the pages: a line of MIDI.TXT nobody's knob wrote)
+                if (!r.index || r.index >= kLanePages * kParamsPerPage) return false;
+                range = samplerRange(r.index);
+                break;
+            }
             if (r.unit == core::unit::Colour) k.kind = MoveKind::Colour;
             {
                 int n = 0;
