@@ -65,7 +65,6 @@ struct State {
     bool oldDry, marked, hush, playing, set;
     int16_t luck;                         // of 1000
     uint16_t rolls;                       // the catches there might have been since PLAY
-    float missed;                         // 1 where one did not come off, falling: for the page
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "STUTTER's state");
 
@@ -94,10 +93,13 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
 // What was asked for and what was there: a slice as long as SIZE, or as much of it as was caught
 float sliceOf(const State& s) { return fminf(s.size / s.beatsEach, (float)s.len); }
 
+// Whether a catch doesn't come off: LUCK, and the dice of that one since PLAY
+bool fails(const State& s, uint16_t roll) { return (int)(core::mix32(roll * 0x9e3779b9u) % 1000u) >= s.luck; }
+
 DBOY_COLD void begin(State& s, float beats) {
     s.end = (int32_t)(beats / s.beatsEach);
     if (s.end < 8 * kFade) return;   // (it came in at the catch's very end)
-    if ((int)(core::mix32(++s.rolls * 0x9e3779b9u) % 1000u) >= s.luck) { s.missed = 1.0f; return; }
+    if (fails(s, ++s.rolls)) return;
     s.mode = FIRST;
     s.at = 0;
     s.from = s.rec;
@@ -246,7 +248,6 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     s.hush = pk < kHush * s.markPeak;
     s.env = fmaxf(pk, s.env * (1.0f - (float)n * (1.0f / 4096.0f)));
     s.firstPeak = fmaxf(s.firstPeak, pk);
-    s.missed = fmaxf(s.missed - (float)n * (1.0f / 22050.0f), 0.0f);
 
     int due = kNever;         // the sample a catch starts at
     float beats = s.length;   // and how much of it is left there
@@ -288,7 +289,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
 
 float sweep(const void* p) { const State& s = *(const State*)p; return s.mode == OPEN ? 0.0f : fminf((float)s.at / (float)s.end, 1.0f); }
 
-float level(const void* p, int k) { return k == 0 ? ((const State*)p)->missed : 0.0f; }
+float level(const void* p, int k) { const State& s = *(const State*)p; return k == 0 && fails(s, (uint16_t)(s.rolls + 1)) ? 1.0f : 0.0f; }   // the next one will not come off: Tiny knows
 
 float cost(const int16_t* v) { return v[SPEED] == FALL || v[SPEED] == RISE ? 0.79f : 0.66f; }   // (counted: a speed that glides, 0.75 to 0.83)
 
