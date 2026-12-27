@@ -31,7 +31,6 @@
 #include "app/Ui.h"
 #include "WebModel.h"
 #include "WebState.h"
-#include "app/WaveLib.h"
 #include "gfx/Cast.h"
 #include "audio/CardBanks.h"
 #include "audio/Instrument.h"

@@ -14,7 +14,6 @@
 #include "app/FxParams.h"
 #include "app/ParamIds.h"
 #include "fx/FxModels.h"
-#include "app/WaveLib.h"
 
 using namespace app;
 
