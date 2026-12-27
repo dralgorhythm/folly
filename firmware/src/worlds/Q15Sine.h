@@ -1,15 +1,15 @@
-// Integer curves every world shares. Committed literals, never computed at start-up: newlib on the
-// board and musl in the browser are different libms, and a world's hits must be bit-identical on both.
+// Integer curves every world shares. Literals, never computed at start-up: the board and the browser have different libms, and hits must be
+// bit-identical on both.
 #pragma once
 #include <stdint.h>
 
 namespace wmath {
 
-// x >> s rounded toward minus infinity, without relying on how the compiler shifts a negative number.
+// x >> s rounded toward minus infinity, without relying on how the compiler shifts a negative number
 inline int64_t shrFloor(int64_t x, int s) { return x >= 0 ? x >> s : -((-x + ((int64_t)1 << s) - 1) >> s); }
 
-// sin(2*pi*i/256) in Q15, i = 0..256 (the extra entry closes the interpolation).
-inline constexpr int16_t kSine[257] = {   // inline: one copy in the image, not one per file that reads it
+// sin(2*pi*i/256) in Q15, i = 0..256 (the extra entry closes the interpolation)
+inline constexpr int16_t kSine[257] = {   // inline: one copy in the image, not one per file
          0,    804,   1608,   2410,   3212,   4011,   4808,   5602,   6393,   7179,   7962,   8739,   9512,  10278,  11039,  11793,
      12539,  13279,  14010,  14732,  15446,  16151,  16846,  17530,  18204,  18868,  19519,  20159,  20787,  21403,  22005,  22594,
      23170,  23731,  24279,  24811,  25329,  25832,  26319,  26790,  27245,  27683,  28105,  28510,  28898,  29268,  29621,  29956,
@@ -29,7 +29,7 @@ inline constexpr int16_t kSine[257] = {   // inline: one copy in the image, not 
          0,
 };
 
-// sin of a full-scale phase (2^32 = one turn), Q15, linear between table entries.
+// sin of a full-scale phase (2^32 = one turn), Q15, linear between table entries
 inline int32_t sinQ15(uint32_t ph) {
     const uint32_t i = ph >> 24, f = (ph >> 8) & 0xFFFF;
     const int32_t a = kSine[i], b = kSine[i + 1];
@@ -37,7 +37,7 @@ inline int32_t sinQ15(uint32_t ph) {
 }
 inline int32_t cosQ15(uint32_t ph) { return sinQ15(ph + 0x40000000u); }
 
-// floor(sqrt(x)), bit by bit.
+// floor(sqrt(x))
 inline uint32_t isqrt64(uint64_t x) {
     uint64_t r = 0, bit = (uint64_t)1 << 62;
     while (bit > x) bit >>= 2;

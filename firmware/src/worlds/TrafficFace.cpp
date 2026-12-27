@@ -1,4 +1,4 @@
-// Traffic face: the ring road from above, with its flags, its cars and the sheep (Mischief).
+// Traffic's face: the ring road from above, with its flags, its cars and the sheep.
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
 #include "gfx/Pets.h"
@@ -17,35 +17,30 @@ int clampCars(int n) { return n < 0 ? 0 : n > kMaxCars ? kMaxCars : n; }
 bool stopped(uint8_t v) { return (v & kSpeedMask) == 0 || (v & kBraked); }
 }   // namespace
 
-// ---- the WORLD page's scene: the visual package's felt countryside (worlds/traffic/render.py), over its backdrop. The ring
-// road is the two straights, left to right along the top, right to left along the bottom, through the tunnels at the ends.
-// A line crosses the road at each baked pole, in the colour of the lane its flag plays; the road between the poles is
-// stretched so a car's nose is on the line on the tick it sounds, and the car, the line and the flag light together.
-// Cars glide: the model moves them once a step, by their speed, and the face draws where they are inside it. A queue
-// stands two abreast, so every car in it shows. ROAD is the stitches, LIMIT the chevrons on the sign, a braking or
-// standing car shows its brake lights (TENSION), and a sheep hops across in front of a car that braked at random (Mischief).
+// The WORLD page's scene, over its backdrop. The ring road is two straights joined by tunnels. A line crosses it at each baked pole, in the
+// colour of the lane its flag plays; the road between poles is stretched so that a car's nose is on the line on the tick it sounds. The
+// model moves cars once a step; the face glides them, two files abreast so every car in a queue shows.
 namespace {
 constexpr int kTopY = 146, kBotY = 384, kRx0 = 96, kRx1 = 868;   // render.py TOP_Y, BOT_Y, RX0, RX1
 constexpr int kStraight = kRx1 - kRx0, kRing = 2 * kStraight;    // the ring's length on screen
 constexpr int kRoadHalf = 34;
-// The four baked poles in the order a car meets them, as screen-ring positions.
+// In the order a car meets them, as screen-ring positions
 constexpr int kPoleS[kChannels] = {250 - kRx0, 640 - kRx0, kStraight + (kRx1 - 740), kStraight + (kRx1 - 420)};
 constexpr uint32_t kCarCol[] = {0xd8604a, 0x4a7ab0, 0xe0b040, 0x5aa08a, 0xe08a3a, 0xece0c8, 0x8a5aaa, 0x6a8a4a, 0xc84a6a};
 constexpr int kCarCols = sizeof(kCarCol) / sizeof(kCarCol[0]);
-constexpr int kCarW = 42, kCarH = 27;   // a car on screen
-constexpr int kMouth = 54;              // the tunnel's arch over the road at either end: no sheep there
-constexpr int kAbreast = 14;            // how far either side of the stitches the two files drive
-constexpr int kRangTicks = 14;          // how long a line and its flag stay lit after a pass
-constexpr int kWornTicks = 36;          // how long the car wears the light on from there: long enough for the eye to find it
-constexpr int kGlow = 3;                // how wide that light starts, art px; it draws in to one before it ends
-constexpr int kChimeArcs = 2;   // dotted arcs a waving flag rings
+constexpr int kCarW = 42, kCarH = 27;
+constexpr int kMouth = 54;              // the tunnel's arch at either end: no sheep there
+constexpr int kAbreast = 14;            // from the stitches to each file
+constexpr int kRangTicks = 14;          // ticks a line and its flag stay lit after a pass
+constexpr int kWornTicks = 36;          // ticks the car does
+constexpr int kGlow = 3;                // art px; it draws in to one before it ends
+constexpr int kChimeArcs = 2;   // dotted arcs round a waving flag
 constexpr uint32_t kCream = 0xf2e6ca, kInk = 0x1c1816, kGlass = 0x2a3040, kNoLane = 0x9a9484;   // kNoLane: a flag no lane hears
 
-// The pole flag j of `flags` hangs on: spread over the four, in ring order.
+// The pole of flag j: spread over the four, in ring order
 int poleOf(int j, int flags) { return j * kChannels / flags; }
 
-// Screen-ring position (0..kRing) of road position p (Q8 cells): piecewise linear between the flags in use, so each flag's
-// cell lands on its pole.
+// Screen-ring position (0..kRing) of road position p (Q8 cells): linear between the flags in use, so each flag's cell lands on its pole
 int ringOf(int p8, int L, int flags) {
     const int L8 = L << 8;
     p8 = ((p8 % L8) + L8) % L8;
@@ -67,11 +62,11 @@ void spot(int s, int& x, int& y, int& dir) {
     else { x = kRx1 - (s - kStraight); y = kBotY; dir = -1; }
 }
 
-// The kit's pixel disc, out of line: four calls share one copy (FLASH).
+// Out of line, so its calls share one copy (flash)
 __attribute__((noinline)) void disc(gfx::Canvas& c, int x, int y, int r, uint32_t col, int alpha = 255) { A::disc(c, x, y, r, col, alpha); }
 
-// A sprite as a table of rects in screen px from its top-left, drawn facing right and mirrored across its width facing left; a colour
-// is a slot of the sprite's palette (one table walk, not a call per rect: the scene's code is FLASH, and FLASH is tight).
+// A sprite as a table of rects in screen px, drawn facing right and mirrored across its width facing left: a table walk takes less flash
+// than a call per rect.
 struct Part { int8_t x, y, w, h; uint8_t colour, alpha, radius, still; };   // still: not mirrored (the shadow falls down-right either way)
 void sprite(gfx::Canvas& c, int x0, int y0, int dir, int width, const Part* p, int n, const uint32_t* pal) {
     for (int i = 0; i < n; ++i) {
@@ -80,7 +75,6 @@ void sprite(gfx::Canvas& c, int x0, int y0, int dir, int width, const Part* p, i
     }
 }
 
-// A die-cut magnet car, top down, 14 x 9 art px: shadow, tyres, cream border, body with lit and shaded edges, glass, lights.
 enum CarInk : uint8_t { kShadowInk, kTyre, kDie, kBody, kLit, kShade, kGlassInk, kHead, kTail };
 constexpr Part kCar[] = {
     {4, 6, 42, 24, kShadowInk, 100, 0, 1}, {6, 0, 9, kCarH, kTyre, 255, 0, 0}, {27, 0, 9, kCarH, kTyre, 255, 0, 0},
@@ -88,17 +82,17 @@ constexpr Part kCar[] = {
     {27, 6, 6, 15, kGlassInk, 255, 0, 0}, {9, 6, 3, 15, kGlassInk, 255, 0, 0},
     {39, 6, 3, 3, kHead, 255, 0, 0}, {39, 18, 3, 3, kHead, 255, 0, 0}, {0, 6, 3, 4, kTail, 255, 0, 0}, {0, 17, 3, 4, kTail, 255, 0, 0},
 };
-// Its nose at x, its middle at y, on the pixel and not the art pixel: a glide snapped to 3 px stutters. `rang`: the colour it lights in, or 0,
-// `glow` px wide.
+// Its nose at x, its middle at y, on the pixel and not the art pixel: a glide snapped to 3 px stutters. `rang`: the colour it lights in, or
+// 0, `glow` px wide
 void car(gfx::Canvas& c, int x, int y, int dir, uint32_t col, bool braking, uint32_t rang, int glow) {
     const int left = dir > 0 ? x - kCarW : x, top = y - kCarH / 2;
-    if (rang) c.fill(left - glow, top + 3 - glow, kCarW + 2 * glow, kCarH - 6 + 2 * glow, rang, 255, glow);   // the lane's colour round the car that played it
+    if (rang) c.fill(left - glow, top + 3 - glow, kCarW + 2 * glow, kCarH - 6 + 2 * glow, rang, 255, glow);
     const uint32_t pal[] = {0x1a1a14, kInk, rang ? 0xffffffu : kCream, col, 0xffffff, 0x000000, kGlass, 0xfff0c0, braking ? 0xff4030u : 0x7a2a22u};
     sprite(c, left, top, dir, kCarW, kCar, sizeof kCar / sizeof kCar[0], pal);
-    if (braking) c.fill(dir > 0 ? left - 6 : left + kCarW, top + 6, 6, kCarH - 12, 0xff3020, 130);   // the brake lights' glow
+    if (braking) c.fill(dir > 0 ? left - 6 : left + kCarW, top + 6, 6, kCarH - 12, 0xff3020, 130);   // their glow
 }
 
-// The line across the road at pole p, in the flag's colour; solid and bright as a car crosses it and sounds.
+// The line at pole p, solid as a car crosses it and sounds
 void line(gfx::Canvas& c, int p, uint32_t col, bool rang) {
     int x, y, dir;
     spot(kPoleS[p], x, y, dir);
@@ -106,7 +100,7 @@ void line(gfx::Canvas& c, int p, uint32_t col, bool rang) {
     else for (int k = -kRoadHalf + 2; k < kRoadHalf - 6; k += 12) c.fill(x - 1, y + k, A::kPx, 2 * A::kPx, col, 210);
 }
 
-// The road the selected lane listens at: painted in its colour across both files, fainter where SENSORS has hung no flag for it yet.
+// The road at the selected lane's flag, fainter where SENSORS has hung none yet
 void crossing(gfx::Canvas& c, int p, uint32_t col, bool hung) {
     constexpr int kWide = 27;
     int x, y, dir;
@@ -114,7 +108,7 @@ void crossing(gfx::Canvas& c, int p, uint32_t col, bool hung) {
     c.fill(A::snap(x) - kWide / 2, y - kRoadHalf + 2, kWide, 2 * kRoadHalf - 4, col, hung ? 150 : 70);
 }
 
-// A felt flag on pole p: flat at rest; rippled, with two dotted chime arcs, for a 16th after a car passes it.
+// Flat at rest; rippled, with dotted chime arcs, after a car passes
 void flag(gfx::Canvas& c, int p, uint32_t col, bool wave) {
     int x, y, dir;
     spot(kPoleS[p], x, y, dir);
@@ -124,7 +118,7 @@ void flag(gfx::Canvas& c, int p, uint32_t col, bool wave) {
         static constexpr uint8_t kRow[] = {3, 6, 9, 8, 6};   // render.py's rippled rows, art px wide
         for (int r = 0; r < (int)sizeof kRow; ++r) c.fill(fx, fy + r * A::kPx, kRow[r] * A::kPx, A::kPx, col);
         c.fill(fx, fy, 9, 3, 0xffffff, 80);
-        for (int k = 0; k < kChimeArcs; ++k) {   // the chime: dotted arcs to the right
+        for (int k = 0; k < kChimeArcs; ++k) {
             const int rr = 15 + 9 * k;
             static constexpr int8_t kArc[][2] = {{-7, -5}, {-4, -3}, {0, 0}, {4, 3}, {7, 5}};   // cos, sin of -0.7..0.7 rad, Q3 of the radius: (cos ~ 1)
             for (const auto& q : kArc) c.fill(A::snap(x + 30 + rr - (q[0] < 0 ? -q[0] : q[0]) / 3), A::snap(fy + 6 + rr * q[1] / 8), 3, 3, kCream, 220 - 70 * k);
@@ -135,7 +129,7 @@ void flag(gfx::Canvas& c, int p, uint32_t col, bool wave) {
     }
 }
 
-// LIMIT: the felt speed sign, a 3 px chevron per cell a step.
+// LIMIT: a chevron per cell a step
 void sign(gfx::Canvas& c, int lim) {
     constexpr int x = 600, y = kTopY + kRoadHalf + 21;
     disc(c, x + 4, y + 4, 18, 0x1a1a14, 80);
@@ -149,7 +143,7 @@ void sign(gfx::Canvas& c, int lim) {
     }
 }
 
-// ROAD: one cream stitch per cell along the road's centre (the ring shared by both straights).
+// ROAD: a stitch per cell
 void stitches(gfx::Canvas& c, int L, int flags) {
     for (int k = 0; k < L; ++k) {
         int x, y, dir;
@@ -158,14 +152,13 @@ void stitches(gfx::Canvas& c, int L, int flags) {
     }
 }
 
-// The Mischief sheep: shadow, wool, its shade, head, legs.
 constexpr int kSheepW = 39, kSheepH = 27;
 constexpr Part kSheep[] = {
     {4, 9, 33, 21, 0, 90, 0, 1}, {0, 3, 30, 18, 1, 255, 6, 0}, {3, 3, 24, 15, 2, 255, 5, 0}, {6, 15, 21, 6, 3, 255, 0, 0},
     {27, 6, 12, 9, 4, 255, 3, 0}, {6, 21, 3, 6, 4, 255, 0, 0}, {21, 21, 3, 6, 4, 255, 0, 0},
 };
 constexpr uint32_t kSheepPal[] = {0x1a1a14, kCream, 0xf6f0e2, 0xd8ccb4, 0x2a2420};
-// It hops in from the far verge, stands, and hops off to the near one: `age` in ticks since it stepped out.
+// It hops in from the far verge, stands, and hops off to the near one: `age` in ticks since it stepped out
 void sheep(gfx::Canvas& c, int x, int y, int dir, int age) {
     constexpr int kVerge = kRoadHalf + 12, kIn = cap::kTicksPerStep / 2, kStay = cap::kTicksPerStep, kEnd = (kSheepSteps - 1) * cap::kTicksPerStep;
     if (age >= kEnd) return;
@@ -175,11 +168,11 @@ void sheep(gfx::Canvas& c, int x, int y, int dir, int age) {
     sprite(c, x - kSheepW / 2, y - off - hop - kSheepH / 2, dir, kSheepW, kSheep, sizeof kSheep / sizeof kSheep[0], kSheepPal);
 }
 
-// The pond's two glints drift with the wind (the painting leaves the water bare).
+// They drift with the wind.
 constexpr Part kGlints[] = {{3, 3, 36, 3, 0, 255, 0, 0}, {0, 0, 36, 3, 1, 255, 0, 0}, {54, 12, 24, 3, 0, 255, 0, 0}, {51, 9, 24, 3, 1, 255, 0, 0}};
 void pond(gfx::Canvas& c, uint32_t ms) { sprite(c, 615 + (wmath::sinQ15(ms << 20) >> 12), 216, 1, 0, kGlints, 4, kSheepPal); }   // count-ok: kGlints. There and back in about four seconds
 
-// Fern at the foot of the sheep field: a run from end to end, starting and stopping gently, then a sit.
+// Fern runs from end to end of the field, then sits.
 void herd(gfx::Canvas& c, const gfx::Pets& p) {
     constexpr int kFrom = 573, kTo = 756, kGrassY = 345, kStride = 15;
     constexpr uint32_t kRunMs = 4200, kLapMs = 9000;
@@ -191,13 +184,13 @@ void herd(gfx::Canvas& c, const gfx::Pets& p) {
     else p.draw(c, gfx::pets::kFernFar, p.wags(), x, kGrassY, flip);
 }
 
-// Where car i's nose is, in Q8 cells, `u` ticks into the step: the model has moved the car already, so it is v (1 - u / step) cells short. The nose
-// leads the car's cell by one, which is where a flag counts it.
+// Where car i's nose is, in Q8 cells, `u` ticks into the step: the model has moved the car already, so it is v (1 - u / step) cells short.
+// The nose leads the car's cell by one, which is where a flag counts it.
 int noseOf(const State& s, int i, int L, int u) {
     return ((s.pos[i] % L + 1) << 8) - (s.vel[i] & kSpeedMask) * 256 * (cap::kTicksPerStep - u) / cap::kTicksPerStep;
 }
 
-// The car that crossed flag j last: the first one past it (cars never overtake).
+// The car that crossed flag j last (cars never overtake)
 int lastPast(const State& s, int n, int L, int cell, int u) {
     constexpr int kOn = 64;   // a pass sounds on the tick before it is due: a nose this short of the line is on it
     int best = -1, bestPast = L << 8;
@@ -212,7 +205,7 @@ int lastPast(const State& s, int n, int L, int cell, int u) {
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     State s = *static_cast<const State*>(in.st);
     for (uint8_t& age : s.wave) age = aged(age, in.rest);
-    (void)a;   // the scene is laid out on the full screen, as its backdrop is
+    (void)a;   // the scene always fills the screen
     const int L = clampRoad(s.road), n = clampCars(s.n), flags = sensors(in.knobs[kSensors]);
     const int on = (int)((s.t + cap::kTicksPerStep - 1) % cap::kTicksPerStep) + in.rest;   // the tick of the step the state is as of,
     const auto by = [](int tick) { return tick < cap::kTicksPerStep ? tick : cap::kTicksPerStep; };   // and after STOP every car rolls to the end of it

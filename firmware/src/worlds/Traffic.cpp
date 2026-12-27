@@ -1,27 +1,15 @@
-// Traffic kernel. Integer only; the face (drawing) is in TrafficFace.cpp.
+// Traffic kernel. TrafficFace.cpp draws it.
 //
-// Once a step (a 16th, on the model's own clock s.t, so a CYCLE restore replays it exactly), for every car in parallel,
-// the Nagel-Schreckenberg rules (audit 03 §3.3):
+// Once a step, on the model's own clock s.t (which CYCLE restores), for every car in parallel, the Nagel-Schreckenberg rules:
 //   1. speed up by one, to LIMIT;
-//   2. slow to the gap ahead (cells free before the next car);
-//   3. Mischief: with chance brakeQ16 lose one more (the random brake, drawn by the transport tick so each pass of a
-//      loop draws anew);
+//   2. slow to the cells free before the next car;
+//   3. with chance brakeQ16 lose one more, drawn by the transport tick so each pass of a loop differs;
 //   4. move.
-// A car that moves v cells passes the flag d cells ahead of it (d < v) at sub-step tick 24 d / v: the honest time it
-// crosses, so fast cars roll in 32nds and triplet 32nds and a car leaving a jam lands on the 16th. The step's passes wait
-// in the state and sound on their ticks.
+// A car that moves v cells passes the flag d cells ahead of it (d < v) at tick 24 d / v of the step.
 //
-// Why the knobs map as they do:
-//   CARS 1..24, but never more than half the road: past the critical density (1 / (LIMIT + 1)) flow falls, so more cars
-//     means fewer hits (audit 03 finding 3); at half the road the ring is a crawl, and further it would stop.
-//   LIMIT 1..5 (the model's vmax; 5 is Nagel and Schreckenberg's own). It is also the roll: a pass at speed v falls on a
-//     grid of 24 / v ticks.
-//   ROAD 16..64 cells in eights. In free flow at Mischief 0 the road loops every ROAD / gcd(ROAD, LIMIT) steps, so ROAD and
-//     LIMIT pick the loop: 48 at 3 or 32 at 2 is a bar, 56 at 3 is three and a half bars and drifts against the bar.
-//   SENSORS 1..4 flags, evenly spaced, one channel each; flag j sits at (2j + 1) ROAD / (2 SENSORS).
-//   Mischief 0..127 is the brake's chance 0 .. one half: the original model's p is 0.3 (Mischief 76).
-// Energy is the host's: a pass's rank comes from its car (every fourth car is rank 0, the ones between them 1, the rest
-// 2 and 3), so a lower Energy silences whole cars and the flags still wave for them (the face's ghosts).
+// Past the critical density, 1 / (LIMIT + 1), more CARS mean fewer hits. In free flow at Mischief 0 the road loops every ROAD / gcd(ROAD,
+// LIMIT) steps: 48 at 3 or 32 at 2 is a bar, 56 at 3 drifts against it.
+// A pass's rank comes from its car, so a lower Energy silences whole cars.
 #include "worlds/Traffic.h"
 
 #include <string.h>
@@ -37,19 +25,19 @@ namespace traffic {
 namespace {
 
 enum Purpose : uint8_t { kPurposePlace = 1, kPurposeBrake };
-constexpr uint8_t kRankOf[cap::kRanks] = {0, 2, 1, 3};   // car i's rank is kRankOf[i % kRanks]: rank 0 is every fourth car
+constexpr uint8_t kRankOf[cap::kRanks] = {0, 2, 1, 3};   // car i's rank is kRankOf[i % kRanks]
 
 uint8_t speedOf(const State& s, int i) { return (uint8_t)(s.vel[i] & kSpeedMask); }
 
-// Cells free in front of car i (to the next car round the ring).
+// Cells free in front of car i
 int gapOf(const State& s, int i, int L) {
     if (s.n <= 1) return L - 1;
     const int ahead = s.pos[i + 1 < s.n ? i + 1 : 0];
     return (ahead - s.pos[i] - 1 + 2 * L) % L;
 }
 
-// Re-lay the cars on a road of L cells, keeping their order and car 0 where it is: unrolled round the ring from car 0, scaled
-// from the old road, pushed apart where they collide, and pulled back where the last would reach car 0 again.
+// Re-lays the cars on a road of L cells, keeping their order and car 0 where it is: unrolled from car 0, scaled from the old road, pushed
+// apart where they collide, and pulled back where the last would reach car 0 again.
 void rescale(State& s, int L) {
     const int old = s.road ? s.road : L, n = s.n;
     int u[kMaxCars];
@@ -66,7 +54,7 @@ void rescale(State& s, int L) {
     s.road = (uint8_t)L;
 }
 
-// Cars come and go by the farm lane: one joins in the middle of the widest gap, the last car leaves.
+// A car joins in the middle of the widest gap.
 void addCar(State& s, int L) {
     int best = 0, bestGap = -1;
     for (int i = 0; i < s.n; ++i) {
@@ -106,7 +94,7 @@ void readings(State& s) {
         sq += (uint64_t)g * g;
     }
     s.readings[0] = (uint16_t)(n ? stopped * 65535 / n : 0);
-    // The largest jam: the longest run of stopped cars, nose to tail; its tail is the rearmost of them. Kept while the road flows.
+    // The largest jam: the longest run of stopped cars, nose to tail; its tail is the rearmost. Kept while the road flows.
     if (stopped == n && n) {
         s.tail = (uint16_t)(s.pos[0] * 65536u / (uint32_t)L);
     } else if (stopped) {
@@ -125,7 +113,7 @@ void readings(State& s) {
         s.tail = (uint16_t)(s.pos[bestTail] * 65536u / (uint32_t)L);
     }
     s.readings[1] = s.tail;
-    // SPREAD: how uneven the gaps are, as their squared coefficient of variation, full scale at 1.
+    // SPREAD: how uneven the gaps are, as their squared coefficient of variation, full scale at 1
     const uint64_t num = (uint64_t)n * sq - (uint64_t)sum * sum, den = (uint64_t)sum * sum;
     s.readings[2] = (uint16_t)(den == 0 ? 0 : num >= den ? 65535 : num * 65535 / den);
 }
@@ -137,8 +125,8 @@ void reset(void* p, uint32_t seed, const uint8_t* knobs) {
     s.road = (uint8_t)L;
     s.n = (uint8_t)cars(knobs[kCars], L);
     s.flags = (uint8_t)sensors(knobs[kSensors]);
-    // One car to each equal stretch of road, somewhere in it (seeded), already rolling as fast as its gap allows: a
-    // free-flowing road starts settled, so CYCLE loops the flow and not the start.
+    // One car to each equal stretch of road, seeded, already as fast as its gap allows: the road starts settled, so CYCLE loops the flow
+    // and not the start.
     for (int i = 0; i < s.n; ++i) {
         const int lo = i * L / s.n, span = (i + 1) * L / s.n - lo;
         s.pos[i] = (uint8_t)(lo + (int)(core::rnd(seed, (uint8_t)i, 0, kPurposePlace) % (uint32_t)(span - 1)));
@@ -153,7 +141,7 @@ void reset(void* p, uint32_t seed, const uint8_t* knobs) {
     readings(s);
 }
 
-// Insertion sort by sub, stable (a handful of passes).
+// Insertion sort by sub, stable
 __attribute__((noinline)) void sortBySub(Pass* p, int n) {
     for (int a = 1; a < n; ++a)
         for (int b = a; b > 0 && p[b].sub < p[b - 1].sub; --b) {
@@ -161,7 +149,7 @@ __attribute__((noinline)) void sortBySub(Pass* p, int n) {
         }
 }
 
-// One model step: the four rules for every car at once, then the step's flag passes, in tick order.
+// One model step: the four rules for every car at once, then the step's flag passes, in tick order
 void step(State& s, const WorldIn& in, WorldOut& out) {
     const uint8_t* k = in.knobs;
     applyKnobs(s, k);
@@ -184,9 +172,8 @@ void step(State& s, const WorldIn& in, WorldOut& out) {
     }
     if (s.sheepAge < 0xFF) ++s.sheepAge;
 
-    // Passes: car i moving nv cells crosses the flag d cells ahead (d < nv) at tick 24 d / nv of the step. Rule 7: one flag's
-    // passes at least kMinHitGap apart, counting from its last wave (which may be in the step before): a pass too close is held
-    // back, and one held past the step is not sounded (the flag cannot ring that fast).
+    // Car i crosses the flag d cells ahead at tick 24 d / nv. One flag's passes are kept kMinHitGap apart, counting from its last wave: a
+    // pass too close is held back, and one held past the step is not sounded.
     s.nEv = 0;
     for (int j = 0; j < flags; ++j) {
         const int cell = flagCell(j, flags, L);
@@ -206,7 +193,7 @@ void step(State& s, const WorldIn& in, WorldOut& out) {
             earliest = sub + kMinHitGap;
         }
     }
-    sortBySub(s.ev, s.nEv);   // by tick, for sounding (stable: flag order within a tick)
+    sortBySub(s.ev, s.nEv);   // by tick (stable: flag order within a tick)
     s.nextEv = 0;
 
     for (int i = 0; i < n; ++i) {
@@ -246,9 +233,8 @@ int sensors(uint8_t k) { return 1 + k * kChannels / 128; }
 int flagCell(int j, int flags, int L) { return (2 * j + 1) * L / (2 * flags); }
 uint32_t brakeQ16(uint8_t m) { return (uint32_t)m * 258; }
 
-void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                // TrafficFace.cpp too (the WORLD page)
+void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);
 
-// What the hand steps through (World.h KnobStop).
 DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
     const uint8_t v = knobs[knob];
     int n = 0;
