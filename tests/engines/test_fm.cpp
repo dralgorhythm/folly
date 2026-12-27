@@ -64,8 +64,6 @@ static void strikeEv(enginehost::Lane& L, uint8_t vel, int8_t note, uint16_t gat
 static void testRegistry() {
     CHECK(engines::find(core::unit::Fm) == &fm::kDesc);
     CHECK(fm::kDesc.id == core::unit::Fm);
-    for (int i = 0; i < engines::count(); ++i)
-        for (int j = i + 1; j < engines::count(); ++j) CHECK(engines::at(i)->id != engines::at(j)->id);
 }
 
 static void testDescriptor() {

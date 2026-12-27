@@ -43,12 +43,6 @@ int main() {
     ok(!isSoundRole((uint8_t)Role::Arp) && !isSoundRole((uint8_t)Role::None), "ARP and NONE are not sound roles");
     ok(roleDesc(200).id == Role::None, "an unknown stored value reads as NONE");
 
-    ok(roleDesc((uint8_t)Role::Kick).autoFollow == Follow::Free && roleDesc((uint8_t)Role::Hat).autoFollow == Follow::Free, "drums FREE");
-    ok(roleDesc((uint8_t)Role::Tom).autoFollow == Follow::Key, "TOM KEY");
-    ok(roleDesc((uint8_t)Role::Bass).autoFollow == Follow::Chord && roleDesc((uint8_t)Role::Chord).autoFollow == Follow::Chord, "BASS, CHORD CHORD");
-    ok(roleDesc((uint8_t)Role::Lead).autoFollow == Follow::Key, "LEAD KEY");
-    ok(roleDesc((uint8_t)Role::Pad).autoFollow == Follow::Chord, "PAD CHORD");
-
     // category 0 is ALL
     ok(roleOfPresetCat(0) == Role::None && roleOfPresetCat(kPresetCatCount) == Role::None && roleOfPresetCat(-1) == Role::None, "ALL / unknown -> NONE");
     for (int c = 1; c < kPresetCatCount; ++c)

@@ -693,7 +693,7 @@ static void testExport() {
     {
         static FIL f;
         CHECK(f_open(&f, "Export/IN THE WAY", FA_CREATE_NEW | FA_WRITE) == FR_OK && f_close(&f) == FR_OK);
-        CHECK(!board::card.exportOpen("Export/IN THE WAY", "Song 1.wav") || !board::card.exportClose(false));
+        CHECK(!board::card.exportOpen("Export/IN THE WAY", "Song 1.wav"));
     }
     CHECK(board::card.exportOpen(folder, "Gone.wav"));
     CHECK(board::card.exportWrite(chunk, sizeof chunk));

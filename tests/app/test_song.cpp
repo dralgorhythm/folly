@@ -933,7 +933,7 @@ static void testSongRoll() {
     const int turned = at(0);
     ok(turned == was, "a slot picked in the middle of a glide takes it from where it is");
     roll.close();
-    ok(SongRoll::whole(5, at(0)) || SongRoll::whole(2, at(0)), "another page and back: it stands somewhere right at once");
+    ok(SongRoll::whole(5, at(0)), "another page and back: it stands at the slot that plays at once");
     for (int n = 1; n <= 3; ++n) for (int s = 0; s < n; ++s) ok(!SongRoll::woundTo(s, n), "a song that fits never moves");
     for (int s = 0; s < kSlots; ++s) ok(SongRoll::whole(s, SongRoll::woundTo(s, kSlots)), "every slot is whole where the roll stands for it");
 }

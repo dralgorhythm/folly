@@ -88,9 +88,9 @@ int main() {
     for (int k = 0; k < 2 * kKnobs; ++k) {
         const int enc = k % kKnobs;
         gGold = k >= kKnobs;
-        { Rig r; open(r, enc, true); if (r.ui->knobPlace(enc) < 0.0f) continue; }   // (it has no value yet)
         const std::string name = "MIX knob " + std::to_string(enc + 1) + (gGold ? ", gold" : "");
-        for (const int longest : {1, 12, 33}) {   // ms: an idle loop, a usual page, a page as slow as one may be
+        { Rig r; open(r, enc, true); ok(r.ui->knobPlace(enc) >= 0.0f, name + " has a place"); }
+        for (const int longest : {1, 12, 33}) {   // ms: an idle loop, a usual page, the slowest a page may be
             const auto at = [&](const char* how, float p) { char b[80]; snprintf(b, sizeof b, "%s, passes to %d ms, %s: %.3f", name.c_str(), longest, how, (double)p); return std::string(b); };
             for (const double slow : {3.0, 10.0}) { const float p = place(enc, kTurn / 2, slow, longest); ok(p >= plain(enc, kTurn / 2 - 1) && p <= plain(enc, kTurn / 2), at("slow, a value a click", p)); }
             const float mid = place(enc, kTurn, 20.0, longest), fast = place(enc, kTurn + 2, 70.0, longest);

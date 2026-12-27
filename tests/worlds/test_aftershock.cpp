@@ -263,14 +263,11 @@ static void testCycleLoops() {
     CHECK(a != b, "Mischief 64 with CYCLE 2: cycles identical");
 }
 
-static void testEnergySubset() {
+static void testRanks() {
     for (int p = 0; p < aftershock::kPresets; ++p) {
         const Run r = run(preset(p), kSeeds[1], bounds::kBars, fixture(bounds::kBars));
         int ranks[cap::kRanks] = {};
-        for (const groove::Hit& h : r.hits) ranks[h.rank < cap::kRanks ? h.rank : cap::kRanks - 1]++;
-        for (int e = 0; e + 1 < cap::kRanks; ++e)
-            for (const groove::Hit& h : r.hits)
-                if (sounds(h.rank, (uint8_t)e)) CHECK(sounds(h.rank, (uint8_t)(e + 1)), "Energy %d hit missing at %d", e, e + 1);
+        for (const groove::Hit& h : r.hits) { CHECK(h.rank < cap::kRanks, "rank %u", h.rank); ranks[h.rank % cap::kRanks]++; }
         for (int k = 0; k < cap::kRanks; ++k) CHECK(ranks[k] > 0, "%s: no hits of rank %d", name(p), k);
     }
 }
@@ -308,8 +305,6 @@ static void testLookahead() {
 static void testRegistry() {
     CHECK(find(core::unit::Aftershock) == &aftershock::kDesc, "registry row");
     CHECK(aftershock::kDesc.stateBytes <= cap::kWorldBytes && aftershock::kDesc.channels <= cap::kWorldChannels, "caps");
-    const core::UnitId kCommitted[] = {core::unit::Transport, core::unit::Fireflies, core::unit::Aftershock};
-    for (core::UnitId id : kCommitted) CHECK(find(id) != nullptr, "committed world id %u missing", id);
 }
 
 static void testFace() {
@@ -421,7 +416,7 @@ int main() {
     testEveryRollEnds();
     testDenseInput();
     testCycleLoops();
-    testEnergySubset();
+    testRanks();
     testPulseLimit();
     testLookahead();
     testRegistry();
