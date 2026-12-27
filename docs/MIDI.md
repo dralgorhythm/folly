@@ -139,7 +139,7 @@ Hold INFO's key, turn the knob, then move the controller. The knob itself stays 
   rests at 64. It jumps to where the controller is.
 - **TEMP held**, a controller's moves go home on release like any knob's. UNDO takes a sweep back as one.
 - **To forget:** hold INFO's key, turn the knob, press the small ring. A knob that has none says so, and the lane keeps its steps.
-- One controller a knob, one knob a controller, 32 in all. TAUGHT (nine dots and INFO, then FACE ON twice) lists them; a controller that is moved comes to its row, and CLEAR forgets the row. They belong to the instrument, not the song, and are kept in `MY FOLLY/MIDI.TXT` (written once you stop).
+- One controller a knob, one knob a controller, 32 in all. TAUGHT (nine dots and INFO, then FACE ON twice) lists them; a controller that is moved comes to its row, and CLEAR, pressed again when it asks, forgets the row (UNDO does not reach the list). They belong to the instrument, not the song, and are kept in `MY FOLLY/MIDI.TXT` (written once you stop).
 
 ## MORPH: a pedal into your last TEMP hold
 

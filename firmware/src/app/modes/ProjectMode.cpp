@@ -18,6 +18,10 @@ bool ProjectMode::exportRow() const { return !info() && p_.slot_ >= kCardSlots; 
 int ProjectMode::sub() const { return info() ? 1 : exportRow() ? 2 : 0; }
 
 int ProjectMode::taughtRow() const { const int n = p_.taughtCount(); return n ? clampi(taught_, 0, n - 1) : -1; }
+void ProjectMode::setTaughtRow(int i) { taught_ = i; taughtAt_ = p_.clock().nowMs(); }
+void ProjectMode::taughtMoved(int i) {
+    if (p_.clock().nowMs() - taughtAt_ >= kHandStaysMs) taught_ = i;
+}
 int ProjectMode::starter() const { return p_.slot_ >= kNewRow && p_.slot_ < 0 ? p_.slot_ - kNewRow : -1; }
 
 void ProjectMode::bindings(Bind b[8]) const {
@@ -144,7 +148,7 @@ bool ProjectMode::apply(const Bind& bd, int d) {
             memset(s + n, 0, (size_t)(kNameLen + 1 - n));
             return true;
         }
-        case TaughtAt: setTaughtRow(clampi(taughtRow() + sg, 0, p_.taughtCount() - 1)); return true;
+        case TaughtAt: if (p_.taughtCount()) setTaughtRow(clampi(taughtRow() + sg, 0, p_.taughtCount() - 1)); return true;
         case CardSlot:
             if (p_.ps.knobKey) {   // from part to part of the shelf: DEMO, the new songs (the empty one leads them), yours, EXPORT
                 static constexpr int kShelfStops[] = {kDemoRow, kEmptyRow, 0, kCardSlots};

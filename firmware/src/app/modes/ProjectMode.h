@@ -28,7 +28,8 @@ class ProjectMode final : public ModeController {
     bool key(Key k) override;
 
     int taughtRow() const;   // TAUGHT's; -1: nothing is taught
-    void setTaughtRow(int i) { taught_ = i; }
+    void setTaughtRow(int i);       // by hand
+    void taughtMoved(int i);        // a controller moved: to its row, unless a hand has just picked one
     int sub() const;                           // what is on screen: 0 MEMORY's slots, 1 INFO, 2 MEMORY's EXPORT row
     // MEMORY's slots: the name of the song in memory can be typed on its own row (it goes to the card with the next save)
     bool names() const;
@@ -36,6 +37,8 @@ class ProjectMode final : public ModeController {
 
    private:
     int taught_ = 0;   // TAUGHT's row
+    static constexpr uint32_t kHandStaysMs = 2000;   // (a worn knob chatters by itself: the row picked by hand is still there for the next key)
+    uint32_t taughtAt_ = 0u - kHandStaysMs;   // when a hand picked it
     int starter() const;                       // the Starter on the row (-1: another kind of row)
     bool info() const;
     bool exportRow() const;

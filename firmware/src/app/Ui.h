@@ -214,7 +214,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool onLanes() const { return onWires() && harmonyMode_.spot() == HarmonyMode::LANES; }
     bool onTaught() const override { return onWires() && harmonyMode_.spot() == HarmonyMode::TAUGHT; }
     int taughtCount() const override { return learned_.count(); }
-    void forgetTaught(int i) override;
+    void forgetTaught(int i) override;   // asks once: UNDO does not reach the list
+    void forget(int i);
     int taughtRow() const { return projectMode_.taughtRow(); }
     struct MovedCc { int cc = -1, channel = 0; uint32_t at = 0; };   // the last controller that moved, taught or not: cc -1 none yet
     const MovedCc& movedCc() const { return movedCc_; }
@@ -728,7 +729,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     uint32_t lastClear_ = 0;
     bool hasClearPress_ = false;
     // A press that would lose work asks, and again within kAskMs does it; any other key or knob lets the question go (SHIFT may be let go and held again).
-    enum class Ask : uint8_t { None, Save, Song, Show };
+    enum class Ask : uint8_t { None, Save, Song, Show, Forget };
     Ask ask_ = Ask::None;
     int askOn_ = 0;                     // what it is about (a slot, the undos there are)
     uint32_t askAt_ = 0;
