@@ -1513,7 +1513,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
         }
         if (played) {
             recolour();   // (a DRIFT locked on this step is in the patch before the dice are read)
-            driftHit(p, hit, ns.tick);
+            driftHit(p, hit, ns.hand ? tp_->handAtMs[ns.lane] : ns.tick);
             h = sampler_[p].start(hit, cap_[p], offset);
         }
         if (h >= 0) tellHit(p, hit, (uint32_t)ns.tick, 0);
@@ -1533,6 +1533,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     e.offset = (int16_t)offset;
     e.vel = ns.vel01;
     e.tick = ns.tick;
+    e.hand = ns.hand;
     e.nLocks = p == trialOn_ && otherEngine(p) ? 0 : (uint8_t)nLocks;
     for (int i = 0; i < e.nLocks; ++i) e.locks[i] = locks[i];
     queue(e);
@@ -1703,7 +1704,7 @@ void Instrument::startLaneNote(const Ev& e) {
         ev.step = core::kNoStep;
         ev.ratchet = 1;
         ev.gate = 0xFFFF;   // held: the note ends at endLaneNote (a step's gate, a key's release); gate 0 makes PRISM and FM ring as one-shots
-        ev.tick = e.tick;
+        ev.tick = e.live ? n.at : e.hand ? tp_->handAtMs[p] : e.tick;   // (what the dice go by)
         ev.origin = e.live ? core::Origin::Live : core::Origin::Step;
         const uint32_t c1 = cyclesFn_ ? cyclesFn_() : 0;
         const int32_t h = lanes_->start(p, ev, values, spare);

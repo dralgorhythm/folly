@@ -1337,7 +1337,58 @@ static void testFieldOrder() {
     ok(at == sizeof a, "a song saved on 2026-12-26 loads field for field (a new field goes at the END of its record in ProjectFile.cpp, and is read last)");
 }
 
+// before_ninth_knobs.nmpj was saved by main 0fa1fefe (2026-12-27), six lane effects on a lane each as their pages put them there, before PR 2099 gave
+// them a knob more (RESONATOR's DETUNE, the one not in it, rests at 0). Each new knob loads where it leaves the sound as it was, never at the 0 the old file holds in its place: as a song and as a kit
+// (a kept song is a song file, read by the same reader). A knob appended after that build is found missing by kNoValue, which the last part plants.
+static void testLaneFxGrown() {
+    std::vector<uint8_t> f;
+    if (FILE* in = fopen(DBOY_STORAGE_FIXTURES "/before_ninth_knobs.nmpj", "rb")) {
+        int ch;
+        while ((ch = fgetc(in)) != EOF) f.push_back((uint8_t)ch);
+        fclose(in);
+    }
+    struct New { UnitId unit; const char* name; };
+    static const New kNew[] = {{core::unit::LaneDelay, "SPREAD"}, {core::unit::LaneDelay, "SMEAR"}, {core::unit::LaneRoom, "DIFFUSION"}, {core::unit::LaneCrush, "DRIFT"},
+                               {core::unit::LaneCrush, "COMPAND"}, {core::unit::LanePhaser, "STAGES"}, {core::unit::LaneStutter, "LUCK"},
+                               {core::unit::LaneIce, "TONE"}};
+    const auto rests = [&](const Sound* sounds, const char* as) {
+        for (const New& k : kNew) {
+            int n = 0, seen = 0, at = 0;
+            const core::ParamDef* d = registryParams(k.unit, &n);
+            while (at < n && strcmp(d[at].name, k.name)) ++at;
+            bool good = at < n;
+            for (int l = 0; l < cap::kLanes && good; ++l) for (const fx::lane::Record& r : sounds[l].slots.rec) if (r.effect == k.unit) ++seen, good = good && r.v[at] == d[at].def;
+            ok(good && seen, (std::string(as) + " from before it had " + k.name + " loads with it at rest").c_str());
+        }
+    };
+    ok(!f.empty() && load(f, b), "before_ninth_knobs.nmpj loads");
+    rests(b.sounds, "a song");
+    static Kit k;
+    MemSource src(f);
+    ok(readKit(src, c, k, registryParams), "and reads as a kit");
+    rests(k.sounds, "a kit");
+
+    // the next one: a file of today, whose reader knows an effect with a value more
+    makeTypical(a);
+    a.sounds[4].slots.rec[0] = {core::unit::LaneChorus, {500}};   // count-ok: any lane
+    sanitize(a, registryParams);
+    static int had;
+    registryParams(core::unit::LaneChorus, &had);
+    const auto grown = [](UnitId unit, int* count) -> const core::ParamDef* {
+        const core::ParamDef* d = registryParams(unit, count);
+        if (unit != core::unit::LaneChorus) return d;
+        static core::ParamDef more[cap::kFxValues];
+        std::copy(d, d + *count, more);
+        more[had] = {"NEXT", 0, 1000, 700, core::Display::Permille, 0, nullptr};
+        ++*count;
+        return more;
+    };
+    MemSource today(f = save(a));
+    ok(had < cap::kFxValues && readProject(today, c, b, grown) && b.sounds[4].slots.rec[0].v[had] == 700 && b.sounds[4].slots.rec[0].v[0] == 500, "a knob an effect gets tomorrow loads from today's file at its start");
+}
+
 int main() {
+    testLaneFxGrown();
     testFieldOrder();
     testLaneOut();
     testEveryByteIsSaved();
