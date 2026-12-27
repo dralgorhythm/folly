@@ -76,7 +76,7 @@ void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, const Colou
     live.line(cv, 5, hot, c, 0x34);
     if (s.on) {   // the edge FILTER holds, riding what it does
         const int at = clampi(nearest((acrossOf(s.hz) + thrown / kOctavesShown) * (float)kWidth), 14, kWidth - 15), r = 9 + nearest(7.0f * struck);
-        cv.fill(at - r, ys[at] - r, 2 * r, 2 * r, kWhite, 255, r);
+        cv.fill(at - r, rowOf(ys[at]) - r, 2 * r, 2 * r, kWhite, 255, r);
     }
     if (wait && f.active > 0 && f.active < 4) says(cv, "TURN FILTER TO HEAR RESO AND ENV");
 }
@@ -123,14 +123,14 @@ void drawSampAmp(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t*
     int16_t* const ys = gColumns.a;
     const auto hill = [&](float part_, int thick, uint32_t ink, int alpha) {
         const int n = nearest(x4) - 40;
-        for (int x = 0; x < n; ++x) ys[x] = (int16_t)nearest(kFoot - top * part_ * high((float)(x + 40)));
-        cv.curve(40, ys, n, thick, ink, nearest(kFoot) + 3, mix(acc, 0x8a3c50, 90), alpha);   // (red in it: amber over the night's sea is mud)
+        for (int x = 0; x < n; ++x) ys[x] = (int16_t)nearest((float)kFine * (kFoot - top * part_ * high((float)(x + 40))));
+        cv.line(40, ys, n, thick, ink, nearest(kFoot) + 3, mix(acc, 0x8a3c50, 90), alpha);   // (red in it: amber over the night's sea is mud)
     };
     hill(1.0f, 5, mix(kWhite, acc, nearest(10.0f + 150.0f * m.heard)), 0x38);
     const float age = (float)m.past[0], at = age < ms[0] ? 40.0f + (x1 - 40.0f) * age / ms[0] : age < ms[0] + ms[1] ? x1 + (x2 - x1) * (age - ms[0]) / ms[1] : x2 + kHeld * (1.0f - expf((ms[0] + ms[1] - age) * 0.002f));
     if (const int r = nearest(13.0f * m.heard); r > 0) {
         const int x = nearest(at);
-        cv.fill(x - r, ys[x - 40] - r, 2 * r, 2 * r, kWhite, 255, r);
+        cv.fill(x - r, rowOf(ys[x - 40]) - r, 2 * r, 2 * r, kWhite, 255, r);
     }
     if (pg[VEL_SENS] > 0) hill(1.0f - 0.8f * (float)pg[VEL_SENS] * kAll, kStep, mix(kWhite, acc, 40), 0);
     const float struck = scenes::ringing(m, 70.0f, 200.0f);

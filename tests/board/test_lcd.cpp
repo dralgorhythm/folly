@@ -165,7 +165,7 @@ struct RandomList {
     int rnd(int n) { return (int)(rng() % (unsigned)n); }
     C make() {
         static const char* kWords[] = {"KICK", "SN", "hat 808", "TEMPO 120", "\xE2\x80\xA6", "Wq", "ABCDEFGHIJKLMNOPQRSTUVWXYZ"};
-        C c{rnd(10), rnd(1000) - 20, rnd(580) - 20, 1 + rnd(300), 1 + rnd(120), rnd(6), rnd(256), (int)rng() & 0xFFFFFF, kWords[rnd(7)]};
+        C c{rnd(11), rnd(1000) - 20, rnd(580) - 20, 1 + rnd(300), 1 + rnd(120), rnd(6), rnd(256), (int)rng() & 0xFFFFFF, kWords[rnd(7)]};
         return c;
     }
     void fresh() { cs.clear(); const int n = 10 + rnd(40); for (int i = 0; i < n; ++i) cs.push_back(make()); }
@@ -209,6 +209,12 @@ struct RandomList {
                 case 5: cv.hatch(c.x, c.y, c.w, c.h, c.col, 60 + c.b / 2); break;
                 case 6: if (depth < 3) { cv.pushClip(c.x, c.y, c.w * 2, c.h * 3); ++depth; } break;
                 case 7: if (depth > 0) { cv.popClip(); --depth; } break;
+                case 10: {   // a live line, between the pixels
+                    std::vector<int16_t> ys((size_t)c.w);
+                    for (int i = 0; i < c.w; ++i) ys[(size_t)i] = (int16_t)(gfx::Canvas::kFine * (c.y + c.h * sin((i + c.b) * 0.05) + dent(c, i)));
+                    cv.line(c.x, ys.data(), c.w, 2 + c.a, c.col, c.b & 1 ? c.y + c.h : -1, c.col ^ 0x404040, 120);
+                    break;
+                }
                 case 9: {   // a scene at a third, over its picture (the empty WORLD page)
                     cv.pushClip(c.x, c.y, c.w, c.h);
                     if (const gfx::Backdrop* bd = views::backdropOf(core::unit::Loom)) cv.picture(c.x - 9, c.y - 9, bd->w, bd->h, *bd, 0, 0);
