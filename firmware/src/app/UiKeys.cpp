@@ -312,10 +312,7 @@ bool Ui::turnSpent(int enc) {
 // ---- C, P, the small ring and the dot: a tap works on the lane picked, held they work on the lanes whose keys are pressed
 bool Ui::verbHere(Key k) const {
     if (ps.shift || ps.held.on || peek_ != Key::Count) return false;
-    if (k == Key::Copy || k == Key::Paste) return ps.mode != Mode::Save && ps.mode != Mode::Record;   // (the same on every page)
-    if (ps.mode == Mode::Song || ps.mode == Mode::Browse || ps.mode == Mode::ProjectM || ps.mode == Mode::Save || ps.mode == Mode::Record) return false;   // (these keys have their own things there)
-    if (k == Key::Add && temp_.byHand()) return false;   // (TEMP held: it keeps the turns, now)
-    return !(k == Key::Clear && ps.lockOn);
+    return !(k == Key::Add && temp_.byHand()) && ps.mode != Mode::Save && ps.mode != Mode::Record;   // (the same on every page; TEMP held, the dot keeps the turns, now)
 }
 const char* Ui::verbName() const {
     switch (holds_.verb) {
@@ -326,11 +323,26 @@ const char* Ui::verbName() const {
         default: return nullptr;
     }
 }
+const char* Ui::verbMarks() const {
+    const Key k = holds_.verb;
+    if (k == Key::Count || k == Key::Add || holds_.marked) return nullptr;
+    const bool ring = k == Key::Clear;
+    if (ring && ps.lockOn) return "LOCKS";
+    if (stepMode_.house()) return stepMode_.marked() ? "STEP" : nullptr;
+    if (onChords()) return "CHORD";
+    if (onTable()) return "CARD";
+    if (onSong()) return !onChanges() ? "SLOT" : ring ? "CHANGE" : nullptr;
+    if (ps.mode == Mode::ProjectM) return "SONG";
+    if (place() == Place::Fx) return ring ? "RESET" : "EFFECT";
+    if (!ring) return nullptr;
+    return onCables() ? "CABLES" : onTaught() ? "ROW" : ps.mode == Mode::Browse && browseKits() ? "KIT" : ps.mode == Mode::Mixer && mixPages().beside() ? "RESET" : nullptr;
+}
 void Ui::verbKeyDown(Key k) {
     if (holds_.rolled >= 0 && holds_.verb != Key::Count) verbLane(holds_.rolled);
     holds_.rolled = -1;
     holds_.verbDid = false;
     holds_.verbAt = clock_.nowMs();
+    holds_.heardTo = k == Key::Add && status_.hitRing() ? status_.hitRing()->lastStep() : -1;
     holds_.verb = k;   // (the last one pressed has the lane keys; another still held does nothing more)
     holds_.verbUsed = holds_.marked = false;
     holds_.homed = 0;
@@ -348,6 +360,7 @@ void Ui::verbKeyUp(Key k) {
     holds_.rolled = -1;
     dirty();
     if (!holds_.verbUsed && k != Key::Copy && clock_.nowMs() - holds_.verbAt < feel::kThoughtMs) verbTap(k);
+    holds_.heardTo = -1;
     if (rolled >= 0) layerDown(rolled);   // the verb was a tap, and the lane key came early: that lane, after it
 }
 // ... and with three bars, on what the page marks: its step, effect, card, slot, chord or song. Once in a hold
@@ -355,25 +368,26 @@ void Ui::verbMarked() {
     const Key k = holds_.verb;
     if (holds_.marked || k == Key::Add) return;   // (the dot keeps lanes, and nothing else)
     holds_.marked = true;
-    if (!pageKey(k)) say(Toast::NothingMarked);
+    if (k == Key::Clear && ps.lockOn) clearStepLocks();
+    else if (!pageKey(k)) say(Toast::NothingMarked);
 }
 void Ui::sayCopied() {
     if (holds_.copied >= 0) say(Toast::LaneCopied, holds_.copied + 1);
     holds_.copied = -1;
 }
 void Ui::verbTap(Key k) {
-    if (k == Key::Clear) {
-        if (holds_.clearLane != ps.sel) hasClearPress_ = false;
-        holds_.clearLane = (int8_t)ps.sel;
-    }
-    pressKey(k);
+    if (k == Key::Clear) {   // on every page: it asks, by the lane's name, and again empties it
+        Str<24> name;
+        name.num(ps.sel + 1).add(" ").upper(laneName(ps.sel));
+        if (!laneHasContent(ps.sel) || confirmed(Ask::Lane, ps.sel, Toast::EmptyAgain, name.c_str())) clearKey();
+    } else if (k == Key::Add) addKey();   // (on every page: none has another use for it)
+    else pressKey(k);
 }
 // A lane key right after the verb: as with L, which of the two comes up first says what was meant
 void Ui::verbPress(int i) {
     if (const Key k = holds_.verb; stepMode_.house() && k != Key::Add && !holds_.verbDid && clock_.nowMs() - holds_.verbAt < feel::kTogetherMs && (stepMode_.sub() || i < 8)) {   // count-ok: the steps' keys
         holds_.verb = Key::Count;
         sayCopied();
-        if (stepMode_.sub() && k == Key::Clear) verbTap(k);   // (NOTES: the framed hit, then its next note)
         layerDown(i);
         if (stepMode_.holds(i)) { stepMode_.usedDown(); pressKey(k); }
         return;
@@ -391,23 +405,16 @@ void Ui::verbLane(int i) {
     const Key k = holds_.verb;
     holds_.verbDid = true;
     holds_.verbUsed = true;
+    holds_.heardTo = -1;   // (a lane's own press: what it has played by now)
     const int sel = ps.sel;
-    const bool fx = ps.mode == Mode::Fx && k == Key::Clear;
-    const int at = fx ? slotPages_.place() : 0;
     ps.sel = i;
     holds_.onLane = true;
-    if (fx) { slotPages_.setPlace(at); slotPages_.key(k); }   // the effect on show, in the same place of that lane
-    else if (k == Key::Copy) copyKey();
+    if (k == Key::Copy) copyKey();
     else if (k == Key::Paste) pasteKey();
     else if (k == Key::Add) addKey();
-    else {
-        if (holds_.clearLane != i) hasClearPress_ = false;   // (twice is twice on one lane)
-        holds_.clearLane = (int8_t)i;
-        clearKey();
-    }
+    else clearKey();
     holds_.onLane = false;
     ps.sel = sel;
-    if (fx) slotPages_.setPlace(at);
     fixPage();
     dirty();
 }
@@ -416,7 +423,7 @@ void Ui::verbLane(int i) {
 void Ui::emptyGroundKey() {
     Str<16> what;
     what.add("GROUND ").num(tp_.pat + 1);
-    if (confirmed(Ask::Ground, tp_.pat, Toast::DeleteAgain, what.c_str())) emptyPattern();
+    if (confirmed(Ask::Ground, tp_.pat, Toast::EmptyAgain, what.c_str())) emptyPattern();
 }
 
 // The small ring held and a knob turned: the knob goes to the value a new sound, effect or World starts with. Its further clicks wait until the ring is up.

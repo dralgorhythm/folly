@@ -183,8 +183,8 @@ void takerig::testUndoWhileRecording() {
     }
     {   // what is older than the song being made stays: a slot put back under it would be another song
         Rig r; withSong(r, 2);
-        r.shiftKey(Key::Clear); r.key(Key::Clear);
-        while (r.pj->rowLen) { r.sv.now += 2000; r.ui->tick(); r.key(Key::Clear); }
+        r.shiftKey(Key::Clear);
+        while (r.pj->rowLen) { r.sv.now += 2000; r.ui->tick(); r.marked(Key::Clear); }
         r.rec(); r.to(3); r.with(Key::Mute, 1); r.to(20);
         r.key(Key::SongK); r.key(Key::SongK);
         ok(has(r.toast(), "STOP FIRST") && !r.pj->rowLen && r.ui->draft() && r.tp.playing, "UNDO stops where the recording began: " + r.toast());

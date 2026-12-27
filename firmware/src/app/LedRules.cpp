@@ -64,7 +64,7 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     for (int g = 0; v.deck && g < kGrounds && g < cap::kLanes; ++g)
         for (int l = 0; l < cap::kLanes; ++l)
             if (lanePlaysOn(pj, pj.grounds[g], l)) { v.filled |= (uint16_t)(1u << g); break; }
-    v.pickLane = v.stepGrid && (ui.laneByPage() || (ui.shift() && !ui.keysOn()));
+    v.pickLane = v.stepGrid && (ui.laneByPage() || ui.verbName() || (ui.shift() && !ui.keysOn()));
     v.notes = v.stepGrid && ui.noteKeys();
     if (v.notes && v.len > 0) {
         const int at = v.laneStep >= 0 && !ui.stepMode().picked() ? v.laneStep : v.cursor % v.len;

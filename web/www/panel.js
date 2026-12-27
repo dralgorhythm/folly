@@ -54,9 +54,9 @@ const label = (key) => LABELS[key] || key[0] + key.slice(1).toLowerCase();
 const TIPS = {
   STOP: "the square: stop", PLAY: "the triangle: play, or stop",
   REC: "the large ring: records what you play into the steps. With SHIFT: the audio recorder, where a drum loop stands in for the line input",
-  ADD: "the dot: what the lane just played becomes its steps. On DECK's song: what all ten played becomes the next Ground",
+  ADD: "the dot: what the lane just played becomes its steps, on every page. With SHIFT: what all ten played becomes the next Ground",
   UP: "+: the lane before, on every page. On DECK, up its list", DOWN: "\u2212: the lane after, on every page. On DECK, down its list",
-  CLEAR: "the small ring: clears the lane's edits, twice empties it. Hold it and turn a knob: back where it began",
+  CLEAR: "the small ring: asks, and again empties the lane. Hold it and press three bars: the thing the page marks. Hold it and turn a knob: back where it began",
   LEFT: "\u25c1: back along what the page has. On HOME, the Ground before", RIGHT: "\u25b7: on along what the page has. On HOME, the next Ground",
   OK: "three bars: yes to what is lit",
   COPY: "C: the lane. Held, with three bars: the one thing the page marks. With SHIFT, the Ground", PASTE: "P: onto the lane. Held, with three bars: where the page marks. With SHIFT, the Ground",

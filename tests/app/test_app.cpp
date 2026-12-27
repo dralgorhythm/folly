@@ -192,6 +192,7 @@ struct Rig {
     ~Rig() { delete seq; delete ui; delete lib; delete pj; }
     void key(Key k) { ui->keyDown(k); ui->keyUp(k); }
     void marked(Key k) { ui->keyDown(k); key(Key::Ok); ui->keyUp(k); sv.now += 200; ui->tick(); }   // C or P held, and three bars: the thing the page marks
+    void clears() { key(Key::Clear); sv.now += 200; key(Key::Clear); }   // the small ring asks for the lane, and again empties it
     void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
     void home() { key(Key::Lane); }
     // the panel map (Views.h): a place's key, then the arrows to the face. Bounded: a face that never comes is a failed check, not a hang
@@ -449,11 +450,11 @@ static void testRowFace() {
     ok(r.ui->mode() == Mode::Song && r.pj->rowLen == 3 && r.pj->row[1].ground == 8 && r.pj->row[2].ground == 9 && r.pj->row[2].times == 1,
        "the ring held, lane keys 9 and 10 type Grounds 9 and 10: over the slot picked, then a new one after the end; letting go leaves the page open");
     r.key(Key::Up); r.key(Key::Up); r.key(Key::Up);
-    r.key(Key::Clear);
+    r.marked(Key::Clear);
     ok(r.pj->rowLen == 2 && r.pj->row[0].ground == 8 && r.ui->rowCursor() == 0 && has(r.toast(), "SLOT 1 REMOVED"), "the small ring removes the slot picked: " + r.toast());
     r.key(Key::SongK);
     ok(r.pj->rowLen == 3 && r.pj->row[0].ground == 1 && has(r.toast(), "UNDONE: SLOT 1 REMOVED"), "UNDO brings the removed slot back: " + r.toast());
-    r.key(Key::Clear);
+    r.marked(Key::Clear);
     ok(r.pj->rowLen == 2 && r.pj->row[0].ground == 8, "and it can go again");
     {   // the fourth knob picks a Starter; SHIFT + OK deals it onto the picked slot's Ground: the Ground only, and UNDO takes it back
         ok(r.label(3) == "NEXT PART" && r.val(3) == kNextPartNames[0], "the fourth knob rests on NEXT PART, CHORUS: " + r.val(3));
@@ -564,7 +565,7 @@ static void testRowFace() {
     r.key(Key::Play);
     // EXPORT makes the song now
     ok(r.ui->exportSongIndex() == kRowSong, "with a song, EXPORT makes the song");
-    r.ui->debugFirstPages(); r.key(Key::Glob); r.key(Key::Right); r.key(Key::Clear); r.key(Key::Clear);
+    r.ui->debugFirstPages(); r.key(Key::Glob); r.key(Key::Right); r.marked(Key::Clear); r.marked(Key::Clear);
     ok(!r.pj->rowLen && r.ui->exportSongIndex() == 0, "the last slot removed: EXPORT is Ground 1 again");
     for (int i = 0; i < cap::kRowSlots + 2; ++i) r.key(Key::Ok);
     ok(r.pj->rowLen == cap::kRowSlots && has(r.toast(), "SONG IS FULL"), "the song fills and then says so: " + r.toast());
@@ -621,7 +622,7 @@ static void testThinOnHome() {
     r.key(Key::SongK); ok(!h.rests && has(r.toast(), "UNDONE: LANE 1 THIN") && !has(r.toast(), "THIN 1"), "UNDO names the lane once: " + r.toast());
     r.turn(6, 40); ok(r.val(6) == "1 OF 8", "the strongest plays: " + r.val(6));
     r.house(0); r.tap(1); ok(has(r.toast(), "HOME'S THIN RESTS IT"), "a step written where THIN rests it says so: " + r.toast());
-    r.home(); r.key(Key::Clear); r.sv.now += 100; r.key(Key::Clear); ok(!h.rests, "an emptied lane has no THIN");
+    r.home(); r.clears(); ok(!h.rests, "an emptied lane has no THIN");
     h.under = SRC_FOLLOW; h.follow = 3; r.home();
     r.turn(6, 1); ok(!h.rests && has(r.toast(), "IT FOLLOWS LANE 4"), "a lane that follows names the one to thin: " + r.toast());
     // a controller learns it, by its lane; the small ring held takes it OFF; no mover reaches it
@@ -838,9 +839,9 @@ static void testTableFace() {
     ok(!r.tp.cards.idAt(CardSlot::When), "the three bars plays the picked slot's card: down, it lifts (" + r.toast() + ")");
     r.key(Key::Ok);
     ok(r.tp.cards.idAt(CardSlot::When) == d01, "and lands again");
-    r.key(Key::Clear);
+    r.marked(Key::Clear);
     ok(!r.pj->hand[0] && !r.tp.cards.any() && has(r.toast(), "LEFT THE HAND"), "the small ring takes the card out of the hand, lifting it first: " + r.toast());
-    r.key(Key::Clear);
+    r.marked(Key::Clear);
     ok(!r.pj->hand[0] && r.pj->hand[1] == m13, "on an empty slot it does nothing");
     r.key(Key::Right);
     ok(r.ui->place() == Place::Deck && r.ui->onSong() && r.label(0) == "GROUND", "the right arrow shows the song: " + r.labels(0));
@@ -1139,7 +1140,7 @@ static void testBasics() {
     r.turn(1, -4); ok(L.st[4].hasLock(pr::RESO), "reso lock on step 5");
     r.shiftKey(Key::Right); ok(r.ui->page() == enginePage("AMP") && r.ui->lockOpen(), "the arrows move BODY's faces and keep the lock");
     r.turn(3, 1); ok(L.st[4].hasLock(pr::RELEASE), "AMP's RELEASE is lockable"); r.shiftKey(Key::Left);
-    r.key(Key::Clear); ok(L.st[4].nLocks == 0, "CLEAR removes the step's locks");
+    r.marked(Key::Clear); ok(L.st[4].nLocks == 0, "CLEAR removes the step's locks");
     r.tap(4); ok(!r.ui->lockOpen(), "tapping the locked step leaves lock mode");
     ok(r.ui->mode() == Mode::Sound, "still on the sound page");
     r.home(); ok(r.ui->mode() == Mode::Play && !r.ui->lockOpen(), "going to PLAY clears a lock");
@@ -1608,7 +1609,9 @@ static void testTheatreLayers() {
     ok(r.ui->face() == 0, "MIX opens on the theatre");
     const Ground before = r.pj->grounds[0];
     r.key(Key::Clear);
-    ok(!memcmp(&before, &r.pj->grounds[0], sizeof before) && has(r.toast(), "PAGES BESIDE"), "the small ring does nothing here and says where it works");
+    ok(!memcmp(&before, &r.pj->grounds[0], sizeof before) && has(r.toast(), "AGAIN EMPTIES 1 "), "the small ring is the lane's here too, and asks: " + r.toast());
+    r.marked(Key::Clear);
+    ok(!memcmp(&before, &r.pj->grounds[0], sizeof before) && has(r.toast(), "NOTHING MARKED"), "with three bars it says that nothing is marked: " + r.toast());
     r.key(Key::Ok);
     ok(r.ui->mode() == Mode::Mixer && has(r.toast(), "NOTHING TO PICK"), "three bars has nothing to pick here, says so, and stays: " + r.toast());
 }
@@ -1944,7 +1947,7 @@ static void testEmptyPattern() {
 
     r.sv.now += 9000;
     r.shiftKey(Key::Clear);
-    ok(same(r, *before) && has(r.toast(), "AGAIN DELETES GROUND 1"), "once, it asks: " + r.toast());
+    ok(same(r, *before) && has(r.toast(), "AGAIN EMPTIES GROUND 1"), "once, it asks: " + r.toast());
     r.sv.now += 9000;
     r.shiftKey(Key::Clear);
     ok(same(r, *before), "long after, it asks again");
@@ -1956,13 +1959,13 @@ static void testEmptyPattern() {
         const auto asks = [](const char* after, auto&& other) {
             Rig q;
             q.shiftKey(Key::Clear);
-            ok(has(q.toast(), "AGAIN DELETES GROUND 1"), std::string("asked before ") + after + ": " + q.toast());
+            ok(has(q.toast(), "AGAIN EMPTIES GROUND 1"), std::string("asked before ") + after + ": " + q.toast());
             q.sv.now += 1000;
             other(q);
             const std::unique_ptr<Project> now(new Project(*q.pj));
             q.sv.now += 200;
             q.shiftKey(Key::Clear);
-            ok(!memcmp(&now->grounds[0], &q.pj->grounds[0], sizeof(Ground)) && has(q.toast(), "AGAIN DELETES GROUND 1"), std::string("after ") + after + " it asks afresh: " + q.toast());
+            ok(!memcmp(&now->grounds[0], &q.pj->grounds[0], sizeof(Ground)) && has(q.toast(), "AGAIN EMPTIES GROUND 1"), std::string("after ") + after + " it asks afresh: " + q.toast());
         };
         asks("a page key", [](Rig& q) { q.key(Key::Osc1); });
         asks("a lane key", [](Rig& q) { q.ui->layerDown(2); q.ui->layerUp(2); });
@@ -1984,7 +1987,7 @@ static void testEmptyPattern() {
         Rig s;
         s.key(k);
         empties(s);
-        ok(s.lane(5).eu, std::string("nothing on a list: ") + s.toast());
+        ok(!s.lane(5).eu && has(s.toast(), "GROUND 1 EMPTIED"), "and from a list, the same as anywhere: " + s.toast());
     }
     Rig st;
     st.step();
@@ -2022,13 +2025,13 @@ static void testClearDrivenLane() {
         setSource(g.lanes[0], source);
         g.lanes[0].world = 0;
         g.lanes[0].follow = 1;
-        r.key(Key::Clear); r.sv.now += 100;
-        ok(!has(r.toast(), "EMPTY") && heardFrom(g.lanes[0]) == source, "CLEAR once on a driven lane takes the edits: " + r.toast());
+        r.key(Key::Clear); r.sv.now += 200;
+        ok(has(r.toast(), "AGAIN EMPTIES 1 ") && heardFrom(g.lanes[0]) == source, "CLEAR once on a driven lane asks: " + r.toast());
         r.key(Key::Clear);
         ok(!lanePlaysOn(*r.pj, g, 0) && heardFrom(g.lanes[0]) == SRC_STEPS && has(r.toast(), "LANE 1 EMPTIED"), "CLEAR twice silences it: " + r.toast());
         r.key(Key::SongK);
         ok(heardFrom(g.lanes[0]) == source && lanePlaysOn(*r.pj, g, 0), "one UNDO gives it back");
-        r.key(Key::Clear); r.sv.now += 1000; r.key(Key::Clear); r.sv.now += 1000;
+        r.clears(); r.sv.now += 1000;
         for (LaneHead& h : g.lanes) h.euK = 0, setSource(h, SRC_STEPS);   // a Ground of nothing but driven lanes: SHIFT + CLEAR twice empties it
         for (int l = 0; l < kLanes; ++l) for (int s = 0; s < cap::kMaxSteps; ++s) setStepOn(stepAt(g, l, s), false);
         setSource(g.lanes[0], source);
@@ -2041,7 +2044,7 @@ static void testUndoFillNav() {
     Rig r;
     auto L0 = r.lane(0);
     L0.st[1].ov = 1; const uint8_t eu0 = L0.eu;
-    r.key(Key::Clear);
+    r.clears();
     ok(!L0.eu && !L0.st[1].ov && has(r.toast(), "LANE 1 EMPTIED"), "CLEAR empties the lane and says how to undo");
     r.key(Key::SongK); ok(L0.eu == eu0 && L0.st[1].ov && has(r.toast(), "UNDONE"), "UNDO restores the emptied lane");
     r.key(Key::SongK); ok(has(r.toast(), "NOTHING TO UNDO"), "one level only");
@@ -2747,7 +2750,7 @@ static void testLearn() {
         const auto open = [&] { r.home(); r.ui->debugFirstPages(); r.shiftKey(Key::Info); r.key(Key::Right); r.key(Key::Right); };
         open();
         ok(r.ui->onTaught() && r.label(4) == "ROW" && r.cell(4).dis && r.ui->taughtRow() == -1, "TAUGHT, with nothing taught");
-        r.key(Key::Clear); ok(has(r.toast(), "NOTHING TO CLEAR"), "nothing to forget: " + r.toast());
+        r.marked(Key::Clear); ok(has(r.toast(), "NOTHING TO CLEAR"), "nothing to forget: " + r.toast());
         r.turn(4, 1); ok(has(r.toast(), "NO CONTROLLER TAUGHT"), "and the knob says so: " + r.toast());
         r.mix();
         learn(r, 0); cc(r, 74, 10); learn(r, 1); cc(r, 75, 10); learn(r, 2); cc(r, 76, 10, 4);
@@ -2764,9 +2767,9 @@ static void testLearn() {
         cc(r, 76, 40, 4);
         ok(r.val(4) == "2/3", "a row picked by hand stays while a worn controller chatters");
         const Project was = *r.pj;
-        r.key(Key::Clear); r.sv.now += 230; r.key(Key::Clear);
+        r.marked(Key::Clear); r.sv.now += 30; r.marked(Key::Clear);
         ok(r.ui->controllers().count() == 3 && has(r.toast(), "AGAIN FORGETS CC 75"), "the ring asks, and a bounce is no answer: " + r.toast());
-        r.sv.now += 500; r.key(Key::Clear);
+        r.sv.now += 500; r.marked(Key::Clear);
         ok(r.ui->controllers().count() == 2 && r.ui->controllers().at(0).cc == 74 && r.ui->controllers().at(1).cc == 76 && has(r.toast(), "CC 75 FORGOTTEN"), "the ring forgets the row, and the rest stay in order: " + r.toast());
         ok(!memcmp(&was, r.pj, sizeof was), "and nothing in the song moves");
         r.sv.now += 3000; r.key(Key::SongK);   // UNDO straight after a forget is the list's; the next one is the song's (the PAN taught first was turned by its controller)
@@ -2776,11 +2779,11 @@ static void testLearn() {
         r.shiftKey(Key::SongK);
         ok(!memcmp(&was, r.pj, sizeof was), "and REDO has it again");
         ok(r.ui->controllers().at(1).cc == 75 && r.val(4) == "2/3", "the row is in its old place, and under the hand: " + r.val(4));
-        r.sv.now += 3000; r.key(Key::Clear); r.sv.now += 500; r.key(Key::Clear);
+        r.sv.now += 3000; r.marked(Key::Clear); r.sv.now += 500; r.marked(Key::Clear);
         ok(r.ui->controllers().count() == 2 && r.ui->controllers().find(75, 0) < 0, "forgotten again");
         r.ui->midiKnobs();
         ok(!has(r.sv.controllers, "75 1") && has(r.sv.controllers, "76 5"), "the card has it so: " + r.sv.controllers);
-        for (int i = 0; i < 4; ++i) { r.sv.now += 500; r.key(Key::Clear); }
+        for (int i = 0; i < 4; ++i) { r.sv.now += 500; r.marked(Key::Clear); }
         ok(!r.ui->controllers().count() && r.val(4) == "-", "the last one gone");
         r.mix();
         learn(r, 0); cc(r, 74, 10); learn(r, 1); cc(r, 75, 10);
@@ -2877,7 +2880,7 @@ static void testLearn() {
         if (where == 2) r.ui->keyUp(Key::Spare);
         ok(!r.ui->controllers().count(), at + "forgotten");
         r.key(Key::Clear);
-        ok(!has(r.toast(), "CONTROLLER") && (where || has(r.toast(), "EMPTIED")), at + "INFO let go, the ring is the lane's again: " + r.toast());
+        ok(has(r.toast(), "AGAIN EMPTIES 1"), at + "INFO let go, the ring is the lane's again: " + r.toast());
     }
     {   // every knob of the lane's sound and of MIX, a greyed one or one that nothing can learn too
         Rig r;
@@ -5957,7 +5960,7 @@ static void testFxLocks() {
         ok(a.st[2].lockValue(fxk(FX_COMP, 1), -1) == r.pj->fx.comp[1] - 2, "COMP THRESH locks on the step");
         r.key(Key::Mixer);
         ok(r.ui->mode() == Mode::Mixer && !r.ui->wholeMix() && r.ui->lockOpen(), "from everything's half to the lane's, and the lock stays");
-        r.key(Key::Clear);
+        r.marked(Key::Clear);
         ok(a.st[2].nLocks == 0, "CLEAR clears the step's locks, effects included");
         r.key(Key::Sub); r.ui->tick();
         ok(r.ui->mode() == Mode::Step && !r.ui->lockOpen(), "STEP goes back to the step, the lock closed");
@@ -6457,7 +6460,7 @@ static void testExportScreen() {
     ok(r.ui->exporting() && r.tp.playing, "a MIDI file leaves what plays alone");
     r.sv.exportResult = EXPORT_DONE; r.ui->tick(); r.tp.playing = 0; r.turn(6, -2);
     r.sv.exportResult = EXPORT_RUNNING;
-    r.key(Key::Clear); ok(r.ui->deleteAsked() == -1 && !r.sv.card[0].size(), "the small ring deletes nothing on EXPORT: " + r.toast());
+    r.marked(Key::Clear); ok(r.ui->deleteAsked() == -1 && !r.sv.card[0].size(), "the small ring deletes nothing on EXPORT: " + r.toast());
 }
 
 // A new project has nothing to play. The factory's come ahead of the card on PROJECT, and loading one gives a copy to change
@@ -6588,7 +6591,7 @@ static void testFactoryProjects() {
     const int bpm = r.pj->bpm;
     r.pj->bpm = 140; r.okLoad();
     ok(r.pj->bpm == bpm, "it can be changed, and loading it again gives the original");
-    r.key(Key::Clear); ok(has(r.toast(), "TURN ROW TO A SAVED SONG FIRST") && r.ui->deleteAsked() == -1, "and it cannot be deleted: " + r.toast());
+    r.marked(Key::Clear); ok(has(r.toast(), "TURN ROW TO A SAVED SONG FIRST") && r.ui->deleteAsked() == -1, "and it cannot be deleted: " + r.toast());
     r.pj->bpm = 140;
     r.saves(); ok(r.ui->slot() == 0 && has(r.toast(), "SAVED TO SLOT 1"), "a save on its row goes to the first empty slot: " + r.toast());
     { SlotInfo si; ok(r.sv.slotInfo(0, si) && std::string(si.name) == "PORCH LIGHT" && si.bpm == 140 && r.ui->loadedSlot() == 0, "a changed copy goes to a slot under its own name"); }
@@ -6605,31 +6608,31 @@ static void testFactoryProjects() {
 static void testDeleteSlot() {
     Rig r;
     r.memory(2);
-    r.key(Key::Clear); ok(has(r.toast(), "SLOT 3 IS EMPTY") && r.ui->deleteAsked() == -1, "an empty slot has nothing to delete: " + r.toast());
+    r.marked(Key::Clear); ok(has(r.toast(), "SLOT 3 IS EMPTY") && r.ui->deleteAsked() == -1, "an empty slot has nothing to delete: " + r.toast());
     const int bpm = r.pj->bpm;
     r.saves();
     const std::vector<uint8_t> saved = r.sv.card[2];
     laneEd(*r.pj, 0, 0).root = 31;   // the project in memory, ahead of the card
 
-    r.key(Key::Clear);
+    r.marked(Key::Clear);
     ok(r.ui->deleteAsked() == 2 && has(r.toast(), "AGAIN DELETES PROJECT 3") && r.sv.card[2] == saved, "the first press only asks: " + r.toast());
-    r.key(Key::Clear); ok(r.sv.card[2] == saved && r.ui->deleteAsked() == 2, "a bounce of that press is not the second one");
+    r.marked(Key::Clear); ok(r.sv.card[2] == saved && r.ui->deleteAsked() == 2, "a bounce of that press is not the second one");
     r.key(Key::Right); ok(r.ui->deleteAsked() == -1 && r.ui->slot() == 3, "moving on takes the question back");
     r.key(Key::Left);
-    r.key(Key::Clear); r.turn(0, 1); r.turn(0, -1); ok(r.ui->deleteAsked() == -1, "so does a knob");
-    r.key(Key::Clear); r.tap(0); ok(r.ui->deleteAsked() == -1, "and a layer key");
-    r.key(Key::Clear); r.ui->keyDown(Key::Shift); ok(r.ui->deleteAsked() == -1, "and SHIFT"); r.ui->keyUp(Key::Shift);
-    r.key(Key::Clear); r.sv.now += 3999; r.ui->tick(); ok(r.ui->deleteAsked() == 2, "it waits four seconds");
+    r.marked(Key::Clear); r.turn(0, 1); r.turn(0, -1); ok(r.ui->deleteAsked() == -1, "so does a knob");
+    r.marked(Key::Clear); r.tap(0); ok(r.ui->deleteAsked() == -1, "and a layer key");
+    r.marked(Key::Clear); r.ui->keyDown(Key::Shift); ok(r.ui->deleteAsked() == -1, "and SHIFT"); r.ui->keyUp(Key::Shift);
+    r.marked(Key::Clear); r.sv.now += 3799; r.ui->tick(); ok(r.ui->deleteAsked() == 2, "it waits four seconds");
     r.sv.now += 1; r.ui->tick(); ok(r.ui->deleteAsked() == -1, "and no longer");
-    r.key(Key::Clear); r.sv.now += 4000; r.ui->tick(); r.key(Key::Clear); ok(r.sv.card[2] == saved && r.ui->deleteAsked() == 2, "a press after that asks again");
+    r.marked(Key::Clear); r.sv.now += 4000; r.ui->tick(); r.marked(Key::Clear); ok(r.sv.card[2] == saved && r.ui->deleteAsked() == 2, "a press after that asks again");
 
-    r.sv.now += 400; r.sv.deleteFails = true; r.key(Key::Clear);
+    r.sv.now += 400; r.sv.deleteFails = true; r.marked(Key::Clear);
     ok(r.sv.card[2] == saved && has(r.toast(), "NOT DELETED") && r.ui->loadedSlot() == 2, "a card that refuses says so, and the project stays: " + r.toast());
     r.sv.deleteFails = false;
-    r.key(Key::Clear); r.sv.now += 4001; r.key(Key::Clear); ok(r.sv.card[2] == saved && r.ui->deleteAsked() == 2, "four seconds count without a tick too");
+    r.marked(Key::Clear); r.sv.now += 4001; r.marked(Key::Clear); ok(r.sv.card[2] == saved && r.ui->deleteAsked() == 2, "four seconds count without a tick too");
     r.sv.now += 4001; r.ui->tick();
 
-    r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear);
+    r.marked(Key::Clear); r.sv.now += 400; r.marked(Key::Clear);
     ok(r.sv.card[2].empty() && r.val(4) == "3 EMPTY" && has(r.toast(), "SLOT 3 DELETED"), "the second press deletes: " + r.toast());
     ok(r.ui->loadedSlot() == kNoSlot && laneEd(*r.pj, 0, 0).root == 31 && r.pj->bpm == bpm, "what is in memory stays, and is no longer the loaded slot");
     r.undoes();
@@ -6640,11 +6643,11 @@ static void testDeleteSlot() {
 
     // a slot that was not the loaded one
     r.key(Key::Right); r.saves(); r.key(Key::Left);
-    r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear); ok(r.ui->loadedSlot() == 3, "deleting another slot leaves the loaded one");
+    r.marked(Key::Clear); r.sv.now += 400; r.marked(Key::Clear); ok(r.ui->loadedSlot() == 3, "deleting another slot leaves the loaded one");
     r.undoes(); ok(r.ui->loadedSlot() == 3, "and so does its undo");
 
     // the undo fails: it stays
-    r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear);
+    r.marked(Key::Clear); r.sv.now += 400; r.marked(Key::Clear);
     r.sv.saveFails = true; r.undoes(); ok(r.sv.card[2].empty() && has(r.toast(), "NOT UNDONE"), "an undo the card refuses says so: " + r.toast());
     r.sv.saveFails = false; r.undoes(); ok(!r.sv.card[2].empty() && has(r.toast(), "UNDONE: DELETE"), "and can be tried again: " + r.toast());
 
@@ -6652,46 +6655,46 @@ static void testDeleteSlot() {
     const std::vector<uint8_t> three = r.sv.card[2], four = r.sv.card[3];
     r.pj->bpm = 141; r.key(Key::Right); r.saves(); r.key(Key::Left); r.pj->bpm = bpm;
     const std::vector<uint8_t> four2 = r.sv.card[3];
-    r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear);
-    r.key(Key::Right); r.sv.deleteFails = true; r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear); r.sv.deleteFails = false;
+    r.marked(Key::Clear); r.sv.now += 400; r.marked(Key::Clear);
+    r.key(Key::Right); r.sv.deleteFails = true; r.marked(Key::Clear); r.sv.now += 400; r.marked(Key::Clear); r.sv.deleteFails = false;
     ok(r.sv.card[3] == four2 && has(r.toast(), "NOT DELETED"), "a second delete is refused");
     r.undoes();
     { int missing = 0; ok(r.sv.loadSlot(2, *back, missing) && back->bpm == bpm && has(r.toast(), "DELETE OF SLOT 3"), "the undo still writes slot 3's own project back: " + r.toast()); }
 
     // a slot that fails to load leaves a deleted project's copy
-    r.key(Key::Left); r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear);
+    r.key(Key::Left); r.marked(Key::Clear); r.sv.now += 400; r.marked(Key::Clear);
     std::vector<uint8_t> bad = four2; bad[200] ^= 0xFF; r.sv.card[3] = bad; r.ui->refreshCard();
     r.key(Key::Right); r.okLoad(); ok(has(r.toast(), "UNREADABLE"), "a slot that cannot be read says so");
     r.undoes();
     { int missing = 0; ok(r.sv.loadSlot(2, *back, missing) && back->bpm == bpm, "and the undo still has the deleted project"); }
 
     // a slot that cannot be read: one press more, then it goes for good, and the undo waiting from before stays
-    r.key(Key::Left); r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear);   // (waiting: slot 3)
-    r.key(Key::Right); r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear);
+    r.key(Key::Left); r.marked(Key::Clear); r.sv.now += 400; r.marked(Key::Clear);   // (waiting: slot 3)
+    r.key(Key::Right); r.marked(Key::Clear); r.sv.now += 400; r.marked(Key::Clear);
     ok(r.sv.card[3] == bad && has(r.toast(), "UNREADABLE: "), "it says there is no way back first: " + r.toast());
-    r.sv.now += 400; r.key(Key::Clear);
+    r.sv.now += 400; r.marked(Key::Clear);
     ok(r.sv.card[3].empty() && has(r.toast(), "SLOT 4 DELETED"), "and goes on the next press: " + r.toast());
     r.undoes();
     { int missing = 0; ok(r.sv.loadSlot(2, *back, missing) && back->bpm == bpm, "the undo from before it still works"); }
 
     // a deleted song does not come back over one saved to its slot since
-    r.saves(); r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear);
+    r.saves(); r.marked(Key::Clear); r.sv.now += 400; r.marked(Key::Clear);
     r.saves();
     { const std::vector<uint8_t> there = r.sv.card[3]; r.undoes(); ok(!there.empty() && r.sv.card[3] == there, "the song saved to the slot since stays: " + r.toast()); }
 
     // what the toast has to say
-    r.key(Key::Left); r.sv.peekMissing = 2; r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear); r.sv.peekMissing = 0;
+    r.key(Key::Left); r.sv.peekMissing = 2; r.marked(Key::Clear); r.sv.now += 400; r.marked(Key::Clear); r.sv.peekMissing = 0;
     ok(has(r.toast(), "UNDO LOSES 2 SAMPLES"), "an undo that loses samples says so first: " + r.toast());
     r.undoes();
-    r.sv.fellBack = true; r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear); r.sv.fellBack = false;
+    r.sv.fellBack = true; r.marked(Key::Clear); r.sv.now += 400; r.marked(Key::Clear); r.sv.fellBack = false;
     ok(has(r.toast(), "UNDO BRINGS OLDER SAVE"), "so does one that brings the save before: " + r.toast());
     r.undoes();
 
     // both, with the longest name a slot can have: the way back still fits on the screen
     { memset(r.pj->name, 0, sizeof r.pj->name); strcpy(r.pj->name, "ABCDEFGHIJKLMNO"); r.sv.saveSlot(2, *r.pj); r.ui->refreshCard(); }
-    r.sv.fellBack = true; r.sv.peekMissing = 12; r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear); r.sv.fellBack = false; r.sv.peekMissing = 0;
+    r.sv.fellBack = true; r.sv.peekMissing = 12; r.marked(Key::Clear); r.sv.now += 400; r.marked(Key::Clear); r.sv.fellBack = false; r.sv.peekMissing = 0;
     ok(has(r.toast(), "UNDO LOSES 12 SAMPLES"), "and both together: " + r.toast());
-    r.sv.now += 5; r.key(Key::Clear); ok(has(r.toast(), "UNDO LOSES 12 SAMPLES"), "a bounce of that press leaves the message");
+    r.sv.now += 5; r.marked(Key::Clear); ok(has(r.toast(), "UNDO LOSES 12 SAMPLES"), "a bounce of that press leaves the message");
     r.undoes();
     delete back;
     {   // a card that has gone: nothing was deleted, whatever it took to find out
@@ -6699,7 +6702,7 @@ static void testDeleteSlot() {
         c.memory();
         c.saves();
         c.sv.pulled = true;
-        c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear);
+        c.marked(Key::Clear); c.sv.now += 400; c.marked(Key::Clear); c.sv.now += 400; c.marked(Key::Clear);
         ok(!has(c.toast(), "SLOT 1 DELETED") && has(c.toast(), "NOT DELETED") && c.ui->loadedSlot() == 0, "a pulled card is not a delete: " + c.toast());
         c.sv.pulled = false;
         c.ui->refreshCard();
@@ -6711,9 +6714,9 @@ static void testDeleteSlot() {
         c.memory();
         c.pj->bpm = 100; c.saves();
         c.key(Key::Right); c.pj->bpm = 110; c.saves(); c.key(Key::Left);
-        c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear); c.sv.now += 400;            // slot 1 goes, and slot 2 is the loaded one
+        c.marked(Key::Clear); c.sv.now += 400; c.marked(Key::Clear); c.sv.now += 400;            // slot 1 goes, and slot 2 is the loaded one
         c.key(Key::Right); c.sv.card[1][200] ^= 0xFF; c.ui->refreshCard();
-        c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear); c.sv.now += 400;   // and slot 2, unreadable
+        c.marked(Key::Clear); c.sv.now += 400; c.marked(Key::Clear); c.sv.now += 400; c.marked(Key::Clear); c.sv.now += 400;   // and slot 2, unreadable
         c.undoes();
         ok(c.sv.card[1].empty() && c.ui->loadedSlot() == kNoSlot, "the undo of slot 1 leaves no LOADED on slot 2");
         c.saves(); c.undoes(); ok(!c.sv.card[1].empty() && c.ui->loadedSlot() == 1, "a save to it stays, whatever UNDO does");
@@ -6722,11 +6725,12 @@ static void testDeleteSlot() {
         c.pj->bpm = 77; c.okLoad(); ok(c.pj->bpm == 120, "loaded");
         c.sv.readFails = true; c.okLoad(); c.sv.readFails = false; ok(has(c.toast(), "UNREADABLE") && c.pj->bpm == 120, "a read that fails leaves memory");
         c.undoes(); ok(c.pj->bpm == 77, "and the load's undo");
-        c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear); c.sv.now += 400;            // slot 1 goes, its copy waiting
+        c.marked(Key::Clear); c.sv.now += 400; c.marked(Key::Clear); c.sv.now += 400;           // slot 1 goes, its copy waiting
         c.sv.saveSlot(2, *c.pj); c.ui->refreshCard();
         c.pj->bpm = 133;
         c.key(Key::Right); c.key(Key::Right); c.sv.readFails = true; c.okLoad(); c.sv.readFails = false;
         ok(has(c.toast(), "UNREADABLE"), "a slot that cannot be read says so");
+        c.undoes();   // (the tempo, then the delete)
         c.undoes();
         { int m = 0; ok(c.sv.loadSlot(0, *b, m) && b->bpm == 120, "and the deleted project's copy is still the deleted project"); }
         delete b;
@@ -7411,7 +7415,7 @@ static void testSoundsOnAndWords() {
     Ground& g = r.pj->grounds[r.tp.pat];
     setSource(g.lanes[0], SRC_STEPS);
     setStepOn(stepAt(g, 0, 0), true);
-    r.key(Key::Clear); ok(has(r.toast(), "LANE 1 EMPTIED"), "the small ring on written steps empties the lane, and says so: " + r.toast());
+    r.clears(); ok(has(r.toast(), "LANE 1 EMPTIED"), "the small ring on written steps empties the lane, and says so: " + r.toast());
     g.lanes[0].pitch = (uint8_t)Follow::Key;
     r.house(1);
     r.tp.playing = 1;
@@ -8506,27 +8510,27 @@ static void testMint() {
     ok(r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER] == filter && r.pj->hand[1] == id, "TEMP let go: FILTER is home, the card stays");
     r.key(Key::Ok);
     ok(r.tp.cards.idAt((CardSlot)r.pj->minted[0].slot) == id && r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER] == held && has(r.toast(), name.c_str()), "played, it does the gesture again: " + r.toast());
-    r.key(Key::Clear);
+    r.marked(Key::Clear);
     ok(!r.pj->hand[1] && !r.tp.cards.any() && r.pj->minted[0].id == id && r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER] == filter, "the small ring: out of the hand and lifted, still the project's");
     r.turn(4, -1);
     ok(r.pj->hand[1] == id, "it waits in the list after the deck's cards: one click back from empty");
     rowSlotInsert(*r.pj, 0, 0);
     rowSlotInsert(*r.pj, 1, 0);
     rowEventAdd(*r.pj, 1, 4, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, id});
-    r.key(Key::Clear);
-    r.key(Key::Clear);
+    r.marked(Key::Clear);
+    r.marked(Key::Clear);
     ok(r.pj->minted[0].id == id && has(r.toast(), "THE SONG PLAYS IT"), "a card the song plays is not thrown away, and the panel says why (L6): " + r.toast());
     rowSlotRemove(*r.pj, 1);
     rowSlotRemove(*r.pj, 0);
-    r.key(Key::Clear);
+    r.marked(Key::Clear);
     ok(!r.pj->minted[0].id && !r.pj->hand[1] && has(r.toast(), (name + " GONE").c_str()), "the small ring twice throws it away: " + r.toast());
-    r.key(Key::Clear);
+    r.marked(Key::Clear);
     ok(has(r.toast(), "NOTHING TO CLEAR") && !r.pj->minted[0].id, "a third press has nothing left to do and says so: " + r.toast());
     r.key(Key::SongK);
     ok(r.pj->minted[0].id == id && has(r.toast(), "UNDONE"), "UNDO brings it back: " + r.toast());
     r.pj->hand[0] = cardId("D01");
     r.key(Key::Up);
-    r.key(Key::Clear); r.key(Key::Clear);
+    r.marked(Key::Clear); r.marked(Key::Clear);
     ok(r.pj->minted[0].id == id && !r.pj->hand[0], "the second press does nothing for a deck card");
     // a full hand: the card is still made, and waits in the list
     for (int i = 0; i < cap::kHandSlots; ++i) r.pj->hand[i] = (uint16_t)(13 + i);
@@ -8617,7 +8621,7 @@ static void testKeepKit() {
     const int last = r.ui->browseIdx();
     ok(last == kFactoryKitCount + 1 && std::string(r.ui->browseKitName(last)) == "DUSK" && r.ui->browse().keepRow(last) && r.label(1) == "CURSOR" && r.label(2) == "CHARACTER",
        "the last row keeps the song as a kit, under the song's name: " + r.label(1) + ", " + r.label(2));
-    r.key(Key::Clear);
+    r.marked(Key::Clear);
     ok(has(r.toast(), "NOTHING TO CLEAR") && !memcmp(&before, &r.pj->grounds[r.tp.pat], sizeof(Ground)), "the small ring there clears nothing: " + r.toast());
     r.pj->sounds[3].colour[engines::colour::PAN] = 222;
     r.key(Key::Ok);
@@ -8650,17 +8654,17 @@ static void testKeepKit() {
     // delete: only the player's, on the second press, and never the lane
     r.key(Key::Left); r.key(Key::Left); r.key(Key::Left);
     ok(std::string(r.ui->browseKitName(r.ui->browseIdx())) == "RELEASE", "on the release's kit");
-    r.key(Key::Clear); r.key(Key::Clear);
+    r.marked(Key::Clear); r.marked(Key::Clear);
     ok(b.count() == 3 && has(r.toast(), "IT STAYS") && !memcmp(&before, &r.pj->grounds[r.tp.pat], sizeof(Ground)), "a kit that is not the player's stays, and the lane is left alone: " + r.toast());
     r.key(Key::Right);
-    r.key(Key::Clear);
+    r.marked(Key::Clear);
     ok(b.count() == 3 && has(r.toast(), "AGAIN DELETES DUSK"), "the first press on a kept kit asks: " + r.toast());
-    r.key(Key::Clear);
+    r.marked(Key::Clear);
     ok(b.count() == 2 && b.find("DUSK") < 0 && r.sv.kitDeletes == 1 && has(r.toast(), "DUSK DELETED") && !memcmp(&before, &r.pj->grounds[r.tp.pat], sizeof(Ground)), "the second deletes it: " + r.toast());
     r.key(Key::SongK);
     ok(b.count() == 3 && b.find("DUSK") >= 0 && b.own(b.find("DUSK")) && b.at(b.find("DUSK")).sounds[3].colour[engines::colour::PAN] == -111 && has(r.toast(), "DUSK BACK"), "UNDO straight after brings it back: " + r.toast());
     // an edit in between: UNDO is the edit's
-    r.key(Key::Clear); r.key(Key::Clear);
+    r.marked(Key::Clear); r.marked(Key::Clear);
     ok(b.find("DUSK") < 0, "deleted again");
     r.home();
     r.turn(7, 3);

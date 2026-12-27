@@ -1,6 +1,6 @@
 # tests/play golden for scripts/edits-while-playing.play: (tick lane vel rank), ticks from the tick clock. Regenerate: DBOY_UPDATE_GOLDEN=1 tests/build/play/play_test
 project demo-v0 seed 3 bars 12 bpm 116
-hits 233
+hits 234
 0 0 100 0
 0 7 100 0
 48 9 100 0
@@ -34,6 +34,7 @@ hits 233
 720 1 100 0
 720 9 100 0
 768 0 100 0
+768 1 100 0
 768 7 100 0
 816 9 100 0
 840 0 100 0

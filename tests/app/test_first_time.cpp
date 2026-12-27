@@ -92,7 +92,7 @@ void undoAndSave() {
     shifted(r, Key::SongK);
     ok(projectMark(*r.pj) == made && has(toast(r), "NOTHING TO REDO"), "and says when that is all: " + toast(r));
     shifted(r, Key::Clear);
-    ok(projectMark(*r.pj) == made && has(toast(r), "AGAIN DELETES GROUND"), "the small ring with SHIFT asks before it empties the Ground: " + toast(r));
+    ok(projectMark(*r.pj) == made && has(toast(r), "AGAIN EMPTIES GROUND"), "the small ring with SHIFT asks before it empties the Ground: " + toast(r));
 
     // saving: from where the page opens, to the first empty slot; then over another song only when asked twice
     press(r, Key::File);
