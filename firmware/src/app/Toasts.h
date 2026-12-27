@@ -40,15 +40,9 @@
     X(StepIsCopied, "A STEP IS COPIED: " GLYPH_STEP " PASTES IT") \
     X(RecOnNotes, "REC WRITES ON NOTES, NOT HERE: " GLYPH_FORK " GOES THERE")
 
-// What waits for the bar line or the end of a Ground is no toast: the footer's NEXT shows it (gfx/Screen.cpp drawNext). A press that only queues something
-// calls Panel::queued(), which takes an older message off.
-//
-// Every toast the panel says, in one table (design 11.2 rule 6 and 11.5, issue #418): a toast states what happened in at most four words
-// and 24 characters, and never teaches (how-to lives on the key map, design section 17); FOLLY_ERRORS below may. The static_asserts below are the length test, so
-// an entry over the limit does not build; tests/lint/toasts.sh fails a toast built anywhere else.
-//
-// In an entry, `#` is a number (the message's a, then b) and `@` a name the message carries (a preset, a card, a sample, a page): a name
-// counts as one word and kToastNameMin characters toward the limit, and shows whole up to kToastNameMax (a name is data, not wording).
+// Every toast the panel says. A toast states what happened and never teaches; FOLLY_ERRORS may. What waits for a bar line is no toast: the footer's NEXT
+// shows it, and a press that only queues calls Panel::queued(), which takes an older message off.
+// `#` is a number (the message's a, then b), `@` a name it carries: one word, kToastNameMin characters toward the limit, shown up to kToastNameMax.
 #define FOLLY_TOASTS(X)                                     \
     X(None, "")                                             \
     /* a name on its own: a page, face, row or mode */      \
@@ -387,9 +381,8 @@
     X(SetupNotLockable, "SETUP KNOB: NOT LOCKABLE")         \
     X(NotUsedByModel, "NOT USED BY MODEL")
 
-// What stops a press: an error, a refusal, or a question before work is lost (control ergonomics). Eyes are on the keys when one
-// comes up, so it stays until the next press or turn, and it may name the key that gets past it: at most ten words and 48 characters. A key is
-// named by what is printed on it (app/KeyMap.h kCaps). A row belongs here only if it stays true until the player does something.
+// What stops a press: an error, a refusal, a question before work is lost. It stays until the next press or turn, and may name the key that gets past it, by
+// what is printed on that key (app/KeyMap.h kCaps). A row belongs here only if it stays true until the player does something.
 #define FOLLY_ERRORS(X) \
     X(SamplesIgnored, "SAMPLES ON THE CARD LEFT OUT: #") \
     X(FoldersIgnored, "SAMPLE FOLDERS NOT READ: #") \
@@ -506,16 +499,16 @@ inline constexpr int kToasts = (int)(sizeof(kToastText) / sizeof(kToastText[0]))
 #define FOLLY_TOAST_ONE(id, text) +1
 inline constexpr int kFirstError = 0 FOLLY_TOASTS(FOLLY_TOAST_ONE);
 #undef FOLLY_TOAST_ONE
-constexpr bool toastStays(Toast t) { return (int)t >= kFirstError; }   // until the next press or turn (ToastCenter)
+constexpr bool toastStays(Toast t) { return (int)t >= kFirstError; }
 
 inline constexpr int kErrorWords = 10, kErrorChars = 48;
-inline constexpr int kToastWords = 4;      // design 11.5
-inline constexpr int kToastChars = 24;     // design 11.5: characters on screen (a UTF-8 glyph is one)
-inline constexpr int kToastNumChars = 3;   // a number counts as three digits
-inline constexpr int kToastNameMin = 6;    // what a name counts toward kToastChars
-inline constexpr int kToastNameMax = 40;   // the most of a name a toast shows: where an export went ("Export/", a song's name, "/Song 1 (2).wav"), the longest a toast names
+inline constexpr int kToastWords = 4;
+inline constexpr int kToastChars = 24;     // on screen: a UTF-8 glyph is one
+inline constexpr int kToastNumChars = 3;
+inline constexpr int kToastNameMin = 6;
+inline constexpr int kToastNameMax = 40;   // the longest: "Export/", a song's name, "/Song 1 (2).wav"
 
-// Characters on screen of `t` with its numbers and names at their counted widths, and its words (runs between spaces).
+// Characters on screen, numbers and names at their counted widths.
 constexpr int toastChars(const char* t) {
     int n = 0;
     for (; *t; ++t) n += *t == '#' ? kToastNumChars : *t == '@' ? kToastNameMin : ((unsigned char)*t & 0xC0) == 0x80 ? 0 : 1;
@@ -540,7 +533,6 @@ FOLLY_ERRORS(FOLLY_ERROR_CHECK)
 
 static_assert(Toast::None == kNoToast, "kNoToast (app/Toast.h) is Toast::None");
 
-// `m` as the panel shows it: its numbers written in, its name cut at kToastNameMax.
 template <int N>
 void toastText(Str<N>& out, const ToastMsg& m) {
     const char* t = kToastText[(int)m.id < kToasts ? (int)m.id : 0];

@@ -1,6 +1,6 @@
 #include "app/Temp.h"
 
-// In a file of its own, which stays in flash when the panel's code is packed: every walk over what TEMP moves is made while the audio is held.
+// In a file of its own, which stays in flash when the panel's code is packed: every walk is made while the audio is held.
 namespace app {
 
 void tempWalk(int gi, uint32_t kinds, void* c, TempScopeFn scope, TempGuardFn guard) {

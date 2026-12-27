@@ -1,11 +1,10 @@
-// Whom Folly thanks on its own screen: the credits, the page after FINDS (app/modes/CreditsMode.h, gfx::drawThanks). A row is a paper boat. The whole list, with
-// every licence, is web/manual/credits.md and THIRD_PARTY_NOTICES.md: what is said here has to be true there too.
+// The credits page. The whole list, with every licence, is web/manual/credits.md and THIRD_PARTY_NOTICES.md: what is said here has to be true there too.
 #pragma once
 
 namespace app {
 
 struct Thank {
-    const char* knob;   // on THANKS, as the capsule has room
+    const char* knob;   // as short as the capsule
     const char* name;
     const char* what;
 };
@@ -20,6 +19,6 @@ inline constexpr Thank kThanks[] = {
     {"YOU", "AND YOU", "for playing"},
 };
 constexpr int kThankCount = (int)(sizeof(kThanks) / sizeof(kThanks[0]));
-inline constexpr Thank kThanksTitle = {"FOLLY", nullptr, "free software, GPL 3 or later, no warranty"};   // before the first boat, under the word in stone
+inline constexpr Thank kThanksTitle = {"FOLLY", nullptr, "free software, GPL 3 or later, no warranty"};   // before the first boat
 
 }  // namespace app

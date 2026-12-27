@@ -7,7 +7,7 @@ namespace {
 
 using cap::kLanes;
 constexpr float kFine = 64.0f;   // a dB in Lane's numbers, so that a slow fall goes on
-constexpr float kLoudDb = -48.0f, kLowDb = -60.0f;   // a spectrum under this says nothing; what stands there of a lane that has not been heard
+constexpr float kLoudDb = -48.0f, kLowDb = -60.0f;   // a spectrum under kLoudDb says nothing; kLowDb: a lane that has not been heard
 
 struct Lane {
     int16_t now = (int16_t)(kLowDb * kFine), rest = (int16_t)(kLowDb * kFine);   // how loud its loudest pitch is, and stays between the hits
@@ -77,7 +77,7 @@ void Ensemble::take(int lane, const uint8_t in[spectrum::kPitches]) {
     for (int i = 0; i < spectrum::kPitches; ++i) peak = in[i] > peak ? in[i] : peak;
     const float loud = spectrum::kFloorDb + 0.5f * (float)peak;
     if (loud < kLoudDb) return;   // the end of a sound: its shape stays
-    const float over = fine(loud - db_[lane]), way = a.known ? fminf(share(0.12f, waited), 0.28f) : 1.0f;   // (what it is made of goes over slowly: its meter has the hits)
+    const float over = fine(loud - db_[lane]), way = a.known ? fminf(share(0.12f, waited), 0.28f) : 1.0f;   // what it is made of goes over slowly: its meter has the hits
     a.over = (int16_t)((float)a.over + (over - (float)a.over) * way);
     a.known = true;
     for (int i = 0; i < kSpan; ++i) {
@@ -88,7 +88,7 @@ void Ensemble::take(int lane, const uint8_t in[spectrum::kPitches]) {
 
 float Ensemble::at(int lane, int i) const {
     const Lane& a = gKept.lane[lane];
-    if (!a.known) return (float)a.rest * (1.0f / kFine) - 0.05f * (float)i;   // not heard yet: a low range
+    if (!a.known) return (float)a.rest * (1.0f / kFine) - 0.05f * (float)i;
     return (float)(a.now > a.rest ? a.now : a.rest) * (1.0f / kFine) - 0.5f * (float)gUnder[lane][i];
 }
 

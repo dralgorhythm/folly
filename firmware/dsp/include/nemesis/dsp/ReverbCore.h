@@ -19,6 +19,7 @@ namespace nemesis::dsp
     class ReverbCore
     {
     public:
+
         struct Stereo
         {
             float l = 0.0f;
@@ -151,7 +152,6 @@ namespace nemesis::dsp
             dampingHz_ = hz;
             dirty_ = true;
         }
-
         void setDiffuserDelayMs (int idx, Real ms) noexcept;
         void setDiffusion (Real g) noexcept
         {

@@ -12,8 +12,8 @@
 #include "app/SongMoves.h"
 #include "core/Cold.h"
 #include "core/ParamDef.h"
-#include "engines/ColourParams.h"   // COLOUR's parameter indices (the enum only: the model links no engine code)
-#include "worlds/World.h"           // what a world answers a lane that rides it (its header only)
+#include "engines/ColourParams.h"   // the enum only: the model links no engine code
+#include "worlds/World.h"           // its header only
 
 #include <algorithm>
 #include <atomic>
@@ -22,7 +22,7 @@
 namespace app {
 
 void defaultMidi(LaneMidi midi[kLanes]) {
-    static const uint8_t kDrumNotes[3] = {36, 38, 42};   // the General MIDI drum map
+    static const uint8_t kDrumNotes[3] = {36, 38, 42};
     for (int i = 0; i < kLanes; ++i) {
         midi[i].ch = (uint8_t)(i < kDrumLane ? i + 1 : kDrumChannel);
         midi[i].note = i < kDrumLane ? 60 : kDrumNotes[i - kDrumLane];
@@ -31,13 +31,12 @@ void defaultMidi(LaneMidi midi[kLanes]) {
 
 }  // namespace app
 
-// ==== the v10 model
 namespace app {
 namespace v10 {
 
 uint32_t rideAsked(const LaneHead& h, uint32_t away) {
     const int s = rideOf(h);
-    return s && canRide(h) ? away >> 8 * (s - 1) & 0xff : 0;   // count-ok: a byte a slot
+    return s && canRide(h) ? away >> 8 * (s - 1) & 0xff : 0;
 }
 float riddenPlace(const LaneHead& h, float place, uint32_t away, int len) {
     const int whole = (int)place;
@@ -73,12 +72,12 @@ void freshLane(LaneHead& h, int lane) {
     h.under = SRC_STEPS;
     h.follow = (uint8_t)(lane == 0 ? 1 : 0);   // anything but itself
     h.combine = COMB_WORLD;
-    h.energy = ER_BOTH;                        // L13: accent plus a ratchet on its last hit of the bar
+    h.energy = ER_BOTH;
     h.len = cap::kStepsPerBar;
     h.root = 60;
     h.gate = 20;
     h.arp = {0, 1, 1, 60};
-    h.pitch = (uint8_t)Follow::Auto;           // 14.2: the sound's role says (a sound with none, or a drum's: FREE)
+    h.pitch = (uint8_t)Follow::Auto;
 }
 
 void sanitizeStep(StepCore& s) {
@@ -101,7 +100,7 @@ int16_t clampParam(const core::ParamDef* defs, int n, int i, int16_t v) {
     return i < n ? (int16_t)clampi(v, defs[i].lo, defs[i].hi) : 0;
 }
 
-// A unit's values: clamped to its table and zero past its count; an unknown unit's kept as they are.
+// An unknown unit's values are kept as they are.
 void sanitizeValues(int16_t* v, int size, UnitId unit, ParamsOf paramsOf) {
     int n = 0;
     const core::ParamDef* defs = paramsOf && unit != core::kNoUnit ? paramsOf(unit, &n) : nullptr;
@@ -118,7 +117,6 @@ void defaultValues(int16_t* v, int size, UnitId unit, ParamsOf paramsOf) {
 
 }  // namespace
 
-// ---- the lock pool
 int findLocks(const Ground& g, int pos, int* first) {
     const int a = lowerBound(g, pos, 0);
     int b = a;
@@ -143,7 +141,7 @@ bool setLock(Ground& g, int pos, uint8_t key, int16_t value) {
     const int i = lowerBound(g, pos, key);
     if (i < g.nLocks && g.locks[i].pos == pos && g.locks[i].key == key) { g.locks[i].value = value; return true; }
     if (g.nLocks >= cap::kGroundLocks || findLocks(g, pos, nullptr) >= cap::kLocksPerStep) return false;
-    g.locked[pos / cap::kMaxSteps] |= 1ull << (pos % cap::kMaxSteps);   // (before the lock: the interrupt may read the step meanwhile)
+    g.locked[pos / cap::kMaxSteps] |= 1ull << (pos % cap::kMaxSteps);   // before the lock: the interrupt may read the step meanwhile
     memmove(&g.locks[i + 1], &g.locks[i], (size_t)(g.nLocks - i) * sizeof(StepLock));
     g.locks[i] = {(uint16_t)pos, key, 0, value};
     ++g.nLocks;
@@ -180,11 +178,10 @@ void clearLaneEngineLocks(Ground& g, int lane) {
 LockLoss lockLoss(int lane, const Sound& was, const Sound& now) {
     LockLoss m = was.engine != now.engine ? (LockLoss)1 << lane : 0;
     for (int k = 0; k < cap::kLaneFx; ++k)
-        if (was.slots.rec[k].effect != now.slots.rec[k].effect) m |= (LockLoss)laneFxBit(lane, k) << 16;   // count-ok: LockLoss's halves
+        if (was.slots.rec[k].effect != now.slots.rec[k].effect) m |= (LockLoss)laneFxBit(lane, k) << 16;
     return m;
 }
 
-// ---- lock keys <-> what they name
 bool lockParam(uint8_t key, UnitId engine, core::ParamId* out) {
     if (key < kLockColour) { *out = {engine, key}; return true; }
     if (key < kLockStep) { *out = {core::unit::Colour, (uint8_t)(key - kLockColour)}; return true; }
@@ -197,20 +194,19 @@ int lockStep(uint8_t key) { return key >= kLockStep && key < kLockStep + kLockSt
 int lockKeyOf(core::ParamId p, UnitId engine) {
     if (p.unit == core::unit::Colour) return p.index < cap::kColourParams ? kLockColour + p.index : -1;
     if (p.unit == engine && engine != core::kNoUnit) return p.index < cap::kSoundParams ? p.index : -1;
-    if (app::unitIsFx(p.unit)) {   // an effect lock, on any lane; -1 for one this build does not lock (setup, retired, newer)
+    if (app::unitIsFx(p.unit)) {   // -1 for one this build does not lock (setup, retired, newer)
         const int row = app::fxLockRow(p);
         return row < 0 ? -1 : kLockFx + row;
     }
     return -1;
 }
 
-// ---- builders
 void freshStep(StepCore& s, int gate) {
     memset(&s, 0, sizeof(s));
     s.vel = 100;
     s.gate = (uint8_t)gate;
     s.prob = 100;
-    s.energy = packEnergy(0, cap::kRanks - 1, 1);   // plays at every Energy, one hit
+    s.energy = packEnergy(0, cap::kRanks - 1, 1);
 }
 
 int openLaneLocks(Ground& g, int lane, int* n) {
@@ -236,7 +232,7 @@ void lanePlays(LaneHead& h, uint8_t source) {
 }
 
 uint8_t laneLent(LaneHead& h, uint8_t source, uint8_t len) {
-    h.over = (source & kLentOver) != 0;   // (a card's drums are heard: the lane is out of its World while the card lies)
+    h.over = (source & kLentOver) != 0;   // a card's drums are heard: the lane is out of its World while the card lies
     source &= kLentSource;
     const bool was = h.under == SRC_PHRASE, is = source == SRC_PHRASE;
     h.under = source;
@@ -246,7 +242,7 @@ uint8_t laneLent(LaneHead& h, uint8_t source, uint8_t len) {
         h.lenAway = h.len;
         h.len = len;
     } else if (was && !is) {
-        if (h.lenAway) h.len = h.lenAway;   // (0: a song kept with the card down by something that did not know it)
+        if (h.lenAway) h.len = h.lenAway;   // 0: a song kept with the card down by something that did not know it
         h.lenAway = len;
     } else if (len) h.len = len;
     return back;
@@ -271,7 +267,7 @@ void laneToSteps(Ground& g, int lane) {
     const bool dealt = h.under == SRC_EUCLID;
     for (int i = 0; dealt && i < h.len; ++i) setStepOn(stepAt(g, lane, i), stepPlays(g, lane, i, false));
     std::atomic_signal_fence(std::memory_order_seq_cst);
-    lanePlays(h, SRC_STEPS);   // (between: the hits are the same from one step to the next, whenever the sequencer looks)
+    lanePlays(h, SRC_STEPS);   // between fences: the hits are the same from one step to the next, whenever the sequencer looks
     std::atomic_signal_fence(std::memory_order_seq_cst);
     if (dealt) h.euK = h.euR = 0;
 }
@@ -291,7 +287,7 @@ void dealHits(Ground& g, int lane) {
     int n = 0;
     for (int i = h.len - 1; i >= 0; --i)
         if (stepOn(stepAt(g, lane, i))) { ++n; h.euR = (uint8_t)i; }
-    h.euK = (uint8_t)(n ? n : 4);   // count-ok: four on the floor
+    h.euK = (uint8_t)(n ? n : 4);
     fitHits(h);
 }
 
@@ -331,9 +327,9 @@ void makeGround(Ground& g) {
         w.seed = kDefaultSeed;
         w.hear = kHearNone;
         w.grid = QG_16;
-        memset(w.knobs, 64, sizeof(w.knobs));   // the middle of 0..127
+        memset(w.knobs, 64, sizeof(w.knobs));
     }
-    g.prog.length = 1;   // a drone on I (the rest of the harmony is 0: FREE lanes, bar-line advance, no WANDER)
+    g.prog.length = 1;   // a drone on I
     g.prog.rate = 1;
 }
 
@@ -341,7 +337,7 @@ void makeSound(Sound& s, UnitId engine, ParamsOf paramsOf) {
     memset(&s, 0, sizeof(s));
     s.engine = engine;
     s.preset = -1;
-    s.voices = 1;   // the plan's voice cap: one, raised per sound for chords
+    s.voices = 1;   // raised per sound for chords
     s.priority = 1;
     defaultValues(s.params, cap::kSoundParams, engine, paramsOf);
     defaultValues(s.colour, cap::kColourParams, core::unit::Colour, paramsOf);
@@ -369,7 +365,7 @@ int tunedBy(UnitId engine, const int16_t* params, ParamsOf paramsOf) {
     int n = 0;
     const core::ParamDef* d = paramsOf ? paramsOf(engine, &n) : nullptr;
     for (int i = 0; d && i < n && i < cap::kSoundParams; ++i) {
-        if (d[i].show != core::Display::Pitch) continue;   // (first: the audio interrupt asks when a sound is tried, and names are far from it. GRAIN's signed TUNE brings its sample to a C)
+        if (d[i].show != core::Display::Pitch) continue;   // first: the audio interrupt asks when a sound is tried, and names are far from it. GRAIN's signed TUNE is no Pitch: it brings its sample to a C
         if (!strcmp(d[i].name, "TUNE")) return (int)lroundf((float)(params[i] - kPlainTune) / (float)kTuneOctave) * 12;
     }
     return 0;
@@ -377,7 +373,7 @@ int tunedBy(UnitId engine, const int16_t* params, ParamsOf paramsOf) {
 
 int homeRoot(int role, UnitId engine, const int16_t* params, ParamsOf paramsOf) {
     const RoleDesc& r = roleDesc((uint8_t)role);
-    return clampi(r.home - (r.autoFollow == Follow::Free ? 0 : tunedBy(engine, params, paramsOf)), lim::kRoot.lo, lim::kRoot.hi);   // (a drum's TUNE is its sound, not its octave)
+    return clampi(r.home - (r.autoFollow == Follow::Free ? 0 : tunedBy(engine, params, paramsOf)), lim::kRoot.lo, lim::kRoot.hi);   // a drum's TUNE is its sound, not its octave
 }
 
 int rootWith(const LaneHead& h, const Sound& was, const Sound& is, ParamsOf paramsOf) {
@@ -391,13 +387,12 @@ void setEngine(Project& pj, int lane, UnitId engine, ParamsOf paramsOf) {
     Sound& s = pj.sounds[lane];
     s.engine = engine;
     s.preset = -1;
-    s.trim = 0;   // (it matched the old sound, as LOUD did)
+    s.trim = 0;   // it matched the old sound, as LOUD did
     s.colour[engines::colour::LOUD] = 0;
     defaultValues(s.params, cap::kSoundParams, engine, paramsOf);
     for (Ground& g : pj.grounds) clearLaneEngineLocks(g, lane);
 }
 
-// ---- sanitize
 void sanitize(Ground& g) {
     clampTo(g.bars, 1, cap::kGroundBars);
     clampTo(g.fitted, 0, cap::kGroundBars);
@@ -410,7 +405,7 @@ void sanitize(Ground& g) {
     memset(g.pad, 0, sizeof(g.pad));
     for (int i = 0; i < cap::kLanes; ++i) {
         LaneHead& h = g.lanes[i];
-        for (const LaneByte& b : kLaneBytes) {   // each value in its range (app/LaneBytes.h)
+        for (const LaneByte& b : kLaneBytes) {
             if (!b.ranged) continue;
             const int v = laneByteGet(h, b);
             if (v < b.lo) laneByteSet(h, b, b.lo);
@@ -420,7 +415,7 @@ void sanitize(Ground& g) {
         if (h.follow == i) h.follow = (uint8_t)(i == 0 ? 1 : 0);
         fitHits(h);
         if (phraseRate(h) >= kPhraseRates) setPhraseRate(h, PR_NORMAL);
-        if (!lens::homeFits(h.home)) h.home = 0;   // (where the key note is, in the first scale: what a lane never written says)
+        if (!lens::homeFits(h.home)) h.home = 0;   // the key note, in the first scale: what a lane never written says
         if (stepRate(h) >= kPhraseRates) setStepRate(h, PR_NORMAL);
         if (rideOf(h) > cap::kWorldSlots) setRide(h, 0);
     }
@@ -434,7 +429,7 @@ void sanitize(Ground& g) {
         o.push = (int8_t)clampi(o.push, lim::kChordPush.lo, lim::kChordPush.hi);
         if (o.stack > kChordKinds) o.stack = 0;
         if (ownInv(o) >= kOwnInvs) o.voice &= (uint8_t)~7u;
-        o.voice = ownVoice(ownInv(o), ownSpread(o), ownOctave(o));   // (the bits no stop has)
+        o.voice = ownVoice(ownInv(o), ownSpread(o), ownOctave(o));   // drops the bits no stop has
         if (o.bass != kBassHold && o.bass >= kMaxChordNotes) o.bass = 0;
     }
     clampTo(p.length, 1, cap::kChordSlots);
@@ -446,8 +441,8 @@ void sanitize(Ground& g) {
     clampTo(p.turnaround, 0, 1);
     clampTo(p.stack, lim::kStack.lo, lim::kStack.hi);
     clampTo(p.spread, lim::kSpread.lo, lim::kSpread.hi);
-    for (WorldSetup& w : g.worlds) {   // the type stays as it is: an id this build lacks is a silent placeholder, saved back untouched
-        if (w.type == core::unit::Transport) w.type = core::kNoUnit;   // but world zero, which builds before #640 could put here: it plays nothing and has no page, so the slot is empty
+    for (WorldSetup& w : g.worlds) {   // an id this build lacks stays, saved back untouched
+        if (w.type == core::unit::Transport) w.type = core::kNoUnit;   // world zero, which an older song may have here, plays nothing: the slot is empty
         for (uint8_t& k : w.knobs) clampTo(k, lim::kWorldKnob.lo, lim::kWorldKnob.hi);
         clampTo(w.mischief, lim::kWorldKnob.lo, lim::kWorldKnob.hi);
         clampTo(w.quantize, lim::kQuantize.lo, lim::kQuantize.hi);
@@ -455,9 +450,9 @@ void sanitize(Ground& g) {
         if (w.grid >= kQGrids) w.grid = QG_16;
         memset(w.pad, 0, sizeof(w.pad));
     }
-    for (WorldSetup& w : g.worlds) if (w.hear >= cap::kLanes) w.hear = kHearNone;   // (a lane the slot plays itself stays: it hears that lane's own steps, as while it was made)
+    for (WorldSetup& w : g.worlds) if (w.hear >= cap::kLanes) w.hear = kHearNone;   // a lane the slot plays itself stays: it hears that lane's own steps
     for (StepCore& s : g.steps) sanitizeStep(s);
-    // The lock pool: inside the pool, known keys, sorted by (pos, key), one per key, at most kLocksPerStep a step; the rest zero.
+    // The lock pool: known keys inside the pool, sorted by (pos, key), one per key, at most kLocksPerStep a step; the rest zero.
     clampTo(g.nLocks, 0, cap::kGroundLocks);
     int n = 0;
     for (int i = 0; i < g.nLocks; ++i) {
@@ -475,7 +470,7 @@ void sanitize(Ground& g) {
             case LS_STRUM: clampTo(lk.value, lim::kStrum.lo, lim::kStrum.hi); break;
             default: break;   // a sound's parameter: the project's sanitize knows its range
         }
-        int at = n;   // insertion sort: a load is the only place an unsorted pool can come from
+        int at = n;
         while (at > 0 && lockBefore(lk, g.locks[at - 1].pos, g.locks[at - 1].key)) --at;
         if (at > 0 && g.locks[at - 1].pos == lk.pos && g.locks[at - 1].key == lk.key) continue;   // the first of a key wins
         int onStep = 0;
@@ -486,13 +481,12 @@ void sanitize(Ground& g) {
         g.locks[at] = lk;
         ++n;
     }
-    // (the loop reads locks[i] with i >= n, ahead of every write, so compacting in place is safe)
+    // compacting in place is safe: the loop reads locks[i] with i >= n, ahead of every write
     g.nLocks = (uint16_t)n;
     memset(&g.locks[n], 0, (size_t)(cap::kGroundLocks - n) * sizeof(StepLock));
-    for (int lane = 0; lane < cap::kLanes; ++lane) markLocks(g, lane);   // derived: a loaded or copied Ground's bits are never trusted
+    for (int lane = 0; lane < cap::kLanes; ++lane) markLocks(g, lane);   // a loaded or copied Ground's bits are never trusted
 }
 
-// ---- phrases
 int findPhrase(const Project& pj, uint16_t id) {
     if (!id) return -1;
     for (int i = 0; i < cap::kProjectPhrases; ++i)
@@ -503,7 +497,7 @@ int findPhrase(const Project& pj, uint16_t id) {
 bool phraseInUse(const Project& pj, uint16_t id) {
     for (const Ground& g : pj.grounds)
         for (const LaneHead& h : g.lanes)
-            if (h.under == SRC_PHRASE && h.phrase == id) return true;   // (under a World too: the lane comes back to it)
+            if (h.under == SRC_PHRASE && h.phrase == id) return true;   // under a World too: the lane comes back to it
     return false;
 }
 
@@ -536,13 +530,13 @@ void sanitize(Phrase& ph) {
     memset(ph.name + n, 0, (size_t)kPhraseName - n);   // the same bytes every time
     for (int i = 0; i < ph.len; ++i) {
         sanitizeStep(ph.steps[i]);
-        setPhraseNotch(ph.steps[i], phraseNotch(ph.steps[i]), phraseAbove(ph.steps[i]));   // (its marks say a semitone beside the position, and nothing else)
+        setPhraseNotch(ph.steps[i], phraseNotch(ph.steps[i]), phraseAbove(ph.steps[i]));   // its marks say a semitone beside the position, and nothing else
     }
-    constexpr int kNewGate = 20;   // a new lane's (freshLane)
+    constexpr int kNewGate = 20;
     for (int i = ph.len; i < cap::kPhraseSteps; ++i) freshStep(ph.steps[i], kNewGate);
 }
 
-// A lane's own effects. `left`: how many more the song has lines for; the ones past it go. One this build lacks takes no line and stays as it is.
+// `left`: how many more effects the song has lines for; the ones past it go. One this build lacks takes no line and stays as it is.
 static void sanitizeSlots(fx::lane::Settings& s, int& left, ParamsOf paramsOf) {
     if (s.order >= fx::lane::kOrderCount) s.order = 0;
     memset(s.spare, 0, sizeof s.spare);
@@ -619,7 +613,7 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
         clampTo(m.count, 0, kSlices);
         uint32_t last = 0;
         int n = 0;
-        for (int i = 0; i < m.count; ++i) {   // in order and inside the sample, or not at all
+        for (int i = 0; i < m.count; ++i) {
             Slice s = m.s[i];
             if (s.start >= m.frames || (n > 0 && s.start <= last)) continue;
             clampTo(s.pitch, lim::kNote.lo, lim::kNote.hi);
@@ -636,7 +630,7 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
 }
 
 
-// ---- samples, slices and loop fits on the v10 project: a sampler sound's sample is its value 0 (SMP page, SAMPLE), and a step's lock on key 0
+// ---- samples, slices and loop fits: a sampler sound's sample is its value 0, and a step's lock on key 0
 namespace {
 inline bool samplerSound(const Sound& s) { return s.engine == core::unit::Sampler; }
 constexpr int kSmpPage = 0, kLoopPage = 6;   // the sampler's SMP and LOOP pages in its values (kLanePageIds order)
@@ -724,9 +718,7 @@ void remapSamples(Project& pj, const int16_t* map, int count) {
 }
 
 // ---- run-time lock keys
-// A run-time lock key as the stored key for this lane's sound, or -1 (no home: dropped). Cathode's pages keep page * 8 + slot; a
-// sampler's pages are its values in lane-page order; an effects send is COLOUR's REVERB or DELAY (design L7). Chorus sends and the amp's
-// knobs have none.
+// A sampler's pages are its values in lane-page order; an effects send is COLOUR's REVERB or DELAY.
 int lockFromRuntime(uint8_t key, bool sampler) {
     const int page = app::lockPage(key), slot = app::lockParam(key);
     if (page == PG_FXSEND) return slot == 0 ? kLockColour + engines::colour::DELAY : slot == 1 ? kLockColour + engines::colour::REVERB : -1;
@@ -742,7 +734,7 @@ int lockFromRuntime(uint8_t key, bool sampler) {
 }
 
 int runtimeLock(uint8_t key, bool sampler, int16_t* value) {
-    if (key < kLockColour) {   // the engine's own, which most locks are: asked first
+    if (key < kLockColour) {
         if (!sampler) return key < kSynthPages * kParamsPerPage ? key : -1;
         static const uint8_t kLanePage[kLanePages] = {PG_SMP, PG_SFLT, PG_SAMP, PG_MOD, PG_GRIT, PG_SLC, PG_LOOP};   // lanePageIndex's inverse
         const int li = key / kParamsPerPage;
@@ -752,16 +744,16 @@ int runtimeLock(uint8_t key, bool sampler, int16_t* value) {
         *value = sendFromColour(*value);
         return app::lockKey(PG_FXSEND, key == kLockColour + engines::colour::DELAY ? 0 : 1);
     }
-    if (key < kLockColour + cap::kColourParams) return kRtColourLock + (key - kLockColour);   // the lane's COLOUR for the step
+    if (key < kLockColour + cap::kColourParams) return kRtColourLock + (key - kLockColour);
     if (key >= kLockFx && key < kLockFx + app::kFxLockRows) return app::kRtFxLock + (key - kLockFx);
     return key >= kLockSlot && key < kLockEnd ? kRtSlotLock + (key - kLockSlot) : -1;
 }
 
-int16_t sendToColour(int send) { return (int16_t)((send * 1000 + 63) / 127); }   // an effects send (0..127) as COLOUR's 0..1000
+int16_t sendToColour(int send) { return (int16_t)((send * 1000 + 63) / 127); }
 
 int sendOf(const Project& pj, int sound, int e) {
     if (sound < 0 || sound >= kFxParts || e < 0 || e >= kSendsUsed) return 0;
-    if (e == 2) {   // the chorus has no send of its own (X10b): it gets what goes into the slot that holds it, if one does
+    if (e == 2) {   // the chorus has no send of its own: it gets what goes into the slot that holds it
         for (int s = 0; s < cap::kSendSlots; ++s) if (pj.fx.slots[s] == SLOT_CHORUS) return sendOf(pj, sound, s);
         return 0;
     }
@@ -771,7 +763,7 @@ int sendOf(const Project& pj, int sound, int e) {
 const char* sendName(const Project& pj, int slot) { return fxViewName(clampi(pj.fx.slots[slot & 1], 0, SLOT_EFFECTS - 1)); }
 
 void setSend(Project& pj, int sound, int e, int v) {
-    if (sound < 0 || sound >= kFxParts || e < 0 || e >= cap::kSendSlots) return;   // (an old preset's chorus send: there is none to set)
+    if (sound < 0 || sound >= kFxParts || e < 0 || e >= cap::kSendSlots) return;   // an old preset's chorus send: there is none to set
     v = v < 0 ? 0 : v > 127 ? 127 : v;
     pj.sounds[sound].colour[e == 0 ? engines::colour::DELAY : engines::colour::REVERB] = sendToColour(v);
 }
@@ -793,7 +785,7 @@ uint8_t sendsInUse(const Project& pj, int except) {
 int16_t levelToColour(int partLevel, int laneLevel) {
     const double g = (double)partLevel / 127.0 * ((double)laneLevel / 127.0);
     if (g <= 0.0) return -600;
-    const double db10 = 200.0 * log10f((float)g);   // COLOUR LEVEL is in 0.1 dB
+    const double db10 = 200.0 * log10f((float)g);   // 0.1 dB
     return (int16_t)clampi((int)lround(db10), -600, 60);
 }
 
@@ -805,7 +797,7 @@ bool lanePlaysOn(const Project& pj, const Ground& g, int lane) {
     if (h.over && h.world < cap::kWorldSlots && g.worlds[h.world].type != core::kNoUnit) return true;
     if (own && h.under == SRC_FOLLOW) return true;
     if (own && h.under == SRC_PHRASE && phraseAt(pj, h.phrase)) return true;
-    for (int j = 0; j < h.len; ++j) if (stepPlays(g, lane, j, false)) return true;   // (a rhythm at 0 HITS plays none, whatever waits under it)
+    for (int j = 0; j < h.len; ++j) if (stepPlays(g, lane, j, false)) return true;   // a rhythm at 0 HITS plays none, whatever waits under it
     return false;
 }
 
@@ -823,7 +815,7 @@ DBOY_COLD int groundFit(const Project& pj, const Ground& g) {
     int bars = 1;
     for (int l = 0; l < cap::kLanes; ++l) {
         const LaneHead& h = g.lanes[l];
-        if (heardFrom(h) == SRC_WORLD || heardFrom(h) == SRC_FOLLOW) continue;   // (a world has its own time, and an echo its lane's)
+        if (heardFrom(h) == SRC_WORLD || heardFrom(h) == SRC_FOLLOW) continue;
         if (h.len > bars * cap::kStepsPerBar && lanePlaysOn(pj, g, l)) bars = (h.len + cap::kStepsPerBar - 1) / cap::kStepsPerBar;
     }
     const Progression& p = g.prog;
@@ -849,7 +841,7 @@ DBOY_COLD void fitBars(Project& pj, int ground, int bars) {
 bool groundEmpty(const Project& pj, const Ground& g) {
     for (int l = 0; l < kLanes; ++l) {
         if (lanePlaysOn(pj, g, l)) return false;
-        for (int j = 0; j < g.lanes[l].len; ++j) if (stepOn(stepAt(g, l, j))) return false;   // (steps that wait under a rhythm of no hits are somebody's: not a Ground to write over)
+        for (int j = 0; j < g.lanes[l].len; ++j) if (stepOn(stepAt(g, l, j))) return false;   // steps that wait under a rhythm of no hits are somebody's
     }
     return true;
 }
@@ -870,7 +862,6 @@ void refreshIdle(Project& pj, uint32_t busy) {
 
 }  // namespace v10
 
-// ---- kits (app/Kit.h)
 void kitOf(const Project& pj, const char* name, Kit& out) {
     memset(out.name, 0, sizeof(out.name));
     strncpy(out.name, name, sizeof(out.name) - 1);
@@ -910,7 +901,7 @@ DBOY_COLD int ampToSlot(fx::lane::Settings& s, int16_t* amp, bool room) {
     }
     fx::lane::Record r = {};
     r.effect = core::unit::LaneAmp;
-    r.v[old_amp::kWet] = 1000;   // count-ok: thousandths
+    r.v[old_amp::kWet] = 1000;   // thousandths
     r.v[old_amp::kGain] = old_amp::kOwnGain;
     for (int i = 0; i < kFxParams; ++i) {
         r.v[old_amp::slotValue(i)] = old_amp::toSlot(i, amp[i]);
@@ -938,7 +929,7 @@ DBOY_COLD LockLoss dropLaneEffects(Project& pj, int lane) {
         if (s.slots.rec[k].effect == core::kNoUnit) continue;
         s.slots.rec[k] = {};
         clearSlotMovers(s.movers, k);
-        lost |= (LockLoss)laneFxBit(lane, k) << 16;   // count-ok: LockLoss's halves
+        lost |= (LockLoss)laneFxBit(lane, k) << 16;
         --over;
     }
     return lost;
@@ -947,7 +938,7 @@ DBOY_COLD LockLoss dropLaneEffects(Project& pj, int lane) {
 void putLaneEffect(Project& pj, int lane, int record, const fx::lane::Record& r) {
     fx::lane::Record& now = pj.sounds[lane].slots.rec[record];
     if (now.effect != r.effect)
-        for (Ground& g : pj.grounds) clearEngineLocks(g, (LockLoss)laneFxBit(lane, record) << 16);   // count-ok: LockLoss's halves
+        for (Ground& g : pj.grounds) clearEngineLocks(g, (LockLoss)laneFxBit(lane, record) << 16);
     if (now.effect != r.effect) clearSlotMovers(pj.sounds[lane].movers, record);
     now = r;
 }
@@ -981,7 +972,7 @@ void clearEngineLocks(Ground& g, LockLoss lanes) {
         if (lockLost(lanes, k.pos / cap::kMaxSteps, k.key)) continue;
         g.locks[n++] = k;
     }
-    eraseLocks(g, n, g.nLocks - n);   // (the dropped ones are the tail now: zeroed, as every erase leaves it)
+    eraseLocks(g, n, g.nLocks - n);
     for (uint32_t m = hit; m; m &= m - 1) markLocks(g, __builtin_ctz(m));
 }
 

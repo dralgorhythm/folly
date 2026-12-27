@@ -1,6 +1,5 @@
-// How the four sockets are used: who leads, how fast the SYNC sockets count, what goes out. The instrument's own, never a song's: a loaded song changes
-// none of it, and it is kept in MY FOLLY/CABLES.TXT. A new setting is a row at the end of kWires. The panel writes a value, the audio interrupt reads it:
-// a byte each, and no two have to change together. The file keeps a choice by its place in its list, so a list grows at its end too (ctest app holds them). Who leads and why: docs/MIDI.md.
+// The four sockets' settings, the instrument's own and never a song's, kept in MY FOLLY/CABLES.TXT (docs/MIDI.md). The panel writes a value, the audio
+// interrupt reads it: a byte each, no two change together. The file keeps a choice by its place in its list, so kWires and each list grow only at the end.
 #pragma once
 #include <stdint.h>
 #include <string.h>
@@ -14,8 +13,8 @@ enum class Wire : uint8_t { ClockIn, PulsesIn, RateIn, Sends, RateOut, PulsesOut
 constexpr int kWireCount = (int)Wire::Count;
 
 struct WireDef {
-    const char* name;            // the knob's label, and the file's word: renamed, a kept setting is forgotten
-    uint8_t top, start;          // 0..top; what a new instrument has
+    const char* name;            // the label, and the file's word: renamed, a kept setting is forgotten
+    uint8_t top, start;          // 0..top; a new instrument's
     const char* const* choices;  // null: a channel, 0 is OFF
 };
 
@@ -61,13 +60,14 @@ class Wires {
     int rateOut() const { return wires::kRate[get(Wire::RateOut)]; }
     int sends() const { return wires::kSendBits[get(Wire::Sends)]; }
 
-    // The file: a line a setting, its name and its number. A line that is none is passed over, and a setting with no line is as a new instrument has it.
-    static constexpr int kTextMax = kWireCount * 16;   // count-ok: the longest line is "PULSES OUT 2\n"
+    // A line a setting, its name and number. Other lines are passed over; a setting with no line is as new.
+    static constexpr int kTextMax = kWireCount * 16;   // the longest line is "PULSES OUT 2
+                                                       // "
     template <int N>
     void print(Str<N>& out) const { for (int i = 0; i < kWireCount; ++i) out.add(kWires[i].name).ch(' ').num(v_[i]).ch('\n'); }
     DBOY_COLD void parse(const char* t) {
         reset();
-        if (!strncmp(t, "\xEF\xBB\xBF", 3)) t += 3;   // count-ok: the mark some editors put before a text
+        if (!strncmp(t, "\xEF\xBB\xBF", 3)) t += 3;   // a byte order mark
         while (*t) {
             for (int i = 0; i < kWireCount; ++i) {
                 const size_t n = strlen(kWires[i].name);
