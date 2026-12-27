@@ -20,9 +20,9 @@ std::map<std::string, int> seen;
 bool allowed(const std::string& page, const gfx::TextFit::Found& f) {
     if (f.what == "cut") return true;                                                               // a name longer than its place; the pages' own words: text_cuts.txt
     if (f.what == "outside" && page == "SONG") return f.at.x0 < 0 || f.at.x1 > gfx::kWidth;           // the song's roll runs off both sides of the glass
-    if (f.what == "tight" && page == "WORLD") return f.text.size() == 1 && isdigit((unsigned char)f.text[0]);   // RINGING's mark on its way down to the next row of bells
-    if ((page == "STEPS" || page == "NOTES") && (f.what == "tight" || f.what == "beside")) return f.at.x0 >= 195 && f.at.y0 >= 90;   // the house: the word over the picked note begins at its frame's edge and runs on past it, over the wall
-    if (page == "STEPS" || page == "NOTES") {   // the room comes in from the left when its lane or bar changes: a line across that edge is drawn on both sides of it, and is whole
+    if (f.what == "tight" && page == "WORLD") return f.text.size() == 1 && isdigit((unsigned char)f.text[0]);   // RINGING's mark on its way down
+    if ((page == "STEPS" || page == "NOTES") && (f.what == "tight" || f.what == "beside")) return f.at.x0 >= 195 && f.at.y0 >= 90;   // the word over the picked note starts at its frame's edge and runs on over the wall
+    if (page == "STEPS" || page == "NOTES") {   // the room comes in from the left: a line across that edge is drawn on both sides of it, and is whole
         if (f.what == "outside") return f.other.find(",87 ") != std::string::npos && f.other.find("x360") != std::string::npos;
         if (f.what == "close") return f.other == "\"" + f.text + "\"";
     }

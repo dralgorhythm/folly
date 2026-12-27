@@ -186,7 +186,7 @@ struct Rig {
     ~Rig() { delete seq; delete ui; delete lib; delete pj; }
     void key(Key k) { ui->keyDown(k); ui->keyUp(k); }
     void marked(Key k) { ui->keyDown(k); if (k == Key::Add) { sv.now += 400; ui->tick(); } key(Key::Ok); ui->keyUp(k); sv.now += 200; ui->tick(); }   // C or P held, and three bars: the thing the page marks
-    void clears() { key(Key::Clear); sv.now += 200; key(Key::Clear); }   // the small ring asks for the lane, and again empties it
+    void clears() { key(Key::Clear); sv.now += 200; key(Key::Clear); }   // the small ring asks, and again empties the lane
     void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
     void home() { key(Key::Lane); }
     // Bounded: a face that never comes is a failed check, not a hang
@@ -244,7 +244,7 @@ struct Rig {
     // PATTERN waits until the hand rests; a test of the wait turns `ui` itself
     void turn(int e, int n) { for (int k = 0; k < (n > 0 ? n : -n); ++k) ui->turn(e, n > 0 ? 1 : -1); if (ui->mode() == Mode::Step && e == 0) rests(); }
     void rests() { sv.now += 200; ui->tick(); }
-    void toPhrase() { for (int k = 0; k < 4; ++k) ui->turn(0, -1); for (int k = 0; k < 2; ++k) ui->turn(0, 1); rests(); }   // PATTERN: YOUR STEPS, EUCLID, PHRASE
+    void toPhrase() { for (int k = 0; k < 4; ++k) ui->turn(0, -1); for (int k = 0; k < 2; ++k) ui->turn(0, 1); rests(); }
     void lands(core::LandGrid to) { key(Key::Glob); for (int i = 0; i < 9 && ui->lands() != to; ++i) { sv.now += 300; farTurn(7, to < ui->lands() ? -1 : 1); } key(Key::Glob); }   // HAND's LANDS
     void farTurn(int e, int n) { ui->keyDown(Key::Spare); turn(e, n); ui->keyUp(Key::Spare); }   // with the knob key held
     LaneEd ln() { return laneEd(*pj, tp.pat, ui->sel()); }
@@ -435,7 +435,6 @@ static void testRowFace() {
     ok(r.ui->rowCursor() == 0, "the left arrow picks the slot before");
     r.key(Key::Left); r.key(Key::Right); r.key(Key::Right);
     ok(r.ui->rowCursor() == 1, "the arrows stop at the ends");
-    // the ring held: lane keys type Grounds
     r.ui->keyDown(Key::Lane);
     r.tap(8); r.tap(9);
     r.ui->keyUp(Key::Lane);
@@ -506,8 +505,8 @@ static void testRowFace() {
     r.run(4);
     ok(r.tp.pat == 9 && r.tp.playRow == 1, "and the sequencer is on that slot's Ground");
     r.key(Key::Lane);
-    {   // on every page the pill says the song is playing, and which slot: HOME's frame differs from the same frame with the song off
-        r.sv.now += 2000; r.ui->tick();   // (once the message has gone: it stands there first)
+    {   // the pill: HOME's frame differs from the same frame with the song off
+        r.sv.now += 2000; r.ui->tick();   // (once the message has gone, which stands there first)
         const std::vector<uint16_t> song = frameOf(r);
         r.tp.songPlaying = 0; r.ui->tick();
         const std::vector<uint16_t> loop = frameOf(r);
@@ -517,7 +516,7 @@ static void testRowFace() {
         ok(rows > 4 && rows < 40, "HOME's pill says SONG 2 while the song plays: " + std::to_string(rows) + " rows differ");
     }
     r.shiftKey(Key::Lane);
-    {   // the sheet being played shows what a world just played on it: a hit in the ring is a hole in the paper
+    {
         LaneHead& h = r.pj->grounds[9].lanes[2];
         const LaneHead was = h;
         h.over = 1; h.world = 0; r.pj->grounds[9].worlds[0].type = core::unit::Fireflies;
@@ -6887,7 +6886,7 @@ static void testSavePreset() {
     ok(r.ui->mode() == Mode::Sound && dp.fileWrites == writes2 && has(r.toast(), "NOT SAVED"), "L cancels: " + r.toast());
     // a name must start with a character
     r.marked(Key::Add);
-    r.turn(1, -1); r.turn(1, -1);   // the first character: C -> B -> A... down to space
+    r.turn(1, -1); r.turn(1, -1);   // C -> B -> A... down to space
     for (int i = 0; i < 4 && r.val(1) != "SPACE"; ++i) r.turn(1, -1);
     ok(r.val(1) == "SPACE", "the character wraps down to SPACE");
     r.key(Key::Ok);
@@ -7790,7 +7789,7 @@ static void testThreeBarsAndGrounds() {
     ok(r.toast() == "NOTHING TO PICK HERE", "on the sound itself there is nothing to pick: " + r.toast());
     r.marked(Key::Add);
     ok(r.ui->mode() == Mode::Save, "the dot held and three bars on a sound page saves the sound");
-    r.key(Key::Lane);   // (not saved: back to the sound)
+    r.key(Key::Lane);
     r.home();
     r.marked(Key::Add);
     ok(has(r.toast(), "NOTHING TO KEEP"), "on HOME nothing is marked: " + r.toast());

@@ -278,7 +278,7 @@ void notForNothing() {
             ok(got == (busy ? std::set<int>{} : std::set<int>{TURTLE}), std::string("a lane's own CHORUS on ") + (busy ? "sixteenths finds nothing: " : "a slow part is the turtle: ") + names(got));
         }
     }
-    {   // a Ground the machine wrote from one that came with the song: nothing in it is the player's
+    {   // a Ground the machine wrote
         for (const char* const how : {"PASTE", "KEEP THAT", "CHORUS", "BREAKDOWN", "DROP", "BRIDGE"}) {
             auto r = plain();
             toWorld(*r, 0, 0, core::unit::Fireflies);
@@ -492,7 +492,7 @@ int differ(const Shot& a, const Shot& b, int x0 = 0, int y0 = 60, int x1 = gfx::
     return n;
 }
 void toFinds(Rig& r) { r.ui->debugFirstPages(); r.shiftKey(Key::Glob); }
-std::unique_ptr<Rig> opened(const std::string& file) {   // FINDS on screen, with what `file` says found
+std::unique_ptr<Rig> opened(const std::string& file) {
     auto r = std::make_unique<Rig>();
     r->sv.finds = file;
     r->ui->readControllers();

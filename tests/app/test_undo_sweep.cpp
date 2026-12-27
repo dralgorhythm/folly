@@ -484,8 +484,8 @@ void kitLands() {
             r.ui->undoing().start();
             r.play(8);
             r.openRow(viewOf(Place::Kits));
-            for (int i = 0; i < kFactoryKitCount && r.ui->browse().kitAt(r.ui->browseIdx()) != 2; ++i) r.key(Key::Right);   // (KITS stand by group)
-            const auto run = [&](int n) {   // small blocks and a look between every third, so a kit lands inside a look too
+            for (int i = 0; i < kFactoryKitCount && r.ui->browse().kitAt(r.ui->browseIdx()) != 2; ++i) r.key(Key::Right);
+            const auto run = [&](int n) {   // a look between every third block, so a kit lands inside a look too
                 for (int b = 0; b < n; ++b) {
                     r.seq->process(32, r.sv.now);
                     if (b % 30 == 29) r.sv.now += 22;

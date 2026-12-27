@@ -196,7 +196,7 @@ template <class F> void everyPage(F&& f) {
     std::vector<std::pair<Key, bool>> ways;
     for (int p = 0; p < (int)Place::Count; ++p) {
         const Key k = viewOf((Place)p).key;
-        if (k == Key::Rec) continue;   // (with nine dots it is the recorder of sound; alone it is REC)
+        if (k == Key::Rec) continue;   // with nine dots it is the recorder of sound; alone it is REC
         if (viewOf((Place)p).behind) { ways.push_back({k, true}); continue; }
         for (const bool all : {false, true}) if (!all || k == Key::Grit || k == Key::ModK || k == Key::Mixer) ways.push_back({k, all});
     }

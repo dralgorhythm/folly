@@ -125,9 +125,9 @@ static void hands() {
     std::map<int, int> places;
     std::map<std::string, int> songs;
     int breaks = 0, finds = 0, takes = 0, keys = 0, lit = 0, kept = 0, playing = 0, looks = 0;
-    std::vector<uint32_t> did[3];   // count-ok: played twice, and the others
-    std::string last[3];            // count-ok: played twice, and the others
-    constexpr int kRuns = 9, kFirst[] = {240, 240, 250, 260, 270, 280, 290, 300, 310, 320};   // count-ok: K21's runs, one of them twice
+    std::vector<uint32_t> did[3];   // 0 and 1: the same seed; 2: the others
+    std::string last[3];
+    constexpr int kRuns = 9, kFirst[] = {240, 240, 250, 260, 270, 280, 290, 300, 310, 320};   // K21's runs, the first of them twice
     for (int run = 0; run < kRuns + 1; ++run) {
         Rig r;
         static Project other;
@@ -163,9 +163,9 @@ static void hands() {
     }
     check(did[0] == did[1] && last[0] == last[1], "the same seeds, the same hands");
     printf("hands: %zu places, %zu songs, the break %d, FINDS %d, takes %d, KEYS %d (lit %d, REC on %d), playing %d of %d, %u presses and turns in the first minute\n", places.size(), songs.size(), breaks, finds, takes, keys, lit, kept, playing, looks, did[0].empty() ? 0 : did[0][0]);
-    check(places.size() >= 12 && songs.size() >= 5, "they get to the pages and to other songs");   // count-ok: of 15 places
+    check(places.size() >= 12 && songs.size() >= 5, "they get to the pages and to other songs");
     check(breaks && finds && takes, "to the break, to FINDS and to a take");
-    check(keys > looks / 50 && lit && kept, "and they play a lane from its keys, lit and with REC on");   // count-ok: a fiftieth of the hour
+    check(keys > looks / 50 && lit && kept, "and they play a lane from its keys, lit and with REC on");
     check(playing > looks / 2, "and the song mostly plays");
 }
 

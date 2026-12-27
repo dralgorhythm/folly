@@ -50,7 +50,7 @@ struct Rig {
     }
     void key(Key k) { ui->keyDown(k); ui->keyUp(k); }
     void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
-    void marked(Key k) { ui->keyDown(k); key(Key::Ok); ui->keyUp(k); }   // held, and three bars
+    void marked(Key k) { ui->keyDown(k); key(Key::Ok); ui->keyUp(k); }   // held, with three bars
     std::string toast() { const char* t = ui->toast(); return t ? t : ""; }
     void run(int blocks) { for (int b = 0; b < blocks; ++b) seq->process(32, sv.now); }
 };

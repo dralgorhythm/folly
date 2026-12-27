@@ -74,7 +74,7 @@ static void testTake() {
            laneEd(*r.pj, 0, 4).st[10].ov == 0, "the chord is the song's: no progression is written, and no step");
         std::vector<std::string> got;
         r.pj->sounds[2].mute = 0;
-        { Rig q; *q.pj = *r.pj; q.pj->sounds[2].mute = 1;   // (whatever the hand left)
+        { Rig q; *q.pj = *r.pj; q.pj->sounds[2].mute = 1;   // whatever the hand left
           q.shiftKey(Key::Lane); q.key(Key::Play);
           to(q, 1); ok(!laneMuted(*q.pj, q.tp, 2), "played back: the lane starts as it was before the take, whatever the hand has left");
           to(q, 8); ok(q.tp.fillLanded == FH_FILL, "FILL is down where it was pressed");

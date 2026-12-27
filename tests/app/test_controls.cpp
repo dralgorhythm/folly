@@ -79,8 +79,8 @@ int main() {
             if (r.sound(k.lane).engine != k.id) makeSound(r.sound(k.lane), k.id, engines::paramsOf);
             r.ui->keyDown(Key::Shift); r.ui->layerDown(k.lane); r.ui->layerUp(k.lane); r.ui->keyUp(Key::Shift);
             if (row.place != Place::Home) r.openRow(row);
-            const bool fx = row.place == Place::Fx;   // FX: an empty place, then each effect a lane can hold in it
-            const int own = fx ? 1 + fx::lane::count() : r.ui->faces(), faces = own + wholeFacesOf(row.place);   // then everything's half: nine dots and the key
+            const bool fx = row.place == Place::Fx;
+            const int own = fx ? 1 + fx::lane::count() : r.ui->faces(), faces = own + wholeFacesOf(row.place);   // then everything's half
             for (int f = 0; f < faces; ++f) {
                 const bool whole = f >= own;
                 if (f == own) r.shiftKey(row.key);
