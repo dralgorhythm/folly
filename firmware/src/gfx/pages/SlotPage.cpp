@@ -13,15 +13,15 @@
 #include "gfx/scenes/EffectScenes.h"
 #include "views/WorldView.h"
 
-// FX (app/modes/SlotPages.h): an effect of the lane, as a place edge to edge under the names of the chain.
+// FX (app/modes/SlotPages.h).
 namespace gfx::page {
 
 namespace {
 
-constexpr uint32_t kLookMs = 1500;   // a knob that turns while nothing sounds is shown for so long, and then the place comes to rest
+constexpr uint32_t kLookMs = 1500;   // how long a knob that turns shows while nothing sounds
 
 void crushSet(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
-    constexpr int kBits = 2, kRate = 3, kDrive = 4, kTone = 5, kLowCut = 6, kDrift = 7, kCompand = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kBits = 2, kRate = 3, kDrive = 4, kTone = 5, kLowCut = 6, kDrift = 7, kCompand = 8;   // every effect's values: tests/core/ids/lane_fx.ids
     const fx::lane::EffectDesc& d = *fx::lane::find(core::unit::LaneCrush);
     scenes::Crush c;
     c.wet = (float)v[fx::lane::WET] * 0.001f;
@@ -31,14 +31,14 @@ void crushSet(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v)
     c.corner = d.real(v, kTone).x;
     c.lowCut = d.real(v, kLowCut).x;
     const float drift = (float)v[kDrift] * 0.001f;
-    c.lean = f.turnMs < kLookMs ? drift : f.tp.playing ? drift * (2.0f * ui.slotSweep(ui.part(), ui.slotPages().recordAt()) - 1.0f) : 0.0f;   // (a turn shows how far it goes)
+    c.lean = f.turnMs < kLookMs ? drift : f.tp.playing ? drift * (2.0f * ui.slotSweep(ui.part(), ui.slotPages().recordAt()) - 1.0f) : 0.0f;
     c.grain = (float)v[kCompand] * 0.001f;
     const Heard heard = hear(ui, f, 0x4300u, ui.part());
     scenes::television(cv, views::backdropOf(core::unit::Television + kCast), kPartHex[ui.part()], heard, c, f.moves);
 }
 
 void ampForge(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
-    constexpr int kDrive = 2, kBass = 3, kPresence = 6, kCab = 7, kLevel = 8, kLargest = 3;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kDrive = 2, kBass = 3, kPresence = 6, kCab = 7, kLevel = 8, kLargest = 3;
     scenes::Amp a;
     a.wet = (float)v[fx::lane::WET] * 0.001f;
     a.drive = (float)v[kDrive] * 0.001f;
@@ -51,7 +51,7 @@ void ampForge(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v)
 }
 
 void phaserField(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
-    constexpr int kRate = 2, kDepth = 3, kCentre = 4, kFeedback = 5, kWidthOf = 6, kTone = 7, kStages = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kRate = 2, kDepth = 3, kCentre = 4, kFeedback = 5, kWidthOf = 6, kTone = 7, kStages = 8;
     const fx::lane::EffectDesc& d = *fx::lane::find(core::unit::LanePhaser);
     scenes::Phaser p;
     p.wet = (float)v[fx::lane::WET] * 0.001f;
@@ -69,7 +69,7 @@ void phaserField(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t*
 
 constexpr int kSinceLast = 740;   // samples of a lane's ring in a picture's time
 void stutterRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
-    constexpr int kSize = 2, kEvery = 3, kLength = 4, kSpeed = 5, kFade = 6, kTone = 7, kLuck = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kSize = 2, kEvery = 3, kLength = 4, kSpeed = 5, kFade = 6, kTone = 7, kLuck = 8;
     const fx::lane::EffectDesc& d = *fx::lane::find(core::unit::LaneStutter);
     const auto real = [&](int k) { return d.real(v, k).x; };
     scenes::Stutter t;
@@ -81,7 +81,7 @@ void stutterRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_
     t.fade = (float)v[kFade] * 0.001f;
     t.corner = real(kTone);
     t.playing = f.tp.playing && f.tp.gstep >= 0;
-    if (t.playing) t.beat = ((float)(f.tp.gstep % (16 * cap::kStepsPerBeat)) + (float)f.tp.stepPart * (1.0f / 256.0f)) / (float)cap::kStepsPerBeat;   // count-ok: fx::lane::kPlaceBeats
+    if (t.playing) t.beat = ((float)(f.tp.gstep % (16 * cap::kStepsPerBeat)) + (float)f.tp.stepPart * (1.0f / 256.0f)) / (float)cap::kStepsPerBeat;   // fx::lane::kPlaceBeats
     t.bpm = fmaxf((float)f.tp.bpm, 20.0f);
     t.share = ui.slotSweep(ui.part(), ui.slotPages().recordAt());
     t.luck = (float)v[kLuck] * 0.001f;
@@ -95,13 +95,13 @@ void stutterRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_
 }
 
 void resonatorSill(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
-    constexpr int kModel = 1, kNote = 2, kRing = 4, kTone = 5, kWidthOf = 6, kLowCut = 7, kDetune = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kModel = 1, kNote = 2, kRing = 4, kTone = 5, kWidthOf = 6, kLowCut = 7, kDetune = 8;
     const core::ParamDef& note = fx::lane::find(core::unit::LaneResonator)->params[kNote];
     const int lane = ui.part(), record = ui.slotPages().recordAt();
     scenes::Sill s;
     s.wet = (float)v[fx::lane::WET] * 0.001f;
     s.pipes = v[kModel] != 0;
-    s.note = f.tp.playing ? ui.slotSweep(lane, record) : (float)(v[kNote] - note.lo) / (float)(note.hi - note.lo);   // (as a mover or a step has it)
+    s.note = f.tp.playing ? ui.slotSweep(lane, record) : (float)(v[kNote] - note.lo) / (float)(note.hi - note.lo);
     s.ring = (float)v[kRing] * 0.001f;
     s.tone = (float)v[kTone] * 0.001f;
     s.width = (float)v[kWidthOf] * 0.001f;
@@ -113,19 +113,19 @@ void resonatorSill(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_
     const Project& pj = ui.project();
     fx::lane::stringNotes(plain, {(float)f.tp.bpm, (uint8_t)pj.key, (uint8_t)pj.scale}, notes);
     s.apart = (float)v[kDetune] * 0.001f;
-    s.beatHz = 440.0f * exp2f((float)(notes[0] - 69) * (1.0f / 12.0f)) * 0.0087f * s.apart;   // count-ok: A above middle C; the first two are fifteen cents apart at the top
+    s.beatHz = 440.0f * exp2f((float)(notes[0] - 69) * (1.0f / 12.0f)) * 0.0087f * s.apart;   // A above middle C; the first two are fifteen cents apart at the top
     int low = notes[0];
     for (const uint8_t n : notes) low = n < low ? n : low;
     for (int k = 0; k < scenes::Sill::kBottles; ++k) {
         s.up[k] = notes[k] - low;
-        s.level[k] = 1.0f + 20.0f * log10f(ui.slotLevel(lane, record, k) + 1e-4f) * (1.0f / 36.0f);   // count-ok: what is 36 dB down is dark
+        s.level[k] = 1.0f + 20.0f * log10f(ui.slotLevel(lane, record, k) + 1e-4f) * (1.0f / 36.0f);   // what is 36 dB down is dark
     }
     const Heard heard = hear(ui, f, 0x4800u, lane);
     scenes::windowSill(cv, views::backdropOf(core::unit::Sill + kCast), kPartHex[lane], heard.opened(), heard.dtMs(), s, f.moves);
 }
 
 void badLineWharf(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
-    constexpr int kLoss = 2, kPiece = 4, kTone = 7, kLuck = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kLoss = 2, kPiece = 4, kTone = 7, kLuck = 8;
     constexpr int kBands = scenes::BadLine::kBands;
     static_assert(kBands == fx::lane::badline::kBands, "a house a band");
     const fx::lane::EffectDesc& d = *fx::lane::find(core::unit::LaneBadLine);
@@ -133,15 +133,14 @@ void badLineWharf(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t
     const int lane = ui.part(), record = ui.slotPages().recordAt();
     scenes::BadLine s;
     s.wet = part(fx::lane::WET);
-    for (int k = kLoss; k <= kTone; ++k) (&s.loss)[k - kLoss] = part(k);   // (BadLine has them in the same order)
+    for (int k = kLoss; k <= kTone; ++k) (&s.loss)[k - kLoss] = part(k);   // BadLine has them in the same order
     constexpr uint32_t kShowsMs = 1500;
     s.luck = f.tp.playing || f.turnMs < kShowsMs ? v[kLuck] : -1.0f;
-    // What becomes of each band is what the sound says; if all of it is lost, or nothing runs that could say it, the same deal is worked out here. Where nothing has
-    // sounded for a while nothing is lost, and every house comes home, but a knob being turned shows what it would do
+    // What becomes of each band is what the sound says; if all of it is lost, or nothing runs that could say it, the same deal is worked out here. After a silence nothing is lost, but a knob being turned shows what it would do.
     float some = 0.0f;
     if (f.tp.playing) for (int k = 0; k < kBands; ++k) some += s.through[k] = ui.slotLevel(lane, record, k), s.stuck[k] = ui.slotLevel(lane, record, kBands + k);
     if (some <= 0.0f && ((f.tp.playing && f.moves.past[0] < kShowsMs) || f.turnMs < kShowsMs)) {
-        const float beat = f.tp.gstep >= 0 ? (float)(f.tp.gstep % (16 * cap::kStepsPerBeat)) / (float)cap::kStepsPerBeat : 0.0f;   // count-ok: fx::lane::kPlaceBeats
+        const float beat = f.tp.gstep >= 0 ? (float)(f.tp.gstep % (16 * cap::kStepsPerBeat)) / (float)cap::kStepsPerBeat : 0.0f;   // fx::lane::kPlaceBeats
         const fx::lane::badline::Odds odds = fx::lane::badline::odds(v);
         for (int k = 0; k < kBands; ++k) {
             const auto fate = fx::lane::badline::dealt(odds, (int)(beat / d.real(v, kPiece).x), k);
@@ -154,19 +153,19 @@ void badLineWharf(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t
 }
 
 void iceSea(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
-    constexpr int kDistance = 2, kShore = 5, kTone = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kDistance = 2, kShore = 5, kTone = 8;
     const fx::lane::EffectDesc& d = *fx::lane::find(core::unit::LaneIce);
     const auto part = [&](int k) { return (float)v[k] / (float)d.params[k].hi; };
     scenes::Ice s;
     s.wet = part(fx::lane::WET);
-    for (int k = kDistance; k <= kTone; ++k) (&s.far)[k - kDistance] = part(k);   // (Ice has them in the same order)
+    for (int k = kDistance; k <= kTone; ++k) (&s.far)[k - kDistance] = part(k);   // Ice has them in the same order
     s.shoreMs = d.real(v, kShore).x * 60000.0f / fmaxf((float)f.tp.bpm, 20.0f);
     const Heard heard = hear(ui, f, 0x4a00u, ui.part());
     scenes::iceShip(cv, views::backdropOf(core::unit::IceShip + kCast), kPartHex[ui.part()], heard.opened(), heard.dtMs(), s, f.moves);
 }
 
 void lampRoom(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
-    constexpr int kSpeed = 2, kWeight = 3, kBend = 4, kDepth = 5, kWidthOf = 6, kDrive = 7, kLow = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kSpeed = 2, kWeight = 3, kBend = 4, kDepth = 5, kWidthOf = 6, kDrive = 7, kLow = 8;
     const int lane = ui.part();
     scenes::Lamp s;
     s.wet = (float)v[fx::lane::WET] * 0.001f;
@@ -177,14 +176,14 @@ void lampRoom(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v)
     s.drive = (float)v[kDrive] * 0.001f;
     s.low = (float)v[kLow] * 0.001f;
     s.sweep = ui.slotSweep(lane, ui.slotPages().recordAt());
-    s.speed = fx::lane::find(core::unit::LaneLamp)->real(v, kSpeed).x;   // (it goes round with the player stopped too)
+    s.speed = fx::lane::find(core::unit::LaneLamp)->real(v, kSpeed).x;   // it goes round with the player stopped too
     s.lit = f.tp.playing || f.turnMs < kLookMs;
     const Heard heard = hear(ui, f, 0x4b00u, lane);
     scenes::lampRoom(cv, views::backdropOf(core::unit::Forge + kCast), heard.opened(), heard.dtMs(), s, f.moves);
 }
 
 void singerChapel(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
-    constexpr int kVoices = 2, kVowel = 4, kSay = 5, kOpen = 6, kHold = 7, kBreath = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kVoices = 2, kVowel = 4, kSay = 5, kOpen = 6, kHold = 7, kBreath = 8;
     constexpr int kSingers = fx::lane::kSingers, kSpoken = kSingers + 1, kPlayed = kSpoken + 1;   // what its level() says after the voices and the vowel
     const int lane = ui.part(), record = ui.slotPages().recordAt();
     scenes::Singer s;
@@ -193,11 +192,11 @@ void singerChapel(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t
     s.say = (float)v[kSay] * 0.001f;
     s.open = (float)v[kOpen] * 0.001f;
     s.breath = (float)v[kBreath] * 0.001f;
-    // The four stand as HARMONY has them over the lane's note, from the lowest to the highest, and all go a little with that note
+    // As HARMONY has them over the lane's note, lowest first; all go a little with that note.
     const Project& pj = ui.project();
     const fx::lane::Song song = {(float)f.tp.bpm, (uint8_t)pj.key, (uint8_t)pj.scale};
     const uint8_t none[kSingers] = {};
-    int16_t plain[cap::kFxValues] = {};   // (OCTAVES: its first voice is the note itself)
+    int16_t plain[cap::kFxValues] = {};   // OCTAVES: its first voice is the note itself
     uint8_t played[kSingers], notes[kSingers], home[kSingers];
     for (int k = 0; k < kSingers; ++k) played[k] = (uint8_t)scenes::nearest(ui.slotLevel(lane, record, kPlayed + k) * 128.0f);
     fx::lane::singerNotes(v, song, played, notes);
@@ -219,7 +218,7 @@ void singerChapel(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t
 }
 
 void creaseCliff(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
-    constexpr int kModel = 1, kFold = 2, kUnfold = 3, kTime = 4, kLean = 5, kEdge = 6, kKeepLow = 7, kTone = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kModel = 1, kFold = 2, kUnfold = 3, kTime = 4, kLean = 5, kEdge = 6, kKeepLow = 7, kTone = 8;
     const int lane = ui.part();
     scenes::Crease s;
     const float fold = (float)v[kFold] * 0.001f;
@@ -231,7 +230,7 @@ void creaseCliff(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t*
     s.wet = (float)v[fx::lane::WET] * 0.001f;
     s.half = v[kModel] != 0 ? 1.0f : 0.0f;
     float now = ui.slotLevel(lane, ui.slotPages().recordAt(), 0);
-    if (now < 0.02f && f.turnMs < kLookMs) {   // nothing sounds: as a hit would have it, a fifth of a second after
+    if (now < 0.02f && f.turnMs < kLookMs) {   // as above
         const float ride = expf(-200.0f / fx::lane::find(core::unit::LaneCrease)->real(v, kTime).x), unfold = (float)v[kUnfold] * 0.001f, much = fabsf(unfold);
         now = fold * (1.0f - much + much * (unfold >= 0.0f ? ride : 1.0f - ride));
     }
@@ -244,7 +243,6 @@ void lake(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { d
 void fjord(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_REVERB, v); }
 void reef(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_CHORUS, v); }
 
-// An effect's place: its picture on the card, and what moves on it
 struct EffectPlace { core::UnitId effect, still; void (*draw)(Canvas&, const Ui&, const UiFrameState&, const int16_t*); };
 constexpr EffectPlace kPlaces[] = {
     {core::unit::LaneDelay, core::unit::FxDelay, lake},
@@ -267,10 +265,10 @@ const EffectPlace* placeOf(const Ui& ui) {
     return nullptr;
 }
 
-// The chain in its order, the way the sound goes; the one on show lit, as `shown` says it. An empty place is dim, and so is an effect that rests.
+// In the order the sound goes, the one on show as `shown` says it. An empty place is dim, and so is an effect that rests.
 void chain(Canvas& cv, const SlotPages& s, uint32_t acc, int y, const char* shown) {
-    constexpr int kGap = 30, kLit = 7;   // kLit: the lit one's box stands out so far
-    Str<48> t;   // (the longest title there is)
+    constexpr int kGap = 30, kLit = 7;
+    Str<48> t;
     int w[cap::kLaneFx], all = kGap * (cap::kLaneFx - 1);
     const auto name = [&](int i) { const fx::lane::EffectDesc* const d = s.inPlace(i); return i == s.place() && shown ? shown : d ? d->name : "EMPTY"; };
     for (int i = 0; i < cap::kLaneFx; ++i) all += w[i] = names::upperWidth(t, name(i));
@@ -300,7 +298,7 @@ void drawSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
         int16_t v[cap::kFxValues];
         s.shown(v);
         ui.easedSlot(v);
-        if (const fx::lane::EffectDesc* const d = fx::lane::find(p->effect))   // (a song or a kit that lands meanwhile has another effect's values here)
+        if (const fx::lane::EffectDesc* const d = fx::lane::find(p->effect))   // a song or a kit that lands meanwhile has another effect's values here
             for (int i = 0; i < d->nParams; ++i) v[i] = (int16_t)clampi(v[i], d->params[i].lo, d->params[i].hi);
         p->draw(cv, ui, f, v);
     }

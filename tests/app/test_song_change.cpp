@@ -963,7 +963,7 @@ static void testPanelForgets(bool playing) {
         if (playing) { r.to(16); r.block(); r.block(); }
         ok(r.isNew() && r.ui->mode() == Mode::Play, "HOME is next, where PLAY is the next press" + how);
     }
-    {   // a knob TEMP turned in the old song is not MORPH's in the new one
+    {
         Rig r;
         r.ui->ps.sel = 1;
         panel(r).setMode(Mode::Sound);

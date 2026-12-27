@@ -1,5 +1,4 @@
-// The firmware's own synth lanes (NEW, the demo sets, stress, the exact scene): CATHODE's patches, translated to PRISM once (N-C5 #368) and
-// kept here since. One sound per CATHODE patch, named by the first lane that played it.
+// CATHODE's patches translated to PRISM, each named by the first lane that played it.
 #ifndef __APP_FACTORY_PRISM_H
 #define __APP_FACTORY_PRISM_H
 
@@ -9,8 +8,7 @@
 
 namespace app::factory_prism {
 
-// A CATHODE lock on a lane that plays `sound` (key: page * 8 + slot, the factory builders' cat()) as the PRISM lock(s) it becomes. A
-// (sound, key, value) with no row moves nothing PRISM has (OSC 1 PD AMOUNT, AMP PAN): the builders drop it.
+// A CATHODE lock (key: page * 8 + slot) on a lane that plays `sound`, as the PRISM lock(s) it becomes. One with no row is dropped.
 struct LockMap {
     uint8_t sound, cathodeKey;
     int16_t cathodeValue;
@@ -19,17 +17,17 @@ struct LockMap {
 };
 
 struct Sound {
-    int16_t trim;   // the translator's level match, tenths of a dB: added to the lane's COLOUR LEVEL
+    int16_t trim;   // tenths of a dB, added to the lane's COLOUR LEVEL
     int16_t v[engines::prism::kParams];
 };
 
 enum Id : uint8_t {
-    NEW_L1,   // NEW L1 (was CATHODE SAW BP)
-    NEW_L4,   // NEW L4 (was CATHODE SQR BP): grade CB, closest
-    DEMO_SET_L7,   // DEMO SET L7 (was CATHODE SAW LADDER)
-    DEMO_V0_L4,   // DEMO V0 L4 (was CATHODE SAW+SAW+7 LP)
-    STRESS_L1,   // STRESS L1 (was CATHODE SIN LP)
-    EXACT_L4,   // EXACT L4 (was CATHODE SAW BP): grade CB, closest
+    NEW_L1,   // CATHODE SAW BP
+    NEW_L4,   // CATHODE SQR BP
+    DEMO_SET_L7,   // CATHODE SAW LADDER
+    DEMO_V0_L4,   // CATHODE SAW+SAW+7 LP
+    STRESS_L1,   // CATHODE SIN LP
+    EXACT_L4,   // CATHODE SAW BP
     kCount
 };
 

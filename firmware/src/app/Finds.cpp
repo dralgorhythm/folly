@@ -9,11 +9,11 @@
 namespace app {
 namespace {
 
-constexpr int kSparseHits = 4;    // hits a bar a slow part has at most
-constexpr int kBeatTaps = 4;      // steps tapped in on a lane that make a beat
-constexpr int kMischief = 90;     // of 127: MISCHIEF that is up
+constexpr int kSparseHits = 4;    // hits a bar, at most
+constexpr int kBeatTaps = 4;      // taps that make a beat
+constexpr int kMischief = 90;     // of 127
 constexpr int kWetSend = 24;      // of 127: a send that can be heard
-constexpr int kWetLane = 190;     // of 1000: as much, of a lane's own effect
+constexpr int kWetLane = 190;     // of 1000
 
 template <class F> LaneBits lanesWhere(F&& does) {
     LaneBits b = 0;
@@ -42,7 +42,7 @@ LaneBits echoed(const FindsIn& in) {
     for (int s = 0; s < cap::kSendSlots; ++s) if (sounds(in, SLOT_DELAY, s)) b |= (LaneBits)in.thrown[s];
     return b;
 }
-LaneBits slowChorus(const FindsIn& in) {   // the lane's own, or the shared one it is sent to
+LaneBits slowChorus(const FindsIn& in) {   // the lane's own, or the shared one
     LaneBits b = lanesWhere([&](int l) {
         const auto& rec = in.pj.sounds[l].slots.rec;
         for (int i = 0; i < cap::kLaneFx; ++i)
@@ -71,7 +71,7 @@ LaneBits together(const FindsIn& in) {   // two Worlds, each with a lane that pl
     return n > 1 ? all : 0;
 }
 LaneBits rewritten(const FindsIn& in) { return in.rewritten; }
-LaneBits otherLength(const FindsIn& in) {   // the lanes that play another length than most do (as many of two: than the longer)
+LaneBits otherLength(const FindsIn& in) {   // of two lengths as common, the longer is the usual one
     const auto& lanes = in.pj.grounds[in.ground].lanes;
     int most = 0, usual = 0;
     for (const LaneHead& h : lanes) {
@@ -87,13 +87,13 @@ LaneBits mischievous(const FindsIn& in) {
         return heardFrom(h) == SRC_WORLD && worldOf(in, h.world) != core::kNoUnit && in.pj.grounds[in.ground].worlds[h.world].mischief >= kMischief;
     });
 }
-LaneBits borrowing(const FindsIn& in) {   // the lanes that go with the chord
+LaneBits borrowing(const FindsIn& in) {
     return in.borrowed ? lanesWhere([&](int l) { return Harmony::followOf(in.pj.grounds[in.ground].lanes[l], in.pj.sounds[l].role) != Follow::Free; }) : 0;
 }
-LaneBits locked(const FindsIn& in) {   // lanes with a step that has a knob of its own
+LaneBits locked(const FindsIn& in) {
     const Ground& g = in.pj.grounds[in.ground];
     LaneBits b = 0;
-    for (int i = 0; i < g.nLocks; ++i) if (lockStep(g.locks[i].key) < 0) b |= (LaneBits)(1u << g.locks[i].pos / cap::kMaxSteps);   // (a chord is kept as locks too)
+    for (int i = 0; i < g.nLocks; ++i) if (lockStep(g.locks[i].key) < 0) b |= (LaneBits)(1u << g.locks[i].pos / cap::kMaxSteps);   // a chord is kept as locks too
     return b & lanesWhere([&](int l) { return heardFrom(g.lanes[l]) == SRC_STEPS; });
 }
 constexpr LaneBits kAllLanes = (LaneBits)((1u << cap::kLanes) - 1);
@@ -105,11 +105,10 @@ LaneBits tappedIn(const FindsIn& in) { return lanesWhere([&](int l) { return in.
 LaneBits backAgain(const FindsIn& in) { return in.redone ? kAllLanes : 0; }
 LaneBits bent(const FindsIn& in) { return in.bent ? kAllLanes : 0; }
 
-struct Sum {   // some bytes as one number (FNV-1a)
+struct Sum {   // FNV-1a
     uint32_t h = 2166136261u;
     void add(const void* p, size_t n) { for (const uint8_t* b = static_cast<const uint8_t*>(p); n--; ++b) h = (h ^ *b) * 16777619u; }
 };
-// What lane `lane` plays from its own steps: how many, the steps, their locks
 uint32_t sumOf(const Ground& g, int lane) {
     Sum s;
     s.add(&g.lanes[lane].len, sizeof(g.lanes[lane].len));
@@ -117,7 +116,7 @@ uint32_t sumOf(const Ground& g, int lane) {
     for (int i = 0; i < g.nLocks; ++i) if (g.locks[i].pos >= stepPos(lane, 0) && g.locks[i].pos < stepPos(lane + 1, 0)) s.add(&g.locks[i], sizeof(StepLock));
     return s.h;
 }
-uint32_t rowOf(const Project& pj) {   // the Grounds of its song, in their order
+uint32_t rowOf(const Project& pj) {
     Sum s;
     s.add(pj.row, sizeof(pj.row[0]) * pj.rowLen);
     return s.h;
@@ -128,7 +127,7 @@ constexpr int kBar = cap::kStepsPerBar, kBeat = cap::kStepsPerBeat;
 }  // namespace
 
 using R = FindRow;
-// In each place the order of the lane keys. Names and hints may change; an id may not.
+// Names and hints may change; an id may not.
 const FindRow kFindRows[kFinds] = {
     {1, FindPlace::Beach, R::Kept, R::AsItLasts, kBar, "LIGHTHOUSE", "Let a World turn one of your knobs.", "MOD", moved},
     {2, FindPlace::Beach, R::Hand, R::AsItIsLetGo, kBeat, "KITE", "Hold TEMP, bend some knobs, let go.", nullptr, bent},
@@ -201,7 +200,7 @@ void Finds::songCame(const Project& pj, const SampleLib& lib) {
 }
 
 void Finds::groundCame(const Project& pj, const SampleLib& lib, int ground) {
-    // (a slow part under CHORUS: any part may turn slow, so what counts as given is the CHORUS)
+    // Any part may turn slow, so what counts as given is the CHORUS alone.
     FindsIn in{pj, lib};
     in.sparse = in.played = (LaneBits)~0u;
     in.ground = ground;
@@ -248,7 +247,7 @@ void Finds::tick(const FindsIn& now, const Transport& tp, bool heard) {
         return;
     }
     LaneBits struck = 0;
-    const bool looks = step != step_;   // (once a step is often enough for what reads a lane's steps)
+    const bool looks = step != step_;   // once a step is enough for what reads a lane's steps
     step_ = step;
     if (const int32_t bar = step / kBar; bar != bar_) {
         for (int l = 0; l < cap::kLanes; ++l) { hits_[1][l] = bar == bar_ + 1 ? hits_[0][l] : 0; hits_[0][l] = 0; }
@@ -274,7 +273,7 @@ void Finds::tick(const FindsIn& now, const Transport& tp, bool heard) {
     in.tapped = in.ground == tapGround_ ? lanesWhere([&](int l) { return __builtin_popcountll(taps_[l]) >= kBeatTaps; }) : 0;
     in.borrowed = (tp.chordFlags & (kChordBorrow | kChordTurn)) == kChordBorrow && !(borrowGiven_[in.ground] >> tp.chordSlot & 1);
     in.rewritten = in.ground == printGround_ ? rewritten_ : 0;
-    // while the song's own kit, knob moves or cards are on, what a lane does may be the song's doing
+    // Then what a lane does may be the song's doing.
     const bool songs = tp.songKit.on || (tp.songPlaying && (tp.knobs.n || tp.cards.any()));
     for (int s = 0; s < kTableSlots; ++s) in.ownCard |= !tp.songPlaying && isMinted(tp.cards.idAt((CardSlot)s));
     for (int r = 0; r < kFinds; ++r) {
@@ -283,7 +282,7 @@ void Finds::tick(const FindsIn& now, const Transport& tp, bool heard) {
         Going& g = going_[r];
         LaneBits does;
         if (row.when == FindRow::Hand) does = row.lanes(in);
-        else {   // (what the song says is read once a step: a pass is short, and there are many of these)
+        else {   // once a step
             if (looks) says_[r] = songs ? 0 : (LaneBits)(row.lanes(in) & ~given_[in.ground][r]);
             does = says_[r];
         }
@@ -315,11 +314,11 @@ void Finds::print(Str<kText>& o) const {
 }
 
 void Finds::parse(const char* t) {
-    constexpr int kMostId = 255;   // (an id is a byte)
+    constexpr int kMostId = 255;   // a byte
     while (*t) {
         int id = 0;
         for (; *t >= '0' && *t <= '9' && id <= kMostId; ++t) id = id * 10 + (*t - '0');
-        if (*t == ' ' && id > 0 && id <= kMostId) keep((uint8_t)id, t + 1);   // (another build's id too: it is written back)
+        if (*t == ' ' && id > 0 && id <= kMostId) keep((uint8_t)id, t + 1);   // another build's id too: it is written back
         while (*t && *t++ != '\n') {}
     }
 }

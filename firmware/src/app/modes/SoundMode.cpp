@@ -34,7 +34,7 @@ void formatDisplay(Text& out, const core::ParamDef& d, int v) {
         case Display::List: out.add(d.list && v >= d.lo && v <= d.hi ? d.list[v - d.lo] : "?"); break;
         case Display::Permille: out.num((v < 0 ? v - 5 : v + 5) / 10).ch('%'); break;
         case Display::Bipolar: out.sgn(v / 10).ch('%'); break;
-        case Display::Pitch: {   // tenths of a MIDI semitone: the note and its frequency
+        case Display::Pitch: {   // tenths of a MIDI semitone
             const int semi = (v + 5) / 10;
             const double hz = 440.0 * exp2f((v / 10.0f - 69.0f) / 12.0f);
             out.add(kNoteNames[mod(semi, 12)]).num(semi / 12 - 1).ch(' ');
@@ -105,8 +105,7 @@ int SoundMode::descShown(const DescKnob& k) const {
     return pos >= 0 ? lockValue(p_.pattern(), pos, (uint8_t)k.key, *k.value) : *k.value;
 }
 
-// A descriptor face's knob (U02): the row says its name, range and how it reads; there is no per-engine rule here. Step locks work as on any
-// page (an engine's value under its index, COLOUR's under kLockColour + index); the instrument plays an engine's locks, and COLOUR's.
+// No per-engine rule here. Lock keys: an engine's value under its index, COLOUR's under kLockColour + index.
 bool SoundMode::describeDesc(int arg, Cell& c) const {
     DescKnob k;
     if (!descKnob(p_.ps.page, arg, k)) { c.dis = true; c.why = Toast::NotUsedByEngine; return true; }
@@ -134,7 +133,7 @@ int SoundMode::descHi(const core::ParamDef& d) const {
 int turnedParam(const core::ParamDef& d, int hi, int v, int detents) {
     if (!travelsEvenly(d)) return travelStep(d, hi, v, detents);
     const int range = d.hi - d.lo, step = (range + 64) / 128;
-    const bool each = d.show == core::Display::List || d.show == core::Display::Sample || range <= 24 || step <= 1;   // (a value a detent)
+    const bool each = d.show == core::Display::List || d.show == core::Display::Sample || range <= 24 || step <= 1;
     return stepClamp(v, detents, d.lo, hi, each ? 0 : BF_FINE, each ? 1 : step);
 }
 
@@ -162,13 +161,13 @@ void SoundMode::bindings(Bind b[8]) const {
     for (int i = 0; i < 8; ++i) setBind(b, i, B::Param, i);
     if (!p_.ps.knobKey || !onExcite(p_)) return;
     setBind(b, 0, Type);
-    if (p_.ps.page == PG_SMP) setBind(b, 1, B::Param);   // (SAMPLE's folder, beside it: Ui::bindings)
+    if (p_.ps.page == PG_SMP) setBind(b, 1, B::Param);   // SAMPLE's folder, beside it
 }
 
 bool SoundMode::onExcite(const Panel& p) {
     if (p.ps.mode != Mode::Sound) return false;
     const Place at = placeOfSoundPage(p.ps.page, p.sound().engine);
-    return at == Place::Excite || at == Place::Count;   // (as Ui::place)
+    return at == Place::Excite || at == Place::Count;
 }
 bool SoundMode::place(const Bind& b, int& value, int& lo, int& hi) const { return b.id == Type && sounds_.place(BrowseMode::type(), value, lo, hi); }
 uint32_t SoundMode::visit(const Bind& b) const { return b.id == Type ? sounds_.visit(BrowseMode::type()) : 0; }
@@ -180,7 +179,7 @@ void SoundMode::fixSel(int count) { sel_ = clampi(sel_, 0, count > 0 ? count - 1
 bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
     const SampleLib& lib = p_.samples();
     const int arg = bd.arg;
-    if (arg == 0 && bd.id == B::Param && !p_.ps.knobKey && !p_.ps.lockOn && p_.ps.page != PG_SMP && onExcite(p_)) { c.tag.add(GLYPH_KNOB " TYPE"); c.costTag = true; }   // what the knob key has there (SAMPLE's has its place in the folder)
+    if (arg == 0 && bd.id == B::Param && !p_.ps.knobKey && !p_.ps.lockOn && p_.ps.page != PG_SMP && onExcite(p_)) { c.tag.add(GLYPH_KNOB " TYPE"); c.costTag = true; }   // SAMPLE's shows its place in the folder instead
     switch (bd.id) {
         case Type:
             sounds_.typeCell(c);
@@ -229,14 +228,14 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
                     c.value.clear();
                     if (val == 0) c.value.add("OFF");
                     else if (p_.soundValue(li, PG_LOOP, LP_UNIT) == LOOP_PCT) c.value.fixed(val / 127.0 * 50.0, 1).ch('%');
-                    else if (p_.shownLoop(ls, le, fade, lap, val, ss) && lib.items[ss].rate) c.value.fixed(fade * 1000.0 / lib.items[ss].rate, 1).add(" ms");   // (at most half the loop)
+                    else if (p_.shownLoop(ls, le, fade, lap, val, ss) && lib.items[ss].rate) c.value.fixed(fade * 1000.0 / lib.items[ss].rate, 1).add(" ms");
                     else c.value.fixed(kLoopFadeMaxMs * (val / 127.0) * (val / 127.0), 1).add(" ms");
                 }
                 if (p_.soundValue(li, PG_SMP, 3) != 2 || p_.soundValue(li, PG_SLC, SLC_MODE) == SLICE_SYNC) c.idle = true;   // only a looping sample has a loop
                 if ((arg == LP_SFINE || arg == LP_EFINE) && p_.soundValue(li, PG_LOOP, LP_AUTO) != AUTO_OFF) c.idle = true;
                 if (arg == LP_SEARCH && p_.soundValue(li, PG_LOOP, LP_AUTO) == AUTO_OFF) c.idle = true;
             }
-            if (p.unit == Unit::MidiCh) {   // the lanes have the channels now (PROJECT, view 2); the part's own is kept in the file, unused
+            if (p.unit == Unit::MidiCh) {   // the lanes have the channels; the sound's own is kept in the file, unused
                 c.value.clear();
                 c.value.add("IN PROJECT");
                 c.bar = 0.0f;
@@ -305,7 +304,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
             if (p.unit == Unit::Sample) { p_.pickTurn(p_.pickFor(Panel::PickPage), sg); return true; }
             const int lo = p_.paramMin(page, arg), hi = p_.paramMax(page, arg);
             if (hi == lo || (p.name[0] == '-' && p.name[1] == 0)) return true;
-            // fine-vs-coarse as the field table's BF_FINE: a list, a sample or a short range turns one step each way, else a detent each (stepClamp)
+            // 0: a turn is one step; BF_FINE: a detent each (stepClamp)
             const uint16_t flags = (p.list || p.unit == Unit::Sample || hi - lo <= 24) ? 0 : BF_FINE;
             const int turn = countsDown(p) ? -d : d;
             const int pos = p_.lockPos();
@@ -336,7 +335,6 @@ bool SoundMode::apply(const Bind& bd, int d) {
     }
 }
 
-// SHIFT + OK saves the sound as a preset; OK on the SLICE face turns the slice knobs on and off (the slices one by one)
 bool SoundMode::key(Key k) {
     if (k != Key::Ok) return false;
     if (p_.ps.shift) { p_.openSaveMode(); return true; }
@@ -352,7 +350,7 @@ bool SoundMode::gap(const Bind& bd, float& g) const {
     if (isDescFace(page)) {
         DescKnob k;
         if (!descKnob(page, arg, k) || descHi(*k.def) <= k.def->lo) { g = 0.0f; return true; }
-        const int v = descShown(k), hi = descHi(*k.def), up = descTurn(*k.def, v, 1), next = up != v ? up : descTurn(*k.def, v, -1);   // (at the end: the stop before it)
+        const int v = descShown(k), hi = descHi(*k.def), up = descTurn(*k.def, v, 1), next = up != v ? up : descTurn(*k.def, v, -1);
         g = fabsf(travelOf(*k.def, hi, next) - travelOf(*k.def, hi, v));
         return true;
     }
@@ -376,7 +374,6 @@ const void* SoundMode::value(const Bind& bd) const {
     return pageDef(page).p[arg].unit == Unit::Sample ? nullptr : &p_.pageValue(page, arg);
 }
 
-// The bar describe() sets on these knobs, without building the cell (Ui::knobPlace). Must track describe() above.
 // An open step lock's knob shows the step's value, which no listen has reached yet: no mark.
 float SoundMode::live(const Bind& bd) const {
     if (bd.id == B::Param && isSamplerCutoff(p_.ps.page, bd.arg)) {
@@ -390,9 +387,8 @@ float SoundMode::live(const Bind& bd) const {
     return moved ? travelOf(*k.def, descHi(*k.def), (int)lroundf(v)) : -1.0f;
 }
 
-// The sampler's CUTOFF knob at `v`, where a mover has it now.
 int SoundMode::samplerCutoffNow(int v) const {
-    return clampi((int)lroundf((float)v + (float)engines::kSamplerPoints[0].by * p_.status().listenOut(p_.curSound(), 0)), 0, 127);   // count-ok: the knob's range
+    return clampi((int)lroundf((float)v + (float)engines::kSamplerPoints[0].by * p_.status().listenOut(p_.curSound(), 0)), 0, 127);
 }
 
 float SoundMode::heard(const core::ParamDef& def, int param, float v, bool& moved) const {
@@ -423,8 +419,8 @@ float SoundMode::bar(const Bind& bd) const {
                 return travelOf(*k.def, descHi(*k.def), descShown(k));
             }
             const ParamDef& p = pageDef(page).p[arg];
-            if (p.unit == Unit::Sample) return p_.browser().bar(p_.pickFor(Panel::PickPage));   // the folder knob's place
-            if (p.unit == Unit::MidiCh) return 0.0f;                                           // held in the lanes now (PROJECT), read-only here
+            if (p.unit == Unit::Sample) return p_.browser().bar(p_.pickFor(Panel::PickPage));
+            if (p.unit == Unit::MidiCh) return 0.0f;                                           // as describe(), which every bar here must track
             const int val = p_.shownValue(page, arg);
             const int lo = p_.paramMin(page, arg), hi = p_.paramMax(page, arg);
             return pageBar(p, val, lo, hi);

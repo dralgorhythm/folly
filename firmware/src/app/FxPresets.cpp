@@ -4,8 +4,8 @@
 namespace app {
 
 namespace {
-constexpr int kReturn = kFxParams - 1, kModes = 0, kTime = 1;   // count-ok: DELAY's MODE and TIME
-// A new row goes where it belongs between mild and wild: a song stores the values and no preset's place.
+constexpr int kReturn = kFxParams - 1, kModes = 0, kTime = 1;   // DELAY's MODE and TIME
+// From mild to wild; rows may move: a song stores the values, never a preset's place.
 // MODE TIME FEEDBACK TONE SPREAD MOD HPF - MODEL CHARACTER
 constexpr FxPreset kDelays[] = {
     {"SHADOW", {3, 88, 33, 64, 51, 13, 75, 127, 0, 51}},
@@ -38,7 +38,7 @@ const FxPreset* rows(int view, int& n) {
         default: n = 0; return nullptr;
     }
 }
-// Whether the preset says anything about this value: RETURN is the song's, and a DELAY on a note length has no use for its free TIME
+// A DELAY on a note length has no use for its free TIME.
 bool sets(int view, const FxPreset& p, int i) { return i != kReturn && !(view == FX_DELAY && i == kTime && p.v[kModes]); }
 }  // namespace
 

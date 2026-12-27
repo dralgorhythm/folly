@@ -33,7 +33,7 @@ bool routeIn(const Project& pj, int pattern, int ch, int note, MidiRoute& out) {
 
 static bool tune(const Sound& s) {
     const RoleGroup g = roleDesc(s.role).group;
-    if (g == RoleGroup::None) return s.engine != core::kNoUnit && s.engine != core::unit::Sampler;   // (no role: a synth is a lead, as PRINT takes it)
+    if (g == RoleGroup::None) return s.engine != core::kNoUnit && s.engine != core::unit::Sampler;   // no role: a synth is a lead, as PRINT takes it
     return g == RoleGroup::Harmony || g == RoleGroup::Air;
 }
 
@@ -44,11 +44,11 @@ bool leavesDrums(const Project& pj, int lane) {
 int channelOut(const Project& pj, int lane) {
     if (const int own = pj.sounds[lane].out.ch) return own;
     if (!leavesDrums(pj, lane)) return pj.sounds[lane].midiCh;
-    uint32_t taken = 1u | 1u << kDrumChannel;   // a bit per channel (0 is off)
+    uint32_t taken = 1u | 1u << kDrumChannel;   // a bit per channel; 0 is off
     for (const Sound& s : pj.sounds) taken |= 1u << s.midiCh | 1u << s.out.ch;
     for (int l = kDrumLane;; ++l) {
         if (!leavesDrums(pj, l)) continue;
-        int ch = l + 1;   // the lane's own number where it is free, so it doesn't move with what the lanes beside it play
+        int ch = l + 1;   // its own number where free, so it doesn't move with the lanes beside it
         while (taken >> ch & 1) ch = ch % lim::kMidiCh.hi + 1;
         if (l == lane) return ch;
         taken |= 1u << ch;
@@ -59,7 +59,7 @@ int noteOut(const Project& pj, int lane, int pitch, bool sampler) {
     const Sound& m = pj.sounds[lane];
     int n;
     if (m.out.note) return m.out.note - 1;
-    if (leavesDrums(pj, lane)) n = sampler ? kMiddleC + pitch : pitch;   // (its trigger note is a drum's: a sample's own pitch goes out as middle C)
+    if (leavesDrums(pj, lane)) n = sampler ? kMiddleC + pitch : pitch;   // its trigger note is a drum's: a sample's own pitch goes out as middle C
     else if (!m.out.ch && m.midiCh && lanesOnChannel(pj, m.midiCh) > 1) n = m.midiNote;   // a shared channel: the lane is its trigger note
     else n = sampler ? m.midiNote + pitch : pitch;
     return n < 0 ? 0 : n > 127 ? 127 : n;
@@ -70,7 +70,7 @@ DBOY_COLD bool laneSends(const Project& pj, const Transport& tp, int lane) {
 }
 DBOY_COLD uint8_t drumOf(const Sound& s) {
     int note = s.midiNote;
-    switch ((Role)s.role) {   // count-ok: General MIDI's drums
+    switch ((Role)s.role) {   // General MIDI's drums
         case Role::Kick: note = 36; break;
         case Role::Snare: note = 38; break;
         case Role::Hat: note = 42; break;
@@ -83,7 +83,7 @@ DBOY_COLD uint8_t drumOf(const Sound& s) {
 }
 DBOY_COLD const char* drumName(int note) {
     static const char* const kDrums[] = {"KICK", "RIM", "SNARE", "CLAP", "SNARE", "TOM", "HAT", "TOM", "HAT", "TOM", "OPEN HAT", "TOM", "TOM", "CRASH", "TOM", "RIDE"};
-    constexpr int kFirst = 36;   // count-ok: General MIDI's bass drum
+    constexpr int kFirst = 36;   // General MIDI's bass drum
     return note >= kFirst && note < kFirst + (int)(sizeof(kDrums) / sizeof(kDrums[0])) ? kDrums[note - kFirst] : nullptr;
 }
 

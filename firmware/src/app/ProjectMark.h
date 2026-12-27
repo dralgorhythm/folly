@@ -8,10 +8,8 @@
 #include "app/Model.h"
 #include "app/ProjectParts.h"
 
-// A 32-bit fingerprint of what the player made in a project: equal marks, nothing changed between them. The panel asks it "has this song been
-// edited since it was loaded or saved" (Ui::edited). Left out: what the device works out by itself (idle, ampHeld, the loop fits), and a phrase of the
-// library's that no lane plays (Another Drummer brings its phrases into the song and leaves them there when it lifts). About 150 KB read out of
-// SDRAM: on a key press, never on a tick that changes nothing. Main loop only.
+// A 32-bit fingerprint of what the player made in a project (Ui::edited), without what the device works out itself (idle, ampHeld, the loop fits) and library
+// phrases no lane plays. Reads some 150 KB of SDRAM: on a key press, never every tick. Main loop only.
 namespace app {
 
 inline uint32_t markBytes(uint32_t h, const void* from, size_t n) {
@@ -20,7 +18,7 @@ inline uint32_t markBytes(uint32_t h, const void* from, size_t n) {
         uint32_t w;
         memcpy(&w, p, sizeof(w));
         h = (h ^ w) * 0x01000193u;
-        h ^= h >> 15;   // (a word's top bits would otherwise never reach the low ones)
+        h ^= h >> 15;   // else a word's top bits never reach the low ones
     }
     for (; n; --n, ++p) h = (h ^ *p) * 0x01000193u;
     return h;
