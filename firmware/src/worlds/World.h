@@ -54,7 +54,7 @@ using core::kTicksPerBeat;
 constexpr int kKnobs = cap::kWorldKnobs;   // knob order is append-only: a knob's ParamId is {unit, knob index}
 constexpr Tick kMinHitGap = cap::kTicksPerStep / cap::kHitsPerChannelPerStep;   // closest two hits of a channel that all pass
 
-// One proposed hit (design L4), on the tick the world was called for: the host stamps the tick.
+// One proposed hit, on the tick the world was called for: the host stamps the tick.
 // Ranks: 0 is the most essential; Energy and DENSITY cut on it.
 struct WorldHit {
     uint8_t channel;   // 0 .. channels-1
@@ -89,7 +89,7 @@ struct WorldOut {
     WorldHit* hits;
     uint8_t   cap, n;                       // this tick's room: the world appends while n < cap
     uint8_t   mischiefFired;                // set on a tick where the noise term changed the outcome
-    uint16_t  readings[cap::kReadings];     // 0..65535 read as 0..1 (L6); written every tick
+    uint16_t  readings[cap::kReadings];     // 0..65535 read as 0..1; written every tick
 };
 
 struct WorldKnob { const char* name; uint8_t def; };   // frozen; a knob's ParamId is {unit, knob index}. Additions (a display format) are additive
@@ -100,7 +100,7 @@ struct WorldRect { int16_t x, y, w, h; };              // C2's rect; views/View.
 struct FaceIn {
     const void*    st;                        // the state copy
     const uint8_t* knobs;                     // kKnobs, as the world ticks them
-    uint16_t       readings[cap::kReadings];  // the last tick's (L6)
+    uint16_t       readings[cap::kReadings];  // the last tick's
     uint16_t       cycle;                     // where the loop is, 0..65535: CYCLE's bars, or the 4-bar phrase while CYCLE is off
     uint8_t        channel;                   // the selected lane's channel when it taps this world, else kNoChannel
     uint8_t        mischiefFired;             // the last tick's

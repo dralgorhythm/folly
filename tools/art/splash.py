@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The start-up picture (design section 18): the word folly in stone by a pond, under an arch of the ten world emblems, in the woods of FIREFLIES, with SOURCE's ruin on its hill.
+"""The start-up picture: the word folly in stone by a pond, under an arch of the ten world emblems, in the woods of FIREFLIES, with SOURCE's ruin on its hill.
 
     tools/art/splash.py            writes content/art/splash.png and splash.nbd (the scenery) and firmware/src/gfx/SplashArt.cpp (its tables)
     tools/art/splash.py --check    exits 1 if any of them is not what this script writes
@@ -47,7 +47,7 @@ WORD = {
 }
 LETTERS, GAP = "folLy", 2
 
-# The world emblems (design section 3): 11 x 11 art px, '#' the colour, '+' its lit edge, 'o' a lamp left dark. Arch order, left foot first.
+# The world emblems: 11 x 11 art px, '#' the colour, '+' its lit edge, 'o' a lamp left dark. Arch order, left foot first.
 ICONS = [
     ("Sandpile", 0xE0573A, [".....#.....", "...........", ".....#.....", "...........", ".....+.....", "....#++....", "...####+...",
                             "..######+..", ".########+.", "###########", "..........."]),

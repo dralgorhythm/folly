@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Factory sample packs (issue C12 #340; design 16.5, 16.7, 16.8 E8 E10, T44 T45): one-shots from a licence-clean upstream, cut to the
+"""Factory sample packs: one-shots from a licence-clean upstream, cut to the
 card's rules, with a provenance line per file. tools/bake_pack.py check runs the check below on every pack that has src/samples.json.
 
     sample_pack.py build PACKDIR     fetch each upstream file (pinned commit, sha256 checked; cached in ~/.cache/folly-packs), cut it,
@@ -46,12 +46,12 @@ CACHE = os.path.join(os.path.expanduser("~"), ".cache", "folly-packs")
 ALLOWED = {"CC0-1.0": "https://creativecommons.org/publicdomain/zero/1.0/", "CC-BY-3.0": "https://creativecommons.org/licenses/by/3.0/",
            "CC-BY-4.0": "https://creativecommons.org/licenses/by/4.0/"}   # ... and its text, which CC BY wants named beside the credit
 NOTICES = ("web/www/LICENSES.txt", "THIRD_PARTY_NOTICES.md")   # what a release says of each pack
-SHORT = {"KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM"}   # Floor and Motion: the 1.5 s rule (design 16.5)
+SHORT = {"KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM"}   # Floor and Motion: 1.5 s at most
 ROLES = SHORT | {"BASS", "CHORD", "LEAD", "PAD"}
 FOLDERS = {"BREAK", "FOLEY", "VOX", "DRUMS", "HANDS", "TONES"}   # a made sample's folder, beside the role folders
 LOOPS = ("break", "take")   # kinds that wrap: their length is exact, their first sound where it was played
-LOOP_LIMIT = 8.0        # s: a loop, or a held tone, is the cache's budget (design 16.5)
-MAX_MB = 6.0            # T45: the first factory pack, under 6 MB on the card
+LOOP_LIMIT = 8.0        # s: a loop, or a held tone, is the cache's budget
+MAX_MB = 6.0            # the first factory pack, under 6 MB on the card
 FOLDER_LEN = 11         # the board's category name (app/SampleLib.h)
 FADE_S, NOTE_FADE_S = 0.02, 0.35   # s: a one-shot's end at its cap, and a note's, which rings on past it
 # LUFS of a role's phrase (tools/phrase_level.py) at COLOUR LEVEL and trim 0: about what the packs' files of that role had by themselves, so the
@@ -333,7 +333,7 @@ def check_pack(d, log=print):
         if os.path.dirname(os.path.abspath(d)) == PACKS:
             errs += notice_errs(name, data)
         if total > MAX_MB * 1024 * 1024:
-            errs.append("the pack is %.2f MB, over %.1f MB (T45)" % (total / 1048576, MAX_MB))
+            errs.append("the pack is %.2f MB, over %.1f MB" % (total / 1048576, MAX_MB))
     for e in errs:
         log("%s: %s" % (name, e))
     if not errs:
