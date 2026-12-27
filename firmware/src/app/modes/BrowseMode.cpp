@@ -355,7 +355,7 @@ int BrowseMode::typeNow() const { return type_.at(typeOf(p_.sound().engine)); }
 
 uint32_t BrowseMode::typeStamp() const {
     const Transport& tp = p_.transport();
-    return p_.undoing().beside.mark * 31u + tp.song.landed * 65536u + tp.songKit.moved * 256u + tp.kit.landed;   // count-ok: apart in the word
+    return p_.undoing().beside.mark * 31u + tp.soundsLanded();
 }
 
 uint32_t BrowseMode::visit(const Bind& b) const { return b.id == Instrument && p_.ps.knobKey ? type_.visit() : 0; }
@@ -566,7 +566,7 @@ void BrowseMode::load() {
     if (p_.isSamplerPart(p_.curSound())) {
         const int li = p_.curLaneIndex();
         const int was = p_.laneSample(li);
-        p_.setLaneSample(li, it);
+        if (!p_.setLaneSample(li, it)) return;
         p_.sampleGivesRole(li, was);
         p_.say(Toast::ToLane, p_.samples().items[it].name, li + 1);
     } else {

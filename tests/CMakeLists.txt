@@ -397,6 +397,12 @@ target_include_directories(performers_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/.
 with_engines(performers_test)
 target_compile_options(performers_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME performers COMMAND performers_test)
+# TEMP held and a kit lands inside a knob's turn, or as TEMP is let go: the landing at every instruction (tests/app/test_temp_landing.cpp)
+add_executable(temp_landing_test app/test_temp_landing.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(temp_landing_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(temp_landing_test)
+target_compile_options(temp_landing_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME temp_landing COMMAND temp_landing_test)
 # UNDO covers every change (app/Undo.h): every key and knob on every page, and long random sessions
 add_executable(undo_sweep_test app/test_undo_sweep.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(undo_sweep_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -612,7 +618,7 @@ file(GLOB FX_LANE_SRCS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware
 add_executable(render_song app/render_song.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES}
     ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp ../firmware/src/audio/InstrumentMovers.cpp
     ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp ../firmware/src/fx/MixGrit.cpp)
-target_sources(render_song PRIVATE ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp)
+target_sources(render_song PRIVATE ../firmware/src/audio/EngineLanes.cpp)
 target_include_directories(render_song PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(render_song PRIVATE fw_dsp)
 target_compile_options(render_song PRIVATE -Wall -Wextra -Wno-unused-parameter)
@@ -754,7 +760,7 @@ set_tests_properties(bank_preset PROPERTIES FIXTURES_REQUIRED banks_small)
 add_executable(audio_test app/test_audio.cpp ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/SongExport.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES}
     ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp ../firmware/src/audio/InstrumentMovers.cpp
     ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp ../firmware/src/fx/MixGrit.cpp)
-target_sources(audio_test PRIVATE ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp)
+target_sources(audio_test PRIVATE ../firmware/src/audio/EngineLanes.cpp)
 target_include_directories(audio_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(audio_test PRIVATE fw_dsp)
 target_compile_options(audio_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
@@ -806,7 +812,7 @@ target_compile_options(web_state PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # only. DBOY_UPDATE_GOLDEN=1 rewrites them (and needs its reason in the pull request).
 set(AUDIO_GOLDEN_SRCS audio/test_audio_golden.cpp ${_engine_srcs} ${FW_MODEL_SRCS} ${FW_ENGINES}
     ../firmware/src/app/Sequencer.cpp ../firmware/src/app/SequencerRide.cpp ../firmware/src/app/Harmony.cpp ../firmware/src/app/WorldSlots.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp
-    ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp ../firmware/src/audio/InstrumentMovers.cpp ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp
+    ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp ../firmware/src/audio/InstrumentMovers.cpp ../firmware/src/audio/EngineLanes.cpp
     ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp ../firmware/src/fx/MixGrit.cpp)
 add_executable(audio_golden_test ${AUDIO_GOLDEN_SRCS})
 target_include_directories(audio_golden_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)

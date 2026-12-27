@@ -116,7 +116,6 @@ DBOY_COLD bool FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
                 R(FX_CHORUS, c, 5), R(FX_CHORUS, c, 6), R(FX_CHORUS, c, 7) / 100.0f);
     const int16_t* k = fx.comp;
     const auto off = [](uint16_t mask, cost::Action a) { return (mask & cost::bit(a)) != 0; };
-    byp_[DELAY].set(off(degFx_, cost::Action::DelayOff) ? 0.0f : 1.0f);
     byp_[REVERB].set(off(degFx_, cost::Action::ReverbOff) ? 0.0f : 1.0f);
     byp_[CHORUS].set(off(degFx_, cost::Action::ChorusOff) ? 0.0f : 1.0f);
     comp_.set(k[0] != 0 && !off(degFx_, cost::Action::CompOff), R(FX_COMP, k, 1), (float)compRatio(k[2]), R(FX_COMP, k, 3), R(FX_COMP, k, 4), R(FX_COMP, k, 5), R(FX_COMP, k, 6) / 100.0f,
@@ -529,9 +528,8 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         const bool bad = !(pk < 16.0f);
         if (bad) { fault_ = true; pk = 0.0f; }
         else if (ducking && (tails_ > 0.0f || tailsNow_ > 0.0f)) bowTails(duckEnv, retL_, retR_, n);
-        if (bad) {}
-        else if (byp_[e].held()) { const float b = byp_[e].cur; for (int i = 0; i < n; ++i) { outL[i] += retL_[i] * b; outR[i] += retR_[i] * b; } }
-        else for (int i = 0; i < n; ++i) { const float b = byp_[e].next(); outL[i] += retL_[i] * b; outR[i] += retR_[i] * b; }
+        if (!bad && byp_[e].held()) { const float b = byp_[e].cur; for (int i = 0; i < n; ++i) { outL[i] += retL_[i] * b; outR[i] += retR_[i] * b; } }
+        else if (!bad) for (int i = 0; i < n; ++i) { const float b = byp_[e].next(); outL[i] += retL_[i] * b; outR[i] += retR_[i] * b; }
         peak_[e] = pk;
         if (e == DELAY) echoed = !bad;
         // An echo is silent until it arrives: wait the effect's longest delay plus a second.

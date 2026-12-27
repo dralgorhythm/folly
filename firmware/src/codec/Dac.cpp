@@ -51,16 +51,6 @@ void Dac::writeRegisterMask(uint16_t reg, uint16_t mask, uint16_t shift, uint16_
     if (codecRead(reg, v)) writeRegisterFull(reg, (uint16_t)((v & ~mask) + (input << shift)));
 }
 
-HAL_StatusTypeDef Dac::i2cWaitReady(uint32_t timeout) {
-
-    uint32_t t0 = HAL_GetTick();
-    while ((HAL_I2C_GetState(&hi2c3) != HAL_I2C_STATE_READY) || (HAL_I2C_GetMode(&hi2c3) != HAL_I2C_MODE_NONE)) {
-        if ((HAL_GetTick() - t0) > timeout) return HAL_TIMEOUT;
-        __WFE();
-    }
-    return HAL_OK;
-}
-
 /* Public Functions ----------------------------------------------------------*/
 
 void Dac::initialize() {

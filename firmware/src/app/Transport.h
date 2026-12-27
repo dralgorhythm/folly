@@ -177,6 +177,7 @@ struct Transport {
     KitSwapLog kit;    // a kit swap on the bar (app/KitSwap.h): the main loop stages and posts, the sequencer lands
     SongKitLog songKit;   // the kit the song plays on (app/KitSwap.h, songKitLand)
     SongSwapLog song;     // another song on the bar line (app/SongSwap.h): the main loop posts, the sequencer lands the first half, the main loop the rest
+    uint32_t soundsLanded() const { return song.landed * 65536u + songKit.moved * 256u + kit.landed; }   // another number: a song or a kit has landed since
     // Counted when a change the player made lands and writes the project (a mute, a card, a kit): UNDO (app/Undo.h) looks for what it changed.
     volatile uint32_t landed = 0;
     volatile uint32_t landedAtMs = 0;   // when one last landed on its line while playing, a chord or a Ground queued by hand too (the right bar flashes)

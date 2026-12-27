@@ -45,6 +45,7 @@ static bool gWaits = false;
 // The landing, as the interrupt does it: the lane's sound whole, and the engine locks of a lane whose engine changed (app/KitSwap.h)
 static void land() {
     gR->pj->sounds[kLane] = gNext;
+    gR->tp.kit.landed = gR->tp.kit.landed + 1;
     clearEngineLocks(gR->pj->grounds[gR->tp.pat], (LockLoss)1u << kLane);
 }
 static void interrupt() { if (gR->sv.held) gWaits = true; else land(); }   // (held: it comes when the hold ends)
@@ -115,6 +116,45 @@ static void turned(UnitId fromId, UnitId toId, bool locked) {
     }
 }
 
+// A take kept onto a lane as another sound lands: the sound that landed, or that one with the take kept on it after
+static Sound gKept;
+static bool landedOrKept() {
+    const Sound& s = gR->pj->sounds[kLane];
+    return !memcmp(&s, &gNext, sizeof s) || !memcmp(&s, &gKept, sizeof s);
+}
+static void readyToKeep(Rig& r, const Sound& on, int bars) {
+    gR = &r;
+    r.lib->count = 8;
+    r.pj->sounds[kLane] = on;
+    r.ui->ps.sel = kLane;
+    r.ui->ps.mode = Mode::Record;
+    r.sv.recOn = true;
+    r.sv.recNow.state = REC_DONE;
+    r.sv.recNow.bars = (uint8_t)bars;
+    r.sv.onHold = [](bool h) { if (!h && gWaits) { gWaits = false; land(); } };
+    gWaits = false;
+    r.ui->keyDown(Key::Ok);
+}
+static void taken(UnitId toId, int bars) {
+    const std::string what = "a take of " + std::to_string(bars) + " bars kept on a lane as " + (toId == core::unit::Sampler ? "a sampler" : engines::find(toId)->name) + " lands";
+    Sound from;
+    makeSound(from, core::unit::Metal, engines::paramsOf);
+    makeSound(gNext, toId, engines::paramsOf);
+    if (toId == core::unit::Sampler) for (int i = 0; i < 6; ++i) gNext.params[i] = 5;   // (another sample, at another place)
+    {
+        Rig r;
+        readyToKeep(r, gNext, bars);
+        r.ui->keyUp(Key::Ok);
+        gKept = r.pj->sounds[kLane];
+    }
+    ok(gKept.engine == core::unit::Sampler && gKept.params[Panel::kSampleKey] == 3, what + ": with no landing the lane plays the take");
+    Rig r;
+    readyToKeep(r, from, bars);
+    const every_instruction::Result res = every_instruction::atEveryInstruction([] { gR->ui->keyUp(Key::Ok); }, interrupt, landedOrKept);
+    ok(res.places > 1000, what + ": the keep was stepped (" + std::to_string(res.places) + " instructions)");
+    ok(res.broken == 0, what + ": the lane is one or the other, whole (" + std::to_string(res.broken) + " of " + std::to_string(res.places) + " places are not, the first after instruction " + std::to_string(res.first) + ")");
+}
+
 int main() {
     if (!every_instruction::kCanStep) {
         printf("knob_landing: the landing at every instruction was NOT run (it needs x86-64 Linux)\n");
@@ -123,6 +163,7 @@ int main() {
     turned(core::unit::Metal, core::unit::Modal, false);   // (METAL's decay as MODAL's DAMP: the lane that never sounded again)
     turned(core::unit::Metal, core::unit::Modal, true);
     turned(core::unit::Bow, core::unit::Drum, false);
+    for (const UnitId to : {core::unit::Modal, core::unit::Sampler}) for (const int bars : {0, 2}) taken(to, bars);
     printf("knob_landing: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

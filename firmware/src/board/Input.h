@@ -128,7 +128,6 @@ class Input {
     uint16_t state_[3] = {0xFFFF, 0xFFFF, 0xFFFF};   // active low: 1 = up
     uint32_t pendingSince_[3] = {};
     bool armed_[3] = {};            // pendingSince_ is when its interrupt was seen
-    int failures_ = 0;              // consecutive failed reads
     uint32_t lastPoll_ = 0;
 #if DBOY_KEY_LEVEL
     PadLine line_[kPads];

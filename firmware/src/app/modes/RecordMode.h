@@ -26,6 +26,7 @@ class RecordMode final : public ModeController {
     void leave();                 // off the REC screen: a take is kept, a wait given up, the input off
 
    private:
+    bool takesLane(int li, int n, int bars, SliceMap* m, uint32_t landed, int& muted, int& last);
     Panel& p_;
     uint16_t in_ = 0;     // the lanes that sounded in the take of FOLLY under way, a bit each
     uint8_t swing_ = 0;   // SWING as it was taken

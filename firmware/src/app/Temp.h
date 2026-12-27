@@ -70,6 +70,7 @@ struct TempLog {
     volatile uint8_t n = 0;            // edits in use
     volatile uint8_t voided = 0;       // counted when a kit made entries void: what they held is gone (the main loop says so)
     volatile uint8_t gliding = 0;      // a landed GLIDE is still on its way (interrupt)
+    volatile uint8_t replaced = 0;     // counted each time a kit, one lane's sound or another song is put under the hold (interrupt): a turn in flight has a copy of what went
     TempEdit e[cap::kTempEdits];
     uint8_t worldHome[cap::kWorldSlots][cap::kWorldKnobs + 1];   // a shadowed slot's home knobs, then MISCHIEF (written before its bit)
 };
@@ -119,6 +120,7 @@ DBOY_COLD inline void tempHome(Project& pj, const TempLog& t) {
 // is kept, app/KitSwap.h).
 // `lane`: that lane's sound alone.
 DBOY_COLD inline void tempVoid(TempLog& t, Project* home = nullptr, int lane = -1) {
+    t.replaced = (uint8_t)(t.replaced + 1);
     if (!tempAway(t) && !t.gliding) return;
     bool any = false;
     for (int i = 0; i < t.n; ++i) {
@@ -470,23 +472,31 @@ class Temp {
     //
     // A card may land or ramp in the interrupt meanwhile, between the turn's read of a value and its write. The turn runs without a hold (it takes
     // a while); what the cards did since is worked out after it, with the audio held for one look over the scope (some 2.5 KB).
+    // A kit, a lane's sound or a song may land there too (TempLog::replaced): then the turn stays as a setup move does, on what landed.
     // `pedal`: it is the pedal's move. While a pedal holds TEMP a hand's turn is not TEMP's: it stays.
     template <class Fn>
     Edit edit(Project& pj, int gi, Fn&& change, bool pedal = false) {
         uint8_t* p = reinterpret_cast<uint8_t*>(&pj);
-        const bool held = log_.held && (pedal || !log_.pedal);
-        const uint32_t smp = tempKinds(pj);   // (as the turn found them: a turn that changes an engine moves the guard, and stays)
-        const bool mayMove = held && !pedal;   // (the pedal writes the values it holds and no other)
-        const uint32_t g0 = mayMove ? guardHash(pj, gi, smp) : 0;
-        {
+        bool held, mayMove;
+        uint32_t smp, g0;
+        uint8_t replaced;
+        for (;;) {
+            replaced = log_.replaced;
+            held = log_.held && (pedal || !log_.pedal);
+            smp = tempKinds(pj);   // (as the turn found them: a turn that changes an engine moves the guard, and stays)
+            mayMove = held && !pedal;   // (the pedal writes the values it holds and no other)
+            g0 = mayMove ? guardHash(pj, gi, smp) : 0;
             const AudioHold hold(engine_);
+            if (log_.replaced != replaced) continue;   // (a kit landed while the guard was hashed: again, on that kit)
             cardsWere_ = cards_;
             size_t k = 0;
             tempScope(gi, smp, [&](size_t off, size_t len, int, bool) { memcpy(before_ + k, p + off, len); k += len; });
+            break;
         }
         change();
         const bool setup = mayMove && guardHash(pj, gi, smp) != g0;
         const AudioHold hold(engine_);
+        if (log_.replaced != replaced) return held ? Setup : Off;   // a kit, a lane's sound or a song landed inside the turn: `before_` is what went, so nothing here is the turn's to keep or to undo
         const bool came = cards_.moved != cardsWere_.moved;
         if (came) cardsCame(pj, gi, smp, held);
         if (!held) return Off;

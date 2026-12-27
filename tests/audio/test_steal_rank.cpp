@@ -26,7 +26,6 @@ struct Fake final : VoiceClient {
     int taken = 0, lastSlot = -1;
     static V& of(void* v) { return *static_cast<V*>(v); }
     static const V& of(const void* v) { return *static_cast<const V*>(v); }
-    Kind voiceKind() const override { return kEngine; }
     bool voiceHeld(const void* v) const override { return of(v).held != 0; }
     void fadeVoice(void*, float* l, float* r, int frames) override { for (int i = 0; i < frames; ++i) { l[i] += 0.5f; r[i] += 0.5f; } }
     void voiceTaken(int slot) override { ++taken; lastSlot = slot; }
@@ -36,8 +35,7 @@ struct Fake final : VoiceClient {
 };
 
 void* play(VoicePool& pool, Fake& c, int slot, float level, bool held, float cost = 1.0f) {
-    bool foreign = false;
-    void* v = pool.acquire(&c, slot, &foreign);
+    void* v = pool.acquire(&c, slot);
     if (v) { Fake::of(v).level = level; Fake::of(v).held = held; Fake::of(v).cost = cost; }
     return v;
 }

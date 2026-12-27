@@ -132,7 +132,6 @@ void drumRun() {
 // through the steal fade: 64 frames of the voice rendered now), the fades play, and the voices it ended come back (a copy of a struck
 // voice, so the row is the rung's own cost). The worst block: ranking sixteen voices, two fades, their playing out.
 struct RungClient final : audio::VoiceClient {
-    Kind voiceKind() const override { return kEngine; }
     bool voiceHeld(const void*) const override { return false; }
     void fadeVoice(void* v, float* l, float* r, int frames) override {
         void* vs[1] = {v};
@@ -150,8 +149,7 @@ alignas(16) unsigned char rungStruck[cap::kVoiceBytes];   // a KICK struck and o
 void rungStrike(void* v) { memcpy(v, rungStruck, cap::kVoiceBytes); }
 void rungFill() {
     for (;;) {
-        bool foreign = false;
-        void* v = rungPool.acquire(&rungClient, 0, &foreign);
+        void* v = rungPool.acquire(&rungClient, 0);
         if (!v) break;
         rungStrike(v);
     }
@@ -1488,7 +1486,7 @@ void padPrepare(bool together) {
     static audio::VoicePool pool;
     pool.init(cap::kVoices);
     if (!padLanes) padLanes = new audio::EngineLanes;
-    padLanes->init(kRate, &pool, nullptr, nullptr);
+    padLanes->init(kRate, &pool, nullptr);
     padLanes->faderOutside(true);
     const engines::EngineDesc* d = engines::find(core::unit::Prism);
     for (int i = 0; i < d->nParams; ++i) padParams[i] = d->params[i].def;
@@ -1539,7 +1537,7 @@ void swayPrepare() {
     static audio::VoicePool pool;
     pool.init(cap::kVoices);
     if (!swayLanes) swayLanes = new audio::EngineLanes;
-    swayLanes->init(kRate, &pool, nullptr, nullptr);
+    swayLanes->init(kRate, &pool, nullptr);
     swayLanes->faderOutside(true);
     for (int i = 0; i < engines::colour::kParams; ++i) swayColour[i] = engines::colour::kParamDefs[i].def;
     for (int l = 0; l < app::kLanes; ++l) swayLanes->bind(l, core::kNoUnit, nullptr, swayColour, 1, 1);

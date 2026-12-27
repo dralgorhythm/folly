@@ -181,7 +181,7 @@ DBOY_COLD void Sequencer::dropStarts() {
     for (int i = 0; i < n; ++i) enter(keep[i]);   // rebuild the heap (renumbered in the order they lay in it, as ever)
     sink_.fxReleaseAll();
     for (int li = 0; li < kLanes; ++li)
-        if (sliceMode(li) == SLICE_SYNC) sink_.sliceCut(laneSound(li), li);
+        if (sliceMode(li) == SLICE_SYNC) sink_.sliceCut((uint8_t)li, li);
 }
 
 // KEYS: a lane a hand plays starts no note of its own that is due before `end`
@@ -417,10 +417,10 @@ DBOY_COLD void Sequencer::strike(const LiveHit& h, uint64_t at, uint32_t token, 
     e.at = at;
     e.gate = (uint32_t)(stepSamples() * (token == kLitToken ? 2 * lit_.every() : token ? kHeldSteps : 1) + 0.5);   // a lit one, till the next is struck (twice as long, were that not to come); one step long, at the project's tempo; held, until the key is up (kHeldSteps: were its release lost)
     e.note = NoteStart{};
-    e.note.part = laneSound(li);
+    e.note.part = (uint8_t)li;
     e.note.pattern = tp_.pat;
     e.note.lane = (uint8_t)li;
-    e.note.vel01 = (float)(h.vel / 127.0 * laneLevel(li));
+    e.note.vel01 = (float)(h.vel / 127.0);
     e.note.slice = -1;
     e.note.sampler = smp ? 1 : 0;
     e.note.pitch = (int8_t)clampi(pitch - under(li), smp ? -48 : 0, smp ? 48 : 127);
@@ -751,7 +751,7 @@ void Sequencer::stepLanes(uint32_t g, core::TickPos at, int ps, uint32_t only, u
         const int len = gr.lanes[li].len;   // model:
         const int mode = sliceMode(li);
         const bool syncing = mode == SLICE_SYNC;
-        const uint8_t part = laneSound(li);
+        const uint8_t part = (uint8_t)li;
         bool playedEarly = false;
         if (early_) {   // (none, almost always: one test a step)
             const uint16_t bit = (uint16_t)(1u << li);
@@ -915,7 +915,7 @@ DBOY_COLD void Sequencer::echoNote(const Ev& src, int target, int raw, core::Tic
         const bool smp = laneSampler(f);
         int pitch = raw - rootOf(target) + rootOf(f);
         if (!smp && lensOf(f) != Follow::Free) pitch = scaled(pitch);   // (in key, as a lane that follows another always was: but OWN NOTES, which nothing fits)
-        e.note.part = laneSound(f);
+        e.note.part = (uint8_t)f;
         e.note.lane = (uint8_t)f;
         e.note.pitch = (int8_t)clampi(pitch, smp ? -48 : 0, smp ? 48 : 127);
         e.note.sampler = smp ? 1 : 0;
@@ -1002,7 +1002,7 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     const core::Tick tick = core::tickAt(at);
     const LaneHead& lane = gr_->lanes[li];
     const int pat = tp_.pat;
-    const uint8_t part = laneSound(li);
+    const uint8_t part = (uint8_t)li;
     const bool sliced = mode != SLICE_OFF;
     // Energy (app/Energy.h): the step's window and FILL conditions, then the lane's response at Peak: its accent, and its roll when FILL has lifted the band there (L13). A step read a
     // step early (a negative offset) is judged at this line's Energy.
@@ -1093,7 +1093,7 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     const bool fits = !(marks & lens::kKept);            // (a kept note is moved by no lens)
     const bool scale = lens == Follow::InKey && fits && pj_.scale;    // IN KEY: each note to the nearest of the project scale (never a sampler lane's: lensOf; SCALE OFF has every note)
     const bool toChord = lens == Follow::ToChord && fits;
-    const float vel01 = (float)(st.vel * laneLevel(li) / 127.0);
+    const float vel01 = (float)(st.vel / 127.0);
     const int hitVel = clampi((int)(vel01 * 127.0f + 0.5f), 1, 127);
     if ((heardLanes_ & ~heardNow_) >> li & 1) hear(li, tick, st.vel, 0, 0, WorldSlots::kFromSteps);   // (a slot that follows this lane hears the step once, on its tick; heardNow_: it heard it a step ahead, hearAhead)
     const bool followed = followers_[li] != 0;
@@ -1848,7 +1848,7 @@ DBOY_COLD void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
         const int way = back ? kLoopTurned : 0, next = (from + (back ? steps - 1 : 1)) % steps;
         jumps = loopNext_[li] != from + way;
         const bool late = loopNext_[li] == kLate;   // (the step begins with the key, so the next one is a jump: back in time)
-        if (jumps) sink_.sliceCut(laneSound(li), li);
+        if (jumps) sink_.sliceCut((uint8_t)li, li);
         if (a & worlds::kRideTwice) span = 0.5;
         const bool on = !late && !((a & (worlds::kRideTwice | worlds::kRideBack)) | (asked[1] & worlds::kRideBack)) && goes((uint32_t)tp_.gstep + 1, asked[1], steps) == next;
         loopNext_[li] = on || (back && span == 1.0 && !late) ? (int16_t)(next + way) : kNowhere;
@@ -1875,7 +1875,7 @@ DBOY_COLD void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
     e.token = 0;
     e.note.rank = 0;
     e.note.value = 0;
-    e.note.part = laneSound(li);
+    e.note.part = (uint8_t)li;
     e.note.pattern = tp_.pat;
     e.note.lane = (uint8_t)li;
     e.note.sampler = 1;
@@ -1888,7 +1888,7 @@ DBOY_COLD void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
         // a slice's PITCH: the step's position, in semitones whatever the lane follows, as a loop on the song's clock has always played it
         const Follow grid = gridOf(lensOf(li));
         e.note.pitch = (int8_t)clampi(grid == Follow::Free ? st.note : lens::notchOf(st.note, stepMarks(core(li, si)), grid, laneHome(head(li))), -48, 48);
-        e.note.vel01 = (float)(st.vel * laneLevel(li) / 127.0);
+        e.note.vel01 = (float)(st.vel / 127.0);
         int ns = 0;
         Lock all[kLocksPerStep], sl[kLocksPerStep];
         for (int i = 0, n = stepLocks(li, si, all); i < n; ++i) {   // (the loop is the lane's: a step cannot play another sample's slices)
@@ -1962,7 +1962,7 @@ DBOY_COLD void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
     Lock all[kLocksPerStep];
     for (int k = 0, n = stepLocks(li, now, all); k < n; ++k) if (lockIsFx(all[k].key)) fxl[nf++] = all[k];
     const core::TickPos leant = leans_ ? leantBy(li, stepAt) : 0;
-    pushFxLocks(li, laneSound(li), fxl, nf, stepAt + leant, stepAt + kPosPerStep + leant);
+    pushFxLocks(li, (uint8_t)li, fxl, nf, stepAt + leant, stepAt + kPosPerStep + leant);
 }
 
 // model: the queued Ground takes over on the playing one's wrap. Songs went with the SONG key (design L11; SONG is their successor).
@@ -2075,7 +2075,7 @@ DBOY_COLD void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& 
         e.handle = -1;
         e.gate = (uint32_t)(kPosPerStep * gateLen(lh.gate) / kGatePerStep);
         e.ghost = (uint8_t)(i + 1);
-        e.note.part = laneSound(li);
+        e.note.part = (uint8_t)li;
         e.note.pattern = (uint8_t)gi;
         e.note.lane = (uint8_t)li;
         int notch = 0;

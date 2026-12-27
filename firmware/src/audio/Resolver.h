@@ -35,7 +35,6 @@ class Resolver {
                   "the watched words are the head, params and COLOUR");
     static constexpr uint64_t kColourWords = (~0ull >> (64 - kWatched)) & ~(~0ull >> (64 - kColourWord));   // dirty bits of COLOUR's words
     static constexpr int kParamWord = (int)(offsetof(sounds::Table, params) / 4);   // the engine's params: up to COLOUR
-    static constexpr int kNoSlot = -1;
 
     void bind(const app::Project& pj) {
         base_ = sounds::tables(pj);
@@ -195,8 +194,6 @@ class Resolver {
         return bits ? colourEff_[sound] : eff_[sound].colour;
     }
     static int16_t clampFx(int v, int hi) { return (int16_t)(v < 0 ? 0 : v > hi ? hi : v); }
-    // Setup parameters can't be overlaid: changing an effect's MODEL fades and clears it over many blocks.
-    static constexpr bool fxLockable(core::ParamId id) { return app::unitIsFx(id.unit) && !app::paramIsSetup(id); }
     // The effects the playing Ground has switched off (Ground::fxOff). Applied last, so a lock can't bring one back.
     void restFx(uint8_t off) {
         if (off == fxOff_) return;
@@ -245,19 +242,6 @@ class Resolver {
                 app::fxValues(fxEff_, view, o.part)[idx] = clampFx(o.locks[i].value, app::fxMax(app::fxDef(view, idx)));
             }
         }
-    }
-
-    // ---- any thread
-    // Where a parameter sits in a sound's table, or kNoSlot. It searches the registry: not for every block.
-    static constexpr int slotOf(core::ParamId id) {
-        if (id.unit != core::unit::Cathode && id.unit != core::unit::SoundGlobal) return kNoSlot;
-        for (const app::ParamRow& r : app::kParamRows)
-            if (r.id == id) return r.page * app::kParamsPerPage + r.slot;
-        return kNoSlot;
-    }
-    int16_t eff(int sound, core::ParamId id) const {
-        const int at = slotOf(id);
-        return at == kNoSlot ? 0 : eff_[sound].params[at];
     }
 
    private:
