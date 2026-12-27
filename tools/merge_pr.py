@@ -72,12 +72,12 @@ def held_by(n, base):
 
 
 def red_run(runs, jobs_of):
-    """The first of main's runs, newest first, in which a job of HOLDS failed that no newer run has passed, else None. A run that skipped a job says nothing of it."""
+    """The first of main's runs, newest first, in which a job of HOLDS failed or was cut short that no newer run has passed, else None. A run that skipped a job says nothing of it."""
     passed = set()
     for r in runs:
         for j in jobs_of(r):
             hold = next((h for h in HOLDS if j["name"].startswith(h)), None)
-            if hold and hold not in passed and j["conclusion"] == "failure":
+            if hold and hold not in passed and j["conclusion"] in ("failure", "cancelled", "timed_out"):
                 return r
             if hold and j["conclusion"] == "success":
                 passed.add(hold)
@@ -100,7 +100,7 @@ def self_test():
     ok = line == [[(1180, False), (1191, True)], [(1180, False)], []]
     ran = lambda **jobs: [{"name": {"gate": "check_all gate", "arm": "firmware (ARM)"}[k], "conclusion": v} for k, v in jobs.items()] + [{"name": "changes", "conclusion": "success"}]
     for runs, red in (([ran(gate="skipped", arm="skipped"), ran(gate="failure", arm="success")], 1), ([ran(gate="success", arm="skipped"), ran(gate="failure", arm="success")], None),
-                      ([ran(gate="success", arm="success"), ran(gate="failure", arm="failure")], None), ([ran(gate=None, arm="failure")], 0)):
+                      ([ran(gate="success", arm="success"), ran(gate="failure", arm="failure")], None), ([ran(gate=None, arm="failure")], 0), ([ran(gate="cancelled", arm="success")], 0)):
         ok &= red_run(runs, lambda r: r) is (None if red is None else runs[red])
     here = os.getcwd()
     with tempfile.TemporaryDirectory() as tmp:
@@ -165,6 +165,8 @@ def main(argv):
         sys.exit(f"#{n}: CANCELLED, not red, on {head[:7]}: {', '.join(n_ for n_, _ in bad)}: a newer push superseded the run, or rerun "
                  f"just those jobs (gh api -X POST repos/{REPO}/actions/runs/RUN/rerun-failed-jobs). No merge of "
                  f"{base} needed.")
+    if not any(c["name"] == "gate" for c in checks):   # listed last, once the others have ended; a branch from before it has none
+        sys.exit(f"#{n}: no `gate` on {head[:7]}: retry when its run ends, or merge {base} in if the branch is older than that job")
     hold = held_by(n, base)
     if hold:
         h, shared = hold

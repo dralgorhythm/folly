@@ -10,17 +10,17 @@ web     the WASM build and the site: an input changed; on a pull request, only w
 """
 import json, re, subprocess, sys
 
-# Read by people and agents only: a change to nothing else stops at T0.
+# Read by people and agents only: a change to nothing else stops at the doc checks.
 DOCS = re.compile(r"^(research/|\.claude/|docs/|LICENSE)|\.md$")
 # ...except the docs the checks read. first_time plays the manual's chapters.
-GATED = ("docs/LEDGER.md", "web/manual/manual.md")
-
+GATED = ("docs/LEDGER.md", "docs/CONTROLS.md", "docs/KEYMAP.md", "docs/keymap.html", "docs/SCREENS.md", "docs/INSTALL.txt", "docs/VERSION.txt", "web/manual/manual.md")
 
 CI = [".github/workflows/ci.yml", "tools/ci_changes.py", "tools/ci_apt.sh"]   # every job runs again when CI itself changes
 # What each costly job builds or reads. "!" drops a path under an earlier entry.
 JOBS = {
     "arm": ["firmware", "docs/LEDGER.md", "tools/mem_ratchet.py", "tools/mem_owners.py", "tools/qemu_kernels.py", "tools/itcm_cover.py", "tools/boot_check.py", "tools/stack_check.py", "tools/sample_room.py", "tools/pack_image.py", "tools/squeeze.cpp", "tools/staged_build.sh", "tools/gen_itcm.py", "tools/slice_report.py", "tests/qemu",
-            "content/kits/card.json"],   # what a card kit costs is measured on the ARM build (tools/board_cost.py --kits)
+            # what a Starter and a card kit cost is measured on the ARM build
+            "tools/board_cost.py", "content/kits/card.json", "content/kits/factory.json", "content/deck/cards.json", "content/phrases/factory.json", "content/engines/presets.json"],
     "web": ["web", "firmware/src", "!firmware/src/board", "!firmware/src/codec",
              "!firmware/src/main.cpp", "!firmware/src/board.cpp", "firmware/dsp",
              "tests/CMakeLists.txt", "tests/share_reach.py", "tests/app", "tests/midi", "tests/play", "content", "tools/prs.py", "tools/bake_banks.cpp", "tools/ci_emsdk.sh",
@@ -28,7 +28,7 @@ JOBS = {
              "tools/kept.py", "tools/sound_places.py", "tests/engines", "tests/kernels.cmake", "tests/core", "tests/worlds"],
 }
 # the page, its engine, how they are built, or the song the page opens on
-WEB_EDITED = ["web/test", "web/www", "web/src", "web/CMakeLists.txt", "tests/play/CMakeLists.txt", "tests/kernels.cmake", "firmware/src/sources.cmake", "firmware/src/app/DemoSet.cpp"]
+WEB_EDITED = [CI[0], "tools/ci_emsdk.sh", "web/test", "web/www", "web/src", "web/CMakeLists.txt", "tests/play/CMakeLists.txt", "tests/kernels.cmake", "firmware/src/sources.cmake", "firmware/src/app/DemoSet.cpp"]
 
 
 def docs_only(path):
@@ -58,6 +58,7 @@ def self_test():
     none = {"parts": [], "arm": False, "web": False}
     assert needs("push", ["docs/NOTES.md", "tools/README.md", "firmware/README.md"]) == none
     assert needs("pull_request", ["docs/LEDGER.md"]) == {"parts": ["gate"], "arm": True, "web": False}
+    assert needs("pull_request", ["docs/INSTALL.txt"])["parts"] == ["gate"] and needs("pull_request", ["content/engines/presets.json"])["arm"]
     assert needs("pull_request", ["web/manual/manual.md"])["parts"] == ["gate"]
     assert needs("pull_request", ["firmware/src/app/Ui.cpp"]) == {"parts": ["gate"], "arm": True, "web": False}
     assert needs("push", ["firmware/src/app/Ui.cpp"]) == {"parts": ["gate", "rest"], "arm": True, "web": True}
@@ -71,7 +72,7 @@ def main(argv):
         sys.exit(__doc__)
     if argv == ["--self-test"]:
         return self_test()
-    changed = subprocess.run(["git", "diff", "--name-only", "--no-renames", "HEAD^1", "HEAD"], check=True, capture_output=True, text=True).stdout.splitlines()
+    changed = subprocess.run(["git", "diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD"], check=True, capture_output=True, text=True).stdout.split("\0")[:-1]
     for k, v in needs(argv[0], changed).items():
         print(f"{k}={json.dumps(v)}")
 

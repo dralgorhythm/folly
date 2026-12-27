@@ -250,10 +250,10 @@ jobs:
       - uses: actions/cache/save@v6
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with: { path: main-link.log, key: "arm-main-link-${{ github.sha }}" }
-      - if: github.event_name != 'pull_request' && steps.built.outputs.missed != '0'
-        run: ccache --evict-older-than 3600s
+      - if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.built.outputs.missed != '0'
+        run: ccache --evict-older-than 3600s   # kept once a night: saved at every push it would crowd out the caches pull requests read
       - uses: actions/cache/save@v6
-        if: github.event_name != 'pull_request' && steps.built.outputs.missed != '0'
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.built.outputs.missed != '0'
         with: { path: .ccache, key: "ccache-staged-${{ github.sha }}" }
 
   # The browser target: the same C++ compiled to WASM (what broke after #44 and needed #53), the kernels and play-through
@@ -367,4 +367,4 @@ jobs:
           if [ -n "$open" ]; then gh issue comment "$open" --body "$body"
           else gh issue create --label main-red --title "main is red" --body "$body
 
-          Run the failed jobs again once. Failed twice: mend it, or revert that commit, in one pull request merged with \`tools/merge_pr.py N --fix\`."; fi
+          Run the failed jobs again once. Failed twice: mend it, or revert that commit, in one pull request merged with \`tools/merge_pr.py N --fix\`. Close this once main is green."; fi
