@@ -3,7 +3,7 @@
 // saved, never the place in this list, so more slots or readings may move the later entries.
 //
 //   0              OFF
-//   1 ..           world slot A's readings, then slot B's (cap::kWorldSlots x cap::kReadings)
+//   1 ..           world slot A's readings, then slot B's and on (cap::kWorldSlots x cap::kReadings)
 //   then           world zero's readings: bar position, beat pulse, Energy (cap::kReadings)
 //   then           hit velocity, hit value; a keyboard's mod wheel and its touch (pressure)
 //   then           each lane's hits

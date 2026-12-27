@@ -18,8 +18,8 @@ struct Table { const char* id; const SessionRun* runs; int count; const char* th
 // K21 (#1896): what main has that no card before it carried: the eighth knob on every page, the mix's gold movers, the cables' pages (docs/board_checks/cables.md).
 // The two cables come first, alone, as they go in and out only with the power off; a person's run waits for PLAY, so the power can go once more; what a cable would disturb comes after it.
 // The rest needs nobody and goes by worth: the card written, the dearest songs, every page, the new knobs; then K20's; last ninety minutes of hands at random, ten of them earlier.
-// K21B, if the card has one, is the same commit with DBOY_FOUR_WORLDS (docs/board_checks/four-worlds.md): its Worlds alone. Then the release.
-constexpr int kWorldsSecs = cap::kWorldSlots > 2 ? 124 : 60;   // (DBOY_FOUR_WORLDS has two parts more)
+// K21B, if the card has one, plays the Worlds alone: each in turn, then four at once. Then the release.
+constexpr int kWorldsSecs = 124;   // each World in turn, then four at once and with TEMP held
 const SessionRun kK21[] = {
     {"cables", 520, SessionScene::Demo, 1, LoadNone, 120, 4000, FxPlain, SessionParts::Cables},
     {"by hand", 520, SessionScene::Demo, 1, LoadByHand, 3600, 4000},

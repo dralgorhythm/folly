@@ -14,7 +14,7 @@ namespace app {
 // World's own four. The knob key brings what the World runs by (three bars puts it away): PRESET, SEED, HEARS, and CYCLE, MISCHIEF, QUANTIZE, GRID.
 // The song has it at once, and the sequencer lets the lane in or out on the bar line (Transport::seat). LANE n IN is a picker (app/Picker.h): the names
 // go with each click, the World comes when the hand rests, one visit is one UNDO, and a World gone past keeps what it was set to while the visit lasts.
-// A Ground holds kWorldSlots Worlds; which place one has is nobody's business but this file's: no page names it. The arrows show the other World.
+// A Ground holds kWorldSlots Worlds; which place one has is nobody's business but this file's: no page names it. The arrows show its Worlds in turn.
 // A World that lanes ride (World.h `ride`) plays no hits: its lanes keep their own and read them in its order, so PART and RANGE have nothing to do.
 class WorldMode final : public ModeController {
    public:

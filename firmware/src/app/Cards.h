@@ -17,7 +17,7 @@
 //
 // Roles are resolved once, when the card lands, against what plays: a lane plays when its sound has an engine and is not muted. Ties go to
 // the lower lane. busiest: most hits in the last bar (the sequencer counts them); quietest: lowest COLOUR LEVEL; lowest and highest: the
-// lane's root note; world A and B: the lanes a world slot drives (or the slot itself, for a world's knobs, seed and CYCLE).
+// lane's root note; world A to D: the lanes a world slot drives (or the slot itself, for a world's knobs, seed and CYCLE).
 //
 // The factory deck is content/deck/cards.json, baked into app/DeckTable.inc by tools/deck.py gen (check fails when the two drift). Ids are
 // the deck's: stable, append-only. Everything here runs in the audio interrupt (the sequencer applies landings), header-only, no allocation.

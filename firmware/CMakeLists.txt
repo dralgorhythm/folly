@@ -248,12 +248,6 @@ if(DBOY_FILL_LOAD)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FILL_LOAD=${DBOY_FILL_PERCENT})
 endif()
 
-# Four Worlds a Ground in place of two (core/Capacity.h): the rule that shares the blocks out holds them (app/WorldSlots.h), and a card times them first.
-option(DBOY_FOUR_WORLDS "Four Worlds a Ground (staged: not yet timed on the board)" OFF)
-if(DBOY_FOUR_WORLDS)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FOUR_WORLDS=1)
-endif()
-
 # The screen's bus (#75, board/Lcd.cpp).
 option(DBOY_LCD_SOFT_EDGES "Slower edges on the screen's lines, for less noise near the codec (staged: not yet verified on the board)" OFF)
 if(DBOY_LCD_SOFT_EDGES)

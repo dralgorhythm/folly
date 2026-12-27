@@ -738,7 +738,7 @@ void readWorlds() {
     r.hold("WORLD"); r.lane(5); r.lane(6); r.lane(6); r.letGo("WORLD");
     r.is(r.ground().lanes[4].over && !r.ground().lanes[5].over && r.ui->mode() == Mode::World, "one goes in, and one tapped twice stays");
     r.press("UNDO"); r.is(!r.ground().lanes[4].over && r.head().over, "UNDO takes back what the hold did");
-    r.at("show the other one");
+    r.at("go from one to the next");
     r.lane(5); r.turn("LANE IN", 3); r.wait(400); r.lane(4);
     const int a = slot();
     r.press("FACE ON"); r.is(slot() != a, "the other world"); r.press("FACE BACK"); r.is(slot() == a, "and back");

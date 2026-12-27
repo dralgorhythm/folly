@@ -1051,9 +1051,8 @@ void mintedPlaysWhatTempPlayed() {
 
 }  // namespace
 
-// DBOY_FOUR_WORLDS: the third and fourth World in the song file, as what a lane rides, as what a minted card names, and in a chain of listeners under TEMP
+// The third and fourth World in the song file, as what a lane rides, as what a minted card names, and in a chain of listeners under TEMP
 void fourWorlds() {
-    if (cap::kWorldSlots < 4) return;   // count-ok: the option's
     constexpr int kC = cap::kWorldSlots - 2, kD = cap::kWorldSlots - 1;
     Rig r;
     Ground& g = r.pj->grounds[0];

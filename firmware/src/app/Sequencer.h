@@ -169,7 +169,7 @@ class Sequencer {
     const Cycles& worstCycles() const { return worst_; }
     void resetWorstCycles() { worst_ = Cycles{}; }
 
-    // ---- The world slots (W00, C2 host rules): world A and B as the playing Ground sets them up, and world zero (the transport).
+    // ---- The world slots (W00, C2 host rules): world A to D as the playing Ground sets them up, and world zero (the transport).
     // Readings (L6) for LISTEN: latched every world tick, 0..65535 read as 0..1. World zero's are bar position, beat pulse and Energy.
     uint16_t reading(int slot, int i) const { return worlds_.reading(slot, i); }
     // World zero's are worked out when read (once a block by a LISTEN, L6), at the transport's tick at the start of the block: a pure function of

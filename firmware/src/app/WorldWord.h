@@ -1,5 +1,5 @@
-// A World in a word, where a value names one of its channels or readings: "FIRE FLY 1" is FIREFLIES' first. A Ground has two at the most, and players know them by
-// name: which place one sits in (A and B in songs and cards) is nowhere on the screen. With one World in the Ground nothing needs saying.
+// A World in a word, where a value names one of its channels or readings: "FIRE FLY 1" is FIREFLIES' first. A Ground has four at the most, and players know them by
+// name: which place one sits in (A to D in songs and cards) is nowhere on the screen. With one World in the Ground nothing needs saying.
 #pragma once
 #include <string.h>
 

@@ -352,7 +352,7 @@
     X(LaneFollows, "IT FOLLOWS LANE #")            \
     X(NothingToThin, "NOTHING TO THIN HERE")       \
     X(ThinRestsIt, "HOME'S THIN RESTS IT")         \
-    X(WorldsBusy, "BOTH WORLDS ARE BUSY")          \
+    X(WorldsBusy, "ALL WORLDS ARE BUSY")           \
     X(OneWorldHere, "ONE WORLD HERE")                       \
     X(NoStepsYet, "NO STEPS YET")                  \
     X(LaneNoSteps, "LANE # OUT: EMPTY")            \
