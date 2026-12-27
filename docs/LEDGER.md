@@ -355,5 +355,5 @@ a reason in the pull request.
 
 ## Not gated
 
-What an engine's voice or a lane's effect costs is its `cost()`, held to the emulator by `tests/qemu/costs.cpp` and `lane_costs.cpp`; what CI costs is `tools/ci_minutes.py`; the effects section
-alone, by part and model, is `tests/fx/fx_cost_arm.sh`. What a card measured is in the log in `docs/BOARD_TESTING.md`.
+What an engine's voice or a lane's effect costs is its `cost()`, held to the emulator by `tests/qemu/costs.cpp` and `lane_costs.cpp`; what CI costs is `tools/ci_minutes.py`.
+What a card measured is in the log in `docs/BOARD_TESTING.md`.
