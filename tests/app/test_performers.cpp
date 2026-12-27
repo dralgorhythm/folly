@@ -5,6 +5,7 @@
 // Run: ctest --test-dir tests/build -R performers
 #include <algorithm>
 #include <memory>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1082,8 +1083,49 @@ void fourWorlds() {
     ok(worldSlotOf(CardTarget::WorldB) == 1 && worldSlotOf(CardTarget::WorldC) == kC && worldSlotOf(CardTarget::WorldD) == kD && worldSlotOf(CardTarget::All) < 0, "a card names each World");
 }
 
+// Four Worlds put on one Ground from the panel, a lane each: saved, each taken off again with UNDO, the song loaded, and the load taken back
+void fourWorldsByHand() {
+    Rig r;
+    Ground& g = r.pj->grounds[0];
+    for (WorldSetup& w : g.worlds) w = WorldSetup{};
+    for (LaneHead& h : g.lanes) h.over = 0;
+    r.ui->undoing().start();   // (the song was written here, not played)
+    std::vector<std::unique_ptr<Project>> was;
+    const auto rest = [&] { for (int i = 0; i < 8; ++i) { r.sv.now += 200; r.ui->tick(); } };
+    std::set<int> seats;   // (a World that must hear a lane takes the last place, so not in the lanes' order)
+    const auto held = [&] { int n = 0; for (const WorldSetup& w : g.worlds) n += worlds::find(w.type) != nullptr; return n; };
+    for (int s = 0; s < cap::kWorldSlots; ++s) {
+        r.ui->layerDown(s); r.ui->layerUp(s);
+        key(r, Key::Osc1);
+        rest();
+        was.push_back(copyOf(*r.pj));
+        for (int i = 0; i < 2 * worlds::places() && held() <= s; ++i) { r.ui->turn(0, 1); rest(); }   // (it lands when the hand rests)
+        key(r, Key::Lane);
+        ok(held() == s + 1 && g.lanes[s].over && seats.insert(g.lanes[s].world).second, "LANE IN brings World " + std::to_string(s + 1) + " to the Ground, and the lane goes in");
+    }
+    std::set<core::UnitId> kinds;
+    for (const WorldSetup& w : g.worlds) kinds.insert(w.type);
+    ok((int)kinds.size() == cap::kWorldSlots, "four different Worlds");
+    const auto four = copyOf(*r.pj);
+    projects(r, 0);
+    save(r);
+    ok(differs(*inSlot(r, 0), *four).empty(), "saved, the four are in the slot:" + differs(*inSlot(r, 0), *four));
+    for (int s = cap::kWorldSlots - 1; s >= 0; --s) {
+        for (int i = 0; i < 2 && held() > s; ++i) { undo(r); rest(); }
+        ok(differs(*r.pj, *was[(size_t)s]).empty(), "UNDO takes World " + std::to_string(s + 1) + " off, and leaves the others:" + differs(*r.pj, *was[(size_t)s]));
+    }
+    projects(r, 0);
+    load(r);
+    run(r, 8);
+    ok(differs(*r.pj, *four).empty(), "loaded, the four are back:" + differs(*r.pj, *four));
+    undo(r);
+    run(r, 8);
+    ok(differs(*r.pj, *was[0]).empty(), "the load taken back, the song before it is as it was:" + differs(*r.pj, *was[0]));
+}
+
 int main() {
     fourWorlds();
+    fourWorldsByHand();
     slotsAreApart();
     sectionCards();
     phrasesTrade();
