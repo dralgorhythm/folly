@@ -214,8 +214,9 @@ DBOY_COLD void Instrument::takeTrial() {
         };
         trialShift_ = (int8_t)(base(rootWith(h, pj_->sounds[to], t.sound, engines::paramsOf), t.sound.role) - base(h.root, pj_->sounds[to].role));
     }
-    res_.lay(to, to < 0 ? nullptr : &t.sound, to < 0 || !memcmp(&t.fx, &pj_->fx, sizeof t.fx) ? pj_->fx : t.fx);
-    if (to < 0 || held) return;
+    if (to < 0) { res_.lift(pj_->fx); return; }
+    res_.lay(to, t.sound, !memcmp(&t.fx, &pj_->fx, sizeof t.fx) ? pj_->fx : t.fx);
+    if (held) return;
     // three notes where the lane plays, up the key's chord (a drum: its own note three times), unless it plays first
     const LaneHead& h = pj_->grounds[tp_->pat < kGrounds ? tp_->pat : 0].lanes[to];
     const bool drum = roleDesc(t.sound.role).autoFollow == Follow::Free && t.sound.role != 0;
