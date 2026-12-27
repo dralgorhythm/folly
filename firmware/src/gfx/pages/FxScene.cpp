@@ -192,8 +192,9 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
     // until its next. (One that is long past belongs to another page.)
     constexpr uint32_t kLongPast = 150;
     static uint32_t litMs[2], pictures;   // count-ok: the two sets
-    ++pictures;
-    for (uint32_t set = 0; set < 2; ++set) if (set == pictures % 2u || f.moves.runMs - litMs[set] > kLongPast) litMs[set] = f.moves.runMs;   // count-ok: the two sets
+    const uint32_t before = litMs[pictures++ % 2u];
+    litMs[pictures % 2u] = f.moves.runMs;
+    if (f.moves.runMs - before > kLongPast) litMs[0] = litMs[1] = f.moves.runMs;
     for (int k = kLayers - 1; k >= 0; --k) {   // the far ones first
         const float at = 30.0f * exp2f((float)k + 5.0f * size - 2.7f) + late;
         const uint32_t seenMs = litMs[k == 1 || k == 3];   // the two that light the most, on the left, are a set

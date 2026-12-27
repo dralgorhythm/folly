@@ -201,24 +201,22 @@ constexpr uint32_t kNight = 0x101a30, kIceDark = 0x16283a, kMidGreen = 0x38b48c,
 int hemOf(const Wave& w, int col) { return kSkyMid - iround((float)w.y[col] * (float)kSkyAmp / 127.0f); }
 uint32_t scatter(int i) { return (uint32_t)(i * 7919 ^ i << 5) * 2654435761u >> 24; }   // 0..255, a column's own
 
-// A curtain of rays standing on a hem, one an art pixel wide: `hem` and `tall` a row and a height for each of kCols, in bands[n] from the foot up.
-// With `foot` they still hang where the hem has them, and only the lowest band goes down to those rows, or ends at them.
 struct Band { float to; uint32_t c, dark; };
-void rays(Canvas& cv, const int16_t* hem, const int16_t* tall, const Band* bands, int n, const int16_t* foot = nullptr) {
-    int16_t *const lo = gColumns.b, *const hi = gColumns.b + kCols;
+// A curtain of rays standing on a hem, one an art pixel wide: `hem` and `tall` a row and a height for each of kCols, in bands[n] from the foot up.
+// They hang there, and the lowest goes down to the rows of `foot`; a band that would start under them starts there.
+void rays(Canvas& cv, const int16_t* hem, const int16_t* tall, const Band* bands, int n, const int16_t* foot) {
+    int16_t *lo = gColumns.b, *hi = gColumns.b + kCols;
     uint8_t* const pick = gColumns.pick;
-    for (int i = 0; i < kCols; ++i) pick[i] = scatter(i / 2) & 1;
-    float from = 0.0f;
-    for (int b = 0; b < n; from = bands[b++].to) {
+    for (int i = 0; i < kCols; ++i) pick[i] = scatter(i / 2) & 1, hi[i] = (int16_t)art::snap(foot[i]);
+    for (int b = 0; b < n; ++b) {
         for (int i = 0; i < kCols; ++i) {
-            lo[i] = (int16_t)art::snap(hem[i] - iround((float)tall[i] * bands[b].to));
-            hi[i] = (int16_t)art::snap(hem[i] - iround((float)tall[i] * from));
-            if (!foot) continue;
-            const int16_t end = (int16_t)art::snap(foot[i]);
-            if (b == 0 || hi[i] > end) hi[i] = end;
-            if (lo[i] > end) lo[i] = end;
+            const int top = art::snap(hem[i] - iround((float)tall[i] * bands[b].to));
+            lo[i] = (int16_t)(top < hi[i] ? top : hi[i]);
         }
         cv.columns(0, lo, hi, pick, kCols, bands[b].c, bands[b].dark, kPx);
+        int16_t* const next = lo;   // a band's top is the next one's foot
+        lo = hi;
+        hi = next;
     }
 }
 // What makes rays of heights: each its own, a wave across them from a knob's turn, and those round column `at`, where a note's light is, leap as
@@ -270,7 +268,7 @@ template <class YOf> void lightsOn(Canvas& cv, uint32_t c, const scenes::Turn& t
     burn(tall, turn, -1000, 0.0f);
     Band b[3];   // count-ok: the page's colour, green, violet
     nightLightsOf(c, b);
-    rays(cv, hem, tall, b, 3);
+    rays(cv, hem, tall, b, 3, hem);
 }
 constexpr Figure kRun = {8, 8, 40, 18}, kSit = {8, 32, 23, 16}, kLookUp = {36, 32, 23, 16};
 constexpr int kGaits = 6, kGait = 44;   // a stride's drawings, and how far apart they lie on the sheet
@@ -620,7 +618,7 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
         lights[1].to += 0.26f * more;
         for (int i = 0; i < kCols; ++i) tall[i] = (int16_t)((float)tall[i] * (1.0f + 0.5f * more));
         for (int i = 0; i < kCols; ++i) hem[i] = (int16_t)px16(ys[i]);
-        rays(cv, hem, tall, lights, 3);
+        rays(cv, hem, tall, lights, 3, hem);
     };
     if (!second) {
         // the lights stand on the curve: what gets through burns, the louder the higher, and what is cut is night
@@ -628,7 +626,7 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
             const float fc = cutHz(base + 7.0f * u01(v[px::FENV]));
             for (int i = 0; i < kCols; ++i) hem[i] = (int16_t)kinds.firstY(hzAt(i * kPx), fc), tall[i] = (int16_t)((kBase - hem[i]) * 2 / 5);
             const Band ghost[] = {{0.5f, mix(kHighViolet, kNight, 95), mix(kHighViolet, kNight, 70)}, {1.0f, mix(kHighViolet, kNight, 55), mix(kHighViolet, kNight, 35)}};
-            rays(cv, hem, tall, ghost, 2);
+            rays(cv, hem, tall, ghost, 2, hem);
         }
         for (int i = 0; i < kCols; ++i) {
             const int y = px16(ys[i]), over = kTop + 130 - y;   // what RESO lifts over the rest burns highest
