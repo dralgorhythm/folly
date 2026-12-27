@@ -3,10 +3,9 @@
 #include "fx/lane/Match.h"
 #include "lean/LeanDsp.h"
 
-// CREASE for one lane: a wavefolder that every hit moves through its folds. The lane's sound is brought to one loudness, bent over FOLD times and given its own
-// loudness back, so a soft note is as creased as a hard one. UNFOLD to the right: a hit lands crumpled and smooths out over TIME. To the left: it starts smooth and
-// crumples. In the middle the folds stand. HALF turns every other wave over first: an octave down.
-// What a fold makes over the top of the band would come back as false tones: each sample is the fold's mean from the last sample to this one.
+// CREASE: a wavefolder. The sound is brought to one loudness, folded and given its own loudness back, so a soft note is as creased as a hard one.
+// UNFOLD right: a hit lands crumpled and smooths out over TIME; left: it starts smooth. HALF turns every other wave over first: an octave down.
+// Against aliasing each sample is the fold's mean from the last sample to this one.
 namespace fx {
 namespace lane {
 namespace {
@@ -58,13 +57,13 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
     s.set = true;
     s.half = s.halfTo; s.lean = s.leanTo; s.edge = s.edgeTo; s.keep = s.keepTo; s.tone = s.toneTo;
 }
-// Places are in rounds: 0 at 0, up to 1 at a quarter. A fold is a triangle with EDGE up and a sine with it down, `edge` and `soft` of each.
-inline float overFold(float q, float edge, float soft) {   // its antiderivative; the mean of that over a round is nothing, so whole rounds add nothing
-    const float c = q + 0.25f, r = c - __builtin_floorf(c) - 0.5f, w = r - 2.0f * r * fabsf(r), a = fabsf(w);   // w: the triangle's. The sine's, -cos / 2 pi, is a short polynomial in it (error 1e-8)
+// Places are in rounds: 0 at 0, up to 1 at a quarter. A fold is `edge` of a triangle and `soft` of a sine.
+inline float overFold(float q, float edge, float soft) {   // its antiderivative, whose mean over a round is 0, so whole rounds add nothing
+    const float c = q + 0.25f, r = c - __builtin_floorf(c) - 0.5f, w = r - 2.0f * r * fabsf(r), a = fabsf(w);   // w: the triangle's. The sine's, -cos / 2 pi, is a polynomial in it (error 1e-8)
     return w * (edge + soft * (0.999997914f + a * (2.00016308f + a * (1.41634631f + a * 0.558482766f))));
 }
 inline float foldAt(float q, float edge, float soft) {
-    const float c = q + 0.25f, w = 1.0f - 4.0f * fabsf(c - __builtin_floorf(c) - 0.5f), a = w * w;   // w: the triangle. The sine of its quarter round, as lean::fastSinCycles
+    const float c = q + 0.25f, w = 1.0f - 4.0f * fabsf(c - __builtin_floorf(c) - 0.5f), a = w * w;   // the sine of its quarter round, as lean::fastSinCycles
     return w * (edge + soft * (1.57079633f + a * (-0.645963828f + a * (0.0796902012f + a * (-0.00467455237f + a * 0.000151862663f)))));
 }
 float process(void* p, void*, const float* l, const float* r, float* ol, float* or_, int n) {
@@ -91,7 +90,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
         keep += dKeep;
         const float dLean = kEase * 0.25f * (s.leanTo - s.lean);
         float lean = s.lean;
-        s.half += s.halfTo > s.half ? fminf(0.002f, s.halfTo - s.half) : fmaxf(-0.002f, s.halfTo - s.half);   // (another MODEL: 45 ms)
+        s.half += s.halfTo > s.half ? fminf(0.002f, s.halfTo - s.half) : fmaxf(-0.002f, s.halfTo - s.half);
         s.lean += 4.0f * dLean;
         const bool halves = s.half > 0.0f;
         float top = 0.0f;
@@ -136,8 +135,8 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
             trim += dTrim;
             const float o = lp * trim + low;
             pk = fmaxf(pk, fabsf(o));
-            if (j == i) s.match.hear(0.92f * (x - low), lp);   // (a little under: what it shares with the lane adds up at half WET)
-            const float side = 0.5f * (l[j] - r[j]);   // what the ears don't share goes past the fold
+            if (j == i) s.match.hear(0.92f * (x - low), lp);   // a little under: what it shares with the lane adds up at half WET
+            const float side = 0.5f * (l[j] - r[j]);
             ol[j] = o + side; or_[j] = o - side;
         }
         s.steep = fmaxf(s.steep, steep / (gain + 0.01f));
@@ -145,7 +144,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     s.at = at; s.low = low; s.lp = lp; s.dc = dc; s.sub = sub; s.turned = turned; s.gain = gain; s.in = in;
     return pk + 0.0f * (s.at + low + lp + dc + sub + s.match.in + s.match.out);
 }
-float cost(const int16_t* v) { return v[MODEL] == HALF ? 1.53f : 1.27f; }   // 1.02 and 0.85 counted, times what cards K16 and K17 timed the loop before it over its count (estimated: K18 times this one)
+float cost(const int16_t* v) { return v[MODEL] == HALF ? 1.53f : 1.27f; }   // estimated: 1.02 and 0.85 counted, scaled by what the board timed of an earlier loop
 void place(void* p, const Place& at) { if (at.hit) ((State*)p)->ride = 1.0f; }
 float level(const void* p, int k) { return k == 0 ? (((const State*)p)->gain - 0.25f) * (2.0f / kMostFolds) : 0.0f; }
 const Preset kPresets[] = {

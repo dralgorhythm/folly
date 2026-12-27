@@ -5,13 +5,13 @@
 
 namespace fx {
 
-static constexpr float kPeakMs = 5.0f;    // the detector's fall: long enough to ride over a bass note's cycles, short beside a hit
+static constexpr float kPeakMs = 5.0f;    // the detector's fall: rides over a bass note's cycles, short beside a hit
 static constexpr float kKneeDb = 7.5f;
-static constexpr float kRestDb = 1e-6f;   // this near no reduction is none
+static constexpr float kRestDb = 1e-6f;
 static constexpr float kHpfOff = 20.0f;
 static constexpr float kSilent = 1e-12f;
 static constexpr float kGlideMs = 10.0f;
-static constexpr float kSongDb = -12.5f;  // what the detector reads of a whole song (measured on the Starters: -12 to -14)
+static constexpr float kSongDb = -12.5f;  // what the detector reads of a whole song (the Starters measure -12 to -14)
 
 DBOY_COLD void FxComp::prepare(float sr) {
     sr_ = sr;
@@ -31,7 +31,7 @@ void FxComp::set(bool active, float threshDb, float ratio, float attackMs, float
     if (ratio != ra_) { ra_ = ratio; slope_ = 1.0f - 1.0f / ratio; }
     if (attackMs != at_) { at_ = attackMs; attack_ = stepOf(attackMs); }
     if (releaseMs != re_) { re_ = releaseMs; release_ = stepOf(releaseMs); }
-    if (scHpfHz != hp_) {   // second order, no peak; at the knob's foot there is none, and the detector hears everything
+    if (scHpfHz != hp_) {   // second order, no peak; off at the knob's foot
         hp_ = scHpfHz;
         const bool off = scHpfHz <= kHpfOff;
         const float g = off ? 0.0f : tanf(3.1415927f * scHpfHz / sr_), d = 1.0f / (1.0f + 1.4142136f * g + g * g);
@@ -42,7 +42,7 @@ void FxComp::set(bool active, float threshDb, float ratio, float attackMs, float
         a2_ = off ? 0.0f : (1.0f - 1.4142136f * g + g * g) * d;
     }
     on_.set(active ? 1.0f : 0.0f);
-    makeup_.set(dbToLin(makeupDb - fmaxf(0.0f, slope_ * (kSongDb - threshDb) - mostDb)));   // MAKEUP gives way by what MOST leaves in, so MOST isn't a volume knob
+    makeup_.set(dbToLin(makeupDb - fmaxf(0.0f, slope_ * (kSongDb - threshDb) - mostDb)));   // less by what MOST leaves in, so MOST isn't a volume knob
     mix_.set(mix01);
 }
 
@@ -74,7 +74,7 @@ void FxComp::process(float* l, float* r, int n) {
         const float a = fmaxf(fabsf(hx), fabsf(hy));
         env = a > env ? a : a + fall * (env - a);
         if (left == 0) {
-            if (env < kSilent) env = z0 = z1 = y0 = y1 = 0.0f;   // (a tail lands on nothing, rather than creep through numbers too small to be quick)
+            if (env < kSilent) env = z0 = z1 = y0 = y1 = 0.0f;   // a tail lands on nothing: numbers near zero are slow
             const float to = next(env);
             step = (to - now) * (1.0f / (float)kStep);
             left = kStep;

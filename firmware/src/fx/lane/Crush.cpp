@@ -2,11 +2,8 @@
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
-// CRUSH: a cheap converter. RATE holds each sample longer, BITS makes the steps coarser, DRIVE runs it hot, TONE takes the edges off. The steps follow
-// the lane's own level, so a quiet lane or a fading tail is crushed as hard as a loud hit and never falls between two steps into silence. That is
-// also what sets it apart from COLOUR's BITS, whose steps are the instrument's.
-// DRIFT: its clock is an old one, and slows and hurries by itself. COMPAND: the steps stand close together where it is quiet and far apart where it is loud, as an
-// early sampler's did, so the grain moves with the hit.
+// CRUSH: a cheap converter. The steps follow the lane's own level, so a quiet lane or a fading tail is crushed as hard as a loud hit and never falls into
+// silence between two steps. DRIFT: its clock slows and hurries by itself. COMPAND: the steps are closer where it is quiet, as an early sampler's.
 namespace fx {
 namespace lane {
 namespace {
@@ -28,13 +25,13 @@ const uint8_t kPages[1][cap::kPageKnobs] = {{BITS, RATE, DRIVE, TONE, DRIFT, COM
 
 constexpr float kMostBits = 10.0f, kLeastBits = 1.0f, kSlowest = 1.0f / 32.0f, kFall = 1.0f / (0.05f * 44100.0f), kFloor = 1e-5f, kMatch = 1.0f / (0.2f * 44100.0f);
 constexpr float kOctaves = 1.3f, kSlowHz = 0.21f;   // DRIFT at full: its clock this far either way, and how slowly
-constexpr float kWhole = 12582912.0f;   // 1.5 * 2^23: added and taken away again, a float has no room left for a fraction
+constexpr float kWhole = 12582912.0f;   // 1.5 * 2^23: added and taken away again, it rounds to a whole number
 
 struct State {
     float sr, inc, incTo, half, halfTo, drive, driveTo, tone, toneTo, cut, cutTo;   // half: half the number of steps from -level to +level
     float ph, hl, hr, tl, tr, bl, br, level;   // bl, br: what LOW CUT takes away
-    float inE, outE, match;   // the energy in and out, and what makes them equal: DRIVE and BITS change the sound, not how loud it is
-    float drift, driftTo, way, squash, squashTo;   // way: DRIFT's place on its round
+    float inE, outE, match;   // the energy in and out, and the gain that makes them equal
+    float drift, driftTo, way, squash, squashTo;
     bool set;
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "CRUSH's state");
@@ -51,7 +48,7 @@ DBOY_COLD Real real(const int16_t* v, int k) {
 
 DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
     State& s = *(State*)p;
-    const float b = 0.001f * (float)v[BITS];   // (the first bits to go are not heard: quick at first, so the knob works from its start)
+    const float b = 0.001f * (float)v[BITS];   // quick at first, as the first bits to go are not heard
     s.halfTo = lean::fastExp2(kMostBits - 1.0f - (kMostBits - kLeastBits) * b * (1.6f - 0.6f * b));
     s.incTo = expo(1000 - v[RATE], kSlowest, 1.0f);
     s.driveTo = expo(v[DRIVE], 1.0f, 16.0f);
@@ -65,7 +62,7 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
 // Where the clock is on its slow way, -1 to 1: two rounds that never meet
 float wander(const State& s) { return 0.65f * lean::fastSinCycles(s.way) + 0.35f * lean::fastSinCycles(3.0f * s.way + 0.2f); }
 
-// COMPAND: x of -half to half in steps that grow with it. The curve is between a straight line (c 0) and a root (c 1), and the way back is exact.
+// x of -half to half in steps that grow with it, between a straight line (c 0) and a root (c 1)
 __attribute__((noinline)) float squashed(float x, float half, float c) {
     const float a = fabsf(x) / half, y = a + c * (sqrtf(a) - a), q = (y * half + kWhole - kWhole) / half, by = 1.0f - c;
     const float root = q > 0.0f ? 2.0f * q / (c + sqrtf(c * c + 4.0f * by * q)) : 0.0f;
@@ -92,7 +89,6 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
         inR += r[i] * r[i];
     }
     s.level = fmaxf(fmaxf(top, s.level * (1.0f - (float)n * kFall)), kFloor);
-    // in steps: driven, clipped at the level, cut to whole steps, and back
     const float half = s.half, in = s.drive * half / s.level, back = s.level / half, inc = s.drift > 1e-3f ? fminf(s.inc * lean::fastExp2(kOctaves * s.drift * wander(s)), 1.0f) : s.inc, squash = s.squash, tone = s.tone, cut = s.cut;
     const float keep = 1.0f - (float)n * kMatch;
     s.inE = s.inE * keep + inL + inR;
@@ -124,8 +120,8 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
         or_[i] = wr;
     }
     s.ph = ph; s.hl = hl; s.hr = hr; s.tl = tl; s.tr = tr; s.bl = bl; s.br = br; s.match = match;
-    s.outE = s.outE * keep + 0.7f * low + 0.3f * all;   // (some of what LOW CUT took counts as still there, or what is left would jump out)
-    return pk + 0.0f * (match + bl + br);   // (fmaxf drops what is not a number: this shows it)
+    s.outE = s.outE * keep + 0.7f * low + 0.3f * all;   // some of what LOW CUT took counts as still there, or what is left would jump out
+    return pk + 0.0f * (match + bl + br);   // lets NaN through
 }
 
 DBOY_COLD float sweep(const void* p) { const State& s = *(const State*)p; return 0.5f + 0.5f * wander(s); }
@@ -134,7 +130,7 @@ float cost(const int16_t* v) { return 0.4f + (v[COMPAND] > 0 ? 0.3f * expo(1000 
 
 const Preset kPresets[] = {
     // WET, MODEL, BITS, RATE, DRIVE, TONE, LOW CUT, DRIFT, COMPAND
-    {"OLD SAMPLER", {1000, 0, 320, 240, 100, 750, 0, 0, 0}},   // count-ok: values, as the rows below
+    {"OLD SAMPLER", {1000, 0, 320, 240, 100, 750, 0, 0, 0}},   // count-ok: values
     {"ARCADE", {1000, 0, 830, 300, 0, 1000, 0, 0, 0}},
     {"PHONE LINE", {1000, 0, 210, 660, 650, 400, 750, 0, 0}},
     {"SHATTERED", {900, 0, 210, 1000, 0, 1000, 0, 0, 0}},
@@ -146,7 +142,7 @@ const Preset kPresets[] = {
 extern const EffectDesc kCrush;
 constexpr EffectDesc kCrush = {
     core::unit::LaneCrush, "CRUSH", kDefs, kParams, kPages, 1, Mix::Blend, sizeof(State), 0, 0.05f,
-    {{BITS, 1000}, {RATE, 1000}, {TONE, 1000}, {DRIVE, 1000}, {DRIFT, 1000}},   // count-ok: how far a mover takes each
+    {{BITS, 1000}, {RATE, 1000}, {TONE, 1000}, {DRIVE, 1000}, {DRIFT, 1000}},   // count-ok: mover reach
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
     false, nullptr, nullptr, nullptr, sweep, real};
 static_assert(fitsCaps(kCrush), "CRUSH fits its unit");

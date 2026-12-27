@@ -3,12 +3,9 @@
 #include "fx/lane/Steps.h"
 #include "lean/LeanDsp.h"
 
-// RESONATOR for one lane: four strings tuned to a chord of the song's key, and what the lane plays strikes them all. A hat, a snare or a noise sings the
-// chord. Each string is a short echo that feeds itself: its length is the note, how much comes back is RING, and a one-pole in the way back is TONE.
-// STRINGS come back as they were, all harmonics; PIPES come back turned over at half the length: the odd ones alone, hollow.
-//
-// NOTE and CHORD are steps of the scale, so nothing they reach is out of key. A string that changes its note is read at both lengths while one fades into
-// the other: what rings goes on, at the new note.
+// RESONATOR: four strings tuned to a chord of the song's key, struck by what the lane plays. Each is a short echo that feeds itself: its length is the note,
+// how much comes back is RING, a one-pole in the way back is TONE. PIPES come back turned over at half the length: the odd harmonics alone.
+// A string that changes its note is read at both lengths while one fades into the other, so what rings goes on.
 namespace fx {
 namespace lane {
 namespace {
@@ -17,11 +14,11 @@ enum Param : uint8_t { NOTE = kOwn, CHORD, RING, TONE, WIDTH, LOW_CUT, DETUNE, k
 enum Model { STRINGS, PIPES, kModels };
 const char* const kModelNames[] = {"STRINGS", "PIPES"};
 const char* const kChordNames[] = {"UNISON", "OCTAVES", "FIFTHS", "SUS", "TRIAD", "SEVENTH", "NINTH", "WIDE"};
-constexpr int kOct = kSeven;   // steps of a scale of seven to the octave: how kSteps is written
+constexpr int kOct = kSeven;
 constexpr uint8_t kSteps[][kStrings] = {{0, 0, 0, 0}, {0, 7, 14, 7}, {0, 4, 7, 11}, {0, 3, 4, 7}, {0, 2, 4, 7}, {0, 2, 4, 6}, {0, 4, 6, 8}, {0, 4, 9, 14}};   // count-ok: the chords
 constexpr int kChords = (int)(sizeof(kSteps) / sizeof(kSteps[0]));
 static_assert(kChords == (int)(sizeof(kChordNames) / sizeof(kChordNames[0])), "a name for every chord");
-constexpr int kNotes = 21;   // three octaves of seven steps
+constexpr int kNotes = 21;
 const ParamDef kDefs[kParams] = {
     {"WET", 0, 1000, 500, core::Display::Permille, core::kLive, nullptr},
     {"MODEL", 0, kModels - 1, STRINGS, core::Display::List, 0, kModelNames},
@@ -36,15 +33,15 @@ const ParamDef kDefs[kParams] = {
 const uint8_t kPages[kModels][cap::kPageKnobs] = {{NOTE, CHORD, RING, TONE, WIDTH, DETUNE, LOW_CUT, WET}, {NOTE, CHORD, RING, TONE, WIDTH, DETUNE, LOW_CUT, WET}};
 
 constexpr int kRing = 1024, kMask = kRing - 1, kStep = kRing + 72;   // floats a string; the gap keeps the four off the same lines of the cache
-constexpr int kFade = 128;                                           // samples from one note to the next
+constexpr int kFade = 128;
 constexpr int kBit = 8;                                              // samples in one go while a string moves: fewer than the shortest
-constexpr int kMost = 64;                                            // samples in one process()
+constexpr int kMost = 64;
 constexpr float kPan[kStrings] = {-0.35f, 0.75f, -1.0f, 1.0f};       // at full WIDTH; the last two as far out as each other
-constexpr float kCents[kStrings] = {0.0f, 5.0f, -5.0f, 10.0f}, kApart = 3.0f;   // UNISON's own, and as many times that at DETUNE 1000 for every chord
-constexpr float kStrike = 0.5f * (float)kStrings;   // the blow itself: with half of it a string stands a quarter turn from what it does not sing, and WET mixes them without a hole
-constexpr float kAlone = 0.25f, kLonger = 1.4f;       // kLonger: the highs go first and the scales take a little, so the strings are set to ring longer than RING says and are heard to do what it says
+constexpr float kCents[kStrings] = {0.0f, 5.0f, -5.0f, 10.0f}, kApart = 3.0f;   // UNISON's own; DETUNE 1000 is kApart times that
+constexpr float kStrike = 0.5f * (float)kStrings;   // the blow itself: without half of it a string and the dry sound leave holes where WET mixes them
+constexpr float kAlone = 0.25f, kLonger = 1.4f;       // kLonger: the highs go first and the evening gain takes a little, so the strings ring longer than RING says
 constexpr float kLoud = 1.0f, kOver = 1.0f;                       // its peaks against the peaks of what strikes it
-constexpr int kLook = 4;                                              // the scales look at one sample in so many
+constexpr int kLook = 4;
 constexpr float kEar = 0.068f;                                       // a one-pole at 120 Hz, every kLook samples
 constexpr float kRootHz = 130.813f;                                  // C, the octave under the middle one: where NOTE is 0
 
@@ -56,12 +53,12 @@ struct String {
 };   // len: samples; g: what comes back; b: the one-pole
 struct State {
     String s[kStrings];
-    float sr, cut, cutTo, hp, soft, softTo, lp, earIn, earOut, width, widthTo, level, levelTo, loud, in, out, top, high;   // in, out: how strong it was lately, top, high: the peaks of both
-    // soft: the hammer, a one-pole as TONE has it; earIn, earOut: both are weighed without their lowest notes, as an ear does, to come out as loud as it went in
-    float next;            // the length the string that is changing its note goes to
-    int16_t w, fade;       // fade: samples it still has to go
-    int8_t changing, note;   // note: NOTE as it plays, with its mover on it
-    float heard[kStrings];   // how strong each string sounds now, for its page
+    float sr, cut, cutTo, hp, soft, softTo, lp, earIn, earOut, width, widthTo, level, levelTo, loud, in, out, top, high;   // in, out: how strong it was lately; top, high: the peaks of both
+    // soft: the hammer, a one-pole. earIn, earOut: loudness is weighed without the lowest notes, as an ear does
+    float next;
+    int16_t w, fade;
+    int8_t changing, note;
+    float heard[kStrings];
     bool turned, set;
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "RESONATOR's state");
@@ -83,7 +80,7 @@ int semisUp(const int16_t* v, const Song& song, int k) {
 
 DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     State& s = *(State*)p;
-    const float t60 = kLonger * real(v, RING).x, hf = 0.000965f / expo(v[TONE], 0.015f, 1.5f);   // (what the one-pole has to take for 4 kHz to be gone in that long)
+    const float t60 = kLonger * real(v, RING).x, hf = 0.000965f / expo(v[TONE], 0.015f, 1.5f);   // hf: what the one-pole has to take for 4 kHz to be gone in that long
     s.turned = v[MODEL] == PIPES;
     s.note = (int8_t)v[NOTE];
     const float apart = (v[CHORD] == 0 ? 1.0f : 0.0f) + kApart * 0.001f * (float)v[DETUNE];
@@ -92,8 +89,8 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
         String& t = s.s[k];
         const float hz = kRootHz * lean::fastExp2((float)semisUp(v, song, k) * (1.0f / 12.0f)) * lean::fastExp2(apart * kCents[k] * (1.0f / 1200.0f));
         float whole = s.sr / hz * (s.turned ? 0.5f : 1.0f);
-        while (whole < 2.0f * (float)kBit) whole *= 2.0f;   // (over about 2.7 kHz: an octave down)
-        // the one-pole is late by b / (1 - b) and the read between two points takes a little off the top itself
+        while (whole < 2.0f * (float)kBit) whole *= 2.0f;   // over about 2.7 kHz: an octave down
+        // the one-pole is late by b / (1 - b), and the read between two points takes a little off the top itself
         const float q = fmaxf(hf * whole, 0.02f), b = (2.0f * q + 1.0f - sqrtf(4.0f * q + 1.0f)) / (2.0f * q);
         t.to = whole - b / (1.0f - b);
         t.bTo = b;
@@ -112,13 +109,13 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
 }
 
 struct Out { const float* in; float *mid, *side; float turn, width; };
-struct Head { float f, was; const float* at; };   // where a string is read: `f` of the way from `at` to the sample before it, which is `was`
+struct Head { float f, was; const float* at; };   // `f` of the way from `at` to the sample before it, `was`
 inline Head headAt(const float* ring, float len, int w) {
     const int far = (int)len;
     return {len - (float)far, ring[(w - far - 1) & kMask], ring + ((w - far) & kMask)};
 }
 
-// All four strings over n samples from ring's place w, at once: one after the other, the sums would be read and written again for each.
+// all four at once: one after the other, the sums would be read and written again for each
 void run(String* s, float* ring, int w, Head* from, const Out& io, int i, int n) {
     const float *x0 = from[0].at, *x1 = from[1].at, *x2 = from[2].at, *x3 = from[3].at;
     float *q0 = ring + w, *q1 = q0 + kStep, *q2 = q1 + kStep, *q3 = q2 + kStep;
@@ -142,7 +139,7 @@ void run(String* s, float* ring, int w, Head* from, const Out& io, int i, int n)
     from[0].was = a0; from[1].was = a1; from[2].was = a2; from[3].was = a3;
 }
 
-// A string on its way to another note, read ahead of the block: both lengths, one fading into the other
+// Both lengths, one fading into the other
 void cross(const float* ring, int w, float len, float to, float fade, float* out, int n) {
     Head a = headAt(ring, len, w), b = headAt(ring, to, w);
     for (int i = 0; i < n; ++i) {
@@ -176,14 +173,14 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
         top = fmaxf(top, fabsf(v));
     }
     s.hp = hp; s.lp = lp; s.earIn = ei;
-    bool moving = s.fade || fabsf(s.widthTo - s.width) > 1e-4f;   // (a fade is mixed in `mixed`, a piece at a time, also when its string is still again)
+    bool moving = s.fade || fabsf(s.widthTo - s.width) > 1e-4f;   // a fade goes a piece at a time, also when its string is still again
     for (const String& t : s.s) moving = moving || !t.still();
     Out io = {in, mid, side, s.turned ? -1.0f : 1.0f, s.width};
     for (int i = 0, m; i < n; i += m) {
         float* const ring = (float*)line;
         Head from[kStrings];
         float mixed[kBit];
-        m = kRing - s.w < n - i ? kRing - s.w : n - i;   // up to here nothing goes round
+        m = kRing - s.w < n - i ? kRing - s.w : n - i;
         if (moving) m = m < kBit ? m : kBit;
         const auto upTo = [&](const float* at, int k) { const int left = (int)(ring + k * kStep + kRing - at); m = m < left ? m : left; };
         for (int k = 0; k < kStrings; ++k) {
@@ -214,7 +211,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
         high = fmaxf(high, fabsf(m) + fabsf(d));
     }
     s.earOut = eo;
-    // What rings on alone counts for less, and nothing is forgotten while it does: the next hit is weighed the same whenever it comes
+    // What rings on alone counts for less: the next hit is weighed the same whenever it comes
     const float slow = (float)n * (1.0f / 22050.0f), now = o * (float)kLook * s.level * s.level * inv, came = e * (float)kLook * inv;
     if (came > 3e-3f * s.in) {
         s.out += slow * (now - s.out);
@@ -234,19 +231,19 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
         ol[i] = m - d;
         or_[i] = m + d;
     }
-    for (int k = 0; k < kStrings; ++k) s.heard[k] = fmaxf(fabsf(s.s[k].lp) * loud, 0.97f * s.heard[k]);   // (one sample a block is enough for a picture)
+    for (int k = 0; k < kStrings; ++k) s.heard[k] = fmaxf(fabsf(s.s[k].lp) * loud, 0.97f * s.heard[k]);   // one sample a block is enough for a picture
     return fmaxf(loud, s.loud) * high + 0.0f * (o + hp);
 }
 
 float level(const void* p, int k) { return k >= 0 && k < kStrings ? ((const State*)p)->heard[k] : 0.0f; }
 
-float noteAt(const void* p) { return (float)(((const State*)p)->note + kOct) * (1.0f / (float)kNotes); }   // NOTE on its travel
+float noteAt(const void* p) { return (float)(((const State*)p)->note + kOct) * (1.0f / (float)kNotes); }
 
-float cost(const int16_t*) { return 1.2f; }   // measured on the board (card K16); 0.89 to 1.00 counted
+float cost(const int16_t*) { return 1.2f; }   // measured on the board
 
 const Preset kPresets[] = {
     // WET, MODEL, NOTE, CHORD, RING, TONE, WIDTH, LOW CUT, DETUNE
-    {"SINGING HATS", {600, STRINGS, 7, 4, 600, 550, 700, 500, 0}},   // count-ok: values, as the rows below
+    {"SINGING HATS", {600, STRINGS, 7, 4, 600, 550, 700, 500, 0}},   // count-ok: values
     {"HOLLOW PIPES", {550, PIPES, 0, 2, 450, 450, 400, 400, 0}},
     {"GLASS NINTH", {600, STRINGS, 7, 6, 700, 900, 1000, 600, 0}},
     {"LOW DRONE", {500, STRINGS, -7, 1, 850, 350, 500, 300, 0}},
@@ -262,7 +259,7 @@ DBOY_COLD void stringNotes(const int16_t* v, const Song& song, uint8_t* notes) {
 extern const EffectDesc kResonator;
 constexpr EffectDesc kResonator = {
     core::unit::LaneResonator, "RESONATOR", kDefs, kParams, kPages, kModels, Mix::Power, sizeof(State), kStrings * kStep * sizeof(float), 0.1f,
-    {{NOTE, kOct}, {RING, 1000}, {TONE, 1000}, {CHORD, kChords - 1}, {DETUNE, 1000}},   // count-ok: how far a mover takes each
+    {{NOTE, kOct}, {RING, 1000}, {TONE, 1000}, {CHORD, kChords - 1}, {DETUNE, 1000}},   // count-ok: mover reach
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
     false, nullptr, nullptr, nullptr, noteAt, real, nullptr, level};
 static_assert(fitsCaps(kResonator), "RESONATOR fits its unit");

@@ -16,7 +16,7 @@ namespace lane {
 
 extern const EffectDesc kDelay, kRoom, kChorus, kCrush, kAmp, kPhaser, kStutter, kResonator, kBadLine, kIce, kLamp, kSinger, kCrease;
 
-// The registry: append a row, in the order the choosing face lists them.
+// Append a row, in the order the choosing face lists them.
 static const EffectDesc* const kEffects[] = {&kDelay, &kRoom, &kChorus, &kCrush, &kAmp, &kPhaser, &kStutter, &kResonator, &kBadLine, &kIce, &kLamp, &kCrease, &kSinger};
 int count() { return (int)(sizeof(kEffects) / sizeof(kEffects[0])); }
 const EffectDesc* at(int i) { return kEffects[i]; }
@@ -45,10 +45,10 @@ constexpr int kMost = 64;                 // samples in one process()
 constexpr uint32_t kClearBytes = 2048;    // of one line a block: a whole one takes 64 blocks (46 ms)
 constexpr float kWetMs = 6.0f, kLand = 1e-3f;
 constexpr float kSilentIn = 1e-6f, kSilentOut = 1e-5f, kRunaway = 16.0f;
-constexpr float kMostOut = 2.0f;           // an effect that comes out louder than this is turned down to it: resonances and echoes in a row would multiply, and the mix's limiter duck the song for one lane
+constexpr float kMostOut = 2.0f;           // a louder effect is turned down to this: resonances in a row would multiply, and the mix's limiter duck the song for one lane
 constexpr float kFall = 1.0f / (0.3f * 44100.0f);
-constexpr int kFadeIn = 128;              // samples: short, or a WET opened on a hit loses the hit's attack
-constexpr float kDrySec = 0.5f;           // at WET 0 for this long an effect stops and its line is cleared: a hand that comes back sooner finds the echoes still there
+constexpr int kFadeIn = 128;              // samples: short, or a WET opened on a hit loses the attack
+constexpr float kDrySec = 0.5f;           // at WET 0 for this long an effect stops and its line is cleared
 
 float peakOf(const float* l, const float* r, int n) {
     float p = 0.0f;
@@ -58,14 +58,14 @@ float peakOf(const float* l, const float* r, int n) {
 }  // namespace
 
 DBOY_COLD float LaneChain::level(int record, int k) const {
-    const Unit* const u = slot_[record].u;   // (once, as in sweep())
+    const Unit* const u = slot_[record].u;   // read once: the interrupt may give it back meanwhile
     const EffectDesc* const d = u ? u->d : nullptr;
     const float at = d && d->level && !slot_[record].asleep ? d->level(u->state, k) : 0.0f;
     return at >= 0.0f ? fminf(at, 1.0f) : 0.0f;
 }
 
 DBOY_COLD float LaneChain::sweep(int record) const {
-    const Unit* const u = slot_[record].u;   // (once: the interrupt may give it back meanwhile, and the units themselves stay where they are)
+    const Unit* const u = slot_[record].u;   // read once: the interrupt may give it back meanwhile
     const EffectDesc* const d = u ? u->d : nullptr;
     const float at = d && d->sweep ? d->sweep(u->state) : 0.5f;
     return at >= 0.0f && at <= 1.0f ? at : 0.5f;
@@ -85,7 +85,7 @@ DBOY_COLD void LaneFxPool::init(float sr, uint32_t* lines, int n) {
     for (int i = 0; i < lines_; ++i) { units_[i] = Unit(); units_[i].line = lines + (size_t)i * (cap::kFxLineBytes / sizeof(uint32_t)); }
 }
 
-// The cleanest line first: an effect that finds an old one waits until it is cleared.
+// The cleanest line first: an effect on a used one waits until it is cleared.
 DBOY_COLD Unit* LaneFxPool::take(const EffectDesc* d) {
     int amp = 0;
     if (d->usesAmp) {
@@ -106,7 +106,7 @@ DBOY_COLD Unit* LaneFxPool::take(const EffectDesc* d) {
 }
 
 DBOY_COLD void LaneFxPool::give(Unit* u) {
-    if (u->amp) {   // (back as it came: whoever has it next must not hear this lane in it)
+    if (u->amp) {   // whoever has it next must not hear this lane in it
         u->amp->reset();
         holder_[u->amp - amps_] = kFreeAmp;
         u->amp = nullptr;
@@ -119,7 +119,7 @@ DBOY_COLD void LaneFxPool::step() {
     Unit* pick = nullptr;
     for (int i = 0; i < lines_; ++i) {
         Unit& u = units_[i];
-        if (u.dirty && !u.ready && (!pick || (u.d && !pick->d))) pick = &u;   // one that is waited for goes first
+        if (u.dirty && !u.ready && (!pick || (u.d && !pick->d))) pick = &u;
     }
     clearing_ = pick != nullptr;
     if (!pick) return;
@@ -189,7 +189,7 @@ DBOY_COLD void LaneChain::handOver(int k) {
     if (d.lite) d.lite(s.u->state, (lite_ >> k) & 1u);
 }
 
-// Before a block: which effect each record has a unit for, and where its WET is going.
+// Before a block: each record's unit, and where its WET is going
 void LaneChain::settle() {
     const bool reorder = memcmp(order_, want_.places(), sizeof(order_)) != 0;
     bool still = true;
@@ -198,7 +198,7 @@ void LaneChain::settle() {
         const float to = wetTarget(k);
         if (s.u && s.u->d != d_[k] && (s.wet.cur == 0.0f || !s.u->ready)) { pool_->give(s.u); s.u = nullptr; s.asleep = true; }   // another effect, and this one has faded out
         if (!s.u && d_[k]) {
-            s.u = pool_->take(d_[k]);   // (kLaneFxRunning says why there is one; if not, the lane plays on without it, and asks again)
+            s.u = pool_->take(d_[k]);
             s.wet.snap(0.0f);
         }
         if (!s.u) continue;
@@ -225,7 +225,7 @@ bool LaneChain::idle() const {
     for (int k = 0; k < cap::kLaneFx; ++k) {
         const Slot& s = slot_[k];
         if (wetTarget(k) > 0.0f) return false;
-        if (s.u && (s.u->d != d_[k] || (s.u->ready && !s.asleep))) return false;   // (at WET 0 and asleep it keeps its unit, and nothing runs)
+        if (s.u && (s.u->d != d_[k] || (s.u->ready && !s.asleep))) return false;
     }
     return memcmp(order_, want_.places(), sizeof(order_)) == 0;
 }
@@ -255,11 +255,11 @@ float LaneChain::asleepCost() const {
 
 void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
 #if DBOY_LOCKED_CHECK
-    if (n != 32 && n != kMost) __builtin_trap();   // count-ok: what every effect is promised (LaneFx.h). Host builds, which have no assert (NDEBUG)
+    if (n != 32 && n != kMost) __builtin_trap();   // count-ok: what LaneFx.h promises every effect. Host builds have no assert (NDEBUG)
 #endif
     settle();
-    bool in = sounding;   // in: what the next effect is handed holds something
-    bool known = !sounding, some = false;   // is there sound in the buffers: looked at only when an answer hangs on it
+    bool in = sounding;
+    bool known = !sounding, some = false;
     const auto fed = [&] { if (!known) { some = peakOf(l, r, n) > kSilentIn; known = true; } return some; };
     for (const uint8_t k : order_) {
         Slot& s = slot_[k];
@@ -267,14 +267,14 @@ void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
         s.heard = in;
         if (!s.u || !s.u->ready) continue;
         const bool off = s.wet.cur == 0.0f && s.wet.tgt == 0.0f;
-        if (off && ((shed_ >> k) & 1u)) { rest(s); continue; }   // the governor's
+        if (off && ((shed_ >> k) & 1u)) { rest(s); continue; }
         if (s.asleep) {
             if (off) continue;
-            if (!fed()) { s.wet.snap(s.wet.tgt); continue; }   // nothing goes through it: nothing to glide
+            if (!fed()) { s.wet.snap(s.wet.tgt); continue; }
             s.asleep = false;
             s.quiet = 0;
-            if (!heard) s.wet.snap(s.wet.tgt);   // (the sound starts here: a WET that comes up under it would let its start through dry)
-            s.fadeIn = heard && s.wet.cur == 0.0f ? kFadeIn : 0;   // WET opens under a sound: what the effect hears of it comes up, or the edge would echo as a click. One that slept with its WET up slept in silence: there is no edge
+            if (!heard) s.wet.snap(s.wet.tgt);   // the sound starts here: a WET gliding up would let its start through dry
+            s.fadeIn = heard && s.wet.cur == 0.0f ? kFadeIn : 0;   // WET opens under a sound: without a fade in the edge would echo as a click
         }
         const EffectDesc& d = *s.u->d;
         float wl[kMost], wr[kMost];
@@ -293,7 +293,7 @@ void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
         if (d.lineBytes) { s.u->dirty = s.u->dirty > d.lineBytes ? s.u->dirty : d.lineBytes; s.u->clean = 0; }
         if (d.place) d.place(s.u->state, pool_->place);
         const float pk = d.process(s.u->state, s.u->line, il, ir, wl, wr, n);
-        if (!(pk < kRunaway)) {   // not a number, or running away: the lane goes on without it, and it starts again on a clean line
+        if (!(pk < kRunaway)) {   // NaN, or running away: it starts again on a clean line
             pool_->give(s.u);
             s.u = nullptr;
             s.asleep = true;
@@ -309,8 +309,8 @@ void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
             const Gains b = s.gains;
             if (d.turn && (b.dry > 0.0f || s.wet.from != s.wet.cur)) d.turn(s.u->state, l, r, n, s.wet.cur);
             float gd = b.dry, gw = b.wet * s.held;
-            const bool still = s.wet.from == s.wet.cur && held0 == s.held;   // WET stands still, as it nearly always does
-            if (still && gd == 0.0f && gw == 1.0f) {   // ... and all the way up
+            const bool still = s.wet.from == s.wet.cur && held0 == s.held;
+            if (still && gd == 0.0f && gw == 1.0f) {
                 memcpy(l, wl, sizeof(float) * (size_t)n);
                 memcpy(r, wr, sizeof(float) * (size_t)n);
             } else if (still) {
@@ -335,7 +335,7 @@ void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
         }
         if ((float)s.quiet > pool_->sampleRate() * (off ? kDrySec : d.tailSec)) {
             s.quiet = 0;
-            if (off) rest(s);   // (its line may hold sound from now: it must not come back with it)
+            if (off) rest(s);   // or what its line holds now would come back with it
             else s.asleep = true;
         }
     }

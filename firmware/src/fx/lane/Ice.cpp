@@ -2,12 +2,11 @@
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
-// ICE for one lane: a crack that crosses a frozen lake. In ice the high part of a sound travels faster, so from far away a crack comes in as a falling "pew".
-// A long row of all-passes does that to a lane: nothing in it is louder or softer than it was, but the highs arrive first and the lows last. DISTANCE is how many
-// of them, BEND the pitch the fall lands on. ECHO sends what arrives back over the ice from the far SHORE, so each time round it has fallen further.
+// ICE: a crack crossing a frozen lake. A long row of all-passes lets the highs arrive first and the lows last. DISTANCE is how many, BEND the
+// pitch the fall lands on. ECHO sends what arrives back from the far SHORE, so each time round it has fallen further.
 //
-// What lies under KEEP LOW steps round the row, or a kick would come 50 ms late. The row runs at a quarter of the rate: twice, two short rows of all-passes part
-// the sound in the middle of what it holds and later put it together again, and the upper parts, which the ice would hardly hold back, go straight across.
+// What lies under KEEP LOW steps round the row, or a kick would come 50 ms late. The row runs at a quarter of the rate; the upper parts, which it
+// would hardly hold back, go straight across.
 namespace fx {
 namespace lane {
 namespace {
@@ -31,19 +30,19 @@ const ParamDef kDefs[kParams] = {
 const uint8_t kPages[1][cap::kPageKnobs] = {{DISTANCE, BEND, ECHO, SHORE, WIDTH, KEEP_LOW, TONE, WET}};
 
 constexpr int kGroup = 8, kGroups = 11, kNear = 2;   // the row: all-passes in a group, groups, and the fewest that sound
-constexpr int kRate = 4, kMost = 64 / kRate;         // the row's rate is the lane's over kRate; its samples in the longest process()
+constexpr int kRate = 4, kMost = 64 / kRate;         // samples of the row in the longest process()
 constexpr uint32_t kRing = 16384, kMask = kRing - 1; // samples at the row's rate
-constexpr float kMostBack = 0.85f;                   // ECHO all the way up
-constexpr float kCross = 1.0f / 512.0f;              // from one length of the row to the next, a sample at the row's rate
-constexpr float kSoft = 0.6f;                        // the ears' difference loses its top, or its samples would be heard as such
+constexpr float kMostBack = 0.85f;
+constexpr float kCross = 1.0f / 512.0f;
+constexpr float kSoft = 0.6f;                        // the ears' difference loses its top, or its coarse samples would be heard
 constexpr float kLetGo = 1.0f / 256.0f;              // the echo down and up again round a change of SHORE
 
-struct Split { float a0, a1, b0, b1; };              // two all-passes in each of two rows: what lies under half of what a rate holds, and what over it
+struct Split { float a0, a1, b0, b1; };              // two all-passes in each of two rows: a half-band split
 struct State {
     float row[kGroups][kGroup];
     Split in[2], out[2];                 // count-ok: two halvings, there and back, the lane's rate first
     float sr, a, aTo, low1, low2, cut, cutTo, echo, echoTo, gate, width, widthTo, cross, aside, soft, even, apart, tone, toneTo, dull[2];   // count-ok: both sides
-    int16_t w, back, backTo;             // samples at the row's rate
+    int16_t w, back, backTo;
     uint8_t groups, next, groupsTo, set;
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "ICE's state");
@@ -55,7 +54,7 @@ DBOY_COLD Real real(const int16_t* v, int k) {
         case BEND: return {expo(v[BEND], 120.0f, 1200.0f), In::Hz};
         case KEEP_LOW: return {expo(v[KEEP_LOW], 50.0f, 800.0f), In::Hz};
         case TONE: return {expo(v[TONE], 500.0f, 20000.0f), In::Hz};
-        case SHORE: return {kShoreBeats[v[SHORE]], In::None};   // (in beats, for the page)
+        case SHORE: return {kShoreBeats[v[SHORE]], In::None};   // in beats, for the page
         default: return {};
     }
 }
@@ -71,7 +70,7 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     float d = kShoreBeats[v[SHORE]] * 60.0f / fmaxf(song.bpm, 20.0f) * rate;
     while (d > (float)(kRing - 2 * kMost)) d *= 0.5f;
     s.backTo = (int16_t)d;
-    s.toneTo = v[TONE] >= kDefs[TONE].hi ? 1.0f : corner(real(v, TONE).x, s.sr);   // (all the way up it takes nothing, and no time)
+    s.toneTo = v[TONE] >= kDefs[TONE].hi ? 1.0f : corner(real(v, TONE).x, s.sr);   // all the way up it takes nothing, and no time
     if (s.set) return;
     s.set = 1;
     s.a = s.aTo; s.cut = s.cutTo; s.echo = s.echoTo; s.width = s.widthTo; s.groups = s.next = s.groupsTo; s.back = s.backTo; s.gate = 1.0f; s.tone = s.toneTo;
@@ -83,10 +82,10 @@ inline float pass(float a, float v, float& z) {
     return o;
 }
 
-// Eight samples through an all-pass together: what it keeps is read and written once for all of them, and an all-pass needn't wait for the one before it
+// Eight samples through an all-pass together: its state is read and written once, and an all-pass needn't wait for the one before it
 constexpr int kAbreast = 8;
 struct Eight {
-    float v0, v1, v2, v3, v4, v5, v6, v7;   // (not an array, which the compiler would keep in memory)
+    float v0, v1, v2, v3, v4, v5, v6, v7;   // not an array, which the compiler would keep in memory
     inline void pass(float a, float& kept) {
         float z = kept;
         v0 = lane::pass(a, v0, z); v1 = lane::pass(a, v1, z); v2 = lane::pass(a, v2, z); v3 = lane::pass(a, v3, z);
@@ -94,7 +93,7 @@ struct Eight {
         kept = z;
     }
 };
-struct Four {   // ... and four, where the eight would be more code than they save
+struct Four {   // where eight would be more code than they save
     float v0, v1, v2, v3;
     inline void pass(float a, float& kept) {
         float z = kept;
@@ -102,7 +101,6 @@ struct Four {   // ... and four, where the eight would be more code than they sa
         kept = z;
     }
 };
-// So many all-passes of the row, from x to y (which may be the same)
 void cross(float* row, int all, float a, float da, const float* x, float* y, int n) {   // da: what `a` moves in a sample
     for (; n >= kAbreast; n -= kAbreast, x += kAbreast, y += kAbreast) {
         a += (float)kAbreast * da;
@@ -112,7 +110,7 @@ void cross(float* row, int all, float a, float da, const float* x, float* y, int
     }
 }
 
-// Every two samples of (l + r) / 2 become one of what is under the middle and one of what is over it ...
+// every two samples of (l + r) / 2 become one under the middle of the band and one over it
 constexpr float kSplit[] = {0.07986642623635751f, 0.5453536510711322f, 0.28382934487410993f, 0.8344118914807379f};
 void part(Split& s, const float* l, const float* r, float* under, float* over, int m) {
     for (; m >= 4; m -= 4, l += 8, r += 8, under += 4, over += 4) {   // count-ok: Four, and two for each
@@ -127,7 +125,7 @@ void part(Split& s, const float* l, const float* r, float* under, float* over, i
         out(0, a.v0, b.v0); out(1, a.v1, b.v1); out(2, a.v2, b.v2); out(3, a.v3, b.v3);
     }
 }
-// ... and are put together again: the sound as it was, but for its phase
+// part() undone, but for its phase
 void join(Split& s, const float* under, const float* over, float* x, int m) {
     for (; m >= 4; m -= 4, under += 4, over += 4, x += 8) {   // count-ok: as above
         const auto sum = [&](int i) { return under[i] + over[i]; };
@@ -143,7 +141,6 @@ void join(Split& s, const float* under, const float* over, float* x, int m) {
     }
 }
 
-// TONE, on what arrives
 DBOY_COLD float darken(State& s, float* l, float* r, int n, float to) {
     const float dt = (to - s.tone) / (float)n;
     float a = s.dull[0], b = s.dull[1], pk = 0.0f;
@@ -172,7 +169,6 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     part(s.in[0], l, r, half, over, 2 * m);
     part(s.in[1], half, half, x, top, m);
 
-    // the lows step aside; what comes back from the shore joins the rest
     s.cut += ease * (s.cutTo - s.cut);
     const float was = s.echo * s.gate;
     if (s.back != s.backTo) {
@@ -190,13 +186,13 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
             z2 = 2.0f * v2 - z2;
             low[i] = v2;
             back += by;
-            x[i] += back * ring[(uint32_t)(s.w + i - s.back) & kMask] - 1.41421356f * v1 - v2;   // (a high pass at the same corner: the two together are as strong as what came in)
+            x[i] += back * ring[(uint32_t)(s.w + i - s.back) & kMask] - 1.41421356f * v1 - v2;   // a high pass at the same corner: the two are as strong as what came in
         }
         s.low1 = z1;
         s.low2 = z2;
     }
 
-    // over the ice: the row, heard at its end and, for the two ears, a group before that
+    // the row, heard at its end and, for the ears' difference, a group before that
     const float bend = s.a;
     s.a += 0.4f * ease * (s.aTo - s.a);
     const float dbend = (s.a - bend) * inv;
@@ -207,9 +203,9 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     }
     const bool moving = s.next != s.groups, more = s.next > s.groups;
     const int last = more ? s.next : s.groups, first = more ? s.groups : s.next;
-    float mid[kMost], mid0[kMost], side0[kMost];   // (mid0, side0: of the shorter of two rows, while one fades into the other)
+    float mid[kMost], mid0[kMost], side0[kMost];   // mid0, side0: of the shorter of two rows, while one fades into the other
     float* const side = x;
-    for (int k = 0; k < last;) {   // in as few goes as what is heard on the way allows
+    for (int k = 0; k < last;) {
         int to = k < last - 1 ? last - 1 : last;
         if (moving && first > k) to = first - 1 > k ? first - 1 : first;
         float* const now = to == last ? mid : x;
@@ -227,10 +223,10 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
         if (to >= 1.0f) s.groups = s.next;
     }
 
-    // and up again. The two ears hear it a little apart, and together exactly what arrived
+    // together the ears hear exactly what arrived
     const float even0 = s.even, apart0 = s.apart;
     s.width += ease * (s.widthTo - s.width);
-    s.even = 1.03f * (1.0f - 0.29f * s.width * s.width) * (1.0f - 0.5f * s.echo * s.echo);   // (1 / sqrt(1 + width^2), near enough; and what the echoes add)
+    s.even = 1.03f * (1.0f - 0.29f * s.width * s.width) * (1.0f - 0.5f * s.echo * s.echo);   // near enough 1 / sqrt(1 + width^2), and what the echoes add
     s.apart = s.width * s.even;
     const float de = (s.even - even0) * inv, dw = (s.apart - apart0) * inv;
     float even = even0, apart = apart0;
@@ -248,7 +244,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     const float* v = full;
     for (int i = 0; i < m; ++i, v += kRate, ol += kRate, or_ += kRate) {
         soft += kSoft * (side[i] - soft);
-        const float by = (soft - d) * (1.0f / (float)kRate);   // (the ears' difference: a straight line from one of its samples to the next)
+        const float by = (soft - d) * (1.0f / (float)kRate);
 #pragma GCC unroll 4
         for (int k = 0; k < kRate; ++k) {
             d += by;
@@ -261,14 +257,14 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     s.soft = soft;
     if (s.tone < 1.0f || s.toneTo < 1.0f) return darken(s, ol - n, or_ - n, n, fabsf(s.toneTo - s.tone) < 1e-3f ? s.toneTo : s.tone + ease * (s.toneTo - s.tone)) + 0.0f * (x[0] + s.low2);
     s.dull[0] = ol[-1]; s.dull[1] = or_[-1];
-    return pk + fabsf(d) + 0.0f * (x[0] + s.low2);   // (fmaxf drops what is not a number: this shows it)
+    return pk + fabsf(d) + 0.0f * (x[0] + s.low2);   // lets NaN through
 }
 
-float cost(const int16_t* v) { return 0.6f + 0.00038f * (float)v[DISTANCE] + (v[TONE] < kDefs[TONE].hi ? 0.1f : 0.0f); }   // (counted: 0.58 to 0.98)
+float cost(const int16_t* v) { return 0.6f + 0.00038f * (float)v[DISTANCE] + (v[TONE] < kDefs[TONE].hi ? 0.1f : 0.0f); }   // counted
 
 const Preset kPresets[] = {
     // WET, MODEL, DISTANCE, BEND, ECHO, SHORE, WIDTH, KEEP LOW, TONE
-    {"FAR SHORE", {1000, 0, 450, 300, 250, 3, 400, 400, 1000}},   // count-ok: values, as the rows below
+    {"FAR SHORE", {1000, 0, 450, 300, 250, 3, 400, 400, 1000}},   // count-ok: values
     {"THIN ICE", {1000, 0, 200, 550, 0, 2, 200, 250, 1000}},
     {"SKIPPING STONE", {1000, 0, 500, 450, 750, 1, 700, 500, 1000}},
     {"FROZEN SEA", {900, 0, 1000, 100, 600, 5, 1000, 450, 1000}},
@@ -280,7 +276,7 @@ const Preset kPresets[] = {
 extern const EffectDesc kIce;
 constexpr EffectDesc kIce = {
     core::unit::LaneIce, "ICE", kDefs, kParams, kPages, 1, Mix::Power, sizeof(State), kRing * sizeof(float), 1.6f,
-    {{DISTANCE, 1000}, {BEND, 1000}, {ECHO, 1000}, {SHORE, kLastShore}, {TONE, 1000}},   // count-ok: how far a mover takes each
+    {{DISTANCE, 1000}, {BEND, 1000}, {ECHO, 1000}, {SHORE, kLastShore}, {TONE, 1000}},   // count-ok: mover reach
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
     false, nullptr, nullptr, nullptr, nullptr, real};
 static_assert(fitsCaps(kIce), "ICE fits its unit");
