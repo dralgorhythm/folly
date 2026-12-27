@@ -828,10 +828,10 @@ DBOY_COLD void Instrument::letGo() {
 DBOY_COLD void Instrument::restThru() {
     for (int ch = 0; ch < 16 && midiOut_; ++ch) {   // count-ok: MIDI's channels
         const uint8_t pedal[] = {(uint8_t)(0xB0 | ch), 64, 0}, bend[] = {(uint8_t)(0xE0 | ch), 0, 64};   // count-ok: MIDI's sustain pedal, a bend's middle
-        if (thruPedals_ >> ch & 1) sendOwn(pedal, 3);
-        if (thruBends_ >> ch & 1) sendOwn(bend, 3);
+        const uint16_t bit = (uint16_t)(1u << ch);
+        if (thruPedals_ & bit && sendOwn(pedal, 3)) thruPedals_ &= (uint16_t)~bit;   // (the socket is behind: the next STOP tries again)
+        if (thruBends_ & bit && sendOwn(bend, 3)) thruBends_ &= (uint16_t)~bit;
     }
-    thruPedals_ = thruBends_ = 0;
 }
 
 // A leader that Folly follows leads until STOP, or until it falls silent, whatever its knob says by then: a slip of CLOCK IN doesn't part it from the drummer

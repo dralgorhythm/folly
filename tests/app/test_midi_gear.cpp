@@ -1386,6 +1386,18 @@ static void attacked() {
         ok(outs == 4, "with OUT cabled into IN a key goes out once: " + std::to_string(outs) + " for 4");
     }
     a->sounds[1].out.plays = 0;
+    {   // the socket is full at STOP: the pedal THRU passed on is still owed, and the next STOP sends its end
+        static bool full;
+        full = false;
+        Rig r(*a);
+        r.tp->wires.set(Wire::Thru, 1);
+        r.inst->setMidi(&r.in, [](const uint8_t* b, int n) { if (full) return false; gFollower->bytes(b, n, gNow); return true; });
+        r.send(midi::Type::ControlChange, 4, 64, 127); r.blocks(4);
+        full = true; r.key(Key::Stop); r.blocks(4);
+        ok(r.f.pedal[4], "(a full socket: the pedal is still down there)");
+        full = false; r.key(Key::Stop); r.blocks(4);
+        ok(!r.f.pedal[4], "STOP again lets it up");
+    }
     {   // teaching: a fader of 14 bits, and what NRPN sends
         for (const bool fineFirst : {true, false}) {
             Rig r(*a);
