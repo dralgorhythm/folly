@@ -1292,6 +1292,7 @@ static void testFieldOrder() {
         fclose(in);
     }
     makeEveryField(a);
+    for (app::LoopFit& l : a.loops) l.wantIn = 0;   // younger than the file
     ok(!f.empty() && load(f, b), "every_field.nmpj loads");
     size_t at = 0;
     while (at < sizeof a && ((const uint8_t*)&a)[at] == ((const uint8_t*)&b)[at]) ++at;

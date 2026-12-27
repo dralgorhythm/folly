@@ -96,7 +96,7 @@ inline void makeTypical(Project& pj) {
         sm.count = 16;
         for (int k = 0; k < sm.count; ++k) sm.s[k] = {(uint32_t)(k * 20000), 0, 127, 0, 0};
     }
-    for (int m = 0; m < 2; ++m) pj.loops[m] = {(int16_t)(m * 2 + 1), 0, 100, 1, 2, 0, 90, 0, 300000, 1000, 200000};
+    for (int m = 0; m < 2; ++m) pj.loops[m] = {(int16_t)(m * 2 + 1), 0, 100, 1, 2, 0, 90, (int16_t)(m ? -38 : 64), 300000, 1000, 200000};
     sanitize(pj, registryParams);
 }
 

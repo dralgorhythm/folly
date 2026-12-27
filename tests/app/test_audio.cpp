@@ -3166,6 +3166,13 @@ static void testLoopAudio(SampleLib* lib) {
         ok(!applyLoopFit(h, *r.pj, 0), "points found for another LOOP IN are not this one's");
         f->wantIn = 64;
         ok(applyLoopFit(h, *r.pj, 0) && fabs(h.start - 10 / 127.0 * 44100) < 1.0 && fabs(h.loopTurn - 20000) < 1.0 && fabs(h.loopLen - 20000) < 1.0, "AUTO moves the lap's two ends, and START stays");
+        ln.smpParam(PG_SMP, 1) = 0; ln.smpParam(PG_SMP, 2) = 120; ln.smpParam(PG_SMP, 6) = 1;
+        f->wantS = 0; f->wantE = 120; f->start = 1000; f->end = 20000;
+        makeHit(ln.smp, nullptr, 0, 0, 120, *lib, 44100.0, h);
+        const double end = h.end;
+        ok(!applyLoopFit(h, *r.pj, 0), "forwards' points are not backwards' own");
+        f->wantIn = -64;
+        ok(applyLoopFit(h, *r.pj, 0) && end > 40000 && h.end == end && h.start == 1000 && fabs(h.loopLen - 19000) < 1.0, "and backwards it is END that stays");
     }
     {   // off is off: the same output as before there was a fade
         const std::vector<float> a = play(0, CURVE_LINEAR, false), b = play(0, CURVE_POWER, false);
