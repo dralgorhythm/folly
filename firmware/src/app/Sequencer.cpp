@@ -424,8 +424,9 @@ DBOY_COLD void Sequencer::strike(const LiveHit& h, uint64_t at, uint32_t token, 
     e.note.slice = -1;
     e.note.sampler = smp ? 1 : 0;
     e.note.pitch = (int8_t)clampi(pitch - under(li), smp ? -48 : 0, smp ? 48 : 127);
+    e.note.hand = 1;
     e.note.tick = core::tickOf(tp_.gstep >= 0 ? (uint32_t)tp_.gstep : 0u, 0);
-    tp_.hitAtMs[li] = lastMs_;
+    tp_.hitAtMs[li] = tp_.handAtMs[li] = lastMs_;
     probe(ProbeKind::Hit, e.note.tick, li, (uint8_t)core::Origin::Live, h.vel);
     push(e);
     handHeard(li, h.vel);
