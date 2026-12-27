@@ -238,7 +238,10 @@ class Panel {
     virtual void playShow() = 0;            // the demo plays by itself until a key is touched (Ui::startShow); asks first
     virtual void playHand(int slot) = 0;    // the hand's card on `slot`: it lands, or lifts when it is down (on the bar; SHIFT now)
     virtual void openSaveMode() = 0;        // SAVE PRESET (SHIFT + OK on BROWSE or a sound page)
-    virtual bool onCables() const = 0;      // INFO: CABLES is up, not LANES
+    virtual bool onCables() const = 0;      // INFO: CABLES is up
+    virtual bool onTaught() const = 0;      // ... or TAUGHT
+    virtual int taughtCount() const = 0;    // the controllers that have learned a knob
+    virtual void forgetTaught(int i) = 0;
     virtual int browseCat() const = 0;      // the BROWSE category (SAVE borrows it for a new preset)
     virtual void browseReselect(int id) = 0;   // after a save: BROWSE comes back on the preset just saved
     virtual void soundKept(int part) = 0;   // SAVE PRESET has just kept this lane's sound

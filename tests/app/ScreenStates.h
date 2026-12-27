@@ -798,6 +798,17 @@ inline const ScreenStateList& screenStates() {
              r.tp.heardNote = 1u << 16 | 7u << 8 | 40u; r.tp.notesHeard = 1;
              r.ui->tick();
          }},   // LANES: the bass plays another machine, and a key just came in for it
+        {"taught", [](Rig& r) {
+             r.pj->grounds[0].worlds[0].type = core::unit::Fireflies;
+             const auto knob = [&](int cc, int ch, char kind, int at, int unit, int index) { r.sv.controllers += std::to_string(cc) + " " + std::to_string(ch) + " " + kind + " " + std::to_string(at) + " " + std::to_string(unit) + " " + std::to_string(index) + "\n"; };   // (as the card has them: docs/MIDI.md)
+             knob(74, 1, 'V', 6, core::unit::Colour, engines::colour::FILTER); knob(71, 1, 'V', 6, core::unit::Prism, 2); knob(20, 1, 'V', 3, core::unit::Prism, 5); knob(16, 1, 'W', 0, 0, 1);
+             knob(11, 1, 'T', 0, 0, 0); knob(7, 1, 'M', 0, 0, 0); knob(17, 2, 'N', 1, 0, 0); knob(18, 2, 'V', 0, core::unit::Modal, 3);
+             r.ui->readControllers();
+             r.shiftKey(Key::Info); r.key(Key::Right); r.key(Key::Right);
+             for (const auto& c : {std::pair<int, int>{74, 88}, {71, 30}, {16, 64}, {7, 100}, {74, 96}}) r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)c.first, (uint8_t)c.second});
+             r.ui->midiKnobs(); r.ui->tick();
+         }},   // TAUGHT: the controller that just moved came to its row
+        {"taught_none", [](Rig& r) { r.shiftKey(Key::Info); r.key(Key::Right); r.key(Key::Right); r.ui->tick(); }},   // ... with nothing taught
         {"save-new", [](Rig& r) {
              r.key(Key::PartK);
              int row = 0;

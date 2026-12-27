@@ -16,6 +16,9 @@ void Ui::midiIn(const midi::Event& e) {
     if (e.type == midi::Type::ControlChange && !exportSess_.running()) {
         if (learnKnob_.kind) { learnFrom(e.data1, e.channel); return; }
         const int i = learned_.find(e.data1, e.channel);   // (before the map: a controller the player gave a knob has no other job)
+        movedCc_ = {e.data1, e.channel, clock_.nowMs()};
+        if (i >= 0) learned_.at(i).last = (int8_t)e.data2;
+        if (onTaught()) { if (i >= 0) projectMode_.setTaughtRow(i); dirty(); }   // (the page shows which it is)
         if (i >= 0) { (learned_.at(i).knob.kind == KnobRef::Morph ? morphWant_ : learned_.at(i).want) = (int8_t)e.data2; return; }
     }
     midi::Control c;
@@ -149,10 +152,15 @@ bool Ui::learnKey(Key k) {
     learnKnob_ = KnobRef{};
     if (k != Key::Clear || !asked) return false;
     if (i < 0) { say(Toast::ControllerNone, learnName_.c_str()); return true; }
+    forgetTaught(i);
+    return true;
+}
+
+void Ui::forgetTaught(int i) {
+    if (i < 0 || i >= learned_.count()) return;
     say(Toast::ControllerForgot, learned_.at(i).cc);
     learned_.forget(i);
     learnedDue_ = true;
-    return true;
 }
 
 void Ui::learnFrom(int cc, int channel) {

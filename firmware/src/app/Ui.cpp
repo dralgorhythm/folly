@@ -399,7 +399,7 @@ void Ui::frame(UiFrameState& f) const {
     f.banks = status_.waveBanks();
     const bool song = onSong() && songOn();   // the song page: the sheet being played shows it too
     const bool house = stepMode_.house();   // a window for every step of every lane
-    const bool wired = onWires() && !onCables();   // LANES: a window lights as HOME's swatch does
+    const bool wired = onLanes();   // LANES: a window lights as HOME's swatch does
     if (ps.mode != Mode::Play && !song && !house && !wired) return;
     const bool home = ps.mode == Mode::Play || song || house;   // STEPS and NOTES draw the selected lane, and the one it follows with every hit it has
     const HitRing* ring = status_.hitRing();

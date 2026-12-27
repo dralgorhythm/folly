@@ -107,6 +107,7 @@
     X(ControllerHas, "CC # TURNS @")                        \
     X(ControllerForgot, "CC # FORGOTTEN")                   \
     X(ControllerNone, "@ HAS NO CONTROLLER")                \
+    X(NothingTaught, "NO CONTROLLER TAUGHT")               \
     X(ControllersFull, "CONTROLLER LIST FULL")              \
     X(NotLearnable, "NO CONTROLLER FOR @")                  \
     X(ThrowLatched, "LANE # THROW STAYS")                 \

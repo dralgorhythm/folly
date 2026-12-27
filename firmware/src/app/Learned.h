@@ -119,6 +119,7 @@ inline int ccValue(const LearnedSpot& s, int cc) {
 struct Learned {
     uint8_t cc = 0, channel = 0;   // channel 0..15
     int8_t want = -1;
+    int8_t last = -1;   // the last value it sent since the instrument came on, for the page that lists them
     KnobRef knob;
 };
 
@@ -199,7 +200,7 @@ class LearnedList {
     }
     void forget(int i) {
         if (i < 0 || i >= n_) return;
-        e_[i] = e_[--n_];
+        for (--n_; i < n_; ++i) e_[i] = e_[i + 1];   // (the rest keep their order: TAUGHT lists them)
     }
 
     // The file: CC, channel 1..16, the knob's letter, where, unit, index. A line that is not one is left out.

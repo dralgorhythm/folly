@@ -211,6 +211,13 @@ class Ui : public Panel, public ViewSource, private SongHost {
     }
     bool onWires() const { return ps.mode == Mode::Info && harmonyMode_.wired(); }   // CABLES or LANES, behind nine dots
     bool onCables() const override { return onWires() && harmonyMode_.spot() == HarmonyMode::CABLES; }
+    bool onLanes() const { return onWires() && harmonyMode_.spot() == HarmonyMode::LANES; }
+    bool onTaught() const override { return onWires() && harmonyMode_.spot() == HarmonyMode::TAUGHT; }
+    int taughtCount() const override { return learned_.count(); }
+    void forgetTaught(int i) override;
+    int taughtRow() const { return projectMode_.taughtRow(); }
+    struct MovedCc { int cc = -1, channel = 0; uint32_t at = 0; };   // the last controller that moved, taught or not: cc -1 none yet
+    const MovedCc& movedCc() const { return movedCc_; }
     bool onChords() const { return ps.mode == Mode::Info && harmonyMode_.spot() == HarmonyMode::HARMONY; }   // HARMONY is on screen: the lane keys are chords, as with I held
     static constexpr uint32_t kLayMs = 180;   // a card on its way down to the table
     uint32_t laid(int slot) const { const uint32_t ms = clock_.nowMs() - laidAt_[slot]; return ms < kLayMs ? ms : kLayMs; }   // since the table's card there was put there; no more once it lies
@@ -621,6 +628,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     Temp::Edit tempTurn(const Bind* bd, int d, const TempEdit* to = nullptr, uint16_t group = 0);   // a turn of `bd` by `d`, `to` set to `d`, or neither: MORPH at `d`. `group`: MIX lanes whose knob turns along. TEMP held keeps what it moved
     // CC learn (app/Learned.h): HARMONY held, the knob turned last waits for a controller to move, until the next key
     LearnedList learned_;
+    MovedCc movedCc_;
     // The knock (app/Knock.h), nothing in a build without it
     struct KnockMode final : ModeController { void bindings(Bind out[8]) const override { (void)out; } } knockMode_;   // no knobs: the scene has the page   // count-ok: ModeController's eight knobs
     Knock knock_;
