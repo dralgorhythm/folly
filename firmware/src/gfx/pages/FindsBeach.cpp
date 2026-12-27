@@ -1,7 +1,7 @@
 #include "core/PictureId.h"
 #include "gfx/pages/FindsPlace.h"
 
-// The beach of FINDS: the sampler's, on another evening, seen from the dunes. Painted by tools/art/finds_beach.py
+// The beach of FINDS. Painted by tools/art/finds_beach.py.
 namespace gfx::page {
 namespace {
 
@@ -44,7 +44,7 @@ Seen seen(const Thing& a) {
             s.off.x = wanders(t * 1.5f, 300.0f, back);
             break;
         }
-        case BUOY: s.pose = l.poses[2 + nearest(2.0f * sinf(t * 1.4f))]; s.off.y = nearest(1.5f * sinf(t * 1.4f + 1.0f)); break;   // count-ok: five poses, upright the middle one
+        case BUOY: s.pose = l.poses[2 + nearest(2.0f * sinf(t * 1.4f))]; s.off.y = nearest(1.5f * sinf(t * 1.4f + 1.0f)); break;   // five poses, upright the middle one
         case KITE: s.off = {nearest(15.0f * sinf(t * 0.8f)), nearest(7.8f * sinf(t * 1.3f + 1.0f))}; break;
         case SANDCASTLE: s.pose = l.poses[1 + nearest(sinf(t * 3.0f))]; break;
         case FERN: s.pose = l.poses[sinf(t * 5.0f) > 0.2f]; break;
@@ -54,7 +54,7 @@ Seen seen(const Thing& a) {
     return s;
 }
 
-// The lighthouse's beam: out over the sea to one side, then the other
+// Out over the sea to one side, then the other.
 void beam(Canvas& cv, float t, float g) {
     constexpr int kLampX = 292, kLampY = 118, kPart = 5;   // the lamp: its column in art pixels, its row on the screen; art pixels a part of the beam
     const float q = sinf(t * 0.6f), full = fabsf(q), reach = 20.0f + 70.0f * full;
@@ -65,7 +65,7 @@ void beam(Canvas& cv, float t, float g) {
     }
 }
 
-// The kite's string, down to its stake, and the bows of its tail; `flat`: as a shape that is not there yet
+// The kite's string, down to its stake, and the bows of its tail; `flat`: as a shape that is not there yet.
 void kiteLine(Canvas& cv, Spot off, float t, uint32_t flat, int alpha) {
     constexpr int kKnots = 26, kStakeX = 162 * kPx, kStakeY = 131 * kPx, kFromX = 196 * kPx, kFromY = 63 * kPx, kBows = 5;
     const int x0 = kFromX + off.x, y0 = kFromY + off.y;
@@ -99,7 +99,7 @@ void jellies(const Thing& a, bool found) {
 void gone(const Thing& a) {
     if (a.i == JELLYFISH) { jellies(a, false); return; }
     if (a.i == KITE) kiteLine(a.cv, {0, 0}, 0.0f, a.picked ? kFindHalo : a.in.unfound, a.picked ? kPickedLineA : a.in.unfoundA);
-    missing(a, a.i == BUOY ? 1 << 2 : a.i == SANDCASTLE ? 1 << 1 : 1);   // count-ok: the pose its outline was made from
+    missing(a, a.i == BUOY ? 1 << 2 : a.i == SANDCASTLE ? 1 << 1 : 1);   // the pose its outline was made from
 }
 
 void around(const Thing& a) {
@@ -108,7 +108,7 @@ void around(const Thing& a) {
     if (a.i == LIGHTHOUSE) { beam(cv, a.t, a.g); glow(cv, 292.0f, 39.0f, 7.0f, 6.0f, 0xffe0a0, 0.6f * a.g); }
     shadow(a);
     if (a.i == TURTLE)
-        for (int k = 1; k <= 4; ++k) {   // count-ok: its last tracks
+        for (int k = 1; k <= 4; ++k) {
             const int x = s.pose.x * kPx + s.off.x + (s.flip ? s.pose.ink.w * kPx + k * 15 : -k * 15);
             if (x > (s.pose.x - 12) * kPx) cv.fill(x, (126 + (k & 1)) * kPx, 2 * kPx, kPx, kTrack, nearest(255.0f * a.g));
         }

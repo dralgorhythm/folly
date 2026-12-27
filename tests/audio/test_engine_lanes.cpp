@@ -1,6 +1,4 @@
-// The instrument's C3 host (firmware/src/audio/EngineLanes.h, X04 #138 phase 2): ten lanes bound through the engine registry, drawing voices
-// from the one shared pool, with COLOUR after each lane's sum. Drum (mono, many voices) and Metal (kOneObject) are the registered engines it
-// is tested with; they stand for every C3 row.
+// The instrument's side of C3 (audio/EngineLanes.h).
 #include <unistd.h>
 
 #include <algorithm>
@@ -40,7 +38,7 @@ struct Values {
     }
 };
 
-// A polyphonic engine of the test's own (the registered ones are all kOneObject today): a decaying sine per voice, parameter 0 its decay.
+// A polyphonic engine of the test's own: a decaying sine per voice, parameter 0 its decay.
 namespace fake {
 const core::ParamDef kParams[] = {{"DECAY", 0, 1000, 300, core::Display{}, 0, nullptr}};
 const engines::PageDef kPages[] = {{"POLY", engines::Group::Excite, {0, engines::kNoParam, engines::kNoParam, engines::kNoParam, engines::kNoParam, engines::kNoParam, engines::kNoParam, engines::kNoParam}}};
@@ -48,8 +46,8 @@ struct Patch { float k; };
 struct Voice { float ph, amp, k; };
 void init(void*, const engines::HitCtx&) {}
 void compile(const int16_t* v, const engines::HitCtx& c, void* p) { static_cast<Patch*>(p)->k = std::exp(-1.0f / (0.001f * (float)(v[0] + 10) * c.sampleRate)); }
-int gDetune = 0;   // the last start()'s NoteEvent::detune (DRIFT's pitch)
-float gGone = 0;   // not 0: every voice's level becomes this (a filter gone), and such a voice never says it has ended
+int gDetune = 0;   // the last start()'s NoteEvent::detune
+float gGone = 0;   // not 0: every voice's level becomes this, and such a voice never says it has ended
 void start(void* v, const void* p, const core::NoteEvent& e, const engines::HitCtx&) {
     gDetune = e.detune;
     Voice& x = *static_cast<Voice*>(v);
@@ -83,7 +81,7 @@ core::NoteEvent hit(int lane, uint8_t vel = 110) {
     return e;
 }
 
-// Renders n samples of `lane` in segments of 16; returns the peak.
+// Renders n samples in segments of 16; returns the peak.
 float run(audio::EngineLanes& h, int lane, int n, std::vector<float>* keep = nullptr) {
     float peak = 0;
     for (int i = 0; i < n; i += audio::EngineLanes::kSeg) {
@@ -104,7 +102,7 @@ int main() {
     Values poly(core::kNoUnit);
     poly.engine[0] = fake::kParams[0].def;
 
-    {   // ten lanes, each on a registered engine, each sounds; the voices go back to the pool when the tails end
+    {
         audio::VoicePool pool;
         pool.init(cap::kVoices);
         audio::EngineLanes h;
@@ -122,7 +120,7 @@ int main() {
         for (int l = 0; l < cap::kLanes; ++l) CHECK(!h.busy(l) && h.cost(l) == 0.0f);
     }
 
-    {   // a BODY patch waits for its turn, and the lane loses its engine meanwhile, in the same generation: nothing waits any more
+    {   // a BODY patch waits for its turn, and the lane loses its engine meanwhile, in the same generation
         const Values modal(core::unit::Modal);
         audio::VoicePool pool;
         pool.init(cap::kVoices);
@@ -134,7 +132,7 @@ int main() {
         CHECK(!h.engine(0));
     }
 
-    {   // a lane holds at most its VOICES: the oldest goes, in place, and the pool does not grow
+    {
         audio::VoicePool pool;
         pool.init(cap::kVoices);
         audio::EngineLanes h;
@@ -145,7 +143,7 @@ int main() {
         CHECK(pool.inUse() == h.sounding(0));
     }
 
-    {   // a kOneObject engine re-strikes its one object: one voice however often it is hit
+    {
         audio::VoicePool pool;
         pool.init(cap::kVoices);
         audio::EngineLanes h;
@@ -155,7 +153,7 @@ int main() {
         CHECK(h.sounding(3) == 1 && pool.inUse() == 1);
     }
 
-    {   // a full pool: another lane's oldest voice is taken (with a steal fade on its lane), never more voices than the pool has
+    {
         audio::VoicePool pool;
         pool.init(2);
         audio::EngineLanes h;
@@ -167,17 +165,16 @@ int main() {
         CHECK(h.start(2, hit(2)) != audio::EngineLanes::kNoVoice);
         CHECK(pool.inUse() == 2 && pool.steals() == 1);
         CHECK(h.sounding(0) == 0 && h.sounding(1) == 1 && h.sounding(2) == 1);
-        CHECK(h.busy(0));             // lane 0's fade still plays
-        CHECK(run(h, 0, 64) > 0.0f);  // ... and is heard, then gone
+        CHECK(h.busy(0));             // the steal fade
+        CHECK(run(h, 0, 64) > 0.0f);
     }
 
-    {   // W13 B: a full pool takes the quietest falling voice (C3 level() times the lane's gain), not the oldest; a drum's held hit falls on
-        // its own (kDecaysHeld), so it is ranked like a released one. The tail rung ends what is under -40 dB after the lane's gain.
+    {   // Quietest: level() times the lane's gain, not the oldest. A drum's held hit falls on its own (kDecaysHeld), so it ranks like a released one. endQuiet() ends what is under -40 dB after the lane's gain.
         audio::VoicePool pool;
         pool.init(2);
         audio::EngineLanes h;
         h.init(kSr, &pool, nullptr, nullptr);
-        h.faderOutside(true);   // as the instrument: the sound's LEVEL is the lane's gain
+        h.faderOutside(true);   // as the instrument: LEVEL is the lane's gain
         for (int l = 0; l < 3; ++l) h.bind(l, core::unit::Drum, drum.engine, drum.colour, 4, 1);
         h.start(0, hit(0, 127));
         h.start(1, hit(1, 20));   // younger, quieter
@@ -185,23 +182,23 @@ int main() {
         run(h, 1, 2048);
         CHECK(h.start(2, hit(2)) != audio::EngineLanes::kNoVoice);
         CHECK(h.sounding(0) == 1 && h.sounding(1) == 0 && pool.steals() == 1);
-        // the lane's gain counts: lane 0 at -50 dB is a tail, lane 2 at full is not
+        // lane 0 at -50 dB is a tail, lane 2 at full is not
         h.setGain(0, 0.003f);
         CHECK(pool.endQuiet(0.01f, 100.0f) > 0.0f);
         CHECK(h.sounding(0) == 0 && h.sounding(2) == 1 && pool.tailsEnded() == 1);
-        CHECK(h.busy(0) && run(h, 0, 64) > 0.0f);   // it fades on its lane
+        CHECK(h.busy(0) && run(h, 0, 64) > 0.0f);
         h.setGain(2, 1.0f, 0.003f);   // a fader past the lane counts the same
         CHECK(pool.endQuiet(0.01f, 100.0f) > 0.0f && h.sounding(2) == 0);
     }
 
-    {   // a chord wider than what is left keeps its top note, then its lowest; one that fits keeps every note
+    {
         const uint8_t up[4] = {48, 51, 55, 60}, down[3] = {67, 63, 60};
         CHECK(audio::chordKept(up, 4, 1) == 0x8 && audio::chordKept(up, 4, 2) == 0x9 && audio::chordKept(up, 4, 3) == 0xB);
         CHECK(audio::chordKept(down, 3, 1) == 0x1 && audio::chordKept(down, 3, 2) == 0x3);
         CHECK((audio::chordKept(up, 4, 4) & 0xF) == 0xF && (audio::chordKept(up, 1, 4) & 1));
     }
 
-    {   // a cap lowered under sounding voices: trimOne ends the surplus one a call, through the fade, and leaves a lane at its cap alone
+    {
         audio::VoicePool pool;
         pool.init(cap::kVoices);
         audio::EngineLanes h;
@@ -215,8 +212,7 @@ int main() {
         CHECK(pool.inUse() == 2 && h.busy(0));
     }
 
-    {   // lent tails: a chord lane's released notes ring on over its VOICES when the next chord lands, one chord's worth, while there is room;
-        // a held note, a lane of one voice, and a lane with no room give theirs up; trimOne takes the lent ones first
+    {   // lent tails: a chord's released notes ring on over the lane's VOICES when the next chord lands, one chord's worth. A held note, a lane of one voice and a lane with no room lend none; trimOne takes the lent ones first.
         struct Rig {
             audio::VoicePool pool;
             audio::EngineLanes h;
@@ -236,9 +232,9 @@ int main() {
         Rig room(poly, 3, 100.0f);
         room.chord(3, true);
         room.chord(3, true);
-        CHECK(room.h.sounding(0) == 6);   // both chords ring
+        CHECK(room.h.sounding(0) == 6);
         room.chord(3, true);
-        CHECK(room.h.sounding(0) == 6);   // and never a third
+        CHECK(room.h.sounding(0) == 6);
         CHECK(room.h.trimOne() && room.h.sounding(0) == 5);
         Rig held(poly, 3, 100.0f);
         held.chord(3, false);
@@ -258,7 +254,7 @@ int main() {
         CHECK(one.h.sounding(0) == 4);
     }
 
-    {   // a chord on the lane's spare: its notes share one copy, a later spare never reaches them, and the copy goes with its last voice
+    {   // the notes share one copy, a later spare never reaches them, and it goes with its last voice
         const auto two = [&](bool chord, bool move) {
             audio::VoicePool pool;
             pool.init(cap::kVoices);
@@ -279,7 +275,7 @@ int main() {
         CHECK(two(true, false) == two(false, false) && two(true, true) == two(true, false));
     }
 
-    {   // locks: a note with its own values gets its own patch and sounds different; the patch is freed with its voice
+    {
         audio::VoicePool pool;
         pool.init(cap::kVoices);
         audio::EngineLanes h;
@@ -296,18 +292,16 @@ int main() {
         double diff = 0;
         for (size_t i = 0; i < plain.size() && i < locked.size(); ++i) diff += std::fabs((double)plain[i] - locked[i]);
         CHECK(diff > 1e-3);
-        // every voice of the pool may hold a locked patch at once
         h.stopAll(0);
         for (int l = 0; l < 2; ++l) h.bind(l, &fake::kDesc, poly.engine, poly.colour, cap::kLaneVoices, 1);
         for (int k = 0; k < cap::kVoices; ++k) CHECK(h.start(k / cap::kLaneVoices, hit(0), lk.engine) != audio::EngineLanes::kNoVoice);
         CHECK(pool.inUse() == cap::kVoices);
         for (int l = 0; l < 2; ++l) run(h, l, (int)kSr * 8);
         CHECK(pool.inUse() == 0);
-        CHECK(h.start(0, hit(0), lk.engine) != audio::EngineLanes::kNoVoice);   // (the patches came back with the voices)
+        CHECK(h.start(0, hit(0), lk.engine) != audio::EngineLanes::kNoVoice);   // the patches came back with the voices
     }
 
-    {   // a kit gives every lane another engine, or none, in one block: no ringing lane steps, dark or not,
-        // though the kit's fader is on at once, and each is silent soon after
+    {   // in one block, with the kit's fader on at once: no ringing lane may step
         audio::VoicePool pool;
         pool.init(cap::kVoices);
         audio::EngineLanes h;
@@ -319,7 +313,7 @@ int main() {
         for (int l = 0; l < cap::kLanes; ++l) h.start(l, hit(l));
         std::vector<float> out[cap::kLanes];
         for (int l = 0; l < cap::kLanes; ++l) h.setGain(l, 1.0f, 0.25f);
-        for (int l = 0; l < cap::kLanes; ++l) run(h, l, 560, &out[l]);   // (near a crest: a cut there is a step as high as the note)
+        for (int l = 0; l < cap::kLanes; ++l) run(h, l, 560, &out[l]);   // near a crest: a cut there is a step as high as the note
         for (int l = 0; l < cap::kLanes; ++l) h.leave(l, out[l].back() * 0.25f, out[l].back() * 0.25f);
         for (int l = 0; l < cap::kLanes; ++l) h.bind(l, l % 3 ? core::unit::Fm : core::kNoUnit, next.engine, next.colour, 1, 2);
         CHECK(pool.inUse() == 0);
@@ -328,16 +322,16 @@ int main() {
             const float fader = l % 2 ? 1.0f : 0.1f;
             h.setGain(l, 1.0f, fader);
             run(h, l, 256, &out[l]);
-            for (size_t i = 0; i < out[l].size(); ++i) out[l][i] *= i < at ? 0.25f : fader;   // (as heard)
+            for (size_t i = 0; i < out[l].size(); ++i) out[l][i] *= i < at ? 0.25f : fader;   // as heard
             float own = 0.0f, after = 0.0f;
             for (size_t i = 1; i < out[l].size(); ++i) { float& worst = i < at ? own : after; worst = std::max(worst, std::fabs(out[l][i] - out[l][i - 1])); }
-            CHECK(std::fabs(out[l][at - 1]) > 5.0f * own);   // it was cut high
+            CHECK(std::fabs(out[l][at - 1]) > 5.0f * own);
             CHECK(after <= own);
             CHECK(!h.busy(l) && out[l].back() == 0.0f);
         }
     }
 
-    {   // a release reaches its own note only; an engine change lets go of everything; an unknown id plays silent
+    {
         audio::VoicePool pool;
         pool.init(cap::kVoices);
         audio::EngineLanes h;
@@ -353,7 +347,7 @@ int main() {
         CHECK(run(h, 0, 256) < 1e-6f);
     }
 
-    {   // COLOUR's sends are the lane's (design L7): REVERB and DELAY come from its values
+    {
         audio::VoicePool pool;
         pool.init(cap::kVoices);
         audio::EngineLanes h;
@@ -370,8 +364,7 @@ int main() {
         CHECK(h.sendReverb(0) == 0.0f);
     }
 
-    {   // DRIFT (design L22, #197): at 0 every hit is identical whatever the seed and tick; at full, hits differ within the bounds, and a
-        // seed replays them exactly
+    {   // DRIFT: 0 is the same hit whatever the seed and tick; a seed replays its hits
         auto one = [&](int16_t drift, uint32_t seed, core::Tick tick, std::vector<float>& out, int* detune, core::Origin o = core::Origin::Step) {
             audio::VoicePool pool;
             pool.init(cap::kVoices);
@@ -381,7 +374,7 @@ int main() {
             v.colour[colour::DRIFT] = drift;
             h.bind(2, &fake::kDesc, v.engine, v.colour, 4, 1);
             h.setSeed(seed);
-            run(h, 2, 48);   // the lane's clock moves (a live hit draws from it)
+            run(h, 2, 48);   // a live hit draws from the lane's clock
             core::NoteEvent e = hit(2);
             e.tick = tick;
             e.origin = o;
@@ -398,7 +391,7 @@ int main() {
         bool same = true;
         for (uint32_t seed : {1u, 7u, 0xdeadbeefu})
             for (core::Tick t : {0u, 24u, 96u, 12345u}) { one(0, seed, t, y, &det); same = same && y == ref && det == 0; }
-        CHECK(same);   // bit for bit (std::vector ==)
+        CHECK(same);
 
         const float lo = std::pow(10.0f, -colour::kDriftDb / 20.0f) - 1e-4f, hi = std::pow(10.0f, colour::kDriftDb / 20.0f) + 1e-4f;
         float gMin = 10, gMax = 0;
@@ -406,7 +399,7 @@ int main() {
         bool inBounds = true, replays = true;
         for (core::Tick t = 0; t < 32 * 24; t += 24) {
             one(1000, 7, t, y, &det);
-            const float g = y[300] / ref[300];   // past the ramp: the fake voice is a pure sine, so the sum is scaled by the hit's gain alone
+            const float g = y[300] / ref[300];   // past the ramp the fake voice is a pure sine: the sum is scaled by the hit's gain alone
             inBounds = inBounds && g >= lo && g <= hi && det >= -colour::kDriftCents && det <= colour::kDriftCents;
             gMin = std::fmin(gMin, g); gMax = std::fmax(gMax, g);
             dMin = std::min(dMin, det); dMax = std::max(dMax, det);
@@ -417,19 +410,18 @@ int main() {
         }
         CHECK(inBounds);
         CHECK(replays);
-        CHECK(20.0f * std::log10(gMax / gMin) > 1.0f);   // 32 hits use the range, not one value
+        CHECK(20.0f * std::log10(gMax / gMin) > 1.0f);
         CHECK(dMax - dMin >= 10);
         std::vector<float> a, b;
         one(1000, 7, 0, a, &det);
         one(1000, 8, 0, b, &det);
-        CHECK(a != b);   // another seed, other dice
+        CHECK(a != b);
         one(1000, 7, 999, a, &det, core::Origin::Live);   // a live hit: the lane's clock is its tick, not the event's
         one(1000, 7, 0, b, &det, core::Origin::Live);
         CHECK(a == b);
     }
 
-    {   // O23: a value turned under a sounding note is faded to, never stepped: FILTER off, on and through its centre, PAN, DRIVE and BITS. The
-        // voice is a pure sine, so any step stands out in the second difference (the sine's own is 0.06^2 of its level).
+    {   // never stepped: the voice is a pure sine, so a step stands out in the second difference (the sine's own is 0.06^2 of its level).
         const auto turn = [&](int param, int from, int to, bool strike) {
             audio::VoicePool pool;
             pool.init(cap::kVoices);
@@ -462,7 +454,6 @@ int main() {
             if (w > still + 0.03f) std::printf("  param %d, %d to %d: a step of %.3f (still %.3f)\n", t.param, t.from, t.to, (double)w, (double)still);
             CHECK(w <= still + 0.03f);
         }
-        // a hit takes its step's values from its first sample (a lock), and a turn has landed after kMove samples
         const std::vector<float> lock = turn(colour::PAN, 0, 1000, true), turned = turn(colour::PAN, 0, 1000, false);
         CHECK(std::fabs(lock[1610]) == 0.0f && std::fabs(turned[1610]) > 0.0f);
         bool gone = true;
@@ -470,7 +461,7 @@ int main() {
         CHECK(gone);
     }
 
-    {   // colour::drift: each offset within its bound, centred, and the bound reached
+    {
         colour::Patch p{};
         p.drift = 1.0f;
         double sumDb = 0, sumC = 0, maxDb = 0, maxO = 0;
@@ -493,7 +484,7 @@ int main() {
         CHECK(none.gain == 1.0f && none.cents == 0 && none.oct == 0.0f);
     }
 
-    {   // lay(): the patch after some values moved equals compile() of the new values, bit for bit, whatever moved (a step's COLOUR locks)
+    {
         uint32_t q = 99;
         auto rnd = [&]() { q = q * 1664525u + 1013904223u; return q >> 8; };
         bool same = true;
@@ -520,7 +511,7 @@ int main() {
         CHECK(same);
     }
 
-    {   // DRIFT's tone moves the cutoff only while FILTER runs
+    {
         int16_t v[cap::kColourParams] = {};
         for (int i = 0; i < colour::kParams; ++i) v[i] = colour::kParamDefs[i].def;
         auto render = [&](int16_t filter, float oct) {
@@ -541,8 +532,7 @@ int main() {
         CHECK(render(0, 0.2f) == render(0, 0.0f));
     }
 
-    {   // a hit's detune (DRIFT's pitch, design L22; N00b #357) reaches every engine row: +100 cents plays as the note a semitone up, bit for bit
-        // (an unpitched hit too), and detune 0 is the note itself
+    {   // detune (DRIFT's pitch): +100 cents must be the note a semitone up, bit for bit
         for (core::UnitId id : {core::unit::Drum, core::unit::Metal, core::unit::Fm, core::unit::Modal, core::unit::String}) {
             const engines::EngineDesc* d = engines::find(id);
             CHECK(d != nullptr);
@@ -566,10 +556,10 @@ int main() {
             CHECK(one(60, 100) == up);
             CHECK(at != up);
             CHECK(one(60, 0) == at);
-            if (id == core::unit::Drum) CHECK(one(-1, 100) != one(-1, 0));   // DRUM: an unpitched hit moves too
+            if (id == core::unit::Drum) CHECK(one(-1, 100) != one(-1, 0));   // an unpitched hit moves too
         }
     }
-    {   // movers on FILTER, LEVEL and PAN (W100): they reach the sound, step nowhere, and leave it as it was, sample for sample
+    {   // movers must step nowhere, and leave the sound as it was, sample for sample
         struct Move { float filter, level, pan; };
         struct Two { std::vector<float> l, r; };
         const auto swing = [&](int filter, int pan, const auto& moveAt, int turnPanAt = -1) {
@@ -623,7 +613,7 @@ int main() {
                         if (a > b + 0.03f) std::printf("  filter %d pan %d target %d square %d: a step of %.3f (still %.3f)\n", filter, pan, target, square, (double)a, (double)b);
                         CHECK(a <= b + 0.03f);
                         CHECK(y.l != still.l || y.r != still.r);
-                        bool same = true;   // home again: from block 260 the lane is the one no mover touched (a filter's ringing long gone)
+                        bool same = true;   // from block 260 a filter's ringing is long gone
                         for (size_t i = 260 * 32; i < y.l.size(); ++i) same = same && std::fabs(y.l[i] - still.l[i]) < 1e-5f && std::fabs(y.r[i] - still.r[i]) < 1e-5f;
                         CHECK(same);
                     }
@@ -633,21 +623,18 @@ int main() {
         const Two quiet = swing(0, 0, [](int b) { return Move{0, b < 60 ? 0.0f : -1.0f, 0}; });
         const Two loud = swing(0, 0, [](int b) { return Move{0, b < 60 ? 0.0f : 1.0f, 0}; });
         const Two left = swing(0, 0, [](int b) { return Move{0, 0, b < 60 ? 0.0f : -1.0f}; });
-        const Two back = swing(0, 1000, [](int b) { return Move{0, 0, b < 60 ? 0.0f : -1.0f}; });   // from hard right, back to the centre: both sides whole
+        const Two back = swing(0, 1000, [](int b) { return Move{0, 0, b < 60 ? 0.0f : -1.0f}; });   // from hard right to the centre
         const float at = peak(still.l, 100, 120);
         CHECK(peak(shut.l, 100, 120) < 0.95f * at);
         CHECK(peak(quiet.l, 100, 120) == 0.0f);
         CHECK(std::fabs(peak(loud.l, 100, 120) - 2.0f * at) < 0.01f * at);
         CHECK(peak(left.r, 100, 120) == 0.0f && std::fabs(peak(left.l, 100, 120) - at) < 0.01f * at);
         CHECK(std::fabs(peak(back.l, 100, 120) - at) < 0.01f * at && std::fabs(peak(back.r, 100, 120) - at) < 0.01f * at);
-        // the knob turned while a mover holds PAN: the sound follows both
         const Two turned = swing(0, 0, [](int b) { return Move{0, 0, b < 60 || b >= 160 ? 0.0f : 0.2f}; }, 100);
         CHECK(std::fabs(peak(turned.l, 120, 140) - 0.4f * peak(still.l, 120, 140)) < 0.01f * at);
         CHECK(std::fabs(peak(turned.l, 200, 220) - 0.6f * peak(still.l, 200, 220)) < 0.01f * at);
     }
-    {   // A voice whose sound is no number, or far over full scale, whatever made it so: the lane ends its voices in that block, nothing of it is heard
-        // (not by COLOUR either, whose filters would keep it), and the next note sounds as a first one does. An engine that keeps what rings from note
-        // to note (MODAL) stayed silent for good.
+    {   // No number, or far over full scale: the lane must end its voices in that block (COLOUR's filters would keep it), and the next note sound as a first one does, even on an engine that keeps what rings from note to note (MODAL).
         Values dark(fake::kDesc.id);
         dark.engine[0] = fake::kParams[0].def;
         for (int i = 0; i < colour::kParams; ++i) dark.colour[i] = colour::kParamDefs[i].def;
@@ -679,11 +666,7 @@ int main() {
             CHECK(same);
         }
     }
-    {   // No engine stops on a value its knob cannot hold, and none answers with a sample that is no number. An engine's compile() trusts its values; the
-        // song's reader and each knob keep them in range, and what is left is a write the audio interrupt got into (a knob's range read, a kit landing, the
-        // value written to another engine). So a value that reads a table or bounds a loop is clamped where the engine reads it (the add-a-kernel skill),
-        // and this walks the registry to see that it is: every engine there is, by itself, a new one too, with any int16 in every parameter, by each way a
-        // sound is compiled (the lane's own patch, a note's locks, a patch made a step ahead). MODAL never came back from the first three (#2165).
+    {   // Any int16 in every parameter, by each way a sound is compiled (the lane's own patch, a note's locks, a patch made a step ahead). compile() trusts its values, but a write the audio interrupt got into can leave one out of range: a value that reads a table or bounds a loop must be clamped where the engine reads it. MODAL never came back from the first three of kNeverCameBack.
         alarm(240);
         static const int16_t kNeverCameBack[][16] = {
             {850, -52, 4, 144, 2, 500, 500, 110, 0, 36, 3050, 1000, 0, 193, 677, 168},
@@ -700,7 +683,7 @@ int main() {
             if (how == 2) h.compileSpare(0, v);
             h.start(0, hit(0, 100), how == 1 ? v : nullptr, how == 2);   // a step's velocity as it is written, and the next note's is another
             run(h, 0, 4096, &out);
-            h.bind(0, d->id, plain.engine, plain.colour, 1, 1);   // and the sound a player would put back, that note still ringing: the lane comes back
+            h.bind(0, d->id, plain.engine, plain.colour, 1, 1);   // the sound a player would put back, with that note still ringing
             for (int i = 0; i < 2 * cap::kLanes; ++i) h.settleChanges();
             h.start(0, hit(0), nullptr, false);
             run(h, 0, 4096, &out);
@@ -712,8 +695,8 @@ int main() {
             for (int i = 0; i < d->nParams; ++i) outside += wild.engine[i] < d->params[i].lo || wild.engine[i] > d->params[i].hi;
             for (int how = 0; how < 3; ++how) {
                 std::vector<float> a;
-                bool numbers = sounds(d, wild.engine, how, a) == 0 && !a.empty();   // (the lane would end such a voice and be silent: the engine is what is tried here)
-                for (const float x : a) numbers = numbers && std::fabs(x) < audio::EngineLanes::kGone;   // (60 dB over full scale: a filter gone, not a level turned up; no number fails it too)
+                bool numbers = sounds(d, wild.engine, how, a) == 0 && !a.empty();   // the lane would end such a voice and be silent: the engine is what is tried here
+                for (const float x : a) numbers = numbers && std::fabs(x) < audio::EngineLanes::kGone;   // 60 dB over full scale: a filter gone, not a level turned up; no number fails it too
                 if (!numbers) {
                     std::printf("   %s, %s, way %d: a sample that is no number:", d->name, what, how);
                     for (int i = 0; i < d->nParams; ++i) if (wild.engine[i] < d->params[i].lo || wild.engine[i] > d->params[i].hi) std::printf(" %s=%d", d->params[i].name, wild.engine[i]);
@@ -737,7 +720,7 @@ int main() {
                 for (int i = 0; i < d->nParams; ++i) wild.engine[i] = i16(all == 0 ? d->params[i].hi + 1 : all == 1 ? d->params[i].lo - 1 : all == 2 ? 32767 : -32768);
                 tried(d, wild, "every value outside");
             }
-            for (int i = 0; i < d->nParams; ++i) {   // one value outside, near and far, the rest as a new sound has them, and as each preset has them
+            for (int i = 0; i < d->nParams; ++i) {   // one value outside, near and far, the rest as a new sound and as each preset has them
                 const core::ParamDef& pd = d->params[i];
                 for (int base = -1; base < d->presets.count; ++base)
                     for (const int at : {-32768, pd.lo - 100, pd.lo - 1, pd.hi + 1, pd.hi + 100, 2 * pd.hi + 50, 32767}) {
@@ -747,7 +730,7 @@ int main() {
                         wild.engine[i] = (int16_t)at;
                         tried(d, wild, base < 0 ? "one value outside" : d->presets.name(base));
                     }
-                for (int o = 0; o < engines::count(); ++o) {   // what the one door gives: a value another engine's knob at that place could hold
+                for (int o = 0; o < engines::count(); ++o) {   // a value another engine's knob at that place could hold
                     const engines::EngineDesc* const from = engines::at(o);
                     if (from == d || i >= from->nParams) continue;
                     for (const int at : {(int)from->params[i].lo, (int)from->params[i].hi, (from->params[i].lo + from->params[i].hi) / 2}) {

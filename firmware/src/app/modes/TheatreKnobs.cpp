@@ -9,7 +9,7 @@
 namespace app {
 
 namespace {
-enum Gold : int { Filter, Width, Low, High, Comp, Length, Into, Main };   // the knobs' places while the knob key is held
+enum Gold : int { Filter, Width, Low, High, Comp, Length, Into, Main };   // the knobs' places
 }  // namespace
 
 bool TheatreKnobs::settle(uint32_t now, bool shift) {
@@ -27,14 +27,14 @@ void TheatreKnobs::turned(int i, uint32_t now) {
     turning_ |= (uint8_t)(1u << i);
     at_[i] = now;
     if (!gold(i) && i == kPump) whyNoPump();
-    if (gold(i) && i == Length) whyNoDepth();   // (no lane with PUMP: FxMode says that)
+    if (gold(i) && i == Length) whyNoDepth();   // no lane with PUMP: FxMode says that
     if (gold(i) && i == Into) {
         const auto& on = p_.project().fx.slots;
         if ((on[0] != FX_DELAY && on[1] != FX_DELAY) || (on[0] != FX_REVERB && on[1] != FX_REVERB)) p_.say(Toast::IntoNeedsBoth);
     }
 }
 
-void TheatreKnobs::whyNoPump() const {   // the lane's PUMP turned, and nothing would be heard
+void TheatreKnobs::whyNoPump() const {
     const int s = p_.curSound();
     if (s == p_.project().fx.comp[kFxDuckSource]) p_.say(Toast::LaneIsPump, s + 1);
     else whyNoDepth();
@@ -44,7 +44,7 @@ void TheatreKnobs::whyNoDepth() const {
     if (!p_.project().fx.comp[kFxDuckDepth] && !fx_.stepsBring(fx_.lockKey(FxMode::pack(FX_COMP, kFxDuckDepth)))) p_.say(Toast::PumpDepthOff);
 }
 
-void TheatreKnobs::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature
+void TheatreKnobs::bindings(Bind b[8]) const {
     const int s = p_.curSound();
     const auto lane = [&](int i, BD bd) { if (!gold(i)) setBind(b, i, bd, s); };
     lane(0, BD::SendB); lane(1, BD::LanePan); lane(Low, BD::LaneLow); lane(High, BD::LaneHigh); lane(Comp, BD::LaneComp); lane(kPump, BD::LanePump); lane(6, BD::SendA); lane(7, BD::PartLevel);
@@ -60,12 +60,12 @@ void TheatreKnobs::bindings(Bind b[8]) const {   // count-ok: ModeController::bi
 }
 
 bool TheatreKnobs::describe(const Bind& b, int i, Cell& c) const {
-    if (b.id == FxMode::FxParam && i == Filter) return fx_.describeBand(b, c);   // (HOME's ALL FILTER, by the same name)
+    if (b.id == FxMode::FxParam && i == Filter) return fx_.describeBand(b, c);   // as on HOME
     if (!fx_.describe(b, c)) return false;
     if (b.id == FxMode::FxParam && i == Length) { c.label.clear(); c.label.add("PUMP LENGTH"); }
     return true;
 }
 
-bool TheatreKnobs::key(Key) { return false; }   // (nothing is marked here)
+bool TheatreKnobs::key(Key) { return false; }
 
 }  // namespace app

@@ -17,10 +17,10 @@ double loopIn(const int16_t* lp, double frames, uint32_t rate) {
 }
 
 void loopRegion(const int16_t* sm, const int16_t* lp, uint32_t length, uint32_t rate, LoopRegion& r) {
-    // START and END as fractions of the sample, at least 4 ms (and two frames): a START at or past END moves START back, so the region is never empty or reversed
+    // Fractions of the sample. A START at or past END moves back, so the region is never empty.
     const double len = length, last = len - 1, minLen = leastLap(rate);
     double s0 = sm[1] / 127.0 * len, s1 = sm[2] / 127.0 * len;
-    if (lp && lp[LP_AUTO] == AUTO_OFF) {   // S FINE and E FINE: 63 steps inside one of START's and END's
+    if (lp && lp[LP_AUTO] == AUTO_OFF) {   // 63 steps inside one of START's and END's
         const double fine = len / (127.0 * 63.0);
         s0 += lp[LP_SFINE] * fine;
         s1 += lp[LP_EFINE] * fine;
@@ -36,7 +36,7 @@ void loopRegion(const int16_t* sm, const int16_t* lp, uint32_t length, uint32_t 
     r.fade = lp ? loopFadeFrames(lp, (s1 - s0) * (1.0 - r.in), rate) : 0.0;
 }
 
-// Rising zero crossings around `c`, evenly over the whole reach however many there are
+// Evenly over the whole reach however many there are.
 static constexpr int kCrossings = 96;
 static int crossingsNear(const int16_t* d, uint32_t n, uint32_t c, uint32_t reach, uint32_t* out) {
     const uint32_t lo = c > reach ? c - reach : 1, hi = c + reach < n ? c + reach : n - 1;
@@ -71,7 +71,7 @@ static bool zeroMatch(const int16_t* d, uint32_t n, uint32_t s0, uint32_t e0, ui
                 diff += (uint64_t)(v < 0 ? -v : v);
                 ++count;
             }
-            if (count < kPoints / 2) continue;   // too near the sample's ends to tell (a short window must not win by being short)
+            if (count < kPoints / 2) continue;   // a short window must not win by being short
             const double mean = (double)diff / count;
             if ((double)diff >= best * kPoints) continue;
             if (mean < best) { best = mean; outS = s; outE = e; any = true; }
@@ -83,11 +83,11 @@ static float energyOver(const int16_t* d, uint32_t n, uint32_t from, uint32_t le
     double sum = 0;
     const uint32_t to = from + len < n ? from + len : n, stride = len / 128 > 1 ? len / 128 : 1;
     uint32_t count = 0;
-    for (uint32_t i = from; i < to; i += stride + ((i * 2654435761u) >> 29)) { sum += (double)d[i] * d[i]; ++count; }   // (uneven steps: an even one can land on a note's period)
+    for (uint32_t i = from; i < to; i += stride + ((i * 2654435761u) >> 29)) { sum += (double)d[i] * d[i]; ++count; }   // an even step can land on a note's period
     return (float)(count ? sum / count : 0.0);
 }
 
-// How alike the wave is over [point - before, point + after) at two points, -1..1
+// -1..1, over [point - before, point + after).
 static float alikeAt(const int16_t* d, uint32_t n, uint32_t s, uint32_t e, uint32_t before, uint32_t after) {
     double ab = 0, aa = 0, bb = 0;
     const int32_t step = (int32_t)((before + after) / 512) + 1;
@@ -116,7 +116,7 @@ static bool powerMatch(const int16_t* d, uint32_t n, uint32_t rate, uint32_t s0,
         es[i] = s >= w ? energyOver(d, n, s - w, w) : energyOver(d, n, s, w);   // what fades in comes from before the start, when there is any
         ee[i] = e >= w ? energyOver(d, n, e - w, w) : -1.0f;
     }
-    const float tiny = 4.0f;   // of a 16-bit square: anything quieter is silence
+    const float tiny = 4.0f;   // of a 16-bit square: silence
     float best = 1e30f;
     int bs = -1, be = -1;
     for (int a = 0; a + 1 < kPoints; ++a) {
@@ -135,7 +135,7 @@ static bool powerMatch(const int16_t* d, uint32_t n, uint32_t rate, uint32_t s0,
     if (bs < 0) return false;
     const uint32_t s = sFrom + (uint32_t)bs * hop;
     uint32_t e = eFrom + (uint32_t)be * hop;
-    // In step with where the loop turns back to, by at most about a low note's period: the slide must not walk off the place the energy search chose.
+    // In step with where the loop turns back to, by at most about a low note's period, or it would leave the place the energy search chose.
     const uint32_t slide = rate / 60, turn = s > (uint32_t)fade ? s : (uint32_t)fade;
     float top = -2.0f;
     uint32_t bestE = e;

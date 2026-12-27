@@ -1,5 +1,4 @@
-// The card table's landing code (app/Cards.h): what a card does when it lands, ramps, lifts and comes back. Out of line, so a change to how a
-// card works compiles this file and not every file that holds a Transport.
+// What a card does when it lands, ramps, lifts and comes back (app/Cards.h).
 #include "core/capacity/Hand.h"
 #include "app/Cards.h"
 
@@ -140,7 +139,7 @@ DBOY_COLD void CardTable::unbase(Project& pj) {
 
 DBOY_COLD void CardTable::leaveLane(int l) {
     constexpr uint32_t kOfLane = 1u << (int)CardDo::Offset | 1u << (int)CardDo::Mute | 1u << (int)CardDo::Rate | 1u << (int)CardDo::Mask | 1u << (int)CardDo::Repeat |
-                                 1u << (int)CardDo::Pitch | 1u << (int)CardDo::Length | 1u << (int)CardDo::Replay;   // (a phrase goes back only on a lane that plays one)
+                                 1u << (int)CardDo::Pitch | 1u << (int)CardDo::Length | 1u << (int)CardDo::Replay;   // a phrase goes back only on a lane that plays one
     for (CardOnTable& t : t_) {
         int n = 0;
         for (int i = 0; i < t.n; ++i) if (!(kOfLane >> (int)t.moves[i].what & 1) || t.moves[i].at != l) t.moves[n++] = t.moves[i];
@@ -188,12 +187,12 @@ bool CardTable::plays(const Project& pj, const CardCtx& c, int l) {
     return pj.sounds[l].engine != core::kNoUnit && !muted;
 }
 
-// (A lane on its way in or out of a World is taken for what was asked: the card stays for bars, the way there takes one at most.)
+// A lane on its way in or out of a World counts as there: the way takes a bar at most.
 bool CardTable::fits(CardDo w, const LaneHead& h) {
     if (w == CardDo::NextPhrase) return heardFrom(h) == SRC_PHRASE;
     if (fitsAnyLane(w)) return true;
     if (!h.len) return false;
-    if (w == CardDo::Replay) return heardFrom(h) != SRC_FOLLOW;   // (its hits are its target's)
+    if (w == CardDo::Replay) return heardFrom(h) != SRC_FOLLOW;   // its hits are its target's
     if (heardFrom(h) == SRC_STEPS || heardFrom(h) == SRC_EUCLID) return true;
     if (heardFrom(h) == SRC_WORLD) return h.combine == COMB_BOTH;
     return heardFrom(h) == SRC_PHRASE && w != CardDo::Rate;
@@ -205,7 +204,7 @@ bool CardTable::room(Project& pj, Ground& g, const CardMove& m, int by, const Ov
     return by > 0 ? v < p.hi : by < 0 && v > p.lo;
 }
 
-// The lanes a role may fall on: they play, and every move the card makes on that role fits them (most moves fit any lane, so the card is read once).
+// Most moves fit any lane, so the card is read once.
 DBOY_COLD uint32_t CardTable::mayTake(const Project& pj, const Ground& g, CardTarget tg, const CardCtx& c, const CardDef& d) {
     static_assert(kCardDos <= 32, "a bit per kind of move");
     uint32_t picky = 0;
@@ -228,14 +227,14 @@ DBOY_COLD uint32_t CardTable::lanes(const Project& pj, const Ground& g, CardTarg
     if (tg == CardTarget::Selected) return 1u << (c.sel & kSelLane) & kEvery;
     if (tg == CardTarget::AllButHighest) {
         const uint32_t top = lanes(pj, g, CardTarget::Highest, c, d);
-        return top ? kEvery & ~top : 0;   // (nothing plays: no top lane, and the card does nothing)
+        return top ? kEvery & ~top : 0;
     }
     uint32_t m = 0;
     if (tg == CardTarget::Busiest || tg == CardTarget::Quietest || tg == CardTarget::Lowest || tg == CardTarget::Highest) {
         uint32_t may = mayTake(pj, g, tg, c, d), sounded = 0;
         if (c.hits)
             for (uint32_t b = may; b; b &= b - 1) if (c.hits[__builtin_ctz(b)]) sounded |= b & -b;
-        if (sounded) may = sounded;   // (one that sounded in the last bar, if any did)
+        if (sounded) may = sounded;
         int best = 0;
         for (uint32_t b = may; b; b &= b - 1) {   // the first lane with the highest key
             const int key = keyOf(pj, g, tg, c, __builtin_ctz(b));
@@ -271,7 +270,7 @@ bool CardTable::swapPhrases(Project& pj, Ground& g, CardOnTable& t, uint8_t fx, 
         if (lo < 0 || g.lanes[l].root < g.lanes[lo].root) lo = l;
         if (hi < 0 || g.lanes[l].root >= g.lanes[hi].root) hi = l;
     }
-    if (lo == hi) return false;   // (fewer than two)
+    if (lo == hi) return false;   // fewer than two
     const CardMove a = phraseMove(g, lo, hi, fx, over), b = phraseMove(g, hi, lo, fx, over);
     if (a.old == b.old || t.n + 2 > cap::kCardMoves) return false;
     t.moves[t.n++] = a;
@@ -316,7 +315,7 @@ void CardTable::layPhrase(const Project& pj, Ground& g, int l, const CardMove& m
     h.rotate = (uint8_t)((uint16_t)m.did >> 8);
 }
 
-// A drum lane is one whose sound has a drum's role. One that follows another lane follows its new beat; a sliced loop's beat is in the sample.
+// Its sound has a drum's role. A lane that follows another follows its new beat; a sliced loop's beat is in the sample.
 bool CardTable::drumLane(const Project& pj, const Ground& g, int sel, int l) {
     const Sound& s = pj.sounds[l];
     const RoleGroup group = roleDesc(s.role).group;
@@ -326,7 +325,7 @@ bool CardTable::drumLane(const Project& pj, const Ground& g, int sel, int l) {
 }
 
 bool CardTable::drumsMayPlay(const Project& pj, int l, const Phrase& p) {
-    return p.id && p.len && p.kind == (uint8_t)roleDesc(pj.sounds[l].role).phraseKind && !strstr(p.name, "CHOP") && !strstr(p.name, "LOOP");   // (those two are written for a sliced sample)
+    return p.id && p.len && p.kind == (uint8_t)roleDesc(pj.sounds[l].role).phraseKind && !strstr(p.name, "CHOP") && !strstr(p.name, "LOOP");   // written for a sliced sample
 }
 
 const Phrase* CardTable::drumPhrase(const Project& pj, const LaneHead& h, int sel, int l, uint16_t not_) {
@@ -343,22 +342,22 @@ void CardTable::layDrums(LaneHead& h, const Phrase& p) {
     setPhraseRate(h, PR_NORMAL);
 }
 
-// The length a LENGTH move is on: the phrase's or the lane's own, whichever it played as the card landed. The hand may have turned PATTERN since.
-constexpr uint8_t kOnPhrase = 1, kNoOwnLength = 2;   // a LENGTH move's index
+// The length a LENGTH move is on: the phrase's or the lane's own, whichever it played as the card landed; the hand may have turned PATTERN since.
+constexpr uint8_t kOnPhrase = 1, kNoOwnLength = 2;   // bits of a LENGTH move's index
 static uint8_t& lenOf(LaneHead& h, const CardMove& m) { return (h.under == SRC_PHRASE) == ((m.index & kOnPhrase) != 0) ? h.len : h.lenAway; }
-// A phrase lane that knows no length of its own would take the card's with it as PATTERN turns, and keep it: while the card lies it has the one it played.
+// A phrase lane with no length of its own would keep the card's as PATTERN turns: while the card lies it has the one it played.
 static void ownLength(LaneHead& h, CardMove& m) {
     if (h.under != SRC_PHRASE || h.lenAway) return;
     h.lenAway = h.len;
     m.index |= kNoOwnLength;
 }
-static void noOwnLength(LaneHead& h, const CardMove& m) { if ((m.index & kNoOwnLength) && h.under == SRC_PHRASE && h.lenAway == h.len) h.lenAway = 0; }   // the card is off: as it was
+static void noOwnLength(LaneHead& h, const CardMove& m) { if ((m.index & kNoOwnLength) && h.under == SRC_PHRASE && h.lenAway == h.len) h.lenAway = 0; }
 
 CardMove CardTable::drumMove(const Ground& g, int l, uint8_t fx, const Overlay* over) {
     const LaneHead& h = g.lanes[l];
     const auto home = [&](const void* at) { return over ? over->home(at, 1) : valueAt(at, 1); };
     CardMove m = phraseMove(g, l, l, fx, over, CardDo::NewDrums);
-    if (home(&h.under) != SRC_PHRASE) m.did = (int16_t)((m.did & ~0xff) | home(&h.lenAway));   // (its own length stays with the lane: laneLent)
+    if (home(&h.under) != SRC_PHRASE) m.did = (int16_t)((m.did & ~0xff) | home(&h.lenAway));   // its own length stays with the lane: laneLent
     m.index = (uint8_t)(home(&h.under) | home(&h.over) << 3 | home(&h.rates) << 4);
     return m;
 }
@@ -386,7 +385,7 @@ uint32_t CardTable::slots(const Ground& g, const CardFx& f) {
 CardTable::Spot CardTable::spotOf(Project& pj, Ground& g, const CardMove& m) {
     if (m.what == CardDo::Duck) return {&pj.fx.comp[kFxDuckDepth], 2, 0, fxMax(fxDef(FX_COMP, kFxDuckDepth))};
     if (m.what == CardDo::Offset) { const core::ParamDef& p = engines::colour::kParamDefs[m.index]; return {&pj.sounds[m.at].colour[m.index], 2, p.lo, p.hi}; }
-    if (m.what == CardDo::Swing) {   // (a Ground set to follow while the card was down has nothing of the card's left on it, and nowhere to go: it still follows)
+    if (m.what == CardDo::Swing) {   // a Ground set to follow while the card was down has nothing of the card's on it, and must go on following
         if (m.index) return {&pj.swing, 1, lim::kSwing.lo, lim::kSwing.hi};
         return g.swing == kFollowSwing ? Spot{&g.swing, 1, kFollowSwing, kFollowSwing} : Spot{&g.swing, 1, lim::kSwing.lo, lim::kSwing.hi};
     }
@@ -442,7 +441,7 @@ void CardTable::trade(Project& pj, CardOnTable& t, CardMove& m, int16_t& held, b
         else *(uint8_t*)p.at = (uint8_t)held;
         return;
     }
-    LaneHead& h = g.lanes[m.at];   // (`at` is a lane or a world slot: a lane there is either way)
+    LaneHead& h = g.lanes[m.at];   // a lane or a world slot: the index is good either way
     switch (m.what) {
         case CardDo::Length: {
             const CardMove was = m;
@@ -468,7 +467,7 @@ void CardTable::trade(Project& pj, CardOnTable& t, CardMove& m, int16_t& held, b
             break;
         }
         case CardDo::NewDrums: {
-            if (off) held = h.under == SRC_PHRASE;   // (not when its PATTERN was turned since)
+            if (off) held = h.under == SRC_PHRASE;   // not when its PATTERN was turned since
             if (!held) break;
             const CardMove was = m;
             const uint8_t lay = h.over;
@@ -492,17 +491,17 @@ void CardTable::trade(Project& pj, CardOnTable& t, CardMove& m, int16_t& held, b
 
 DBOY_COLD bool CardTable::put(Project& pj, CardOnTable& t, const CardDef& d, const CardCtx& ctx) {
     CardCtx c = ctx;
-    for (const CardOnTable& o : t_)   // the lanes the other cards mute now
+    for (const CardOnTable& o : t_)   // the lanes the other cards mute
         for (int i = 0; &o != &t && i < o.n; ++i)
             if (o.moves[i].what == CardDo::Mute && !(unmuted >> o.moves[i].at & 1)) c.cardMuted |= (uint16_t)(1u << o.moves[i].at);
-    bool took = d.nFx == 0;   // (a dare with no move is an instruction to the player: it sits on the table)
+    bool took = d.nFx == 0;   // a dare with no move is an instruction to the player: it sits on the table
     t.id = d.id;
     t.ground = c.ground < cap::kGrounds ? c.ground : 0;
     t.sel = c.sel;
     t.n = 0;
     t.steps = 0;
     Ground& g = pj.grounds[t.ground];
-    CardTarget known = CardTarget::None;   // the target `on` was worked out for: a card's moves on one role share its lane, whatever the first of them changed
+    CardTarget known = CardTarget::None;   // the target `on` is for: a card's moves on one role share its lane, whatever the first of them changed
     uint32_t on = 0;
     for (int i = 0; i < d.nFx; ++i) {
         const CardFx f = d.fx(i);
@@ -514,7 +513,7 @@ DBOY_COLD bool CardTable::put(Project& pj, CardOnTable& t, const CardDef& d, con
             continue;
         }
         if (f.what == CardDo::Rest || f.what == CardDo::Duck || f.what == CardDo::Swing) {   // one value, not a lane's or a world's
-            CardMove m{f.what, 0, (uint8_t)(f.what == CardDo::Swing && g.swing == kFollowSwing), (uint8_t)i, 0, 0};   // (index 1: the project's swing)
+            CardMove m{f.what, 0, (uint8_t)(f.what == CardDo::Swing && g.swing == kFollowSwing), (uint8_t)i, 0, 0};   // index 1: the project's swing
             took = took || room(pj, g, m, f.by, c.over);
             add(pj, g, m, want(f, 0), c.over);
             push(t, m);
@@ -526,7 +525,7 @@ DBOY_COLD bool CardTable::put(Project& pj, CardOnTable& t, const CardDef& d, con
                 if (!drumLane(pj, g, t.sel, l)) continue;
                 const CardMove m = drumMove(g, l, (uint8_t)i, c.over);
                 const Phrase* p = drumPhrase(pj, g.lanes[l], t.sel, l, (uint16_t)m.old);
-                if (!p) continue;   // (the project holds none of its KIND)
+                if (!p) continue;   // the project holds none of its KIND
                 layDrums(g.lanes[l], *p);
                 push(t, m);
                 drumsLanded |= 1u << l;
@@ -541,22 +540,22 @@ DBOY_COLD bool CardTable::put(Project& pj, CardOnTable& t, const CardDef& d, con
             continue;
         }
         const bool world = worldKind(f.what);
-        const bool lane = f.target == CardTarget::Lane;   // (each move its own)
+        const bool lane = f.target == CardTarget::Lane;   // each move its own
         if (!world && !lane && f.target != known) { known = f.target; on = lanes(pj, g, known, c, d); }
         uint32_t at = world ? slots(g, f) : lane ? (f.arg < cap::kLanes ? 1u << f.arg : 0u) : on;
         if (f.what == CardDo::Offset && f.index == engines::colour::DUCK) at &= ~(1u << duckSource(pj));
         for (uint32_t b = at; b; b &= b - 1) {
             const int x = __builtin_ctz(b);
             CardMove m{f.what, (uint8_t)x, f.index, (uint8_t)i, 0, 0};
-            const bool heard = world || (plays(pj, c, x) && fits(f.what, g.lanes[x]));   // (a world slot here has a world: slots())
+            const bool heard = world || (plays(pj, c, x) && fits(f.what, g.lanes[x]));   // slots() gives only slots with a world
             switch (f.what) {
                 case CardDo::Offset: case CardDo::WorldKnob: case CardDo::Pitch:
                     took = took || (heard && room(pj, g, m, f.by, c.over));
                     add(pj, g, m, want(f, 0), c.over);
                     break;
-                case CardDo::Length: {   // (Euclid's hits and rotation stay inside the new length; all three come back on the lift)
+                case CardDo::Length: {   // Euclid's hits and rotation stay inside the new length; all three come back on the lift
                     LaneHead& h = g.lanes[x];
-                    m.index = h.under == SRC_PHRASE ? kOnPhrase : 0;   // (whose length it moves: lenOf)
+                    m.index = h.under == SRC_PHRASE ? kOnPhrase : 0;   // whose length it moves: lenOf
                     m.old = (int16_t)(h.len | h.euK << 8);
                     ownLength(h, m);
                     m.did = h.euR;
@@ -571,14 +570,14 @@ DBOY_COLD bool CardTable::put(Project& pj, CardOnTable& t, const CardDef& d, con
                     if (!nextPhrase(pj, g, x)) continue;
                     took = took || heard;
                     break;
-                case CardDo::Mute: took = took || heard; break;   // (worked out in derive: the project is not written)
+                case CardDo::Mute: took = took || heard; break;   // derive's: the project is not written
                 case CardDo::Cycle:
                     m.old = g.worlds[x].cycle;
                     g.worlds[x].cycle = (uint8_t)clampTo(f.by, 0, cap::kGroundBars);
                     took = took || g.worlds[x].cycle != m.old;
                     break;
                 case CardDo::Reseed: {
-                    const uint32_t k = mixOf(d.id, g.worlds[x].seed);   // a new seed, and the same XOR takes it back
+                    const uint32_t k = mixOf(d.id, g.worlds[x].seed);   // the same XOR takes it back
                     g.worlds[x].seed ^= k;
                     m.did = (int16_t)(k & 0xffff);
                     m.old = (int16_t)(k >> 16);
@@ -625,7 +624,7 @@ DBOY_COLD void CardTable::redo(Project& pj, CardOnTable& t, Overlay* over) {
                 h.euR = (uint8_t)(h.euR % h.len);
                 break;
             }
-            case CardDo::Mute: break;   // (derive's)
+            case CardDo::Mute: break;   // derive's
             case CardDo::Cycle: g.worlds[m.at].cycle = (uint8_t)clampTo(f.by, 0, cap::kGroundBars); break;
             case CardDo::Reseed: g.worlds[m.at].seed ^= (uint32_t)(uint16_t)m.did | ((uint32_t)(uint16_t)m.old << 16); break;
             case CardDo::Swap: tradeWorlds(g, over); break;
@@ -664,7 +663,7 @@ DBOY_COLD void CardTable::undo(Project& pj, CardOnTable& t, Overlay* over) {
                 h.euR = (uint8_t)m.did;
                 break;
             }
-            case CardDo::Mute: break;   // (derive's)
+            case CardDo::Mute: break;   // derive's
             case CardDo::Cycle: g.worlds[m.at].cycle = (uint8_t)m.old; break;
             case CardDo::Reseed: g.worlds[m.at].seed ^= (uint32_t)(uint16_t)m.did | ((uint32_t)(uint16_t)m.old << 16); break;
             case CardDo::Swap: tradeWorlds(g, over); break;
@@ -672,8 +671,8 @@ DBOY_COLD void CardTable::undo(Project& pj, CardOnTable& t, Overlay* over) {
             case CardDo::NewDrums: {
                 LaneHead& h = g.lanes[m.at];
                 const uint8_t source = m.index & kLentSource;
-                if (h.under != SRC_PHRASE || (source == SRC_PHRASE && findPhrase(pj, (uint16_t)m.old) < 0)) break;   // (its PATTERN was turned since: that is the hand's)
-                laneLent(h, (uint8_t)((m.index & (kLentSource | kLentOver)) | (h.over ? kLentOver : 0)), (uint8_t)(m.did & 0xff));   // (in the World a hand gave it since, if one did)
+                if (h.under != SRC_PHRASE || (source == SRC_PHRASE && findPhrase(pj, (uint16_t)m.old) < 0)) break;   // its PATTERN was turned since: that is the hand's
+                laneLent(h, (uint8_t)((m.index & (kLentSource | kLentOver)) | (h.over ? kLentOver : 0)), (uint8_t)(m.did & 0xff));   // in the World a hand gave it since, if one did
                 setRates(h, m.index >> 4);
                 h.phrase = (uint16_t)m.old;
                 h.rotate = (uint8_t)((uint16_t)m.did >> 8);
@@ -696,7 +695,7 @@ bool CardTable::harmony(Project& pj, Ground& g, CardMove& m, const CardFx& f, co
         case CardDo::Scale: m.old = home(pj.scale); pj.scale = (uint8_t)(f.arg < kScaleCount ? f.arg : m.old); return pj.scale != m.old;
         case CardDo::Pedal: m.old = home(pr.length); pr.length = 1; return m.old > 1;
         case CardDo::Turnaround: m.old = home(pr.turnaround); pr.turnaround = 1; return !m.old;
-        default:   // TurnChords: `did`, the slots it turned, and `old`, by how many: turned back the same way, whatever LENGTH is by then
+        default:   // TurnChords: `did` slots turned `old` places, so it turns back whatever LENGTH is by then
             m.did = pr.length;
             m.old = (int16_t)(pr.length > 1 ? (f.by % pr.length + pr.length) % pr.length : 0);
             turn(pr, m.did, m.old);
