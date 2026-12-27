@@ -14,7 +14,7 @@ namespace scenes {
 
 // CRUSH, core::unit::Television and its cast (tools/art/television.py): an old wooden set in the cabin, and the game on it is the sound. The ground is how loud the lane is, and goes
 // by; Fern runs on it and jumps on the hits. BITS takes colours away until a green hand-held's two are left, RATE makes the picture's blocks larger, DRIVE runs the tube hot and
-// TONE dims it, LOW CUT sinks the ground, DRIFT has the picture lean over and come back, and COMPAND is the snow a hit brings into its dark parts. WET is how much of the screen has the crushed picture, from the left. The set's own two knobs are BITS and RATE.
+// TONE dims it, LOW CUT sinks the ground, DRIFT has the picture tip over and come back, and COMPAND is the snow a hit brings into its dark parts. WET is how much of the screen has the crushed picture, from the left. The set's own two knobs are BITS and RATE.
 struct Crush {
     float coarse = 0.0f;       // 0..1, BITS' knob
     float held = 1.0f;         // samples, RATE: 1 to 64

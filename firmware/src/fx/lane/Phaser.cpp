@@ -30,6 +30,7 @@ const uint8_t kPages[1][cap::kPageKnobs] = {{RATE, DEPTH, CENTRE, FEEDBACK, WIDT
 constexpr int kSides = 2, kStages = 6;
 constexpr float kOctaves = 1.6f;     // DEPTH at full takes the corner this far either way
 constexpr float kMost = 0.88f;       // FEEDBACK at full
+constexpr int kPairs = 3;
 constexpr float kTurn = 1.0f / 1024.0f;   // STAGES: a pair more or less, in this many samples
 constexpr float kBassHz = 140.0f;
 
@@ -81,9 +82,8 @@ float gainAt(const State& s, float phase) {
 }
 
 struct Line { float at, by; };   // a value over the block, a sample at a time
-// One side; returns its peak. PAIRS of all-passes, or kBetween: on the way from one count to another, `many` of them
-constexpr int kBetween = 0;
-template <int PAIRS>
+// One side; returns its peak. ALL three pairs of all-passes, or `many` of them, which may lie between two counts
+template <bool ALL>
 float run(Side& s, const float* in, float* out, int n, float to, float bass, float tone, Line fb, Line level, Line many) {
     const float dg = (to - s.g) / (float)n;
     float a = s.z[0], b = s.z[1], c = s.z[2], d = s.z[3], e = s.z[4], f = s.z[5], low = s.low, t = s.tone, y = s.end, g = s.g, pk = 0.0f;
@@ -98,12 +98,13 @@ float run(Side& s, const float* in, float* out, int n, float to, float bass, flo
         const float back = fb.at += fb.by, loud = level.at += level.by;
         const float u = in[i] + back * (y - low) + (1.0f - 2.0f * loud) * low;   // (a row that turns nothing gives 2 x loud / (2 x loud): the bass as it was)
         y = pass(pass(u, a), b);
-        if (PAIRS == kBetween) {
-            const float at = many.at += many.by, two = pass(pass(y, c), d), three = pass(pass(two, e), f);
-            y = at < 2.0f ? y + (at - 1.0f) * (two - y) : two + (at - 2.0f) * (three - two);
+        if (ALL) {
+            y = pass(pass(pass(pass(y, c), d), e), f);
+        } else {
+            const float at = many.at += many.by;
+            if (at > 1.0f) y += fminf(at - 1.0f, 1.0f) * (pass(pass(y, c), d) - y);
+            if (at > 2.0f) y += (at - 2.0f) * (pass(pass(y, e), f) - y);
         }
-        if (PAIRS > 1) y = pass(pass(y, c), d);
-        if (PAIRS > 2) y = pass(pass(y, e), f);
         t += tone * (loud * (u + y) - t);
         pk = fmaxf(pk, fabsf(t));
         out[i] = t;
@@ -133,14 +134,14 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     const Line level = {s.level, (to - s.level) * inv};
     s.level = to;
     const Line many = {was, (s.stages - was) * inv};
-    const auto side = many.by != 0.0f ? run<kBetween> : s.stagesTo == 3 ? run<3> : s.stagesTo == 2 ? run<2> : run<1>;   // count-ok: pairs
+    const auto side = many.by == 0.0f && s.stagesTo == kPairs ? run<true> : run<false>;
     const float pl = side(s.side[0], l, ol, n, a, s.bass, s.tone, fb, level, many), pr = side(s.side[1], r, or_, n, b, s.bass, s.tone, fb, level, many);
     return fmaxf(pl, pr) + 0.0f * (pl + pr);   // (a side that is not a number shows here too, or the chain would keep it for good)
 }
 
 float sweep(const void* p) { return 0.5f + 0.5f * lean::fastSinCycles(((const State*)p)->phase); }
 
-float cost(const int16_t*) { return 1.45f; }   // measured on the board (card K16); 0.83 counted
+float cost(const int16_t* v) { return v[STAGES] == 0 ? 1.2f : 1.45f; }   // measured on the board (card K16); 0.83 counted
 
 const Preset kPresets[] = {
     // WET, MODEL, RATE, DEPTH, CENTRE, FEEDBACK, WIDTH, TONE, STAGES

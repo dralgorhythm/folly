@@ -238,14 +238,15 @@ void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& he
                 if (c == SK0 || c == M0 || c == G0 || c == G1) sheet.put(x, y, (uint8_t)(c + 1));
             }
     }
-    // DRIFT: the picture leans over, its middle row where it was
-    if (fabsf(s.lean) > 0.01f && wet > 1) {
-        uint8_t* const row = gColumns.pick;
-        for (int y = 0; y < kSH; ++y) {
-            const int by = nearest(14.0f * s.lean * ((float)y - 0.5f * (float)kSH) * (2.0f / (float)kSH));
+    // DRIFT: the picture tips, one side down and the other up
+    if (fabsf(s.lean) > 0.01f) {
+        constexpr float kTips = 4.0f;   // art pixels, at its edges
+        uint8_t* const was = gColumns.pick;
+        for (int x = 0; x < wet; ++x) {
+            const int by = nearest(kTips * s.lean * ((float)x * (2.0f / (float)(kSW - 1)) - 1.0f));
             if (!by) continue;
-            for (int x = 0; x < wet; ++x) row[x] = inkAt(gCrushed, x, y + 1);
-            for (int x = 0; x < wet; ++x) sheet.put(x, y, row[x + by < 0 ? 0 : x + by < wet ? x + by : wet - 1]);
+            for (int y = 0; y < kSH; ++y) was[y] = inkAt(gCrushed, x, y + 1);
+            for (int y = 0; y < kSH; ++y) sheet.put(x, y, was[y - by < 0 ? 0 : y - by < kSH ? y - by : kSH - 1]);
         }
     }
     static constexpr struct { uint8_t in, down; } kCorner[] = {{5, 0}, {4, 1}, {3, 2}, {2, 3}, {1, 4}};

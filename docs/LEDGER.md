@@ -28,7 +28,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
 
 ITCM hot bytes placed: 11172 B
 
-Samples' room, at least: 5185 KB
+Samples' room, at least: 5162 KB
 
 The samples and the recordings get the SDRAM that is left when all else has its own (`Card::allocate`). `tools/sample_room.py` runs the start-up in an
 emulated core and fails under the line above; `--spends` says who took what. 1 MB is 12 s of mono recording, and three of the heaviest kits may be wanted
@@ -176,7 +176,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.chorus | 2681 | CHORUS: LFO, glides and tone at control rate, 16 samples |
 | fx.tone | 1091 | FxTone: the mix's LOW, MID and HIGH off their 0, stereo; nothing at 0 |
 | fx.lane.none | 280 | the bench itself and a chain with nothing in it: its copy of the input, and the pool's look for a line to clear (a lane with empty slots is not called at all once they are wired) |
-| fx.lane.delay | 2731 | DELAY, DIGITAL, an eighth dotted, WET at a half: one mono int16 line, with the lane's host (the dry kept, WET, the watch for silence) |
+| fx.lane.delay | 2840 | DELAY, DIGITAL, an eighth dotted, WET at a half: one mono int16 line, with the lane's host (the dry kept, WET, the watch for silence) |
 | fx.lane.delay.tape | 3228 | the same on TAPE: wow, flutter and the soft clip in the loop |
 | fx.lane.delay.lores | 3097 | the same on LORES: held samples and steps in the loop |
 | fx.lane.room | 4122 | ROOM at half the rate: three diffusers, four lines through a Hadamard, two diffusers in the loop |
@@ -203,7 +203,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.amp.lead | 11953 | the same on LEAD |
 | fx.lane.amp.bass | 12086 | BASS: the dearest model, and about 850 of it turn the lane's own sound as the amp turns it (#1327). CRUNCH and LEAD do the same; CLEAN and LITE don't |
 | fx.lane.three | 8518 | CRUSH, DELAY and ROOM in a row on one lane, the fullest a lane gets of these |
-| fx.lane.three.moved | 12089 | the same with all four movers of a lane on them: each effect takes new values every block |
+| fx.lane.three.moved | 12646 | the same with all four movers of a lane on them: each effect takes new values every block |
 | fx.scope | 4787 | what a page that draws the sound adds to a block while it is open: ten lanes and the mix at half the rate, mono, with their loudness (#1241). Unasked it is a compare |
 | fx.strip | 1600 | a lane's LOW, MID, HIGH and COMP, all four off their 0, in stereo, with the bench's copy (#1186): one loop. A lane with all at 0 is not called |
 | fx.grit | 2296 | the mix's DRIVE, BITS and RATE, all three up (#1242). At 0 it is a compare |
@@ -294,10 +294,10 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | pass.list | 793162 | Working out one picture of PRISM's filter page in that song, before a pixel is drawn: part of a picture's 29 ms (board/Lcd.h drawing()) |
 | pass.home | 504721 | Working out one picture of HOME in that song, every Ground full of locks (720,956 when each locked step was searched seven times over) |
 | pass.keep | 336064 | That song kept while it plays: the longest pass of copying and comparing it, then packing it a Ground a pass (3,249,280 when all of it was one pass) |
-| stress.retune | 179842 | The stress scene with its six synth lanes on MODAL and every knob of all six moved at random in one block, 37 blocks apart, the governor reading the scene's own load; the interrupt's part alone. Harsher than a kit or a card |
+| stress.retune | 191075 | The stress scene with its six synth lanes on MODAL and every knob of all six moved at random in one block, 37 blocks apart, the governor reading the scene's own load; the interrupt's part alone. Harsher than a kit or a card |
 | screen.page | 8520661 | Not a block: one page opening, its 27 strips drawn once (gfx::Canvas::raster, the main loop): a noisy backdrop, eight knob caps, forty labels, a filled curve, a comb of columns, a figure. Every key press that opens a page waits for it |
 | engine.compile | 1866 | The dearest `compile()` over 200 random sounds of any engine without `kDearCompile`: it runs in the audio interrupt for every lane that changes in a block |
-| engine.compile.dear | 12336 | The same for engines marked `kDearCompile` (MODAL), which take turns, a lane a block |
+| engine.compile.dear | 12820 | The same for engines marked `kDearCompile` (MODAL), which take turns, a lane a block |
 | sampler.voice | 4436 | Sampler (audio/Sampler.h), one hit of the stress scene's KICK_808 two semitones up (gated), the low pass sweeping 9000 -> 1200 Hz at Q 2, high-pass 60 Hz, drive 0.3; re-struck every 128 blocks on one voice so the sweep never settles |
 | sampler.grit | 6859 | The same with GRIT: 8 bits, 11,025 Hz, compand 0.5, clip 0.4, drift and wow 0.3 (the moving path) |
 | sampler.fine | 5962 | sampler.voice a fifth up: over a step of 1.2 frames a hit is read twice a sample and low-passed, so nothing folds back as a false tone |

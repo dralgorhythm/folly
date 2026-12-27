@@ -71,7 +71,7 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     float d = kShoreBeats[v[SHORE]] * 60.0f / fmaxf(song.bpm, 20.0f) * rate;
     while (d > (float)(kRing - 2 * kMost)) d *= 0.5f;
     s.backTo = (int16_t)d;
-    s.toneTo = corner(real(v, TONE).x, s.sr);   // (1: all the way up it takes nothing)
+    s.toneTo = v[TONE] >= kDefs[TONE].hi ? 1.0f : corner(real(v, TONE).x, s.sr);   // (all the way up it takes nothing, and no time)
     if (s.set) return;
     s.set = 1;
     s.a = s.aTo; s.cut = s.cutTo; s.echo = s.echoTo; s.width = s.widthTo; s.groups = s.next = s.groupsTo; s.back = s.backTo; s.gate = 1.0f; s.tone = s.toneTo;
@@ -264,7 +264,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     return pk + fabsf(d) + 0.0f * (x[0] + s.low2);   // (fmaxf drops what is not a number: this shows it)
 }
 
-float cost(const int16_t* v) { return 0.6f + 0.00038f * (float)v[DISTANCE]; }   // (counted: 0.58 to 0.98)
+float cost(const int16_t* v) { return 0.6f + 0.00038f * (float)v[DISTANCE] + (v[TONE] < kDefs[TONE].hi ? 0.1f : 0.0f); }   // (counted: 0.58 to 0.98)
 
 const Preset kPresets[] = {
     // WET, MODEL, DISTANCE, BEND, ECHO, SHORE, WIDTH, KEEP LOW, TONE
