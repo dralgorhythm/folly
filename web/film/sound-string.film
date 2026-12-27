@@ -8,7 +8,7 @@ press LANE 7
 press SOUNDS
 turn ENGINE to STRING
 turn ROLE to LEAD
-turn SCROLL by 2
+sound Parlour Guitar
 wait .5
 press OK
 wait .4

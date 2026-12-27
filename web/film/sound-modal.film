@@ -1,12 +1,22 @@
 # What the start page plays when MODAL is tapped.
 title MODAL
+press PROJECTS
+turn ROW to EMPTY SONG
+press OK
 wait .5
+press LANE 7
+press SOUNDS
+turn ENGINE to MODAL
+turn ROLE to PERC
+sound Dropped Marble
+wait .5
+press OK
+wait .4
+press HOME
+wait 2
 roll
-press LANE 6
-wait .15
-press LANE 6
-wait .15
-press LANE 6
-wait .15
-wait 1.3
+press LANE 7
+wait 1.1
+press LANE 7
+wait 1.6
 cut

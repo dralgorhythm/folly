@@ -8,7 +8,7 @@ press LANE 7
 press SOUNDS
 turn ENGINE to FM
 turn ROLE to CHORD
-turn SCROLL by 2
+sound Candle Keys
 wait .5
 press OK
 wait .4
