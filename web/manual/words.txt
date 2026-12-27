@@ -240,12 +240,12 @@ DELAY: How much goes to the first shared effect, a delay unless you change it.
 REVERB: How much goes to the second shared effect, a reverb unless you change it.
 
 [WHOLE MIX MIX]
-FILTER: Left of the middle closes the whole mix down, right thins it out. The middle is off. Its page can make it REPEAT or TAPE.
+ALL FILTER: Left of the middle closes the whole mix down, right thins it out. The middle is off. Its page can make it REPEAT or TAPE.
 WIDTH: The whole mix, from mono to extra wide.
 LOW: The low notes of everything.
 HIGH: The high notes of everything.
 COMP: The compressor on the whole mix.
-LENGTH: How long the lanes take to come back after a kick.
+PUMP LENGTH: How long the lanes take to come back after a kick.
 INTO REVERB: How much of the delay goes on into the reverb.
 MAIN: The volume of everything.
 
