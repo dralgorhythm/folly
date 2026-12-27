@@ -1541,11 +1541,13 @@ void readFinds() {
     r.at("After {{key:STOP}} the screen tells you");
     r.press("PLAY"); r.hold("TEMP"); r.turn("ALL FILTER", 0); r.letGo("TEMP"); r.bars(1); r.press("STOP");
     r.at("twice to see them all");
-    r.press("INFO"); for (int i = 0; i < 2; ++i) r.with("SHIFT", "FACE ON"); r.is(r.ui->onFinds(), "FINDS is INFO's last face");
+    r.press("INFO"); for (int i = 0; i < 2; ++i) r.with("SHIFT", "FACE ON"); r.is(r.ui->onFinds(), "FINDS is INFO's third face");
     r.at("Turn {{knob:INFO/FIND}}");
     const std::string first = r.says("FIND"); r.is(r.turn("FIND", 1) != first, "the next one");
     r.at("goes from the shore to four places");
     r.is(has(r.turn("PLACE", 1), "BEACH"), "the first place"); r.is(has(r.turn("PLACE", -1), "SHORE"), "and back"); r.lane(2); r.is(has(r.says("PLACE"), "VILLAGE"), "lane key 2 goes to the second");
+    r.at("The face after it is `CREDITS`");
+    r.with("SHIFT", "FACE ON"); r.is(r.ui->onCredits(), "one face on"); r.is(has(r.turn("THANKS", 1), "ULF"), "the first of them"); r.lane(3); r.is(has(r.says("THANKS"), "EMILIE"), "lane key 3 sends the third");
 }
 
 void readMidi() {

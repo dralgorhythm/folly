@@ -6,6 +6,7 @@
 
 #include "core/PictureId.h"
 #include "gfx/Cast.h"
+#include "gfx/Splash.h"
 #include "gfx/fonts/Fonts.h"
 #include "gfx/scenes/Shapes.h"
 #include "views/WorldView.h"
@@ -274,6 +275,83 @@ void drawPorch(Canvas& cv, const PorchScene& s) {
     stand(cv, s.cast, kMilo, (looks ? kTurned : milo ? kTurned + milo : 0) * kCatStep);
     stand(cv, s.cast, kTiny, tiny * kCatStep);
     say(cv, "THAT LIGHT IS YOU", s.words);
+}
+
+namespace {
+constexpr uint32_t kSailMs = 9000;
+// Where each comes to rest, far out: clear of each other, and of the road down the middle
+constexpr Spot kMoored[] = {{131, 97}, {171, 95}, {116, 102}, {186, 100}, {142, 93}, {161, 101}, {141, 105}, {151, 96}};
+static_assert(sizeof(kMoored) / sizeof(kMoored[0]) == app::kThankCount, "a place for each boat");
+
+// A folded paper boat, a candle behind its sail: as large as its row on the water makes it, and the same shape at every size
+void boat(Canvas& cv, uint32_t ageMs, const Spot& to, float t, float i) {
+    constexpr uint32_t kPaper = 0xf4e8d0, kFold = 0xb0a0b4, kKeel = 0x7c7498;
+    constexpr float kFromX = 155.0f, kFromRows = 51.0f, kEase = 3.2f;
+    const float u = ageMs < kSailMs ? (float)ageMs / (float)kSailMs : 1.0f, e = expf(-kEase), left = (expf(-kEase * u) - e) / (1.0f - e);   // 1 at the jetty, 0 at rest: soft to a stop, as things look going away
+    const float end = (float)(to.y - kShore.horizon), d = end + (kFromRows - end) * left, up = clamp1((float)ageMs / 350.0f);
+    const float x = (float)to.x + 0.5f + (kFromX - (float)to.x) * left + sinf(t * 0.7f + i * 2.0f) * d * 0.02f, y = (float)kShore.horizon + d + sinf(t * 1.6f + i * 1.7f) * d * 0.012f;
+    const float w = 1.6f + d * 0.27f, hull = w * 0.27f, sail = w * 0.44f;
+    glow(cv, x - 0.5f, y - hull - 0.5f, 1.5f + w * 0.75f, (0.5f + 0.06f * sinf(t * 5.0f + i * 2.0f)) * up);
+    for (int k = 1; k <= 3; ++k) {   // its light on the water, broken   // count-ok: three dashes
+        const float at = w * (0.62f - 0.14f * (float)k);
+        box(cv, x - at + sinf(t * 1.3f + i + (float)k * 2.0f) * w * 0.06f, y + (0.12f * (float)k + 0.05f) * w, 2.0f * at, 1.0f, kRoad, 0.34f * up / (float)k);
+    }
+    if (w < 5.0f) {   // (far out it is a hull and a light)
+        box(cv, x - 0.5f * w, y - 1.0f, w, 1.0f, kPaper, up);
+        box(cv, x - 0.5f, y - 2.0f, 1.0f, 1.0f, kFlame, up);
+        return;
+    }
+    const int hullRows = nearest(hull * (float)P), sailRows = nearest(sail * (float)P), px = nearest(x * (float)P), foot = nearest(y * (float)P), a = nearest(255.0f * up);
+    for (int r = 0; r < sailRows; r += P) {   // the sail, one side of its fold in shade
+        const int half = nearest(0.27f * w * (float)P * ((float)(r + P) / (float)sailRows)), rows = sailRows - r < P ? sailRows - r : P;
+        cv.fill(px - half, foot - hullRows - sailRows + r, half, rows, kPaper, a);
+        cv.fill(px, foot - hullRows - sailRows + r, half, rows, kFold, a);
+    }
+    for (int r = 0; r < hullRows; r += P) {   // the hull, narrower toward the water
+        const int half = nearest(w * (float)P * (0.5f - 0.2f * (float)r / (float)hullRows)), rows = hullRows - r < P ? hullRows - r : P;
+        cv.fill(px - half, foot - hullRows + r, 2 * half, rows, r + P < hullRows ? kPaper : kKeel, a);
+    }
+}
+
+// Who, and what for, in the sky: the word in stone for Folly itself
+void thanks(Canvas& cv, const app::Thank& k, float a01) {
+    constexpr int kLs = 15, kPad = 18, kTop = 70, kPlate = 62, kCentre = kWidth / 2;
+    const int a = nearest(255.0f * clamp1(a01));
+    const int what = Canvas::measure(fonts::kMono400_16, k.what);
+    if (!k.name) {
+        constexpr int kScale = 2;
+        splash::drawWord(cv, (kWidth / art::kPx - splash::kWord.cols * kScale) / 2, 19, kScale);
+        cv.fill(kCentre - what / 2 - kPad, 139, what + 2 * kPad, 26, 0x141a40, a * 200 / 255, 10);
+        cv.text(fonts::kMono400_16, kCentre, 141, k.what, 0xd8d4e8, Align::Center, 0, 0, a);
+        return;
+    }
+    const int name = Canvas::measure(fonts::kDisplay700_22, k.name, kLs), w = (name > what ? name : what) + 2 * kPad;
+    cv.fill(kCentre - w / 2, kTop, w, kPlate, 0x141a40, a * 200 / 255, 10);
+    cv.text(fonts::kDisplay700_22, kCentre, kTop + 8, k.name, 0xfff4dc, Align::Center, kLs, 0, a);
+    cv.text(fonts::kMono400_16, kCentre, kTop + 36, k.what, 0xd8d4e8, Align::Center, 0, 0, a);
+}
+}  // namespace
+
+void drawThanks(Canvas& cv, const ThanksScene& s) {
+    const float t = (float)(s.ms % 628319u) * 0.001f;
+    quiet(cv, t);
+    stand(cv, s.cast, kShore.boathouse, 0);
+    uint32_t went = ThanksScene::kAshore;   // since the last one
+    bool all = true;
+    for (const uint32_t ms : s.boatMs) { all &= ms != ThanksScene::kAshore; if (ms < went) went = ms; }
+    if (all && went > kSailMs) {   // every one is there, and they have seen them
+        const float on = clamp1((float)(went - kSailMs) / 900.0f);
+        glow(cv, kShore.far.x, kShore.far.y, 13.0f, 0.5f * on);
+        pane(cv, kShore.farPane, on);
+        road(cv, 0.6f * on, t);
+    }
+    lantern(cv, 0.0f, 0.42f);
+    for (int i = 0; i < app::kThankCount; ++i) if (s.boatMs[i] != ThanksScene::kAshore) boat(cv, s.boatMs[i], kMoored[i], t, (float)i);
+    stand(cv, s.cast, kShore.you, (went > 250 && went < 2600 ? Looking : Resting) * kYouStep);   // you look after it, and Fern is pleased
+    stand(cv, s.cast, kShore.drum, 0);
+    const float wag = went < 2600 ? (1.0f - (float)went / 2600.0f) * (0.5f - 0.5f * cosf((float)went * 0.0132f)) : 0.0f;
+    stand(cv, s.cast, kShore.fern, nearest((float)(kFernWags - 1) * wag) * kFernStep);
+    thanks(cv, s.who < 0 ? app::kThanksTitle : app::kThanks[s.who], (float)s.whoMs / 400.0f);
 }
 
 // The window and the light it throws before it, in the picture's own pixels. Few on purpose: a lamp that did this everywhere would be an ornament.
