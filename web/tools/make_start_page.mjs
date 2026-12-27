@@ -86,7 +86,7 @@ const world = (w) => {
 // ---- engines, echoes, rooms
 const engines = [...facts.engines, "SAMPLER"], models = (e) => facts.models[e].map((m) => m[0]);
 known("engine", engines, words.engines); known("echo", models("DELAY"), words.echoes); known("room", models("REVERB"), words.rooms); known("lane effect", facts.laneEffects, words.laneEffects);
-const HOW = "https://github.com/dralgorhythm/drumboy-nemesis/blob/main/docs/CHANGING.md";   // how to add one of anything
+const HOW = "https://github.com/dralgorhythm/folly/blob/main/docs/CHANGING.md";   // how to add one of anything
 const next = `<a class="tile next" href="${HOW}">${D["e-next"]()}<b>next</b><span>add one</span></a>`;
 const engine = (n) => {
   const inside = `${drawn(`e-${slug(n)}`, `the engine ${n}`, "e-next")}<b>${n}</b><span>${esc(words.engines[n] ?? manual[`engines/${n}`] ?? "")}</span>`, sound = `film/sound-${slug(n)}.mp3`;
