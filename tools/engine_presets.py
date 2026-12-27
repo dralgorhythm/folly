@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The factory engine presets as data (issue C08 #336; design 16.1, 16.8 E1 E4 E6, 16.11): content/engines/presets.json is the one home,
+"""The factory engine presets as data: content/engines/presets.json is the one home,
 content/engines/*.PRS what it bakes to (version 2 card files, app/PresetFile.h: they go to /FOLLY/PRESETS with the rest, no flash).
 
     tools/engine_presets.py check          exit 1 on a finding: the data, the baked files, and the lints below
@@ -14,11 +14,11 @@ content/engines/*.PRS what it bakes to (version 2 card files, app/PresetFile.h: 
 
 The engines are read through tests/build/preset_lab (tests/engines/preset_lab.cpp: `cmake --build tests/build --target preset_lab`), so the
 tool never parses C++. A preset (each a dict in "presets"):
-    id      stable, in a factory engine block: 720..799 (the first 80), 141..199 and 207..249 (the per-engine counts, T55), 704..719 (GRAIN, #155), 420..455 and 464..484 (never
+    id      stable, in a factory engine block: 720..799 (the first 80), 141..199 and 207..249 (the per-engine counts), 704..719 (GRAIN, #155), 420..455 and 464..484 (never
             used before 2026-12-22), 880..899 (888 and under: PRISM sounds that move). 10..140 and the scattered 200..703 are CATHODE's card files, 800..879 PRISM's (content/prism); card ids stop at 899;
             900..999 are the built-in rows, 1000+ the player's saves
     name    1..20 printable ASCII, unique among all the card's presets (prs.py check over the card set catches a clash)
-    role    a sound role (app/Roles.h); pole: Dust, Haunt, Glitch or none (design 16.11: what the PRISM translation and the kits judge it by)
+    role    a sound role (app/Roles.h); pole: Dust, Haunt, Glitch or none (what the PRISM translation and the kits judge it by)
     sound   "ENGINE/PRESET": the engine's own preset it starts from; `set` its values by ParamDef name, `colour` COLOUR's; voices 1..5 (default 1)
             COLOUR LEVEL is the preset's trim to its role's loudness: the file carries PM_LEVEL, so loading takes it (app/PresetFile.h). No PAN:
             that stays the lane's. `trim` writes each LEVEL so the preset sits on its target.
@@ -29,22 +29,22 @@ tool never parses C++. A preset (each a dict in "presets"):
     movers  what moves by itself, four at most, as a card kit writes them (tools/card_kits.py): waves, and what a hand does (VEL, VALUE, WHEEL, TOUCH). A
             World, the bar and ENERGY belong to the song, so a preset has none (app/Mover.h ofSound). LEVEL and LOUD are measured with them
             off, and card_kits.py checks that each is heard. A kit that names the preset writes its own
-The lints (design 16.8), each over every preset:
+The lints, each over every preset:
     E1 role coverage   every role in "bar" has at least that many presets, from at least two engines (the launch bar of 12 is the full C08)
     E4 level           loudness at rest within +-3 dB of the role's target ("targets", LUFS of its role's phrase, tools/phrase_level.py)
     E6 range           (the sweep at "sweep_targets", the louder level the rule was set at, so a quieter trim hides no fault) at rest: sound, no NaN, no peak over 0 dBFS. Each knob on the EXCITE and BODY faces, alone at positions 0 32 64 96
                        127: sound (peak over -60 dBFS), no NaN, and no peak over +3 dBFS (the lane's headroom into the mix); a level knob is
                        exempt (mute at 0, louder up top, by meaning). "waivers" names an engine's own dead or hot spot ("MODAL TUNE 127": why), found here and
                        owed to the engine; a waiver that waives nothing fails, so the list only shrinks
-The kit lints (design 16.8), over the factory kits (content/kits/factory.json), each sound rendered at the root its Starter's lane plays:
+The kit lints, over the factory kits (content/kits/factory.json), each sound rendered at the root its Starter's lane plays:
     E3 separation      each sound's spectral centroid in its role's band (ROLE_BANDS), and no two lanes outside Air (pad) in the same band
                        (BANDS, about an octave each) with the same envelope class (ENVELOPES, by decay)
     E4 level           each sound within +-3 dB of its role's target, measured from the kit's own offset (the median of its sounds' distance
                        from their targets: a kit may sit lower as a whole, never lopsided)
-    E2 alternates      each kit's "alts" names 3 to 4 factory presets for every role its lanes play (design 16.7a), none the kit's own sound
+    E2 alternates      each kit's "alts" names 3 to 4 factory presets for every role its lanes play, none the kit's own sound
     E5 swap            each kit's alternates dropped into each lane of their role, loaded as a preset loads (its own LEVEL, PM_LEVEL): one
                        passes when it sits in its role's band, collides with no other lane outside Air, and its level is within E4 of the
-                       kit. Over all pairs (design 16.8: at least 80%). Every preset into every kit is reported beside it, not barred
+                       kit. Over all pairs: at least 80%. Every preset into every kit is reported beside it, not barred
     "kit_bar" holds the counts as they stand (E3, E4 findings at most; E5 passing pairs in % at least): a ratchet, so they only get better.
 Values are in ParamDef units, as the firmware stores them. A key- or chord-following role (tom) needs its TUNE on a C (multiple of 120)."""
 import glob, json, math, os, sys, tempfile
@@ -80,8 +80,8 @@ BANDS = (120, 250, 500, 1000, 2000, 5000)   # Hz: the centroid bands E3 separate
 ENVELOPES = (150, 700)                      # ms of decay: short, mid, long
 ROLE_BANDS = {"kick": (0, 250), "snare": (500, 6000), "hat": (3000, 20000), "ride": (3000, 20000), "perc": (250, 20000), "tom": (0, 1000),
               "bass": (0, 1000), "chord": (200, 2000), "lead": (250, 5000), "pad": (0, 20000)}   # Hz: where a role's centroid may sit
-AIR = {"pad"}                               # design 16.8: Air lanes may share a band
-ALTS = (3, 4)                               # design 16.7a: 3 to 4 alternates per role in a kit (E2)
+AIR = {"pad"}                               # Air lanes may share a band
+ALTS = (3, 4)                               # 3 to 4 alternates per role in a kit (E2)
 DEFAULT_ROOT = 60                           # a Starter lane's root when its brief names none (tools/starters.py)
 BASS_ROOT = 36                              # a bass no Starter lane plays: the C its role plays from (app/Roles.h)
 
@@ -524,7 +524,7 @@ def kit_errs(data, engs, colour, notes):
         errs.append("E5 kits: %d%% of %d swaps pass, the bar is %d%%" % (pct, pairs, bar.get("E5", 100)))
     elif pct > bar.get("E5", 100):
         errs.append("E5 kits: %d%% of swaps pass, better than the bar's %d%%: raise kit_bar.E5 to %d" % (pct, bar["E5"], pct))
-    notes.append("kits: E3 %d, E4 %d findings; E5 %d of %d alternate swaps pass (%d%%; design's bar 80%%), every preset %d of %d" % (
+    notes.append("kits: E3 %d, E4 %d findings; E5 %d of %d alternate swaps pass (%d%%; the bar is 80%%), every preset %d of %d" % (
         len(found["E3"]), len(found["E4"]), passing, pairs, pct, every_ok, every))
     return errs
 
@@ -672,7 +672,7 @@ def cmd_gen():
 
 def alts_text():
     """content/kits/ALTS.TXT, the card's /FOLLY/KITS/ALTS.TXT (app/HotSet.h KitAlts::parse): a line a kit and role, "<kit> <role> <ids>"."""
-    out = ["# Each factory kit's alternates per role (design 16.7a), for role scroll: kit id, role (app/Roles.h), preset ids.",
+    out = ["# Each factory kit's alternates per role, for role scroll: kit id, role (app/Roles.h), preset ids.",
            "# Made by tools/engine_presets.py gen from content/kits/factory.json \"alts\"; never edited by hand."]
     for k in json.load(open(KITS))["kits"]:
         for r, ids in sorted((k.get("alts") or {}).items(), key=lambda kv: prs.ROLES.index(kv[0].upper())):

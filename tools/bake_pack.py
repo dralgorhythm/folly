@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bakes a data pack (issue C01; design section 7, audit 06): sources in content/packs/NAME/src, one binary file out.
+"""Bakes a data pack: sources in content/packs/NAME/src, one binary file out.
 
     bake_pack.py bake  [PACKDIR]          writes PACKDIR/PACK.NPK from PACKDIR/src (default: content/packs/BRIGHTSKY)
     bake_pack.py check [PACKDIR ...]      every pack under content/packs by default: PACK.NPK is what src bakes to, reads back

@@ -1088,7 +1088,7 @@ static void testBasics() {
     const int bpm0 = r.pj->bpm; r.turn(0, 5); ok(r.pj->bpm == bpm0 + 5, "T1 tempo");
     r.tap(4); ok(r.ui->sel() == 4 && r.ui->part() == 4, "layer key 5 selects lane 5 and its sound");
     r.key(Key::Mute); ok(r.ln().mute, "mute"); r.key(Key::Mute);
-    r.key(Key::Glob); ok(r.ui->part() == 4 && r.ui->sel() == 4 && r.ui->mode() == Mode::Song && r.ui->place() == Place::Deck, "DECK opens the song (ROW, design 13.1): the selected lane stays");
+    r.key(Key::Glob); ok(r.ui->part() == 4 && r.ui->sel() == 4 && r.ui->mode() == Mode::Song && r.ui->place() == Place::Deck, "DECK opens the song (ROW): the selected lane stays");
     r.key(Key::Glob); ok(r.ui->mode() == Mode::Play, "DECK again goes home");
     r.key(Key::Right); r.key(Key::Right); r.key(Key::Left); ok(r.tp.pat == 1 && r.ui->sel() == 4, "HOME: the arrows change the Ground, the lane stays"); r.key(Key::Left);
     r.key(Key::Left); ok(r.tp.pat == 0, "and stop at the first");

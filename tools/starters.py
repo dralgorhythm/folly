@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Starters and their factory kits as data (issues C03 #164, C09 #337; design L15, 14.3, 16.3, 16.11): each Starter
+"""The Starters and their factory kits as data: each Starter
 card's `brief` in content/deck/cards.json says the Ground it makes and names the kit it deals; content/kits/factory.json holds the
 kits. This tool checks both and bakes them into the tables the firmware deals from.
 
@@ -21,10 +21,10 @@ A sound whose role follows the key or the chord (tom, bass, chord, lead, pad) ha
 lane's notes as written), or the lane's notes land off the key: TUNE adds to every note.
 
 A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
-    bpm, swing (none|light|medium|heavy), energy (low|mid|high: the resting Energy), poles ("Dust + Haunt", design 16.11; "none")
+    bpm, swing (none|light|medium|heavy), energy (low|mid|high: the resting Energy), poles ("Dust + Haunt"; "none")
     loud               how loud it plays, dB (audio/Loudness.h), on its card kit where it names one: a song brought in while another plays is turned to
                        the set's level by it. starter_level_test and tools/card_kits.py check it and say what they measure
-    world_a .. world_d a world's name (design T9) or null; a = {preset, knobs, hear, seed, mischief, quantize, cycle} sets slot A up, b slot B ..
+    world_a .. world_d a world's name or null; a = {preset, knobs, hear, seed, mischief, quantize, cycle} sets slot A up, b slot B ..
     kit, card_kit      the factory kit it plays, by id; and, optional, a card kit (content/kits/card.json) by name, played instead when the card has
                        it. The two have the same roles in lane order. Lanes past the kit's `starter_sounds` are silent without the card's
     bars               the Ground's length, 1..4 (a lane holds 64 steps)
@@ -122,7 +122,7 @@ def note_of(x):
     if not m or not NOTE[0] <= int(m.group(1)) <= NOTE[1]:
         return None
     return int(m.group(1)) + (ABOVE if m.group(2) == "#" else -ABOVE)
-PHRASE_FOLLOW = {"bass": "chord", "chord": "chord", "arp": "chord", "lead": "key"}   # what a phrase's notes are (design 15); a drum kind has none
+PHRASE_FOLLOW = {"bass": "chord", "chord": "chord", "arp": "chord", "lead": "key"}   # what a phrase's notes are; a drum kind has none
 WITH_PHRASE = ("phrase", "when", "root", "mute", "level", "bare", "base", "range", "lean", "accent", "thin", "pan", "aboard", "rotate", "speed")   # all a phrase lane says: the rest is the phrase's
 HITS = set("Xxo.234yz_")
 WHEN = set(".-+!bg")   # app/Starters.cpp kWindows
@@ -351,7 +351,7 @@ def check_kits(kits, fw):
             errs.append("%s: group is one of %s" % (tag, ", ".join(KIT_GROUPS[1:])))
         poles = k.get("poles")
         if poles != "none" and (not isinstance(poles, str) or not all(p.strip() in POLES for p in poles.replace(",", "+").split("+"))):
-            errs.append("%s: poles names its pair from %s (design 16.11), or none" % (tag, ", ".join(POLES)))
+            errs.append("%s: poles names its pair from %s, or none" % (tag, ", ".join(POLES)))
         errs += ["%s: %s" % (tag, e) for e in fx_sets(k.get("fx", {}), fw)[1]]
         sounds = k.get("sounds")
         if not isinstance(sounds, list) or len(sounds) != LANES:
@@ -591,7 +591,7 @@ def check(deck, kits, fw):
             errs.append("%s: loud is how loud it plays, %d..%d dB (starter_level_test and card_kits.py check say what it measures)" % ((tag,) + LOUD))
         poles = b.get("poles")
         if poles != "none" and (not isinstance(poles, str) or not all(p.strip() in POLES for p in poles.replace(",", "+").split("+"))):
-            errs.append("%s: poles names its pair from %s (design 16.11), or none" % (tag, ", ".join(POLES)))
+            errs.append("%s: poles names its pair from %s, or none" % (tag, ", ".join(POLES)))
         if b.get("key") not in fw["notes"]:
             errs.append("%s: key is one of %s" % (tag, " ".join(fw["notes"])))
         if b.get("scale") not in fw["scales"][1:]:

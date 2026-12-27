@@ -14,7 +14,7 @@ using namespace app::v10;
 namespace lim = app::lim;
 
 static_assert(engines::colour::kParams <= cap::kColourParams, "a sound holds every COLOUR parameter");
-static_assert(sizeof(StepCore) == 8, "design-audit 05 3.2");
+static_assert(sizeof(StepCore) == 8, "a step core is 8 bytes");
 static_assert(cap::kGroundSteps <= 65535, "StepLock::pos is 16 bits");
 
 // 900 is an engine, 901 one "this build lacks", COLOUR's table the real one.

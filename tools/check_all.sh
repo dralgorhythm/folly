@@ -131,7 +131,7 @@ for f in $(git ls-files tools web/tools tests | grep -E '\.(py|sh)$'); do
     IFS= read -r -n 2 head < "$f"; [ "$head" != '#!' ] || [ -x "$f" ] || { echo "FAILED: chmod +x $f"; fail=1; }
 done
 
-step "what comments point at (tools/doc_refs.py: a design rule has its row in docs/DESIGN.md, a named doc exists, nothing needs a file outside the repo)"
+step "what comments point at (tools/doc_refs.py: a named doc exists, nothing needs a file outside the repo)"
 runf "doc_refs:|FAILED" python3 tools/doc_refs.py
 
 step "the board's checks (tools/board_checks.py: an option that passed on a card is on, and nothing waits for a card that has been played)"
