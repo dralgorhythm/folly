@@ -1806,6 +1806,7 @@ struct SlotFile {
     bool whole = false;     // it reads as a project, as far as a look at both ends can say
     bool marked = false;
     bool other = false;     // something is in it, and it is not a song of ours
+    bool unread = false;    // the card failed on the way: what is said above may be less than there is
     uint32_t generation = 0, projectBytes = 0, crc = 0;
     uint32_t save = 0;      // which save it is: its mark's own CRC, or from before there were marks its size
     LeftMark of = {};       // of a song as it was left
@@ -1839,6 +1840,7 @@ bool lookAt(int slot, int which, SlotFile& s) {
             if (s.projectBytes <= sizeof(s.of) || f_lseek(&gFile, at) != FR_OK || !src.read(&s.of, sizeof(s.of)) || memcmp(s.of.magic, "LEFT", 4) != 0) s.of = {};
         }
     }
+    s.unread = f_error(&gFile) != 0;
     f_close(&gFile);
     return true;
 }
@@ -2384,6 +2386,7 @@ bool Card::readSlot(int slot, Project& pj, Project& scratch, const SampleLib& li
     if (!mounted()) return false;
     SlotFile f[2];
     if (!lookBoth(slot, f)) return false;
+    if ((f[0].unread || f[1].unread) && (!mounted() || !lookBoth(slot, f))) return false;   // which is the newest is not known: once more, on the card mounted again (#2162)
     // the newest first, and if it does not hold up in full (its CRC is only read here) the one before it
     fellBack_ = false;
     for (int tries = 0; tries < 2; ++tries) {
@@ -2402,7 +2405,10 @@ bool Card::readSlot(int slot, Project& pj, Project& scratch, const SampleLib& li
             if (ok) workSeen_ = {f[which].generation, f[which].crc};
         }
         f_close(&gFile);
-        if (ok) return true;
+        if (ok) {
+            fellBack_ = fellBack_ || f[1 - which].unread;   // (the other may be the newer: said, for it would be the player's loss not to know)
+            return true;
+        }
         f[which].whole = false;
         fellBack_ = true;
     }
