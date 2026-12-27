@@ -270,6 +270,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     struct MidiSent {
         bool used = false, flushed = false;
         uint8_t ch = 0, note = 0;
+        bool passed = false;   // a key's: its end proves no loop either (midi/Echo.h)
     };
     static constexpr int kMidiSent = midi::kMaxNotesOut;   // (the out ring keeps room for all their note-offs)
     static_assert(kMidiSent < 64, "a sent note's slot + 1 must fit the handle's 6 bits");
@@ -572,7 +573,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     bool sendOwn(const uint8_t* b, int n, bool passed = false);
     void passThru(const midi::Event& e);
     bool keysOnScreen(int ch) const;
-    void sendNoteOff(int ch, int note) { const uint8_t m[3] = {(uint8_t)(0x80 | (ch - 1)), (uint8_t)note, 0}; sendOwn(m, 3); }   // count-ok: a MIDI message
+    void sendNoteOff(int ch, int note, bool passed = false) { const uint8_t m[3] = {(uint8_t)(0x80 | (ch - 1)), (uint8_t)note, 0}; sendOwn(m, 3, passed); }   // count-ok: a MIDI message
     bool soundingOut(int ch, int note, int except) const;   // another sent note with that channel and note is still on
     volatile int livePart_ = 0;
     MidiHeld held_[32];

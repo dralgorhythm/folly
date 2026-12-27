@@ -1372,6 +1372,18 @@ static void attacked() {
         }
         ok(r.f.notes.size() == 16 && !r.f.hanging() && !r.tp->midiLoops, "one key sixteen times, " + std::to_string(gap) + " s apart: " + std::to_string(r.f.notes.size()) + " go on");
     }
+    for (const double apart : {0.25, 0.33}) {   // a chord of ten struck eight times, and a STOP under it: the ends are the keys' too
+        a->sounds[1].out.ch = 0;
+        Rig r(*a);
+        for (int i = 0; i < 8; ++i) {
+            for (int k = 0; k < 10; ++k) r.send(midi::Type::NoteOn, 1, 50 + k, 100);
+            r.seconds(apart / 2);
+            if (i == 4) r.key(Key::Stop);
+            for (int k = 0; k < 10; ++k) r.send(midi::Type::NoteOff, 1, 50 + k, 0);
+            r.seconds(apart / 2);
+        }
+        ok(r.f.notes.size() == 80 && !r.f.hanging() && !r.tp->midiLoops, "ten keys eight times, " + std::to_string(apart) + " s apart: " + std::to_string(r.f.notes.size()) + " go on");
+    }
     {   // the cable from OUT back into IN, and a key on such a lane: it goes out, and does not go round
         a->sounds[1].out.ch = 0;
         static Rig* rig;

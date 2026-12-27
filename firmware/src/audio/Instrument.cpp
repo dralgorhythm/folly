@@ -573,7 +573,7 @@ int Instrument::sendOn(const NoteStart& n, bool passed) {
         uint8_t m[6] = {(uint8_t)(0x80 | (ch - 1)), (uint8_t)note, 0, (uint8_t)(0x90 | (ch - 1)), (uint8_t)note, (uint8_t)vel};
         const bool again = soundingOut(ch, note, -1);
         if (!sendOwn(again ? m : m + 3, again ? 6 : 3, passed)) return 0;   // the socket is behind: dropped (the retrigger's end with it)
-        sent_[s] = MidiSent{true, false, (uint8_t)ch, (uint8_t)note};
+        sent_[s] = MidiSent{true, false, (uint8_t)ch, (uint8_t)note, passed};
         return s + 1;
     }
     return 0;
@@ -588,7 +588,7 @@ bool Instrument::soundingOut(int ch, int note, int except) const {
 void Instrument::sendOff(int slot) {
     if (slot < 1 || slot > kMidiSent || !sent_[slot - 1].used) return;
     MidiSent& s = sent_[slot - 1];
-    if (!s.flushed && midiOut_ && !soundingOut(s.ch, s.note, slot - 1)) sendNoteOff(s.ch, s.note);
+    if (!s.flushed && midiOut_ && !soundingOut(s.ch, s.note, slot - 1)) sendNoteOff(s.ch, s.note, s.passed);
     s.used = false;
 }
 
@@ -598,7 +598,7 @@ void Instrument::sendAllOff() {
         MidiSent& m = sent_[s];
         if (!m.used || m.flushed) continue;
         m.flushed = true;
-        if (midiOut_ && !soundingOut(m.ch, m.note, s)) sendNoteOff(m.ch, m.note);
+        if (midiOut_ && !soundingOut(m.ch, m.note, s)) sendNoteOff(m.ch, m.note, m.passed);
     }
 }
 
