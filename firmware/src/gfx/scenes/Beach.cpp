@@ -32,6 +32,7 @@ enum { MODEL, CUTOFF, RESO, DRIVE, ENV, HPF, ENV2, WHEEL };      // count-ok: PG
 constexpr int kHorizon = 222, kShallows = 300, kSand = 414;
 constexpr int kLeft = 80, kBar = 5, kRowW = kSampleBars * kBar;
 constexpr uint32_t kLazy = 100;         // ms: what moves less than two pixels in that long is drawn again only that often
+constexpr int kFine = Canvas::kFine;    // a crest glides between the pixels
 constexpr float kOctaves = 9.965784f;   // 20 Hz to 20 kHz, the page's width
 constexpr Figure kRuns[] = {{6, 2, 43, 21}, {52, 4, 43, 23}, {98, 3, 43, 23}, {144, 2, 43, 25}}, kSits = {193, 1, 26, 29}, kLooksUp[] = {{225, 0, 25, 30}, {257, 0, 25, 30}}, kLies[] = {{6, 32, 37, 21}, {46, 32, 37, 21}};
 constexpr Figure kSunFig = {178, 33, 45, 45}, kKiteFig = {233, 34, 23, 33}, kFires[] = {{6, 74, 24, 30}, {34, 74, 24, 30}, {62, 74, 24, 30}, {90, 74, 24, 30}};
@@ -64,7 +65,7 @@ void surf(Canvas& cv, const Moves& moves) {
     const uint32_t ms = moves.runMs;
     int16_t* const ys = gColumns.a;
     const float in = 7.0f * swaying(ms, 5200) + 15.0f * ringing(moves, 260.0f, 700.0f), along = 2.0f * kPi * (float)(ms % 9000u) / 9000.0f;
-    for (int x = 0; x < kWidth; ++x) ys[x] = (int16_t)(363 + nearest(in + 5.0f * sinf((float)(x / kPx) * 0.039f + along) + 3.0f * sinf((float)(x / kPx) * 0.092f - along)));
+    for (int x = 0; x < kWidth; ++x) ys[x] = (int16_t)(363 + nearest(in + 5.0f * sinf((float)x * 0.013f + along) + 3.0f * sinf((float)x * 0.0307f - along)));
     cv.curve(0, ys, kWidth, 2 * kPx, kFoam);
 }
 
@@ -105,7 +106,7 @@ void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         const uint32_t hot = mix(lane, kLit, 150);
         for (int mirror = 0; mirror < 2; ++mirror) {   // count-ok: the rocks over the water, then their likeness in it
             for (int i = 0; i < kRowW; ++i) {
-                const int h = kPx + nearest((float)wave[i / kBar] * tall / 127.0f);
+                const int b = i / kBar, after = b + 1 < kSampleBars ? wave[b + 1] : wave[b], next = (float)(after - wave[b]) * tall > 127.0f * (float)kHitFront ? wave[b] : after, h = kPx + nearest((float)(wave[b] * kBar + (next - wave[b]) * (i % kBar)) * tall / (127.0f * (float)kBar));
                 up[i] = (int16_t)(mirror ? kShallows + 6 : kShallows - h);
                 foot[i] = (int16_t)(mirror ? kShallows + 6 + h * 2 / 5 : kShallows);
                 pick[i] = kLeft + i < xs || kLeft + i >= xe;
@@ -201,41 +202,41 @@ void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float 
             }
             const float h = clampf(kRest + 30.0f * log10f(m > 1e-6f ? m : 1e-6f), 0.0f, 195.0f);   // 3 px a dB
             const float up = h + swell * (h < 60.0f ? h / 60.0f : 1.0f) * sinf((float)x * 0.019f - run);
-            rise[s] = (int16_t)nearest(bits > 0.0f ? stair(up - edge, tall, bits < 0.2f ? 5.0f * bits : 1.0f) + edge : up);
+            rise[s] = (int16_t)nearest((float)kFine * (bits > 0.0f ? stair(up - edge, tall, bits < 0.2f ? 5.0f * bits : 1.0f) + edge : up));
         }
     };
-    auto shown = [&](float part) { for (int x = 0; x < kWidth; ++x) ys[x] = (int16_t)(kFoot - nearest((float)rise[x] * part)); };
+    auto shown = [&](float part) { for (int x = 0; x < kWidth; ++x) ys[x] = (int16_t)(kFoot * kFine - nearest((float)rise[x] * part)); };
     if (v[WHEEL] > 0) {   // a line in the air: where a keyboard's mod wheel, all the way up, opens it
         const float at = base;
         base *= exp2f(2.0f * (float)v[WHEEL] / 127.0f);
         wave(0.0f, 0.0f, 0);
         base = at;
         shown(1.08f);   // (clear of the crest, so that its first click shows)
-        cv.curve(0, ys, kWidth, kPx, mix(kFoam, kDeep, 110));
+        cv.line(0, ys, kWidth, kPx, mix(kFoam, kDeep, 110));
     }
     if (high > 0.0f) {   // behind, where a hit throws it
         wave(1.0f, 0.0f, 0);
         shown(1.0f);
-        cv.curve(0, ys, kWidth, kPx, mix(kFoam, kFace, 150), kFoot, kFace, 70);
+        cv.line(0, ys, kWidth, kPx, mix(kFoam, kFace, 150), kFoot, kFace, 70);
     }
     auto comes = [&](const Moves& m) { wave(thrown(m), 3.5f + 5.0f * thrown(m) + 8.0f * fabsf(turn.spring()), m.runMs); };
     comes(in.moves);
     shown(1.0f);
-    cv.curve(0, ys, kWidth, 3 * kPx, kFoam, kFoot, mix(lane, kShoal, 40), 255);   // the water in three tones: light where it is thin under the foam, dark at its foot
+    cv.line(0, ys, kWidth, 8, kFoam, kFoot, mix(lane, kShoal, 40), 255);   // the water in three tones: light where it is thin under the foam, dark at its foot
     wave(0.0f, 3.5f, slow.runMs);   // (a hit throws the crest; the water under it stays)
-    const auto step = [&](float part) { for (int x = 0; x < kWidth; ++x) ys[x] = (int16_t)(kFoot - nearest((float)rise[x] * part / (float)kPx) * kPx); };   // in art pixels: it stands still while the swell is small
+    const auto step = [&](float part) { for (int x = 0; x < kWidth; ++x) ys[x] = (int16_t)(kFoot - nearest((float)rise[x] * part / (float)(kPx * kFine)) * kPx); };   // in art pixels: it stands still while the swell is small
     step(kSecond);
     cv.curve(0, ys, kWidth, kPx, mix(lane, kMidSea, 40), kFoot, mix(lane, kMidSea, 40), 255);
     step(kThird);
     cv.curve(0, ys, kWidth, kPx, mix(lane, kDeep, 30), kFoot, mix(lane, kDeep, 30), 255);
     const float part = (float)(slow.runMs % 9000u) / 9000.0f, climbs = 0.12f + 0.7f * part;   // a glint climbs its face, from the foot up into the foam
-    shown(climbs);
+    step(climbs);
     cv.curve(0, ys, kWidth, 2 * kPx, mix(mix(lane, 0x6cb0b4, 40), mix(lane, climbs > kSecond ? kShoal : climbs > kThird ? kMidSea : kDeep, 40), nearest(200.0f * sinf(kPi * part))));
     comes(in.moves);
     shown(1.0f);
     for (int i = 0; i < 6 && hit > 0.15f; ++i) {   // count-ok: spray, off the crest where it breaks
         const int x = 75 + i * 150, up = nearest(hit * (18.0f + 9.0f * (float)(i * 7 % 4)));
-        if (rise[x] > 30) cv.fill(x + nearest(30.0f * (1.0f - hit)), ys[x] - up, 2 * kPx, 2 * kPx, kFoam, nearest(255.0f * hit));
+        if (rise[x] > 30 * kFine) cv.fill(x + nearest(30.0f * (1.0f - hit)), ys[x] / kFine - up, 2 * kPx, 2 * kPx, kFoam, nearest(255.0f * hit));
     }
     surf(cv, slow);
     // the camp: a tent, the fire with sparks over it, and Fern, who looks up at the kite now and then and else lies there wagging

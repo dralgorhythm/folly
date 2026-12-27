@@ -21,6 +21,13 @@ extern Waves gWaves;
 struct Columns { int16_t a[kWidth + 1], b[kWidth + 1]; uint8_t pick[kWidth]; };
 extern Columns gColumns;
 
+// A sample's outline, its tops in `top`, is cut straight from peak to peak, but the front of a hit stands upright on its own column: a slope up to it
+// would show it before its beat.
+constexpr int kHitFront = 3 * art::kPx;   // a rise of more than this from one column to the next is one
+inline void cutStraight(const int16_t* top, uint8_t* pick, int n) {
+    for (int i = 0; i < n; ++i) if (i + 1 == n || top[i] - top[i + 1] <= kHitFront) pick[i] |= Canvas::kLeads;
+}
+
 // The one voice an engine plays for a picture, and its compiled patch
 struct PictureVoice { alignas(8) uint8_t patch[cap::kPatchBytes], voice[cap::kVoiceBytes]; };
 extern PictureVoice gPictureVoice;

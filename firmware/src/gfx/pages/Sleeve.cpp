@@ -1,6 +1,7 @@
 #include "gfx/pages/Sleeve.h"
 
 #include "gfx/ArtPixel.h"
+#include "gfx/WaveScratch.h"
 #include "gfx/scenes/Shapes.h"
 
 namespace gfx::page {
@@ -72,24 +73,27 @@ static void roleGlyph(Canvas& cv, int cx, int cy, int p, int role, uint32_t c, u
 static void sleeveArt(Canvas& cv, const Sleeve& s, int cx, int cy, int p, uint32_t ink, uint32_t bg) {
     if (s.kind == 0) { roleGlyph(cv, cx, cy, p, s.role, ink, bg); return; }
     uint32_t h = seedHash(s.seed);
-    if (s.kind == 1 && s.data && s.len) {   // the waveform: each column's peak, from a few dozen frames of its stretch (cheap at any length)
+    if (s.kind == 1) {   // the waveform, cut straight from column to column: each one's peak, from a few dozen frames of its stretch (cheap at any length)
         constexpr int kTaps = 32;
-        const int kCols = p >= 6 ? 24 : 12, cw = 12 * p / kCols;   // a big sleeve: finer columns over the same width
-        for (int c = 0; c < kCols; ++c) {
-            const uint32_t a = (uint32_t)((uint64_t)s.len * c / kCols), b = (uint32_t)((uint64_t)s.len * (c + 1) / kCols);
-            const uint32_t step = b > a + kTaps ? (b - a) / kTaps : 1;
-            int pk = 0;
-            for (uint32_t i = a; i < b; i += step) { const int v = s.data[i] < 0 ? -s.data[i] : s.data[i]; if (v > pk) pk = v; }
-            const int amp = 1 + (int)(5.0f * sqrtf((float)pk / 32768.0f) + 0.5f);   // art pixels each way, 1..6, square-root scaled so a tail still shows
-            cv.fill(cx + (c - kCols / 2) * cw, cy - amp * p, cw - 1 > 0 ? cw - 1 : 1, 2 * amp * p, ink);
+        const int cols = p >= 6 ? 24 : 12, cw = 12 * p / cols;   // a big sleeve: finer columns over the same width
+        for (int c = 0; c < cols; ++c, h = seedHash(h)) {
+            int amp;   // px each way, up to 6 art pixels, square-root scaled so a tail still shows
+            if (s.data && s.len) {
+                const uint32_t a = (uint32_t)((uint64_t)s.len * c / cols), b = (uint32_t)((uint64_t)s.len * (c + 1) / cols);
+                const uint32_t step = b > a + kTaps ? (b - a) / kTaps : 1;
+                int pk = 0;
+                for (uint32_t i = a; i < b; i += step) { const int v = s.data[i] < 0 ? -s.data[i] : s.data[i]; if (v > pk) pk = v; }
+                amp = p + (int)((float)(5 * p) * sqrtf((float)pk / 32768.0f));
+            } else {
+                const int mid = cols / 2, off = c < mid ? mid - c : c - mid;   // not read yet: one from its seed
+                amp = p + (int)(h % 5) * p * (mid - off) / mid;
+            }
+            gColumns.a[c] = (int16_t)(cy - amp);
+            gColumns.b[c] = (int16_t)(cy + amp);
+            gColumns.pick[c] = 0;
         }
-        return;
-    }
-    if (s.kind == 1) {
-        for (int x = -6; x < 6; ++x, h = seedHash(h)) {   // count-ok: twelve art pixels across
-            const int a = 1 + (int)(h % 5) * (6 - (x < 0 ? -x : x)) / 6;
-            cv.fill(cx + x * p, cy - a * p, p - 1 > 0 ? p - 1 : 1, 2 * a * p, ink);
-        }
+        cutStraight(gColumns.a, gColumns.pick, cols);
+        cv.columns(cx - cols / 2 * cw, gColumns.a, gColumns.b, gColumns.pick, cols, ink, ink, cw);
         return;
     }
     for (int i = 0; i < kSounds; ++i)
