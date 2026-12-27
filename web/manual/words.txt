@@ -245,6 +245,7 @@ MAIN: The volume of everything.
 FILTER: Left of the middle closes the whole mix down, right thins it out. The middle is off.
 RESO: Rings at the filter's edge.
 DRIVE: Warm at first, then dirty, about as loud as before.
+MODEL: Which filter the whole mix goes through.
 BITS: Fewer bits: grainy, then broken.
 RATE: A lower sample rate: hollow, then ringing.
 
@@ -345,8 +346,6 @@ WANDER: The chance that a near relative plays instead.
 ADVANCE: What moves the chords on: the BAR, or one voice of a World.
 TURNAROUND: The last bar of a held FILL plays the fifth chord, and the bar line comes home.
 CLOCK: Who keeps time: INT is Folly, MIDI and SYNC are the sockets.
-TEMP RELEASE: What letting go of TEMP does: PUNCH snaps home, GLIDE slides.
-TEMP LAND: Where it lands: the next 16TH, BEAT or BAR.
 MIDI CH: The channel this lane sends and hears on.
 TRIG NOTE: The note that plays the lane when lanes share a channel.
 SHARING: How many lanes are on this channel, or, for a tune on lanes 8 to 10, the channel its notes go out on. It only shows.

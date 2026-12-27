@@ -138,16 +138,18 @@ static void testStage() {
     Canvas cv(arena, sizeof arena);
     cv.begin(*bd);
     const std::vector<uint16_t> empty = picture(cv);
-    uint8_t tall[theatre::kAcross], low[theatre::kAcross];
-    memset(tall, 255, sizeof tall);
-    memset(low, 22, sizeof low);   // (its foot lies in shade, in a darker tone)
+    theatre::High tall[theatre::kAcross], low[theatre::kAcross];
+    std::fill_n(tall, theatre::kAcross, 765);
+    std::fill_n(low, theatre::kAcross, 66);   // (its foot lies in shade, in a darker tone)
+    uint8_t torn[theatre::kAcross];
+    memset(torn, 22, sizeof torn);
     cv.begin(*bd);
     {
         theatre::Stage s(cv);
-        s.front(low, {0x00ff00, 0x00ffff}, 0.0f, 54);
+        s.front(low, {0x00ff00, 0x00ffff}, 0.0f);
         s.keep(1);
         s.ridge(tall, {0xff0000, 0xffff00});
-        s.bank(low, 60, 1, 0x0000ff);
+        s.bank(torn, 60, 1, 0x0000ff);
     }
     CHECK(!cv.overflowed(), "it fits the list");
     const std::vector<uint16_t> full = picture(cv);

@@ -35,7 +35,10 @@ using core::ParamDef;   // core/ParamDef.h: name, range, default, how it reads, 
 // shared COLOUR page is face one of the Colour group, so an engine adds at most two there.
 constexpr uint8_t kNoParam = 0xFF;
 enum class Group : uint8_t { Excite, Body, Colour };
-struct PageDef { const char* name; Group group; uint8_t knob[cap::kPageKnobs]; };
+constexpr uint8_t kNoPage = 0xFF;
+// behind: the index in pages[] of the page whose knobs lie behind these, place for place (the panel shows them while the knob key is held, and these behind
+// them there). A knob of one name keeps its place on both. kNoPage: a page with none, or one that another names.
+struct PageDef { const char* name; Group group; uint8_t knob[cap::kPageKnobs]; uint8_t behind = kNoPage; };
 
 enum ListenMode : uint8_t { kSmooth = 1, kPerHit = 2, kPerBar = 4 };
 // How a listen at x (-1..1) moves the point's knobs, in the knob's own units (engines/ListenLaw.h): adds x * by; adds whole steps of it; times
@@ -106,6 +109,11 @@ struct EngineDesc {
     UnitId          id;
     const char*     name;
     const ParamDef* params; uint8_t nParams;    // the engine's own parameters (COLOUR is the shared stage, not listed here)
+    // One of them the host knows by its name, TUNE. A knob called TUNE that shows Display::Pitch is where the whole sound lies: 600 plays a note as it is
+    // written and every 120 is an octave (app/Model.h kPlainTune, kTuneOctave). For a sound that follows the key or the chord the host brings it to a whole
+    // octave and counts those octaves in where the lane's notes lie (app/Params.cpp tuneToC, app::tunedBy). MOD held and a knob called TUNE turned aims a
+    // mover at PITCH, whatever it shows, where the engine has kBends and none of its listen points holds that knob: a point that does is aimed at first
+    // (app/UiMovers.cpp). So call no other knob TUNE; an engine without one has none of this.
     const PageDef*  pages;  uint8_t nPages;     // a key's faces in list order (EXCITE, BODY first). The host owns the shared COLOUR page
     uint16_t        patchBytes;                 // <= cap::kPatchBytes
     uint16_t        voiceBytes;                 // <= cap::kVoiceBytes

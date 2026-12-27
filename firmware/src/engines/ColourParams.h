@@ -26,6 +26,10 @@ constexpr bool ofMix(int i) { return i == LEVEL || i == PAN || i >= kOfSound; } 
 extern const ParamDef kParamDefs[kParams];
 extern const PageDef kPage;      // the eight on the COLOUR key: face one of COLOUR on every lane (app/modes/Views.h kFaceColour)
 
+// FILTER within this of its centre is off: an endless encoder needs somewhere to rest
+constexpr int16_t kDeadZone = 10;
+constexpr bool filterOpen(int16_t filter) { return filter < -kDeadZone || filter > kDeadZone; }
+
 // The stage's lane units for values `v` with the shed rungs in `mask` taken (engines/Colour.h cost() after shed(), Rung bits), for the
 // cost model, which does not include the DSP headers (app/CostBridge).
 constexpr int kShedRungs = 3;   // Rung's bits: bits, rate, filter quality
