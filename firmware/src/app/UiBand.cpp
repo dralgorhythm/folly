@@ -38,18 +38,53 @@ bool Ui::bandKeyDown(Key k) {
     if (k == Key::Copy) {
         clip_.putPattern(clean(), tp_.pat);   // (a card on the table or a held TEMP stays here)
         say(Toast::PatternCopied, tp_.pat + 1);
-    } else if (k == Key::Paste) pasteGroundOn();
-    else if (k == Key::Clear) emptyGroundKey();
-    else if (!holds_.keptAt || clock_.nowMs() - holds_.keptAt >= feel::kSlipMs) {   // (else a bounce: two Grounds alike)
-        holds_.keptAt = clock_.nowMs();
-        rowMode_.keepThat();
+    } else if (k == Key::Clear) emptyGroundKey();
+    else if (!holds_.madeAt || clock_.nowMs() - holds_.madeAt >= feel::kSlipMs) {   // (else a bounce: two Grounds alike)
+        holds_.madeAt = clock_.nowMs();
+        if (k == Key::Paste) pasteGroundOn();
+        else rowMode_.keepThat();
     }
     return true;
 }
 
 // A Ground just made: there, unless the song plays, which goes on. Playing, it comes when this one ends.
 void Ui::goToMade(int ground) {
-    if (!songOn() && ground != tp_.pat) selectPattern(ground);
+    if (songOn() || ground == tp_.pat) return;
+    undo_.madeGround(ground, tp_.pat);
+    selectPattern(ground);
+}
+
+// UNDO of a Ground just made, while it is the one in hand: back to the one before it, and then it goes. Playing, that is on the bar line.
+bool Ui::leavesMade(const Undo::Tag& t) {
+    if (t.made < 0 || tp_.pat != t.made || songOn()) return false;
+    if (!tp_.playing) {
+        selectPattern(t.madeFrom);
+        return false;
+    }
+    if (oldAsks(t)) return true;
+    {
+        const AudioHold hold(engine_);
+        tp_.nextPat = -1;
+        tp_.rowNextAt = (uint8_t)t.madeFrom;
+        tp_.rowNext = RowNext::Loop;
+    }
+    madeLeaves_ = t.opened;
+    say(Toast::BackToGround, t.madeFrom + 1);
+    dirty();
+    return true;
+}
+void Ui::madeGoes() {
+    if (!madeLeaves_) return;
+    const Undo::Tag* const top = undo_.top();
+    const bool still = top && top->opened == madeLeaves_;   // (else something was played in since: UNDO has that next)
+    if (still && tp_.playing && tp_.pat == top->made && tp_.rowNext == RowNext::Loop) return;
+    madeLeaves_ = 0;
+    if (!still) return;
+    if (!tp_.playing) {   // (stopped before the line)
+        tp_.rowNext = RowNext::None;
+        tp_.pat = (uint8_t)top->madeFrom;
+    }
+    if (tp_.pat != top->made) undoDue_ = DueUndo;
 }
 
 // Into the first empty Ground from this one on (or from the one that waits), never over one
@@ -123,7 +158,7 @@ void Ui::breakKey() {
 void Ui::breakLane(int i) {
     tp_.breakWant = (uint16_t)(tp_.breakWant ^ 1u << i);
     if (tp_.breakWant >> i & 1) say(Toast::LaneOutAtBar, i + 1);
-    else say(Toast::LaneInAtBar, i + 1);
+    else say(laneMuted(pj_, tp_, i) ? Toast::LaneInMuted : Toast::LaneInAtBar, i + 1);
     dirty();
 }
 

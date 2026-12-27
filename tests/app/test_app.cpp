@@ -205,7 +205,7 @@ struct Rig {
     void mix() { if (ui->mode() != Mode::Mixer) key(Key::Mixer); }
     // okLoad, undoes: the press and, where it asks, its second
     void memory(int slot = 0) { if (ui->mode() != Mode::ProjectM) key(Key::File); toRow(*ui, slot); }
-    void again(Key k, bool shift) { if (!ui->asking()) return; sv.now += 160; if (shift) shiftKey(k); else key(k); }
+    void again(Key k, bool shift) { if (!ui->asking()) return; sv.now += 420; if (shift) shiftKey(k); else key(k); }
     void okLoad() { const int s = ui->slot(); memory(s); key(Key::Ok); again(Key::Ok, false); memory(s); }
     void undoes() { key(Key::SongK); again(Key::SongK, false); }
     void saves() { shiftKey(Key::Ok); again(Key::Ok, true); }
@@ -1679,6 +1679,7 @@ static void testShortWays() {
         ok(!memcmp(&r.pj->grounds[empty], &was, sizeof was), "one UNDO takes the copy out");
         for (int i = 0; i < kGrounds; ++i) r.pj->grounds[i] = one;
         r.tp.pat = 0;
+        r.sv.now += 1000;
         r.shiftKey(Key::Copy); r.shiftKey(Key::Paste);
         ok(r.tp.pat == 0 && r.toast() == "NO GROUND IS EMPTY", "with every Ground in use it says so and stays");
     }
@@ -7906,7 +7907,7 @@ static void testPasteHoldsAudio() {
     ok(r.sv.holds == h + 1 && r.sv.held == 0, "a pasted pattern is copied under the audio hold");
     h = r.sv.holds;
     r.key(Key::SongK);
-    ok(r.sv.holds == h + 1 && r.sv.held == 0, "its undo restores the pattern under the hold");
+    ok(r.sv.holds == h + 2 && r.sv.held == 0, "its undo goes back to the Ground before, and empties the one it left in a hold of its own");
     {
         const AudioHold a(r.sv);
         { const AudioHold b(r.sv); ok(r.sv.held == 2, "a hold inside a hold"); }

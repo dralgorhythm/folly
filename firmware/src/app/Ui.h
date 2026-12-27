@@ -568,6 +568,10 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool bandKeyDown(Key k);
     void plainDown(Key k);
     void goToMade(int ground) override;
+    uint32_t madeLeaves_ = 0;   // the step of UNDO whose Ground goes once it no longer plays; 0: none
+    bool leavesMade(const Undo::Tag& t);
+    void madeGoes();
+    bool oldAsks(const Undo::Tag& t);
     void pasteGroundOn();
     void playAll();
     void saveAll();
@@ -790,7 +794,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     Ask ask_ = Ask::None;
     int askOn_ = 0;                     // what it is about (a slot, the undos there are)
     uint32_t askAt_ = 0;
-    bool confirmed(Ask what, int on, Toast question, const char* name = nullptr);
+    bool confirmed(Ask what, int on, Toast question, const char* name = nullptr, uint32_t bounceMs = 0);
+    bool askOpen() const;
     int unkeptAt_ = 0;                  // the undos there were, and one, when the device's own was last changed (a cable's knob, a controller forgotten): UNDO does not reach those; 0: none
     void letAskGo();
     static constexpr uint32_t kOldMs = 30000, kOldGoesOnMs = 10000;   // while playing: a change this old is asked about before UNDO takes it back; then not again for so long

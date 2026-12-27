@@ -62,6 +62,7 @@ public:
     struct Tag {
         Kind kind = Kind::Edit;
         uint8_t slot = 0;
+        int8_t made = -1, madeFrom = -1;   // it made this Ground and took the hand there from that one
         uint32_t at = 0;                 // when it was last added to, ms
         uint32_t opened = 0;             // which gesture it is, counted since the start
         uint32_t from = 0, landed = 0;   // the changes that landed in it: after number `from` and up to `landed` (Transport::landed)
@@ -110,6 +111,11 @@ public:
         at_ = 0;
     }
     // What the gesture is called, in UNDONE: @. `wide`: it changes more than the sounds, the effects and the Ground on show.
+    void madeGround(int to, int from) {
+        tag_.made = (int8_t)to;
+        tag_.madeFrom = (int8_t)from;
+        if (own_ && j_.open()) j_.undoTag() = tag_;
+    }
     void name(const char* what, bool wide = false, Kind kind = Kind::Edit, int slot = 0) {
         tag_.name.clear();
         tag_.name.add(what);

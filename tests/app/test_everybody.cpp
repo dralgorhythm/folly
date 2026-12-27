@@ -95,6 +95,45 @@ void groundsOn() {
     }
 }
 
+int shown(Hands& r) { int n = 0; for (int g = 0; g < kGrounds; ++g) n += !groundEmpty(*r.pj, r.pj->grounds[g]); return n; }
+
+// UNDO of a Ground made on the way: the band goes back to the one before, and never plays an empty one
+void groundsBack() {
+    for (const Key made : {Key::Paste, Key::Add}) for (const bool stops : {false, true}) {
+        Hands r;
+        r.open(viewOf(Place::Home), 0, true);
+        const std::string at = std::string(made == Key::Paste ? "P" : "the dot") + (stops ? ", then STOP" : "");
+        for (int i = 0; i < 9; ++i) r.bar();
+        const int from = r.tp.pat, had = shown(r);
+        r.all(Key::Copy);
+        r.all(made);
+        const int to = r.tp.nextPat;
+        for (int i = 0; i < 9 && r.tp.pat == from; ++i) r.bar();
+        ok(to >= 0 && r.tp.pat == to && shown(r) == had + 1, at + ": the new Ground plays");
+        r.key(Key::SongK);
+        r.ui->tick();
+        ok(shown(r) == had + 1 && r.said().find("BACK TO GROUND") != std::string::npos, at + ", UNDO: it plays on to the line: " + r.said());
+        if (stops) r.press(Key::Stop); else r.bar();
+        r.rest(100);
+        ok(r.tp.pat == from && shown(r) == had && (stops || r.tp.playing), at + ", UNDO: back where the hand was, and it is gone");
+        if (stops) continue;
+        r.all(Key::SongK);
+        ok(shown(r) == had + 1 && r.tp.pat == from, at + ", REDO: it is there again");
+    }
+    Hands r;
+    r.open(viewOf(Place::Home), 0, false);
+    const int had = shown(r);
+    r.all(Key::Copy);
+    r.ui->keyDown(Key::Shift);
+    r.key(Key::Paste); r.sv.now += 60; r.key(Key::Paste);
+    r.ui->keyUp(Key::Shift);
+    r.rest();
+    ok(shown(r) == had + 1, "a bounced P makes one Ground");
+    r.all(Key::Paste);
+    r.press(Key::SongK); r.press(Key::SongK);
+    ok(shown(r) == had && r.tp.pat == 0, "two made, two UNDOs: back on the first");
+}
+
 int heard(Hands& r) { int n = 0; for (int l = 0; l < kLanes; ++l) n += r.ui->laneHeard(l); return n; }
 uint32_t lastHit(Hands& r) { uint32_t at = 0; for (int l = 0; l < kLanes; ++l) at = at > r.tp.hitAtMs[l] ? at : (uint32_t)r.tp.hitAtMs[l]; return at; }
 
@@ -146,6 +185,7 @@ void theBreak() {
 int main() {
     everyPage();
     groundsOn();
+    groundsBack();
     theBreak();
     printf("everybody: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

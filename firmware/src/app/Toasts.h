@@ -76,6 +76,7 @@
     X(OutIsIn, "OUT GOES INTO IN")                         \
     X(SongChangeOff, "SONG CHANGE: SEE CABLES")              \
     X(StayingOn, "STAYING ON GROUND #")                      \
+    X(BackToGround, "BACK TO GROUND #")                      \
     X(ShowOn, "DEMO: ANY KEY ENDS")                  \
     X(ShowOver, "@ IS BACK")                               \
     X(EndOfSong, "END OF SONG")                             \
@@ -158,6 +159,7 @@
     X(BreakWantsPlay, "NOTHING PLAYS: NO BREAK")            \
     X(LaneOutAtBar, "LANE # OUT NEXT")                \
     X(LaneInAtBar, "LANE # IN NEXT")                  \
+    X(LaneInMuted, "LANE # STILL MUTED")                  \
     X(HoldDotFirst, "HOLD " GLYPH_KEEP ", THEN " GLYPH_OK) \
     X(GroundKept, "GROUND # KEPT")                          \
     X(KeptMerged, "KEPT, # DOUBLES MERGED")                 \
@@ -401,6 +403,7 @@
     X(AmpsTaken, "BOTH AMPS IN USE: @") \
     X(ShowAgain, GLYPH_OK " AGAIN PLAYS THE DEMO") \
     X(AgainReplaces, GLYPH_OK " REPLACES @") \
+    X(AgainSavesOver, GLYPH_OK " SAVES OVER @") \
     X(SongNoSlot, "NO EMPTY SLOT: RIGHT S BRINGS BACK @") \
     X(WorkNoSlot, "NO EMPTY SLOT: SONG FROM BEFORE NOT KEPT") \
     X(NoEmptySlot, "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE") \
