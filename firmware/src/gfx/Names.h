@@ -16,11 +16,13 @@ template <int N>
 int upperWidth(app::Str<N>& t, const char* s) {
     t.clear();
     t.add(s);
-    for (int i = 0; i < t.n; ++i) if (t.s[i] >= 'a' && t.s[i] <= 'z') t.s[i] = (char)(t.s[i] - 'a' + 'A');
+    for (int i = 0; i < t.n; ++i)
+        if (t.s[i] >= 'a' && t.s[i] <= 'z') t.s[i] = (char)(t.s[i] - 'a' + 'A');
     return Canvas::measure(fonts::kDisplay600_16, t.c_str(), 5);
 }
 
-// Names in a row, centred, the one that is on lit, and a dot at the one the player came with (`came`, -1: none). `sheet`: on a strip of their own, over a bare picture.
+// Names in a row, centred, the one that is on lit, and a dot at the one the player came with (`came`, -1: none).
+// `sheet`: on a strip of their own, over a bare picture.
 constexpr int kRing = 11, kRingGap = 6;
 template <class NameAt>
 int rowWidth(int from, int n, int gap, int came, NameAt nameAt) {
@@ -29,9 +31,12 @@ int rowWidth(int from, int n, int gap, int came, NameAt nameAt) {
     for (int i = from; i < from + n; ++i) w += upperWidth(t, nameAt(i)) + gap + (i == came ? kRing + kRingGap : 0);
     return w;
 }
-struct Lit { int x = 0, w = 0; };   // where the name that is on stands
+struct Lit {
+    int x = 0, w = 0;
+};   // where the name that is on stands
 template <class NameAt>
-Lit draw(Canvas& c, uint32_t accent, int cx, int y, int n, int on, int gap, NameAt nameAt, bool sheet = false, int from = 0, int came = -1) {
+Lit draw(Canvas& c, uint32_t accent, int cx, int y, int n, int on, int gap, NameAt nameAt, bool sheet = false,
+         int from = 0, int came = -1) {
     app::Str<32> t;
     const int w = rowWidth(from, n, gap, came, nameAt);
     int x = cx - w / 2;
@@ -84,6 +89,6 @@ inline void title(Canvas& c, const char* s, uint32_t ink) {
     c.text(fonts::kDisplay600_16, kWidth / 2, kTopY + 3, s, ink, Align::Center, 5);
 }
 
-}  // namespace gfx::names
+}   // namespace gfx::names
 
 #endif

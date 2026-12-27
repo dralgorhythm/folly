@@ -4,8 +4,9 @@
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
-// AMP: fx/FxAmp.h as a lane's effect. The pool lends out cap::kAmpSlots of them. DRIVE spans 25 dB of level: with GAIN at EVEN the output is brought back to
-// what came in, at once by kLouder and then by listening. OWN leaves the amp's level alone, which old songs need; GAIN is on no page.
+// AMP: fx/FxAmp.h as a lane's effect. The pool lends out cap::kAmpSlots of them. DRIVE spans 25 dB of level: with GAIN
+// at EVEN the output is brought back to what came in, at once by kLouder and then by listening. OWN leaves the amp's
+// level alone, which old songs need; GAIN is on no page.
 namespace fx {
 namespace lane {
 namespace {
@@ -34,23 +35,28 @@ const uint8_t kPages[kModels][cap::kPageKnobs] = {AMP_PAGE, AMP_PAGE, AMP_PAGE, 
 // dB over the input with DRIVE at kAt, for a drum, a bass and a chord at a lane's usual level
 constexpr int kSteps = 4;
 constexpr float kAt[kSteps] = {0.0f, 0.25f, 0.5f, 1.0f};
-constexpr float kLouder[kModels][kSteps] = {{-16.0f, -7.0f, 1.2f, 10.0f}, {-2.0f, 3.2f, 5.7f, 8.1f}, {3.5f, 5.8f, 7.4f, 9.1f}, {-4.2f, -1.5f, 2.6f, 7.6f}};
+constexpr float kLouder[kModels][kSteps] = {
+    {-16.0f, -7.0f, 1.2f, 10.0f}, {-2.0f, 3.2f, 5.7f, 8.1f}, {3.5f, 5.8f, 7.4f, 9.1f}, {-4.2f, -1.5f, 2.6f, 7.6f}};
 constexpr float kDbToOct = 0.16609640f;   // dB / 20 * log2(10)
 constexpr float kListen = 1.0f / (0.2f * 44100.0f);
 constexpr int kEvery = 8;   // blocks between two settings handed on: resolving an amp is a tenth of a block
 constexpr float kToneStep = 3.0f;   // dB the tone knobs move in one of those, too small to hear the filters step
 
-// The amp turns the phase of low notes (measured: BASS by half a turn at 240 Hz, LEAD at 82 Hz, CRUNCH below 50), so the lane's own sound beside
-// it has to go along: a second-order all-pass (s^2 - as + b) / (s^2 + as + b). A and B here are octaves, log2 of a T/2 and of b T^2/4. At
-// kStill's nothing turns. LITE and CLEAN hardly turn: theirs is shut.
-struct Corners { float a, b; };
+// The amp turns the phase of low notes (measured: BASS by half a turn at 240 Hz, LEAD at 82 Hz, CRUNCH below 50), so
+// the lane's own sound beside it has to go along: a second-order all-pass (s^2 - as + b) / (s^2 + as + b). A and B here
+// are octaves, log2 of a T/2 and of b T^2/4. At kStill's nothing turns. LITE and CLEAN hardly turn: theirs is shut.
+struct Corners {
+    float a, b;
+};
 constexpr Corners kStill = {7.64f, 13.29f};
 constexpr Corners kTurn[kModels] = {kStill, {-7.55f, -19.10f}, {-6.51f, -15.02f}, {-5.31f, -11.62f}};
 constexpr float kFrom = 5.0f;   // 1 / the WET where the corners have arrived
-constexpr float kIn = 20.0f;    // 1 / the WET where the filter is fully open; at WET 0 it is shut (c2 = 0)
+constexpr float kIn = 20.0f;   // 1 / the WET where the filter is fully open; at WET 0 it is shut (c2 = 0)
 
 // A normalised lattice: whatever its corners do it never puts out more than went in
-struct Lattice { float k1, c1, k2, c2; };
+struct Lattice {
+    float k1, c1, k2, c2;
+};
 Lattice lattice(float a, float b) {
     const float d1 = 1.0f / (1.0f + b), d2 = 1.0f / (1.0f + a + b);
     return {(b - 1.0f) * d1, 2.0f * sqrtf(b) * d1, (1.0f - a + b) * d2, 2.0f * sqrtf(a * (1.0f + b)) * d2};
@@ -63,7 +69,7 @@ struct State {
     AmpSettings want, given;   // where the knobs stand, and how far the amp has been told
     float base, baseTo, level, levelTo, trim, inE, outE;
     Corners at;
-    float open;     // 0: nothing to turn, and the filter is shut
+    float open;   // 0: nothing to turn, and the filter is shut
     Lattice now;
     float z1[kSides], z2[kSides];
     int wait;
@@ -82,7 +88,8 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
     a.model = v[MODEL] + 1;
     a.lite = s.want.lite;
     s.even = v[GAIN] == 0;
-    a.drive = s.even ? 0.01f * (float)((v[DRIVE] + 5) / 10) : 0.001f * (float)v[DRIVE];   // steps of 1%: a slow mover asks for a new amp only when it would be heard. OWN keeps an old song's exact value
+    // steps of 1%: a slow mover asks for a new amp only when it would be heard. OWN keeps an old song's exact value
+    a.drive = s.even ? 0.01f * (float)((v[DRIVE] + 5) / 10) : 0.001f * (float)v[DRIVE];
     a.bassDb = 0.1f * (float)v[BASS];
     a.midDb = 0.1f * (float)v[MID];
     a.trebleDb = 0.1f * (float)v[TREBLE];
@@ -96,7 +103,17 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
     const float louder = by[k - 1] + (by[k] - by[k - 1]) * (a.drive - kAt[k - 1]) / (kAt[k] - kAt[k - 1]);
     s.baseTo = s.even ? lean::fastExp2(-louder * kDbToOct) : 1.0f;
     s.levelTo = s.even ? lean::fastExp2(0.1f * (float)v[LEVEL] * kDbToOct) : 1.0f;
-    if (!s.set) { s.set = true; s.given = a; s.amp->begin(a); s.base = s.baseTo; s.level = s.levelTo; s.trim = 1.0f; s.at = kTurn[a.model - 1]; s.open = a.lite || a.model == 1 ? 0.0f : 1.0f; s.now = lattice(0.0f, lean::fastExp2(kStill.b)); }
+    if (!s.set) {
+        s.set = true;
+        s.given = a;
+        s.amp->begin(a);
+        s.base = s.baseTo;
+        s.level = s.levelTo;
+        s.trim = 1.0f;
+        s.at = kTurn[a.model - 1];
+        s.open = a.lite || a.model == 1 ? 0.0f : 1.0f;
+        s.now = lattice(0.0f, lean::fastExp2(kStill.b));
+    }
 }
 
 void lite(void* p, bool on) {
@@ -124,8 +141,11 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     float inE, outE = 0.0f, pk = 0.0f;
     const bool same = s.amp->process(l, r, ol, or_, n, inE);
     const float per = 1.0f / (float)n, ease = (float)n * (1.0f / 512.0f), keep = 1.0f - (float)n * kListen;
-    const float heard = s.even && s.outE > 1e-9f ? lean::fclamp(sqrtf(s.inE / s.outE), 0.1f, 2.0f) : s.even ? s.trim : 1.0f;
-    const float base1 = s.base + (s.baseTo < s.base ? 8.0f * ease : 0.25f * ease) * (s.baseTo - s.base),   // down first: a DRIVE thrown up must not be heard before it is evened
+    const float heard = s.even && s.outE > 1e-9f ? lean::fclamp(sqrtf(s.inE / s.outE), 0.1f, 2.0f)
+        : s.even                                 ? s.trim
+                                                 : 1.0f;
+    // down first: a DRIVE thrown up must not be heard before it is evened
+    const float base1 = s.base + (s.baseTo < s.base ? 8.0f * ease : 0.25f * ease) * (s.baseTo - s.base),
                 level1 = s.level + ease * (s.levelTo - s.level), trim1 = s.trim + ease * (heard - s.trim);
     const float g0 = s.base * s.trim * s.level, dG = (base1 * trim1 * level1 - g0) * per;
     float g = g0;
@@ -138,15 +158,15 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
             ol[i] = or_[i] = x * g;
         }
         outE *= 2.0f;
-    }
-    else for (int i = 0; i < n; ++i) {
-        g += dG;
-        const float xl = ol[i], xr = or_[i];
-        outE += xl * xl + xr * xr;
-        pk = fmaxf(pk, fmaxf(fabsf(xl), fabsf(xr)));
-        ol[i] = xl * g;
-        or_[i] = xr * g;
-    }
+    } else
+        for (int i = 0; i < n; ++i) {
+            g += dG;
+            const float xl = ol[i], xr = or_[i];
+            outE += xl * xl + xr * xr;
+            pk = fmaxf(pk, fmaxf(fabsf(xl), fabsf(xr)));
+            ol[i] = xl * g;
+            or_[i] = xr * g;
+        }
     pk *= fmaxf(s.base, base1);   // before the trim: what it goes by, and what tells the host of silence
     outE *= base1 * base1;
     s.base = base1;
@@ -167,9 +187,12 @@ void turn(void* p, float* l, float* r, int n, float wet) {
     s.at.b += 0.15f * (to.b - s.at.b);
     const float t = lean::fclamp(wet * kFrom, 0.0f, 1.0f);
     const float in = s.open * lean::fclamp(wet * kIn, 0.0f, 1.0f);
-    const Lattice c = lattice(in * in * lean::fastExp2(kStill.a + t * (s.at.a - kStill.a)), lean::fastExp2(kStill.b + t * (s.at.b - kStill.b)));
+    const Lattice c = lattice(in * in * lean::fastExp2(kStill.a + t * (s.at.a - kStill.a)),
+                              lean::fastExp2(kStill.b + t * (s.at.b - kStill.b)));
     const float per = 1.0f / (float)n;
-    const Lattice by = {(c.k1 - s.now.k1) * per, (c.c1 - s.now.c1) * per, (c.k2 - s.now.k2) * per, (c.c2 - s.now.c2) * per};   // a line between two turns is no longer than either
+    // a line between two turns is no longer than either
+    const Lattice by = {(c.k1 - s.now.k1) * per, (c.c1 - s.now.c1) * per, (c.k2 - s.now.k2) * per,
+                        (c.c2 - s.now.c2) * per};
     const bool moves = by.k1 != 0.0f || by.c1 != 0.0f || by.k2 != 0.0f || by.c2 != 0.0f;
     float* const ch[kSides] = {l, r};
     for (int k = 0; k < kSides; ++k) {
@@ -181,14 +204,16 @@ void turn(void* p, float* l, float* r, int n, float wet) {
             z2 = g.k1 * f + g.c1 * z1;
             z1 = g.c1 * f - g.k1 * z1;
         };
-        if (!moves) for (int i = 0; i < n; ++i) one(x[i]);
-        else for (int i = 0; i < n; ++i) {
-            g.k1 += by.k1;
-            g.c1 += by.c1;
-            g.k2 += by.k2;
-            g.c2 += by.c2;
-            one(x[i]);
-        }
+        if (!moves)
+            for (int i = 0; i < n; ++i) one(x[i]);
+        else
+            for (int i = 0; i < n; ++i) {
+                g.k1 += by.k1;
+                g.c1 += by.c1;
+                g.k2 += by.k2;
+                g.c2 += by.c2;
+                one(x[i]);
+            }
         s.z1[k] = z1;
         s.z2[k] = z2;
     }
@@ -209,14 +234,31 @@ const Preset kPresets[] = {
     {"HALF FUZZ", {800, 2, 850, 0, 40, -20, 400, 2, 0, 0}},
 };
 
-}  // namespace
+}   // namespace
 
 extern const EffectDesc kAmp;
-constexpr EffectDesc kAmp = {
-    core::unit::LaneAmp, "AMP", kDefs, kParams, kPages, kModels, Mix::Blend, sizeof(State), 0, 0.5f,
-    {{DRIVE, 1000}, {BASS, 240}, {TREBLE, 240}, {LEVEL, 240}},
-    start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]), true, lite, liteCost, turn};
+constexpr EffectDesc kAmp = {core::unit::LaneAmp,
+                             "AMP",
+                             kDefs,
+                             kParams,
+                             kPages,
+                             kModels,
+                             Mix::Blend,
+                             sizeof(State),
+                             0,
+                             0.5f,
+                             {{DRIVE, 1000}, {BASS, 240}, {TREBLE, 240}, {LEVEL, 240}},
+                             start,
+                             set,
+                             process,
+                             cost,
+                             kPresets,
+                             sizeof(kPresets) / sizeof(kPresets[0]),
+                             true,
+                             lite,
+                             liteCost,
+                             turn};
 static_assert(fitsCaps(kAmp), "AMP fits its unit");
 
-}  // namespace lane
-}  // namespace fx
+}   // namespace lane
+}   // namespace fx

@@ -4,7 +4,8 @@
 
 namespace midi {
 
-static void setUp(USART_TypeDef* port, GPIO_TypeDef* gpio, uint32_t pin, uint32_t function, IRQn_Type interrupt, uint32_t fifo) {
+static void setUp(USART_TypeDef* port, GPIO_TypeDef* gpio, uint32_t pin, uint32_t function, IRQn_Type interrupt,
+                  uint32_t fifo) {
     GPIO_InitTypeDef to = {};
     to.Pin = pin;
     to.Mode = GPIO_MODE_AF_OD;
@@ -31,9 +32,10 @@ void setUpPorts() {
     __HAL_RCC_USART6_CLK_ENABLE();
     __HAL_RCC_GPIOA_CLK_ENABLE();
     __HAL_RCC_GPIOC_CLK_ENABLE();
-    // In with the FIFO: a byte lasts 320 us and an audio block can keep the interrupt out for longer, which would lose bytes of a long SysEx.
+    // In with the FIFO: a byte lasts 320 us and an audio block can keep the interrupt out for longer, which would lose
+    // bytes of a long SysEx.
     setUp(USART1, MIDI_RX_GPIO_Port, MIDI_RX_Pin, GPIO_AF7_USART1, USART1_IRQn, USART_CR1_FIFOEN);
     setUp(USART6, MIDI_TX_GPIO_Port, MIDI_TX_Pin, GPIO_AF7_USART6, USART6_IRQn, 0);
 }
 
-}  // namespace midi
+}   // namespace midi

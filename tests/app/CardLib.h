@@ -1,5 +1,6 @@
 #pragma once
-// A card-sized sample list for the tests: what Card::indexSamples gives on a stock card, 2,500 samples in 20 folders sorted by path, after the built-in twelve.
+// A card-sized sample list for the tests: what Card::indexSamples gives on a stock card, 2,500 samples in 20 folders
+// sorted by path, after the built-in twelve.
 #include <stdio.h>
 #include <string.h>
 
@@ -10,12 +11,15 @@
 
 // `empty`: one more folder with no WAV in it, as a card can have. The paths live in `paths`.
 inline void fillCard(app::SampleLib& lib, std::deque<std::string>& paths, int total = 2500, bool empty = true) {
-    static const char* const kFolders[20] = {"Kick", "Snare", "Hihat", "Clap", "Perc", "Tom", "Cymbal", "Bass", "Synth", "Pad", "Lead", "Vocal", "FX", "Loop", "Break", "Noise", "Foley", "Stab", "Vinyl", "Texture"};
+    static const char* const kFolders[20] = {"Kick",  "Snare", "Hihat", "Clap", "Perc",  "Tom",    "Cymbal",
+                                             "Bass",  "Synth", "Pad",   "Lead", "Vocal", "FX",     "Loop",
+                                             "Break", "Noise", "Foley", "Stab", "Vinyl", "Texture"};
     int done = 0;
     for (int f = 0; f < 20; ++f) {
         char cat[12];
         snprintf(cat, sizeof cat, "%s", kFolders[f]);
-        for (char* c = cat; *c; ++c) if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 32);
+        for (char* c = cat; *c; ++c)
+            if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 32);
         const int c = lib.addCategory(cat), n = (total - done) / (20 - f);
         for (int i = 0; i < n; ++i) {
             char name[64];

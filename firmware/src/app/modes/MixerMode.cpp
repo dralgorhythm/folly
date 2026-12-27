@@ -12,13 +12,30 @@ void MixerMode::bindings(Bind b[8]) const {
     if (pages_.beside()) pages_.bindings(b);
     else theatre_.bindings(b);
     if (!p_.ps.lockOn) return;
-    static constexpr struct { BD bd; int8_t colour; } kOwn[] = {{BD::PartLevel, engines::colour::LEVEL}, {BD::LanePan, engines::colour::PAN}, {BD::LanePump, engines::colour::DUCK},
-                                                              {BD::SendA, engines::colour::DELAY}, {BD::SendB, engines::colour::REVERB},
-                                                              {BD::LaneLow, engines::colour::LOW}, {BD::LaneMid, engines::colour::MID}, {BD::LaneHigh, engines::colour::HIGH}, {BD::LaneComp, engines::colour::COMP},
-                                                              {BD::LaneLowFreq, engines::colour::LOW_FREQ}, {BD::LaneHighFreq, engines::colour::HIGH_FREQ},
-                                                              {BD::LaneLowCut, engines::colour::LOW_CUT}, {BD::LaneTilt, engines::colour::TILT}, {BD::LaneWidth, engines::colour::WIDTH}};
+    static constexpr struct {
+        BD bd;
+        int8_t colour;
+    } kOwn[] = {{BD::PartLevel, engines::colour::LEVEL},
+                {BD::LanePan, engines::colour::PAN},
+                {BD::LanePump, engines::colour::DUCK},
+                {BD::SendA, engines::colour::DELAY},
+                {BD::SendB, engines::colour::REVERB},
+                {BD::LaneLow, engines::colour::LOW},
+                {BD::LaneMid, engines::colour::MID},
+                {BD::LaneHigh, engines::colour::HIGH},
+                {BD::LaneComp, engines::colour::COMP},
+                {BD::LaneLowFreq, engines::colour::LOW_FREQ},
+                {BD::LaneHighFreq, engines::colour::HIGH_FREQ},
+                {BD::LaneLowCut, engines::colour::LOW_CUT},
+                {BD::LaneTilt, engines::colour::TILT},
+                {BD::LaneWidth, engines::colour::WIDTH}};
     for (int i = 0; i < FxMode::kKnobs; ++i)   // the knobs are the open step's
-        for (const auto& o : kOwn) if (b[i].id == B::Table && b[i].bd == o.bd) { b[i] = Bind(); setBind(b, i, FxMode::LaneColour, o.colour); break; }
+        for (const auto& o : kOwn)
+            if (b[i].id == B::Table && b[i].bd == o.bd) {
+                b[i] = Bind();
+                setBind(b, i, FxMode::LaneColour, o.colour);
+                break;
+            }
 }
 
 int MixerMode::compAmount() const {
@@ -34,7 +51,10 @@ bool MixerMode::describe(const Bind& b, int i, Cell& c) const {
     if (v == 0) c.value.add("OFF");
     else c.value.num(v * 100 / 127).ch('%');
     c.bar = (float)v / 127.0f;
-    if (p_.ps.lockOn) { c.dis = true; c.why = Toast::SetupNotLockable; }
+    if (p_.ps.lockOn) {
+        c.dis = true;
+        c.why = Toast::SetupNotLockable;
+    }
     return true;
 }
 
@@ -49,11 +69,15 @@ bool MixerMode::apply(const Bind& b, int d) {
 
 bool MixerMode::place(const Bind& b, int& value, int& lo, int& hi) const {
     if (b.id != MixComp) return false;
-    value = compAmount(); lo = 0; hi = 127;
+    value = compAmount();
+    lo = 0;
+    hi = 127;
     return true;
 }
 
-bool MixerMode::gap(const Bind& b, float& g) const { return pages_.beside() && b.id != MixComp ? pages_.gap(b, g) : fx_.gap(b, g); }
+bool MixerMode::gap(const Bind& b, float& g) const {
+    return pages_.beside() && b.id != MixComp ? pages_.gap(b, g) : fx_.gap(b, g);
+}
 
 float MixerMode::bar(const Bind& b) const {
     if (b.id == MixComp) return (float)compAmount() / 127.0f;
@@ -72,4 +96,4 @@ bool MixerMode::key(Key k) {
     return theatre_.key(k);
 }
 
-}  // namespace app
+}   // namespace app

@@ -1,7 +1,8 @@
 #ifndef __FX_MIXGRIT_H
 #define __FX_MIXGRIT_H
 
-// DRIVE, BITS and RATE on the whole mix: COLOUR's own, in stereo. A turn fades in over colour::kMove; one that comes during a fade waits for it.
+// DRIVE, BITS and RATE on the whole mix: COLOUR's own, in stereo. A turn fades in over colour::kMove; one that comes
+// during a fade waits for it.
 #include "engines/Colour.h"
 
 namespace fx {
@@ -10,9 +11,15 @@ class MixGrit {
    public:
     MixGrit() { reset(); }
     // 0..1000 each. mix: how much of the sound goes through them, 0..1
-    void set(int drive, int bits, int rate, float mix = 1.0f) { drive_ = (int16_t)drive; bits_ = (int16_t)bits; rate_ = (int16_t)rate; toMix_ = mix; }
+    void set(int drive, int bits, int rate, float mix = 1.0f) {
+        drive_ = (int16_t)drive;
+        bits_ = (int16_t)bits;
+        rate_ = (int16_t)rate;
+        toMix_ = mix;
+    }
     bool running() const { return drive_ | bits_ | rate_ | now_[0] | now_[1] | now_[2] || fade_.left; }
-    void process(float* l, float* r, float* wetL, float* wetR, int n, float sampleRate);   // in place; wetL, wetR: room for n samples
+    // in place; wetL, wetR: room for n samples
+    void process(float* l, float* r, float* wetL, float* wetR, int n, float sampleRate);
     void reset();   // the next process() plays the knobs as they are, from silence
 
    private:
@@ -24,6 +31,6 @@ class MixGrit {
     engines::colour::Fade fade_{};
 };
 
-}  // namespace fx
+}   // namespace fx
 
 #endif

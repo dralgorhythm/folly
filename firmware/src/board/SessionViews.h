@@ -3,16 +3,20 @@
 
 #include "app/Ui.h"
 
-// What a board session looks at to time the screen (LoadViews): one view after another, each in two parts, first left alone, then with one knob turning back and forth. Only keys and knobs, so a host test walks it (tests/board/test_session_views.cpp).
+// What a board session looks at to time the screen (LoadViews): one view after another, each in two parts, first left
+// alone, then with one knob turning back and forth. Only keys and knobs, so a host test walks it
+// (tests/board/test_session_views.cpp).
 namespace board {
 
 class ViewTour {
    public:
-    enum Kind : uint8_t { Views, Engines };   // Views: the pages that move most; Engines: each engine's scenes, and other pages
+    // Views: the pages that move most; Engines: each engine's scenes, and other pages
+    enum Kind : uint8_t { Views, Engines };
     explicit ViewTour(Kind k) : kind_(k) {}
     static int count(Kind k);
 
-    // Once a pass of the main loop while playing. True when a part has just ended: name() and turning() say which one, until the next pass.
+    // Once a pass of the main loop while playing. True when a part has just ended: name() and turning() say which one,
+    // until the next pass.
     bool step(app::Ui& ui, uint32_t now);
     const char* name() const;
     bool turning() const { return turning_; }
@@ -29,8 +33,9 @@ class ViewTour {
     int turns_ = 0;
 };
 
-// What each kind looks at: the demo set with every lane in. Views: a STRING on lane 6. Engines: an engine each on the first eight.
+// What each kind looks at: the demo set with every lane in. Views: a STRING on lane 6. Engines: an engine each on the
+// first eight.
 void makeViewsScene(app::Project& pj);
 void makeEnginesScene(app::Project& pj);
 
-}  // namespace board
+}   // namespace board

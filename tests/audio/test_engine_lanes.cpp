@@ -19,10 +19,13 @@
 namespace colour = engines::colour;
 
 static int gFail = 0, gChecks = 0;
-#define CHECK(c)                                                                     \
-    do {                                                                             \
-        ++gChecks;                                                                   \
-        if (!(c)) { ++gFail; std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #c); } \
+#define CHECK(c) \
+    do { \
+        ++gChecks; \
+        if (!(c)) { \
+            ++gFail; \
+            std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #c); \
+        } \
     } while (0)
 
 namespace {
@@ -41,17 +44,28 @@ struct Values {
 // A polyphonic engine of the test's own: a decaying sine per voice, parameter 0 its decay.
 namespace fake {
 const core::ParamDef kParams[] = {{"DECAY", 0, 1000, 300, core::Display{}, 0, nullptr}};
-const engines::PageDef kPages[] = {{"POLY", engines::Group::Excite, {0, engines::kNoParam, engines::kNoParam, engines::kNoParam, engines::kNoParam, engines::kNoParam, engines::kNoParam, engines::kNoParam}}};
-struct Patch { float k; };
-struct Voice { float ph, amp, k; };
+const engines::PageDef kPages[] = {{"POLY",
+                                    engines::Group::Excite,
+                                    {0, engines::kNoParam, engines::kNoParam, engines::kNoParam, engines::kNoParam,
+                                     engines::kNoParam, engines::kNoParam, engines::kNoParam}}};
+struct Patch {
+    float k;
+};
+struct Voice {
+    float ph, amp, k;
+};
 void init(void*, const engines::HitCtx&) {}
-void compile(const int16_t* v, const engines::HitCtx& c, void* p) { static_cast<Patch*>(p)->k = std::exp(-1.0f / (0.001f * (float)(v[0] + 10) * c.sampleRate)); }
+void compile(const int16_t* v, const engines::HitCtx& c, void* p) {
+    static_cast<Patch*>(p)->k = std::exp(-1.0f / (0.001f * (float)(v[0] + 10) * c.sampleRate));
+}
 int gDetune = 0;   // the last start()'s NoteEvent::detune
 float gGone = 0;   // not 0: every voice's level becomes this, and such a voice never says it has ended
 void start(void* v, const void* p, const core::NoteEvent& e, const engines::HitCtx&) {
     gDetune = e.detune;
     Voice& x = *static_cast<Voice*>(v);
-    x.ph = 0; x.amp = (float)e.vel / 127.0f; x.k = static_cast<const Patch*>(p)->k;
+    x.ph = 0;
+    x.amp = (float)e.vel / 127.0f;
+    x.k = static_cast<const Patch*>(p)->k;
 }
 void release(void* v) { static_cast<Voice*>(v)->k *= 0.999f; }
 uint32_t render(void* const* vs, int nv, const void*, const engines::ModIn&, float* l, float* r, int n) {
@@ -59,7 +73,13 @@ uint32_t render(void* const* vs, int nv, const void*, const engines::ModIn&, flo
     for (int i = 0; i < nv; ++i) {
         Voice& x = *static_cast<Voice*>(vs[i]);
         if (gGone != 0) x.amp = gGone;
-        for (int j = 0; j < n; ++j) { const float y = std::sin(x.ph) * x.amp; l[j] += y; if (r) r[j] += y; x.ph += 0.06f; x.amp *= x.k; }
+        for (int j = 0; j < n; ++j) {
+            const float y = std::sin(x.ph) * x.amp;
+            l[j] += y;
+            if (r) r[j] += y;
+            x.ph += 0.06f;
+            x.amp *= x.k;
+        }
         if (!(x.amp <= 1e-4f)) alive |= 1u << i;
     }
     return alive;
@@ -67,9 +87,27 @@ uint32_t render(void* const* vs, int nv, const void*, const engines::ModIn&, flo
 float cost(const void*) { return 1.0f; }
 void shed(void*, uint16_t) {}
 float tail(const void*) { return 1.0f; }
-const engines::EngineDesc kDesc = {(core::UnitId)59999, "POLY", kParams, 1, kPages, 1, sizeof(Patch), sizeof(Voice), 0, 0,
-                                   {}, init, compile, start, release, render, cost, shed, tail, nullptr};
-}  // namespace fake
+const engines::EngineDesc kDesc = {(core::UnitId)59999,
+                                   "POLY",
+                                   kParams,
+                                   1,
+                                   kPages,
+                                   1,
+                                   sizeof(Patch),
+                                   sizeof(Voice),
+                                   0,
+                                   0,
+                                   {},
+                                   init,
+                                   compile,
+                                   start,
+                                   release,
+                                   render,
+                                   cost,
+                                   shed,
+                                   tail,
+                                   nullptr};
+}   // namespace fake
 
 core::NoteEvent hit(int lane, uint8_t vel = 110) {
     core::NoteEvent e{};
@@ -95,7 +133,7 @@ float run(audio::EngineLanes& h, int lane, int n, std::vector<float>* keep = nul
     }
     return peak;
 }
-}  // namespace
+}   // namespace
 
 int main() {
     const Values drum(core::unit::Drum), metal(core::unit::Metal);
@@ -109,7 +147,8 @@ int main() {
         h.init(kSr, &pool, nullptr);
         for (int l = 0; l < cap::kLanes; ++l) {
             const bool m = l % 2;
-            h.bind(l, m ? core::unit::Metal : core::unit::Drum, m ? metal.engine : drum.engine, m ? metal.colour : drum.colour, 4, 1);
+            h.bind(l, m ? core::unit::Metal : core::unit::Drum, m ? metal.engine : drum.engine,
+                   m ? metal.colour : drum.colour, 4, 1);
             CHECK(h.engine(l) != nullptr);
             CHECK(h.start(l, hit(l)) != audio::EngineLanes::kNoVoice);
         }
@@ -138,7 +177,10 @@ int main() {
         audio::EngineLanes h;
         h.init(kSr, &pool, nullptr);
         h.bind(0, &fake::kDesc, poly.engine, poly.colour, 2, 1);
-        for (int k = 0; k < 5; ++k) { h.start(0, hit(0)); run(h, 0, 64); }
+        for (int k = 0; k < 5; ++k) {
+            h.start(0, hit(0));
+            run(h, 0, 64);
+        }
         CHECK(h.sounding(0) == 2);
         CHECK(pool.inUse() == h.sounding(0));
     }
@@ -149,7 +191,10 @@ int main() {
         audio::EngineLanes h;
         h.init(kSr, &pool, nullptr);
         h.bind(3, core::unit::Metal, metal.engine, metal.colour, 4, 1);
-        for (int k = 0; k < 4; ++k) { CHECK(h.start(3, hit(3)) != audio::EngineLanes::kNoVoice); run(h, 3, 256); }
+        for (int k = 0; k < 4; ++k) {
+            CHECK(h.start(3, hit(3)) != audio::EngineLanes::kNoVoice);
+            run(h, 3, 256);
+        }
         CHECK(h.sounding(3) == 1 && pool.inUse() == 1);
     }
 
@@ -165,11 +210,13 @@ int main() {
         CHECK(h.start(2, hit(2)) != audio::EngineLanes::kNoVoice);
         CHECK(pool.inUse() == 2 && pool.steals() == 1);
         CHECK(h.sounding(0) == 0 && h.sounding(1) == 1 && h.sounding(2) == 1);
-        CHECK(h.busy(0));             // the steal fade
+        CHECK(h.busy(0));   // the steal fade
         CHECK(run(h, 0, 64) > 0.0f);
     }
 
-    {   // Quietest: level() times the lane's gain, not the oldest. A drum's held hit falls on its own (kDecaysHeld), so it ranks like a released one. endQuiet() ends what is under -40 dB after the lane's gain.
+    // Quietest: level() times the lane's gain, not the oldest. A drum's held hit falls on its own (kDecaysHeld), so it
+    // ranks like a released one. endQuiet() ends what is under -40 dB after the lane's gain.
+    {
         audio::VoicePool pool;
         pool.init(2);
         audio::EngineLanes h;
@@ -193,7 +240,8 @@ int main() {
 
     {
         const uint8_t up[4] = {48, 51, 55, 60}, down[3] = {67, 63, 60};
-        CHECK(audio::chordKept(up, 4, 1) == 0x8 && audio::chordKept(up, 4, 2) == 0x9 && audio::chordKept(up, 4, 3) == 0xB);
+        CHECK(audio::chordKept(up, 4, 1) == 0x8 && audio::chordKept(up, 4, 2) == 0x9 &&
+              audio::chordKept(up, 4, 3) == 0xB);
         CHECK(audio::chordKept(down, 3, 1) == 0x1 && audio::chordKept(down, 3, 2) == 0x3);
         CHECK((audio::chordKept(up, 4, 4) & 0xF) == 0xF && (audio::chordKept(up, 1, 4) & 1));
     }
@@ -212,7 +260,9 @@ int main() {
         CHECK(pool.inUse() == 2 && h.busy(0));
     }
 
-    {   // lent tails: a chord's released notes ring on over the lane's VOICES when the next chord lands, one chord's worth. A held note, a lane of one voice and a lane with no room lend none; trimOne takes the lent ones first.
+    // lent tails: a chord's released notes ring on over the lane's VOICES when the next chord lands, one chord's worth.
+    // A held note, a lane of one voice and a lane with no room lend none; trimOne takes the lent ones first.
+    {
         struct Rig {
             audio::VoicePool pool;
             audio::EngineLanes h;
@@ -294,7 +344,8 @@ int main() {
         CHECK(diff > 1e-3);
         h.stopAll(0);
         for (int l = 0; l < 2; ++l) h.bind(l, &fake::kDesc, poly.engine, poly.colour, cap::kLaneVoices, 1);
-        for (int k = 0; k < cap::kVoices; ++k) CHECK(h.start(k / cap::kLaneVoices, hit(0), lk.engine) != audio::EngineLanes::kNoVoice);
+        for (int k = 0; k < cap::kVoices; ++k)
+            CHECK(h.start(k / cap::kLaneVoices, hit(0), lk.engine) != audio::EngineLanes::kNoVoice);
         CHECK(pool.inUse() == cap::kVoices);
         for (int l = 0; l < 2; ++l) run(h, l, (int)kSr * 8);
         CHECK(pool.inUse() == 0);
@@ -309,13 +360,16 @@ int main() {
         const Values next(core::unit::Fm);
         Values dark(poly);
         dark.colour[colour::FILTER] = -300;
-        for (int l = 0; l < cap::kLanes; ++l) h.bind(l, &fake::kDesc, poly.engine, l % 2 ? dark.colour : poly.colour, 1, 1);
+        for (int l = 0; l < cap::kLanes; ++l)
+            h.bind(l, &fake::kDesc, poly.engine, l % 2 ? dark.colour : poly.colour, 1, 1);
         for (int l = 0; l < cap::kLanes; ++l) h.start(l, hit(l));
         std::vector<float> out[cap::kLanes];
         for (int l = 0; l < cap::kLanes; ++l) h.setGain(l, 1.0f, 0.25f);
-        for (int l = 0; l < cap::kLanes; ++l) run(h, l, 560, &out[l]);   // near a crest: a cut there is a step as high as the note
+        // near a crest: a cut there is a step as high as the note
+        for (int l = 0; l < cap::kLanes; ++l) run(h, l, 560, &out[l]);
         for (int l = 0; l < cap::kLanes; ++l) h.leave(l, out[l].back() * 0.25f, out[l].back() * 0.25f);
-        for (int l = 0; l < cap::kLanes; ++l) h.bind(l, l % 3 ? core::unit::Fm : core::kNoUnit, next.engine, next.colour, 1, 2);
+        for (int l = 0; l < cap::kLanes; ++l)
+            h.bind(l, l % 3 ? core::unit::Fm : core::kNoUnit, next.engine, next.colour, 1, 2);
         CHECK(pool.inUse() == 0);
         for (int l = 0; l < cap::kLanes; ++l) {
             const size_t at = out[l].size();
@@ -324,7 +378,10 @@ int main() {
             run(h, l, 256, &out[l]);
             for (size_t i = 0; i < out[l].size(); ++i) out[l][i] *= i < at ? 0.25f : fader;   // as heard
             float own = 0.0f, after = 0.0f;
-            for (size_t i = 1; i < out[l].size(); ++i) { float& worst = i < at ? own : after; worst = std::max(worst, std::fabs(out[l][i] - out[l][i - 1])); }
+            for (size_t i = 1; i < out[l].size(); ++i) {
+                float& worst = i < at ? own : after;
+                worst = std::max(worst, std::fabs(out[l][i] - out[l][i - 1]));
+            }
             CHECK(std::fabs(out[l][at - 1]) > 5.0f * own);
             CHECK(after <= own);
             CHECK(!h.busy(l) && out[l].back() == 0.0f);
@@ -365,7 +422,8 @@ int main() {
     }
 
     {   // DRIFT: 0 is the same hit whatever the seed and tick; a seed replays its hits
-        auto one = [&](int16_t drift, uint32_t seed, core::Tick tick, std::vector<float>& out, int* detune, core::Origin o = core::Origin::Step) {
+        auto one = [&](int16_t drift, uint32_t seed, core::Tick tick, std::vector<float>& out, int* detune,
+                       core::Origin o = core::Origin::Step) {
             audio::VoicePool pool;
             pool.init(cap::kVoices);
             audio::EngineLanes h;
@@ -390,19 +448,26 @@ int main() {
         CHECK(det == 0);
         bool same = true;
         for (uint32_t seed : {1u, 7u, 0xdeadbeefu})
-            for (core::Tick t : {0u, 24u, 96u, 12345u}) { one(0, seed, t, y, &det); same = same && y == ref && det == 0; }
+            for (core::Tick t : {0u, 24u, 96u, 12345u}) {
+                one(0, seed, t, y, &det);
+                same = same && y == ref && det == 0;
+            }
         CHECK(same);
 
-        const float lo = std::pow(10.0f, -colour::kDriftDb / 20.0f) - 1e-4f, hi = std::pow(10.0f, colour::kDriftDb / 20.0f) + 1e-4f;
+        const float lo = std::pow(10.0f, -colour::kDriftDb / 20.0f) - 1e-4f,
+                    hi = std::pow(10.0f, colour::kDriftDb / 20.0f) + 1e-4f;
         float gMin = 10, gMax = 0;
         int dMin = 99, dMax = -99;
         bool inBounds = true, replays = true;
         for (core::Tick t = 0; t < 32 * 24; t += 24) {
             one(1000, 7, t, y, &det);
-            const float g = y[300] / ref[300];   // past the ramp the fake voice is a pure sine: the sum is scaled by the hit's gain alone
+            // past the ramp the fake voice is a pure sine: the sum is scaled by the hit's gain alone
+            const float g = y[300] / ref[300];
             inBounds = inBounds && g >= lo && g <= hi && det >= -colour::kDriftCents && det <= colour::kDriftCents;
-            gMin = std::fmin(gMin, g); gMax = std::fmax(gMax, g);
-            dMin = std::min(dMin, det); dMax = std::max(dMax, det);
+            gMin = std::fmin(gMin, g);
+            gMax = std::fmax(gMax, g);
+            dMin = std::min(dMin, det);
+            dMax = std::max(dMax, det);
             std::vector<float> again;
             int det2 = 0;
             one(1000, 7, t, again, &det2);
@@ -421,7 +486,9 @@ int main() {
         CHECK(a == b);
     }
 
-    {   // never stepped: the voice is a pure sine, so a step stands out in the second difference (the sine's own is 0.06^2 of its level).
+    // never stepped: the voice is a pure sine, so a step stands out in the second difference (the sine's own is 0.06^2
+    // of its level).
+    {
         const auto turn = [&](int param, int from, int to, bool strike) {
             audio::VoicePool pool;
             pool.init(cap::kVoices);
@@ -446,12 +513,17 @@ int main() {
             for (size_t i = 1500; i + 1 < x.size(); ++i) w = std::fmax(w, std::fabs(x[i + 1] - 2.0f * x[i] + x[i - 1]));
             return w;
         };
-        const struct { int param, from, to; } kTurns[] = {{colour::FILTER, -300, 300}, {colour::FILTER, 300, -300}, {colour::FILTER, 0, -400}, {colour::FILTER, -400, 0},
-                                                          {colour::FILTER, 0, 500},    {colour::PAN, 0, 1000},      {colour::PAN, 1000, -1000},  {colour::DRIVE, 0, 300}};
+        const struct {
+            int param, from, to;
+        } kTurns[] = {{colour::FILTER, -300, 300}, {colour::FILTER, 300, -300}, {colour::FILTER, 0, -400},
+                      {colour::FILTER, -400, 0},   {colour::FILTER, 0, 500},    {colour::PAN, 0, 1000},
+                      {colour::PAN, 1000, -1000},  {colour::DRIVE, 0, 300}};
         const float still = worst(turn(colour::PAN, 0, 0, false));
         for (const auto& t : kTurns) {
             const float w = worst(turn(t.param, t.from, t.to, false));
-            if (w > still + 0.03f) std::printf("  param %d, %d to %d: a step of %.3f (still %.3f)\n", t.param, t.from, t.to, (double)w, (double)still);
+            if (w > still + 0.03f)
+                std::printf("  param %d, %d to %d: a step of %.3f (still %.3f)\n", t.param, t.from, t.to, (double)w,
+                            (double)still);
             CHECK(w <= still + 0.03f);
         }
         const std::vector<float> lock = turn(colour::PAN, 0, 1000, true), turned = turn(colour::PAN, 0, 1000, false);
@@ -469,12 +541,17 @@ int main() {
         bool ok = true;
         const int n = 100000;
         for (int k = 0; k < n; ++k) {
-            const colour::Drift d = colour::drift(p, core::rnd(1, 0, (core::Tick)k, core::purpose::DriftLevel), core::rnd(1, 0, (core::Tick)k, core::purpose::DriftPitch),
-                                                       core::rnd(1, 0, (core::Tick)k, core::purpose::DriftTone));
+            const colour::Drift d = colour::drift(p, core::rnd(1, 0, (core::Tick)k, core::purpose::DriftLevel),
+                                                  core::rnd(1, 0, (core::Tick)k, core::purpose::DriftPitch),
+                                                  core::rnd(1, 0, (core::Tick)k, core::purpose::DriftTone));
             const double db = 20.0 * std::log10(d.gain);
-            ok = ok && std::fabs(db) <= colour::kDriftDb + 1e-3 && std::abs(d.cents) <= colour::kDriftCents && std::fabs(d.oct) <= colour::kDriftOct;
-            sumDb += db; sumC += d.cents;
-            maxDb = std::fmax(maxDb, std::fabs(db)); maxC = std::max(maxC, std::abs((int)d.cents)); maxO = std::fmax(maxO, std::fabs(d.oct));
+            ok = ok && std::fabs(db) <= colour::kDriftDb + 1e-3 && std::abs(d.cents) <= colour::kDriftCents &&
+                std::fabs(d.oct) <= colour::kDriftOct;
+            sumDb += db;
+            sumC += d.cents;
+            maxDb = std::fmax(maxDb, std::fabs(db));
+            maxC = std::max(maxC, std::abs((int)d.cents));
+            maxO = std::fmax(maxO, std::fabs(d.oct));
         }
         CHECK(ok);
         CHECK(std::fabs(sumDb / n) < 0.02 && std::fabs(sumC / n) < 0.2);
@@ -486,7 +563,10 @@ int main() {
 
     {
         uint32_t q = 99;
-        auto rnd = [&]() { q = q * 1664525u + 1013904223u; return q >> 8; };
+        auto rnd = [&]() {
+            q = q * 1664525u + 1013904223u;
+            return q >> 8;
+        };
         bool same = true;
         for (int n = 0; n < 4000 && same; ++n) {
             int16_t a[cap::kColourParams] = {}, b[cap::kColourParams] = {};
@@ -516,7 +596,8 @@ int main() {
         for (int i = 0; i < colour::kParams; ++i) v[i] = colour::kParamDefs[i].def;
         auto render = [&](int16_t filter, float oct) {
             v[colour::FILTER] = filter;
-            colour::Patch p; colour::State s;
+            colour::Patch p;
+            colour::State s;
             colour::compile(v, kSr, p);
             colour::reset(s);
             colour::Drift d;
@@ -524,7 +605,10 @@ int main() {
             colour::hit(s, p, 1.0f, d);
             std::vector<float> out(256), l(256), r(256);
             uint32_t q = 5;
-            for (float& x : out) { q = q * 1664525u + 1013904223u; x = (int32_t)q * (0.5f / 2147483648.0f); }
+            for (float& x : out) {
+                q = q * 1664525u + 1013904223u;
+                x = (int32_t)q * (0.5f / 2147483648.0f);
+            }
             colour::process(s, p, kSr, out.data(), nullptr, l.data(), r.data(), 256);
             return l;
         };
@@ -533,7 +617,8 @@ int main() {
     }
 
     {   // detune (DRIFT's pitch): +100 cents must be the note a semitone up, bit for bit
-        for (core::UnitId id : {core::unit::Drum, core::unit::Metal, core::unit::Fm, core::unit::Modal, core::unit::String}) {
+        for (core::UnitId id :
+             {core::unit::Drum, core::unit::Metal, core::unit::Fm, core::unit::Modal, core::unit::String}) {
             const engines::EngineDesc* d = engines::find(id);
             CHECK(d != nullptr);
             if (!d) continue;
@@ -560,8 +645,12 @@ int main() {
         }
     }
     {   // movers must step nowhere, and leave the sound as it was, sample for sample
-        struct Move { float filter, level, pan; };
-        struct Two { std::vector<float> l, r; };
+        struct Move {
+            float filter, level, pan;
+        };
+        struct Two {
+            std::vector<float> l, r;
+        };
         const auto swing = [&](int filter, int pan, const auto& moveAt, int turnPanAt = -1) {
             audio::VoicePool pool;
             pool.init(cap::kVoices);
@@ -576,7 +665,10 @@ int main() {
             h.start(0, hit(0, 127));
             Two out;
             for (int b = 0; b < 300; ++b) {
-                if (b == turnPanAt) { v.colour[colour::PAN] = 400; h.recolour(0, v.colour, 1u << colour::PAN); }
+                if (b == turnPanAt) {
+                    v.colour[colour::PAN] = 400;
+                    h.recolour(0, v.colour, 1u << colour::PAN);
+                }
                 const Move m = moveAt(b);
                 h.move(0, m.filter, m.level, m.pan);
                 for (int k = 0; k < 2; ++k) {
@@ -603,38 +695,49 @@ int main() {
             for (int pan : {0, -600, 1000}) {
                 const Two still = swing(filter, pan, rest);
                 for (int target = 0; target < 3; ++target)
-                    for (int square = 0; square < 2; ++square) {   // blocks 60 to 160: a square's edges are the hardest thing a mover does
+                    // blocks 60 to 160: a square's edges are the hardest thing a mover does
+                    for (int square = 0; square < 2; ++square) {
                         const Two y = swing(filter, pan, [&](int b) {
                             if (b < 60 || b >= 160) return Move{0, 0, 0};
                             const float w = square ? (b / 20 % 2 ? 1.0f : -1.0f) : std::sin((float)(b - 60) * 0.1f);
                             return Move{target == 0 ? w : 0, target == 1 ? w : 0, target == 2 ? w : 0};
                         });
-                        const float a = std::fmax(worst(y.l), worst(y.r)), b = std::fmax(worst(still.l), worst(still.r));
-                        if (a > b + 0.03f) std::printf("  filter %d pan %d target %d square %d: a step of %.3f (still %.3f)\n", filter, pan, target, square, (double)a, (double)b);
+                        const float a = std::fmax(worst(y.l), worst(y.r)),
+                                    b = std::fmax(worst(still.l), worst(still.r));
+                        if (a > b + 0.03f)
+                            std::printf("  filter %d pan %d target %d square %d: a step of %.3f (still %.3f)\n", filter,
+                                        pan, target, square, (double)a, (double)b);
                         CHECK(a <= b + 0.03f);
                         CHECK(y.l != still.l || y.r != still.r);
                         bool same = true;   // from block 260 a filter's ringing is long gone
-                        for (size_t i = 260 * 32; i < y.l.size(); ++i) same = same && std::fabs(y.l[i] - still.l[i]) < 1e-5f && std::fabs(y.r[i] - still.r[i]) < 1e-5f;
+                        for (size_t i = 260 * 32; i < y.l.size(); ++i)
+                            same = same && std::fabs(y.l[i] - still.l[i]) < 1e-5f &&
+                                std::fabs(y.r[i] - still.r[i]) < 1e-5f;
                         CHECK(same);
                     }
             }
         const Two still = swing(0, 0, rest);
-        const Two shut = swing(0, 0, [](int b) { return Move{b < 60 ? 0.0f : -1.0f, 0, 0}; });   // FILTER at 0 has no filter: the mover opens one, and shuts it to 625 Hz
+        // FILTER at 0 has no filter: the mover opens one, and shuts it to 625 Hz
+        const Two shut = swing(0, 0, [](int b) { return Move{b < 60 ? 0.0f : -1.0f, 0, 0}; });
         const Two quiet = swing(0, 0, [](int b) { return Move{0, b < 60 ? 0.0f : -1.0f, 0}; });
         const Two loud = swing(0, 0, [](int b) { return Move{0, b < 60 ? 0.0f : 1.0f, 0}; });
         const Two left = swing(0, 0, [](int b) { return Move{0, 0, b < 60 ? 0.0f : -1.0f}; });
-        const Two back = swing(0, 1000, [](int b) { return Move{0, 0, b < 60 ? 0.0f : -1.0f}; });   // from hard right to the centre
+        // from hard right to the centre
+        const Two back = swing(0, 1000, [](int b) { return Move{0, 0, b < 60 ? 0.0f : -1.0f}; });
         const float at = peak(still.l, 100, 120);
         CHECK(peak(shut.l, 100, 120) < 0.95f * at);
         CHECK(peak(quiet.l, 100, 120) == 0.0f);
         CHECK(std::fabs(peak(loud.l, 100, 120) - 2.0f * at) < 0.01f * at);
         CHECK(peak(left.r, 100, 120) == 0.0f && std::fabs(peak(left.l, 100, 120) - at) < 0.01f * at);
-        CHECK(std::fabs(peak(back.l, 100, 120) - at) < 0.01f * at && std::fabs(peak(back.r, 100, 120) - at) < 0.01f * at);
+        CHECK(std::fabs(peak(back.l, 100, 120) - at) < 0.01f * at &&
+              std::fabs(peak(back.r, 100, 120) - at) < 0.01f * at);
         const Two turned = swing(0, 0, [](int b) { return Move{0, 0, b < 60 || b >= 160 ? 0.0f : 0.2f}; }, 100);
         CHECK(std::fabs(peak(turned.l, 120, 140) - 0.4f * peak(still.l, 120, 140)) < 0.01f * at);
         CHECK(std::fabs(peak(turned.l, 200, 220) - 0.6f * peak(still.l, 200, 220)) < 0.01f * at);
     }
-    {   // No number, or far over full scale: the lane must end its voices in that block (COLOUR's filters would keep it), and the next note sound as a first one does, even on an engine that keeps what rings from note to note (MODAL).
+    // No number, or far over full scale: the lane must end its voices in that block (COLOUR's filters would keep it),
+    // and the next note sound as a first one does, even on an engine that keeps what rings from note to note (MODAL).
+    {
         Values dark(fake::kDesc.id);
         dark.engine[0] = fake::kParams[0].def;
         for (int i = 0; i < colour::kParams; ++i) dark.colour[i] = colour::kParamDefs[i].def;
@@ -666,13 +769,18 @@ int main() {
             CHECK(same);
         }
     }
-    {   // Any int16 in every parameter, by each way a sound is compiled (the lane's own patch, a note's locks, a patch made a step ahead). compile() trusts its values, but a write the audio interrupt got into can leave one out of range: a value that reads a table or bounds a loop must be clamped where the engine reads it. MODAL never came back from the first three of kNeverCameBack.
+    // Any int16 in every parameter, by each way a sound is compiled (the lane's own patch, a note's locks, a patch made
+    // a step ahead). compile() trusts its values, but a write the audio interrupt got into can leave one out of range:
+    // a value that reads a table or bounds a loop must be clamped where the engine reads it. MODAL never came back from
+    // the first three of kNeverCameBack.
+    {
         alarm(240);
         static const int16_t kNeverCameBack[][16] = {
             {850, -52, 4, 144, 2, 500, 500, 110, 0, 36, 3050, 1000, 0, 193, 677, 168},
             {650, 0, 0, 0, 1, 0, 0, 266, 508, 301, 6645, 30, 2, 80, 399, 0},
             {550, 60, 8, 200, 4, 600, 1000, 3200, 150, 400, 8000, 60, 0, 135, 0, 0}};
-        const auto sounds = [](const engines::EngineDesc* d, const int16_t* v, int how, std::vector<float>& out) {   // returns the times the lane ended a voice gone
+        // returns the times the lane ended a voice gone
+        const auto sounds = [](const engines::EngineDesc* d, const int16_t* v, int how, std::vector<float>& out) {
             audio::VoicePool pool;
             pool.init(cap::kVoices);
             audio::EngineLanes h;
@@ -681,9 +789,11 @@ int main() {
             h.bind(0, d->id, how == 0 ? v : plain.engine, plain.colour, 1, 1);
             for (int i = 0; i < 2 * cap::kLanes; ++i) h.settleChanges();
             if (how == 2) h.compileSpare(0, v);
-            h.start(0, hit(0, 100), how == 1 ? v : nullptr, how == 2);   // a step's velocity as it is written, and the next note's is another
+            // a step's velocity as it is written, and the next note's is another
+            h.start(0, hit(0, 100), how == 1 ? v : nullptr, how == 2);
             run(h, 0, 4096, &out);
-            h.bind(0, d->id, plain.engine, plain.colour, 1, 1);   // the sound a player would put back, with that note still ringing
+            // the sound a player would put back, with that note still ringing
+            h.bind(0, d->id, plain.engine, plain.colour, 1, 1);
             for (int i = 0; i < 2 * cap::kLanes; ++i) h.settleChanges();
             h.start(0, hit(0), nullptr, false);
             run(h, 0, 4096, &out);
@@ -692,14 +802,19 @@ int main() {
         int engines = 0, outside = 0, trials = 0;
         const auto tried = [&](const engines::EngineDesc* d, const Values& wild, const char* what) {
             ++trials;
-            for (int i = 0; i < d->nParams; ++i) outside += wild.engine[i] < d->params[i].lo || wild.engine[i] > d->params[i].hi;
+            for (int i = 0; i < d->nParams; ++i)
+                outside += wild.engine[i] < d->params[i].lo || wild.engine[i] > d->params[i].hi;
             for (int how = 0; how < 3; ++how) {
                 std::vector<float> a;
-                bool numbers = sounds(d, wild.engine, how, a) == 0 && !a.empty();   // the lane would end such a voice and be silent: the engine is what is tried here
-                for (const float x : a) numbers = numbers && std::fabs(x) < audio::EngineLanes::kGone;   // 60 dB over full scale: a filter gone, not a level turned up; no number fails it too
+                // the lane would end such a voice and be silent: the engine is what is tried here
+                bool numbers = sounds(d, wild.engine, how, a) == 0 && !a.empty();
+                // 60 dB over full scale: a filter gone, not a level turned up; no number fails it too
+                for (const float x : a) numbers = numbers && std::fabs(x) < audio::EngineLanes::kGone;
                 if (!numbers) {
                     std::printf("   %s, %s, way %d: a sample that is no number:", d->name, what, how);
-                    for (int i = 0; i < d->nParams; ++i) if (wild.engine[i] < d->params[i].lo || wild.engine[i] > d->params[i].hi) std::printf(" %s=%d", d->params[i].name, wild.engine[i]);
+                    for (int i = 0; i < d->nParams; ++i)
+                        if (wild.engine[i] < d->params[i].lo || wild.engine[i] > d->params[i].hi)
+                            std::printf(" %s=%d", d->params[i].name, wild.engine[i]);
                     std::printf("\n");
                 }
                 CHECK(numbers);
@@ -710,30 +825,39 @@ int main() {
             const engines::EngineDesc* const d = engines::at(k);
             if (!d->compile) continue;
             ++engines;
-            if (d->id == core::unit::Modal) for (const auto& never : kNeverCameBack) {
-                Values wild(d->id);
-                for (int i = 0; i < d->nParams; ++i) wild.engine[i] = never[i];
-                tried(d, wild, "a sound that never came back");
-            }
+            if (d->id == core::unit::Modal)
+                for (const auto& never : kNeverCameBack) {
+                    Values wild(d->id);
+                    for (int i = 0; i < d->nParams; ++i) wild.engine[i] = never[i];
+                    tried(d, wild, "a sound that never came back");
+                }
             for (int all = 0; all < 4; ++all) {   // every value just over, just under, and at each end of int16
                 Values wild(d->id);
-                for (int i = 0; i < d->nParams; ++i) wild.engine[i] = i16(all == 0 ? d->params[i].hi + 1 : all == 1 ? d->params[i].lo - 1 : all == 2 ? 32767 : -32768);
+                for (int i = 0; i < d->nParams; ++i)
+                    wild.engine[i] = i16(all == 0       ? d->params[i].hi + 1
+                                             : all == 1 ? d->params[i].lo - 1
+                                             : all == 2 ? 32767
+                                                        : -32768);
                 tried(d, wild, "every value outside");
             }
-            for (int i = 0; i < d->nParams; ++i) {   // one value outside, near and far, the rest as a new sound and as each preset has them
+            // one value outside, near and far, the rest as a new sound and as each preset has them
+            for (int i = 0; i < d->nParams; ++i) {
                 const core::ParamDef& pd = d->params[i];
                 for (int base = -1; base < d->presets.count; ++base)
-                    for (const int at : {-32768, pd.lo - 100, pd.lo - 1, pd.hi + 1, pd.hi + 100, 2 * pd.hi + 50, 32767}) {
+                    for (const int at :
+                         {-32768, pd.lo - 100, pd.lo - 1, pd.hi + 1, pd.hi + 100, 2 * pd.hi + 50, 32767}) {
                         if (at < -32768 || at > 32767 || (at >= pd.lo && at <= pd.hi)) continue;
                         Values wild(d->id);
-                        if (base >= 0) for (int j = 0; j < d->nParams; ++j) wild.engine[j] = d->presets.values(base)[j];
+                        if (base >= 0)
+                            for (int j = 0; j < d->nParams; ++j) wild.engine[j] = d->presets.values(base)[j];
                         wild.engine[i] = (int16_t)at;
                         tried(d, wild, base < 0 ? "one value outside" : d->presets.name(base));
                     }
                 for (int o = 0; o < engines::count(); ++o) {   // a value another engine's knob at that place could hold
                     const engines::EngineDesc* const from = engines::at(o);
                     if (from == d || i >= from->nParams) continue;
-                    for (const int at : {(int)from->params[i].lo, (int)from->params[i].hi, (from->params[i].lo + from->params[i].hi) / 2}) {
+                    for (const int at : {(int)from->params[i].lo, (int)from->params[i].hi,
+                                         (from->params[i].lo + from->params[i].hi) / 2}) {
                         if (at >= pd.lo && at <= pd.hi) continue;
                         Values wild(d->id);
                         wild.engine[i] = (int16_t)at;
@@ -751,7 +875,8 @@ int main() {
                 tried(d, wild, "a mix");
             }
         }
-        std::printf("  values outside their knobs' ranges: %d engines, %d sounds, %d values outside, all came back\n", engines, trials, outside);
+        std::printf("  values outside their knobs' ranges: %d engines, %d sounds, %d values outside, all came back\n",
+                    engines, trials, outside);
         CHECK(engines >= 8 && outside > 15000);   // the engines there are, and that the trials were outside at all
         alarm(0);
     }

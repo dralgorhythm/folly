@@ -15,19 +15,27 @@ void Ui::findsTick() {
     const uint32_t now = clock_.nowMs();
     findsMode_.porch(finds_.across());
     if (onFinds()) dirty();   // its water moves
-    if (onCredits()) { creditsMode_.tick(now); dirty(); }
+    if (onCredits()) {
+        creditsMode_.tick(now);
+        dirty();
+    }
     if (tp_.playing || quiet) return;
     if (finds_.due()) writeFinds();
     if (toast()) return;
     if (lastTold_) {   // the shore is whole: it is shown, once, wherever the panel is
         lastTold_ = false;
-        if (!onFinds()) { setMode(Mode::Info); harmonyMode_.open(HarmonyMode::FINDS); }
+        if (!onFinds()) {
+            setMode(Mode::Info);
+            harmonyMode_.open(HarmonyMode::FINDS);
+        }
         findsMode_.entered(now);
         dirty();
         return;
     }
     if (const int r = finds_.tell(); r >= 0) {
-        if (onFinds() && findsMode_.inPlace() && kFindRows[r].place != kFindRows[findsMode_.picked()].place) findsMode_.entered(now);   // found in another place: the shore shows where
+        // found in another place: the shore shows where
+        if (onFinds() && findsMode_.inPlace() && kFindRows[r].place != kFindRows[findsMode_.picked()].place)
+            findsMode_.entered(now);
         findsMode_.turnedUp(r, now, onFinds());
         say(Toast::NameFound, kFindRows[r].name);
         lastTold_ = finds_.all() && !finds_.across();
@@ -40,7 +48,8 @@ __attribute__((noinline)) void Ui::writeFinds() {
     finds_.wrote();   // one try: a card that takes no writes says so
     Str<Finds::kText> text;
     finds_.print(text);
-    if (!card_.writeText(CardText::Finds, text.c_str(), (size_t)text.size()) && card_.cardProblem() != Toast::None) say(card_.cardProblem());
+    if (!card_.writeText(CardText::Finds, text.c_str(), (size_t)text.size()) && card_.cardProblem() != Toast::None)
+        say(card_.cardProblem());
 }
 
 __attribute__((noinline)) void Ui::readFinds() {
@@ -48,4 +57,4 @@ __attribute__((noinline)) void Ui::readFinds() {
     if (card_.readText(CardText::Finds, text, sizeof(text), false)) finds_.parse(text);
 }
 
-}  // namespace app
+}   // namespace app

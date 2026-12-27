@@ -1,13 +1,12 @@
 #ifndef __AUDIO_MOVERWAVE_H
 #define __AUDIO_MOVERWAVE_H
 
-// A mover's waves, knowing no lane, engine or knob: a place in time into -1..1 (0..1 for ONE WAY). START says where the phase comes from:
-// WITH SONG   a pure function of the transport (the sample clock when RATE is in Hz): lanes at one rate stay together; seek, replay and export agree
-// EACH NOTE   its own run from the note (WaveRun)
-// ONCE        the same, for one cycle
-// HOLD        WITH SONG, read at the lane's hit
-// The random waves draw dice on the cycle's number, so a song replays the same.
-// Header-only, to inline into the instrument's interrupt code: no allocation, no library call.
+// A mover's waves, knowing no lane, engine or knob: a place in time into -1..1 (0..1 for ONE WAY). START says where the
+// phase comes from: WITH SONG   a pure function of the transport (the sample clock when RATE is in Hz): lanes at one
+// rate stay together; seek, replay and export agree EACH NOTE   its own run from the note (WaveRun) ONCE        the
+// same, for one cycle HOLD        WITH SONG, read at the lane's hit The random waves draw dice on the cycle's number,
+// so a song replays the same. Header-only, to inline into the instrument's interrupt code: no allocation, no library
+// call.
 #include <stdint.h>
 
 #include "app/Mover.h"
@@ -21,11 +20,11 @@ namespace audio {
 struct WaveSet {
     Wave wave = Wave::Sine;
     WaveStart start = WaveStart::WithSong;
-    bool oneWay = false;         // 0..1 in place of -1..1
-    uint32_t cycleTicks = 0;     // a cycle's length in ticks; 0: RATE is in Hz
+    bool oneWay = false;   // 0..1 in place of -1..1
+    uint32_t cycleTicks = 0;   // a cycle's length in ticks; 0: RATE is in Hz
     float hz = 1.0f;
-    float skew = 0.5f;           // 0..1: a TRIANGLE's top, SQUARE's WIDTH, RANDOM's SMOOTH, how slowly a PLUCK falls
-    float phase = 0.0f;          // 0..1, added to WITH SONG's place; where a run begins
+    float skew = 0.5f;   // 0..1: a TRIANGLE's top, SQUARE's WIDTH, RANDOM's SMOOTH, how slowly a PLUCK falls
+    float phase = 0.0f;   // 0..1, added to WITH SONG's place; where a run begins
     float fadeSec = 0.0f;
 };
 
@@ -44,17 +43,22 @@ inline WaveSet waveOf(const app::Mover& m) {
 }
 
 // How far into its cycle (0..1), and which cycle.
-struct WavePlace { float p; uint32_t cycle; };
+struct WavePlace {
+    float p;
+    uint32_t cycle;
+};
 
 namespace wave_detail {
 constexpr float kEdge = 0.02f;   // the shortest a side of the wave gets at SKEW's ends
-inline float die(uint32_t seed, uint32_t cycle) { return (float)(core::mix32(seed ^ cycle * 0x9e3779b9U) >> 16) * (2.0f / 65535.0f) - 1.0f; }
+inline float die(uint32_t seed, uint32_t cycle) {
+    return (float)(core::mix32(seed ^ cycle * 0x9e3779b9U) >> 16) * (2.0f / 65535.0f) - 1.0f;
+}
 inline float ease(float x) { return x * x * (3.0f - 2.0f * x); }
 inline float glide(uint32_t seed, uint32_t cycle, float p) {
     const float a = die(seed, cycle), b = die(seed, cycle + 1);
     return a + (b - a) * ease(p);
 }
-}  // namespace wave_detail
+}   // namespace wave_detail
 
 // -1..1 (0..1 for ONE WAY). `seed`: the mover's own dice.
 inline float waveAt(const WaveSet& s, WavePlace at, uint32_t seed) {
@@ -68,7 +72,7 @@ inline float waveAt(const WaveSet& s, WavePlace at, uint32_t seed) {
             break;
         }
         case Wave::Triangle: w = p < k ? 2.0f * p / k - 1.0f : 1.0f - 2.0f * (p - k) / (1.0f - k); break;
-        case Wave::Saw: {    // falls; SKEW bends the fall
+        case Wave::Saw: {   // falls; SKEW bends the fall
             const float d = 1.0f - p;
             w = 2.0f * (d + (2.0f * k - 1.0f) * d * p) - 1.0f;
             break;
@@ -79,13 +83,18 @@ inline float waveAt(const WaveSet& s, WavePlace at, uint32_t seed) {
             const float to = die(seed, at.cycle);
             const float sm = s.skew;
             w = to;
-            if (p < sm) { const float from = die(seed, at.cycle - 1); w = from + (to - from) * ease(p / sm); }
+            if (p < sm) {
+                const float from = die(seed, at.cycle - 1);
+                w = from + (to - from) * ease(p / sm);
+            }
             break;
         }
         case Wave::Wander: {   // two glides whose cycles never line up
-            constexpr uint32_t kSlow = 1640531527u;   // 0.381966 of the first one's rate, in 32 bits so that it never drifts
+            // 0.381966 of the first one's rate, in 32 bits so that it never drifts
+            constexpr uint32_t kSlow = 1640531527u;
             const uint64_t q = (uint64_t)at.cycle * kSlow + (uint32_t)(p * (float)kSlow);
-            w = 0.4f * glide(seed, at.cycle, p) + 0.6f * glide(~seed, (uint32_t)(q >> 32), (float)(uint32_t)q * (1.0f / 4294967296.0f));
+            w = 0.4f * glide(seed, at.cycle, p) +
+                0.6f * glide(~seed, (uint32_t)(q >> 32), (float)(uint32_t)q * (1.0f / 4294967296.0f));
             break;
         }
     }
@@ -111,7 +120,7 @@ struct WaveRun {
     float at = 0.0f;
     float up = 0.0f;
     uint32_t cycle = 0;
-    bool done = false;     // ONCE has reached its end
+    bool done = false;   // ONCE has reached its end
 
     void begin(const WaveSet& s, uint32_t firstCycle) {
         at = s.phase < 1.0f ? s.phase : 0.0f;
@@ -122,11 +131,18 @@ struct WaveRun {
     WavePlace place() const { return {at, cycle}; }
     // `seconds` later. `ticksPerSecond`: the tempo, for a RATE in beats.
     void advance(const WaveSet& s, float seconds, float ticksPerSecond) {
-        if (up < 1.0f) { up += seconds / s.fadeSec; if (up > 1.0f) up = 1.0f; }
+        if (up < 1.0f) {
+            up += seconds / s.fadeSec;
+            if (up > 1.0f) up = 1.0f;
+        }
         if (done) return;
         at += seconds * (s.cycleTicks ? ticksPerSecond / (float)s.cycleTicks : s.hz);
         if (at < 1.0f) return;
-        if (s.start == WaveStart::Once) { at = lastPlace(); done = true; return; }
+        if (s.start == WaveStart::Once) {
+            at = lastPlace();
+            done = true;
+            return;
+        }
         const uint32_t n = (uint32_t)at;   // over one only when a cycle is shorter than a block
         at -= (float)n;
         cycle += n;
@@ -134,6 +150,6 @@ struct WaveRun {
     static constexpr float lastPlace() { return 0.999999f; }
 };
 
-}  // namespace audio
+}   // namespace audio
 
 #endif

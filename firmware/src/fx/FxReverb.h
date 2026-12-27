@@ -8,30 +8,34 @@
 #include "fx/FxModels.h"
 #include "fx/FxUtil.h"
 
-// The reverb: mono in, stereo out, 100% wet. HALL is nemesis' ReverbCore run directly, for DECAY to 30 s and PRE-DLY to 200 ms. WIDTH is mid/side
-// on the output. DECAY's top stop is FREEZE: the input fades out and the loop goes lossless.
+// The reverb: mono in, stereo out, 100% wet. HALL is nemesis' ReverbCore run directly, for DECAY to 30 s and PRE-DLY to
+// 200 ms. WIDTH is mid/side on the output. DECAY's top stop is FREEZE: the input fades out and the loop goes lossless.
 namespace fx {
-
 
 class FxReverb {
    public:
     void prepare(float sampleRate);
-    void set(float size01, float decaySec, float dampHz, float preMs, float width01, float mod01, float lowCutHz, float returnLin);
+    void set(float size01, float decaySec, float dampHz, float preMs, float width01, float mod01, float lowCutHz,
+             float returnLin);
     // in: L + R. Returns the tail's peak
     float process(const float* in, float* outL, float* outR, int n);
     void reset();
     void wake();   // after idling: a pending size change lands now
     enum Model { HALL = 0, PLATE = 1, ROOM = 2, SPRING = 3, CLOUD = 4 };
-    static constexpr float kFreezeSec = 31.0f;   // DECAY from here up holds (the longest tail that ends is 30 s: app/FxParams.cpp)
+    // DECAY from here up holds (the longest tail that ends is 30 s: app/FxParams.cpp)
+    static constexpr float kFreezeSec = 31.0f;
     bool frozen() const { return decay_ >= kFreezeSec; }
     enum class Engine { Core, Plate, Spring };
-    // Control rate: the return fades out, the new model's memory is silenced a slice per block, the return fades in. CHARACTER goes to the model's default.
+    // Control rate: the return fades out, the new model's memory is silenced a slice per block, the return fades in.
+    // CHARACTER goes to the model's default.
     void setModel(int model);
     void setCharacter(float c01);
     int model() const { return model_; }
     static constexpr int kClearSlice = 4096;   // samples per block during a model change: about 23 ms for the Hall
     // for tests: the most line samples one clear call wrote
-    int clearWritePeak() const { return plate_.writePeak() > spring_.writePeak() ? plate_.writePeak() : spring_.writePeak(); }
+    int clearWritePeak() const {
+        return plate_.writePeak() > spring_.writePeak() ? plate_.writePeak() : spring_.writePeak();
+    }
     void resetClearWritePeak() {
         plate_.resetWritePeak();
         spring_.resetWritePeak();
@@ -40,7 +44,9 @@ class FxReverb {
    private:
     static constexpr float kHallDiffusion = 0.7f;
     // The default gives this exactly: 0.4f + 0.5f * 0.6f is not 0.7f in float
-    float hallDiffusion() const { return character_ == kReverbModels[HALL].characterDef ? kHallDiffusion : 0.4f + 0.5f * character_; }
+    float hallDiffusion() const {
+        return character_ == kReverbModels[HALL].characterDef ? kHallDiffusion : 0.4f + 0.5f * character_;
+    }
     void hallLines();
     void applyLines();   // the lines jump to SIZE: only while nothing sounds
     void glideLines();   // the lines move to SIZE under the sound
@@ -57,7 +63,7 @@ class FxReverb {
     int model_ = kBootModel, pending_ = kBootModel;
     bool clearing_ = false;
     bool changing() const { return pending_ != model_; }   // the new model's memory is being silenced
-    bool pristine_ = true;    // nothing has run since every memory was cleared: a model change lands at once
+    bool pristine_ = true;   // nothing has run since every memory was cleared: a model change lands at once
     void land();
     float character_ = kReverbModels[kBootModel].characterDef;
     float lowCut_ = 120.0f, damp_ = 6000.0f, pre_ = 20.0f, mod_ = 0.3f;
@@ -72,11 +78,13 @@ class FxReverb {
 };
 
 static_assert(kReverbModelCount == FxReverb::CLOUD + 1, "FxReverb::Model and kReverbModels must list the same models");
-static_assert(detail::sameName(kReverbModels[FxReverb::HALL].name, "HALL") && detail::sameName(kReverbModels[FxReverb::PLATE].name, "PLATE") &&
-                  detail::sameName(kReverbModels[FxReverb::ROOM].name, "ROOM") && detail::sameName(kReverbModels[FxReverb::SPRING].name, "SPRING") &&
+static_assert(detail::sameName(kReverbModels[FxReverb::HALL].name, "HALL") &&
+                  detail::sameName(kReverbModels[FxReverb::PLATE].name, "PLATE") &&
+                  detail::sameName(kReverbModels[FxReverb::ROOM].name, "ROOM") &&
+                  detail::sameName(kReverbModels[FxReverb::SPRING].name, "SPRING") &&
                   detail::sameName(kReverbModels[FxReverb::CLOUD].name, "CLOUD"),
               "each FxReverb::Model names its own kReverbModels row");
 
-}  // namespace fx
+}   // namespace fx
 
 #endif

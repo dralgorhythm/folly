@@ -15,7 +15,8 @@ int LaneNotes::bassOf(int slot, int scale) const {
         if (p.own[i].bass == kBassHold && back + 1 < len) continue;
         const int sc = p.slots[i].flags & kSlotBorrow ? parallelScale(pj_.scale) : scale;
         int iv[kMaxChordNotes];
-        const int n = p.own[i].stack ? kindChord(sc, p.slots[i].degree, p.own[i].stack - 1, iv) : (diatonicChord(sc, p.slots[i].degree, kMaxChordNotes, iv), stackNotes(p.stack));
+        const int n = p.own[i].stack ? kindChord(sc, p.slots[i].degree, p.own[i].stack - 1, iv)
+                                     : (diatonicChord(sc, p.slots[i].degree, kMaxChordNotes, iv), stackNotes(p.stack));
         const int k = p.own[i].bass == kBassHold ? 0 : p.own[i].bass;
         return mod(chordRoot(0, sc, p.slots[i].degree) + iv[k < n ? k : n - 1], 12);
     }
@@ -33,19 +34,25 @@ void LaneNotes::chordOf(int step) {
     start_ = start;
     const ChordSlot& s = p.slots[spot.slot];
     const ChordOwn& o = p.own[spot.slot];
-    const bool heard = place_.degree >= 0 && (world || start == place_.now - chordSpot(p, (uint32_t)mod(place_.now, total)).into);
+    const bool heard =
+        place_.degree >= 0 && (world || start == place_.now - chordSpot(p, (uint32_t)mod(place_.now, total)).into);
     const bool borrow = heard ? place_.flags & kChordBorrow : s.flags & kSlotBorrow;
     const int scale = borrow ? parallelScale(pj_.scale) : pj_.scale, degree = heard ? place_.degree : s.degree;
     root_ = chordRoot(0, scale, degree);
     tag_ = lens::tagOf(degree <= lim::kChordDegree.hi ? degree : 0, borrow, lens::shapeOf(o.stack ? o.stack - 1 : -1));
     if (o.stack) n_ = kindChord(scale, degree, o.stack - 1, iv_);
-    else { diatonicChord(scale, degree, kMaxChordNotes, iv_); n_ = 0; }
+    else {
+        diatonicChord(scale, degree, kMaxChordNotes, iv_);
+        n_ = 0;
+    }
     tri_ = n_ && n_ < kTriad ? n_ : kTriad;
     inv_ = ownInv(o);
     spread_ = ownSpread(o);
     oct_ = ownOctave(o);
     const int notes = n_ ? n_ : stackNotes(p.stack);
-    bass_ = o.bass == kBassHold ? bassBy(root_, bassOf(spot.slot, pj_.scale)) : o.bass ? bassBy(root_, root_ + iv_[o.bass < notes ? o.bass : notes - 1]) : root_;
+    bass_ = o.bass == kBassHold ? bassBy(root_, bassOf(spot.slot, pj_.scale))
+        : o.bass                ? bassBy(root_, root_ + iv_[o.bass < notes ? o.bass : notes - 1])
+                                : root_;
 }
 
 int LaneNotes::at(const lens::Lane& l, int songStep, lens::Spelt sp, int chord, int inv, int spread, int* out) {
@@ -62,7 +69,9 @@ int LaneNotes::at(const lens::Lane& l, int songStep, lens::Spelt sp, int chord, 
     if (f == Follow::Free) {   // the chord from the note as written, each of its notes fitted as it is sent
         const int n = chordNotes(ln_.root + sp.note, chord, inv, spread, out);
         for (int k = 0; k < n && !(sp.marks & lens::kKept); ++k)
-            out[k] = l.lens == Follow::InKey ? pj_.key + lens::pulled(out[k] - pj_.key, pj_.scale) : l.lens == Follow::ToChord ? pj_.key + lens::toChord(out[k] - pj_.key, c) : out[k];
+            out[k] = l.lens == Follow::InKey ? pj_.key + lens::pulled(out[k] - pj_.key, pj_.scale)
+                : l.lens == Follow::ToChord  ? pj_.key + lens::toChord(out[k] - pj_.key, c)
+                                             : out[k];
         return n;
     }
     if (f == Follow::Chord) {
@@ -73,7 +82,8 @@ int LaneNotes::at(const lens::Lane& l, int songStep, lens::Spelt sp, int chord, 
             for (int k = 0; k < kMaxChordNotes; ++k) tones[k] = iv_[k];
             if (!n_ && g_.prog.stack == STACK_NINTH) easeNinth(tones);
             if (inv_) nLed_ = voiceChord(low + root_, tones, n, inv_ - 1 < n ? inv_ - 1 : n - 1, 0, v);
-            else nLed_ = voiceLead(led_, nLed_, low + root_, tones, n, low, low + 19, v);   // 19: Harmony::chordVoicing's window
+            // 19: Harmony::chordVoicing's window
+            else nLed_ = voiceLead(led_, nLed_, low + root_, tones, n, low, low + 19, v);
             for (int k = 0; k < nLed_; ++k) led_[k] = v[k];
             ledBar_ = bar_;
             ledStart_ = start_;
@@ -81,7 +91,8 @@ int LaneNotes::at(const lens::Lane& l, int songStep, lens::Spelt sp, int chord, 
         }
         for (int k = 0; k < nLed_; ++k) out[k] = led_[k];
         spreadVoicing(out, nLed_, spread_ ? spread_ - 1 : g_.prog.spread);
-        if (oct_) for (int k = 0; k < nLed_; ++k) out[k] += 12 * oct_;
+        if (oct_)
+            for (int k = 0; k < nLed_; ++k) out[k] += 12 * oct_;
         return nLed_;
     }
     // On a lane that follows the key: stacked from where its single note goes.
@@ -98,7 +109,8 @@ int LaneNotes::at(const lens::Lane& l, int songStep, lens::Spelt sp, int chord, 
     return count;
 }
 
-int drawnNotes(const Project& pj, const Ground& g, int lane, const LaneNote& note, int chord, int inv, int spread, int* out) {
+int drawnNotes(const Project& pj, const Ground& g, int lane, const LaneNote& note, int chord, int inv, int spread,
+               int* out) {
     const LaneHead& ln = g.lanes[lane];
     const ChordPlace first;
     lens::Lane l = laneLens(pj, ln, lane);
@@ -108,4 +120,4 @@ int drawnNotes(const Project& pj, const Ground& g, int lane, const LaneNote& not
     return n;
 }
 
-}  // namespace app
+}   // namespace app

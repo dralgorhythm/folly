@@ -31,7 +31,12 @@ class MixerMode final : public ModeController {
     void step(int way) { pages_.step(way); }
     TheatreKnobs* theatre() { return pages_.beside() ? nullptr : &theatre_; }   // null: another page is on show
     const TheatreKnobs* theatre() const { return pages_.beside() ? nullptr : &theatre_; }
-    bool laneKnob(int i) const { return pages_.over() ? pages_.page() == MixPages::Eq : pages_.beside() ? MixPages::laneKnob(pages_.page(), i) : !theatre_.gold(); }   // the lane's own: held lanes turn it together
+    // the lane's own: held lanes turn it together
+    bool laneKnob(int i) const {
+        return pages_.over()  ? pages_.page() == MixPages::Eq
+            : pages_.beside() ? MixPages::laneKnob(pages_.page(), i)
+                              : !theatre_.gold();
+    }
     int sub() const { return 0; }   // the web state reads it
 
    private:
@@ -42,6 +47,6 @@ class MixerMode final : public ModeController {
     TheatreKnobs theatre_;
 };
 
-}  // namespace app
+}   // namespace app
 
 #endif

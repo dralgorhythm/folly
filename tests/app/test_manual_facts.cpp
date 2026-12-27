@@ -34,7 +34,10 @@ namespace {
 std::string q(const char* s) {   // the tables hold UTF-8 and no control characters
     if (!s) return "null";
     std::string o = "\"";
-    for (; *s; ++s) { if (*s == '"' || *s == '\\') o += '\\'; o += *s; }
+    for (; *s; ++s) {
+        if (*s == '"' || *s == '\\') o += '\\';
+        o += *s;
+    }
     return o + '"';
 }
 std::string b(bool v) { return v ? "true" : "false"; }
@@ -44,19 +47,31 @@ struct Section {
     std::ostringstream& o;
     char close;
     bool first = true;
-    Section(std::ostringstream& o_, const char* name, char open = '[') : o(o_), close(open == '[' ? ']' : '}') { o << ",\n\"" << name << "\": " << open; }
-    std::ostringstream& row() { o << (first ? "\n  " : ",\n  "); first = false; return o; }
+    Section(std::ostringstream& o_, const char* name, char open = '[') : o(o_), close(open == '[' ? ']' : '}') {
+        o << ",\n\"" << name << "\": " << open;
+    }
+    std::ostringstream& row() {
+        o << (first ? "\n  " : ",\n  ");
+        first = false;
+        return o;
+    }
     ~Section() { o << "\n" << close; }
 };
 
-template <class N> std::string list(int n, N name) {
+template <class N>
+std::string list(int n, N name) {
     std::string s = "[";
-    for (int i = 0; i < n; ++i) { if (i) s += ", "; s += q(name(i)); }
+    for (int i = 0; i < n; ++i) {
+        if (i) s += ", ";
+        s += q(name(i));
+    }
     return s + "]";
 }
 
 const char* suitName(CardSuit s) { return s == CardSuit::Starter ? "Starter" : s == CardSuit::Dare ? "Dare" : "Move"; }
-const char* slotName(CardSlot s) { return s == CardSlot::When ? "WHEN" : s == CardSlot::What ? "WHAT" : s == CardSlot::Where ? "WHERE" : ""; }
+const char* slotName(CardSlot s) {
+    return s == CardSlot::When ? "WHEN" : s == CardSlot::What ? "WHAT" : s == CardSlot::Where ? "WHERE" : "";
+}
 
 std::string facts() {
     std::ostringstream o;
@@ -67,21 +82,25 @@ std::string facts() {
         for (const Cap& c : kCaps) {
             const ViewRow* v = viewOfKey(c.key);
             const char* name = v ? v->name : nameOf(c.key);
-            s.row() << "{\"key\": " << (int)c.key << ", \"name\": " << q(name) << ", \"panel\": " << q(c.panel) << ", \"print\": " << q(c.print) << ", \"words\": " << q(c.words) << ", \"at\": " << q(c.at)
-                    << ", \"left\": " << b(leftBlock(c.key)) << ", \"page\": " << b(v) << ", \"built\": " << b(!v || v->built) << "}";
+            s.row() << "{\"key\": " << (int)c.key << ", \"name\": " << q(name) << ", \"panel\": " << q(c.panel)
+                    << ", \"print\": " << q(c.print) << ", \"words\": " << q(c.words) << ", \"at\": " << q(c.at)
+                    << ", \"left\": " << b(leftBlock(c.key)) << ", \"page\": " << b(v)
+                    << ", \"built\": " << b(!v || v->built) << "}";
         }
     }
     {
         Section s(o, "gestures");   // key -1: the ten lane keys
         for (const Gesture& g : kGestures)
-            s.row() << "{\"key\": " << (g.key == kLaneKeys ? -1 : (int)g.key) << ", \"how\": " << q(howOf(g.how)) << ", \"where\": " << q(whereOf(g.where))
-                    << ", \"does\": " << q(g.does) << ", \"built\": " << b(g.built) << "}";
+            s.row() << "{\"key\": " << (g.key == kLaneKeys ? -1 : (int)g.key) << ", \"how\": " << q(howOf(g.how))
+                    << ", \"where\": " << q(whereOf(g.where)) << ", \"does\": " << q(g.does)
+                    << ", \"built\": " << b(g.built) << "}";
     }
     {
         Section s(o, "worlds");
         for (int i = 0; i < worlds::count(); ++i) {
             const worlds::WorldDesc& w = *worlds::at(i);
-            s.row() << "{\"name\": " << q(w.name) << ", \"knobs\": " << list(worlds::kKnobs, [&](int k) { return w.knob[k].name; })
+            s.row() << "{\"name\": " << q(w.name)
+                    << ", \"knobs\": " << list(worlds::kKnobs, [&](int k) { return w.knob[k].name; })
                     << ", \"channels\": " << list(w.channels, [&](int k) { return w.channelName[k]; }) << "}";
         }
     }
@@ -104,15 +123,19 @@ std::string facts() {
             const engines::EngineDesc& e = *engines::at(i);
             for (int p = 0; p < e.nParams; ++p)
                 if (e.params[p].list)
-                    s.row() << q((std::string(e.name) + "/" + e.params[p].name).c_str()) << ": " << list(e.params[p].hi - e.params[p].lo + 1, [&](int k) { return e.params[p].list[k]; });
+                    s.row() << q((std::string(e.name) + "/" + e.params[p].name).c_str()) << ": "
+                            << list(e.params[p].hi - e.params[p].lo + 1, [&](int k) { return e.params[p].list[k]; });
         }
         for (int v = 0; v < FX_VIEWS; ++v)
             for (int p = 0; p < fxValueCount(v); ++p)
                 if (fxDef(v, p).list)
-                    s.row() << q((std::string(fxViewName(v)) + "/" + fxDef(v, p).name).c_str()) << ": " << list(fxDef(v, p).nList, [&](int k) { return fxDef(v, p).list[k]; });
+                    s.row() << q((std::string(fxViewName(v)) + "/" + fxDef(v, p).name).c_str()) << ": "
+                            << list(fxDef(v, p).nList, [&](int k) { return fxDef(v, p).list[k]; });
         for (int g : {PG_SMP, PG_SLC, PG_LOOP, PG_SFLT})
             for (const app::ParamDef& p : pageDef(g).p)
-                if (p.list) s.row() << q((std::string("SAMPLER ") + pageDef(g).title + "/" + p.name).c_str()) << ": " << list(p.max - p.min + 1, [&](int k) { return p.list[k]; });
+                if (p.list)
+                    s.row() << q((std::string("SAMPLER ") + pageDef(g).title + "/" + p.name).c_str()) << ": "
+                            << list(p.max - p.min + 1, [&](int k) { return p.list[k]; });
         s.row() << "\"SCALE\": " << list(kScaleCount, [](int k) { return kScales[k].name; });
         s.row() << "\"CHORD\": " << list(kChordCount, [](int k) { return kChords[k].name; });
         s.row() << "\"ARP\": " << list(kArpModeCount, [](int k) { return kArpModes[k]; });
@@ -140,12 +163,33 @@ std::string facts() {
             last = at;
             cells("STEPS " + last, r);
         }
-        const struct { const char* name; const char* state; } kStates[] = {
-            {"WORLD", "world_fireflies"}, {"WORLD RUNS", "world_choose"}, {"STEPS HELD", "step1"}, {"NOTES", "notes_world"}, {"NOTES ARP", "notes_arp"}, {"NOTES HELD", "notes_picked"}, {"NOTES SLIDE", "notes_slide"}, {"NOTES SAMPLE", "notes_drum"}, {"PROJECTS EXPORT", "project-export"}, {"HARMONY GROUND", "harmony_upper"}, {"HAND KNOBS", "hand_knobs"}, {"SONG CHANGES", "deck-changes-empty"}, {"MIX CHORUS", "mix_chorus"}, {"SLICE EDIT", "slice_edit"}, {"REC", "rec"},
+        const struct {
+            const char* name;
+            const char* state;
+        } kStates[] = {
+            {"WORLD", "world_fireflies"},
+            {"WORLD RUNS", "world_choose"},
+            {"STEPS HELD", "step1"},
+            {"NOTES", "notes_world"},
+            {"NOTES ARP", "notes_arp"},
+            {"NOTES HELD", "notes_picked"},
+            {"NOTES SLIDE", "notes_slide"},
+            {"NOTES SAMPLE", "notes_drum"},
+            {"PROJECTS EXPORT", "project-export"},
+            {"HARMONY GROUND", "harmony_upper"},
+            {"HAND KNOBS", "hand_knobs"},
+            {"SONG CHANGES", "deck-changes-empty"},
+            {"MIX CHORUS", "mix_chorus"},
+            {"SLICE EDIT", "slice_edit"},
+            {"REC", "rec"},
         };
         for (const auto& k : kStates)
             for (auto& [name, setup] : screenStates())
-                if (name == k.state) { Rig at; setup(at); cells(k.name, at); }
+                if (name == k.state) {
+                    Rig at;
+                    setup(at);
+                    cells(k.name, at);
+                }
     }
     {
         Section s(o, "laneEffects");
@@ -164,8 +208,9 @@ std::string facts() {
     {
         Section s(o, "cards");
         for (const CardDef& c : kDeck)
-            s.row() << "{\"suit\": " << q(suitName(c.suit)) << ", \"slot\": " << q(slotName(c.slot)) << ", \"bars\": " << (int)c.life << ", \"name\": " << q(c.name)
-                    << ", \"line\": " << q(c.line) << ", \"plain\": " << q(c.plain) << "}";
+            s.row() << "{\"suit\": " << q(suitName(c.suit)) << ", \"slot\": " << q(slotName(c.slot))
+                    << ", \"bars\": " << (int)c.life << ", \"name\": " << q(c.name) << ", \"line\": " << q(c.line)
+                    << ", \"plain\": " << q(c.plain) << "}";
     }
     {
         Section s(o, "errors", '{');   // the messages that stay until the next press (app/Toasts.h)
@@ -175,11 +220,31 @@ std::string facts() {
     }
     {
         Section s(o, "numbers", '{');   // what the prose may count: {{n:lanes}}
-        const struct { const char* name; int v; } kRows[] = {
-            {"lanes", cap::kLanes}, {"steps", cap::kMaxSteps}, {"grounds", cap::kGrounds}, {"ground bars", cap::kGroundBars}, {"voices", cap::kVoices},
-            {"sampler voices", cap::kSamplerVoices}, {"locks per step", cap::kLocksPerStep}, {"chord slots", cap::kChordSlots}, {"undos", cap::kUndoGestures}, {"finds", app::kFinds},
-            {"lane effects", cap::kLaneFx}, {"running effects", cap::kLaneFxRunning}, {"song slots", kCardSlots}, {"starters", cap::kStarters}, {"hand", cap::kHandSlots}, {"own cards", cap::kMintedCards}, {"card moves", cap::kMintFx},
-            {"worlds at once", cap::kWorldSlots}, {"shared effects", cap::kSendSlots}, {"samples", kMaxSamples}, {"sample folders", kMaxSampleCats},
+        const struct {
+            const char* name;
+            int v;
+        } kRows[] = {
+            {"lanes", cap::kLanes},
+            {"steps", cap::kMaxSteps},
+            {"grounds", cap::kGrounds},
+            {"ground bars", cap::kGroundBars},
+            {"voices", cap::kVoices},
+            {"sampler voices", cap::kSamplerVoices},
+            {"locks per step", cap::kLocksPerStep},
+            {"chord slots", cap::kChordSlots},
+            {"undos", cap::kUndoGestures},
+            {"finds", app::kFinds},
+            {"lane effects", cap::kLaneFx},
+            {"running effects", cap::kLaneFxRunning},
+            {"song slots", kCardSlots},
+            {"starters", cap::kStarters},
+            {"hand", cap::kHandSlots},
+            {"own cards", cap::kMintedCards},
+            {"card moves", cap::kMintFx},
+            {"worlds at once", cap::kWorldSlots},
+            {"shared effects", cap::kSendSlots},
+            {"samples", kMaxSamples},
+            {"sample folders", kMaxSampleCats},
         };
         for (const auto& r : kRows) s.row() << q(r.name) << ": " << r.v;
     }
@@ -187,7 +252,7 @@ std::string facts() {
     return o.str();
 }
 
-}  // namespace
+}   // namespace
 
 int main() {
     shippedPresets();
@@ -200,7 +265,11 @@ int main() {
     std::ifstream f(DBOY_MANUAL_FACTS, std::ios::binary);
     std::stringstream have;
     have << f.rdbuf();
-    if (have.str() == want) { std::printf("manual facts: as built\n"); return 0; }
-    std::printf("FAIL web/manual/facts.json is not the firmware as built: DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test && python3 web/tools/make_manual_page.py --check\n");
+    if (have.str() == want) {
+        std::printf("manual facts: as built\n");
+        return 0;
+    }
+    std::printf(
+        "FAIL web/manual/facts.json is not the firmware as built: DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test && python3 web/tools/make_manual_page.py --check\n");
     return 1;
 }

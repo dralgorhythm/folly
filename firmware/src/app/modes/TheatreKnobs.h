@@ -8,8 +8,9 @@ namespace app {
 class FxMode;
 class MixPages;
 
-// MIX's first page and SCOPE: the lane's eight knobs, and with nine dots + MIX eight of everything, in gold. A knob that is turning stays
-// what it is until it has rested, so the key let go early never lands the last clicks on the other layer.
+// MIX's first page and SCOPE: the lane's eight knobs, and with nine dots + MIX eight of everything, in gold. A knob
+// that is turning stays what it is until it has rested, so the key let go early never lands the last clicks on the
+// other layer.
 class TheatreKnobs final : public ModeController {
    public:
     static constexpr int kKnobs = 8;
@@ -32,6 +33,6 @@ class TheatreKnobs final : public ModeController {
     const MixPages& pages_;
 };
 
-}  // namespace app
+}   // namespace app
 
 #endif

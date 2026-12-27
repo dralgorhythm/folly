@@ -1,5 +1,5 @@
-// What every tests/engines/test_<engine>.cpp shares: checks, the measures kBounds are written in, WAV goldens. Header-only: each test is
-// its own executable.
+// What every tests/engines/test_<engine>.cpp shares: checks, the measures kBounds are written in, WAV goldens.
+// Header-only: each test is its own executable.
 #pragma once
 #include <cctype>
 #include <cmath>
@@ -17,16 +17,23 @@
 using enginehost::kSr;
 
 static int gFail = 0, gChecks = 0;
-#define CHECK(cond)                                                                                   \
-    do {                                                                                              \
-        ++gChecks;                                                                                    \
-        if (!(cond)) { ++gFail; std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); }       \
+#define CHECK(cond) \
+    do { \
+        ++gChecks; \
+        if (!(cond)) { \
+            ++gFail; \
+            std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); \
+        } \
     } while (0)
-#define CHECK_IN(x, lo, hi, what)                                                                                         \
-    do {                                                                                                                  \
-        ++gChecks;                                                                                                        \
-        const double v_ = (x);                                                                                            \
-        if (!(v_ >= (lo) && v_ <= (hi))) { ++gFail; std::printf("FAIL %s:%d  %s = %g, bound [%g, %g]\n", __FILE__, __LINE__, what, v_, (double)(lo), (double)(hi)); } \
+#define CHECK_IN(x, lo, hi, what) \
+    do { \
+        ++gChecks; \
+        const double v_ = (x); \
+        if (!(v_ >= (lo) && v_ <= (hi))) { \
+            ++gFail; \
+            std::printf("FAIL %s:%d  %s = %g, bound [%g, %g]\n", __FILE__, __LINE__, what, v_, (double)(lo), \
+                        (double)(hi)); \
+        } \
     } while (0)
 
 // The folder glob in tests/CMakeLists.txt passes no paths.
@@ -43,21 +50,28 @@ inline double dbfs(double a) { return 20.0 * std::log10(a > 1e-12 ? a : 1e-12); 
 constexpr double kAccentGain = 1.27;   // dsp::velGain(127)
 inline double lineDb(double peak) { return dbfs(peak / kAccentGain); }
 inline double peakOf(const std::vector<float>& x, int* at = nullptr) {
-    double p = 0; int ai = 0;
-    for (size_t i = 0; i < x.size(); ++i) if (std::fabs(x[i]) > p) { p = std::fabs(x[i]); ai = (int)i; }
+    double p = 0;
+    int ai = 0;
+    for (size_t i = 0; i < x.size(); ++i)
+        if (std::fabs(x[i]) > p) {
+            p = std::fabs(x[i]);
+            ai = (int)i;
+        }
     if (at) *at = ai;
     return p;
 }
 inline double maxJump(const std::vector<float>& x, int from, int to) {
     double j = 0;
-    for (int i = from < 1 ? 1 : from; i < to && i < (int)x.size(); ++i) j = std::fmax(j, std::fabs((double)x[i] - x[i - 1]));
+    for (int i = from < 1 ? 1 : from; i < to && i < (int)x.size(); ++i)
+        j = std::fmax(j, std::fabs((double)x[i] - x[i - 1]));
     return j;
 }
 // Seconds from the start until the last sample within 60 dB of the peak.
 inline double decay60(const std::vector<float>& x) {
     const double thr = 1e-3 * peakOf(x);
     int last = 0;
-    for (size_t i = 0; i < x.size(); ++i) if (std::fabs(x[i]) >= thr) last = (int)i;
+    for (size_t i = 0; i < x.size(); ++i)
+        if (std::fabs(x[i]) >= thr) last = (int)i;
     return last / (double)kSr;
 }
 inline void fft(std::vector<std::complex<double>>& a) {
@@ -75,13 +89,17 @@ inline void fft(std::vector<std::complex<double>>& a) {
             std::complex<double> w(1);
             for (size_t k = 0; k < len / 2; ++k) {
                 const auto u = a[i + k], v = a[i + k + len / 2] * w;
-                a[i + k] = u + v; a[i + k + len / 2] = u - v;
+                a[i + k] = u + v;
+                a[i + k + len / 2] = u - v;
                 w *= wl;
             }
         }
     }
 }
-struct Spectrum { std::vector<double> mag; double hzPerBin; };
+struct Spectrum {
+    std::vector<double> mag;
+    double hzPerBin;
+};
 // Fades the last quarter out: cutting a hit that still sounds adds a broadband edge.
 inline Spectrum spectrum(const std::vector<float>& x, int n) {
     size_t N = 1;
@@ -98,14 +116,15 @@ inline Spectrum spectrum(const std::vector<float>& x, int n) {
     for (size_t i = 0; i < N / 2; ++i) s.mag[i] = std::abs(a[i]);
     return s;
 }
-// Hz, weighted by power. By magnitude it is printed but no gate: a decaying low tone's 1/f skirts pull it up (a pure 47 Hz kick body reads
-// about 300 Hz).
+// Hz, weighted by power. By magnitude it is printed but no gate: a decaying low tone's 1/f skirts pull it up (a pure 47
+// Hz kick body reads about 300 Hz).
 inline double centroid(const std::vector<float>& x, int n, bool byMagnitude = false) {
     const Spectrum s = spectrum(x, n);
     double num = 0, den = 0;
     for (size_t i = 1; i < s.mag.size(); ++i) {
         const double w = byMagnitude ? s.mag[i] : s.mag[i] * s.mag[i];
-        num += w * (double)i * s.hzPerBin; den += w;
+        num += w * (double)i * s.hzPerBin;
+        den += w;
     }
     return den > 0 ? num / den : 0;
 }
@@ -115,16 +134,23 @@ inline void energySplit(const std::vector<float>& x, int n, double lo, double hi
     double tot = 0, b = 0, a = 0;
     for (size_t i = 1; i < s.mag.size(); ++i) {
         const double p = s.mag[i] * s.mag[i], f = (double)i * s.hzPerBin;
-        tot += p; if (f < lo) b += p; if (f > hi) a += p;
+        tot += p;
+        if (f < lo) b += p;
+        if (f > hi) a += p;
     }
-    below = b / tot; above = a / tot;
+    below = b / tot;
+    above = a / tot;
 }
 // From upward zero crossings; t0, t1 in seconds.
 inline double pitchHz(const std::vector<float>& x, double t0, double t1) {
     const int a = (int)(t0 * kSr), b = (int)(t1 * kSr);
     int first = -1, last = -1, count = 0;
     for (int i = a + 1; i < b && i < (int)x.size(); ++i)
-        if (x[i - 1] < 0.0f && x[i] >= 0.0f) { if (first < 0) first = i; last = i; ++count; }
+        if (x[i - 1] < 0.0f && x[i] >= 0.0f) {
+            if (first < 0) first = i;
+            last = i;
+            ++count;
+        }
     return count > 1 ? (count - 1) * (double)kSr / (double)(last - first) : 0.0;
 }
 // A 1 ms frame louder than every frame within 3 ms of it and above a quarter of the peak.
@@ -132,7 +158,8 @@ inline std::vector<double> peaksMs(const std::vector<float>& x, double untilMs) 
     const int fr = ms(1.0), nf = (int)(untilMs + 4);
     std::vector<double> env((size_t)nf, 0.0);
     for (int f = 0; f < nf; ++f)
-        for (int i = f * fr; i < (f + 1) * fr && i < (int)x.size(); ++i) env[(size_t)f] = std::fmax(env[(size_t)f], std::fabs(x[(size_t)i]));
+        for (int i = f * fr; i < (f + 1) * fr && i < (int)x.size(); ++i)
+            env[(size_t)f] = std::fmax(env[(size_t)f], std::fabs(x[(size_t)i]));
     const double top = peakOf(x);
     std::vector<double> out;
     for (int f = 0; f < nf && f <= (int)untilMs; ++f) {
@@ -144,11 +171,13 @@ inline std::vector<double> peaksMs(const std::vector<float>& x, double untilMs) 
     return out;
 }
 inline bool allClean(const std::vector<float>& x) {
-    for (float v : x) if (!std::isfinite(v) || (v != 0.0f && std::fpclassify(v) == FP_SUBNORMAL)) return false;
+    for (float v : x)
+        if (!std::isfinite(v) || (v != 0.0f && std::fpclassify(v) == FP_SUBNORMAL)) return false;
     return true;
 }
 
-// ---- goldens: 16-bit mono WAV, so they can be listened to. Tolerance 1e-3: float output differs by compiler (FMA alone moves it 3e-4).
+// ---- goldens: 16-bit mono WAV, so they can be listened to. Tolerance 1e-3: float output differs by compiler (FMA
+// alone moves it 3e-4).
 constexpr double kGoldenTol = 1e-3;
 inline bool writeWav(const std::string& path, const std::vector<float>& x) {
     FILE* f = std::fopen(path.c_str(), "wb");
@@ -156,10 +185,23 @@ inline bool writeWav(const std::string& path, const std::vector<float>& x) {
     const uint32_t n = (uint32_t)x.size(), bytes = n * 2, sr = (uint32_t)kSr, br = sr * 2;
     const uint16_t pcm = 1, ch = 1, align = 2, bits = 16;
     const uint32_t riff = 36 + bytes, fmtLen = 16;
-    std::fwrite("RIFF", 1, 4, f); std::fwrite(&riff, 4, 1, f); std::fwrite("WAVEfmt ", 1, 8, f); std::fwrite(&fmtLen, 4, 1, f);
-    std::fwrite(&pcm, 2, 1, f); std::fwrite(&ch, 2, 1, f); std::fwrite(&sr, 4, 1, f); std::fwrite(&br, 4, 1, f);
-    std::fwrite(&align, 2, 1, f); std::fwrite(&bits, 2, 1, f); std::fwrite("data", 1, 4, f); std::fwrite(&bytes, 4, 1, f);
-    for (float v : x) { const double c = std::fmax(-1.0, std::fmin(1.0, (double)v)); const int16_t s = (int16_t)std::lround(c * 32767.0); std::fwrite(&s, 2, 1, f); }
+    std::fwrite("RIFF", 1, 4, f);
+    std::fwrite(&riff, 4, 1, f);
+    std::fwrite("WAVEfmt ", 1, 8, f);
+    std::fwrite(&fmtLen, 4, 1, f);
+    std::fwrite(&pcm, 2, 1, f);
+    std::fwrite(&ch, 2, 1, f);
+    std::fwrite(&sr, 4, 1, f);
+    std::fwrite(&br, 4, 1, f);
+    std::fwrite(&align, 2, 1, f);
+    std::fwrite(&bits, 2, 1, f);
+    std::fwrite("data", 1, 4, f);
+    std::fwrite(&bytes, 4, 1, f);
+    for (float v : x) {
+        const double c = std::fmax(-1.0, std::fmin(1.0, (double)v));
+        const int16_t s = (int16_t)std::lround(c * 32767.0);
+        std::fwrite(&s, 2, 1, f);
+    }
     std::fclose(f);
     return true;
 }
@@ -169,17 +211,22 @@ inline bool readWav(const std::string& path, std::vector<float>& x) {
     unsigned char h[44];
     bool ok = std::fread(h, 1, 44, f) == 44 && std::memcmp(h, "RIFF", 4) == 0 && std::memcmp(h + 36, "data", 4) == 0;
     if (ok) {
-        uint32_t bytes; std::memcpy(&bytes, h + 40, 4);
+        uint32_t bytes;
+        std::memcpy(&bytes, h + 40, 4);
         x.resize(bytes / 2);
-        for (float& v : x) { int16_t s = 0; ok = ok && std::fread(&s, 2, 1, f) == 1; v = (float)s / 32767.0f; }
+        for (float& v : x) {
+            int16_t s = 0;
+            ok = ok && std::fread(&s, 2, 1, f) == 1;
+            v = (float)s / 32767.0f;
+        }
     }
     std::fclose(f);
     return ok;
 }
 
-
 // x: the preset's single hit at velocity 127; dec: its measured -60 dB time, seconds.
-inline void checkHit(const engines::EngineDesc& d, const int16_t* v, const std::vector<float>& x, double dec, double tail, float declickMs) {
+inline void checkHit(const engines::EngineDesc& d, const int16_t* v, const std::vector<float>& x, double dec,
+                     double tail, float declickMs) {
     CHECK(allClean(x));
     {
         const int a = (int)(dec * 0.5 * kSr), z = (int)(dec * kSr);
@@ -189,13 +236,18 @@ inline void checkHit(const engines::EngineDesc& d, const int16_t* v, const std::
         CHECK_IN(std::fabs(dc) / kAccentGain, 0, 1e-3, "|DC| over the tail");
         double whole = 0;
         for (int i = 0; i < z; ++i) whole += x[(size_t)i];
-        CHECK_IN(std::fabs(whole / (z > 0 ? z : 1)) / kAccentGain, 0, 1e-3, "|DC| over the whole hit (lanes sum: offsets add up in the mix)");
+        CHECK_IN(std::fabs(whole / (z > 0 ? z : 1)) / kAccentGain, 0, 1e-3,
+                 "|DC| over the whole hit (lanes sum: offsets add up in the mix)");
         enginehost::Lane L(d, v);
         L.strike(127);
         std::vector<float> buf((size_t)ms(3000), 0.0f);
         int idleAt = -1;
-        for (int i = 0; i + enginehost::kSeg <= (int)buf.size(); i += enginehost::kSeg)   // whole segments only: a hit that never idles stops here
-            if (!L.render(buf.data() + i, enginehost::kSeg)) { idleAt = i + enginehost::kSeg; break; }
+        // whole segments only: a hit that never idles stops here
+        for (int i = 0; i + enginehost::kSeg <= (int)buf.size(); i += enginehost::kSeg)
+            if (!L.render(buf.data() + i, enginehost::kSeg)) {
+                idleAt = i + enginehost::kSeg;
+                break;
+            }
         CHECK(idleAt > 0);
         CHECK_IN(idleAt / (double)kSr, 0, 1.5 * dec, "idle seconds (1.5 x decay)");
     }
@@ -204,13 +256,15 @@ inline void checkHit(const engines::EngineDesc& d, const int16_t* v, const std::
         enginehost::Lane L(d, v);
         const std::vector<float> two = enginehost::play(L, {{0, 127, 60}, {gap, 127, 60}}, gap * 2);
         double diff = 0;
-        for (int i = 0; i < gap; ++i) diff = std::fmax(diff, std::fabs((double)two[(size_t)i] - two[(size_t)(i + gap)]));
+        for (int i = 0; i < gap; ++i)
+            diff = std::fmax(diff, std::fabs((double)two[(size_t)i] - two[(size_t)(i + gap)]));
         CHECK_IN(diff, 0, 1e-4, "difference between two identical hits");
         const std::vector<float> again = enginehost::hitOnce(d, v, (int)x.size());
         const std::vector<float> bare = enginehost::hitOnce(d, v, (int)x.size());
         CHECK(std::memcmp(again.data(), bare.data(), bare.size() * sizeof(float)) == 0);
         enginehost::Lane S(d, v);
-        const std::vector<float> seg = enginehost::play(S, {{0, 127, 60}}, (int)x.size(), {1, 3, 16, 7, 2, 11, 5, 16, 9});
+        const std::vector<float> seg =
+            enginehost::play(S, {{0, 127, 60}}, (int)x.size(), {1, 3, 16, 7, 2, 11, 5, 16, 9});
         CHECK(std::memcmp(seg.data(), bare.data(), bare.size() * sizeof(float)) == 0);
     }
     // 12 dB by dsp::velGain, more where a soft hit is also darker
@@ -236,7 +290,8 @@ inline void checkHit(const engines::EngineDesc& d, const int16_t* v, const std::
         enginehost::Lane L(d, v);
         const std::vector<float> y = enginehost::play(L, hits, step * 9);
         double worst = 0;
-        for (int k = 1; k < 8; ++k) worst = std::fmax(worst, maxJump(y, k * step, k * step + ms(declickMs) + enginehost::kSeg));
+        for (int k = 1; k < 8; ++k)
+            worst = std::fmax(worst, maxJump(y, k * step, k * step + ms(declickMs) + enginehost::kSeg));
         CHECK_IN(worst / clean, 0, 1.5, "re-strike jump / clean jump");
         CHECK(allClean(y));
     }
@@ -277,14 +332,19 @@ inline void checkGolden(const std::string& file, const std::vector<float>& x, do
     }
     const uintmax_t bytes = goldenBytes(engine);
     CHECK(bytes > 0);   // a target that cannot list the folder would pass the budget unseen
-    CHECK_IN((double)bytes, 0, (double)kGoldenBytesPerEngine, (engine + "'s golden WAV bytes (kGoldenBytesPerEngine)").c_str());
+    CHECK_IN((double)bytes, 0, (double)kGoldenBytesPerEngine,
+             (engine + "'s golden WAV bytes (kGoldenBytesPerEngine)").c_str());
 }
 
-// Depth is a bias, not a gate: more than cap::kFacesPerKey faces, or a kLive parameter off its key's first, passes with a row here and its
-// reason.
-struct DepthWaiver { const char* engine; const char* reason; };
+// Depth is a bias, not a gate: more than cap::kFacesPerKey faces, or a kLive parameter off its key's first, passes with
+// a row here and its reason.
+struct DepthWaiver {
+    const char* engine;
+    const char* reason;
+};
 constexpr DepthWaiver kDepthWaivers[] = {
-    {"CATHODE", "it keeps all 72 of its values (full fidelity), so GLOBAL is a fourth BODY face until its MIDI CH and CLOCK move to the project"},
+    {"CATHODE",
+     "it keeps all 72 of its values (full fidelity), so GLOBAL is a fourth BODY face until its MIDI CH and CLOCK move to the project"},
 };
 inline const char* depthWaiver(const char* engine) {
     for (const DepthWaiver& w : kDepthWaivers)
@@ -293,18 +353,24 @@ inline const char* depthWaiver(const char* engine) {
 }
 
 // A parameter that has left its engine's pages: files still hold its value, and its id stays.
-struct Retired { const char* engine; const char* param; const char* reason; };
+struct Retired {
+    const char* engine;
+    const char* param;
+    const char* reason;
+};
 constexpr const char* kMoversDoIt = "the lane's movers do it (W100)";
 constexpr Retired kRetired[] = {
-    {"PRISM", "LFO RATE", kMoversDoIt}, {"PRISM", "LFO DEPTH", kMoversDoIt}, {"PRISM", "LFO DEST", kMoversDoIt}, {"PRISM", "LFO SHAPE", kMoversDoIt}, {"PRISM", "LFO FREE", kMoversDoIt},
+    {"PRISM", "LFO RATE", kMoversDoIt},  {"PRISM", "LFO DEPTH", kMoversDoIt}, {"PRISM", "LFO DEST", kMoversDoIt},
+    {"PRISM", "LFO SHAPE", kMoversDoIt}, {"PRISM", "LFO FREE", kMoversDoIt},
 };
 inline bool retired(const char* engine, const char* param) {
-    for (const Retired& r : kRetired) if (!std::strcmp(r.engine, engine) && !std::strcmp(r.param, param)) return true;
+    for (const Retired& r : kRetired)
+        if (!std::strcmp(r.engine, engine) && !std::strcmp(r.param, param)) return true;
     return false;
 }
 
-// A point's index is stored (app/Mover.h) and content files name it (tools/movers.py): append-only, held to tests/core/ids/points.ids,
-// which check_ids.py holds to main's. `unit`: the engine's name.
+// A point's index is stored (app/Mover.h) and content files name it (tools/movers.py): append-only, held to
+// tests/core/ids/points.ids, which check_ids.py holds to main's. `unit`: the engine's name.
 inline std::vector<IdRow> pointRows(const char* unit, const engines::ListenPoint* pt) {
     std::vector<IdRow> r;
     std::string key = unit;
@@ -312,7 +378,8 @@ inline std::vector<IdRow> pointRows(const char* unit, const engines::ListenPoint
     for (int i = 0; i < cap::kListenPoints; ++i) {
         if (!pt[i].name) continue;
         std::string name = pt[i].name;
-        for (char& c : name) if (c == ' ') c = '_';
+        for (char& c : name)
+            if (c == ' ') c = '_';
         r.push_back({key + "." + std::to_string(i), name});
     }
     return r;
@@ -321,20 +388,24 @@ inline void checkPoints(const char* unit, const engines::ListenPoint* pt) {
     const std::string e = checkIdList(here() + "/../core/ids/points.ids", pointRows(unit, pt));
     if (!e.empty()) std::printf("FAIL %s\n", e.c_str());
     CHECK(e.empty());
-    for (int i = 1; i < cap::kListenPoints; ++i) CHECK(!pt[i].name || pt[i - 1].name);   // no gap: a new point is the next one
+    // no gap: a new point is the next one
+    for (int i = 1; i < cap::kListenPoints; ++i) CHECK(!pt[i].name || pt[i - 1].name);
 }
 
-// engines/Engine.h's rules. The host's shared COLOUR page is face one of the Colour key, so an engine's own Colour pages are deeper faces.
+// engines/Engine.h's rules. The host's shared COLOUR page is face one of the Colour key, so an engine's own Colour
+// pages are deeper faces.
 inline void checkDescriptor(const engines::EngineDesc& d) {
     using namespace engines;
     CHECK(fitsCaps(d));
     checkPoints(d.name, d.listen);
-    CHECK(d.nPages >= 2 && d.pages[0].group == Group::Excite && d.pages[1].group == Group::Body);   // EXCITE, BODY first
+    // EXCITE, BODY first
+    CHECK(d.nPages >= 2 && d.pages[0].group == Group::Excite && d.pages[1].group == Group::Body);
     for (int i = 0; i < d.nParams; ++i) {
         const ParamDef& p = d.params[i];
         CHECK(p.name && p.lo <= p.def && p.def <= p.hi);
         CHECK((p.show == core::Display::List) == (p.list != nullptr));
-        if (p.list) for (int k = 0; k <= p.hi - p.lo; ++k) CHECK(p.list[k] != nullptr);
+        if (p.list)
+            for (int k = 0; k <= p.hi - p.lo; ++k) CHECK(p.list[k] != nullptr);
     }
     std::vector<int> onPage((size_t)d.nParams, 0);
     int faces[] = {0, 0, 1};   // the host's page is the Colour key's face one
@@ -347,11 +418,15 @@ inline void checkDescriptor(const engines::EngineDesc& d) {
             CHECK(k == kNoParam || k < d.nParams);
             if (k == kNoParam || k >= d.nParams) continue;
             ++onPage[k];
-            if (face > 0 && (d.params[k].flags & core::kLive)) { std::printf("DEPTH %s: live %s is on face %d of its key\n", d.name, d.params[k].name, face + 1); ++deep; }
+            if (face > 0 && (d.params[k].flags & core::kLive)) {
+                std::printf("DEPTH %s: live %s is on face %d of its key\n", d.name, d.params[k].name, face + 1);
+                ++deep;
+            }
         }
     }
     std::vector<int> named((size_t)d.nPages, 0);
-    for (int pg = 0; pg < d.nPages; ++pg) {   // the page behind: of this group, on neither side twice, and a name keeps its place
+    // the page behind: of this group, on neither side twice, and a name keeps its place
+    for (int pg = 0; pg < d.nPages; ++pg) {
         const int to = d.pages[pg].behind;
         if (to == kNoPage) continue;
         CHECK(to < d.nPages && to != pg);
@@ -360,15 +435,21 @@ inline void checkDescriptor(const engines::EngineDesc& d) {
         for (int a = 0; a < cap::kPageKnobs; ++a)
             for (int b = 0; b < cap::kPageKnobs; ++b) {
                 const uint8_t front = d.pages[pg].knob[a], back = d.pages[to].knob[b];
-                if (a != b && front < d.nParams && back < d.nParams) CHECK(std::strcmp(d.params[front].name, d.params[back].name) != 0);
+                if (a != b && front < d.nParams && back < d.nParams)
+                    CHECK(std::strcmp(d.params[front].name, d.params[back].name) != 0);
             }
     }
     for (int g = 0; g <= (int)Group::Colour; ++g)
-        if (faces[g] > cap::kFacesPerKey) { std::printf("DEPTH %s: %d faces behind key %d (bias: %d)\n", d.name, faces[g], g, cap::kFacesPerKey); ++deep; }
+        if (faces[g] > cap::kFacesPerKey) {
+            std::printf("DEPTH %s: %d faces behind key %d (bias: %d)\n", d.name, faces[g], g, cap::kFacesPerKey);
+            ++deep;
+        }
     if (deep) {
         const char* why = depthWaiver(d.name);
         if (why) std::printf("DEPTH %s: waived, %s\n", d.name, why);
-        else std::printf("FAIL %s: over the depth bias with no row in kDepthWaivers (tests/engines/Measure.h)\n", d.name);
+        else
+            std::printf("FAIL %s: over the depth bias with no row in kDepthWaivers (tests/engines/Measure.h)\n",
+                        d.name);
         CHECK(why != nullptr);
     }
     for (int i = 0; i < d.nParams; ++i) CHECK(onPage[(size_t)i] == (retired(d.name, d.params[i].name) ? 0 : 1));

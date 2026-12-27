@@ -11,10 +11,19 @@
 namespace board {
 namespace {
 
-// The newest card's runs (docs/BOARD_TESTING.md); the one before may stay while there is room. A new card's table replaces the oldest: a card build has to hold all of a player's as well.
-struct Table { const char* id; const SessionRun* runs; int count; const char* then = nullptr; };   // then: the card's next build plays that one, or is a release if no table has the name
+// The newest card's runs (docs/BOARD_TESTING.md); the one before may stay while there is room. A new card's table
+// replaces the oldest: a card build has to hold all of a player's as well. then: the card's next build plays that one,
+// or is a release if no table has the name
+struct Table {
+    const char* id;
+    const SessionRun* runs;
+    int count;
+    const char* then = nullptr;
+};
 #define DBOY_TABLE(id, t, ...) {id, t, (int)(sizeof(t) / sizeof(t[0])), ##__VA_ARGS__}
-// The two cables come first, alone, as they go in and out only with the power off; a person's run waits for PLAY, so the power can go once more. The rest needs nobody and goes by worth. K21B is the same commit with one option turned round, and plays K21's loaded runs again. Then the release.
+// The two cables come first, alone, as they go in and out only with the power off; a person's run waits for PLAY, so
+// the power can go once more. The rest needs nobody and goes by worth. K21B is the same commit with one option turned
+// round, and plays K21's loaded runs again. Then the release.
 constexpr int kWorldsSecs = 124;   // each World in turn, then four at once and with TEMP held
 const SessionRun kK21[] = {
     {"cables", 520, SessionScene::Demo, 1, LoadNone, 120, 4000, FxPlain, SessionParts::Cables},
@@ -55,8 +64,10 @@ const SessionRun kK21B[] = {
     {"twelve effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::Twelve},
     {"worlds", 520, SessionScene::Demo, 1, LoadNone, kWorldsSecs, 4000, FxPlain, SessionParts::Worlds},
 };
-const Table kTables[] = {DBOY_TABLE("K21B", kK21B, "PLAY"), DBOY_TABLE("K21", kK21, "K21B")};   // K21B must come before K21: a name is found by how it begins
-const Table* gTable = kBoardSessions ? &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1] : nullptr;   // a player's build names none, so the linker leaves them all out
+// K21B must come before K21: a name is found by how it begins
+const Table kTables[] = {DBOY_TABLE("K21B", kK21B, "PLAY"), DBOY_TABLE("K21", kK21, "K21B")};
+// a player's build names none, so the linker leaves them all out
+const Table* gTable = kBoardSessions ? &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1] : nullptr;
 bool gPoweredOn = false, gAwaitPower = false, gAgain = false, gActive = false;
 
 // RTC backup registers: kept across a system reset, lost at power-off.
@@ -65,8 +76,7 @@ void backupOpen() {
     RCC->APB4ENR |= RCC_APB4ENR_RTCAPBEN;
     (void)RCC->APB4ENR;
     PWR->CR1 |= PWR_CR1_DBP;
-    while (!(PWR->CR1 & PWR_CR1_DBP)) {
-    }
+    while (!(PWR->CR1 & PWR_CR1_DBP)) {}
 }
 bool backupValid() { return RTC->BKP0R == kMagic; }
 // BKP1R: the run they were set for; BKP2R: the bits below.
@@ -75,10 +85,14 @@ constexpr uint32_t kBit520 = 1u, kBitMemory = 2u;   // kBitMemory: test the SDRA
 bool readRunFile(char* t, size_t cap) {   // NEMRUN.TXT: "K21" to start, "K21 next=N" after a run, "K21 done" at the end
     if (!card.readIfPresent("NEMRUN.TXT", t, cap)) return false;
     for (const Table& tb : kTables)
-        if (strncmp(t, tb.id, strlen(tb.id)) == 0) { gTable = &tb; return true; }
+        if (strncmp(t, tb.id, strlen(tb.id)) == 0) {
+            gTable = &tb;
+            return true;
+        }
     return false;   // not a session this build knows
 }
-// What NEMRUN.TXT must say when the session is over. A card with more builds goes on with the next: the bootloader installs what is in the root.
+// What NEMRUN.TXT must say when the session is over. A card with more builds goes on with the next: the bootloader
+// installs what is in the root.
 int sessionEnd(char* t, size_t cap) {
     char waits[40], root[40];
     for (const char* next = gTable->then; next;) {
@@ -87,8 +101,13 @@ int sessionEnd(char* t, size_t cap) {
         const bool found = card.moveFile(waits, root);
         const char* after = nullptr;
         bool release = true;
-        for (const Table& tb : kTables) if (strcmp(tb.id, next) == 0) { after = tb.then; release = false; }
-        if (found && release) {   // a release writes NEMDIAG.TXT over at every STOP: the session's gets a name of its own
+        for (const Table& tb : kTables)
+            if (strcmp(tb.id, next) == 0) {
+                after = tb.then;
+                release = false;
+            }
+        // a release writes NEMDIAG.TXT over at every STOP: the session's gets a name of its own
+        if (found && release) {
             card.moveFile("NEMDIAG.TXT", "NEMDIAG_CARD.TXT");
             card.append("NEMDIAG.TXT", "\r\n", 2);
         }
@@ -99,11 +118,12 @@ int sessionEnd(char* t, size_t cap) {
 }
 void saySkipped(int run) {
     char h[80];
-    const int n = snprintf(h, sizeof(h), "\r\n=== %s run %d/%d did not finish (hang or power cut): skipped\r\n", gTable->id, run + 1, gTable->count);
+    const int n = snprintf(h, sizeof(h), "\r\n=== %s run %d/%d did not finish (hang or power cut): skipped\r\n",
+                           gTable->id, run + 1, gTable->count);
     writeDiag(h, (size_t)n);
 }
 
-}  // namespace
+}   // namespace
 
 int sessionClock(int buildMhz) {
     if (!kBoardSessions) return buildMhz;
@@ -121,7 +141,8 @@ void diagKeeps() { gDiagKeeps = true; }
 bool writeDiag(const char* text, size_t n) {
     constexpr const char* kFile = "NEMDIAG.TXT";
     char first[2];
-    if (sessionActive() || (gDiagKeeps && card.readIfPresent(kFile, first, sizeof(first)))) return card.append(kFile, text, n);
+    if (sessionActive() || (gDiagKeeps && card.readIfPresent(kFile, first, sizeof(first))))
+        return card.append(kFile, text, n);
     return card.rewriteIfPresent(kFile, text, n);
 }
 bool sessionAgain() { return gAgain; }
@@ -133,14 +154,16 @@ void sessionHome() {
     if (!kBoardSessions || !readRunFile(t, sizeof(t))) return;
     const int at = planRun(t, gTable->runs, gTable->count, false).index;
     if (at >= gTable->count) return;
-    if (gTable->runs[at].parts >= SessionParts::Saves) playIn(kHandsHome);   // Saves, Opens and Random: those that write songs
+    // Saves, Opens and Random: those that write songs
+    if (gTable->runs[at].parts >= SessionParts::Saves) playIn(kHandsHome);
 }
 
 const SessionRun* sessionBegin(int& index, int& count, bool& done) {
     char t[48];
     done = false;
     if (!kBoardSessions) return nullptr;
-    // Power-on and brown-out set their flags; NVIC_SystemReset only SFTRSTF. The backup registers are the second witness, in case the bootloader cleared the flags.
+    // Power-on and brown-out set their flags; NVIC_SystemReset only SFTRSTF. The backup registers are the second
+    // witness, in case the bootloader cleared the flags.
     backupOpen();
     gPoweredOn = (resetFlags() & (RCC_RSR_PORRSTF | RCC_RSR_BORRSTF)) != 0 || !backupValid();
     gActive = readRunFile(t, sizeof(t));
@@ -168,24 +191,27 @@ const SessionRun* sessionBegin(int& index, int& count, bool& done) {
     }
     const SessionRun& r = gTable->runs[index];
     const char last = gTable->id[strlen(gTable->id) - 1];
-    if (last >= 'A' && last <= 'E' && last != kCardBuild[0] && !gPoweredOn) {   // the bootloader sees the next build only after a power cycle
+    // the bootloader sees the next build only after a power cycle
+    if (last >= 'A' && last <= 'E' && last != kCardBuild[0] && !gPoweredOn) {
         gAwaitPower = true;
         return &r;
     }
     const uint32_t want = r.mhz == 520 ? kBit520 : 0u;
     const uint32_t have = SystemCoreClock < 535000000u ? kBit520 : 0u;
-    if (want != have && !(backupValid() && RTC->BKP1R == (uint32_t)index)) {   // once per run: if the restart did not take, play it as it is
+    // once per run: if the restart did not take, play it as it is
+    if (want != have && !(backupValid() && RTC->BKP1R == (uint32_t)index)) {
         RTC->BKP0R = kMagic;
         RTC->BKP1R = (uint32_t)index;
         RTC->BKP2R = want;
         NVIC_SystemReset();
     }
-    // NEMRUN.TXT already names the next run while this one plays, so a power cycle does not hang in the same place again.
+    // NEMRUN.TXT already names the next run while this one plays, so a power cycle does not hang in the same place
+    // again.
     if (plan.skipped >= 0) saySkipped(plan.skipped);
     char w[40];
     const int n = (r.load & LoadByHand)   // a person's run is never skipped as a hang: it comes back until they end it
-                      ? snprintf(w, sizeof(w), "%s next=%d\r\n", gTable->id, index)
-                      : snprintf(w, sizeof(w), "%s next=%d running=%d\r\n", gTable->id, index + 1, index);
+        ? snprintf(w, sizeof(w), "%s next=%d\r\n", gTable->id, index)
+        : snprintf(w, sizeof(w), "%s next=%d running=%d\r\n", gTable->id, index + 1, index);
     card.rewriteIfPresent("NEMRUN.TXT", w, (size_t)n);
     return &r;
 }
@@ -196,7 +222,8 @@ void sessionFinish(int index, const char* block, size_t n) {
     char t[32];
     const int next = index + 1;
     const int kRunCount = gTable->count;
-    const int len = next >= kRunCount ? sessionEnd(t, sizeof(t)) : snprintf(t, sizeof(t), "%s next=%d\r\n", gTable->id, next);
+    const int len =
+        next >= kRunCount ? sessionEnd(t, sizeof(t)) : snprintf(t, sizeof(t), "%s next=%d\r\n", gTable->id, next);
     card.rewriteIfPresent("NEMRUN.TXT", t, (size_t)len);
     if (next >= kRunCount) {
         RTC->BKP0R = 0;   // the next boot is the build as it is
@@ -209,4 +236,4 @@ void sessionFinish(int index, const char* block, size_t n) {
     NVIC_SystemReset();
 }
 
-}  // namespace board
+}   // namespace board

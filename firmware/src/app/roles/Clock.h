@@ -12,6 +12,6 @@ class Clock {
     virtual uint32_t nowMs() = 0;
 };
 
-}  // namespace app
+}   // namespace app
 
 #endif

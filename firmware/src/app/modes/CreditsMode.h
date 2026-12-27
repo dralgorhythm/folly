@@ -7,8 +7,8 @@
 
 namespace app {
 
-// CREDITS (app/Thanks.h, gfx::drawThanks): the word folly, then a paper boat for each thank-you, by themselves or sent by THANKS or three bars. One that is
-// out stays out until the page is opened again.
+// CREDITS (app/Thanks.h, gfx::drawThanks): the word folly, then a paper boat for each thank-you, by themselves or sent
+// by THANKS or three bars. One that is out stays out until the page is opened again.
 class CreditsMode final : public ModeController {
    public:
     enum Tag : int16_t { Who = B::Mode };
@@ -26,7 +26,9 @@ class CreditsMode final : public ModeController {
     }
     bool place(const Bind& b, int& value, int& lo, int& hi) const override {
         if (b.id != Who) return false;
-        value = who_ + 1; lo = 0; hi = kThankCount;
+        value = who_ + 1;
+        lo = 0;
+        hi = kThankCount;
         return true;
     }
     bool apply(const Bind& b, int d) override {
@@ -37,15 +39,27 @@ class CreditsMode final : public ModeController {
 
     bool key(Key k) override {
         if (k != Key::Ok || p_.ps.shift) return false;
-        for (int i = 0; i < kThankCount; ++i) if (!out(i)) { thank(i, p_.clock().nowMs()); break; }
+        for (int i = 0; i < kThankCount; ++i)
+            if (!out(i)) {
+                thank(i, p_.clock().nowMs());
+                break;
+            }
         p_.dirty();
         return true;
     }
 
-    void entered(uint32_t now) { who_ = -1; out_ = 0; since_ = lastAt_ = now; }
+    void entered(uint32_t now) {
+        who_ = -1;
+        out_ = 0;
+        since_ = lastAt_ = now;
+    }
     void tick(uint32_t now) {   // the first still ashore
         if (whoMs(now) < kStaysMs) return;
-        for (int i = 0; i < kThankCount; ++i) if (!out(i)) { thank(i, now); return; }
+        for (int i = 0; i < kThankCount; ++i)
+            if (!out(i)) {
+                thank(i, now);
+                return;
+            }
     }
     void thank(int boat, uint32_t now) {
         if (boat == who_) return;
@@ -56,21 +70,23 @@ class CreditsMode final : public ModeController {
         wentAt_[boat] = lastAt_ = out_ && (int32_t)(next - now) > 0 ? next : now;
         out_ |= (uint8_t)(1u << boat);
     }
-    int who() const { return who_; }          // of kThanks; -1: the title
+    int who() const { return who_; }   // of kThanks; -1: the title
     uint32_t whoMs(uint32_t now) const { return now - since_; }
     bool out(int boat) const { return out_ >> boat & 1; }
     uint8_t allOut() const { return out_; }
-    uint32_t outMs(int boat, uint32_t now) const { return (int32_t)(now - wentAt_[boat]) > 0 ? now - wentAt_[boat] : 0; }
+    uint32_t outMs(int boat, uint32_t now) const {
+        return (int32_t)(now - wentAt_[boat]) > 0 ? now - wentAt_[boat] : 0;
+    }
 
    private:
     static constexpr uint32_t kStaysMs = 6500;
     static constexpr uint32_t kApartMs = 300;
     Panel& p_;
     int8_t who_ = -1;
-    uint8_t out_ = 0;                            // a bit a boat: its wentAt_ is set
+    uint8_t out_ = 0;   // a bit a boat: its wentAt_ is set
     uint32_t since_ = 0, lastAt_ = 0, wentAt_[kThankCount] = {};
 };
 
-}  // namespace app
+}   // namespace app
 
 #endif

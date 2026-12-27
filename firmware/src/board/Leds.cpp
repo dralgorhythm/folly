@@ -11,7 +11,8 @@ Leds leds;
 
 using namespace app;
 
-static const uint16_t kAddr[3] = {(0x20 | 0x22) << 1, (0x20 | 0x23) << 1, (0x20 | 0x24) << 1};   // layer keys, bar L, bar R
+// layer keys, bar L, bar R
+static const uint16_t kAddr[3] = {(0x20 | 0x22) << 1, (0x20 | 0x23) << 1, (0x20 | 0x24) << 1};
 
 constexpr uint8_t kDirection = 0x00, kPins = 0x12;   // IODIRA/B (1: an input, so its pull-up lights it), GPIOA/B
 
@@ -24,9 +25,9 @@ bool Leds::setup(int d) {
     uint8_t out[2] = {0, 0}, pull[2] = {0xFF, 0xFF};
     bool ok = true;
     ok &= put(d, kDirection, out, 5);   // outputs
-    ok &= put(d, 0x02, out, 5);    // IPOL
+    ok &= put(d, 0x02, out, 5);   // IPOL
     ok &= put(d, 0x0C, pull, 5);   // GPPU
-    ok &= put(d, 0x08, out, 5);    // INTCON
+    ok &= put(d, 0x08, out, 5);   // INTCON
     return ok;
 }
 
@@ -85,4 +86,4 @@ bool Leds::update(Ui& ui, float peakL, float peakR) {
     return true;
 }
 
-}  // namespace board
+}   // namespace board

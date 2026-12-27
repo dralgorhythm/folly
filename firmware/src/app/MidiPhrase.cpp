@@ -9,7 +9,7 @@
 namespace app {
 namespace {
 
-constexpr int kDrumChannel = 9;                       // channel 10, General MIDI's drums
+constexpr int kDrumChannel = 9;   // channel 10, General MIDI's drums
 constexpr int kStepsPerQuarter = cap::kStepsPerBar / 4;
 constexpr int kNoteMax = 127;
 constexpr int kNoNote = -1;
@@ -19,9 +19,17 @@ constexpr Role kDrumKind[kDrums] = {Role::Kick, Role::Snare, Role::Hat, Role::Pe
 constexpr char kDrumTag[kDrums] = {'K', 'S', 'H', 'P'};
 Drum drumOf(int note) {
     switch (note) {
-        case 35: case 36: return DR_KICK;
-        case 37: case 38: case 39: case 40: return DR_SNARE;
-        case 42: case 44: case 46: case 51: case 59: return DR_HAT;          // hats and rides
+        case 35:
+        case 36: return DR_KICK;
+        case 37:
+        case 38:
+        case 39:
+        case 40: return DR_SNARE;
+        case 42:
+        case 44:
+        case 46:
+        case 51:
+        case 59: return DR_HAT;   // hats and rides
         default: return DR_PERC;
     }
 }
@@ -30,8 +38,18 @@ struct Reader {
     const uint8_t* p;
     const uint8_t* end;
     bool ok = true;
-    int u8() { if (p >= end) { ok = false; return 0; } return *p++; }
-    uint32_t be(int bytes) { uint32_t v = 0; while (bytes--) v = v << 8 | (uint32_t)u8(); return v; }
+    int u8() {
+        if (p >= end) {
+            ok = false;
+            return 0;
+        }
+        return *p++;
+    }
+    uint32_t be(int bytes) {
+        uint32_t v = 0;
+        while (bytes--) v = v << 8 | (uint32_t)u8();
+        return v;
+    }
     uint32_t vlq() {   // variable-length, at most 4 bytes
         uint32_t v = 0;
         for (int i = 0; i < 4; ++i) {
@@ -42,7 +60,12 @@ struct Reader {
         ok = false;
         return 0;
     }
-    void skip(uint32_t n) { if (n > (uint32_t)(end - p)) { ok = false; p = end; } else p += n; }
+    void skip(uint32_t n) {
+        if (n > (uint32_t)(end - p)) {
+            ok = false;
+            p = end;
+        } else p += n;
+    }
 };
 
 struct Hit {
@@ -54,7 +77,7 @@ struct Hit {
 
 struct Grid {
     Hit steps[kDrums][cap::kPhraseSteps];   // a row a drum, or row 0 for a melodic phrase
-    int8_t openStep[kNoteMax + 1];          // where a sounding pitch started: step (-1: not sounding), row and tick
+    int8_t openStep[kNoteMax + 1];   // where a sounding pitch started: step (-1: not sounding), row and tick
     uint8_t openRow[kNoteMax + 1];
     uint32_t openTick[kNoteMax + 1];
     int lastStep = 0;
@@ -75,11 +98,20 @@ struct Notes {
         while (r.ok && r.p < r.end) {
             t += r.vlq();
             const int b = r.u8();
-            if (b == 0xFF) { r.u8(); r.skip(r.vlq()); continue; }          // a meta event
-            if (b == 0xF0 || b == 0xF7) { r.skip(r.vlq()); continue; }      // sysex
+            if (b == 0xFF) {
+                r.u8();
+                r.skip(r.vlq());
+                continue;
+            }   // a meta event
+            if (b == 0xF0 || b == 0xF7) {
+                r.skip(r.vlq());
+                continue;
+            }   // sysex
             int d1;
-            if (b & 0x80) { status = b; d1 = r.u8(); }
-            else if (status) d1 = b;                                       // running status
+            if (b & 0x80) {
+                status = b;
+                d1 = r.u8();
+            } else if (status) d1 = b;   // running status
             else return false;
             const int type = status & 0xF0;
             const int d2 = (type == 0xC0 || type == 0xD0) ? 0 : r.u8();
@@ -121,7 +153,8 @@ bool readTrack(const Reader& track, uint32_t division, Role kind, bool split, Gr
         if (!take) continue;
         h.pitch = (int8_t)pitch;
         h.vel = (uint8_t)n.vel;
-        h.micro = (int8_t)clampi(((int)t - s * (int)stepTicks) * cap::kTicksPerStep / (int)stepTicks, lim::kMicro.lo, lim::kMicro.hi);
+        h.micro = (int8_t)clampi(((int)t - s * (int)stepTicks) * cap::kTicksPerStep / (int)stepTicks, lim::kMicro.lo,
+                                 lim::kMicro.hi);
         h.len = 0;
         g.openStep[pitch] = (int8_t)s;
         g.openRow[pitch] = (uint8_t)row;
@@ -142,9 +175,9 @@ bool hasDrums(const Reader& track) {
 constexpr int kPcs = 12;   // pitch classes
 struct Bars {
     uint32_t heard[cap::kPhraseChords][kPcs];   // ticks each class sounds in the bar
-    int8_t low[cap::kPhraseChords][kPcs];       // the class's lowest note
-    uint32_t on[kNoteMax + 1];                // + 1 (0: not sounding)
-    uint8_t struck[cap::kPhraseSteps];        // notes that start on each step
+    int8_t low[cap::kPhraseChords][kPcs];   // the class's lowest note
+    uint32_t on[kNoteMax + 1];   // + 1 (0: not sounding)
+    uint8_t struck[cap::kPhraseSteps];   // notes that start on each step
     uint32_t end;
     void clear() { memset(this, 0, sizeof *this); }
 };
@@ -161,21 +194,29 @@ void sounded(Bars& b, int pitch, uint32_t from, uint32_t to, uint32_t barTicks) 
     }
 }
 
-// In the project's key: false if it is not a chord part. `asked`: its folder says CHORD, else most of its hits must be chords.
+// In the project's key: false if it is not a chord part. `asked`: its folder says CHORD, else most of its hits must be
+// chords.
 bool readChords(const Reader& track, uint32_t division, int key, int scale, bool asked, Bars& b, PhraseChords& out) {
     const uint32_t stepTicks = division / kStepsPerQuarter, barTicks = stepTicks * cap::kStepsPerBar;
     b.clear();
     for (Notes n(track); n.next();) {
         if (n.ch == kDrumChannel) continue;
         uint32_t& on = b.on[n.pitch];
-        if (on) { sounded(b, n.pitch, on - 1, n.t, barTicks); on = 0; if (n.t > b.end) b.end = n.t; }
+        if (on) {
+            sounded(b, n.pitch, on - 1, n.t, barTicks);
+            on = 0;
+            if (n.t > b.end) b.end = n.t;
+        }
         if (!n.vel || n.t >= barTicks * cap::kPhraseChords) continue;
         on = n.t + 1;
         const uint32_t s = (n.t + stepTicks / 2) / stepTicks;
         if (s < (uint32_t)cap::kPhraseSteps && b.struck[s] < kTriad) ++b.struck[s];
     }
     int hits = 0, chords = 0;
-    for (const uint8_t k : b.struck) { hits += k > 0; chords += k == kTriad; }
+    for (const uint8_t k : b.struck) {
+        hits += k > 0;
+        chords += k == kTriad;
+    }
     if (!asked && chords * 2 <= hits) return false;
     ChordSlot bar[cap::kPhraseChords] = {};
     int bars = (int)((b.end + barTicks - 1) / barTicks), known = -1;
@@ -186,11 +227,19 @@ bool readChords(const Reader& track, uint32_t division, int key, int scale, bool
         NoteSet set;
         int n = 0;
         for (int pc = 0; pc < kPcs; ++pc)
-            if (most && b.heard[i][pc] > most / 2) { set.set(b.low[i][pc]); ++n; }
+            if (most && b.heard[i][pc] > most / 2) {
+                set.set(b.low[i][pc]);
+                ++n;
+            }
         const FoundChord c = n >= kTriad ? chordOf(set, key, scale) : FoundChord{};
-        if (!c.ok()) { if (known >= 0) bar[i] = bar[i - 1]; continue; }   // a rest, or no chord of the key: the one before goes on
+        // a rest, or no chord of the key: the one before goes on
+        if (!c.ok()) {
+            if (known >= 0) bar[i] = bar[i - 1];
+            continue;
+        }
         bar[i] = ChordSlot{(uint8_t)c.degree, (uint8_t)(c.borrow ? kSlotBorrow : 0)};
-        if (known < 0) for (int k = 0; k < i; ++k) bar[k] = bar[i];   // the bars before the first chord
+        if (known < 0)
+            for (int k = 0; k < i; ++k) bar[k] = bar[i];   // the bars before the first chord
         known = i;
     }
     if (known < 0) return false;
@@ -223,10 +272,12 @@ int degreeOf(int pitch, int tonic, int key, int scale) {
     return d;
 }
 
-// A chord tone of the key's I triad, counted up from `tonic` (0 root, 1 third, 2 fifth, 3 the next root): the nearest, ties low.
+// A chord tone of the key's I triad, counted up from `tonic` (0 root, 1 third, 2 fifth, 3 the next root): the nearest,
+// ties low.
 int notchOf(int pitch, int tonic, int scale) {
     constexpr int kThirdMinor = 3, kThirdMajor = 4, kFifth = 7, kOctave = 12;
-    const int iv[kTriad + 1] = {0, scaleHas(scale, kThirdMinor) && !scaleHas(scale, kThirdMajor) ? kThirdMinor : kThirdMajor, kFifth, kOctave};
+    const int iv[kTriad + 1] = {
+        0, scaleHas(scale, kThirdMinor) && !scaleHas(scale, kThirdMajor) ? kThirdMinor : kThirdMajor, kFifth, kOctave};
     const int oct = floorDiv(pitch - tonic, kOctave), pc = mod(pitch - tonic, kOctave);
     int best = 0;
     for (int i = 1; i <= kTriad; ++i)
@@ -241,24 +292,37 @@ void name(Phrase& ph, const char* base, int tag) {
         const char c = base[i];
         ph.name[i] = (c >= 'a' && c <= 'z') ? (char)(c - 'a' + 'A') : (c >= ' ' && c <= '~') ? c : ' ';
     }
-    if (tag) { ph.name[i++] = ' '; ph.name[i++] = (char)tag; }
+    if (tag) {
+        ph.name[i++] = ' ';
+        ph.name[i++] = (char)tag;
+    }
 }
 
-struct Work { Grid grid; Bars bars; };
-Work* gWork = nullptr;   // ~3 KB, taken once: the SDRAM heap gives nothing back, and RAM_D1 has no room for a static one
-}  // namespace
+struct Work {
+    Grid grid;
+    Bars bars;
+};
+// ~3 KB, taken once: the SDRAM heap gives nothing back, and RAM_D1 has no room for a static one
+Work* gWork = nullptr;
+}   // namespace
 
-void midiPhrasesInit() { if (!gWork) gWork = new Work; }
+void midiPhrasesInit() {
+    if (!gWork) gWork = new Work;
+}
 
 int midiPhrases(const uint8_t* data, size_t n, const MidiPhraseOpts& o, Phrase* out, PhraseChords* chords) {
     // RIDE reads as HAT, TOM as PERC, PAD as CHORD.
-    const Role asked = roleDesc((uint8_t)o.kind).phraseKind, kind = o.kind == Role::None ? Role::None : asked == Role::None ? Role::Chord : asked;
+    const Role asked = roleDesc((uint8_t)o.kind).phraseKind,
+               kind = o.kind == Role::None ? Role::None
+        : asked == Role::None              ? Role::Chord
+                                           : asked;
     Reader r{data, data + n};
     if (n < 14 || r.be(4) != 0x4D546864u || r.be(4) != 6) return 0;   // "MThd" and its length, the SMF header
-    r.be(2);                                                             // format: 2 reads its first track
+    r.be(2);   // format: 2 reads its first track
     const int tracks = (int)r.be(2);
     const uint32_t division = r.be(2);
-    if (!r.ok || (division & 0x8000) || division < (uint32_t)kStepsPerQuarter) return 0;   // SMPTE time, or too coarse for 16ths
+    // SMPTE time, or too coarse for 16ths
+    if (!r.ok || (division & 0x8000) || division < (uint32_t)kStepsPerQuarter) return 0;
     midiPhrasesInit();
     Grid& g = gWork->grid;
     if (chords) chords->length = 0;
@@ -273,20 +337,26 @@ int midiPhrases(const uint8_t* data, size_t n, const MidiPhraseOpts& o, Phrase* 
         const bool split = kind == Role::None && hasDrums(tr);
         g.clear();
         if (!readTrack(tr, division, kind, split, g)) continue;
-        const int len16 = clampi((g.lastStep + cap::kStepsPerBar - 1) / cap::kStepsPerBar * cap::kStepsPerBar, 1, cap::kPhraseSteps);
+        const int len16 =
+            clampi((g.lastStep + cap::kStepsPerBar - 1) / cap::kStepsPerBar * cap::kStepsPerBar, 1, cap::kPhraseSteps);
         const uint32_t stepTicks = division / kStepsPerQuarter;
         PhraseChords found{};
-        const bool chordal = !split && (kind == Role::None || kind == Role::Chord) && readChords(tr, division, o.key, o.scale, kind == Role::Chord, gWork->bars, found);
+        const bool chordal = !split && (kind == Role::None || kind == Role::Chord) &&
+            readChords(tr, division, o.key, o.scale, kind == Role::Chord, gWork->bars, found);
         if (chordal && chords) *chords = found;
         const Role melodic = chordal ? Role::Chord : kind == Role::None ? Role::Lead : kind;
         int first = kNoNote;
         for (int s = 0; s < len16 && first == kNoNote; ++s) first = g.steps[0][s].pitch;
         const int tonic = first == kNoNote ? 0 : laneTonic(first, o.key);
-        // A melody in the song's key (three notes of four are the scale's) keeps its notes outside the scale; another is fitted to the scale whole.
+        // A melody in the song's key (three notes of four are the scale's) keeps its notes outside the scale; another
+        // is fitted to the scale whole.
         constexpr int kInKeyOf = 4, kInKey = 3;
         int inScale = 0, notes = 0;
         for (int s = 0; s < len16; ++s)
-            if (g.steps[0][s].pitch != kNoNote) { ++notes; inScale += scaleNote(g.steps[0][s].pitch, o.key, o.scale) == g.steps[0][s].pitch; }
+            if (g.steps[0][s].pitch != kNoNote) {
+                ++notes;
+                inScale += scaleNote(g.steps[0][s].pitch, o.key, o.scale) == g.steps[0][s].pitch;
+            }
         const bool inKey = inScale * kInKeyOf >= notes * kInKey;
         for (int row = 0; row < (split ? (int)kDrums : 1); ++row) {
             Phrase& ph = out[made];
@@ -303,11 +373,15 @@ int midiPhrases(const uint8_t* data, size_t n, const MidiPhraseOpts& o, Phrase* 
                 st.micro = h.micro;
                 if (h.len) st.gate = gateOf((int)((h.len * kGatePerStep + stepTicks / 2) / stepTicks));
                 if (!split && !drumKind && !chordal) {   // a chord part's hits are note 0
-                    // A note outside the scale keeps its semitone. A part that counts chord tones holds those alone: read only against the I triad, a semitone would be a guess.
+                    // A note outside the scale keeps its semitone. A part that counts chord tones holds those alone:
+                    // read only against the I triad, a semitone would be a guess.
                     const bool degrees = inKey && roleDesc((uint8_t)melodic).autoFollow == Follow::Key;
                     const int beside = h.pitch - scaleNote(h.pitch, o.key, o.scale);
-                    const int v = roleDesc((uint8_t)melodic).autoFollow == Follow::Key ? degreeOf(h.pitch, tonic, o.key, o.scale) : notchOf(scaleNote(h.pitch, o.key, o.scale), tonic, o.scale);
-                    setPhraseNotch(st, clampi(v, lim::kNote.lo, lim::kNote.hi), degrees && beside >= -1 && beside <= 1 ? beside : 0);
+                    const int v = roleDesc((uint8_t)melodic).autoFollow == Follow::Key
+                        ? degreeOf(h.pitch, tonic, o.key, o.scale)
+                        : notchOf(scaleNote(h.pitch, o.key, o.scale), tonic, o.scale);
+                    setPhraseNotch(st, clampi(v, lim::kNote.lo, lim::kNote.hi),
+                                   degrees && beside >= -1 && beside <= 1 ? beside : 0);
                 }
             }
             if (!any) continue;
@@ -323,4 +397,4 @@ int midiPhrases(const uint8_t* data, size_t n, const MidiPhraseOpts& o, Phrase* 
     return made;
 }
 
-}  // namespace app
+}   // namespace app

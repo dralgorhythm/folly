@@ -13,8 +13,9 @@ namespace {
 struct ExportCols {
     static constexpr int kMost = 64;
     int n = 0;
-    uint32_t lanes = 0, itself = 0;    // a bit per lane that sounds in it, and per lane that plays by itself somewhere in it
-    uint16_t hit[kMost] = {};          // a bit per lane that has a step there
+    // a bit per lane that sounds in it, and per lane that plays by itself somewhere in it
+    uint32_t lanes = 0, itself = 0;
+    uint16_t hit[kMost] = {};   // a bit per lane that has a step there
 };
 static_assert(cap::kLanes <= 16, "a column's lanes fit its bits");
 
@@ -22,7 +23,9 @@ ExportCols exportCols(const Project& pj, int song) {
     ExportCols c;
     const bool row = song == app::kRowSong;
     const int slots = row ? pj.rowLen : 1;
-    auto stepsOf = [&](int s) { return row ? app::rowSlotSteps(pj, s) : (uint32_t)pj.grounds[song].bars * cap::kStepsPerBar; };
+    auto stepsOf = [&](int s) {
+        return row ? app::rowSlotSteps(pj, s) : (uint32_t)pj.grounds[song].bars * cap::kStepsPerBar;
+    };
     uint32_t total = 0, at = 0;
     for (int s = 0; s < slots; ++s) total += stepsOf(s);
     if (!total) return c;
@@ -33,11 +36,17 @@ ExportCols exportCols(const Project& pj, int song) {
         for (int li = 0; li < cap::kLanes; ++li) {
             if (!lanePlaysOn(pj, g, li) || pj.sounds[li].mute) continue;
             c.lanes |= 1u << li;
-            if (playsByItself(g.lanes[li])) { c.itself |= 1u << li; continue; }
+            if (playsByItself(g.lanes[li])) {
+                c.itself |= 1u << li;
+                continue;
+            }
             const int len = g.lanes[li].len ? g.lanes[li].len : 1;
             const bool smp = samplerOf(pj, li);
             for (uint32_t i = 0; i < steps; ++i)
-                if (stepView(g, li, (int)(i % (uint32_t)len), false, smp).on) if (const uint32_t x = (uint32_t)((uint64_t)(at + i) * (uint32_t)c.n / total); x < (uint32_t)ExportCols::kMost) c.hit[x] |= (uint16_t)(1u << li);
+                if (stepView(g, li, (int)(i % (uint32_t)len), false, smp).on)
+                    if (const uint32_t x = (uint32_t)((uint64_t)(at + i) * (uint32_t)c.n / total);
+                        x < (uint32_t)ExportCols::kMost)
+                        c.hit[x] |= (uint16_t)(1u << li);
         }
         at += steps;
     }
@@ -70,7 +79,11 @@ void drawExportCols(Canvas& cv, const ExportCols& c, int kind, int done) {
             int k = 0;
             for (int li = 0; li < cap::kLanes; ++li) k += c.hit[i] >> li & 1;
             for (int li = 0; li < cap::kLanes; ++li)
-                if (c.hit[i] >> li & 1) { cv.fill(x, mid - k * unit, w, 2 * k * unit, kBand, 255, 2); cv.fill(x, mid - k * unit, w, 2 * k * unit, kPartHex[li], a, 2); --k; }
+                if (c.hit[i] >> li & 1) {
+                    cv.fill(x, mid - k * unit, w, 2 * k * unit, kBand, 255, 2);
+                    cv.fill(x, mid - k * unit, w, 2 * k * unit, kPartHex[li], a, 2);
+                    --k;
+                }
         }
     }
     const int rowH = midi ? (kExH - 36) / lanes : kExH / lanes, top = midi ? kExY + 18 : kExY;
@@ -81,18 +94,20 @@ void drawExportCols(Canvas& cv, const ExportCols& c, int kind, int done) {
         const int mine = stems ? done * lanes - r * 1000 : done;   // the stems are written one after the other
         ++r;
         if (stems) cv.fill(kExX, y, kExW, rowH - 3, kBand, 255, 3);
-        if (c.itself >> li & 1) art::dots(cv, kExX + 10, my, kExX + kExW - 12, my, 12, kPartHex[li], mine > 0 ? 255 : kWait);
+        if (c.itself >> li & 1)
+            art::dots(cv, kExX + 10, my, kExX + kExW - 12, my, 12, kPartHex[li], mine > 0 ? 255 : kWait);
         if (!stems && !midi) continue;
         const int h = midi ? (rowH - 4 < 12 ? rowH - 4 : 12) : (rowH - 9 < 48 ? rowH - 9 : 48);
         for (int i = 0; i < c.n; ++i) {
             if (!(c.hit[i] >> li & 1)) continue;
             const int x = colX(i), w = colX(i + 1) - x - kGap;
-            cv.fill(x, my - (h + (stems ? 3 : 0)) / 2, w, h, kPartHex[li], i * 1000 < mine * c.n ? 255 : kWait, midi ? 4 : 2);
+            cv.fill(x, my - (h + (stems ? 3 : 0)) / 2, w, h, kPartHex[li], i * 1000 < mine * c.n ? 255 : kWait,
+                    midi ? 4 : 2);
         }
     }
 }
 
-}  // namespace
+}   // namespace
 
 static void drawExport(Canvas& cv, const Ui& ui, uint32_t acc) {
     const Project& pj = ui.project();
@@ -103,7 +118,10 @@ static void drawExport(Canvas& cv, const Ui& ui, uint32_t acc) {
         for (int s = 0; s < pj.rowLen; ++s) steps += app::rowSlotSteps(pj, s);
         const int bars = (int)(steps / cap::kStepsPerBar);
         cv.text(F::kDisplay700_22, kExX, 99, "THE SONG", acc);
-        t.num(pj.rowLen).add(pj.rowLen == 1 ? " slot" GLYPH_DOT : " slots" GLYPH_DOT).num(bars).add(bars == 1 ? " bar" : " bars");
+        t.num(pj.rowLen)
+            .add(pj.rowLen == 1 ? " slot" GLYPH_DOT : " slots" GLYPH_DOT)
+            .num(bars)
+            .add(bars == 1 ? " bar" : " bars");
     } else {
         const Ground& g = pj.grounds[song];
         t.add("GROUND ").num(song + 1);
@@ -113,7 +131,8 @@ static void drawExport(Canvas& cv, const Ui& ui, uint32_t acc) {
         if (!pj.rowLen) t.add(GLYPH_DOT "SONG page empty");
     }
     cv.text(F::kMono400_16, 224, 102, t.c_str(), kInk);
-    static const char* const kAbout[kExportKinds] = {"one stereo WAV, effects and all", "a WAV per lane, with its effects", "a MIDI file, a track per lane"};
+    static const char* const kAbout[kExportKinds] = {
+        "one stereo WAV, effects and all", "a WAV per lane, with its effects", "a MIDI file, a track per lane"};
     cv.text(F::kMono400_16, kExX + kExW, 102, kAbout[kind], kDim, Align::Right);
     const ExportCols c = exportCols(pj, song);
     if (ui.exporting()) {
@@ -123,11 +142,16 @@ static void drawExport(Canvas& cv, const Ui& ui, uint32_t acc) {
         if (e.kind == EXPORT_STEMS && e.stems) t.add("STEM ").num(e.stem).ch('/').num(e.stems).add(GLYPH_DOT);
         t.add(e.kind == EXPORT_MIDI ? "WRITING" : "RENDERING").add(GLYPH_DOT).num(e.percent).add("%");
         cv.text(F::kDisplay700_22, kExX, 374, t.c_str(), kInk);
-        cv.text(F::kMono400_16, kExX, 408, e.kind == EXPORT_MIDI ? GLYPH_STOP " gives up." : "No sound while it works. " GLYPH_STOP " gives up.", kDim);
+        cv.text(F::kMono400_16, kExX, 408,
+                e.kind == EXPORT_MIDI ? GLYPH_STOP " gives up." : "No sound while it works. " GLYPH_STOP " gives up.",
+                kDim);
         return;
     }
     drawExportCols(cv, c, kind, 1000);
-    cv.text(F::kMono600_18, kExX, 374, kind == EXPORT_MIDI ? GLYPH_OK " starts. What plays plays on." : GLYPH_OK " starts. No sound while it works, and " GLYPH_STOP " gives up.", kInk);
+    cv.text(F::kMono600_18, kExX, 374,
+            kind == EXPORT_MIDI ? GLYPH_OK " starts. What plays plays on."
+                                : GLYPH_OK " starts. No sound while it works, and " GLYPH_STOP " gives up.",
+            kInk);
     const char* const note = ui.exportNote();
     cv.text(F::kMono400_16, kExX, 408, note[0] ? note : ui.exportPlace(), note[0] ? acc : kDim);
 }
@@ -141,7 +165,8 @@ static uint32_t tapeColour(int i, const char* name) {
     return kPartHex[h % kSounds];
 }
 
-static void drawReel(Canvas& cv, int cx, int cy, int r, float turn) {   // r: how much tape is wound on it; turn: in rounds
+// r: how much tape is wound on it; turn: in rounds
+static void drawReel(Canvas& cv, int cx, int cy, int r, float turn) {
     art::disc(cv, cx, cy, r, 0x5a4232);
     art::disc(cv, cx, cy, 10, kCardStock);
     art::disc(cv, cx, cy, 4, kCardInk);
@@ -152,12 +177,14 @@ static void drawReel(Canvas& cv, int cx, int cy, int r, float turn) {   // r: ho
 }
 
 constexpr int kWound = 20, kGoesOver = 8;   // a full reel, and what it gives the other over the Ground's bars
-static void drawTape(Canvas& cv, int x, int y, int w, int h, uint32_t col, const char* kind, const char* name, const char* line, uint32_t lineC,
-                     bool empty, float turn, int over) {   // over: the pixels of tape gone from the left reel to the right one
+static void drawTape(Canvas& cv, int x, int y, int w, int h, uint32_t col, const char* kind, const char* name,
+                     const char* line, uint32_t lineC,
+                     // over: the pixels of tape gone from the left reel to the right one
+                     bool empty, float turn, int over) {
     cv.fill(x + 5, y + 6, w, h, 0x000000, 110, 12);
     cv.fill(x, y, w, h, empty ? 0x221c17 : kCardInk, 255, 12);
     cv.stroke(x, y, w, h, 2, 0x0b0907, false, 255, 12);
-    for (int k = 0; k < 4; ++k) cv.fill(x + (k & 1 ? w - 14 : 8) , y + (k & 2 ? h - 14 : 8), 6, 6, 0x4a3d30, 255, 3);
+    for (int k = 0; k < 4; ++k) cv.fill(x + (k & 1 ? w - 14 : 8), y + (k & 2 ? h - 14 : 8), 6, 6, 0x4a3d30, 255, 3);
     const int lx = x + 18, lw = w - 36, ly = y + 16, lh = h - 84;
     if (empty) {
         cv.stroke(lx, ly, lw, lh, 2, kOffText, true, 255, 4);
@@ -178,19 +205,39 @@ static void drawTape(Canvas& cv, int x, int y, int w, int h, uint32_t col, const
 }
 
 void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    if (ui.projSub() == 2) { drawExport(cv, ui, acc); return; }
-    static const char* const kOwn[] = {"ROW picks a project" GLYPH_DOT, GLYPH_OK, " loads" GLYPH_DOT, GLYPH_SHIFT " + " GLYPH_OK, " saves" GLYPH_DOT, "C + " GLYPH_OK, " copies" GLYPH_DOT, GLYPH_RING " + " GLYPH_OK, " deletes"};
-    static const char* const kOver[] = {"", GLYPH_SHIFT " + " GLYPH_OK, " saves over it" GLYPH_DOT "on an empty row it keeps both"};
-    const bool over = ui.unsaved() && ui.slot() >= 0 && ui.rowLoaded(ui.slot());   // a save here is the end of the one on the card
+    if (ui.projSub() == 2) {
+        drawExport(cv, ui, acc);
+        return;
+    }
+    static const char* const kOwn[] = {"ROW picks a project" GLYPH_DOT,
+                                       GLYPH_OK,
+                                       " loads" GLYPH_DOT,
+                                       GLYPH_SHIFT " + " GLYPH_OK,
+                                       " saves" GLYPH_DOT,
+                                       "C + " GLYPH_OK,
+                                       " copies" GLYPH_DOT,
+                                       GLYPH_RING " + " GLYPH_OK,
+                                       " deletes"};
+    static const char* const kOver[] = {"", GLYPH_SHIFT " + " GLYPH_OK,
+                                        " saves over it" GLYPH_DOT "on an empty row it keeps both"};
+    // a save here is the end of the one on the card
+    const bool over = ui.unsaved() && ui.slot() >= 0 && ui.rowLoaded(ui.slot());
     const int nRuns = over ? 3 : ui.slot() < 0 ? 7 : 9;
     Run runs[9];
-    for (int i = 0; i < nRuns; ++i) runs[i] = {i & 1 ? &F::kMono600_18 : &F::kMono400_16, (over ? kOver : kOwn)[i], kInk, 0};
+    for (int i = 0; i < nRuns; ++i)
+        runs[i] = {i & 1 ? &F::kMono600_18 : &F::kMono400_16, (over ? kOver : kOwn)[i], kInk, 0};
     if (ui.slot() < 0) {   // the firmware's own can't be copied or deleted
         runs[5].s = GLYPH_KNOB " + ROW";
         runs[6].s = ui.slot() == kDemoRow ? " skips ahead" : " skips to yours";
     }
     drawRuns(cv, 32, 101, 896, 22, runs, nRuns);
-    struct Place { Str<16> kind; Str<24> name; Text line; uint32_t col, lineC = kCardLine; bool has = true, left = false; };
+    struct Place {
+        Str<16> kind;
+        Str<24> name;
+        Text line;
+        uint32_t col, lineC = kCardLine;
+        bool has = true, left = false;
+    };
     auto placeOf = [&](int i, Place& p) {
         if (i < 0) {
             p.name.add(factoryProjectName(i - kDemoRow));
@@ -212,11 +259,19 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
             p.kind.add("SLOT ").num(i + 1);
             if (p.has) {
                 p.name.add(ui.rowLoaded(i) ? ui.project().name : si.name);   // the loaded song's as it is being typed
-                p.line.num(si.usedPatterns).add(si.usedPatterns == 1 ? " Ground" : " Grounds").add(GLYPH_DOT).num(si.bpm).add(" BPM");
+                p.line.num(si.usedPatterns)
+                    .add(si.usedPatterns == 1 ? " Ground" : " Grounds")
+                    .add(GLYPH_DOT)
+                    .num(si.bpm)
+                    .add(" BPM");
             } else {
                 p.name.add("EMPTY");
             }
-            if (ui.deleteAsked() == i) { p.line.clear(); p.line.add(GLYPH_RING GLYPH_OK " again deletes this song"); p.lineC = kWarn; }
+            if (ui.deleteAsked() == i) {
+                p.line.clear();
+                p.line.add(GLYPH_RING GLYPH_OK " again deletes this song");
+                p.lineC = kWarn;
+            }
         }
         p.col = tapeColour(i, p.name.c_str());
     };
@@ -227,32 +282,44 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
     constexpr int kTurnSteps = 8;
     constexpr int kTapeW = 460, kTapeH = 192, kTapeX = (kWidth - kTapeW) / 2, kTapeY = 134;
     const float back = f.tp.playing && f.tp.shownPass ? 1.0f : 0.0f;   // every second pass of the Ground winds it back
-    drawTape(cv, kTapeX, kTapeY, kTapeW, kTapeH, cur.col, cur.kind.c_str(), cur.name.c_str(), cur.line.c_str(), cur.lineC, !cur.has,
-             loaded ? fabsf(back - f.tp.through(kTurnSteps)) : 0.0f, loaded ? scenes::nearest((float)kGoesOver * fabsf(back - f.tp.through(f.tp.groundSteps))) : 0);
+    drawTape(cv, kTapeX, kTapeY, kTapeW, kTapeH, cur.col, cur.kind.c_str(), cur.name.c_str(), cur.line.c_str(),
+             cur.lineC, !cur.has, loaded ? fabsf(back - f.tp.through(kTurnSteps)) : 0.0f,
+             loaded ? scenes::nearest((float)kGoesOver * fabsf(back - f.tp.through(f.tp.groundSteps))) : 0);
     if (ui.nameCursor() >= 0 && cur.has) {   // the place CHARACTER turns, past the name's end too
         Str<24> upTo;
         for (int k = 0; k < ui.nameCursor(); ++k) upTo.ch(k < cur.name.size() ? cur.name.c_str()[k] : ' ');
         const char at[2] = {ui.nameCursor() < cur.name.size() ? cur.name.c_str()[ui.nameCursor()] : 'M', 0};
-        const int w = Canvas::measure(F::kDisplay700_22, cur.name.c_str(), kLs02), x = kTapeX + kTapeW / 2 - w / 2 + Canvas::measure(F::kDisplay700_22, upTo.c_str(), kLs02);
+        const int w = Canvas::measure(F::kDisplay700_22, cur.name.c_str(), kLs02),
+                  x = kTapeX + kTapeW / 2 - w / 2 + Canvas::measure(F::kDisplay700_22, upTo.c_str(), kLs02);
         cv.fill(x, kTapeY + 78, Canvas::measure(F::kDisplay700_22, at[0] == ' ' ? "M" : at, 0), 3, kCardInk);
     }
-    if (loaded || cur.left) {   // a song left with changes: the next load brings it with them, and the one after as it was saved
+    // a song left with changes: the next load brings it with them, and the one after as it was saved
+    if (loaded || cur.left) {
         const bool warn = !loaded || ui.unsaved();
-        const char* tag = !loaded ? "NOT SAVED" : ui.unsaved() ? "LOADED" GLYPH_DOT "NOT SAVED" : cur.left ? "LOADED" GLYPH_DOT "AS SAVED" : "LOADED";
+        const char* tag = !loaded ? "NOT SAVED"
+            : ui.unsaved()        ? "LOADED" GLYPH_DOT "NOT SAVED"
+            : cur.left            ? "LOADED" GLYPH_DOT "AS SAVED"
+                                  : "LOADED";
         const int tw = Canvas::measure(F::kDisplay600_16, tag, kLs06) + 20;
         cv.fill(kTapeX + kTapeW - tw + 10, kTapeY - 6, tw, 26, warn ? kWarn : kGood, 255, 3);
         cv.text(F::kDisplay600_16, kTapeX + kTapeW - tw / 2 + 10, kTapeY - 4, tag, kDark, Align::Center, kLs06);
     }
     const int total = -kDemoRow + kCardSlots;
-    constexpr int kShelfX = 40, kShelfW = kWidth - 2 * kShelfX, kSpineY = 372, kSpineH = 52, kDemoGap = 46, kGroupGap = 24, kPackGap = 8;   // kDemoGap: DEMO's name fits over its one spine
+    // kDemoGap: DEMO's name fits over its one spine
+    constexpr int kShelfX = 40, kShelfW = kWidth - 2 * kShelfX, kSpineY = 372, kSpineH = 52, kDemoGap = 46,
+                  kGroupGap = 24, kPackGap = 8;
     const int pitch = (kShelfW - kDemoGap - kGroupGap - kStarterPackCount * kPackGap) / total, sw = pitch - 4;
-    const auto packAt = [](int i) { return i < kNewRow ? -1 : i < 0 ? packOf(i - kNewRow).pack : (int)kStarterPackCount; };   // a row that is no Starter: before them, or after
+    // a row that is no Starter: before them, or after
+    const auto packAt = [](int i) {
+        return i < kNewRow ? -1 : i < 0 ? packOf(i - kNewRow).pack : (int)kStarterPackCount;
+    };
     const int selPack = packAt(sel);
     cv.fill(kShelfX - 8, kSpineY + kSpineH, kShelfW + 16, 4, 0x3a2a1e);
     for (int j = 0; j < total; ++j) {
         const int i = j + kDemoRow;
         const int pack = packAt(i);
-        const int x = kShelfX + j * pitch + (i >= kEmptyRow ? kDemoGap : 0) + (i >= 0 ? kGroupGap : 0) + (pack < kStarterPackCount ? pack + 1 : pack) * kPackGap;
+        const int x = kShelfX + j * pitch + (i >= kEmptyRow ? kDemoGap : 0) + (i >= 0 ? kGroupGap : 0) +
+            (pack < kStarterPackCount ? pack + 1 : pack) * kPackGap;
         const bool starter = pack >= 0 && pack < kStarterPackCount, lit = i == sel || (starter && pack == selPack);
         const bool on = i == sel;
         const int y = on ? kSpineY - 10 : kSpineY;
@@ -284,4 +351,4 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
     cv.text(F::kDisplay600_16, kShelfX + kShelfW, kSpineY - 41, "EXPORT", kDim, Align::Right, kLs04);
 }
 
-}  // namespace gfx::page
+}   // namespace gfx::page

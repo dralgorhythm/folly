@@ -25,7 +25,7 @@ float struck(float s) {
     return kFull + u * 0.5f + kSlows / (2.0f * kPi) * sinf(kPi * u / kSlows);
 }
 
-}  // namespace
+}   // namespace
 
 void FindsMode::bindings(Bind b[8]) const {
     b[0] = Bind::of(Where);
@@ -49,7 +49,11 @@ bool FindsMode::describe(const Bind& b, int, Cell& c) const {
 
 bool FindsMode::place(const Bind& b, int& value, int& lo, int& hi) const {
     lo = 0;
-    if (b.id == Where) { value = stop(); hi = stops() - 1; return true; }
+    if (b.id == Where) {
+        value = stop();
+        hi = stops() - 1;
+        return true;
+    }
     if (b.id != Which) return false;
     value = onShore() ? row_ : row_ - firstOf(kFindRows[row_].place);
     hi = (onShore() ? kFinds : kFindsAPlace) - 1;
@@ -86,15 +90,20 @@ void FindsMode::entered(uint32_t now) {
     live_ = 0;
     for (float& s : played_) s = 0.0f;
     for (int i = 0; i < kFinds; ++i)
-        if (fresh_ >> i & 1) { play(i, now); toldAt_[i] = now; }
-        else toldAt_[i] = now - kNewMs;
+        if (fresh_ >> i & 1) {
+            play(i, now);
+            toldAt_[i] = now;
+        } else toldAt_[i] = now - kNewMs;
 }
 
 void FindsMode::open(FindPlace place, uint32_t now) {   // what is new there comes up now
     at_ = At::Place;
     if (kFindRows[row_].place != place) pick(firstOf(place));
     for (int i = firstOf(place), n = 0; n < kFindsAPlace; ++i, ++n)
-        if (fresh_ >> i & 1) { play(i, now); toldAt_[i] = now; }
+        if (fresh_ >> i & 1) {
+            play(i, now);
+            toldAt_[i] = now;
+        }
     fresh_ &= ~(((1u << kFindsAPlace) - 1) << firstOf(place));
 }
 
@@ -132,4 +141,4 @@ float FindsMode::fresh(int row, uint32_t now) const {
     return ms < kNewMs ? 1.0f - (float)ms / (float)kNewMs : 0.0f;
 }
 
-}  // namespace app
+}   // namespace app

@@ -1,5 +1,5 @@
-// The demo's feel tests on its scripted play-through (tests/play/scripts/demo.play), some against the script with one gesture taken out.
-// Tests 8, 9 and 10's dynamic half (tests/app/test_demo_listen.cpp) are scored elsewhere.
+// The demo's feel tests on its scripted play-through (tests/play/scripts/demo.play), some against the script with one
+// gesture taken out. Tests 8, 9 and 10's dynamic half (tests/app/test_demo_listen.cpp) are scored elsewhere.
 #include <algorithm>
 #include <map>
 #include <set>
@@ -18,14 +18,18 @@ std::map<int, bool> feel;
 int fails = 0;
 void ok(int test, bool c, const std::string& m) {
     if (!feel.count(test)) feel[test] = true;
-    if (!c) { feel[test] = false; ++fails; printf("FAIL feel %d: %s\n", test, m.c_str()); }
+    if (!c) {
+        feel[test] = false;
+        ++fails;
+        printf("FAIL feel %d: %s\n", test, m.c_str());
+    }
 }
 
 struct Run {
     std::vector<play::Hit> hits;
     std::vector<core::ProbeEvent> lands, energy, cards, mischief;
     std::vector<std::string> errors;
-    bool snapped = false;            // the first block at or after `snapTick` was seen
+    bool snapped = false;   // the first block at or after `snapTick` was seen
     app::Sound sounds[app::kLanes];
     app::FxSettings fx;
     bool differedUnder = false;
@@ -33,7 +37,8 @@ struct Run {
 
 std::string scriptText() {
     std::string t;
-    if (!play::readFile(std::string(DBOY_PLAY_DIR) + "/scripts/demo.play", t)) printf("FAIL cannot read scripts/demo.play\n");
+    if (!play::readFile(std::string(DBOY_PLAY_DIR) + "/scripts/demo.play", t))
+        printf("FAIL cannot read scripts/demo.play\n");
     return t;
 }
 // Drops the lines that hold a substring in `drop`, comment included.
@@ -59,12 +64,20 @@ void onProbe(void* ctx, const core::ProbeEvent& e) {
 }
 
 // `snapTick`: snapshot the sounds and effects; `base` with `underFrom`: compare with that run step by step.
-struct Snap { uint32_t step; app::Sound sounds[app::kLanes]; app::FxSettings fx; };
-Run playOnce(const std::string& text, uint32_t snapTick = ~0u, std::vector<Snap>* record = nullptr, const std::vector<Snap>* base = nullptr) {
+struct Snap {
+    uint32_t step;
+    app::Sound sounds[app::kLanes];
+    app::FxSettings fx;
+};
+Run playOnce(const std::string& text, uint32_t snapTick = ~0u, std::vector<Snap>* record = nullptr,
+             const std::vector<Snap>* base = nullptr) {
     Run out;
     play::Script s;
     std::string err;
-    if (!play::parseScript(text, "demo", s, err)) { out.errors.push_back(err); return out; }
+    if (!play::parseScript(text, "demo", s, err)) {
+        out.errors.push_back(err);
+        return out;
+    }
     play::Runner r(s);
     gCapture = &out;
     r.seq->setProbe(&onProbe, &r.rec);
@@ -81,7 +94,8 @@ Run playOnce(const std::string& text, uint32_t snapTick = ~0u, std::vector<Snap>
             record->push_back(sn);
         }
         if (base && tick < snapTick) {
-            auto it = std::lower_bound(base->begin(), base->end(), step, [](const Snap& a, uint32_t s2) { return a.step < s2; });
+            auto it = std::lower_bound(base->begin(), base->end(), step,
+                                       [](const Snap& a, uint32_t s2) { return a.step < s2; });
             if (it != base->end() && it->step == step &&
                 (memcmp(it->sounds, rr.pj->sounds, sizeof it->sounds) || memcmp(&it->fx, &rr.pj->fx, sizeof it->fx)))
                 out.differedUnder = true;
@@ -103,16 +117,20 @@ Run playOnce(const std::string& text, uint32_t snapTick = ~0u, std::vector<Snap>
     return out;
 }
 
-std::vector<play::Hit> in(const std::vector<play::Hit>& v, uint32_t t0, uint32_t t1, int lane = -1, uint32_t shift = 0) {
+std::vector<play::Hit> in(const std::vector<play::Hit>& v, uint32_t t0, uint32_t t1, int lane = -1,
+                          uint32_t shift = 0) {
     std::vector<play::Hit> o;
     for (const play::Hit& h : v)
-        if (h.tick >= t0 && h.tick < t1 && (lane < 0 || h.lane == lane)) o.push_back(play::Hit{h.tick - shift, h.lane, h.vel, h.rank});
+        if (h.tick >= t0 && h.tick < t1 && (lane < 0 || h.lane == lane))
+            o.push_back(play::Hit{h.tick - shift, h.lane, h.vel, h.rank});
     return o;
 }
 bool same(const std::vector<play::Hit>& a, const std::vector<play::Hit>& b, bool rank = true) {
     if (a.size() != b.size()) return false;
     for (size_t i = 0; i < a.size(); ++i)
-        if (a[i].tick != b[i].tick || a[i].lane != b[i].lane || a[i].vel != b[i].vel || (rank && a[i].rank != b[i].rank)) return false;
+        if (a[i].tick != b[i].tick || a[i].lane != b[i].lane || a[i].vel != b[i].vel ||
+            (rank && a[i].rank != b[i].rank))
+            return false;
     return true;
 }
 int perBar(const std::vector<play::Hit>& v, int b0, int b1) { return (int)in(v, bar(b0), bar(b1)).size() / (b1 - b0); }
@@ -123,46 +141,63 @@ int main() {
     const std::string text = scriptText();
     std::vector<Snap> baseSnaps;
     const Run set = playOnce(text, ~0u, &baseSnaps);
-    for (const std::string& e : set.errors) { printf("FAIL the set's run: %s\n", e.c_str()); ++fails; }
+    for (const std::string& e : set.errors) {
+        printf("FAIL the set's run: %s\n", e.c_str());
+        ++fails;
+    }
     const std::vector<play::Hit>& H = set.hits;
 
     // 1: alive at once
     for (const int l : {KICK, HAT, BASS}) {
         const auto first = in(H, 0, kBar, l);
-        ok(1, !first.empty() && first[0].tick < cap::kTicksPerStep * 4, "lane " + std::to_string(l + 1) + " sounds within a beat of PLAY");
+        ok(1, !first.empty() && first[0].tick < cap::kTicksPerStep * 4,
+           "lane " + std::to_string(l + 1) + " sounds within a beat of PLAY");
     }
 
-    // 2: the taps on CLAP are 4 ticks late; a played hit carries its step's tick. REC is held through bars 7-8, so bar 9 replays bar 7
-    // within a tick (REC keeps the offset to the tick it read)
+    // 2: the taps on CLAP are 4 ticks late; a played hit carries its step's tick. REC is held through bars 7-8, so bar
+    // 9 replays bar 7 within a tick (REC keeps the offset to the tick it read)
     for (int b = 5; b <= 8; ++b)
         for (const int beat : {1, 3}) {
             const uint32_t t = bar(b) + (uint32_t)beat * play::kTicksPerBeat;
-            ok(2, !in(H, t, t + 1, CLAP).empty(), "the tap in bar " + std::to_string(b) + " beat " + std::to_string(beat + 1) + " sounds in its step (tick " + std::to_string(t) + ")");
+            ok(2, !in(H, t, t + 1, CLAP).empty(),
+               "the tap in bar " + std::to_string(b) + " beat " + std::to_string(beat + 1) +
+                   " sounds in its step (tick " + std::to_string(t) + ")");
         }
     {
         const auto rec = in(H, bar(9), bar(10), CLAP, bar(9));
         auto near = [](uint32_t a, uint32_t want) { return a + 1 >= want && a <= want + 1; };
-        ok(2, rec.size() == 2 && near(rec[0].tick, play::kTicksPerBeat + 4) && near(rec[1].tick, 3 * play::kTicksPerBeat + 4),
-           "REC wrote the taps with their timing: bar 9's claps on beats 2 and 4, 4 ticks late within a tick (" + std::to_string(rec.size()) + " hits)");
+        ok(2,
+           rec.size() == 2 && near(rec[0].tick, play::kTicksPerBeat + 4) &&
+               near(rec[1].tick, 3 * play::kTicksPerBeat + 4),
+           "REC wrote the taps with their timing: bar 9's claps on beats 2 and 4, 4 ticks late within a tick (" +
+               std::to_string(rec.size()) + " hits)");
     }
 
-    // 3: TEMP is free. The release lands on the next 16th after the hand lets go; from there everything equals the run without it
+    // 3: TEMP is free. The release lands on the next 16th after the hand lets go; from there everything equals the run
+    // without it
     uint32_t release = 0;
-    for (const core::ProbeEvent& e : set.lands) if (e.a == (uint8_t)core::LandKind::TempRelease) release = e.tick;
+    for (const core::ProbeEvent& e : set.lands)
+        if (e.a == (uint8_t)core::LandKind::TempRelease) release = e.tick;
     ok(3, release == bar(40), "TEMP's release lands on 40.1 (tick " + std::to_string(release) + ")");
     {
-        const std::string plain = without(text, {"key Step ", "key Grit ", "key Mixer ", " turn ", "key Lane tap", "37.1.0 key Shift", "37.1.0 lane 8"});
+        const std::string plain = without(
+            text,
+            {"key Step ", "key Grit ", "key Mixer ", " turn ", "key Lane tap", "37.1.0 key Shift", "37.1.0 lane 8"});
         std::vector<Snap> plainSnaps;
         const Run p = playOnce(plain, ~0u, &plainSnaps);
         const Run t = playOnce(text, release, nullptr, &plainSnaps);
         ok(3, t.snapped && p.errors.empty(), "both runs reach the release");
         ok(3, t.differedUnder, "under TEMP the STAB's values differ from the plain run (the test has teeth)");
         if (t.snapped) {
-            auto it = std::lower_bound(plainSnaps.begin(), plainSnaps.end(), release / cap::kTicksPerStep, [](const Snap& a, uint32_t s2) { return a.step < s2; });
-            ok(3, it != plainSnaps.end() && !memcmp(it->sounds, t.sounds, sizeof t.sounds) && !memcmp(&it->fx, &t.fx, sizeof t.fx),
+            auto it = std::lower_bound(plainSnaps.begin(), plainSnaps.end(), release / cap::kTicksPerStep,
+                                       [](const Snap& a, uint32_t s2) { return a.step < s2; });
+            ok(3,
+               it != plainSnaps.end() && !memcmp(it->sounds, t.sounds, sizeof t.sounds) &&
+                   !memcmp(&it->fx, &t.fx, sizeof t.fx),
                "from the release every sound and effect value equals the plain run's");
         }
-        ok(3, same(in(t.hits, release, ~0u), in(p.hits, release, ~0u)), "from the release the hits equal the plain run's");
+        ok(3, same(in(t.hits, release, ~0u), in(p.hits, release, ~0u)),
+           "from the release the hits equal the plain run's");
     }
 
     for (const int b : {33, 49, 65}) {
@@ -171,19 +206,24 @@ int main() {
             if (e.tick < bar(b)) before = e.a;
             if (e.tick == bar(b)) after = e.a;
         }
-        ok(4, before == 3 && after >= 0 && after < 3, "FILL peaks into bar " + std::to_string(b) + " and drops on its line");
+        ok(4, before == 3 && after >= 0 && after < 3,
+           "FILL peaks into bar " + std::to_string(b) + " and drops on its line");
     }
 
     {
-        const auto heard = in(H, bar(21), bar(25), BELL, 0), once = in(H, bar(25), bar(29), BELL, 4 * kBar), twice = in(H, bar(29), bar(31), BELL, 8 * kBar);
+        const auto heard = in(H, bar(21), bar(25), BELL, 0), once = in(H, bar(25), bar(29), BELL, 4 * kBar),
+                   twice = in(H, bar(29), bar(31), BELL, 8 * kBar);
         ok(5, !heard.empty(), "BELL played in bars 21-24");
-        ok(5, same(heard, once, false), "bars 25-28 replay what BELL played in 21-24 (" + std::to_string(heard.size()) + " vs " + std::to_string(once.size()) + ")");
+        ok(5, same(heard, once, false),
+           "bars 25-28 replay what BELL played in 21-24 (" + std::to_string(heard.size()) + " vs " +
+               std::to_string(once.size()) + ")");
         ok(5, same(in(once, 0, bar(21) + 2 * kBar), twice, false), "and bars 29-30 again");
     }
 
     // 6: the Dare (45.1 to 48.1)
     {
-        const std::string noDare = without(text, {"44.4.0 key Glob", "44.4.0 lane 2", "47.4.0 key Glob", "47.4.0 lane 2"});
+        const std::string noDare =
+            without(text, {"44.4.0 key Glob", "44.4.0 lane 2", "47.4.0 key Glob", "47.4.0 lane 2"});
         const Run d = playOnce(noDare);
         int onTheOne = 0;
         for (int b = 45; b < 48; ++b) onTheOne += (int)in(H, bar(b), bar(b) + 1).size();
@@ -191,7 +231,8 @@ int main() {
         ok(6, !same(in(H, bar(45), bar(48)), in(d.hits, bar(45), bar(48))), "the Dare changed bars 45-47");
         // step lanes only: a world keeps what it grew while the Dare covered Fireflies Wake
         bool back = true;
-        for (const int l : {KICK, CLAP, BASS, STAB, AIR}) back = back && same(in(H, bar(48), bar(49), l), in(d.hits, bar(48), bar(49), l));
+        for (const int l : {KICK, CLAP, BASS, STAB, AIR})
+            back = back && same(in(H, bar(48), bar(49), l), in(d.hits, bar(48), bar(49), l));
         ok(6, back, "bar 48's step lanes equal the run without the Dare");
         int lands = 0, lifts = 0;
         for (const core::ProbeEvent& e : set.cards) {
@@ -203,7 +244,8 @@ int main() {
 
     // 7: an arc, in hits per bar: a proxy, as loudness needs a render
     {
-        const int opening = perBar(H, 1, 9), build = perBar(H, 33, 49), brk = perBar(H, 49, 65), peak = perBar(H, 65, 81);
+        const int opening = perBar(H, 1, 9), build = perBar(H, 33, 49), brk = perBar(H, 49, 65),
+                  peak = perBar(H, 65, 81);
         printf("arc: hits per bar opening %d, build %d, break %d, peak %d\n", opening, build, brk, peak);
         ok(7, opening < build && build < peak, "opening < build < peak");
         ok(7, brk < build, "the break sits below the build");
@@ -221,25 +263,38 @@ int main() {
         app::Project pj;
         app::makeDemo(pj);
         std::set<int> engines;
-        for (const app::Sound& so : pj.sounds) if (so.engine != core::kNoUnit) engines.insert(so.engine);
+        for (const app::Sound& so : pj.sounds)
+            if (so.engine != core::kNoUnit) engines.insert(so.engine);
         int tapped[cap::kWorldSlots] = {};
         for (int l = 0; l < app::kLanes; ++l)
-            if (app::heardFrom(pj.grounds[0].lanes[l]) == app::SRC_WORLD) ++tapped[pj.grounds[0].lanes[l].world % cap::kWorldSlots];
+            if (app::heardFrom(pj.grounds[0].lanes[l]) == app::SRC_WORLD)
+                ++tapped[pj.grounds[0].lanes[l].world % cap::kWorldSlots];
         bool listen = false;
-        for (const app::Sound& so : pj.sounds) for (const app::Mover& l : so.movers) listen = listen || (l.source != app::MSRC_OFF && l.depth);
+        for (const app::Sound& so : pj.sounds)
+            for (const app::Mover& l : so.movers) listen = listen || (l.source != app::MSRC_OFF && l.depth);
         ok(10, engines.size() >= 4, std::to_string(engines.size()) + " engine types");
-        for (int w = 0; w < cap::kWorldSlots; ++w) if (worlds::find(pj.grounds[0].worlds[w].type)) ok(10, tapped[w] >= 2, "world " + std::to_string(w) + " heard on " + std::to_string(tapped[w]) + " lanes");
+        for (int w = 0; w < cap::kWorldSlots; ++w)
+            if (worlds::find(pj.grounds[0].worlds[w].type))
+                ok(10, tapped[w] >= 2,
+                   "world " + std::to_string(w) + " heard on " + std::to_string(tapped[w]) + " lanes");
         ok(10, listen, "a listen with depth");
     }
 
     // 11: surprise
     {
         int at = -1;
-        for (const core::ProbeEvent& e : set.mischief) { at = (int)(e.tick / kBar) + 1; break; }
+        for (const core::ProbeEvent& e : set.mischief) {
+            at = (int)(e.tick / kBar) + 1;
+            break;
+        }
         printf("mischief: %zu fired, first in bar %d\n", set.mischief.size(), at);
-        ok(11, at >= 21 && at <= 24, "the seeded Mischief fires inside the printed window, bars 21-24 (bar " + std::to_string(at) + ")");
-        if (at > 1) ok(11, !same(in(H, bar(at), bar(at + 1), BELL, bar(at)), in(H, bar(at - 4), bar(at - 3), BELL, bar(at - 4)), false),
-                       "its bar differs from the bar a Ground before");
+        ok(11, at >= 21 && at <= 24,
+           "the seeded Mischief fires inside the printed window, bars 21-24 (bar " + std::to_string(at) + ")");
+        if (at > 1)
+            ok(11,
+               !same(in(H, bar(at), bar(at + 1), BELL, bar(at)), in(H, bar(at - 4), bar(at - 3), BELL, bar(at - 4)),
+                     false),
+               "its bar differs from the bar a Ground before");
     }
 
     for (const auto& f : feel) printf("feel %d %s\n", f.first, f.second ? "pass" : "fail");

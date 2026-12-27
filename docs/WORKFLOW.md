@@ -6,7 +6,7 @@
 
 1. **Branch** from an up-to-date `main`: `git switch main && git pull && git switch -c <kind>/<short-name>`. Kinds: `feature/`, `fix/`, `docs/`, `workflow/`.
 2. **Commit** in steps that make sense on their own. The message says what changed and why.
-3. **Check** before pushing: `tools/check_all.sh --quick`, and `tools/arm_check.py --seed` when firmware code changed.
+3. **Check** before pushing: `tools/format.py` lays out the C++, then `tools/check_all.sh --quick`, and `tools/arm_check.py --seed` when firmware code changed.
 4. **Push** the branch and open a pull request against `main`: what changed, why, how it was tested.
 5. **Review**: when the issue names a reviewer, they review before the merge. Otherwise CI is the review.
 6. **Merge** with `tools/merge_pr.py N`, a squash merge. It refuses a red check, a conflict, a red `main`, or a pull request that would break `main` as it is now. A moved `main` needs no rebase.

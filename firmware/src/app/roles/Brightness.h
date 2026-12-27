@@ -10,10 +10,10 @@ namespace app {
 
 // The instrument's own, not a song's: kept in MY FOLLY/LIGHT.TXT, and no load changes it.
 struct Brightness {
-    static constexpr int kSteps = 10;    // the last is full
-    static constexpr int kText = 24;     // the file's longest, with its end
-    uint8_t screen = kSteps;             // 1..kSteps: never dark, or the knob can't be found
-    bool dimKeys = false;                // the lane lights and the two bars at their one lower level
+    static constexpr int kSteps = 10;   // the last is full
+    static constexpr int kText = 24;   // the file's longest, with its end
+    uint8_t screen = kSteps;   // 1..kSteps: never dark, or the knob can't be found
+    bool dimKeys = false;   // the lane lights and the two bars at their one lower level
     bool operator==(const Brightness& o) const { return screen == o.screen && dimKeys == o.dimKeys; }
 
     // The backlight's on time: small steps at the bottom, as the eye wants
@@ -21,7 +21,10 @@ struct Brightness {
         static constexpr int16_t kOn[kSteps] = {50, 80, 120, 180, 260, 360, 480, 620, 800, 1000};
         return kOn[screen - 1];
     }
-    void print(Str<kText>& o) const { o.clear(); o.add("SCREEN ").num(screen).add("\nKEYS ").num(dimKeys ? 1 : 0).ch('\n'); }
+    void print(Str<kText>& o) const {
+        o.clear();
+        o.add("SCREEN ").num(screen).add("\nKEYS ").num(dimKeys ? 1 : 0).ch('\n');
+    }
     void parse(const char* t) {   // a bad line or number changes nothing
         const int s = number(t, "SCREEN "), k = number(t, "KEYS ");
         if (s >= 1 && s <= kSteps) screen = (uint8_t)s;
@@ -44,9 +47,9 @@ class Lights {
    public:
     virtual ~Lights() {}
     virtual const Brightness* brightness() { return nullptr; }   // nullptr: can't be dimmed, and no knob offers it
-    virtual void setBrightness(const Brightness& b) {}           // at once; kept on the card when nothing plays
+    virtual void setBrightness(const Brightness& b) {}   // at once; kept on the card when nothing plays
 };
 
-}  // namespace app
+}   // namespace app
 
 #endif

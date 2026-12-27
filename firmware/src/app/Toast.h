@@ -1,5 +1,5 @@
-// A toast as it is passed around. A file that only hands one on includes this, and is not compiled again when the table changes; one that names a toast
-// includes app/Toasts.h.
+// A toast as it is passed around. A file that only hands one on includes this, and is not compiled again when the table
+// changes; one that names a toast includes app/Toasts.h.
 #pragma once
 #include <stdint.h>
 #include <string.h>
@@ -9,7 +9,7 @@
 namespace app {
 
 enum class Toast : uint16_t;
-inline constexpr Toast kNoToast{};     // Toast::None (asserted there)
+inline constexpr Toast kNoToast{};   // Toast::None (asserted there)
 
 // The entry, and what fills its `#`s and `@`.
 struct ToastMsg {
@@ -20,12 +20,12 @@ struct ToastMsg {
 };
 
 void toastWrite(char* out, int cap, const ToastMsg& m);
-bool toastStaysUp(Toast t);                               // an error: until the next press or turn
-bool toastOfPage(Toast t);                                // it means nothing on another page
+bool toastStaysUp(Toast t);   // an error: until the next press or turn
+bool toastOfPage(Toast t);   // it means nothing on another page
 template <int N>
 void toastInto(Str<N>& out, const ToastMsg& m) {
     toastWrite(out.s, N, m);
     out.n = (int)strlen(out.s);
 }
 
-}  // namespace app
+}   // namespace app

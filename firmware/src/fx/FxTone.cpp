@@ -9,7 +9,10 @@ DBOY_COLD void FxTone::prepare(float sr) {
     lowHz_ = highHz_ = 0.0f;
     glide_ = 1.0f / (kGlideMs * 0.001f * sr);
     corners(kLowHz, kHighHz);
-    for (Ramp* g : {&low_, &mid_, &high_}) { g->setTime(kGlideMs, sr, 1e-4f); g->snap(1.0f); }
+    for (Ramp* g : {&low_, &mid_, &high_}) {
+        g->setTime(kGlideMs, sr, 1e-4f);
+        g->snap(1.0f);
+    }
     for (float& v : at_) v = 0.0f;
     reset();
 }
@@ -20,13 +23,20 @@ static float levelOf(float db) { return db == 0.0f ? 1.0f : lean::fastExp2(FxTon
 void FxTone::set(float lowDb, float midDb, float highDb) {
     const float db[kKnobs] = {lowDb, midDb, highDb};
     Ramp* const g[kKnobs] = {&low_, &mid_, &high_};
-    for (int k = 0; k < kKnobs; ++k) if (db[k] != at_[k]) { at_[k] = db[k]; g[k]->set(levelOf(db[k])); }
+    for (int k = 0; k < kKnobs; ++k)
+        if (db[k] != at_[k]) {
+            at_[k] = db[k];
+            g[k]->set(levelOf(db[k]));
+        }
 }
 
 DBOY_COLD void FxTone::corners(float lowHz, float highHz) {
     if (lowHz != lowHz_) toKl_ = lpCoef(lowHz_ = lowHz, sr_);
     if (highHz != highHz_) toKh_ = lpCoef(highHz_ = highHz, sr_);
-    if (!running()) { kl_ = toKl_; kh_ = toKh_; }
+    if (!running()) {
+        kl_ = toKl_;
+        kh_ = toKh_;
+    }
 }
 
 // x = high (x - q) + mid (q - p) + low p, with p under the low corner and q under the high one
@@ -54,7 +64,10 @@ void FxTone::process(float* l, float* r, int n) {
         r[i] = h * y + m * q2 + w * p2;
     }
     const auto rest = [](float v) { return fabsf(v) < 1e-15f ? 0.0f : v; };   // a tail lands on nothing
-    p_[0] = rest(p); q_[0] = rest(q); p_[1] = rest(p2); q_[1] = rest(q2);
+    p_[0] = rest(p);
+    q_[0] = rest(q);
+    p_[1] = rest(p2);
+    q_[1] = rest(q2);
 }
 
 void FxTone::reset() {
@@ -64,4 +77,4 @@ void FxTone::reset() {
     kh_ = toKh_;
 }
 
-}  // namespace fx
+}   // namespace fx

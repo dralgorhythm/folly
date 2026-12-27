@@ -5,14 +5,14 @@
 
 namespace app {
 
-static constexpr int kHopsMax = 8192;     // of 5 ms, longer for a sample past 40 s
+static constexpr int kHopsMax = 8192;   // of 5 ms, longer for a sample past 40 s
 static constexpr int kCandidates = 128;
-static constexpr int kLookBack = 6;       // hops: 30 ms
-static constexpr int kEars = 2;           // how much the wave moves in a hop, and how loud its low end is
+static constexpr int kLookBack = 6;   // hops: 30 ms
+static constexpr int kEars = 2;   // how much the wave moves in a hop, and how loud its low end is
 static constexpr float kLowHz = 200.0f;   // under this a kick is heard that a ringing hat hides
-static constexpr float kLowShare = 0.6f;  // a rise down there counts less: it swells where an attack jumps
-static constexpr int kLeadInUnder = 50;     // quieter than the loudest by this, 34 dB, is the room before the sound
-static float* gOnset = nullptr;           // slicerInit; on the SDRAM heap
+static constexpr float kLowShare = 0.6f;   // a rise down there counts less: it swells where an attack jumps
+static constexpr int kLeadInUnder = 50;   // quieter than the loudest by this, 34 dB, is the room before the sound
+static float* gOnset = nullptr;   // slicerInit; on the SDRAM heap
 
 static void clearSlice(Slice& s, uint32_t start) {
     s.start = start;
@@ -51,7 +51,9 @@ static void dropLeadIn(const int16_t* d, uint32_t n, SliceMap& m) {
     memset(&m.s[--m.count], 0, sizeof(Slice));
 }
 
-void slicerInit() { if (!gOnset) gOnset = new float[kHopsMax]; }
+void slicerInit() {
+    if (!gOnset) gOnset = new float[kHopsMax];
+}
 
 int detectSlices(const int16_t* d, uint32_t n, uint32_t rate, int sens, int grid, SliceMap& out) {
     const int16_t keepSample = out.sample;
@@ -65,9 +67,10 @@ int detectSlices(const int16_t* d, uint32_t n, uint32_t rate, int sens, int grid
     if (grid > 0) {
         const int c = grid > kSlices ? kSlices : grid;
         for (int i = 1; i < c; ++i) {
-            const uint32_t exact = (uint32_t)((uint64_t)n * (uint32_t)i / (uint32_t)c), last = out.s[out.count - 1].start;
+            const uint32_t exact = (uint32_t)((uint64_t)n * (uint32_t)i / (uint32_t)c),
+                           last = out.s[out.count - 1].start;
             uint32_t s = zeroBefore(d, exact, reach);
-            if (s <= last + 16) s = exact;       // two zero crossings in one place
+            if (s <= last + 16) s = exact;   // two zero crossings in one place
             if (s > last + 16) clearSlice(out.s[out.count++], s);
         }
         return out.count;
@@ -78,11 +81,13 @@ int detectSlices(const int16_t* d, uint32_t n, uint32_t rate, int sens, int grid
     if (n / hop >= kHopsMax) hop = n / (kHopsMax - 1) + 1;
     const int hops = (int)(n / hop);
     if (hops < 8) return 1;
-    // Per hop, on a log scale: how much the wave moves (the difference weighs the top end) and how loud its low end is. The larger rise counts.
+    // Per hop, on a log scale: how much the wave moves (the difference weighs the top end) and how loud its low end is.
+    // The larger rise counts.
     float* e = gOnset;
     const float slow = 6.2832f * kLowHz / (float)rate;
     float once = 0.0f, low = 0.0f;   // two gentle filters in a row
-    // Compared with the loudest hop before the last: an attack is split over two hops, and a low note's period is longer than a hop, so a shorter look back would cut on every cycle.
+    // Compared with the loudest hop before the last: an attack is split over two hops, and a low note's period is
+    // longer than a hop, so a shorter look back would cut on every cycle.
     float back[kEars][kLookBack + 2] = {};
     for (int h = 0; h < hops; ++h) {
         float sum[kEars] = {};
@@ -98,7 +103,8 @@ int detectSlices(const int16_t* d, uint32_t n, uint32_t rate, int sens, int grid
         for (int w = 0; w < kEars; ++w) {
             const float now = logf(1.0f + sum[w] / (float)hop) * (w ? kLowShare : 1.0f);
             float ref = 0.0f;
-            for (int k = 2; k < kLookBack + 2; ++k) if (back[w][k] > ref) ref = back[w][k];
+            for (int k = 2; k < kLookBack + 2; ++k)
+                if (back[w][k] > ref) ref = back[w][k];
             for (int k = kLookBack + 1; k > 0; --k) back[w][k] = back[w][k - 1];
             back[w][1] = now;
             if (now - ref > e[h]) e[h] = now - ref;
@@ -123,16 +129,24 @@ int detectSlices(const int16_t* d, uint32_t n, uint32_t rate, int sens, int grid
         mean /= (float)(b - a);
         if (o < mean * 1.5f + delta) continue;
         if (h - lastAt < minGap) {   // the same attack
-            if (found > 0 && o > lastRise) { lastRise = o; pos[found - 1] = (uint32_t)h; lastAt = h; }
+            if (found > 0 && o > lastRise) {
+                lastRise = o;
+                pos[found - 1] = (uint32_t)h;
+                lastAt = h;
+            }
             continue;
         }
         if ((uint32_t)h * hop < rate / 50) continue;   // the first slice is there already
         const float loud = loudnessAt(d, n, (uint32_t)h * hop, weigh);
         if (found == kCandidates) {   // full: replaces the quietest if louder
             int w = 0;
-            for (int k = 1; k < found; ++k) if (strength[k] < strength[w]) w = k;
+            for (int k = 1; k < found; ++k)
+                if (strength[k] < strength[w]) w = k;
             if (loud <= strength[w]) continue;
-            for (int k = w; k + 1 < found; ++k) { strength[k] = strength[k + 1]; pos[k] = pos[k + 1]; }
+            for (int k = w; k + 1 < found; ++k) {
+                strength[k] = strength[k + 1];
+                pos[k] = pos[k + 1];
+            }
             --found;
         }
         pos[found] = (uint32_t)h;
@@ -142,19 +156,39 @@ int detectSlices(const int16_t* d, uint32_t n, uint32_t rate, int sens, int grid
     }
     while (found > kSlices - 1) {
         int w = 0;
-        for (int k = 1; k < found; ++k) if (strength[k] < strength[w]) w = k;
-        for (int k = w; k + 1 < found; ++k) { strength[k] = strength[k + 1]; pos[k] = pos[k + 1]; }
+        for (int k = 1; k < found; ++k)
+            if (strength[k] < strength[w]) w = k;
+        for (int k = w; k + 1 < found; ++k) {
+            strength[k] = strength[k + 1];
+            pos[k] = pos[k + 1];
+        }
         --found;
     }
     for (int k = 0; k < found; ++k) {
         const uint32_t a = (pos[k] > 0 ? pos[k] - 1 : 0) * hop, b = (pos[k] + 1) * hop < n ? (pos[k] + 1) * hop : n;
         int biggest = 0;
-        for (uint32_t i = a > 0 ? a : 1; i < b; ++i) { const int v = d[i] - d[i - 1]; const int m = v < 0 ? -v : v; if (m > biggest) biggest = m; }
+        for (uint32_t i = a > 0 ? a : 1; i < b; ++i) {
+            const int v = d[i] - d[i - 1];
+            const int m = v < 0 ? -v : v;
+            if (m > biggest) biggest = m;
+        }
         uint32_t at = a;
-        for (uint32_t i = a > 0 ? a : 1; i < b; ++i) { const int v = d[i] - d[i - 1]; if ((v < 0 ? -v : v) * 4 >= biggest) { at = i; break; } }
+        for (uint32_t i = a > 0 ? a : 1; i < b; ++i) {
+            const int v = d[i] - d[i - 1];
+            if ((v < 0 ? -v : v) * 4 >= biggest) {
+                at = i;
+                break;
+            }
+        }
         // An attack often begins softer: back to there, or the slice before would end on its first moment.
         const uint32_t lo = at > reach / 2 ? at - reach / 2 : 1;
-        for (uint32_t i = at, still = 0; i > lo && still < reach / 8; --i) { const int v = d[i] - d[i - 1]; if ((v < 0 ? -v : v) * 32 >= biggest) { at = i; still = 0; } else ++still; }
+        for (uint32_t i = at, still = 0; i > lo && still < reach / 8; --i) {
+            const int v = d[i] - d[i - 1];
+            if ((v < 0 ? -v : v) * 32 >= biggest) {
+                at = i;
+                still = 0;
+            } else ++still;
+        }
         const uint32_t s = zeroBefore(d, at, reach);
         if (s > out.s[out.count - 1].start + reach) clearSlice(out.s[out.count++], s);
     }
@@ -169,7 +203,10 @@ int guessBeats(uint32_t frames, uint32_t rate, int bpm) {
     double bestAway = 1e9;
     for (int i = 0; i < kSliceBeatChoices; ++i) {
         const double away = fabs(log2f((float)(kSliceBeats[i] * 60.0 / secs / bpm)));
-        if (away < bestAway) { bestAway = away; best = i; }
+        if (away < bestAway) {
+            bestAway = away;
+            best = i;
+        }
     }
     return best;
 }
@@ -179,9 +216,12 @@ bool splitSlice(SliceMap& m, int k, const int16_t* d) {
     const uint32_t a = m.s[k].start, b = k + 1 < m.count ? m.s[k + 1].start : m.frames;
     if (b < a + 64) return false;
     uint32_t mid = a + (b - a) / 2;
-    if (d) { const uint32_t z = zeroBefore(d, mid, (b - a) / 8); if (z > a + 16 && z < b - 16) mid = z; }
+    if (d) {
+        const uint32_t z = zeroBefore(d, mid, (b - a) / 8);
+        if (z > a + 16 && z < b - 16) mid = z;
+    }
     for (int i = m.count; i > k + 1; --i) m.s[i] = m.s[i - 1];
-    m.s[k + 1] = m.s[k];     // the two halves keep the slice's settings
+    m.s[k + 1] = m.s[k];   // the two halves keep the slice's settings
     m.s[k + 1].start = mid;
     ++m.count;
     return true;
@@ -194,4 +234,4 @@ bool mergeSlice(SliceMap& m, int k) {
     return true;
 }
 
-}  // namespace app
+}   // namespace app

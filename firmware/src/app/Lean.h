@@ -18,11 +18,14 @@ inline int leanOf(const Project& pj, const LaneHead& h, int lane) {
 }
 
 inline void nudgeWords(Cell& c, int ticks) {
-    if (!ticks) { c.value.add("ON GRID"); return; }
+    if (!ticks) {
+        c.value.add("ON GRID");
+        return;
+    }
     c.value.sgn((ticks * 100 + (ticks > 0 ? 1 : -1) * cap::kTicksPerStep / 2) / cap::kTicksPerStep).ch('%');
     c.dest.add(ticks < 0 ? "EARLY" : "LATE");
 }
 
-}  // namespace app
+}   // namespace app
 
 #endif

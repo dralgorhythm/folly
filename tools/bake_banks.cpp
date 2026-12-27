@@ -1,13 +1,15 @@
-// Host tool: bakes PRISM's card wavetable banks (audio/WaveBanks.h, N-C5) from the exported CATHODE banks (content/data/wavetables/wtNNN.wt,
-// DBWT v1, content/data/wavetables/FORMAT.md) into one data pack, BANKS.NPK (NPK1, storage/Npk.h), a "BANK" section a bank, by catalogue
-// index. The card holds it as /FOLLY/PACKS/PRISM/BANKS.NPK (tools/make_sd_content.py); tools/check_all.sh makes content/data/banks/BANKS.NPK.
+// Host tool: bakes PRISM's card wavetable banks (audio/WaveBanks.h, N-C5) from the exported CATHODE banks
+// (content/data/wavetables/wtNNN.wt, DBWT v1, content/data/wavetables/FORMAT.md) into one data pack, BANKS.NPK (NPK1,
+// storage/Npk.h), a "BANK" section a bank, by catalogue index. The card holds it as /FOLLY/PACKS/PRISM/BANKS.NPK
+// (tools/make_sd_content.py); tools/check_all.sh makes content/data/banks/BANKS.NPK.
 //
 //   bake_banks <in dir> <out file> [catalogue index ...]      (no indices: every wtNNN.wt in the directory)
 //
-// Each source frame (2048 samples) is band-limited to harmonics 1..kLen/2-1 (its DC dropped) and resampled to kLen samples, then integrated
-// the way tools/gen_prism_tables.py integrates PRISM's built-in frames: I[i] = sum_{j<i} x[j] / kLen, periodic. The source's 16 or 32 frames
-// become kFrames by the same linear crossfade CATHODE plays between neighbours (an integral is linear in its frame). One scale per bank
-// (its largest integral to 32767), stored as the section's unscale. The bake is deterministic: the same files make the same bytes.
+// Each source frame (2048 samples) is band-limited to harmonics 1..kLen/2-1 (its DC dropped) and resampled to kLen
+// samples, then integrated the way tools/gen_prism_tables.py integrates PRISM's built-in frames: I[i] = sum_{j<i} x[j]
+// / kLen, periodic. The source's 16 or 32 frames become kFrames by the same linear crossfade CATHODE plays between
+// neighbours (an integral is linear in its frame). One scale per bank (its largest integral to 32767), stored as the
+// section's unscale. The bake is deterministic: the same files make the same bytes.
 #include <dirent.h>
 #include <math.h>
 #include <stdint.h>
@@ -45,11 +47,19 @@ bool readFile(const std::string& path, std::vector<uint8_t>& b) {
 // One source frame -> its integral at kLen samples (cycles x amplitude).
 std::vector<double> integralOf(const int16_t* x) {
     static std::vector<double> cs, sn;   // cos/sin of 2 pi k / kSrcLen
-    if (cs.empty()) for (int k = 0; k < kSrcLen; ++k) { cs.push_back(cos(2.0 * M_PI * k / kSrcLen)); sn.push_back(sin(2.0 * M_PI * k / kSrcLen)); }
+    if (cs.empty())
+        for (int k = 0; k < kSrcLen; ++k) {
+            cs.push_back(cos(2.0 * M_PI * k / kSrcLen));
+            sn.push_back(sin(2.0 * M_PI * k / kSrcLen));
+        }
     double re[kHarm + 1], im[kHarm + 1];
     for (int h = 1; h <= kHarm; ++h) {
         double a = 0, b = 0;
-        for (int i = 0; i < kSrcLen; ++i) { const int k = (int)(((long)h * i) % kSrcLen); a += x[i] * cs[(size_t)k]; b += x[i] * sn[(size_t)k]; }
+        for (int i = 0; i < kSrcLen; ++i) {
+            const int k = (int)(((long)h * i) % kSrcLen);
+            a += x[i] * cs[(size_t)k];
+            b += x[i] * sn[(size_t)k];
+        }
         re[h] = 2.0 * a / kSrcLen / 32767.0;
         im[h] = 2.0 * b / kSrcLen / 32767.0;
     }
@@ -59,24 +69,39 @@ std::vector<double> integralOf(const int16_t* x) {
     for (int i = 0; i < N; ++i) {
         I[(size_t)i] = acc;
         double v = 0;
-        for (int h = 1; h <= kHarm; ++h) { const double t = 2.0 * M_PI * h * i / N; v += re[h] * cos(t) + im[h] * sin(t); }
+        for (int h = 1; h <= kHarm; ++h) {
+            const double t = 2.0 * M_PI * h * i / N;
+            v += re[h] * cos(t) + im[h] * sin(t);
+        }
         acc += v / N;
     }
     return I;
 }
 
-struct Bank { int id; char name[32]; float unscale; std::vector<int16_t> q; };
+struct Bank {
+    int id;
+    char name[32];
+    float unscale;
+    std::vector<int16_t> q;
+};
 
 bool bake(const std::string& path, Bank& out) {
     std::vector<uint8_t> b;
-    if (!readFile(path, b) || b.size() < 64 || memcmp(b.data(), "DBWT", 4) != 0 || npkRd16(b.data() + 4) != 1 || npkRd16(b.data() + 6) != 1) {
+    if (!readFile(path, b) || b.size() < 64 || memcmp(b.data(), "DBWT", 4) != 0 || npkRd16(b.data() + 4) != 1 ||
+        npkRd16(b.data() + 6) != 1) {
         fprintf(stderr, "%s: not a DBWT v1 file\n", path.c_str());
         return false;
     }
     const int frames = (int)npkRd16(b.data() + 8), L = (int)npkRd16(b.data() + 10);
-    if (L != kSrcLen || frames < 2 || (size_t)frames * L * 2 + 64 != b.size()) { fprintf(stderr, "%s: size or frame length\n", path.c_str()); return false; }
+    if (L != kSrcLen || frames < 2 || (size_t)frames * L * 2 + 64 != b.size()) {
+        fprintf(stderr, "%s: size or frame length\n", path.c_str());
+        return false;
+    }
     out.id = (int)npkRd16(b.data() + 14);
-    if (out.id >= WaveBanks::kIds) { fprintf(stderr, "%s: catalogue index %d past %d\n", path.c_str(), out.id, WaveBanks::kIds); return false; }
+    if (out.id >= WaveBanks::kIds) {
+        fprintf(stderr, "%s: catalogue index %d past %d\n", path.c_str(), out.id, WaveBanks::kIds);
+        return false;
+    }
     memset(out.name, 0, sizeof out.name);
     memcpy(out.name, b.data() + 32, 31);
     std::vector<std::vector<double>> src;
@@ -93,7 +118,10 @@ bool bake(const std::string& path, Bank& out) {
         const int a = std::min((int)p, frames - 2);
         const double t = p - a;
         std::vector<double> I((size_t)N);
-        for (int i = 0; i < N; ++i) { I[(size_t)i] = src[(size_t)a][(size_t)i] * (1.0 - t) + src[(size_t)a + 1][(size_t)i] * t; big = std::max(big, fabs(I[(size_t)i])); }
+        for (int i = 0; i < N; ++i) {
+            I[(size_t)i] = src[(size_t)a][(size_t)i] * (1.0 - t) + src[(size_t)a + 1][(size_t)i] * t;
+            big = std::max(big, fabs(I[(size_t)i]));
+        }
         dst.push_back(I);
     }
     const double scale = 32767.0 / big;
@@ -106,14 +134,21 @@ bool bake(const std::string& path, Bank& out) {
     return true;
 }
 
-}  // namespace
+}   // namespace
 
 int main(int argc, char** argv) {
-    if (argc < 3) { fprintf(stderr, "usage: bake_banks <in dir> <out file> [catalogue index ...]\n"); return 2; }
+    if (argc < 3) {
+        fprintf(stderr, "usage: bake_banks <in dir> <out file> [catalogue index ...]\n");
+        return 2;
+    }
     const std::string in = argv[1];
     std::vector<std::string> files;
     if (argc > 3) {
-        for (int i = 3; i < argc; ++i) { char n[32]; snprintf(n, sizeof n, "wt%03d.wt", atoi(argv[i])); files.push_back(n); }
+        for (int i = 3; i < argc; ++i) {
+            char n[32];
+            snprintf(n, sizeof n, "wt%03d.wt", atoi(argv[i]));
+            files.push_back(n);
+        }
     } else if (DIR* d = opendir(in.c_str())) {
         while (dirent* e = readdir(d)) {
             const std::string n = e->d_name;
@@ -129,7 +164,11 @@ int main(int argc, char** argv) {
         banks.push_back(b);
     }
     std::sort(banks.begin(), banks.end(), [](const Bank& a, const Bank& b) { return a.id < b.id; });
-    for (size_t i = 1; i < banks.size(); ++i) if (banks[i].id == banks[i - 1].id) { fprintf(stderr, "catalogue index %d twice\n", banks[i].id); return 1; }
+    for (size_t i = 1; i < banks.size(); ++i)
+        if (banks[i].id == banks[i - 1].id) {
+            fprintf(stderr, "catalogue index %d twice\n", banks[i].id);
+            return 1;
+        }
     const uint32_t n = (uint32_t)banks.size(), table = storage::kNpkHeader + n * storage::kNpkEntry;
     std::vector<uint8_t> o(table + n * WaveBanks::kSectionBytes, 0);
     memcpy(o.data(), "NPK1", 4);
@@ -155,9 +194,13 @@ int main(int argc, char** argv) {
         npkWr32(s + 12, ~storage::npkCrcUpdate(0xFFFFFFFFu, q, WaveBanks::kSampleBytes));
         memcpy(s + 16, b.name, 32);
     }
-    npkWr32(o.data() + 12, ~storage::npkCrcUpdate(0xFFFFFFFFu, o.data() + storage::kNpkHeader, o.size() - storage::kNpkHeader));
+    npkWr32(o.data() + 12,
+            ~storage::npkCrcUpdate(0xFFFFFFFFu, o.data() + storage::kNpkHeader, o.size() - storage::kNpkHeader));
     FILE* f = fopen(argv[2], "wb");
-    if (!f || fwrite(o.data(), 1, o.size(), f) != o.size()) { fprintf(stderr, "can't write %s\n", argv[2]); return 1; }
+    if (!f || fwrite(o.data(), 1, o.size(), f) != o.size()) {
+        fprintf(stderr, "can't write %s\n", argv[2]);
+        return 1;
+    }
     fclose(f);
     printf("%u banks, %zu bytes\n", n, o.size());
     return 0;

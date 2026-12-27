@@ -1,5 +1,5 @@
-// Traffic's bounds (TrafficBounds.h), contract, road model, face and hit goldens. WASM (node) runs the same binary's source against the
-// same golden file.
+// Traffic's bounds (TrafficBounds.h), contract, road model, face and hit goldens. WASM (node) runs the same binary's
+// source against the same golden file.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,7 +17,15 @@
 #include "worlds/WorldHost.h"
 
 static int g_fail = 0;
-#define CHECK(c, ...) do { if (!(c)) { ++g_fail; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
+#define CHECK(c, ...) \
+    do { \
+        if (!(c)) { \
+            ++g_fail; \
+            printf("FAIL %s:%d: ", __FILE__, __LINE__); \
+            printf(__VA_ARGS__); \
+            printf("\n"); \
+        } \
+    } while (0)
 
 using namespace worlds;
 using groove::Hits;
@@ -29,7 +37,8 @@ static const traffic::State& stateOf(const Slot& s) { return *reinterpret_cast<c
 
 // Cars on distinct cells, in order round the road: the gaps add up to the free cells.
 static bool ringWhole(const traffic::State& st) {
-    if (st.n < 1 || st.n > traffic::kMaxCars || st.road < traffic::kMinRoad || st.road > traffic::kMaxRoad) return false;
+    if (st.n < 1 || st.n > traffic::kMaxCars || st.road < traffic::kMinRoad || st.road > traffic::kMaxRoad)
+        return false;
     int free = 0;
     for (int i = 0; i < st.n; ++i) {
         if (st.pos[i] >= st.road) return false;
@@ -85,19 +94,32 @@ static void testFixedLoop() {
                 std::string key((const char*)st.pos, st.n);
                 key.append((const char*)st.vel, st.n);
                 auto it = seen.find(key);
-                if (it != seen.end()) { period = step - it->second; from = it->second; break; }
+                if (it != seen.end()) {
+                    period = step - it->second;
+                    from = it->second;
+                    break;
+                }
                 seen[key] = step;
-                for (int i = 0; i < cap::kTicksPerStep; ++i) worlds::tick(s, (Tick)(step * cap::kTicksPerStep + i), h, 64);
+                for (int i = 0; i < cap::kTicksPerStep; ++i)
+                    worlds::tick(s, (Tick)(step * cap::kTicksPerStep + i), h, 64);
             }
-            CHECK(period > 0 && period <= bounds::kLoopBars * cap::kStepsPerBar, "%s seed %u: no loop within %d bars", name(p), seed, bounds::kLoopBars);
+            CHECK(period > 0 && period <= bounds::kLoopBars * cap::kStepsPerBar, "%s seed %u: no loop within %d bars",
+                  name(p), seed, bounds::kLoopBars);
             const int L = traffic::road(preset(p)[traffic::kRoad]), v = traffic::limit(preset(p)[traffic::kLimit]);
             if (p == traffic::kLane || p == traffic::kRingRoad) {
                 int g = L, b = v;
-                while (b) { const int t = g % b; g = b; b = t; }
-                CHECK(period == L / g && period <= bounds::kFreeLoopBars * cap::kStepsPerBar && from < cap::kStepsPerBar,
-                      "%s seed %u: free flow loops in %d steps from step %d, not ROAD / gcd = %d", name(p), seed, period, from, L / g);
+                while (b) {
+                    const int t = g % b;
+                    g = b;
+                    b = t;
+                }
+                CHECK(
+                    period == L / g && period <= bounds::kFreeLoopBars * cap::kStepsPerBar && from < cap::kStepsPerBar,
+                    "%s seed %u: free flow loops in %d steps from step %d, not ROAD / gcd = %d", name(p), seed, period,
+                    from, L / g);
             }
-            if (seed == kSeeds[0]) printf("  %-10s Mischief 0: the road loops every %d steps (from step %d)\n", name(p), period, from);
+            if (seed == kSeeds[0])
+                printf("  %-10s Mischief 0: the road loops every %d steps (from step %d)\n", name(p), period, from);
         }
 }
 
@@ -111,8 +133,11 @@ static void testDensity() {
             if (p == traffic::kLane) lo = bounds::kLaneMin, hi = bounds::kLaneMax;
             if (p == traffic::kRushHour) lo = bounds::kRushMin, hi = bounds::kRushMax;
             CHECK(d >= lo && d <= hi, "%s seed %u: %d hits a flag a bar, not %d..%d", name(p), seed, d, lo, hi);
-            for (int j = 0; j < flags; ++j) CHECK(groove::hitsIn(r.hits, bounds::kBars - 1, j) > 0, "%s seed %u: flag %d silent", name(p), seed, j + 1);
-            for (const groove::Hit& h : r.hits) CHECK(h.channel < flags, "%s: a hit on flag %u of %d", name(p), h.channel + 1, flags);
+            for (int j = 0; j < flags; ++j)
+                CHECK(groove::hitsIn(r.hits, bounds::kBars - 1, j) > 0, "%s seed %u: flag %d silent", name(p), seed,
+                      j + 1);
+            for (const groove::Hit& h : r.hits)
+                CHECK(h.channel < flags, "%s: a hit on flag %u of %d", name(p), h.channel + 1, flags);
             if (seed == kSeeds[0]) printf("  %-10s %d hits a flag a bar (%d flags)\n", name(p), d, flags);
         }
 }
@@ -122,13 +147,16 @@ static void testOffGrid() {
         const Run r = run(preset(traffic::kRushHour), seed, bounds::kBars);
         int off = 0;
         for (const groove::Hit& h : r.hits) off += h.tick % cap::kTicksPerStep != 0;
-        CHECK(off * 100 >= bounds::kOffGridPct * (int)r.hits.size(), "Rush Hour seed %u: %d of %zu hits off the 16th", seed, off, r.hits.size());
+        CHECK(off * 100 >= bounds::kOffGridPct * (int)r.hits.size(), "Rush Hour seed %u: %d of %zu hits off the 16th",
+              seed, off, r.hits.size());
         uint8_t k[kKnobs];
         memcpy(k, preset(traffic::kRushHour), kKnobs);
         k[traffic::kLimit] = 0;
         for (uint8_t m : {(uint8_t)0, (uint8_t)127}) {
             const Run one = run(k, seed, bounds::kBars, m);
-            for (const groove::Hit& h : one.hits) CHECK(h.tick % cap::kTicksPerStep == 0, "LIMIT 1 seed %u: a pass at tick %u, off the 16th", seed, h.tick);
+            for (const groove::Hit& h : one.hits)
+                CHECK(h.tick % cap::kTicksPerStep == 0, "LIMIT 1 seed %u: a pass at tick %u, off the 16th", seed,
+                      h.tick);
             CHECK(!one.hits.empty(), "LIMIT 1 seed %u: silent", seed);
         }
     }
@@ -137,13 +165,14 @@ static void testOffGrid() {
 static void testJams() {
     for (uint32_t seed : kSeeds) {
         const Run calm = run(preset(traffic::kRushHour), seed, bounds::kBars);
-        CHECK(calm.mischiefTicks == 0 && *std::max_element(calm.tension.begin(), calm.tension.end()) == 0, "Rush Hour seed %u Mischief 0: a car stopped",
-              seed);
+        CHECK(calm.mischiefTicks == 0 && *std::max_element(calm.tension.begin(), calm.tension.end()) == 0,
+              "Rush Hour seed %u Mischief 0: a car stopped", seed);
         const Run r = run(preset(traffic::kRushHour), seed, bounds::kBars, bounds::kJamMischief);
         constexpr int kWin = bounds::kJamWindowBars * cap::kStepsPerBar;
         for (int w = 0; w + kWin <= (int)r.tension.size(); w += kWin) {
             const int peak = *std::max_element(r.tension.begin() + w, r.tension.begin() + w + kWin);
-            CHECK(peak * 100 >= bounds::kJamTensionPct * 65535, "Rush Hour seed %u: TENSION peaks at %d in bars %d..%d", seed, peak, w / 16, w / 16 + 7);
+            CHECK(peak * 100 >= bounds::kJamTensionPct * 65535, "Rush Hour seed %u: TENSION peaks at %d in bars %d..%d",
+                  seed, peak, w / 16, w / 16 + 7);
         }
         int back = 0, fwd = 0;
         for (size_t i = 1; i < r.phase.size(); ++i) {
@@ -152,8 +181,10 @@ static void testJams() {
             if (d < 0 && d > -16384) ++back;
             else if (d > 0 && d < 16384) ++fwd;
         }
-        CHECK(back >= bounds::kBackShareDiv * fwd && back > 0, "Rush Hour seed %u: the jam's tail went back %d times, forward %d", seed, back, fwd);
-        if (seed == kSeeds[0]) printf("  Rush Hour Mischief %d: jam tail back %d, forward %d\n", bounds::kJamMischief, back, fwd);
+        CHECK(back >= bounds::kBackShareDiv * fwd && back > 0,
+              "Rush Hour seed %u: the jam's tail went back %d times, forward %d", seed, back, fwd);
+        if (seed == kSeeds[0])
+            printf("  Rush Hour Mischief %d: jam tail back %d, forward %d\n", bounds::kJamMischief, back, fwd);
     }
 }
 
@@ -165,9 +196,11 @@ static void testContract() {
                 CHECK(r.dropped == 0, "%s seed %u Mischief %u: the host dropped %u", name(p), seed, m, r.dropped);
                 CHECK(r.whole, "%s seed %u Mischief %u: the ring broke", name(p), seed, m);
                 for (int ch = 0; ch < traffic::kChannels; ++ch)
-                    CHECK(groove::minSameChannelGap(r.hits, ch) >= bounds::kMinSameChannelGap, "%s seed %u ch %d gap %d", name(p), seed, ch,
-                          groove::minSameChannelGap(r.hits, ch));
-                for (const groove::Hit& h : r.hits) CHECK(h.vel >= 1 && h.vel <= 127 && h.rank < cap::kRanks && h.value <= 127, "%s: vel %u rank %u", name(p), h.vel, h.rank);
+                    CHECK(groove::minSameChannelGap(r.hits, ch) >= bounds::kMinSameChannelGap,
+                          "%s seed %u ch %d gap %d", name(p), seed, ch, groove::minSameChannelGap(r.hits, ch));
+                for (const groove::Hit& h : r.hits)
+                    CHECK(h.vel >= 1 && h.vel <= 127 && h.rank < cap::kRanks && h.value <= 127, "%s: vel %u rank %u",
+                          name(p), h.vel, h.rank);
             }
     CHECK(traffic::kDesc.stateBytes <= cap::kWorldBytes && traffic::kDesc.channels <= cap::kWorldChannels, "caps");
 }
@@ -191,11 +224,13 @@ static void testKnobSweep() {
         for (int i = 0; i < n; ++i) all.push_back({h[i].tick, h[i].channel, h[i].vel, h[i].value, h[i].rank});
         whole = whole && ringWhole(stateOf(s));
         const traffic::State& st = stateOf(s);
-        CHECK(st.n == traffic::cars(s.knobs[traffic::kCars], st.road) || t % cap::kTicksPerStep != 0, "CARS not followed at tick %u", t);
+        CHECK(st.n == traffic::cars(s.knobs[traffic::kCars], st.road) || t % cap::kTicksPerStep != 0,
+              "CARS not followed at tick %u", t);
     }
     CHECK(whole, "a knob turn broke the ring");
     CHECK(s.dropped == 0, "the host dropped %u in the sweep", s.dropped);
-    for (int ch = 0; ch < traffic::kChannels; ++ch) CHECK(groove::minSameChannelGap(all, ch) >= bounds::kMinSameChannelGap, "sweep ch %d gap", ch);
+    for (int ch = 0; ch < traffic::kChannels; ++ch)
+        CHECK(groove::minSameChannelGap(all, ch) >= bounds::kMinSameChannelGap, "sweep ch %d gap", ch);
 }
 
 // A hit's rank is its car's, so a lower Energy hears a subset of the same passes.
@@ -221,13 +256,18 @@ static void testCycleLoops() {
             const Run r = run(preset(p), kSeeds[0], bars, 0, cyc);
             const Tick len = (Tick)cyc * kTicksPerBar;
             std::vector<std::string> per(bars / cyc);
-            for (const groove::Hit& h : r.hits) per[h.tick / len] += std::to_string(h.tick % len) + "." + std::to_string(h.channel) + "." + std::to_string(h.vel) + ";";
-            for (size_t i = 1; i < per.size(); ++i) CHECK(per[i] == per[0], "%s CYCLE %d: loop %zu differs", name(p), cyc, i);
+            for (const groove::Hit& h : r.hits)
+                per[h.tick / len] +=
+                    std::to_string(h.tick % len) + "." + std::to_string(h.channel) + "." + std::to_string(h.vel) + ";";
+            for (size_t i = 1; i < per.size(); ++i)
+                CHECK(per[i] == per[0], "%s CYCLE %d: loop %zu differs", name(p), cyc, i);
         }
     const Run m = run(preset(traffic::kRushHour), kSeeds[0], 16, 64, 2);
     CHECK(m.mischiefTicks > 0, "Mischief 64 never fired");
     std::string a, b;
-    for (const groove::Hit& h : m.hits) (h.tick / (2 * kTicksPerBar) % 2 ? b : a) += std::to_string(h.tick % (2 * kTicksPerBar)) + "." + std::to_string(h.channel) + ",";
+    for (const groove::Hit& h : m.hits)
+        (h.tick / (2 * kTicksPerBar) % 2 ? b : a) +=
+            std::to_string(h.tick % (2 * kTicksPerBar)) + "." + std::to_string(h.channel) + ",";
     CHECK(a != b, "Mischief 64 with CYCLE 2: loops identical");
 }
 
@@ -242,13 +282,17 @@ static void testDeputyAdditions() {
     for (uint32_t seed : kSeeds) {
         const Run e = run(preset(traffic::kRushHour), seed, bounds::kBars, bounds::kJamMischief);
         for (size_t w = 0; w + kWin <= e.tension.size(); w += kWin) {
-            CHECK(span(e.spread, w, w + kWin) >= kMove, "Rush Hour seed %u: SPREAD moved %d in bars %zu..", seed, span(e.spread, w, w + kWin), w / 16);
-            CHECK(span(e.tension, w, w + kWin) >= kMove, "Rush Hour seed %u: TENSION moved %d in bars %zu..", seed, span(e.tension, w, w + kWin), w / 16);
-            CHECK(span(e.phase, w, w + kWin) >= kMove, "Rush Hour seed %u: PHASE moved %d in bars %zu..", seed, span(e.phase, w, w + kWin), w / 16);
+            CHECK(span(e.spread, w, w + kWin) >= kMove, "Rush Hour seed %u: SPREAD moved %d in bars %zu..", seed,
+                  span(e.spread, w, w + kWin), w / 16);
+            CHECK(span(e.tension, w, w + kWin) >= kMove, "Rush Hour seed %u: TENSION moved %d in bars %zu..", seed,
+                  span(e.tension, w, w + kWin), w / 16);
+            CHECK(span(e.phase, w, w + kWin) >= kMove, "Rush Hour seed %u: PHASE moved %d in bars %zu..", seed,
+                  span(e.phase, w, w + kWin), w / 16);
         }
         for (int p : {(int)traffic::kLane, (int)traffic::kRingRoad}) {
             const Run f = run(preset(p), seed, bounds::kBars);
-            CHECK(*std::max_element(f.tension.begin(), f.tension.end()) == 0, "%s seed %u: a car stopped in free flow", name(p), seed);
+            CHECK(*std::max_element(f.tension.begin(), f.tension.end()) == 0, "%s seed %u: a car stopped in free flow",
+                  name(p), seed);
         }
         uint8_t k[kKnobs];
         memcpy(k, preset(traffic::kRushHour), kKnobs);
@@ -260,15 +304,17 @@ static void testDeputyAdditions() {
             for (const groove::Hit& h : v.hits) sum += h.vel;
             mean[i] = v.hits.empty() ? 0 : (int)(sum / (long)v.hits.size());
         }
-        CHECK(mean[1] >= mean[0] + bounds::kLimitVelGap, "seed %u: mean velocity at LIMIT 5 %d vs LIMIT 1 %d", seed, mean[1], mean[0]);
-        if (seed == kSeeds[0]) printf("  readings over 8 bars (Rush Hour, Mischief %d): TENSION %d, PHASE %d, SPREAD %d of 65535; velocity LIMIT 1 %d, LIMIT 5 %d\n",
-                                      bounds::kJamMischief, span(e.tension, 0, kWin), span(e.phase, 0, kWin), span(e.spread, 0, kWin), mean[0], mean[1]);
+        CHECK(mean[1] >= mean[0] + bounds::kLimitVelGap, "seed %u: mean velocity at LIMIT 5 %d vs LIMIT 1 %d", seed,
+              mean[1], mean[0]);
+        if (seed == kSeeds[0])
+            printf(
+                "  readings over 8 bars (Rush Hour, Mischief %d): TENSION %d, PHASE %d, SPREAD %d of 65535; velocity LIMIT 1 %d, LIMIT 5 %d\n",
+                bounds::kJamMischief, span(e.tension, 0, kWin), span(e.phase, 0, kWin), span(e.spread, 0, kWin),
+                mean[0], mean[1]);
     }
 }
 
-static void testRegistry() {
-    CHECK(find(core::unit::Traffic) == &traffic::kDesc, "registry row");
-}
+static void testRegistry() { CHECK(find(core::unit::Traffic) == &traffic::kDesc, "registry row"); }
 
 static void testFace() {
     alignas(8) static uint8_t arena[65536];
@@ -326,8 +372,16 @@ static void testFace() {
 
 static uint64_t hashOf(const Hits& hs) {   // FNV-1a over every hit of a run
     uint64_t x = 1469598103934665603ull;
-    auto mix = [&](uint32_t v) { for (int i = 0; i < 4; ++i) { x ^= (v >> (8 * i)) & 255; x *= 1099511628211ull; } };
-    for (const groove::Hit& h : hs) { mix(h.tick); mix((uint32_t)h.channel << 24 | h.vel << 16 | h.value << 8 | h.rank); }
+    auto mix = [&](uint32_t v) {
+        for (int i = 0; i < 4; ++i) {
+            x ^= (v >> (8 * i)) & 255;
+            x *= 1099511628211ull;
+        }
+    };
+    for (const groove::Hit& h : hs) {
+        mix(h.tick);
+        mix((uint32_t)h.channel << 24 | h.vel << 16 | h.value << 8 | h.rank);
+    }
     return x;
 }
 
@@ -338,13 +392,17 @@ static void testGoldens(const char* path) {
             for (uint32_t seed : kSeeds) {
                 const Run r = run(preset(p), seed, bounds::kGoldenBars, mischief);
                 char line[128];
-                snprintf(line, sizeof line, "%s|%u|%u|%zu|%016llx\n", name(p), mischief, seed, r.hits.size(), (unsigned long long)hashOf(r.hits));
+                snprintf(line, sizeof line, "%s|%u|%u|%zu|%016llx\n", name(p), mischief, seed, r.hits.size(),
+                         (unsigned long long)hashOf(r.hits));
                 now += line;
             }
     if (getenv("DBOY_UPDATE_GOLDEN")) {
         FILE* f = fopen(path, "wb");
         CHECK(f, "cannot write %s", path);
-        if (f) { fputs(now.c_str(), f); fclose(f); }
+        if (f) {
+            fputs(now.c_str(), f);
+            fclose(f);
+        }
         printf("  wrote %s\n", path);
         return;
     }

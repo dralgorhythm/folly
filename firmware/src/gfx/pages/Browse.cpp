@@ -20,29 +20,37 @@ static void sleeveTag(Canvas& cv, int right, int y, const char* s, uint32_t c) {
     cv.text(F::kDisplay600_16, right - tw / 2, y + 2, s, kDark, Align::Center, kLs06);
 }
 
-// ---- the field: dark sounds left, bright ones right, short ones at the foot. The one on show is amber while it is only on trial; small squares lead back over the last few heard.
+// ---- the field: dark sounds left, bright ones right, short ones at the foot. The one on show is amber while it is
+// only on trial; small squares lead back over the last few heard.
 constexpr int kFieldX = 408, kFieldY = 90, kFieldW = 500, kFieldH = 304, kFieldIn = 16;
 constexpr int kNoPlaceY = 428;   // sounds with no place stand in a row under it
 
 static void drawField(Canvas& cv, const Ui& ui, const UiFrameState& f) {
-    struct At { int16_t x, y, id; uint32_t c; };
+    struct At {
+        int16_t x, y, id;
+        uint32_t c;
+    };
     const BrowseMode& b = ui.browse();
     const NearField& nf = b.field();
     const Project& pj = ui.project();
     const int n = b.count(), sel = b.idx(), here = ui.part(), apart = n - nf.count();
     int own[kSounds];
-    for (int k = 0; k < kSounds; ++k) own[k] = !samplerOf(pj, k) && ui.browseLoaded(k) >= 0 && ui.browseOn(k, ui.browseLoaded(k)) ? ui.browseLoaded(k) : -1;
+    for (int k = 0; k < kSounds; ++k)
+        own[k] = !samplerOf(pj, k) && ui.browseLoaded(k) >= 0 && ui.browseOn(k, ui.browseLoaded(k)) ? ui.browseLoaded(k)
+                                                                                                    : -1;
 
     static constexpr uint32_t kGround[] = {0x101228, 0x181a36, 0x202244};   // each a step the panel has
     constexpr int kShades = sizeof kGround / sizeof *kGround;
-    for (int k = 0; k < kShades; ++k) cv.fill(kFieldX + kFieldW * k / kShades, kFieldY, kFieldW - kFieldW * k / kShades, kFieldH, kGround[k]);
+    for (int k = 0; k < kShades; ++k)
+        cv.fill(kFieldX + kFieldW * k / kShades, kFieldY, kFieldW - kFieldW * k / kShades, kFieldH, kGround[k]);
     cv.text(F::kMono400_16, kFieldX - 14, kFieldY, "LONG", kDim, Align::Right);
     cv.text(F::kMono400_16, kFieldX - 14, kFieldY + kFieldH - 22, "SHORT", kDim, Align::Right);
     cv.text(F::kMono400_16, kFieldX, kFieldY + kFieldH + 3, "DARK", kDim);
     cv.text(F::kMono400_16, kFieldX + kFieldW, kFieldY + kFieldH + 3, "BRIGHT", kDim, Align::Right);
 
     // its rows come in the field's own order
-    constexpr int kMost = 512;   // more dots than the field has columns say nothing more, and the frame has no room for them
+    // more dots than the field has columns say nothing more, and the frame has no room for them
+    constexpr int kMost = 512;
     const int skip = n / kMost + 1;
     At on{}, trail[BrowseMode::kHeard], lanes[kSounds];
     for (At& t : trail) t.id = -1;
@@ -67,8 +75,10 @@ static void drawField(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         }
         if (row % skip == 0) cv.fill(a.x - w / 2, a.y - 2, w, 5, a.c, lit);
         if (row == sel) on = a;
-        for (int k = 0; k < BrowseMode::kHeard; ++k) if (b.heard(k) == id) trail[k] = a;
-        for (int k = 0; k < kSounds; ++k) if (own[k] == id) lanes[k] = a;
+        for (int k = 0; k < BrowseMode::kHeard; ++k)
+            if (b.heard(k) == id) trail[k] = a;
+        for (int k = 0; k < kSounds; ++k)
+            if (own[k] == id) lanes[k] = a;
     });
 
     if (on.id >= 0) {   // back over the ones heard
@@ -76,8 +86,10 @@ static void drawField(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         int lit = 230;
         for (const At& t : trail) {
             if (t.id < 0 || t.id == from->id) continue;
-            const int dx = t.x - from->x, dy = t.y - from->y, far = abs(dx) > abs(dy) ? abs(dx) : abs(dy), dots = far / 14 + 1;
-            for (int k = 1; k < dots; ++k) cv.fill(from->x + dx * k / dots - 1, from->y + dy * k / dots - 1, 3, 3, kInk, lit);
+            const int dx = t.x - from->x, dy = t.y - from->y, far = abs(dx) > abs(dy) ? abs(dx) : abs(dy),
+                      dots = far / 14 + 1;
+            for (int k = 1; k < dots; ++k)
+                cv.fill(from->x + dx * k / dots - 1, from->y + dy * k / dots - 1, 3, 3, kInk, lit);
             cv.stroke(t.x - 8, t.y - 8, 16, 16, 2, kInk, false, lit, 3);
             from = &t;
             lit = lit * 2 / 3;
@@ -87,7 +99,8 @@ static void drawField(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     for (int k = 0; k < kSounds; ++k) {
         taken[k] = 0;
         if (lanes[k].id < 0) continue;
-        for (int j = 0; j < k; ++j) if (lanes[j].id == lanes[k].id) taken[k] += 20;
+        for (int j = 0; j < k; ++j)
+            if (lanes[j].id == lanes[k].id) taken[k] += 20;
         Text num;
         num.num(k + 1);
         cv.fill(lanes[k].x - 10 + taken[k], lanes[k].y - 10, 20, 20, kPartHex[k], 255, 4);
@@ -99,7 +112,8 @@ static void drawField(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     const uint32_t rung = f.hitAgeMs < ui.heardAgeMs() ? f.hitAgeMs : ui.heardAgeMs();
     const float s = trying || mine ? scenes::struckFor((float)rung) : 0;
     if (s > 0) {
-        const int wide = 14 + (int)(16 * (1 - s) + 0.5f), most = on.x - kFieldX + 8, r = wide < most ? wide : most;   // it stays off LONG and SHORT
+        // it stays off LONG and SHORT
+        const int wide = 14 + (int)(16 * (1 - s) + 0.5f), most = on.x - kFieldX + 8, r = wide < most ? wide : most;
         cv.stroke(on.x - r, on.y - r, 2 * r, 2 * r, 3, edge, false, (int)(255 * s), 6);
     }
     if (!mine) cv.fill(on.x - 8, on.y - 8, 16, 16, on.c, 255, 3);
@@ -119,7 +133,10 @@ static void drawSounds(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     s.seed = (uint16_t)(id * 31);
     s.sub.add(roleDesc((uint8_t)s.role).name).add("  ").add(engineName(presetEngine(id)));
     for (int k = 0; k < kSounds; ++k)
-        if (!samplerOf(ui.project(), k) && ui.browseOn(k, id)) { s.tag.add(s.tag.empty() ? "ON L" : " L").num(k + 1); s.on = true; }
+        if (!samplerOf(ui.project(), k) && ui.browseOn(k, id)) {
+            s.tag.add(s.tag.empty() ? "ON L" : " L").num(k + 1);
+            s.on = true;
+        }
     const bool trying = ui.trying() == here && !ui.browseOn(here, id);
     drawDisc(cv, kDiscX, kY + kW / 2, kDiscR, s.col, s.on || trying ? f.tp.through(cap::kStepsPerBar) : 0.0f);
     drawSleeve(cv, kX, kY, kW, s, 255);
@@ -129,7 +146,10 @@ static void drawSounds(Canvas& cv, const Ui& ui, const UiFrameState& f) {
 }
 
 void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    if (ui.browse().sounds() && ui.browseCount() > 0) { drawSounds(cv, ui, f); return; }
+    if (ui.browse().sounds() && ui.browseCount() > 0) {
+        drawSounds(cv, ui, f);
+        return;
+    }
     const int n = ui.browseCount(), sel = ui.browseIdx();
     const bool sm = ui.isSamplerPart(ui.part());
     const Project& pj = ui.project();
@@ -158,16 +178,21 @@ void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             s.col = kPartHex[(at.group * 3) % kSounds];
             return true;
         } else if (sm) {
-            if (it < 0 || it >= lib.count) return false;   // the interrupt can land a song or a kit in mid picture: the lane is a synth's now, and the row a preset's
+            // the interrupt can land a song or a kit in mid picture: the lane is a synth's now, and the row a preset's
+            if (it < 0 || it >= lib.count) return false;
             s.kind = 1;
             s.role = lib.items[it].cat;
             s.name = lib.items[it].name;
             s.data = lib.items[it].data;
             s.len = lib.items[it].length;
             s.sub.add(lib.cats[lib.items[it].cat]);
-            if (lib.items[it].length) s.sub.add("  ").fixed(lib.seconds(it), 2).add(" s");   // known once the sample has been loaded
+            // known once the sample has been loaded
+            if (lib.items[it].length) s.sub.add("  ").fixed(lib.seconds(it), 2).add(" s");
             for (int k = 0; k < kLanes; ++k)
-                if (samplerOf(pj, k) && sampleOf(pj, k) == it) { s.tag.add(s.tag.empty() ? "ON L" : " L").num(k + 1); s.on = true; }
+                if (samplerOf(pj, k) && sampleOf(pj, k) == it) {
+                    s.tag.add(s.tag.empty() ? "ON L" : " L").num(k + 1);
+                    s.on = true;
+                }
             s.col = kPartHex[(s.role * 3 + 1) % kSounds];
             return true;
         } else return false;
@@ -203,7 +228,10 @@ void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         cv.text(F::kMono400_16, kWidth / 2, 210, todo.c_str(), kDim, Align::Center, kLs04);
     }
     constexpr int kTabsX = 80, kTabsW = kWidth - 2 * kTabsX, kTabsY = 380, kTabH = 14;
-    const int per = n > 0 ? kTabsW / n : 1, shown = n < kTabsW / 2 ? n : kTabsW / 2, tabW = per > 16 ? 14 : per > 3 ? per - 2 : 1;
+    const int per = n > 0 ? kTabsW / n : 1, shown = n < kTabsW / 2 ? n : kTabsW / 2,
+              tabW = per > 16 ? 14
+        : per > 3             ? per - 2
+                              : 1;
     for (int i = 0; i < shown; ++i) {
         const int idx = (int)((long)i * n / shown);
         Sleeve t;
@@ -217,4 +245,4 @@ void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     }
 }
 
-}  // namespace gfx::page
+}   // namespace gfx::page

@@ -1,7 +1,7 @@
-// The board's audio interrupt can land a song anywhere in the main loop: code that asks twice which engine a lane has can index one song's table with
-// the other's number. A timer's signal lands one at a random moment of each draw and turn, but not while the audio is held.
-// mid_picture_test <seed> [walks]; PLACE=<page>: that page only. When the signal falls is the machine's: a walk that fails may pass next time, and is a
-// fault still.
+// The board's audio interrupt can land a song anywhere in the main loop: code that asks twice which engine a lane has
+// can index one song's table with the other's number. A timer's signal lands one at a random moment of each draw and
+// turn, but not while the audio is held. mid_picture_test <seed> [walks]; PLACE=<page>: that page only. When the signal
+// falls is the machine's: a walk that fails may pass next time, and is a fault still.
 #define main long_play_main
 #include "test_long_play.cpp"
 #undef main
@@ -38,7 +38,9 @@ double nowNs() {
 void deal(std::mt19937& rng) {
     makeFactoryProject((int)(rng() % kFactoryProjects), *other);
     std::rotate(other->sounds, other->sounds + rng() % kLanes, other->sounds + kLanes);
-    if (rng() % 2 == 0) for (Sound& s : other->sounds) makeSound(s, engines::at((int)(rng() % (unsigned)engines::count()))->id, engines::paramsOf);
+    if (rng() % 2 == 0)
+        for (Sound& s : other->sounds)
+            makeSound(s, engines::at((int)(rng() % (unsigned)engines::count()))->id, engines::paramsOf);
     if (rng() % 2 == 0) laneEffects(*other, rng());
     for (Sound& s : other->sounds) {
         int n = 0;
@@ -69,52 +71,62 @@ void walk(uint32_t seed, bool turning) {
     p.run(300);
     if (seed % 2) p.tap(Key::Stop);
     const char* const only = getenv("PLACE");
-    for (int pl = 0; pl < (int)Place::Count; ++pl) for (int face = 0; face < kFaces; ++face) for (int up = 0; up < 2; ++up) {
-        const auto& view = viewOf((Place)pl);
-        if (only && strcmp(view.name, only)) continue;
-        p.tap(Key::Lane);
-        if (p.ui->mode() != Mode::Play) p.tap(Key::Lane);
-        p.lane((int)(rng() % kLanes), 15);
-        if ((Place)pl != Place::Home) p.tap(view.key);
-        for (int i = 0; i < face; ++i) p.tap(Key::Right);
-        if (up) p.tap(Key::Spare);
-        if (rng() % 3 == 0) for (int i = 0; i < 3; ++i) { const int knob = (int)(rng() % 8); p.turn(knob, (int)(rng() % 9) - 4); }
-        if (rng() % 8 == 0) p.press(Key::Spare);
-        snprintf(at, sizeof at, "%s face %d%s", view.name, face + 1, up ? ", a level up" : "");
-        for (int k = 0; k < kDraws; ++k) {
-            if (k % kDrawsASong == 0) {
-                if (p.sv.rendering || p.tp->song.waits() || p.sv.held) break;
-                deal(rng);
+    for (int pl = 0; pl < (int)Place::Count; ++pl)
+        for (int face = 0; face < kFaces; ++face)
+            for (int up = 0; up < 2; ++up) {
+                const auto& view = viewOf((Place)pl);
+                if (only && strcmp(view.name, only)) continue;
+                p.tap(Key::Lane);
+                if (p.ui->mode() != Mode::Play) p.tap(Key::Lane);
+                p.lane((int)(rng() % kLanes), 15);
+                if ((Place)pl != Place::Home) p.tap(view.key);
+                for (int i = 0; i < face; ++i) p.tap(Key::Right);
+                if (up) p.tap(Key::Spare);
+                if (rng() % 3 == 0)
+                    for (int i = 0; i < 3; ++i) {
+                        const int knob = (int)(rng() % 8);
+                        p.turn(knob, (int)(rng() % 9) - 4);
+                    }
+                if (rng() % 8 == 0) p.press(Key::Spare);
+                snprintf(at, sizeof at, "%s face %d%s", view.name, face + 1, up ? ", a level up" : "");
+                for (int k = 0; k < kDraws; ++k) {
+                    if (k % kDrawsASong == 0) {
+                        if (p.sv.rendering || p.tp->song.waits() || p.sv.held) break;
+                        deal(rng);
+                    }
+                    landed = 0;
+                    const double from = nowNs();
+                    arm(1000 + (long)(took * (double)(rng() % 1100) / 1000));
+                    if (turning) {
+                        p.ui->tick();
+                        const int knob = (int)(rng() % 8);
+                        p.turn(knob, (int)(rng() % 5) - 2);
+                        if (rng() % 4 == 0) p.ui->undoing();
+                    }
+                    p.draw();
+                    arm(0);
+                    took = 0.9 * took + 0.1 * (nowNs() - from);
+                    ++draws;
+                    hit += landed;
+                    p.sv.now += 20;
+                    if ((landed & 1) && k % 3) songswap::first(*p.pj, *other, ground);   // home again, mostly
+                }
+                if (p.ui->shift()) p.lift(Key::Shift);
+                p.lift(Key::Spare);
+                const HeapOpen own;
+                sanitize(*p.pj);
             }
-            landed = 0;
-            const double from = nowNs();
-            arm(1000 + (long)(took * (double)(rng() % 1100) / 1000));
-            if (turning) {
-                p.ui->tick();
-                const int knob = (int)(rng() % 8);
-                p.turn(knob, (int)(rng() % 5) - 2);
-                if (rng() % 4 == 0) p.ui->undoing();
-            }
-            p.draw();
-            arm(0);
-            took = 0.9 * took + 0.1 * (nowNs() - from);
-            ++draws;
-            hit += landed;
-            p.sv.now += 20;
-            if ((landed & 1) && k % 3) songswap::first(*p.pj, *other, ground);   // home again, mostly
-        }
-        if (p.ui->shift()) p.lift(Key::Shift);
-        p.lift(Key::Spare);
-        const HeapOpen own;
-        sanitize(*p.pj);
-    }
     printf("walk %u%s: %ld draws, a song landed in %ld\n", seed, turning ? ", turning" : "", draws, hit);
-    if (hit * 4 < draws) { printf("  too few: the walk tests nothing\n"); fflush(stdout); _exit(1); }
+    if (hit * 4 < draws) {
+        printf("  too few: the walk tests nothing\n");
+        fflush(stdout);
+        _exit(1);
+    }
     fflush(stdout);
     _exit(0);
 }
 
-}  // namespace
+}   // namespace
 
 extern "C" void __asan_on_error() { fprintf(stderr, "a song landed on %s\n", at); }
 
@@ -123,14 +135,21 @@ int main(int argc, char** argv) {
     const uint32_t seed = argc > 1 ? (uint32_t)atol(argv[1]) : 1;
     const int walks = argc > 2 ? atoi(argv[2]) : 1;
     int bad = 0;
-    for (uint32_t s = seed; s < seed + (uint32_t)walks; ++s) for (const bool turning : {false, true}) {
-        fflush(stdout);
-        const pid_t child = fork();
-        if (!child) { alarm(300); walk(s, turning); }
-        int status = 0;
-        waitpid(child, &status, 0);
-        if (status) { ++bad; printf("  walk %u%s failed: mid_picture_test %u\n", s, turning ? ", turning," : "", s); }
-    }
+    for (uint32_t s = seed; s < seed + (uint32_t)walks; ++s)
+        for (const bool turning : {false, true}) {
+            fflush(stdout);
+            const pid_t child = fork();
+            if (!child) {
+                alarm(300);
+                walk(s, turning);
+            }
+            int status = 0;
+            waitpid(child, &status, 0);
+            if (status) {
+                ++bad;
+                printf("  walk %u%s failed: mid_picture_test %u\n", s, turning ? ", turning," : "", s);
+            }
+        }
     printf("%d walks, %d failed\n", walks * 2, bad);
     return bad ? 1 : 0;
 }

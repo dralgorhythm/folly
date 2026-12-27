@@ -8,11 +8,15 @@
 #define DBOY_RECOVERY_DRILL 0   // test builds only: a board session can cause each of those faults on a timer
 #endif
 
-// Getting the board back from a bus or transfer fault without a power cycle. Main loop only. The two decisions are plain code, for the host too; Recovery.cpp is the hardware.
+// Getting the board back from a bus or transfer fault without a power cycle. Main loop only. The two decisions are
+// plain code, for the host too; Recovery.cpp is the hardware.
 namespace board {
 
-// Frees a two-wire bus from a chip that was interrupted mid-byte and holds SDA low waiting for a clock. `Pins`: scl(bool high), sda(bool high) (open drain: high = released), sclHigh(), sdaHigh() (what the line reads), wait() (half a bit).
-// The STOP goes out only in a bit where SDA reads high with SCL low, so the chip is not driving it. Any chip reaches one within nine clocks: one that sends sees no acknowledge, one that receives drives only its acknowledge. False: something else holds SCL or SDA low.
+// Frees a two-wire bus from a chip that was interrupted mid-byte and holds SDA low waiting for a clock. `Pins`:
+// scl(bool high), sda(bool high) (open drain: high = released), sclHigh(), sdaHigh() (what the line reads), wait()
+// (half a bit). The STOP goes out only in a bit where SDA reads high with SCL low, so the chip is not driving it. Any
+// chip reaches one within nine clocks: one that sends sees no acknowledge, one that receives drives only its
+// acknowledge. False: something else holds SCL or SDA low.
 constexpr int kFreeClocks = 10;   // nine, and one to spare
 template <class Pins>
 bool freeBus(Pins& p) {
@@ -24,10 +28,16 @@ bool freeBus(Pins& p) {
         p.scl(false);
         p.wait();
         const bool stop = p.sdaHigh();
-        if (stop) { p.sda(false); p.wait(); }
+        if (stop) {
+            p.sda(false);
+            p.wait();
+        }
         p.scl(true);
         p.wait();
-        if (!p.sclHigh()) { p.sda(true); return false; }
+        if (!p.sclHigh()) {
+            p.sda(true);
+            return false;
+        }
         if (stop) {
             p.sda(true);
             p.wait();
@@ -37,16 +47,22 @@ bool freeBus(Pins& p) {
     return false;
 }
 
-// When the audio transfer needs a restart. outputRuns: its transfer error raises no callback, and the blocks keep coming without it.
+// When the audio transfer needs a restart. outputRuns: its transfer error raises no callback, and the blocks keep
+// coming without it.
 class AudioWatch {
    public:
-    static constexpr uint32_t kDeadMs = 20;         // one is due every 0.73 ms
-    static constexpr uint32_t kRetryMs = 100;       // between restarts of a dead transfer
-    static constexpr uint32_t kSlipMs = 1000;       // a slip is audible once, a restart too: the wait doubles with each, up to kSlipMaxMs,
+    static constexpr uint32_t kDeadMs = 20;   // one is due every 0.73 ms
+    static constexpr uint32_t kRetryMs = 100;   // between restarts of a dead transfer
+    // a slip is audible once, a restart too: the wait doubles with each, up to kSlipMaxMs,
+    static constexpr uint32_t kSlipMs = 1000;
     static constexpr uint32_t kSlipMaxMs = 64000;   // so a source of steady errors can't chop the sound up
 
     bool restartDue(uint32_t ms, uint32_t blocks, uint32_t slips, bool outputRuns) {
-        if (!primed_ || blocks != blocks_) { primed_ = true; blocks_ = blocks; movedAt_ = ms; }
+        if (!primed_ || blocks != blocks_) {
+            primed_ = true;
+            blocks_ = blocks;
+            movedAt_ = ms;
+        }
         const bool dead = !outputRuns || ms - movedAt_ >= kDeadMs;
         if (!dead && slips == slips_) return false;
         if (restarted_ && ms - restartedAt_ < (dead ? kRetryMs : slipWait_)) return false;
@@ -69,22 +85,24 @@ constexpr uint32_t kReviveMs = 100;   // between tries at a stuck bus, or at a c
 
 struct RecoveryStats {
     uint32_t freed[kI2cBuses] = {}, stuck[kI2cBuses] = {};   // tries that freed the bus, tries that did not
-    uint32_t pads = 0, leds = 0, codec = 0;                  // chips set up again
-    uint32_t audio = 0, audioFailed = 0;                     // transfer restarts
+    uint32_t pads = 0, leds = 0, codec = 0;   // chips set up again
+    uint32_t audio = 0, audioFailed = 0;   // transfer restarts
 };
 extern RecoveryStats recoveryStats;
 
-// Call before every transfer: true when the bus is idle. A stuck one is freed here, at most every kReviveMs; until that works this returns false in about 10 us, where the HAL would wait 25 ms.
+// Call before every transfer: true when the bus is idle. A stuck one is freed here, at most every kReviveMs; until that
+// works this returns false in about 10 us, where the HAL would wait 25 ms.
 bool i2cReady(I2cBus bus);
 
 bool audioOutputRuns();
 bool restartAudio();   // stop, silence, start; the codec keeps its registers
 
-void recoveryDrillArm();           // DBOY_RECOVERY_DRILL: the faults begin 20 s from now, until the next restart
-void recoveryDrill(uint32_t ms);   // call every pass: one every ten seconds, in turn: keys bus, LED bus, audio out, audio in
+void recoveryDrillArm();   // DBOY_RECOVERY_DRILL: the faults begin 20 s from now, until the next restart
+// call every pass: one every ten seconds, in turn: keys bus, LED bus, audio out, audio in
+void recoveryDrill(uint32_t ms);
 
 int recoveryReport(char* t, size_t cap);   // returns the length written
 
-}  // namespace board
+}   // namespace board
 
 #endif

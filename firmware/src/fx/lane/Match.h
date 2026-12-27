@@ -4,12 +4,15 @@
 namespace fx {
 namespace lane {
 
-// Keeps an effect about as loud as what came in, over a third of a second, so a hit keeps its shape. Call hear() for one sample in four, with
-// what it took and what it made before `gain`, and step() once a block.
+// Keeps an effect about as loud as what came in, over a third of a second, so a hit keeps its shape. Call hear() for
+// one sample in four, with what it took and what it made before `gain`, and step() once a block.
 struct Match {
     float in, out, gain, took, made;
     void start() { gain = 1.0f; }
-    void hear(float x, float y) { took += x * x; made += y * y; }
+    void hear(float x, float y) {
+        took += x * x;
+        made += y * y;
+    }
     void step(int n, float least = 0.0f) {   // `least`: under this part of `in` (a tail) the gain stands
         const float k = (float)n * 6.5e-5f, now = took * 4.0f / (float)n;
         in += k * (now - in);
@@ -21,5 +24,5 @@ struct Match {
     }
 };
 
-}  // namespace lane
-}  // namespace fx
+}   // namespace lane
+}   // namespace fx

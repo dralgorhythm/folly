@@ -25,12 +25,18 @@ namespace grain = engines::grain;
 static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& m) {
     ++checks;
-    if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
+    if (!c) {
+        ++fails;
+        printf("FAIL %s\n", m.c_str());
+    }
 }
 
 struct MemSink : ByteSink {
     std::vector<uint8_t> bytes;
-    bool write(const void* d, size_t n) override { bytes.insert(bytes.end(), (const uint8_t*)d, (const uint8_t*)d + n); return true; }
+    bool write(const void* d, size_t n) override {
+        bytes.insert(bytes.end(), (const uint8_t*)d, (const uint8_t*)d + n);
+        return true;
+    }
 };
 struct MemSource : ByteSource {
     const std::vector<uint8_t>& bytes;
@@ -59,7 +65,10 @@ struct MemPresets : PresetStorage {
     bool indexSize(size_t&) override { return false; }
     bool readIndex(size_t, uint8_t*, size_t) override { return false; }
     bool fileExists(const char* name) override { return files.count(name) != 0; }
-    bool writeFile(const char* name, const uint8_t* b, size_t n) override { files[name].assign(b, b + n); return true; }
+    bool writeFile(const char* name, const uint8_t* b, size_t n) override {
+        files[name].assign(b, b + n);
+        return true;
+    }
     bool writeIndex(size_t, const uint8_t*, size_t) override { return true; }
 };
 
@@ -94,30 +103,38 @@ static void testRule() {
         const engines::EngineDesc& d = *engines::at(i);
         const bool needs = d.flags & engines::kNeedsSamples;
         agree = agree && needs == core::playsSample(d.id);
-        for (int k = 0; k < d.nParams; ++k) shown = shown && (d.params[k].show == core::Display::Sample) == (needs && k == 0);
+        for (int k = 0; k < d.nParams; ++k)
+            shown = shown && (d.params[k].show == core::Display::Sample) == (needs && k == 0);
     }
     ok(agree, "core::playsSample names exactly the rows with kNeedsSamples");
     ok(shown, "and their value 0, only that, is the sample");
 }
 
 static void testFiles() {
-    const CardLib a({kBell, kGong}), more({"ATTIC HAT/Cabasa.wav", kBell, "ATTIC RIDE/Triangle.wav", kGong}), fewer({kGong});
+    const CardLib a({kBell, kGong}), more({"ATTIC HAT/Cabasa.wav", kBell, "ATTIC RIDE/Triangle.wav", kGong}),
+        fewer({kGong});
     std::unique_ptr<Project> pj(new Project), out(new Project), scratch(new Project);
     makeDefaultProject(*pj);
     v10::setEngine(*pj, 2, core::unit::Grain, engines::paramsOf);
     pj->sounds[2].params[grain::SAMPLE] = (int16_t)a.at(kBell);
-    ok(setLock(pj->grounds[0], 2 * cap::kMaxSteps + 5, grain::SAMPLE, (int16_t)a.at(kGong)), "a step can lock its own sample");
+    ok(setLock(pj->grounds[0], 2 * cap::kMaxSteps + 5, grain::SAMPLE, (int16_t)a.at(kGong)),
+       "a step can lock its own sample");
     SampleSet used;
     samplesUsed(*pj, used, kMaxSamples);
     ok(used[a.at(kBell)] && used[a.at(kGong)], "the sound's sample and the locked one are kept in memory");
     MemSink sink;
     ok(writeProject(*pj, sink, a.lib.get()), "saved");
     int missing = -1;
-    const auto read = [&](const CardLib& c) { MemSource src(sink.bytes); return readProject(src, *scratch, *out, c.lib.get(), &missing); };
+    const auto read = [&](const CardLib& c) {
+        MemSource src(sink.bytes);
+        return readProject(src, *scratch, *out, c.lib.get(), &missing);
+    };
     const auto locked = [&] { return lockValue(out->grounds[0], 2 * cap::kMaxSteps + 5, grain::SAMPLE, -1); };
-    ok(read(more) && missing == 0 && out->sounds[2].params[0] == more.at(kBell) && locked() == more.at(kGong) && more.at(kBell) != a.at(kBell),
+    ok(read(more) && missing == 0 && out->sounds[2].params[0] == more.at(kBell) && locked() == more.at(kGong) &&
+           more.at(kBell) != a.at(kBell),
        "on a card that numbers them otherwise, both follow their files");
-    ok(read(fewer) && missing == 1 && out->sounds[2].params[0] == 0 && locked() == fewer.at(kGong), "a sample the card lacks: sample 0, and it is counted");
+    ok(read(fewer) && missing == 1 && out->sounds[2].params[0] == 0 && locked() == fewer.at(kGong),
+       "a sample the card lacks: sample 0, and it is counted");
 
     std::unique_ptr<Kit> kit(new Kit), back(new Kit);
     memset(static_cast<void*>(kit.get()), 0, sizeof(Kit));
@@ -125,7 +142,8 @@ static void testFiles() {
     MemSink ks;
     MemSource src(ks.bytes);
     ok(writeKit(*kit, ks, a.lib.get()) && readKit(src, *scratch, *back, more.lib.get(), &missing) && missing == 0 &&
-           back->sounds[2].params[0] == more.at(kBell), "a kit's too");
+           back->sounds[2].params[0] == more.at(kBell),
+       "a kit's too");
 }
 
 static PresetRecord grainPreset(int id, const char* name, const char* sample) {
@@ -148,20 +166,25 @@ static void testPresets() {
     uint8_t b[kPresetSize];
     encodePresetFile(r, b);
     PresetRecord got;
-    ok(parsePresetFile(b, sizeof b, got) == PresetParse::Ok && !strcmp(got.sample, kBell) && !memcmp(got.v, r.v, sizeof r.v), "the file keeps the sample's name beside the values");
+    ok(parsePresetFile(b, sizeof b, got) == PresetParse::Ok && !strcmp(got.sample, kBell) &&
+           !memcmp(got.v, r.v, sizeof r.v),
+       "the file keeps the sample's name beside the values");
     std::string longest(kPresetSampleMax, 'x');
     PresetRecord l = grainPreset(1001, "Long", longest.c_str());
     encodePresetFile(l, b);
     ok(parsePresetFile(b, sizeof b, got) == PresetParse::Ok && got.sample == longest, "the longest name fits");
     {   // an accent in the card's code page, and a path too long, kept by its end
         const char* const accent = "Caf\x82/Cr\x8Ame.wav";
-        const std::string pack = "My downloaded pack of field recordings/Night at the lake/", one = pack + "Take 1.wav", two = pack + "Take 2.wav";
+        const std::string pack = "My downloaded pack of field recordings/Night at the lake/", one = pack + "Take 1.wav",
+                          two = pack + "Take 2.wav";
         const CardLib own({accent, one.c_str(), two.c_str()});
         for (const char* key : {accent, one.c_str(), two.c_str()}) {
             PresetRecord k = grainPreset(1002, "Mine", "");
             own.lib->keyWithin(own.at(key), k.sample, sizeof k.sample);
             encodePresetFile(k, b);
-            ok(parsePresetFile(b, sizeof b, got) == PresetParse::Ok && own.at(key) >= 0 && own.lib->find(got.sample) == own.at(key), std::string("a kept sound finds ") + key);
+            ok(parsePresetFile(b, sizeof b, got) == PresetParse::Ok && own.at(key) >= 0 &&
+                   own.lib->find(got.sample) == own.at(key),
+               std::string("a kept sound finds ") + key);
         }
         encodePresetFile(l, b);
     }
@@ -191,7 +214,8 @@ static void testPresets() {
     const int builtIn = grain::kPresets[0].v[0];
     ok(plays(none.lib.get()) == builtIn, "a card without the sample plays the built-in one the file names");
     ok(plays(a.lib.get()) == a.at(kBell), "with it, the card's");
-    ok(plays(more.lib.get()) == more.at(kBell) && more.at(kBell) != a.at(kBell), "and it is found again when the numbers move");
+    ok(plays(more.lib.get()) == more.at(kBell) && more.at(kBell) != a.at(kBell),
+       "and it is found again when the numbers move");
     ok(plays(none.lib.get()) == builtIn, "and not kept when it goes");
     setSampleLib(a.lib.get());
     Text t;
@@ -238,12 +262,15 @@ static void testMove(bool all) {
     }
     inst->render(l, r, 32);
     run(200);
-    ok(peak > 0.01f && inst->activeVoices(0) == 3, "three notes of grains sound (" + std::to_string(peak) + ", " + std::to_string(inst->activeVoices(0)) + ")");
-    if (all) inst->stopAllSound(); else inst->stopSamplers();
+    ok(peak > 0.01f && inst->activeVoices(0) == 3,
+       "three notes of grains sound (" + std::to_string(peak) + ", " + std::to_string(inst->activeVoices(0)) + ")");
+    if (all) inst->stopAllSound();
+    else inst->stopSamplers();
     run(1);
     ok(inst->stopsTaken() && inst->activeVoices(0) == 0, "the stop ends every one at once");
     run(12);   // the 8 ms the board waits
-    for (int16_t& x : card.cache) x = (int16_t)(&x - card.cache.data()) & 1 ? 32767 : -32767;   // what a grain must no longer read
+    // what a grain must no longer read
+    for (int16_t& x : card.cache) x = (int16_t)(&x - card.cache.data()) & 1 ? 32767 : -32767;
     run(200);
     ok(peak < 0.5f, "and none reads what the memory holds next (" + std::to_string(peak) + ")");
 }

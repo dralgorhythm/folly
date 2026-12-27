@@ -6,16 +6,21 @@ using scenes::nearest;
 
 namespace {
 constexpr int kStep = scenes::kPx, kFloorY = 402;
-}  // namespace
+}   // namespace
 
 void Surface::tone(const FilterShape& s, float oct) const {
     tone([&](float hz) { return s.db(hz, oct); });
 }
 
 float Surface::raw(float x, float off, float own) const {
-    constexpr float kHitPace = 0.95f, kHitWide = 84.0f, kHitTall = 40.0f;   // px a ms, px, px: a hit is through in about a second
-    const float slow = 2.0f * scenes::kPi * (float)(m.runMs % 2400u) / 2400.0f, quick = 2.0f * scenes::kPi * (float)(m.runMs % 1400u) / 1400.0f;
-    const float db = (float)gColumns.b[clampi((int)x / kStep, 0, cols())] / 256.0f, passes = db >= 0.0f ? 1.0f : db < -30.0f ? 0.0f : 1.0f + db / 30.0f;
+    // px a ms, px, px: a hit is through in about a second
+    constexpr float kHitPace = 0.95f, kHitWide = 84.0f, kHitTall = 40.0f;
+    const float slow = 2.0f * scenes::kPi * (float)(m.runMs % 2400u) / 2400.0f,
+                quick = 2.0f * scenes::kPi * (float)(m.runMs % 1400u) / 1400.0f;
+    const float db = (float)gColumns.b[clampi((int)x / kStep, 0, cols())] / 256.0f,
+                passes = db >= 0.0f ? 1.0f
+        : db < -30.0f               ? 0.0f
+                                    : 1.0f + db / 30.0f;
     float still = 0.0f;   // how near it is to standing still, 0..1
     if (stop > 0.0f) {
         still = x < stop ? x / stop : 1.0f;
@@ -23,7 +28,10 @@ float Surface::raw(float x, float off, float own) const {
     }
     if (slice > 0.0f) x -= slice * floorf(x / slice);
     const float u = x / (float)kWidth;
-    float up = off + swell * (0.62f * sinf(18.0f * u - slow + own) + 0.38f * sinf(41.0f * u - quick - 1.7f * own) + 0.5f * w.drive * sinf(83.0f * u - 2.0f * slow + own));
+    float up = off +
+        swell *
+            (0.62f * sinf(18.0f * u - slow + own) + 0.38f * sinf(41.0f * u - quick - 1.7f * own) +
+             0.5f * w.drive * sinf(83.0f * u - 2.0f * slow + own));
     for (const uint32_t ago : m.past) {
         float d = x + kHitWide * 1.6f - (float)ago * kHitPace;
         if (ago > 4000) break;
@@ -48,14 +56,16 @@ float Surface::worn(float h) const {
     }
     if (w.bits <= 0.0f) return h;
     const float mu = 60.0f * w.compand, all = logf(1.0f + mu), size = fabsf(h);
-    if (mu > 0.0f) h *= kLoudest * logf(1.0f + mu * size / kLoudest) / (all * (size > 0.01f ? size : 0.01f));   // COMPAND: more floors for what is quiet
+    // COMPAND: more floors for what is quiet
+    if (mu > 0.0f) h *= kLoudest * logf(1.0f + mu * size / kLoudest) / (all * (size > 0.01f ? size : 0.01f));
     h = scenes::stair(h * (1.0f + 0.8f * w.bits), 5.0f + 33.0f * w.bits, w.bits < 0.2f ? 5.0f * w.bits : 1.0f);
     if (mu > 0.0f) h = (h < 0.0f ? -kLoudest : kLoudest) * (expf(fabsf(h) * all / kLoudest) - 1.0f) / mu;
     return h;
 }
 
 void Surface::shape(float off, float own) const {
-    const float blocks = w.rate > 0.0f ? 3.0f + 69.0f * w.rate : 0.0f, sway = 0.6f * swell * w.wow * scenes::swaying(m.runMs, 3400, 1.0f), mid = 0.5f * (float)(kWidth - left);
+    const float blocks = w.rate > 0.0f ? 3.0f + 69.0f * w.rate : 0.0f,
+                sway = 0.6f * swell * w.wow * scenes::swaying(m.runMs, 3400, 1.0f), mid = 0.5f * (float)(kWidth - left);
     int16_t* const ys = gColumns.a + left;
     int16_t last = 0;
     float block = -1e6f, held = 0.0f;
@@ -64,12 +74,14 @@ void Surface::shape(float off, float own) const {
         if (b != block) {
             block = b;
             float at = blocks > 0.0f ? mid + b * blocks : x;
-            at += 8.0f * sway + 70.0f * w.seam * (float)(((int)x / 240 & 1) * 2 - 1);   // LOOP ERR: what meets at a seam does not fit
+            // LOOP ERR: what meets at a seam does not fit
+            at += 8.0f * sway + 70.0f * w.seam * (float)(((int)x / 240 & 1) * 2 - 1);
             held = worn(raw(at, off, own));
         }
         const float h = w.mix < 1.0f ? held * w.mix + (1.0f - w.mix) * raw(x, off, own) : held;
         const int y = clampi(kFlat * kFine - nearest((float)kFine * (h + lift)), kHigh * kFine, kLow * kFine);
-        if (i) for (int k = 0; k < kStep; ++k) ys[(i - 1) * kStep + k] = (int16_t)(last + (y - last) * k / kStep);
+        if (i)
+            for (int k = 0; k < kStep; ++k) ys[(i - 1) * kStep + k] = (int16_t)(last + (y - last) * k / kStep);
         last = (int16_t)y;
     }
 }
@@ -77,16 +89,21 @@ void Surface::shape(float off, float own) const {
 void Surface::line(Canvas& cv, int thick, uint32_t ink, uint32_t fill, int alpha) const {
     int16_t* const ys = gColumns.a + left;
     if (alpha) {   // in the lane's colour alone, for the ground under it may be any place's
-        constexpr int kFalls[] = {4, 8, 12}, kRung = 3 * kStep;   // the feet hang from the tone at rest, a rung at a time, so that a hit sends few tiles again
+        // the feet hang from the tone at rest, a rung at a time, so that a hit sends few tiles again
+        constexpr int kFalls[] = {4, 8, 12}, kRung = 3 * kStep;
         static constexpr int8_t kRays[] = {0, 1, 3, 2, 4, 2, 1, 0, 2, 3, 4, 3, 1, 2, 0, 2};
         int16_t *from = ys + kWidth / kStep, *foot = from + kWidth / kStep;   // a surface has a third of the columns
         uint8_t* const pick = gColumns.pick;
         const int n = cols(), floor_ = kMainTop + kMainH;
-        for (int i = 0; i < n; ++i) { ys[i] = ys[i * kStep]; pick[i] = 0; }
+        for (int i = 0; i < n; ++i) {
+            ys[i] = ys[i * kStep];
+            pick[i] = 0;
+        }
         for (int i = 0; i < n; ++i) from[i] = (int16_t)(rowOf(ys[i]));
         for (int k = 0; k < 3; ++k) {
             for (int i = 0; i < n; ++i) {
-                const int rest = clampi(kFlat - nearest(kPerDb * (float)gColumns.b[i] / 256.0f + lift), kHigh, kLow), y = (rest / kRung + kFalls[k]) * kRung + kRays[(i / 5 + i / 80 * 5 + 5 * k) & 15] * kStep;
+                const int rest = clampi(kFlat - nearest(kPerDb * (float)gColumns.b[i] / 256.0f + lift), kHigh, kLow),
+                          y = (rest / kRung + kFalls[k]) * kRung + kRays[(i / 5 + i / 80 * 5 + 5 * k) & 15] * kStep;
                 foot[i] = (int16_t)(y > floor_ ? floor_ : y < from[i] ? from[i] : y);
             }
             cv.columns(left, from, foot, pick, n, fill, fill, kStep, alpha * (3 - k) / 3 + 12 * (2 - k));
@@ -111,7 +128,8 @@ void Surface::strand(Canvas& cv, const FilterShape& s, float oct, float stray, u
 }
 
 void Surface::frayed(Canvas& cv, const FilterShape& s, float drift, uint32_t ink) const {
-    if (drift > 0.0f) for (int way = -1; way <= 1; way += 2) strand(cv, s, 0.25f * drift * (float)way, drift * (float)way, ink);
+    if (drift > 0.0f)
+        for (int way = -1; way <= 1; way += 2) strand(cv, s, 0.25f * drift * (float)way, drift * (float)way, ink);
 }
 
 void Surface::flames(Canvas& cv, float drive, uint32_t c, int every) const {
@@ -120,7 +138,8 @@ void Surface::flames(Canvas& cv, float drive, uint32_t c, int every) const {
     const int16_t* const ys = gColumns.a;
     for (int i = left + 2 * kStep, k = 0; i < kWidth; i += every, ++k) {
         const float lick = 0.62f + 0.38f * sinf((float)(m.runMs % 6283u) * 0.007f + (float)((k * 5) % 7));
-        const int tall = nearest(78.0f * drive * lick * flare * (0.6f + 0.4f * (float)((k * 3) % 5) / 4.0f)), y = rowOf(ys[i]), top = clampi(y - tall, kHigh, kLow);
+        const int tall = nearest(78.0f * drive * lick * flare * (0.6f + 0.4f * (float)((k * 3) % 5) / 4.0f)),
+                  y = rowOf(ys[i]), top = clampi(y - tall, kHigh, kLow);
         if (y <= top || y >= kLow) continue;
         const int half = (y - top) / 2 / kStep * kStep, foot = y - half, tip = top / kStep * kStep;
         cv.fill(i - kStep, foot, 3 * kStep, half, c, 170);
@@ -145,13 +164,11 @@ void shines(Canvas& cv, float x, float wide, float tall, uint32_t c) {
     pool(cv, x, 0.34f * wide, 0.30f * tall, c, 200);
 }
 
-void openEdge(Canvas& cv, uint32_t c) {
-    cv.edge(4, c);
-}
+void openEdge(Canvas& cv, uint32_t c) { cv.edge(4, c); }
 
 void says(Canvas& cv, const char* what, int mid, int y) {
     cv.fill(mid - 160, y, 320, 27, 0x0c0e18, 200, 6);
     cv.text(F::kDisplay600_16, mid, y + 5, what, kCapInk, Align::Center);
 }
 
-}  // namespace gfx::page
+}   // namespace gfx::page

@@ -7,7 +7,8 @@
 
 namespace app {
 
-// FINDS (app/Finds.h) on the panel, and the clocks its picture goes by (gfx/pages/Finds.cpp). Whatever leads here calls entered().
+// FINDS (app/Finds.h) on the panel, and the clocks its picture goes by (gfx/pages/Finds.cpp). Whatever leads here calls
+// entered().
 class FindsMode final : public ModeController {
    public:
     enum Tag : int16_t { Where = B::Mode, Which };
@@ -18,35 +19,40 @@ class FindsMode final : public ModeController {
     bool describe(const Bind& b, int i, Cell& c) const override;
     bool apply(const Bind& b, int d) override;
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
-    bool key(Key k) override;                    // three bars: the marked one's place opens, or it moves
+    bool key(Key k) override;   // three bars: the marked one's place opens, or it moves
 
     void entered(uint32_t now);
-    int picked() const { return row_; }          // of kFindRows
-    bool onShore() const { return at_ == At::Shore; }      // all the finds as lights, FIND going through every one
+    int picked() const { return row_; }   // of kFindRows
+    bool onShore() const { return at_ == At::Shore; }   // all the finds as lights, FIND going through every one
     void pick(int row) { row_ = (uint8_t)row; }
     bool inPlace() const { return at_ == At::Place; }
-    bool onPorch() const { return at_ == At::Porch; }   // the shore from across the water: PLACE's last stop, once porch() says it is there
-    void porch(bool there) { porch_ = there; if (!there && onPorch()) at_ = At::Shore; }
+    // the shore from across the water: PLACE's last stop, once porch() says it is there
+    bool onPorch() const { return at_ == At::Porch; }
+    void porch(bool there) {
+        porch_ = there;
+        if (!there && onPorch()) at_ = At::Shore;
+    }
     void toPorch() { at_ = At::Porch; }
     void open(FindPlace place, uint32_t now);
     void play(int row, uint32_t now);
-    void turnedUp(int row, uint32_t now, bool seen);   // just told: it is picked, and comes up on the page (not `seen`: the next time it is opened)
+    // just told: it is picked, and comes up on the page (not `seen`: the next time it is opened)
+    void turnedUp(int row, uint32_t now, bool seen);
 
-    // A thing's own time in seconds; it never runs back. Two or three move at a time, each for kMoves in every kRound; and at once when it turned up or three
-    // bars was pressed.
+    // A thing's own time in seconds; it never runs back. Two or three move at a time, each for kMoves in every kRound;
+    // and at once when it turned up or three bars was pressed.
     float clockOf(int row, uint32_t now) const;
-    float shown(int row, uint32_t now) const;    // 0..1: coming up, since it was told
-    float fresh(int row, uint32_t now) const;    // 1..0: its light on the shore
+    float shown(int row, uint32_t now) const;   // 0..1: coming up, since it was told
+    float fresh(int row, uint32_t now) const;   // 1..0: its light on the shore
 
    private:
     static constexpr float kRound = 20.0f, kMoves = 5.0f;   // seconds
     static constexpr uint32_t kComesMs = 600, kNewMs = 1500;
-    float turns(int row, uint32_t now) const;    // seconds
+    float turns(int row, uint32_t now) const;   // seconds
     Panel& p_;
     uint32_t openedAt_ = 0;
     uint32_t playedAt_[kFinds] = {}, toldAt_[kFinds] = {};
-    float played_[kFinds] = {};                  // added by its earlier plays
-    uint32_t live_ = 0, fresh_ = 0;              // a bit a row: playedAt_ is set; told, and its place not opened yet
+    float played_[kFinds] = {};   // added by its earlier plays
+    uint32_t live_ = 0, fresh_ = 0;   // a bit a row: playedAt_ is set; told, and its place not opened yet
     uint8_t row_ = 0;
     enum class At : uint8_t { Shore, Place, Porch } at_ = At::Shore;
     bool porch_ = false;
@@ -55,6 +61,6 @@ class FindsMode final : public ModeController {
     static constexpr int kPorch = 1 + (int)FindPlace::Count;
 };
 
-}  // namespace app
+}   // namespace app
 
 #endif

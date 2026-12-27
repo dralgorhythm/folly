@@ -1,5 +1,6 @@
 #pragma once
-// One function for loading a preset (BrowseMode) and trying it (audio::Instrument::previewPreset), so both sound the same.
+// One function for loading a preset (BrowseMode) and trying it (audio::Instrument::previewPreset), so both sound the
+// same.
 #include "app/Model.h"
 #include "app/OldAmp.h"
 #include "app/Params.h"
@@ -15,9 +16,12 @@ DBOY_COLD inline bool presetSound(const Project& pj, int sound, int id, Sound& s
     Sound s = pj.sounds[sound];
     FxSettings f = pj.fx;
     int16_t sends[kSends];
-    if (!applyPresetFx(f, sound, id, sends, sendsInUse(pj, sound)) || !applyPresetSound(to, s.params, s.colour, id, &s.trim)) return false;
+    if (!applyPresetFx(f, sound, id, sends, sendsInUse(pj, sound)) ||
+        !applyPresetSound(to, s.params, s.colour, id, &s.trim))
+        return false;
     ampToSlot(s.slots, f.amp[sound], laneEffects(pj) < cap::kLaneFxRunning);
-    for (int k = 0; k < cap::kLaneFx; ++k) if (s.slots.rec[k].effect != pj.sounds[sound].slots.rec[k].effect) clearSlotMovers(s.movers, k);
+    for (int k = 0; k < cap::kLaneFx; ++k)
+        if (s.slots.rec[k].effect != pj.sounds[sound].slots.rec[k].effect) clearSlotMovers(s.movers, k);
     applyPresetMovers(s.movers, id);   // after: a mover of the amp that went has left its place
     s.engine = to;
     s.colour[engines::colour::DELAY] = sendToColour(sends[0]);   // after its COLOUR: the sends live there
@@ -30,4 +34,4 @@ DBOY_COLD inline bool presetSound(const Project& pj, int sound, int id, Sound& s
     return true;
 }
 
-}  // namespace app
+}   // namespace app

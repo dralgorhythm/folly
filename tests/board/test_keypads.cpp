@@ -1,5 +1,6 @@
-// board/Input.cpp on a model of its MCP23017s: a tap is one press and one release, whatever the main-loop pass and the bounce. The first change on a
-// port since it was last read is held in INTF and INTCAP, and the line stays low until INTCAP or GPIO is read.
+// board/Input.cpp on a model of its MCP23017s: a tap is one press and one release, whatever the main-loop pass and the
+// bounce. The first change on a port since it was last read is held in INTF and INTCAP, and the line stays low until
+// INTCAP or GPIO is read.
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -17,7 +18,11 @@
 
 namespace {
 double now = 0;   // ms
-struct Change { double at; int pad, bit; bool down; };
+struct Change {
+    double at;
+    int pad, bit;
+    bool down;
+};
 std::vector<Change> changes;
 size_t next = 0;
 
@@ -45,29 +50,38 @@ struct Expander {
 } pads[3];
 
 void until(double t) {
-    for (; next < changes.size() && changes[next].at <= t; ++next) { now = changes[next].at; pads[changes[next].pad].set(changes[next].pad, changes[next].bit, changes[next].down); }
+    for (; next < changes.size() && changes[next].at <= t; ++next) {
+        now = changes[next].at;
+        pads[changes[next].pad].set(changes[next].pad, changes[next].bit, changes[next].down);
+    }
     now = t;
 }
 int fails = 0;
-}  // namespace
+}   // namespace
 
 // the bus never sticks here: ctest `recovery` holds freeing one
 namespace board {
 RecoveryStats recoveryStats;
 bool i2cReady(I2cBus) { return true; }
-}  // namespace board
+}   // namespace board
 
 uint32_t HAL_GetTick() { return (uint32_t)now; }
 uint32_t perf::cycles() { return (uint32_t)(uint64_t)(now * 520000.0); }
-HAL_StatusTypeDef HAL_I2C_Mem_Read(I2C_HandleTypeDef*, uint16_t addr, uint16_t reg, int, uint8_t* to, uint16_t n, uint32_t) {
+HAL_StatusTypeDef HAL_I2C_Mem_Read(I2C_HandleTypeDef*, uint16_t addr, uint16_t reg, int, uint8_t* to, uint16_t n,
+                                   uint32_t) {
     const int pad = addr == 0x25 << 1 ? 0 : addr == 0x20 << 1 ? 1 : 2;
     until(now + 0.1);   // the address and the register
-    for (int i = 0; i < n; ++i) { to[i] = pads[pad].read(reg + i); until(now + 0.0225); }   // a byte at 400 kHz
+    for (int i = 0; i < n; ++i) {
+        to[i] = pads[pad].read(reg + i);
+        until(now + 0.0225);
+    }   // a byte at 400 kHz
     return HAL_OK;
 }
 
 namespace {
-struct Lost { int unheard = 0, doubled = 0; };
+struct Lost {
+    int unheard = 0, doubled = 0;
+};
 // all in ms, a tap every two seconds; `bounce`: how long the contacts chatter at each end
 Lost play(double pass, double held, double bounce, int taps, uint32_t seed) {
     std::mt19937 rng(seed);
@@ -76,7 +90,9 @@ Lost play(double pass, double held, double bounce, int taps, uint32_t seed) {
     changes.clear();
     next = 0;
     const double from = now + 1000;
-    struct Tap { int pad, bit; };
+    struct Tap {
+        int pad, bit;
+    };
     std::vector<Tap> want;
     for (int i = 0; i < taps; ++i) {
         const int pad = (int)(rng() % 3), bit = (int)(rng() % (pad ? 16 : 10));
@@ -84,7 +100,11 @@ Lost play(double pass, double held, double bounce, int taps, uint32_t seed) {
         want.push_back({pad, bit});
         const auto edge = [&](double t, bool down) {
             changes.push_back({t, pad, bit, down});
-            for (double b = dice(2); b < bounce; b += dice(2) + 0.05) { changes.push_back({t + b, pad, bit, !down}); b += dice(1) + 0.02; changes.push_back({t + b, pad, bit, down}); }
+            for (double b = dice(2); b < bounce; b += dice(2) + 0.05) {
+                changes.push_back({t + b, pad, bit, !down});
+                b += dice(1) + 0.02;
+                changes.push_back({t + b, pad, bit, down});
+            }
         };
         edge(at, true);
         edge(at + held, false);
@@ -96,27 +116,34 @@ Lost play(double pass, double held, double bounce, int taps, uint32_t seed) {
     size_t seen = 0;
     double end = from;
     for (int i = 0; i < taps; ++i) {
-        for (end += 2000; now < end;) { board::input.poll(ui); until(now + pass); }
+        for (end += 2000; now < end;) {
+            board::input.poll(ui);
+            until(now + pass);
+        }
         const size_t n = ui.heard.size() - seen;
-        const bool pair = n >= 2 && ui.heard[seen].down && !ui.heard[seen + 1].down && ui.heard[seen].key == ui.heard[seen + 1].key && ui.heard[seen].lane == ui.heard[seen + 1].lane
-                          && ui.heard[seen].lane == !want[(size_t)i].pad;
+        const bool pair = n >= 2 && ui.heard[seen].down && !ui.heard[seen + 1].down &&
+            ui.heard[seen].key == ui.heard[seen + 1].key && ui.heard[seen].lane == ui.heard[seen + 1].lane &&
+            ui.heard[seen].lane == !want[(size_t)i].pad;
         lost.unheard += !pair;
         lost.doubled += n > 2;
         seen = ui.heard.size();
     }
     return lost;
 }
-}  // namespace
+}   // namespace
 
 int main() {
     for (const double pass : {1.0, 8.0, 23.0, 69.0, 176.0, 449.0})
         for (const double held : {30.0, 50.0, 80.0, 120.0})
             for (const double bounce : {0.0, 6.0}) {
-                if (pass < 6 && bounce > 0) continue;   // a loop faster than the contacts settle reads each of their edges
+                // a loop faster than the contacts settle reads each of their edges
+                if (pass < 6 && bounce > 0) continue;
                 const Lost l = play(pass, held, bounce, 200, (uint32_t)(pass * 1000 + held + bounce));
                 if (!l.unheard && !l.doubled) continue;
                 ++fails;
-                printf("FAIL: taps of %.0f ms (bounce %.0f) in passes of %.0f ms: of 200, %d are not a press and a release, %d are more than one tap\n", held, bounce, pass, l.unheard, l.doubled);
+                printf(
+                    "FAIL: taps of %.0f ms (bounce %.0f) in passes of %.0f ms: of 200, %d are not a press and a release, %d are more than one tap\n",
+                    held, bounce, pass, l.unheard, l.doubled);
             }
     printf("%s\n", fails ? "FAILED" : "every tap is one press and one release");
     return fails ? 1 : 0;

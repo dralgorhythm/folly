@@ -4,7 +4,9 @@
 #include "core/Capacity.h"
 #include "gfx/Canvas.h"
 
-// What stands still snaps to the art grid; what moves snaps only its shape and sits on whole screen pixels (3 px steps at 30 frames a second stutter). Integer only, and as few Canvas commands as it can be: a face's commands share the frame's arena.
+// What stands still snaps to the art grid; what moves snaps only its shape and sits on whole screen pixels (3 px steps
+// at 30 frames a second stutter). Integer only, and as few Canvas commands as it can be: a face's commands share the
+// frame's arena.
 namespace gfx {
 namespace art {
 
@@ -40,7 +42,8 @@ inline void dots(Canvas& c, int xa, int ya, int xb, int yb, int gap, uint32_t co
     for (int i = 0; i <= n; ++i) c.fill(snap(xa + dx * i / n), snap(ya + dy * i / n), size, size, col, alpha);
 }
 
-// The smear behind a thing that moves fast, over the `len` px it has just come, from its tail at (x, y middle); `dir` is the way it goes, +1 right. Without it such a thing is seen in two places.
+// The smear behind a thing that moves fast, over the `len` px it has just come, from its tail at (x, y middle); `dir`
+// is the way it goes, +1 right. Without it such a thing is seen in two places.
 constexpr int kSmearTicks = cap::kTicksPerStep / 3;   // how far back it reaches: about one picture at 130 BPM
 inline void smear(Canvas& c, int x, int y, int dir, int len, int h, uint32_t col) {
     constexpr int kFades = 3;
@@ -51,7 +54,7 @@ inline void smear(Canvas& c, int x, int y, int dir, int len, int h, uint32_t col
     }
 }
 
-}  // namespace art
-}  // namespace gfx
+}   // namespace art
+}   // namespace gfx
 
 #endif

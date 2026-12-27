@@ -22,14 +22,16 @@ struct Smooth {
         return cur;
     }
     bool settled() const { return fabsf(tgt - cur) < 1e-5f; }
-    // next() would leave cur as it is, for good, so a loop may read cur once. Asks next() itself, to round the same way.
+    // next() would leave cur as it is, for good, so a loop may read cur once. Asks next() itself, to round the same
+    // way.
     bool held() const {
         Smooth t = *this;
         return t.next() == cur;
     }
 };
 
-// Smooth stepped once a control block: advance(n) moves the exact one-pole n samples, and the block reads the straight line at(i)
+// Smooth stepped once a control block: advance(n) moves the exact one-pole n samples, and the block reads the straight
+// line at(i)
 struct Ramp {
     float cur = 0.0f, tgt = 0.0f;
     float from = 0.0f, step = 0.0f;   // the last advance()'s line
@@ -72,11 +74,12 @@ struct Ramp {
     int lastN_ = 0;
 };
 
-// int16 rings: +-4.0 full scale, 12 dB over the mix's for a feedback loop's swell. Rounded, because truncation pulls every pass of a loop toward
-// zero. rintf is inline on the M7; lrintf is a library call.
+// int16 rings: +-4.0 full scale, 12 dB over the mix's for a feedback loop's swell. Rounded, because truncation pulls
+// every pass of a loop toward zero. rintf is inline on the M7; lrintf is a library call.
 constexpr float kStore16 = 8192.0f;
 inline int16_t store16(float x) { return (int16_t)(int)rintf(fminf(fmaxf(x * kStore16, -32767.0f), 32767.0f)); }
-// Cut toward zero, for a lane's own line: rounded, a loop at FEEDBACK 60% and up holds its last steps for good and the effect never sleeps.
+// Cut toward zero, for a lane's own line: rounded, a loop at FEEDBACK 60% and up holds its last steps for good and the
+// effect never sleeps.
 inline int16_t cut16(float x) { return (int16_t)(int)fminf(fmaxf(x * kStore16, -32767.0f), 32767.0f); }
 inline float load16(int16_t v) { return (float)v * (1.0f / kStore16); }
 
@@ -86,12 +89,15 @@ inline float lpCoef(float hz, float sr) {
 }
 
 #ifndef FX_HALF_RATE
-#define FX_HALF_RATE 0   // 1: the reverb and delay cores run at half the sample rate (set by the build; web/CMakeLists.txt)
+#define FX_HALF_RATE \
+    0   // 1: the reverb and delay cores run at half the sample rate (set by the build; web/CMakeLists.txt)
 #endif
 
-// A 31-tap Kaiser halfband down and back up. At 44.1 kHz it is flat to 8 kHz, -6 dB at 11.025, -83 dB at 16. Latency 15 samples each way.
+// A 31-tap Kaiser halfband down and back up. At 44.1 kHz it is flat to 8 kHz, -6 dB at 11.025, -83 dB at 16. Latency 15
+// samples each way.
 constexpr int kHalfBandTaps = 8;   // odd taps each side; every even one but the centre is zero
-constexpr float kHalfBandOdd[kHalfBandTaps] = {0.31304553f, -0.09122481f, 0.04153670f, -0.01922764f, 0.00802032f, -0.00273444f, 0.00064225f, -0.00004963f};
+constexpr float kHalfBandOdd[kHalfBandTaps] = {0.31304553f, -0.09122481f, 0.04153670f, -0.01922764f,
+                                               0.00802032f, -0.00273444f, 0.00064225f, -0.00004963f};
 
 // Written twice, at w and w + 32, so the filter reads one straight run. Heap (SDRAM on the board): AXI SRAM is full.
 // Fused explicitly: unrolled, the compiler may fuse another pair and round differently.
@@ -108,8 +114,16 @@ struct Decim2 {
     std::vector<float> ring;
     int w = 0;
     bool phase = false;
-    void prepare() { ring.assign(2 * kHalfRing, 0.0f); w = 0; phase = false; }   // allocates: boot only
-    void reset() { for (float& v : ring) v = 0.0f; w = 0; phase = false; }
+    void prepare() {
+        ring.assign(2 * kHalfRing, 0.0f);
+        w = 0;
+        phase = false;
+    }   // allocates: boot only
+    void reset() {
+        for (float& v : ring) v = 0.0f;
+        w = 0;
+        phase = false;
+    }
     // true on every second call
     bool push(float in, float& out) {
         float* const x = ring.data();
@@ -130,8 +144,14 @@ struct Decim2 {
 struct Interp2 {
     std::vector<float> ring;
     int w = 0;
-    void prepare() { ring.assign(2 * kHalfRing, 0.0f); w = 0; }   // allocates: boot only
-    void reset() { for (float& v : ring) v = 0.0f; w = 0; }
+    void prepare() {
+        ring.assign(2 * kHalfRing, 0.0f);
+        w = 0;
+    }   // allocates: boot only
+    void reset() {
+        for (float& v : ring) v = 0.0f;
+        w = 0;
+    }
     // `fresh`: `in` is a new half-rate sample (every second call)
     float push(bool fresh, float in) {
         float* const u = ring.data();
@@ -148,7 +168,6 @@ struct Interp2 {
     }
 };
 
-
-}  // namespace fx
+}   // namespace fx
 
 #endif

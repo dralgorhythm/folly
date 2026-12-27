@@ -1,5 +1,6 @@
-// The demo set's harmony, on the sequencer alone: STAB plays its bar's chord, BASS starts each bar on the root, and STAB's top voice steps (Am to G
-// shares no tone, so a minor third is the closest there). STRAY is 0 on both lanes: nothing is exempt.
+// The demo set's harmony, on the sequencer alone: STAB plays its bar's chord, BASS starts each bar on the root, and
+// STAB's top voice steps (Am to G shares no tone, so a minor third is the closest there). STRAY is 0 on both lanes:
+// nothing is exempt.
 #include <stdio.h>
 
 #include <vector>
@@ -11,21 +12,37 @@
 namespace {
 
 int fails = 0;
-#define CHECK(c, ...) do { if (!(c)) { ++fails; printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); printf(__VA_ARGS__); printf("\n"); } } while (0)
+#define CHECK(c, ...) \
+    do { \
+        if (!(c)) { \
+            ++fails; \
+            printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); \
+            printf(__VA_ARGS__); \
+            printf("\n"); \
+        } \
+    } while (0)
 
 constexpr uint32_t kRate = 44100;
 constexpr int kBass = 6, kStab = 7, kBars = 4, kGrounds = 4;   // the set's lanes 7 and 8; four 4-bar Grounds
 
-struct Note { uint32_t tick; int lane, pitch; };
+struct Note {
+    uint32_t tick;
+    int lane, pitch;
+};
 struct Sink : app::NoteSink {
     std::vector<Note> notes;
     int32_t n = 0;
-    int32_t noteOn(const app::NoteStart& s, int) override { notes.push_back({s.tick, s.lane, s.pitch}); return n++; }
+    int32_t noteOn(const app::NoteStart& s, int) override {
+        notes.push_back({s.tick, s.lane, s.pitch});
+        return n++;
+    }
     void noteOff(int, int32_t, int) override {}
 };
 
 // Pitch classes (A = 9).
-struct Chord { int root, pcs[3]; };
+struct Chord {
+    int root, pcs[3];
+};
 constexpr Chord kAm{9, {9, 0, 4}}, kD{2, {2, 6, 9}}, kF{5, {5, 9, 0}}, kG{7, {7, 11, 2}}, kC{0, {0, 4, 7}};
 const Chord kSet[kGrounds][kBars] = {{kAm, kD, kAm, kG}, {kAm, kG, kF, kG}, {kF, kG, kAm, kG}, {kAm, kF, kC, kG}};
 const char* const kNames[kGrounds] = {"loose", "build", "break", "tight"};
@@ -45,7 +62,8 @@ void checkGround(int which) {
     seq.setSampleRate(kRate);
     tp.playing = 1;
     tp.playGen = tp.playGen + 1;
-    const uint64_t frames = (uint64_t)(kBars + 1) * 16 * kRate * 60 / 90 / 4;   // over four bars at any of the set's tempos
+    // over four bars at any of the set's tempos
+    const uint64_t frames = (uint64_t)(kBars + 1) * 16 * kRate * 60 / 90 / 4;
     for (uint64_t f = 0; f < frames; f += 32) seq.process(32, (uint32_t)(f * 1000 / kRate));
 
     int firstBass[kBars], top[kBars], stabs = 0;
@@ -57,23 +75,27 @@ void checkGround(int which) {
         if (n.lane == kBass && firstBass[bar] < 0) firstBass[bar] = n.pitch;
         if (n.lane == kStab) {
             ++stabs;
-            CHECK(inChord(c, n.pitch), "%s bar %d: STAB pitch %d is not in the chord on %d", kNames[which], bar + 1, n.pitch, c.root);
+            CHECK(inChord(c, n.pitch), "%s bar %d: STAB pitch %d is not in the chord on %d", kNames[which], bar + 1,
+                  n.pitch, c.root);
             if (n.pitch > top[bar]) top[bar] = n.pitch;
         }
     }
     for (int b = 0; b < kBars; ++b) {
-        CHECK(firstBass[b] >= 0 && ((firstBass[b] % 12) + 12) % 12 == kSet[which][b].root, "%s bar %d: BASS's first hit %d, the root is %d",
-              kNames[which], b + 1, firstBass[b], kSet[which][b].root);
+        CHECK(firstBass[b] >= 0 && ((firstBass[b] % 12) + 12) % 12 == kSet[which][b].root,
+              "%s bar %d: BASS's first hit %d, the root is %d", kNames[which], b + 1, firstBass[b],
+              kSet[which][b].root);
         if (b > 0 && top[b] >= 0 && top[b - 1] >= 0)
-            CHECK(top[b] - top[b - 1] <= 3 && top[b - 1] - top[b] <= 3, "%s bars %d to %d: the STAB's top voice leaps %d -> %d", kNames[which], b,
-                  b + 1, top[b - 1], top[b]);
+            CHECK(top[b] - top[b - 1] <= 3 && top[b - 1] - top[b] <= 3,
+                  "%s bars %d to %d: the STAB's top voice leaps %d -> %d", kNames[which], b, b + 1, top[b - 1], top[b]);
     }
-    CHECK(which == 0 || stabs >= kBars * 3, "%s: the STAB sounds whole chords (%d notes)", kNames[which], stabs);   // Ground 1 has no stab
-    printf("  %s: bass roots %d %d %d %d, stab notes %d\n", kNames[which], firstBass[0], firstBass[1], firstBass[2], firstBass[3], stabs);
+    // Ground 1 has no stab
+    CHECK(which == 0 || stabs >= kBars * 3, "%s: the STAB sounds whole chords (%d notes)", kNames[which], stabs);
+    printf("  %s: bass roots %d %d %d %d, stab notes %d\n", kNames[which], firstBass[0], firstBass[1], firstBass[2],
+           firstBass[3], stabs);
     delete pj;
 }
 
-}  // namespace
+}   // namespace
 
 int main() {
     for (int g = 0; g < kGrounds; ++g) checkGround(g);

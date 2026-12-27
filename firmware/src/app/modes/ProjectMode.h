@@ -8,13 +8,26 @@ namespace app {
 struct LearnedSpot;
 struct TempEdit;
 
-// PROJECTS (Mode::ProjectM), and MIDI's pages CABLES, LANES and TAUGHT. PROJECTS' shelf: DEMO, an empty song, the Starters, the card's slots, then EXPORT. It
-// opens on the song in memory; with none, on the first new song. Saving from one of the firmware's own rows goes to the first empty slot. A press that
-// would lose work asks first (Ui::confirmed). The slot on the card (Panel::slot_) is Ui's: the rest of the panel loads, saves and deletes too.
+// PROJECTS (Mode::ProjectM), and MIDI's pages CABLES, LANES and TAUGHT. PROJECTS' shelf: DEMO, an empty song, the
+// Starters, the card's slots, then EXPORT. It opens on the song in memory; with none, on the first new song. Saving
+// from one of the firmware's own rows goes to the first empty slot. A press that would lose work asks first
+// (Ui::confirmed). The slot on the card (Panel::slot_) is Ui's: the rest of the panel loads, saves and deletes too.
 class ProjectMode final : public ModeController {
    public:
     // past the shared tags (Binding.h)
-    enum Tag : int16_t { ExportSong = B::Mode, ExportKindB, CardSlot, Cable, NameAt, NameChar, ScreenLight, KeyLights, PackAt, TaughtAt, TaughtKnob };
+    enum Tag : int16_t {
+        ExportSong = B::Mode,
+        ExportKindB,
+        CardSlot,
+        Cable,
+        NameAt,
+        NameChar,
+        ScreenLight,
+        KeyLights,
+        PackAt,
+        TaughtAt,
+        TaughtKnob
+    };
     static constexpr int kNameLen = (int)sizeof(Project::name) - 1;
     int exportSong() const;   // kRowSong (the song), or a Ground
 
@@ -29,8 +42,8 @@ class ProjectMode final : public ModeController {
 
     int taughtRow() const;   // -1: nothing is taught
     void setTaughtRow(int i);
-    void taughtMoved(int i);        // a controller moved: to its row, unless a hand has just picked one
-    int sub() const;                           // 0 PROJECTS' slots, 1 MIDI, 2 PROJECTS' EXPORT row
+    void taughtMoved(int i);   // a controller moved: to its row, unless a hand has just picked one
+    int sub() const;   // 0 PROJECTS' slots, 1 MIDI, 2 PROJECTS' EXPORT row
     // the row is the song in memory, so its name can be typed
     bool names() const;
     int nameCursor() const { return cur_; }
@@ -38,18 +51,19 @@ class ProjectMode final : public ModeController {
    private:
     int taught_ = 0;
     int ground() const;
-    bool spot(LearnedSpot& s) const;           // false: the knob is nowhere in this song
+    bool spot(LearnedSpot& s) const;   // false: the knob is nowhere in this song
     TempEdit at(const LearnedSpot& s) const;
-    static constexpr uint32_t kHandStaysMs = 2000;   // a worn knob chatters by itself: the row picked by hand is still there for the next key
+    // a worn knob chatters by itself: the row picked by hand is still there for the next key
+    static constexpr uint32_t kHandStaysMs = 2000;
     uint32_t taughtAt_ = 0u - kHandStaysMs;   // when a hand picked it
     int starter() const;
     bool info() const;
     bool exportRow() const;
-    int firstFree() const;                     // after the last song on the card
+    int firstFree() const;   // after the last song on the card
     Panel& p_;
     int cur_ = 0;
 };
 
-}  // namespace app
+}   // namespace app
 
 #endif

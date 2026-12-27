@@ -12,10 +12,11 @@ class SamplePreview {
     virtual void auditionSample(int sample) {}
     virtual Toast auditionProblem() { return kNoToast; }   // why the last auditionSample stayed silent
     virtual void auditionSlice(int sample, int slice) {}
-    virtual void previewPreset(int part, int preset) {}  // the lane plays it until previewOver; the project is not changed
+    // the lane plays it until previewOver; the project is not changed
+    virtual void previewPreset(int part, int preset) {}
     virtual void previewOver() {}
 };
 
-}  // namespace app
+}   // namespace app
 
 #endif

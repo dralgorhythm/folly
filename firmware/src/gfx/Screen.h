@@ -7,11 +7,11 @@
 // Records one frame into the canvas; main loop only.
 namespace gfx {
 
-// Reads the UI, never changes it: the caller must settle() it first (the pattern may have switched since the last input).
+// Reads the UI, never changes it: the caller must settle() it first (the pattern may have switched since the last
+// input).
 void drawScreen(Canvas& cv, const app::Ui& ui);
 void drawToast(Canvas& cv, const app::Ui& ui);   // the toast alone, over the last drawScreen()
 
-
-}  // namespace gfx
+}   // namespace gfx
 
 #endif

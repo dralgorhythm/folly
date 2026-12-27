@@ -1,5 +1,5 @@
-// How far apart each knob's ends and thirds sound, alone, from several real sounds. A report, not a gate. [name]: only the engine or effect whose name
-// starts so
+// How far apart each knob's ends and thirds sound, alone, from several real sounds. A report, not a gate. [name]: only
+// the engine or effect whose name starts so
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -30,7 +30,8 @@ namespace col = engines::colour;
 
 namespace {
 constexpr double kRate = 44100.0;
-constexpr int kBlock = 32, kKick = 0, kTone = 1, kSamples = 96000, kFft = 1024, kHop = 512;   // 2 s: four notes, low and high, hard and soft
+// 2 s: four notes, low and high, hard and soft
+constexpr int kBlock = 32, kKick = 0, kTone = 1, kSamples = 96000, kFft = 1024, kHop = 512;
 constexpr int kBands = 26;   // thirds of an octave from 50 Hz
 constexpr double kRange = 60.0;   // dB under the loudest band: what is heard with the rest of a song around it
 constexpr double kHeard = 1.0;   // dB: the smallest change of level that is noticed
@@ -44,7 +45,10 @@ void fft(std::vector<double>& re, std::vector<double>& im) {
         int bit = n >> 1;
         for (; j & bit; bit >>= 1) j ^= bit;
         j ^= bit;
-        if (i < j) { std::swap(re[i], re[j]); std::swap(im[i], im[j]); }
+        if (i < j) {
+            std::swap(re[i], re[j]);
+            std::swap(im[i], im[j]);
+        }
     }
     for (int len = 2; len <= n; len <<= 1)
         for (int k = 0; k < len / 2; ++k) {
@@ -52,18 +56,26 @@ void fft(std::vector<double>& re, std::vector<double>& im) {
             for (int i = k; i < n; i += len) {
                 const int j = i + len / 2;
                 const double x = re[j] * c - im[j] * s, y = re[j] * s + im[j] * c;
-                re[j] = re[i] - x; im[j] = im[i] - y; re[i] += x; im[i] += y;
+                re[j] = re[i] - x;
+                im[j] = im[i] - y;
+                re[i] += x;
+                im[i] += y;
             }
         }
 }
 
 Picture picture(const std::vector<float>& l, const std::vector<float>& r) {
     static std::vector<double> win;
-    if (win.empty()) for (int i = 0; i < kFft; ++i) win.push_back(0.5 - 0.5 * cos(2 * M_PI * i / kFft));
+    if (win.empty())
+        for (int i = 0; i < kFft; ++i) win.push_back(0.5 - 0.5 * cos(2 * M_PI * i / kFft));
     Picture out;
     std::vector<double> re(kFft), im(kFft);
     for (size_t at = 0; at + kFft <= l.size(); at += kHop) {
-        for (int i = 0; i < kFft; ++i) { re[i] = l[at + i] * win[i]; im[i] = r[at + i] * win[i]; }   // two real signals in one transform
+        // two real signals in one transform
+        for (int i = 0; i < kFft; ++i) {
+            re[i] = l[at + i] * win[i];
+            im[i] = r[at + i] * win[i];
+        }
         fft(re, im);
         double e[2][kBands] = {};
         for (int k = 1; k < kFft / 2; ++k) {
@@ -74,14 +86,16 @@ Picture picture(const std::vector<float>& l, const std::vector<float>& r) {
             e[0][b] += lr * lr + li * li;
             e[1][b] += rr * rr + ri * ri;
         }
-        for (const auto& side : e) for (const double v : side) out.push_back((float)(10 * log10(v + 1e-12)));
+        for (const auto& side : e)
+            for (const double v : side) out.push_back((float)(10 * log10(v + 1e-12)));
     }
     return out;
 }
 
 // The RMS, in dB, over every moment and band either is heard in
 double apart(const Picture& a, const Picture& b) {
-    const double top = std::max(*std::max_element(a.begin(), a.end()), *std::max_element(b.begin(), b.end())), floorDb = top - kRange;
+    const double top = std::max(*std::max_element(a.begin(), a.end()), *std::max_element(b.begin(), b.end())),
+                 floorDb = top - kRange;
     double sum = 0;
     int n = 0;
     for (size_t i = 0; i < a.size(); ++i) {
@@ -96,7 +110,10 @@ double apart(const Picture& a, const Picture& b) {
 SampleLib& library() {
     static SampleLib lib;
     static std::vector<int16_t> store;
-    if (store.empty()) { store.resize(kFactoryFrames); buildFactorySamples(lib, store.data(), store.size()); }
+    if (store.empty()) {
+        store.resize(kFactoryFrames);
+        buildFactorySamples(lib, store.data(), store.size());
+    }
     return lib;
 }
 
@@ -111,7 +128,10 @@ Picture render(const Project& from) {
     tp.playing = 1;
     tp.playGen = 1;
     std::vector<float> l(kSamples), r(kSamples);
-    for (int i = 0; i + kBlock <= kSamples; i += kBlock) { inst.beginBlock(); inst.render(&l[i], &r[i], kBlock); }
+    for (int i = 0; i + kBlock <= kSamples; i += kBlock) {
+        inst.beginBlock();
+        inst.render(&l[i], &r[i], kBlock);
+    }
     return picture(l, r);
 }
 
@@ -135,14 +155,27 @@ void scene(Project& pj, core::UnitId engine) {
         }
 }
 
-struct From { std::string name; Project pj; };
-struct Knob { std::string where, name; int lo, hi; bool list; const core::ParamDef* travel; void (*set)(Project&, int, int); int index; };
+struct From {
+    std::string name;
+    Project pj;
+};
+struct Knob {
+    std::string where, name;
+    int lo, hi;
+    bool list;
+    const core::ParamDef* travel;
+    void (*set)(Project&, int, int);
+    int index;
+};
 
 const char* only = "";
 void report(const Knob& k, std::vector<From>& from) {
     std::vector<int> stops;
     const int n = k.list ? k.hi - k.lo + 1 : kStops;
-    for (int i = 0; i < n; ++i) stops.push_back(k.list ? k.lo + i : k.travel ? travelAt(*k.travel, k.hi, (float)i / (n - 1)) : k.lo + (int)lround((double)(k.hi - k.lo) * i / (n - 1)));
+    for (int i = 0; i < n; ++i)
+        stops.push_back(k.list         ? k.lo + i
+                            : k.travel ? travelAt(*k.travel, k.hi, (float)i / (n - 1))
+                                       : k.lo + (int)lround((double)(k.hi - k.lo) * i / (n - 1)));
     std::vector<std::vector<double>> steps(n - 1);
     for (From& f : from) {
         const auto pj = std::make_unique<Project>(f.pj);
@@ -165,7 +198,11 @@ void report(const Knob& k, std::vector<From>& from) {
         dead += heard == 0;
         quiet += heard * 2 < (int)s.size();
     }
-    printf("%-16s %-18s %-6s%s\n", k.where.c_str(), k.name.c_str(), dead ? "DEAD" : quiet ? "quiet" : "", cells.c_str());
+    printf("%-16s %-18s %-6s%s\n", k.where.c_str(), k.name.c_str(),
+           dead        ? "DEAD"
+               : quiet ? "quiet"
+                       : "",
+           cells.c_str());
     fflush(stdout);
 }
 
@@ -173,19 +210,29 @@ void param(Project& pj, int i, int v) { pj.sounds[kTone].params[i] = (int16_t)v;
 void samplerParam(Project& pj, int i, int v) { param(pj, lanePageIndex(i >> 8) * kParamsPerPage + (i & 0xFF), v); }
 void colour(Project& pj, int i, int v) { pj.sounds[kTone].colour[i] = (int16_t)v; }
 void fxValue(Project& pj, int i, int v) {
-    if ((i >> 8 == FX_DELAY || i >> 8 == FX_REVERB) && (i & 0xFF) == kFxModel) setFxModel(pj.fx, i >> 8, v);   // as the panel does
+    // as the panel does
+    if ((i >> 8 == FX_DELAY || i >> 8 == FX_REVERB) && (i & 0xFF) == kFxModel) setFxModel(pj.fx, i >> 8, v);
     else fxValues(pj.fx, i >> 8, kTone)[i & 0xFF] = (int16_t)v;
 }
 
 // Measured again ("+") with the knob they wait for turned to where they matter
-struct Partner { core::UnitId unit; int knob, with, at; };
+struct Partner {
+    core::UnitId unit;
+    int knob, with, at;
+};
 const Partner kPartners[] = {
-    {core::unit::Drum, engines::drum::A_TIME, engines::drum::A_BEND, 240},     {core::unit::Drum, engines::drum::B_TIME, engines::drum::B_BEND, 240},
-    {core::unit::Fm, engines::fm::RELEASE, engines::fm::SUSTAIN, 600},         {core::unit::Grain, engines::grain::RELEASE, engines::grain::SUSTAIN, 600},
-    {core::unit::Modal, engines::modal::BEND_TIME, engines::modal::BEND, 120}, {core::unit::Modal, engines::modal::BURST, engines::modal::NOISE, 500},
-    {core::unit::Modal, engines::modal::NOISE_TONE, engines::modal::NOISE, 500}, {core::unit::String, engines::string::NOISE_TONE, engines::string::NOISE, 500},
-    {core::unit::String, engines::string::BOX, engines::string::WOOD, 500}, {core::unit::Fm, engines::fm::BEND_TIME, engines::fm::BEND, 120},
-    {core::unit::String, engines::string::BURST, engines::string::NOISE, 500}, {core::unit::Prism, engines::prism::FDECAY, engines::prism::FENV, 600},
+    {core::unit::Drum, engines::drum::A_TIME, engines::drum::A_BEND, 240},
+    {core::unit::Drum, engines::drum::B_TIME, engines::drum::B_BEND, 240},
+    {core::unit::Fm, engines::fm::RELEASE, engines::fm::SUSTAIN, 600},
+    {core::unit::Grain, engines::grain::RELEASE, engines::grain::SUSTAIN, 600},
+    {core::unit::Modal, engines::modal::BEND_TIME, engines::modal::BEND, 120},
+    {core::unit::Modal, engines::modal::BURST, engines::modal::NOISE, 500},
+    {core::unit::Modal, engines::modal::NOISE_TONE, engines::modal::NOISE, 500},
+    {core::unit::String, engines::string::NOISE_TONE, engines::string::NOISE, 500},
+    {core::unit::String, engines::string::BOX, engines::string::WOOD, 500},
+    {core::unit::Fm, engines::fm::BEND_TIME, engines::fm::BEND, 120},
+    {core::unit::String, engines::string::BURST, engines::string::NOISE, 500},
+    {core::unit::Prism, engines::prism::FDECAY, engines::prism::FENV, 600},
 };
 
 void engine(const engines::EngineDesc& d) {
@@ -205,8 +252,16 @@ void engine(const engines::EngineDesc& d) {
         for (const uint8_t i : d.pages[p].knob) {
             if (i == engines::kNoParam) continue;
             const core::ParamDef& q = d.params[i];
-            const Knob k{std::string(d.name) + " " + d.pages[p].name, q.name, q.lo, q.hi, q.show == core::Display::List, &q, param, i};
-            if (q.show == core::Display::Bank || q.show == core::Display::Sample) continue;   // another sound's, and the card's
+            const Knob k{std::string(d.name) + " " + d.pages[p].name,
+                         q.name,
+                         q.lo,
+                         q.hi,
+                         q.show == core::Display::List,
+                         &q,
+                         param,
+                         i};
+            // another sound's, and the card's
+            if (q.show == core::Display::Bank || q.show == core::Display::Sample) continue;
             report(k, from);
             for (const Partner& w : kPartners) {
                 if (w.unit != d.id || w.knob != i) continue;
@@ -218,7 +273,8 @@ void engine(const engines::EngineDesc& d) {
             }
         }
     }
-    for (const int i : {(int)col::FILTER, (int)col::RESO, (int)col::ENV, (int)col::DRIVE, (int)col::LEVEL, (int)col::PAN, (int)col::DELAY, (int)col::REVERB}) {
+    for (const int i : {(int)col::FILTER, (int)col::RESO, (int)col::ENV, (int)col::DRIVE, (int)col::LEVEL,
+                        (int)col::PAN, (int)col::DELAY, (int)col::REVERB}) {
         const core::ParamDef& q = col::kParamDefs[i];
         report({std::string(d.name) + " COLOUR", q.name, q.lo, q.hi, false, &q, colour, i}, from);
         if (i != col::RESO && i != col::ENV) continue;
@@ -246,7 +302,14 @@ void sampler() {
         for (int i = 0; i < kParamsPerPage; ++i) {
             const app::ParamDef& q = pageDef(page).p[i];
             if (q.max <= q.min) continue;
-            const Knob k{std::string("SAMPLER ") + pageDef(page).title, q.name, q.min, q.max, q.list != nullptr, nullptr, samplerParam, page << 8 | i};
+            const Knob k{std::string("SAMPLER ") + pageDef(page).title,
+                         q.name,
+                         q.min,
+                         q.max,
+                         q.list != nullptr,
+                         nullptr,
+                         samplerParam,
+                         page << 8 | i};
             report(k, from);
             if (page != PG_SFLT || !(!strcmp(q.name, "RESO") || !strcmp(q.name, "ENV AMT"))) continue;
             std::vector<From> closed = from;
@@ -261,7 +324,10 @@ void effects() {
     for (const int view : {FX_DELAY, FX_REVERB, FX_CHORUS, FX_COMP, FX_AMP, FX_PUNCH}) {
         if (strncmp(fxViewName(view), only, strlen(only)) != 0) continue;
         const bool models = view == FX_DELAY || view == FX_REVERB;
-        const int rows = models ? fxMax(fxDef(view, kFxModel)) + 1 : view == FX_AMP ? fxMax(fxDef(FX_AMP, 0)) : view == FX_PUNCH ? fxMax(fxDef(FX_PUNCH, kPunchModel)) + 1 : 1;
+        const int rows = models ? fxMax(fxDef(view, kFxModel)) + 1
+            : view == FX_AMP    ? fxMax(fxDef(FX_AMP, 0))
+            : view == FX_PUNCH  ? fxMax(fxDef(FX_PUNCH, kPunchModel)) + 1
+                                : 1;
         for (int i = 0; i < fxValueCount(view); ++i) {
             std::vector<From> from;
             for (int m = 0; m < rows; ++m)
@@ -270,13 +336,29 @@ void effects() {
                     scene(f.pj, unit);
                     Project& pj = f.pj;
                     int16_t* c = pj.sounds[kTone].colour;
-                    if (models && i != kFxModel) { setFxModel(pj.fx, view, m); if (fxIgnored(pj.fx, view, i)) continue; }
-                    if (view == FX_DELAY) { c[col::DELAY] = 600; if (i == 1) pj.fx.delay[0] = 0; }
+                    if (models && i != kFxModel) {
+                        setFxModel(pj.fx, view, m);
+                        if (fxIgnored(pj.fx, view, i)) continue;
+                    }
+                    if (view == FX_DELAY) {
+                        c[col::DELAY] = 600;
+                        if (i == 1) pj.fx.delay[0] = 0;
+                    }
                     if (view == FX_REVERB) c[col::REVERB] = 600;
-                    if (view == FX_CHORUS) { pj.fx.slots[0] = SLOT_CHORUS; pj.fx.slots[1] = SLOT_REVERB; c[col::DELAY] = 600; }
+                    if (view == FX_CHORUS) {
+                        pj.fx.slots[0] = SLOT_CHORUS;
+                        pj.fx.slots[1] = SLOT_REVERB;
+                        c[col::DELAY] = 600;
+                    }
                     if (view == FX_COMP) {
-                        if (i < kFxParams) { pj.fx.comp[0] = 1; pj.fx.comp[1] = 40; }   // THRESH under the sound
-                        else { c[col::DUCK] = 700; pj.sounds[kKick].mute = 0; }
+                        if (i < kFxParams) {
+                            pj.fx.comp[0] = 1;
+                            pj.fx.comp[1] = 40;
+                        }   // THRESH under the sound
+                        else {
+                            c[col::DUCK] = 700;
+                            pj.sounds[kKick].mute = 0;
+                        }
                     }
                     if (view == FX_AMP && i) pj.fx.amp[kTone][0] = (int16_t)(m + 1);
                     if (view == FX_PUNCH) {
@@ -286,13 +368,16 @@ void effects() {
                     }
                     from.push_back(std::move(f));
                 }
-            if (from.empty()) { printf("%-16s %-18s no model uses it\n", fxViewName(view), fxDef(view, i).name); continue; }
+            if (from.empty()) {
+                printf("%-16s %-18s no model uses it\n", fxViewName(view), fxDef(view, i).name);
+                continue;
+            }
             const FxParamDef& d = fxDef(view, i);
             report({fxViewName(view), d.name, 0, fxMax(d), d.list != nullptr, nullptr, fxValue, view << 8 | i}, from);
         }
     }
 }
-}  // namespace
+}   // namespace
 
 int main(int argc, char** argv) {
     if (argc > 1) only = argv[1];

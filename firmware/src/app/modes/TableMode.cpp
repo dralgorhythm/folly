@@ -35,7 +35,8 @@ int TableMode::list(uint16_t* ids) const {
     int n = 0;
     ids[n++] = kNoCard;
     for (int i = 0; i < kDeckCards; ++i) ids[n++] = kDeck[i].id;
-    for (const MintedCard& m : p_.project().minted) if (m.id) ids[n++] = m.id;
+    for (const MintedCard& m : p_.project().minted)
+        if (m.id) ids[n++] = m.id;
     return n;
 }
 
@@ -43,7 +44,8 @@ uint16_t TableMode::next(uint16_t id, int dir) const {
     uint16_t ids[kList];
     const int n = list(ids);
     int at = 0;
-    for (int i = 0; i < n; ++i) if (ids[i] == id) at = i;
+    for (int i = 0; i < n; ++i)
+        if (ids[i] == id) at = i;
     for (int k = 1; k < n; ++k) {
         const uint16_t c = ids[((at + dir * k) % n + n) % n];
         if (c == kNoCard || free(c)) return c;
@@ -57,11 +59,18 @@ void TableMode::mint() {
     uint16_t id = kNoCard;
     Minted made;
     {
-        const AudioHold hold(p_.engine());   // what TEMP holds is read whole, and the card is there or not for the interrupt
+        // what TEMP holds is read whole, and the card is there or not for the interrupt
+        const AudioHold hold(p_.engine());
         made = mintCard(pj, tp.temp, CardCtx{(uint8_t)(tp.pat < cap::kGrounds ? tp.pat : 0), 0, nullptr}, id);
     }
-    if (made == Minted::Nothing) { p_.say(Toast::TempHoldsNothing); return; }
-    if (made == Minted::Full) { p_.say(Toast::DeckFull, cap::kMintedCards); return; }
+    if (made == Minted::Nothing) {
+        p_.say(Toast::TempHoldsNothing);
+        return;
+    }
+    if (made == Minted::Full) {
+        p_.say(Toast::DeckFull, cap::kMintedCards);
+        return;
+    }
     toHand(id);
 }
 
@@ -70,7 +79,8 @@ void TableMode::toHand(uint16_t id) {
     const MintedCard* m = mintedById(pj, id);
     p_.undoing().name(m->name, true);
     int to = pj.hand[cursor_] == kNoCard ? cursor_ : -1;
-    for (int i = 0; to < 0 && i < cap::kHandSlots; ++i) if (pj.hand[i] == kNoCard) to = i;
+    for (int i = 0; to < 0 && i < cap::kHandSlots; ++i)
+        if (pj.hand[i] == kNoCard) to = i;
     if (to >= 0) pj.hand[to] = id;   // a full hand: it waits in the list
     p_.say(Toast::Minted, m->name);
     p_.dirty();
@@ -80,18 +90,26 @@ bool TableMode::throwAway(uint16_t id) {
     Project& pj = p_.project();
     const CardTable& table = p_.transport().cards;
     MintedCard* m = nullptr;
-    for (MintedCard& x : pj.minted) if (x.id == id && id) m = &x;
+    for (MintedCard& x : pj.minted)
+        if (x.id == id && id) m = &x;
     if (!m) return false;
     Str<sizeof(MintedCard::name)> name(m->name);
     for (int s = 0; s < kTableSlots; ++s)
-        if (table.idAt((CardSlot)s) == id || table.slot((CardSlot)s).covered == id) { p_.say(Toast::LiftCardFirst, name.c_str()); return true; }
-    if (rowPlaysCard(pj, id) >= 0) { p_.say(Toast::SongPlaysCard); return true; }   // the song would name nothing
+        if (table.idAt((CardSlot)s) == id || table.slot((CardSlot)s).covered == id) {
+            p_.say(Toast::LiftCardFirst, name.c_str());
+            return true;
+        }
+    if (rowPlaysCard(pj, id) >= 0) {
+        p_.say(Toast::SongPlaysCard);
+        return true;
+    }   // the song would name nothing
     p_.undoing().name(name.c_str(), true);
     {
         const AudioHold hold(p_.engine());
         *m = MintedCard{};
     }
-    for (uint16_t& h : pj.hand) if (h == id) h = kNoCard;
+    for (uint16_t& h : pj.hand)
+        if (h == id) h = kNoCard;
     p_.say(Toast::CardGone, name.c_str());
     p_.dirty();
     return true;
@@ -125,7 +143,11 @@ bool TableMode::apply(const Bind& bd, int d) {
     CardDef own;
     const CardDef* wd = cardOf(pj, was, own);
     out_ = kNoMinted;
-    if (wd && wd->slot != CardSlot::None && p_.transport().cards.idAt(wd->slot) == was) { p_.say(Toast::LiftCardFirst, wd->name); return true; }   // a card that is down leaves by CLEAR, which lifts it
+    // a card that is down leaves by CLEAR, which lifts it
+    if (wd && wd->slot != CardSlot::None && p_.transport().cards.idAt(wd->slot) == was) {
+        p_.say(Toast::LiftCardFirst, wd->name);
+        return true;
+    }
     const uint16_t to = next(was, signOf(d));
     if (to == was) return true;
     pj.hand[cursor_] = to;
@@ -134,12 +156,18 @@ bool TableMode::apply(const Bind& bd, int d) {
 }
 
 bool TableMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
-    if (bd.id == Lands) { value = (int)lands_; lo = 0; hi = (int)core::LandGrid::Bar; return true; }
+    if (bd.id == Lands) {
+        value = (int)lands_;
+        lo = 0;
+        hi = (int)core::LandGrid::Bar;
+        return true;
+    }
     if (bd.id != HandCard) return false;
     uint16_t ids[kList];
     const int n = list(ids);
     value = 0;
-    for (int i = 0; i < n; ++i) if (ids[i] == p_.project().hand[cursor_]) value = i;
+    for (int i = 0; i < n; ++i)
+        if (ids[i] == p_.project().hand[cursor_]) value = i;
     lo = 0;
     hi = n - 1;
     return true;
@@ -150,7 +178,8 @@ bool TableMode::key(Key k) {
     const uint16_t out = out_;
     out_ = kNoMinted;   // any other key: the card stays in the list
     switch (k) {
-        case Key::Left: case Key::Right: {   // the hand slot, and its ends are ends
+        case Key::Left:
+        case Key::Right: {   // the hand slot, and its ends are ends
             const int to = cursor_ + (k == Key::Right ? 1 : -1);
             if (to < 0 || to >= cap::kHandSlots) p_.say(to < 0 ? Toast::LineStart : Toast::LineEnd);
             else cursor_ = (uint8_t)to;
@@ -166,7 +195,10 @@ bool TableMode::key(Key k) {
             CardDef own;
             const CardDef* d = cardOf(pj, id, own);
             if (!d) {   // CLEAR again throws away the minted card it just took out
-                if (!out) { p_.say(Toast::NothingToClear); return true; }
+                if (!out) {
+                    p_.say(Toast::NothingToClear);
+                    return true;
+                }
                 if (throwAway(out)) out_ = mintedById(pj, out) ? out : kNoMinted;   // still down: it waits for its lift
                 return true;
             }
@@ -181,20 +213,29 @@ bool TableMode::key(Key k) {
         }
         case Key::Copy: {
             const MintedCard* m = mintedById(pj, pj.hand[cursor_]);
-            if (!m) { p_.say(Toast::CopiesOwnCards); return true; }
+            if (!m) {
+                p_.say(Toast::CopiesOwnCards);
+                return true;
+            }
             p_.clipboard().putCard(*m);
             p_.say(Toast::CardCopied, m->name);
             return true;
         }
         case Key::Paste: {
-            if (!p_.clipboard().hasCard()) { p_.say(Toast::NoCardCopied); return true; }
+            if (!p_.clipboard().hasCard()) {
+                p_.say(Toast::NoCardCopied);
+                return true;
+            }
             uint16_t id = kNoCard;
             Minted made;
             {
                 const AudioHold hold(p_.engine());   // the card is there or not for the interrupt
                 made = mintCopy(pj, p_.clipboard().card(), id);
             }
-            if (made != Minted::Made) { p_.say(Toast::DeckFull, cap::kMintedCards); return true; }
+            if (made != Minted::Made) {
+                p_.say(Toast::DeckFull, cap::kMintedCards);
+                return true;
+            }
             toHand(id);
             return true;
         }
@@ -202,4 +243,4 @@ bool TableMode::key(Key k) {
     }
 }
 
-}  // namespace app
+}   // namespace app

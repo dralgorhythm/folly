@@ -11,12 +11,17 @@
 #include "core/Capacity.h"
 #include "core/InputEvent.h"
 
-namespace app { class Ui; }
+namespace app {
+class Ui;
+}
 
-// The panel's controls: 42 keys on three MCP23017 port expanders (I2C3; each pulls an interrupt line when a key changes) and eight encoders, sampled and decoded in TIM7's interrupt (board/Knob.h). Everything below the interrupts runs in the main loop.
+// The panel's controls: 42 keys on three MCP23017 port expanders (I2C3; each pulls an interrupt line when a key
+// changes) and eight encoders, sampled and decoded in TIM7's interrupt (board/Knob.h). Everything below the interrupts
+// runs in the main loop.
 namespace board {
 
-// Lock-free, for exactly one producer and one consumer (an interrupt and the main loop). Indices run free and wrap at 2^32. Header-only, so the host test runs the same code.
+// Lock-free, for exactly one producer and one consumer (an interrupt and the main loop). Indices run free and wrap at
+// 2^32. Header-only, so the host test runs the same code.
 template <class T, unsigned N>
 class SpscRing {
     static_assert(N >= 2 && (N & (N - 1)) == 0, "SpscRing size must be a power of two");
@@ -42,7 +47,9 @@ class SpscRing {
     std::atomic<uint32_t> head_{0}, tail_{0};
 };
 
-// The time of the first expander interrupt since its pad was last read; 0: none. The interrupt marks it, the main loop takes it, each a single atomic operation (LDREX/STREX), so an edge during the read stamps the NEXT read and is never lost.
+// The time of the first expander interrupt since its pad was last read; 0: none. The interrupt marks it, the main loop
+// takes it, each a single atomic operation (LDREX/STREX), so an edge during the read stamps the NEXT read and is never
+// lost.
 class PadStamp {
    public:
     bool mark(uint32_t now) {   // interrupt: keeps the earliest edge; true when it is this one
@@ -58,7 +65,9 @@ class PadStamp {
     std::atomic<uint32_t> at_{0};
 };
 
-// An expander holds its interrupt line low from a change until it is read, so a pass that sees it low owes a read, whatever became of the edge. A read that found nothing new and left the line low means a stuck line: that one waits for the sweep, or it would be read every pass.
+// An expander holds its interrupt line low from a change until it is read, so a pass that sees it low owes a read,
+// whatever became of the edge. A read that found nothing new and left the line low means a stuck line: that one waits
+// for the sweep, or it would be read every pass.
 class PadLine {
    public:
     bool owes(bool low) {
@@ -79,14 +88,17 @@ class Input {
     void init();
     // Main loop: collect() + drain(ui).
     void poll(app::Ui& ui);
-    // Reads the expanders and encoders into the queue (KeyDown/KeyUp id = app::Key, LaneDown/LaneUp id = layer key, Turn id = knob), each with the DWT cycle of the keypad interrupt that announced it.
+    // Reads the expanders and encoders into the queue (KeyDown/KeyUp id = app::Key, LaneDown/LaneUp id = layer key,
+    // Turn id = knob), each with the DWT cycle of the keypad interrupt that announced it.
     void collect();
     // Stamps block and frame from that cycle and hands every queued event to the UI in order.
     void drain(app::Ui& ui);
     void setBlockClock(BlockClock clock) { clock_ = clock; }
 
-    // maxWaitCycles: from a keypad interrupt to the read that queued its keys, main-loop latency included; keypads only, as a Turn is stamped at the poll.
-    struct Stats { uint32_t keys = 0, turns = 0, dropped = 0, maxWaitCycles = 0, maxPlayCycles = 0;   // maxPlayCycles: from a PLAY press to the transport starting
+    // maxWaitCycles: from a keypad interrupt to the read that queued its keys, main-loop latency included; keypads
+    // only, as a Turn is stamped at the poll. maxPlayCycles: from a PLAY press to the transport starting
+    struct Stats {
+        uint32_t keys = 0, turns = 0, dropped = 0, maxWaitCycles = 0, maxPlayCycles = 0;
 #if DBOY_BOARD_SESSION   // a bit each: a key by app::Key, a lane key, a knob each way
         uint32_t keysSeen = 0, lanesSeen = 0, upSeen = 0, downSeen = 0;
 #endif
@@ -94,17 +106,22 @@ class Input {
     const Stats& stats() const { return stats_; }
     const Knob::Stats& knobStats(int enc) const { return knobs_[enc].stats(); }   // by encoder number, since power-on
 
-    // The time of the last key or knob action. While dark, the first action only asks to wake the screen: it must not also do what the key is labelled with.
+    // The time of the last key or knob action. While dark, the first action only asks to wake the screen: it must not
+    // also do what the key is labelled with.
     uint32_t activityMs() const { return activityMs_; }
-    void setScreenDark(bool dark) { dark_ = dark; wakeAsked_ = false; }
+    void setScreenDark(bool dark) {
+        dark_ = dark;
+        wakeAsked_ = false;
+    }
     bool wakeAsked() const { return wakeAsked_; }
 
     // Held, it ends a by-hand board run (SessionRunner.cpp).
-    bool shiftHeld() const { return (state_[Right] & 0x8000u) == 0; }   // held at power-on, the demo starts and not the last song (main.cpp)
+    // held at power-on, the demo starts and not the last song (main.cpp)
+    bool shiftHeld() const { return (state_[Right] & 0x8000u) == 0; }
     bool stopHeld() const { return (state_[Left] & 1u) == 0; }
 
     void onKeypadInterrupt(int pad);   // from HAL_GPIO_EXTI_Callback
-    void sampleKnobs();                // from TIM7_IRQHandler, Knob::kHz times a millisecond
+    void sampleKnobs();   // from TIM7_IRQHandler, Knob::kHz times a millisecond
 
     // To be checked with the board in hand (docs/BRINGUP.md).
     static constexpr int kKnobs = 8;
@@ -113,12 +130,16 @@ class Input {
 
    private:
     bool setupPad(int pad);
-    bool readPad(int pad, uint16_t& state, uint16_t* first = nullptr);   // `first`: with the keys that spoke as they stood when they did
+    // `first`: with the keys that spoke as they stood when they did
+    bool readPad(int pad, uint16_t& state, uint16_t* first = nullptr);
     void take(int pad, uint16_t s, uint32_t at, uint32_t ms);
     static constexpr uint32_t kBounceMs = 15;   // the contacts have settled by then, and no finger taps faster
-    uint32_t changedMs_[kPads] = {};    // when a read last found a key moved
+    uint32_t changedMs_[kPads] = {};   // when a read last found a key moved
     void queue(core::InputKind kind, uint8_t id, int8_t delta, uint32_t cycles);
-    struct Stamped { core::InputEvent ev; uint32_t cycles; };
+    struct Stamped {
+        core::InputEvent ev;
+        uint32_t cycles;
+    };
     SpscRing<Stamped, (unsigned)cap::kInputEvents> events_;
     PadStamp stamp_[3];
     BlockClock clock_ = nullptr;
@@ -127,7 +148,7 @@ class Input {
     volatile uint8_t pending_[3] = {1, 1, 1};
     uint16_t state_[3] = {0xFFFF, 0xFFFF, 0xFFFF};   // active low: 1 = up
     uint32_t pendingSince_[3] = {};
-    bool armed_[3] = {};            // pendingSince_ is when its interrupt was seen
+    bool armed_[3] = {};   // pendingSince_ is when its interrupt was seen
     uint32_t lastPoll_ = 0;
 #if DBOY_KEY_LEVEL
     PadLine line_[kPads];
@@ -136,7 +157,7 @@ class Input {
     bool dark_ = false, wakeAsked_ = false;
     bool ok_[3] = {};
     bool revivePad(int pad, uint32_t ms);
-    uint32_t lostAt_[kPads] = {};       // when a pad that is not ok_ last failed
+    uint32_t lostAt_[kPads] = {};   // when a pad that is not ok_ last failed
     // Decoded in the interrupt, as a slow main loop must not lose steps; the main loop collects whole detents.
     volatile int16_t detents_[kKnobs] = {};
     Knob knobs_[kKnobs];
@@ -144,6 +165,6 @@ class Input {
 
 extern Input input;
 
-}  // namespace board
+}   // namespace board
 
 #endif

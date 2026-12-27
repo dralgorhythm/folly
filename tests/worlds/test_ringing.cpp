@@ -15,7 +15,15 @@
 #include "worlds/WorldHost.h"
 
 static int g_fail = 0;
-#define CHECK(c, ...) do { if (!(c)) { ++g_fail; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
+#define CHECK(c, ...) \
+    do { \
+        if (!(c)) { \
+            ++g_fail; \
+            printf("FAIL %s:%d: ", __FILE__, __LINE__); \
+            printf(__VA_ARGS__); \
+            printf("\n"); \
+        } \
+    } while (0)
 
 using namespace worlds;
 using groove::Hits;
@@ -28,7 +36,8 @@ struct Run {
     uint32_t dropped = 0;
 };
 
-static Run run(const uint8_t* knobs, uint32_t seed, Tick ticks, uint8_t mischief = 0, uint8_t cycle = 0, const std::vector<Tick>& heard = {}) {
+static Run run(const uint8_t* knobs, uint32_t seed, Tick ticks, uint8_t mischief = 0, uint8_t cycle = 0,
+               const std::vector<Tick>& heard = {}) {
     Run r;
     Slot s;
     start(s, &ringing::kDesc, seed, knobs);
@@ -51,7 +60,8 @@ static Run run(const uint8_t* knobs, uint32_t seed, Tick ticks, uint8_t mischief
 
 static void knobsFor(uint8_t* k, int method, int bells, int rate = 100, int tap = 0) {
     k[ringing::kMethod] = (uint8_t)(method * 128 / ringing::kMethods + 1);
-    k[ringing::kBells] = (uint8_t)((bells - ringing::kMinBells) * 128 / (ringing::kMaxBells - ringing::kMinBells + 1) + 1);
+    k[ringing::kBells] =
+        (uint8_t)((bells - ringing::kMinBells) * 128 / (ringing::kMaxBells - ringing::kMinBells + 1) + 1);
     k[ringing::kRate] = (uint8_t)rate;
     k[ringing::kTap] = (uint8_t)tap;
 }
@@ -81,10 +91,13 @@ static void testKnobMaps() {
         for (int b = ringing::kMinBells; b <= ringing::kMaxBells; ++b) {
             uint8_t k[kKnobs];
             knobsFor(k, m, b);
-            CHECK(ringing::methodOf(k[ringing::kMethod]) == m && ringing::bellsOf(k[ringing::kBells]) == b, "knob map %d %d", m, b);
+            CHECK(ringing::methodOf(k[ringing::kMethod]) == m && ringing::bellsOf(k[ringing::kBells]) == b,
+                  "knob map %d %d", m, b);
         }
     CHECK(ringing::methodOf(127) == ringing::kMethods - 1 && ringing::bellsOf(127) == ringing::kMaxBells, "knob tops");
-    CHECK(ringing::strikeTicks(100) == (uint32_t)cap::kTicksPerStep && ringing::gapTicks(100) == 0 && ringing::gapTicks(80) == 24, "rate/gap");
+    CHECK(ringing::strikeTicks(100) == (uint32_t)cap::kTicksPerStep && ringing::gapTicks(100) == 0 &&
+              ringing::gapTicks(80) == 24,
+          "rate/gap");
     CHECK(ringing::tapOf(0) == ringing::kTapBell && ringing::tapOf(127) == ringing::kTapPlace, "tap");
 }
 
@@ -94,8 +107,8 @@ static void testCourses() {
         uint8_t k[kKnobs];
         knobsFor(k, c.method, c.bells);
         const int w = ringing::working((uint8_t)c.method, (uint8_t)c.bells);
-        CHECK(ringing::courseRows((uint8_t)c.method, (uint8_t)w) == c.rows, "method %d on %d: courseRows %u, want %d", c.method, c.bells,
-              ringing::courseRows((uint8_t)c.method, (uint8_t)w), c.rows);
+        CHECK(ringing::courseRows((uint8_t)c.method, (uint8_t)w) == c.rows, "method %d on %d: courseRows %u, want %d",
+              c.method, c.bells, ringing::courseRows((uint8_t)c.method, (uint8_t)w), c.rows);
         const Run r = run(k, kSeeds[0], (Tick)(c.rows + 2) * c.bells * cap::kTicksPerStep + 1);
         const auto rs = rows(r.hits, c.bells);
         CHECK((int)rs.size() > c.rows, "method %d on %d: %zu rows", c.method, c.bells, rs.size());
@@ -104,12 +117,16 @@ static void testCourses() {
             std::vector<int> sorted = rs[i];
             std::sort(sorted.begin(), sorted.end());
             CHECK(isRounds(sorted), "method %d on %d: row %zu is not a permutation", c.method, c.bells, i);
-            if (w < c.bells) CHECK(rs[i].back() == c.bells - 1, "method %d on %d: the cover rang in place %d", c.method, c.bells, (int)(std::find(rs[i].begin(), rs[i].end(), c.bells - 1) - rs[i].begin()));
+            if (w < c.bells)
+                CHECK(rs[i].back() == c.bells - 1, "method %d on %d: the cover rang in place %d", c.method, c.bells,
+                      (int)(std::find(rs[i].begin(), rs[i].end(), c.bells - 1) - rs[i].begin()));
             if (i && home < 0 && isRounds(rs[i])) home = (int)i;
         }
-        CHECK(home == c.rows, "method %d on %d: home to rounds after %d rows, want %d", c.method, c.bells, home, c.rows);
+        CHECK(home == c.rows, "method %d on %d: home to rounds after %d rows, want %d", c.method, c.bells, home,
+              c.rows);
         for (uint16_t t : r.tension) peak = std::max(peak, (int)t);
-        CHECK(peak * 100 >= bounds::kTensionPeakPct * 65535, "method %d on %d: tension peaks at %d%%", c.method, c.bells, peak * 100 / 65535);
+        CHECK(peak * 100 >= bounds::kTensionPeakPct * 65535, "method %d on %d: tension peaks at %d%%", c.method,
+              c.bells, peak * 100 / 65535);
         CHECK(r.tension[0] == 0, "method %d on %d: tension at rounds", c.method, c.bells);
     }
 }
@@ -125,22 +142,28 @@ static void testSpacing() {
             const Run r = run(k, kSeeds[0], 8 * kTicksPerBar);
             for (size_t i = 1; i < r.hits.size(); ++i) {
                 const uint32_t want = strike + (i % 12 == 0 ? g : 0);
-                CHECK(r.hits[i].tick - r.hits[i - 1].tick == want, "rate %d gap %d: strike %zu %u after the last, want %u", rate, gap, i,
+                CHECK(r.hits[i].tick - r.hits[i - 1].tick == want,
+                      "rate %d gap %d: strike %zu %u after the last, want %u", rate, gap, i,
                       r.hits[i].tick - r.hits[i - 1].tick, want);
             }
-            for (int ch = 0; ch < 6; ++ch) CHECK(groove::minSameChannelGap(r.hits, ch) >= bounds::kMinSameChannelGap, "gap ch %d", ch);
+            for (int ch = 0; ch < 6; ++ch)
+                CHECK(groove::minSameChannelGap(r.hits, ch) >= bounds::kMinSameChannelGap, "gap ch %d", ch);
         }
 }
 
 // At 16ths, with or without a cover, every row starts on a beat
 static void testOnTheBar() {
-    const int cases[][2] = {{ringing::kBob, 4}, {ringing::kBob, 8}, {ringing::kGrandsire, 8}, {ringing::kStedman, 8}, {ringing::kHunt, 4}};
+    const int cases[][2] = {
+        {ringing::kBob, 4}, {ringing::kBob, 8}, {ringing::kGrandsire, 8}, {ringing::kStedman, 8}, {ringing::kHunt, 4}};
     for (const auto& cs : cases) {
         uint8_t k[kKnobs];
         knobsFor(k, cs[0], cs[1]);
         const Run r = run(k, kSeeds[0], bounds::kBars * kTicksPerBar);
-        for (size_t i = 0; i < r.hits.size(); i += cs[1]) CHECK(r.hits[i].tick % kTicksPerBeat == 0, "method %d on %d: row %zu off the beat", cs[0], cs[1], i / cs[1]);
-        for (int b = 0; b < bounds::kBars; ++b) CHECK(groove::hitsIn(r.hits, b, -1) == 16, "method %d on %d: bar %d", cs[0], cs[1], b);
+        for (size_t i = 0; i < r.hits.size(); i += cs[1])
+            CHECK(r.hits[i].tick % kTicksPerBeat == 0, "method %d on %d: row %zu off the beat", cs[0], cs[1],
+                  i / cs[1]);
+        for (int b = 0; b < bounds::kBars; ++b)
+            CHECK(groove::hitsIn(r.hits, b, -1) == 16, "method %d on %d: bar %d", cs[0], cs[1], b);
     }
 }
 
@@ -170,28 +193,38 @@ static void testGroove() {
                     hi = std::max(hi, groove::hitsIn(r.hits, b, -1));
                 }
                 const uint32_t strike = ringing::strikeTicks(preset(p)[ringing::kRate]);
-                if (!m) CHECK(lo >= bounds::kGrooveHitsMin && hi <= (strike < (uint32_t)cap::kTicksPerStep ? bounds::kGrooveHitsMax : bounds::kHitsAt16thMax),
-                              "%s seed %u: %d..%d hits a bar", name(p), seed, lo, hi);
+                if (!m)
+                    CHECK(lo >= bounds::kGrooveHitsMin &&
+                              hi <= (strike < (uint32_t)cap::kTicksPerStep ? bounds::kGrooveHitsMax
+                                                                           : bounds::kHitsAt16thMax),
+                          "%s seed %u: %d..%d hits a bar", name(p), seed, lo, hi);
                 const int most = (int)(strike + ringing::gapTicks(preset(p)[ringing::kRate])) + 2 * bounds::kClipTicks;
                 const int sil = groove::longestSilence(r.hits, 0, bounds::kBars * kTicksPerBar);
                 CHECK(sil <= most, "%s seed %u M%u: silence %d > %d", name(p), seed, m, sil, most);
                 for (int ch = 0; ch < cap::kWorldChannels; ++ch)
-                    CHECK(groove::minSameChannelGap(r.hits, ch) >= bounds::kMinSameChannelGap, "%s M%u ch %d gap", name(p), m, ch);
-                if (seed == kSeeds[0] && !m) printf("  %-13s %2d..%2d hits a bar, longest silence %d ticks\n", name(p), lo, hi, sil);
+                    CHECK(groove::minSameChannelGap(r.hits, ch) >= bounds::kMinSameChannelGap, "%s M%u ch %d gap",
+                          name(p), m, ch);
+                if (seed == kSeeds[0] && !m)
+                    printf("  %-13s %2d..%2d hits a bar, longest silence %d ticks\n", name(p), lo, hi, sil);
             }
 }
 
 static void testSeedAndMischief() {
     for (int p = 0; p < ringing::kPresets; ++p) {
-        const Run a = run(preset(p), kSeeds[0], bounds::kBars * kTicksPerBar), b = run(preset(p), kSeeds[2], bounds::kBars * kTicksPerBar);
-        CHECK(a.hits.size() == b.hits.size() && std::equal(a.hits.begin(), a.hits.end(), b.hits.begin(), [](const groove::Hit& x, const groove::Hit& y) {
-                  return x.tick == y.tick && x.channel == y.channel && x.vel == y.vel;
-              }), "%s: the seed changed the ringing at Mischief 0", name(p));
+        const Run a = run(preset(p), kSeeds[0], bounds::kBars * kTicksPerBar),
+                  b = run(preset(p), kSeeds[2], bounds::kBars * kTicksPerBar);
+        CHECK(a.hits.size() == b.hits.size() &&
+                  std::equal(a.hits.begin(), a.hits.end(), b.hits.begin(),
+                             [](const groove::Hit& x, const groove::Hit& y) {
+                                 return x.tick == y.tick && x.channel == y.channel && x.vel == y.vel;
+                             }),
+              "%s: the seed changed the ringing at Mischief 0", name(p));
         CHECK(a.mischiefTicks == 0, "%s: mischief fired at 0", name(p));
         const Run m = run(preset(p), kSeeds[1], bounds::kBars * kTicksPerBar, 127);
         CHECK(m.mischiefTicks > 0, "%s: Mischief 127 never fired", name(p));
         for (int bar = 0; bar < bounds::kBars; ++bar)
-            CHECK(abs(groove::hitsIn(m.hits, bar, -1) - groove::hitsIn(a.hits, bar, -1)) <= bounds::kMischiefHitsDelta, "%s: Mischief moved bar %d's count", name(p), bar);
+            CHECK(abs(groove::hitsIn(m.hits, bar, -1) - groove::hitsIn(a.hits, bar, -1)) <= bounds::kMischiefHitsDelta,
+                  "%s: Mischief moved bar %d's count", name(p), bar);
     }
     // Rows stay permutations: Plain Bob Minor, every call a coin flip at the top
     uint8_t k[kKnobs];
@@ -223,10 +256,13 @@ static void testConducting() {
     // a lead is 12 rows; the bob makes 14 at the lead end
     for (int i = 0; i <= 11; ++i) CHECK(a[i] == b[i], "row %d changed before the call", i);
     CHECK(a[12] != b[12], "the bob changed nothing at the lead end");
-    const std::vector<int> bobHead = {0, 1, 2, 4, 5, 3};   // 14 on the lead end row 132546: bobbed lead head 123564 (plain, 12: 135264)
-    CHECK(b[12] == bobHead, "bobbed lead head %d%d%d%d%d%d", b[12][0] + 1, b[12][1] + 1, b[12][2] + 1, b[12][3] + 1, b[12][4] + 1, b[12][5] + 1);
+    // 14 on the lead end row 132546: bobbed lead head 123564 (plain, 12: 135264)
+    const std::vector<int> bobHead = {0, 1, 2, 4, 5, 3};
+    CHECK(b[12] == bobHead, "bobbed lead head %d%d%d%d%d%d", b[12][0] + 1, b[12][1] + 1, b[12][2] + 1, b[12][3] + 1,
+          b[12][4] + 1, b[12][5] + 1);
     const std::vector<int> plainHead = {0, 2, 4, 1, 5, 3};
-    CHECK(a[12] == plainHead, "plain lead head %d%d%d%d%d%d", a[12][0] + 1, a[12][1] + 1, a[12][2] + 1, a[12][3] + 1, a[12][4] + 1, a[12][5] + 1);
+    CHECK(a[12] == plainHead, "plain lead head %d%d%d%d%d%d", a[12][0] + 1, a[12][1] + 1, a[12][2] + 1, a[12][3] + 1,
+          a[12][4] + 1, a[12][5] + 1);
     CHECK(bob.mischiefTicks == 0, "conducting is not Mischief");
 }
 
@@ -236,8 +272,10 @@ static void testCycleLoops() {
             const Run r = run(preset(p), kSeeds[0], bounds::kBars * kTicksPerBar, 0, cyc);
             const Tick len = cyc * kTicksPerBar;
             std::vector<std::string> per(bounds::kBars / cyc);
-            for (const groove::Hit& h : r.hits) per[h.tick / len] += std::to_string(h.tick % len) + "." + std::to_string(h.channel) + ";";
-            for (size_t i = 1; i < per.size(); ++i) CHECK(per[i] == per[0], "%s CYCLE %d: cycle %zu differs", name(p), cyc, i);
+            for (const groove::Hit& h : r.hits)
+                per[h.tick / len] += std::to_string(h.tick % len) + "." + std::to_string(h.channel) + ";";
+            for (size_t i = 1; i < per.size(); ++i)
+                CHECK(per[i] == per[0], "%s CYCLE %d: cycle %zu differs", name(p), cyc, i);
         }
     const Run m = run(preset(ringing::kEvensong), kSeeds[0], bounds::kBars * kTicksPerBar, 64, 2);
     std::string a, b;
@@ -253,7 +291,8 @@ static void testEnergy() {
     for (int p = 0; p < ringing::kPresets; ++p) {
         const Run r = run(preset(p), kSeeds[1], bounds::kBars * kTicksPerBar);
         for (const groove::Hit& h : r.hits) CHECK(h.rank < cap::kRanks, "rank %u", h.rank);
-        if (ringing::strikeTicks(preset(p)[ringing::kRate]) == (uint32_t)cap::kTicksPerStep && !ringing::gapTicks(preset(p)[ringing::kRate]))
+        if (ringing::strikeTicks(preset(p)[ringing::kRate]) == (uint32_t)cap::kTicksPerStep &&
+            !ringing::gapTicks(preset(p)[ringing::kRate]))
             for (int b = 0; b < bounds::kBars; ++b) {
                 int n = 0;
                 for (const groove::Hit& h : r.hits) n += (int)(h.tick / kTicksPerBar) == b && h.rank == 0;
@@ -281,7 +320,6 @@ static void testLiveKnobs() {
     CHECK(st.n == 5 && st.method == ringing::kStedman && st.w == 5, "latched %d bells, method %d", st.n, st.method);
 }
 
-
 // A lane on a place sounds once a row, its value the bell
 static void testPlaceTaps() {
     for (const bounds::Course& c : bounds::kCourses) {
@@ -294,12 +332,16 @@ static void testPlaceTaps() {
         for (size_t i = 0; i < r.hits.size(); ++i) {
             const groove::Hit& h = r.hits[i];
             const int row = (int)(i / c.bells), place = (int)(i % c.bells);
-            CHECK(h.channel == place, "places %d on %d: hit %zu on channel %d, place %d", c.method, c.bells, i, h.channel, place);
-            CHECK((int)h.tick == (row * c.bells + place) * cap::kTicksPerStep, "places %d on %d: hit %zu off its offset", c.method, c.bells, i);
+            CHECK(h.channel == place, "places %d on %d: hit %zu on channel %d, place %d", c.method, c.bells, i,
+                  h.channel, place);
+            CHECK((int)h.tick == (row * c.bells + place) * cap::kTicksPerStep,
+                  "places %d on %d: hit %zu off its offset", c.method, c.bells, i);
             CHECK(h.value < c.bells, "places: value %d", h.value);
             if (h.value < c.bells) seen[place] |= 1u << h.value;
         }
-        for (int p = 0; p < w; ++p) CHECK(seen[p] == (1u << w) - 1, "method %d on %d: place %d heard only bells %x", c.method, c.bells, p, seen[p]);
+        for (int p = 0; p < w; ++p)
+            CHECK(seen[p] == (1u << w) - 1, "method %d on %d: place %d heard only bells %x", c.method, c.bells, p,
+                  seen[p]);
     }
 }
 
@@ -316,8 +358,9 @@ static void testRoundsEvent() {
             worlds::tick(s, t, h, 64);
             moved |= s.readings[1] > 0;
         }
-        CHECK(moved && s.readings[0] == 0 && s.readings[1] == 0, "method %d on %d: home to rounds reads TENSION %u PHASE %u", c.method, c.bells,
-              s.readings[0], s.readings[1]);
+        CHECK(moved && s.readings[0] == 0 && s.readings[1] == 0,
+              "method %d on %d: home to rounds reads TENSION %u PHASE %u", c.method, c.bells, s.readings[0],
+              s.readings[1]);
     }
 }
 
@@ -336,7 +379,8 @@ static void testReadingsMove() {
             }
             best = std::max(best, (hi - lo) * 100 / 65535);
         }
-        CHECK(best >= bounds::kReadingMovePct, "reading %s moves only %d%% in 8 bars", ringing::kDesc.readingName[i], best);
+        CHECK(best >= bounds::kReadingMovePct, "reading %s moves only %d%% in 8 bars", ringing::kDesc.readingName[i],
+              best);
         printf("  %-8s moves %d%% in 8 bars (best preset)\n", ringing::kDesc.readingName[i], best);
     }
 }
@@ -363,8 +407,14 @@ static void testFaces() {
         memcpy(copy, s.state, sizeof copy);
         if (garble) {
             auto* st = reinterpret_cast<ringing::State*>(copy);
-            if (garble == 1) { st->n = 200; st->w = 99; st->method = 77; st->change = 250; st->place = 90; st->lastCall = 9; }
-            else memset(copy, 0xFF, sizeof copy);
+            if (garble == 1) {
+                st->n = 200;
+                st->w = 99;
+                st->method = 77;
+                st->change = 250;
+                st->place = 90;
+                st->lastCall = 9;
+            } else memset(copy, 0xFF, sizeof copy);
             for (int p = 0; p < 8; ++p) st->leadHead[p] = (uint8_t)(200 + p);
         }
         c.begin(0);
@@ -384,8 +434,16 @@ static void testFaces() {
 
 static uint64_t hashOf(const Hits& hs) {
     uint64_t x = 1469598103934665603ull;
-    auto mix = [&](uint32_t v) { for (int i = 0; i < 4; ++i) { x ^= (v >> (8 * i)) & 255; x *= 1099511628211ull; } };
-    for (const groove::Hit& h : hs) { mix(h.tick); mix((uint32_t)h.channel << 24 | h.vel << 16 | h.value << 8 | h.rank); }
+    auto mix = [&](uint32_t v) {
+        for (int i = 0; i < 4; ++i) {
+            x ^= (v >> (8 * i)) & 255;
+            x *= 1099511628211ull;
+        }
+    };
+    for (const groove::Hit& h : hs) {
+        mix(h.tick);
+        mix((uint32_t)h.channel << 24 | h.vel << 16 | h.value << 8 | h.rank);
+    }
     return x;
 }
 
@@ -396,13 +454,17 @@ static void testGoldens(const char* path) {
             for (uint32_t seed : kSeeds) {
                 const Run r = run(preset(p), seed, bounds::kBars * kTicksPerBar, mischief);
                 char line[128];
-                snprintf(line, sizeof line, "%s|%u|%u|%zu|%016llx\n", name(p), mischief, seed, r.hits.size(), (unsigned long long)hashOf(r.hits));
+                snprintf(line, sizeof line, "%s|%u|%u|%zu|%016llx\n", name(p), mischief, seed, r.hits.size(),
+                         (unsigned long long)hashOf(r.hits));
                 now += line;
             }
     if (getenv("DBOY_UPDATE_GOLDEN")) {
         FILE* f = fopen(path, "wb");
         CHECK(f, "cannot write %s", path);
-        if (f) { fputs(now.c_str(), f); fclose(f); }
+        if (f) {
+            fputs(now.c_str(), f);
+            fclose(f);
+        }
         printf("  wrote %s\n", path);
         return;
     }

@@ -20,19 +20,19 @@ namespace {
 const gfx::BackdropShelf* gShelf = nullptr;
 
 struct State {
-    worlds::SlotView v;          // copied whole
-    const gfx::Backdrop* bd;     // its world's, or null
-    uint8_t channel;             // the selected lane's channel on it, or worlds::kNoChannel
-    bool choosing;               // the top knobs pick the world
+    worlds::SlotView v;   // copied whole
+    const gfx::Backdrop* bd;   // its world's, or null
+    uint8_t channel;   // the selected lane's channel on it, or worlds::kNoChannel
+    bool choosing;   // the top knobs pick the world
     uint32_t lane[cap::kWorldChannels], part[cap::kWorldChannels];   // FaceIn::lane and ::part
-    int8_t preset;               // the preset its setup is, or -1
-    int8_t slot;                 // A or B
-    const char* up;              // the key that chooses, as it is printed
-    gfx::Pets pets;              // sheet null: not on the card
-    uint32_t hears;              // FaceIn::hears
-    const char* why;             // WorldDesc::why, or null
-    uint16_t rest;               // FaceIn::rest
-    uint8_t loud;                // FaceIn::loud
+    int8_t preset;   // the preset its setup is, or -1
+    int8_t slot;   // A or B
+    const char* up;   // the key that chooses, as it is printed
+    gfx::Pets pets;   // sheet null: not on the card
+    uint32_t hears;   // FaceIn::hears
+    const char* why;   // WorldDesc::why, or null
+    uint16_t rest;   // FaceIn::rest
+    uint8_t loud;   // FaceIn::loud
     bool plays;
 };
 static_assert(sizeof(State) <= cap::kViewStateBytes, "the WORLD view's state over C4's cap");
@@ -71,16 +71,21 @@ void frame(const app::ViewSource& ui, void* st) {
         s.lane[ch] = l < 0 || worlds::sounds(s.v.rank[ch], ui.worldEnergy()) ? s.part[ch] : ghost(s.part[ch]);
     }
     s.choosing = ui.worldChoosing();
-    s.preset = s.v.desc && !s.choosing && !ui.worldTurning() ? (int8_t)worlds::presetOf(*s.v.desc, ui.worldSetup(slot).knobs) : -1;
+    s.preset = s.v.desc && !s.choosing && !ui.worldTurning()
+        ? (int8_t)worlds::presetOf(*s.v.desc, ui.worldSetup(slot).knobs)
+        : -1;
     if (s.v.desc) ui.easedWorld(s.v);
     s.pets = {backdropOf(gfx::kPetsSheet), ui.moves()};
     const uint8_t ear = ui.worldSetup(slot).hear;
     s.hears = ear < cap::kLanes ? app::kPartHex[ear] : 0;
     s.rest = ui.rest();
-    s.why = s.v.desc && s.v.desc->why ? s.v.desc->why(ui.worldSetup(slot).knobs, s.channel, ui.worldSetup(slot).cycle) : nullptr;
+    s.why = s.v.desc && s.v.desc->why ? s.v.desc->why(ui.worldSetup(slot).knobs, s.channel, ui.worldSetup(slot).cycle)
+                                      : nullptr;
     s.loud = ui.worldLoud(slot);
     s.plays = ui.plays();
-    if (!s.plays && s.v.desc && s.v.desc->ride) memcpy(s.v.knobs, ui.worldSetup(slot).knobs, sizeof s.v.knobs);   // stopped no tick reads them, and the yard shows them. Another world's picture is its state: it would jump to knobs it has not played yet
+    // stopped no tick reads them, and the yard shows them. Another world's picture is its state: it would jump to knobs
+    // it has not played yet
+    if (!s.plays && s.v.desc && s.v.desc->ride) memcpy(s.v.knobs, ui.worldSetup(slot).knobs, sizeof s.v.knobs);
     s.bd = s.v.desc && gShelf ? gShelf->find(s.v.desc->id) : nullptr;
 }
 
@@ -88,18 +93,26 @@ const gfx::Backdrop* backdrop(const void* st) { return static_cast<const State*>
 
 constexpr uint32_t kAccent = 0xf0c060;
 
-// What world and preset it is, or why it is silent, and the key that changes it (choosing, the names are the page's: gfx/Screen.cpp).
+// What world and preset it is, or why it is silent, and the key that changes it (choosing, the names are the page's:
+// gfx/Screen.cpp).
 void drawTitle(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d) {
     Str<64> t;
     t.add(s.up).add("  ").add(d->name);
     if (s.why) t.add(GLYPH_DOT).add(s.why);
     else if (s.preset >= 0) t.add(GLYPH_DOT).add(d->preset[s.preset].name);
-    for (int i = 0; i < t.n; ++i) if (t.s[i] >= 'a' && t.s[i] <= 'z') t.s[i] = (char)(t.s[i] - 'a' + 'A');
+    for (int i = 0; i < t.n; ++i)
+        if (t.s[i] >= 'a' && t.s[i] <= 'z') t.s[i] = (char)(t.s[i] - 'a' + 'A');
     gfx::names::title(c, t.c_str(), gfx::names::kInk);
 }
 
 void drawScene(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d, Rect a) {
-    worlds::FaceIn in{s.v.state, s.v.knobs, {}, s.v.cycle, s.channel, s.v.mischiefFired, kAccent, {}, {}, s.pets.sheet ? &s.pets : nullptr, s.bd, backdropOf(d->id + gfx::kCast), s.hears, s.rest};
+    worlds::FaceIn in{s.v.state, s.v.knobs,
+                      {},        s.v.cycle,
+                      s.channel, s.v.mischiefFired,
+                      kAccent,   {},
+                      {},        s.pets.sheet ? &s.pets : nullptr,
+                      s.bd,      backdropOf(d->id + gfx::kCast),
+                      s.hears,   s.rest};
     memcpy(in.lane, s.lane, sizeof in.lane);
     memcpy(in.part, s.part, sizeof in.part);
     for (int i = 0; i < cap::kReadings; ++i) in.readings[i] = s.v.readings[i];
@@ -116,7 +129,7 @@ void draw(gfx::Canvas& c, const void* st, Rect a) {
     drawScene(c, s, d, a);
     if (!s.choosing) drawTitle(c, s, d);
 }
-}  // namespace
+}   // namespace
 
 const ViewDesc kWorld = {"WORLD", sizeof(State), frame, draw, backdrop};
 
@@ -132,4 +145,4 @@ void worldOnShow(const app::ViewSource& ui, worlds::SlotView& v, int& slot, uint
 void setBackdrops(const gfx::BackdropShelf* shelf) { gShelf = shelf; }
 const gfx::Backdrop* backdropOf(core::UnitId unit) { return gShelf ? gShelf->find(unit) : nullptr; }
 
-}  // namespace views
+}   // namespace views

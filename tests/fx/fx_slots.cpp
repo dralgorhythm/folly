@@ -1,4 +1,5 @@
-// The send slots (FxSection::setSlot): A and B each hold one shared effect; one taken out hears nothing more and rings out to sleep.
+// The send slots (FxSection::setSlot): A and B each hold one shared effect; one taken out hears nothing more and rings
+// out to sleep.
 #include <cmath>
 #include <cstdio>
 
@@ -41,7 +42,8 @@ int main() {
     s.init(kSr);
     app::FxSettings fs;
     app::defaultFx(fs);
-    for (int p = 0; p < kFeeds; ++p) for (int c = 0; c < app::kSends; ++c) fs.send[p][c] = 0;
+    for (int p = 0; p < kFeeds; ++p)
+        for (int c = 0; c < app::kSends; ++c) fs.send[p][c] = 0;
     fs.send[0][0] = 100;   // column A only
     s.apply(fs, 120);
     ok(s.slotEffect(0) == S::DELAY && s.slotEffect(1) == S::REVERB, "the defaults: A = DELAY, B = REVERB");
@@ -53,7 +55,8 @@ int main() {
     run(s, 0.3f, true);
     ok(!s.asleep(S::CHORUS) && !s.asleep(S::DELAY), "the chorus hears it; the delay is still ringing out");
     run(s, 12.0f, true);   // the tail to -100 dB, then the delay's longest time and 1.5 s more
-    ok(s.asleep(S::DELAY) && !s.asleep(S::CHORUS) && s.asleep(S::REVERB), "out of its slot, the delay rings out and sleeps");
+    ok(s.asleep(S::DELAY) && !s.asleep(S::CHORUS) && s.asleep(S::REVERB),
+       "out of its slot, the delay rings out and sleeps");
     s.setSlot(1, S::CHORUS);
     ok(s.slotEffect(0) == S::REVERB && s.slotEffect(1) == S::CHORUS, "B asks for A's chorus: they swap");
     ok(s.sendLevel(0, S::REVERB) > 0.7f && s.sendLevel(0, S::CHORUS) == 0.0f, "column A now feeds the reverb");
@@ -62,7 +65,8 @@ int main() {
     fs.send[0][0] = 0;
     fs.send[0][2] = 90;   // the chorus's own column, while it has no slot
     s.apply(fs, 120);
-    ok(s.sendLevel(0, S::CHORUS) == 0.0f && s.sendLevel(0, S::DELAY) == 0.0f, "no slot: the chorus hears nothing (its old column is retired)");
+    ok(s.sendLevel(0, S::CHORUS) == 0.0f && s.sendLevel(0, S::DELAY) == 0.0f,
+       "no slot: the chorus hears nothing (its old column is retired)");
     s.setSlot(1, S::CHORUS);
     ok(s.sendLevel(0, S::CHORUS) == 0.0f, "in a slot, the chorus hears only that slot's column");
     {
@@ -71,7 +75,8 @@ int main() {
         ps.slots[1] = app::SLOT_DELAY;
         ps.send[0][0] = 100;
         s.apply(ps, 120);
-        ok(s.slotEffect(0) == S::REVERB && s.slotEffect(1) == S::DELAY && s.sendLevel(0, S::REVERB) > 0.7f, "apply: the project's slots, A = REVERB");
+        ok(s.slotEffect(0) == S::REVERB && s.slotEffect(1) == S::DELAY && s.sendLevel(0, S::REVERB) > 0.7f,
+           "apply: the project's slots, A = REVERB");
         ps.slots[0] = app::SLOT_DELAY;
         ps.slots[1] = app::SLOT_CHORUS;
         s.apply(ps, 120);
@@ -85,16 +90,19 @@ int main() {
         t.init(kSr);
         app::FxSettings ts;
         app::defaultFx(ts);
-        for (int p = 0; p < kFeeds; ++p) for (int c = 0; c < app::kSends; ++c) ts.send[p][c] = 0;
+        for (int p = 0; p < kFeeds; ++p)
+            for (int c = 0; c < app::kSends; ++c) ts.send[p][c] = 0;
         ts.send[2][0] = 30;
         t.apply(ts, 120);
         t.setThrow(2, 0, true);
-        ok(t.thrown(2, 0) && t.sendLevel(2, S::DELAY) == 1.0f && t.sendLevel(2, S::REVERB) == 0.0f, "a throw: the slot's send is full");
+        ok(t.thrown(2, 0) && t.sendLevel(2, S::DELAY) == 1.0f && t.sendLevel(2, S::REVERB) == 0.0f,
+           "a throw: the slot's send is full");
         t.setThrow(2, 0, false);
         ok(!t.thrown(2, 0) && std::fabs(t.sendLevel(2, S::DELAY) - 30.0f / 127.0f) < 1e-6f, "let go: back to the knob");
         t.setThrow(2, 1, true);
         t.setSlot(1, S::CHORUS);
-        ok(t.sendLevel(2, S::CHORUS) == 1.0f && t.sendLevel(2, S::REVERB) == 0.0f, "a held throw follows its slot's effect");
+        ok(t.sendLevel(2, S::CHORUS) == 1.0f && t.sendLevel(2, S::REVERB) == 0.0f,
+           "a held throw follows its slot's effect");
         t.setThrow(kFeeds, 0, true);
         ok(!t.thrown(0, 0) && !t.thrown(kFeeds - 1, 0), "out of range: nothing thrown");
     }
@@ -104,7 +112,8 @@ int main() {
         t.init(kSr);
         app::FxSettings ts;
         app::defaultFx(ts);
-        for (int p = 0; p < kFeeds; ++p) for (int c = 0; c < app::kSends; ++c) ts.send[p][c] = 0;
+        for (int p = 0; p < kFeeds; ++p)
+            for (int c = 0; c < app::kSends; ++c) ts.send[p][c] = 0;
         ts.send[0][0] = 100;
         ts.amp[0][0] = 2;
         t.apply(ts, 120);
@@ -125,7 +134,8 @@ int main() {
         t.setInsertOn(0, true);
         t.apply(ts, 120);
         run(t, 0.05f, true);
-        ok(std::fabs(t.sendLevel(0, S::DELAY) - 100.0f / 127.0f) < 1e-6f && t.ampRunning(0) && !t.asleep(S::DELAY), "both on again: back to the knobs");
+        ok(std::fabs(t.sendLevel(0, S::DELAY) - 100.0f / 127.0f) < 1e-6f && t.ampRunning(0) && !t.asleep(S::DELAY),
+           "both on again: back to the knobs");
         t.setSlotOn(cap::kSendSlots, false);
         t.setInsertOn(kFeeds, false);
         ok(t.slotOn(0) && t.slotOn(1) && t.insertOn(0) && t.insertOn(kFeeds - 1), "out of range: nothing switches");

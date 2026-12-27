@@ -8,7 +8,8 @@ namespace midi {
 // Byte-at-a-time MIDI 1.0 parser: channel messages, clock, start, continue, stop and song position.
 //   * running status: a data byte with no new status repeats the last channel status
 //   * real-time bytes (0xF8..0xFF) are legal anywhere, even inside a message, and don't disturb it
-//   * system exclusive is skipped whole; system common bytes cancel running status, and only song position (0xF2) is read
+//   * system exclusive is skipped whole; system common bytes cancel running status, and only song position (0xF2) is
+//   read
 //   * note-on with velocity 0 becomes a note-off (velocity 64), as the specification says
 //   * channel filter: 0 = omni, 1..16 = that channel only
 class Parser {
@@ -17,8 +18,12 @@ class Parser {
 
     // True when `b` completed a message that passes the filter; it is in `out`.
     bool feed(uint8_t b, Event& out) {
-        if (b >= 0xF8) {                                // real time: leaves the state untouched
-            const Type t = b == 0xF8 ? Type::Clock : b == 0xFA ? Type::Start : b == 0xFB ? Type::Continue : b == 0xFC ? Type::Stop : Type::None;
+        if (b >= 0xF8) {   // real time: leaves the state untouched
+            const Type t = b == 0xF8 ? Type::Clock
+                : b == 0xFA          ? Type::Start
+                : b == 0xFB          ? Type::Continue
+                : b == 0xFC          ? Type::Stop
+                                     : Type::None;
             if (t == Type::None) return false;
             Event e;
             e.type = t;
@@ -26,7 +31,7 @@ class Parser {
             return true;
         }
         if (b >= 0x80) {
-            if (b == 0xF0) {                            // sysex: skip until 0xF7
+            if (b == 0xF0) {   // sysex: skip until 0xF7
                 sysex_ = true;
                 status_ = 0;
             } else if (b == 0xF7) {
@@ -37,7 +42,7 @@ class Parser {
                 status_ = b;
                 need_ = 2;
                 count_ = 0;
-            } else if (b >= 0xF1) {                     // other system common: its data bytes are skipped
+            } else if (b >= 0xF1) {   // other system common: its data bytes are skipped
                 sysex_ = false;
                 status_ = 0;
             } else {
@@ -56,7 +61,7 @@ class Parser {
             out = Event{Type::SongPosition, 0, data_[0], data_[1]};
             return true;
         }
-        count_ = 0;                                     // running status
+        count_ = 0;   // running status
 
         const uint8_t ch = status_ & 0x0F;
         if (filter_ != 0 && ch != filter_ - 1) return false;
@@ -80,7 +85,11 @@ class Parser {
         return true;
     }
 
-    void reset() { status_ = 0; count_ = 0; sysex_ = false; }
+    void reset() {
+        status_ = 0;
+        count_ = 0;
+        sysex_ = false;
+    }
 
    private:
     static uint8_t needFor(uint8_t status) {
@@ -96,6 +105,6 @@ class Parser {
     bool sysex_ = false;
 };
 
-}  // namespace midi
+}   // namespace midi
 
 #endif

@@ -33,22 +33,27 @@ int Panel::curLaneIndex() const { return ps.sel; }
 
 bool Panel::laneHasContent(int ln) const {
     if (lanePlaysOn(pj_, pattern(), ln)) return true;
-    for (int i = 0; i < pattern().lanes[ln].len; ++i) if (stepOn(step(ln, i))) return true;   // steps under a sound this build lacks are there to take, though silent
+    // steps under a sound this build lacks are there to take, though silent
+    for (int i = 0; i < pattern().lanes[ln].len; ++i)
+        if (stepOn(step(ln, i))) return true;
     return false;
 }
 
 // Where a lane starts after a change of instrument: at its role's loudness in the mix.
 constexpr int kSamplerStartLoud = 18;   // COLOUR LOUD: the middle of the sample packs' (content/kits/card.json)
-// 0.1 dB, from the packs' level of a role (tools/sample_pack.py LEVELS) to the role's level in a song (content/engines/presets.json "targets").
+// 0.1 dB, from the packs' level of a role (tools/sample_pack.py LEVELS) to the role's level in a song
+// (content/engines/presets.json "targets").
 static int samplerStartTrim(uint8_t role) {
     switch ((Role)role) {
         case Role::Kick: return 45;
         case Role::Tom: return 35;
         case Role::Snare: return 25;
-        case Role::Hat: case Role::Ride: return -175;
+        case Role::Hat:
+        case Role::Ride: return -175;
         case Role::Perc: return -85;
         case Role::Bass: return -70;
-        case Role::Chord: case Role::Lead: return -110;
+        case Role::Chord:
+        case Role::Lead: return -110;
         case Role::Pad: return -215;
         default: return -135;
     }
@@ -103,7 +108,8 @@ void Panel::soundComes(int ln, const Sound& to) {
 bool Panel::rootMoves(int ln, const Sound& to) const {
     const Sound& was = pj_.sounds[ln];
     if (isSoundRole(to.role) && to.role != was.role) return true;   // its gate, if not its ROOT
-    for (const Ground& g : pj_.grounds) if (rootWith(g.lanes[ln], was, to, engines::paramsOf) != g.lanes[ln].root) return true;
+    for (const Ground& g : pj_.grounds)
+        if (rootWith(g.lanes[ln], was, to, engines::paramsOf) != g.lanes[ln].root) return true;
     return false;
 }
 
@@ -132,10 +138,12 @@ bool Panel::takePhrase(int ln, const Phrase& ph) {
     undo_.wide();   // the project's phrase table
     const AudioHold hold(engine_);
     uint16_t under[kTableSlots * cap::kCardMoves];
-    if (keepPhrase(pj_, ph, under, tp_.cards.phrasesUnder(under, (int)(sizeof(under) / sizeof(under[0])))) < 0) return false;
+    if (keepPhrase(pj_, ph, under, tp_.cards.phrasesUnder(under, (int)(sizeof(under) / sizeof(under[0])))) < 0)
+        return false;
     LaneHead& h = pattern().lanes[ln];
     h.phrase = ph.id;
-    (heardFrom(h) == SRC_PHRASE ? h.len : h.lenAway) = (uint8_t)clampi(ph.len, 1, kLenMax);   // a lane on its own steps keeps their length
+    // a lane on its own steps keeps their length
+    (heardFrom(h) == SRC_PHRASE ? h.len : h.lenAway) = (uint8_t)clampi(ph.len, 1, kLenMax);
     h.rotate = (uint8_t)(ph.len ? h.rotate % ph.len : 0);
     return true;
 }
@@ -158,7 +166,8 @@ void Panel::emptyLane(Ground& g, int ln) {
     clearLaneLocks(g, ln);
 }
 
-// A sampler's values are its lane pages, and its GLOBAL page where CATHODE keeps it; a synth's are CATHODE's nine pages (audio/Sounds.h).
+// A sampler's values are its lane pages, and its GLOBAL page where CATHODE keeps it; a synth's are CATHODE's nine pages
+// (audio/Sounds.h).
 int16_t& Panel::pageValue(int page, int param) {
     audio::sounds::Pages* pg = audio::sounds::pagesOf(sound());
     return isSamplerPart(curSound()) && page != PG_GLOB ? pg[lanePageIndex(page)][param] : pg[page][param];
@@ -170,7 +179,10 @@ int Panel::pageValue(int page, int param) const {
 }
 
 int Panel::lockKeyFor(int page, int param) const {
-    if (page == PG_FXSEND) return param == 0 ? kLockColour + engines::colour::DELAY : param == 1 ? kLockColour + engines::colour::REVERB : -1;
+    if (page == PG_FXSEND)
+        return param == 0 ? kLockColour + engines::colour::DELAY
+            : param == 1  ? kLockColour + engines::colour::REVERB
+                          : -1;
     const int rk = page * kParamsPerPage + param;
     if (app::rtFxLock((uint8_t)rk)) return kLockFx + (rk - app::kRtFxLock);   // an effect parameter (app::kFxLocks)
     if (page >= PG_COUNT) return -1;
@@ -181,7 +193,9 @@ int Panel::lockKeyFor(int page, int param) const {
     return page < kSynthPages ? page * kParamsPerPage + param : -1;
 }
 
-static bool sendKey(int key) { return key == kLockColour + engines::colour::DELAY || key == kLockColour + engines::colour::REVERB; }
+static bool sendKey(int key) {
+    return key == kLockColour + engines::colour::DELAY || key == kLockColour + engines::colour::REVERB;
+}
 int16_t Panel::toLock(int key, int v) { return sendKey(key) ? sendToColour(v) : (int16_t)v; }
 int Panel::fromLock(int key, int16_t v) { return sendKey(key) ? sendFromColour(v) : v; }
 
@@ -192,7 +206,8 @@ bool Panel::lockHas(int key) const {
     if (pos < 0 || key < 0) return false;
     int first = 0;
     const int n = findLocks(pattern(), pos, &first);
-    for (int i = 0; i < n; ++i) if (pattern().locks[first + i].key == key) return true;
+    for (int i = 0; i < n; ++i)
+        if (pattern().locks[first + i].key == key) return true;
     return false;
 }
 
@@ -233,7 +248,10 @@ int Panel::paramMax(int page, int param) const {
 
 void Panel::sampleKnobTurned(int lane, int page, int param) {
     if (page == PG_SMP || page == PG_LOOP) loopKnobAt_ = clock_.nowMs();
-    if (page == PG_SLC && (param == SLC_SENS || param == SLC_GRID)) { sliceCutFor_ = laneSample(lane); sliceCutAt_ = clock_.nowMs(); }
+    if (page == PG_SLC && (param == SLC_SENS || param == SLC_GRID)) {
+        sliceCutFor_ = laneSample(lane);
+        sliceCutAt_ = clock_.nowMs();
+    }
 }
 int Panel::paramMin(int page, int param) const { return pageDef(page).p[param].min; }
 
@@ -276,13 +294,15 @@ bool Panel::setLaneSample(int li, int sample) {
     Str<40> lab;
     lab.add("SAMPLE ON LANE ").num(li + 1);
     undo_.name(lab.c_str());
-    const auto oneShot = [this](int i) { return i >= 0 && i < lib_.count && lib_.items[i].role != 0; };   // a break or a loop has no role: SampleLib::applyTags
+    // a break or a loop has no role: SampleLib::applyTags
+    const auto oneShot = [this](int i) { return i >= 0 && i < lib_.count && lib_.items[i].role != 0; };
     {
         const AudioHold hold(engine_);
         if (!isSamplerPart(li)) return false;   // (a landing put another engine here: these are not its values)
         audio::sounds::Pages* pg = audio::sounds::pagesOf(pj_.sounds[li]);
         int16_t &v = pg[lanePageIndex(PG_SMP)][0], &mode = pg[lanePageIndex(PG_SLC)][SLC_MODE];
-        if (mode == SLICE_SYNC && oneShot(sample) && !oneShot(v)) mode = SLICE_OFF;   // a hit or a note where a loop ran: the lane's steps play it
+        // a hit or a note where a loop ran: the lane's steps play it
+        if (mode == SLICE_SYNC && oneShot(sample) && !oneShot(v)) mode = SLICE_OFF;
         v = (int16_t)sample;
     }
     browser_.lanePicked(li, sample);
@@ -309,7 +329,8 @@ void Panel::sampleGivesRole(int li, int was) {
     if (!isSamplerPart(li)) return;   // (as in setLaneSample)
     const uint8_t has = pj_.sounds[li].role, own = roleOf(laneSample(li));
     if (isSoundRole(own)) giveRole(li, own);
-    else if (roleDesc(has).autoFollow != Follow::Free && (was < 0 || roleOf(was))) giveRole(li, 0);   // after another with none, the role is one a hand gave
+    // after another with none, the role is one a hand gave
+    else if (roleDesc(has).autoFollow != Follow::Free && (was < 0 || roleOf(was))) giveRole(li, 0);
 }
 
 void Panel::sampleRests() {
@@ -328,7 +349,11 @@ void Panel::pickPut(const Pick& p, int sample) {
         const int was = laneSample(p.lane);
         setLaneSample(p.lane, sample);
         if (roleLane_ != p.lane) {
-            if (roleLane_ >= 0) { roleAt_ = clock_.nowMs() - SampleBrowser::kPreviewDelayMs; sampleRests(); }   // another lane's was still to come
+            // another lane's was still to come
+            if (roleLane_ >= 0) {
+                roleAt_ = clock_.nowMs() - SampleBrowser::kPreviewDelayMs;
+                sampleRests();
+            }
             roleLane_ = (int8_t)p.lane;
             roleWas_ = (int16_t)was;
         }
@@ -338,7 +363,10 @@ void Panel::pickPut(const Pick& p, int sample) {
         Ground& g = pattern();
         const int pos = stepPos(p.lane, p.step);
         if (sample < 0) removeLock(g, pos, kSampleKey);
-        else if (!setLock(g, pos, kSampleKey, (int16_t)sample)) { say(lockRefusal(g, pos)); return; }
+        else if (!setLock(g, pos, kSampleKey, (int16_t)sample)) {
+            say(lockRefusal(g, pos));
+            return;
+        }
         Str<40> lab;
         lab.add("SAMPLE ON STEP ").num(p.step + 1);
         undo_.name(lab.c_str());
@@ -355,7 +383,8 @@ const SliceMap* Panel::shownSlices() const {
     return findSlices(pj_, laneSample(curLaneIndex()));
 }
 
-bool Panel::shownLoop(uint32_t& start, uint32_t& end, double& fade, double& lap, int xfade, int sample, double* in) const {
+bool Panel::shownLoop(uint32_t& start, uint32_t& end, double& fade, double& lap, int xfade, int sample,
+                      double* in) const {
     if (!isSamplerPart(curSound())) return false;
     const audio::sounds::Pages* pg = audio::sounds::pagesOf(pj_.sounds[curLaneIndex()]);
     const int smp = laneSample(curLaneIndex());
@@ -369,7 +398,8 @@ bool Panel::shownLoop(uint32_t& start, uint32_t& end, double& fade, double& lap,
     LoopRegion r;
     loopRegion(sm, lp, it.length, it.rate, r);
     if (lp[LP_AUTO] != AUTO_OFF) {
-        const LoopFit* f = findLoopFit(pj_, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(pg[lanePageIndex(PG_LOOP)]), loopInKey(sm, lp));
+        const LoopFit* f = findLoopFit(pj_, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH],
+                                       loopFadeKey(pg[lanePageIndex(PG_LOOP)]), loopInKey(sm, lp));
         if (f && f->frames == it.length) {   // must match audio/Sampler.cpp applyLoopFit
             r.start = lp[LP_IN] && !rev ? fmin(r.start, f->start) : f->start;
             r.end = lp[LP_IN] && rev ? fmax(r.end, f->end) : f->end;
@@ -382,7 +412,8 @@ bool Panel::shownLoop(uint32_t& start, uint32_t& end, double& fade, double& lap,
     fade = r.fade;
     if (in) *in = r.in;
     const double once = r.in * (r.end - r.start), from = r.start + once, to = r.end - once;
-    lap = rev ? ((double)it.length - 1.0 - r.fade < to ? (double)it.length - 1.0 - r.fade : to) - r.start : r.end - (from > r.fade ? from : r.fade);
+    lap = rev ? ((double)it.length - 1.0 - r.fade < to ? (double)it.length - 1.0 - r.fade : to) - r.start
+              : r.end - (from > r.fade ? from : r.fade);
     return true;
 }
 
@@ -406,7 +437,9 @@ void Panel::lockTo(int key, int16_t v, UnitId madeFor) {
     ps.markLockEdited();
 }
 
-Toast Panel::lockRefusal(const Ground& g, int pos) { return findLocks(g, pos, nullptr) >= kLocksPerStep ? Toast::StepLocksFull : Toast::PatternLocksFull; }
+Toast Panel::lockRefusal(const Ground& g, int pos) {
+    return findLocks(g, pos, nullptr) >= kLocksPerStep ? Toast::StepLocksFull : Toast::PatternLocksFull;
+}
 Toast Panel::cardFailure() { return cardOr(Toast::CardWriteFailed); }
 
-}  // namespace app
+}   // namespace app

@@ -1,6 +1,6 @@
-// phrase_card <dir>: writes the phrases that are not compiled in (FactoryPhrases.h) as <dir>/FACTORY1.PHR ..., project files of
-// cap::kProjectPhrases phrases each, which board::Card::readPhrases reads from /PHRASES/FACTORY. Built with DBOY_ALL_PHRASES; tools/phrases.py card
-// runs it.
+// phrase_card <dir>: writes the phrases that are not compiled in (FactoryPhrases.h) as <dir>/FACTORY1.PHR ..., project
+// files of cap::kProjectPhrases phrases each, which board::Card::readPhrases reads from /PHRASES/FACTORY. Built with
+// DBOY_ALL_PHRASES; tools/phrases.py card runs it.
 #include <stdio.h>
 
 #include <string>
@@ -18,7 +18,10 @@ bool isBuiltin(uint16_t id) {   // PhraseTable.inc's ids, as text: this build ha
         char line[4096];
         bool rows = false;
         while (f && fgets(line, sizeof line, f)) {
-            if (std::string(line).find("kFactoryPhrases[]") != std::string::npos) { rows = true; continue; }
+            if (std::string(line).find("kFactoryPhrases[]") != std::string::npos) {
+                rows = true;
+                continue;
+            }
             unsigned v;
             if (rows && sscanf(line, " {%u,", &v) == 1) ids.push_back((uint16_t)v);
         }
@@ -32,10 +35,13 @@ struct FileSink : app::ByteSink {
     FILE* f;
     bool write(const void* d, size_t n) override { return fwrite(d, 1, n, f) == n; }
 };
-}  // namespace
+}   // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 2) { fprintf(stderr, "usage: phrase_card <dir>\n"); return 2; }
+    if (argc != 2) {
+        fprintf(stderr, "usage: phrase_card <dir>\n");
+        return 2;
+    }
     static app::Project pj;
     app::Phrase ph;
     int file = 0, inFile = 0, total = 0;
@@ -55,7 +61,10 @@ int main(int argc, char** argv) {
             app::makeProject(pj, nullptr);   // the smallest project
             snprintf(pj.name, sizeof pj.name, "PHRASES %d", (file + 1) % 100);
         }
-        if (app::keepPhrase(pj, ph) < 0) { fprintf(stderr, "phrase %d did not fit\n", ph.id); return 1; }
+        if (app::keepPhrase(pj, ph) < 0) {
+            fprintf(stderr, "phrase %d did not fit\n", ph.id);
+            return 1;
+        }
         ++total;
         if (++inFile == cap::kProjectPhrases && !flush()) return 1;
     }

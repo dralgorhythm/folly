@@ -18,16 +18,26 @@ namespace gfx {   // their own file is left out of this test
 Waves gWaves;
 Columns gColumns;
 PictureVoice gPictureVoice;
-}  // namespace gfx
+}   // namespace gfx
 
 using namespace gfx;
 
 static int fails = 0;
-#define CHECK(ok, ...) do { if (!(ok)) { printf("FAIL %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); ++fails; } } while (0)
+#define CHECK(ok, ...) \
+    do { \
+        if (!(ok)) { \
+            printf("FAIL %d: ", __LINE__); \
+            printf(__VA_ARGS__); \
+            printf("\n"); \
+            ++fails; \
+        } \
+    } while (0)
 
 static int16_t ring[spectrum::kSamples];
 static void sine(float hz, float loud, int head = 0) {
-    for (int i = 0; i < spectrum::kSamples; ++i) ring[(head + i) % spectrum::kSamples] = (int16_t)lrintf(32767.0f * loud * sinf(6.2831853f * hz * (float)i / spectrum::kRate));
+    for (int i = 0; i < spectrum::kSamples; ++i)
+        ring[(head + i) % spectrum::kSamples] =
+            (int16_t)lrintf(32767.0f * loud * sinf(6.2831853f * hz * (float)i / spectrum::kRate));
 }
 
 static void testSpectrum() {
@@ -40,25 +50,32 @@ static void testSpectrum() {
             const int top = (int)(std::max_element(out, out + spectrum::kPitches) - out);
             const float at = spectrum::pitchAt((float)top), cents = 1200.0f * log2f(at / hz);
             CHECK(fabsf(cents) < (hz < 100.0f ? 250.0f : 90.0f), "%.0f Hz stands at %.0f Hz", (double)hz, (double)at);
-            const float lean = std::min(19.2f, std::max(-3.2f, 3.2f * log2f(hz / 100.0f))), db = (float)out[top] * 0.5f + spectrum::kFloorDb, want = 20.0f * log10f(loud) + lean;
-            CHECK(fabsf(db - want) < 4.0f, "%.0f Hz at %.2f is %.1f dB, not %.1f", (double)hz, (double)loud, (double)db, (double)want);
+            const float lean = std::min(19.2f, std::max(-3.2f, 3.2f * log2f(hz / 100.0f))),
+                        db = (float)out[top] * 0.5f + spectrum::kFloorDb, want = 20.0f * log10f(loud) + lean;
+            CHECK(fabsf(db - want) < 4.0f, "%.0f Hz at %.2f is %.1f dB, not %.1f", (double)hz, (double)loud, (double)db,
+                  (double)want);
         }
     }
     memset(ring, 0, sizeof ring);
     spectrum::of(ring, 0, out);
     CHECK(*std::max_element(out, out + spectrum::kPitches) == 0, "silence is flat");
-    for (int i = 0; i < spectrum::kSamples; ++i) ring[i] = i & 32 ? 32767 : -32768;   // as loud as it gets: nothing may wrap round
+    // as loud as it gets: nothing may wrap round
+    for (int i = 0; i < spectrum::kSamples; ++i) ring[i] = i & 32 ? 32767 : -32768;
     spectrum::of(ring, 0, out);
     const float first = spectrum::kRate / 64.0f;
     const int top = (int)(std::max_element(out, out + spectrum::kPitches) - out);
-    CHECK(fabsf(spectrum::pitchAt((float)top) / first - 1.0f) < 0.06f, "a full square stands at %.0f Hz", (double)spectrum::pitchAt((float)top));
+    CHECK(fabsf(spectrum::pitchAt((float)top) / first - 1.0f) < 0.06f, "a full square stands at %.0f Hz",
+          (double)spectrum::pitchAt((float)top));
 }
 
 static void testHeard() {
     uint8_t hit[spectrum::kPitches], none[spectrum::kPitches] = {};
     for (int i = 0; i < spectrum::kPitches; ++i) hit[i] = (uint8_t)(i > 40 && i < 60 ? 160 : 60);
     uint32_t now = 100000;
-    { const Heard h(7, now, none); CHECK(h.opened() && h.rest(30) > -66.0f, "a lane not heard yet has a low range"); }
+    {
+        const Heard h(7, now, none);
+        CHECK(h.opened() && h.rest(30) > -66.0f, "a lane not heard yet has a low range");
+    }
     float before = 0.0f, most = 0.0f;
     std::vector<float> went;
     for (int n = 0; n < 40; ++n) {
@@ -71,17 +88,32 @@ static void testHeard() {
         before = at;
         went.push_back(at);
         float past[Heard::kSpan];
-        if (n == 14) { h.past(400, past); CHECK(fabsf(past[25] - went[2]) < 8.0f && past[25] > past[5] + 20.0f, "the echo has the hit's shape (%.1f, was %.1f)", (double)past[25], (double)went[2]); }
-        if (n == 39) { h.past(400, past); CHECK(past[25] < -75.0f, "and goes by (%.1f)", (double)past[25]); }
+        if (n == 14) {
+            h.past(400, past);
+            CHECK(fabsf(past[25] - went[2]) < 8.0f && past[25] > past[5] + 20.0f,
+                  "the echo has the hit's shape (%.1f, was %.1f)", (double)past[25], (double)went[2]);
+        }
+        if (n == 39) {
+            h.past(400, past);
+            CHECK(past[25] < -75.0f, "and goes by (%.1f)", (double)past[25]);
+        }
     }
     CHECK(most < 14.0f, "it sinks softly: %.1f dB in a picture at most", (double)most);
     {   // one pitch in a lane whose others are at the floor
         uint8_t one[spectrum::kPitches] = {};
         for (int i = 60; i < 70; ++i) one[i] = 170;
         const float floor[Heard::kSpan] = {-90, -90, -90, -90, -90, -90, -90, -90, -90, -90};
-        for (int n = 0; n < 30; ++n) { const Heard h(9, now += 33, one, floor); CHECK(h.rest(4) <= -89.0f, "a pitch without sound rests at %.0f dB", (double)h.rest(4)); }
+        for (int n = 0; n < 30; ++n) {
+            const Heard h(9, now += 33, one, floor);
+            CHECK(h.rest(4) <= -89.0f, "a pitch without sound rests at %.0f dB", (double)h.rest(4));
+        }
     }
-    { const Heard h(8, now, none); float past[Heard::kSpan]; h.past(400, past); CHECK(h.opened() && past[25] <= spectrum::kFloorDb, "another lane has no echo of the last one"); }
+    {
+        const Heard h(8, now, none);
+        float past[Heard::kSpan];
+        h.past(400, past);
+        CHECK(h.opened() && past[25] <= spectrum::kFloorDb, "another lane has no echo of the last one");
+    }
 }
 
 static std::vector<uint8_t> file;
@@ -95,8 +127,8 @@ static std::vector<uint16_t> picture(const Canvas& cv) {
 
 // The banks of mist in a picture, by their colours, in art pixels.
 struct Mist {
-    int land = 1000, straight = 0, square = 0, banks = 0;   // the least between two banks, the longest level edge, whether a highest bank's end is
-                                                            // not round
+    // the least between two banks, the longest level edge, whether a highest bank's end is not round
+    int land = 1000, straight = 0, square = 0, banks = 0;
     explicit Mist(const std::vector<uint16_t>& px) {
         const auto at = [&](int x, int y) { return px[(size_t)(y * 3 + 1) * kWidth + (size_t)x * 3 + 1]; };
         int left = theatre::kAcross, thick[theatre::kAcross] = {};
@@ -105,7 +137,11 @@ struct Mist {
             int was = -1, level = 0, wide = 0;
             for (int x = 14; x < theatre::kAcross - 14; ++x) {   // between the curtain's halves
                 int top = -1, last = -1;
-                for (int y = 40; y < theatre::kBase; ++y) if (at(x, y) == mine) { if (top < 0) top = y; last = y; }
+                for (int y = 40; y < theatre::kBase; ++y)
+                    if (at(x, y) == mine) {
+                        if (top < 0) top = y;
+                        last = y;
+                    }
                 wide += top >= 0;
                 level = top >= 0 && top == was ? level + 1 : 0;
                 straight = std::max(straight, level + 1);
@@ -114,7 +150,11 @@ struct Mist {
                 if (last < 0) continue;
                 for (int m = 1; m < n; ++m) {
                     const uint16_t theirs = rgb565(theatre::mist(m));
-                    for (int y = last + 1; y < theatre::kBase; ++y) if (at(x, y) == theirs) { land = std::min(land, y - last - 1); break; }
+                    for (int y = last + 1; y < theatre::kBase; ++y)
+                        if (at(x, y) == theirs) {
+                            land = std::min(land, y - last - 1);
+                            break;
+                        }
                 }
             }
             banks += wide > 40;
@@ -155,8 +195,11 @@ static void testStage() {
     const std::vector<uint16_t> full = picture(cv);
     uint16_t in_front = 0;
     const uint32_t theirs[] = {0x5a5a5a, 0x7a7a7a, 0x3a3a3a, theatre::kHem, 0xd69654, theatre::kDark};
-    for (int i = 0; i < kBackdropColours; ++i) for (const uint32_t c : theirs) if (still.pal[i] == rgb565(c)) in_front |= (uint16_t)(1u << i);
-    CHECK(__builtin_popcount(in_front) == 6, "the painter's colours are the scene's: %d of 6", __builtin_popcount(in_front));
+    for (int i = 0; i < kBackdropColours; ++i)
+        for (const uint32_t c : theirs)
+            if (still.pal[i] == rgb565(c)) in_front |= (uint16_t)(1u << i);
+    CHECK(__builtin_popcount(in_front) == 6, "the painter's colours are the scene's: %d of 6",
+          __builtin_popcount(in_front));
     int covered = 0, open = 0, green_ = 0;
     for (int y = theatre::kBase - theatre::kTallest; y < kHeight / 3; ++y)
         for (int x = 0; x < theatre::kAcross; ++x) {
@@ -181,7 +224,8 @@ struct Show {
     uint32_t now = 500000;
     int covered = 0;
     Show() {
-        for (int l = 0; l < kTen; ++l) lanes[l].c = 0x202020u * (uint32_t)(l % 6 + 1) + 0x1000u * (uint32_t)l, lanes[l].pump = l ? 0.5f : 0.0f;
+        for (int l = 0; l < kTen; ++l)
+            lanes[l].c = 0x202020u * (uint32_t)(l % 6 + 1) + 0x1000u * (uint32_t)l, lanes[l].pump = l ? 0.5f : 0.0f;
         w.lanes = lanes;
         w.picked = 4;
         w.play.pumps = lanes[0].c;
@@ -201,11 +245,21 @@ struct Show {
             uint8_t in[spectrum::kPitches];
             const auto sound = [&](int l) {
                 for (int i = 0; i < spectrum::kPitches; ++i) {
-                    const float hz = spectrum::pitchAt((float)i), eq = l != w.picked ? 0.0f : hz < 200.0f ? w.play.tone[0] : hz > 2500.0f ? w.play.tone[2] : 0.0f;   // heard after its EQ
-                    in[i] = (uint8_t)(std::max(76, 140 - 3 * abs(i - 12 - 15 * l)) + (int)(2.0f * eq));   // a little noise at every pitch
+                    // heard after its EQ
+                    const float hz = spectrum::pitchAt((float)i),
+                                eq = l != w.picked ? 0.0f
+                        : hz < 200.0f              ? w.play.tone[0]
+                        : hz > 2500.0f             ? w.play.tone[2]
+                                                   : 0.0f;
+                    // a little noise at every pitch
+                    in[i] = (uint8_t)(std::max(76, 140 - 3 * abs(i - 12 - 15 * l)) + (int)(2.0f * eq));
                 }
             };
-            for (int k = 0; k < 2 && playing; ++k) if (const int l = ten.due(w.picked); l >= 0) { sound(l); ten.take(l, in); }
+            for (int k = 0; k < 2 && playing; ++k)
+                if (const int l = ten.due(w.picked); l >= 0) {
+                    sound(l);
+                    ten.take(l, in);
+                }
             float was[Heard::kSpan];
             theatre::openWith(ten, w.picked, was);
             if (playing) sound(w.picked), ten.take(w.picked, in);
@@ -218,7 +272,10 @@ struct Show {
             CHECK(!cv.overflowed(), "it fits the list");
             if (n + 1 < pictures) continue;
             std::vector<uint16_t> px = picture(cv);
-            for (int y = 40; y < theatre::kBase; ++y) for (int x = 0; x < 6; ++x) covered += px[(size_t)(y * 3) * kWidth + (size_t)x * 3] != bare[(size_t)(y * 3) * kWidth + (size_t)x * 3];
+            for (int y = 40; y < theatre::kBase; ++y)
+                for (int x = 0; x < 6; ++x)
+                    covered +=
+                        px[(size_t)(y * 3) * kWidth + (size_t)x * 3] != bare[(size_t)(y * 3) * kWidth + (size_t)x * 3];
             return px;
         }
         return {};
@@ -226,7 +283,8 @@ struct Show {
 };
 static int differs(const std::vector<uint16_t>& a, const std::vector<uint16_t>& b) {
     int n = 0;
-    for (int y = 1; y < kHeight; y += 3) for (int x = 1; x < kWidth; x += 3) n += a[(size_t)y * kWidth + (size_t)x] != b[(size_t)y * kWidth + (size_t)x];
+    for (int y = 1; y < kHeight; y += 3)
+        for (int x = 1; x < kWidth; x += 3) n += a[(size_t)y * kWidth + (size_t)x] != b[(size_t)y * kWidth + (size_t)x];
     return n;
 }
 
@@ -234,12 +292,32 @@ static void testAll() {
     Show s;
     s.next(true, 40);
     for (const bool all : {false, true}) {
-        struct Knob { const char* name; bool all; float* v; float by; };
-        const Knob knobs[] = {
-            {"LEVEL", false, &s.lanes[4].gain, -9.0f}, {"PAN", false, &s.lanes[4].pan, 0.5f}, {"LOW", false, &s.w.play.tone[0], 6.0f}, {"HIGH", false, &s.w.play.tone[2], 6.0f},
-            {"COMP", false, &s.w.play.comp, 0.25f}, {"DELAY", false, &s.w.play.back[0].amount, 0.25f}, {"REVERB", false, &s.w.play.back[1].amount, 0.25f},
-            {"FILTER down", true, &s.w.filter, -0.25f}, {"FILTER up", true, &s.w.filter, 0.25f}, {"REPEAT up", true, &s.w.repeat, 0.25f}, {"REPEAT down", true, &s.w.repeat, -0.25f}, {"TAPE stops", true, &s.w.tape, -0.25f}, {"TAPE wobbles", true, &s.w.tape, 0.25f}, {"WIDTH", true, &s.w.width, -0.5f}, {"LOW", true, &s.w.tone[0], 6.0f}, {"HIGH", true, &s.w.tone[2], 6.0f},
-            {"COMP", true, &s.w.comp, 0.25f}, {"LENGTH", true, &s.w.lengthMs, 100.0f}, {"INTO REVERB", true, &s.w.into, 0.25f}, {"MAIN", true, &s.w.main, -0.25f}};
+        struct Knob {
+            const char* name;
+            bool all;
+            float* v;
+            float by;
+        };
+        const Knob knobs[] = {{"LEVEL", false, &s.lanes[4].gain, -9.0f},
+                              {"PAN", false, &s.lanes[4].pan, 0.5f},
+                              {"LOW", false, &s.w.play.tone[0], 6.0f},
+                              {"HIGH", false, &s.w.play.tone[2], 6.0f},
+                              {"COMP", false, &s.w.play.comp, 0.25f},
+                              {"DELAY", false, &s.w.play.back[0].amount, 0.25f},
+                              {"REVERB", false, &s.w.play.back[1].amount, 0.25f},
+                              {"FILTER down", true, &s.w.filter, -0.25f},
+                              {"FILTER up", true, &s.w.filter, 0.25f},
+                              {"REPEAT up", true, &s.w.repeat, 0.25f},
+                              {"REPEAT down", true, &s.w.repeat, -0.25f},
+                              {"TAPE stops", true, &s.w.tape, -0.25f},
+                              {"TAPE wobbles", true, &s.w.tape, 0.25f},
+                              {"WIDTH", true, &s.w.width, -0.5f},
+                              {"LOW", true, &s.w.tone[0], 6.0f},
+                              {"HIGH", true, &s.w.tone[2], 6.0f},
+                              {"COMP", true, &s.w.comp, 0.25f},
+                              {"LENGTH", true, &s.w.lengthMs, 100.0f},
+                              {"INTO REVERB", true, &s.w.into, 0.25f},
+                              {"MAIN", true, &s.w.main, -0.25f}};
         s.w.all = all;
         for (const bool playing : {true, false}) {
             std::vector<uint16_t> before = s.next(playing, 30);
@@ -248,9 +326,12 @@ static void testAll() {
                 const float was = *k.v;
                 *k.v += k.by;
                 const std::vector<uint16_t> at = s.next(playing), end = s.next(playing, 20);
-                const int first = differs(before, at), then = k.v == &s.w.lengthMs ? 150 : differs(before, end);   // LENGTH's sun is down again by then
-                CHECK(first >= 40, "%s%s, %s: %d art pixels in the next picture", all ? "everything: " : "", k.name, playing ? "playing" : "stopped", first);
-                CHECK(then >= 150, "%s%s, %s: a quarter turn moves %d art pixels", all ? "everything: " : "", k.name, playing ? "playing" : "stopped", then);
+                // LENGTH's sun is down again by then
+                const int first = differs(before, at), then = k.v == &s.w.lengthMs ? 150 : differs(before, end);
+                CHECK(first >= 40, "%s%s, %s: %d art pixels in the next picture", all ? "everything: " : "", k.name,
+                      playing ? "playing" : "stopped", first);
+                CHECK(then >= 150, "%s%s, %s: a quarter turn moves %d art pixels", all ? "everything: " : "", k.name,
+                      playing ? "playing" : "stopped", then);
                 *k.v = was;
                 before = s.next(playing, 40);
             }
@@ -259,8 +340,17 @@ static void testAll() {
     }
     s.next(true, 40);
     for (const bool all : {false, true}) {
-        struct Knob { const char* name; bool all; float* v; };
-        const Knob knobs[] = {{"DELAY", false, &s.w.play.back[0].amount}, {"REVERB", false, &s.w.play.back[1].amount}, {"PUMP", false, &s.w.play.pump}, {"INTO REVERB", true, &s.w.into}, {"MAIN", true, &s.w.main}, {"COMP", true, &s.w.comp}};
+        struct Knob {
+            const char* name;
+            bool all;
+            float* v;
+        };
+        const Knob knobs[] = {{"DELAY", false, &s.w.play.back[0].amount},
+                              {"REVERB", false, &s.w.play.back[1].amount},
+                              {"PUMP", false, &s.w.play.pump},
+                              {"INTO REVERB", true, &s.w.into},
+                              {"MAIN", true, &s.w.main},
+                              {"COMP", true, &s.w.comp}};
         s.w.all = all;
         for (const Knob& k : knobs) {
             if (k.all != all) continue;
@@ -279,7 +369,8 @@ static void testAll() {
                 if (i % 25 == 0) least = std::min(least, differs(quarter, now)), quarter = now;
             }
             if (getenv("SEE")) printf("%s: %d clicks unseen, a quarter at least %d\n", k.name, same, least);
-            CHECK(same <= 10 && least >= 150, "%s%s: %d of 100 clicks change nothing, a quarter of it %d art pixels", all ? "everything: " : "", k.name, same, least);
+            CHECK(same <= 10 && least >= 150, "%s%s: %d of 100 clicks change nothing, a quarter of it %d art pixels",
+                  all ? "everything: " : "", k.name, same, least);
             *k.v = was;
             s.w.duck = s.lanes[s.w.picked].gain = 0.0f;
         }
@@ -295,12 +386,16 @@ static void testAll() {
             v = 0.05f * (float)i;
             for (const bool playing : {false, true}) {
                 const Mist m(s.next(playing, playing ? 7 : 40));
-                land = std::min(land, m.land), straight = std::max(straight, m.straight), square += m.square, seen += m.banks == 3;
+                land = std::min(land, m.land), straight = std::max(straight, m.straight), square += m.square,
+                seen += m.banks == 3;
             }
         }
-        if (getenv("SEE")) printf("mist: land %d, straight %d, square %d, all three seen %d\n", land, straight, square, seen);
-        CHECK(seen >= 16 && land >= 6 && straight <= 40 && square == 0, "%sREVERB: %d rows of land between two banks, an edge straight for %d, %d square ends, three banks in %d pictures",
-              all ? "everything: INTO " : "", land, straight, square, seen);
+        if (getenv("SEE"))
+            printf("mist: land %d, straight %d, square %d, all three seen %d\n", land, straight, square, seen);
+        CHECK(
+            seen >= 16 && land >= 6 && straight <= 40 && square == 0,
+            "%sREVERB: %d rows of land between two banks, an edge straight for %d, %d square ends, three banks in %d pictures",
+            all ? "everything: INTO " : "", land, straight, square, seen);
         v = was;
     }
     {
@@ -318,10 +413,15 @@ static void testAll() {
     const std::vector<uint16_t> lane = s.next(true, 30);
     s.w.all = true;
     const std::vector<uint16_t> gold = s.next(), later = s.next();
-    CHECK(differs(lane, gold) > 5000 && differs(gold, later) < 600, "SHIFT: %d art pixels, then %d", differs(lane, gold), differs(gold, later));
+    CHECK(differs(lane, gold) > 5000 && differs(gold, later) < 600, "SHIFT: %d art pixels, then %d",
+          differs(lane, gold), differs(gold, later));
     float loud[kTen], none[kTen];
     for (int l = 0; l < kTen; ++l) loud[l] = -14.0f, none[l] = -90.0f;
-    const auto high = [&](const Ensemble& e) { float most = -200.0f; for (int i = 0; i < Ensemble::kSpan; ++i) most = std::max(most, e.at(3, i)); return most; };
+    const auto high = [&](const Ensemble& e) {
+        float most = -200.0f;
+        for (int i = 0; i < Ensemble::kSpan; ++i) most = std::max(most, e.at(3, i));
+        return most;
+    };
     for (int n = 0; n < 60; ++n) Ensemble(s.now += 33, loud, true);
     const float up = high(Ensemble(s.now += 33, loud, true));
     for (int n = 0; n < 300; ++n) Ensemble(s.now += 33, none, false);

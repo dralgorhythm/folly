@@ -39,9 +39,20 @@ bool PlayMode::describe(const Bind& b, int, Cell& c) const {
         c.why = Toast::LaneFollows;
         return true;
     }
-    if (loopRuns(p_.project(), p_.lane(), p_.ps.sel)) { c.value.add("-"); c.dis = true; c.why = Toast::LoopHasItsTime; return true; }
+    if (loopRuns(p_.project(), p_.lane(), p_.ps.sel)) {
+        c.value.add("-");
+        c.dis = true;
+        c.why = Toast::LoopHasItsTime;
+        return true;
+    }
     const ThinCut now = thinCut(p_.project(), p_.pattern(), p_.ps.sel);
-    if (counted() && now.of < 2 && !v) { c.value.add("-"); c.dis = true; c.why = Toast::NothingToThin; return true; }   // one hit always plays
+    // one hit always plays
+    if (counted() && now.of < 2 && !v) {
+        c.value.add("-");
+        c.dis = true;
+        c.why = Toast::NothingToThin;
+        return true;
+    }
     if (!v) c.value.add("OFF");
     else if (counted() && now.of > 1)   // a lane emptied by hand keeps its THIN till a turn left
         c.value.num(now.left).add(" OF ").num(now.of);
@@ -53,9 +64,15 @@ bool PlayMode::describe(const Bind& b, int, Cell& c) const {
 void PlayMode::thin(int d) {
     constexpr int kUncounted = 5;
     uint8_t& v = p_.lane().rests;
-    if (!counted()) { v = (uint8_t)clampi(v + d * kUncounted, 0, kThinAll); return; }
+    if (!counted()) {
+        v = (uint8_t)clampi(v + d * kUncounted, 0, kThinAll);
+        return;
+    }
     const ThinCut now = thinCut(p_.project(), p_.pattern(), p_.ps.sel);
-    if (now.of < 2) { if (d < 0) v = 0; return; }   // one hit always plays
+    if (now.of < 2) {
+        if (d < 0) v = 0;
+        return;
+    }   // one hit always plays
     const int was = now.of - now.left, held = clampi(was + d, 0, now.of - 1);
     if (held == was) return;
     const int next = held > 0 ? (held - 1) * kThinAll / now.of + 1 : 0;
@@ -75,19 +92,26 @@ bool PlayMode::gap(const Bind& b, float& g) const {
     g = n ? 1.0f / (float)n : 0.05f;
     return true;
 }
-float PlayMode::bar(const Bind& b) const { return b.id == Thin ? (float)p_.lane().rests / (float)kThinAll : fx_.bar(b); }
+float PlayMode::bar(const Bind& b) const {
+    return b.id == Thin ? (float)p_.lane().rests / (float)kThinAll : fx_.bar(b);
+}
 
 bool PlayMode::key(Key k) {
     switch (k) {
         case Key::Lane: p_.setMode(Mode::Play); return true;
-        case Key::Left: case Key::Right: {
+        case Key::Left:
+        case Key::Right: {
             const Transport& tp = p_.transport();
             const int dir = k == Key::Right ? 1 : -1;
             int to = (tp.nextPat >= 0 ? tp.nextPat : tp.pat) + dir;
             if (tp.playing) {   // an arrow never brings silence: an empty Ground is gone to by its own key
-                while (to >= 0 && to < kGrounds && to != tp.pat && groundEmpty(p_.project(), p_.project().grounds[to])) to += dir;
+                while (to >= 0 && to < kGrounds && to != tp.pat && groundEmpty(p_.project(), p_.project().grounds[to]))
+                    to += dir;
             }
-            if (to < 0 || to >= kGrounds) { p_.say(dir < 0 ? Toast::LineStart : tp.playing ? Toast::NoMusicPast : Toast::LineEnd); return true; }
+            if (to < 0 || to >= kGrounds) {
+                p_.say(dir < 0 ? Toast::LineStart : tp.playing ? Toast::NoMusicPast : Toast::LineEnd);
+                return true;
+            }
             p_.selectPattern(to);
             return true;
         }
@@ -95,4 +119,4 @@ bool PlayMode::key(Key k) {
     }
 }
 
-}  // namespace app
+}   // namespace app

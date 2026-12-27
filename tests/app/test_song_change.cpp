@@ -1,5 +1,5 @@
-// A song chosen while another plays (app/SongSwap.h): the new one starts on the old one's bar line, no step line passes without its hits, and each
-// song keeps what is its own.
+// A song chosen while another plays (app/SongSwap.h): the new one starts on the old one's bar line, no step line passes
+// without its hits, and each song keeps what is its own.
 #include <stdio.h>
 #include <string.h>
 
@@ -33,7 +33,10 @@ using namespace laneed;
 static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& m) {
     ++checks;
-    if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
+    if (!c) {
+        ++fails;
+        printf("FAIL %s\n", m.c_str());
+    }
 }
 static bool has(const std::string& s, const char* part) { return s.find(part) != std::string::npos; }
 
@@ -91,24 +94,49 @@ struct Rig {
         ui->undoing().start();
     }
     ~Rig() { ok(sv.leftTorn == 0, "a song that left is kept as it was at one moment"); }
-    std::string toast() { const char* t = ui->toast(); return t ? t : ""; }
-    void block() { seq->process(32, sv.now); sv.now += 1; ui->tick(); }
+    std::string toast() {
+        const char* t = ui->toast();
+        return t ? t : "";
+    }
+    void block() {
+        seq->process(32, sv.now);
+        sv.now += 1;
+        ui->tick();
+    }
     void play(int ground = 0) {
-        tp.pat = (uint8_t)ground; tp.pstep = 0; tp.gstep = -1;
+        tp.pat = (uint8_t)ground;
+        tp.pstep = 0;
+        tp.gstep = -1;
         tp.playGen = tp.playGen + 1;
         tp.playing = 1;
     }
-    void to(int step) { for (int b = 0; b < 2000000 && tp.playing && tp.gstep < step; ++b) block(); }
-    void load(int slot) { tp.wires.set(app::Wire::SongChange, 1); midi::Control c; c.what = midi::Ctl::LoadSlot; c.index = (uint8_t)slot; c.value = 0; ui->midiControl(c); }
+    void to(int step) {
+        for (int b = 0; b < 2000000 && tp.playing && tp.gstep < step; ++b) block();
+    }
+    void load(int slot) {
+        tp.wires.set(app::Wire::SongChange, 1);
+        midi::Control c;
+        c.what = midi::Ctl::LoadSlot;
+        c.index = (uint8_t)slot;
+        c.value = 0;
+        ui->midiControl(c);
+    }
     bool all(int from, int to, int which) const {
-        for (int g = from; g < to; ++g) if ((sink.lanes[(size_t)g] & 3u) != (1u << which)) { printf("   step %d heard lanes %x\n", g, sink.lanes[(size_t)g]); return false; }
+        for (int g = from; g < to; ++g)
+            if ((sink.lanes[(size_t)g] & 3u) != (1u << which)) {
+                printf("   step %d heard lanes %x\n", g, sink.lanes[(size_t)g]);
+                return false;
+            }
         return true;
     }
     bool isNew() const {
         const Project &a = *pj, &b = *made;
-        return !strcmp(a.name, b.name) && a.key == b.key && a.bpm == b.bpm && !memcmp((const void*)a.sounds, (const void*)b.sounds, sizeof a.sounds) &&
-               !memcmp((const void*)&a.fx, (const void*)&b.fx, sizeof a.fx) && !memcmp((const void*)a.grounds, (const void*)b.grounds, sizeof a.grounds) &&
-               !memcmp((const void*)a.row, (const void*)b.row, sizeof a.row) && a.rowLen == b.rowLen && !memcmp((const void*)&a.moves, (const void*)&b.moves, sizeof a.moves);
+        return !strcmp(a.name, b.name) && a.key == b.key && a.bpm == b.bpm &&
+            !memcmp((const void*)a.sounds, (const void*)b.sounds, sizeof a.sounds) &&
+            !memcmp((const void*)&a.fx, (const void*)&b.fx, sizeof a.fx) &&
+            !memcmp((const void*)a.grounds, (const void*)b.grounds, sizeof a.grounds) &&
+            !memcmp((const void*)a.row, (const void*)b.row, sizeof a.row) && a.rowLen == b.rowLen &&
+            !memcmp((const void*)&a.moves, (const void*)&b.moves, sizeof a.moves);
     }
 };
 
@@ -116,40 +144,66 @@ static void turnBack(Rig& r, bool playing, bool again);
 
 static void testHalves() {
     std::unique_ptr<Project> a(new Project), b(new Project), a0(new Project), b0(new Project);
-    makeSong(*a, kOld); makeSong(*b, kNew);
-    *a0 = *a; *b0 = *b;
+    makeSong(*a, kOld);
+    makeSong(*b, kNew);
+    *a0 = *a;
+    *b0 = *b;
     const SongNeed line = songswap::needs(*a, *b, 0);
     const size_t first = songswap::first(*a, *b, 0, false, line);
     for (int i = 0; i < songswap::kRestPieces; ++i) songswap::rest(*a, *b, i, 0, false, line);
     {
         std::unique_ptr<Project> c(new Project), d(new Project);
-        *c = *a0; *d = *b0;
-        c->moves.n = 700; d->moves.n = 3; c->nRowEvents = 5; d->nRowEvents = 128;
-        for (int i = 0; i < cap::kSongMoves; ++i) c->moves.v[i].step = (uint16_t)i, d->moves.v[i].step = (uint16_t)(i + 7);
-        for (int i = 0; i < cap::kRowEvents; ++i) c->rowEvents[i].step = (uint16_t)i, d->rowEvents[i].step = (uint16_t)(i + 9);
+        *c = *a0;
+        *d = *b0;
+        c->moves.n = 700;
+        d->moves.n = 3;
+        c->nRowEvents = 5;
+        d->nRowEvents = 128;
+        for (int i = 0; i < cap::kSongMoves; ++i)
+            c->moves.v[i].step = (uint16_t)i, d->moves.v[i].step = (uint16_t)(i + 7);
+        for (int i = 0; i < cap::kRowEvents; ++i)
+            c->rowEvents[i].step = (uint16_t)i, d->rowEvents[i].step = (uint16_t)(i + 9);
         const std::unique_ptr<Project> c0(new Project(*c)), d0(new Project(*d));
         const SongNeed need = songswap::needs(*c, *d, 2);
         const size_t plain = songswap::first(*c, *d, 2, false, need);
         songswap::first(*c, *d, 2, false, need);
         const size_t with = songswap::first(*c, *d, 2, true, need);
         for (int i = 0; i < songswap::kRestPieces; ++i) songswap::rest(*c, *d, i, 2, true, need);
-        c->idle = d0->idle; c->ampHeld = d0->ampHeld; d->idle = c0->idle; d->ampHeld = c0->ampHeld;
-        ok(!memcmp((const void*)c.get(), (const void*)d0.get(), sizeof(Project)) && !memcmp((const void*)d.get(), (const void*)c0.get(), sizeof(Project)), "and whole with the row in the interrupt's half");
-        ok(with - plain == sizeof c->row + 128 * sizeof(RowEvent) + sizeof c->rowKits + 4, "the row adds its slots, the changes in use, its kit names and its counts to the interrupt's half, and no knob move: " + std::to_string(with - plain));
+        c->idle = d0->idle;
+        c->ampHeld = d0->ampHeld;
+        d->idle = c0->idle;
+        d->ampHeld = c0->ampHeld;
+        ok(!memcmp((const void*)c.get(), (const void*)d0.get(), sizeof(Project)) &&
+               !memcmp((const void*)d.get(), (const void*)c0.get(), sizeof(Project)),
+           "and whole with the row in the interrupt's half");
+        ok(with - plain == sizeof c->row + 128 * sizeof(RowEvent) + sizeof c->rowKits + 4,
+           "the row adds its slots, the changes in use, its kit names and its counts to the interrupt's half, and no knob move: " +
+               std::to_string(with - plain));
     }
-    a->idle = b0->idle; a->ampHeld = b0->ampHeld; b->idle = a0->idle; b->ampHeld = a0->ampHeld;
-    ok(!memcmp((const void*)a.get(), (const void*)b0.get(), sizeof(Project)) && !memcmp((const void*)b.get(), (const void*)a0.get(), sizeof(Project)), "the two halves exchange two songs whole");
+    a->idle = b0->idle;
+    a->ampHeld = b0->ampHeld;
+    b->idle = a0->idle;
+    b->ampHeld = a0->ampHeld;
+    ok(!memcmp((const void*)a.get(), (const void*)b0.get(), sizeof(Project)) &&
+           !memcmp((const void*)b.get(), (const void*)a0.get(), sizeof(Project)),
+       "the two halves exchange two songs whole");
     {   // the line brings the phrases the first Ground plays, the main loop the rest
         std::unique_ptr<Project> c(new Project), d(new Project);
-        *c = *a0; *d = *b0;
-        for (int i = 0; i < cap::kProjectPhrases; ++i) c->phrases[i].id = (uint16_t)(100 + i), c->phrases[i].len = 16, d->phrases[i].id = (uint16_t)(200 + i), d->phrases[i].len = 8;
-        for (int i = 0; i < kSliceMaps; ++i) c->slices[i].sample = (int16_t)(40 + i), d->slices[i].sample = (int16_t)(60 + i);
-        for (int i = 0; i < kLoopFits; ++i) c->loops[i].sample = (int16_t)(40 + i), d->loops[i].sample = (int16_t)(60 + i / 2);
+        *c = *a0;
+        *d = *b0;
+        for (int i = 0; i < cap::kProjectPhrases; ++i)
+            c->phrases[i].id = (uint16_t)(100 + i), c->phrases[i].len = 16, d->phrases[i].id = (uint16_t)(200 + i),
+            d->phrases[i].len = 8;
+        for (int i = 0; i < kSliceMaps; ++i)
+            c->slices[i].sample = (int16_t)(40 + i), d->slices[i].sample = (int16_t)(60 + i);
+        for (int i = 0; i < kLoopFits; ++i)
+            c->loops[i].sample = (int16_t)(40 + i), d->loops[i].sample = (int16_t)(60 + i / 2);
         for (int l = 0; l < cap::kLanes; ++l) d->grounds[0].lanes[l].phrase = d->grounds[1].lanes[l].phrase = 0;
         d->grounds[0].lanes[3].phrase = 205;
         d->grounds[1].lanes[3].phrase = 209;
         for (auto& s : d->sounds) s.engine = core::unit::Drum;
-        d->sounds[1].engine = core::unit::Sampler; d->sounds[1].params[0] = 62;   // a step locks another sample
+        d->sounds[1].engine = core::unit::Sampler;
+        d->sounds[1].params[0] = 62;   // a step locks another sample
         d->grounds[0].nLocks = 1;
         d->grounds[0].locks[0] = {(uint16_t)(1 * cap::kMaxSteps + 4), lockKey(PG_SMP, 0), 0, 70};
         const std::unique_ptr<Project> c0(new Project(*c)), d0(new Project(*d));
@@ -159,34 +213,54 @@ static void testHalves() {
         const size_t all = songswap::first(*c, *d, 0, false, whole);
         songswap::first(*c, *d, 0, false, whole);
         const size_t some = songswap::first(*c, *d, 0, false, need);
-        ok(all - some == 15 * sizeof(Phrase), "and the line brings that one alone: " + std::to_string(all - some) + " bytes fewer");
-        ok(c->phrases[5].id == 205 && c->slices[2].sample == 62 && c->phrases[9].id == 109, "it is there on the line with every slice map, the other phrases not yet");
+        ok(all - some == 15 * sizeof(Phrase),
+           "and the line brings that one alone: " + std::to_string(all - some) + " bytes fewer");
+        ok(c->phrases[5].id == 205 && c->slices[2].sample == 62 && c->phrases[9].id == 109,
+           "it is there on the line with every slice map, the other phrases not yet");
         songswap::rest(*c, *d, 0, 0, false, need);
-        ok(c->phrases[9].id == 209, "the others are in with the main loop's first piece, before a Ground that plays them can come");
+        ok(c->phrases[9].id == 209,
+           "the others are in with the main loop's first piece, before a Ground that plays them can come");
         for (int i = 1; i < songswap::kRestPieces; ++i) songswap::rest(*c, *d, i, 0, false, need);
-        c->idle = d0->idle; c->ampHeld = d0->ampHeld; d->idle = c0->idle; d->ampHeld = c0->ampHeld;
-        ok(!memcmp((const void*)c.get(), (const void*)d0.get(), sizeof(Project)) && !memcmp((const void*)d.get(), (const void*)c0.get(), sizeof(Project)), "and the two songs are whole");
+        c->idle = d0->idle;
+        c->ampHeld = d0->ampHeld;
+        d->idle = c0->idle;
+        d->ampHeld = c0->ampHeld;
+        ok(!memcmp((const void*)c.get(), (const void*)d0.get(), sizeof(Project)) &&
+               !memcmp((const void*)d.get(), (const void*)c0.get(), sizeof(Project)),
+           "and the two songs are whole");
     }
     for (const bool row : {false, true}) {
         std::unique_ptr<Project> c(new Project), d(new Project);
-        *c = *a0; *d = *b0;
-        for (int i = 0; i < cap::kProjectPhrases; i += 2) c->phrases[i].id = (uint16_t)(100 + i), d->phrases[i + 1].id = (uint16_t)(200 + i);
-        for (int i = 0; i < kSliceMaps; i += 3) c->slices[i].sample = (int16_t)(40 + i), d->slices[kSliceMaps - 1 - i].sample = (int16_t)(60 + i);
+        *c = *a0;
+        *d = *b0;
+        for (int i = 0; i < cap::kProjectPhrases; i += 2)
+            c->phrases[i].id = (uint16_t)(100 + i), d->phrases[i + 1].id = (uint16_t)(200 + i);
+        for (int i = 0; i < kSliceMaps; i += 3)
+            c->slices[i].sample = (int16_t)(40 + i), d->slices[kSliceMaps - 1 - i].sample = (int16_t)(60 + i);
         for (int i = 0; i < kLoopFits; i += 5) d->loops[i].sample = (int16_t)(40 + i);
-        c->nRowEvents = 9; d->nRowEvents = 4;
-        for (int i = 0; i < cap::kRowEvents; ++i) c->rowEvents[i].step = (uint16_t)i, d->rowEvents[i].step = (uint16_t)(i + 9);
+        c->nRowEvents = 9;
+        d->nRowEvents = 4;
+        for (int i = 0; i < cap::kRowEvents; ++i)
+            c->rowEvents[i].step = (uint16_t)i, d->rowEvents[i].step = (uint16_t)(i + 9);
         const std::unique_ptr<Project> c0(new Project(*c)), d0(new Project(*d));
         SongNeed need = songswap::needs(*c, *d, 2);
         need.phrases = 0x0F;
         ok(songswap::first(*c, *d, 2, row, need) > 0, "the line brings something");
         for (int i = 0; i < songswap::kRestPieces; ++i) songswap::rest(*c, *d, i, 2, row, need);
-        c->idle = d0->idle; c->ampHeld = d0->ampHeld; d->idle = c0->idle; d->ampHeld = c0->ampHeld;
-        ok(!memcmp((const void*)c.get(), (const void*)d0.get(), sizeof(Project)) && !memcmp((const void*)d.get(), (const void*)c0.get(), sizeof(Project)), "and the two change places whole");
+        c->idle = d0->idle;
+        c->ampHeld = d0->ampHeld;
+        d->idle = c0->idle;
+        d->ampHeld = c0->ampHeld;
+        ok(!memcmp((const void*)c.get(), (const void*)d0.get(), sizeof(Project)) &&
+               !memcmp((const void*)d.get(), (const void*)c0.get(), sizeof(Project)),
+           "and the two change places whole");
     }
     {
         Project& p = *a;
-        p.rowLen = 0; p.row[0].ground = 3;
-        ok(songswap::startOf(p).ground == 0 && !songswap::startOf(p).row, "a song with no row starts on its first Ground");
+        p.rowLen = 0;
+        p.row[0].ground = 3;
+        ok(songswap::startOf(p).ground == 0 && !songswap::startOf(p).row,
+           "a song with no row starts on its first Ground");
         p.rowLen = 1;
         ok(songswap::startOf(p).ground == 3 && songswap::startOf(p).row, "one with a row on its first slot's");
     }
@@ -194,7 +268,10 @@ static void testHalves() {
     {
         std::unique_ptr<Project> c(new Project(*a0)), d(new Project(*b0));
         Ground &was = c->grounds[1], &comes = d->grounds[1];
-        for (int l = 0; l < cap::kLanes; ++l) { comes.lanes[l].len = (uint8_t)(4 + 6 * l); was.lanes[l].len = 16; }
+        for (int l = 0; l < cap::kLanes; ++l) {
+            comes.lanes[l].len = (uint8_t)(4 + 6 * l);
+            was.lanes[l].len = 16;
+        }
         for (int i = 0; i < cap::kGroundSteps; ++i) was.steps[i].vel = 11, comes.steps[i].vel = 22;
         comes.nLocks = 0;
         for (int i = 0; i < 30; ++i) setLock(comes, stepPos(9, i), lockKey(PG_SMP, 0), (int16_t)(i + 1));
@@ -202,7 +279,8 @@ static void testHalves() {
         songswap::first(*c, *d, 1, false, need);
         bool there = was.nLocks == 30, later = true;
         for (int l = 0; l < cap::kLanes; ++l)
-            for (int i = 0; i < cap::kMaxSteps; ++i) (i < 4 + 6 * l ? there : later) &= stepAt(was, l, i).vel == (i < 4 + 6 * l ? 22 : 11);
+            for (int i = 0; i < cap::kMaxSteps; ++i)
+                (i < 4 + 6 * l ? there : later) &= stepAt(was, l, i).vel == (i < 4 + 6 * l ? 22 : 11);
         for (int i = 0; i < 30; ++i) there &= was.locks[i].value == i + 1;
         ok(there, "every step and lock a lane of the new Ground plays is there on the line");
         ok(later, "and the steps past a lane's length are not: those come with the main loop's pieces");
@@ -214,25 +292,32 @@ static void testHalves() {
     printf("   the interrupt's half: %zu bytes of %zu\n", first, sizeof(Project));
 }
 
-// The line brings only the first Ground's phrase. `twin`: the old song has a silent phrase of the same number (each song numbers a player's own
-// from the start). `card`: a card is on the table when the song is chosen.
+// The line brings only the first Ground's phrase. `twin`: the old song has a silent phrase of the same number (each
+// song numbers a player's own from the start). `card`: a card is on the table when the song is chosen.
 static void testPhraseOnTheLine(bool twin, bool card = false) {
     Rig r;
     Project& m = *r.made;
     makeSong(m, kNew);
     for (int i = 0; i < cap::kProjectPhrases; ++i) {
-        m.phrases[i].id = (uint16_t)(60 + i); m.phrases[i].len = 16;
+        m.phrases[i].id = (uint16_t)(60 + i);
+        m.phrases[i].len = 16;
         snprintf(m.phrases[i].name, sizeof m.phrases[i].name, "P%d", i);
         for (auto& s : m.phrases[i].steps) s = StepCore{0, 0, 100, 16, 100, 0, (uint8_t)(3 << 2), COND_ALWAYS};
     }
     for (int i = 0; i < 16; ++i) setStepOn(m.phrases[11].steps[i], true);
-    setSource(m.grounds[2].lanes[4], SRC_PHRASE); m.grounds[2].lanes[4].phrase = 71;
-    setSource(m.grounds[5].lanes[4], SRC_PHRASE); m.grounds[5].lanes[4].phrase = 63;
+    setSource(m.grounds[2].lanes[4], SRC_PHRASE);
+    m.grounds[2].lanes[4].phrase = 71;
+    setSource(m.grounds[5].lanes[4], SRC_PHRASE);
+    m.grounds[5].lanes[4].phrase = 63;
     ok(r.sv.saveSlot(4, m), "(the song with phrases is on the card)");
     int missing = 0;
     ok(r.sv.loadSlot(4, m, missing) && m.phrases[11].id == 71, "(and reads back)");
-    if (twin) { r.pj->phrases[2] = m.phrases[3]; r.pj->phrases[2].id = 71; }
-    r.play(); r.to(3);
+    if (twin) {
+        r.pj->phrases[2] = m.phrases[3];
+        r.pj->phrases[2].id = 71;
+    }
+    r.play();
+    r.to(3);
     if (card) {
         r.tp.landings.push({core::LandKind::CardLand, core::LandGrid::Step, 0, 0, cardId("M09")});   // Human Touch
         r.to(5);
@@ -241,7 +326,8 @@ static void testPhraseOnTheLine(bool twin, bool card = false) {
     r.to(5);
     r.load(4);
     r.to(15);
-    ok(r.tp.song.waits() && r.tp.song.need.phrases == (1u << 11 | (twin ? 1u << 2 : 0u)), "the line is asked for the one phrase its Ground plays, and for the old song's of that number");
+    ok(r.tp.song.waits() && r.tp.song.need.phrases == (1u << 11 | (twin ? 1u << 2 : 0u)),
+       "the line is asked for the one phrase its Ground plays, and for the old song's of that number");
     if (card) ok(r.tp.cards.any(), "(the card is still down at the bar's end)");
     r.to(18);
     if (card) ok(!r.tp.cards.any(), "the card has gone home with the old song");
@@ -262,56 +348,80 @@ static bool comes(Rig& r, const char* name, bool end = false) {
 static void testOnTheBar() {
     for (int ground = 0; ground < 3; ground += 2) {
         Rig r;
-        r.play(ground); r.to(5);
+        r.play(ground);
+        r.to(5);
         r.load(3);
         ok(comes(r, "NEW ONE"), "the press says the song waits for the bar: " + r.toast());
-        ok(r.ui->waiting().song && !r.ui->waiting().round && r.ui->waiting().atBar(), "NEXT has the song, for the bar line");
-        ok(r.tp.playing && !strcmp(r.pj->name, "OLD ONE") && r.sv.songWaiting == r.other.get(), "what plays plays on, and the card is told which song waits");
-        r.to(15); r.block();
-        ok(!strcmp(r.pj->name, "OLD ONE") && r.pj->key == 0 && r.seq->bpm() == 120, "to the end of the bar it is the old song, at its tempo");
-        r.to(16); r.block(); r.block();
+        ok(r.ui->waiting().song && !r.ui->waiting().round && r.ui->waiting().atBar(),
+           "NEXT has the song, for the bar line");
+        ok(r.tp.playing && !strcmp(r.pj->name, "OLD ONE") && r.sv.songWaiting == r.other.get(),
+           "what plays plays on, and the card is told which song waits");
+        r.to(15);
+        r.block();
+        ok(!strcmp(r.pj->name, "OLD ONE") && r.pj->key == 0 && r.seq->bpm() == 120,
+           "to the end of the bar it is the old song, at its tempo");
+        r.to(16);
+        r.block();
+        r.block();
         ok(r.ui->loadedSlot() == 3 && has(r.toast(), "NEW ONE LOADED"), "the panel says it is in: " + r.toast());
         r.to(40);
         ok(r.all(0, 16, kOld), "every step of the old song's bar sounded");
         ok(r.all(16, 40, kNew), "and every step from the bar line is the new song's: none missed, none of the old one");
         ok(r.isNew(), "the project is the new song, the Grounds, row and moves the main loop brings too");
         ok(r.seq->bpm() == 90, "at its own tempo");
-        ok(r.tp.playing && r.tp.songPlaying && r.tp.playRow == 0 && r.tp.pat == 2 && r.tp.nextPat < 0, "it plays on as a song: its row from the first slot, on that slot's Ground");
+        ok(r.tp.playing && r.tp.songPlaying && r.tp.playRow == 0 && r.tp.pat == 2 && r.tp.nextPat < 0,
+           "it plays on as a song: its row from the first slot, on that slot's Ground");
         ok(r.tp.gstep - 16 == r.tp.pstep - 1 || r.tp.gstep - 16 == r.tp.pstep - 1 + 32, "from its first step");
-        ok(!strcmp(r.other->name, "OLD ONE") && r.sv.songsLanded == 1 && !r.sv.songWaiting, "the old song waits whole where the new one did");
+        ok(!strcmp(r.other->name, "OLD ONE") && r.sv.songsLanded == 1 && !r.sv.songWaiting,
+           "the old song waits whole where the new one did");
         ok(!r.ui->edited(), "a song just loaded has nothing unsaved");
         std::unique_ptr<Project> old(new Project);
         makeSong(*old, kOld);
         const auto isOld = [&] {
-            return !strcmp(r.pj->name, "OLD ONE") && r.pj->key == 0 && !memcmp((const void*)r.pj->grounds, (const void*)old->grounds, sizeof old->grounds) &&
-                   r.pj->rowLen == old->rowLen && !memcmp((const void*)r.pj->row, (const void*)old->row, sizeof old->row) &&
-                   !memcmp((const void*)r.pj->sounds, (const void*)old->sounds, sizeof old->sounds);
+            return !strcmp(r.pj->name, "OLD ONE") && r.pj->key == 0 &&
+                !memcmp((const void*)r.pj->grounds, (const void*)old->grounds, sizeof old->grounds) &&
+                r.pj->rowLen == old->rowLen &&
+                !memcmp((const void*)r.pj->row, (const void*)old->row, sizeof old->row) &&
+                !memcmp((const void*)r.pj->sounds, (const void*)old->sounds, sizeof old->sounds);
         };
         const auto undo = [&](bool again) {
             if (again) r.ui->keyDown(Key::Shift);
-            r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
+            r.ui->keyDown(Key::SongK);
+            r.ui->keyUp(Key::SongK);
             if (again) r.ui->keyUp(Key::Shift);
         };
         undo(false);
-        ok(r.tp.playing && comes(r, "OLD ONE") && r.isNew(), "UNDO asks nothing and stops nothing: the old song waits for the bar: " + r.toast());
-        r.to(48); r.block(); r.block();
+        ok(r.tp.playing && comes(r, "OLD ONE") && r.isNew(),
+           "UNDO asks nothing and stops nothing: the old song waits for the bar: " + r.toast());
+        r.to(48);
+        r.block();
+        r.block();
         ok(has(r.toast(), "UNDONE: LOAD OF SLOT 4"), "on the bar line it says what went back: " + r.toast());
         r.to(70);
-        ok(r.tp.playing && r.all(40, 48, kNew) && r.all(48, 70, kOld), "the new song to the end of its bar, the old one from the line, every step");
-        ok(isOld() && r.tp.pat == ground && r.seq->bpm() == 120, "the old song whole, on the Ground it was left on, at its tempo");
+        ok(r.tp.playing && r.all(40, 48, kNew) && r.all(48, 70, kOld),
+           "the new song to the end of its bar, the old one from the line, every step");
+        ok(isOld() && r.tp.pat == ground && r.seq->bpm() == 120,
+           "the old song whole, on the Ground it was left on, at its tempo");
         ok(r.ui->undoing().redos() == 1 && r.ui->loadedSlot() != 3, "and the journal stands before the load");
         undo(true);
-        r.to(80); r.block(); r.block();
+        r.to(80);
+        r.block();
+        r.block();
         ok(has(r.toast(), "REDONE: LOAD OF SLOT 4"), "REDO the same way: " + r.toast());
         r.to(100);
-        ok(r.tp.playing && r.all(70, 80, kOld) && r.all(80, 100, kNew) && r.isNew() && r.ui->loadedSlot() == 3, "the new song again from the next bar line, every step");
+        ok(r.tp.playing && r.all(70, 80, kOld) && r.all(80, 100, kNew) && r.isNew() && r.ui->loadedSlot() == 3,
+           "the new song again from the next bar line, every step");
         undo(false);
-        r.to(112); r.block(); r.block();
-        r.ui->keyDown(Key::Stop); r.ui->keyUp(Key::Stop);
+        r.to(112);
+        r.block();
+        r.block();
+        r.ui->keyDown(Key::Stop);
+        r.ui->keyUp(Key::Stop);
         for (int b = 0; b < 8; ++b) r.block();
         ok(isOld() && has(r.toast(), "UNDONE"), "and back once more");
         undo(true);
-        ok(!r.tp.playing && r.isNew() && has(r.toast(), "REDONE: LOAD"), "stopped, REDO is the journal's, and it has the same song: " + r.toast());
+        ok(!r.tp.playing && r.isNew() && has(r.toast(), "REDONE: LOAD"),
+           "stopped, REDO is the journal's, and it has the same song: " + r.toast());
         undo(false);
         ok(isOld(), "as its UNDO has");
     }
@@ -332,29 +442,38 @@ static void testHandAtOnce() {
         Rig r;
         constexpr int kLocks = 32;
         for (int i = 0; i < kLocks; ++i) setLock(r.pj->grounds[0], stepPos(4, i), lockKey(PG_SMP, 0), (int16_t)(i + 1));
-        r.play(); r.to(3);
-        r.ui->layerDown(4); r.ui->layerUp(4);
-        r.ui->keyDown(Key::Copy); r.ui->keyUp(Key::Copy);
+        r.play();
+        r.to(3);
+        r.ui->layerDown(4);
+        r.ui->layerUp(4);
+        r.ui->keyDown(Key::Copy);
+        r.ui->keyUp(Key::Copy);
         landing(r);
-        r.ui->keyDown(Key::Paste); r.ui->keyUp(Key::Paste);
+        r.ui->keyDown(Key::Paste);
+        r.ui->keyUp(Key::Paste);
         const Ground& g = r.pj->grounds[r.tp.pat];
         int there = 0;
         for (int i = 0; i < g.nLocks; ++i) there += g.locks[i].value > 0 && g.locks[i].value <= kLocks;
-        ok(there == kLocks, "PASTE as a song lands keeps every lock: " + std::to_string(there) + " of " + std::to_string(kLocks));
+        ok(there == kLocks,
+           "PASTE as a song lands keeps every lock: " + std::to_string(there) + " of " + std::to_string(kLocks));
         const std::unique_ptr<Project> as(new Project(*r.pj));
         sanitize(*r.pj);
-        ok(!memcmp((const void*)as.get(), (const void*)r.pj.get(), sizeof(Project)), "and the song is valid as it stands");
+        ok(!memcmp((const void*)as.get(), (const void*)r.pj.get(), sizeof(Project)),
+           "and the song is valid as it stands");
         r.ui->tick();
         there = 0;
         for (int i = 0; i < g.nLocks; ++i) there += g.locks[i].value > 0 && g.locks[i].value <= kLocks;
         ok(there == kLocks, "a pass later they are there still");
-        r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
+        r.ui->keyDown(Key::SongK);
+        r.ui->keyUp(Key::SongK);
         ok(!strcmp(r.pj->name, "NEW ONE") && r.isNew(), "UNDO takes back the paste alone: the song that came is whole");
     }
-    const std::function<void(Ui&)> hands[] = {[](Ui& u) { u.layerDown(2); }, [](Ui& u) { u.turn(0, 1); }, [](Ui& u) { u.keyDown(Key::Shift); }};
+    const std::function<void(Ui&)> hands[] = {[](Ui& u) { u.layerDown(2); }, [](Ui& u) { u.turn(0, 1); },
+                                              [](Ui& u) { u.keyDown(Key::Shift); }};
     for (const auto& hand : hands) {
         Rig r;
-        r.play(); r.to(3);
+        r.play();
+        r.to(3);
         landing(r);
         hand(*r.ui);
         ok(r.tp.song.settled == r.tp.song.landed, "a lane key, a knob or a key finds the song whole");
@@ -363,13 +482,15 @@ static void testHandAtOnce() {
         const char* what;
         std::function<void(Ui&)> down, up;
     };
-    const Up ups[] = {{"a key let go", [](Ui& u) { u.keyDown(Key::Mute); }, [](Ui& u) { u.keyUp(Key::Mute); }},
-                      {"a lane key let go", [](Ui& u) { u.layerDown(2); }, [](Ui& u) { u.layerUp(2); }},
-                      {"a controller's knob", [](Ui&) {}, [](Ui& u) { u.midiIn({midi::Type::ControlChange, 0, 20, 64}); }},
-                      {"the wires' pass", [](Ui&) {}, [](Ui& u) { u.midiKnobs(); }}};
+    const Up ups[] = {
+        {"a key let go", [](Ui& u) { u.keyDown(Key::Mute); }, [](Ui& u) { u.keyUp(Key::Mute); }},
+        {"a lane key let go", [](Ui& u) { u.layerDown(2); }, [](Ui& u) { u.layerUp(2); }},
+        {"a controller's knob", [](Ui&) {}, [](Ui& u) { u.midiIn({midi::Type::ControlChange, 0, 20, 64}); }},
+        {"the wires' pass", [](Ui&) {}, [](Ui& u) { u.midiKnobs(); }}};
     for (const Up& h : ups) {
         Rig r;
-        r.play(); r.to(3);
+        r.play();
+        r.to(3);
         h.down(*r.ui);
         landing(r);
         h.up(*r.ui);
@@ -377,8 +498,8 @@ static void testHandAtOnce() {
     }
 }
 
-// Three bars held on REC as the song lands, and let go in the same pass: the take goes onto the song that came, all of it, and the song that left
-// (which the card keeps) is as it left.
+// Three bars held on REC as the song lands, and let go in the same pass: the take goes onto the song that came, all of
+// it, and the song that left (which the card keeps) is as it left.
 static void testKeepAtOnce() {
     constexpr int kLane = 2, kNotes = 2;
     const auto notes = [](const Project& p, int g) {
@@ -387,21 +508,28 @@ static void testKeepAtOnce() {
         return n;
     };
     const auto mapped = [](const Project& p, int sample) {
-        for (const SliceMap& m : p.slices) if (m.sample == sample) return true;
+        for (const SliceMap& m : p.slices)
+            if (m.sample == sample) return true;
         return false;
     };
     const auto recorded = [](Rig& r) {   // a take of two bars waits on REC, and the other song is chosen
         r.lib->count = 8;
         for (Project* p : {r.pj.get(), r.made.get()})
-            for (int g = 0; g < 4; ++g) { auto a = laneEd(*p, g, kLane); a.st[1].ov = 1; a.st[9].ov = 1; }
+            for (int g = 0; g < 4; ++g) {
+                auto a = laneEd(*p, g, kLane);
+                a.st[1].ov = 1;
+                a.st[9].ov = 1;
+            }
         int missing = 0;
-        ok(r.sv.saveSlot(3, *r.made) && r.sv.loadSlot(3, *r.made, missing), "(the new song is on the card, with notes on the lane)");
+        ok(r.sv.saveSlot(3, *r.made) && r.sv.loadSlot(3, *r.made, missing),
+           "(the new song is on the card, with notes on the lane)");
         r.ui->ps.sel = kLane;
         r.ui->ps.mode = Mode::Record;
         r.sv.recOn = true;
         r.sv.recNow.state = REC_DONE;
         r.sv.recNow.bars = 2;
-        r.play(); r.to(3);
+        r.play();
+        r.to(3);
         r.load(3);
     };
     int blocks = 0;
@@ -421,7 +549,8 @@ static void testKeepAtOnce() {
     for (int b = 0; b < 8; ++b) r.block();
     const Project &plays = *r.pj, &left = *r.other;
     const Sound& so = plays.sounds[kLane];
-    ok(so.engine == core::unit::Sampler && so.params[Panel::kSampleKey] == r.sv.recNext && mapped(plays, r.sv.recNext), "the take is on the lane of the song that came, with its slice map");
+    ok(so.engine == core::unit::Sampler && so.params[Panel::kSampleKey] == r.sv.recNext && mapped(plays, r.sv.recNext),
+       "the take is on the lane of the song that came, with its slice map");
     bool none = true, all = true;
     for (int g = 0; g < 4; ++g) {
         none = none && !notes(plays, g);
@@ -429,22 +558,34 @@ static void testKeepAtOnce() {
     }
     ok(none, "... and that lane's notes are out of every Ground of it");
     ok(all, "the song that left has the lane's notes in every Ground");
-    ok(!mapped(left, r.sv.recNext) && left.sounds[kLane].engine != core::unit::Sampler, "... its own sound on the lane, and no map of the take");
+    ok(!mapped(left, r.sv.recNext) && left.sounds[kLane].engine != core::unit::Sampler,
+       "... its own sound on the lane, and no map of the take");
 }
 
-// PATTERN takes a pattern 150 ms after the last click: a click still in the air as a song lands was for the old song's lane.
+// PATTERN takes a pattern 150 ms after the last click: a click still in the air as a song lands was for the old song's
+// lane.
 static void testSourceClick() {
     Rig r;
-    r.play(2); r.to(3);   // the Ground the new song starts on: the knob's choice ends where the Ground changes
-    r.ui->layerDown(2); r.ui->layerUp(2);
-    r.ui->keyDown(Key::Osc2); r.ui->keyUp(Key::Osc2);
-    ok(r.ui->mode() == Mode::Notes && !memcmp(&r.pj->grounds[2].lanes[2], &r.made->grounds[2].lanes[2], sizeof(LaneHead)), "(NOTES, on a lane that is the same in both songs)");
+    r.play(2);
+    r.to(3);   // the Ground the new song starts on: the knob's choice ends where the Ground changes
+    r.ui->layerDown(2);
+    r.ui->layerUp(2);
+    r.ui->keyDown(Key::Osc2);
+    r.ui->keyUp(Key::Osc2);
+    ok(r.ui->mode() == Mode::Notes &&
+           !memcmp(&r.pj->grounds[2].lanes[2], &r.made->grounds[2].lanes[2], sizeof(LaneHead)),
+       "(NOTES, on a lane that is the same in both songs)");
     r.load(3);
     const auto landed = r.tp.song.landed;
-    for (int b = 0; b < 2000000 && r.tp.song.landed == landed; ++b) { r.ui->turn(0, 1); r.block(); }
+    for (int b = 0; b < 2000000 && r.tp.song.landed == landed; ++b) {
+        r.ui->turn(0, 1);
+        r.block();
+    }
     ok(r.tp.song.landed != landed && r.tp.pat == 2, "(the song has landed, on the same Ground)");
     for (int b = 0; b < 400; ++b) r.block();
-    ok(!strcmp(r.pj->name, "NEW ONE") && r.isNew(), "the click made before the line is not the new song's: lane 3's source " + std::to_string(r.pj->grounds[2].lanes[2].under));
+    ok(!strcmp(r.pj->name, "NEW ONE") && r.isNew(),
+       "the click made before the line is not the new song's: lane 3's source " +
+           std::to_string(r.pj->grounds[2].lanes[2].under));
 }
 
 // The same for the lists of Worlds and of effects, on a page that looks the same in both songs.
@@ -452,28 +593,38 @@ static void testListClick() {
     for (const Place at : {Place::World, Place::Fx}) {
         const std::string what = at == Place::World ? "a World" : "an effect";
         Rig r;
-        r.play(2); r.to(3);
-        r.ui->layerDown(2); r.ui->layerUp(2);
-        r.ui->keyDown(viewOf(at).key); r.ui->keyUp(viewOf(at).key);
+        r.play(2);
+        r.to(3);
+        r.ui->layerDown(2);
+        r.ui->layerUp(2);
+        r.ui->keyDown(viewOf(at).key);
+        r.ui->keyUp(viewOf(at).key);
         if (at == Place::Fx) r.ui->keyDown(Key::Spare);
         r.load(3);
         const auto landed = r.tp.song.landed;
-        for (int b = 0; b < 2000000 && r.tp.song.landed == landed; ++b) { r.ui->turn(0, b % 2 || !b ? 1 : -1); r.block(); }   // a hand to and fro on the knob up to the line
-        ok(r.ui->place() == at && r.tp.song.landed != landed && r.tp.pat == 2, "(" + what + " is being chosen as the song lands, on the same Ground)");
+        // a hand to and fro on the knob up to the line
+        for (int b = 0; b < 2000000 && r.tp.song.landed == landed; ++b) {
+            r.ui->turn(0, b % 2 || !b ? 1 : -1);
+            r.block();
+        }
+        ok(r.ui->place() == at && r.tp.song.landed != landed && r.tp.pat == 2,
+           "(" + what + " is being chosen as the song lands, on the same Ground)");
         for (int b = 0; b < 400; ++b) r.block();
         ok(!strcmp(r.pj->name, "NEW ONE") && r.isNew(), what + " chosen before the line is not the new song's");
     }
 }
 
-// PROJECTS gives way to HOME as the song lands. A knob that turns on is still the list's: its click in the very pass after leaves what it leaves a
-// pass later, once the song is in.
+// PROJECTS gives way to HOME as the song lands. A knob that turns on is still the list's: its click in the very pass
+// after leaves what it leaves a pass later, once the song is in.
 static void testTurnRunsOn() {
     for (int enc = 0; enc < 8; ++enc) {
         std::unique_ptr<Project> later;
         for (const bool in : {true, false}) {
             Rig r;
-            r.play(); r.to(3);
-            r.ui->keyDown(Key::File); r.ui->keyUp(Key::File);
+            r.play();
+            r.to(3);
+            r.ui->keyDown(Key::File);
+            r.ui->keyUp(Key::File);
             r.load(3);
             const auto landed = r.tp.song.landed;
             for (int b = 0; b < 2000000 && r.tp.song.landed == landed; ++b) {
@@ -484,8 +635,12 @@ static void testTurnRunsOn() {
             }
             r.ui->handTurn(enc, 1);
             for (int b = 0; b < 400; ++b) r.block();
-            if (in) { later.reset(new Project(*r.pj)); continue; }
-            ok(!memcmp((const void*)later.get(), (const void*)r.pj.get(), sizeof(Project)), "knob " + std::to_string(enc) + " turning on as the song lands leaves what it leaves a pass later");
+            if (in) {
+                later.reset(new Project(*r.pj));
+                continue;
+            }
+            ok(!memcmp((const void*)later.get(), (const void*)r.pj.get(), sizeof(Project)),
+               "knob " + std::to_string(enc) + " turning on as the song lands leaves what it leaves a pass later");
         }
     }
 }
@@ -494,10 +649,12 @@ static void testNoRow() {
     Rig r;
     while (r.made->rowLen) rowSlotRemove(*r.made, 0);
     ok(r.sv.saveSlot(3, *r.made), "(a song with no row is on the card)");
-    r.play(0); r.to(5);
+    r.play(0);
+    r.to(5);
     r.load(3);
     r.to(40);
-    ok(r.all(16, 40, kNew) && r.tp.playing && !r.tp.songPlaying && r.tp.pat == 0, "a song with no row comes in on its first Ground and loops it");
+    ok(r.all(16, 40, kNew) && r.tp.playing && !r.tp.songPlaying && r.tp.pat == 0,
+       "a song with no row comes in on its first Ground and loops it");
 }
 
 // Knob moves come with the main loop's half: one on the row's first step is there within the bar.
@@ -506,34 +663,54 @@ static void testMoves() {
     int n = 0;
     const core::ParamDef* d = engines::paramsOf(core::unit::Drum, &n);
     const int p = 2, to = r.made->sounds[kNew].params[p] == d[p].hi ? d[p].lo : d[p].hi;
-    ok(moveSet(r.made->moves, moveOf(0, 0, SongKnob{core::unit::Drum, MoveKind::Sound, (uint8_t)p, (uint8_t)kNew}, to, true)), "(the new song moves a knob on its first step)");
+    ok(moveSet(r.made->moves,
+               moveOf(0, 0, SongKnob{core::unit::Drum, MoveKind::Sound, (uint8_t)p, (uint8_t)kNew}, to, true)),
+       "(the new song moves a knob on its first step)");
     ok(r.sv.saveSlot(3, *r.made), "(and is on the card)");
-    r.play(0); r.to(5);
+    r.play(0);
+    r.to(5);
     r.load(3);
     r.to(20);
-    ok(r.tp.songPlaying && r.pj->moves.n == 1 && r.tp.knobs.n == 1 && r.pj->sounds[kNew].params[p] == to, "a song that comes on the bar moves its knobs: " + std::to_string(r.pj->sounds[kNew].params[p]) + " for " + std::to_string(to));
+    ok(r.tp.songPlaying && r.pj->moves.n == 1 && r.tp.knobs.n == 1 && r.pj->sounds[kNew].params[p] == to,
+       "a song that comes on the bar moves its knobs: " + std::to_string(r.pj->sounds[kNew].params[p]) + " for " +
+           std::to_string(to));
     ok(r.all(16, 20, kNew), "and misses no step for it");
 }
 
 // As the emulator's cost row runs it (tests/qemu/kernels.cpp): no panel, so nothing brings the rest.
 static void testAlone() {
     std::unique_ptr<Project> a(new Project), b(new Project);
-    makeStressProject(*a); makeStressProject(*b);
-    for (Project* p : {a.get(), b.get()}) { p->grounds[0].bars = 1; p->rowLen = 0; p->nRowEvents = 0; }
-    rowSlotInsert(*b, 0, 0); rowSlotInsert(*b, 1, 0);
+    makeStressProject(*a);
+    makeStressProject(*b);
+    for (Project* p : {a.get(), b.get()}) {
+        p->grounds[0].bars = 1;
+        p->rowLen = 0;
+        p->nRowEvents = 0;
+    }
+    rowSlotInsert(*b, 0, 0);
+    rowSlotInsert(*b, 1, 0);
     Transport tp;
     Heard sink;
     sink.tp = &tp;
     Sequencer seq(*a, tp, sink);
     tp.song.other = b.get();
-    tp.playing = 1; tp.playGen = 1;
+    tp.playing = 1;
+    tp.playGen = 1;
     int at = -1;
     for (int i = 0; i < 6000 && at < 0; ++i) {
-        if (tp.gstep == 3 && !tp.song.waits() && !tp.song.landed) { tp.song.ground = 0; tp.song.row = 1; tp.song.posted = 1; tp.rowNext = RowNext::Loop; tp.rowNextAt = (uint8_t)kGrounds; }
+        if (tp.gstep == 3 && !tp.song.waits() && !tp.song.landed) {
+            tp.song.ground = 0;
+            tp.song.row = 1;
+            tp.song.posted = 1;
+            tp.rowNext = RowNext::Loop;
+            tp.rowNextAt = (uint8_t)kGrounds;
+        }
         seq.process(32, 0);
         if (tp.song.landed) at = tp.gstep;
     }
-    ok(at == 16 && tp.songPlaying && tp.playing && a->rowLen == 2, "with no panel the song lands on the bar and plays its row: step " + std::to_string(at) + ", song " + std::to_string(tp.songPlaying));
+    ok(at == 16 && tp.songPlaying && tp.playing && a->rowLen == 2,
+       "with no panel the song lands on the bar and plays its row: step " + std::to_string(at) + ", song " +
+           std::to_string(tp.songPlaying));
 }
 
 static void testAsLoud() {
@@ -546,32 +723,47 @@ static void testAsLoud() {
     r.made->loud = 80;   // -20 dB, measured when it was saved
     ok(r.sv.saveSlot(3, *r.made), "(the new song is on the card)");
     r.pj->loud = 100;
-    r.play(); r.to(5);
-    r.load(3); r.to(20);
-    ok(!strcmp(r.pj->name, "NEW ONE") && r.pj->loud == 80 && r.tp.song.match == 80 - 100, "a song 5 dB louder comes in 5 dB down: " + std::to_string(r.tp.song.match));
+    r.play();
+    r.to(5);
+    r.load(3);
+    r.to(20);
+    ok(!strcmp(r.pj->name, "NEW ONE") && r.pj->loud == 80 && r.tp.song.match == 80 - 100,
+       "a song 5 dB louder comes in 5 dB down: " + std::to_string(r.tp.song.match));
     ok(!r.ui->edited(), "and is as it was saved");
     r.tp.song.loud = 70;   // louder than its file says
-    r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
+    r.ui->keyDown(Key::SongK);
+    r.ui->keyUp(Key::SongK);
     r.to(40);
-    ok(!strcmp(r.pj->name, "OLD ONE") && r.tp.song.match == 0 && r.tp.song.loud == 0, "UNDO brings the old one back at its own level: " + std::to_string(r.tp.song.match));
+    ok(!strcmp(r.pj->name, "OLD ONE") && r.tp.song.match == 0 && r.tp.song.loud == 0,
+       "UNDO brings the old one back at its own level: " + std::to_string(r.tp.song.match));
     r.tp.song.loud = 60;
-    r.load(4); r.to(60);
-    ok(!strcmp(r.pj->name, "NEW ONE") && r.tp.song.match == 0, "a song nobody has measured comes in as it was saved: " + std::to_string(r.tp.song.match));
+    r.load(4);
+    r.to(60);
+    ok(!strcmp(r.pj->name, "NEW ONE") && r.tp.song.match == 0,
+       "a song nobody has measured comes in as it was saved: " + std::to_string(r.tp.song.match));
     r.tp.song.loud = 60;
-    r.load(5); r.to(80);
-    ok(r.tp.song.match == 120 - 100, "the next is turned to the first song's level, whatever came between: " + std::to_string(r.tp.song.match));
+    r.load(5);
+    r.to(80);
+    ok(r.tp.song.match == 120 - 100,
+       "the next is turned to the first song's level, whatever came between: " + std::to_string(r.tp.song.match));
     SongSwapLog far;
     far.matches(100, 200);
     ok(far.match == SongSwapLog::kMostUp, "9 dB up at most: " + std::to_string(far.match));
     far.matches(200, 100);
     ok(far.match == 0, "and nothing of that is left on the next: " + std::to_string(far.match));
     r.tp.song.loud = 90;
-    r.ui->keyDown(Key::File); r.ui->keyUp(Key::File);
-    r.ui->keyDown(Key::Shift); r.ui->keyDown(Key::Ok); r.ui->keyUp(Key::Ok); r.ui->keyUp(Key::Shift);
+    r.ui->keyDown(Key::File);
+    r.ui->keyUp(Key::File);
+    r.ui->keyDown(Key::Shift);
+    r.ui->keyDown(Key::Ok);
+    r.ui->keyUp(Key::Ok);
+    r.ui->keyUp(Key::Shift);
     ok(r.pj->loud == 90 && !r.ui->edited(), "a save keeps how loud it plays, and is no edit");
-    r.ui->keyDown(Key::Stop); r.ui->keyUp(Key::Stop);
+    r.ui->keyDown(Key::Stop);
+    r.ui->keyUp(Key::Stop);
     r.load(3);
-    ok(r.tp.song.match == 0 && r.tp.song.loud == 0 && r.pj->loud == 80, "loaded while stopped it plays as it was saved");
+    ok(r.tp.song.match == 0 && r.tp.song.loud == 0 && r.pj->loud == 80,
+       "loaded while stopped it plays as it was saved");
 }
 
 // Every Starter, twice round: none drifts from the first one's level.
@@ -580,7 +772,8 @@ static void testSetHolds() {
     makeFactoryProject(kNewRow - kDemoRow, *r.pj);
     const int first = r.pj->loud;
     ok(first > 0, "a song made from a Starter knows how loud it plays");
-    r.play(); r.to(5);
+    r.play();
+    r.to(5);
     int step = 5, off = 0;
     for (int i = 1; i <= 2 * kStarterCount; ++i) {
         makeFactoryProject(kNewRow - kDemoRow + i % kStarterCount, *r.made);
@@ -624,7 +817,8 @@ static void testLoudness() {
         }
     };
     part(0.07f, 10);
-    ok(m.thin() && abs(m.value() - 92) <= 1, "with lanes muted from the start their level is all there is: " + std::to_string(m.value()));
+    ok(m.thin() && abs(m.value() - 92) <= 1,
+       "with lanes muted from the start their level is all there is: " + std::to_string(m.value()));
     thin = false;
     part(0.1f, 4);
     ok(!m.thin() && m.value() == 0, "the lanes back, it is heard afresh");
@@ -632,32 +826,39 @@ static void testLoudness() {
     ok(abs(m.value() - 80) <= 1, "and says the whole song's level: " + std::to_string(m.value()));
     thin = true;
     part(0.07f, 40);
-    ok(!m.thin() && abs(m.value() - 80) <= 1, "which half a minute with lanes muted doesn't change: " + std::to_string(m.value()));
+    ok(!m.thin() && abs(m.value() - 80) <= 1,
+       "which half a minute with lanes muted doesn't change: " + std::to_string(m.value()));
 }
 
 static void testSamplesLate() {
     {
         Rig r;
         r.sv.songSamplesIn = false;
-        r.play(); r.to(5);
+        r.play();
+        r.to(5);
         r.load(3);
         r.to(20);
-        ok(r.all(0, 20, kOld) && !strcmp(r.pj->name, "OLD ONE"), "its samples not in at the first bar line: the old song plays on");
+        ok(r.all(0, 20, kOld) && !strcmp(r.pj->name, "OLD ONE"),
+           "its samples not in at the first bar line: the old song plays on");
         r.sv.songSamplesIn = true;
         r.to(50);
-        ok(r.all(20, 32, kOld) && r.all(32, 50, kNew) && r.isNew(), "they come in: it lands on the next bar line, every step sounding");
+        ok(r.all(20, 32, kOld) && r.all(32, 50, kNew) && r.isNew(),
+           "they come in: it lands on the next bar line, every step sounding");
     }
     {
         Rig r;
         r.sv.songSamplesIn = false;
-        r.play(); r.to(5);
+        r.play();
+        r.to(5);
         r.load(3);
         r.to(50);
-        ok(r.all(0, 32, kOld) && r.all(32, 50, kNew) && r.isNew(), "they never come in: it lands on the second bar line with what it has, every step sounding");
+        ok(r.all(0, 32, kOld) && r.all(32, 50, kNew) && r.isNew(),
+           "they never come in: it lands on the second bar line with what it has, every step sounding");
     }
 }
 
-// In the last slot (twice a Ground of two bars, 64 steps) the song lands where the old one ends; chosen again, or earlier, on the bar line.
+// In the last slot (twice a Ground of two bars, 64 steps) the song lands where the old one ends; chosen again, or
+// earlier, on the bar line.
 static void testLastSlot() {
     const auto rig = [](Rig& r, bool loop) {
         r.pj->row[0].times = 2;
@@ -674,15 +875,22 @@ static void testLastSlot() {
             r.to(at);
             ok(r.tp.playRow == 1, "(the last slot plays)");
             r.load(3);
-            ok(comes(r, "NEW ONE", at < 111), "chosen at step " + std::to_string(at) + " it says when it comes: " + r.toast());
-            ok(r.ui->waiting().song && r.ui->waiting().songBars == (at < 111 ? (128 - at + 15) / 16 : 0), "chosen at step " + std::to_string(at) + " NEXT counts the bars to the song's end: " + std::to_string(r.ui->waiting().songBars));
+            ok(comes(r, "NEW ONE", at < 111),
+               "chosen at step " + std::to_string(at) + " it says when it comes: " + r.toast());
+            ok(r.ui->waiting().song && r.ui->waiting().songBars == (at < 111 ? (128 - at + 15) / 16 : 0),
+               "chosen at step " + std::to_string(at) +
+                   " NEXT counts the bars to the song's end: " + std::to_string(r.ui->waiting().songBars));
             r.to(150);
-            ok(r.all(0, 128, kOld) && r.all(128, 150, kNew) && r.isNew() && r.tp.playing && r.tp.songPlaying, "chosen at step " + std::to_string(at) + " it follows the song's end, every step");
+            ok(r.all(0, 128, kOld) && r.all(128, 150, kNew) && r.isNew() && r.tp.playing && r.tp.songPlaying,
+               "chosen at step " + std::to_string(at) + " it follows the song's end, every step");
         }
     {
         Rig r;
         rig(r, false);
-        r.to(70); r.load(3); r.to(74); r.load(3);
+        r.to(70);
+        r.load(3);
+        r.to(74);
+        r.load(3);
         ok(comes(r, "NEW ONE"), "chosen again it says it comes on the bar: " + r.toast());
         r.to(100);
         ok(r.all(64, 80, kOld) && r.all(80, 100, kNew) && r.isNew(), "and does");
@@ -690,7 +898,8 @@ static void testLastSlot() {
     {
         Rig r;
         rig(r, false);
-        r.to(40); r.load(3);
+        r.to(40);
+        r.load(3);
         ok(comes(r, "NEW ONE"), "before the last slot it is the bar line: " + r.toast());
         r.to(60);
         ok(r.all(0, 48, kOld) && r.all(48, 60, kNew), "as ever");
@@ -699,22 +908,30 @@ static void testLastSlot() {
         Rig r;
         rig(r, false);
         r.sv.songSamplesIn = false;
-        r.to(120); r.load(3); r.to(140);
-        ok(r.tp.playing && r.all(0, 128, kOld) && r.all(128, 140, kNew), "chosen in the last bar with its samples not in, it comes all the same: the music does not stop");
+        r.to(120);
+        r.load(3);
+        r.to(140);
+        ok(r.tp.playing && r.all(0, 128, kOld) && r.all(128, 140, kNew),
+           "chosen in the last bar with its samples not in, it comes all the same: the music does not stop");
     }
     {
         Rig r;
         rig(r, false);
-        ok(rowEventAdd(*r.pj, 1, 60, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 0, kOld, 1}), "(it mutes its lane four steps before its end)");
-        r.to(70); r.load(3); r.to(140);
-        ok(r.all(64, 124, kOld) && !(r.sink.lanes[125] & 3u) && r.all(128, 140, kNew), "a change in the old song's last bar still lands");
+        ok(rowEventAdd(*r.pj, 1, 60, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 0, kOld, 1}),
+           "(it mutes its lane four steps before its end)");
+        r.to(70);
+        r.load(3);
+        r.to(140);
+        ok(r.all(64, 124, kOld) && !(r.sink.lanes[125] & 3u) && r.all(128, 140, kNew),
+           "a change in the old song's last bar still lands");
     }
 }
 
 static void testReadFails() {
     Rig r;
     r.sv.readFails = true;
-    r.play(); r.to(5);
+    r.play();
+    r.to(5);
     r.load(3);
     ok(has(r.toast(), "UNREADABLE") || has(r.toast(), "READ"), "a slot that cannot be read says so: " + r.toast());
     r.to(70);
@@ -729,17 +946,20 @@ static void testReadFails() {
 static void testPulled() {
     Rig r;
     r.sv.songSamplesIn = false;
-    r.play(); r.to(5);
+    r.play();
+    r.to(5);
     r.load(3);
     r.to(9);
     r.sv.pulled = true;
     r.sv.cardFault = Toast::NoCard;
     r.to(70);
-    ok(r.tp.playing && r.all(0, 70, kOld) && !strcmp(r.pj->name, "OLD ONE"), "pulled before its samples are in: the old song plays on, every step");
+    ok(r.tp.playing && r.all(0, 70, kOld) && !strcmp(r.pj->name, "OLD ONE"),
+       "pulled before its samples are in: the old song plays on, every step");
     ok(has(r.toast(), "THIS SONG PLAYS ON"), "and the screen says so: " + r.toast());
     ok(!r.tp.song.waits() && !r.sv.songWaiting && r.tp.rowNext == RowNext::None, "nothing waits");
     r.load(3);
-    ok(has(r.toast(), "NO CARD IN THE SLOT") && !r.sv.songWaiting, "a load with no card says that, not that the song is damaged: " + r.toast());
+    ok(has(r.toast(), "NO CARD IN THE SLOT") && !r.sv.songWaiting,
+       "a load with no card says that, not that the song is damaged: " + r.toast());
     r.sv.pulled = false;
     r.sv.cardFault = Toast::None;
     r.sv.songSamplesIn = true;
@@ -747,31 +967,49 @@ static void testPulled() {
     r.to(75);
     r.sv.pulled = true;
     r.to(90);
-    ok(r.all(70, 80, kOld) && r.all(80, 90, kNew) && r.isNew(), "pulled with its samples in: it lands on the bar line, every step sounding");
+    ok(r.all(70, 80, kOld) && r.all(80, 90, kNew) && r.isNew(),
+       "pulled with its samples in: it lands on the bar line, every step sounding");
 }
 
 static void testStopMeanwhile() {
     Rig r;
     r.sv.songSamplesIn = false;
-    r.play(); r.to(5);
+    r.play();
+    r.to(5);
     r.load(3);
     r.to(9);
-    r.ui->keyDown(Key::Stop); r.ui->keyUp(Key::Stop);
+    r.ui->keyDown(Key::Stop);
+    r.ui->keyUp(Key::Stop);
     for (int b = 0; b < 8; ++b) r.block();
-    ok(!r.tp.playing && r.isNew() && r.ui->loadedSlot() == 3, "STOP while it waits: the song loads as it does stopped: " + r.toast());
+    ok(!r.tp.playing && r.isNew() && r.ui->loadedSlot() == 3,
+       "STOP while it waits: the song loads as it does stopped: " + r.toast());
     ok(!r.tp.song.waits() && r.tp.rowNext == RowNext::None, "and nothing waits for a bar line");
     r.sink.lanes.assign(r.sink.lanes.size(), 0);
-    r.play(); r.to(8);
+    r.play();
+    r.to(8);
     ok(r.all(0, 8, kNew), "PLAY plays it");
 }
 
 // What the hand posts after PLAY is the new song's, and what waited in the old one goes with it.
 static void testTapePlays() {
-    const auto press = [](Rig& r, Key k) { r.ui->keyDown(k); r.ui->keyUp(k); };
+    const auto press = [](Rig& r, Key k) {
+        r.ui->keyDown(k);
+        r.ui->keyUp(k);
+    };
     const std::unique_ptr<Kit> staged(new Kit), kit(new Kit);
     const uint16_t card = cardId("D07");
-    const auto mute = [](Rig& r, int l) { r.tp.muteFlips[l] = (uint8_t)(r.tp.muteFlips[l] + 1); return postLanding(r.tp, core::Landing{core::LandKind::MuteFlip, core::LandGrid::Bar, (uint8_t)l, 0, r.tp.muteFlips[l]}); };
-    const auto tape = [&](Rig& r) { press(r, Key::File); toRow(*r.ui, 3); press(r, Key::Ok); if (r.ui->asking()) press(r, Key::Ok); press(r, Key::Play); };
+    const auto mute = [](Rig& r, int l) {
+        r.tp.muteFlips[l] = (uint8_t)(r.tp.muteFlips[l] + 1);
+        return postLanding(
+            r.tp, core::Landing{core::LandKind::MuteFlip, core::LandGrid::Bar, (uint8_t)l, 0, r.tp.muteFlips[l]});
+    };
+    const auto tape = [&](Rig& r) {
+        press(r, Key::File);
+        toRow(*r.ui, 3);
+        press(r, Key::Ok);
+        if (r.ui->asking()) press(r, Key::Ok);
+        press(r, Key::Play);
+    };
     {
         Rig r;
         r.tp.kit.staged = staged.get();
@@ -783,7 +1021,9 @@ static void testTapePlays() {
         kit->sounds[5].params[3] = 11;
         r.ui->undoing().name("KIT OTHER", true);
         r.ui->undoing().lands("KIT OTHER", true);
-        ok(postKitSwap(*r.pj, r.tp, r.sv, *kit) == KitPost::Posted && mute(r, 2) && postLanding(r.tp, core::Landing{core::LandKind::CardLand, core::LandGrid::Bar, 0, 0, card}), "(a kit, a mute and a card wait for the bar)");
+        ok(postKitSwap(*r.pj, r.tp, r.sv, *kit) == KitPost::Posted && mute(r, 2) &&
+               postLanding(r.tp, core::Landing{core::LandKind::CardLand, core::LandGrid::Bar, 0, 0, card}),
+           "(a kit, a mute and a card wait for the bar)");
         r.to(8);
         ok(kitPending(r.tp.kit) && !r.pj->sounds[2].mute && !r.tp.cards.any(), "(and none has landed)");
         press(r, Key::Stop);
@@ -797,14 +1037,17 @@ static void testTapePlays() {
     {
         Rig r;
         r.tp.kit.staged = staged.get();
-        r.play(); r.to(5);
-        ok(mute(r, 2) && postLanding(r.tp, core::Landing{core::LandKind::CardLand, core::LandGrid::Bar, 0, 0, card}), "(a mute and a card wait in the old song)");
+        r.play();
+        r.to(5);
+        ok(mute(r, 2) && postLanding(r.tp, core::Landing{core::LandKind::CardLand, core::LandGrid::Bar, 0, 0, card}),
+           "(a mute and a card wait in the old song)");
         r.to(8);
         press(r, Key::Stop);
         tape(r);
         ok(r.tp.playing && r.isNew(), "(the new song plays) " + r.toast());
         r.to(40);
-        ok(!r.pj->sounds[2].mute && !r.tp.cards.any(), "what waited in the song that left does not come over the new one");
+        ok(!r.pj->sounds[2].mute && !r.tp.cards.any(),
+           "what waited in the song that left does not come over the new one");
     }
 }
 
@@ -818,18 +1061,27 @@ static void testSecondThoughts() {
     {
         Rig r;
         third(r);
-        r.play(); r.to(5); r.load(4); r.to(9); r.load(3);
+        r.play();
+        r.to(5);
+        r.load(4);
+        r.to(9);
+        r.load(3);
         ok(comes(r, "NEW ONE"), "the second choice says it is the one that comes: " + r.toast());
         r.to(40);
-        ok(r.all(0, 16, kOld) && r.all(16, 40, kNew) && r.isNew() && r.ui->loadedSlot() == 3 && r.sv.songsLanded == 1, "and it comes, alone, on the first bar line");
-        r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
+        ok(r.all(0, 16, kOld) && r.all(16, 40, kNew) && r.isNew() && r.ui->loadedSlot() == 3 && r.sv.songsLanded == 1,
+           "and it comes, alone, on the first bar line");
+        r.ui->keyDown(Key::SongK);
+        r.ui->keyUp(Key::SongK);
         r.to(60);
         ok(!strcmp(r.pj->name, "OLD ONE") && r.tp.playing, "one UNDO goes back to the song that played: " + r.toast());
     }
     {
         Rig r;
         third(r);
-        r.play(); r.to(5); r.load(3); r.to(9);
+        r.play();
+        r.to(5);
+        r.load(3);
+        r.to(9);
         r.sv.readFails = true;
         r.load(4);
         r.sv.readFails = false;
@@ -839,28 +1091,47 @@ static void testSecondThoughts() {
     {
         Rig r;
         third(r);
-        r.play(); r.to(5); r.load(4); r.to(20);
-        r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
-        r.to(24); r.load(3); r.to(52);   // the third song is one slot of 32 steps from step 16: it ends at step 48
+        r.play();
+        r.to(5);
+        r.load(4);
+        r.to(20);
+        r.ui->keyDown(Key::SongK);
+        r.ui->keyUp(Key::SongK);
+        r.to(24);
+        r.load(3);
+        r.to(52);   // the third song is one slot of 32 steps from step 16: it ends at step 48
         ok(r.isNew() && r.tp.playing, "a song chosen while UNDO waits for the bar comes instead of it");
-        r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
+        r.ui->keyDown(Key::SongK);
+        r.ui->keyUp(Key::SongK);
         r.to(70);
         ok(!strcmp(r.pj->name, "THIRD ONE"), "and UNDO then goes back to the one that played: " + r.toast());
     }
     for (int at = 0; at < 1200; at += 7) {
         Rig r;
         third(r);
-        r.play(); r.to(5); r.load(4); r.to(14);
+        r.play();
+        r.to(5);
+        r.load(4);
+        r.to(14);
         for (int b = 0; b < at; ++b) r.block();
         r.load(3);
         const int from = r.tp.gstep;
         for (int b = 0; b < 200000 && r.tp.gstep < from + 34 && r.ui->loadedSlot() != 3; ++b) r.block();
         r.to(r.tp.gstep + 2);
         const int end = r.tp.gstep;
-        if (!r.isNew() || r.ui->loadedSlot() != 3 || !r.tp.playing) { ok(false, "chosen " + std::to_string(at) + " blocks after step 14 it comes too: " + r.pj->name + ", slot " + std::to_string(r.ui->loadedSlot()) + ", from " + std::to_string(from) + ", at " + std::to_string(r.tp.gstep) + ", " + r.toast()); break; }
+        if (!r.isNew() || r.ui->loadedSlot() != 3 || !r.tp.playing) {
+            ok(false,
+               "chosen " + std::to_string(at) + " blocks after step 14 it comes too: " + r.pj->name + ", slot " +
+                   std::to_string(r.ui->loadedSlot()) + ", from " + std::to_string(from) + ", at " +
+                   std::to_string(r.tp.gstep) + ", " + r.toast());
+            break;
+        }
         bool any = true;
         for (int g = 0; g < end; ++g) any = any && (r.sink.lanes[(size_t)g] & 3u);
-        if (!any) { ok(false, "chosen " + std::to_string(at) + " blocks after step 14: a step went silent"); break; }
+        if (!any) {
+            ok(false, "chosen " + std::to_string(at) + " blocks after step 14: a step went silent");
+            break;
+        }
     }
 }
 
@@ -877,41 +1148,59 @@ static void testOnKit(bool stop) {
     const auto song = [&](Project& o) { copyClean(*r.pj, r.tp, r.sv, o); };
     const auto tap = [&](bool again) {
         if (again) r.ui->keyDown(Key::Shift);
-        r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
+        r.ui->keyDown(Key::SongK);
+        r.ui->keyUp(Key::SongK);
         if (again) r.ui->keyUp(Key::Shift);
         const int bar = (r.tp.gstep / 16 + 1) * 16;
-        if (r.tp.playing) { r.to(bar); r.block(); r.block(); }
+        if (r.tp.playing) {
+            r.to(bar);
+            r.block();
+            r.block();
+        }
     };
-    r.tp.startRow = 0; r.tp.songPlaying = 1;
+    r.tp.startRow = 0;
+    r.tp.songPlaying = 1;
     songKitStage(*r.pj, r.tp, 0);
-    r.play(); r.to(3);
+    r.play();
+    r.to(3);
     ok(r.tp.songKit.on == 2, "(the row's kit plays)");
     r.tp.landings.push(core::Landing{core::LandKind::CardLand, core::LandGrid::Bar, 0, 0, cardId("D07")});
     r.to(20);
     ok(r.tp.cards.any(), "(a card is on the table)");
     song(was);
     r.load(3);
-    r.to(32); r.block(); r.block();
+    r.to(32);
+    r.block();
+    r.block();
     ok(!strcmp(r.pj->name, "NEW ONE") && !r.tp.songKit.on, "the new song came");
     song(now);
-    if (stop) { r.ui->keyDown(Key::Stop); r.ui->keyUp(Key::Stop); for (int b = 0; b < 8; ++b) r.block(); }
+    if (stop) {
+        r.ui->keyDown(Key::Stop);
+        r.ui->keyUp(Key::Stop);
+        for (int b = 0; b < 8; ++b) r.block();
+    }
     const std::string how = stop ? ", stopped" : ", playing";
     static Project back;
     for (int round = 0; round < 2; ++round) {
         tap(false);
         song(back);
-        ok(!strcmp(back.name, "OLD ONE") && !memcmp((const void*)back.sounds, (const void*)was.sounds, sizeof was.sounds) && !memcmp((const void*)&back.fx, (const void*)&was.fx, sizeof was.fx) && back.kit == was.kit,
+        ok(!strcmp(back.name, "OLD ONE") &&
+               !memcmp((const void*)back.sounds, (const void*)was.sounds, sizeof was.sounds) &&
+               !memcmp((const void*)&back.fx, (const void*)&was.fx, sizeof was.fx) && back.kit == was.kit,
            "UNDO of a load that came over the song's kit has the player's own sounds" + how);
         tap(true);
         song(back);
-        ok(!strcmp(back.name, "NEW ONE") && !memcmp((const void*)back.sounds, (const void*)now.sounds, sizeof now.sounds) && !memcmp((const void*)&back.fx, (const void*)&now.fx, sizeof now.fx) && back.kit == now.kit,
+        ok(!strcmp(back.name, "NEW ONE") &&
+               !memcmp((const void*)back.sounds, (const void*)now.sounds, sizeof now.sounds) &&
+               !memcmp((const void*)&back.fx, (const void*)&now.fx, sizeof now.fx) && back.kit == now.kit,
            "and REDO the new song's" + how);
     }
 }
 
 // `past`: UNDO comes after the new song's first slot, when its kit is off again.
 static void testKitOfTheNewSong(bool past, bool card) {
-    const std::string how = std::string(past ? ", its kit gone since" : ", on its kit") + (card ? ", a card on the first line" : "");
+    const std::string how =
+        std::string(past ? ", its kit gone since" : ", on its kit") + (card ? ", a card on the first line" : "");
     Rig r;
     static Kit home, staged, kit;
     static Project was, now, back;
@@ -937,13 +1226,20 @@ static void testKitOfTheNewSong(bool past, bool card) {
     r.ui->refreshCard();
     r.ui->undoing().start();
     const auto own = [&](Project& o) { copyClean(*r.pj, r.tp, r.sv, o); };
-    const auto same = [&](const Project& a, const Project& b) { return !strcmp(a.name, b.name) && a.kit == b.kit && !memcmp((const void*)a.sounds, (const void*)b.sounds, sizeof a.sounds) && !memcmp((const void*)&a.fx, (const void*)&b.fx, sizeof a.fx); };
-    r.play(); r.to(3);
+    const auto same = [&](const Project& a, const Project& b) {
+        return !strcmp(a.name, b.name) && a.kit == b.kit &&
+            !memcmp((const void*)a.sounds, (const void*)b.sounds, sizeof a.sounds) &&
+            !memcmp((const void*)&a.fx, (const void*)&b.fx, sizeof a.fx);
+    };
+    r.play();
+    r.to(3);
     own(was);
     r.load(3);
-    r.to(18); for (int b = 0; b < 200; ++b) r.block();
+    r.to(18);
+    for (int b = 0; b < 200; ++b) r.block();
     own(now);
-    ok(!strcmp(r.pj->name, "NEW ONE") && r.tp.songKit.on == 2 && r.tp.cards.any() == card, "(the new song plays on its slot's kit, " + std::to_string(r.tp.songKit.on) + ")" + how);
+    ok(!strcmp(r.pj->name, "NEW ONE") && r.tp.songKit.on == 2 && r.tp.cards.any() == card,
+       "(the new song plays on its slot's kit, " + std::to_string(r.tp.songKit.on) + ")" + how);
     if (past) {
         for (int b = 0; b < 400000 && r.tp.songKit.on; ++b) r.block();
         for (int b = 0; b < 200; ++b) r.block();
@@ -956,7 +1252,10 @@ static void testKitOfTheNewSong(bool past, bool card) {
             if (from == r.pj->name) turnBack(r, r.tp.playing, again);   // it asks before it stops the music
             for (int b = 0; b < 200; ++b) r.block();
             own(back);
-            ok(same(back, again ? now : was), std::string(again ? "REDO has the new song's own sounds" : "UNDO of a load that brought a kit has the old song's own sounds") + how + ", round " + std::to_string(round) + ": " + back.name + ", " + r.toast());
+            ok(same(back, again ? now : was),
+               std::string(again ? "REDO has the new song's own sounds"
+                                 : "UNDO of a load that brought a kit has the old song's own sounds") +
+                   how + ", round " + std::to_string(round) + ": " + back.name + ", " + r.toast());
         }
     }
 }
@@ -964,14 +1263,17 @@ static void testKitOfTheNewSong(bool past, bool card) {
 // A mute on the line the song leaves on is in no gesture of its own.
 static void testSameLine() {
     Rig r;
-    r.play(); r.to(5);
+    r.play();
+    r.to(5);
     r.tp.landings.push(core::Landing{core::LandKind::MuteFlip, core::LandGrid::Bar, 7, 0, 0});
     r.load(3);
     r.to(20);
     ok(!strcmp(r.pj->name, "NEW ONE") && r.other->sounds[7].mute, "(the mute landed on the song that left)");
-    r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
+    r.ui->keyDown(Key::SongK);
+    r.ui->keyUp(Key::SongK);
     r.to(40);
-    ok(!strcmp(r.pj->name, "OLD ONE") && !r.pj->sounds[7].mute && r.ui->undoing().redos() == 1, "a mute on the line of the change goes with it, and REDO is kept: " + std::to_string(r.ui->undoing().redos()));
+    ok(!strcmp(r.pj->name, "OLD ONE") && !r.pj->sounds[7].mute && r.ui->undoing().redos() == 1,
+       "a mute on the line of the change goes with it, and REDO is kept: " + std::to_string(r.ui->undoing().redos()));
 }
 
 static void testFirmwareRows() {
@@ -987,9 +1289,14 @@ static void testFirmwareRows() {
         }
     };
     const auto choose = [](Rig& r, int row) {
-        r.ui->keyDown(Key::File); r.ui->keyUp(Key::File);
+        r.ui->keyDown(Key::File);
+        r.ui->keyUp(Key::File);
         for (int n = 0; n < 64 && r.ui->slot() != row; ++n) r.ui->turn(4, row < r.ui->slot() ? -1 : 1);
-        for (int n = 0; n < 2 && (!n || r.ui->asking()); ++n) { r.sv.now += 160; r.ui->keyDown(Key::Ok); r.ui->keyUp(Key::Ok); }
+        for (int n = 0; n < 2 && (!n || r.ui->asking()); ++n) {
+            r.sv.now += 160;
+            r.ui->keyDown(Key::Ok);
+            r.ui->keyUp(Key::Ok);
+        }
     };
     int onCard = 0;
     for (int row = kDemoRow; row < 0; ++row) {
@@ -998,29 +1305,46 @@ static void testFirmwareRows() {
         withCardKits(still);
         withCardKits(playing);
         choose(still, row);
-        playing.play(); playing.to(5);
+        playing.play();
+        playing.to(5);
         choose(playing, row);
         ok(playing.tp.playing && !strcmp(playing.pj->name, "OLD ONE"), name + " waits for the bar");
-        playing.to(16); playing.block(); playing.block();
+        playing.to(16);
+        playing.block();
+        playing.block();
         const Project &a = *still.pj, &b = *playing.pj;
-        ok(playing.tp.playing && playing.ui->loadedSlot() == row && still.ui->loadedSlot() == row, name + " is in, stopped and playing");
-        ok(!strcmp(a.name, b.name) && a.kit == b.kit && a.key == b.key && a.bpm == b.bpm && !memcmp((const void*)a.sounds, (const void*)b.sounds, sizeof a.sounds) &&
-           !memcmp((const void*)&a.fx, (const void*)&b.fx, sizeof a.fx) && !memcmp((const void*)a.grounds, (const void*)b.grounds, sizeof a.grounds),
+        ok(playing.tp.playing && playing.ui->loadedSlot() == row && still.ui->loadedSlot() == row,
+           name + " is in, stopped and playing");
+        ok(!strcmp(a.name, b.name) && a.kit == b.kit && a.key == b.key && a.bpm == b.bpm &&
+               !memcmp((const void*)a.sounds, (const void*)b.sounds, sizeof a.sounds) &&
+               !memcmp((const void*)&a.fx, (const void*)&b.fx, sizeof a.fx) &&
+               !memcmp((const void*)a.grounds, (const void*)b.grounds, sizeof a.grounds),
            name + " chosen while music plays is the song it is stopped");
         const int s = row - kNewRow;
         if (s < 0 || !kStarters[s].cardKit) continue;
         ++onCard;
-        ok(b.sounds[0].colour[engines::colour::PAN] >= 100 && b.kit == 0, name + " plays the card's " + kStarters[s].cardKit);
+        ok(b.sounds[0].colour[engines::colour::PAN] >= 100 && b.kit == 0,
+           name + " plays the card's " + kStarters[s].cardKit);
     }
     ok(onCard > 0, "(some Starters play a card kit: " + std::to_string(onCard) + ")");
 }
 
 static Panel& panel(Rig& r) { return *r.ui; }
-static void tapKey(Rig& r, Key k) { r.ui->keyDown(k); r.ui->keyUp(k); }
+static void tapKey(Rig& r, Key k) {
+    r.ui->keyDown(k);
+    r.ui->keyUp(k);
+}
 static void bringIn(Rig& r, bool playing) {
-    if (playing && !r.tp.playing) { r.play(r.tp.pat); r.to(5); }
+    if (playing && !r.tp.playing) {
+        r.play(r.tp.pat);
+        r.to(5);
+    }
     r.load(3);
-    if (playing) { r.to(16); r.block(); r.block(); }
+    if (playing) {
+        r.to(16);
+        r.block();
+        r.block();
+    }
 }
 
 static void testPanelForgets(bool playing) {
@@ -1046,14 +1370,23 @@ static void testPanelForgets(bool playing) {
         ok(r.ui->browseLoaded(2) == 41, "BROWSE's tags are the new song's" + how);
         ok(r.ui->exportSession().song() == kRowSong, "EXPORT makes the new song, which has a row" + how);
         if (playing) ok(r.sv.waveLooks > looks, "the new song's waves are looked for at once");
-        else ok(r.sv.stops > stops && r.tp.song.fresh != fresh && r.tp.pat == 0, "what rang is let go, the set's level starts again, and it is on its first Ground");
+        else
+            ok(r.sv.stops > stops && r.tp.song.fresh != fresh && r.tp.pat == 0,
+               "what rang is let go, the set's level starts again, and it is on its first Ground");
         r.ui->ps.openLock(r.tp.pat, 5, 0);
         tapKey(r, Key::SongK);
-        if (playing) { r.to(r.tp.gstep / 16 * 16 + 16); r.block(); r.block(); }
+        if (playing) {
+            r.to(r.tp.gstep / 16 * 16 + 16);
+            r.block();
+            r.block();
+        }
         ok(!r.ui->ps.lockOn, "the lock opened in it is closed as UNDO brings the old one back" + how);
-        ok(!strcmp(r.pj->name, "OLD ONE") && r.tp.pat == 3, "UNDO is back on the Ground it was left on: " + std::to_string(r.tp.pat) + how);
-        ok(r.ui->browseLoaded(2) == r.pj->sounds[2].preset && r.ui->loadedSlot() != 3, "with its own tags and slot" + how);
-        if (playing) ok(r.sv.songsLanded == 2 && r.sv.waveLooks > looks + 1, "and its samples and waves are asked for again");
+        ok(!strcmp(r.pj->name, "OLD ONE") && r.tp.pat == 3,
+           "UNDO is back on the Ground it was left on: " + std::to_string(r.tp.pat) + how);
+        ok(r.ui->browseLoaded(2) == r.pj->sounds[2].preset && r.ui->loadedSlot() != 3,
+           "with its own tags and slot" + how);
+        if (playing)
+            ok(r.sv.songsLanded == 2 && r.sv.waveLooks > looks + 1, "and its samples and waves are asked for again");
     }
     {
         Rig r;
@@ -1062,19 +1395,33 @@ static void testPanelForgets(bool playing) {
         r.tp.pat = 3;
         bringIn(r, playing);
         ok(r.ui->rowCursor() == 0, "SONG starts at its first slot" + how);
-        if (r.tp.playing) { tapKey(r, Key::Stop); for (int b = 0; b < 8; ++b) r.block(); }
+        if (r.tp.playing) {
+            tapKey(r, Key::Stop);
+            for (int b = 0; b < 8; ++b) r.block();
+        }
         tapKey(r, Key::SongK);
-        ok(!strcmp(r.pj->name, "OLD ONE") && r.tp.pat == 3, "UNDO, stopped: the Ground it was left on: " + std::to_string(r.tp.pat) + how);
-        r.ui->keyDown(Key::Shift); tapKey(r, Key::SongK); r.ui->keyUp(Key::Shift);
-        ok(!strcmp(r.pj->name, "NEW ONE") && r.tp.pat == 0, "REDO: the new song on its first: " + std::to_string(r.tp.pat) + how);
+        ok(!strcmp(r.pj->name, "OLD ONE") && r.tp.pat == 3,
+           "UNDO, stopped: the Ground it was left on: " + std::to_string(r.tp.pat) + how);
+        r.ui->keyDown(Key::Shift);
+        tapKey(r, Key::SongK);
+        r.ui->keyUp(Key::Shift);
+        ok(!strcmp(r.pj->name, "NEW ONE") && r.tp.pat == 0,
+           "REDO: the new song on its first: " + std::to_string(r.tp.pat) + how);
     }
     {
         Rig r;
-        if (playing) { r.play(); r.to(5); }
+        if (playing) {
+            r.play();
+            r.to(5);
+        }
         tapKey(r, Key::File);
         toRow(*r.ui, 3);
         tapKey(r, Key::Ok);
-        if (playing) { r.to(16); r.block(); r.block(); }
+        if (playing) {
+            r.to(16);
+            r.block();
+            r.block();
+        }
         ok(r.isNew() && r.ui->mode() == Mode::Play, "HOME is next, where PLAY is the next press" + how);
     }
     {
@@ -1084,29 +1431,51 @@ static void testPanelForgets(bool playing) {
         r.ui->keyDown(Key::StepK);
         for (int i = 0; i < 12; ++i) r.ui->turn(0, 1);
         r.ui->keyUp(Key::StepK);
-        const auto pedal = [&](int cc) { r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)midi::ControlMap::kMorphCC, (uint8_t)cc}); r.ui->midiKnobs(); };
-        pedal(0); pedal(64);
+        const auto pedal = [&](int cc) {
+            r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)midi::ControlMap::kMorphCC, (uint8_t)cc});
+            r.ui->midiKnobs();
+        };
+        pedal(0);
+        pedal(64);
         ok(r.ui->tempHeld(), "(MORPH has a knob in the old song) " + r.toast());
         pedal(0);
         for (int b = 0; b < 8; ++b) r.block();
         bringIn(r, playing);
         ok(r.isNew(), "(the new song is in)" + how);
         pedal(64);
-        ok(!r.ui->tempHeld() && has(r.toast(), "TURN KNOBS WITH TEMP"), "MORPH has nothing of the old one's to move: " + r.toast() + how);
+        ok(!r.ui->tempHeld() && has(r.toast(), "TURN KNOBS WITH TEMP"),
+           "MORPH has nothing of the old one's to move: " + r.toast() + how);
     }
 }
 
 // The worst first.
 static void testLoadSays(bool playing) {
     const std::string how = playing ? ", playing" : ", stopped";
-    const auto second = [](Rig& r) { for (int b = 0; b < 4000 && !has(r.toast(), "NO KIT"); ++b) { r.sv.now += 20; r.ui->tick(); } return r.toast(); };
-    { Rig r; r.sv.fellBack = true; bringIn(r, playing); ok(has(r.toast(), "OLDER SAVE LOADED"), "the save before the damaged one: " + r.toast() + how); }
-    { Rig r; r.sv.peekMissing = 2; bringIn(r, playing); ok(has(r.toast(), "SAMPLES MISSING: 2"), "samples that are not on the card: " + r.toast() + how); }
+    const auto second = [](Rig& r) {
+        for (int b = 0; b < 4000 && !has(r.toast(), "NO KIT"); ++b) {
+            r.sv.now += 20;
+            r.ui->tick();
+        }
+        return r.toast();
+    };
+    {
+        Rig r;
+        r.sv.fellBack = true;
+        bringIn(r, playing);
+        ok(has(r.toast(), "OLDER SAVE LOADED"), "the save before the damaged one: " + r.toast() + how);
+    }
+    {
+        Rig r;
+        r.sv.peekMissing = 2;
+        bringIn(r, playing);
+        ok(has(r.toast(), "SAMPLES MISSING: 2"), "samples that are not on the card: " + r.toast() + how);
+    }
     {
         Rig r;
         r.sv.lastBusy = kNoToast;
         bringIn(r, playing);
-        ok(r.sv.lastBusy == Toast::Loading && has(r.toast(), "NEW ONE LOADED"), "LOADING while the card is read, then its name: " + r.toast() + how);
+        ok(r.sv.lastBusy == Toast::Loading && has(r.toast(), "NEW ONE LOADED"),
+           "LOADING while the card is read, then its name: " + r.toast() + how);
     }
     {   // a song from before a step stored its pitch
         Rig r;
@@ -1146,11 +1515,16 @@ static void testDotOnTheBar() {
         if (again) r.ui->keyUp(Key::Shift);
         for (int b = 0; b < 20000 && from == r.pj->name; ++b) r.block();
         for (int b = 0; b < 3; ++b) r.block();
-        ok(r.tp.playing && from != r.pj->name && r.ui->unsaved() == !again && r.ui->unsaved() == r.ui->edited(), std::string(again ? "REDO brings the song with no changes, and the dot goes" : "UNDO brings the song with a changed TEMPO, and its dot") + " on the line: " + r.pj->name + ", dot " + std::to_string(r.ui->unsaved()) + ", changes " + std::to_string(r.ui->edited()) + ", at step " + std::to_string(r.tp.gstep));
+        ok(r.tp.playing && from != r.pj->name && r.ui->unsaved() == !again && r.ui->unsaved() == r.ui->edited(),
+           std::string(again ? "REDO brings the song with no changes, and the dot goes"
+                             : "UNDO brings the song with a changed TEMPO, and its dot") +
+               " on the line: " + r.pj->name + ", dot " + std::to_string(r.ui->unsaved()) + ", changes " +
+               std::to_string(r.ui->edited()) + ", at step " + std::to_string(r.tp.gstep));
     }
 }
 
-// Load B, UNDO, load C before the bar has turned back. The copy UNDO takes when the hands have rested may be under way as C lands.
+// Load B, UNDO, load C before the bar has turned back. The copy UNDO takes when the hands have rested may be under way
+// as C lands.
 static void testLoadOverUndo() {
     int turns = 0, asB = 0;
     for (int wait = 0; wait < 4000; wait += 25) {
@@ -1161,19 +1535,28 @@ static void testLoadOverUndo() {
         strcpy(r.made->name, "SONG C");
         ok(r.sv.saveSlot(4, *r.made), "(and C)");
         r.ui->refreshCard();
-        const auto lands = [&](const char* name) { for (int b = 0; b < 8000 && strcmp(r.pj->name, name); ++b) r.block(); for (int b = 0; b < 200; ++b) r.block(); };
-        r.play(); r.to(5);
-        r.load(3); lands("SONG B");
+        const auto lands = [&](const char* name) {
+            for (int b = 0; b < 8000 && strcmp(r.pj->name, name); ++b) r.block();
+            for (int b = 0; b < 200; ++b) r.block();
+        };
+        r.play();
+        r.to(5);
+        r.load(3);
+        lands("SONG B");
         r.to(17);
         tapKey(r, Key::SongK);
         for (int b = 0; b < wait; ++b) r.block();
         if (strcmp(r.pj->name, "SONG B")) break;
-        r.load(4); lands("SONG C");
+        r.load(4);
+        lands("SONG C");
         ++turns;
-        tapKey(r, Key::SongK); lands("SONG B");
+        tapKey(r, Key::SongK);
+        lands("SONG B");
         asB += !strcmp(r.pj->name, "SONG B") && r.ui->undoing().undos() == 1;
     }
-    ok(turns > 100 && asB == turns, "a song asked for over an UNDO that waits goes back to the one that played: " + std::to_string(asB) + " of " + std::to_string(turns));
+    ok(turns > 100 && asB == turns,
+       "a song asked for over an UNDO that waits goes back to the one that played: " + std::to_string(asB) + " of " +
+           std::to_string(turns));
 }
 
 static void testUndoOnTheBar() {
@@ -1185,37 +1568,61 @@ static void testUndoOnTheBar() {
     r.tp.song.set = 90;
     r.tp.song.match = 5;
     bringIn(r, true);
-    ok(r.isNew() && r.tp.song.match == -30, "(the new song is turned to the set's level) " + std::to_string(r.tp.song.match));
+    ok(r.isNew() && r.tp.song.match == -30,
+       "(the new song is turned to the set's level) " + std::to_string(r.tp.song.match));
     ok(r.sv.deleteSlot(6), "(the old one's slot is emptied)");
     r.ui->refreshCard();
     tapKey(r, Key::SongK);
-    r.to(32); r.block(); r.block();
-    ok(!strcmp(r.pj->name, "OLD ONE") && r.tp.song.match == 5, "the old song is as loud as it was, not matched anew: " + std::to_string(r.tp.song.match));
+    r.to(32);
+    r.block();
+    r.block();
+    ok(!strcmp(r.pj->name, "OLD ONE") && r.tp.song.match == 5,
+       "the old song is as loud as it was, not matched anew: " + std::to_string(r.tp.song.match));
     ok(r.ui->loadedSlot() == kNoSlot, "and is from no slot now: " + std::to_string(r.ui->loadedSlot()));
     for (const bool playing : {false, true}) {
         Rig f;
-        if (playing) { f.play(); f.to(5); }
+        if (playing) {
+            f.play();
+            f.to(5);
+        }
         tapKey(f, Key::File);
         toRow(*f.ui, kDemoRow);
         tapKey(f, Key::Ok);
-        if (playing) { f.to(16); f.block(); f.block(); }
+        if (playing) {
+            f.to(16);
+            f.block();
+            f.block();
+        }
         const std::string name = f.pj->name;
         tapKey(f, Key::SongK);
-        if (playing) { f.to(f.tp.gstep / 16 * 16 + 16); f.block(); f.block(); }
-        ok(name != "OLD ONE" && !strcmp(f.pj->name, "OLD ONE") && has(f.toast(), ("LOAD OF " + name).c_str()), "UNDO names the firmware's own song: " + f.toast());
+        if (playing) {
+            f.to(f.tp.gstep / 16 * 16 + 16);
+            f.block();
+            f.block();
+        }
+        ok(name != "OLD ONE" && !strcmp(f.pj->name, "OLD ONE") && has(f.toast(), ("LOAD OF " + name).c_str()),
+           "UNDO names the firmware's own song: " + f.toast());
     }
 }
 
-// One song in two slots, the first one deleted: never half of one number and half of the other. A kept work file that names a row there is not is
-// from no slot.
+// One song in two slots, the first one deleted: never half of one number and half of the other. A kept work file that
+// names a row there is not is from no slot.
 static void testRedoToASlot(bool playing) {
     const std::string how = playing ? ", playing" : ", stopped";
     Rig r;
-    ok(r.sv.saveSlot(4, *r.made) && r.sv.saveSlot(6, *r.made) && r.sv.saveSlot(7, *r.pj), "(two slots with one song, and another)");
+    ok(r.sv.saveSlot(4, *r.made) && r.sv.saveSlot(6, *r.made) && r.sv.saveSlot(7, *r.pj),
+       "(two slots with one song, and another)");
     r.load(4);
-    if (playing) { r.play(); r.to(5); }
+    if (playing) {
+        r.play();
+        r.to(5);
+    }
     r.load(6);
-    if (playing) { r.to(32); r.block(); r.block(); }
+    if (playing) {
+        r.to(32);
+        r.block();
+        r.block();
+    }
     ok(r.ui->loadedSlot() == 6, "(the second is in) " + std::to_string(r.ui->loadedSlot()) + how);
     ok(r.sv.deleteSlot(4), "(the first one's slot is emptied)");
     r.ui->refreshCard();
@@ -1223,7 +1630,11 @@ static void testRedoToASlot(bool playing) {
         if (again) r.ui->keyDown(Key::Shift);
         tapKey(r, Key::SongK);
         if (again) r.ui->keyUp(Key::Shift);
-        if (playing) { r.to(r.tp.gstep / 16 * 16 + 16); r.block(); r.block(); }
+        if (playing) {
+            r.to(r.tp.gstep / 16 * 16 + 16);
+            r.block();
+            r.block();
+        }
     };
     tap(false);
     ok(r.ui->loadedSlot() == kNoSlot, "UNDO: from no slot, it has gone: " + std::to_string(r.ui->loadedSlot()) + how);
@@ -1231,27 +1642,46 @@ static void testRedoToASlot(bool playing) {
     ok(r.ui->loadedSlot() == 6, "REDO: from the second slot: " + std::to_string(r.ui->loadedSlot()) + how);
     if (playing) return;
     r.ui->startedOn({-250, false});
-    ok(r.ui->loadedSlot() == kNoSlot, "a kept work file with a row there is not: from no slot, " + std::to_string(r.ui->loadedSlot()));
+    ok(r.ui->loadedSlot() == kNoSlot,
+       "a kept work file with a row there is not: from no slot, " + std::to_string(r.ui->loadedSlot()));
 }
 
 // A take lies where a load while stopped puts the new song's samples, so no song comes until it is kept or dropped.
 static void testTakeIsOpen(uint8_t state, bool waited) {
-    const std::string how = std::string(state == REC_ARMED ? ", waiting for a sound" : state == REC_TAKING ? ", running" : ", not kept yet") + (waited ? ", STOP with the song waiting" : "");
+    const std::string how = std::string(state == REC_ARMED        ? ", waiting for a sound"
+                                            : state == REC_TAKING ? ", running"
+                                                                  : ", not kept yet") +
+        (waited ? ", STOP with the song waiting" : "");
     Rig r;
     r.sv.recOn = true;
-    if (waited) { r.play(); r.to(5); r.load(3); r.to(7); }
-    r.ui->keyDown(Key::Shift); tapKey(r, Key::Rec); r.ui->keyUp(Key::Shift);
+    if (waited) {
+        r.play();
+        r.to(5);
+        r.load(3);
+        r.to(7);
+    }
+    r.ui->keyDown(Key::Shift);
+    tapKey(r, Key::Rec);
+    r.ui->keyUp(Key::Shift);
     ok(r.ui->mode() == Mode::Record, "(the REC screen)");
     tapKey(r, Key::Rec);
     r.sv.recNow.state = state;
-    for (int b = 0; b < 50; ++b) { r.sv.now += 1; r.ui->tick(); }   // until it has said RECORDING
-    if (waited) r.tp.playing = 0; else r.load(3);   // the leader's STOP, or the end of the song: the panel's key is another way
+    for (int b = 0; b < 50; ++b) {
+        r.sv.now += 1;
+        r.ui->tick();
+    }   // until it has said RECORDING
+    // the leader's STOP, or the end of the song: the panel's key is another way
+    if (waited) r.tp.playing = 0;
+    else r.load(3);
     for (int b = 0; b < 100; ++b) r.block();
-    ok(!strcmp(r.pj->name, "OLD ONE") && r.sv.recNow.state == state && r.ui->mode() == Mode::Record, "no song is loaded over a recording" + how + ": " + r.pj->name);
-    ok(r.toast() == "SONG NOT LOADED: A TAKE IS OPEN" && !r.sv.songWaiting && !r.ui->undoing().undos(), "the screen says so, nothing waits and there is nothing to undo" + how + ": " + r.toast());
+    ok(!strcmp(r.pj->name, "OLD ONE") && r.sv.recNow.state == state && r.ui->mode() == Mode::Record,
+       "no song is loaded over a recording" + how + ": " + r.pj->name);
+    ok(r.toast() == "SONG NOT LOADED: A TAKE IS OPEN" && !r.sv.songWaiting && !r.ui->undoing().undos(),
+       "the screen says so, nothing waits and there is nothing to undo" + how + ": " + r.toast());
     r.sv.recNow.state = REC_DONE;
     const int kept = r.sv.recKeeps;
-    tapKey(r, Key::Play); tapKey(r, Key::Stop);
+    tapKey(r, Key::Play);
+    tapKey(r, Key::Stop);
     ok(r.sv.recNow.state == REC_DONE && r.sv.recKeeps == kept, "(the take is there still)" + how);
     r.sv.recNow.state = REC_IDLE;
     r.load(3);
@@ -1263,16 +1693,20 @@ static void testTakeIsOpen(uint8_t state, bool waited) {
 static void testStopOnTheWay() {
     {
         Rig r;
-        r.play(); r.to(5);
+        r.play();
+        r.to(5);
         r.load(3);
         r.to(9);
         ok(r.tp.song.waits(), "(the song has its bar line)");
         tapKey(r, Key::Stop);
         for (int b = 0; b < 8; ++b) r.block();
-        ok(!r.tp.playing && r.isNew() && r.ui->loadedSlot() == 3 && !r.sv.songWaiting && r.ui->slot() == 3, "STOP with the change posted: it loads as it does stopped: " + r.toast());
-        ok(!r.tp.song.waits() && r.tp.rowNext == RowNext::None && r.sv.songsLanded == 0, "and nothing is left for a bar line");
+        ok(!r.tp.playing && r.isNew() && r.ui->loadedSlot() == 3 && !r.sv.songWaiting && r.ui->slot() == 3,
+           "STOP with the change posted: it loads as it does stopped: " + r.toast());
+        ok(!r.tp.song.waits() && r.tp.rowNext == RowNext::None && r.sv.songsLanded == 0,
+           "and nothing is left for a bar line");
         r.sink.lanes.assign(r.sink.lanes.size(), 0);
-        r.play(); r.to(40);
+        r.play();
+        r.to(40);
         ok(r.all(0, 40, kNew) && r.isNew(), "PLAY plays it, over the next bar line too");
     }
     for (const bool again : {false, true}) {
@@ -1283,18 +1717,26 @@ static void testStopOnTheWay() {
             tapKey(r, Key::SongK);
             if (redo) r.ui->keyUp(Key::Shift);
         };
-        if (again) { back(false); r.to(32); r.block(); r.block(); }   // UNDO has landed: REDO is what goes back now
+        if (again) {
+            back(false);
+            r.to(32);
+            r.block();
+            r.block();
+        }   // UNDO has landed: REDO is what goes back now
         const std::string what = again ? "REDO" : "UNDO", from = r.pj->name;
         r.to(r.tp.gstep + 3);
         back(again);
         ok(r.tp.song.waits() && from == r.pj->name, "(" + what + " waits for its line) " + r.toast());
         tapKey(r, Key::Stop);
         for (int b = 0; b < 8; ++b) r.block();
-        ok(!r.tp.song.waits() && r.tp.rowNext == RowNext::None && from != r.pj->name && has(r.toast(), again ? "REDONE" : "UNDONE"), what + ", then STOP before the line: made as stopped: " + r.toast());
+        ok(!r.tp.song.waits() && r.tp.rowNext == RowNext::None && from != r.pj->name &&
+               has(r.toast(), again ? "REDONE" : "UNDONE"),
+           what + ", then STOP before the line: made as stopped: " + r.toast());
         const int undos = r.ui->undoing().undos();
         ok(undos == (again ? 1 : 0) && r.ui->undoing().redos() == (again ? 0 : 1), "once");
         r.sink.lanes.assign(r.sink.lanes.size(), 0);
-        r.play(); r.to(20);
+        r.play();
+        r.to(20);
         ok(r.all(0, 20, again ? kNew : kOld), "and that song plays on over the bar line");
         r.ui->turn(0, 1);
         for (int b = 0; b < 8; ++b) r.block();
@@ -1322,7 +1764,8 @@ static std::string saidIn(Rig& r, int ms) {
 static void lands(Rig& r) {
     const auto was = r.tp.song.landed;
     for (int bar = 0; bar < 8 && r.tp.song.landed == was; ++bar) r.to(r.tp.gstep / 16 * 16 + 16);
-    r.block(); r.block();
+    r.block();
+    r.block();
 }
 static void turnBack(Rig& r, bool playing, bool again) {
     if (again) r.ui->keyDown(Key::Shift);
@@ -1330,8 +1773,12 @@ static void turnBack(Rig& r, bool playing, bool again) {
     if (again) r.ui->keyUp(Key::Shift);
     if (playing) lands(r);
 }
-static void bring(Rig& r, bool playing, int slot) {   // PROJECTS and OK: a load by MIDI is not the same (SongLoads::load)
-    if (playing && !r.tp.playing) { r.play(); r.to(2); }
+// PROJECTS and OK: a load by MIDI is not the same (SongLoads::load)
+static void bring(Rig& r, bool playing, int slot) {
+    if (playing && !r.tp.playing) {
+        r.play();
+        r.to(2);
+    }
     if (r.ui->mode() != Mode::ProjectM) tapKey(r, Key::File);
     toRow(*r.ui, slot);
     tapKey(r, Key::Ok);
@@ -1367,17 +1814,22 @@ static void testTapesRemember(bool playing) {
         snprintf(r.pj->name, sizeof r.pj->name, "OLD ONE");
         int missing = 0;
         ok(r.sv.saveSlot(0, *r.pj) && r.sv.loadSlot(0, *r.pj, missing), "(saved, and as a load gives it)");
-        ok(r.sv.saveSlot(0, *r.pj) && r.sv.loadSlot(0, *r.pj, missing), "(this one was made by hand: saved as a load gives it)");
+        ok(r.sv.saveSlot(0, *r.pj) && r.sv.loadSlot(0, *r.pj, missing),
+           "(this one was made by hand: saved as a load gives it)");
         r.sv.canKeepPlaying = true;
         r.ui->startedOn({0, false});
-        if (playing) { r.play(); r.to(2); }
+        if (playing) {
+            r.play();
+            r.to(2);
+        }
     };
     {
         Rig r;
         started(r);
         const std::vector<uint8_t> saved = r.sv.card[0];
         bring(r, playing, 3);
-        ok(!has(saidIn(r, 6000), "CHANGES") && !r.sv.leftWrites, "a song that was only listened to is left without a word" + how);
+        ok(!has(saidIn(r, 6000), "CHANGES") && !r.sv.leftWrites,
+           "a song that was only listened to is left without a word" + how);
         bring(r, playing, 0);
         change(r);
         const std::vector<uint8_t> old = bytesOf(r, r.ui->clean());
@@ -1389,20 +1841,24 @@ static void testTapesRemember(bool playing) {
         r.sv.leftLate = false;
         const std::string words = saidIn(r, 3000);
         ok(has(words, "OLD ONE CHANGES KEPT"), "it says that the other's changes are kept: " + words + how);
-        ok(leftIn(r, 0) == old && r.sv.card[0] == saved && r.sv.card[1].empty(), "beside its own slot, whole, and no slot is taken" + how);
+        ok(leftIn(r, 0) == old && r.sv.card[0] == saved && r.sv.card[1].empty(),
+           "beside its own slot, whole, and no slot is taken" + how);
         SlotInfo si;
         ok(r.ui->slotInfo(0, si) && si.left, "PROJECTS knows" + how);
         change(r);
         saidIn(r, 25000);
         bring(r, playing, 0);
         const std::string back = r.toast();
-        ok(has(back, "OLD ONE WITH YOUR CHANGES") && bytesOf(r, r.ui->clean()) == old, "its tape brings it with them: " + back + how);
+        ok(has(back, "OLD ONE WITH YOUR CHANGES") && bytesOf(r, r.ui->clean()) == old,
+           "its tape brings it with them: " + back + how);
         ok(r.ui->edited() && r.ui->unsaved() && r.ui->loadedSlot() == 0, "and no save has them yet" + how);
         saidIn(r, 6000);
         const int writes = r.sv.leftWrites;
         bring(r, playing, 0);
-        ok(has(r.toast(), "OLD ONE AS SAVED") && bytesOf(r, r.ui->clean()) == saved && !r.ui->edited(), "once more is the save: " + r.toast() + how);
-        ok(!has(saidIn(r, 6000), "KEPT") && r.sv.leftWrites == writes && leftIn(r, 0) == old, "with the other face as it was, not written again" + how);
+        ok(has(r.toast(), "OLD ONE AS SAVED") && bytesOf(r, r.ui->clean()) == saved && !r.ui->edited(),
+           "once more is the save: " + r.toast() + how);
+        ok(!has(saidIn(r, 6000), "KEPT") && r.sv.leftWrites == writes && leftIn(r, 0) == old,
+           "with the other face as it was, not written again" + how);
         bring(r, playing, 0);
         ok(has(r.toast(), "WITH YOUR CHANGES") && bytesOf(r, r.ui->clean()) == old, "and round again" + how);
         saidIn(r, 6000);
@@ -1410,10 +1866,15 @@ static void testTapesRemember(bool playing) {
         ok(bytesOf(r, r.ui->clean()) == saved && !r.ui->edited(), "UNDO of that is the saved one" + how);
         turnBack(r, playing, true);
         ok(bytesOf(r, r.ui->clean()) == old && r.ui->edited() && r.ui->loadedSlot() == 0, "REDO the changed one" + how);
-        if (playing) { tapKey(r, Key::Stop); r.block(); }
+        if (playing) {
+            tapKey(r, Key::Stop);
+            r.block();
+        }
         tapKey(r, Key::File);
         toRow(*r.ui, 0);
-        r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift);
+        r.ui->keyDown(Key::Shift);
+        tapKey(r, Key::Ok);
+        r.ui->keyUp(Key::Shift);
         ok(r.ui->asking(), "over the save it came from it asks" + how);
         r.sv.now += 500;
         tapKey(r, Key::Ok);
@@ -1428,8 +1889,11 @@ static void testTapesRemember(bool playing) {
         if (playing) {
             r.load(3);
             change(r);
-            r.to(16); r.block(); r.block();
-            ok(r.isNew() && has(saidIn(r, 6000), "OLD ONE CHANGES KEPT"), "a change made while a load waits for its bar counts");
+            r.to(16);
+            r.block();
+            r.block();
+            ok(r.isNew() && has(saidIn(r, 6000), "OLD ONE CHANGES KEPT"),
+               "a change made while a load waits for its bar counts");
         }
     }
     {
@@ -1445,7 +1909,8 @@ static void testTapesRemember(bool playing) {
         turnBack(r, playing, false);
         saidIn(r, 3000);
         turnBack(r, playing, true);
-        ok(has(saidIn(r, 6000), "OLD ONE CHANGES KEPT"), "REDO takes it away as a load does, and this time it is kept" + how);
+        ok(has(saidIn(r, 6000), "OLD ONE CHANGES KEPT"),
+           "REDO takes it away as a load does, and this time it is kept" + how);
         ok(r.sv.saveSlot(4, *r.pj), "");
         r.ui->refreshCard();
         tapKey(r, Key::File);
@@ -1456,7 +1921,8 @@ static void testTapesRemember(bool playing) {
         change(r);
         const int writes = r.sv.leftWrites;
         bring(r, playing, 3);
-        ok(has(saidIn(r, 6000), "NOT SAVED") && r.sv.leftWrites == writes, "a song of the firmware's own: as ever" + how);
+        ok(has(saidIn(r, 6000), "NOT SAVED") && r.sv.leftWrites == writes,
+           "a song of the firmware's own: as ever" + how);
     }
     {
         Rig r;
@@ -1474,15 +1940,18 @@ static void testTapesRemember(bool playing) {
         ok(bytesOf(r, r.ui->clean()) == old && r.ui->loadedSlot() == kNoSlot, "UNDO brings it back, of no slot" + how);
         const int writes = r.sv.leftWrites;
         bring(r, playing, 3);
-        ok(has(saidIn(r, 6000), "OLD ONE NOT SAVED") && r.sv.leftWrites == writes, "and it is not put beside a song that is not it" + how);
+        ok(has(saidIn(r, 6000), "OLD ONE NOT SAVED") && r.sv.leftWrites == writes,
+           "and it is not put beside a song that is not it" + how);
     }
     {
         Rig r;
         started(r);
         for (int i = 0; i < 5; ++i) change(r);
         const std::vector<uint8_t> evening = bytesOf(r, r.ui->clean());
-        bring(r, playing, 3); saidIn(r, 6000);
-        bring(r, playing, 0); saidIn(r, 6000);
+        bring(r, playing, 3);
+        saidIn(r, 6000);
+        bring(r, playing, 0);
+        saidIn(r, 6000);
         bring(r, playing, 0);
         ok(has(r.toast(), "AS SAVED"), "(the saved one)");
         saidIn(r, 6000);
@@ -1490,29 +1959,44 @@ static void testTapesRemember(bool playing) {
         const std::vector<uint8_t> brushed = bytesOf(r, r.ui->clean());
         const int writes = r.sv.leftWrites;
         bring(r, playing, 3);
-        ok(has(saidIn(r, 6000), "OLD ONE NOT SAVED") && r.sv.leftWrites == writes && leftIn(r, 0) == evening, "the changes the tape has are not written over, and it says so" + how);
+        ok(has(saidIn(r, 6000), "OLD ONE NOT SAVED") && r.sv.leftWrites == writes && leftIn(r, 0) == evening,
+           "the changes the tape has are not written over, and it says so" + how);
         turnBack(r, playing, false);
         ok(bytesOf(r, r.ui->clean()) == brushed, "UNDO has the brushed one" + how);
         saidIn(r, 6000);
-        if (playing) { tapKey(r, Key::Stop); r.block(); }
+        if (playing) {
+            tapKey(r, Key::Stop);
+            r.block();
+        }
         saidIn(r, 3000);
-        ok(r.sv.workAt.slot == 0 && r.sv.workAt.edited && r.sv.workAt.apart, "the kept work says which of the two it came of" + how);
+        ok(r.sv.workAt.slot == 0 && r.sv.workAt.edited && r.sv.workAt.apart,
+           "the kept work says which of the two it came of" + how);
         r.ui->startedOn(r.sv.workAt);
         bring(r, false, 3);
-        ok(has(saidIn(r, 6000), "OLD ONE NOT SAVED") && leftIn(r, 0) == evening, "so after a start they are as safe" + how);
+        ok(has(saidIn(r, 6000), "OLD ONE NOT SAVED") && leftIn(r, 0) == evening,
+           "so after a start they are as safe" + how);
         bring(r, false, 0);
-        ok(has(r.toast(), "WITH YOUR CHANGES") && bytesOf(r, r.ui->clean()) == evening, "and its tape brings them" + how);
+        ok(has(r.toast(), "WITH YOUR CHANGES") && bytesOf(r, r.ui->clean()) == evening,
+           "and its tape brings them" + how);
         change(r);
         const std::vector<uint8_t> more = bytesOf(r, r.ui->clean());
         bring(r, false, 3);
-        ok(has(saidIn(r, 6000), "CHANGES KEPT") && leftIn(r, 0) == more, "one that goes on from them takes their place" + how);
-        bring(r, false, 0); saidIn(r, 6000);
-        bring(r, false, 0); saidIn(r, 6000);
+        ok(has(saidIn(r, 6000), "CHANGES KEPT") && leftIn(r, 0) == more,
+           "one that goes on from them takes their place" + how);
+        bring(r, false, 0);
+        saidIn(r, 6000);
+        bring(r, false, 0);
+        saidIn(r, 6000);
         change(r);
         tapKey(r, Key::File);
         toRow(*r.ui, 0);
-        r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift);
-        if (r.ui->asking()) { r.sv.now += 500; tapKey(r, Key::Ok); }
+        r.ui->keyDown(Key::Shift);
+        tapKey(r, Key::Ok);
+        r.ui->keyUp(Key::Shift);
+        if (r.ui->asking()) {
+            r.sv.now += 500;
+            tapKey(r, Key::Ok);
+        }
         tapKey(r, Key::File);
         change(r);
         bring(r, false, 3);
@@ -1527,21 +2011,27 @@ static void testTapesRemember(bool playing) {
             r.load(slot);
             if (playing) lands(r);
         };
-        wire(3); saidIn(r, 6000);
+        wire(3);
+        saidIn(r, 6000);
         for (int i = 0; i < 3; ++i) {
             wire(0);
-            ok(has(r.toast(), "WITH YOUR CHANGES") && bytesOf(r, r.ui->clean()) == old, "a Program Change brings the same song every time" + how);
+            ok(has(r.toast(), "WITH YOUR CHANGES") && bytesOf(r, r.ui->clean()) == old,
+               "a Program Change brings the same song every time" + how);
             saidIn(r, 6000);
         }
         bring(r, playing, 0);
         ok(has(r.toast(), "AS SAVED"), "(a press again brings the other)");
         saidIn(r, 6000);
         wire(0);
-        ok(has(r.toast(), "WITH YOUR CHANGES") && bytesOf(r, r.ui->clean()) == old, "the one with changes, whatever a press has chosen" + how);
+        ok(has(r.toast(), "WITH YOUR CHANGES") && bytesOf(r, r.ui->clean()) == old,
+           "the one with changes, whatever a press has chosen" + how);
         saidIn(r, 6000);
         change(r);
         const std::vector<uint8_t> more = bytesOf(r, r.ui->clean());
-        if (playing && !r.tp.playing) { r.play(); r.to(2); }
+        if (playing && !r.tp.playing) {
+            r.play();
+            r.to(2);
+        }
         const auto landed = r.tp.song.landed;
         if (playing) r.load(3);
         for (int i = 0; i < 2; ++i) {
@@ -1549,11 +2039,13 @@ static void testTapesRemember(bool playing) {
             ok(has(r.toast(), "WITH YOUR CHANGES"), "and with those made since: " + r.toast() + how);
             const bool on = r.tp.playing;
             if (playing) r.to(r.tp.gstep + 20);
-            ok(bytesOf(r, r.ui->clean()) == more && r.tp.song.landed == landed && (!playing || (on && r.tp.playing)), "which plays on" + how);
+            ok(bytesOf(r, r.ui->clean()) == more && r.tp.song.landed == landed && (!playing || (on && r.tp.playing)),
+               "which plays on" + how);
         }
         change(r);
         const std::vector<uint8_t> last = bytesOf(r, r.ui->clean());
-        bring(r, playing, 3); saidIn(r, 6000);
+        bring(r, playing, 3);
+        saidIn(r, 6000);
         ok(leftIn(r, 0) == last, "and all of them are on the tape once another comes" + how);
     }
     {
@@ -1564,7 +2056,8 @@ static void testTapesRemember(bool playing) {
         r.ui->refreshCard();
         const int writes = r.sv.leftWrites;
         bring(r, playing, 3);
-        ok(has(saidIn(r, 6000), "OLD ONE NOT SAVED") && r.sv.leftWrites == writes, "the song of the card that went is not put beside another" + how);
+        ok(has(saidIn(r, 6000), "OLD ONE NOT SAVED") && r.sv.leftWrites == writes,
+           "the song of the card that went is not put beside another" + how);
         bring(r, playing, 0);
         ok(has(r.toast(), "NEW ONE LOADED"), "whose tape brings its own: " + r.toast() + how);
     }
@@ -1577,7 +2070,12 @@ static void testTapesRemember(bool playing) {
         saidIn(r, 6000);
         tapKey(r, Key::File);
         toRow(*r.ui, 0);
-        for (int i = 0; i < 2; ++i) { r.ui->keyDown(Key::Clear); tapKey(r, Key::Ok); r.ui->keyUp(Key::Clear); saidIn(r, 500); }
+        for (int i = 0; i < 2; ++i) {
+            r.ui->keyDown(Key::Clear);
+            tapKey(r, Key::Ok);
+            r.ui->keyUp(Key::Clear);
+            saidIn(r, 500);
+        }
         SlotInfo si;
         ok(!r.ui->slotInfo(0, si) && r.sv.card[0].empty(), "deleted, both of it: " + r.toast());
         tapKey(r, Key::SongK);
@@ -1586,7 +2084,8 @@ static void testTapesRemember(bool playing) {
         ok(bytesOf(r, r.ui->clean()) == old, "with its changes");
     }
 }
-// A tape of the firmware's own takes the first free slot if the player wrote notes into it, never if it was only played with.
+// A tape of the firmware's own takes the first free slot if the player wrote notes into it, never if it was only played
+// with.
 static void writes(Rig& r, int step = 3) {
     change(r);
     StepCore& s = r.pj->grounds[0].steps[step];
@@ -1604,11 +2103,18 @@ static void testWrittenTape(bool playing) {
         tapKey(r, Key::File);
         toRow(*r.ui, row);
         tapKey(r, Key::Ok);
-        if (playing) { r.play(); r.to(2); }
+        if (playing) {
+            r.play();
+            r.to(2);
+        }
         ok(r.ui->loadedSlot() == row && !r.ui->edited(), "(the tape is in)");
         saidIn(r, 3000);
     };
-    const auto shelf = [](Rig& r) { int n = 0; for (const auto& c : r.sv.card) n += !c.empty(); return n; };
+    const auto shelf = [](Rig& r) {
+        int n = 0;
+        for (const auto& c : r.sv.card) n += !c.empty();
+        return n;
+    };
     {
         for (int row = kDemoRow; row < 0; ++row) {
             Rig r;
@@ -1622,7 +2128,9 @@ static void testWrittenTape(bool playing) {
             ok(r.ui->edited(), "(changed)");
             bring(r, playing, 3);
             const std::string words = saidIn(r, 6000);
-            ok(has(words, "NOT SAVED") && shelf(r) == had, "a tape that was played with takes no slot: " + std::string(factoryProjectName(row - kDemoRow)) + " " + words + how);
+            ok(has(words, "NOT SAVED") && shelf(r) == had,
+               "a tape that was played with takes no slot: " + std::string(factoryProjectName(row - kDemoRow)) + " " +
+                   words + how);
             if (row == kDemoRow + 3) row = -2;   // a sample of them
         }
     }
@@ -1630,22 +2138,33 @@ static void testWrittenTape(bool playing) {
         const std::string with = off ? how + ", over a power-off" : how;
         Rig r;
         started(r, kNewRow);
-        bring(r, playing, 0); saidIn(r, 6000);
+        bring(r, playing, 0);
+        saidIn(r, 6000);
         change(r);
         const std::vector<uint8_t> evening = bytesOf(r, r.ui->clean());
-        bring(r, playing, 3); saidIn(r, 6000);
+        bring(r, playing, 3);
+        saidIn(r, 6000);
         const auto apart = [&] {
-            if (r.ui->loadedSlot() != 0) { bring(r, playing, 0); saidIn(r, 6000); }
+            if (r.ui->loadedSlot() != 0) {
+                bring(r, playing, 0);
+                saidIn(r, 6000);
+            }
             bring(r, playing, 0);
             ok(has(r.toast(), "AS SAVED"), "(the saved one: " + r.toast() + ")");
             saidIn(r, 6000);
         };
         const auto sleeps = [&] {
             if (!off) return;
-            if (r.tp.playing) { tapKey(r, Key::Stop); r.block(); }
+            if (r.tp.playing) {
+                tapKey(r, Key::Stop);
+                r.block();
+            }
             saidIn(r, 3000);
             r.ui->startedOn(r.sv.workAt);
-            if (playing) { r.play(); r.to(2); }
+            if (playing) {
+                r.play();
+                r.to(2);
+            }
         };
         apart();
         r.ui->turn(1, -1);
@@ -1653,18 +2172,22 @@ static void testWrittenTape(bool playing) {
         const int had = shelf(r);
         bring(r, playing, 3);
         std::string words = saidIn(r, 6000);
-        ok(has(words, "NOT SAVED") && shelf(r) == had && leftIn(r, 0) == evening, "a knob brushed on it takes no slot: " + words + with);
+        ok(has(words, "NOT SAVED") && shelf(r) == had && leftIn(r, 0) == evening,
+           "a knob brushed on it takes no slot: " + words + with);
         apart();
         writes(r);
         const std::vector<uint8_t> mine = bytesOf(r, r.ui->clean());
         sleeps();
         bring(r, playing, 3);
         words = saidIn(r, 6000);
-        ok(has(words, "KEPT: SLOT 2") && shelf(r) == had + 1 && r.sv.card[1] != mine && leftIn(r, 0) == evening, "notes do: " + words + with);
+        ok(has(words, "KEPT: SLOT 2") && shelf(r) == had + 1 && r.sv.card[1] != mine && leftIn(r, 0) == evening,
+           "notes do: " + words + with);
         turnBack(r, playing, false);
-        ok(r.ui->loadedSlot() == 1 && !r.ui->edited() && bytesOf(r, r.ui->clean()) == r.sv.card[1], "UNDO brings it as the song of that slot" + with);
+        ok(r.ui->loadedSlot() == 1 && !r.ui->edited() && bytesOf(r, r.ui->clean()) == r.sv.card[1],
+           "UNDO brings it as the song of that slot" + with);
         saidIn(r, 3000);
-        for (auto& c : r.sv.card) if (c.empty()) c = r.sv.card[1];
+        for (auto& c : r.sv.card)
+            if (c.empty()) c = r.sv.card[1];
         r.ui->refreshCard();
         apart();
         writes(r, 6);
@@ -1675,11 +2198,15 @@ static void testWrittenTape(bool playing) {
     {
         Rig r;
         started(r, kNewRow);
-        bring(r, playing, 0); saidIn(r, 6000);
+        bring(r, playing, 0);
+        saidIn(r, 6000);
         change(r);
-        bring(r, playing, 3); saidIn(r, 6000);
-        bring(r, playing, 0); saidIn(r, 6000);
-        bring(r, playing, 0); saidIn(r, 6000);
+        bring(r, playing, 3);
+        saidIn(r, 6000);
+        bring(r, playing, 0);
+        saidIn(r, 6000);
+        bring(r, playing, 0);
+        saidIn(r, 6000);
         writes(r);
         const int had = shelf(r);
         r.sv.saveFails = true;
@@ -1709,22 +2236,33 @@ static void testWrittenTape(bool playing) {
         ok(has(words, (name + " KEPT: SLOT 2").c_str()), "and it is said: " + words + how);
         ok(shelf(r) == had + 1 && r.sv.card[1] == mine, "whole" + how);
         turnBack(r, playing, false);
-        ok(r.ui->loadedSlot() == 1 && !r.ui->edited() && bytesOf(r, r.ui->clean()) == mine, "UNDO brings it back as the song of that slot" + how);
+        ok(r.ui->loadedSlot() == 1 && !r.ui->edited() && bytesOf(r, r.ui->clean()) == mine,
+           "UNDO brings it back as the song of that slot" + how);
         turnBack(r, playing, true);
         ok(!has(saidIn(r, 6000), "KEPT") && shelf(r) == had + 1, "left again it takes no second one" + how);
         turnBack(r, playing, false);
         writes(r);
         const std::vector<uint8_t> more = bytesOf(r, r.ui->clean());
         bring(r, playing, 3);
-        ok(has(saidIn(r, 6000), "CHANGES KEPT") && shelf(r) == had + 1 && leftIn(r, 1) == more && r.sv.card[1] == mine, "changed and left again: beside that slot, as any song of one" + how);
-        if (playing) { tapKey(r, Key::Stop); r.block(); }
-        tapKey(r, Key::File); toRow(*r.ui, kNewRow); tapKey(r, Key::Ok);
+        ok(has(saidIn(r, 6000), "CHANGES KEPT") && shelf(r) == had + 1 && leftIn(r, 1) == more && r.sv.card[1] == mine,
+           "changed and left again: beside that slot, as any song of one" + how);
+        if (playing) {
+            tapKey(r, Key::Stop);
+            r.block();
+        }
+        tapKey(r, Key::File);
+        toRow(*r.ui, kNewRow);
+        tapKey(r, Key::Ok);
         ok(r.ui->loadedSlot() == kNewRow, "(the same tape once more)");
         writes(r, 5);
-        if (playing) { r.play(); r.to(2); }
+        if (playing) {
+            r.play();
+            r.to(2);
+        }
         bring(r, playing, 3);
         const std::string second = saidIn(r, 6000);
-        ok(has(second, " 2 KEPT: SLOT 3") && shelf(r) == had + 2, "a second song from one tape has a number: " + second + how);
+        ok(has(second, " 2 KEPT: SLOT 3") && shelf(r) == had + 2,
+           "a second song from one tape has a number: " + second + how);
     }
     {   // the device started with it, so nobody has seen the tape as it was dealt
         Rig r;
@@ -1733,12 +2271,19 @@ static void testWrittenTape(bool playing) {
         change(r);
         const int had = shelf(r);
         bring(r, playing, 3);
-        ok(has(saidIn(r, 6000), "NOT SAVED") && shelf(r) == had, "over a power-off, a tape that was played with is that tape" + how);
+        ok(has(saidIn(r, 6000), "NOT SAVED") && shelf(r) == had,
+           "over a power-off, a tape that was played with is that tape" + how);
         Rig q;
         started(q, kNewRow);
         q.ui->startedOn({(int16_t)kNewRow, true});
         q.load(3);
-        if (playing) { writes(q); q.to(16); q.block(); q.block(); ok(has(saidIn(q, 6000), "KEPT: SLOT 2"), "a note while the next one waits counts"); }
+        if (playing) {
+            writes(q);
+            q.to(16);
+            q.block();
+            q.block();
+            ok(has(saidIn(q, 6000), "KEPT: SLOT 2"), "a note while the next one waits counts");
+        }
     }
     {
         Rig r;
@@ -1749,7 +2294,8 @@ static void testWrittenTape(bool playing) {
         const int had = shelf(r);
         r.ui->startedOn({(int16_t)kNewRow, true});
         bring(r, playing, 3);
-        ok(!has(saidIn(r, 6000), "KEPT") && shelf(r) == had, "a song that a slot has just so takes no second one" + how);
+        ok(!has(saidIn(r, 6000), "KEPT") && shelf(r) == had,
+           "a song that a slot has just so takes no second one" + how);
         turnBack(r, playing, false);
         ok(r.ui->loadedSlot() == 5, "and it is that slot's" + how);
     }
@@ -1776,7 +2322,8 @@ static void testWrittenTape(bool playing) {
         const auto had = r.sv.card[7];
         bring(r, playing, 3);
         const std::string words = saidIn(r, 6000);
-        ok(has(words, "NO EMPTY SLOT: RIGHT S BRINGS BACK") && r.sv.card[7] == had, "a full shelf keeps nothing and says so: " + words + how);
+        ok(has(words, "NO EMPTY SLOT: RIGHT S BRINGS BACK") && r.sv.card[7] == had,
+           "a full shelf keeps nothing and says so: " + words + how);
         turnBack(r, playing, false);
         ok(r.ui->loadedSlot() == kNewRow && r.ui->edited(), "UNDO still has it" + how);
     }
@@ -1788,9 +2335,14 @@ static void testKeepsInTime() {
     r.ui->startedOn({0, false});
     change(r);
     const std::vector<uint8_t> old = bytesOf(r, r.ui->clean());
-    r.play(); r.to(5);
+    r.play();
+    r.to(5);
     r.load(3);
-    while (r.tp.song.settled == r.tp.song.landed && r.tp.gstep < 40) { r.seq->process(32, r.sv.now); ++r.sv.now; if (r.tp.song.landed == r.tp.song.settled) r.ui->tick(); }
+    while (r.tp.song.settled == r.tp.song.landed && r.tp.gstep < 40) {
+        r.seq->process(32, r.sv.now);
+        ++r.sv.now;
+        if (r.tp.song.landed == r.tp.song.settled) r.ui->tick();
+    }
     ok(r.tp.song.settled != r.tp.song.landed, "(half in)");
     r.load(6);
     saidIn(r, 3000);
@@ -1799,67 +2351,131 @@ static void testKeepsInTime() {
 
 // Packed a part a pass while it plays: the card gets the song of the moment it was copied.
 static void testKeptOfOneMoment() {
-    struct Hand { const char* does; void (*fn)(Rig&); };
+    struct Hand {
+        const char* does;
+        void (*fn)(Rig&);
+    };
     const Hand hands[] = {
         {"a knob", [](Rig& r) { change(r); }},
         {"notes", [](Rig& r) { writes(r); }},
-        {"another Ground", [](Rig& r) { midi::Control c; c.what = midi::Ctl::Ground; c.index = 1; r.ui->midiControl(c); }},
-        {"a take", [](Rig& r) { tapKey(r, Key::Rec); r.to(r.tp.gstep + 2); change(r); r.to(r.tp.gstep + 2); change(r); tapKey(r, Key::Rec); }},
+        {"another Ground",
+         [](Rig& r) {
+             midi::Control c;
+             c.what = midi::Ctl::Ground;
+             c.index = 1;
+             r.ui->midiControl(c);
+         }},
+        {"a take",
+         [](Rig& r) {
+             tapKey(r, Key::Rec);
+             r.to(r.tp.gstep + 2);
+             change(r);
+             r.to(r.tp.gstep + 2);
+             change(r);
+             tapKey(r, Key::Rec);
+         }},
         {"another song", [](Rig& r) { r.load(3); }},
-        {"a changed song left, and UNDO", [](Rig& r) { change(r); r.load(3); lands(r); tapKey(r, Key::SongK); lands(r); }},
-        {"a change and a save", [](Rig& r) { writes(r); change(r); tapKey(r, Key::File); r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift); }},
+        {"a changed song left, and UNDO",
+         [](Rig& r) {
+             change(r);
+             r.load(3);
+             lands(r);
+             tapKey(r, Key::SongK);
+             lands(r);
+         }},
+        {"a change and a save",
+         [](Rig& r) {
+             writes(r);
+             change(r);
+             tapKey(r, Key::File);
+             r.ui->keyDown(Key::Shift);
+             tapKey(r, Key::Ok);
+             r.ui->keyUp(Key::Shift);
+         }},
     };
-    for (const Hand& h : hands) for (int at = 1; at < 20; at += 3) {
-        Rig r;
-        ok(r.sv.saveSlot(0, *r.pj), "");
-        r.ui->startedOn({0, false});
-        r.pj->rowLoop = 1;
-        r.sv.canKeepPlaying = true;
-        r.sv.packEvery = 1;
-        r.play(); r.to(2);
-        change(r);
-        for (int i = 0; i < 400000 && !r.sv.packing; ++i) r.block();
-        ok(r.sv.packing, "(a keep has begun)");
-        const std::vector<uint8_t> moment = r.sv.packMoment;
-        for (int i = 0; i < at; ++i) r.ui->tick();
-        const bool half = r.sv.packing;
-        h.fn(r);
-        saidIn(r, 1000);
-        ok(half && !r.sv.packTorn && r.sv.packed, std::string("a song half packed, then ") + h.does + ": what the card gets is one moment's, after " + std::to_string(at) + " parts");
-    }
+    for (const Hand& h : hands)
+        for (int at = 1; at < 20; at += 3) {
+            Rig r;
+            ok(r.sv.saveSlot(0, *r.pj), "");
+            r.ui->startedOn({0, false});
+            r.pj->rowLoop = 1;
+            r.sv.canKeepPlaying = true;
+            r.sv.packEvery = 1;
+            r.play();
+            r.to(2);
+            change(r);
+            for (int i = 0; i < 400000 && !r.sv.packing; ++i) r.block();
+            ok(r.sv.packing, "(a keep has begun)");
+            const std::vector<uint8_t> moment = r.sv.packMoment;
+            for (int i = 0; i < at; ++i) r.ui->tick();
+            const bool half = r.sv.packing;
+            h.fn(r);
+            saidIn(r, 1000);
+            ok(half && !r.sv.packTorn && r.sv.packed,
+               std::string("a song half packed, then ") + h.does + ": what the card gets is one moment's, after " +
+                   std::to_string(at) + " parts");
+        }
 }
 
 // The same, read from where the next song will wait.
 static void testLeftOfOneMoment() {
-    struct Hand { const char* does; void (*fn)(Rig&); };
+    struct Hand {
+        const char* does;
+        void (*fn)(Rig&);
+    };
     const Hand hands[] = {
         {"a knob", [](Rig& r) { change(r); }},
         {"another tape", [](Rig& r) { r.load(5); }},
-        {"one of the firmware's", [](Rig& r) { tapKey(r, Key::File); toRow(*r.ui, kNewRow); tapKey(r, Key::Ok); }},
-        {"UNDO on the bar", [](Rig& r) { tapKey(r, Key::SongK); lands(r); }},
-        {"UNDO, REDO and a change", [](Rig& r) { tapKey(r, Key::SongK); lands(r); r.ui->keyDown(Key::Shift); tapKey(r, Key::SongK); r.ui->keyUp(Key::Shift); lands(r); change(r); }},
-        {"STOP and a load", [](Rig& r) { tapKey(r, Key::Stop); r.load(5); }},
+        {"one of the firmware's",
+         [](Rig& r) {
+             tapKey(r, Key::File);
+             toRow(*r.ui, kNewRow);
+             tapKey(r, Key::Ok);
+         }},
+        {"UNDO on the bar",
+         [](Rig& r) {
+             tapKey(r, Key::SongK);
+             lands(r);
+         }},
+        {"UNDO, REDO and a change",
+         [](Rig& r) {
+             tapKey(r, Key::SongK);
+             lands(r);
+             r.ui->keyDown(Key::Shift);
+             tapKey(r, Key::SongK);
+             r.ui->keyUp(Key::Shift);
+             lands(r);
+             change(r);
+         }},
+        {"STOP and a load",
+         [](Rig& r) {
+             tapKey(r, Key::Stop);
+             r.load(5);
+         }},
     };
-    for (const Hand& h : hands) for (int at = 1; at < 20; at += 3) {
-        Rig r;
-        ok(r.sv.saveSlot(0, *r.pj) && r.sv.saveSlot(5, *r.pj), "");
-        r.ui->refreshCard();
-        r.ui->startedOn({0, false});
-        r.pj->rowLoop = 1;
-        r.play(); r.to(2);
-        change(r);
-        r.load(3);
-        for (int i = 0; i < 400000 && !r.sv.leftPacking; ++i) r.block();
-        ok(r.sv.leftPacking, "(a song left with changes is on its way)");
-        for (int i = 1; i < at; ++i) r.ui->tick();
-        const bool half = r.sv.leftPacking;
-        const std::vector<uint8_t> moment = r.sv.leftMoment;
-        h.fn(r);
-        saidIn(r, 1000);
-        const std::vector<uint8_t>& l = r.sv.left[0];
-        ok(half && !r.sv.leftTorn && l.size() > 4 && std::vector<uint8_t>(l.begin() + 4, l.end()) == moment,
-           std::string("a song that left half packed, then ") + h.does + ": the card has it as it left, after " + std::to_string(at) + " parts");
-    }
+    for (const Hand& h : hands)
+        for (int at = 1; at < 20; at += 3) {
+            Rig r;
+            ok(r.sv.saveSlot(0, *r.pj) && r.sv.saveSlot(5, *r.pj), "");
+            r.ui->refreshCard();
+            r.ui->startedOn({0, false});
+            r.pj->rowLoop = 1;
+            r.play();
+            r.to(2);
+            change(r);
+            r.load(3);
+            for (int i = 0; i < 400000 && !r.sv.leftPacking; ++i) r.block();
+            ok(r.sv.leftPacking, "(a song left with changes is on its way)");
+            for (int i = 1; i < at; ++i) r.ui->tick();
+            const bool half = r.sv.leftPacking;
+            const std::vector<uint8_t> moment = r.sv.leftMoment;
+            h.fn(r);
+            saidIn(r, 1000);
+            const std::vector<uint8_t>& l = r.sv.left[0];
+            ok(half && !r.sv.leftTorn && l.size() > 4 && std::vector<uint8_t>(l.begin() + 4, l.end()) == moment,
+               std::string("a song that left half packed, then ") + h.does + ": the card has it as it left, after " +
+                   std::to_string(at) + " parts");
+        }
 }
 
 static void onTheTape(Rig& r, int row, bool playing) {
@@ -1869,7 +2485,10 @@ static void onTheTape(Rig& r, int row, bool playing) {
     toRow(*r.ui, row);
     tapKey(r, Key::Ok);
     writes(r);
-    if (playing) { r.play(); r.to(2); }
+    if (playing) {
+        r.play();
+        r.to(2);
+    }
     saidIn(r, 3000);
 }
 
@@ -1888,14 +2507,23 @@ static void testNameStaysBehind(bool playing) {
         snprintf(r.made->name, sizeof r.made->name, "%s", name.c_str());
         ok(r.sv.saveSlot(1, *r.made), "(another song of that name comes to the card)");
         r.ui->refreshCard();
-        turnBack(r, playing, false); saidIn(r, 6000);
+        turnBack(r, playing, false);
+        saidIn(r, 6000);
         ok(r.ui->edited(), "(UNDO: the written one)" + how);
-        turnBack(r, playing, true); saidIn(r, 6000);
+        turnBack(r, playing, true);
+        saidIn(r, 6000);
         SlotInfo si;
-        ok(r.sv.slotInfo(0, si) && std::string(si.name) == name + " 2", "REDO: the written one is on the card, " + std::string(si.name) + how);
-        ok(r.pj->name == name && r.ui->loadedSlot() == from && !r.ui->edited(), "and the tape is itself: '" + std::string(r.pj->name) + "' of " + std::to_string(r.ui->loadedSlot()) + ", not '" + name + "' of " + std::to_string(from) + how);
-        turnBack(r, playing, false); saidIn(r, 6000);
-        ok(r.pj->name == name + " 2" && r.ui->loadedSlot() == 0 && !r.ui->edited() && bytesOf(r, r.ui->clean()) == r.sv.card[0], "UNDO: the written one is of its slot, '" + std::string(r.pj->name) + "' of " + std::to_string(r.ui->loadedSlot()) + how);
+        ok(r.sv.slotInfo(0, si) && std::string(si.name) == name + " 2",
+           "REDO: the written one is on the card, " + std::string(si.name) + how);
+        ok(r.pj->name == name && r.ui->loadedSlot() == from && !r.ui->edited(),
+           "and the tape is itself: '" + std::string(r.pj->name) + "' of " + std::to_string(r.ui->loadedSlot()) +
+               ", not '" + name + "' of " + std::to_string(from) + how);
+        turnBack(r, playing, false);
+        saidIn(r, 6000);
+        ok(r.pj->name == name + " 2" && r.ui->loadedSlot() == 0 && !r.ui->edited() &&
+               bytesOf(r, r.ui->clean()) == r.sv.card[0],
+           "UNDO: the written one is of its slot, '" + std::string(r.pj->name) + "' of " +
+               std::to_string(r.ui->loadedSlot()) + how);
     }
 }
 
@@ -1905,7 +2533,9 @@ static void testTakeGoesAlong() {
     for (const bool loads : {false, true}) {
         Rig r;
         onTheTape(r, kNewRow, false);
-        r.ui->keyDown(Key::Shift); tapKey(r, Key::Lane); r.ui->keyUp(Key::Shift);
+        r.ui->keyDown(Key::Shift);
+        tapKey(r, Key::Lane);
+        r.ui->keyUp(Key::Shift);
         tapKey(r, Key::Rec);
         tapKey(r, Key::Play);
         ok(!r.pj->rowLen && r.ui->recKeeps(), "(a song is being made)");
@@ -1916,7 +2546,8 @@ static void testTakeGoesAlong() {
         kept[loads] = r.sv.card[0];
         static Project back;
         int missing = 0;
-        ok(r.sv.loadSlot(0, back, missing) && back.rowLen, "the song made is on the card" + std::string(loads ? ", left by a load" : ""));
+        ok(r.sv.loadSlot(0, back, missing) && back.rowLen,
+           "the song made is on the card" + std::string(loads ? ", left by a load" : ""));
     }
     ok(kept[0] == kept[1], "a load keeps of a recording what STOP does");
 }
@@ -1933,7 +2564,10 @@ static void testPromiseNotKept(bool playing, bool swapped) {
     } else {
         onTheTape(r, kNewRow, false);
     }
-    if (playing) { r.play(); r.to(2); }
+    if (playing) {
+        r.play();
+        r.to(2);
+    }
     saidIn(r, 1500);
     r.sv.pulled = true;
     r.ui->cardNews(Toast::NoCard);
@@ -1942,40 +2576,60 @@ static void testPromiseNotKept(bool playing, bool swapped) {
         ok(has(saidIn(r, 4000), "NOT SAVED"), "(the first says so)" + how);
         SlotInfo si;
         ok(r.ui->slotInfo(0, si), "a card that does not answer empties no slot" + how);
-        writes(r); saidIn(r, 1500);
+        writes(r);
+        saidIn(r, 1500);
     }
     bring(r, playing, kDemoRow);
     ok(has(saidIn(r, 4000), "NOT SAVED"), "(the one with notes too)" + how);
-    if (swapped) { SlotInfo si; ok(!r.ui->slotInfo(0, si), "the slot it did not reach is empty still" + how); }
+    if (swapped) {
+        SlotInfo si;
+        ok(!r.ui->slotInfo(0, si), "the slot it did not reach is empty still" + how);
+    }
     r.sv.pulled = false;
     if (swapped) r.sv.saveSlot(0, *r.made);
     r.ui->refreshCard();
     r.ui->cardNews(Toast::None);
     saidIn(r, 3000);
-    turnBack(r, playing, false); saidIn(r, 4000);
-    ok(r.ui->loadedSlot() != 0 && r.ui->edited(), "UNDO: it is not called saved in a slot it never reached, " + std::to_string(r.ui->loadedSlot()) + how);
+    turnBack(r, playing, false);
+    saidIn(r, 4000);
+    ok(r.ui->loadedSlot() != 0 && r.ui->edited(),
+       "UNDO: it is not called saved in a slot it never reached, " + std::to_string(r.ui->loadedSlot()) + how);
     if (playing) tapKey(r, Key::Stop);
     const std::vector<uint8_t> was = r.sv.card[0];
     if (r.ui->mode() != Mode::ProjectM) tapKey(r, Key::File);
     toRow(*r.ui, 0);
-    r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift);
-    ok(!was.empty() && r.sv.card[0] == was && has(r.toast(), " REPLACES "), "and a SAVE there asks: " + r.toast() + how);
+    r.ui->keyDown(Key::Shift);
+    tapKey(r, Key::Ok);
+    r.ui->keyUp(Key::Shift);
+    ok(!was.empty() && r.sv.card[0] == was && has(r.toast(), " REPLACES "),
+       "and a SAVE there asks: " + r.toast() + how);
 }
 
 static void testOtherCard(bool playing, bool same, bool loaded) {
-    const std::string how = std::string(same ? ", the same card" : ", another card") + (loaded ? ", a song loaded" : ", a song started with") + (playing ? ", playing" : ", stopped");
+    const std::string how = std::string(same ? ", the same card" : ", another card") +
+        (loaded ? ", a song loaded" : ", a song started with") + (playing ? ", playing" : ", stopped");
     for (const int rests : {0, 5000}) {
         Rig r;
         if (loaded) bring(r, false, 3);
-        else { r.sv.saveSlot(3, *r.pj); r.ui->refreshCard(); r.ui->startedOn({3, false}); }
+        else {
+            r.sv.saveSlot(3, *r.pj);
+            r.ui->refreshCard();
+            r.ui->startedOn({3, false});
+        }
         saidIn(r, 1500);
         ok(r.ui->loadedSlot() == 3, "(the song of slot 4)" + how);
-        if (playing) { r.play(); r.to(2); }
+        if (playing) {
+            r.play();
+            r.to(2);
+        }
         r.sv.pulled = true;
         r.ui->cardNews(Toast::NoCard);
         saidIn(r, 3000);
         r.sv.pulled = false;
-        if (!same) { makeFactoryProject(5, *r.made); r.sv.saveSlot(3, *r.made); }
+        if (!same) {
+            makeFactoryProject(5, *r.made);
+            r.sv.saveSlot(3, *r.made);
+        }
         r.ui->refreshCard();   // main.cpp, cardStartedAgain
         r.ui->cardNews(Toast::None);
         saidIn(r, rests);
@@ -1983,9 +2637,14 @@ static void testOtherCard(bool playing, bool same, bool loaded) {
         const std::vector<uint8_t> was = r.sv.card[3];
         if (r.ui->mode() != Mode::ProjectM) tapKey(r, Key::File);
         toRow(*r.ui, 3);
-        const auto save = [&] { r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift); };
+        const auto save = [&] {
+            r.ui->keyDown(Key::Shift);
+            tapKey(r, Key::Ok);
+            r.ui->keyUp(Key::Shift);
+        };
         save();
-        ok(has(r.toast(), " REPLACES ") != same, "SAVE asks before it writes over another card's song, and not on its own: " + r.toast() + how);
+        ok(has(r.toast(), " REPLACES ") != same,
+           "SAVE asks before it writes over another card's song, and not on its own: " + r.toast() + how);
         ok(same || r.sv.card[3] == was, "and has written nothing" + how);
         if (same) continue;
         saidIn(r, 500);
@@ -1997,17 +2656,27 @@ static void testOtherCard(bool playing, bool same, bool loaded) {
 // The card does not answer the moment it is back.
 static void testOtherCardLate(bool same) {
     const std::string how = same ? ", the same card" : ", another card";
-    const auto other = [&](Rig& r) { r.sv.pulled = false; if (!same) { makeFactoryProject(5, *r.made); r.sv.saveSlot(3, *r.made); } };
+    const auto other = [&](Rig& r) {
+        r.sv.pulled = false;
+        if (!same) {
+            makeFactoryProject(5, *r.made);
+            r.sv.saveSlot(3, *r.made);
+        }
+    };
     const auto saves = [&](Rig& r) {
         const std::vector<uint8_t> was = r.sv.card[3];
         if (r.ui->mode() != Mode::ProjectM) tapKey(r, Key::File);
         toRow(*r.ui, 3);
-        r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift);
-        ok(has(r.toast(), " REPLACES ") != same && (same || r.sv.card[3] == was), "SAVE asks on another card alone: " + r.toast() + how);
+        r.ui->keyDown(Key::Shift);
+        tapKey(r, Key::Ok);
+        r.ui->keyUp(Key::Shift);
+        ok(has(r.toast(), " REPLACES ") != same && (same || r.sv.card[3] == was),
+           "SAVE asks on another card alone: " + r.toast() + how);
     };
     {
         Rig r;
-        r.play(); r.to(3);
+        r.play();
+        r.to(3);
         r.load(3);
         ok(comes(r, "NEW ONE"), "(it waits for the bar)" + how);
         r.sv.pulled = true;
@@ -2017,7 +2686,8 @@ static void testOtherCardLate(bool same) {
         r.ui->refreshCard();
         r.ui->cardNews(Toast::None);
         r.to(20);
-        ok(!strcmp(r.pj->name, "NEW ONE") && r.ui->rowLoaded(3) == same, "it lands, and slot 4 is its own only on the card it was read from" + how);
+        ok(!strcmp(r.pj->name, "NEW ONE") && r.ui->rowLoaded(3) == same,
+           "it lands, and slot 4 is its own only on the card it was read from" + how);
         saves(r);
     }
     {
@@ -2045,13 +2715,16 @@ static void testSaveOverComing() {
     const std::string name = si.name;
     if (r.ui->mode() != Mode::ProjectM) tapKey(r, Key::File);
     toRow(*r.ui, 0);
-    r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift);
+    r.ui->keyDown(Key::Shift);
+    tapKey(r, Key::Ok);
+    r.ui->keyUp(Key::Shift);
     ok(has(r.toast(), " REPLACES "), "SAVE asks: " + r.toast());
     r.sv.leftLate = false;
     saidIn(r, 3000);
     int missing = 0;
     static Project back;
-    ok(r.sv.loadSlot(0, back, missing) && name == back.name && !r.ui->rowLoaded(0), "slot 1 has the song that was on its way: " + std::string(back.name));
+    ok(r.sv.loadSlot(0, back, missing) && name == back.name && !r.ui->rowLoaded(0),
+       "slot 1 has the song that was on its way: " + std::string(back.name));
 }
 
 static void testLeftovers(bool playing) {
@@ -2062,7 +2735,10 @@ static void testLeftovers(bool playing) {
         r.ui->startedOn({0, false});
         bring(r, false, row);
         saidIn(r, 3000);
-        if (playing) { r.play(); r.to(2); }
+        if (playing) {
+            r.play();
+            r.to(2);
+        }
     };
     {
         Rig r;
@@ -2072,13 +2748,15 @@ static void testLeftovers(bool playing) {
         change(r);
         bring(r, false, kDemoRow);   // playing: it lands while the words are read
         const std::string words = saidIn(r, 9000);
-        ok(has(words, "PORCH LIGHT NOT SAVED") && has(words, "NEW ONE CHANGES KEPT"), "both songs that left have their word: " + words + how);
+        ok(has(words, "PORCH LIGHT NOT SAVED") && has(words, "NEW ONE CHANGES KEPT"),
+           "both songs that left have their word: " + words + how);
     }
     {
         Rig r;
         toTape(r, kNewRow);
         writes(r);
-        for (int i = 1; i < kCardSlots; ++i) if (r.sv.card[i].empty()) r.sv.saveSlot(i, *r.made);
+        for (int i = 1; i < kCardSlots; ++i)
+            if (r.sv.card[i].empty()) r.sv.saveSlot(i, *r.made);
         r.ui->refreshCard();
         bring(r, playing, 3);
         r.sv.readFails = true;
@@ -2091,33 +2769,46 @@ static void testLeftovers(bool playing) {
         Rig r;
         toTape(r, kNewRow);
         writes(r);
-        bring(r, playing, kNewRow); saidIn(r, 6000);
+        bring(r, playing, kNewRow);
+        saidIn(r, 6000);
         writes(r, 5);
         const Project second = *r.pj;
         bring(r, playing, 3);
         ok(has(saidIn(r, 6000), " 2 KEPT"), "(the second song has a number)" + how);
-        const auto shelf = [&] { int n = 0; for (const auto& c : r.sv.card) n += !c.empty(); return n; };
+        const auto shelf = [&] {
+            int n = 0;
+            for (const auto& c : r.sv.card) n += !c.empty();
+            return n;
+        };
         const int had = shelf();
         if (r.tp.playing) tapKey(r, Key::Stop);
         *r.pj = second;
         r.ui->startedOn({(int16_t)kNewRow, true});
-        if (playing) { r.play(); r.to(2); }
+        if (playing) {
+            r.play();
+            r.to(2);
+        }
         bring(r, playing, 3);
         const std::string words = saidIn(r, 6000);
         ok(!has(words, "KEPT") && shelf() == had, "and that is its slot after a power cut: " + words + how);
         turnBack(r, playing, false);
-        ok(has(r.pj->name, " 2") && !r.ui->edited() && r.ui->loadedSlot() >= 0, "under the name it has there: " + std::string(r.pj->name) + how);
+        ok(has(r.pj->name, " 2") && !r.ui->edited() && r.ui->loadedSlot() >= 0,
+           "under the name it has there: " + std::string(r.pj->name) + how);
     }
     {
         Rig r;
         toTape(r, kNewRow);
-        bring(r, playing, 3); saidIn(r, 3000);
-        bring(r, playing, kDemoRow); saidIn(r, 3000);
+        bring(r, playing, 3);
+        saidIn(r, 3000);
+        bring(r, playing, kDemoRow);
+        saidIn(r, 3000);
         makeFactoryProject(5, *r.made);
         r.sv.saveSlot(3, *r.made);
         r.ui->refreshCard();
-        turnBack(r, playing, false); saidIn(r, 3000);
-        ok(!strcmp(r.pj->name, "NEW ONE") && r.ui->edited() && r.ui->loadedSlot() == kNoSlot, "UNDO to a song no slot has any more: it counts as changed" + how);
+        turnBack(r, playing, false);
+        saidIn(r, 3000);
+        ok(!strcmp(r.pj->name, "NEW ONE") && r.ui->edited() && r.ui->loadedSlot() == kNoSlot,
+           "UNDO to a song no slot has any more: it counts as changed" + how);
         bring(r, playing, kDemoRow);
         const std::string words = saidIn(r, 6000);
         ok(has(words, "NEW ONE NOT SAVED"), "and leaves with a word: " + words + how);
@@ -2131,7 +2822,11 @@ static void testLeftovers(bool playing) {
         if (r.ui->mode() != Mode::ProjectM) tapKey(r, Key::File);
         toRow(*r.ui, 5);
         r.sv.saveFails = true;
-        const auto save = [&] { r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift); };
+        const auto save = [&] {
+            r.ui->keyDown(Key::Shift);
+            tapKey(r, Key::Ok);
+            r.ui->keyUp(Key::Shift);
+        };
         save();
         ok(r.pj->name == was, "a refused save: " + std::string(r.pj->name) + how);
         r.sv.saveFails = false;
@@ -2145,17 +2840,22 @@ static void testPlayedWith() {
     makeFactoryProject(kNewRow + kFactoryProjects, *r.pj);
     r.pj->bpm += 3;
     r.ui->startedOn({(int16_t)kNewRow, true});
-    r.play(); r.to(2);
+    r.play();
+    r.to(2);
     change(r);
     saidIn(r, 60000);
-    ok(r.sv.playKeeps > 0 && r.sv.workAt.edited && r.sv.workAt.nudged, "kept while playing, it is a tape that was played with: " + std::to_string(r.sv.playKeeps));
+    ok(r.sv.playKeeps > 0 && r.sv.workAt.edited && r.sv.workAt.nudged,
+       "kept while playing, it is a tape that was played with: " + std::to_string(r.sv.playKeeps));
 }
 
 // The show has the player's song in the card's room: the first touch brings it back, whatever the card did.
 static void testCardUnderShow() {
     enum { Same, Other, Empty, Unkept };
     for (const int card : {Same, Other, Empty, Unkept}) {
-        const std::string how = card == Same ? ", the same card" : card == Other ? ", another card" : card == Empty ? ", a card with that slot empty" : ", the song never kept";
+        const std::string how = card == Same ? ", the same card"
+            : card == Other                  ? ", another card"
+            : card == Empty                  ? ", a card with that slot empty"
+                                             : ", the song never kept";
         Rig r;
         if (card == Unkept) {
             onTheTape(r, kNewRow, false);
@@ -2180,7 +2880,10 @@ static void testCardUnderShow() {
             r.ui->cardNews(Toast::NoCard);
             saidIn(r, 500);
             r.sv.pulled = false;
-            if (card == Other) { makeFactoryProject(5, *r.made); r.sv.saveSlot(3, *r.made); }
+            if (card == Other) {
+                makeFactoryProject(5, *r.made);
+                r.sv.saveSlot(3, *r.made);
+            }
             if (card == Empty) r.sv.card[3].clear();
             r.ui->refreshCard();
             r.ui->cardNews(Toast::None);
@@ -2189,19 +2892,25 @@ static void testCardUnderShow() {
         ok(r.ui->showing(), "(it plays on)" + how);
         tapKey(r, Key::Stop);
         ok(bytesOf(r, *r.pj) == was, "the song is back as it was, not " + std::string(r.pj->name) + how);
-        ok(card == Unkept ? r.ui->loadedSlot() != 0 && r.ui->edited() : r.ui->rowLoaded(3) == (card == Same) && r.ui->edited() == (card != Same), "and of its slot only if the card has it" + how);
+        ok(card == Unkept ? r.ui->loadedSlot() != 0 && r.ui->edited()
+                          : r.ui->rowLoaded(3) == (card == Same) && r.ui->edited() == (card != Same),
+           "and of its slot only if the card has it" + how);
     }
 }
 
 int main() {
-    for (const bool past : {false, true}) for (const bool card : {false, true}) testKitOfTheNewSong(past, card);
+    for (const bool past : {false, true})
+        for (const bool card : {false, true}) testKitOfTheNewSong(past, card);
     testCardUnderShow();
     for (const bool playing : {false, true}) testLeftovers(playing);
     testPlayedWith();
     testSaveOverComing();
     for (const bool same : {false, true}) testOtherCardLate(same);
-    for (const bool playing : {false, true}) for (const bool same : {false, true}) for (const bool loaded : {false, true}) testOtherCard(playing, same, loaded);
-    for (const bool playing : {false, true}) for (const bool swapped : {false, true}) testPromiseNotKept(playing, swapped);
+    for (const bool playing : {false, true})
+        for (const bool same : {false, true})
+            for (const bool loaded : {false, true}) testOtherCard(playing, same, loaded);
+    for (const bool playing : {false, true})
+        for (const bool swapped : {false, true}) testPromiseNotKept(playing, swapped);
     testKeptOfOneMoment();
     testLeftOfOneMoment();
     testNameStaysBehind(false);
@@ -2217,7 +2926,8 @@ int main() {
     testLoadSays(false);
     testLoadSays(true);
     testStopOnTheWay();
-    for (const uint8_t state : {REC_ARMED, REC_TAKING, REC_DONE}) for (const bool waited : {false, true}) testTakeIsOpen(state, waited);
+    for (const uint8_t state : {REC_ARMED, REC_TAKING, REC_DONE})
+        for (const bool waited : {false, true}) testTakeIsOpen(state, waited);
     testUndoOnTheBar();
     testLoadOverUndo();
     testDotOnTheBar();

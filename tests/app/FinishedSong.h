@@ -1,6 +1,6 @@
-// A song as a player leaves it: the demo has no kit, no locks outside its first Ground and a small file. Eight Grounds that differ, 64 locks in each
-// (one knob on every step of four 16-step lanes), a factory kit. Use it beside the demo wherever cost or outcome hangs on the song's size: undo, holds, saves,
-// card reads.
+// A song as a player leaves it: the demo has no kit, no locks outside its first Ground and a small file. Eight Grounds
+// that differ, 64 locks in each (one knob on every step of four 16-step lanes), a factory kit. Use it beside the demo
+// wherever cost or outcome hangs on the song's size: undo, holds, saves, card reads.
 #pragma once
 
 #include "app/FactoryKits.h"
@@ -19,8 +19,9 @@ inline void finishedSong(Project& pj, int grounds = kFinishedGrounds, int locks 
         if (g > 0) pj.grounds[g] = pj.grounds[0];
         for (int key = 1; key < cap::kSoundParams && pj.grounds[g].nLocks < locks; ++key)
             for (int lane = 0; lane < kLanes && pj.grounds[g].nLocks < locks; ++lane)
-                for (int s = 0; s < kFinishedLaneSteps && pj.grounds[g].nLocks < locks; ++s) setLock(pj.grounds[g], stepPos(lane, s), (uint8_t)key, (int16_t)(1 + g));
+                for (int s = 0; s < kFinishedLaneSteps && pj.grounds[g].nLocks < locks; ++s)
+                    setLock(pj.grounds[g], stepPos(lane, s), (uint8_t)key, (int16_t)(1 + g));
     }
 }
 
-}  // namespace app
+}   // namespace app

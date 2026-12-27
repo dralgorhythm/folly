@@ -3,7 +3,9 @@
 
 #include "app/ProjectMark.h"
 
-// A fingerprint of what the player writes: steps, a changed phrase, the Ground's chords, the song's slots and what was recorded over them. Left out: knobs, mutes, tempo, and which sound, phrase or World a lane plays. A firmware tape whose mark has not moved is still that tape. Only this decides which side a thing is on.
+// A fingerprint of what the player writes: steps, a changed phrase, the Ground's chords, the song's slots and what was
+// recorded over them. Left out: knobs, mutes, tempo, and which sound, phrase or World a lane plays. A firmware tape
+// whose mark has not moved is still that tape. Only this decides which side a thing is on.
 namespace app {
 
 inline uint32_t notesMark(const v10::Project& pj) {
@@ -13,7 +15,8 @@ inline uint32_t notesMark(const v10::Project& pj) {
         h = markBytes(h, &empty, sizeof(empty));
         h = markBytes(h, g.steps, sizeof(g.steps));
         for (int i = 0; i < g.nLocks; ++i)   // a step's chord is in its locks; the others are knobs
-            if (g.locks[i].key >= v10::kLockStep && g.locks[i].key < v10::kLockFx) h = markBytes(h, &g.locks[i], sizeof(v10::StepLock));
+            if (g.locks[i].key >= v10::kLockStep && g.locks[i].key < v10::kLockFx)
+                h = markBytes(h, &g.locks[i], sizeof(v10::StepLock));
         h = markBytes(h, g.prog.slots, sizeof(g.prog.slots));
         h = markBytes(h, &g.prog.length, sizeof(g.prog.length));
     }
@@ -24,6 +27,6 @@ inline uint32_t notesMark(const v10::Project& pj) {
     return markBytes(h, pj.moves.v, pj.moves.n * sizeof(pj.moves.v[0]));
 }
 
-}  // namespace app
+}   // namespace app
 
 #endif

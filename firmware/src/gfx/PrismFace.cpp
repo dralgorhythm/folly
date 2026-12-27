@@ -35,8 +35,8 @@ using art::kPx;
 constexpr uint32_t kInk = 0xf0e8d8, kDim = 0xc8bca8, kOff = 0x4f463c, kHot = 0xfff6e6;
 constexpr uint32_t kTwo = 0x5cb8b0, kSubC = 0x9a87c8, kOne = 0x8496ac;   // OSC 2, and the sub, on every PRISM page
 constexpr int kTop = 87, kH = 366, kBase = kTop + kH - 48;   // the picture's floor, over the footer line
-constexpr int kFootY = kTop + kH - 35;                       // the footer line, clear of the side capsules
-constexpr int kMid = kTop + 176, kAmp = 114;                // a wave's centre line and full swing
+constexpr int kFootY = kTop + kH - 35;   // the footer line, clear of the side capsules
+constexpr int kMid = kTop + 176, kAmp = 114;   // a wave's centre line and full swing
 constexpr int kCols = kWaveCols;
 constexpr float kRate = 48000.0f;   // the picture's own: at the board's 44.1 kHz the shapes look the same
 
@@ -44,29 +44,41 @@ float u01(int v) { return (float)v * 0.001f; }
 int driveSeen(const int16_t* v) { return app::travelSeen(px::kDesc.params[px::DRIVE], v[px::DRIVE]); }
 int iround(float x) { return (int)floorf(x + 0.5f); }
 float clampf(float x, float lo, float hi) { return x < lo ? lo : x > hi ? hi : x; }
-float cutHz(float oct) { return 20.0f * powf(2.0f, clampf(oct, 0.0f, 9.965784f)); }   // octaves over 20 Hz, held at 20 kHz
+// octaves over 20 Hz, held at 20 kHz
+float cutHz(float oct) { return 20.0f * powf(2.0f, clampf(oct, 0.0f, 9.965784f)); }
 
 void line(Canvas& cv, int x, const char* s, uint32_t c, Align a = Align::Left) {
     cv.text(F::kDisplay600_16, x, kFootY, s, c, a);
 }
 
-constexpr int kLead = 960;          // samples played first: the DC blocker settles
+constexpr int kLead = 960;   // samples played first: the DC blocker settles
 
 enum Layer { kFull, kOsc, kTwoAlone, kSubAlone, kClean };
 
 void bare(const int16_t* v, int16_t (&e)[px::kParams]) {
     memcpy(e, v, sizeof e);
-    static constexpr struct { uint8_t param; int16_t value; } kBare[] = {
-        {px::CUTOFF, 1000}, {px::RESO, 0}, {px::FTYPE, px::kLp}, {px::FENV, 0}, {px::KEYTRK, 0}, {px::DRIVE, 0}, {px::VEL_CUT, 0},
-        {px::F2_TYPE, 0}, {px::LOW_CUT, 0}, {px::HI_CUT, 0}, {px::ENV_TIMB, 0}, {px::VEL_TIMB, 0},
-        {px::FDECAY, 0}, {px::ATTACK, 0}, {px::SUSTAIN, 1000}, {px::GAIN, 0}, {px::TUNE, 600}, {px::FINE, 0}};
+    static constexpr struct {
+        uint8_t param;
+        int16_t value;
+    } kBare[] = {{px::CUTOFF, 1000}, {px::RESO, 0},     {px::FTYPE, px::kLp}, {px::FENV, 0},    {px::KEYTRK, 0},
+                 {px::DRIVE, 0},     {px::VEL_CUT, 0},  {px::F2_TYPE, 0},     {px::LOW_CUT, 0}, {px::HI_CUT, 0},
+                 {px::ENV_TIMB, 0},  {px::VEL_TIMB, 0}, {px::FDECAY, 0},      {px::ATTACK, 0},  {px::SUSTAIN, 1000},
+                 {px::GAIN, 0},      {px::TUNE, 600},   {px::FINE, 0}};
     for (const auto& k : kBare) e[k.param] = k.value;
 }
 void play(const int16_t* v, Layer what, const audio::WaveBanks* banks, float gain, Wave& out) {
     int16_t e[px::kParams];
     bare(v, e);
-    if (what != kFull) { e[px::GRIT_MIX] = 0; e[px::CLIP] = 0; }
-    if (what == kOsc || what == kTwoAlone) { e[px::O2_LEVEL] = 0; e[px::SUB] = 0; e[px::NOISE] = 0; e[px::OSC_LEVEL] = 0; }
+    if (what != kFull) {
+        e[px::GRIT_MIX] = 0;
+        e[px::CLIP] = 0;
+    }
+    if (what == kOsc || what == kTwoAlone) {
+        e[px::O2_LEVEL] = 0;
+        e[px::SUB] = 0;
+        e[px::NOISE] = 0;
+        e[px::OSC_LEVEL] = 0;
+    }
     if (what == kTwoAlone) {
         const bool bank = v[px::MODEL] != px::kVa && v[px::O2_BANK] >= 0;
         e[px::MODEL] = bank ? px::kWavetable : px::kVa;
@@ -77,14 +89,22 @@ void play(const int16_t* v, Layer what, const audio::WaveBanks* banks, float gai
         e[px::TUNE] = (int16_t)(600 + v[px::O2_TUNE]);
         e[px::FINE] = v[px::O2_FINE];
     }
-    if (what == kSubAlone) { e[px::O2_LEVEL] = 0; e[px::NOISE] = 0; e[px::OSC_LEVEL] = -600; e[px::SUB] = 1000; }
+    if (what == kSubAlone) {
+        e[px::O2_LEVEL] = 0;
+        e[px::NOISE] = 0;
+        e[px::OSC_LEVEL] = -600;
+        e[px::SUB] = 1000;
+    }
 
     uint8_t *const patch = gPictureVoice.patch, *const voice = gPictureVoice.voice;
     memset(voice, 0, sizeof gPictureVoice.voice);
     const engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr, banks};
     px::kDesc.compile(e, ctx, patch);
     core::NoteEvent ev{};
-    ev.gate = 0xFFFF; ev.note = 62; ev.detune = 37; ev.vel = 127;   // 300 Hz: 160 samples a cycle, so a column a sample
+    ev.gate = 0xFFFF;
+    ev.note = 62;
+    ev.detune = 37;
+    ev.vel = 127;   // 300 Hz: 160 samples a cycle, so a column a sample
     px::kDesc.start(voice, patch, ev, ctx);
     void* const voices[1] = {voice};
     engines::ModIn mod{};
@@ -101,10 +121,13 @@ void play(const int16_t* v, Layer what, const audio::WaveBanks* banks, float gai
         }
     }
     const float k = (peak > 1e-3f ? 127.0f / peak : 0.0f) * gain;
-    const float sine = what == kTwoAlone && v[px::O2_SHAPE] < 0 && !(v[px::MODEL] != px::kVa && v[px::O2_BANK] >= 0) ? -u01(v[px::O2_SHAPE]) : 0.0f;
+    const float sine = what == kTwoAlone && v[px::O2_SHAPE] < 0 && !(v[px::MODEL] != px::kVa && v[px::O2_BANK] >= 0)
+        ? -u01(v[px::O2_SHAPE])
+        : 0.0f;
     for (int i = 0; i < kCols; ++i) {
         float y = clampf(buf[i] * k, -127.0f, 127.0f);
-        if (sine > 0.0f) y += sine * (127.0f * gain * sinf(1.5707963f * y / (127.0f * gain)) - y);   // O2 SHAPE under 0: the triangle, rounded into the sine
+        // O2 SHAPE under 0: the triangle, rounded into the sine
+        if (sine > 0.0f) y += sine * (127.0f * gain * sinf(1.5707963f * y / (127.0f * gain)) - y);
         out.y[i] = (int8_t)iround(y);
     }
 }
@@ -135,7 +158,10 @@ void melt(uint32_t page) {
     if (gMelts) --gMelts;
     int8_t* const at = gWaves.a.y;
     const int8_t* const goal = gTo.a.y;
-    static_assert(sizeof(Waves) == sizeof(uint32_t) + 3 * kCols + (sizeof(uint32_t) - 3 * kCols % sizeof(uint32_t)) % sizeof(uint32_t), "a, b and c lie side by side");
+    static_assert(
+        sizeof(Waves) ==
+            sizeof(uint32_t) + 3 * kCols + (sizeof(uint32_t) - 3 * kCols % sizeof(uint32_t)) % sizeof(uint32_t),
+        "a, b and c lie side by side");
     for (int i = 0; i < 3 * kCols; ++i) {
         const int d = goal[i] - at[i];
         at[i] = (int8_t)(melts ? at[i] + (d + 2 * ((d > 0) - (d < 0))) / 3 : goal[i]);
@@ -154,7 +180,8 @@ float level(const PrismFaceIn& in) {
 
 // A value a column, in 1/kFine px.
 constexpr int kFine = Canvas::kFine;
-template <class Of> const int16_t* smoothly(int16_t* to, Of&& of) {
+template <class Of>
+const int16_t* smoothly(int16_t* to, Of&& of) {
     int at = of(0);
     for (int i = 0; i < kCols; ++i) {
         const int next = of(i + 1 < kCols ? i + 1 : i);
@@ -166,7 +193,8 @@ template <class Of> const int16_t* smoothly(int16_t* to, Of&& of) {
 
 void trace(Canvas& cv, const Wave& w, float amp, uint32_t c, int thickness) {
     const float size = amp * (float)(kAmp * kFine) / 127.0f;
-    cv.line(0, smoothly(gColumns.a, [&](int i) { return kMid * kFine - iround((float)w.y[i] * size); }), kWidth, thickness, c);
+    cv.line(0, smoothly(gColumns.a, [&](int i) { return kMid * kFine - iround((float)w.y[i] * size); }), kWidth,
+            thickness, c);
 }
 
 // A new hit adds to the last, so it never jumps; full size when stopped.
@@ -174,7 +202,8 @@ constexpr float kLeast = 0.7f;
 float swellOf(const PrismFaceIn& in) {
     if (!in.playing) return 1.0f;
     const float d = (float)in.v[px::DECAY], s = u01(in.v[px::SUSTAIN]);
-    const float x = in.moves.heard * (s + (1.0f - s) * scenes::ringing(in.moves, 100.0f, sqrtf(d * d + 250.0f * 250.0f) / scenes::kDb60));
+    const float x = in.moves.heard *
+        (s + (1.0f - s) * scenes::ringing(in.moves, 100.0f, sqrtf(d * d + 250.0f * 250.0f) / scenes::kDb60));
     return kLeast + (1.0f - kLeast) * x + 0.05f * in.moves.heard * scenes::swaying(in.moves.runMs, 1100);
 }
 void struck(Canvas& cv, const Wave& w, const PrismFaceIn& in, float amp = 1.0f) {
@@ -188,14 +217,19 @@ void legend(Canvas& cv, int& x, const char* name, uint32_t c) {
     x += cv.text(F::kDisplay600_16, x, kFootY, name, kDim) + 24;
 }
 
-// ---- OSC (tools/art/north_ice.py): the sound's wave is the hem of the northern lights, OSC 2 a second curtain, the sub a low glow, NOISE the snow.
+// ---- OSC (tools/art/north_ice.py): the sound's wave is the hem of the northern lights, OSC 2 a second curtain, the
+// sub a low glow, NOISE the snow.
 constexpr int kSkyMid = 236, kSkyAmp = 78, kIce = 402;
 constexpr uint32_t kNight = 0x101a30, kIceDark = 0x16283a, kMidGreen = 0x38b48c, kHighViolet = 0x6a48b4;
 int hemOf(const Wave& w, int col) { return kSkyMid - iround((float)w.y[col] * (float)kSkyAmp / 127.0f); }
 uint32_t scatter(int i) { return (uint32_t)(i * 7919 ^ i << 5) * 2654435761u >> 24; }   // 0..255
 
-struct Band { float to; uint32_t c, dark; };
-// `hem` and `tall`: a row and a height for each of kCols, in bands[n] from the foot up. The lowest goes down to the rows of `foot`.
+struct Band {
+    float to;
+    uint32_t c, dark;
+};
+// `hem` and `tall`: a row and a height for each of kCols, in bands[n] from the foot up. The lowest goes down to the
+// rows of `foot`.
 void rays(Canvas& cv, const int16_t* hem, const int16_t* tall, const Band* bands, int n, const int16_t* foot) {
     int16_t *lo = gColumns.b, *hi = gColumns.b + kCols;
     uint8_t* const pick = gColumns.pick;
@@ -223,17 +257,21 @@ void burn(int16_t* tall, const scenes::Turn& turn, int at, float loud) {
     }
 }
 // `swell`: how far the hem's curve is up. The lights over it hang still, so a swell moves one edge only.
-void curtain(Canvas& cv, const Wave& w, const Band* bands, int n, int least, int most, const scenes::Turn& turn, int at = -1000, float loud = 0.0f, int mid = kSkyMid, float amp = (float)kSkyAmp, float swell = 1.0f) {
+void curtain(Canvas& cv, const Wave& w, const Band* bands, int n, int least, int most, const scenes::Turn& turn,
+             int at = -1000, float loud = 0.0f, int mid = kSkyMid, float amp = (float)kSkyAmp, float swell = 1.0f) {
     int16_t *const hem = gColumns.a, *const tall = hem + kCols, *const foot = tall + kCols;
     for (int i = 0; i < kCols; ++i) {
-        const int a = i > 1 ? i - 2 : 0, b = i < kCols - 2 ? i + 2 : kCols - 1, steep = w.y[b] > w.y[a] ? w.y[b] - w.y[a] : w.y[a] - w.y[b];
+        const int a = i > 1 ? i - 2 : 0, b = i < kCols - 2 ? i + 2 : kCols - 1,
+                  steep = w.y[b] > w.y[a] ? w.y[b] - w.y[a] : w.y[a] - w.y[b];
         hem[i] = (int16_t)(mid - iround((float)w.y[i] * amp / 127.0f));
         foot[i] = (int16_t)(mid - iround((float)w.y[i] * amp * swell / 127.0f));
         tall[i] = (int16_t)(least + (steep * 3 < most ? steep * 3 : most));
     }
     constexpr int kEases = 5;   // px a column: the steepest a ray's neighbours come down from it
-    for (int i = 1; i < kCols; ++i) if (tall[i] < tall[i - 1] - kEases) tall[i] = (int16_t)(tall[i - 1] - kEases);
-    for (int i = kCols - 2; i >= 0; --i) if (tall[i] < tall[i + 1] - kEases) tall[i] = (int16_t)(tall[i + 1] - kEases);
+    for (int i = 1; i < kCols; ++i)
+        if (tall[i] < tall[i - 1] - kEases) tall[i] = (int16_t)(tall[i - 1] - kEases);
+    for (int i = kCols - 2; i >= 0; --i)
+        if (tall[i] < tall[i + 1] - kEases) tall[i] = (int16_t)(tall[i + 1] - kEases);
     burn(tall, turn, at, loud);
     rays(cv, hem, tall, bands, n, foot);
 }
@@ -247,7 +285,8 @@ void nightLightsOf(uint32_t c, Band* b) {
     b[0] = {0.3f, mix(c, kNight, 190), mix(c, kNight, 145)};
 }
 // `yOf` a screen column in [x0, x0 + w); `share`: of its height over `foot`.
-template <class YOf> void lightsOn(Canvas& cv, uint32_t c, const scenes::Turn& turn, int x0, int w, int foot, float share, YOf yOf) {
+template <class YOf>
+void lightsOn(Canvas& cv, uint32_t c, const scenes::Turn& turn, int x0, int w, int foot, float share, YOf yOf) {
     int16_t *const hem = gColumns.a, *const tall = gColumns.a + kCols;
     for (int i = 0; i < kCols; ++i) {
         const int x = i * kPx - x0;
@@ -265,12 +304,14 @@ constexpr int kGaits = 6, kGait = 44;   // a stride's drawings, and their pitch 
 // x: its left side; `gone`: px into its run. The legs go by the way made, so they never slide.
 void gallop(Canvas& cv, const PrismFaceIn& in, int x, int gone, bool left, uint32_t lit) {
     constexpr int kReach = 38;   // px a drawing carries it
-    cv.figure(x, kIce + 6 - kRun.h * kPx, kRun.w, kRun.h, *in.cast, kRun.x + kGait * (gone / kReach % kGaits), kRun.y, in.acc, lit, left ? Canvas::kMirror : 0);
+    cv.figure(x, kIce + 6 - kRun.h * kPx, kRun.w, kRun.h, *in.cast, kRun.x + kGait * (gone / kReach % kGaits), kRun.y,
+              in.acc, lit, left ? Canvas::kMirror : 0);
 }
 void lightsFace(Canvas& cv, const PrismFaceIn& at0) {
     int16_t v[px::kParams];
     memcpy(v, at0.v, sizeof v);
-    v[px::TIMBRE] = (int16_t)iround(clampf((float)(v[px::TIMBRE] + iround(u01(v[px::ENV_TIMB]) * filterEnv(at0) * 125.0f) * 8), 0.0f, 1000.0f));
+    v[px::TIMBRE] = (int16_t)iround(
+        clampf((float)(v[px::TIMBRE] + iround(u01(v[px::ENV_TIMB]) * filterEnv(at0) * 125.0f) * 8), 0.0f, 1000.0f));
     PrismFaceIn in = at0;
     in.v = v;
     const scenes::Turn turn{in.turnMs, in.turnWay};
@@ -284,28 +325,35 @@ void lightsFace(Canvas& cv, const PrismFaceIn& at0) {
     }
     melt(1);
     constexpr int kWay = kWidth - kRun.w * kPx;
-    const int gone = (int)((in.moves.runMs * 3 / 4) % (uint32_t)(2 * kWay * kGaits)), leg = gone % (2 * kWay), foxX = leg < kWay ? leg : 2 * kWay - leg;
+    const int gone = (int)((in.moves.runMs * 3 / 4) % (uint32_t)(2 * kWay * kGaits)), leg = gone % (2 * kWay),
+              foxX = leg < kWay ? leg : 2 * kWay - leg;
     const bool left = leg >= kWay;
     const float loud = 0.25f * in.moves.heard + 0.75f * level(in);
     const int at = foxX / kPx + kRun.w / 2;
     if (sub > 0.0f) {
-        const Band glow[] = {{0.35f, mix(kSubC, kNight, 150), mix(kSubC, kNight, 130)}, {1.0f, mix(kSubC, kNight, 70), mix(kSubC, kNight, 55)}};
+        const Band glow[] = {{0.35f, mix(kSubC, kNight, 150), mix(kSubC, kNight, 130)},
+                             {1.0f, mix(kSubC, kNight, 70), mix(kSubC, kNight, 55)}};
         curtain(cv, gWaves.c, glow, 2, 30 + iround(130.0f * sub), 0, turn, -1000, 0.0f, kSkyMid, (float)kSkyAmp);
     }
     if (o2 > 0.0f) {
-        const Band second[] = {{0.4f, mix(kTwo, kNight, 170), mix(kTwo, kNight, 130)}, {1.0f, mix(kTwo, kNight, 80), mix(kTwo, kNight, 50)}};
+        const Band second[] = {{0.4f, mix(kTwo, kNight, 170), mix(kTwo, kNight, 130)},
+                               {1.0f, mix(kTwo, kNight, 80), mix(kTwo, kNight, 50)}};
         curtain(cv, gWaves.b, second, 2, 20 + iround(50.0f * o2), 60, turn, -1000, 0.0f, kSkyMid, (float)kSkyAmp);
     }
     Band lights[3];
     lightsOf(in.acc, lights);
     curtain(cv, gWaves.a, lights, 3, 48, 78, turn, at, loud, kSkyMid, (float)kSkyAmp);
-    const int16_t* const ys = smoothly(gColumns.a, [](int i) { return kSkyMid * kFine - gWaves.a.y[i] * kSkyAmp * kFine / 127; });
+    const int16_t* const ys =
+        smoothly(gColumns.a, [](int i) { return kSkyMid * kFine - gWaves.a.y[i] * kSkyAmp * kFine / 127; });
     cv.line(0, ys, kWidth, 4, mix(in.acc, kHot, 120));
     constexpr int kPools = 40;
     for (int i = 0; i < kPools; ++i) {
-        const int col = i * kCols / kPools + 4, lift = kSkyMid - hemOf(gWaves.a, col), long_ = 9 + (lift + kSkyAmp) / 27 * 3;
+        const int col = i * kCols / kPools + 4, lift = kSkyMid - hemOf(gWaves.a, col),
+                  long_ = 9 + (lift + kSkyAmp) / 27 * 3;
         const bool lit = loud > 0.0f && col > at - 20 && col < at + 20;
-        for (int k = 0; k < 3; ++k) cv.fill(col * kPx - 12 + k * 3, kIce + 9 + k * 12 + (int)(scatter(i) & 3) * 3, long_ + (2 - k) * 3, kPx, mix(lit ? kHot : in.acc, kIceDark, lit ? 200 : 150 - 40 * k));
+        for (int k = 0; k < 3; ++k)
+            cv.fill(col * kPx - 12 + k * 3, kIce + 9 + k * 12 + (int)(scatter(i) & 3) * 3, long_ + (2 - k) * 3, kPx,
+                    mix(lit ? kHot : in.acc, kIceDark, lit ? 200 : 150 - 40 * k));
     }
     if (loud > 0.0f) {
         const int from = at - 16 < 0 ? 0 : at - 16, to = at + 16 > kCols ? kCols : at + 16;
@@ -317,19 +365,22 @@ void lightsFace(Canvas& cv, const PrismFaceIn& at0) {
             const int tail = left ? foxX / kPx + kRun.w - 3 : foxX / kPx + 2, back = left ? 2 : -2, y = kIce - 36;
             for (int k = 0; k < 7 && loud > 0.0f; ++k) {
                 const int col = tail + k * back, up = y - k * k * 4 - 6;
-                if (col > 0 && col < kCols && up > hemOf(gWaves.a, col)) cv.fill(col * kPx, up, kPx + (k < 3) * 3, kPx + (k < 3) * 3, k & 1 ? lit : kHot);
+                if (col > 0 && col < kCols && up > hemOf(gWaves.a, col))
+                    cv.fill(col * kPx, up, kPx + (k < 3) * 3, kPx + (k < 3) * 3, k & 1 ? lit : kHot);
             }
             gallop(cv, in, foxX, gone, left, lit);
         } else {
             const Figure& s = turn.live() ? kLookUp : kSit;
-            cv.figure(foxX + (kRun.w - s.w) / 2 * kPx, kIce + 6 - s.h * kPx - iround(9.0f * fabsf(turn.spring())), s.w, s.h, *in.cast, s.x, s.y, in.acc, lit, left ? Canvas::kMirror : 0);
+            cv.figure(foxX + (kRun.w - s.w) / 2 * kPx, kIce + 6 - s.h * kPx - iround(9.0f * fabsf(turn.spring())), s.w,
+                      s.h, *in.cast, s.x, s.y, in.acc, lit, left ? Canvas::kMirror : 0);
         }
     }
     constexpr int kFlakes = 44;
     for (int i = 0; i < kFlakes; ++i) {
         const int size = (v[px::NOISE] * 3 / 8 + i) / kFlakes;
         if (size <= 0) continue;
-        const int fall = (int)(in.moves.runMs / 16 % 10880u) * (2 + (i & 1));   // after that many both are back where they were
+        // after that many both are back where they were
+        const int fall = (int)(in.moves.runMs / 16 % 10880u) * (2 + (i & 1));
         cv.fill(12 + (i * 367 + fall / 2) % 936, 70 + (i * 151 + fall) % 340, size, size, i & 1 ? 0xe4ecf4 : 0xa8bccc);
     }
     int x = 24;
@@ -348,55 +399,75 @@ void osc2Face(Canvas& cv, const PrismFaceIn& in) {
         play(v, kTwoAlone, in.banks, 1.0f, w.b);
         if (sub > 0.0f) play(v, kSubAlone, in.banks, sub, w.c);
         if (v[px::RING] > 0 && !px::needs(v, px::RING))
-            for (int i = 0; i < kCols; ++i) w.a.y[i] = (int8_t)iround((float)w.a.y[i] * (1.0f + u01(v[px::RING]) * ((float)w.b.y[i] / 127.0f - 1.0f)));
+            for (int i = 0; i < kCols; ++i)
+                w.a.y[i] =
+                    (int8_t)iround((float)w.a.y[i] * (1.0f + u01(v[px::RING]) * ((float)w.b.y[i] / 127.0f - 1.0f)));
     }
     melt(2);
     const float tall = 1.0f + (float)v[px::OSC_LEVEL] / 600.0f;   // -60 dB: off
     const scenes::Turn turn{in.turnMs, in.turnWay};
     int x = 24;
     if (sub > 0.0f) {
-        const Band glow[] = {{0.35f, mix(kSubC, kNight, 105), mix(kSubC, kNight, 90)}, {1.0f, mix(kSubC, kNight, 50), mix(kSubC, kNight, 38)}};
+        const Band glow[] = {{0.35f, mix(kSubC, kNight, 105), mix(kSubC, kNight, 90)},
+                             {1.0f, mix(kSubC, kNight, 50), mix(kSubC, kNight, 38)}};
         curtain(cv, gWaves.c, glow, 2, 18 + iround(42.0f * sub), 0, turn, -1000, 0.0f, kMid, (float)kAmp);
         trace(cv, gWaves.c, 1.0f, kSubC, 3);
     }
     if (o2 > 0.0f) {
-        const Band lights[] = {{0.3f, mix(kTwo, kNight, 215), mix(kTwo, kNight, 170)}, {0.62f, mix(kTwo, kNight, 120), mix(kTwo, kNight, 85)}, {1.0f, mix(kHighViolet, kNight, 120), mix(kHighViolet, kNight, 75)}};
-        curtain(cv, gWaves.b, lights, 3, 30 + iround(40.0f * o2), 78, turn, -1000, 0.0f, kMid, tall * (float)kAmp, swellOf(in));
+        const Band lights[] = {{0.3f, mix(kTwo, kNight, 215), mix(kTwo, kNight, 170)},
+                               {0.62f, mix(kTwo, kNight, 120), mix(kTwo, kNight, 85)},
+                               {1.0f, mix(kHighViolet, kNight, 120), mix(kHighViolet, kNight, 75)}};
+        curtain(cv, gWaves.b, lights, 3, 30 + iround(40.0f * o2), 78, turn, -1000, 0.0f, kMid, tall * (float)kAmp,
+                swellOf(in));
     }
     trace(cv, gWaves.a, tall, kOne, 3);
-    if (o2 > 0.0f) struck(cv, gWaves.b, PrismFaceIn{v, in.cutoff, in.banks, in.playing, in.sounding, in.ageMs, kTwo, in.turnMs, in.turnWay, in.moves, in.chase, in.chaseWay, in.cast}, tall);
+    if (o2 > 0.0f)
+        struck(cv, gWaves.b,
+               PrismFaceIn{v, in.cutoff, in.banks, in.playing, in.sounding, in.ageMs, kTwo, in.turnMs, in.turnWay,
+                           in.moves, in.chase, in.chaseWay, in.cast},
+               tall);
     else trace(cv, gWaves.b, tall, mix(kTwo, 0x0c0d1c, 90), 3);
     legend(cv, x, o2 > 0.0f ? "OSC 2" : "OSC 2 (LEVEL 0)", kTwo);
     legend(cv, x, "OSC 1", kOne);
     if (sub > 0.0f) legend(cv, x, "SUB", kSubC);
 }
 
-// ---- VOICE: the pitches one played middle C sounds, each a string on its key. GAIN is the beads' size; VEL>TIMBRE a pale bead: how far a soft hit falls short.
+// ---- VOICE: the pitches one played middle C sounds, each a string on its key. GAIN is the beads' size; VEL>TIMBRE a
+// pale bead: how far a soft hit falls short.
 constexpr int kKeysLo = 24, kKeysOct = 7;
 constexpr int kKeyW = 18, kKeysX = (kWidth - (7 * kKeysOct + 1) * kKeyW) / 2;
-constexpr uint8_t kHalf[13] = {1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 15};   // a key's middle from C's edge, in half white keys
+// a key's middle from C's edge, in half white keys
+constexpr uint8_t kHalf[13] = {1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 15};
 bool blackKey(int pc) { return pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10; }
 int keyX(float note) {   // between keys by its cents
     const float n = note - (float)kKeysLo;
     const int o = (int)floorf(n / 12.0f), k = (int)floorf(n) - 12 * o;
     const float f = n - floorf(n);
-    return kKeysX + 7 * o * kKeyW + iround(((float)kHalf[k] + f * (float)(kHalf[k + 1] - kHalf[k])) * (float)kKeyW * 0.5f);
+    return kKeysX + 7 * o * kKeyW +
+        iround(((float)kHalf[k] + f * (float)(kHalf[k + 1] - kHalf[k])) * (float)kKeyW * 0.5f);
 }
 void string(Canvas& cv, const PrismFaceIn& in, float note, int h, uint32_t c, int i, int bead, bool onHead = false) {
-    const float spring = scenes::Turn{in.turnMs, in.turnWay}.spring(), heard = in.moves.heard, struck = scenes::ringing(in.moves, 60.0f, 220.0f);
+    const float spring = scenes::Turn{in.turnMs, in.turnWay}.spring(), heard = in.moves.heard,
+                struck = scenes::ringing(in.moves, 60.0f, 220.0f);
     const int x = keyX(note), y = kBase - 57 - h;
     bead += iround(5.0f * struck);
     if (x < 6 || x > kWidth - 6) return;
     for (int k = 0; k < 5; ++k) {
-        const int off = k - 2, away = off < 0 ? -off : off, up = iround((float)(72 - 18 * away + (int)(scatter(iround(note) + k) >> 4)) * (1.0f + 0.5f * spring * (k & 1 ? 1.0f : -1.0f)) * (1.0f + 0.25f * heard + 0.12f * heard * scenes::swaying(in.moves.runMs, 700u + 90u * (uint32_t)k, (float)k)));
+        const int off = k - 2, away = off < 0 ? -off : off,
+                  up = iround((float)(72 - 18 * away + (int)(scatter(iround(note) + k) >> 4)) *
+                              (1.0f + 0.5f * spring * (k & 1 ? 1.0f : -1.0f)) *
+                              (1.0f + 0.25f * heard +
+                               0.12f * heard * scenes::swaying(in.moves.runMs, 700u + 90u * (uint32_t)k, (float)k)));
         cv.fill(x - 1 + off * kPx, y - up, kPx, up * 5 / 8, mix(kHighViolet, kNight, 95));
         cv.fill(x - 1 + off * kPx, y - up * 3 / 8, kPx, up * 3 / 8 + 2 * kPx, mix(c, kNight, k & 1 ? 120 : 150));
     }
     constexpr int kPieces = 12;
-    const float wide = (4.0f * heard + 7.0f * struck) * sinf((float)(in.moves.runMs % 100000u) * (0.021f + 0.0023f * (float)i) + (float)i);
+    const float wide = (4.0f * heard + 7.0f * struck) *
+        sinf((float)(in.moves.runMs % 100000u) * (0.021f + 0.0023f * (float)i) + (float)i);
     for (int k = 0; k < kPieces; ++k) {
         const int from = h * k / kPieces;
-        cv.fill(x - 1 + iround(wide * sinf(scenes::kPi * ((float)k + 0.5f) / (float)kPieces)), y + from, kPx, h * (k + 1) / kPieces - from, c);
+        cv.fill(x - 1 + iround(wide * sinf(scenes::kPi * ((float)k + 0.5f) / (float)kPieces)), y + from, kPx,
+                h * (k + 1) / kPieces - from, c);
     }
     if (in.v[px::VEL_TIMB] > 0) {
         const int down = iround(0.8f * (float)h * u01(in.v[px::VEL_TIMB]));
@@ -412,13 +483,21 @@ void voiceFace(Canvas& cv, const PrismFaceIn& in) {
         for (int k = 0; k <= 12 * kKeysOct; ++k) {
             if (blackKey(k % 12) != (black == 1)) continue;
             const int w = black ? 12 : kKeyW - 1;
-            cv.fill(keyX((float)(kKeysLo + k)) - w / 2, kBase - 51, w, black ? 30 : 51, k == lit ? in.acc : black ? 0x241e19 : 0xcdbd9c);
+            cv.fill(keyX((float)(kKeysLo + k)) - w / 2, kBase - 51, w, black ? 30 : 51,
+                    k == lit    ? in.acc
+                        : black ? 0x241e19
+                                : 0xcdbd9c);
         }
-    if (v[px::SUB] > 0) string(cv, in, note - 12.0f * (float)(1 + v[px::SUB_OCT]) + (float)v[px::SUB_TUNE] * 0.1f, 90, kSubC, 1, bead, v[px::SUB_INV] > 0);
-    if (v[px::O2_LEVEL]) string(cv, in, note + (float)v[px::O2_TUNE] * 0.1f + (float)v[px::O2_FINE] * 0.01f, 150, kTwo, 2, bead);
-    const bool saws = v[px::MODEL] == px::kSupersaw, stack = (saws || v[px::MODEL] == px::kWavetable) && v[px::STACK] >= 2;
+    if (v[px::SUB] > 0)
+        string(cv, in, note - 12.0f * (float)(1 + v[px::SUB_OCT]) + (float)v[px::SUB_TUNE] * 0.1f, 90, kSubC, 1, bead,
+               v[px::SUB_INV] > 0);
+    if (v[px::O2_LEVEL])
+        string(cv, in, note + (float)v[px::O2_TUNE] * 0.1f + (float)v[px::O2_FINE] * 0.01f, 150, kTwo, 2, bead);
+    const bool saws = v[px::MODEL] == px::kSupersaw,
+               stack = (saws || v[px::MODEL] == px::kWavetable) && v[px::STACK] >= 2;
     if (stack) {   // the detune drawn 12 times wide; SUPERSAW's macros set what WAVETABLE has knobs for
-        const int n = v[px::STACK], det = v[saws ? px::SHAPE : px::STACK_DET], side = v[saws ? px::MORPH : px::STACK_MIX];
+        const int n = v[px::STACK], det = v[saws ? px::SHAPE : px::STACK_DET],
+                  side = v[saws ? px::MORPH : px::STACK_MIX];
         for (int i = 0; i < n; ++i) {
             const float off = u01(det) * ((float)i / (float)(n - 1) - 0.5f);
             const bool centre = (n & 1) ? i == n / 2 : (i == n / 2 - 1 || i == n / 2);
@@ -435,9 +514,14 @@ void voiceFace(Canvas& cv, const PrismFaceIn& in) {
 }
 
 // ---- the filters: magnitude at f for a cutoff fc
-struct C { float re, im; };
+struct C {
+    float re, im;
+};
 C mul(C a, C b) { return {a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re}; }
-C inv(C a) { const float d = a.re * a.re + a.im * a.im + 1e-12f; return {a.re / d, -a.im / d}; }
+C inv(C a) {
+    const float d = a.re * a.re + a.im * a.im + 1e-12f;
+    return {a.re / d, -a.im / d};
+}
 C svf(float r, float k, int kind) {   // r = f / fc; 0 low, 1 band (peak 1 / k), 2 high
     const C d = inv({1.0f - r * r, k * r});
     return kind == 0 ? d : kind == 1 ? mul({0.0f, r}, d) : mul({-r * r, 0.0f}, d);
@@ -446,7 +530,8 @@ C one(const int16_t* v, float f, float fc) {
     const float reso = u01(v[px::RESO]);
     const int type = v[px::FTYPE];
     if (type < px::kLadder) return svf(f / fc, 2.0f - 1.96f * reso, type == px::kLp ? 0 : type == px::kBp ? 1 : 2);
-    const bool acid = type == px::kAcid;   // three poles a sixth under the cutoff, or four; the feedback setBlock gives each
+    // three poles a sixth under the cutoff, or four; the feedback setBlock gives each
+    const bool acid = type == px::kAcid;
     const C p = inv({1.0f, f / (acid ? fc * 0.57735f : fc)});
     C h = mul(mul(p, p), acid ? C{1.0f, 0.0f} : p);
     h = mul(h, p);
@@ -477,8 +562,13 @@ struct Kinds {
         memcpy(old, v, sizeof old);
         old[knob] = (int16_t)in.swap.was;
     }
-    template <class Y> int y(Y&& of) const { return part < 1.0f ? iround(scenes::between((float)of(old), (float)of(v), part)) : of(v); }
-    int firstFine(float f, float fc) const { return y([&](const int16_t* p) { return dbFine(one(p, f, fc)); }); }
+    template <class Y>
+    int y(Y&& of) const {
+        return part < 1.0f ? iround(scenes::between((float)of(old), (float)of(v), part)) : of(v);
+    }
+    int firstFine(float f, float fc) const {
+        return y([&](const int16_t* p) { return dbFine(one(p, f, fc)); });
+    }
     int firstY(float f, float fc) const { return px16(firstFine(f, fc)); }
 };
 // The first filter page, round the curve:
@@ -486,7 +576,8 @@ struct Kinds {
 //   VEL>CUT  the dotted one: where a soft hit has the cutoff
 //   KEYTRACK the same curve for the lowest key and the highest
 //   DRIVE    the harmonics on the curve, and the hut's smoke
-void ridge(Canvas& cv, const Kinds& kinds, float oct, int gap, uint32_t c) {   // dots along the curve for a cutoff `oct`
+// dots along the curve for a cutoff `oct`
+void ridge(Canvas& cv, const Kinds& kinds, float oct, int gap, uint32_t c) {
     const float fc = cutHz(oct);
     for (int x = gap / 2; x < kWidth; x += gap) cv.fill(x, kinds.firstY(hzAt(x), fc), 2 * kPx, 2 * kPx, c);
 }
@@ -510,7 +601,10 @@ void flag(Canvas& cv, const PrismFaceIn& in, float wind) {
     const int wide = iround(3.6f * sqrtf((float)(env < 0 ? -env : env)) * (0.8f + 0.2f * wind));
     const float blown = (float)(in.moves.runMs % 60000u) * 0.012f - scenes::turns((float)in.v[px::FDECAY]) * 9.0f;
     for (int i = 0; i < wide; i += kFold) {
-        const int w = wide - i < kFold ? wide - i : kFold, y = top + art::snap(iround((1.0f - wind) * (float)i * 0.9f + 5.0f * wind * sinf((float)i * 0.07f - blown) * (float)i / 60.0f));
+        const int w = wide - i < kFold ? wide - i : kFold,
+                  y = top +
+            art::snap(iround((1.0f - wind) * (float)i * 0.9f +
+                             5.0f * wind * sinf((float)i * 0.07f - blown) * (float)i / 60.0f));
         const int x = env < 0 ? kPole - 3 - i - w : kPole + 3 + i;
         cv.fill(x, y, w, kDeep, i / 18 & 1 ? kRedDark : kRed);
         cv.fill(x, y + 24, w, 18, kHot);
@@ -520,7 +614,9 @@ void puffs(Canvas& cv, const int16_t* v) {   // DRIVE: the hut's chimney
     constexpr int kPuffs = 7;
     for (int i = 0; i < kPuffs; ++i) {
         const int size = (driveSeen(v) / 8 + i) / kPuffs;
-        if (size > 0) scenes::round(cv, 861 + i * 6 - (i & 1) * 9, 336 - i * 21, 2.0f + (float)size, 2.0f + 0.8f * (float)size, 0x70808e);
+        if (size > 0)
+            scenes::round(cv, 861 + i * 6 - (i & 1) * 9, 336 - i * 21, 2.0f + (float)size, 2.0f + 0.8f * (float)size,
+                          0x70808e);
     }
 }
 // The dotted curve is where a hit throws it (ENV); the posts are where C2 to C6 have it (KEY TRACK).
@@ -528,30 +624,35 @@ void secondMarks(Canvas& cv, const Kinds& kinds, float oct2, bool playing) {
     const int16_t* v = kinds.v;
     if (v[px::F2_ENV] && !playing) {
         const float fc = cutHz(oct2 + 7.0f * (u01(v[px::FENV]) + u01(v[px::F2_ENV])));
-        for (int x = 6; x < kWidth; x += 12) cv.fill(x, kinds.y([&](const int16_t* p) { return dbY(two(p, hzAt(x), fc)); }), kPx, kPx, kTwo);
+        for (int x = 6; x < kWidth; x += 12)
+            cv.fill(x, kinds.y([&](const int16_t* p) { return dbY(two(p, hzAt(x), fc)); }), kPx, kPx, kTwo);
     }
     for (int k = -2; k <= 2; ++k) {
         const int tall = k ? 21 : 36;
-        cv.fill(xOfHz(cutHz(oct2 + (u01(v[px::KEYTRK]) + u01(v[px::F2_KEYT])) * (float)k)) - 1, kBase + 6 - tall, 2 * kPx, tall, k ? kTwo : kInk);
+        cv.fill(xOfHz(cutHz(oct2 + (u01(v[px::KEYTRK]) + u01(v[px::F2_KEYT])) * (float)k)) - 1, kBase + 6 - tall,
+                2 * kPx, tall, k ? kTwo : kInk);
     }
 }
 void waits(Canvas& cv, const PrismFaceIn& in, int x, int flags) {
     const Figure& f = in.moves.running ? kLookUp : kSit;
-    cv.figure(x - f.w * kPx / 2, kIce + 6 - f.h * kPx, f.w, f.h, *in.cast, f.x, f.y, in.acc, mix(in.acc, kHot, 130), flags);
+    cv.figure(x - f.w * kPx / 2, kIce + 6 - f.h * kPx, f.w, f.h, *in.cast, f.x, f.y, in.acc, mix(in.acc, kHot, 130),
+              flags);
 }
 void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
     const int16_t* v = in.v;
     const float env = filterEnv(in);
     const float base = 9.965784f * u01(in.cutoff);
     const float oct1 = 9.965784f * u01(v[px::CUTOFF]) + 7.0f * u01(v[px::FENV]) * env;
-    auto stepped = [](float oct) { return cutHz((float)iround(oct * 96.0f) / 96.0f); };   // a pixel: a slow fall glides, and one as good as ended sends nothing
+    // a pixel: a slow fall glides, and one as good as ended sends nothing
+    auto stepped = [](float oct) { return cutHz((float)iround(oct * 96.0f) / 96.0f); };
     const float fc1 = stepped(oct1);
     const bool on2 = v[px::F2_TYPE] > 0;
     const float fc2 = stepped(oct1 + (float)v[px::F2_CUT] / 120.0f + 7.0f * u01(v[px::F2_ENV]) * env);
     const bool par = v[px::F2_ROUTE] > 0;
     const scenes::Turn turn{in.turnMs, in.turnWay};
     const Kinds kinds(in, second ? px::F2_TYPE : px::FTYPE);
-    int16_t *const ys = gColumns.a, *const y1 = ys + kCols, *const tall = y1 + kCols;   // one for each art pixel, the curves in 1/kFine px
+    // one for each art pixel, the curves in 1/kFine px
+    int16_t *const ys = gColumns.a, *const y1 = ys + kCols, *const tall = y1 + kCols;
     auto across = [&](const int16_t* y) { return smoothly(gColumns.b, [y](int i) { return (int)y[i]; }); };
     const bool other = on2 || second;
     for (int i = 0; i < kCols; ++i) {
@@ -563,28 +664,40 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
             const float g1 = 1.0f - u01(v[px::F2_BAL]);
             return dbFine(par ? C{a.re * g1 + b.re, a.im * g1 + b.im} : mul(a, b));
         });
-        if (other) y1[i] = (int16_t)kinds.y([&](const int16_t* p) { return dbFine(second && p[px::F2_TYPE] > 0 ? two(p, f, fc2) : one(p, f, fc1)); });
+        if (other)
+            y1[i] = (int16_t)kinds.y([&](const int16_t* p) {
+                return dbFine(second && p[px::F2_TYPE] > 0 ? two(p, f, fc2) : one(p, f, fc1));
+            });
     }
     constexpr float kNote = 110.0f;   // A2: a note whose harmonics fill the picture
     const scenes::Passing light(xOfHz(kNote), in.moves.runMs, level(in));
-    constexpr int kHarmonics = 48, kStep = 2 * kPx, kTall = 250;   // to 5 kHz, where a bar still has an art pixel to itself
+    // to 5 kHz, where a bar still has an art pixel to itself
+    constexpr int kHarmonics = 48, kStep = 2 * kPx, kTall = 250;
     const uint32_t key = keyOf(in, 3);
     if (!second && gWaves.key != key) {   // their levels, kept as bar steps in the second wave's room
         gWaves.key = key;
         play(v, kFull, in.banks, 1.0f, gWaves.a);
         for (int n = 1; n <= kHarmonics; ++n) {
-            const float c = 2.0f * cosf(6.2831853f * (float)n / 160.0f);   // Goertzel over the wave's two cycles of 160 columns
+            // Goertzel over the wave's two cycles of 160 columns
+            const float c = 2.0f * cosf(6.2831853f * (float)n / 160.0f);
             float s1 = 0.0f, s2 = 0.0f;
-            for (int i = 0; i < kCols; ++i) { const float s = (float)gWaves.a.y[i] + c * s1 - s2; s2 = s1; s1 = s; }
+            for (int i = 0; i < kCols; ++i) {
+                const float s = (float)gWaves.a.y[i] + c * s1 - s2;
+                s2 = s1;
+                s1 = s;
+            }
             const float m = sqrtf(fabsf(s1 * s1 + s2 * s2 - c * s1 * s2)) / (127.0f * (float)kCols * 0.5f);
-            gWaves.b.y[n - 1] = (int8_t)(iround(clampf(200.0f + 92.0f * log10f(m > 1e-4f ? m : 1e-4f), 0.0f, (float)kTall)) / kStep);   // 4.6 px a dB, the curve's scale
+            // 4.6 px a dB, the curve's scale
+            gWaves.b.y[n - 1] =
+                (int8_t)(iround(clampf(200.0f + 92.0f * log10f(m > 1e-4f ? m : 1e-4f), 0.0f, (float)kTall)) / kStep);
         }
     }
     if (!second) {
         constexpr int kNotch = 3 * kStep;   // a small move of the curve redraws few bars
         for (int n = 1; n <= kHarmonics; ++n) {
             const int x = art::snap(xOfHz(kNote * (float)n));
-            const int full = gWaves.b.y[n - 1] * kStep, thru = full - (px16(ys[x / kPx]) - (kTop + 130)) / kNotch * kNotch;
+            const int full = gWaves.b.y[n - 1] * kStep,
+                      thru = full - (px16(ys[x / kPx]) - (kTop + 130)) / kNotch * kNotch;
             if (full <= 0) continue;
             cv.fill(x, kBase - full, kStep, full, 0x24384c);
             const int lit = thru < kTall ? thru : kTall;
@@ -605,24 +718,28 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
     if (!second) {
         if (v[px::FENV] && !in.playing) {
             const float fc = cutHz(base + 7.0f * u01(v[px::FENV]));
-            for (int i = 0; i < kCols; ++i) hem[i] = (int16_t)kinds.firstY(hzAt(i * kPx), fc), tall[i] = (int16_t)((kBase - hem[i]) * 2 / 5);
-            const Band ghost[] = {{0.5f, mix(kHighViolet, kNight, 95), mix(kHighViolet, kNight, 70)}, {1.0f, mix(kHighViolet, kNight, 55), mix(kHighViolet, kNight, 35)}};
+            for (int i = 0; i < kCols; ++i)
+                hem[i] = (int16_t)kinds.firstY(hzAt(i * kPx), fc), tall[i] = (int16_t)((kBase - hem[i]) * 2 / 5);
+            const Band ghost[] = {{0.5f, mix(kHighViolet, kNight, 95), mix(kHighViolet, kNight, 70)},
+                                  {1.0f, mix(kHighViolet, kNight, 55), mix(kHighViolet, kNight, 35)}};
             rays(cv, hem, tall, ghost, 2, hem);
         }
         for (int i = 0; i < kCols; ++i) {
             const int y = px16(ys[i]), over = kTop + 130 - y;
             tall[i] = (int16_t)((kBase - y) * 2 / 5 + (over > 0 ? over * 2 : 0));
         }
-        burn(tall, turn, light.lights(light.from) ? (light.from + light.to) / 2 / kPx : -1000, (float)(light.to - light.from) / 144.0f);
+        burn(tall, turn, light.lights(light.from) ? (light.from + light.to) / 2 / kPx : -1000,
+             (float)(light.to - light.from) / 144.0f);
         lightsOf(in.acc, lights);
         lit(u01(driveSeen(v)));
-        if (v[px::KEYTRK]) for (int o = -2; o <= 2; o += 4) {
-            const float fc = cutHz(base + u01(v[px::KEYTRK]) * (float)o);
-            cv.line(0, smoothly(gColumns.b, [&](int i) { return kinds.firstFine(hzAt(i * kPx), fc); }), kWidth, 3, o < 0 ? 0x8a7a58 : 0xc8a868);
-        }
+        if (v[px::KEYTRK])
+            for (int o = -2; o <= 2; o += 4) {
+                const float fc = cutHz(base + u01(v[px::KEYTRK]) * (float)o);
+                cv.line(0, smoothly(gColumns.b, [&](int i) { return kinds.firstFine(hzAt(i * kPx), fc); }), kWidth, 3,
+                        o < 0 ? 0x8a7a58 : 0xc8a868);
+            }
         bayFace(cv, kinds, base);
-    }
-    else {
+    } else {
         for (int i = 0; i < kCols; ++i) tall[i] = (int16_t)(12 + (kBase - px16(ys[i])) * 2 / 5);
         burn(tall, turn, -1000, 0.0f);
         nightLightsOf(in.acc, lights);
@@ -676,7 +793,9 @@ void ampFace(Canvas& cv, const PrismFaceIn& in) {
         if (ring || t < hold) return x;
         return (s + (1.0f - s) * expf(-6.9078f * (hold - a) / d)) * expf(-6.9078f * (t - hold) / r);
     };
-    auto fineOf = [&](float e) { return floorY * kFine - iround(powf(clampf(e, 0.0f, 1.0f), 0.6f) * (float)((floorY - ceilY) * kFine)); };
+    auto fineOf = [&](float e) {
+        return floorY * kFine - iround(powf(clampf(e, 0.0f, 1.0f), 0.6f) * (float)((floorY - ceilY) * kFine));
+    };
     auto yOf = [&](float e) { return floorY - art::snap(floorY - px16(fineOf(e))); };
     constexpr int x0 = 24, w = kWidth - 2 * x0;
     auto yAt = [&](int x) { return yOf(at((float)(x / kPx * kPx) * total / (float)w)); };
@@ -687,8 +806,10 @@ void ampFace(Canvas& cv, const PrismFaceIn& in) {
     if (!ring) {
         const int hx = x0 + iround(hold / total * (float)w);
         art::dots(cv, hx, ceilY, hx, floorY, 12, kDim);
-        const bool left = hx + 9 + Canvas::measure(F::kDisplay600_16, "KEY UP") > kWidth - x0;   // clear of the page's name
-        cv.text(F::kDisplay600_16, left ? hx - 4 : hx + 4, hx < 190 ? ceilY + 3 : ceilY - 19, "KEY UP", kInk, left ? Align::Right : Align::Left);
+        // clear of the page's name
+        const bool left = hx + 9 + Canvas::measure(F::kDisplay600_16, "KEY UP") > kWidth - x0;
+        cv.text(F::kDisplay600_16, left ? hx - 4 : hx + 4, hx < 190 ? ceilY + 3 : ceilY - 19, "KEY UP", kInk,
+                left ? Align::Right : Align::Left);
         constexpr int kMost = kWidth - x0 - 39;
         if (in.cast) waits(cv, in, hx + 39 < kMost ? hx + 39 : kMost, Canvas::kMirror);
     }
@@ -715,7 +836,8 @@ void gritFace(Canvas& cv, const PrismFaceIn& in) {
     melt(4);
     Band lights[3];
     nightLightsOf(in.acc, lights);
-    curtain(cv, gWaves.a, lights, 3, 30, 78, scenes::Turn{in.turnMs, in.turnWay}, -1000, 0.0f, kMid, (float)kAmp, swellOf(in));
+    curtain(cv, gWaves.a, lights, 3, 30, 78, scenes::Turn{in.turnMs, in.turnWay}, -1000, 0.0f, kMid, (float)kAmp,
+            swellOf(in));
     trace(cv, gWaves.b, 1.0f, kOne, 3);
     struck(cv, gWaves.a, in);
     int x = 24;
@@ -723,7 +845,7 @@ void gritFace(Canvas& cv, const PrismFaceIn& in) {
     legend(cv, x, "BEFORE", kOne);
 }
 
-}  // namespace
+}   // namespace
 
 void drawPrismFace(Canvas& cv, const engines::PageDef& page, const PrismFaceIn& in) {
     switch (page.knob[0]) {   // a page is known by its first knob
@@ -738,4 +860,4 @@ void drawPrismFace(Canvas& cv, const engines::PageDef& page, const PrismFaceIn& 
     }
 }
 
-}  // namespace gfx
+}   // namespace gfx

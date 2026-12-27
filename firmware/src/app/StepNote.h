@@ -11,7 +11,8 @@
 
 namespace app {
 
-// What a synth step's note means on screen: semitones over ROOT, a scale degree from BASE on a KEY lane, a chord tone on a CHORD lane, which has no fixed pitch. Read through the lane's lens, as Sequencer::play reads it.
+// What a synth step's note means on screen: semitones over ROOT, a scale degree from BASE on a KEY lane, a chord tone
+// on a CHORD lane, which has no fixed pitch. Read through the lane's lens, as Sequencer::play reads it.
 
 inline lens::Lane lensFor(const Project& pj, const Ground& g, int lane, const LaneNote& n) {
     lens::Lane l = laneLens(pj, g.lanes[lane], lane);
@@ -21,7 +22,8 @@ inline lens::Lane lensFor(const Project& pj, const Ground& g, int lane, const La
 // -1: the chord decides it.
 int stepPitch(const Project& pj, const Ground& g, int lane, const LaneNote& n);
 
-// On an IN KEY lane: the next note up or down that sounds different, or `note` at the end of its range. A note outside the scale plays as its neighbour, so that one is skipped.
+// On an IN KEY lane: the next note up or down that sounds different, or `note` at the end of its range. A note outside
+// the scale plays as its neighbour, so that one is skipped.
 inline int nextInScale(const Project& pj, int root, int note, int dir) {
     const int now = scaleNote(root + note, pj.key, pj.scale);
     for (int n = note + dir; n >= lim::kNote.lo && n <= lim::kNote.hi; n += dir)
@@ -29,7 +31,9 @@ inline int nextInScale(const Project& pj, int root, int note, int dir) {
     return note;
 }
 
-// A KEY or CHORD step's degree: "III", "III +1" (an octave up), "DEG 4" in a scale of other than seven steps, "+3" with SCALE OFF, "3RD", "ROOT -1". False on a lane that counts in semitones. The degree it plays now: the scale may have changed size.
+// A KEY or CHORD step's degree: "III", "III +1" (an octave up), "DEG 4" in a scale of other than seven steps, "+3" with
+// SCALE OFF, "3RD", "ROOT -1". False on a lane that counts in semitones. The degree it plays now: the scale may have
+// changed size.
 template <int N>
 inline bool stepDegree(const Project& pj, const Ground& g, int lane, const LaneNote& note, Str<N>& out) {
     static const char* const kNumerals[] = {"I", "II", "III", "IV", "V", "VI", "VII"};
@@ -37,9 +41,14 @@ inline bool stepDegree(const Project& pj, const Ground& g, int lane, const LaneN
     const lens::Lane l = lensFor(pj, g, lane, note);
     const Follow f = gridOf(l.lens);
     if (f == Follow::Free) return false;
-    const int notch = f == Follow::Key ? lens::stackedOn(lens::plays(note.sp.note, note.sp.marks, l, nullptr), pj.scale).degree : l.base + lens::notchOf(note.sp.note, note.sp.marks, f, l.home);
+    const int notch = f == Follow::Key
+        ? lens::stackedOn(lens::plays(note.sp.note, note.sp.marks, l, nullptr), pj.scale).degree
+        : l.base + lens::notchOf(note.sp.note, note.sp.marks, f, l.home);
     const int steps = scaleSteps(pj.scale), n = f == Follow::Key ? steps : kTriad, oct = floorDiv(notch, n);
-    if (f == Follow::Key && steps == 12) { out.sgn(notch); return true; }   // SCALE OFF
+    if (f == Follow::Key && steps == 12) {
+        out.sgn(notch);
+        return true;
+    }   // SCALE OFF
     if (f == Follow::Chord) out.add(kTones[mod(notch, n)]);
     else if (steps == 7) out.add(kNumerals[mod(notch, n)]);
     else out.add("DEG ").num(mod(notch, n) + 1);
@@ -51,8 +60,10 @@ inline bool stepDegree(const Project& pj, const Ground& g, int lane, const LaneN
 void noteWords(const Project& pj, const Ground& g, int lane, const LaneNote& n, int note, Cell& c);
 
 // `chord`: a row of kChords; it plays only while the lane has no key to stay in.
-void stepChordName(const Project& pj, const Ground& g, int lane, const LaneNote& note, int chord, Str<16>& out);   // "MIN7", "m7b5", "5TH", "OFF"; on a CHORD lane "CHORD"
-int nextStepChord(const Project& pj, const Ground& g, int lane, const LaneNote& at, int chord, int dir);   // the next that sounds different, or `chord`
+// "MIN7", "m7b5", "5TH", "OFF"; on a CHORD lane "CHORD"
+void stepChordName(const Project& pj, const Ground& g, int lane, const LaneNote& note, int chord, Str<16>& out);
+// the next that sounds different, or `chord`
+int nextStepChord(const Project& pj, const Ground& g, int lane, const LaneNote& at, int chord, int dir);
 
 // A step's ENERGY levels: "ALL", "PEAK", "LIFT UP", "TO GROUND", "GROUND-LIFT".
 template <int N>
@@ -78,6 +89,6 @@ inline bool ownsSteps(const LaneHead& ln) { return ln.under <= SRC_EUCLID; }
 // The same, and they are heard.
 inline bool playsOwnSteps(const LaneHead& ln) { return ownsSteps(ln) && (!ln.over || ln.combine != COMB_WORLD); }
 
-}  // namespace app
+}   // namespace app
 
 #endif

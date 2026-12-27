@@ -8,13 +8,17 @@
 
 namespace app {
 
-namespace v10 { struct WorldSetup; }   // app/Model.h
+namespace v10 {
+struct WorldSetup;
+}   // app/Model.h
 
-// What a C4 view (views/View.h) may copy in its frame step. A view must never include app/Ui.h; one that needs more adds a narrow read here. Main loop only.
+// What a C4 view (views/View.h) may copy in its frame step. A view must never include app/Ui.h; one that needs more
+// adds a narrow read here. Main loop only.
 class ViewSource {
    public:
     virtual ~ViewSource() {}
-    // The world slot on show, copied whole under an AudioHold. `channel`: the selected lane's on it, or worlds::kNoChannel. False: this build has no world view.
+    // The world slot on show, copied whole under an AudioHold. `channel`: the selected lane's on it, or
+    // worlds::kNoChannel. False: this build has no world view.
     virtual bool worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const = 0;
     // In the Ground on show: what PLAY starts there.
     virtual const v10::WorldSetup& worldSetup(int slot) const = 0;
@@ -37,6 +41,6 @@ class ViewSource {
     virtual gfx::Moves moves() const = 0;
 };
 
-}  // namespace app
+}   // namespace app
 
 #endif

@@ -1,6 +1,7 @@
-// How loud a song plays, to match the next one to (app/SongSwap.h matches()) and to save with it (Project::loud). The mix's power over 60 Hz in windows of
-// 0.4 s, averaged over 30 s; a window 8 dB under the average (a break, a stop) is left out. While part of the song is held back (muted lanes, ENERGY at BREAK)
-// it counts only until the whole song has been heard. Within 1 dB of LUFS on ten songs.
+// How loud a song plays, to match the next one to (app/SongSwap.h matches()) and to save with it (Project::loud). The
+// mix's power over 60 Hz in windows of 0.4 s, averaged over 30 s; a window 8 dB under the average (a break, a stop) is
+// left out. While part of the song is held back (muted lanes, ENERGY at BREAK) it counts only until the whole song has
+// been heard. Within 1 dB of LUFS on ten songs.
 #pragma once
 #include <math.h>
 #include <stdint.h>
@@ -14,8 +15,13 @@ class Loudness {
         windowN_ = (int)(sr * kWindowS / kStride);
         forget();
     }
-    void forget() { sum_ = avg_ = 0.0f; n_ = windows_ = 0; thin_ = false; }
-    // `l`, `r`: the outgoing mix; `gain`: the match's, taken off again; `thin()`: is part of the song held back (asked once a window). True: value() is new
+    void forget() {
+        sum_ = avg_ = 0.0f;
+        n_ = windows_ = 0;
+        thin_ = false;
+    }
+    // `l`, `r`: the outgoing mix; `gain`: the match's, taken off again; `thin()`: is part of the song held back (asked
+    // once a window). True: value() is new
     template <typename Thin>
     bool take(const float* l, const float* r, int frames, float gain, const Thin& thin) {
         float a = low_[0], b = low_[1], sum = sum_;
@@ -31,7 +37,9 @@ class Loudness {
         n_ += (frames + kStride - 1) / kStride;
         return n_ >= windowN_ && window(gain, thin());
     }
-    bool take(const float* l, const float* r, int frames, float gain) { return take(l, r, frames, gain, [] { return false; }); }
+    bool take(const float* l, const float* r, int frames, float gain) {
+        return take(l, r, frames, gain, [] { return false; });
+    }
     bool thin() const { return thin_; }   // value() is of part of the song only
     uint8_t value() const {   // quarter dB below full scale; 0: not enough heard yet
         if (windows_ < kEnough) return 0;
@@ -48,7 +56,11 @@ class Loudness {
         n_ = 0;
         if (p < kLeast) return false;
         if (thin && !thin_ && windows_) return false;
-        if (thin != thin_) { thin_ = thin; avg_ = 0.0f; windows_ = 0; }
+        if (thin != thin_) {
+            thin_ = thin;
+            avg_ = 0.0f;
+            windows_ = 0;
+        }
         if (p < avg_ * kUnder) return false;
         if (windows_ < kMost) ++windows_;
         avg_ += (p - avg_) / (float)windows_;
@@ -59,4 +71,4 @@ class Loudness {
     bool thin_ = false;
 };
 
-}  // namespace audio
+}   // namespace audio

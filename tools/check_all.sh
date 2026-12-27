@@ -146,6 +146,9 @@ runf "step_doors:|FAIL" python3 tools/step_doors_lint.py
 step "lines that step (tools/stepped_lines_lint.py: a sound is drawn with Canvas::line; the files that call curve or columns say what for)"
 runf "stepped_lines:|FAIL" python3 tools/stepped_lines_lint.py
 
+step "layout (tools/format.py)"
+runf "format:" python3 tools/format.py --check
+
 step "memset over a class (the cast hides the compiler's class-memaccess warning, and the members' defaults are lost: write x = T())"
 if grep -rnE 'memset *\( *(\( *void *\*|static_cast *< *void)' firmware/src web/src --include=*.h --include=*.cpp; then echo "FAILED: memset through a void* cast"; fail=1; fi
 

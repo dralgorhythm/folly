@@ -1,4 +1,5 @@
-// The credits page. The whole list, with every licence, is web/manual/credits.md and THIRD_PARTY_NOTICES.md: what is said here has to be true there too.
+// The credits page. The whole list, with every licence, is web/manual/credits.md and THIRD_PARTY_NOTICES.md: what is
+// said here has to be true there too.
 #pragma once
 
 namespace app {
@@ -19,6 +20,7 @@ inline constexpr Thank kThanks[] = {
     {"YOU", "AND YOU", "for playing"},
 };
 constexpr int kThankCount = (int)(sizeof(kThanks) / sizeof(kThanks[0]));
-inline constexpr Thank kThanksTitle = {"FOLLY", nullptr, "free software, GPL 3 or later, no warranty"};   // before the first boat
+// before the first boat
+inline constexpr Thank kThanksTitle = {"FOLLY", nullptr, "free software, GPL 3 or later, no warranty"};
 
-}  // namespace app
+}   // namespace app

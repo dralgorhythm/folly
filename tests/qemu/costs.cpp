@@ -1,5 +1,5 @@
-// EngineDesc::cost beside the M7's instructions under QEMU. The governor, the voice stealer and MIX's meter read cost(). tools/qemu_kernels.py runs it
-// and reads:
+// EngineDesc::cost beside the M7's instructions under QEMU. The governor, the voice stealer and MIX's meter read
+// cost(). tools/qemu_kernels.py runs it and reads:
 //   cost <engine>|<preset>|<case>|<said, thousandths of a unit>|<counted, instructions a block>
 //   uncosted <engine>: registered, but no row here
 #include <stdint.h>
@@ -29,19 +29,26 @@ volatile uint32_t& kSystRvr = *(volatile uint32_t*)0xE000E014;
 volatile uint32_t& kSystCvr = *(volatile uint32_t*)0xE000E018;
 
 float outL[kBlock], outR[kBlock], in[kBlock];
-alignas(16) unsigned char patch[cap::kPatchBytes], voice[cap::kVoiceBytes], arena[engines::string::kArenaBytes];   // the most an engine asks for
+// the most an engine asks for
+alignas(16) unsigned char patch[cap::kPatchBytes], voice[cap::kVoiceBytes], arena[engines::string::kArenaBytes];
 int16_t cloud[1 << 16] __attribute__((section(".sdram")));
 app::SampleLib* lib;
 uint32_t noise = 22222;
-float next() { noise = noise * 1664525u + 1013904223u; return (float)(int32_t)noise * (0.25f / 2147483648.0f); }
+float next() {
+    noise = noise * 1664525u + 1013904223u;
+    return (float)(int32_t)noise * (0.25f / 2147483648.0f);
+}
 
 struct Counter {
     uint64_t ticks = 0;
     int blocks = 0;
-    unsigned perBlock() const { return blocks ? (unsigned)(ticks * kNsPerTick / kNsPerInstruction / (uint64_t)blocks) : 0; }
+    unsigned perBlock() const {
+        return blocks ? (unsigned)(ticks * kNsPerTick / kNsPerInstruction / (uint64_t)blocks) : 0;
+    }
 };
 
-// The strike's own block left out, and `skip` more. MODAL's modes die away one by one and it is costed fresh; GRAIN's cloud takes a while to fill.
+// The strike's own block left out, and `skip` more. MODAL's modes die away one by one and it is costed fresh; GRAIN's
+// cloud takes a while to fill.
 struct Engine {
     const engines::EngineDesc& d;
     int every, strikes, skip;
@@ -56,7 +63,10 @@ unsigned count(const Engine& e) {
         const int at = b % e.every;
         if (at == 0) {
             core::NoteEvent ev{};
-            ev.note = 60; ev.vel = 127; ev.step = core::kNoStep; ev.ratchet = 1;
+            ev.note = 60;
+            ev.vel = 127;
+            ev.step = core::kNoStep;
+            ev.ratchet = 1;
             e.d.start(voice, patch, ev, ctx);
             alive = true;
         }
@@ -69,7 +79,10 @@ unsigned count(const Engine& e) {
             mod.t += (uint32_t)kSeg;
         }
         const uint32_t t1 = kSystCvr;
-        if (at > e.skip && alive) { c.ticks += (t0 - t1) & 0xFFFFFF; ++c.blocks; }
+        if (at > e.skip && alive) {
+            c.ticks += (t0 - t1) & 0xFFFFFF;
+            ++c.blocks;
+        }
     }
     return c.perBlock();
 }
@@ -85,7 +98,8 @@ void row(const Engine& e, const char* preset, const int16_t* v, const char* what
 uint32_t swept = 0;   // engines, by registry index
 void sweep(const Engine& e, bool knobs) {
     const engines::PresetRows& p = e.d.presets;
-    for (int i = 0; i < engines::count(); ++i) if (engines::at(i)->id == e.d.id) swept |= 1u << i;
+    for (int i = 0; i < engines::count(); ++i)
+        if (engines::at(i)->id == e.d.id) swept |= 1u << i;
     constexpr int kRungs = 4;
     static int16_t v[128];
     for (int k = 0; k < p.count; ++k) {
@@ -93,9 +107,14 @@ void sweep(const Engine& e, bool knobs) {
         if (e.d.id == core::unit::Grain) v[engines::grain::SAMPLE] = 0;
         for (int r = 0; r <= (e.d.shed ? kRungs : 0); ++r) row(e, p.name(k), v, "rung ", r, r);
         for (int i = 0; knobs && i < e.d.nParams; ++i) {
-            if (e.d.id == core::unit::Prism && i == engines::prism::ENV_TIMB) continue;   // it moves the count over the note: cost() is the note at rest
+            // it moves the count over the note: cost() is the note at rest
+            if (e.d.id == core::unit::Prism && i == engines::prism::ENV_TIMB) continue;
             const int16_t was = v[i];
-            for (int16_t x : {e.d.params[i].lo, e.d.params[i].hi}) if (x != was) { v[i] = x; row(e, p.name(k), v, e.d.params[i].name, x, 0); }
+            for (int16_t x : {e.d.params[i].lo, e.d.params[i].hi})
+                if (x != was) {
+                    v[i] = x;
+                    row(e, p.name(k), v, e.d.params[i].name, x, 0);
+                }
             v[i] = was;
         }
     }
@@ -105,15 +124,22 @@ void colourStages() {
     namespace col = engines::colour;
     static col::Patch p;
     static col::State s;
-    struct { const char* name; int filter, env, drive, bits, rate; } const rows[] = {
-        {"none", 0, 0, 0, 0, 0}, {"filter", -300, 0, 0, 0, 0}, {"filter+env", -300, 600, 0, 0, 0}, {"drive", 0, 0, 400, 0, 0},
-        {"bits", 0, 0, 0, 600, 0}, {"rate", 0, 0, 0, 0, 600}, {"bits+rate", 0, 0, 0, 600, 600}, {"all", -300, 600, 400, 600, 600}};
+    struct {
+        const char* name;
+        int filter, env, drive, bits, rate;
+    } const rows[] = {
+        {"none", 0, 0, 0, 0, 0},          {"filter", -300, 0, 0, 0, 0},     {"filter+env", -300, 600, 0, 0, 0},
+        {"drive", 0, 0, 400, 0, 0},       {"bits", 0, 0, 0, 600, 0},        {"rate", 0, 0, 0, 0, 600},
+        {"bits+rate", 0, 0, 0, 600, 600}, {"all", -300, 600, 400, 600, 600}};
     unsigned none = 0;
     for (const auto& row : rows) {
         int16_t v[col::kParams];
         for (int i = 0; i < col::kParams; ++i) v[i] = col::kParamDefs[i].def;
-        v[col::FILTER] = (int16_t)row.filter; v[col::ENV] = (int16_t)row.env; v[col::DRIVE] = (int16_t)row.drive;
-        v[col::BITS] = (int16_t)row.bits; v[col::RATE] = (int16_t)row.rate;
+        v[col::FILTER] = (int16_t)row.filter;
+        v[col::ENV] = (int16_t)row.env;
+        v[col::DRIVE] = (int16_t)row.drive;
+        v[col::BITS] = (int16_t)row.bits;
+        v[col::RATE] = (int16_t)row.rate;
         col::compile(v, kRate, p);
         col::reset(s);
         Counter c;
@@ -130,7 +156,7 @@ void colourStages() {
         printf("cost COLOUR|%s|stage 0|%d|%u\n", row.name, (int)(col::cost(p) * 1000.0f + 0.5f), c.perBlock() - none);
     }
 }
-}  // namespace
+}   // namespace
 
 int main() {
     kSystRvr = 0xFFFFFF;
@@ -152,7 +178,8 @@ int main() {
     sweep({drum::kDesc, 64, 3, 0}, false);
     sweep({grain::kDesc, 384, 1, 128}, false);
     sweep({bow::kDesc, 64, 3, 0}, true);
-    for (int i = 0; i < engines::count(); ++i) if (!(swept >> i & 1)) printf("uncosted %s\n", engines::at(i)->name);
+    for (int i = 0; i < engines::count(); ++i)
+        if (!(swept >> i & 1)) printf("uncosted %s\n", engines::at(i)->name);
     colourStages();
     return 0;
 }

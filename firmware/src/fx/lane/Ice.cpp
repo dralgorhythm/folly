@@ -2,11 +2,12 @@
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
-// ICE: a crack crossing a frozen lake. A long row of all-passes lets the highs arrive first and the lows last. DISTANCE is how many, BEND the
-// pitch the fall lands on. ECHO sends what arrives back from the far SHORE, so each time round it has fallen further.
+// ICE: a crack crossing a frozen lake. A long row of all-passes lets the highs arrive first and the lows last. DISTANCE
+// is how many, BEND the pitch the fall lands on. ECHO sends what arrives back from the far SHORE, so each time round it
+// has fallen further.
 //
-// What lies under KEEP LOW steps round the row, or a kick would come 50 ms late. The row runs at a quarter of the rate; the upper parts, which it
-// would hardly hold back, go straight across.
+// What lies under KEEP LOW steps round the row, or a kick would come 50 ms late. The row runs at a quarter of the rate;
+// the upper parts, which it would hardly hold back, go straight across.
 namespace fx {
 namespace lane {
 namespace {
@@ -29,19 +30,24 @@ const ParamDef kDefs[kParams] = {
 };
 const uint8_t kPages[1][cap::kPageKnobs] = {{DISTANCE, BEND, ECHO, SHORE, WIDTH, TONE, KEEP_LOW, WET}};
 
-constexpr int kGroup = 8, kGroups = 11, kNear = 2;   // the row: all-passes in a group, groups, and the fewest that sound
-constexpr int kRate = 4, kMost = 64 / kRate;         // samples of the row in the longest process()
-constexpr uint32_t kRing = 16384, kMask = kRing - 1; // samples at the row's rate
+// the row: all-passes in a group, groups, and the fewest that sound
+constexpr int kGroup = 8, kGroups = 11, kNear = 2;
+constexpr int kRate = 4, kMost = 64 / kRate;   // samples of the row in the longest process()
+constexpr uint32_t kRing = 16384, kMask = kRing - 1;   // samples at the row's rate
 constexpr float kMostBack = 0.85f;
 constexpr float kCross = 1.0f / 512.0f;
-constexpr float kSoft = 0.6f;                        // the ears' difference loses its top, or its coarse samples would be heard
-constexpr float kLetGo = 1.0f / 256.0f;              // the echo down and up again round a change of SHORE
+// the ears' difference loses its top, or its coarse samples would be heard
+constexpr float kSoft = 0.6f;
+constexpr float kLetGo = 1.0f / 256.0f;   // the echo down and up again round a change of SHORE
 
-struct Split { float a0, a1, b0, b1; };              // two all-passes in each of two rows: a half-band split
+struct Split {
+    float a0, a1, b0, b1;
+};   // two all-passes in each of two rows: a half-band split
 struct State {
     float row[kGroups][kGroup];
-    Split in[2], out[2];                 // two halvings, there and back, the lane's rate first
-    float sr, a, aTo, low1, low2, cut, cutTo, echo, echoTo, gate, width, widthTo, cross, aside, soft, even, apart, tone, toneTo, dull[2];
+    Split in[2], out[2];   // two halvings, there and back, the lane's rate first
+    float sr, a, aTo, low1, low2, cut, cutTo, echo, echoTo, gate, width, widthTo, cross, aside, soft, even, apart, tone,
+        toneTo, dull[2];
     int16_t w, back, backTo;
     uint8_t groups, next, groupsTo, set;
 };
@@ -70,10 +76,18 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     float d = kShoreBeats[v[SHORE]] * 60.0f / fmaxf(song.bpm, 20.0f) * rate;
     while (d > (float)(kRing - 2 * kMost)) d *= 0.5f;
     s.backTo = (int16_t)d;
-    s.toneTo = v[TONE] >= kDefs[TONE].hi ? 1.0f : corner(real(v, TONE).x, s.sr);   // all the way up it takes nothing, and no time
+    // all the way up it takes nothing, and no time
+    s.toneTo = v[TONE] >= kDefs[TONE].hi ? 1.0f : corner(real(v, TONE).x, s.sr);
     if (s.set) return;
     s.set = 1;
-    s.a = s.aTo; s.cut = s.cutTo; s.echo = s.echoTo; s.width = s.widthTo; s.groups = s.next = s.groupsTo; s.back = s.backTo; s.gate = 1.0f; s.tone = s.toneTo;
+    s.a = s.aTo;
+    s.cut = s.cutTo;
+    s.echo = s.echoTo;
+    s.width = s.widthTo;
+    s.groups = s.next = s.groupsTo;
+    s.back = s.backTo;
+    s.gate = 1.0f;
+    s.tone = s.toneTo;
 }
 
 inline float pass(float a, float v, float& z) {
@@ -82,14 +96,21 @@ inline float pass(float a, float v, float& z) {
     return o;
 }
 
-// Eight samples through an all-pass together: its state is read and written once, and an all-pass needn't wait for the one before it
+// Eight samples through an all-pass together: its state is read and written once, and an all-pass needn't wait for the
+// one before it
 constexpr int kAbreast = 8;
 struct Eight {
     float v0, v1, v2, v3, v4, v5, v6, v7;   // not an array, which the compiler would keep in memory
     inline void pass(float a, float& kept) {
         float z = kept;
-        v0 = lane::pass(a, v0, z); v1 = lane::pass(a, v1, z); v2 = lane::pass(a, v2, z); v3 = lane::pass(a, v3, z);
-        v4 = lane::pass(a, v4, z); v5 = lane::pass(a, v5, z); v6 = lane::pass(a, v6, z); v7 = lane::pass(a, v7, z);
+        v0 = lane::pass(a, v0, z);
+        v1 = lane::pass(a, v1, z);
+        v2 = lane::pass(a, v2, z);
+        v3 = lane::pass(a, v3, z);
+        v4 = lane::pass(a, v4, z);
+        v5 = lane::pass(a, v5, z);
+        v6 = lane::pass(a, v6, z);
+        v7 = lane::pass(a, v7, z);
         kept = z;
     }
 };
@@ -97,16 +118,33 @@ struct Four {   // where eight would be more code than they save
     float v0, v1, v2, v3;
     inline void pass(float a, float& kept) {
         float z = kept;
-        v0 = lane::pass(a, v0, z); v1 = lane::pass(a, v1, z); v2 = lane::pass(a, v2, z); v3 = lane::pass(a, v3, z);
+        v0 = lane::pass(a, v0, z);
+        v1 = lane::pass(a, v1, z);
+        v2 = lane::pass(a, v2, z);
+        v3 = lane::pass(a, v3, z);
         kept = z;
     }
 };
-void cross(float* row, int all, float a, float da, const float* x, float* y, int n) {   // da: what `a` moves in a sample
+// da: what `a` moves in a sample
+void cross(float* row, int all, float a, float da, const float* x, float* y, int n) {
     for (; n >= kAbreast; n -= kAbreast, x += kAbreast, y += kAbreast) {
         a += (float)kAbreast * da;
         Eight e = {x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]};
-        for (float* z = row; z != row + all; z += 4) { e.pass(a, z[0]); e.pass(a, z[1]); e.pass(a, z[2]); e.pass(a, z[3]); }   // by fours, or half the work is moving registers about
-        y[0] = e.v0; y[1] = e.v1; y[2] = e.v2; y[3] = e.v3; y[4] = e.v4; y[5] = e.v5; y[6] = e.v6; y[7] = e.v7;
+        // by fours, or half the work is moving registers about
+        for (float* z = row; z != row + all; z += 4) {
+            e.pass(a, z[0]);
+            e.pass(a, z[1]);
+            e.pass(a, z[2]);
+            e.pass(a, z[3]);
+        }
+        y[0] = e.v0;
+        y[1] = e.v1;
+        y[2] = e.v2;
+        y[3] = e.v3;
+        y[4] = e.v4;
+        y[5] = e.v5;
+        y[6] = e.v6;
+        y[7] = e.v7;
     }
 }
 
@@ -121,8 +159,14 @@ void part(Split& s, const float* l, const float* r, float* under, float* over, i
         Four a = {in(1), in(3), in(5), in(7)};
         a.pass(kSplit[0], s.a0);
         a.pass(kSplit[1], s.a1);
-        const auto out = [&](int i, float x, float y) { under[i] = x + y; over[i] = x - y; };
-        out(0, a.v0, b.v0); out(1, a.v1, b.v1); out(2, a.v2, b.v2); out(3, a.v3, b.v3);
+        const auto out = [&](int i, float x, float y) {
+            under[i] = x + y;
+            over[i] = x - y;
+        };
+        out(0, a.v0, b.v0);
+        out(1, a.v1, b.v1);
+        out(2, a.v2, b.v2);
+        out(3, a.v3, b.v3);
     }
 }
 // part() undone, but for its phase
@@ -133,11 +177,17 @@ void join(Split& s, const float* under, const float* over, float* x, int m) {
         Four a = {less(0), less(1), less(2), less(3)};
         a.pass(kSplit[0], s.a0);
         a.pass(kSplit[1], s.a1);
-        x[0] = a.v0; x[2] = a.v1; x[4] = a.v2; x[6] = a.v3;
+        x[0] = a.v0;
+        x[2] = a.v1;
+        x[4] = a.v2;
+        x[6] = a.v3;
         Four b = {sum(0), sum(1), sum(2), sum(3)};
         b.pass(kSplit[2], s.b0);
         b.pass(kSplit[3], s.b1);
-        x[1] = b.v0; x[3] = b.v1; x[5] = b.v2; x[7] = b.v3;
+        x[1] = b.v0;
+        x[3] = b.v1;
+        x[5] = b.v2;
+        x[7] = b.v3;
     }
 }
 
@@ -150,14 +200,18 @@ DBOY_COLD float darken(State& s, float* l, float* r, int n, float to) {
         r[i] = b += s.tone * (r[i] - b);
         pk = fmaxf(pk, fmaxf(fabsf(a), fabsf(b)));
     }
-    s.dull[0] = a; s.dull[1] = b;
+    s.dull[0] = a;
+    s.dull[1] = b;
     s.tone = to;
     return pk;
 }
 
 // The row grows or shrinks: from what the shorter one gives (x0) to what the longer one does, or back
 DBOY_COLD void fade(float* x, const float* x0, float c, float dc, int m) {
-    for (int i = 0; i < m; ++i) { c += dc; x[i] = x0[i] + c * (x[i] - x0[i]); }
+    for (int i = 0; i < m; ++i) {
+        c += dc;
+        x[i] = x0[i] + c * (x[i] - x0[i]);
+    }
 }
 
 float process(void* p, void* line, const float* l, const float* r, float* ol, float* or_, int n) {
@@ -178,7 +232,8 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     s.echo += ease * (s.echoTo - s.echo);
     if (s.echo < 1e-4f && s.echoTo == 0.0f) s.echo = 0.0f;
     {
-        const float g = s.cut, a1 = 1.0f / (1.0f + g * (g + 1.41421356f)), a2 = g * a1, by = (s.echo * s.gate - was) * inv;
+        const float g = s.cut, a1 = 1.0f / (1.0f + g * (g + 1.41421356f)), a2 = g * a1,
+                    by = (s.echo * s.gate - was) * inv;
         float z1 = s.low1, z2 = s.low2, back = was;
         for (int i = 0; i < m; ++i) {
             const float v3 = x[i] - z2, v1 = a1 * z1 + a2 * v3, v2 = z2 + g * v1;
@@ -186,7 +241,8 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
             z2 = 2.0f * v2 - z2;
             low[i] = v2;
             back += by;
-            x[i] += back * ring[(uint32_t)(s.w + i - s.back) & kMask] - 1.41421356f * v1 - v2;   // a high pass at the same corner: the two are as strong as what came in
+            // a high pass at the same corner: the two are as strong as what came in
+            x[i] += back * ring[(uint32_t)(s.w + i - s.back) & kMask] - 1.41421356f * v1 - v2;
         }
         s.low1 = z1;
         s.low2 = z2;
@@ -203,7 +259,8 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     }
     const bool moving = s.next != s.groups, more = s.next > s.groups;
     const int last = more ? s.next : s.groups, first = more ? s.groups : s.next;
-    float mid[kMost], mid0[kMost], side0[kMost];   // mid0, side0: of the shorter of two rows, while one fades into the other
+    // mid0, side0: of the shorter of two rows, while one fades into the other
+    float mid[kMost], mid0[kMost], side0[kMost];
     float* const side = x;
     for (int k = 0; k < last;) {
         int to = k < last - 1 ? last - 1 : last;
@@ -226,7 +283,8 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     // together the ears hear exactly what arrived
     const float even0 = s.even, apart0 = s.apart;
     s.width += ease * (s.widthTo - s.width);
-    s.even = 1.03f * (1.0f - 0.29f * s.width * s.width) * (1.0f - 0.5f * s.echo * s.echo);   // near enough 1 / sqrt(1 + width^2), and what the echoes add
+    // near enough 1 / sqrt(1 + width^2), and what the echoes add
+    s.even = 1.03f * (1.0f - 0.29f * s.width * s.width) * (1.0f - 0.5f * s.echo * s.echo);
     s.apart = s.width * s.even;
     const float de = (s.even - even0) * inv, dw = (s.apart - apart0) * inv;
     float even = even0, apart = apart0;
@@ -255,12 +313,17 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     }
     s.aside = d;
     s.soft = soft;
-    if (s.tone < 1.0f || s.toneTo < 1.0f) return darken(s, ol - n, or_ - n, n, fabsf(s.toneTo - s.tone) < 1e-3f ? s.toneTo : s.tone + ease * (s.toneTo - s.tone)) + 0.0f * (x[0] + s.low2);
-    s.dull[0] = ol[-1]; s.dull[1] = or_[-1];
+    if (s.tone < 1.0f || s.toneTo < 1.0f)
+        return darken(s, ol - n, or_ - n, n,
+                      fabsf(s.toneTo - s.tone) < 1e-3f ? s.toneTo : s.tone + ease * (s.toneTo - s.tone)) +
+            0.0f * (x[0] + s.low2);
+    s.dull[0] = ol[-1];
+    s.dull[1] = or_[-1];
     return pk + fabsf(d) + 0.0f * (x[0] + s.low2);   // lets NaN through
 }
 
-float cost(const int16_t* v) { return 0.6f + 0.00038f * (float)v[DISTANCE] + (v[TONE] < kDefs[TONE].hi ? 0.1f : 0.0f); }   // counted
+// counted
+float cost(const int16_t* v) { return 0.6f + 0.00038f * (float)v[DISTANCE] + (v[TONE] < kDefs[TONE].hi ? 0.1f : 0.0f); }
 
 const Preset kPresets[] = {
     // WET, MODEL, DISTANCE, BEND, ECHO, SHORE, WIDTH, KEEP LOW, TONE
@@ -271,15 +334,33 @@ const Preset kPresets[] = {
     {"BLUE DEPTHS", {1000, 0, 800, 250, 450, 4, 800, 350, 450}},
 };
 
-}  // namespace
+}   // namespace
 
 extern const EffectDesc kIce;
-constexpr EffectDesc kIce = {
-    core::unit::LaneIce, "ICE", kDefs, kParams, kPages, 1, Mix::Power, sizeof(State), kRing * sizeof(float), 1.6f,
-    {{DISTANCE, 1000}, {BEND, 1000}, {ECHO, 1000}, {SHORE, kLastShore}, {TONE, 1000}},
-    start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
-    false, nullptr, nullptr, nullptr, nullptr, real};
+constexpr EffectDesc kIce = {core::unit::LaneIce,
+                             "ICE",
+                             kDefs,
+                             kParams,
+                             kPages,
+                             1,
+                             Mix::Power,
+                             sizeof(State),
+                             kRing * sizeof(float),
+                             1.6f,
+                             {{DISTANCE, 1000}, {BEND, 1000}, {ECHO, 1000}, {SHORE, kLastShore}, {TONE, 1000}},
+                             start,
+                             set,
+                             process,
+                             cost,
+                             kPresets,
+                             sizeof(kPresets) / sizeof(kPresets[0]),
+                             false,
+                             nullptr,
+                             nullptr,
+                             nullptr,
+                             nullptr,
+                             real};
 static_assert(fitsCaps(kIce), "ICE fits its unit");
 
-}  // namespace lane
-}  // namespace fx
+}   // namespace lane
+}   // namespace fx

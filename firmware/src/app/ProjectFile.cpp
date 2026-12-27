@@ -53,9 +53,15 @@ bool readProject(ByteSource& in, Project& scratch, Project& out, const SampleLib
     if (ok) sanitizeTodaysPages(out);
     return ok;
 }
-uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, const SampleLib* lib) { return v10::encodeProject(pj, out, room, engines::paramsOf, lib); }
-bool packMore(v10::ProjectPack& pack, const Project& pj, const SampleLib* lib) { return pack.more(pj, engines::paramsOf, lib); }
-uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, const SampleLib* lib) { return v10::encodeKit(k, out, room, engines::paramsOf, lib); }
+uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, const SampleLib* lib) {
+    return v10::encodeProject(pj, out, room, engines::paramsOf, lib);
+}
+bool packMore(v10::ProjectPack& pack, const Project& pj, const SampleLib* lib) {
+    return pack.more(pj, engines::paramsOf, lib);
+}
+uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, const SampleLib* lib) {
+    return v10::encodeKit(k, out, room, engines::paramsOf, lib);
+}
 bool readKit(ByteSource& in, Project& scratch, Kit& out, const SampleLib* lib, int* missing) {
     if (!v10::readKit(in, scratch, out, engines::paramsOf, lib, missing)) return false;
     const uint8_t group = out.group;
@@ -72,16 +78,22 @@ void sanitize(Project& pj) {
 namespace v10 {
 namespace {
 
-static_assert(cap::kLanes <= 255 && cap::kMaxSteps <= 256 && cap::kWorldSlots <= 255 && cap::kGrounds <= 255, "a lane, a step, a slot and a Ground are a byte each");
-static_assert(cap::kSoundParams <= 255 && cap::kColourParams <= 255 && cap::kListenPoints <= 255 && cap::kWorldKnobs <= 255 && cap::kChordSlots <= 255, "counts stored as bytes");
+static_assert(cap::kLanes <= 255 && cap::kMaxSteps <= 256 && cap::kWorldSlots <= 255 && cap::kGrounds <= 255,
+              "a lane, a step, a slot and a Ground are a byte each");
+static_assert(cap::kSoundParams <= 255 && cap::kColourParams <= 255 && cap::kListenPoints <= 255 &&
+                  cap::kWorldKnobs <= 255 && cap::kChordSlots <= 255,
+              "counts stored as bytes");
 static_assert(cap::kGroundSteps <= 65535 && cap::kGroundLocks <= 65535, "a Ground's step and lock counts are 16 bits");
 static_assert(kSliceMaps <= 255 && kLoopFits <= 255 && kSlices <= 255, "slice and loop tables are counted in bytes");
 
-// Move a section's version when its payload changes meaning: an older reader then skips it. Appending a field needs none.
+// Move a section's version when its payload changes meaning: an older reader then skips it. Appending a field needs
+// none.
 constexpr uint16_t kSectionVersion = 1;
 // A reader takes what it knows of a longer record and defaults what a shorter one lacks.
-constexpr int kStepBytes = 10, kLockBytes = 8, kMoverBytes = 14, kSlotBytes = 2 + 2 * cap::kFxValues, kSliceBytes = 7, kChordSlotBytes = 2, kChordOwnBytes = 5;
-enum LockKind : uint8_t { LK_PARAM, LK_STEP, LK_SLOT };   // append-only. SLOT: a value of the lane's own effect (index: record * kSlotStride + value; the unit is the effect)
+constexpr int kStepBytes = 10, kLockBytes = 8, kMoverBytes = 14, kSlotBytes = 2 + 2 * cap::kFxValues, kSliceBytes = 7,
+              kChordSlotBytes = 2, kChordOwnBytes = 5;
+// append-only. SLOT: a value of the lane's own effect (index: record * kSlotStride + value; the unit is the effect)
+enum LockKind : uint8_t { LK_PARAM, LK_STEP, LK_SLOT };
 constexpr int kSkipChunk = 64;
 
 // Lengths, the header's size and CRC are filled in after.
@@ -100,17 +112,28 @@ struct Out {
         ok = ok && n < room;
         if (ok) mem[n++] = (uint8_t)v;
     }
-    void u16(int v) { u8(v & 0xFF); u8((v >> 8) & 0xFF); }
-    void u32(uint32_t v) { u16((int)(v & 0xFFFF)); u16((int)(v >> 16)); }
-    void fill(uint32_t at, uint32_t v, int bytes) { if (ok) for (int i = 0; i < bytes; ++i) mem[at + (uint32_t)i] = (uint8_t)(v >> (8 * i)); }
+    void u16(int v) {
+        u8(v & 0xFF);
+        u8((v >> 8) & 0xFF);
+    }
+    void u32(uint32_t v) {
+        u16((int)(v & 0xFFFF));
+        u16((int)(v >> 16));
+    }
+    void fill(uint32_t at, uint32_t v, int bytes) {
+        if (ok)
+            for (int i = 0; i < bytes; ++i) mem[at + (uint32_t)i] = (uint8_t)(v >> (8 * i));
+    }
 };
-template <class F> void record(Out& o, F&& f) {   // u16 length, then the payload
+template <class F>
+void record(Out& o, F&& f) {   // u16 length, then the payload
     o.u16(0);
     const uint32_t from = o.n;
     f(o);
     o.fill(from - (uint32_t)sizeof(uint16_t), o.n - from, sizeof(uint16_t));
 }
-template <class F> void section(Out& o, uint32_t t, int* count, F&& f) {
+template <class F>
+void section(Out& o, uint32_t t, int* count, F&& f) {
     o.u32(t);
     o.u16(kSectionVersion);
     o.u16(0);   // flags
@@ -121,8 +144,8 @@ template <class F> void section(Out& o, uint32_t t, int* count, F&& f) {
     ++*count;
 }
 
-// A cursor over a bounded span. A read past its end gives the caller's default (an older record); a span that claims more than its parent holds is damage and
-// fails the file. Bytes left over are skipped (a newer writer's).
+// A cursor over a bounded span. A read past its end gives the caller's default (an older record); a span that claims
+// more than its parent holds is damage and fails the file. Bytes left over are skipped (a newer writer's).
 struct In {
     ByteSource* src;
     bool ok;
@@ -142,12 +165,24 @@ struct Cur {
         left -= (uint32_t)n;
         return in->raw(p, n);
     }
-    int u8(int def) { uint8_t b; return take(&b, 1) ? b : def; }
-    int u16(int def) { uint16_t v; return take(&v, 2) ? v : def; }   // the host is little-endian: checked above
-    uint32_t u32(uint32_t def) { uint32_t v; return take(&v, 4) ? v : def; }
+    int u8(int def) {
+        uint8_t b;
+        return take(&b, 1) ? b : def;
+    }
+    int u16(int def) {
+        uint16_t v;
+        return take(&v, 2) ? v : def;
+    }   // the host is little-endian: checked above
+    uint32_t u32(uint32_t def) {
+        uint32_t v;
+        return take(&v, 4) ? v : def;
+    }
     int16_t i16(int def) { return (int16_t)u16((uint16_t)def); }
     Cur sub(uint32_t len) {
-        if (len > left) { in->ok = false; return {in, 0}; }
+        if (len > left) {
+            in->ok = false;
+            return {in, 0};
+        }
         left -= len;
         return {in, len};
     }
@@ -161,7 +196,8 @@ struct Cur {
     }
 };
 
-// A fresh Ground, to tell what is worth writing. It must be exactly makeGround's bytes, as the reader starts every Ground from that. Made by projectFileInit.
+// A fresh Ground, to tell what is worth writing. It must be exactly makeGround's bytes, as the reader starts every
+// Ground from that. Made by projectFileInit.
 Ground* gBlank = nullptr;
 const Ground& blank() {
     if (!gBlank) {
@@ -171,7 +207,10 @@ const Ground& blank() {
     return *gBlank;
 }
 // Which samples a save names, and where a load's are on this card. 8.5 KB, made by projectFileInit.
-struct SampleTable { SampleSet used; int16_t map[kMaxSamples]; };
+struct SampleTable {
+    SampleSet used;
+    int16_t map[kMaxSamples];
+};
 SampleTable& sampleTable() {
     static SampleTable* t = nullptr;
     if (!t) t = new SampleTable();
@@ -180,7 +219,9 @@ SampleTable& sampleTable() {
 // What a sound's values mean, written after each. Under kSoundsOldest the file is refused, not misread.
 constexpr int kSoundsNow = 5, kSoundsOldest = 4;   // 5: a mover's FADE is a reading's GLIDE too
 // Marks a song that was to sound as an older one: nothing plays that way now, so the file is refused.
-void noOldMark(Cur& c) { if (c.u8(0)) c.in->ok = false; }
+void noOldMark(Cur& c) {
+    if (c.u8(0)) c.in->ok = false;
+}
 constexpr int kNoOldMark = 0, kTodays = 1;   // what older builds take for "as today"
 
 // A unit's table's count when the build knows it, else up to the last non-zero: an unknown unit keeps its values.
@@ -209,7 +250,8 @@ void getValues(Cur& c, int16_t* v, int size) {
     }
 }
 
-// What a song's steps mean, in META. 1: a step under a rhythm waits; at 0 a lit one flips the rhythm's hit, and a song with such a lane is refused (getGround).
+// What a song's steps mean, in META. 1: a step under a rhythm waits; at 0 a lit one flips the rhythm's hit, and a song
+// with such a lane is refused (getGround).
 constexpr int kStepsNow = 1;
 
 // Four movers, a lane's or the mix's: count, record size, records.
@@ -290,7 +332,10 @@ void getMeta(Cur& c, Project& pj) {
 constexpr int kNoValue = INT16_MIN;
 // Records of kOldFxBytes have 0 there, but four effects have a ninth knob that does not rest at 0.
 constexpr int kOldFxBytes = 22, kNinth = 8;   // ROOM DIFFUSION, PHASER STAGES, STUTTER LUCK, ICE TONE
-constexpr bool ninthRestsUp(UnitId e) { return e == core::unit::LaneRoom || e == core::unit::LanePhaser || e == core::unit::LaneStutter || e == core::unit::LaneIce; }
+constexpr bool ninthRestsUp(UnitId e) {
+    return e == core::unit::LaneRoom || e == core::unit::LanePhaser || e == core::unit::LaneStutter ||
+        e == core::unit::LaneIce;
+}
 void getLaneEffect(Cur& r, int bytes, fx::lane::Record& rec, ParamsOf paramsOf) {
     rec.effect = (UnitId)r.u16(core::kNoUnit);
     int n = 0;
@@ -369,15 +414,22 @@ void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
 }
 
 // By the effect's unit id, each rows x columns. A shorter or missing block loads as defaults.
-struct FxBlock { UnitId unit; int16_t* v; int rows, cols; };
+struct FxBlock {
+    UnitId unit;
+    int16_t* v;
+    int rows, cols;
+};
 int fxBlocks(FxSettings& fx, FxBlock* out) {
     int n = 0;
-    out[n++] = {core::unit::FxDelay, fx.delay, 1, kFxValues};     // a missing MODEL column keeps meaning the default of the version that wrote the file: a new default must not re-voice a saved project
+    // a missing MODEL column keeps meaning the default of the version that wrote the file: a new default must not
+    // re-voice a saved project
+    out[n++] = {core::unit::FxDelay, fx.delay, 1, kFxValues};
     out[n++] = {core::unit::FxReverb, fx.reverb, 1, kFxValues};
     out[n++] = {core::unit::FxChorus, fx.chorus, 1, kFxParams};
     out[n++] = {core::unit::FxComp, fx.comp, 1, kCompValues};
     out[n++] = {core::unit::FxAmp, &fx.amp[0][0], kFxParts, kFxParams};
-    out[n++] = {core::unit::FxSend, &fx.send[0][0], kFxParts, kSends};   // retired: zeros for older readers, read and dropped
+    // retired: zeros for older readers, read and dropped
+    out[n++] = {core::unit::FxSend, &fx.send[0][0], kFxParts, kSends};
     out[n++] = {core::unit::FxPunch, fx.punch, 1, kPunchValues};
     out[n++] = {core::unit::FxSlot, fx.slots, 1, kSlotValues};
     return n;
@@ -402,7 +454,8 @@ void getFx(Cur& c, FxSettings& fx) {
         const UnitId unit = (UnitId)c.u16(core::kNoUnit);
         const int rows = c.u8(0), cols = c.u8(0);
         const FxBlock* to = nullptr;
-        for (int k = 0; k < known; ++k) if (b[k].unit == unit) to = &b[k];
+        for (int k = 0; k < known; ++k)
+            if (b[k].unit == unit) to = &b[k];
         for (int r = 0; r < rows; ++r)
             for (int k = 0; k < cols; ++k) {
                 const bool in = to && r < to->rows && k < to->cols;
@@ -412,9 +465,13 @@ void getFx(Cur& c, FxSettings& fx) {
     }
 }
 
-// One section per Ground that differs from a new one. A lock goes in as what it names. False: the reader would refuse it (an engine lock on a silent sound), so
-// the writer leaves it out: a load and a save give the same bytes.
-struct Named { int lane, step, kind, index; UnitId unit; int16_t value; };
+// One section per Ground that differs from a new one. A lock goes in as what it names. False: the reader would refuse
+// it (an engine lock on a silent sound), so the writer leaves it out: a load and a save give the same bytes.
+struct Named {
+    int lane, step, kind, index;
+    UnitId unit;
+    int16_t value;
+};
 bool nameLock(const StepLock& lk, const Project& pj, Named* out) {
     if (lk.pos >= cap::kGroundSteps) return false;
     const int lane = lk.pos / cap::kMaxSteps;
@@ -448,8 +505,13 @@ bool sameStep(const StepCore& a, const StepCore& b) {
     memcpy(&y, &b, sizeof(y));
     return x == y;
 }
-__attribute__((always_inline)) inline uint8_t flagByte(const StepCore& s) { return (uint8_t)((stepOn(s) ? kStepOn : 0) | stepMarks(s)); }
-__attribute__((always_inline)) inline void setFlagByte(StepCore& s, int b) { setStepOn(s, b & kStepOn); setStepMarks(s, (uint8_t)b); }
+__attribute__((always_inline)) inline uint8_t flagByte(const StepCore& s) {
+    return (uint8_t)((stepOn(s) ? kStepOn : 0) | stepMarks(s));
+}
+__attribute__((always_inline)) inline void setFlagByte(StepCore& s, int b) {
+    setStepOn(s, b & kStepOn);
+    setStepMarks(s, (uint8_t)b);
+}
 void putGround(Out& o, const Ground& g, int index, const Project& pj) {
     const Ground& z = blank();
     o.u8(index);
@@ -460,12 +522,22 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
         r.u8(g.rampBars);
         r.u32(g.seed);
         const Progression& p = g.prog;   // appended from here on
-        r.u8(p.length); r.u8(p.rate); r.u8(p.wander); r.u8(p.advance); r.u8(p.world); r.u8(p.channel); r.u8(p.turnaround);
+        r.u8(p.length);
+        r.u8(p.rate);
+        r.u8(p.wander);
+        r.u8(p.advance);
+        r.u8(p.world);
+        r.u8(p.channel);
+        r.u8(p.turnaround);
         r.u8(cap::kChordSlots);
         r.u8(kChordSlotBytes);
-        for (const ChordSlot& s : p.slots) { r.u8(s.degree); r.u8(s.flags); }
+        for (const ChordSlot& s : p.slots) {
+            r.u8(s.degree);
+            r.u8(s.flags);
+        }
         r.u8(g.rest);
-        r.u8(fileStack(p.stack)); r.u8(p.spread);
+        r.u8(fileStack(p.stack));
+        r.u8(p.spread);
         r.u8(g.fxOff);
         r.u8(kNoOldMark);   // unused
         r.u8(g.fitted);
@@ -473,7 +545,13 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
         r.u32(g.laneFxOff);
         r.u8(cap::kChordSlots);   // an older file's are a bar each, stacked as the Ground says
         r.u8(kChordOwnBytes);
-        for (const ChordOwn& o : p.own) { r.u8(o.beats); r.u8((uint8_t)o.push); r.u8(o.stack); r.u8(o.voice); r.u8(o.bass); }
+        for (const ChordOwn& o : p.own) {
+            r.u8(o.beats);
+            r.u8((uint8_t)o.push);
+            r.u8(o.stack);
+            r.u8(o.voice);
+            r.u8(o.bass);
+        }
     });
     o.u8(cap::kLanes);
     for (const LaneHead& h : g.lanes)
@@ -489,7 +567,11 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
             r.u16(w.type);
             r.u8(cap::kWorldKnobs);
             for (uint8_t k : w.knobs) r.u8(k);
-            r.u8(w.mischief); r.u8(w.quantize); r.u8(w.cycle); r.u8(w.hear); r.u8(w.grid);
+            r.u8(w.mischief);
+            r.u8(w.quantize);
+            r.u8(w.cycle);
+            r.u8(w.hear);
+            r.u8(w.grid);
             r.u32(w.seed);
             r.u8(kNoOldMark);   // unused
         });
@@ -502,7 +584,16 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
         const StepCore& s = g.steps[i];
         if (sameStep(s, z.steps[i])) continue;
         ++steps;
-        const uint8_t r[kStepBytes] = {(uint8_t)(i / cap::kMaxSteps), (uint8_t)(i % cap::kMaxSteps), flagByte(s), (uint8_t)stepNote(s), s.vel, s.gate, s.prob, (uint8_t)s.micro, s.energy, s.cond};
+        const uint8_t r[kStepBytes] = {(uint8_t)(i / cap::kMaxSteps),
+                                       (uint8_t)(i % cap::kMaxSteps),
+                                       flagByte(s),
+                                       (uint8_t)stepNote(s),
+                                       s.vel,
+                                       s.gate,
+                                       s.prob,
+                                       (uint8_t)s.micro,
+                                       s.energy,
+                                       s.cond};
         o.raw(r, sizeof(r));   // whole: a byte at a time looks for room at each
     }
     o.fill(stepsAt, (uint32_t)steps, sizeof(uint16_t));
@@ -515,7 +606,9 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
     for (int i = 0; i < nLocks; ++i) {
         if (!nameLock(g.locks[i], pj, &l)) continue;
         ++locks;
-        const uint8_t r[kLockBytes] = {(uint8_t)l.lane, (uint8_t)l.step, (uint8_t)l.kind, (uint8_t)l.index, (uint8_t)l.unit, (uint8_t)(l.unit >> 8), (uint8_t)l.value, (uint8_t)(l.value >> 8)};
+        const uint8_t r[kLockBytes] = {(uint8_t)l.lane,  (uint8_t)l.step,        (uint8_t)l.kind,
+                                       (uint8_t)l.index, (uint8_t)l.unit,        (uint8_t)(l.unit >> 8),
+                                       (uint8_t)l.value, (uint8_t)(l.value >> 8)};
         o.raw(r, sizeof(r));
     }
     o.fill(locksAt, (uint32_t)locks, sizeof(uint16_t));
@@ -533,19 +626,27 @@ void getGround(Cur& c, Project& pj) {
         g.rampBars = (uint8_t)r.u8(g.rampBars);
         g.seed = r.u32(g.seed);
         Progression& p = g.prog;
-        p.length = (uint8_t)r.u8(p.length); p.rate = (uint8_t)r.u8(p.rate); p.wander = (uint8_t)r.u8(p.wander);
-        p.advance = (uint8_t)r.u8(p.advance); p.world = (uint8_t)r.u8(p.world); p.channel = (uint8_t)r.u8(p.channel);
+        p.length = (uint8_t)r.u8(p.length);
+        p.rate = (uint8_t)r.u8(p.rate);
+        p.wander = (uint8_t)r.u8(p.wander);
+        p.advance = (uint8_t)r.u8(p.advance);
+        p.world = (uint8_t)r.u8(p.world);
+        p.channel = (uint8_t)r.u8(p.channel);
         p.turnaround = (uint8_t)r.u8(p.turnaround);
         const int slots = r.u8(0), slotBytes = r.u8(0);
         for (int i = 0; i < slots && slotBytes > 0; ++i) {
             Cur s = r.sub((uint32_t)slotBytes);
             const int d = s.u8(i < cap::kChordSlots ? p.slots[i].degree : 0);
             const int f = s.u8(i < cap::kChordSlots ? p.slots[i].flags : 0);   // a one-byte slot has none
-            if (i < cap::kChordSlots) { p.slots[i].degree = (uint8_t)d; p.slots[i].flags = (uint8_t)f; }
+            if (i < cap::kChordSlots) {
+                p.slots[i].degree = (uint8_t)d;
+                p.slots[i].flags = (uint8_t)f;
+            }
             s.skip();
         }
         g.rest = (uint8_t)r.u8(g.rest);
-        p.stack = fileStack((uint8_t)r.u8(fileStack(p.stack))); p.spread = (uint8_t)r.u8(p.spread);
+        p.stack = fileStack((uint8_t)r.u8(fileStack(p.stack)));
+        p.spread = (uint8_t)r.u8(p.spread);
         g.fxOff = (uint8_t)r.u8(g.fxOff);
         noOldMark(r);
         g.fitted = (uint8_t)r.u8(0);
@@ -555,7 +656,11 @@ void getGround(Cur& c, Project& pj) {
         for (int i = 0; i < owns && ownBytes > 0; ++i) {
             Cur s = r.sub((uint32_t)ownBytes);
             ChordOwn o{};
-            o.beats = (uint8_t)s.u8(0); o.push = (int8_t)s.u8(0); o.stack = (uint8_t)s.u8(0); o.voice = (uint8_t)s.u8(0); o.bass = (uint8_t)s.u8(0);
+            o.beats = (uint8_t)s.u8(0);
+            o.push = (int8_t)s.u8(0);
+            o.stack = (uint8_t)s.u8(0);
+            o.voice = (uint8_t)s.u8(0);
+            o.bass = (uint8_t)s.u8(0);
             if (i < cap::kChordSlots) p.own[i] = o;
             s.skip();
         }
@@ -566,7 +671,8 @@ void getGround(Cur& c, Project& pj) {
         Cur r = c.sub16();
         if (i < cap::kLanes) {
             LaneHead& h = g.lanes[i];
-            if (r.left < (uint32_t)laneBytesThrough(offsetof(LaneHead, home))) c.in->ok = false;   // no home: its steps hold positions in a scale, not pitches
+            // no home: its steps hold positions in a scale, not pitches
+            if (r.left < (uint32_t)laneBytesThrough(offsetof(LaneHead, home))) c.in->ok = false;
             for (const LaneByte& b : kLaneBytes) {   // what a shorter file lacks stays new
                 const int was = laneByteGet(h, b);
                 laneByteSet(h, b, b.wide == 2 ? (int)r.u16((uint16_t)was) : (int)r.u8((uint8_t)was));
@@ -585,8 +691,11 @@ void getGround(Cur& c, Project& pj) {
                 const int v = r.u8(k < cap::kWorldKnobs ? w.knobs[k] : 0);
                 if (k < cap::kWorldKnobs) w.knobs[k] = (uint8_t)v;
             }
-            w.mischief = (uint8_t)r.u8(w.mischief); w.quantize = (uint8_t)r.u8(w.quantize); w.cycle = (uint8_t)r.u8(w.cycle);
-            w.hear = (uint8_t)r.u8(w.hear); w.grid = (uint8_t)r.u8(w.grid);
+            w.mischief = (uint8_t)r.u8(w.mischief);
+            w.quantize = (uint8_t)r.u8(w.quantize);
+            w.cycle = (uint8_t)r.u8(w.cycle);
+            w.hear = (uint8_t)r.u8(w.hear);
+            w.grid = (uint8_t)r.u8(w.grid);
             w.seed = r.u32(w.seed);
             noOldMark(r);
         }
@@ -598,10 +707,16 @@ void getGround(Cur& c, Project& pj) {
         const int lane = r.u8(-1), step = r.u8(-1);
         if (lane >= 0 && lane < cap::kLanes && step >= 0 && step < cap::kMaxSteps) {
             StepCore& s = stepAt(g, lane, step);
-            setFlagByte(s, r.u8(flagByte(s))); setStepNote(s, r.u8((uint8_t)stepNote(s))); s.vel = (uint8_t)r.u8(s.vel);
-            s.gate = (uint8_t)r.u8(s.gate); s.prob = (uint8_t)r.u8(s.prob); s.micro = (int8_t)r.u8((uint8_t)s.micro);
-            s.energy = (uint8_t)r.u8(s.energy); s.cond = (uint8_t)r.u8(s.cond);
-            if (c.in->steps < kStepsNow && g.lanes[lane].under == SRC_EUCLID && step < g.lanes[lane].len && stepOn(s)) c.in->ok = false;
+            setFlagByte(s, r.u8(flagByte(s)));
+            setStepNote(s, r.u8((uint8_t)stepNote(s)));
+            s.vel = (uint8_t)r.u8(s.vel);
+            s.gate = (uint8_t)r.u8(s.gate);
+            s.prob = (uint8_t)r.u8(s.prob);
+            s.micro = (int8_t)r.u8((uint8_t)s.micro);
+            s.energy = (uint8_t)r.u8(s.energy);
+            s.cond = (uint8_t)r.u8(s.cond);
+            if (c.in->steps < kStepsNow && g.lanes[lane].under == SRC_EUCLID && step < g.lanes[lane].len && stepOn(s))
+                c.in->ok = false;
         }
         r.skip();
     }
@@ -619,7 +734,9 @@ void getGround(Cur& c, Project& pj) {
         else if (kind == LK_STEP && index < kLockSteps) key = lockKeyOfStep((LockStep)index);
         else if (kind == LK_SLOT) {
             const int record = index / kSlotStride, value = index % kSlotStride;
-            if (record < cap::kLaneFx && value < cap::kFxValues && unit != core::kNoUnit && pj.sounds[lane].slots.rec[record].effect == unit) key = slotLockKey(record, value);
+            if (record < cap::kLaneFx && value < cap::kFxValues && unit != core::kNoUnit &&
+                pj.sounds[lane].slots.rec[record].effect == unit)
+                key = slotLockKey(record, value);
         }
         if (key >= 0) setLock(g, stepPos(lane, step), (uint8_t)key, value);   // a full step or pool drops it
     }
@@ -645,7 +762,14 @@ void putPhrases(Out& o, const Project& pj) {
             r.u8(kStepBytes - 2);   // a step record less its lane and step
             for (int i = 0; i < len; ++i) {
                 const StepCore& st = ph.steps[i];
-                r.u8(flagByte(st)); r.u8(stepNote(st)); r.u8(st.vel); r.u8(st.gate); r.u8(st.prob); r.u8(st.micro); r.u8(st.energy); r.u8(st.cond);
+                r.u8(flagByte(st));
+                r.u8(stepNote(st));
+                r.u8(st.vel);
+                r.u8(st.gate);
+                r.u8(st.prob);
+                r.u8(st.micro);
+                r.u8(st.energy);
+                r.u8(st.cond);
             }
         });
     }
@@ -672,8 +796,14 @@ void getPhrases(Cur& c, Project& pj) {
                 Cur q = r.sub((uint32_t)bytes);
                 if (i < cap::kPhraseSteps) {
                     StepCore& st = ph.steps[i];
-                    setFlagByte(st, q.u8(0)); setStepNote(st, q.u8(0)); st.vel = (uint8_t)q.u8(0); st.gate = (uint8_t)q.u8(0);
-                    st.prob = (uint8_t)q.u8(0); st.micro = (int8_t)q.u8(0); st.energy = (uint8_t)q.u8(0); st.cond = (uint8_t)q.u8(0);
+                    setFlagByte(st, q.u8(0));
+                    setStepNote(st, q.u8(0));
+                    st.vel = (uint8_t)q.u8(0);
+                    st.gate = (uint8_t)q.u8(0);
+                    st.prob = (uint8_t)q.u8(0);
+                    st.micro = (int8_t)q.u8(0);
+                    st.energy = (uint8_t)q.u8(0);
+                    st.cond = (uint8_t)q.u8(0);
                 }
                 q.skip();
             }
@@ -681,19 +811,29 @@ void getPhrases(Cur& c, Project& pj) {
         r.skip();
     }
 }
-// `loop`, then the slots and the changes (each: count, record size, records). A change's kind and grid are core::LandKind and LandGrid by value: append-only.
-// A kind this build lacks is kept.
+// `loop`, then the slots and the changes (each: count, record size, records). A change's kind and grid are
+// core::LandKind and LandGrid by value: append-only. A kind this build lacks is kept.
 constexpr int kRowSlotBytes = 4, kRowEventBytes = 8;
 void putRow(Out& o, const Project& pj) {
     o.u8(pj.rowLoop);
     o.u8(pj.rowLen);
     o.u8(kRowSlotBytes);
-    for (int i = 0; i < pj.rowLen; ++i) { o.u8(pj.row[i].ground); o.u8(pj.row[i].times); o.u8(pj.row[i].flags); o.u8(pj.row[i].kit); }
+    for (int i = 0; i < pj.rowLen; ++i) {
+        o.u8(pj.row[i].ground);
+        o.u8(pj.row[i].times);
+        o.u8(pj.row[i].flags);
+        o.u8(pj.row[i].kit);
+    }
     o.u16(pj.nRowEvents);
     o.u8(kRowEventBytes);
     for (int i = 0; i < pj.nRowEvents; ++i) {
         const RowEvent& e = pj.rowEvents[i];
-        o.u8(e.slot); o.u16(e.step); o.u8((int)e.what.kind); o.u8((int)e.what.grid); o.u8(e.what.a); o.u16(e.what.v);
+        o.u8(e.slot);
+        o.u16(e.step);
+        o.u8((int)e.what.kind);
+        o.u8((int)e.what.grid);
+        o.u8(e.what.a);
+        o.u16(e.what.v);
     }
 }
 void getRow(Cur& c, Project& pj) {
@@ -704,7 +844,10 @@ void getRow(Cur& c, Project& pj) {
         Cur q = c.sub((uint32_t)slotBytes);
         if (i < cap::kRowSlots) {
             RowSlot& r = pj.row[pj.rowLen++];
-            r.ground = (uint8_t)q.u8(0); r.times = (uint8_t)q.u8(1); r.flags = (uint8_t)q.u8(0); r.kit = (uint8_t)q.u8(0);
+            r.ground = (uint8_t)q.u8(0);
+            r.times = (uint8_t)q.u8(1);
+            r.flags = (uint8_t)q.u8(0);
+            r.kit = (uint8_t)q.u8(0);
         }
         q.skip();
     }
@@ -714,8 +857,13 @@ void getRow(Cur& c, Project& pj) {
         Cur q = c.sub((uint32_t)eventBytes);
         if (pj.nRowEvents < cap::kRowEvents) {
             RowEvent& e = pj.rowEvents[pj.nRowEvents++];
-            e.slot = (uint8_t)q.u8(0); e.pad = 0; e.step = (uint16_t)q.u16(0);
-            e.what.kind = (core::LandKind)q.u8(0); e.what.grid = (core::LandGrid)q.u8(0); e.what.a = (uint8_t)q.u8(0); e.what.flags = 0;
+            e.slot = (uint8_t)q.u8(0);
+            e.pad = 0;
+            e.step = (uint16_t)q.u16(0);
+            e.what.kind = (core::LandKind)q.u8(0);
+            e.what.grid = (core::LandGrid)q.u8(0);
+            e.what.a = (uint8_t)q.u8(0);
+            e.what.flags = 0;
             e.what.v = (uint16_t)q.u16(0);
         }
         q.skip();
@@ -733,12 +881,14 @@ void getRowKits(Cur& c, Project& pj) {
     memset(pj.rowKits, 0, sizeof(pj.rowKits));
     for (int i = 0; i < names && c.in->ok; ++i) {
         Cur q = c.sub((uint32_t)bytes);
-        if (i < cap::kRowKits) q.take(pj.rowKits[i], (size_t)bytes < sizeof(pj.rowKits[i]) - 1 ? (size_t)bytes : sizeof(pj.rowKits[i]) - 1);
+        if (i < cap::kRowKits)
+            q.take(pj.rowKits[i],
+                   (size_t)bytes < sizeof(pj.rowKits[i]) - 1 ? (size_t)bytes : sizeof(pj.rowKits[i]) - 1);
         q.skip();
     }
 }
-// The song's knob moves (count, record size, records). Must follow ROW, whose slots they are in. Where any move jumps each has a byte more: an older build
-// glides there.
+// The song's knob moves (count, record size, records). Must follow ROW, whose slots they are in. Where any move jumps
+// each has a byte more: an older build glides there.
 constexpr int kMoveBytes = 10;
 void putMoves(Out& o, const Project& pj) {
     bool jumps = false;
@@ -747,7 +897,13 @@ void putMoves(Out& o, const Project& pj) {
     o.u8(kMoveBytes + jumps);
     for (int i = 0; i < pj.moves.n; ++i) {
         const SongMove& m = pj.moves.v[i];
-        o.u8(m.slot); o.u16(m.step); o.u8((int)m.kind); o.u16(m.unit); o.u8(m.index); o.u8(m.at); o.u16(m.value);
+        o.u8(m.slot);
+        o.u16(m.step);
+        o.u8((int)m.kind);
+        o.u16(m.unit);
+        o.u8(m.index);
+        o.u8(m.at);
+        o.u16(m.value);
         if (jumps) o.u8(m.jump);
     }
     o.u8(kTodays);
@@ -759,15 +915,20 @@ void getMoves(Cur& c, Project& pj) {
         Cur q = c.sub((uint32_t)bytes);
         if (pj.moves.n < cap::kSongMoves) {
             SongMove& m = pj.moves.v[pj.moves.n++];
-            m.slot = (uint8_t)q.u8(0); m.step = (uint16_t)(q.u16(0) & 0x7fff); m.kind = (MoveKind)q.u8(0); m.unit = (UnitId)q.u16(0);
-            m.index = (uint8_t)q.u8(0); m.at = (uint8_t)q.u8(0); m.value = (int16_t)q.u16(0);
+            m.slot = (uint8_t)q.u8(0);
+            m.step = (uint16_t)(q.u16(0) & 0x7fff);
+            m.kind = (MoveKind)q.u8(0);
+            m.unit = (UnitId)q.u16(0);
+            m.index = (uint8_t)q.u8(0);
+            m.at = (uint8_t)q.u8(0);
+            m.value = (int16_t)q.u16(0);
             m.jump = q.u8(0) & 1;
         }
         q.skip();
     }
 }
-// The project's own cards (app/Mint.h): the count so far, then a record per card (id, slot, LIFE, name, moves). A move's kind and target are CardDo and
-// CardTarget by value: append-only. sanitize drops one this build cannot make.
+// The project's own cards (app/Mint.h): the count so far, then a record per card (id, slot, LIFE, name, moves). A
+// move's kind and target are CardDo and CardTarget by value: append-only. sanitize drops one this build cannot make.
 constexpr int kMintFxBytes = 8;
 void putDeck(Out& o, const Project& pj) {
     int n = 0;
@@ -777,12 +938,22 @@ void putDeck(Out& o, const Project& pj) {
     for (const MintedCard& m : pj.minted) {
         if (!m.id) continue;
         record(o, [&](Out& r) {
-            r.u16(m.id); r.u8(m.slot); r.u8(m.life);
+            r.u16(m.id);
+            r.u8(m.slot);
+            r.u8(m.life);
             r.u8((int)sizeof(m.name));
             for (char ch : m.name) r.u8((uint8_t)ch);
             r.u8(m.nFx);
             r.u8(kMintFxBytes);
-            for (int i = 0; i < m.nFx; ++i) { const MintFx& f = m.fx[i]; r.u8(f.what); r.u8(f.target); r.u8(f.index); r.u8(f.ramp); r.u16((uint16_t)f.by); r.u16(f.arg); }
+            for (int i = 0; i < m.nFx; ++i) {
+                const MintFx& f = m.fx[i];
+                r.u8(f.what);
+                r.u8(f.target);
+                r.u8(f.index);
+                r.u8(f.ramp);
+                r.u16((uint16_t)f.by);
+                r.u16(f.arg);
+            }
         });
     }
 }
@@ -794,16 +965,25 @@ void getDeck(Cur& c, Project& pj) {
         Cur r = c.sub16();
         if (at < cap::kMintedCards) {
             MintedCard& m = pj.minted[at++];
-            m.id = (uint16_t)r.u16(0); m.slot = (uint8_t)r.u8(0); m.life = (uint8_t)r.u8(0);
+            m.id = (uint16_t)r.u16(0);
+            m.slot = (uint8_t)r.u8(0);
+            m.life = (uint8_t)r.u8(0);
             const int chars = r.u8(0);
-            for (int i = 0; i < chars && c.in->ok; ++i) { const int ch = r.u8(0); if (i < (int)sizeof(m.name)) m.name[i] = (char)ch; }
+            for (int i = 0; i < chars && c.in->ok; ++i) {
+                const int ch = r.u8(0);
+                if (i < (int)sizeof(m.name)) m.name[i] = (char)ch;
+            }
             const int moves = r.u8(0), bytes = r.u8(0);
             for (int i = 0; i < moves && c.in->ok; ++i) {
                 Cur q = r.sub((uint32_t)bytes);
                 if (m.nFx < cap::kMintFx) {
                     MintFx& f = m.fx[m.nFx++];
-                    f.what = (uint8_t)q.u8(0xff); f.target = (uint8_t)q.u8(0xff); f.index = (uint8_t)q.u8(0); f.ramp = (uint8_t)q.u8(0);
-                    f.by = (int16_t)q.u16(0); f.arg = (uint16_t)q.u16(0);
+                    f.what = (uint8_t)q.u8(0xff);
+                    f.target = (uint8_t)q.u8(0xff);
+                    f.index = (uint8_t)q.u8(0);
+                    f.ramp = (uint8_t)q.u8(0);
+                    f.by = (int16_t)q.u16(0);
+                    f.arg = (uint16_t)q.u16(0);
                 }
                 q.skip();
             }
@@ -870,9 +1050,17 @@ void putLoops(Out& o, const Project& pj) {
         if (f.sample < 0) continue;
         record(o, [&](Out& r) {
             r.u8(i);
-            r.u16(f.sample); r.u16(f.wantS); r.u16(f.wantE);
-            r.u8(f.algo); r.u8(f.search); r.u8(f.fadeKey); r.u8(f.corr);
-            r.u32(f.frames); r.u32(f.start); r.u32(f.end); r.u16(f.wantIn);
+            r.u16(f.sample);
+            r.u16(f.wantS);
+            r.u16(f.wantE);
+            r.u8(f.algo);
+            r.u8(f.search);
+            r.u8(f.fadeKey);
+            r.u8(f.corr);
+            r.u32(f.frames);
+            r.u32(f.start);
+            r.u32(f.end);
+            r.u16(f.wantIn);
         });
     }
 }
@@ -884,20 +1072,30 @@ void getLoops(Cur& c, Project& pj) {
         if (i >= 0 && i < kLoopFits) {
             LoopFit& f = pj.loops[i];
             memset(&f, 0, sizeof(f));
-            f.sample = r.i16(-1); f.wantS = r.i16(0); f.wantE = r.i16(0);
-            f.algo = (uint8_t)r.u8(0); f.search = (uint8_t)r.u8(0); f.fadeKey = (uint8_t)r.u8(0); f.corr = (uint8_t)r.u8(0);
-            f.frames = r.u32(0); f.start = r.u32(0); f.end = r.u32(0); f.wantIn = r.i16(0);
+            f.sample = r.i16(-1);
+            f.wantS = r.i16(0);
+            f.wantE = r.i16(0);
+            f.algo = (uint8_t)r.u8(0);
+            f.search = (uint8_t)r.u8(0);
+            f.fadeKey = (uint8_t)r.u8(0);
+            f.corr = (uint8_t)r.u8(0);
+            f.frames = r.u32(0);
+            f.start = r.u32(0);
+            f.end = r.u32(0);
+            f.wantIn = r.i16(0);
         }
         r.skip();
     }
 }
 
-// The lasting name (SampleLib::keyOf) of every sample number in use, so another card's numbering finds them: slices, loop points, and the sample and sample
-// locks (key 0) of a sound that plays one (its value 0).
+// The lasting name (SampleLib::keyOf) of every sample number in use, so another card's numbering finds them: slices,
+// loop points, and the sample and sample locks (key 0) of a sound that plays one (its value 0).
 void markSamples(const Project& pj, int count) {
     samplesUsed(pj, sampleTable().used, count);
-    for (const SliceMap& m : pj.slices) if (m.sample >= 0 && m.sample < count) sampleTable().used[m.sample] = true;
-    for (const LoopFit& f : pj.loops) if (f.sample >= 0 && f.sample < count) sampleTable().used[f.sample] = true;
+    for (const SliceMap& m : pj.slices)
+        if (m.sample >= 0 && m.sample < count) sampleTable().used[m.sample] = true;
+    for (const LoopFit& f : pj.loops)
+        if (f.sample >= 0 && f.sample < count) sampleTable().used[f.sample] = true;
 }
 // The caller must have set SampleTable::used.
 void putMarked(Out& o, const SampleLib* lib, int count) {
@@ -928,7 +1126,8 @@ void putKitSamples(Out& o, const Sound* sounds, const SampleLib* lib) {
     const int count = sampleCount(lib);
     sampleTable().used.reset();
     for (int l = 0; l < cap::kLanes; ++l)
-        if (core::playsSample(sounds[l].engine) && sounds[l].params[0] >= 0 && sounds[l].params[0] < count) sampleTable().used[sounds[l].params[0]] = true;
+        if (core::playsSample(sounds[l].engine) && sounds[l].params[0] >= 0 && sounds[l].params[0] < count)
+            sampleTable().used[sounds[l].params[0]] = true;
     putMarked(o, lib, count);
 }
 void getSamples(Cur& c, const SampleLib* lib, int* missing) {
@@ -957,7 +1156,10 @@ void remap(Project& pj) {   // a sample SMPL did not name or this card lacks: it
     for (int l = 0; l < kLanes; ++l) {   // a sample this card lacks: the sound plays sample 0, a lock the sound's own
         Sound& so = pj.sounds[l];
         if (!core::playsSample(so.engine)) continue;
-        if (so.params[0] >= 0) { const int16_t t = to(so.params[0]); so.params[0] = t < 0 ? 0 : t; }
+        if (so.params[0] >= 0) {
+            const int16_t t = to(so.params[0]);
+            so.params[0] = t < 0 ? 0 : t;
+        }
         for (Ground& g : pj.grounds)
             for (int i = 0; i < g.nLocks; ++i) {
                 StepLock& k = g.locks[i];
@@ -998,11 +1200,15 @@ void putKit(Out& o, const Sound* sounds, ParamsOf paramsOf, int* sections) {
 
 // The body, a part a call: before the Grounds, each Ground, then the rest in three. False: `part` is past the last.
 constexpr int kTailParts = 3;
-bool putPart(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib, int* sections, int* grounds, int part) {
+bool putPart(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib, int* sections, int* grounds,
+             int part) {
     if (part == 0) {
         section(o, kTagMeta, sections, [&](Out& s) { putMeta(s, pj); });
         putKit(o, pj.sounds, paramsOf, sections);   // ahead of every GRND: a lock resolves against its lane's engine
-        section(o, kTagFx, sections, [&](Out& s) { putFx(s, pj.fx); putMovers(s, pj.mixMovers); });
+        section(o, kTagFx, sections, [&](Out& s) {
+            putFx(s, pj.fx);
+            putMovers(s, pj.mixMovers);
+        });
         return true;
     }
     if (const int i = part - 1; i < cap::kGrounds) {
@@ -1026,12 +1232,14 @@ bool putPart(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib,
             break;
         }
         case kTailParts - 1: {
-            if (pj.rowLen || pj.rowLoop) section(o, kTagRow, sections, [&](Out& s) { putRow(s, pj); });   // LOOP can be set before the first slot is
+            // LOOP can be set before the first slot is
+            if (pj.rowLen || pj.rowLoop) section(o, kTagRow, sections, [&](Out& s) { putRow(s, pj); });
             if (rowNamesKit(pj)) section(o, kTagRowKits, sections, [&](Out& s) { putRowKits(s, pj); });
             if (pj.rowLen && pj.moves.n) section(o, kTagMoves, sections, [&](Out& s) { putMoves(s, pj); });
             bool deck = pj.mints != 0;   // the count outlives its cards: a number is never used twice
             for (const MintedCard& m : pj.minted) deck = deck || m.id;
-            if (deck) section(o, kTagDeck, sections, [&](Out& s) { putDeck(s, pj); });   // sanitize checks the hand against it, so it may follow META
+            // sanitize checks the hand against it, so it may follow META
+            if (deck) section(o, kTagDeck, sections, [&](Out& s) { putDeck(s, pj); });
             break;
         }
         default: return false;
@@ -1039,10 +1247,11 @@ bool putPart(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib,
     return true;
 }
 
-}  // namespace
+}   // namespace
 
 // Call once the `bytes` after the header are written.
-static uint32_t putHead(uint8_t* out, uint32_t bytes, uint32_t crc, const char* nameIn, int bpm, int group, int sections, int grounds) {
+static uint32_t putHead(uint8_t* out, uint32_t bytes, uint32_t crc, const char* nameIn, int bpm, int group,
+                        int sections, int grounds) {
     Out o(out, (uint32_t)kFileHeaderBytes);
     o.raw("NMPJ", 4);
     o.u16(kFormatVersion);
@@ -1058,7 +1267,8 @@ static uint32_t putHead(uint8_t* out, uint32_t bytes, uint32_t crc, const char* 
     return o.n + bytes;
 }
 // 0: it does not fit.
-template <class Body> static uint32_t encodeFile(uint8_t* out, uint32_t room, const char* nameIn, int bpm, int group, Body&& body) {
+template <class Body>
+static uint32_t encodeFile(uint8_t* out, uint32_t room, const char* nameIn, int bpm, int group, Body&& body) {
     if (room < (uint32_t)kFileHeaderBytes) return 0;
     int sections = 0, grounds = 0;
     Out b(out + kFileHeaderBytes, room - (uint32_t)kFileHeaderBytes);
@@ -1092,7 +1302,10 @@ uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, ParamsOf paramsOf,
             s.raw(k.name, (size_t)len);
         });
         putKit(o, k.sounds, paramsOf, sections);
-        section(o, kTagFx, sections, [&](Out& s) { putFx(s, k.fx); putMovers(s, k.mixMovers); });
+        section(o, kTagFx, sections, [&](Out& s) {
+            putFx(s, k.fx);
+            putMovers(s, k.mixMovers);
+        });
         section(o, kTagSamples, sections, [&](Out& s) { putKitSamples(s, k.sounds, lib); });
     });
 }
@@ -1134,10 +1347,12 @@ bool readHeader(ByteSource& in, FileHeader& h) {
     h.bpm = u16(32);
     h.grounds = b[34];
     h.group = b[35];
-    return !memcmp(h.magic, "NMPJ", 4) && h.version == kFormatVersion && h.size >= (uint32_t)kFileHeaderBytes && h.size <= kMaxFileBytes;
+    return !memcmp(h.magic, "NMPJ", 4) && h.version == kFormatVersion && h.size >= (uint32_t)kFileHeaderBytes &&
+        h.size <= kMaxFileBytes;
 }
 
-bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf paramsOf, const SampleLib* lib, int* missing) {
+bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf paramsOf, const SampleLib* lib,
+                 int* missing) {
     if (missing) *missing = 0;
     FileHeader h;
     if (!readHeader(src, h)) return false;
@@ -1161,12 +1376,17 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
                     if (k < cap::kLanes) getSound(r, scratch.sounds[k], paramsOf);
                     r.skip();
                 }
-            } else if (t == kTagFx) { getFx(s, scratch.fx); s.u8(0); getMovers(s, scratch.mixMovers, kSoundsNow); }
-            else if (t == kTagGround) getGround(s, scratch);
+            } else if (t == kTagFx) {
+                getFx(s, scratch.fx);
+                s.u8(0);
+                getMovers(s, scratch.mixMovers, kSoundsNow);
+            } else if (t == kTagGround) getGround(s, scratch);
             else if (t == kTagSlices) getSlices(s, scratch);
             else if (t == kTagLoops) getLoops(s, scratch);
-            else if (t == kTagSamples) { getSamples(s, lib, missing); samples = true; }
-            else if (t == kTagPhrases) getPhrases(s, scratch);
+            else if (t == kTagSamples) {
+                getSamples(s, lib, missing);
+                samples = true;
+            } else if (t == kTagPhrases) getPhrases(s, scratch);
             else if (t == kTagRow) getRow(s, scratch);
             else if (t == kTagRowKits) getRowKits(s, scratch);
             else if (t == kTagMoves) getMoves(s, scratch);
@@ -1191,8 +1411,11 @@ void headerInfo(const FileHeader& h, SlotInfo& out) {
     out.bpm = h.bpm;
 }
 
-}  // namespace v10
+}   // namespace v10
 
-void projectFileInit() { blank(); sampleTable(); }
+void projectFileInit() {
+    blank();
+    sampleTable();
+}
 
-}  // namespace app
+}   // namespace app

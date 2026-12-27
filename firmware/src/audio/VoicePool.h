@@ -1,10 +1,10 @@
 #ifndef __AUDIO_VOICE_POOL_H
 #define __AUDIO_VOICE_POOL_H
 
-// The synth voices every lane shares: cap::kVoices of cap::kVoiceBytes opaque bytes. The pool knows who holds a voice and since when, never what is
-// in it. A client must zero a voice new to it, from acquire or give (C3: all-zero bytes are an idle voice of every engine),
-// hold it only while it sounds, and give it back when its release has faded.
-// Audio interrupt only, but for init() at boot. Header-only, so no build list changes.
+// The synth voices every lane shares: cap::kVoices of cap::kVoiceBytes opaque bytes. The pool knows who holds a voice
+// and since when, never what is in it. A client must zero a voice new to it, from acquire or give (C3: all-zero bytes
+// are an idle voice of every engine), hold it only while it sounds, and give it back when its release has faded. Audio
+// interrupt only, but for init() at boot. Header-only, so no build list changes.
 #include <new>
 #include <stdint.h>
 #include <string.h>
@@ -19,25 +19,38 @@ namespace audio {
 // What the pool needs from whoever holds a voice. Never called per sample.
 class VoiceClient {
    public:
-    virtual bool voiceHeld(const void* voice) const = 0;                          // its key is still down
-    virtual void fadeVoice(void* voice, float* l, float* r, int frames) = 0;     // render its next `frames` into l/r (added), for the steal fade
-    virtual void voiceTaken(int slot) = 0;                                        // the voice in `slot` is no longer the client's
-    // level: linear, after the client's own gain (1: unknown). falls: a held voice dies away by itself (C3 kDecaysHeld). cost: voice units.
-    // With the defaults, released voices go first, oldest first, then held ones.
-    virtual float voiceLevel(const void* voice) const { (void)voice; return 1.0f; }
-    virtual bool voiceFalls(const void* voice) const { (void)voice; return false; }
-    virtual float voiceCost(const void* voice) const { (void)voice; return 1.0f; }
+    virtual bool voiceHeld(const void* voice) const = 0;   // its key is still down
+    // render its next `frames` into l/r (added), for the steal fade
+    virtual void fadeVoice(void* voice, float* l, float* r, int frames) = 0;
+    // the voice in `slot` is no longer the client's
+    virtual void voiceTaken(int slot) = 0;
+    // level: linear, after the client's own gain (1: unknown). falls: a held voice dies away by itself (C3
+    // kDecaysHeld). cost: voice units. With the defaults, released voices go first, oldest first, then held ones.
+    virtual float voiceLevel(const void* voice) const {
+        (void)voice;
+        return 1.0f;
+    }
+    virtual bool voiceFalls(const void* voice) const {
+        (void)voice;
+        return false;
+    }
+    virtual float voiceCost(const void* voice) const {
+        (void)voice;
+        return 1.0f;
+    }
+
    protected:
     ~VoiceClient() {}
 };
 
-// The order voices are given up in. First released ones and held ones that fall on their own (`ranked`), the quietest by 6 dB step, then the oldest;
-// the float's exponent is the step, so no near-tie flips between host, WASM and board. Then held voices that sustain, by the same rule.
-// level() must give a pad in its attack its velocity, never the little it has reached.
+// The order voices are given up in. First released ones and held ones that fall on their own (`ranked`), the quietest
+// by 6 dB step, then the oldest; the float's exponent is the step, so no near-tie flips between host, WASM and board.
+// Then held voices that sustain, by the same rule. level() must give a pad in its attack its velocity, never the little
+// it has reached.
 struct StealRank {
     bool ranked;
-    int step;       // the level's binary exponent (0 for silence)
-    uint32_t at;    // when its note started
+    int step;   // the level's binary exponent (0 for silence)
+    uint32_t at;   // when its note started
     static int stepOf(float level) {
         uint32_t b;
         memcpy(&b, &level, sizeof b);
@@ -58,7 +71,11 @@ class VoicePool {
    public:
     static constexpr int kBytes = cap::kVoiceBytes;
 
-    ~VoicePool() { if (!fast_) for (int i = 0; i < n_; ++i) delete reinterpret_cast<Slot*>(v_[i]); }   // the host's: the board never ends one
+    // the host's: the board never ends one
+    ~VoicePool() {
+        if (!fast_)
+            for (int i = 0; i < n_; ++i) delete reinterpret_cast<Slot*>(v_[i]);
+    }
     // Boot only: the storage is never given back. voices <= cap::kVoices.
     void init(int voices) {
         n_ = voices < 1 ? 1 : (voices > cap::kVoices ? cap::kVoices : voices);
@@ -73,7 +90,8 @@ class VoicePool {
     }
     int size() const { return n_; }
     int index(const void* v) const {   // -1: none
-        for (int i = 0; i < n_; ++i) if (v_[i] == v) return i;
+        for (int i = 0; i < n_; ++i)
+            if (v_[i] == v) return i;
         return -1;
     }
     int inUse() const {
@@ -81,8 +99,8 @@ class VoicePool {
         for (int i = 0; i < n_; ++i) k += own_[i].client != nullptr;
         return k;
     }
-    bool fast() const { return fast_; }    // in DTCM
-    int peak() const { return peak_; }     // most in use at once since init
+    bool fast() const { return fast_; }   // in DTCM
+    int peak() const { return peak_; }   // most in use at once since init
     uint32_t steals() const { return steals_; }   // since init
 
     // The lowest free voice for `client`'s `slot`, or nullptr when every voice sounds.
@@ -109,25 +127,29 @@ class VoicePool {
         const int i = index(v);
         if (i >= 0) own_[i].at = ++stamp_;
     }
-    // Call when every voice sounds: the first in StealRank's order, across all clients. `ownSlot` >= 0: it is the asking client's own, to be taken in
-    // place; -1: another client's, ended here through a short fade.
+    // Call when every voice sounds: the first in StealRank's order, across all clients. `ownSlot` >= 0: it is the
+    // asking client's own, to be taken in place; -1: another client's, ended here through a short fade.
     void* victim(const VoiceClient* asking, int& ownSlot) {
         int pick = -1;
         StealRank best{};
         for (int i = 0; i < n_; ++i) {
             if (!own_[i].client) continue;
             const StealRank k = rank(i);
-            if (pick < 0 || k.before(best)) { pick = i; best = k; }
+            if (pick < 0 || k.before(best)) {
+                pick = i;
+                best = k;
+            }
         }
         if (pick < 0) return nullptr;
         ++steals_;
         ownSlot = own_[pick].client == asking ? own_[pick].slot : -1;
-        if (ownSlot < 0 && !fadeOut(pick)) own_[pick].client->voiceTaken(own_[pick].slot);   // every fade busy: this one stops dead
+        // every fade busy: this one stops dead
+        if (ownSlot < 0 && !fadeOut(pick)) own_[pick].client->voiceTaken(own_[pick].slot);
         return v_[pick];
     }
-    // The governor's first rung: ends falling voices quieter than `below` (linear, after their client's gain), quietest first, until `units` voice
-    // units are given back; returns how many were. Each fade renders 64 frames now, so a call ends at most cap::kStealFades voices and the rest wait,
-    // never a dead stop.
+    // The governor's first rung: ends falling voices quieter than `below` (linear, after their client's gain), quietest
+    // first, until `units` voice units are given back; returns how many were. Each fade renders 64 frames now, so a
+    // call ends at most cap::kStealFades voices and the rest wait, never a dead stop.
     float endQuiet(float below, float units) {
         int cand[cap::kVoices];
         StealRank rk[cap::kVoices];
@@ -145,7 +167,8 @@ class VoicePool {
         float freed = 0.0f;
         for (int ended = 0; ended < cap::kStealFades && freed < units && nc > 0; ++ended) {
             int b = 0;
-            for (int k = 1; k < nc; ++k) if (rk[k].before(rk[b])) b = k;
+            for (int k = 1; k < nc; ++k)
+                if (rk[k].before(rk[b])) b = k;
             const int pick = cand[b];
             cand[b] = cand[--nc];
             rk[b] = rk[nc];
@@ -156,7 +179,8 @@ class VoicePool {
         }
         return freed;
     }
-    // Fades a sounding voice out and frees it. False, and nothing done, when every fade is busy: ask again on a later block.
+    // Fades a sounding voice out and frees it. False, and nothing done, when every fade is busy: ask again on a later
+    // block.
     bool end(const void* v) {
         const int i = index(v);
         return i >= 0 && own_[i].client && fadeOut(i);
@@ -167,8 +191,14 @@ class VoicePool {
     int fadesPlaying(const VoiceClient* client) const { return fades_.playing(client); }
 
    private:
-    struct alignas(16) Slot { uint8_t b[kBytes]; };
-    struct Owner { VoiceClient* client = nullptr; int8_t slot = -1; uint32_t at = 0; };
+    struct alignas(16) Slot {
+        uint8_t b[kBytes];
+    };
+    struct Owner {
+        VoiceClient* client = nullptr;
+        int8_t slot = -1;
+        uint32_t at = 0;
+    };
     bool fadeOut(int i) {
         VoiceClient* from = own_[i].client;
         float* r = nullptr;
@@ -181,15 +211,17 @@ class VoicePool {
         return true;
     }
     void bind(int i, VoiceClient* client, int slot) {
-        own_[i].client = client; own_[i].slot = (int8_t)slot; own_[i].at = ++stamp_;
+        own_[i].client = client;
+        own_[i].slot = (int8_t)slot;
+        own_[i].at = ++stamp_;
     }
     StealRank rank(int i) const {
         const VoiceClient* c = own_[i].client;
         return StealRank::of(c->voiceHeld(v_[i]), c->voiceFalls(v_[i]), c->voiceLevel(v_[i]), own_[i].at);
     }
 #ifdef NEMESIS_FORK_FAST_DATA
-    // In DTCM: a voice is touched on every sample, and from SDRAM would fight wavetables and effects' lines for the D-cache. The first full pool only;
-    // any other is on the heap.
+    // In DTCM: a voice is touched on every sample, and from SDRAM would fight wavetables and effects' lines for the
+    // D-cache. The first full pool only; any other is on the heap.
     static uint8_t* fastStorage() {
         alignas(16) NEMESIS_FORK_FAST_DATA static uint8_t pool[cap::kVoices * cap::kVoiceBytes];
         return pool;
@@ -214,6 +246,6 @@ class VoicePool {
     bool fast_ = false;
 };
 
-}  // namespace audio
+}   // namespace audio
 
 #endif

@@ -3,11 +3,16 @@
 #include <vector>
 #include "app/PanelState.h"
 namespace app {
-struct Heard { int key; bool lane, down; };
+struct Heard {
+    int key;
+    bool lane, down;
+};
 class Ui {
    public:
     std::vector<Heard> heard;
-    struct { bool playing = true; } tp;
+    struct {
+        bool playing = true;
+    } tp;
     auto& transport() { return tp; }
     void keyDown(Key k) { heard.push_back({(int)k, false, true}); }
     void keyUp(Key k) { heard.push_back({(int)k, false, false}); }
@@ -15,4 +20,4 @@ class Ui {
     void layerUp(int l) { heard.push_back({l, true, false}); }
     void handTurn(int, int) {}
 };
-}  // namespace app
+}   // namespace app

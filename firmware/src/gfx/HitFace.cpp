@@ -21,11 +21,15 @@ using art::kPx;
 constexpr uint32_t kDim = 0xc8bca8, kRule = 0x241e19, kHot = 0xfff6e6, kTwo = 0x5cb8b0;
 constexpr int kTop = 87, kH = 366, kFoot = kTop + kH - 30;
 constexpr float kRate = 48000.0f;   // the picture's own: at the board's 44.1 kHz the shapes look the same
-constexpr int kSeg = 16;            // the most render() takes
-constexpr int kRowCols = kWaveCols / 2;   // a drawn hit is a bar two art pixels wide: its low and high ends fill one Wave
-constexpr int kMs = 60, kSlowMs = 700, kHead = 6;   // near enough to see the pitch fall; the head runs over it in slow motion
+constexpr int kSeg = 16;   // the most render() takes
+// a drawn hit is a bar two art pixels wide: its low and high ends fill one Wave
+constexpr int kRowCols = kWaveCols / 2;
+// near enough to see the pitch fall; the head runs over it in slow motion
+constexpr int kMs = 60, kSlowMs = 700, kHead = 6;
 
-struct Bars { float lo[kRowCols], hi[kRowCols]; };   // must start at zero
+struct Bars {
+    float lo[kRowCols], hi[kRowCols];
+};   // must start at zero
 void widen(Bars& b, int at, int n, float y) {   // sample `at` of the n on show
     const int c = (int)((int64_t)at * kRowCols / n);
     if (y < b.lo[c]) b.lo[c] = y;
@@ -55,7 +59,8 @@ void play(const engines::EngineDesc& d, const int16_t* v, const app::SampleLib* 
     const engines::HitCtx ctx{kRate, nullptr, lib, nullptr};
     d.compile(e, ctx, patch);
     core::NoteEvent ev{};
-    ev.note = 60; ev.vel = 127;   // gate 0: the engine decides
+    ev.note = 60;
+    ev.vel = 127;   // gate 0: the engine decides
     d.start(voice, patch, ev, ctx);
     void* const voices[1] = {voice};
     engines::ModIn mod{};
@@ -83,7 +88,7 @@ void bars(Canvas& cv, const Wave& w, int mid, int amp, int head, uint32_t c) {
     cv.columns(0, lo, hi, pick, kRowCols, c, kHot, kBar);
 }
 
-}  // namespace
+}   // namespace
 
 bool drawHitFace(Canvas& cv, const engines::PageDef& page, const HitFaceIn& in) {
     const engines::EngineDesc* d = engines::find(in.engine);
@@ -96,11 +101,13 @@ bool drawHitFace(Canvas& cv, const engines::PageDef& page, const HitFaceIn& in) 
         memset(&b, 0, sizeof b);
         play(*d, in.v, in.samples, dr::B_LEVEL, a);
         play(*d, in.v, in.samples, dr::A_LEVEL, b);
-        const float pa = peakOf(a), pb = peakOf(b), peak = fmaxf(pa, pb);   // the quieter one is drawn nearer the louder than it is, or its knobs would move a flat line
+        // the quieter one is drawn nearer the louder than it is, or its knobs would move a flat line
+        const float pa = peakOf(a), pb = peakOf(b), peak = fmaxf(pa, pb);
         keep(a, sqrtf(pa * peak), gWaves.a);
         keep(b, sqrtf(pb * peak), gWaves.b);
     }
-    const int head = in.playing && in.ageMs < (uint32_t)kSlowMs ? (int)(in.ageMs * (uint32_t)kRowCols / (uint32_t)kSlowMs) : -1;
+    const int head =
+        in.playing && in.ageMs < (uint32_t)kSlowMs ? (int)(in.ageMs * (uint32_t)kRowCols / (uint32_t)kSlowMs) : -1;
     constexpr int kMidA = kTop + 110, kMidB = kTop + 252, kAmp = 66;
     const int swells = kAmp - 6 + (int)(2.0f * (in.playing ? scenes::ringing(in.moves, 60.0f, 300.0f) : 1.0f)) * 3;
     cv.fill(0, kMidA, kWidth, 1, kRule);
@@ -114,8 +121,10 @@ bool drawHitFace(Canvas& cv, const engines::PageDef& page, const HitFaceIn& in) 
         cv.text(F::kDisplay600_16, kWidth - 24, mid + kAmp - 12, name, c, Align::Right);
         const float turn = 6.2831853f * (float)phase / 1000.0f;
         for (int y = -kR; y < kR; y += kPx) {
-            const float half = sqrtf((float)(kR * kR) - ((float)y + 1.5f) * ((float)y + 1.5f)), edge = half * cosf(turn);
-            const int full = scenes::nearest(half), a = scenes::nearest(phase < 500 ? edge : -half), b = scenes::nearest(phase < 500 ? half : -edge);
+            const float half = sqrtf((float)(kR * kR) - ((float)y + 1.5f) * ((float)y + 1.5f)),
+                        edge = half * cosf(turn);
+            const int full = scenes::nearest(half), a = scenes::nearest(phase < 500 ? edge : -half),
+                      b = scenes::nearest(phase < 500 ? half : -edge);
             cv.fill(x - full, at + y, 2 * full, kPx, 0x3c4a5a);
             if (b > a) cv.fill(x + a, at + y, b - a, kPx, c);
         }
@@ -128,4 +137,4 @@ bool drawHitFace(Canvas& cv, const engines::PageDef& page, const HitFaceIn& in) 
     return true;
 }
 
-}  // namespace gfx
+}   // namespace gfx

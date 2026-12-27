@@ -1,6 +1,7 @@
-// One constexpr table per kind of unit. A row is a descriptor with an `id` (core::UnitId or core::ParamId); each registry's .cpp static_asserts
-// uniqueIds(...). Committed id lists tests/core/ids/*.ids (`<key> <name>` lines) are append-only, held by tests/core/check_ids.py; a registry's
-// test holds its live rows to its list with tests/core/IdList.h.
+// One constexpr table per kind of unit. A row is a descriptor with an `id` (core::UnitId or core::ParamId); each
+// registry's .cpp static_asserts uniqueIds(...). Committed id lists tests/core/ids/*.ids (`<key> <name>` lines) are
+// append-only, held by tests/core/check_ids.py; a registry's test holds its live rows to its list with
+// tests/core/IdList.h.
 #pragma once
 #include <stddef.h>
 
@@ -38,4 +39,4 @@ constexpr bool uniqueIds(const Registry<Desc, N>& r) {
     return true;
 }
 
-}  // namespace core
+}   // namespace core

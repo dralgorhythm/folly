@@ -1,5 +1,5 @@
-// The main loop can't hit a bar line, so it posts a change and the audio interrupt applies it at the first step line on the change's grid.
-// One producer, one consumer. A kind is an id here and a case in app/Landings.h.
+// The main loop can't hit a bar line, so it posts a change and the audio interrupt applies it at the first step line on
+// the change's grid. One producer, one consumer. A kind is an id here and a case in app/Landings.h.
 #pragma once
 #include <stdint.h>
 
@@ -10,21 +10,30 @@ namespace core {
 
 // Append-only (tests/core/check_ids.py): a probe record stores it.
 enum class LandKind : uint8_t {
-    MuteFlip,   // lane `a` mutes or unmutes; `v` = its flip count with this flip (Transport::muteFlips), so the UI can tell it is pending
-    Fill,       // `a` = app::FillHold. Posted on the Step grid: Energy's own ramp aims at the bar line
+    // lane `a` mutes or unmutes; `v` = its flip count with this flip (Transport::muteFlips), so the UI can tell it is
+    // pending
+    MuteFlip,
+    Fill,   // `a` = app::FillHold. Posted on the Step grid: Energy's own ramp aims at the bar line
     TempRelease,   // its values go home; `v` = the release count (Transport::temp.posted), `a` = 1 for GLIDE
-    CardLand,      // card `v` lands on its table slot; `a` = the selected lane it was played with, with NewDrums' roll over it (app/Cards.h kRollShift)
-    CardLift,      // the card on table slot `a` lifts. `v` = the card meant: if covered by then, it goes from under the top one; if gone, nothing lifts.
-                   // 0 (older songs, Round's): the top one
-    Chord,         // a tapped chord: `a` = degree 0..6, | kChordTapBorrow; `v` = kChordWrite, kChordStays
-    KitSwap,       // the staged kit lands, or with `a` = lane + 1 that lane's sound alone; `v` = the swap's count (Transport::kit.posted)
-    PhraseNow,     // lane `a` takes its phrase (LaneHead::phrase) at this step line
-    MuteSet,       // the song row's mute: lane `a` is muted (`v` 1) or sounds (`v` 0). A state, so it plays the same whatever the hand did
+    // card `v` lands on its table slot; `a` = the selected lane it was played with, with NewDrums' roll over it
+    // (app/Cards.h kRollShift)
+    CardLand,
+    // the card on table slot `a` lifts. `v` = the card meant: if covered by then, it goes from under the top one; if
+    // gone, nothing lifts. 0 (older songs, Round's): the top one
+    CardLift,
+    Chord,   // a tapped chord: `a` = degree 0..6, | kChordTapBorrow; `v` = kChordWrite, kChordStays
+    // the staged kit lands, or with `a` = lane + 1 that lane's sound alone; `v` = the swap's count
+    // (Transport::kit.posted)
+    KitSwap,
+    PhraseNow,   // lane `a` takes its phrase (LaneHead::phrase) at this step line
+    // the song row's mute: lane `a` is muted (`v` 1) or sounds (`v` 0). A state, so it plays the same whatever the hand
+    // did
+    MuteSet,
 };
 constexpr int kLandKinds = (int)LandKind::MuteSet + 1;   // a stored kind at or past it is a later build's
 constexpr uint8_t kChordTapBorrow = 8;   // Chord's `a`: borrows from the parallel scale
-constexpr uint16_t kChordWrite = 1;      // Chord's `v`: with REC, written into the slot it replaces
-constexpr uint16_t kChordStays = 2;      // Chord's `v`: sounds until the progression moves on, not for its bar alone
+constexpr uint16_t kChordWrite = 1;   // Chord's `v`: with REC, written into the slot it replaces
+constexpr uint16_t kChordStays = 2;   // Chord's `v`: sounds until the progression moves on, not for its bar alone
 // Where a change lands: the first step on this grid at or after the next one, by its place in the Ground (whole bars).
 // Append-only (tests/core/check_ids.py): the song row stores it.
 enum class LandGrid : uint8_t { Step, Beat, Bar };
@@ -37,9 +46,12 @@ struct Landing {
     uint16_t v;
 };
 static_assert(sizeof(Landing) == 6, "a landing is 6 bytes");
-constexpr uint8_t kLandRec = 1;   // posted with REC on while the song plays: the sequencer reports where it landed (Transport::taken)
+// posted with REC on while the song plays: the sequencer reports where it landed (Transport::taken)
+constexpr uint8_t kLandRec = 1;
 
-constexpr int gridSteps(LandGrid g) { return g == LandGrid::Bar ? cap::kStepsPerBar : g == LandGrid::Beat ? cap::kStepsPerBeat : 1; }
+constexpr int gridSteps(LandGrid g) {
+    return g == LandGrid::Bar ? cap::kStepsPerBar : g == LandGrid::Beat ? cap::kStepsPerBeat : 1;
+}
 constexpr bool onGrid(uint32_t place, LandGrid g) { return place % (uint32_t)gridSteps(g) == 0; }
 
 // A full queue refuses: push returns false, and the caller has to say so.
@@ -85,7 +97,8 @@ class Landings {
         Landing l;
         while (n_ < cap::kLandings && ring.pop(l)) due_[n_++] = l;
     }
-    // `fn(landing)` for each change due `place` steps into the Ground. `all`: every change now (the sequencer has stopped).
+    // `fn(landing)` for each change due `place` steps into the Ground. `all`: every change now (the sequencer has
+    // stopped).
     template <class Fn>
     DBOY_COLD void land(uint32_t place, bool all, Fn&& fn) {
         int k = 0;
@@ -116,9 +129,12 @@ class Landings {
         return true;
     }
     template <class Fn>
-    void each(Fn&& fn) const { for (int i = 0; i < n_; ++i) fn(due_[i]); }
+    void each(Fn&& fn) const {
+        for (int i = 0; i < n_; ++i) fn(due_[i]);
+    }
     bool has(LandKind kind) const {
-        for (int i = 0; i < n_; ++i) if (due_[i].kind == kind) return true;
+        for (int i = 0; i < n_; ++i)
+            if (due_[i].kind == kind) return true;
         return false;
     }
     int waiting() const { return n_; }
@@ -128,4 +144,4 @@ class Landings {
     int n_ = 0;
 };
 
-}  // namespace core
+}   // namespace core

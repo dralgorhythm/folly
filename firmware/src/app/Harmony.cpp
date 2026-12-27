@@ -5,8 +5,9 @@
 
 #include "core/Random.h"
 
-// The progression moves every RATE bars (ADVANCE BAR), or on the first bar line after a hit on its world channel (ADVANCE WORLD). The next chord is dealt a step
-// before its line, so a step read early and the HARMONY page see it coming. WANDER swaps a slot for its close relative, once per slot.
+// The progression moves every RATE bars (ADVANCE BAR), or on the first bar line after a hit on its world channel
+// (ADVANCE WORLD). The next chord is dealt a step before its line, so a step read early and the HARMONY page see it
+// coming. WANDER swaps a slot for its close relative, once per slot.
 namespace app {
 
 using core::ProbeKind;
@@ -28,7 +29,8 @@ void Harmony::start(core::Tick at, uint32_t seed) {
 void Harmony::barStep(core::Tick tick, int ps) {
     const int gi = playing();
     const bool bar = ps % cap::kStepsPerBar == 0;
-    if ((bar || tick == lineAt_) && tick != chord_.at) {   // the queued chord sounds (dealt now if no step dealt it: a Ground landing)
+    // the queued chord sounds (dealt now if no step dealt it: a Ground landing)
+    if ((bar || tick == lineAt_) && tick != chord_.at) {
         dealLine(tick, gi);
         chord_ = queued_;
         if (five_ && !bar) five(chord_);   // the V holds over a change inside its bar
@@ -38,15 +40,23 @@ void Harmony::barStep(core::Tick tick, int ps) {
     }
     if (turn_ != TurnOff || five_ || tp_.fillLanded == FH_FILL) turnStep(ps);
     if (tick + (core::Tick)cap::kTicksPerStep == lineAt_ && (ps + 1) % cap::kStepsPerBar != 0) dealQueued(lineAt_, gi);
-    if ((ps + 1) % cap::kStepsPerBar == 0) {   // deal the next bar's chord, on the queued Ground when this one wraps into it
-        const int next = ps + 1 >= pj_.grounds[gi].bars * cap::kStepsPerBar && tp_.nextPat >= 0 && tp_.nextPat < kGrounds ? tp_.nextPat : gi;
+    // deal the next bar's chord, on the queued Ground when this one wraps into it
+    if ((ps + 1) % cap::kStepsPerBar == 0) {
+        const int next =
+            ps + 1 >= pj_.grounds[gi].bars * cap::kStepsPerBar && tp_.nextPat >= 0 && tp_.nextPat < kGrounds
+            ? tp_.nextPat
+            : gi;
         dealQueued(tick + (core::Tick)cap::kTicksPerStep, next);
-        if (five_ && queued_.ground == chord_.ground && !(queued_.flags & kChordTurn)) { resolve(); publish(); }   // dealt early by a world hit, before the V
+        // dealt early by a world hit, before the V
+        if (five_ && queued_.ground == chord_.ground && !(queued_.flags & kChordTurn)) {
+            resolve();
+            publish();
+        }
     }
 }
 
-// TURNAROUND: the last bar of a held FILL plays the V from the next beat, and the bar line it drops on plays the I. A FILL let go before the line gives the chord
-// back on the next beat.
+// TURNAROUND: the last bar of a held FILL plays the V from the next beat, and the bar line it drops on plays the I. A
+// FILL let go before the line gives the chord back on the next beat.
 void Harmony::turnStep(int ps) {
     const bool hold = tp_.fillLanded == FH_FILL, line = ps % cap::kStepsPerBar == 0;
     if (line && turn_ != TurnOff) turn_ = hold ? TurnHeld : TurnOff;
@@ -81,7 +91,8 @@ void Harmony::five(HeardChord& c) {
 // The next change inside a bar after `c` (ADVANCE BAR): none when its chord runs to the bar line or past it
 void Harmony::lineAfter(const HeardChord& c) {
     const Progression& p = pj_.grounds[c.ground < kGrounds ? c.ground : 0].prog;
-    const int toBar = cap::kStepsPerBar - (int)(c.pos % cap::kStepsPerBar), left = p.advance == ADV_WORLD ? toBar : chordSpot(p, c.pos).left;
+    const int toBar = cap::kStepsPerBar - (int)(c.pos % cap::kStepsPerBar),
+              left = p.advance == ADV_WORLD ? toBar : chordSpot(p, c.pos).left;
     lineAt_ = left < toBar ? c.at + (core::Tick)(left * cap::kTicksPerStep) : kNoAdvance;
 }
 
@@ -105,7 +116,8 @@ void Harmony::resolve() {
     queued_.serial = nextSerial();
 }
 
-// Deals into `c` the chord for the line at `at` on Ground `gi`, following `from` (the chord before it on the same Ground), or null: starting `startPos` steps in.
+// Deals into `c` the chord for the line at `at` on Ground `gi`, following `from` (the chord before it on the same
+// Ground), or null: starting `startPos` steps in.
 void Harmony::deal(HeardChord& c, int gi, core::Tick at, const HeardChord* from, uint32_t startPos) {
     const Progression& p = pj_.grounds[gi].prog;
     const int len = progLength(p);
@@ -114,8 +126,13 @@ void Harmony::deal(HeardChord& c, int gi, core::Tick at, const HeardChord* from,
     int slot;
     core::Tick start;
     if (p.advance == ADV_WORLD) {
-        const bool go = from && advanceAt_ != kNoAdvance && advanceAt_ + (core::Tick)cap::kTicksPerStep <= at;   // a hit in a bar's last step: the bar after
-        if (go) { advanceAt_ = kNoAdvance; advanceSpent_ = at; }   // one change per burst: every hit before this bar line is spent
+        // a hit in a bar's last step: the bar after
+        const bool go = from && advanceAt_ != kNoAdvance && advanceAt_ + (core::Tick)cap::kTicksPerStep <= at;
+        // one change per burst: every hit before this bar line is spent
+        if (go) {
+            advanceAt_ = kNoAdvance;
+            advanceSpent_ = at;
+        }
         slot = from ? (from->slot + (go ? 1 : 0)) % len : 0;
         start = from && !go ? from->wanderAt : at;
     } else {
@@ -131,14 +148,18 @@ void Harmony::deal(HeardChord& c, int gi, core::Tick at, const HeardChord* from,
         c.flags |= kChordWandered;
     }
     c.stays = from && from->stays && from->wanderAt == start;   // tapped in this slot, which is still going
-    if (c.stays) { c.degree = from->degree; c.flags = from->flags; }
+    if (c.stays) {
+        c.degree = from->degree;
+        c.flags = from->flags;
+    }
     c.at = at;
     c.wanderAt = start;
     c.bar = (uint16_t)bar;
     c.pos = pos;
     c.ground = (uint8_t)gi;
     c.slot = (uint8_t)slot;
-    if (p.own[slot].bass == kBassHold && from == &chord_ && chord_.pscale != pj_.scale) dealTones(chord_);   // BASS HOLD: the bass under the chord before
+    // BASS HOLD: the bass under the chord before
+    if (p.own[slot].bass == kBassHold && from == &chord_ && chord_.pscale != pj_.scale) dealTones(chord_);
     own(c, p, slot, from);
     c.pscale = 0xff;   // its tones: chordAt
     c.serial = nextSerial();
@@ -149,17 +170,24 @@ void Harmony::dealTones(HeardChord& c) {
     c.scale = (uint8_t)((c.flags & kChordBorrow) ? parallelScale(pj_.scale) : pj_.scale);
     c.root = chordRoot(0, c.scale, c.degree);
     if (c.kind) c.n = (uint8_t)kindChord(c.scale, c.degree, c.kind - 1, c.iv);
-    else { diatonicChord(c.scale, c.degree, kMaxChordNotes, c.iv); c.n = 0; }
+    else {
+        diatonicChord(c.scale, c.degree, kMaxChordNotes, c.iv);
+        c.n = 0;
+    }
     c.tri = (uint8_t)(c.kind && c.n < kTriad ? c.n : kTriad);
     const int notes = c.n ? c.n : stackNotes(pj_.grounds[c.ground < kGrounds ? c.ground : 0].prog.stack);
     c.all = (uint8_t)notes;
-    c.bass = c.bassOf == kBassHold ? (c.held >= 0 ? bassBy(c.root, c.held) : c.root) : c.bassOf ? bassBy(c.root, c.root + c.iv[c.bassOf < notes ? c.bassOf : notes - 1]) : c.root;
+    c.bass = c.bassOf == kBassHold ? (c.held >= 0 ? bassBy(c.root, c.held) : c.root)
+        : c.bassOf                 ? bassBy(c.root, c.root + c.iv[c.bassOf < notes ? c.bassOf : notes - 1])
+                                   : c.root;
     c.tag = lens::tagOf(c.degree, (c.flags & kChordBorrow) != 0, lens::shapeOf(c.kind ? c.kind - 1 : -1));
     c.serial = nextSerial();   // new tones: a lane's led voicing must be led again
 }
 
-// A stored note on a lane that follows, away from home or on FOLLOWS CHORD. Out of line: only such a lane costs the step block a call.
-__attribute__((noinline)) int Harmony::moved(int li, const LaneHead& lh, Follow lens, int note, uint8_t marks, core::Tick at) {
+// A stored note on a lane that follows, away from home or on FOLLOWS CHORD. Out of line: only such a lane costs the
+// step block a call.
+__attribute__((noinline)) int Harmony::moved(int li, const LaneHead& lh, Follow lens, int note, uint8_t marks,
+                                             core::Tick at) {
     const lens::Lane l{lens, laneHome(lh), lh.base, pj_.scale, pj_.sounds[li].role == (uint8_t)Role::Bass};
     if (lens != Follow::Chord) return lens::plays(note, marks, l, nullptr);
     const lens::Chord c = chordAt(at).lens();
@@ -171,10 +199,12 @@ __attribute__((noinline)) int Harmony::toChord(int pitch, core::Tick at) {
     return pj_.key + lens::toChord(pitch - pj_.key, c);
 }
 
-// A tapped chord replaces the one dealt for this line, or, landing at once, the one sounding. The progression moves on at its next change (without kChordStays, at the next
-// bar line). With kChordWrite (REC) it is written into the slot it replaced.
+// A tapped chord replaces the one dealt for this line, or, landing at once, the one sounding. The progression moves on
+// at its next change (without kChordStays, at the next bar line). With kChordWrite (REC) it is written into the slot it
+// replaced.
 void Harmony::tap(core::Tick t, const core::Landing& l) {
-    if (tp_.pstep % cap::kStepsPerBar == 0 && t != chord_.at) dealLine(t, playing());   // a song queues no Ground: at its slot's end the chord dealt is the old Ground's
+    // a song queues no Ground: at its slot's end the chord dealt is the old Ground's
+    if (tp_.pstep % cap::kStepsPerBar == 0 && t != chord_.at) dealLine(t, playing());
     HeardChord& c = queued_.at == t && queued_.at > chord_.at ? queued_ : chord_;
     const uint8_t degree = (uint8_t)(l.a & 7) < lim::kChordDegree.hi + 1 ? (uint8_t)(l.a & 7) : 0;
     const bool borrow = (l.a & core::kChordTapBorrow) != 0;
@@ -183,14 +213,16 @@ void Harmony::tap(core::Tick t, const core::Landing& l) {
     c.stays = l.v & core::kChordStays;
     c.pscale = 0xff;
     c.serial = nextSerial();
-    if (c.stays && &c == &chord_ && queued_.at > c.at && queued_.ground == c.ground && queued_.wanderAt == c.wanderAt) {   // in a bar's last step the next bar is dealt already
+    // in a bar's last step the next bar is dealt already
+    if (c.stays && &c == &chord_ && queued_.at > c.at && queued_.ground == c.ground && queued_.wanderAt == c.wanderAt) {
         queued_.degree = degree;
         queued_.flags = c.flags;
         queued_.stays = true;
         queued_.pscale = 0xff;
         queued_.serial = nextSerial();
     }
-    if ((l.v & core::kChordWrite) && c.slot < progLength(pj_.grounds[c.ground < kGrounds ? c.ground : 0].prog)) {   // a chord untied since it was dealt is no slot to keep it in
+    // a chord untied since it was dealt is no slot to keep it in
+    if ((l.v & core::kChordWrite) && c.slot < progLength(pj_.grounds[c.ground < kGrounds ? c.ground : 0].prog)) {
         ChordSlot& s = pj_.grounds[c.ground < kGrounds ? c.ground : 0].prog.slots[c.slot];
         s.degree = degree;
         s.flags = (uint8_t)(borrow ? s.flags | kSlotBorrow : s.flags & ~kSlotBorrow);
@@ -202,7 +234,8 @@ void Harmony::tap(core::Tick t, const core::Landing& l) {
 
 DBOY_COLD int PlayKeys::tonic(const LaneHead& h, uint8_t role, int key, int scale) {
     const Follow f = Harmony::followOf(h, role);
-    return laneTonic(h.root, key) + (f == Follow::Free ? 0 : 12 * floorDiv(h.base, f == Follow::Chord ? kTriad : scaleSteps(scale)));
+    return laneTonic(h.root, key) +
+        (f == Follow::Free ? 0 : 12 * floorDiv(h.base, f == Follow::Chord ? kTriad : scaleSteps(scale)));
 }
 
 // Stopped: the chord a lane key's note sounds in (sounding()), until PLAY deals the progression's.
@@ -251,13 +284,17 @@ void Harmony::publish() {
     tp_.chordBar = chord_.bar;
 }
 
-// KEY: the degree, or for a chord step the scale's own chord on it, so it stays in key. CHORD: a chord tone; a chord step, or any step with the arp on, plays the
-// whole chord, STACK deep, led from the lane's last voicing and SPREAD.
-int Harmony::stepNotes(int li, const LaneHead& lh, Follow f, int stepNote, int chord, int inv, int spread, const HeardChord& c, int* out) {
+// KEY: the degree, or for a chord step the scale's own chord on it, so it stays in key. CHORD: a chord tone; a chord
+// step, or any step with the arp on, plays the whole chord, STACK deep, led from the lane's last voicing and SPREAD.
+int Harmony::stepNotes(int li, const LaneHead& lh, Follow f, int stepNote, int chord, int inv, int spread,
+                       const HeardChord& c, int* out) {
     const int notch = lh.base + stepNote;
     const int ct = clampi(chord, 0, kChordCount - 1);
     if (f == Follow::Chord) {
-        if (ct == 0 && lh.arp.mode == 0) { out[0] = laneNote(li, lh.root, f, notch, c); return 1; }
+        if (ct == 0 && lh.arp.mode == 0) {
+            out[0] = laneNote(li, lh.root, f, notch, c);
+            return 1;
+        }
         return chordVoicing(li, c, laneTonic(lh.root, pj_.key), notch, out);
     }
     const int root = note(lh.root, f, notch, c);
@@ -269,16 +306,20 @@ int Harmony::stepNotes(int li, const LaneHead& lh, Follow f, int stepNote, int c
     return voiceChord(root, iv, n, inv, spread, out);
 }
 
-int Harmony::rootAmong(const LaneHead& lh, Follow f, bool sampler, int stepNote, int above, core::Tick at, const int* notes, int n) {
+int Harmony::rootAmong(const LaneHead& lh, Follow f, bool sampler, int stepNote, int above, core::Tick at,
+                       const int* notes, int n) {
     const int root = f == Follow::Free ? (sampler ? 0 : lh.root) + stepNote
-                     : f == Follow::Key ? note(lh.root, f, lh.base + stepNote, chordAt(at)) + above : laneTonic(lh.root, pj_.key) + chordAt(at).bass;   // a lane of one voice plays the chord's BASS note, if it is among them
+        // a lane of one voice plays the chord's BASS note, if it is among them
+        : f == Follow::Key ? note(lh.root, f, lh.base + stepNote, chordAt(at)) + above
+                           : laneTonic(lh.root, pj_.key) + chordAt(at).bass;
     int at0 = 0;
-    for (int k = n - 1; k >= 0; --k) if (mod(notes[k] - root, 12) == 0) at0 = k;
+    for (int k = n - 1; k >= 0; --k)
+        if (mod(notes[k] - root, 12) == 0) at0 = k;
     return at0;
 }
 
-// A CHORD lane's chord: led to the inversion nearest the lane's last one, inside a window from the lane's tonic in BASE's octave so a loop never drifts, then SPREAD.
-// Led once per chord and notch; later steps read it back.
+// A CHORD lane's chord: led to the inversion nearest the lane's last one, inside a window from the lane's tonic in
+// BASE's octave so a loop never drifts, then SPREAD. Led once per chord and notch; later steps read it back.
 int Harmony::chordVoicing(int li, const HeardChord& c, int tonic, int notch, int* out) {
     const Progression& p = pj_.grounds[c.ground].prog;
     const int n = c.n ? c.n : stackNotes(p.stack), spread = c.spread ? c.spread - 1 : p.spread;
@@ -289,34 +330,42 @@ int Harmony::chordVoicing(int li, const HeardChord& c, int tonic, int notch, int
         memcpy(iv, c.iv, sizeof(iv));
         if (!c.n && p.stack == STACK_NINTH) easeNinth(iv);
         const int lo = tonic + oct;
-        if (c.inv) voiceN_[li] = (uint8_t)voiceChord(tonic + c.root + oct, iv, n, c.inv - 1 < n ? c.inv - 1 : n - 1, 0, v);   // pinned: the turn the slot names
-        else voiceN_[li] = (uint8_t)voiceLead(voice_[li], voiceN_[li], tonic + c.root + oct, iv, n, lo, lo + 19, v);   // 19: a ninth fits any inversion
+        // pinned: the turn the slot names
+        if (c.inv)
+            voiceN_[li] = (uint8_t)voiceChord(tonic + c.root + oct, iv, n, c.inv - 1 < n ? c.inv - 1 : n - 1, 0, v);
+        // 19: a ninth fits any inversion
+        else voiceN_[li] = (uint8_t)voiceLead(voice_[li], voiceN_[li], tonic + c.root + oct, iv, n, lo, lo + 19, v);
         memcpy(voice_[li], v, sizeof(v));
         voiceSerial_[li] = c.serial;
         voiceKey_[li] = key;
     }
     memcpy(out, voice_[li], sizeof(int) * (size_t)voiceN_[li]);
     spreadVoicing(out, voiceN_[li], spread);
-    if (c.oct) for (int k = 0; k < voiceN_[li]; ++k) out[k] += 12 * c.oct;
+    if (c.oct)
+        for (int k = 0; k < voiceN_[li]; ++k) out[k] += 12 * c.oct;
     return voiceN_[li];
 }
 
-// FREE (and AUTO on such a sound): the lane's root. KEY and CHORD: the hit's value picks a notch within RANGE of BASE, and STRAY may move it. `notch` gets what
-// PRINT keeps.
+// FREE (and AUTO on such a sound): the lane's root. KEY and CHORD: the hit's value picks a notch within RANGE of BASE,
+// and STRAY may move it. `notch` gets what PRINT keeps.
 int Harmony::worldNote(int li, int gi, const LaneHead& lh, int value, core::Tick at, int& notch) {
     const Follow f = followOf(lh, pj_.sounds[li].role);
     if (f == Follow::Free) {   // its ROOT: as it is on OWN NOTES, fitted on IN KEY and TO CHORD
         notch = 0;
         const Follow lens = lensOf(lh, pj_.sounds[li].role, false);
-        return lens == Follow::InKey ? scaleNote(lh.root, pj_.key, pj_.scale) : lens == Follow::ToChord ? toChord(lh.root, at) : lh.root;
+        return lens == Follow::InKey  ? scaleNote(lh.root, pj_.key, pj_.scale)
+            : lens == Follow::ToChord ? toChord(lh.root, at)
+                                      : lh.root;
     }
     notch = hitNotch(value, lh.base, lh.range) - lh.base;
     const core::Tick bar = at - at % core::kTicksPerBar;
-    if (bar > chord_.at && queued_.at < bar) dealQueued(bar, gi);   // a hit run ahead past the bar line, before its step dealt the chord there
+    // a hit run ahead past the bar line, before its step dealt the chord there
+    if (bar > chord_.at && queued_.at < bar) dealQueued(bar, gi);
     return strayed(li, lh.stray, f, laneNote(li, lh.root, f, lh.base + notch, chordAt(at)), at, 0);
 }
 
-// The dice are the run seed's on the note's tick; the k-th note of one step (a chord) draws nth(.., 2k) and its direction nth(.., 2k + 1).
+// The dice are the run seed's on the note's tick; the k-th note of one step (a chord) draws nth(.., 2k) and its
+// direction nth(.., 2k + 1).
 __attribute__((noinline)) int Harmony::strayed(int li, int pct, Follow f, int note, core::Tick t, uint32_t k) const {
     if (!pct) return note;
     const uint32_t r0 = core::rnd(seed_, (uint8_t)li, t, core::purpose::Stray);
@@ -326,4 +375,4 @@ __attribute__((noinline)) int Harmony::strayed(int li, int pct, Follow f, int no
     return off;
 }
 
-}  // namespace app
+}   // namespace app

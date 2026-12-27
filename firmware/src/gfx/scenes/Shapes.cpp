@@ -9,14 +9,19 @@ namespace scenes {
 float ringing(const Moves& m, float rise, float fall, float at, bool held) {
     float most = 0.0f;
     for (const uint32_t ago : m.past) {
-        const float since = (float)ago - at, here = since < 0.0f ? 0.0f : since < rise ? since / rise : held ? 1.0f : expf((rise - since) / fall);
+        const float since = (float)ago - at,
+                    here = since < 0.0f ? 0.0f
+            : since < rise              ? since / rise
+            : held                      ? 1.0f
+                                        : expf((rise - since) / fall);
         if (here > most) most = here;
     }
     return most;
 }
 float shaken(const Moves& m, float decayMs, float rate, float at) {
     float sum = 0.0f;
-    for (const uint32_t ago : m.past) if (const float t = (float)ago - at; t > 0.0f) sum += seenFall(t, decayMs) * sinf(t * rate);
+    for (const uint32_t ago : m.past)
+        if (const float t = (float)ago - at; t > 0.0f) sum += seenFall(t, decayMs) * sinf(t * rate);
     return sum;
 }
 float swung(const Moves& m, float hz) {
@@ -24,13 +29,16 @@ float swung(const Moves& m, float hz) {
     if (m.heard <= 0.0f || hz >= 9.0f) return 0.0f;
     float sum = 0.0f;
     for (uint32_t ago = 0; ago < kLooks * kEach; ago += kEach) {
-        const uint32_t since = m.past[0] >= ago ? m.past[0] - ago : m.past[1] - ago;   // before the last note, the one before it counts
+        // before the last note, the one before it counts
+        const uint32_t since = m.past[0] >= ago ? m.past[0] - ago : m.past[1] - ago;
         const float c = (float)(since % 3600000u) * hz * 0.001f;
         sum += sinf(2.0f * kPi * (c - floorf(c)));
     }
     return m.heard * (hz > 5.0f ? (9.0f - hz) / 4.0f : 1.0f) * sum / (float)kLooks;
 }
-float swaying(uint32_t ms, uint32_t period, float phase) { return sinf(2.0f * kPi * (float)(ms % period) / (float)period + phase); }
+float swaying(uint32_t ms, uint32_t period, float phase) {
+    return sinf(2.0f * kPi * (float)(ms % period) / (float)period + phase);
+}
 float strides(float part) {
     constexpr float kEase = 0.14f, kPace = 1.0f / (1.0f - kEase);
     if (part >= 1.0f) return 1.0f;
@@ -62,7 +70,8 @@ void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c, int alpha
 Passing::Passing(int first, uint32_t runMs, float loud) {
     constexpr int kSweepMs = 2200, kLongest = 72;   // half its length
     const float swells = 4.0f * bout(runMs % kSweepMs, 0, kSweepMs);   // up at the start of its way, out at the end
-    const int half = nearest(loud * (swells < 1.0f ? swells : 1.0f) * (float)kLongest), at = first - kLongest + (int)(runMs % kSweepMs) * (kWidth + 2 * kLongest - first) / kSweepMs;
+    const int half = nearest(loud * (swells < 1.0f ? swells : 1.0f) * (float)kLongest),
+              at = first - kLongest + (int)(runMs % kSweepMs) * (kWidth + 2 * kLongest - first) / kSweepMs;
     from = at - half < first ? first : at - half;
     to = at + half > kWidth ? kWidth : at + half;
 }
@@ -81,20 +90,30 @@ Hops::Hops(int bounce, float force) {
 float Hops::lift(float ageMs) const {
     float gap = gapMs, high = keeps;
     while (high > engines::exciter::kHopLeast && gap > engines::exciter::kGapLeastMs) {
-        if (ageMs < gap) { const float u = ageMs / gap; return 4.0f * u * (1.0f - u) * high; }
-        ageMs -= gap; gap *= keeps; high *= keeps;
+        if (ageMs < gap) {
+            const float u = ageMs / gap;
+            return 4.0f * u * (1.0f - u) * high;
+        }
+        ageMs -= gap;
+        gap *= keeps;
+        high *= keeps;
     }
     return 0.0f;
 }
 float Hops::overMs() const {
     float gap = gapMs, high = keeps, all = 0.0f;
-    while (high > engines::exciter::kHopLeast && gap > engines::exciter::kGapLeastMs) { all += gap; gap *= keeps; high *= keeps; }
+    while (high > engines::exciter::kHopLeast && gap > engines::exciter::kGapLeastMs) {
+        all += gap;
+        gap *= keeps;
+        high *= keeps;
+    }
     return all;
 }
 float stair(float at, float tall, float hard) {
-    const float n = at / tall, k = floorf(n), edge = 0.5f + (n - k - 0.5f) * (1.0f + 11.0f * hard);   // the edge is half way between two floors
+    // the edge is half way between two floors
+    const float n = at / tall, k = floorf(n), edge = 0.5f + (n - k - 0.5f) * (1.0f + 11.0f * hard);
     return tall * (k + (edge < 0.0f ? 0.0f : edge > 1.0f ? 1.0f : edge));
 }
 
-}  // namespace scenes
-}  // namespace gfx
+}   // namespace scenes
+}   // namespace gfx

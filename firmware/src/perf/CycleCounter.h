@@ -9,9 +9,9 @@ namespace perf {
 
 inline void cycleCounterEnable() {
     *(volatile uint32_t*)0xE000EDFC |= (1u << 24);   // DEMCR.TRCENA
-    *(volatile uint32_t*)0xE0001FB0 = 0xC5ACCE55;    // DWT_LAR unlock (harmless where not present)
-    *(volatile uint32_t*)0xE0001004 = 0;             // CYCCNT
-    *(volatile uint32_t*)0xE0001000 |= 1u;           // DWT_CTRL.CYCCNTENA
+    *(volatile uint32_t*)0xE0001FB0 = 0xC5ACCE55;   // DWT_LAR unlock (harmless where not present)
+    *(volatile uint32_t*)0xE0001004 = 0;   // CYCCNT
+    *(volatile uint32_t*)0xE0001000 |= 1u;   // DWT_CTRL.CYCCNTENA
 }
 
 inline uint32_t cycles() { return *(volatile uint32_t*)0xE0001004; }
@@ -30,15 +30,23 @@ struct BlockStats {
     void add(uint32_t c, uint32_t budgetCycles) {
         last = c;
         if (c < min) min = c;
-        if (c > max) { max = c; maxAt = count; }
+        if (c > max) {
+            max = c;
+            maxAt = count;
+        }
         sum += c;
         ++count;
         if (c > budgetCycles) ++overruns;
     }
     uint32_t average() const { return count ? (uint32_t)(sum / count) : 0; }
-    void reset() { min = 0xFFFFFFFFu; max = 0; sum = 0; count = 0; }
+    void reset() {
+        min = 0xFFFFFFFFu;
+        max = 0;
+        sum = 0;
+        count = 0;
+    }
 };
 
-}  // namespace perf
+}   // namespace perf
 
 #endif

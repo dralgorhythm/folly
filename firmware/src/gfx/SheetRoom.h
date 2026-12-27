@@ -5,7 +5,8 @@
 
 namespace gfx {
 
-// Room for a picture a scene works out as it plays (a live Backdrop), one a scene; it must be at namespace scope. The first Canvas takes it, at start-up: after that the board's heap is sealed (memory/SdramHeap.h).
+// Room for a picture a scene works out as it plays (a live Backdrop), one a scene; it must be at namespace scope. The
+// first Canvas takes it, at start-up: after that the board's heap is sealed (memory/SdramHeap.h).
 class SheetRoom {
    public:
     // inline in the static constructor that calls it: a scene's own code is packed, and nothing packed is there yet
@@ -14,14 +15,18 @@ class SheetRoom {
     SheetRoom& operator=(const SheetRoom&) = delete;
     uint8_t* px() const { return px_; }
     static void takeAll() {
-        for (SheetRoom* r = first(); r; r = r->next_) if (!r->px_) r->px_ = new uint8_t[r->bytes_]();
+        for (SheetRoom* r = first(); r; r = r->next_)
+            if (!r->px_) r->px_ = new uint8_t[r->bytes_]();
     }
 
    private:
-    static SheetRoom*& first() { static SheetRoom* f = nullptr; return f; }
+    static SheetRoom*& first() {
+        static SheetRoom* f = nullptr;
+        return f;
+    }
     size_t bytes_;
     SheetRoom* next_;
     uint8_t* px_ = nullptr;
 };
 
-}  // namespace gfx
+}   // namespace gfx

@@ -15,14 +15,15 @@ namespace {
 
 // The id on the list of built-in presets, or -1: PRISM's are not on it.
 int16_t builtinId(core::UnitId engine, const char* name) {
-    for (int k = 0; k < kPresetBuiltins && presetExists(kPresetBuiltinFirst + k); ++k) {   // one after another; the number after a full block is the player's
+    // one after another; the number after a full block is the player's
+    for (int k = 0; k < kPresetBuiltins && presetExists(kPresetBuiltinFirst + k); ++k) {
         const int id = kPresetBuiltinFirst + k;
         if (presetEngine(id) == engine && strcmp(presetName(id), name) == 0) return (int16_t)id;
     }
     return -1;
 }
 
-}  // namespace
+}   // namespace
 
 bool enginePreset(Sound& s, core::UnitId engine, const char* name) {
     makeSound(s, engine, engines::paramsOf);
@@ -74,7 +75,8 @@ bool factoryKitSound(const FactoryKitDef& k, int lane, Sound& s) {
     s.colour[engines::colour::LOUD] = d.loud;
     for (int i = 0; i < d.nSets; ++i) {
         const KitSet& set = kKitSets[d.set0 + i];
-        if (set.key == kSetColour + engines::colour::LEVEL) s.trim = set.value;   // the kit's loudness match: LEVEL starts at 0 dB
+        // the kit's loudness match: LEVEL starts at 0 dB
+        if (set.key == kSetColour + engines::colour::LEVEL) s.trim = set.value;
         else if (set.key >= kSetColour) s.colour[set.key - kSetColour] = set.value;
         else s.params[set.key] = set.value;
     }
@@ -102,4 +104,4 @@ bool factoryKitInto(int id, Kit& out) {
     return true;
 }
 
-}  // namespace app
+}   // namespace app

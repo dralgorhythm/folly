@@ -1,8 +1,8 @@
-// A keyboard on MIDI IN sets the band's chord. The keys held are read as one of the key's chords: one finger is the chord built on that note, more are the chord they fit best,
-// from the parallel scale (BORROW) when that fits better.
+// A keyboard on MIDI IN sets the band's chord. The keys held are read as one of the key's chords: one finger is the
+// chord built on that note, more are the chord they fit best, from the parallel scale (BORROW) when that fits better.
 //
-// Playing, a chord sounds from the next bar line, as a tapped one does (Harmony::tap), and holding the keys keeps it. Stopped, each chord is written at HARMONY's slot cursor.
-// Main loop: Ui::chordKeys acts on what poll says.
+// Playing, a chord sounds from the next bar line, as a tapped one does (Harmony::tap), and holding the keys keeps it.
+// Stopped, each chord is written at HARMONY's slot cursor. Main loop: Ui::chordKeys acts on what poll says.
 #pragma once
 #include <stdint.h>
 
@@ -14,7 +14,7 @@ namespace app {
 
 struct FoundChord {
     int8_t degree = -1;   // 0..6; -1: no chord of this key
-    bool borrow = false;  // from the parallel scale
+    bool borrow = false;   // from the parallel scale
     bool ok() const { return degree >= 0; }
 };
 
@@ -51,10 +51,16 @@ DBOY_COLD inline FoundChord chordOf(const NoteSet& keys, int key, int scale) {
             diatonicChord(sc, d, kMaxChordNotes, iv);
             uint32_t triad = 0, ninth = 0;
             for (int i = 0; i < kMaxChordNotes; ++i) (i < kTriad ? triad : ninth) |= 1u << mod(root + iv[i], 12);
-            const int in = __builtin_popcount(held & triad), over = __builtin_popcount(held & ninth & ~triad), out = __builtin_popcount(held & ~(triad | ninth));
+            const int in = __builtin_popcount(held & triad), over = __builtin_popcount(held & ninth & ~triad),
+                      out = __builtin_popcount(held & ~(triad | ninth));
             if (!one && in < 2) continue;   // two tones of its triad, or it is not that chord
-            const int score = 8 * in - 2 * over - 6 * out + (root == bass ? 4 : 0) + ((held >> root) & 1 ? 2 : 0) + (b ? 0 : 1);
-            if (!best.ok() || score > top) { top = score; best.degree = (int8_t)d; best.borrow = b != 0; }
+            const int score =
+                8 * in - 2 * over - 6 * out + (root == bass ? 4 : 0) + ((held >> root) & 1 ? 2 : 0) + (b ? 0 : 1);
+            if (!best.ok() || score > top) {
+                top = score;
+                best.degree = (int8_t)d;
+                best.borrow = b != 0;
+            }
         }
     }
     return best;
@@ -64,11 +70,15 @@ class ChordKeys {
    public:
     // Fingers don't land together: a chord is read this long after its last key.
     static constexpr uint32_t kSettleMs = 30;
-    enum class Say : uint8_t { None, Play, Hold, Write };   // Play: a new chord; Hold: the same, for one more bar; Write: stopped
+    // Play: a new chord; Hold: the same, for one more bar; Write: stopped
+    enum class Say : uint8_t { None, Play, Hold, Write };
 
     // A key struck. Call after this pass's poll
     void strike(int note, uint32_t now) {
-        if (!open_) { chord_ = seen_; open_ = true; }
+        if (!open_) {
+            chord_ = seen_;
+            open_ = true;
+        }
         chord_.set(note);
         at_ = now;
         due_ = true;
@@ -84,10 +94,18 @@ class ChordKeys {
         const int bar = step < 0 ? 0 : step / cap::kStepsPerBar;
         Say s = Say::None;
         if (due_ && !playing) {   // written when a finger lifts: a slow roll is one chord, not three
-            if (lifted || !down.any()) { due_ = false; s = Say::Write; }
+            if (lifted || !down.any()) {
+                due_ = false;
+                s = Say::Write;
+            }
         } else if (due_) {
-            if (now - at_ >= kSettleMs) { due_ = false; bar_ = bar; s = Say::Play; }
-        } else if (playing && kept && bar != bar_ && step % cap::kStepsPerBar >= cap::kStepsPerBar - cap::kStepsPerBeat) {
+            if (now - at_ >= kSettleMs) {
+                due_ = false;
+                bar_ = bar;
+                s = Say::Play;
+            }
+        } else if (playing && kept && bar != bar_ &&
+                   step % cap::kStepsPerBar >= cap::kStepsPerBar - cap::kStepsPerBeat) {
             bar_ = bar;   // asked in the bar's last beat, so a chord let go before it does not run on
             s = Say::Hold;
         }
@@ -103,4 +121,4 @@ class ChordKeys {
     int bar_ = -1;
 };
 
-}  // namespace app
+}   // namespace app

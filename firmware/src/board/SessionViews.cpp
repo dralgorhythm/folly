@@ -8,8 +8,20 @@
 namespace board {
 namespace {
 
-// faces: RIGHT that often; rows: kChorus or none; ok: then three bars. knob: the encoder that turns, a detent every `everyMs`, `sweep` detents one way and then back.
-struct View { const char* name; int8_t lane; app::Key key; uint8_t faces, rows; bool ok; uint8_t knob; uint16_t everyMs; uint8_t sweep; bool whole = false, held = false; };   // whole: nine dots with the key, everything's half; held: KNOBS down for as long as it is looked at
+// faces: RIGHT that often; rows: kChorus or none; ok: then three bars. knob: the encoder that turns, a detent every
+// `everyMs`, `sweep` detents one way and then back. whole: nine dots with the key, everything's half; held: KNOBS down
+// for as long as it is looked at
+struct View {
+    const char* name;
+    int8_t lane;
+    app::Key key;
+    uint8_t faces, rows;
+    bool ok;
+    uint8_t knob;
+    uint16_t everyMs;
+    uint8_t sweep;
+    bool whole = false, held = false;
+};
 constexpr View kViews[] = {
     {"HOME", 0, app::Key::Lane, 0, 0, false, 5, 50, 40},
     {"PRISM FILTER", 6, app::Key::Flt2, 0, 0, false, 0, 50, 40},
@@ -49,7 +61,8 @@ constexpr View kEngines[] = {
     {"PRISM GRIT", 6, app::Key::Grit, 1, 0, false, 4, 50, 40},
     {"DRUM MORE", 0, app::Key::Flt1, 1, 0, false, 1, 50, 40},
     {"SAMPLER SLICE", 7, app::Key::Flt1, 1, 0, false, 1, 100, 8},
-    {"SOUNDS BRIGHT", 6, app::Key::PartK, 0, 0, false, 6, 200, 12},   // a sound it stops on plays in the song: the turns are quicker than that
+    // a sound it stops on plays in the song: the turns are quicker than that
+    {"SOUNDS BRIGHT", 6, app::Key::PartK, 0, 0, false, 6, 200, 12},
     {"KNOBS HELD", 3, app::Key::Flt2, 0, 0, false, 2, 50, 40, false, true},   // the pages of the eighth knobs
     {"SAMPLER LOOP", 7, app::Key::Flt1, 2, 0, false, 7, 50, 40},
     {"MIX EQ", 6, app::Key::Mixer, 2, 0, false, 0, 50, 40},
@@ -63,14 +76,21 @@ constexpr View kEngines[] = {
     {"CABLES, LANES", 6, app::Key::File, 1, 0, false, 0, 200, 4, true},
     {"CABLES, TAUGHT", 6, app::Key::File, 2, 0, false, 0, 200, 4, true},
 };
-struct List { const View* view; int n; };
+struct List {
+    const View* view;
+    int n;
+};
 constexpr List listOf(ViewTour::Kind k) {
-    return k == ViewTour::Engines ? List{kEngines, (int)(sizeof(kEngines) / sizeof(kEngines[0]))} : List{kViews, (int)(sizeof(kViews) / sizeof(kViews[0]))};
+    return k == ViewTour::Engines ? List{kEngines, (int)(sizeof(kEngines) / sizeof(kEngines[0]))}
+                                  : List{kViews, (int)(sizeof(kViews) / sizeof(kViews[0]))};
 }
 
 constexpr int kStringLane = 5;
 
-void tap(app::Ui& ui, app::Key k) { ui.keyDown(k); ui.keyUp(k); }
+void tap(app::Ui& ui, app::Key k) {
+    ui.keyDown(k);
+    ui.keyUp(k);
+}
 void select(app::Ui& ui, int lane) {   // SHIFT + the lane key: no note of it plays
     ui.keyDown(app::Key::Shift);
     ui.layerDown(lane);
@@ -78,7 +98,7 @@ void select(app::Ui& ui, int lane) {   // SHIFT + the lane key: no note of it pl
     ui.keyUp(app::Key::Shift);
 }
 
-}  // namespace
+}   // namespace
 
 void makeViewsScene(app::Project& pj) {
     app::makeDemo(pj);
@@ -91,7 +111,8 @@ void makeEnginesScene(app::Project& pj) {
     const app::Sound sampler = pj.sounds[cap::kLanes - 1];   // one that has a sample
     app::makeDemo(pj);
     for (app::Sound& s : pj.sounds) s.mute = 0;
-    constexpr core::UnitId kOnLane[] = {core::unit::Drum, core::unit::Metal, core::unit::Modal, core::unit::Fm, core::unit::Grain, core::unit::String, core::unit::Prism};
+    constexpr core::UnitId kOnLane[] = {core::unit::Drum,  core::unit::Metal,  core::unit::Modal, core::unit::Fm,
+                                        core::unit::Grain, core::unit::String, core::unit::Prism};
     int l = 0;
     for (core::UnitId e : kOnLane) app::makeSound(pj.sounds[l++], e, engines::paramsOf);
     pj.sounds[l] = sampler;
@@ -114,7 +135,8 @@ void ViewTour::open(app::Ui& ui) {
     if (v.whole) ui.keyDown(app::Key::Shift);
     tap(ui, v.key);
     if (v.whole) ui.keyUp(app::Key::Shift);
-    const bool walks = v.key == app::Key::Info && v.faces;   // HARMONY's arrows walk its jetty: nine dots with them go on
+    // HARMONY's arrows walk its jetty: nine dots with them go on
+    const bool walks = v.key == app::Key::Info && v.faces;
     if (walks) ui.keyDown(app::Key::Shift);
     for (int i = 0; i < v.faces; ++i) tap(ui, app::Key::Right);
     if (walks) ui.keyUp(app::Key::Shift);
@@ -155,4 +177,4 @@ bool ViewTour::step(app::Ui& ui, uint32_t now) {
     return ended_;
 }
 
-}  // namespace board
+}   // namespace board

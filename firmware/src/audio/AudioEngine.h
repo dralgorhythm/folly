@@ -20,8 +20,8 @@
 #include "audio/BlockAhead.h"
 #endif
 
-// Owns the I2S DMA double buffer. Blocks are rendered in its interrupt, so nothing else in the firmware can starve them; with DBOY_AUDIO_AHEAD, in one of
-// their own just below it (audio/BlockAhead.h).
+// Owns the I2S DMA double buffer. Blocks are rendered in its interrupt, so nothing else in the firmware can starve
+// them; with DBOY_AUDIO_AHEAD, in one of their own just below it (audio/BlockAhead.h).
 class AudioEngine {
    public:
     void setRenderer(AudioRenderer* r) { renderer_ = r; }
@@ -32,21 +32,29 @@ class AudioEngine {
 
 #if DBOY_AUDIO_AHEAD
     // A block's MIDI and sync: noted when it is rendered, sent when it begins to play.
-    struct Sends { uint32_t midi; uint8_t sync; };
-    void setSends(Sends (*mark)(), void (*release)(const Sends&)) { mark_ = mark; release_ = release; }
-    void startAhead();      // enables the render's interrupt; call before the DMA starts
+    struct Sends {
+        uint32_t midi;
+        uint8_t sync;
+    };
+    void setSends(Sends (*mark)(), void (*release)(const Sends&)) {
+        mark_ = mark;
+        release_ = release;
+    }
+    void startAhead();   // enables the render's interrupt; call before the DMA starts
     void renderAhead();
-    uint32_t turnAt() const { return turnAt_; }   // the cycle the block being rendered counts from (Instrument::setBlockStart)
-    volatile uint32_t behindMax = 0;              // the longest from a block's turn to its render's end, in cycles; over a budget: it borrowed
+    // the cycle the block being rendered counts from (Instrument::setBlockStart)
+    uint32_t turnAt() const { return turnAt_; }
+    // the longest from a block's turn to its render's end, in cycles; over a budget: it borrowed
+    volatile uint32_t behindMax = 0;
     audio::AheadLoad load;
-    audio::BusySpell busy;                        // the longest the main loop waited for renders
+    audio::BusySpell busy;   // the longest the main loop waited for renders
 #endif
 
     // One block's CPU cycles at the current core clock (the CPU meter's 100%).
     uint32_t budgetCycles() const;
 
     perf::BlockStats stats;
-    audio::LateBlocks late;      // whether they were in time: a held-off interrupt is late without a slow render
+    audio::LateBlocks late;   // whether they were in time: a held-off interrupt is late without a slow render
     volatile uint32_t i2sOverruns = 0;
     volatile uint32_t i2sUnderruns = 0;
 

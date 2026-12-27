@@ -1,5 +1,5 @@
-// audio/LateBlocks.h against a model of the I2S transfer: a DMA that goes round two halves whatever the CPU does, and holds that
-// keep its interrupt waiting.
+// audio/LateBlocks.h against a model of the I2S transfer: a DMA that goes round two halves whatever the CPU does, and
+// holds that keep its interrupt waiting.
 #include <stdio.h>
 
 #include <vector>
@@ -10,12 +10,16 @@ namespace {
 
 constexpr uint32_t kBudget = 1000;   // a block's time
 
-struct Hold { uint32_t from, length; };   // interrupts off
+struct Hold {
+    uint32_t from, length;
+};   // interrupts off
 
-struct Heard { uint32_t counted, stale, gapMax; };
+struct Heard {
+    uint32_t counted, stale, gapMax;
+};
 
-// Half k plays during [k, k+1) * kBudget; its interrupt is due when half k-1 begins, and writes it. Flags do not queue: of the
-// interrupts that came due while one waited, the newest for each half runs.
+// Half k plays during [k, k+1) * kBudget; its interrupt is due when half k-1 begins, and writes it. Flags do not queue:
+// of the interrupts that came due while one waited, the newest for each half runs.
 Heard play(uint32_t blocks, uint32_t render, const std::vector<Hold>& holds) {
     audio::LateBlocks late;
     std::vector<bool> fresh(blocks + 4, false);
@@ -24,21 +28,35 @@ Heard play(uint32_t blocks, uint32_t render, const std::vector<Hold>& holds) {
     uint32_t due = 0;   // the next interrupt to come due: at due * kBudget it frees the half due & 1
     while (due < blocks || pending[0] || pending[1]) {
         for (; due < blocks && due * kBudget <= now; ++due) pending[due & 1] = true;
-        if (!pending[0] && !pending[1]) { now = due * kBudget; continue; }
+        if (!pending[0] && !pending[1]) {
+            now = due * kBudget;
+            continue;
+        }
         bool held = false;
-        for (const Hold& h : holds) if (now >= h.from && now < h.from + h.length) { now = h.from + h.length; held = true; }
+        for (const Hold& h : holds)
+            if (now >= h.from && now < h.from + h.length) {
+                now = h.from + h.length;
+                held = true;
+            }
         if (held) continue;
         const int half = pending[0] ? 0 : 1;   // the HAL looks at the half transfer first
         pending[half] = false;
         const uint32_t start = now;
         now += render;
-        const uint32_t playing = now / kBudget;   // the half being played, counted from the start; half k was freed as k + 1 began
-        const uint32_t next = (playing + 1) & 1u ? playing : playing + 1;   // the next odd or even one that is still to come
-        for (uint32_t k = next; k <= next + 2 && k < fresh.size(); ++k) if ((int)((k + 1) & 1u) == half && k > playing) { fresh[k] = true; break; }
+        // the half being played, counted from the start; half k was freed as k + 1 began
+        const uint32_t playing = now / kBudget;
+        // the next odd or even one that is still to come
+        const uint32_t next = (playing + 1) & 1u ? playing : playing + 1;
+        for (uint32_t k = next; k <= next + 2 && k < fresh.size(); ++k)
+            if ((int)((k + 1) & 1u) == half && k > playing) {
+                fresh[k] = true;
+                break;
+            }
         late.add(start, half, (int)((playing + 1) & 1u), kBudget);
     }
     uint32_t stale = 0;
-    for (uint32_t k = 2; k < blocks; ++k) if (!fresh[k]) ++stale;
+    for (uint32_t k = 2; k < blocks; ++k)
+        if (!fresh[k]) ++stale;
     return {late.count, stale, late.gapMax};
 }
 
@@ -49,7 +67,7 @@ void check(bool ok, const char* what, const Heard& h) {
     printf("FAIL %s: counted %u, played stale %u, longest gap %u\n", what, h.counted, h.stale, h.gapMax);
 }
 
-}  // namespace
+}   // namespace
 
 int main() {
     Heard h = play(200, 400, {});

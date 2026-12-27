@@ -1,9 +1,10 @@
-// C1: the one tick -> sample conversion, owned by the Sequencer. Swing is applied here and nowhere else. Uses doubles, so results differ between
-// targets (the host has FMA, WASM none): never pin them, and keep it out of worlds.
+// C1: the one tick -> sample conversion, owned by the Sequencer. Swing is applied here and nowhere else. Uses doubles,
+// so results differ between targets (the host has FMA, WASM none): never pin them, and keep it out of worlds.
 //
-// An anchor says step S starts at sample X and a step lasts L samples. Every odd step (counted from PLAY) starts late by swing% of a step, so an even
-// step lasts L * (1 + swing) and an odd one L * (1 - swing); a position inside a step keeps its share of it.
-// setTempoAt() moves the anchor to a step line; positions before it keep the previous anchor's map. A ramp is a run of anchors.
+// An anchor says step S starts at sample X and a step lasts L samples. Every odd step (counted from PLAY) starts late
+// by swing% of a step, so an even step lasts L * (1 + swing) and an odd one L * (1 - swing); a position inside a step
+// keeps its share of it. setTempoAt() moves the anchor to a step line; positions before it keep the previous anchor's
+// map. A ramp is a run of anchors.
 #pragma once
 #include <stdint.h>
 
@@ -27,15 +28,17 @@ class TickClock {
         cur_ = Seg{step, sample, stepSamples, swingPct / 100.0};
         prev_ = cur_;
     }
-    // A new tempo or swing from `step` on, which starts where the old map put it. Call it for the next step only: just one earlier map is kept.
-    // A step before the current anchor is clamped to it.
+    // A new tempo or swing from `step` on, which starts where the old map put it. Call it for the next step only: just
+    // one earlier map is kept. A step before the current anchor is clamped to it.
     void setTempoAt(uint32_t step, double stepSamples, int swingPct) {
         if (step < cur_.step) step = cur_.step;
         const double at = start(cur_, step);
         if (step != cur_.step) prev_ = cur_;   // a second edit before that step replaces the first
         cur_ = Seg{step, at, stepSamples, swingPct / 100.0};
     }
-    double sampleOf(TickPos p) const { return place(p >> kTickFracBits < TickPos(cur_.step) * cap::kTicksPerStep ? prev_ : cur_, p); }
+    double sampleOf(TickPos p) const {
+        return place(p >> kTickFracBits < TickPos(cur_.step) * cap::kTicksPerStep ? prev_ : cur_, p);
+    }
     double sampleOfStep(uint32_t step) const { return sampleOf(TickPos(step) * kPosPerStep); }
     // Where `step` would start with no swing, for a clock sent out.
     double sampleUnswung(uint32_t step) const {
@@ -53,7 +56,8 @@ class TickClock {
     };
     // where step k (>= s.step) starts
     static double start(const Seg& s, uint32_t k) {
-        // 32-bit: k + 1 can't wrap (a step number is under 2^32 / kTicksPerStep), and the M7 turns a 64-bit count into a double by a library call
+        // 32-bit: k + 1 can't wrap (a step number is under 2^32 / kTicksPerStep), and the M7 turns a 64-bit count into
+        // a double by a library call
         const uint32_t evens = (k + 1) / 2 - (s.step + 1) / 2;   // even step numbers in [s.step, k)
         const uint32_t odds = (k - s.step) - evens;
         return s.sample + double(evens) * s.len * (1.0 + s.late) + double(odds) * s.len * (1.0 - s.late);
@@ -62,12 +66,14 @@ class TickClock {
         // p / kPosPerStep and p % kPosPerStep without a 64-bit divide, a library call on the M7
         const uint32_t tick = static_cast<uint32_t>(p >> kTickFracBits);
         const uint32_t k = tick / cap::kTicksPerStep;
-        const uint32_t inStep = ((tick - k * cap::kTicksPerStep) << kTickFracBits) | (static_cast<uint32_t>(p) & (static_cast<uint32_t>(kPosPerTick) - 1));
+        const uint32_t inStep = ((tick - k * cap::kTicksPerStep) << kTickFracBits) |
+            (static_cast<uint32_t>(p) & (static_cast<uint32_t>(kPosPerTick) - 1));
         const double frac = double(inStep) / double(kPosPerStep);
-        if (k < s.step) return s.sample - double(s.step - k) * s.len + frac * s.len;   // before the first anchor: unswung
+        // before the first anchor: unswung
+        if (k < s.step) return s.sample - double(s.step - k) * s.len + frac * s.len;
         return start(s, k) + frac * s.len * (k % 2 ? 1.0 - s.late : 1.0 + s.late);
     }
     Seg cur_{0, 0.0, 1.0, 0.0}, prev_{0, 0.0, 1.0, 0.0};
 };
 
-}  // namespace core
+}   // namespace core

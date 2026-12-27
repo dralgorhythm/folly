@@ -1,6 +1,8 @@
 // What each engine's level() says of its loudness, against what it renders.
-//   - Between the peak of the last dsp::Level::kBucket samples and of the last two. Exact: the engine hands on the peak of what it writes.
-//   - In its first bucket, never under the peak so far. A sustaining voice is never ranked while held, so it is judged from its release.
+//   - Between the peak of the last dsp::Level::kBucket samples and of the last two. Exact: the engine hands on the peak
+//   of what it writes.
+//   - In its first bucket, never under the peak so far. A sustaining voice is never ranked while held, so it is judged
+//   from its release.
 //   - It reads its velocity until the attack is over: a slow pad is on its way up, not quiet.
 #include <cmath>
 #include <cstdio>
@@ -17,14 +19,21 @@ using namespace enginehost;
 
 namespace {
 
-struct Worst { double db = 0.0; const char* what = ""; int at = 0; };
+struct Worst {
+    double db = 0.0;
+    const char* what = "";
+    int at = 0;
+};
 
 constexpr int holdN = 17632;   // 400 ms, on the segment grid
 
 void one(const EngineDesc& d, int p, int note, uint8_t vel, bool gated, Worst& worst, int& over, int& readings) {
     Lane L(d, d.presets.values(p));
     NoteEvent ev{};
-    ev.step = core::kNoStep; ev.note = (int8_t)note; ev.vel = vel; ev.ratchet = 1;
+    ev.step = core::kNoStep;
+    ev.note = (int8_t)note;
+    ev.vel = vel;
+    ev.ratchet = 1;
     ev.gate = gated ? 96 : 0;   // held until the release at holdN; 0: the engine's one-shot
     d.start(L.voice, L.patch, ev, L.ctx);
     const int maxN = ms(8000);
@@ -51,7 +60,8 @@ void one(const EngineDesc& d, int p, int note, uint8_t vel, bool gated, Worst& w
     }
     auto peak = [&](int lo, int hi) {   // samples, on the grid
         double pk = 0.0;
-        for (int i = lo < 0 ? 0 : lo / kSeg; i < hi / kSeg && i < (int)pieces.size(); ++i) pk = std::fmax(pk, pieces[(size_t)i]);
+        for (int i = lo < 0 ? 0 : lo / kSeg; i < hi / kSeg && i < (int)pieces.size(); ++i)
+            pk = std::fmax(pk, pieces[(size_t)i]);
         return pk;
     };
     bool rising = true;   // it has read the velocity since the note began, and is not falling yet
@@ -71,12 +81,19 @@ void one(const EngineDesc& d, int p, int note, uint8_t vel, bool gated, Worst& w
         const bool bad = first ? l < peak(at - B, at) * 0.9999 : (l < near * 0.9999 || l > far * 1.0001);
         if (bad) {
             ++over;
-            if (getenv("LV_DEBUG") && over < 6) std::printf("  %s note %d vel %d at %d: level %.6f, last bucket %.6f, two %.6f\n", d.presets.name(p), note, vel, at, l, near, far);
+            if (getenv("LV_DEBUG") && over < 6)
+                std::printf("  %s note %d vel %d at %d: level %.6f, last bucket %.6f, two %.6f\n", d.presets.name(p),
+                            note, vel, at, l, near, far);
         }
         const double ahead = peak(at, at + 2 * B);
-        if (ahead > dsp::kTailEnd * hitPk && ahead < far && at >= B) {   // falling: how far over what comes next it reads
+        // falling: how far over what comes next it reads
+        if (ahead > dsp::kTailEnd * hitPk && ahead < far && at >= B) {
             const double db = 20.0 * std::log10(std::fmax(l, 1e-12) / ahead);
-            if (std::fabs(db) > std::fabs(worst.db)) { worst.db = db; worst.what = d.presets.name(p); worst.at = at; }
+            if (std::fabs(db) > std::fabs(worst.db)) {
+                worst.db = db;
+                worst.what = d.presets.name(p);
+                worst.at = at;
+            }
         }
     }
 }
@@ -94,7 +111,7 @@ void halves(const EngineDesc& d) {
     }
 }
 
-}  // namespace
+}   // namespace
 
 int main() {
     alignas(16) unsigned char zero[cap::kVoiceBytes] = {};
@@ -110,8 +127,9 @@ int main() {
             for (int note : {36, 60, 84})
                 for (uint8_t vel : {(uint8_t)127, (uint8_t)50})
                     for (bool gated : {false, true}) one(d, p, note, vel, gated, w, over, readings);
-        std::printf("%-6s level(): %d of %d readings outside its window; falling, the most it reads off what follows %+.1f dB (%s, %.0f ms)\n", d.name, over, readings,
-                    w.db, w.what, w.at * 1000.0 / kSr);
+        std::printf(
+            "%-6s level(): %d of %d readings outside its window; falling, the most it reads off what follows %+.1f dB (%s, %.0f ms)\n",
+            d.name, over, readings, w.db, w.what, w.at * 1000.0 / kSr);
         CHECK(over == 0);
     }
     std::printf("level: %d checks, %d failed\n", gChecks, gFail);

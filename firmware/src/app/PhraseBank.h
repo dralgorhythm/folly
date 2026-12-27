@@ -1,4 +1,5 @@
-// The phrases a lane can scroll through, in SDRAM, filled at start-up and never while playing. Picking one copies it into the project (keepPhrase): a lane never plays from here, so a project plays without the card.
+// The phrases a lane can scroll through, in SDRAM, filled at start-up and never while playing. Picking one copies it
+// into the project (keepPhrase): a lane never plays from here, so a project plays without the card.
 #pragma once
 #include <string.h>
 
@@ -10,14 +11,17 @@ namespace app {
 
 class PhraseBank {
    public:
-    void init(Phrase* store, int capacity, PhraseChords* chords = nullptr) {   // as many as `store`; null: the bank keeps none
+    // as many as `store`; null: the bank keeps none
+    void init(Phrase* store, int capacity, PhraseChords* chords = nullptr) {
         store_ = store;
         chords_ = chords;
         cap_ = capacity;
         n_ = 0;
     }
     void clear() { n_ = 0; }
-    void cut(int n) { if (n < n_) n_ = n; }
+    void cut(int n) {
+        if (n < n_) n_ = n;
+    }
     // Sanitized. False: full, the id is 0, or already held.
     bool add(const Phrase& ph, const PhraseChords* chords = nullptr) {
         if (n_ >= cap_ || !ph.id || find(ph.id) >= 0) return false;
@@ -77,4 +81,4 @@ class PhraseShelf {
     int n_ = 0;
 };
 
-}  // namespace app
+}   // namespace app

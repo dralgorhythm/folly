@@ -19,11 +19,20 @@ constexpr uint32_t kMostSeconds = 4 * 3600;   // for a song that would not end
 
 struct Counter : ByteSink {
     uint32_t bytes = 0;
-    bool write(const void*, size_t n) override { bytes += (uint32_t)n; return true; }
+    bool write(const void*, size_t n) override {
+        bytes += (uint32_t)n;
+        return true;
+    }
 };
 
-bool be32(ByteSink& o, uint32_t v) { const uint8_t b[4] = {(uint8_t)(v >> 24), (uint8_t)(v >> 16), (uint8_t)(v >> 8), (uint8_t)v}; return o.write(b, 4); }
-bool be16(ByteSink& o, uint32_t v) { const uint8_t b[2] = {(uint8_t)(v >> 8), (uint8_t)v}; return o.write(b, 2); }
+bool be32(ByteSink& o, uint32_t v) {
+    const uint8_t b[4] = {(uint8_t)(v >> 24), (uint8_t)(v >> 16), (uint8_t)(v >> 8), (uint8_t)v};
+    return o.write(b, 4);
+}
+bool be16(ByteSink& o, uint32_t v) {
+    const uint8_t b[2] = {(uint8_t)(v >> 8), (uint8_t)v};
+    return o.write(b, 2);
+}
 
 bool delta(ByteSink& o, uint32_t v) {
     uint8_t b[5];
@@ -52,7 +61,8 @@ void* gTransport = nullptr;
 void* gCollector = nullptr;
 bool gTooMany = false;
 
-// A stretch for each run at one tempo (a ramp makes one every second step), its start in samples and in the file's ticks.
+// A stretch for each run at one tempo (a ramp makes one every second step), its start in samples and in the file's
+// ticks.
 struct Stretch {
     uint64_t sample;
     uint32_t tick;
@@ -64,7 +74,7 @@ struct TempoMap {
     int n = 0;
     uint64_t samples = 0;
     uint32_t ticks = 0;
-    double exact = 0;       // before rounding
+    double exact = 0;   // before rounding
     void add(int bpm, uint32_t steps) {
         if (!n || s[n - 1].bpm != bpm) s[n++] = Stretch{samples, ticks, bpm};
         exact += steps * (kRate * 60.0 / bpm / 4.0);
@@ -92,7 +102,9 @@ const TempoMap& tempoMap(const Project& pj, int song) {
 
 class Collector : public NoteSink {
    public:
-    Collector(const Project& pj, const TempoMap& map) : pj_(pj), map_(map) { memset(heldLane_, 0xFF, sizeof heldLane_); }
+    Collector(const Project& pj, const TempoMap& map) : pj_(pj), map_(map) {
+        memset(heldLane_, 0xFF, sizeof heldLane_);
+    }
     uint64_t base = 0;
     int count = 0;
     bool full = false;
@@ -125,7 +137,8 @@ class Collector : public NoteSink {
         end(i, base + (uint64_t)offset);
     }
     void endAll(uint64_t at) {
-        for (int i = 0; i < kHeld; ++i) if (heldLane_[i] != 0xFF) end(i, at);
+        for (int i = 0; i < kHeld; ++i)
+            if (heldLane_[i] != 0xFF) end(i, at);
     }
 
    private:
@@ -137,7 +150,10 @@ class Collector : public NoteSink {
         heldLane_[i] = 0xFF;
     }
     void add(int lane, int status, int note, int vel, uint32_t tick) {
-        if (count >= kEvents) { full = true; return; }
+        if (count >= kEvents) {
+            full = true;
+            return;
+        }
         gEvents[count++] = Event{tick, (uint8_t)lane, (uint8_t)status, (uint8_t)note, (uint8_t)vel};
     }
     const Project& pj_;
@@ -149,8 +165,10 @@ class Collector : public NoteSink {
 // The same run each time: the sequencer starts from its own seed, on a transport of its own.
 bool collect(Project& pj, int song, uint64_t len, Collector& c) {
     Transport& tp = *new (gTransport) Transport;   // some 4 KB: not on the main loop's stack
-    if (song == kRowSong) { tp.songPlaying = 1; tp.startRow = 0; }
-    else tp.pat = (uint8_t)song;
+    if (song == kRowSong) {
+        tp.songPlaying = 1;
+        tp.startRow = 0;
+    } else tp.pat = (uint8_t)song;
     tp.playing = 1;
     tp.playGen = 1;
     Sequencer* seq = new (gSequencer) Sequencer(pj, tp, c);
@@ -191,10 +209,9 @@ bool laneEvents(const Project& pj, const Collector& c, int lane, uint32_t end, B
     return ok && delta(o, end > last ? end - last : 0);
 }
 
-}  // namespace
+}   // namespace
 
 bool midiTooManyNotes() { return gTooMany; }
-
 
 void midiExportInit() {
     if (gEvents) return;
@@ -211,20 +228,26 @@ bool writeSongMidi(Project& pj, int song, const SampleLib* lib, ByteSink& out) {
     gTooMany = false;
     const TempoMap& map = tempoMap(pj, song);
     Collector& c = *new (gCollector) Collector(pj, map);   // 1.2 KB: not on the stack
-    if (!collect(pj, song, map.samples, c)) { gTooMany = true; return false; }
+    if (!collect(pj, song, map.samples, c)) {
+        gTooMany = true;
+        return false;
+    }
     const uint32_t end = map.ticks;   // rests and all: a track ends where the song does
     int tracks = 1;
     for (int l = 0; l < kLanes; ++l) tracks += c.notes[l] ? 1 : 0;
 
-    bool ok = out.write("MThd", 4) && be32(out, 6) && be16(out, 1) && be16(out, (uint32_t)tracks) && be16(out, kMidiPpq);
+    bool ok =
+        out.write("MThd", 4) && be32(out, 6) && be16(out, 1) && be16(out, (uint32_t)tracks) && be16(out, kMidiPpq);
     Counter head;
     const auto tempoTrack = [&](ByteSink& o) {   // the name, 4/4, then a tempo a stretch
-        static const uint8_t kFourFour[] = {0x00, 0xFF, 0x58, 0x04, 0x04, 0x02, 0x18, 0x08}, kEnd[] = {0x00, 0xFF, 0x2F, 0x00};
+        static const uint8_t kFourFour[] = {0x00, 0xFF, 0x58, 0x04, 0x04, 0x02, 0x18, 0x08},
+                             kEnd[] = {0x00, 0xFF, 0x2F, 0x00};
         bool good = text(o, 0x03, pj.name) && o.write(kFourFour, sizeof kFourFour);
         uint32_t last = 0;
         for (int i = 0; i < map.n && good; ++i) {
             const uint32_t usPerBeat = (uint32_t)(60000000.0 / map.s[i].bpm + 0.5);
-            const uint8_t tempo[] = {0xFF, 0x51, 0x03, (uint8_t)(usPerBeat >> 16), (uint8_t)(usPerBeat >> 8), (uint8_t)usPerBeat};
+            const uint8_t tempo[] = {
+                0xFF, 0x51, 0x03, (uint8_t)(usPerBeat >> 16), (uint8_t)(usPerBeat >> 8), (uint8_t)usPerBeat};
             good = delta(o, map.s[i].tick - last) && o.write(tempo, sizeof tempo);
             last = map.s[i].tick;
         }
@@ -238,7 +261,8 @@ bool writeSongMidi(Project& pj, int song, const SampleLib* lib, ByteSink& out) {
         Str<48> name;
         name.add("Lane ").num(l + 1);
         const Sound& so = pj.sounds[l];
-        if (so.engine == core::unit::Sampler && lib && so.params[0] >= 0 && so.params[0] < lib->count) name.ch(' ').add(lib->items[so.params[0]].name);
+        if (so.engine == core::unit::Sampler && lib && so.params[0] >= 0 && so.params[0] < lib->count)
+            name.ch(' ').add(lib->items[so.params[0]].name);
         else name.add(" Part ").add(kPartName[l]);
         const auto track = [&](ByteSink& o) {
             static const uint8_t kEnd[] = {0xFF, 0x2F, 0x00};
@@ -251,4 +275,4 @@ bool writeSongMidi(Project& pj, int song, const SampleLib* lib, ByteSink& out) {
     return ok;
 }
 
-}  // namespace app
+}   // namespace app

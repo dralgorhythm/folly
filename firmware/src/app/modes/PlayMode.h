@@ -7,8 +7,8 @@
 
 namespace app {
 
-// HOME, for playing: over the screen the band (FxMode::bindBand), under it the lane picked, each knob below the band's own of its kind; with the knob key held,
-// the one behind each.
+// HOME, for playing: over the screen the band (FxMode::bindBand), under it the lane picked, each knob below the band's
+// own of its kind; with the knob key held, the one behind each.
 class PlayMode final : public ModeController {
    public:
     enum Tag : int16_t { Thin = B::Mode + 90 };   // past FxMode's, whose FxParam HOME binds too
@@ -31,6 +31,6 @@ class PlayMode final : public ModeController {
     FxMode& fx_;
 };
 
-}  // namespace app
+}   // namespace app
 
 #endif

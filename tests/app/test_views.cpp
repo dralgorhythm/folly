@@ -1,5 +1,6 @@
-// The panel map (app/modes/Views.h): one key opens one page, the key again goes back, and docs/SCREENS.md is this table.
-// DBOY_UPDATE_GOLDEN=1 tests/build/views_test rewrites docs/SCREENS.md. More faces than kFacesPerKey is reported, not failed.
+// The panel map (app/modes/Views.h): one key opens one page, the key again goes back, and docs/SCREENS.md is this
+// table. DBOY_UPDATE_GOLDEN=1 tests/build/views_test rewrites docs/SCREENS.md. More faces than kFacesPerKey is
+// reported, not failed.
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -17,7 +18,10 @@
 static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& what) {
     ++checks;
-    if (!c) { ++fails; printf("FAIL %s\n", what.c_str()); }
+    if (!c) {
+        ++fails;
+        printf("FAIL %s\n", what.c_str());
+    }
 }
 
 static std::vector<std::pair<UnitId, std::string>> engineKinds() {
@@ -53,9 +57,10 @@ static std::string screensDoc() {
             for (int k = 0; k < n; ++k) screens.insert(std::string(v.name) + "/" + faceOf(v.place, e.first, k).name);
         }
         const bool snd = soundPlace(v.place);
-        o << "| " << (v.behind ? "nine dots + " : "") << app::keymap::capRow(v.key)->words << " | " << v.name << " | " << (snd ? "by engine, below" : facesText(v.place, core::unit::Prism)) << " | "
-          << (snd ? "by engine, below" : facesText(v.place, core::unit::Sampler)) << " | " << (v.performs ? "yes" : "no") << " | "
-          << (v.built ? "yes" : "not yet") << " |\n";
+        o << "| " << (v.behind ? "nine dots + " : "") << app::keymap::capRow(v.key)->words << " | " << v.name << " | "
+          << (snd ? "by engine, below" : facesText(v.place, core::unit::Prism)) << " | "
+          << (snd ? "by engine, below" : facesText(v.place, core::unit::Sampler)) << " | "
+          << (v.performs ? "yes" : "no") << " | " << (v.built ? "yes" : "not yet") << " |\n";
     }
     o << "\n## The whole mix: SHIFT and the page's key, in gold\n\n"
          "The key alone is the lane's. EXCITE and BODY have no such half: with SHIFT they open as they do alone. SHIFT and STEPS, NOTES, WORLD or HARMONY turn the lane keys to steps, notes, doors or chords.\n\n| SHIFT + | Pages |\n|---|---|\n";
@@ -64,7 +69,10 @@ static std::string screensDoc() {
         const int n = wholeFacesOf(v.place);
         if (!n) continue;
         o << "| " << app::keymap::capRow(v.key)->words << " (" << v.name << ") | ";
-        for (int k = 0; k < n; ++k) { o << (k ? ", " : "") << wholeFaceOf(v.place, k).name; screens.insert(std::string("whole ") + v.name + "/" + wholeFaceOf(v.place, k).name); }
+        for (int k = 0; k < n; ++k) {
+            o << (k ? ", " : "") << wholeFaceOf(v.place, k).name;
+            screens.insert(std::string("whole ") + v.name + "/" + wholeFaceOf(v.place, k).name);
+        }
         o << " |\n";
         if (n > deepest) deepest = n;
     }
@@ -85,8 +93,10 @@ static std::string screensDoc() {
          "table in Views.cpp.\n\n"
          "| Engine | EXCITE | BODY | COLOUR |\n|---|---|---|---|\n";
     for (const auto& e : kinds)
-        o << "| " << e.second << " | " << facesText(Place::Excite, e.first) << " | " << facesText(Place::Body, e.first) << " | " << facesText(Place::Colour, e.first) << " |\n";
-    o << "\nScreens: " << screens.size() << ". Deepest key: " << deepest << " faces (soft ceiling " << kFacesPerKey << ").\n";
+        o << "| " << e.second << " | " << facesText(Place::Excite, e.first) << " | " << facesText(Place::Body, e.first)
+          << " | " << facesText(Place::Colour, e.first) << " |\n";
+    o << "\nScreens: " << screens.size() << ". Deepest key: " << deepest << " faces (soft ceiling " << kFacesPerKey
+      << ").\n";
     return o.str();
 }
 
@@ -96,10 +106,14 @@ int main() {
     for (int i = 0; i < kViewCount; ++i) {
         const ViewRow& v = kViews[i];
         ok((int)v.place == i, std::string(v.name) + " sits at its Place");
-        ok(keys.insert((int)v.key + (v.behind ? 100 : 0)).second, std::string(v.name) + ": its key opens no other page");
+        ok(keys.insert((int)v.key + (v.behind ? 100 : 0)).second,
+           std::string(v.name) + ": its key opens no other page");
         ok((v.behind ? viewBehind(v.key) : viewOfKey(v.key)) == &v, std::string(v.name) + " is what its key opens");
         for (const auto& e : engineKinds())
-            if (facesOf(v.place, e.first) > kFacesPerKey) printf("REPORT %s on %s has %d faces, over the soft ceiling of %d: it needs a reason in the pull request\n", v.name, e.second.c_str(), facesOf(v.place, e.first), kFacesPerKey);
+            if (facesOf(v.place, e.first) > kFacesPerKey)
+                printf(
+                    "REPORT %s on %s has %d faces, over the soft ceiling of %d: it needs a reason in the pull request\n",
+                    v.name, e.second.c_str(), facesOf(v.place, e.first), kFacesPerKey);
     }
     for (Key k : {Key::Shift, Key::Fill, Key::StepK, Key::Spare, Key::SongK, Key::Play, Key::Stop, Key::Ok})
         ok(viewOfKey(k) == nullptr, std::string("a held or acting key is no page: ") + std::to_string((int)k));
@@ -108,29 +122,47 @@ int main() {
         for (Place p : {Place::Excite, Place::Body, Place::Colour})
             for (int f = 0; f < facesOf(p, e.first); ++f) {
                 const Face fc = faceOf(p, e.first, f);
-                ok(placeOfSoundPage(fc.page, e.first) == p && (!isDescFace(fc.page) || placeOfAnyPage(fc.page) == p), e.second + " " + fc.name + " belongs to its place");
+                ok(placeOfSoundPage(fc.page, e.first) == p && (!isDescFace(fc.page) || placeOfAnyPage(fc.page) == p),
+                   e.second + " " + fc.name + " belongs to its place");
             }
-        ok(faceOf(Place::Colour, e.first, 0).page == kFaceColour, e.second + ": COLOUR opens on the shared COLOUR page");
+        ok(faceOf(Place::Colour, e.first, 0).page == kFaceColour,
+           e.second + ": COLOUR opens on the shared COLOUR page");
     }
 
     // on every engine; a page not built yet says so and leaves the screen alone
-    std::vector<std::pair<int, UnitId>> lanes = {{0, core::unit::Prism}, {7, core::unit::Sampler}};   // lane 1: a new lane's PRISM
-    for (int i = 0; i < engines::count(); ++i) if (engines::at(i)->id != core::unit::Prism) lanes.push_back({2, engines::at(i)->id});
+    // lane 1: a new lane's PRISM
+    std::vector<std::pair<int, UnitId>> lanes = {{0, core::unit::Prism}, {7, core::unit::Sampler}};
+    for (int i = 0; i < engines::count(); ++i)
+        if (engines::at(i)->id != core::unit::Prism) lanes.push_back({2, engines::at(i)->id});
     for (const auto& le : lanes) {
         const int lane = le.first;
         for (int i = 0; i < kViewCount; ++i) {
             const ViewRow& v = kViews[i];
-            if (v.place == Place::Home || v.place == Place::Rec) continue;   // HOME is where the walk starts; REC is the recorder's own key
+            // HOME is where the walk starts; REC is the recorder's own key
+            if (v.place == Place::Home || v.place == Place::Rec) continue;
             Rig r;
             if (r.sound(lane).engine != le.second) makeSound(r.sound(lane), le.second, engines::paramsOf);
-            r.ui->layerDown(lane); r.ui->layerUp(lane);
-            const std::string at = std::string(v.name) + " on lane " + std::to_string(lane + 1) + " (engine " + std::to_string(le.second) + ")";
+            r.ui->layerDown(lane);
+            r.ui->layerUp(lane);
+            const std::string at = std::string(v.name) + " on lane " + std::to_string(lane + 1) + " (engine " +
+                std::to_string(le.second) + ")";
             r.openRow(v);
-            if (!v.built) { ok(r.ui->mode() == Mode::Play && r.ui->toast(), at + ": not built, says so, stays home"); continue; }
+            if (!v.built) {
+                ok(r.ui->mode() == Mode::Play && r.ui->toast(), at + ": not built, says so, stays home");
+                continue;
+            }
             ok(r.ui->place() == v.place && r.ui->face() == 0, at + ": the key opens it on face one");
             const int n = r.ui->faces();
-            for (int f = 1; f < n; ++f) { r.key(Key::Right); ok(r.ui->place() == v.place && r.ui->face() == f, at + ": RIGHT to face " + std::to_string(f + 1)); }
-            if (n > 1) { r.key(Key::Right); ok(r.ui->face() == 0, at + ": and round"); r.key(Key::Left); ok(r.ui->face() == n - 1, at + ": LEFT goes back round"); }
+            for (int f = 1; f < n; ++f) {
+                r.key(Key::Right);
+                ok(r.ui->place() == v.place && r.ui->face() == f, at + ": RIGHT to face " + std::to_string(f + 1));
+            }
+            if (n > 1) {
+                r.key(Key::Right);
+                ok(r.ui->face() == 0, at + ": and round");
+                r.key(Key::Left);
+                ok(r.ui->face() == n - 1, at + ": LEFT goes back round");
+            }
             r.openRow(v);
             ok(r.ui->mode() == Mode::Play, at + ": the key again goes home");
         }
@@ -140,21 +172,33 @@ int main() {
         const ViewRow& v = kViews[i];
         const int n = wholeFacesOf(v.place), first = MixPages::wholeOf(v.place);
         const bool mod = v.place == Place::Movers;   // (its own page, with the mix's four)
-        ok((n > 0) == (first >= 0 || mod), std::string(v.name) + ": the names and the pages agree on whether it has a whole mix");
+        ok((n > 0) == (first >= 0 || mod),
+           std::string(v.name) + ": the names and the pages agree on whether it has a whole mix");
         if (!n) continue;
         Rig r;
         r.shiftKey(v.key);
-        ok(r.ui->wholeMix() && r.ui->keyPlace() == v.place && r.ui->faces() == n && (mod || r.ui->mixPages().page() == first), std::string(v.name) + " with nine dots: its other half");
-        for (int f = 1; f <= n; ++f) { r.key(Key::Right); ok(r.ui->keyPlace() == v.place && r.ui->face() == f % n && (mod || r.ui->mixPages().page() == first + f % n), std::string(v.name) + ": the arrows stay in it"); }
+        ok(r.ui->wholeMix() && r.ui->keyPlace() == v.place && r.ui->faces() == n &&
+               (mod || r.ui->mixPages().page() == first),
+           std::string(v.name) + " with nine dots: its other half");
+        for (int f = 1; f <= n; ++f) {
+            r.key(Key::Right);
+            ok(r.ui->keyPlace() == v.place && r.ui->face() == f % n &&
+                   (mod || r.ui->mixPages().page() == first + f % n),
+               std::string(v.name) + ": the arrows stay in it");
+        }
         r.key(v.key);
-        ok(!r.ui->wholeMix() && r.ui->place() == v.place && r.ui->face() == 0, std::string(v.name) + " alone: the lane's");
-        r.shiftKey(v.key); r.shiftKey(v.key);
+        ok(!r.ui->wholeMix() && r.ui->place() == v.place && r.ui->face() == 0,
+           std::string(v.name) + " alone: the lane's");
+        r.shiftKey(v.key);
+        r.shiftKey(v.key);
         ok(r.ui->mode() == Mode::Play, std::string(v.name) + ": the same twice goes back");
     }
-    for (const Key k : {Key::Flt1, Key::Flt2}) {   // (STEPS, NOTES, WORLD and HARMONY: what the lane keys are, ctest lane_keys)
+    // (STEPS, NOTES, WORLD and HARMONY: what the lane keys are, ctest lane_keys)
+    for (const Key k : {Key::Flt1, Key::Flt2}) {
         Rig r;
         r.shiftKey(k);
-        ok(r.ui->place() == viewOfKey(k)->place && !r.ui->wholeMix(), std::string(viewOfKey(k)->name) + " has nothing for everybody: nine dots change nothing");
+        ok(r.ui->place() == viewOfKey(k)->place && !r.ui->wholeMix(),
+           std::string(viewOfKey(k)->name) + " has nothing for everybody: nine dots change nothing");
     }
 
     const std::string doc = screensDoc(), path = DBOY_SCREENS_DOC;
@@ -165,7 +209,8 @@ int main() {
         std::ifstream in(path);
         std::stringstream have;
         have << in.rdbuf();
-        ok(have.str() == doc, "docs/SCREENS.md is the panel map as built (DBOY_UPDATE_GOLDEN=1 tests/build/views_test rewrites it)");
+        ok(have.str() == doc,
+           "docs/SCREENS.md is the panel map as built (DBOY_UPDATE_GOLDEN=1 tests/build/views_test rewrites it)");
     }
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

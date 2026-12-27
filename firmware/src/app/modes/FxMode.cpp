@@ -11,8 +11,12 @@
 
 namespace app {
 
-static_assert((int)SLOT_DELAY == (int)FX_DELAY && (int)SLOT_REVERB == (int)FX_REVERB && (int)SLOT_CHORUS == (int)FX_CHORUS, "a slot's effect is its FX view");
-static_assert(kFxValues <= FxMode::kArgStride && kCompValues <= FxMode::kArgStride && FxMode::pack(FX_SLOTS, kSlotValues - 1) <= 127 && FX_SLOTS == FX_VIEWS - 1, "a packed knob fits Bind::arg");
+static_assert((int)SLOT_DELAY == (int)FX_DELAY && (int)SLOT_REVERB == (int)FX_REVERB &&
+                  (int)SLOT_CHORUS == (int)FX_CHORUS,
+              "a slot's effect is its FX view");
+static_assert(kFxValues <= FxMode::kArgStride && kCompValues <= FxMode::kArgStride &&
+                  FxMode::pack(FX_SLOTS, kSlotValues - 1) <= 127 && FX_SLOTS == FX_VIEWS - 1,
+              "a packed knob fits Bind::arg");
 
 int16_t& FxMode::song(int arg) const { return fxValues(p_.project().fx, viewOf(arg), 0)[indexOf(arg)]; }
 
@@ -25,20 +29,24 @@ bool FxMode::anyDuck() const {
     constexpr int kLaneDuck = kLockColour + engines::colour::DUCK;
     const Project& pj = p_.project();
     const Ground& g = p_.pattern();
-    for (int s = 0; s < kSounds; ++s) if (s != pj.fx.comp[kFxDuckSource] && pj.sounds[s].colour[engines::colour::DUCK] > 0) return true;
-    for (int i = 0; i < g.nLocks; ++i) if (g.locks[i].key == kLaneDuck && g.locks[i].value > 0) return true;
+    for (int s = 0; s < kSounds; ++s)
+        if (s != pj.fx.comp[kFxDuckSource] && pj.sounds[s].colour[engines::colour::DUCK] > 0) return true;
+    for (int i = 0; i < g.nLocks; ++i)
+        if (g.locks[i].key == kLaneDuck && g.locks[i].value > 0) return true;
     return false;
 }
 
 bool FxMode::stepsBring(int key) const {
     const Ground& g = p_.pattern();
-    for (int i = 0; i < g.nLocks; ++i) if (g.locks[i].key == key) return true;
+    for (int i = 0; i < g.nLocks; ++i)
+        if (g.locks[i].key == key) return true;
     return false;
 }
 
 int FxMode::laneColour(int param) const {
     const int key = kLockColour + param;
-    return p_.lockHas(key) ? lockValue(p_.pattern(), p_.lockPos(), (uint8_t)key, 0) : p_.project().sounds[p_.curSound()].colour[param];
+    return p_.lockHas(key) ? lockValue(p_.pattern(), p_.lockPos(), (uint8_t)key, 0)
+                           : p_.project().sounds[p_.curSound()].colour[param];
 }
 
 void FxMode::bindBand(Bind b[kKnobs]) {
@@ -57,7 +65,9 @@ void FxMode::bindBandBehind(Bind b[kKnobs]) {
 // A RESO behind a FILTER that is off is not heard: the lane's, or everything's
 bool FxMode::needsFilter(const Bind& b) const {
     const Sound& so = p_.sound();
-    if (b.id == LaneColour) return !engines::colour::filterOpen(so.colour[engines::colour::FILTER]) && !moved(so.movers, cap::kMovers, MTGT_FILTER);
+    if (b.id == LaneColour)
+        return !engines::colour::filterOpen(so.colour[engines::colour::FILTER]) &&
+            !moved(so.movers, cap::kMovers, MTGT_FILTER);
     return b.id == FxParam && b.arg == pack(FX_PUNCH, kPunchReso) && !punchAmount(p_.project().fx.punch[kPunchAmount]);
 }
 
@@ -68,7 +78,10 @@ bool FxMode::describeBand(const Bind& b, Cell& c) const {
     const bool pump = b.arg == pack(FX_COMP, kFxDuckDepth);
     if (pump) c.idle = !anyDuck();
     c.label.clear();
-    c.label.add("ALL ").add(pump ? "PUMP" : b.arg == pack(FX_PUNCH, kPunchReso) ? "RESO" : fxLabel(p_.project().fx, FX_PUNCH, kPunchAmount));
+    c.label.add("ALL ").add(pump ? "PUMP"
+                                : b.arg == pack(FX_PUNCH, kPunchReso)
+                                ? "RESO"
+                                : fxLabel(p_.project().fx, FX_PUNCH, kPunchAmount));
     return true;
 }
 
@@ -87,7 +100,8 @@ bool FxMode::describe(const Bind& bd, Cell& c) const {
         c.bar = travelOf(d, d.hi, v);
         c.col = kPartHex[s];
         c.lock = p_.lockHas(kLockColour + bd.arg);
-        c.idle = bd.arg == engines::colour::DUCK && s == p_.project().fx.comp[kFxDuckSource];   // the source never ducks itself
+        // the source never ducks itself
+        c.idle = bd.arg == engines::colour::DUCK && s == p_.project().fx.comp[kFxDuckSource];
         return true;
     }
     if (bd.id != FxParam) return false;
@@ -101,7 +115,10 @@ bool FxMode::describe(const Bind& bd, Cell& c) const {
         c.dis = true;
         c.why = Toast::SetupNotLockable;
     }
-    if (fxIgnored(pj.fx, view, idx)) { c.dis = true; c.why = Toast::NotUsedByModel; }
+    if (fxIgnored(pj.fx, view, idx)) {
+        c.dis = true;
+        c.why = Toast::NotUsedByModel;
+    }
     return true;
 }
 
@@ -133,7 +150,9 @@ void FxMode::stepsKeep(int arg) {   // the steps may hold the value: the knob tu
         if (strcmp(page, name)) what.add(page).ch(' ');
         p_.say(Toast::StepsKeep, what.add(name).c_str(), n);
     }
-    else if (view == FX_COMP && idx >= kFxDuckDepth && idx != kFxMost && !anyDuck()) p_.say(Toast::NoLaneDucks);   // every lane's own DUCK is at 0
+    // every lane's own DUCK is at 0
+    else if (view == FX_COMP && idx >= kFxDuckDepth && idx != kFxMost && !anyDuck())
+        p_.say(Toast::NoLaneDucks);
 }
 
 int FxMode::shown(int arg) const {
@@ -143,13 +162,20 @@ int FxMode::shown(int arg) const {
 
 void FxMode::put(int arg, int v) {
     const int key = lockKey(arg);
-    if (p_.lockPos() >= 0) { if (key >= 0) p_.lockTo(key, Panel::toLock(key, v)); return; }   // then the project's value is back
+    // then the project's value is back
+    if (p_.lockPos() >= 0) {
+        if (key >= 0) p_.lockTo(key, Panel::toLock(key, v));
+        return;
+    }
     song(arg) = (int16_t)v;
     stepsKeep(arg);
 }
 
 bool FxMode::gap(const Bind& bd, float& g) const {
-    if (bd.id == LaneColour) { g = 0.0f; return true; }
+    if (bd.id == LaneColour) {
+        g = 0.0f;
+        return true;
+    }
     if (bd.id != FxParam) return false;
     const int n = fxStops(p_.project().fx, viewOf(bd.arg), indexOf(bd.arg));
     g = n > 1 ? 1.0f / (float)(n - 1) : 0.0f;
@@ -157,7 +183,10 @@ bool FxMode::gap(const Bind& bd, float& g) const {
 }
 
 float FxMode::bar(const Bind& bd) const {
-    if (bd.id == LaneColour) { const core::ParamDef& d = engines::colour::kParamDefs[bd.arg]; return travelOf(d, d.hi, laneColour(bd.arg)); }
+    if (bd.id == LaneColour) {
+        const core::ParamDef& d = engines::colour::kParamDefs[bd.arg];
+        return travelOf(d, d.hi, laneColour(bd.arg));
+    }
     return bd.id == FxParam ? fxPlace(p_.project().fx, viewOf(bd.arg), indexOf(bd.arg), shown(bd.arg)) : -1.0f;
 }
 
@@ -171,4 +200,4 @@ void FxMode::switchOff(int fx, const char* name) {
     p_.dirty();
 }
 
-}  // namespace app
+}   // namespace app

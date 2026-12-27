@@ -1,7 +1,7 @@
-// The project loader under any bytes: readProject stays inside its buffers (ASan, UBSan) and never hangs; a refused file leaves the project
-// untouched; an accepted one is valid, and saves and loads to the same bytes.
-// main() is a deterministic run for CI (half the files re-stamped so the CRC passes and the body reaches sanitize); LLVMFuzzerTestOneInput is for
-// long local runs (clang: -DDBOY_LIBFUZZER -fsanitize=fuzzer,address,undefined).
+// The project loader under any bytes: readProject stays inside its buffers (ASan, UBSan) and never hangs; a refused
+// file leaves the project untouched; an accepted one is valid, and saves and loads to the same bytes. main() is a
+// deterministic run for CI (half the files re-stamped so the CRC passes and the body reaches sanitize);
+// LLVMFuzzerTestOneInput is for long local runs (clang: -DDBOY_LIBFUZZER -fsanitize=fuzzer,address,undefined).
 //   DBOY_FUZZ_ITERS=N    iterations of main() (default 5000, ~12 s under the sanitizers)
 //   DBOY_FUZZ_SEEDS=dir  also write the seed files there (a libFuzzer corpus)
 #include <stdio.h>
@@ -52,7 +52,12 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t n) {
 }
 #else
 static uint32_t rng = 0x2545F491u;
-static uint32_t next() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return rng; }
+static uint32_t next() {
+    rng ^= rng << 13;
+    rng ^= rng >> 17;
+    rng ^= rng << 5;
+    return rng;
+}
 
 // For splices that keep the frame.
 static std::vector<size_t> sections(const std::vector<uint8_t>& f) {
@@ -68,7 +73,7 @@ static std::vector<size_t> sections(const std::vector<uint8_t>& f) {
     return at;
 }
 
-static void mutate(std::vector<uint8_t>& f, const std::vector<std::vector<uint8_t>>& seeds) {
+static void mutate(std::vector<uint8_t>& f, const std::vector<std::vector<uint8_t> >& seeds) {
     const int edits = 1 + (int)(next() % 8);
     for (int e = 0; e < edits && !f.empty(); ++e) {
         const size_t at = next() % f.size();
@@ -106,7 +111,7 @@ static void mutate(std::vector<uint8_t>& f, const std::vector<std::vector<uint8_
 int main() {
     const char* env = getenv("DBOY_FUZZ_ITERS");
     const long iters = env ? atol(env) : 5000;
-    std::vector<std::vector<uint8_t>> seeds;
+    std::vector<std::vector<uint8_t> > seeds;
     static Project p;
     makeProject(p, registryParams);
     seeds.push_back(save(p));
@@ -116,7 +121,8 @@ int main() {
     for (Ground& g : p.grounds) {
         g.bars = cap::kGroundBars;
         for (int i = 0; i < cap::kGroundSteps; i += 3) setStepOn(g.steps[i], true);
-        for (int i = 0; i < cap::kGroundLocks; ++i) setLock(g, (i * 7) % cap::kGroundSteps, (uint8_t)(i % 90), (int16_t)(i * 13));
+        for (int i = 0; i < cap::kGroundLocks; ++i)
+            setLock(g, (i * 7) % cap::kGroundSteps, (uint8_t)(i % 90), (int16_t)(i * 13));
     }
     for (int i = 0; i < cap::kMintedCards; ++i) {   // section DECK
         MintedCard& m = p.minted[i];
@@ -124,7 +130,9 @@ int main() {
         m.slot = (uint8_t)(i % 3);
         m.nFx = cap::kMintFx;
         memcpy(m.name, "FUZZ 01", 8);
-        for (int k = 0; k < cap::kMintFx; ++k) m.fx[k] = MintFx{(uint8_t)((i + k) % 14), (uint8_t)((i * 3 + k) % 12), (uint8_t)(k % 8), (uint8_t)k, (int16_t)(k * 90 - 200), (uint16_t)(k % cap::kLanes)};
+        for (int k = 0; k < cap::kMintFx; ++k)
+            m.fx[k] = MintFx{(uint8_t)((i + k) % 14), (uint8_t)((i * 3 + k) % 12), (uint8_t)(k % 8), (uint8_t)k,
+                             (int16_t)(k * 90 - 200), (uint16_t)(k % cap::kLanes)};
         p.hand[i] = m.id;
     }
     sanitize(p, registryParams);
@@ -133,7 +141,10 @@ int main() {
         for (size_t i = 0; i < seeds.size(); ++i) {
             char path[512];
             snprintf(path, sizeof(path), "%s/seed%zu.nmpj", dir, i);
-            if (FILE* fp = fopen(path, "wb")) { fwrite(seeds[i].data(), 1, seeds[i].size(), fp); fclose(fp); }
+            if (FILE* fp = fopen(path, "wb")) {
+                fwrite(seeds[i].data(), 1, seeds[i].size(), fp);
+                fclose(fp);
+            }
         }
     long accepted = 0;
     for (const std::vector<uint8_t>& s : seeds) accepted += fuzzOne(s.data(), s.size());

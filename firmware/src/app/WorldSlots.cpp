@@ -19,7 +19,8 @@ void WorldSlots::start(core::Tick at) {
     setLeads(gi);
     nextStep();
     memset(heard_, 0, sizeof(heard_));
-    heardAt_ = 0;   // the ring settles two hits on one tick: start from the same place each PLAY, or a song replays differently
+    // the ring settles two hits on one tick: start from the same place each PLAY, or a song replays differently
+    heardAt_ = 0;
 }
 
 void WorldSlots::latch(Run& r, const uint8_t* knobs, uint8_t mischief) {
@@ -40,14 +41,19 @@ void WorldSlots::startSlot(Run& r, int s, int gi, core::Tick at) {
     memset(r.placed, 0, sizeof(r.placed));
 }
 
-// A slot's lead comes from its QUANTIZE and the lanes that LEAN early; a slot another hears runs at least as far ahead as its listener (C2 host rule). A higher slot never feeds a lower one (hear()).
+// A slot's lead comes from its QUANTIZE and the lanes that LEAN early; a slot another hears runs at least as far ahead
+// as its listener (C2 host rule). A higher slot never feeds a lower one (hear()).
 void WorldSlots::setLeads(int gi) {
     const Ground& g = pj_.grounds[gi];
-    for (int s = 0; s < cap::kWorldSlots; ++s) slots_[s].lead = worlds::lead(g.worlds[s].quantize, (core::Tick)qGridTicks(g.worlds[s].grid));
+    for (int s = 0; s < cap::kWorldSlots; ++s)
+        slots_[s].lead = worlds::lead(g.worlds[s].quantize, (core::Tick)qGridTicks(g.worlds[s].grid));
     // The World a lane is in as it plays, and the one it was asked into: until the bar line both must be ahead enough.
     const bool playing = tp_.pat == gi;
-    const auto slotOf = [&](int li, bool asked) { return asked || !playing ? (int)seatOf(g.lanes[li]) : (int)tp_.seat[li]; };
-    for (int li = 0; li < kLanes; ++li) {   // a lane that leans early needs its world's hits that much ahead (a FOLLOW lane: those of the lane it echoes)
+    const auto slotOf = [&](int li, bool asked) {
+        return asked || !playing ? (int)seatOf(g.lanes[li]) : (int)tp_.seat[li];
+    };
+    // a lane that leans early needs its world's hits that much ahead (a FOLLOW lane: those of the lane it echoes)
+    for (int li = 0; li < kLanes; ++li) {
         const int early = -g.lanes[li].lean;
         for (const bool asked : {false, true}) {
             if (early <= 0) break;
@@ -69,14 +75,16 @@ void WorldSlots::setLeads(int gi) {
     }
     core::Tick most = 1;   // a hit may be pulled half a grid early onto its line
     for (int s = 0; s < cap::kWorldSlots; ++s) {
-        const core::Tick t = slots_[s].lead + worlds::lead(g.worlds[s].quantize, (core::Tick)qGridTicks(g.worlds[s].grid));
+        const core::Tick t =
+            slots_[s].lead + worlds::lead(g.worlds[s].quantize, (core::Tick)qGridTicks(g.worlds[s].grid));
         if (worlds::find(g.worlds[s].type) && t > most) most = t;
     }
     settles_ = clampi((int)((most + cap::kTicksPerStep - 1) / cap::kTicksPerStep), 1, cap::kStepsPerBar - 1);
 }
 
-// The World a slot hears has a tick due no later than the slot's own next: its hits may be pulled back that far, so they come first.
-// Asks the seats as they play and as asked. A home copy asks its fellow home copy. A slot TEMP left alone hears a released World's home copy from the landing on, so it waits for both.
+// The World a slot hears has a tick due no later than the slot's own next: its hits may be pulled back that far, so
+// they come first. Asks the seats as they play and as asked. A home copy asks its fellow home copy. A slot TEMP left
+// alone hears a released World's home copy from the landing on, so it waits for both.
 bool WorldSlots::waits(const Run& r, int s, bool home) const {
     const Ground& g = pj_.grounds[r.ground];
     const uint8_t li = g.worlds[s].hear;
@@ -109,8 +117,10 @@ int WorldSlots::pick(uint64_t end) {
 }
 
 void WorldSlots::run(uint64_t end, int frames, bool stepped, bool running, Tap tap, void* ctx, uint32_t nowMs) {
-    for (int s = 0; s < cap::kWorldSlots; ++s) if (tp_.temp.worlds || shadow_[s].on) shadows(s, running);
-    // Empty slots first: they cost nothing. One a bar line makes due later waits for the next block on purpose: its World starts on its own tick all the same.
+    for (int s = 0; s < cap::kWorldSlots; ++s)
+        if (tp_.temp.worlds || shadow_[s].on) shadows(s, running);
+    // Empty slots first: they cost nothing. One a bar line makes due later waits for the next block on purpose: its
+    // World starts on its own tick all the same.
     for (int s = 0; s < cap::kWorldSlots; ++s)
         if (!slots_[s].slot.desc && due(dueTick(slots_[s]), end, due_[s])) (void)tick(s, false, tap, ctx, nowMs);
     const int shares = (frames + kShare - 1) / kShare - (stepped ? 1 : 0);
@@ -129,7 +139,9 @@ void WorldSlots::run(uint64_t end, int frames, bool stepped, bool running, Tap t
     nextStep();
 }
 
-// TEMP's shadow of slot s (app/Temp.h). Starts once the main loop has marked the slot, and before the slot latches the moved knobs: the copy is the world as it stood. Handed back once the release has landed and the tweaked copy has proposed all that can fall before the landing. Dropped when TEMP + PRINT kept the tweak.
+// TEMP's shadow of slot s (app/Temp.h). Starts once the main loop has marked the slot, and before the slot latches the
+// moved knobs: the copy is the world as it stood. Handed back once the release has landed and the tweaked copy has
+// proposed all that can fall before the landing. Dropped when TEMP + PRINT kept the tweak.
 void WorldSlots::shadows(int s, bool running) {
     Shadow& sh = shadow_[s];
     const TempLog& lg = tp_.temp;
@@ -145,12 +157,15 @@ void WorldSlots::shadows(int s, bool running) {
         home_[s] = r;
         dueHome_[s] = due_[s];
         const uint8_t bit = (uint8_t)(1u << s), homeBit = (uint8_t)(1u << (cap::kWorldSlots + s));
-        for (HeardHit& h : heard_) h.taken = (uint8_t)((h.taken & ~homeBit) | ((h.taken & bit) ? homeBit : 0));   // the copy has heard what its slot has
+        // the copy has heard what its slot has
+        for (HeardHit& h : heard_) h.taken = (uint8_t)((h.taken & ~homeBit) | ((h.taken & bit) ? homeBit : 0));
         return;
     }
     if (!sh.landed) {
-        if (!marked && lg.held) sh.on = false;   // kept (TEMP + PRINT): the tweaked copy is the world now; its queued hits all play
-        else if (marked) memcpy(sh.home, (const void*)lg.worldHome[s], sizeof(sh.home));   // a card moves home too, and Swap trades the two
+        // kept (TEMP + PRINT): the tweaked copy is the world now; its queued hits all play
+        if (!marked && lg.held) sh.on = false;
+        // a card moves home too, and Swap trades the two
+        else if (marked) memcpy(sh.home, (const void*)lg.worldHome[s], sizeof(sh.home));
         return;
     }
     if (r.next <= shadowLand_[s][sh.par] + r.lead) return;
@@ -158,7 +173,8 @@ void WorldSlots::shadows(int s, bool running) {
     due_[s] = dueHome_[s];
     sh.on = false;
     const uint8_t bit = (uint8_t)(1u << s), homeBit = (uint8_t)(1u << (cap::kWorldSlots + s));
-    for (HeardHit& h : heard_) h.taken = (uint8_t)((h.taken & ~bit) | ((h.taken & homeBit) ? bit : 0));   // it has heard what the home copy has
+    // it has heard what the home copy has
+    for (HeardHit& h : heard_) h.taken = (uint8_t)((h.taken & ~bit) | ((h.taken & homeBit) ? bit : 0));
 }
 
 void WorldSlots::landShadows(core::Tick t) {
@@ -180,10 +196,12 @@ void WorldSlots::nextStep() {
             if (st < worldStep_) worldStep_ = st;
         }
     }
-    if (tp_.temp.worlds && worldStep_ > (uint32_t)(tp_.gstep + 1)) worldStep_ = (uint32_t)(tp_.gstep + 1);   // a slot TEMP marked starts its shadow soon
+    // a slot TEMP marked starts its shadow soon
+    if (tp_.temp.worlds && worldStep_ > (uint32_t)(tp_.gstep + 1)) worldStep_ = (uint32_t)(tp_.gstep + 1);
 }
 
-// The Ground and its step at global step `g`, near the playhead. After the Sequencer's step(), pstep and pat are the next step's; the queued Ground lands on the wrap.
+// The Ground and its step at global step `g`, near the playhead. After the Sequencer's step(), pstep and pat are the
+// next step's; the queued Ground lands on the wrap.
 void WorldSlots::placeOf(uint32_t g, int& gi, int& ps) const {
     gi = tp_.pat < kGrounds ? tp_.pat : 0;
     int len = pj_.grounds[gi].bars * cap::kStepsPerBar;
@@ -208,12 +226,13 @@ bool WorldSlots::tick(int s, bool home, Tap tap, void* ctx, uint32_t nowMs) {
         if (gi != r.ground || other(r, ws)) {
             startSlot(r, s, gi, w);
             tp_.worldRuns[s] = Transport::runsWorld(gi, r.type);
-        }
-        else if (ws.cycle != r.slot.cycleBars) worlds::setCycle(r.slot, ws.cycle);
+        } else if (ws.cycle != r.slot.cycleBars) worlds::setCycle(r.slot, ws.cycle);
         if (s == 0 && !home) setLeads(gi);   // for both slots, before A runs
     }
     if (home) r.lead = slots_[s].lead;   // the home copy runs as far ahead as its slot
-    const uint8_t side = home ? sideTag(s, shadow_[s].par, true) : shadow_[s].on ? sideTag(s, shadow_[s].par, false) : 0;
+    const uint8_t side = home ? sideTag(s, shadow_[s].par, true)
+        : shadow_[s].on       ? sideTag(s, shadow_[s].par, false)
+                              : 0;
     if (!r.slot.desc) {   // looks again on the next bar line
         r.next = (w / core::kTicksPerBar + 1) * core::kTicksPerBar;
         return false;
@@ -222,7 +241,8 @@ bool WorldSlots::tick(int s, bool home, Tap tap, void* ctx, uint32_t nowMs) {
     r.next = w + 1;
     ++r.ticks;
     const WorldSetup& ws = pj_.grounds[r.ground].worlds[s];
-    if (w % cap::kTicksPerStep == 0 && ws.type == r.type) {   // knobs latch at the step boundary (C2); with another World chosen, the one still playing keeps its own
+    // knobs latch at the step boundary (C2); with another World chosen, the one still playing keeps its own
+    if (w % cap::kTicksPerStep == 0 && ws.type == r.type) {
         const uint8_t* k = home ? shadow_[s].home : ws.knobs;   // TEMP's home copy: the knobs as they were
         latch(r, k, home ? shadow_[s].home[cap::kWorldKnobs] : ws.mischief);
     }
@@ -233,14 +253,16 @@ bool WorldSlots::tick(int s, bool home, Tap tap, void* ctx, uint32_t nowMs) {
     if (r.slot.mischiefFired && !home) probe(ProbeKind::Mischief, w, s, 0, 0);
     if (!n) return false;
     n = worlds::merge(hits, n);
-    const core::Tick now = w > r.lead ? w - r.lead : 0;   // the transport tick this one is due at: nothing lands before it
+    // the transport tick this one is due at: nothing lands before it
+    const core::Tick now = w > r.lead ? w - r.lead : 0;
     const core::Tick grid = (core::Tick)qGridTicks(ws.grid);
     bool any = false;
     for (int k = 0; k < n; ++k) {
         const worlds::TimedHit& h = hits[k];
         core::Tick at = worlds::quantize(h.tick, ws.quantize, grid);
         if (at < now) at = now;
-        if (r.placed[h.channel] && r.lastAt[h.channel] == at) continue;   // QUANTIZE pulled two onto one tick: the first stands
+        // QUANTIZE pulled two onto one tick: the first stands
+        if (r.placed[h.channel] && r.lastAt[h.channel] == at) continue;
         r.placed[h.channel] = true;
         r.lastAt[h.channel] = at;
         int hgi = gi, hps = ps;
@@ -260,7 +282,10 @@ void WorldSlots::hear(bool running, int li, core::Tick t, int vel, int value, in
         if (g.worlds[s].hear != li) continue;
         // A slot never hears itself, nor a slot after it.
         const uint8_t bit = (uint8_t)(1u << s), homeBit = (uint8_t)(1u << (cap::kWorldSlots + s));
-        if (from != kFromSteps && from >= s) { taken |= (uint8_t)(bit | homeBit); continue; }   // coupling order
+        if (from != kFromSteps && from >= s) {
+            taken |= (uint8_t)(bit | homeBit);
+            continue;
+        }   // coupling order
         any = true;
     }
     if (!any) return;
@@ -268,7 +293,8 @@ void WorldSlots::hear(bool running, int li, core::Tick t, int vel, int value, in
     heardAt_ = (uint8_t)((heardAt_ + 1) % kHeard);
 }
 
-// What slot `s` hears on world tick `w`: lane `li`'s hits up to w it has not heard. A hit known ahead arrives on its own tick; one known later arrives late by that much.
+// What slot `s` hears on world tick `w`: lane `li`'s hits up to w it has not heard. A hit known ahead arrives on its
+// own tick; one known later arrives late by that much.
 int WorldSlots::heardBy(int s, bool home, int li, core::Tick w, worlds::WorldHit* out, int cap) {
     int n = 0;
     const uint8_t bit = (uint8_t)(1u << (home ? cap::kWorldSlots + s : s));
@@ -276,10 +302,13 @@ int WorldSlots::heardBy(int s, bool home, int li, core::Tick w, worlds::WorldHit
         if (!h.vel || h.lane != li || (h.taken & bit) || h.t > w) continue;
         h.taken |= bit;
         if (h.t < w) ++heardLate_;
-        if (h.side) {   // a home copy hears the home side, a tweaked copy the tweaked side, a slot with no shadow what plays
+        // a home copy hears the home side, a tweaked copy the tweaked side, a slot with no shadow what plays
+        if (h.side) {
             const int tg = h.side - 1;
             const bool fromHome = (tg & 1) != 0;
-            const bool hears = home ? fromHome : shadow_[s].on ? !fromHome : fromHome == (h.t >= shadowLand_[tg >> 2][(tg >> 1) & 1]);
+            const bool hears = home ? fromHome
+                : shadow_[s].on     ? !fromHome
+                                    : fromHome == (h.t >= shadowLand_[tg >> 2][(tg >> 1) & 1]);
             if (!hears) continue;
         }
         if (n < cap) out[n++] = worlds::WorldHit{0, h.vel, h.value, h.rank};
@@ -301,4 +330,4 @@ int WorldSlots::heardWaiting() const {
     return n;
 }
 
-}  // namespace app
+}   // namespace app
