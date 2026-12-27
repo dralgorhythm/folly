@@ -324,7 +324,7 @@ void Sampler::trim(int most, float seconds) {
     }
 }
 
-int32_t Sampler::start(const SampleHit& h, int maxVoices, int offset) {
+DBOY_COLD int32_t Sampler::start(const SampleHit& h, int maxVoices, int offset) {
     if (maxVoices < 1) maxVoices = 1;
     if (maxVoices > kVoices) maxVoices = kVoices;
     // a choke group: the new hit cuts the old ones in its group
@@ -419,7 +419,7 @@ void Sampler::updateFilter(Voice& v) {
 
 // What moves a hit while it plays: worked out every kModEvery samples
 static constexpr int kModEvery = 32, kCoefEvery = 16;   // (and the filter's coefficients, while its cutoff sweeps)
-void Sampler::modulate(Voice& v) {
+DBOY_COLD void Sampler::modulate(Voice& v) {
     const SampleHit& h = v.h;
     const float sec = kModEvery / (float)sr_;
     float semis = 12.0f * bendOf(v), cut = cutOf(v);
