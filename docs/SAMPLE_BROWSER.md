@@ -52,8 +52,8 @@ A folder with no samples is passed over. Takes are in the folder REC.
 
 ## SOUNDS
 
-SOUNDS on a sampler lane is the same list on a whole screen. It opens in the folder the sample knob is in, on that sample, with ROLE on ALL. CATEGORY and the
-side arrows move the same folder memory as the sample knob, both ways, and CATEGORY has ALL too, the whole list. A step's lock is picked with its knob, not here.
+SOUNDS on a sampler lane is the same list on a whole screen. It opens in the folder of the lane's sample, on that sample, or in the folder it was last left in for that lane, with ROLE on ALL. CATEGORY and the
+side arrows move a memory of SOUNDS' own: a look that loads nothing leaves the sound page naming what the lane plays, and the sample knob's folder is not where SOUNDS opens. CATEGORY has ALL too, the whole list. A step's lock is picked with its knob, not here.
 
 ROLE narrows the list to one role, across every folder or inside the one CATEGORY is on, and CATEGORY passes over the folders without it. Where that folder has no sample of the role, CATEGORY goes to ALL by
 itself, and back at the next role that has one there; the lane plays on.
