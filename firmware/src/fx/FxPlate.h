@@ -82,14 +82,12 @@ class FxPlate {
     void voice();   // the coefficients from the stored knobs and the lengths (those a glide is heading to)
     // process, with CLOUD's shifter or without: a sample at a time, every index masked (while arm A's swing lies across the ring's end)
     void block(const float* in, float* outL, float* outR, int n, float scale);
-    template <bool kShift>
     void run(const float* in, float* outL, float* outR, int n, float inGain);
     // #361: a flat run of samples (no stream wraps its ring in it: flat(); a block is cut where one does) a stage at a time (input, input allpasses, arm A, arm B, taps), each a
     // short loop over the block with its few streams in registers as plain pointers, where a per-sample loop holds some 25 indices on the
     // stack and reloads them every sample. The arms only meet across their long lines (arm A reads arm B's end at least cross_ samples
     // back; arm B reads arm A's end after A has run), so a block no longer than cross_ computes the same values in the same order: bit for
     // bit run()
-    template <bool kShift>
     void staged(const float* in, float* outL, float* outR, int n, float inGain);
     static constexpr int kStageMax = 64;   // count-ok: the staged path's scratch block (FxReverb hands in at most 64)
     int cross_ = 0;   // the nearest arm A reads arm B's line back (voice())

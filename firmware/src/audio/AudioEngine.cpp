@@ -94,7 +94,7 @@ void AudioEngine::startAhead() {
 }
 
 void AudioEngine::renderAhead() {
-    static const uint32_t silence[I2S_BLOCK_SIZE * I2S_CHANNEL_COUNT] = {};
+    static uint32_t silence[I2S_BLOCK_SIZE * I2S_CHANNEL_COUNT];   // (nothing writes it: not const, or it is zeros in flash)
     const uint32_t budget = budgetCycles();
     busy.begin(perf::cycles());
     while (ahead_.due()) {

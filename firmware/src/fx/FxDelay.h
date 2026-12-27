@@ -38,7 +38,6 @@ class FxDelay {
         float invA = 0.0f, invB = 0.0f;              // 1 / (len x fade)
     };
    private:
-    template <int M>
     float run(const float* inL, const float* inR, float* outL, float* outR, int n, float g0, float gStep);
     void targets(float& tl, float& tr) const;   // the read distances the knobs ask for now, in samples
     void voiceCharacter();                      // the model's coefficients from CHARACTER and TONE
