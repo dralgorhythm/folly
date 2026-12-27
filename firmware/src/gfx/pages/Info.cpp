@@ -335,6 +335,17 @@ void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         return;
     }
     if (ui.onFinds()) { drawFinds(cv, ui, acc); return; }
+    if (ui.onCredits()) {
+        const app::CreditsMode& page = ui.credits();
+        ThanksScene s;
+        s.cast = views::backdropOf(core::unit::Evening + kCast);
+        s.ms = ui.nowMs();
+        s.who = page.who();
+        s.whoMs = page.whoMs(s.ms);
+        for (int i = 0; i < app::kThankCount; ++i) s.boatMs[i] = page.out(i) ? page.outMs(i, s.ms) : ThanksScene::kAshore;
+        drawThanks(cv, s);
+        return;
+    }
     if (ui.onCables()) { drawCables(cv, ui, f); return; }
     if (ui.onTaught()) { drawTaught(cv, ui); return; }
     drawLanes(cv, ui, f);

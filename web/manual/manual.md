@@ -812,7 +812,7 @@ If your last knock had three hits or more, the screen says `YOUR KNOCK STAYS HER
 
 ## finds | Things to find
 
-{{shot:finds|The last face of INFO. A light on the shore for each thing found.}}
+{{shot:finds|The third face of INFO. A light on the shore for each thing found.}}
 
 There are {{word:finds}} things on Folly to try, and it notices when you do one: throw a lane into the echo, give a lane to Loom, make a card of your own. Then a light goes on. Nothing is locked, and nothing waits for them. They are there for an evening when you don't know what to try next.
 
@@ -827,6 +827,8 @@ Open {{key:INFO}}, hold {{key:SHIFT}} and press {{key:FACE ON}} twice to see the
 - In a place, lane keys 1 to 8 are its eight things.
 
 The list is in `MY FOLLY` on the card, in `FINDS.TXT`. An update leaves it alone. Delete that file, and the evening starts over.
+
+The face after it is `CREDITS`: a paper boat goes out for each of the people whose work Folly is built on. {{knob:INFO/THANKS}} or a lane key sends one at once.
 
 ## midi | MIDI
 

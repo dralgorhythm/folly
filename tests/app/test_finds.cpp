@@ -517,7 +517,7 @@ void aPlace(int place) {
     const int first = place * kFindsAPlace;
     const std::string where = std::to_string(place) + "_";
     auto none = opened(""), full = opened(all()), some = opened(std::to_string(first + 2) + " VELVET\n" + std::to_string(first + 8) + " PORCH LIGHT\n" + std::to_string(first + 3) + " NIGHT BUS\n");
-    ok(none->ui->onFinds() && none->ui->face() == none->ui->faces() - 1, "FINDS is INFO's last face");
+    ok(none->ui->onFinds() && none->ui->face() == none->ui->faces() - 2, "FINDS is INFO's last face but CREDITS");
     for (Rig* r : {none.get(), full.get(), some.get()}) goTo(*r, place);
     ok(none->ui->findsPage().picked() == first, "PLACE goes there");
     size_t used = 0;
@@ -616,8 +616,43 @@ void theShore() {
     ok(stops == 8, "PLACE goes from the shore through the four and back");
 }
 
+// CREDITS, the page after FINDS: the word, then a boat for each thank-you, by themselves or by hand
+void theCredits() {
+    auto r = opened("");
+    const CreditsMode& page = r->ui->credits();
+    r->shiftKey(Key::Right);
+    ok(r->ui->onCredits() && page.who() == -1, "CREDITS is the page after FINDS, and opens on the word");
+    ok(leds::laneKeys(leds::ledView(*r->ui, 0)) == 0, "no boat is out");
+    wait(*r, 500);
+    write("credits_title", shot(*r));
+    for (int i = 0; i < kThankCount; ++i) {
+        for (int k = 0; k < 500 && page.who() < i; ++k) wait(*r, 20);
+        ok(page.who() == i && page.out(i) && (i == kThankCount - 1 || !page.out(i + 1)), std::string(kThanks[i].name) + " has a boat, in turn");
+        wait(*r, 1500);
+        write("credits_" + std::to_string(i), shot(*r));
+        ok(gfx::Canvas::measure(gfx::fonts::kDisplay600_16, kThanks[i].knob, 0) < 132, std::string(kThanks[i].knob) + " fits its knob");
+    }
+    ok(leds::laneKeys(leds::ledView(*r->ui, 0)) == (1 << kThankCount) - 1, "a lane light for each");
+    wait(*r, 12000);
+    size_t used = 0;
+    write("credits_end", shot(*r, &used));
+    ok(page.who() == kThankCount - 1, "and the last stays");
+    ok(used < gfx::kFrameArenaBytes / 2, "all of them well within the board's list");
+    r->ui->turn(0, -1);
+    ok(page.who() == kThankCount - 2 && page.out(kThankCount - 1), "THANKS goes back to a name, and its boat stays out");
+    r->shiftKey(Key::Left);
+    ok(r->ui->onFinds() && r->ui->findsPage().onShore(), "and back is FINDS");
+    r->shiftKey(Key::Right);
+    r->ui->layerDown(4); r->ui->layerUp(4);
+    ok(page.who() == 4 && page.out(4) && !page.out(3), "opened again they are ashore, and a lane key sends its own at once");
+    r->ui->layerDown(9); r->ui->layerUp(9);
+    ok(page.who() == 4 && r->ui->onCredits(), "a lane key without a boat does nothing there");
+    ok(r->sv.findsWrites == 0, "nothing of it goes to the card");
+}
+
 void thePage() {
     theShore();
+    theCredits();
     for (int p = 0; p < (int)FindPlace::Count; ++p) aPlace(p);
     {   // told on the shore itself: you and Fern stay in sight
         auto r = plain();

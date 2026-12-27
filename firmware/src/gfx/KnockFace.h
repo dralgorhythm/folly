@@ -3,6 +3,7 @@
 
 #include "app/Finds.h"
 #include "app/Knock.h"
+#include "app/Thanks.h"
 
 #include "gfx/Canvas.h"
 #include "gfx/Moves.h"
@@ -55,6 +56,17 @@ struct PorchScene {
     float words = 0.0f;
 };
 void drawPorch(Canvas& cv, const PorchScene& s);
+// The credits (app/Thanks.h), late on the same shore: under the word from the start-up picture, or a name, a paper boat with a candle goes out along the far
+// light's road for each thank-you, and stays out there with the others. When yours has got there, the far window comes on
+struct ThanksScene {
+    static constexpr uint32_t kAshore = ~0u;   // a boat that has not gone
+    const Backdrop* cast = nullptr;
+    uint32_t ms = 0;
+    int who = -1;                     // whose name is up, of app::kThanks; -1: the title
+    uint32_t whoMs = 0;               // since when
+    uint32_t boatMs[app::kThankCount] = {};   // since each went
+};
+void drawThanks(Canvas& cv, const ThanksScene& s);
 const Backdrop* evening(const Backdrop* dusk, int step);   // the shore at that hour, 0..kEveningSteps; null: none on the card
 
 }  // namespace gfx

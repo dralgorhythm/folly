@@ -732,6 +732,11 @@ inline const ScreenStateList& screenStates() {
              for (int i = 0; i < 2; ++i) r.shiftKey(Key::Right);
              r.ui->turn(1, 1);
          }},
+        {"credits", [](Rig& r) {   // the page after FINDS: the third boat has just gone, the first two are on their way
+             r.key(Key::Info); r.ui->turn(0, 0);
+             for (int i = 0; i < 3; ++i) r.shiftKey(Key::Right);
+             for (int i = 0; i < 3; ++i) { r.ui->turn(0, 1); for (int k = 0; k < 30; ++k) r.sv.now += 100, r.ui->tick(); }
+         }},
         {"harmony", [](Rig& r) {   // INFO's face one, the jetty (#1923): A minor, four boats, the third borrowed and where you stand; the second sounding
             r.pj->key = 9; r.pj->scale = 2;
             app::Progression& pg = r.pj->grounds[r.tp.pat].prog;

@@ -15,6 +15,7 @@ void Ui::findsTick() {
     const uint32_t now = clock_.nowMs();
     findsMode_.porch(finds_.across());
     if (onFinds()) dirty();   // (its water moves)
+    if (onCredits()) { creditsMode_.tick(now); dirty(); }
     if (tp_.playing || quiet) return;
     if (finds_.due()) writeFinds();
     if (toast()) return;
@@ -35,6 +36,10 @@ void Ui::findsTick() {
 }
 
 bool Ui::findsKey(int i) {
+    if (onCredits()) {   // a lane key for each boat
+        if (i < kThankCount) { creditsMode_.thank(i, clock_.nowMs()); dirty(); }
+        return true;
+    }
     if (!onFinds()) return false;
     if (knocking()) { if (ps.shift) selectLane(i); else knockKey(i); return true; }
     if (findsMode_.onShore()) {   // a lane key for each place

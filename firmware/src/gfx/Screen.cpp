@@ -347,6 +347,7 @@ static uint8_t capsulesOf(const Ui& ui, const UiFrameState& f) {
     if (ui.hushed()) return 0;
     int knobs = kCells;
     if (ui.onFinds()) knobs = ui.lastEvening() ? 0 : ui.onPorch() ? 1 : 2;   // count-ok: PLACE and FIND; the page has its hint where the next two would be
+    if (ui.onCredits()) knobs = 1;   // count-ok: THANKS
     if (ui.onKnock()) knobs = 0;   // (nothing to turn: the scene has the whole page)
     const bool bare = ui.mode() == Mode::Fx || (ui.mode() == Mode::Mixer && !ui.theatre()) || ui.onTable();   // FX, DECK's HAND and a page beside MIX have a capsule for each knob that does something, and no empty ones
     uint8_t has = 0;
@@ -508,8 +509,9 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     // Seats (hints-and-state): the pill starts and ends at one x on every page, and the lanes stand at one x in it. The head is the place's
     // seat: its words are cut to it, never the other way round.
     int lanes0 = kPillX + kHeadW;
-    if (ui.onFinds() && !ui.knocking()) {   // its lane keys are the places, or the place's things: fewer lamps, in the middle of the lanes' seat
-        marks = ui.findsPage().onShore() ? (int)FindPlace::Count : kFindsAPlace;
+    const bool own = ui.onCredits() || (ui.onFinds() && !ui.knocking());
+    if (own) {   // its lane keys are the places, or the place's things, or the boats: fewer lamps, in the middle of the lanes' seat
+        marks = ui.onCredits() ? app::kThankCount : ui.findsPage().onShore() ? (int)FindPlace::Count : kFindsAPlace;
         lanes0 += (kLanes - marks) * kPitch / 2;
     }
     x0 = kPillX;
@@ -547,7 +549,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         cv.text(F::kDisplay600_16, cx, y0 + 5, t, down ? kScreenBg : home ? acc : k < app::PlayKeys::kNotes ? kCapInk : kCapMute, Align::Center, 0);
     }
     for (int li = 0; !plays && li < marks; ++li) {
-        if (ui.onFinds() && !ui.knocking()) { findLamp(cv, ui, li, lanes0 + kPitch / 2 + li * kPitch, y0 + kPillH / 2, acc); continue; }
+        if (own) { findLamp(cv, ui, li, lanes0 + kPitch / 2 + li * kPitch, y0 + kPillH / 2, acc); continue; }
         const int cx = lanes0 + kPitch / 2 + li * kPitch, cy = y0 + kPillH / 2;
         if (li == ui.sel()) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, mix(kPartHex[li], kScreenBg, 41), 255, 4);
         laneMark(cv, cx, cy, heardFrom(pat.lanes[li]), kPartHex[li], f.voices[li] > 0, !ui.laneHeard(li));
@@ -682,6 +684,7 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
     if (ui.mode() == Mode::Mixer) return page::mixBackdrop(ui);
     if (ui.onKnock()) return evening(views::backdropOf(core::unit::Evening), ui.hour());
     if (ui.onFinds()) return page::findsBackdrop(ui);
+    if (ui.onCredits()) return evening(views::backdropOf(core::unit::Evening), kEveningSteps);   // the same shore, late
     if (app::PanelState::modeIsHouse(ui.mode())) return page::houseBackdrop();
     if (ui.onChords()) return views::backdropOf(core::unit::Jetty);   // HARMONY
     if (ui.onWires()) return views::backdropOf(core::unit::Cables);
