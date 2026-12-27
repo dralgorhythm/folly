@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
+string(REPLACE "-DNDEBUG" "" CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE}")   # optimised, and an assert still stops the test
 
 # One rounding for every host program: a*b+c is a multiply and then an add, as in the browser, so no inlining changes a result and the exact
 # sound goldens hold on the build every test shares. The board fuses the two (Cortex-M7 VFMA): audio_golden_fused holds that to the same goldens.
