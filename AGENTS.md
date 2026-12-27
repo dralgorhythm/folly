@@ -40,6 +40,8 @@ branches, tests, staging, merges and audits.
 - **A feature ships with the presets, kit or Starter that shows it** (`docs/PRESET_STRATEGY.md`).
 - **Only the board can prove some things.** Those land behind a CMake option, default OFF, with a file in `docs/board_checks/`.
 - **One concern per PR**: moving code, changing behaviour and formatting are apart. A changed golden or a looser budget has its reason in the pull request.
+- **Comments are for what the code can't say**: a unit, a hazard, a rule a caller must keep. One line; a contract header may take more. No history,
+  dates, issue or card numbers, refused ideas or "today": those go in the pull request. If the code needs a paragraph, change the code.
 - **Spend tokens and minutes on purpose.** Read big and generated files by range (LEDGER, BOARD_TESTING, `Fonts.cpp`, goldens).
   A reviewer sends every finding at once, the author fixes all and pushes once. Ask GitHub, not another thread, whether something is green.
 
