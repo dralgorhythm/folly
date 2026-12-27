@@ -966,6 +966,19 @@ static void loopback() {
         r.lead(120); r.blocks(20); r.key(Key::Play); r.seconds(4);
         ok(!r.tp->midiLoops && r.tp->clockExt == 1 && off(r.f, 0, 0) == 0, "a leader's clock is not Folly's own");
     }
+    for (const int follow : {0, 1}) {   // nor one that sends its clock whatever Folly does
+        gLeader = follow;
+        makeSong(*a, "A SONG", 1, 120, follow);
+        Rig r(*a);
+        r.key(Key::Play); r.seconds(1);
+        const int was = r.tp->startsIgnored;
+        r.lead(follow ? 140 : 97); r.send(midi::Type::Start);
+        bool said = false;
+        for (int i = 0; i < 6; ++i) { r.seconds(1); said |= r.tp->midiLoops != 0; }
+        ok(!said && r.f.starts == 1 && !r.tp->clockExt && off(r.f, 0, 0) == 0, std::string("a stray clock under Folly's own run is no loop") + (follow ? " (FOLLOW)" : " (IGNORE)"));
+        ok(r.tp->startsIgnored == was + follow, "on FOLLOW a START that came second is told");
+    }
+    gLeader = 0;
 }
 
 // THRU: what a keyboard plays goes on to the machine after Folly, and ends there
@@ -982,6 +995,14 @@ static void thru() {
     r.send(midi::Type::NoteOn, 4, 60, 99); r.send(midi::Type::PitchBend, 4, 1, 65); r.send(midi::Type::ChannelPressure, 4, 33); r.send(midi::Type::ProgramChange, 4, 7); r.send(midi::Type::ControlChange, 4, 74, 5); r.blocks(4);
     const std::vector<uint8_t> want = {0x94, 60, 99, 0xE4, 1, 65, 0xD4, 33, 0xC4, 7, 0xB4, 74, 5};
     ok(out == want, "on: as it came, " + std::to_string(out.size()) + " bytes");
+    for (const int ms : {32, 60, 125, 250, 500}) for (const int soft : {0, 1}) {   // one key again and again, as hard each time or not
+        const size_t had = r.f.notes.size();
+        for (int i = 0; i < 16; ++i) {
+            r.send(midi::Type::NoteOn, 6, 62, soft ? 60 + i : 100); r.seconds(ms / 2000.0);
+            r.send(midi::Type::NoteOff, 6, 62, 0); r.seconds(ms / 2000.0);
+        }
+        ok(r.f.notes.size() - had == 16 && !r.f.out[6][62], "sixteen of one key, " + std::to_string(ms) + " ms apart: " + std::to_string(r.f.notes.size() - had) + " go on");
+    }
     r.tp->wires.set(Wire::Thru, 0);
     r.send(midi::Type::NoteOff, 4, 60, 0); r.blocks(4);
     ok(r.f.hanging() == 0, "switched off under a held key, the note still ends");

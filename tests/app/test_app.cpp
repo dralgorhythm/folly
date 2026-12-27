@@ -6022,7 +6022,7 @@ static void testGlobalAndMod() {
     {   // another machine's START and song change, not listened to: the screen says so
         r.tp.startsIgnored = r.tp.startsIgnored + 1;
         r.ui->tick();
-        ok(has(r.toast(), "MIDI START IGNORED"), "a START nobody follows: " + r.toast());
+        ok(has(r.toast(), "START IGNORED: CLOCK IN"), "a START nobody follows: " + r.toast());
         r.tp.midiLoops = 1;
         r.ui->tick();
         ok(has(r.toast(), "OUT GOES INTO IN"), "a cable from OUT to IN: " + r.toast());
