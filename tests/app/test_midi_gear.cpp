@@ -1112,6 +1112,12 @@ static void lanesOut() {
         auto told = r.f.patches;
         std::sort(told.begin(), told.end());
         ok(told == both, "each machine is told its patch, once: " + std::to_string(told.size()));
+        midi::Event e;
+        while (r.control.pop(e)) {}
+        r.seconds(1); r.send(midi::Type::ProgramChange, 2, 11); r.blocks(1);
+        ok(!r.control.pop(e), "its own patch, back by a slow way, is no song change");
+        r.send(midi::Type::ProgramChange, 2, 5); r.blocks(1);
+        ok(r.control.pop(e) && e.data1 == 5, "another machine's is");
         r.f.patches.clear();
         r.key(Key::Play); r.seconds(1);
         ok(r.f.patches.empty(), "none while it plays");

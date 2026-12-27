@@ -1107,6 +1107,7 @@ DBOY_COLD void Instrument::takeMidi() {
         // was sure). A leader that is followed is another machine whatever it says
         const bool end = e.type == midi::Type::NoteOff || (e.type == midi::Type::NoteOn && !e.data2), back = backIn_ = echo_.came(e, (uint32_t)clock_);
         if (back && !end && (echo_.looped() || e.type == midi::Type::ProgramChange || (e.type >= midi::Type::Clock && !(tp_->playing && source_ == 1)))) continue;
+        if (e.type == midi::Type::ProgramChange && patches_[e.channel] == e.data1 + 1) continue;   // (a lane's PATCH, back by a way too slow for the echo to know it: no song change)
         if ((!back || end) && e.type < midi::Type::Clock) passThru(e);
         if (midi::ControlMap::is(e)) {   // a switcher's or controller's message (midi/ControlMap.h): the main loop acts on it
             if (ctlOut_) ctlOut_->push(e);

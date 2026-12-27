@@ -309,8 +309,8 @@ void demoGround(const Project& pj, Ground& g, int which) {
 bool makeDemo(Project& pj) {
     bool found = true;   // every preset named below
     makeDemoV0(pj);   // the Cathode and sampler sounds and the effects; everything else is rebuilt here
-    uint8_t midiCh[cap::kLanes], midiNote[cap::kLanes];
-    for (int l = 0; l < cap::kLanes; ++l) { midiCh[l] = pj.sounds[l].midiCh; midiNote[l] = pj.sounds[l].midiNote; }
+    LaneWired wired[cap::kLanes];
+    for (int l = 0; l < cap::kLanes; ++l) wired[l] = wiredAs(pj.sounds[l]);
     soundsFromV0(pj);
     using namespace engines;
     found &= enginePreset(pj.sounds[D_KICK], core::unit::Drum, "KICK");
@@ -321,10 +321,9 @@ bool makeDemo(Project& pj) {
     found &= enginePreset(pj.sounds[D_BELL], core::unit::Fm, "BELL");
     pj.sounds[D_BELL].params[fm::INDEX] = kBellIndex;
     {   // STAB: PRISM's seven-saw HYPER (the Justice/hyperpop stab), its cutoff set low so the listen below opens it
-        const uint8_t ch = pj.sounds[D_STAB].midiCh, note = pj.sounds[D_STAB].midiNote;
+        const LaneWired as = wiredAs(pj.sounds[D_STAB]);
         found &= enginePreset(pj.sounds[D_STAB], core::unit::Prism, "HYPER");
-        pj.sounds[D_STAB].midiCh = ch;
-        pj.sounds[D_STAB].midiNote = note;
+        wire(pj.sounds[D_STAB], as);
         pj.sounds[D_STAB].params[prism::CUTOFF] = kStabCutoff;
     }
     {   // TUNE: a sine with a slow swell and a shake, like an ondes (the Starter kit Night Map's lead)
@@ -337,10 +336,7 @@ bool makeDemo(Project& pj) {
         vibratoMoves(s);
         s.preset = -1;
     }
-    for (const int l : {(int)D_KICK, (int)D_CLAP, (int)D_HAT, (int)D_RIDE, (int)D_TOM, (int)D_BELL, (int)D_TUNE}) {
-        pj.sounds[l].midiCh = midiCh[l];
-        pj.sounds[l].midiNote = midiNote[l];
-    }
+    for (const int l : {(int)D_KICK, (int)D_CLAP, (int)D_HAT, (int)D_RIDE, (int)D_TOM, (int)D_BELL, (int)D_TUNE}) wire(pj.sounds[l], wired[l]);
     freshFx(pj, {D_KICK, D_CLAP, D_HAT, D_RIDE, D_TOM, D_BELL, D_TUNE});
     for (int l = 0; l < cap::kLanes; ++l) pj.sounds[l].mute = 0;
     for (const int l : {(int)D_RIDE, (int)D_PERC, (int)D_TOM, (int)D_BELL}) pj.sounds[l].mute = 1;   // the set brings them in (bars 9, 25)
