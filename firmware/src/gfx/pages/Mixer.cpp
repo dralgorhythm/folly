@@ -5,8 +5,7 @@
 #include "gfx/scenes/Scope.h"
 #include "gfx/scenes/TheatrePlay.h"
 
-// MIX, the paper theatre: the lane picked in front, in its colour, the others behind it, and while the knob key is held, or behind nine dots, all of them in gold. What stands there is
-// the sound (app/modes/TheatreKnobs.h has the knobs, gfx/scenes/TheatrePlay.h the picture). SCOPE beside it has the same knobs. Another page is on show: MixPage.cpp.
+// MIX, the paper theatre: the lane picked in front; while the knob key is held, or behind nine dots, all of them in gold (app/modes/TheatreKnobs.h has the knobs, gfx/scenes/TheatrePlay.h the picture). The other pages are MixPage.cpp's.
 namespace gfx::page {
 
 namespace {
@@ -20,7 +19,7 @@ theatre::Back backOf(const Ui& ui, int slot, float sent) {   // what the lane's 
     }
 }
 
-void drawScope(Canvas& cv, const Ui& ui, const UiFrameState& f, const theatre::Player& lane) {   // the lane on show, on the water
+void drawScope(Canvas& cv, const Ui& ui, const UiFrameState& f, const theatre::Player& lane) {
     scenes::ScopeIn in;
     in.lane = ui.sel();
     in.c = lane.c;
@@ -36,7 +35,7 @@ void drawScope(Canvas& cv, const Ui& ui, const UiFrameState& f, const theatre::P
     in.pump = lane.pump;
     in.duck = f.duck;
     const int16_t* const own = ui.project().sounds[in.lane].colour;
-    for (int slot = 0; slot < 2; ++slot) {   // count-ok: the lane's two sends
+    for (int slot = 0; slot < 2; ++slot) {
         const theatre::Back b = backOf(ui, slot, (float)clampi(own[slot ? engines::colour::REVERB : engines::colour::DELAY], 0, 1000) * 0.001f);
         if (b.kind == theatre::Back::Echo) { in.echo = b.amount; in.echoMs = b.ms; in.again = b.again; }
         else if (b.kind == theatre::Back::Room) { in.room = b.amount; in.roomMs = b.ms; }
@@ -71,7 +70,7 @@ void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
     w.meet = meetOf(fx.punch);
     w.into = (float)fx.punch[kPunchInto] / 127.0f;
     w.width = mixWidth(fx.punch[kPunchWidth]);
-    w.comp = fx.comp[0] ? (float)fx.comp[6] / 127.0f : 0.0f;   // count-ok: COMP's ACTIVE and MIX (app/FxParams.cpp kComp)
+    w.comp = fx.comp[0] ? (float)fx.comp[6] / 127.0f : 0.0f;   // COMP's ACTIVE and MIX (app/FxParams.cpp kComp)
     w.lengthMs = (float)fxReal(fxDef(FX_COMP, kFxDuckRelease), fx.comp[kFxDuckRelease]);
     w.main = (float)pj.master / 127.0f;
     w.play.c = lanes[me].c;
@@ -79,12 +78,12 @@ void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
     w.play.pump = lanes[me].pump;
     w.play.pumps = kPartHex[src];
     const int16_t* const mine = pj.sounds[me].colour;
-    for (int t = 0; t < theatre::kTones; ++t) w.play.tone[t] = (float)mine[engines::colour::LOW + t] * 0.1f;   // LOW, MID, HIGH
+    for (int t = 0; t < theatre::kTones; ++t) w.play.tone[t] = (float)mine[engines::colour::LOW + t] * 0.1f;
     w.play.meet = meetOf(pj.sounds[me]);
     w.play.comp = (float)mine[engines::colour::COMP] * 0.001f;
     w.play.back[0] = backOf(ui, 0, (float)clampi(mine[engines::colour::DELAY], 0, 1000) * 0.001f);
     w.play.back[1] = backOf(ui, 1, (float)clampi(mine[engines::colour::REVERB], 0, 1000) * 0.001f);
-    const int part = f.active == 2 ? 0 : f.active == 3 ? 2 : -1;   // count-ok: LOW's place and HIGH's, and the tone each is
+    const int part = f.active == 2 ? 0 : f.active == 3 ? 2 : -1;   // LOW's place and HIGH's, and the tone each is
     (ui.theatre() && f.active >= 0 && ui.theatre()->gold(f.active) ? w.turned : w.play.turned) = part;
 
     Ensemble ten(f.nowMs, db, f.tp.playing);

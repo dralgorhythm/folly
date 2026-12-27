@@ -16,14 +16,11 @@
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
 
-// The panel's questions about the Project as the UI points at it now, and the sample-knob picks: the implementations that were Ui's private helpers before
-// the boundary was drawn (GitHub issue #33). They read the Project, the Transport, the sample library and the collaborators Panel holds; nothing here needs
-// the shell (the active mode or the mode controllers), which is why it can be a mode's whole world.
 namespace app {
 
 void Panel::flip(int i) {
-    const AudioHold hold(engine_);   // (up to a lane of steps at once)
-    if (lane().under == SRC_EUCLID) say(Toast::LaneOnSteps, ps.sel + 1);   // (what it dealt is steps now)
+    const AudioHold hold(engine_);   // up to a lane of steps at once
+    if (lane().under == SRC_EUCLID) say(Toast::LaneOnSteps, ps.sel + 1);   // what it dealt is steps now
     flipStep(pj_, pattern(), ps.sel, i);
 }
 
@@ -32,18 +29,17 @@ void Panel::say(const ToastMsg& m) {
     dirty();
 }
 
-int Panel::curLaneIndex() const { return ps.sel; }   // (the sound is the selected lane's, so its sampler pages are that lane's)
+int Panel::curLaneIndex() const { return ps.sel; }
 
 bool Panel::laneHasContent(int ln) const {
     if (lanePlaysOn(pj_, pattern(), ln)) return true;
-    for (int i = 0; i < pattern().lanes[ln].len; ++i) if (stepOn(step(ln, i))) return true;   // (steps under a sound this build lacks are there to take, though silent)
+    for (int i = 0; i < pattern().lanes[ln].len; ++i) if (stepOn(step(ln, i))) return true;   // steps under a sound this build lacks are there to take, though silent
     return false;
 }
 
-// Where a lane starts after a change of instrument (design 16.7a): a sound to play at once, at its role's loudness in the mix.
-constexpr int kSamplerStartLoud = 18;   // COLOUR LOUD: the middle of the sample packs' (content/kits/card.json). An engine's start: app/Params.h engineStart
-// From the packs' level of a role (tools/sample_pack.py LEVELS, where each file's own offset puts it) to the role's level in a song
-// (content/engines/presets.json "targets"), 0.1 dB.
+// Where a lane starts after a change of instrument: at its role's loudness in the mix.
+constexpr int kSamplerStartLoud = 18;   // COLOUR LOUD: the middle of the sample packs' (content/kits/card.json)
+// 0.1 dB, from the packs' level of a role (tools/sample_pack.py LEVELS) to the role's level in a song (content/engines/presets.json "targets").
 static int samplerStartTrim(uint8_t role) {
     switch ((Role)role) {
         case Role::Kick: return 45;
@@ -58,14 +54,13 @@ static int samplerStartTrim(uint8_t role) {
     }
 }
 
-// The card's first sample made for `role`, or its first sample.
+// The card's first sample made for `role`, else its first.
 static int startSample(const SampleLib& lib, uint8_t role) {
     for (int i = 0; role && i < lib.count; ++i)
         if (lib.items[i].role == role && !lib.items[i].bad) return i;
     return 0;
 }
 
-// (A sampler has no registry row: it takes its lane pages and GLOBAL page.)
 void Panel::startOf(Sound& s, UnitId engine) const {
     const bool sampler = engine == core::unit::Sampler;
     s.engine = engine;
@@ -76,8 +71,8 @@ void Panel::startOf(Sound& s, UnitId engine) const {
         s.params[kSampleKey] = (int16_t)sample;
         const uint8_t own = sample < samples().count ? samples().items[sample].role : 0;
         if (isSoundRole(own)) s.role = own;
-        else if (roleDesc(s.role).autoFollow != Follow::Free) s.role = 0;   // (a card with no sample for the lane's role)
-        s.trim = (int16_t)samplerStartTrim(s.role);   // (the old one matched the old sound)
+        else if (roleDesc(s.role).autoFollow != Follow::Free) s.role = 0;   // a card with no sample for the lane's role
+        s.trim = (int16_t)samplerStartTrim(s.role);   // the old one matched the old sound
         s.colour[engines::colour::LOUD] = kSamplerStartLoud;
     } else engineStart(engine, s.role, s.params, s.trim, s.colour[engines::colour::LOUD]);
     s.voices = (uint8_t)clampi(s.voices, 1, lim::voicesMax(sampler));
@@ -86,7 +81,7 @@ void Panel::startOf(Sound& s, UnitId engine) const {
 void Panel::soundTurns(int ln, UnitId engine) {
     Str<40> lab;
     lab.add("LANE ").num(ln + 1).add(" MADE ").add(engineName(engine));
-    undo_.name(lab.c_str(), true);   // (its locks go in every Ground)
+    undo_.name(lab.c_str(), true);   // its locks go in every Ground
     clearKitLocks(pj_, engine_, (LockLoss)1 << ln);
 }
 
@@ -107,7 +102,7 @@ void Panel::soundComes(int ln, const Sound& to) {
 
 bool Panel::rootMoves(int ln, const Sound& to) const {
     const Sound& was = pj_.sounds[ln];
-    if (isSoundRole(to.role) && to.role != was.role) return true;   // (its gate, if not its ROOT)
+    if (isSoundRole(to.role) && to.role != was.role) return true;   // its gate, if not its ROOT
     for (const Ground& g : pj_.grounds) if (rootWith(g.lanes[ln], was, to, engines::paramsOf) != g.lanes[ln].root) return true;
     return false;
 }
@@ -125,7 +120,7 @@ void Panel::rootFollows(int ln, const Sound& to, bool empty) {
 
 const PhraseBank& Panel::phrases() const {
     if (const PhraseBank* b = card_.phrases()) return *b;
-    static PhraseBank factory;   // (a host without a card: built on first use, on the heap, never on the board)
+    static PhraseBank factory;   // a host without a card: on the heap, never on the board
     if (!factory.count()) {
         factory.init(new Phrase[cap::kPhraseBank], cap::kPhraseBank);
         addFactoryPhrases(factory);
@@ -134,13 +129,13 @@ const PhraseBank& Panel::phrases() const {
 }
 
 bool Panel::takePhrase(int ln, const Phrase& ph) {
-    undo_.wide();   // (the project's phrase table)
+    undo_.wide();   // the project's phrase table
     const AudioHold hold(engine_);
     uint16_t under[kTableSlots * cap::kCardMoves];
     if (keepPhrase(pj_, ph, under, tp_.cards.phrasesUnder(under, (int)(sizeof(under) / sizeof(under[0])))) < 0) return false;
     LaneHead& h = pattern().lanes[ln];
     h.phrase = ph.id;
-    (heardFrom(h) == SRC_PHRASE ? h.len : h.lenAway) = (uint8_t)clampi(ph.len, 1, kLenMax);   // (a lane on its own steps keeps their length)
+    (heardFrom(h) == SRC_PHRASE ? h.len : h.lenAway) = (uint8_t)clampi(ph.len, 1, kLenMax);   // a lane on its own steps keeps their length
     h.rotate = (uint8_t)(ph.len ? h.rotate % ph.len : 0);
     return true;
 }
@@ -150,8 +145,8 @@ void Panel::copyGroundOn() {
     if (to < 0) { say(Toast::NoEmptyGround); return; }
     Str<40> lab;
     lab.add("COPY TO GROUND ").num(to + 1);
-    undo_.name(lab.c_str(), true);   // (another Ground than the one on show)
-    const Ground& own = clean().grounds[from];   // (a card on the table or a held TEMP stays here)
+    undo_.name(lab.c_str(), true);   // another Ground than the one on show
+    const Ground& own = clean().grounds[from];   // a card on the table or a held TEMP stays here
     {
         const AudioHold hold(engine_);
         pj_.grounds[to] = own;
@@ -174,12 +169,12 @@ void Panel::emptyLane(Ground& g, int ln) {
         s.vel = 100;
         s.gate = h.gate;
         s.prob = 100;
-        s.energy = packEnergy(0, cap::kRanks - 1, 1);   // plays at every Energy, one hit (as makeGround's)
+        s.energy = packEnergy(0, cap::kRanks - 1, 1);   // plays at every Energy, one hit; as makeGround's
     }
     clearLaneLocks(g, ln);
 }
 
-// A sampler's values are its lane pages (lanePageIndex), and its GLOBAL page where CATHODE keeps it; a synth's are CATHODE's nine pages (Sounds.h)
+// A sampler's values are its lane pages, and its GLOBAL page where CATHODE keeps it; a synth's are CATHODE's nine pages (audio/Sounds.h).
 int16_t& Panel::pageValue(int page, int param) {
     audio::sounds::Pages* pg = audio::sounds::pagesOf(sound());
     return isSamplerPart(curSound()) && page != PG_GLOB ? pg[lanePageIndex(page)][param] : pg[page][param];
@@ -234,7 +229,7 @@ bool Panel::putStepEx(int ln, int i, const StepEx& e) {
     bool ok = true;
     for (int k = 0; k < kLockSteps; ++k) {
         const uint8_t key = lockKeyOfStep((LockStep)k);
-        if (!v[k]) removeLock(g, pos, key);   // (0 is no extra: not held in the pool)
+        if (!v[k]) removeLock(g, pos, key);   // 0 is no extra: not held in the pool
         else if (lockValue(g, pos, key, -1) != v[k] && !setLock(g, pos, key, v[k])) ok = false;
     }
     return ok;
@@ -258,8 +253,7 @@ void Panel::sampleKnobTurned(int lane, int page, int param) {
 }
 int Panel::paramMin(int page, int param) const { return pageDef(page).p[param].min; }
 
-// ---------------------------------------------------------------------------------------------------------------------------------
-// the sample knobs: a folder, then a sample in it
+// ---- the sample knobs
 
 Panel::Pick Panel::pickAt(int lane, int step) const {
     Pick p;
@@ -284,7 +278,6 @@ Panel::Pick Panel::pickFor(int knob) const {
 
 int Panel::laneSampleNow(int lane) const { return clampi(laneSample(lane), 0, lib_.count - 1); }
 
-// The sample knob: the browser decides what the turn comes to, the project takes the pick.
 void Panel::pickTurn(const Pick& p, int dir) {
     const SampleBrowser::Turn t = browser_.turn(p, dir);
     if (t.kind == SampleBrowser::Turn::Put) pickPut(p, t.sample);
@@ -299,7 +292,7 @@ bool Panel::setLaneSample(int li, int sample) {
     Str<40> lab;
     lab.add("SAMPLE ON LANE ").num(li + 1);
     undo_.name(lab.c_str());
-    const auto oneShot = [this](int i) { return i >= 0 && i < lib_.count && lib_.items[i].role != 0; };   // (a break or a loop has no role: SampleLib::applyTags)
+    const auto oneShot = [this](int i) { return i >= 0 && i < lib_.count && lib_.items[i].role != 0; };   // a break or a loop has no role: SampleLib::applyTags
     {
         const AudioHold hold(engine_);
         if (!isSamplerPart(li)) return false;   // (a landing put another engine here: these are not its values)
@@ -316,8 +309,8 @@ bool Panel::setLaneSample(int li, int sample) {
 void Panel::giveRole(int li, uint8_t role) {
     Sound& so = pj_.sounds[li];
     if (so.role == role) return;
-    undo_.wide();   // (ROOT, in every Ground)
-    const AudioHold hold(engine_);   // (the sequencer reads the role and the lane's head together)
+    undo_.wide();   // ROOT, in every Ground
+    const AudioHold hold(engine_);   // the sequencer reads the role and the lane's head together
     if (isSamplerPart(li)) {
         Sound to = so;
         to.role = role & 0x7f;
@@ -332,15 +325,15 @@ void Panel::sampleGivesRole(int li, int was) {
     if (!isSamplerPart(li)) return;   // (as in setLaneSample)
     const uint8_t has = pj_.sounds[li].role, own = roleOf(laneSample(li));
     if (isSoundRole(own)) giveRole(li, own);
-    else if (roleDesc(has).autoFollow != Follow::Free && (was < 0 || roleOf(was))) giveRole(li, 0);   // (after another with none, the role is one a hand gave)
+    else if (roleDesc(has).autoFollow != Follow::Free && (was < 0 || roleOf(was))) giveRole(li, 0);   // after another with none, the role is one a hand gave
 }
 
 void Panel::sampleRests() {
     if (roleLane_ < 0 || (int32_t)(clock_.nowMs() - roleAt_) < (int32_t)SampleBrowser::kPreviewDelayMs) return;
     const int li = roleLane_;
     roleLane_ = -1;
-    if (!isSamplerPart(li) || laneSample(li) == roleWas_) return;   // (UNDO, or TEMP let go, brought the one before back)
-    undo_.follows();   // (the turn takes it back with it)
+    if (!isSamplerPart(li) || laneSample(li) == roleWas_) return;   // UNDO, or TEMP let go, brought the one before back
+    undo_.follows();   // UNDO of the turn takes the role back too
     sampleGivesRole(li, roleWas_);
 }
 
@@ -351,7 +344,7 @@ void Panel::pickPut(const Pick& p, int sample) {
         const int was = laneSample(p.lane);
         setLaneSample(p.lane, sample);
         if (roleLane_ != p.lane) {
-            if (roleLane_ >= 0) { roleAt_ = clock_.nowMs() - SampleBrowser::kPreviewDelayMs; sampleRests(); }   // (another lane's was still to come)
+            if (roleLane_ >= 0) { roleAt_ = clock_.nowMs() - SampleBrowser::kPreviewDelayMs; sampleRests(); }   // another lane's was still to come
             roleLane_ = (int8_t)p.lane;
             roleWas_ = (int16_t)was;
         }
@@ -393,7 +386,7 @@ bool Panel::shownLoop(uint32_t& start, uint32_t& end, double& fade, double& lap,
     loopRegion(sm, lp, it.length, it.rate, r);
     if (lp[LP_AUTO] != AUTO_OFF) {
         const LoopFit* f = findLoopFit(pj_, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(pg[lanePageIndex(PG_LOOP)]), loopInKey(sm, lp));
-        if (f && f->frames == it.length) {   // (as audio/Sampler.cpp applyLoopFit)
+        if (f && f->frames == it.length) {   // must match audio/Sampler.cpp applyLoopFit
             r.start = lp[LP_IN] && !rev ? fmin(r.start, f->start) : f->start;
             r.end = lp[LP_IN] && rev ? fmax(r.end, f->end) : f->end;
             r.in = 1.0 - ((double)f->end - f->start) / (r.end - r.start);
@@ -420,7 +413,7 @@ void Panel::lockTo(int key, int16_t v, UnitId madeFor) {
     const int pos = lockPos();
     bool ok, same;
     {
-        const AudioHold hold(engine_);   // (the pool shifts under the sequencer)
+        const AudioHold hold(engine_);   // the pool shifts under the sequencer
         same = sound().engine == madeFor;
         ok = same && setLock(pattern(), pos, (uint8_t)key, v);
     }

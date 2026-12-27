@@ -25,7 +25,7 @@ int KitAlts::parse(const char* text, size_t n, int* skipped) {
             const char c = text[i];
             if (c >= '0' && c <= '9') {
                 long x = 0;
-                while (i < end && text[i] >= '0' && text[i] <= '9' && x < 100000) x = x * 10 + (text[i++] - '0');  // count-ok: clamp, not a count (a longer number is no preset's)
+                while (i < end && text[i] >= '0' && text[i] <= '9' && x < 100000) x = x * 10 + (text[i++] - '0');  // clamp, not a count (a longer number is no preset's)
                 if (nv < 2 + cap::kKitAlts) v[nv++] = x;
                 else bad = true;
             } else if (c == ' ' || c == '\t' || c == '\r') ++i;

@@ -23,7 +23,7 @@ EnvelopeLine::EnvelopeLine(const Envelope& e, int x0, int top, int foot, float s
 }
 
 int EnvelopeLine::rowAt(int col) const {
-    const auto slope = [col](int a, int b, int from, int to) {   // round at the top and at the foot, as old hills are
+    const auto slope = [col](int a, int b, int from, int to) {
         const float u = (float)(col - a) / (float)(b - a);
         return from + nearest((float)(to - from) * u * u * (3.0f - 2.0f * u));
     };
@@ -34,12 +34,12 @@ void EnvelopeLine::draw(Canvas& cv, uint32_t lit, uint32_t body, uint32_t shade)
     int16_t *const top = gColumns.a, *const foot = gColumns.b;
     uint8_t* const pick = gColumns.pick;
     const int from = x[0] - kSkirt, n = (x[4] - from) / kPx, peak = (x[1] - from) / kPx;
-    static constexpr int8_t kRough[] = {0, 1, 0, 0, 1, 1, 0, 2, 1, 0, 0, 1, 2, 1, 0, 1};   // art px, the same rock every time
+    static constexpr int8_t kRough[] = {0, 1, 0, 0, 1, 1, 0, 2, 1, 0, 0, 1, 2, 1, 0, 1};   // the same rock every time
     const auto rock = [&](int i) { const int r = rowAt(from + i * kPx) + (i < peak - 1 || i > peak + 2 ? kRough[(from / kPx + i) & 15] * kPx : 0); return r < y[0] ? r : y[0]; };
     for (int i = 0; i < n; ++i) { top[i] = (int16_t)rock(i); foot[i] = (int16_t)y[0]; pick[i] = 0; }
     cv.columns(from, top, foot, pick, n, body, body, kPx);
-    // the side away from the light: from the peak down, its edge in folds
-    constexpr int kFold = 8;   // columns it reaches back under the peak
+    // the side away from the light
+    constexpr int kFold = 8;
     const int first = peak > kFold ? peak - kFold : 0;
     for (int i = first; i < n; ++i) {
         const int back = peak - i, under = back > 0 ? y[1] + back * (y[0] - y[1]) / kFold + (i & 1) * 3 * kPx : 0, r = rock(i);
@@ -47,7 +47,7 @@ void EnvelopeLine::draw(Canvas& cv, uint32_t lit, uint32_t body, uint32_t shade)
         foot[i - first] = (int16_t)y[0];
     }
     if (n > first) cv.columns(from + first * kPx, top, foot, pick, n - first, shade, shade, kPx);
-    // SUSTAIN is level ground the light lies on: only the slopes before and after it are in shade, their edges in the same folds
+    // SUSTAIN is level and lit: only the slopes before and after it are in shade
     const int a = (x[2] - from) / kPx, b = (x[3] - from) / kPx, level = y[0] - y[2];
     if (level > 2 * kPx && b > a) {
         const int start = a - kFold > peak ? a - kFold : peak + 1, wide = b - start;
@@ -61,7 +61,7 @@ void EnvelopeLine::draw(Canvas& cv, uint32_t lit, uint32_t body, uint32_t shade)
         for (int i = a; i < b; ++i) { top[i - a] = (int16_t)rock(i); foot[i - a] = (int16_t)(top[i - a] + (1 + (i & 1)) * kPx); }
         cv.columns(from + a * kPx, top, foot, pick, b - a, lit, lit, kPx);
     }
-    // and the light, along the other
+    // the lit edge
     for (int i = 0; i <= peak && i < n; ++i) { const int r = rock(i), end = r + (i + 3 > peak ? 4 : 1 + (i & 1)) * kPx; top[i] = (int16_t)r; foot[i] = (int16_t)(end < y[0] ? end : y[0]); }
     cv.columns(from, top, foot, pick, peak < n ? peak + 1 : n, lit, lit, kPx);
 }

@@ -359,6 +359,77 @@ static void testHandAtOnce() {
         hand(*r.ui);
         ok(r.tp.song.settled == r.tp.song.landed, "a lane key, a knob or a key finds the song whole");
     }
+    struct Up {
+        const char* what;
+        std::function<void(Ui&)> down, up;
+    };
+    const Up ups[] = {{"a key let go", [](Ui& u) { u.keyDown(Key::Mute); }, [](Ui& u) { u.keyUp(Key::Mute); }},
+                      {"a lane key let go", [](Ui& u) { u.layerDown(2); }, [](Ui& u) { u.layerUp(2); }},
+                      {"a controller's knob", [](Ui&) {}, [](Ui& u) { u.midiIn({midi::Type::ControlChange, 0, 20, 64}); }},
+                      {"the wires' pass", [](Ui&) {}, [](Ui& u) { u.midiKnobs(); }}};
+    for (const Up& h : ups) {
+        Rig r;
+        r.play(); r.to(3);
+        h.down(*r.ui);
+        landing(r);
+        h.up(*r.ui);
+        ok(r.tp.song.settled == r.tp.song.landed, std::string(h.what) + " finds the song whole");
+    }
+}
+
+// Three bars held on REC as the song lands, and let go in the same pass: the take goes onto the song that came, all of it, and the song that left
+// (which the card keeps) is as it left.
+static void testKeepAtOnce() {
+    constexpr int kLane = 2, kNotes = 2;
+    const auto notes = [](const Project& p, int g) {
+        int n = 0;
+        for (int i = 0; i < cap::kStepsPerBar; ++i) n += stepOn(stepAt(p.grounds[g], kLane, i)) ? 1 : 0;
+        return n;
+    };
+    const auto mapped = [](const Project& p, int sample) {
+        for (const SliceMap& m : p.slices) if (m.sample == sample) return true;
+        return false;
+    };
+    const auto recorded = [](Rig& r) {   // a take of two bars waits on REC, and the other song is chosen
+        r.lib->count = 8;
+        for (Project* p : {r.pj.get(), r.made.get()})
+            for (int g = 0; g < 4; ++g) { auto a = laneEd(*p, g, kLane); a.st[1].ov = 1; a.st[9].ov = 1; }
+        int missing = 0;
+        ok(r.sv.saveSlot(3, *r.made) && r.sv.loadSlot(3, *r.made, missing), "(the new song is on the card, with notes on the lane)");
+        r.ui->ps.sel = kLane;
+        r.ui->ps.mode = Mode::Record;
+        r.sv.recOn = true;
+        r.sv.recNow.state = REC_DONE;
+        r.sv.recNow.bars = 2;
+        r.play(); r.to(3);
+        r.load(3);
+    };
+    int blocks = 0;
+    {
+        Rig r;
+        recorded(r);
+        for (const uint8_t was = r.tp.song.landed; blocks < 2000000 && r.tp.song.landed == was; ++blocks) r.block();
+    }
+    Rig r;
+    recorded(r);
+    for (int b = 0; b < blocks - 1; ++b) r.block();
+    r.ui->keyDown(Key::Ok);
+    r.seq->process(32, r.sv.now);
+    r.sv.now += 1;
+    ok(r.tp.song.settled != r.tp.song.landed, "(three bars is down, and the song has landed, half in)");
+    r.ui->keyUp(Key::Ok);
+    for (int b = 0; b < 8; ++b) r.block();
+    const Project &plays = *r.pj, &left = *r.other;
+    const Sound& so = plays.sounds[kLane];
+    ok(so.engine == core::unit::Sampler && so.params[Panel::kSampleKey] == r.sv.recNext && mapped(plays, r.sv.recNext), "the take is on the lane of the song that came, with its slice map");
+    bool none = true, all = true;
+    for (int g = 0; g < 4; ++g) {
+        none = none && !notes(plays, g);
+        all = all && notes(left, g) == kNotes;
+    }
+    ok(none, "... and that lane's notes are out of every Ground of it");
+    ok(all, "the song that left has the lane's notes in every Ground");
+    ok(!mapped(left, r.sv.recNext) && left.sounds[kLane].engine != core::unit::Sampler, "... its own sound on the lane, and no map of the take");
 }
 
 // PATTERN takes a pattern 150 ms after the last click: a click still in the air as a song lands was for the old song's lane.
@@ -1006,7 +1077,7 @@ static void testPanelForgets(bool playing) {
         if (playing) { r.to(16); r.block(); r.block(); }
         ok(r.isNew() && r.ui->mode() == Mode::Play, "HOME is next, where PLAY is the next press" + how);
     }
-    {   // a knob TEMP turned in the old song is not MORPH's in the new one
+    {
         Rig r;
         r.ui->ps.sel = 1;
         panel(r).setMode(Mode::Sound);
@@ -2169,6 +2240,7 @@ int main() {
     testSetHolds();
     testLoudness();
     testHandAtOnce();
+    testKeepAtOnce();
     testSamplesLate();
     testLastSlot();
     testReadFails();

@@ -20,18 +20,18 @@ using art::kPx;
 
 constexpr uint32_t kDim = 0xc8bca8, kRule = 0x241e19, kHot = 0xfff6e6, kTwo = 0x5cb8b0;
 constexpr int kTop = 87, kH = 366, kFoot = kTop + kH - 30;
-constexpr float kRate = 48000.0f;   // (the picture's own: at the board's 44.1 kHz the shapes look the same)
+constexpr float kRate = 48000.0f;   // the picture's own: at the board's 44.1 kHz the shapes look the same
 constexpr int kSeg = 16;            // the most render() takes
-constexpr int kRowCols = kWaveCols / 2;   // a drawn hit is a bar two art pixels wide, so its low and high ends fill one Wave
-constexpr int kMs = 60, kSlowMs = 700, kHead = 6;   // near enough to see the pitch fall, cycle by cycle; the head runs over it in slow motion
+constexpr int kRowCols = kWaveCols / 2;   // a drawn hit is a bar two art pixels wide: its low and high ends fill one Wave
+constexpr int kMs = 60, kSlowMs = 700, kHead = 6;   // near enough to see the pitch fall; the head runs over it in slow motion
 
-struct Bars { float lo[kRowCols], hi[kRowCols]; };   // (starts at zero)
+struct Bars { float lo[kRowCols], hi[kRowCols]; };   // must start at zero
 void widen(Bars& b, int at, int n, float y) {   // sample `at` of the n on show
     const int c = (int)((int64_t)at * kRowCols / n);
     if (y < b.lo[c]) b.lo[c] = y;
     if (y > b.hi[c]) b.hi[c] = y;
 }
-// The low ends, then the high, against `peak`; quiet parts are lifted (the 0.7 power), or a tail and a soft layer would be a flat line.
+// The low ends, then the high, against `peak`; the 0.7 power lifts quiet parts, or a tail would be a flat line.
 void keep(const Bars& b, float peak, Wave& out) {
     const float k = 1.0f / peak;
     for (int i = 0; i < kRowCols; ++i) {
@@ -45,7 +45,7 @@ float peakOf(const Bars& b) {
     return p;
 }
 
-// One hit of the patch, kMs of it, with parameter `mute` at 0.
+// With parameter `mute` at 0.
 void play(const engines::EngineDesc& d, const int16_t* v, const app::SampleLib* lib, int mute, Bars& out) {
     int16_t e[cap::kSoundParams];
     memcpy(e, v, sizeof(int16_t) * d.nParams);
@@ -69,7 +69,7 @@ void play(const engines::EngineDesc& d, const int16_t* v, const app::SampleLib* 
     }
 }
 
-// A hit about its centre line, cut straight from point to point, two art pixels apart, and lit under the head.
+// Bars two art pixels wide about the centre line, lit under the head.
 void bars(Canvas& cv, const Wave& w, int mid, int amp, int head, uint32_t c) {
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     uint8_t* const pick = gColumns.pick;
@@ -91,23 +91,22 @@ bool drawHitFace(Canvas& cv, const engines::PageDef& page, const HitFaceIn& in) 
     const uint32_t key = waveKey(0x100u, in.v, d->nParams, (uint32_t)in.engine);
     if (gWaves.key != key) {
         gWaves.key = key;
-        static Bars a, b;   // (2.5 KB: not on the stack, with an engine about to play)
+        static Bars a, b;   // 2.5 KB: not on the stack, with an engine about to play
         memset(&a, 0, sizeof a);
         memset(&b, 0, sizeof b);
         play(*d, in.v, in.samples, dr::B_LEVEL, a);
         play(*d, in.v, in.samples, dr::A_LEVEL, b);
-        const float pa = peakOf(a), pb = peakOf(b), peak = fmaxf(pa, pb);   // (the quieter one is drawn nearer the louder than it is, or its knobs would move a flat line)
+        const float pa = peakOf(a), pb = peakOf(b), peak = fmaxf(pa, pb);   // the quieter one is drawn nearer the louder than it is, or its knobs would move a flat line
         keep(a, sqrtf(pa * peak), gWaves.a);
         keep(b, sqrtf(pb * peak), gWaves.b);
     }
     const int head = in.playing && in.ageMs < (uint32_t)kSlowMs ? (int)(in.ageMs * (uint32_t)kRowCols / (uint32_t)kSlowMs) : -1;
     constexpr int kMidA = kTop + 110, kMidB = kTop + 252, kAmp = 66;
-    const int swells = kAmp - 6 + (int)(2.0f * (in.playing ? scenes::ringing(in.moves, 60.0f, 300.0f) : 1.0f)) * 3;   // with each hit
+    const int swells = kAmp - 6 + (int)(2.0f * (in.playing ? scenes::ringing(in.moves, 60.0f, 300.0f) : 1.0f)) * 3;
     cv.fill(0, kMidA, kWidth, 1, kRule);
     bars(cv, gWaves.a, kMidA, swells, head, in.acc);
     cv.fill(0, kMidB, kWidth, 1, kRule);
     bars(cv, gWaves.b, kMidB, swells, head, kTwo);
-    // A layer's name on a plate (the garden's stones are under it), and before it PHASE: where in its cycle the layer starts, as the moon's quarters
     auto named = [&](int mid, const char* name, int phase, uint32_t c) {
         constexpr int kR = 15, kPad = 9;
         const int w = Canvas::measure(F::kDisplay600_16, name), x = kWidth - 24 - w - kPad - kR, at = mid + kAmp + 1;
