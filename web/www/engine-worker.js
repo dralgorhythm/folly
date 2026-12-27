@@ -7,6 +7,7 @@ importScripts("web-state.js");   // STATE: how many values wb_state gives (made 
 const BLOCK = 128, BLOCKS = 12;   // frames per render call; how many calls ahead of the sound card it is (35 ms)
 let M = null, sound = null;   // sound: the port to the audio worklet
 let pL = 0, pR = 0;
+let drawnRev = null;   // the picture the page has
 const haveBank = new Set();
 const loading = new Map();         // bank -> promise
 
@@ -199,20 +200,21 @@ onmessage = async (e) => {
           M._wb_export_clear();
           postMessage({ ev: "export", files }, files.map((f) => f.bytes.buffer));
         }
-        const p = M._malloc(960 * 540 * 4);
-        M._wb_frame(p);
-        const px = new Uint8ClampedArray(mem(), p, 960 * 540 * 4).slice();
-        M._free(p);
-        const st = M._malloc(STATE * 4);
-        M._wb_state(st);
-        const state = Array.from(new Int32Array(mem(), st, STATE));
-        M._free(st);
+        const rev = M._wb_revision(), out = { ev: "frame" };
+        if (rev !== drawnRev) {   // 2 MB: only a picture that changed
+          drawnRev = rev;
+          const p = M._malloc(960 * 540 * 4);
+          M._wb_frame(p);
+          out.px = new Uint8ClampedArray(mem(), p, 960 * 540 * 4).slice().buffer;
+          M._free(p);
+        }
+        const state = ints(STATE, (p) => { M._wb_state(p); });
         const kb = M._malloc(32);
         M._wb_knob_places(kb);
         const knobs = Array.from(new Float32Array(mem(), kb, 8));
         M._free(kb);
         fetchMissing();
-        postMessage({ ev: "frame", px: px.buffer, rev: M._wb_revision(), leds: M._wb_layer_leds(Date.now() >>> 0), knobs, state, song: M.UTF8ToString(M._wb_song_name()) }, [px.buffer]);
+        postMessage({ ...out, leds: M._wb_layer_leds(Date.now() >>> 0), knobs, state, song: M.UTF8ToString(M._wb_song_name()) }, out.px ? [out.px] : []);
         break;
       }
     }
