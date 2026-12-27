@@ -24,11 +24,11 @@ static memory::FirstFast first{room, sizeof(EngineLanes), alignof(EngineLanes)};
 DBOY_COLD void* EngineLanes::operator new(size_t bytes) { return first.take(bytes); }
 DBOY_COLD void EngineLanes::operator delete(void* p) { first.give(p); }
 
-DBOY_COLD void EngineLanes::init(float sampleRate, VoicePool* pool, const app::SampleLib* samples) {
+DBOY_COLD void EngineLanes::init(float sampleRate, VoicePool* pool, const SharedTables* tables, const app::SampleLib* samples, uint32_t arenaBytes) {
     sr_ = sampleRate;
     pool_ = pool;
     (void)lean::pdTables();   // built here: the first PRISM PD note would compute 2,049 sines in the audio interrupt
-    uint32_t arena = 0;   // SDRAM per lane, taken in init only
+    uint32_t arena = arenaBytes;   // SDRAM per lane (C3: taken in init only), the most any registered engine asks for
     for (int i = 0; i < engines::count(); ++i) if (engines::at(i)->arenaBytes > arena) arena = engines::at(i)->arenaBytes;
     for (int i = 0; i < cap::kLanes; ++i) {
         Lane& L = lanes_[i];
@@ -37,7 +37,7 @@ DBOY_COLD void EngineLanes::init(float sampleRate, VoicePool* pool, const app::S
         delete[] static_cast<unsigned char*>(L.arena);   // a second init (a host test) replaces it
         L.arena = arena ? new unsigned char[arena] : nullptr;
         arenaBytes_ = arena;
-        L.ctx = engines::HitCtx{sampleRate, nullptr, samples, L.arena, banks_};
+        L.ctx = engines::HitCtx{sampleRate, tables, samples, L.arena, banks_};
         colour::reset(L.cs);
         endFade(L);
         L.heard = false;
@@ -394,13 +394,14 @@ int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* l
         pick = -1;
         for (int j = 0; j < cap::kLaneVoices && pick < 0; ++j) if (!L.slots[j].v) pick = j;
         if (pick < 0) return kNoVoice;
-        void* v = pool_->acquire(&L, pick);
+        bool foreign = false;
+        void* v = pool_->acquire(&L, pick, &foreign);
         int own = -1;
         if (!v) {
             v = pool_->victim(&L, own);
             if (!v) return kNoVoice;
             if (own >= 0) pick = own;   // this lane's own: taken in place
-            else pool_->give(v, &L, pick);
+            else pool_->give(v, &L, pick, &foreign);
         }
         if (own < 0) {
             memset(v, 0, L.d->voiceBytes);   // C3: a voice is zeroed when bound to an engine

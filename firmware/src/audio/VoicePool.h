@@ -19,6 +19,10 @@ namespace audio {
 // What the pool needs from whoever holds a voice. Never called per sample.
 class VoiceClient {
    public:
+    // The kinds of state a voice can hold. A client that takes a voice last held by another kind (or never held) must set it up from nothing:
+    // an engine lane zeroes it (C3: all-zero bytes are an idle voice of every engine).
+    enum Kind : uint8_t { kNone = 0, kLean, kEngine };
+    virtual Kind voiceKind() const = 0;
     virtual bool voiceHeld(const void* voice) const = 0;                          // its key is still down
     virtual void fadeVoice(void* voice, float* l, float* r, int frames) = 0;     // render its next `frames` into l/r (added), for the steal fade
     virtual void voiceTaken(int slot) = 0;                                        // the voice in `slot` is no longer the client's
@@ -66,6 +70,7 @@ class VoicePool {
         for (int i = 0; i < n_; ++i) {
             v_[i] = fast_ ? fastStorage() + (size_t)kBytes * i : reinterpret_cast<uint8_t*>(new Slot);
             own_[i] = Owner();
+            kind_[i] = VoiceClient::kNone;
         }
         fades_.clear();
         stamp_ = steals_ = tailsEnded_ = 0;
@@ -85,21 +90,21 @@ class VoicePool {
     int peak() const { return peak_; }     // most in use at once since init
     uint32_t steals() const { return steals_; }   // since init
 
-    // The lowest free voice for `client`'s `slot`, or nullptr when every voice sounds.
-    void* acquire(VoiceClient* client, int slot) {
+    // The lowest free voice for `client`'s `slot`, or nullptr when every voice sounds. *foreign: it last held another kind's state.
+    void* acquire(VoiceClient* client, int slot, bool* foreign) {
         for (int i = 0; i < n_; ++i)
             if (!own_[i].client) {
-                bind(i, client, slot);
+                bind(i, client, slot, foreign);
                 const int u = inUse();
                 if (u > peak_) peak_ = u;
                 return v_[i];
             }
         return nullptr;
     }
-    // A voice victim() took from another client now plays here.
-    void give(void* v, VoiceClient* client, int slot) {
+    // A voice taken from another client (victim()) now plays here.
+    void give(void* v, VoiceClient* client, int slot, bool* foreign) {
         const int i = index(v);
-        if (i >= 0) bind(i, client, slot);
+        if (i >= 0) bind(i, client, slot, foreign);
     }
     void release(void* v) {
         const int i = index(v);
@@ -180,7 +185,10 @@ class VoicePool {
         own_[i] = Owner();
         return true;
     }
-    void bind(int i, VoiceClient* client, int slot) {
+    void bind(int i, VoiceClient* client, int slot, bool* foreign) {
+        const uint8_t k = client->voiceKind();
+        if (foreign) *foreign = kind_[i] != k;
+        kind_[i] = k;
         own_[i].client = client; own_[i].slot = (int8_t)slot; own_[i].at = ++stamp_;
     }
     StealRank rank(int i) const {
@@ -208,6 +216,7 @@ class VoicePool {
     StealFades<VoiceClient> fades_;
     uint8_t* v_[cap::kVoices] = {};
     Owner own_[cap::kVoices];
+    uint8_t kind_[cap::kVoices] = {};
     int n_ = 0;
     uint32_t stamp_ = 0, steals_ = 0, tailsEnded_ = 0;
     int peak_ = 0;
