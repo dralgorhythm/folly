@@ -3,7 +3,7 @@
 **Files:** `core/Id.h` (its id) · `worlds/<World>.h`, `.cpp` (the rules, its knobs and presets, `kDesc`) · `worlds/<World>Face.cpp` (the drawing) · `worlds/Registry.cpp` (its row) ·
 `tests/worlds/<World>Bounds.h`, `test_<world>.cpp` · `tests/qemu/kernels.cpp` (its row `world.<name>`) and LEDGER · a painter in `tools/art` and its picture in `tests/board/backdrops` ·
 `tests/app/ScreenStates.h`, `test_screen_budget.cpp` · `tests/worlds/golden` (its hits) · `docs/PLACES.md` (its row) ·
-`content/deck/cards.json` (its Starter), `content/kits/card.json` (its kit) · `web/manual/words.txt` (its knobs' words; `facts.json` is generated).
+`content/deck/cards.json` (its Starter), and `content/kits/card.json` if that wants a new kit · `web/manual/words.txt` (its knobs' words; `facts.json` is generated).
 One to copy: `worlds/Fireflies.cpp`; for `why`, `worlds/Owls.cpp`. The start-up arch (`tools/art/splash.py`) has ten stones, all taken: a new World has none.
 
 ## Rules

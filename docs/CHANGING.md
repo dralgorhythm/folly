@@ -3,7 +3,7 @@
 What to edit for each kind of change, and what tells you it is right.
 
 **Set up once** (Linux or macOS; about 8 minutes on 4 cores, most of it the first compile). You need CMake, a C++17 compiler, zlib and Python 3
-(Ubuntu or Debian: `apt install cmake g++ zlib1g-dev python3`). The checks also need Node 22 or later. Ninja and ccache make later builds faster.
+(Ubuntu or Debian: `apt install cmake g++ zlib1g-dev python3`). The checks also need Node 22 or later and `pip install clang-format==18.1.8`. Ninja and ccache make later builds faster.
 
 ```sh
 cmake -S tests -B tests/build && cmake --build tests/build -j4   # as many at once as you have cores: a bare -j starts hundreds, and runs out of memory

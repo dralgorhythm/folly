@@ -53,8 +53,8 @@ Engines, worlds, COLOUR, effects, the sequencer's step, the sampler:
 ## Making something cheaper
 
 1. Read the "Audit backlog" in `docs/HARDWARE_AUDIT.md` first: what was tried and refused.
-2. Pick the hot spot from the Kernels rows, `board_cost.py --why` or `tools/board_profile.py` (probe). Don't guess. A kernel row is one number: compare it with its neighbour rows, or count again
-   (`tools/qemu_kernels.py`) after each change.
+2. Pick the hot spot from the Kernels rows, `board_cost.py --why` or `tools/board_profile.py` (probe). Don't guess. A kernel row is one number: compare it with its neighbour rows, or run
+   `tools/arm_check.py` again after each change.
 3. Record the baseline (`tools/arm_check.py`), then make one change:
    - **Placement:** state and tables to DTCM; code that misses the I-cache to ITCM.
    - **Keep SDRAM out of the per-sample loop.**
