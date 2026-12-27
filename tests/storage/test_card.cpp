@@ -248,6 +248,102 @@ static void testDeadSector() {
     CHECK(before > 0 && newest > 0 && unsaid == 0 && none == 0);
 }
 
+// The card fails on a transfer of a save, for once or on one sector for good. Whichever file of the slot the save was to go over, the newest one that was
+// there still loads, or the new one does: never the one before it (#2196). A slot's song, the kept work at once and a piece a pass, a song left beside its slot, and
+// the kept work over one this device has not loaded, which goes to a slot first.
+static void testSaveFaults() {
+    using Keep = board::Card::Keep;
+    static Project got;
+    for (int kind = 0; kind < 5; ++kind) {   // count-ok: the saves
+        const auto load = [&] {
+            int missing = 0;
+            WorkPlace at;
+            const bool ok = kind == 1 || kind == 2 || kind == 4 ? board::card.loadWork(got, *scratch, *lib, at, missing) == board::Card::Work::Loaded : board::card.loadSlot(3, got, *scratch, *lib, missing, kind == 3);
+            return ok ? got.bpm - 60 : -1;
+        };
+        const auto rest = [] { Keep k; do k = board::card.keepSome(); while (k == Keep::More); return k; };
+        const auto save = [&](int m) {
+            project(m);
+            if (kind == 0) return board::card.saveSlot(3, *pj, *lib);
+            if (kind == 1 || kind == 4) return board::card.keepWork(*pj, WorkPlace{-5, true}, *lib);
+            if (kind == 2) return board::card.beginKeep(*pj, WorkPlace{-5, true}, *lib) && rest() == Keep::Done;
+            board::card.beginLeft(3, *pj, *lib);
+            const app::Left how = board::card.leftEnds(true);
+            return how == app::Left::Kept || how == app::Left::Same;   // (Same: it was the reading back that failed)
+        };
+        const auto on = [] { const bool in = boot(); board::card.checkSome(board::Card::kAllOfIt); return in; };   // as the start does
+        baseCard(8);
+        CHECK(on());
+        if (kind == 3) { project(9); CHECK(board::card.saveSlot(3, *pj, *lib)); }
+        for (int m = 1; m <= 2; ++m) CHECK(save(m));
+        const auto card = sd::copy();
+        const auto start = [&] { sd::restore(card); CHECK(on() && (kind == 4 || load() == 2)); sd::faults.directAll = true; };
+        long failed = 0, done = 0, older = 0, lied = 0, stuck = 0;
+        const auto look = [&](bool ok) {   // on a card that is well again
+            (ok ? done : failed)++;
+            sd::faults = sd::Faults{};
+            CHECK(boot());
+            const int now = load();
+            bool there = now == 2 || (kind != 4 && now == 3);
+            for (int k = 0; kind == 4 && k < kCardSlots && !there; ++k) there = loaded(k) == 2;
+            older += !there;
+            lied += ok && now != 3;
+        };
+        start();
+        sd::resetCounts();
+        CHECK(save(3));
+        const long transfers = sd::stats.transfers;
+        for (long n = 0; n < transfers; ++n) {
+            for (int again = 0; again < 2; ++again) {   // (and the player tries once more, with the device still on)
+                start();
+                sd::faults.transferFails = n;
+                sd::faults.transferHangs = n + 1;
+                bool ok = save(3);
+                sd::faults = sd::Faults{};
+                sd::faults.directAll = true;
+                if (again && !ok) { ok = save(3); stuck += !ok; }
+                look(ok);
+            }
+        }
+        std::vector<uint32_t> of;
+        for (uint32_t at = 0; at < sd::sectors(); ++at)
+            if (!memcmp(&card.bytes[(size_t)at * 512], "NMPJ", 4)) for (uint32_t k = 0; k < 400 && at + k < sd::sectors(); k += k ? 7 : 1 + (uint32_t)kind) of.push_back(at + k);   // (each file's first, and every seventh)
+        std::sort(of.begin(), of.end());
+        of.erase(std::unique(of.begin(), of.end()), of.end());
+        const long f = failed, d = done, o = older;
+        printf("  card: save %d, each of %ld transfers failing: %ld failed, %ld done, %ld lost the newest, %ld said done and weren't, %ld failed again\n", kind, transfers, f, d, o, lied, stuck);
+        long shut = 0;
+        for (const uint32_t at : of) {
+            sd::restore(card);
+            sd::faults.directAll = true;
+            CHECK(on());
+            if (kind != 4) load();
+            sd::faults.deadSector = (long)at;
+            bool ok = save(3);
+            if (!ok) ok = save(3);
+            shut += !ok;
+            look(ok);
+        }
+        printf("  card: save %d, each of %u sectors dead: %ld failed twice, %ld lost the newest, %ld said done and weren't\n", kind, (unsigned)of.size(), shut, older - o, lied);
+        CHECK(older == 0 && lied == 0);
+        CHECK(kind == 2 || stuck == 0);   // (a keep while playing waits for the next stop, which is kind 1)
+        long none = 0;   // a load the card fails once finds a song all the same
+        start();
+        sd::resetCounts();
+        CHECK(load() == 2);
+        const long reads = sd::stats.transfers;
+        for (long n = 0; n < reads; ++n) {
+            start();
+            sd::faults.transferFails = n;
+            sd::faults.transferHangs = n + 1;
+            none += load() < 0;
+            sd::faults = sd::Faults{};
+        }
+        printf("  card: save %d loaded, each of %ld transfers failing: %ld found nothing\n", kind, reads, none);
+        CHECK(none <= 2);   // count-ok: the song's own file, opened and not answered
+    }
+}
+
 static void testSaves() {
     baseCard();
     CHECK(boot());
@@ -3731,6 +3827,7 @@ void testCard() {
     testSlotUnread();
     testSongRead();
     testDeadSector();
+    testSaveFaults();
     testSessionLog();
     testSessionNextBuild();
     testSessionLeavesARelease({"K21", "K21B", "PLAY"});
