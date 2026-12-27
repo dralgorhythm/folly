@@ -22,7 +22,7 @@ int fails = 0;
 std::string at_;   // what is on, for the checks' own report
 void ok(bool good, const char* what) { if (!good) { ++fails; printf("FAIL %s: %s\n", at_.c_str(), what); } }
 
-constexpr int kLane = 2;   // count-ok: the demo's lane that a World plays
+constexpr int kLane = 2;
 
 void pages(const WorldDesc& d) {
     at_ = std::string(d.name) + " in a song's slot";

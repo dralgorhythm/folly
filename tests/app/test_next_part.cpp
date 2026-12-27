@@ -128,7 +128,7 @@ void starter(const StarterDef& s) {
     }
     bool tune = false;   // a lane that follows the key. A song of recordings only, cut in slices (Loud Mouth), has no notes to write anew: its other take is the same one
     for (int l = 0; l < s.nLanes; ++l) tune = tune || (roleDesc(pj.sounds[l].role).group >= RoleGroup::Harmony && lanePlaysOn(pj, was, l) && Harmony::followOf(was.lanes[l], pj.sounds[l].role) != Follow::Free);
-    ok(fresh >= 2 || s.nLanes < 4 || !tune, who + "another take is another part");   // count-ok: a Starter with a tune
+    ok(fresh >= 2 || s.nLanes < 4 || !tune, who + "another take is another part");
 }
 
 // What lane `l` plays over four bars, as heard: where (in half steps), which note, how hard.
@@ -187,7 +187,7 @@ void speeds(const StarterDef& s) {
         other = pj;
         if (!rewrite(other, other.grounds[kFrom], l, rate)) continue;
         ++respelt[rate == PR_DOUBLE];
-        for (int k = 0; k < kNextParts; ++k) for (uint32_t take = 0; take < 2; ++take) {   // count-ok: one more take
+        for (int k = 0; k < kNextParts; ++k) for (uint32_t take = 0; take < 2; ++take) {
             makePart(pj, kFrom, kTo, (NextPart)k, take);
             makePart(other, kFrom, kTo, (NextPart)k, take);
             for (int m = 0; m < cap::kLanes; ++m) {

@@ -49,7 +49,7 @@ struct Rig {
         }
         s->apply(f, bpm);
         s->setPlace(0.0f, true, kBlock);
-        if (side >= 0) (side ? r : l)[0][5] = poke;   // count-ok: somewhere in the block
+        if (side >= 0) (side ? r : l)[0][5] = poke;
         side = -1;
         if (s->active()) s->process(pl, pr, gain, mask, ol, orr, kBlock);
         out.insert(out.end(), ol, ol + kBlock);
@@ -137,7 +137,7 @@ int main() {
     }
     {   // there are cap::kAmpSlots amps, for the parts' own and the slots' together
         Rig a;
-        for (int p = 0; p < cap::kAmpSlots; ++p) a.f.amp[p][0] = 2;   // count-ok: CRUNCH
+        for (int p = 0; p < cap::kAmpSlots; ++p) a.f.amp[p][0] = 2;
         a.play(1, 0.1f);
         const uint8_t all = a.s->ampHeld();
         a.put(5, unit::LaneAmp, 1000);
@@ -146,7 +146,7 @@ int main() {
         a.f.amp[0][0] = 0;   // a part lets go
         a.play(1 << 5, 0.3f);
         ok(waits && a.s->lanes().cost(5) > 0.0f, "an AMP in a slot waits for one a part has, and takes it when the part lets go");
-        a.f.amp[0][0] = 2;   // count-ok: and wants it back
+        a.f.amp[0][0] = 2;
         a.play(1, 0.3f);
         const bool dry = !(a.s->ampHeld() & 1);
         a.s->setLane(5, fx::lane::Settings());
@@ -193,7 +193,7 @@ int main() {
     {   // one bad number in a lane that goes on playing: what stands in the lane may start again, but not stay silent
         const auto after = [](int id, int side, float poke) {   // id < 0: LOW, MID and HIGH, and COMP
             Rig a;
-            const int16_t tone[4] = {60, -30, 40, 0}, comp[4] = {0, 0, 0, 600};   // count-ok: LaneStrip's four
+            const int16_t tone[4] = {60, -30, 40, 0}, comp[4] = {0, 0, 0, 600};
             if (id < 0) a.s->setStrip(0, id == -1 ? tone : comp);
             else a.put(0, (core::UnitId)id, 700);
             a.play(1, 1.0f);
@@ -205,7 +205,7 @@ int main() {
             for (float x : a.play(1, 1.0f)) left += (double)x * x;
             return 10.0 * std::log10(std::fmin(left, a.right) / kSr + 1e-20);   // (the quieter side)
         };
-        for (int id = -2; id < 1000; ++id) {   // count-ok: every number an effect can have
+        for (int id = -2; id < 1000; ++id) {
             const fx::lane::EffectDesc* const d = id > 0 ? fx::lane::find((core::UnitId)id) : nullptr;
             if (id >= 0 && !d) continue;
             const double was = after(id, -1, 0.0f);

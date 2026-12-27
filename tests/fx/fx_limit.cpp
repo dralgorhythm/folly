@@ -15,7 +15,7 @@ static void ok(bool c, const char* what, double v) {
 }
 
 constexpr float kSr = 44100.0f;
-constexpr int kBlock = 32;   // count-ok: the board's block
+constexpr int kBlock = 32;
 
 struct Out { std::vector<float> l, r; float pl = 0, pr = 0; float env = 0; };
 
@@ -57,7 +57,7 @@ int main() {
         ok(same && o.env == 0.0f, "under the knee: MAIN's gain and nothing else, bit for bit", o.pl);
         ok(fabs(o.pl - 0.77) < 1e-3 && fabs(o.pr - 0.63) < 1e-3, "the meters' peaks are the output's", o.pr);
     }
-    for (const float amp : {1.0f, 1.4f, 2.8f, 8.0f}) {   // count-ok: 0, +3, +9, +18 dBFS
+    for (const float amp : {1.0f, 1.4f, 2.8f, 8.0f}) {
         double most = 0, clean = -200, was = 0;
         for (const float hz : {41.0f, 110.0f, 1000.0f}) {
             const Out o = run(3.0, [&](long t, float& l, float& r) { l = r = amp * tone(hz, t); });

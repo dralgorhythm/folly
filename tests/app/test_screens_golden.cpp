@@ -164,7 +164,7 @@ static void outlinesAreWhole() {
             for (int px = 0; px < b.w; ++px) mirrored = mirrored && at(px, py) == at(b.w - 1 - px, py) && at(px, py) == at(px, b.h - 1 - py);
         ok(mirrored, name + ": both sides and both ends are the same");
         bool same = true;
-        for (int from = x - 1; from < x + b.w; from += 7) {   // count-ok: any narrow range of columns
+        for (int from = x - 1; from < x + b.w; from += 7) {
             cv.raster(part, 0, kRows, from, from + 7);
             for (int py = 0; py < kRows; ++py)
                 for (int px = from; px < from + 7; ++px) same = same && part[py * gfx::kWidth + px] == whole[py * gfx::kWidth + px];

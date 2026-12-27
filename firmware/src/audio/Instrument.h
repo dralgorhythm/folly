@@ -59,7 +59,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // A keyboard that sets the chord (design 14.6, app/ChordKeys.h): notes on the channel CHORDS ON names, or with `all` (HARMONY held) on every
     // channel, go to the control queue and play no lane. chordKeys: a bit per MIDI note held so now.
     void setChordKeys(bool all) { chordAll_ = all; }
-    void chordKeys(uint32_t down[4]) const { for (int i = 0; i < 4; ++i) down[i] = chordDown_[i]; }   // count-ok: 128 notes in words
+    void chordKeys(uint32_t down[4]) const { for (int i = 0; i < 4; ++i) down[i] = chordDown_[i]; }
     // The effects (fx/FxSection.h): main loop. Empties every delay line and reverb tail after a project load (they hold the old project's
     // sound). The audio interrupt skips the effects for the moment this takes (a few ms); it returns when they are empty.
     void clearFx();
@@ -482,7 +482,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     midi::SpscQueue<64>* ctlOut_ = nullptr;
     bool chordNote(const midi::Event& e);
     volatile bool chordAll_ = false;      // the main loop's
-    volatile uint32_t chordDown_[4] = {};   // the interrupt's   // count-ok: 128 notes in words
+    volatile uint32_t chordDown_[4] = {};   // the interrupt's
     uint32_t throwOn_[cap::kSendSlots] = {};               // what the section has (the audio's)
     bool mixDue_ = false;                   // the section has something of theirs to take, or to let go of
     bool useFx_ = false;            // this block's parts go through the effects section
@@ -526,7 +526,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // samples, so a note that ends with its engine fades from there, as at a kit's landing)
     struct Trial { alignas(4) app::Sound sound; app::FxSettings fx; };   // (on a word: Resolver::lay reads it by words, as it does the project)
     enum : uint8_t { kTrialRests, kTrialAsked, kTrialKept };
-    Trial trial_[2];   // count-ok: the one that plays and the one being written
+    Trial trial_[2];   // the one that plays and the one being written
     uint8_t trialAt_ = 0, trialStep_ = kTrialRests;
     int8_t trialOn_ = -1, trialNext_ = -1;   // the lane that plays it, and the one asked for (-1: none)
     int8_t trialShift_ = 0;                  // semitones its notes move, as loading it will move the lane's ROOT
@@ -569,11 +569,11 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     bool startsOut_ = false, lateStart_ = false;   // SENDS lets START out; the machine after this one waits for one, on a bar
     uint16_t thruPedals_ = 0, thruBends_ = 0;      // the channels whose pedal, or bend, THRU has passed on and that are not back at rest
     int thruOn_ = 0;    // the notes THRU has sent on and not ended
-    uint32_t thruKeys_[16][4] = {};   // count-ok: which: a bit a key, of MIDI's channels and notes
+    uint32_t thruKeys_[16][4] = {};   // which: a bit a key, of MIDI's channels and notes
     bool sendOwn(const uint8_t* b, int n, bool passed = false);
     void passThru(const midi::Event& e);
     bool keysOnScreen(int ch) const;
-    void sendNoteOff(int ch, int note, bool passed = false) { const uint8_t m[3] = {(uint8_t)(0x80 | (ch - 1)), (uint8_t)note, 0}; sendOwn(m, 3, passed); }   // count-ok: a MIDI message
+    void sendNoteOff(int ch, int note, bool passed = false) { const uint8_t m[3] = {(uint8_t)(0x80 | (ch - 1)), (uint8_t)note, 0}; sendOwn(m, 3, passed); }
     int notesOut() const;   // the notes the lanes and THRU have out, each with an end to come: midi::kMaxNotesOut at most, or the out ring has no room for them
     bool soundingOut(int ch, int note, int except) const;   // another sent note with that channel and note is still on
     volatile int livePart_ = 0;
@@ -593,7 +593,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // lane's hit draws (EngineLanes::drift). At DRIFT 0 the hit is untouched and no draw is made.
     void driftHit(int part, SampleHit& h, core::Tick t);
     void loopHit(int lane, const sounds::Pages* smp, SampleHit& h);   // the points of a hit that loops
-    struct LoopSeen { int16_t knob[7] = {}; bool any = false; uint64_t moved = 0; };   // count-ok: what a loop's points come from
+    struct LoopSeen { int16_t knob[7] = {}; bool any = false; uint64_t moved = 0; };   // what a loop's points come from
     LoopSeen loopSeen_[app::kLanes];   // by the lane's last hit that looped, and when they were last others
     uint32_t smpLive_ = 0;   // live sampler hits so far: a key or MIDI note has no tick, so this stands in for one
     struct BlockStamp { volatile uint32_t seq = 0, n = 0, cycle = 0, period = 0, frames = 0; };
@@ -614,7 +614,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     float main_ = 0.0f;   // MAIN's gain as it plays
     void glideLevels(int frames, float main);
     float samplerFader(int p) const { return partGain_[p] * (sounds::synthPages(*pj_, p)[app::PG_GLOB][0] / 127.0f); }   // LEVEL, and GLOB.MASTER of older projects
-    float samplerGain_[app::kSounds][2] = {};   // count-ok: left, right. The gains a plain sampler lane was last mixed at
+    float samplerGain_[app::kSounds][2] = {};   // left, right. The gains a plain sampler lane was last mixed at
     fx::FxLimit limit_;             // the last thing on the mix, after MAIN (last here too: render()'s offsets stay)
     void newSong();
     void hearSong(const float* left, const float* right, int frames);

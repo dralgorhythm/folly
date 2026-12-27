@@ -6,7 +6,7 @@
 namespace audio {
 
 namespace {
-inline void fence() { __asm__ volatile("" ::: "memory"); }   // single core: the audio interrupt sees the stores in program order
+inline void fence() { __asm__ volatile("" ::: "memory"); }   // single core: a compiler fence is enough for the audio interrupt
 }
 
 void WaveBanks::bump(Slot& s) {
@@ -34,7 +34,7 @@ DBOY_COLD int WaveBanks::attach(storage::NpkSource* src) {
         const uint32_t id = storage::npkRd16(h);
         if (id >= (uint32_t)kIds || h[2] != kFrames || storage::npkRd16(h + 4) != (uint32_t)kLen || dir_[id]) continue;   // a second section for an id: the first stands
         dir_[id] = sec.offset;
-        char nm[32];   // count-ok: the section's name field. the pack's id, NUL padded; its last part is the name
+        char nm[32];   // count-ok: the section's name field. its last part is the name
         if (src->readAt(sec.offset + 16, nm, sizeof nm)) {
             nm[sizeof nm - 1] = 0;
             const char* p = strrchr(nm, '.');
@@ -53,7 +53,7 @@ bool WaveBanks::resident(int id) const { return find(id).frames != nullptr; }
 
 DBOY_COLD bool WaveBanks::load(int i, int id) {
     Slot& s = slot_[i];
-    bump(s);   // odd: the slot is being written, and every Ref to what it held is dead
+    bump(s);   // odd: being written, and every Ref to what it held is dead
     s.id = -1;
     uint8_t h[kHeadBytes];
     bool ok = src_->readAt(dir_[id], h, kHeadBytes) && src_->readAt(dir_[id] + kHeadBytes, s.data, kSampleBytes);
@@ -62,12 +62,12 @@ DBOY_COLD bool WaveBanks::load(int i, int id) {
         uint32_t u = storage::npkRd32(h + 8);
         float f;
         memcpy(&f, &u, sizeof f);
-        ok = ok && f > 0.0f && f < 1.0f;   // (also false for a NaN)
+        ok = ok && f > 0.0f && f < 1.0f;   // also false for a NaN
         s.unscale = f;
     }
     if (ok) s.id = (int16_t)id;
     fence();
-    bump(s);   // even again: live
+    bump(s);   // even: live
     return ok;
 }
 
@@ -76,7 +76,7 @@ DBOY_COLD bool WaveBanks::want(const int16_t* ids, int n) {
     for (int k = 0; k < n; ++k) {
         const int id = ids[k];
         if (!has(id) || (bad_[id >> 3] & (1u << (id & 7))) || resident(id)) continue;
-        int pick = -1;   // a slot no listed id holds: an empty one first
+        int pick = -1;   // a slot no listed id holds, an empty one first
         for (int i = 0; i < kSlots && pick < 0; ++i) if (slot_[i].id < 0) pick = i;
         for (int i = 0; i < kSlots && pick < 0; ++i) {
             bool named = false;

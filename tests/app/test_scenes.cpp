@@ -207,7 +207,7 @@ int moves(const char* name, Rig& r, int lane, int most, const std::function<void
     r.sv.active[lane] = 0;
     r.tp.playing = r.sound(lane).slots.rec[0].effect != core::unit::LaneStutter;   // (its record turns for as long as the song goes)
     if (!r.tp.playing) r.sv.sweepNow = 0.0f;
-    if (r.sound(lane).slots.rec[0].effect == core::unit::LaneLamp) r.sound(lane).slots.rec[0].v[2] = 0;   // count-ok: SPEED (a lighthouse turns on through the night; at 0 it stands, and then all of it has to)
+    if (r.sound(lane).slots.rec[0].effect == core::unit::LaneLamp) r.sound(lane).slots.rec[0].v[2] = 0;
     for (int i = 0; before && i < 400; ++i) f.pass(Film::kFrameMs), f.look();   // (a runner on its way to a knob gets on picture by picture, and so does a hill that sinks)
     f.pass(20000);
     f.look();
@@ -601,11 +601,11 @@ int behind(const Page& p, int knob) {
 enum class Walk { Mix, Gold, Home, Notes };   // Gold: MIX with nine dots held
 int walkPage(Walk page, int knob) {
     const bool home = page == Walk::Home;
-    const int kLeast = home && (knob == 4 || knob == 6) ? 90 : 150;   // count-ok: DELAY and THIN move single hits of one row: a quarter is one hit, or its echoes
+    const int kLeast = home && (knob == 4 || knob == 6) ? 90 : 150;
     const int kQuarters = page == Walk::Notes && knob == 1 ? 3 : 4;   // (ROOT: two octaves on, only the rail's name is another)
     Rig r;
     makeDemo(*r.pj);
-    const int me = page == Walk::Mix && knob == 2 ? 0 : 6;   // count-ok: LOW on a lane that has low notes (tests/app/HostServices.h laneScope)
+    const int me = page == Walk::Mix && knob == 2 ? 0 : 6;
     r.ui->layerDown(me); r.ui->layerUp(me);
     const bool mix = page == Walk::Mix || page == Walk::Gold;
     if (mix) r.key(Key::Mixer);
@@ -614,19 +614,19 @@ int walkPage(Walk page, int knob) {
     if (page == Walk::Notes) {   // a tune of the lane's own, in the key
         LaneHead& h = r.pj->grounds[0].lanes[6];
         setSource(h, SRC_STEPS); h.root = 60; h.len = 16;
-        h.pitch = (uint8_t)(knob == 1 ? Follow::Free : Follow::Key);   // count-ok: ROOT (on a lane in the key it goes by octaves)
+        h.pitch = (uint8_t)(knob == 1 ? Follow::Free : Follow::Key);
         r.key(Key::Osc2);
     }
     r.tp.playing = 1;
     for (int i = 0; i < kSounds; ++i) r.sv.laneNow[i] = 0.1f + 0.03f * (float)i;
     if (mix) r.sv.laneNow[me] = 0.5f;   // (peaks at half of full scale)
     r.sv.now += 1500;
-    Cell c[8];   // count-ok: the eight knobs
+    Cell c[8];
     const auto bar = [&] {   // (some have none)
         const Ground& g = r.pj->grounds[0];
         r.ui->cells(c);
         if (c[knob].bar >= 0.0f || mix) return c[knob].bar;
-        return page == Walk::Notes ? (float)g.lanes[6].root / 128.0f : knob == 1 ? (float)swingOf(*r.pj, g) / (float)lim::kSwing.hi : knob == 2 ? (float)g.rest / (float)EN_PEAK : (float)g.lanes[6].root / 128.0f;   // count-ok: SWING, ENERGY, else ROOT, in MIDI notes
+        return page == Walk::Notes ? (float)g.lanes[6].root / 128.0f : knob == 1 ? (float)swingOf(*r.pj, g) / (float)lim::kSwing.hi : knob == 2 ? (float)g.rest / (float)EN_PEAK : (float)g.lanes[6].root / 128.0f;
     };
     bar();
     const std::string name = c[knob].label.c_str();
@@ -645,12 +645,12 @@ int walkPage(Walk page, int knob) {
         r.ui->turn(knob, 1);
         r.tp.energy = r.pj->grounds[0].rest;
         if (!mix) r.sv.laneNow[6] = 0.3f * powf(10.0f, (float)r.sound(6).colour[engines::colour::LEVEL] / 200.0f);   // (0.1 dB: what comes out follows its fader)
-        for (int i = 0; i < 2; ++i) { r.sv.now += 1250; r.ui->tick(); r.ui->settle(); }   // count-ok: what eases sees where to, then gets there
+        for (int i = 0; i < 2; ++i) { r.sv.now += 1250; r.ui->tick(); r.ui->settle(); }
         if (bar() == at) break;
         at = bar();
-        if (mix && name.compare(0, 4, "PUMP") == 0) { r.tp.hitAtMs[r.pj->fx.comp[kFxDuckSource]] = r.sv.now; r.sv.now += 120; r.ui->tick(); }   // count-ok: ms, as low as a kick presses
+        if (mix && name.compare(0, 4, "PUMP") == 0) { r.tp.hitAtMs[r.pj->fx.comp[kFxDuckSource]] = r.sv.now; r.sv.now += 120; r.ui->tick(); }
         if (name == "PUMP LENGTH") {   // its turn sends the sun up once: how low it is a little later is how long it takes
-            r.ui->turn(knob, 1); f.look(); r.ui->turn(knob, -1); r.sv.now += 33; f.look(); r.sv.now += 250; r.ui->tick();   // count-ok: ms
+            r.ui->turn(knob, 1); f.look(); r.ui->turn(knob, -1); r.sv.now += 33; f.look(); r.sv.now += 250; r.ui->tick();
         }
         f.look();
         still += f.px == was;
@@ -658,7 +658,7 @@ int walkPage(Walk page, int knob) {
         if ((at - from) * kQuarters < (float)next - 0.001f) continue;
         ++next;
         int n = 0;
-        for (size_t i = 0; i < f.now.size(); i += 3) n += abs(f.now[i] - quarter[i]) + abs(f.now[i + 1] - quarter[i + 1]) + abs(f.now[i + 2] - quarter[i + 2]) > 24;   // count-ok: a colour's three parts, and what an eye takes for the same
+        for (size_t i = 0; i < f.now.size(); i += 3) n += abs(f.now[i] - quarter[i]) + abs(f.now[i + 1] - quarter[i + 1]) + abs(f.now[i + 2] - quarter[i + 2]) > 24;
         least = n < least ? n : least;
         quarter = f.now;
     }
@@ -670,7 +670,7 @@ int walkPage(Walk page, int knob) {
 
 // HOME playing: the flare over the embers goes with the clock between two steps, further the faster the song is.
 int homeRuns() {
-    int moved[2] = {};   // count-ok: a slow song, a fast one
+    int moved[2] = {};
     for (const int fast : {0, 1}) {
         Rig r;
         makeDemo(*r.pj);
@@ -680,7 +680,7 @@ int homeRuns() {
             scene(r, px);
             int top = 0, n = 0, sum = 0;
             const size_t bed = (size_t)(kBed - kFrom) * gfx::kWidth;
-            constexpr size_t kEmbersX = 232;   // count-ok: where the embers begin (Play.cpp kTrackX); left of them stands the line that says who plays the lane
+            constexpr size_t kEmbersX = 232;
             for (size_t i = 0; i < bed; ++i) if (i % gfx::kWidth >= kEmbersX) top = std::max(top, px[i] >> 11);
             for (size_t i = 0; i < bed; ++i) if (i % gfx::kWidth >= kEmbersX && (px[i] >> 11) >= top - kNear) ++n, sum += (int)(i % gfx::kWidth);
             return sum / n;

@@ -25,7 +25,7 @@ const ParamDef kDefs[kParams] = {
     {"LOW CUT", 0, 1000, 400, core::Display::Permille, 0, nullptr},
     {"DIFFUSION", 0, 1000, 1000, core::Display::Permille, core::kLive, nullptr},
 };
-const uint8_t kPages[1][cap::kPageKnobs] = {{SIZE, DECAY, DAMP, PRE_DELAY, EARLY, DIFFUSION, LOW_CUT, WET}};
+const uint8_t kPages[1][cap::kPageKnobs] = {{SIZE, DECAY, DIFFUSION, PRE_DELAY, EARLY, DAMP, LOW_CUT, WET}};
 
 constexpr int kLines = 4, kDiff = 3, kLoop = 2, kTaps = 4, kSides = 2, kRings = kLines + kDiff + kLoop;   // count-ok: the network's shape
 // kStep: a ring to the next. Back to back they land on the same few lines of the cache and push each other out every sample: 98 lines read a block, 36 with this gap (counted on a model of the board)

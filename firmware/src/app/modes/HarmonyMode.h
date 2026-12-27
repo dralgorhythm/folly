@@ -27,7 +27,7 @@ void chordTitle(const Project& pj, const ChordLook& c, Str<12>& roman, Str<16>& 
 // tied up along a jetty, and you stand at one: ◁ ▷ walk and stop at the ends (nine dots + an arrow: INFO's other faces), the lane keys write the
 // chord there (app/Ui.cpp chordKey). Held with OK, C holds the chord, P ties it up after where you stand, the small ring unties the one there. OK borrows it from the parallel scale, SHIFT + OK is the Ground's TURNAROUND. Past the
 // last boat is the NEXT berth: a lane key there ties up one more. The knobs are the chord you stand at: CHORD STACK BARS PUSH, then BASS VOICING SPREAD
-// OCTAVE. With the knob key held (a tap leaves it so) they are a level up: KEY SCALE WANDER ADVANCE, then TURNAROUND and the Ground's own STACK SPREAD RATE.
+// OCTAVE. With the knob key held (a tap leaves it so) they are a level up: KEY, the Ground's own STACK and RATE, ADVANCE, then SCALE WANDER SPREAD TURNAROUND.
 // gfx/pages/Info.cpp draws it.
 class HarmonyMode final : public ModeController {
    public:

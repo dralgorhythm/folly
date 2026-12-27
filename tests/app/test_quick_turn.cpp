@@ -12,7 +12,7 @@ static void ok(bool is, const std::string& what) { if (!is) { ++failures; printf
 
 namespace {
 
-constexpr int kKnobs = 8, kTurn = 24;   // count-ok: the panel's knobs; an encoder's clicks a turn
+constexpr int kKnobs = 8, kTurn = 24;
 
 struct Hand {
     Rig& r;
@@ -41,8 +41,8 @@ struct Hand {
    private:
     void read() {   // quadrature: A leads B to the right
         const double c = at - floor(at);
-        static constexpr uint8_t kLines[4] = {0, 2, 3, 1};   // count-ok: a click's four states
-        waiting += knob.sample(kLines[(int)(c * 4 + 0.001) & 3]);   // count-ok: ... a quarter of a click each
+        static constexpr uint8_t kLines[4] = {0, 2, 3, 1};
+        waiting += knob.sample(kLines[(int)(c * 4 + 0.001) & 3]);
     }
     void ms() {
         ++r.sv.now;
@@ -61,7 +61,7 @@ void open(Rig& r, int enc, bool left) {   // MIX, the knob at one end
     makeDemo(*r.pj);
     r.key(Key::Mixer);
     if (gGold) r.ui->keyDown(Key::Spare);
-    for (int i = 0; i < 400; ++i) r.ui->turn(enc, left ? -1 : 1);   // count-ok: past any end
+    for (int i = 0; i < 400; ++i) r.ui->turn(enc, left ? -1 : 1);
     r.sv.now += 1000;
 }
 
@@ -85,7 +85,7 @@ float plain(int enc, int clicks) {   // the same clicks, one value each
 }  // namespace
 
 int main() {
-    for (int k = 0; k < 2 * kKnobs; ++k) {   // count-ok: both layers of MIX
+    for (int k = 0; k < 2 * kKnobs; ++k) {
         const int enc = k % kKnobs;
         gGold = k >= kKnobs;
         { Rig r; open(r, enc, true); if (r.ui->knobPlace(enc) < 0.0f) continue; }   // (it has no value yet)
@@ -115,7 +115,7 @@ int main() {
     gGold = false;
     {   // what comes at one moment is one read, in one call or in many (the browser sends each click by itself)
         app::QuickTurn one, many;
-        constexpr float kMost = 6.0f;   // count-ok: values a click, any
+        constexpr float kMost = 6.0f;
         int a = 0, b = 0;
         for (uint32_t t = 1000; t < 1400; t += 40) { a += one.values(0, 3, t, kMost, app::feel::kSlow, app::feel::kFast); for (int i = 0; i < 3; ++i) b += many.values(0, 1, t, kMost, app::feel::kSlow, app::feel::kFast); }
         ok(a > 60 && b > a / 2 && b <= a, "three clicks at once, in one call " + std::to_string(a) + ", in three " + std::to_string(b));

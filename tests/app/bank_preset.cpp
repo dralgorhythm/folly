@@ -23,9 +23,9 @@ using namespace app;
 namespace {
 
 constexpr double kSr = 44100.0;
-constexpr int kBlock = 32, kPreset = 570;                       // count-ok: the firmware's block. Gray Keys: BANK 100 with O2 BANK 16
+constexpr int kBlock = 32, kPreset = 570;
 constexpr int kSettle = 128 * 69, kFrames = 128 * 120;          // 0.2 s before the note, then the 0.35 s that are compared
-constexpr int kNote = 52, kVel = 100;                           // count-ok: a MIDI note
+constexpr int kNote = 52, kVel = 100;
 constexpr double kFloorDb = 60.0;                               // the fw audio goldens' tier
 
 struct FileSource : storage::NpkSource {
@@ -55,7 +55,7 @@ std::vector<int16_t> render(FileSource* pack) {
     std::vector<int16_t> store(kFactoryFrames);
     HostServices sv;
     audio::Instrument* inst = new audio::Instrument;
-    midi::SpscQueue<64>* q = new midi::SpscQueue<64>;   // count-ok: the queue's room
+    midi::SpscQueue<64>* q = new midi::SpscQueue<64>;
     makeDefaultProject(*pj);
     buildFactorySamples(*lib, store.data(), store.size());
     Ui ui(*pj, *tp, *lib, sv);
@@ -71,10 +71,10 @@ std::vector<int16_t> render(FileSource* pack) {
     std::vector<int16_t> out;
     float l[kBlock], r[kBlock];
     for (int at = 0; at < kSettle + kFrames; at += kBlock) {
-        if (at % 128 == 0) { sv.now = (uint32_t)((uint64_t)at * 1000u / 44100u) + 1000u; ui.tick(); }   // count-ok: the page's render call is 128 frames
+        if (at % 128 == 0) { sv.now = (uint32_t)((uint64_t)at * 1000u / 44100u) + 1000u; ui.tick(); }
         if (at == kSettle) {
             midi::Event e;
-            e.type = midi::Type::NoteOn; e.channel = 15; e.data1 = kNote; e.data2 = kVel;   // count-ok: the live channel, as web_api.cpp
+            e.type = midi::Type::NoteOn; e.channel = 15; e.data1 = kNote; e.data2 = kVel;
             q->push(e);
         }
         inst->beginBlock();
