@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-"""What the board has left, written into docs/PERFORMANCE.md: memory, stack, samples' room and every song's share of the processor, for the tree as it is.
+"""What the board has left, printed: memory, stack, samples' room and every song's share of the processor, for the tree as it is.
 
-    tools/arm_check.py && tools/resources.py          two or three minutes more the first time, most of it the card build; it writes the page's table and prints what moved
-    tools/resources.py --print                        the same, and leaves the page alone
+    tools/arm_check.py && tools/resources.py          two or three minutes more the first time, most of it the card build
 
-It measures nothing of its own. The gates (docs/LEDGER.md) hold each number on every pull request; this puts today's in one place, with the commit they are of, for
-whoever plans a feature or an audit. Run it for an audit, a card or a release; a feature's pull request leaves the table alone. No check wants the table fresh: read its date, and run this when it matters. The words around the table are written by hand.
+It measures nothing of its own. The gates (docs/LEDGER.md) hold each number on every pull request; this puts today's in one place, for whoever plans a feature or an audit.
 """
 import os, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -14,8 +12,7 @@ import arm_check
 from mem_ratchet import ledger, usage
 
 ROOT = arm_check.ROOT
-PAGE, BUILD = os.path.join(ROOT, "docs/PERFORMANCE.md"), os.path.join(arm_check.OUT, "head")
-BEGIN, END = "<!-- tools/resources.py writes from here -->\n", "<!-- to here -->"
+BUILD = os.path.join(arm_check.OUT, "head")
 # what goes on a card beside the build that ships: what it adds to FLASH
 CARDS = {"the same with a board session (`DBOY_BOARD_SESSION`)": ["-DDBOY_BOARD_SESSION=ON"]}
 REGIONS = {"FLASH": "", "ITCMRAM": " (its limit is `gen_itcm.py --budget`)", "DTCMRAM": "", "RAM_D1": " (with the code of `d1_code.ld` and `d1_more.ld`)", "RAM_D2": " (PRISM's and FM's code)", "RAM_D3": "",
@@ -90,24 +87,12 @@ def measure():
 
 
 def main(argv):
-    if set(argv) - {"--print"}:
+    if argv:
         sys.exit(__doc__)
     os.environ["ARM_GNU_ROOT"] = arm_check.toolchain()
     os.environ["PATH"] = os.environ["ARM_GNU_ROOT"] + "/bin:" + os.environ["PATH"]
     os.environ["PYTHONPATH"] = arm_check.emulator() + ":" + os.environ.get("PYTHONPATH", "")
-    new = measure()
-    if "--print" in argv:
-        print(new)
-        return 0
-    page = open(PAGE).read()
-    if page.count(BEGIN) != 1 or page.count(END) != 1:
-        sys.exit(f"docs/PERFORMANCE.md has no `{BEGIN.strip()}` and `{END}`")
-    before, rest = page.split(BEGIN)
-    old, after = rest.split(END)
-    for line in new.splitlines():
-        if line not in old.splitlines():
-            print(line)
-    open(PAGE, "w").write(before + BEGIN + new + END + after)
+    print(measure())
     return 0
 
 

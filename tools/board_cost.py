@@ -34,7 +34,7 @@ board PLATE spent two thirds of its time there. This plays whole songs (tests/qe
 (tests/qemu/boardmem.c), with the instrument, the project, the stack, and the ITCM list where the board has them. FIRMWARE_BUILD's own image says where
 the ordered code and the code in RAM_D1 to D3 lie, for the cache's sets are chosen by address.
 
-COSTS below were fitted to 26 timings of cards K7 and K10 (docs/BOARD_TESTING.md): 10% off on average, up to a third on the small parts. Trust a
+COSTS below were fitted to 26 timings of cards K7 and K10: 10% off on average, up to a third on the small parts. Trust a
 difference between two builds more than one number, and a card more than either. Room is what could still be added to every block: `alone` before the
 dearest block takes 93%, late in a build that makes no block ahead (there the load control acts at 85 to 90%, cost/Governor.h), and `ahead` before a block is late or the sound takes 75% of the
 processor. A line of code from RAM_D1 costs what a line of data from there does, one memory over one bus: no card has timed it by itself. RAM_D2's and
