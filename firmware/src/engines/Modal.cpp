@@ -144,6 +144,25 @@ MODAL_COLD void bodyOf(const Patch& P, Body& B) {
     }
 }
 
+// NOISE TONE moves the noise to other modes. Left to itself either end only took it off the body (dark lies under the modes, bright over them), and
+// both sounded the same: so the body gets as much of it as at 0, and up to kToneMore times that on top, or a pulse that is 12 dB over a middling
+// NOISE hides where it went. What the burst's peak is multiplied by, for a tone of `far` 0..1 from the middle.
+constexpr float kToneMore = 3.0f, kToneMost = 16.0f;
+MODAL_COLD float toneGain(const Patch& P, const Body& B, float far) {
+    const float width = exciter::widthOf(P.ex.hardness, P.sr), w = width < 1.0f ? 1.0f : width, f0 = topped(P.baseHz * P.invSr);
+    exciter::Patch flat = P.ex;
+    flat.top = 1.0f;
+    flat.thin = 0.0f;
+    const exciter::BurstPower was(flat, w), is(P.ex, w);
+    float before = 0.0f, after = 0.0f;
+    for (int k = 0; k < B.n && f0 * B.ratio[k] < kTopCycles; ++k) {
+        const float vers = exciter::versine(f0 * B.ratio[k]), g2 = B.g[k] * B.g[k];
+        before += g2 * was.at(was.in(B.r[k]), vers);
+        after += g2 * is.at(is.in(B.r[k]), vers);
+    }
+    return after > 0.0f ? fminf((1.0f + kToneMore * far) * sqrtf(before / after), kToneMost) : 1.0f;
+}
+
 // The nominal hit (velocity 127, note 60, no listens): what each mode rings at, by the sampled pulse at the bent start and the burst, which
 // rides the same gain. Returns how many sound.
 MODAL_COLD int nominal(const Patch& P, const Body& B, float* a) {
@@ -216,6 +235,7 @@ MODAL_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     Body B;
     float a[kModes];
     bodyOf(P, B);
+    if (v[NOISE_TONE] != 0 && P.ex.noise > 0.0f) P.ex.noise *= toneGain(P, B, fabsf((float)v[NOISE_TONE]) * 0.001f);
     const int n = nominal(P, B, a);
     float sum = 0.0f;
     for (int k = 0; k < n; ++k) sum += a[k];
