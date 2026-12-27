@@ -2476,6 +2476,7 @@ void Ui::playLane(int i) {
     // fixed velocity (L9), the accent while FILL is held; on the sample the press was stamped (Input::drain via layerDown's block/frame)
     const bool rec = stepRecording();
     if (taking() && !takeSaid_) { takeSaid_ = true; say(Toast::TapsNotKept); }
+    else if (!rec && !onWires() && pj_.sounds[i].out.plays == PLAYS_OUT) say(tp_.wires.sends() & wires::kNotes ? Toast::LaneOnlyOut : Toast::LaneOutNoNotes, i + 1);   // (silent here, and why)
     if (recHeld_) recUsed_ = true;
     keyPlays(i, LiveHit{(uint8_t)i, (uint8_t)(tp_.fill ? kLiveAccent : kLiveVel), keyFrame_, keyBlock_, (uint8_t)(rec ? 1 : 0)});
 }

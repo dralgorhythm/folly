@@ -10,8 +10,7 @@ namespace {
 
 constexpr int kRowTop = 96, kRowH = 34, kWallX = 336, kWallW = 288, kWindowX = 354, kEdge = 36;
 constexpr int kWireLen = 90, kInX = 112, kInWire = kWallX - kWireLen, kOutWire = kWallX + kWallW;
-constexpr uint32_t kIdleWire = 0xb8b2cc, kQuiet = 0xb8a890, kWallColour = 0x3a2844, kCourse = 0x2c2038, kMoonEdge = 0x6a6290, kFrame = 0x0e1028, kPane = 0x1c1830,
-                   kShutter = 0x5a4a78, kChosen = 0x4a4078;
+constexpr uint32_t kIdleWire = 0xb8b2cc, kQuiet = 0xb8a890, kWallColour = 0x3a2844, kCourse = 0x2c2038, kMoonEdge = 0x6a6290, kFrame = 0x0e1028, kPane = 0x1c1830, kChosen = 0x4a4078;
 
 // A wire that hangs a little, from the wall's insulator outward
 void wire(Canvas& cv, int x, int cy, uint32_t c, bool out) {
@@ -31,7 +30,7 @@ void window(Canvas& cv, int y, uint32_t colour, int glow, bool shut) {
     for (int leaf = 0; shut && leaf < 2; ++leaf) {   // count-ok: a pair of shutters
         const int x = kWindowX + leaf * (kW - kLeaf);
         cv.fill(x, y + 4, kLeaf, kH, kShutter);
-        for (int q = y + 8; q < y + kH; q += 6) cv.fill(x + 3, q, kLeaf - 6, 2, kCourse);
+        for (int q = y + 8; q < y + kH; q += 6) cv.fill(x + 3, q, kLeaf - 6, 2, kSlat);
     }
     if (!shut) cv.fill(kWindowX + kLeaf, y + 4, 4, kH, kFrame);
     cv.fill(kWindowX - 6, y + kH + 6, kW + 12, 3, colour);

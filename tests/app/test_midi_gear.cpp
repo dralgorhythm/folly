@@ -1083,6 +1083,12 @@ static void lanesOut() {
         for (auto s : laneEd(*a, 0, 0).st) s.ov = 0;
         a->sounds[0].out = {7, 0, PLAYS_OUT, 0};
         Rig r(*a);
+        r.ui->layerDown(0); r.blocks(4);
+        const std::string said = r.ui->toast() ? r.ui->toast() : "";
+        r.ui->layerUp(0); r.seconds(2);
+        ok(r.f.notes.size() == 1 && r.f.hanging() == 0, "its lane key plays the machine, and lets it go");
+        ok(said == "LANE 1: OUT ONLY", "its lane key says why it is silent here");
+        r.f.notes.clear();
         r.send(midi::Type::NoteOn, 2, 64, 90); r.blocks(20);
         ok(r.inst->activeVoices(0) == 0 && r.f.notes.size() == 1 && on(r, 7) == 1 && r.f.notes[0].note == 64, "a key goes on to the lane's machine");
         r.send(midi::Type::ControlChange, 2, 64, 127); r.send(midi::Type::NoteOff, 2, 64, 0); r.blocks(20);
@@ -1095,7 +1101,7 @@ static void lanesOut() {
         r.send(midi::Type::NoteOn, 2, 65, 90); r.blocks(20); r.send(midi::Type::NoteOff, 2, 65, 0); r.blocks(20);
         ok(r.f.notes.size() == 1 && r.f.hanging() == 0, "with THRU on the same channel it goes once");
     }
-    {   // PATCH: once as the song comes in, at each turn, and again at STOP
+    {   // PATCH: once as the song comes in, at each turn, and not again by itself
         makeSong(*a, "PATCH", 3, 120, 0);
         a->sounds[0].out.patch = 12;
         a->sounds[4].midiCh = 3; a->sounds[4].out.patch = 99;   // (another on that channel: the first lane's is told)
@@ -1106,6 +1112,12 @@ static void lanesOut() {
         auto told = r.f.patches;
         std::sort(told.begin(), told.end());
         ok(told == both, "each machine is told its patch, once: " + std::to_string(told.size()));
+        midi::Event e;
+        while (r.control.pop(e)) {}
+        r.seconds(1); r.send(midi::Type::ProgramChange, 2, 11); r.blocks(1);
+        ok(!r.control.pop(e), "its own patch, back by a slow way, is no song change");
+        r.send(midi::Type::ProgramChange, 2, 5); r.blocks(1);
+        ok(r.control.pop(e) && e.data1 == 5, "another machine's is");
         r.f.patches.clear();
         r.key(Key::Play); r.seconds(1);
         ok(r.f.patches.empty(), "none while it plays");
@@ -1113,7 +1125,10 @@ static void lanesOut() {
         ok(r.f.patches.size() == 1 && r.f.patches[0].second == 12, "a turn is told at once");
         r.f.patches.clear();
         r.key(Key::Stop); r.seconds(0.2);
-        ok(r.f.patches.size() == 2, "STOP tells them again");
+        r.key(Key::Stop); r.key(Key::Play); r.seconds(0.2); r.key(Key::Stop); r.seconds(0.2);
+        ok(r.f.patches.empty(), "STOP and PLAY tell none: what the player turned on the synth stays");
+        r.pj->sounds[0].out.patch = 14; r.blocks(12); r.pj->sounds[0].out.patch = 13; r.blocks(12);
+        ok(r.f.patches.size() == 2 && r.f.patches[1].second == 12, "away and back tells one switched on late");
         r.f.patches.clear();
         r.tp->wires.set(Wire::Sends, 1); r.pj->sounds[0].out.patch = 20; r.seconds(0.2);
         ok(r.f.patches.empty(), "CLOCK+START sends none");
