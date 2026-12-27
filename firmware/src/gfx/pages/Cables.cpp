@@ -1,5 +1,5 @@
 // CABLES (nine dots and the information key): the house at dusk with a pole each side of it, and a wire for each socket. What runs on a wire is what is
-// on the cable now: a clock is bright runs of the wire that go by a beat at a time, a note is a bead in its lane's colour that comes in and lights a window, or leaves one. The lamp burns at whoever leads: on MIDI IN's pole, on SYNC IN's,
+// on the cable now: a clock is bright runs of the wire that go by a beat at a time, a note is a light that comes in to a window, or leaves the house. The lamp burns at whoever leads: on MIDI IN's pole, on SYNC IN's,
 // or in the gable, where Folly keeps its own time. The picture (tools/art/cables.py) has the poles and the insulators these lines hang from.
 #include <math.h>
 
@@ -22,7 +22,7 @@ constexpr uint32_t kCord = 0xb8b2cc, kGoes = 0xc8b48c, kLeads = 0xf0b050, kFast 
 constexpr float kPace = 60.0f;   // px a beat goes by
 constexpr int kTicks = 24;       // count-ok: MIDI's, a beat
 constexpr int kBeatWide = 15;
-constexpr uint32_t kFadeMs = 500, kNoteMs = 700, kGapMs = 30, kInMs = 160;   // a note's way out; two that leave together go one behind the other, as on the cable; the last of its way in
+constexpr uint32_t kFadeMs = 500, kNoteMs = 420, kGapMs = 30, kInMs = 160;   // a note's way out, three fifths of the wire; what starts within the gap is one; the last of its way in
 constexpr int kThin = 3, kThick = 5;
 
 struct Cord {
@@ -70,24 +70,22 @@ struct Flow {
     }
 };
 
-// The notes on their way out, each in its lane's colour. It learns of one by the time its lane last played
+// The notes on their way out: a light in the lantern's colour that leaves the house and goes out along the wire, one for all that start together. (The window
+// says which lane, and LANES' wires; ten colours on a wire are a garland.) It learns of a note by the time its lane last played
 struct Notes {
-    static constexpr int kRoom = 40;   // more than a way out holds, kGapMs apart
-    struct Bead { uint32_t at; int8_t lane; } beads[kRoom] = {};
-    uint32_t seen[kLanes] = {}, last = 0;
+    static constexpr int kRoom = 16;   // more than kNoteMs holds, kGapMs apart
+    uint32_t out[kRoom] = {}, seen[kLanes] = {}, last = 0;
     int next = 0;
     void look(uint32_t now, int lane, uint32_t hit, bool sends) {
         if (hit == seen[lane]) return;
         seen[lane] = hit;
-        if (!sends || now - hit > kNoteMs) return;
-        const uint32_t at = (int32_t)(hit - last) < (int32_t)kGapMs && now - last < kNoteMs ? last + kGapMs : hit;
-        if ((int32_t)(at - now) > (int32_t)kFadeMs) return;   // (a flood: the wire is full)
-        beads[next] = {last = at, (int8_t)lane};
+        if (!sends || now - hit > kNoteMs || now - hit + kGapMs > now - last) return;
+        out[next] = last = hit;
         next = (next + 1) % kRoom;
     }
-    void draw(Canvas& cv, const Cord& w, uint32_t now) const {
-        for (const Bead& b : beads)
-            if (b.at && now - b.at < kNoteMs) bead(cv, w, (float)(now - b.at) / kNoteMs, 11, 9, kPartHex[b.lane]);
+    void draw(Canvas& cv, const Cord& w, uint32_t now, uint32_t wire) const {
+        for (const uint32_t at : out)
+            if (const uint32_t gone = now - at; at && gone < kNoteMs) bead(cv, w, 0.6f * (float)gone / kNoteMs, 11, 9, mix(kLeads, wire, 255 - (int)(gone * 255 / kNoteMs)));
     }
 };
 
@@ -149,7 +147,7 @@ void drawCables(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     flows[3].draw(cv, kSyncOut, f.nowMs, pulsesOut, w.rateOut(), syncOut, pulsesGo);
     static Notes notes;
     for (int l = 0; l < kLanes; ++l) notes.look(f.nowMs, l, tp.hitAtMs[l], app::laneSends(pj, tp, l));
-    notes.draw(cv, kMidiOut, f.nowMs);
+    notes.draw(cv, kMidiOut, f.nowMs, midiOut);
     if (const uint32_t gone = f.nowMs - heard.at; heard.ch && gone < kInMs)   // a note comes in: its last stretch, for it sounds already
         bead(cv, kMidiIn, 0.6f + 0.4f * (float)gone / kInMs, 13, 8, heard.lane >= 0 ? kPartHex[heard.lane] : kBeat);
     if (w.get(Wire::Thru)) {   // the way through, under the eaves
@@ -190,7 +188,7 @@ void drawCables(Canvas& cv, const Ui& ui, const UiFrameState& f) {
             if (came.e.type == midi::Type::ControlChange) n.add("CC ").num(came.e.data1);
             else if (came.e.type == midi::Type::ProgramChange) n.add("song ").num(came.e.data1 + 1);
             else { n.add("chord "); noteName(n, came.e.data1, pj); }
-            n.add(", channel ").num(came.e.channel + 1);
+            n.add(", CH ").num(came.e.channel + 1);
             cv.text(F::kMono400_16, 176, 72, n.c_str(), kInk);
         } else if (heard.ch) {   // the last note, beside the socket's name
             Text n;

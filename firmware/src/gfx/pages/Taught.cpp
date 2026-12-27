@@ -8,6 +8,8 @@ namespace gfx::page {
 namespace {
 
 constexpr int kRowTop = 100, kRowH = 36, kRows = 8, kEdge = 104, kBarX = 254, kBarW = 128, kChipX = 400, kKnobX = 446;
+constexpr int kWallX = 88;   // from pole to pole
+constexpr uint32_t kWallColour = 0x241a34, kMoonEdge = 0x6a6290;
 constexpr uint32_t kMovesMs = 350;
 constexpr uint32_t kQuiet = 0xb8a890, kTrack = 0x4a4468, kStands = 0xb8b2cc;
 
@@ -31,7 +33,8 @@ void drawTaught(Canvas& cv, const Ui& ui) {
     const app::LearnedList& list = ui.controllers();
     const int n = list.count(), row = ui.taughtRow(), ground = ui.transport().pat;
     const Ui::MovedCc& moved = ui.movedCc();
-    cv.fill(0, 60, kWidth, kPillY - 64, kScreenBg, 110);
+    cv.fill(kWallX, 0, kWidth - 2 * kWallX, kHeight, kWallColour);   // the house's wall, a step closer than LANES: nothing stands behind a row
+    cv.fill(kWallX, 0, 3, kHeight, kMoonEdge);
     const int head = kRowTop - 28;
     if (n) {
         cv.text(F::kDisplay600_16, kEdge, head, "CONTROLLER", kQuiet, Align::Left, kLs04);
@@ -76,8 +79,8 @@ void drawTaught(Canvas& cv, const Ui& ui) {
         cv.text(F::kMono400_16, kWidth - kEdge, ty, here ? t.where.c_str() : "NOT IN THIS SONG", kQuiet, Align::Right);
     }
     if (n > kRows) {   // how much of the list this is
-        cv.fill(kWidth - 12, kRowTop, 4, kRows * kRowH, kTrack);
-        cv.fill(kWidth - 12, kRowTop + kRows * kRowH * first / n, 4, kRows * kRowH * kRows / n, kStands);
+        cv.fill(kWidth - kWallX - 10, kRowTop, 4, kRows * kRowH, kTrack);
+        cv.fill(kWidth - kWallX - 10, kRowTop + kRows * kRowH * first / n, 4, kRows * kRowH * kRows / n, kStands);
     }
     constexpr int kFoot = kRowTop + kRows * kRowH + 14;
     Text foot;

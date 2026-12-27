@@ -9,6 +9,7 @@ namespace gfx::page {
 namespace {
 
 constexpr int kRowTop = 96, kRowH = 34, kWallX = 336, kWallW = 288, kWindowX = 354, kEdge = 104;   // (clear of the poles)
+constexpr int kLowRow = 7;   // the first of the lanes in front of the horizon
 constexpr int kWireLen = 70, kInX = kEdge + 60, kOutX = kWallX + kWallW + kWireLen + 10, kOutAs = kOutX + 60, kInWire = kWallX - kWireLen, kOutWire = kWallX + kWallW;
 constexpr uint32_t kIdleWire = 0xb8b2cc, kQuiet = 0xb8a890, kWallColour = 0x3a2844, kCourse = 0x2c2038, kMoonEdge = 0x6a6290, kFrame = 0x0e1028, kPane = 0x1c1830, kChosen = 0x4a4078;
 
@@ -77,14 +78,15 @@ void drawLanes(Canvas& cv, const Ui& ui, const UiFrameState& f) {
             cv.fill(0, y, 5, kRowH - 1, colour);
         }
 
+        const uint32_t quiet = l < kLowRow ? kQuiet : kCellText;   // (the sky is bright down there)
         // what plays it from outside: its channel always, dim while the keyboard goes to the lane on screen
         const bool pads = s.midiCh && (!toScreen || s.midiCh == app::kDrumChannel), keys = me && (toScreen || !s.midiCh);
         Text from, which;
         if (s.midiCh) from.add("CH ").num(s.midiCh); else from.ch('-');
         if (pads && shared) noteName(which, s.midiNote, pj); else if (pads && !keys) which.add("every note");
         if (keys) which.add(which.n ? " + keys" : "keys play");
-        cv.text(font, kEdge, ty, from.c_str(), pads ? kInk : kQuiet);
-        cv.text(font, kInX, ty, which.c_str(), keys ? kInk : kQuiet);
+        cv.text(font, kEdge, ty, from.c_str(), pads ? kInk : quiet);
+        cv.text(font, kInX, ty, which.c_str(), keys ? kInk : quiet);
         if (pads || keys) wire(cv, kInWire, cy, colour, heard.fresh && heard.lane == l, false);
 
         // where it goes
@@ -101,8 +103,8 @@ void drawLanes(Canvas& cv, const Ui& ui, const UiFrameState& f) {
                     noteName(as, s.out.note ? s.out.note - 1 : s.midiNote, pj);
                 }
             }
-            cv.text(font, kOutX, ty, to.c_str(), goes ? kInk : kQuiet);
-            cv.text(font, kOutAs, ty, as.c_str(), kQuiet);
+            cv.text(font, kOutX, ty, to.c_str(), goes ? kInk : quiet);
+            cv.text(font, kOutAs, ty, as.c_str(), quiet);
             if (goes) wire(cv, kOutWire, cy, colour, f.glow[l], true);
         }
 
