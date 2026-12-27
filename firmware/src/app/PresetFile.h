@@ -212,7 +212,7 @@ inline void presetColourDefaults(PresetRecord& r) {
     for (int i = 0; i < cap::kColourParams; ++i) r.colour[i] = cd && i < n ? cd[i].def : 0;
 }
 
-// ---- version 1 (148 bytes, CATHODE only) is not read since CATHODE went (N-C5 #368): content/prism-migrated has each such file as version 2.
+// ---- version 1 (148 bytes, CATHODE only) is not read since CATHODE went (N-C5 #368).
 
 // ---- version 2: magic "DBPR", 2, id, engine, role, voices, value count, COLOUR count, place[2], name[24], sends[3], mask, amp[8], delay[8],
 // reverb[8], chorus[8], COLOUR int16[16], values int16[72], CRC-32. A value or COLOUR entry past its count (a file older than an appended
