@@ -754,7 +754,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     uint32_t lastClear_ = 0;
     bool hasClearPress_ = false;
     // A press that would lose work asks, and again within kAskMs does it; any other key or knob lets the question go (SHIFT may be let go and held again).
-    enum class Ask : uint8_t { None, Save, Song, Show, Forget, Sockets };
+    enum class Ask : uint8_t { None, Save, Song, Show, Forget, Sockets, Ground };
     Ask ask_ = Ask::None;
     int askOn_ = 0;                     // what it is about (a slot, the undos there are)
     uint32_t askAt_ = 0;
