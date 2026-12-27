@@ -345,7 +345,14 @@ RATE: How many bars a chord lasts when it has no length of its own.
 WANDER: The chance that a near relative plays instead.
 ADVANCE: What moves the chords on: the BAR, or one voice of a World.
 TURNAROUND: The last bar of a held FILL plays the fifth chord, and the bar line comes home.
-CLOCK: Who keeps time: INT is Folly, MIDI and SYNC are the sockets.
+CLOCK IN: `FOLLOW`: another machine's clock and start at MIDI IN may lead Folly. `IGNORE`: they never do.
+PULSES IN: The same for the pulses at SYNC IN.
+RATE IN: How many of those pulses make a beat. Two for most small machines, 24 for old drum machines with DIN sync.
+RATE OUT: How many pulses SYNC OUT sends to a beat.
+PULSES OUT: When SYNC OUT sends them: `WITH PLAY`, `ALWAYS` or never.
+SENDS: What MIDI OUT sends of Folly's own: the notes, the clock, start and stop. `CLOCK+START` keeps a drum machine in time and leaves its sounds alone.
+KEYS PLAY: What a keyboard at MIDI IN plays: the lane on screen, or the lane that is on its channel.
+THRU: Sends on what comes in at MIDI IN, notes and controllers but no clock.
 MIDI CH: The channel this lane sends and hears on.
 TRIG NOTE: The note that plays the lane when lanes share a channel.
 SHARING: How many lanes are on this channel, or, for a tune on lanes 8 to 10, the channel its notes go out on. It only shows.

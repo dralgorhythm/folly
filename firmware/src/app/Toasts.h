@@ -68,9 +68,10 @@
     X(ReadOnlyMidi, "MIDI IS PER LANE")                     \
     X(ReadOnly, "@ IS ONLY SHOWN")                           \
     /* the transport, patterns and lanes */                 \
-    X(WaitingMidiClock, "WAITING FOR MIDI CLOCK")           \
     X(WaitingSync, "WAITING FOR SYNC")                      \
-    X(ClockNow, "CLOCK IS NOW @")                           \
+    X(StartIgnored, "MIDI START IGNORED")                  \
+    X(OutIsIn, "OUT GOES INTO IN")                         \
+    X(SongChangeOff, "SONG CHANGE IS OFF")                  \
     X(StayingOn, "STAYING ON GROUND #")                      \
     X(ShowOn, "DEMO: ANY KEY ENDS")                  \
     X(ShowOver, "@ IS BACK")                               \

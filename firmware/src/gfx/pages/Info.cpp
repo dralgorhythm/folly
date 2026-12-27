@@ -21,7 +21,7 @@ static void drawMidi(Canvas& cv, const Ui& ui, uint32_t acc) {
     cv.text(F::kDisplay600_16, 28, 159, "LANE", kDim, Align::Left, kLs04);
     cv.text(F::kDisplay600_16, 120, 159, "PLAYS", kDim, Align::Left, kLs04);
     cv.text(F::kDisplay600_16, 384, 159, "NOTE", kDim, Align::Left, kLs04);
-    cv.text(F::kDisplay600_16, sockX - 8, 159, "MIDI IN", kDim, Align::Left, kLs04);
+    cv.text(F::kDisplay600_16, sockX - 8, 159, "MIDI CH", kDim, Align::Left, kLs04);
     auto rowY = [&](int i) { return y0 + i * rowH + rowH / 2; };
     // each channel's socket at the mean of its lanes' rows, pushed apart where two would share a line of text, and back up off the last row
     constexpr int kChannels = lim::kMidiCh.hi;
@@ -432,8 +432,8 @@ void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project& pj = ui.project();
     const bool sel = ui.infoRow() == 0;
     if (sel) cv.fill(0, 93, 5, 58, acc);
-    cv.text(F::kDisplay600_16, 32, 102, "PROJECT", sel ? acc : kDim, Align::Left, kLs04);
-    cv.text(F::kMono400_16, 224, 101, "CLOCK", kInk);
+    cv.text(F::kDisplay600_16, 32, 102, "CABLES", sel ? acc : kDim, Align::Left, kLs04);
+    cv.text(F::kMono400_16, 224, 101, "WHO LEADS, AND WHAT GOES OUT", kInk);
     Text t;
     t.add("KEY ").add(spelt(pj.key, pj)).ch(' ').add(kScales[pj.scale].name).add(GLYPH_DOT "SET ON HARMONY, ").add(app::keymap::capOf(Key::Left));
     cv.text(F::kMono400_16, 224, 131, t.c_str(), kDim);

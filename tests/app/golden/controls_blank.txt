@@ -27,13 +27,6 @@ blank INFO/FINDS B3
 blank INFO/FINDS B4
 blank INFO/FINDS T3
 blank INFO/FINDS T4
-blank INFO/SETUP B1
-blank INFO/SETUP B2
-blank INFO/SETUP B3
-blank INFO/SETUP B4
-blank INFO/SETUP T2
-blank INFO/SETUP T3
-blank INFO/SETUP T4
 blank MIX/EQ B2
 blank MIX/EQ B4
 blank MIX/EQ T4

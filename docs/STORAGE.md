@@ -149,12 +149,13 @@ whether it was edited.
 - A crash restarts (`board/CrashGuard.h`) into this song and adds a line to `CRASH.TXT`. A second crash within a minute may be the song's doing: it is
   copied to `CRASH.DBP`, which no keep reaches (renamed `PROJn.DBP` on a computer, it loads), and the demo set starts.
 
-**Four small files belong to the unit, not to a song**, and are written only while nothing plays. No load or UNDO changes them, and a line that does not
+**Five small files belong to the unit, not to a song**, and are written only while nothing plays. No load or UNDO changes them, and a line that does not
 read is passed over.
 
 | In `MY FOLLY` | Builds with | What it holds |
 |---|---|---|
 | `MIDI.TXT` | all | which controller turns which knob (`docs/MIDI.md`) |
+| `CABLES.TXT` | all (`app/Wires.h`) | how the MIDI and SYNC sockets are used, a line a setting: its name on screen and the number of its choice from 0 (`RATE IN 1`). A setting without a line is as a new instrument has it |
 | `LIGHT.TXT` | `DBOY_DIM` | `SCREEN 1` to `10`, `KEYS 0` or `1` (1: dim) |
 | `KNOCK.TXT` | all (`app/Knock.h`) | the last rhythm of three hits or more played on the evening shore: `NEXT`, then a line a hit, up to 16, with ms from the first, lane, how hard (`375 2 100`). The next start shows it once, without a sound, and the file then says `HEARD`. With no such file, `FOLLY/KNOCK.TXT` from the release is knocked, and heard |
 | `FINDS.TXT` | all (`app/Finds.h`) | a line for each thing found: its id and the song it was found in (`2 NIGHT BUS`). An id this build does not know is kept. Id 64 says the shore's last picture has been seen |

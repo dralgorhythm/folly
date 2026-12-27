@@ -194,7 +194,7 @@ class BoardServices : public app::Services {
     void busy(app::Toast msg) override { showBusy(msg); }
     // (a text whose feature this build lacks is never asked for: app/Ui.h has no code for it)
     bool readText(app::CardText which, char* text, size_t cap, bool shipped) override {
-        if (which == app::CardText::Knock && !ownSong()) return false;   // (a timed run opens on its own song)
+        if ((which == app::CardText::Knock || which == app::CardText::Cables) && !ownSong()) return false;   // (a timed run opens on its own song, and nobody leads it)
         if (shipped) return board::card.readIfPresent("FOLLY/KNOCK.TXT", text, cap);
         return board::card.readIfPresent(board::ownPath(app::kCardTextFile[(int)which]), text, cap);
     }

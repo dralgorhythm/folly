@@ -825,26 +825,31 @@ The list is in `MY FOLLY` on the card, in `FINDS.TXT`. An update leaves it alone
 
 {{shot:project-midi|Every lane and the channel it is on.}}
 
-The second page of {{key:INFO}} is the setup: {{key:SHIFT}} with {{key:FACE ON}} from the first. The top row is the song's; press {{key:LANE DOWN}} for a lane's.
+The second page of {{key:INFO}} is the setup: {{key:SHIFT}} with {{key:FACE ON}} from the first. The first row says how the MIDI and SYNC sockets are used. It belongs to the instrument, and no song changes it. Press {{key:LANE DOWN}} for a lane's.
 
 {{knobs:INFO/SETUP}}
 {{screen:INFO LANE|On a lane}}
 
-A lane alone on its channel is played by the whole keyboard. Lanes that share a channel, like drums on 10, each answer to one note.
+Plug in a keyboard and play: it plays the lane on screen, whatever channel it sends on, and pads on channel 10 play the drums. For a sequencer that plays several lanes at once, turn {{knob:INFO/KEYS PLAY}} to `BY CHANNEL`. Then a lane alone on its channel is played by the whole keyboard. Lanes that share a channel, like drums on 10, each answer to one note.
 
 A lane sends its notes out the same way. Lanes 8 to 10 start on 10 with the drums: put a bass or a lead on one of them and its notes go out on a free channel, which `SHARING` shows.
 
 ### Play along with another machine
-{{knob:INFO/CLOCK}} says who keeps time. It is saved with the song, but a song that comes in while another plays keeps the clock you are playing with. On `MIDI` Folly follows a clock at MIDI IN, on `SYNC` the pulses of a pocket machine, two steps to a pulse. {{key:PLAY}} then waits for the other machine, and the screen says `WAITS ON MIDI` or `WAITS ON SYNC` until one is heard. The tempo you see is the other machine's. The song keeps its own for `INT`.
+Whoever starts first leads, until you press {{key:STOP}}. Turn {{knob:INFO/CLOCK IN}} to `FOLLOW` and the other machine's start, stop and continue at MIDI IN work Folly too. {{key:PLAY}} joins a clock that is already running; with none there, Folly plays alone and leads. The tempo you see is the one you hear. The song keeps its own.
 
-On `MIDI`, the other machine's start, stop and continue work Folly too. On `SYNC` there are only pulses: press {{key:PLAY}} first, then start the other machine. When it stops and starts again, Folly begins again at step 1.
+A pocket machine sends only pulses. Turn {{knob:INFO/PULSES IN}} to `FOLLOW`, press {{key:PLAY}} first, then start the other machine: the screen says `WAITS ON SYNC` until one is heard. When it stops and starts again, Folly begins again at step 1. {{knob:INFO/RATE IN}} is how many pulses it sends to a beat. Two suits most small machines. If Folly runs at half or double speed, that is the knob.
 
-If the cable is gone, turn {{knob:INFO/CLOCK}} to `INT` and Folly plays on alone. MIDI OUT sends a clock, start and stop to the next machine, whichever clock Folly is on.
+If the cable is gone, turn {{knob:INFO/PULSES IN}} back to `IGNORE` and Folly plays on alone.
+
+### What goes out
+MIDI OUT sends your notes, a clock, start and stop. For a drum machine that should keep your time but play its own beat, turn {{knob:INFO/SENDS}} to `CLOCK+START`. {{knob:INFO/THRU}} passes on what comes in at MIDI IN, so Folly can sit in the middle of a chain.
+
+SYNC OUT sends {{knob:INFO/RATE OUT}} pulses to a beat while you play, or all the time if you turn {{knob:INFO/PULSES OUT}} to `ALWAYS`.
 
 ### A keyboard for the chords
 As long as no lane is on channel 16, notes there play none. They set the chord that the lanes on `KEY` and `CHORD` follow. One finger is the chord built on that note, and a whole chord is read as the nearest one in the key.
 
-While the song plays, the chord starts on the next bar line and stays for as long as you hold it. When it is stopped, each chord is written into the Ground's row of chords. If your keyboard can't change its channel, hold {{key:INFO}} while you play. {{ref:harmony}} has the rest.
+While the song plays, the chord starts on the next bar line and stays for as long as you hold it. When it is stopped, each chord is written into the Ground's row of chords. If your keyboard can't change its channel, hold {{key:INFO}} while you play. {{key:KNOBS}} held on the setup page has `CHORDS ON`, for another channel or none. {{ref:harmony}} has the rest.
 
 ### Teach a controller a knob
 Hold {{key:INFO}}, turn a knob on Folly, then move a knob or a pedal on your controller. That is all. The two now go together, in every song, until you say otherwise. Almost every knob that shapes the sound can be taught.
@@ -857,7 +862,7 @@ Hold {{key:TEMP}}, turn a few knobs, and let go. The song goes home, and the ped
 It is CC 89. To use another pedal, hold {{key:INFO}}, press {{key:TEMP}} and move the pedal.
 
 ### From a pedal or a controller
-These work on every channel, with nothing to teach.
+These work on every channel, with nothing to teach. A program change is the exception: many keyboards send one with every sound, so it loads a song only once `SONG CHANGE` is on. It is on the setup page while you hold {{key:KNOBS}}.
 
 {{mdtable:docs/MIDI.md}}
 
@@ -892,7 +897,7 @@ Every save is read back before it counts, and the save before it stays on the ca
 
 A message at the bottom of the screen that stays there is waiting for you. It goes at your next press.
 
-If {{key:PLAY}} is on, the screen says `WAITS ON MIDI` or `WAITS ON SYNC` and nothing sounds, Folly is waiting for another machine's clock. On the second page of {{key:INFO}}, turn {{knob:INFO/CLOCK}} to `INT`.
+If {{key:PLAY}} is on, the screen says `WAITS ON MIDI` or `WAITS ON SYNC` and nothing sounds, Folly is waiting for another machine. On the second page of {{key:INFO}}, turn {{knob:INFO/CLOCK IN}} and {{knob:INFO/PULSES IN}} to `IGNORE`.
 
 {{messages}}
 

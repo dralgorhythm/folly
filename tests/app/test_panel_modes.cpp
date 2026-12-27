@@ -363,12 +363,13 @@ int main() {
     project.key(Key::Down);
     ok(panel.slot_ == slot + 1, "MEMORY DOWN moves to the next row");
     panel.ps.mode = Mode::Info;
-    ok(project.sub() == 1 && bindAt(project, 0).id == ProjectMode::ClockSrc, "SETUP T1 is CLOCK (KEY and SCALE are HARMONY's)");
+    ok(project.sub() == 1 && bindAt(project, 0).id == ProjectMode::Cable && bindAt(project, 0).arg == (int)Wire::ClockIn, "SETUP T1 is CLOCK IN");
     {   // SCREEN and KEY LIGHTS: only on hardware that can dim, the instrument's own (no song changes), and never dark
+        panel.ps.knobKey = true;
         ok(bindAt(project, 2).id != ProjectMode::ScreenLight, "no SCREEN knob where nothing dims");
         sv.dims = true;
         const Project was = pj;
-        ok(bindAt(project, 2).id == ProjectMode::ScreenLight && bindAt(project, 3).id == ProjectMode::KeyLights, "SETUP T3 SCREEN, T4 KEY LIGHTS");
+        ok(bindAt(project, 2).id == ProjectMode::ScreenLight && bindAt(project, 3).id == ProjectMode::KeyLights, "SETUP, KNOBS held: T3 SCREEN, T4 KEY LIGHTS");
         for (int i = 0; i < 3 * Brightness::kSteps; ++i) project.apply(bindAt(project, 2), -1);
         project.apply(bindAt(project, 3), -1);
         Cell a, b;
@@ -394,6 +395,7 @@ int main() {
             ok(r == Brightness{}, std::string("a damaged LIGHT.TXT changes nothing: ") + bad);
         }
         sv.dims = false;
+        panel.ps.knobKey = false;
     }
     project.key(Key::Down);
     ok(project.infoRow() == 1 && bindAt(project, 0).bd == BD::MidiCh, "INFO DOWN: lane 1's MIDI");
