@@ -24,7 +24,7 @@ void Sequencer::askRide(core::Tick line) {
         for (int k = 0; k < 2; ++k) ride_[s][k] = worlds_.ride(s, line + (core::Tick)k * cap::kTicksPerStep);   // count-ok: this line and the next
         away |= (ride_[s][0] & 0xffu) << 8 * s;   // count-ok: a byte a slot
     }
-    tp_.rideAway = (uint16_t)away;
+    tp_.rideAway = away;
 }
 
 int Sequencer::ridden(int li, uint32_t place, int k, const Phrase* ph) {

@@ -207,12 +207,12 @@ class TempOverlay : public Overlay {
             for (int i = 0; i < log_.n; ++i) {
                 int knob = 0;
                 const int s = log_.e[i].off == kTempVoid ? -1 : worldKnobAt(log_.e[i].off, gi, knob);
-                if (s >= 0) log_.e[i].off += s ? (uint32_t)-(int32_t)sizeof(WorldSetup) : (uint32_t)sizeof(WorldSetup);
+                if (s == 0 || s == 1) log_.e[i].off += s ? (uint32_t)-(int32_t)sizeof(WorldSetup) : (uint32_t)sizeof(WorldSetup);
             }
             if (log_.worlds && gi == ground()) {
                 for (int s = 0; s < 2; ++s) if (!(log_.worlds >> s & 1)) memcpy(log_.worldHome[s], g.worlds[s].knobs, sizeof(log_.worldHome[s]));   // count-ok: the two that trade
                 for (size_t k = 0; k < sizeof(log_.worldHome[0]); ++k) { const uint8_t a = log_.worldHome[0][k]; log_.worldHome[0][k] = log_.worldHome[1][k]; log_.worldHome[1][k] = a; }
-                log_.worlds = 3;
+                log_.worlds |= 3;
             }
         }
         app::swapWorlds(g);
@@ -619,7 +619,7 @@ class Temp {
     }
    private:
     // A world knob of slot `s` moved: its home copy plays the knobs as they were (the first time), and a slot that hears a lane of `s` is shadowed
-    // with it, so what it hears is the home copy's on the home side (C2 coupling order: only a later slot hears an earlier one).
+    // with it, and one that hears that slot in turn, so what it hears is the home copy's on the home side (C2 coupling order: only a later slot hears an earlier one).
     void shadow(const Project& pj, int gi, int s, uint32_t at, int home) {
         const Ground& g = pj.grounds[gi];
         auto mark = [&](int slot) {
@@ -636,7 +636,7 @@ class Temp {
         uint8_t bits = (uint8_t)(1u << s);
         for (int l = s + 1; l < cap::kWorldSlots; ++l) {
             const uint8_t li = g.worlds[l].hear;
-            if (li < cap::kLanes && heardFrom(g.lanes[li]) == SRC_WORLD && g.lanes[li].world == s && mark(l)) bits |= (uint8_t)(1u << l);
+            if (li < cap::kLanes && heardFrom(g.lanes[li]) == SRC_WORLD && (bits >> g.lanes[li].world & 1) && mark(l)) bits |= (uint8_t)(1u << l);
         }
         __atomic_thread_fence(__ATOMIC_SEQ_CST);   // (the home knobs before the bits)
         log_.worlds = (uint8_t)(log_.worlds | bits);
