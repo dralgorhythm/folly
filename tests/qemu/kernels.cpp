@@ -1487,7 +1487,7 @@ void padPrepare(bool together) {
     static audio::VoicePool pool;
     pool.init(cap::kVoices);
     if (!padLanes) padLanes = new audio::EngineLanes;
-    padLanes->init(kRate, &pool, nullptr, nullptr);
+    padLanes->init(kRate, &pool, nullptr);
     padLanes->faderOutside(true);
     const engines::EngineDesc* d = engines::find(core::unit::Prism);
     for (int i = 0; i < d->nParams; ++i) padParams[i] = d->params[i].def;
@@ -1538,7 +1538,7 @@ void swayPrepare() {
     static audio::VoicePool pool;
     pool.init(cap::kVoices);
     if (!swayLanes) swayLanes = new audio::EngineLanes;
-    swayLanes->init(kRate, &pool, nullptr, nullptr);
+    swayLanes->init(kRate, &pool, nullptr);
     swayLanes->faderOutside(true);
     for (int i = 0; i < engines::colour::kParams; ++i) swayColour[i] = engines::colour::kParamDefs[i].def;
     for (int l = 0; l < app::kLanes; ++l) swayLanes->bind(l, core::kNoUnit, nullptr, swayColour, 1, 1);

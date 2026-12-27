@@ -40,7 +40,6 @@ constexpr int kSoundParams    = 72;    // an engine's own parameters held per so
 constexpr int kColourParams   = 24;    // the shared COLOUR stage's parameters held per sound, and its lane's LOW, MID, HIGH, COMP, SLIDE and the rest of its EQ (an even number, for whole words)
 constexpr int kEventQueue     = 256;   // note events in flight
 constexpr int kLandings       = 16;    // changes waiting for their step line (core/Landing.h); a power of two
-constexpr int kCardFx         = 3;     // effects on one card (app/Cards.h): the factory deck's most is 2
 constexpr int kPhraseSteps    = 64;    // the longest phrase (design section 15): a lane's worth of steps, kMaxSteps
 constexpr int kProjectPhrases = 16;    // phrases a project holds (app/Model.h Project::phrases, F01): what its lanes play, embedded so it plays without the card (528 B each)
 constexpr int kOwnPhrases     = 8;     // of those, the most made from the player's own steps (they stay while no lane plays them, so half the table is left to scroll with)

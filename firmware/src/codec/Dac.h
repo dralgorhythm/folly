@@ -23,7 +23,6 @@ class Dac {
     uint16_t readRegisterFull(uint16_t reg_);
     void writeRegisterFull(uint16_t reg_, uint16_t data_);
     void writeRegisterMask(uint16_t reg_, uint16_t mask, uint16_t shift_, uint16_t input_);
-    HAL_StatusTypeDef i2cWaitReady(uint32_t timeout_);
 
     codec::Settle settle_;   // used with DBOY_CODEC_SETTLE
     uint8_t lineInGain_ = 0;

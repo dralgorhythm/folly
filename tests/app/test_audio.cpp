@@ -2195,7 +2195,7 @@ static void testFxSection() {
         const double pa = maxAbs(a.L, 30000, 45000), pb = maxAbs(b.L, 30000, 45000);
         ok(fabs(pb / pa - 0.25) < 0.03, "the fader after the amp: the level drops to a quarter, the shape stays: " + std::to_string(pb / pa));
     }
-    {   // the degrade ladder takes effects away and gives them back (cost::Action bits: AmpLite 9, AmpOff 10, DelayOff 11, ReverbOff 12)
+    {   // the degrade ladder takes effects away and gives them back
         auto noise = [](int p, size_t i) {
             uint32_t x = (uint32_t)i * 2654435761u + 777u;
             x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; x *= 3266489917u; x ^= x >> 16;

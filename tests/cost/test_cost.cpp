@@ -69,6 +69,12 @@ static void testSignature() {   // everything the ladder is built from moves it
     b = a; b.laneAt[2] += 0.01f; CHECK(signature(b, kSignatureSeed) != s);
 }
 
+static float totalCost(const PartDesc* p, int n) {
+    float c = 0.0f;
+    for (int i = 0; i < n; ++i) c += partCost(p[i]);
+    return c;
+}
+
 static void testLadder() {
     for (int trial = 0; trial < 600; ++trial) {
         const auto parts = randomParts(1 + rnd() % 4);

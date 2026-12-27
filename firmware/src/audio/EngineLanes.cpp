@@ -24,11 +24,11 @@ static memory::FirstFast first{room, sizeof(EngineLanes), alignof(EngineLanes)};
 DBOY_COLD void* EngineLanes::operator new(size_t bytes) { return first.take(bytes); }
 DBOY_COLD void EngineLanes::operator delete(void* p) { first.give(p); }
 
-DBOY_COLD void EngineLanes::init(float sampleRate, VoicePool* pool, const SharedTables* tables, const app::SampleLib* samples, uint32_t arenaBytes) {
+DBOY_COLD void EngineLanes::init(float sampleRate, VoicePool* pool, const app::SampleLib* samples) {
     sr_ = sampleRate;
     pool_ = pool;
     (void)lean::pdTables();   // built here: on the first note of PRISM's PD model it would be 2,049 sines in the audio interrupt
-    uint32_t arena = arenaBytes;   // SDRAM per lane (C3: taken in init only), the most any registered engine asks for
+    uint32_t arena = 0;   // SDRAM per lane (C3: taken in init only), the most any registered engine asks for
     for (int i = 0; i < engines::count(); ++i) if (engines::at(i)->arenaBytes > arena) arena = engines::at(i)->arenaBytes;
     for (int i = 0; i < cap::kLanes; ++i) {
         Lane& L = lanes_[i];
@@ -37,7 +37,7 @@ DBOY_COLD void EngineLanes::init(float sampleRate, VoicePool* pool, const Shared
         delete[] static_cast<unsigned char*>(L.arena);   // a second init (a host test) replaces, not leaks
         L.arena = arena ? new unsigned char[arena] : nullptr;
         arenaBytes_ = arena;
-        L.ctx = engines::HitCtx{sampleRate, tables, samples, L.arena, banks_};
+        L.ctx = engines::HitCtx{sampleRate, nullptr, samples, L.arena, banks_};
         colour::reset(L.cs);
         endFade(L);
         L.heard = false;
