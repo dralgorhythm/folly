@@ -24,13 +24,6 @@ namespace nemesis::dsp
         }
         void reset() noexcept { z_ = 0.0; }
 
-        [[nodiscard]] float lp (float x) noexcept
-        {
-            z_ += a_ * (static_cast<Real> (x) - z_);
-            return static_cast<float> (z_);
-        }
-        [[nodiscard]] float hp (float x) noexcept { return x - lp (x); }
-
         Real a_ = 1.0;
         Real z_ = 0.0;
     };

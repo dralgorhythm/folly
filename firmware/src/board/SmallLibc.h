@@ -5,8 +5,7 @@
 #include <stdint.h>
 #include <string.h>
 
-// Small versions of library routines that this firmware calls rarely, with the same results: newlib's are written for speed or for the whole
-// range and took 11 KB of flash. board/SmallLibc.cpp puts them in the library's place; the host and the web keep their own library.
+// Small versions of library routines this firmware calls rarely, with the same results: newlib's took 11 KB of flash. SmallLibc.cpp puts them in the library's place; the host and the web keep their own library.
 namespace board::small {
 
 inline const char* find(const char* text, const char* word) {   // strstr
@@ -95,7 +94,7 @@ inline void sort(void* base, size_t count, size_t size, int (*cmp)(const void*, 
                 }
 }
 
-// asinf and acosf: newlib's fractions, with the square root as a double where newlib splits it in two. Within 1 of the last place (ctest small_libc).
+// asinf and acosf: newlib's fractions, with the square root as a double. Within 1 of the last place (ctest small_libc).
 inline float arcPart(float z) {   // (asin(x) - x) / x for z = x * x, up to x = 0.5
     return z * (1.6666586697e-01f + z * (-4.2743422091e-02f + z * -8.6563630030e-03f)) / (1.0f + z * -7.0662963390e-01f);
 }
@@ -120,7 +119,7 @@ inline float tangent(float x) { return sinf(x) / cosf(x); }
 
 inline float decimal(float x) { return (float)((double)logf(x) * 0.4342944819032518); }   // log10f
 
-// fmod: long division, a bit a step, and exact like the library's (both take as many steps as x's exponent is above y's).
+// fmod: long division, a bit a step, and exact like the library's.
 inline double mod(double x, double y) {
     constexpr int kFraction = 52, kExponents = 0x7FF;
     constexpr uint64_t kOne = uint64_t{1} << kFraction, kSign = uint64_t{1} << 63;
@@ -132,7 +131,7 @@ inline double mod(double x, double y) {
     int ea = (int)(a >> kFraction), eb = (int)(b >> kFraction);
     if (ea == kExponents || b == 0 || b > uint64_t{kExponents} << kFraction) return (x * y) / (x * y);   // not a number
     if (a < b) return x;
-    // the mantissas, the leading 1 in place (a subnormal is moved up to it)
+    // The mantissas, the leading 1 in place (a subnormal is moved up to it).
     if (ea) a = (a & (kOne - 1)) | kOne; else for (ea = 1; a < kOne; --ea) a <<= 1;
     if (eb) b = (b & (kOne - 1)) | kOne; else for (eb = 1; b < kOne; --eb) b <<= 1;
     for (; ea > eb; --ea) a = (a >= b ? a - b : a) << 1;
@@ -145,7 +144,7 @@ inline double mod(double x, double y) {
     return x;
 }
 
-// vsnprintf for the logs' formats: %s, %d, %u, %x, %%, with l and a width (0 in front: zeros). Any other is printed as it stands.
+// vsnprintf for the logs' formats only: %s, %d, %u, %x, %%, with l and a width (0 in front: zeros). Any other is printed as it stands.
 inline int format(char* to, size_t cap, const char* f, va_list args) {
     size_t n = 0;
     const auto put = [&](char c) { if (n + 1 < cap) to[n] = c; ++n; };
@@ -157,7 +156,7 @@ inline int format(char* to, size_t cap, const char* f, va_list args) {
         while (*f >= '0' && *f <= '9') width = 10 * width + (*f++ - '0');
         const bool wide = *f == 'l';
         if (wide) ++f;
-        char digits[3 * sizeof(long)];   // (three decimal digits hold a byte)
+        char digits[3 * sizeof(long)];   // three decimal digits hold a byte
         const char* s = digits;
         int len = 0;
         const char kind = *f++;

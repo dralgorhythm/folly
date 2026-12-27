@@ -41,18 +41,16 @@ namespace nemesis::dsp
             { 1, -14.0, 0.0, 0.03, 12.0, 12000.0, -3.15, 1.5, 0.12, 30.0, 60.0, 1.0, 0.20 }, // Clean
             { 2, -6.0, 6.0, 0.16, 60.0, 10000.0, -6.85, 6.8, 0.35, 25.0, 40.0, 1.3, 0.15 }, // Crunch
             { 3, -4.0, 8.0, 0.10, 120.0, 8000.0, -5.80, 6.0, 0.45, 40.0, 120.0, 1.3, 0.15 }, // Lead
-            { 4, 0.0, 10.0, 0.20, 220.0, 7000.0, -2.45, 4.0, 0.05, 8.0, 20.0, 1.0, 0.25 }, // Hi-gain
             { 2, -10.0, 4.0, 0.08, 40.0, 6000.0, -3.30, 1.0, 0.15, 20.0, 80.0, 1.9, 0.20 }, // Bass
         };
 
         // midOffsetDb is each amp's own colour at noon: a scoop below 0, a hump above.
         constexpr GampEffect::Tone kTone[GampEffect::kNumModels] = {
-            // bassHz, midHz, midQ, trebleHz, presenceHz, rangeDb, midOffsetDb
-            { 90.0, 400.0, 0.70, 3000.0, 4500.0, 10.0, -3.0 }, // Clean: Fender, scooped
-            { 110.0, 650.0, 0.80, 2600.0, 3800.0, 12.0, 0.0 }, // Crunch: Marshall/Vox
-            { 120.0, 800.0, 0.90, 2800.0, 4000.0, 12.0, 2.0 }, // Lead: the hump
-            { 100.0, 700.0, 0.90, 3200.0, 4200.0, 14.0, -4.0 }, // Hi-gain: modern scoop
-            { 60.0, 500.0, 0.70, 2200.0, 3000.0, 12.0, -2.0 }, // Bass: contour
+            // midHz, midQ, presenceHz, rangeDb, midOffsetDb
+            { 400.0, 0.70, 4500.0, 10.0, -3.0 }, // Clean: Fender, scooped
+            { 650.0, 0.80, 3800.0, 12.0, 0.0 }, // Crunch: Marshall/Vox
+            { 800.0, 0.90, 4000.0, 12.0, 2.0 }, // Lead: the hump
+            { 500.0, 0.70, 3000.0, 12.0, -2.0 }, // Bass: contour
         };
 
         // The published circuits' parts: C1 C2 C3 (treble, bass, mid caps), R1 R2 R3 R4 (treble, bass, mid pots, slope resistor).
@@ -60,7 +58,6 @@ namespace nemesis::dsp
             { 250.0e-12, 20.0e-9, 20.0e-9, 250.0e3, 1.0e6, 25.0e3, 56.0e3 }, // Clean: '59 Bassman 5F6-A
             { 470.0e-12, 22.0e-9, 22.0e-9, 220.0e3, 1.0e6, 22.0e3, 33.0e3 }, // Crunch: JCM800
             { 500.0e-12, 22.0e-9, 22.0e-9, 250.0e3, 1.0e6, 25.0e3, 33.0e3 }, // Lead: plexi Marshall
-            { 250.0e-12, 100.0e-9, 47.0e-9, 250.0e3, 250.0e3, 25.0e3, 100.0e3 }, // Hi-gain: Mesa-style
             { 250.0e-12, 100.0e-9, 47.0e-9, 250.0e3, 250.0e3, 10.0e3, 100.0e3 }, // Bass: blackface Twin
         };
         // exp((p − 1)·k): noon stands at 18 % of the track, as on a real log pot.
@@ -124,17 +121,12 @@ namespace nemesis::dsp
             { 95.0, 4.0, 1.10, 2400.0, 5.0, 0.90, 5000.0, 1300.0, -5.0, 1.60 }, // 4×12
             { 85.0, 2.5, 0.80, 2000.0, 3.5, 0.80, 5500.0, 1100.0, -4.0, 1.40 }, // 2×12 open
             { 110.0, 3.0, 1.00, 2600.0, 4.0, 1.00, 5200.0, 1400.0, -4.5, 1.50 }, // 1×12
-            { 140.0, 2.0, 1.00, 3200.0, 5.0, 1.10, 6000.0, 1700.0, -4.0, 1.60 }, // 1×10
-            { 60.0, 5.0, 0.90, 1500.0, 2.0, 0.70, 7000.0, 800.0, -3.0, 1.20 }, // 8×10 bass
             { 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0 }, // Direct: never read
         };
 
-        constexpr GampEffect::Mic kMic[GampEffect::kNumMics] = {
-            // bellHz, bellDb, bellQ,  lpScale, lowShelfDb
-            { 4500.0, 4.0, 1.20, 1.00, 1.5 }, // Dynamic
-            { 8000.0, 2.5, 0.80, 1.35, 0.0 }, // Condenser
-            { 1200.0, 1.5, 0.70, 0.75, 2.5 }, // Ribbon
-        };
+        // The mic, a dynamic one: a presence bell, and the low end it gains up close.
+        constexpr Real kMicBellHz = 4500.0, kMicBellDb = 4.0, kMicBellQ = 1.20;
+        constexpr Real kMicShelfHz = 150.0, kMicShelfDb = 1.5;
     }
 
     const GampEffect::Voicing& GampEffect::voicingFor (const Model m) noexcept
@@ -169,12 +161,6 @@ namespace nemesis::dsp
     {
         const int i = static_cast<int> (c);
         return kCab[i < 0 ? 0 : (i >= kNumCabs ? kNumCabs - 1 : i)];
-    }
-
-    const GampEffect::Mic& GampEffect::micFor (const Microphone m) noexcept
-    {
-        const int i = static_cast<int> (m);
-        return kMic[i < 0 ? 0 : (i >= kNumMics ? kNumMics - 1 : i)];
     }
 
     float GampEffect::preGainFor (const Model m, const Real gainDb) noexcept
@@ -527,7 +513,7 @@ namespace nemesis::dsp
         };
         bool any = move ({ &gPre_, &gOut_, &gCabMix_ });
         const bool tone = move ({ &gMid_, &gPresence_ });
-        bool cab = move ({ &gCabLf_, &gCabPres_, &gCabNotch_, &gMicBell_, &gMicShelf_ });
+        bool cab = move ({ &gCabLf_, &gCabPres_, &gCabNotch_ });
         if (cornerLeft_ > 0)
         {
             cornerLeft_ = std::max (cornerLeft_ - n, 0);
@@ -566,7 +552,6 @@ namespace nemesis::dsp
         ch_.cabNotch.setCutoff (sampleRate_, k[2].hz, k[2].q);
         ch_.cabLp1.setCutoff (sampleRate_, k[3].hz, k[3].q);
         ch_.cabLp2.setCutoff (sampleRate_, k[3].hz, k[3].q);
-        ch_.micBell.setCutoff (sampleRate_, k[4].hz, k[4].q);
     }
 
     DBOY_COLD void GampEffect::applyModel() noexcept
@@ -605,7 +590,10 @@ namespace nemesis::dsp
             const Real w1 = std::sqrt (b[1] / b[3]);
             ch_.netZero.setCutoff (sampleRate_, static_cast<float> (w1 / 6.283185307179586), static_cast<float> (w1 / (b[2] / b[3])));
         }
+        ch_.micBell.setCutoff (sampleRate_, static_cast<float> (kMicBellHz), static_cast<float> (kMicBellQ));
+        ch_.micBell.mix (1.0, static_cast<float> (ch_.micBell.dampingK()) * (gainForDb (kMicBellDb) - 1.0f), 0.0);
         ch_.micShelf.setCutoff (sampleRate_, static_cast<float> (kMicShelfHz), kShelfQ);
+        ch_.micShelf.mix (1.0, 0.0, gainForDb (kMicShelfDb) - 1.0f);
         // The LR4 crossover: Butterworth sections, two a half.
         ch_.xover1.setCutoff (sampleRate_, static_cast<float> (kBassXoverHz), kShelfQ);
         ch_.xoverLo2.setCutoff (sampleRate_, static_cast<float> (kBassXoverHz), kShelfQ);
@@ -661,16 +649,12 @@ namespace nemesis::dsp
         if (cab_ != Cabinet::Direct)
             voicedCab_ = cab_;
         const Cab& cb = cabFor (voicedCab_);
-        const Mic& mc = micFor (mic_);
         // A cabinet that comes in after `Direct` had settled starts from rest: its filters haven't run and hold an old note.
         const bool stageOut = gCabMix_.cur == 0.0f && gCabMix_.left == 0;
         const bool reEnter = cab_ != Cabinet::Direct && stageOut;
         cabLfGain_ = gainForDb (cb.lfDb);
         cabPresGain_ = gainForDb (cb.presDb);
         cabNotchGain_ = gainForDb (cb.notchDb);
-        micBellGain_ = gainForDb (mc.bellDb);
-        micShelfGain_ = gainForDb (mc.lowShelfDb);
-        const Real lpHz = cb.lpHz * mc.lpScale;
         if (reEnter)
             for (TapSvf* f : { &ch_.cabLf, &ch_.cabPres, &ch_.cabNotch, &ch_.cabLp1, &ch_.cabLp2, &ch_.micBell, &ch_.micShelf })
                 f->reset();
@@ -679,8 +663,7 @@ namespace nemesis::dsp
         const Corners corners { { { static_cast<float> (cb.lfHz), static_cast<float> (cb.lfQ) },
             { static_cast<float> (cb.presHz), static_cast<float> (cb.presQ) },
             { static_cast<float> (cb.notchHz), static_cast<float> (cb.notchQ) },
-            { static_cast<float> (lpHz), kShelfQ },
-            { static_cast<float> (mc.bellHz), static_cast<float> (mc.bellQ) } } };
+            { static_cast<float> (cb.lpHz), kShelfQ } } };
         if (fresh_ || model_ != glideModel_ || stageOut)
         {
             cornerFrom_ = corners;
@@ -705,7 +688,6 @@ namespace nemesis::dsp
         cabLfK_ = kAt (corners[0]);
         cabPresK_ = kAt (corners[1]);
         cabNotchK_ = kAt (corners[2]);
-        micBellK_ = kAt (corners[4]);
 
         // Added before the conversion, so a level of −∞ is still exactly 0.
         outGain_ = gainForDb (levelDb_ + v.makeupDb);
@@ -727,8 +709,6 @@ namespace nemesis::dsp
         glideTo (gCabLf_, cabLfK_ * (cabLfGain_ - 1.0f));
         glideTo (gCabPres_, cabPresK_ * (cabPresGain_ - 1.0f));
         glideTo (gCabNotch_, cabNotchK_ * (cabNotchGain_ - 1.0f));
-        glideTo (gMicBell_, micBellK_ * (micBellGain_ - 1.0f));
-        glideTo (gMicShelf_, micShelfGain_ - 1.0f);
         glideTo (gOut_, outGain_);
         glideTo (gCabMix_, cab_ == Cabinet::Direct ? 0.0f : 1.0f);
         glideTo (gNetBass_, static_cast<float> (bassPot (bassPercent_)));
@@ -759,8 +739,6 @@ namespace nemesis::dsp
         ch_.cabLf.mix (1.0, gCabLf_.cur, 0.0);
         ch_.cabPres.mix (0.0, gCabPres_.cur, 0.0);
         ch_.cabNotch.mix (0.0, gCabNotch_.cur, 0.0);
-        ch_.micBell.mix (1.0, gMicBell_.cur, 0.0);
-        ch_.micShelf.mix (1.0, 0.0, gMicShelf_.cur);
         ch_.cabLp1.mix (0.0, 0.0, 1.0);
     }
 }

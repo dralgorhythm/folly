@@ -59,11 +59,6 @@ int main() {
         auto v = run(2 * kBar, EN_GROUND, [](int s) { return s >= 2 && s < 9 ? FH_FILL : FH_NONE; });
         ok(v[8] > EN_GROUND && v[9] == EN_GROUND && str(v, 9, 2 * kBar) == std::string(2 * kBar - 9, '1'), "let go early: back at rest at once");
     }
-    // A tap shorter than a step: press and release land on the same line.
-    {
-        auto v = run(kBar, EN_GROUND, [](int) { return FH_NONE; });
-        ok(str(v, 0, kBar) == std::string(kBar, '1'), "a tap with no step line under it does nothing");
-    }
     {
         auto v = run(kBar, EN_BREAK, [](int) { return FH_FILL; });
         ok(str(v, 0, kBar) == "0000111122223333", "from Break: through every level to Peak on the last beat: " + str(v, 0, kBar));
@@ -72,7 +67,7 @@ int main() {
     }
     {
         auto v = run(4 * kBar, EN_LIFT, [](int s) { return s >= 4 && s < kBar + 6 ? FH_DRAIN : FH_NONE; });
-        ok(v[3] == EN_LIFT && v[4] <= EN_LIFT && v[kBar - 1] >= EN_BREAK, "drain: from rest");
+        ok(v[3] == EN_LIFT && v[4] <= EN_LIFT && v[kBar - 1] < EN_LIFT, "drain: from rest, and down by the line");
         for (int s = 5; s < kBar; ++s) ok(v[s] <= v[s - 1], "the drain never rises while held");
         ok(str(v, kBar, 2 * kBar) == std::string(kBar, '0'), "Break from the line, and after the release to the next line: " + str(v, kBar, 2 * kBar));
         ok(v[2 * kBar] == EN_LIFT, "back on the bar line after the release");

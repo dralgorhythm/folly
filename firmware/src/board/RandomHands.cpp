@@ -9,7 +9,7 @@ using app::Key;
 namespace {
 constexpr Key kPages[] = {Key::Lane, Key::Osc1, Key::Osc2, Key::Sub, Key::Flt1, Key::Flt2, Key::Grit, Key::Amp, Key::ModK, Key::Mixer, Key::PartK, Key::Glob, Key::Info};
 constexpr int kPageKeys = (int)(sizeof(kPages) / sizeof(kPages[0]));
-constexpr int kKnobs = 8;   // count-ok: the panel's
+constexpr int kKnobs = 8;
 }  // namespace
 
 const RandomHands::Gesture RandomHands::kGestures[] = {
@@ -29,9 +29,9 @@ void RandomHands::holdLanes() {   // a chord, one key after the other
     wait(5 + roll(40));
     for (int i = 0; i < n; ++i) add(Do::LaneUp, (first + 2 * i) % cap::kLanes);
 }
-void RandomHands::turnKnobs() {   // a lane, a page, one of its faces, and up to three knobs there, slow or fast
+void RandomHands::turnKnobs() {   // a lane, a page, one of its faces, and up to three knobs there
     if (roll(2)) lane(roll(cap::kLanes), 1);
-    const bool whole = roll(3) == 0;   // nine dots with it: everything's half, where the page has one
+    const bool whole = roll(3) == 0;   // with nine dots: everything's half, where the page has one
     if (whole) down(Key::Shift);
     tap(page());
     if (whole) up(Key::Shift);
@@ -47,7 +47,7 @@ void RandomHands::temp() {
     up(Key::StepK);
 }
 void RandomHands::fill() { down(Key::Fill); wait(10 + roll(50)); if (roll(2)) lane(roll(cap::kLanes), 2); up(Key::Fill); }
-void RandomHands::withKey() {   // a key held and lanes with it: throws, mutes, Grounds, cards, steps, notes, chords
+void RandomHands::withKey() {   // throws, mutes, Grounds, cards, steps, notes, chords
     static constexpr Key kWith[] = {Key::ModK, Key::ModK, Key::Mute, Key::Mute, Key::Lane, Key::Glob, Key::Mixer, Key::Osc1, Key::Copy, Key::Paste, Key::Sub, Key::Osc2, Key::Info};
     const Key k = kWith[roll((int)(sizeof(kWith) / sizeof(kWith[0])))];
     down(k);
@@ -66,7 +66,7 @@ void RandomHands::steps() {
         if (roll(5) == 0) tap(roll(2) ? Key::Up : Key::Down);
     }
 }
-void RandomHands::doors() {   // WORLD, its knobs and what its lane keys do
+void RandomHands::doors() {
     tap(Key::Lane);
     tap(Key::Osc1);
     if (roll(2)) shifted(Key::Osc1);   // its doors, where it has some
@@ -78,11 +78,11 @@ void RandomHands::doors() {   // WORLD, its knobs and what its lane keys do
     if (b != a) lane(b, 5 + roll(30));
     add(Do::LaneUp, a);
 }
-void RandomHands::loadSong() {   // PROJECTS, while the song plays
+void RandomHands::loadSong() {   // while the song plays
     tap(Key::Lane);
     tap(Key::File);
-    constexpr int kRow = 4, kPack = 5;   // count-ok: its knobs
-    if (roll(4)) { turns(kPack, 1 + roll(5), roll(2) ? 1 : -1); turns(kRow, roll(7), roll(2) ? 1 : -1); }   // (PACK leaves EXPORT at the list's end, ROW alone stays there)
+    constexpr int kRow = 4, kPack = 5;   // its knobs
+    if (roll(4)) { turns(kPack, 1 + roll(5), roll(2) ? 1 : -1); turns(kRow, roll(7), roll(2) ? 1 : -1); }   // PACK leaves EXPORT at the list's end, ROW alone stays there
     else { turns(kPack, 9, 1); turns(kRow, 8 + roll(8), 1); }   // a song of their own, saved before
     wait(roll(10));
     tap(Key::Ok);
@@ -119,22 +119,22 @@ void RandomHands::round() {
     tap(Key::Lane);
     tap(Key::Glob);
     tap(Key::Right);
-    turns(7, 1 + roll(4), roll(2) ? 1 : -1);   // count-ok: ROUND
+    turns(7, 1 + roll(4), roll(2) ? 1 : -1);   // ROUND
     shifted(Key::Add);
     wait(50 + roll(60));
     if (roll(2)) tap(Key::SongK);
 }
-void RandomHands::take() {   // REC, keys and knobs, and off again
+void RandomHands::take() {
     tap(Key::Rec);
     add(Do::Play);
     for (int n = 3 + roll(10); n > 0; --n) { if (roll(3)) lane(roll(cap::kLanes), roll(4)); else turns(roll(kKnobs), 2 + roll(6), roll(2) ? 1 : -1); wait(roll(8)); }
     tap(Key::Rec);
 }
-void RandomHands::knock() {   // the shore, stopped: a rhythm, the answer, and gone in the middle of it or not
+void RandomHands::knock() {   // stopped: a rhythm, the answer, and gone in the middle of it or not
     add(Do::Stop);
     tap(Key::Lane);
     tap(Key::Info);
-    shifted(Key::Right);   // (nine dots: on HARMONY the arrows alone walk its jetty)
+    shifted(Key::Right);   // nine dots: on HARMONY the arrows alone walk its jetty
     wait(roll(90));
     for (int n = 3 + roll(6); n > 0; --n) { lane(roll(cap::kLanes), 1); wait(2 + roll(12)); }
     wait(roll(100));
@@ -144,7 +144,7 @@ void RandomHands::knock() {   // the shore, stopped: a rhythm, the answer, and g
 void RandomHands::finds() {
     tap(Key::Lane);
     tap(Key::Info);
-    for (int n = 0; n < 2; ++n) shifted(Key::Right);   // count-ok: FINDS is the second face on
+    for (int n = 0; n < 2; ++n) shifted(Key::Right);   // FINDS is the second face on
     turns(roll(2), 5 + roll(30), roll(2) ? 1 : -1);
     wait(roll(20));
 }
@@ -153,7 +153,7 @@ void RandomHands::undo() {
     for (int n = roll(4); n > 0; --n) { shifted(Key::SongK); wait(2 + roll(6)); }
 }
 void RandomHands::stopAndGo() { add(Do::Stop); wait(roll(80)); add(Do::Play); }
-void RandomHands::playKeys() {   // KEYS (#1929): notes held over each other, the semitone, an octave, a knob with them; with REC on, or lit
+void RandomHands::playKeys() {   // notes held over each other, the semitone, an octave, a knob with them; with REC on, or lit
     tap(Key::Lane);
     lane(roll(cap::kLanes), 1);
     if (roll(2)) tap(Key::Flt1);
@@ -174,7 +174,7 @@ void RandomHands::playKeys() {   // KEYS (#1929): notes held over each other, th
         if (two) add(Do::LaneUp, with);
     }
     if (rec) tap(Key::Rec);
-    if (roll(2)) tap(Key::Lane);   // (or they stay on, and what comes next plays them)
+    if (roll(2)) tap(Key::Lane);   // or they stay on, and what comes next plays them
 }
 void RandomHands::anyKeys() {
     if (roll(3) == 0) down(Key::Shift);

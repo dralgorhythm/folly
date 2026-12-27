@@ -4,9 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// A march over a memory, for the external SDRAM (#71): write, then up the addresses reading each word and writing its inverse, down again reading that and
-// writing the first back, and one last read. Every bit is read as 0 and as 1, reads and writes alternate on the bus, and a cell that disturbs a neighbour, or
-// an address line that does nothing, is found whichever way round it works. Plain code: the host tests it (tests/board/test_memory_test.cpp).
+// A march over a memory: write, then up the addresses reading each word and writing its inverse, down again reading that and writing the first back, and one last read. Every bit is read as 0 and as 1, reads and writes alternate on the bus, and a cell that disturbs a neighbour, or a dead address line, is found whichever way round it works.
 namespace memory {
 
 struct TestResult {
@@ -27,7 +25,7 @@ inline uint32_t patternAt(Pattern p, uint32_t i) {
     return i & 1u ? 0xAAAAAAAAu : 0x55555555u;
 }
 
-// `step(k)` is called every `kChunk` words, and once between the passes with k = 0: the board flushes its cache then, and keeps its watchdog quiet
+// `step(k)` is called every `kChunk` words, and once between the passes with k = 0: the board must flush its cache then, and keep its watchdog quiet.
 constexpr uint32_t kChunk = 1u << 18;
 template <class Step>
 void march(volatile uint32_t* m, uint32_t words, Pattern p, TestResult& r, Step step) {
