@@ -83,8 +83,11 @@ struct StubPanel : Panel {
     void refreshSlices() override {}
     const Ladder& ladder() const override { static Ladder l; return l; }
     int degradeLevel() const override { return 0; }
-    bool cables = false;
+    bool cables = false; bool taught = false; int taughtRows = 0, forgot = -1;
     bool onCables() const override { return cables; }
+    bool onTaught() const override { return taught; }
+    int taughtCount() const override { return taughtRows; }
+    void forgetTaught(int i) override { forgot = i; taughtRows--; }
     int browseCat() const override { return 0; }
     void browseReselect(int) override {}
     void soundKept(int) override {}
@@ -403,6 +406,16 @@ int main() {
     panel.cables = false;
     ok(bindAt(project, 0).bd == BD::MidiCh && bindAt(project, 2).bd == BD::SendsTo && bindAt(project, 7).bd == BD::Patch, "LANES: what the lane hears and sends");
     ok(!project.key(Key::Down), "LANE DOWN is the next lane, as anywhere");
+    panel.taught = true;
+    panel.taughtRows = 3;
+    ok(bindAt(project, 4).id == ProjectMode::TaughtAt && bindAt(project, 0).id == B::None, "TAUGHT: the row, and nothing else");
+    for (int i = 0; i < 5; ++i) project.key(Key::Down);
+    ok(project.taughtRow() == 2, "LANE DOWN is the next row there, and stops at the last");
+    ok(project.key(Key::Clear) && panel.forgot == 2 && project.taughtRow() == 1, "the small ring forgets it, and the row stays on the list");
+    panel.taughtRows = 0;
+    project.key(Key::Clear);
+    ok(panel.forgot == 2 && project.taughtRow() == -1, "with none left it forgets nothing");
+    panel.taught = false;
     panel.ps.mode = Mode::Play;
 
     // The lock state machine's typed transitions on PanelState (one owner now)
