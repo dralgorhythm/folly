@@ -268,7 +268,7 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.stack = (uint8_t)((P.model == kSupersaw || P.model == kWavetable) && v[STACK] >= 2 ? (v[STACK] < kStackMax ? v[STACK] : kStackMax) : 0);
     P.stackSaw = v[TIMBRE] >= 328 && v[TIMBRE] <= 338;
     P.hiCut = v[HI_CUT] > 0 ? kHiCutStages : 0;
-    P.tune = (float)v[TUNE] * 0.1f + (float)v[FINE] * 0.01f;
+    P.tune = (float)asKnob(v, TUNE) * 0.1f + (float)asKnob(v, FINE) * 0.01f;   // (held: far under its knob a partial has no pitch)
     P.o2Sine = v[O2_SHAPE] < 0 ? -u01(v[O2_SHAPE]) : 0.0f;
     P.envTimb = (float)v[ENV_TIMB] * 0.001f;
     P.fenv = 7.0f * (float)v[FENV] * 0.001f;
@@ -347,7 +347,7 @@ PRISM_COLD void start(void* voice, const void* patch, const NoteEvent& ev, const
     new (&v) Voice();   // (in place: v = Voice{} is built on the stack and copied)
     for (int i = 0; i < kSaws; ++i) v.ph[i] = P.model == kSupersaw || (P.model == kWavetable && P.stack) ? (P.stack ? (i < kStackMax ? kStackPhase[i] : 0u) : kSawPhase[i]) : 0u;
     if (P.model == kChip) {   // a pulse starts halfway through its high part: the cycle is symmetric, so a fast decay leaves no offset
-        const int region = (int)(P.shape * ((float)kChipWidths + 0.999f));
+        const int region = (int)(fmaxf(P.shape, 0.0f) * ((float)kChipWidths + 0.999f));   // (held: it reads a table)
         if (region < kChipWidths) v.ph[0] = 0u - (uint32_t)(kChipWidth[region] * 2147483648.0f);
     }
     v.pitch = P.tune + (ev.note >= 0 ? (float)(ev.note - 60) : 0.0f) + (float)ev.detune * 0.01f;   // detune: cents (design L22)
@@ -913,7 +913,7 @@ PRISM_COLD void setOscs(Voice& v, const Patch& P, float semis, float timbre, flo
             }
             W = Wave{};
             W.aSaw = 1.0f;
-            const float cents = 90.0f * shape * sqrtf(shape);
+            const float cents = 90.0f * shape * sqrtf(fmaxf(shape, 0.0f));   // (held: a SHAPE under its knob has no root)
             const int most = P.saws;
             float pw = 0.0f;
             b.n = 1;
@@ -951,7 +951,7 @@ PRISM_COLD void setOscs(Voice& v, const Patch& P, float semis, float timbre, flo
             v.wobPh += (uint32_t)(4.0f * ex2(4.0f * morph) * P.invSr * (float)kCtl * 4294967296.0f);
             if (v.wobPh < o) v.arp = (uint8_t)((v.arp + 1) % kArpSteps);
             const float c = set ? hzOf(semis + (float)kArp[set][v.arp]) * P.invSr : cyc;
-            const int region = (int)(shape * ((float)kChipWidths + 0.999f));
+            const int region = (int)(fmaxf(shape, 0.0f) * ((float)kChipWidths + 0.999f));   // (held: it reads a table)
             b.n = 1;
             b.inc[0] = incOf(c);
             b.table = region >= kChipWidths;
