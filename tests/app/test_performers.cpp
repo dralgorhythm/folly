@@ -824,7 +824,7 @@ void randomSets() {
         save(r);
         const auto song = inSlot(r, 0);
         const auto play = [&] {
-            if (rows) { key(r, Key::Glob); if (r.ui->mode() != Mode::Song || r.ui->face() == 0) key(r, Key::Right); while (r.ui->rowCursor()) key(r, Key::Up); }
+            if (rows) { r.ui->debugFirstPages(); key(r, Key::Glob); if (r.ui->mode() != Mode::Song || r.ui->face() == 0) key(r, Key::Right); while (r.ui->rowCursor()) key(r, Key::Up); }
             key(r, Key::Play);
         };
         r.ui->undoing().start();   // (the songs were written here, not played)
@@ -848,6 +848,7 @@ void randomSets() {
                     if (const SongKnob& at = r.tp.knobs.k[k].knob; at.kind == MoveKind::Colour && at.index < kParamsPerPage) { lane = at.at; knob = at.index; }
                 r.ui->layerDown(lane);
                 key(r, Key::Lane);
+                r.ui->debugFirstPages();
                 key(r, viewOf(Place::Colour).key);
                 const auto was = copyOf(*r.pj);
                 r.ui->turn(knob, rnd(2) ? 3 : -3);
@@ -899,6 +900,7 @@ void randomSets() {
             else if (held) {   // a few turns on COLOUR or WORLD, and only what TEMP keeps: a setup move stays by design
                 r.ui->layerDown(rnd(10));
                 key(r, Key::Lane);
+                r.ui->debugFirstPages();
                 key(r, viewOf(rnd(3) ? Place::Colour : Place::World).key);
                 if (rnd(2)) key(r, Key::Right);
                 for (int k = 0; k < 6; ++k) {

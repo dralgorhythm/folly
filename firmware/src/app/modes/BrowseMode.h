@@ -94,7 +94,6 @@ class BrowseMode final : public ModeController {
     static int typeOf(UnitId engine);     // -1: no sound, or one this build lacks
     int typeNow() const;
     void catMove(int dir);
-    void catStep(int dir);
     void move(int dir);
     void preview();
     void load();
@@ -133,7 +132,7 @@ class BrowseMode final : public ModeController {
     int16_t ownLoaded_ = -1;              // its tag in the list (Beside::loaded)
     bool away_ = false;
     int lost_ = 0;                        // the steps' locks that wait with it
-    int8_t typeLane_ = -1;
+    int8_t typeLane_ = -1, lane_ = -1;   // lane_: whose shelf it is
     UnitId typeIs_ = core::kNoUnit;       // what the choice left on the lane: something else is UNDO's
     uint32_t typeIn_ = 0;
     bool smp_ = false;                    // the part type the category was picked for

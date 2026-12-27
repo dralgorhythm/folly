@@ -205,11 +205,11 @@ bool ProjectMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
 
 bool ProjectMode::key(Key k) {
     switch (k) {
-        case Key::Up: case Key::Down: {   // the list's row
-            if (p_.onTaught() && !p_.taughtCount()) { p_.say(Toast::NothingTaught); return true; }
-            if (p_.onTaught()) { setTaughtRow(clampi(taughtRow() + (k == Key::Up ? -1 : 1), 0, p_.taughtCount() - 1)); p_.dirty(); return true; }
-            if (info()) return false;   // (LANES: the lane, as anywhere)
-            p_.slot_ = clampi(p_.slot_ + (k == Key::Up ? -1 : 1), kDemoRow, kCardSlots);
+        case Key::Left: case Key::Right: {   // the shelf's row
+            if (info()) return false;   // (CABLES, LANES, TAUGHT: one key's pages)
+            const int to = p_.slot_ + (k == Key::Left ? -1 : 1);
+            if (to < kDemoRow || to > kCardSlots) { p_.say(to < kDemoRow ? Toast::LineStart : Toast::LineEnd); return true; }
+            p_.slot_ = to;
             p_.dirty();
             return true;
         }

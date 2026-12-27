@@ -307,29 +307,43 @@ bool HarmonyMode::key(Key k) {
     if (face_ != HARMONY) return false;
     Progression& pg = p_.pattern().prog;
     const int len = progLength(pg), at = cursor(), s = slot();
-    edit_ = edit_ || k == Key::Up || k == Key::Down || k == Key::Ok;
+    edit_ = edit_ || (k == Key::Paste && held_) || k == Key::Clear || k == Key::Ok;
     switch (k) {
-        case Key::Left: case Key::Right: {   // a walk along the jetty; off its ends, and with SHIFT, INFO's other faces
+        case Key::Left: case Key::Right: {   // a walk along the jetty, and its ends are ends; with SHIFT, INFO's other faces
+            if (p_.ps.shift) return false;
             const int next = at + (k == Key::Right ? 1 : -1);
-            if (p_.ps.shift || next < 0 || next > (len < cap::kChordSlots ? len : len - 1)) return false;
-            to(next);
+            if (next < 0) p_.say(Toast::LineStart);
+            else if (next > (len < cap::kChordSlots ? len : len - 1)) p_.say(at < len ? Toast::NoBerthLeft : Toast::LineEnd);
+            else to(next);
             return true;
         }
-        case Key::Up: {   // +: a copy of this chord is tied up after it, and you stand at the copy
+        case Key::Copy:
+            if (p_.ps.shift) return false;   // (the Ground, as anywhere)
+            if (at == len) { p_.say(Toast::NoChordHere); return true; }   // (at the NEXT berth no boat is marked)
+            heldSlot_ = pg.slots[s];
+            heldOwn_ = pg.own[s];
+            held_ = true;
+            p_.say(Toast::ChordCopied, s + 1);
+            return true;
+        case Key::Paste: {   // the held chord is tied up after this one, and you stand at it
+            if (p_.ps.shift) return false;
+            if (!held_) { p_.say(Toast::NoChordCopied); return true; }
             if (len == cap::kChordSlots) { p_.say(Toast::NoBerthLeft); return true; }
             p_.undoing().name("TIE UP A CHORD");
             {
                 const AudioHold hold(p_.engine());   // (the sequencer reads the row between two blocks, never half moved)
                 for (int i = len; i > s + 1; --i) { pg.slots[i] = pg.slots[i - 1]; pg.own[i] = pg.own[i - 1]; }
-                pg.slots[s + 1] = pg.slots[s];
-                pg.own[s + 1] = pg.own[s];
+                pg.slots[s + 1] = heldSlot_;
+                pg.own[s + 1] = heldOwn_;
                 pg.length = (uint8_t)(len + 1);
             }
             to(at == len ? len + 1 : s + 1);
             p_.say(Toast::ChordTied, s + 2);
             return true;
         }
-        case Key::Down: {   // −: this one is untied, and the ones after it close up
+        case Key::Clear: {   // this one is untied, and the ones after it close up
+            if (p_.ps.shift) return false;
+            if (at == len) { p_.say(Toast::NoChordHere); return true; }
             if (len == 1) { p_.say(Toast::OneChordStays); return true; }
             p_.undoing().name("UNTIE A CHORD");
             {
@@ -338,7 +352,7 @@ bool HarmonyMode::key(Key k) {
                 pg.own[len - 1] = ChordOwn{};   // (the berth it leaves is empty: whoever ties one up there gets a chord as the Ground has them)
                 pg.length = (uint8_t)(len - 1);
             }
-            to(at == len ? len - 1 : s);
+            to(s);
             p_.say(Toast::ChordUntied, s + 1);
             return true;
         }
@@ -349,6 +363,7 @@ bool HarmonyMode::key(Key k) {
                 p_.say(pg.turnaround ? Toast::TurnaroundOn : Toast::TurnaroundOff);
                 return true;
             }
+            if (at == len) { p_.say(Toast::NoChordHere); return true; }
             p_.undoing().name("BORROW");
             pg.slots[s].flags ^= kSlotBorrow;
             p_.say(pg.slots[s].flags & kSlotBorrow ? Toast::Borrowed : Toast::InKey);

@@ -607,6 +607,7 @@ void Ui::turn(int enc, int detents) {
     gLastControl = 100 + enc;
 #endif
     if (turnSpent(enc)) return;
+    okNow();
     songs_.whole();
     ownSounds();
     touched();
@@ -643,6 +644,7 @@ void Ui::turn(int enc, int detents) {
     }
     if (ps.mode == Mode::Save) saveMode_.touch();
     if (holds_.verb == Key::Clear) { knobHome(enc, b[enc], c.label.c_str()); return; }   // the small ring held: that knob back to its start
+    if (holds_.verb == Key::Copy || holds_.verb == Key::Paste) { holds_.verbUsed = true; say(Toast::KnobsWait, holds_.verb == Key::Copy ? "C" : "P"); return; }
     if (modDown_ && !temp_.byHand()) { aimTurn(enc, b[enc], detents * (!ps.knobKey || layered() ? 1 : (int)feel::kMover / (int)feel::kTurnSteps), c.label.c_str()); return; }
     if (infoDown_ && !temp_.byHand()) { learnTurn(b[enc], c.label.c_str()); return; }
     const uint32_t visit = controller().visit(b[enc]);
@@ -747,10 +749,25 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
     return took;
 }
 
+int Ui::pageNow() const {
+    switch (ps.mode) {
+        case Mode::Mixer: return mixPages().page();
+        case Mode::Movers: return moversMode_.spot();
+        case Mode::Info: return harmonyMode_.spot();
+        case Mode::Song: return deckFace_;
+        default: return face();
+    }
+}
+// Before the page goes: its key opens on it again. (The page a held knob key turned over to is not one: turnBack comes first. FX keeps its own.)
+void Ui::keepPage() {
+    if (const Place p = keyPlace(); p < Place::Count) leftOn_[(int)p][behind()] = (uint8_t)(pageNow() + 1);
+}
+
 void Ui::setMode(Mode m, int page) {
+    turnBack();
+    keepPage();
     if (ps.mode == Mode::Record && m != Mode::Record) recordMode_.leave();
     if (ps.mode != m) toasts_.turned();
-    turnBack();
     ps.enterMode(m, page);
     lanesHeld_ = 0;
     dirty();
@@ -832,6 +849,36 @@ int Ui::faces() const {
     return p == Place::Count ? 1 : facesOf(p, sound().engine);
 }
 
+// Where the arrows walk things instead (a key has pages or a line, never both), and stop at its ends.
+Ui::Line Ui::line() const {
+    if (onChords()) return {harmonyMode_.cursor() + 1, progLength(pattern().prog)};   // (past the last: the NEXT berth)
+    if (stepMode_.house() && !stepMode_.sub()) return {ps.stepPage + 1, (lane().len + 7) / 8};
+    if (stepMode_.house()) {
+        Line l;
+        for (int i = 0; i < lane().len; ++i)
+            if (stepPlays(pattern(), ps.sel, i, false)) { ++l.n; if (stepMode_.picked() && i == ps.cursor) l.at = l.n; }
+        return l;
+    }
+    switch (ps.mode) {
+        case Mode::Play: return {(tp_.playing && tp_.nextPat >= 0 ? tp_.nextPat : tp_.pat) + 1, kGrounds};
+        case Mode::Browse: return {browseMode_.count() ? browseMode_.idx() + 1 : 0, browseMode_.count()};
+        case Mode::ProjectM: return {slot_ >= 0 && slot_ < kCardSlots ? slot_ + 1 : 0, kCardSlots};   // (NEW, the demo, EXPORT: none of the card's)
+        case Mode::World: {
+            Line l;
+            for (int s = 0; s < cap::kWorldSlots; ++s)
+                if (worlds::find(pattern().worlds[s].type)) { ++l.n; if (s == worldMode_.slot()) l.at = l.n; }
+            return l;
+        }
+        default: return {};
+    }
+}
+
+const char* Ui::laneName(int lane) const {
+    if (isSamplerPart(lane)) return lib_.count ? lib_.items[clampi(laneSample(lane), 0, lib_.count - 1)].name : "?";
+    const Sound& s = pj_.sounds[lane];
+    return soundName(s.engine, s.preset, s.role);
+}
+
 // The arrows go round the pages of the key on show, and never leave it (design 11.2). False: it has one.
 bool Ui::stepFace(int dir) {
     const int n = faces();
@@ -856,7 +903,7 @@ bool Ui::stepFace(int dir) {
 
 // Nine dots and a page's key: everything's half of that place, in gold. A key alone is the lane's, always.
 int Ui::spotOf(Place p, bool whole) const { return (int)p | (whole ? 1 << 8 : 0); }   // count-ok: past every Place
-int Ui::spotShown() const { return spotOf(keyPlace(), wholeMix() || onWires()); }
+int Ui::spotShown() const { return spotOf(keyPlace(), behind()); }
 
 // A key of the panel map: its page, or the page before when it is the one on screen (back to the page that holds an open step lock).
 void Ui::openPlace(const ViewRow& v, bool whole) {
@@ -867,10 +914,11 @@ void Ui::openPlace(const ViewRow& v, bool whole) {
     if (whole && v.place == Place::Notes) { keysKey(); return; }
     soundMode_.endEdit();
     turnBack();
-    const int all = whole && wholeFacesOf(v.place) ? v.place == Place::Movers ? (int)MoversMode::FACES : v.place == Place::Info ? (int)HarmonyMode::CABLES : MixPages::wholeOf(v.place) : -1;
+    keepPage();
+    const int all = whole && wholeFacesOf(v.place) ? keptPage(v.place, true, v.place == Place::Movers ? (int)MoversMode::FACES : v.place == Place::Info ? (int)HarmonyMode::CABLES : MixPages::wholeOf(v.place)) : -1;
     if (whole && all < 0 && lanesOwn(v.place)) { say(Toast::NoWholeMix, v.name); return; }
     if (spotShown() == spotOf(v.place, all >= 0)) { goTo(holds_.back); holds_.back = Spot{}; return; }   // (again: back where the player was)
-    if (keyPlace() != v.place) holds_.back = spot();   // (from the lane's half to everything's and round: the way back stays)
+    if (keyPlace() != v.place || ps.mode == Mode::Play) holds_.back = spot();   // (from the lane's half to everything's and round: the way back stays)
     if (v.mode == Mode::Step) holds_.back.lock = false;   // (these pages close a step's lock: the way back is to the lane's own sound)
     if (all >= 0 && v.place != Place::Movers && v.place != Place::Info) {
         mixerMode_.open(all);
@@ -880,19 +928,19 @@ void Ui::openPlace(const ViewRow& v, bool whole) {
     }
     switch (v.place) {
         case Place::Excite: case Place::Body: case Place::Colour:
-            setMode(Mode::Sound, faceOf(v.place, sound().engine, 0).page);
+            setMode(Mode::Sound, faceOf(v.place, sound().engine, keptPage(v.place, false, 0)).page);
             break;
         case Place::Fx: slotPages_.entered(); setMode(Mode::Fx); break;
-        case Place::Mix: mixerMode_.open(MixPages::Theatre); setMode(Mode::Mixer); layers(); break;   // always MIX itself
+        case Place::Mix: mixerMode_.open(keptPage(v.place, false, MixPages::Theatre)); setMode(Mode::Mixer); layers(); break;
         case Place::File: browseMode_.open(); setMode(Mode::Browse); break;
         case Place::Memory:   // on the song in memory; a new one with work in it: on the new songs, where a save goes to an empty slot; none: on the first saved one
             slot_ = undo_.beside.slot != kNoSlot ? undo_.beside.slot : edited() ? kNewRow : cardSlots_.first();
             setMode(Mode::ProjectM);
             break;
         case Place::World: worldMode_.entered(); setMode(Mode::World); break;
-        case Place::Info: harmonyMode_.open(all >= 0 ? all : (int)HarmonyMode::HARMONY); setMode(Mode::Info); break;   // face one first (design 11.2)
-        case Place::Movers: moversMode_.open(all >= 0 ? all : (int)MoversMode::ALL); setMode(Mode::Movers); break;
-        case Place::Deck: setDeckFace(kDeckTable); setMode(v.mode); break;   // always TABLE: a key takes you to one known place (design 13.2)
+        case Place::Info: harmonyMode_.open(all >= 0 ? all : (int)HarmonyMode::HARMONY); setMode(Mode::Info); break;   // always HARMONY: the evening and FINDS are visits
+        case Place::Movers: moversMode_.open(all >= 0 ? all : keptPage(v.place, false, MoversMode::ALL)); setMode(Mode::Movers); break;
+        case Place::Deck: setDeckFace(temp_.byHand() ? (int)kDeckTable : keptPage(v.place, false, kDeckTable)); setMode(v.mode); break;
         default: setMode(v.mode); break;
     }
 }
@@ -1020,6 +1068,9 @@ void Ui::keyDown(Key k) {
         return;
     }
     if (showTook((int)k, true)) return;
+    const bool both = holds_.okWaits && !ps.shift && (k == Key::Copy || k == Key::Paste || k == Key::Clear);   // three bars came first by a finger's width: one gesture
+    if (both) holds_.okWaits = false;
+    okNow();
     if (exportSess_.running()) {              // the whole instrument is busy: STOP, or wait
         if (k == Key::Stop) exportSess_.cancel();
         return;
@@ -1120,11 +1171,15 @@ void Ui::keyDown(Key k) {
         case Key::Copy: case Key::Paste: case Key::Clear: case Key::Add:
             if (k == Key::Add && !temp_.byHand() && (keys_.lit.n || (keysLent() && !ps.shift))) latchKey();   // KEYS: the dot is lit notes', and wherever one still plays it puts them out
             else if (k == Key::Clear && ps.shift && !onSong() && ps.mode != Mode::Browse && ps.mode != Mode::ProjectM && ps.mode != Mode::Save && ps.mode != Mode::Record) emptyGroundKey();
-            else if (verbHere(k)) verbKeyDown(k);
+            else if (verbHere(k)) {
+                verbKeyDown(k);
+                if (both) { holds_.verbUsed = true; verbMarked(); }
+            }
             else pressKey(k);
             return;
         default:
             if (lockHeldStep(k)) return;
+            if (k == Key::Ok && !ps.shift && holds_.verb == Key::Count) { holds_.okWaits = true; holds_.okAt = clock_.nowMs(); return; }
             if (!borrowKeyDown(k)) pressKey(k);
             return;
     }
@@ -1164,6 +1219,7 @@ void Ui::keyUp(Key k) {
         return;
     }
     if (showTook((int)k, false)) return;
+    okNow();
     letGo();
     undo_.more();
     if (k == Key::Rec && recHeld_) {
@@ -1467,16 +1523,21 @@ bool Ui::biggerAction() const {
     return keymap::shiftRow(Key::Ok, keymap::whereAt(place(), mapFace())) != nullptr;
 }
 
-void Ui::okKey() {
-    const bool lanes = ps.mode == Mode::Play || ps.mode == Mode::Mixer || ps.mode == Mode::Movers;
-    if (lanes) openPlace(viewOf(Place::Excite));   // the lane picked: its sound
-    else say(Toast::NothingToPick);
+void Ui::okNow() {
+    if (!holds_.okWaits) return;
+    holds_.okWaits = false;
+    pressKey(Key::Ok);
 }
 
 void Ui::pressKey(Key k) {
+    if (k == Key::Ok && !ps.shift && holds_.verb != Key::Count) { verbMarked(); return; }
+    if (k == Key::Ok && !ps.shift && holds_.marked && clock_.nowMs() - holds_.verbUp < feel::kHandOpensMs) return;   // (the same three bars, bounced as the hand opens)
     if (k == Key::Ok && ps.shift && !biggerAction()) { say(Toast::NothingToSave); return; }
     if (k == Key::Ok && !ps.shift && levelAbove() && !levelOpen() && !onChords()) { say(Toast::NothingToPick); return; }   // (the knob key goes up)
-    if (pageKey(k)) return;   // the mode's own keys; the rest do the same in every mode
+    // The mode's own keys; the rest do the same in every mode. C and P alone are the lane in hand, on every page, and so is the small ring on HARMONY:
+    // what a page marks is theirs with three bars (verbMarked). A step under a finger is not alone: they are that step's
+    const bool lanes = !ps.shift && ps.mode != Mode::Save && ps.mode != Mode::Record && (((k == Key::Copy || k == Key::Paste) && !(stepMode_.house() && stepMode_.anyDown())) || (k == Key::Clear && onChords()));
+    if (!lanes && pageKey(k)) return;
     switch (k) {
         case Key::Play: {
             if (recHeld_) {   // REC + PLAY: recording stays on until REC again (both hands free for the lane keys)
@@ -1504,10 +1565,11 @@ void Ui::pressKey(Key k) {
         case Key::Left: case Key::Right:   // the pages of the key on show
             if (!stepFace(k == Key::Right ? 1 : -1)) say(Toast::OnePage);
             break;
-        // on a screen with a list (SONG rows, BROWSE, FX views, PROJECT card slots) the mode takes up/down; elsewhere they pick a lane
-        case Key::Up: selectLane((ps.sel + 9) % kLanes); break;
-        case Key::Down: selectLane((ps.sel + 1) % kLanes); break;
-        case Key::Ok: okKey(); break;
+        case Key::Up: case Key::Down:   // the lane, on every page; its name, where the page does not say it
+            selectLane((ps.sel + (k == Key::Up ? kLanes - 1 : 1)) % kLanes);
+            if (ps.mode == Mode::Play || ps.mode == Mode::World || ps.mode == Mode::Song || ps.mode == Mode::ProjectM || (ps.mode == Mode::Info && !onLanes()) || wholeMix()) say(Toast::LaneNamed, laneName(ps.sel), ps.sel + 1);
+            break;
+        case Key::Ok: say(Toast::NothingToPick); break;
         case Key::Add: addKey(); break;
         case Key::Copy: copyKey(); break;
         case Key::Paste: pasteKey(); break;
@@ -1532,6 +1594,7 @@ bool Ui::debugLoadPreset(int part, int id) {
     browseMode_.show(id);
     if (browseMode_.item(browseMode_.idx()) != id) return false;
     browseMode_.key(Key::Ok);
+    goBack();   // (OK stays on the shelf: a script goes on from the page it was on)
     previewPending_ = -1;   // selecting a row in BROWSE puts it on trial: not wanted when a script loads presets
     return true;
 }
@@ -2829,6 +2892,7 @@ void Ui::layerDown(int i) {
         return;
     }
     if (showTook(kShowLanes + i, true)) return;
+    okNow();
     if (exportSess_.running()) return;
     refused_ = Refused{};
     songs_.whole();
@@ -3088,6 +3152,7 @@ DBOY_COLD void Ui::fitGround() {
 void Ui::tick() {
     if (voided_ != tp_.temp.voided) { voided_ = tp_.temp.voided; homeCount_ = 0; moversMode_.keepWoken(); if (temp_.byPedal()) morphTo(morphAt_); else say(Toast::KitTookTweak); }   // (a pedal sweeps the new one)
     temp_.lateWrites(pj_, groundNow());
+    if (holds_.okWaits && clock_.nowMs() - holds_.okAt >= feel::kTogetherMs) okNow();
     songs_.tick();   // (first: the journal must not look at a song half in)
     kitSettles();
     if (rowMode_.lapsed()) dirty();

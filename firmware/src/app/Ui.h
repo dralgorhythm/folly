@@ -67,6 +67,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
     // no such synth part, no lane plays it, or no such preset.
+    void debugFirstPages() { memset(leftOn_, 0, sizeof leftOn_); }   // a script: each key opens its first page again
     bool debugLoadPreset(int part, int id);
     // For the debug hook: set a synth part's VOICES directly (the MIXER knob's setting), 1..8.
     void debugSetVoices(int part, int n);
@@ -259,6 +260,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool wholeMix() const { return ps.mode == Mode::Mixer ? mixPages().whole() : ps.mode == Mode::Movers && moversMode_.mix(); }                 // everything's half of it (nine dots and the key)
     int mapFace() const { return ps.mode == Mode::Mixer ? mixPages().beside() : ps.mode == Mode::Info ? harmonyMode_.spot() : face(); }   // the face as the key map counts it (KeyMap.h whereAt): MIX's stages, or a page beside them
     int faces() const;
+    struct Line { int at = 0, n = 0; };   // what the arrows walk where a key has one page: the one marked, from 1 (0: none is), of how many. n 0: nothing
+    Line line() const;
     bool shift() const { return ps.shift; }
     bool knobShift() const { return ps.knobKey; }   // the knobs show their other layer, or go further
     const char* upKey() const override { return GLYPH_KNOB; }   // the key that goes up a level, as it is printed
@@ -451,6 +454,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool worldHeld() const { return holds_.borrow == Key::Osc1 && ps.mode == Mode::World; }   // the sine key down: the lane keys send lanes into the World on show, and out of theirs
     void worldTap(int i);
     bool verbHere(Key k) const;
+    void verbMarked();
+    void okNow();   // three bars, if it waits, does its work
     void verbKeyDown(Key k);
     void verbKeyUp(Key k);
     void sayCopied();   // that C copied a lane, once
@@ -535,8 +540,12 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void copySlot() override;    // C on a saved song: the one on the card, whatever is in memory
     void pasteSlot() override;   // P: a second one beside it, in this slot if it is empty, else in the first that is
     void exportSong() override;
-    void okKey();   // three bars, where the page has no use of its own for it
+    const char* laneName(int lane) const;   // its sample's, or what soundName has
     void setDeckFace(int f);
+    bool behind() const { return wholeMix() || onWires(); }   // the page is one of a key's with nine dots
+    int pageNow() const;   // the page of its key, as its controller counts them
+    void keepPage();
+    int keptPage(Place p, bool whole, int first) const { const uint8_t k = leftOn_[(int)p][whole]; return k ? k - 1 : first; }
     void rowKey(int key);   // L held + a lane key: that Ground into the song
     void clearKey();
     void emptyPattern();
@@ -847,7 +856,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     MoversMode moversMode_;     //   the selected lane's movers
     RowMode rowMode_;           //   DECK's ROW face: the song row's slot cursor
     TableMode tableMode_;       //   DECK's HAND face: the hand slot picked
-    uint8_t deckFace_ = 0;      // DECK's face on show: kDeckTable, kDeckSong, kDeckChanges (DECK's key always opens HAND: design 13.2)
+    uint8_t leftOn_[(int)Place::Count][2] = {};   // the page each key was left on, alone and with nine dots, from 1; 0: its first
+    uint8_t deckFace_ = 0;      // DECK's face on show: kDeckTable, kDeckSong, kDeckChanges
     HarmonyMode harmonyMode_;   //   INFO's face, the progression's slot cursor
     int8_t harmonyWait_ = -1;
     SourceMode sourceMode_;     //   (none: the lane's head is the state)

@@ -179,11 +179,14 @@ bool StepMode::along(int to) {
 bool StepMode::hit(int dir) {
     if (!mine()) return true;
     const int n = p_.lane().len;
-    int at = p_.ps.cursor;
-    if (picked_) at = (at + dir + n) % n;
-    for (int k = 0; k < n; ++k, at = (at + dir + n) % n)
-        if (stepPlays(p_.pattern(), p_.ps.sel, at, false)) { pick(at); return true; }
-    p_.say(Toast::NoStepsYet);
+    const bool on = picked_;
+    for (int k = on ? 1 : 0; k < n; ++k) {
+        const int at = p_.ps.cursor + dir * k;
+        if (on && (at < 0 || at >= n)) break;   // (its first hit, or its last)
+        const int i = (at + n) % n;
+        if (stepPlays(p_.pattern(), p_.ps.sel, i, false)) { pick(i); return true; }
+    }
+    p_.say(!on ? Toast::NoStepsYet : dir < 0 ? Toast::LineStart : Toast::LineEnd);
     return true;
 }
 
@@ -264,9 +267,10 @@ void StepMode::wipe(int idx) {
     put(idx, false);
 }
 
+bool StepMode::marked() const { return !onMusic() || picked_ || p_.ps.held.on || anyDown(); }
 bool StepMode::verb(Key k) {
+    if (k != Key::Clear && !marked()) { p_.say(sub() ? Toast::PickAHit : Toast::PickAStep); return true; }   // (never the step that happens to sound)
     if (!mine() || (k != Key::Copy && caught())) return true;
-    if (k == Key::Copy && onMusic() && !anyDown()) p_.ps.stepPage = p_.ps.cursor / kHalf;
     park();
     const int first = p_.ps.held.on ? p_.ps.held.idx : p_.ps.cursor, sel = p_.ps.sel;
     Clipboard& clip = p_.clipboard();

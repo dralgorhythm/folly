@@ -482,17 +482,22 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     const bool plays = ui.keysOn();   // KEYS: the lane and its octave, then the notes of the lane keys where the lanes stood
     if (plays) { if (pl != Place::Notes) { playing.add(ui.keysLatch() ? "LIT L" : "KEYS L").num(ui.sel() + 1); add(playing.c_str(), First); } lit.add("OCT ").num(app::floorDiv(ui.keyNote(0), 12) - 1); add(lit.c_str(), Count, false, true, false, pl != Place::Notes ? n - 1 : -1); }
     else if (ui.litLane() >= 0) { lit.add("LIT L").num(ui.litLane() + 1); add(lit.c_str(), First); }   // (they play on under every page: the dot puts them out)
-    int faces = ui.faces() > 1 ? ui.faces() : 0;
-    const int face = ui.face();
-    constexpr int kPitch = 30, kPad = 14, kDot = 12;
+    // What the arrows move, between them, closes the seat: a key's pages as dots, or how far along a line the mark is. With neither, no arrows
+    const int faces = ui.faces() > 1 && !ui.onChords() ? ui.faces() : 0, face = ui.face();
+    constexpr int kPitch = 30, kPad = 14, kDot = 12, kArrowW = 14;
+    const Ui::Line line = faces ? Ui::Line{} : ui.line();
+    Str<12> along;
+    if (line.n > 1 || (line.n && line.at > line.n)) { if (line.at > line.n) along.add("NEXT"); else { if (line.at) along.num(line.at); else along.ch('-'); along.ch('/').num(line.n); } }
+    const int moves = faces ? faces * kDot : along.empty() ? 0 : Canvas::measure(F::kMono400_16, along.c_str());
+    int movesW = moves ? moves + 2 * kArrowW : 0;
     // before the words, a mark for what is on whatever the page: REC, SOLO, which silences the other lanes until it is let go, and TEMP and FILL while held
     const Mark on[] = {recMark(ui), ui.soloing() ? Mark{"SOLO", kCapInk, false} : Mark{}, ui.tempHeld() ? Mark{"TEMP", kCapInk, false} : Mark{}, Mark{ui.swellHeld(), kCapInk, false},
                        plays && (ui.thrown(0) | ui.thrown(1)) ? Mark{"THROWN", kCapInk, false} : Mark{}};   // (the lanes' own lamps say which, where they stand)
     const auto markW = [](const Mark& m) { return m.word ? Canvas::measure(F::kDisplay600_16, m.word, 0) + 12 : 0; };
     int head = kPad;
     for (const Mark& m : on) head += m.word ? markW(m) + 6 : 0;
-    for (int i = 0, least = 0; i < n; ++i) if (parts[i].rank == Always && (least += parts[i].w) > kHeadW - 8 - head - faces * kDot - 6) faces = 0;   // (its dots give way to a name)
-    const int room = kHeadW - 8 - head - faces * kDot - (faces ? 6 : 0), dotW = Canvas::measure(F::kDisplay600_16, GLYPH_DOT, kLs02);
+    for (int i = 0, least = 0; i < n; ++i) if (parts[i].rank == Always && (least += parts[i].w) > kHeadW - 8 - head - movesW - 6) movesW = 0;   // (they give way to a name)
+    const int room = kHeadW - 8 - head - movesW - (movesW ? 6 : 0), dotW = Canvas::measure(F::kDisplay600_16, GLYPH_DOT, kLs02);
     const auto wide = [&](unsigned set) {
         int w = 0;
         for (int i = 0, joins = 1; i < n; ++i) if (set >> i & 1) { w += parts[i].w + (parts[i].dot && !joins ? dotW : 0); joins = parts[i].glue; }
@@ -527,11 +532,16 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         cv.text(F::kDisplay600_16, x + w / 2, y0 + 5, m.word, m.filled ? kScreenBg : m.c, Align::Center, 0);
         x += w + 6;
     }
-    const int dots0 = x0 + kHeadW - 8 - faces * kDot, textEnd = dots0 - (faces ? 6 : 0);   // the faces' dots close the seat, at one x for a page's count
+    const int moves0 = x0 + kHeadW - 8 - movesW, dots0 = moves0 + kArrowW, textEnd = moves0 - (movesW ? 6 : 0);   // at one x for a page's count
     for (int i = 0; i < 2; ++i) {   // count-ok: the two colours
         if (!words[i].n || x >= textEnd) continue;
         cv.text(F::kDisplay600_16, x, y0 + 5, words[i].c_str(), i ? kCapInk : nameC, Align::Left, kLs02, textEnd - x);
         x += Canvas::measure(F::kDisplay600_16, words[i].c_str(), kLs02);
+    }
+    if (movesW) {
+        cv.text(F::kMono400_16, moves0, y0 + 5, GLYPH_LEFT, kCapInk);
+        cv.text(F::kMono400_16, moves0 + movesW, y0 + 5, GLYPH_RIGHT, kCapInk, Align::Right);
+        if (!faces) cv.text(F::kMono400_16, dots0 + moves / 2, y0 + 5, along.c_str(), kCapInk, Align::Center);
     }
     for (int k = 0; k < faces; ++k) {
         const int cx = dots0 + k * kDot + kDot / 2, cy = y0 + kPillH / 2;

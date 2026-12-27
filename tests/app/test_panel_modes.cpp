@@ -60,13 +60,13 @@ struct FakeServices : Services {
 // A Panel whose whole-panel operations do nothing (or note that they were asked): enough to build and drive a mode controller, nothing of a real Ui.
 struct StubPanel : Panel {
     StubPanel(Project& pj, Transport& tp, const SampleLib& lib, Services& sv) : Panel(pj, tp, lib, sv) {}
-    int modeSet = -1, lanePicked = -1, patternPicked = -1, backs = 0, saveOpened = 0;
+    int modeSet = -1, patternPicked = -1, backs = 0, saveOpened = 0;
     bool keyPressed = false;
     void setMode(Mode m, int) override { modeSet = (int)m; }
     void goBack() override { ++backs; }
     void soloTakes(uint16_t, int) override {}
     bool recKeeps() const override { return false; }
-    void selectLane(int i) override { lanePicked = i; ps.sel = i; }
+    void selectLane(int i) override { ps.sel = i; }
     void selectPattern(int p) override { patternPicked = p; }
     void settle() override {}
     void ensurePage() override {}
@@ -277,7 +277,6 @@ int main() {
     panel.ps.mode = Mode::Play;
     sv.now = 0;
     panel.selectLane(0);
-    panel.lanePicked = -1;
 
     // Every one of these builds from the narrow boundary alone — no Ui.
     SourceMode laneKnobs(panel);
@@ -295,9 +294,7 @@ int main() {
     ok(bindAt(play, 2).bd == BD::Energy, "PLAY T3 is ENERGY");
     ok(bindAt(play, 3).bd == BD::Master, "PLAY T4 is MAIN");
 
-    // PLAY's arrows pick a lane through the panel, not a friend write into Ui::sel_
-    play.key(Key::Down);
-    ok(panel.lanePicked == (0 + 1) % kLanes, "PLAY DOWN selects the next lane through Panel::selectLane");
+    ok(!play.key(Key::Down) && !play.key(Key::Up), "+ and - are the panel's on HOME, as on every page: the lane");
 
 
     // MIX: the lane's eight knobs, and everything's behind them while SHIFT is held
@@ -361,12 +358,12 @@ int main() {
     ok(save.cursor() == 1, "SAVE RIGHT moves the cursor");
     ok(save.key(Key::Lane) && panel.backs == backsBefore + 2, "SAVE L cancels, back through the panel");
 
-    // MEMORY: B1 and DOWN move the row; INFO (the same controller): row 0 the project's field rows, then a lane's MIDI
+    // MEMORY: B1 and RIGHT move the row; INFO (the same controller): row 0 the project's field rows, then a lane's MIDI
     panel.ps.mode = Mode::ProjectM;
     ok(bindAt(project, 4).id == ProjectMode::CardSlot, "MEMORY B1 is the row");
     const int slot = panel.slot_;
-    project.key(Key::Down);
-    ok(panel.slot_ == slot + 1, "MEMORY DOWN moves to the next row");
+    project.key(Key::Right);
+    ok(panel.slot_ == slot + 1 && !project.key(Key::Down), "MEMORY RIGHT moves to the next row; + and - are the lane");
     panel.ps.mode = Mode::Info;
     panel.cables = true;
     ok(project.sub() == 1 && bindAt(project, 0).id == ProjectMode::Cable && bindAt(project, 0).arg == (int)Wire::ClockIn, "CABLES T1 is CLOCK IN");
@@ -409,8 +406,9 @@ int main() {
     panel.taught = true;
     panel.taughtRows = 3;
     ok(bindAt(project, 4).id == ProjectMode::TaughtAt && bindAt(project, 0).id == B::None, "TAUGHT: the row, and nothing else");
-    for (int i = 0; i < 5; ++i) project.key(Key::Down);
-    ok(project.taughtRow() == 2, "LANE DOWN is the next row there, and stops at the last");
+    ok(!project.key(Key::Down), "+ and - are the lane there too");
+    for (int i = 0; i < 5; ++i) project.apply(bindAt(project, 4), 1);
+    ok(project.taughtRow() == 2, "TAUGHT's knob is the next row, and stops at the last");
     ok(project.key(Key::Clear) && panel.forgot == 2 && project.taughtRow() == 1, "the small ring forgets it, and the row stays on the list");
     panel.taughtRows = 0;
     project.key(Key::Clear);

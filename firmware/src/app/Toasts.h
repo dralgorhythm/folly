@@ -63,6 +63,11 @@
     X(NoChordInKey, "NO CHORD IN KEY")                      \
     X(ChordTied, "CHORD # TIED UP")                         \
     X(ChordUntied, "CHORD # UNTIED")                        \
+    /* the ends of what the arrows walk */                  \
+    X(LineStart, "THIS IS THE FIRST")                       \
+    X(LineEnd, "THIS IS THE LAST")                          \
+    X(LaneNamed, "LANE # @")                                \
+    X(KitIsAllLanes, "KIT IS ALL LANES")                    \
     X(NoBerthLeft, "SIXTEEN CHORDS AT MOST")                \
     X(OneChordStays, "ONE CHORD STAYS")                     \
     X(ReadOnlyMidi, "MIDI IS PER LANE")                     \
@@ -396,6 +401,16 @@
     X(NothingToSave, "NOTHING TO SAVE HERE: TOP F SAVES SONGS") \
     X(NoPatternCopied, "NO GROUND COPIED: " GLYPH_SHIFT " + C COPIES IT") \
     X(NothingCopied, "NOTHING COPIED: C COPIES THE LANE") \
+    X(NothingMarked, "NOTHING MARKED HERE") \
+    X(KnobsWait, "LET GO OF @ TO TURN A KNOB") \
+    X(NoChordHere, "NO CHORD HERE YET") \
+    X(ChordCopied, "CHORD # COPIED") \
+    X(NoChordCopied, "NO CHORD COPIED") \
+    X(SlotCopied, "SLOT # COPIED") \
+    X(NoSlotCopied, "NO SLOT COPIED") \
+    X(PickAStep, "PICK A STEP FIRST: HOLD ITS KEY") \
+    X(PickAHit, "PICK A HIT FIRST: " GLYPH_LEFT " OR " GLYPH_RIGHT) \
+    X(NoMusicPast, "NO MUSIC PAST HERE: HOLD L, PRESS A LANE KEY") \
     FOLLY_HOUSE_ERRORS(X) \
     X(NoSongCopied, "NO SONG COPIED: C ON ONE COPIES IT") \
     X(MoversBusy, "ALL FOUR ARE BUSY: SET ONE TO OFF") \
@@ -464,7 +479,6 @@
     X(OnePage, "ONE PAGE HERE")                             \
     X(NoWholeMix, "@ HAS NO WHOLE MIX")                     \
     X(StepNoWholeMix, "A STEP HAS NO WHOLE MIX")            \
-    X(NoPageBeside, "MAIN AND WIDTH HAVE NO PAGE")          \
     X(NoCardOnKey, "KEY # IS EMPTY")
 
 namespace app {
