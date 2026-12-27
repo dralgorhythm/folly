@@ -7,6 +7,7 @@ extern "C" uint32_t boardClock();
 __asm(".section .boardclock,\"ax\"\n.balign 8\n.global boardClock\n.thumb_func\n.type boardClock,%function\n"
       "boardClock: ldr r0,[pc,#4]\n bx lr\n nop\n nop\n .word 0\n .word 0\n.text\n");
 extern "C" __attribute__((noinline, noclone)) void boardMark() { __asm volatile("nop"); }   // before each block
+extern "C" __attribute__((noinline, noclone)) void boardRest() { __asm volatile("nop"); }   // after it: what runs until the next mark is the main loop's, in no block's log
 
 // newlib's start-up leaves the stack at the top of the PSRAM; the board's is in DTCM. The program goes on in its onStack(), which ends with exit()
 extern "C" __attribute__((noinline, used)) void onStack();

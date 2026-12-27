@@ -45,6 +45,7 @@ inline int engineFace(int group, int i) { return kFaceEngine + group * kFacePage
 inline int enginePageOf(int page) { return (page - kFaceEngine) % kFacePagesMax; }   // pages[] index of an engine face
 
 const engines::PageDef* enginePages(UnitId engine, int* count);   // the pages of an engine's row (kFaceEngine + i is pages[i]); null, 0 for none
+int behindOf(Place p, UnitId engine, int page);      // the page whose knobs lie behind this sound page's, or it behind theirs (engines::PageDef::behind; COLOUR: GRIT); -1: none
 int facesOf(Place p, UnitId engine);                  // 1 when the place has no extra faces
 Face faceOf(Place p, UnitId engine, int face);        // face 0..facesOf-1
 int wholeFacesOf(Place p);                            // the pages of everything's half of a place (nine dots and its key), 0 where only a lane has one

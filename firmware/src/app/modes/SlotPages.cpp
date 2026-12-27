@@ -263,7 +263,7 @@ void SlotPages::bindings(Bind b[8]) const {   // count-ok: ModeController::bindi
     const uint8_t* const k = knobs();
     const bool up = choosing();
     if (up) { setBind(b, 0, Effect); setBind(b, 1, Model); setBind(b, 2, Preset); setBind(b, 3, Place); }
-    for (int i = up ? kKnobs - 1 : 0; k && !dark_ && i < kKnobs; ++i) if (k[i] != kNoValue) setBind(b, i, (int16_t)(Value + k[i]), p_.ps.sel);   // (WET stays while choosing)
+    for (int i = up ? kChoosers : 0; k && !dark_ && i < kKnobs; ++i) if (k[i] != kNoValue) setBind(b, i, (int16_t)(Value + k[i]), p_.ps.sel);   // (the effect's own lower row stays while choosing)
 }
 
 void SlotPages::formatValue(Text& out, const EffectDesc& d, const int16_t* own, int k) {
