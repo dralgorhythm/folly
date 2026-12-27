@@ -5,6 +5,20 @@ Every knob on every built page, by its on-screen label. Instructions name a knob
 Knobs sit in two rows of four, above and below the screen. `—` is a knob that does nothing there; *italic* is greyed (it says why when turned,
 or is listed in `tests/app/golden/controls_blank.txt`).
 
+## Where a new page starts
+
+Design the page first: its picture, its hands, its sound. Where nothing better decides, start here.
+
+1. **First:** what it is, or what you reach for first.
+2. **Last:** how much comes out, if anything does. A knob that is both goes last.
+3. **Families stay together,** in the order you'd say them (ATTACK, DECAY, SUSTAIN, RELEASE).
+4. **Effects end** tone, low guard, wet.
+5. **KNOBS brings a relative** to the same place. On EXCITE the first is TYPE.
+
+Leave any of these for a better page. A place may stay empty (DBOY_CONTROLS_ADD=1 lists it). Never move or rename a knob to quiet a note under "Unusual places".
+
+## Every page
+
 | Page | Face | Lane | Top row | Bottom row |
 |---|---|---|---|---|
 | HOME | HOME | any | TEMPO · ALL FILTER · ENERGY · MAIN | DELAY 1 · FILTER 1 · THIN 1 · LEVEL 1 |
@@ -98,3 +112,9 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | COLOUR | COLOUR | BOW | FILTER · RESO · ENV · ENV DECAY | DRIVE · BITS · RATE · DRIFT |
 
 Pages not built yet: (0).
+
+## Unusual places
+
+For information: a knob that most of the page's relatives have somewhere else. Meant? Keep it, there is nothing to add. Not meant? Move it.
+
+- EXCITE EXCITE (METAL): TUNE is second; 6 of 6 other sound pages have it first
