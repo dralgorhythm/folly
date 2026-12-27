@@ -42,7 +42,7 @@ A press or a turn goes the other way round:
 | `firmware/src/board`, `memory`, `codec`, `midi`, `storage` | the Drumboy itself: screen, keys, card, sockets |
 | `firmware/platform`, `firmware/dsp` | other people's code: ST's drivers and FatFs; the amp, compressor and reverb cores inherited from Nemesis |
 | `content` | what ships as data: presets, kits, cards, Starters, phrases, sample packs, pictures |
-| `tests` | by the same names as `firmware/src`. `play/` plays whole songs, `app/golden/` holds a picture of every screen, `qemu/` counts the board's instructions. `ref/` is a retired engine kept to compare with |
+| `tests` | by the same names as `firmware/src`. `play/` plays whole songs, `app/golden/` holds a picture of every screen, `qemu/` counts the board's instructions. |
 | `tools` | scripts: `tools/README.md`. `tools/art` paints the places |
 | `web` | the browser build (`src/`), the website (`www/`), the player's manual (`manual/`), the scripts of its films (`film/`) |
 

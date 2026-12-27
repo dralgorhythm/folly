@@ -127,7 +127,7 @@ class Panel {
     // ---- locks: a knob's key in the Ground's pool, and its value there in the knob's own units (a send is 0..127 on the knob, COLOUR 0..1000 locked)
     static constexpr uint8_t kSampleKey = 0;     // a sampler's SAMPLE (lane page 0, knob 0): the sound's value and a step's sample lock
     int laneSample(int ln) const { return pj_.sounds[ln].params[kSampleKey]; }   // the sample a sampler lane's sound plays (unclamped)
-    int soundValue(int ln, int page, int param) const {   // a lane's sound's knob, by today's page (a sampler's lane pages and GLOBAL, or CATHODE's)
+    int soundValue(int ln, int page, int param) const {   // a lane's sound's knob, by page (a sampler's lane pages and GLOBAL, or CATHODE's)
         const int row = isSamplerPart(ln) && page != PG_GLOB ? lanePageIndex(page) : page;
         const int at = row * kParamsPerPage + param;
         return at < 0 || at >= cap::kSoundParams ? 0 : pj_.sounds[ln].params[at];

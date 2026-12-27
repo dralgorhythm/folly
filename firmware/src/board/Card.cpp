@@ -1851,18 +1851,23 @@ int newest(const SlotFile f[2]) {
     return f[1].whole ? 1 : -1;
 }
 
-// Both files of a slot. Of a song as it was left, those made from `save` (0: from the save the slot has now, which is looked up).
+// Both files of a slot. Of a song as it was left, those made from `save` (0: from the save the slot has now, which is looked up). False: the card could not say,
+// and with a song found but a file `unread` it could not say whether that is the newest (#2196).
 bool lookBoth(int slot, SlotFile f[2], uint32_t save = 0) {   // count-ok: a slot's two files
+    const auto unread = [f] { return f[0].unread || f[1].unread; };
+    bool ofUnread = false;   // the slot's own save, which says whose a left song is
     if (slot >= kLeftSlots && !save) {
         if (!lookAt(slot - kLeftSlots, 0, f[0]) || !lookAt(slot - kLeftSlots, 1, f[1])) return false;
         const int now = newest(f);
         if (now >= 0) save = f[now].save;
+        ofUnread = unread();
     }
     for (int i = 0; i < 2; ++i) {   // count-ok: a slot's two files
         if (!lookAt(slot, i, f[i])) return false;
         if (slot >= kLeftSlots && (!save || f[i].of.save != save)) f[i].whole = false;
     }
-    return true;
+    f[0].unread = f[0].unread || ofUnread;
+    return newest(f) >= 0 || !unread();
 }
 
 // A slot nobody saved to with files in it all the same: another firmware's songs, or a newer Folly's. Beside a whole song of ours such a file is a damaged save.
@@ -2018,6 +2023,7 @@ void Card::starts(int slot, uint32_t bytes, const void* mark) {
 // keep is, so that a cut leaves the one before it. `fresh`: it is of no slot yet, and slot n, which is empty, gets it.
 void Card::beginLeft(int slot, const Project& song, const SampleLib& lib, bool fresh, bool stays) {
     const int to = fresh ? slot : kLeftSlots + slot;
+    if (mounted() && readOnly_ && !locked_) startAfterFault();   // (as before a save: this is the only copy there will be of it)
     if (!(stays ? packs(song, lib, to) : begin(song, lib, to, nullptr))) left_ = app::Left::Failed;
 }
 app::Left Card::leftEnds(bool now) {
@@ -2385,8 +2391,7 @@ bool Card::readSlot(int slot, Project& pj, Project& scratch, const SampleLib& li
     if (slot == kWorkSlot) dropKeep();
     if (!mounted()) return false;
     SlotFile f[2];
-    if (!lookBoth(slot, f)) return false;
-    if ((f[0].unread || f[1].unread) && (!mounted() || !lookBoth(slot, f))) return false;   // which is the newest is not known: once more, on the card mounted again (#2162)
+    if ((!lookBoth(slot, f) || f[0].unread || f[1].unread) && (!mounted() || !lookBoth(slot, f))) return false;   // which is the newest is not known: once more, on the card mounted again (#2162)
     // the newest first, and if it does not hold up in full (its CRC is only read here) the one before it
     fellBack_ = false;
     for (int tries = 0; tries < 2; ++tries) {

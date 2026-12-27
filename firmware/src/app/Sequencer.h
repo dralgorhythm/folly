@@ -211,8 +211,6 @@ class Sequencer {
     //   After:  base (its start's sample) plus the distance from `from` (its start's pos) to pos, rounded down, at least a sample
     //   Near:   pos's sample, rounded to nearest (an effects lock letting go where the next step starts)
     //   Fixed:  `at` as it is: an end left over from a run that has stopped (its positions are that run's, not the next one's)
-    // (These four exist only to reproduce the old rounding in phase A. At the cutover, which may move goldens, they collapse to one: position to
-    // the nearest sample, with Fixed kept for a stopped run's leftovers.)
     enum Rule : uint8_t { OnStep, After, Near, Fixed, Live };   // Live: a lane key's start, `at` as it is; its end `gate` samples after it
     struct Ev {
         uint64_t at;          // absolute sample time, from pos through the tick clock. The heap's order
@@ -236,14 +234,13 @@ class Sequencer {
     };
     static constexpr int kQueue = 256;   // (the queue itself, a slot heap, is app/EventQueue.h: here only what the events mean)
 
-    // ---- The model, read only through these (cutover X03 phase 1). The v10 flip rewrites this block and the few lines in Sequencer.cpp
-    // marked "model:"; the timing, dice and queue code above and below never name a model type. A lane is the playing pattern's lane li.
-    // What one step asks for, whatever stores it (today a Step; from v10 a StepCore plus its step-extra locks in the Ground's pool).
+    // ---- The model, read only through these. A lane is the playing Ground's lane li.
+    // What one step asks for: a StepCore plus its step-extra locks in the Ground's pool.
     struct StepRead {
         int note, vel, gate, prob;    // gate in 32nds of a step, prob in %
         int chord, inv, spread, strum;   // strum in ms
     };
-    // v10: lane = sound; the playing Ground's lane head, steps and lock pool. Locks reach the instrument in today's keys (runtimeLock).
+    // The playing Ground's lane head, steps and lock pool. Locks reach the instrument in run-time keys (runtimeLock).
     __attribute__((always_inline)) const Ground& ground() const { return pj_.grounds[tp_.pat < kGrounds ? tp_.pat : 0]; }   // (inline: every read below starts here, in the step block)
     const LaneHead& head(int li) const { return ground().lanes[li]; }
     const StepCore& core(int li, int i) const { return stepAt(ground(), li, i); }
@@ -252,7 +249,7 @@ class Sequencer {
     uint8_t laneSound(int li) const { return (uint8_t)li; }   // what NoteStart::part and the sink's calls name
     bool laneSampler(int li) const { return pj_.sounds[li].engine == core::unit::Sampler; }
     __attribute__((always_inline)) int laneRoot(int li) const { return head(li).root; }   // (inline: -Os outlines it once it has enough callers, and the step block pays a call per lane)
-    double laneLevel(int) const { return 1.0; }   // a sound's level is COLOUR LEVEL, the instrument's gain (the converter folds today's lane level in)
+    double laneLevel(int) const { return 1.0; }   // a sound's level is COLOUR LEVEL, the instrument's gain
     const Arp& laneArp(int li) const { return head(li).arp; }
     int laneSample(int li) const { return pj_.sounds[li].params[0]; }
     int laneSlice(int li, int i) const { return pj_.sounds[li].params[lanePageIndex(PG_SLC) * kParamsPerPage + i]; }   // the SLICE page knob i
@@ -285,7 +282,7 @@ class Sequencer {
     void rideAgain(uint32_t nowMs);
     int sliceMode(int li) const { return laneSampler(li) ? laneSlice(li, SLC_MODE) : (int)SLICE_OFF; }
     bool stepPlays(int li, int i, bool fill) const { return app::stepPlays(ground(), li, i, fill); }
-    // One step, read once: what it asks for, and (locks given) the locks the instrument plays, in today's keys (a step extra or a value the
+    // One step, read once: what it asks for, and (locks given) the locks the instrument plays, in run-time keys (a step extra or a value the
     // instrument has no place for is left out). One search of the Ground's pool finds the step's locks; both come from that run. A step whose
     // Ground::locked bit is clear holds none: no search.
     StepRead stepRead(int li, int i, Lock* locks = nullptr, int* nLocks = nullptr) const { return stepRead(ground(), li, i, locks, nLocks); }
