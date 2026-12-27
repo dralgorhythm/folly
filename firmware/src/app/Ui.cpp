@@ -653,7 +653,10 @@ void Ui::turn(int enc, int detents) {
     if (!visit) controller().rest();
     if (visit) undo_.begin(clock_.nowMs(), Undo::kRunPick | (visit & 0xffff) << 8 | (uint32_t)ps.mode << 24, Undo::kNoEnd);   // (every page counts its own)
     else undo_.begin(clock_.nowMs(), Undo::kRunKnob | whichKnob(enc) | (uint32_t)(ps.lockOn ? 1 + ps.lockIdx : 0) << 18);   // (a knob still turning is one gesture)
-    const bool every = b[enc].id == FxMode::FxParam || b[enc].id == MixerMode::MixComp || (ps.mode == Mode::Movers && wholeMix());   // (everything's, and UNDO says so)
+    // Everything's, and UNDO says so. FxParam and MixComp are knobs of HOME, MIX and DECK's HAND: another page's own knobs start at the same number
+    // (Binding.h), and a lane's mover, a World's knob, PATTERN, a chord or a slot's Ground is nobody's ALL.
+    const bool band = ps.mode == Mode::Play || ps.mode == Mode::Mixer || onTable();
+    const bool every = (band && (b[enc].id == FxMode::FxParam || b[enc].id == MixerMode::MixComp)) || (ps.mode == Mode::Movers && wholeMix());
     Str<40> lab;
     if (every && strncmp(c.label.c_str(), "ALL ", 4)) lab.add("ALL ");   // count-ok: the word's length
     lab.add(c.label.c_str());

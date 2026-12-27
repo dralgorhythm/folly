@@ -1,6 +1,6 @@
 # Five cuts to the start, the drivers and the C library (#1176), and how to take each out alone
 
-**Waits for:** K20 (the card after K19, the first that carries them); the cable and the hands, #1206
+**Waits for:** the card out and in while it plays, and seven keys: #1206. The rest passed on 2026-12-27
 
 **Check:** Power on five times. Then a busy Starter for ten minutes: every knob, pads, the lights, brightness down and up; MIDI in by cable (notes, clock, a long SysEx) and MIDI out; the card out and in again while it plays. Last, STOP and the start again.
 

@@ -2185,6 +2185,19 @@ static void testCost() {
     r.sv.now += 1000; r.ui->tick();
     r.ui->keyDown(Key::Spare); r.turn(1, -3); r.ui->keyUp(Key::Spare); r.key(Key::SongK); ok(has(r.toast(), "UNDONE: ALL WIDTH"), "a knob of everything's is named so: " + r.toast());
     r.key(Key::Mixer); ok(r.ui->mode() == Mode::Play, "MIX again goes home");
+    {   // ... and only such a knob: another page's own knobs start at the same number as everything's (Binding.h), and are nobody's ALL
+        Rig o;
+        const auto undone = [&]() { o.sv.now += 1000; o.ui->tick(); o.key(Key::SongK); const std::string t = o.toast(); o.sv.now += 3000; o.ui->tick(); return t; };
+        o.key(Key::Amp); ok(o.ui->mode() == Mode::Movers && !o.ui->wholeMix() && o.label(0) == "TO FILTER", "MOD, the lane's: " + o.labels(0));
+        o.turn(0, 3); { const std::string t = undone(); ok(has(t, "UNDONE: LANE 1 TO FILTER") && !has(t, "ALL"), "a lane's mover is not ALL: " + t); }
+        o.turn(4, 1); { const std::string t = undone(); ok(has(t, "UNDONE: LANE 1 RATE") && !has(t, "ALL"), "nor its RATE: " + t); }
+        o.key(Key::Lane);
+        o.ui->keyDown(Key::Amp); o.turn(5, 3); o.ui->keyUp(Key::Amp);   // the hold on HOME: the lane's FILTER
+        { const std::string t = undone(); ok(has(t, "UNDONE: LANE 1 TO FILTER") && !has(t, "ALL"), "a mover made by the hold is named as its knob on MOVERS: " + t); }
+        o.ui->keyDown(Key::Amp); o.turn(1, 3); o.ui->keyUp(Key::Amp);   // ... and ALL FILTER: the mix's
+        { const std::string t = undone(); ok(has(t, "UNDONE: ALL TO FILTER"), "and the mix's says ALL: " + t); }
+        o.key(Key::Info); o.turn(0, 1); { const std::string t = undone(); ok(has(t, "UNDONE:") && !has(t, "ALL"), "a chord is not ALL: " + t); }
+    }
     {   // the panel's ladder follows a sound's own knobs, as the instrument's does: the step a message names is the step taken
         Rig o;
         Ladder fresh;
@@ -4968,6 +4981,25 @@ static void testSampleBrowser() {
         }
     };
 
+    {   // a look in SOUNDS that loads nothing: the sound page goes on naming what the lane plays, and SOUNDS opens where it was left
+        Card r;
+        const int start = r.lane(7).sample();
+        const std::string own = r.val(0);
+        r.key(Key::PartK);
+        const int was = r.ui->browseCat();
+        r.turn(1, 1); r.turn(4, 2); r.later(1000);
+        const int cat = r.ui->browseCat();
+        ok(r.ui->mode() == Mode::Browse && cat != was, "(SOUNDS, and CATEGORY moved)");
+        r.key(Key::Lane); r.soundKey(Key::Osc1);
+        ok(r.val(0) == own && !r.cell(0).pend && r.lane(7).sample() == start, "after a look in SOUNDS with no load the sound page names the lane's sample: " + r.val(0));
+        r.key(Key::PartK);
+        ok(r.ui->browseCat() == cat, "and SOUNDS opens in the folder it was left in");
+        r.key(Key::Lane); r.soundKey(Key::Osc1);
+        r.toFolder(0, "SNARE");
+        ok(r.cell(0).pend, "(the sound page's folder knob moved)");
+        r.key(Key::PartK);
+        ok(r.ui->browseCat() == cat, "the sound page's folder knob is not SOUNDS' place either");
+    }
     {   // the two moves
         Card r;
         const int start = r.lane(7).sample(), kicks = r.lib->catSize(r.cat("KICK"));
@@ -5296,7 +5328,7 @@ static void testSampleBrowser() {
         r.turn(1, -1);
         ok(!strcmp(r.lib->cats[r.ui->browseCat()], "VINYL"), "(one back)");
         r.key(Key::PartK);
-        ok(r.label(0) == "VINYL" && r.lane(7).sample() == s, "the folder chosen in FILE is the one the sample knob is in");
+        ok(r.label(0) == "FOLEY" && !r.cell(0).pend && r.lane(7).sample() == s, "the folder chosen in FILE is FILE's own: the sample knob names what the lane plays");
         r.key(Key::PartK);
         ok(r.ui->browseCat() == r.cat("VINYL"), "and FILE opens there again: it remembers");
         r.turn(4, 3);
