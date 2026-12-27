@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-import itcm_cover, qemu_kernels  # noqa: E402  (the ledger's lines and limits have one home each)
+import qemu_kernels  # noqa: E402  (the ledger's lines and limits have one home each)
 
 LEDGER = os.path.join(ROOT, "docs/LEDGER.md")
 OUT = os.path.join(ROOT, "firmware/build-ci")   # build-*/ is ignored by git
@@ -144,10 +144,6 @@ def seed(text):
             rows, hit = re.subn(rf"^\| {re.escape(name)} \| {old} \|", f"| {name} | {n} |", rows, flags=re.M)
             done += [f"{name} {old} -> {n} (main left it at {was / old - 1:+.1%}, this tree adds {n / was - 1:+.1%})"] * hit
     s = s[:at] + rows + s[end:]
-    placed, line = re.search(r"^ITCM hot bytes placed: (\d+) B of", text, re.M), itcm_cover.ledger_line(s)
-    if placed and line and abs(int(placed[1]) - line) > itcm_cover.SLACK:
-        s = s.replace(f"ITCM hot bytes placed: {line} B", f"ITCM hot bytes placed: {placed[1]} B")
-        done.append(f"ITCM hot bytes placed {line} -> {placed[1]}")
     open(LEDGER, "w").write(s)
     print("Ledger: " + ("\n        ".join(done) or "no line moved"))
     return done
@@ -168,9 +164,9 @@ def main(argv):
     rc, text = report(base, head)
     if "--seed" in argv and seed(text):
         rc, text = report(base, head)
-        print("If a line got looser (a Kernels row up, the ITCM line down), the pull request says what that buys.")
+        print("If a line got looser (a Kernels row up), the pull request says what that buys.")
     for l in text.splitlines():
-        if re.match(r"FAIL|::warning::|(FLASH|RAM_D1|DTCMRAM|ITCMRAM) +\d+ +\d+ +[+-]|ITCM hot bytes placed|start-up:|packed:|stack:|samples' room:", l):
+        if re.match(r"FAIL|::warning::|(FLASH|RAM_D1|DTCMRAM|ITCMRAM) +\d+ +\d+ +[+-]|ITCM: |start-up:|packed:|stack:|samples' room:", l):
             print(l)
     print(("FAIL" if rc else "ok") + f": CI's ARM job on this tree (full report: {os.path.relpath(OUT, ROOT)}/report.md)")
     return rc

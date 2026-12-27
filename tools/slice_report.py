@@ -4,7 +4,7 @@ summary page (no PR comment):
 
     tools/slice_report.py memory BASE_LOG PR_LOG [FIRMWARE_BUILD]   T2: memory per region (mem_ratchet.py), memory per
                                                 owner folder (mem_owners.py; against BASE_LOG's .map twin when there is one)
-                                                and instructions per block per kernel under QEMU (qemu_kernels.py), the hot code placed in ITCM (itcm_cover.py)
+                                                and instructions per block per kernel under QEMU (qemu_kernels.py), the names placed in ITCM (itcm_cover.py)
                                                 the start-up in an emulated core (boot_check.py), what is unpacked to SDRAM (pack_image.py) the stack's depth (stack_check.py)
                                                 and the SDRAM left for the samples (sample_room.py)
 
@@ -40,8 +40,8 @@ def memory(base_log, pr_log, build="firmware/build"):
         out.append("Memory per owner (run address, from the .map):\n" + block(o))
     rk, k = tool("qemu_kernels.py", build, "--check")
     out.append(("Instructions per block (QEMU M7): OVER\n" if rk else "Instructions per block (QEMU M7, docs/LEDGER.md Kernels):\n") + block(k))
-    ri, i = tool("itcm_cover.py", glob.glob(os.path.join(build, "*.elf"))[0], "--check")
-    out.append(("ITCM hot code: LEFT ITCM\n" if ri else "ITCM hot code (docs/LEDGER.md rule 4):\n") + block(i))
+    ri, i = tool("itcm_cover.py", glob.glob(os.path.join(build, "*.elf"))[0])
+    out.append(("ITCM: A PLACED NAME IS GONE\n" if ri else "ITCM (docs/LEDGER.md rule 4):\n") + block(i))
     rb, b = tool("boot_check.py", glob.glob(os.path.join(build, "*.elf"))[0])
     out.append(("Start-up: THE BOARD WOULD HANG\n" if rb else "Start-up (tools/boot_check.py):\n") + block(b))
     rp, p = tool("pack_image.py", glob.glob(os.path.join(build, "*.elf"))[0], "--check")
