@@ -10,20 +10,15 @@ namespace nemesis::dsp
 {
     // The FDN reverb HALL runs on: mono in, a wet stereo pair out. From CATHODE (see THIRD_PARTY_NOTICES.md), changed here.
     //
-    //   in → HP → LP → pre-delay → Schroeder allpasses → M delay lines (Jot's network) → tonal correction → L, R
+    //   in → HP → LP → pre-delay → Schroeder allpasses → 8 delay lines (Jot's network) → tonal correction → L, R
     //   each line: read → tap → damping → DC block → gain → the mix over all lines → written back with the input
     //
     // The mix is unitary, so the decay is set by the lines' gains and damping alone.
-    // prepare() allocates and fixes the number of lines: never from the interrupt, nor while it may run this. Setters only store.
+    // prepare() allocates: never from the interrupt, nor while it may run this. Setters only store.
     // resolveControls() does the libm work, from the sample loop at a chunk's boundary and only after a setter; the rest of the loop calls no libm and allocates nothing.
     class ReverbCore
     {
     public:
-        // Householder `A = I − (2/M)·u·uᵀ` is one running sum whatever M is; Hadamard is an M·log2(M) butterfly and mixes more diffusely.
-        enum class Mixing : std::uint8_t {
-            Householder = 0,
-            Hadamard = 1
-        };
 
         struct Stereo
         {
@@ -31,8 +26,8 @@ namespace nemesis::dsp
             float r = 0.0f;
         };
 
-        static constexpr int kMaxLines = 16;
-        static constexpr int kMaxDiffusers = 6;
+        static constexpr int kLines = 8;
+        static constexpr int kDiffusers = 4;
 
         // A linear read's nearer neighbour must be written already, and the write comes after the read.
         static constexpr Real kMinLineDelaySamples = 2.0;
@@ -65,14 +60,6 @@ namespace nemesis::dsp
                 delay_ = d < 1 ? 1 : (d > hi ? hi : d);
             }
 
-            [[nodiscard]] int delaySamples() const noexcept { return delay_; }
-
-            // The state v[n−d] inside the allpass, as of the last process().
-            [[nodiscard]] Real tap (int d) const noexcept
-            {
-                return size_ > 0 ? buf_[static_cast<std::size_t> ((pos_ - 1 - d) & mask_)] : 0.0;
-            }
-
             Real process (Real x, Real g) noexcept
             {
                 if (size_ <= 0)
@@ -96,64 +83,29 @@ namespace nemesis::dsp
         // g = 10^(−3·D/RT60), D in seconds. rt60 <= 0 is FREEZE: exactly 1, nothing is lost.
         [[nodiscard]] static Real decayGainFor (Real delaySamples, Real rt60Seconds, Real fs) noexcept;
 
-        // The unitary mix, in place.
-        static void mixInPlace (Real* v, int numLines, Mixing m) noexcept
+        // The 8 × 8 Hadamard mix, unitary, in place.
+        static void mixInPlace (Real* v) noexcept
         {
-            if (m == Mixing::Householder)
-            {
-                Real sum = 0.0;
-                for (int i = 0; i < numLines; ++i)
-                    sum += v[i];
-
-                const Real k = 2.0 * sum / static_cast<Real> (numLines);
-                for (int i = 0; i < numLines; ++i)
-                    v[i] -= k;
-                return;
-            }
-
-            if (numLines == 8) // HALL's 8 written out: the loop below, the same operations in the same order
-            {
-                Real a0 = v[0], a1 = v[1], a2 = v[2], a3 = v[3], a4 = v[4], a5 = v[5], a6 = v[6], a7 = v[7], t;
-                t = a0; a0 = t + a1; a1 = t - a1;
-                t = a2; a2 = t + a3; a3 = t - a3;
-                t = a4; a4 = t + a5; a5 = t - a5;
-                t = a6; a6 = t + a7; a7 = t - a7;
-                t = a0; a0 = t + a2; a2 = t - a2;
-                t = a1; a1 = t + a3; a3 = t - a3;
-                t = a4; a4 = t + a6; a6 = t - a6;
-                t = a5; a5 = t + a7; a7 = t - a7;
-                t = a0; a0 = t + a4; a4 = t - a4;
-                t = a1; a1 = t + a5; a5 = t - a5;
-                t = a2; a2 = t + a6; a6 = t - a6;
-                t = a3; a3 = t + a7; a7 = t - a7;
-                const Real s8 = 0.35355339059327376220042218105242; // 1/sqrt(8)
-                v[0] = a0 * s8; v[1] = a1 * s8; v[2] = a2 * s8; v[3] = a3 * s8;
-                v[4] = a4 * s8; v[5] = a5 * s8; v[6] = a6 * s8; v[7] = a7 * s8;
-                return;
-            }
-
-            // The butterfly, then 1/sqrt(M) to make it unitary, as literals to keep libm out.
-            for (int len = 1; len < numLines; len <<= 1)
-                for (int i = 0; i < numLines; i += (len << 1))
-                    for (int j = 0; j < len; ++j)
-                    {
-                        const Real a = v[i + j];
-                        const Real b = v[i + j + len];
-                        v[i + j] = a + b;
-                        v[i + j + len] = a - b;
-                    }
-
-            const Real s = numLines == 4    ? 0.5
-                             : numLines == 16 ? 0.25
-                                              : 0.35355339059327376220042218105242; // 1/sqrt(8)
-            for (int i = 0; i < numLines; ++i)
-                v[i] *= s;
+            Real a0 = v[0], a1 = v[1], a2 = v[2], a3 = v[3], a4 = v[4], a5 = v[5], a6 = v[6], a7 = v[7], t;
+            t = a0; a0 = t + a1; a1 = t - a1;
+            t = a2; a2 = t + a3; a3 = t - a3;
+            t = a4; a4 = t + a5; a5 = t - a5;
+            t = a6; a6 = t + a7; a7 = t - a7;
+            t = a0; a0 = t + a2; a2 = t - a2;
+            t = a1; a1 = t + a3; a3 = t - a3;
+            t = a4; a4 = t + a6; a6 = t - a6;
+            t = a5; a5 = t + a7; a7 = t - a7;
+            t = a0; a0 = t + a4; a4 = t - a4;
+            t = a1; a1 = t + a5; a5 = t - a5;
+            t = a2; a2 = t + a6; a6 = t - a6;
+            t = a3; a3 = t + a7; a7 = t - a7;
+            const Real s8 = 0.35355339059327376220042218105242; // 1/sqrt(8)
+            v[0] = a0 * s8; v[1] = a1 * s8; v[2] = a2 * s8; v[3] = a3 * s8;
+            v[4] = a4 * s8; v[5] = a5 * s8; v[6] = a6 * s8; v[7] = a7 * s8;
         }
 
-        // Allocates and clears. numLines becomes 4, 8 or 16 (Hadamard needs a power of two). Not from the interrupt.
+        // Allocates and clears. Not from the interrupt.
         void prepare (Real sampleRate,
-            int numLines,
-            Mixing mixing,
             Real maxLineDelayMs = 200.0,
             Real maxPreDelayMs = 150.0);
 
@@ -199,12 +151,6 @@ namespace nemesis::dsp
         {
             dampingHz_ = hz;
             dirty_ = true;
-        }
-
-        // 0 stages: a bit-exact bypass.
-        void setDiffuserCount (int n) noexcept
-        {
-            diffuserCount_ = n < 0 ? 0 : (n > kMaxDiffusers ? kMaxDiffusers : n);
         }
         void setDiffuserDelayMs (int idx, Real ms) noexcept;
         void setDiffusion (Real g) noexcept
@@ -256,7 +202,7 @@ namespace nemesis::dsp
                 if (glide_)
                     glideChunk();
                 if (modActive_) // hold the LFO's amplitude at 1: rounding makes it grow
-                    for (int i = 0; i < numLines_; ++i)
+                    for (int i = 0; i < kLines; ++i)
                     {
                         const auto k = static_cast<std::size_t> (i);
                         const Real g = 1.5 - 0.5 * (lfoU_[k] * lfoU_[k] + lfoV_[k] * lfoV_[k]);
@@ -265,7 +211,7 @@ namespace nemesis::dsp
                     }
             }
 
-            if (numLines_ <= 0)
+            if (lineSize_ <= 0)
                 return {};
 
             Real in = static_cast<Real> (x);
@@ -283,16 +229,16 @@ namespace nemesis::dsp
 
             in = preDelay (in);
 
-            for (int k = 0; k < diffuserCount_; ++k)
+            for (int k = 0; k < kDiffusers; ++k)
                 in = diffusers_[static_cast<std::size_t> (k)].process (in, diffusion_);
 
-            Real v[kMaxLines]; // not zero-filled: lines past numLines_ are never read
+            Real v[kLines]; // every one is written before it is read
             Real l = 0.0;
             Real r = 0.0;
 
             // Read once: each store into the arrays below would make the compiler read them again.
             const Real lfoCos = lfoCos_, lfoSin = lfoSin_, modDepth = modDepth_, maxLineDelay = readMax_, dampCoef = dampCoef_;
-            for (int i = 0; i < numLines_; ++i)
+            for (int i = 0; i < kLines; ++i)
             {
                 Real d = lineDelay_[static_cast<std::size_t> (i)];
                 if (modActive_)
@@ -335,12 +281,12 @@ namespace nemesis::dsp
                 v[static_cast<std::size_t> (i)] = f * decayGain_[static_cast<std::size_t> (i)];
             }
 
-            mixInPlace (v, numLines_, mixing_);
+            mixInPlace (v);
 
             const Real inject = in * inputGain_ + denorm_;
             denorm_ = -denorm_;
 
-            for (int i = 0; i < numLines_; ++i)
+            for (int i = 0; i < kLines; ++i)
                 lineBuf_[static_cast<std::size_t> (i) * static_cast<std::size_t> (lineStride_)
                          + static_cast<std::size_t> (writePos_)] = inject + v[i];
 
@@ -395,8 +341,6 @@ namespace nemesis::dsp
         void resolveControls() noexcept;
 
         Real sampleRate_ = 48000.0;
-        int numLines_ = 0;
-        Mixing mixing_ = Mixing::Hadamard;
 
         int lineSize_ = 0; // a line's ring, a power of two
         int lineStride_ = 0; // the distance between the lines in lineBuf_
@@ -409,26 +353,25 @@ namespace nemesis::dsp
         static constexpr int kFade = 256; // samples a line's fade takes
         static constexpr int kSwing = 2 * static_cast<int> (kMaxModDepthSamples) + 4; // what a modulated read can reach over
         static constexpr int kStandIn = kSwing + 4; // its room at the old end of the ring
-        std::array<Real, kMaxLines> target_ {}; // the lengths a glide is heading to
-        std::array<Real, kMaxLines> gainTo_ {}; // and their loop gains, eased to
+        std::array<Real, kLines> target_ {}; // the lengths a glide is heading to
+        std::array<Real, kLines> gainTo_ {}; // and their loop gains, eased to
         Real readMax_ = 0.0; // the longest delay readLine may be asked for
         int moving_ = -1, next_ = 0, fadePos_ = 0, from_ = 0, to_ = 0;
         bool glide_ = false, canGlide_ = false;
         void glideChunk() noexcept;
 
-        std::vector<Real> lineBuf_; // numLines_ × lineStride_
-        std::array<Real, kMaxLines> requestedDelay_ {};
-        std::array<Real, kMaxLines> lineDelay_ {};
-        std::array<Real, kMaxLines> decayGain_ {};
-        std::array<Real, kMaxLines> dampState_ {};
-        std::array<Real, kMaxLines> dcState_ {};
-        std::array<Real, kMaxLines> dcPrev_ {};
-        std::array<Real, kMaxLines> lfoU_ {};
-        std::array<Real, kMaxLines> lfoV_ {};
+        std::vector<Real> lineBuf_; // kLines × lineStride_
+        std::array<Real, kLines> requestedDelay_ {};
+        std::array<Real, kLines> lineDelay_ {};
+        std::array<Real, kLines> decayGain_ {};
+        std::array<Real, kLines> dampState_ {};
+        std::array<Real, kLines> dcState_ {};
+        std::array<Real, kLines> dcPrev_ {};
+        std::array<Real, kLines> lfoU_ {};
+        std::array<Real, kLines> lfoV_ {};
 
-        std::array<Allpass, kMaxDiffusers> diffusers_ {};
-        std::array<Real, kMaxDiffusers> diffuserMs_ {};
-        int diffuserCount_ = 0;
+        std::array<Allpass, kDiffusers> diffusers_ {};
+        std::array<Real, kDiffusers> diffuserMs_ {};
         Real diffusion_ = 0.7;
 
         std::vector<Real> preBuf_;

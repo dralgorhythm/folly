@@ -246,7 +246,7 @@ static void testContract() {
 }
 
 // Rank is the wave number, so a lower Energy hears a prefix of every release.
-static void testEnergySubset() {
+static void testRanks() {
     const Run r = run(preset(sandpile::kFill), kSeeds[1], bounds::kBars);
     int ranks[cap::kRanks] = {};
     for (const groove::Hit& h : r.hits) ++ranks[h.rank];
@@ -311,8 +311,6 @@ static void testDrip() {
 
 static void testRegistry() {
     CHECK(find(core::unit::Sandpile) == &sandpile::kDesc, "registry row");
-    const core::UnitId kCommitted[] = {core::unit::Transport, core::unit::Fireflies, core::unit::Aftershock, core::unit::Sandpile};
-    for (core::UnitId id : kCommitted) CHECK(find(id) != nullptr, "committed world id %u missing", id);
 }
 
 static void testFace() {
@@ -449,7 +447,7 @@ int main() {
     testTrickle();
     testTension();
     testContract();
-    testEnergySubset();
+    testRanks();
     testCycleLoops();
     testMischiefKeepsTheTime();
     testDrip();

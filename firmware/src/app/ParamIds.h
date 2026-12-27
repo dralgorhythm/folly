@@ -1,18 +1,10 @@
 #ifndef __APP_PARAM_IDS_H
 #define __APP_PARAM_IDS_H
 
-// The parameter-id registry: every synth, sampler and FX parameter named by the unit that owns it and an index that only ever grows inside that unit
-// (architecture contract §0, issue #123). A file, a lock, a route, a preset, a card, a MIDI map or the web schema names a parameter by its ParamId, never
-// by where it sits on a page. Ids are append-only: a new parameter is a new row at the end of its unit with the unit's next index; a row is never
-// removed, renumbered or pointed at another knob. The committed list, tests/core/ids/params.ids, is one `<Unit>.<index> <name>` line per row: append
-// the new row's line there too (check_ids.py holds that file to main's, tests/app/test_param_ids.cpp holds this table to it). No reserved ranges: a
-// unit's indices are 0, 1, 2 ... with no gaps kept for later.
-//
-// A row says where the parameter lives (page and slot, free to move) and its identity name (frozen). The descriptor, its label, range, unit and
-// default, is NOT copied here: paramDesc() reads it from the page tables in Params.cpp and FxParams.cpp, so each fact has one home.
-//
-// At run time a lock's key is page * 8 + slot (lockKey below), so sampler lanes' MOD and GRIT rows share their key with the
-// retired Cathode rows: the storage (a lane's pages, a part's pages) says whose value it is. Included by app/Params.h after its page enums; include either.
+// Every synth, sampler and FX parameter by its unit and an index. A file, lock, route, preset, card or MIDI map names a parameter by its ParamId, never by its
+// place on a page. Append-only: a new parameter is a new row with its unit's next index, and a line `<Unit>.<index> <name>` in tests/core/ids/params.ids; a row
+// is never removed, renumbered or pointed at another knob. Label, range and default stay in the page tables: paramDesc().
+// A lock's run-time key is page * 8 + slot: sampler lanes' MOD and GRIT rows share theirs with the retired Cathode rows, and the storage says whose it is.
 #include "app/Params.h"
 #include "core/ParamId.h"
 
@@ -20,13 +12,13 @@ namespace app {
 
 using core::ParamId;
 using core::UnitId;
-namespace unit = core::unit;   // the one allocation home for unit ids: core/Id.h
+namespace unit = core::unit;   // allocated in core/Id.h
 
-// The units that own parameters. Unit ids are not a range (the unit:: list is shared by every kind), so what a unit is lives here as data.
+// Unit ids are not a range: which own parameters is data.
 struct ParamUnit {
     UnitId id;
-    const char* name;   // the key prefix in the committed list: <name>.<index>
-    bool fx;            // its rows name an FxView as their page; every other unit's rows name a PageId
+    const char* name;   // the key prefix in the committed list
+    bool fx;            // its rows name an FxView, every other unit's a PageId
 };
 inline constexpr ParamUnit kParamUnits[] = {
     {unit::Cathode, "Cathode", false}, {unit::SoundGlobal, "SoundGlobal", false}, {unit::Sampler, "Sampler", false},
@@ -40,23 +32,22 @@ constexpr const ParamUnit* paramUnit(UnitId u) {
 }
 constexpr bool unitIsFx(UnitId u) { return paramUnit(u) && paramUnit(u)->fx; }
 
-// What a row is, beyond where it lives. Setup (design 12.1a): set on its face and stored with the project, never under TEMP, a card or a lock.
+// Setup: stored with the project, never under TEMP, a card or a lock.
 enum RowFlag : uint8_t { kRowSetup = 1 };
 
 struct ParamRow {
     ParamId id;
-    uint8_t page;       // PageId, or FxView for an FX unit: where the knob is, free to move
-    uint8_t slot;       // the knob on that page, 0..7 (an FX unit: the value's index in its view, 8 and up holding no knob there yet)
-    const char* name;   // its identity name, one token, frozen with the id (made from the page and label at the start; a relabel leaves it)
+    uint8_t page;       // PageId, or FxView for an FX unit: free to move
+    uint8_t slot;       // the knob, 0..7; FX: the value's index in its view, 8 and up no knob yet
+    const char* name;   // frozen with the id: a relabel leaves it
     uint8_t flags = 0;  // RowFlag
 };
 
-// ---- the committed id list: append at the end, never edit a row
+// Append at the end, never edit a row.
 #define R(u, i, pg, s, name) ParamRow{ParamId{u, i}, pg, s, name}
 #define RS(u, i, pg, s, name) ParamRow{ParamId{u, i}, pg, s, name, kRowSetup}
 inline constexpr ParamRow kParamRows[] = {
-    // unit::Cathode: retired with the engine (N-C5 #368). The ids are kept and never reused (append only): a file from before names them, and
-    // its CATHODE lanes load as PRISM inits, so nothing reads these values any more
+    // unit::Cathode: retired, the ids never reused.
     R(unit::Cathode, 0, PG_OSC1, 0, "OSC1.WAVE"),
     R(unit::Cathode, 1, PG_OSC1, 1, "OSC1.PD_SHAPE"),
     R(unit::Cathode, 2, PG_OSC1, 2, "OSC1.PD_AMT"),
@@ -120,14 +111,12 @@ inline constexpr ParamRow kParamRows[] = {
     R(unit::Cathode, 60, PG_MOD, 5, "MOD.ENV_AMT+"),
     R(unit::Cathode, 61, PG_MOD, 6, "MOD.MOD_WHL"),
     R(unit::Cathode, 62, PG_MOD, 7, "MOD.AFTERT"),
-    // unit::SoundGlobal
     R(unit::SoundGlobal, 0, PG_GLOB, 0, "GLOB.MASTER"),
     R(unit::SoundGlobal, 1, PG_GLOB, 1, "GLOB.BEND_RNG"),
     R(unit::SoundGlobal, 2, PG_GLOB, 2, "GLOB.MIDI_CH"),
     R(unit::SoundGlobal, 3, PG_GLOB, 3, "GLOB.TUNE"),
     R(unit::SoundGlobal, 4, PG_GLOB, 4, "GLOB.CLOCK"),
     R(unit::SoundGlobal, 5, PG_GLOB, 5, "GLOB.PREVIEW"),
-    // unit::Sampler
     R(unit::Sampler, 0, PG_SMP, 0, "SMP.SAMPLE"),
     R(unit::Sampler, 1, PG_SMP, 1, "SMP.START"),
     R(unit::Sampler, 2, PG_SMP, 2, "SMP.END"),
@@ -182,7 +171,6 @@ inline constexpr ParamRow kParamRows[] = {
     R(unit::Sampler, 51, PG_LOOP, 5, "LOOP.E_FINE"),
     R(unit::Sampler, 52, PG_LOOP, 6, "LOOP.SEARCH"),
     R(unit::Sampler, 53, PG_LOOP, 7, "LOOP.IN"),
-    // unit::FxDelay
     R(unit::FxDelay, 0, FX_DELAY, 0, "DELAY.MODE"),
     R(unit::FxDelay, 1, FX_DELAY, 1, "DELAY.TIME"),
     R(unit::FxDelay, 2, FX_DELAY, 2, "DELAY.FEEDBACK"),
@@ -191,7 +179,6 @@ inline constexpr ParamRow kParamRows[] = {
     R(unit::FxDelay, 5, FX_DELAY, 5, "DELAY.MOD"),
     R(unit::FxDelay, 6, FX_DELAY, 6, "DELAY.HPF"),
     R(unit::FxDelay, 7, FX_DELAY, 7, "DELAY.RETURN"),
-    // unit::FxReverb
     R(unit::FxReverb, 0, FX_REVERB, 0, "REVERB.SIZE"),
     R(unit::FxReverb, 1, FX_REVERB, 1, "REVERB.DECAY"),
     R(unit::FxReverb, 2, FX_REVERB, 2, "REVERB.DAMP"),
@@ -200,7 +187,6 @@ inline constexpr ParamRow kParamRows[] = {
     R(unit::FxReverb, 5, FX_REVERB, 5, "REVERB.MOD"),
     R(unit::FxReverb, 6, FX_REVERB, 6, "REVERB.LOW_CUT"),
     R(unit::FxReverb, 7, FX_REVERB, 7, "REVERB.RETURN"),
-    // unit::FxChorus
     R(unit::FxChorus, 0, FX_CHORUS, 0, "CHORUS.RATE"),
     R(unit::FxChorus, 1, FX_CHORUS, 1, "CHORUS.DEPTH"),
     R(unit::FxChorus, 2, FX_CHORUS, 2, "CHORUS.DELAY"),
@@ -209,7 +195,6 @@ inline constexpr ParamRow kParamRows[] = {
     R(unit::FxChorus, 5, FX_CHORUS, 5, "CHORUS.TONE"),
     R(unit::FxChorus, 6, FX_CHORUS, 6, "CHORUS.HPF"),
     R(unit::FxChorus, 7, FX_CHORUS, 7, "CHORUS.RETURN"),
-    // unit::FxComp
     R(unit::FxComp, 0, FX_COMP, 0, "COMP.ACTIVE"),
     R(unit::FxComp, 1, FX_COMP, 1, "COMP.THRESH"),
     R(unit::FxComp, 2, FX_COMP, 2, "COMP.RATIO"),
@@ -218,7 +203,6 @@ inline constexpr ParamRow kParamRows[] = {
     R(unit::FxComp, 5, FX_COMP, 5, "COMP.MAKEUP"),
     R(unit::FxComp, 6, FX_COMP, 6, "COMP.MIX"),
     R(unit::FxComp, 7, FX_COMP, 7, "COMP.SC_HPF"),
-    // unit::FxAmp
     RS(unit::FxAmp, 0, FX_AMP, 0, "AMP.MODEL"),
     R(unit::FxAmp, 1, FX_AMP, 1, "AMP.DRIVE"),
     R(unit::FxAmp, 2, FX_AMP, 2, "AMP.BASS"),
@@ -227,28 +211,25 @@ inline constexpr ParamRow kParamRows[] = {
     R(unit::FxAmp, 5, FX_AMP, 5, "AMP.PRESENCE"),
     RS(unit::FxAmp, 6, FX_AMP, 6, "AMP.CAB"),
     R(unit::FxAmp, 7, FX_AMP, 7, "AMP.LEVEL"),
-    // unit::FxSend: retired (the ids are kept, never reused): a sound's sends are its COLOUR (app::sendOf), and since X10b the chorus is a swap-in
-    // for a send slot (T25a), fed by that slot's send
+    // Retired, the ids never reused: sends are the sound's COLOUR (app::sendOf).
     R(unit::FxSend, 0, FX_SENDS, 0, "SENDS.DELAY"),
     R(unit::FxSend, 1, FX_SENDS, 1, "SENDS.REVERB"),
     R(unit::FxSend, 2, FX_SENDS, 2, "SENDS.CHORUS"),
-    // X10: each slot's model and its CHARACTER, values 8 and 9 of the effect (no knob on the eight-knob view: app/FxSettings.h)
+    // Past the eight-knob view (app/FxSettings.h).
     RS(unit::FxDelay, 8, FX_DELAY, kFxModel, "DELAY.MODEL"),
     R(unit::FxDelay, 9, FX_DELAY, kFxCharacter, "DELAY.CHARACTER"),
     RS(unit::FxReverb, 8, FX_REVERB, kFxModel, "REVERB.MODEL"),
     R(unit::FxReverb, 9, FX_REVERB, kFxCharacter, "REVERB.CHARACTER"),
-    // N09: DUCK's master, values 8 and 9 of COMP (app/FxSettings.h)
     R(unit::FxComp, 8, FX_COMP, kFxDuckDepth, "COMP.DUCK_DEPTH"),
     R(unit::FxComp, 9, FX_COMP, kFxDuckRelease, "COMP.DUCK_REL"),
-    // X10b: the punch slot (MODEL is setup; AMOUNT is the knob, a TEMP twist and a lock target) and the send slots' effects (setup)
     RS(unit::FxPunch, 0, FX_PUNCH, kPunchModel, "PUNCH.MODEL"),
     R(unit::FxPunch, 1, FX_PUNCH, kPunchAmount, "PUNCH.AMOUNT"),
     R(unit::FxPunch, 2, FX_PUNCH, kPunchReso, "PUNCH.RESO"),
     R(unit::FxPunch, 3, FX_PUNCH, kPunchWidth, "PUNCH.WIDTH"),
-    R(unit::FxPunch, 4, FX_PUNCH, kPunchLow, "PUNCH.LOW"),   // the mix's tone (fx/FxTone.h)
+    R(unit::FxPunch, 4, FX_PUNCH, kPunchLow, "PUNCH.LOW"),   // fx/FxTone.h
     R(unit::FxPunch, 5, FX_PUNCH, kPunchMid, "PUNCH.MID"),
     R(unit::FxPunch, 6, FX_PUNCH, kPunchHigh, "PUNCH.HIGH"),
-    R(unit::FxPunch, 7, FX_PUNCH, kPunchDrive, "PUNCH.DRIVE"),   // the mix's own, after its filter (fx/MixGrit.h)
+    R(unit::FxPunch, 7, FX_PUNCH, kPunchDrive, "PUNCH.DRIVE"),   // after the mix's filter (fx/MixGrit.h)
     R(unit::FxPunch, 8, FX_PUNCH, kPunchBits, "PUNCH.BITS"),
     R(unit::FxPunch, 9, FX_PUNCH, kPunchRate, "PUNCH.RATE"),
     R(unit::FxPunch, 10, FX_PUNCH, kPunchInto, "PUNCH.INTO_REVERB"),
@@ -261,8 +242,8 @@ inline constexpr ParamRow kParamRows[] = {
     R(unit::FxPunch, 17, FX_PUNCH, kPunchGritMix, "PUNCH.GRIT_MIX"),
     RS(unit::FxSlot, 0, FX_SLOTS, 0, "SLOTS.A"),
     RS(unit::FxSlot, 1, FX_SLOTS, 1, "SLOTS.B"),
-    RS(unit::FxComp, 10, FX_COMP, kFxDuckSource, "COMP.DUCK_SOURCE"),   // B16: the lane whose hits pump the others
-    R(unit::FxComp, 11, FX_COMP, kFxFollow, "COMP.FOLLOW"),   // how much the pump follows the source as it sounds
+    RS(unit::FxComp, 10, FX_COMP, kFxDuckSource, "COMP.DUCK_SOURCE"),
+    R(unit::FxComp, 11, FX_COMP, kFxFollow, "COMP.FOLLOW"),
     R(unit::FxComp, 12, FX_COMP, kFxMost, "COMP.MOST"),
     R(unit::FxComp, 13, FX_COMP, kFxDuckAttack, "COMP.DUCK_ATTACK"),
     R(unit::FxComp, 14, FX_COMP, kFxDuckHold, "COMP.DUCK_HOLD"),
@@ -289,7 +270,7 @@ constexpr bool paramRowsInRange() {
         if (!paramUnit(r.id.unit) || r.slot >= (unitIsFx(r.id.unit) ? kPunchValues : kParamsPerPage)) return false;
         if (unitIsFx(r.id.unit) ? r.page >= FX_VIEWS : r.page >= PG_COUNT) return false;
         if (!r.name || !r.name[0]) return false;
-        for (const char* c = r.name; *c; ++c) if (*c == ' ' || *c == '\t') return false;   // one token in the committed list
+        for (const char* c = r.name; *c; ++c) if (*c == ' ' || *c == '\t') return false;
     }
     return true;
 }
@@ -297,30 +278,27 @@ constexpr bool paramRowsInRange() {
 static_assert(detail::paramRowsUnique(), "a ParamId or a knob appears twice in kParamRows");
 static_assert(detail::paramRowsInRange(), "a kParamRows row names a unit missing from kParamUnits, no page or slot, or a name that is not one token");
 
-// ---- run-time lock keys: page * 8 + slot. paramKey(row) is the same key from the registry.
 inline uint8_t lockKey(int page, int param) { return (uint8_t)(page * kParamsPerPage + param); }
 inline int lockPage(uint8_t key) { return key / kParamsPerPage; }
 inline int lockParam(uint8_t key) { return key % kParamsPerPage; }
 inline bool lockIsFx(uint8_t key) { return lockPage(key) >= PG_COUNT; }
-// A setup parameter: its row has kRowSetup (an effect's MODEL; the amp's MODEL and CAB: a new model or box is a fade, an amp that is off stays off).
+// MODEL and CAB: a new one is a fade, and an amp that is off stays off.
 constexpr bool paramIsSetup(ParamId id) {
     for (const ParamRow& r : kParamRows) if (r.id == id) return (r.flags & kRowSetup) != 0;
     return false;
 }
 
-// ---- effect locks (X10b part 1): a step locks an effect parameter by its ParamId. In RAM the lock's byte key is a row of kFxLocks, the table
-// below, built from the registry: kRtFxLock + row in the run-time key (the sequencer hands it to fxSet), v10::kLockFx + row in a Ground's
-// StepLock. The byte never leaves RAM: the file names the ParamId, so the table's order may change whenever a row is added.
-// Lockable: an FX parameter that is not setup, except FxSend (retired: a sound's sends are its COLOUR, locked there; the chorus is a slot's).
+// In RAM an effect lock's byte key is a row of kFxLocks: kRtFxLock + row at run time, v10::kLockFx + row in a StepLock. It never leaves RAM (the file names the
+// ParamId), so the table's order may change.
 constexpr bool fxRowLockable(const ParamRow& r) {
     if (!unitIsFx(r.id.unit) || paramIsSetup(r.id)) return false;
-    if (r.id.unit == unit::FxSend) return false;   // DELAY, REVERB: the sound's COLOUR; CHORUS: retired (X10b: the chorus is a slot's)
+    if (r.id.unit == unit::FxSend) return false;   // retired
     return true;
 }
 struct FxLockTable {
     int n;
     ParamId id[kParamRowCount];
-    uint8_t view[kParamRowCount], index[kParamRowCount];   // what the resolver writes: fxValues(view, part)[index]
+    uint8_t view[kParamRowCount], index[kParamRowCount];   // fxValues(view, part)[index]
 };
 constexpr FxLockTable makeFxLocks() {
     FxLockTable t{};
@@ -336,15 +314,15 @@ constexpr FxLockTable makeFxLocks() {
 }
 inline constexpr FxLockTable kFxLocks = makeFxLocks();
 constexpr int kFxLockRows = kFxLocks.n;
-constexpr int kRtFxLock = (PG_FXSEND + 1) * kParamsPerPage;   // run-time keys kRtFxLock .. + kFxLockRows - 1 (lockIsFx: past the sound pages)
+constexpr int kRtFxLock = (PG_FXSEND + 1) * kParamsPerPage;   // past the sound pages
 static_assert(kRtFxLock + kFxLockRows <= 256, "a run-time effect lock key is a byte");
-// The row of an effect parameter (-1: not lockable). Off the audio path: a search.
+// -1: not lockable. A search: keep off the audio path.
 constexpr int fxLockRow(ParamId id) {
     for (int i = 0; i < kFxLockRows; ++i) if (kFxLocks.id[i] == id) return i;
     return -1;
 }
 inline bool rtFxLock(uint8_t key) { return key >= kRtFxLock && key < kRtFxLock + kFxLockRows; }
-// The run-time lock key of value `param` of an FX view (-1: not lockable). SENDS DELAY and REVERB keep their page key (the sound's COLOUR).
+// -1: not lockable. SENDS DELAY and REVERB keep their page key.
 inline int fxLockKey(int view, int param) {
     if (view == FX_SENDS && (param == 0 || param == 1)) return lockKey(PG_FXSEND, param);
     const ParamRow* r = nullptr;
@@ -353,26 +331,26 @@ inline int fxLockKey(int view, int param) {
     const int row = r ? fxLockRow(r->id) : -1;
     return row < 0 ? -1 : kRtFxLock + row;
 }
-// Where a lock of this parameter is stored in the run-time key (-1: not lockable).
+// -1: not lockable.
 inline int paramKey(const ParamRow& r) {
     if (!unitIsFx(r.id.unit)) return lockKey(r.page, r.slot);
     return fxLockKey(r.page, r.slot);
 }
 
-// ---- lookup (off the audio path: linear)
-const ParamRow* findParam(ParamId id);                     // null: this build has no such parameter
-const ParamRow* findParamAt(UnitId u, int page, int slot);   // the row of a knob, for its owner
+// A linear search: keep off the audio path.
+const ParamRow* findParam(ParamId id);                     // null: this build lacks it
+const ParamRow* findParamAt(UnitId u, int page, int slot);
 
-// The descriptor, read from the page tables. lo/hi/def are the stored number's (an FX knob: 0..127, or a list's index). Exactly one of sound / fx is set.
+// lo/hi/def as stored. Exactly one of sound / fx is set.
 struct ParamDesc {
     ParamId id;
     const char* name;
     int16_t lo, hi, def;
     uint8_t page, slot;
-    const ParamDef* sound;     // a sound page's row (its Unit, list)
-    const FxParamDef* fx;      // an FX view's row (its FxUnit, curve, list)
+    const ParamDef* sound;
+    const FxParamDef* fx;
 };
-bool paramDesc(ParamId id, ParamDesc& out);   // false: no such parameter
+bool paramDesc(ParamId id, ParamDesc& out);
 
 }  // namespace app
 

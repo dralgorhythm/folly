@@ -1,8 +1,7 @@
 #pragma once
 #include <stdint.h>
 
-// Which piece of the main loop makes a key wait. A board session's part line names the longest pass while the song played, and the piece that took most of it
-// (`pass_ms_max`, `pass_in`, docs/BOARD_TESTING.md). A player's build has none of it.
+// Which piece of the main loop makes a key wait. A board session's part line names the longest pass while the song played, and the piece that took most of it (`pass_ms_max`, `pass_in`, docs/BOARD_TESTING.md). Session builds only.
 namespace board {
 
 struct PassLog {

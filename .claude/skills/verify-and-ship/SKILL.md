@@ -44,14 +44,14 @@ minutes under the sanitizers and prints the shortest list of actions for each fa
 
 | It says | It means | Do |
 |---|---|---|
-| `FAIL <kernel>: N instructions per block` | your step makes it over 3% dearer, or it is 10% over its row | make it cheaper, or let `--seed` write the row, and say what it buys |
-| `over its absolute ceiling` | a peak that would drop sound with the rest of a full mix | make it cheaper; `--seed` doesn't raise a ceiling |
+| `FAIL <kernel>: N instructions per block` | your step makes it over 3% dearer, or takes it past 10% over its row | make it cheaper, or let `--seed` write the row, and say what it buys |
+| `over its absolute ceiling` | a peak that would drop sound with the rest of a full mix | make it cheaper; `--seed` doesn't raise a ceiling. A higher one has its reason in the pull request, and the owner of the `queue` issue hears of it first |
 | `grew N B, more than its N B per PR` | too much of one memory in one pull request | split it, or take room back in the same one |
 | `under its floor` | the region's free part is spoken for | free as much as you add: `docs/PERFORMANCE.md`, "Where flash can still come from" |
 | `ITCMRAM: ... more than gen_itcm.py's budget`, or `itcm_functions.ld names X` | the list grew, or a function in it was renamed or inlined | write the new name (`nm` the ELF), or make the list again: `tools/board_cost.py BUILD --itcm` |
 | `FAIL stack` | the deepest page over the deepest block leaves under 3 KB | put the big local in `gfx/WaveScratch.h` or a short scope |
 | `FAIL samples' room` | the heap at start-up took more SDRAM | `tools/sample_room.py ELF --spends` names who |
-| `FAIL packed ...`, `an interrupt` | code or a table an interrupt reaches lies in what is unpacked to SDRAM | take its file out of `firmware/platform/packed_code.ld` |
+| `FAIL packed ...`, `an interrupt` | code or a table an interrupt reaches lies in what is unpacked to SDRAM | take its file out of the packed list that names it (`firmware/platform/packed_*.ld`), or do what the line itself says |
 
 ## Goldens
 

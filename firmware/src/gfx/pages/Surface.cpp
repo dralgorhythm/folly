@@ -19,16 +19,16 @@ float Surface::raw(float x, float off, float own) const {
     float still = 0.0f;   // how near it is to standing still, 0..1
     if (stop > 0.0f) {
         still = x < stop ? x / stop : 1.0f;
-        x = stop * still * (1.0f - 0.5f * still);   // it goes slower and slower: the waves draw out
+        x = stop * still * (1.0f - 0.5f * still);   // the waves draw out
     }
     if (slice > 0.0f) x -= slice * floorf(x / slice);
     const float u = x / (float)kWidth;
-    float up = off + swell * (0.62f * sinf(18.0f * u - slow + own) + 0.38f * sinf(41.0f * u - quick - 1.7f * own) + 0.5f * w.drive * sinf(83.0f * u - 2.0f * slow + own));   // (the last: the harmonics DRIVE adds)
+    float up = off + swell * (0.62f * sinf(18.0f * u - slow + own) + 0.38f * sinf(41.0f * u - quick - 1.7f * own) + 0.5f * w.drive * sinf(83.0f * u - 2.0f * slow + own));
     for (const uint32_t ago : m.past) {
         float d = x + kHitWide * 1.6f - (float)ago * kHitPace;
         if (ago > 4000) break;
         const float in = slice > 0.0f && ago < 180 ? (float)ago / 180.0f : 1.0f;
-        if (slice > 0.0f) d -= slice * floorf(d / slice + 0.5f);   // round and round in its slice, where it comes up and is not just there
+        if (slice > 0.0f) d -= slice * floorf(d / slice + 0.5f);   // where it comes up and is not just there
         d /= kHitWide;
         if (d > -2.6f && d < 2.6f) up += in * kHitTall * expf(-d * d - (float)ago * 0.0011f);
     }
@@ -76,15 +76,15 @@ void Surface::shape(float off, float own) const {
 
 void Surface::line(Canvas& cv, int thick, uint32_t ink, uint32_t fill, int alpha) const {
     int16_t* const ys = gColumns.a + left;
-    if (alpha) {   // light falls from the line in rays, fainter the further down; in the lane's colour alone, for the ground under it may be any place's
-        constexpr int kFalls[] = {4, 8, 12}, kRung = 3 * kStep;   // the feet hang from the tone at rest, a rung at a time: a hit moves the line and what is next to it, so that few tiles are sent again
+    if (alpha) {   // in the lane's colour alone, for the ground under it may be any place's
+        constexpr int kFalls[] = {4, 8, 12}, kRung = 3 * kStep;   // the feet hang from the tone at rest, a rung at a time, so that a hit sends few tiles again
         static constexpr int8_t kRays[] = {0, 1, 3, 2, 4, 2, 1, 0, 2, 3, 4, 3, 1, 2, 0, 2};
-        int16_t *from = ys + kWidth / kStep, *foot = from + kWidth / kStep;   // (a third of the columns is what a surface has)
+        int16_t *from = ys + kWidth / kStep, *foot = from + kWidth / kStep;   // a surface has a third of the columns
         uint8_t* const pick = gColumns.pick;
         const int n = cols(), floor_ = kMainTop + kMainH;
-        for (int i = 0; i < n; ++i) { ys[i] = ys[i * kStep]; pick[i] = 0; }   // a value a column while the light is drawn
+        for (int i = 0; i < n; ++i) { ys[i] = ys[i * kStep]; pick[i] = 0; }
         for (int i = 0; i < n; ++i) from[i] = (int16_t)(rowOf(ys[i]));
-        for (int k = 0; k < 3; ++k) {   // count-ok: the falls
+        for (int k = 0; k < 3; ++k) {
             for (int i = 0; i < n; ++i) {
                 const int rest = clampi(kFlat - nearest(kPerDb * (float)gColumns.b[i] / 256.0f + lift), kHigh, kLow), y = (rest / kRung + kFalls[k]) * kRung + kRays[(i / 5 + i / 80 * 5 + 5 * k) & 15] * kStep;
                 foot[i] = (int16_t)(y > floor_ ? floor_ : y < from[i] ? from[i] : y);
@@ -107,22 +107,22 @@ void Surface::strand(Canvas& cv, const FilterShape& s, float oct, float stray, u
     shape(34.0f * stray, 1.9f * stray);
     const int n = cols() * kStep;
     for (int i = 0; i < n; ++i) gColumns.a[i] = i % kStep ? gColumns.a[i - 1] : (int16_t)rowOf(gColumns.a[i]);
-    cv.curve(left, gColumns.a, n, kStep, ink);   // (what could be heard, or was: only the sound itself is soft, and that costs)
+    cv.curve(left, gColumns.a, n, kStep, ink);   // only the sound itself is soft: that costs
 }
 
 void Surface::frayed(Canvas& cv, const FilterShape& s, float drift, uint32_t ink) const {
-    if (drift > 0.0f) for (int way = -1; way <= 1; way += 2) strand(cv, s, 0.25f * drift * (float)way, drift * (float)way, ink);   // count-ok: the furthest either way
+    if (drift > 0.0f) for (int way = -1; way <= 1; way += 2) strand(cv, s, 0.25f * drift * (float)way, drift * (float)way, ink);
 }
 
 void Surface::flames(Canvas& cv, float drive, uint32_t c, int every) const {
     if (drive <= 0.0f) return;
-    const float flare = 0.5f + 0.5f * m.heard;   // taller where a hit is
+    const float flare = 0.5f + 0.5f * m.heard;
     const int16_t* const ys = gColumns.a;
     for (int i = left + 2 * kStep, k = 0; i < kWidth; i += every, ++k) {
         const float lick = 0.62f + 0.38f * sinf((float)(m.runMs % 6283u) * 0.007f + (float)((k * 5) % 7));
         const int tall = nearest(78.0f * drive * lick * flare * (0.6f + 0.4f * (float)((k * 3) % 5) / 4.0f)), y = rowOf(ys[i]), top = clampi(y - tall, kHigh, kLow);
         if (y <= top || y >= kLow) continue;
-        const int half = (y - top) / 2 / kStep * kStep, foot = y - half, tip = top / kStep * kStep;   // a tongue: broad at its foot
+        const int half = (y - top) / 2 / kStep * kStep, foot = y - half, tip = top / kStep * kStep;
         cv.fill(i - kStep, foot, 3 * kStep, half, c, 170);
         cv.fill(i, tip, kStep, foot - tip, c, 170);
     }
@@ -130,17 +130,17 @@ void Surface::flames(Canvas& cv, float drive, uint32_t c, int every) const {
 
 void pool(Canvas& cv, float x, float wide, float tall, uint32_t c, int alpha) {
     static constexpr int8_t kCut[] = {0, 4, 1, 3, 0, 5, 2, 3};
-    const int rows = nearest(tall / (float)(2 * kStep));   // over and under its middle
+    const int rows = nearest(tall / (float)(2 * kStep));
     if (alpha <= 0) return;
     for (int r = -rows; r <= rows; ++r) {
         const float up = (float)r / ((float)rows + 0.6f);
-        const int half = nearest(0.5f * wide * sqrtf(1.0f - up * up)) - kCut[r & 7] * kStep;   // (its rows end unevenly: light on water)
+        const int half = nearest(0.5f * wide * sqrtf(1.0f - up * up)) - kCut[r & 7] * kStep;
         if (half > 0) cv.fill(nearest(x) - half, kFloorY + r * kStep, 2 * half, kStep, c, alpha);
     }
 }
 
 void shines(Canvas& cv, float x, float wide, float tall, uint32_t c) {
-    pool(cv, x, wide, tall, c, 90);   // what lies there is seen through it, water or grass
+    pool(cv, x, wide, tall, c, 90);
     pool(cv, x, 0.72f * wide, 0.62f * tall, c, 110);
     pool(cv, x, 0.34f * wide, 0.30f * tall, c, 200);
 }

@@ -14,7 +14,7 @@
 
 /* Memory Allocation In D1 Ram ----------------------------------- */
 
-// i2s_rxBuffer / i2s_txBuffer come from memory/DmaBuffers.h (one MPU-uncached block).
+// i2s_rxBuffer and i2s_txBuffer: memory/DmaBuffers.h, one MPU-uncached block.
 
 class Dac {
    private:
@@ -35,9 +35,7 @@ class Dac {
     Dac();
     ~Dac();
     void initialize();
-    // Set by initialize(): one bit per register it wrote and then read back different (0 = all held; 0xFFFF = no codec answered). Bit 0 LINREG_CTRL,
-    // 1 REF_CTRL, 2 LINE_OUT_CTRL, 3 SSS_CTRL, 4 ANA_POWER, 5 DIG_POWER. Bits 0-3 are written only before the I2S clocks start in the stock order, so
-    // they show whether the codec drops writes without SYS_MCLK (#73; NEMDIAG.TXT codec_readback).
+    // Set by initialize(): one bit per register it wrote and then read back different (0 = all held; 0xFFFF = no codec answered). Bit 0 LINREG_CTRL, 1 REF_CTRL, 2 LINE_OUT_CTRL, 3 SSS_CTRL, 4 ANA_POWER, 5 DIG_POWER. Bits 0-3 are written only before the I2S clocks start, so they show whether the codec drops writes without SYS_MCLK. NEMDIAG.TXT codec_readback.
     uint16_t initReadbackMismatch = 0xFFFF;
 
     /* Input Routing --------------------------------------------- */
@@ -46,7 +44,7 @@ class Dac {
     void setLineInGain(uint8_t gain);   // 0..15, 1.5 dB each
     void disableLineIn();
 #if DBOY_CODEC_SETTLE
-    void tick(uint32_t ms);   // every pass of the main loop: the outputs' unmute and the line input's steps, when their time has come
+    void tick(uint32_t ms);   // call every pass of the main loop: the outputs' unmute and the line input's steps, when their time has come
     void finishLineIn();      // waits for what is left: a take must not start on an input that still settles
 #endif
 };

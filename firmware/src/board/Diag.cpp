@@ -18,7 +18,7 @@
 
 using namespace device;
 
-// The staged options (CMake, docs/BOARD_TESTING.md) this build was made with, for NEMDIAG.TXT.
+// The staged CMake options this build was made with (docs/BOARD_TESTING.md).
 #ifndef DBOY_CPU_520
 #define DBOY_CPU_520 0
 #endif
@@ -27,19 +27,19 @@ extern "C" uint32_t _sstack[], _estack[];
 
 namespace board {
 
-// Stack high-water mark for NEMDIAG.TXT: main() paints the unused stack once, the diagnostics count how much paint is left.
+// Stack high-water mark: main() paints the unused stack once, the diagnostics count how much paint is left.
 static constexpr uint32_t kStackPaint = 0xA5A5A5A5u;
 void paintStack() {
     const uint32_t sp = __get_MSP() - 64;   // leave main's own frame (and a margin) alone
     for (uint32_t* p = _sstack; (uint32_t)p < sp; ++p) *p = kStackPaint;
 }
-static uint32_t stackFreeBytes() {   // 0 = the stack reached (or passed) its reserved bottom
+static uint32_t stackFreeBytes() {   // 0: the stack reached (or passed) its reserved bottom
     uint32_t n = 0;
     for (const uint32_t* p = _sstack; p < _estack && *p == kStackPaint; ++p) ++n;
     return n * 4u;
 }
 
-// What each encoder's contacts did since power-on (board/Knob.h Stats), a line a knob, for NEMDIAG.TXT and a session's report
+// What each encoder's contacts did since power-on (Knob::Stats), a line a knob.
 constexpr size_t kKnobText = 8 * 88;
 int knobReport(char* t, size_t cap) {
     int n = 0;
@@ -52,8 +52,7 @@ int knobReport(char* t, size_t cap) {
     return n < 0 ? 0 : n < (int)cap ? n : (int)cap - 1;
 }
 
-// Board testing without a debug probe (docs/BOARD_TESTING.md): if the card holds a file NEMDIAG.TXT at its root, every STOP rewrites it
-// with what the debug mailbox would show (silicon state, audio load, screen times). Without that file nothing is written.
+// Testing without a probe: if the card holds NEMDIAG.TXT at its root, every STOP rewrites it with what the debug mailbox would show. Without that file nothing is written.
 int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
     const uint32_t budget = audioEngine.budgetCycles();
     const uint32_t opt = FLASH->OPTSR2_CUR, fpd = FPU->FPDSCR, isr = gIsrFpscr;
@@ -112,17 +111,17 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
 
 void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
 #if DBOY_SDRAM_TEST
-    constexpr size_t kExtra = 384 + 1024;   // (sdramReport's lines, and recoveryReport's)
+    constexpr size_t kExtra = 384 + 1024;   // sdramReport's lines, and recoveryReport's
 #else
-    constexpr size_t kExtra = 384;   // (recoveryReport's lines)
+    constexpr size_t kExtra = 384;   // recoveryReport's lines
 #endif
     constexpr size_t kIdText = 0;
     static char t[1536 + kKnobText + kExtra + kIdText];
     const int n = formatDiag(t, sizeof(t), now, presentMaxUs);
-    if (n > 0) writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);   // (snprintf says what it wanted, not what fitted)
+    if (n > 0) writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);   // snprintf says what it wanted, not what fitted
 }
 
-// The show's laps: what the soak is judged by (docs/BOARD_TESTING.md, the two-hour run). Counts are since power-on, load_* is the lap's own.
+// The show's laps, what the two-hour run is judged by (docs/BOARD_TESTING.md). Counts are since power-on, load_* is the lap's own.
 void showDiag(uint32_t now) {
     static struct { bool on; uint32_t loops, at, max, blocks, lost; uint64_t sum; } s;
     const bool on = ui->showing();
@@ -134,7 +133,7 @@ void showDiag(uint32_t now) {
     int n = 0;
     if (on && !s.on) {
         s.max = 0;
-        diagKeeps();   // (the block after a STOP goes after the laps, not over them)
+        diagKeeps();   // the block after a STOP goes after the laps, not over them
         n = snprintf(t, sizeof(t), "show start commit=%s uptime_s=%lu\r\n", kBuildId, (unsigned long)(now / 1000u));
     } else if (on) {
         const uint32_t budget = audioEngine.budgetCycles(), blocks = a.count - s.blocks;
@@ -148,7 +147,7 @@ void showDiag(uint32_t now) {
                      (unsigned long)board::card.restarts(), (unsigned long)s.lost);
     }
     if (a.max > s.max) s.max = a.max;
-    a.max = on ? 0 : s.max;   // (since power-on again, once it is over)
+    a.max = on ? 0 : s.max;   // since power-on again, once the show is over
     s.on = on;
     s.loops = loops;
     s.at = now;
@@ -158,14 +157,14 @@ void showDiag(uint32_t now) {
 }
 
 #if DBOY_DEBUG_HOOK
-// What the debug mailbox shows the script (board/DebugHook.h): once a main-loop pass, from the values the loop already has.
+// Call once a main-loop pass: fills the debug mailbox from values the loop already has.
 void publishDebugStatus(uint32_t now) {
     static uint32_t winStart = 0, winCount = 0;
     static uint64_t winSum = 0;
     board::DebugMailbox& m = board::debugMail;
     ++m.loops;
     static uint32_t lastPublish = 0;
-    if (now - lastPublish < 20) return;   // 50 Hz is plenty for a script, and the 64-bit divides and the string copy are not free
+    if (now - lastPublish < 20) return;   // 50 Hz: the 64-bit divides and the string copy are not free
     lastPublish = now;
     const uint32_t budget = audioEngine.budgetCycles();
     m.revision = ui->revision();
@@ -186,7 +185,7 @@ void publishDebugStatus(uint32_t now) {
         if (winStart && count != winCount) m.loadAvgPct10 = (uint32_t)((sum - winSum) * 1000u / (uint64_t)(count - winCount) / budget);
         winStart = now; winSum = sum; winCount = count;
     }
-    {   // where the block's cycles go, averaged over the last second (the sums run on; only differences are used)
+    {   // averaged over the last second; the sums run on, only differences are used
         static uint32_t secStart = 0, secBlocks = 0;
         static uint64_t secPart[app::kSounds] = {}, secSampler = 0, secFx = 0, secSeq = 0;
         const audio::Instrument::SectionCycles& c = instrument.sectionCycles();

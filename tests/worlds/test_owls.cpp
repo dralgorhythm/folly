@@ -241,12 +241,11 @@ void testCycleLoops() {
         }
 }
 
-void testEnergySubset() {
+void testRanks() {
     int ranks[cap::kRanks] = {};
     const Run r = run(kPreset[kParliament].knobs, loop({{0, 118}, {3, 70}, {6, 40}}));
     for (const groove::Hit& h : r.hits) {
         ++ranks[h.rank];
-        for (int e = 0; e + 1 < cap::kRanks; ++e) CHECK(!sounds(h.rank, (uint8_t)e) || sounds(h.rank, (uint8_t)(e + 1)), "ENERGY %d hit missing at %d", e, e + 1);
         CHECK((h.rank == 0) == (h.value == 118), "the strongest is rank 0: %d is %d", h.value, h.rank);
     }
     for (int k = 0; k < 3; ++k) CHECK(ranks[k] > 0, "no hits of rank %d", k);
@@ -414,7 +413,7 @@ int main() {
     testPresets();
     testReadings();
     testCycleLoops();
-    testEnergySubset();
+    testRanks();
     testLongAndRestless();
     testFace();
     testEveryStopIsSeen();

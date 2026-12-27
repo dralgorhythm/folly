@@ -43,8 +43,7 @@ DBOY_COLD void FxReverb::prepare(float sr) {
 #else
     const float coreSr = sr;
 #endif
-    core_.prepare(coreSr, 8, nemesis::dsp::ReverbCore::Mixing::Hadamard, kLineMs[7] * kSizeMax + 2.0f, 200.0f);
-    core_.setDiffuserCount(4);
+    core_.prepare(coreSr, kLineMs[7] * kSizeMax + 2.0f, 200.0f);
     for (int i = 0; i < 4; ++i) core_.setDiffuserDelayMs(i, kDiffMs[i]);
     core_.setDiffusion(kHallDiffusion);
     core_.setInputLpHz(10000.0f);

@@ -23,7 +23,7 @@ static void waitUs(uint32_t us) {
 
 // ---- I2C
 
-// A bus's two pins taken from the peripheral and driven by hand while this object lives. They stay open drain with pull-ups (i2c.c).
+// A bus's two pins, taken from the peripheral and driven by hand while this object lives. They stay open drain with pull-ups (i2c.c).
 class BusPins {
    public:
     explicit BusPins(I2cBus bus) : l_(kLines[(int)bus]) {
@@ -75,7 +75,7 @@ bool i2cReady(I2cBus bus) {
     if (tried[b] && ms - triedAt[b] < kReviveMs) return false;
     tried[b] = true;
     triedAt[b] = ms;
-    // PE off clears the peripheral's state machine and keeps its set-up: no HAL re-init, whose failure path is Error_Handler (a halt)
+    // PE off clears the peripheral's state machine and keeps its set-up. No HAL re-init: its failure path is Error_Handler.
     I2C_HandleTypeDef& h = BusPins::handle(bus);
     __HAL_I2C_DISABLE(&h);
     {
@@ -98,7 +98,7 @@ bool audioOutputRuns() { return (((DMA_Stream_TypeDef*)hi2s3.hdmatx->Instance)->
 
 bool restartAudio() {
     HAL_I2S_DMAStop(&hi2s3);   // an error is expected: the stream that failed is no longer busy
-    // both streams from scratch: after a failed abort the HAL leaves one in a state it will not start from
+    // Both streams from scratch: after a failed abort the HAL leaves one in a state it will not start from.
     bool ok = true;
     DMA_HandleTypeDef* const streams[] = {hi2s3.hdmatx, hi2s3.hdmarx};
     for (DMA_HandleTypeDef* d : streams) {
@@ -120,12 +120,11 @@ constexpr int kDrills = 4;
 static uint32_t gDrilled[kDrills] = {};      // faults caused: keys bus, LED bus, audio out, audio in
 static uint32_t gDrillPassMaxMs = 0;   // the longest main-loop pass in the second after a fault
 
-// The real fault, not a picture of it: read a register that holds zeros from an MCP23017 and walk away mid-byte. The chip holds SDA low until
-// it is clocked. True when it does.
+// The real fault: reads a register that holds zeros from an MCP23017 and walks away mid-byte. The chip holds SDA low until it is clocked; true when it does.
 static bool abandonRead(I2cBus bus, uint8_t address) {
     BusPins p(bus);
     const auto bit = [&p](bool v) { p.sda(v); p.wait(); p.scl(true); p.wait(); p.scl(false); p.wait(); };
-    const auto byte = [&bit](uint8_t v) { for (int i = 7; i >= 0; --i) bit((v >> i) & 1); bit(true); };   // (the ninth: the chip's acknowledge)
+    const auto byte = [&bit](uint8_t v) { for (int i = 7; i >= 0; --i) bit((v >> i) & 1); bit(true); };   // the ninth: the chip's acknowledge
     const auto start = [&p] { p.sda(true); p.wait(); p.scl(true); p.wait(); p.sda(false); p.wait(); p.scl(false); p.wait(); };
     constexpr uint8_t kIpol = 0x02;   // both set-ups write zeros there
     start();

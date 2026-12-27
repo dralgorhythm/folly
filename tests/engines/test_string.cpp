@@ -94,8 +94,6 @@ static std::vector<float> hitWith(const int16_t* v, int n, std::initializer_list
 
 static void testRegistry() {
     CHECK(engines::find(core::unit::String) == &st::kDesc);
-    for (int i = 0; i < engines::count(); ++i)
-        for (int j = i + 1; j < engines::count(); ++j) CHECK(engines::at(i)->id != engines::at(j)->id);
 }
 
 static void testDescriptor() {

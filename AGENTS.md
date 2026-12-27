@@ -31,7 +31,8 @@ project, and for what can't be undone. Working for somebody else? Open the pull 
   store ids and not positions, capacities live in `core/Capacity.h` (or `core/capacity/`, when few files use one). A shared resource is slots with defaults.
 - **Contracts are headers** under `firmware/src/`: C1 `core/Tick.h`, `core/NoteEvent.h`; C2 `worlds/World.h`; C3 `engines/Engine.h`,
   `core/ParamDef.h`; C4 `views/View.h` (the host's own: a World draws through C2's `face`); C5 `fx/FxModels.h`, `fx/lane/LaneFx.h`.
-  The architecture reviewer sees a change to one, or to this file or a skill.
+  A change to one, or to this file or a skill, says so in its pull request, and waits for
+  the architecture reviewer a maintainer names.
 - **The screen is the instrument.** The first face of a page draws its state as shapes that move with the sound, not a text list or a blank
   field. A control shows the name players use, and says why when it does nothing. Docs name a knob by its label, never by a number.
 - **A feature ships with the presets, kit or Starter that shows it** (`docs/PRESET_STRATEGY.md`).

@@ -16,13 +16,11 @@ static_assert(kFxValues <= FxMode::kArgStride && kCompValues <= FxMode::kArgStri
 
 int16_t& FxMode::song(int arg) const { return fxValues(p_.project().fx, viewOf(arg), 0)[indexOf(arg)]; }
 
-// A knob's key in the Ground's lock pool: every effect value that is not setup (app/ParamIds.h kFxLocks); -1 for the rest
 int FxMode::lockKey(int arg) const {
     const int k = fxLockKey(viewOf(arg), indexOf(arg));
     return k < 0 ? -1 : p_.lockKeyFor(app::lockPage((uint8_t)k), app::lockParam((uint8_t)k));
 }
 
-// Whether some lane dips: its sound's DUCK, or one of its steps'.
 bool FxMode::anyDuck() const {
     constexpr int kLaneDuck = kLockColour + engines::colour::DUCK;
     const Project& pj = p_.project();
@@ -82,7 +80,7 @@ bool FxMode::describe(const Bind& bd, Cell& c) const {
     formatFxValue(c.value, pj.fx, view, idx, v);
     c.bar = fxPlace(pj.fx, view, idx, v);
     c.lock = p_.lockHas(lkey);
-    if (p_.lockPos() >= 0 && lkey < 0) {   // setup does not lock
+    if (p_.lockPos() >= 0 && lkey < 0) {
         c.dis = true;
         c.why = Toast::SetupNotLockable;
     }
@@ -105,7 +103,7 @@ bool FxMode::apply(const Bind& bd, int d) {
     return true;
 }
 
-void FxMode::stepsKeep(int arg) {   // (the kick's steps may hold DUCK DEPTH: the knob turns and nothing is heard)
+void FxMode::stepsKeep(int arg) {   // the steps may hold the value: the knob turns and nothing is heard
     const int view = viewOf(arg), idx = indexOf(arg), key = lockKey(arg);
     if (key < 0) return;
     const FxSettings& fx = p_.project().fx;
@@ -118,7 +116,7 @@ void FxMode::stepsKeep(int arg) {   // (the kick's steps may hold DUCK DEPTH: th
         if (strcmp(page, name)) what.add(page).ch(' ');
         p_.say(Toast::StepsKeep, what.add(name).c_str(), n);
     }
-    else if (view == FX_COMP && idx >= kFxDuckDepth && idx != kFxMost && !anyDuck()) p_.say(Toast::NoLaneDucks);   // (nor the rest of PUMP, with every lane's own DUCK at 0)
+    else if (view == FX_COMP && idx >= kFxDuckDepth && idx != kFxMost && !anyDuck()) p_.say(Toast::NoLaneDucks);   // every lane's own DUCK is at 0
 }
 
 int FxMode::shown(int arg) const {
@@ -128,20 +126,19 @@ int FxMode::shown(int arg) const {
 
 void FxMode::put(int arg, int v) {
     const int key = lockKey(arg);
-    if (p_.lockPos() >= 0) { if (key >= 0) p_.lockTo(key, Panel::toLock(key, v)); return; }   // the step's own: held for the step, then the project's value is back
+    if (p_.lockPos() >= 0) { if (key >= 0) p_.lockTo(key, Panel::toLock(key, v)); return; }   // then the project's value is back
     song(arg) = (int16_t)v;
     stepsKeep(arg);
 }
 
 bool FxMode::gap(const Bind& bd, float& g) const {
-    if (bd.id == LaneColour) { g = 0.0f; return true; }   // (it glides)
+    if (bd.id == LaneColour) { g = 0.0f; return true; }
     if (bd.id != FxParam) return false;
     const int n = fxStops(p_.project().fx, viewOf(bd.arg), indexOf(bd.arg));
     g = n > 1 ? 1.0f / (float)(n - 1) : 0.0f;
     return true;
 }
 
-// The bar describe() sets, without building the cell (Ui::knobPlace)
 float FxMode::bar(const Bind& bd) const {
     if (bd.id == LaneColour) { const core::ParamDef& d = engines::colour::kParamDefs[bd.arg]; return travelOf(d, d.hi, laneColour(bd.arg)); }
     return bd.id == FxParam ? fxPlace(p_.project().fx, viewOf(bd.arg), indexOf(bd.arg), shown(bd.arg)) : -1.0f;
@@ -153,8 +150,8 @@ void FxMode::switchOff(int fx, const char* name) {
     Str<24> lab;
     lab.add(name).add(g.fxOff & bit ? " ON" : " OFF");
     p_.undoing().name(lab.c_str());
-    g.fxOff ^= bit;   // (one byte: the audio reads it whole)
-    p_.dirty();   // (the page says it: its title, and the light)
+    g.fxOff ^= bit;   // one byte: the audio reads it whole
+    p_.dirty();
 }
 
 }  // namespace app

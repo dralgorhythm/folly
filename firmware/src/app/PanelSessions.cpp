@@ -1,5 +1,4 @@
-// The members of the panel's small sessions and roles that name a toast: out of line, so that their headers, which most of the panel includes,
-// need not see the toast table (app/Toasts.h).
+// The panel's session members that name a toast: out of line, so that their headers need not include app/Toasts.h.
 #include <math.h>
 
 #include "app/ExportSession.h"
@@ -14,15 +13,15 @@ static_assert(kSampleNameLen - 1 <= kToastNameMax, "a sample's toast shows all o
 
 Toast RecordSession::pace(uint32_t need, float give) {
     if (rec_.state == REC_TAKING) {
-        set_.bars = waits_;   // (it has its bars)
+        set_.bars = waits_;   // it has its bars
         if (set_.need && need && fabsf((float)need - (float)set_.need) > give * (float)set_.need) recorder_.recStop();
         return Toast::None;
     }
     if (rec_.state != REC_ARMED) { set_.need = need; return Toast::None; }
-    if (need || waits_ != set_.bars) set_.need = set_.bars ? need : 0;   // (stopped, it waits for PLAY)
+    if (need || waits_ != set_.bars) set_.need = set_.bars ? need : 0;   // stopped, it waits for PLAY
     if (waits_ == set_.bars) return Toast::None;
     refresh();
-    if (rec_.state != REC_ARMED) return Toast::None;   // (it began just now)
+    if (rec_.state != REC_ARMED) return Toast::None;   // it began just now
     recorder_.recStop();
     refresh();
     return rec_.state == REC_IDLE ? key(0) : Toast::None;
@@ -32,12 +31,12 @@ Toast RecordSession::key(int sampleCount) {
     recorder_.recStatus(rec_);
     if (rec_.state == REC_ARMED) { recorder_.recStop(); return Toast::RecDisarmed; }
     if (rec_.state == REC_TAKING) { recorder_.recStop(); return Toast::None; }
-    if (rec_.state == REC_DONE) {   // AUTO STOP may have ended it unnoticed: the press that was meant to stop it must not lose it
+    if (rec_.state == REC_DONE) {   // AUTO STOP may have ended it unnoticed: the press meant to stop it must not lose it
         if (!dropAsked_) { dropAsked_ = true; return Toast::RecAgainDrops; }
         recorder_.recDiscard();
     }
     dropAsked_ = false;
-    if (sampleCount >= kMaxSamples) return Toast::SampleListFull;   // at REC, not at OK: a take that cannot be kept is not recorded at all
+    if (sampleCount >= kMaxSamples) return Toast::SampleListFull;   // at REC, not at OK: a take that can't be kept is not recorded at all
     waits_ = set_.bars;
     if (!recorder_.recStart(set_)) {
         if (set_.need && kRecBars[set_.bars] > 1) return Toast::NoRoomForBars;
@@ -66,7 +65,7 @@ bool RecordSession::poll(uint32_t now, Toast& msg) {
     level_ = rec_.peak > level_ ? rec_.peak : level_ * 0.8f;
     if (rec_.state != seen_) {
         if (rec_.state == REC_TAKING && seen_ == REC_ARMED) msg = Toast::Recording;
-        if (rec_.state == REC_DONE) msg = rec_.clipped ? Toast::TakeClipped : set_.need && !rec_.bars ? Toast::TakeOffBars : Toast::None;   // (the screen says TAKE DONE, and under it what each key does now)
+        if (rec_.state == REC_DONE) msg = rec_.clipped ? Toast::TakeClipped : set_.need && !rec_.bars ? Toast::TakeOffBars : Toast::None;   // the screen says TAKE DONE
         seen_ = rec_.state;
     }
     return true;
@@ -105,7 +104,7 @@ ToastMsg SampleBrowser::note(const Pick& p, int sample) {
     if (sample < 0) return ToastMsg{Toast::StepFollowsLane, p.step + 1};
     const SampleItem& it = lib_.items[sample];
     remember(sample);
-    return ToastMsg{Toast::PickedSample, lib_.catPlace(sample) + 1, lib_.catSize(it.cat), it.name};   // its place in its folder, and its name
+    return ToastMsg{Toast::PickedSample, lib_.catPlace(sample) + 1, lib_.catSize(it.cat), it.name};
 }
 
 bool ExportSession::start() {

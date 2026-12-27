@@ -5,24 +5,20 @@
 
 namespace board {
 
-// One quadrature encoder (PEC12R, 24 cycles a turn) read by sampling both of its lines, kHz times a second, from a timer interrupt.
-// The stock reader woke on A's edges and took the direction from B as it stood when the interrupt got its turn. A contact that bounces, or
-// B read late behind the audio, made it miss steps or count them backwards. Here every one of the four transitions of a cycle counts, so a
-// bounce is a step out and a step back and cancels, and a read that comes late is a read like any other. Header-only: ctest knob.
+// One quadrature encoder (PEC12R, 24 cycles a turn), both lines sampled from a timer interrupt, on purpose not read on edges: every one of a cycle's four transitions counts, so a bounce is a step out and a step back and cancels, and a late read does no harm. Header-only: ctest knob.
 class Knob {
    public:
     static constexpr int kHz = 4;               // samples per millisecond
     static constexpr int kSettle = 2;           // a line has moved once it reads the same this many times
-    static constexpr int kStepsPerDetent = 4;   // one whole cycle: as many detents a turn as before
+    static constexpr int kStepsPerDetent = 4;   // one whole cycle
 
-    // For NEMDIAG.TXT, since power-on. A knob whose contacts are bad shows here: one raw count far under the other is a line that does
-    // not switch, many `unsure` or steps both ways in a one-way turn is a line that chatters.
+    // Since power-on. One raw count far under the other is a line that does not switch; many `unsure`, or steps both ways in a one-way turn, a line that chatters.
     struct Stats { uint32_t rawA = 0, rawB = 0, right = 0, left = 0, unsure = 0; };   // raw level changes; steps each way; both lines moved at once
 
     void start(uint8_t ab) { ab_ = raw_ = ab; }   // A in bit 1, B in bit 0
     bool still(uint8_t ab) const { return ab == ab_ && ab == raw_ && !(waitA_ | waitB_); }
 
-    // One sample; the detents it completed (-1, 0, 1)
+    // One sample; returns the detents it completed (-1, 0, 1).
     int sample(uint8_t ab) {
         const uint8_t changed = ab ^ raw_;
         raw_ = ab;
@@ -43,7 +39,7 @@ class Knob {
             const int t = trend_ + d;
             trend_ = (int8_t)(t > kTrend ? kTrend : t < -kTrend ? -kTrend : t);
         }
-        // a detent needs a whole cycle either way from the last one, so a knob at rest on an edge cannot flicker between two values
+        // A detent needs a whole cycle either way from the last one, so a knob at rest on an edge cannot flicker between two values.
         steps_ = (int8_t)(steps_ + d);
         if (steps_ >= kStepsPerDetent) { steps_ = (int8_t)(steps_ - kStepsPerDetent); return 1; }
         if (steps_ <= -kStepsPerDetent) { steps_ = (int8_t)(steps_ + kStepsPerDetent); return -1; }

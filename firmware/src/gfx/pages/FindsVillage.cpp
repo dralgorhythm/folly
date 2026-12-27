@@ -1,7 +1,7 @@
 #include "core/PictureId.h"
 #include "gfx/pages/FindsPlace.h"
 
-// The village of FINDS, on a rise, from the corner of a garden. Painted by tools/art/finds_village.py
+// The village of FINDS. Painted by tools/art/finds_village.py.
 namespace gfx::page {
 namespace {
 
@@ -29,8 +29,8 @@ enum { BELLS, BRIDGE, WINDMILL, LAST_BUS, WHEAT, WASHING, RUG, LUCKY_DIP };
 constexpr uint8_t kBackToFront[kFindsAPlace] = {WHEAT, WINDMILL, BELLS, BRIDGE, LAST_BUS, LUCKY_DIP, WASHING, RUG};
 constexpr int kSails = sizeof(kWindmill) / sizeof(kWindmill[0]);   // its poses: a quarter turn
 
-// The road from the garden's side up to the first houses, as the bus drives it: how far it has come of kRoad, in screen pixels, and how high the road is there
-constexpr float kRoad = 212.0f, kBrook = 126.0f;   // ... and how far from the houses it still is, when the brook is in its way
+// How far the bus has come of kRoad, in screen pixels, and how high the road is there.
+constexpr float kRoad = 212.0f, kBrook = 126.0f;   // kBrook: how far from the houses it still is, when the brook is in its way
 Spot onTheRoad(float to) {
     constexpr float kHump = 14.0f, kHumpAt = 91.0f, kHumpHalf = 45.0f;   // the bridge
     const float u = (to - kHumpAt) / kHumpHalf, up = fabsf(u) < 1.0f ? kHump * (0.5f + 0.5f * cosf(kPi * u)) : 0.0f;
@@ -50,7 +50,6 @@ Seen seen(const Thing& a) {
     return s;
 }
 
-// A light that goes across the wheat, down its rows
 void ripens(const Thing& a) {
     constexpr int kFar = 150, kBand[] = {17, 7};   // art pixels: from one light to the next; how wide, and its middle
     const Pose& lit = a.look().poses[1];
@@ -69,13 +68,13 @@ void around(const Thing& a) {
     constexpr uint32_t kLamp = 0xffe0a0;
     shadow(a);
     const Look& l = a.look();
-    if (a.i == LAST_BUS) {   // its lights go before it
+    if (a.i == LAST_BUS) {
         const float x = (float)(l.poses[0].x + (a.s.flip ? l.poses[0].ink.w + 6 : -6)) + (float)a.s.off.x / kPx;
         glow(a.cv, x, 117.0f + (float)a.s.off.y / kPx, 8.0f, 2.4f, kLamp, 0.34f * a.g);
     }
     if (a.i == LUCKY_DIP) glow(a.cv, 244.0f, 119.0f, 15.0f, 3.4f, 0xffc070, 0.30f * a.g);
-    if (a.i == BRIDGE)   // the evening on the brook, on its way down
-        for (int k = 0; k < 6; ++k) {   // count-ok: as many as there is room for
+    if (a.i == BRIDGE)
+        for (int k = 0; k < 6; ++k) {
             const float at = a.t * 0.16f + (float)k * 0.167f, u = at - floorf(at), y = 121.0f + 27.0f * u;
             const float x = 176.0f - (y - 108.0f) * 0.9f + 3.0f * sinf(y * 0.35f);
             a.cv.fill(nearest((x - 2.0f - 2.0f * u) * kPx), nearest(y * kPx), nearest((3.0f + 5.0f * u) * kPx), kPx, 0xc87870, nearest(200.0f * a.g * sinf(kPi * u)));
@@ -83,7 +82,7 @@ void around(const Thing& a) {
 }
 
 void there(const Thing& a) {
-    constexpr float kCurl = 1.2f;   // cloth in the wind
+    constexpr float kCurl = 1.2f;
     const Look& l = a.look();
     if (a.i == RUG) { hangs(a, l.poses[0], a.t * 1.7f, 4.0f, kCurl); return; }
     if (a.i == WASHING) {
@@ -93,13 +92,13 @@ void there(const Thing& a) {
         return;
     }
     stands(a);
-    if (a.i == BELLS) ink(a, l.poses[3 + nearest(2.0f * sinf(a.t * 3.0f))]);   // count-ok: five places, straight down the middle one
+    if (a.i == BELLS) ink(a, l.poses[3 + nearest(2.0f * sinf(a.t * 3.0f))]);   // five places, straight down the middle one
     if (a.i == WHEAT) ripens(a);
     if (a.i == LUCKY_DIP) {
         constexpr uint32_t kBalls[] = {0xc85444, 0x3c8c84, 0xf4e4c4, 0x54344a};
         float turn = a.t * 1.6f;
         for (const uint32_t c : kBalls) { a.cv.fill(nearest((242.5f + 4.0f * cosf(turn)) * kPx), nearest((108.0f + 1.2f * sinf(turn)) * kPx), 2 * kPx, 2 * kPx, c, nearest(255.0f * a.g)); turn += 0.5f * kPi; }
-        for (int k = 0; k < 3; ++k) glow(a.cv, 236.0f + 8.0f * (float)k, 107.0f + (float)(k == 1), 4.0f, 4.0f, 0xffc070, (0.22f + 0.16f * sinf(a.t * 2.0f - (float)k)) * a.g);   // count-ok: its lanterns
+        for (int k = 0; k < 3; ++k) glow(a.cv, 236.0f + 8.0f * (float)k, 107.0f + (float)(k == 1), 4.0f, 4.0f, 0xffc070, (0.22f + 0.16f * sinf(a.t * 2.0f - (float)k)) * a.g);
     }
 }
 

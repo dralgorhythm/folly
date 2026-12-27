@@ -1,8 +1,5 @@
-// The song row (Project::row, Project::rowEvents): Grounds in the order a song plays them, and the changes that land along the way
-// (design 13.1). Here: what an edit does to it, what keeps it valid, and the cursor a player walks it with. A change
-// is a core::Landing, the one a hand posts, so a song, a take and (later) a Round are one kind of data and one player.
-// The cursor is plain arithmetic on the project: the sequencer owns one and asks it, at a step line, what is due, and at a Ground's wrap,
-// what plays next. It keeps a place and no index, so a change that comes or goes while the song plays (a take, UNDO) never puts it out. Nothing here allocates or loops past cap::kRowEvents.
+// The song row (Project::row, Project::rowEvents): Grounds in play order and the changes that land along the way.
+// The sequencer owns the cursor. It keeps a place and no index, so an edit while the song plays never puts it out. Never allocates.
 #pragma once
 #include <stdint.h>
 #include <string.h>
@@ -16,21 +13,19 @@
 
 namespace app {
 
-// Kinds a row holds. The others point at something only RAM has (KitSwap: the staged kit; TempRelease: TEMP's log) or depend on what the
-// hand did before (MuteFlip: the row stores MuteSet, the state the flip made).
+// Not stored: kinds that point at something only RAM has (KitSwap, TempRelease) or depend on what came before (MuteFlip: the row stores the MuteSet it made).
 constexpr bool rowStores(core::LandKind k) {
     return k == core::LandKind::MuteSet || k == core::LandKind::Fill || k == core::LandKind::CardLand || k == core::LandKind::CardLift ||
            k == core::LandKind::Chord || k == core::LandKind::PhraseNow;
 }
-// A kind a later build added: kept as it is, and it plays nothing here (the house rule for ids, as the hand's cards).
+// A later build's kind: kept, plays nothing here.
 constexpr bool rowKindUnknown(core::LandKind k) { return (int)k >= core::kLandKinds; }
 
-// How long slot `s` lasts, in steps: its Ground's length, times over.
 inline uint32_t rowSlotSteps(const Project& pj, int s) {
     const RowSlot& r = pj.row[s];
     return (uint32_t)pj.grounds[r.ground].bars * cap::kStepsPerBar * r.times;
 }
-// The first change at or after step `step` of slot `s` (nRowEvents: none).
+// nRowEvents: none.
 inline int rowFirst(const Project& pj, int s, uint32_t step = 0) {
     int lo = 0, hi = pj.nRowEvents;
     while (lo < hi) {
@@ -42,8 +37,8 @@ inline int rowFirst(const Project& pj, int s, uint32_t step = 0) {
     return lo;
 }
 
-// ---- edits (main loop; under the same hold as any project edit the audio interrupt reads)
-// A slot playing `ground` once goes in at `at` (0..rowLen); the slots from there on, and their changes, move up one. False: the row is full.
+// ---- edits: main loop, under AudioHold
+// At `at` (0..rowLen), once; later slots and their changes move up. False: the row is full.
 inline bool rowSlotInsert(Project& pj, int at, int ground) {
     if (pj.rowLen >= cap::kRowSlots || at < 0 || at > pj.rowLen || ground < 0 || ground >= cap::kGrounds) return false;
     memmove(&pj.row[at + 1], &pj.row[at], sizeof(RowSlot) * (size_t)(pj.rowLen - at));
@@ -58,24 +53,22 @@ inline bool rowPlaysGround(const Project& pj, int g) {
     for (int s = 0; s < pj.rowLen; ++s) if (pj.row[s].ground == g) return true;
     return false;
 }
-// The next Ground after `from` that plays nothing, -1: none. `free`: nor does a slot of the song rest on it, so whatever is written there is heard
-// nowhere yet. `but`: not that one.
+// The next Ground after `from`, but `but`, that plays nothing; -1: none. `free`: and no slot plays it.
 inline int nextEmptyGround(const Project& pj, int from, bool free, int but = -1) {
     for (int i = 1; i < cap::kGrounds; ++i)
         if (const int g = (from + i) % cap::kGrounds; g != but && groundEmpty(pj, pj.grounds[g]) && !(free && rowPlaysGround(pj, g))) return g;
     return -1;
 }
-// The kits a slot names (Project::rowKits). A slot holds a place in that list and the list holds the name, so a kit deleted from the card,
-// or a card with other kits, leaves the song as it was written.
-inline bool rowKitUsed(const Project& pj, int i, int but = -1) {   // a slot other than `but` plays on name `i`
+// A slot holds a place in Project::rowKits, the list the name, so a kit missing from the card leaves the song as written.
+inline bool rowKitUsed(const Project& pj, int i, int but = -1) {   // by a slot other than `but`
     for (int s = 0; s < pj.rowLen; ++s) if (s != but && pj.row[s].kit == kSlotKitNamed + i) return true;
     return false;
 }
-// A name no slot plays on is free: whatever takes a slot away, or its kit off it, ends with this.
+// Call after taking a slot away, or its kit off it.
 DBOY_COLD inline void rowKitsFree(Project& pj) {
     for (int i = 0; i < cap::kRowKits; ++i) if (!rowKitUsed(pj, i)) memset(pj.rowKits[i], 0, sizeof(pj.rowKits[i]));
 }
-// Slot `at` goes, with its changes and knob moves; the later slots move down one.
+// With its changes and knob moves.
 inline void rowSlotRemove(Project& pj, int at) {
     if (at < 0 || at >= pj.rowLen) return;
     int k = 0;
@@ -93,7 +86,7 @@ inline void rowSlotRemove(Project& pj, int at) {
     memset(&pj.row[pj.rowLen], 0, sizeof(RowSlot));
     rowKitsFree(pj);
 }
-// A change as the row stores it: no grid (the step says when), no REC on a chord (a row plays a chord, it does not write one).
+// No grid (the step says when), no REC on a chord (a row never writes one).
 inline core::Landing rowStored(core::Landing l) {
     l.grid = core::LandGrid::Step;
     l.flags = 0;
@@ -101,18 +94,17 @@ inline core::Landing rowStored(core::Landing l) {
     if (l.kind == core::LandKind::MuteSet) l.v = l.v ? 1 : 0;
     return l;
 }
-// Whether `b`, landing after `a` on the same step, leaves nothing of it: a lane's mute, or the FILL key, set again.
+// `b`, landing after `a` on the same step, leaves nothing of it.
 inline bool rowReplaces(const core::Landing& a, const core::Landing& b) {
     return a.kind == b.kind && (b.kind == core::LandKind::Fill || (b.kind == core::LandKind::MuteSet && a.a == b.a));
 }
-// `what` lands `step` steps into slot `slot`, after any change already on that step (in place of one it replaces). False: the row has no room for it, there is no such
-// slot or step, or it is a kind a row cannot hold.
+// `step` steps into slot `slot`, after any change already on that step, or in place of one it replaces. False: no room, no such place, or a kind a row cannot hold.
 inline bool rowEventAdd(Project& pj, int slot, uint32_t step, const core::Landing& what) {
     if (slot < 0 || slot >= pj.rowLen || step >= rowSlotSteps(pj, slot) || !rowStores(what.kind)) return false;
     const int end = rowFirst(pj, slot, step + 1);
     int at = end;
     for (int i = rowFirst(pj, slot, step); i < end; ++i)
-        if (rowReplaces(pj.rowEvents[i].what, what)) {   // (the ones after it move down: what comes now is the last on its step)
+        if (rowReplaces(pj.rowEvents[i].what, what)) {   // the new one must be the last on its step
             memmove(&pj.rowEvents[i], &pj.rowEvents[i + 1], sizeof(RowEvent) * (size_t)(end - i - 1));
             pj.rowEvents[end - 1] = RowEvent{(uint8_t)slot, 0, (uint16_t)step, rowStored(what)};
             return true;
@@ -123,12 +115,12 @@ inline bool rowEventAdd(Project& pj, int slot, uint32_t step, const core::Landin
     ++pj.nRowEvents;
     return true;
 }
-inline int rowPlaysCard(const Project& pj, uint16_t id) {   // the first slot with a change that puts card `id` down, -1: the song does not play it
+inline int rowPlaysCard(const Project& pj, uint16_t id) {   // the first slot that lands card `id`, -1: none
     for (int i = 0; i < pj.nRowEvents; ++i)
         if (pj.rowEvents[i].what.kind == core::LandKind::CardLand && pj.rowEvents[i].what.v == id) return pj.rowEvents[i].slot;
     return -1;
 }
-// Every change and knob move of slot `s` goes; the slot stays. Returns how many changes went.
+// With its knob moves; the slot stays. Returns the changes that went.
 inline int rowSlotClear(Project& pj, int s) {
     const int from = rowFirst(pj, s), to = rowFirst(pj, s + 1), n = to - from;
     movesSlotClear(pj.moves, s);
@@ -137,9 +129,7 @@ inline int rowSlotClear(Project& pj, int s) {
     memset(&pj.rowEvents[pj.nRowEvents], 0, sizeof(RowEvent) * (size_t)n);
     return n;
 }
-// Ground `g` was `was` bars long and has its bars now (L5): in every slot that plays it, a change and a knob move keep their time round and
-// their place in it, so what was heard on the 4th time round still is. One whose place is past the Ground's new end goes: returns how many.
-// (One past its slot's last time round stays past it.) Audio held: the sequencer reads both lists at its step lines.
+// Ground `g` was `was` bars long: in every slot that plays it, changes and knob moves keep their time round and their place. Returns how many fell off the end. Under AudioHold: the sequencer reads both lists.
 DBOY_COLD inline int rowGroundBars(Project& pj, int g, int was) {
     const uint32_t from = (uint32_t)was * cap::kStepsPerBar, to = (uint32_t)pj.grounds[g].bars * cap::kStepsPerBar;
     if (from == to || !from) return 0;
@@ -179,8 +169,7 @@ inline void rowEventRemove(Project& pj, int i) {
     memset(&pj.rowEvents[pj.nRowEvents], 0, sizeof(RowEvent));
 }
 
-// Slot `at` plays on the kit called `name`: on the place that has the name, else on one no other slot uses (and that is not `sounding`,
-// the slot kit heard now). False: the song names cap::kRowKits others already.
+// Slot `at` plays on the kit `name`, never in the place of `sounding`, the slot kit heard now. False: all cap::kRowKits names are taken.
 inline bool rowKitSet(Project& pj, int at, const char* name, uint8_t sounding = 0) {
     int to = -1;
     for (int i = 0; i < cap::kRowKits && to < 0; ++i) if (strncmp(pj.rowKits[i], name, sizeof(pj.rowKits[i])) == 0) to = i;
@@ -192,9 +181,7 @@ inline bool rowKitSet(Project& pj, int at, const char* name, uint8_t sounding = 
     return true;
 }
 
-// Clamp the row to a valid one (Model.cpp's sanitize calls it): idempotent, and a valid row comes out byte-identical. A change in no
-// slot, or of a kind this build knows and a row cannot hold, goes. One past its slot's end stays and plays nothing (a slot played
-// fewer times and then more again gets it back; BARS on the song page moves each change with its time round, rowGroundBars). Order is restored without moving equal changes past each other.
+// Clamps the row to a valid one. Must be idempotent and leave a valid row byte-identical. Removes a change in no slot, or of a known kind a row cannot hold. One past its slot's end stays and plays nothing: more times bring it back.
 inline void sanitizeRow(Project& pj) {
     if (pj.rowLen > cap::kRowSlots) pj.rowLen = cap::kRowSlots;
     if (pj.nRowEvents > cap::kRowEvents) pj.nRowEvents = cap::kRowEvents;
@@ -205,8 +192,8 @@ inline void sanitizeRow(Project& pj) {
         if (r.ground >= cap::kGrounds) r.ground = 0;
         if (r.times < lim::kRowTimes.lo) r.times = (uint8_t)lim::kRowTimes.lo;
         if (r.times > lim::kRowTimes.hi) r.times = (uint8_t)lim::kRowTimes.hi;
-        r.flags = 0;   // (a kit this build lacks stays in the slot, and plays nothing new: app/KitSwap.h)
-        if (r.kit >= kSlotKitNamed && !rowKitName(pj, r.kit)) r.kit = 0;   // (no name to look for)
+        r.flags = 0;   // a kit this build lacks stays in the slot (app/KitSwap.h)
+        if (r.kit >= kSlotKitNamed && !rowKitName(pj, r.kit)) r.kit = 0;
     }
     for (auto& name : pj.rowKits) name[sizeof(name) - 1] = 0;
     rowKitsFree(pj);
@@ -216,7 +203,7 @@ inline void sanitizeRow(Project& pj) {
         if (e.slot >= pj.rowLen || !(rowStores(e.what.kind) || rowKindUnknown(e.what.kind))) continue;
         e.pad = 0;
         if (!rowKindUnknown(e.what.kind)) e.what = rowStored(e.what);
-        int at = k;   // insertion sort: at most cap::kRowEvents, and a row in order moves nothing
+        int at = k;   // insertion sort: a row in order moves nothing
         while (at > 0 && (pj.rowEvents[at - 1].slot > e.slot || (pj.rowEvents[at - 1].slot == e.slot && pj.rowEvents[at - 1].step > e.step))) {
             pj.rowEvents[at] = pj.rowEvents[at - 1];
             --at;
@@ -228,17 +215,17 @@ inline void sanitizeRow(Project& pj) {
     pj.nRowEvents = (uint16_t)k;
 }
 
-// Project `from`'s song, whole, in `to` (the audio held when `to` is the one that plays)
+// Under AudioHold when `to` is the one that plays.
 inline void rowCopy(Project& to, const Project& from) {
     memcpy(to.row, from.row, sizeof to.row);
     memcpy(to.rowEvents, from.rowEvents, sizeof to.rowEvents);
     to.nRowEvents = from.nRowEvents;
     memcpy((void*)&to.moves, &from.moves, sizeof to.moves);
-    memcpy(to.rowKits, from.rowKits, sizeof to.rowKits);   // (a slot holds a place in this list)
+    memcpy(to.rowKits, from.rowKits, sizeof to.rowKits);
     to.rowLen = from.rowLen;
     to.rowLoop = from.rowLoop;
 }
-// The song as one number (FNV-1a): whether it is still the one that was dealt. LOOP aside, which changes no slot.
+// FNV-1a of the song. Leaves LOOP out.
 inline uint32_t rowMark(const Project& pj) {
     uint32_t h = 2166136261u;
     const auto in = [&h](const void* p, size_t n) { for (size_t i = 0; i < n; ++i) h = (h ^ ((const uint8_t*)p)[i]) * 16777619u; };
@@ -247,10 +234,9 @@ inline uint32_t rowMark(const Project& pj) {
     return h;
 }
 
-// The next card the song lands after step `place` of slot `slot` (steps from the slot's first), before the song's last slot ends: its change, and
-// how many bar lines away it is (0: in this bar). null: no more cards.
+// The next card after step `place` of slot `slot`, before the song ends. bars: how many bar lines away (0: in this bar). null: none.
 inline const RowEvent* rowNextCard(const Project& pj, int slot, uint32_t place, int& bars) {
-    uint32_t from = 0;   // the slot of the change, in steps from `slot`
+    uint32_t from = 0;   // in steps from `slot`
     int s = slot;
     for (int i = rowFirst(pj, slot); i < pj.nRowEvents; ++i) {
         const RowEvent& e = pj.rowEvents[i];
@@ -262,10 +248,9 @@ inline const RowEvent* rowNextCard(const Project& pj, int slot, uint32_t place, 
     return nullptr;
 }
 
-// The export's `song` that names the row, not a Ground (audio/SongExport, app/MidiExport): the row once through, whether it loops or not.
+// The export's `song` that names the row: once through, whether it loops or not.
 constexpr int kRowSong = -1;
-// The tempo of the row's first `slots` slots from the top, as runs of steps at one tempo: fn(bpm, steps). Returns where that leaves the next one: a new
-// Ground slides from the tempo heard last, the same Ground again goes on with its own slide.
+// The tempo of the row's first `slots` slots: fn(bpm, steps) for each run at one tempo. Returns the state for the next slot: a new Ground slides from the tempo heard last.
 template <class Fn>
 inline TempoSlide rowTempos(const Project& pj, int slots, Fn&& fn) {
     TempoSlide t;
@@ -281,7 +266,7 @@ inline TempoSlide rowTempos(const Project& pj, int slots, Fn&& fn) {
     }
     return t;
 }
-// How long the row lasts once through, in samples at `rate`.
+// Once through, at `rate`.
 inline double rowSamples(const Project& pj, double rate) {
     double n = 0;
     rowTempos(pj, pj.rowLen, [&](int bpm, uint32_t steps) { n += steps * (rate * 60.0 / bpm / 4.0); });
@@ -291,15 +276,13 @@ inline double rowSamples(const Project& pj, double rate) {
 // ---- the player's cursor (audio interrupt)
 struct RowCursor {
     uint8_t slot = 0;
-    uint8_t pass = 0;     // which time through the slot's Ground, 0..times-1
+    uint8_t pass = 0;     // 0..times-1
 };
-// Start at slot `s`.
 inline void rowSeek(RowCursor& c, int s) {
     c.slot = (uint8_t)s;
     c.pass = 0;
 }
-// Step `step` of the song, counted from its first slot: the cursor there, and how far into the Ground it is. A song that goes round is as long as it
-// takes; false: the song has stopped by then.
+// The cursor at step `step` of the song. A looping song has no end; false: the song has stopped by then.
 inline bool rowLocate(const Project& pj, uint32_t step, RowCursor& c, uint32_t& pstep) {
     uint32_t all = 0;
     for (int s = 0; s < pj.rowLen; ++s) all += rowSlotSteps(pj, s);
@@ -313,25 +296,24 @@ inline bool rowLocate(const Project& pj, uint32_t step, RowCursor& c, uint32_t& 
     pstep = step % len;
     return true;
 }
-// Where the cursor is `pstep` steps into the playing Ground, in steps of its slot: where a change that lands now is placed.
+// `pstep` steps into the playing Ground, in steps of its slot: where a change that lands now is placed.
 inline uint32_t rowPlace(const Project& pj, const RowCursor& c, uint32_t pstep) {
     return (uint32_t)c.pass * pj.grounds[pj.row[c.slot].ground].bars * cap::kStepsPerBar + pstep;
 }
-// ... and in steps of the song (rowLocate's other way round).
+// The same in steps of the song.
 inline uint32_t rowSongPlace(const Project& pj, const RowCursor& c, uint32_t pstep) {
     uint32_t at = rowPlace(pj, c, pstep);
     for (int s = 0; s < c.slot; ++s) at += rowSlotSteps(pj, s);
     return at;
 }
-// A step line `pstep` steps into the playing Ground: `fn(landing)` for each change due on it, in order. A change whose step has gone by
-// (the player started mid-slot, or an edit landed while it played) is passed over, never played late.
+// At a step line: fn(landing) for each change due, in order. One whose step has gone by is never played late.
 template <class Fn>
 inline void rowDue(const Project& pj, const RowCursor& c, uint32_t pstep, Fn&& fn) {
     const uint32_t at = rowPlace(pj, c, pstep);
     for (int i = rowFirst(pj, c.slot, at); i < pj.nRowEvents && pj.rowEvents[i].slot == c.slot && pj.rowEvents[i].step == at; ++i)
         if (rowStores(pj.rowEvents[i].what.kind)) fn(pj.rowEvents[i].what);
 }
-// The playing Ground wraps. The Ground to play next, or -1: the row has ended (a row that stops, at its last slot's last time).
+// The Ground to play next, or -1: the row has ended.
 inline int rowWrap(const Project& pj, RowCursor& c) {
     if (c.slot >= pj.rowLen) return -1;
     if (c.pass + 1 < pj.row[c.slot].times) {
