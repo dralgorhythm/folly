@@ -1,9 +1,19 @@
-# Cortex-M7 (STM32H723) cross toolchain. ARM_GNU_ROOT may point at any Arm GNU Toolchain "Payload" dir.
+# Cortex-M7 (STM32H723) cross toolchain. ARM_GNU_ROOT may point at any Arm GNU Toolchain "Payload" dir (what holds bin/); without it, the one unpacked
+# at the path below, or else the arm-none-eabi-gcc on the PATH.
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_PROCESSOR arm)
 
 if(NOT DEFINED ENV{ARM_GNU_ROOT})
     set(ENV{ARM_GNU_ROOT} "$ENV{HOME}/toolchains/arm-gnu-pkg/Payload")
+    if(NOT EXISTS "$ENV{ARM_GNU_ROOT}")
+        find_program(ARM_GCC arm-none-eabi-gcc)
+        if(NOT ARM_GCC)
+            message(FATAL_ERROR "No Arm GNU toolchain: put arm-none-eabi-gcc on the PATH, or set ARM_GNU_ROOT to the folder that holds its bin/")
+        endif()
+        get_filename_component(_bin "${ARM_GCC}" DIRECTORY)
+        get_filename_component(_root "${_bin}" DIRECTORY)
+        set(ENV{ARM_GNU_ROOT} "${_root}")
+    endif()
 endif()
 set(_t "$ENV{ARM_GNU_ROOT}/bin/arm-none-eabi-")
 
