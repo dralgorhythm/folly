@@ -263,7 +263,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool wholeMix() const { return ps.mode == Mode::Mixer ? mixPages().whole() : ps.mode == Mode::Movers && moversMode_.mix(); }                 // everything's half of it (nine dots and the key)
     int mapFace() const { return ps.mode == Mode::Mixer ? mixPages().beside() : ps.mode == Mode::Info ? harmonyMode_.spot() : face(); }   // the face as the key map counts it (KeyMap.h whereAt): MIX's stages, or a page beside them
     int faces() const;
-    struct Line { int at = 0, n = 0; };   // what the arrows walk where a key has one page: the one marked, from 1 (0: none is), of how many. n 0: nothing
+    struct Line { int at = 0, n = 0; };   // what the arrows walk where a key has one page: the one marked, from 1 (0: none is; -1: they walk, and it is not one of the counted), of how many. n 0: nothing
     Line line() const;
     bool shift() const { return ps.shift; }
     bool knobShift() const { return ps.knobKey; }   // the knobs show their other layer, or go further

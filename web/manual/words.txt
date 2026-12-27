@@ -776,6 +776,7 @@ LaneIsCopied: What you copied is a whole lane. Hold {{key:PASTE}} and tap the la
 StepIsCopied: What you copied is one step. Go to {{key:STEPS}} and paste it there.
 NoteNotKept: You heard the note, but this lane's sample is cut in slices, and its steps play slices, not notes. The lane keys in {{ref:sounds}} say more.
 RecOnNotes: On {{key:STEPS}} a lane key switches a step, so there is nothing to record. Press {{key:NOTES}}, or play on {{key:HOME}}.
+PagesWithDots: Here {{key:FACE BACK}} and {{key:FACE ON}} do nothing alone. Hold {{key:SHIFT}} with them to go round the pages of {{key:INFO}}.
 OnePage: {{key:FACE BACK}} and {{key:FACE ON}} go round the pages of one key, and this key has one. {{key:LANE UP}} and {{key:LANE DOWN}} change the lane.
 NoWholeMix: This page is always one lane's or one Ground's. The whole mix is {{key:SHIFT}} with {{key:COLOUR}}, {{key:FX}} or {{key:MIX}}.
 StepNoWholeMix: A held step opens the page for that step of its lane. Let go of it first.
@@ -802,7 +803,7 @@ PickAStep: While the music plays, no step is picked until you pick one: hold its
 PickAHit: While the music plays, no hit is picked until you pick one: {{key:FACE BACK}} or {{key:FACE ON}}.
 NoMusicPast: The Grounds on that side are empty, and an arrow never brings silence. To go to one anyway, hold {{key:HOME}} and press its lane key.
 NothingCopied: Copy a lane first: {{key:COPY}}.
-NoSongCopied: Turn {{knob:PROJECTS/ROW}} to one of your songs and press {{key:COPY}} first.
+NoSongCopied: Turn {{knob:PROJECTS/ROW}} to one of your songs, hold {{key:COPY}} and press {{key:OK}} first.
 StepLocksFull: One step holds {{n:locks per step}} locks. {{key:CLEAR}} held with {{key:OK}} empties it.
 PatternLocksFull: The Ground can hold no more locks. Clear some you do not need.
 NothingToUndo: You are back as far as UNDO goes.
@@ -859,7 +860,7 @@ KitStays: That kit came with Folly, or with the card. You can delete only the on
 KitNameTaken: A kit that came with Folly has that name. The third knob changes the letter that the second one picks.
 KitNeedsName: The second knob picks a place and the third a letter. Then keep the kit again.
 KitsFull: The card holds as many kits as it can. Go to one of your own, hold {{key:CLEAR}} and press {{key:OK}}, twice.
-NoCardCopied: On HAND, the first page of {{key:DECK}}, pick a card you made and press {{key:COPY}} first.
+NoCardCopied: On HAND, the first page of {{key:DECK}}, pick a card you made, hold {{key:COPY}} and press {{key:OK}} first.
 CopiesOwnCards: Cards that come with Folly are in every song already. Only the ones you make need copying.
 PrintWantsAPass: Let the Ground play from its start to its end once. Then {{key:PRINT}} has all of it to keep.
 PrintAfterTheBar: The phrase you just chose starts on the next bar line. Let it play, then {{key:PRINT}} keeps what you heard.

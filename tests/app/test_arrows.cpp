@@ -57,9 +57,34 @@ void page(const ViewRow& row, int face, bool playing) {
     if (whole) r.shiftKey(row.key); else r.key(row.key);
     ok(r.ui->face() == was && r.ui->place() == at, std::string(row.name) + " page " + std::to_string(face + 1) + " opens again where it was left, not on " + std::to_string(r.ui->face() + 1));
 }
+
+// From a lane with three pages past one with fewer and back, by + and - and by the key: the page is still there
+void acrossEngines() {
+    for (const Place place : {Place::Excite, Place::Body}) for (const bool byKey : {false, true}) {
+        Hands r;
+        makeDemo(*r.pj);
+        const auto pages = [&](int lane) { return facesOf(place, r.pj->sounds[lane].engine); };
+        int many = -1;
+        for (int l = 0; l + 1 < cap::kLanes; ++l) if (many < 0 && pages(l) > pages(l + 1)) many = l;
+        ok(many >= 0, "(a lane with more pages than the next)");
+        r.ui->layerDown(many); r.ui->layerUp(many);
+        const Key k = viewOf(place).key;
+        r.press(k);
+        const int last = pages(many) - 1;
+        for (int i = 0; i < last; ++i) r.press(Key::Right);
+        r.press(Key::Down);
+        if (byKey) { r.press(Key::Lane); r.press(k); }
+        ok(r.ui->place() == place && r.ui->face() < pages(many + 1), "the next lane shows a page it has");
+        if (byKey) r.press(Key::Lane);
+        r.press(Key::Up);
+        if (byKey) r.press(k);
+        ok(r.ui->face() == last, std::string(viewOf(place).name) + (byKey ? ", by its key" : "") + ": back on the lane, page " + std::to_string(r.ui->face() + 1) + " of " + std::to_string(last + 1));
+    }
+}
 }  // namespace
 
 int main() {
+    acrossEngines();
     for (int v = 0; v < kViewCount; ++v)
         for (int face = 0; face < 8; ++face)
             for (const bool playing : {false, true}) if (kViews[v].place != Place::Rec) page(kViews[v], face, playing);

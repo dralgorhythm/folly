@@ -114,9 +114,9 @@ bool PlayMode::key(Key k) {
             int to = (tp.nextPat >= 0 ? tp.nextPat : tp.pat) + dir;
             if (tp.playing) {   // (an arrow never brings silence: an empty Ground is gone to by its own key, L held)
                 while (to >= 0 && to < kGrounds && to != tp.pat && groundEmpty(p_.project(), p_.project().grounds[to])) to += dir;
-                if (to < 0 || to >= kGrounds) { p_.say(dir < 0 ? Toast::LineStart : Toast::NoMusicPast); return true; }
             }
-            p_.selectPattern(clampi(to, 0, kGrounds - 1));
+            if (to < 0 || to >= kGrounds) { p_.say(dir < 0 ? Toast::LineStart : tp.playing ? Toast::NoMusicPast : Toast::LineEnd); return true; }
+            p_.selectPattern(to);
             return true;
         }
         default: return false;

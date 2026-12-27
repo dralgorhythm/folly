@@ -487,13 +487,14 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     if (plays) { if (pl != Place::Notes) { playing.add(ui.keysLatch() ? "LIT L" : "KEYS L").num(ui.sel() + 1); add(playing.c_str(), First); } lit.add("OCT ").num(app::floorDiv(ui.keyNote(0), 12) - 1); add(lit.c_str(), Count, false, true, false, pl != Place::Notes ? n - 1 : -1); }
     else if (ui.litLane() >= 0) { lit.add("LIT L").num(ui.litLane() + 1); add(lit.c_str(), First); }   // (they play on under every page: the dot puts them out)
     // What the arrows move, between them, closes the seat: a key's pages as dots, or how far along a line the mark is. With neither, no arrows
-    const int faces = ui.faces() > 1 && !ui.onChords() ? ui.faces() : 0, face = ui.face();
+    const int faces = ui.faces() > 1 && !ui.onChords() && !ui.onKnock() && !ui.onFinds() ? ui.faces() : 0, face = ui.face();
     constexpr int kPitch = 30, kPad = 14, kDot = 12, kArrowW = 14;
     const Ui::Line line = faces ? Ui::Line{} : ui.line();
     Str<12> along;
-    if (line.n > 1 || (line.n && line.at > line.n)) { if (line.at > line.n) along.add("NEXT"); else { if (line.at) along.num(line.at); else along.ch('-'); along.ch('/').num(line.n); } }
+    const bool walks = line.n > 1 || (line.n && line.at > line.n);
+    if (walks && line.at >= 0) { if (line.at > line.n) along.add("NEXT"); else { if (line.at) along.num(line.at); else along.ch('-'); along.ch('/').num(line.n); } }
     const int moves = faces ? faces * kDot : along.empty() ? 0 : Canvas::measure(F::kMono400_16, along.c_str());
-    int movesW = moves && !ui.verbName() ? moves + 2 * kArrowW : 0;   // (C, P or a dot held needs the room: what it would take)
+    int movesW = (moves || walks) && !ui.verbName() ? moves + 2 * kArrowW : 0;   // (C, P or a dot held needs the room: what it would take)
     // before the words, a mark for what is on whatever the page: REC, SOLO, which silences the other lanes until it is let go, and TEMP and FILL while held
     const Mark on[] = {recMark(ui), ui.soloing() ? Mark{"SOLO", kCapInk, false} : Mark{}, ui.tempHeld() ? Mark{"TEMP", kCapInk, false} : Mark{}, Mark{ui.swellHeld(), kCapInk, false},
                        plays && (ui.thrown(0) | ui.thrown(1)) ? Mark{"THROWN", kCapInk, false} : Mark{}};   // (the lanes' own lamps say which, where they stand)

@@ -25,8 +25,6 @@
     X(LitOff, "LIT NOTES OUT")                              \
     X(LitFull, "EIGHT LIT AT MOST")                         \
     X(LitNotKept, "REC SKIPS LIT NOTES")                    \
-    X(LaneStart, "START OF THE LANE")                       \
-    X(LaneEnd, "END OF THE LANE")                           \
     X(LaneEndsAt, "LANE ENDS AT #")                         \
     X(NoHigher, "NO HIGHER THAN THIS")                      \
     X(NoLower, "NO LOWER THAN THIS")
@@ -324,7 +322,7 @@
     X(NoEffectInPlace, "NO EFFECT HERE YET")                \
     X(EffectCopied, "@ COPIED")                             \
     X(EffectPasted, "@ ON LANE #")                          \
-    X(NoEffectCopied, "NO EFFECT COPIED YET")               \
+    X(NoEffectCopied, "NO EFFECT COPIED YET") \
     X(NothingToClear, "NOTHING TO CLEAR HERE")              \
     X(AlreadyDefaults, "ALREADY AT DEFAULTS")               \
     X(CpuGaveUp, "CPU: @")                                  \
@@ -412,20 +410,20 @@
     X(KnobsWait, "LET GO OF @ TO TURN A KNOB") \
     X(NoChordHere, "NO CHORD HERE YET") \
     X(ChordCopied, "CHORD # COPIED") \
-    X(NoChordCopied, "NO CHORD COPIED") \
+    X(NoChordCopied, "NO CHORD COPIED: HOLD C, PRESS " GLYPH_OK) \
     X(SlotCopied, "SLOT # COPIED") \
-    X(NoSlotCopied, "NO SLOT COPIED") \
+    X(NoSlotCopied, "NO SLOT COPIED: HOLD C, PRESS " GLYPH_OK) \
     X(PickAStep, "PICK A STEP FIRST: HOLD ITS KEY") \
     X(PickAHit, "PICK A HIT FIRST: " GLYPH_LEFT " OR " GLYPH_RIGHT) \
     X(NoMusicPast, "NO MUSIC PAST HERE: HOLD L, PRESS A LANE KEY") \
     FOLLY_HOUSE_ERRORS(X) \
-    X(NoSongCopied, "NO SONG COPIED: C ON ONE COPIES IT") \
+    X(NoSongCopied, "NO SONG COPIED: HOLD C, PRESS " GLYPH_OK) \
     X(MoversBusy, "ALL FOUR ARE BUSY: SET ONE TO OFF") \
     X(KitStays, "@ IS NOT ONE YOU KEPT: IT STAYS") \
     X(KitNameTaken, "NAME TAKEN: CHARACTER TYPES ANOTHER") \
     X(KitNeedsName, "NO NAME: CHARACTER TYPES ONE") \
     X(KitsFull, "# KITS: " GLYPH_RING GLYPH_OK " DELETES YOURS") \
-    X(NoCardCopied, "NO CARD COPIED: C COPIES YOURS") \
+    X(NoCardCopied, "NO CARD COPIED: HOLD C, PRESS " GLYPH_OK) \
     X(CopiesOwnCards, "A FACTORY CARD: EVERY SONG HAS IT") \
     X(StepLocksFull, "STEP LOCKS FULL: " GLYPH_RING GLYPH_OK " CLEARS THEM") \
     X(PatternLocksFull, "NO ROOM FOR MORE LOCKS") \
@@ -483,6 +481,7 @@
     X(ExportFailed, "EXPORT FAILED") \
     X(CardFull, "CARD FULL: TOP F, THEN " GLYPH_RING GLYPH_OK " DELETES A SONG") \
     X(OnePage, "ONE PAGE HERE")                             \
+    X(PagesWithDots, "OTHER PAGES: " GLYPH_SHIFT " + " GLYPH_LEFT " OR " GLYPH_RIGHT) \
     X(NoWholeMix, "@ HAS NO WHOLE MIX")                     \
     X(StepNoWholeMix, "A STEP HAS NO WHOLE MIX")            \
     X(NoCardOnKey, "KEY # IS EMPTY")
