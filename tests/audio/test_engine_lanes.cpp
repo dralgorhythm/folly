@@ -713,7 +713,7 @@ int main() {
             for (int how = 0; how < 3; ++how) {
                 std::vector<float> a;
                 bool numbers = sounds(d, wild.engine, how, a) == 0 && !a.empty();   // (the lane would end such a voice and be silent: the engine is what is tried here)
-                for (const float x : a) numbers = numbers && std::fabs(x) < 1000.0f;   // (60 dB over full scale: a filter gone, not a level turned up; no number fails it too)
+                for (const float x : a) numbers = numbers && std::fabs(x) < audio::EngineLanes::kGone;   // (60 dB over full scale: a filter gone, not a level turned up; no number fails it too)
                 if (!numbers) {
                     std::printf("   %s, %s, way %d: a sample that is no number:", d->name, what, how);
                     for (int i = 0; i < d->nParams; ++i) if (wild.engine[i] < d->params[i].lo || wild.engine[i] > d->params[i].hi) std::printf(" %s=%d", d->params[i].name, wild.engine[i]);

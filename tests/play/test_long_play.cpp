@@ -350,6 +350,7 @@ struct Player {
         inst->watch();
         inst->prebuild();
         if (inst->fxFault()) { fail("an effect went non-finite"); inst->clearFx(); }
+        if (inst->voicesGone()) fail("a lane ended its voices: an engine's sound was no number (EngineLanes::endGone silences it before the output, so it is asked for here)");
         float l[kBlock], r[kBlock];
         uint32_t rx[2 * kBlock];
         for (int b = 0; b < n; ++b, samples += kBlock) {

@@ -34,6 +34,7 @@ class WaveBanks;
 class EngineLanes {
    public:
     static constexpr int kSeg = 32;               // the contract's longest segment: the board's whole block in one call
+    static constexpr float kGone = 1000.0f;       // an engine's sample this far over full scale (60 dB), or no number: its voices are ended (endGone())
     static constexpr int kGlide = 16;             // a sliding lane is rendered this many samples at a time
     static constexpr int32_t kNoVoice = -1;
 
@@ -170,7 +171,7 @@ class EngineLanes {
     void partNotes(int lane, bool on) { lanes_[lane].parted = on; }
     static constexpr int slotOf(int32_t handle) { return (int)((uint32_t)handle >> 24); }
     int sounding(int lane) const { return lanes_[lane].voices; }   // voices the lane holds
-    uint32_t goneEnded() const { return goneEnded_; }   // times a lane ended its voices because their sound was no number (kGone): a test asks, and it is 0
+    uint32_t goneEnded() const { return goneEnded_; }   // times a lane ended its voices because their sound was no number (kGone): the instrument passes it on (voicesGone), and it is 0
     bool busy(int lane) const;                  // a voice, a steal fade or COLOUR's tail still sounds
     float cost(int lane) const;                 // voice units now: the engine's cost per sounding voice, plus COLOUR (governor and meter)
     float sendReverb(int lane) const { return lanes_[lane].cp.sendReverb; }   // COLOUR's sends (design L7): what the lane gives the shared effects
@@ -276,7 +277,6 @@ class EngineLanes {
     static constexpr int kSway = 128;             // a mover's gains get there in four blocks: SQUARE's edge is no click
     static constexpr float kSweepStep = 0.5f;     // octaves a block: SQUARE's whole swing takes 15 ms
     static constexpr float kTailWorth = 0.003f;   // -50 dB, after the lane's gain
-    static constexpr float kGone = 1000.0f;       // an engine's sample this far over full scale (60 dB), or no number: its voices are ended (endGone())
     static constexpr int kSpareVoices = 4;
     static constexpr float kStealBlocks = 4.0f;   // a steal renders the old voice's fade at once: two blocks of it, at up to twice cost()'s average
     static constexpr float kPartUnits = 0.25f;    // an engine call of its own for notes a mover parts from the lane's (partNotes)
