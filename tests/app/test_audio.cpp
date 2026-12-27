@@ -580,15 +580,16 @@ struct InstRig {
     }
 };
 
-// SCATTER by hand: with the song stopped, and inside one step while it plays, no two taps land on the same spot, and a hit the song plays lands where it did
+// SCATTER and DRIFT by hand: with the song stopped, no two taps sound the same
 static void testScatterByHand(SampleLib* lib) {
     for (const core::UnitId unit : {core::unit::Modal, core::unit::String}) {
         const int scatter = unit == core::unit::Modal ? (int)engines::modal::SCATTER : (int)engines::string::SCATTER;
-        const auto taps = [&](int wide) {   // three taps, far apart: does the second sound as the first did, and the third?
+        const auto taps = [&](int wide, int drift = 0) {   // three taps, far apart: does the second sound as the first did, and the third?
             InstRig r(lib);
             Sound& so = r.pj->sounds[0];
             makeSound(so, unit, engines::paramsOf);
             so.params[scatter] = (int16_t)wide;
+            so.colour[engines::colour::DRIFT] = (int16_t)drift;
             so.mute = 0;
             r.inst->setClockMs([] { return (uint32_t)(gBlock * 32 * 10 / 441); });   // the board's clock, in ms
             r.run(8);
@@ -606,6 +607,7 @@ static void testScatterByHand(SampleLib* lib) {
         };
         ok(taps(0) == 2, "with no SCATTER every tap is the same");
         ok(taps(1000) == 0, "with SCATTER no two taps by hand, the song stopped, land on the same spot");
+        ok(taps(0, 1000) == 0, "and with DRIFT up no two sound the same");
     }
 }
 
