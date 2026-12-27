@@ -1,7 +1,7 @@
 # An effect a lane holds
 
 **Files:** `core/Id.h` (its id) · `fx/lane/<Effect>.cpp` (all of it, with its `EffectDesc`) · `fx/lane/LaneFx.cpp` (`kEffects`) · `tests/core/ids/lane_fx.ids` · `tests/fx/lane_fx.cpp` (its case) ·
-`core/PictureId.h`, `gfx/scenes/` and `kPlaces` in `gfx/pages/SlotPage.cpp` (its place) · `tests/app/test_effect_pages.cpp`, `ScreenStates.h`, `test_screen_budget.cpp` ·
+`core/PictureId.h`, `gfx/scenes/` and `kPlaces` in `gfx/pages/SlotPage.cpp` (its place) · `tests/app/test_effect_pages.cpp`, `test_effect_scenes.cpp`, `ScreenStates.h`, `test_screen_budget.cpp` ·
 LEDGER (the rows `fx.lane.<name>[.<model>]` come from the registry) · `kSlotLoads` in `board/SessionParts.cpp` (a card times it) · `content/kits/card.json` (a kit that holds it).
 The shortest to copy: `fx/lane/Crush.cpp`.
 

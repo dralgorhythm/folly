@@ -28,10 +28,11 @@ An effect every lane shares is a model in `fx/FxModels.h`: `docs/CHANGING.md`.
 ## In this order
 
 1. **Bounds,** in the test and nowhere else, committed before the kernel. If one fails, the kernel is wrong, not the bound. A preset that sounds right and breaks one: the bound
-   changes in a pull request of its own that says why, because no check sees a bound that got looser.
-2. **The kernel,** one preset at a time, with its property tests and goldens.
+   changes in a pull request of its own that says why, because no check sees a bound that got looser, and whoever owns that sound reviews it.
+2. **The kernel,** one preset at a time, with its property tests and goldens. A golden outside its bounds fails, even the kernel's first. A kernel never emits probes: a test that
+   needs the reason reads the host's trace (`core/Probe.h`).
 3. **Its picture,** and a state in `tests/app/ScreenStates.h`, so that `screens_golden` and `text_fit` see it. A row in `tests/app/test_screen_budget.cpp` and in LEDGER, "Screens".
 4. **Its cost:** `tools/arm_check.py` names each count the ledger lacks. Give it the row, and say what runs.
-5. **Its set:** presets, a kit, a Starter (`docs/PRESET_STRATEGY.md`). `tools/feature_sets.py check` names what is missing, and `units` what the unit itself lacks.
+5. **Its set:** presets, a kit, a Starter (`docs/PRESET_STRATEGY.md`). `tools/feature_sets.py check` names what is missing, and the test `units` what the unit itself lacks.
 6. **The browser:** `emcmake cmake -S tests -B build-kernels && cmake --build build-kernels -j4 && ctest --test-dir build-kernels` runs the same tests as WASM. CI does it too.
 7. If the contract lacked something, say in the pull request what, and what you bent to fit it.

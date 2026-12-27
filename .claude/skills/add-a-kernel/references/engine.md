@@ -2,7 +2,8 @@
 
 **Files:** `core/Id.h` (its id; `playsSample()` if it plays samples) · `engines/<Engine>.h`, `.cpp` (the sound, `kParamDefs`, its pages, presets and `kDesc`) · `engines/Registry.cpp` (its row) ·
 `app/Params.cpp` (`kEnginePresets`, for BROWSE) · `gfx/scenes/Scenes.cpp` (its places behind EXCITE and BODY) · `tests/core/ids/<engine>.ids`, `points.ids` · `tests/engines/test_<engine>.cpp` ·
-`tests/qemu/costs.cpp` (a `sweep` line), `kernels.cpp` (rows `engine.<name>`) and LEDGER · `tests/app/ScreenStates.h`, `test_screen_budget.cpp` · `content/engines/presets.json`.
+`tests/qemu/costs.cpp` (a `sweep` line), `kernels.cpp` (rows `engine.<name>`) and LEDGER · `tests/app/ScreenStates.h`, `test_screen_budget.cpp` · `content/engines/presets.json` ·
+the lists kept by hand: `ENGINES`, `SAMPLE_ENGINES` in `tools/prs.py`, the engines with presets in `tests/app/test_presets.cpp`, `kRows` in `tests/engines/test_bend.cpp` if its pitch is followed.
 A short one to copy: `engines/Drum.cpp`.
 
 ## Rules
@@ -15,6 +16,7 @@ A short one to copy: `engines/Drum.cpp`.
 - A knob named `TUNE` is the whole sound's pitch: `Display::Pitch`, with 600 as written if the sound follows a key. Call no other knob that.
 - Honour the `shed` masks, so that what the load control takes stays away.
 - Pass each segment's peak to a `dsp::Level` in the loop that writes it: the voice thief and the load control read `level`. Set `kDecaysHeld` if the sound falls away under a held key.
+- Built at `-Os` unless `firmware/CMakeLists.txt` lists it: `-O2` for one whose loops of small calls get dearer, or only the inline flag, as BOW's. Count it both ways.
 - `presetRows(kPresets)` comes last in the row, before the optional members.
 - A note struck again doesn't click (1 to 2 ms). No NaN, no denormals.
 

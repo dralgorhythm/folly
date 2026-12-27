@@ -5,7 +5,7 @@
 //   base  the project's sounds and effects, written by the main loop. A knob is one aligned int16 store, which is atomic; anything wider is
 //         written under an AudioHold.
 //   eff   base with the overlays laid on: a trial sound, a step's locks, effects the Ground switched off. Written only by the audio interrupt.
-//         The patch path reads eff, never base.
+//         The patch path reads eff, never base. What a listen adds comes last, over eff (`ModIn`).
 // recompose() copies what changed from base to eff once a block and sets a dirty bit per changed 32-bit word.
 // generation() moves whenever a sound's patch would differ, so a patch built in the main loop can be checked before use.
 // Header-only, to inline into the interrupt's code in ITCM.

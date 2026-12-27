@@ -162,7 +162,7 @@ def check(deck, params, knobs, main=None):
             errs.append("%s: says no effect but has effects" % tag)
         life = c.get("life_bars", 0)
         if not isinstance(life, int) or not 0 <= life <= 16:
-            errs.append("%s: life_bars is 0 (stays) to 16 bars (L26)" % tag)
+            errs.append("%s: life_bars is 0 (stays) to 16 bars" % tag)
         if len(effects) > 3:
             errs.append("%s: a card has at most 3 effects (cap::kCardFx)" % tag)
         for e in effects:
