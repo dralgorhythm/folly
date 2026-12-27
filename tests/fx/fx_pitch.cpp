@@ -8,9 +8,9 @@
 
 namespace {
 constexpr float kSr = 44100.0f;
-constexpr int kBlock = 32;          // count-ok: the section's chunk
+constexpr int kBlock = 32;
 constexpr float kTimeMs = 200.0f;   // the delay time under test
-constexpr int kRepeats = 4;         // count-ok: repeats checked
+constexpr int kRepeats = 4;
 
 // renders `seconds`, input from `in(t)`, appends the left wet output
 void render(fx::FxDelay& d, std::vector<float>& out, float seconds, int& t, float (*in)(int)) {
@@ -37,7 +37,7 @@ int checkRepeats(const std::vector<float>& y, int at, const char* what) {
         for (int i = c - 1000; i <= c + 1000; ++i) if (fabsf(y[(size_t)i]) > pk) { pk = fabsf(y[(size_t)i]); arg = i; }
         float other = 0.0f;
         for (int i = c - 1000; i <= c + 1000; ++i) if (std::abs(i - arg) > 64) other = fmaxf(other, fabsf(y[(size_t)i]));
-        const bool ok = std::abs(arg - c) <= 4 && other < 0.15f * pk;   // count-ok: samples of slack (the loop filters smear the click)
+        const bool ok = std::abs(arg - c) <= 4 && other < 0.15f * pk;
         std::printf("%s repeat %d: %+d samples off TIME, second tap %.0f%% %s\n", what, k, arg - c, 100.0f * other / pk, ok ? "ok" : "FAIL");
         fails += ok ? 0 : 1;
     }

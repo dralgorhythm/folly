@@ -387,7 +387,7 @@ int main() {
     // a place that stood still while it was uncovered glides to the sound of now, and one that did not is there at once
     for (const bool arrives : {true, false}) {
         uint8_t low[spectrum::kPitches], high[spectrum::kPitches];
-        for (int i = 0; i < spectrum::kPitches; ++i) low[i] = 60, high[i] = 120;   // count-ok: half dB
+        for (int i = 0; i < spectrum::kPitches; ++i) low[i] = 60, high[i] = 120;
         uint32_t at = 5000;
         const uint32_t key = 90 + arrives;
         for (int n = 0; n < 60; ++n) Heard(key, at += 33, low, nullptr, true);

@@ -14,12 +14,12 @@ static void ok(bool c, const char* what, double v) {
 
 int main() {
     constexpr float kSr = 44100.0f;
-    constexpr int kMax = 64;   // count-ok: the section's chunk
-    const int sizes[] = {32, 7, 64, 1, 33};   // count-ok: block lengths, cycled
+    constexpr int kMax = 64;
+    const int sizes[] = {32, 7, 64, 1, 33};
     const char* const names[] = {"PLATE", "ROOM", "CLOUD"};
     const fx::FxPlate::Layout layouts[] = {fx::FxPlate::PLATE, fx::FxPlate::ROOM, fx::FxPlate::CLOUD};
-    for (int layout = 0; layout < 3; ++layout)   // count-ok: the layouts above
-      for (float size : {0.8f, 0.0f}) {   // count-ok: large lines, and the smallest (ROOM's shortest)
+    for (int layout = 0; layout < 3; ++layout)
+      for (float size : {0.8f, 0.0f}) {
         static fx::FxPlate a, b;
         for (fx::FxPlate* p : {&a, &b}) {
             p->prepare(kSr);
@@ -32,16 +32,16 @@ int main() {
         bool same = true;
         long n = 0;
         for (int k = 0; n < (long)(6.0f * kSr); ++k) {   // past the 64K ring twice
-            const int len = sizes[k % 5];   // count-ok: the sizes above
-            if (k % 400 == 399)   // count-ok: and SIZE turned to the other end and back: the fades are the same in both loops (#297)
+            const int len = sizes[k % 5];
+            if (k % 400 == 399)
                 for (fx::FxPlate* p : {&a, &b}) {
-                    p->set(k / 400 % 2 ? size : 0.8f - size, size > 0.0f ? 3.0f : 1.0f, 6000.0f, 40.0f, 1.0f, 120.0f, 0.7f);   // count-ok
+                    p->set(k / 400 % 2 ? size : 0.8f - size, size > 0.0f ? 3.0f : 1.0f, 6000.0f, 40.0f, 1.0f, 120.0f, 0.7f);
                     p->glideSize();
                 }
             float in[kMax], al[kMax], ar[kMax], bl[kMax], br[kMax];
             for (int i = 0; i < len; ++i) {
                 seed = seed * 1664525u + 1013904223u;
-                in[i] = (n + i) % 20000 < 3000 ? (float)(seed >> 9) / 8388608.0f - 1.0f : 0.0f;   // count-ok: bursts of noise
+                in[i] = (n + i) % 20000 < 3000 ? (float)(seed >> 9) / 8388608.0f - 1.0f : 0.0f;
             }
             a.process(in, al, ar, len);
             b.process(in, bl, br, len);

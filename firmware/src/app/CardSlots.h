@@ -16,6 +16,7 @@ public:
 
     // One slot, after a change to it: thirty slots are not read again for that. A card that does not answer: as has().
     void refresh(int i) {
+        if (coming_ == i) coming_ = -1;
         look(i);
         lookForLeft(i);
     }
@@ -43,6 +44,7 @@ public:
     }
     // `song` is on its way to that empty slot (CardStore::keepLeft): it is of that tape from now on, and refresh(i) says whether it came to it.
     void takes(int i, const Project& song) {
+        coming_ = (int8_t)i;
         ++other_[i];
         has_[i] = true;
         info_[i] = SlotInfo();   // (no save: the next look is not another one's)
@@ -51,13 +53,15 @@ public:
     }
     // It did not come to it: the slot is empty as before, and the song is not of that tape, whatever a card that goes in later has there.
     void missed(int i) {
+        coming_ = -1;
         ++other_[i];
         has_[i] = false;
         info_[i] = SlotInfo();
     }
 
     // Every slot is to be read afresh, by readOne() or by the next query. A picture drawn meanwhile (info() const) has them as they were.
-    void readAgain() { toLook_ = toRead_ = kAll; }
+    // But the slot a song is on its way to, where the card has nothing yet: refresh(i) reads that.
+    void readAgain() { toLook_ = toRead_ = coming_ >= 0 ? kAll & ~(1u << coming_) : kAll; }
 
     // The next slot that was not read yet. False: there is none, and the card was not touched.
     bool readOne() {
@@ -129,6 +133,7 @@ private:
     SlotInfo info_[kCardSlots];
     bool has_[kCardSlots] = {};
     uint8_t other_[kCardSlots] = {};
+    int8_t coming_ = -1;   // takes(); -1: none
     uint32_t toLook_ = kAll, toRead_ = kAll;   // a bit a slot: not looked at yet; and not whether it was left with changes
 };
 

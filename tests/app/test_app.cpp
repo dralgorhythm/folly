@@ -1169,7 +1169,7 @@ static void testSampler() {
     r.key(Key::Lane); ok(r.ui->mode() == Mode::Play, "L from a sound page");
     r.key(Key::Osc1); ok(r.ui->mode() == Mode::World && r.ui->place() == Place::World, "WORLD opens its page (U04)");
     r.key(Key::Osc1); ok(r.ui->mode() == Mode::Play, "and its key again goes home");
-    r.page(PG_SAMP); r.turn(7, 1); ok(r.lane(7).smpParam(PG_SAMP, 7) == 1, "AMP page works for a sampler lane (choke group)"); r.home();
+    r.page(PG_SAMP); r.turn(5, 1); ok(r.lane(7).smpParam(PG_SAMP, 7) == 1, "AMP page works for a sampler lane (choke group)"); r.home();
     r.step(); r.lockStep(2, Key::Flt1); ok(r.ui->lockOpen() && r.ui->page() == PG_SMP, "a step held and EXCITE on the sampler lane: its lock");
     r.turn(1, 5); ok(r.lane(7).st[2].hasLock(lockKey(PG_SMP, 1)), "sample START can be p-locked");
     r.key(Key::Flt1); r.ui->tick(); ok(r.ui->mode() == Mode::Step && !r.ui->lockOpen(), "the key again with a lock open goes back to STEP, the lock closed");
@@ -1572,7 +1572,7 @@ static void testTheatreLayers() {
     r.key(Key::Mixer);
     const auto gold = [&](int i) { return ((const Ui&)*r.ui).theatre()->gold(i); };
     const auto rests = [&] { r.sv.now += 301; r.ui->tick(); };
-    ok(r.label(0) == "LEVEL 1" && r.label(1) == "PAN 1" && r.label(5) == "PUMP 1", "the lane's: " + r.labels(0) + "," + r.labels(4));
+    ok(r.label(0) == "REVERB 1" && r.label(1) == "PAN 1" && r.label(5) == "PUMP 1" && r.label(7) == "LEVEL 1", "the lane's: " + r.labels(0) + "," + r.labels(4));
     const uint32_t lane = r.cell(0).col;
     r.ui->keyDown(Key::Spare);
     ok(r.label(0) == "ALL FILTER" && r.label(1) == "WIDTH" && r.label(2) == "LOW" && r.label(3) == "HIGH" && r.label(4) == "COMP" && r.label(5) == "PUMP LENGTH" && r.label(7) == "MAIN", "everything's: " + r.labels(0) + "," + r.labels(4));
@@ -1585,23 +1585,23 @@ static void testTheatreLayers() {
     const int main = r.pj->master;
     r.ui->turn(7, -1);
     ok(r.pj->master == main - 1, "a click there is one value");
-    const int16_t send = r.pj->sounds[0].colour[engines::colour::REVERB];
+    const int16_t level = r.pj->sounds[0].colour[engines::colour::LEVEL];
     r.ui->keyUp(Key::Spare);
     ok(gold(7) && !gold(0) && r.label(7) == "MAIN", "the knob key let go too soon: the knob that turns stays what it is, the others go");
     r.ui->turn(7, -1);
-    ok(r.pj->master == main - 2 && r.pj->sounds[0].colour[engines::colour::REVERB] == send, "its last click is still MAIN's");
+    ok(r.pj->master == main - 2 && r.pj->sounds[0].colour[engines::colour::LEVEL] == level, "its last click is still MAIN's");
     rests();
     ok(!gold(7), "it rested: it is the lane's again");
     r.ui->turn(7, 5);
-    ok(r.pj->master == main - 2 && r.pj->sounds[0].colour[engines::colour::REVERB] != send, "and turns the lane's send");
+    ok(r.pj->master == main - 2 && r.pj->sounds[0].colour[engines::colour::LEVEL] != level, "and turns the lane's level");
     rests();
-    r.ui->turn(0, -4);   // LEVEL, then FILTER with the same knob: two gestures
+    r.ui->turn(0, 4);   // REVERB, then FILTER with the same knob: two gestures
     rests();
-    const int16_t level = r.pj->sounds[0].colour[engines::colour::LEVEL], filter = r.pj->fx.punch[kPunchAmount];
+    const int16_t send = r.pj->sounds[0].colour[engines::colour::REVERB], filter = r.pj->fx.punch[kPunchAmount];
     r.farTurn(0, -6);
     ok(r.pj->fx.punch[kPunchAmount] != filter, "FILTER turns");
     r.key(Key::SongK);
-    ok(r.pj->fx.punch[kPunchAmount] == filter && r.pj->sounds[0].colour[engines::colour::LEVEL] == level, "UNDO takes the gold turn alone");
+    ok(send && r.pj->fx.punch[kPunchAmount] == filter && r.pj->sounds[0].colour[engines::colour::REVERB] == send, "UNDO takes the gold turn alone");
     rests();
     r.farTurn(4, 2);   // COMP
     rests();
@@ -1684,7 +1684,7 @@ static void testLaneKeyHands() {
         const auto level = [&](int l) { return r.pj->sounds[l].colour[engines::colour::LEVEL]; };
         const int16_t was[] = {level(1), level(2), level(3)};
         for (int i = 1; i < 4; ++i) { r.ui->layerDown(i, 0, 0); r.run(1); }
-        r.ui->turn(0, -10);
+        r.ui->turn(7, -10);
         ok(level(1) < was[0] && level(2) < was[1] && level(3) < was[2], "and the lanes held still turn together");
         for (int i = 1; i < 4; ++i) r.ui->layerUp(i);
         for (int i = 0; i < 64; ++i) { r.run(8); r.ui->tick(); }
@@ -2179,7 +2179,7 @@ static void testCost() {
         setSend(*o.pj, 0, 1, 80);
         ok(voiceTotal(*o.pj) > kVoiceBudget, "a project that asks too much goes over: " + std::to_string(voiceTotal(*o.pj)));
     }
-    r.key(Key::Mixer); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "LEVEL 1" && r.label(1) == "PAN 1" && r.label(5) == "PUMP 1" && r.label(6) == "DELAY 1", "MIX: LEVEL PAN LOW HIGH / COMP PUMP DELAY REVERB, all the lane's: " + r.labels(0) + "," + r.labels(4));
+    r.key(Key::Mixer); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "REVERB 1" && r.label(1) == "PAN 1" && r.label(5) == "PUMP 1" && r.label(6) == "DELAY 1" && r.label(7) == "LEVEL 1", "MIX: REVERB PAN LOW HIGH / COMP PUMP DELAY LEVEL, all the lane's: " + r.labels(0) + "," + r.labels(4));
     r.turn(1, 3); r.key(Key::SongK); ok(has(r.toast(), "UNDONE: LANE 1 PAN") && !has(r.toast(), "PAN 1"), "and UNDO names the lane once: " + r.toast());
     r.sv.now += 1000; r.ui->tick();
     r.ui->keyDown(Key::Spare); r.turn(1, -3); r.ui->keyUp(Key::Spare); r.key(Key::SongK); ok(has(r.toast(), "UNDONE: ALL WIDTH"), "a knob of everything's is named so: " + r.toast());
@@ -2332,7 +2332,7 @@ static void testMixMovers() {
 // A knob that does nothing until another is up is dim until it is
 static void testWaits() {
     struct Wait { core::UnitId engine; Key page; int knob, with; };
-    for (const Wait& w : {Wait{core::unit::Modal, Key::Flt1, 7, 1}, {core::unit::Modal, Key::Flt2, 7, 6}, {core::unit::String, Key::Flt1, 2, 1}, {core::unit::Fm, Key::Flt1, 7, 2}, {core::unit::Fm, Key::Flt2, 7, 6}}) {
+    for (const Wait& w : {Wait{core::unit::Modal, Key::Flt1, 3, 1}, {core::unit::Modal, Key::Flt2, 7, 6}, {core::unit::String, Key::Flt1, 2, 1}, {core::unit::Fm, Key::Flt1, 7, 2}, {core::unit::Fm, Key::Flt2, 3, 2}}) {
         Rig r;
         makeSound(r.pj->sounds[r.ui->sel()], w.engine, engines::paramsOf);
         r.key(w.page);
@@ -2434,7 +2434,7 @@ static void testHarmony() {
     r.key(Key::Info);
     ok(r.ui->mode() == Mode::Info && r.ui->face() == 0, "INFO opens on HARMONY");
     static const char* const kLabels[] = {"CHORD", "STACK", "BARS", "PUSH", "BASS", "VOICING", "SPREAD", "OCTAVE"};
-    static const char* const kUpper[] = {"KEY", "SCALE", "WANDER", "ADVANCE", "TURNAROUND", "STACK", "SPREAD", "RATE"};
+    static const char* const kUpper[] = {"KEY", "STACK", "RATE", "ADVANCE", "SCALE", "WANDER", "SPREAD", "TURNAROUND"};
     bool labels = true;
     for (int i = 0; i < 8; ++i) labels = labels && r.label(i) == kLabels[i];
     ok(labels, "HARMONY's knobs are the chord you stand at: CHORD STACK BARS PUSH / BASS VOICING SPREAD OCTAVE");
@@ -2510,16 +2510,16 @@ static void testHarmony() {
     r.key(Key::Spare);
     labels = true;
     for (int i = 0; i < 8; ++i) labels = labels && r.label(i) == kUpper[i];
-    ok(labels, "the knob key: KEY SCALE WANDER ADVANCE / TURNAROUND and the Ground's STACK SPREAD RATE");
-    r.turn(5, 1); ok(pg.stack == 1, "the Ground's STACK: a seventh");
-    r.turn(7, 1); ok(pg.rate == 2, "RATE: two bars a chord");
-    r.turn(2, 1); ok(pg.wander > 0, "WANDER");
-    r.turn(4, 1); ok(pg.turnaround == 1 && r.val(4) == "ON", "TURNAROUND");
+    ok(labels, "the knob key: KEY, the Ground's STACK, RATE, ADVANCE / SCALE WANDER SPREAD TURNAROUND");
+    r.turn(1, 1); ok(pg.stack == 1, "the Ground's STACK: a seventh");
+    r.turn(2, 1); ok(pg.rate == 2, "RATE: two bars a chord");
+    r.turn(5, 1); ok(pg.wander > 0, "WANDER");
+    r.turn(7, 1); ok(pg.turnaround == 1 && r.val(7) == "ON", "TURNAROUND");
     Ground& g = r.pj->grounds[r.tp.pat];
     r.turn(3, 1); ok(pg.advance == ADV_BAR && has(r.toast(), "NO WORLD"), "ADVANCE with no world on the Ground stays on BAR and says why: " + r.toast());
     g.worlds[0].type = core::unit::Fireflies; g.worlds[1].type = core::unit::Sandpile;
     const int inA = worlds::find(core::unit::Fireflies)->channels, inB = worlds::find(core::unit::Sandpile)->channels;
-    r.turn(3, 1); ok(pg.advance == ADV_WORLD && pg.world == 0 && pg.channel == 0 && r.cell(7).dis && r.val(3) == "FIRE FLY 1", "ADVANCE: FIREFLIES' first channel; RATE is then dimmed: " + r.val(3));
+    r.turn(3, 1); ok(pg.advance == ADV_WORLD && pg.world == 0 && pg.channel == 0 && r.cell(2).dis && r.val(3) == "FIRE FLY 1", "ADVANCE: FIREFLIES' first channel; RATE is then dimmed: " + r.val(3));
     for (int i = 0; i < inA; ++i) r.turn(3, 1);
     ok(pg.world == 1 && pg.channel == 0 && r.val(3).substr(0, 5) == "SAND ", "past its channels, SANDPILE's: " + r.val(3));
     for (int i = 0; i < inB + 3; ++i) r.turn(3, 1);
@@ -2902,7 +2902,7 @@ static void testLearn() {
         cc(r, 23, 127);
         ok(r.ui->thrown(0) & 8, "a lane key ends the wait too");
         cc(r, 23, 0);
-        r.mix(); learn(r, 0); cc(r, 74, 0);
+        r.mix(); learn(r, 7); cc(r, 74, 0);
         const int16_t level = r.pj->sounds[1].colour[engines::colour::LEVEL];
         asked();
         cc(r, 74, 127);
@@ -3069,7 +3069,7 @@ static void testLearn() {
         // a line of MIDI.TXT that no knob wrote: a sampler's value past its pages. It is nobody's, and no table is read past its end to say so
         // (a build with the address and undefined-behaviour checks is what sees the read; here, only that it stays nothing)
         bool none = true;
-        for (int i = kLanePages * kParamsPerPage; i < 256; ++i) none &= !knobSpot(*r.pj, 0, KnobRef{KnobRef::Value, 0, (uint8_t)i, core::unit::Sampler}, at);   // count-ok: a byte
+        for (int i = kLanePages * kParamsPerPage; i < 256; ++i) none &= !knobSpot(*r.pj, 0, KnobRef{KnobRef::Value, 0, (uint8_t)i, core::unit::Sampler}, at);
         ok(none, "a sampler's value past its pages is no knob");
     }
     {   // the file: junk is skipped, the longest list fits
@@ -3193,7 +3193,7 @@ static void testMorph() {
         uint32_t seed = 7;
         const auto dice = [&](int n) { seed = seed * 1664525u + 1013904223u; return (int)((seed >> 16) % (uint32_t)n); };
         int differ = 0, undone = 0;
-        for (int i = 0; i < 1200; ++i) {   // count-ok: rounds
+        for (int i = 0; i < 1200; ++i) {
             const int what = dice(8), x = dice(8), d = dice(2) ? 3 : -3, at = dice(128);
             if (dice(2)) cc(a, 89, at);
             for (Rig* r : {&a, &b}) {
@@ -3424,8 +3424,8 @@ static void testSongNames() {
 
 static void testProjectFile() {
     Rig r;
-    r.harmony(); r.key(Key::Spare); ok(r.ui->mode() == Mode::Info && r.label(0) == "KEY" && r.label(1) == "SCALE", "HARMONY, a level up: T1 KEY, T2 SCALE");
-    r.turn(0, 9); r.turn(1, 2); ok(r.pj->key == 9 && std::string(kScales[r.pj->scale].name) == "MINOR", "A minor");
+    r.harmony(); r.key(Key::Spare); ok(r.ui->mode() == Mode::Info && r.label(0) == "KEY" && r.label(4) == "SCALE", "HARMONY, a level up: KEY, and SCALE under it");
+    r.turn(0, 9); r.turn(4, 2); ok(r.pj->key == 9 && std::string(kScales[r.pj->scale].name) == "MINOR", "A minor");
     r.turn(0, -9); r.turn(1, -2);
     r.key(Key::Spare);
     r.memory(); ok(r.ui->mode() == Mode::ProjectM && r.label(4) == "ROW", "MEMORY: ROW picks the row");
@@ -3901,20 +3901,20 @@ static void testFx() {
         const auto model = [&](int by) { r.key(Key::Spare); r.turn(0, by); r.key(Key::Spare); };
         r.mixPage(MixPages::SendA);
         model(1);
-        ok(has(r.labels(4), "CROSS") && r.val(5) == "100%", "PINGPONG crosses from the first click: " + r.labels(4) + " " + r.val(5));
+        ok(has(r.labels(0), "CROSS") && r.val(2) == "100%", "PINGPONG crosses from the first click: " + r.labels(0) + " " + r.val(2));
         for (int i = 0; i < 4; ++i) model(1);
-        ok(has(r.labels(4), "INTERVAL") && r.val(5) == "+12", "PITCH climbs an octave: " + r.val(5));
+        ok(has(r.labels(0), "INTERVAL") && r.val(2) == "+12", "PITCH climbs an octave: " + r.val(2));
         std::string stops;
-        for (int i = 0; i < 7; ++i) { r.turn(5, -1); stops += r.val(5) + " "; }
+        for (int i = 0; i < 7; ++i) { r.turn(2, -1); stops += r.val(2) + " "; }
         ok(stops == "+7 +5 0 -5 -7 -12 -12 " && r.pj->fx.delay[kFxCharacter] == 0, "INTERVAL is a stop a click: " + stops);
         r.mixPage(MixPages::SendB);
         model(1); model(1);
         ok(!strcmp(fxDef(FX_REVERB, kFxModel).list[r.pj->fx.reverb[kFxModel]], "SPRING") && !has(r.labels(4), "MOD"), "SPRING has no MOD: " + r.labels(4));
         r.pj->fx.reverb[2] = 127;
-        ok(r.val(2) == "4.0 kHz", "DAMP reads what SPRING plays: " + r.val(2));
-        r.turn(2, -1);
+        ok(r.val(5) == "4.0 kHz", "DAMP reads what SPRING plays: " + r.val(5));
+        r.turn(5, -1);
         ok(r.pj->fx.reverb[2] == 63, "and is heard from its first click down");
-        r.turn(2, 99);
+        r.turn(5, 99);
         ok(r.pj->fx.reverb[2] == 64, "SPRING's DAMP ends at 4 kHz");
     }
     {
@@ -4201,9 +4201,9 @@ static void testParts() {
         static_cast<Panel&>(*r.ui).selectLane(6);
         r.key(Key::Mixer);
         const int16_t was = r.pj->sounds[6].colour[engines::colour::LEVEL], next = r.pj->sounds[5].colour[engines::colour::LEVEL];
-        r.turn(0, -3);
+        r.turn(7, -3);
         ok(r.pj->sounds[6].colour[engines::colour::LEVEL] < was && r.pj->sounds[5].colour[engines::colour::LEVEL] == next,
-           "MIXER T1 is the selected lane's level, and only its");
+           "MIX's last knob is the selected lane's level, and only its");
         r.home();
     }
     {   // the budget and the ladder count the sounds that play
@@ -8036,11 +8036,11 @@ static void testMixHold() {
     r.ui->settle();
     const int other = level(2), master = r.pj->master;
     r.ui->layerDown(1); r.ui->layerDown(4);
-    const auto knob = [&] { UiFrameState f; r.ui->settle(); r.ui->frame(f); return std::string(f.cells[0].label.c_str()); };
+    const auto knob = [&] { UiFrameState f; r.ui->settle(); r.ui->frame(f); return std::string(f.cells[7].label.c_str()); };
     ok(has(knob(), " +1"), "the knob says one more lane turns with it: " + knob());
-    r.turn(0, -4);
+    r.turn(7, -4);
     ok(level(1) == -120 && level(4) == -220 && level(2) == other, "two keys held: both levels move by the same, no other");
-    for (const auto& [knob, colour] : {std::pair{2, engines::colour::LOW}, {3, engines::colour::HIGH}, {4, engines::colour::COMP}}) {   // count-ok: their places
+    for (const auto& [knob, colour] : {std::pair{2, engines::colour::LOW}, {3, engines::colour::HIGH}, {4, engines::colour::COMP}}) {
         r.sv.now += 1000;   // (a turn of its own)
         const std::vector<int16_t> was(r.pj->sounds[1].colour, r.pj->sounds[1].colour + cap::kColourParams);
         r.turn(knob, 3);
@@ -8055,7 +8055,7 @@ static void testMixHold() {
     ok(r.pj->master != master && level(1) == -120, "with the knob key held it is still the whole mix");
     r.sv.now += 400;
     r.ui->layerUp(1);
-    r.turn(0, -1);
+    r.turn(7, -1);
     ok(level(1) == -120 && level(4) == -225, "one key let go: its lane stays");
     r.ui->layerUp(4);
     r.key(Key::SongK);
@@ -8215,7 +8215,7 @@ static void testSoundLandsInItsRegister() {
         r.key(Key::Ok);
     };
     const auto heard = [&](int lane, int ground) { return r.pj->grounds[ground].lanes[lane].root + tunedBy(r.pj->sounds[lane].engine, r.pj->sounds[lane].params, engines::paramsOf); };
-    constexpr int kLane = 5, kFmBass = 10, kFmPluck = 11, kStringBass = 19, kStringPluck = 18;   // count-ok: rows of the engines' own presets, named by the checks below
+    constexpr int kLane = 5, kFmBass = 10, kFmPluck = 11, kStringBass = 19, kStringPluck = 18;
     r.tap(kLane);
     LaneHead& h = r.pj->grounds[0].lanes[kLane];
     const int root = h.root, gate = h.gate;
@@ -8227,7 +8227,7 @@ static void testSoundLandsInItsRegister() {
     r.key(Key::SongK);
     ok(h.root == root && h.gate == gate && r.pj->grounds[9].lanes[kLane].root != 0, "one undo: ROOT as it was");
     load(kFmBass);
-    h.root = (uint8_t)(h.root + 5);   // count-ok: a hand moves it
+    h.root = (uint8_t)(h.root + 5);
     const int mine = heard(kLane, 0);
     load(kStringBass);
     const Sound& so = r.pj->sounds[kLane];
@@ -8821,7 +8821,7 @@ static void testKitGroups() {
     };
     card("A CLUB", 1);
     card("FROM BEFORE", 0);
-    card("FROM LATER", 200);   // count-ok: a group this build does not know
+    card("FROM LATER", 200);
     r.home();
     r.key(Key::PartK);
     for (int i = 0; i < 30; ++i) r.ui->turn(0, -1);

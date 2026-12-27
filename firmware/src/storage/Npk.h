@@ -5,16 +5,14 @@
 #include <stdint.h>
 #include <string.h>
 
-// A data pack (NPK1, tools/bake_pack.py is the format's home) read in place: the header and the section table are checked against the file,
-// then a section is read by offset when it is wanted, so a pack of megabytes (PRISM's card banks) never sits in memory. Every number is
-// little endian; every length is checked against the file; a reader skips a tag it does not know.
+// A data pack (NPK1; tools/bake_pack.py is the format's home) read in place: a section is read by offset when wanted, so a big pack never sits in memory.
+// Little endian; every length is checked against the file; a reader skips a tag it does not know.
 //   header 16 bytes: "NPK1", u16 format (1), u16 sections, u32 file size, u32 CRC-32 (zlib) of bytes 16..size
 //   table  sections x 12 bytes: 4-byte tag, u32 offset from the file start, u32 length
-// npkOpen does not read the whole file for its CRC (a 3 MB pack would stall the main loop): a section that needs to be trusted carries its own
-// CRC (audio/WaveBanks.h "BANK"), and npkCrcOk checks the file's for a pack small enough to read through.
+// npkOpen does not check the file's CRC (a 3 MB pack would stall the main loop): a section that must be trusted carries its own (audio/WaveBanks.h
+// "BANK"), and npkCrcOk checks a small pack's.
 namespace storage {
 
-// Where a pack's bytes come from: a card file on the board, a file or a buffer in the host tests.
 class NpkSource {
    public:
     virtual ~NpkSource() {}
@@ -33,7 +31,7 @@ inline uint32_t npkRd32(const uint8_t* p) { return npkRd16(p) | (npkRd16(p + 2) 
 inline void npkWr16(uint8_t* p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
 inline void npkWr32(uint8_t* p, uint32_t v) { npkWr16(p, v); npkWr16(p + 2, v >> 16); }
 
-// CRC-32 (zlib's) in steps: from 0xFFFFFFFF, complement at the end.
+// CRC-32 (zlib's) in steps: start from 0xFFFFFFFF, complement at the end.
 inline uint32_t npkCrcUpdate(uint32_t c, const uint8_t* d, size_t n) {
     for (size_t i = 0; i < n; ++i) {
         c ^= d[i];
@@ -42,7 +40,7 @@ inline uint32_t npkCrcUpdate(uint32_t c, const uint8_t* d, size_t n) {
     return c;
 }
 
-// The header and the table's place in the file. false: not a pack this firmware reads.
+// false: not a pack this firmware reads.
 inline bool npkOpen(NpkSource& s, uint16_t& sections) {
     uint8_t h[kNpkHeader];
     const uint32_t size = s.size();
@@ -54,7 +52,7 @@ inline bool npkOpen(NpkSource& s, uint16_t& sections) {
     return true;
 }
 
-// Section i of an opened pack. false: it lies outside the file (or over the table).
+// false: section i lies outside the file or over the table.
 inline bool npkSection(NpkSource& s, uint16_t sections, int i, NpkSection& out) {
     if (i < 0 || i >= sections) return false;
     uint8_t e[kNpkEntry];
@@ -66,7 +64,7 @@ inline bool npkSection(NpkSource& s, uint16_t sections, int i, NpkSection& out) 
     return out.offset >= table && out.offset <= size && out.bytes <= size - out.offset;
 }
 
-// The whole file against the header's CRC, read through buf. For small packs only.
+// For small packs only.
 inline bool npkCrcOk(NpkSource& s, uint8_t* buf, uint32_t bufBytes) {
     uint8_t h[kNpkHeader];
     if (!bufBytes || !s.readAt(0, h, kNpkHeader)) return false;

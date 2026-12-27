@@ -27,7 +27,7 @@ int main() {
     static float bl[2][kFeeds][kBlock], br[2][kFeeds][kBlock];
     float gain[kFeeds];
     for (int p = 0; p < kFeeds; ++p) gain[p] = 1.0f;
-    const int blocks = (int)(1.0f * sr) / kBlock, hitBlock = 10, hitAt = 17;   // count-ok: one second, a start in block 10 at sample 17
+    const int blocks = (int)(1.0f * sr) / kBlock, hitBlock = 10, hitAt = 17;
     float prev = 0.5f, maxStep = 0.0f, low = 1.0f, at10ms = 1.0f, at700ms = 0.0f;
     bool untouched = true;
     const uint32_t sounding = (1u << 1) | (1u << 2);
@@ -71,7 +71,7 @@ int main() {
     d.endCall();
     ok(ran && env[4] == 0.0f && env[5] > 0.0f, "a start lands on its sample", env[5]);
     // DUCK DEPTH (COMP value 8) through apply: 0 leaves a ducked part alone, half pulls it to half
-    for (int depth : {0, 50}) {   // count-ok: DEPTH 0 % and 50 %
+    for (int depth : {0, 50}) {
         static fx::FxSection c;
         c.init(sr);
         app::FxSettings fs;
@@ -80,7 +80,7 @@ int main() {
         c.apply(fs, 120);
         c.setDuckAmount(1, 1.0f);
         float least = 1.0f;
-        for (int k = 0; k < 40; ++k) {   // count-ok: about 30 ms, past the attack and the hold
+        for (int k = 0; k < 40; ++k) {
             float* pl[kFeeds];
             float* pr[kFeeds];
             for (int p = 0; p < kFeeds; ++p) {

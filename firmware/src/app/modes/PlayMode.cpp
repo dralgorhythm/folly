@@ -22,10 +22,7 @@ bool PlayMode::needsFilter(const Bind& b) const {
 void PlayMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings' signature, the panel's eight knobs
     const int s = p_.ps.sel;
     if (p_.ps.knobKey) {   // what lies behind each of them
-        setBind(b, 0, BD::Swing);
-        setBind(b, 1, FxMode::FxParam, kAllReso);
-        setBind(b, 2, FxMode::FxParam, kAllPump);
-        setBind(b, 3, FxMode::FxParam, kAllWidth);
+        FxMode::bindBandBehind(b);
         setBind(b, 4, BD::SendB, s);
         setBind(b, 5, FxMode::LaneColour, engines::colour::RESO);
         setBind(b, 6, BD::LanePump, s);

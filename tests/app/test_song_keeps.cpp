@@ -282,9 +282,9 @@ struct Session {
                 if (!r.ui->slotPages().choosing()) r.key(Key::Ok);
                 r.ui->turn(0, one(2) ? 1 + one(5) : -1 - one(5));
                 rest();
-                for (int i = 1; i < 4; ++i) if (one(2)) { r.ui->turn(i, one(5) - 2); rest(); }   // count-ok: MODEL, PRESET, PLACE
+                for (int i = 1; i < 4; ++i) if (one(2)) { r.ui->turn(i, one(5) - 2); rest(); }
                 if (!r.ui->slotPages().choosing() || r.ui->slotPages().desc()) r.key(Key::Ok);
-                for (int i = 0; i < 8; ++i) if (one(2)) r.ui->turn(i, one(41) - 20);   // count-ok: the knobs
+                for (int i = 0; i < 8; ++i) if (one(2)) r.ui->turn(i, one(41) - 20);
                 if (!one(4)) r.shiftKey(Key::Ok);
                 effects += song() != before;
                 break;
@@ -293,10 +293,10 @@ struct Session {
                 done.push_back("MOVER");
                 aLane();
                 r.key(Key::Amp);
-                r.ui->turn(one(4), one(61) - 30);   // count-ok: the four depths
+                r.ui->turn(one(4), one(61) - 30);
                 r.key(Key::Right);
                 r.ui->turn(0, one(2) ? 60 : one(30));
-                r.ui->turn(3, one(18));   // count-ok: a pattern's place
+                r.ui->turn(3, one(18));
                 r.ui->turn(1, one(61) - 30);
                 moved += song() != before;
                 break;
@@ -359,7 +359,7 @@ void fullOfEffects(const SampleLib* lib) {
         ++n;
     }
     movesSort(pj.moves.v, pj.moves.n);
-    ok(n > 6, std::to_string(n) + " effects in one song");   // count-ok: more than two lanes' worth
+    ok(n > 6, std::to_string(n) + " effects in one song");
     sameAgain("a song full of effects", pj, lib);
 }
 }  // namespace

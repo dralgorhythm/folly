@@ -3,7 +3,7 @@
 // equal the untouched run's (a shadowed world hands its lanes back to the home copy), and the values TEMP moved are home from the first block after
 // the landing (PUNCH) or once the glide is over (GLIDE: the listen points glide over a beat, the rest jump). Cases: PUNCH and GLIDE at the 16th,
 // PUNCH at the bar, a second press before the landing (the hold goes on), TEMP + PRINT (the tweak stays), and a release while stopped.
-// Prints "feel 3 pass|fail" for the slice report's demo score (tools/slice_report.py).
+// Prints "feel 3 pass|fail".
 //   ctest --test-dir tests/build -R temp
 #include <stdio.h>
 

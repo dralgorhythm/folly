@@ -50,7 +50,7 @@ void knobs() {
             r.ui->layerDown(0); rests(r, 500); r.ui->layerUp(0);   // (held a while, the knobs are the step's)
             rests(r, 500);
             const Shot was = shot(r);
-            r.ui->turn(k, k == 7 ? -20 : k == 2 ? 20 : k == 5 ? -40 : 4);   // count-ok: PROB, ENERGY and VELOCITY start at an end or near it
+            r.ui->turn(k, k == 7 ? -20 : k == 2 ? 20 : k == 5 ? -40 : 4);
             rests(r, 1000);
             const int moved = differ(was, shot(r));
             CHECK(moved >= 9, "lane %d: %s is seen (%d pixels)", lane + 1, kNames[k], moved);

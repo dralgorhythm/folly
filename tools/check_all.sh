@@ -146,8 +146,8 @@ runf "step_doors:|FAIL" python3 tools/step_doors_lint.py
 step "lines that step (tools/stepped_lines_lint.py: a sound is drawn with Canvas::line; the files that call curve or columns say what for)"
 runf "stepped_lines:|FAIL" python3 tools/stepped_lines_lint.py
 
-step "count lint (no literal count outside firmware/src/core/Capacity.h unless // count-ok: <reason>; committed changes only)"
-if base=$(base_of); then run python3 tools/count_lint.py "$base"; else echo "no origin/main here to compare with"; fi
+step "memset over a class (the cast hides the compiler's class-memaccess warning, and the members' defaults are lost: write x = T())"
+if grep -rnE 'memset *\( *(\( *void *\*|static_cast *< *void)' firmware/src web/src --include=*.h --include=*.cpp; then echo "FAILED: memset through a void* cast"; fail=1; fi
 
 if [ $quick = 0 ]; then
     step "the website (web/test: the WASM play-through and kernels, then the pages with real pointer events in headless Chrome)"

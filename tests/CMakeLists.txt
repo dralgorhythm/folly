@@ -739,7 +739,7 @@ add_test(NAME wave_banks_bake COMMAND bake_banks ${_wt_dir} ${CMAKE_CURRENT_BINA
 set_tests_properties(wave_banks_bake PROPERTIES FIXTURES_SETUP banks_small)
 add_test(NAME wave_banks_baked COMMAND wave_banks_test ${CMAKE_CURRENT_BINARY_DIR}/banks_small.npk ${_wt_dir})
 set_tests_properties(wave_banks_baked PROPERTIES FIXTURES_REQUIRED banks_small)
-# A preset on two card banks as the board plays it; web/test/banks.cjs holds the WASM build to the same golden. FX_HALF_RATE: the board's build, and drumboy_hr
+# A preset on two card banks as the board plays it; web/test/banks.cjs holds the WASM build to the same golden. FX_HALF_RATE: the board's build, and the page's
 get_target_property(_bank_srcs render_song SOURCES)
 list(REMOVE_ITEM _bank_srcs app/render_song.cpp)
 add_executable(bank_preset app/bank_preset.cpp ${_bank_srcs} ../firmware/src/audio/WaveBanks.cpp)

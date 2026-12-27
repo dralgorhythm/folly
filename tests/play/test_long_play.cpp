@@ -231,7 +231,7 @@ void laneEffects(Project& pj, uint32_t seed) {
     std::mt19937 rng(seed + 77);
     for (int i = 0; i < cap::kLaneFxRunning; ++i) {
         fx::lane::Record& r = pj.sounds[i % kLanes].slots.rec[i / kLanes];
-        const fx::lane::EffectDesc& d = i < 2 ? *fx::lane::find(core::unit::LaneAmp) : *fx::lane::at((int)(rng() % (uint32_t)fx::lane::count()));   // count-ok: the two AMPs
+        const fx::lane::EffectDesc& d = i < 2 ? *fx::lane::find(core::unit::LaneAmp) : *fx::lane::at((int)(rng() % (uint32_t)fx::lane::count()));
         r = {};   // (the demo's bell has a DELAY here, with more values than most)
         r.effect = d.id;
         for (int k = 0; k < d.nParams; ++k) r.v[k] = (int16_t)(d.params[k].lo + (int)(rng() % (uint32_t)(d.params[k].hi - d.params[k].lo + 1)));
@@ -262,7 +262,7 @@ struct Player {
     std::unique_ptr<HotSound[]> hotRoom{new HotSound[cap::kHotSet]};
     HotSet hotSet;
     PlayServices sv;
-    midi::SpscQueue<64> in, control;   // count-ok: Instrument's queues
+    midi::SpscQueue<64> in, control;
     std::unique_ptr<audio::Instrument> inst{new audio::Instrument};
     std::unique_ptr<Ui> ui;
     std::vector<uint8_t> arena = std::vector<uint8_t>(gfx::kFrameArenaBytes);
@@ -438,7 +438,7 @@ struct Player {
         std::mt19937 rng((uint32_t)x.a << 16 | x.c);
         if (tp->playing) tap(Key::Stop);
         tap(viewOf(Place::Info).key);
-        for (int n = 0; n < 4 && !ui->onKnock() && !ui->onFinds(); ++n) tap(Key::Right);   // count-ok: INFO's faces
+        for (int n = 0; n < 4 && !ui->onKnock() && !ui->onFinds(); ++n) tap(Key::Right);
         if (x.b % 3 == 0) tap(Key::Right);
         ++reached[ui->onKnock() ? "the knock" : ui->onPorch() ? "the porch" : ui->onFinds() ? "FINDS" : "INFO, no shore"];
         if (x.b % 2) run(1500);

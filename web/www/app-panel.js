@@ -46,15 +46,14 @@ export function createPanel({ engine, startAudio, sent }) {
     // nothing will come: say why, and light nothing
     failed(why) { dead = true; plateKeys.PLAY.el.classList.remove("kept"); plateNote(why); },
     frame(m) {
-      screen(m.px);
+      if (m.px) screen(m.px);   // (none when nothing changed)
       plateLeds(m.leds);
       plateKnobs(m.knobs);
       plateState(m.state);
     },
     buildKeys() { buildPlate({ send, startAudio, master: () => $("#master") }); },
     tick() {
-      if (!$("#tab-panel").classList.contains("on") || !engine.ready) return;
-      engine.requestFrame();
+      if (engine.ready) engine.requestFrame();
     },
   };
 }

@@ -269,10 +269,10 @@ static void testOlderIsRefused() {
 
     // a build of 2026-12-26 that kept an older song left a mark on what was to sound as it did: four places
     const auto endOf = [&](size_t rec) { return rec + 2 + (size_t)(f[rec] | f[rec + 1] << 8); };
-    const size_t owns = endOf(own) - 5 * cap::kChordSlots - 2;   // count-ok: what each chord has of its own, and the table's two sizes
+    const size_t owns = endOf(own) - 5 * cap::kChordSlots - 2;
     size_t world = endOf(own) + 1;
     for (int l = 0; l < cap::kLanes; ++l) world = endOf(world);
-    const struct { const char* what; size_t at; } marks[] = {{"a chord sound on a chord step", first + 1}, {"MIN9", owns - 7}, {"PEAK", owns - 5}, {"a World's MISCHIEF", endOf(world + 1) - 1}};   // count-ok: back over laneFxOff, PEAK and fitted
+    const struct { const char* what; size_t at; } marks[] = {{"a chord sound on a chord step", first + 1}, {"MIN9", owns - 7}, {"PEAK", owns - 5}, {"a World's MISCHIEF", endOf(world + 1) - 1}};
     for (const auto& m : marks) {
         x = f;
         ok(x[m.at] == 0, m.what);
@@ -921,7 +921,7 @@ static void testKits() {
     memset(&kb, 0, sizeof kb);
     ok(readKit(src, c, kb, registryParams) && !memcmp(&ka, &kb, sizeof ka), "a kit loads back byte for byte");
     ok(save(kb) == kf, "kit: save-load-save is byte-identical");
-    ok(kb.group == 3 && kf[kFileHeaderBytes - 1] == 3, "its group is the header's last byte");   // count-ok: the group given above
+    ok(kb.group == 3 && kf[kFileHeaderBytes - 1] == 3, "its group is the header's last byte");
     std::vector<uint8_t> later = kf;
     later[kFileHeaderBytes - 1] = 250;
     MemSource ls(later);
@@ -1161,14 +1161,14 @@ static void testMovers() {
     makeTypical(a);
     app::Mover* m = a.sounds[4].movers;
     m[0] = {app::moverWave(audio::Wave::Wander), app::MTGT_PITCH, (uint8_t)audio::WaveStart::Once, app::MFOL_PER_BAR, -321, -555, -750, 999, 2345};
-    m[1] = {200, 201, 9, 9, 500, 48, 0, 0, 0};   // count-ok: ids no build has yet
+    m[1] = {200, 201, 9, 9, 500, 48, 0, 0, 0};
     m[3] = app::moverOn(app::MSRC_VALUE, app::MTGT_PAN, -1000);
     sanitize(a, registryParams);
-    ok(m[1].source == 200 && m[1].target == 201 && m[1].start == 9 && m[1].follow == 9, "a mover of a later build is kept");   // count-ok: the same ids
+    ok(m[1].source == 200 && m[1].target == 201 && m[1].start == 9 && m[1].follow == 9, "a mover of a later build is kept");
     ok(load(save(a), b) && !memcmp(&a, &b, sizeof a), "four movers come back as they were, in their places");
-    m[0].depth = 1001; m[0].rate = -4001; m[0].skew = 1001; m[0].phase = 1000; m[0].fade = 10001;   // count-ok: one past each end
+    m[0].depth = 1001; m[0].rate = -4001; m[0].skew = 1001; m[0].phase = 1000; m[0].fade = 10001;
     sanitize(a, registryParams);
-    ok(m[0].depth == 1000 && m[0].rate == -4000 && m[0].skew == 1000 && m[0].phase == 0 && m[0].fade == 10000, "what no knob can set is brought to the end it passed");   // count-ok: the ends
+    ok(m[0].depth == 1000 && m[0].rate == -4000 && m[0].skew == 1000 && m[0].phase == 0 && m[0].fade == 10000, "what no knob can set is brought to the end it passed");
 }
 
 // The number of the preset a lane plays, in a song and in a kit: whole, up to the end of the factory's second range (app/PresetFile.h presetOwner).
@@ -1188,7 +1188,7 @@ static void testPresetNumbers() {
     for (const int n : kNumbers) { song = song && b.sounds[l].preset == n; kit = kit && kb.sounds[l++].preset == n; }
     ok(song, "the song keeps each number");
     ok(kit, "and so does the kit");
-    a.sounds[0].preset = (int16_t)32768;   // count-ok: a number past them, as an int16 holds it
+    a.sounds[0].preset = (int16_t)32768;
     sanitize(a, registryParams);
     ok(a.sounds[0].preset == -1, "one kept for a later range is no preset");
 }
@@ -1199,14 +1199,14 @@ static void testLaneFx() {
     const size_t plain = save(a).size();
     fx::lane::Settings& s = a.sounds[4].slots;
     s.rec[0] = {core::unit::LaneDelay, {800, 1, 9, 300, 200, 100, 50, 25}};
-    s.rec[2] = {250, {-7, 9000, 3}};   // count-ok: an id no build has yet
+    s.rec[2] = {250, {-7, 9000, 3}};
     s.swap(0, 2);
     sanitize(a, registryParams);
-    ok(s.rec[2].effect == 250 && s.rec[2].v[1] == 9000 && s.places()[0] == 2 && s.places()[2] == 0, "an effect of a later build is kept, in its place");   // count-ok: the same id
+    ok(s.rec[2].effect == 250 && s.rec[2].v[1] == 9000 && s.places()[0] == 2 && s.places()[2] == 0, "an effect of a later build is kept, in its place");
     const std::vector<uint8_t> f = save(a);
     ok(load(f, b) && !memcmp(&a, &b, sizeof a), "a lane's effects come back as they were, in their order");
     ok(f.size() == plain + 2 + cap::kLaneFx * sizeof(fx::lane::Record), "and a lane without any takes one byte of the file");
-    s.rec[0].v[0] = 2000; s.rec[0].v[1] = -5; s.order = 77; s.spare[0] = 9;   // count-ok: past each end
+    s.rec[0].v[0] = 2000; s.rec[0].v[1] = -5; s.order = 77; s.spare[0] = 9;
     sanitize(a, registryParams);
     ok(s.rec[0].v[0] == 1000 && s.rec[0].v[1] == 0 && s.order == 0 && s.spare[0] == 0, "what no knob can set is brought to the end it passed");
 
@@ -1371,7 +1371,7 @@ static void testLaneFxGrown() {
 
     // the next one: a file of today, whose reader knows an effect with a value more
     makeTypical(a);
-    a.sounds[4].slots.rec[0] = {core::unit::LaneChorus, {500}};   // count-ok: any lane
+    a.sounds[4].slots.rec[0] = {core::unit::LaneChorus, {500}};
     sanitize(a, registryParams);
     static int had;
     registryParams(core::unit::LaneChorus, &had);

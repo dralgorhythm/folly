@@ -49,6 +49,12 @@ void FxMode::bindBand(Bind b[kKnobs]) {
     setBind(b, 2, BD::Energy);
     setBind(b, 3, BD::Master);
 }
+void FxMode::bindBandBehind(Bind b[kKnobs]) {
+    setBind(b, 0, BD::Swing);
+    setBind(b, 1, FxParam, pack(FX_PUNCH, kPunchReso));
+    setBind(b, 2, FxParam, pack(FX_COMP, kFxDuckDepth));
+    setBind(b, 3, FxParam, pack(FX_PUNCH, kPunchWidth));
+}
 
 bool FxMode::describeBand(const Bind& b, Cell& c) const {
     if (!describe(b, c)) return false;
