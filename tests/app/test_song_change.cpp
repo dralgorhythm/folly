@@ -376,6 +376,49 @@ static void testSourceClick() {
     ok(!strcmp(r.pj->name, "NEW ONE") && r.isNew(), "the click made before the line is not the new song's: lane 3's source " + std::to_string(r.pj->grounds[2].lanes[2].under));
 }
 
+// The same for the lists of Worlds and of effects, on a page that looks the same in both songs.
+static void testListClick() {
+    for (const Place at : {Place::World, Place::Fx}) {
+        const std::string what = at == Place::World ? "a World" : "an effect";
+        Rig r;
+        r.play(2); r.to(3);
+        r.ui->layerDown(2); r.ui->layerUp(2);
+        r.ui->keyDown(viewOf(at).key); r.ui->keyUp(viewOf(at).key);
+        if (at == Place::Fx) r.ui->keyDown(Key::Spare);
+        r.load(3);
+        const auto landed = r.tp.song.landed;
+        for (int b = 0; b < 2000000 && r.tp.song.landed == landed; ++b) { r.ui->turn(0, b % 2 || !b ? 1 : -1); r.block(); }   // a hand to and fro on the knob up to the line
+        ok(r.ui->place() == at && r.tp.song.landed != landed && r.tp.pat == 2, "(" + what + " is being chosen as the song lands, on the same Ground)");
+        for (int b = 0; b < 400; ++b) r.block();
+        ok(!strcmp(r.pj->name, "NEW ONE") && r.isNew(), what + " chosen before the line is not the new song's");
+    }
+}
+
+// PROJECTS gives way to HOME as the song lands. A knob that turns on is still the list's: its click in the very pass after leaves what it leaves a
+// pass later, once the song is in.
+static void testTurnRunsOn() {
+    for (int enc = 0; enc < 8; ++enc) {
+        std::unique_ptr<Project> later;
+        for (const bool in : {true, false}) {
+            Rig r;
+            r.play(); r.to(3);
+            r.ui->keyDown(Key::File); r.ui->keyUp(Key::File);
+            r.load(3);
+            const auto landed = r.tp.song.landed;
+            for (int b = 0; b < 2000000 && r.tp.song.landed == landed; ++b) {
+                if (b % 8 == 0) r.ui->handTurn(enc, 1);
+                r.seq->process(32, r.sv.now);
+                r.sv.now += 1;
+                if (r.tp.song.landed == landed || in) r.ui->tick();
+            }
+            r.ui->handTurn(enc, 1);
+            for (int b = 0; b < 400; ++b) r.block();
+            if (in) { later.reset(new Project(*r.pj)); continue; }
+            ok(!memcmp((const void*)later.get(), (const void*)r.pj.get(), sizeof(Project)), "knob " + std::to_string(enc) + " turning on as the song lands leaves what it leaves a pass later");
+        }
+    }
+}
+
 static void testNoRow() {
     Rig r;
     while (r.made->rowLen) rowSlotRemove(*r.made, 0);
@@ -2112,6 +2155,8 @@ int main() {
     testOnKit(false);
     testSameLine();
     testSourceClick();
+    testListClick();
+    testTurnRunsOn();
     testNoRow();
     testMoves();
     testAlone();

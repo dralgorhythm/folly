@@ -40,6 +40,7 @@ class WorldMode final : public ModeController {
     bool choosing() const;          // the level above: what the World runs by
     bool listing() const;           // the names are on show
     void settle();                  // each pass of the main loop
+    void otherSong() { pick_.end(); }   // (a World still being chosen was for the old one's lane)
     Choices choices() const;        // the names to choose from: the Worlds, or the presets on the level above
     const char* choiceName(int i) const;
     void level(bool on);
