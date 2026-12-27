@@ -51,6 +51,7 @@ MEMORY
   RAM_D1  (xrw)    : ORIGIN = 0x24000000,   LENGTH = 320K
   RAM_D2  (xrw)    : ORIGIN = 0x30000000,   LENGTH = 32K
   RAM_D3  (xrw)    : ORIGIN = 0x38000000,   LENGTH = 16K
+  NOTES    (rw)    : ORIGIN = 0xC0000000, LENGTH = 40K   /* the start of the SDRAM: .sdram_bss, below. The heap begins where that ends, so this is a limit and not a cost */
   PACKED   (rx)    : ORIGIN = 0xC1000000 - PACKED_BYTES, LENGTH = PACKED_BYTES   /* the end of the SDRAM (firmware/CMakeLists.txt); the rest is the heap (memory/SdramHeap.h) */
 }
 
@@ -85,7 +86,7 @@ SECTIONS
   .startup :
   {
     . = ALIGN(4);
-    *(EXCLUDE_FILE(*/src/board/MadeLate.cpp.*) .text.startup EXCLUDE_FILE(*/src/board/MadeLate.cpp.*) .text.startup.*)
+    *(EXCLUDE_FILE(*/src/board/MadeLate.cpp.* */src/gfx/*) .text.startup EXCLUDE_FILE(*/src/board/MadeLate.cpp.* */src/gfx/*) .text.startup.*)
     *(.text._ZN7engines6colour5resetERNS0_5StateE)   /* one of them calls it (fx/MixGrit.h) */
   } >FLASH
 
@@ -149,6 +150,7 @@ SECTIONS
     . = ALIGN(4);
     _slate = .;
     KEEP (*/src/board/MadeLate.cpp.*(.init_array .init_array.*))   /* what memory::makeLate() runs */
+    KEEP (*/src/gfx/*(.init_array .init_array.*))
     _elate = .;
     */src/app/Factory[!K]*.cpp.*(.rodata .rodata.*)
     */src/app/Starters.cpp.*(.rodata .rodata.*)
@@ -259,6 +261,18 @@ SECTIONS
 
   /* Uninitialized data section */
   . = ALIGN(4);
+  /* What a page remembers from one picture to the next, and the tiles the panel shows: only the main loop's, so it need not lie in RAM_D1.
+     memory::sdramHeapEnable() clears it: nothing before that may name it, and no interrupt ever, which would wait for the SDRAM (tools/pack_image.py --check). */
+  .sdram_bss (NOLOAD) :
+  {
+    _ssdram_bss = .;
+    . += 32;   /* (nobody's: the SDRAM's own first address is a number the sound's code compares with) */
+    */src/gfx/*(.bss .bss.*)
+    */src/board/Lcd.cpp.*(.bss._ZN5boardL4gInkE .bss._ZN5boardL7gInkNewE)
+    . = ALIGN(32);
+    _esdram_bss = .;
+  } >NOTES
+
   .bss :
   {
     _sbss = .;         /* define a global symbol at bss start */
