@@ -93,7 +93,7 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     memset(&P, 0, sizeof P);
     P.sr = ctx.sampleRate;
     P.invSr = 1.0f / P.sr;
-    P.set = (uint8_t)(v[SET] < kSetCount ? v[SET] : 0);
+    P.set = (uint8_t)((unsigned)v[SET] < (unsigned)kSetCount ? v[SET] : 0);   // (a value under its range too: none is read before the table)
     P.wave = (uint8_t)v[WAVE];
     const SetDef& s = kSets[P.set];
     P.n = s.n;
