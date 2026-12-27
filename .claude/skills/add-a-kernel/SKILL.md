@@ -67,7 +67,9 @@ header wins and this skill gets fixed.
 - `compile` gets its values as they are stored, and nothing on the way bounds them (the check there cost every note start 1.5%): the song's reader and the
   knobs keep them in range, a write the audio interrupt got into does not. A value that indexes a table, bounds a loop or tunes a filter is clamped where it is
   read: `asKnob(v, i)` as METAL has it, over `dsp::held` (`engines/EngineDsp.h`). `tests/audio/test_engine_lanes.cpp` gives every engine in the registry any int16 in every value
-  and fails on a sound that never comes back or a sample that is no number: a new engine is tried without being named there.
+  from its start values and from each preset, puts the sound back and plays the next note, and fails on a sound that never comes back, a sample that is no
+  number or one of 1,000 and more: a new engine is tried without being named there. Behind it the lane ends the voices of a block that ends so
+  (`EngineLanes::endGone`), so the next note sounds; the test fails if that ever had to happen.
 
 ## Effects a lane holds (`fx/lane/`)
 

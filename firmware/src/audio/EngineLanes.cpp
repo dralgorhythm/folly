@@ -320,6 +320,17 @@ DBOY_COLD void EngineLanes::leave(int lane, float l, float r) {
     L.rest = l != 0.0f || r != 0.0f ? kRest : 0;
 }
 
+// An engine's voice whose sound is no number, or 60 dB over full scale (a filter gone, not a level turned up), would ring so for good: some engines
+// keep what rings for the next note, and with the shared effects asleep nothing stands between a lane and the output. Where a filter is gone the
+// block's last sample is too, so render() looks at that one. The lane's voices go back to the pool, which zeroes the one the next note takes, and
+// the block is silent before COLOUR hears it.
+__attribute__((noinline)) void EngineLanes::endGone(Lane& L, float* l, float* r) {
+    ++goneEnded_;
+    stopAll(L.index);
+    memset(l, 0, kSeg * sizeof(float));
+    if (r) memset(r, 0, kSeg * sizeof(float));
+}
+
 __attribute__((noinline)) void EngineLanes::playRest(Lane& L, float* l, float* r, int n) {
     if (L.after < kTailWorth) { L.rest = 0; return; }
     const float k = 1.0f / ((float)kRest * L.after);   // the new sound's fader is on already
@@ -554,6 +565,7 @@ void EngineLanes::render(int lane, float* l, float* r, int n) {
     L.mod.t = L.clock;
     if (L.slides) slideOn(L);
     renderVoices(L, bl, mono ? nullptr : br, n);
+    if (!(fabsf(bl[n - 1]) < kGone && (mono || fabsf(br[n - 1]) < kGone))) endGone(L, bl, mono ? nullptr : br);
     colour::level(L.cs, bl, mono ? nullptr : br, n);   // DRIFT's level
     colour(L, bl, mono ? nullptr : br, l, r, n);
     L.clock += (uint32_t)n;

@@ -79,7 +79,7 @@
 namespace {
 
 constexpr int kBlock = I2S_BLOCK_SIZE;       // the firmware's audio block (frames)
-constexpr float kRate = 48000.0f;
+constexpr float kRate = 44100.0f;   // the board's
 constexpr int kWarm = 64, kRuns = 256;     // blocks before counting (lines fill, smoothers settle), then blocks counted
 
 float inL[kBlock], inR[kBlock], outL[kBlock], outR[kBlock];
@@ -359,7 +359,7 @@ void grainPrepare(bool shed) {
         for (int16_t& x : grainAudio) { s = s * 1664525u + 1013904223u; x = (int16_t)(s >> 16); }   // a noise word's top half
         lib->items[0] = {};
         lib->items[0].length = sizeof grainAudio / sizeof grainAudio[0];
-        lib->items[0].rate = (uint32_t)kRate;
+        lib->items[0].rate = 48000;   // as the shipped samples are
         lib->items[0].data = grainAudio;
         lib->count = 1;
     }

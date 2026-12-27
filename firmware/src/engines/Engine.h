@@ -115,10 +115,11 @@ struct EngineDesc {
     ListenPoint     listen[cap::kListenPoints]; // the named ones first, no gap
 
     void  (*init   )(void* arena, const HitCtx&);
-    // int16 values in (nParams of them), physical units out. Runs when a value changes or a note with locks starts, never per block.
-    // The song's reader and the knobs keep the ParamDef's range, but any int16 may arrive (a write the audio interrupt got into).
-    // compile must hold what would index a table, bound
-    // a loop or tune a filter (dsp::held, EngineDsp.h), and its sound must be finite and end (tests/audio/test_engine_lanes.cpp).
+    // int16 values in (nParams of them), physical units out. Runs when a value changes or a note with locks starts. Never per block.
+    // The values come as they are stored and the host bounds none: any int16 may arrive (the song's reader and the knobs keep to the ParamDef's range, a write the
+    // audio interrupt got into does not). compile holds what would index a table, bound a loop or tune a filter (dsp::held, EngineDsp.h), and the sound it gives
+    // stays finite and under 1,000 (60 dB over full scale) and ends: a lane ends the voices of a segment that closes otherwise (EngineLanes::endGone), and
+    // tests/audio/test_engine_lanes.cpp fails if one had to.
     void  (*compile)(const int16_t* eff, const HitCtx&, void* patch);
     // All-zero bytes must be a valid, idle voice: the host zeroes a voice new to a lane. kOneObject engines: start() on a voice that
     // still sounds is a re-strike, and the engine declicks it itself; choking one lane's sound from another is not in this contract. The hit's pitch

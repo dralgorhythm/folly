@@ -21,7 +21,7 @@
 
 namespace {
 constexpr int kBlock = I2S_BLOCK_SIZE, kSeg = 32;
-constexpr float kRate = 48000.0f;
+constexpr float kRate = 44100.0f;   // the board's
 constexpr int kNsPerTick = 40, kNsPerInstruction = 64;   // SysTick at 25 MHz, qemu_kernels.py's -icount shift
 
 volatile uint32_t& kSystCsr = *(volatile uint32_t*)0xE000E010;
@@ -140,7 +140,7 @@ int main() {
     for (int16_t& x : cloud) x = (int16_t)(next() * 100000.0f);
     lib->items[0] = {};
     lib->items[0].length = sizeof cloud / sizeof cloud[0];
-    lib->items[0].rate = (uint32_t)kRate;
+    lib->items[0].rate = 48000;   // as the shipped samples are
     lib->items[0].data = cloud;
     lib->count = 1;
     using namespace engines;

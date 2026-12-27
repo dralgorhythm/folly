@@ -101,7 +101,7 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.press = unit(v[PRESS]);
     P.velPress = unit(v[VEL_PRESS]);
     P.place = unit(v[PLACE]);
-    P.air = unit(v[AIR]);
+    P.air = unit(asKnob(v, AIR));   // (held: the breath is noise through a filter, as loud as this says)
     P.vib = kVibOct * unit(v[VIBRATO]);
     P.vibInc = (float)v[SPEED] * 0.01f * (float)kCtl * P.invSr;
     P.glide = 1.0f - perBlock((float)v[GLIDE] > 4.0f * kSlideMs ? (float)v[GLIDE] : 4.0f * kSlideMs, sr);

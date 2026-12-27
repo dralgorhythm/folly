@@ -59,6 +59,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     const fx::FxSection& effects() const { return fx_; }
     fx::FxSection& effects() { return fx_; }   // for the browser's A/B; settings go through apply()
     bool fxFault() const { return fx_.fault(); }   // the main loop must then call clearFx()
+    uint32_t voicesGone() const { return lanes_ ? lanes_->goneEnded() : 0; }   // times a lane ended its voices because their sound was no number (EngineLanes::endGone): a card's log and the long play ask, and it is 0
     // The part on screen: it plays the notes of a channel no lane uses.
     void setLivePart(int part) { livePart_ = part; }
     const VoicePool& voicePool() const { return voicePool_; }
