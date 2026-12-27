@@ -60,7 +60,7 @@ inline bool loopFound(const app::Project& pj, const app::SampleLib& lib, int lan
     const int16_t* p = pj.sounds[lane].params;
     const int16_t* sm = p + app::lanePageIndex(app::PG_SMP) * app::kParamsPerPage;
     const int16_t* lp = p + app::lanePageIndex(app::PG_LOOP) * app::kParamsPerPage;
-    const app::LoopFit* fit = app::findLoopFit(pj, s.sample, sm[1], sm[2], lp[app::LP_AUTO], lp[app::LP_SEARCH], app::loopFadeKey(lp));
+    const app::LoopFit* fit = app::findLoopFit(pj, s.sample, sm[1], sm[2], lp[app::LP_AUTO], lp[app::LP_SEARCH], app::loopFadeKey(lp), app::loopInKey(sm, lp));
     return fit && fit->frames == lib.items[s.sample].length;
 }
 

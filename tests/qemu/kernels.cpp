@@ -608,6 +608,33 @@ void restPrepare() {
     lateTp.playing = 0;
     for (int b = 0; b < 2800; ++b) stressLateBlock();   // (two seconds: everything rests)
 }
+// stress.wires: stress.step.late, its instrument started again with every cable at work: a MIDI clock leads it, ten lanes send their notes, THRU passes on a wheel that moves at every tick, and
+// each message sent is remembered, as OUT may be cabled into IN (midi/Echo.h)
+midi::SpscQueue<64> wiredIn;   // count-ok: the firmware's own (main.cpp)
+int wiredAt = 0;
+void wiresPrepare() {
+    lateTp.wires.set(app::Wire::ClockIn, 1);
+    lateTp.wires.set(app::Wire::Thru, 1);
+    late->setClockInput(true);
+    late->setMidi(&wiredIn, [](const uint8_t*, int) { return true; });
+    late->setSyncPins([] { return false; }, [](bool, bool) {});
+    midi::Event e;
+    e.type = midi::Type::Start;
+    wiredIn.push(e);
+}
+void wiresBlock() {
+    if ((wiredAt += kBlock) >= 787) {   // count-ok: a tick at 140 BPM
+        wiredAt -= 787;                 // count-ok: the same
+        midi::Event e;
+        e.type = midi::Type::Clock;
+        wiredIn.push(e);
+        e.type = midi::Type::ControlChange;
+        e.data1 = 1;
+        e.data2 = (uint8_t)(wiredAt & 127);
+        wiredIn.push(e);
+    }
+    stressLateBlock();
+}
 // fx.lane.*: the effects one lane holds (fx/lane), through the lane's own host: the dry kept aside, WET, the watch for silence.
 uint32_t* laneLines = nullptr;
 fx::lane::LaneFxPool lanePool;
@@ -1687,6 +1714,7 @@ const Kernel kKernels[] = {
     {"stress.movers", [] { mixPrepareWith(true); }, mixBlock, 1400, true, 0, &mixTook},
     {"stress.step.late", [] { if (!late) late = stressInstrument(lateTp); }, stressLateBlock, kStressRuns, true},
     {"stress.rest", restPrepare, stressLateBlock, kStressRuns},   // (stress.step.late's instrument)
+    {"stress.wires", wiresPrepare, wiresBlock, kStressRuns, true},
     {"stress.voices", voicesPrepare, voicesBlock, kStressRuns, true, 450},   // (warm: three steps, the climb)
     {"stress.kit", kitPrepare, kitBlock, kKitRuns, true, kKitPost},
     {"stress.songkit", songKitPrepare, songKitBlock, kSongKitRuns, true, kSongKitFrom},

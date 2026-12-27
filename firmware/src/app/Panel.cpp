@@ -368,7 +368,7 @@ const SliceMap* Panel::shownSlices() const {
     return findSlices(pj_, laneSample(curLaneIndex()));
 }
 
-bool Panel::shownLoop(uint32_t& start, uint32_t& end, double& fade, double& lap, int xfade, int sample) const {
+bool Panel::shownLoop(uint32_t& start, uint32_t& end, double& fade, double& lap, int xfade, int sample, double* in) const {
     if (!isSamplerPart(curSound())) return false;
     const audio::sounds::Pages* pg = audio::sounds::pagesOf(pj_.sounds[curLaneIndex()]);
     const int smp = laneSample(curLaneIndex());
@@ -378,17 +378,24 @@ bool Panel::shownLoop(uint32_t& start, uint32_t& end, double& fade, double& lap,
     int16_t lp[kParamsPerPage];
     memcpy(lp, pg[lanePageIndex(PG_LOOP)], sizeof(lp));
     lp[LP_XFADE] = (int16_t)xfade;
+    const bool rev = sm[6] == 1;
     LoopRegion r;
     loopRegion(sm, lp, it.length, it.rate, r);
     if (lp[LP_AUTO] != AUTO_OFF) {
-        const LoopFit* f = findLoopFit(pj_, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(pg[lanePageIndex(PG_LOOP)]));
-        if (f && f->frames == it.length) { r.start = f->start; r.end = f->end; r.fade = loopFadeFrames(lp, r.end - r.start, it.rate); }
+        const LoopFit* f = findLoopFit(pj_, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(pg[lanePageIndex(PG_LOOP)]), loopInKey(sm, lp));
+        if (f && f->frames == it.length) {   // (as audio/Sampler.cpp applyLoopFit)
+            r.start = lp[LP_IN] && !rev ? fmin(r.start, f->start) : f->start;
+            r.end = lp[LP_IN] && rev ? fmax(r.end, f->end) : f->end;
+            r.in = 1.0 - ((double)f->end - f->start) / (r.end - r.start);
+            r.fade = loopFadeFrames(lp, (double)f->end - f->start, it.rate);
+        }
     }
     start = (uint32_t)r.start;
     end = (uint32_t)r.end;
     fade = r.fade;
-    const bool rev = sm[6] == 1;
-    lap = rev ? ((double)it.length - 1.0 - r.fade < r.end ? (double)it.length - 1.0 - r.fade : r.end) - r.start : r.end - (r.start > r.fade ? r.start : r.fade);
+    if (in) *in = r.in;
+    const double once = r.in * (r.end - r.start), from = r.start + once, to = r.end - once;
+    lap = rev ? ((double)it.length - 1.0 - r.fade < to ? (double)it.length - 1.0 - r.fade : to) - r.start : r.end - (from > r.fade ? from : r.fade);
     return true;
 }
 

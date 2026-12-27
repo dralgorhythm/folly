@@ -341,7 +341,7 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.pat = tp_.pat;
     f.tp.nextPat = tp_.nextPat;
     f.tp.bpm = (uint16_t)tempoHeard(pj_, tp_, pj_.grounds[tp_.pat].bpm);
-    f.tp.waitsFor = waitsForClock() ? clockName(pj_.clock) : nullptr;
+    f.tp.waitsFor = waitsForClock() ? tp_.clockExt == 1 ? "MIDI" : "SYNC" : nullptr;
     f.tp.fill = tp_.fill;
     f.tp.songIdx = tp_.songIdx;
     f.tp.playRow = d ? (uint8_t)(d->n - 1) : tp_.playRow;
@@ -933,7 +933,7 @@ void Ui::start() {
     if (tp_.playing) return;
     writeTake();   // (what the last run left, if nothing has kept it yet)
     undo_.finish();   // (what the key changed: the song's own cards land from here on, and are no step of UNDO)
-    if (tp_.clockExt) say(audio::sounds::clockSource(pj_) == 1 ? Toast::WaitingMidiClock : Toast::WaitingSync);
+    if (tp_.clockExt == 2) say(Toast::WaitingSync);   // (a MIDI clock that PLAY joins is there already)
     tp_.pstep = 0;
     // PLAY on the ROW face plays the song from the slot under the cursor; anywhere else it loops the Ground on show (design 13.1)
     const bool song = onSong() && pj_.rowLen > 0;
@@ -2284,7 +2284,6 @@ void Ui::undoNow(bool again) {
         say(card_.cardProblem() != Toast::None ? card_.cardProblem() : Toast::NotUndone);
         return;
     }
-    const uint8_t followed = pj_.clock;
     int16_t sample[kSounds];
     uint8_t phrase[kLanes];
     uint32_t before[kLanes];
@@ -2334,7 +2333,6 @@ void Ui::undoNow(bool again) {
     undo_.settled();
     finds_.undone(pj_, again);
     toldLane(t, again, before);
-    if (song) songs_.tellsClock(followed);
     if (temp_.byPedal()) morphTo(morphAt_);   // (from the homes as they are now)
     dirty();
 }
@@ -3057,7 +3055,7 @@ void Ui::tick() {
     if (rowMode_.lapsed()) dirty();
     songKits();
     if (songs_.posted() && tp_.song.row && tp_.song.waits()) songKitStage(*tp_.song.other, tp_, 0);   // (the kit of the first slot of the song that comes, ahead of its line)
-    else if (tp_.clockExt && !tp_.playing) waitsOutside();
+    else if (tp_.mayBeLed && !tp_.playing) waitsOutside();
     else songKitStage(pj_, tp_);
     if (songKitSeen_ != tp_.songKit.moved) { songKitSeen_ = tp_.songKit.moved; engine_.wavesChanged(); ensurePage(); dirty(); }   // the song changed the kit
     settle();
@@ -3098,6 +3096,7 @@ void Ui::tick() {
     findsTick();
     knockTick(now);
     momentsTick(now);
+    cablesTick();
     if (!exportSess_.running()) keysRest();
     if (!exportSess_.running()) tp_.solo = show_.on ? 0 : soloHeard();
     if (!exportSess_.running() && !show_.on) { lookUnsaved(now); keepWork(now); }
@@ -3239,13 +3238,14 @@ void Ui::refreshLoops() {
             if (away || !isSamplerPart(l) || smp < 0 || smp >= lib_.count || sm[3] != 2 || lp[LP_AUTO] == AUTO_OFF) continue;
             const SampleItem& it = lib_.items[smp];
             if (!it.data || it.length < 2) continue;   // not in memory yet: a later tick
-            const LoopFit* had = findLoopFit(pj_, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp));
+            const LoopFit* had = findLoopFit(pj_, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp), loopInKey(sm, lp));
             if (had && had->frames == it.length) continue;
             LoopFit* to = had ? const_cast<LoopFit*>(had) : loopFitFor(pj_);
             if (!to) continue;   // every entry is in use: this lane stays on its knobs' points
             LoopRegion r;
             loopRegion(sm, lp, it.length, it.rate, r);
-            uint32_t s = (uint32_t)r.start, e = (uint32_t)r.end;
+            const double in = r.in * (r.end - r.start);   // the lap's two ends are what has to match
+            uint32_t s = (uint32_t)(sm[6] == 1 ? r.start : r.start + in), e = (uint32_t)(sm[6] == 1 ? r.end - in : r.end);   // count-ok: SAMPLE's REVERSE
             float corr = 0.0f;
             const bool found = findLoopPoints(it.data, it.length, it.rate, s, e, lp[LP_AUTO], lp[LP_SEARCH], r.fade, s, e, corr);
             LoopFit fresh;
@@ -3256,6 +3256,7 @@ void Ui::refreshLoops() {
             fresh.algo = (uint8_t)lp[LP_AUTO];
             fresh.search = (uint8_t)lp[LP_SEARCH];
             fresh.fadeKey = loopFadeKey(lp);
+            fresh.wantIn = loopInKey(sm, lp);
             fresh.corr = (uint8_t)(corr * 100.0f + 0.5f);
             fresh.frames = it.length;
             fresh.start = s;

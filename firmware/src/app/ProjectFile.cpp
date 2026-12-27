@@ -265,7 +265,7 @@ void putMeta(Out& o, const Project& pj) {
     o.u8(pj.tempLand);
     for (uint16_t id : pj.hand) o.u16(id);   // (appended: an older file loads an empty hand)
     o.u8(pj.kit);   // (appended: an older file loads no kit, so no role alternates)
-    o.u8(pj.clock);
+    o.u8(0);   // (CLOCK was here: it is the instrument's now, app/Wires.h)
     o.u8(pj.loud);
     o.u8(kStepsNow);
 }
@@ -289,7 +289,7 @@ void getMeta(Cur& c, Project& pj) {
     pj.tempLand = (uint8_t)c.u8(pj.tempLand);
     for (uint16_t& id : pj.hand) id = (uint16_t)c.u16(id);
     pj.kit = (uint8_t)c.u8(pj.kit);
-    pj.clock = (uint8_t)c.u8(pj.clock);   // (a kit's META ends at its name)
+    c.u8(0);   // (CLOCK was here)
     pj.loud = (uint8_t)c.u8(0);
     c.in->steps = c.u8(0);
     if (c.in->steps > kStepsNow) c.in->ok = false;   // (written by a later build, whose steps mean something this one does not know)
@@ -876,7 +876,7 @@ void putLoops(Out& o, const Project& pj) {
             r.u8(i);
             r.u16(f.sample); r.u16(f.wantS); r.u16(f.wantE);
             r.u8(f.algo); r.u8(f.search); r.u8(f.fadeKey); r.u8(f.corr);
-            r.u32(f.frames); r.u32(f.start); r.u32(f.end);
+            r.u32(f.frames); r.u32(f.start); r.u32(f.end); r.u16(f.wantIn);
         });
     }
 }
@@ -890,7 +890,7 @@ void getLoops(Cur& c, Project& pj) {
             memset(&f, 0, sizeof(f));
             f.sample = r.i16(-1); f.wantS = r.i16(0); f.wantE = r.i16(0);
             f.algo = (uint8_t)r.u8(0); f.search = (uint8_t)r.u8(0); f.fadeKey = (uint8_t)r.u8(0); f.corr = (uint8_t)r.u8(0);
-            f.frames = r.u32(0); f.start = r.u32(0); f.end = r.u32(0);
+            f.frames = r.u32(0); f.start = r.u32(0); f.end = r.u32(0); f.wantIn = r.i16(0);
         }
         r.skip();
     }

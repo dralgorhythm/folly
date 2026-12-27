@@ -39,7 +39,6 @@ constexpr Range kNote{-24, 24};                      // the position a knob, a k
 constexpr Range kVel{1, 127}, kGate{1, 188}, kProb{0, 100}, kInv{0, 3}, kStrum{0, 120};
 constexpr Range kArpOct{1, 4}, kArpGate{5, 100};
 constexpr Range kRowTimes{1, 16}, kRampBars{0, 8}, kMidiCh{0, 16}, kMidiNote{0, 127};
-constexpr Range kClock{0, 2};                       // INT, MIDI, SYNC
 constexpr Range kMicro{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2 - 1};   // a step's timing offset, ticks
 constexpr Range kLean{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2};          // a whole lane's, on top of its steps' own
 constexpr Range kAccent{-100, 100};                 // % (app/Accent.h): under 0 the beats, over 0 every third step
@@ -107,11 +106,13 @@ struct LoopFit {
     uint8_t algo, search;
     uint8_t fadeKey;         // the fade it was found for (loopFadeKey)
     uint8_t corr;            // 0..100: how alike the two ends are, for CURVE MATCH
-    uint16_t pad;
+    int16_t wantIn;          // and the LOOP IN (loopInKey): not 0, `start` to `end` is the lap, and START (END in REVERSE) stays where the knob says
     uint32_t frames;         // the sample's length then
     uint32_t start, end;
 };
 inline uint8_t loopFadeKey(const int16_t* lp) { return lp[LP_AUTO] == AUTO_POWER ? (uint8_t)(lp[LP_XFADE] | (lp[LP_UNIT] << 7)) : 0; }   // (matching zero crossings does not depend on it)
+inline int16_t loopInKey(const int16_t* sm, const int16_t* lp) { return sm[6] == 1 ? (int16_t)-lp[LP_IN] : lp[LP_IN]; }   // count-ok: SAMPLE's REVERSE, which plays the once at the other end
+
 
 constexpr int kDrumChannel = 10, kDrumLane = 7;   // General MIDI's, and the first lane that starts on it
 void defaultMidi(LaneMidi midi[kLanes]);         // lanes 1-7 on channels 1-7; drum lanes 8-10 on 10 as kick 36, snare 38, closed hat 42
@@ -683,7 +684,6 @@ struct Project {
     uint8_t rowLen;
     uint8_t rowLoop;   // at the end: 1 back to the first slot, 0 stop
     uint8_t kit;       // the factory kit its sounds came from (a Starter's, or one swapped in), 0 none: whose role alternates it scrolls (16.7a)
-    uint8_t clock;     // CLOCK, what the sequencer follows: 0 INT, 1 MIDI, 2 SYNC (lim::kClock). In the kit id's alignment: no growth
     uint16_t mints;    // cards minted in this project so far: the next one's number (a number is never used twice, so a stored hand or row means one card)
     MintedCard minted[cap::kMintedCards];   // its own cards (app/Mint.h); id 0: free
     uint8_t loud;      // how loud it plays, measured (audio/Loudness.h), in quarter dB below full scale; 0: never measured. Written when it is saved
@@ -773,7 +773,7 @@ void sanitize(Phrase& ph);                            // len, kind, name and ste
 // ---- samples, slices and loop fits (as today's model had them: they go with the sample, and a sampler sound's value 0 is its sample)
 const SliceMap* findSlices(const Project& pj, int sample);   // the sample's slices, or nullptr
 SliceMap* sliceMapFor(Project& pj, int sample);              // ... a map for it: its own, a free one, or one of a sample nothing plays (nullptr: all in use)
-const LoopFit* findLoopFit(const Project& pj, int sample, int wantS, int wantE, int algo, int search, int fadeKey);
+const LoopFit* findLoopFit(const Project& pj, int sample, int wantS, int wantE, int algo, int search, int fadeKey, int wantIn);
 LoopFit* loopFitFor(Project& pj);                            // an entry to fill: a free one, or one no sampler sound asks for (nullptr: all in use)
 void samplesUsed(const Project& pj, SampleSet& used, int count);  // every sample a sound (core::playsSample) or a step's sample lock names: used[i] for i < count
 // A sampler lane whose sample was just picked and is still on its way plays the one it had (SampleItem::standIn). lastHad: what each lane last had in

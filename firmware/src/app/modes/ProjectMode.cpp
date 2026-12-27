@@ -22,8 +22,11 @@ int ProjectMode::starter() const { return p_.slot_ >= kNewRow && p_.slot_ < 0 ? 
 void ProjectMode::bindings(Bind b[8]) const {
     if (info()) {
         if (row_ == 0) {
+            static constexpr Wire kFront[] = {Wire::ClockIn, Wire::KeysPlay, Wire::Thru, Wire::Sends, Wire::PulsesIn, Wire::RateIn, Wire::RateOut, Wire::PulsesOut};   // MIDI over SYNC, in over out
+            if (!p_.ps.knobKey) { for (int i = 0; i < 8; ++i) setBind(b, i, Cable, (int)kFront[i]); return; }   // count-ok: the eight knobs
+            setBind(b, 0, Cable, (int)Wire::SongChange);
+            setBind(b, 1, Cable, (int)Wire::ChordsOn);
             if (p_.lights().brightness()) { setBind(b, 2, ScreenLight); setBind(b, 3, KeyLights); }
-            setBind(b, 0, ClockSrc);   // (KEY and SCALE are HARMONY's, INFO's face one: H04)
             return;
         }
         setBind(b, 0, BD::MidiCh); setBind(b, 1, BD::MidiNote); setBind(b, 2, MidiShared);
@@ -88,10 +91,15 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
             c.label.add("PACK");
             if (starter() >= 0) c.value.add(kStarterPacks[packOf(starter()).pack].name); else c.value.ch('-');
             return true;
-        case ClockSrc:   // the project's clock (named and ranged by the GLOBAL page's row)
-            c.label.add(pageDef(PG_GLOB).p[kGlobClock].name);
-            formatParam(c.value, PG_GLOB, kGlobClock, pj.clock, nullptr);
+        case Cable: {
+            const WireDef& d = kWires[bd.arg];
+            const int v = p_.transport().wires.get((Wire)bd.arg);
+            c.label.add(d.name);
+            if (d.choices) c.value.add(d.choices[v]);
+            else if (v) c.value.add("CH ").num(v);
+            else c.value.add("OFF");
             return true;
+        }
         case ScreenLight: case KeyLights: {
             const Brightness* l = p_.lights().brightness();
             if (!l) return false;
@@ -157,11 +165,7 @@ bool ProjectMode::apply(const Bind& bd, int d) {
         }
         case ExportSong: p_.exportSession().setSong(clampi(exportSong() + sg, p_.project().rowLen ? kRowSong : 0, kGrounds - 1)); return true;
         case ExportKindB: p_.exportSession().setKind(clampi(p_.exportSession().kind() + sg, 0, kExportKinds - 1)); return true;
-        case ClockSrc: {
-            const ParamDef& def = pageDef(PG_GLOB).p[kGlobClock];
-            p_.project().clock = (uint8_t)clampi(p_.project().clock + sg, def.min, def.max);
-            return true;
-        }
+        case Cable: { Wires& w = p_.transport().wires; w.set((Wire)bd.arg, w.get((Wire)bd.arg) + sg); return true; }
         case ScreenLight: case KeyLights: {
             const Brightness* l = p_.lights().brightness();
             if (!l) return true;
@@ -189,7 +193,7 @@ bool ProjectMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
             value = screen ? l->screen : !l->dimKeys; lo = screen ? 1 : 0; hi = screen ? Brightness::kSteps : 1;
             return true;
         }
-        case ClockSrc: value = p_.project().clock; lo = pageDef(PG_GLOB).p[kGlobClock].min; hi = pageDef(PG_GLOB).p[kGlobClock].max; return true;
+        case Cable: value = p_.transport().wires.get((Wire)bd.arg); lo = 0; hi = kWires[bd.arg].top; return true;
         default: return false;
     }
 }

@@ -204,6 +204,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int rowRoundPick() const { return rowMode_.roundPick(); }   // the number under ROUND
     int rowRound() const { return rowMode_.round(); }     // the Round the song is, 0 none
     static constexpr int kDeckTable = 0, kDeckSong = 1, kDeckChanges = 2;   // DECK's faces (modes/Views.cpp kDeck)
+    bool onSetup() const { return ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::LIST; }
     bool onChords() const { return ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::HARMONY; }   // HARMONY is on screen: the lane keys are chords, as with I held
     static constexpr uint32_t kLayMs = 180;   // a card on its way down to the table
     uint32_t laid(int slot) const { const uint32_t ms = clock_.nowMs() - laidAt_[slot]; return ms < kLayMs ? ms : kLayMs; }   // since the table's card there was put there; no more once it lies
@@ -660,6 +661,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     KnobRef learnKnob_;
     Str<16> learnName_;
     void writeLearned();
+    void writeCables();
+    void cablesTick();
     bool learnedDue_ = false;   // the list changed: written once stopped
     bool learnTurn(const Bind& bd, const char* name);
     KnobRef knobOf(const Bind& bd);   // the knob that turns this value. kind None: not one that can be named
@@ -673,6 +676,9 @@ class Ui : public Panel, public ViewSource, private SongHost {
     MorphHold morph_;           // MORPH (app/Learned.h): what the last TEMP hold turned
     int morphAt_ = 0;           // where the pedal is, while it holds TEMP
     int groundNow() const { return tp_.pat < kGrounds ? tp_.pat : 0; }
+    Wires cablesKept_;          // how the sockets are used, as the card has it
+    uint8_t startsIgnored_ = 0;   // Transport::startsIgnored as last seen
+    bool loops_ = false;          // and midiLoops
     int8_t morphWant_ = -1;     // the pedal's last word, not acted on yet (-1: none)
     void morphTo(int cc);
     void stepWritten(const StepCore& st);   // a hand put a step on or off: says so when the lane plays something else and it will not be heard

@@ -92,6 +92,8 @@ void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const bool left = v[REVERSE] > 0;
     const float s = (float)v[START] / 127.0f, e0 = (float)v[END] / 127.0f, e = e0 > s + 0.004f ? e0 : s + 0.004f;   // as the sampler holds them apart
     const int xs = kLeft + nearest(s * (float)kRowW), xe = kLeft + nearest(e * (float)kRowW), from = left ? xe : xs, to = left ? xs : xe;
+    const float once = v[PLAY] == 2 ? fminf(in.loopIn, 0.96f) : 0.0f;   // LOOP IN: that much of the way is gone once, and the paws and Fern go back only to there   // count-ok: LOOP
+    const int turnAt = from + nearest(once * (float)(to - from)), ls = left ? xs : turnAt, le = left ? turnAt : xe;
     const float ms = sampleMs(in.samples, v[SAMPLE]) * (e - s) / exp2f(((float)v[PITCH] + (float)v[FINE] * 0.01f) / 12.0f);
     constexpr float kGlow = 460.0f;   // ms a place goes on glowing after it was read
     const bool loops = v[PLAY] == 2 && in.sounding, reads = in.playing && ms > 0.0f;
@@ -118,9 +120,10 @@ void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
             const uint32_t still = mirror ? mix(lane, kWater, 70) : mix(lane, kRock, 150), bright = mirror ? mix(hot, kWater, 140) : hot;
             for (int h = 1; h >= 0; --h) {   // count-ok: what the hit before it left, then this one
                 const float gone = (float)in.moves.past[h], cut = h ? (float)in.moves.past[0] : 0.0f;   // (a hit ends the one before)
-                const int laps = loops ? (int)(gone / ms) : 0;
+                const float again = ms * (1.0f - once);
+                const int laps = loops && gone > ms ? 1 + (int)((gone - ms) / again) : 0;
                 for (int lap = laps; lap >= 0 && lap > laps - 2; --lap) {   // this time through, and the end of the last
-                    const int head = from + nearest((gone / ms - (float)lap) * (float)(to - from));
+                    const int head = from + nearest((gone - (float)lap * again) / ms * (float)(to - from));
                     float t = 0.0f;
                     for (const Step& step : kSteps) {
                         const float t0 = t > cut ? t : cut;
@@ -144,10 +147,10 @@ void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     if (v[PLAY] == 0) stand(cv, cast, kBall, xe + 33, kSand, lane, kLit);
     else if (v[PLAY] == 1) stand(cv, cast, kGate, xe + 45, kSand, lane, kLit);
     else {
-        constexpr int kPaws = 26;
-        for (int k = 0; k <= kPaws; ++k) {
-            const float a = kPi * (float)k / (float)kPaws;
-            cv.figure((xs + xe) / 2 + nearest(cosf(a) * (float)(xe - xs) * 0.5f), kSand - 12 + nearest(sinf(a) * 33.0f) + (k & 1) * 9, kPaw.w, kPaw.h, cast, kPaw.x, kPaw.y, mix(lane, kRock, 90), kLit);
+        const int span = 26 * (le - ls) / kRowW, paws = span > 4 ? span : 4;   // as far apart on a short lap as on a long one
+        for (int k = 0; k <= paws; ++k) {
+            const float a = kPi * (float)k / (float)paws;
+            cv.figure((ls + le) / 2 + nearest(cosf(a) * (float)(le - ls) * 0.5f), kSand - 12 + nearest(sinf(a) * 33.0f) + (k & 1) * 9, kPaw.w, kPaw.h, cast, kPaw.x, kPaw.y, mix(lane, kRock, 90), kLit);
         }
     }
     const int flip = left ? Canvas::kMirror : 0, blows = nearest(3.0f * fabsf(turn.spring()));
@@ -155,10 +158,10 @@ void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     cv.figure(left ? xe - kStake.w * kPx + 6 : xe - 6, kSand - kStake.h * kPx, kStake.w, kStake.h, cast, kStake.x, kStake.y, kRed, kGlint, flip, 255, blows);
     // Fern: a hit sends her from the stake she sits at to the other one, at a dog's pace; she waits there for the next
     // (from stake to stake whichever way the sample plays: REVERSE turns her round where she sits, and never carries her across the sand)
-    const float far = (float)(xe - xs), long_ = clampf(fabsf(far) * 3.0f, 500.0f, (float)Moves::kSlowMs - 100.0f), gone = (float)in.moves.slow.ms / long_;
+    const float far = (float)(le - ls), long_ = clampf(fabsf(far) * 3.0f, 500.0f, (float)Moves::kSlowMs - 100.0f), gone = (float)in.moves.slow.ms / long_;
     const bool back = !(in.moves.slow.n & 1), runs = gone < 1.0f, faces = runs ? back : back != left;
     const float u = strides(gone), at = back ? 1.0f - u : u;
-    const int x = xs + nearest(at * far), way = nearest(fabsf(u * far));
+    const int x = ls + nearest(at * far), way = nearest(fabsf(u * far));
     shade(cv, x / kPx, kFeet, 26, 2);
     if (runs) stand(cv, cast, kRuns[way / 27 & 3], x, kSand, lane, kLit, 256, faces ? Canvas::kMirror : 0);
     else fernSits(cv, cast, x, kSand, in.turnMs, faces);   // turned round to where she came from

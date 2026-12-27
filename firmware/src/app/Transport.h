@@ -5,6 +5,7 @@
 
 #include <atomic>
 
+#include "app/Wires.h"
 #include "app/Model.h"   // kLanes
 #include "app/Cards.h"
 #include "app/Kit.h"
@@ -112,7 +113,8 @@ struct Transport {
     volatile int8_t nextPat = -1;      // queued: switches at the end of the current pattern
     volatile uint8_t fill = 0;         // FILL held (not SHIFT + FILL): what the screen previews. The sequencer acts on fillLanded
     volatile uint8_t songIdx = 0;
-    volatile uint8_t clockExt = 0;     // the steps come from outside: GLOBAL's CLOCK is MIDI or SYNC
+    volatile uint8_t clockExt = 0;     // the steps come from outside: 1 a MIDI clock, 2 the SYNC socket's pulses. Stopped: what PLAY would follow. The interrupt's
+    volatile uint8_t mayBeLed = 0;     // a clock from outside is listened to, so a START may come at any moment
     volatile uint16_t slideBpm = 0;    // the next step's tempo while the Ground's is on its way to its own, 0: it is there. The interrupt's
     volatile uint16_t extBpm = 0;      // the tempo of that clock as it is heard (tempoHeard), never the song's own; 0: none heard yet. The interrupt's
     volatile uint16_t extSteps = 0;    // steps the clock has given and the sequencer has not played
@@ -187,6 +189,9 @@ struct Transport {
     static_assert(cap::kLanes <= 16, "a bit per lane");
     // (last: a step reads none of it, and what it reads stays near)
     volatile int32_t startAt = -1;     // the song is entered here instead, in steps from its first slot (a clock outside that says where it is, or goes on). The run that starts takes it
+    Wires wires;                       // how the sockets are used: the instrument's, not the song's (app/Wires.h). The main loop's
+    volatile uint8_t midiLoops = 0;    // MIDI OUT is cabled into MIDI IN (midi/Echo.h). These two are the audio interrupt's
+    volatile uint8_t startsIgnored = 0;   // counted: another machine's START that does nothing: CLOCK IN ignores it, or Folly plays and leads
     volatile uint8_t ranSong = 0;      // the last run was the song's, so a CONTINUE from outside is too
 };
 

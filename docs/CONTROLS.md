@@ -53,14 +53,14 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | DECK | CHANGES | any | *GROUND* · *TIMES* · LOOP · NEXT PART | *KIT* · *CHANGE* · *WHEN* · ROUND |
 | PROJECTS | PROJECTS | any | *CURSOR* · *CHARACTER* · — · — | ROW · PACK · — · — |
 | INFO | HARMONY | any | CHORD · STACK · BARS · PUSH | BASS · VOICING · SPREAD · OCTAVE |
-| INFO | SETUP | any | CLOCK · — · — · — | — · — · — · — |
+| INFO | SETUP | any | CLOCK IN · KEYS PLAY · THRU · SENDS | PULSES IN · RATE IN · RATE OUT · PULSES OUT |
 | INFO | EVENING | any | — · — · — · — | — · — · — · — |
 | INFO | FINDS | any | PLACE · FIND · — · — | — · — · — · — |
 | WORLD | WORLD | SAMPLER | LANE 8 IN · *PART* · *STEPS* · *RANGE* | — · — · — · — |
 | NOTES | NOTES | SAMPLER | PITCH · KICK · *BASE* · *STRAY* | ARP · *ARP RATE* · *ARP OCT* · *SLIDE* |
 | EXCITE | SAMPLE | SAMPLER | KICK · START · END · PLAY | PITCH · FINE · REVERSE · GAIN |
 | EXCITE | SLICE | SAMPLER | MODE · SLICE · RANDOM · BEATS | FIT · RND REV · SENS · GRID |
-| EXCITE | LOOP | SAMPLER | AUTO · XFADE · UNIT · CURVE | S FINE · E FINE · SEARCH · — |
+| EXCITE | LOOP | SAMPLER | AUTO · XFADE · UNIT · CURVE | S FINE · E FINE · SEARCH · LOOP IN |
 | BODY | FILTER | SAMPLER | CUTOFF · RESO · ENV AMT · ENV AMT+ | MODEL · DRIVE · LOW CUT · WHEEL |
 | BODY | AMP | SAMPLER | ATTACK · DECAY · SUSTAIN · RELEASE | VEL SENS · AMP LEVEL · PAN · CHOKE |
 | COLOUR | COLOUR | SAMPLER | FILTER · RESO · ENV · ENV DECAY | DRIVE · BITS · RATE · DRIFT |

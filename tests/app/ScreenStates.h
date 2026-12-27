@@ -613,7 +613,7 @@ inline const ScreenStateList& screenStates() {
              r.struckLane(r.ui->part(), 530);
          }},
         {"project-info", [](Rig& r) { r.pj->tempLand = app::TEMP_LAND_BAR; r.key(Key::Info); r.shiftKey(Key::Right); r.ui->tick(); }},   // INFO's SETUP face, project row: KEY, SCALE, CLOCK, TEMP RELEASE and LAND
-        {"clock_waits", [](Rig& r) { makeDemo(*r.pj); r.pj->clock = 2; r.tp.clockExt = 1; r.key(Key::Play); r.sv.now += 2000; r.ui->tick(); }},   // PLAY on SYNC, and no pulse has come: the toast is long gone
+        {"clock_waits", [](Rig& r) { makeDemo(*r.pj); leader(r.tp, 2); r.tp.clockExt = 2; r.key(Key::Play); r.sv.now += 2000; r.ui->tick(); }},   // PLAY on SYNC, and no pulse has come: the toast is long gone
         {"step-notes", [](Rig& r) {   // STEP on a KEY lane (H04c): lane keys wrote III and V, the frame on III, and the word over it
             int li = 0;
             while (li < app::kLanes && r.pj->sounds[li].engine == core::unit::Sampler) ++li;
@@ -1114,6 +1114,11 @@ inline const ScreenStateList& screenStates() {
         }
         // the sampler's two, a snare 80 ms in
         all.push_back({"sampler_sample_play", [](Rig& r) { r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SMP); r.struckLane(8, 80); }});
+        all.push_back({"sampler_loop_in", [](Rig& r) {   // what comes before LOOP IN plays once
+                           r.ui->layerDown(8); r.ui->layerUp(8); r.page(8, lanePageIndex(PG_SMP))[3] = 2;
+                           r.page(8, lanePageIndex(PG_LOOP))[LP_XFADE] = 18; r.page(8, lanePageIndex(PG_LOOP))[LP_IN] = 50;
+                           r.soundPage(PG_LOOP); r.struckLane(8, 80);
+                       }});
         all.push_back({"sampler_filter_play", [](Rig& r) {
                            r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SFLT);
                            r.page(8, lanePageIndex(PG_SFLT))[1] = 70; r.page(8, lanePageIndex(PG_SFLT))[4] = 60;

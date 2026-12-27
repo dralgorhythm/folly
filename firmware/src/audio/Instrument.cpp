@@ -558,7 +558,7 @@ void Instrument::setBanks(const WaveBanks* banks) {
 // MIDI
 
 int Instrument::sendOn(const NoteStart& n) {
-    if (!midiOut_ || n.lane >= kLanes) return 0;
+    if (!midiOut_ || n.lane >= kLanes || !(tp_->wires.sends() & app::wires::kNotes)) return 0;
     const int ch = channelOut(*pj_, n.lane);
     if (!ch) return 0;
     for (int s = 0; s < kMidiSent; ++s) {
@@ -570,7 +570,7 @@ int Instrument::sendOn(const NoteStart& n) {
         // so the synth listening starts it again; only its last end goes out (sendOff)
         uint8_t m[6] = {(uint8_t)(0x80 | (ch - 1)), (uint8_t)note, 0, (uint8_t)(0x90 | (ch - 1)), (uint8_t)note, (uint8_t)vel};
         const bool again = soundingOut(ch, note, -1);
-        if (!midiOut_(again ? m : m + 3, again ? 6 : 3)) return 0;   // the socket is behind: dropped (the retrigger's end with it)
+        if (!sendOwn(again ? m : m + 3, again ? 6 : 3)) return 0;   // the socket is behind: dropped (the retrigger's end with it)
         sent_[s] = MidiSent{true, false, (uint8_t)ch, (uint8_t)note};
         return s + 1;
     }
@@ -605,11 +605,16 @@ DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
     MidiRoute r;
     int part, pitch;
     const snd::Pages* smp = nullptr;   // a lane's: what a sampler sound's hits are made from
-    if (routeIn(*pj_, tp_->pat, ch, note, r)) {
+    const bool onScreen = keysOnScreen(ch);
+    if (onScreen && livePart_ >= 0 && livePart_ < kLanes && snd::sampler(*pj_, livePart_)) {   // (a sampler lane, as one alone on its channel is played)
+        const int d = note - pj_->sounds[livePart_].midiNote;
+        r = MidiRoute{livePart_, d < -48 ? -48 : d > 48 ? 48 : d, true};
+    }
+    if (r.lane >= 0 || (!onScreen && routeIn(*pj_, tp_->pat, ch, note, r))) {
         smp = snd::samplerPages(*pj_, tp_->pat, r.lane);
         part = snd::ofLane(*pj_, tp_->pat, r.lane);
         pitch = r.pitch;
-    } else if (lanesOnChannel(*pj_, ch) == 0) {
+    } else if (onScreen || lanesOnChannel(*pj_, ch) == 0) {
         part = livePart_;
         pitch = note;
     } else {
@@ -670,7 +675,7 @@ DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
 // REC is on: the key is written on its lane's steps as a lane key is, and its length when it is let go
 DBOY_COLD void Instrument::keepKey(MidiHeld& m, int vel, int pitch) {
     if (!tp_->recKeys || !seq_) return;
-    const bool trigger = lanesOnChannel(*pj_, m.ch) > 1;
+    const bool trigger = !keysOnScreen(m.ch) && lanesOnChannel(*pj_, m.ch) > 1;
     seq_->midiKeyDown(m.part, vel, trigger ? app::kLiveBase : pitch);
     m.kept = !trigger;
     m.pitch = (int8_t)pitch;
@@ -697,16 +702,47 @@ DBOY_COLD void Instrument::releaseHeld(MidiHeld& m) {
     if (!queue(e)) endLaneNote(m.part, m.handle, m.gen);
 }
 
-// ---- the clock: what the sequencer follows and what goes out. GLOBAL's CLOCK is a project's, kept the same on every part.
-// A MIDI clock has 24 ticks to a quarter note, so a step is 6. The SYNC socket gives 2 pulses to a quarter note, as the stock firmware does by default, so a pulse is 2 steps:
-// the second falls half a pulse later. Neither swings: the clock sets the time. The tempo heard follows what comes in (Transport::extBpm), for
+// ---- the clock: who leads, and what goes out (the settings: app/Wires.h; for players: docs/MIDI.md).
+// Whoever starts first leads until STOP. A leader's START leads. PLAY joins a MIDI clock that runs, waits for the SYNC socket's first pulse where that one is
+// followed, and else plays by itself. What leads doesn't change under a run, but for a socket the player tells Folly to ignore: then it goes on by itself.
+// A MIDI clock has 24 ticks to a quarter note, so a step is 6. The SYNC sockets give RATE IN and RATE OUT pulses to a quarter note: under four, the steps a
+// pulse has no edge for fall evenly after it. Neither swings: the clock sets the time. The tempo heard follows what comes in (Transport::extBpm), for
 // the gates, the delay and the screen; the song keeps its own.
-// Inside, Nemesis makes the clock it sends. Following, it passes on what it follows: its own count would drift from the master. PLAY and STOP
-// on its own panel go on to the machine after it as well, and SYNC pulses go on as a clock, twelve ticks spread over each.
+// Leading, Nemesis makes the clock it sends. Following, it passes on what it follows: its own count would drift from the master. PLAY and STOP
+// on its own panel go on to the machine after it as well, and SYNC pulses go on as a clock, 24 ticks spread over each beat of them.
+// What it sent itself and hears again (OUT cabled into IN: midi/Echo.h) neither leads nor goes on.
 static constexpr uint32_t kPulseFrames = 220;   // 5 ms
+static constexpr int kTicksABeat = 24;          // count-ok: MIDI's
 
-void Instrument::sendByte(uint8_t b) {
-    if (midiOut_) midiOut_(&b, 1);
+bool Instrument::sendOwn(const uint8_t* b, int n, bool passed) {
+    if (!midiOut_ || !midiOut_(b, n)) return false;
+    echo_.sent(b, n, (uint32_t)clock_, passed);
+    return true;
+}
+
+// A clock, START, CONTINUE or STOP, as SENDS lets it out. `passed`: a leader's own
+void Instrument::sendByte(uint8_t b, bool passed) {
+    if (!(tp_->wires.sends() & (b == 0xF8 ? app::wires::kClock : app::wires::kStart))) return;
+    if (!passed) sendOwn(&b, 1);
+    else if (midiOut_) midiOut_(&b, 1);
+}
+
+// The SYNC socket's edge for tick `n` of the run, `frames` long (0: not known), at RATE OUT
+void Instrument::pulseTick(uint32_t n, uint32_t frames) {
+    const int rate = tp_->wires.rateOut();
+    if (tp_->wires.get(app::Wire::PulsesOut) == app::wires::Never || (rate < kTicksABeat && n % (uint32_t)(kTicksABeat / rate))) return;
+    const uint32_t half = frames * kTicksABeat / (uint32_t)rate / 2;   // (each is up for half its time at most, or the next has no edge)
+    pulseWide_ = half && half < kPulseFrames ? half : kPulseFrames;
+    pulsesDue_ += halfOut_ > 0 ? 2 : 1;   // (a second one that had no time to fall goes out as well)
+    halfOut_ = rate > kTicksABeat ? (int32_t)(frames / 2) : 0;   // (two a tick)
+}
+
+bool Instrument::hears(app::Wire w) const { return clockIn_ && !rendering_ && tp_->wires.get(w) != 0; }
+
+// What PLAY would follow now: 0 nothing, 1 the MIDI clock, 2 the pulses
+int Instrument::mayLead() const {
+    if (hears(app::Wire::ClockIn) && clockRuns()) return 1;
+    return hears(app::Wire::PulsesIn) ? 2 : 0;
 }
 
 void Instrument::addExtStep() {
@@ -731,11 +767,12 @@ void Instrument::chainRun() {
 
 void Instrument::clockTick() {
     if (tp_->playing && tick_ % 6 == 0) chainRun();
-    sendByte(0xF8);
-    if (tick_ % 12 == 0) pulseLeft_ = kPulseFrames;
+    sendByte(0xF8, true);
     // the tempo over a whole beat, leaving out a gap: a master that stopped and came back says nothing about its speed
     const uint32_t gap = sinceTick_;
     sinceTick_ = 0;
+    if (tp_->playing) pulseTick(tick_, tickSeen_ ? gap : 0);
+    else if (tp_->wires.get(app::Wire::PulsesOut) == app::wires::Always) pulseTick(idle_++, tickSeen_ ? gap : 0);
     if (beatTicks_ > 0 && gap > 3 * (beatFrames_ / beatTicks_ + (int)blockFrames_)) { beatFrames_ = 0; beatTicks_ = 0; }
     else if (tickSeen_) {
         beatFrames_ += gap;
@@ -756,27 +793,90 @@ void Instrument::clockReset() {
     tickSeen_ = false;
     beatFrames_ = 0;
     beatTicks_ = 0;
+    pulseAt_ = 0;
+    nextIn_ = restIn_ = 0;
     tp_->extSteps = 0;
 }
 
-DBOY_COLD void Instrument::runClock() {
-    const int16_t asked = snd::clockSource(*pj_);
-    const int source = rendering_ || !clockIn_ ? 0 : asked == 1 || asked == 2 ? asked : 0;   // (a page with nothing to follow plays by itself)
-    const bool inside = source == 0 && lastSource_ != 0, owed = tp_->extSteps != 0;   // (owed: a step that has come and is not played yet)
-    const uint32_t had = tick_;
-    if (source != lastSource_) {
-        if (lastSource_ == 1) outTicks_ = had;
-        pulsesIn_ = (outTicks_ + 11) / 12;   // (what is left of this pulse still goes out)
-        lastSource_ = source;
-        clockReset();
-        sincePulse_ = 0x10000000u;   // (longer than any pulse: the first one is not a bounce, and gives no period)
-        pulsePeriod_ = 0;
-        halfIn_ = 0;
-        halfOwed_ = false;
-        tp_->extBpm = 0;   // (the last clock's tempo is not this one's)
+// Another leads from here on, or nobody
+DBOY_COLD void Instrument::leadBy(int source) {
+    if (source == source_) return;
+    if (source_ == 1) outTicks_ = tick_;
+    source_ = source;
+    clockReset();
+    pulsesIn_ = (outTicks_ * (uint32_t)tp_->wires.rateIn() + kTicksABeat - 1) / kTicksABeat;   // (what is left of this pulse still goes out)
+    sincePulse_ = 0x10000000u;   // (longer than any pulse: the first one is not a bounce, and gives no period)
+    pulsePeriod_ = 0;
+    tp_->extBpm = 0;   // (the last clock's tempo is not this one's)
+}
+
+// The SYNC socket at the head of a block
+DBOY_COLD void Instrument::hearPulses() {
+    const int rate = tp_->wires.rateIn(), steps = rate < cap::kStepsPerBeat ? cap::kStepsPerBeat / rate : 1;   // the steps a pulse gives
+    const auto rest = [&] { for (; restIn_ > 0; --restIn_) addExtStep(); };
+    sincePulse_ += (int)blockFrames_;
+    const bool high = syncIn_();
+    if (high && !syncHigh_ && sincePulse_ > (rate < kTicksABeat ? 256u : 64u)) {   // (a bounce is not a pulse. At 24 a beat and more they come from gates, which have none)
+        // The SYNC socket has no START: pulses that come back after three or more left out are a leader that begins again, and so does the run here
+        const bool silence = pulsePeriod_ && sincePulse_ > pulsePeriod_ * 7 / 2 && sincePulse_ > (uint32_t)(sr_ / 5);
+        const bool lost = silence || sincePulse_ < pulsePeriod_ / 3;   // (or an edge that is no pulse)
+        if (silence && tp_->playing && tp_->gstep >= 0) fromTheTop();
+        if (!lost && sincePulse_ < 8 * sr_) {
+            pulsePeriod_ = sincePulse_;
+            beatFrames_ += sincePulse_;
+            if (++beatTicks_ >= (uint32_t)(rate > 2 ? rate / 2 : 1)) {   // the tempo, over half a beat where that is more than a pulse
+                setFollowed((int)(60.0 * sr_ * beatTicks_ / ((double)rate * beatFrames_) + 0.5));
+                beatFrames_ = 0;
+                beatTicks_ = 0;
+            }
+        } else beatFrames_ = beatTicks_ = 0;
+        sincePulse_ = 0;
+        if (rate == tp_->wires.rateOut() && tp_->wires.get(app::Wire::PulsesOut) != app::wires::Never && (tp_->playing || tp_->wires.get(app::Wire::PulsesOut) == app::wires::Always)) {
+            pulseWide_ = pulsePeriod_ && pulsePeriod_ / 2 < kPulseFrames ? pulsePeriod_ / 2 : kPulseFrames;
+            pulsesDue_ = 1;
+            halfOut_ = 0;
+        }
+        rest();   // (those that had no time to fall: this run stays on the grid)
+        nextIn_ = 0;
+        if (tp_->playing) {
+            if (pulseAt_ == 0) { addExtStep(); restIn_ = steps - 1; }
+            if (++pulseAt_ >= (uint32_t)(rate > cap::kStepsPerBeat ? rate / cap::kStepsPerBeat : 1)) pulseAt_ = 0;
+            chainRun();
+            ++pulsesIn_;
+            if (pulsePeriod_ && restIn_) nextIn_ = (int32_t)(pulsePeriod_ / (uint32_t)steps);
+        }
+        if (lost) pulsePeriod_ = 0;   // (measured afresh from this one: by the old one, a tempo far from it would look like a new start at every pulse)
     }
-    tp_->clockExt = source != 0;
-    if (inside && seq_ && tp_->playing) {   // it goes on by itself, and so does the clock it sends, from the tick after the last one passed on
+    syncHigh_ = high;
+    if (nextIn_ > 0) {
+        nextIn_ -= (int)blockFrames_;
+        if (nextIn_ <= 0) {
+            addExtStep();
+            nextIn_ = --restIn_ > 0 && pulsePeriod_ ? nextIn_ + (int32_t)(pulsePeriod_ / (uint32_t)steps) : 0;
+        }
+    }
+}
+
+DBOY_COLD void Instrument::runClock() {
+    const bool on = tp_->playing != 0, begins = on && (!runOn_ || runSeen_ != tp_->playGen);
+    runOn_ = on;
+    runSeen_ = tp_->playGen;
+    const int was = source_;
+    const auto hearsIt = [this](int s) { return s == 1 ? hears(app::Wire::ClockIn) : s == 2 && hears(app::Wire::PulsesIn); };
+    int source = 0;
+    if (begins) source = mayLead();
+    else if (on || wasPlaying_) source = hearsIt(source_) ? source_ : 0;
+    else source = hearsIt(1) ? 1 : hearsIt(2) ? 2 : 0;   // stopped: whose clock goes on to the machine after this one
+    const bool inside = on && !begins && source == 0 && was != 0, owed = tp_->extSteps != 0;   // (owed: a step that has come and is not played yet)
+    const uint32_t had = tick_;
+    leadBy(source);
+    if (begins) {
+        pulseAt_ = 0;
+        nextIn_ = restIn_ = 0;
+    }
+    tp_->clockExt = (uint8_t)(on ? source : mayLead());
+    tp_->mayBeLed = hears(app::Wire::ClockIn) || source == 2;
+    if (inside && seq_) {   // it goes on by itself, and so does the clock it sends, from the tick after the last one passed on
         const int in = owed ? 6 : (int)((had + 5) % 6) + 1;   // how many of the step's six came
         seq_->clockInside(6 - in);
         if (!outOn_) wasPlaying_ = false;   // (it still waited: START goes with its first step)
@@ -784,44 +884,27 @@ DBOY_COLD void Instrument::runClock() {
         outTicks_ = tp_->gstep < 0 && !owed ? 0 : (uint32_t)tp_->gstep * 6 + in + owed;
         outAt_ = -1.0;
     }
-    sinceTick_ += (int)blockFrames_;
-    if (source == 2 && syncIn_) {
-        sincePulse_ += (int)blockFrames_;
-        const bool high = syncIn_();
-        if (high && !syncHigh_ && sincePulse_ > 256) {   // (a bounce is not a pulse)
-            // The SYNC socket has no START: pulses that come back after three or more left out are a leader that begins again, and so does the run here
-            const bool silence = pulsePeriod_ && sincePulse_ > pulsePeriod_ * 7 / 2;
-            const bool lost = silence || sincePulse_ < pulsePeriod_ / 3;   // (or an edge that is no pulse)
-            if (silence && tp_->playing && tp_->gstep >= 0) fromTheTop();
-            if (!lost && sincePulse_ < 8 * sr_) {
-                pulsePeriod_ = sincePulse_;
-                setFollowed((int)(60.0 * sr_ / (2.0 * pulsePeriod_) + 0.5));
-            }
-            sincePulse_ = 0;
-            pulseLeft_ = kPulseFrames;
-            if (halfOwed_ || halfIn_ > 0) addExtStep();   // (the half that had no time to fall: this run stays on the grid)
-            halfOwed_ = false;
-            addExtStep();
-            if (tp_->playing) { chainRun(); ++pulsesIn_; }
-            if (!tp_->playing) halfIn_ = 0;
-            else if (pulsePeriod_) halfIn_ = (int32_t)(pulsePeriod_ / 2);
-            else { halfIn_ = 0; halfOwed_ = true; }
-            if (lost) pulsePeriod_ = 0;   // (measured afresh from this one: by the old one, a tempo far from it would look like a new start at every pulse)
-        }
-        syncHigh_ = high;
-        if (halfIn_ > 0) {
-            halfIn_ -= (int)blockFrames_;
-            if (halfIn_ <= 0) addExtStep();
-        }
-    }
+    if (sinceTick_ < 0x10000000u) sinceTick_ += (int)blockFrames_;
+    if (source == 2 && syncIn_) hearPulses();
+    echo_.quiet((uint32_t)clock_);
+    tp_->midiLoops = echo_.looped();
     if (rendering_) {
         if (outOn_) sendByte(0xFC);
         wasPlaying_ = outOn_ = false;
-        pulseLeft_ = 0;
+        pulseLeft_ = halfOut_ = 0;
+        pulsesDue_ = 0;
         if (syncOut_) syncOut_(false, false);
         return;
     }
+    if (halfOut_ > 0 && (halfOut_ -= (int32_t)blockFrames_) <= 0) ++pulsesDue_;
     const bool playing = tp_->playing != 0;
+    if (!playing && wasPlaying_) halfOut_ = 0;
+    if (playing) { idle_ = 0; idleAt_ = 0.0f; }
+    else if (tp_->wires.get(app::Wire::PulsesOut) == app::wires::Always && !(source == 1 && clockRuns()) && !(source == 2 && tp_->wires.rateIn() == tp_->wires.rateOut())) {
+        const float tick = 60.0f * (float)sr_ / (float)(bpm() * kTicksABeat);   // pulses while it is stopped, at the tempo it would play
+        if (idleAt_ <= 0.0f) { idleAt_ += tick; pulseTick(idle_++, (uint32_t)tick); }
+        idleAt_ -= (float)blockFrames_;
+    }
     if (source == 0) {   // what goes out: clock, start and stop at the MIDI socket, and pulses at the SYNC socket
         const bool again = playing && wasPlaying_ && outRun_ != tp_->playGen;   // (STOP and PLAY between two blocks)
         if (again) sendByte(0xFC);
@@ -841,7 +924,7 @@ DBOY_COLD void Instrument::runClock() {
             }
             if (due) {
                 sendByte(0xF8);
-                if (outTicks_ % 12 == 0) pulseLeft_ = kPulseFrames;
+                pulseTick(outTicks_, (uint32_t)(60.0 * sr_ / (bpm() * kTicksABeat)));
                 ++outTicks_;
                 outAt_ = -1.0;
             }
@@ -853,18 +936,26 @@ DBOY_COLD void Instrument::runClock() {
             sendByte(0xFC);
             outOn_ = false;
         }
-        if (source == 2 && playing && outOn_ && outTicks_ < pulsesIn_ * 12) {   // (before a second pulse has come: at the song's tempo)
-            const uint32_t period = pulsePeriod_ ? pulsePeriod_ : (uint32_t)(30.0f * (float)sr_ / (float)app::tempoHeard(*pj_, *tp_, pj_->grounds[tp_->pat].bpm));
-            const uint32_t before = (pulsesIn_ - 1) * 12;
-            if (outTicks_ <= before || sincePulse_ * 12 >= (outTicks_ - before) * period) {
+        // the ticks of a pulse, spread over it (before a second pulse has come: at the song's tempo)
+        const uint32_t rate = (uint32_t)tp_->wires.rateIn();
+        if (source == 2 && playing && outOn_ && outTicks_ * rate < pulsesIn_ * kTicksABeat) {
+            const uint32_t period = pulsePeriod_ ? pulsePeriod_ : (uint32_t)(60.0f / (float)rate * (float)sr_ / (float)app::tempoHeard(*pj_, *tp_, pj_->grounds[tp_->pat].bpm));
+            const uint32_t before = (pulsesIn_ - 1) * kTicksABeat / rate;
+            if (outTicks_ <= before || sincePulse_ * kTicksABeat >= (outTicks_ - before) * period * rate) {
                 sendByte(0xF8);
+                if (rate != (uint32_t)tp_->wires.rateOut()) pulseTick(outTicks_, period * rate / kTicksABeat);
                 ++outTicks_;
             }
         }
     }
     endsHeard_ = tp_->songEnds;
     wasPlaying_ = playing;
-    if (syncOut_) syncOut_(pulseLeft_ > 0, playing);
+    if (pulsesDue_ && pulseLeft_ <= 0 && !pulseUp_) {   // (each has an edge of its own: several at once, as when a leader's tempo is not known yet, go out short, one after another)
+        --pulsesDue_;
+        pulseLeft_ = (int32_t)(pulsesDue_ ? blockFrames_ : pulseWide_);
+    }
+    pulseUp_ = pulseLeft_ > 0;
+    if (syncOut_) syncOut_(pulseUp_, playing);
     if (pulseLeft_ > 0) pulseLeft_ -= (int)blockFrames_;
 }
 
@@ -874,8 +965,8 @@ DBOY_COLD bool Instrument::chordNote(const midi::Event& e) {
     volatile uint32_t& w = chordDown_[(e.data1 >> 5) & 3];   // count-ok: 128 notes in words
     const uint32_t bit = 1u << (e.data1 & 31);
     if (e.type != midi::Type::NoteOn || !e.data2) { w = w & ~bit; return false; }
-    constexpr int kCh = midi::ControlMap::kChordChannel;
-    if (!ctlOut_ || !(chordAll_ || (e.channel + 1 == kCh && lanesOnChannel(*pj_, kCh) == 0))) return false;
+    const int ch = tp_->wires.get(app::Wire::ChordsOn);
+    if (!ctlOut_ || !(chordAll_ || (e.channel + 1 == ch && lanesOnChannel(*pj_, ch) == 0))) return false;
     if (ctlOut_->push(e)) w = w | bit;
     return true;
 }
@@ -904,6 +995,7 @@ DBOY_COLD void Instrument::fromTheTop() {   // the leader begins: a new run, fro
     tp_->gstep = -1;
     tp_->startAt = -1;
     tp_->playGen = tp_->playGen + 1;   // (what waits for a bar line comes with that step: Sequencer::rowBegins)
+    runSeen_ = tp_->playGen;
 }
 
 DBOY_COLD void Instrument::locate(uint32_t step) {
@@ -914,6 +1006,7 @@ DBOY_COLD void Instrument::locate(uint32_t step) {
     tp_->pstep = (uint16_t)(step % ((uint32_t)pj_->grounds[tp_->pat].bars * cap::kStepsPerBar));   // (a song finds its own: Sequencer::rowGoTo)
     if (!tp_->playing) return;
     tp_->playGen = tp_->playGen + 1;   // (a leader that jumps while it plays: a new run, from there)
+    runSeen_ = tp_->playGen;
     if (tp_->songPlaying && songOver()) {
         leaderStops();
         tp_->startAt = (int32_t)step;
@@ -932,6 +1025,40 @@ DBOY_COLD void Instrument::goOn() {
     if (song && songOver()) return;
     tp_->songPlaying = tp_->ranSong = song;
     tp_->playing = 1;
+    runOn_ = true;
+    runSeen_ = tp_->playGen;
+}
+
+// The MIDI socket's clock, START, STOP and place are Folly's to follow: always while it is stopped, and while it plays if that one leads
+DBOY_COLD bool Instrument::follows() {
+    if (!hears(app::Wire::ClockIn) || (tp_->playing && source_ != 1)) return false;
+    leadBy(1);
+    return true;
+}
+
+// A keyboard on channel `ch` plays the lane on screen. Pads on the drums' channel play their lanes either way
+bool Instrument::keysOnScreen(int ch) const { return tp_->wires.get(app::Wire::KeysPlay) == 0 && (ch != app::kDrumChannel || lanesOnChannel(*pj_, ch) == 0); }
+
+// THRU: notes and controls as they came. Not a clock: Folly sends its own, or the one it follows. A note goes on only with room for its end (midi/MidiOutRing.h),
+// and THRU switched off under held keys still ends them
+DBOY_COLD void Instrument::passThru(const midi::Event& e) {
+    const bool start = e.type == midi::Type::NoteOn && e.data2, end = e.type == midi::Type::NoteOff || (e.type == midi::Type::NoteOn && !e.data2);
+    uint32_t& word = thruKeys_[e.channel][e.data1 >> 5];   // count-ok: a bit a key, 32 to a word
+    const uint32_t bit = 1u << (e.data1 & 31);             // count-ok: the same
+    if (end ? !(word & bit) : !tp_->wires.get(app::Wire::Thru)) return;   // (an end goes on if its start did, whatever THRU is now)
+    if (start && !(word & bit)) {
+        int out = thruOn_;
+        for (const MidiSent& m : sent_) out += m.used && !m.flushed;
+        if (out >= midi::kMaxNotesOut) return;
+    }
+    const uint8_t m[3] = {midi::Echo::statusOf(e), e.data1, e.data2};   // count-ok: a MIDI message
+    const int n = e.type == midi::Type::ProgramChange || e.type == midi::Type::ChannelPressure ? 2 : 3;
+    if (end ? !midiOut_ || !midiOut_(m, n) : !sendOwn(m, n, true)) return;   // (an end that comes back finds its start ended: nothing has to know it again)
+    if (start && !(word & bit)) ++thruOn_;
+    if (end) --thruOn_;
+    if (start || end) word ^= (word & bit) ? (end ? bit : 0) : bit;
+    if (e.type == midi::Type::ControlChange && (e.data1 == 120 || e.data1 == 123))   // count-ok: MIDI's: that ended every note of the channel
+        for (uint32_t& w : thruKeys_[e.channel]) { thruOn_ -= __builtin_popcount(w); w = 0; }
 }
 
 DBOY_COLD void Instrument::takeMidi() {
@@ -939,6 +1066,12 @@ DBOY_COLD void Instrument::takeMidi() {
     midi::Event e;
     while (midiIn_->pop(e)) {
         if (rendering_) { for (volatile uint32_t& w : chordDown_) w = 0; continue; }   // (a note-off dropped here would hold its chord for good)
+        // OUT cabled into IN: what comes back never leads and never goes out again, and once that is sure it isn't heard twice either: on LANE ON SCREEN the
+        // whole song would play that one lane. Only a start can be held back. An end always counts, as a key's (its start may have come back before it
+        // was sure). A leader that is followed is another machine whatever it says
+        const bool end = e.type == midi::Type::NoteOff || (e.type == midi::Type::NoteOn && !e.data2), back = echo_.came(e, (uint32_t)clock_);
+        if (back && !end && (echo_.looped() || (e.type >= midi::Type::Clock && !(tp_->playing && source_ == 1)))) continue;
+        if ((!back || end) && e.type < midi::Type::Clock) passThru(e);
         if (midi::ControlMap::is(e)) {   // a switcher's or controller's message (midi/ControlMap.h): the main loop acts on it
             if (ctlOut_) ctlOut_->push(e);
             continue;
@@ -948,7 +1081,7 @@ DBOY_COLD void Instrument::takeMidi() {
         // the synth parts the message is for: those of the lanes on its channel, or the part on screen
         auto forParts = [&](auto fn) {
             bool any = false;
-            for (int i = 0; i < kLanes; ++i)
+            for (int i = 0; i < kLanes && !keysOnScreen(ch); ++i)
                 if (snd::midiCh(*pj_, i) == ch) { fn(snd::ofLane(*pj_, tp_->pat, i)); any = true; }
             if (!any) fn(livePart_);
         };
@@ -992,11 +1125,12 @@ DBOY_COLD void Instrument::takeMidi() {
                 }
                 break;
             case midi::Type::Clock:
-                if (following()) clockTick();
+                if (follows()) clockTick();
+                else sinceTick_ = 0;
                 break;
             case midi::Type::Start:
-                if (!following()) break;
-                sendByte(0xFA);
+                if (!follows()) { if (clockIn_ && (!tp_->playing || (source_ != 1 && tp_->wires.get(app::Wire::ClockIn)))) tp_->startsIgnored = (uint8_t)(tp_->startsIgnored + 1); break; }
+                sendByte(0xFA, true);
                 outOn_ = true;
                 if (!tp_->playing) {   // (else as it was: PLAY waited for this, or it starts over)
                     tp_->songPlaying = tp_->ranSong = tp_->startRow >= 0;
@@ -1004,25 +1138,26 @@ DBOY_COLD void Instrument::takeMidi() {
                 }
                 fromTheTop();
                 tp_->playing = 1;
+                runOn_ = true;
                 outRun_ = tp_->playGen;
                 break;
             case midi::Type::Continue:
-                if (!following()) break;
-                sendByte(0xFB);
+                if (!follows()) break;
+                sendByte(0xFB, true);
                 goOn();
                 outOn_ = true;
                 outRun_ = tp_->playGen;
                 break;
             case midi::Type::Stop:
-                if (!following()) break;
-                sendByte(0xFC);
+                if (!follows()) break;
+                sendByte(0xFC, true);
                 outOn_ = false;
                 leaderStops();
                 break;
             case midi::Type::SongPosition: {
-                if (!following()) break;
+                if (!follows()) break;
                 const uint8_t on[3] = {0xF2, e.data1, e.data2};   // count-ok: a MIDI message
-                if (midiOut_) midiOut_(on, 3);
+                if (midiOut_ && tp_->wires.sends() & app::wires::kStart) midiOut_(on, 3);
                 locate((uint32_t)e.data1 | (uint32_t)e.data2 << 7);
                 outRun_ = tp_->playGen;   // (the machine after this one goes on: no STOP and START,
                 if (!tp_->playing) wasPlaying_ = false;   // nor a STOP where the song here has ended)
@@ -1220,7 +1355,7 @@ void Instrument::driftHit(int part, SampleHit& h, core::Tick t) {
 __attribute__((noinline)) void Instrument::loopHit(int lane, const snd::Pages* smp, SampleHit& h) {
     if (h.mode != 2) return;
     LoopSeen& was = loopSeen_[lane];
-    const int16_t now[] = {snd::smp(smp, PG_SMP, 0), snd::smp(smp, PG_SMP, 1), snd::smp(smp, PG_SMP, 2), snd::smp(smp, PG_LOOP, LP_XFADE), snd::smp(smp, PG_LOOP, LP_SFINE), snd::smp(smp, PG_LOOP, LP_EFINE)};
+    const int16_t now[] = {snd::smp(smp, PG_SMP, 0), snd::smp(smp, PG_SMP, 1), snd::smp(smp, PG_SMP, 2), snd::smp(smp, PG_LOOP, LP_XFADE), snd::smp(smp, PG_LOOP, LP_SFINE), snd::smp(smp, PG_LOOP, LP_EFINE), snd::smp(smp, PG_LOOP, LP_IN)};
     static_assert(sizeof now == sizeof was.knob, "one of each");
     if (memcmp(was.knob, now, sizeof now)) {
         if (was.any && was.knob[0] == now[0]) was.moved = clock_ + (uint64_t)(uint32_t)sr_;   // (another sample is another loop, not a turn)

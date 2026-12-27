@@ -1119,7 +1119,7 @@ static void testEveryByteIsSaved() {
         {"LaneHead", IN_GROUND(lanes), sizeof(LaneHead), holes<LaneHead>()}, {"WorldSetup", IN_GROUND(worlds), sizeof(WorldSetup), holes<WorldSetup>()}, {"Progression", IN_GROUND(prog), sizeof(Progression), holes<Progression>()},
         {"StepCore", IN_GROUND(steps), sizeof(StepCore), holes<StepCore>()}, {"Ground, bars to seed", IN_GROUND(bars), IN_GROUND(seed) + sizeof(uint32_t) - IN_GROUND(bars)},
         {"Ground.fxOff", IN_GROUND(fxOff), 1}, {"RowSlot", IN_PROJECT(row), sizeof(RowSlot), holes<RowSlot>()}, {"RowEvent", IN_PROJECT(rowEvents), sizeof(RowEvent), holes<RowEvent>()},
-        {"Project, nRowEvents to mints", IN_PROJECT(nRowEvents), IN_PROJECT(minted) - IN_PROJECT(nRowEvents)},
+        {"Project, nRowEvents to kit", IN_PROJECT(nRowEvents), IN_PROJECT(kit) + 1 - IN_PROJECT(nRowEvents)}, {"Project, mints", IN_PROJECT(mints), IN_PROJECT(minted) - IN_PROJECT(mints)},
     };
 #undef IN_PROJECT
 #undef IN_GROUND
@@ -1254,7 +1254,7 @@ static void testLaneFx() {
 // project's and need nothing here. Never save the file again from a later build: it is what that day's build wrote.
 static void makeEveryField(Project& pj) {
     makeTypical(pj);
-    pj.key = 5; pj.scale = 3; pj.master = 91; pj.tempRelease = 1; pj.tempLand = 2; pj.kit = 7; pj.clock = 1;
+    pj.key = 5; pj.scale = 3; pj.master = 91; pj.tempRelease = 1; pj.tempLand = 2; pj.kit = 7;
     Sound& s = pj.sounds[0];
     s.voices = 3; s.priority = 2; s.mute = 1; s.midiCh = 11; s.midiNote = 47; s.trim = -225; s.role = (uint8_t)app::Role::Lead;
     s.movers[1] = app::moverOn(app::moverWorld(1, 2), 1, 613, app::MFOL_PER_HIT);
@@ -1292,6 +1292,7 @@ static void testFieldOrder() {
         fclose(in);
     }
     makeEveryField(a);
+    for (app::LoopFit& l : a.loops) l.wantIn = 0;   // younger than the file
     ok(!f.empty() && load(f, b), "every_field.nmpj loads");
     size_t at = 0;
     while (at < sizeof a && ((const uint8_t*)&a)[at] == ((const uint8_t*)&b)[at]) ++at;

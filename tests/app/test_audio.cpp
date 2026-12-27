@@ -12,6 +12,7 @@
 
 
 #include "core/capacity/Voices.h"
+#include "HostServices.h"
 #include "PresetHost.h"
 #include "app/PresetSound.h"
 #include "app/KitSwap.h"
@@ -1468,6 +1469,7 @@ static void testMidi(SampleLib* lib) {
         r.run(2000);
         ok(r.inst->activeVoices(0) == 0, "and its note-off ends it");
         r.pj->sounds[7].midiCh = 12;
+        r.tp.wires.set(Wire::KeysPlay, 1);   // (by channel)
         const auto movedBy = [&](int lane, int vel) {   // VEL as a mover's source: the key's own, as a step's is
             r.pj->sounds[lane].movers[0] = moverOn(MSRC_VEL, MTGT_LEVEL, 1000, MFOL_PER_HIT);
             const int ch = lane ? 12 : 1;
@@ -1611,6 +1613,7 @@ static void testMidi(SampleLib* lib) {
         r.inst->chordKeys(down);
         ok(!(down[0] | down[1] | down[2] | down[3]), "a chord key let go after HARMONY is let go");
         r.pj->sounds[1].midiCh = 16;
+        r.tp.wires.set(Wire::KeysPlay, 1);   // (by channel)
         r.pj->sounds[1].params[engines::prism::SUSTAIN] = 1000;
         send(On, 16, 60, 100);
         r.run(50);
@@ -2519,6 +2522,7 @@ static void testSlotNotes(SampleLib* lib) {
     while (lane < kLanes && !audio::sounds::sampler(pj, lane)) ++lane;
     Sound& smp = pj.sounds[lane];
     smp.midiCh = 12;
+    r.tp.wires.set(Wire::KeysPlay, 1);   // (by channel)
     smp.slots.rec[0].effect = core::unit::LaneStutter;
     n = r.inst->effects().lanes().notes(lane);
     r.run(4);
@@ -3159,6 +3163,53 @@ static void testLoopAudio(SampleLib* lib) {
         const std::vector<float> v = play(30, CURVE_POWER, true, 6000);
         ok(rms(v, 150000, 190000) > 0.01, "a reversed loop with a fade keeps playing");
         ok(worst(v, 3000) < worst(play(0, CURVE_POWER, true), 3000), "and melts as well");
+    }
+    {   // LOOP IN: what is before it plays once, and the lap goes round from there. A click a tenth in and one at eight tenths tell which
+        SamplerPages ln;
+        ln.smpParam(PG_SMP, 3) = 2; ln.smpParam(PG_SFLT, 1) = 127; ln.smpParam(PG_SAMP, 2) = 127; ln.smpParam(PG_LOOP, LP_CURVE) = CURVE_LINEAR;
+        const auto clicks = [&](int in, bool reverse, double a, double b, float (&heard)[2]) {   // how often each is heard in five seconds
+            for (int i = 0; i < 44100; ++i) d[i] = 0;
+            for (int i = 0; i < 10; ++i) d[(int)(a * 44100) + i] = 20000, d[(int)(b * 44100) + i] = -20000;
+            ln.smpParam(PG_LOOP, LP_IN) = (int16_t)in;
+            ln.smpParam(PG_SMP, 6) = reverse;
+            SampleHit h;
+            makeHit(ln.smp, nullptr, 0, 0, 120, *lib, 44100.0, h);
+            audio::Sampler s;
+            s.init(44100.0);
+            s.start(h, 4, 0);
+            std::vector<float> v(44100 * 5 / 32 * 32, 0.0f), w = v;
+            for (size_t o = 0; o + 32 <= v.size(); o += 32) s.render(&v[o], &w[o], 32);
+            heard[0] = heard[1] = 0;
+            for (size_t i = 1, last = 0; i < v.size(); ++i) if (fabsf(v[i]) > 0.1f && (!last || i > last + 100)) { ++heard[v[i] < 0]; last = i; }
+            return h.loopLen;
+        };
+        float n[2];
+        const double whole = clicks(0, false, 0.1, 0.8, n);
+        ok(n[0] >= 4 && n[1] >= 4, "at 0 all of it goes round");
+        const double half = clicks(64, false, 0.1, 0.8, n);
+        ok(n[0] == 1 && n[1] >= 9 && fabs(half - whole * 63 / 127) < 2.0, "LOOP IN half way: the front plays once, and the back half goes round: " + std::to_string(n[0]) + ", " + std::to_string(n[1]));
+        clicks(64, true, 0.1, 0.8, n);
+        ok(n[1] == 1 && n[0] >= 9, "backwards it is the end that plays once");
+        ok(clicks(127, false, 0.1, 0.8, n) > 0.0039 * 44100, "at the top a lap of 4 ms is left");
+        ln.smpParam(PG_SMP, 6) = 0;
+        InstRig r(lib);
+        LoopFit* f = loopFitFor(*r.pj);
+        memset(f, 0, sizeof(*f));
+        ln.smpParam(PG_LOOP, LP_IN) = 64; ln.smpParam(PG_LOOP, LP_AUTO) = AUTO_AMP; ln.smpParam(PG_SMP, 1) = 10;
+        f->sample = 0; f->wantS = ln.smpParam(PG_SMP, 1); f->wantE = ln.smpParam(PG_SMP, 2); f->algo = AUTO_AMP; f->search = (uint8_t)ln.smpParam(PG_LOOP, LP_SEARCH);
+        f->frames = 44100; f->start = 20000; f->end = 40000;
+        SampleHit h;
+        makeHit(ln.smp, nullptr, 0, 0, 120, *lib, 44100.0, h);
+        ok(!applyLoopFit(h, *r.pj, 0), "points found for another LOOP IN are not this one's");
+        f->wantIn = 64;
+        ok(applyLoopFit(h, *r.pj, 0) && fabs(h.start - 10 / 127.0 * 44100) < 1.0 && fabs(h.loopTurn - 20000) < 1.0 && fabs(h.loopLen - 20000) < 1.0, "AUTO moves the lap's two ends, and START stays");
+        ln.smpParam(PG_SMP, 1) = 0; ln.smpParam(PG_SMP, 2) = 120; ln.smpParam(PG_SMP, 6) = 1;
+        f->wantS = 0; f->wantE = 120; f->start = 1000; f->end = 20000;
+        makeHit(ln.smp, nullptr, 0, 0, 120, *lib, 44100.0, h);
+        const double end = h.end;
+        ok(!applyLoopFit(h, *r.pj, 0), "forwards' points are not backwards' own");
+        f->wantIn = -64;
+        ok(applyLoopFit(h, *r.pj, 0) && end > 40000 && h.end == end && h.start == 1000 && fabs(h.loopLen - 19000) < 1.0, "and backwards it is END that stays");
     }
     {   // off is off: the same output as before there was a fade
         const std::vector<float> a = play(0, CURVE_LINEAR, false), b = play(0, CURVE_POWER, false);
@@ -3986,9 +4037,9 @@ static void testLiveControls(SampleLib* lib) {
     float l[32], r[32];
     const auto blocks = [&](int n) { for (int i = 0; i < n; ++i) { inst.beginBlock(); inst.render(l, r, 32); } };
     const auto real = [&](midi::Type t) { midi::Event e; e.type = t; in.push(e); };
-    pj.clock = 1;
+    leader(tp, 1);
     blocks(2);
-    ok(tp.clockExt == 1 && !tp.playing, "CLOCK MIDI: nothing has started");
+    ok(tp.mayBeLed && !tp.clockExt && !tp.playing, "CLOCK IN followed: nothing has started");
     real(midi::Type::Start);
     blocks(100);
     ok(tp.playing && tp.gstep == -1, "START plays, and it waits for the clock");
@@ -4036,11 +4087,11 @@ static void testLiveControls(SampleLib* lib) {
         real(midi::Type::Stop); blocks(2);
     }
     // inside
-    pj.clock = 0;
+    leader(tp, 0);
     pj.bpm = 120;
     sent.clear();
     real(midi::Type::Start); real(midi::Type::Clock); blocks(4);
-    ok(!tp.playing && tp.clockExt == 0, "CLOCK INT: nothing from outside moves it");
+    ok(!tp.playing && tp.clockExt == 0, "CLOCK IN ignored: nothing from outside moves it");
     ok(tp.extBpm == 0, "and the clock that was followed is forgotten");
     {   // a big change of tempo cannot leave the clock and the steps apart
         std::vector<uint8_t> keep = sent;
@@ -4083,12 +4134,12 @@ static void testLiveControls(SampleLib* lib) {
     tp.playing = 0;
     blocks(2);
     ok(!gateNow && risen >= 3 && risen <= 5, "and two pulses to a beat: " + std::to_string(risen));
-    pj.clock = 2;
+    leader(tp, 2);
     tp.gstep = -1; tp.pstep = 0; tp.playGen = tp.playGen + 1;
     tp.playing = 1;
     blocks(2);
     for (int i = 0; i < 5; ++i) { syncLevel = true; blocks(4); syncLevel = false; blocks(340); }   // about a pulse each 345 blocks
-    ok(tp.gstep == 9, "CLOCK SYNC: a pulse is two steps, the first one's half made up at the second: " + std::to_string((int)tp.gstep));
+    ok(tp.gstep == 9, "PULSES IN: a pulse is two steps, the first one's half made up at the second: " + std::to_string((int)tp.gstep));
     {   // a bounce is not a pulse
         const int was = tp.gstep;
         syncLevel = true; blocks(4); syncLevel = false; blocks(1); syncLevel = true; blocks(1); syncLevel = false; blocks(340);
@@ -4098,10 +4149,10 @@ static void testLiveControls(SampleLib* lib) {
     tp.playing = 0;
     blocks(2);
     inst.setSyncPins(nullptr, nullptr);
-    pj.clock = 0;
+    leader(tp, 0);
     pj.bpm = 120;
     // a render pays no attention to any of this
-    pj.clock = 1;
+    leader(tp, 1);
     inst.setRendering(true);
     blocks(2);
     ok(tp.clockExt == 0, "a render keeps its own time");
@@ -4115,7 +4166,7 @@ static void testLiveControls(SampleLib* lib) {
     blocks(2);
     ok(tp.clockExt == 0, "with nothing that could send a clock, CLOCK stays inside: PLAY must not wait for nothing");
     inst.setClockInput(true);
-    pj.clock = 0;
+    leader(tp, 0);
     blocks(2);
 
     // ---- the pedal
