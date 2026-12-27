@@ -80,5 +80,5 @@ export const right = {
   EXCITE: ["Excite", "what strikes it", sound], BODY: ["Body", "what rings", sound], COLOUR: ["Colour", "filter, grit", sound],
   MOD: ["Movers", "moving knobs", sound], FX: ["Effects", "three a lane", sound], MIX: ["Mix", "its place", sound],
   HOME: ["Home", "the ten lanes", plain], HARMONY: ["Harmony", "key, chords", plain], UNDO: ["Undo", "256 back", plain],
-  SHIFT: ["Shift", "a key's other job", plain],
+  SHIFT: ["Shift", "all ten lanes", plain],
 };

@@ -525,6 +525,15 @@ def draw_shots(m):
     print(f"{len(states)} pictures, {len(stale)} drawn")
 
 
+def not_on_screen(text, said=set()):
+    """The `WORDS` in capitals that no string of the firmware or its content has: the screen says something else now."""
+    if not said:
+        for path in subprocess.run(["git", "ls-files", "firmware/src", "content"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.splitlines():
+            if path.endswith((".h", ".cpp", ".def", ".inc", ".json", ".TXT")):
+                said.update(w for quoted in re.findall(r'"((?:[^"\\\n]|\\.)*)"', read(path)) for w in re.findall(r"[A-Z]+", quoted.upper()))
+    return [w for w in dict.fromkeys(w for span in re.findall(r"`([^`]+)`", text) for w in re.findall(r"(?<![\w.])[A-Z]{3,}(?![\w.])", span)) if w not in said]
+
+
 def self_test():
     m = Manual()
     m.meta, m.chapters, m.file = {}, [("here", "Here")], "self-test"
@@ -537,6 +546,7 @@ def self_test():
             caught += str(e).startswith("self-test:1: ")
     good = m.blocks([(1, "{{key:PROJECTS}} and {{knob:HOME/TEMPO}} in {{ref:here}}")])
     ok = caught == len(bad) and all(w in good for w in ("top <b>PROJECTS", ">TEMPO<", 'href="#here"')) and Words("[a]\nX: y").unused() == ["[a] X"]
+    ok = ok and not_on_screen("`TEMPO` `ZZGONE 4` `INSTALL.txt`") == ["ZZGONE"]
     ok = ok and split_head("draft: x\n---\n# A\n") == ({"draft": "x"}, [(3, "# A")]) and split_head("---\n# A\n") == ({}, [(2, "# A")]) and split_head("# A\n---\n") == ({}, [(1, "# A"), (2, "---")])
     print(f"make_manual_page self-test: {caught} of {len(bad)} wrong names reported" + ("" if ok else ": FAILED"))
     return 0 if ok else 1
@@ -549,6 +559,8 @@ def main(args):
     pages = {"manual.html": m.manual(), "credits.html": m.credits()}
     if m.words.unused():
         raise Wrong("words.txt describes what no page shows now: " + "; ".join(m.words.unused()))
+    if gone := [f"{name}: {w}" for name in ("manual.md", "words.txt") for w in not_on_screen(read(f"web/manual/{name}"))]:
+        raise Wrong("the screen never says " + "; ".join(gone))
     if "--shots" in args:
         draw_shots(m)
     _, _, stale = m.stale()
