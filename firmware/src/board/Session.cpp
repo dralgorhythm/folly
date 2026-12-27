@@ -18,7 +18,7 @@ struct Table { const char* id; const SessionRun* runs; int count; const char* th
 // K21 (#1896): what main has that no card before it carried: the eighth knob on every page, the mix's gold movers, the cables' pages (docs/board_checks/cables.md).
 // The two cables come first, alone, as they go in and out only with the power off; a person's run waits for PLAY, so the power can go once more; what a cable would disturb comes after it.
 // The rest needs nobody and goes by worth: the card written, the dearest songs, every page, the new knobs; then K20's; last ninety minutes of hands at random, ten of them earlier.
-// K21B, if the card has one, plays the Worlds alone: each in turn, then four at once. Then the release.
+// K21B, if the card has one, is the same commit with one option turned round (docs/BOARD_TESTING.md says which), and plays K21's loaded runs again. Then the release.
 constexpr int kWorldsSecs = 124;   // each World in turn, then four at once and with TEMP held
 const SessionRun kK21[] = {
     {"cables", 520, SessionScene::Demo, 1, LoadNone, 120, 4000, FxPlain, SessionParts::Cables},
@@ -53,7 +53,12 @@ const SessionRun kK21[] = {
     {"hands 310 to 319", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 310},
     {"hands 320 to 329", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 320},
 };
-const SessionRun kK21B[] = {{"worlds", 520, SessionScene::Demo, 1, LoadNone, kWorldsSecs, 4000, FxPlain, SessionParts::Worlds}};
+const SessionRun kK21B[] = {
+    {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
+    {"new effects gov", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::NewFx},
+    {"twelve effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::Twelve},
+    {"worlds", 520, SessionScene::Demo, 1, LoadNone, kWorldsSecs, 4000, FxPlain, SessionParts::Worlds},
+};
 const Table kTables[] = {DBOY_TABLE("K21B", kK21B, "PLAY"), DBOY_TABLE("K21", kK21, "K21B")};   // (K21B before K21: a name is found by how it begins)
 const Table* gTable = kBoardSessions ? &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1] : nullptr;   // (A player's build names no table, so the linker leaves them all out)
 bool gPoweredOn = false, gAwaitPower = false, gAgain = false, gActive = false;
