@@ -223,10 +223,11 @@ void Ui::forgetTaught(int i) {
 }
 
 // CABLES: a turn, or a run of them within a second, is one thing UNDO takes back
-void Ui::wireTurns() {
+void Ui::wireTurns(const Wires& was) {
     const uint32_t now = clock_.nowMs();
-    if (!wireTurned_ || now - wireAt_ >= 1000) wiresWere_ = tp_.wires;
+    if (!wireTurned_ || wiresBack_ || now - wireAt_ >= 1000) wiresWere_ = was;
     wireTurned_ = true;
+    wiresBack_ = false;
     wireAt_ = now;
     unkeptAt_ = undo_.undos() + 1;
 }
@@ -236,28 +237,33 @@ void Ui::clearCables() {
     if (tp_.wires == fresh) { say(Toast::SocketsNew); return; }
     if (!confirmed(Ask::Sockets, 0, Toast::SocketsAgain)) return;
     wireTurned_ = false;
-    wireTurns();
+    wireTurns(tp_.wires);
     tp_.wires = fresh;
     turnAt_ = clock_.nowMs();   // (writeCables waits for the hand)
     say(Toast::SocketsNew);
 }
 
-bool Ui::undoDevice() {
+bool Ui::undoDevice(bool again) {
     if (unkeptAt_ != undo_.undos() + 1) return false;   // (the song has changed since)
-    if (onCables() && wireTurned_) {
-        Str<40> what;
+    Str<40> what;
+    if (onCables() && wireTurned_ && wiresBack_ == again) {
         for (int i = 0; i < kWireCount; ++i) if (tp_.wires.get((Wire)i) != wiresWere_.get((Wire)i)) { if (what.n) { what.clear(); what.add("THE SOCKETS"); break; } what.add(kWires[i].name); }
+        const Wires now = tp_.wires;
         tp_.wires = wiresWere_;
-        wireTurned_ = false;
-        say(Toast::Undone, what.c_str());
-    } else if (onTaught() && gone_.knob.kind) {
-        learned_.learn(gone_.cc, gone_.channel, gone_.knob);
+        wiresWere_ = now;
+        wiresBack_ = !again;
+    } else if (onTaught() && gone_.knob.kind && goneBack_ == again) {
+        what.add("CC ").num(gone_.cc);
+        if (again) learned_.forget(goneAt_);
+        else {   // (there is room: a controller taught since ends this)
+            learned_.learn(gone_.cc, gone_.channel, gone_.knob);
+            learned_.lastTo(goneAt_);
+            projectMode_.setTaughtRow(goneAt_);
+        }
+        goneBack_ = !again;
         learnedDue_ = true;
-        Str<40> cc;
-        say(Toast::Undone, cc.add("CC ").num(gone_.cc).c_str());
-        gone_ = Learned{};
     } else return false;
-    unkeptAt_ = 0;
+    say(again ? Toast::Redone : Toast::Undone, what.c_str());
     dirty();
     return true;
 }
@@ -265,6 +271,8 @@ bool Ui::undoDevice() {
 void Ui::forget(int i) {
     say(Toast::ControllerForgot, learned_.at(i).cc);
     gone_ = learned_.at(i);
+    goneAt_ = i;
+    goneBack_ = false;
     learned_.forget(i);
     learnedDue_ = true;
     unkeptAt_ = undo_.undos() + 1;
@@ -275,6 +283,7 @@ void Ui::learnFrom(int cc, int channel, int value) {
     learnKnob_ = KnobRef{};
     const int had = learned_.find(cc, channel);
     const bool leaves = had >= 0 && !(learned_.at(had).knob == r);
+    gone_ = Learned{};   // (its controller, its knob or its room may be this one's now)
     if (!learned_.learn(cc, channel, r)) { say(Toast::ControllersFull); return; }
     learned_.at(learned_.count() - 1).last = (int8_t)value;
     learnedAt_ = clock_.nowMs();

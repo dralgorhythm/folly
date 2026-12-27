@@ -643,8 +643,11 @@ class Ui : public Panel, public ViewSource, private SongHost {
     Wires wiresWere_;           // the sockets before CABLES' last turn, for UNDO there
     uint32_t wireAt_ = 0;
     bool wireTurned_ = false;
-    void wireTurns();
-    bool undoDevice();          // UNDO on CABLES and TAUGHT: the device's own last change; false: there is none
+    bool wiresBack_ = false;    // UNDO took that turn back, and wiresWere_ is what REDO brings
+    int goneAt_ = 0;            // where gone_ was in the list
+    bool goneBack_ = false;     // UNDO brought it back
+    void wireTurns(const Wires& was);
+    bool undoDevice(bool again);   // UNDO on CABLES and TAUGHT, and REDO (`again`): the device's own last change; false: there is none
     // The knock (app/Knock.h), nothing in a build without it
     struct KnockMode final : ModeController { void bindings(Bind out[8]) const override { (void)out; } } knockMode_;   // no knobs: the scene has the page   // count-ok: ModeController's eight knobs
     Knock knock_;

@@ -3,16 +3,19 @@
 #include "app/Row.h"
 
 #include "app/Fmt.h"
+#include "app/FxParams.h"
 #include "app/KnobWords.h"
 #include "app/Learned.h"
 #include "app/MidiMap.h"
 #include "app/Panel.h"
+#include "app/ParamIds.h"
 #include "app/Cards.h"
 #include "app/Starters.h"
 #include "app/Toasts.h"
 #include "app/modes/SaveMode.h"
 #include "app/modes/SoundMode.h"
 #include "audio/Sounds.h"
+#include "worlds/Registry.h"
 
 namespace app {
 
@@ -98,12 +101,16 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
         case TaughtKnob: {
             const KnobRef& r = p_.controllers().at(taughtRow()).knob;
             LearnedSpot s;
-            c.label.add(knobWords(pj, ground(), r).knob.c_str());
+            c.label.add(ofAll(r) ? "ALL " : "").add(knobWords(pj, ground(), r).knob.c_str());   // (as UNDO has it)
             if (!spot(s)) { c.value.ch('-'); c.dis = true; c.why = Toast::NotInThisSong; return true; }
             const int v = tempGet(pj, at(s));
+            const int row = r.kind == KnobRef::Value && unitIsFx(r.unit) ? fxLockRow(ParamId{r.unit, r.index}) : -1;
+            const worlds::KnobStop stop = s.world ? worlds::stopOf(*s.world, (const uint8_t*)s.at - s.knob, s.knob) : worlds::KnobStop{0, (int16_t)v};
             if (s.def) formatDisplay(c.value, *s.def, v);
+            else if (row >= 0) formatFxValue(c.value, pj.fx, kFxLocks.view[row], kFxLocks.index[row], v);
             else if (r.kind == KnobRef::Value && r.unit == core::unit::Sampler) formatParam(c.value, kLanePageIds[r.index / kParamsPerPage], r.index % kParamsPerPage, v, nullptr);
-            else c.value.num(v);
+            else if (stop.word) c.value.add(stop.word);
+            else c.value.num(stop.shows);
             if (!ofAll(r) && r.at < kLanes && r.kind != KnobRef::World && r.kind != KnobRef::Master) c.col = kPartHex[r.at];
             return true;
         }
@@ -173,12 +180,15 @@ bool ProjectMode::apply(const Bind& bd, int d) {
         case TaughtAt: if (p_.taughtCount()) setTaughtRow(clampi(taughtRow() + sg, 0, p_.taughtCount() - 1)); return true;
         case TaughtKnob: {   // as its controller goes, a click at a time
             LearnedSpot s;
+            taughtAt_ = p_.clock().nowMs();   // (the row is the hand's, as after ROW)
             if (!spot(s)) return true;
-            const int was = tempGet(p_.project(), at(s));
-            int cc = ccOf(s, was) + (s.down ? -d : d), to = was;
+            const int from = tempGet(p_.project(), at(s)), start = ccOf(s, from), was = s.world ? ccValue(s, start) : from;   // (a World's setting is a run of values: from the one a controller gives it)
+            int cc = start + (s.down ? -d : d), to = was;
             for (; to == was && cc >= 0 && cc <= kCcTop; cc += s.down ? -sg : sg) to = ccValue(s, cc);
             if (to == was) to = ccValue(s, clampi(cc, 0, kCcTop));
+            if (to == was) return true;
             tempPut(p_.project(), at(s), to);
+            if (const KnobRef& r = p_.controllers().at(taughtRow()).knob; r.unit == core::unit::Sampler) p_.sampleKnobTurned(r.at, kLanePageIds[r.index / kParamsPerPage], r.index % kParamsPerPage);
             return true;
         }
         case CardSlot:

@@ -551,8 +551,10 @@ void Ui::apply(const Bind& bd, int d) {
         if (bd.bd == BD::LanePump && x.arg == pj_.fx.comp[kFxDuckSource]) say(Toast::LaneIsPump, x.arg + 1);   // (HOME's PUMP n, dim: the lane that pumps never pumps itself)
         return;
     }
-    if (onCables()) wireTurns();   // (every knob of CABLES is the device's)
-    if (controller().apply(bd, d)) return;
+    const Wires wires = tp_.wires;
+    const bool done = controller().apply(bd, d);
+    if (!(tp_.wires == wires)) wireTurns(wires);   // (CABLES)
+    if (done) return;
     switch (bd.id) {
         case B::Root:
             if (isSamplerPart(ps.sel)) pickTurn(pickFor(PickLane), sg);
@@ -620,7 +622,6 @@ void Ui::turn(int enc, int detents) {
     turnEnc_ = (int8_t)enc;   // its capsule lights while it turns (design 5)
     turnWay_ = {detents < 0 ? -1 : 1, gfx::tiltOf(clock_.nowMs() - turnAt_, turnWay_)};
     turnAt_ = clock_.nowMs();
-    tp_.patchWaits = onWires();   // (LANES: until the knob rests, cablesTick)
     settle();
     layers();
     if (TheatreKnobs* const t = theatre()) t->turned(enc, clock_.nowMs());
@@ -630,6 +631,7 @@ void Ui::turn(int enc, int detents) {
     stepMode_.before(enc);   // (PATTERN's choice is open from the first click, and lands before another knob's bindings are read)
     Bind b[8];
     bindings(b);
+    tp_.patchWaits = onCables() || (onLanes() && (b[enc].bd == BD::Patch || b[enc].bd == BD::SendsTo));   // (until the knob rests, cablesTick; another knob, and it goes)
     Cell c;
     describe(b[enc], enc, c);
     if (holds_.front >= 0 && !c.dis && !c.idle) holds_.seen = true;   // (one that waits for another moves nothing there)
@@ -951,6 +953,7 @@ void Ui::start() {
     writeTake();   // (what the last run left, if nothing has kept it yet)
     undo_.finish();   // (what the key changed: the song's own cards land from here on, and are no step of UNDO)
     if (tp_.clockExt == 2) say(Toast::WaitingSync);   // (a MIDI clock that PLAY joins is there already)
+    tp_.patchWaits = 0;   // (a PATCH just turned goes before the first note)
     tp_.pstep = 0;
     // PLAY on the ROW face plays the song from the slot under the cursor; anywhere else it loops the Ground on show (design 13.1)
     const bool song = onSong() && pj_.rowLen > 0;
@@ -2264,7 +2267,7 @@ uint32_t Ui::idleGrounds() const {
 void Ui::undoNow(bool again) {
     keysRec_ = 0;
     kitSettles();   // (the locks a kit took go back with it)
-    if (!again && undoDevice()) return;
+    if (undoDevice(again)) return;
     undo_.ready();
     const Undo::Tag* top = again ? undo_.next() : undo_.top();
     if (tp_.playing && songOn()) {   // recording: the take is not in the song yet, and goes on
@@ -2276,7 +2279,7 @@ void Ui::undoNow(bool again) {
     const Undo::Tag t = *top;
     const bool song = t.kind == Undo::Kind::Song;
     if (!again && song && (onCables() || onTaught())) {   // the device's pages: what is not theirs is asked about, before a whole song goes
-        if (!confirmed(Ask::Song, undo_.undos() * 2, Toast::UndoNotThat, t.name.c_str())) return;
+        if (!confirmed(Ask::Song, undo_.undos() * 2, (onCables() ? wiresBack_ : goneBack_) ? Toast::UndoOlder : Toast::UndoNotThat, t.name.c_str())) return;
     }
     if (song && songs_.turnsBack(t, again)) return;   // the other song is still beside this one: they change places on the bar line, playing
     if (song && tp_.playing) {   // (as a load does, but nobody asked for a load: the music stops on the second press)
@@ -2499,6 +2502,7 @@ void Ui::playLane(int i) {
     const bool rec = stepRecording();
     if (taking() && !takeSaid_) { takeSaid_ = true; say(Toast::TapsNotKept); }
     else if (!rec && !onWires() && pj_.sounds[i].out.plays == PLAYS_OUT) say(tp_.wires.sends() & wires::kNotes ? Toast::LaneOnlyOut : Toast::LaneOutNoNotes, i + 1);   // (silent here, and why)
+    else if (onWires() && !(tp_.wires.sends() & wires::kNotes)) say(Toast::LaneOutNoNotes);   // (it is asked whether the cable is in)
     if (recHeld_) recUsed_ = true;
     keyPlays(i, LiveHit{(uint8_t)i, (uint8_t)(tp_.fill ? kLiveAccent : kLiveVel), keyFrame_, keyBlock_, (uint8_t)(rec ? 1 : 0)});
 }

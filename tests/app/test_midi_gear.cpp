@@ -48,8 +48,9 @@ struct Follower {
     int ticks = 0, starts = 0, stops = 0, out[16][128] = {}, pedal[16] = {};
     bool running = false;
     std::vector<std::pair<int, int>> patches;   // a program change: its channel and its number, from 0
+    size_t patchedAt = 0;   // the notes there were at the last one
     void bytes(const uint8_t* b, int n, double now) {
-        if (n == 2 && b[0] >> 4 == 12) { patches.push_back({b[0] & 15, b[1]}); return; }
+        if (n == 2 && b[0] >> 4 == 12) { patches.push_back({b[0] & 15, b[1]}); patchedAt = notes.size(); return; }
         if (n == 1) {
             if (*b == 0xFA) ++starts, ticks = 0, running = true;
             if (*b == 0xFC) ++stops, running = false;
@@ -1293,6 +1294,68 @@ static void iterated() {
     ok(r.ui->controllers().count() == 0, "CLEAR twice forgets the row");
     r.key(Key::SongK);
     ok(r.ui->controllers().count() == 1 && r.ui->controllers().at(0).cc == 74, "and UNDO has it back");
+    // what a player's walk of the pages found
+    LearnedList& list = const_cast<LearnedList&>(r.ui->controllers());
+    const auto again = [&](Key x) { r.ui->keyDown(Key::Shift); r.key(x); r.ui->keyUp(Key::Shift); };
+    again(Key::SongK);
+    ok(list.count() == 0, "REDO forgets it again, not the song's own");
+    r.key(Key::SongK);
+    ok(list.count() == 1, "and UNDO has it back again");
+    KnobRef thin;
+    thin.kind = KnobRef::Thin;
+    list.learn(75, 0, thin);
+    r.seconds(3);
+    r.ui->turn(4, -1); r.seconds(3);
+    r.ui->turn(5, 1); r.seconds(0.3);
+    r.send(midi::Type::ControlChange, 0, 75, 40); r.blocks(4);
+    ok(r.ui->taughtRow() == 0, "the row's knob holds its row while another controller moves");
+    r.seconds(2.1);
+    r.send(midi::Type::ControlChange, 0, 75, 44); r.blocks(4);
+    ok(r.ui->taughtRow() == 1, "for two seconds");
+    r.ui->turn(4, -1);
+    r.key(Key::Clear); r.seconds(0.6); r.key(Key::Clear); r.blocks(2);
+    r.key(Key::SongK);
+    ok(list.at(0).cc == 74 && r.ui->taughtRow() == 0, "UNDO puts a row back in its place, and shows it");
+    // a World's knob anywhere in its setting: where its controller would stand gives that setting, and a click is the next one
+    int off = 0;
+    for (int w = 1; w <= worlds::places(); ++w) for (int k = 0; k < worlds::kKnobs; ++k) for (int v = 0; v <= kCcTop; ++v) {
+        uint8_t knobs[cap::kWorldKnobs] = {};
+        memcpy(knobs, worlds::atPlace(w)->preset[0].knobs, worlds::kKnobs);
+        knobs[k] = (uint8_t)v;
+        LearnedSpot s;
+        s.at = knobs + k; s.wide = 1; s.hi = kCcTop; s.world = worlds::atPlace(w); s.knob = k;
+        const int stop = worlds::stopOf(*s.world, knobs, k).at;
+        knobs[k] = (uint8_t)ccValue(s, ccOf(s, v));
+        off += worlds::stopOf(*s.world, knobs, k).at != stop;
+    }
+    ok(!off, "a World's knob, wherever its value lies, keeps its setting: " + std::to_string(off) + " did not");
+    r.key(Key::Left);
+    // LANES: the small ring held, a knob turned
+    r.ui->turn(2, 5); r.blocks(2);
+    ok(r.pj->sounds[0].out.note > 0, "(AS NOTE is turned)");
+    r.ui->keyDown(Key::Clear); r.ui->turn(2, -1); r.ui->keyUp(Key::Clear); r.blocks(2);
+    ok(r.pj->sounds[0].out.note == 0, "the small ring held and AS NOTE turned: AS PLAYED");
+    // PATCH, and PLAY at once
+    r.f.notes.clear(); r.f.patches.clear();
+    r.ui->turn(3, 7); r.blocks(1);
+    ok(r.f.patches.empty(), "(PATCH waits for the hand)");
+    r.key(Key::Play); r.seconds(0.2);
+    ok(r.f.patches.size() == 1 && r.f.patchedAt == 0 && !r.f.notes.empty(), "PLAY sends a PATCH that waits, before the bar's first note");
+    r.key(Key::Play);
+    // a socket's knob at its end is no change
+    r.key(Key::Left);
+    r.ui->turn(0, -9); r.seconds(1.1);
+    const Wires low = r.tp->wires;
+    const int before = r.ui->undoing().undos();
+    r.ui->turn(0, 1); r.seconds(1.1);
+    const Wires one = r.tp->wires;
+    r.ui->turn(1, -9); r.seconds(1.1);
+    const Wires two = r.tp->wires;
+    r.ui->turn(1, -1); r.blocks(2);
+    r.key(Key::SongK);
+    ok(r.tp->wires == (two == one ? low : one) && r.ui->undoing().undos() == before, "a knob at its end leaves nothing for UNDO");
+    again(Key::SongK);
+    ok(r.tp->wires == two, "REDO turns the socket again");
 }
 
 static void attacked() {
