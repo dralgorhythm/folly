@@ -6,8 +6,8 @@
 #include "core/Half.h"
 #include "lean/LeanDsp.h"
 
-// ROOM: a small reverb for one lane. It runs at half the rate: a pre-delay, three diffusers and four damped lines that feed each other through a
-// Hadamard, two of them by way of a diffuser more, so the echoes thicken on every pass. The big spaces are the shared REVERB's, on MIX.
+// ROOM: a small reverb at half the rate: a pre-delay, three diffusers and four damped lines that feed each other through a Hadamard, two of them
+// by way of one more diffuser.
 namespace fx {
 namespace lane {
 namespace {
@@ -28,38 +28,39 @@ const ParamDef kDefs[kParams] = {
 const uint8_t kPages[1][cap::kPageKnobs] = {{SIZE, DECAY, DIFFUSION, PRE_DELAY, EARLY, DAMP, LOW_CUT, WET}};
 
 constexpr int kLines = 4, kDiff = 3, kLoop = 2, kTaps = 4, kSides = 2, kRings = kLines + kDiff + kLoop;   // count-ok: the network's shape
-// kStep: a ring to the next. Back to back they land on the same few lines of the cache and push each other out every sample: 98 lines read a block, 36 with this gap (counted on a model of the board)
+// kStep: a ring to the next. Back to back the rings land on the same lines of the cache and push each other out: 98 lines read a block, 36 with
+// this gap (counted on a model of the board)
 constexpr int kStep = 2048 + 400, kRing = 2048, kMask = kRing - 1, kPre = 4096, kPreMask = kPre - 1;
-constexpr int kMost = 32;   // steps in one process(): two samples each, and fewer than the shortest delay, so a stage can do a whole block before the next one starts
-constexpr int kPreStep = kPre + kMost;   // behind every ring its first steps again: a run of kMost reads straight on, over the ring's end
+constexpr int kMost = 32;   // steps, two samples each: fewer than the shortest delay, so a stage can do a whole block before the next one starts
+constexpr int kPreStep = kPre + kMost;   // each ring's first steps stand again behind it: a run of kMost reads straight on
 constexpr int kLong[kLines] = {1187, 1361, 1559, 1831};   // samples at half the rate, at full SIZE: 54 to 83 ms
 constexpr int kDiffLen[kDiff] = {83, 151, 277};
 constexpr int kLoopLen[kLoop] = {347, 521};
 static_assert(kDiffLen[0] > kMost && kStep >= kRing + kMost, "a block fits in the shortest delay, and behind a ring");
-constexpr int kRow = 16;   // values in one line of the cache, and steps in one block of the board's
+constexpr int kRow = 16;   // values in one line of the cache
 constexpr float kDiffG = 0.62f, kLoopG = 0.6f;   // DIFFUSION at full; at 0 every wall answers with a slap of its own
-constexpr int kEarly[kTaps] = {173, 311, 467, 691};       // at full SIZE; the even ones left, the odd ones right
+constexpr int kEarly[kTaps] = {173, 311, 467, 691};
 constexpr float kEarlyG[kTaps] = {0.84f, 0.74f, 0.6f, 0.5f};
-constexpr int kWhole = 32000, kWashes = 20;   // DIFFUSION's own units, and how many of them it moves in a sample: 36 ms for all of it
-constexpr float kNear = 0.6f;  // the diffused sound itself, before the lines: no hole between a hit and its room
+constexpr int kWhole = 32000, kWashes = 20;   // DIFFUSION's own units, and its step a sample: 36 ms for all of it
+constexpr float kNear = 0.6f;  // the diffused sound before the lines: no hole between a hit and its room
 constexpr float kLate = 1.37f;   // the network's level against what goes in (tests/fx/lane_fx.cpp holds the loudness)
 
-// The step to half the rate and back: two all-passes, one for the even samples and one for the odd, that cancel over the half rate's end. What folds there
-// is 24 dB down from 13 kHz and 30 or more from 13.5, and a bass note leaves nothing at the top (an average of neighbours leaves it 9 and 10 down: a bright lead got a second set of notes on top).
-constexpr float kHalfA = 0.18f, kHalfB = 0.6738f, kSoft = 0.3f;   // kSoft: an average of two steps on the way in, which keeps the room's top as mellow as it was tuned
-struct Up { float x, ya, yb; };   // a side's way back up: what both all-passes were handed last, and what each gave
+// Half the rate and back: two all-passes that cancel over the half rate's end. What folds is 24 dB down from 13 kHz, 30 from 13.5; an average of
+// neighbours leaves it 9 and 10 down, and a bright lead gets a second set of notes on top.
+constexpr float kHalfA = 0.18f, kHalfB = 0.6738f, kSoft = 0.3f;   // kSoft: an average of two steps on the way in, for a mellow top
+struct Up { float x, ya, yb; };
 
 struct State {
     int32_t w;
-    float half;                 // the rate it runs at
+    float half;
     int16_t back[kRings], tap[kTaps], pre, preTo;   // back: how far behind each ring is read
     int16_t sizeAt, sizeTo;     // SIZE: the lines change length while nothing of them is heard
-    float dip, gate;            // 1 heard, 0 not: the room, and what goes into it (PRE-DLY moves while nothing does)
+    float dip, gate;            // 1 heard, 0 not: the room, and its input (PRE-DLY moves while that is 0)
     float g[kLines], gTo[kLines], inLoop[kLoop], inLoopTo[kLoop], late, lateTo, early, earlyTo, damp, dampTo, cut, cutTo;
     float rt, lp[kLines], hp;
-    float xa, xb, ya, yb, in1;  // the step down: what each all-pass had last, in and out
+    float xa, xb, ya, yb, in1;
     Up upL, upR;
-    int16_t wash, washTo;       // DIFFUSION, of kWhole
+    int16_t wash, washTo;
     bool set, held, moves;      // held: `row` is the last block's. moves: a gain of the network has a way to go yet
     alignas(8) Half row[kRings][kRow];   // the last row each ring's reader fetched
 };
@@ -67,9 +68,9 @@ static_assert(sizeof(State) <= cap::kFxStateBytes, "ROOM's state");
 
 void start(void* s, void*, float sr) { ((State*)s)->half = 0.5f * sr; }
 
-inline int16_t whole(float steps) { return (int16_t)(((int)steps + kRow / 2) & ~(kRow - 1)); }   // the pre-delay and the first echoes: 0.4 ms off at most, and no block of theirs lies across two rows
+inline int16_t whole(float steps) { return (int16_t)(((int)steps + kRow / 2) & ~(kRow - 1)); }   // whole rows, 0.4 ms off at most, so no block lies across two
 DBOY_COLD void lengths(State& s) {
-    // the first echoes say how small a room is. The lines stay longer than that: short ones are too few pitches, and a small room would ring
+    // the lines shrink less than the first echoes: short ones have too few pitches and ring
     const float z = 0.001f * (float)s.sizeTo, lines = 0.55f + 0.45f * z, taps = 0.3f + 0.7f * z;
     for (int i = 0; i < kLines; ++i) s.back[i] = (int16_t)((float)kLong[i] * lines);
     for (int i = 0; i < kDiff; ++i) s.back[kLines + i] = kDiffLen[i];
@@ -78,7 +79,7 @@ DBOY_COLD void lengths(State& s) {
     s.sizeAt = s.sizeTo;
     s.held = false;
 }
-DBOY_COLD void levels(State& s) {   // what a trip round each line leaves for DECAY to come out right, and what the network then gains
+DBOY_COLD void levels(State& s) {   // each line's gain for DECAY, and the level that evens the network
     float left = 0.0f;
     for (int i = 0; i < kLines; ++i) {
         const int trip = s.back[i] + (i < kLoop ? kLoopLen[i] : 0);
@@ -86,7 +87,7 @@ DBOY_COLD void levels(State& s) {   // what a trip round each line leaves for DE
         left += g * g;
         s.gTo[i] = 0.5f * g;
     }
-    for (int i = 0; i < kLoop; ++i) s.inLoopTo[i] = (float)s.washTo * (1.0f / (float)kWhole) * fminf(kLoopG, lean::fastExp2(-1.5f * 9.965784f * (float)kLoopLen[i] / (s.rt * s.half)));   // (a diffuser rings too: never longer than DECAY)
+    for (int i = 0; i < kLoop; ++i) s.inLoopTo[i] = (float)s.washTo * (1.0f / (float)kWhole) * fminf(kLoopG, lean::fastExp2(-1.5f * 9.965784f * (float)kLoopLen[i] / (s.rt * s.half)));   // a diffuser rings too: never longer than DECAY
     s.lateTo = kLate * sqrtf(1.0f - left * 0.25f);
     s.moves = true;
 }
@@ -116,15 +117,14 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
 }
 
 inline float open(float at, bool up, int n) { return up ? fminf(1.0f, at + (float)n * (1.0f / 1024.0f)) : fmaxf(0.0f, at - (float)n * (1.0f / 512.0f)); }
-// an allpass: every pitch as loud as before, smeared in time
 inline Two through(const Half* from, Half* to, float g, Two x) {
     const Two y = load2(from), v = {x.a - g * y.a, x.b - g * y.b};
     store2(to, v);
     return {y.a + g * v.a, y.b + g * v.b};
 }
-// Where each ring's delay is read from this block. A block lies across two of the memory's rows wherever a delay is no whole number of them, and by the
-// next block the second has left the cache: it was fetched twice, a third of what ROOM waited for. So the last row stays in the state (`near`: that one and the new one).
-struct __attribute__((may_alias)) Row { double d[kRow / 4]; };   // (moved eight bytes at a time)
+// A block lies across two of the memory's rows, and the second has left the cache by the next block, so the last row stays in the state. `near`:
+// that one and the new one.
+struct __attribute__((may_alias)) Row { double d[kRow / 4]; };   // moved eight bytes at a time
 inline void follow(State& s, const Half* q, int m, int steps, Row near[][2], const Half** from) {
     const bool held = s.held && steps == kRow;
     for (int k = 0; k < kRings; ++k, q += kStep) {
@@ -139,13 +139,13 @@ inline void follow(State& s, const Half* q, int m, int steps, Row near[][2], con
     }
     s.held = steps == kRow;
 }
-// `n` steps were written at `at`, straight on over the ring's end: what stands behind the end and at the start is made the same again
+// `n` steps were written at `at`, straight on over the ring's end: copies them so that the start and what stands behind the end agree
 void close(Half* d, int ring, int at, int n) {
     if (at + n > ring) memcpy(d, d + ring, (size_t)(at + n - ring) * sizeof(Half));
     if (at < kMost) memcpy(d + ring + at, d + at, (size_t)(at + n < kMost ? n : kMost - at) * sizeof(Half));
 }
 
-struct Pair { Two nearL, nearR, to0, to1, nL, nR; };   // two steps: what a stage hands to the next
+struct Pair { Two nearL, nearR, to0, to1, nL, nR; };
 struct Glide { float at, by; };
 
 // Each stage does the block by itself: few enough values at once that none waits in memory.
@@ -175,7 +175,7 @@ void hear(State& s, Half* pre, const float* l, const float* r, int n) {   // the
     s.in1 = in1;
     s.hp = hp;
 }
-void diffuse(const Half* x, const Half* const* from, Half* a, int m, Pair* t, const Pair* end, Glide gate, Glide wash) {   // what the pre-delay lets through, thickened
+void diffuse(const Half* x, const Half* const* from, Half* a, int m, Pair* t, const Pair* end, Glide gate, Glide wash) {
     Half *to0 = a + m, *to1 = to0 + kStep, *to2 = to1 + kStep;
     const Half *p0 = from[0], *p1 = from[1], *p2 = from[2];
     for (; t != end; ++t) {
@@ -187,13 +187,13 @@ void diffuse(const Half* x, const Half* const* from, Half* a, int m, Pair* t, co
         x += 2; p0 += 2; p1 += 2; p2 += 2; to0 += 2; to1 += 2; to2 += 2;
     }
 }
-void lines(State& s, const Half* const* from, Half* q, int m, Pair* t, const Pair* end, float slope, float dip0, float dip1) {   // the four lines and what they feed each other; two of them have a diffuser to go through yet
+void lines(State& s, const Half* const* from, Half* q, int m, Pair* t, const Pair* end, float slope, float dip0, float dip1) {
     const Half *p0 = from[0], *p1 = from[1], *p2 = from[2], *p3 = from[3];
     Half *to2 = q + 2 * kStep + m, *to3 = to2 + kStep;
-    float lp0 = s.lp[0], lp1 = s.lp[1], lp2 = s.lp[2], lp3 = s.lp[3], g0 = s.g[0], g1 = s.g[1], g2 = s.g[2], g3 = s.g[3], late = s.late;   // (g: half of what a line keeps, the network's share)
+    float lp0 = s.lp[0], lp1 = s.lp[1], lp2 = s.lp[2], lp3 = s.lp[3], g0 = s.g[0], g1 = s.g[1], g2 = s.g[2], g3 = s.g[3], late = s.late;   // g: half of what a line keeps, the network's share
     float dg0 = slope * (s.gTo[0] - g0), dg1 = slope * (s.gTo[1] - g1), dg2 = slope * (s.gTo[2] - g2), dg3 = slope * (s.gTo[3] - g3);
     const bool dips = dip0 != 1.0f || dip1 != 1.0f;
-    if (dips) {   // SIZE moves the heads while nothing is heard, nor goes round: what stood at their old places against the new is a corner, and it would come back on every pass
+    if (dips) {   // SIZE moves the heads while nothing is heard, nor goes round: the jump would come back on every pass
         const float steps = (float)(end - t), inv = 1.0f / steps;
         const auto dip = [&](int k, float& g, float& by) { const float to = g + steps * by; s.g[k] = to; g *= dip0; by = (to * dip1 - g) * inv; };
         dip(0, g0, dg0); dip(1, g1, dg1); dip(2, g2, dg2); dip(3, g3, dg3);
@@ -201,7 +201,7 @@ void lines(State& s, const Half* const* from, Half* q, int m, Pair* t, const Pai
     const float dLate = slope * (s.lateTo - s.late), damp = s.damp;
     for (; t != end; ++t) {
         const Two r0 = load2(p0), r1 = load2(p1), r2 = load2(p2), r3 = load2(p3);
-        g0 += dg0; g1 += dg1; g2 += dg2; g3 += dg3; late += dLate;   // (nothing, once they are there: moving())
+        g0 += dg0; g1 += dg1; g2 += dg2; g3 += dg3; late += dLate;
         const auto step = [&](float y0, float y1, float y2, float y3, float near, float& o0, float& o1, float& nL, float& nR) {
             lp0 += damp * (y0 - lp0);
             lp1 += damp * (y1 - lp1);
@@ -225,7 +225,7 @@ void lines(State& s, const Half* const* from, Half* q, int m, Pair* t, const Pai
     if (!dips) { s.g[0] = g0; s.g[1] = g1; s.g[2] = g2; s.g[3] = g3; }
     s.late = late;
 }
-void inLoop(State& s, const Half* const* from, Half* q, Half* a, int m, const Pair* t, const Pair* end, float slope) {   // the two diffusers the other lines go through
+void inLoop(State& s, const Half* const* from, Half* q, Half* a, int m, const Pair* t, const Pair* end, float slope) {
     const Half *p0 = from[0], *p1 = from[1];
     Half *to0 = a + m, *to1 = to0 + kStep, *q0 = q + m, *q1 = q0 + kStep;
     float d0 = s.inLoop[0], d1 = s.inLoop[1];
@@ -238,7 +238,7 @@ void inLoop(State& s, const Half* const* from, Half* q, Half* a, int m, const Pa
     }
     s.inLoop[0] = d0; s.inLoop[1] = d1;
 }
-float finish(State& s, const Half* pre, const Pair* t, const Pair* end, float* ol, float* or_, Glide level) {   // the first reflections, the sum, and the step up
+float finish(State& s, const Half* pre, const Pair* t, const Pair* end, float* ol, float* or_, Glide level) {
     const auto at = [&](int back) { return pre + ((s.w - s.pre - back) & kPreMask); };
     const Half *p0 = at(s.tap[0]), *p1 = at(s.tap[1]), *p2 = at(s.tap[2]), *p3 = at(s.tap[3]);
     Up a = s.upL, b = s.upR;
@@ -267,7 +267,7 @@ float finish(State& s, const Half* pre, const Pair* t, const Pair* end, float* o
     return pk;
 }
 
-// Whether a gain of the network still has a way to go; what is a hair from its place is put there
+// a gain a hair from its place is put there
 bool moving(State& s) {
     float off = fabsf(s.lateTo - s.late);
     for (int i = 0; i < kLines; ++i) off = fmaxf(off, fabsf(s.gTo[i] - s.g[i]));
@@ -279,9 +279,9 @@ bool moving(State& s) {
 
 float process(void* p, void* line, const float* l, const float* r, float* ol, float* or_, int n) {
     State& s = *(State*)p;
-    Half* const pre = (Half*)(((uintptr_t)line + kRow * sizeof(Half) - 1) & ~(uintptr_t)(kRow * sizeof(Half) - 1));   // (a row of ours is a row of the memory's)
-    Half* const q = pre + kPreStep;             // the four lines
-    Half* const a = q + kLines * kStep;         // the diffusers
+    Half* const pre = (Half*)(((uintptr_t)line + kRow * sizeof(Half) - 1) & ~(uintptr_t)(kRow * sizeof(Half) - 1));   // a row of ours is a row of the memory's
+    Half* const q = pre + kPreStep;
+    Half* const a = q + kLines * kStep;
     if (s.gate == 0.0f) s.pre = s.preTo;
     const float dip0 = s.dip, gate0 = s.gate, inv = 1.0f / (float)n, ease = (float)n * (1.0f / 1024.0f), slope = 4.0f * inv * ease;   // slope: a pair of steps is four samples
     s.dip = open(dip0, s.sizeAt == s.sizeTo, n);
@@ -314,14 +314,14 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
         if (s.dip == 0.0f && s.sizeAt != s.sizeTo) { lengths(s); levels(s); }
     }
     s.w = (s.w + steps) & kPreMask;
-    return pk + 0.0f * (s.hp + s.lp[0] + s.lp[1] + s.lp[2] + s.lp[3]);   // (fmaxf drops what is not a number: this shows it)
+    return pk + 0.0f * (s.hp + s.lp[0] + s.lp[1] + s.lp[2] + s.lp[3]);   // lets NaN through
 }
 
 float cost(const int16_t*) { return 1.0f; }
 
 const Preset kPresets[] = {
     // WET, MODEL, SIZE, DECAY, DAMP, PRE-DLY, EARLY, LOW CUT, DIFFUSION
-    {"CLOSET", {400, 0, 300, 150, 550, 0, 900, 350, 1000}},   // count-ok: values, as the rows below
+    {"CLOSET", {400, 0, 300, 150, 550, 0, 900, 350, 1000}},   // count-ok: values
     {"TILED HALL", {400, 0, 800, 600, 1000, 15, 600, 550, 1000}},
     {"SOFT FLOOR", {500, 0, 1000, 900, 350, 35, 100, 250, 1000}},
     {"NEXT DOOR", {900, 0, 500, 450, 150, 8, 300, 100, 1000}},
@@ -333,7 +333,7 @@ const Preset kPresets[] = {
 extern const EffectDesc kRoom;
 constexpr EffectDesc kRoom = {
     core::unit::LaneRoom, "ROOM", kDefs, kParams, kPages, 1, Mix::Power, sizeof(State), (kPreStep + kRings * kStep + kRow) * sizeof(Half), 0.35f,
-    {{DECAY, 1000}, {DAMP, 1000}, {DIFFUSION, 1000}, {kNoValue, 0}},   // count-ok: how far a mover takes each
+    {{DECAY, 1000}, {DAMP, 1000}, {DIFFUSION, 1000}, {kNoValue, 0}},   // count-ok: mover reach
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
     false, nullptr, nullptr, nullptr, nullptr, real};
 static_assert(fitsCaps(kRoom), "ROOM fits its unit");

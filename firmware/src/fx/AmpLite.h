@@ -8,12 +8,9 @@
 
 #include "fx/FxUtil.h"
 
-// The amp's LITE voicing (perf audit W17): what the governor steps an insert down to before it takes the amp away. The same model, knobs and
-// cabinet, read from GampEffect's own rows, through a short chain: one gain stage (coupling high-pass, the drive, an asymmetric soft clip with
-// its rest offset taken out, the plate's low-pass), the tone stack as one SVF (bass, mid and treble on its low, band and high taps), a DC
-// blocker, then a four-section cabinet (low resonance, presence, and the 24 dB/oct top). No power amp, sag, transformer, crossover or mic: those
-// are most of the full model's cost and the smallest part of its sound at a glance. kTrim (measured on the host, tests/fx/fx_amp_lite.cpp) holds
-// each model's loudness to the full one's, so the step down is a change of texture, not of level.
+// The amp's LITE voicing: the governor steps an insert down to it before it takes the amp away. GampEffect's own rows through one gain stage, the
+// tone stack as one SVF, a DC blocker and a four-section cabinet; no power amp, sag, transformer, crossover or mic. kTrim holds each model's
+// loudness to the full one's (tests/fx/fx_amp_lite.cpp).
 namespace fx {
 
 class AmpLite {
@@ -33,7 +30,7 @@ class AmpLite {
         tone_.reset(); lf_.reset(); pres_.reset(); lp1_.reset(); lp2_.reset();
         hp_ = hpX_ = plate_ = dc_ = dcX_ = 0.0f;
     }
-    // model: 1 clean .. 4 bass (FxAmp's numbering); drive 0..1; the tone knobs in dB about noon; cab: GampEffect::Cabinet. Control rate.
+    // Control rate. model: 1 clean .. 4 bass; drive 0..1; the tone knobs in dB about noon
     void set(int model, float drive, float bassDb, float midDb, float trebleDb, int cab, float levelDb) {
         static const Gamp::Model kModel[5] = {Gamp::Model::Clean, Gamp::Model::Clean, Gamp::Model::Crunch, Gamp::Model::Lead, Gamp::Model::Bass};
         const int m = model < 1 ? 1 : model > 4 ? 4 : model;
@@ -45,7 +42,7 @@ class AmpLite {
         hpK_ = onePole((float)v.interHpHz);
         plateK_ = onePole((float)v.stageLpHz);
         dcK_ = onePole(kDcHz);
-        // the stack: one SVF at the model's mid, its three taps weighted by the knobs (the mid tap also carries the model's noon tilt)
+        // one SVF at the model's mid, its taps weighted by the knobs; the mid tap also carries the model's noon tilt
         tone_.setCutoff((float)t.midHz, (float)t.midQ);
         const float k = (float)t.midQ;
         gBass_ = dbToLin(bassDb * (float)t.rangeDb / 12.0f) - 1.0f;
@@ -56,12 +53,12 @@ class AmpLite {
             const Gamp::Cab& c = Gamp::cabFor((Gamp::Cabinet)cab);
             lf_.setCutoff((float)c.lfHz, (float)c.lfQ);
             pres_.setCutoff((float)c.presHz, (float)c.presQ);
-            lp1_.setCutoff((float)c.lpHz, 0.5412f);   // two Butterworth sections: the 24 dB/oct top
+            lp1_.setCutoff((float)c.lpHz, 0.5412f);
             lp2_.setCutoff((float)c.lpHz, 1.3066f);
             gLf_ = (dbToLin((float)c.lfDb) - 1.0f) / (float)c.lfQ;
             gPres_ = (dbToLin((float)c.presDb) - 1.0f) / (float)c.presQ;
         }
-        const float d = drive < 0.0f ? 0.0f : drive > 1.0f ? 1.0f : drive;   // the trim at drive 0, 0.5 and 1, a parabola between
+        const float d = drive < 0.0f ? 0.0f : drive > 1.0f ? 1.0f : drive;   // a parabola through the three trims
         const float* T = kTrim[m];
         out_ = dbToLin(levelDb + T[0] * (1.0f - d) * (1.0f - 2.0f * d) + T[1] * 4.0f * d * (1.0f - d) + T[2] * d * (2.0f * d - 1.0f));
     }
@@ -71,13 +68,13 @@ class AmpLite {
         const float hpK = hpK_, plateK = plateK_, dcK = dcK_, pre = pre_, bias = bias_, biasOut = biasOut_, out = out_;
         for (int i = 0; i < n; ++i) {
             const float in = x[i] * pre;
-            hp = (1.0f - hpK) * (hp + in - hpX);            // the coupling cap: a one-pole high-pass
+            hp = (1.0f - hpK) * (hp + in - hpX);            // the coupling cap
             hpX = in;
-            const float y = clip(hp + bias) - biasOut;     // the stage, silent at rest
+            const float y = clip(hp + bias) - biasOut;
             plate += plateK * (y - plate);                 // the plate's Miller low-pass
             const nemesis::dsp::TptSvf::Outputs s = tone_.processSample(plate);
             const float t = plate + gBass_ * s.lp + gMid_ * s.bp + gTreble_ * s.hp;
-            dc = (1.0f - dcK) * (dc + t - dcX);            // the asymmetric clip's program DC
+            dc = (1.0f - dcK) * (dc + t - dcX);
             dcX = t;
             float w = dc;
             if (cabOn_) {
@@ -90,7 +87,7 @@ class AmpLite {
     }
 
    private:
-    // A soft clip with no libm: x(27 + x^2) / (27 + 9x^2), tanh's Pade fit, flat at +-1 past |x| = 3
+    // A soft clip without libm: x(27 + x^2) / (27 + 9x^2), tanh's Pade fit, flat at +-1 past |x| = 3
     static float clip(float x) {
         if (x > 3.0f) return 1.0f;
         if (x < -3.0f) return -1.0f;
@@ -100,8 +97,7 @@ class AmpLite {
     float onePole(float hz) const { return 1.0f - expf(-6.2831853f * hz / sr_); }
 
     static constexpr float kDcHz = 10.0f;
-    // per model (0 unused, clean, crunch, lead, bass): the output trim in dB against the full model at drive 0, 0.5 and 1 (its power amp
-    // and sag hold the level as the drive climbs; one stage does not)
+    // Output trim in dB at drive 0, 0.5 and 1. Rows: unused, clean, crunch, lead, bass.
     static constexpr float kTrim[5][3] = {{0.0f, 0.0f, 0.0f}, {-1.62f, -2.19f, -4.77f}, {3.34f, -3.88f, -9.82f}, {6.57f, -3.33f, -9.59f}, {6.52f, -5.04f, -8.88f}};
 
     float sr_ = 48000.0f;

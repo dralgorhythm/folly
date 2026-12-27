@@ -1762,6 +1762,11 @@ static void testMidi(SampleLib* lib) {
         const uint32_t before = ring.size();
         const uint8_t pair[6] = {0x80, 60, 0, 0x90, 60, 100};
         ok(!ring.put(pair, 6) && ring.size() == before, "a retrigger over the reserve: nothing queued");
+        // nor does a stream of controls that THRU passes on; what brings one back to rest, the clock and a patch still go
+        const uint8_t press[2] = {0xD0, 9}, patch[2] = {0xC0, 9}, clock = 0xF8;
+        ok(!ring.put(0xE0, 3, 65) && !ring.put(0xB0, 1, 9) && !ring.put(0xA0, 60, 9) && !ring.put(press, 2) && ring.size() == before, "nor a bend, a wheel or pressure");
+        ok(ring.put(0xE0, 0, 64) && ring.put(0xB0, 64, 0) && ring.put(patch, 2) && ring.put(&clock, 1), "a bend and a pedal back at rest, a patch and the clock are taken");
+        ok(ring.put(0xB0, 0, 1) && ring.put(0xB0, 32, 5) && ring.put(0xB0, 123, 1), "a patch's bank goes with it, and ALL NOTES OFF whatever its value");
     }
     {   // MIDI in on a sampler lane alone on its channel: transposed from the base note
         InstRig r(lib);

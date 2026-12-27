@@ -64,12 +64,17 @@ header wins and this skill gets fixed.
   engine or World still lacks.
 - An engine gets a `sweep` line in `tests/qemu/costs.cpp`: CI holds its `cost()` and what each shed rung claims to the M7's instruction counts.
 - Re-strike declicks (1-2 ms); no NaN or denormals.
+- `compile` gets its values as they are stored, and nothing on the way bounds them (the check there cost every note start 1.5%): the song's reader and the
+  knobs keep them in range, a write the audio interrupt got into does not. A value that indexes a table, bounds a loop or tunes a filter is clamped where it is
+  read: `asKnob(v, i)` as METAL has it, over `dsp::held` (`engines/EngineDsp.h`). `tests/audio/test_engine_lanes.cpp` gives every engine in the registry any int16 in every value
+  and fails on a sound that never comes back or a sample that is no number: a new engine is tried without being named there.
 
 ## Effects a lane holds (`fx/lane/`)
 
 - Write only the effect, 100% wet, and about as loud as what came in. WET, the order, fades, clearing its line, sleep and movers are the host's.
 - State is at most `cap::kFxStateBytes`, starts as zeros and lives in DTCM. The one line (`cap::kFxLineBytes`) is SDRAM: count the places a block touches.
 - `set()` runs every block while a mover turns a value: no libm, and what is heard glides from there. `process` gets 32 or 64 samples.
+- The host holds every value to its knob's range before `set()` sees it, a mover's reach included (`fx/lane/LaneFx.cpp`); `tests/fx/lane_fx.cpp` tries every effect in the registry with any int16.
 - Its QEMU rows, `fx.lane.<name>[.<model>]`, come from the registry: write the counts the check names into the ledger. `cost()` is refused when the board's model disagrees (`tests/qemu/lane_costs.cpp`: every model, value and preset); `lite` is a cheaper way to sound nearly the same, for the governor.
 - It also carries: its value ids (`tests/core/ids/lane_fx.ids`), its case in `tests/fx/lane_fx.cpp`, a line in `kSlotLoads` (`board/SessionParts.cpp`),
   its scene (`gfx/scenes/`, a number in `core/PictureId.h`, its row in `kPlaces`, `gfx/pages/SlotPage.cpp`) and a card kit that holds it.

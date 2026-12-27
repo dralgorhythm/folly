@@ -614,12 +614,6 @@ target_compile_options(render_song PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # board does, from render_song's sources.
 get_target_property(_render_srcs render_song SOURCES)
 list(REMOVE_ITEM _render_srcs app/render_song.cpp)
-# Every note the sequencer starts in the songs the firmware ships, as lines of text (issue 1935: a baseline to hold a storage change to). From
-# render_song's sources, and never a test: tests/app/notes_dump.cpp says how it is run.
-add_executable(notes_dump app/notes_dump.cpp ${_render_srcs})
-target_include_directories(notes_dump PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
-target_link_libraries(notes_dump PRIVATE fw_dsp)
-target_compile_options(notes_dump PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_executable(demo_listen_test app/test_demo_listen.cpp app/test_audible.cpp ${_render_srcs})
 target_include_directories(demo_listen_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_link_libraries(demo_listen_test PRIVATE fw_dsp)
@@ -855,7 +849,9 @@ add_test(NAME steal_rank COMMAND steal_rank_test)
 # The instrument's C3 host (firmware/src/audio/EngineLanes.h, X04 #138): ten lanes on the registered engines, one shared voice pool, COLOUR after.
 add_executable(engine_lanes_test audio/test_engine_lanes.cpp ../firmware/src/audio/EngineLanes.cpp ../firmware/src/app/SampleLib.cpp ${_engine_srcs})
 target_include_directories(engine_lanes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_options(engine_lanes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+# float-cast-overflow: a value outside its knob's range that becomes a count or a width saturates on the board and is anything here and in the browser, so only this sees it
+target_compile_options(engine_lanes_test PRIVATE -Wall -Wextra -Wno-unused-parameter -fsanitize=float-cast-overflow -fno-sanitize-recover=float-cast-overflow)
+target_link_options(engine_lanes_test PRIVATE -fsanitize=float-cast-overflow)
 target_link_libraries(engine_lanes_test PRIVATE fw_dsp)
 add_test(NAME engine_lanes COMMAND engine_lanes_test)
 

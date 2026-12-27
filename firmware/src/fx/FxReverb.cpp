@@ -3,30 +3,29 @@
 
 namespace fx {
 
-static const float kLineMs[8] = {24.7f, 31.3f, 39.1f, 46.9f, 56.3f, 65.5f, 74.9f, 89.1f};   // upstream's Hall voicing
+static const float kLineMs[8] = {24.7f, 31.3f, 39.1f, 46.9f, 56.3f, 65.5f, 74.9f, 89.1f};
 static constexpr int kHallLines = (int)(sizeof(kLineMs) / sizeof(kLineMs[0]));
 static const float kDiffMs[4] = {4.8f, 7.3f, 10.0f, 12.7f};
 static const float kSizeMin = 0.7f, kSizeMax = 1.5f;
-static const float kFreezeInMs = 20.0f;          // the input's fade out (and back in) at FREEZE: the pre-delay and early taps would click
+static const float kFreezeInMs = 20.0f;          // a step at FREEZE would click
 
-// each model's engine and, for the plate, its layout: one row per kReverbModels row, in order
+// a row per kReverbModels row, in order
 struct ModelEngine {
     FxReverb::Engine engine;
     FxPlate::Layout layout;
 };
 static constexpr ModelEngine kEngines[] = {
-    {FxReverb::Engine::Core, FxPlate::PLATE},     // HALL: the core
-    {FxReverb::Engine::Plate, FxPlate::PLATE},    // PLATE
-    {FxReverb::Engine::Plate, FxPlate::ROOM},     // ROOM
-    {FxReverb::Engine::Spring, FxPlate::PLATE},   // SPRING (layout unused)
-    {FxReverb::Engine::Plate, FxPlate::CLOUD},    // CLOUD
+    {FxReverb::Engine::Core, FxPlate::PLATE},     // HALL
+    {FxReverb::Engine::Plate, FxPlate::PLATE},
+    {FxReverb::Engine::Plate, FxPlate::ROOM},
+    {FxReverb::Engine::Spring, FxPlate::PLATE},
+    {FxReverb::Engine::Plate, FxPlate::CLOUD},
 };
 static_assert((int)(sizeof(kEngines) / sizeof(kEngines[0])) == kReverbModelCount, "one engine row per reverb model");
 
 FxReverb::Engine FxReverb::engineOf(int m) { return kEngines[m].engine; }
 
-// FREEZE's input fade, held for the block: stepped n samples' worth, so its time is the same whatever block the caller hands in; landed
-// (always, but for the 20 ms around a freeze) it is not stepped at all
+// Stepped n samples' worth, so its time doesn't depend on the block
 float FxReverb::inputGain(int n) {
     if (!inG_.held())
         for (int i = 0; i < n; ++i) inG_.next();
@@ -36,7 +35,7 @@ float FxReverb::inputGain(int n) {
 DBOY_COLD void FxReverb::prepare(float sr) {
     sr_ = sr;
 #if FX_HALF_RATE
-    const float coreSr = sr * 0.5f;   // everything in the core is in ms or Hz, so only the sample counts change
+    const float coreSr = sr * 0.5f;   // the core is in ms and Hz: only the sample counts change
     dec_.prepare();
     upL_.prepare();
     upR_.prepare();
@@ -65,13 +64,12 @@ DBOY_COLD void FxReverb::prepare(float sr) {
     applyLines();
     core_.reset();
     pristine_ = true;
-    clearing_ = false;   // (prepared again mid-change: every memory is silent, so it lands)
+    clearing_ = false;   // prepared again mid-change: every memory is silent, so it lands
     model_ = pending_;
-    land();   // the boot model set in full, whatever the default is
+    land();
 }
 
-// A model that is not sounding costs nothing, at control rate too: only the running model and the one a change is heading to are set. The
-// incoming model is set in full when its memory has been cleared (process), so nothing it missed while idle is lost.
+// land() sets an incoming model in full, so only these are set at control rate
 bool FxReverb::live(Engine e) const { return engineOf(model_) == e || engineOf(pending_) == e; }
 
 void FxReverb::hallLines() {
@@ -101,15 +99,15 @@ void FxReverb::glideLines() {
 
 DBOY_COLD void FxReverb::voice(int m) {
     const bool fz = frozen();
-    const float decay = fz ? 0.0f : decay_;   // (0: each engine's freeze)
+    const float decay = fz ? 0.0f : decay_;   // 0 is each engine's freeze
     const Engine e = engineOf(m);
     if (e == Engine::Core) {
         core_.setRt60Seconds(decay);
         core_.setDampingHz(fz ? 0.0f : damp_);
-        core_.setDcBlockEnabled(!fz);   // (its gain near Nyquist is 2 / (1 + R) > 1: with nothing else losing, the held tail would grow)
+        core_.setDcBlockEnabled(!fz);   // its gain near Nyquist is over 1: with nothing else losing, the held tail would grow
         core_.setPreDelayMs(pre_);
 #if FX_HALF_RATE
-        core_.setModDepthSamples(fz ? 0.0f : mod_ * 3.0f);   // (samples of the half-rate lines; frozen, whole-sample reads lose nothing)
+        core_.setModDepthSamples(fz ? 0.0f : mod_ * 3.0f);   // samples of the half-rate lines; frozen, whole-sample reads lose nothing
 #else
         core_.setModDepthSamples(fz ? 0.0f : mod_ * 6.0f);
 #endif
@@ -117,7 +115,7 @@ DBOY_COLD void FxReverb::voice(int m) {
     } else if (e == Engine::Spring) {
         spring_.set(size_, decay, damp_, pre_, mod_, lowCut_, character_);
     } else {
-        plate_.set(size_, decay, damp_, pre_, fz ? 0.0f : mod_, lowCut_, character_);   // (frozen: the read unmoved, so not interpolated)
+        plate_.set(size_, decay, damp_, pre_, fz ? 0.0f : mod_, lowCut_, character_);   // frozen: the read is unmoved, so not interpolated
     }
 }
 
@@ -135,11 +133,11 @@ DBOY_COLD void FxReverb::set(float size01, float decaySec, float dampHz, float p
     return_ = returnLin;
     level();
     if ((fabsf(size_ - appliedSize_) < 0.004f && !plate_.resized()) || clearing_) return;
-    if (pristine_) {   // nothing has played since the memory was cleared: the lines simply move
+    if (pristine_) {
         applyLines();
         return;
     }
-    // sounding: a jump would click, and again each time it came round the loop
+    // a jump would click, and again each time round the loop
     glideLines();
 }
 
@@ -147,14 +145,14 @@ void FxReverb::setModel(int model) {
     if (model < 0 || model >= kReverbModelCount || model == pending_) return;
     pending_ = model;
     character_ = kReverbModels[model].characterDef;
-    if (pristine_) {   // nothing has run since the memory was cleared (boot, a project load): no tail to cut, so no dip and no clear
+    if (pristine_) {
         model_ = model;
         level();
         land();
     }
 }
 
-// the running model, set in full (it was not set while idle)
+// The running model, set in full: it was not set while idle
 void FxReverb::land() {
     const Engine e = engineOf(model_);
     if (e == Engine::Core) core_.setDiffusion(hallDiffusion());
@@ -170,12 +168,12 @@ void FxReverb::setCharacter(float c01) {
 }
 
 void FxReverb::wake() {
-    width_.snap(width_.tgt);   // (nothing was coming out: what changed while it slept is simply there)
+    width_.snap(width_.tgt);
     ret_.snap(ret_.tgt);
     inG_.snap(inG_.tgt);
     if (fabsf(size_ - appliedSize_) > 0.0f || plate_.resized()) applyLines();
     duckG_.snap(1.0f);
-    if (pending_ != model_) {   // picked while asleep: nothing is sounding, so straight to silencing the new model's memory
+    if (pending_ != model_) {   // straight to silencing the new model's memory
         duckG_.snap(0.0f);
         model_ = pending_;
         level();
@@ -185,10 +183,8 @@ void FxReverb::wake() {
 }
 
 float FxReverb::process(const float* in, float* outL, float* outR, int n) {
-    // no model change under way and every smoother landed: the return, the change's gain and the width are one number each for the block (what next()
-    // would return every sample: Smooth::held), and they are not stepped. Bit for bit the slow path.
     if (changing() && !clearing_ && duckG_.tgt == 0.0f && duckG_.cur < 1e-4f) {
-        model_ = pending_;   // faded out: change at the bottom, then silence the new model's memory before it is heard
+        model_ = pending_;   // faded out: change here, then silence the new model's memory before it is heard
         level();
         ret_.snap(ret_.tgt);
         clearing_ = true;
@@ -199,15 +195,15 @@ float FxReverb::process(const float* in, float* outL, float* outR, int n) {
         for (int i = 0; i < n; ++i) outL[i] = outR[i] = 0.0f;
         if (done) {
             clearing_ = false;
-            land();   // its memory is silent and its state reset by the last clear
+            land();
         }
         return 0.0f;
     }
-    pristine_ = false;   // an engine runs from here: its memory may hold sound
-    if (changing()) duckG_.set(0.0f);   // a model change waiting: fade the return out first
+    pristine_ = false;
+    if (changing()) duckG_.set(0.0f);
     if (engineOf(model_) != Engine::Core) return lean(in, outL, outR, n, duckG_.tgt == 1.0f && duckG_.held() && ret_.held() && width_.held());
     const bool steady = duckG_.tgt == 1.0f && duckG_.held() && ret_.held() && width_.held();
-    const float half = 0.5f * inputGain(n);   // the input's share; 0.5 exactly, so bit for bit the plain sum, unless FREEZE has moved it
+    const float half = 0.5f * inputGain(n);   // exactly 0.5 unless FREEZE has moved it
     float peak = 0.0f;
     for (int i = 0; i < n; ++i) {
         float g, wd;
@@ -215,9 +211,9 @@ float FxReverb::process(const float* in, float* outL, float* outR, int n) {
             g = ret_.cur * duckG_.cur;
             wd = width_.cur;
         } else {
-            duckG_.set(changing() ? 0.0f : 1.0f);   // (0: a model change is fading the return out)
+            duckG_.set(changing() ? 0.0f : 1.0f);
             g = ret_.next() * duckG_.next();
-            wd = 0.0f;   // (stepped after the core, below)
+            wd = 0.0f;   // stepped after the core, below
         }
 #if FX_HALF_RATE
         float down;
@@ -234,10 +230,10 @@ float FxReverb::process(const float* in, float* outL, float* outR, int n) {
 #endif
         if (!steady) wd = width_.next();
         const float m = 0.5f * (wL + wR), s = 0.5f * (wL - wR) * wd;
-        const float a0 = m + s, b0 = m - s;   // (the tail detector looks before the return)
+        const float a0 = m + s, b0 = m - s;   // the tail detector looks before the return
         outL[i] = a0 * g;
         outR[i] = b0 * g;
-        peak = fmaxf(peak, fmaxf(fabsf(a0), fabsf(b0)));   // (VMAXNM: a NaN is passed over, as a compare was)
+        peak = fmaxf(peak, fmaxf(fabsf(a0), fabsf(b0)));   // VMAXNM: a NaN is passed over
     }
     return peak;
 }
@@ -246,13 +242,12 @@ float FxReverb::lean(const float* in, float* outL, float* outR, int n, bool stea
     constexpr int kBlock = 64;   // count-ok: the engines' scratch block (FxSection hands in 64)
     float wl[kBlock], wr[kBlock];
     float peak = 0.0f;
-    const float half = 0.5f * inputGain(n);   // (as the Hall's)
+    const float half = 0.5f * inputGain(n);   // 0.5 exactly unless FREEZE moved it, so the plain sum bit for bit
     for (int o = 0; o < n; o += kBlock) {
         const int m = n - o < kBlock ? n - o : kBlock;
-        if (engineOf(model_) == Engine::Spring) spring_.process(in + o, wl, wr, m, half);   // (half folded into the engine's input gain)
+        if (engineOf(model_) == Engine::Spring) spring_.process(in + o, wl, wr, m, half);
         else plate_.process(in + o, wl, wr, m, half);
-        // the width as two weights on the engine's sides (mid + side * width, folded), the return and the change's gain in them too; the tail
-        // detector looks at the engine's own sides (the width only shares them out)
+        // WIDTH as two weights on the engine's sides, with the gains in them
         if (steady) {
             const float g = ret_.cur * duckG_.cur, wd = width_.cur, p = 0.5f * (1.0f + wd) * g, q = 0.5f * (1.0f - wd) * g;
             for (int i = 0; i < m; ++i) {
@@ -278,7 +273,7 @@ void FxReverb::reset() {
     plate_.reset();
     spring_.reset();
     pristine_ = true;
-    if (clearing_ || changing()) {   // a change under way: every memory is silent now, so it simply lands
+    if (clearing_ || changing()) {   // every memory is silent now, so a change under way lands
         clearing_ = false;
         model_ = pending_;
         land();

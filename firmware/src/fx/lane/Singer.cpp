@@ -7,9 +7,9 @@
 #include "fx/lane/Steps.h"
 #include "lean/LeanDsp.h"
 
-// SINGER for one lane: a talkbox and a choir in one mouth. The lane's own sound, driven till it buzzes, and four voices on harmony notes go through the same three formants, as loud
-// as the lane plays. VOICES goes from the talkbox alone to the choir alone. The voices follow the notes the lane plays, in the song's scale; a lane without any (a drum) gets the
-// harmony of the key's own note, and one that plays a chord gets its notes again, moved. VOWEL is the mouth, SAY how far a note moves it on, OPEN lets a bright sound open it.
+// SINGER: the lane's own sound, driven till it buzzes, and four voices on harmony notes go through the same three formants. VOICES goes from the
+// one to the other. The voices follow the lane's notes in the song's scale; a drum gets the harmony of the key's own note, a chord its notes
+// again, moved. VOWEL is the mouth, SAY how far a note moves it on, OPEN lets a bright sound open it.
 namespace fx {
 namespace lane {
 namespace {
@@ -17,7 +17,7 @@ enum Param : uint8_t { VOICES = kOwn, HARMONY, VOWEL, SAY, OPEN, HOLD, BREATH, k
 const char* const kModelNames[] = {"CHOIR"};
 const char* const kHarmonyNames[] = {"OCTAVES", "THIRD", "FIFTH", "TRIAD", "SEVENTH", "BELOW"};
 constexpr int kOct = 7;
-// Steps of a seven-note scale from the note the lane plays, one a voice; and what each step of a chord moves by
+// in steps of a seven-note scale, one a voice; and what each note of a chord moves by
 constexpr int8_t kSteps[][kSingers] = {{0, -7, 7, 0}, {2, -5, 0, -7}, {4, -3, 0, -7}, {0, 2, -3, -7}, {2, 4, 6, -7}, {-2, -5, -7, 0}};   // count-ok: as named
 constexpr int8_t kMoved[] = {7, 2, 4, 7, 6, -7};   // count-ok: the same
 constexpr int kHarmonies = (int)(sizeof(kSteps) / sizeof(kSteps[0]));
@@ -53,13 +53,13 @@ struct State {
 static_assert(sizeof(State) <= cap::kFxStateBytes, "SINGER's state");
 DBOY_COLD void start(void* p, void*, float sr) { State& s = *(State*)p; s.sr = sr; s.noise = 22222; s.match.start(); for (int k = 0; k < kSingers; ++k) s.phase[k] = 0.23f * (float)k; }
 DBOY_COLD Real real(const int16_t* v, int k) { return k == HOLD ? Real{expo(v[HOLD], 30.0f, 3000.0f), In::Ms} : Real{}; }
-int stepped(int note, int steps, const Song& song) {   // that many steps of the scale from a note; one between two steps stays as far over the lower
+int stepped(int note, int steps, const Song& song) {   // a note between two steps stays as far over the lower
     const int row = scaleRow(song), pc = (note + 120 - song.key) % 12, by = chordStep(row, steps < 0 ? steps + 2 * kOct : steps);   // count-ok: semitones, ten octaves
     int at = 0;
     while (at < kOct - 1 && semis(row, at + 1) <= pc) ++at;
     return note + semis(row, at + by) - semis(row, at) - (steps < 0 ? 24 : 0);   // count-ok: the two octaves again
 }
-int sung(int k, int harmony, const uint8_t* played, const Song& song) {   // the note voice k sings
+int sung(int k, int harmony, const uint8_t* played, const Song& song) {
     int n = 0;
     while (n < Place::kNotes && played[n]) ++n;
     int note = n > 1 ? stepped(played[k % n], kMoved[harmony], song) : stepped(n ? played[0] : kRootNote + 12 + song.key, kSteps[harmony][k], song);   // count-ok: an octave
@@ -68,7 +68,7 @@ int sung(int k, int harmony, const uint8_t* played, const Song& song) {   // the
 }
 void tune(State& s) {
     for (int k = 0; k < kSingers; ++k)
-        s.incTo[k] = 440.0f * lean::fastExp2(((float)sung(k, s.harmony, s.notes, s.song) - 69.0f) * (1.0f / 12.0f)) * (1.0f + 0.0022f * (float)(k - 1)) * 2.0f / s.sr;   // (they sing at half the rate)
+        s.incTo[k] = 440.0f * lean::fastExp2(((float)sung(k, s.harmony, s.notes, s.song) - 69.0f) * (1.0f / 12.0f)) * (1.0f + 0.0022f * (float)(k - 1)) * 2.0f / s.sr;   // they sing at half the rate
 }
 DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     State& s = *(State*)p;
@@ -86,7 +86,7 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     s.voices = s.voicesTo;
     for (int k = 0; k < kSingers; ++k) s.inc[k] = s.incTo[k];
 }
-// One step of a voice's saw, its corner rounded: the step that comes round is the one after the corner
+// a saw, its corner rounded over the step after it
 inline __attribute__((always_inline)) float saw(float& phase, float inc, float inv, float before) {
     float t = phase + inc;
     if (t >= 1.0f) {
@@ -106,8 +106,7 @@ inline __attribute__((always_inline)) float bent(float x) {   // lean::tanhFast,
 }
 float process(void* p, void*, const float* l, const float* r, float* ol, float* or_, int n) {
     State& s = *(State*)p;
-    // The mouth, once a block
-    if (s.say == 0.0f) s.said += 0.02f * ((s.said > 0.5f * (float)kVowels ? (float)kVowels : 0.0f) - s.said);   // (nothing said: back to VOWEL's own, the short way round)
+    if (s.say == 0.0f) s.said += 0.02f * ((s.said > 0.5f * (float)kVowels ? (float)kVowels : 0.0f) - s.said);   // nothing said: back to VOWEL's own, the short way round
     s.voices += 0.03f * (s.voicesTo - s.voices);
     const float choir = 0.5f * s.voices, own = 0.8f * (1.0f - s.voices);
     float at = s.vowel + s.said;
@@ -119,7 +118,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
         const float hz = (kAt[a][k] + m * (kAt[b][k] - kAt[a][k])) * (k == 0 ? open : 1.0f), g = lean::fastTanPi(2.0f * hz / s.sr);
         f.g += 0.12f * (g - f.g);
         f.loud += 0.12f * (kLoud[a][k] + m * (kLoud[b][k] - kLoud[a][k]) - f.loud);
-        const float q = k == 0 ? 0.14f : 0.09f;   // one over how sharp
+        const float q = k == 0 ? 0.14f : 0.09f;
         f.a1 = 1.0f / (1.0f + f.g * (f.g + q)); f.a2 = f.g * f.a1; f.a3 = (k == 1 ? 6.0f : 7.0f) * q * f.loud;
     }
     float inv[kSingers], before[kSingers];
@@ -127,7 +126,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     const float g0 = s.match.gain;
     s.match.step(n);
     const float dg = (s.match.gain - g0) / (float)n;
-    float pk = 0.0f, trim = g0, high = s.high, dc = s.dc, tilt = s.tilt, voice = s.voice, lastL = s.last[0], lastR = s.last[1];   // (kept here, not in the state: what goes out could be the state, for all the compiler knows)
+    float pk = 0.0f, trim = g0, high = s.high, dc = s.dc, tilt = s.tilt, voice = s.voice, lastL = s.last[0], lastR = s.last[1];   // locals: the output could alias the state
     uint32_t noise = s.noise;
     const float breath = s.breath * (4.0f / 2147483648.0f), wide = 0.12f * s.voices;
     for (int i = 0; i < n; i += kStep) {
@@ -144,7 +143,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
             }
             noise = noise * 1664525u + 1013904223u;
             const float air = (float)(int32_t)noise * breath;
-            // the lane itself, evened and driven, its low end down: a mouth shapes harmonics, and a round sound has few
+            // its low end down: a mouth shapes harmonics, and a round sound has few
             const float u = (l[j] + r[j] + l[j + 1] + r[j + 1]) * even, buzz = bent(3.0f * u + 0.5f);
             dc += 0.004f * (buzz - dc);
             tilt += 0.18f * (buzz - dc - tilt);
@@ -156,7 +155,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
                 f.s1 = 2.0f * v1 - f.s1; f.s2 = 2.0f * v2 - f.s2;
                 y += f.a3 * v1;
             }
-            y = bent(y);   // (three formants on one hit's first buzz stand far over it)
+            y = bent(y);
             voice += dv;
             const float side = wide * (w0 - w1);
             trim += 2.0f * dg;
@@ -171,7 +170,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     s.high = high; s.dc = dc; s.tilt = tilt; s.voice = voice; s.last[0] = lastL; s.last[1] = lastR; s.noise = noise;
     return pk + 0.0f * (s.f[0].s1 + s.f[1].s1 + s.f[2].s1 + s.high + s.dc + s.tilt + s.match.in + s.match.out);
 }
-float cost(const int16_t*) { return 1.36f; }   // 1.13 counted, times what card K17 timed the loop before it over its count (estimated: K18 times this one)
+float cost(const int16_t*) { return 1.36f; }   // estimated: 1.13 counted, scaled by what the board timed of an earlier loop
 void place(void* p, const Place& at) {
     State& s = *(State*)p;
     if (memcmp(s.notes, at.notes, sizeof s.notes)) { memcpy(s.notes, at.notes, sizeof s.notes); tune(s); }
@@ -179,7 +178,7 @@ void place(void* p, const Place& at) {
     s.said += s.say;
     if (s.said >= (float)kVowels) s.said -= (float)kVowels;
 }
-float level(const void* p, int k) {   // the four voices, the vowel, 0 to 1 round them all, the lane's own voice, and the notes played over 128, 0 for none
+float level(const void* p, int k) {   // k: the four voices; the vowel, 0 to 1; the lane's own voice; then the notes played over 128
     const State& s = *(const State*)p;
     if (k < kSingers) return s.voice * s.voices;
     if (k > kSingers + 1) return (float)s.notes[(k - kSingers - 2) % Place::kNotes] * (1.0f / 128.0f);

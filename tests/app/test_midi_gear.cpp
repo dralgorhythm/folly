@@ -1048,6 +1048,36 @@ static void thru() {
     ok(r.f.hanging() == 0, "and all end: " + std::to_string(r.f.hanging()));
 }
 
+// The out ring keeps room for the ends of midi::kMaxNotesOut notes: what THRU holds and what the lanes play count together (#2154)
+static void thruAndLanes() {
+    std::unique_ptr<Project> a(new Project);
+    makeSong(*a, "A SONG", 1, 120, 0);
+    a->sounds[1].midiCh = 1;   // (a second lane plays the same note on the same channel: a note struck again, which has one end)
+    a->sounds[1].out = a->sounds[0].out = {0, 61, PLAYS_BOTH, 0};
+    for (int g = 0; g < 4; ++g) for (auto s : laneEd(*a, g, 1).st) s.ov = 1;
+    Rig r(*a);
+    r.tp->wires.set(Wire::Thru, 1);
+    const auto holds = [&](midi::Type t, int from, int to) { for (int n = from; n < to; ++n) { r.send(t, 4, n, t == midi::Type::NoteOn ? 99 : 0); if (n % 32 == 31) r.blocks(2); } r.blocks(4); };
+    const auto plays = [&] {   // the most notes out at once over two seconds, and how many the lanes sent
+        const size_t had = r.f.notes.size();
+        int most = 0;
+        r.key(Key::Play);
+        for (int i = 0; i < (int)(2 * kRate / kBlock); ++i) { r.blocks(1); most = std::max(most, r.f.hanging()); }
+        r.key(Key::Stop); r.seconds(0.5);   // (the last note runs out)
+        return std::make_pair(most, (int)(r.f.notes.size() - had));
+    };
+    holds(midi::Type::NoteOn, 0, midi::kMaxNotesOut);
+    ok(r.f.hanging() == midi::kMaxNotesOut, "(THRU holds all there is room to end)");
+    const auto full = plays();
+    ok(full.first == midi::kMaxNotesOut && !full.second, "the lanes start none beside them: " + std::to_string(full.first) + " out at once, " + std::to_string(full.second) + " sent");
+    holds(midi::Type::NoteOff, 0, 1);
+    const auto one = plays();
+    ok(one.first == midi::kMaxNotesOut && one.second >= 32, "one key let go, both lanes' notes go out, the second as the first struck again: " + std::to_string(one.first) + " out at once, " + std::to_string(one.second) + " sent");
+    ok(r.f.hanging() == midi::kMaxNotesOut - 1, "STOP ends the lanes' and no key");
+    holds(midi::Type::NoteOff, 1, midi::kMaxNotesOut);
+    ok(r.f.hanging() == 0, "and every key ends: " + std::to_string(r.f.hanging()));
+}
+
 // KEYS PLAY, LANE ON SCREEN: a keyboard on any channel plays the lane on screen; pads on the drums' channel play theirs, and a key ends where it began
 static void keysOnScreen() {
     std::unique_ptr<Project> a(new Project);
@@ -1579,6 +1609,7 @@ int main() {
     rates();
     loopback();
     thru();
+    thruAndLanes();
     keysOnScreen();
     lanesOut();
     cableRun();

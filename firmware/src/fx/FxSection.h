@@ -19,13 +19,11 @@
 #include "fx/lane/LaneScope.h"
 #include "fx/lane/LaneStrip.h"
 
-// The effects section. The parts' signals come in on one buffer pair each:
-//   part -> [AMP insert, if on and it holds an amp slot] -> [its three slots, fx/lane] -> dry bus
-//   part -> x send -> DELAY, REVERB, CHORUS (100% wet) -> x return -> bus
-//   bus -> [PUNCH] -> [LOW MID HIGH] -> [COMP] -> [WIDTH] -> out
-// A part's send is smoothed, so a knob or a p-lock never clicks. An effect with nothing coming in and nothing left in its tail goes to sleep
-// (no processing at all); `active()` says whether the section has anything to do, and the instrument skips it (and keeps its old
-// summing, bit for bit) when it has not.
+// The effects section. A pair of buffers per part:
+// part -> [AMP, if it holds an amp slot] -> [its three slots, fx/lane] -> dry bus
+// part -> x send -> DELAY, REVERB, CHORUS (100% wet) -> x return -> bus
+// bus -> [PUNCH] -> [LOW MID HIGH] -> [COMP] -> [WIDTH] -> out
+// An effect with no input and no tail left sleeps. While active() is false the instrument sums the parts itself.
 namespace fx {
 
 class FxSection {
@@ -34,56 +32,52 @@ class FxSection {
     static constexpr int kChunk = 64;
     enum Eff { DELAY, REVERB, CHORUS, EFFECTS };
 
-    ~FxSection() { delete rack_; delete[] ownLines_; delete scope_; }   // (the board never does; the host tests make hundreds)
-    // The lines of the lanes' own effects, `n` of cap::kFxLineBytes, before init, for a bench short of memory (0: every lane plays dry). Without this call init takes room for a song's most.
+    ~FxSection() { delete rack_; delete[] ownLines_; delete scope_; }
+    // Before init(): `n` lines of cap::kFxLineBytes for the lanes' effects (0: every lane plays dry). Without it init allocates them.
     void setLaneLines(uint32_t* lines, int n) { laneLines_ = lines; laneLinesN_ = n; }
-    void init(float sampleRate);   // allocates the delay lines and the reverb network: boot only
-    bool apply(const app::FxSettings& fx, int bpm, uint32_t made = 0);   // control rate: only what changed is pushed on. `made`: which composition `fx` is (Resolver::made; 0: not known), so the same one is not compared again. True: it laid the knobs, bare of what the mix's movers add (moveMix follows)
-    void setPlace(float beat, bool playing, int frames) { rack_->setPlace(beat, playing, frames); }   // LaneRack::setPlace, before process()
-    void struck(uint32_t lanes);   // the lanes whose notes start in the coming process(), a bit each
-    void sound(int lane, int midi, bool with) { rack_->sound(lane, midi, with); }   // LaneRack::sound
+    void init(float sampleRate);   // allocates: boot only
+    bool apply(const app::FxSettings& fx, int bpm, uint32_t made = 0);   // Control rate. `made`: Resolver::made (0: unknown). True: call moveMix next
+    void setPlace(float beat, bool playing, int frames) { rack_->setPlace(beat, playing, frames); }   // before process()
+    void struck(uint32_t lanes);   // the lanes whose notes start in the coming process()
+    void sound(int lane, int midi, bool with) { rack_->sound(lane, midi, with); }
     void forget(int lane) { rack_->forget(lane); }
-    void setKey(uint8_t key, uint8_t scale) { rack_->setSong({rack_->song().bpm, key, scale}); }   // the song's, for the lanes' effects: once a block, a compare while it stays
-    // What the CPU governor has taken from the effects (bit n = cost::Action n; cost/Degrade.h): the shared ones in `fxMask`, each part's amp in
-    // `ampMask[p]`. The settings stay as they are; the effect is bypassed (faded out and not run) until the ladder gives it back.
+    void setKey(uint8_t key, uint8_t scale) { rack_->setSong({rack_->song().bpm, key, scale}); }   // once a block
+    // What the CPU governor has shed (bit n = cost::Action n): shared effects in `fxMask`, each part's amp in `ampMask[p]`. They fade out and stop.
     void setDegrade(uint16_t fxMask, const uint16_t ampMask[kSounds]);
-    float asleepUnits() const;      // what the amps and effects now asleep, but switched on, will cost a block once something sounds (voice units)
+    float asleepUnits() const;      // voice units: what is on but asleep, once something sounds
     bool active() const;
-    // `out` is added to (it holds nothing of the parts yet)
-    // `gain` is each part's level fader: applied AFTER the amp (the fader must not change how hard the amp is driven) and before the sends
-    // `sounding`: a bit per part whose buffers hold anything (the others are all zeros and cost nothing here)
+    // Adds to `out`.
+    // `gain`: each part's fader, after the amp and before the sends
+    // `sounding`: a bit per part whose buffers hold anything
     void process(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n);
-    // A lane's own effects (fx/lane/LaneFx.h), control rate. The project does not hold them yet (#1240): tests and the board's timing build set them.
+    // control rate
     void setLane(int part, const lane::Settings& s) { rack_->set(part, s); }
     void moveLane(int part, int record, int k, float by) { rack_->move(part, record, k, by); }
     const lane::LaneRack& lanes() const { return *rack_; }
-    // The lanes' PAN after their own effects, for one process() of at most kChunk samples: a bit per lane in `which`, its line in lanePan
     float laneLevel(int part, int record, int k) const { return rack_->level(part, record, k); }
     float laneSweep(int part, int record) const { return rack_->sweep(part, record); }
     lane::Pan& lanePan(int part) { return rack_->pan[part]; }
-    void setPanned(uint32_t which) { rack_->panned = which; }
-    // A lane's LOW, MID, HIGH and COMP (LaneStrip::set), and the two corners
+    void setPanned(uint32_t which) { rack_->panned = which; }   // for one process() of at most kChunk samples: a bit per lane, its line in lanePan
+    // the EQ's two corners in Hz
     void setStrip(int part, const int16_t v[lane::LaneStrip::kKnobs], int lowHz = (int)FxTone::kLowHz, int highHz = (int)FxTone::kHighHz);
-    void moveMix(const app::FxSettings& fx, uint8_t off, const float by[app::kMixTargets]);   // what the mix's movers add, after apply() has laid what `fx` says. `off`: a Ground's (FxOff)
-    void shapeStrip(int part, const int16_t v[lane::LaneStrip::kTurns]);               // ... and its LOW CUT, TILT and WIDTH
-    void moveStrip(int part, const float by[lane::LaneStrip::kKnobs], const float turned[lane::LaneStrip::kTurns] = nullptr);                 // what its movers add, -1..1 of each knob's whole way
-    void flatStrips(bool on);   // every lane's LOW, MID and HIGH switched off (app::OFF_EQ), COMP as it is
+    void moveMix(const app::FxSettings& fx, uint8_t off, const float by[app::kMixTargets]);
+    void shapeStrip(int part, const int16_t v[lane::LaneStrip::kTurns]);               // its LOW CUT, TILT and WIDTH
+    void moveStrip(int part, const float by[lane::LaneStrip::kKnobs], const float turned[lane::LaneStrip::kTurns] = nullptr);                 // its movers, -1..1 of each knob's travel
+    void flatStrips(bool on);   // LOW, MID and HIGH off; COMP stays
     const lane::LaneStrip& strip(int part) const { return rack_->strip[part]; }
-    // What pages read of the lanes' sound and the mix's. `look`: once a block, before the section is or is not run: true while a page asks, and then it has to run
+    // look(): once a block, before deciding whether the section runs; true while a page asks, and then it must run
     lane::LaneScope* scope() { return scope_; }
     bool look(int n) { return scoped_ = scope_ && scope_->running(n); }
-    void shedLane(int part, uint8_t records, uint8_t lite) { rack_->shed(part, records, lite); }   // the governor's (LaneChain::shed)
-    // DUCK (fx/Duck.h): a start of the source lane `offset` samples into the coming process(); each part's amount (its COLOUR DUCK, 0..1);
-    // RELEASE and master DEPTH (control rate)
+    void shedLane(int part, uint8_t records, uint8_t lite) { rack_->shed(part, records, lite); }
+    // The source lane starts `offset` samples into the coming process()
     void duckHit(int offset) { duck_.hit(offset); }
-    void duckSourceIsNew() { duck_.newSource(); }   // before the first start of another source, or of another sound on it
-    void noteHit(int offset) { punch_.hit(offset); }   // any lane's start, for PUNCH's REPEAT
-    void setDuckAmount(int part, float a01) { duckAmt_[part] = a01; }
-    void setDuckSource(int part) { duckKey_ = (int8_t)part; }   // the part FOLLOW listens to, before its amp and its fader
-    float duckLevel() const { return duck_.level(); }   // the dip now, 0..1: a part is left with 1 - its amount x this
-    void satOut(uint32_t sounding) { duck_.endCall(); rack_->hear(sounding); }   // a block the section sat out: its starts are over, and which lanes played
-    // A stem, `part` alone (-1: the whole mix). COMP is the mix's, and one lane alone would work it differently: taken out as the governor's CompOff
-    // takes it. The pump goes on, so where FOLLOW listens the source plays for it and is kept out of the stem (unheard()).
+    void duckSourceIsNew() { duck_.newSource(); }   // before the first start of another source or sound
+    void noteHit(int offset) { punch_.hit(offset); }
+    void setDuckAmount(int part, float a01) { duckAmt_[part] = a01; }   // COLOUR DUCK, 0..1
+    void setDuckSource(int part) { duckKey_ = (int8_t)part; }   // the part FOLLOW listens to
+    float duckLevel() const { return duck_.level(); }   // 0..1: a part keeps 1 - its amount x this
+    void satOut(uint32_t sounding) { duck_.endCall(); rack_->hear(sounding); }   // for a block the section did not run in
+    // A stem: `part` alone (-1: the whole mix), without COMP. Where FOLLOW listens the source still plays for it but stays out of the stem (unheard()).
     void setOnly(int part) {
         const bool on = part >= 0;
         only_ = (int8_t)part;
@@ -93,61 +87,52 @@ class FxSection {
         degDirty_ = true;
     }
     bool unheard() const { return only_ >= 0 && only_ != duckKey_ && duck_.follows(); }
-    // PUNCH on the whole mix, after the returns and before COMP (fx/FxPunch.h): amount -1000..1000, 0 off; reso 0..1000
-    // (the project's PUNCH arrives through apply(): this one is the browser's and the tests', overwritten by the next apply)
-    void setPunchModel(int model) { punch_.setModel(model); }   // FxPunch::Model (setup)
-    float compHeld() const { return comp_.held(); }   // what COMP leaves of the mix now, 1 all of it (the screen's)
-    // The slots' models (fx/FxModels.h) and CHARACTER, control rate, straight to the engines: the browser's A/B, the debug hook and tests. The
-    // project's own MODEL and CHARACTER (FxSettings values 8 and 9, X10) arrive through apply(), which sets them only when they move.
+    // For the browser and tests: the next apply() overwrites it
+    void setPunchModel(int model) { punch_.setModel(model); }   // FxPunch::Model
+    float compHeld() const { return comp_.held(); }
+    // Straight to the engines, for the browser's A/B and tests. apply() sets them only when the project's own values move.
     void setDelayModel(int model) { delay_.setModel(model); }
     void setDelayCharacter(float c01) { delay_.setCharacter(c01); }
     int delayModel() const { return delay_.model(); }
-    void setReverbModel(int model) { reverb_.setModel(model); }   // fx/FxReverb.h kReverbModels, the same way
+    void setReverbModel(int model) { reverb_.setModel(model); }
     int reverbModel() const { return reverb_.model(); }
-    FxReverb& reverb() { return reverb_; }   // tests (fx_switch's clear probe)
-    // The send slots (X10b, design 12.1): A and B each hold one shared effect, DELAY, REVERB or CHORUS (one instance each, so the two never
-    // hold the same: asking a slot for the other's effect swaps them). A part's send column s feeds the effect in slot s; an effect taken out
-    // of its slot hears nothing more and its tail rings out. Control rate. The project's own slots (FxSettings::slots, X10b) arrive through
-    // apply() whenever they move; this is the direct hook (tests, the browser). Defaults A = DELAY, B = REVERB.
+    FxReverb& reverb() { return reverb_; }
+    // Slots A and B each hold one of DELAY, REVERB and CHORUS. There is one instance of each, so asking for the other slot's effect swaps them. A
+    // part's send column s feeds slot s. An effect taken out rings out.
     void setSlot(int slot, int eff);
     int slotEffect(int slot) const { return slotEff_[slot]; }
-    // THROW (design 12.2, T24): while held, part `part`'s send on slot `slot` is full whatever its knob says; let go, the send glides back to
-    // the knob and the echoes ring out. It plays no hit and never clears a line. Control rate; any number of parts and both slots at once.
+    // THROW: while on, the part's send on the slot is full whatever its knob says
     void setThrow(int part, int slot, bool on);
     bool thrown(int part, int slot) const { return (throw_[slot] >> part) & 1u; }
-    // What a mover adds to the part's send on `slot`, -1..1 of the knob's whole way (W100). Once a block; the send glides to it as to a knob.
+    // -1..1 of the knob's travel, once a block
     void moveSend(int part, int slot, float by);
-    // MIDI DIN control (#400, midi/ControlMap.h): a send slot switched off hears nothing (a throw neither) and its tail rings out; a part's
-    // insert switched off fades its amp out as the ladder's AmpOff does (it keeps its amp slot). The device's switches, not the project's:
-    // control rate, both on at boot.
+    // MIDI's switches (midi/ControlMap.h), not the project's; on at boot. A slot off hears no throw either. An insert off keeps its amp slot.
     void setSlotOn(int slot, bool on);
     void setInsertOn(int part, bool on);
     bool slotOn(int slot) const { return !((slotOff_ >> slot) & 1u); }
     bool insertOn(int part) const { return !((insertOff_ >> part) & 1u); }
-    void clear();                  // empties every line and tail: the audio must not run (the instrument holds it)
+    void clear();                  // empties every line and tail: the audio must not run
 
     float tailPeak(int e) const { return peak_[e]; }
     bool asleep(int e) const { return sleeping_[e]; }
-    bool ringing() const { return !(sleeping_[DELAY] && sleeping_[REVERB] && sleeping_[CHORUS]) || (inited_ && rack_->ringing()); }   // an echo, or a tail that has not died away
+    bool ringing() const { return !(sleeping_[DELAY] && sleeping_[REVERB] && sleeping_[CHORUS]) || (inited_ && rack_->ringing()); }   // an echo or a tail still sounds
     bool ampResting(int part) const { return slotOf_[part] < 0 || amp_[slotOf_[part]].resting(); }
-    uint32_t heard() const { return heard_; }   // a bit per part that was in the last block's mix: it sounded, or its own effects ring on
+    uint32_t heard() const { return heard_; }   // a bit per part in the last block's mix
     float sendLevel(int part, int e) const { return send_[part][e].tgt; }
     bool ampRunning(int p) const { return slotOf_[p] >= 0 && amp_[slotOf_[p]].running(); }
-    // The amps are cap::kAmpSlots inserts, not one per part: a part whose amp is on takes a free slot (the lowest parts first) and keeps it
-    // until its amp is off and has faded out. A part with its amp on and no slot free plays dry until one frees. -1: no slot.
+    // A part whose amp is on takes a free amp slot, the lowest parts first, and keeps it until its amp is off and faded out. With none free (-1)
+    // it plays dry.
     int ampSlot(int part) const { return slotOf_[part]; }
-    uint8_t ampHeld() const;   // a bit per part holding a slot (its amp sounding or fading): the one home of the binding, which the cost reads
-    // Where the section's cycles go (the board hands in the cycle counter; the host leaves it null and every number stays 0). Running sums
-    // written by the audio interrupt: mix = the faders and the dry sum, amp = the parts' amps and their slots, eff = each shared effect with its send bus.
+    uint8_t ampHeld() const;
+    // Running sums of cycles, written by the audio interrupt; 0 without a counter
     struct Cycles { uint64_t mix = 0, amp = 0, eff[EFFECTS] = {}, comp = 0, punch = 0; };
-    // The sums live on the heap (SDRAM on the board), allocated with the counter: a build that never sets one spends no internal RAM.
+    // Allocated with the counter: a build without one spends no RAM
     void setCycleCounter(uint32_t (*fn)()) { if (fn && !cycles_) cycles_ = new Cycles; cyc_ = fn; }
     const Cycles& cycles() const { static const Cycles kNone; return cycles_ ? *cycles_ : kNone; }
-    // A non-finite or runaway sample was seen in a return: the effects hold garbage that only clear() removes (main loop).
+    // A return went non-finite or ran away: only clear() (main loop) mends it.
     bool fault() const { return fault_; }
 
-    // The wet signal of a 100% send of noise through each effect, against the noise itself (test_audio.cpp measures it): the reverb's
-    // network is quieter than its input, so its return is lifted to about -5 dB (delay -1 dB, chorus -4 dB).
+    // Lifts the reverb's return to about -5 dB of a 100% send of noise (delay -1 dB, chorus -4 dB); test_audio.cpp
     static constexpr float kReverbTrim = 1.4f;
 
    private:
@@ -157,19 +142,19 @@ class FxSection {
     FxReverb reverb_;
     FxChorus chorus_;
     FxComp comp_;
-    void bindAmps();   // frees the slots whose amp is off and faded, gives free slots to the parts that want one, pushes the settings
-    AmpSettings ampSet_[kSounds];   // each part's amp as the settings and the ladder ask for it
-    bool wantsAmp_[kSounds] = {};   // the project turns the part's amp on (whatever the ladder has bypassed)
+    void bindAmps();   // frees faded slots, hands out free ones
+    AmpSettings ampSet_[kSounds];
+    bool wantsAmp_[kSounds] = {};   // on in the project, whatever the governor bypassed
     FxAmp amp_[cap::kAmpSlots];
-    int8_t slotOf_[kSounds] = {};   // set to -1 (no slot) by init()
+    int8_t slotOf_[kSounds] = {};   // -1: no slot, set by init()
     int8_t partOf_[cap::kAmpSlots] = {};   // -1: free, -2: lent to a lane's AMP (lane::LaneFxPool)
-    int8_t lastOf_[cap::kAmpSlots] = {};   // the part that last played through the slot: a slot that changes hands starts clean
-    bool ampWaiting_ = false;              // a part wants an amp and has no slot, or one is about to be free: apply() binds again
-    void pushSends(const app::FxSettings& fx);   // each effect's send target from the column of the slot that holds it
+    int8_t lastOf_[cap::kAmpSlots] = {};   // a slot that changes hands starts clean
+    bool ampWaiting_ = false;              // apply() must bind again
+    void pushSends(const app::FxSettings& fx);
     int8_t slotEff_[cap::kSendSlots] = {DELAY, REVERB};
-    float moved_[kSounds][cap::kSendSlots] = {};   // the movers', on the sends
+    float moved_[kSounds][cap::kSendSlots] = {};
     uint32_t throw_[cap::kSendSlots] = {};       // a bit per part
-    uint32_t slotOff_ = 0, insertOff_ = 0;       // MIDI's switches: a bit per send slot, a bit per part
+    uint32_t slotOff_ = 0, insertOff_ = 0;
     Smooth send_[kSounds][EFFECTS];
     bool sleeping_[EFFECTS] = {true, true, true};
     int quiet_[EFFECTS] = {};
@@ -177,27 +162,27 @@ class FxSection {
     float peak_[EFFECTS] = {};
     bool inited_ = false;
     app::FxSettings applied_;
-    uint32_t made_ = 0;   // the composition it was (apply)
+    uint32_t made_ = 0;   // the composition applied (Resolver::made)
     int bpm_ = 0;
     bool haveApplied_ = false;
     uint16_t degFx_ = 0, degAmp_[kSounds] = {};
     bool degDirty_ = false;
-    bool compOut_ = false;   // setOnly (here it fits beside the others: a longer section moves render()'s offsets, and ITCM is full)
-    Smooth byp_[EFFECTS];
-    Smooth width_;              // the master WIDTH's side gain (app::mixWidth): 1 is no stage at all       // 1: in use, 0: bypassed by the degrade ladder
+    bool compOut_ = false;   // setOnly. Keep it here: a longer section moves render()'s offsets, and ITCM is full.
+    Smooth byp_[EFFECTS];   // 1: in use, 0: bypassed by the governor
+    Smooth width_;              // 1 runs nothing
     bool wasByp_[EFFECTS] = {};
     float busL_[kChunk], busR_[kChunk], retL_[kChunk], retR_[kChunk];
     bool ducking() const;
     Duck duck_;
     FxPunch punch_;
-    FxTone tone_;   // the mix's LOW, MID and HIGH
+    FxTone tone_;
     void layMix(const app::FxSettings& fx, uint8_t off, const float by[app::kMixTargets]);
     MixGrit grit_;
     void bowTails(const float* env, float* l, float* r, int n) const;
-    LowCut cut_, mono_, keep_;   // the mix's LOW CUT, MONO LOW, and what KEEP LOW leads round PUNCH
-    float tails_ = 0.0f, tailsNow_ = 0.0f;   // TAILS as set, and at the end of the last piece
-    Ramp into_;               // INTO REVERB, as a gain on what DELAY gave back in this block
-    float duckAmt_[kSounds] = {}, duckWas_[kSounds] = {};   // each lane's PUMP now, and at the end of the last piece
+    LowCut cut_, mono_, keep_;
+    float tails_ = 0.0f, tailsNow_ = 0.0f;   // as set, and at the end of the last piece
+    Ramp into_;
+    float duckAmt_[kSounds] = {}, duckWas_[kSounds] = {};   // now, and at the end of the last piece
     int8_t duckKey_ = 0, only_ = -1;
     uint32_t (*cyc_)() = nullptr;
     Cycles* cycles_ = nullptr;
@@ -205,16 +190,16 @@ class FxSection {
     void playStrip(int p, float* l, float* r, int n);
     void playPan(int p, float* l, float* r, int n);
     lane::LaneStrip::Law stripLaw_ = {};
-    bool flat_ = false;       // flatStrips
-    uint32_t strips_ = 0;   // a bit per lane: its strip has something to do
-    lane::LaneRack* rack_ = nullptr;   // made in init (LaneRack's operator new says where)
-    lane::LaneScope* scope_ = nullptr;   // on the heap (SDRAM on the board)
+    bool flat_ = false;
+    uint32_t strips_ = 0;   // a bit per lane whose strip has something to do
+    lane::LaneRack* rack_ = nullptr;   // made in init()
+    lane::LaneScope* scope_ = nullptr;
     bool scoped_ = false;
     uint32_t* laneLines_ = nullptr;
-    int laneLinesN_ = -1;            // -1: nobody handed any
+    int laneLinesN_ = -1;            // -1: none handed over
     uint32_t* ownLines_ = nullptr;   // 1.5 MB of SDRAM on the board, taken before the samples' share is sized
     void aim(int p, int e, float v) { send_[p][e].set(v); if (v > 0.0f || send_[p][e].cur != 0.0f) open_[e] |= 1u << p; }
-    uint32_t open_[EFFECTS] = {};    // a bit per part whose send is not at rest at 0: only those are looked at
+    uint32_t open_[EFFECTS] = {};
     uint32_t heard_ = 0;
 };
 

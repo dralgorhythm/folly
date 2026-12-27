@@ -490,9 +490,6 @@ inline const ScreenStateList& screenStates() {
              r.lock(7, 2, Rig::kSmpKey, 2);
          }},
         {"step_tabs", [](Rig& r) { r.stepNext(); r.pj->key = 9; r.pj->scale = 8; r.chord(0, 0, 10); }},
-        {"flt1", [](Rig& r) { r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SFLT : PG_FLT1); }},
-        {"amp", [](Rig& r) { r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SAMP : PG_AMP); }},
-        {"osc1", [](Rig& r) { r.page(0, PG_OSC1)[2] = 80; r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); }},
         {"smp", [](Rig& r) { r.ui->layerDown(7); r.ui->layerUp(7); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); }},
         {"lock", [](Rig& r) {
              r.stepNext(); r.lock(0, 4, lockKey(PG_FLT1, 1), 100);
@@ -521,9 +518,6 @@ inline const ScreenStateList& screenStates() {
             for (size_t i = 0; i < take.size(); ++i) take[i] = (int16_t)((i / 26460 % 4 == 2 ? 24000.0 : 14000.0) * exp(-(double)(i % 26460) / 5000.0) * sin((double)i * 0.05));
             r.sv.recNow.state = app::REC_DONE; r.sv.recNow.data = take.data(); r.sv.recNow.frames = 211680; r.sv.recNow.playing = 130000; r.sv.recNow.peak = 0.5f; r.sv.now += 3000; r.ui->tick(); }},
         {"mix_hold", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); for (int l : {0, 2, 6}) r.ui->layerDown(l); for (int i = 0; i < 10; ++i) r.ui->turn(7, -2); }},   // three lane keys held, LEVEL turned: three faders move
-        {"mix_master", [](Rig& r) {   // the whole mix: MAIN down, COMP half on, PUNCH swung right, WIDTH narrow
-             makeDemo(*r.pj); r.key(Key::Mixer);
-             r.pj->fx.comp[0] = 1; r.pj->fx.comp[6] = 90; r.pj->fx.punch[kPunchAmount] = 900; r.pj->fx.punch[kPunchWidth] = 40; }},
         {"mix_demo", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); }},   // no lane a world plays reads "silent" (B7)
         {"mix_names", [](Rig& r) {   // the longest words a sound's name has: each stays in its own lane's column
              makeDemo(*r.pj);

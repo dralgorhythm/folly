@@ -90,6 +90,8 @@ float kOf(float ms, float sr) {   // the per-sample multiplier that falls 60 dB 
     return expf(kLn1e3 / (n > 1.0f ? n : 1.0f));
 }
 
+int16_t asKnob(const int16_t* v, int i);   // v[i] as its knob could hold it (under the knobs, below)
+
 __attribute__((noinline, optimize("Os"))) void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     Patch& P = *static_cast<Patch*>(out);
     memset(&P, 0, sizeof P);
@@ -99,8 +101,8 @@ __attribute__((noinline, optimize("Os"))) void compile(const int16_t* v, const H
     const ChordDef& c = kChordDefs[v[CHORD] >= 0 && v[CHORD] < kChordCount ? v[CHORD] : 0];
     P.n = (uint8_t)c.n;
     for (int i = 0; i < kMaxNotes; ++i) P.semis[i] = c.semis[i];
-    P.baseHz = dsp::hzOfTune(v[TUNE]);
-    P.fineMul = powf(2.0f, (float)v[FINE] * (1.0f / 120.0f));
+    P.baseHz = dsp::hzOfTune(asKnob(v, TUNE));   // (held, both: far outside their ranges one is nothing and the other without end, and their product no number)
+    P.fineMul = powf(2.0f, (float)asKnob(v, FINE) * (1.0f / 120.0f));
     P.index = (float)v[INDEX] * 0.001f;
     P.fb = (float)v[FEEDBACK] * 0.001f;
     P.idxK = kOf((float)v[IDX_DECAY], P.sr);
@@ -380,6 +382,7 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"IDX HOLD", 0, 1000, 0, Display::Permille, kLv, nullptr},           {"KEY IDX", 0, 1000, 0, Display::Permille, 0, nullptr},
     {"BEND", -480, 480, 0, Display::Semis, kLv, nullptr},                {"BEND TIME", 5, 1000, 60, Display::Ms, kLv, nullptr},
 };
+int16_t asKnob(const int16_t* v, int i) { return dsp::held(kParamDefs[i], v[i]); }
 constexpr PageDef kPages[] = {
     {"EXCITE", Group::Excite, {RATIO, FINE, INDEX, IDX_DECAY, FEEDBACK, KEY_IDX, IDX_HOLD, VEL_IDX}},
     {"BODY",   Group::Body,   {TUNE, CHORD, BEND, BEND_TIME, ATTACK, DECAY, SUSTAIN, RELEASE}},

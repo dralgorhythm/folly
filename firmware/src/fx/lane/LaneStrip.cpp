@@ -10,17 +10,17 @@ namespace fx {
 namespace lane {
 
 static constexpr float kMostDb = 12.0f;      // LOW, MID and HIGH either way
-static constexpr float kMostTilt = 6.0f;     // and TILT: LOW as far down as HIGH goes up
-static constexpr float kCutOct = 5.6438562f, kMostCut = 1000.0f;   // LOW CUT's whole way: from 20 Hz to here
+static constexpr float kMostTilt = 6.0f;
+static constexpr float kCutOct = 5.6438562f, kMostCut = 1000.0f;   // LOW CUT: from 20 Hz to here
 static constexpr float kUnderDb = 18.0f, kKneeDb = 8.0f;
-static constexpr float kSlope = 0.7f;        // at the top of COMP: 3.3:1
+static constexpr float kSlope = 0.7f;
 static constexpr float kAttackMs = 3.0f, kReleaseMs = 110.0f, kPeakMs = 12.0f, kGlideMs = 20.0f;
 static constexpr float kStartDb = 1.0f;       // over the sound itself, at most, once a hit is heard
 static constexpr float kLifted = 1.2f;       // the gain from which a stretch is looked at before it is played
 static constexpr float kTopMs = 4000.0f, kLearnMs = 700.0f;   // of sound: a silent lane forgets nothing
 static constexpr float kDbToOct = 0.16609640f, kOctToDb = 6.0205999f;
-static constexpr float kThere = 1e-4f;       // this near a knob's place is there
-static constexpr float kRestDb = 1e-3f;      // this near no reduction is none
+static constexpr float kThere = 1e-4f;
+static constexpr float kRestDb = 1e-3f;
 
 DBOY_COLD void LaneStrip::Law::prepare(float rate) {
     sr = rate;
@@ -43,7 +43,7 @@ void LaneStrip::set(const int16_t v[kKnobs]) {
 DBOY_COLD void LaneStrip::corners(const Law& w, int lowHz, int highHz) {
     if (lowHz != lowHz_) toKl_ = lpCoef((float)(lowHz_ = (int16_t)lowHz), w.sr);
     if (highHz != highHz_) toKh_ = lpCoef((float)(highHz_ = (int16_t)highHz), w.sr);
-    if (!on_) { kl_ = toKl_; kh_ = toKh_; }   // (at rest nothing is heard of them)
+    if (!on_) { kl_ = toKl_; kh_ = toKh_; }
 }
 
 void LaneStrip::move(const float by[kKnobs]) {
@@ -86,7 +86,6 @@ DBOY_COLD void LaneStrip::wake() {
     wide_ = toWide_;
 }
 
-// The gain a stretch on, from the peak of the last one. Nothing of COMP left: 1, and no sums
 float LaneStrip::hear(const Law& w, float peak) {
     if (cur_[COMP] == 0.0f && down_ == 0.0f) { env_ = 0.0f; return 1.0f; }
     env_ = fmaxf(peak, env_ * w.fall);
@@ -97,11 +96,11 @@ float LaneStrip::hear(const Law& w, float peak) {
     down_ = fminf(down_, fmaxf(want, kStartDb - amount * given_));   // a loud start: most of what lifted the hush before it goes at once
     down_ += (want < down_ ? w.attack : w.release) * (want - down_);
     if (down_ > -kRestDb && amount == 0.0f) down_ = 0.0f;
-    if (amount > 0.01f) given_ += w.learn * share * share * (lean::fclamp(fmaxf(held, -down_ / amount), 0.0f, kSlope * kUnderDb) - given_);   // (the loud parts are what is heard)
+    if (amount > 0.01f) given_ += w.learn * share * share * (lean::fclamp(fmaxf(held, -down_ / amount), 0.0f, kSlope * kUnderDb) - given_);
     return lean::fastExp2((down_ + amount * given_) * kDbToOct);
 }
 
-// As FxTone::process, x = high (x - q) + mid (q - p) + low p, with COMP's gain in the three
+// FxTone::process with COMP's gain in the three parts
 void LaneStrip::tone(const Law& w, float* l, float* r, int n) {
     float p = p_[0], q = q_[0], p2 = p_[1], q2 = q_[1];
     for (int left = n; left > 0;) {
@@ -115,9 +114,9 @@ void LaneStrip::tone(const Law& w, float* l, float* r, int n) {
         if (kh_ != toKh_) kh_ = FxTone::nearer(kh_, toKh_, w.glide);
         const float kl = kl_, kh = kh_;
         float was = gain_, soon = peak_;
-        if (was > kLifted) for (int i = 0; i < run; ++i) soon = fmaxf(soon, fmaxf(fabsf(l[i]), fabsf(r[i])));   // a hush is lifted: a hit is met as it starts, not a stretch late
+        if (was > kLifted) for (int i = 0; i < run; ++i) soon = fmaxf(soon, fmaxf(fabsf(l[i]), fabsf(r[i])));   // meet a hit after a hush as it starts, not a stretch late
         const float next = hear(w, soon);
-        if (soon > peak_ && next < was) {   // a hit over a hush: what comes out rises as the hit does, in a line from the old gain to the new, so at once under a hard one
+        if (soon > peak_ && next < was) {   // a hit over a hush: the output rises in a line from the old gain to the new
             const float over = was / next, line = (soon - over * peak_) / (soon - peak_), from0 = (over - line) * peak_;
             float top = peak_ + 1e-20f;
             for (int i = 0; i < run; ++i) {
@@ -126,7 +125,7 @@ void LaneStrip::tone(const Law& w, float* l, float* r, int n) {
                 l[i] *= g;
                 r[i] *= g;
             }
-            p *= over; q *= over; p2 *= over; q2 *= over;   // (what the tone holds was heard at the old gain)
+            p *= over; q *= over; p2 *= over; q2 *= over;   // what the tone holds was heard at the old gain
             was = next;
         }
         parts(was, at, from);
@@ -150,17 +149,17 @@ void LaneStrip::tone(const Law& w, float* l, float* r, int n) {
         }
         l += run;
         r += run;
-        peak_ = peak / (0.5f * (was + next));   // (as it was before COMP)
+        peak_ = peak / (0.5f * (was + next));
         gain_ = next;
     }
-    const auto rest = [](float s) { return fabsf(s) < 1e-15f ? 0.0f : s; };   // (a tail lands on nothing; what is no number is dropped at the fader)
+    const auto rest = [](float s) { return fabsf(s) < 1e-15f ? 0.0f : s; };   // a tail lands on nothing; NaN is dropped at the fader
     p_[0] = rest(p); q_[0] = rest(q); p_[1] = rest(p2); q_[1] = rest(q2);
     on_ = !neutral();
 }
 
-// WIDTH: what left and right do not share, more of it or less. A lane that is the same on both has none, and stays as it is
+// WIDTH: more or less of what left and right do not share
 __attribute__((noinline)) void LaneStrip::spread(const Law& w, float* l, float* r, int n) {
-    const float by = 2.0f * fminf((float)n * w.turn, 1.0f), was = wide_;   // (its whole way in one glide)
+    const float by = 2.0f * fminf((float)n * w.turn, 1.0f), was = wide_;
     wide_ = toWide_ > was ? fminf(was + by, toWide_) : fmaxf(was - by, toWide_);
     float k = 0.5f * (was - 1.0f);
     const float step = 0.5f * (wide_ - was) / (float)n;

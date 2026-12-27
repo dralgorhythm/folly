@@ -294,7 +294,6 @@ void testBaked(const char* path, const char* srcDir) {
             if (sxx < 1e-6) continue;   // a silent frame
             if (db < -20.0) continue;   // next to nothing under harmonic 128: int16 at the bank's scale is all that is left
             const double corr = sxy / sqrt(sxx * syy + 1e-30);
-            if (getenv("WB_DUMP")) printf("bank %d frame %d corr %.5f kept %.1f\n", id, which, corr, db);
             if (corr < worstCorr) { worstCorr = corr; worst = id; }
         }
         const int16_t none[] = {-1};

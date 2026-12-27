@@ -6,62 +6,58 @@
 #include "fx/FxModels.h"
 #include "fx/FxUtil.h"
 
-// The delay slot: one MODEL runs at a time (Hydrasynth and microKORG 2 style; design section 12.1a). Every model shares
-// one stereo ring with one write pointer, runs at full rate and reads the shared knobs the same way: TIME (MODE syncs it), FEEDBACK, TONE (the
-// loop's low-pass), SPREAD (the right line earlier by up to a quarter), MOD (a slow wobble of up to 4 ms), HPF (the loop's high-pass) and RETURN. A
-// model adds only the maths its character needs, set by its one CHARACTER knob (label and range from the model). A shared send effect: 100% wet out.
+// The delay slot: one MODEL at a time on one stereo ring at full rate, 100% wet out. SPREAD reads the right line earlier by up to a quarter; MOD
+// wobbles by up to 4 ms; TONE and HPF filter the loop.
 namespace fx {
 
 
 class FxDelay {
    public:
     static constexpr float kMaxMs = 2000.0f;   // 1/4 at 40 BPM is 1.5 s
-    enum Model { DIGITAL = 0, PINGPONG = 1, TAPE = 2, LORES = 3, REVERSE = 4, PITCH = 5 };   // = the rows of kDelayModels (static_asserts below the class)
+    enum Model { DIGITAL = 0, PINGPONG = 1, TAPE = 2, LORES = 3, REVERSE = 4, PITCH = 5 };
 
-    void prepare(float sampleRate);   // allocates the ring: boot only
-    // control rate. feedback 0..0.95, spread/mod 0..1
+    void prepare(float sampleRate);   // allocates: boot only
+    // control rate. feedback 0..0.95, spread and mod 0..1
     void set(float timeMs, float feedback, float toneHz, float spread, float mod, float hpfHz, float returnLin);
-    // control rate. A model change is setup, not performance (design T28): the return dips for a few ms and the new model starts on an empty
-    // line (the old tail is cut, never heard through the new model). The character goes to the new model's default.
+    // Control rate: the return dips, the new model starts on an empty line and CHARACTER goes to its default.
     void setModel(int model);
     void setCharacter(float c01);
     int model() const { return model_; }
-    // wet output, overwritten; returns the block's peak (for the tail detector)
+    // wet output, overwritten; returns the block's peak, for the tail detector
     float process(const float* inL, const float* inR, float* outL, float* outR, int n);
-    void reset();   // clears the lines (main loop only: it writes the whole ring)
-    void wake();    // the lines have been idle: the read pointers go straight to the (latest) set time, no tape swoosh
+    void reset();   // main loop only: it writes the whole ring
+    void wake();    // after idling: the read pointers go straight to the set time
 
-    // REVERSE: one side's two heads. Each counts whole samples through its own slice and takes a new length only when it wraps (its fade at
-    // zero), so TIME moving never makes a head jump; head B's next slice is sized to wrap again at head A's middle, which keeps them apart.
+    // REVERSE: one side's two heads, in whole samples. How they stay apart: reverseStep in FxDelay.cpp.
     struct RevSide {
-        int posA = 0, lenA = 0, posB = 0, lenB = 0;   // lenA 0: not started (the next block starts both from the set time)
+        int posA = 0, lenA = 0, posB = 0, lenB = 0;   // lenA 0: not started
         float invA = 0.0f, invB = 0.0f;              // 1 / (len x fade)
     };
    private:
     float run(const float* inL, const float* inR, float* outL, float* outR, int n, float g0, float gStep);
-    void targets(float& tl, float& tr) const;   // the read distances the knobs ask for now, in samples
-    void voiceCharacter();                      // the model's coefficients from CHARACTER and TONE
-    std::vector<int16_t> ringL_, ringR_;   // the line, as int16 (fx::store16): 2 s stereo in 512 KB of SDRAM, not 1 MB
+    void targets(float& tl, float& tr) const;
+    void voiceCharacter();
+    std::vector<int16_t> ringL_, ringR_;   // int16 (fx::store16): 2 s stereo in 512 KB of SDRAM
     std::vector<float> apL_, apR_, psL_, psR_;   // psL_/psR_: PITCH's shifter lines
     int mask_ = 0, w_ = 0, apMask_ = 0, apW_ = 0, apLen_ = 0;
     float sr_ = 44100.0f, timeMs_ = 300.0f, spread_ = 0.0f, mod_ = 0.0f, fb_ = 0.4f, fbCur_ = 0.4f, phase_ = 0.0f, glideK_ = 0.0f;
-    int glideN_ = 0;   // the block glideK_, the share a TIME glide covers in one, was worked out for
+    int glideN_ = 0;   // the block size glideK_ is for
     float toneHz_ = 5000.0f, kLp_ = 0.5f, kHp_ = 0.02f, glide_ = 0.05f;
-    float dL_ = 0.0f, dR_ = 0.0f;                                    // the read distances at the end of the last block
-    float lpL_ = 0.0f, lpR_ = 0.0f, hpL_ = 0.0f, hpR_ = 0.0f;        // the loop filters
+    float dL_ = 0.0f, dR_ = 0.0f;
+    float lpL_ = 0.0f, lpR_ = 0.0f, hpL_ = 0.0f, hpR_ = 0.0f;
     float character_ = 0.0f, apG_ = 0.0f, cross_ = 1.0f, drive_ = 1.0f, invDrive_ = 1.0f, wow_ = 0.0f, flutter_ = 0.0f, wowPh_ = 0.0f, flPh_ = 0.0f;
-    float holdInc_ = 1.0f, quant_ = 0.0f;          // LORES: the held rate (new samples per sample) and the bit step
-    float holdPh_ = 0.0f, holdL_ = 0.0f, holdR_ = 0.0f, crushLvl_ = 0.0f;   // LORES: the sample-and-hold, the level its bits follow
-    float fade_ = 0.5f;   // REVERSE: the heads' fade, a share of a slice
-    float psStep_ = 0.0f, psPh_ = 0.0f;   // PITCH: how far the shifter's heads move through their window per sample, and where they are
-    float psLast_ = 0.0f;                 // PITCH: the last moving step (INTERVAL 0 lets the heads run on with it to their wrap, then parks them)
-    int psW_ = 0;                         // PITCH: the shifter lines' write position
+    float holdInc_ = 1.0f, quant_ = 0.0f;
+    float holdPh_ = 0.0f, holdL_ = 0.0f, holdR_ = 0.0f, crushLvl_ = 0.0f;   // LORES: the sample-and-hold, and the level its bits follow
+    float fade_ = 0.5f;
+    float psStep_ = 0.0f, psPh_ = 0.0f;   // PITCH: the heads' move per sample, and where they are
+    float psLast_ = 0.0f;
+    int psW_ = 0;
     RevSide revL_, revR_;
     int model_ = DIGITAL, pending_ = DIGITAL;
     int duck_ = 0;          // samples left of the dip around a model change
-    int fresh_ = 0;         // samples written since the model changed, while younger than the ring: older samples read as silence
-    void level() { ret_.set(return_ * kDelayModels[model_].level); }   // RETURN, at the running model's level
-    float return_ = 0.0f;   // RETURN, as set
+    int fresh_ = 0;         // samples since the model changed, 0 once the ring is all its own: older ones read as silence
+    void level() { ret_.set(return_ * kDelayModels[model_].level); }
+    float return_ = 0.0f;
     Ramp ret_, duckG_;
 };
 
