@@ -6,16 +6,12 @@
                 header, section table and every section's 48-byte head; NNN.bin is bank NNN's section
      samples/   the card's sample packs (content/packs/*/Sample): index.bin lists every folder's files and holds its TAGS.TXT, NNN.bin is file NNN's audio
                 (16-bit frames), fetched when a sound plays it; and each pack's credits
-     info.json  per preset: tags (what it uses), when a census is given
-usage: make_data.py [--census census.json]"""
-import glob, json, os, shutil, struct, subprocess, sys, tempfile, wave
+"""
+import glob, os, shutil, struct, subprocess, sys, tempfile, wave
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 OUT = os.path.join(ROOT, "web", "www", "data")
 FOLDERS = ("presets", "presets2", "engines", "synthwave", "techno", "synthpop", "trance", "ebm", "downtempo", "ambient", "voice", "prism")
-args = sys.argv[1:]
-def opt(name):
-    return args[args.index(name) + 1] if name in args else None
 os.makedirs(OUT, exist_ok=True)
 blob = bytearray(); n = 0
 for f in FOLDERS:
@@ -97,25 +93,3 @@ for c in glob.glob(os.path.join(ROOT, "content", "packs", "*", "Sample")):
     pack_dir = os.path.dirname(c)
     shutil.copy(os.path.join(pack_dir, "CREDITS.TXT"), os.path.join(sample_dir, os.path.basename(pack_dir) + "-CREDITS.TXT"))
 print("samples:", n, "files,", size, "bytes, index.bin", len(listing), "bytes")
-
-info = {}
-cen = opt("--census")
-if cen:
-    for p in json.load(open(cen))["presets"]:
-        t = []
-        t.append(p["f1"]["model"])
-        if p["f1"]["drive"]: t.append("DRIVE")
-        if p["f2"]["on"]: t.append("FILTER2")
-        if p["unison"]["n"] > 1: t.append("UNISON x%d" % p["unison"]["n"])
-        if p["unison"]["width_on"]: t.append("WIDTH")
-        if p["o1"]["mode"].startswith("PD") or p["o2"]["mode"].startswith("PD"): t.append("PD")
-        if "BANK" in p["o1"]["mode"] or "BANK" in p["o2"]["mode"]: t.append("WAVETABLE")
-        if p["noise"]["on"]: t.append("NOISE")
-        if p["sub"]["on"]: t.append("SUB")
-        if p["ring"]["on"]: t.append("RING")
-        if p["sync"]["on"]: t.append("SYNC")
-        if p["grit"]["any_on"]: t.append("GRIT")
-        if p["f1"]["hpf"]: t.append("HPF")
-        info[str(p["id"])] = {"tags": t}
-json.dump(info, open(os.path.join(OUT, "info.json"), "w"))
-print("info.json:", len(info), "presets")
