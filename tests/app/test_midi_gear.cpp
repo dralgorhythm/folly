@@ -1356,6 +1356,14 @@ static void iterated() {
     ok(r.tp->wires == (two == one ? low : one) && r.ui->undoing().undos() == before, "a knob at its end leaves nothing for UNDO");
     again(Key::SongK);
     ok(r.tp->wires == two, "REDO turns the socket again");
+    r.key(Key::SongK);
+    const Wires undone = r.tp->wires;
+    r.key(Key::Right); r.key(Key::Right);
+    r.seconds(0.6); r.key(Key::Clear); r.seconds(0.6); r.key(Key::Clear); r.blocks(2);
+    ok(list.count() == 1, "(a row is forgotten)");
+    r.key(Key::Left); r.key(Key::Left);
+    again(Key::SongK);
+    ok(r.tp->wires == undone, "a forget since then ends the socket's REDO");
 }
 
 static void attacked() {
