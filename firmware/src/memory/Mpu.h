@@ -5,9 +5,8 @@
 #include <stdint.h>
 
 // The STM32H723's MPU regions and caches. The highest region number wins where regions overlap.
-//
 //   region 0   0x60000000-0xDFFFFFFF       no access, against speculation (erratum ES0491 2.1.1)
-//   region 1   dmaBuffers (1 KB, AXI SRAM) uncached: I2S DMA
+//   region 1   dmaBuffers (AXI SRAM)       uncached: I2S DMA
 //   region 2   0x38000000 (16 KB, SRAM4)   uncached; past its first 2 KB region 8 takes over once code is unpacked there
 //   region 3   0xC0000000 (256 MB)         no access: the FMC decodes it all, but only 16 MB exists, and a speculative read of the rest can stall the bus
 //   region 4   0xC0000000 (16 MB, SDRAM)   cached, write-back, write-allocate. By default it would be Device memory, where an unaligned access faults
@@ -18,11 +17,10 @@
 //   region 9   part of region 7            as region 4: given back to the heap (memory::packedGiven())
 //   region 10  the start of RAM_D1         cached, read-only: the sound's tables and code, in eighths of 64 or 128 KB
 // The rest uses the default map: flash and AXI SRAM cached, TCM uncached, peripherals device.
-//
 // DMA to or from SDRAM bypasses the cache: call invalidateAfterDma() before the CPU reads, cleanBeforeDma() before the DMA does.
 namespace memory {
 
-// Configure the MPU and enable the D-cache. Call after Sdram_Initialize().
+// Configures the MPU and enables the D-cache. Call after Sdram_Initialize().
 void mpuConfigure();
 
 // What memory::unpack() wrote, the last kPackedBytes of the SDRAM: out of the D-cache, then a region of its own that can't be written, but for its start (packedGiven()).

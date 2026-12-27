@@ -18,18 +18,17 @@ uint32_t resetFlags() {
 
 }  // namespace board
 
-// The audio transfer goes round by itself: left alone, a stopped board repeats its last 1.45 ms as a buzz until the power goes. The transfer runs on over
-// zeros, so the codec keeps its clocks and has nothing to click about. Interrupts are off, so nobody fills it again.
+// The audio transfer goes round by itself: left alone, a stopped board repeats its last 1.45 ms as a buzz until the power goes. It runs on over zeros, so the codec keeps its clocks and doesn't click. Interrupts are off, so nobody fills it again.
 extern "C" void crashSilence(void) {
     __disable_irq();
-    for (volatile uint32_t& s : dmaBuffers.tx) s = 0;   // (uncached: memory::mpuConfigure)
+    for (volatile uint32_t& s : dmaBuffers.tx) s = 0;   // uncached (memory::mpuConfigure)
     __DSB();
 }
 
 
 extern "C" {
-extern uint32_t _estack;   // (the linker script)
-volatile uint32_t gCrashAliveMs = 0;   // the last sign of progress: crashAlive()
+extern uint32_t _estack;   // from the linker script
+volatile uint32_t gCrashAliveMs = 0;   // the last sign of progress, by crashAlive()
 void crashAlive(void) { gCrashAliveMs = HAL_GetTick(); }
 }
 
@@ -38,8 +37,8 @@ namespace {
 
 volatile bool gGuarding = false;
 
-static_assert(CrashLog::kRegs <= 8, "BKP8R to BKP15R");   // count-ok: the drill keeps its step in BKP16R
-// the registers after the board session's (Session.cpp keeps BKP0R to BKP2R)
+static_assert(CrashLog::kRegs <= 8, "BKP8R to BKP15R");   // the drill has BKP16R
+// BKP0R to BKP2R are the board session's (Session.cpp).
 CrashLog crashLog() { return CrashLog(&RTC->BKP8R); }
 
 void openRegisters() {
@@ -59,7 +58,7 @@ void startDog() {
     IWDG1->KR = kDogAccess;
     IWDG1->PR = kDogPrescaler;
     IWDG1->RLR = kDogMs * (LSI_VALUE / 1000u) / kDogDivider;
-    while (IWDG1->SR) {   // (a few cycles of the 32 kHz clock)
+    while (IWDG1->SR) {   // a few cycles of the 32 kHz clock
     }
     IWDG1->KR = kDogReload;
 }
@@ -78,7 +77,7 @@ void startDog() {
     }
 }
 
-// the frame an exception leaves: r0-r3, r12, lr, pc, xpsr
+// The frame an exception leaves: r0-r3, r12, lr, pc, xpsr.
 constexpr int kFrameLr = 5, kFramePc = 6, kFrameWords = 8;
 bool readable(const uint32_t* f) {   // a stack overflow faults with its frame outside any memory
     const uintptr_t at = (uintptr_t)f, top = (uintptr_t)&_estack;
@@ -107,7 +106,7 @@ void crashDrillArm(bool fresh) {
     RTC->BKP16R = step >= kDrillWays ? kDrillWays + 1u : step;   // all done: a crash from here on is a real one, and ends the run
     gDrill = true;
 }
-bool crashDrilling() { return RTC->BKP16R > 0 && RTC->BKP16R <= kDrillWays; }   // (0 after a power-off)
+bool crashDrilling() { return RTC->BKP16R > 0 && RTC->BKP16R <= kDrillWays; }   // 0 after a power-off
 
 static void drill(uint32_t now) {
     constexpr uint32_t kDrillAfterMs = 12000;
@@ -146,7 +145,7 @@ void crashService() {
 
 extern "C" {
 
-// Error_Handler (board.cpp): who called it
+// From Error_Handler (board.cpp): who called it.
 void crashHalt(uint32_t caller) {
     board::CrashRecord c;
     c.kind = board::Crash::Halt;
@@ -154,7 +153,7 @@ void crashHalt(uint32_t caller) {
     board::crashed(c);
 }
 
-// The 1 ms tick, with the frame of what it interrupted. It has the lowest priority, so that is the main loop.
+// The 1 ms tick, with the frame of what it interrupted: the main loop, as the tick has the lowest priority.
 __attribute__((used)) void crashTick(const uint32_t* frame) {
     HAL_IncTick();
     if (!board::gGuarding) return;
@@ -190,7 +189,7 @@ __attribute__((naked)) void SysTick_Handler(void) {
 
 extern "C" {
 
-// a fault takes the whole stack for itself: the one it came on may be what ran out
+// A fault takes the whole stack for itself: the one it came on may be what ran out.
 __attribute__((naked)) void HardFault_Handler(void) {
     __asm volatile("mrs r0, msp\n ldr r1, =_estack\n msr msp, r1\n isb\n b crashFault\n .ltorg\n");
 }

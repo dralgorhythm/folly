@@ -1,6 +1,5 @@
-// The NT35510 panel's start-up sequence, copied command for command from the stock Drumboy firmware (Core/Library/Lcd/Lcd.cpp,
-// Lcd::initialize; MIT, see firmware/LICENSE.stock-mit). Generated once from it; each entry is: command, delay after it in ms, number of
-// data words, the data words. Followed in Lcd::init by the pixel format (16 bit), the rotation and DISPLAY ON, as the stock code does.
+// The NT35510 panel's start-up sequence, copied command for command from the stock Drumboy firmware (Core/Library/Lcd/Lcd.cpp, Lcd::initialize; MIT, see firmware/LICENSE.stock-mit).
+// Each entry: command, delay after it in ms, number of data words, the data words. Lcd::init follows it with the rotation and DISPLAY ON.
 #pragma once
 #include <stdint.h>
 
