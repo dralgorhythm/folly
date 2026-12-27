@@ -199,7 +199,10 @@ def reached(elf):
     for start, size, name in objects_of(elf, late):   # (what runs before the unpacking would have its writes wiped by the constructor)
         found |= {(image.name[f], name + ", which is made after the unpacking (board/MadeLate.cpp)") for f, a in named(elf) if f in first and start <= a < start + size and image.name[f] != "memory::lent()"}   # (whose room the unpacking has, and nobody else)
     notes = at["_ssdram_bss"] + 32, at["_esdram_bss"]   # the pages' notes (.sdram_bss): cleared after the unpacking, and an interrupt would wait for the SDRAM
-    found |= {(image.name[f], f"{a:#x} in .sdram_bss, which is the main loop's alone") for f, a in named(elf) if f in way and notes[0] <= a < notes[1] and image.name[f] != "memory::sdramHeapEnable()"}
+    asked = way.keys() | {f for f, n in image.name.items() if n in ("main", "Reset_Handler", "startAndLoop()")}   # (these three run before the clearing, or part of them does)
+    found |= {(image.name[f], f"{a:#x} in .sdram_bss, which is the main loop's alone") for f, a in named(elf) if f in asked and notes[0] <= a < notes[1] and image.name[f] != "memory::sdramHeapEnable()"}
+    raw = open(os.path.splitext(elf)[0] + ".bin", "rb").read()[at["_sidata"] - at["g_pfnVectors"]:][:at["_edata"] - at["_sdata"]]
+    found |= {("a table in flash or RAM_D1, or .data,", f"{a:#x} in .sdram_bss, which an interrupt could reach through it") for a in set().union(*held.values(), (w for w, in struct.iter_unpack("<I", raw[:len(raw) & ~3]))) if notes[0] <= a < notes[1]}
     todo = [(f, a) for f, a in named(elf) if f in way and (f != at[UNPACK] or a not in (at["_siitcm"], *(at[s] for ends in COPIED for s in ends)))]   # (where it writes to)
     found |= {(image.name[f], f"a constant without a name at {a:#x}") for f, a in todo if packed(a) and nameless(f, a)}
     while todo:
