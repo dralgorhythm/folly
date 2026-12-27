@@ -138,6 +138,12 @@ void Input::queue(InputKind kind, uint8_t id, int8_t delta, uint32_t cycles) {
     if (!events_.push(s)) { ++stats_.dropped; return; }
     if (kind == InputKind::Turn) ++stats_.turns;
     else ++stats_.keys;
+#if DBOY_BOARD_SESSION
+    const uint32_t bit = 1u << id;
+    if (kind == InputKind::KeyDown) stats_.keysSeen |= bit;
+    if (kind == InputKind::LaneDown) stats_.lanesSeen |= bit;
+    if (kind == InputKind::Turn) (delta > 0 ? stats_.upSeen : stats_.downSeen) |= bit;
+#endif
 }
 
 void Input::poll(app::Ui& ui) {
