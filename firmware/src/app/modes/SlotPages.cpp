@@ -14,16 +14,16 @@ namespace app {
 using namespace fx::lane;
 
 namespace {
-constexpr uint32_t kRestMs = 300;   // a hand that has let go of a knob
+constexpr uint32_t kRestMs = 300;
 constexpr int kKnobs = cap::kPageKnobs;
-constexpr int kTop = 4;             // count-ok: the top row, which choosing takes
-// The effects as EFFECT goes through them: 0 is EMPTY, then the registry's
+constexpr int kTop = 4;
+// 0 is EMPTY, then the registry's
 int placeOf(UnitId effect) {
     for (int i = 0; i < count(); ++i) if (at(i)->id == effect) return i + 1;
     return 0;
 }
 const EffectDesc* atPlace(int place) { return place > 0 ? at(place - 1) : nullptr; }
-bool visits(int16_t id) { return id == SlotPages::Effect || id == SlotPages::Model || id == SlotPages::Preset || id == SlotPages::Place; }   // the knobs that choose
+bool visits(int16_t id) { return id == SlotPages::Effect || id == SlotPages::Model || id == SlotPages::Preset || id == SlotPages::Place; }
 // "LANE 3", "LANES 1-4 7"
 void nameLanes(Text& t, uint16_t lanes) {
     t.add(lanes & (lanes - 1) ? "LANES" : "LANE");
@@ -46,14 +46,14 @@ SlotPages::Record& SlotPages::at(int lane, int place) const {
 SlotPages::Record& SlotPages::record() { return at(p_.ps.sel, place_); }
 const SlotPages::Record& SlotPages::record() const { return at(p_.ps.sel, place_); }
 const EffectDesc* SlotPages::inPlace(int place) const { return find(at(p_.ps.sel, place).effect); }
-// (another effect is heard in every Ground, and the steps' locks named values of the old one)
+// Another effect is heard in every Ground, and the steps' locks named values of the old one.
 void SlotPages::put(const Record& r) {
     if (r.effect != record().effect) p_.undoing().wide();
-    const AudioHold hold(p_.engine());   // (an effect and its values change together)
+    const AudioHold hold(p_.engine());
     putLaneEffect(p_.project(), p_.ps.sel, recordAt(), r);
 }
 
-// A value's key in the Ground's lock pool. Which effect it is, its MODEL and its place are the lane's: no step holds them.
+// Which effect it is, its MODEL and its place no step holds.
 int SlotPages::lockKey(int value) const { return slotLockKey(recordAt(), value); }
 int SlotPages::shown(int value) const {
     const int key = lockKey(value);
@@ -69,7 +69,7 @@ int SlotPages::recordAt() const { return slots(p_.ps.sel).places()[place_]; }
 bool SlotPages::offHere() const { return desc() && p_.pattern().laneFxOff & laneFxBit(p_.ps.sel, recordAt()); }
 bool SlotPages::rests(int place) const { return inPlace(place) && p_.status().slotsResting(p_.ps.sel) >> slots(p_.ps.sel).places()[place] & 1; }
 uint16_t SlotPages::offIn() const {
-    static_assert(cap::kGrounds <= 16, "a bit a Ground");   // count-ok: the bits of the word
+    static_assert(cap::kGrounds <= 16, "a bit a Ground");
     uint16_t all = 0;
     for (int g = 0; g < cap::kGrounds; ++g) all |= (uint16_t)((p_.project().grounds[g].laneFxOff & laneFxBit(p_.ps.sel, recordAt()) ? 1 : 0) << g);
     return all;
@@ -90,7 +90,7 @@ SlotPages::Held SlotPages::held() const {
 }
 
 void SlotPages::keepLocks(int effect) {
-    p_.heldLocks().keep(p_.project(), (LockLoss)laneFxBit(p_.ps.sel, recordAt()) << 16, (int8_t)effect);   // count-ok: LockLoss's halves
+    p_.heldLocks().keep(p_.project(), (LockLoss)laneFxBit(p_.ps.sel, recordAt()) << 16, (int8_t)effect);
 }
 
 void SlotPages::giveBack(int effect, const Held& h) {
@@ -99,7 +99,7 @@ void SlotPages::giveBack(int effect, const Held& h) {
     if (!all) p_.say(Toast::PatternLocksFull);
     const AudioHold hold(p_.engine());
     Mover* const m = p_.project().sounds[p_.ps.sel].movers;
-    for (int i = 0; i < cap::kMovers; ++i) if (h.movers[i].source != MSRC_OFF && m[i].source == MSRC_OFF) m[i] = h.movers[i];   // (choosing makes none, so its slot is free)
+    for (int i = 0; i < cap::kMovers; ++i) if (h.movers[i].source != MSRC_OFF && m[i].source == MSRC_OFF) m[i] = h.movers[i];   // choosing makes none, so its slot is free
 }
 
 void SlotPages::switchOff() {
@@ -109,8 +109,8 @@ void SlotPages::switchOff() {
     Str<24> lab;
     lab.add(d->name).add(offHere() ? " ON" : " OFF");
     p_.undoing().name(lab.c_str());
-    g.laneFxOff ^= laneFxBit(p_.ps.sel, recordAt());   // (one word: the audio reads it whole)
-    p_.dirty();   // (the page says it: its title, and the light)
+    g.laneFxOff ^= laneFxBit(p_.ps.sel, recordAt());   // one word: the audio reads it whole
+    p_.dirty();
 }
 
 void SlotPages::entered() {
@@ -130,7 +130,7 @@ void SlotPages::settle() {
     lane_ = (int8_t)now;
     place_ = seen_[now] ? last_[now] : (int8_t)0;
     for (int i = 0; !seen_[now] && i < cap::kLaneFx; ++i) if (inPlace(i)) { place_ = (int8_t)i; break; }
-    up_ = chose;   // (choosing goes on, on the new lane's place)
+    up_ = chose;   // on the new lane's place
     choice_ = Effect;
     p_.dirty();
 }
@@ -140,12 +140,12 @@ void SlotPages::tick() {
     if (pick_.on()) {
         const UnitId now = record().effect;
         if (!here) leave();
-        else if (now != picked_) { leave(); p_.uncovers(placeOf(now) > placeOf(picked_) ? 1 : -1); }   // (UNDO)
+        else if (now != picked_) { leave(); p_.uncovers(placeOf(now) > placeOf(picked_) ? 1 : -1); }
         else if (pick_.due(p_.clock().nowMs())) rest();
     }
     if (here && choosing()) open();
     if (!here) return;
-    const uint8_t now = p_.status().slotsResting(p_.ps.sel);   // (stopped, no other change draws the page again)
+    const uint8_t now = p_.status().slotsResting(p_.ps.sel);   // stopped, no other change draws the page again
     if (now != rested_) { rested_ = now; p_.dirty(); }
 }
 
@@ -174,7 +174,7 @@ ToastMsg SlotPages::why(int effect) const {
     uint16_t lanes = 0;
     for (int l = 0; l < cap::kLanes; ++l) {
         const int before = amps;
-        amps += p_.project().fx.amp[l][0] != 0;   // (an older song's insert)
+        amps += p_.project().fx.amp[l][0] != 0;   // an older song's insert
         for (int i = 0; i < cap::kLaneFx; ++i) {
             const EffectDesc* const has = find(at(l, i).effect);
             amps += has && has->usesAmp && !(l == p_.ps.sel && i == place_);
@@ -207,7 +207,7 @@ int SlotPages::presetOf(const Record& r) {
     return -1;
 }
 
-// A song or a kit lands in the audio interrupt, so the effect in a place can be another by the time its values are read (its words, its presets): held to its own table
+// A song or a kit lands in the audio interrupt, so the effect can be another by the time its words are read: held to its own table
 static const char* word(const EffectDesc& d, int k, int i) { const core::ParamDef& p = d.params[k]; return p.list && i >= p.lo && i <= p.hi ? p.list[i] : ""; }
 static const char* presetName(const EffectDesc& d, int i) { return i >= 0 && i < d.nPresets ? d.presets[i].name : ""; }
 
@@ -259,11 +259,11 @@ const uint8_t* SlotPages::knobs() const {
     return d ? d->pages[clampi(record().v[MODEL], 0, d->nModels - 1)] : nullptr;
 }
 
-void SlotPages::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature
+void SlotPages::bindings(Bind b[8]) const {
     const uint8_t* const k = knobs();
     const bool up = choosing();
     if (up) { setBind(b, 0, Effect); setBind(b, 1, Model); setBind(b, 2, Preset); setBind(b, 3, Place); }
-    for (int i = up ? kChoosers : 0; k && !dark_ && i < kKnobs; ++i) if (k[i] != kNoValue) setBind(b, i, (int16_t)(Value + k[i]), p_.ps.sel);   // (the effect's own lower row stays while choosing)
+    for (int i = up ? kChoosers : 0; k && !dark_ && i < kKnobs; ++i) if (k[i] != kNoValue) setBind(b, i, (int16_t)(Value + k[i]), p_.ps.sel);   // the lower row stays while choosing
 }
 
 void SlotPages::formatValue(Text& out, const EffectDesc& d, const int16_t* own, int k) {
@@ -287,7 +287,7 @@ bool SlotPages::describe(const Bind& b, int, Cell& c) const {
         c.lock = p_.lockHas(lockKey(b.id - Value));
         return true;
     }
-    const Record soon = coming();   // while EFFECT turns, the three names go ahead of the place and its sound, together
+    const Record soon = coming();   // the names go ahead of the place and its sound
     const EffectDesc* const n = find(soon.effect);
     const ToastMsg no = why(placeOf(soon.effect));
     const Toast none = !n ? Toast::NoEffectInPlace : no.id;
@@ -300,7 +300,7 @@ bool SlotPages::describe(const Bind& b, int, Cell& c) const {
         case Model:
             c.label.add("MODEL");
             if (n) c.value.add(word(*n, MODEL, soon.v[MODEL])); else c.value.add("-");
-            if (n && models(*n) > 1) countTag(c.tag, soon.v[MODEL] + 1, models(*n));   // count-ok: one model is no choice
+            if (n && models(*n) > 1) countTag(c.tag, soon.v[MODEL] + 1, models(*n));
             else { c.dis = true; c.why = n ? Toast::OnlyOneSetting : none; }
             break;
         case Preset: {
@@ -357,7 +357,7 @@ bool SlotPages::resting(uint32_t now) {
 bool SlotPages::apply(const Bind& b, int d) {
     settle();
     if (resting(p_.clock().nowMs())) return true;
-    if (b.id >= Value && b.id < kTagEnd) {   // (its knobs are the effect's that is in place: not one still on its way) the lane on show, or another held with it: the same effect there, wherever it stands
+    if (b.id >= Value && b.id < kTagEnd) {   // the effect in place, not one still on its way: on the lane on show, or on another held with it that has the same effect
         const EffectDesc* const e = desc();
         if (!e || b.id - Value >= e->nParams) return true;
         const int i = b.id - Value, lane = b.arg;
@@ -371,10 +371,10 @@ bool SlotPages::apply(const Bind& b, int d) {
     if (p_.lockOpen()) return true;
     if (visits(b.id)) {
         open();
-        if (b.id == Effect || (b.id != Place && !pick_.came(placeOf(record().effect)))) p_.undoing().name("EFFECT");   // (UNDO takes back the visit, and with it the effect)
+        if (b.id == Effect || (b.id != Place && !pick_.came(placeOf(record().effect)))) p_.undoing().name("EFFECT");   // UNDO takes back the whole visit
     }
     if (b.id != Effect) rest();
-    if (dark_ && b.id != Effect) return true;   // (what would be turned is not the one on show)
+    if (dark_ && b.id != Effect) return true;   // what would be turned is not the one on show
     const EffectDesc* const e = desc();
     const int by = d > 0 ? 1 : -1;
     if (b.id == Effect || e) choice_ = b.id;
@@ -386,7 +386,7 @@ bool SlotPages::apply(const Bind& b, int d) {
             if (!has.n) return true;
             if (has.n - has.own > e->nPresets) return true;
             const int to = has.at < 0 ? (d > 0 ? 0 : has.n - 1) : clampi(has.at + by, 0, has.n - 1);
-            Record r = record();   // (WET is the player's: no preset moves it)
+            Record r = record();   // no preset moves WET
             memcpy(r.v + MODEL, (has.own && !to ? pick_.first()->r.v : e->presets[to - has.own].v) + MODEL, sizeof(int16_t) * (e->nParams - MODEL));
             put(r);
             return true;
@@ -400,7 +400,7 @@ void SlotPages::turnEffect(int by) {
     const int from = pick_.at(shownAt()), to = clampi(from + by, 0, count());
     if (to == from) return;
     pick_.turn(to, p_.clock().nowMs());
-    up_ = true;   // (an empty place goes on choosing once it holds something)
+    up_ = true;   // an empty place goes on choosing once it holds something
 }
 
 Record SlotPages::as(int to) const {
@@ -418,7 +418,7 @@ void SlotPages::rest() {
     if (to == from) return;
     p_.uncovers(to > from ? 1 : -1);
     dark_ = why(to) ? (int8_t)to : (int8_t)0;
-    const int lands = dark_ ? pick_.cameTo() : to;   // (what can't be had leaves the place as the hand found it, not with what it passed)
+    const int lands = dark_ ? pick_.cameTo() : to;   // what can't be had leaves the place as the hand found it, not with what it passed
     const Record next = as(lands);
     if (next.effect == record().effect) return;
     const int was = placeOf(record().effect);
@@ -430,7 +430,7 @@ void SlotPages::rest() {
     p_.undoing().more();
 }
 
-// An effect as it is when it is chosen: on its first preset
+// On its first preset
 void SlotPages::fill(Record& r, UnitId effect) {
     r = Record{};
     r.effect = effect;
@@ -440,7 +440,6 @@ void SlotPages::fill(Record& r, UnitId effect) {
     if (d->nPresets) memcpy(r.v, d->presets[0].v, sizeof(int16_t) * d->nParams);
 }
 
-// The effect changes places with the one there; the page goes with it.
 void SlotPages::movePlace(int to) {
     if (to == place_) return;
     slots(p_.ps.sel).swap(place_, to);
@@ -460,7 +459,7 @@ void SlotPages::level(bool on) {
     settle();
     rest();
     if (on) { up_ = true; choice_ = Effect; open(); p_.dirty(); }
-    else if (desc() || dark_) close();   // (an empty place goes on choosing)
+    else if (desc() || dark_) close();   // an empty place goes on choosing
 }
 
 bool SlotPages::key(Key k) {
@@ -477,7 +476,7 @@ bool SlotPages::key(Key k) {
             if (p_.ps.shift) return false;
             setPlace((place_ + (k == Key::Right ? 1 : cap::kLaneFx - 1)) % cap::kLaneFx);
             return true;
-        case Key::Clear: {   // the effect on show on the first preset of its model
+        case Key::Clear: {
             if (p_.ps.shift || p_.ps.lockOn) return false;
             if (!d) { p_.say(Toast::NoEffectInPlace); return true; }
             Record to;
@@ -507,7 +506,7 @@ bool SlotPages::key(Key k) {
             p_.say(Toast::EffectPasted, has->name, p_.ps.sel + 1);
             return true;
         }
-        case Key::SongK: {   // UNDO: a dark effect goes away, and with it what the visit did
+        case Key::SongK: {   // a dark effect goes away, and with it what the visit did
             if (!dark_ || p_.ps.shift) return false;
             p_.uncovers(placeOf(record().effect) > dark_ ? 1 : -1);
             dark_ = 0;

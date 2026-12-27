@@ -1,5 +1,4 @@
-// Folly beside another machine on a MIDI cable: a drum machine that follows its clock, and a sequencer it follows. Both are heard from the outside,
-// by the bytes on the cable: a follower only knows START, the ticks and the notes, so that is what is measured.
+// Folly beside another machine on a MIDI cable, measured by the bytes on it: a follower knows only START, the ticks and the notes.
 #include <algorithm>
 #include <math.h>
 #include <stdio.h>
@@ -40,7 +39,7 @@ static void ok(bool c, const std::string& m) {
 static constexpr double kRate = 44100.0;
 static constexpr int kBlock = 32, kFrom = 60;   // the lane's lowest note
 
-// What came down the cable, as a machine that follows it counts it.
+// As a machine that follows the cable counts it.
 struct Follower {
     struct Note { double at; int ticks, ch, note; };   // `ticks`: the clocks since START when it came (the first is the first step)
     std::vector<Note> notes;
@@ -107,7 +106,7 @@ struct Rig {
         inst->setControlOut(&control);
         inst->setClockInput(true);
         leader(*tp, gLeader);
-        tp->wires.set(Wire::KeysPlay, 1);   // (a machine that plays the lanes by their channels, and picks the songs)
+        tp->wires.set(Wire::KeysPlay, 1);   // the leader plays the lanes by their channels, and picks the songs
         tp->wires.set(Wire::SongChange, 1);
         ui.reset(new Ui(*pj, *tp, *lib, sv));
         ui->undoing().start();
@@ -120,7 +119,7 @@ struct Rig {
             for (midi::Event e; control.pop(e);) ui->midiIn(e);
             ui->midiKnobs();
             ui->tick();
-            inst->setLivePart(ui->part());   // (as main.cpp does)
+            inst->setLivePart(ui->part());   // as main.cpp does
             if (tickEvery > 0) for (tickIn -= kBlock; tickIn <= 0; tickIn += tickEvery) send(midi::Type::Clock);
             float l[kBlock], r[kBlock];
             inst->beginBlock();
@@ -146,7 +145,7 @@ struct Rig {
     void load(int slot) { midi::Control c; c.what = midi::Ctl::LoadSlot; c.index = (uint8_t)slot; c.value = 0; ui->midiControl(c); }
 };
 
-// Where each note of the run falls on the follower's own grid: step n is at tick 6n + 1, a tick either way.
+// Each note against the follower's own grid: step n is at tick 6n + 1, a tick either way.
 static int off(const Follower& f, size_t from, int step, bool swung = false) {   // `swung`: the odd steps are late on purpose
     int bad = 0;
     for (size_t i = from; i < f.notes.size(); ++i, ++step) {
@@ -185,7 +184,7 @@ static void leading() {
             r.key(Key::Play); r.to(r.tp->gstep + 40);
             ok(r.f.starts == 2 && off(r.f, n, 0, swing > 0) == 0, "PLAY starts it from the top again" + sw);
         }
-        for (const int gb : {60, 97, 240}) {   // a tempo for each Ground
+        for (const int gb : {60, 97, 240}) {
             a->grounds[1].bpm = (uint16_t)gb;
             Rig r(*a);
             r.key(Key::Play); r.to(5);
@@ -194,7 +193,7 @@ static void leading() {
             ok(bursts(r.f, gb > 120 ? gb : 120) == 0, "with no burst, a Ground at " + std::to_string(gb) + sw);
         }
     }
-    {   // the tempo knob swept while it plays
+    {
         makeSong(*a, "SWEEP", 1, 120);
         Rig r(*a);
         r.key(Key::Play);
@@ -203,7 +202,6 @@ static void leading() {
     }
 }
 
-// The cable is pulled: the leader's clock stops, and the player turns CLOCK to INT to go on alone.
 static void cablePulled() {
     std::unique_ptr<Project> a(new Project);
     makeSong(*a, "ALONE", 1, 120, 1);
@@ -240,7 +238,7 @@ static void following() {
     r.load(3); r.to(80);
     ok(!strcmp(r.pj->name, "NEW ONE"), "(the second song is in)");
     ok(off(r.f, 0, 0) == 0, "following, every note falls on the leader's step through a Ground and a song");
-    for (int k = 0; k < 5; ++k) {   // STOP and CONTINUE, the leader ticking on
+    for (int k = 0; k < 5; ++k) {
         const size_t n = r.f.notes.size();
         const int at = r.tp->gstep;
         r.seconds(0.1 + 0.037 * k);
@@ -254,11 +252,11 @@ static void following() {
     r.lead(174); r.seconds(3);
     ok(abs(tempoHeard(*r.pj, *r.tp, 0) - 174) <= 2, "the leader turns its tempo up, and it is heard: " + std::to_string(tempoHeard(*r.pj, *r.tp, 0)));
     const size_t n = r.f.notes.size();
-    r.send(midi::Type::Start); r.blocks(1); r.seconds(2);   // (from the top, without a STOP)
+    r.send(midi::Type::Start); r.blocks(1); r.seconds(2);   // from the top, without a STOP
     ok(r.f.starts == 2 && off(r.f, n + 1, 1) == 0 && r.tp->gstep < 26, "START again while it plays: from the top, on the leader's step");
 }
 
-// The song page's row, led from outside. Slots: Ground 1 twice, Ground 2, Ground 3, a bar each; lane 9 is muted from the second time round of slot 1 on.
+// Slots: Ground 1 twice, Ground 2, Ground 3, a bar each; lane 9 is muted from the second time round of slot 1 on.
 static void songFollows() {
     std::unique_ptr<Project> a(new Project);
     makeSong(*a, "A SONG", 1, 120, 1);
@@ -268,7 +266,7 @@ static void songFollows() {
     rowEventAdd(*a, 0, 20, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 9, 0, 1});
     const int kGround[] = {0, 0, 1, 2};
     const auto page = [](Rig& r) { while (!r.ui->onSong()) r.key(r.ui->place() == Place::Deck ? Key::Right : Key::Glob); r.blocks(2); };
-    const auto plays = [&](Rig& r, int from, int to, const std::string& how) {   // each step of the song from `from` on, and lane 9 as the song has it there (on a Ground's last step the next is in already)
+    const auto plays = [&](Rig& r, int from, int to, const std::string& how) {   // on a Ground's last step the next is in already
         std::string bad;
         for (int s = from; s < to && bad.empty(); ++s) {
             const int was = r.tp->gstep;
@@ -296,7 +294,7 @@ static void songFollows() {
         say(r, at); r.send(midi::Type::Continue); r.blocks(1); r.lead(120);
         plays(r, at, at + 12 > 63 ? 63 : at + 12, "the leader says step " + std::to_string(at) + " and CONTINUE: the song is there");
     }
-    {   // STOP and CONTINUE; a jump while it plays; the end
+    {
         Rig r(*a);
         page(r);
         r.send(midi::Type::Start); r.blocks(1); r.lead(120);
@@ -335,7 +333,6 @@ static void songFollows() {
     }
 }
 
-// Folly between two machines: it follows one, and one follows it. PLAY and STOP on Folly's panel reach the one after it.
 static void chain() {
     std::unique_ptr<Project> a(new Project);
     {
@@ -359,7 +356,7 @@ static void chain() {
         leader(*r.tp, 0); r.seconds(1);
         ok(r.f.running && r.f.stops == stops && r.tp->playing, "CLOCK IN on IGNORE: no STOP");
     }
-    {   // a song that ends under a leader that goes on: the machine after it stays with the leader
+    {
         makeSong(*a, "A SONG", 1, 120, 1);
         a->rowLen = 1; a->row[0] = RowSlot{0, 1, 0, 0}; a->rowLoop = 0;
         Rig r(*a);
@@ -368,7 +365,7 @@ static void chain() {
         r.send(midi::Type::Start); r.lead(120); r.seconds(3);
         ok(!r.tp->playing && r.f.running && r.f.stops == 0, "a song that ends stops Folly, not the leader's other machines");
     }
-    for (const double bpm : {90.0, 120.0, 171.0}) {   // SYNC pulses in, a clock out
+    for (const double bpm : {90.0, 120.0, 171.0}) {
         makeSong(*a, "A SONG", 1, 110, 2);
         Rig r(*a);
         static bool high;
@@ -390,7 +387,7 @@ static void chain() {
     }
 }
 
-// The leader on the SYNC socket stops and starts again: it has no START to send, only pulses after a silence.
+// A leader on the SYNC socket has no START to send, only pulses after a silence.
 static void syncRestarts() {
     std::unique_ptr<Project> a(new Project);
     static bool high;
@@ -398,7 +395,7 @@ static void syncRestarts() {
         const int every = (int)(kRate * 30 / bpm / kBlock + 0.5);
         for (int p = 0; p < n; ++p) { high = true; r.blocks(8); high = false; r.blocks(every - 8); }
     };
-    for (const int first : {5, 7, 21}) for (const double then : {120.0, 40.0, 240.0}) {   // (the leader may come back at another tempo)
+    for (const int first : {5, 7, 21}) for (const double then : {120.0, 40.0, 240.0}) {   // the leader may come back at another tempo
         makeSong(*a, "A SONG", 1, 120, 2);
         a->grounds[0].bars = 2;
         Rig r(*a);
@@ -414,9 +411,9 @@ static void syncRestarts() {
         ok(r.f.notes.size() > n && r.f.notes[n].ticks <= 2, "a leader that starts again finds step 1" + how);
         pulses(r, 23, then);
         ok(r.tp->playing && r.tp->gstep == 24 * 2 - 1, "and they stay together" + how + ": step " + std::to_string(r.tp->gstep));
-        ok(r.f.starts == 2 && r.f.stops == 1 && off(r.f, n, 0) <= (then > 120), "and so does the machine after it" + how);   // (step 2 falls by the old tempo: a faster one is not known yet)
+        ok(r.f.starts == 2 && r.f.stops == 1 && off(r.f, n, 0) <= (then > 120), "and so does the machine after it" + how);   // step 2 falls by the old tempo: a faster one is not known yet
     }
-    for (const double bpm : {12.0, 20.0, 40.0}) {   // slow and steady is not a stop, nor is a pulse or two that went missing
+    for (const double bpm : {12.0, 20.0, 40.0}) {
         makeSong(*a, "A SONG", 1, 120, 2);
         Rig r(*a);
         high = false;
@@ -431,7 +428,7 @@ static void syncRestarts() {
     }
 }
 
-// Pulses at exact times, a phase at a time: how many left out are a stop, an edge that is no pulse, and a player who starts Folly again by hand.
+// At exact times: pulses left out, an edge that is no pulse, a player who starts Folly again by hand.
 static void syncGaps() {
     std::unique_ptr<Project> a(new Project);
     makeSong(*a, "A SONG", 1, 120, 2);
@@ -462,7 +459,7 @@ static void syncGaps() {
         }
         ok(again == (out == 3 ? 8 : 0), std::to_string(out) + " left out at " + std::to_string((int)bpm) + ": begins again in " + std::to_string(again) + " of 8");
     }
-    for (const double part : {0.1, 0.3, 0.8}) {   // one false edge: its two steps, and no new start
+    for (const double part : {0.1, 0.3, 0.8}) {
         const auto r = rig();
         double at = (double)r->samples + 1000;
         lead(*r, at, 6, 100);
@@ -488,7 +485,6 @@ static void syncGaps() {
     }
 }
 
-// What the player picks while the leader is silent comes with step 1 when it starts again: from the SYNC socket, and from a START over a run.
 static void pickedInSilence() {
     std::unique_ptr<Project> a(new Project), b(new Project);
     static bool high;
@@ -535,14 +531,13 @@ static void pickedInSilence() {
     }
 }
 
-// A keyboard plays a lane while the band plays, a take records, songs and Grounds change under the held key: each key let go ends its note.
 static void keyboard() {
     std::unique_ptr<Project> a(new Project), b(new Project);
     makeSong(*a, "OLD ONE", 0, 120);
     makeSong(*b, "NEW ONE", 0, 87);
     const int kLane = 5;
     a->sounds[kLane].midiCh = 6;
-    b->sounds[kLane].midiCh = 9;   // (the new song's lane is on another channel)
+    b->sounds[kLane].midiCh = 9;   // the new song's lane is on another channel
     for (Project* p : {a.get(), b.get()}) for (int g = 0; g < 4; ++g) for (auto st : laneEd(*p, g, 0).st) st.ov = 0;
     const auto quiet = [](Rig& r) { for (int i = 0; i < 100; ++i) { bool any = false; for (int l = 0; l < kSounds; ++l) any = any || r.inst->activeVoices(l); if (!any) return true; r.seconds(0.25); } return false; };
     for (const char* what : {"a song", "STOP", "a Ground", "a take"}) {
@@ -562,7 +557,6 @@ static void keyboard() {
     }
 }
 
-// REC on: what a keyboard plays is written on the steps, where it fell, as long as it was held, and plays back the same.
 static void recorded() {
     const int kLane = 5;
     struct Case { const char* what; int ch, pitch; uint8_t role; } cases[] = {
@@ -610,7 +604,6 @@ static void recorded() {
         for (int i = 0; i < 16; ++i) on += stepOn(stepAt(r.pj->grounds[0], kLane, i));
         ok(!on, std::string(c.what) + ": one UNDO takes the take back");
     }
-    // drums on one channel: a pad is a hit on its lane, with the lane's own sound
     std::unique_ptr<Project> a(new Project);
     makeSong(*a, "PADS", 0, 120);
     for (auto st : laneEd(*a, 0, 0).st) st.ov = 0;
@@ -626,8 +619,7 @@ static void recorded() {
     ok(!stepOn(stepAt(r.pj->grounds[0], 8, 9)), "and with REC off nothing is written");
 }
 
-// A take with no end, from a sequencer on eight channels (#1990): UNDO's record of it stops growing once every step has been written, what was done before
-// the take is still there to undo, and one UNDO takes the take back.
+// From a sequencer on eight channels.
 static void takeWithoutEnd() {
     std::unique_ptr<Project> a(new Project);
     makeSong(*a, "TAKE", 0, 120);
@@ -659,11 +651,9 @@ static void takeWithoutEnd() {
     ok(!memcmp((const void*)was->steps, (const void*)r.pj->grounds[0].steps, sizeof was->steps), "one UNDO, and none of its notes is left: " + std::string(r.ui->toast() ? r.ui->toast() : ""));
 }
 
-// UNDO of a song load, in every order the rest can come (#1997, #2003, #2005): loaded while stopped with START so many passes later, or on its line while the old
-// one plays; its first slot on a kit or not; a card from its row on some step of that slot; STOP soon after or not; the main loop held up on the way. The
-// load is one step, UNDO of it has the old song's own sounds and its kit's number, and REDO the new one's.
+// UNDO of a song load must bring the old song's own sounds and its kit's number, and REDO the new one's, in every order the rest can come.
 struct LoadOrder {
-    int start;    // START so many passes after the load, -1: the old song plays and the new one comes on its line
+    int start;    // START so many main loop passes after the load, -1: the old song plays and the new one comes on its line
     int card;     // the step its row lands a card on, -1: none
     bool kit;     // the first slot is on a kit
     int stops;    // STOP so many passes after START, or after the load (0: it plays on)
@@ -697,7 +687,7 @@ static void loadOrder(const LoadOrder& o) {
     for (int i = 0; i < 12 && !r.ui->onSong(); ++i) r.key(r.ui->place() == Place::Deck ? Key::Right : Key::Glob);
     r.blocks(300);
     r.ui->undoing().start();
-    const auto own = [&](Project& out) {   // the song's own sounds: without the kit of the slot it is on and without what the cards on the table add
+    const auto own = [&](Project& out) {   // the song's own sounds: without its slot's kit and what the cards on the table add
         alignas(CardTable) static uint8_t table[sizeof(CardTable)];
         out = *r.pj;
         memcpy(table, (const void*)&r.tp->cards, sizeof table);
@@ -757,11 +747,11 @@ static void loadOrders() {
     for (const bool kit : {false, true}) for (const int card : {-1, 0, 1, 2, 8}) for (const int start : {-1, 0, 2, 10, 41, 60}) loadOrder({start, card, kit, 0, 0, 0, false});
     for (const int start : {-1, 0, 1, 2, 3, 4}) for (const int stops : {1, 2, 3}) loadOrder({start, 2, true, stops, 0, 0, false});
     for (const int start : {-1, 0, 10}) for (const int stall : {300, 650, 1400}) for (const int oldCard : {0, 1}) loadOrder({start, 2, true, 0, stall, oldCard, false});
-    for (const int oldCard : {1, 2}) for (const int card : {0, 2}) loadOrder({-1, card, true, 0, 0, oldCard, false});   // (#2005: one card on both)
-    for (const int start : {0, 1, 2}) for (const int card : {-1, 0, 2}) loadOrder({start, card, true, 0, 0, 1, true});   // (the old one has the same kit: it is ready for the first block)
+    for (const int oldCard : {1, 2}) for (const int card : {0, 2}) loadOrder({-1, card, true, 0, 0, oldCard, false});   // one card on both
+    for (const int start : {0, 1, 2}) for (const int card : {-1, 0, 2}) loadOrder({start, card, true, 0, 0, 1, true});   // the old one has the same kit: it is ready for the first block
 }
 
-// A pad or a key over MIDI on the lane a World follows: the World answers it, as it answers the lane's own key.
+// The World must answer it as it answers the lane's own key.
 static void worldHears() {
     std::unique_ptr<Project> a(new Project);
     makeSong(*a, "LISTENS", 0, 120);
@@ -771,7 +761,7 @@ static void worldHears() {
     play::setWorld(g, 0, core::unit::Aftershock);
     g.worlds[0].hear = 7;
     play::tap(g, 1, 0, 0);
-    a->sounds[1].midiCh = 3;   // (its hits go down the cable, to be counted)
+    a->sounds[1].midiCh = 3;   // its hits go down the cable, to be counted
     a->sounds[7].midiCh = 10;
     for (bool played : {false, true}) {
         Rig r(*a);
@@ -785,9 +775,7 @@ static void worldHears() {
     }
 }
 
-// ---- the settings of the sockets (app/Wires.h)
-
-// Whoever starts first leads, until STOP
+// Whoever starts first leads, until STOP.
 static void whoLeads() {
     std::unique_ptr<Project> a(new Project);
     makeSong(*a, "A SONG", 1, 120, 0);
@@ -821,7 +809,7 @@ static void whoLeads() {
         r.key(Key::Play); r.seconds(1);
         ok(!r.tp->clockExt && r.tp->gstep >= 7, "and with that clock gone, PLAY plays alone again");
     }
-    {   // both sockets followed: the clock that is there, else the pulses
+    {
         static bool high;
         high = false;
         Rig r(*a);
@@ -836,9 +824,8 @@ static void whoLeads() {
     }
 }
 
-// SENDS lets out what it says and nothing else
 static void whatGoesOut() {
-    {   // CABLES draws the clocks that went out, not those that might have: none while Folly waits for a leader that is gone
+    {
         std::unique_ptr<Project> a(new Project);
         makeSong(*a, "A SONG", 1, 120, 1);
         Rig r(*a);
@@ -864,7 +851,6 @@ static void whatGoesOut() {
     }
 }
 
-// Each rate in gives the steps where they belong, and each rate out so many pulses
 static void rates() {
     std::unique_ptr<Project> a(new Project);
     static bool high, outWas;
@@ -921,7 +907,7 @@ static void rates() {
     }
 }
 
-// MIDI OUT cabled into MIDI IN: what comes back is not heard twice for long, never leads, and never goes round
+// MIDI OUT cabled into MIDI IN.
 static void loopback() {
     std::unique_ptr<Project> a(new Project);
     static std::vector<std::pair<double, midi::Event>> wire;
@@ -955,7 +941,6 @@ static void loopback() {
         for (const Follower::Note& n : r.f.notes) if (n.ch == 0) own.notes.push_back(n);
         ok(r.f.starts == 1 && r.f.stops == 0 && abs(r.f.ticks - 192) <= 2 && !r.tp->clockExt && off(own, 0, 0) == 0, "Folly leads, and nothing goes round" + how + ": " + std::to_string(r.f.ticks) + " ticks, " + std::to_string(r.f.starts) + " starts");
         ok(r.f.notes.size() <= 6 * 33 + 4, "no note is sent again" + how + ": " + std::to_string(r.f.notes.size()));
-        // a key struck on the very note a lane plays is still heard
         const int before = r.inst->activeVoices(8);
         r.send(midi::Type::NoteOn, 8, 60, 100);
         r.pj->sounds[8].midiCh = 9;
@@ -974,7 +959,7 @@ static void loopback() {
         r.key(Key::Play); run(2, false);
         ok(!r.tp->midiLoops, "the cable out: forgotten" + how);
     }
-    {   // a sequencer that plays the same notes along with Folly is no loop
+    {
         makeSong(*a, "A SONG", 1, 120, 0);
         a->sounds[3].midiCh = 1;
         Rig r(*a);
@@ -983,14 +968,14 @@ static void loopback() {
         for (int i = 0; i < 4000; ++i) { r.blocks(1); for (; seen < r.f.notes.size(); ++seen) { r.send(midi::Type::NoteOn, 0, r.f.notes[seen].note, 100); r.send(midi::Type::NoteOff, 0, r.f.notes[seen].note, 0); } }
         ok(!r.tp->midiLoops, "notes alone, with no clock between them, are another machine's");
     }
-    {   // nor is the machine Folly follows
+    {
         makeSong(*a, "A SONG", 1, 120, 1);
         Rig r(*a);
         r.lead(120); r.blocks(20); r.key(Key::Play); r.seconds(4);
         ok(!r.tp->midiLoops && r.tp->clockExt == 1 && off(r.f, 0, 0) == 0, "a leader's clock is not Folly's own");
     }
-    for (const int follow : {0, 1}) for (const int bpm : {90, 120, 126}) for (const int what : {0, 1, 2}) {   // nor one that sends its clock whatever Folly does
-        makeSong(*a, "A SONG", what ? 1 : 0, 120, follow);   // (no note goes out; a kick on the beats; steps, and SENDS lets none out)
+    for (const int follow : {0, 1}) for (const int bpm : {90, 120, 126}) for (const int what : {0, 1, 2}) {
+        makeSong(*a, "A SONG", what ? 1 : 0, 120, follow);   // no note goes out; a kick on the beats; steps, and SENDS lets none out
         if (what == 1) for (int g = 0; g < 4; ++g) { int k = 0; for (auto s : laneEd(*a, g, 0).st) s.ov = k++ % 4 == 0; }
         Rig r(*a);
         if (what == 2) r.tp->wires.set(Wire::Sends, 1);
@@ -1005,7 +990,6 @@ static void loopback() {
     gLeader = 0;
 }
 
-// THRU: what a keyboard plays goes on to the machine after Folly, and ends there
 static void thru() {
     std::unique_ptr<Project> a(new Project);
     makeSong(*a, "A SONG", 0, 120, 0);
@@ -1019,7 +1003,7 @@ static void thru() {
     r.send(midi::Type::NoteOn, 4, 60, 99); r.send(midi::Type::PitchBend, 4, 1, 65); r.send(midi::Type::ChannelPressure, 4, 33); r.send(midi::Type::ProgramChange, 4, 7); r.send(midi::Type::ControlChange, 4, 74, 5); r.blocks(4);
     const std::vector<uint8_t> want = {0x94, 60, 99, 0xE4, 1, 65, 0xD4, 33, 0xC4, 7, 0xB4, 74, 5};
     ok(out == want, "on: as it came, " + std::to_string(out.size()) + " bytes");
-    for (const int ms : {32, 60, 125, 250, 500}) for (const int soft : {0, 1}) {   // one key again and again, as hard each time or not
+    for (const int ms : {32, 60, 125, 250, 500}) for (const int soft : {0, 1}) {
         const size_t had = r.f.notes.size();
         for (int i = 0; i < 16; ++i) {
             r.send(midi::Type::NoteOn, 6, 62, soft ? 60 + i : 100); r.seconds(ms / 2000.0);
@@ -1027,7 +1011,7 @@ static void thru() {
         }
         ok(r.f.notes.size() - had == 16 && !r.f.out[6][62], "sixteen of one key, " + std::to_string(ms) + " ms apart: " + std::to_string(r.f.notes.size() - had) + " go on");
     }
-    {   // four keys round and round while it is stopped, a chord again and again: every note goes on, is heard, and ends
+    {
         const size_t had = r.f.notes.size();
         for (int i = 0; i < 40; ++i) { const uint8_t k = (uint8_t)(70 + i % 4); r.send(midi::Type::NoteOn, 6, k, 100); r.seconds(0.03); r.send(midi::Type::NoteOff, 6, k, 0); r.seconds(0.01); }
         for (int i = 0; i < 10; ++i) { for (uint8_t k = 80; k < 84; ++k) r.send(midi::Type::NoteOn, 6, k, 100); r.seconds(0.1); for (uint8_t k = 80; k < 84; ++k) r.send(midi::Type::NoteOff, 6, k, 0); r.seconds(0.1); }
@@ -1047,11 +1031,11 @@ static void thru() {
     ok(r.f.hanging() == 0, "and all end: " + std::to_string(r.f.hanging()));
 }
 
-// The out ring keeps room for the ends of midi::kMaxNotesOut notes: what THRU holds and what the lanes play count together (#2154)
+// The out ring must keep room for the ends of midi::kMaxNotesOut notes: THRU's and the lanes' count together.
 static void thruAndLanes() {
     std::unique_ptr<Project> a(new Project);
     makeSong(*a, "A SONG", 1, 120, 0);
-    a->sounds[1].midiCh = 1;   // (a second lane plays the same note on the same channel: a note struck again, which has one end)
+    a->sounds[1].midiCh = 1;   // a second lane on the same note and channel: a note struck again, which has one end
     a->sounds[1].out = a->sounds[0].out = {0, 61, PLAYS_BOTH, 0};
     for (int g = 0; g < 4; ++g) for (auto s : laneEd(*a, g, 1).st) s.ov = 1;
     Rig r(*a);
@@ -1062,7 +1046,7 @@ static void thruAndLanes() {
         int most = 0;
         r.key(Key::Play);
         for (int i = 0; i < (int)(2 * kRate / kBlock); ++i) { r.blocks(1); most = std::max(most, r.f.hanging()); }
-        r.key(Key::Stop); r.seconds(0.5);   // (the last note runs out)
+        r.key(Key::Stop); r.seconds(0.5);   // the last note runs out
         return std::make_pair(most, (int)(r.f.notes.size() - had));
     };
     holds(midi::Type::NoteOn, 0, midi::kMaxNotesOut);
@@ -1077,7 +1061,7 @@ static void thruAndLanes() {
     ok(r.f.hanging() == 0, "and every key ends: " + std::to_string(r.f.hanging()));
 }
 
-// KEYS PLAY, LANE ON SCREEN: a keyboard on any channel plays the lane on screen; pads on the drums' channel play theirs, and a key ends where it began
+// Pads on the drums' channel play their own lanes, and a key ends where it began.
 static void keysOnScreen() {
     std::unique_ptr<Project> a(new Project);
     makeSong(*a, "KEYS", 0, 120, 0);
@@ -1103,7 +1087,6 @@ static void keysOnScreen() {
     ok(rings(7), "a drum lane on screen is played as well");
 }
 
-// Where a lane's notes go: SENDS TO, AS NOTE, PLAYS and PATCH (app/Model.h LaneOut)
 static void lanesOut() {
     std::unique_ptr<Project> a(new Project);
     const auto on = [](const Rig& r, int ch) { int n = 0; for (const auto& k : r.f.notes) n += k.ch == ch - 1; return n; };
@@ -1125,7 +1108,7 @@ static void lanesOut() {
         ok(r.f.hanging() == 0, "and each has its end" + how);
         ok(r.f.patches.empty(), "LEAVE tells no patch" + how);
     }
-    {   // a keyboard on a lane that only goes out
+    {
         makeSong(*a, "KEYS OUT", 3, 120, 0);
         for (auto s : laneEd(*a, 0, 0).st) s.ov = 0;
         a->sounds[0].out = {7, 0, PLAYS_OUT, 0};
@@ -1148,10 +1131,10 @@ static void lanesOut() {
         r.send(midi::Type::NoteOn, 2, 65, 90); r.blocks(20); r.send(midi::Type::NoteOff, 2, 65, 0); r.blocks(20);
         ok(r.f.notes.size() == 1 && r.f.hanging() == 0, "with THRU on the same channel it goes once");
     }
-    {   // PATCH: once as the song comes in, at each turn, and not again by itself
+    {
         makeSong(*a, "PATCH", 3, 120, 0);
         a->sounds[0].out.patch = 12;
-        a->sounds[4].midiCh = 3; a->sounds[4].out.patch = 99;   // (another on that channel: the first lane's is told)
+        a->sounds[4].midiCh = 3; a->sounds[4].out.patch = 99;   // another on that channel: the first lane's is told
         a->sounds[5].midiCh = 9; a->sounds[5].out.patch = 128;
         Rig r(*a);
         r.seconds(0.2);
@@ -1186,7 +1169,7 @@ static void lanesOut() {
     }
 }
 
-// The card's cable run (board/SessionParts.h Cables), as the runner plays it: with both cables in, with none, with a message lost and with pulses that don't arrive
+// board/SessionParts.h Cables, as the runner plays it.
 static void cableRun() {
     enum Cables { None, Both, Losing, NoSync };
     static bool cabled;
@@ -1220,7 +1203,7 @@ static void cableRun() {
         for (int i = 0; i < 400000 && !t.done(); ++i) {
             while (!wire.empty() && wire[0].first <= gNow) { r.in.push(wire[0].second); wire.erase(wire.begin()); }
             r.blocks(1);
-            if (i % 8) continue;   // (a pass of the main loop: 6 ms)
+            if (i % 8) continue;   // a pass of the main loop: 6 ms
             c.look(*r.pj, *r.tp);
             const bool over = t.step(*r.ui, *r.pj, *r.tp, r.sv.now);
             if (over) { char s[700]; c.line(s, sizeof s, *r.tp, bytes()); lines.push_back(s); printf("%s: %s", t.name(), s); }
@@ -1239,7 +1222,7 @@ static void cableRun() {
     }
 }
 
-// The card's run with nothing in SYNC IN (Unplugged): a still pin passes; mains hum, one spike, or a run that doesn't listen can't
+// Unplugged: a still pin passes; mains hum, one spike, or a run that doesn't listen can't.
 static void unpluggedRun() {
     enum Pin { Still, Hum, Spike, Deaf };
     static Pin how;
@@ -1254,7 +1237,7 @@ static void unpluggedRun() {
         board::CableCount c;
         std::string line;
         int lines = 0;
-        r.key(Key::Play); r.seconds(1);   // (the run opens on a song that plays)
+        r.key(Key::Play); r.seconds(1);   // the run opens on a song that plays
         from = gNow;
         for (int i = 0; i < 100000 && !t.done(); ++i) {
             r.blocks(1);
@@ -1272,8 +1255,7 @@ static void unpluggedRun() {
     }
 }
 
-// Found by an attack on the three MIDI pages (27 December): what a player meets with a cable, a slip of a knob or a key held at the wrong moment.
-// The three pages after their second round: what a first click does, what UNDO and CLEAR reach, the row's own knob
+// The MIDI pages under a slip of a knob, a cable pulled or a key held at the wrong moment.
 static void iterated() {
     std::unique_ptr<Project> a(new Project);
     makeSong(*a, "ITERATED", 0, 120, 0);
@@ -1306,7 +1288,7 @@ static void iterated() {
     ok(r.tp->wires == fresh, "and pressed again has every socket as new");
     r.key(Key::SongK);
     ok(r.tp->wires.get(Wire::Thru) == 1 && r.tp->wires.get(Wire::RateOut) == 4, "UNDO brings them back");
-    // stopped, a lane key on CABLES plays: is that cable in?
+    // stopped, on CABLES: is that cable in?
     r.f.notes.clear();
     r.ui->layerDown(0); r.blocks(4); r.ui->layerUp(0); r.blocks(4);
     ok(!r.f.notes.empty(), "a lane key there sends its note");
@@ -1325,7 +1307,6 @@ static void iterated() {
     ok(r.ui->controllers().count() == 0, "CLEAR twice forgets the row");
     r.key(Key::SongK);
     ok(r.ui->controllers().count() == 1 && r.ui->controllers().at(0).cc == 74, "and UNDO has it back");
-    // what a player's walk of the pages found
     LearnedList& list = const_cast<LearnedList&>(r.ui->controllers());
     const auto again = [&](Key x) { r.ui->keyDown(Key::Shift); r.key(x); r.ui->keyUp(Key::Shift); };
     again(Key::SongK);
@@ -1347,7 +1328,7 @@ static void iterated() {
     r.marked(Key::Clear); r.seconds(0.6); r.marked(Key::Clear); r.blocks(2);
     r.key(Key::SongK);
     ok(list.at(0).cc == 74 && r.ui->taughtRow() == 0, "UNDO puts a row back in its place, and shows it");
-    // a World's knob anywhere in its setting: where its controller would stand gives that setting, and a click is the next one
+    // where a World's knob's controller would stand must give the setting the knob is in, and a click is the next one
     int off = 0;
     for (int w = 1; w <= worlds::places(); ++w) for (int k = 0; k < worlds::kKnobs; ++k) for (int v = 0; v <= kCcTop; ++v) {
         uint8_t knobs[cap::kWorldKnobs] = {};
@@ -1361,7 +1342,6 @@ static void iterated() {
     }
     ok(!off, "a World's knob, wherever its value lies, keeps its setting: " + std::to_string(off) + " did not");
     r.key(Key::Left);
-    // LANES: the small ring held, a knob turned
     r.ui->turn(2, 5); r.blocks(2);
     ok(r.pj->sounds[0].out.note > 0, "(AS NOTE is turned)");
     r.ui->keyDown(Key::Clear); r.ui->turn(2, -1); r.ui->keyUp(Key::Clear); r.blocks(2);
@@ -1373,7 +1353,6 @@ static void iterated() {
     r.key(Key::Play); r.seconds(0.2);
     ok(r.f.patches.size() == 1 && r.f.patchedAt == 0 && !r.f.notes.empty(), "PLAY sends a PATCH that waits, before the bar's first note");
     r.key(Key::Play);
-    // a socket's knob at its end is no change
     r.key(Key::Left);
     r.ui->turn(0, -9); r.seconds(1.1);
     const Wires low = r.tp->wires;
@@ -1401,7 +1380,7 @@ static void attacked() {
     std::unique_ptr<Project> a(new Project);
     makeSong(*a, "ATTACKED", 0, 120, 0);
     a->sounds[1].midiCh = 2;
-    {   // another machine's clock while Folly plays its own, at the same tempo and another
+    {
         for (const double bpm : {96.0, 120.0}) {
             Rig r(*a);
             r.key(Key::Play); r.lead(bpm); r.seconds(1);
@@ -1411,7 +1390,7 @@ static void attacked() {
             ok(abs(came - due) <= 1, "a clock at " + std::to_string((int)bpm) + " is counted whole while Folly sends its own: " + std::to_string(came) + " of " + std::to_string(due));
         }
     }
-    {   // CLOCK IN slips to IGNORE and back under a leader that plays
+    {
         Rig r(*a);
         r.tp->wires.set(Wire::ClockIn, 1); r.lead(100); r.seconds(1); r.send(midi::Type::Start); r.seconds(2);
         ok(r.tp->playing && r.tp->clockExt == 1, "(it leads)");
@@ -1427,7 +1406,7 @@ static void attacked() {
         r.seconds(1);
         ok(r.tp->clockExt == 0 && r.tp->gstep > at + 5, "a leader that is silent is let go at once");
     }
-    for (const int to : {0, 2}) {   // RATE IN turned under pulses that lead: 4 a second
+    for (const int to : {0, 2}) {
         static bool high;
         std::unique_ptr<Project> led(new Project);
         makeSong(*led, "PULSED", 1, 110, 2);
@@ -1441,7 +1420,7 @@ static void attacked() {
         ok(abs(r.f.ticks - had - due) <= due / 6 + 1, std::string("RATE IN to ") + wires::kRates[to] + ": the clock out goes at the new rate at once, " + std::to_string(r.f.ticks - had) + " ticks for " + std::to_string(due));
     }
     gLeader = 0;
-    {   // the cable comes out under a key
+    {
         Rig r(*a);
         r.tp->wires.set(Wire::KeysPlay, 0); r.tp->wires.set(Wire::Thru, 1);
         r.send(midi::Type::NoteOn, 4, 64, 100); r.send(midi::Type::ControlChange, 4, 64, 127); r.send(midi::Type::PitchBend, 4, 0, 90); r.blocks(20);
@@ -1450,7 +1429,7 @@ static void attacked() {
         ok(!r.f.out[4][64] && !r.f.pedal[4], "STOP ends it on the machine THRU goes to, its pedal too");
         ok(r.inst->activeVoices(r.ui->part()) == 0, "and here");
     }
-    {   // keys held on a lane another machine plays, while songs come in
+    {
         a->sounds[1].out.plays = PLAYS_OUT;
         Rig r(*a);
         r.tp->wires.set(Wire::KeysPlay, 1);
@@ -1464,19 +1443,19 @@ static void attacked() {
         ok(r.f.notes.size() == had + 1, "after eighty keys held while a load stopped the sound, a note still goes out");
         a->sounds[1].out.plays = 0;
     }
-    {   // SENDS TO turned with a PATCH: only where the knob comes to rest is told
+    {
         Rig r(*a);
         r.pj->sounds[0].out.patch = 5;
         r.ui->keyDown(Key::Shift); r.key(Key::File); r.ui->keyUp(Key::Shift); r.key(Key::Right);
         r.seconds(0.5);
         r.f.patches.clear();
-        for (int i = 0; i < 12 && r.pj->sounds[0].out.ch != 12; ++i) { r.ui->turn(0, 1); r.blocks(20); }   // (from the channel it shows)
+        for (int i = 0; i < 12 && r.pj->sounds[0].out.ch != 12; ++i) { r.ui->turn(0, 1); r.blocks(20); }   // from the channel it shows
         ok(r.pj->sounds[0].out.ch == 12, "(the knob is SENDS TO)");
         ok(r.f.patches.empty(), "a channel the knob passes hears no program change: " + std::to_string(r.f.patches.size()));
         r.seconds(0.5);
         ok(r.f.patches.size() == 1 && r.f.patches[0] == std::pair<int, int>{11, 4}, "the one it rests on does");
     }
-    {   // SENDS loses its START under a run, and has it again
+    {
         Rig r(*a);
         r.key(Key::Play); r.seconds(1);
         const int stops = r.f.stops, starts = r.f.starts;
@@ -1486,7 +1465,7 @@ static void attacked() {
         ok(r.f.starts == starts + 1 && r.f.running, "and back at ALL it starts again");
         ok((r.f.ticks - 1) / 6 % 16 == r.tp->gstep % 16, "on a bar: it is on step " + std::to_string((r.f.ticks - 1) / 6 % 16) + ", Folly on " + std::to_string(r.tp->gstep % 16));
     }
-    {   // what a lane another machine plays gets of a key's bend, and the window it lights
+    {
         a->sounds[1].out.plays = PLAYS_OUT;
         a->sounds[1].out.ch = 12;
         Rig r(*a);
@@ -1506,18 +1485,18 @@ static void attacked() {
         ok(on == 40, "with the pedal down every key still sounds: " + std::to_string(on) + " of 40");
         a->sounds[1].out = LaneOut{};
     }
-    {   // the card goes in after the start, and a knob was taught before that
+    {
         Rig r(*a);
         r.sv.cardFault = Toast::NoCard;
         r.ui->readControllers();
         r.key(Key::Lane); r.ui->keyDown(Key::Info); r.ui->turn(5, 1); r.ui->midiIn({midi::Type::ControlChange, 2, 74, 9}); r.ui->keyUp(Key::Info);
-        r.sv.controllers = "\xEF\xBB\xBF" "11 1 T 0 0 0\n7 1 M 0 0 0\n";   // (with the mark some editors put first)
+        r.sv.controllers = "\xEF\xBB\xBF" "11 1 T 0 0 0\n7 1 M 0 0 0\n";   // the byte order mark some editors put first
         r.sv.cardFault = Toast::None;
         r.ui->cardNews(Toast::None); r.blocks(8);
         ok(r.ui->controllers().count() == 3, "the card's two controllers and the new one: " + std::to_string(r.ui->controllers().count()));
         ok(std::count(r.sv.controllers.begin(), r.sv.controllers.end(), '\n') == 3, "and the card has all three");
     }
-    // one key struck again and again at one velocity (pads, a sequencer's sixteenths) into a lane another machine plays: each goes on, and none of it is a loop
+    // no loop, though it looks like one
     a->sounds[1].out.plays = PLAYS_OUT;
     for (const int ch : {0, 12}) for (const double gap : {0.06, 0.125, 0.25, 0.5}) {
         a->sounds[1].out.ch = (uint8_t)ch;
@@ -1528,7 +1507,7 @@ static void attacked() {
         }
         ok(r.f.notes.size() == 16 && !r.f.hanging() && !r.tp->midiLoops, "one key sixteen times, " + std::to_string(gap) + " s apart: " + std::to_string(r.f.notes.size()) + " go on");
     }
-    for (const double apart : {0.25, 0.33}) {   // a chord of ten struck eight times, and a STOP under it: the ends are the keys' too
+    for (const double apart : {0.25, 0.33}) {
         a->sounds[1].out.ch = 0;
         Rig r(*a);
         for (int i = 0; i < 8; ++i) {
@@ -1540,7 +1519,7 @@ static void attacked() {
         }
         ok(r.f.notes.size() == 80 && !r.f.hanging() && !r.tp->midiLoops, "ten keys eight times, " + std::to_string(apart) + " s apart: " + std::to_string(r.f.notes.size()) + " go on");
     }
-    {   // the cable from OUT back into IN, and a key on such a lane: it goes out, and does not go round
+    {
         a->sounds[1].out.ch = 0;
         static Rig* rig;
         static int outs;
@@ -1554,7 +1533,7 @@ static void attacked() {
         ok(outs == 4, "with OUT cabled into IN a key goes out once: " + std::to_string(outs) + " for 4");
     }
     a->sounds[1].out.plays = 0;
-    {   // the socket is full at STOP: the pedal THRU passed on is still owed, and the next STOP sends its end
+    {   // the pedal THRU passed on is still owed: the next STOP must send its end
         static bool full;
         full = false;
         Rig r(*a);
@@ -1566,7 +1545,7 @@ static void attacked() {
         full = false; r.key(Key::Stop); r.blocks(4);
         ok(!r.f.pedal[4], "STOP again lets it up");
     }
-    {   // teaching: a fader of 14 bits, and what NRPN sends
+    {   // a fader of 14 bits, and what NRPN sends
         for (const bool fineFirst : {true, false}) {
             Rig r(*a);
             r.key(Key::Lane); r.ui->keyDown(Key::Info); r.ui->turn(5, 1); r.ui->keyUp(Key::Info); r.blocks(2);
@@ -1577,7 +1556,7 @@ static void attacked() {
             r.ui->midiIn({midi::Type::ControlChange, 2, 52, 91});
             ok(!r.ui->toast() || !strstr(r.ui->toast(), "INTO"), "and throws no lane");
         }
-        Rig r(*a);   // a box whose knobs are 32 apart: the one taught keeps its number, whoever moves with it later
+        Rig r(*a);   // a box whose knobs are 32 apart
         r.key(Key::Lane); r.ui->keyDown(Key::Info); r.ui->turn(5, 1); r.ui->keyUp(Key::Info); r.blocks(2);
         r.ui->midiIn({midi::Type::ControlChange, 2, 52, 90});
         r.seconds(0.5);

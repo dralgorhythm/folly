@@ -3,38 +3,34 @@
 
 namespace app {
 
-// What the UI asks of the audio engine.
 class EngineControl {
    public:
     virtual ~EngineControl() {}
     virtual void setAutoDegrade(bool on) {}
-    virtual void wavesChanged() {}                       // a part's oscillators may play other wavetable banks now: load them without waiting for the sweep
-    virtual void stopAllSound() {}                       // STOP / project load: release every voice
-    virtual void quiet() { stopAllSound(); }             // the same, and back once it has faded: before another song comes in
-    // A few microseconds in which the audio interrupt does not run: for an edit the sequencer must see whole (a song row removed and
-    // the playing position moved with it). Nothing slow inside.
-    // Pair every hold with its release through AudioHold below, never by hand. An implementation must allow nesting (a hold inside a hold).
+    virtual void wavesChanged() {}                       // a part may play other wavetable banks: load them without waiting for the sweep
+    virtual void stopAllSound() {}
+    virtual void quiet() { stopAllSound(); }             // the same, and returns once it has faded: before another song comes in
+    // The audio interrupt does not run meanwhile: for an edit the sequencer must see whole. A few microseconds, nothing slow inside, and only through
+    // AudioHold. An implementation must allow nesting.
     virtual void holdAudio(bool hold) {}
-    // THROW (design 12.2): while on, lane `lane`'s send on send slot `slot` (0 A, 1 B) is full, whatever its knob; off, it glides back and the
-    // echoes ring out. Any thread; the audio applies it at its next block.
+    // THROW: while on, the lane's send on `slot` (0 A, 1 B) is full whatever its knob; off, it glides back. Any thread; applied at the next block.
     virtual void throwSend(int lane, int slot, bool on) {}
-    // MIDI DIN control (#400): send slot `slot` switched on or off (off: it hears nothing, its tail rings out), lane `lane`'s insert (its amp)
-    // likewise. The device's switches, not the project's. Any thread; the audio applies them at its next block.
+    // MIDI's switches, the device's and not the project's. A slot that is off hears nothing and its tail rings out; `insertOn`: the lane's amp. Any thread;
+    // applied at the next block.
     virtual void slotOn(int slot, bool on) {}
     virtual void insertOn(int lane, bool on) {}
 };
 
-#if DBOY_BOARD_SESSION   // a card's log names the longest hold (board/BoardServices.cpp)
+#if DBOY_BOARD_SESSION   // the longest hold's caller, for the log
 inline const void* gHeldFrom = nullptr;
 #endif
-// The audio held for the scope: `{ const AudioHold hold(engine); ...edit the sequencer must see whole... }`. The one way to hold it, so a hold
-// can never be left open by an early return, and every copy the audio interrupt reads goes through the same rule. Never inlined:
-// tools/pack_image.py finds what runs in a hold by these two calls.
+// Holds the audio for the scope, and is the only way to: an early return can't leave it held. Never inlined: tools/pack_image.py finds what runs in a hold
+// by these two calls.
 class AudioHold {
    public:
     __attribute__((noinline)) explicit AudioHold(EngineControl& e) : e_(e) {
 #if DBOY_BOARD_SESSION
-        if (!gHeldFrom) gHeldFrom = __builtin_return_address(0);   // (the outermost)
+        if (!gHeldFrom) gHeldFrom = __builtin_return_address(0);
 #endif
         e_.holdAudio(true);
     }

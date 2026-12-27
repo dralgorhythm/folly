@@ -10,9 +10,9 @@ namespace {
 
 using spectrum::kPitches;
 
-// In 1/256 of a spectrum's steps, so that a slow fall goes on
+// In 1/256 of a spectrum's steps, so that a slow fall goes on.
 struct Levels { uint16_t now[kPitches], rest[kPitches]; };
-static_assert(sizeof(Levels) <= 3 * sizeof(Wave) && alignof(Levels) <= 4, "it fits the waves' scratch");   // count-ok: gWaves.a, b, c
+static_assert(sizeof(Levels) <= 3 * sizeof(Wave) && alignof(Levels) <= 4, "it fits the waves' scratch");   // gWaves.a, b, c
 static_assert(sizeof gPictureVoice >= (size_t)Heard::kSpan * Heard::kKept && Heard::kSpan * 2 == kPitches, "so does the past");
 
 Levels& levels() { return *reinterpret_cast<Levels*>(&gWaves.a); }
@@ -23,7 +23,7 @@ uint32_t gLoudMs;       // when it was last loud
 
 float dbOf(float steps) { return steps * 0.5f + spectrum::kFloorDb; }
 constexpr float stepsOf(float db) { return (db - spectrum::kFloorDb) * 2.0f; }
-// how much of the way it goes in `ms`, when it goes `part` of it in a thirtieth of a second
+// How much of the way it goes in `ms`, when it goes `part` of it in a thirtieth of a second.
 float share(float part, float ms) { return 1.0f - powf(1.0f - part, ms * 0.03f); }
 
 }  // namespace
@@ -52,7 +52,7 @@ Heard::Heard(uint32_t key, uint32_t nowMs, const uint8_t* now, const float* was,
         loud_ = most > kLoud;
         if (loud_) gLoudMs = nowMs;
         constexpr uint32_t kWaitMs = 3000;
-        const float sinks = playing && nowMs - gLoudMs > kWaitMs ? 0.024f * dt_ * 256.0f : 0.0f;   // (12 dB a second)
+        const float sinks = playing && nowMs - gLoudMs > kWaitMs ? 0.024f * dt_ * 256.0f : 0.0f;   // 12 dB a second
         const float up = share(arrives ? 0.35f : 0.75f, dt_), down = share(0.16f, dt_), restUp = share(0.10f, dt_), restDown = share(0.015f, dt_);
         for (int i = 0; i < kPitches; ++i) {
             const float in = 256.0f * (float)now[i], at = (float)l.now[i];
@@ -78,7 +78,7 @@ float Heard::rest(int i) const { return dbOf((float)levels().rest[i] * (1.0f / 2
 void Heard::past(uint32_t agoMs, float out[kSpan]) const {
     const uint32_t ago = agoMs < kReachMs ? agoMs : kReachMs, at = gAtMs - ago, row = at / kEveryMs;
     const float u = (float)(at % kEveryMs) * (1.0f / (float)kEveryMs);
-    const uint8_t *const a = rowAt(row - 1), *const b = rowAt(row);   // (a row is whole when the next begins)
+    const uint8_t *const a = rowAt(row - 1), *const b = rowAt(row);   // a row is whole when the next begins
     for (int i = 0; i < kSpan; ++i) out[i] = dbOf((float)a[i] + ((float)b[i] - (float)a[i]) * u);
 }
 

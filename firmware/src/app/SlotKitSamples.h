@@ -1,13 +1,13 @@
 #pragma once
-// (a header of its own: only an export's start and its test ask, and app/KitSwap.h need not see the row for it)
+// on its own: app/KitSwap.h need not see the row
 #include "app/KitSwap.h"
 #include "app/Row.h"
 #include "core/Id.h"
 
 namespace app {
 
-// The samples of the card's kits a song's slots name that are not in memory: an export reads nothing midway (audio/SongExport.h), so whoever
-// starts one of the song reads these first. `load(sample)` answers whether it is there now; returns how many are not.
+// Loads the samples of the song's card kits; returns how many are missing. An export reads nothing midway (audio/SongExport.h), so its starter calls this first.
+// `load(sample)`: is it there now?
 template <typename Lib, typename Load>
 inline int slotKitSamples(const Project& pj, const KitBank* bank, const Lib& lib, Load load) {
     int missing = 0;

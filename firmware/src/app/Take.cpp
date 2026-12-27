@@ -1,6 +1,6 @@
 #include "app/Take.h"
 
-// A take going into the song, with the audio held. In a file of its own, which stays in flash when the panel's code is packed (tools/pack_image.py, HELD_MOST).
+// Under AudioHold. Must stay a file of its own, kept in flash when the panel's code is packed (tools/pack_image.py, HELD_MOST).
 namespace app {
 
 int Take::table(Project& pj, const SongDraft& d, uint32_t& places) {
@@ -18,7 +18,7 @@ int Take::table(Project& pj, const SongDraft& d, uint32_t& places) {
 
 int Take::write(Project& pj, uint32_t* places) {
     int lost = 0, fill = -1;
-    for (int i = 0; i < n_; ++i) clearOf(pj, hits_[i]);   // (all of them before the first is in: what the take itself writes stays)
+    for (int i = 0; i < n_; ++i) clearOf(pj, hits_[i]);   // all before the first is in: what the take itself writes stays
     for (int i = 0; i < n_; ++i) {
         const TakeHit& h = hits_[i];
         seed(pj, h);
