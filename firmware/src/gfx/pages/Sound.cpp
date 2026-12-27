@@ -28,10 +28,11 @@ static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
     float s0 = (float)pg[1] / 127.0f, s1 = (float)pg[2] / 127.0f;
     if (s1 < s0 + 0.004f) s1 = s0 + 0.004f;
     uint32_t loopS = 0, loopE = 0;
-    double loopX = 0, loopLap = 0;
-    const bool haveLoop = pg[3] == 2 && ui.shownLoop(loopS, loopE, loopX, loopLap, ui.shownValue(PG_LOOP, LP_XFADE), pg[0]) && loopE > loopS && smp.length;
+    double loopX = 0, loopLap = 0, loopOnce = 0;
+    const bool haveLoop = pg[3] == 2 && ui.shownLoop(loopS, loopE, loopX, loopLap, ui.shownValue(PG_LOOP, LP_XFADE), pg[0], &loopOnce) && loopE > loopS && smp.length;
     if (haveLoop) { s0 = (float)loopS / (float)smp.length; s1 = (float)loopE / (float)smp.length; }
     const bool rev = pg[6] == 1;
+    const float once = haveLoop ? (float)loopOnce * (s1 - s0) : 0.0f, lap0 = rev ? s0 : s0 + once, lap1 = rev ? s1 - once : s1;   // LOOP IN: the lap lies from here to there
     const int T = kMainTop;
     harbour(cv);
     constexpr int kMarkY = 81, kMarkH = 207;   // the lines over the wave stand in the water: sky and sand are left alone
@@ -56,21 +57,22 @@ static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
                 const float t = ((float)(comes ? x : fw - 1 - x) + 0.5f) / (float)fw, tall = curve == CURVE_LINEAR ? t : curve == CURVE_LOG ? t * (2.0f - t) : sinf(0.5f * scenes::kPi * t);
                 lo16[x] = (int16_t)(foot - scenes::nearest((float)kMarkH * tall));
             }
-            cv.curve(comes ? xAt(s0) : xAt(s1) - fw, lo16, fw, 3, 0x7fb8c8, foot, 0x7fb8c8, 0x38);
+            cv.curve(comes ? xAt(lap0) : xAt(lap1) - fw, lo16, fw, 3, 0x7fb8c8, foot, 0x7fb8c8, 0x38);
         }
     }
     if (const float gone = (float)f.hitAgeMs * 0.001f * (float)(smp.rate ? smp.rate : 44100) / (float)n; f.moves.heard > 0.0f && s1 > s0) {   // the light that goes over it, at the sample's own pitch
-        const float way = haveLoop ? gone - (s1 - s0) * floorf(gone / (s1 - s0)) : gone;
+        const float lap = lap1 - lap0, way = haveLoop && gone > s1 - s0 ? once + (gone - once) - lap * floorf((gone - once) / lap) : gone;   // (all of it once, and then the lap)
         if (way < s1 - s0) cv.fill(xAt(rev ? s1 - way : s0 + way) - 4, mid - 130, 8, 260, kWhite, scenes::nearest(150.0f * f.moves.heard), 4);
     }
     // START is named at the top of its line and END at the foot of its own, so they stay apart however close the lines are
     constexpr int kNameH = 24;
-    const auto mark = [&](float at, int y, const char* name, int nameY) {
+    const auto mark = [&](float at, int y, const char* name, int nameY, int up = 0) {
         const int x = xAt(at);
-        cv.fill(x - kStep, y, kStep, kMarkH - kNameH, 0xd8805e);
+        cv.fill(x - kStep, y - up, kStep, kMarkH - kNameH + up, 0xd8805e);
         const bool left = x + 8 + Canvas::measure(F::kDisplay600_16, name) > W - 16;
         cv.text(F::kDisplay600_16, left ? x - 8 : x + 8, nameY, name, kCellText, left ? Align::Right : Align::Left);
     };
+    if (once > 0.0f) mark(rev ? lap1 : lap0, T + kMarkY + kNameH, "LOOP IN", T + kMarkY - kNameH - 4, 2 * kNameH);   // (a row above START, clear of the wave)
     mark(s0, T + kMarkY, "START", T + kMarkY - 4);
     mark(s1, T + kMarkY + kNameH, "END", T + kMarkY + kMarkH - 17);
     Text t;
@@ -206,7 +208,8 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const SampleLib& lib = ui.samples();
         const SampleItem* smp = page == PG_SMP && pg[0] >= 0 && pg[0] < lib.count ? &lib.items[pg[0]] : nullptr;
         if (ui.lockPos() < 0) ui.easedPage(pg, page);
-        const HitFaceIn in{core::unit::Sampler, pg, f.plays, f.sounding, f.hitAgeMs, acc, &lib, f.turnMs, f.turnWay, f.moves, views::backdropOf(core::unit::Sampler + kCast)};
+        HitFaceIn in{core::unit::Sampler, pg, f.plays, f.sounding, f.hitAgeMs, acc, &lib, f.turnMs, f.turnWay, f.moves, views::backdropOf(core::unit::Sampler + kCast)};
+        in.loopIn = (float)ui.shownValue(PG_LOOP, LP_IN) * (1.0f / 127.0f);
         scene(cv, in, kPartHex[ui.part()]);
         if (smp && (!smp->data || !smp->length)) footer(cv, (Text().add(smp->name).add("   (not loaded)")).c_str());
         drawSoundLabel(cv, ui, f);

@@ -74,9 +74,9 @@ static MixKnob mixKnob(uint8_t target) {
     return k[target - MIX_FILTER];
 }
 
-bool MoversMode::reaches(uint8_t target) const {
+bool MoversMode::reaches(uint8_t target, bool ofMix) const {
     if (isMixTarget(target)) return target > MIX_RESO || p_.project().fx.punch[kPunchModel] == 0;   // count-ok: FILTER; REPEAT and TAPE are held at a place, not swept
-    if (mix_) return false;
+    if (ofMix) return false;
     const engines::EngineDesc* d = engines::find(p_.sound().engine);
     const engines::ListenPoint* pt = engines::pointsOf(p_.sound().engine);
     if (target < cap::kListenPoints) return pt && pt[target].name;
