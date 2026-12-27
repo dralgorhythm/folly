@@ -292,8 +292,7 @@ void Ui::worldTap(int i) {
     if (in) { Str<24> name; name.upper(d->name); say(Toast::LaneInName, name.c_str(), i + 1); }
     else say(h.under <= SRC_EUCLID && !laneHits(pattern(), i) ? Toast::LaneNoSteps : Toast::LaneOut, i + 1);
 }
-// A turn belongs to the knob it began on until the hand rests: when another one takes that place meanwhile (a page, a level, the knob key, a step let
-// go), what is left of the turn was not meant for it.
+// A turn belongs to the knob it began on until the hand rests: what is left of it is dropped once another knob stands there.
 Ui::KnobHere Ui::knobHere(int enc) const {
     Bind all[8];
     bindings(all);
