@@ -2198,6 +2198,54 @@ static void testCost() {
         { const std::string t = undone(); ok(has(t, "UNDONE: ALL TO FILTER"), "and the mix's says ALL: " + t); }
         o.key(Key::Info); o.turn(0, 1); { const std::string t = undone(); ok(has(t, "UNDONE:") && !has(t, "ALL"), "a chord is not ALL: " + t); }
     }
+    {   // a TEMP hold is one gesture: once the key is let go, UNDO finds of it only the knob that stayed, and says that one
+        Rig o;
+        const auto undone = [&]() { o.sv.now += 1000; o.ui->tick(); o.key(Key::SongK); const std::string t = o.toast(); o.sv.now += 3000; o.ui->tick(); return t; };
+        const auto home = [&]() { o.ui->keyUp(Key::StepK); o.run(6000); o.ui->tick(); };
+        o.key(Key::Lane);
+        ok(o.label(0) == "TEMPO" && o.label(1) == "ALL FILTER", "HOME: " + o.labels(0));
+        const float bpm = o.pj->bpm;
+        const std::string filter = o.val(1);
+        o.ui->keyDown(Key::StepK); o.turn(0, 10); o.turn(1, 6); home();
+        ok(o.pj->bpm != bpm && o.val(1) == filter, "TEMP let go: the TEMPO stays, the filter is home: " + o.val(0) + ", " + o.val(1));
+        { const std::string t = undone(); ok(has(t, "UNDONE: TEMPO") && o.pj->bpm == bpm, "UNDO says the TEMPO, which is what it takes back: " + t); }
+        o.ui->keyDown(Key::StepK); o.turn(1, 6); o.turn(0, 10); home();
+        { const std::string t = undone(); ok(has(t, "UNDONE: TEMPO") && o.pj->bpm == bpm, "in the other order too: " + t); }
+        o.ui->keyDown(Key::StepK); o.turn(1, 6); o.key(Key::Add); home();
+        ok(o.val(1) != filter, "a tweak kept with the dot stays: " + o.val(1));
+        { const std::string t = undone(); ok(has(t, "UNDONE: ALL FILTER") && o.val(1) == filter, "and UNDO names it, the next hold being a fresh one: " + t); }
+        o.ui->keyDown(Key::StepK); o.turn(0, 10); o.turn(1, 6); o.key(Key::Add); home();
+        { const std::string t = undone(); ok(has(t, "UNDONE: TEMP") && !has(t, "TEMPO") && o.pj->bpm == bpm && o.val(1) == filter, "a knob that stayed and a tweak kept: UNDO takes both and names the hold: " + t); }
+    }
+    {   // mutes that land on one line are called what they are, when they are all there is on it
+        Rig o;
+        const auto mute = [&](int l) { o.ui->keyDown(Key::Mute); o.ui->layerDown(l); o.ui->layerUp(l); o.ui->keyUp(Key::Mute); };
+        const auto line = [&]() { for (int i = 0; i < 40 && (mutePending(o.tp, 0) || mutePending(o.tp, 1) || mutePending(o.tp, 2)); ++i) { o.run(6000); o.ui->tick(); } o.sv.now += 3000; o.ui->tick(); };
+        const auto undone = [&]() { o.key(Key::SongK); const std::string t = o.toast(); o.sv.now += 3000; o.ui->tick(); return t; };
+        o.pj->hand[0] = cardId("D01");
+        o.key(Key::Play); o.run(6000); o.ui->tick();
+        mute(0); mute(1); mute(2);
+        ok(mutePending(o.tp, 0) && mutePending(o.tp, 1) && mutePending(o.tp, 2), "three mutes wait for the line");
+        line();
+        ok(laneMuted(*o.pj, o.tp, 0) && laneMuted(*o.pj, o.tp, 2), "three mutes landed");
+        { const std::string t = undone(); ok(has(t, "UNDONE: 3 MUTES") && !laneMuted(*o.pj, o.tp, 0) && !laneMuted(*o.pj, o.tp, 2), "UNDO calls them mutes: " + t); }
+        mute(0); mute(1); mute(2);
+        for (int i = 0; i < 200; ++i) { o.sv.now += 10; o.ui->tick(); }   // (pressed well before the line: UNDO has looked at the presses before it comes)
+        line();
+        { const std::string t = undone(); ok(has(t, "UNDONE: 3 MUTES") && !laneMuted(*o.pj, o.tp, 1), "pressed early or as the line comes: " + t); }
+        mute(1); line();
+        { const std::string t = undone(); ok(has(t, "UNDONE: MUTE OF LANE 2"), "one is named with its lane, as before: " + t); }
+        mute(0); mute(1); mute(2);
+        o.key(Key::SongK); ok(has(o.toast(), "CALLED OFF: MUTE OF LANE 3"), "UNDO calls the newest off: " + o.toast());
+        line();
+        { const std::string t = undone(); ok(has(t, "UNDONE: 2 CHANGES ON THE LINE"), "after a call-off the count is no longer sure: the plain words: " + t); }
+        const auto waitsCard = [&]() { static UiFrameState f; f = UiFrameState(); o.ui->frame(f); return f.wait.card[0]; };
+        mute(0); o.ui->keyDown(Key::Glob); o.tap(0); o.ui->keyUp(Key::Glob); mute(1);
+        ok(waitsCard() && mutePending(o.tp, 0) && mutePending(o.tp, 1), "two mutes and a card wait");
+        for (int i = 0; i < 40 && waitsCard(); ++i) { o.run(6000); o.ui->tick(); }
+        line();
+        { const std::string t = undone(); ok(has(t, "UNDONE:") && !has(t, "MUTES"), "a card among them: not MUTES: " + t); }
+    }
     {   // the panel's ladder follows a sound's own knobs, as the instrument's does: the step a message names is the step taken
         Rig o;
         Ladder fresh;

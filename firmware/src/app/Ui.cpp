@@ -680,6 +680,10 @@ void Ui::turn(int enc, int detents) {
     const int was = lists ? soundMode_.descShown(list) : 0;
     // held TEMP keeps what the turn moved, to put it back on release (a setup move, tempo or a MODEL, is not TEMP's: it stays)
     const Temp::Edit took = tempTurn(&b[enc], detents * coarse, nullptr, laneKnob(enc) ? heldTogether() : 0);
+    if (temp_.byHand()) {   // the hold is one gesture: what UNDO finds of it once TEMP is let go is the knob that stayed (TEMPO, a step's), so it keeps that name
+        if (took == Temp::Setup) tempStays_ = lab;
+        else if (took == Temp::Taken && !tempStays_.empty()) undo_.name(tempStays_.c_str());
+    }
     if (took == Temp::Taken && c.bar >= 0.0f && homeCount_ < cap::kTempEdits && !homeOf(b[enc]))
         homes_[homeCount_++] = {b[enc], ps.mode, (int8_t)face(), (int8_t)ps.sel, c.bar < 1.0f ? c.bar : 1.0f};
     if (lists) pictureLater(enc, was);
@@ -1051,6 +1055,7 @@ void Ui::keyDown(Key k) {
             return;
         case Key::StepK:
             undo_.name("TEMP");
+            tempStays_.clear();
             if (temp_.byPedal()) {   // the pedal's hold goes on under the hand
                 temp_.handTakes(pj_, groundNow(), [this](uint32_t off) { morph_.drop(pj_, groundNow(), off); });
                 say(Toast::Temp);
@@ -1574,7 +1579,7 @@ void Ui::muteLane(int l, bool now) {
     Str<40> lab;
     lab.add("MUTE OF LANE ").num(l + 1);
     undo_.name(lab.c_str());
-    undo_.lands(lab.c_str());
+    undo_.lands(lab.c_str(), false, "MUTES");
     if (!tp_.playing) {
         handFlipsMute(pj_, tp_, l);
         say(so.mute ? Toast::LaneMuted : Toast::LaneOn, l + 1);
@@ -1638,7 +1643,12 @@ void Ui::onlyLane(int l, bool now) {
 void Ui::addKey() {
     if (temp_.byHand()) {   // TEMP + PRINT keeps the tweak only (design section 6): what TEMP moved stays when it is let go
         homeCount_ = 0;
-        say(temp_.keep() ? Toast::TweakKept : Toast::NothingToKeep);
+        const bool kept = temp_.keep();
+        if (kept && !tempStays_.empty()) {   // a knob that stayed and a tweak kept: UNDO takes both, so it names the hold
+            tempStays_ = "TEMP";
+            undo_.name("TEMP");
+        }
+        say(kept ? Toast::TweakKept : Toast::NothingToKeep);
         return;
     }
     const HitRing* ring = status_.hitRing();
@@ -2167,6 +2177,7 @@ bool Ui::callOff() {
         }
     }
     if (ground < 0 && !found) return false;
+    if (found) undo_.noneWait();   // (what still waits lands under the plain words)
     if (!undo_.away()) {   // what the same press did besides goes with it
         undo_.ready();
         const AudioHold hold(engine_);
@@ -3219,6 +3230,7 @@ void Ui::tick() {
     else if (heardFresh_ && now - heardAt_ >= (uint32_t)(kGlowSteps * kGlowMs)) { heardFresh_ = false; if (onWires()) dirty(); }
     const bool byHand = playsByHand();
     if (tp_.playing) { playedAt_ = now; played_ = true; }
+    else undo_.noneWait();
     const bool resting = ps.mode == Mode::World && played_ && now - playedAt_ < kRestMs;
     const bool runs = resting || moves_.at(now).running;
     if ((tp_.playing || byHand || runs || ran_) && movesBetweenSteps()) dirty();   // (main.cpp's frame limit paces it; tiles that did not change are not sent)

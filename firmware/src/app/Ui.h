@@ -699,6 +699,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void readLate();
     bool listsRead_ = false;    // the card's two lists have been read: its MIDI.TXT and CABLES.TXT
     MorphHold morph_;           // MORPH (app/Learned.h): what the last TEMP hold turned
+    Str<40> tempStays_;         // under a hand's TEMP hold: the knob turned that TEMP does not take home (TEMPO, a step's), which names the hold for UNDO
     int morphAt_ = 0;           // where the pedal is, while it holds TEMP
     int groundNow() const { return tp_.pat < kGrounds ? tp_.pat : 0; }
     Wires cablesKept_;          // how the sockets are used, as the card has it
