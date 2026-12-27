@@ -36,11 +36,21 @@ static constexpr uint8_t kInputLate = (DBOY_AUDIO_AHEAD ? 3 : 2) * I2S_BLOCK_SIZ
 static CardExport cardExport;
 audio::ExportFiles& exportFiles() { return cardExport; }
 
-void fillPhrases(const app::Project& pj) {
-    board::card.packRest();   // (the scratch project may have a song that is being kept)
-    gPhrases.clear();
+void beginPhrases(const app::Project& pj) {
     app::addFactoryPhrases(gPhrases);
-    if (gCardOk) board::card.loadPhrases(gPhrases, *scratchProject, *samples, pj.key, pj.scale);
+    board::card.beginPhrases(gPhrases);
+    phrasesFor(pj);
+    allPhrases();
+}
+void phrasesFor(const app::Project& pj) { if (gCardOk) board::card.phrasesFor(gPhrases, pj.key, pj.scale); }
+bool nextPhrases() {
+    if (!board::card.phrasesLeft()) return false;
+    if (!board::card.reading() && !board::card.packing()) board::card.readPhrases(gPhrases, *scratchProject, *samples);
+    return true;
+}
+void allPhrases() {
+    if (board::card.phrasesLeft()) board::card.packRest();   // (they are read through the scratch project)
+    while (board::card.phrasesLeft()) board::card.readPhrases(gPhrases, *scratchProject, *samples);
 }
 
 static bool gKitsDue = false;   // beginKits' are not all in the bank yet
@@ -64,6 +74,10 @@ void allKits() {
 static void scratchFree() {   // the scratch project is somebody else's from here
     board::card.packRest();
     allKits();
+}
+static void scratchLent() {   // ... and stays theirs over many passes
+    scratchFree();
+    allPhrases();
 }
 
 static bool lineInOn = false;
@@ -221,7 +235,7 @@ class BoardServices : public app::Services {
         return true;
     }
     const app::HotSet* hotSet() const override { return &gHot; }
-    const app::PhraseBank* phrases() const override { return &gPhrases; }
+    const app::PhraseBank* phrases() const override { allPhrases(); return &gPhrases; }
     const audio::WaveBanks* waveBanks() override { return cardBanks; }
     void wavesChanged() override { wavesChangedAt(HAL_GetTick()); }
     bool slotInfo(int slot, app::SlotInfo& out) override { return board::card.slotInfo(slot, out); }
@@ -255,8 +269,9 @@ class BoardServices : public app::Services {
         if (!ownSong()) return;
         if (!transport.playing) lateTakes();   // (their names are in the file)
         gKeep.atStop = !transport.playing;     // (main.cpp keepPiece does the rest)
-        board::card.beginLeft(slot, pj, *samples, fresh);
+        board::card.beginLeft(slot, pj, *samples, fresh, &pj == transport.song.other);
     }
+    void leftCopied() override { board::card.packRest(); }
     bool slotHas(int slot, const app::Project& pj) override { return board::card.slotHas(slot, pj, *samples); }
     app::Left leftEnds(bool now) override { return board::card.leftEnds(now); }
     bool hasLeft(int slot, uint32_t save) override { return board::card.hasLeft(slot, save); }
@@ -277,21 +292,24 @@ class BoardServices : public app::Services {
     }
     const app::Project* peekSlot(int slot, int& missing) override { return peek(slot, missing, false); }
     const app::Project* peek(int slot, int& missing, bool left) {
+        gKeep.songInPass = transport.playing;
         scratchFree();
         return board::card.loadSlot(slot, *scratchProject, *scratchProject, *samples, missing, left) ? scratchProject : nullptr;   // (the scratch is where a read ends up anyway)
     }
     void songWaits(const app::Project* pj) override { board::songWaits(pj); }
     bool songReady() override { return board::songReady(); }
     bool songLost() override { return board::songLost(); }
-    void songLanded() override {   // (no voice stops and no echo is cleared: the old song's tails ring over the bar line)
+    void songLanded() override {
+        gKeep.songInPass = true;
+        // (no voice stops and no echo is cleared: the old song's tails ring over the bar line)
         board::songWaits(nullptr);
         feedNewSong();
-        fillPhrases(*project);   // (the bank's notes are degrees of this song's key; the card is read here, in the main loop, and what plays plays on)
+        phrasesFor(*project);   // (the bank's notes are degrees of this song's key)
     }
     bool deleteSlot(int slot) override { return board::card.deleteSlot(slot); }
     bool exportStart(int kind, int song) override {
         if (!board::card.beginWrite()) return false;
-        scratchFree();   // (an export keeps the scratch for itself)
+        scratchLent();
         if (kind == app::EXPORT_MIDI) return exporter->start(kind, song);   // (it does not need the instrument, and what plays plays on)
         // the instrument leaves the audio interrupt, which plays silence meanwhile, and the main loop drives it as fast as it goes
         audioEngine.setRenderer(nullptr);
@@ -363,7 +381,7 @@ class BoardServices : public app::Services {
     void afterLoad(app::Project& pj) {
         instrument.clearFx();   // the old project's echoes and reverb tail must not ring into the new one
         board::card.loadProjectSamples(*samples, pj);
-        fillPhrases(pj);   // (a .mid's notes become degrees of this project's key)
+        phrasesFor(pj);   // (a .mid's notes become degrees of this project's key)
         feedNewSong();
     }
     uint32_t seed_ = 0x2545F491u;

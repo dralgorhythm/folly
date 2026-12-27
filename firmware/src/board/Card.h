@@ -116,12 +116,18 @@ class Card {
     // `skipped`. Returns the rows read (0: no file).
     int loadKitAlts(app::KitAlts& alts, int* skipped = nullptr);
 
-    // ---- phrases: /PHRASES (F05 #311, design section 15). At start-up, never during play: each .MID file (app/MidiPhrase.h: its first
+    // ---- phrases: /PHRASES (F05 #311, design section 15). Each .MID file (app/MidiPhrase.h: its first
     // track with notes, as KIND its folder's name says, roleOfFolder; none: a drum split or a lead) and each .PHR file (a project file: the
     // phrases it holds, each keeping its id unless the bank has it; the factory's are in /FOLLY/PHRASES), in the folder and one folder
-    // down, sorted by path, into `bank` after what it holds; a .MID's phrases, and a .PHR's whose id is taken, get ids from kCardPhraseId0. Melodic files read as degrees of `key` and `scale` (the project's). A file it cannot read, or one past the bank, is counted in
-    // `skipped`. Returns how many phrases it added. `scratch`: a whole project, which a .PHR file is read through.
-    int loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::SampleLib& lib, int key, int scale, int* skipped = nullptr);
+    // down, sorted by path, into `bank` after what it holds; a .MID's phrases, and a .PHR's whose id is taken, get ids from kCardPhraseId0. Melodic files read as degrees of `key` and `scale` (the project's).
+    // beginPhrases: `bank` holds what the card's come after. phrasesFor: what a song in that key needs read is listed; for the next song that is the .MID files
+    // and what comes after them, if its key is another, and all of them only if the card was started again meanwhile. readPhrases reads the next file: a .PHR
+    // takes about 25 ms of the main loop, through `scratch`, a whole project. While the card is out it reads nothing.
+    void beginPhrases(app::PhraseBank& bank);
+    void phrasesFor(app::PhraseBank& bank, int key, int scale);
+    bool phrasesLeft();   // there are files to read, and a card to read them from
+    void readPhrases(app::PhraseBank& bank, app::Project& scratch, const app::SampleLib& lib);
+    int phrasesSkipped() const;   // files it could not read so far, and those past the bank
 
     // ---- the preset library: /FOLLY/PRESETS/*.PRS, the player's in /MY FOLLY/PRESETS, and INDEX.PIX (app::presetsOpen reads them through this)
     app::PresetStorage& presets();
@@ -146,8 +152,8 @@ class Card {
     bool packing() const;
     Keep keepSome();
     // A slot's song that a load left with changes no save holds, by keepSome too: to LEFTn.DBP and .BAK, taken in turn, with the save it was made from. Once
-    // the slot holds another save it is not looked at any more, and is written over (app::CardStore::keepLeft). At a card not yet checked it waits for the check, which goes on a piece a pass.
-    void beginLeft(int slot, const app::Project& song, const app::SampleLib& lib, bool fresh = false);
+    // the slot holds another save it is not looked at any more, and is written over (app::CardStore::keepLeft). At a card not yet checked it waits for the check, which goes on a piece a pass. `stays`: as in beginKeep.
+    void beginLeft(int slot, const app::Project& song, const app::SampleLib& lib, bool fresh = false, bool stays = false);
     bool slotHas(int slot, const app::Project& pj, const app::SampleLib& lib);   // its newest save is just this song
     app::Left leftEnds(bool now);
     bool leftGoes() const { return leftGoes_; }   // what keepSome is at is such a song
@@ -204,7 +210,9 @@ class Card {
     void letGoKeep();         // ... at once
     void dropLeft();
     bool begin(const app::Project& pj, const app::SampleLib& lib, int slot, const void* mark);
+    bool packs(const app::Project& pj, const app::SampleLib& lib, int slot);
     void starts(int slot, uint32_t bytes, const void* mark);
+    void goesTo(int slot);
     bool ready(bool checked);   // for another song to be kept
     Keep leftIs(app::Left how);
     app::Left left_ = app::Left::Failed;            // how the last one went
