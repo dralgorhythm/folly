@@ -240,7 +240,7 @@ void testNinth(Rig& r) {
         tp.playGen = 1;
         for (int b = 0; b < 20; ++b) seq->process(256, (uint32_t)b * 6);
         const auto [lo, hi] = std::minmax_element(sink.pitch.begin(), sink.pitch.end());
-        return sink.pitch.size() == 5 ? *hi - *lo : 0;   // count-ok: a ninth's notes
+        return sink.pitch.size() == 5 ? *hi - *lo : 0;
     };
     ok(top(4) == 17, "the V of a minor key plays the eleventh, not its flat ninth: " + std::to_string(top(4)));
     ok(top(0) == 14, "the I, whose ninth is clean, plays it: " + std::to_string(top(0)));

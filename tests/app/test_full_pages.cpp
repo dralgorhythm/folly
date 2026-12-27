@@ -65,7 +65,7 @@ void draw(Rig& r, const std::string& name) {
 // Every page of the song, each face, stopped and playing
 void pages(const std::string& name, const std::function<void(Rig&)>& make) {
     for (int p = 0; p < (int)Place::Count; ++p)
-        for (int face = 0; face < 12; ++face) {   // count-ok: more than any page has
+        for (int face = 0; face < 12; ++face) {
             Rig r;
             make(r);
             if (!r.openFace(app::viewOf((Place)p), face)) break;

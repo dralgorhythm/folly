@@ -391,9 +391,9 @@ inline void checkDescriptor(const engines::EngineDesc& d) {
     else {
         CHECK(d.chord.param < d.nParams && d.chord.whole);
         const ParamDef& p = d.params[d.chord.param];
-        CHECK(p.lo >= 0 && p.hi < 32 && !d.chord.isWhole(p.def));   // count-ok: ChordKnob::whole's bits. The default is a single note
+        CHECK(p.lo >= 0 && p.hi < 32 && !d.chord.isWhole(p.def));
         for (int now = p.lo; d.chord.forStep && now <= p.hi; ++now)
-            for (uint32_t classes = 1; d.chord.isWhole(now) && classes < 1u << 12; classes += 2) {   // count-ok: every chord of an octave's notes, the root in it
+            for (uint32_t classes = 1; d.chord.isWhole(now) && classes < 1u << 12; classes += 2) {
                 const int v = d.chord.forStep(now, classes);
                 CHECK(v == now || v == p.def || d.chord.isWhole(v));
             }

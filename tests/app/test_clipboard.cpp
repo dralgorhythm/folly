@@ -184,7 +184,7 @@ static void anotherSong() {
         GroundClip with = c->pattern();
         with.sounds[4].slots.rec[0].effect = core::unit::LaneRoom;
         with.sounds[4].slots.rec[2].effect = core::unit::LaneCrush;
-        with.sounds[4].slots.order = 5;   // count-ok: kOrders' last, the CRUSH before the ROOM
+        with.sounds[4].slots.order = 5;
         r = pasteGround(*full, 1, with);
         bool kept = true;
         for (int l = 0; l < kLanes; ++l) kept = kept && (l == 4 || !memcmp(&full->sounds[l], &was->sounds[l], sizeof(Sound)));

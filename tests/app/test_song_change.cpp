@@ -229,7 +229,7 @@ static void testPhraseOnTheLine(bool twin, bool card = false) {
         snprintf(m.phrases[i].name, sizeof m.phrases[i].name, "P%d", i);
         for (auto& s : m.phrases[i].steps) s = StepCore{0, 0, 100, 16, 100, 0, (uint8_t)(3 << 2), COND_ALWAYS};
     }
-    for (int i = 0; i < 16; ++i) setStepOn(m.phrases[11].steps[i], true);   // count-ok: a bar of steps
+    for (int i = 0; i < 16; ++i) setStepOn(m.phrases[11].steps[i], true);
     setSource(m.grounds[2].lanes[4], SRC_PHRASE); m.grounds[2].lanes[4].phrase = 71;   // (Ground 2: the row's first slot's)
     setSource(m.grounds[5].lanes[4], SRC_PHRASE); m.grounds[5].lanes[4].phrase = 63;
     ok(r.sv.saveSlot(4, m), "(the song with phrases is on the card)");
@@ -264,7 +264,7 @@ static bool comes(Rig& r, const char* name, bool end = false) {
 }
 
 static void testOnTheBar() {
-    for (int ground = 0; ground < 3; ground += 2) {   // count-ok: the first Ground playing, and another
+    for (int ground = 0; ground < 3; ground += 2) {
         Rig r;
         r.play(ground); r.to(5);
         r.load(3);
@@ -335,7 +335,7 @@ static void testHandAtOnce() {
     };
     {
         Rig r;
-        constexpr int kLocks = 32;   // count-ok: more than the line leaves room for (songswap::needs)
+        constexpr int kLocks = 32;
         for (int i = 0; i < kLocks; ++i) setLock(r.pj->grounds[0], stepPos(4, i), lockKey(PG_SMP, 0), (int16_t)(i + 1));
         r.play(); r.to(3);
         r.ui->layerDown(4); r.ui->layerUp(4);
@@ -476,7 +476,7 @@ static void testSetHolds() {
     ok(first > 0, "a song made from a Starter knows how loud it plays");
     r.play(); r.to(5);
     int step = 5, off = 0;
-    for (int i = 1; i <= 2 * kStarterCount; ++i) {   // count-ok: twice round
+    for (int i = 1; i <= 2 * kStarterCount; ++i) {
         makeFactoryProject(kNewRow - kDemoRow + i % kStarterCount, *r.made);
         ok(r.sv.saveSlot(7, *r.made), "(the next Starter is on the card)");
         r.tp.song.loud = (uint8_t)(r.pj->loud + (i % 3 ? 24 : -14));   // (thinned out twice, at PEAK once)
@@ -563,7 +563,7 @@ static void testLastSlot() {
         r.play(1);
     };
     for (const bool loop : {false, true})
-        for (const int at : {66, 81, 97, 111, 113, 126}) {   // count-ok: the slot is steps 64 to 127
+        for (const int at : {66, 81, 97, 111, 113, 126}) {
             Rig r;
             rig(r, loop);
             r.to(at);
@@ -796,7 +796,7 @@ static void testOnKit(bool stop) {
     if (stop) { r.ui->keyDown(Key::Stop); r.ui->keyUp(Key::Stop); for (int b = 0; b < 8; ++b) r.block(); }
     const std::string how = stop ? ", stopped" : ", playing";
     static Project back;
-    for (int round = 0; round < 2; ++round) {   // count-ok: and once more
+    for (int round = 0; round < 2; ++round) {
         tap(false);
         song(back);
         ok(!strcmp(back.name, "OLD ONE") && !memcmp((const void*)back.sounds, (const void*)was.sounds, sizeof was.sounds) && !memcmp((const void*)&back.fx, (const void*)&was.fx, sizeof was.fx) && back.kit == was.kit,
@@ -849,7 +849,7 @@ static void testKitOfTheNewSong(bool past, bool card) {
         for (int b = 0; b < 200; ++b) r.block();
         ok(r.tp.playing && !r.tp.songKit.on, "(its second slot plays on its own sounds)");
     }
-    for (int round = 0; round < 2; ++round) {   // count-ok: and once more
+    for (int round = 0; round < 2; ++round) {
         for (const bool again : {false, true}) {
             const std::string from = r.pj->name;
             turnBack(r, r.tp.playing, again);
@@ -1483,7 +1483,7 @@ static void testTapesRemember(bool playing) {
         saidIn(r, 6000);
         tapKey(r, Key::File);
         toRow(*r.ui, 0);
-        for (int i = 0; i < 2; ++i) { r.ui->keyDown(Key::Clear); tapKey(r, Key::Ok); r.ui->keyUp(Key::Clear); saidIn(r, 500); }   // count-ok: asked, and the same again
+        for (int i = 0; i < 2; ++i) { r.ui->keyDown(Key::Clear); tapKey(r, Key::Ok); r.ui->keyUp(Key::Clear); saidIn(r, 500); }
         SlotInfo si;
         ok(!r.ui->slotInfo(0, si) && r.sv.card[0].empty(), "deleted, both of it: " + r.toast());
         tapKey(r, Key::SongK);

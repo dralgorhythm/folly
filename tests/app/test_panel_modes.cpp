@@ -171,7 +171,7 @@ static void testNearField() {
 // FX, a lane's places for effects (app/modes/SlotPages.h)
 static void testSlotPages(StubPanel& p, FakeServices& sv) {
     namespace fl = fx::lane;
-    constexpr int kPreset = 2, kPlace = 3, kWet = 7;   // count-ok: where they sit
+    constexpr int kPreset = 2, kPlace = 3, kWet = 7;
     p.selectLane(2);
     SlotPages s(p);
     p.ps.mode = Mode::Fx;
@@ -690,7 +690,7 @@ int main() {
             if (on.type == was) break;
             ++offered;
             transport |= on.type == core::unit::Transport;
-            ok(worlds::find(gr.worlds[1 - s].type) == nullptr, "a World only walked past leaves nothing");   // count-ok: two places
+            ok(worlds::find(gr.worlds[1 - s].type) == nullptr, "a World only walked past leaves nothing");
             d = worlds::find(on.type);
             ok(d->presets > 0 && worlds::presetOf(*d, on.knobs) >= 0, std::string("a world starts on a preset: ") + d->name);
             wm.key(Key::Ok);
@@ -703,7 +703,7 @@ int main() {
             wm.key(Key::Ok);
         }
         ok(!transport && offered == worlds::places(), "every World is offered but world zero, which plays nothing (B3): " + std::to_string(offered));
-        ok(named >= 36 && named == presets, "and every preset of each: " + std::to_string(named));   // count-ok: nine worlds of four at least
+        ok(named >= 36 && named == presets, "and every preset of each: " + std::to_string(named));
         int value = 0, lo = 0, hi = 0;
         ok(wm.place(bindAt(wm, 0), value, lo, hi) && value == hi && hi == worlds::places(), "its place runs from NO WORLD to the last");
         // the level above, and the World's own four on the page

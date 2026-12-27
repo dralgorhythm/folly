@@ -36,7 +36,7 @@ struct HeadView { int len, euclid, hits, root; uint32_t steps; };   // steps: bi
 inline HeadView headView(const app::Ground& g, int lane) {
     const app::LaneHead& ln = g.lanes[lane];
     uint32_t steps = 0;
-    for (int i = 0; i < app::kMaxSteps && i < 32; ++i)   // count-ok: the mask is 32 bits
+    for (int i = 0; i < app::kMaxSteps && i < 32; ++i)
         if (i < ln.len && app::stepPlays(g, lane, i, false)) steps |= 1u << i;
     return {ln.len, ln.under == app::SRC_EUCLID, ln.euK, ln.root, steps};
 }

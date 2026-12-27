@@ -43,7 +43,7 @@ extern "C" __attribute__((noinline, noclone)) void sim_end() { __asm volatile("n
 namespace {
 #define IN_SDRAM __attribute__((section(".sdram")))
 constexpr int kBlock = I2S_BLOCK_SIZE;
-constexpr int kSynths = 6, kLanes = 10;   // count-ok: the stress song's lanes, synths first, then samplers
+constexpr int kSynths = 6, kLanes = 10;
 constexpr int kStep = 149;                // blocks in a sixteenth at the stress song's tempo, about
 constexpr int kShort = 2600, kLong = 5000;
 
@@ -185,7 +185,7 @@ void cardBanks(int) {
     static audio::WaveBanks banks IN_SDRAM;
     banks.attach(&m);
     const int16_t ids[] = {0};
-    for (int i = 0; i < 4 && !banks.want(ids, 1); ++i) {}   // count-ok: one bank loads in a call or two
+    for (int i = 0; i < 4 && !banks.want(ids, 1); ++i) {}
     for (int i = 0; i < kSynths; ++i) {
         int16_t* p = pj.sounds[i].params;
         pj.sounds[i].engine = prism::kDesc.id;

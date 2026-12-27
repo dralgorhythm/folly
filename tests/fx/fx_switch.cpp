@@ -96,7 +96,7 @@ int main() {
         rv.prepare(sr);
         rv.setModel(m);
         rv.set(0.6f, decay ? 1.0f : 2.5f, 6000.0f, 20.0f, 1.0f, 0.3f, 120.0f, 1.0f);
-        constexpr int kSettle = 800, kAfter = 250;   // count-ok: blocks of a 220 Hz tone before the move, and after it (every line's turn, and loop passes)
+        constexpr int kSettle = 800, kAfter = 250;
         const double w = 6.283185307179586 * 220.0 / sr, c = 2.0 * std::cos(w);
         float in[kBlock], oL[kBlock], oR[kBlock], loud = 0.0f, left = 0.0f;
         double x1 = 0.0, x2 = 0.0;
@@ -123,18 +123,18 @@ int main() {
     for (int m = 0; m < nr; ++m) {
         
         static fx::FxReverb still, swept;
-        constexpr int kSweepFrom = 150, kSweepTo = 450, kWindow = 7;   // count-ok: blocks: where the sweep starts and ends, and 10 ms
+        constexpr int kSweepFrom = 150, kSweepTo = 450, kWindow = 7;
         for (fx::FxReverb* rv : {&still, &swept}) { rv->prepare(sr); rv->setModel(m); rv->set(0.6f, 6.0f, 6000.0f, 20.0f, 1.0f, 0.3f, 120.0f, 1.0f); }
         float eStill = 0.0f, eSwept = 0.0f, worst = 0.0f;
-        for (int b = 0; b < kSweepTo + 100; ++b) {   // count-ok: and what follows the sweep
-            if (b >= kSweepFrom && b < kSweepTo && b % 4 == 0) {   // count-ok: a fast turn, a step every 6 ms
+        for (int b = 0; b < kSweepTo + 100; ++b) {
+            if (b >= kSweepFrom && b < kSweepTo && b % 4 == 0) {
                 const float t = (float)(b - kSweepFrom) / (kSweepTo - kSweepFrom);
                 swept.set(t < 0.5f ? 0.6f + 0.8f * t : 1.0f - 0.8f * (t - 0.5f), 6.0f, 6000.0f, 20.0f, 1.0f, 0.3f, 120.0f, 1.0f);
             }
             float in[kBlock], aL[kBlock], aR[kBlock], bL[kBlock], bR[kBlock];
             for (int i = 0; i < kBlock; ++i) {
                 rng = rng * 1664525u + 1013904223u;
-                in[i] = b < 60 ? 0.3f * (float)(int32_t)rng * 4.6e-10f : 0.0f;   // count-ok: the burst's blocks
+                in[i] = b < 60 ? 0.3f * (float)(int32_t)rng * 4.6e-10f : 0.0f;
             }
             still.process(in, aL, aR, kBlock);
             swept.process(in, bL, bR, kBlock);
@@ -157,14 +157,14 @@ int main() {
         float before = 0.0f, after = 0.0f;
         for (int b = 0; b < kBlocks; ++b) {
             const float size = 0.5f + 0.5f * sinf((float)b * 0.02f);
-            if (b >= 100) rv.set(b < 200 ? 0.5f : size, 12.0f, 6000.0f, 20.0f, 1.0f, 0.3f, 120.0f, 1.0f);   // count-ok: frozen, then turned
+            if (b >= 100) rv.set(b < 200 ? 0.5f : size, 12.0f, 6000.0f, 20.0f, 1.0f, 0.3f, 120.0f, 1.0f);
             float in[kBlock], oL[kBlock], oR[kBlock];
             for (int i = 0; i < kBlock; ++i) {
                 rng = rng * 1664525u + 1013904223u;
-                in[i] = b < 100 ? 0.3f * (float)(int32_t)rng * 4.6e-10f : 0.0f;   // count-ok: the burst's blocks
+                in[i] = b < 100 ? 0.3f * (float)(int32_t)rng * 4.6e-10f : 0.0f;
             }
             const float p = rv.process(in, oL, oR, kBlock);
-            if (b >= 150 && b < 200) before = fmaxf(before, p);   // count-ok: frozen, SIZE still
+            if (b >= 150 && b < 200) before = fmaxf(before, p);
             if (b >= 200) after = fmaxf(after, p);
         }
         std::printf("reverb %s frozen, SIZE turned for 20 s: peak %.3f (%.3f before)\n", fx::kReverbModels[m].name, after, before);
@@ -178,10 +178,10 @@ int main() {
         b.set(0.2f, 2.5f, 6000.0f, 20.0f, 1.0f, 0.3f, 120.0f, 1.0f);
         float in[kBlock], aL[kBlock], aR[kBlock], bL[kBlock], bR[kBlock];
         float off = 0.0f;
-        for (int k = 0; k < 500; ++k) {   // count-ok: blocks rendered
-            if (k == 20) b.set(0.7f, 2.5f, 6000.0f, 20.0f, 1.0f, 0.3f, 120.0f, 1.0f);    // count-ok: a turn
-            if (k == 50) b.set(0.95f, 2.5f, 6000.0f, 20.0f, 1.0f, 0.3f, 120.0f, 1.0f);   // count-ok: and on, before the first has finished
-            for (int i = 0; i < kBlock; ++i) in[i] = k >= 250 && (k * kBlock + i) % 4410 == 0 ? 1.0f : 0.0f;   // count-ok: clicks once it has landed
+        for (int k = 0; k < 500; ++k) {
+            if (k == 20) b.set(0.7f, 2.5f, 6000.0f, 20.0f, 1.0f, 0.3f, 120.0f, 1.0f);
+            if (k == 50) b.set(0.95f, 2.5f, 6000.0f, 20.0f, 1.0f, 0.3f, 120.0f, 1.0f);
+            for (int i = 0; i < kBlock; ++i) in[i] = k >= 250 && (k * kBlock + i) % 4410 == 0 ? 1.0f : 0.0f;
             a.process(in, aL, aR, kBlock);
             b.process(in, bL, bR, kBlock);
             for (int i = 0; i < kBlock; ++i) off = fmaxf(off, fmaxf(fabsf(aL[i] - bL[i]), fabsf(aR[i] - bR[i])));
@@ -196,8 +196,8 @@ int main() {
         b.prepare(sr); b.setModel(m); b.set(0.6f, 2.5f, 6000.0f, 20.0f, 1.0f, 0.3f, 120.0f, 1.0f); b.set(0.95f, 2.5f, 6000.0f, 20.0f, 1.0f, 0.3f, 120.0f, 1.0f);
         float in[kBlock], aL[kBlock], aR[kBlock], bL[kBlock], bR[kBlock];
         bool same = true;
-        for (int k = 0; k < 200; ++k) {   // count-ok: blocks rendered
-            for (int i = 0; i < kBlock; ++i) in[i] = (k * kBlock + i) % 4410 == 0 ? 1.0f : 0.0f;   // count-ok: a click every 0.1 s
+        for (int k = 0; k < 200; ++k) {
+            for (int i = 0; i < kBlock; ++i) in[i] = (k * kBlock + i) % 4410 == 0 ? 1.0f : 0.0f;
             a.process(in, aL, aR, kBlock);
             b.process(in, bL, bR, kBlock);
             for (int i = 0; i < kBlock; ++i) same = same && aL[i] == bL[i] && aR[i] == bR[i];
