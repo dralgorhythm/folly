@@ -79,7 +79,7 @@ public:
     // ---- what a pick leaves behind (Ui has put the sample on the lane or the step, and calls these)
     // A lane's own sample has been set (a knob, FILE, a preset): the folder knob is back in its folder, and the folder remembers it.
     void lanePicked(int lane, int sample) {
-        laneFolder_[lane] = 0;
+        laneFolder_[lane] = soundsFolder_[lane] = 0;
         remember(sample);
     }
     // A step's lock has been set to `sample`, or taken off (< 0). Returns what to say.
@@ -92,12 +92,16 @@ public:
     ToastMsg note(const Pick& p, int sample);
     void remember(int sample) { if (sample >= 0 && sample < lib_.count) catLast_[lib_.items[sample].cat] = (int16_t)sample; }
 
-    // The folder knob of a lane's own sample is put in folder `cat` (FILE's CATEGORY is the same memory); `own`: the lane's sample.
-    void setLaneFolder(int lane, int cat, int own) { laneFolder_[lane] = lib_.items[own].cat == cat ? 0 : (uint8_t)cat; }
-    void clearLaneFolder(int lane) { laneFolder_[lane] = 0; }   // an undone sample: back in its own folder
+    void clearLaneFolder(int lane) { laneFolder_[lane] = soundsFolder_[lane] = 0; }   // an undone sample: back in its own folder
+    // SOUNDS' CATEGORY for a lane is a memory of its own: a look there that loads nothing leaves the sound page naming what the lane plays,
+    // and SOUNDS opens where it was left. `own`: the lane's sample. lastIn: where a folder was last looked at, or its first sample.
+    int soundsFolder(int lane, int own) const { return soundsFolder_[lane] ? soundsFolder_[lane] : lib_.items[own].cat; }
+    void setSoundsFolder(int lane, int cat, int own) { soundsFolder_[lane] = !cat || lib_.items[own].cat == cat ? 0 : (uint8_t)cat; }
+    int lastIn(int cat) const { return catLast_[cat] >= 0 && catLast_[cat] < lib_.count && lib_.items[catLast_[cat]].cat == cat ? catLast_[cat] : lib_.catFirst(cat); }
     void clearStepMoved() { stepMoved_ = -1; }
     void forget() {                  // a new project: every knob starts in the folder of its sample again
         memset(laneFolder_, 0, sizeof(laneFolder_));
+        memset(soundsFolder_, 0, sizeof(soundsFolder_));
         memset(stepFolder_, 0, sizeof(stepFolder_));
         stepMoved_ = -1;
     }
@@ -172,6 +176,7 @@ private:
     int auditionWait_ = -1;                    // the sample to audition when the knob has stopped (each audition reads the card: tens of ms)
     uint32_t auditionAt_ = 0, auditionLast_ = 0;
     uint8_t laneFolder_[kLanes] = {};          // where the folder knob of a lane's own sample has gone, 0: the sample's own folder
+    uint8_t soundsFolder_[kLanes] = {};        // where SOUNDS' CATEGORY stands for a lane, 0: its sample's own folder
     uint8_t stepFolder_[kLanes] = {};          // the folder the lane's steps were last picked in, 0: none yet, they start in the lane's
     int stepMoved_ = -1;                       // the locked step the folder knob has taken out of its lock's folder (Pick::place), -1: none
     int16_t catLast_[kMaxSampleCats];          // the sample last picked in each folder, -1: none yet

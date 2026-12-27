@@ -1,7 +1,7 @@
 #include "app/Undo.h"
 
-// The half of UNDO that reads, compares and writes the project. Much of it runs while the audio is held, so this file stays in flash when the panel's
-// code is packed (tools/pack_image.py, HELD_MOST).
+// The half of UNDO that reads, compares and writes the project. Much of it runs while the audio is held, so this file runs from RAM_D1 and
+// not from SDRAM with the panel's code (platform/d1_code.ld; tools/pack_image.py, HELD_MOST).
 namespace app {
 
 void Undo::tick(uint32_t now) {
