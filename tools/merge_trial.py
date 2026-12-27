@@ -34,10 +34,12 @@ def api(*args):
     return json.loads(subprocess.run(["gh", "api", *args], check=True, capture_output=True, text=True).stdout or "{}")
 
 
-def ours(pr):
-    """Stops on a branch that isn't this repository's: a trial runs the scripts and tests it carries, on this machine."""
-    if (pr["head"]["repo"] or {}).get("full_name") != pr["base"]["repo"]["full_name"]:
-        sys.exit(f"#{pr['number']} comes from a fork: read the change, then merge it on GitHub. Nothing of it is run here")
+FORK = "comes from a fork: read the change, then squash-merge it on GitHub. Nothing of it is run here"
+
+
+def from_fork(pr):
+    """A trial runs the scripts and tests a branch carries, on this machine: only this repository's own. (A deleted fork has no repo.)"""
+    return (pr["head"]["repo"] or {}).get("full_name") != pr["base"]["repo"]["full_name"]
 
 
 def git(*args):
@@ -245,6 +247,8 @@ def self_test():
     ok &= not memory_errors({"FLASH": (5700, 3300)}, adds, floors, 200) and len(memory_errors({"FLASH": (5701, 3299)}, adds, floors, 200)) == 1
     ok &= not memory_errors({"FLASH": (8000, 1000)}, {"FLASH": (0, -5, 0)}, floors, 200)   # under the floor, and this PR gives some back
     ok &= failed_tests("50% tests passed, 1 tests failed out of 4\n\nThe following tests FAILED:\n\t 24 - project_file_v10 (Failed)\nErrors while running CTest\n") == ["host test project_file_v10 fails"]
+    ours = {"full_name": "a/b"}
+    ok &= [from_fork({"head": {"repo": h}, "base": {"repo": ours}}) for h in (ours, {"full_name": "c/b"}, None)] == [False, True, True]
     print("merge_trial self-test: " + ("the ratchet's table and its floors reported" if ok else f"FAILED: {adds}\n{log}"))
     return 0 if ok else 1
 
@@ -254,7 +258,8 @@ if __name__ == "__main__":
         sys.exit(self_test())
     if len(sys.argv) != 2 or not sys.argv[1].isdigit():
         sys.exit(__doc__)
-    ours(api(f"repos/{REPO}/pulls/{sys.argv[1]}"))
+    if from_fork(api(f"repos/{REPO}/pulls/{sys.argv[1]}")):
+        sys.exit(f"#{sys.argv[1]} {FORK}")
     wrong = findings(sys.argv[1])
     print(f"main plus #{sys.argv[1]}: " + (wrong or "nothing wrong that this can show"))
     sys.exit(1 if wrong else 0)

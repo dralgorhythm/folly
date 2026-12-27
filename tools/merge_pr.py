@@ -2,7 +2,7 @@
 """Squash-merge a PR on its own green: no rebase onto a moved main, no rerun.
 
     tools/merge_pr.py 123          merge #123 when every check on its head is green and main is not red
-    tools/merge_pr.py 123 --fix    the same while main is red (the PR fixes it)
+    tools/merge_pr.py 123 --fix    the same while main is red (the PR fixes it), then every check on main
     tools/merge_pr.py --self-test  who holds whom, on a small repository made for it
 
 The PR gate is a light one (ci.yml). It tested the PR against main as it was at the PR's last push; if main moved since, the PR still merges unless GitHub
@@ -88,7 +88,7 @@ def red_run(runs, jobs_of):
 
 def main_red():
     """The red run's URL, else None. A run still going counts as soon as one of its jobs has failed."""
-    runs = [r for r in api(f"repos/{REPO}/actions/workflows/ci.yml/runs?branch=main&per_page=30")["workflow_runs"] if r["event"] != "pull_request"]
+    runs = [r for r in api(f"repos/{REPO}/actions/workflows/ci.yml/runs?branch=main&per_page=100")["workflow_runs"] if r["event"] != "pull_request"]
     red = red_run(runs, lambda r: api(f"repos/{REPO}/actions/runs/{r['id']}/jobs?per_page=50")["jobs"])
     return red and red["html_url"]
 
@@ -145,7 +145,8 @@ def main(argv):
         pr = api(f"repos/{REPO}/pulls/{n}")
     if pr["state"] != "open":
         sys.exit(f"#{n} is {pr['state']}")
-    merge_trial.ours(pr)
+    if merge_trial.from_fork(pr):
+        sys.exit(f"#{n} {merge_trial.FORK}")
     head, base = pr["head"]["sha"], pr["base"]["ref"]
     if pr.get("mergeable") is False:
         sys.exit(f"#{n} conflicts with {base}: merge {base} into the branch, push, and merge after its CI is green")
@@ -192,6 +193,9 @@ def main(argv):
             sys.exit(f"#{n} conflicts with {base}: merge {base} into the branch, push, and merge after its CI is green")
         sys.exit(f"#{n}: GitHub refused the merge: {why}")
     print(f"#{n} squash-merged onto {base} {main_head[:7]}")
+    if fix and base == "main":   # the push runs only what the fix touches, and the job that was red may not be among it
+        subprocess.run(["gh", "api", "-X", "POST", f"repos/{REPO}/actions/workflows/ci.yml/dispatches", "-f", "ref=main"], check=True)
+        print("started everything on main")
 
 
 if __name__ == "__main__":

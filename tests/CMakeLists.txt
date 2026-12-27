@@ -34,7 +34,7 @@ add_library(fw_dsp_config INTERFACE)
 target_include_directories(fw_dsp_config INTERFACE "${FORK_DSP}/include" ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)   # src: core/Cold.h
 
 # Under emcmake: only the kernel folders, the same sources and goldens as the host, run by ctest under node (the toolchain's emulator).
-# CI's WASM tier (T3) runs this: a world's hit list or an engine's render that differs from the host's goldens fails there.
+# CI's web job runs this: a world's hit list or an engine's render that differs from the host's goldens fails there.
 #   emcmake cmake -S tests -B build-kernels && cmake --build build-kernels && ctest --test-dir build-kernels --output-on-failure
 include(${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/sources.cmake)   # FW_MODEL_SRCS, FW_APP_SRCS, FW_GFX_SRCS, FW_LANE_FX_SRCS
 if(EMSCRIPTEN)

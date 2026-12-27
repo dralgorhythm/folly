@@ -33,6 +33,7 @@ jobs:
         with:
           fetch-depth: 2   # HEAD^1 is what the change is on top of: a pull request's HEAD is its merge commit, a push to main is one squash
       - id: map
+        shell: bash   # with pipefail
         run: python3 tools/ci_changes.py ${{ github.event_name }} | tee -a "$GITHUB_OUTPUT"
       - name: What docs point at, and what waits for the board
         if: steps.map.outputs.parts == '[]'
@@ -56,14 +57,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 2   # HEAD^1, main without the PR: what the count lint compares with
+          fetch-depth: 2   # HEAD^1, main without the PR: what a change is measured against
 
       - id: image   # the packages belong to one runner image (tools/ci_apt.sh)
         run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with: { path: .ci-debs, key: "debs-host-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_apt.sh') }}" }
       - name: Install toolchain
-        run: tools/ci_apt.sh host keep
+        run: tools/ci_apt.sh host
 
       - name: Check toolchain
         run: |
@@ -106,7 +107,8 @@ jobs:
         if: always() && matrix.part == 'rest'
         with: { path: .kept, key: "kept-main-${{ steps.image.outputs.version }}-${{ github.sha }}" }
       - uses: actions/cache/save@v6
-        if: always() && steps.built.outputs.missed != '0'   # nothing compiled: the cache that is there says it all
+        # nothing compiled: the cache that is there says it all. Main's is everybody's, so not one a failed build cut short
+        if: always() && steps.built.outputs.missed != '0' && (github.event_name == 'pull_request' || success())
         with:
           path: .ccache
           key: ${{ github.event_name == 'pull_request' && format('ccache-pr-{0}-{1}', matrix.part, github.event.pull_request.number) || format('ccache-{0}', matrix.part) }}-${{ github.sha }}
@@ -145,17 +147,15 @@ jobs:
         with: { path: .ci-debs, key: "debs-arm-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_apt.sh') }}" }
       - name: Install the Arm toolchain
         run: |
-          tools/ci_apt.sh arm keep
+          tools/ci_apt.sh arm
           arm-none-eabi-gcc --version | head -1
       - uses: actions/cache/restore@v6
         with:
           path: .ccache
           key: ccache-arm-${{ github.sha }}
           restore-keys: ccache-arm-
-      - uses: actions/cache/restore@v6
-        if: github.event_name != 'pull_request'
-        with: { path: .ccache, key: "ccache-staged-${{ github.sha }}", restore-keys: ccache-staged- }
       - name: Build
+        id: built
         shell: bash
         env:
           ARM_GNU_ROOT: /usr
@@ -164,9 +164,14 @@ jobs:
           cmake -S firmware -B firmware/build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON   # the compile commands: tools/qemu_kernels.py builds with them
           cmake --build firmware/build -j"$(nproc)" 2>&1 | tee pr-link.log
           ccache -s
+          ccache --evict-older-than 2700s
+          echo "missed=$(ccache --print-stats | awk '$1 == "cache_miss" { print $2 }')" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/save@v6   # before the staged build, which pull requests don't make
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && steps.built.outputs.missed != '0'
         with: { path: .ccache, key: "ccache-arm-${{ github.sha }}" }
+      - uses: actions/cache/restore@v6
+        if: github.event_name != 'pull_request'
+        with: { path: .ccache, key: "ccache-staged-${{ github.sha }}", restore-keys: ccache-staged- }
       - name: Build with every staged option on, and a card's build   # what waits for the board: 52 to 103 s each, and one PR failed on it in nine days
         if: github.event_name != 'pull_request'
         env:
@@ -226,7 +231,7 @@ jobs:
       - uses: actions/cache/save@v6
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with: { path: songs-cost.json, key: "songs-cost-${{ github.sha }}" }
-      # Main's batch: the floors against the last main link that passed (growth is a per-PR rule: a batch may add up past it).
+      # the floors against the last main link that passed (growth is a rule for one pull request: several may add up past it)
       - uses: actions/cache/restore@v6
         if: github.event_name != 'pull_request'
         id: main-link
@@ -240,8 +245,10 @@ jobs:
       - uses: actions/cache/save@v6
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with: { path: main-link.log, key: "arm-main-link-${{ github.sha }}" }
+      - if: github.event_name != 'pull_request' && steps.built.outputs.missed != '0'
+        run: ccache --evict-older-than 3600s
       - uses: actions/cache/save@v6
-        if: always() && github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && steps.built.outputs.missed != '0'
         with: { path: .ccache, key: "ccache-staged-${{ github.sha }}" }
 
   # The browser target: the same C++ compiled to WASM (what broke after #44 and needed #53), the kernels and play-through
@@ -264,7 +271,7 @@ jobs:
         run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with: { path: .ci-debs, key: "debs-web-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_apt.sh') }}" }
-      - run: tools/ci_apt.sh web keep
+      - run: tools/ci_apt.sh web
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -338,6 +345,7 @@ jobs:
 
   main-red:
     name: say that main is red
+    concurrency: main-red   # two red runs, one issue
     needs: gate
     if: failure() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
