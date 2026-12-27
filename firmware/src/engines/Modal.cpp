@@ -467,12 +467,17 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"DAMP", 0, 1000, 500, Display::Permille, kLv, nullptr},       {"POSITION", 0, 1000, 300, Display::Permille, kLv, nullptr},
     {"BEND", -240, 240, 0, Display::Semis, kLv, nullptr},          {"BEND TIME", 5, 1000, 60, Display::Ms, kLv, nullptr},
     {"BOUNCE", 0, 1000, 0, Display::Permille, kLv, nullptr},       {"RISE", 0, 1000, 0, Display::Ms, kLv, nullptr},
-    {"SCATTER", 0, 1000, 0, Display::Permille, kLv, nullptr},      {"NOISE TONE", -1000, 1000, 0, Display::Permille, kLv, nullptr},
+    {"SCATTER", 0, 1000, 0, Display::Permille, kLv, nullptr},      {"NOISE TONE", -1000, 1000, 0, Display::Bipolar, kLv, nullptr},
 };
 constexpr PageDef kPages[] = {
     {"EXCITE", Group::Excite, {HARDNESS, NOISE, BURST, VEL_HARD, BOUNCE, RISE, SCATTER, NOISE_TONE}},
     {"BODY",   Group::Body,   {TUNE, DECAY, DAMP, POSITION, MATERIAL, STRETCH, BEND, BEND_TIME}},
 };
+
+const char* needs(const int16_t* v, int p) {
+    if (p == BEND_TIME) return v[BEND] == 0 ? "BEND" : nullptr;
+    return (p == BURST || p == NOISE_TONE) && v[NOISE] <= 0 ? "NOISE" : nullptr;
+}
 
 }  // namespace
 
@@ -498,7 +503,7 @@ const EngineDesc kDesc = {
      {"HARDNESS", kPerHit | kPerBar, {HARDNESS, kNoParam}, ListenLaw::Add, 1000},
      {"TUNE", kPerHit | kPerBar, {TUNE, kNoParam}, ListenLaw::Add, 120},
      {"BOUNCE", kPerHit | kPerBar, {BOUNCE, kNoParam}, ListenLaw::Add, 1000}},
-    init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets),
+    init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets), needs,
 };
 
 }  // namespace modal

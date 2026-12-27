@@ -645,11 +645,12 @@ void Ui::turn(int enc, int detents) {
     else undo_.begin(clock_.nowMs(), Undo::kRunKnob | whichKnob(enc) | (uint32_t)(ps.lockOn ? 1 + ps.lockIdx : 0) << 18);   // (a knob still turning is one gesture)
     Str<40> lab;
     lab.add(c.label.c_str());
-    if (ps.mode == Mode::Play && enc >= PlayMode::kBand) {   // (HOME's lower knobs say the lane's number, and so does UNDO)
+    if (laneKnob(enc) || (ps.mode == Mode::Play && enc >= PlayMode::kBand)) {   // (these say the lane's number, and so does UNDO)
         const char* const name = c.label.c_str();
-        const char* const end = strrchr(name, ' ');
-        lab.clear();
-        for (const char* k = name; *k && k != end; ++k) lab.ch(*k);
+        if (const char* const end = strrchr(name, ' '); end && end[1] >= '0' && end[1] <= '9') {
+            lab.clear();
+            for (const char* k = name; k != end; ++k) lab.ch(*k);
+        }
     }
     undo_.name(lab.c_str());
     const int coarse = !this->coarse() ? 1 : (int)(bigStep(enc) + 0.56f);   // (a half goes up, and so do twenty-nine values: one a click would take more than a turn)
