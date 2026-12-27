@@ -784,7 +784,7 @@ A WAV is the whole mix, `STEMS` is one file for each lane, and a MIDI file holds
 
 ## show | Let it play by itself
 
-Folly can play its demo with nobody at it: in a shop window, at a stand, or while you make coffee. Open {{key:INFO}}, hold {{key:SHIFT}} and press {{key:FACE ON}} for its second page, then press {{key:OK}} twice. The demo goes round and round.
+Folly can play its demo with nobody at it: in a shop window, at a stand, or while you make coffee. Hold {{key:SHIFT}} and press {{key:INFO}}, then press {{key:OK}} twice. The demo goes round and round.
 
 Touch any key or knob and you have your instrument back: the song, the page, the cards on the table and everything {{key:UNDO}} remembers. That first touch does nothing else. Only the last pass {{key:PRINT}} would have kept is gone.
 
@@ -792,9 +792,9 @@ To have it start by itself at power-on, put an empty file named `NEMSHOW.TXT` at
 
 ## shore | An evening by the water
 
-{{shot:evening|The third face of INFO, with the song stopped. Somebody is on the other shore.}}
+{{shot:evening|The second face of INFO, with the song stopped. Somebody is on the other shore.}}
 
-Stop the song, open {{key:INFO}}, hold {{key:SHIFT}} and press {{key:FACE ON}} twice. It is evening. After a moment, somebody across the water knocks three times.
+Stop the song, open {{key:INFO}}, hold {{key:SHIFT}} and press {{key:FACE ON}}. It is evening. After a moment, somebody across the water knocks three times.
 
 Knock back on the lane keys, in any rhythm you like. Wait a second and you get an answer, in your own sounds and softer, as it is far away. Knock again and it goes on. Each hit of yours lights a lamp on the shore, and it gets later as you play.
 
@@ -823,7 +823,7 @@ The list is in `MY FOLLY` on the card, in `FINDS.TXT`. An update leaves it alone
 
 ## midi | MIDI
 
-{{shot:project-midi|Every lane and the channel it is on.}}
+{{shot:project-midi|LANES: what comes in for each lane, and where it goes out.}}
 
 Hold {{key:SHIFT}} and press {{key:INFO}}. `CABLES` says how the MIDI and SYNC sockets are used. It belongs to the instrument, and no song changes it. {{key:FACE ON}} goes to `LANES`: a wire on the left is what plays a lane, a wire on the right is where it sends its notes. The knobs are for the lane on screen, and they stay with the song.
 
