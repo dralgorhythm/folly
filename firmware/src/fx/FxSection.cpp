@@ -60,13 +60,13 @@ void FxSection::setDegrade(uint16_t fxMask, const uint16_t ampMask[kSounds]) {
     for (int p = 0; p < kSounds; ++p) if (ampMask[p] != degAmp_[p]) { degAmp_[p] = ampMask[p]; degDirty_ = true; }
 }
 
-DBOY_COLD void FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
-    if (!inited_) return;
+DBOY_COLD bool FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
+    if (!inited_) return false;
     const bool known = made && made == made_;
     made_ = made;
     if (haveApplied_ && !degDirty_ && bpm == bpm_ && (known || memcmp(&applied_, &fx, sizeof(fx)) == 0)) {
         if (ampWaiting_) bindAmps();   // a part waits for an amp slot: one may have freed since (its amp faded out)
-        return;
+        return false;
     }
     degDirty_ = false;
     // each slot's MODEL and CHARACTER (X10), set only when the stored value moves (after the shared knobs, which CHARACTER's voicing reads):
@@ -139,6 +139,7 @@ DBOY_COLD void FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
         st.levelDb = R(FX_AMP, a, 7);
     }
     bindAmps();
+    return true;
 }
 
 DBOY_COLD void FxSection::bindAmps() {

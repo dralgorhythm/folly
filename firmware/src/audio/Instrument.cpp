@@ -1744,8 +1744,8 @@ void Instrument::render(float* left, float* right, int frames) {
         const app::FxSettings& fx = res_.fx();
         if (fx_.lanes().timed()) placeFx(frames);
         fx_.setKey(pj_->key, pj_->scale);
-        fx_.apply(fx, bpm(), res_.made());   // the project's effects, with the steps' effects locks laid on (audio/Resolver.h)
-        if (mixDue_) moveMix(rests);
+        const bool laid = fx_.apply(fx, bpm(), res_.made());   // the project's effects, with the steps' effects locks laid on (audio/Resolver.h)
+        if (mixDue_ || (laid && moving_ >> app::kMixLane & 1)) moveMix(rests);   // (also in a block the movers leave out: never the bare knobs)
         useFx = fx_.active();
     }
     if (meterAsked_) meterStarts();

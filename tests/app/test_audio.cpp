@@ -620,6 +620,29 @@ static void testMixMovers(SampleLib* lib) {
         for (size_t i = 4410; i < r.L.size(); ++i) { h.all += r.L[i] * r.L[i] + r.R[i] * r.R[i]; h.apart = fmaxf(h.apart, fabsf(r.L[i] - r.R[i])); }
         return h;
     };
+    enum Turned { Nothing, Knob, Tempo };
+    const auto apart = [&](int depth, Turned turned) {   // WIDTH held, while something has the section lay its knobs again on every block
+        InstRig r(lib);
+        for (Sound& s : r.pj->sounds) s.mute = 0;
+        r.pj->sounds[0].colour[engines::colour::PAN] = -600;
+        Mover& m = r.pj->mixMovers[0];
+        m = moverOn(moverWave(audio::Wave::Square), MIX_WIDTH, depth);
+        m.rate = kSlowestTicks;
+        laneEd(*r.pj, 0, 0).st[1].ov = 1;
+        r.tp.playing = 1;
+        r.tp.playGen = 1;
+        for (int b = 0; b < 44100 / 32; ++b) {
+            if (turned == Knob) { r.pj->fx.chorus[1] = (int16_t)(40 + (b & 1)); r.tp.knobs.touched = ~0u; }
+            if (turned == Tempo) r.pj->bpm = (uint16_t)(120 + (b & 1));
+            r.run(1);
+        }
+        float a = 0.0f;
+        for (size_t i = 4410; i < r.L.size(); ++i) a = fmaxf(a, fabsf(r.L[i] - r.R[i]));
+        return a;
+    };
+    ok(apart(0, Nothing) > 0.01f && apart(-1000, Nothing) < 0.001f, "WIDTH held at nothing");
+    ok(apart(-1000, Knob) < 0.001f, "stays there while an effect's knob moves");
+    ok(apart(-1000, Tempo) < 0.001f, "and while the tempo does");
     const Heard still = plays(MIX_FILTER, 0);
     ok(still.all > 0.0f && still.apart > 0.01f, "the mix as the knobs have it");
     ok(plays(MIX_FILTER, 1000).all < still.all * 0.3f, "FILTER moved up takes the lows out of the whole mix");

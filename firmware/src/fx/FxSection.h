@@ -38,7 +38,7 @@ class FxSection {
     // The lines of the lanes' own effects, `n` of cap::kFxLineBytes, before init, for a bench short of memory (0: every lane plays dry). Without this call init takes room for a song's most.
     void setLaneLines(uint32_t* lines, int n) { laneLines_ = lines; laneLinesN_ = n; }
     void init(float sampleRate);   // allocates the delay lines and the reverb network: boot only
-    void apply(const app::FxSettings& fx, int bpm, uint32_t made = 0);   // control rate: only what changed is pushed on. `made`: which composition `fx` is (Resolver::made; 0: not known), so the same one is not compared again
+    bool apply(const app::FxSettings& fx, int bpm, uint32_t made = 0);   // control rate: only what changed is pushed on. `made`: which composition `fx` is (Resolver::made; 0: not known), so the same one is not compared again. True: it laid the knobs, bare of what the mix's movers add (moveMix follows)
     void setPlace(float beat, bool playing, int frames) { rack_->setPlace(beat, playing, frames); }   // LaneRack::setPlace, before process()
     void struck(uint32_t lanes);   // the lanes whose notes start in the coming process(), a bit each
     void sound(int lane, int midi, bool with) { rack_->sound(lane, midi, with); }   // LaneRack::sound
