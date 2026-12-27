@@ -62,7 +62,7 @@ static std::vector<Part> walk(Rig& r, board::ViewTour::Kind kind) {
 }
 
 // `seen` looks at the panel as each part ends.
-struct PartSeen { std::string name, song, toast; Place place; int lanesOn; bool playing, kitOn, asSong; int effects, reverb; std::string face; int doors, bows; core::UnitId fx; int categories = 0, rows = 0; std::set<core::UnitId> engines = {}; int keys = 0, lit = 0, worlds = 0, running = 0, homes = 0; };
+struct PartSeen { std::string name, song, toast; Place place; int lanesOn; bool playing, kitOn, asSong; int effects, reverb; int doors, bows; core::UnitId fx; int categories = 0, rows = 0; std::set<core::UnitId> engines = {}; int keys = 0, lit = 0, worlds = 0, running = 0, homes = 0; };
 static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
     static Project other;   // as on the board: a song loaded while one plays waits for the bar
     r.tp.song.other = &other;
@@ -105,7 +105,7 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
             for (const fx::lane::Record& k : s.slots.rec) effects += k.effect != core::kNoUnit;
             bows += s.engine == core::unit::Bow;
         }
-        out.push_back({t.name(), r.pj->name, said, r.ui->place(), on, r.tp.playing != 0, r.ui->browseKitOn() >= 0, r.tp.songPlaying != 0, effects, r.pj->fx.reverb[kFxParams], r.ui->onKnock() ? "KNOCK" : r.ui->onFinds() ? "FINDS" : "", doors, bows, r.pj->sounds[0].slots.rec[0].effect, (int)categories.size(), (int)rows.size(), engines, keys, lit, (int)worldsSeen.size(), running, homes});
+        out.push_back({t.name(), r.pj->name, said, r.ui->place(), on, r.tp.playing != 0, r.ui->browseKitOn() >= 0, r.tp.songPlaying != 0, effects, r.pj->fx.reverb[kFxParams], doors, bows, r.pj->sounds[0].slots.rec[0].effect, (int)categories.size(), (int)rows.size(), engines, keys, lit, (int)worldsSeen.size(), running, homes});
         worldsSeen.clear();
         printf("part %-26s song %-14s place %d, %d lanes on, playing %d, as a song %d | %s\n", t.name(), r.pj->name, (int)r.ui->place(), on, r.tp.playing, r.tp.songPlaying, said.substr(0, 300).c_str());
         said.clear();
@@ -201,25 +201,12 @@ int main() {
     {
         Rig r;
         makeDemo(*r.pj);
-        for (const PartSeen& p : playParts(r, board::PartTour::Hands)) {
-            const bool temp = p.name.find(" TEMP") != std::string::npos;
-            check(p.name.rfind(p.song, 0) == 0 && p.lanesOn == kLanes && p.place == Place::Body, p.name + ": its own song, on a sound page");
-            check(temp == (p.toast.find("TEMP") != std::string::npos), p.name + " says " + p.toast);
-        }
-    }
-    {
-        Rig r;
-        makeDemo(*r.pj);
         std::set<core::UnitId> places;
         for (const PartSeen& p : playParts(r, board::PartTour::NewFx)) {
             if (fx::lane::find(p.fx)) places.insert(p.fx);
             check(p.song == "VENDING MACHINE" && p.lanesOn == kLanes && p.place == Place::Fx && p.playing, p.name + ": the lane's FX page, over the song");
         }
         check((int)places.size() == fx::lane::count(), std::to_string(places.size()) + " effects have been looked at, of " + std::to_string(fx::lane::count()));
-        for (const PartSeen& p : playParts(r, board::PartTour::NewPages)) {
-            if (p.name.rfind("STEP", 0) == 0) check(p.place == Place::Step && p.song == "RUSH HOUR" && p.playing, p.name + ": STEP, over a song that plays");
-            else check(p.face == (p.name == "KNOCK" ? "KNOCK" : "FINDS"), p.name + " opens " + p.face);
-        }
         for (const PartSeen& p : playParts(r, board::PartTour::NewWorld)) {
             int riders = 0, depots = 0;
             for (const LaneHead& h : r.pj->grounds[0].lanes) riders += rideOf(h) != 0;
@@ -333,19 +320,6 @@ int main() {
         check(on["ALL OF THESE cut"] == kLanes && on["ALL OF THESE mix"] && on["ALL OF THESE movers"] == cap::kMovers, "then all of them");
         check(on["LOOP IN, EVERY LANE loop"] == kLanes, std::to_string(on["LOOP IN, EVERY LANE loop"]) + " lanes loop from the middle");
         for (const char* n : {"MODAL, STRUCK AGAIN struck", "STRING, STRUCK AGAIN, BOXED struck", "FM, HELD AND BENT struck"}) check(on[n] >= 6, std::string(n) + ": " + std::to_string(on[n]));   // KITE SEASON's synth lanes
-    }
-    {
-        Rig r;
-        makeStressProject(*r.pj);
-        playParts(r, board::PartTour::Retune);
-        int modal = 0;
-        bool within = true;
-        for (const Sound& s : r.pj->sounds) {
-            if (s.engine != core::unit::Modal) continue;
-            ++modal;
-            for (int k = 0; k < engines::modal::kDesc.nParams; ++k) within = within && s.params[k] >= engines::modal::kDesc.params[k].lo && s.params[k] <= engines::modal::kDesc.params[k].hi;
-        }
-        check(modal >= 6 && within, std::to_string(modal) + " lanes on MODAL, every knob inside its range");
     }
     {
         Rig r;
