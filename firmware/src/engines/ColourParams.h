@@ -2,7 +2,7 @@
 #define __ENGINES_COLOUR_PARAMS_H
 
 // COLOUR's parameter indices on their own (engines/Colour.h has the stage), so the model and the file can name LEVEL and the sends without
-// the DSP headers (X04's type flip: the model folds today's levels and sends into these).
+// the DSP headers.
 #include <stdint.h>
 
 #include "engines/Engine.h"

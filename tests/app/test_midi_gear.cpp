@@ -994,7 +994,7 @@ static void loopback() {
         makeSong(*a, "A SONG", what ? 1 : 0, 120, follow);   // (no note goes out; a kick on the beats; steps, and SENDS lets none out)
         if (what == 1) for (int g = 0; g < 4; ++g) { int k = 0; for (auto s : laneEd(*a, g, 0).st) s.ov = k++ % 4 == 0; }
         Rig r(*a);
-        if (what == 2) r.tp->wires.set(Wire::Sends, 1);   // count-ok: CLOCK+START
+        if (what == 2) r.tp->wires.set(Wire::Sends, 1);
         r.key(Key::Play); r.seconds(1);
         const int was = r.tp->startsIgnored;
         r.lead(bpm); r.send(midi::Type::Start);

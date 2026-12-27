@@ -10,83 +10,69 @@ The device's messages say what happened; this page says how. Every page key open
 |---|---|---|---|
 | square | press | anywhere | stop (and cancel an export) |
 | triangle | press | anywhere | play, or stop |
-| triangle | press | PROJECTS | stopped: load the song on the row, and play it (the song that is in: play) |
+| triangle | press | SONG | play the song from the slot picked, or stop |
+| triangle | SHIFT + | anywhere | the whole song, from its first slot. While a Ground plays it comes in on the bar line, and the same again calls it off; while the song plays: stop |
 | triangle | REC held + | anywhere | keep recording on until REC again (and play) |
 | large ring | press | anywhere | record what the lane keys play into the steps, until REC or STOP (stopped: from PLAY on) |
-| large ring | press | DECK SONG | the song plays (on any page): what lands goes into it where it lands, mutes, FILL, cards, chords and knobs, until REC or STOP; the lane keys sound and are not written. An empty song is made as you play, a slot for each Ground you go to |
+| large ring | press | SONG | the song plays (on any page): what lands goes into it where it lands, mutes, FILL, cards, chords and knobs, until REC or STOP; the lane keys sound and are not written. An empty song is made as you play, a slot for each Ground you go to |
 | large ring | SHIFT + | anywhere | open the audio recorder |
 | large ring | hold | anywhere | record for as long as it is held |
 | + | press | anywhere | the lane before (SOUNDS: and its shelf). A step held: an octave up |
-| + | press | a list | the row above |
-| + | SHIFT + | STEPS | the bar after |
 | dot | press | anywhere | PRINT: what the lane just played becomes its steps, on every page |
 | dot | press | anywhere | TEMP held: keep the turns made in this hold |
 | dot | press | anywhere | KEYS on: lit notes. A lane key lights its note and it plays by itself, one alone every half bar, more in turns; a lit key puts its note out. Again, on any page: all out |
 | dot | hold | anywhere | + lane keys: PRINT those lanes |
-| dot | SHIFT + | anywhere | KEEP THAT: what every lane just played becomes the next empty Ground (the song's slots stay) |
-| dot | SHIFT + | DECK SONG | deal the Round under the ROUND knob: a shuffled song of this project's Grounds and cards, in place of the song; while anything plays it starts on the next bar |
+| dot | hold | EXCITE, BODY, COLOUR | + three bars: keep the lane's sound for later, as a preset |
+| dot | hold | SOUNDS | + three bars: keep the lane's sound for later, as a preset |
+| dot | hold | STEPS | + three bars: keep the lane's own steps as a phrase of this song (MINE 1 to 8), for any lane's PHRASE knob |
+| dot | SHIFT + | anywhere | KEEP THAT: what every lane just played becomes the next empty Ground, and you go there (the song's slots stay) |
 | − | press | anywhere | the lane after. A step held: an octave down |
-| − | press | a list | the row below |
-| − | SHIFT + | STEPS | the bar before |
 | ◁ | press | anywhere | the page before of the key on show, and round |
 | ◁ | press | HOME | the Ground before (playing: the one before that has music) |
 | ◁ | press | STEPS | the eight steps before (a step held: it is a step shorter) |
 | ◁ | press | NOTES | the hit before is picked, and the knobs are its own (a note just written, held: it is a step shorter) |
-| ◁ | SHIFT + | STEPS | the step before is picked, on or off |
+| ◁ | press | HAND | the hand slot before |
+| ◁ | press | SONG | the song's slot before |
 | ◁ | press | WORLD | the World before it on this Ground, if it has more than one |
 | ◁ | press | FX | the lane's effect before, in the order the sound goes through them |
 | ◁ | press | SOUNDS | the sound before on the shelf (KITS: the kit) |
 | ◁ | press | PROJECTS | the row before on the shelf |
-| ◁ | SHIFT + | HARMONY | INFO's page before, and round |
-| ◁ | SHIFT + | INFO EVENING | INFO's page before, and round |
-| ◁ | press | INFO EVENING | nothing: it says that the other pages are nine dots with it |
-| ◁ | press | HARMONY | a walk back along the jetty, a chord at a time, and stopped it is heard; it ends at the first (nine dots: the page before) |
+| ◁ | press | HARMONY | a walk back along the jetty, a chord at a time, and stopped it is heard; it ends at the first |
 | three bars | press | anywhere | nothing, where nothing is there to pick: it says so |
-| three bars | SHIFT + | EXCITE, BODY, COLOUR | save the lane's sound as a preset |
-| three bars | SHIFT + | STEPS | keep the lane's own steps as a phrase of this song (MINE 1 to 8), for any lane's PHRASE knob |
+| three bars | SHIFT + | anywhere | save the song: where it lives, or, a new one, in the first empty slot (PROJECTS: in the slot picked). Over a save it asks, and three bars, with nine dots or without, answers |
 | three bars | press | STEPS | the step held or picked on or off. On a phrase from a MIDI file with chords: they become the Ground's chords |
 | three bars | press | HARMONY | BORROW the chord you stand at from the parallel scale, or put it back in key |
-| three bars | SHIFT + | HARMONY | TURNAROUND on or off: the last bar of a held FILL plays the V, and the bar line it drops on the I |
 | three bars | twice | anywhere | CABLES, LANES: the demo plays by itself; the first touch gives the song back as it was, and does nothing else |
 | three bars | press | PROJECTS | load the song on the row |
 | three bars | press | CABLES, LANES | nothing |
 | three bars | press | TAUGHT | nothing |
-| three bars | SHIFT + | PROJECTS | save the song on the row (NEW or a factory song: into the first empty slot) |
 | three bars | press | SOUNDS | the lane keeps the sound on show, and the shelf stays. On KITS: the kit on every lane; on its last row, KEEP AS KIT, the song's sounds and effects go to the card as a kit, under the name the second and third knobs type |
-| three bars | SHIFT + | SOUNDS | save the lane's sound as a preset; on a kit or an alternate, swap now instead of on the bar |
-| three bars | press | DECK HAND | the picked hand slot's card lands on the bar, or lifts when it is down |
-| three bars | SHIFT + | DECK HAND | the picked hand slot's card lands or lifts now |
-| three bars | TEMP held + | DECK HAND | mints a card of your own: what TEMP holds, kept to play again from the hand |
-| three bars | press | DECK SONG | a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1) |
-| three bars | SHIFT + | DECK SONG | deal what the last top knob shows. NEXT PART: a CHORUS, BREAKDOWN, DROP or BRIDGE of the picked slot's Ground, into the next empty Ground and a slot after it. STARTER: that Starter onto the picked slot's Ground (not the Ground that is playing) |
-| three bars | press | FX | while the top knobs choose: done |
-| three bars | press | MIX'S PAGES | while the top knobs choose: done |
-| three bars | SHIFT + | MIX'S PAGES | the effect on show off while this Ground plays, or on again |
+| three bars | press | HAND | the picked hand slot's card lands on the bar, or lifts when it is down |
+| three bars | TEMP held + | HAND | mints a card of your own: what TEMP holds, kept to play again from the hand |
+| three bars | press | SONG | what NEXT PART, STARTER or ROUND has drawn is dealt. A next part: a CHORUS, BREAKDOWN, DROP or BRIDGE of the picked slot's Ground, into the next empty Ground and a slot after it. A Starter: onto the picked slot's Ground. A Round: a shuffled song of this project's Grounds and cards, in place of the song; while anything plays it starts on the next bar. With nothing drawn: a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1) |
+| three bars | press | FX | the effect on show off while this Ground plays, or on again. While the top knobs choose: done |
+| three bars | press | MIX'S PAGES | the effect on show off while this Ground plays, or on again. While the top knobs choose: done |
 | three bars | press | WORLD | while the top knobs choose: done |
-| three bars | SHIFT + | FX | the effect on show off while this Ground plays, or on again |
 | ▷ | press | anywhere | the page after of the key on show, and round |
 | ▷ | press | HOME | the Ground after (playing: the next that has music; an empty one is L held and its lane key) |
-| ▷ | SHIFT + | HOME | a copy of this Ground in the next empty one, and go there |
 | ▷ | press | STEPS | the eight steps after (a step held: it is a step longer) |
 | ▷ | press | NOTES | the hit after is picked, and the knobs are its own (a note just written, held: it is a step longer) |
-| ▷ | SHIFT + | STEPS | the step after is picked, on or off |
+| ▷ | press | HAND | the hand slot after |
+| ▷ | press | SONG | the song's slot after |
 | ▷ | press | WORLD | the next World on this Ground, if it has more than one |
 | ▷ | press | FX | the lane's effect after |
 | ▷ | press | SOUNDS | the sound after on the shelf (KITS: the kit) |
 | ▷ | press | PROJECTS | the row after on the shelf |
-| ▷ | SHIFT + | HARMONY | INFO's page after, and round |
-| ▷ | SHIFT + | INFO EVENING | INFO's page after, and round |
-| ▷ | press | INFO EVENING | nothing: it says that the other pages are nine dots with it |
-| ▷ | press | HARMONY | a walk on along the jetty, to the NEXT berth past the last chord, where it ends (nine dots: the page after) |
+| ▷ | press | HARMONY | a walk on along the jetty, to the NEXT berth past the last chord, where it ends |
 | C | press | anywhere | copy the lane's rhythm and steps (never its sound) |
 | C | hold | anywhere | + a lane key: copy that lane. The lane picked stays |
 | C | SHIFT + | anywhere | copy the whole Ground |
-| C | hold | DECK HAND | + three bars: hold the picked card, when it is one you minted, to paste here or in another song |
+| C | hold | HAND | + three bars: hold the picked card, when it is one you minted, to paste here or in another song |
 | C | hold | PROJECTS | + three bars: hold the saved song on the row |
 | C | hold | FX | + three bars: hold the effect on show, for any place of any lane |
 | C | hold | STEPS | + three bars: hold the step picked: its note, its knobs and its locks (a step under your finger: C alone) |
 | C | hold | HARMONY | + three bars: hold the chord you stand at |
-| C | hold | DECK SONG | + three bars: hold the picked slot |
+| C | hold | SONG | + three bars: hold the picked slot |
 | small ring | press | anywhere | ask, by the lane's name, whether to empty the lane in hand (steps under your fingers: those steps, at once) |
 | small ring | twice | anywhere | empty the lane in hand: its steps, and the phrase or the World that plays it; the sound stays |
 | small ring | hold | anywhere | + lane keys: empty those lanes, each at once. The lane picked stays |
@@ -94,8 +80,8 @@ The device's messages say what happened; this page says how. Every page key open
 | small ring | SHIFT + | anywhere | twice: empty the Ground (the sounds stay) |
 | small ring | hold | STEPS | + three bars: the step picked is taken away; with its lock open, only its locks |
 | small ring | hold | HARMONY | + three bars: the chord you stand at is untied, and the ones after it close up (one always stays) |
-| small ring | hold | DECK HAND | + three bars: the picked card leaves the hand (down on the table, it lifts first); the same again throws one you minted away for good |
-| small ring | hold | DECK SONG | + three bars: the picked slot out of the song (CHANGES: the change picked with CHANGE, and the slot stays) |
+| small ring | hold | HAND | + three bars: the picked card leaves the hand (down on the table, it lifts first); the same again throws one you minted away for good |
+| small ring | hold | SONG | + three bars: the picked slot out of the song (CHANGES: the change picked with CHANGE, and the slot stays) |
 | small ring | hold | SOUNDS | + three bars, on KITS: asks, and the same again deletes the kit you kept from the card; UNDO straight after puts it back |
 | small ring | hold | PROJECTS | + three bars: asks, and the same again deletes the song on the row from the card |
 | small ring | hold | FX | + three bars: the effect on show back to the first preset of its model |
@@ -104,23 +90,24 @@ The device's messages say what happened; this page says how. Every page key open
 | small ring | hold | TAUGHT | + three bars: asks, and the same again forgets the controller on the row: its knob is yours alone again |
 | P | press | anywhere | paste onto the lane |
 | P | hold | anywhere | + lane keys: paste onto each of those lanes. The lane picked stays |
-| P | SHIFT + | anywhere | paste the whole Ground |
+| P | SHIFT + | anywhere | paste the Ground into the first empty one, from this one on, and go there; never over a Ground |
 | P | hold | FX | + three bars: the held effect into the place on show |
 | P | hold | STEPS | + three bars: the held step onto the one picked (steps under your fingers: P alone) |
 | P | hold | HARMONY | + three bars: the held chord is tied up after the one you stand at, and you stand at it (sixteen at most) |
-| P | hold | DECK SONG | + three bars: the held slot after the picked one |
-| P | hold | DECK HAND | + three bars: the held card becomes one of this song's own, in the hand |
+| P | hold | SONG | + three bars: the held slot after the picked one |
+| P | hold | HAND | + three bars: the held card becomes one of this song's own, in the hand |
 | P | hold | PROJECTS | + three bars: a second one of the held song, with the next number in its name: in this slot, or the first empty one |
-| M (left) | press | anywhere | mute or unmute the lane (playing: on the bar) |
-| M (left) | hold | anywhere | + lane keys: mute or unmute those lanes (playing: on the bar; SHIFT: on the next step); the selected lane stays. Hold the lane key too: that lane alone, and again: the others back |
-| M (left) | SHIFT + | anywhere | mute or unmute on the next step |
+| M (left) | press | anywhere | mute or unmute the lane (playing: on the bar, or where LANDS on HAND says) |
+| M (left) | hold | anywhere | + lane keys: mute or unmute those lanes (playing: on the bar, or where LANDS on HAND says); the selected lane stays. Hold the lane key too: that lane alone, and again: the others back |
+| M (left) | SHIFT + | anywhere | the break: everybody out on the bar line. M, or right S, brings them back on a bar line; M held + a lane key brings in that lane alone |
 | F (left) | hold | anywhere | a fill while held; lane keys accent |
 | F (left) | SHIFT + | anywhere | drain Energy to the bar line while held |
 | S (left) | hold | anywhere | TEMP: knobs turned while held go home when it is let go |
-| ring with a line | hold | anywhere | KNOBS: the knobs a level up while it is held (FX and WORLD: which one; MIX: the whole mix; HARMONY: the key and the whole Ground), or the one that lies behind each of them (HOME: SWING, ALL RESO, ALL PUMP and WIDTH over the lane's REVERB, RESO, PUMP and PAN; CABLES: SONG CHANGE and CHORDS ON; MOD: what each mover moves, and what moves it; PRISM's OSC and FILTER, DRUM's EXCITE, COLOUR and MIX's EQ: the page behind). On STEPS, where a phrase plays, FILL's knob is ROTATE. Any other knob: a click is a twentieth of the knob, and on a sample knob the next folder |
+| ring with a line | hold | anywhere | KNOBS: the knobs a level up while it is held (FX and WORLD: which one; MIX: the whole mix; HARMONY: the key and the whole Ground), or the one that lies behind each of them (HOME: SWING, ALL RESO, ALL PUMP and WIDTH over the lane's REVERB, RESO, PUMP and PAN; CABLES: SONG CHANGE and CHORDS ON; MOD: what each mover moves, and what moves it; PRISM's OSC and FILTER, DRUM's EXCITE, COLOUR and MIX's EQ: the page behind). On EXCITE the first knob is TYPE, the lane's engine; on SAMPLE the folder is beside it. On STEPS, where a phrase plays, FILL's knob is ROTATE. Any other knob: a click is a twentieth of the knob, and on a sample knob the next folder |
 | ring with a line | press | HARMONY | a level up, and stay: KEY, SCALE, WANDER, ADVANCE, TURNAROUND and the whole Ground's STACK, SPREAD and RATE; again: the knobs of the chord you stand at |
 | ring with a line | press | FX | a level up, and stay: the top knobs pick the effect, its model, a preset and its place; again: done |
 | ring with a line | press | WORLD | a level up, and stay: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane |
+| ring with a line | press | SONG | the changes in the slot picked, and stay: CHANGE and WHEN, the last two knobs; again: the slot's own |
 | ring with a line | press | MIX'S PAGES | a level up, and stay: the effect's model, its presets and how loud it comes back, on the top knobs; again: down |
 
 ## Right block and lane keys
@@ -131,6 +118,7 @@ The device's messages say what happened; this page says how. Every page key open
 | F (top right row) | SHIFT + | anywhere | CABLES, how the MIDI and SYNC sockets are used, LANES, what each lane hears and sends, and TAUGHT, which controller turns what |
 | D | press | anywhere | opens SOUNDS; again: the page before |
 | D | press | SOUNDS | back to the page before |
+| D | SHIFT + | anywhere | KITS: ten sounds at once, the factory's and your own |
 | double ring | press | anywhere | opens MIX (MIX, SCOPE, EQ); again: the page before |
 | double ring | hold | anywhere | borrow its page: use a knob or a key there, let go, and the page before is back, on the same step |
 | double ring | SHIFT + | anywhere | the whole mix (MIX, EQ, COMP, PUMP), in gold; the key alone: the lane's |
@@ -156,15 +144,16 @@ The device's messages say what happened; this page says how. Every page key open
 | ring with a dot (left) | hold | anywhere | MOD: + a turned knob: a mover starts to move what the knob sets, and the turn is how far; the knob itself stays (MIX: the lane whose knob it is) |
 | ring with a dot (left) | SHIFT + | anywhere | four movers for the whole mix, in gold; the key alone: the lane's |
 | ring with a dot (middle) | press | anywhere | opens FX (FIRST, SECOND, THIRD); again: the page before |
-| ring with a dot (middle) | hold | anywhere | THROW: + a lane key, the lane full into the shared DELAY while held (SHIFT: REVERB), or what MIX has in their places; the lane key again in the hold latches it, once more lets it go |
+| ring with a dot (middle) | hold | anywhere | THROW: + a lane key, the lane full into the shared DELAY while held, or what MIX has in its place; the lane key again in the hold latches it, once more lets it go |
 | ring with a dot (middle) | SHIFT + | anywhere | the two effects every lane shares (EFFECT A, EFFECT B), in gold; the key alone: the lane's |
-| M (top right row) | press | anywhere | opens DECK (HAND, SONG, CHANGES); again: the page before |
+| M (top right row) | press | anywhere | opens HAND; again: the page before |
 | M (top right row) | hold | anywhere | the table and the hand on screen; + a lane key, that card lands on the bar line (on the table: lifts) |
-| M (top right row) | SHIFT + | anywhere | + a lane key: the card lands or lifts on the next step |
+| M (top right row) | SHIFT + | anywhere | FINDS, what you have come across, then CREDITS |
 | L | press | anywhere | HOME |
-| L | hold | anywhere | Grounds: + lane keys 1-10 go to Ground 1-10 after the one playing, and the page you were on stays; on DECK SONG, stopped, write that Ground into the picked slot and move on |
-| I | press | anywhere | opens INFO (HARMONY, EVENING, FINDS, CREDITS); again: the page before |
-| I | hold | anywhere | + lane keys 1 to 7: the chords I to VII, 8 the last again. Playing, a chord lands on the bar (nine dots too: now), and REC writes it into the slot, or into the song while it plays. Stopped, the lanes that play chords sound it while the key is down, and on HARMONY REC writes it where you stand and you step on |
+| L | hold | anywhere | Grounds: + lane keys 1-10 go to Ground 1-10 after the one playing, and the page you were on stays; on SONG, stopped, write that Ground into the picked slot and move on |
+| L | SHIFT + | anywhere | SONG: all the Grounds, in slots; KNOBS held or tapped there: the changes in the slot picked |
+| I | press | anywhere | opens HARMONY; again: the page before |
+| I | hold | anywhere | + lane keys 1 to 7: the chords I to VII, 8 the last again. Playing, a chord lands on the bar (or where LANDS on HAND says), and REC writes it into the slot, or into the song while it plays. Stopped, the lanes that play chords sound it while the key is down, and on HARMONY REC writes it where you stand and you step on |
 | I | hold | anywhere | MIDI: + a turned knob, then move a controller: it turns that knob from now on (the small ring instead: its controller is forgotten); + TEMP instead of a knob: it is MORPH, a pedal into what the last TEMP hold turned |
 | I | SHIFT + | anywhere | HARMONY, and the lane keys stay its chords. Again, L tapped, or another page: they are the lanes |
 | S (right) | press | anywhere | undo: what still waits for the bar, then every press and every turn, the last first |
@@ -176,4 +165,3 @@ The device's messages say what happened; this page says how. Every page key open
 | lane keys 1-10 | hold | MIX | several at once: the knobs in the lane's colour turn those lanes together, each from where it is |
 | lane keys 1-10 | hold | STEPS | as steps, one or several: the knobs are theirs alone, and stay so until the page's key, a tap or an arrow; meanwhile the arrows make them longer or shorter, + and − go an octave (on a sliced lane four slices), and C, P and the small ring work on them |
 | lane keys 1-10 | press | NOTES | as notes: play the lane. A hit picked takes the note; REC on writes, playing where it falls, stopped one step after another |
-| lane keys 1-10 | press | INFO EVENING | knock back: the lane plays, and while the song is stopped it is answered |

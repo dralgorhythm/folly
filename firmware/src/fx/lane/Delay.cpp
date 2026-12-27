@@ -36,9 +36,9 @@ const ParamDef kDefs[kParams] = {
     {"SMEAR", 0, 1000, 0, core::Display::Permille, 0, nullptr},
 };
 const uint8_t kPages[kModels][cap::kPageKnobs] = {
-    {TIME, FEEDBACK, TONE, SPREAD, MOD, SMEAR, LOW_CUT, WET},   // (LOW CUT where every effect has it)
-    {TIME, FEEDBACK, TONE, SPREAD, MOD, AGE, LOW_CUT, WET},
-    {TIME, FEEDBACK, TONE, SPREAD, MOD, CRUSH, LOW_CUT, WET},
+    {TIME, FEEDBACK, SMEAR, SPREAD, MOD, TONE, LOW_CUT, WET},   // (LOW CUT where every effect has it)
+    {TIME, FEEDBACK, AGE, SPREAD, MOD, TONE, LOW_CUT, WET},
+    {TIME, FEEDBACK, CRUSH, SPREAD, MOD, TONE, LOW_CUT, WET},
 };
 
 constexpr int kRing = 65536, kMask = kRing - 1;   // int16

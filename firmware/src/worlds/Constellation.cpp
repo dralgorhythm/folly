@@ -1,23 +1,11 @@
-// Constellation kernel. Integer only; the face (drawing) is in ConstellationFace.cpp.
+// Constellation kernel: a line sweeps the sky a 16th at a time. ConstellationFace.cpp draws it.
 //
-// The line steps through the sky's cycle one 16th at a time: a sector spans steps-a-sector steps (SPEED), and a star sounds on
-// the step its place in the sector falls on, so every hit is on the grid and the groove needs no QUANTIZE (audit 03 found the
-// raw places an arbitrary scatter; what is audible is the cycle count and the brightness). On a step, each channel sounds its
-// brightest star there, if any: channel = the star's strip of latitude under the line (eight strips of a 90-degree band whose
-// middle TILT sets, north edge first), velocity its brightness, value its colour (blue 0 .. red 127), rank its magnitude in
-// quarters between magnitude 1 and LIMIT.
-//
-// SKY (the culture) picks the cycle: ZODIAC 12, LODGES 28, NAKSHATRAS 27 sectors (tools/bake_sky.py says where each starts and
-// how wide its sectors are). SPEED: 2 beats, a beat, an 8th or a 16th a sector. So the sky turns in 12, 28 or 27 of those: at a
-// beat a sector the zodiac is 3 bars, the lodges 7 and the nakshatras 6 3/4, which is the odd metre the world is for. TILT:
-// the strip's middle, from 45 degrees south to 45 north of the ecliptic (or the equator, for the lodges); a second seed. LIMIT:
-// the faintest star heard, magnitude 1.0 to 3.3.
-//
-// Deterministic with Mischief 0: the hits are a function of the line's place, kept in the state, so CYCLE loops exactly and the
-// sky itself is the same for every seed. A turn of SKY or SPEED keeps the line's place in the cycle (as a share of it). Mischief
-// is a shooting star: on a step it may throw one (drawn by transport tick, so each pass of a loop differs), at most one a bar. It
-// falls through all eight strips in a beat, north to south, one hit each half a step apart and off the stars' own ticks, so every lane that
-// listens hears it pass. Each hit is quieter than any star (kernel-bounds: a surprise, not a downbeat), and only BREAK silences it.
+// A star sounds on the step its place in the sector falls on. Per step, each channel sounds its brightest star: channel = the star's strip
+// of latitude (eight across 90 degrees, north first, middle set by TILT), velocity its brightness, value its colour (blue 0 .. red 127),
+// rank its magnitude in quarters between 1 and LIMIT.
+// The cycle is SKY's sectors (12, 28 or 27) times SPEED's steps a sector. Turning either keeps the line's place, as a share of the cycle.
+// Mischief throws a shooting star, at most one a bar: one hit per strip, half a step apart, off the stars' own ticks, quieter than any
+// star.
 #include "worlds/Constellation.h"
 
 #include "core/Cold.h"
@@ -35,15 +23,15 @@ constexpr int kSkies = sizeof(kSkyRows) / sizeof(kSkyRows[0]);
 constexpr uint8_t kSteps[] = {8, 4, 2, 1};   // steps a sector, SPEED low to high
 constexpr int kSpeeds = sizeof(kSteps) / sizeof(kSteps[0]);
 constexpr int kStrip = 90;                   // degrees of latitude under the line
-constexpr int kTiltMax = 45;                 // the strip's middle moves this far either way
+constexpr int kTiltMax = 45;                 // degrees the strip's middle moves either way
 constexpr uint8_t kMag1 = 60, kMagSpan = 46; // LIMIT: magnitude 1.0 .. 3.3, as (V+2)x20 (tools/bake_sky.py MAG_LIMIT)
 constexpr uint8_t kMagBrightest = 10;        // V -1.5 (Sirius): velocity 127
 constexpr int kVelFloor = 36;
-constexpr uint8_t kColourLo = 10, kColourSpan = 105;   // B-V -0.3 .. 1.8 reads as value 0 .. 127
+constexpr uint8_t kColourLo = 10, kColourSpan = 105;   // B-V -0.3 .. 1.8 is value 0 .. 127
 constexpr uint8_t kNoColour = 255;
-constexpr int kTensionFull = 16;             // stars heard in the next sector that read as full TENSION
-constexpr uint8_t kMeteorVel = kVelFloor - 6;   // quieter than any star: a surprise, never a new downbeat (kernel-bounds)
-constexpr uint32_t kMeteorScale = 68;        // per step, mischief * 68 / 65536: nine bars in ten at the top, two in three half way up (at most one a bar)
+constexpr int kTensionFull = 16;             // stars heard in the next sector for full TENSION
+constexpr uint8_t kMeteorVel = kVelFloor - 6;   // quieter than any star
+constexpr uint32_t kMeteorScale = 68;        // chance a step: mischief * 68 / 65536, about nine bars in ten at the top
 constexpr uint32_t kMeteorGap = cap::kTicksPerStep / 2;
 constexpr uint8_t kMeteorRank = 1;
 static_assert(kMeteorGap >= 2 * kMinHitGap, "a star's hits keep the host's gap from each other and from the stars on the step");
@@ -67,7 +55,7 @@ uint8_t valueOf(uint8_t colour) {
     return (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v);
 }
 
-// The heard stars of a sector: how many, and the channels they span.
+// The heard stars of a sector: how many, and the channels they span
 void heard(int sky, int sector, int centre, uint8_t limit, int& count, int& lo, int& hi) {
     int n;
     const Star* st = sectorStars(sky, sector, n);
@@ -109,7 +97,7 @@ void tick(void* p, const WorldIn& in, WorldOut& out) {
     if (sky != s.sky || sps != s.sps) {   // keep the line's place, as a share of the cycle
         const uint32_t was = (uint32_t)sectors(s.sky < kSkies ? s.sky : 0) * (s.sps ? s.sps : 1), now = (uint32_t)sectors(sky) * sps;
         s.at = (uint16_t)((uint32_t)s.at * now / was);
-        if (sky != s.sky) s.nFigure = 0;   // (another sky's stars)
+        if (sky != s.sky) s.nFigure = 0;   // the indices are another sky's
         s.sky = (uint8_t)sky;
         s.sps = (uint8_t)sps;
     }
@@ -145,7 +133,7 @@ void tick(void* p, const WorldIn& in, WorldOut& out) {
             s.figure[0] = idx[ch];
             if (s.nFigure < kFigure) ++s.nFigure;
         }
-        const uint16_t bar = (uint16_t)(in.tick / kTicksPerBar + 1);   // the transport bar, so each pass of a loop draws anew
+        const uint16_t bar = (uint16_t)(in.tick / kTicksPerBar + 1);   // the transport's bar, so each pass of a CYCLE loop draws anew
         if (in.mischief && !s.meteorLeft && s.meteorBar != bar) {
             const uint32_t r = core::rnd(in.seed, 0, in.tick, kPurposeMeteor);
             if ((r & 0xFFFF) < in.mischief * kMeteorScale) {
@@ -154,14 +142,13 @@ void tick(void* p, const WorldIn& in, WorldOut& out) {
                 s.meteorBar = bar;
             }
         }
-    } else if (s.meteorLeft && sub % kMeteorGap == kMinHitGap) {   // a shooting star: the next strip it falls through, between the stars
+    } else if (s.meteorLeft && sub % kMeteorGap == kMinHitGap) {   // the next strip, between the stars
         if (out.n < out.cap) out.hits[out.n++] = WorldHit{(uint8_t)(cap::kWorldChannels - s.meteorLeft), kMeteorVel, 127, kMeteorRank};
         out.mischiefFired = 1;
         --s.meteorLeft;
     }
 
-    // Readings. Tension: the heard stars of the sector ahead. Phase: the line's place in the cycle. Spread: how many strips this sector's
-    // heard stars span.
+    // TENSION: the stars ahead, in the next sector. PHASE: the line's place in the cycle. SPREAD: the strips this sector's stars span.
     out.readings[0] = s.tension;
     out.readings[1] = (uint16_t)((((uint32_t)s.at * cap::kTicksPerStep + sub) << 16) / (cycle * cap::kTicksPerStep));   // < 2^29: 32-bit
     out.readings[2] = s.spread;
@@ -197,9 +184,8 @@ uint8_t rankOf(uint8_t mag, uint8_t limit) {
     return (uint8_t)(r >= cap::kRanks ? cap::kRanks - 1 : r);
 }
 
-void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                // ConstellationFace.cpp too (the WORLD page)
+void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);
 
-// What the hand steps through (World.h KnobStop).
 DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
     static constexpr const char* kSkyName[kSkies] = {"ZODIAC", "LODGES", "NAKSHATRAS"};
     static constexpr const char* kSpeedName[kSpeeds] = {"1/2", "1/4", "1/8", "1/16"};
@@ -223,8 +209,6 @@ const WorldDesc kDesc = {
     kPreset, kPresets, Ear::Deaf, 3, stop,
 };
 
-// Named for the sky each turns (and the last for its hush): a beat a sector for the zodiac, an 8th for the moon's 28 and 27, the
-// zodiac at two beats a sector for the slow one, bright stars only.
 const WorldPreset kPreset[kPresets] = {
     {"Zodiac", {0, 48, 64, 70}},
     {"Lodges", {64, 80, 64, 76}},

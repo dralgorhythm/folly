@@ -119,6 +119,14 @@ public:
         }
         return any;
     }
+    // The same for what is one thing, and all of one part: one byte of it that is not as the shadow has it, and the gesture has all of it.
+    bool takeWhole(size_t from, size_t to, const Tag& tag) {
+        if (same(from, to)) return false;
+        if (!open_) begin(tag);
+        if (!lost_) add(from, to - from);
+        absorb(from, to);
+        return true;
+    }
     // [from, to), all of one part, joins the open gesture changed or not: what may be absorbed there later, on one side of the gesture, does not come through to the other.
     // (What of it has changed is taken before or after: a byte may be in a gesture twice.)
     void cover(size_t from, size_t to) { if (open_ && !lost_) add(from, to - from); }

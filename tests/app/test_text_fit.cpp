@@ -92,7 +92,7 @@ void walk(Rig& r, const std::string& state, int steps, std::mt19937& g) {
             r.ui->keyUp(k);
         } else if (what == 7) {   // another page, and a face of it
             const Key page = viewOf((Place)any((int)Place::Count)).key;
-            if (any(3)) r.key(page); else r.shiftKey(page);   // count-ok: one in three is the whole mix's
+            if (any(3)) r.key(page); else r.shiftKey(page);
             for (int k = any(4); k > 0; --k) r.key(Key::Right);
         } else if (what == 8) {
             const bool shift = any(2);
@@ -208,7 +208,7 @@ int main(int argc, char** argv) {
         must(r.ui->harmonyWaits() < 0, "nor once the next boat sounds", "");
     }
     {   // every message has room in the footer's row, over the lanes at its longest: two-digit numbers, a song's or a card's name
-        constexpr int kRow = 596 - 28;   // count-ok: the pill between its round ends (gfx/Screen.cpp drawToast)
+        constexpr int kRow = 596 - 28;
         for (int i = 1; i < app::kToasts; ++i) {
             Str<96> t;
             app::toastText(t, app::ToastMsg{(app::Toast)i, 88, 88, "WWWWWWWW WWWWWW"});

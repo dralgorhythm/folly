@@ -19,6 +19,7 @@ constexpr int kLane = 3, kLast = FxMode::kKnobs - 1, kModel = 0, kFilterModel = 
 struct Open {
     Rig r;
     explicit Open(int page) {
+        r.sv.readsWork = false;
         r.ui->layerDown(kLane); r.ui->layerUp(kLane);
         r.mixPage(page);
     }
@@ -36,6 +37,7 @@ std::string wordOf(int view, int i) { return std::string(fxViewName(view)) + " "
 
 void goesThrough() {
     Rig r;
+    r.sv.readsWork = false;
     r.key(Key::Mixer);
     ok(r.ui->faces() == 3 && r.ui->face() == 0, "MIX opens on itself");
     r.key(Key::Right); ok(r.ui->mixPages().page() == MixPages::Scope, "the right arrow goes to SCOPE");
@@ -70,6 +72,7 @@ void crossesInTwoBars() {
     static uint8_t arena[gfx::kFrameArenaBytes];
     const auto boatAt = [&](int gstep) {   // the column its hull begins at, screen px
         Rig r;
+        r.sv.readsWork = false;
         r.mixPage(MixPages::Scope);
         r.tp.playing = 1; r.tp.gstep = gstep; r.tp.shownStep = (int16_t)(gstep % cap::kStepsPerBar); r.tp.pstep = (uint16_t)(gstep % cap::kStepsPerBar);
         gfx::Canvas cv(arena, sizeof arena);
@@ -179,7 +182,7 @@ void presets() {
         ok(fxValues(o.fx(), view, 0)[back] == 90, name + ": RETURN stays");
         o.r.key(Key::Spare);
         ok(o.value(kLast) == send, name + ": and so does the lane's send");
-        o.turn(2, 3); o.r.key(Key::Spare);
+        o.turn(3, 3); o.r.key(Key::Spare);
         ok(o.value(kPreset) == "YOUR OWN", name + ": a knob turned makes it your own");
         o.turn(kPreset, -1);
         ok(p.choice() == n - 1, name + ": to the left, the wildest comes first");
@@ -389,7 +392,7 @@ void saysWhatToTurn() {
 // The lane's own EQ and everything's have the same three knobs in the same three places, and each turns its own
 void bothEqs() {
     Open lane(MixPages::LaneEq), all(MixPages::Eq);
-    for (int i = 0; i < 3; ++i) {   // count-ok: LOW MID HIGH
+    for (int i = 0; i < 3; ++i) {
         ok(lane.label(i).substr(0, all.label(i).size()) == all.label(i), "the same name in the same place: " + lane.label(i) + ", " + all.label(i));
         const FxSettings fx = lane.fx();
         const Sound was = all.r.pj->sounds[kLane];
@@ -398,7 +401,7 @@ void bothEqs() {
         ok(!memcmp(&was, &all.r.pj->sounds[kLane], sizeof was) && memcmp(&fx, &all.fx(), sizeof fx), "the gold one turns the mix alone");
     }
     // the frequency under LOW and the one under HIGH, a lane's and the mix's alike: from the same place, over the same travel
-    for (const int i : {4, 6}) {   // count-ok: their places
+    for (const int i : {4, 6}) {
         Open l(MixPages::LaneEq), a(MixPages::Eq);
         ok(l.label(i).substr(0, a.label(i).size()) == a.label(i) && a.label(i) == (i == 4 ? "LOW FREQ" : "HIGH FREQ"), "the same name in the same place: " + l.label(i));
         ok(l.value(i) == a.value(i) && a.value(i) == (i == 4 ? "220 Hz" : "3.2 kHz"), "and it starts where it always was: " + l.value(i) + ", " + a.value(i));
@@ -411,10 +414,10 @@ void bothEqs() {
         const float half = l.cell(i).bar;
         ok(half > 0.99f, "its bar is full at the top");
     }
-    lane.turn(4, 9); lane.turn(6, 9);   // count-ok: as above
+    lane.turn(4, 9); lane.turn(6, 9);
     lane.r.markedKey(Key::Clear);
     ok(lane.value(4) == "220 Hz" && lane.value(6) == "3.2 kHz", "CLEAR puts the corners back too");
-    for (int i = 0; i < 3; ++i) ok(!lane.r.pj->sounds[kLane].colour[engines::colour::LOW + i], "CLEAR on the lane's puts its three back");   // count-ok: as above
+    for (int i = 0; i < 3; ++i) ok(!lane.r.pj->sounds[kLane].colour[engines::colour::LOW + i], "CLEAR on the lane's puts its three back");
     lane.r.key(Key::SongK);
     ok(lane.r.pj->sounds[kLane].colour[engines::colour::LOW], "and UNDO brings them back");
 }

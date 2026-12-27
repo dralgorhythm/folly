@@ -22,7 +22,7 @@ differ from a row, fix the row. `tools/doc_refs.py` fails on a citation that has
 | L12 | TEMP takes knob turns on sound, world, mix and effects; never tempo, model or source changes, never key presses. Letting go sends everything home on one landing: PUNCH (a hard cut, the default) or GLIDE |
 | L13 | FILL on a plain step lane follows the lane's Energy response: an accent and a ratchet on its last hit of the bar, except a kick, which only accents. A Ground that rests at Peak keeps the accent, on every step and phrase hit, without the roll |
 | L14 | PRINT turns what a lane just played into its steps: the window is the Ground's length, the steps are replaced, and it is one UNDO |
-| L15 | The table has one When, one What and one Where place. A new card covers the one there; lifting it brings that back, one level deep. A Starter is not a table card: it makes the Ground. Cards land and lift on the bar line, SHIFT means now |
+| L15 | The table has one When, one What and one Where place. A new card covers the one there; lifting it brings that back, one level deep. A Starter is not a table card: it makes the Ground. Cards land and lift on the line LANDS says, the bar unless the player turned it |
 | L16 | What a card can do is a fixed set of effects (`CardDo` in `app/Cards.h`), each aimed by role ("busiest lane"), never by lane number. An offset may ramp in over bars; lifting is always a plain jump |
 | L17 | Power-on resumes the last song, or loads the demo. Work is kept on STOP. A save holds the table and the hand, never a held TEMP |
 | L18 | Lane lights: lit is selected, a blink is a hit; while a key is held they answer only that key. Left bar: level. Right bar: the bar clock, brighter with Energy |
@@ -35,6 +35,7 @@ differ from a row, fix the row. `tools/doc_refs.py` fails on a citation that has
 | L25 | Chance is dealt from the Ground's seed, so a song plays the same from every PLAY; a reseed is the way to new dice |
 | L26 | A card may have a LIFE in bars; when it ends the card lifts itself on the bar line, as a hand would |
 | L27 | Two hands. The left corner key (KNOBS, a ring with a line) is for the knobs and the right one (SHIFT, nine dots) for the keys, and neither does the other's job. A key that comes up with nothing used was a tap; one that was used while down was a hold. A page held and used is borrowed, and springs back. One slow click is one step on every knob, and a quick turn crosses it (`app/KeyFeel.h`, ctest two_hands, knob_feel) |
+| L28 | SHIFT + a key is that key's job for everybody, the same on every page: HOME the song, SOUNDS a kit, STEPS and NOTES the lane keys, MUTE the break, PLAY the whole song, three bars a save (`app/UiBand.cpp`). A key with nothing for everybody does what it does alone |
 
 ## Choices of feel (T)
 
@@ -54,7 +55,7 @@ Decided by ear or eye, so a change to one is a question for the owner, not a ref
 | T28 | Changing an effect's model dips for a few ms and drops the old tail: it is setup, not performance |
 | T32 | Where a Ground says so, play a turnaround chord |
 | T33 | The demo set's chords, around A minor with one borrowed major |
-| T34 | The INFO key opens HARMONY first; the settings are one arrow away |
+| T34 | The I key is HARMONY; the settings are nine dots + the MIDI key (top right F) |
 | T38 | Phrases come from plain `.mid` files in a folder on the card |
 | T43 | Browsing may read the card while playing; nothing that lands on a bar line may |
 | T44, T45 | Our own factory samples are CC0; the first pack stays under 6 MB on the card |
@@ -70,7 +71,7 @@ Decided by ear or eye, so a change to one is a question for the owner, not a ref
 | 2 | Sound: a lane is a sound; ten patches share one voice pool; engines come in families (Drum, Synth, Body, Sample) and are written for this chip |
 | 3 | Rhythm: worlds propose hits, steps are the ground truth. Integers only, counter-based dice, CYCLE restores a world's state, Energy cuts by rank outside the world |
 | 4 | Modulation: world readings move sounds through a sound's movers (MOD), applied last, inside the engine |
-| 5 | The panel: nine page keys as When (WORLD, NOTES, STEPS), What (EXCITE, BODY, COLOUR), Where (MOD, FX, MIX). Everything lands on the bar line; SHIFT means now |
+| 5 | The panel: nine page keys as When (WORLD, NOTES, STEPS), What (EXCITE, BODY, COLOUR), Where (MOD, FX, MIX). Everything lands on the bar line, or the line LANDS says; SHIFT means everybody |
 | 6 | Performance: a value is saved, then Ground, card, TEMP and step lock, with listens last. The interrupt applies landings from a queue. No landing waits for the card |
 | 7 | Content: what may ship and under which licence (now `docs/RELEASE_LICENSING.md`) |
 | 8.1 | The order things were proved in: history |
@@ -82,7 +83,7 @@ Decided by ear or eye, so a change to one is a question for the owner, not a ref
 | 12.3 | Every effect that is awake fits in 5 units together; an amp is priced as lanes. Measured costs: `docs/LEDGER.md` |
 | 13 | A project is one file that holds all it plays, so only loading reads the card |
 | 13.1 | The song row: Grounds in the order they play, how many times, and the changes that land inside them |
-| 13.2 | DECK's first face, HAND: the three places, the ten hand cards, a cursor that picks one |
+| 13.2 | HAND: the three places, the ten hand cards, a cursor that picks one |
 | 13.3 | Round, takes and recorded knob moves on the song row |
 | 14, 14.2 | Harmony: one chord the whole band hears. PITCH says how a lane follows: FREE, KEY (a degree of the scale), CHORD (a chord tone), or AUTO by the sound's role. STRAY lets a note land one step off |
 | 14.3 | A Ground's progression: chord slots as degrees, RATE, LENGTH, WANDER, BORROW from the parallel scale, and what moves it on |

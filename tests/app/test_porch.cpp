@@ -34,7 +34,7 @@ int pass(Rig& r, uint32_t ms) {   // time goes by; how much of what sounds was n
         r.sv.now += kTick;
         r.ui->tick();
         for (LiveHit h; r.tp.live.pop(h);) {
-            theirs += !h.up && h.vel < 100;   // count-ok: Ui::kLiveVel
+            theirs += !h.up && h.vel < 100;
         }
     }
     return theirs;

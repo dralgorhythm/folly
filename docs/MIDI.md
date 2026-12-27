@@ -1,6 +1,6 @@
 # MIDI DIN control
 
-How the four sockets are used is on CABLES (nine dots and PROJECTS), and with KNOBS held (`app/Wires.h`). It belongs to the instrument: no song changes it, and it is kept
+How the four sockets are used is on CABLES (nine dots + top right F), and with KNOBS held (`app/Wires.h`). It belongs to the instrument: no song changes it, and it is kept
 in `MY FOLLY/CABLES.TXT`. On CABLES, UNDO takes back the last turn there (a run of turns within a second is one), and CLEAR, pressed
 again when it asks, puts every socket as a new instrument has it. Anywhere else UNDO is the song's: straight after one of these knobs it says so, and what in the song it would take back if pressed again.
 
@@ -43,7 +43,7 @@ screen. A held key ends on the lane where it began.
 
 ## What a lane sends
 
-LANES (nine dots and PROJECTS, then FACE ON) has it, and it is the song's (`Sound::out`, app/Model.h). Every setting starts as nothing changed, so an older song sends what it
+LANES (nine dots + top right F, then FACE ON) has it, and it is the song's (`Sound::out`, app/Model.h). Every setting starts as nothing changed, so an older song sends what it
 always did.
 
 - **SENDS TO** is the channel its notes go out on. The first click goes on from the channel it shows. `SAME` is the one it hears on, or a free one for a tune on lanes 8 to 10 (app/MidiMap.h).
@@ -69,9 +69,9 @@ a clock all the time; a START that comes in then is told on screen (`START IGNOR
 
 Following, the steps, the delay and the tempo on screen follow what comes in. The song keeps its own tempo: TEMPO still turns that one.
 
-On a MIDI clock, START plays the song from the slot picked if DECK's SONG is open, and loops the Ground on show from any other page. STOP and CONTINUE go on where the
+On a MIDI clock, START plays the song from the slot picked if the song's page (nine dots + L) is open, and loops the Ground on show from any other page. STOP and CONTINUE go on where the
 song was. A machine that says where it is (Song Position Pointer) takes the song there: the slot, the time round and the step, with the mutes, cards and FILL it would
-have there. Past the end of a song that stops, Folly is silent. On pulses, PLAY on DECK's SONG plays the song.
+have there. Past the end of a song that stops, Folly is silent. On pulses, PLAY on the song's page plays the song.
 
 When pulses come back after three or more are left out (and a fifth of a second), Folly begins again at step 1 with the other machine. A tempo that falls to under
 a third from one pulse to the next looks the same, and does the same.
@@ -97,7 +97,7 @@ MIDI clock, what comes in is passed on; following pulses, they go out as a clock
 A lane sends the notes it plays on its MIDI CH. Lanes that share a channel each send one trigger note, so drums on channel 10 play a drum machine.
 
 Lanes 8 to 10 start on channel 10. While one of them shares it with another lane and plays a tune (a bass, chords, a lead, a pad, or a synth with no role), its own notes go out on a
-channel no lane is on: 8, 9 or 11, or the next free one. INFO shows it. A MIDI CH you choose is used as it is, and the exported MIDI file has the same notes on the
+channel no lane is on: 8, 9 or 11, or the next free one. The MIDI page (nine dots + top right F) shows it. A MIDI CH you choose is used as it is, and the exported MIDI file has the same notes on the
 same channels.
 
 **THRU** sends on what comes in at MIDI IN, notes and controls but no clock (Folly sends its own, or the one it follows). A note's end goes on if its start did, also after
@@ -119,11 +119,11 @@ returns, so no lane plays twice; an end never is (`midi/Echo.h`). Ticks alone pr
 ## A keyboard that sets the chord
 
 Notes on the channel CHORDS ON names (KNOBS held on CABLES; **16** from the start, or OFF) are the chord every KEY and CHORD lane follows, unless a lane is on that channel. A keyboard stuck on another channel does the same while
-INFO's key is held.
+HARMONY's key is held.
 
 - **One finger** is the chord built on that note. **More** are the chord of the key they fit best: a seventh, a ninth or an inversion is still its chord. Notes from the
   parallel major or minor give a borrowed chord (D F# A in A minor is IV borrowed). Notes that fit neither say NO CHORD IN KEY and change nothing.
-- **Playing**, the chord sounds from the next bar line (SHIFT held: from the next step) and stays while you hold any of its keys. Let go before the bar's last beat and
+- **Playing**, the chord sounds from the next bar line (or the line LANDS says) and stays while you hold any of its keys. Let go before the bar's last beat and
   the Ground's own chords go on. With REC on, each bar you hold is written into the Ground's chords.
 - **Stopped**, a chord is written at HARMONY's slot cursor when you lift a finger, and the cursor moves on. The lanes that play chords sound it, a step long.
 
@@ -135,7 +135,7 @@ They are read in the song's key, when Folly starts and at each load; change KEY 
 
 ## Teach a controller a knob
 
-Hold INFO's key, turn the knob, then move the controller. The knob itself stays where it was while you teach it.
+Hold HARMONY's key, turn the knob, then move the controller. The knob itself stays where it was while you teach it.
 
 - **Which knobs:** the ones that play. A sound's engine and COLOUR knobs, every knob on a sampler lane's pages but the sample itself, a mover's DEPTH, the effects, a World's
   knobs, a lane's THIN, the master. A list that picks a sample or a wave, an effect's MODEL, tempo or a step's own values say NO CONTROLLER FOR it, and
@@ -148,8 +148,8 @@ Hold INFO's key, turn the knob, then move the controller. The knob itself stays 
 - **0 to 127 is the whole knob**, travelled as your hand turns it: a level or a time moves in small steps where small steps are heard. A knob with its rest in the middle
   rests at 64. It jumps to where the controller is.
 - **TEMP held**, a controller's moves go home on release like any knob's. UNDO takes a sweep back as one.
-- **To forget:** hold INFO's key, turn the knob, press the small ring. A knob that has none says so, and the lane keeps its steps.
-- One controller a knob, one knob a controller, 32 in all. TAUGHT (nine dots and PROJECTS, then FACE ON twice) lists them, each by the name and the page the knob has on the panel; one that has learned nothing is named at the foot with its job from the table above, if it has one; a controller that is moved comes to its row, and CLEAR, pressed again when it asks, forgets the row (UNDO, straight after, brings it back). The knob beside ROW is the row's own, so it can be set from there; the mark on a row's bar is where that knob stands, the bar where its controller does. They belong to the instrument, not the song, and are kept in `MY FOLLY/MIDI.TXT` (written once you stop).
+- **To forget:** hold HARMONY's key, turn the knob, press the small ring. A knob that has none says so, and the lane keeps its steps.
+- One controller a knob, one knob a controller, 32 in all. TAUGHT (nine dots + top right F, then FACE ON twice) lists them, each by the name and the page the knob has on the panel; one that has learned nothing is named at the foot with its job from the table above, if it has one; a controller that is moved comes to its row, and CLEAR, pressed again when it asks, forgets the row (UNDO, straight after, brings it back). The knob beside ROW is the row's own, so it can be set from there; the mark on a row's bar is where that knob stands, the bar where its controller does. They belong to the instrument, not the song, and are kept in `MY FOLLY/MIDI.TXT` (written once you stop).
 
 ## MORPH: a pedal into your last TEMP hold
 
@@ -160,4 +160,4 @@ it, and between them they all move together.
   is down and your hand has it.
 - A knob you turn by hand while the pedal is down stays where you put it. The pedal has it again the next time it leaves the bottom.
 - The next TEMP hold that turns something replaces it. Loading a song empties it. A turned knob of an engine the lane no longer plays stays where it is.
-- For another controller than CC 89, hold INFO's key, press TEMP, move the controller. The small ring instead forgets it.
+- For another controller than CC 89, hold HARMONY's key, press TEMP, move the controller. The small ring instead forgets it.

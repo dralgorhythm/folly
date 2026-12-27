@@ -15,7 +15,7 @@ constexpr int kKnobs = 8;   // count-ok: the panel's
 const RandomHands::Gesture RandomHands::kGestures[] = {
     {16, &RandomHands::playLanes}, {6, &RandomHands::holdLanes}, {22, &RandomHands::turnKnobs}, {8, &RandomHands::temp},     {5, &RandomHands::fill},
     {8, &RandomHands::withKey},    {8, &RandomHands::steps},     {6, &RandomHands::doors},      {6, &RandomHands::loadSong}, {2, &RandomHands::saveSong},
-    {6, &RandomHands::sounds},     {6, &RandomHands::deck},      {3, &RandomHands::round},      {3, &RandomHands::take},     {3, &RandomHands::knock},
+    {6, &RandomHands::sounds},     {6, &RandomHands::deck},      {3, &RandomHands::round},      {3, &RandomHands::take},     {3, &RandomHands::theBreak},
     {4, &RandomHands::finds},      {5, &RandomHands::undo},      {4, &RandomHands::stopAndGo},  {8, &RandomHands::anyKeys},  {5, &RandomHands::rest},
     {10, &RandomHands::playKeys},
 };
@@ -129,21 +129,15 @@ void RandomHands::take() {   // REC, keys and knobs, and off again
     for (int n = 3 + roll(10); n > 0; --n) { if (roll(3)) lane(roll(cap::kLanes), roll(4)); else turns(roll(kKnobs), 2 + roll(6), roll(2) ? 1 : -1); wait(roll(8)); }
     tap(Key::Rec);
 }
-void RandomHands::knock() {   // the shore, stopped: a rhythm, the answer, and gone in the middle of it or not
-    add(Do::Stop);
-    tap(Key::Lane);
-    tap(Key::Info);
-    shifted(Key::Right);   // (nine dots: on HARMONY the arrows alone walk its jetty)
-    wait(roll(90));
-    for (int n = 3 + roll(6); n > 0; --n) { lane(roll(cap::kLanes), 1); wait(2 + roll(12)); }
-    wait(roll(100));
-    if (roll(2)) tap(Key::Lane);
+void RandomHands::theBreak() {   // everybody out, some back one by one, and the rest
     add(Do::Play);
+    shifted(Key::Mute);
+    wait(30 + roll(60));
+    if (roll(2)) { down(Key::Mute); for (int n = 1 + roll(3); n > 0; --n) { lane(roll(cap::kLanes), 1); wait(roll(20)); } up(Key::Mute); wait(roll(60)); }
+    tap(roll(4) ? Key::Mute : Key::SongK);
 }
 void RandomHands::finds() {
-    tap(Key::Lane);
-    tap(Key::Info);
-    for (int n = 0; n < 2; ++n) shifted(Key::Right);   // count-ok: FINDS is the second face on
+    shifted(Key::Glob);
     turns(roll(2), 5 + roll(30), roll(2) ? 1 : -1);
     wait(roll(20));
 }

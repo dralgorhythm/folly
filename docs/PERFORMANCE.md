@@ -10,7 +10,7 @@ fast code in the `embedded-perf` skill.
   now borrow from the next, so the average limits what fits, and the load control thins the sound by the average too.
 - **Samples' memory:** the tightest of all. With a full card it is a few dozen KB over its floor.
 - **Flash:** nearly all of what lies over its floor is given out, so whatever adds code brings its own room. What is free today, and for whom: the issue labelled `queue`.
-- **Fast memory:** little in DTCM and ITCM, and about 4 KB over its floor in RAM_D1: the pages' notes left it for SDRAM, and 23 KB more of the sound's code came (#1176). The stack has about 1 KB more than the margin it must keep.
+- **Fast memory:** little in DTCM and ITCM, and about 7 KB over its floor in RAM_D1: the pages' notes left it for SDRAM, and 38 KB more of the sound's code came (#1176). The stack has about 1 KB more than the margin it must keep.
 - **Screen:** on card K12 none of 74 pages took more than 33 ms for a picture. One picture did while presets were scrolled (106 ms).
 
 ## How sure a number is
@@ -19,7 +19,7 @@ fast code in the `embedded-perf` skill.
 |---|---|---|
 | **measured** | a card or the probe read it on the board; the card's name says which build | for that build. Older cards describe older code |
 | **counted** | from the linked image, or instructions in the emulator | to the byte or the instruction, for the commit named. Instructions are not time |
-| **modelled** | `tools/board_cost.py`: instructions plus the waits for memory | the mean of a song within about 10%, if the song is played as the card plays it; a single block or a small part, much less (below) |
+| **modelled** | `tools/board_cost.py`: instructions plus the waits for memory | the mean of a song within about 10%, its dearest block within 5 points, if the song is played as the card plays it; a small part, much less (below) |
 | **estimated** | worked out by hand from the others | as a direction |
 
 Write the word, the commit or card, and the command beside any number you add. A total goes in the table below, a limit in LEDGER, a card's reading in the log.
@@ -121,22 +121,24 @@ Main at `681adb1d` against `0a06548f`, the build on card K20: every song for 9 s
 
 ## How far to trust the model
 
-It was fitted to cards K7 and K10, then compared with two it had not seen. Here is K12 (851f1e45, both sides; the model played 20 s, the card 20 to 60). *Thinned*: the
-board's load control took something away and the model's was off. Shares of a block:
+It was fitted to cards K7 and K10. Here it is beside K20 (0a06548f1, the card's own build on both sides): 30 s a song, every lane on, FILL held from the middle on. Shares of a block:
 
-| Scene | Mean, model | Mean, board | Dearest, model | Dearest, board |
+| Song | Mean, model | Mean, board | Dearest, model | Dearest, board |
 |---|---:|---:|---:|---:|
-| Demo, every lane on | 25.5 | 24.2 | 47.8 | 42.9 |
-| Full mix | 35.0 | 36.1 | 72.5 | 74.8 |
-| VENDING MACHINE | 46.1 | 43.1 | 70.7 | 85.0 |
-| MIRROR BALL | 42.5 | 45.5 | 65.9 | 75.1 |
-| RUSH HOUR | 29.9 | 31.3 | 67.4 | 84.2 |
-| FAULT LINE | 28.8 | 31.2 | 47.1 | 83.0 |
-| NIGHT MAP, thinned | 34.2 | 32.4 | 53.2 | 83.3 |
-| TWO WEATHERS, thinned | 38.2 | 36.3 | 65.0 | 97.3 |
+| Demo set | 22.7 | 23.8 | 45.2 | 41.6 |
+| NIGHT MAP | 33.0 | 31.5 | 58.1 | 53.7 |
+| TWO WEATHERS | 32.1 | 33.4 | 64.2 | 67.5 |
+| RUSH HOUR | 34.0 | 34.7 | 90.5 | 89.5 |
+| FAULT LINE | 30.8 | 33.9 | 54.2 | 55.0 |
+| SUNDAY RADIO | 36.7 | 39.9 | 69.6 | 66.1 |
+| KITE SEASON | 47.1 | 48.9 | 84.8 | 90.1 |
+| LEMON SODA | 40.2 | 46.4 | 84.4 | 85.7 |
 
-- **The mean holds:** within 3 points, or 8% of itself, in every scene. K11 said the same (within 6% in the three scenes that could be compared).
-- **The dearest block of a song does not:** the board's was 9 to 36 points higher. The model leaves out the block in which a song comes in. Take a peak from a card.
+- **The mean is 2 points low** on average, LEMON SODA's 6. The main loop throws some of the sound's code out of the cache: the board lies about a fifth of the way from this table to `--cold`.
+- **The dearest block is right on average,** and up to 5 points off for one song. With twelve effects and the load control on, MIRROR BALL was 1.5 under and KITE SEASON 6 over. VENDING MACHINE was 14 over, not yet explained.
+- **Only `--as-card` may be set beside a card.** The plain table plays a few seconds without FILL, and a song's dearest block comes later: beside 9 s of it, FILL and the second time through a tune add 8 points on average, 17 in RUSH HOUR.
+  Until 27 December the two were compared as they were, and this page said that the board's dearest blocks were 9 to 36 points higher than the model's. `load_max_at` in a part's line is the block to look for (`at` in the table).
+  The model leaves out the block in which a song comes in over another.
 - **A part is nearer than it was, not exact.** In VENDING MACHINE the sampler is right to a tenth of a point (10.3), the effects half a point high, the lanes' voices 3 high; in MIRROR BALL the voices are 1.5 low.
 - **Play a song as the card does.** Starters got card kits after K11, and until 24 December the tool went on playing them on the factory kits: 3 to 30 points too low
   (`--bare` still does it). **A song's figure from before that day, here, in an issue or in a pull request, is too low**, and so is a sum over songs. A saving measured there still
@@ -203,11 +205,9 @@ The ITCM list ages as the sound's code moves: a day-old one cost another 1.1 poi
 of running them from SDRAM saves at most half a point for 20 KB of it (modelled), so it is not done. How much a pull request may add
 now is in the issue labelled `queue`.
 
-The busy code that stays in flash can lie there in an order of its own (`firmware/platform/code_order.ld`, `tools/board_cost.py --order`): a song runs 13 to 25 KB of it in a block, which fits
-the 32 KB cache, but in the linker's order its lines throw each other out. For 83 B and no instruction more, 37 songs' mean falls by 0.6 points, with effects on four lanes by 0.9, KITE SEASON with
-twelve effects by 1.9; the dearest blocks and `--cold` stay as they were, for those wait for code that wasn't there at all (modelled, cfe06022). It ages in days: four merges later the same list
-gained nothing and six heavy songs' dearest blocks stood a point higher, and a fixed place for every function kept half the gain for 3.5 to 6 KB. So the list on `main` is empty, and it is made
-last, for the card a release is cut from (`docs/RELEASE.md`). A list for ITCM picked anew on top of it gained nothing.
+The busy code that stays in flash can lie there in an order of its own (`firmware/platform/code_order.ld`, `tools/board_cost.py --order`), so that its lines don't throw each other out of
+the cache. It was worth 0.6 to 1.9 points of the mean until ROOM, a lane's DELAY and the Movers ran from RAM_D1 (PR 2187). Now it is worth 0.2, the dearest blocks don't move (modelled), and it
+ages in a few merges. So the list is empty, for a release too. If `DBOY_MORE_SOUND_IN_D1` is ever turned off, count it again.
 
 ## Room that nobody uses yet
 

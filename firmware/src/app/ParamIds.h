@@ -3,15 +3,15 @@
 
 // The parameter-id registry: every synth, sampler and FX parameter named by the unit that owns it and an index that only ever grows inside that unit
 // (architecture contract §0, issue #123). A file, a lock, a route, a preset, a card, a MIDI map or the web schema names a parameter by its ParamId, never
-// by where it sits on a page today. Ids are append-only: a new parameter is a new row at the end of its unit with the unit's next index; a row is never
+// by where it sits on a page. Ids are append-only: a new parameter is a new row at the end of its unit with the unit's next index; a row is never
 // removed, renumbered or pointed at another knob. The committed list, tests/core/ids/params.ids, is one `<Unit>.<index> <name>` line per row: append
 // the new row's line there too (check_ids.py holds that file to main's, tests/app/test_param_ids.cpp holds this table to it). No reserved ranges: a
 // unit's indices are 0, 1, 2 ... with no gaps kept for later.
 //
-// A row says where the parameter lives today (page and slot, free to move) and its identity name (frozen). The descriptor, its label, range, unit and
+// A row says where the parameter lives (page and slot, free to move) and its identity name (frozen). The descriptor, its label, range, unit and
 // default, is NOT copied here: paramDesc() reads it from the page tables in Params.cpp and FxParams.cpp, so each fact has one home.
 //
-// Phase A: locks are still stored by the legacy key page * 8 + slot (lockKey below), so sampler lanes' MOD and GRIT rows share their key with the
+// At run time a lock's key is page * 8 + slot (lockKey below), so sampler lanes' MOD and GRIT rows share their key with the
 // retired Cathode rows: the storage (a lane's pages, a part's pages) says whose value it is. Included by app/Params.h after its page enums; include either.
 #include "app/Params.h"
 #include "core/ParamId.h"
@@ -45,7 +45,7 @@ enum RowFlag : uint8_t { kRowSetup = 1 };
 
 struct ParamRow {
     ParamId id;
-    uint8_t page;       // PageId, or FxView for an FX unit: where the knob is today, free to move
+    uint8_t page;       // PageId, or FxView for an FX unit: where the knob is, free to move
     uint8_t slot;       // the knob on that page, 0..7 (an FX unit: the value's index in its view, 8 and up holding no knob there yet)
     const char* name;   // its identity name, one token, frozen with the id (made from the page and label at the start; a relabel leaves it)
     uint8_t flags = 0;  // RowFlag
@@ -232,7 +232,7 @@ inline constexpr ParamRow kParamRows[] = {
     R(unit::FxSend, 0, FX_SENDS, 0, "SENDS.DELAY"),
     R(unit::FxSend, 1, FX_SENDS, 1, "SENDS.REVERB"),
     R(unit::FxSend, 2, FX_SENDS, 2, "SENDS.CHORUS"),
-    // X10: each slot's model and its CHARACTER, values 8 and 9 of the effect (no knob on today's eight-knob view: app/FxSettings.h)
+    // X10: each slot's model and its CHARACTER, values 8 and 9 of the effect (no knob on the eight-knob view: app/FxSettings.h)
     RS(unit::FxDelay, 8, FX_DELAY, kFxModel, "DELAY.MODEL"),
     R(unit::FxDelay, 9, FX_DELAY, kFxCharacter, "DELAY.CHARACTER"),
     RS(unit::FxReverb, 8, FX_REVERB, kFxModel, "REVERB.MODEL"),
@@ -297,8 +297,7 @@ constexpr bool paramRowsInRange() {
 static_assert(detail::paramRowsUnique(), "a ParamId or a knob appears twice in kParamRows");
 static_assert(detail::paramRowsInRange(), "a kParamRows row names a unit missing from kParamUnits, no page or slot, or a name that is not one token");
 
-// ---- lock keys (phase A): a key packs page and slot (page * 8 + slot), the C version of the mockup's "PAGE:i" strings; the step's lock list and the
-// project file store it. lockKey(page, param) is the shim the call sites keep until the cutover; paramKey(row) is the same key from the registry.
+// ---- run-time lock keys: page * 8 + slot. paramKey(row) is the same key from the registry.
 inline uint8_t lockKey(int page, int param) { return (uint8_t)(page * kParamsPerPage + param); }
 inline int lockPage(uint8_t key) { return key / kParamsPerPage; }
 inline int lockParam(uint8_t key) { return key % kParamsPerPage; }

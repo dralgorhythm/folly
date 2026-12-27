@@ -5,6 +5,20 @@ Every knob on every built page, by its on-screen label. Instructions name a knob
 Knobs sit in two rows of four, above and below the screen. `—` is a knob that does nothing there; *italic* is greyed (it says why when turned,
 or is listed in `tests/app/golden/controls_blank.txt`).
 
+## Where a new page starts
+
+Design the page first: its picture, its hands, its sound. Where nothing better decides, start here.
+
+1. **First:** what it is, or what you reach for first.
+2. **Last:** how much comes out, if anything does. A knob that is both goes last.
+3. **Families stay together,** in the order you'd say them (ATTACK, DECAY, SUSTAIN, RELEASE).
+4. **Effects end** tone, low guard, wet.
+5. **KNOBS brings a relative** to the same place. On EXCITE the first is TYPE.
+
+Leave any of these for a better page. A place may stay empty (DBOY_CONTROLS_ADD=1 lists it). Never move or rename a knob to quiet a note under "Unusual places".
+
+## Every page
+
 | Page | Face | Lane | Top row | Bottom row |
 |---|---|---|---|---|
 | HOME | HOME | any | TEMPO · ALL FILTER · ENERGY · MAIN | DELAY 1 · FILTER 1 · THIN 1 · LEVEL 1 |
@@ -12,11 +26,11 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | NOTES | NOTES | any | PITCH · ROOT · *BASE* · *STRAY* | ARP · *ARP RATE* · *ARP OCT* · SLIDE |
 | STEPS | STEPS | any | PATTERN · HITS · ROTATE · FILL | RATE · LENGTH · LILT · LEAN |
 | EXCITE | OSC | PRISM | MODEL · SHAPE · TIMBRE · MORPH | BANK · OSC2 LEVEL · SUB · NOISE |
-| EXCITE | OSC 2 | PRISM | OSC2 TUNE · OSC2 SHAPE · OSC2 FINE · RING | OSC2 BANK · OSC1 LEVEL · SUB OCT · SUB TUNE |
-| EXCITE | VOICE | PRISM | TUNE · FINE · STACK · DETUNE | STACK MIX · SUB INV · GAIN · VEL>TIMBRE |
+| EXCITE | OSC 2 | PRISM | RING · OSC2 SHAPE · OSC2 TUNE · OSC2 FINE | OSC2 BANK · OSC1 LEVEL · SUB OCT · SUB TUNE |
+| EXCITE | VOICE | PRISM | TUNE · FINE · STACK · DETUNE | STACK MIX · SUB INV · VEL>TIMBRE · GAIN |
 | BODY | FILTER | PRISM | CUTOFF · RESO · ENV · DECAY | TYPE · DRIVE · KEY TRACK · VEL>CUT |
 | BODY | AMP | PRISM | ATTACK · DECAY · SUSTAIN · RELEASE | ATK CURVE · GATE · LOW CUT · HI CUT |
-| BODY | FILTER 2 | PRISM | CUTOFF · RESO · ENV · BALANCE | TYPE · ROUTE · KEY TRACK · ENV>TIMBRE |
+| BODY | FILTER 2 | PRISM | CUTOFF · RESO · ENV · ENV>TIMBRE | TYPE · ROUTE · KEY TRACK · BALANCE |
 | COLOUR | COLOUR | PRISM | FILTER · RESO · ENV · ENV DECAY | DRIVE · BITS · RATE · DRIFT |
 | COLOUR | GRIT | PRISM | COMPAND · WOW · LOOP ERR · GRIT MIX | CLIP · GRIT BITS · GRIT RATE · GRIT DRIFT |
 | WHOLE MIX | FILTER | any | FILTER · RESO · MODEL · KEEP LOW | DRIVE · BITS · RATE · GRIT MIX |
@@ -25,23 +39,23 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | WHOLE MIX | MOVERS | any | TO FILTER · TO WIDTH · TO HIGH · TO REVERB | RATE · RATE · FOLLOW · FOLLOW |
 | WHOLE MIX | ONE MOVER | any | TO · DEPTH · RATE · SOURCE | SKEW · PHASE · *FADE* · *START* |
 | FX | EMPTY | any | EFFECT · *MODEL* · *PRESET* · PLACE | — · — · — · — |
-| FX | DELAY | any | TIME · FEEDBACK · TONE · SPREAD | MOD · AGE · LOW CUT · WET |
-| FX | ROOM | any | SIZE · DECAY · DAMP · PRE-DLY | EARLY · DIFFUSION · LOW CUT · WET |
+| FX | DELAY | any | TIME · FEEDBACK · AGE · SPREAD | MOD · TONE · LOW CUT · WET |
+| FX | ROOM | any | SIZE · DECAY · DIFFUSION · PRE-DLY | EARLY · DAMP · LOW CUT · WET |
 | FX | CHORUS | any | RATE · DEPTH · DELAY · FEEDBACK | WIDTH · TONE · LOW CUT · WET |
-| FX | CRUSH | any | BITS · RATE · DRIVE · TONE | DRIFT · COMPAND · LOW CUT · WET |
+| FX | CRUSH | any | BITS · RATE · DRIVE · COMPAND | DRIFT · TONE · LOW CUT · WET |
 | FX | AMP | any | DRIVE · BASS · MID · TREBLE | PRESENCE · CAB · LEVEL · WET |
 | FX | PHASER | any | RATE · DEPTH · CENTRE · FEEDBACK | WIDTH · TONE · STAGES · WET |
 | FX | STUTTER | any | SIZE · EVERY · LENGTH · SPEED | FADE · TONE · LUCK · WET |
-| FX | RESONATOR | any | NOTE · CHORD · RING · TONE | WIDTH · DETUNE · LOW CUT · WET |
+| FX | RESONATOR | any | NOTE · CHORD · RING · DETUNE | WIDTH · TONE · LOW CUT · WET |
 | FX | BAD LINE | any | LOSS · REPEAT · PIECE · TOGETHER | SWIRL · TONE · LUCK · WET |
-| FX | ICE | any | DISTANCE · BEND · ECHO · SHORE | WIDTH · KEEP LOW · TONE · WET |
+| FX | ICE | any | DISTANCE · BEND · ECHO · SHORE | WIDTH · TONE · KEEP LOW · WET |
 | FX | LAMP | any | SPEED · WEIGHT · BEND · DEPTH | WIDTH · DRIVE · LOW TURN · WET |
-| FX | CREASE | any | FOLD · UNFOLD · TIME · LEAN | EDGE · KEEP LOW · TONE · WET |
+| FX | CREASE | any | FOLD · UNFOLD · TIME · LEAN | EDGE · TONE · KEEP LOW · WET |
 | FX | SINGER | any | VOICES · HARMONY · VOWEL · SAY | OPEN · HOLD · BREATH · WET |
-| WHOLE MIX | EFFECT A | any | TIME · FEEDBACK · TONE · SPREAD | MOD · SMEAR · LOW CUT · DELAY 1 |
-| WHOLE MIX | EFFECT B | any | SIZE · DECAY · DAMP · PRE-DLY | MOD · DIFFUSION · LOW CUT · REVERB 1 |
-| MIX | MIX | any | LEVEL 1 · PAN 1 · LOW 1 · HIGH 1 | COMP 1 · PUMP 1 · DELAY 1 · REVERB 1 |
-| MIX | SCOPE | any | LEVEL 1 · PAN 1 · LOW 1 · HIGH 1 | COMP 1 · PUMP 1 · DELAY 1 · REVERB 1 |
+| WHOLE MIX | EFFECT A | any | TIME · FEEDBACK · SMEAR · SPREAD | MOD · TONE · LOW CUT · DELAY 1 |
+| WHOLE MIX | EFFECT B | any | SIZE · DECAY · DIFFUSION · PRE-DLY | MOD · DAMP · LOW CUT · REVERB 1 |
+| MIX | MIX | any | REVERB 1 · PAN 1 · LOW 1 · HIGH 1 | COMP 1 · PUMP 1 · DELAY 1 · LEVEL 1 |
+| MIX | SCOPE | any | REVERB 1 · PAN 1 · LOW 1 · HIGH 1 | COMP 1 · PUMP 1 · DELAY 1 · LEVEL 1 |
 | MIX | EQ | any | LOW 1 · MID 1 · HIGH 1 · TILT 1 | LOW FREQ 1 · LOW CUT 1 · HIGH FREQ 1 · *WIDTH 1* |
 | WHOLE MIX | MIX | any | ALL FILTER · WIDTH · LOW · HIGH | COMP · PUMP LENGTH · INTO REVERB · MAIN |
 | WHOLE MIX | EQ | any | LOW · MID · HIGH · TILT | LOW FREQ · LOW CUT · HIGH FREQ · MONO LOW |
@@ -64,7 +78,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | EXCITE | SLICE | SAMPLER | MODE · SLICE · RANDOM · BEATS | FIT · RND REV · SENS · GRID |
 | EXCITE | LOOP | SAMPLER | AUTO · XFADE · UNIT · CURVE | S FINE · E FINE · SEARCH · LOOP IN |
 | BODY | FILTER | SAMPLER | CUTOFF · RESO · ENV AMT · ENV AMT+ | MODEL · DRIVE · LOW CUT · WHEEL |
-| BODY | AMP | SAMPLER | ATTACK · DECAY · SUSTAIN · RELEASE | VEL SENS · AMP LEVEL · PAN · CHOKE |
+| BODY | AMP | SAMPLER | ATTACK · DECAY · SUSTAIN · RELEASE | VEL SENS · CHOKE · PAN · AMP LEVEL |
 | COLOUR | COLOUR | SAMPLER | FILTER · RESO · ENV · ENV DECAY | DRIVE · BITS · RATE · DRIFT |
 | COLOUR | GRIT | SAMPLER | COMPAND · WOW · LOOP ERR · GRIT MIX | CLIP · GRIT BITS · GRIT RATE · GRIT DRIFT |
 | SOUNDS | SOUNDS | SAMPLER | ROLE · CATEGORY · LANE · TYPE | SCROLL · SCROLL x3 ·  · LANE ROLE |
@@ -78,14 +92,14 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | EXCITE | EXCITE | METAL | SET · TUNE · SPREAD · WAVE | RING · NOISE · LOW CUT · VEL BRIGHT |
 | BODY | BODY | METAL | LO FREQ · LO RES · LO DECAY · LO LEVEL | HI FREQ · HI RES · HI DECAY · HI LEVEL |
 | COLOUR | COLOUR | METAL | FILTER · RESO · ENV · ENV DECAY | DRIVE · BITS · RATE · DRIFT |
-| EXCITE | EXCITE | FM | RATIO · FINE · INDEX · IDX DECAY | FEEDBACK · VEL IDX · IDX HOLD · KEY IDX |
-| BODY | BODY | FM | TUNE · ATTACK · DECAY · SUSTAIN | RELEASE · CHORD · BEND · BEND TIME |
+| EXCITE | EXCITE | FM | RATIO · FINE · INDEX · IDX DECAY | FEEDBACK · KEY IDX · IDX HOLD · VEL IDX |
+| BODY | BODY | FM | TUNE · CHORD · BEND · BEND TIME | ATTACK · DECAY · SUSTAIN · RELEASE |
 | COLOUR | COLOUR | FM | FILTER · RESO · ENV · ENV DECAY | DRIVE · BITS · RATE · DRIFT |
-| EXCITE | EXCITE | MODAL | HARDNESS · NOISE · BURST · VEL HARD | BOUNCE · RISE · SCATTER · NOISE TONE |
+| EXCITE | EXCITE | MODAL | HARDNESS · NOISE · BURST · NOISE TONE | BOUNCE · RISE · SCATTER · VEL HARD |
 | BODY | BODY | MODAL | TUNE · DECAY · DAMP · POSITION | MATERIAL · STRETCH · BEND · BEND TIME |
 | COLOUR | COLOUR | MODAL | FILTER · RESO · ENV · ENV DECAY | DRIVE · BITS · RATE · DRIFT |
 | NOTES | NOTES | STRING | PITCH · ROOT · *BASE* · *STRAY* | ARP · *ARP RATE* · *ARP OCT* · *SLIDE* |
-| EXCITE | EXCITE | STRING | HARDNESS · NOISE · BURST · VEL HARD | BOUNCE · RISE · SCATTER · NOISE TONE |
+| EXCITE | EXCITE | STRING | HARDNESS · NOISE · BURST · NOISE TONE | BOUNCE · RISE · SCATTER · VEL HARD |
 | BODY | BODY | STRING | TUNE · DECAY · DAMP · POSITION | TUBE · LET GO · WOOD · BOX |
 | COLOUR | COLOUR | STRING | FILTER · RESO · ENV · ENV DECAY | DRIVE · BITS · RATE · DRIFT |
 | MOD | MOVERS | STRING | TO FILTER · TO LEVEL · TO PAN · TO REVERB | RATE · RATE · FOLLOW · FOLLOW |
@@ -98,3 +112,9 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | COLOUR | COLOUR | BOW | FILTER · RESO · ENV · ENV DECAY | DRIVE · BITS · RATE · DRIFT |
 
 Pages not built yet: (0).
+
+## Unusual places
+
+For information: a knob that most of the page's relatives have somewhere else. Meant? Keep it, there is nothing to add. Not meant? Move it.
+
+- EXCITE EXCITE (METAL): TUNE is second; 6 of 6 other sound pages have it first

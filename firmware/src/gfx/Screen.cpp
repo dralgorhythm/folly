@@ -155,11 +155,15 @@ static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active
     Str<20> lab = c.label;
     upper(lab);
     const uint32_t labC = c.ro ? kDim : c.lock ? kLock : col;
-    const int tw = plainTag(c) ? 0 : Canvas::measure(F::kDisplay600_16, c.tag.c_str(), kLs04);
+    const auto wide = [](const char* s) { return Canvas::measure(F::kDisplay600_16, s, kLs04); };
+    const int name = wide(lab.c_str()), room = kCapW - 2 * kTagPad - kTagGap;
+    const char* tag = c.tag.c_str();
+    if (c.costTag && name + wide(tag) > room) tag = GLYPH_KNOB;   // (no room for what the knob key has there: that it has something)
+    const int tw = plainTag(c) ? 0 : wide(tag);
     // LOCK, INFO or a page counter: the name on the left, the tag on the right. The name comes first: with no room for both the tag goes
     // (a lock's colour and an INFO's hatching say it too).
-    if (tw && Canvas::measure(F::kDisplay600_16, lab.c_str(), kLs04) + kTagGap + tw <= kCapW - 2 * kTagPad) {
-        cv.text(F::kDisplay600_16, x + kCapW - kTagPad, y + 7, c.tag.c_str(), c.lock ? kLock : c.costTag ? kCapInk : kDim, Align::Right, kLs04, 0, a);
+    if (tw && name + tw <= room) {
+        cv.text(F::kDisplay600_16, x + kCapW - kTagPad, y + 7, tag, c.lock ? kLock : c.costTag ? kCapInk : kDim, Align::Right, kLs04, 0, a);
         cv.text(F::kDisplay600_16, x + kTagPad, y + 7, lab.c_str(), labC, Align::Left, kLs04, 0, a);
     } else {
         cv.text(F::kDisplay600_16, x + kCapW / 2, y + 7, lab.c_str(), labC, Align::Center, kLs04, kCapW - 16, a);
@@ -449,7 +453,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     else if (ui.handHeld()) job("HAND");                       // the lane keys are the hand's cards
     else if (ui.harmonyHeld()) job("CHORDS");                  // the lane keys are chords (H04b)
     else if (ui.modHeld()) job("MOD", "TURN A KNOB");
-    else if (ui.bigSteps()) job("KNOBS", "BIG STEPS");
+    else if (ui.bigSteps()) job(app::SoundMode::onExcite(ui) ? "TOP LEFT: TYPE" : "KNOBS", "BIG STEPS");
     else if (ui.deckHeld()) job("GROUNDS");                    // the lane keys type Grounds into the song (design 13.1)
     else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; job(name.c_str()); }
     else if (pl != Place::Count) {

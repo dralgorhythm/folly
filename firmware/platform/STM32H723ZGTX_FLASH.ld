@@ -155,7 +155,6 @@ SECTIONS
     */src/app/Factory[!K]*.cpp.*(.rodata .rodata.*)
     */src/app/Starters.cpp.*(.rodata .rodata.*)
     */src/app/DemoSet.cpp.*(.rodata .rodata.*)
-    */src/app/WaveLib.cpp.*(.rodata .rodata.*)
     */src/app/Toasts.cpp.*(.rodata .rodata.*)
     */src/app/LedRules.cpp.*(.rodata .rodata.*)
     */src/app/NextPart.cpp.*(.rodata .rodata.*)

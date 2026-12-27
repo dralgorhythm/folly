@@ -1,33 +1,31 @@
 #ifndef __LEAN_LEAN_DSP_H
 #define __LEAN_LEAN_DSP_H
 
-// Primitives of the lean voice: float only, no oversampling, written from public techniques (Simper's TPT state-variable
-// filter, Zavalishin's zero-delay ladder, phase-accumulator table reads, one-pole envelopes). Everything in a block loop is plain arithmetic: any
-// transcendental function is made once per control block, never per sample, and through the short polynomials below (fitted for this file: a libm
-// call is 100-250 cycles on the Cortex-M7, and a voice made about ten of them per block).
+// DSP primitives, float only, no oversampling, from public techniques (Simper's TPT state-variable filter, phase-accumulator table reads, one-pole
+// envelopes). Transcendental functions run once per control block, never per sample, and through the short polynomials below: a libm call is
+// 100-250 cycles on the Cortex-M7.
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
 
 namespace lean {
 
-constexpr int kCtl = 16;             // samples per control block: modulation, envelopes' targets and filter coefficients move at this rate
+constexpr int kCtl = 16;             // samples per control block: modulation, envelope targets and filter coefficients move at this rate
 constexpr float kPi = 3.14159265358979f;
 
 inline float fclamp(float x, float lo, float hi) { return x < lo ? lo : (x > hi ? hi : x); }
 
-// tanh as a rational: exact at 0, odd, error below 0.4% over the range the filters use, hard-limited beyond +-3
+// A rational tanh: odd, error below 0.4% over the range the filters use, hard-limited beyond +-3
 inline float tanhFast(float x) {
     x = fclamp(x, -3.0f, 3.0f);
     const float x2 = x * x;
     return x * (27.0f + x2) / (27.0f + 9.0f * x2);
 }
 
-// ---------------------------------------------------------------------------------------------------------------------------------
-// Short-polynomial stand-ins for libm. Each is a least-squares fit on Chebyshev nodes (error figures from the fit, in float).
-inline int floorInt(float x) { const int i = (int)x; return i - (x < (float)i); }   // floorf for |x| < 2e9 (the cast truncates toward zero; a negative non-integer is one lower)
+// Short-polynomial stand-ins for libm, least-squares fits on Chebyshev nodes.
+inline int floorInt(float x) { const int i = (int)x; return i - (x < (float)i); }   // floorf for |x| < 2e9
 
-// 2^x, relative error 1e-7 (a degree-5 polynomial on the fraction, the integer part into the exponent); x is held to +-100
+// 2^x, relative error 1e-7; x is held to +-100
 inline float fastExp2(float x) {
     x = fclamp(x, -100.0f, 100.0f);
     const int i = floorInt(x);
@@ -39,7 +37,7 @@ inline float fastExp2(float x) {
     return p * two;
 }
 
-// log2(x) for a normal x > 0, absolute error 1e-7: the mantissa into [0.707, 1.414), then log2 m = s (c0 + c1 s^2 + c2 s^4), s = (m-1)/(m+1)
+// log2(x) for a normal x > 0, absolute error 1e-7: m into [0.707, 1.414), log2 m = s (c0 + c1 s^2 + c2 s^4), s = (m-1)/(m+1)
 inline float fastLog2(float x) {
     uint32_t bits;
     memcpy(&bits, &x, sizeof bits);
@@ -52,16 +50,16 @@ inline float fastLog2(float x) {
     return (float)e + s * (2.88539026f + s2 * (0.96161518f + s2 * 0.59499344f));
 }
 
-// sin(2 pi p) for p in [0, 1) (any p within a few cycles is folded), error 1e-8
+// sin(2 pi p), p within a few cycles, error 1e-8
 inline float fastSinCycles(float p) {
-    float x = p - (float)floorInt(p);          // [0, 1)
-    if (x > 0.5f) x -= 1.0f;                    // [-0.5, 0.5]
+    float x = p - (float)floorInt(p);
+    if (x > 0.5f) x -= 1.0f;
     if (x > 0.25f) x = 0.5f - x; else if (x < -0.25f) x = -0.5f - x;
     const float x2 = x * x;
     return x * (6.28318529f + x2 * (-41.3416850f + x2 * (81.6027660f + x2 * (-76.5878660f + x2 * 39.8098860f))));
 }
 
-// tan(pi u) for u in [0, 0.5): sin and cos as polynomials in u^2, relative error 2e-7 up to u = 0.3, 4e-6 at 0.49 (both filters keep u below that)
+// tan(pi u) for u in [0, 0.5): relative error 2e-7 up to u = 0.3, 4e-6 at 0.49
 inline float fastTanPi(float u) {
     const float u2 = u * u;
     const float s = u * (3.14159265f + u2 * (-5.16771063f + u2 * (2.55008646f + u2 * (-0.59834271f + u2 * 0.07775372f))));
@@ -69,8 +67,7 @@ inline float fastTanPi(float u) {
     return s / c;
 }
 
-// ---------------------------------------------------------------------------------------------------------------------------------
-// The filters. Coefficients are set per control block and ramped across it.
+// Filters. Coefficients are set per control block and ramped across it.
 struct SvfCoef { float a1, a2, a3, k; };
 
 inline SvfCoef svfCoef(float cutoffHz, float q, float sr) {
@@ -92,31 +89,29 @@ struct Svf {
         ic2 = 2.0f * v2 - ic2;
         switch (mode) {
             case 0: return v2;
-            case 1: return v1;                       // not normalised: gain Q at the cutoff, as the engine's
+            case 1: return v1;                       // not normalised: gain Q at the cutoff
             case 2: return x - c.k * v1 - v2;
             default: return x - c.k * v1;
         }
     }
 };
 
-// The engine's soft clip: x - x^3/3, held at +-2/3 beyond |x| = 1
+// x - x^3/3, held at +-2/3 beyond |x| = 1
 inline float softClip(float x) {
     if (x >= 1.0f) return 2.0f / 3.0f;
     if (x <= -1.0f) return -2.0f / 3.0f;
     return x - x * x * x * (1.0f / 3.0f);
 }
 
-// The soft clip with first-order antiderivative anti-aliasing (Parker et al., "Reducing the aliasing of nonlinear waveshaping using continuous-time
-// convolution", DAFx 2016): y = (F(x) - F(x_prev)) / (x - x_prev), F the antiderivative of softClip.
+// For the soft clip with first-order antiderivative anti-aliasing (Parker et al., "Reducing the aliasing of nonlinear waveshaping using continuous-time
+// convolution", DAFx 2016): y = (F(x) - F(x_prev)) / (x - x_prev), F = this.
 inline float softClipInt(float x) {
     const float a = fabsf(x);
     return a < 1.0f ? x * x * (0.5f - x * x * (1.0f / 12.0f)) : (2.0f / 3.0f) * a - 0.25f;
 }
-// ---------------------------------------------------------------------------------------------------------------------------------
-// The phase-distortion oscillator (the panel's WAVE = SIN with PD AMT): the phase p is bent by a two-segment map W (slope 0.5/d up to the knee d,
-// 0.5/(1-d) after it) and read through a sine, y = sin(2 pi W(p)) - (2/pi)(2d - 1) (zero mean at every knee); d = 0.5 + amount*(shape - 0.5),
-// kept two samples from the ends. The bent phase makes harmonics that fold back at high pitch, so it is generated at twice the rate and brought
-// down through a 19-tap half-band FIR (Kaiser window); the engine's is 4x with a longer filter, so the top octave is a little less clean here.
+// The phase-distortion oscillator: the phase p is bent by a two-segment map W (slope 0.5/d up to the knee d, 0.5/(1-d) after it) and read through a
+// sine, y = sin(2 pi W(p)) - (2/pi)(2d - 1) (zero mean at every knee); d = 0.5 + amount*(shape - 0.5), kept two samples from the ends.
+// Made at twice the rate, because its harmonics fold back at high pitch, and brought down through a 19-tap half-band FIR (Kaiser window).
 struct PdCoef { float knee = 0.5f, s0 = 1.0f, s1 = 1.0f, dc = 0.0f; };
 
 inline PdCoef pdCoef(float amount, float shape, float incCycles) {
@@ -146,7 +141,7 @@ struct PdTables {
 };
 inline const PdTables& pdTables() { static const PdTables t; return t; }
 
-// A slow random wander: random targets in [-1, 1) joined by straight lines, one every `seg` samples (the converter's drift uses three of them).
+// A slow random wander: targets in [-1, 1) joined by straight lines, one every `seg` samples.
 struct SlowNoise {
     uint32_t s = 1;
     int seg = 1000, pos = 0;
@@ -154,14 +149,13 @@ struct SlowNoise {
     static float draw(uint32_t& s) { s = s * 1664525u + 1013904223u; return (float)(int32_t)s * (1.0f / 2147483648.0f); }
     void seed(uint32_t sd, int segment) { s = sd; seg = segment < 1 ? 1 : segment; pos = 0; v0 = draw(s); v1 = draw(s); }
     float at() const { return v0 + (v1 - v0) * ((float)pos / (float)seg); }
-    float advance(int n) {   // n samples on; the value there
+    float advance(int n) {
         pos += n;
         while (pos >= seg) { pos -= seg; v0 = v1; v1 = draw(s); }
         return at();
     }
 };
 
-// One-pole high-pass (the HPF knob)
 struct OnePoleHp {
     float z = 0.0f;
     inline float tick(float x, float a) { const float lp = z + a * (x - z); z = lp; return x - lp; }

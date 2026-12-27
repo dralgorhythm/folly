@@ -101,8 +101,7 @@ Scene boot() {
             }};
 }
 
-// The type flip's proof (X04 #138): app::makeExactScene, its sliced lane's sample cut in four. Rendered on today's model before the flip and
-// through the converter after it: its golden must not move.
+// app::makeExactScene, its sliced lane's sample cut in four
 Scene exactScene() {
     return {"exact-v10", [](Render& o) {
                 static Project pj;

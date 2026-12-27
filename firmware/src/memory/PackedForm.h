@@ -91,12 +91,12 @@ public:
     Reader(Model& m, Second& second, const uint8_t* in) : m_(m), second_(second), start_{0xFFFFFFFFu, 0, in + 1} {   // (the first byte is always 0)
         clear(m);
         clear(second);
-        for (int i = 0; i < 4; ++i) start_.code = start_.code << 8 | *start_.in++;   // count-ok: the bytes of a uint32_t
+        for (int i = 0; i < 4; ++i) start_.code = start_.code << 8 | *start_.in++;
     }
 
     // The first `code` bytes are code.
     void read(uint8_t* const out, uint32_t bytes, uint32_t code) {
-        uint32_t back[4] = {0, 0, 0, 0};   // count-ok: LZMA keeps the last four distances, less one
+        uint32_t back[4] = {0, 0, 0, 0};   // LZMA keeps the last four distances, less one
         int state = 0;
         Place at(out, code);
         Coder c = start_;   // (never handed on, so that it stays in registers)

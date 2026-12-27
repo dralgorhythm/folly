@@ -24,6 +24,7 @@ class FxMode final {
     static constexpr int kBand = 4;   // count-ok: the knobs over the screen
     // HOME's and HAND's upper row, the whole band: TEMPO, the FILTER everything goes through (ALL FILTER), ENERGY, MAIN
     static void bindBand(Bind b[kKnobs]);
+    static void bindBandBehind(Bind b[kKnobs]);   // and behind it, while the knob key is held: SWING, ALL RESO, ALL PUMP, WIDTH
     bool describeBand(const Bind& b, Cell& c) const;   // the one of them that is an effect's; false: not it
 
     // As ModeController's: false (bar: -1) for a Bind whose id is none of the two

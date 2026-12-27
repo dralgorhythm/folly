@@ -125,10 +125,10 @@ inline int16_t loopInKey(const int16_t* sm, const int16_t* lp) { return sm[6] ==
 constexpr int kDrumChannel = 10, kDrumLane = 7;   // General MIDI's, and the first lane that starts on it
 void defaultMidi(LaneMidi midi[kLanes]);         // lanes 1-7 on channels 1-7; drum lanes 8-10 on 10 as kick 36, snare 38, closed hat 42
 
-// A sound: what a lane plays (lane i plays sound i, from the cutover), and what the engine, the effects and the governor keep their state by.
+// A sound: what a lane plays (lane i plays sound i), and what the engine, the effects and the governor keep their state by.
 constexpr int kSounds = cap::kSounds;
 static_assert(kSounds == kLanes, "a lane owns its sound");
-// A sound's letter and colour, by lane (today's seven part colours, then three more; the look's final palette is X05's).
+// A sound's letter and colour, by lane.
 inline constexpr const char* kPartName[kSounds] = {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J"};
 inline constexpr uint32_t kPartHex[kSounds] = {0xd9773f, 0x5cb8b0, 0xd0607e, 0xd6e04a, 0x8db45a, 0x9a87c8, 0x5f86bf, 0x6fc2a2, 0xc9564a, 0xdda3b4};
 using SoundId = uint8_t;
@@ -138,10 +138,9 @@ constexpr int kGrounds = cap::kGrounds;
 
 }  // namespace app
 
-// ==== The v10 model (cutover X01, design §10.1 L1 to L3, design-audit 05 §3.2) =========================================================
-// The project after the cutover: a lane owns its sound, rhythm lives in Grounds (steps, lane heads, world setups), and a step is an 8-byte
-// StepCore with its locks in a sorted pool. It sits beside today's model until the cutover streams (X02 file, X03 sequencer, X04
-// instrument, X05 UI, X06 content, X07 web) have moved onto it; then the old types above go and this namespace's types take their names.
+// ==== The project ======================================================================================================================
+// A lane owns its sound, rhythm lives in Grounds (steps, lane heads, world setups), and a step is an 8-byte StepCore with its locks in a
+// sorted pool.
 // Same rules as above: every field valid at all times, no pointers, copied and undone with memcpy. sanitize() makes any bytes valid.
 namespace core { struct ParamDef; }
 namespace app {
@@ -417,7 +416,7 @@ struct Progression {
 };
 
 // ---- the Ground (L3): steps, lane heads, world types, seeds and knobs. Tempo and swing follow the project unless the Ground has its own
-constexpr uint32_t kDefaultSeed = 0x9e3779b9u;   // Sequencer::kSeed's value: a new Ground plays today's dice
+constexpr uint32_t kDefaultSeed = 0x9e3779b9u;   // Sequencer::kSeed's value: a new Ground plays the same dice
 constexpr uint16_t kFollowBpm = 0;
 constexpr uint8_t kFollowSwing = 0xff;
 constexpr uint32_t laneFxBit(int lane, int record) { return 1u << (lane * cap::kLaneFx + record); }   // Ground::laneFxOff
@@ -626,7 +625,6 @@ enum class MoveKind : uint8_t {
     Slot,     // unit: the effect in one of the lane's slots; index: its record * kSlotStride + the value's; at: the lane
     Thin,     // the lane's THIN in the Ground (LaneHead::rests); at: the lane
 };
-constexpr int kMoveKinds = (int)MoveKind::Thin + 1;
 struct SongKnob {
     UnitId unit;
     MoveKind kind;
@@ -680,14 +678,14 @@ struct Project {
                                       // lacks is kept as it is and plays nothing
     // Runtime, never stored (the file writes fields by name): a bit per sound nothing plays and that is not sounding (refreshIdle, main loop;
     // the voice budget and the degrade ladder skip it), and a bit per sound holding an amp slot (FxSection's, copied in by the instrument
-    // for the cost model). One home each, as today's Project had them.
+    // for the cost model).
     uint16_t idle;
     uint16_t ampHeld;
     Sound sounds[cap::kLanes];           // lane i plays sounds[i]
     FxSettings fx;                       // shared effects; X04 re-keys the per-part rows (sends move to COLOUR, amps are insert slots)
     Mover mixMovers[cap::kMovers];       // what moves the mix by itself (MixTarget): with the effects, so a kit brings its own
     Ground grounds[cap::kGrounds];
-    SliceMap slices[kSliceMaps];         // these go with the sample, as today
+    SliceMap slices[kSliceMaps];         // these go with the sample
     LoopFit loops[kLoopFits];
     Phrase phrases[cap::kProjectPhrases];   // the phrases its lanes play (F01), copied in when a lane takes one: the project plays without the card
     MoveList moves;                         // the song's knob moves; before `row`: UNDO looks here only when told
@@ -737,10 +735,10 @@ inline int swingOf(const Project& pj, const Ground& g) { return swingOf(pj, g.sw
 // Where TEMPO and SWING write: what is heard. A Ground with its own is turned itself; one that follows turns the project's.
 inline uint16_t& bpmHome(Project& pj, Ground& g) { return g.bpm == kFollowBpm ? pj.bpm : g.bpm; }
 inline uint8_t& swingHome(Project& pj, Ground& g) { return g.swing == kFollowSwing ? pj.swing : g.swing; }
-// Pinned so growth is deliberate (the same on ARM, host and WASM). Lives where today's Project does: main.cpp news two (live and scratch) on
-// the SDRAM heap, 2 x 170,432 B today. Grow either: change the number here and say so in the PR.
-static_assert(sizeof(Ground) == 8800, "Ground changed size. A new field: write it at the END of its record in ProjectFile.cpp, read it last with its default, clamp it in sanitize(), then set the size here");   // four Worlds for two: +40 B (2 x 20 B)   // #2018: +24 B (whether a World plays over a lane, and room for THIN, 2 B a lane, rounded up)   // #1899: +16 B (the length a lane is not playing, 1 B a lane and 1 B of padding, rounded up)   // #1923: +96 B (sixteen chords for eight, and 5 B each of its own)   // SLIDE: +40 B (10 sounds x 4 B)   // laneFxOff: +4 B, +4 B alignment   // F01: +48 B phrase, ROTATE, RATE in the lane heads (+5 B each, less 2 B of alignment)   // P11: +80 B the locked bits, +4 B alignment   // H02: +50 B harmony in the lane heads, +24 B the progression, +2 B alignment; H03: +1 B STACK/SPREAD, +3 B alignment
-static_assert(sizeof(Project) == 170432, "Project changed size. A new field: write it at the END of its section in ProjectFile.cpp, read it last with its default, clamp it in sanitize(), then set the size here");   // four Worlds for two: +640 B (16 Grounds x 40 B)   // where a lane sends (LaneOut): +40 B (10 lanes x 4 B)   // LOW CUT, TILT and WIDTH, and the mix's nine: +56 B (10 lanes x 4 B in COLOUR's room of 24, 18 B)   // an effect's eleventh value: +80 B (10 sounds x 8 B)   // the mix's four movers: +56 B   // LOW FREQ and HIGH FREQ: +40 B (ten lanes x 4 B; the mix's 4 B sit in the alignment)   // #2018: +384 B (16 Grounds x 24 B)   // #1899: +256 B (16 Grounds x 16 B)   // #1923: +1,536 B (16 Grounds x 96 B)   // laneFxOff: +128 B (16 Grounds x 8 B)   // a lane's LOW, MID, HIGH and COMP: +40 B (10 sounds x 4 B)   // the mix's DRIVE, BITS, RATE and INTO REVERB: +8 B   // a lane's own effects: +680 B (10 sounds x 68 B)   // four movers a sound in place of LISTEN's columns: +320 B (10 sounds x 32 B)   // knob moves: +10,248 B (1,024 x 10 B, the count and the 8-byte alignment)   // minted cards: +528 B (8 cards x 66 B; the count sits in the alignment)   // DUCK SOURCE: +8 B (2 B and the 8-byte alignment)   // song row: +1,408 B (32 slots x 4 B, 128 changes x 10 B, 4 B of counts, into the kit id's alignment)   // role scroll: +8 B the kit id (1 B and the 8-byte alignment), at the end   // F01: +9,216 B (16 phrases x 528 B, 16 Grounds x 48 B)   // P05: +16 B the hand (ten card ids, 20 B, into X10b's alignment); P11: +1,344 B (16 Grounds x 84 B locked bits and alignment)   // H02: +1,216 B (16 Grounds x 76 B harmony); H03: +64 B (16 Grounds x 4 B); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE; X10b: +10 B PUNCH (3) and SLOTS (2), +6 B alignment
+// Pinned so growth is deliberate (the same on ARM, host and WASM). main.cpp news two (live and scratch) on
+// the SDRAM heap. Grow either: change the number here and say so in the PR.
+static_assert(sizeof(Ground) == 8800, "Ground changed size. A new field: write it at the END of its record in ProjectFile.cpp, read it last with its default, clamp it in sanitize(), then set the size here");
+static_assert(sizeof(Project) == 170432, "Project changed size. A new field: write it at the END of its section in ProjectFile.cpp, read it last with its default, clamp it in sanitize(), then set the size here");
 
 // What a unit's parameters are, for sanitize and the builders: the registry's table for `unit` (an engine, or core::unit::Colour) and its
 // count, or nullptr for an id this build lacks. Passed in so the model links no engine code (X02 hands it the registries).
@@ -755,7 +753,7 @@ constexpr int kPlainTune = 600, kTuneOctave = 120;   // tenths of a semitone: th
 int tunedBy(UnitId engine, const int16_t* params, ParamsOf paramsOf);   // how far a sound's own TUNE moves its notes, in whole octaves of semitones (a bass made to be played from the middle keys: -24)
 int homeRoot(int role, UnitId engine, const int16_t* params, ParamsOf paramsOf);   // the lane ROOT that puts this sound where its role plays, whatever its TUNE
 int rootWith(const LaneHead& h, const Sound& was, const Sound& is, ParamsOf paramsOf);   // the lane's ROOT once it plays `is`: of another role, where that role plays (not where a hand has said its own notes: OWN NOTES, IN KEY, TO CHORD); in another octave of TUNE, as heard before
-void setEngine(Project& pj, int lane, UnitId engine, ParamsOf paramsOf);                    // silent sounds, empty Grounds: the stub every cutover stream starts on
+void setEngine(Project& pj, int lane, UnitId engine, ParamsOf paramsOf);                    // silent sounds, empty Grounds
 // Clamp everything to a valid value: a loaded file, a fuzzer's bytes. Idempotent; a valid project comes out byte-identical. With paramsOf,
 // each known unit's values are clamped to its table and zeroed past its count; an unknown id's values are kept as they are.
 void sanitize(Project& pj, ParamsOf paramsOf);
@@ -783,7 +781,7 @@ bool phraseInUse(const Project& pj, uint16_t id);    // a lane of some Ground pl
 int keepPhrase(Project& pj, const Phrase& ph, const uint16_t* spare = nullptr, int nSpare = 0);   // `spare`: ids that keep their places though no lane plays them now
 void sanitize(Phrase& ph);                            // len, kind, name and steps valid; past len, fresh steps (id 0: all zero)
 
-// ---- samples, slices and loop fits (as today's model had them: they go with the sample, and a sampler sound's value 0 is its sample)
+// ---- samples, slices and loop fits (they go with the sample; a sampler sound's value 0 is its sample)
 const SliceMap* findSlices(const Project& pj, int sample);   // the sample's slices, or nullptr
 SliceMap* sliceMapFor(Project& pj, int sample);              // ... a map for it: its own, a free one, or one of a sample nothing plays (nullptr: all in use)
 const LoopFit* findLoopFit(const Project& pj, int sample, int wantS, int wantE, int algo, int search, int fadeKey, int wantIn);
@@ -806,11 +804,10 @@ void setSend(Project& pj, int sound, int e, int v);       // v held to 0..127
 uint8_t sendsInUse(const Project& pj, int except = -1);   // a bit per effect (0 delay, 1 reverb, 2 chorus) a sound other than `except` sends to
 bool applyPresetFx(Project& pj, int sound, int id);       // app::applyPresetFx (Params.h) on a project: the sends go where they live (setSend)
 int16_t levelToColour(int partLevel, int laneLevel);   // two 0..127 levels as COLOUR LEVEL (0.1 dB; 127 x 127 is 0 dB exactly)
-// A v10 lock key as today's instrument reads a step's locks (app::lockKey(page, slot); a send as PG_FXSEND, its value back to 0..127), or
-// -1 for a key it has no place for (COLOUR's other values; a step extra). The flip's seam: the sequencer hands the instrument these until the
-// C3 host plays sounds by their own keys (X04 phase 2).
+// A stored lock key as the instrument reads a step's locks (app::lockKey(page, slot); a send as PG_FXSEND, its value back to 0..127), or
+// -1 for a key it has no place for (COLOUR's other values; a step extra).
 int runtimeLock(uint8_t key, bool sampler, int16_t* value);
-int lockFromRuntime(uint8_t key, bool sampler);   // ... and back: today's key as a v10 one, -1 if it has none (a send's value: sendToColour)
+int lockFromRuntime(uint8_t key, bool sampler);   // ... and back: a run-time key as a stored one, -1 if it has none (a send's value: sendToColour)
 // Project::idle from the Grounds: a sound with no engine, or no lane step or Euclid hit on any Ground (`busy`: a bit per sound sounding now,
 // played from MIDI, say). Main loop.
 void refreshIdle(Project& pj, uint32_t busy = 0);
@@ -830,8 +827,7 @@ bool lanePlays(const Project& pj, int lane);
 
 }  // namespace v10
 
-// The cutover's type flip (X04): the project everything runs on is the v10 one. (The namespace goes when the last stream has moved, X09.)
-using namespace v10;   // v10 is the model
+using namespace v10;
 
 // The firmware's own rows on PROJECTS, above the card's slots: DEMO, an empty song, then a new one from each Starter. And the other projects the firmware
 // builds: the boot and empty projects, the demo play-through's and the board's stress scene, written on the v10 model (FactoryProjects.cpp, X06).
@@ -847,7 +843,7 @@ bool makeDemo(Project& pj);          // the demo set (D02): boot loads it when t
 void makeDemoSong(Project& pj);     // ... and the set as a song: the row that plays it with no hands on it, round and round, for a soak and a shop window
 void makeStressProject(Project& pj);
 void makeVoiceStressProject(Project& pj);   // the stress scene asking for every voice of the pool (board K6)
-void makeExactScene(Project& pj);   // the flip's proof (tests/audio exact-v10): renders bit-identically through the converter
+void makeExactScene(Project& pj);   // the audio golden's scene (tests/audio, exact-v10)
 
 }  // namespace app
 

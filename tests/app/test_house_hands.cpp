@@ -116,9 +116,9 @@ void taps() {
         CHECK(stepOn(h.st(0, 6)) && stepOn(h.st(0, 7)), "two rolled in %d ms", hold);
     }
     Hands h(0);   // a slip of the finger: eight quick taps along the bar are eight steps
-    for (int i = 0; i < 8; ++i) { h.ui->layerDown(i); if (i) h.ui->layerUp(i - 1); h.ms(45); }   // count-ok: the steps' keys
+    for (int i = 0; i < 8; ++i) { h.ui->layerDown(i); if (i) h.ui->layerUp(i - 1); h.ms(45); }
     h.ui->layerUp(7); h.ms(50);
-    for (int i = 0; i < 8; ++i) CHECK(stepOn(h.st(0, i)) == (i % 4 != 0), "a run along the keys, step %d", i + 1);   // count-ok: the same
+    for (int i = 0; i < 8; ++i) CHECK(stepOn(h.st(0, i)) == (i % 4 != 0), "a run along the keys, step %d", i + 1);
 }
 
 // C, P or the small ring a moment before the step's key: the step's. Well before it: a lane's, as everywhere
@@ -152,7 +152,7 @@ void lateKeys() {
         h.pj->bpm = (uint16_t)bpm;
         h.play(1);
         while (h.ui->stepPage() < 2) h.ms(1);
-        h.ms(60000 * 4 / bpm + late);   // count-ok: beats in a bar
+        h.ms(60000 * 4 / bpm + late);
         h.ui->layerDown(1); h.ms(80); h.ui->layerUp(1); h.ms(50);
         CHECK(stepOn(h.st(0, late < 200 ? 17 : 33)), "%d BPM, a key %d ms after the bar", bpm, late);
     }

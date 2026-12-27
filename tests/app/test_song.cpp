@@ -108,7 +108,7 @@ static void testSongLeaves() {
         const uint16_t box = cardId("M17");   // Music Box: every lane but the highest goes silent
         const uint8_t slot = (uint8_t)deckCard(box)->slot;
         const auto mutes = [](const Project& a, const Project& b) { for (int l = 0; l < cap::kLanes; ++l) if (a.sounds[l].mute != b.sounds[l].mute) return false; return true; };
-        for (int first = 0; first < 2; ++first) {   // count-ok: the song mutes first, then the card; and the card first
+        for (int first = 0; first < 2; ++first) {
             Rig r; setUp(r); *was = *r.pj;
             if (first) { r.tp.landings.push({LandKind::CardLand, core::LandGrid::Step, 0, 0, box}); r.run(2); }
             play(r, 0); to(r, 20);
@@ -946,7 +946,7 @@ static void testSongRoll() {
     ok(turned == was, "a slot picked in the middle of a glide takes it from where it is");
     roll.close();
     ok(SongRoll::whole(5, at(0)) || SongRoll::whole(2, at(0)), "another page and back: it stands somewhere right at once");
-    for (int n = 1; n <= 3; ++n) for (int s = 0; s < n; ++s) ok(!SongRoll::woundTo(s, n), "a song that fits never moves");   // count-ok: the sheets that fit
+    for (int n = 1; n <= 3; ++n) for (int s = 0; s < n; ++s) ok(!SongRoll::woundTo(s, n), "a song that fits never moves");
     for (int s = 0; s < kSlots; ++s) ok(SongRoll::whole(s, SongRoll::woundTo(s, kSlots)), "every slot is whole where the roll stands for it");
 }
 
@@ -954,7 +954,7 @@ static void testSongRoll() {
 // own; the next one comes from the same Ground, one UNDO takes one back, and the same part asked for again is another.
 static void testNextPart() {
     Rig r;
-    makeFactoryProject(2, *r.pj);   // count-ok: the first Starter: its Grounds 1 to 3 have something in them
+    makeFactoryProject(2, *r.pj);
     r.ui->tick();
     const auto deal = [&] { int g; if (!r.ui->rowWouldBe(&g)) { r.ui->turn(3, 1); r.ui->turn(3, -1); } r.key(Key::Ok); };   // (drawn, then dealt)
     const auto undo = [&] { r.key(Key::SongK); };
@@ -986,7 +986,7 @@ static void testNextPart() {
     r.key(Key::Left);
     deal();
     ok(r.pj->rowLen == 4 && has(r.toast(), "G4'S"), "a slot picked by hand is where the next comes from: " + r.toast());
-    while (r.pj->rowLen < cap::kGrounds) {   // count-ok: as many slots as Grounds, more than are free
+    while (r.pj->rowLen < cap::kGrounds) {
         const int n = r.pj->rowLen;
         deal();
         if (r.pj->rowLen == n) break;

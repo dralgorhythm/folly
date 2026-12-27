@@ -340,6 +340,16 @@ PACK: Goes from one Starter Pack to the next, on its first song.
 EXPORTS: What to export: the song, once its SONG page has a part, or one Ground.
 EXPORT: What to make: a WAV, stems, or a MIDI file.
 
+[HAND]
+TEMPO: The song's speed in beats a minute.
+ALL FILTER: Closes the whole band down to its low end, or thins it to its top. Its name follows the gold effect's model: ALL FILTER, ALL ISOLATOR and so on.
+ENERGY: How much of every rhythm is heard when nobody touches it: BREAK, GROUND, LIFT or PEAK.
+MAIN: The volume of everything.
+CARD: Which card sits in the place you picked.
+SWING: Pushes every second step late, in the whole song.
+TEMP RELEASE: How {{key:TEMP}} lets go: at once, or a glide home.
+TEMP LAND: The line {{key:TEMP}} waits for before it goes home.
+
 [SONG]
 GROUND: Which Ground the picked part plays.
 TIMES: How many times it plays before the song moves on.
@@ -783,6 +793,7 @@ RecOnNotes: On {{key:STEPS}} a lane key switches a step, so there is nothing to 
 OnePage: {{key:FACE BACK}} and {{key:FACE ON}} go round the pages of one key, and this key has one. {{key:LANE UP}} and {{key:LANE DOWN}} change the lane.
 StepNoWholeMix: A held step opens the page for that step of its lane. Let go of it first.
 HoldAndTurn: Nothing lies above this page. Hold {{key:KNOBS}} and turn, and the knob takes big steps.
+HoldForType: You tapped {{key:KNOBS}} on EXCITE. Hold it, and the top left knob is `TYPE`: it puts the lane on another engine.
 EffectsAllTaken: A song runs this many effects on its lanes at a time. Take one out on a lane it names: {{key:FX}}, {{key:KNOBS}}, {{knob:FX/EFFECT}} to `EMPTY`.
 AmpsTaken: A song has two amps. Take one out on a lane it names, and this one is free.
 ShowAgain: Press {{key:OK}} again and the demo plays by itself until you touch something. Your song waits, as it is.

@@ -9,7 +9,6 @@
 #include "app/Model.h"
 #include "app/Params.h"
 #include "app/Roles.h"
-#include "app/WaveLib.h"
 #include "core/Capacity.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
@@ -64,7 +63,6 @@ constexpr int kPresetFileMax = 31;         // the file name, with its .PRS
 constexpr int kPresetSampleMax = 63;       // the lasting name of the card sample a preset plays ("ATTIC RIDE/Cymbal Bell.wav")
 constexpr int kPresetVoicesMax = 5;        // a sound's voices a preset may ask for: 1..5
 constexpr int kPresetSends = 3;            // DELAY, REVERB, CHORUS
-constexpr int kPresetBanks = 2;            // CATHODE's oscillators that can play a wavetable bank: OSC 1, OSC 2
 constexpr int kPresetPlace = 2;            // where a sound sits on the shelf: bright (1 dark..255), length (1 short..255); 0: no place
 
 // What the list needs: BROWSE draws these without opening any file.
@@ -72,7 +70,6 @@ struct PresetInfo {
     uint16_t id;
     UnitId engine;
     uint8_t role, voices;                  // role: app::Role
-    uint8_t bank[kPresetBanks];            // CATHODE: the wavetable bank OSC 1 / OSC 2 plays (catalogue number), 255 none
     char name[kPresetNameMax + 2];
     char file[kPresetFileMax + 1];
     uint8_t place[kPresetPlace];
@@ -83,10 +80,9 @@ struct PresetRecord {
     uint16_t id;
     UnitId engine;
     uint8_t role, voices;
-    uint8_t bank[kPresetBanks];
     uint8_t place[kPresetPlace];           // as measured (tools/sound_places.py); a saved sound: the one it was made from's
     char name[kPresetNameMax + 2];
-    int16_t v[cap::kSoundParams];          // the engine's values by ParamDef index, as a Sound holds them (CATHODE: WAVE is 4 + a bank); past its count: 0
+    int16_t v[cap::kSoundParams];          // the engine's values by ParamDef index, as a Sound holds them; past its count: 0
     char sample[kPresetSampleMax + 1];     // an engine that plays a sample (playsSample): the lasting name of a card sample (SampleLib::keyWithin), "" = v[0] is a built-in one's number
     int16_t sampleAt;                      // ... its number on this card (presetLoad finds it), -1 none: v[0] plays. Not in the file
     int16_t colour[cap::kColourParams];    // COLOUR's, by its ParamDef index (loading keeps the lane's PAN and LEVEL; with PM_LEVEL in mask this LEVEL is the sound's trim)
@@ -175,15 +171,10 @@ inline bool presetIdOk(int id) { return presetOwner(id) == PresetOwner::Factory 
 inline bool presetRoleOk(int role) { return role == (int)Role::None || isSoundRole((uint8_t)role); }
 
 // The fields every file and index entry shares, checked.
-inline bool presetHeadOk(int id, UnitId engine, int role, int voices, const uint8_t bank[kPresetBanks], const char* name) {
+inline bool presetHeadOk(int id, UnitId engine, int role, int voices, const char* name) {
     int n = 0;
     return presetIdOk(id) && presetDefs(engine, n) && presetRoleOk(role) && voices >= 1 && voices <= kPresetVoicesMax &&
-           (bank[0] == 255 || bank[0] < kWaveBanks) && (bank[1] == 255 || bank[1] < kWaveBanks) && presetNameOk(name, kPresetNameMax + 2);
-}
-
-// The record's banks: none (255). They were CATHODE's WAVE banks; a PRISM preset names its card bank in its BANK value.
-inline void presetBanksOf(PresetRecord& r) {
-    for (uint8_t& b : r.bank) b = 255;
+           presetNameOk(name, kPresetNameMax + 2);
 }
 
 // The effects bytes a file carries (amp, delay, reverb, chorus: 8 each), brought into their parameters' ranges.
@@ -253,8 +244,7 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     const int nv = d[12], nc = d[13];
     memcpy(r.name, d + kPresetOffName, kPresetNameMax + 2);
     memcpy(r.place, d + kPresetOffPlace, kPresetPlace);
-    const uint8_t none[kPresetBanks] = {255, 255};
-    if (!presetHeadOk(r.id, r.engine, r.role, r.voices, none, r.name)) return PresetParse::Field;
+    if (!presetHeadOk(r.id, r.engine, r.role, r.voices, r.name)) return PresetParse::Field;
     if (d[kPresetOffName + kPresetNameMax + 2] != 0 || d[kPresetOffName + kPresetNameMax + 3] != 0) return PresetParse::Field;
     int count = 0, colours = 0;
     const core::ParamDef* defs = presetDefs(r.engine, count);
@@ -280,7 +270,6 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     r.mask &= (uint8_t)~PM_MATCHED;
     presetFxIn(d + kPresetOffFx, r);
     if (n == (size_t)kPresetMoving) presetMoversIn(d + kPresetOffMovers, r);
-    presetBanksOf(r);
     out = r;
     return PresetParse::Ok;
 }
@@ -371,8 +360,6 @@ inline void encodePresetIndexEntry(const PresetInfo& e, uint8_t out[kPresetIndex
     presetWr16(out, e.id);
     out[2] = e.role;
     out[3] = e.voices;
-    out[4] = e.bank[0];
-    out[5] = e.bank[1];
     memcpy(out + 6, e.name, kPresetNameMax + 2);
     memcpy(out + 28, e.file, kPresetFileMax + 1);
     presetWr16(out + 60, e.engine);
@@ -384,14 +371,12 @@ inline bool decodePresetIndexEntry(const uint8_t* p, PresetInfo& x) {
     x.id = presetRd16(p);
     x.role = p[2];
     x.voices = p[3];
-    x.bank[0] = p[4];
-    x.bank[1] = p[5];
     memcpy(x.name, p + 6, kPresetNameMax + 2);
     memcpy(x.file, p + 28, kPresetFileMax + 1);
     x.file[kPresetFileMax] = 0;
     x.engine = presetRd16(p + 60);
     memcpy(x.place, p + 62, kPresetPlace);
-    return presetHeadOk(x.id, x.engine, x.role, x.voices, x.bank, x.name) && presetFileNameOk(x.file);
+    return presetHeadOk(x.id, x.engine, x.role, x.voices, x.name) && presetFileNameOk(x.file);
 }
 
 // One file's share of the folder's fingerprint (FNV-1a over its name, size and date). The shares are added, so the order the folder lists does not matter.

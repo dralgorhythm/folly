@@ -20,7 +20,7 @@ class PartTour {
     // Twelve: the three densest Starters, every lane on, AMP, ROOM and ROOM on the first four lanes: as many effects as a song may run (#1427).
     // Retune: the synth lanes on MODAL, still, then every knob of all of them moved in one block, over and over (#1603).
     // Hands: two knobs turned fast on each of the four densest Starters, then TEMP held, its knobs thrown, and let go.
-    // NewFx: each lane effect's place on the FX page, its knobs turned, over the heaviest Starter. NewPages: the knock's page and FINDS over the heaviest.
+    // NewFx: each lane effect's place on the FX page, its knobs turned, over the heaviest Starter. NewPages: FINDS over the heaviest.
     // NewWorld: SWITCHYARD's depot in two Starters and in its own, their lanes riding it, then its knobs turned, then doors held. NewEngine: every synth lane on STRING's PIPE, then on BOW's three hands, then CELLO from silence, the card's bowed basses, and a lane through every engine by TYPE.
     // Keys: a lane played from its lane keys over the dearest Starter: a hand's worth of notes held and changed, eight lit, both with two knobs turned, then a take (#1929).
     // Fills: FILL held over the full mix, every lane rolling on the bar's last step with its locks, without a SCALE and with one: the sequencer's dearest block (tests/qemu/kernels.cpp, seq.step.fill).

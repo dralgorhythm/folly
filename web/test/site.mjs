@@ -478,7 +478,7 @@ async function exportPanel() {
 // The keys as they sit on the plate, row by row, the left block and then the right, are the bits on the port expanders in order (Input.cpp); the left block's last bit is the KNOBS key, drawn apart. Every other test goes by key name, so a print on the wrong key passes them. Both sides here are code: where a key is on the real plate comes from the board.
 async function panelWiring() {
   const read = (f) => fs.readFileSync(new URL("../../firmware/src/" + f, import.meta.url), "utf8");
-  const names = read("app/PanelState.h").match(/enum class Key[^{]*\{([^}]*)\}/)[1].replace(/\/\/.*/g, "").split(",").map((k) => k.trim()).filter(Boolean);
+  const names = read("app/PanelState.h").match(/enum class Key\b[^{]*\{([^}]*)\}/)[1].replace(/\/\/.*/g, "").split(",").map((k) => k.trim()).filter(Boolean);
   const table = (n) => read("board/Input.cpp").match(new RegExp(n + "\\[16\\] = \\{([^}]*)\\}"))[1].split(",").map((k) => k.trim().replace("Key::", ""));
   const wired = [...table("kLeftKeys").slice(0, 15), ...table("kRightKeys")];
   const plate = await ev(`[...KEYS].sort((a, b) => (a[1] > 1000) - (b[1] > 1000) || a[2] - b[2] || a[1] - b[1]).map((k) => ({ key: k[0], at: k[1] + "," + k[2], face: k[3], name: k[4] }))`);
@@ -492,25 +492,6 @@ async function panelWiring() {
   }
   const keyboard = await ev(`["+", "-", ".", "Backspace"].map((k) => KEYMAP[k]).join()`);
   ok(keyboard === "UP,DOWN,ADD,CLEAR", "panel: the computer keyboard's + and - are the printed ones: " + keyboard);
-}
-
-// the old page, moved: the preset list and the panel on its tab still work on the same app script
-async function benchPage() {
-  await viewport(1400, 950);
-  await goto("bench.html");
-  await until("typeof Nemesis !== 'undefined' && Nemesis.ready && document.querySelectorAll('.row-p').length >= 197", 20000, "the bench's preset list");
-  await click(".row-p:nth-child(3)");
-  await until(`Nemesis.selected === 2`, 3000, "the preset that was clicked to be selected");
-  // a preset that plays one of the card's samples: the page has it before the preset may sound (the panel's frames, which also ask, are not running here)
-  await ev(`Nemesis.worker.addEventListener("message", (e) => { if (e.data.ev === "loaded") window.__loaded = e.data; })`);
-  await ev(`[...document.querySelectorAll(".row-p")].find((r) => r.innerText.includes("Doum Organ")).click()`);
-  await until("window.__loaded?.id === 713", 5000, "a preset that plays a sample");
-  ok(await ev("window.__loaded.samples") === 1, "bench: it has fetched the preset's sample, and no other");
-  await click('.tab[data-tab="panel"]');
-  await frames();
-  await click('[data-key="PLAY"]');
-  await until(`window.__st[${PLAYING}] === 1`, 3000, "PLAY on the bench's panel");
-  ok(problems.length === 0, "bench: the console is clean: " + problems.join(" | "));
 }
 
 // ---- the install page
@@ -611,7 +592,7 @@ async function freshTab() {
   const tab = targets?.find((t) => t.type === "page");
   if (!tab) throw new Error(chrome.exitCode !== null ? `Chrome exited (${chrome.exitCode}) before its debug port opened` : `Chrome's debug port ${port} did not open in 30 s`);
   await attach(tab.id);
-  for (const [name, fn] of [["start", startPage], ["online", onlinePage], ["lesson", lessonPage], ["kept", keptPage], ["hands", () => hands({ root, call, ev, ok, goto, viewport, freshTab })], ["export", exportPanel], ["bench", benchPage], ["install", installPage], ["manual", manualPage], ["credits", creditsPage]]) {
+  for (const [name, fn] of [["start", startPage], ["online", onlinePage], ["lesson", lessonPage], ["kept", keptPage], ["hands", () => hands({ root, call, ev, ok, goto, viewport, freshTab })], ["export", exportPanel], ["install", installPage], ["manual", manualPage], ["credits", creditsPage]]) {
     if (only && only !== name) continue;
     try { await fn(); } catch (e) { ok(false, name + " page stopped: " + e.message); }
   }

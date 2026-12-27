@@ -723,10 +723,10 @@ void remapSamples(Project& pj, const int16_t* map, int count) {
     }
 }
 
-// ---- the cutover's bridge (X04): today's model as a v10 project, until the content is regenerated (X06)
-// A legacy lock key as the v10 key space has it for this lane's sound, or -1 (no home: dropped). Cathode's pages keep page * 8 + slot; a
+// ---- run-time lock keys
+// A run-time lock key as the stored key for this lane's sound, or -1 (no home: dropped). Cathode's pages keep page * 8 + slot; a
 // sampler's pages are its values in lane-page order; an effects send is COLOUR's REVERB or DELAY (design L7). Chorus sends and the amp's
-// knobs have no per-step home in v10 until the effect slots (X10).
+// knobs have none.
 int lockFromRuntime(uint8_t key, bool sampler) {
     const int page = app::lockPage(key), slot = app::lockParam(key);
     if (page == PG_FXSEND) return slot == 0 ? kLockColour + engines::colour::DELAY : slot == 1 ? kLockColour + engines::colour::REVERB : -1;

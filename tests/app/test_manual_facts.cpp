@@ -126,7 +126,7 @@ std::string facts() {
         Section s(o, "screens", '{');
         const auto cells = [&](const std::string& name, Rig& r) {
             r.ui->settle();
-            Cell c[8];   // count-ok: Ui::cells' signature
+            Cell c[8];
             r.ui->cells(c);
             s.row() << q(name.c_str()) << ": " << list(8, [&](int k) { return c[k].label.c_str(); });
         };
@@ -137,7 +137,7 @@ std::string facts() {
             r.sv.now += 200;   // the hand rests, and the lane takes the pattern the knob is on
             r.ui->tick();
             r.ui->settle();
-            Cell c[8];   // count-ok: as above
+            Cell c[8];
             r.ui->cells(c);
             const std::string at = c[0].value.c_str();
             if (last == at) break;

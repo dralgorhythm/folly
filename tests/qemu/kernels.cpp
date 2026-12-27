@@ -1210,8 +1210,9 @@ void holdPedalPrepare() {
     const auto tap = [](app::Key k) { holdUi->keyDown(k); holdUi->keyUp(k); };
     app::rowSlotInsert(holdPj, 0, 0);
     holdPj.rowLoop = true;
-    tap(app::Key::Glob);
-    if (!holdUi->onSong()) tap(app::Key::Right);
+    holdUi->keyDown(app::Key::Shift);
+    tap(app::Key::Lane);
+    holdUi->keyUp(app::Key::Shift);
     if (holdTp.playing) tap(app::Key::Stop);
     tap(app::Key::Play);
     tap(app::Key::Flt2);

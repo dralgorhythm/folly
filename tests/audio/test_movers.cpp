@@ -224,7 +224,7 @@ void notes() {
         float hears(const NoteMove& n, int t) const { return (t == NoteMove::kBend ? s.lane[0] : s.point[t]) + (float)n.apart[t] / NoteMove::kOne; }
     };
     const auto each = [](audio::Wave w, uint8_t target, int depth, audio::WaveStart start) {
-        Mover m = sine(target, depth, -200);   // count-ok: a few Hz
+        Mover m = sine(target, depth, -200);
         m.source = moverWave(w);
         m.start = (uint8_t)start;
         return m;

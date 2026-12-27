@@ -7,12 +7,12 @@ namespace midi {
 
 OutStats outStats;
 
-// 1 KB: ~0.3 s of notes. The reserve keeps room for the note-off of every note the instrument can have out.
+// 1 KB: ~0.3 s of notes. The reserve holds the note-off of every note that can be out.
 static OutRing<1024> ring(kNoteOffReserve);
 
 
-// On while there is something to send: the next byte, or, with the ring empty, the interrupt off. The audio interrupt preempts this one
-// and may queue a message between the check and the clear, so the ring is looked at again after the clear.
+// On while there is something to send. The audio interrupt preempts this one and may queue a message between the check and the clear, so look at the ring
+// again after the clear.
 extern "C" void USART6_IRQHandler() {
     if (!(USART6->ISR & USART_ISR_TXE_TXFNF) || !(USART6->CR1 & USART_CR1_TXEIE_TXFNFIE)) return;
     uint8_t b;
@@ -42,7 +42,7 @@ void holdOut() { ring.hold(true); }
 uint32_t outMark() { return ring.head(); }
 void releaseOut(uint32_t mark) {
     ring.release(mark);
-    ATOMIC_SET_BIT(USART6->CR1, USART_CR1_TXEIE_TXFNFIE);   // (nothing there: the interrupt takes itself off again)
+    ATOMIC_SET_BIT(USART6->CR1, USART_CR1_TXEIE_TXFNFIE);   // with nothing there the interrupt turns itself off again
 }
 #endif
 

@@ -11,7 +11,7 @@ namespace app {
 
 constexpr int kFxParams = 8;   // the knobs of an effect's view
 // DELAY and REVERB store two values more after their eight knobs (X10, design 12.1a): MODEL (a list: the slot's model registry,
-// fx/FxModels.h) and CHARACTER (the model's own knob, 0..127, or its stops). They have no knob on today's eight-knob view: the desk and
+// fx/FxModels.h) and CHARACTER (the model's own knob, 0..127, or its stops). They have no knob on the eight-knob view: the desk and
 // SLOTS faces place them. MODEL is setup: never TEMP, a card or a lock (app/ParamIds.h kRowSetup)
 constexpr int kFxModel = 8, kFxCharacter = 9;   // count-ok: the value indices after the eight knobs
 constexpr int kFxValues = 10;                   // count-ok: eight knobs + two (DELAY, REVERB: MODEL, CHARACTER)

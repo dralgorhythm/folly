@@ -238,7 +238,7 @@ class MoverHost {
     // How far a reading goes towards where it is now in a block: GLIDE says how long it takes to be nearly there
     static float followOf(const app::Mover& m, float seconds) {
         if (!m.fade) return kFollow;
-        const float k = seconds * 3000.0f / (float)m.fade;   // count-ok: three time constants, in ms
+        const float k = seconds * 3000.0f / (float)m.fade;   // three time constants, in ms
         return k < kFollow ? k : kFollow;
     }
     static float close(float so, float step, float left) { return left > step && step < so * left ? step / left : so; }
@@ -397,7 +397,7 @@ class MoverHost {
         waitedBar_ = false;
         for (uint8_t& v : waitedHits_) v = 0;
     }
-    static constexpr int kMostWaits = 3;   // count-ok: 2 ms, under glides of 20
+    static constexpr int kMostWaits = 3;   // 2 ms, under glides of 20
     uint8_t waits_ = 0, waitedHits_[cap::kLanes] = {};   // the blocks the mix's movers have still to make up (wait()): how many, and what fell in them
     bool waitedBar_ = false;
     float waited_ = 0.0f;

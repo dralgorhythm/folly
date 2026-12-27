@@ -145,7 +145,7 @@ void testTapsAndCombine() {
 // The lane's own pattern, whatever it is, stays as it is under a World: BOTH plays it as it plays alone, at its own SPEED, and a phrase stays in use
 void testOwnPatternUnderneath() {
     const char* const kinds[] = {"steps at half speed", "a EUCLID", "a phrase"};
-    for (int kind = 0; kind < 3; ++kind) {   // count-ok: the three
+    for (int kind = 0; kind < 3; ++kind) {
         std::vector<uint32_t> own[2];
         for (const int over : {0, 1}) {
             Run r(play::makeWorldsFireflies);

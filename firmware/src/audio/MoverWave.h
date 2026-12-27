@@ -45,7 +45,7 @@ inline WaveSet waveOf(const app::Mover& m) {
     s.hz = m.rate < 0 ? (float)-m.rate * 0.01f : 1.0f;
     const float k = lean::fclamp((float)m.skew * 0.001f, -1.0f, 1.0f);
     s.skew = s.wave == Wave::Random ? (k > 0.0f ? k : 0.0f) : 0.5f + 0.5f * k;
-    s.phase = m.phase < 1000 ? (float)m.phase * 0.001f : 0.0f;   // count-ok: thousandths
+    s.phase = m.phase < 1000 ? (float)m.phase * 0.001f : 0.0f;
     s.fadeSec = (float)m.fade * 0.001f;
     return s;
 }

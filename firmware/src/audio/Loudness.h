@@ -10,7 +10,7 @@ namespace audio {
 class Loudness {
    public:
     void prepare(float sr) {
-        keep_ = 1.0f - expf(-6.2832f * kLowHz * kStride / sr);   // count-ok: two pi
+        keep_ = 1.0f - expf(-6.2832f * kLowHz * kStride / sr);
         windowN_ = (int)(sr * kWindowS / kStride);
         forget();
     }
@@ -54,7 +54,7 @@ class Loudness {
         avg_ += (p - avg_) / (float)windows_;
         return true;
     }
-    float keep_ = 0.0f, low_[2] = {}, sum_ = 0.0f, avg_ = 0.0f;   // count-ok: left and right
+    float keep_ = 0.0f, low_[2] = {}, sum_ = 0.0f, avg_ = 0.0f;
     int windowN_ = 1, n_ = 0, windows_ = 0;
     bool thin_ = false;
 };

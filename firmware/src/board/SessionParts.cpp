@@ -263,6 +263,7 @@ constexpr int kTwelveLanes = cap::kLaneFxRunning / cap::kLaneFx;
 void twelve(Panel& p, const char* name) {
     constexpr core::UnitId kFx[cap::kLaneFx] = {core::unit::LaneAmp, core::unit::LaneRoom, core::unit::LaneRoom};
     song(p, name);
+    for (app::Sound& s : p.pj.sounds) s.slots = {};   // (its own would keep their places, and as many of the twelve would never start)
     for (int l = 0; l < kTwelveLanes; ++l) {
         fx::lane::Settings s = {};
         for (int k = 0; k < cap::kLaneFx; ++k) put(s.rec[k], kFx[k], 0);

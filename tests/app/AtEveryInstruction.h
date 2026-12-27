@@ -24,7 +24,7 @@ struct Result { long places = 0, broken = 0, first = -1; };   // instructions tr
 
 struct State { void (*interrupt)(); bool (*good)(); Result r; bool copy; };
 inline State g{};
-constexpr long long kTrapFlag = 0x100;   // count-ok: EFLAGS.TF
+constexpr long long kTrapFlag = 0x100;
 
 inline void onTrap(int, siginfo_t*, void* context) {
     const long at = g.r.places++;
@@ -48,9 +48,9 @@ __attribute__((noinline)) Result atEveryInstruction(Body&& body, void (*interrup
     now.sa_sigaction = onTrap;
     now.sa_flags = SA_SIGINFO;
     sigaction(SIGTRAP, &now, &was);
-    __asm__ volatile("leaq -128(%%rsp), %%rsp\n pushfq\n orq $0x100, (%%rsp)\n popfq\n leaq 128(%%rsp), %%rsp" ::: "memory");   // count-ok: the red zone, the trap flag
+    __asm__ volatile("leaq -128(%%rsp), %%rsp\n pushfq\n orq $0x100, (%%rsp)\n popfq\n leaq 128(%%rsp), %%rsp" ::: "memory");
     body();
-    __asm__ volatile("leaq -128(%%rsp), %%rsp\n pushfq\n andq $-257, (%%rsp)\n popfq\n leaq 128(%%rsp), %%rsp" ::: "memory", "cc");   // count-ok: the same, off
+    __asm__ volatile("leaq -128(%%rsp), %%rsp\n pushfq\n andq $-257, (%%rsp)\n popfq\n leaq 128(%%rsp), %%rsp" ::: "memory", "cc");
     if (g.copy) _exit(g.good && !g.good() ? 1 : 0);
     sigaction(SIGTRAP, &was, nullptr);
     return g.r;

@@ -164,7 +164,7 @@ Place placeOfAnyPage(int page) {
     static constexpr Place kByGroup[] = {Place::Excite, Place::Body, Place::Colour};   // engines::Group order
     if (page >= kFaceEngine) return kByGroup[((page - kFaceEngine) / kFacePagesMax) % 3];
     if (page >= kFaceEmpty) return kByGroup[(page - kFaceEmpty) % 3];
-    return placeOfSoundPage(page, core::unit::Sampler);   // today's pages: the sampler's
+    return placeOfSoundPage(page, core::unit::Sampler);   // the sampler's pages
 }
 
 }  // namespace app

@@ -23,7 +23,7 @@ int draw(int lo, int hi) { gSeed = gSeed * 1664525u + 1013904223u; return lo + (
 float peakAlone(const EngineDesc& d, const std::vector<int16_t>& v) {
     Lane L(d, v.data());
     float pk = 0.0f;
-    for (float x : play(L, {{0, 127, 60}}, 4410)) pk = std::fmax(pk, std::fabs(x));   // count-ok: 100 ms at full velocity
+    for (float x : play(L, {{0, 127, 60}}, 4410)) pk = std::fmax(pk, std::fabs(x));
     return pk;
 }
 
@@ -53,7 +53,7 @@ int main() {
         std::vector<int16_t> base(d->nParams);
         for (int p = 0; p < d->nParams; ++p) base[(size_t)p] = d->params[p].def;
         for (int p = 0; p < d->nParams; ++p)
-            for (int way = 0; way < 4; ++way) {   // count-ok: from the start value or the other end, to either end
+            for (int way = 0; way < 4; ++way) {
                 const int16_t ends[] = {d->params[p].lo, d->params[p].hi};
                 std::vector<int16_t> from = base, to = base;
                 if (way >= 2) from[(size_t)p] = ends[way & 1];
@@ -69,7 +69,7 @@ int main() {
             bad += !under(*d, v[0], v[1], kRunaway);
         }
         CHECK(bad == 0);
-        if (bad) std::printf("  %s: %d of 400 patches at random\n", d->name, bad);   // count-ok: the loop above
+        if (bad) std::printf("  %s: %d of 400 patches at random\n", d->name, bad);
     }
     std::printf("turns: %d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;

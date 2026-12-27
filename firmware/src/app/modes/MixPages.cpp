@@ -47,11 +47,11 @@ const MixPages::Knob* MixPages::knobs(bool up) const {
     static constexpr Knob kPump[] = {{F, comp(kFxDuckSource)}, {F, comp(kFxDuckRelease)}, {F, comp(kFxFollow)}, {F, comp(kFxDuckDepth)},
                                      {F, comp(kFxDuckAttack)}, {F, comp(kFxDuckHold)}, {F, comp(kFxDuckTails)}, {L, (int8_t)BD::LanePump}};
     constexpr Knob share = {L, (int8_t)BD::SendA};   // the lane's send into this slot (bindings() names the slot)
-    constexpr Knob named = {Preset, 0};
+    constexpr Knob named = {Preset, 0};   // (the sends end TONE, LOW CUT, how much: as a lane's effects do)
     static constexpr Knob kSend[SLOT_EFFECTS][2][FxMode::kKnobs] = {   // count-ok: the page, and the upper row of the level above it (the lower one stays)
-        {{{Time, 0}, {F, delay(2)}, {F, delay(3)}, {F, delay(4)}, {F, delay(5)}, {F, delay(6)}, {F, delay(kFxCharacter)}, share},
+        {{{Time, 0}, {F, delay(2)}, {F, delay(kFxCharacter)}, {F, delay(4)}, {F, delay(5)}, {F, delay(3)}, {F, delay(6)}, share},
          {{M, 0}, named, none, {F, delay(kReturn)}, none, none, none, none}},
-        {{{F, reverb(0)}, {F, reverb(1)}, {F, reverb(2)}, {F, reverb(3)}, {F, reverb(5)}, {F, reverb(6)}, {F, reverb(kFxCharacter)}, share},
+        {{{F, reverb(0)}, {F, reverb(1)}, {F, reverb(kFxCharacter)}, {F, reverb(3)}, {F, reverb(5)}, {F, reverb(2)}, {F, reverb(6)}, share},
          {{M, 0}, named, {F, reverb(4)}, {F, reverb(kReturn)}, none, none, none, none}},
         {{{F, chorus(0)}, {F, chorus(1)}, {F, chorus(2)}, {F, chorus(3)}, {F, chorus(4)}, {F, chorus(5)}, {F, chorus(6)}, share},
          {{M, 0}, named, none, {F, chorus(kReturn)}, none, none, none, none}}};
@@ -161,12 +161,6 @@ void MixPages::open(int page, int way) {
     if (page_ != was && p_.ps.mode == Mode::Mixer) p_.uncovers(way);
     up_ = presets_ = over_ = false;
     p_.dirty();
-}
-
-// The shared DELAY and REVERB keep LOW CUT where a lane's effects have it (a knob with one name keeps one place)
-const uint8_t* MixPages::order() const {
-    static constexpr uint8_t kSendOrder[FxMode::kKnobs] = {0, 1, 2, 3, 4, 6, 5, 7};
-    return (page_ == SendA || page_ == SendB) ? kSendOrder : nullptr;
 }
 
 void MixPages::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature

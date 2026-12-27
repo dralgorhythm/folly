@@ -41,12 +41,12 @@ std::unique_ptr<Project> song(const Rig& r) {   // but for what the device works
 int refused = 0, taken = 0;
 void everyKnob(const Page& p) {
     static constexpr struct { Key key; const char *name, *no; } kHeld[] = {{Key::Clear, "CLEAR", "HAS NO START"}, {Key::Info, "INFO", "NO CONTROLLER FOR"}, {Key::Amp, "MOD", "NO MOD ON"}};
-    for (int e = 0; e < 8; ++e)   // count-ok: the eight knobs
+    for (int e = 0; e < 8; ++e)
         for (int end : {0, -300, 300}) {
             auto r = std::make_unique<Rig>();
             if (!open(*r, p)) return;
             if (end) { r->ui->turn(e, end); rest(*r); if (r->ui->place() != (Place)p.place) continue; }
-            Cell c[8];   // count-ok: the eight knobs
+            Cell c[8];
             r->ui->settle();
             r->ui->cells(c);
             if (c[e].dis || c[e].ro) continue;
@@ -90,7 +90,7 @@ int kept(bool info) {
     ok(r.tp.draft.on, "a song is being made");
     r.key(Key::Lane);
     if (info) r.ui->keyDown(Key::Info);
-    for (int e = 0; e < 8; ++e) { r.ui->turn(e, 1); r.play(8); }   // count-ok: the eight knobs
+    for (int e = 0; e < 8; ++e) { r.ui->turn(e, 1); r.play(8); }
     if (info) r.ui->keyUp(Key::Info);
     r.play(20);
     r.key(Key::Stop);
@@ -105,7 +105,7 @@ int main() {
     for (int lane : {0, sampler})
         for (int v = 0; v < (int)Place::Count; ++v)
             for (int f = 0; f < 2 * kFacesPerKey; ++f)
-                for (int k = 0; k < 3; ++k) everyKnob({lane, v, f, k == 1, k == 2});   // count-ok: plain, choosing, a step's lock
+                for (int k = 0; k < 3; ++k) everyKnob({lane, v, f, k == 1, k == 2});
     ok(refused > 500 && taken > 500, "both kinds of knob were met");
     ok(kept(false) > 0, "a turn is kept in a take");
     ok(kept(true) == 0, "a knob asked for a controller is not");

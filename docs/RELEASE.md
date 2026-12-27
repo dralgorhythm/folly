@@ -6,8 +6,6 @@ here can be done and undone on your own machine. Only the last section reaches t
 ## Before
 
 1. `main` is green, and the board has run a build of it: `docs/BOARD_TESTING.md`. Only options whose log row there says pass are on.
-   The last change before that build is the order of the sound's code in flash: `tools/board_cost.py BUILD --order`, in a pull request of its own (0.6 to 1.9 points of a block,
-   modelled). It ages in a few merges, so after the release `firmware/platform/code_order.ld` is emptied again.
 2. **The version** is `docs/VERSION.txt`, and everything reads it from there. After a change, run `tools/make_install_page.py`.
 3. **The manual and its pictures.** In a clean clone they need two host programs and the site's data first:
    ```sh

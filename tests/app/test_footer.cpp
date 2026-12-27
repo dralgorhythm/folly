@@ -16,7 +16,7 @@ void ok(bool good, const std::string& what) {
 
 bool has(const std::string& s, const char* t) { return s.find(t) != std::string::npos; }
 using Marks = std::vector<gfx::TextFit::Mark>;
-constexpr int kRowTop = 440, kRowFoot = 484, kNextX = 730, kSeatEnd = 412;   // count-ok: the footer's row; NEXT's left; the lanes' first mark (gfx/Screen.cpp)
+constexpr int kRowTop = 440, kRowFoot = 484, kNextX = 730, kSeatEnd = 412;
 
 const gfx::Canvas& drawn(Rig& r) {
     static uint8_t arena[192 * 1024];
@@ -32,9 +32,9 @@ std::map<std::string, int> next(Rig& r) {
     Marks tokens;
     std::map<int, int> times;   // where a time begins, and how many bars
     for (const auto& m : gfx::TextFit::marks(drawn(r), kRowTop, kRowFoot)) {
-        if (m.at.x0 < kNextX || m.at.x0 > kNextX + 220) continue;   // count-ok: the row's free end
-        const bool low = m.at.y0 > 457;                              // count-ok: the lower of its two lines
-        if (m.text.empty()) { if (low && m.at.y1 - m.at.y0 == 4 && !times.count(m.at.x0) && (times.empty() || m.at.x0 - times.rbegin()->first > 14)) times[m.at.x0] = 0; }   // count-ok: a beat's mark
+        if (m.at.x0 < kNextX || m.at.x0 > kNextX + 220) continue;
+        const bool low = m.at.y0 > 457;
+        if (m.text.empty()) { if (low && m.at.y1 - m.at.y0 == 4 && !times.count(m.at.x0) && (times.empty() || m.at.x0 - times.rbegin()->first > 14)) times[m.at.x0] = 0; }
         else if (low) times[m.at.x0] = atoi(m.text.c_str());
         else if (m.text != "NEXT") tokens.push_back(m);
     }
@@ -161,7 +161,7 @@ void nextIsTrue() {
     }
     for (const bool in : {true, false}) {   // a lane goes into a World, or comes out: on the bar line, and its token says which
         Stage r;
-        constexpr int kLane = 6;   // count-ok: one the demo leaves out of its Worlds on its first Ground, or puts in one here
+        constexpr int kLane = 6;
         Ground& g = r.pj->grounds[0];
         g.worlds[0].type = core::unit::Fireflies;
         if (in) g.lanes[kLane].over = 0; else intoWorld(g.lanes[kLane], 0, 0);
@@ -202,7 +202,7 @@ template <class F> void everyPage(F&& f) {
         if (viewOf((Place)p).behind) { ways.push_back({k, true}); continue; }
         for (const bool all : {false, true}) if (!all || k == Key::Grit || k == Key::ModK || k == Key::Mixer) ways.push_back({k, all});
     }
-    for (const auto& [k, all] : ways) for (int right = 0; right < 4; ++right) f([k = k, all = all, right](Rig& r) {   // count-ok: the most faces a key has
+    for (const auto& [k, all] : ways) for (int right = 0; right < 4; ++right) f([k = k, all = all, right](Rig& r) {
         if (all) r.shiftKey(k); else if (viewOf(r.ui->place()).key != k || viewOf(r.ui->place()).behind) r.key(k);
         for (int i = 0; i < right; ++i) r.key(Key::Right);
         r.sv.now += 1500;
@@ -212,7 +212,7 @@ template <class F> void everyPage(F&& f) {
 
 std::string seat(Rig& r) {
     std::string s;
-    for (const auto& m : gfx::TextFit::marks(drawn(r), 448, 460)) if (!m.text.empty() && m.at.x0 > 116 && m.at.x0 < kSeatEnd) s += m.text + "|";   // count-ok: the pill's words
+    for (const auto& m : gfx::TextFit::marks(drawn(r), 448, 460)) if (!m.text.empty() && m.at.x0 > 116 && m.at.x0 < kSeatEnd) s += m.text + "|";
     return s;
 }
 

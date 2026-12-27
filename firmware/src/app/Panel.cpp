@@ -12,7 +12,6 @@
 #include "app/MidiMap.h"
 #include "app/Slicer.h"
 #include "app/Toasts.h"
-#include "app/WaveLib.h"
 #include "audio/Sounds.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
@@ -66,7 +65,7 @@ static int startSample(const SampleLib& lib, uint8_t role) {
     return 0;
 }
 
-// (A sampler has no registry row until X04's phase 2: it takes today's lane pages and GLOBAL page.)
+// (A sampler has no registry row: it takes its lane pages and GLOBAL page.)
 void Panel::startOf(Sound& s, UnitId engine) const {
     const bool sampler = engine == core::unit::Sampler;
     s.engine = engine;

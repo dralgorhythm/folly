@@ -154,7 +154,7 @@ HAL_StatusTypeDef start(uint8_t* buf, uint32_t sector, uint32_t count, bool writ
     stats.transfers++;
     xfer = Transfer{true, write, faults.transferHangs == 0, buf, sector, count, 2 + (int)(rnd() % 4)};
     if (write && faults.writeRejected == 0) { xfer.active = false; pendingR1 = 2; HAL_SD_TxCpltCallback(nullptr); }
-    else if (faults.transferFails == 0) { xfer.active = false; errorCode = 4; HAL_SD_ErrorCallback(nullptr); }
+    else if (faults.transferFails == 0 || (!write && faults.deadSector >= (long)sector && faults.deadSector < (long)(sector + count))) { xfer.active = false; errorCode = 4; HAL_SD_ErrorCallback(nullptr); }
     if (faults.transferFails >= 0) faults.transferFails--;
     if (faults.transferHangs >= 0) faults.transferHangs--;
     if (write) {

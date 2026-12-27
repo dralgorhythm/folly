@@ -32,7 +32,6 @@
 #include "app/Starters.h"
 #include "app/Cards.h"
 #include "app/Ui.h"
-#include "app/WaveLib.h"
 #include "engines/Bow.h"
 #include "engines/ColourParams.h"
 #include "engines/Fm.h"
@@ -521,7 +520,7 @@ inline const ScreenStateList& screenStates() {
             static std::vector<int16_t> take(211680);
             for (size_t i = 0; i < take.size(); ++i) take[i] = (int16_t)((i / 26460 % 4 == 2 ? 24000.0 : 14000.0) * exp(-(double)(i % 26460) / 5000.0) * sin((double)i * 0.05));
             r.sv.recNow.state = app::REC_DONE; r.sv.recNow.data = take.data(); r.sv.recNow.frames = 211680; r.sv.recNow.playing = 130000; r.sv.recNow.peak = 0.5f; r.sv.now += 3000; r.ui->tick(); }},
-        {"mix_hold", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); for (int l : {0, 2, 6}) r.ui->layerDown(l); for (int i = 0; i < 10; ++i) r.ui->turn(0, -2); }},   // three lane keys held, LEVEL turned: three faders move
+        {"mix_hold", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); for (int l : {0, 2, 6}) r.ui->layerDown(l); for (int i = 0; i < 10; ++i) r.ui->turn(7, -2); }},   // three lane keys held, LEVEL turned: three faders move
         {"mix_master", [](Rig& r) {   // the whole mix: MAIN down, COMP half on, PUNCH swung right, WIDTH narrow
              makeDemo(*r.pj); r.key(Key::Mixer);
              r.pj->fx.comp[0] = 1; r.pj->fx.comp[6] = 90; r.pj->fx.punch[kPunchAmount] = 900; r.pj->fx.punch[kPunchWidth] = 40; }},
@@ -533,8 +532,6 @@ inline const ScreenStateList& screenStates() {
              r.key(Key::Mixer); }},
         {"browse", [](Rig& r) { r.key(Key::PartK); r.key(Key::Right); r.key(Key::Right); }},
         {"project", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::File); }},   // MEMORY
-        {"osc-bank", [](Rig& r) { waveSet().present[4] = true; r.ui->layerDown(0); r.ui->layerUp(0); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.page(r.ui->part(), PG_OSC1)[0] = (int16_t)(kBasicWaves + 4); r.page(r.ui->part(), PG_OSC1)[1] = 70; }},
-        {"osc-bank-missing", [](Rig& r) { r.ui->layerDown(0); r.ui->layerUp(0); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.page(r.ui->part(), PG_OSC1)[0] = (int16_t)(kBasicWaves + 77); }},
         // FX: a lane's own effects, a page each (app/modes/SlotPages.h)
         {"fx_delay_wide", [](Rig& r) { r.holds(0, 0, core::unit::LaneDelay); int16_t* const v = r.pj->sounds[0].slots.rec[0].v; v[1] = 0; v[2] = 14; v[3] = 550; v[9] = 1000; v[10] = 800; r.key(Key::ModK); }},
         {"fx_room_slaps", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); int16_t* const v = r.pj->sounds[0].slots.rec[0].v; v[8] = 0; r.key(Key::ModK); }},
@@ -848,7 +845,7 @@ inline const ScreenStateList& screenStates() {
         {"picker-folder", [](Rig& r) { r.card(); r.folder(4, 3); }},
         {"picker-moved", [](Rig& r) { r.card(); r.folder(4, 3); r.pick(4, 0); }},
         {"picker-end", [](Rig& r) { r.card(); r.folder(4, 2); r.pick(4, 500); }},
-        {"picker-sound", [](Rig& r) { r.card(); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.folder(0, 1); r.pick(0, 12); }},
+        {"picker-sound", [](Rig& r) { r.card(); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.folder(1, 1); r.pick(0, 12); }},
         {"picker-step", [](Rig& r) {
              r.card(); r.stepNext(); r.pickStep(2); r.key(Key::Osc2);
              setStepOn(r.st(7, 2), false);
@@ -856,7 +853,7 @@ inline const ScreenStateList& screenStates() {
          }},
         {"picker-lock", [](Rig& r) {
              r.card(); r.stepNext();
-             r.ui->layerDown(2); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.ui->layerUp(2); r.folder(0, 1); r.pick(0, 4);
+             r.ui->layerDown(2); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.ui->layerUp(2); r.folder(1, 1); r.pick(0, 4);
          }},
         {"picker-file", [](Rig& r) { r.card(); r.folder(4, 2); r.pick(4, 12); r.key(Key::PartK); }},
         // C07: BROWSE's ENGINE knob turned left past ALL lists KITS; the third one swapped in while stopped (on at once: its row says ON)

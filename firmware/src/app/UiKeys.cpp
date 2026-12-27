@@ -80,10 +80,10 @@ void Ui::knobKeyUp() {
     turnLeft();
     ps.knobKey = false;
     turnBack();
-    if (ps.mode == Mode::Browse) browseMode_.rest();   // (the engine TYPE is at: nothing more turns it)
+    browseMode_.rest();   // (the engine TYPE is at: nothing more turns it)
     const bool tap = !holds_.used && clock_.nowMs() - holds_.knobAt < feel::kTapMs;
     if (levelAbove() && holds_.page == levelPage() && levelOpen() && holds_.opened != tap) openLevel(false);
-    if (tap && !levelAbove()) say(Toast::HoldAndTurn);   // (nothing above here to stay on)
+    if (tap && !levelAbove()) say(SoundMode::onExcite(*this) && !ps.lockOn ? Toast::HoldForType : Toast::HoldAndTurn);   // (nothing above here to stay on)
     layers();
     dirty();
 }
@@ -127,8 +127,11 @@ void Ui::groundKey(int i) {
     else selectPattern(i);
 }
 
-// The one knob of a page without a second eight that is there only while the knob key is held: ROTATE in FILL's place on STEPS, LANDS in TEMP LAND's on HAND. One click, one step.
-bool Ui::standsIn(const Bind& b) const { return ps.knobKey && ((ps.mode == Mode::Step && b.id == SourceMode::Rotate) || (onTable() && b.id == TableMode::Lands)); }
+// The knobs of a page without a second eight that are there only while the knob key is held: ROTATE in FILL's place on STEPS, LANDS in TEMP LAND's on HAND,
+// TYPE on EXCITE and the sampler's FOLDER beside it. One click, one step.
+bool Ui::standsIn(const Bind& b) const {
+    return ps.knobKey && ((ps.mode == Mode::Step && b.id == SourceMode::Rotate) || (onTable() && b.id == TableMode::Lands) || (ps.mode == Mode::Sound && (b.id == SoundMode::Type || b.id == B::Folder)));
+}
 
 // How many values a knob has: 0, one a click whatever the hand does; kGlide, it has no stops
 float Ui::valuesOf(int enc) const {
@@ -482,12 +485,13 @@ void Ui::knobHome(int enc, const Bind& b, const char* name) {
 // ---- a knob with one name keeps one place (the pages' own order is turned round here; row by row: which of the page's knobs stands in each place)
 const uint8_t* Ui::knobOrder() const {
     struct Row { uint8_t from[8]; };   // count-ok: the eight knobs
-    static constexpr Row kSamplerFilter = {{1, 2, 4, 6, 0, 3, 5, 7}}, kSamplerGrit = {{1, 5, 4, 7, 6, 0, 2, 3}};
+    static constexpr Row kSamplerFilter = {{1, 2, 4, 6, 0, 3, 5, 7}}, kSamplerGrit = {{1, 5, 4, 7, 6, 0, 2, 3}},
+                         kSamplerAmp = {{0, 1, 2, 3, 4, 7, 6, 5}};
     const Row* r = nullptr;
     const Place p = place();
     if (p == Place::Body && isSamplerPart(ps.sel) && face() == 0) r = &kSamplerFilter;
     else if (p == Place::Colour && isSamplerPart(ps.sel) && face() == 1) r = &kSamplerGrit;
-    else if (p == Place::Mix) return mixPages().order();   // (a lane effect's page has its knobs in place already: fx::lane::EffectDesc::pages)
+    else if (p == Place::Body && isSamplerPart(ps.sel) && face() == 1) r = &kSamplerAmp;
     return r ? r->from : nullptr;
 }
 void Ui::knobPlaces(Bind b[8]) const {   // count-ok: the eight knobs

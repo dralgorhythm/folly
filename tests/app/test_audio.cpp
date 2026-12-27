@@ -25,7 +25,6 @@
 #include "audio/Sampler.h"
 #include "audio/Sounds.h"
 #include "core/Capacity.h"
-#include "audio/MemoryPool.h"
 #include "audio/Recorder.h"
 #include "audio/SongExport.h"
 #include "fx/FxSection.h"
@@ -3235,23 +3234,6 @@ static void testLoopAudio(SampleLib* lib) {
     it = keep;
 }
 
-// Samples and wavetables in one memory.
-static void testMemoryPool() {
-    audio::MemoryPool p;
-    p.init(9000000, 500008, 6);
-    ok(p.room() == 9000000 && p.slotsThatFit() == 6, "an empty pool is all free");
-    p.useSlots(2);
-    ok(p.room() == 9000000 - 2 * 500008, "two wavetables take their share, and only those");
-    p.useSamples(p.top());
-    ok(p.room() == 0 && !p.fitsSample(1), "the samples stop at the wavetables");
-    ok(p.slotsThatFit() == 2, "and the wavetables at the samples");
-    p.useSlots(0);
-    ok(p.fitsSample(1000000), "a wavetable let go gives its room to the samples");
-    p.useSamples(0);
-    p.useSlots(6);
-    ok(p.room() == 9000000 - 6 * 500008 && p.room() > 0, "six wavetables leave the rest");
-}
-
 // Taking sound in.
 // a take at the end of the list, behind the card's sorted run
 static void testSampleFind() {
@@ -4600,7 +4582,6 @@ int main() {
     testLandingPriced(&lib);
     testSevenParts(&lib);
     testSliceAudio(&lib);
-    testMemoryPool();
     testSampleFind();
     testRecorder();
     testLoopAudio(&lib);

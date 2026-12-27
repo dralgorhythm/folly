@@ -17,12 +17,15 @@ void shownParams(const Ground& g, int pos, const Sound& so, int16_t* out, int n)
 // Display::Bank's names: the board sets it to its card banks' (audio::WaveBanks::name); unset or "" shows the number.
 void setBankNames(const char* (*name)(int id));
 
+class BrowseMode;
 class SoundMode final : public ModeController {
    public:
     // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
-    enum Tag : int16_t { SliceSel = B::Mode, SliceMove, SlicePitch, SliceLevel, SliceRev, SliceOn, SliceSplit, SliceMerge };
+    enum Tag : int16_t { SliceSel = B::Mode, SliceMove, SlicePitch, SliceLevel, SliceRev, SliceOn, SliceSplit, SliceMerge, Type };
 
-    explicit SoundMode(Panel& p) : p_(p) {}
+    SoundMode(Panel& p, BrowseMode& sounds) : p_(p), sounds_(sounds) {}
+
+    static bool onExcite(const Panel& p);   // the page on show is one of EXCITE's: with the knob key held its first knob is TYPE, on every engine
 
     void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) const override;
@@ -31,6 +34,9 @@ class SoundMode final : public ModeController {
     float bar(const Bind& b) const override;
     const void* value(const Bind& b) const override;
     float live(const Bind& b) const override;
+    bool place(const Bind& b, int& value, int& lo, int& hi) const override;
+    uint32_t visit(const Bind& b) const override;
+    void rest() override;
     bool key(Key k) override;   // SHIFT + OK: save the part's sound as a preset
 
     int sliceSel() const { return sel_; }
@@ -57,6 +63,7 @@ class SoundMode final : public ModeController {
     int descTurn(const core::ParamDef& d, int v, int detents) const { return turnedParam(d, descHi(d), v, detents); }
     int descHi(const core::ParamDef& d) const;   // the knob's top: a SAMPLE knob's is the last sample there is
     Panel& p_;
+    BrowseMode& sounds_;   // TYPE is SOUNDS' knob
     bool edit_ = false;
     int sel_ = 0;
 };

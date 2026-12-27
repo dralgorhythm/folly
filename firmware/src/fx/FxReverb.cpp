@@ -7,7 +7,6 @@ static const float kLineMs[8] = {24.7f, 31.3f, 39.1f, 46.9f, 56.3f, 65.5f, 74.9f
 static constexpr int kHallLines = (int)(sizeof(kLineMs) / sizeof(kLineMs[0]));
 static const float kDiffMs[4] = {4.8f, 7.3f, 10.0f, 12.7f};
 static const float kSizeMin = 0.7f, kSizeMax = 1.5f;
-static const float kProbeShort = 1.0f / 16.0f;   // setProbe(1): the lines' share of their length
 static const float kFreezeInMs = 20.0f;          // the input's fade out (and back in) at FREEZE: the pre-delay and early taps would click
 
 // each model's engine and, for the plate, its layout: one row per kReverbModels row, in order
@@ -76,7 +75,7 @@ DBOY_COLD void FxReverb::prepare(float sr) {
 bool FxReverb::live(Engine e) const { return engineOf(model_) == e || engineOf(pending_) == e; }
 
 void FxReverb::hallLines() {
-    const float s = (kSizeMin + (kSizeMax - kSizeMin) * size_) * (probe_ ? kProbeShort : 1.0f);
+    const float s = kSizeMin + (kSizeMax - kSizeMin) * size_;
     for (int i = 0; i < kHallLines; ++i) core_.setLineDelayMs(i, kLineMs[i] * s);
 }
 
@@ -142,11 +141,6 @@ DBOY_COLD void FxReverb::set(float size01, float decaySec, float dampHz, float p
     }
     // sounding: a jump would click, and again each time it came round the loop
     glideLines();
-}
-
-void FxReverb::setProbe(int probe) {
-    probe_ = probe;
-    applyLines();
 }
 
 void FxReverb::setModel(int model) {
