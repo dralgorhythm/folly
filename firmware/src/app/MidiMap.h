@@ -11,6 +11,8 @@
 // that channel its own notes go out on a free one. A channel the player chose is left as it is. SENDS TO and AS NOTE (LaneOut) win over all of it.
 namespace app {
 
+struct Transport;
+
 int lanesOnChannel(const Project& pj, int ch);   // ch 1..16
 
 struct MidiRoute {
@@ -27,6 +29,13 @@ bool leavesDrums(const Project& pj, int lane);   // it is such a tune
 
 // The note a lane sends for what it plays: `pitch` is the MIDI note of a synth lane, or a sampler lane's semitone offset.
 int noteOut(const Project& pj, int lane, int pitch, bool sampler);
+
+// Whether what the lane plays goes out of MIDI OUT at all: SENDS, its channel, PLAYS, and that it is heard
+bool laneSends(const Project& pj, const Transport& tp, int lane);
+
+// AS NOTE for a lane that has none yet: the note + 1 a drum machine has its kind of drum on; no drum, its trigger note. And what such a machine plays on a note, null: no name
+uint8_t drumOf(const Sound& s);
+const char* drumName(int note);
 
 }  // namespace app
 

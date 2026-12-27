@@ -11,6 +11,7 @@
 #include <set>
 #include <vector>
 
+#include "app/Learned.h"
 #include "app/FxParams.h"
 #include "app/Panel.h"
 #include "app/ListenFrom.h"
@@ -89,6 +90,10 @@ struct StubPanel : Panel {
     bool onTaught() const override { return taught; }
     int taughtCount() const override { return taughtRows; }
     void forgetTaught(int i) override { forgot = i; taughtRows--; }
+    LearnedList learned;
+    const LearnedList& controllers() const override { return learned; }
+    void clearCables() override { cleared = true; }
+    bool cleared = false;
     int browseCat() const override { return 0; }
     void browseReselect(int) override {}
     void soundKept(int) override {}
@@ -405,11 +410,11 @@ int main() {
         panel.ps.knobKey = false;
     }
     panel.cables = false;
-    ok(bindAt(project, 0).bd == BD::MidiCh && bindAt(project, 2).bd == BD::SendsTo && bindAt(project, 7).bd == BD::Patch, "LANES: what the lane hears and sends");
+    ok(bindAt(project, 0).bd == BD::SendsTo && bindAt(project, 3).bd == BD::Patch && bindAt(project, 4).bd == BD::MidiCh, "LANES: what the lane sends, over what it hears");
     ok(!project.key(Key::Down), "LANE DOWN is the next lane, as anywhere");
     panel.taught = true;
     panel.taughtRows = 3;
-    ok(bindAt(project, 4).id == ProjectMode::TaughtAt && bindAt(project, 0).id == B::None, "TAUGHT: the row, and nothing else");
+    ok(bindAt(project, 4).id == ProjectMode::TaughtAt && bindAt(project, 5).id == ProjectMode::TaughtKnob && bindAt(project, 0).id == B::None, "TAUGHT: the row and its own knob, and nothing else");
     for (int i = 0; i < 5; ++i) project.key(Key::Down);
     ok(project.taughtRow() == 2, "LANE DOWN is the next row there, and stops at the last");
     ok(project.key(Key::Clear) && panel.forgot == 2 && project.taughtRow() == 1, "the small ring forgets it, and the row stays on the list");
