@@ -829,7 +829,7 @@ Hold {{key:SHIFT}} and press {{key:INFO}}. `CABLES` says how the MIDI and SYNC s
 
 {{shot:cables_led|CABLES: another machine's clock comes in on the left, and leads.}}
 
-What runs along a wire is what is on that cable now. Beads are a clock, a big one for each beat, and a window lights when its lane plays. The lamp burns at whoever leads: on a pole, or under the roof when Folly keeps its own time. So if nothing moves on the wire, nothing comes in.
+What runs along a wire is what is on that cable now. Bright runs are a clock, a long one for each beat, and a window lights when its lane plays. The last note that came in stands beside MIDI IN. The lamp burns at whoever leads: on a pole, or under the roof when Folly keeps its own time. So if nothing moves on the wire, nothing comes in.
 
 {{knobs:INFO/CABLES}}
 {{knobs:INFO/LANES}}

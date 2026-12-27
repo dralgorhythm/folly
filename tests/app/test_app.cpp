@@ -2595,21 +2595,37 @@ static void testLearn() {
     using engines::colour::FILTER;
     auto cc = [](Rig& r, int n, int v, int ch = 0) { r.ui->midiIn({midi::Type::ControlChange, (uint8_t)ch, (uint8_t)n, (uint8_t)v}); r.ui->midiKnobs(); };
     auto learn = [](Rig& r, int enc, int d = 1) { r.ui->keyDown(Key::Info); r.ui->turn(enc, d); r.ui->keyUp(Key::Info); };
-    {   // CABLES' measure of what comes in: how fast, from one arrival to another, and gone when it stops
-        for (const int perMinute : {30, 120, 240, 2976, 11520}) {   // a pulse a beat at 30 BPM ... 48 a beat at 240
+    {   // CABLES' measure of what comes in: how fast, by the stamps, however seldom the main loop looks, and gone when it stops
+        for (const double perMinute : {30.0, 120.0, 240.0, 2328.0, 2880.0, 2892.0, 2976.0, 4176.0, 11520.0, 14400.0}) for (const int pass : {1, 5, 16, 30, 50}) {   // a pulse a beat at 30 BPM ... 48 a beat at 300
             Arrivals in;
-            uint32_t now = 1000;
-            uint8_t count = 7;
-            in.look(count, now);
+            uint32_t word = 0;
+            in.look(word, 1000);
             const double each = 60000.0 / perMinute;
-            for (double t = each, ms = 0; ms < 6000; ms += 4) { now += 4; for (; t <= ms; t += each) ++count; in.look(count, now); }
-            ok(in.on && abs((int)in.perMinute - perMinute) <= 1 + perMinute / 100, "what comes in is measured: " + std::to_string(in.perMinute) + " for " + std::to_string(perMinute));
+            double t = each;
+            int first = 0, changes = 0, was = 0, lines = 0;
+            uint32_t now = 1000;
+            const auto looks = [&](bool comes) {
+                now += (uint32_t)pass;
+                for (; comes && 1000 + t <= now; t += each) word = Arrivals::more(word, (uint32_t)((1000 + t) / 0.7256) * 7256u * Arrivals::kFine / 10000u);   // (as the interrupt has it: to a block)
+                in.look(word, now);
+            };
+            while (now < 31000) {
+                looks(true);
+                if (in.perMinute && !first) first = in.perMinute;
+                changes += in.perMinute != was;
+                was = in.perMinute;
+                lines += in.on;
+            }
+            const std::string how = std::to_string(in.perMinute) + " for " + std::to_string(perMinute) + ", a pass of " + std::to_string(pass);
+            ok(in.on && fabs(in.perMinute - perMinute) <= 0.5 + perMinute / 500, "what comes in is measured: " + how);
+            ok(fabs(first - perMinute) <= 1 + perMinute / 200, "and from the first number on: " + std::to_string(first) + ", " + how);
+            ok(changes <= 3, "a steady clock's number stands still: " + std::to_string(changes) + " changes, " + how);
             const float at = in.at(now);
             ok(at >= (float)in.count && at <= (float)in.count + 1.0f, "and runs on between two");
-            for (int i = 0; i < 600; ++i) { now += 4; in.look(count, now); }
-            ok(perMinute == 30 || !in.on, "2.4 s of silence: nothing comes in");
-            for (int i = 0; i < 800; ++i) { now += 4; in.look(count, now); }
-            ok(!in.on, "and 5.6 s after the slowest there is");
+            while (now < 33400) looks(false);
+            ok(perMinute == 30 || !in.on, "2.4 s of silence: nothing comes in, " + how);
+            while (now < 36700) looks(false);
+            ok(!in.on, "and 5.6 s after the slowest there is, " + how);
         }
     }
     {   // TAUGHT lists them: moving one finds its row, the small ring forgets the row

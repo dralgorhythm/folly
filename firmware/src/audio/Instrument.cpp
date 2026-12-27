@@ -11,6 +11,7 @@
 
 #include <atomic>
 
+#include "app/Arrivals.h"
 #include "app/ChordSound.h"
 #include "app/Spelling.h"
 #include "app/FxSettings.h"
@@ -765,8 +766,11 @@ bool Instrument::sendOwn(const uint8_t* b, int n, bool passed) {
 }
 
 // A clock, START, CONTINUE or STOP, as SENDS lets it out. `passed`: a leader's own
+uint32_t Instrument::stamp() const { return (uint32_t)((double)(uint32_t)(clock_ / 32) * (32.0 * 1000 * app::Arrivals::kFine / sr_)); }   // now, for app/Arrivals.h
+
 void Instrument::sendByte(uint8_t b, bool passed) {
     if (!(tp_->wires.sends() & (b == 0xF8 ? app::wires::kClock : app::wires::kStart))) return;
+    if (b == 0xF8) tp_->ticksOut = app::Arrivals::more(tp_->ticksOut, stamp());
     if (!passed) sendOwn(&b, 1);
     else if (midiOut_) midiOut_(&b, 1);
 }
@@ -932,7 +936,7 @@ DBOY_COLD void Instrument::runClock() {
     if (source == 2 && syncIn_) hearPulses();
     if (syncIn_) {
         const bool high = syncIn_();
-        if (high && !socketHigh_) tp_->pulsesIn = (uint8_t)(tp_->pulsesIn + 1);
+        if (high && !socketHigh_) tp_->pulsesIn = app::Arrivals::more(tp_->pulsesIn, stamp());
         socketHigh_ = high;
     }
     echo_.quiet((uint32_t)clock_);
@@ -1002,6 +1006,7 @@ DBOY_COLD void Instrument::runClock() {
     wasPlaying_ = playing;
     if (pulsesDue_ && pulseLeft_ <= 0 && !pulseUp_) {   // (each has an edge of its own: several at once, as when a leader's tempo is not known yet, go out short, one after another)
         --pulsesDue_;
+        tp_->pulsesOut = app::Arrivals::more(tp_->pulsesOut, stamp());
         pulseLeft_ = (int32_t)(pulsesDue_ ? blockFrames_ : pulseWide_);
     }
     pulseUp_ = pulseLeft_ > 0;
@@ -1176,7 +1181,7 @@ DBOY_COLD void Instrument::takeMidi() {
                 }
                 break;
             case midi::Type::Clock:
-                tp_->ticksIn = (uint8_t)(tp_->ticksIn + 1);
+                tp_->ticksIn = app::Arrivals::more(tp_->ticksIn, stamp());
                 if (follows()) clockTick();
                 else sinceTick_ = 0;
                 break;
