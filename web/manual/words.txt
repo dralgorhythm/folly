@@ -792,7 +792,16 @@ MusicElsewhere: This Ground has no steps yet. {{key:FACE BACK}} and {{key:FACE O
 NothingToSave: This page has nothing to keep. Songs are saved on {{key:PROJECTS}}.
 NoPatternCopied: Copy a Ground first: {{key:SHIFT}} with {{key:COPY}}.
 ClearWorksBeside: The stage has nothing to clear. {{key:FACE ON}} goes on to its `EQ`, and there {{key:CLEAR}} puts it back.
-NoPageBeside: Everything these two do is on their knob. The other gold knobs each have a page.
+NothingMarked: {{key:COPY}}, {{key:PASTE}} or {{key:CLEAR}} held with {{key:OK}} is for the one thing a page marks, and this page marks none.
+KnobsWait: {{key:COPY}} and {{key:PASTE}} held are for lane keys and {{key:OK}}. Let go and the knob turns.
+NoChordHere: This berth is empty. Press a lane key to tie a chord up here, or {{key:FACE BACK}} to go to one.
+ChordCopied: Hold {{key:PASTE}} and press {{key:OK}} at another berth, and it ties up after that one.
+NoChordCopied: Copy a chord first: stand at it, hold {{key:COPY}} and press {{key:OK}}.
+SlotCopied: Hold {{key:PASTE}} and press {{key:OK}} on another part, and it goes in after that one.
+NoSlotCopied: Copy a part of the song first: pick it, hold {{key:COPY}} and press {{key:OK}}.
+PickAStep: While the music plays, no step is picked until you pick one: hold its key for a moment.
+PickAHit: While the music plays, no hit is picked until you pick one: {{key:FACE BACK}} or {{key:FACE ON}}.
+NoMusicPast: The Grounds on that side are empty, and an arrow never brings silence. To go to one anyway, hold {{key:HOME}} and press its lane key.
 NothingCopied: Copy a lane first: {{key:COPY}}.
 NoSongCopied: Turn {{knob:PROJECTS/ROW}} to one of your songs and press {{key:COPY}} first.
 StepLocksFull: One step holds {{n:locks per step}} locks. {{key:CLEAR}} empties it.

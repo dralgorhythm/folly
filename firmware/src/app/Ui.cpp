@@ -1225,8 +1225,8 @@ void Ui::keyUp(Key k) {
         ps.shift = shift;
         return;
     }
+    okNow();   // (it may start the show, which this key then belongs to)
     if (showTook((int)k, false)) return;
-    okNow();
     letGo();
     undo_.more();
     if (k == Key::Rec && recHeld_) {
