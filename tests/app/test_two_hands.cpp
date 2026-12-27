@@ -259,8 +259,8 @@ void borrowed() {
     r.key(Key::Sub); r.key(Key::Right); wait(r, 50);
     const Mode m = r.ui->mode(); const int f = r.ui->face();
     const auto back = [&] { return r.ui->mode() == m && r.ui->face() == f; };
-    down(r, Key::Mixer); wait(r, 400); const std::string was = value(r, 0); r.ui->turn(0, -3);
-    ok(r.ui->mode() == Mode::Mixer && value(r, 0) != was, "MIX held: it is on show and its knobs turn");
+    down(r, Key::Mixer); wait(r, 400); const std::string was = value(r, 7); r.ui->turn(7, -3);
+    ok(r.ui->mode() == Mode::Mixer && value(r, 7) != was, "MIX held: it is on show and its knobs turn");
     up(r, Key::Mixer); ok(back(), "... let go: the page and face it was pressed on");
     down(r, Key::Mixer); wait(r, 900); up(r, Key::Mixer); ok(r.ui->mode() == Mode::Mixer, "held long with nothing touched: it is a tap");
     tap(r, Key::Mixer); ok(back(), "the same key again: back there, not HOME");
@@ -284,10 +284,10 @@ void behindTheKnobs() {   // the knob key held: each knob is the one behind it, 
     r.key(Key::Flt2);
     const int page = r.ui->page(), cut = p[engines::prism::CUTOFF], cut2 = p[engines::prism::F2_CUT];
     down(r, Key::Spare); wait(r, 50);
-    ok(knob(r, 3) == "BALANCE" && r.ui->page() == page, "PRISM's FILTER: the second one's knobs, on the same scene");
+    ok(knob(r, 7) == "BALANCE" && r.ui->page() == page, "PRISM's FILTER: the second one's knobs, on the same scene");
     ok(p[engines::prism::F2_TYPE] == 0, "(FILTER 2 is off)");
     r.ui->handTurn(0, -1); wait(r, 50); ok(r.ui->page() == page, "a knob that waits for another moves nothing there: the scene stays");
-    p[engines::prism::F2_TYPE] = 1; r.ui->handTurn(0, -1); ok(r.ui->page() != page && knob(r, 3) == "BALANCE", "turned: the scene of the page they are on");
+    p[engines::prism::F2_TYPE] = 1; r.ui->handTurn(0, -1); ok(r.ui->page() != page && knob(r, 7) == "BALANCE", "turned: the scene of the page they are on");
     up(r, Key::Spare); ok(r.ui->page() == page, "let go: the first one's again");
     ok(p[engines::prism::F2_CUT] < cut2 && p[engines::prism::CUTOFF] == cut && knob(r, 3) == "DECAY", "... turned, and let go: the first again");
     r.ui->handTurn(0, -1); ok(p[engines::prism::CUTOFF] == cut, "what is left of the turn does not reach the first");
