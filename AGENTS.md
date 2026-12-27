@@ -50,14 +50,11 @@ project, and for what can't be undone. Working for somebody else? Open the pull 
 |---|---|
 | The way round the code: the two loops, the folders | `docs/ARCHITECTURE.md` |
 | To change one thing: what to edit, which test proves it, setting up a machine. A World, an engine or an effect | `docs/CHANGING.md`; the `add-a-kernel` skill |
-| What to work on, the merge order, how changes go in | GitHub Issues by milestone, the one labelled `queue`, `docs/WORKFLOW.md` |
-| Build, test, goldens, CI's tiers | the `verify-and-ship` skill |
+| What to work on, how changes go in. Building, testing, a red check | GitHub Issues, the one labelled `queue`, `docs/WORKFLOW.md`; the `verify-and-ship` skill |
 | What limits the board, and how to measure it. Hardware facts and rules | `docs/PERFORMANCE.md`; `docs/HARDWARE_AUDIT.md` |
-| The board: proving something, bringing it up. A release, its licences | `docs/BOARD_TESTING.md`, `docs/BRINGUP.md`; `docs/RELEASE.md`, `docs/RELEASE_LICENSING.md` |
-| How we audit | `docs/AUDIT.md` |
+| The board: proving something, bringing it up. An audit. A release, its licences | `docs/BOARD_TESTING.md`, `docs/BRINGUP.md`; `docs/AUDIT.md`; `docs/RELEASE.md`, `docs/RELEASE_LICENSING.md` |
 | How a scene is lit and moves; how a person is drawn | `docs/PLACES.md`; `docs/PEOPLE.md` |
-| Every key, knob and page (generated) | `docs/KEYMAP.md`, `docs/CONTROLS.md`, `docs/SCREENS.md` |
-| Card files, presets, wavetables | `docs/STORAGE.md`, `docs/PRESETS_AND_WAVETABLES.md` |
+| Every key, knob and page (generated). Card files, presets, wavetables | `docs/KEYMAP.md`, `docs/CONTROLS.md`, `docs/SCREENS.md`; `docs/STORAGE.md`, `docs/PRESETS_AND_WAVETABLES.md` |
 | Why a feature behaves as it does | `docs/STEP.md`, `docs/SAMPLE_BROWSER.md`, `docs/RECORDING.md`, `docs/SLICES.md`, `docs/LOOPS.md`, `docs/EXPORT.md`, `docs/MIDI.md` |
 | How a song, kit or phrase should play; what other instruments taught us | `docs/SONGWRITING.md`; `docs/INSPIRATION.md` |
 | The player's manual and credits | `web/tools/make_manual_page.py` (its header) |

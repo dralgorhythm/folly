@@ -51,7 +51,7 @@ minutes under the sanitizers and prints the shortest list of actions for each fa
 | `ITCMRAM: ... more than gen_itcm.py's budget`, or `itcm_functions.ld names X` | the list grew, or a function in it was renamed or inlined | write the new name (`nm` the ELF), or make the list again: `tools/board_cost.py BUILD --itcm` |
 | `FAIL stack` | the deepest page over the deepest block leaves under 3 KB | put the big local in `gfx/WaveScratch.h` or a short scope |
 | `FAIL samples' room` | the heap at start-up took more SDRAM | `tools/sample_room.py ELF --spends` names who |
-| `FAIL packed ...`, `an interrupt` | code or a table an interrupt reaches lies in what is unpacked to SDRAM | `firmware/platform/packed_code.ld` leaves it out |
+| `FAIL packed ...`, `an interrupt` | code or a table an interrupt reaches lies in what is unpacked to SDRAM | take its file out of `firmware/platform/packed_code.ld` |
 
 ## Goldens
 
