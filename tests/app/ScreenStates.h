@@ -613,7 +613,7 @@ inline const ScreenStateList& screenStates() {
              r.struckLane(r.ui->part(), 530);
          }},
         {"project-info", [](Rig& r) { r.pj->tempLand = app::TEMP_LAND_BAR; r.key(Key::Info); r.shiftKey(Key::Right); r.ui->tick(); }},   // INFO's SETUP face, project row: KEY, SCALE, CLOCK, TEMP RELEASE and LAND
-        {"clock_waits", [](Rig& r) { makeDemo(*r.pj); r.pj->clock = 2; r.tp.clockExt = 1; r.key(Key::Play); r.sv.now += 2000; r.ui->tick(); }},   // PLAY on SYNC, and no pulse has come: the toast is long gone
+        {"clock_waits", [](Rig& r) { makeDemo(*r.pj); leader(r.tp, 2); r.tp.clockExt = 2; r.key(Key::Play); r.sv.now += 2000; r.ui->tick(); }},   // PLAY on SYNC, and no pulse has come: the toast is long gone
         {"step-notes", [](Rig& r) {   // STEP on a KEY lane (H04c): lane keys wrote III and V, the frame on III, and the word over it
             int li = 0;
             while (li < app::kLanes && r.pj->sounds[li].engine == core::unit::Sampler) ++li;

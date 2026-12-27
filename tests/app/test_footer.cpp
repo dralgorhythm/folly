@@ -74,7 +74,7 @@ struct Stage : Rig {   // the demo, playing its first Ground of four bars, with 
     void ground() { ui->keyDown(Key::Lane); ui->layerDown(1); ui->layerUp(1); ui->keyUp(Key::Lane); }
     void chord() { ui->keyDown(Key::Info); ui->layerDown(3); ui->layerUp(3); ui->keyUp(Key::Info); }
     void card() { ui->keyDown(Key::Glob); ui->layerDown(0); ui->layerUp(0); ui->keyUp(Key::Glob); }
-    void load() { midi::Control c; c.what = midi::Ctl::LoadSlot; c.index = 3; c.value = 0; ui->midiControl(c); sv.now += 1500; ui->tick(); }
+    void load() { tp.wires.set(app::Wire::SongChange, 1); midi::Control c; c.what = midi::Ctl::LoadSlot; c.index = 3; c.value = 0; ui->midiControl(c); sv.now += 1500; ui->tick(); }
     // How many bar lines from now `there` comes true: 0 the next one, as the beats say; -1 not in ten bars
     int lands(const std::function<bool()>& there) {
         const int from = tp.gstep / cap::kStepsPerBar;

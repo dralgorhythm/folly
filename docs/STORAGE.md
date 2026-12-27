@@ -105,6 +105,11 @@ the change reads a newer song's lanes on other notes, and what it saves is lost 
 The mix's four movers (`Project::mixMovers`) are at the end of the effects' section, a song's and a kit's; a file without them has none. A target this build
 lacks stays as it is and moves nothing.
 
+A value a file doesn't have loads at the value that leaves the sound as it was, never at 0: a sound's and COLOUR's values carry their count, and a lane
+effect's record says `kNoValue` in each place its effect has no knob for. Records from before that hold 0 there. In those of 22 bytes (up to main 0fa1fefe) ROOM's
+DIFFUSION, PHASER's STAGES, STUTTER's LUCK and ICE's TONE are given their starting values when such a file loads (`getLaneEffect`). The few songs that
+builds of 2026-12-27 saved between #2099 and #2109 (24 bytes, never on a card) are not told apart: an effect's next knob would load at 0 from one.
+
 The mark went from 4 to 5 when a mover's FADE became a reading's GLIDE too, and a sound marked 4 still loads: the FADE of a mover that reads (a World, ENERGY, VEL) is
 taken as 0, because it was left over from a wave and nobody heard it. A preset has no such mark: one saved before with a mover on VEL, WHEEL or TOUCH may
 glide by the FADE left there. Accepted before the first release.
@@ -149,12 +154,13 @@ whether it was edited.
 - A crash restarts (`board/CrashGuard.h`) into this song and adds a line to `CRASH.TXT`. A second crash within a minute may be the song's doing: it is
   copied to `CRASH.DBP`, which no keep reaches (renamed `PROJn.DBP` on a computer, it loads), and the demo set starts.
 
-**Four small files belong to the unit, not to a song**, and are written only while nothing plays. No load or UNDO changes them, and a line that does not
+**Five small files belong to the unit, not to a song**, and are written only while nothing plays. No load or UNDO changes them, and a line that does not
 read is passed over.
 
 | In `MY FOLLY` | Builds with | What it holds |
 |---|---|---|
 | `MIDI.TXT` | all | which controller turns which knob (`docs/MIDI.md`) |
+| `CABLES.TXT` | all (`app/Wires.h`) | how the MIDI and SYNC sockets are used, a line a setting: its name on screen and the number of its choice from 0 (`RATE IN 1`). A setting without a line is as a new instrument has it |
 | `LIGHT.TXT` | `DBOY_DIM` | `SCREEN 1` to `10`, `KEYS 0` or `1` (1: dim) |
 | `KNOCK.TXT` | all (`app/Knock.h`) | the last rhythm of three hits or more played on the evening shore: `NEXT`, then a line a hit, up to 16, with ms from the first, lane, how hard (`375 2 100`). The next start shows it once, without a sound, and the file then says `HEARD`. With no such file, `FOLLY/KNOCK.TXT` from the release is knocked, and heard |
 | `FINDS.TXT` | all (`app/Finds.h`) | a line for each thing found: its id and the song it was found in (`2 NIGHT BUS`). An id this build does not know is kept. Id 64 says the shore's last picture has been seen |

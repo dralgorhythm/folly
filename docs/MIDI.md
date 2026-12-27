@@ -1,13 +1,16 @@
 # MIDI DIN control
 
+How the four sockets are used is on INFO's SETUP page, first row, and with KNOBS held (`app/Wires.h`). It belongs to the instrument: no song changes it, and it is kept
+in `MY FOLLY/CABLES.TXT`.
+
 What comes in on the **MIDI IN** socket and what goes out of MIDI OUT, and why it behaves as it does; the words for players are the manual's (MIDI). The map
 below works on **every channel**, and any other controller can be taught a knob. Notes, pitch bend, the mod wheel and the sustain pedal go to the lanes by their
-channels (INFO's SETUP, − for a lane's). The bend is two semitones either way. It moves notes that already sound on every engine but STRING; GRAIN bends with its
+channels (INFO's SETUP, − for a lane's) or to the lane on screen (KEYS PLAY). The bend is two semitones either way. It moves notes that already sound on every engine but STRING; GRAIN bends with its
 next grains.
 
 | Message | Does | Values |
 |---|---|---|
-| Program Change *n* | loads card slot *n* + 1, as LOAD does: while a song plays, the new one comes in on the bar. One undo takes it back. Of a slot that has two songs, as saved and with your changes, it always brings the one with your changes. If that is the song you are on and you have changed it since, it plays on as it is. During a take or an export, what plays stops first. While the REC screen waits for a sound, records or holds a recording, no song is loaded unless one is playing, and the screen says so | 0–29 (slots 1–30); higher is ignored |
+| Program Change *n* | with SONG CHANGE on (it starts OFF: many keyboards send one with every patch), loads card slot *n* + 1, as LOAD does: while a song plays, the new one comes in on the bar. One undo takes it back. Of a slot that has two songs, as saved and with your changes, it always brings the one with your changes. If that is the song you are on and you have changed it since, it plays on as it is. During a take or an export, what plays stops first. While the REC screen waits for a sound, records or holds a recording, no song is loaded unless one is playing, and the screen says so | 0–29 (slots 1–30); higher is ignored |
 | CC 69 | picks Ground *value* + 1. Playing, it waits for the end of the Ground that plays | 0–15; higher is ignored |
 | CC 85 | the first shared effect on or off (DELAY, unless you change it) | 0–63 off, 64–127 on |
 | CC 86 | the second shared effect on or off (REVERB, unless you change it) | 0–63 off, 64–127 on |
@@ -31,30 +34,47 @@ on its MIDI CH; on a channel no lane has, it is the lane on screen. A step holds
 the key or the chord, the nearest scale step or chord tone is kept. Drum pads that share a channel write a hit on the lane of their note. UNDO takes the whole take
 back. Slices are not written.
 
-## Following another machine's clock
+## Which lane a keyboard plays
 
-INFO's CLOCK on `MIDI` (the MIDI IN socket) or `SYNC` (pulses): the steps, the delay and the tempo on screen follow what comes in. The song keeps its own tempo:
-TEMPO still turns that one, and it is what you hear with CLOCK back on `INT`. A song that comes in on the bar while another plays keeps the CLOCK you are playing
-with.
+KEYS PLAY starts as `LANE ON SCREEN`: a keyboard on any channel plays the lane you are looking at, so nothing has to be set. Pads on channel 10 still play the drum
+lanes by their notes. On `BY CHANNEL` each lane answers its own MIDI CH, for a sequencer that plays several lanes at once; a channel no lane is on plays the lane on
+screen. A held key ends on the lane where it began.
 
-On `MIDI`, START plays the song from the slot picked if DECK's SONG is open, and loops the Ground on show from any other page. STOP and CONTINUE go on where the
+## Who leads
+
+CLOCK IN on `FOLLOW` listens to the MIDI IN socket's clock, PULSES IN on `FOLLOW` to the SYNC IN socket's pulses. Both start on `IGNORE`, because many keyboards send
+a clock all the time; a START that comes in then is told on screen (`START IGNORED: CLOCK IN`). **Whoever starts first leads, until STOP:**
+
+- The other machine's START leads Folly.
+- PLAY joins a MIDI clock that is running already. With none there, Folly plays by itself and leads.
+- Pulses have no START. With PULSES IN on `FOLLOW` and no MIDI clock, PLAY waits for the first one.
+- While Folly leads, another machine's START, STOP and clock do nothing, and the START is told (`FOLLY LEADS: STOP FIRST`). After STOP it is open again.
+
+Following, the steps, the delay and the tempo on screen follow what comes in. The song keeps its own tempo: TEMPO still turns that one.
+
+On a MIDI clock, START plays the song from the slot picked if DECK's SONG is open, and loops the Ground on show from any other page. STOP and CONTINUE go on where the
 song was. A machine that says where it is (Song Position Pointer) takes the song there: the slot, the time round and the step, with the mutes, cards and FILL it would
-have there. Past the end of a song that stops, Folly is silent. On `SYNC`, PLAY on DECK's SONG plays the song.
+have there. Past the end of a song that stops, Folly is silent. On pulses, PLAY on DECK's SONG plays the song.
 
-On `SYNC` there is no START to hear. When the pulses come back after three or more are left out, Folly begins again at step 1 with the other machine. A tempo that falls to under
+When pulses come back after three or more are left out (and a fifth of a second), Folly begins again at step 1 with the other machine. A tempo that falls to under
 a third from one pulse to the next looks the same, and does the same.
 
 A Ground, a slot or a song you pick while the other machine is silent comes in with step 1 when it starts again.
 
-Until the first clock or pulse comes, and again two seconds after the last one, the transport at the bottom of every page says `WAITS ON MIDI` or `WAITS ON SYNC`. CLOCK is saved with
-the song: one loaded while Folly is stopped brings its own, and says so when it is another.
+While the machine that leads is silent, two seconds after its last tick or before the first pulse, the transport at the bottom of every page says `WAITS ON MIDI` or
+`WAITS ON SYNC`. If its cable comes out, turn CLOCK IN or PULSES IN back to `IGNORE`: Folly goes on alone from the step it was on. Turned to `FOLLOW` while Folly
+plays, they count from the next STOP.
 
-If the other machine stops for good or its cable comes out, turn CLOCK to `INT`: Folly goes on alone from the step it was on.
+**RATE IN and RATE OUT** are pulses to a quarter note: 1, 2, 4, 8, 24 or 48. A rate can't be heard from the pulses, so it has to be set. Two is what volcas and Pocket
+Operators use, 24 is DIN sync. Under four a beat, the steps between two pulses fall evenly between them. PULSES OUT sends them `WITH PLAY`, `ALWAYS` (while stopped at
+the tempo it would play) or not at all. Following pulses at another rate than RATE OUT, the pulses out are worked out from the last one in.
 
 ## What MIDI OUT sends
 
-On `INT`, START, STOP and a clock (24 ticks a beat) that stays with the steps through every change of tempo, Ground and song. Swing is not in the clock. Following a
-MIDI clock, what comes in is passed on; on `SYNC` the pulses go out as a clock, twelve ticks each. PLAY and STOP on Folly go on to the machine after it as well.
+SENDS says which of these go out: `ALL`, `CLOCK+START` (a drum machine that follows Folly and plays its own pattern), `NOTES+CLOCK`, `NOTES` or none.
+
+Leading, START, STOP and a clock (24 ticks a beat) that stays with the steps through every change of tempo, Ground and song. Swing is not in the clock. Following a
+MIDI clock, what comes in is passed on; following pulses, they go out as a clock. PLAY and STOP on Folly go on to the machine after it as well.
 
 A lane sends the notes it plays on its MIDI CH. Lanes that share a channel each send one trigger note, so drums on channel 10 play a drum machine.
 
@@ -62,9 +82,16 @@ Lanes 8 to 10 start on channel 10. While one of them shares it with another lane
 channel no lane is on: 8, 9 or 11, or the next free one. INFO shows it. A MIDI CH you choose is used as it is, and the exported MIDI file has the same notes on the
 same channels.
 
+**THRU** sends on what comes in at MIDI IN, notes and controls but no clock (Folly sends its own, or the one it follows). A note's end goes on if its start did, also after
+THRU is turned off.
+
+**OUT cabled into IN**, straight or through a machine with its own THRU, brings Folly's own messages back. They never lead it and never go out again. When eight notes or controls
+in a row have come back in the order they went, and no clock tick between them is missing, the screen says `OUT GOES INTO IN` and from then on each start is dropped as it returns, so no lane plays twice; an end never is
+(`midi/Echo.h`). Ticks alone prove nothing: another machine's are the same. A key you strike yourself is always heard.
+
 ## A keyboard that sets the chord
 
-Notes on **channel 16** are the chord every KEY and CHORD lane follows, unless a lane is on that channel. A keyboard stuck on another channel does the same while
+Notes on the channel CHORDS ON names (KNOBS held on SETUP; **16** from the start, or OFF) are the chord every KEY and CHORD lane follows, unless a lane is on that channel. A keyboard stuck on another channel does the same while
 INFO's key is held.
 
 - **One finger** is the chord built on that note. **More** are the chord of the key they fit best: a seventh, a ninth or an inversion is still its chord. Notes from the

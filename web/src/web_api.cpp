@@ -261,7 +261,7 @@ struct WebServices : HostServices {
 
     // ---- what the player keeps. The memory here is the card; the page copies every change to the browser's storage and gives it back at the next start
     // (web/www/keep.js, wb_kept_next and wb_keep_give). A file has the name it would have on a card, more or less:
-    //   SONG00..29, LEFT00..29 (that song as it was left, with changes no save holds), WORK (the song as it was left), KIT/<name>, PRS/<file>, REC/<n>, MIDI.TXT, FINDS.TXT, KNOCK.TXT
+    //   SONG00..29, LEFT00..29 (that song as it was left, with changes no save holds), WORK (the song as it was left), KIT/<name>, PRS/<file>, REC/<n>, MIDI.TXT, FINDS.TXT, KNOCK.TXT, CABLES.TXT
     std::set<std::string> changed;
     static std::string songFile(int slot) { char n[8]; snprintf(n, sizeof(n), "SONG%02d", slot); return n; }
     static std::string leftFile(int slot) { char n[8]; snprintf(n, sizeof(n), "LEFT%02d", slot); return n; }
@@ -297,6 +297,12 @@ struct WebServices : HostServices {
         return true;
     }
     bool keepsPlaying() override { return true; }   // (a tab is closed without a STOP)
+    std::string* textNamed(const std::string& file) {
+        std::string* const all[] = {&controllers, &finds, &knock, &cables};   // (CardText's order)
+        static_assert(sizeof(all) / sizeof(all[0]) == (size_t)app::CardText::Count, "a text for each file");
+        for (size_t i = 0; i < (size_t)app::CardText::Count; ++i) if (file == app::kCardTextFile[i]) return all[i];
+        return nullptr;
+    }
     bool writeText(app::CardText which, const char* text, size_t n) override { changed.insert(app::kCardTextFile[(int)which]); return HostServices::writeText(which, text, n); }
     KitKept keepKit(const Kit& k, int& at) override {
         const KitKept r = HostServices::keepKit(k, at);
@@ -698,7 +704,7 @@ EMSCRIPTEN_KEEPALIVE const char* wb_kept_next() {
         const auto it = sv.takes.find(gKeptName);
         if (it != sv.takes.end()) gKept.assign((const uint8_t*)it->second->data(), (const uint8_t*)(it->second->data() + it->second->size()));
     } else {
-        const std::string& text = gKeptName == "MIDI.TXT" ? sv.controllers : sv.finds;
+        const std::string& text = *sv.textNamed(gKeptName);
         gKept.assign(text.begin(), text.end());
     }
     return gKeptName.c_str();
@@ -746,8 +752,9 @@ EMSCRIPTEN_KEEPALIVE int wb_keep_give(const char* file, const uint8_t* data, int
         memcpy(frames.data(), data, frames.size() * 2);
         return sv.kept.size() < 64 && sv.addTake(atoi(rest.c_str()), frames.data(), frames.size()) ? 1 : 0;
     }
-    if (name != "MIDI.TXT" && name != "FINDS.TXT" && name != "KNOCK.TXT") return 0;
-    (name == "MIDI.TXT" ? sv.controllers : name == "FINDS.TXT" ? sv.finds : sv.knock).assign((const char*)data, (size_t)n);
+    std::string* text = sv.textNamed(name);
+    if (!text) return 0;
+    text->assign((const char*)data, (size_t)n);
     return 1;
 }
 // The song the board starts with when its card keeps none (firmware/src/main.cpp)

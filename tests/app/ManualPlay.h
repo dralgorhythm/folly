@@ -1528,17 +1528,28 @@ void readMidi() {
     r.press("INFO"); r.with("SHIFT", "FACE ON"); r.is(r.ui->infoRow() == 0, "the song's row"); r.press("LANE DOWN"); r.is(r.ui->infoRow() == 1 && r.knob("MIDI CH"), "a lane's"); r.press("LANE UP");
     r.press("HOME");
     const auto waits = [&] { UiFrameState f; r.ui->tick(); r.ui->frame(f); return std::string(f.tp.waitsFor ? f.tp.waitsFor : ""); };
-    r.at("{{key:PLAY}} then waits for the other machine");
-    r.press("INFO"); r.with("SHIFT", "FACE ON"); r.is(has(r.turn("CLOCK", 2), "SYNC"), "CLOCK follows pulses"); r.tp.clockExt = 1;   // (as Instrument does)
+    const auto setup = [&] { r.press("HOME"); r.press("INFO"); r.with("SHIFT", "FACE ON"); };
+    r.at("Plug in a keyboard and play");
+    setup(); r.is(has(r.says("KEYS PLAY"), "LANE ON SCREEN"), "the lane on screen, from the start"); r.is(has(r.turn("KEYS PLAY", 1), "BY CHANNEL"), "or each lane its channel"); r.turn("KEYS PLAY", -1);
+    r.at("Turn {{knob:INFO/CLOCK IN}} to `FOLLOW`");
+    r.is(has(r.turn("CLOCK IN", 1), "FOLLOW"), "a START from outside leads"); r.press("PLAY"); r.bars(1); r.is(waits().empty() && r.tp.playing, "with no clock there, it plays alone"); r.press("STOP");
+    r.is(has(r.turn("CLOCK IN", -1), "IGNORE"), "and back");
+    r.at("Turn {{knob:INFO/PULSES IN}} to `FOLLOW`, press {{key:PLAY}} first");
+    r.is(has(r.turn("PULSES IN", 1), "FOLLOW"), "it follows pulses"); r.tp.clockExt = 2;   // (as Instrument does)
     r.press("PLAY"); r.wait(5000); r.is(waits() == "SYNC", "it waits, and goes on saying so");
-    r.at("When it stops and starts again");
     r.press("STOP"); r.is(waits().empty(), "stopped"); r.press("PLAY"); r.is(waits() == "SYNC", "PLAY first");
-    r.at("turn {{knob:INFO/CLOCK}} to `INT` and Folly plays on alone");
-    r.is(has(r.turn("CLOCK", -2), "INT"), "its own clock"); r.tp.clockExt = 0; r.bars(1); r.is(waits().empty() && r.tp.playing, "it plays on");
-    r.press("STOP"); r.press("HOME");
+    r.is(has(r.says("RATE IN"), "2 A BEAT"), "two, from the start"); r.is(has(r.turn("RATE IN", 1), "4 A BEAT"), "and more"); r.turn("RATE IN", -1);
+    r.at("{{knob:INFO/PULSES IN}} back to `IGNORE` and Folly plays on alone");
+    r.is(has(r.turn("CLOCK IN", -1), "IGNORE") && has(r.turn("PULSES IN", -1), "IGNORE"), "its own clock"); r.tp.clockExt = 0; r.bars(1); r.is(waits().empty() && r.tp.playing, "it plays on");
+    r.press("STOP");
+    r.at("turn {{knob:INFO/SENDS}} to `CLOCK+START`");
+    r.is(has(r.turn("SENDS", 1), "CLOCK+START"), "a clock and START, no notes"); r.turn("SENDS", -1); r.is(has(r.turn("THRU", 1), "ON"), "what comes in goes on"); r.turn("THRU", -1);
+    r.at("SYNC OUT sends {{knob:INFO/RATE OUT}} pulses");
+    r.is(has(r.turn("RATE OUT", 1), "4 A BEAT"), "two, or more"); r.turn("RATE OUT", -1); r.is(has(r.turn("PULSES OUT", 1), "ALWAYS"), "or all the time"); r.turn("PULSES OUT", -1); r.press("HOME");
     r.at("the chord starts on the next bar line");
     r.press("PLAY"); r.bars(1);
-    r.hold("INFO"); r.is(r.ui->harmonyHeld(), "held, any keyboard sets the chord"); r.letGo("INFO"); r.press("STOP"); r.press("HOME");
+    r.hold("INFO"); r.is(r.ui->harmonyHeld(), "held, any keyboard sets the chord"); r.letGo("INFO"); r.press("STOP");
+    setup(); r.hold("KNOBS"); r.is(r.says("CHORDS ON") != "", "another channel for them, or none"); r.letGo("KNOBS"); r.press("HOME");
     r.at("then move a knob or a pedal on your controller");
     r.press("COLOUR"); r.lane(1);
     const auto filter = [&] { return (int)r.sound(0).colour[engines::colour::FILTER]; };
@@ -1559,16 +1570,18 @@ void readMidi() {
     r.ui->midiControl({midi::Ctl::Morph, 0, 0, 0}); r.ui->midiKnobs(); r.wait(300); r.is(filter() == home, "up, and home again");
     r.at("To use another pedal");
     r.hold("INFO"); r.press("TEMP"); cc(4, 60); r.letGo("INFO"); r.is(has(toast(r), "4"), "CC 4 it is");
+    r.at("A program change is the exception");
+    setup(); r.hold("KNOBS"); r.is(has(r.turn("SONG CHANGE", 1), "ON"), "it may load songs"); r.turn("SONG CHANGE", -1); r.letGo("KNOBS");
 }
 
 void readTrouble() {
     Reader r("trouble");
     r.at("nothing sounds, Folly is waiting");
-    r.pj->clock = 1; r.tp.clockExt = 1;
+    leader(r.tp, 2); r.tp.clockExt = 2;
     r.press("PLAY"); r.wait(5000);
     UiFrameState f;
-    r.ui->tick(); r.ui->frame(f); r.is(f.tp.waitsFor && has(f.tp.waitsFor, "MIDI"), "the screen says what it waits for");
-    r.press("INFO"); r.with("SHIFT", "FACE ON"); r.is(has(r.turn("CLOCK", -1), "INT"), "and CLOCK is where the line says");
+    r.ui->tick(); r.ui->frame(f); r.is(f.tp.waitsFor && has(f.tp.waitsFor, "SYNC"), "the screen says what it waits for");
+    r.press("INFO"); r.with("SHIFT", "FACE ON"); r.is(has(r.turn("CLOCK IN", -1), "IGNORE"), "it listens to no clock"); r.is(has(r.turn("PULSES IN", -1), "IGNORE"), "and PULSES IN is where the line says");
 }
 
 void readCard() {

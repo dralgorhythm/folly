@@ -341,7 +341,7 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.pat = tp_.pat;
     f.tp.nextPat = tp_.nextPat;
     f.tp.bpm = (uint16_t)tempoHeard(pj_, tp_, pj_.grounds[tp_.pat].bpm);
-    f.tp.waitsFor = waitsForClock() ? clockName(pj_.clock) : nullptr;
+    f.tp.waitsFor = waitsForClock() ? tp_.clockExt == 1 ? "MIDI" : "SYNC" : nullptr;
     f.tp.fill = tp_.fill;
     f.tp.songIdx = tp_.songIdx;
     f.tp.playRow = d ? (uint8_t)(d->n - 1) : tp_.playRow;
@@ -933,7 +933,7 @@ void Ui::start() {
     if (tp_.playing) return;
     writeTake();   // (what the last run left, if nothing has kept it yet)
     undo_.finish();   // (what the key changed: the song's own cards land from here on, and are no step of UNDO)
-    if (tp_.clockExt) say(audio::sounds::clockSource(pj_) == 1 ? Toast::WaitingMidiClock : Toast::WaitingSync);
+    if (tp_.clockExt == 2) say(Toast::WaitingSync);   // (a MIDI clock that PLAY joins is there already)
     tp_.pstep = 0;
     // PLAY on the ROW face plays the song from the slot under the cursor; anywhere else it loops the Ground on show (design 13.1)
     const bool song = onSong() && pj_.rowLen > 0;
@@ -2284,7 +2284,6 @@ void Ui::undoNow(bool again) {
         say(card_.cardProblem() != Toast::None ? card_.cardProblem() : Toast::NotUndone);
         return;
     }
-    const uint8_t followed = pj_.clock;
     int16_t sample[kSounds];
     uint8_t phrase[kLanes];
     uint32_t before[kLanes];
@@ -2334,7 +2333,6 @@ void Ui::undoNow(bool again) {
     undo_.settled();
     finds_.undone(pj_, again);
     toldLane(t, again, before);
-    if (song) songs_.tellsClock(followed);
     if (temp_.byPedal()) morphTo(morphAt_);   // (from the homes as they are now)
     dirty();
 }
@@ -2959,6 +2957,7 @@ void Ui::movesTick(uint32_t now) {
         if (moves_.knows(ps.sel, at)) return moves_.tick(now, ps.sel, at, sounding());
         core::Tick tick = 0;
         const int vel = lastVel(ps.sel, &tick);   // (the ring is asked once a hit)
+        if (at == tp_.handAtMs[ps.sel]) tick = at;   // (played by hand: not in the ring)
         return moves_.tick(now, ps.sel, at, sounding(), (uint8_t)vel, engines::exciter::landing((uint8_t)ps.sel, tick));
     }
     const uint32_t apart = pump ? 1 : 160;   // of all the lanes' hits, those the eye can tell apart
@@ -3056,7 +3055,7 @@ void Ui::tick() {
     if (rowMode_.lapsed()) dirty();
     songKits();
     if (songs_.posted() && tp_.song.row && tp_.song.waits()) songKitStage(*tp_.song.other, tp_, 0);   // (the kit of the first slot of the song that comes, ahead of its line)
-    else if (tp_.clockExt && !tp_.playing) waitsOutside();
+    else if (tp_.mayBeLed && !tp_.playing) waitsOutside();
     else songKitStage(pj_, tp_);
     if (songKitSeen_ != tp_.songKit.moved) { songKitSeen_ = tp_.songKit.moved; engine_.wavesChanged(); ensurePage(); dirty(); }   // the song changed the kit
     settle();
@@ -3097,6 +3096,7 @@ void Ui::tick() {
     findsTick();
     knockTick(now);
     momentsTick(now);
+    cablesTick();
     if (!exportSess_.running()) keysRest();
     if (!exportSess_.running()) tp_.solo = show_.on ? 0 : soloHeard();
     if (!exportSess_.running() && !show_.on) { lookUnsaved(now); keepWork(now); }

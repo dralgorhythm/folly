@@ -23,7 +23,7 @@ int Ui::levelPage() const { return (int)ps.mode << 8 | spot().face; }
 // ---- the knobs behind the knobs: while the knob key is held each of them shows the one that lies behind it, and lets it go again. HOME and MOVERS bind
 // theirs themselves (modes/); a sound page takes those of the page behind it, and MIX's EQ everything's.
 // Only the knobs change: the scene stays (Ui::page), and shows what a turn does to it.
-bool Ui::layered() const { return holds_.front >= 0 || ps.mode == Mode::Play || (ps.mode == Mode::Movers && moversMode_.face() == MoversMode::ALL); }
+bool Ui::layered() const { return holds_.front >= 0 || ps.mode == Mode::Play || (onSetup() && infoRow() == 0) || (ps.mode == Mode::Movers && moversMode_.face() == MoversMode::ALL); }
 void Ui::turnOver() {
     if (holds_.front >= 0) return;
     if (ps.mode == Mode::Sound) {

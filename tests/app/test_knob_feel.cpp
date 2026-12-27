@@ -103,8 +103,8 @@ int main(int argc, char** argv) {
                 const Page p{&row, kind, gold ? 0 : whole ? f - faces + own : f, gold, whole};
                 const std::string face = whole ? std::string("WHOLE ") + wholeFaceOf(row.place, f - faces).name : gold ? "GOLD" : row.place == Place::Fx ? (f ? fx::lane::at(f - 1)->name : "EMPTY") : faceOf(row.place, kind.id, f).name;
                 // the knob key held goes to other knobs here (which effect, which World, the gold ones, another folder or shelf): not to bigger steps
-                const bool above = row.place == Place::World || row.place == Place::Fx || row.place == Place::Mix || row.place == Place::Home || (row.place == Place::Movers && f == 0) || (row.place == Place::Info && f == 0) || whole
-                    || (sound && behindOf(row.place, kind.id, faceOf(row.place, kind.id, f).page) >= 0);   // (the knob behind each of them; HARMONY: the key and the whole Ground)
+                const bool above = row.place == Place::World || row.place == Place::Fx || row.place == Place::Mix || row.place == Place::Home || (row.place == Place::Movers && f == 0) || (row.place == Place::Info && f <= 1) || whole
+                    || (sound && behindOf(row.place, kind.id, faceOf(row.place, kind.id, f).page) >= 0);   // (the knob behind each of them; HARMONY: the key and the whole Ground; SETUP: more of the sockets' settings)
                 for (int k = 0; k < 8; ++k) {   // count-ok: the eight knobs
                     std::string name;
                     const int slow = travel(p, k, 300, false, &name);

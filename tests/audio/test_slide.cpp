@@ -49,6 +49,7 @@ struct Rig {
         const engines::EngineDesc* d = engines::find(engine);
         if (preset >= 0) for (int i = 0; i < d->nParams; ++i) s.params[i] = d->presets.values(preset)[i];
         s.midiCh = ch;
+        tp.wires.set(Wire::KeysPlay, 1);   // (the lane under test is not the one on screen)
         s.colour[engines::colour::SLIDE] = (int16_t)slide;
         in->init(kRate, *pj, tp, lib);
         in->setMidi(&keys, nullptr);

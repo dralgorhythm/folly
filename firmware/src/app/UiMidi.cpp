@@ -30,8 +30,22 @@ __attribute__((noinline)) void Ui::writeLearned() {
     if (!card_.writeText(CardText::Controllers, text, (size_t)n) && card_.cardProblem() != Toast::None) say(card_.cardProblem());
 }
 
+__attribute__((noinline)) void Ui::writeCables() {
+    cablesKept_ = tp_.wires;
+    Str<Wires::kTextMax> text;
+    cablesKept_.print(text);
+    if (!card_.writeText(CardText::Cables, text.c_str(), (size_t)text.size()) && card_.cardProblem() != Toast::None) say(card_.cardProblem());
+}
+
+// What the sockets have to say on any page: another machine pressed START and nobody listens, or the two MIDI sockets are cabled together
+void Ui::cablesTick() {
+    if (tp_.startsIgnored != startsIgnored_) { startsIgnored_ = tp_.startsIgnored; say(tp_.wires.get(Wire::ClockIn) ? Toast::FollyLeads : Toast::StartIgnored); }
+    if ((tp_.midiLoops != 0) != loops_) { loops_ = !loops_; if (loops_) say(Toast::OutIsIn); dirty(); }
+}
+
 void Ui::midiKnobs() {
     if (learnedDue_ && !tp_.playing && !exportSess_.running()) writeLearned();
+    if (!tp_.playing && !exportSess_.running() && !(tp_.wires == cablesKept_) && clock_.nowMs() - turnAt_ >= kKeepMs) writeCables();   // (once, when the knob rests)
     if (morphWant_ >= 0) { const int cc = morphWant_; morphWant_ = -1; if (!exportSess_.running()) { ownSounds(); morphTo(cc); } }
     const int g = tp_.pat < kGrounds ? tp_.pat : 0;
     for (int i = 0; i < learned_.count(); ++i) {
@@ -78,6 +92,8 @@ void Ui::morphTo(int cc) {
 void Ui::readControllers() {
     char text[LearnedList::kTextMax];
     if (card_.readText(CardText::Controllers, text, sizeof(text), false)) learned_.parse(text);
+    if (card_.readText(CardText::Cables, text, sizeof(text), false)) tp_.wires.parse(text);
+    cablesKept_ = tp_.wires;
     readFinds();
     readKnock();
 }
@@ -158,6 +174,7 @@ void Ui::midiControl(const midi::Control& c) {
     undo_.begin(clock_.nowMs(), midiRun(c.what, c.index + c.slot * cap::kLanes));
     switch (c.what) {
         case midi::Ctl::LoadSlot:
+            if (!tp_.wires.get(Wire::SongChange)) { say(Toast::SongChangeOff); return; }
             wireTouched();
             slot_ = c.index;
             songs_.load(true);   // (no question: nobody is at the panel to answer it, and UNDO goes back)

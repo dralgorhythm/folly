@@ -45,7 +45,7 @@ int laneOf(const Project& pj, core::UnitId e) {
 
 // Four bars of the demo set with mover `m` on its kick lane, that lane's sound changed to engine `e` at its defaults if not DRUM (the kick plays every
 // beat). `own`: on the demo's own first lane on `e` instead, as it is.
-std::vector<float> play(const Mover& m, core::UnitId e = core::unit::Drum, bool own = false) {
+std::vector<float> play(const Mover& m, core::UnitId e = core::unit::Drum, bool own = false, void (*set)(int16_t* colour) = nullptr) {
     static Project pj;
     makeDemo(pj);
     const int lane = laneOf(pj, own ? e : core::unit::Drum);
@@ -61,6 +61,7 @@ std::vector<float> play(const Mover& m, core::UnitId e = core::unit::Drum, bool 
     }
     ok(lane >= 0, "the demo set has the engine");
     if (lane >= 0) pj.sounds[lane].movers[1] = m;
+    if (lane >= 0 && set) set(pj.sounds[lane].colour);
     Transport tp;
     auto* inst = new audio::Instrument;
     inst->init(kRate, pj, tp, lib());
@@ -106,6 +107,19 @@ void instrument() {
                 ok(w != still, "a wave reaches it");
                 ok(w == play(wave(t, 700, rate), e), "the same each time");
             }
+    }
+    // the lane's EQ and its RESO. RESO is the edge of FILTER, so it is heard where FILTER is turned; WIDTH where the lane's two sides differ
+    using engines::colour::FILTER;
+    using engines::colour::PAN;
+    const auto turned = [](int16_t* c) { c[FILTER] = -300; c[PAN] = 500; };
+    for (core::UnitId e : {core::unit::Drum, core::unit::Prism, core::unit::Sampler}) {
+        const std::vector<float> still = play(Mover{}, e, false, turned);
+        for (uint8_t t : {(uint8_t)MTGT_LOW_CUT, (uint8_t)MTGT_TILT, (uint8_t)MTGT_WIDTH, (uint8_t)MTGT_RESO}) {
+            const std::vector<float> w = play(wave(t, 700), e, false, turned);
+            if (w == still) printf("  engine %d target %d\n", (int)e, (int)t);
+            ok(w != still, "a wave reaches LOW CUT, TILT, WIDTH and RESO");
+            ok(w == play(wave(t, 700), e, false, turned), "the same each time");
+        }
     }
     const std::vector<float> string = play(Mover{}, core::unit::String);
     ok(play(wave(MTGT_PITCH, 700), core::unit::String) == string, "STRING does not bend");

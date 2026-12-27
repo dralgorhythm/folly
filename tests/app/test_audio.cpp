@@ -12,6 +12,7 @@
 
 
 #include "core/capacity/Voices.h"
+#include "HostServices.h"
 #include "PresetHost.h"
 #include "app/PresetSound.h"
 #include "app/KitSwap.h"
@@ -32,8 +33,10 @@
 
 #include "LaneEd.h"
 #include "engines/Fm.h"
+#include "engines/Modal.h"
 #include "engines/Prism.h"
 #include "engines/Registry.h"
+#include "engines/String.h"
 #include "app/Toasts.h"
 #include "app/Deck.h"
 #include "app/FxParams.h"
@@ -577,6 +580,37 @@ struct InstRig {
         }
     }
 };
+
+// SCATTER and DRIFT by hand: with the song stopped, no two taps sound the same
+static void testScatterByHand(SampleLib* lib) {
+    for (const core::UnitId unit : {core::unit::Modal, core::unit::String}) {
+        const int scatter = unit == core::unit::Modal ? (int)engines::modal::SCATTER : (int)engines::string::SCATTER;
+        const auto taps = [&](int wide, int drift = 0) {   // three taps, far apart: does the second sound as the first did, and the third?
+            InstRig r(lib);
+            Sound& so = r.pj->sounds[0];
+            makeSound(so, unit, engines::paramsOf);
+            so.params[scatter] = (int16_t)wide;
+            so.colour[engines::colour::DRIFT] = (int16_t)drift;
+            so.mute = 0;
+            r.inst->setClockMs([] { return (uint32_t)(gBlock * 32 * 10 / 441); });   // the board's clock, in ms
+            r.run(8);
+            std::vector<float> was;
+            int same = 0;
+            for (int i = 0; i < 3; ++i) {
+                r.L.clear();
+                r.tp.live.push(LiveHit{0, 100, 0, 0, 0});
+                r.run(400);
+                if (!was.empty()) same += std::equal(was.begin(), was.begin() + 4096, r.L.begin(), [](float a, float b) { return fabsf(a - b) < 1e-4f; });
+                was = r.L;
+                r.run(6000);
+            }
+            return same;
+        };
+        ok(taps(0) == 2, "with no SCATTER every tap is the same");
+        ok(taps(1000) == 0, "with SCATTER no two taps by hand, the song stopped, land on the same spot");
+        ok(taps(0, 1000) == 0, "and with DRIFT up no two sound the same");
+    }
+}
 
 // Another lane's hits as a mover's source: whichever of the two is worked out first, and what a lane does not play moves nothing.
 static void testLaneHits(SampleLib* lib) {
@@ -1435,6 +1469,7 @@ static void testMidi(SampleLib* lib) {
         r.run(2000);
         ok(r.inst->activeVoices(0) == 0, "and its note-off ends it");
         r.pj->sounds[7].midiCh = 12;
+        r.tp.wires.set(Wire::KeysPlay, 1);   // (by channel)
         const auto movedBy = [&](int lane, int vel) {   // VEL as a mover's source: the key's own, as a step's is
             r.pj->sounds[lane].movers[0] = moverOn(MSRC_VEL, MTGT_LEVEL, 1000, MFOL_PER_HIT);
             const int ch = lane ? 12 : 1;
@@ -1578,6 +1613,7 @@ static void testMidi(SampleLib* lib) {
         r.inst->chordKeys(down);
         ok(!(down[0] | down[1] | down[2] | down[3]), "a chord key let go after HARMONY is let go");
         r.pj->sounds[1].midiCh = 16;
+        r.tp.wires.set(Wire::KeysPlay, 1);   // (by channel)
         r.pj->sounds[1].params[engines::prism::SUSTAIN] = 1000;
         send(On, 16, 60, 100);
         r.run(50);
@@ -2486,6 +2522,7 @@ static void testSlotNotes(SampleLib* lib) {
     while (lane < kLanes && !audio::sounds::sampler(pj, lane)) ++lane;
     Sound& smp = pj.sounds[lane];
     smp.midiCh = 12;
+    r.tp.wires.set(Wire::KeysPlay, 1);   // (by channel)
     smp.slots.rec[0].effect = core::unit::LaneStutter;
     n = r.inst->effects().lanes().notes(lane);
     r.run(4);
@@ -3953,9 +3990,9 @@ static void testLiveControls(SampleLib* lib) {
     float l[32], r[32];
     const auto blocks = [&](int n) { for (int i = 0; i < n; ++i) { inst.beginBlock(); inst.render(l, r, 32); } };
     const auto real = [&](midi::Type t) { midi::Event e; e.type = t; in.push(e); };
-    pj.clock = 1;
+    leader(tp, 1);
     blocks(2);
-    ok(tp.clockExt == 1 && !tp.playing, "CLOCK MIDI: nothing has started");
+    ok(tp.mayBeLed && !tp.clockExt && !tp.playing, "CLOCK IN followed: nothing has started");
     real(midi::Type::Start);
     blocks(100);
     ok(tp.playing && tp.gstep == -1, "START plays, and it waits for the clock");
@@ -4003,11 +4040,11 @@ static void testLiveControls(SampleLib* lib) {
         real(midi::Type::Stop); blocks(2);
     }
     // inside
-    pj.clock = 0;
+    leader(tp, 0);
     pj.bpm = 120;
     sent.clear();
     real(midi::Type::Start); real(midi::Type::Clock); blocks(4);
-    ok(!tp.playing && tp.clockExt == 0, "CLOCK INT: nothing from outside moves it");
+    ok(!tp.playing && tp.clockExt == 0, "CLOCK IN ignored: nothing from outside moves it");
     ok(tp.extBpm == 0, "and the clock that was followed is forgotten");
     {   // a big change of tempo cannot leave the clock and the steps apart
         std::vector<uint8_t> keep = sent;
@@ -4050,12 +4087,12 @@ static void testLiveControls(SampleLib* lib) {
     tp.playing = 0;
     blocks(2);
     ok(!gateNow && risen >= 3 && risen <= 5, "and two pulses to a beat: " + std::to_string(risen));
-    pj.clock = 2;
+    leader(tp, 2);
     tp.gstep = -1; tp.pstep = 0; tp.playGen = tp.playGen + 1;
     tp.playing = 1;
     blocks(2);
     for (int i = 0; i < 5; ++i) { syncLevel = true; blocks(4); syncLevel = false; blocks(340); }   // about a pulse each 345 blocks
-    ok(tp.gstep == 9, "CLOCK SYNC: a pulse is two steps, the first one's half made up at the second: " + std::to_string((int)tp.gstep));
+    ok(tp.gstep == 9, "PULSES IN: a pulse is two steps, the first one's half made up at the second: " + std::to_string((int)tp.gstep));
     {   // a bounce is not a pulse
         const int was = tp.gstep;
         syncLevel = true; blocks(4); syncLevel = false; blocks(1); syncLevel = true; blocks(1); syncLevel = false; blocks(340);
@@ -4065,10 +4102,10 @@ static void testLiveControls(SampleLib* lib) {
     tp.playing = 0;
     blocks(2);
     inst.setSyncPins(nullptr, nullptr);
-    pj.clock = 0;
+    leader(tp, 0);
     pj.bpm = 120;
     // a render pays no attention to any of this
-    pj.clock = 1;
+    leader(tp, 1);
     inst.setRendering(true);
     blocks(2);
     ok(tp.clockExt == 0, "a render keeps its own time");
@@ -4082,7 +4119,7 @@ static void testLiveControls(SampleLib* lib) {
     blocks(2);
     ok(tp.clockExt == 0, "with nothing that could send a clock, CLOCK stays inside: PLAY must not wait for nothing");
     inst.setClockInput(true);
-    pj.clock = 0;
+    leader(tp, 0);
     blocks(2);
 
     // ---- the pedal
@@ -4495,6 +4532,7 @@ int main() {
     testKitLevelDownbeat(&lib, core::unit::Prism);
     testKitLevelDownbeat(&lib, core::unit::Sampler);
     testLaneHits(&lib);
+    testScatterByHand(&lib);
     testMixMovers(&lib);
     testLoudWithAllLanes(&lib);
     for (const uint8_t fxOff : {0, 0xFF}) for (const core::UnitId to : {core::unit::Sampler, core::unit::Prism}) testRingsOverAKit(&lib, to, fxOff);
