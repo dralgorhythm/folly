@@ -26,7 +26,7 @@ void FxTone::set(float lowDb, float midDb, float highDb) {
 DBOY_COLD void FxTone::corners(float lowHz, float highHz) {
     if (lowHz != lowHz_) toKl_ = lpCoef(lowHz_ = lowHz, sr_);
     if (highHz != highHz_) toKh_ = lpCoef(highHz_ = highHz, sr_);
-    if (!running()) { kl_ = toKl_; kh_ = toKh_; }   // (at rest nothing is heard of them)
+    if (!running()) { kl_ = toKl_; kh_ = toKh_; }
 }
 
 // x = high (x - q) + mid (q - p) + low p, with p under the low corner and q under the high one
@@ -53,7 +53,7 @@ void FxTone::process(float* l, float* r, int n) {
         l[i] = h * x + m * q + w * p;
         r[i] = h * y + m * q2 + w * p2;
     }
-    const auto rest = [](float v) { return fabsf(v) < 1e-15f ? 0.0f : v; };   // (a tail lands on nothing)
+    const auto rest = [](float v) { return fabsf(v) < 1e-15f ? 0.0f : v; };   // a tail lands on nothing
     p_[0] = rest(p); q_[0] = rest(q); p_[1] = rest(p2); q_[1] = rest(q2);
 }
 

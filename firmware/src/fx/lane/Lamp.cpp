@@ -3,8 +3,8 @@
 #include "fx/lane/Match.h"
 #include "lean/LeanDsp.h"
 
-// LAMP for one lane: a speaker that turns, as the lamp of a lighthouse does. The high part comes from the lens: nearer it is louder, brighter and a little sharp, away it is
-// softer, duller and flat, and each ear stands on another side of it. The low part comes from the drum under it, slower. The lens is heavy: a new SPEED takes WEIGHT to come.
+// LAMP: a turning speaker. The high part comes from the lens: nearer it is louder, brighter and a little sharp, away it is softer, duller and
+// flat. The low part comes from the slower drum under it. The lens is heavy: a new SPEED takes WEIGHT to come.
 namespace fx {
 namespace lane {
 namespace {
@@ -27,7 +27,7 @@ constexpr float kSlept = 128.0f;   // samples: process() takes 64 at most, so a 
 struct State {
     float sr, speed, speedTo, ease, bend, near, width, drive, drum, phase, under, underSpeed, split, low, low2, dull[kSides], back[kSides], amp[kSides], shut[kSides], lowAmp;
     float driveTo, bendTo, nearTo, widthTo, drumTo, g;
-    Match match;   // of what DRIVE makes, before anything turns: a loud lane driven hard fell by 4 dB
+    Match match;   // of what DRIVE makes: a loud lane driven hard would fall by 4 dB
     int32_t w;
     uint32_t now;
     bool set, placed, woke;
@@ -59,7 +59,7 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
 }
 float process(void* p, void* line, const float* l, const float* r, float* ol, float* or_, int n) {
     State& s = *(State*)p;
-    float *ring = (float*)line, *lows = ring + kRing;   // the high part and the low, which waits as long as the middle of the lens does
+    float *ring = (float*)line, *lows = ring + kRing;   // the lows wait as long as the middle of the lens does
     const float inv = 1.0f / (float)n;
     s.speed += fminf(1.0f, s.ease * (float)n) * (s.speedTo - s.speed);
     s.underSpeed += fminf(1.0f, 0.4f * s.ease * (float)n) * (0.83f * s.speedTo - s.underSpeed);
@@ -68,7 +68,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     if (s.speedTo == 0.0f && s.speed * s.sr < 0.25f) s.phase += 0.0015f * ((s.phase > 0.5f ? 1.0f : 0.0f) - s.phase);   // it comes to rest facing you
     s.under += s.underSpeed * (float)n;
     s.under -= (float)(int)s.under;
-    constexpr float kEase = 0.02f;   // a knob's way, a block
+    constexpr float kEase = 0.02f;
     s.drive += kEase * (s.driveTo - s.drive);
     s.bend += kEase * (s.bendTo - s.bend);
     s.near += kEase * (s.nearTo - s.near);
@@ -96,12 +96,12 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
         under[i] = lows[(s.w + i - late) & kMask] * lowAmp;
         ring[(s.w + i) & kMask] = x - low2;
     }
-    const float lift = 0.35f * s.near * fminf(1.0f, s.speed * s.sr * 3.3f);   // what turning away takes, on average; at rest it faces you
+    const float lift = 0.35f * s.near * fminf(1.0f, s.speed * s.sr * 3.3f);   // what turning away takes, on average
     float pk = 0.0f;
     for (int k = 0; k < kSides; ++k) {
         const float turn = s.phase + (k ? s.width : 0.0f), c = lean::fastSinCycles(turn + 0.25f), sn = lean::fastSinCycles(turn);
         const float to = 0.0012f * s.sr + s.bend * sn, ampTo = 1.0f - 0.5f * s.near * (1.0f - c) + lift, shutTo = 0.97f - 0.38f * s.near * (1.0f - c);
-        if (s.woke) { s.back[k] = to; s.amp[k] = ampTo; s.shut[k] = shutTo; }   // (a hit after a sleep finds the lens where it is now)
+        if (s.woke) { s.back[k] = to; s.amp[k] = ampTo; s.shut[k] = shutTo; }   // a hit after a sleep finds the lens where it is now
         float d = s.back[k], a = s.amp[k], z = s.dull[k], h = s.shut[k];
         const float dd = (to - d) * inv, da = (ampTo - a) * inv, dh = (shutTo - h) * inv;
         float* o = k ? or_ : ol;
@@ -121,8 +121,8 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     s.low = low; s.low2 = low2; s.lowAmp = lowAmp;
     return pk + 0.0f * (low + low2 + s.match.in + s.match.out);
 }
-float cost(const int16_t*) { return 1.23f; }   // measured on the board (card K17); 0.89 counted
-void place(void* p, const Place& at) {   // the lens goes on turning while the lane is quiet and the effect sleeps
+float cost(const int16_t*) { return 1.23f; }   // measured on the board
+void place(void* p, const Place& at) {   // the lens goes on turning while the effect sleeps
     State& s = *(State*)p;
     const float gone = (float)(at.now - s.now);
     if (s.placed && gone > kSlept) {

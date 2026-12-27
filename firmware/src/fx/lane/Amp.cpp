@@ -4,10 +4,8 @@
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
-// AMP: the amp simulator (fx/FxAmp.h) as an effect a lane holds. It is by far the dearest one, so cap::kAmpSlots of them exist and the pool lends
-// them out; under load it steps to its LITE voicing before it goes. DRIVE spans 25 dB of level: the output is brought back to what came in (GAIN at
-// EVEN), at once by what the model is known to do at that DRIVE and then by listening. GAIN at OWN leaves the amp's own level alone: what a song made
-// before the slots had (#1240). It is on no page.
+// AMP: fx/FxAmp.h as a lane's effect. The pool lends out cap::kAmpSlots of them. DRIVE spans 25 dB of level: with GAIN at EVEN the output is brought back to
+// what came in, at once by kLouder and then by listening. OWN leaves the amp's level alone, which old songs need; GAIN is on no page.
 namespace fx {
 namespace lane {
 namespace {
@@ -33,25 +31,25 @@ const ParamDef kDefs[kParams] = {
 const uint8_t kPages[kModels][cap::kPageKnobs] = {AMP_PAGE, AMP_PAGE, AMP_PAGE, AMP_PAGE};
 #undef AMP_PAGE
 
-// How much louder than its input each model is with DRIVE at 0, a quarter, a half and full, in dB (a drum, a bass and a chord at a lane's usual level)
+// dB over the input with DRIVE at kAt, for a drum, a bass and a chord at a lane's usual level
 constexpr int kSteps = 4;
 constexpr float kAt[kSteps] = {0.0f, 0.25f, 0.5f, 1.0f};
 constexpr float kLouder[kModels][kSteps] = {{-16.0f, -7.0f, 1.2f, 10.0f}, {-2.0f, 3.2f, 5.7f, 8.1f}, {3.5f, 5.8f, 7.4f, 9.1f}, {-4.2f, -1.5f, 2.6f, 7.6f}};
 constexpr float kDbToOct = 0.16609640f;   // dB / 20 * log2(10)
 constexpr float kListen = 1.0f / (0.2f * 44100.0f);
-constexpr int kEvery = 8;   // blocks between two settings handed on: resolving an amp is a tenth of a block, and a mover would ask for it in each
-constexpr float kToneStep = 3.0f;   // dB the tone knobs move in one of those: a preset 14 dB away is there in 30 ms, and the filters' steps on the way are not heard
+constexpr int kEvery = 8;   // blocks between two settings handed on: resolving an amp is a tenth of a block
+constexpr float kToneStep = 3.0f;   // dB the tone knobs move in one of those, too small to hear the filters step
 
-// The amp turns the phase of low notes, each model by its own filters (measured: BASS by half a turn at 240 Hz, where its two bands part; LEAD at 82
-// Hz; CRUNCH below 50), and the lane's own sound beside it has to go along (#1327). That is a second-order all-pass, whose corners are A and B here in
-// octaves: log2 of a T/2 and of b T^2/4 in (s^2 - as + b) / (s^2 + as + b). kStill's are so high that nothing turns. LITE and CLEAN hardly turn: theirs is shut.
+// The amp turns the phase of low notes (measured: BASS by half a turn at 240 Hz, LEAD at 82 Hz, CRUNCH below 50), so the lane's own sound beside
+// it has to go along: a second-order all-pass (s^2 - as + b) / (s^2 + as + b). A and B here are octaves, log2 of a T/2 and of b T^2/4. At
+// kStill's nothing turns. LITE and CLEAN hardly turn: theirs is shut.
 struct Corners { float a, b; };
 constexpr Corners kStill = {7.64f, 13.29f};
 constexpr Corners kTurn[kModels] = {kStill, {-7.55f, -19.10f}, {-6.51f, -15.02f}, {-5.31f, -11.62f}};
 constexpr float kFrom = 5.0f;   // 1 / the WET where the corners have arrived
-constexpr float kIn = 20.0f;    // ... and where the filter is all there: at WET 0 it is shut (c2 = 0), and what it still remembers is not heard
+constexpr float kIn = 20.0f;    // 1 / the WET where the filter is fully open; at WET 0 it is shut (c2 = 0)
 
-// The all-pass as a normalised lattice: two turns of a vector, so whatever its corners do it never puts out more than went in.
+// A normalised lattice: whatever its corners do it never puts out more than went in
 struct Lattice { float k1, c1, k2, c2; };
 Lattice lattice(float a, float b) {
     const float d1 = 1.0f / (1.0f + b), d2 = 1.0f / (1.0f + a + b);
@@ -64,9 +62,9 @@ struct State {
     FxAmp* amp;
     AmpSettings want, given;   // where the knobs stand, and how far the amp has been told
     float base, baseTo, level, levelTo, trim, inE, outE;
-    Corners at;     // the model's, gliding
+    Corners at;
     float open;     // 0: nothing to turn, and the filter is shut
-    Lattice now;    // what the filter had at the end of the last block
+    Lattice now;
     float z1[kSides], z2[kSides];
     int wait;
     bool even, set;
@@ -75,7 +73,7 @@ static_assert(sizeof(State) <= cap::kFxStateBytes, "AMP's state");
 
 void start(void* p, void* amp, float) {
     State& s = *(State*)p;
-    s.amp = (FxAmp*)amp;   // (the first set() begins it)
+    s.amp = (FxAmp*)amp;
 }
 
 DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
@@ -84,7 +82,7 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
     a.model = v[MODEL] + 1;
     a.lite = s.want.lite;
     s.even = v[GAIN] == 0;
-    a.drive = s.even ? 0.01f * (float)((v[DRIVE] + 5) / 10) : 0.001f * (float)v[DRIVE];   // (steps of 1%: a slow mover asks for a new amp only when it would be heard; an old song's stands where it stood)
+    a.drive = s.even ? 0.01f * (float)((v[DRIVE] + 5) / 10) : 0.001f * (float)v[DRIVE];   // steps of 1%: a slow mover asks for a new amp only when it would be heard. OWN keeps an old song's exact value
     a.bassDb = 0.1f * (float)v[BASS];
     a.midDb = 0.1f * (float)v[MID];
     a.trebleDb = 0.1f * (float)v[TREBLE];
@@ -114,7 +112,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     if (s.wait == 0 && !(s.given == s.want)) {
         const AmpSettings was = s.given;
         s.given = s.want;
-        if (was.model == s.want.model && was.lite == s.want.lite) {   // (another model comes in by its own fade)
+        if (was.model == s.want.model && was.lite == s.want.lite) {
             const auto near = [](float& to, float from) { to = lean::fclamp(to, from - kToneStep, from + kToneStep); };
             near(s.given.bassDb, was.bassDb);
             near(s.given.midDb, was.midDb);
@@ -127,11 +125,11 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     const bool same = s.amp->process(l, r, ol, or_, n, inE);
     const float per = 1.0f / (float)n, ease = (float)n * (1.0f / 512.0f), keep = 1.0f - (float)n * kListen;
     const float heard = s.even && s.outE > 1e-9f ? lean::fclamp(sqrtf(s.inE / s.outE), 0.1f, 2.0f) : s.even ? s.trim : 1.0f;
-    const float base1 = s.base + (s.baseTo < s.base ? 8.0f * ease : 0.25f * ease) * (s.baseTo - s.base),   // (down first: a DRIVE thrown up must not be heard before it is evened)
+    const float base1 = s.base + (s.baseTo < s.base ? 8.0f * ease : 0.25f * ease) * (s.baseTo - s.base),   // down first: a DRIVE thrown up must not be heard before it is evened
                 level1 = s.level + ease * (s.levelTo - s.level), trim1 = s.trim + ease * (heard - s.trim);
     const float g0 = s.base * s.trim * s.level, dG = (base1 * trim1 * level1 - g0) * per;
     float g = g0;
-    if (same) {   // the amp is one channel: both sides at once
+    if (same) {
         for (int i = 0; i < n; ++i) {
             g += dG;
             const float x = ol[i];
@@ -149,19 +147,19 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
         ol[i] = xl * g;
         or_[i] = xr * g;
     }
-    pk *= fmaxf(s.base, base1);   // both as they are before the trim: what it goes by, and what tells the host of silence
+    pk *= fmaxf(s.base, base1);   // before the trim: what it goes by, and what tells the host of silence
     outE *= base1 * base1;
     s.base = base1;
     s.level = level1;
     s.trim = trim1;
     s.inE = s.inE * keep + inE;
     s.outE = s.outE * keep + outE;
-    return pk + 0.0f * outE;   // (fmaxf drops what is not a number: this shows it)
+    return pk + 0.0f * outE;   // lets NaN through
 }
 
 void turn(void* p, float* l, float* r, int n, float wet) {
     State& s = *(State*)p;
-    const bool turns = !s.want.lite && s.want.model > 1;   // (CLEAN is the first)
+    const bool turns = !s.want.lite && s.want.model > 1;
     if (!turns && s.open == 0.0f) return;
     const Corners to = turns ? kTurn[s.want.model - 1] : kStill;
     s.open += turns ? 0.15f * (1.0f - s.open) : fmaxf(-0.05f, -s.open);
@@ -171,7 +169,7 @@ void turn(void* p, float* l, float* r, int n, float wet) {
     const float in = s.open * lean::fclamp(wet * kIn, 0.0f, 1.0f);
     const Lattice c = lattice(in * in * lean::fastExp2(kStill.a + t * (s.at.a - kStill.a)), lean::fastExp2(kStill.b + t * (s.at.b - kStill.b)));
     const float per = 1.0f / (float)n;
-    const Lattice by = {(c.k1 - s.now.k1) * per, (c.c1 - s.now.c1) * per, (c.k2 - s.now.k2) * per, (c.c2 - s.now.c2) * per};   // (a line between two turns is no longer than either)
+    const Lattice by = {(c.k1 - s.now.k1) * per, (c.c1 - s.now.c1) * per, (c.k2 - s.now.k2) * per, (c.c2 - s.now.c2) * per};   // a line between two turns is no longer than either
     const bool moves = by.k1 != 0.0f || by.c1 != 0.0f || by.k2 != 0.0f || by.c2 != 0.0f;
     float* const ch[kSides] = {l, r};
     for (int k = 0; k < kSides; ++k) {
@@ -203,7 +201,7 @@ float liteCost(const int16_t* v) { return cost::ampCost((uint8_t)(v[MODEL] + 1),
 
 const Preset kPresets[] = {
     // WET, MODEL, DRIVE, BASS, MID, TREBLE, PRESENCE, CAB, LEVEL, GAIN
-    {"WARM COMBO", {1000, 0, 480, 20, 0, -20, 300, 1, 0, 0}},   // count-ok: values, as the rows below
+    {"WARM COMBO", {1000, 0, 480, 20, 0, -20, 300, 1, 0, 0}},   // count-ok: values
     {"PUSHED", {1000, 1, 380, 0, 20, 0, 450, 2, 0, 0}},
     {"KITCHEN RADIO", {1000, 1, 600, -120, 90, -40, 200, 1, 0, 0}},
     {"WALL OF AMPS", {1000, 2, 550, 30, -30, 20, 500, 3, 0, 0}},
@@ -216,7 +214,7 @@ const Preset kPresets[] = {
 extern const EffectDesc kAmp;
 constexpr EffectDesc kAmp = {
     core::unit::LaneAmp, "AMP", kDefs, kParams, kPages, kModels, Mix::Blend, sizeof(State), 0, 0.5f,
-    {{DRIVE, 1000}, {BASS, 240}, {TREBLE, 240}, {LEVEL, 240}},   // count-ok: how far a mover takes each
+    {{DRIVE, 1000}, {BASS, 240}, {TREBLE, 240}, {LEVEL, 240}},   // count-ok: mover reach
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]), true, lite, liteCost, turn};
 static_assert(fitsCaps(kAmp), "AMP fits its unit");
 

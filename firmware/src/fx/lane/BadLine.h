@@ -1,8 +1,7 @@
 #pragma once
 #include <stdint.h>
 
-// What BAD LINE does to each band of a piece, worked out from its knobs alone. The effect goes by it, and so does its page while the song stands still:
-// then nothing runs that could be asked (LaneChain::level)
+// What BAD LINE does to each band of a piece, from its knobs alone: its page asks while the song stands still and nothing runs.
 namespace fx {
 namespace lane {
 namespace badline {

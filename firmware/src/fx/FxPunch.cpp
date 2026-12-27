@@ -21,12 +21,12 @@ void FxPunch::setModel(int model) {
     model = model < 0 || model >= MODELS ? FILTER : model;
     if (model == model_) return;
     model_ = model;
-    colour::reset(s_);   // whichever it was, it starts clean
+    colour::reset(s_);
     on_ = false;
     amt_.snap(amt_.tgt);
     compiled_ = 0x7fffffff;
     tape_.stop();
-    repeat_.stop();   // (no ring clear: control rate may be the audio interrupt; what it holds is only past mix)
+    repeat_.stop();   // no ring clear: this may be the audio interrupt
 }
 
 void FxPunch::set(int amount, int reso) {
@@ -50,8 +50,8 @@ void FxPunch::compile() {
     int16_t v[colour::kParams] = {};
     v[colour::FILTER] = (int16_t)punchFilter(compiled_);
     v[colour::RESO] = (int16_t)reso_;
-    v[colour::ENV_DECAY] = 200;   // (no envelope: ENV is 0; a decay keeps the coefficient finite)
-    // LEVEL 0 dB and PAN centre: unity, only the filter runs. After the first time only what moved: a sweep comes here on every block
+    v[colour::ENV_DECAY] = 200;   // no envelope: a decay keeps the coefficient finite
+    // LEVEL 0 dB and PAN centre: only the filter runs. After the first time, only what moved.
     if (compiledReso_ < 0) colour::compile(v, sr_, p_);
     else colour::lay(v, 1u << colour::FILTER | (reso_ != compiledReso_ ? 1u << colour::RESO : 0u), sr_, p_);
     compiledReso_ = reso_;
@@ -72,7 +72,7 @@ void FxPunch::process(float* l, float* r, int n) {
 }
 
 void FxPunch::filter(float* l, float* r, int n) {
-    const int a = (int)lrintf(amt_.advance(n));   // glide: per call (a block), toward the knob
+    const int a = (int)lrintf(amt_.advance(n));
     held_ = hold_ && on_;
     hold_ = false;
     if (!held_ && (a != compiled_ || reso_ != compiledReso_)) {
@@ -82,8 +82,7 @@ void FxPunch::filter(float* l, float* r, int n) {
     }
     const bool filter = (p_.parts & colour::kFilter) != 0;
     if (!filter && !on_) return;
-    // in or out of the dead zone: one call's crossfade between the dry mix and the filter (a filter starting from rest, or let go mid-swing,
-    // would step), then the filter alone, or nothing
+    // one call's crossfade: a filter starting from rest or let go mid-swing would step
     const bool fade = filter != on_;
     float inL[kMaxCall], inR[kMaxCall];
     for (int i = 0; i < n; i += kMaxCall) {
@@ -101,7 +100,7 @@ void FxPunch::filter(float* l, float* r, int n) {
             }
     }
     if (filter) last_ = p_;
-    if (!filter) colour::reset(s_);   // out: it starts clean next time
+    if (!filter) colour::reset(s_);
     on_ = filter;
 }
 

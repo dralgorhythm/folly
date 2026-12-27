@@ -5,13 +5,11 @@
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
-// BAD LINE for one lane: the message arrives, but not all of it. The song is cut into PIECEs and the lane's sound into eight bands, and by luck a band's piece
-// goes missing (LOSS) or the last one that came through is stuck in its place (REPEAT). TOGETHER: how often all of them share one fate, a whole piece lost or stuck.
-// SWIRL lets the upper bands swim between pieces, as a bad mp3 does. Under the lowest band nothing is lost: a kick keeps its floor.
+// BAD LINE: the song is cut into PIECEs and the sound into eight bands, and by luck a band's piece goes missing (LOSS) or the last one that came
+// through is stuck in its place (REPEAT). TOGETHER: how often all bands share one fate. SWIRL lets the upper bands swim, as a bad mp3 does.
 //
-// A band is found by a band pass and taken away from the sound, which leaves the rest in step with what came in: a lane with nothing missing comes through as it went in, nothing
-// is late, and an open band costs nothing. A stuck band is the same sum with the kept piece in place of nothing. The luck is a draw for each piece
-// of four bars, so a loop is broken the same way each time round, and LUCK deals again.
+// A band is found by a band pass and taken away from the sound, so an open band costs nothing and nothing is late. The luck is a draw for each
+// piece of four bars, so a loop breaks the same way each time round.
 namespace fx {
 namespace lane {
 namespace {
@@ -35,27 +33,27 @@ const ParamDef kDefs[kParams] = {
 const uint8_t kPages[1][cap::kPageKnobs] = {{LOSS, REPEAT, PIECE, TOGETHER, SWIRL, TONE, LUCK, WET}};
 
 using badline::kBands;
-constexpr int kSteady = 4;   // the lowest kSteady of them don't swim
-constexpr float kLowest = 175.0f, kApart = 1.78f, kWide = 0.8f;   // Hz, the middle of the first band; from one middle to the next; 1 / Q
+constexpr int kSteady = 4;
+constexpr float kLowest = 175.0f, kApart = 1.78f, kWide = 0.8f;   // Hz, the first band's middle; from one middle to the next; 1 / Q
 constexpr uint32_t kRing = 65536, kMask = kRing - 1;   // samples of the lane's middle
-constexpr int kFade = 256;                // samples a band takes to go or come. A piece starts so much early, and a hit on its line is whole
+constexpr int kFade = 256;                // samples a band takes to go or come. A piece starts so much early, so a hit on its line is whole
 constexpr int kStep = 4;                  // samples the way out takes at a time
-constexpr int kMostRun = 64;              // samples: the longest process()
+constexpr int kMostRun = 64;
 constexpr int kHeld = 8;                  // pieces: the longest one is stuck
-constexpr float kMostLost = 0.85f, kMostStuck = 0.9f;   // LOSS and REPEAT all the way up: something still comes through
-constexpr float kSwim = 0.03f;            // seconds a band swims one way
-constexpr float kQuiet = 1e-4f, kNewSec = 0.25f;   // while the song stands still, a hit after so much silence starts the count again: it is broken the same way each time
+constexpr float kMostLost = 0.85f, kMostStuck = 0.9f;
+constexpr float kSwim = 0.03f;
+constexpr float kQuiet = 1e-4f, kNewSec = 0.25f;   // while the song stands still, a hit after so much silence starts the count again: it breaks the same way each time
 
 using badline::OPEN; using badline::STUCK; using badline::LOST;
-struct Band { float a1, a2, g2, s1, s2, way, out, swim, swimTo; };   // the band pass (lean::Svf's); how far it is on its way out, and how much of it that takes, 0 to 1
+struct Band { float a1, a2, g2, s1, s2, way, out, swim, swimTo; };   // the band pass (lean::Svf's); its way out, and how much of it that takes, 0 to 1
 struct State {
     Band band[kBands];
     float sr, beatsEach, piece, pieceTo;  // beats a sample; beats
     float beat, free, expect;
     badline::Odds odds;
     float swirl, tone, toneTo, level, levelTo, side, lp[3];   // count-ok: two one-poles on the middle, one on what the sides differ by
-    uint32_t rec, mark, from;             // samples recorded; where this piece started, and the one that is stuck
-    int32_t at, since, len, index, held, silent;   // samples into this piece, and since it was dealt; the stuck one's length; the piece's number; how long it is stuck, pieces; samples of silence
+    uint32_t rec, mark, from;             // samples recorded; where this piece started; the stuck one
+    int32_t at, since, len, index, held, silent;   // samples into this piece, and since it was dealt; the stuck one's length; the piece's number; how many pieces it is stuck; samples of silence
     int32_t swimIn;
     uint32_t swims;
     uint8_t fate[kBands];
@@ -83,18 +81,18 @@ DBOY_COLD void start(void* p, void*, float sr) {
 
 DBOY_COLD Real real(const int16_t* v, int k) {
     if (k == TONE) return {expo(v[TONE], 700.0f, 20000.0f), In::Hz};
-    return {k == PIECE ? kPieceBeats[v[PIECE]] : 0.0f, In::None};   // (in beats, for the page)
+    return {k == PIECE ? kPieceBeats[v[PIECE]] : 0.0f, In::None};   // in beats, for the page
 }
 
 DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     State& s = *(State*)p;
     s.beatsEach = fmaxf(song.bpm, 20.0f) / (60.0f * s.sr);
     s.pieceTo = kPieceBeats[v[PIECE]];
-    while (s.pieceTo / s.beatsEach > (float)(kRing / 2 - 1024)) s.pieceTo *= 0.5f;   // (a quarter under 84 BPM: an eighth, which is still in time)
+    while (s.pieceTo / s.beatsEach > (float)(kRing / 2 - 1024)) s.pieceTo *= 0.5f;   // a quarter under 84 BPM: an eighth, which is still in time
     s.odds = badline::odds(v);
     s.swirl = (float)v[SWIRL] * 0.001f;
     s.toneTo = corner(real(v, TONE).x, s.sr);
-    s.levelTo = 1.0f + 0.75f * s.odds.loss + 0.1f * s.swirl;   // what comes through makes up for a part of what does not
+    s.levelTo = 1.0f + 0.75f * s.odds.loss + 0.1f * s.swirl;
     if (s.set) return;
     s.set = true;
     s.piece = s.pieceTo;
@@ -113,7 +111,6 @@ DBOY_COLD void place(void* p, const Place& at) {
     s.playing = at.playing;
 }
 
-// A piece begins
 DBOY_COLD void deal(State& s, int index, int into) {
     if (!s.known) { s.swims = 0; s.swimIn = 0; }
     bool any = false;
@@ -137,7 +134,6 @@ DBOY_COLD void deal(State& s, int index, int into) {
     }
 }
 
-// Every so often each upper band sets out for another place to swim to
 DBOY_COLD void swim(State& s) {
     s.swimIn += (int32_t)(kSwim * s.sr);
     ++s.swims;
@@ -147,7 +143,7 @@ DBOY_COLD void swim(State& s) {
     }
 }
 
-// Two bands at once over y, which takes half the work of one after the other. Of each, `h` goes; where `q` is 1, the kept sound's band comes in its place
+// Two bands at once: half the work of one after the other. `h` of each goes; where `q` is 1 the kept sound's band takes its place
 struct Take { Band* b; float h, dh, q; };
 template <bool kStuck>
 void take(const Take& a, const Take& b, float* y, const float* kept, int n) {
@@ -191,7 +187,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     if (!s.playing) {
         s.silent = pk < kQuiet * kQuiet ? s.silent + n : 0;
         if (pk >= kQuiet * kQuiet && s.free > 1e8f) { s.free = 0.0f; s.known = s.kept = false; }
-        if ((float)s.silent > kNewSec * s.sr) s.free = 2e8f;   // (waits for a hit)
+        if ((float)s.silent > kNewSec * s.sr) s.free = 2e8f;
         s.beat = s.free > 1e8f ? 0.0f : s.free;
         s.free += (float)n * s.beatsEach;
         if (s.free >= kPlaceBeats && s.free < 1e8f) s.free -= kPlaceBeats;
@@ -199,7 +195,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     float now = s.beat + (float)kFade * s.beatsEach;
     if (now >= kPlaceBeats) now -= kPlaceBeats;
     int index = (int)(now / s.piece);
-    if (index != s.index && s.piece != s.pieceTo) { s.piece = s.pieceTo; index = (int)(now / s.piece); s.index = -1; }   // PIECE waits for the piece that plays
+    if (index != s.index && s.piece != s.pieceTo) { s.piece = s.pieceTo; index = (int)(now / s.piece); s.index = -1; }
     if (index != s.index || !s.known) deal(s, index, s.known ? (int)((now - (float)index * s.piece) / s.beatsEach) & ~1 : 0);
     s.expect = s.beat + (float)n * s.beatsEach;
     if (s.expect >= kPlaceBeats) s.expect -= kPlaceBeats;
@@ -210,7 +206,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     if (any) {
         const uint32_t from = s.from + (uint32_t)s.at;
         for (int i = 0; i < n; i += 2) { const Two t = load2(ring + ((from + (uint32_t)i) & kMask)); kept[i] = t.a; kept[i + 1] = t.b; }
-        const int left = (int)(((float)(index + 1) * s.piece - now) / s.beatsEach), ends = left < s.len - s.at ? left : s.len - s.at;   // until this piece is over, or the one it is stuck on
+        const int left = (int)(((float)(index + 1) * s.piece - now) / s.beatsEach), ends = left < s.len - s.at ? left : s.len - s.at;
         if (s.since < kFade || ends < n + kFade)
             for (int i = 0; i < n; ++i) { const int in = s.since + i, to = ends - i; kept[i] *= smooth(lean::fclamp((float)(in < to ? in : to) * (1.0f / (float)kFade), 0.0f, 1.0f)); }
     }
@@ -268,10 +264,10 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     }
     s.lp[0] = a; s.lp[1] = b; s.lp[2] = c;
     s.rec += (uint32_t)n;
-    return out + 0.0f * (mid[0] + mid[n - 1] + s.lp[1]);   // (fmaxf drops what is not a number: this shows it)
+    return out + 0.0f * (mid[0] + mid[n - 1] + s.lp[1]);   // lets NaN through
 }
 
-// For its page: how much of band k comes through, 0 lost to 1; and from kBands on, whether it is stuck
+// for its page: how much of band k comes through; from kBands on, whether it is stuck
 DBOY_COLD float level(const void* p, int k) {
     const State& s = *(const State*)p;
     if (k < 0 || k >= 2 * kBands) return 0.0f;
@@ -279,11 +275,11 @@ DBOY_COLD float level(const void* p, int k) {
     return k < kBands && !stuck ? 1.0f - s.band[k].out : stuck ? 1.0f : 0.0f;
 }
 
-float cost(const int16_t* v) { return v[REPEAT] == 0 ? 0.9f : 1.15f; }   // (counted: 0.78 and 1.07 to 1.19)
+float cost(const int16_t* v) { return v[REPEAT] == 0 ? 0.9f : 1.15f; }   // counted
 
 const Preset kPresets[] = {
     // WET, MODEL, LOSS, REPEAT, PIECE, TOGETHER, SWIRL, TONE, LUCK
-    {"SNOW ON THE LINE", {1000, 0, 300, 250, 2, 250, 350, 850, 1}},   // count-ok: values, as the rows below
+    {"SNOW ON THE LINE", {1000, 0, 300, 250, 2, 250, 350, 850, 1}},   // count-ok: values
     {"SKIPPING", {1000, 0, 150, 700, 1, 1000, 0, 1000, 3}},
     {"UNDER THE SEA", {1000, 0, 500, 150, 3, 0, 1000, 620, 10}},
     {"BREAKING UP", {1000, 0, 700, 600, 1, 500, 600, 780, 13}},
@@ -305,7 +301,7 @@ DBOY_COLD badline::Fate badline::dealt(const Odds& o, int piece, int band) {
 extern const EffectDesc kBadLine;
 constexpr EffectDesc kBadLine = {
     core::unit::LaneBadLine, "BAD LINE", kDefs, kParams, kPages, 1, Mix::Blend, sizeof(State), kRing * sizeof(Half), 1.6f,
-    {{LOSS, 1000}, {REPEAT, 1000}, {SWIRL, 1000}, {TONE, 1000}},   // count-ok: how far a mover takes each
+    {{LOSS, 1000}, {REPEAT, 1000}, {SWIRL, 1000}, {TONE, 1000}},   // count-ok: mover reach
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
     false, nullptr, nullptr, nullptr, nullptr, real, place, level};
 static_assert(fitsCaps(kBadLine), "BAD LINE fits its unit");
