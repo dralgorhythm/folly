@@ -89,6 +89,8 @@ float perBlock(float ms, float sr) { return exp2(kLog2Of1e3 * (float)kCtl / ((ms
 // How loud each hand comes off the string, so one level fits the three.
 constexpr float kHandGain[kHands] = {0.09f, 0.36f, 0.4f};
 
+int16_t asKnob(const int16_t* v, int i);   // v[i] as its knob could hold it (under the knobs, below)
+
 void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     Patch& P = *static_cast<Patch*>(out);
     memset(&P, 0, sizeof P);
@@ -114,7 +116,7 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.sus = unit(v[SUSTAIN]);
     P.tail = (float)(v[ATTACK] + v[DECAY]) * 0.001f;
     // the wood: a violin at SIZE 0, a double bass at 1000; the pipes have less of it
-    P.wood = wood::of(unit(v[BODY]), unit(v[SIZE]), P.invSr);
+    P.wood = wood::of(unit(asKnob(v, BODY)), unit(asKnob(v, SIZE)), P.invSr);   // (held: outside their ranges its filters never settle)
 }
 
 // Where the string is driven, of its length: from its bridge (the bow), near its middle (the reed), at its end (the flute).
@@ -503,6 +505,7 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"ATTACK", 0, 8000, 40, Display::Ms, kLv, nullptr},                {"DECAY", 5, 16000, 800, Display::Ms, kLv, nullptr},
     {"SUSTAIN", 0, 1000, 1000, Display::Permille, kLv | kLowFine, nullptr},   {"RELEASE", 5, 16000, 300, Display::Ms, 0, nullptr},
 };
+int16_t asKnob(const int16_t* v, int i) { return dsp::held(kParamDefs[i], v[i]); }
 constexpr PageDef kPages[] = {
     {"HAND", Group::Excite, {HAND, PRESS, PLACE, AIR, VIBRATO, SPEED, GLIDE, VEL_PRESS}},
     {"BODY", Group::Body,   {TUNE, BRIGHT, BODY, SIZE, ATTACK, DECAY, SUSTAIN, RELEASE}},

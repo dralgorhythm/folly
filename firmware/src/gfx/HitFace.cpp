@@ -5,7 +5,6 @@
 
 #include "app/Fmt.h"
 #include "engines/Drum.h"
-#include "engines/InRange.h"
 #include "engines/Registry.h"
 #include "gfx/ArtPixel.h"
 #include "gfx/WaveScratch.h"
@@ -49,7 +48,7 @@ float peakOf(const Bars& b) {
 // One hit of the patch, kMs of it, with parameter `mute` at 0.
 void play(const engines::EngineDesc& d, const int16_t* v, const app::SampleLib* lib, int mute, Bars& out) {
     int16_t e[cap::kSoundParams];
-    engines::inRangeCopy(d, v, e);   // (no value its knob cannot hold, whatever the lane is in the middle of)
+    memcpy(e, v, sizeof(int16_t) * d.nParams);
     e[mute] = 0;
     uint8_t *const patch = gPictureVoice.patch, *const voice = gPictureVoice.voice;
     memset(voice, 0, sizeof gPictureVoice.voice);

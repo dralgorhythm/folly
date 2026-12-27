@@ -240,6 +240,8 @@ PRISM_COLD void plan(Patch& P) {
                         (P.f2Type || P.ceil ? kAfter : 0));
     P.steady = steadyOf(P);
 }
+int16_t asKnob(const int16_t* v, int i);   // v[i] as its knob could hold it (under the knobs, below)
+
 PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     Patch& P = *static_cast<Patch*>(out);
     new (&P) Patch();   // the padding is zeroed too: hosts compare patches byte-wise
@@ -252,7 +254,7 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.shape = u01(v[SHAPE]); P.timbre = u01(v[TIMBRE]); P.morph = u01(v[MORPH]);
     P.sub = u01(v[SUB]); P.noise = u01(v[NOISE]); P.velTimb = u01(v[VEL_TIMB]);
     // what cost() and shed() read (HitCtx::costOnly), then the rest
-    P.reso = u01(v[RESO]);
+    P.reso = u01(asKnob(v, RESO));   // (held: outside its range the filter never settles)
     P.drive = u01(v[DRIVE]);
     P.o2Level = fabsf(u01(v[O2_LEVEL]));
     P.clipG = v[CLIP] > 0 ? 1.0f + 6.0f * u01(v[CLIP]) : 0.0f;
@@ -300,7 +302,7 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.f2Kt = u01(v[F2_KEYT]);
     P.f2K = 2.0f - 1.96f * u01(v[F2_RESO]);
     P.f2G1 = 1.0f - u01(v[F2_BAL]);
-    P.outG = kLevel * (v[GAIN] > 0 ? powf(10.0f, (float)v[GAIN] * 0.005f) : 1.0f);
+    P.outG = kLevel * (v[GAIN] > 0 ? powf(10.0f, (float)asKnob(v, GAIN) * 0.005f) : 1.0f);
     P.stackDet = u01(v[STACK_DET]); P.stackMix = u01(v[STACK_MIX]);
     if (P.hiCut) {
         const float g = tanf(3.14159265f * fminf((float)v[HI_CUT], 0.45f * P.sr) * P.invSr);
@@ -1744,6 +1746,7 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"STACK MIX", 0, 1000, 0, Display::Permille, 0, nullptr},   // WAVETABLE's STACK: the side members' level (the centre at 1)
     {"SUB INV", 0, 1, 0, Display::List, 0, kOffOn},   // the sub starts half a cycle in: against a saw, CATHODE's polarity
 };
+int16_t asKnob(const int16_t* v, int i) { return dsp::held(kParamDefs[i], v[i]); }
 // The five LFO values have no page and nothing reads them here: a lane's movers do that.
 // One home per knob (the map: docs/CONTROLS.md). The top row is played, the bottom row is set and left; a page's name says what its knobs belong to.
 constexpr PageDef kPages[] = {

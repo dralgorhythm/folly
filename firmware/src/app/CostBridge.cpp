@@ -2,7 +2,6 @@
 #include "app/CostBridge.h"
 #include "audio/Sounds.h"
 #include "engines/ColourParams.h"
-#include "engines/InRange.h"
 #include "engines/Registry.h"
 #include "fx/lane/LaneFx.h"
 
@@ -61,9 +60,7 @@ static Rungs engineRungs(const Sound& so, const engines::EngineDesc* row) {
     if (!row || !row->compile || !row->cost) return r;
     alignas(16) unsigned char b[cap::kPatchBytes];
     const engines::HitCtx ctx{kSr, nullptr, nullptr, nullptr, nullptr, true};
-    int16_t v[cap::kSoundParams];
-    engines::inRangeCopy(*row, so.params, v);   // (the song itself, and a kit may be landing in it)
-    row->compile(v, ctx, b);
+    row->compile(so.params, ctx, b);
     r.cost[0] = row->cost(b);
     for (int k = 1; row->shed && k <= kEngineRungs && r.n < cost::kDetails - engines::colour::kShedRungs; ++k) {
         row->shed(b, (uint8_t)((1u << k) - 1));   // (each rung on the one before, no fresh copy: a mask holds the ones below it)

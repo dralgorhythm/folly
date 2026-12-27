@@ -6,7 +6,6 @@
 #include "app/Fmt.h"
 #include "app/KnobTravel.h"
 #include "audio/WaveBanks.h"
-#include "engines/InRange.h"
 #include "engines/Prism.h"
 #include "gfx/ArtPixel.h"
 #include "gfx/Cast.h"
@@ -57,7 +56,7 @@ constexpr int kLead = 960;          // samples played first: the DC blocker sett
 enum Layer { kFull, kOsc, kTwoAlone, kSubAlone, kClean };
 
 void bare(const int16_t* v, int16_t (&e)[px::kParams]) {
-    engines::inRangeCopy(px::kDesc, v, e);   // (no value its knob cannot hold, whatever the lane is in the middle of)
+    memcpy(e, v, sizeof e);
     static constexpr struct { uint8_t param; int16_t value; } kBare[] = {   // the rest of the patch out of the way
         {px::CUTOFF, 1000}, {px::RESO, 0}, {px::FTYPE, px::kLp}, {px::FENV, 0}, {px::KEYTRK, 0}, {px::DRIVE, 0}, {px::VEL_CUT, 0},
         {px::F2_TYPE, 0}, {px::LOW_CUT, 0}, {px::HI_CUT, 0}, {px::ENV_TIMB, 0}, {px::VEL_TIMB, 0},

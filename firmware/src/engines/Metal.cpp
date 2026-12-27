@@ -88,7 +88,10 @@ struct Voice {
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "Metal patch over the cap");
 static_assert(sizeof(Voice) <= (size_t)cap::kVoiceBytes, "Metal voice over the cap");
 
+int16_t asKnob(const int16_t* v, int i);   // v[i] as its knob could hold it (under the knobs, below)
+
 void compile(const int16_t* v, const HitCtx& ctx, void* out) {
+    const auto in = [&](int i) { return asKnob(v, i); };   // (what tunes a filter: outside its range the filter never settles)
     Patch& P = *static_cast<Patch*>(out);
     memset(&P, 0, sizeof P);
     P.sr = ctx.sampleRate;
@@ -98,14 +101,14 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     const SetDef& s = kSets[P.set];
     P.n = s.n;
     for (int i = 0; i < s.n; ++i) P.lr[i] = log2f(s.ratio[i]);
-    P.baseHz = dsp::hzOfTune(v[TUNE]);
+    P.baseHz = dsp::hzOfTune(in(TUNE));
     P.spread = (float)v[SPREAD] * (1.0f / 500.0f);
     P.ring = (float)v[RING] * 0.001f;
     const float nz = (float)v[NOISE] * 0.001f;
     P.noise = nz * nz;   // the knob's low half stays a tint
     P.velBright = (float)v[VEL_BRIGHT] * 0.001f * kVelOctaves;
     P.hpOn = v[HPF] > 0;
-    P.hpHz = dsp::hzOfTune(v[HPF]);
+    P.hpHz = dsp::hzOfTune(in(HPF));
     P.hp = lean::svfCoef(P.hpHz, 0.7071f, P.sr);
     float edges = 0.0f, high = 0.0f, last = 0.0f;   // a sample's edges, and the pairs that stand high (triangles)
     for (int i = 0; i < P.n; ++i) {
@@ -123,8 +126,8 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
         BandPatch& b = P.b[k];
         b.level = (float)v[a + LO_LEVEL] * 0.001f;
         b.on = b.level > 0.0f;
-        b.hz = dsp::hzOfTune(v[a + LO_FREQ]);
-        b.q = 0.5f * powf(20.0f, (float)v[a + LO_RES] * 0.001f);   // 0.5 .. 10
+        b.hz = dsp::hzOfTune(in(a + LO_FREQ));
+        b.q = 0.5f * powf(20.0f, (float)in(a + LO_RES) * 0.001f);   // 0.5 .. 10
         const float n = (float)v[a + LO_DECAY] * 0.001f * P.sr;
         b.weight = b.level * b.level * powf(n > 1.0f ? n : 1.0f, 0.8f);   // (the ear: a hit twice as long is not quite twice as loud)
         b.decayK = expf(kLn1e3 / (n > 1.0f ? n : 1.0f));
@@ -476,6 +479,7 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"HI DECAY", 5, 8000, 60, Display::Ms, kLv, nullptr},         {"HI LEVEL", 0, 1000, 900, Display::Permille, kLv | kLowFine, nullptr},
     {"VEL BRIGHT", 0, 1000, 0, Display::Permille, 0, nullptr},
 };
+int16_t asKnob(const int16_t* v, int i) { return dsp::held(kParamDefs[i], v[i]); }
 constexpr PageDef kPages[] = {
     {"EXCITE", Group::Excite, {SET, TUNE, SPREAD, WAVE, RING, NOISE, HPF, VEL_BRIGHT}},
     {"BODY",   Group::Body,   {LO_FREQ, LO_RES, LO_DECAY, LO_LEVEL, HI_FREQ, HI_RES, HI_DECAY, HI_LEVEL}},

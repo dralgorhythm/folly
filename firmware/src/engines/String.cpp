@@ -210,6 +210,8 @@ DBOY_COLD float tailFor(const Patch& P, float L, float w, int32_t pick, const Lo
     return lo * P.invSr;
 }
 
+int16_t asKnob(const int16_t* v, int i);   // v[i] as its knob could hold it (under the knobs, below)
+
 void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     Patch& P = *static_cast<Patch*>(out);
     memset(&P, 0, sizeof P);
@@ -230,8 +232,8 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.letGoLoss = kPawLoss * paw;
     P.boxed = v[WOOD] > 0;
     if (P.boxed) {
-        const float much = (float)v[WOOD] * 0.001f, trim = lean::fastExp2(-0.5f * much);   // (3 dB: the bump makes a note under it louder)
-        P.box = wood::of(much, (float)v[BOX] * 0.001f, P.invSr);
+        const float much = (float)asKnob(v, WOOD) * 0.001f, trim = lean::fastExp2(-0.5f * much);   // (3 dB: the bump makes a note under it louder)
+        P.box = wood::of(much, (float)asKnob(v, BOX) * 0.001f, P.invSr);   // (held: outside their ranges its filters never settle)
         P.box.bump.b0 *= trim; P.box.bump.b1 *= trim; P.box.bump.b2 *= trim;
     }
 }
@@ -506,6 +508,7 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"LET GO", 0, 1000, 0, Display::Permille, kLv, nullptr},
     {"WOOD", 0, 1000, 0, Display::Permille, kLv, nullptr},         {"BOX", 0, 1000, 400, Display::Permille, kLv, nullptr},
 };
+int16_t asKnob(const int16_t* v, int i) { return dsp::held(kParamDefs[i], v[i]); }
 constexpr PageDef kPages[] = {
     {"EXCITE", Group::Excite, {HARDNESS, NOISE, BURST, VEL_HARD, BOUNCE, RISE, SCATTER, NOISE_TONE}},
     {"BODY",   Group::Body,   {TUNE, DECAY, DAMP, POSITION, TUBE, LET_GO, WOOD, BOX}},

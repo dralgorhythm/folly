@@ -7,7 +7,6 @@
 
 #include "core/Cold.h"
 #include "core/Random.h"
-#include "engines/InRange.h"
 #include "engines/Registry.h"
 #include "memory/FirstFast.h"
 
@@ -107,7 +106,6 @@ void EngineLanes::fading(Lane& L, const float* inL, const float* inR, float* l, 
 void EngineLanes::compile(Lane& L) {
     colour::Fade* const kept = keepColour(L);
     changes_ += kChangeUnits;
-    L.sure = false;
     L.stale = L.d && L.values;
     if (L.stale) {
         if (!(L.d->flags & engines::kDearCompile)) freshen(L);
@@ -237,10 +235,7 @@ void EngineLanes::freshen(Lane& L) {
     if (!L.stale) return;
     L.stale = false;
     changes_ += compileUnits(L);
-    int16_t fixed[cap::kSoundParams];
-    const int16_t* const v = engines::inRange(*L.d, L.values, fixed);
-    L.sure = v == L.values;
-    L.d->compile(v, L.ctx, L.base.b);
+    L.d->compile(L.values, L.ctx, L.base.b);
     if (L.shedEngine && L.d->shed) L.d->shed(L.base.b, L.shedEngine);
 }
 
@@ -347,8 +342,7 @@ const engines::EngineDesc* EngineLanes::compileSpare(int lane, const int16_t* va
     Lane& L = lanes_[lane];
     L.shared = -1;   // (what the last chord plays is no copy of the next one's)
     const engines::EngineDesc* d = L.d;   // (read once: the interrupt may rebind the lane meanwhile)
-    int16_t fixed[cap::kSoundParams];
-    if (d) d->compile(engines::inRange(*d, values, fixed), L.ctx, spare_[lane].b);
+    if (d) d->compile(values, L.ctx, spare_[lane].b);
     return d;
 }
 
@@ -432,10 +426,7 @@ int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* l
                 L.shared = (int8_t)k;
                 L.sharedShed = L.shedEngine;
             }
-            else {   // (the lane's values were looked at when its own patch was made: a note's own is then all that is new)
-                int16_t fixed[cap::kSoundParams];
-                L.d->compile(L.sure ? engines::inRangeOver(*L.d, L.values, locked, fixed) : engines::inRange(*L.d, locked, fixed), L.ctx, locked_[k].p.b);
-            }
+            else L.d->compile(locked, L.ctx, locked_[k].p.b);
             if (L.shedEngine && L.d->shed) L.d->shed(locked_[k].p.b, L.shedEngine);
             locked_[k].lane = (int8_t)lane;
             locked_[k].gen = L.gen;
