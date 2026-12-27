@@ -31,7 +31,7 @@ using namespace app::v10;
 namespace col = engines::colour;
 
 namespace {
-constexpr double kRate = 48000.0;
+constexpr double kRate = 44100.0;
 constexpr int kBlock = 32, kKick = 0, kTone = 1, kSamples = 96000, kFft = 1024, kHop = 512;   // 2 s: four notes, low and high, hard and soft
 constexpr int kBands = 26;            // thirds of an octave from 50 Hz
 constexpr double kRange = 60.0;       // dB under the loudest band: what is heard of a sound with the rest of a song around it

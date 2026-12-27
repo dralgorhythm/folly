@@ -1,26 +1,18 @@
-// A kit swap on the bar (design 16.3 "swap on the bar", issue C07 #335). The main loop copies the kit into the staged slot and posts
-// LandKind::KitSwap; the sequencer lands it on its step line, so every sound and the effects change together on the downbeat and the
-// Grounds play on. Stopped, the main loop lands it at once, in the same pieces.
+// A kit swap on the bar line. The main loop stages the kit and posts LandKind::KitSwap; the sequencer lands it on the downbeat, so all sounds
+// and effects change together. Stopped, the main loop lands it at once.
 //
-// What a landing keeps: each lane's MIDI channel, note and mute, the whole sound of a lane the kit has none for (app/Kit.h), and what the cards on the table add: their COLOUR and DUCK
-// offsets go on again over the new values (CardTable::rebase), so a lift later takes back only what it added. A lane whose engine changes
-// loses its engine-range locks (they named the old engine's values). The interrupt clears them in the Ground playing and the one queued
-// next, one pass over each pool; the main loop clears the other Grounds on its next tick (settleKitSwap), each under an AudioHold of its own.
+// Kept over a landing: each lane's MIDI channel, note and mute, the sound of a lane the kit has none for, and the offsets of cards on the
+// table. A lane whose engine changes loses its engine locks: the interrupt clears them in the playing and the next Ground, the main loop in
+// the rest (settleKitSwap), each under an AudioHold of its own. TEMP gives up its sounds and effects (tempVoid) but keeps the World knobs, the
+// master and the key.
 //
-// TEMP held over a landing keeps nothing of the sounds and the effects (app/Temp.h, tempVoid): the kit is the news, and what TEMP had moved
-// there was the old kit's. The world knobs, the master and the key it holds still go home. The main loop says it when it was so.
-//
-// The song's kit: a slot of the song row may name a factory kit, or by its name a kit of the card's or one the player kept (RowSlot::kit,
-// Project::rowKits). A name the card has no kit for plays the player's own sounds (SongKitLog::missing). Every slot says its own, 0 being the player's sounds, so a song
-// entered anywhere sounds right. The main loop stages the next one ahead (songKitStage); the sequencer lands it on the slot's first bar line, or
-// the first one after it that finds it ready (what sounds stays whole until then). It is the song's, never the project's: the player's
-// own sounds and effects wait in SongKitLog::home, and come back in a slot that names no kit and after STOP or the song's end, once its last
-// notes have died away or a hand is on the panel (Sequencer::rowStops). So does a knob
-// turned meanwhile: it was turned on the song's sounds. Nothing in the Grounds is touched: the locks of a lane whose engine is another
-// meanwhile are not read (SongKitLog::lanes). A save writes the player's own (Performers.h, copyClean), and UNDO reaches them (Undo.h).
-// No other kit or preset is loaded over it (BrowseMode says so).
-//
-// Header-only, as app/Landings.h: the landing half inlines into the sequencer.
+// The song's kits: a row slot can name a factory kit, a card kit or a saved one (RowSlot::kit, Project::rowKits). It is staged ahead
+// (songKitStage) and lands on the slot's first bar line once ready. A missing kit plays the player's own sounds. Those wait in
+// SongKitLog::home and return in a slot without a kit, or after STOP or the song's end once the last notes have died away.
+// A knob turned meanwhile was turned on the song's kit, and reverts with it.
+// Saves write the player's own, and UNDO reaches them. While a song's kit plays, no other kit or preset loads over it, and the locks of a
+// lane whose engine it changed are not read.
+// Header-only: the landing half inlines into the sequencer.
 #pragma once
 #include <stdint.h>
 

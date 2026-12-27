@@ -1,6 +1,6 @@
 # The tools
 
-Four that every change uses, in this order. Each runs from anywhere in the repository.
+Every change uses these four, in this order, from anywhere in the repository.
 
 | Run | It tells you |
 |---|---|
@@ -15,11 +15,11 @@ The first lines of every other tool say what it does and how to call it. By name
 
 | Files | For |
 |---|---|
-| `ci_*`, `main_red.py`, `test_part.py`, `slice_report.py` | CI's own; you never need to run them |
+| `ci_*`, `main_red.py`, `test_part.py`, `slice_report.py` | CI's own |
 | `*_lint.py`, `check_*.py`, `doc_refs.py`, `feature_sets.py`, `board_checks.py` | single checks, which `check_all.sh` runs |
 | `starters.py`, `phrases.py`, `deck.py`, `*_presets.py`, `card_*.py`, `sample_*.py`, `bake_*`, `sound_*.py` | sounds, songs and the card's files: `docs/CHANGING.md` says which for what |
 | `gen_*` | tables the firmware compiles, written again from their source |
-| `board_cost.py`, `resources.py`, `qemu_kernels.py`, `stack_check.py`, `sample_room.py`, `mem_*.py`, `itcm_cover.py`, `fp_profile.py` | what the processor and memory have left, without a board: `docs/PERFORMANCE.md` |
+| `board_cost.py`, `resources.py`, `qemu_kernels.py`, `stack_check.py`, `sample_room.py`, `mem_*.py`, `itcm_cover.py`, `fp_profile.py` | what the processor and memory have left: `docs/PERFORMANCE.md` |
 | `art/`, `fonts/` | painting the places (`tools/art/README.md`) and cutting the screen's fonts |
 | `board_script.py`, `board_bench.py`, `board_profile.py` | a real board with a debug probe: `docs/BOARD_TESTING.md` |
 | `staged_build.sh`, `boot_check.py` | what waits behind an option that is off; the image started in an emulated core |
