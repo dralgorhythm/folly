@@ -63,6 +63,17 @@ static void showStrum(const BindCtx&, int v, Cell& c) { c.value.num(v).add(" ms"
 static void showKey(const BindCtx& x, int v, Cell& c) { c.value.add(spelt(v, v, x.pj.scale)); }
 static void showScale(const BindCtx&, int v, Cell& c) { c.value.add(kScales[v].name); }
 static void showMidiCh(const BindCtx&, int v, Cell& c) { if (v) c.value.add("CH ").num(v); else c.value.add("OFF"); }
+static void showSendsTo(const BindCtx& x, int v, Cell& c) {   // left as it hears, it says which that is: a tune leaves the drums' channel
+    if (!v) c.value.add("SAME, ");
+    showMidiCh(x, v ? v : channelOut(x.pj, x.midiLane), c);
+}
+static void showAsNote(const BindCtx& x, int v, Cell& c) {
+    if (!v) { c.value.add("AS PLAYED"); return; }
+    c.value.num(v - 1).ch(' ');
+    noteName(c.value, v - 1, x.pj);
+}
+static void showPlays(const BindCtx&, int v, Cell& c) { static const char* const k[] = {"HERE + OUT", "OUT ONLY", "HERE ONLY"}; c.value.add(k[v]); }
+static void showPatch(const BindCtx&, int v, Cell& c) { if (v) c.value.num(v); else c.value.add("LEAVE"); }
 static void showMidiNote(const BindCtx& x, int v, Cell& c) {
     // what the note is for: on a shared channel the lane's own note; alone, a sampler lane's untransposed note; a synth lane
     // alone on its channel plays every note, so it has none
@@ -117,6 +128,11 @@ static void dimWithoutArp(const BindCtx& x, int, Cell& c) { c.dis = x.ln.arp.mod
 constexpr Toast kLedChord = Toast::BarsChordSets;
 static void dimWithoutChord(const BindCtx& x, int, Cell& c) { c.dis = !x.ex.chord || groundsChord(x); if (c.dis) c.why = x.ex.chord ? kLedChord : Toast::NeedsChord; }
 static void dimMidiNote(const BindCtx& x, int, Cell& c) { c.dis = !x.pj.sounds[x.midiLane].midiCh; if (c.dis) c.why = Toast::NeedsMidiChannel; }
+static void dimHereOnly(const BindCtx& x, int, Cell& c) { c.dis = x.pj.sounds[x.midiLane].out.plays == PLAYS_HERE; if (c.dis) c.why = Toast::LaneStaysHere; }
+static void dimOut(const BindCtx& x, int v, Cell& c) {
+    dimHereOnly(x, v, c);
+    if (!c.dis && !channelOut(x.pj, x.midiLane)) { c.dis = true; c.why = Toast::NeedsMidiChannel; }
+}
 static void warnVoices(const BindCtx& x, int, Cell& c) { c.warn = voiceTotal(x.pj) > kVoiceBudget; }
 static void dimLineIn(const BindCtx& x, int, Cell& c) { c.dis = x.rec.source != 0; if (c.dis) c.why = Toast::LineInOnly; }
 static void dimRate(const BindCtx& x, int, Cell& c) { c.dis = x.g.prog.advance == ADV_WORLD; if (c.dis) c.why = Toast::WorldMovesChords; }
@@ -156,7 +172,7 @@ static constexpr BindDesc kBindDescs[] = {
     // PROJECT: the key and scale, a lane's MIDI
     {BD::Key, "KEY", REF(U8, x.pj.key), lim::kKey.lo, lim::kKey.hi, BF_WRAP | BF_PLACE, 0.0f, 0, 1, nullptr, showKey},
     {BD::Scale, "SCALE", REF(U8, x.pj.scale), 0, kScaleCount - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showScale},
-    {BD::MidiCh, "MIDI CH", REF(U8, x.pj.sounds[x.midiLane].midiCh), lim::kMidiCh.lo, lim::kMidiCh.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showMidiCh},
+    {BD::MidiCh, "HEARS", REF(U8, x.pj.sounds[x.midiLane].midiCh), lim::kMidiCh.lo, lim::kMidiCh.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showMidiCh},
     {BD::MidiNote, nullptr, REF(U8, x.pj.sounds[x.midiLane].midiNote), lim::kMidiNote.lo, lim::kMidiNote.hi, BF_FINE | BF_PLACE, 0.0f, 0, 1, nullptr, showMidiNote, dimMidiNote},
     // MIXER: the selected sound's (arg)
     {BD::PartPrio, "PRIO ", REF(U8, x.pj.sounds[x.arg].priority), lim::kPrio.lo, lim::kPrio.hi, BF_PLACE | BF_PART | BF_STOPS, 3.0f, 0, 1, nullptr, showPrio},
@@ -197,6 +213,11 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::LaneComp, "COMP ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::COMP]), 0, 1000, BF_FINE | BF_PART, 1000.0f, 0, 10, nullptr, showPump},
     {BD::LaneLowFreq, "LOW FREQ ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::LOW_FREQ]), 60, 790, BF_FINE | BF_PART | BF_RATIO, 1.0f, 0, 1, nullptr, showFreq},
     {BD::LaneHighFreq, "HIGH FREQ ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::HIGH_FREQ]), 1200, 8000, BF_FINE | BF_PART | BF_RATIO, 1.0f, 0, 1, nullptr, showFreq},
+    // INFO's LANES: where a lane's notes go (LaneOut)
+    {BD::SendsTo, "SENDS TO", REF(U8, x.pj.sounds[x.midiLane].out.ch), lim::kMidiCh.lo, lim::kMidiCh.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showSendsTo, dimHereOnly},
+    {BD::AsNote, "AS NOTE", REF(U8, x.pj.sounds[x.midiLane].out.note), lim::kOutNote.lo, lim::kOutNote.hi, BF_FINE | BF_PLACE, 0.0f, 0, 1, nullptr, showAsNote, dimOut},
+    {BD::Plays, "PLAYS", REF(U8, x.pj.sounds[x.midiLane].out.plays), 0, kLanePlays - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showPlays},
+    {BD::Patch, "PATCH", REF(U8, x.pj.sounds[x.midiLane].out.patch), lim::kPatch.lo, lim::kPatch.hi, BF_FINE | BF_PLACE, 0.0f, 0, 1, nullptr, showPatch, dimOut},
 };
 
 constexpr bool tableInOrder() {

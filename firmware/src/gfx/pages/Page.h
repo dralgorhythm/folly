@@ -150,6 +150,7 @@ void drawMixer(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawBrowse(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawInfo(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawProject(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+void drawLanes(Canvas&, const Ui&, const UiFrameState&);   // INFO with nine dots, second face: what each lane hears and sends
 void drawFinds(Canvas&, const Ui&, uint32_t);   // INFO's third face: a place, and what has turned up in it
 const Backdrop* findsBackdrop(const Ui&);              // ... as it is with nothing there
 void findLamp(Canvas&, const Ui&, int key, int cx, int cy, uint32_t);   // in the pill, over its lane key: lit when it is found

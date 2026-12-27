@@ -314,13 +314,18 @@ void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
     putMovers(o, s.movers);
     const bool own = s.slots.any() || s.slots.order;
     o.u8(own ? cap::kLaneFx : 0);   // the lane's own effects
-    if (!own) return;
-    o.u8(kSlotBytes);
-    o.u8(s.slots.order);
-    for (const fx::lane::Record& r : s.slots.rec) {
-        o.u16(r.effect);
-        for (int v : r.v) o.u16(v);
+    if (own) {
+        o.u8(kSlotBytes);
+        o.u8(s.slots.order);
+        for (const fx::lane::Record& r : s.slots.rec) {
+            o.u16(r.effect);
+            for (int v : r.v) o.u16(v);
+        }
     }
+    o.u8(s.out.ch);   // (last: an older file ends before these, and they read as 0)
+    o.u8(s.out.note);
+    o.u8(s.out.plays);
+    o.u8(s.out.patch);
 }
 void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
     const uint8_t ch = s.midiCh, note = s.midiNote;   // makeProject's channel map stays unless the file says otherwise
@@ -352,6 +357,10 @@ void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
         }
         r.skip();
     }
+    s.out.ch = (uint8_t)c.u8(0);
+    s.out.note = (uint8_t)c.u8(0);
+    s.out.plays = (uint8_t)c.u8(0);
+    s.out.patch = (uint8_t)c.u8(0);
 }
 
 // ---- FX: blocks keyed by the effect's unit id, each a rows x columns table (X04/X10 re-key them into slots, as new blocks)

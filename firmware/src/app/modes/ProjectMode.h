@@ -5,16 +5,16 @@
 
 namespace app {
 
-// MEMORY and INFO, two pages and two keys (U01, design 11.3), each one list: + and - pick the row and the knobs belong to it.
+// MEMORY, and INFO's MIDI pages (U01, design 11.3).
 // MEMORY (Mode::ProjectM): DEMO, an empty song, a new one from each Starter (pack by pack: PACK goes from one to the next), the card's slots, then EXPORT; OK loads (EXPORT: starts it) and
 // goes HOME, SHIFT + OK saves (from one of the firmware's own rows: to the first empty slot), CLEAR deletes.
 // It opens on the song in memory; with none, on the first new song. A press that would lose work asks first (Ui::confirmed).
-// INFO's SETUP face (Mode::Info; HARMONY, face one, has the key and scale): CABLES (app/Wires.h; KNOBS held: the rest of them, and the instrument's brightness where it can be dimmed), then a MIDI row per lane; OK, twice, has the demo play by itself (Ui::startShow). The slot on the card (Panel::slot_) is shared with the load, save
+// INFO's two MIDI pages, behind nine dots: CABLES (app/Wires.h; KNOBS held: the rest of them, and the instrument's brightness where it can be dimmed) and LANES, what the selected lane hears and sends (LaneOut); OK, twice, has the demo play by itself (Ui::startShow). The slot on the card (Panel::slot_) is shared with the load, save
 // and delete the rest of the panel does, so Ui keeps it.
 class ProjectMode final : public ModeController {
    public:
     // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
-    enum Tag : int16_t { ExportSong = B::Mode, ExportKindB, CardSlot, MidiShared, Cable, NameAt, NameChar, ScreenLight, KeyLights, PackAt };
+    enum Tag : int16_t { ExportSong = B::Mode, ExportKindB, CardSlot, Cable, NameAt, NameChar, ScreenLight, KeyLights, PackAt };
     static constexpr int kNameLen = (int)sizeof(Project::name) - 1;
     int exportSong() const;   // EXPORT's choice as it stands: kRowSong (the song), or a Ground
 
@@ -28,11 +28,9 @@ class ProjectMode final : public ModeController {
     bool key(Key k) override;
 
     int sub() const;                           // what is on screen: 0 MEMORY's slots, 1 INFO, 2 MEMORY's EXPORT row
-    int infoRow() const { return row_; }       // INFO: 0 CABLES, 1.. a lane's MIDI
     // MEMORY's slots: the name of the song in memory can be typed on its own row (it goes to the card with the next save)
     bool names() const;
     int nameCursor() const { return cur_; }
-    int midiLane() const { return row_ > 0 ? row_ - 1 : 0; }
 
    private:
     int starter() const;                       // the Starter on the row (-1: another kind of row)
@@ -40,7 +38,6 @@ class ProjectMode final : public ModeController {
     bool exportRow() const;
     int firstFree() const;                     // the slot after the last song on the card
     Panel& p_;
-    int row_ = 0;
     int cur_ = 0;                              // the place in the name CHARACTER turns
 };
 

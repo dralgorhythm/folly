@@ -577,6 +577,10 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
         s.mute = s.mute ? 1 : 0;
         if (s.midiCh > lim::kMidiCh.hi) s.midiCh = 0;   // a damaged channel: MIDI off, not some other channel
         clampTo(s.midiNote, lim::kMidiNote.lo, lim::kMidiNote.hi);
+        if (s.out.ch > lim::kMidiCh.hi) s.out.ch = 0;
+        if (s.out.note > lim::kOutNote.hi) s.out.note = 0;
+        if (s.out.plays >= kLanePlays) s.out.plays = PLAYS_BOTH;
+        if (s.out.patch > lim::kPatch.hi) s.out.patch = 0;
         clampTo(s.trim, lim::kTrim.lo, lim::kTrim.hi);
         sanitizeValues(s.params, cap::kSoundParams, s.engine, paramsOf);
         sanitizeValues(s.colour, cap::kColourParams, core::unit::Colour, paramsOf);
@@ -877,10 +881,10 @@ void kitOf(const Project& pj, const char* name, Kit& out) {
 }
 
 void putKitSound(Sound& s, const Sound& in) {
-    const uint8_t ch = s.midiCh, note = s.midiNote, mute = s.mute;
+    const LaneWired as = wiredAs(s);
+    const uint8_t mute = s.mute;
     s = in;
-    s.midiCh = ch;
-    s.midiNote = note;
+    wire(s, as);
     s.mute = mute;
 }
 

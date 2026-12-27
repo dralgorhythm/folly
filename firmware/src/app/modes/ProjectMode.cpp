@@ -21,7 +21,7 @@ int ProjectMode::starter() const { return p_.slot_ >= kNewRow && p_.slot_ < 0 ? 
 
 void ProjectMode::bindings(Bind b[8]) const {
     if (info()) {
-        if (row_ == 0) {
+        if (p_.onCables()) {
             static constexpr Wire kFront[] = {Wire::ClockIn, Wire::KeysPlay, Wire::Thru, Wire::Sends, Wire::PulsesIn, Wire::RateIn, Wire::RateOut, Wire::PulsesOut};   // MIDI over SYNC, in over out
             if (!p_.ps.knobKey) { for (int i = 0; i < 8; ++i) setBind(b, i, Cable, (int)kFront[i]); return; }   // count-ok: the eight knobs
             setBind(b, 0, Cable, (int)Wire::SongChange);
@@ -29,8 +29,9 @@ void ProjectMode::bindings(Bind b[8]) const {
             if (p_.lights().brightness()) { setBind(b, 2, ScreenLight); setBind(b, 3, KeyLights); }
             return;
         }
-        setBind(b, 0, BD::MidiCh); setBind(b, 1, BD::MidiNote); setBind(b, 2, MidiShared);
-        setBind(b, 4, BD::PartVoices, row_ - 1); setBind(b, 5, BD::PartPrio, row_ - 1);   // the lane's sound's setup, off MIX since design 5 (C4)
+        setBind(b, 0, BD::MidiCh); setBind(b, 1, BD::MidiNote); setBind(b, 2, BD::SendsTo); setBind(b, 3, BD::AsNote);
+        setBind(b, 4, BD::PartVoices, p_.ps.sel); setBind(b, 5, BD::PartPrio, p_.ps.sel);   // the lane's sound's setup, off MIX since design 5 (C4)
+        setBind(b, 6, BD::Plays); setBind(b, 7, BD::Patch);
         return;
     }
     if (!exportRow()) { setBind(b, 0, NameAt); setBind(b, 1, NameChar); }
@@ -106,16 +107,6 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
             c.label.add(bd.id == ScreenLight ? "SCREEN" : "KEY LIGHTS");
             if (bd.id == KeyLights) c.value.add(l->dimKeys ? "DIM" : "FULL");
             else c.value.num(l->screen * 100 / Brightness::kSteps).ch('%');
-            return true;
-        }
-        case MidiShared: {
-            const int ch = pj.sounds[midiLane()].midiCh, n = ch ? lanesOnChannel(pj, ch) : 0;
-            c.label.add("SHARING");
-            if (!ch) c.value.add(GLYPH_ENDASH);
-            else if (leavesDrums(pj, midiLane())) c.value.add("OUT CH ").num(channelOut(pj, midiLane()));   // (a tune: its notes don't go out as a drum's)
-            else if (n == 1) c.value.add("ALONE");
-            else c.value.num(n).add(" LANES");
-            c.ro = true;
             return true;
         }
         default: return false;
@@ -201,9 +192,8 @@ bool ProjectMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
 bool ProjectMode::key(Key k) {
     switch (k) {
         case Key::Up: case Key::Down: {   // the list's row
-            const int dir = k == Key::Up ? -1 : 1;
-            if (info()) row_ = clampi(row_ + dir, 0, kLanes);
-            else p_.slot_ = clampi(p_.slot_ + dir, kDemoRow, kCardSlots);
+            if (info()) return false;   // (LANES: the lane, as anywhere)
+            p_.slot_ = clampi(p_.slot_ + (k == Key::Up ? -1 : 1), kDemoRow, kCardSlots);
             p_.dirty();
             return true;
         }

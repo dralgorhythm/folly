@@ -300,7 +300,7 @@ constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t kinds =
             guard(own + offsetof(fx::lane::Settings, order), sizeof(fx::lane::Settings) - offsetof(fx::lane::Settings, order));
         }
         guard(s + offsetof(Sound, engine), offsetof(Sound, mute) - offsetof(Sound, engine));   // engine, preset, VOICES, PRIORITY (mute: a landing's)
-        guard(s + offsetof(Sound, midiCh), 2);
+        guard(s + offsetof(Sound, midiCh), offsetof(Sound, out) + sizeof(Sound::out) - offsetof(Sound, midiCh));
     }
     if (!((kinds >> (16 + kMixLane)) & 1)) guard(parts::kMixMovers, sizeof(Project::mixMovers));
     else for (int k = 0; k < cap::kMovers; ++k) {   // the mix's movers, as a lane's

@@ -70,10 +70,9 @@ void put(Project& pj, int lane, const Patch& p, int voices, int level) {
     gLaneSound[lane] = p.prism;
     if (p.prism >= 0) level += fp::kSounds[p.prism].trim;
     Sound& so = pj.sounds[lane];
-    const uint8_t ch = so.midiCh, note = so.midiNote;
+    const LaneWired as = wiredAs(so);
     so = p.s;
-    so.midiCh = ch;
-    so.midiNote = note;
+    wire(so, as);
     so.voices = (uint8_t)voices;
     so.colour[col::LEVEL] = (int16_t)level;
     for (int e = 0; e < kSendsUsed; ++e) setSend(pj, lane, e, p.send[e]);   // DELAY and REVERB into COLOUR, the chorus its own column

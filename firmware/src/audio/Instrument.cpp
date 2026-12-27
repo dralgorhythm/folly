@@ -559,7 +559,7 @@ void Instrument::setBanks(const WaveBanks* banks) {
 
 int Instrument::sendOn(const NoteStart& n) {
     if (!midiOut_ || n.lane >= kLanes || !(tp_->wires.sends() & app::wires::kNotes)) return 0;
-    const int ch = channelOut(*pj_, n.lane);
+    const int ch = pj_->sounds[n.lane].out.plays == app::PLAYS_HERE ? 0 : channelOut(*pj_, n.lane);
     if (!ch) return 0;
     for (int s = 0; s < kMidiSent; ++s) {
         if (sent_[s].used) continue;
@@ -601,6 +601,8 @@ void Instrument::sendAllOff() {
 }
 
 DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
+    tp_->heardNote = (uint32_t)ch << 16 | (uint32_t)note;
+    tp_->notesHeard = (uint8_t)(tp_->notesHeard + 1);
     // what plays it: a lane on that channel, or (a channel no lane uses) the synth part on screen
     MidiRoute r;
     int part, pitch;
@@ -621,6 +623,8 @@ DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
         return;   // a note no lane on this channel is
     }
     if (part < 0 || part >= kSounds) return;
+    tp_->heardNote = tp_->heardNote | (uint32_t)(r.lane >= 0 ? r.lane + 1 : part + 1) << 8;
+    if (outOnly(part)) { keyOut(part, ch, note, vel, pitch); return; }
     int h = -1;
     for (MidiHeld& m : held_) if (m.used && m.sustained && m.ch == ch && m.note == note) releaseHeld(m);   // (the same key again under the pedal: the note starts over)
     for (int k = 0; k < 32 && h < 0; ++k) if (!held_[k].used) h = k;
@@ -672,6 +676,36 @@ DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
     keepKey(m, vel, pitch);
 }
 
+// A key for a lane that another machine plays goes on to it, on that lane's channel. Its own note come back does not, nor one THRU has sent there already
+DBOY_COLD void Instrument::keyOut(int lane, int ch, int note, int vel, int pitch) {
+    if (backIn_ || (tp_->wires.get(app::Wire::Thru) && channelOut(*pj_, lane) == ch)) return;
+    for (MidiHeld& m : held_) {
+        if (m.used) continue;
+        NoteStart n;
+        n.lane = (uint8_t)lane;
+        n.pitch = (int8_t)pitch;
+        n.sampler = snd::sampler(*pj_, lane);
+        n.vel01 = (float)vel / 127.0f;
+        m = MidiHeld{true, (uint8_t)ch, (uint8_t)note, (uint8_t)lane, false, sendOn(n), 0};
+        m.sent = true;
+        if (seq_) seq_->handHeard(lane, vel);
+        keepKey(m, vel, pitch);
+        return;
+    }
+}
+
+// PATCH: a lane's machine is told its patch when the song comes in, when the knob turns and again at STOP, so that one switched on late has it by the next PLAY.
+// A lane a block; the first of those that share a channel says it
+DBOY_COLD void Instrument::tellPatch() {
+    const int l = patchLane_ = patchLane_ + 1 < kLanes ? patchLane_ + 1 : 0;
+    const auto of = [this](int i) { const app::LaneOut& o = pj_->sounds[i].out; return o.plays == app::PLAYS_HERE ? 0 : (int)o.patch; };
+    const int patch = of(l), ch = patch && tp_->wires.sends() & app::wires::kNotes ? channelOut(*pj_, l) : 0;
+    if (!ch || patches_[ch - 1] == patch) return;
+    for (int i = 0; i < l; ++i) if (of(i) && channelOut(*pj_, i) == ch) return;
+    const uint8_t m[] = {(uint8_t)(0xC0 | (ch - 1)), (uint8_t)(patch - 1)};
+    if (sendOwn(m, sizeof(m))) patches_[ch - 1] = (uint8_t)patch;
+}
+
 // REC is on: the key is written on its lane's steps as a lane key is, and its length when it is let go
 DBOY_COLD void Instrument::keepKey(MidiHeld& m, int vel, int pitch) {
     if (!tp_->recKeys || !seq_) return;
@@ -693,6 +727,7 @@ DBOY_COLD void Instrument::releaseHeld(MidiHeld& m) {
     m.used = false;
     m.sustained = false;
     if (m.kept && seq_) seq_->midiKeyUp(m.part, m.pitch);
+    if (m.sent) { sendOff(m.handle); return; }
     if (!m.engine) { sampler_[m.part].release(m.handle, 0); return; }
     Ev e;
     e.on = 0;
@@ -896,9 +931,13 @@ DBOY_COLD void Instrument::runClock() {
         if (syncOut_) syncOut_(false, false);
         return;
     }
+    tellPatch();
     if (halfOut_ > 0 && (halfOut_ -= (int32_t)blockFrames_) <= 0) ++pulsesDue_;
     const bool playing = tp_->playing != 0;
-    if (!playing && wasPlaying_) halfOut_ = 0;
+    if (!playing && wasPlaying_) {
+        halfOut_ = 0;
+        memset(patches_, 0, sizeof(patches_));
+    }
     if (playing) { idle_ = 0; idleAt_ = 0.0f; }
     else if (tp_->wires.get(app::Wire::PulsesOut) == app::wires::Always && !(source == 1 && clockRuns()) && !(source == 2 && tp_->wires.rateIn() == tp_->wires.rateOut())) {
         const float tick = 60.0f * (float)sr_ / (float)(bpm() * kTicksABeat);   // pulses while it is stopped, at the tempo it would play
@@ -1062,8 +1101,8 @@ DBOY_COLD void Instrument::takeMidi() {
         if (rendering_) { for (volatile uint32_t& w : chordDown_) w = 0; continue; }   // (a note-off dropped here would hold its chord for good)
         // OUT cabled into IN: what comes back never leads and never goes out again, and once that is sure it isn't heard twice either. A leader that is
         // followed is another machine whatever it says
-        const bool back = echo_.came(e, (uint32_t)clock_);
-        if (back && (echo_.looped() || (e.type >= midi::Type::Clock && !(tp_->playing && source_ == 1)))) continue;
+        const bool back = backIn_ = echo_.came(e, (uint32_t)clock_);
+        if (back && (echo_.looped() || e.type == midi::Type::ProgramChange || (e.type >= midi::Type::Clock && !(tp_->playing && source_ == 1)))) continue;
         if (!back && e.type < midi::Type::Clock) passThru(e);
         if (midi::ControlMap::is(e)) {   // a switcher's or controller's message (midi/ControlMap.h): the main loop acts on it
             if (ctlOut_) ctlOut_->push(e);
@@ -1444,6 +1483,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     // the lane's MIDI channel hears it too: the sent note's slot rides in the handle, so the end goes out where the start did
     const int sent = rendering_ ? 0 : sendOn(ns);
     const int32_t sentBits = (int32_t)sent << kSentShift;
+    if (outOnly(ns.lane)) return sent ? (sentBits | kNoInternal) : -1;   // (another machine plays it. It still pumps, as one a stem leaves out)
     // a chord step on a sound that is a chord already: its root alone (the MIDI channel above has the whole chord)
     int pitch = ns.pitch;
     if (ns.toRoot && ns.toRoot != NoteStart::kChordRoot && rootOnly(sound(p), *lib_, locks, p == trialOn_ && otherEngine(p) ? 0 : nLocks) != RootOnly::No) {

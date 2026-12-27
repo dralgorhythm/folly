@@ -399,16 +399,17 @@ void Ui::frame(UiFrameState& f) const {
     f.banks = status_.waveBanks();
     const bool song = onSong() && songOn();   // the song page: the sheet being played shows it too
     const bool house = stepMode_.house();   // a window for every step of every lane
-    if (ps.mode != Mode::Play && !song && !house) return;
+    const bool wired = onWires() && !onCables();   // LANES: a window lights as HOME's swatch does
+    if (ps.mode != Mode::Play && !song && !house && !wired) return;
     const bool home = ps.mode == Mode::Play || song || house;   // STEPS and NOTES draw the selected lane, and the one it follows with every hit it has
     const HitRing* ring = status_.hitRing();
-    if (ps.mode == Mode::Play)
+    if (ps.mode == Mode::Play || wired)
         for (int li = 0; li < kLanes; ++li) {
             const int step = glowStep(li);
             if (!step) continue;
             f.glow[li] = (uint8_t)((85 + lastVel(li) * 170 / 127) * step / kGlowSteps);   // a soft hit still shows
         }
-    for (int li = 0; ring && li < kLanes; ++li) {
+    for (int li = 0; ring && !wired && li < kLanes; ++li) {
         const LaneHead& l = pattern().lanes[li];
         if (home ? !playsByItself(l) : li != ps.sel && li != lane().follow) continue;
         const AudioHold hold(engine_);   // the ring is the audio interrupt's; a lane at a time, so no hold is long
@@ -795,7 +796,7 @@ int Ui::face() const {
     const Place p = place();
     if (p == Place::Fx) return slotPages_.place();     // the lane's three places
     if (p == Place::Mix) return mixerMode_.face();     // the lane's stage, its SCOPE and its EQ, or everything's pages behind one key
-    if (p == Place::Info) return harmonyMode_.face();  // HARMONY, SETUP, FINDS
+    if (p == Place::Info) return harmonyMode_.face();  // HARMONY, EVENING, FINDS, or CABLES, LANES
     if (p == Place::Movers) return moversMode_.face(); // all four, the one turned last
     if (p == Place::Deck) return deckFace_;            // TABLE, SONG, CHANGES
     if (p == Place::Excite || p == Place::Body || p == Place::Colour) {
@@ -809,6 +810,7 @@ int Ui::face() const {
 int Ui::faces() const {
     const Place p = place();
     if (p == Place::Mix) return mixPages().run().n;
+    if (onWires()) return wholeFacesOf(p);
     if (p == Place::World) return 1;   // (the arrows show the other World: the scene says which, not the place)
     return p == Place::Count ? 1 : facesOf(p, sound().engine);
 }
@@ -837,7 +839,7 @@ bool Ui::stepFace(int dir) {
 
 // Nine dots and a page's key: everything's half of that place, in gold. A key alone is the lane's, always.
 int Ui::spotOf(Place p, bool whole) const { return (int)p | (whole ? 1 << 8 : 0); }   // count-ok: past every Place
-int Ui::spotShown() const { return spotOf(keyPlace(), wholeMix()); }
+int Ui::spotShown() const { return spotOf(keyPlace(), wholeMix() || onWires()); }
 
 // A key of the panel map: its page, or the page before when it is the one on screen (back to the page that holds an open step lock).
 void Ui::openPlace(const ViewRow& v, bool whole) {
@@ -848,12 +850,12 @@ void Ui::openPlace(const ViewRow& v, bool whole) {
     if (whole && v.place == Place::Notes) { keysKey(); return; }
     soundMode_.endEdit();
     turnBack();
-    const int all = whole && wholeFacesOf(v.place) ? v.place == Place::Movers ? (int)MoversMode::FACES : MixPages::wholeOf(v.place) : -1;
+    const int all = whole && wholeFacesOf(v.place) ? v.place == Place::Movers ? (int)MoversMode::FACES : v.place == Place::Info ? (int)HarmonyMode::CABLES : MixPages::wholeOf(v.place) : -1;
     if (whole && all < 0 && lanesOwn(v.place)) { say(Toast::NoWholeMix, v.name); return; }
     if (spotShown() == spotOf(v.place, all >= 0)) { goTo(holds_.back); holds_.back = Spot{}; return; }   // (again: back where the player was)
     if (keyPlace() != v.place) holds_.back = spot();   // (from the lane's half to everything's and round: the way back stays)
     if (v.mode == Mode::Step) holds_.back.lock = false;   // (these pages close a step's lock: the way back is to the lane's own sound)
-    if (all >= 0 && v.place != Place::Movers) {
+    if (all >= 0 && v.place != Place::Movers && v.place != Place::Info) {
         mixerMode_.open(all);
         setMode(Mode::Mixer);
         layers();
@@ -871,7 +873,7 @@ void Ui::openPlace(const ViewRow& v, bool whole) {
             setMode(Mode::ProjectM);
             break;
         case Place::World: worldMode_.entered(); setMode(Mode::World); break;
-        case Place::Info: harmonyMode_.setFace(HarmonyMode::HARMONY); setMode(Mode::Info); break;   // face one first (design 11.2)
+        case Place::Info: harmonyMode_.open(all >= 0 ? all : (int)HarmonyMode::HARMONY); setMode(Mode::Info); break;   // face one first (design 11.2)
         case Place::Movers: moversMode_.open(all >= 0 ? all : (int)MoversMode::ALL); setMode(Mode::Movers); break;
         case Place::Deck: setDeckFace(kDeckTable); setMode(v.mode); break;   // always TABLE: a key takes you to one known place (design 13.2)
         default: setMode(v.mode); break;
@@ -1068,6 +1070,7 @@ void Ui::keyDown(Key k) {
         case Key::Info:   // INFO: opens on its release, unless a lane key played a chord while held
             infoDown_ = true;
             infoUsed_ = infoKnob_ = false;
+            infoWhole_ = ps.shift;
             holds_.infoAt = clock_.nowMs();
             dirty();
             return;
@@ -1491,7 +1494,7 @@ void Ui::pressKey(Key k) {
         case Key::Paste: pasteKey(); break;
         case Key::Clear: clearKey(); break;
         default:
-            if (const ViewRow* v = viewOfKey(k)) openPlace(*v, k == Key::ModK ? fxWhole_ : k == Key::Amp ? modWhole_ : ps.shift);
+            if (const ViewRow* v = viewOfKey(k)) openPlace(*v, k == Key::ModK ? fxWhole_ : k == Key::Amp ? modWhole_ : k == Key::Info ? infoWhole_ : ps.shift);
             break;
     }
 }
@@ -2939,7 +2942,7 @@ bool Ui::movesBetweenSteps() const {
     const Place p = place();
     if (m == Mode::Play || m == Mode::World || m == Mode::Movers || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && page() == kFaceColour)) return true;
     if (PanelState::modeIsHouse(m)) return true;   // the light crossing the room
-    if (onSong() || m == Mode::Save || (m == Mode::Info && face() == 0)) return true;   // the light crossing the sheet, the record, the chord's bar
+    if (onSong() || m == Mode::Save || onChords()) return true;   // the light crossing the sheet, the record, the chord's bar
     if (m == Mode::ProjectM) return projectMode_.sub() == 0 && rowLoaded(slot());   // its reels
     if (m == Mode::Browse) return true;   // its record, and the ring round the sound on trial
     if (m != Mode::Sound || (p != Place::Excite && p != Place::Body && p != Place::Colour)) return false;
@@ -3179,8 +3182,10 @@ void Ui::tick() {
     const int shown = tp_.playing ? tp_.shownStep : -1;
     if (const uint32_t run = tp_.playGen; shown != lastShown_ || run != shownRun_) { lastShown_ = shown; shownRun_ = run; shownAt_ = now; dirty(); }   // (a leader can begin again on the step it stopped on)
     if (const bool waits = waitsForClock(); waits != waited_) { waited_ = waits; dirty(); }
-    if (ps.mode == Mode::Play)
+    if (ps.mode == Mode::Play || onWires())
         if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; dirty(); }
+    if (const uint8_t n = tp_.notesHeard; n != heardCount_) { heardCount_ = n; heardAt_ = now; heardFresh_ = true; if (onWires()) dirty(); }
+    else if (heardFresh_ && now - heardAt_ >= (uint32_t)(kGlowSteps * kGlowMs)) { heardFresh_ = false; if (onWires()) dirty(); }
     const bool byHand = playsByHand();
     if (tp_.playing) { playedAt_ = now; played_ = true; }
     const bool resting = ps.mode == Mode::World && played_ && now - playedAt_ < kRestMs;

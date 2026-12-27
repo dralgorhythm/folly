@@ -20,7 +20,7 @@ void Ui::findsTick() {
     if (toast()) return;
     if (lastTold_) {   // the shore is whole: it is shown, once, wherever the panel is
         lastTold_ = false;
-        if (!onFinds()) { setMode(Mode::Info); harmonyMode_.setFace(HarmonyMode::FINDS); }
+        if (!onFinds()) { setMode(Mode::Info); harmonyMode_.open(HarmonyMode::FINDS); }
         findsMode_.entered(now);
         dirty();
         return;

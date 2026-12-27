@@ -260,6 +260,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         uint16_t gen = 0;
         bool sustained = false;   // its key is up, and the pedal holds it
         bool kept = false;        // REC wrote it: its length is still to come
+        bool sent = false;        // it only went on to another machine: `handle` is sendOn()'s
         int8_t pitch = 0;         // ... and what it plays (Sequencer::midiKeyDown)
     };
     // a note sent out, so its note-off goes to the channel and note it went out on (the table may change meanwhile)
@@ -544,6 +545,12 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     midi::SpscQueue<64>* midiIn_ = nullptr;
     bool (*midiOut_)(const uint8_t*, int) = nullptr;
     midi::Echo echo_;   // what was sent, for when it comes back
+    bool outOnly(int lane) const { return pj_->sounds[lane].out.plays == app::PLAYS_OUT; }
+    void keyOut(int lane, int ch, int note, int vel, int pitch);
+    void tellPatch();
+    bool backIn_ = false;   // the message being read is one of Folly's own, come back
+    uint8_t patches_[app::lim::kMidiCh.hi] = {};   // the patch each channel was told last (0: none)
+    int patchLane_ = 0;
     int thruOn_ = 0;    // the notes THRU has sent on and not ended
     bool sendOwn(const uint8_t* b, int n);
     void passThru(const midi::Event& e);

@@ -1,5 +1,6 @@
 // Folly beside another machine on a MIDI cable: a drum machine that follows its clock, and a sequencer it follows. Both are heard from the outside,
 // by the bytes on the cable: a follower only knows START, the ticks and the notes, so that is what is measured.
+#include <algorithm>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -44,7 +45,9 @@ struct Follower {
     std::vector<double> clocks;   // when each came
     int ticks = 0, starts = 0, stops = 0, out[16][128] = {};
     bool running = false;
+    std::vector<std::pair<int, int>> patches;   // a program change: its channel and its number, from 0
     void bytes(const uint8_t* b, int n, double now) {
+        if (n == 2 && b[0] >> 4 == 12) { patches.push_back({b[0] & 15, b[1]}); return; }
         if (n == 1) {
             if (*b == 0xFA) ++starts, ticks = 0, running = true;
             if (*b == 0xFC) ++stops, running = false;
@@ -1020,6 +1023,70 @@ static void keysOnScreen() {
     ok(rings(7), "a drum lane on screen is played as well");
 }
 
+// Where a lane's notes go: SENDS TO, AS NOTE, PLAYS and PATCH (app/Model.h LaneOut)
+static void lanesOut() {
+    std::unique_ptr<Project> a(new Project);
+    const auto on = [](const Rig& r, int ch) { int n = 0; for (const auto& k : r.f.notes) n += k.ch == ch - 1; return n; };
+    makeSong(*a, "OUT", 3, 120, 0);
+    for (const int to : {0, 7}) for (const int as : {0, 50}) for (int plays = 0; plays < kLanePlays; ++plays) {
+        a->sounds[0].out = {(uint8_t)to, (uint8_t)as, (uint8_t)plays, 0};
+        Rig r(*a);
+        r.key(Key::Play);
+        bool here = false;
+        for (int i = 0; i < 40; ++i) { r.seconds(0.05); here |= r.inst->activeVoices(0) > 0; }
+        const std::string how = " (to " + std::to_string(to) + ", as " + std::to_string(as) + ", " + std::to_string(plays) + ")";
+        const int out = on(r, to ? to : 3);
+        ok(here == (plays != PLAYS_OUT), "it sounds here" + how);
+        ok(plays == PLAYS_HERE ? r.f.notes.empty() : abs(out - 16) <= 1 && (int)r.f.notes.size() == out, "and goes out on its channel" + how + ": " + std::to_string(out) + " of " + std::to_string(r.f.notes.size()));
+        bool right = true;
+        for (const auto& n : r.f.notes) right &= !as || n.note == as - 1;
+        ok(right, "as its note" + how);
+        r.key(Key::Stop); r.seconds(0.2);
+        ok(r.f.hanging() == 0, "and each has its end" + how);
+        ok(r.f.patches.empty(), "LEAVE tells no patch" + how);
+    }
+    {   // a keyboard on a lane that only goes out
+        makeSong(*a, "KEYS OUT", 3, 120, 0);
+        for (auto s : laneEd(*a, 0, 0).st) s.ov = 0;
+        a->sounds[0].out = {7, 0, PLAYS_OUT, 0};
+        Rig r(*a);
+        r.send(midi::Type::NoteOn, 2, 64, 90); r.blocks(20);
+        ok(r.inst->activeVoices(0) == 0 && r.f.notes.size() == 1 && on(r, 7) == 1 && r.f.notes[0].note == 64, "a key goes on to the lane's machine");
+        r.send(midi::Type::ControlChange, 2, 64, 127); r.send(midi::Type::NoteOff, 2, 64, 0); r.blocks(20);
+        ok(r.f.hanging() == 1, "the pedal holds it there too");
+        r.send(midi::Type::ControlChange, 2, 64, 0); r.blocks(20);
+        ok(r.f.hanging() == 0, "and lets it go");
+        r.tp->wires.set(Wire::Thru, 1);
+        r.pj->sounds[0].out.ch = 3;
+        r.f.notes.clear();
+        r.send(midi::Type::NoteOn, 2, 65, 90); r.blocks(20); r.send(midi::Type::NoteOff, 2, 65, 0); r.blocks(20);
+        ok(r.f.notes.size() == 1 && r.f.hanging() == 0, "with THRU on the same channel it goes once");
+    }
+    {   // PATCH: once as the song comes in, at each turn, and again at STOP
+        makeSong(*a, "PATCH", 3, 120, 0);
+        a->sounds[0].out.patch = 12;
+        a->sounds[4].midiCh = 3; a->sounds[4].out.patch = 99;   // (another on that channel: the first lane's is told)
+        a->sounds[5].midiCh = 9; a->sounds[5].out.patch = 128;
+        Rig r(*a);
+        r.seconds(0.2);
+        const std::vector<std::pair<int, int>> both = {{2, 11}, {8, 127}};
+        auto told = r.f.patches;
+        std::sort(told.begin(), told.end());
+        ok(told == both, "each machine is told its patch, once: " + std::to_string(told.size()));
+        r.f.patches.clear();
+        r.key(Key::Play); r.seconds(1);
+        ok(r.f.patches.empty(), "none while it plays");
+        r.pj->sounds[0].out.patch = 13; r.blocks(12);
+        ok(r.f.patches.size() == 1 && r.f.patches[0].second == 12, "a turn is told at once");
+        r.f.patches.clear();
+        r.key(Key::Stop); r.seconds(0.2);
+        ok(r.f.patches.size() == 2, "STOP tells them again");
+        r.f.patches.clear();
+        r.tp->wires.set(Wire::Sends, 1); r.pj->sounds[0].out.patch = 20; r.seconds(0.2);
+        ok(r.f.patches.empty(), "CLOCK+START sends none");
+    }
+}
+
 int main() {
     projectFileInit();
     slicerInit();
@@ -1042,6 +1109,7 @@ int main() {
     loopback();
     thru();
     keysOnScreen();
+    lanesOut();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
