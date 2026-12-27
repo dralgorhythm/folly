@@ -188,7 +188,7 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         const float tone = (float)v[st::NOISE_TONE] * 0.001f;
         const uint32_t to = tone < 0.0f ? mix(lane, kDark, 130) : kLit;
         const int much = nearest(230.0f * fabsf(tone));
-        const uint32_t vane[2] = {mix(to, lane, much), mix(to, lit, much)}, quill = tone < 0.0f ? mix(mix(lane, kLit, 150), kLit, much) : kLit;
+        const uint32_t vane[] = {mix(to, lane, much), mix(to, lit, much)}, quill = tone < 0.0f ? mix(mix(lane, kLit, 150), kLit, much) : kLit;
         const float reach = 48.0f + 150.0f * root4((float)v[st::BURST] * 0.002f), wind = (float)v[st::BURST] * 0.004f;
         for (int k = 0; k < kFeathers; ++k) {
             const int size = (v[st::NOISE] / 7 + k) / kFeathers;   // each click grows one of them

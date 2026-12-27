@@ -501,7 +501,10 @@ int main() {
         mm.apply(bindAt(mm, 3), 3);
         ok(value(3) == "SQUARE" && label(4) == "WIDTH" && value(4) == "50%", "a square's SKEW is its WIDTH");
         for (int i = 0; i < 100; ++i) mm.apply(bindAt(mm, 0), 1);
-        ok(s.movers[0].target == 3 && value(0) == engines::find(s.engine)->listen[3].name, "TO ends with the engine's own points, by name");
+        const engines::ListenPoint* const points = engines::find(s.engine)->listen;
+        int last = cap::kListenPoints - 1;
+        while (!points[last].name) --last;
+        ok(s.movers[0].target == last && value(0) == points[last].name, "TO ends with the engine's own points, by name");
         {   // ... and with those of the effects the lane holds, each with the names of its page
             fx::lane::Record& held = s.slots.rec[1];
             held.effect = core::unit::LaneRoom;
