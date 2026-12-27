@@ -18,7 +18,7 @@ set(DBOY_AUDIO_BLOCK 32 CACHE STRING "Audio block (I2S half-buffer) in frames")
 
 # A mailbox in RAM for tools/board_script.py (src/board/DebugHook.h): key events in, status and screen strips out, through the debug probe.
 option(DBOY_DEBUG_HOOK "Build the debug mailbox for tools/board_script.py, which needs a debug probe" OFF)
-# 21 KB of flash: PRISM, FM and COLOUR packed, and run from RAM_D2 and RAM_D3 (platform/d2_code.ld, d3_code.ld). The mailbox lies in RAM_D2, so a build with it has them in flash.
+# 21 KB of flash: PRISM, FM, COLOUR and three Worlds packed, and run from RAM_D2 and RAM_D3 (platform/d2_code.ld, d3_code.ld). The mailbox lies in RAM_D2, so a build with it has them in flash.
 if(DBOY_DEBUG_HOOK)
     set(DEBUG_HOOK_VALUE 1)
     set(SOUND_IN_SRAM OFF)

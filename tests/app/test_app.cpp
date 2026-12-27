@@ -4027,15 +4027,17 @@ static void testLaneDetail() {
     bool falling = engineRungs >= 1;
     for (int k = 1; k <= d.details; ++k) falling = falling && d.voiceAt[k] < d.voiceAt[k - 1] && d.engineMask[k] > d.engineMask[k - 1];
     ok(falling, "METAL's own shed rungs each save something: " + std::to_string(engineRungs));
-    so.colour[col::FILTER] = -500; so.colour[col::ENV] = 400; so.colour[col::DRIVE] = 300; so.colour[col::BITS] = 200; so.colour[col::RATE] = 100;
+    so.colour[col::FILTER] = -500; so.colour[col::ENV] = 400; so.colour[col::BITS] = 200; so.colour[col::RATE] = 100;
     d = partDesc(*pj, 0);
     ok(d.details == 1 + engineRungs && d.colourMask[1] == 3 && d.engineMask[1] == 0 && d.laneAt[1] > 0.0f && d.laneAt[1] < d.laneAt[0],
-       "COLOUR's come first: BITS and RATE in one step, for BITS under RATE saves nothing alone, and the filter and DRIVE stay: " +
+       "COLOUR's come first: BITS and RATE in one step, for BITS under RATE saves nothing alone, and the filter stays: " +
            std::to_string(d.laneAt[0]) + " -> " + std::to_string(d.laneAt[1]));
     ok(d.voiceAt[1] == d.voiceAt[0] && d.voiceAt[d.details] < d.voiceAt[0], "then the row's rungs");
+    so.colour[col::DRIVE] = 300;
+    ok(partDesc(*pj, 0).details == engineRungs, "with DRIVE up RATE is kept: it has DRIVE worked out once a held sample, so without it the lane costs more");
     so.colour[col::BITS] = 0; so.colour[col::RATE] = 0;
     ok(partDesc(*pj, 0).details == engineRungs, "the filter's envelope is kept: without it the lane costs the same");
-    so.colour[col::BITS] = 200; so.colour[col::RATE] = 100;
+    so.colour[col::DRIVE] = 0; so.colour[col::BITS] = 200; so.colour[col::RATE] = 100;
     const float bare = voiceTotal(*pj);
     so.slots.rec[1] = {core::unit::LaneRoom, {500}};
     ok(voiceTotal(*pj) > bare + 0.5f, "the voice count includes a lane's own effects: " + std::to_string(voiceTotal(*pj) - bare) + " u for a room");
