@@ -4,7 +4,8 @@
 #include <stdint.h>
 
 // The bytes waiting for the MIDI out socket: the audio interrupt puts whole messages in, the UART interrupt takes bytes out.
-// A note-on, or a control that THRU could fill the cable with, is only taken while `reserve` bytes stay free for the note-off of every note that can be out, so no note is left hanging.
+// A note-on, or a control that THRU could fill the cable with, is only taken while `reserve` bytes stay free for the note-off of
+// every note that can be out, so no note is left hanging.
 namespace midi {
 
 constexpr int kMaxNotesOut = 63;                    // notes the instrument can have out at once
@@ -56,7 +57,7 @@ class OutRing {
     static bool settles(const uint8_t* m) {
         switch (m[0] & 0xF0) {
             case 0x90: case 0xA0: return m[2] == 0;   // a note, a key's pressure
-            case 0xB0: return m[2] == 0 || m[1] >= 120;   // a control, or ALL NOTES OFF and its kind
+            case 0xB0: return m[2] == 0 || m[1] >= 120 || m[1] == 0 || m[1] == 32;   // a control, but ALL NOTES OFF's kind and a patch's bank always go
             case 0xD0: return m[1] == 0;                // the channel's pressure
             case 0xE0: return m[1] == 0 && m[2] == 64;   // a bend
             default: return true;
