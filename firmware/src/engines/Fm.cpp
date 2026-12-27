@@ -382,7 +382,7 @@ constexpr ParamDef kParamDefs[kParams] = {
 };
 constexpr PageDef kPages[] = {
     {"EXCITE", Group::Excite, {RATIO, FINE, INDEX, IDX_DECAY, FEEDBACK, VEL_IDX, IDX_HOLD, KEY_IDX}},
-    {"BODY",   Group::Body,   {TUNE, ATTACK, DECAY, SUSTAIN, RELEASE, CHORD, BEND, BEND_TIME}},
+    {"BODY",   Group::Body,   {TUNE, CHORD, BEND, BEND_TIME, ATTACK, DECAY, SUSTAIN, RELEASE}},
 };
 
 const char* needs(const int16_t* v, int p) {

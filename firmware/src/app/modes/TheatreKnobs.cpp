@@ -48,7 +48,7 @@ void TheatreKnobs::whyNoDepth() const {
 void TheatreKnobs::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature
     const int s = p_.curSound();
     const auto lane = [&](int i, BD bd) { if (!gold(i)) setBind(b, i, bd, s); };
-    lane(0, BD::PartLevel); lane(1, BD::LanePan); lane(Low, BD::LaneLow); lane(High, BD::LaneHigh); lane(Comp, BD::LaneComp); lane(kPump, BD::LanePump); lane(6, BD::SendA); lane(7, BD::SendB);
+    lane(0, BD::SendB); lane(1, BD::LanePan); lane(Low, BD::LaneLow); lane(High, BD::LaneHigh); lane(Comp, BD::LaneComp); lane(kPump, BD::LanePump); lane(6, BD::SendA); lane(7, BD::PartLevel);
     const auto all = [&](int i, int16_t v) { if (gold(i)) setBind(b, i, FxMode::FxParam, v); };
     all(Filter, FxMode::pack(FX_PUNCH, kPunchAmount));
     all(Width, FxMode::pack(FX_PUNCH, kPunchWidth));
