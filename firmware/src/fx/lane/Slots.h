@@ -21,6 +21,12 @@ struct Record { UnitId effect; int16_t v[cap::kFxValues]; };   // kNoUnit: empty
 constexpr uint8_t kOrders[][cap::kLaneFx] = {{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};   // count-ok: the six
 constexpr uint8_t kOrderCount = sizeof(kOrders) / sizeof(kOrders[0]);
 
+// These give both sides the same when both come in the same, so a mono lane stays one: its WIDTH has nothing to spread (tests/fx/lane_fx.cpp holds the list).
+constexpr bool keepsMono(UnitId e) {
+    namespace u = core::unit;
+    return e == core::kNoUnit || e == u::LaneCrush || e == u::LaneAmp || e == u::LaneStutter || e == u::LaneBadLine || e == u::LaneCrease;
+}
+
 struct Settings {
     Record rec[cap::kLaneFx];
     uint8_t order;   // kOrders' row

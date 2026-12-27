@@ -127,7 +127,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // A lane's own effects (fx/lane/LaneFx.h). Their lines before init, for a bench that has less memory than a song may use (0: every lane plays dry); else init takes them
     void setLaneLines(uint32_t* lines, int n) { fx_.setLaneLines(lines, n); }
     void setOnlyLane(int lane) { onlyLane_ = lane; fx_.setOnly(lane); }
-    void setRendering(bool on) { rendering_ = on; }   // nothing goes out of the MIDI socket and what comes in is dropped: a render is not a performance
+    void setRendering(bool on) { rendering_ = on; }   // no note starts at the MIDI socket and what comes in is dropped, but for the end of a note THRU passed on: a render is not a performance
     bool autoDegrade() const { return autoDegrade_; }
     void reseed() { if (seq_) seq_->reseed(); }
     const app::HitRing* hitRing() const { return ring_; }   // PRINT's (app/Print.h): read under an AudioHold
@@ -294,7 +294,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void midiNoteOn(int ch, int note, int vel);
     void midiNoteOff(int ch, int note);
     void keepKey(MidiHeld& m, int vel, int pitch);
-    int sendOn(const app::NoteStart& n);      // a sent-note slot + 1, or 0
+    int sendOn(const app::NoteStart& n, bool passed = false);   // a sent-note slot + 1, or 0. `passed`: a key's, not the sequencer's
     void sendOff(int slot);
     void sendAllOff();
     // What the ladder has taken `level` rungs up: each sound as it runs there, and the actions of every part (the shared effects are the last).
@@ -549,12 +549,24 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     midi::Echo echo_;   // what was sent, for when it comes back
     bool outOnly(int lane) const { return pj_->sounds[lane].out.plays == app::PLAYS_OUT; }
     void keyOut(int lane, int ch, int note, int vel, int pitch);
-    void tellPatch();
+    void tellPatch(int lane);
+    MidiHeld* heldPlace(int ch, int note);
+    void ctlOnward(int lane, const midi::Event& e);
+    void letGo();
+    void restThru();
+    void startsTurned();
+    void lateStart(uint32_t tick);
+    bool ledStill(int source) const;
     int patchOf(int lane) const;   // the patch it tells its machine, 0 none
     bool ownPatch(const midi::Event& e) const;
-    bool backIn_ = false;   // the message being read is one of Folly's own, come back
+    bool backIn_ = false;   // the message being read has come back: a loop is known, or it was passed on a moment ago
     uint8_t patches_[app::lim::kMidiCh.hi] = {};   // the patch each channel was told last (0: none)
     int patchLane_ = 0;
+    int rateIn_ = 0;             // RATE IN as the run's pulses were counted by
+    uint8_t hush_ = 0;           // Transport::hush as last seen
+    bool thruWas_ = false;
+    bool startsOut_ = false, lateStart_ = false;   // SENDS lets START out; the machine after this one waits for one, on a bar
+    uint16_t thruPedals_ = 0, thruBends_ = 0;      // the channels whose pedal, or bend, THRU has passed on and that are not back at rest
     int thruOn_ = 0;    // the notes THRU has sent on and not ended
     uint32_t thruKeys_[16][4] = {};   // count-ok: which: a bit a key, of MIDI's channels and notes
     bool sendOwn(const uint8_t* b, int n, bool passed = false);

@@ -7,9 +7,11 @@
 #include "app/FxParams.h"
 #include "app/KnobTravel.h"
 #include "app/MidiMap.h"
+#include "app/Mover.h"
 #include "app/StepNote.h"
 #include "app/Toasts.h"
 #include "engines/ColourParams.h"
+#include "engines/Registry.h"
 
 // The field bindings: the knobs that turn one number of the project, a lane or a step between two limits (Binding.h). Each row says the label, where the
 // number is, its limits and how it is shown; the clamp-edit, the cell and the knob's place are written once, below the table. What a row cannot say
@@ -134,6 +136,14 @@ static void dimOut(const BindCtx& x, int v, Cell& c) {
     dimHereOnly(x, v, c);
     if (!c.dis && !channelOut(x.pj, x.midiLane)) { c.dis = true; c.why = Toast::NeedsMidiChannel; }
 }
+// A lane that is the same left and right has nothing for WIDTH: its engine is one channel (engines::kMono; a sample is too), it sits in the middle, and no effect on it moves the sides apart
+static void dimOneSided(const BindCtx& x, int, Cell& c) {
+    const Sound& s = x.pj.sounds[x.arg];
+    const engines::EngineDesc* const d = engines::find(s.engine);
+    bool two = (d && !(d->flags & engines::kMono)) || s.colour[engines::colour::PAN] || moved(s.movers, cap::kMovers, MTGT_PAN);
+    for (const auto& r : s.slots.rec) two = two || !fx::lane::keepsMono(r.effect);
+    if (!two) { c.dis = true; c.why = Toast::NeedsTwoSides; }
+}
 static void warnVoices(const BindCtx& x, int, Cell& c) { c.warn = voiceTotal(x.pj) > kVoiceBudget; }
 static void dimLineIn(const BindCtx& x, int, Cell& c) { c.dis = x.rec.source != 0; if (c.dis) c.why = Toast::LineInOnly; }
 static void dimRate(const BindCtx& x, int, Cell& c) { c.dis = x.g.prog.advance == ADV_WORLD; if (c.dis) c.why = Toast::WorldMovesChords; }
@@ -216,7 +226,7 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::LaneHighFreq, "HIGH FREQ ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::HIGH_FREQ]), 1200, 8000, BF_FINE | BF_PART | BF_RATIO, 1.0f, 0, 1, nullptr, showFreq},
     {BD::LaneLowCut, "LOW CUT ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::LOW_CUT]), 20, 1000, BF_FINE | BF_PART | BF_RATIO, 1.0f, 0, 1, nullptr, showLowCut},
     {BD::LaneTilt, "TILT ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::TILT]), -60, 60, BF_FINE | BF_PART, 120.0f, -60, 1, nullptr, showLevel},
-    {BD::LaneWidth, "WIDTH ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::WIDTH]), 0, 200, BF_FINE | BF_PART | BF_PCT, 200.0f, 0, 2, nullptr, nullptr},
+    {BD::LaneWidth, "WIDTH ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::WIDTH]), 0, 200, BF_FINE | BF_PART | BF_PCT, 200.0f, 0, 2, nullptr, nullptr, dimOneSided},
     // INFO's LANES: where a lane's notes go (LaneOut)
     {BD::SendsTo, "SENDS TO", REF(U8, x.pj.sounds[x.midiLane].out.ch), lim::kMidiCh.lo, lim::kMidiCh.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showSendsTo, dimHereOnly},
     {BD::AsNote, "AS NOTE", REF(U8, x.pj.sounds[x.midiLane].out.note), lim::kOutNote.lo, lim::kOutNote.hi, BF_FINE | BF_PLACE, 0.0f, 0, 1, nullptr, showAsNote, dimOut},

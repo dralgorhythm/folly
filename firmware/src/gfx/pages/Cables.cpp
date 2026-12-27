@@ -88,7 +88,7 @@ void say(Canvas& cv, bool out, int y, const char* name, const Text& a, bool lit,
 
 // What a clock that comes in is, and what Folly does with it. `rate`: how many of them a beat has, `knob`: as RATE IN says (MIDI's clock has always 24); `leads`: PLAY goes with it, or did; `none`: what to say without one
 void clock(Text& a, Text& b, const app::Arrivals& in, const char* what, int rate, bool knob, bool followed, bool leads, const app::Transport& tp, bool runs, const char* none) {
-    if (!in.on) { a.add(followed && (leads || !tp.playing) ? "waits for a clock" : none); return; }   // (once Folly plays by another, or by itself, it takes no new leader)
+    if (!in.on) { a.add(!followed || (!leads && tp.playing) ? none : knob || leads ? "waits for a clock" : "no clock: PLAY leads"); return; }   // (once Folly plays by another, or by itself, it takes no new leader)
     a.add(what);
     const int bpm = (in.perMinute + rate / 2) / rate;
     if (in.perMinute && knob && (bpm < 30 || bpm > 300)) {   // no song goes at that: the other machine sends another rate
@@ -97,7 +97,7 @@ void clock(Text& a, Text& b, const app::Arrivals& in, const char* what, int rate
         return;
     }
     if (in.perMinute) a.ch(' ').num(leads && tp.extBpm > 40 && tp.extBpm < 240 ? tp.extBpm : bpm).add(" BPM");
-    b.add(!followed ? "heard, not followed" : !leads ? "heard, does not lead" : runs ? "leads Folly" : "PLAY goes with it");
+    b.add(!followed ? leads && runs ? "leads until STOP" : "heard, not followed" : !leads ? "heard, does not lead" : runs ? "leads Folly" : "PLAY goes with it");
 }
 
 }  // namespace

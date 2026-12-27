@@ -474,8 +474,8 @@ void BrowseMode::open() {
     }
     if (!p_.samples().count) return;
     const Panel::Pick p = p_.pickAt(p_.curLaneIndex(), -1);
-    cat_ = asked_ = p_.browser().folder(p);
-    idx_ = sampleRow(p_.browser().moved(p) ? p_.browser().shown(p) : p.own);
+    cat_ = asked_ = p_.browser().soundsFolder(p.lane, p.own);   // (where SOUNDS was left for this lane: the sound page's folder knob is another memory)
+    idx_ = sampleRow(p_.samples().items[p.own].cat != cat_ ? p_.browser().lastIn(cat_) : p.own);
 }
 
 void BrowseMode::catMove(int dir) {
@@ -488,9 +488,8 @@ void BrowseMode::catMove(int dir) {
     if (!p_.samples().count) return;
     Panel::Pick p = p_.pickAt(p_.curLaneIndex(), -1);
     const int now = p.own;
-    if (cat_ == 0) { p_.browser().clearLaneFolder(p.lane); idx_ = sampleRow(now); return; }
-    p_.browser().setLaneFolder(p.lane, cat_, now);   // the same memory as the sample knobs' folder knob
-    idx_ = sampleRow(p_.browser().moved(p) ? p_.browser().shown(p) : now);
+    p_.browser().setSoundsFolder(p.lane, cat_, now);   // SOUNDS' own: the sound page goes on naming what the lane plays
+    idx_ = sampleRow(cat_ && p_.samples().items[now].cat != cat_ ? p_.browser().lastIn(cat_) : now);
 }
 
 void BrowseMode::catStep(int dir) {

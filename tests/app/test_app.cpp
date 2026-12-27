@@ -4979,6 +4979,25 @@ static void testSampleBrowser() {
         }
     };
 
+    {   // a look in SOUNDS that loads nothing: the sound page goes on naming what the lane plays, and SOUNDS opens where it was left
+        Card r;
+        const int start = r.lane(7).sample();
+        const std::string own = r.val(0);
+        r.key(Key::PartK);
+        const int was = r.ui->browseCat();
+        r.turn(1, 1); r.turn(4, 2); r.later(1000);
+        const int cat = r.ui->browseCat();
+        ok(r.ui->mode() == Mode::Browse && cat != was, "(SOUNDS, and CATEGORY moved)");
+        r.key(Key::Lane); r.soundKey(Key::Osc1);
+        ok(r.val(0) == own && !r.cell(0).pend && r.lane(7).sample() == start, "after a look in SOUNDS with no load the sound page names the lane's sample: " + r.val(0));
+        r.key(Key::PartK);
+        ok(r.ui->browseCat() == cat, "and SOUNDS opens in the folder it was left in");
+        r.key(Key::Lane); r.soundKey(Key::Osc1);
+        r.toFolder(0, "SNARE");
+        ok(r.cell(0).pend, "(the sound page's folder knob moved)");
+        r.key(Key::PartK);
+        ok(r.ui->browseCat() == cat, "the sound page's folder knob is not SOUNDS' place either");
+    }
     {   // the two moves
         Card r;
         const int start = r.lane(7).sample(), kicks = r.lib->catSize(r.cat("KICK"));
@@ -5307,7 +5326,7 @@ static void testSampleBrowser() {
         r.turn(1, -1);
         ok(!strcmp(r.lib->cats[r.ui->browseCat()], "VINYL"), "(one back)");
         r.key(Key::PartK);
-        ok(r.label(0) == "VINYL" && r.lane(7).sample() == s, "the folder chosen in FILE is the one the sample knob is in");
+        ok(r.label(0) == "FOLEY" && !r.cell(0).pend && r.lane(7).sample() == s, "the folder chosen in FILE is FILE's own: the sample knob names what the lane plays");
         r.key(Key::PartK);
         ok(r.ui->browseCat() == r.cat("VINYL"), "and FILE opens there again: it remembers");
         r.turn(4, 3);

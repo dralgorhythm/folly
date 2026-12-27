@@ -353,6 +353,18 @@ void saysWhatToTurn() {
         for (Sound& s : c.r.pj->sounds) s.colour[engines::colour::DUCK] = 0;
         for (int i = 0; i < FxMode::kKnobs; ++i) if (c.label(i) == "MOST") { word(c, i, -20); ok(c.toast() != "NO LANE HAS PUMP", "MOST is COMP's, whoever pumps"); }
     }
+    {   // a lane that is the same left and right: WIDTH says what it needs, and turns once it has it
+        Open o(MixPages::LaneEq);
+        Sound& s = o.r.pj->sounds[kLane];
+        s.engine = core::unit::Fm; s.slots = {}; s.colour[engines::colour::PAN] = 0;
+        ok(word(o, 7) == "NEEDS A STEREO SOUND" && s.colour[engines::colour::WIDTH] == 100, "WIDTH on a lane in the middle stays: " + o.toast());
+        s.colour[engines::colour::PAN] = 300;
+        ok(word(o, 7).empty() && s.colour[engines::colour::WIDTH] != 100, "WIDTH turns on a lane with PAN");
+        s.colour[engines::colour::PAN] = 0; s.colour[engines::colour::WIDTH] = 100; s.slots.rec[1].effect = core::unit::LaneRoom;
+        ok(word(o, 7).empty() && s.colour[engines::colour::WIDTH] != 100, "WIDTH turns on a lane with ROOM");
+        s.colour[engines::colour::WIDTH] = 100; s.slots.rec[1].effect = core::unit::LaneCrush;
+        ok(word(o, 7) == "NEEDS A STEREO SOUND" && s.colour[engines::colour::WIDTH] == 100, "CRUSH leaves a mono lane mono: " + o.toast());
+    }
     for (const int page : {(int)MixPages::SendA, (int)MixPages::SendB}) {
         Open o(page);
         const int e = page == MixPages::SendA ? engines::colour::DELAY : engines::colour::REVERB;

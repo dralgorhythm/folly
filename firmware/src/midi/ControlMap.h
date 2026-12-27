@@ -61,6 +61,10 @@ struct ControlMap {
         return e.type == Type::ControlChange && e.data1 != 1 && e.data1 != 64 && e.data1 < 120;   // count-ok: MIDI's CC numbers
     }
 
+    // A fader of 14 bits sends two controllers, the coarse half's number and 32 over it: the coarse one of a fine one, or -2. And the ones that only name what another sets
+    static constexpr int halfOf(int cc) { return cc >= 32 && cc < 64 ? cc - 32 : -2; }   // count-ok: MIDI's
+    static constexpr bool names(int cc) { return cc >= 96 && cc <= 101; }                // count-ok: MIDI's NRPN, RPN and their steps
+
    private:
     static bool set(Control& out, Ctl what, uint8_t index, uint8_t value) {
         out.what = what;
