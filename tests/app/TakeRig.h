@@ -56,8 +56,8 @@ struct Rig {
     void home() { key(Key::Lane); }
     void tap(int i) { ui->layerDown(i); ui->layerUp(i); }
     void with(Key k, int lane, bool now = false) {   // `k` held, a lane key tapped; `now`: with the nine dots
-        if (now) ui->keyDown(Key::Shift);
         ui->keyDown(k);
+        if (now) ui->keyDown(Key::Shift);   // (after it: nine dots first, and I turns the lane keys to chords)
         tap(lane);
         ui->keyUp(k);
         if (now) ui->keyUp(Key::Shift);

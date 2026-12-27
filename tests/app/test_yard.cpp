@@ -332,7 +332,9 @@ void doorsHeld() {
     r->ui->layerDown(4); r->ui->layerUp(4);
     ok(r->ui->sel() == 4 && std::string(asks(*r)) != kSays, "stopped, a lane key picks its lane");
     r->play(200);
-    ok(std::string(asks(*r)) == kSays, "playing, their lights are the depot's");
+    ok(std::string(asks(*r)) != kSays, "playing, they are lanes until they are turned");
+    r->shiftKey(Key::Osc1);
+    ok(std::string(asks(*r)) == kSays, "nine dots and the wave: their lights are the depot's");
     r->ui->layerDown(6);
     ok(r->ui->sel() == 4, "a door held is no lane picked");
     ok(std::string(cellOf(*r, kInKnob).label.c_str()) == GLYPH_SHIFT " LANE 5 IN", "and the knob says what picks one");
@@ -357,6 +359,7 @@ void doorsHeld() {
     r->play(40);
     ok(!held(*r), "another page, and nothing is held");
     r->key(Key::Osc1);
+    r->shiftKey(Key::Osc1);
     r->play(40);
     ok(held(*r) == 4, "back on it, the key that is still down holds its door");
     r->key(Key::Play);
@@ -370,6 +373,7 @@ void doorsHeld() {
 void swapAndHome() {
     const auto r = yours();
     r->play(200);
+    r->shiftKey(Key::Osc1);
     const auto order = [&] { const worlds::SlotView v = depot(*r); return reinterpret_cast<const yard::State*>(v.state)->order; };
     const auto lit = [&](int key) { return leds::laneKeys(leds::ledView(*r->ui, r->sv.now)) >> key & 1; };
     const auto tap = [&](int key) { r->ui->layerDown(key); r->ui->layerUp(key); r->play(2); };
@@ -395,6 +399,7 @@ void heldOnShow() {   // the page while doors are held: never still, and within 
     for (const uint8_t cut : {(uint8_t)16, (uint8_t)48, (uint8_t)80, (uint8_t)112}) {   // CUT's four
         const auto r = yours(cut);
         r->play(400);
+        r->shiftKey(Key::Osc1);
         r->ui->layerDown(5);
         r->play(30);
         r->ui->layerDown(1);

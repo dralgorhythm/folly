@@ -143,7 +143,7 @@ void keys(Place place, int face) {
         }
         if (k == (int)Key::Osc2) continue;   // (KEYS on every page; where no sound of a lane is on show it is NOTES that has them, as the key alone does)
         if (place == Place::Notes && (k == (int)Key::Left || k == (int)Key::Right)) continue;   // (with no hit picked both pick the first: ctest house_keys has the steps between hits)
-        if (k == (int)Key::Glob || (k == kLaneKey && place == Place::Home)) continue;   // (SHIFT is for the lane key pressed with it; a lane played or silent is ctest app's)
+        if (k == (int)Key::Glob || k == kLaneKey) continue;   // (SHIFT is for the lane key pressed with it; a lane played or silent is ctest lane_keys')
         ok(other || !keymap::shiftRow(k == kLaneKey ? keymap::kLaneKeys : (Key)k, here),
            std::string(viewOf(place).name) + " " + std::to_string(face + 1) + ": the SHIFT map names SHIFT + " + words(k) + ", and it does what the key alone does");
     }

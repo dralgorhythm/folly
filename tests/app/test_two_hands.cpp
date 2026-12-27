@@ -114,13 +114,14 @@ void longHolds() {
 }
 void chordsOnTheirPage() {   // HARMONY's lane keys are its chords, and what is held comes first
     Rig r; start(r);
-    r.key(Key::Info);
+    r.shiftKey(Key::Info);
     const int sel = r.ui->sel();
     const auto slots = [&] { const app::Progression& p = r.pj->grounds[0].prog; std::string s; for (const auto& c : p.slots) s += (char)('0' + c.degree); return s; };
     const std::string was = slots();
     down(r, Key::Lane); wait(r, 300); lane(r, 1); lane(r, 0); up(r, Key::Lane); wait(r, 100);
     ok(slots() == was, "L held there: Grounds, not chords");
-    lane(r, 4); ok(slots() != was && r.ui->sel() == sel, "a lane key writes its chord and picks no lane");
+    lane(r, 4); ok(slots() == was && r.ui->sel() == sel, "a lane key plays its chord, picks no lane and writes nothing");
+    r.key(Key::Rec); lane(r, 4); ok(slots() != was && r.ui->sel() == sel, "with REC on it writes it"); r.key(Key::Rec);
     r.key(Key::SongK); ok(slots() == was, "... and UNDO takes it back");
 }
 void handKnobs() {   // HAND has HOME's upper row; a card that moved ENERGY takes only its own part back
@@ -326,7 +327,7 @@ void borrowedUnderALock() {
     Rig r; start(r);
     Ground& g = r.pj->grounds[0];
     setSource(g.lanes[r.ui->sel()], SRC_STEPS);
-    r.key(Key::Sub);
+    r.shiftKey(Key::Sub);
     r.ui->layerDown(0); wait(r, 600); r.ui->layerUp(0);
     if (!r.ui->lockOpen()) return;   // (this lane's keys are notes)
     down(r, Key::Osc1); wait(r, 400); r.ui->turn(0, 1); up(r, Key::Osc1);
@@ -335,7 +336,7 @@ void borrowedUnderALock() {
 void stepKept() {   // leaving STEP by its own key and coming back: on the step it was left on
     Rig r; start(r);
     r.key(Key::Lane); setSource(r.pj->grounds[0].lanes[r.ui->sel()], SRC_STEPS);
-    r.key(Key::Sub); r.ui->layerDown(7); wait(r, 50); r.ui->layerUp(7); wait(r, 400);
+    r.shiftKey(Key::Sub); r.ui->layerDown(7); wait(r, 50); r.ui->layerUp(7); wait(r, 400);
     const int at = r.ui->cursor();
     r.key(Key::Lane); ok(r.ui->mode() == Mode::Play, "HOME");
     r.key(Key::Sub); ok(at == 7 && r.ui->cursor() == at, "STEP once more: the step it was left on");

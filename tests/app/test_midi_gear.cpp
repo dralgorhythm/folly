@@ -1251,7 +1251,7 @@ static void iterated() {
     a->sounds[0].role = (uint8_t)Role::Kick;
     Rig r(*a);
     const auto open = [&](int faces) {
-        r.ui->keyDown(Key::Shift); r.key(Key::Info); r.ui->keyUp(Key::Shift);
+        r.ui->keyDown(Key::Shift); r.key(Key::File); r.ui->keyUp(Key::Shift);
         for (int i = 0; i < faces; ++i) r.key(Key::Right);
     };
     open(1);
@@ -1437,7 +1437,7 @@ static void attacked() {
     {   // SENDS TO turned with a PATCH: only where the knob comes to rest is told
         Rig r(*a);
         r.pj->sounds[0].out.patch = 5;
-        r.ui->keyDown(Key::Shift); r.key(Key::Info); r.ui->keyUp(Key::Shift); r.key(Key::Right);
+        r.ui->keyDown(Key::Shift); r.key(Key::File); r.ui->keyUp(Key::Shift); r.key(Key::Right);
         r.seconds(0.5);
         r.f.patches.clear();
         for (int i = 0; i < 12 && r.pj->sounds[0].out.ch != 12; ++i) { r.ui->turn(0, 1); r.blocks(20); }   // (from the channel it shows)

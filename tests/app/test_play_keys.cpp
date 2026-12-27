@@ -359,13 +359,13 @@ void testHands() {
     r.key(Key::Sub); ok(!r.ui->keysOn(), "STEP: steps"); r.key(Key::Flt1); ok(r.ui->keysOn(), "and back");
     r.ui->keyDown(Key::Lane); r.go(400); r.tap(1); r.ui->keyUp(Key::Lane); r.go(20);
     ok(r.ui->keysOn() && r.ui->place() == Place::Excite, "L held for a Ground: still on");
-    r.key(Key::Lane); ok(!r.ui->keysOn() && has(r.toast(), "KEYS OFF"), "L ends it: " + r.toast());
+    r.key(Key::Lane); ok(!r.ui->keysOn() && has(r.toast(), "KEYS ARE LANES"), "L ends it: " + r.toast());
     r.key(Key::Flt1); ok(!r.ui->keysOn(), "for good");
     r.keys(); r.keys(); ok(!r.ui->keysOn() && r.ui->place() == Place::Excite, "and so does the same press again");
     r.home(); r.shiftKey(Key::Osc2); ok(r.ui->keysOn() && r.ui->mode() == Mode::Notes, "from HOME it opens NOTES, where the keys are notes already");
-    r.shiftKey(Key::Osc2); ok(r.ui->keysOn() && has(r.toast(), "LANE 10"), "and says so there: " + r.toast());
+    r.shiftKey(Key::Osc2); ok(!r.ui->keysOn() && r.ui->mode() == Mode::Notes && has(r.toast(), "KEYS ARE LANES"), "the same again: lanes, and the page stays: " + r.toast());
     r.key(Key::Osc2); ok(!r.ui->keysOn() && r.ui->mode() == Mode::Play, "its key goes back to the page it left");
-    r.pick(0); r.key(Key::Sub); r.ui->layerDown(0); r.key(Key::Flt1); r.ui->layerUp(0);
+    r.pick(0); r.shiftKey(Key::Sub); r.ui->layerDown(0); r.key(Key::Flt1); r.ui->layerUp(0);
     ok(r.ui->lockOpen(), "a step's lock"); r.keys(); ok(!r.ui->lockOpen() && r.ui->keysOn(), "is closed by KEYS");
 }
 
