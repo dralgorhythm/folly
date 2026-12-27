@@ -185,6 +185,7 @@
     X(PastedSoundsDiffer, "PASTED, SOUNDS DIFFER")           \
     X(PastedEffectsFull, "PASTED, 12 FX MAX")                \
     X(PastedToLane, "PASTED TO LANE #")                     \
+    X(PastedToLaneOf, "PASTED: G# LANE #")                  \
     X(PastedLocksLost, "PASTED, SOME LOCKS LOST")           \
     X(LockCleared, "LOCK CLEARED")                          \
     X(LocksCleared, "# LOCKS CLEARED")                      \

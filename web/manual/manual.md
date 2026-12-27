@@ -177,7 +177,7 @@ A song has {{word:grounds}} **Grounds**. A Ground is one part of the song: all t
 
 Some Starters bring their next parts with them: Ground 2 lifts the song and Ground 3 breaks it down. Go to the break, hold {{key:FILL}} for its last bar, and go back to the lift.
 
-To build the next part from this one, hold {{key:SHIFT}} and press {{key:FACE ON}} on HOME: a copy goes into the next empty Ground, and Folly goes there with you. {{key:SHIFT}} with {{key:COPY}} copies a whole Ground too, and with {{key:PASTE}} puts it down anywhere, in another song as well. There it plays on that song's sounds, and brings its own for lanes that have none. {{key:SHIFT}} with {{key:CLEAR}}, twice, empties one; the sounds stay.
+To build the next part from this one, hold {{key:SHIFT}} and press {{key:FACE ON}} on HOME: a copy goes into the next empty Ground, and Folly goes there with you. {{key:SHIFT}} with {{key:COPY}} copies a whole Ground too, and with {{key:PASTE}} puts it down anywhere, in another song as well. There it plays on that song's sounds, and brings its own for lanes that have none. While the song plays, a Ground you turn to waits for its line: a Ground or a lane pasted straight after onto the one it came from goes to the Ground that waits, and the message names it. {{key:SHIFT}} with {{key:CLEAR}}, twice, empties one; the sounds stay.
 
 ## step | Steps
 

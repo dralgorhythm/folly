@@ -1699,7 +1699,8 @@ void Ui::pasteKey() {
     Str<40> lab;
     if (ps.shift) {   // SHIFT + P: the whole pattern (also into another project)
         if (!clip_.hasPattern()) { say(Toast::NoPatternCopied); return; }
-        const int i = tp_.pat;
+        // Playing, the next Ground waits for its line: a paste that would change nothing here (C, the next Ground, P) is meant for the one that waits
+        const int i = tp_.playing && tp_.nextPat >= 0 && clip_.patternIs(clean(), tp_.pat) ? tp_.nextPat : tp_.pat;
         lab.add("PASTE ON GROUND ").num(i + 1);
         undo_.name(lab.c_str(), true);   // (the song's phrases, and sounds for lanes that had none)
         Pasted got;
@@ -1720,22 +1721,26 @@ void Ui::pasteKey() {
     }
     if (clip_.hasStep()) { say(Toast::StepIsCopied); return; }
     if (!clip_.hasLane()) { say(Toast::NothingCopied); return; }
+    const bool next = tp_.playing && tp_.nextPat >= 0 && clip_.laneIs(clean(), tp_.pat, ps.sel);   // (as the Ground's: the lane it came from is not the one meant)
+    Ground& g = next ? pj_.grounds[tp_.nextPat] : pattern();
     lab.add("PASTE ON LANE ").num(ps.sel + 1);
+    if (next) lab.add(" OF GROUND ").num(tp_.nextPat + 1);
     undo_.name(lab.c_str(), true);
     bool all, found = true;
     uint16_t under[kTableSlots * cap::kCardMoves];
     {
         const AudioHold hold(engine_);   // (as above: the lane whole; its sound stays the lane's)
-        all = pasteLane(pattern(), ps.sel, clip_.lane(), sound());
+        all = pasteLane(g, ps.sel, clip_.lane(), sound());
         if (const Phrase& ph = clip_.lane().phrase; ph.id) {
             const uint16_t id = bringPhrase(pj_, ph, under, tp_.cards.phrasesUnder(under, (int)(sizeof(under) / sizeof(under[0]))));
-            if (id) lane().phrase = id;
+            if (id) g.lanes[ps.sel].phrase = id;
             else found = false;
         }
     }
     if (!found) say(Toast::PhraseTableFull);
-    else if (all) say(Toast::PastedToLane, ps.sel + 1);
-    else say(Toast::PastedLocksLost);
+    else if (!all) say(Toast::PastedLocksLost);
+    else if (next) say(Toast::PastedToLaneOf, tp_.nextPat + 1, ps.sel + 1);
+    else say(Toast::PastedToLane, ps.sel + 1);
 }
 
 void Ui::clearKey() {
