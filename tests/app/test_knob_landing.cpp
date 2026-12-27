@@ -115,6 +115,33 @@ static void turned(UnitId fromId, UnitId toId, bool locked) {
     }
 }
 
+// A take kept onto a lane as another sound lands: the lane is the take's sampler, or the sound that landed with nothing of the take's in it
+static bool takeOrLanded() {
+    const Sound& s = gR->pj->sounds[kLane];
+    return s.engine == core::unit::Sampler ? s.params[Panel::kSampleKey] == gR->sv.recNext : !memcmp(&s, &gNext, sizeof s);
+}
+static void taken(UnitId fromId, UnitId toId, int bars) {
+    const std::string what = std::string("a take of ") + std::to_string(bars) + " bars kept on " + engines::find(fromId)->name + " as " + engines::find(toId)->name + " lands";
+    Rig r;
+    gR = &r;
+    r.lib->count = 8;
+    startSound(r.pj->sounds[kLane], fromId);
+    gNext = r.pj->sounds[kLane];
+    startSound(gNext, toId);
+    r.ui->ps.sel = kLane;
+    r.ui->ps.mode = Mode::Record;
+    r.sv.recOn = true;
+    r.sv.recNow.state = REC_DONE;
+    r.sv.recNow.bars = (uint8_t)bars;
+    r.sv.onHold = [](bool h) { if (!h && gWaits) { gWaits = false; land(); } };
+    gWaits = false;
+    r.ui->keyDown(Key::Ok);
+    const every_instruction::Result res = every_instruction::atEveryInstruction([] { gR->ui->keyUp(Key::Ok); }, interrupt, takeOrLanded);
+    ok(res.places > 1000, what + ": the keep was stepped (" + std::to_string(res.places) + " instructions)");
+    ok(res.broken == 0, what + ": the lane is one or the other, whole (" + std::to_string(res.broken) + " of " + std::to_string(res.places) + " places are not, the first after instruction " + std::to_string(res.first) + ")");
+    ok(r.pj->sounds[kLane].engine == core::unit::Sampler && takeOrLanded(), what + ": with no landing the lane plays the take");
+}
+
 int main() {
     if (!every_instruction::kCanStep) {
         printf("knob_landing: the landing at every instruction was NOT run (it needs x86-64 Linux)\n");
@@ -123,6 +150,8 @@ int main() {
     turned(core::unit::Metal, core::unit::Modal, false);   // (METAL's decay as MODAL's DAMP: the lane that never sounded again)
     turned(core::unit::Metal, core::unit::Modal, true);
     turned(core::unit::Bow, core::unit::Drum, false);
+    taken(core::unit::Metal, core::unit::Modal, 0);
+    taken(core::unit::Metal, core::unit::Modal, 2);
     printf("knob_landing: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

@@ -77,6 +77,41 @@ __attribute__((noinline)) static void plainUnder(Sound& s) {
     s.slots = plain.slots;
 }
 
+// The lane made the take's, now that its sampler plays sample `n`. False: a song or a kit landed first, and the lane and the map are its own.
+bool RecordMode::takesLane(int li, int n, int bars, SliceMap* m, uint8_t song, int& muted, int& last) {
+    const AudioHold hold(p_.engine());
+    if (p_.transport().song.landed != song || !p_.isSamplerPart(li) || p_.laneSample(li) != n) return false;
+    if (m) {   // (cut below)
+        memset(m, 0, sizeof *m);
+        m->sample = (int16_t)n;
+        m->s[0].flags = (uint8_t)(swing_ << kSliceSwing);
+    }
+    Sound& s = p_.project().sounds[li];
+    if (bars) {   // as it went round: the lane is the take's now. The effects, sends and movers of the sound before would change it
+        plainUnder(s);
+        p_.transport().cards.leaveLane(li);
+        for (Ground& g : p_.project().grounds) {   // (... and so would the notes and velocities under it, or a World)
+            p_.emptyLane(g, li);
+            g.lanes[li].lean = 0;
+            g.lanes[li].accent = 0;
+            setRide(g.lanes[li], 0);
+        }
+        const uint16_t in = (uint16_t)(in_ & ~(1u << li));   // the lanes in it would play it a second time
+        for (int l = 0; l < cap::kLanes; ++l)
+            if ((in >> l & 1) != 0 ? !laneMuted(p_.project(), p_.transport(), l) : l == li && laneMuted(p_.project(), p_.transport(), l)) {
+                handFlipsMute(p_.project(), p_.transport(), l);
+                if (l != li) ++muted, last = l;
+            }
+    }
+    asLoudAsHeard(p_.project(), s);
+    if (bars) {   // ... on the song's clock
+        p_.pageValue(PG_SLC, SLC_MODE) = SLICE_SYNC;
+        for (int i = 0; i < kSliceBeatChoices; ++i)
+            if (kSliceBeats[i] == bars * cap::kStepsPerBar / cap::kStepsPerBeat) p_.pageValue(PG_SLC, SLC_BEATS) = (int16_t)i;
+    }
+    return true;
+}
+
 void RecordMode::keepTake(bool toLane) {
     int n;
     p_.recSession().refresh();
@@ -86,6 +121,7 @@ void RecordMode::keepTake(bool toLane) {
     const char* name = p_.samples().items[n].name;
     const int li = p_.curLaneIndex();
     int muted = 0, last = 0;
+    const uint8_t song = p_.transport().song.landed;
     SliceMap* const m = bars && toLane && n >= 0 ? sliceMapFor(p_.project(), n) : nullptr;
     const bool full = toLane && bars && !m;
     if (full) bars = 0;   // (every slice map is in use: it can't follow the song)
@@ -94,35 +130,7 @@ void RecordMode::keepTake(bool toLane) {
         const int was = p_.laneSample(li);
         p_.setLaneSample(li, n);
         p_.sampleGivesRole(li, was);
-        const AudioHold hold(p_.engine());
-        if (m) {   // (cut below)
-            memset(m, 0, sizeof *m);
-            m->sample = (int16_t)n;
-            m->s[0].flags = (uint8_t)(swing_ << kSliceSwing);
-        }
-        Sound& s = p_.project().sounds[li];
-        if (bars) {   // as it went round: the lane is the take's now. The effects, sends and movers of the sound before would change it
-            plainUnder(s);
-            p_.transport().cards.leaveLane(li);
-            for (Ground& g : p_.project().grounds) {   // (... and so would the notes and velocities under it, or a World)
-                p_.emptyLane(g, li);
-                g.lanes[li].lean = 0;
-                g.lanes[li].accent = 0;
-                setRide(g.lanes[li], 0);
-            }
-            const uint16_t in = (uint16_t)(in_ & ~(1u << li));   // the lanes in it would play it a second time
-            for (int l = 0; l < cap::kLanes; ++l)
-                if ((in >> l & 1) != 0 ? !laneMuted(p_.project(), p_.transport(), l) : l == li && laneMuted(p_.project(), p_.transport(), l)) {
-                    handFlipsMute(p_.project(), p_.transport(), l);
-                    if (l != li) ++muted, last = l;
-                }
-        }
-        asLoudAsHeard(p_.project(), s);
-        if (bars) {   // ... on the song's clock
-            p_.pageValue(PG_SLC, SLC_MODE) = SLICE_SYNC;
-            for (int i = 0; i < kSliceBeatChoices; ++i)
-                if (kSliceBeats[i] == bars * cap::kStepsPerBar / cap::kStepsPerBeat) p_.pageValue(PG_SLC, SLC_BEATS) = (int16_t)i;
-        }
+        toLane = takesLane(li, n, bars, m, song, muted, last);
     }
     if (bars && toLane) p_.refreshSlices();   // (now, before the song is kept: a map with no slices is written without its swing)
     if (const ToastMsg why = p_.recSession().saveNote()) p_.say(why);   // (kept in memory, not on the card: that matters more than where)
