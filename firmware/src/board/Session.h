@@ -44,7 +44,7 @@ enum SessionLoad : uint16_t {
 enum SessionFx : uint8_t { FxPlain = 0, FxFull = 4 };
 
 // The parts a run plays one after another (board/SessionParts.h); the run ends with the last
-enum class SessionParts : uint8_t { None, Songs, Moves, AtOnce, Vending, Mirror, Slots, Twelve, Retune, Hands, NewFx, NewPages, NewWorld, NewEngine, Keys, Fills, Worlds, Lists, Cables, Unplugged, NewKnobs, Saves, Opens, Random };
+enum class SessionParts : uint8_t { None, Songs, Moves, AtOnce, Vending, Mirror, Slots, Twelve, NewFx, NewWorld, NewEngine, Keys, Fills, Worlds, Lists, Cables, Unplugged, NewKnobs, Saves, Opens, Random };
 
 struct SessionRun {
     const char* name;

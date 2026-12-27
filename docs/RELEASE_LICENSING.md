@@ -4,7 +4,7 @@ What each inherited part obliges a public release to ship and say. The list of p
 legal advice: before a commercial launch, get an hour with an open-source lawyer.
 
 A release may have its own name and stays **GPL-3.0-or-later**, however much we rewrite. LICENSES.txt, the manual and the credits page point to the
-repository for the source, so no binary goes out while it is private, unless they point elsewhere (b1).
+repository for the source, so no binary goes out before its commit is there with a tag, unless they point elsewhere (b1).
 
 ## What each inherited part obliges
 

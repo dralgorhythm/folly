@@ -34,6 +34,7 @@ class WaveBanks;
 class EngineLanes {
    public:
     static constexpr int kSeg = 32;               // the contract's longest segment: the board's whole block in one call
+    static constexpr float kGone = 1000.0f;       // an engine's sample this far over full scale (60 dB), or no number: its voices are ended (endGone())
     static constexpr int kGlide = 16;             // a sliding lane is rendered this many samples at a time
     static constexpr int32_t kNoVoice = -1;
 
@@ -170,6 +171,7 @@ class EngineLanes {
     void partNotes(int lane, bool on) { lanes_[lane].parted = on; }
     static constexpr int slotOf(int32_t handle) { return (int)((uint32_t)handle >> 24); }
     int sounding(int lane) const { return lanes_[lane].voices; }   // voices the lane holds
+    uint32_t goneEnded() const { return goneEnded_; }   // times a lane ended its voices because their sound was no number (kGone): the instrument passes it on (voicesGone), and it is 0
     bool busy(int lane) const;                  // a voice, a steal fade or COLOUR's tail still sounds
     float cost(int lane) const;                 // voice units now: the engine's cost per sounding voice, plus COLOUR (governor and meter)
     float sendReverb(int lane) const { return lanes_[lane].cp.sendReverb; }   // COLOUR's sends (design L7): what the lane gives the shared effects
@@ -266,6 +268,7 @@ class EngineLanes {
     }
     void fading(Lane& L, const float* inL, const float* inR, float* l, float* r, int n);
     void playRest(Lane& L, float* l, float* r, int n);
+    void endGone(Lane& L, float* l, float* r);
     void drop(int lane, int slot, bool giveBack);
     int freeLocked() const;
     void unlock(Lane& L, Slot& s);
@@ -293,6 +296,7 @@ class EngineLanes {
     float tailRoom_ = 1e9f;
     VoicePool* pool_ = nullptr;
     uint32_t order_ = 0;
+    uint32_t goneEnded_ = 0;
     uint32_t seed_ = 0;
     Lane lanes_[cap::kLanes];
     Locked locked_[cap::kVoices];

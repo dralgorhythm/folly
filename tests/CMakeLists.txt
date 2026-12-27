@@ -101,6 +101,12 @@ target_include_directories(song_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firm
 with_engines(song_test)
 target_compile_options(song_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME song COMMAND song_test)
+# a sound knob turned while a song or a kit lands: the landing at every instruction of the turn
+add_executable(knob_landing_test app/test_knob_landing.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
+target_include_directories(knob_landing_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(knob_landing_test)
+target_compile_options(knob_landing_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME knob_landing COMMAND knob_landing_test)
 # a song chosen while another plays (W35)
 add_executable(song_change_test app/test_song_change.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
 target_include_directories(song_change_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)

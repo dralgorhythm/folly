@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lays out what goes on the SD card, in a folder you copy onto it:
     Drumboy_Pro_Fw_Folly.bin        the firmware image the stock bootloader installs from the card's root (make_sd_firmware.py)
-    FOLLY/PRESETS/*.PRS           the preset library, one file each (content/presets, presets2, synthwave, techno, synthpop, trance, ebm, downtempo, ambient and voice, their own source; content/prism, made by prism_presets.py; content/engines, the factory engine presets, made by engine_presets.py;
+    FOLLY/PRESETS/*.PRS           the preset library, one file each (content/*/*.PRS; content/prism, made by prism_presets.py; content/engines, the factory engine presets, made by engine_presets.py;
                                     add your own with prs.py)
     FOLLY/PACKS/PRISM/BANKS.NPK   PRISM's card wavetable banks + CREDITS.TXT (content/data/banks, made by bake_banks; made here when missing)
     FOLLY/PACKS/NAME/             the data packs, PACK.NPK + CREDITS.TXT each (content/packs, made by bake_pack.py); a sample pack's CREDITS.TXT
@@ -15,7 +15,7 @@
 All but the firmware image is in FOLLY, and nothing of the player's ever is: an update replaces that folder whole (docs/INSTALL.txt). Theirs, never in a
 release: /MY FOLLY (songs, sounds, settings, kits), /PHRASES, /Sample. A missing piece is an error, never a smaller card. Usage: make_sd_content.py <out dir>
 --lamp, --singer, --crease: the staged effects' pictures"""
-import json, os, re, shutil, sys
+import glob, json, os, re, shutil, sys
 import card_files
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
@@ -39,13 +39,9 @@ shore = [("evening", "evening"), ("porch", "porch")] + [(f"finds_{place}", f"fin
 for f, unit in shore:   # the evening shore, which is HOME's ground too, and FINDS' places
     for cast, over in (("", 0), ("_cast", 1000)):
         shutil.copy(f"{ROOT}/content/art/{f}{cast}.nbd", f"{out}/FOLLY/BD/bd{units[unit] + over:05d}.nbd")
-nprs = 0
-for folder in ("presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "downtempo", "ambient", "voice", "prism", "engines"):
-    d = f"{ROOT}/content/{folder}"
-    for f in sorted(os.listdir(d) if os.path.isdir(d) else []):
-        if f.upper().endswith(".PRS") and not f.startswith("."):
-            shutil.copy(f"{d}/{f}", f"{out}/FOLLY/PRESETS/{f}")
-            nprs += 1
+presets = glob.glob(f"{ROOT}/content/*/*.PRS")
+for f in presets:
+    shutil.copy(f, f"{out}/FOLLY/PRESETS/")
 fw = f"{ROOT}/firmware/build/Drumboy_Pro_Fw_Folly.bin"
 if os.path.exists(fw):
     shutil.copy(fw, f"{out}/Drumboy_Pro_Fw_Folly.bin")
@@ -92,5 +88,5 @@ for p in sorted(os.listdir(f"{ROOT}/content/packs")):
 beside = sorted(f for f in os.listdir(out) if f != "FOLLY" and not f.endswith(".bin"))
 if beside:
     sys.exit(f"{out}: {', '.join(beside)} beside FOLLY: a release puts nothing where a player's files are (use an empty folder)")
-print(f"{out}: the firmware image, {nprs} presets in FOLLY/PRESETS, {len(kits)} kits in FOLLY/KITS"
+print(f"{out}: the firmware image, {len(presets)} presets in FOLLY/PRESETS, {len(kits)} kits in FOLLY/KITS"
       f", {nscenes} world scenes in FOLLY/BD, {npacks} packs in FOLLY/PACKS and {nsamples} factory samples in FOLLY/SAMPLES")

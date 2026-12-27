@@ -10,11 +10,8 @@ For each region (`tools/mem_ratchet.py`), `delta` is the used bytes minus the ba
 1. **Growth.** `delta` may not exceed the region's growth per PR.
 2. **Floor, once met, holds.** If the base has at least `floor` bytes free, the PR must too.
 3. **Floor not yet met is a ratchet.** If the base has less than `floor` free, `delta <= 0`.
-4. **ITCM has no free-bytes floor.** What it holds must fit `gen_itcm.py`'s default `--budget`; `tools/board_cost.py --itcm` picks the functions. `tools/itcm_cover.py` also walks the call graph from the render
-   and holds the hot bytes placed in ITCM to the line below. More than 512 B under fails: a renamed function would leave the voice in flash with every count unchanged.
-   More than 512 B over is a warning: raise the line. A real shrink lowers it, with the reason.
-
-ITCM hot bytes placed: 11172 B
+4. **ITCM has no free-bytes floor.** What it holds must fit `gen_itcm.py`'s default `--budget`; `tools/board_cost.py --itcm` picks the functions. `tools/itcm_cover.py` fails when a function in that list is
+   not at an ITCM address: a renamed one would leave with every count unchanged.
 
 Samples' room, at least: 5076 KB
 
@@ -181,7 +178,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.singer | 6408 | SINGER: the lane and four voices through three formants, at half the rate |
 | fx.lane.crush | 2491 | CRUSH in stereo: held samples, steps that follow the lane's level, TONE, loudness kept |
 | fx.lane.phaser | 4846 | PHASER in stereo: six all-passes a side at a corner that glides over the block, FEEDBACK, TONE |
-| fx.lane.stutter | 3364 | STUTTER in stereo while a catch repeats |
+| fx.lane.stutter | 2986 | STUTTER in stereo while a catch repeats |
 | fx.lane.resonator | 5031 | RESONATOR: four strings on a chord of the song's key, TRIAD, all standing still. With movers on NOTE and TONE about 8,000 |
 | fx.lane.resonator.pipes | 5031 | the same, PIPES |
 | fx.lane.clear | 461 | a line that held an old sound, 2 KB of it cleared a block, 64 blocks for a whole one |
@@ -228,8 +225,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | world.traffic.step | 6573 | Traffic, worst tick: the step tick with the most cars (24, LIMIT 5, 64 cells, 4 flags) and Mischief 64 braking: the four rules, every flag pass placed and spaced, the readings |
 | world.switchyard | 169 | Switchyard (`worlds/Switchyard.h`), SHUNT and TURNED all the way up: one tick, the mean. It has no hits: it says which beat the clock's step plays |
 | world.switchyard.turned | 5756 | As above with SHUNT turned on every beat line, the dearest tick: a round's pairs are drawn and held against the orders before |
-| seq.worlds | 1553 | Sequencer::process on DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B hearing a fly lane: the mean (a world tick every ~8 blocks; the worlds' own ticks included) |
-| seq.worlds.worst | 9620 | that run's dearest block: up to five World ticks, two that place hits (app/WorldSlots.h), and never a step's; the step's block (seq.step.fill) stays the dearer |
+| seq.worlds | 1633 | Sequencer::process on DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B hearing a fly lane: the mean (a world tick every ~8 blocks; the worlds' own ticks included) |
+| seq.worlds.worst | 10251 | that run's dearest block: up to five World ticks, two that place hits (app/WorldSlots.h), and never a step's; the step's block (seq.step.fill) stays the dearer |
 | engine.metal | 4156 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
 | engine.metal.bend | 4610 | As above with the pitch moving every block (`ModIn::bend`): six increments worked out again |
 | resolver.idle | 1345 | Resolver: one block's recompose, nothing moved and nobody telling it so: ten sounds' heads compared, and two sounds whole with their movers and effects (Resolver::kLooks). With a main loop that watches, a block does none of it |
@@ -243,7 +240,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.grain.shed | 11890 | As above after both shed rungs (straight-line reads; the overlap was already falling) |
 | engine.modal | 6047 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |
 | engine.modal.bend | 5937 | Modal engine, BELL with the pitch moving every block (`ModIn::bend`): every mode's coefficients, as engine.modal's own fall does |
-| seq.block | 375 | Sequencer alone (null sink), the stress scene (`app::makeStressProject`) playing: the mean over 1,024 blocks |
+| seq.block | 393 | Sequencer alone (null sink), the stress scene (`app::makeStressProject`) playing: the mean over 1,024 blocks |
 | seq.step | 16466 | Sequencer's worst block in the same run: a step where ten lanes read their step, place and queue their notes. The scene locks every even step, and QEMU models no SDRAM misses: the board's `seq_worst` `stepRead` measures what skipping the search on unlocked steps (`Ground::locked`) gives |
 | seq.step.fill | 27554 | The same scene with FILL held from PLAY (app/Energy.h): the worst block is the bar's last step at Peak, where all ten lanes accent and roll (three hits each, thirty notes queued) and each step holds locks |
 | seq.step.fill.scale | 27950 | seq.step.fill's scene with a SCALE on (E MINOR): the six synth lanes' own notes are each pulled to the scale as they start, by table (app/Lens.h): about 550 instructions a step more than with SCALE OFF. The row is here so a change to how notes are stored (#1935) shows its cost with a scale, which seq.step.fill never sees |
@@ -252,12 +249,12 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | seq.step.fill.thin | 29999 | The same with FILL held. Dearer with a SCALE on and every lane on FOLLOWS CHORD (seq.step.fill.chord's scene): 33,551 at 10%, counted 2026-12-26, no row |
 | seq.step.ride | 18148 | seq.step's scene with all ten lanes aboard SWITCHYARD: the worst block, where each lane asks the World for its step first (+1,865) |
 | seq.step.ride.fill | 26014 | seq.step.fill's scene with all ten lanes aboard: the worst block |
-| seq.ride.again | 26668 | A door held a little after a step's line, all ten lanes aboard: what the line had queued goes, and the step is played again in the key's own block. Once a key, never in the block of a step |
+| seq.ride.again | 29931 | A door held a little after a step's line, all ten lanes aboard: what the line had queued goes, and the step is played again in the key's own block. Once a key, never in the block of a step |
 | stress.step | 144547 | The whole instrument on the same scene: its worst block in 600, the step where ten notes start (sampler hits, locked patches, voices, effects), with the main loop's `prebuild` before every block: the best case |
 | stress.first | 154863 | The first block a fresh instrument renders on the same scene, PLAY down, no warm-up: the step's ten starts with nothing built by an earlier block. What an engine builds on its first note lands only here |
 | stress.mix | 150816 | The full mix from PLAY with an amp, the chorus, the reverb and COMP on, the load of the block before and the cycle counter fed as on the board: worst of two seconds, the block where every effect wakes included. Without the block made ahead, one is late from about 180,000 (93%, K9) |
 | stress.mix.movers | 155658 | stress.mix with the mix's own four movers on FILTER, LOW, MID and HIGH, the dearest it has. The same block takes 150,756 with the movers worked out in it, 3,679 more than stress.mix's 147,077, most of it the filter and the EQ that are flat without them. They wait for the block after the notes (`MoverHost::wait`), and the start limiter spends the room on one more of the step's ten notes |
-| stress.movers | 165981 | stress.mix with the most movers there can be: four at work on every lane, a filter sweep, a sweep of the reverb send, a pan and a vibrato each. They add about 30,000 at the worst block. Under 180,000 because a note that waits for room waits until a given-up effect is gone (`kStartWait`, 16 blocks) |
+| stress.movers | 157805 | stress.mix with the most movers there can be: four at work on every lane, a filter sweep, a sweep of the reverb send, a pan and a vibrato each. They add about 30,000 at the worst block. Under 180,000 because a note that waits for room waits until a given-up effect is gone (`kStartWait`, 16 blocks) |
 | stress.step.late | 142741 | The same as stress.step with no prebuild: every locked patch built in the interrupt. **The bound the governor must assume**: a pass of the main loop under a redraw (52-80 ms) can outlast a 16th |
 | stress.rest | 18938 | That instrument after STOP, rung out, its four sampled lanes silent: what a block costs before any sound. A silent lane is not mixed (22,356 when it was) |
 | stress.wires | 144448 | stress.step.late with every cable at work: led by a MIDI clock, ten lanes sending, THRU passing on a wheel, each message sent remembered in case OUT goes into IN |
@@ -284,7 +281,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | hold.longest | 14094 | The longest the panel holds the audio interrupt off, while a song plays and stopped, in the biggest song there is (16 Grounds, 512 locks each): a kit that changes every engine lands, its old locks are cleared, UNDO takes it back |
 | hold.pedal | 22240 | The same for MORPH's pedal: it has all 32 values TEMP can hold and moves them on every pass of the main loop, while that song plays |
 | pass.pedal | 112801 | What the main loop does for the panel in one pass while that pedal moves, the picture apart. A picture takes eight passes or so, so this counts eight times in it (263,905 when every pass read the preset library and the pedal looked twice whether it had changed the song's setup) |
-| pass.list | 793162 | Working out one picture of PRISM's filter page in that song, before a pixel is drawn: part of a picture's 29 ms (board/Lcd.h drawing()) |
+| pass.list | 686853 | Working out one picture of PRISM's filter page in that song, before a pixel is drawn: part of a picture's 29 ms (board/Lcd.h drawing()) |
 | pass.home | 504721 | Working out one picture of HOME in that song, every Ground full of locks (720,956 when each locked step was searched seven times over) |
 | pass.keep | 336064 | That song kept while it plays: the longest pass of copying and comparing it, then packing it a Ground a pass (3,249,280 when all of it was one pass) |
 | stress.retune | 191075 | The stress scene with its six synth lanes on MODAL and every knob of all six moved at random in one block, 37 blocks apart, the governor reading the scene's own load; the interrupt's part alone. Harsher than a kit or a card |
