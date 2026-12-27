@@ -27,7 +27,7 @@ The few others are in `tests/CMakeLists.txt` (`add_test(NAME ... COMMAND ...)`).
 |---|---|---|
 | A place behind a World, an engine or an effect | `docs/PLACES.md` first. The picture: its painter in `tools/art` and the loop in `tools/art/README.md`. What moves in it: `worlds/<World>Face.cpp`, or its file in `gfx/scenes/` | `screens_golden`, `screen_budget`, and a film of it (`tests/build/film`) |
 | What a page draws | its file in `firmware/src/gfx/pages/` (`app/PanelState.h`, `FOLLY_MODES`, says which) | `screens_golden`, `text_fit`. A changed picture lands in `golden_actual/` beside its reference |
-| What a knob on a page does | the page's `bindings()` in `app/modes/`. A setting several pages turn is a row of `kBindDescs` (`app/Bindings.cpp`) and `BD` (`app/Binding.h`) | `controls`, `panel_modes`, then `screens_golden` |
+| What a knob on a page does | the page's file in `app/modes/`: `bindings()` says which knob stands where, `describe` what it shows, `apply` what a turn does. A setting several pages turn is a row of `kBindDescs` (`app/Bindings.cpp`) and `BD` (`app/Binding.h`) | `controls`, `panel_modes`, then `screens_golden`. A new name: its words in `app/KeyMap.h` and `web/manual/words.txt`, then `controls_test`, `keymap_test` and `manual_facts_test` in `tests/build` with `DBOY_UPDATE_GOLDEN=1` |
 | Add a page | one row of `FOLLY_MODES`; its comment says the rest | `views`, `keymap` |
 | An engine's knob | its enum in `engines/<Engine>.h`; a row of `kParamDefs` and a place on a `PageDef` in the `.cpp` (a second page of the same key can lie behind the first: `behind`). Append: files store the index, and `tests/core/ids/<engine>.ids` lists them | `engines_test_<engine>`, `param_ids`, `tools/engine_presets.py check` |
 | An engine's listen point | a row of `listen` in its `kDesc` (`engines/Engine.h` `ListenPoint`), after those it has. Append: a mover stores the index and a content file the name, and `tests/core/ids/points.ids` lists them | `engines_test_<engine>`, `engines_test_listen_law` |
@@ -76,7 +76,7 @@ number, songs saved with the old one do not follow: choose the unit again in tho
 | Budget | Limit | Read it with |
 |---|---|---|
 | Processor, a voice | 1.4 units (u) for an average voice. The board has about 32 u (`cost::kVoiceBudget`) for everything that sounds together: voices, COLOUR on each busy lane, and the effects | An engine says its own in `cost()`; `arm_check.py` holds it to the emulator. An effect or a sampler voice is a line in `cost/CostTable.h`. `run_tests.py tests/build -R starters` prints every Starter's total |
-| Processor, a block | a row's own count plus 3%, and never over its ceiling (LEDGER, "Kernels" and "Kernel ceilings") | `arm_check.py` |
+| Processor, a block | a step of 3% on a row, 10% over what it says, and never over its ceiling (LEDGER, "Kernels" and "Kernel ceilings") | `arm_check.py` |
 | Flash | the floor and the growth a pull request may add (LEDGER, "Regions"). For scale: an engine 6 to 11 KB (PRISM 36), a World 3 to 8, an engine's scene 3 to 6 | the FLASH line of `arm_check.py` |
 | Fast memory | `cap::kVoiceBytes` a voice, `cap::kPatchBytes` a sound, `cap::kWorldBytes` a World (`core/Capacity.h`) | the unit's own test fails over it |
 | Screen | the view's row in LEDGER, "Screens", in tiles a frame while playing | `run_tests.py tests/build -R screen_budget` |
@@ -91,6 +91,8 @@ Projects from every released version must still open, so a new field goes last a
 1. Add the field to its struct in `app/Model.h`. The build stops at the pinned size: set the new one.
 2. `app/ProjectFile.cpp`: write it at the **end** of its record, and read it last with the default for a file that has none. `project_file_v10` fails if either is missing or in the wrong place.
 3. `sanitize()` in `app/Model.cpp`: hold it to its range. Nothing checks this for you, and a file on a card can hold any byte.
+
+One more value for a setting packed into bits (`ChordOwn::voice`): see that the bits hold it.
 
 A lane's setting (`LaneHead`) takes one step in place of 2 and 3: a row at the **end** of `app/LaneBytes.h`, with its range. The file and `sanitize()` both go by that table, and the build stops if the row is missing.
 
