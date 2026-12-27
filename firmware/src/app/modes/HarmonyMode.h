@@ -23,7 +23,7 @@ struct ChordLook {
 int chordLooks(const Project& pj, const Progression& pg, ChordLook* out);   // out: cap::kChordSlots. Returns the progression's length
 void chordTitle(const Project& pj, const ChordLook& c, Str<12>& roman, Str<16>& name);   // "VIm7", "Fmaj7/A"
 
-// HARMONY, the jetty (#1923): face one of the INFO key, the evening is face two, FINDS (FindsMode) face three; the MIDI pages (ProjectMode) stand behind nine dots. Every chord of the Ground is a boat
+// HARMONY, the jetty (#1923): face one of the INFO key, the evening is face two, FINDS (FindsMode) face three, CREDITS (CreditsMode) after it; the MIDI pages (ProjectMode) stand behind nine dots. Every chord of the Ground is a boat
 // tied up along a jetty, and you stand at one: ◁ ▷ walk (past the ends: INFO's other faces, as nine dots + an arrow always are), the lane keys write the
 // chord there (app/Ui.cpp chordKey), + ties up a copy after it, − unties it, OK borrows it from the parallel scale, SHIFT + OK is the Ground's TURNAROUND. Past the
 // last boat is the NEXT berth: a lane key there ties up one more. The knobs are the chord you stand at: CHORD STACK BARS PUSH, then BASS VOICING SPREAD
@@ -34,6 +34,7 @@ class HarmonyMode final : public ModeController {
     enum Face : uint8_t { HARMONY,
         KNOCK,   // the evening shore (app/UiKnock.cpp)
         FINDS,
+        CREDITS,   // whose work this is (CreditsMode)
         FACES,
         CABLES = FACES,   // behind nine dots: how the sockets are used, and what each lane hears and sends (ProjectMode)
         LANES,

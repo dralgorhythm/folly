@@ -46,6 +46,7 @@ constexpr Face kDeck[] = {{"HAND", -1}, {"SONG", -1}, {"CHANGES", -1}};   // DEC
 constexpr Face kInfo[] = {{"HARMONY", -1},   // INFO (H04a, T34): the harmony to play
                           {"EVENING", -1},   // somebody across the water knocks (app/UiKnock.cpp)
                           {"FINDS", -1},
+                          {"CREDITS", -1},
 };
 
 constexpr int kFaceSlots = 7;   // room for a key's faces as built; the soft ceiling (kFacesPerKey) is what trims them, it sizes nothing

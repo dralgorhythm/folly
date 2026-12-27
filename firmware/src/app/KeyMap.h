@@ -289,7 +289,7 @@ inline Where whereAt(Place p, int face) {
         case Place::World: return Where::World;
         case Place::Step: return Where::Step;
         case Place::Fx: return Where::Fx;
-        case Place::Info: return face == 0 ? Where::Harmony : face == 1 ? Where::Evening : face == 2 ? Where::Any : face == 5 ? Where::Taught : Where::Setup;
+        case Place::Info: return face == 0 ? Where::Harmony : face == 1 ? Where::Evening : face == 2 || face == 3 ? Where::Any : face == 6 ? Where::Taught : Where::Setup;
         case Place::Mix: return face ? Where::MixPage : Where::Mix;
         case Place::Notes: return Where::Notes;
         case Place::Deck: return face == 0 ? Where::Table : Where::Deck;

@@ -44,9 +44,10 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     v.hand = ui.handHeld();
     v.tableFace = ui.onTable();
     v.chordFace = ui.onChords();
-    v.findsFace = ui.onFinds() && !ui.knocking();   // (there they are the lanes)
+    v.findsFace = ui.onCredits() || (ui.onFinds() && !ui.knocking());   // (there they are the lanes)
     const int first = firstOf(kFindRows[ui.findsPage().picked()].place);
-    if (v.findsFace && ui.findsPage().onShore())
+    if (ui.onCredits()) v.finds = ui.credits().allOut();   // the boats that have gone
+    else if (v.findsFace && ui.findsPage().onShore())
         for (int k = 0; k < (int)FindPlace::Count; ++k) v.finds |= (uint16_t)((ui.finds().foundIn((FindPlace)k) > 0) << k);   // a place where something is
     else
         for (int k = 0; v.findsFace && k < kFindsAPlace; ++k) v.finds |= (uint16_t)(ui.finds().found(first + k) << k);

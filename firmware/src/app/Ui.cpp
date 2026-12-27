@@ -819,7 +819,7 @@ int Ui::face() const {
     const Place p = place();
     if (p == Place::Fx) return slotPages_.place();     // the lane's three places
     if (p == Place::Mix) return mixerMode_.face();     // the lane's stage, its SCOPE and its EQ, or everything's pages behind one key
-    if (p == Place::Info) return harmonyMode_.face();  // HARMONY, EVENING, FINDS, or CABLES, LANES
+    if (p == Place::Info) return harmonyMode_.face();  // HARMONY, EVENING, FINDS, CREDITS, or CABLES, LANES
     if (p == Place::Movers) return moversMode_.face(); // all four, the one turned last
     if (p == Place::Deck) return deckFace_;            // TABLE, SONG, CHANGES
     if (p == Place::Excite || p == Place::Body || p == Place::Colour) {
@@ -852,6 +852,7 @@ bool Ui::stepFace(int dir) {
     else if (p == Place::Info) {
         harmonyMode_.setFace(f);
         if (onFinds()) findsMode_.entered(clock_.nowMs());
+        if (onCredits()) creditsMode_.entered(clock_.nowMs());
     }
     else if (p == Place::Movers) { moversMode_.setFace(f); return true; }   // (the slide says it)
     else if (p == Place::Deck) setDeckFace(f);
