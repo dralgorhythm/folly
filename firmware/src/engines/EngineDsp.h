@@ -75,6 +75,10 @@ inline float mulAdd(float a, float b, float c) {
 #endif
 }
 
+// A value as its knob could hold it. An engine reads through this each value that, outside its range, would make a filter that never settles (and a sample
+// that is no number), read a table from outside or run a loop without end. The song's reader and the knobs keep values in range; a write the audio interrupt
+// got into does not, and tests/audio/test_engine_lanes.cpp gives every engine there is any int16 in every parameter (the add-a-kernel skill).
+template <class Def> inline int16_t held(const Def& d, int16_t v) { return v < d.lo ? d.lo : v > d.hi ? d.hi : v; }
 inline float hzOfTune(int16_t t) { return 440.0f * powf(2.0f, ((float)t * 0.1f - 69.0f) / 12.0f); }
 
 }  // namespace dsp

@@ -72,6 +72,8 @@ static_assert(sizeof(Voice) <= (size_t)cap::kVoiceBytes, "Drum voice over the ca
 // pitch, level and decay from it; with the option off nothing changes, so the goldens hold.
 
 // a, d: the layer's offsets into the main and the deep parameters (0 for A, kLayerStride / kDeepStride for B)
+int16_t asKnob(const int16_t* v, int i);   // v[i] as its knob could hold it (under the knobs, below)
+
 void compileLayer(const int16_t* v, int a, int d, float sr, LayerPatch& p) {
     p.src = (uint8_t)v[a + A_SRC];
     p.shape = (uint8_t)v[a + A_SHAPE];
@@ -84,7 +86,7 @@ void compileLayer(const int16_t* v, int a, int d, float sr, LayerPatch& p) {
     p.modK = p.mod == kFall ? expf(-ctlS / timeS) : ctlS / timeS;
     p.modN = (int32_t)(timeS / ctlS + 0.5f);
     if (p.modN < 1) p.modN = 1;
-    p.q = 0.5f * powf(20.0f, (float)v[d + A_RES] * 0.001f);
+    p.q = 0.5f * powf(20.0f, (float)asKnob(v, d + A_RES) * 0.001f);   // (held: outside its range the filter never settles)
     {   // white noise in [-1, 1) has variance 1/3 over 0..sr/2; the filter keeps about its noise bandwidth of that
         const float nyq = 0.5f * sr;
         const float bw = p.src == kNoiseBp ? kPi * p.hz / (2.0f * p.q) : (p.src == kNoiseLp ? 1.1f * p.hz : nyq - p.hz);
@@ -94,7 +96,7 @@ void compileLayer(const int16_t* v, int a, int d, float sr, LayerPatch& p) {
         const float ring = p.src != kNoiseBp && p.q > 1.0f ? 1.0f / sqrtf(p.q) : 1.0f;
         p.noiseGain = fminf(fmaxf(0.3f / rms, 1.0f), 4.0f) * ring;
     }
-    p.phase0 = (float)v[d + A_PHASE] * 0.001f;
+    p.phase0 = (float)asKnob(v, d + A_PHASE) * 0.001f;   // (held: the wave is a line outside one turn)
     p.attackN = (int32_t)((float)v[a + A_ATTACK] * 1e-4f * sr + 0.5f);
     p.attackStep = p.attackN > 0 ? 1.0f / (float)p.attackN : 0.0f;
     p.decayN = (int32_t)((float)v[a + A_DECAY] * 0.001f * sr + 0.5f);
@@ -390,6 +392,7 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"PHASE A", 0, 999, 0, Display::Cycle, 0, nullptr},      {"PHASE B", 0, 999, 0, Display::Cycle, 0, nullptr},
     {"SPACE A", 30, 200, 90, Display::TenthMs, 0, nullptr},  {"SPACE B", 30, 200, 90, Display::TenthMs, 0, nullptr},
 };
+int16_t asKnob(const int16_t* v, int i) { return dsp::held(kParamDefs[i], v[i]); }
 constexpr PageDef kPages[] = {
     {"EXCITE", Group::Excite, {A_SRC, A_TUNE, A_BEND, A_TIME, B_SRC, B_TUNE, B_BEND, B_TIME}, 2},
     {"BODY",   Group::Body,   {A_SHAPE, A_ATTACK, A_DECAY, A_LEVEL, B_SHAPE, B_ATTACK, B_DECAY, B_LEVEL}},

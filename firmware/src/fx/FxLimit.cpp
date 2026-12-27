@@ -44,7 +44,7 @@ __attribute__((noinline)) void FxLimit::turnDown(float* l, float* r, int n) {
             hold = holdN_;
             g = gainAt(env);
         } else if (env > kKnee && a >= env * kStill) {
-            hold = holdN_;   // (a steady tone's next peak: sampled a hair lower, it still holds)
+            hold = holdN_;   // a steady tone's next peak, sampled a hair lower, still holds
         } else if (hold > 0) {
             --hold;
         } else if (env > kKnee) {

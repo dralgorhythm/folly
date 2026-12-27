@@ -1,9 +1,13 @@
 // The instrument's C3 host (firmware/src/audio/EngineLanes.h, X04 #138 phase 2): ten lanes bound through the engine registry, drawing voices
 // from the one shared pool, with COLOUR after each lane's sum. Drum (mono, many voices) and Metal (kOneObject) are the registered engines it
 // is tested with; they stand for every C3 row.
+#include <unistd.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
+#include <string>
 #include <vector>
 
 #include "core/capacity/Voices.h"
@@ -638,6 +642,97 @@ int main() {
         const Two turned = swing(0, 0, [](int b) { return Move{0, 0, b < 60 || b >= 160 ? 0.0f : 0.2f}; }, 100);
         CHECK(std::fabs(peak(turned.l, 120, 140) - 0.4f * peak(still.l, 120, 140)) < 0.01f * at);
         CHECK(std::fabs(peak(turned.l, 200, 220) - 0.6f * peak(still.l, 200, 220)) < 0.01f * at);
+    }
+    {   // No engine stops on a value its knob cannot hold, and none answers with a sample that is no number. An engine's compile() trusts its values; the
+        // song's reader and each knob keep them in range, and what is left is a write the audio interrupt got into (a knob's range read, a kit landing, the
+        // value written to another engine). So a value that reads a table or bounds a loop is clamped where the engine reads it (the add-a-kernel skill),
+        // and this walks the registry to see that it is: every engine there is, by itself, a new one too, with any int16 in every parameter, by each way a
+        // sound is compiled (the lane's own patch, a note's locks, a patch made a step ahead). MODAL never came back from the first three (#2165).
+        alarm(240);
+        static const int16_t kNeverCameBack[][16] = {   // count-ok: MODAL's sixteen
+            {850, -52, 4, 144, 2, 500, 500, 110, 0, 36, 3050, 1000, 0, 193, 677, 168},
+            {650, 0, 0, 0, 1, 0, 0, 266, 508, 301, 6645, 30, 2, 80, 399, 0},
+            {550, 60, 8, 200, 4, 600, 1000, 3200, 150, 400, 8000, 60, 0, 135, 0, 0}};
+        const auto sounds = [](const engines::EngineDesc* d, const int16_t* v, int how, std::vector<float>& out) {
+            audio::VoicePool pool;
+            pool.init(cap::kVoices);
+            audio::EngineLanes h;
+            h.init(kSr, &pool, nullptr, nullptr);
+            const Values plain(d->id);
+            h.bind(0, d->id, how == 0 ? v : plain.engine, plain.colour, 1, 1);
+            for (int i = 0; i < 2 * cap::kLanes; ++i) h.settleChanges();
+            if (how == 2) h.compileSpare(0, v);
+            h.start(0, hit(0), how == 1 ? v : nullptr, how == 2);
+            run(h, 0, 4096, &out);
+            h.bind(0, d->id, plain.engine, plain.colour, 1, 1);   // and the sound a player would put back, that note still ringing: the lane comes back
+            for (int i = 0; i < 2 * cap::kLanes; ++i) h.settleChanges();
+            h.start(0, hit(0), nullptr, false);
+            run(h, 0, 4096, &out);
+        };
+        int engines = 0, outside = 0, trials = 0;
+        const auto tried = [&](const engines::EngineDesc* d, const Values& wild, const char* what) {
+            ++trials;
+            for (int i = 0; i < d->nParams; ++i) outside += wild.engine[i] < d->params[i].lo || wild.engine[i] > d->params[i].hi;
+            for (int how = 0; how < 3; ++how) {
+                std::vector<float> a;
+                sounds(d, wild.engine, how, a);
+                bool numbers = !a.empty();
+                for (const float x : a) numbers = numbers && std::fabs(x) < 1000.0f;   // (60 dB over full scale: a filter gone, not a level turned up; no number fails it too)
+                if (!numbers) {
+                    std::printf("   %s, %s, way %d: a sample that is no number:", d->name, what, how);
+                    for (int i = 0; i < d->nParams; ++i) if (wild.engine[i] < d->params[i].lo || wild.engine[i] > d->params[i].hi) std::printf(" %s=%d", d->params[i].name, wild.engine[i]);
+                    std::printf("\n");
+                }
+                CHECK(numbers);
+            }
+        };
+        const auto i16 = [](int at) { return (int16_t)(at > 32767 ? 32767 : at < -32768 ? -32768 : at); };
+        for (int k = 0; k < engines::count(); ++k) {
+            const engines::EngineDesc* const d = engines::at(k);
+            if (!d->compile) continue;
+            ++engines;
+            if (d->id == core::unit::Modal) for (const auto& never : kNeverCameBack) {
+                Values wild(d->id);
+                for (int i = 0; i < d->nParams; ++i) wild.engine[i] = never[i];
+                tried(d, wild, "a sound that never came back");
+            }
+            for (int all = 0; all < 4; ++all) {   // every value just over, just under, and at each end of int16
+                Values wild(d->id);
+                for (int i = 0; i < d->nParams; ++i) wild.engine[i] = i16(all == 0 ? d->params[i].hi + 1 : all == 1 ? d->params[i].lo - 1 : all == 2 ? 32767 : -32768);
+                tried(d, wild, "every value outside");
+            }
+            for (int i = 0; i < d->nParams; ++i) {   // one value outside, near and far, the rest as a new sound has them
+                const core::ParamDef& pd = d->params[i];
+                for (const int at : {-32768, pd.lo - 100, pd.lo - 1, pd.hi + 1, pd.hi + 100, 2 * pd.hi + 50, 32767}) {
+                    if (at < -32768 || at > 32767 || (at >= pd.lo && at <= pd.hi)) continue;
+                    Values wild(d->id);
+                    wild.engine[i] = (int16_t)at;
+                    tried(d, wild, "one value outside");
+                }
+                for (int o = 0; o < engines::count(); ++o) {   // what the one door gives: a value another engine's knob at that place could hold
+                    const engines::EngineDesc* const from = engines::at(o);
+                    if (from == d || i >= from->nParams) continue;
+                    for (const int at : {(int)from->params[i].lo, (int)from->params[i].hi, (from->params[i].lo + from->params[i].hi) / 2}) {
+                        if (at >= pd.lo && at <= pd.hi) continue;
+                        Values wild(d->id);
+                        wild.engine[i] = (int16_t)at;
+                        tried(d, wild, "another engine's value");
+                    }
+                }
+            }
+            uint32_t rnd = 0x9E3779B9u * (uint32_t)(k + 1);
+            for (int mix = 0; mix < 600; ++mix) {   // a third of them anywhere, the rest as a new sound has them
+                Values wild(d->id);
+                for (int i = 0; i < d->nParams; ++i) {
+                    rnd = rnd * 1664525u + 1013904223u;
+                    if ((rnd >> 28) < 5) wild.engine[i] = (int16_t)(rnd >> 8);
+                }
+                tried(d, wild, "a mix");
+            }
+        }
+        std::printf("  values outside their knobs' ranges: %d engines, %d sounds, %d values outside, all came back\n", engines, trials, outside);
+        CHECK(engines >= 8 && outside > 15000);   // count-ok: the engines there are, and that the trials were outside at all
+        alarm(0);
     }
     std::printf("%d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;

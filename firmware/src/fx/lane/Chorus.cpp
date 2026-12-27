@@ -3,10 +3,9 @@
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
-// CHORUS for one lane: one mono line read at two moving points, one a side. FLANGER is the same line, short, with its FEEDBACK let further up.
-//
-// COMB is the line at the length of a note, so what goes round it rings there and at every harmonic. NOTE counts from the song's key and glides, RATE and DEPTH
-// sweep it. FEEDBACK under the middle comes back turned over from a line half as long: the same note with its odd harmonics alone, hollow.
+// CHORUS and FLANGER: one mono line read at two moving points, one a side.
+// COMB is the line at the length of a note, so it rings there and at every harmonic. FEEDBACK under the middle comes back turned over from a line
+// half as long: the same note with its odd harmonics alone.
 namespace fx {
 namespace lane {
 namespace {
@@ -44,23 +43,23 @@ struct State {
     float sr;
     float base, baseTo, sweep, sweepTo, width, widthTo, fb, fbTo, tone, toneTo, cut, cutTo;   // samples; cycles for the width
     float inc, phase;
-    float back[kSides];   // where each side read last
+    float back[kSides];
     float hp, lp[kSides];
     bool set;
-    bool comb, combTo, turned;   // which loop plays; and, of COMB's, whether the line comes back turned over
-    float len;                   // COMB's line, a step behind `base` and `sweep`, so that a NOTE thrown over doesn't set out with a jerk
-    float in, out, loud;         // how strong it was lately, in and out, and what makes up for it
+    bool comb, combTo, turned;   // which loop plays; whether COMB's line comes back turned over
+    float len;                   // COMB's line, a step behind, so that a NOTE thrown over doesn't set out with a jerk
+    float in, out, loud;         // the level in and out, and the gain that evens them
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "CHORUS's state");
 
 void start(void* s, void*, float sr) { ((State*)s)->sr = sr; }
 
 constexpr float kNoteHz = 130.813f;      // C, the octave under the middle one: where NOTE is 0 in the key of C
-constexpr float kMostBack = 0.96f, kApart = 0.004f, kSwing = 0.65f;   // FEEDBACK all the way out; how much longer the right side's line is at full WIDTH; how far DEPTH sweeps, of the line's length
-constexpr float kLetGo = 1.0f / 256.0f;  // how fast the gain that evens it moves, a sample
-constexpr float kEar = 1.0f / 5000.0f, kMostLoud = 3.3f;   // how fast it is weighed, a sample; and what it is raised by at most
-constexpr float kLess = 0.175f, kMade = 1.0f / (4.0f * kLess * kLess);   // what goes into the loop, so that it has room to ring
-constexpr int kMost = 64;                // samples in one process()
+constexpr float kMostBack = 0.96f, kApart = 0.004f, kSwing = 0.65f;   // FEEDBACK at full; how much longer the right side's line is at full WIDTH; DEPTH's sweep, a share of the line
+constexpr float kLetGo = 1.0f / 256.0f;  // the evening gain's step a sample
+constexpr float kEar = 1.0f / 5000.0f, kMostLoud = 3.3f;   // the weighing's, a sample; the most it is raised by
+constexpr float kLess = 0.175f, kMade = 1.0f / (4.0f * kLess * kLess);   // into the loop: it needs room to ring
+constexpr int kMost = 64;
 
 DBOY_COLD Real real(const int16_t* v, int k) {
     switch (k) {
@@ -86,7 +85,7 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     s.combTo = v[MODEL] == COMB;
     if (s.combTo) {
         s.fbTo = (float)v[FEEDBACK] * 0.001f * kMostBack;
-        s.baseTo = expo(-v[NOTE] - 10 * song.key, s.sr / kNoteHz, s.sr / kNoteHz * 322.54f);   // (a thousand steps of 120 to the octave)
+        s.baseTo = expo(-v[NOTE] - 10 * song.key, s.sr / kNoteHz, s.sr / kNoteHz * 322.54f);   // a thousand steps of 120 to the octave
         s.sweepTo = (float)v[DEPTH] * 0.001f * kSwing * s.baseTo;
     }
     if (!s.set) {
@@ -97,7 +96,7 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     }
 }
 
-bool turns(const State& s) { return s.turned != (s.fbTo < 0.0f); }   // FEEDBACK is on its way through the middle
+bool turns(const State& s) { return s.turned != (s.fbTo < 0.0f); }
 
 float swept(State& s, int16_t* ring, const float* l, const float* r, float* ol, float* or_, int n) {
     const float ease = (float)n * (1.0f / 1024.0f);
@@ -111,12 +110,12 @@ float swept(State& s, int16_t* ring, const float* l, const float* r, float* ol, 
     const float inv = 1.0f / (float)n;
     float toA = s.base + s.sweep * lean::fastSinCycles(s.phase), toB, fbTo = s.fb + ease * (s.fbTo - s.fb);
     if (s.comb) {
-        const float most = 0.9f * (float)n;   // (a read passes over one sample at most)
+        const float most = 0.9f * (float)n;   // a read passes over one sample at most
         s.len += 4.0f * ease * (toA - s.len);
-        toA = (s.turned ? 0.5f : 1.0f) * s.len + 1.0f - 1.0f / s.tone;   // (the one-pole in the loop is late by the rest)
+        toA = (s.turned ? 0.5f : 1.0f) * s.len + 1.0f - 1.0f / s.tone;   // the one-pole in the loop is late by the rest
         toB = s.back[1] + lean::fclamp(toA * (1.0f + 2.0f * kApart * s.width) - s.back[1], -most, most);
         toA = s.back[0] + lean::fclamp(toA - s.back[0], -most, most);
-        if (turns(s) && (fbTo < 0.0f) != s.turned) fbTo = 0.0f;   // (past the middle only once the line has turned over)
+        if (turns(s) && (fbTo < 0.0f) != s.turned) fbTo = 0.0f;   // past the middle only once the line has turned over
     } else
         toB = s.base + s.sweep * lean::fastSinCycles(s.phase + s.width);
     toA = fmaxf(toA, 2.0f);
@@ -126,19 +125,18 @@ float swept(State& s, int16_t* ring, const float* l, const float* r, float* ol, 
     const float cut = s.cut, tone = s.tone, dfb = inv * (fbTo - s.fb);
     float fb = s.fb;
     const int w = s.w;
-    // Each side's read steps through the line one sample at a time, but for the odd one passed twice or passed over. The loop runs between those, and up
-    // to the ring's end, with two mixes that slide
+    // Runs between the odd sample passed twice or passed over, and up to the ring's end
     ba += da;
     bb += db;
     int ia = (int)ba + 1, ib = (int)bb + 1;
-    float fa = (float)ia - ba, fe = (float)ib - bb;   // how far past the line's sample
+    float fa = (float)ia - ba, fe = (float)ib - bb;
     ia = w - ia;
     ib = w - ib;
     const auto settle = [](float& f, int& at) {
         if (f < 0.0f) { f += 1.0f; --at; }
         else if (f >= 1.0f) { f -= 1.0f; ++at; }
         at &= kMask;
-        return at == kMask ? 1 : kMask - at;   // (from the ring's last sample to its first: one)
+        return at == kMask ? 1 : kMask - at;
     };
     for (int i = 0; i < n;) {
         const int endA = settle(fa, ia), endB = settle(fe, ib), at = (w + i) & kMask;
@@ -170,11 +168,10 @@ float swept(State& s, int16_t* ring, const float* l, const float* r, float* ol, 
     s.back[0] = toA; s.back[1] = toB;
     s.fb = fbTo; s.hp = hp; s.lp[0] = la; s.lp[1] = lb;
     s.w = (w + n) & kMask;
-    return pk + 0.0f * (s.hp + s.lp[0] + s.lp[1]);   // (fmaxf drops what is not a number: this shows it)
+    return pk + 0.0f * (s.hp + s.lp[0] + s.lp[1]);   // lets NaN through
 }
 
-// COMB: what rings adds up, so less goes in, and it comes out as loud as it went in over an eighth of a second. Another loop, or its FEEDBACK through
-// the middle, goes down, over and up again on the same gain
+// COMB rings, so less goes in, and it is evened over an eighth of a second. A change of loop goes down, over and up again on the same gain.
 DBOY_COLD float evened(State& s, bool over, int16_t* ring, const float* l, const float* r, float* ol, float* or_, int n) {
     float x[kMost] = {}, came = 0.0f, went = 0.0f;
     const float in = s.comb ? kLess : 0.5f, most = (float)n * kLetGo, was = s.loud;
@@ -211,7 +208,7 @@ float cost(const int16_t* v) { return v[MODEL] == COMB ? 0.68f : 0.52f; }
 
 const Preset kPresets[] = {
     // WET, MODEL, RATE, DEPTH, DELAY, FEEDBACK, WIDTH, TONE, LOW CUT
-    {"TWO PLAYERS", {350, CHORUS, 400, 250, 550, 0, 700, 800, 500}},   // count-ok: values, as the rows below
+    {"TWO PLAYERS", {350, CHORUS, 400, 250, 550, 0, 700, 800, 500}},   // count-ok: values
     {"WIDE EYES", {600, CHORUS, 250, 700, 700, 100, 1000, 850, 400}},
     {"GLASS EDGE", {550, FLANGER, 720, 450, 300, 700, 800, 950, 500}},
     {"SEASICK", {800, CHORUS, 430, 1000, 900, 250, 600, 650, 300}},
@@ -225,8 +222,8 @@ extern const EffectDesc kChorus;
 constexpr EffectDesc kChorus = {
     core::unit::LaneChorus, "CHORUS", kDefs, kParams, kPages, kModels, Mix::Power, sizeof(State), kRing * sizeof(int16_t), 0.1f,
     {{RATE, 1000}, {DEPTH, 1000}, {FEEDBACK, 1000}, {TONE, 1000}
-     , {NOTE, 240}   // two octaves
-    },   // count-ok: how far a mover takes each
+     , {NOTE, 240}
+    },   // count-ok: mover reach
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
     false, nullptr, nullptr, nullptr, nullptr, real};
 static_assert(fitsCaps(kChorus), "CHORUS fits its unit");
