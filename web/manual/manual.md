@@ -825,11 +825,11 @@ The list is in `MY FOLLY` on the card, in `FINDS.TXT`. An update leaves it alone
 
 {{shot:project-midi|LANES: what comes in for each lane, and where it goes out.}}
 
-Hold {{key:SHIFT}} and press {{key:INFO}}. `CABLES` says how the MIDI and SYNC sockets are used. It belongs to the instrument, and no song changes it. {{key:FACE ON}} goes to `LANES`: a wire on the left is what plays a lane, a wire on the right is where it sends its notes. The knobs are for the lane on screen, and they stay with the song.
+Hold {{key:SHIFT}} and press {{key:INFO}}. `CABLES` says how the MIDI and SYNC sockets are used. It belongs to the instrument: no song changes it, and undo does not turn it back. {{key:FACE ON}} goes to `LANES`: a wire on the left is what plays a lane, a wire on the right is where it sends its notes. The knobs are for the lane on screen, and they stay with the song.
 
 {{shot:cables_led|CABLES: another machine's clock comes in on the left, and leads.}}
 
-What runs along a wire is what is on that cable now. Beads are a clock, a big one for each beat, and a window lights when its lane plays. The lamp burns at whoever leads: on a pole, or under the roof when Folly keeps its own time. So if nothing moves on the wire, nothing comes in.
+What runs along a wire is what is on that cable now. Bright runs are a clock, a long one for each beat, and a window lights when its lane plays. The last note that came in stands beside MIDI IN. The lamp burns at whoever leads: on a pole, or under the roof when Folly keeps its own time. So if nothing moves on the wire, nothing comes in.
 
 {{knobs:INFO/CABLES}}
 {{knobs:INFO/LANES}}
@@ -874,7 +874,7 @@ Hold {{key:TEMP}}, turn a few knobs, and let go. The song goes home, and the ped
 It is CC 89. To use another pedal, hold {{key:INFO}}, press {{key:TEMP}} and move the pedal.
 
 ### From a pedal or a controller
-These work on every channel, with nothing to teach. A program change is the exception: many keyboards send one with every sound, so it loads a song only once `SONG CHANGE` is on. It is on the setup page while you hold {{key:KNOBS}}.
+These work on every channel, with nothing to teach. A program change is the exception: many keyboards send one with every sound, so it loads a song only once `SONG CHANGE` is on. It is on `CABLES` while you hold {{key:KNOBS}}.
 
 {{mdtable:docs/MIDI.md}}
 

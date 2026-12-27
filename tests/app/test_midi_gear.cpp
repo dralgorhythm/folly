@@ -835,6 +835,18 @@ static void whoLeads() {
 
 // SENDS lets out what it says and nothing else
 static void whatGoesOut() {
+    {   // CABLES draws the clocks that went out, not those that might have: none while Folly waits for a leader that is gone
+        std::unique_ptr<Project> a(new Project);
+        makeSong(*a, "A SONG", 1, 120, 1);
+        Rig r(*a);
+        const auto counted = [&] { return (int)(uint8_t)r.tp->ticksOut; };
+        r.lead(120); r.send(midi::Type::Start); r.seconds(3);
+        const int went = (int)r.f.clocks.size();
+        ok(went > 100 && counted() == (went & 255), "every clock out is counted: " + std::to_string(counted()) + " of " + std::to_string(went));
+        ok((int)((r.tp->ticksOut >> 8) / Arrivals::kFine) - (int)(r.f.clocks.back() * 1000) <= 1, "and the last one's time is when it went");
+        r.lead(0); r.seconds(3);
+        ok(r.tp->playing && counted() == (went & 255) && !r.ui->cable(Ui::TicksOut).on, "the leader gone: nothing runs out");
+    }
     std::unique_ptr<Project> a(new Project);
     for (int s = 0; s <= kWires[(int)Wire::Sends].top; ++s) for (const int who : {0, 1}) {
         makeSong(*a, "A SONG", 1, 120, who);

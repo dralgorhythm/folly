@@ -3185,12 +3185,17 @@ void Ui::tick() {
     if (ease_.on()) dirty();   // a scene still on its way to its values
     if (chase_.on) dirty();   // a runner still on its way
     const int shown = tp_.playing ? tp_.shownStep : -1;
+    if (tp_.playGen != shownRun_) for (Arrivals& a : cables_) if (&a >= cables_ + TicksOut) a.again();
     if (const uint32_t run = tp_.playGen; shown != lastShown_ || run != shownRun_) { lastShown_ = shown; shownRun_ = run; shownAt_ = now; dirty(); }   // (a leader can begin again on the step it stopped on)
     if (const bool waits = waitsForClock(); waits != waited_) { waited_ = waits; dirty(); }
     if (ps.mode == Mode::Play || onWires())
         if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; dirty(); }
-    const bool ticked = ticksIn_.look(tp_.ticksIn, now), pulsed = pulsesIn_.look(tp_.pulsesIn, now);
-    if (ticked || pulsed || ticksIn_.on || pulsesIn_.on || tp_.playing) wiresAt_ = now;
+    {
+        const uint32_t words[] = {tp_.ticksIn, tp_.pulsesIn, tp_.ticksOut, tp_.pulsesOut}, tempo = (uint32_t)tempoHeard(pj_, tp_, pj_.grounds[tp_.pat].bpm);
+        const uint32_t likely[] = {0, 0, tempo * 24, tempo * (uint32_t)tp_.wires.rateOut()};   // count-ok: MIDI's clocks a beat
+        for (int i = 0; i < kCables; ++i) if (cables_[i].look(words[i], now, likely[i]) || cables_[i].on) wiresAt_ = now;
+        if (tp_.playing) wiresAt_ = now;
+    }
     if (onCables() && now - wiresAt_ < 600) dirty();   // what runs along its wires, and fades when it ends
     if (heardLately_ && now - heardAt_ >= 2000) { heardLately_ = false; if (onWires()) dirty(); }
     if (const uint8_t n = tp_.notesHeard; n != heardCount_) { heardCount_ = n; heardAt_ = now; heardFresh_ = heardLately_ = true; if (onWires()) dirty(); }

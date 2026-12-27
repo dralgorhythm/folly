@@ -350,6 +350,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void clockTick();
     void addExtStep();
     void releaseHeld(MidiHeld& m);
+    uint32_t stamp() const;
     void sendByte(uint8_t b, bool passed = false);
     void pulseTick(uint32_t n, uint32_t frames);
     bool hears(app::Wire w) const;
