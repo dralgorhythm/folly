@@ -9078,6 +9078,52 @@ static void testSecondEvening() {
         r.key(Key::SongK);
         ok(has(r.toast(), "UNDONE: PASTE ON GROUND 2") && groundEmpty(*r.pj, r.pj->grounds[1]) && r.pj->sounds[empty].engine == core::kNoUnit, "UNDO takes all of it back: " + r.toast());
     }
+    {   // playing: C, the next Ground, P. The paste would change nothing on the Ground it came from, so it is meant for the one that waits
+        Rig r;
+        starter(r, "PORCH LIGHT");
+        const auto quiet = [&]() { r.sv.now += 3000; r.ui->tick(); };
+        r.key(Key::Play); r.run(6000); r.ui->tick();
+        const Ground one = r.pj->grounds[0], two = r.pj->grounds[1];
+        const auto twoAsWas = [&]() { return !memcmp(&r.pj->grounds[1], &two, sizeof two); };
+        ok(memcmp(one.steps, two.steps, sizeof one.steps) != 0, "two Grounds that differ");
+        r.shiftKey(Key::Copy); quiet();
+        r.key(Key::Right);
+        ok(r.tp.playing && r.tp.pat == 0 && r.tp.nextPat == 1, "Ground 2 waits for its line");
+        r.shiftKey(Key::Paste);
+        ok(has(r.toast(), "PASTED TO GROUND 2") && !memcmp(r.pj->grounds[1].steps, one.steps, sizeof one.steps), "the Ground goes where the player turned, and the words say it: " + r.toast());
+        ok(!memcmp(&r.pj->grounds[0], &one, sizeof one) && r.tp.pat == 0 && r.tp.nextPat == 1, "the Ground that plays is as it was, and the next still waits");
+        quiet();
+        r.key(Key::SongK);
+        ok(has(r.toast(), "STAYING ON GROUND 1") && r.tp.nextPat < 0 && !twoAsWas(), "UNDO calls off what waits first, as ever: " + r.toast());
+        quiet();
+        r.key(Key::SongK);
+        ok(has(r.toast(), "UNDONE: PASTE ON GROUND 2") && twoAsWas(), "and then takes the paste back, by its Ground: " + r.toast());
+        quiet();
+        r.key(Key::Right); r.tap(2); r.key(Key::Copy); quiet();   // a lane, the same way
+        r.key(Key::Paste);
+        ok(r.tp.nextPat == 1 && has(r.toast(), "PASTED: G2 LANE 3") && !memcmp(&r.pj->grounds[1].steps[stepPos(2, 0)], &one.steps[stepPos(2, 0)], sizeof(StepCore) * kMaxSteps), "a lane pasted on itself goes to the Ground that waits: " + r.toast());
+        quiet();
+        r.key(Key::SongK); quiet(); r.key(Key::SongK);
+        ok(has(r.toast(), "UNDONE: PASTE ON LANE 3 OF GROUND 2") && twoAsWas(), "and UNDO names it: " + r.toast());
+        quiet();
+        r.key(Key::Right); r.tap(4); r.key(Key::Paste);   // another lane: that changes something here, so it is meant here
+        ok(r.tp.nextPat == 1 && has(r.toast(), "PASTED TO LANE 5") && twoAsWas() && !memcmp(&r.pj->grounds[0].steps[stepPos(4, 0)], &one.steps[stepPos(2, 0)], sizeof(StepCore) * kMaxSteps), "a lane pasted on another lane stays on the Ground that plays: " + r.toast());
+        quiet();
+        r.key(Key::SongK); quiet(); r.key(Key::SongK); quiet();
+        ok(!memcmp(&r.pj->grounds[0], &one, sizeof one), "(the Ground is the copy again)");
+        r.key(Key::Right);
+        r.pj->grounds[0].steps[stepPos(0, 3)].vel ^= 1;   // (the Ground has changed since the copy)
+        r.shiftKey(Key::Paste);
+        ok(r.tp.nextPat == 1 && has(r.toast(), "PASTED TO GROUND 1") && twoAsWas() && !memcmp(r.pj->grounds[0].steps, one.steps, sizeof one.steps), "a Ground that is no longer the copy takes the paste itself, as ever: " + r.toast());
+    }
+    {   // stopped, the next Ground is there at once, and nothing waits: as ever
+        Rig r;
+        starter(r, "PORCH LIGHT");
+        const Ground one = r.pj->grounds[0];
+        r.shiftKey(Key::Copy);
+        r.shiftKey(Key::Paste);
+        ok(has(r.toast(), "PASTED TO GROUND 1") && !memcmp(r.pj->grounds[0].steps, one.steps, sizeof one.steps), "stopped, a paste on itself stays: " + r.toast());
+    }
 }
 
 // PROJECTS: CURSOR and CHARACTER say what a song's name waits for (#1112)
