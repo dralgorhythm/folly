@@ -10,6 +10,8 @@
                                                              control on, how many blocks came late all the same, and how much of the effects was left
     ... --control --ahead                                    ... spending the block made ahead (DBOY_AUDIO_AHEAD), as the firmware does
     ... --slots 4 --control --ahead --knobs                  ... and with what no Starter does: LOW CUT, TILT and WIDTH up on ten lanes, DIFFUSION, LOOP IN and the mix's four gold Movers
+    tools/board_cost.py [FIRMWARE_BUILD] --as-card           ... as a card's SONGS part plays them, 30 s each with FILL held from the middle on: only this may be set beside a card's log (load_max, load_avg),
+                                                             and with a build that has DBOY_BOARD_SESSION and DBOY_SEQ_CYCLES on, as a card's has: its clocks cost 1 to 2 points. With --why, a block of that table
     ... --cold                                               ... each block starting with no code in the cache, as after a main loop that ran much of its own.
                                                              The board lies between this and the table without it: for where code runs from, look at both
     tools/board_cost.py [FIRMWARE_BUILD] --starters [BASE]   each Starter's dearest block while its tune plays twice, exit 1 over STARTER_MOST: two and a half minutes, or
@@ -53,6 +55,7 @@ BLOCK = 520e6 * 32 / 44100
 LATE, AHEAD = 0.93, 0.75   # of a block: one that has only its own time; the mean over a quarter of a second
 QUARTER = 344              # blocks
 DEMO_SONG, FIRST_STARTER = 2, 3          # their rows (tests/qemu/board.cpp Row)
+CARD_BLOCKS, CARD_FILL = 41344, 20672    # 30 s, and the block FILL goes down in: a part of a card's SONGS (firmware/src/board/SessionParts.cpp)
 STARTER_BLOCKS = 19000     # four bars of the slowest Starter, 72 BPM
 STARTER_TWICE = 37000      # and its tune twice: the bar where it begins again has the last one's tails under it, and was RUSH HOUR's dearest
 STARTER_MOST = 70          # % of a block on the Starter's card kit, no effect added: over about 70 the load control rests most of what a player adds (#1456)
@@ -215,10 +218,10 @@ def on_card(board, tmp):
     return songs
 
 
-def table(board, blocks, rows, slots, control, cards={}, knobs=0):
+def table(board, blocks, rows, slots, control, cards={}, knobs=0, fill=0):
     rows = rows or range(int(board.run([]).split()[0]))
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        played = list(pool.map(lambda r: board.run([*cards.get(r, [r, r + 1]), blocks, *slots, control, knobs], board.plugin), rows))
+        played = list(pool.map(lambda r: board.run([*cards.get(r, [r, r + 1]), blocks, *slots, control, knobs, fill], board.plugin), rows))
     dearest = []   # (song, % of a block, the block)
     print(f"{'row':>3} {'song':<17} {'mean':>5} {'most':>5} {'at':>6} | {'lanes':>5} {'smplr':>5} {'fx':>5} {'reverb':>6} {'seq':>5} | room: {'alone':>5} {'ahead':>5}   % of a block" + (" | late, rungs, own effects left" if control else ""))
     for r, out in zip(rows, played):
@@ -373,10 +376,10 @@ def spread(blocks, count):
     return list(range(first, blocks, step))
 
 
-def why(board, tmp, row, block, blocks, slots, control, cards, knobs):
+def why(board, tmp, row, block, blocks, slots, control, cards, knobs, fill):
     which = spread(blocks, WHY_MEAN) if block == "mean" else [int(block)]
     code, data, kinds, ran = (collections.Counter() for _ in range(4))
-    for pc, a, kind, n in logged(board, (row, *slots, control, knobs), which, os.path.join(tmp, "why"), cards):
+    for pc, a, kind, n in logged(board, (row, *slots, control, knobs, fill), which, os.path.join(tmp, "why"), cards):
         n /= len(which)
         cost = n * COSTS[kind]
         if kind == "insn":
@@ -496,6 +499,7 @@ def main():
     ap.add_argument("--control", action="store_true")
     ap.add_argument("--ahead", action="store_true")
     ap.add_argument("--knobs", action="store_true")
+    ap.add_argument("--as-card", action="store_true")
     ap.add_argument("--cold", action="store_true")
     ap.add_argument("--bare", action="store_true")
     ap.add_argument("--itcm", action="store_true")
@@ -523,7 +527,8 @@ def main():
         if a.watch:
             return watch(board, tmp, os.path.abspath(a.watch))
         cards = {} if a.bare else on_card(board, tmp)
-        why(board, tmp, int(a.why[0]), a.why[1], a.blocks, slots, control, cards, int(a.knobs)) if a.why else table(board, a.blocks, a.rows, slots, control, cards, int(a.knobs))
+        blocks, held = (CARD_BLOCKS, CARD_FILL) if a.as_card else (a.blocks, 0)
+        why(board, tmp, int(a.why[0]), a.why[1], blocks, slots, control, cards, int(a.knobs), held) if a.why else table(board, blocks, a.rows, slots, control, cards, int(a.knobs), held)
 
 
 if __name__ == "__main__":
