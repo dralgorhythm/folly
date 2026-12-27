@@ -409,7 +409,7 @@ Press {{key:SHIFT}} + {{key:NOTES}} again, or {{key:HOME}}, and the lane keys ar
 
 An engine is a way of making sound. To hear what one can do, turn {{knob:SOUNDS/ENGINE}} on {{key:SOUNDS}}: the shelf holds its sounds alone.
 
-To put your lane on another engine and keep the rest, hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}}: `SAMPLER`, then every engine. The top left knob of EXCITE does the same while you hold {{key:KNOBS}}. Stop on one and the lane plays a plain sound that suits its job, for you to shape. Its notes, its colour and its effects stay. Step locks on the old engine's knobs go, and the screen says how many. Turn back before you leave the page and your own sound is there again, locks and all, and one {{key:UNDO}} takes back the whole turn.
+To put your lane on another engine and keep the rest, hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}}: `SAMPLER`, then every engine. The top left knob of EXCITE does the same while you hold {{key:KNOBS}}. Stop on one and the lane plays a plain sound that suits its job, for you to shape. Its notes, its colour and its effects stay. Step locks on the old engine's knobs go, and the screen says how many. Turn back before you touch another knob or leave the page, and your own sound is there again, locks and all. After that {{key:UNDO}} brings it back.
 
 {{engines}}
 

@@ -28,7 +28,7 @@ const ParamDef kDefs[kParams] = {
     {"KEEP LOW", 0, 1000, 400, core::Display::Permille, 0, nullptr},
     {"TONE", 0, 1000, 1000, core::Display::Permille, core::kLive, nullptr},
 };
-const uint8_t kPages[1][cap::kPageKnobs] = {{DISTANCE, BEND, ECHO, SHORE, WIDTH, KEEP_LOW, TONE, WET}};
+const uint8_t kPages[1][cap::kPageKnobs] = {{DISTANCE, BEND, ECHO, SHORE, WIDTH, TONE, KEEP_LOW, WET}};
 
 constexpr int kGroup = 8, kGroups = 11, kNear = 2;   // the row: all-passes in a group, groups, and the fewest that sound
 constexpr int kRate = 4, kMost = 64 / kRate;         // the row's rate is the lane's over kRate; its samples in the longest process()

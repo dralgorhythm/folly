@@ -304,8 +304,8 @@ int main() {
 
 
     // MIX: the lane's eight knobs, and everything's behind them while SHIFT is held
-    ok(bindAt(mix, 0).bd == BD::PartLevel && bindAt(mix, 1).bd == BD::LanePan && bindAt(mix, 5).bd == BD::LanePump && bindAt(mix, 6).bd == BD::SendA && bindAt(mix, 7).bd == BD::SendB,
-       "MIX, the lane's: LEVEL PAN . . / . PUMP DELAY REVERB");
+    ok(bindAt(mix, 0).bd == BD::SendB && bindAt(mix, 1).bd == BD::LanePan && bindAt(mix, 5).bd == BD::LanePump && bindAt(mix, 6).bd == BD::SendA && bindAt(mix, 7).bd == BD::PartLevel,
+       "MIX, the lane's: REVERB PAN . . / . PUMP DELAY LEVEL");
     ok(bindAt(mix, 2).bd == BD::LaneLow && bindAt(mix, 3).bd == BD::LaneHigh && bindAt(mix, 4).bd == BD::LaneComp, "and between them LOW, HIGH, COMP");
     mix.theatre()->settle(0, true);
     const auto fxAt = [&](int i, int16_t v) { return bindAt(mix, i).id == FxMode::FxParam && bindAt(mix, i).arg == v; };
