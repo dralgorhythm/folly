@@ -24,7 +24,7 @@ from concurrent.futures import ThreadPoolExecutor
 import qemu_kernels
 
 COLD = re.compile(r"prepare|noteOn|noteOff|assign|setNoteHz|Table|Generator|gateOn|gateOff|landLayout|landMorph|startMorph|latch|Pending|"
-                  r"resolve|recompute|trigger|[Ss]et[A-Z]|Steal|plaits|panic|reset|Reset|reshape|Request|request|bind|Bind|seed|Seed|"
+                  r"resolve|recompute|trigger|[Ss]et[A-Z]|Steal|panic|reset|Reset|reshape|Request|request|bind|Bind|seed|Seed|"
                   r"^__|Error_Handler|HAL_|rem_pio|^cos|^sin|^pow|^exp|^log|^tan|memcpy|memset|init|Init|Lanes|lanes")
 HOT_FIRST = re.compile(r"processPoly|processMono|midPass|ampPass|processSample|chainPre|filterStage|foldPair|modulateSample|processCore|"
                        r"processPost|finishBody|finishSample|slotArm|singleArm|stackSample|fmLeg|ringLeg|decimate|Oversampler|AdaaSoftClip|"
@@ -72,8 +72,7 @@ def per_sample(elf, objdump, nm, roots=None):
         seen.add(f)
         stack.extend(calls[f])
     demangled = dict(zip(sorted(seen), subprocess.run(["c++filt"], input="\n".join(sorted(seen)), capture_output=True, text=True).stdout.split("\n")))
-    hot = [f for f in seen if f in size and not COLD.search(demangled.get(f, f).split("(")[0].split("::")[-1]) and not f.startswith("plaits")
-           and "plaits" not in demangled.get(f, f)]
+    hot = [f for f in seen if f in size and not COLD.search(demangled.get(f, f).split("(")[0].split("::")[-1])]
     first = [f for f in hot if HOT_FIRST.search(demangled.get(f, f))]
     return hot, first, size, addr, seen
 

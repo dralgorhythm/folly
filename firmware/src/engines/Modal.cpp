@@ -1,7 +1,7 @@
 // The Modal engine (engines/Modal.h). Written natively from public techniques: the coupled-form (Gold-Rader) two-pole resonator, mode ratios
 // from the physics literature (Bessel zeros for the membrane, Raman's harmonic tabla, the free-free Euler-Bernoulli bar, a marimba bar's 1:4:10
 // tuning, a church bell's hum-prime-tierce-quint-nominal series), the lean voice's polynomials for every exp2 and sine. Rings' resonator and
-// Plaits' modal voice (MIT, vendored) were read for reference only: both remake coefficients every block, which is the cost this kernel avoids.
+// Plaits' modal voice (MIT) were read for reference only: both remake coefficients every block, which is the cost this kernel avoids.
 #include "engines/Modal.h"
 
 #include <math.h>

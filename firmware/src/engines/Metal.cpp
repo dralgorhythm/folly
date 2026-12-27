@@ -1,6 +1,6 @@
 // The Metal engine (engines/Metal.h). Written natively from public techniques: the 808's six Schmitt-trigger squares and its cowbell's two
 // (published circuit values), a struck plate's mode ratios, Simper's SVF for the bands and the high-pass, the lean voice's polynomials for every
-// per-block exp2. Plaits' drums/hi_hat.h (MIT, vendored) was read for reference only.
+// per-block exp2. Plaits' drums/hi_hat.h (MIT) was read for reference only.
 #include "engines/Metal.h"
 
 #include <math.h>

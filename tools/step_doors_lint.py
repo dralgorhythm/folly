@@ -35,7 +35,6 @@ RAW_KNOWS = {"firmware/src/app/Model.h": "the doors themselves, and a Phrase's, 
              "tests/play/test_print.cpp": "reads a PrintPlan's steps, which hold the ring's notes before applyPrint",
              "tests/storage/V10File.h": "the typical project of the file tests: stored bytes whatever they mean, and what an older file held",
              "tests/storage/test_project_file_v10.cpp": "what a file stores, byte for byte, and the positions an older file held",
-             "tests/ref/src/app/FactoryProjects.cpp": "the retired engine's reference project, kept as it was",
              "tools/step_doors_lint.py": "this lint's own examples"}
 TOPS = ("firmware", "tests", "web", "tools")
 KINDS = (".h", ".hpp", ".c", ".cc", ".cpp", ".inc", ".def", ".py", ".js", ".mjs")

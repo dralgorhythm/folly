@@ -1,6 +1,6 @@
 // The FM engine (engines/Fm.h). Written natively from public techniques: Chowning's two-operator FM, the DX7's averaged one-sample operator
 // feedback, Carson's rule for the band limit, and one branch-free sine kernel (sinFromCrest) for every operator. Plaits' fm/operator.h
-// and fm_engine (MIT, vendored) were read for reference only; that engine oversamples 4x, this one holds the index under the band instead.
+// and fm_engine (MIT) were read for reference only; that engine oversamples 4x, this one holds the index under the band instead.
 #include "engines/Fm.h"
 
 #include <math.h>

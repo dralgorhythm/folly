@@ -324,6 +324,15 @@ void testDotSlips() {
         r.key(k);
         r.sv.now += 1000;
     }
+    const auto made = [&] { int n = 0; for (int g = 0; g < cap::kGrounds; ++g) n += memcmp(&was->grounds[g], &r.pj->grounds[g], sizeof(Ground)) != 0; return n; };
+    r.ui->keyDown(Key::Shift); r.key(Key::Add); r.sv.now += 60; r.key(Key::Add); r.ui->keyUp(Key::Shift);
+    ok(made() == 1, "nine dots and the dot, bounced: one Ground, not two alike (" + std::to_string(made()) + ")");
+    r.key(Key::SongK);
+    ok(same(), "(and UNDO)");
+    r.sv.now += 1000;
+    r.ui->keyDown(Key::Add); r.sv.now += 500; r.ui->turn(0, 1); const std::string said = r.toast(); r.ui->keyUp(Key::Add);
+    ok(same() && has(said, "TO TURN A KNOB"), "the dot held and a knob: it says why nothing turns: " + said);
+    r.sv.now += 1000;
     r.ui->keyDown(Key::Shift); r.tap(0); r.ui->keyUp(Key::Shift);
     const int at = r.ring.lastStep();
     const std::unique_ptr<Rig> late(new Rig);

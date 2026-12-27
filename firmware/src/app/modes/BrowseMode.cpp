@@ -606,7 +606,7 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
         case BrowseLane: c.label.add("CHARACTER"); { const char ch = keepName_[keepCur_]; c.value.add(ch && ch != ' ' ? Str<2>().ch(ch).c_str() : "SPACE"); } return true;
         case Instrument: c.label.add("KEEPS"); c.value.add("THIS SONG'S"); c.ro = true; return true;
         case BrowseOk: c.label.add(GLYPH_OK); c.value.add("KEEPS IT"); c.ro = true; return true;
-        case BrowsePreview: c.label.add(GLYPH_RING " TWICE"); c.value.add("DELETES YOURS"); c.ro = true; return true;
+        case BrowsePreview: c.label.add(GLYPH_RING " + " GLYPH_OK); c.value.add("DELETES YOURS"); c.ro = true; return true;
         default: break;
     }
     if (kits_) switch (bd.id) {

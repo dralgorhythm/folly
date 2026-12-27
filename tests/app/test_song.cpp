@@ -264,6 +264,12 @@ static void testOneChange() {
     ok(r.pj->rowLen == 2 && has(r.toast(), "NO CHANGES"), "with none there the small ring says so, and never takes the slot: " + r.toast());
     r.key(Key::Left); r.marked(Key::Clear);
     ok(r.pj->rowLen == 1, "on SONG it takes the slot");
+    rest();
+    r.key(Key::Clear); r.sv.now += 60; r.key(Key::Ok);
+    ok(r.pj->rowLen == 1, "three bars rolled off the small ring adds no slot");
+    rest();
+    r.key(Key::Ok);
+    ok(r.pj->rowLen == 2, "on its own it does");
 }
 
 // Typing a song: each message names the slot it wrote, and PLAY starts where the typing did (audit finding 6), unless a slot was picked since
