@@ -116,7 +116,6 @@ extern "C" void System_Initialize() {
     MX_I2C3_Init();
     MX_I2C4_Init();
     MX_I2S3_Init();
-    // MX_SDMMC2_SD_Init();
     midi::setUpPorts();
     startTimers();
 }

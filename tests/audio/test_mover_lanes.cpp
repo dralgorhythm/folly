@@ -223,7 +223,7 @@ struct Pad {
     bool parted = false;
     Pad() {
         pool.init(cap::kVoices);
-        lanes.init((float)kRate, &pool, nullptr, nullptr);
+        lanes.init((float)kRate, &pool, nullptr);
         for (int i = 0; i < d->nParams; ++i) params[i] = d->params[i].def;
         for (int i = 0; i < engines::colour::kParams; ++i) colour[i] = engines::colour::kParamDefs[i].def;
         lanes.bind(0, core::unit::Prism, params, colour, 4, 1);

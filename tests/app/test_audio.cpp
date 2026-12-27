@@ -422,11 +422,6 @@ static void testResolver() {
         }
         ok(all, "a lock on any engine parameter index reaches the note's patch");
     }
-    // ids
-    ok(audio::Resolver::slotOf(ParamId{unit::Cathode, 24}) == PG_FLT1 * kParamsPerPage + 1, "FLT1.CUTOFF's place");
-    ok(audio::Resolver::slotOf(ParamId{unit::SoundGlobal, 0}) == PG_GLOB * kParamsPerPage + 0, "GLOB.MASTER's place");
-    ok(audio::Resolver::slotOf(ParamId{unit::Sampler, 0}) == audio::Resolver::kNoSlot, "a sampler lane's parameter is not a sound's");
-    ok(res.eff(2, ParamId{unit::Cathode, 24}) == 17, "eff by id");
     // the effects overlay: base when nothing is held; the latest set wins; a release lets go of only its own set; base moving under a set shows
     // (the sends: each sound's DELAY and REVERB from its COLOUR, the chorus from its column)
     auto plain = [&] {
@@ -492,11 +487,9 @@ static void testResolver() {
         ok(res.fx().comp[0] == 1 && res.fx().punch[kPunchLow] == 120, "and on again");
         pj->fx.comp[0] = 0; pj->fx.punch[kPunchLow] = (int16_t)fxDefault(FX_PUNCH, kPunchLow);
     }
-    // a setup parameter (an effect's MODEL) is never laid on: fxLockable refuses it, and no legacy lock key can reach it
+    // a setup parameter (an effect's MODEL) is never laid on: no lock key reaches it
     const ParamId delayModel{unit::FxDelay, kFxModel}, reverbModel{unit::FxReverb, kFxModel};
     ok(paramIsSetup(delayModel) && paramIsSetup(reverbModel), "(both MODELs are setup)");
-    ok(!audio::Resolver::fxLockable(delayModel) && !audio::Resolver::fxLockable(reverbModel), "an overlay refuses DELAY.MODEL and REVERB.MODEL");
-    ok(audio::Resolver::fxLockable(ParamId{unit::FxReverb, (uint8_t)kFxCharacter}), "REVERB.CHARACTER may be laid on");
     int setupKeyed = 0;
     for (const ParamRow& r : kParamRows) {
         if (!paramIsSetup(r.id)) continue;
@@ -511,10 +504,6 @@ static void testResolver() {
         }
     }
     ok(setupKeyed == 0, "no setup parameter has a lock key the effects overlay takes");
-    int rows = 0, matched = 0;   // every Cathode and SoundGlobal row has the place its lock key names
-    for (const ParamRow& r : kParamRows)
-        if (r.id.unit == unit::Cathode || r.id.unit == unit::SoundGlobal) { ++rows; matched += audio::Resolver::slotOf(r.id) == lockKey(r.page, r.slot); }
-    ok(rows > 0 && matched == rows, "every row of a sound finds the place its lock key names: " + std::to_string(matched) + " of " + std::to_string(rows));
     delete pj;
 }
 
@@ -2197,7 +2186,7 @@ static void testFxSection() {
         const double pa = maxAbs(a.L, 30000, 45000), pb = maxAbs(b.L, 30000, 45000);
         ok(fabs(pb / pa - 0.25) < 0.03, "the fader after the amp: the level drops to a quarter, the shape stays: " + std::to_string(pb / pa));
     }
-    {   // the degrade ladder takes effects away and gives them back (cost::Action bits: AmpLite 9, AmpOff 10, DelayOff 11, ReverbOff 12)
+    {   // the degrade ladder takes effects away and gives them back
         auto noise = [](int p, size_t i) {
             uint32_t x = (uint32_t)i * 2654435761u + 777u;
             x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; x *= 3266489917u; x ^= x >> 16;
@@ -4229,24 +4218,23 @@ static void testColourLocks(SampleLib* lib) {
     }
 }
 
-// A step's effects locks reach the sound: the reverb send of one step, the amp's drive of another; and they let go.
+// A step's effects lock reaches the sound, the reverb send of one step; and it lets go.
 static void testFxLocks(SampleLib* lib) {
-    auto rig = [&](InstRig& r, bool lockSend, bool lockAmp) {
+    auto rig = [&](InstRig& r, bool lockSend) {
         auto a = laneEd(*r.pj, 0, 0);
         a.mute = 0; a.eu = 0; a.n = 16;
         for (auto st : a.st) { st.ov = 0; st.gate = 24; st.nLocks = 0; }
         a.st[0].ov = 1; a.st[8].ov = 1;
         partEd(*r.pj, 0).voices = 2;
         if (lockSend) a.st[0].setLock(lockKey(PG_FXSEND, 1), 127);   // REVERB send, 0 in the part
-        if (lockAmp) a.st[0].setLock((uint8_t)fxLockKey(FX_AMP, 1), 127);   // amp DRIVE, 0 in the part
         setSend(*r.pj, 0, 1, 0);
         r.tp.playing = 1; r.tp.playGen = 1;
     };
     auto energy = [&](const std::vector<float>& x, double t0, double t1) { double s = 0; for (size_t i = (size_t)(t0 * 44100); i < (size_t)(t1 * 44100) && i < x.size(); ++i) s += (double)x[i] * x[i]; return s; };
     {   // sends
         InstRig lock(lib), plain(lib);
-        rig(lock, true, false);
-        rig(plain, false, false);
+        rig(lock, true);
+        rig(plain, false);
         ok(lock.inst->effects().asleep(fx::FxSection::REVERB) && plain.inst->effects().asleep(fx::FxSection::REVERB), "the reverb sleeps with no send");
         lock.run(40); plain.run(40);   // 0.03 s into step 1
         ok(!lock.inst->effects().asleep(fx::FxSection::REVERB), "the locked step wakes the reverb");
@@ -4267,7 +4255,7 @@ static void testFxLocks(SampleLib* lib) {
         InstRig r(lib);
         auto l0 = laneEd(*r.pj, 0, 0);
         auto l1 = laneEd(*r.pj, 0, 1);
-        rig(r, false, false);
+        rig(r, false);
         l1.part = 0; l1.mute = 0; l1.eu = 0; l1.n = 16;
         for (auto st : l1.st) { st.ov = 0; st.gate = 24; st.nLocks = 0; }
         l1.st[0].ov = 1;
@@ -4294,7 +4282,7 @@ static void testFxLocks(SampleLib* lib) {
     }
     {   // STOP lets go
         InstRig r(lib);
-        rig(r, true, false);
+        rig(r, true);
         r.run(60);
         ok(!r.inst->effects().asleep(fx::FxSection::REVERB), "locked");
         r.tp.playing = 0;

@@ -31,9 +31,9 @@ class EngineLanes {
     static constexpr int kGlide = 16;             // samples a call while a lane slides
     static constexpr int32_t kNoVoice = -1;
 
-    // `pool`: the shared voices (the instrument's). Arenas for engines that ask for one are taken here, sized to the largest registered engine's
-    // or `arenaBytes` if more (the host's own rows: audio/HostRows.h). A row asking for more than that binds silent.
-    void init(float sampleRate, VoicePool* pool, const SharedTables* tables, const app::SampleLib* samples, uint32_t arenaBytes = 0);
+    // `pool`: the shared voices (the instrument's). Arenas for engines that ask for one are taken here, sized to the largest registered engine's.
+    // A row asking for more than that binds silent.
+    void init(float sampleRate, VoicePool* pool, const app::SampleLib* samples);
     // The card's wavetable banks; null: none. The host must recompile a lane when their gen() moves.
     void setBanks(const WaveBanks* banks) { banks_ = banks; for (Lane& L : lanes_) L.ctx.banks = banks; }
     ~EngineLanes() { for (Lane& L : lanes_) delete[] static_cast<unsigned char*>(L.arena); }
@@ -210,7 +210,6 @@ class EngineLanes {
         uint32_t taken = 0;                       // a bit per slot that holds a voice, and how many
         uint8_t voices = 0;
         static_assert(cap::kLaneVoices <= 32, "a bit a slot");
-        Kind voiceKind() const override { return kEngine; }
         bool voiceHeld(const void* voice) const override;
         void fadeVoice(void* voice, float* l, float* r, int frames) override;
         void voiceTaken(int slot) override { host->drop(index, slot, false); }

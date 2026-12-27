@@ -35,7 +35,6 @@ constexpr int kSoundParams    = 72;    // an engine's own parameters: nine pages
 constexpr int kColourParams   = 24;    // COLOUR and the lane's EQ, COMP and SLIDE (an even number, for whole words)
 constexpr int kEventQueue     = 256;
 constexpr int kLandings       = 16;    // changes waiting for their step line; a power of two
-constexpr int kCardFx         = 3;
 constexpr int kPhraseSteps    = 64;    // at most kMaxSteps
 constexpr int kProjectPhrases = 16;    // held whole so they play without the card (528 B each)
 constexpr int kOwnPhrases     = 8;     // of those, the most made from the player's own steps: they stay when no lane plays them, so half is left to scroll with

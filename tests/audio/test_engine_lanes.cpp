@@ -108,7 +108,7 @@ int main() {
         audio::VoicePool pool;
         pool.init(cap::kVoices);
         audio::EngineLanes h;
-        h.init(kSr, &pool, nullptr, nullptr);
+        h.init(kSr, &pool, nullptr);
         for (int l = 0; l < cap::kLanes; ++l) {
             const bool m = l % 2;
             h.bind(l, m ? core::unit::Metal : core::unit::Drum, m ? metal.engine : drum.engine, m ? metal.colour : drum.colour, 4, 1);
@@ -127,7 +127,7 @@ int main() {
         audio::VoicePool pool;
         pool.init(cap::kVoices);
         audio::EngineLanes h;
-        h.init(kSr, &pool, nullptr, nullptr);
+        h.init(kSr, &pool, nullptr);
         h.bind(0, core::unit::Modal, modal.engine, modal.colour, 1, 1);
         h.bind(0, core::kNoUnit, nullptr, nullptr, 1, 1);
         for (int i = 0; i < 2 * cap::kLanes; ++i) h.settleChanges();
@@ -138,7 +138,7 @@ int main() {
         audio::VoicePool pool;
         pool.init(cap::kVoices);
         audio::EngineLanes h;
-        h.init(kSr, &pool, nullptr, nullptr);
+        h.init(kSr, &pool, nullptr);
         h.bind(0, &fake::kDesc, poly.engine, poly.colour, 2, 1);
         for (int k = 0; k < 5; ++k) { h.start(0, hit(0)); run(h, 0, 64); }
         CHECK(h.sounding(0) == 2);
@@ -149,7 +149,7 @@ int main() {
         audio::VoicePool pool;
         pool.init(cap::kVoices);
         audio::EngineLanes h;
-        h.init(kSr, &pool, nullptr, nullptr);
+        h.init(kSr, &pool, nullptr);
         h.bind(3, core::unit::Metal, metal.engine, metal.colour, 4, 1);
         for (int k = 0; k < 4; ++k) { CHECK(h.start(3, hit(3)) != audio::EngineLanes::kNoVoice); run(h, 3, 256); }
         CHECK(h.sounding(3) == 1 && pool.inUse() == 1);
@@ -159,7 +159,7 @@ int main() {
         audio::VoicePool pool;
         pool.init(2);
         audio::EngineLanes h;
-        h.init(kSr, &pool, nullptr, nullptr);
+        h.init(kSr, &pool, nullptr);
         for (int l = 0; l < 3; ++l) h.bind(l, &fake::kDesc, poly.engine, poly.colour, 4, 1);
         h.start(0, hit(0));
         h.start(1, hit(1));
@@ -176,7 +176,7 @@ int main() {
         audio::VoicePool pool;
         pool.init(2);
         audio::EngineLanes h;
-        h.init(kSr, &pool, nullptr, nullptr);
+        h.init(kSr, &pool, nullptr);
         h.faderOutside(true);   // as the instrument: the sound's LEVEL is the lane's gain
         for (int l = 0; l < 3; ++l) h.bind(l, core::unit::Drum, drum.engine, drum.colour, 4, 1);
         h.start(0, hit(0, 127));
@@ -205,7 +205,7 @@ int main() {
         audio::VoicePool pool;
         pool.init(cap::kVoices);
         audio::EngineLanes h;
-        h.init(kSr, &pool, nullptr, nullptr);
+        h.init(kSr, &pool, nullptr);
         h.bind(0, &fake::kDesc, poly.engine, poly.colour, 4, 1);
         for (int k = 0; k < 4; ++k) h.start(0, hit(0));
         CHECK(h.sounding(0) == 4 && !h.trimOne());
@@ -222,7 +222,7 @@ int main() {
             audio::EngineLanes h;
             Rig(const Values& v, int voices, float room) {
                 pool.init(cap::kVoices);
-                h.init(kSr, &pool, nullptr, nullptr);
+                h.init(kSr, &pool, nullptr);
                 h.bind(0, &fake::kDesc, v.engine, v.colour, voices, 1);
                 h.setTailRoom(room);
             }
@@ -263,7 +263,7 @@ int main() {
             audio::VoicePool pool;
             pool.init(cap::kVoices);
             audio::EngineLanes h;
-            h.init(kSr, &pool, nullptr, nullptr);
+            h.init(kSr, &pool, nullptr);
             h.bind(0, &fake::kDesc, poly.engine, poly.colour, 4, 1);
             Values other = poly;
             other.engine[0] = 900;
@@ -283,7 +283,7 @@ int main() {
         audio::VoicePool pool;
         pool.init(cap::kVoices);
         audio::EngineLanes h;
-        h.init(kSr, &pool, nullptr, nullptr);
+        h.init(kSr, &pool, nullptr);
         h.bind(0, &fake::kDesc, poly.engine, poly.colour, 4, 1);
         std::vector<float> plain, locked;
         h.start(0, hit(0));
@@ -311,7 +311,7 @@ int main() {
         audio::VoicePool pool;
         pool.init(cap::kVoices);
         audio::EngineLanes h;
-        h.init(kSr, &pool, nullptr, nullptr);
+        h.init(kSr, &pool, nullptr);
         const Values next(core::unit::Fm);
         Values dark(poly);
         dark.colour[colour::FILTER] = -300;
@@ -341,7 +341,7 @@ int main() {
         audio::VoicePool pool;
         pool.init(cap::kVoices);
         audio::EngineLanes h;
-        h.init(kSr, &pool, nullptr, nullptr);
+        h.init(kSr, &pool, nullptr);
         h.bind(0, core::unit::Drum, drum.engine, drum.colour, 4, 1);
         const int32_t a = h.start(0, hit(0));
         h.release(0, a ^ 1);   // a stale handle
@@ -357,7 +357,7 @@ int main() {
         audio::VoicePool pool;
         pool.init(cap::kVoices);
         audio::EngineLanes h;
-        h.init(kSr, &pool, nullptr, nullptr);
+        h.init(kSr, &pool, nullptr);
         Values v(core::unit::Drum);
         v.colour[colour::REVERB] = 500;
         v.colour[colour::DELAY] = 250;
@@ -376,7 +376,7 @@ int main() {
             audio::VoicePool pool;
             pool.init(cap::kVoices);
             audio::EngineLanes h;
-            h.init(kSr, &pool, nullptr, nullptr);
+            h.init(kSr, &pool, nullptr);
             Values v = poly;
             v.colour[colour::DRIFT] = drift;
             h.bind(2, &fake::kDesc, v.engine, v.colour, 4, 1);
@@ -434,7 +434,7 @@ int main() {
             audio::VoicePool pool;
             pool.init(cap::kVoices);
             audio::EngineLanes h;
-            h.init(kSr, &pool, nullptr, nullptr);
+            h.init(kSr, &pool, nullptr);
             h.faderOutside(true);
             Values v = poly;
             v.engine[0] = 1000;
@@ -552,7 +552,7 @@ int main() {
                 audio::VoicePool pool;
                 pool.init(cap::kVoices);
                 audio::EngineLanes h;
-                h.init(kSr, &pool, nullptr, nullptr);
+                h.init(kSr, &pool, nullptr);
                 h.bind(0, d, v.engine, nullptr, 1, 1);
                 core::NoteEvent e = hit(0);
                 e.note = (int8_t)note;
@@ -576,7 +576,7 @@ int main() {
             audio::VoicePool pool;
             pool.init(cap::kVoices);
             audio::EngineLanes h;
-            h.init(kSr, &pool, nullptr, nullptr);
+            h.init(kSr, &pool, nullptr);
             h.faderOutside(true);
             Values v = poly;
             v.engine[0] = 1000;
@@ -655,7 +655,7 @@ int main() {
             audio::VoicePool pool;
             pool.init(cap::kVoices);
             audio::EngineLanes h;
-            h.init(kSr, &pool, nullptr, nullptr);
+            h.init(kSr, &pool, nullptr);
             h.bind(0, &fake::kDesc, dark.engine, dark.colour, 4, 1);
             for (int i = 0; i < 2 * cap::kLanes; ++i) h.settleChanges();
             std::vector<float> first, with, after;
@@ -693,7 +693,7 @@ int main() {
             audio::VoicePool pool;
             pool.init(cap::kVoices);
             audio::EngineLanes h;
-            h.init(kSr, &pool, nullptr, nullptr);
+            h.init(kSr, &pool, nullptr);
             const Values plain(d->id);
             h.bind(0, d->id, how == 0 ? v : plain.engine, plain.colour, 1, 1);
             for (int i = 0; i < 2 * cap::kLanes; ++i) h.settleChanges();
