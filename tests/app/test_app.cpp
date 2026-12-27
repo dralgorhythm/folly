@@ -1611,7 +1611,7 @@ static void testTheatreLayers() {
     r.key(Key::Clear);
     ok(!memcmp(&before, &r.pj->grounds[0], sizeof before) && has(r.toast(), "AGAIN EMPTIES 1 "), "the small ring is the lane's here too, and asks: " + r.toast());
     r.marked(Key::Clear);
-    ok(!memcmp(&before, &r.pj->grounds[0], sizeof before) && has(r.toast(), "PAGES BESIDE"), "with three bars it says where an effect goes: " + r.toast());
+    ok(!memcmp(&before, &r.pj->grounds[0], sizeof before) && has(r.toast(), "NOTHING MARKED"), "with three bars it says that nothing is marked: " + r.toast());
     r.key(Key::Ok);
     ok(r.ui->mode() == Mode::Mixer && has(r.toast(), "NOTHING TO PICK"), "three bars has nothing to pick here, says so, and stays: " + r.toast());
 }
