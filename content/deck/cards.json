@@ -1036,18 +1036,18 @@
          }}
       ]}},
     {"id": 78, "key": "S35", "suit": "starter", "name": "Market Day", "pack": "rink", "line": "Everybody came, and nobody brought a watch.", "plain": "Fireflies, Sandpile, Tombola and Aftershock at once. 104 BPM.",
-     "brief": {"bpm": 104, "swing": "light", "world_a": "Fireflies", "world_b": "Sandpile", "world_c": "Tombola", "world_d": "Aftershock", "loud": -24.95, "energy": "mid", "poles": "Dust + Haunt", "kit": 1, "card_kit": "MARKET SQUARE", "key": "G", "scale": "MIXOLYD", "progression": {"chords": ["i", "VII", "IV", "i"], "rate": 1}, "bars": 4, "a": {"preset": "Locked"}, "b": {"preset": "Scree"}, "c": {"preset": "Tumble", "quantize": 96}, "d": {"preset": "Corridor", "hear": 2}, "hand": ["M01", "D04", "M09", "M17", "D12"],
+     "brief": {"bpm": 104, "swing": "light", "world_a": "Fireflies", "world_b": "Sandpile", "world_c": "Tombola", "world_d": "Aftershock", "loud": -24.1, "energy": "mid", "poles": "Dust + Haunt", "kit": 1, "card_kit": "MARKET SQUARE", "key": "G", "scale": "MIXOLYD", "progression": {"chords": ["i", "VII", "IV", "i"], "rate": 1}, "bars": 4, "a": {"preset": "Locked"}, "b": {"preset": "Scree"}, "c": {"preset": "Tumble", "quantize": 96}, "d": {"preset": "Corridor", "hear": 2}, "hand": ["M01", "D04", "M09", "M17", "D12"],
       "lanes": [
-        {"hits": "X.....x.x.x.o.x.X..x..x...x.oxxz", "len": 32, "when": "......-.!.+.!.!....-..+...!.-!!-", "level": -35, "bare": 8},
+        {"hits": "X.....x.x.x.o.x.X..x..x...x.oxxz", "len": 32, "when": "......-.-.+.!.!....-..-...!.-!!-", "level": -35, "bare": 8},
         {"phrase": "ANSWER", "lean": 2, "level": -28, "bare": 0},
-        {"hits": "x.o.x.o.x.o.x.oo", "len": 32, "when": "..-...-...-...-!", "world": "A", "channel": "FLY 1", "combine": "both", "lean": -1, "accent": -20, "pan": -35, "level": 40, "bare": 0},
-        {"hits": "..x..o....x..o.x", "len": 32, "when": "..-..-....-..-.+", "world": "B", "channel": "GRAIN", "combine": "both", "pan": 40, "level": 30, "bare": 0},
+        {"hits": "x.o.x.o.x.o.x.oo", "len": 32, "when": "..-...-...-...-!", "world": "A", "channel": "FLY 1", "combine": "both", "lean": -1, "accent": -20, "pan": -35, "level": 55, "bare": 0},
+        {"hits": "..x..o....x..o.x", "len": 32, "when": "..-..-....-..-.+", "world": "B", "channel": "GRAIN", "combine": "both", "pan": 40, "level": 50, "bare": 0},
         {"hits": "......o.......x.", "len": 32, "when": "......-.......-.", "world": "D", "channel": "FIRST", "lean": -1, "pan": -55, "level": 30, "bare": 30},
         {"hits": "x..x....x..x..x.x..x....x.x...x.x..x....x...x.x.x..x..x...x.xyz.", "len": 64, "root": 31, "gate": 30, "when": "...-.......+..-....-......-...+....-........+.-....-......+.-+-.", "notes": [0, 2, 3, 2, 1, 0, 0, 2, 3, 1, 0, 2, 3, 1, 2, 0, 0, 2, 3, 2, 1, -1], "lean": 1, "level": 8, "bare": 12},
         {"hits": "..x...x..x....x...x...x...x.x.z.", "len": 32, "root": 55, "gate": 40, "chord": "MAJ", "when": "......-..+....!.......-...+.!.-.", "strum": 24, "lean": 2, "pan": -20, "level": 30, "bare": 30},
         {"hits": "............x.......o.......x...", "len": 32, "notes": [4, 2, 1], "when": "............-.......-.......-...", "world": "C", "channel": "TERRA", "root": 67, "range": 4, "gate": 60, "lean": 1, "pan": 30, "level": 60, "bare": 60},
-        {"hits": "..x.x..x..x.....x..x..............x.x..x..x...x.x.........y.z...", "len": 64, "root": 79, "gate": 70, "when": ".......-...........-................-.....+.....-.........-.+...", "notes": [1, 2, 4, 2, 6, 3, 1, 2, 4, 5, 4, 2, 1, 0], "lean": 2, "level": 24, "bare": 30},
-        {"hits": "X.....x.......o.X...x.....o.x.x.", "len": 32, "when": "......!.......-.....!.....-.!.+.", "world": "D", "channel": "SECOND", "combine": "both", "pan": 15, "level": -45, "bare": 0}
+        {"hits": "..x.x..x..x.....x..x..............x.x..x..x...x.x.........y.z...", "len": 64, "root": 79, "gate": 70, "when": ".......-...........-................-.....+.....-.........-.+...", "notes": [1, 2, 4, 2, 6, 3, 1, 2, 4, 5, 4, 2, 1, 0], "lean": 2, "level": 50, "bare": 30},
+        {"hits": "X.....x.......o.X...x.....o.x.x.", "len": 32, "when": "......!.......-.....!.....-.!.+.", "world": "D", "channel": "SECOND", "combine": "both", "pan": 15, "level": -65, "bare": 0}
       ],
       "parts": [
         {"energy": "high", "progression": {"chords": ["IV", "VII", "i", "i"], "rate": 1},
