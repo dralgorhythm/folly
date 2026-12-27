@@ -69,7 +69,7 @@ Look at the changed PNGs, and give the reason in the pull request. Never regener
 
 No check here sees the board. For `firmware/src/board`, `memory/`, `platform/`, the linker script, interrupts, DMA, MPU, clocks or a claim about speed:
 
-- Check it against the **Hard Hardware Contract** in `docs/HARDWARE_AUDIT.md`.
-- **Stage it:** a CMake option, default OFF, with a file in `docs/board_checks/`. A one-line pull request turns it on when its check passes (`docs/BOARD_TESTING.md`).
+- Check it against the **Hard Hardware Contract** in `docs/HARDWARE_AUDIT.md`, and say so in the pull request.
+- **Stage it if only the board can prove it** (what a host or emulator test can show, prove there): a CMake option, default OFF, with a file in `docs/board_checks/`. A one-line pull request turns it on when its check passes (`docs/BOARD_TESTING.md`).
   A board macro in a file the host tests also compile (`Card.cpp`) needs an `#ifndef` default.
 - A claim about speed carries a DWT number from the board before and after (`tools/board_bench.py`). Without a board run, say in the pull request what is unproven, with the exact step to run.

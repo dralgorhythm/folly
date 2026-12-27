@@ -11,7 +11,7 @@ For whoever briefs a reviewer, writes a review or reads one. An audit finds what
 ## The reviewer
 
 1. **Fresh.** They built none of it. The brief gives the commit, the area and this page, and does not link earlier audits.
-2. **Cold first.** They use the thing and write down their view before opening earlier audits or plans, then compare: what the last audit missed, what it got wrong, whether its fixes work.
+2. **Cold first.** They use the thing and write down their view before opening earlier audits or plans, then compare: what the last audit missed, what it got wrong, whether its fixes work. The report says what they had already seen.
 3. **Report only, on one pinned commit.** No code changes. What belongs to another area is left to that reviewer.
 
 ## What counts as a finding
@@ -38,7 +38,7 @@ a rule that lives only in a comment; the second time, the hundredth time, and th
 | **Ergonomics** | Can someone do the job from the panel and screen alone? | Real tasks driven through the real UI, with presses counted; tasks for a human test |
 | **Audio system** | Does the signal path make sense, sound good and answer the hand? | The path as built; levels, spectra and renders from the board's voice; what each control does to them |
 
-**Score** (design, and any area that judges a feature), 0 to 3 for each, with a reason. Say which of the three is weakest.
+**Score** (design, and any area that judges a feature), 0 to 3 for each, with a reason. Say which of the three is weakest. What needs an ear is the owner's.
 
 | | Musicality | Play and fun | Song building and repeatability |
 |---|---|---|---|
@@ -59,14 +59,15 @@ For each root cause, name the strongest thing that would have stopped the whole 
 6. A new CI job or commit hook.
 
 Give each: what it stops, its measured cost (seconds of CI, tokens a session), and what it replaces. **The section costs zero or less in CI time and in tokens**, unless the finding is under
-the first two promises. Only a check that caught nothing in the last two release reviews may be named as replaced. If nothing would have caught a finding, say so.
+the first two promises. Only a check that caught nothing in the last two release reviews may be named as replaced. A check with nothing to replace is a proposal. If nothing would have caught a finding, say so.
 
 ## The report
 
 Verdict first, then findings in rank order, what couldn't be broken, what couldn't be judged, and Prevention. About 2,500 words. Any
 probe lives beside the report, never in the repo, and runs against a clean checkout with one command.
 
-Afterwards, findings are merged by cause and checked again on `main`, and each that stands becomes an issue. A fix lands with the check that would have caught it, usually the reviewer's own reproduction made a test case.
+Afterwards, findings are merged by cause and checked again on `main`, and each that stands becomes an issue; the rejected stay in the report, with the reason. A fix lands with the check that would have caught it, usually the reviewer's own reproduction made a test case.
+Measure pull request time and runner minutes before and after a new check: if either gets worse, the check comes out.
 
 ## Milestone close
 

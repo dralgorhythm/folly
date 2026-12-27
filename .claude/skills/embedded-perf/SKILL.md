@@ -34,11 +34,11 @@ Engines, worlds, COLOUR, effects, the sequencer's step, the sampler:
    engine or effect both ways (`tools/qemu_kernels.py`) and keep it at `-O2`, or on the inlining list, when it does. An `app/` file the interrupt runs is listed in `DBOY_ISR_APP`; its edit-time functions take `DBOY_COLD` (`core/Cold.h`).
 2. **Nothing on first use.** Tables and caches are built in `init` or `warm()`. A note-on or step makes no library call (transcendental maths, 64-bit divide or modulo, 64-bit
    integer to double): work it out a step ahead in the main loop. Plain `double` arithmetic is hardware and fine at control rate; the tick clock and `Wide` phase use it on purpose.
-3. **Smoothing and LFOs at control rate** (`lean::kCtl`) with a block-linear ramp, as COLOUR does, not a `.next()` per sample.
+3. **Smoothing and LFOs at control rate** (`lean::kCtl`) with a block-linear ramp, as COLOUR does (the shared ramp: `fx/FxUtil.h`), not a `.next()` per sample.
 4. **Per-block control work runs only when something moved** (`laneGen_`), never polled. The main loop names what it turned (`Instrument::watch()`); code inside a block that writes into sounds or
    effects calls `Sequencer::moved()`. A change nobody names is heard late, and `long_play` catches it.
 5. **Every kernel has a row in LEDGER, "Kernels"**, and a peak has a ceiling.
-6. **No random or cold SDRAM read per sample.** Sequential ring and waveguide reads are fine: count the lines a block touches, not the bytes. Rings of one power-of-two size, back to back under one index, push each other out of the cache on
+6. **No random or cold SDRAM read per sample.** Warm a cold record the block before. Sequential ring and waveguide reads are fine: count the lines a block touches, not the bytes. Rings of one power-of-two size, back to back under one index, push each other out of the cache on
    every sample (four places for addresses 8 KB apart): leave an odd few hundred samples between them. A feedback ring re-quantises on every pass, so choose its precision by a measured noise floor.
 7. **One `.cpp` per kernel.** Code added to a shared one changed GCC's inlining and slowed the old path by 2 to 14%, on the M7 only.
 

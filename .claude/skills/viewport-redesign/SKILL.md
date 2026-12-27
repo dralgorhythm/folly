@@ -19,11 +19,11 @@ What every key, knob and page is now: `docs/KEYMAP.md`, `docs/CONTROLS.md`, `doc
 
 ## What a page is
 
-- **One file in `gfx/pages/`**, plain functions over `gfx::Canvas`, no allocation, the same on the board and in the browser. It reads `app/UiFrameState.h`, a copy of what the interrupt moves,
-  filled once a frame, and a `const Ui&`, never the engine. What pages share is in `Page.h`; scenes share `gfx/scenes/Shapes.h`; a large local array is `gfx/WaveScratch.h`'s.
+- **One file in `gfx/pages/`**, plain functions over `gfx::Canvas`, no allocation, the same on the board and in the browser. It reads `app/UiFrameState.h`, a copy of what the interrupt moves
+  (it grows by exactly what a page needs), filled once a frame, and a `const Ui&`, never the engine. What pages share is in `Page.h`; scenes share `gfx/scenes/Shapes.h`; a large local array is `gfx/WaveScratch.h`'s.
 - **A row of `FOLLY_MODES`** (`app/PanelState.h`). `app/KeyMap.h` says which key opens it. An engine's pages come from its descriptor (`add-a-kernel`), with no screen code.
 - **Its first face is played, not read:** it draws the page's state (a EUCLID ring, a phrase roll, a world) and moves with the sound. Text
-  lists only on SOUNDS, PROJECTS and INFO. An empty state names, in normal ink, the key that fixes it.
+  lists only on SOUNDS, PROJECTS and INFO. An empty state names, in normal ink, the key that fixes it. The screen names the keys: no stickers, no overlays.
 - **Home stays the lane grid**, with a line that says what the lane keys are and why each lane sounds or is silent.
 - **Knobs answer the hand at once:** four top, four bottom, values shown while turning.
 - **World faces are cheap:** a static frame and about 16 small moving marks at most, redrawn only where they moved. Effects have places too (`gfx/scenes/`). Light, motion, neighbours and the checks for a scene: `docs/PLACES.md`.
