@@ -138,7 +138,7 @@ class Sequencer {
     // The probe trace (core/Probe.h): each candidate hit ends as one Hit or one Silenced with its reason.
     void setProbe(core::ProbeSink sink, void* ctx) { probe_ = sink; probeCtx_ = ctx; harm_.setProbe(sink, ctx); worlds_.setProbe(sink, ctx); performers_.setProbe(sink, ctx); }
     // The per-lane hit ring PRINT keeps from (app/HitRing.h): every step hit as decided. The caller owns it; restarted on every PLAY.
-    void setHitRing(HitRing* ring) { ring_ = ring; }
+    void setHitRing(HitRing* ring) { ring_ = ring; }   // null: no hits are kept, as in a MIDI export
     const HitRing* hitRing() const { return ring_; }
     // Built only with DBOY_SEQ_CYCLES (a CMake option for board sessions): the split of the costliest process() since resetWorstCycles().
     struct Cycles {
@@ -568,7 +568,7 @@ class Sequencer {
     static_assert(kLanes <= 16, "early_ has a bit per lane");
     uint16_t barHits_[kLanes] = {};       // in this bar so far
     uint16_t lastBarHits_[kLanes] = {};   // in the last whole bar (a card's busiest)
-    // From here on last, so that the members the step block reads stay within an instruction's reach.
+    // From here to the end: what the step block reads stays above, within an instruction's reach. A new member goes down here.
     KeyHeld keyHeld_[cap::kLanes * 2] = {};   // what each lane key holds: since when, and the step REC wrote it on; then the last MIDI key on each lane
     int8_t midiPitch_[cap::kLanes] = {};
     LaneNote litAs_[Lit::kMost];              // the lit notes as a step would hold each, so they follow as the lane does

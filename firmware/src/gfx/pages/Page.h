@@ -18,7 +18,7 @@ namespace gfx::page {
 using namespace app;
 namespace F = fonts;
 
-// ---- the shared colours. The panel has 5 bits of red and blue and 6 of green, so a dark brown comes out olive: a dark colour here must have more blue than green (tests/app/test_screens_golden.cpp).
+// ---- the shared colours: warm ink on a blue night, never grey. The panel has 5 bits of red and blue and 6 of green, so a dark brown comes out olive: a dark colour here must have more blue than green (tests/app/test_screens_golden.cpp).
 constexpr uint32_t kScreenBg = 0x0c0d1c, kInk = 0xf0e8d8, kDim = 0x9a8d7c, kLine = 0x22223e, kLock = 0xd9cf5a, kWarn = 0xe06650;
 constexpr uint32_t kGood = 0x9cc87a, kAmber = 0xe8a640, kDark = 0x0f0b08, kRoVal = 0xb0a593, kStepOff = 0x10122a, kBorrow = 0xd0a0f0;
 constexpr uint32_t kStepB4 = 0x1a1c3c, kCellText = 0xddd3c2, kOffText = 0x756959, kTabLine = 0x2e2c4a, kRowNow = 0x2e2c4a, kWhite = 0xfff6e6;
