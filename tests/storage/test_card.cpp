@@ -181,7 +181,7 @@ static void testSlotUnread() {
     CHECK(unread > 0 && wrong == 0);
 }
 
-// Read 4 KB of the card at a time, so that nothing holds the panel longer.
+// At most 4 KB of the card at a time, so that nothing holds the panel longer.
 static void testSongRead() {
     static Project want, got;
     baseCard(8);
@@ -217,7 +217,6 @@ static void testSongRead() {
     CHECK(transfers < (long)bytes / 4096 + 24 && wrong == 0 && none + before + whole == transfers);
 }
 
-// One sector dead for good.
 static void testDeadSector() {
     static Project got;
     baseCard(8);
@@ -247,7 +246,7 @@ static void testDeadSector() {
     CHECK(before > 0 && newest > 0 && unsaid == 0 && none == 0);
 }
 
-// A transfer of a save fails, once or on one sector for good: the newest save or the new one loads, never the one before.
+// A transfer of a save fails, once or for good: the newest save or the new one loads, never the one before.
 static void testSaveFaults() {
     using Keep = board::Card::Keep;
     static Project got;
@@ -459,8 +458,7 @@ static void testSaves() {
     CHECK(problems(true) == 0);
 }
 
-// Runs `op` with the power cut after each of its sectors in turn (inside a file's body only now and then); judge() looks at what the next
-// start finds.
+// Runs `op` with the power cut after each of its sectors in turn (inside a file's body only now and then); judge() looks at what the next start finds.
 template <class Op, class Judge>
 static long sweep(const sd::Image& base, Op op, Judge judge, bool tornInWord = false) {
     sd::restore(base);
@@ -653,14 +651,14 @@ static void testExport() {
     CHECK(f_stat("Export/MY SONG/Song 1.wav", &fi) == FR_OK && fi.fsize == 44 + 200 * sizeof chunk);
     CHECK(file("Song 1.mid", 1));
     CHECK(problems(true) == 0);
-    {   // the header is written last
+    {
         static FIL f;
         uint8_t b[4];
         UINT n;
         CHECK(f_open(&f, "Export/MY SONG/Song 1.wav", FA_READ) == FR_OK && f_read(&f, b, 4, &n) == FR_OK && memcmp(b, "RIFF", 4) == 0);
         f_close(&f);
     }
-    // one byte changed on the card behind the open file
+    // changed on the card behind the open file
     for (const char* const name : {"Damaged.wav", "Damaged.mid"}) {
         CHECK(boot());
         static uint8_t mark[5000];
@@ -786,7 +784,7 @@ static void testPowerCuts() {
     CHECK(unclean == 0);
     CHECK(refused == 0);
 
-    // and a second cut during the repair at the next start
+    // a second cut during the repair at the next start
     baseCard();
     base = sd::copy();
     int id = -1;
@@ -831,7 +829,7 @@ static void testPowerCuts() {
     CHECK(badPreset == 0);
     CHECK(unclean == 0);
 
-    // the sweep must catch a bad save: here the project is written over itself
+    // the sweep must catch a bad save: the project written over itself
     baseCard();
     CHECK(boot());
     project(1);
@@ -896,7 +894,7 @@ static void testWriteErrors() {
         project(3);
         if (!board::card.saveSlot(0, *pj, *lib) || loaded(0) != 3) ++bad;
         if (board::card.writeProblem()) ++bad;
-        if (hit && !board::card.poll()) ++bad;       // the main loop hears of a restart once
+        if (hit && !board::card.poll()) ++bad;
         if (board::card.poll()) ++bad;
         if (problems(false) != 0) ++bad;
         CHECK(boot());
@@ -1047,7 +1045,6 @@ static void testReviewCases() {
     CHECK(loaded(0) == 2);
     CHECK(loaded(0) == 2);
 
-    // a fresh card has no preset folder
     sd::open(90000);
     sd::format(1);
     CHECK(boot());
@@ -1072,7 +1069,6 @@ static void testReviewCases() {
     CHECK(boot());
     project(1);
     CHECK(board::card.saveSlot(0, *pj, *lib));
-    // a backup that describes another volume
     baseCard();
     img = sd::image();
     img[(size_t)(part + 6) * 512 + 13] = 8;
@@ -1126,7 +1122,7 @@ static void testReviewCases() {
     printf("  card: the review's cases hold, %ld cuts on a rotten newest file lost nothing\n", lost);
 }
 
-// Free clusters full of old data: a folder that grows must never run into it.
+// A folder that grows must never run into free clusters full of old data.
 static void testFolderGrowth() {
     sd::open(600000);
     sd::format(8);
@@ -1357,7 +1353,6 @@ static void testTakes() {
     printf("  takes, power cuts: %ld cuts, %ld saved, %ld not, %ld bad, %ld unclean, %ld could not record afterwards\n", runs, kept, none, bad, unclean, stuck);
     CHECK(bad == 0 && unclean == 0 && stuck == 0);
 
-    // the card spells it Sample/Rec, the index REC
     baseCard();
     CHECK(boot());
     CHECK(f_mkdir("Sample/Rec") == FR_OK);
@@ -1378,7 +1373,7 @@ static void testTakes() {
     CHECK(strcmp(lib->cats[lib->items[found].cat], "REC") == 0);
     printf("  takes: a key with other capitals finds %s\n", real);
 
-    {   // read a kilobyte at a time: a line cut at the edge waits for the rest
+    {   // a line cut at the edge waits for the rest
         baseCard();
         CHECK(boot());
         CHECK(f_mkdir("Sample/Keys") == FR_OK);
@@ -1427,7 +1422,6 @@ static void testTakes() {
     CHECK(memcmp(before.data(), sd::image(), before.size()) == 0);
     printf("  takes: a refused card keeps the take in memory and is not written\n");
 
-    // takes made with no card in
     baseCard();
     pin(false);
     CHECK(!boot());
@@ -1461,7 +1455,7 @@ static void testTakes() {
     printf("  takes: made with no card, on the card once it is back\n");
 }
 
-// Heap blocks of a backdrop's size are counted, as the board's SDRAM never gives one back.
+// Heap blocks of a backdrop's size, as the board's SDRAM never gives one back.
 static long gBigBlocks = 0;
 static long gFirmwareBytes = -1;   // while >= 0, every byte taken, given back or not, as the board's bump heap sees it
 void* operator new(size_t n) {
@@ -1548,13 +1542,13 @@ static void testBackdrops() {
     CHECK(f_mkdir("MY FOLLY/BD") == FR_OK);
     putFile("MY FOLLY/BD/bd00011.nbd", ff);
     putFile("MY FOLLY/BD/BD00014.NBD", sand);
-    for (int i = 0; i < 5; ++i) {   // good headers, bad files: one block between them
+    for (int i = 0; i < 5; ++i) {   // good headers, bad files
         char p[32];
         snprintf(p, sizeof p, "MY FOLLY/BD/bd%05d.nbd", 20 + i);
         putFile(p, bad);
     }
     putFile("MY FOLLY/BD/bd00030.nbd", std::vector<uint8_t>(ff.begin(), ff.begin() + 5000));
-    putFile("MY FOLLY/BD/bd00031.nbd", figures);   // rows left out: only a sheet of figures may
+    putFile("MY FOLLY/BD/bd00031.nbd", figures);   // only a sheet of figures may leave rows out
     putFile("MY FOLLY/BD/bd01011.nbd", figures);
     std::vector<uint8_t> small = figures;
     small[5] = 15;
@@ -1599,7 +1593,7 @@ static void testBackdrops() {
            2 * ff.size() + sand.size() + figures.size());
 }
 
-// Kits (app/Kit.h): /MY FOLLY/KITS/*.KIT, in name order.
+// /MY FOLLY/KITS/*.KIT, in name order.
 static std::vector<uint8_t> kitBytes(const char* name, int pan) {
     struct : ByteSink {
         std::vector<uint8_t> b;
@@ -1678,7 +1672,7 @@ static void testKits() {
         CHECK(f_stat("MY FOLLY/KITS/My Kit 2.KIT", &fi) == FR_OK && f_stat("MY FOLLY/KITS/KEEP.NEW", &fi) == FR_NO_FILE);
         f_mount(nullptr, SDPath, 0);
         CHECK(f_mount(&fs2, SDPath, 1) == FR_OK);
-        putFile("MY FOLLY/KITS/COPIED.KIT", zed);   // dated as the board dates, but its name is not its kit's
+        putFile("MY FOLLY/KITS/COPIED.KIT", zed);   // its name is not its kit's
         f_mount(nullptr, SDPath, 0);
         CHECK(boot());
         CHECK(readKits(bank, *lib, &skipped) == 2 && skipped == 0);
@@ -1781,7 +1775,7 @@ static void testFullCache() {
     board::card.openPool();
     int n = 0;
     while (n < 8 && board::card.ensureLoaded(*lib, first + n) == board::Card::Load::Ok) ++n;
-    CHECK(n >= 4 && n < 8);   // as many as fit
+    CHECK(n >= 4 && n < 8);
     makeNewProject(*pj);
     core::UnitId was = pj->sounds[0].engine;
     pj->sounds[0].engine = pj->sounds[1].engine = core::unit::Sampler;
@@ -1902,7 +1896,7 @@ static void testPhrases() {
     }
     CHECK(gFirmwareBytes == 0);
     gFirmwareBytes = -1;
-    // what the key cannot change is not read again, and the result is a first read's wherever a load cut the last one short
+    // what the key cannot change is not read again, and the result is a first read's wherever a load was cut short
     const auto same = [&] {
         static app::Phrase freshMem[cap::kPhraseBank];
         static app::PhraseChords freshChords[cap::kPhraseBank];
@@ -2009,12 +2003,11 @@ static void testKeepWhilePlaying() {
     printf("  power cuts, a keep while playing: %ld cuts, %ld it, %ld the one before, %ld lost, %ld wrong place, %ld slots touched, %ld unclean; largest piece %ld sectors\n", runs, newer, older, lost, wrong, slotLost, unclean, largest);
     CHECK(older > 0 && newer > 0 && lost == 0 && wrong == 0 && slotLost == 0 && unclean == 0);
 
-    // what is kept is what was handed over
     sd::restore(base);
     CHECK(boot());
     board::card.checkSome(board::Card::kAllOfIt);
     project(5);
-    CHECK(board::card.beginKeep(*pj, {5, true}, *lib) && finish([] {}) == Keep::Failed);   // not the song this start loaded: only a stop may give it a slot
+    CHECK(board::card.beginKeep(*pj, {5, true}, *lib) && finish([] {}) == Keep::Failed);   // only a stop may give a slot to a song this start did not load
     CHECK(resumed(p) == 2);
     int n = 0;
     CHECK(keep(5, [&] {
@@ -2038,7 +2031,6 @@ static void testKeepWhilePlaying() {
         CHECK(board::card.keepSome() == Keep::Idle);
     }
 
-    // packed a piece a call as well
     const auto work = [] { WorkPlace at; int missing = 0; CHECK(board::card.loadWork(*pj, *scratch, *lib, at, missing) == board::Card::Work::Loaded); return at; };
     project(9);
     CHECK(board::card.keepWork(*pj, {4, false}, *lib));
@@ -2267,7 +2259,7 @@ static void testLeft() {
     CHECK(board::card.deleteSlot(0));
     project(10);
     CHECK(board::card.saveSlot(0, *pj, *lib) && left(0) == -1 && loaded(0) == 10);
-    // a save ends the left one, even of the very same song
+    // even of the very same song
     CHECK(leaves(0, 11) == Left::Kept && left(0) == 11);
     project(10);
     CHECK(board::card.saveSlot(0, *pj, *lib) && left(0) == -1);
@@ -2324,7 +2316,7 @@ static void testLeft() {
     printf("  power cuts, a load over a changed song: %ld cuts, %ld the older change, %ld the last one, %ld lost, %ld slots touched, %ld unclean\n", runs, before, after, lost, slot, unclean);
     CHECK(before > 0 && after > 0 && lost == 0 && slot == 0 && unclean == 0);
 
-    // ... over a song never saved: the kept work, or in its slot
+    // over a song never saved: the kept work, or in its slot
     long wrong = 0, only = 0;
     before = after = unclean = 0;
     baseCard();
@@ -2348,7 +2340,7 @@ static void testLeft() {
     printf("  power cuts, a load over a song of no slot: %ld cuts, %ld the kept work alone, %ld in its slot (%ld in both), %ld wrong, %ld unclean\n", runs, before, after, only, wrong, unclean);
     CHECK(before > 0 && after > 0 && wrong == 0 && unclean == 0);
 
-    // ... in a save over a song with one
+    // in a save over a song with one
     wrong = before = after = unclean = 0;
     runs = sweep(base, [&] { start(); project(12); board::card.saveSlot(0, *pj, *lib); }, [&](long, int) {
         if (problems(false)) ++unclean;
@@ -2492,8 +2484,7 @@ static void testReadsInPieces() {
     printf("  card: a read in pieces survives saves, a preview, a recording, a pull and a fault\n");
 }
 
-// The board's heap is sealed after start-up (memory/SdramHeap.h); with the card out at the start, everything a card needs must be there
-// already.
+// The board's heap is sealed after start-up (memory/SdramHeap.h): with the card out at the start, everything a card needs must be there already.
 static void testSealedHeap() {
     static app::Phrase mem[cap::kPhraseBank];
     app::PhraseBank bank;
@@ -2527,7 +2518,7 @@ static void testSealedHeap() {
     printf("  card: a session with a late card, a fault, saves, loads and an export takes no memory\n");
 }
 
-// The ordinary diagnostics must not overwrite a session's log. The real board/Session.cpp plays K7's table, a restart in every run.
+// The ordinary diagnostics must not overwrite a session's log. The real board/Session.cpp plays, a restart in every run.
 struct Restart {};
 extern "C" {
 RccStub gRcc;
@@ -2575,7 +2566,6 @@ static void testSessionLog() {
     }
     CHECK(done && count > kHung + 1 && starts == count + 1);
     CHECK(diagText() == want);
-    // without a session they replace the file, and never make one
     CHECK(f_unlink("NEMRUN.TXT") == FR_OK);
     CHECK(boot());
     CHECK(!board::sessionBegin(index, count, done) && !done && !board::sessionActive());
@@ -2585,7 +2575,6 @@ static void testSessionLog() {
     printf("  session log: %d starts, every run's block kept\n", starts);
 }
 
-// One left off the card is passed over.
 static void testSessionNextBuild() {
     for (const bool waits : {true, false}) {
         baseCard();
@@ -2795,7 +2784,7 @@ static void testStrangersSamples() {
     for (int c = 2; c < lib->catCount; ++c) CHECK(strcmp(lib->cats[c - 1], lib->cats[c]) < 0);
     for (int c = 1; c < lib->catCount; ++c) CHECK(strcmp(lib->cats[c], "PACK") && strcmp(lib->cats[c], "PAPERS"));
 
-    // more on the card: added at the end, so the numbers songs hold stay
+    // added at the end, so the numbers songs hold stay
     const int had = lib->count;
     std::vector<std::string> paths;
     for (int i = 0; i < had; ++i) paths.push_back(lib->items[i].path);
@@ -2902,7 +2891,7 @@ static void testReadsOnePass() {
     const long with = reads();
     CHECK(with < without / 8);
 
-    // a kit lands while the song plays: a file a pass
+    // a file a pass
     static KitAltRow rows[cap::kKitAltRows];
     static HotSound heldMem[cap::kHotSet], wholeMem[cap::kHotSet];
     KitAlts alts;
@@ -2951,7 +2940,7 @@ static void testReadsOnePass() {
     printf("  a card of %d presets: the list %ld sectors from the files, %ld from the index a keep leaves; a kit's alternates %ld at most in a pass of %ld\n", files, without, with, worst, most);
 }
 
-// An update (docs/INSTALL.txt): the release's files come from /FOLLY, which is never written, the player's stay.
+// An update (docs/INSTALL.txt): the release's files come from /FOLLY, which is never written; the player's stay.
 static void testShippedFolder() {
     static FATFS fs;
     const auto prs = [](int id, const char* name) {
@@ -3071,7 +3060,7 @@ static void testShippedFolder() {
     pb.init(phrases, cap::kPhraseBank, chords);
     CHECK(loadPhrases(pb, *scratch, *lib, 0, 0, &skipped) == 2 && skipped == 0 && !strcmp(pb.at(0).name, "NEW") && !strcmp(pb.at(1).name, "MINE"));
     new (lib) SampleLib;
-    lib->count = kMaxSamples - 4;   // exactly these four: a file in both folders takes one place
+    lib->count = kMaxSamples - 4;   // a file in both folders takes one place
     CHECK(board::card.indexSamples(*lib) == 4);
     new (lib) SampleLib;
     CHECK(board::card.indexSamples(*lib) == 4);
@@ -3098,7 +3087,7 @@ static void testShippedFolder() {
     printf("  an update: ours from /FOLLY once each, the player's songs, sounds, kits, phrases and samples all there\n");
 }
 
-// ---- the card as strangers bring it (docs/STORAGE.md)
+// The card as strangers bring it (docs/STORAGE.md).
 
 static uint8_t* sector(uint32_t lba) { return sd::image() + (size_t)lba * 512; }
 static void le(uint8_t* p, uint32_t v, int n) { for (int i = 0; i < n; ++i) p[i] = (uint8_t)(v >> (8 * i)); }
@@ -3110,7 +3099,7 @@ static void partition(uint8_t type, uint32_t start, uint32_t size) {
     le(sector(0) + 510, 0xAA55, 2);
 }
 static uint32_t sum() { return crc32(sd::view(), (size_t)sd::sectors() * 512); }
-// No byte of the card may change, and each time the reason is `why`.
+// No byte of the card may change.
 static void refuses(const char* what, bool mounts, Toast why) {
     const uint32_t before = sum();
     CHECK(boot() == mounts);
@@ -3129,7 +3118,7 @@ static void refuses(const char* what, bool mounts, Toast why) {
     printf("  card: %s: \"%s\", nothing written\n", what, kToastText[(int)why]);
 }
 
-// Card::settleHome renames the old CATHODE folder at the first start; a card that will not take the new name goes on under the old.
+// Card::settleHome renames the old folder at the first start; a card that will not take the new name goes on under the old.
 static void testOldFolder() {
     static FATFS fs;
     FILINFO fi;
@@ -3210,7 +3199,6 @@ static void testOldFolder() {
         CHECK(lost == 0 && unclean == 0 && refused == 0);
         CHECK(more == 0 || both > 0);
     }
-    // a file has the new name
     oldCard(0);
     CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
     putFile("MY FOLLY", {1, 2, 3});
@@ -3364,7 +3352,7 @@ static void testCardSizes() {
             CHECK(board::card.checkAgain() == nullptr);
             CHECK(problems(true) == 0);
             if (!nearlyFull) continue;
-            // two files on one cluster, at the far end: the check's last pass has to see it
+            // at the far end: the check's last pass has to see it
             FatAudit a(sd::view());
             uint32_t mine = 0, other = 0;
             for (const auto& o : a.owner) {
@@ -3415,7 +3403,6 @@ static void testFullCard() {
 static void testOtherPeoplesFiles() {
     const std::vector<uint8_t> theirs(3000, 0x5A);
     static FATFS fs;
-    // another firmware's songs under our names
     baseCard();
     CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
     for (const char* p : {"MY FOLLY/PROJ1.DBP", "MY FOLLY/PROJ2.BAK", "MY FOLLY/WORK.DBP", "MY FOLLY/PROJ3.DBP", "MY FOLLY/PROJ3.BAK"}) putFile(p, theirs);
@@ -3581,7 +3568,6 @@ static void testIndexItself() {
     printf("  power cuts, the index by itself: %ld cuts, %ld starts read the files again, %ld did not, %ld wrong, %ld unclean\n", runs, slow, quick, wrong, unclean);
     CHECK(slow > 0 && quick > 0 && wrong == 0 && unclean == 0);
 
-    // one try, no message, and again when the card is put back
     sd::restore(base);
     CHECK(boot());
     board::card.checkSome(board::Card::kAllOfIt);
@@ -3605,7 +3591,6 @@ static void testIndexItself() {
     idle();
     CHECK(boot() && !opened.rebuilt);
 
-    // must not be written, little more room than a song, no sounds
     const auto untouched = [&] {
         CHECK(boot());
         sd::resetCounts();
@@ -3631,8 +3616,7 @@ static void testIndexItself() {
     untouched();
 }
 
-// The card's time alone, without the CPU's: 0.06 ms a sector and 0.5 ms where a read does not go on from the last, fitted to a start on the
-// board.
+// The card's time alone, without the CPU's: 0.06 ms a sector and 0.5 ms where a read does not go on from the last, fitted to a start on the board.
 static void testFullStart() {
     namespace files = std::filesystem;
     sd::openSparse(62333952);   // 32 GB in clusters of 32 KB, as a computer makes them
@@ -3718,7 +3702,7 @@ static void testFullStart() {
     CHECK(bank.count() == cap::kKitBank && board::card.kitsSkipped() == 0);
     printf("  a start on a full card (%d samples, %d kits, %d presets): %.0f ms of the card before the first sound (samples %.0f, the kits' names %.0f, the rest %.0f); after it the kits, %.0f ms, %.1f at most in a pass\n",
            all.count, bank.count(), presetCount(), list + kitList + rest, list, kitList, rest, kits, most);
-    CHECK(list < 320 && kitList < 20 && rest < 80);   // 270, 9 and 40 when written
+    CHECK(list < 320 && kitList < 20 && rest < 80);   // measured: 270, 9 and 40
     CHECK(most < 10);
 
     board::card.beginKits(bank);

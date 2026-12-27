@@ -1,5 +1,4 @@
-// A song chosen while another plays (app/SongSwap.h): the new one starts on the old one's bar line, no step line passes without its hits, and each
-// song keeps what is its own.
+// A song chosen while another plays (app/SongSwap.h): it starts on the old one's bar line, no step line passes without its hits, and each song keeps what is its own.
 #include <stdio.h>
 #include <string.h>
 
@@ -214,8 +213,7 @@ static void testHalves() {
     printf("   the interrupt's half: %zu bytes of %zu\n", first, sizeof(Project));
 }
 
-// The line brings only the first Ground's phrase. `twin`: the old song has a silent phrase of the same number (each song numbers a player's own
-// from the start). `card`: a card is on the table when the song is chosen.
+// `twin`: the old song has a silent phrase of the same number (each song numbers a player's own from the start). `card`: a card is on the table when the song is chosen.
 static void testPhraseOnTheLine(bool twin, bool card = false) {
     Rig r;
     Project& m = *r.made;
@@ -253,7 +251,7 @@ static void testPhraseOnTheLine(bool twin, bool card = false) {
     ok(r.pj->phrases[3].id == 63 && r.isNew(), "and the phrases other Grounds play are in too");
 }
 
-// NEXT (the footer) has the song `name`; `end`: for the end of the one that plays.
+// The footer's NEXT names this song; `end`: for the end of the one that plays.
 static bool comes(Rig& r, const char* name, bool end = false) {
     const WaitingView w = r.ui->waiting();
     return w.song && !w.round && w.name && !strcmp(w.name, name) && (w.songBars > 0) == end && !has(r.toast(), name);
@@ -401,7 +399,7 @@ static void testMoves() {
     ok(r.all(16, 20, kNew), "and misses no step for it");
 }
 
-// As the emulator's cost row runs it (tests/qemu/kernels.cpp): no panel, so nothing brings the rest.
+// As the cost row of tests/qemu/kernels.cpp runs it: no panel, so nothing brings the rest.
 static void testAlone() {
     std::unique_ptr<Project> a(new Project), b(new Project);
     makeStressProject(*a); makeStressProject(*b);
@@ -460,7 +458,7 @@ static void testAsLoud() {
     ok(r.tp.song.match == 0 && r.tp.song.loud == 0 && r.pj->loud == 80, "loaded while stopped it plays as it was saved");
 }
 
-// Every Starter, twice round: none drifts from the first one's level.
+// No Starter drifts from the first one's level, twice round.
 static void testSetHolds() {
     Rig r;
     makeFactoryProject(kNewRow - kDemoRow, *r.pj);
@@ -501,7 +499,7 @@ static void testLoudness() {
     ok(abs(m.value() - 80) <= 1, "nor what the match put on it: " + std::to_string(m.value()));
     m.forget();
     ok(m.value() == 0, "another song is heard afresh");
-    // Lanes held back: heard only while there is no better
+    // heard only while there is no better
     bool thin = true;
     const auto part = [&](float amp, double seconds) {
         for (int b = 0; b < (int)(seconds * 44100 / 32); ++b) {
@@ -651,7 +649,7 @@ static void testStopMeanwhile() {
     ok(r.all(0, 8, kNew), "PLAY plays it");
 }
 
-// What the hand posts after PLAY is the new song's, and what waited in the old one goes with it.
+// What the hand posts after PLAY is the new song's; what waited in the old one goes with it.
 static void testTapePlays() {
     const auto press = [](Rig& r, Key k) { r.ui->keyDown(k); r.ui->keyUp(k); };
     const std::unique_ptr<Kit> staged(new Kit), kit(new Kit);
@@ -750,7 +748,6 @@ static void testSecondThoughts() {
     }
 }
 
-// The load is still one gesture.
 static void testOnKit(bool stop) {
     Rig r;
     static Kit home, staged;
@@ -963,7 +960,7 @@ static void testPanelForgets(bool playing) {
         if (playing) { r.to(16); r.block(); r.block(); }
         ok(r.isNew() && r.ui->mode() == Mode::Play, "HOME is next, where PLAY is the next press" + how);
     }
-    {   // a knob TEMP turned in the old song is not MORPH's in the new one
+    {
         Rig r;
         r.ui->ps.sel = 1;
         panel(r).setMode(Mode::Sound);
@@ -982,7 +979,6 @@ static void testPanelForgets(bool playing) {
     }
 }
 
-// The worst first.
 static void testLoadSays(bool playing) {
     const std::string how = playing ? ", playing" : ", stopped";
     const auto second = [](Rig& r) { for (int b = 0; b < 4000 && !has(r.toast(), "NO KIT"); ++b) { r.sv.now += 20; r.ui->tick(); } return r.toast(); };
@@ -1036,7 +1032,7 @@ static void testDotOnTheBar() {
     }
 }
 
-// Load B, UNDO, load C before the bar has turned back. The copy UNDO takes when the hands have rested may be under way as C lands.
+// Load B, UNDO, load C before the bar has turned back: the copy UNDO takes when the hands have rested may be under way as C lands.
 static void testLoadOverUndo() {
     int turns = 0, asB = 0;
     for (int wait = 0; wait < 4000; wait += 25) {
@@ -1092,8 +1088,7 @@ static void testUndoOnTheBar() {
     }
 }
 
-// One song in two slots, the first one deleted: never half of one number and half of the other. A kept work file that names a row there is not is
-// from no slot.
+// One song in two slots, the first one deleted: never half of one number and half of the other. A kept work file that names a row that is not there is from no slot.
 static void testRedoToASlot(bool playing) {
     const std::string how = playing ? ", playing" : ", stopped";
     Rig r;
@@ -1120,7 +1115,7 @@ static void testRedoToASlot(bool playing) {
     ok(r.ui->loadedSlot() == kNoSlot, "a kept work file with a row there is not: from no slot, " + std::to_string(r.ui->loadedSlot()));
 }
 
-// A take lies where a load while stopped puts the new song's samples, so no song comes until it is kept or dropped.
+// A take lies where a load while stopped puts the new song's samples: no song comes until it is kept or dropped.
 static void testTakeIsOpen(uint8_t state, bool waited) {
     const std::string how = std::string(state == REC_ARMED ? ", waiting for a sound" : state == REC_TAKING ? ", running" : ", not kept yet") + (waited ? ", STOP with the song waiting" : "");
     Rig r;
@@ -1131,7 +1126,7 @@ static void testTakeIsOpen(uint8_t state, bool waited) {
     tapKey(r, Key::Rec);
     r.sv.recNow.state = state;
     for (int b = 0; b < 50; ++b) { r.sv.now += 1; r.ui->tick(); }   // until it has said RECORDING
-    if (waited) r.tp.playing = 0; else r.load(3);   // the leader's STOP, or the end of the song: the panel's key is another way
+    if (waited) r.tp.playing = 0; else r.load(3);   // the leader's STOP or the end of the song: the panel's key is another way
     for (int b = 0; b < 100; ++b) r.block();
     ok(!strcmp(r.pj->name, "OLD ONE") && r.sv.recNow.state == state && r.ui->mode() == Mode::Record, "no song is loaded over a recording" + how + ": " + r.pj->name);
     ok(r.toast() == "SONG NOT LOADED: A TAKE IS OPEN" && !r.sv.songWaiting && !r.ui->undoing().undos(), "the screen says so, nothing waits and there is nothing to undo" + how + ": " + r.toast());
@@ -1145,7 +1140,7 @@ static void testTakeIsOpen(uint8_t state, bool waited) {
     ok(r.isNew(), "with no take open the song loads" + how + ": " + r.toast());
 }
 
-// STOP between the press and the bar line, with the change posted already: it is made as stopped.
+// STOP between the press and the bar line, the change already posted: it is made as stopped.
 static void testStopOnTheWay() {
     {
         Rig r;
@@ -1169,7 +1164,7 @@ static void testStopOnTheWay() {
             tapKey(r, Key::SongK);
             if (redo) r.ui->keyUp(Key::Shift);
         };
-        if (again) { back(false); r.to(32); r.block(); r.block(); }   // UNDO has landed: REDO is what goes back now
+        if (again) { back(false); r.to(32); r.block(); r.block(); }   // REDO is what goes back now
         const std::string what = again ? "REDO" : "UNDO", from = r.pj->name;
         r.to(r.tp.gstep + 3);
         back(again);
@@ -1246,7 +1241,7 @@ static void testCardOutAgain() {
     }
 }
 
-// A song of a slot keeps its changes on its own tape when another takes its place; no slot is taken for it.
+// A song of a slot keeps its changes on its own tape; no slot is taken for it.
 static void testTapesRemember(bool playing) {
     const std::string how = playing ? ", playing" : ", stopped";
     const auto started = [&](Rig& r) {
@@ -1608,7 +1603,7 @@ static void testWrittenTape(bool playing) {
         const std::string second = saidIn(r, 6000);
         ok(has(second, " 2 KEPT: SLOT 3") && shelf(r) == had + 2, "a second song from one tape has a number: " + second + how);
     }
-    {   // the device started with it, so nobody has seen the tape as it was dealt
+    {   // the device started with it: nobody has seen the tape as it was dealt
         Rig r;
         started(r, kNewRow);
         r.ui->startedOn({(int16_t)kNewRow, true});
@@ -1663,7 +1658,7 @@ static void testWrittenTape(bool playing) {
         ok(r.ui->loadedSlot() == kNewRow && r.ui->edited(), "UNDO still has it" + how);
     }
 }
-// The one that left is out of the second project before that is read over.
+// The one that leaves is out of the second project before that is read over.
 static void testKeepsInTime() {
     Rig r;
     ok(r.sv.saveSlot(0, *r.pj) && r.sv.saveSlot(6, *r.made), "(three songs on the card)");
@@ -1755,7 +1750,7 @@ static void onTheTape(Rig& r, int row, bool playing) {
     saidIn(r, 3000);
 }
 
-// The song that leaves gets its slot and numbered name only as REDO takes it (the card failed the first time).
+// The leaving song gets its slot and numbered name only as REDO takes it (the card failed the first time).
 static void testNameStaysBehind(bool playing) {
     const std::string how = playing ? ", playing" : ", stopped";
     for (const int row : {kDemoRow, kNewRow}) {
@@ -2034,7 +2029,7 @@ static void testPlayedWith() {
     ok(r.sv.playKeeps > 0 && r.sv.workAt.edited && r.sv.workAt.nudged, "kept while playing, it is a tape that was played with: " + std::to_string(r.sv.playKeeps));
 }
 
-// The show has the player's song in the card's room: the first touch brings it back, whatever the card did.
+// The show has the player's song in the card's room: the first touch must bring it back, whatever the card did.
 static void testCardUnderShow() {
     enum { Same, Other, Empty, Unkept };
     for (const int card : {Same, Other, Empty, Unkept}) {
