@@ -79,10 +79,10 @@ void Ui::knobKeyUp() {
     turnLeft();
     ps.knobKey = false;
     turnBack();
-    if (ps.mode == Mode::Browse) browseMode_.rest();   // (the engine TYPE is at: nothing more turns it)
+    browseMode_.rest();   // (the engine TYPE is at: nothing more turns it)
     const bool tap = !holds_.used && clock_.nowMs() - holds_.knobAt < feel::kTapMs;
     if (levelAbove() && holds_.page == levelPage() && levelOpen() && holds_.opened != tap) openLevel(false);
-    if (tap && !levelAbove()) say(Toast::HoldAndTurn);   // (nothing above here to stay on)
+    if (tap && !levelAbove()) say(SoundMode::onExcite(*this) && !ps.lockOn ? Toast::HoldForType : Toast::HoldAndTurn);   // (nothing above here to stay on)
     layers();
     dirty();
 }
@@ -126,8 +126,11 @@ void Ui::groundKey(int i) {
     else selectPattern(i);
 }
 
-// The one knob of a page without a second eight that is there only while the knob key is held: ROTATE in FILL's place on STEPS. One click, one step.
-bool Ui::standsIn(const Bind& b) const { return ps.knobKey && ps.mode == Mode::Step && b.id == SourceMode::Rotate; }
+// The knobs of a page without a second eight that are there only while the knob key is held: ROTATE in FILL's place on STEPS, TYPE on EXCITE and the
+// sampler's FOLDER beside it. One click, one step.
+bool Ui::standsIn(const Bind& b) const {
+    return ps.knobKey && ((ps.mode == Mode::Step && b.id == SourceMode::Rotate) || (ps.mode == Mode::Sound && (b.id == SoundMode::Type || b.id == B::Folder)));
+}
 
 // How many values a knob has: 0, one a click whatever the hand does; kGlide, it has no stops
 float Ui::valuesOf(int enc) const {

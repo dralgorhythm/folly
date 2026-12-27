@@ -115,7 +115,7 @@ int main(int argc, char** argv) {
                     if (report) { printf("%s\t%s\t%s\t%d\t%s\t%d\t%d\t%d\t%s\n", row.name, face.c_str(), kind.name.c_str(), k + 1, name.c_str(), slow, quick, held, holds(p, k).c_str()); continue; }
                     const auto bad = [&](const char* what) { ++fails; printf("FAIL %s, %s, %s lane, %s: %s (%d clicks slow, %d quick, %d with the knob key held)\n", row.name, face.c_str(), kind.name.c_str(), name.c_str(), what, slow, quick, held); };
                     const bool round = slow >= kMost;   // it goes round: no end, so a quick turn is told by how far it got
-                    const bool other = name == "KICK" || name == "STEP SAMPLE" || name == "ROW";   // (the knob key goes to the next folder, the next shelf)
+                    const bool other = name == "KICK" || name == "STEP SAMPLE" || name == "ROW" || (row.place == Place::Excite && k < (kind.id == core::unit::Sampler ? 2 : 1));   // (the knob key goes to the next folder, the next shelf; on EXCITE to TYPE, and the folder beside it)
                     if (slow <= kShort && quick != slow) bad("a short list goes one a click");
                     if (slow > kShort && !round && quick > kATurn) bad("a quick turn does not cross it");
                     if (above || round || other) continue;

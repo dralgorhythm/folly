@@ -623,6 +623,7 @@ void Ui::turn(int enc, int detents) {
     turnEnc_ = (int8_t)enc;   // its capsule lights while it turns (design 5)
     turnWay_ = {detents < 0 ? -1 : 1, gfx::tiltOf(clock_.nowMs() - turnAt_, turnWay_)};
     turnAt_ = clock_.nowMs();
+    if (enc && ps.mode == Mode::Sound) browseMode_.rest();   // (another knob than TYPE: the engine it is at comes first, and this one is that engine's)
     settle();
     layers();
     if (TheatreKnobs* const t = theatre()) t->turned(enc, clock_.nowMs());
@@ -635,7 +636,8 @@ void Ui::turn(int enc, int detents) {
     tp_.patchWaits = onCables() || (onLanes() && (b[enc].bd == BD::Patch || b[enc].bd == BD::SendsTo));   // (until the knob rests, cablesTick; another knob, and it goes)
     Cell c;
     describe(b[enc], enc, c);
-    if (holds_.front >= 0 && !c.dis && !c.idle) holds_.seen = true;   // (one that waits for another moves nothing there)
+    const uint32_t visit = controller().visit(b[enc]);
+    if (holds_.front >= 0 && !c.dis && !c.idle && !visit) holds_.seen = true;   // (one that waits for another moves nothing there)
     if (c.dis) {
         // the disabling controller's describe() put the reason on the cell; whoever set c.dis owns the message
         if (c.why != Toast::None) say(c.why, (c.why == Toast::LaneFollows ? lane().follow : ps.sel) + 1);
@@ -657,7 +659,6 @@ void Ui::turn(int enc, int detents) {
     }
     if (modDown_ && !temp_.byHand()) { aimTurn(enc, b[enc], detents * (!ps.knobKey || layered() ? 1 : (int)feel::kMover / (int)feel::kTurnSteps), c.label.c_str()); return; }
     if (infoDown_ && !temp_.byHand()) { learnTurn(b[enc], c.label.c_str()); return; }
-    const uint32_t visit = controller().visit(b[enc]);
     if (!visit) controller().rest();
     if (visit) undo_.begin(clock_.nowMs(), Undo::kRunPick | (visit & 0xffff) << 8 | (uint32_t)ps.mode << 24, Undo::kNoEnd);   // (every page counts its own)
     else undo_.begin(clock_.nowMs(), Undo::kRunKnob | whichKnob(enc) | (uint32_t)(ps.lockOn ? 1 + ps.lockIdx : 0) << 18);   // (a knob still turning is one gesture)
@@ -825,6 +826,7 @@ void Ui::ensurePage() {   // a sound page the lane's engine has not got: the sam
     Place p = placeOfAnyPage(ps.page);
     if (p == Place::Count) p = Place::Excite;
     ps.page = faceOf(p, e, 0).page;
+    holds_.front = -1;   // (the knob key held: what was in front went with the other engine)
 }
 
 Place Ui::place() const {   // its row's in FOLLY_MODES; a sound page's is its page's (Count on SAVE: no key opens it)

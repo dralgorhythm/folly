@@ -7,6 +7,7 @@
 #include "app/SampleLib.h"
 #include "app/Toasts.h"
 #include "audio/Sounds.h"
+#include "app/modes/BrowseMode.h"
 #include "app/modes/Views.h"
 #include "engines/ColourParams.h"
 #include "engines/ListenLaw.h"
@@ -156,7 +157,19 @@ void SoundMode::bindings(Bind b[8]) const {
         return;
     }
     for (int i = 0; i < 8; ++i) setBind(b, i, B::Param, i);
+    if (!p_.ps.knobKey || !onExcite(p_)) return;
+    setBind(b, 0, Type);
+    if (p_.ps.page == PG_SMP) setBind(b, 1, B::Param);   // (SAMPLE's folder, beside it: Ui::bindings)
 }
+
+bool SoundMode::onExcite(const Panel& p) {
+    if (p.ps.mode != Mode::Sound) return false;
+    const Place at = placeOfSoundPage(p.ps.page, p.sound().engine);
+    return at == Place::Excite || at == Place::Count;   // (as Ui::place)
+}
+bool SoundMode::place(const Bind& b, int& value, int& lo, int& hi) const { return b.id == Type && sounds_.place(BrowseMode::type(), value, lo, hi); }
+uint32_t SoundMode::visit(const Bind& b) const { return b.id == Type ? sounds_.visit(BrowseMode::type()) : 0; }
+void SoundMode::rest() { sounds_.rest(); }
 
 
 void SoundMode::fixSel(int count) { sel_ = clampi(sel_, 0, count > 0 ? count - 1 : 0); }
@@ -164,7 +177,12 @@ void SoundMode::fixSel(int count) { sel_ = clampi(sel_, 0, count > 0 ? count - 1
 bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
     const SampleLib& lib = p_.samples();
     const int arg = bd.arg;
+    if (arg == 0 && bd.id == B::Param && !p_.ps.knobKey && !p_.ps.lockOn && p_.ps.page != PG_SMP && onExcite(p_)) { c.tag.add(GLYPH_KNOB " TYPE"); c.costTag = true; }   // what the knob key has there (SAMPLE's has its place in the folder)
     switch (bd.id) {
+        case Type:
+            sounds_.typeCell(c);
+            if (p_.ps.lockOn) { c.dis = true; c.why = Toast::SetupNotLockable; }
+            return true;
         case SliceSel: case SliceMove: case SlicePitch: case SliceLevel: case SliceRev: case SliceOn: case SliceSplit: case SliceMerge: {
             const SliceMap* m = p_.shownSlices();
             const int k = m ? clampi(sel_, 0, m->count - 1) : 0;
@@ -231,6 +249,7 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
 bool SoundMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d), arg = bd.arg;
     switch (bd.id) {
+        case Type: return sounds_.typeTurn(sg);
         case SliceSel: case SliceMove: case SlicePitch: case SliceLevel: case SliceRev: case SliceOn: case SliceSplit: case SliceMerge: {
             SliceMap* m = p_.shownSlices();
             if (!m) return true;

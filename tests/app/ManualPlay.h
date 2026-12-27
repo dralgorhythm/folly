@@ -277,10 +277,12 @@ void readPanel() {
             r.lane(l + 1); r.press(page); r.is(!r.knob(k), std::string(k) + " is not on the first eight");
             r.hold("KNOBS"); r.is(r.knob(k), std::string(k) + " behind them"); r.letGo("KNOBS"); r.is(!r.knob(k), "and the first are back"); r.press("HOME");
         };
-        behind(core::unit::Prism, "EXCITE", "OSC2 TUNE"); behind(core::unit::Prism, "BODY", "BALANCE"); behind(core::unit::Prism, "COLOUR", "COMPAND");
+        behind(core::unit::Prism, "EXCITE", "OSC2 SHAPE"); behind(core::unit::Prism, "BODY", "BALANCE"); behind(core::unit::Prism, "COLOUR", "COMPAND");
         behind(core::unit::Sampler, "COLOUR", "COMPAND");
         r.lane(1); r.press("SOUNDS"); r.hold("KNOBS"); r.turnTo("TYPE", "DRUM", -1); r.letGo("KNOBS"); r.wait(400); r.press("HOME");
         behind(core::unit::Drum, "EXCITE", "SPACE A");
+        r.at("puts the lane on another engine");
+        r.press("EXCITE"); r.hold("KNOBS"); r.turnTo("TYPE", "METAL"); r.letGo("KNOBS"); r.is(r.snd().engine == core::unit::Metal && r.knob("SPREAD"), "METAL from EXCITE itself"); r.press("HOME"); r.press("UNDO"); r.wait(500);
         r.press("UNDO"); r.wait(500); r.lane(was + 1);
     }
     r.at("and the gold effects it opens");
@@ -1002,9 +1004,9 @@ void readSampler() {
     Reader r("sampler");
     r.card();
     r.press("EXCITE"); r.is(r.ui->isSamplerPart(r.ui->part()), "a sampler lane");
-    r.at("turn the sample's knob to change folder");
+    r.at("stands beside it, to change folder");
     const int folder = r.lib->items[r.snd().params[Rig::kSmpKey]].cat;
-    r.hold("KNOBS"); r.ui->turn(0, 1); r.letGo("KNOBS"); r.ui->turn(0, 1);
+    r.hold("KNOBS"); r.turn("FOLDER", 1); r.letGo("KNOBS"); r.ui->turn(0, 1);
     const int now = r.lib->items[r.snd().params[Rig::kSmpKey]].cat;
     r.is(now != folder, "another folder");
     r.at("The sample tells the lane its job");
