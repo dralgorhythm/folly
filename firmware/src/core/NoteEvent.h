@@ -15,7 +15,7 @@ enum class Origin : uint8_t { Step, Euclid, World, Follow, Live };
 constexpr uint8_t kNoStep = 0xFF;   // NoteEvent::step for a hit no step owns (world, live key)
 
 struct NoteEvent {
-    Tick     tick;
+    Tick     tick;      // what a hit's dice go by. A step's is its tick; a hand's or a key's is a time, in no unit an engine may count in
     uint16_t gate;      // ticks; 0 = the engine decides (one-shot)
     uint8_t  lane;
     uint8_t  step;      // the step whose locks apply; kNoStep = none
