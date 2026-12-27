@@ -8,5 +8,5 @@ at the start of every run, until Folly knows its own. By hand, with a drum machi
 no lane plays it; (3) a keyboard on any channel plays the lane on screen; (4) CABLES open (nine dots and
 INFO) while a clock and pulses come in for a minute: the lights run with them. No modular gear in SYNC IN: nobody has checked that the pin takes 5 V
 
-**Pass:** `midi=PASS sync=PASS` on all three lines: `loop_found` 1 on the first and 0 after, `notes_back` at most 16 and then 0, `pulses_in` the `pulses_due`; the drum machine stays with Folly for five
+**Pass:** `midi=PASS sync=PASS` on all three lines: `loop_found` 0 or 1 on the first (the demo that plays before it may have found the loop already) and 0 after, `notes_back` at most 16 and then 0, `pulses_in` the `pulses_due`; the drum machine stays with Folly for five
 minutes in both directions; `overruns` 0; CABLES' picture takes no longer than HOME's (NEMDIAG.TXT)
