@@ -39,7 +39,7 @@ bool readKit(ByteSource& in, Project& scratch, Kit& out, const SampleLib* lib = 
 // Clamp every field into its range, with the registries.
 void sanitize(Project& pj);
 
-// ==== NMPJ: the v10 project file (cutover X02 #136; design-audit 05 section 6)
+// ==== NMPJ: the project file
 // One project is one file: a fixed header (magic, format version, section count, size, CRC-32 of everything after it, and the slot list's
 // summary), then sections, each `tag[4] u16 version u16 flags u32 length` and its payload. Every number is little-endian and written field
 // by field, never as a memory image, so a struct's layout or a capacity can change without a new format.
@@ -51,7 +51,6 @@ void sanitize(Project& pj);
 //   (or a LockStep for a step extra), never StepLock::key, and a step by (lane, step), never a pool position.
 // - The file is the Project it is given. A card on the table and a held TEMP (L17) are in the Project that plays, so a save gives it a copy
 //   without them (app/Performers.h).
-// No importer for DBPJ files (sequencing-plan decision 5).
 namespace v10 {
 
 constexpr uint16_t kFormatVersion = 1;   // moves only when the header or the section frame changes; a newer file is refused

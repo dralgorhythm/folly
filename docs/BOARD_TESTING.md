@@ -121,7 +121,7 @@ Limits for every card since K9:
 another build of the same commit run by run, by its name. Last comes a release, `Drumboy_Pro_Fw_PLAY.bin`, to play on: the session's log is then `NEMDIAG_CARD.TXT`, and `NEMDIAG.TXT` is the
 release's own. A build that is left off the card is passed over. The card needs the pictures and kits of every staged place in the build (`tools/make_sd_content.py -h`).
 A run's `input` line has `pass_ms_max_playing` and `pass_ms_max_stopped`, the longest pass of the main loop: a key can wait that long. In a part, `slots_units_x100` less that of `NO SLOTS`
-is what a lane's effects cost. `busy_us_max` may reach 6,000. The cards K0 to K17 have been played: the log has what they said, `board/Session.cpp` the runs of the newest card and the one before it, and the commit in a card's log its own.
+is what a lane's effects cost; the songs with twelve effects have it too. `load_max_at` is the block that took `load_max`, counted from the part's start: `at` in `tools/board_cost.py`'s table. `busy_us_max` may reach 6,000. The cards K0 to K17 have been played: the log has what they said, `board/Session.cpp` the runs of the newest card and the one before it, and the commit in a card's log its own.
 
 **K16** (#1776; its table went with K18): what a player gets, then `K16B`, the same commit with `DBOY_SOUND_IN_SRAM`, LAMP and CREASE on seven of its runs (the two give its price, peaks first), then the release. In K16: the dearest scenes and the songs, then `hands 0 to 9` up to `hands 50 to 59`: an hour of hands at random
 (`board/RandomHands.h`: keys, knobs, TEMP, FILL, throws, STEPS and NOTES, a World's doors, songs loaded and saved while they play, takes, the knock, FINDS, UNDO), a minute a part. They play on a kept song
@@ -149,8 +149,8 @@ Limits: K19's, and in `by hand` `keys=ffffffff lanes=3ff up=ff down=ff` (a bit t
 and the cables with it; K20's five minutes, less what its log settled. `sync in, empty` then says whether an open socket is taken for a clock. Without cables `cables` says NONE, and nothing waits for them.
 `new knobs gov` plays the dearest Starter as it is, then with every lane's LOW CUT, with TILT and WIDTH too, with the mix's own (LOW CUT, TILT, MONO LOW, KEEP LOW, GRIT MIX, COMP's MIX and LOW CUT, PUMP's TAILS), with the mix's four gold movers, with all of these;
 then a loop with its LOOP IN on all ten lanes, and the synth lanes on MODAL, STRING and FM with their new knobs far up. `slots` has eight parts more, a lane effect each with its ninth knob at the far end; against the same effect a few parts earlier.
-`engine views` ends with twelve pages more: KNOBS held, the sampler's LOOP, the mix's FILTER, EQ, COMP and movers, CABLES, LANES and TAUGHT. The rest is K20's, less what its log settled, and ninety minutes of hands, seeds 240 to 329. `K21B` plays the Worlds alone: four on a Ground once more, against `KITE SEASON` on the same card.
-Limits: K20's; in `new knobs gov` 0 late blocks in every part. `ALL OF THESE` is more than any song asks for, so what the governor takes there is noted and is no finding. `unpacked` is read against K20's (#2103, #2106).
+`engine views` ends with twelve pages more: KNOBS held, the sampler's LOOP, the mix's FILTER, EQ, COMP and movers, CABLES, LANES and TAUGHT. The rest is K20's, less what its log settled, and ninety minutes of hands, seeds 240 to 329. `K21B` is the same commit with `-DDBOY_MORE_SOUND_IN_D1=OFF`: `songs`, `new effects gov`, `twelve effects gov` and `worlds` again, so that one night compares the two (`docs/board_checks/more-sound-in-ram.md`).
+Limits: K20's; in `new knobs gov` 0 late blocks in every part. `ALL OF THESE` is more than any song asks for, so what the governor takes there is noted and is no finding. `unpacked` is read against K20's (#2103, #2106), at most 500.
 
 ### Staged changes (A/B builds)
 

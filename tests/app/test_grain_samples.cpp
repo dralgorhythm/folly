@@ -140,7 +140,6 @@ static PresetRecord grainPreset(int id, const char* name, const char* sample) {
     strcpy(r.sample, sample);
     memcpy(r.v, grain::kPresets[0].v, sizeof grain::kPresets[0].v);
     presetColourDefaults(r);
-    presetBanksOf(r);
     return r;
 }
 
