@@ -246,7 +246,8 @@ def changed_starters(base):
         card = {k["name"]: k for k in get(os.path.join(qk.ROOT, "content/kits/card.json"))["kits"]}
         return [(c["brief"], kits[c["brief"]["kit"]], card.get(c["brief"].get("card_kit"))) for c in starters.starters(deck)]
 
-    before = [] if was(starters.PHRASES) != now(starters.PHRASES) else songs(was)
+    sound = lambda phrases: [{k: v for k, v in p.items() if k != "for"} for p in phrases["phrases"]]   # (which Starter deals a phrase moves no hit)
+    before = [] if sound(was(starters.PHRASES)) != sound(now(starters.PHRASES)) else songs(was)
     return [FIRST_STARTER + i for i, song in enumerate(songs(now)) if song not in before]
 
 

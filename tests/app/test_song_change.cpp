@@ -83,11 +83,14 @@ struct Rig {
         ok(sv.loadSlot(3, *made, missing), "(and reads back)");   // (as a load gives it: what a file does not keep is not compared)
         makeSong(*pj, kOld);
         tp.song.other = other.get();   // (as main() does at start-up)
+        sv.leftFrom = other.get();
+        sv.leftEvery = 1;
         sink.tp = &tp;
         ui.reset(new Ui(*pj, tp, *lib, sv));
         seq.reset(new Sequencer(*pj, tp, sink));
         ui->undoing().start();
     }
+    ~Rig() { ok(sv.leftTorn == 0, "a song that left is kept as it was at one moment"); }
     std::string toast() { const char* t = ui->toast(); return t ? t : ""; }
     void block() { seq->process(32, sv.now); sv.now += 1; ui->tick(); }
     void play(int ground = 0) {
@@ -1733,6 +1736,39 @@ static void testKeptOfOneMoment() {
     }
 }
 
+// The same for a changed song that left on its bar line: it is read a part a pass from where the next one will wait.
+static void testLeftOfOneMoment() {
+    struct Hand { const char* does; void (*fn)(Rig&); };
+    const Hand hands[] = {
+        {"a knob", [](Rig& r) { change(r); }},
+        {"another tape", [](Rig& r) { r.load(5); }},
+        {"one of the firmware's", [](Rig& r) { tapKey(r, Key::File); toRow(*r.ui, kNewRow); tapKey(r, Key::Ok); }},
+        {"UNDO on the bar", [](Rig& r) { tapKey(r, Key::SongK); lands(r); }},
+        {"UNDO, REDO and a change", [](Rig& r) { tapKey(r, Key::SongK); lands(r); r.ui->keyDown(Key::Shift); tapKey(r, Key::SongK); r.ui->keyUp(Key::Shift); lands(r); change(r); }},
+        {"STOP and a load", [](Rig& r) { tapKey(r, Key::Stop); r.load(5); }},
+    };
+    for (const Hand& h : hands) for (int at = 1; at < 20; at += 3) {
+        Rig r;
+        ok(r.sv.saveSlot(0, *r.pj) && r.sv.saveSlot(5, *r.pj), "");
+        r.ui->refreshCard();
+        r.ui->startedOn({0, false});
+        r.pj->rowLoop = 1;
+        r.play(); r.to(2);
+        change(r);
+        r.load(3);
+        for (int i = 0; i < 400000 && !r.sv.leftPacking; ++i) r.block();
+        ok(r.sv.leftPacking, "(a song left with changes is on its way)");
+        for (int i = 1; i < at; ++i) r.ui->tick();
+        const bool half = r.sv.leftPacking;
+        const std::vector<uint8_t> moment = r.sv.leftMoment;
+        h.fn(r);
+        saidIn(r, 1000);
+        const std::vector<uint8_t>& l = r.sv.left[0];
+        ok(half && !r.sv.leftTorn && l.size() > 4 && std::vector<uint8_t>(l.begin() + 4, l.end()) == moment,
+           std::string("a song that left half packed, then ") + h.does + ": the card has it as it left, after " + std::to_string(at) + " parts");
+    }
+}
+
 // What the panel's own song came in with: a tape of the firmware's, with a note of the player's
 static void onTheTape(Rig& r, int row, bool playing) {
     r.ui->refreshCard();
@@ -2082,6 +2118,7 @@ int main() {
     for (const bool playing : {false, true}) for (const bool same : {false, true}) for (const bool loaded : {false, true}) testOtherCard(playing, same, loaded);
     for (const bool playing : {false, true}) for (const bool swapped : {false, true}) testPromiseNotKept(playing, swapped);
     testKeptOfOneMoment();
+    testLeftOfOneMoment();
     testNameStaysBehind(false);
     testNameStaysBehind(true);
     testTakeGoesAlong();

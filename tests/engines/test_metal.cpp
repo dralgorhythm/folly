@@ -84,6 +84,21 @@ static void testDescriptor() {
     CHECK(o[metal::LO_DECAY] > c[metal::LO_DECAY] && o[metal::HI_DECAY] > c[metal::HI_DECAY]);
 }
 
+// A SET from under its range (a value no knob could have set) plays the first Set, as one from over it always did: nothing is read from before the table.
+static void testSetUnderRange() {
+    int16_t v[metal::kParams];
+    std::memcpy(v, presetValues(metal::kDesc, kBounds[0].name), sizeof v);
+    alignas(16) unsigned char first[cap::kPatchBytes] = {}, under[cap::kPatchBytes] = {};
+    const HitCtx ctx{kSr, nullptr, nullptr, nullptr};
+    v[metal::SET] = 0;
+    metal::kDesc.compile(v, ctx, first);
+    for (const int set : {-1, -3, -48, -32768}) {
+        v[metal::SET] = (int16_t)set;
+        metal::kDesc.compile(v, ctx, under);
+        CHECK(std::memcmp(first, under, metal::kDesc.patchBytes) == 0);
+    }
+}
+
 static void testPreset(const Bound& b, bool update) {
     const int16_t* pr = presetValues(metal::kDesc, b.name);
     CHECK(pr != nullptr);
@@ -313,6 +328,7 @@ int main() {
     const bool update = u && *u && *u != '0';
     testRegistry();
     testDescriptor();
+    testSetUnderRange();
     testIdList();
     std::printf("Metal presets (velocity 127, COLOUR neutral):\n");
     for (const Bound& b : kBounds) testPreset(b, update);

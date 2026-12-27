@@ -28,8 +28,9 @@ static const WorldDesc* gLent = nullptr;
 void lend(const WorldDesc* d) { gLent = d; }
 const WorldDesc* find(UnitId id) {
     if (gLent && gLent->id == id) return gLent;
+    if (core::isNone(id)) return nullptr;   // (an empty slot, which is most of them: no walk down the rows)
     for (const WorldDesc* d : kRows)
-        if (d->id == id && !core::isNone(id)) return d;
+        if (d->id == id) return d;
     return nullptr;
 }
 int count() { return kRowCount; }

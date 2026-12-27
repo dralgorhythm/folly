@@ -8,7 +8,7 @@
 namespace app {
 
 namespace {
-// ADVANCE's stops: 0 the BAR, then every channel of the world in slot A, then of B's (an empty slot has none)
+// ADVANCE's stops: 0 the BAR, then every channel of the world in slot A, then of B's and on (an empty slot has none)
 int channelsOf(const Ground& g, int slot) {
     const worlds::WorldDesc* d = worlds::find(g.worlds[slot].type);
     return d ? d->channels : 0;

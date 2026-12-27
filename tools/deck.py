@@ -140,7 +140,7 @@ def check(deck, params, knobs, main=None):
                 errs.append("%s: a Starter makes a Ground; it has no table slot or effects (L15)" % tag)
             if not isinstance(b.get("bpm"), int) or not 40 <= b["bpm"] <= 240:
                 errs.append("%s: brief bpm" % tag)
-            for k in ("world_a", "world_b"):
+            for k in ("world_a", "world_b", "world_c", "world_d"):
                 if b.get(k) is not None and b[k] not in WORLDS:
                     errs.append("%s: %s %r is not a world" % (tag, k, b.get(k)))
                 if b.get(k) and not says(c["plain"], b[k]):

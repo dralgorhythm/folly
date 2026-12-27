@@ -169,7 +169,7 @@ class Sequencer {
     const Cycles& worstCycles() const { return worst_; }
     void resetWorstCycles() { worst_ = Cycles{}; }
 
-    // ---- The world slots (W00, C2 host rules): world A and B as the playing Ground sets them up, and world zero (the transport).
+    // ---- The world slots (W00, C2 host rules): world A to D as the playing Ground sets them up, and world zero (the transport).
     // Readings (L6) for LISTEN: latched every world tick, 0..65535 read as 0..1. World zero's are bar position, beat pulse and Energy.
     uint16_t reading(int slot, int i) const { return worlds_.reading(slot, i); }
     // World zero's are worked out when read (once a block by a LISTEN, L6), at the transport's tick at the start of the block: a pure function of
@@ -187,6 +187,7 @@ class Sequencer {
     uint32_t worldTicks(int slot) const { return worlds_.ticks(slot); }
     // Hits a slot heard after their own tick (known later than its lead: the diagnostics, and X03b's test of the step lookahead)
     uint32_t heardLate() const { return worlds_.heardLate(); }
+    int heardWaiting() const { return worlds_.heardWaiting(); }
     // Step lock sets that had no room (the sink's for sound locks, the sequencer's for effects locks) and played without them; a sink that keeps
     // none (a test's, a MIDI export's) counts every locked start
     uint32_t locksUnkept() const { return locksUnkept_; }

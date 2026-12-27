@@ -438,6 +438,18 @@ void Ui::knobHome(int enc, const Bind& b, const char* name) {
         const bool did = stepMode_.knobHome(b);
         if (did || stepKnobs()) { say(did ? Toast::FxReset : Toast::NoStart, name); dirty(); return; }
     }
+    if (onLanes()) {   // what a lane sends: AS PLAYED, SAME ... (from a drum's note that is a long way down)
+        LaneOut& out = pj_.sounds[ps.sel].out;
+        uint8_t* const v = b.bd == BD::SendsTo ? &out.ch : b.bd == BD::AsNote ? &out.note : b.bd == BD::Plays ? &out.plays : b.bd == BD::Patch ? &out.patch : nullptr;
+        if (v) {
+            undo_.begin(clock_.nowMs());
+            undo_.name(name);
+            *v = 0;
+            say(Toast::FxReset, name);
+            dirty();
+            return;
+        }
+    }
     const int g = tp_.pat < kGrounds ? tp_.pat : 0;
     const KnobRef k = ps.lockOn ? KnobRef{} : knobOf(b);
     LearnedSpot s;

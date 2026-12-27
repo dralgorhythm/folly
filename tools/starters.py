@@ -24,7 +24,7 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
     bpm, swing (none|light|medium|heavy), energy (low|mid|high: the resting Energy), poles ("Dust + Haunt", design 16.11; "none")
     loud               how loud it plays, dB (audio/Loudness.h), on its card kit where it names one: a song brought in while another plays is turned to
                        the set's level by it. starter_level_test and tools/card_kits.py check it and say what they measure
-    world_a, world_b   a world's name (design T9) or null; a = {preset, knobs, hear, seed, mischief, quantize, cycle} sets slot A up
+    world_a .. world_d a world's name (design T9) or null; a = {preset, knobs, hear, seed, mischief, quantize, cycle} sets slot A up, b slot B ..
     kit, card_kit      the factory kit it plays, by id; and, optional, a card kit (content/kits/card.json) by name, played instead when the card has
                        it. The two have the same roles in lane order. Lanes past the kit's `starter_sounds` are silent without the card's
     bars               the Ground's length, 1..4 (a lane holds 64 steps)
@@ -67,10 +67,10 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
         chord          a chord name (app/Theory.h kChords) on every hit: a CHORD lane then plays the Ground's chord voiced, a KEY lane
                        the diatonic chord of that size on its note
         thin           HOME's THIN, 0..100: the percent of the lane's hits that rest, the weakest first. Written full, for a player to open. Not on a `follow` lane
-        world, channel, combine   "A" or "B", the world's channel by name (or 1-based number), world|both|agree|silence. A world
+        world, channel, combine   "A" to "D", the world's channel by name (or 1-based number), world|both|agree|silence. A world
                        this build lacks leaves its slot empty and the lane plays `hits` until the world lands (gen again then). `hits` are
                        needed beside a world: they wait under it, and play when a player takes the lane out
-        aboard         "A" or "B": the lane plays its steps, or its phrase's, in the order of that slot's world, one that has an order (Switchyard)
+        aboard         "A" to "D": the lane plays its steps, or its phrase's, in the order of that slot's world, one that has an order (Switchyard)
     parts              optional, at most 2: the Grounds after the first when the Starter starts a song. The first is home, the next the lift (a
                        chorus, a drop), the last the break. Kit, key, tempo, worlds, levels and mutes are the song's. Each part has its `energy`,
                        its `progression` (default the first's) and `lanes`: {"6": the lane, written whole, "1": null for a silent one}; a lane
@@ -107,7 +107,8 @@ REST = {"low": "EN_BREAK", "mid": "EN_GROUND", "high": "EN_LIFT"}
 POLES = ("Dust", "Haunt", "Glitch")
 COMBINE = {"world": "COMB_WORLD", "both": "COMB_BOTH", "agree": "COMB_AGREE", "silence": "COMB_STEPS_SILENCE"}
 SPEED = ("normal", "half", "double")   # app::PhraseRate
-ABOARD = {"A": 4, "B": 8}   # the slot a lane rides, over SPEED's two bits (app/Model.h kRideAt)
+WORLD_SLOTS = ("a", "b", "c", "d")   # cap::kWorldSlots, as a brief says them
+ABOARD = {s.upper(): i + 1 << 2 for i, s in enumerate(WORLD_SLOTS)}   # the slot a lane rides, over SPEED's two bits (app/Model.h kRideAt)
 FOLLOW = {"free": 4, "key": 1, "chord": 2, "auto": 3, "tochord": 5, "own": 0}   # app::Follow (Theory.h). A brief's "free" is IN KEY: semitones over the root, each played on the nearest note of the scale (issue 1935)
 ABOVE = 64   # app/Starters.h kStarterAbove: a note a semitone over ("3#") or under ("4b") its position, in one byte with it
 
@@ -606,7 +607,7 @@ def check(deck, kits, fw):
         if not isinstance(bars, int) or not 1 <= bars <= MAX_STEPS // STEPS_PER_BAR:
             errs.append("%s: bars is 1..%d" % (tag, MAX_STEPS // STEPS_PER_BAR)); bars = 1
         slots = {}
-        for s in ("a", "b"):
+        for s in WORLD_SLOTS:
             w = b.get("world_" + s)
             setup = b.get(s) or {}
             if w is None:
@@ -645,14 +646,14 @@ def check(deck, kits, fw):
         for i, ln in enumerate(lanes):
             check_lane("%s lane %d" % (tag, i + 1), ln, bars, slots, fw, errs)
         check_parts(tag, b, bars, slots, fw, errs)
-        for s in ("a", "b"):
+        for s in WORLD_SLOTS:
             hear = (b.get(s) or {}).get("hear")
             if hear is None:
                 continue
             if not isinstance(hear, int) or not 1 <= hear <= len(lanes):
                 errs.append("%s: slot %s hears lane %r, not a lane of the brief" % (tag, s.upper(), hear)); continue
             heard = lanes[hear - 1].get("world")
-            if heard is not None and (heard == s.upper() or heard == "B"):   # coupling order: never this slot or a higher one (C2)
+            if heard is not None and heard >= s.upper():   # coupling order: never this slot or a higher one (C2)
                 errs.append("%s: slot %s may not hear lane %d, which plays slot %s" % (tag, s.upper(), hear, heard))
     return errs, waiting
 
@@ -674,7 +675,7 @@ def lane_row(b, kit, i, ln, notes, fw):
     built = fw["worlds"].get(name) if name else None
     on_world = built is not None
     src = "SRC_WORLD" if on_world else "SRC_STEPS"
-    slot = 0 if w != "B" else 1
+    slot = WORLD_SLOTS.index(w.lower()) if w else 0
     ch = channel_of(built, ln.get("channel")) if on_world else 0
     comb = COMBINE[ln.get("combine", "world")] if on_world else "COMB_WORLD"
     hits = ln.get("hits", "")
@@ -727,7 +728,7 @@ def table(deck, kits, fw):
         kit = kit_by_id(kits, b["kit"])
         bars = b["bars"]
         worlds = []
-        for s in ("a", "b"):
+        for s in WORLD_SLOTS:
             w, setup = b.get("world_" + s), b.get(s) or {}
             built = fw["worlds"].get(w) if w else None
             if not built:

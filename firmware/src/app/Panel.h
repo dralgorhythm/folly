@@ -30,6 +30,8 @@
 // stub Panel and fakes, with no full Ui (mirror tests/app/test_record_session).
 namespace app {
 
+class LearnedList;
+
 struct CardDef;
 
 class Panel {
@@ -242,6 +244,8 @@ class Panel {
     virtual bool onTaught() const = 0;      // ... or TAUGHT
     virtual int taughtCount() const = 0;    // the controllers that have learned a knob
     virtual void forgetTaught(int i) = 0;
+    virtual const LearnedList& controllers() const = 0;
+    virtual void clearCables() = 0;         // CABLES: every socket as a new instrument has it, asked once
     virtual int browseCat() const = 0;      // the BROWSE category (SAVE borrows it for a new preset)
     virtual void browseReselect(int id) = 0;   // after a save: BROWSE comes back on the preset just saved
     virtual void soundKept(int part) = 0;   // SAVE PRESET has just kept this lane's sound

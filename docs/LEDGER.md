@@ -28,7 +28,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
 
 ITCM hot bytes placed: 11172 B
 
-Samples' room, at least: 5130 KB
+Samples' room, at least: 5120 KB
 
 The samples and the recordings get the SDRAM that is left when all else has its own (`Card::allocate`). `tools/sample_room.py` runs the start-up in an
 emulated core and fails under the line above; `--spends` says who took what. 1 MB is 12 s of mono recording, and three of the heaviest kits may be wanted
@@ -42,7 +42,7 @@ The numbers are bytes. SDRAM is not a link-time region: what counts there is the
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
 | FLASH | 20480 | 8192 | 20 KB are never spent, so that a card build links: `DBOY_BOARD_SESSION` with `DBOY_SEQ_CYCLES` needs 13.6 KB more than a player's build (counted 2026-12-26), and the other 6.4 KB are for a card's new runs: `tools/staged_build.sh` fails when 1 KB of them is left. A kernel is about 3 KB. While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off. |
-| RAM_D1 | 8192 | 30720 | 8 KB floor: above it lies code (`platform/d1_code.ld`): the sound's (MODAL, STRING, METAL and GRAIN, 29 KB, which give back 11 KB of flash), and the main loop's that runs with the sound held (UNDO, the knobs' marks, a knob's turn and its replay, TEMP, 17 KB, which give back 5.5 KB). (What the internal memories hold of the packed part is the heap's again in steps of 16 KB: taking more than 2.8 KB out of ITCM and these together costs the samples one.) When something needs the room more, take a file out of that list; `app::Sequencer` (29 KB, the note queue; 450 B of it are THIN's: the last sixteen hits of each lane a World plays, and a cut a lane, `app/Thin.h`) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM. So are the rows that name each knob and its limits and what an engine, an effect and a World is (`.tables`, 12 KB with every one of them on), which flash holds packed |
+| RAM_D1 | 8192 | 30720 | 8 KB floor: above it lies code (`platform/d1_code.ld`): the sound's (MODAL, STRING, METAL and GRAIN, 29 KB, which give back 11 KB of flash), and the main loop's that runs with the sound held (UNDO, the knobs' marks, a knob's turn and its replay, 16 KB, which give back 5 KB). (What the internal memories hold of the packed part is the heap's again in steps of 16 KB: taking more than 2.8 KB out of ITCM and these together costs the samples one.) When something needs the room more, take a file out of that list; `app::Sequencer` (29 KB, the note queue; 450 B of it are THIN's: the last sixteen hits of each lane a World plays, and a cut a lane, `app/Thin.h`) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM. So are the rows that name each knob and its limits and what an engine, an effect and a World is (`.tables`, 12 KB with every one of them on), which flash holds packed |
 | DTCMRAM | 8192 | 4096 | 8 KB floor; `audio::EngineLanes` (21 KB, the patches every sounding voice reads), `fx::lane::LaneRack` (11.6 KB, what the lanes' effects remember) and the 16 KB stack are here |
 | RAM_D2 | - | - | PRISM's and FM's code (`platform/d2_code.ld`): what they grow by must fit in what is left. In a build with `DBOY_DEBUG_HOOK` the debug mailbox (19.3 KB) instead |
 | RAM_D3 | - | - | its first 2 KB are not cached, for transfers. The rest holds COLOUR's code (12.0 of 14 KB). Longer tails and more voices, which had an eye on both, stay in SDRAM |
@@ -85,7 +85,7 @@ one takes a reason in the pull request.
 | COLOUR hits | 153 | the surface swells and every hit rolls through it, the light on the floor and its repeats beat with it (gfx/pages/ColourPicture.cpp): about 24 ms a picture, 27 at the most with its knobs up and 37 with DELAY and REVERB full too (the Lcd ends it in the next picture), by estimate (emulated M7, K9's send time) |
 | MIX theatre | 185 | MIX itself: ten lanes struck twice a second, the one in front with DELAY and REVERB at half, a harder case than a song (three filmed ones are under it); mean 123 |
 | MIX scope | 164 | SCOPE: the lane's last two bars as land, DELAY and REVERB at half, struck twice a second, and its wave across the water in front (gfx/scenes/Scope.cpp); mean 121 |
-| MIX filter | 148 | the mix's filter as a wave that comes in, while its knob turns (gfx/pages/MixPage.cpp) |
+| MIX filter | 147 | the mix's filter as a wave that comes in, while its knob turns (gfx/pages/MixPage.cpp) |
 | MIX eq | 158 | EQ's fountains, all ten lanes struck at once twice a second as loud as the limiter lets a mix be, while its knobs turn; a loud Starter with every knob up takes less (gfx/scenes/Fountains.cpp) |
 | MIX comp | 84 | COMP's cider press, every lane struck twice a second: the plate, the apples and the jar move with what it takes away (gfx/scenes/CiderPress.cpp) |
 | MIX pump page | 184 | PUMP's sunflowers, nine of them bowing twice a second (gfx/scenes/SunField.cpp) |
@@ -106,7 +106,7 @@ one takes a reason in the pull request.
 | FX singer | 183 | SINGER's window: four singers and their mouths, and Fern (gfx/scenes/Chapel.cpp) |
 | FX comb | 49 | CHORUS on COMB: the row of sea grass (gfx/pages/FxScene.cpp) |
 | FX amp | 124 | AMP's forge: the fire goes with the lane, the smith strikes on a hit (gfx/scenes) |
-| FX empty | 146 | an empty place: the lane's own sound as one hill (gfx/pages/FxPicture.cpp) |
+| FX empty | 140 | an empty place: the lane's own sound as one hill (gfx/pages/FxPicture.cpp) |
 | PRISM osc | 79 | the northern lights (gfx/PrismFace): the fox runs under them while the lane sounds, and the rays over it leap as loud as the note |
 | PRISM osc 2 | 75 | the wave and the foot of the lights on it swell with each note, and one wave melts into the next (gfx/PrismFace) |
 | PRISM voice | 30 | the strings on the keyboard swing while the note is loud, their lights with them |
@@ -116,7 +116,7 @@ one takes a reason in the pull request.
 | PRISM grit | 77 | as PRISM osc 2 |
 | DRUM excite | 112 | the rain garden (gfx/scenes): a drop falls from a leaf into each pond and a bright ring runs out, one for every hit still on its way; the frogs leap, call and blink |
 | DRUM body | 112 | as DRUM excite |
-| DRUM more | 80 | the two layers' waves swell with each hit (gfx/HitFace.cpp) |
+| DRUM more | 75 | the two layers' waves swell with each hit (gfx/HitFace.cpp) |
 | MODAL body | 132 | the autumn pond (gfx/scenes): the mallet falls, six rings light one after another and dim each over its own decay, the koi leaps and swims back |
 | FM excite | 57 | the tank (gfx/scenes/Aquarium): two jellyfish and the chord's small ones open and close, a hit lifts them and shakes their hems, fish go round the reef, two cats watch |
 | METAL body | 149 | the porch in the snow (gfx/scenes): the hit swings the chimes in turn, two lanterns light the air round them over their DECAY, two banks of mist drift, the hare crosses now and then |
@@ -127,9 +127,9 @@ one takes a reason in the pull request.
 | WORLD fireflies | 34 | the BAR capsule's beat; the clusters' glows step as they near a flash (8 sizes) and a flash dies down in 4 steps in its lane's colour; the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
 | WORLD sandpile | 115 | the hopper slides to the marked heap and its grain falls; every grain the dam holds pulls the rope round the pile tighter, all of it in one picture (mean 11), and the release drops it; a wave throws a grain to each neighbour, slumps and lights the heaps it crossed; the lizard follows the hopper; the sun glides over |
 | SAMPLER sample | 91 | a light runs along the sample's rocks where it reads and fades behind it, Fern runs from stake to stake, the surf comes in (gfx/scenes/Beach) |
-| SAMPLER loop | 60 | the wave swells with each hit and a light goes round the loop at its own pace (gfx/pages/Sound.cpp) |
-| SAMPLER slice | 96 | the pieces lie on the water and bob, the one that plays lights up and a light goes over it (gfx/pages/Slices.cpp) |
-| SAMPLER filter | 169 | the same beach at the edge of the water: the filter's curve is a wave as wide as the page and moves all the time, the surf, the fire and the kite with it (wide on purpose: the wave is the picture; about 29 ms at 0.15 ms a tile) |
+| SAMPLER loop | 61 | the wave swells with each hit and a light goes round the loop at its own pace (gfx/pages/Sound.cpp) |
+| SAMPLER slice | 95 | the pieces lie on the water and bob, the one that plays lights up and a light goes over it (gfx/pages/Slices.cpp) |
+| SAMPLER filter | 171 | the same beach at the edge of the water: the filter's curve is a wave as wide as the page and moves all the time, the surf, the fire and the kite with it (wide on purpose: the wave is the picture; about 29 ms at 0.15 ms a tile) |
 | SONG roll | 46 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | SOUNDS trial | 28 | the ring round the sound on trial opens with each note it plays; the field stays (mean 8); its record turns beside it |
 | SOUNDS turn | 125 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 18); what a click costs is how much of the two sleeves and names differs, so the row follows the shelf (#1466) |
@@ -238,8 +238,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | world.traffic.step | 6573 | Traffic, worst tick: the step tick with the most cars (24, LIMIT 5, 64 cells, 4 flags) and Mischief 64 braking: the four rules, every flag pass placed and spaced, the readings |
 | world.switchyard | 169 | Switchyard (`worlds/Switchyard.h`), SHUNT and TURNED all the way up: one tick, the mean. It has no hits: it says which beat the clock's step plays |
 | world.switchyard.turned | 5756 | As above with SHUNT turned on every beat line, the dearest tick: a round's pairs are drawn and held against the orders before |
-| seq.worlds | 1340 | Sequencer::process on DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B hearing a fly lane: the mean (a world tick every ~8 blocks; the worlds' own ticks included) |
-| seq.worlds.worst | 9211 | that run's dearest block: up to five World ticks, two that place hits (app/WorldSlots.h), and never a step's; the step's block (seq.step.fill) stays the dearer |
+| seq.worlds | 1553 | Sequencer::process on DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B hearing a fly lane: the mean (a world tick every ~8 blocks; the worlds' own ticks included) |
+| seq.worlds.worst | 9620 | that run's dearest block: up to five World ticks, two that place hits (app/WorldSlots.h), and never a step's; the step's block (seq.step.fill) stays the dearer |
 | engine.metal | 4496 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
 | engine.metal.bend | 4951 | As above with the pitch moving every block (`ModIn::bend`): six increments worked out again |
 | resolver.idle | 1345 | Resolver: one block's recompose, nothing moved and nobody telling it so: ten sounds' heads compared, and two sounds whole with their movers and effects (Resolver::kLooks). With a main loop that watches, a block does none of it |

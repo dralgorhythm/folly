@@ -745,7 +745,7 @@ void readWorlds() {
     r.hold("WORLD"); r.lane(5); r.lane(6); r.lane(6); r.letGo("WORLD");
     r.is(r.ground().lanes[4].over && !r.ground().lanes[5].over && r.ui->mode() == Mode::World, "one goes in, and one tapped twice stays");
     r.press("UNDO"); r.is(!r.ground().lanes[4].over && r.head().over, "UNDO takes back what the hold did");
-    r.at("show the other one");
+    r.at("go from one to the next");
     r.lane(5); r.turn("LANE IN", 3); r.wait(400); r.lane(4);
     const int a = slot();
     r.press("FACE ON"); r.is(slot() != a, "the other world"); r.press("FACE BACK"); r.is(slot() == a, "and back");
@@ -1558,14 +1558,16 @@ void readMidi() {
     Reader r("midi");
     const auto cc = [&](int n, int v) { r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)n, (uint8_t)v}); r.ui->midiKnobs(); };
     r.at("Hold {{key:SHIFT}} and press {{key:INFO}}");
-    r.cables(); r.is(r.ui->onCables() && r.knob("CLOCK IN"), "how the sockets are used"); r.press("FACE ON"); r.is(!r.ui->onCables() && r.knob("HEARS"), "each lane's"); r.lane(3); r.is(r.ui->sel() == 2, "the lane on screen");
+    r.cables(); r.is(r.ui->onCables() && r.knob("CLOCK IN"), "how the sockets are used");
+    r.turn("THRU", 1); r.press("UNDO"); r.is(has(r.says("THRU"), "OFF"), "undo takes the turn back"); r.turn("THRU", 1); r.press("CLEAR"); r.wait(600); r.is(has(r.says("THRU"), "ON"), "it asks"); r.press("CLEAR"); r.is(has(r.says("THRU"), "OFF"), "every socket as on the first day");
+    r.press("FACE ON"); r.is(!r.ui->onCables() && r.knob("HEARS"), "each lane's"); r.lane(3); r.is(r.ui->sel() == 2, "the lane on screen");
     r.press("HOME");
     const auto waits = [&] { UiFrameState f; r.ui->tick(); r.ui->frame(f); return std::string(f.tp.waitsFor ? f.tp.waitsFor : ""); };
     const auto setup = [&] { r.press("HOME"); r.cables(); };
     r.at("Plug in a keyboard and play");
     setup(); r.is(has(r.says("KEYS PLAY"), "LANE ON SCREEN"), "the lane on screen, from the start"); r.is(has(r.turn("KEYS PLAY", 1), "BY CHANNEL"), "or each lane its channel"); r.turn("KEYS PLAY", -1);
     r.at("A lane sends its notes out the same way");
-    setup(); r.press("FACE ON"); r.lane(3); r.is(has(r.says("SENDS TO"), "SAME") && !has(r.turn("SENDS TO", 1), "SAME") && has(r.turn("SENDS TO", -1), "SAME"), "on the channel it hears, or another");
+    setup(); r.press("FACE ON"); r.lane(3); r.is(has(r.says("SENDS TO"), "SAME") && !has(r.turn("SENDS TO", 1), "SAME") && has(r.turn("SENDS TO", -16), "SAME"), "on the channel it hears, or another");
     r.at("A lane that plays a synthesizer");
     r.is(!has(r.turn("SENDS TO", 2), "SAME"), "a channel of its own to send on"); r.is(has(r.turn("PLAYS", 1), "OUT ONLY"), "and not here"); r.is(has(r.turn("PLAYS", 1), "HERE ONLY"), "or here alone"); r.turn("PLAYS", -2);
     r.is(has(r.turn("PATCH", 5), "5"), "the program there"); r.is(!has(r.turn("AS NOTE", 40), "AS PLAYED"), "one note, for a drum machine"); r.turn("AS NOTE", -200); r.turn("PATCH", -200); r.turn("SENDS TO", -20);

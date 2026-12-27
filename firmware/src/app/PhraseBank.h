@@ -19,6 +19,7 @@ class PhraseBank {
         n_ = 0;
     }
     void clear() { n_ = 0; }
+    void cut(int n) { if (n < n_) n_ = n; }   // the first `n` stay
     // Adds a copy, sanitized. False: the bank is full, the id is 0, or the bank holds that id already (the first one read wins).
     bool add(const Phrase& ph, const PhraseChords* chords = nullptr) {
         if (n_ >= cap_ || !ph.id || find(ph.id) >= 0) return false;

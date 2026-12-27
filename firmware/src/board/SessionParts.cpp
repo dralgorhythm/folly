@@ -494,9 +494,9 @@ void eachWorld(Panel& p, int n) {
     for (int k = 0; k < cap::kWorldKnobs; ++k) w.knobs[k] = d->presets ? d->preset[0].knobs[k] : 64;   // count-ok: a knob's middle
     w.type = d->id;
 }
-// DBOY_FOUR_WORLDS: a Ground full of the two dearest, two lanes each over the song's own steps, at the fastest tempo; each hears the one before it, so under TEMP
+// A Ground full of the two dearest, two lanes each over the song's own steps, at the fastest tempo; each hears the one before it, so under TEMP
 // one turn gives all of them a home copy
-[[maybe_unused]] void fourWorlds(Panel& p) {
+void fourWorlds(Panel& p) {
     song(p, "RUSH HOUR");
     app::Ground& g = p.pj.grounds[p.tp.pat];
     g.bpm = app::lim::kBpm.hi;
@@ -513,17 +513,15 @@ void eachWorld(Panel& p, int n) {
     page(p, app::Key::Osc1);
     play(p);
 }
-[[maybe_unused]] void tempOverFour(Panel& p, int n) {   // held for seven seconds of eight, a knob of A turning
+void tempOverFour(Panel& p, int n) {   // held for seven seconds of eight, a knob of A turning
     if (n % 32 == 0) p.ui.keyDown(app::Key::StepK);
     if (n % 32 < 28) p.ui.turn(kWorldRow, n % 8 < 4 ? 3 : -3);
     if (n % 32 == 28) p.ui.keyUp(app::Key::StepK);
 }
 constexpr Part kWorlds[] = {
     {"WORLD, EACH IN TURN", 60, [](Panel& p) { song(p, "TWO WEATHERS"); page(p, app::Key::Osc1); }, eachWorld, 4000},
-#ifdef DBOY_FOUR_WORLDS
     {"FOUR WORLDS", 32, fourWorlds},
     {"FOUR WORLDS, TEMP", 32, fourWorlds, tempOverFour, 250},
-#endif
 };
 // SOUNDS on a lane that plays a sample, over the fastest Starter: its rows are the card's whole library, some thousands (#1873)
 void sampleSounds(Panel& p) {

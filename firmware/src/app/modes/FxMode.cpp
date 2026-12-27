@@ -73,9 +73,7 @@ bool FxMode::describe(const Bind& bd, Cell& c) const {
     const Project& pj = p_.project();
     const int view = viewOf(bd.arg), idx = indexOf(bd.arg), lkey = lockKey(bd.arg), v = shown(bd.arg);
     c.label.add(fxLabel(pj.fx, view, idx));
-    if (view == FX_PUNCH && idx == kPunchAmount && punchAmount(v) == 0) c.value.add("OFF");   // (the centre: 63 and 64 read 0, app/FxParams.h)
-    else if (view == FX_PUNCH && idx == kPunchWidth && mixWidth(v) == 1.0f) c.value.add("100%");   // (likewise: exactly as it came in)
-    else formatFxValue(c.value, pj.fx, view, idx, v);
+    formatFxValue(c.value, pj.fx, view, idx, v);
     c.bar = fxPlace(pj.fx, view, idx, v);
     c.lock = p_.lockHas(lkey);
     if (p_.lockPos() >= 0 && lkey < 0) {   // setup does not lock

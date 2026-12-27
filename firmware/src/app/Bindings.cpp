@@ -72,7 +72,9 @@ static void showSendsTo(const BindCtx& x, int v, Cell& c) {   // left as it hear
 static void showAsNote(const BindCtx& x, int v, Cell& c) {
     if (!v) { c.value.add("AS PLAYED"); return; }
     c.value.num(v - 1).ch(' ');
-    noteName(c.value, v - 1, x.pj);
+    const Role role = (Role)x.pj.sounds[x.midiLane].role;
+    const char* const drum = role >= Role::Kick && role <= Role::Tom ? drumName(v - 1) : nullptr;
+    if (drum) c.value.add(drum); else noteName(c.value, v - 1, x.pj);
 }
 static void showPlays(const BindCtx&, int v, Cell& c) { static const char* const k[] = {"HERE + OUT", "OUT ONLY", "HERE ONLY"}; c.value.add(k[v]); }
 static void showPatch(const BindCtx&, int v, Cell& c) { if (v) c.value.num(v); else c.value.add("LEAVE"); }

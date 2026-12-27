@@ -60,9 +60,11 @@ class CardStore {
     virtual bool keepsPlaying() { return false; }
     virtual bool keepPlaying(const Project& pj, const WorkPlace& at) { return false; }
     // A song of `slot` that another takes the place of, with changes no save holds: beside the slot's own files, never over them, until the slot is saved to.
-    // Stopped or playing, and nobody waits for it: `pj` is copied before this returns, and leftEnds says how it went (`now`: what is left of it is done first).
+    // Stopped or playing, and nobody waits for it: leftEnds says how it went (`now`: what is left of it is done first). `pj` is copied before this returns, but for the
+    // song that has just left on its bar line (Transport::song.other): that one is read a part a pass, until leftCopied(), which reads the rest, or another load.
     // `fresh`: to the slot itself, which is empty: the song has no tape yet.
     virtual void keepLeft(int slot, const Project& pj, bool fresh) {}
+    virtual void leftCopied() {}
     virtual Left leftEnds(bool now) { return Left::Failed; }
     virtual bool hasLeft(int slot, uint32_t save) { return false; }     // there is one, of that save (SlotInfo::save)
     virtual const Project* peekLeft(int slot, int& missing) { return nullptr; }   // as peekSlot

@@ -134,7 +134,7 @@ int wrapText(Canvas& cv, const Font& f, int x, int y, int w, int lineH, int maxL
 void harbour(Canvas& cv);
 // A sound over the water line `mid`, `n` columns an art pixel wide: from `lo` down to it and `hi` under it. The louder side stands, its reflection lies there. `picked`: the colour of the
 // columns `pick` marks. The upper half of gColumns.a is its own to use.
-void reflect(Canvas& cv, int x, int mid, int16_t* lo, int16_t* hi, const uint8_t* pick, int n, uint32_t c, uint32_t picked);
+void reflect(Canvas& cv, int x, int mid, int16_t* lo, int16_t* hi, uint8_t* pick, int n, uint32_t c, uint32_t picked);
 // The lowest and highest (0 at least) of a stretch of a sound, looked at in a dozen places
 void stretch(const int16_t* data, uint32_t from, uint32_t to, uint32_t length, int& lo, int& hi);
 int textTopFromBaseline(const Font& f, int baseline);
