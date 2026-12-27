@@ -953,7 +953,7 @@ struct FileSource : ByteSource {
     }
 };
 // The same for a file that is read from its start to its end, a few bytes at a time: 4 KB of the card at once through gBuf, which nobody else has
-// meanwhile. FatFs asked for each value, and the card for each 512 bytes, held the panel most of the time a song took to read.
+// meanwhile: a song of 97 KB in 38 of the card's transfers, where a sector at a time took 203 (tests/storage/test_card.cpp, testSongRead).
 struct SongSource : ByteSource {
     FIL& f;
     UINT at = 0, has = 0;
