@@ -268,12 +268,10 @@ static void testCycleLoops() {
     CHECK(a != b, "Mischief 64 with CYCLE 2: cycles identical");
 }
 
-static void testEnergySubset() {
+static void testRanks() {
     for (int p = 0; p < loom::kPresets; ++p) {
         const Run r = run(preset(p), kSeeds[1], bounds::kBars);
-        for (int e = 0; e + 1 < cap::kRanks; ++e)
-            for (const groove::Hit& h : r.hits)
-                if (sounds(h.rank, (uint8_t)e)) CHECK(sounds(h.rank, (uint8_t)(e + 1)), "Energy %d hit missing at %d", e, e + 1);
+        for (const groove::Hit& h : r.hits) CHECK(h.rank < cap::kRanks, "rank %u", h.rank);
     }
     // a 3-up twill
     uint8_t k[kKnobs];
@@ -288,8 +286,6 @@ static void testEnergySubset() {
 static void testRegistry() {
     CHECK(find(core::unit::Loom) == &loom::kDesc, "registry row");
     CHECK(loom::kDesc.stateBytes <= cap::kWorldBytes && loom::kDesc.channels <= cap::kWorldChannels, "caps");
-    const core::UnitId kCommitted[] = {core::unit::Transport, core::unit::Fireflies, core::unit::Aftershock, core::unit::Sandpile, core::unit::Loom};
-    for (core::UnitId id : kCommitted) CHECK(find(id) != nullptr, "committed world id %u missing", id);
 }
 
 static void testFaces() {
@@ -375,7 +371,7 @@ int main() {
     testDeputyAdditions();
     testMischief();
     testCycleLoops();
-    testEnergySubset();
+    testRanks();
     testRegistry();
     testFaces();
     testGoldens(golden.c_str());

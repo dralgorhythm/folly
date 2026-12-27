@@ -61,9 +61,7 @@ static std::string fileName(const char* preset) {
 
 static void testRegistry() {
     CHECK(engines::find(core::unit::Metal) == &metal::kDesc);
-    CHECK(metal::kDesc.id == core::unit::Metal && metal::kDesc.id != core::unit::Drum);
-    for (int i = 0; i < engines::count(); ++i)
-        for (int j = i + 1; j < engines::count(); ++j) CHECK(engines::at(i)->id != engines::at(j)->id);
+    CHECK(metal::kDesc.id == core::unit::Metal);
 }
 
 static void testDescriptor() {

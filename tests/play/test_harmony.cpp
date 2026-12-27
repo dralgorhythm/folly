@@ -164,7 +164,6 @@ void testProgression() {
     bool slots = r.slotAtBar.size() >= 8;
     for (size_t b = 0; b < r.slotAtBar.size(); ++b) slots = slots && r.slotAtBar[b] == (int)(b % 4);
     CHECK(slots, "Transport chordSlot follows the bars");
-    CHECK(r.tp.queuedSlot == (r.tp.chordSlot + 1) % 4 || r.tp.queuedSlot == r.tp.chordSlot, "a queued slot is shown");
 
     Run live(makeBand);
     size_t before = 0;

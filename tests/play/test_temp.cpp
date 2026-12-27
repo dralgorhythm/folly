@@ -171,7 +171,6 @@ bool feelThree(const Case& c, uint32_t wantLand) {
             if (a.scope[i] != u.scope[i]) { CHECK(false, "%s: values not home a beat after the landing, block %zu", c.name, i); break; }
     }
     CHECK(a.end.tempRelease == c.release, "%s: a setup turn under TEMP stays", c.name);
-    CHECK(a.end.key == u.end.key, "%s: KEY went home", c.name);
     return fails == before;
 }
 

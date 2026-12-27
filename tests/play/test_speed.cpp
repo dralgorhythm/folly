@@ -85,6 +85,7 @@ void deal(const Project& pj, Ground& g, uint32_t seed, bool fine) {
 }
 
 void testTimes() {
+    int played = 0;
     for (uint32_t seed = 1; seed <= 300; ++seed)
         for (const int rate : {PR_HALF, PR_DOUBLE}) {
             Run plain, sped;
@@ -95,7 +96,7 @@ void testTimes() {
             sped.bars(rate == PR_HALF ? 2 * bars : bars);
             const uint32_t end = (uint32_t)((rate == PR_HALF ? bars : 2 * bars) * kBar) - (uint32_t)kStep;   // short of the step read ahead
             const std::vector<Note> want = plain.below(end), got = sped.below(rate == PR_HALF ? end * 2 : end / 2);
-            CHECK(!want.empty() || seed, "(the lane plays)");
+            played += !want.empty();
             CHECK(want.size() == got.size(), "seed %u rate %d: %zu hits, not %zu", seed, rate, got.size(), want.size());
             for (size_t i = 0; i < want.size() && i < got.size(); ++i) {
                 uint32_t t = rate == PR_HALF ? want[i].tick * 2 : want[i].tick / 2;
@@ -110,6 +111,7 @@ void testTimes() {
                 if (a - b > 3 || b - a > 3) { CHECK(false, "seed %u rate %d: hit %zu is %.0f samples long, not %.0f", seed, rate, i, b, a); break; }
             }
         }
+    CHECK(played > 590, "%d of 600 lanes play", played);
 }
 
 // Each slot starts its passes again

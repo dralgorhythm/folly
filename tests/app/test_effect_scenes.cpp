@@ -167,7 +167,8 @@ int main() {
         const std::vector<uint16_t> low = p.next(true, 60);
         c.levelDb = -4.0f;
         c.takenDb = 12.0f;
-        CHECK(differs(low, p.next(true)) > 1000, "a hit moves %d art pixels", differs(low, p.next(true)));
+        const int moved = differs(low, p.next(true));
+        CHECK(moved > 1000, "a hit moves %d art pixels", moved);
     }
     {
         float lane[cap::kLanes];
@@ -184,11 +185,13 @@ int main() {
         CHECK(p.used < 34u * 1024u, "PUMP leaves the page's own things %zu B of the list", sizeof arena - p.used);
         const std::vector<uint16_t> up = p.next(true, 60);
         u.dip = 1.0f;
-        CHECK(differs(up, p.next(true, 3)) > 2000, "a hit moves %d art pixels", differs(up, p.next(true)));
+        const int hit = differs(up, p.next(true, 3));
+        CHECK(hit > 2000, "a hit moves %d art pixels", hit);
         u.dip = 0.0f;
         p.next(true, 60);
         u.by = 3;   // the sun is another lane, its flower goes and the old one's comes
-        CHECK(differs(up, p.next(true)) > 150 && differs(up, p.next(true, 60)) > 1000, "PUSHED BY moves %d art pixels", differs(up, p.next(true)));
+        const int first = differs(up, p.next(true)), later = differs(up, p.next(true, 60));
+        CHECK(first > 150 && later > 1000, "PUSHED BY moves %d art pixels, then %d", first, later);
     }
     {
         theatre::Player lanes[cap::kLanes];
@@ -222,7 +225,8 @@ int main() {
         CHECK(p.used < 34u * 1024u, "PHASER leaves the page's own things %zu B of the list", sizeof arena - p.used);
         const std::vector<uint16_t> low = p.next(true, 60);
         f.place = 0.3f;
-        CHECK(differs(low, p.next(true, 3)) > 2000, "the sweep moves %d art pixels", differs(low, p.next(true)));
+        const int moved = differs(low, p.next(true, 3));
+        CHECK(moved > 2000, "the sweep moves %d art pixels", moved);
     }
     {
         scenes::Stutter t;
