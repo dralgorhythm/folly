@@ -11,7 +11,7 @@
 namespace app {
 
 static_assert((int)SLOT_DELAY == (int)FX_DELAY && (int)SLOT_REVERB == (int)FX_REVERB && (int)SLOT_CHORUS == (int)FX_CHORUS, "a slot's effect is its FX view");
-static_assert((FX_VIEWS - 1) * FxMode::kArgStride + kFxValues - 1 <= 127, "a packed knob fits Bind::arg");
+static_assert(kFxValues <= FxMode::kArgStride && kCompValues <= FxMode::kArgStride && FxMode::pack(FX_SLOTS, kSlotValues - 1) <= 127 && FX_SLOTS == FX_VIEWS - 1, "a packed knob fits Bind::arg");
 
 int16_t& FxMode::song(int arg) const { return fxValues(p_.project().fx, viewOf(arg), 0)[indexOf(arg)]; }
 
@@ -109,7 +109,7 @@ void FxMode::stepsKeep(int arg) {   // (the kick's steps may hold DUCK DEPTH: th
     int n = 0;
     for (int i = 0; i < g.nLocks; ++i) n += g.locks[i].key == key;
     if (n) p_.say(Toast::StepsKeep, fxLabel(fx, view, idx), n);
-    else if (view == FX_COMP && idx >= kFxDuckDepth && !anyDuck()) p_.say(Toast::NoLaneDucks);   // (nor PUMP's four, with every lane's own DUCK at 0)
+    else if (view == FX_COMP && idx >= kFxDuckDepth && idx != kFxMost && !anyDuck()) p_.say(Toast::NoLaneDucks);   // (nor the rest of PUMP, with every lane's own DUCK at 0)
 }
 
 int FxMode::shown(int arg) const {

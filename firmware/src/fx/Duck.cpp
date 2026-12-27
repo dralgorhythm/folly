@@ -8,16 +8,15 @@
 namespace fx {
 
 static constexpr float kPeakMs = 8.0f;        // the source's level falls this fast between its cycles
-static constexpr float kDownMs = 1.0f;        // the way down
 static constexpr float kForgetMs = 18000.0f;  // the loudest it has been is forgotten over this
 static constexpr float kFloor = 0.02f;        // and is never less than this (-34 dB): a lane's rustle is no kick
 static constexpr float kFollowMs = 20.0f;
 
 DBOY_COLD void Duck::prepare(float sampleRate) {
     sr_ = sampleRate;
-    holdLen_ = (int)(kHoldMs * 0.001f * sr_);
+    atkMs_ = 0.0f;
+    shape(kAttackMs, kHoldMs);
     fall_ = expf(-1.0f / (kPeakMs * 0.001f * sr_));
-    down_ = 1.0f - expf(-(float)kStep / (kDownMs * 0.001f * sr_));
     forget_ = expf(-(float)kStep / (kForgetMs * 0.001f * sr_));
     follow_.setTime(kFollowMs, sr_);
     follow_.snap(0.0f);
@@ -35,6 +34,15 @@ void Duck::set(float releaseMs, float depth01, float follow01) {
     dig(depth01);
 }
 
+DBOY_COLD void Duck::shape(float attackMs, float holdMs) {
+    holdLen_ = (int)((attackMs + holdMs) * 0.001f * sr_);
+    stayLen_ = (int)((holdMs - kHoldMs) * 0.001f * sr_);   // (at the foot FOLLOW lets go as the source does)
+    if (attackMs == atkMs_) return;
+    atkMs_ = attackMs;
+    down_ = 1.0f - expf(-(float)kStep / (0.25f * attackMs * 0.001f * sr_));
+    if (rising_) env_.setTime(0.25f * attackMs, sr_);
+}
+
 void Duck::hit(int offset) {
     if (nHits_ < kMaxHits) hits_[nHits_++] = offset < 0 ? 0 : offset;
 }
@@ -44,7 +52,7 @@ void Duck::aim(float t) {
     const bool up = t > env_.cur;   // up fast and smooth, down over RELEASE
     if (up != rising_) {
         rising_ = up;
-        env_.setTime(up ? kAttackMs * 0.25f : relMs_, sr_);
+        env_.setTime(up ? atkMs_ * 0.25f : relMs_, sr_);
     }
 }
 
@@ -71,7 +79,10 @@ __attribute__((noinline)) bool Duck::heard(float* env, const float* keyL, const 
         else for (int j = 0; j < m; ++j) peak *= fall_;
         loudest_ = fmaxf(peak, fmaxf(loudest_ * forget_, kFloor));
         const float under = 1.0f + (6.0205999f / kReachDb) * lean::fastLog2((peak + 1e-9f) / loudest_);
-        const float want = under > 0.0f ? under * depth_ : 0.0f, was = dip_;
+        const float was = dip_;
+        float want = under > 0.0f ? under * depth_ : 0.0f;
+        if (want >= dip_) stay_ = stayLen_;
+        else if (stay_ > 0) { stay_ -= m; want = dip_; }
         dip_ += (want > dip_ ? down_ : up_) * (want - dip_);
         if (want == 0.0f && dip_ < 1e-4f) dip_ = 0.0f;
         const float st = (dip_ - was) / (float)m;
@@ -111,7 +122,7 @@ void Duck::endCall() { nHits_ = 0; }
 
 void Duck::reset() {
     env_.snap(0.0f);
-    hold_ = 0;
+    hold_ = stay_ = 0;
     nHits_ = 0;
     peak_ = loudest_ = dip_ = level_ = 0.0f;
     follow_.snap(follow_.tgt);

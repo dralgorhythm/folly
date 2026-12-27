@@ -16,7 +16,7 @@ constexpr uint32_t kWood = 0x7c5038, kLitWood = 0xb88454, kGap = 0x5c2c2c, kStee
 
 struct Glide {
     Comp a;
-    float level, taken, jar, heap, turned;   // `turned`: how far the wheel has gone
+    float level, taken, jar, heap, rail, turned;   // `turned`: how far the wheel has gone
     float side[5];                     // count-ok: the big apples, 0 in the basket .. 1 beside it
     bool awake;                        // Tiny
 };
@@ -52,7 +52,10 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     const auto rowOf = [&](float db) { return base - 4.0f - (fmaxf(db, -44.0f) + 44.0f) * aDb; };
     // the plate: at THRESH, and pushed up for as long as it has not bitten
     const float over = fmaxf(g.level - g.a.threshDb, 0.0f), push = fmaxf(over - g.taken * 1.1f, 0.0f) * (over > 0.0f ? 1.0f : 0.0f);
-    const float thick = 4.0f + 14.0f * g.a.ratio, plate = fmaxf(fminf(rowOf(g.a.threshDb) - 1.3f * push, base - 14.0f), (float)kYoke + 5.0f + thick), heap = fminf(fmaxf(plate, rowOf(g.level - g.taken)), base - 12.0f);   // (there is always a layer of apples under it)
+    // MOST: a rail between the posts the plate stops at. With no limit it lies on the floor of the basket
+    if (opened) g.rail = fminf(to.mostDb, 44.0f);
+    go(g.rail, fminf(to.mostDb, 44.0f), way);
+    const float rail = rowOf(-g.rail), thick = 4.0f + 14.0f * g.a.ratio, plate = fmaxf(fminf(fminf(rowOf(g.a.threshDb) - 1.3f * push, rail), base - 14.0f), (float)kYoke + 5.0f + thick), heap = fminf(fmaxf(plate, rowOf(g.level - g.taken)), base - 12.0f);   // (there is always a layer of apples under it)
 
     // MAKE-UP: the jack
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
@@ -115,6 +118,13 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     block(cv, (float)kLeft + 1.0f, head, (float)(kRight - kLeft) - 2.0f, 1.0f, kLitWood);
     block(cv, (float)kLeft + 1.0f, plate - 3.0f, (float)(kRight - kLeft) - 2.0f, 2.0f, kGap);
     block(cv, (float)kLeft + 1.0f, plate - 1.0f, (float)(kRight - kLeft) - 2.0f, 1.0f, mix(0xfff0b8, kGap, nearest(255.0f * unit(over * 0.3f))));
+
+    if (g.rail < 43.0f) {
+        const float at = fmaxf(rail, plate);   // (no higher than the plate can go)
+        for (const float x : {(float)kLeft - 6.0f, (float)kRight - 3.0f}) block(cv, x, at - 2.0f, 9.0f, 6.0f, kDarkSteel), block(cv, x, at - 2.0f, 9.0f, 1.0f, kSteel);
+        block(cv, (float)kLeft - 3.0f, at, (float)(kRight - kLeft) + 6.0f, 2.0f, kLitSteel);
+        block(cv, (float)kLeft - 3.0f, at + 2.0f, (float)(kRight - kLeft) + 6.0f, 1.0f, kDarkSteel);
+    }
 
     // the juice: down the gutter, into the jar, and out by the tap
     const float surface = (float)kJarFoot - 1.0f - (float)(kJarFoot - kJarTop - 4) * g.jar;

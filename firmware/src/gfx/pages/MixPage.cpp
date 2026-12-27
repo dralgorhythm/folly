@@ -42,7 +42,7 @@ void drawFilter(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     if (mix[kPunchModel]) { drawPunched(cv, f, mix, kGold, 0); return; }
     beachOf(mix, v);
     const HitFaceIn in{core::unit::Sampler, v, f.plays, f.sounding, f.hitAgeMs, kGold, &ui.samples(), f.turnMs, f.turnWay, f.moves, views::backdropOf(core::unit::Sampler + kCast)};
-    scenes::beachMix(cv, in, kGold, (float)mix[kPunchBits] / 127.0f, (float)mix[kPunchRate] / 127.0f);
+    scenes::beachMix(cv, in, kGold, (float)mix[kPunchBits] / 127.0f, (float)mix[kPunchRate] / 127.0f, lowHz(kPunchKeepLow, mix[kPunchKeepLow]), (float)mix[kPunchGritMix] / 127.0f);
 }
 
 // A lane as it sounds now, dB: from its meter (it stands after the fader)
@@ -68,6 +68,13 @@ void drawEq(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         e.all[i] = toneDb(v[kPunchLow + i]);
         e.lane[i] = (float)ui.project().sounds[me].colour[engines::colour::LOW + i] * 0.1f;
     }
+    const int16_t* const own = ui.project().sounds[me].colour;
+    const float tilt = tiltDb(v[kPunchTilt]), leans = (float)own[engines::colour::TILT] * 0.1f;
+    e.all[0] -= tilt, e.all[theatre::kTones - 1] += tilt, e.lane[0] -= leans, e.lane[theatre::kTones - 1] += leans;
+    e.allCut = lowHz(kPunchLowCut, v[kPunchLowCut]);
+    e.allMono = lowHz(kPunchMonoLow, v[kPunchMonoLow]);
+    e.laneCut = own[engines::colour::LOW_CUT] > 20 ? (float)own[engines::colour::LOW_CUT] : 0.0f;   // count-ok: the foot of the knob
+    e.laneWide = (float)own[engines::colour::WIDTH] * 0.01f;
     e.allMeet = meetOf(v);
     e.laneMeet = meetOf(ui.project().sounds[me]);
     static constexpr int8_t kPart[] = {0, 1, 2, -1, 0, -1, 2, -1};   // count-ok: the part each of its knobs is about, a level's or the frequency's under it
@@ -98,7 +105,8 @@ void drawPress(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     for (const float l : f.level) power += l * l;
     c.levelDb = 10.0f * log10f(power + 1e-9f);
     const float over = c.levelDb - c.threshDb;
-    c.takenDb = v[ACTIVE] && over > 0.0f ? over * (1.0f - 1.0f / c.ratio) : 0.0f;
+    c.mostDb = compMost(v[kFxMost]);
+    c.takenDb = v[ACTIVE] && over > 0.0f ? fminf(over * (1.0f - 1.0f / c.ratio), c.mostDb) : 0.0f;
     const Heard clock(kCompKey, f.nowMs, nullptr);
     scenes::ciderPress(cv, views::backdropOf(core::unit::CiderPress + kCast), c, f.moves, clock.dtMs(), clock.opened());
 }
@@ -124,6 +132,7 @@ void drawPump(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     }
     p.lengthMs = compReal(v, kFxDuckRelease);
     p.follow = compReal(v, kFxFollow) * 0.01f;
+    p.tails = compReal(v, kFxDuckTails) * 0.01f * depth;
     p.lane = lane;
     p.colours = colours;
     p.dip = depth > 0.0f ? f.duck / depth : 0.0f;

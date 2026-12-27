@@ -12,24 +12,35 @@ namespace {
 constexpr int kHalf = kSamples / 2, kQuarter = kSamples / 4;
 constexpr double kTurn = 6.283185307179586;
 
-// A quarter of a sine, a whole turn being kSamples steps
+// Half a turn of a sine in 16 bits, a whole turn being kSamples steps. Out of a coarse and a fine table by sin(a + b): the quarter
+// turn written out is a KB of flash. The same values: checked for every step below.
+constexpr int kFine = 16, kCoarse = kQuarter / kFine;
 struct Sines {
-    int16_t v[kQuarter + 1] = {};
+    int32_t coarse[kCoarse + 1] = {}, fine[kFine] = {}, fineCos[kFine] = {};   // 32767 with 15 bits below the point; 1 with 30
+    static constexpr double exact(int step) {
+        const double x = kTurn * step / kSamples;
+        double term = x, sum = x;
+        for (int k = 1; k < 9; ++k) { term *= -x * x / ((2 * k) * (2 * k + 1)); sum += term; }   // count-ok: the series, past 16 bits
+        return sum;
+    }
     constexpr Sines() {
-        for (int i = 0; i <= kQuarter; ++i) {
-            const double x = kTurn * i / kSamples;
-            double term = x, sum = x;
-            for (int k = 1; k < 9; ++k) { term *= -x * x / ((2 * k) * (2 * k + 1)); sum += term; }   // count-ok: the series, past 16 bits
-            v[i] = (int16_t)(sum * 32767.0 + 0.5);
-        }
+        for (int i = 0; i <= kCoarse; ++i) coarse[i] = (int32_t)(exact(i * kFine) * 32767.0 * (1 << 15) + 0.5);
+        for (int i = 0; i < kFine; ++i) { fine[i] = (int32_t)(exact(i) * (1 << 30) + 0.5); fineCos[i] = (int32_t)(exact(kQuarter - i) * (1 << 30) + 0.5); }
+    }
+    constexpr int at(int i) const {   // i: 0..kQuarter
+        const int a = i / kFine, b = i % kFine;
+        return (int)(((int64_t)coarse[a] * fineCos[b] + (int64_t)coarse[kCoarse - a] * fine[b] + (int64_t(1) << 44)) >> 45);
+    }
+    constexpr bool good() const {
+        for (int i = 0; i <= kQuarter; ++i) if (at(i) != (int)(exact(i) * 32767.0 + 0.5)) return false;
+        return true;
     }
 };
 constexpr Sines kSines;
+static_assert(kSines.good(), "every step as the whole table had it");
 
-int sine(int i) {   // i: 0..kHalf, half a turn
-    return kSines.v[i <= kQuarter ? i : kHalf - i];
-}
-int cosine(int i) { return i <= kQuarter ? kSines.v[kQuarter - i] : -kSines.v[i - kQuarter]; }
+int sine(int i) { return kSines.at(i <= kQuarter ? i : kHalf - i); }   // i: 0..kHalf, half a turn
+int cosine(int i) { return i <= kQuarter ? kSines.at(kQuarter - i) : -kSines.at(i - kQuarter); }
 
 int size(int v) { return v < 0 ? -v : v; }
 

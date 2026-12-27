@@ -92,6 +92,7 @@ static void showLevel(const BindCtx&, int v, Cell& c) {   // COLOUR LEVEL, 0.1 d
     else c.value.fixed(v / 10.0, 1).add(" dB");
 }
 static void showFreq(const BindCtx&, int v, Cell& c) { formatReal(c.value, FxUnit::Hz, v); }
+static void showLowCut(const BindCtx&, int v, Cell& c) { if (v <= 20) c.value.add("OFF"); else formatReal(c.value, FxUnit::Hz, v); }   // count-ok: the foot of the knob
 static void showPrio(const BindCtx&, int v, Cell& c) { c.value.add(kPrio[v]); }
 static void showRecGain(const BindCtx&, int v, Cell& c) { c.value.add("+").fixed(v * 1.5, 1).add(" dB"); }
 static void showRecCapture(const BindCtx&, int v, Cell& c) { c.value.add(v ? "AUTO" : "MANUAL"); }
@@ -197,6 +198,9 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::LaneComp, "COMP ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::COMP]), 0, 1000, BF_FINE | BF_PART, 1000.0f, 0, 10, nullptr, showPump},
     {BD::LaneLowFreq, "LOW FREQ ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::LOW_FREQ]), 60, 790, BF_FINE | BF_PART | BF_RATIO, 1.0f, 0, 1, nullptr, showFreq},
     {BD::LaneHighFreq, "HIGH FREQ ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::HIGH_FREQ]), 1200, 8000, BF_FINE | BF_PART | BF_RATIO, 1.0f, 0, 1, nullptr, showFreq},
+    {BD::LaneLowCut, "LOW CUT ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::LOW_CUT]), 20, 1000, BF_FINE | BF_PART | BF_RATIO, 1.0f, 0, 1, nullptr, showLowCut},
+    {BD::LaneTilt, "TILT ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::TILT]), -60, 60, BF_FINE | BF_PART, 120.0f, -60, 1, nullptr, showLevel},
+    {BD::LaneWidth, "WIDTH ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::WIDTH]), 0, 200, BF_FINE | BF_PART | BF_PCT, 200.0f, 0, 2, nullptr, nullptr},
 };
 
 constexpr bool tableInOrder() {
