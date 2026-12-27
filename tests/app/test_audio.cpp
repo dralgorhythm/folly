@@ -4218,7 +4218,7 @@ static void testColourLocks(SampleLib* lib) {
     }
 }
 
-// A step's effects locks reach the sound: the reverb send of one step, the amp's drive of another; and they let go.
+// A step's effects lock reaches the sound, the reverb send of one step; and it lets go.
 static void testFxLocks(SampleLib* lib) {
     auto rig = [&](InstRig& r, bool lockSend) {
         auto a = laneEd(*r.pj, 0, 0);
