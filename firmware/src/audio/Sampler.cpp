@@ -43,8 +43,8 @@ static inline float quarterSine(float x) {
 }
 
 enum : uint8_t { kGrit = 1, kFine = 2, kMove = 4 };   // the converter or clip; read twice a sample; MOD/GRIT moving it
-// Above this many frames a sample a hit is read twice and low-passed, or what lies above the new top of the band folds back as false tones
-// (heard from 5 semitones up). Under it, a 48 kHz sample at its own pitch included, little folds and only over 16 kHz.
+// Above this many frames a sample a hit is read twice and low-passed, or it folds back as false tones (heard from 5 semitones up). Under it, a 48 kHz sample at its
+// own pitch included, little folds and only over 16 kHz.
 constexpr double kFineFrom = 1.2;
 static uint8_t kindOf(const SampleHit& h, float levels, bool moving) {
     return (uint8_t)((levels > 0.0f || h.srHz > 0.0f || h.clip > 0.0f ? kGrit : 0) | (h.step > kFineFrom ? kFine : 0) | (moving ? kMove : 0));
@@ -327,7 +327,7 @@ DBOY_COLD int32_t Sampler::start(const SampleHit& h, int maxVoices, int offset) 
     if (h.choke > 0)
         for (Voice* v : v_)
             if (v && v->stage != 4 && v->h.choke == h.choke) fade(*v, 0.006f);
-    if (h.cutLane > 0)   // the slice before it ends where this one starts. Not a hit starting at the same moment: that is a chord
+    if (h.cutLane > 0)   // the slice before it ends where this one starts; one starting at the same moment is a chord
         for (Voice* v : v_)
             if (v && v->stage != 4 && v->h.cutLane == h.cutLane && v->startIn < offset && v->cutIn < 0) {
                 v->cutIn = offset;
@@ -437,8 +437,8 @@ float Sampler::jitter(Voice& v) {
     return (float)(int32_t)v.rng / 2147483648.0f;
 }
 
-// ---- the voice loop. A hit changes only at known samples (its start, its gate's end, a cut, a loop's turn, MOD every 32nd, the filter's sweep every
-// 16th). renderSpans runs up to the next of them in passes, each a short loop that doesn't ask about them.
+// The voice loop. A hit changes only at known samples (its start, its gate's end, a cut, a loop's turn, MOD every 32nd, the filter's sweep every 16th):
+// renderSpans runs up to the next of them in passes that don't ask about them.
 
 // The sample at a position: 4-point Hermite (Catmull-Rom in de Soras' factoring, 9 adds and multiplies)
 static inline float between(float x0, float x1, float x2, float x3, float f) {
@@ -534,7 +534,7 @@ int Sampler::read(Voice& v, float* x, int m) {
     return m;
 }
 
-// multiplies and adds kept apart: the M7 waits for a fused chain, 701 cycles against 524 for 16 samples of PRISM's same low-pass on the board
+// multiplies and adds kept apart: the M7 waits for a fused chain, 701 cycles against 524 for 16 samples of PRISM's same low-pass
 __attribute__((optimize("fp-contract=off"))) void Sampler::filter(Voice& v, float* x, int m) {
     const float k = v.k, a1 = v.a1, a2 = v.a2, a3 = v.a3;
     float ic1 = v.ic1, ic2 = v.ic2;

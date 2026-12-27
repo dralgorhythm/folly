@@ -1,8 +1,6 @@
-// Host tests for the Grain engine (firmware/src/engines/Grain.cpp). The sound bounds are kBounds. The goldens may only be pinned inside them.
-//   tests/build/engines_test_grain                          check
-//   DBOY_UPDATE_GOLDEN=1 tests/build/engines_test_grain     rewrite tests/engines/golden/grain_*.wav (a change that MEANS to change the
-//                                                           sound: say why in the pull request)
-// The presets play the built-in samples, as the device does with no card. The rest plays samples made here, whose pitch and place are known.
+// The Grain engine (firmware/src/engines/Grain.cpp). A golden may only be pinned inside kBounds.
+// tests/build/engines_test_grain checks; DBOY_UPDATE_GOLDEN=1 rewrites tests/engines/golden/grain_*.wav.
+// Presets play the built-in samples; the rest plays samples made here, whose pitch and place are known.
 #include <algorithm>
 #include <cstdlib>
 #include <memory>
@@ -30,10 +28,10 @@ static const Bound kBounds[] = {
     {"STUTTER", -14, -1,  200,  1000,  200,  400},
     {"GRAVEL",  -24, -1, 1500, 10000,  450,  900},
 };
-constexpr double kMaxCost = 4.0;   // u a voice at the densest cloud, every grain an octave up (design section 2 had 2.9, before those were low-passed)
+constexpr double kMaxCost = 4.0;   // u a voice at the densest cloud, every grain an octave up
 
 static double cents(double a, double b) { return 1200.0 * std::log2(a / b); }
-// The strongest spectral peak's frequency over samples [a, a + n), between bins by a parabola.
+// Between bins by a parabola, over samples [a, a + n).
 static double strongestHz(const std::vector<float>& x, int a, int n) {
     const std::vector<float> y(x.begin() + a, x.begin() + a + n);
     const Spectrum s = spectrum(y, n);
@@ -48,7 +46,6 @@ static std::string fileName(const char* preset) {
     return n;
 }
 
-// ---- samples made here
 struct TestLib {
     std::unique_ptr<app::SampleLib> lib{new app::SampleLib};
     std::vector<std::vector<int16_t>> audio;
@@ -83,7 +80,7 @@ struct Values {   // the defaults, with a few set
     }
 };
 using namespace engines::grain;
-// A plain steady cloud on `sample`: nothing random but what the test sets.
+// Nothing random but what the test sets.
 static Values steady(int sample) {
     return Values({{SAMPLE, sample}, {POSITION, 250}, {SPRAY, 0}, {SCAN, 0}, {SIZE, 100}, {DENSITY, 700}, {REVERSE, 0}, {DETUNE, 0}, {SHIMMER, 0},
                    {WIDTH, 0}, {ATTACK, 0}, {DECAY, 1000}, {SUSTAIN, 1000}, {RELEASE, 200}});
@@ -135,10 +132,9 @@ static void testPreset(const Bound& b, bool update) {
     checkGolden(fileName(b.name), x, tail, update);
 }
 
-// Every grain plays the note's pitch: across notes, sample rates, TUNE, a detuned hit, a root in the tags, and past the fastest read (by octaves).
 static void testPitch() {
     Values p = steady(kTone);
-    p.v[SIZE] = 1000; p.v[DENSITY] = 0;   // one long grain: a frozen cloud repeats at its grain rate, so its lines sit on that, not on the note
+    p.v[SIZE] = 1000; p.v[DENSITY] = 0;   // one long grain: a cloud's lines sit on its grain rate, not on the note
     const int a = ms(100), n = ms(500);
     for (int note : {36, 48, 60, 67, 72, 84})
         CHECK_IN(std::fabs(cents(strongestHz(held(p, note, 800), a, n), kToneHz * std::pow(2.0, (note - 60) / 12.0))), 0, 12, "cents off the note");
@@ -150,7 +146,7 @@ static void testPitch() {
     t.v[TUNE] = -70;
     CHECK_IN(cents(strongestHz(held(t, 60, 800), a, n), kToneHz), -712, -688, "TUNE -7.0 semitones, cents");
     CHECK_IN(std::fabs(cents(strongestHz(held(p, 96, 800), a, n), kToneHz * 4)), 0, 12, "note 96 (8x) folds to 4x, cents off");
-    // the root: an A tagged for a pitched role plays C at note 60 (the nearer way, +3), a drum keeps its own pitch
+    // An A tagged for a pitched role plays C at note 60 (the nearer way, +3); a drum keeps its own pitch.
     TestLib& lib = testLib();
     app::SampleItem& it = lib.lib->items[kTone];
     it.root = 69;
@@ -164,10 +160,10 @@ static void testPitch() {
     CHECK_IN(std::fabs(cents(strongestHz(held(t, 60, 800), a, n), kToneHz * 2)), 0, 12, "SHIMMER 100%: the octave, cents off");
 }
 
-// What a grain pitched up holds above the top of the band is gone, not folded back as a false tone.
+// What a grain pitched up holds above the band is gone, not folded back as a false tone.
 static void testPitchedUp() {
     const auto rms = [](const std::vector<float>& x) { double e = 0; for (size_t i = (size_t)ms(100); i < x.size(); ++i) e += (double)x[i] * x[i]; return std::sqrt(e); };
-    for (int shimmer : {0, 1000}) {   // by TUNE, or by SHIMMER
+    for (int shimmer : {0, 1000}) {
         Values p = steady(kTone);
         p.v[SHIMMER] = (int16_t)shimmer; p.v[TUNE] = shimmer ? 0 : 120;
         const double kept = rms(held(p, 60, 400));
@@ -176,7 +172,7 @@ static void testPitchedUp() {
     }
 }
 
-// The chirp says where the cloud reads: its pitch is the place.
+// The chirp's pitch is the place the cloud reads.
 static void testPlace() {
     Values p = steady(kChirp);
     p.v[SIZE] = 60;
@@ -190,20 +186,19 @@ static void testPlace() {
     }
     p.v[POSITION] = 100;
     p.v[SCAN] = 1000;
-    for (int note : {60, 67}) {   // the sample at its own speed, whatever the pitch: 0.6 s is 0.3 of it
+    for (int note : {60, 67}) {   // at the sample's own speed, whatever the pitch: 0.6 s is 0.3 of it
         const std::vector<float> x = held(p, note, 1000);
         const double up = std::pow(2.0, (note - 60) / 12.0);
         const double a = (strongestHz(x, ms(200), n) / up - kChirpLo) / (kChirpHi - kChirpLo), b = (strongestHz(x, ms(800), n) / up - kChirpLo) / (kChirpHi - kChirpLo);
         CHECK_IN(b - a, 0.26, 0.34, "SCAN 100%: the place moves at the sample's speed");
     }
-    p.v[SCAN] = -2000;   // back round past the start
+    p.v[SCAN] = -2000;
     CHECK_IN(placeAt(held(p, 60, 1000), 400), 0.55, 0.75, "SCAN -200% wraps to the end");
-    // a listen moves the cloud, not the knob
     ModIn mod{};
     mod.listen[0] = 0.5f;
     p.v[SCAN] = 0;
     CHECK_IN(placeAt(held(p, 60, 1000, 0, &mod), 200), 0.58, 0.64, "POSITION's listen at +0.5");
-    // one long grain backwards: the chirp falls
+    // One long grain backwards: the chirp falls.
     Values one = steady(kChirp);
     one.v[SIZE] = 1000; one.v[DENSITY] = 0;
     const std::vector<float> fwd = held(one, 60, 1000);
@@ -214,11 +209,11 @@ static void testPlace() {
     CHECK_IN(std::fabs(cents(pitchHz(back, 0.7, 0.8), pitchHz(fwd, 0.2, 0.3))), 0, 10, "a reversed grain reads the same piece, cents");
 }
 
-// DENSITY from gaps to a smooth sheet, and never louder than full scale: grains that add in phase are the worst case.
+// Grains that add in phase are the loudest case.
 static void testDensity() {
     Values p = steady(kTone);
     p.v[SIZE] = 40;
-    auto quiet = [&](const std::vector<float>& x) {   // share of 2 ms frames under -40 dB
+    auto quiet = [&](const std::vector<float>& x) {   // under -40 dB, by 2 ms frames
         int q = 0, n = 0;
         for (int i = ms(100); i + ms(2) < (int)x.size(); i += ms(2), ++n) {
             double pk = 0;
@@ -265,7 +260,7 @@ static void testStereo() {
     CHECK(peakOf(l) < 1.0 && peakOf(r) < 1.0);
 }
 
-// SUSTAIN holds until release(), RELEASE ends it; gate 0 rings as a one-shot.
+// Gate 0 rings as a one-shot.
 static void testGate() {
     Values p = steady(kTone);
     p.v[SUSTAIN] = 500; p.v[DECAY] = 300;
@@ -283,8 +278,7 @@ static void testGate() {
     CHECK(L.render(os.data(), (int)os.size()) == 0);
 }
 
-// No sample, one not in memory yet, a number past the library, a sample shorter than a grain: silence or sound, never a bad read.
-// A note that comes inside a control block finds the grains before it rendered to the block's end: they ring on from where they were heard
+// A note inside a control block: what rings goes on from where it was heard.
 static void testCutInside() {
     for (int at = 1; at < lean::kCtl; ++at) {
         enginehost::Lane L(kDesc, steady(kTone).v, 0, testLib().lib.get());
@@ -292,7 +286,7 @@ static void testCutInside() {
         std::vector<float> x((size_t)ms(300), 0.0f);
         const int cut = (int)ms(100) / lean::kCtl * lean::kCtl + at;
         L.render(x.data(), cut);
-        kDesc.compile(steady(kUnloaded).v, L.ctx, L.patch);   // the new note itself is silent
+        kDesc.compile(steady(kUnloaded).v, L.ctx, L.patch);
         strike(L, 127, 60);
         L.render(x.data() + cut, (int)x.size() - cut);
         const auto bend = [&](int i) { return std::fabs(x[(size_t)i + 1] - 2.0f * x[(size_t)i] + x[(size_t)i - 1]); };
@@ -311,7 +305,7 @@ static void testSamples() {
         CHECK(L.render(x.data(), (int)x.size()) == 0);
         CHECK(peakOf(x) == 0.0);
     }
-    // the audio is taken at the note: a sample that loads after the patch was compiled plays on the next one
+    // The audio is taken at the note: a sample that loads after the compile plays on the next one.
     TestLib& lib = testLib();
     enginehost::Lane late(kDesc, steady(kUnloaded).v, 0, lib.lib.get());
     lib.lib->items[kUnloaded].data = lib.audio[kUnloaded].data();
@@ -320,7 +314,7 @@ static void testSamples() {
     late.render(y.data(), (int)y.size());
     CHECK(peakOf(y) > 0.1);
     lib.lib->items[kUnloaded].data = nullptr;
-    enginehost::Lane none(kDesc, steady(kTone).v, 0, lib.lib.get());   // no library at all
+    enginehost::Lane none(kDesc, steady(kTone).v, 0, lib.lib.get());
     none.ctx.samples = nullptr;
     kDesc.compile(steady(kTone).v, none.ctx, none.patch);
     strike(none, 127, 60);
@@ -328,8 +322,7 @@ static void testSamples() {
     CHECK(none.render(z.data(), (int)z.size()) == 0 && peakOf(z) == 0.0);
 }
 
-// Any settings, any notes, any segment sizes, with the listens at any place: clean, under full scale, idle in the end. Under the sanitizers
-// this is the bounds check on every read of the sample.
+// Under the sanitizers this is the bounds check on every read of the sample.
 static void testAnything() {
     uint32_t s = 20261221;
     auto draw = [&](int lo, int hi) { return lo + (int)(dsp::xorshift(s) % (uint32_t)(hi - lo + 1)); };
@@ -368,7 +361,7 @@ static void testAnything() {
 static void testCostAndShed() {
     int16_t dense[grain::kParams];
     std::memcpy(dense, presetValues(kDesc, "FROST"), sizeof dense);
-    dense[DENSITY] = 1000; dense[TUNE] = 120; dense[SHIMMER] = 0;   // the dearest: every grain an octave up, low-passed
+    dense[DENSITY] = 1000; dense[TUNE] = 120; dense[SHIMMER] = 0;   // every grain an octave up, low-passed
     enginehost::Lane L(kDesc, dense);
     const float full = kDesc.cost(L.patch);
     CHECK_IN(full, 1.0, kMaxCost, "cost() at the densest cloud");

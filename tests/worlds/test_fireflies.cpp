@@ -1,7 +1,4 @@
-// Fireflies (S08): groove proxies inside the demo deputy's bounds (FirefliesBounds.h), hit goldens for
-// every preset x 3 seeds x 16 bars, exact CYCLE loops at Mischief 0, the Energy subset rule, the
-// registry, world zero, and the host cost per tick. The same binary runs under WASM (node) and must
-// match the same golden file: that is the host/WASM parity check for worlds.
+// Fireflies against FirefliesBounds.h, its hit goldens and the host's rules for every world. The WASM build (node) must match the same golden file.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,7 +28,7 @@ struct Run {
     int mischiefTicks = 0;
 };
 
-// Runs a preset for `bars`, optionally switching to `then` knobs on bar `switchBar`.
+// Switches to `then` knobs on bar `switchBar`.
 static Run run(const uint8_t* knobs, uint32_t seed, int bars, uint8_t mischief = 0, uint8_t cycle = 0,
                const uint8_t* then = nullptr, int switchBar = -1) {
     Run r;
@@ -51,7 +48,7 @@ static Run run(const uint8_t* knobs, uint32_t seed, int bars, uint8_t mischief =
     return r;
 }
 
-static int pctOfFull(const std::vector<uint16_t>& v, int b0, int b1) {   // mean over bars [b0, b1), % of full scale
+static int pctOfFull(const std::vector<uint16_t>& v, int b0, int b1) {   // % of full scale
     uint64_t sum = 0;
     for (int t = b0 * (int)kTicksPerBar; t < b1 * (int)kTicksPerBar; ++t) sum += v[t];
     return (int)(sum * 100 / ((uint64_t)(b1 - b0) * kTicksPerBar * 65535));
@@ -106,7 +103,7 @@ static void testLocked() {
         const int sp = pctOfFull(r.spread, bounds::kMeasureFrom, bounds::kBars), te = pctOfFull(r.tension, bounds::kMeasureFrom, bounds::kBars);
         CHECK(sp <= bounds::kLockedSpreadMax, "Locked seed %u spread %d%%", seed, sp);
         CHECK(te <= bounds::kLockedTensionMax, "Locked seed %u tension %d%%", seed, te);
-        // The clock term: the last 8 of 64 bars are as aligned as bars 9 to 16.
+        // The clock term: no drift over 64 bars.
         const int late = groove::alignedPct(r.hits, bounds::kLockedDriftBars - 8, bounds::kLockedDriftBars);
         CHECK(late >= a, "Locked seed %u drifts: %d%% -> %d%%", seed, a, late);
         printf("  Locked    seed %-9u aligned %3d%% (bars 57-64 %3d%%)  spread %3d%%  tension %3d%%\n", seed, a, late, sp, te);
@@ -140,18 +137,16 @@ static void testConvergence() {
     constexpr int kFrom = 8;   // a bar line, after Scattered has settled
     const uint8_t* lockedK = preset(fireflies::kLocked);
     for (uint32_t seed : kSeeds) {
-        // A jump: locked within 2 bars, with Tension up while it pulls.
         const Run j = run(preset(fireflies::kScattered), seed, kFrom + bounds::kJumpLockBars + 1, 0, 0, lockedK, kFrom);
         const int locked = groove::alignedPct(j.hits, kFrom + bounds::kJumpLockBars - 1, kFrom + bounds::kJumpLockBars);
         CHECK(locked >= bounds::kConvergeAlignedMin, "Jump seed %u: bar %d aligned %d%%", seed, bounds::kJumpLockBars, locked);
-        // "While converging" is the bar after the jump. A swarm that happens to sit near the beat has less
-        // to do, so its mean is low; the bound is on the peak inside that bar.
+        // The peak and not the mean of the bar after the jump: a swarm that sits near the beat has less to do.
         int peak = 0;
         for (Tick t = kFrom * kTicksPerBar; t < (kFrom + 1) * kTicksPerBar; ++t)
             if ((int)(j.tension[t] * 100u / 65535) > peak) peak = (int)(j.tension[t] * 100u / 65535);
         CHECK(peak >= bounds::kConvergeTensionMin, "Jump seed %u: tension peaked at %d%% while converging", seed, peak);
 
-        // A linear ramp of K from 0 to Locked's over 8 bars, one knob value per step, as a card would turn it.
+        // K from 0 to Locked's over 8 bars, one knob value a step, as a card would turn it.
         Run r;
         Slot s;
         start(s, &fireflies::kDesc, seed, preset(fireflies::kScattered));
@@ -160,7 +155,7 @@ static void testConvergence() {
         for (Tick t = 0; t < (Tick)(kFrom + bounds::kConvergeBars) * kTicksPerBar; ++t) {
             if (t >= kFrom * kTicksPerBar && t % cap::kTicksPerStep == 0) {
                 const int step = (int)(t / cap::kTicksPerStep) - kFrom * 16 + 1;
-                // K is linear in time; the knob is square-law (K = knob^2 / 40960 of the rate), so the knob follows a square root.
+                // K is to be linear in time and is square-law in the knob (K = knob^2 / 40960 of the rate), so the knob follows a square root.
                 const int st = step > rampSteps ? rampSteps : step, top = lockedK[fireflies::kCoupling];
                 int knob = 0;
                 while ((knob + 1) * (knob + 1) * rampSteps <= top * top * st) ++knob;
@@ -212,7 +207,6 @@ static void testCycleLoops() {
                 for (size_t i = 1; i < per.size(); ++i)
                     CHECK(per[i] == per[0], "%s seed %u CYCLE %d: cycle %zu differs", fireflies::kPreset[p].name, seed, cyc, i);
             }
-    // Mischief is the only thing that varies a loop.
     const Run m = run(preset(fireflies::kLocked), kSeeds[0], bounds::kBars, 64, 4);
     CHECK(m.mischiefTicks > 0, "Mischief 64 never fired");
     std::string a, b;
@@ -245,7 +239,7 @@ static void testRegistryAndTransport() {
         CHECK(worlds::find(d->id) == d, "find(%u)", d->id);
     }
     CHECK(worlds::find(kNoUnit) == nullptr && worlds::find(999) == nullptr, "unknown ids must be null");
-    // The committed id list: append-only. A new world adds a line; no line ever changes.
+    // Append-only: a new world adds a line; no line ever changes.
     const UnitId kCommitted[] = {core::unit::Transport, core::unit::Fireflies};
     for (UnitId id : kCommitted) CHECK(worlds::find(id) != nullptr, "committed world id %u missing", id);
 
@@ -271,11 +265,11 @@ static void testHostHelpers() {
     CHECK(n == 3 && h[0].tick == 3 && h[1].channel == 0 && h[2].vel == 100, "merge");
 }
 
-// The host holds every world to cap::kHitsPerChannelPerStep, dropping the highest rank numbers first.
+// The host drops the highest rank numbers first.
 namespace flood {
 struct St { uint8_t unused; };
 void reset(void*, uint32_t, const uint8_t*) {}
-void tick(void*, const WorldIn&, WorldOut& o) {   // three hits on channel 0 every tick, ranks 3, 1, 2; one on a channel it lacks
+void tick(void*, const WorldIn&, WorldOut& o) {   // ranks 3, 1, 2 on channel 0 every tick; one hit on a channel it lacks
     const uint8_t ranks[] = {3, 1, 2};
     for (uint8_t r : ranks) if (o.n < o.cap) o.hits[o.n++] = WorldHit{0, 100, 64, r};
     if (o.n < o.cap) o.hits[o.n++] = WorldHit{5, 100, 64, 0};
@@ -305,7 +299,6 @@ static void testHitCap() {
     CHECK(s.dropped > 0, "drops are counted");
 }
 
-// The face draws from a copy and clamps what it indexes with: a garbled copy draws nothing out of range.
 static void testFace() {
     alignas(8) static uint8_t arena[49152];
     static uint16_t strip[gfx::kWidth * 16];
@@ -343,7 +336,7 @@ static uint64_t hashOf(const Hits& hs) {
     return x;
 }
 
-// For the page: COUNT flies fireflies in and out, each in kArrive ticks, and the slot's copy says what rank each channel last sounded at (Energy's ghosts).
+// COUNT flies fireflies in and out, each in kArrive ticks.
 static void testArrivals() {
     Slot s;
     uint8_t k[kKnobs];
@@ -398,7 +391,7 @@ static void testGoldens(const char* path) {
 }
 
 int main() {
-    // next to this file, so the host and the WASM build (NODERAWFS) read the same golden
+    // Next to this file, so the host and the WASM build (NODERAWFS) read the same one.
     std::string golden = __FILE__;
     golden = golden.substr(0, golden.find_last_of('/') + 1) + "golden/fireflies_hits.golden";
     testScattered();

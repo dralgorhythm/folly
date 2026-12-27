@@ -1,4 +1,4 @@
-// Keys one hand holds while the other plays (app/KeyFeel.h): the knob key, the cards on DECK's key, the Grounds on L, C P and the small ring over lanes, a page borrowed.
+// Keys one hand holds while the other plays (app/KeyFeel.h).
 #include <stdio.h>
 
 #include "ScreenStates.h"
@@ -91,7 +91,7 @@ void stays() {   // TEMP held: a knob that will not go home says so, once
     wait(r, 6000); r.ui->turn(7, -3); ok(!r.ui->toast() || !strstr(r.ui->toast(), "STAYS"), "LEVEL goes home, and says nothing of it");
     up(r, Key::StepK);
 }
-void worldLook() {   // going up to look, and down again, gives no lane a World
+void worldLook() {
     Rig r; start(r);
     r.key(Key::Osc1);
     const Project was = *r.pj;
@@ -141,7 +141,7 @@ void grounds() {
 }
 void pages() {
     Rig r; start(r);
-    for (int v = 0; v < kViewCount; ++v) {   // no page is lost to a tap, a hold, or a hold across a page key
+    for (int v = 0; v < kViewCount; ++v) {
         if (!kViews[v].built || kViews[v].place == Place::Rec) continue;
         r.key(kViews[v].key);
         const Mode m = r.ui->mode();
@@ -161,7 +161,7 @@ void longHolds() {
     down(r, Key::Lane); wait(r, 900); ok(r.ui->mode() == Mode::Song, "L held there: HOME waits"); lane(r, 1); up(r, Key::Lane); ok(r.ui->mode() == Mode::Song, "... and typed, it stays");
     down(r, Key::Lane); r.key(Key::Mixer); up(r, Key::Lane); ok(r.ui->mode() == Mode::Mixer, "another page opened meanwhile: not HOME");
 }
-void chordsOnTheirPage() {   // HARMONY's lane keys are its chords, and what is held comes first
+void chordsOnTheirPage() {
     Rig r; start(r);
     r.shiftKey(Key::Info);
     const int sel = r.ui->sel();
@@ -173,7 +173,7 @@ void chordsOnTheirPage() {   // HARMONY's lane keys are its chords, and what is 
     r.key(Key::Rec); lane(r, 4); ok(slots() != was && r.ui->sel() == sel, "with REC on it writes it"); r.key(Key::Rec);
     r.key(Key::SongK); ok(slots() == was, "... and UNDO takes it back");
 }
-void handKnobs() {   // HAND has HOME's upper row; a card that moved ENERGY takes only its own part back
+void handKnobs() {   // HAND has HOME's upper row
     Rig r; start(r);
     std::string home, hand;
     for (int k = 0; k < 4; ++k) home += knob(r, k) + " ";
@@ -182,7 +182,7 @@ void handKnobs() {   // HAND has HOME's upper row; a card that moved ENERGY take
     ok(home == hand, "HAND's top knobs are HOME's");
     const std::string was = value(r, 2); r.ui->turn(2, 1); ok(value(r, 2) != was, "ENERGY turns there");
 }
-void thoughtBetter() {   // a key that acts on its release, held long with nothing used, does nothing; a slow tap still does
+void thoughtBetter() {
     const Key keys[] = {Key::ModK, Key::Amp, Key::Info};
     const char* const names[] = {"FX", "MOD", "I"};
     for (size_t i = 0; i < sizeof keys / sizeof *keys; ++i) {
@@ -196,7 +196,7 @@ void thoughtBetter() {   // a key that acts on its release, held long with nothi
     const auto was = muted();
     down(r, Key::Mute); wait(r, 1500); up(r, Key::Mute); wait(r, 100); ok(muted() == was, "left M held long with nothing used mutes nothing");
 }
-void deadKnob() {   // MOD or I held and a knob that only says why: the player used the hold
+void deadKnob() {   // the player used the hold
     const Key keys[] = {Key::Amp, Key::Info};
     int found = 0;
     for (const Key k : keys) {
@@ -227,7 +227,7 @@ void worldFace() {
     down(r, Key::Mixer); wait(r, 400); r.ui->turn(0, 1); up(r, Key::Mixer); ok(r.ui->mode() == Mode::World && r.ui->worldPage().slot() == b, "MIX borrowed from the other World: back on it");
     wait(r, 400); tap(r, Key::Mixer); tap(r, Key::Mixer); ok(r.ui->mode() == Mode::World && r.ui->worldPage().slot() == b, "MIX opened and closed again: back on it");
 }
-void wholeMix() {   // everything's half of a page: again, borrow and the lane's half
+void wholeMix() {
     Rig r; start(r);
     r.key(Key::Osc1); whole(r, Key::ModK); ok(r.ui->wholeMix() && r.ui->keyPlace() == Place::Fx, "nine dots + FX: the shared effects");
     r.key(Key::Right); const int b = r.ui->mixPages().page(); ok(b == MixPages::SendB, "EFFECT B");
@@ -246,7 +246,7 @@ void ontoAnotherPage() {
     const std::string up_ = knob(r, 0);
     up(r, Key::Spare); wait(r, 50); ok(knob(r, 0) != up_, "the knob key held onto another page: up a level there, and down on release");
 }
-void oneAtATime() {   // folders and shelves go one a click with the knob key
+void oneAtATime() {
     Rig r; start(r);
     r.key(Key::File);
     r.ui->turn(4, -1); for (int i = 0; i < 60; ++i) r.ui->turn(4, -1);
@@ -264,7 +264,6 @@ void tempo() {
     for (int i = 0; i < 10; ++i) { r.sv.now += 20; r.ui->handTurn(0, 1); }
     ok(r.pj->bpm - was <= 20 && r.pj->bpm - was > 10, "TEMPO turned quickly while it plays bends, 2 BPM a click");
 }
-// ---- for two hands: C, P, the small ring and the dot on lanes, borrowed pages, back, the sound strip, one place for a knob
 int written(Rig& r, int l) { int n = 0; for (int i = 0; i < kMaxSteps; ++i) n += stepOn(stepAt(r.pj->grounds[0], l, i)) != 0; return n; }
 void verbs() {
     Rig r; start(r);
@@ -286,7 +285,7 @@ void verbs() {
     r.key(Key::SongK); ok(written(r, 6) == 3 && written(r, 2) == 3, "... and UNDO brings it back");
     down(r, Key::Copy); down(r, Key::Paste); up(r, Key::Copy); lane(r, 8); up(r, Key::Paste);
     ok(written(r, 8) == 3 && r.ui->sel() == sel, "C rolled into P: P has the lane keys");
-    // copy the lane picked, pick another, paste, all of it early: C up before the lane key is a tap
+    // C up before the lane key is a tap.
     for (int i = 3; i < 5; ++i) setStepOn(stepAt(g, sel, i), true);
     down(r, Key::Copy); wait(r, 60); r.ui->layerDown(9); wait(r, 30); up(r, Key::Copy); wait(r, 60); r.ui->layerUp(9);
     ok(r.ui->sel() == 9, "a lane key rolled onto a quick C picks its lane"); tap(r, Key::Paste);
@@ -328,7 +327,7 @@ void borrowed() {
     down(r, Key::Mixer); wait(r, 300); r.key(Key::Osc1); up(r, Key::Mixer); ok(r.ui->mode() == Mode::World, "another page opened meanwhile stays");
 }
 void prismLane(Rig& r) { start(r); makeSound(r.sound(3), core::unit::Prism, engines::paramsOf); down(r, Key::Shift); lane(r, 3); up(r, Key::Shift); wait(r, 50); }
-void behindTheKnobs() {   // the knob key held: each knob is the one behind it, and the scene stays until one of them turns
+void behindTheKnobs() {
     Rig r; prismLane(r);
     auto& p = r.sound(3).params;
     r.key(Key::Flt2);
@@ -347,17 +346,14 @@ void behindTheKnobs() {   // the knob key held: each knob is the one behind it, 
     wait(r, 400); r.ui->handTurn(0, -1); const int left = p[engines::prism::F2_CUT], mine = p[engines::prism::CUTOFF];
     down(r, Key::Spare); r.ui->handTurn(0, -1); ok(p[engines::prism::F2_CUT] == left && p[engines::prism::CUTOFF] == mine, "the key in the middle of a turn: what is left of it reaches neither");
     up(r, Key::Spare); wait(r, 400);
-    // onto another page and another lane while it is held, and back
     r.key(Key::Lane); down(r, Key::Spare); ok(knob(r, 0) == "SWING" && knob(r, 7) == "PAN 4", "HOME's");
     r.key(Key::Flt1); wait(r, 50); ok(knob(r, 0) == "TYPE" && knob(r, 1) == "OSC2 SHAPE", "held onto EXCITE: what is behind OSC, and TYPE");
     makeSound(r.sound(5), core::unit::Metal, engines::paramsOf);
     down(r, Key::Shift); lane(r, 5); up(r, Key::Shift); wait(r, 50); ok(knob(r, 0) == "TYPE" && knob(r, 1) != "OSC2 SHAPE", "onto a lane whose page has nothing behind it: its own");
     down(r, Key::Shift); lane(r, 3); up(r, Key::Shift); wait(r, 50); up(r, Key::Spare); wait(r, 50); ok(knob(r, 0) == "MODEL", "let go on PRISM again: OSC, not what is behind it");
-    // MOD and the knob key: a mover on the knob behind
     r.key(Key::Lane); wait(r, 400); down(r, Key::Spare); down(r, Key::Amp); r.ui->handTurn(7, 1); up(r, Key::Amp); up(r, Key::Spare);
     bool pan = false; for (const Mover& m : r.sound(3).movers) pan = pan || (m.target == MTGT_PAN && m.depth);
     ok(pan, "MOD + the knob key: a mover on PAN");
-    // MIX's EQ and everything's
     r.mixPage(MixPages::LaneEq); wait(r, 400);
     const int low = r.pj->fx.punch[kPunchLow], own = r.sound(3).colour[engines::colour::LOW];
     down(r, Key::Spare); down(r, Key::Copy); up(r, Key::Copy); r.ui->turn(0, 3); up(r, Key::Spare);
@@ -420,7 +416,7 @@ void turnsStay() {
     }
     printf("turns: %d reached another knob, %d didn't, %d turned after a rest\n", took, kept, later);
 }
-void oneNameOnePlace() {   // a knob of one name stands in one place on a page and on the one behind it
+void oneNameOnePlace() {
     for (const auto e : {core::unit::Prism, core::unit::Drum, core::unit::Sampler}) for (const Key k : {Key::Flt1, Key::Flt2, Key::Grit}) {
         Rig r; start(r); makeSound(r.sound(3), e, engines::paramsOf); down(r, Key::Shift); lane(r, 3); up(r, Key::Shift); r.key(k); wait(r, 50);
         Cell a[8], b[8];
@@ -435,11 +431,11 @@ void borrowedUnderALock() {
     setSource(g.lanes[r.ui->sel()], SRC_STEPS);
     r.shiftKey(Key::Sub);
     r.ui->layerDown(0); wait(r, 600); r.ui->layerUp(0);
-    if (!r.ui->lockOpen()) return;   // (this lane's keys are notes)
+    if (!r.ui->lockOpen()) return;   // this lane's keys are notes
     down(r, Key::Osc1); wait(r, 400); r.ui->turn(0, 1); up(r, Key::Osc1);
     ok(r.ui->lockOpen(), "a page borrowed under an open lock: the lock is open again");
 }
-void stepKept() {   // leaving STEP by its own key and coming back: on the step it was left on
+void stepKept() {
     Rig r; start(r);
     r.key(Key::Lane); setSource(r.pj->grounds[0].lanes[r.ui->sel()], SRC_STEPS);
     r.shiftKey(Key::Sub); r.ui->layerDown(7); wait(r, 50); r.ui->layerUp(7); wait(r, 400);

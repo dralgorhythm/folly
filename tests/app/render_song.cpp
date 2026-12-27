@@ -1,8 +1,7 @@
-// Plays a project through the whole instrument on the host (the sequencer, the CATHODE parts, the sampler, the mix) and writes a
-// 16-bit stereo WAV. Prints the level, the voices each part used, and how long a 32-sample block took to render here.
-//   render_song <out.wav> [seconds] [solo part 0..2] [project.dbp]
-// FACTORY=n plays PROJECTS' row n (0 DEMO, then a new song from each Starter); STARTER=n deals Starter card n onto a new project (app/Starters.h); KEY and SCALE (0..11, a kScales
-// index) set the project's key first, as a Starter leaves it (H06 gives each its own).
+// Plays a project through the whole instrument and writes a 16-bit stereo WAV; prints the level, the voices and the host's time a block.
+// render_song <out.wav> [seconds] [solo lane] [project.dbp]
+// FACTORY=n: PROJECTS' row n (0 DEMO, then the Starters). STARTER=n: Starter card n on a new project. KEY, SCALE (0..11, a kScales index)
+// are set first.
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,12 +36,12 @@ static void writeWav(const char* path, const std::vector<float>& l, const std::v
 }
 
 int main(int argc, char** argv) {
-    shippedPresets();   // the library, as the card would give it
+    shippedPresets();   // as the card would give it
     if (argc < 2) { fprintf(stderr, "usage: render_song <out.wav> [seconds] [solo part] [project.dbp]\n"); return 2; }
     const double seconds = argc > 2 ? atof(argv[2]) : 8.0;
     const int solo = argc > 3 ? atoi(argv[3]) : -1;
     const double sr = 44100.0;
-    // the firmware's DSP settings (main.cpp)
+    // main.cpp's DSP settings
 
     static Project pj;
     makeDefaultProject(pj);
@@ -53,10 +52,10 @@ int main(int argc, char** argv) {
     }
     if (getenv("KEY")) pj.key = (uint8_t)atoi(getenv("KEY"));
     if (getenv("SCALE")) pj.scale = (uint8_t)atoi(getenv("SCALE"));
-    if (getenv("NOLOCKS")) {   // the same project with every step's locks taken off: what they do
+    if (getenv("NOLOCKS")) {
         for (Ground& g : pj.grounds) g.nLocks = 0;
     }
-    if (argc > 4) {   // a saved project file
+    if (argc > 4) {
         FILE* f = fopen(argv[4], "rb");
         if (!f) { perror(argv[4]); return 1; }
         std::vector<uint8_t> b;
@@ -68,20 +67,20 @@ int main(int argc, char** argv) {
         static Project scratch;
         if (!readProject(src, scratch, pj)) { fprintf(stderr, "not a project file\n"); return 1; }
     }
-    if (getenv("PLAIN")) {   // a probe: part A on its default pages, sustained, one long note per beat on lane 1, wave from PLAIN
+    if (getenv("PLAIN")) {   // a probe: part A on its default pages, one long note per beat on lane 1, wave from PLAIN
         defaultSynthPages(audio::sounds::synthPages(pj, 0));
         audio::sounds::synthPages(pj, 0)[PG_AMP][2] = 127;
         audio::sounds::synthPages(pj, 0)[PG_OSC1][0] = (int16_t)atoi(getenv("PLAIN"));
         audio::sounds::synthPages(pj, 0)[PG_FLT1][1] = 127;
         for (Sound& so : pj.sounds) so.mute = 1;
         pj.sounds[0].mute = 0;
-        pj.sounds[0].colour[engines::colour::LEVEL] = 0;   // 0 dB
+        pj.sounds[0].colour[engines::colour::LEVEL] = 0;
         LaneHead& a = pj.grounds[0].lanes[0];
         setSource(a, SRC_STEPS); a.len = 4; a.root = 57;
         for (int i = 0; i < cap::kMaxSteps; ++i) { StepCore& st = stepAt(pj.grounds[0], 0, i); setStepOn(st, i == 0); st.gate = 100; st.vel = 127; }
     }
     if (solo >= 0)
-        for (int l = 0; l < kLanes; ++l) pj.sounds[l].mute = l != solo;   // (lane = sound: SOLO names a lane now)
+        for (int l = 0; l < kLanes; ++l) pj.sounds[l].mute = l != solo;
     Transport tp;
     static SampleLib lib;
     std::vector<int16_t> store(kFactoryFrames);

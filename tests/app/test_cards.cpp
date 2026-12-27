@@ -1,5 +1,4 @@
-// Cards on the table (app/Cards.h; P05 #170, design L15, L16, L26): each card kind lands and lifts exactly, a card covers one level deep,
-// a ramped offset reaches its full value exactly N bars after landing, and a card with a LIFE lifts itself on the bar line.
+// Cards on the table (app/Cards.h): each kind of card lands and lifts exactly, whatever it covers or is refused over.
 #include <initializer_list>
 #include <stdio.h>
 #include <string.h>
@@ -25,7 +24,7 @@ static CardCtx ctx() { return CardCtx{0, 2, hits}; }
 static void fresh() {
     makeProject(pj, engines::paramsOf);
     for (int l = 0; l < cap::kLanes; ++l) {
-        pj.sounds[l].engine = core::unit::Drum;   // every lane plays
+        pj.sounds[l].engine = core::unit::Drum;
         pj.sounds[l].colour[engines::colour::LEVEL] = (int16_t)(-100 - 10 * l);   // lane 0 loudest
         pj.grounds[0].lanes[l].root = (uint8_t)(36 + 3 * l);
         hits[l] = (uint16_t)(l == 3 ? 9 : 2);   // lane 3 is the busiest
@@ -39,7 +38,7 @@ static void fresh() {
     pj.grounds[0].rest = EN_GROUND;
     before = pj;
 }
-// Three phrases of a kick's kind and one of a bass's, on lanes 0 to 3, a progression and a pump: something for every kind of move to do
+// Something for every kind of move to do
 static void phrasesAndChords() {
     const Role roles[4] = {Role::Kick, Role::Kick, Role::Kick, Role::Bass};
     for (int l = 0; l < 4; ++l) {
@@ -53,7 +52,7 @@ static void phrasesAndChords() {
         h.phrase = p.id;
         h.len = p.len;
     }
-    pj.fx.comp[kFxDuckDepth] = 40;   // (room to go up)
+    pj.fx.comp[kFxDuckDepth] = 40;   // room to go up
     Progression& prog = pj.grounds[0].prog;
     prog.length = 4;
     for (int i = 0; i < 4; ++i) prog.slots[i].degree = (uint8_t)i;
@@ -65,19 +64,19 @@ int main() {
     using engines::colour::Param;
     CardTable t;
 
-    // ---- an offset on every lane, and a turn made under it stays
+    // ---- an offset on every lane
     fresh();
     ok(t.land(pj, id("D07"), ctx()), "Deep Water lands");
     bool all = true;
     for (int l = 0; l < cap::kLanes; ++l) all &= colour(l, engines::colour::FILTER) == before.sounds[l].colour[engines::colour::FILTER] - 700 ||
                                                  colour(l, engines::colour::FILTER) == engines::colour::kParamDefs[engines::colour::FILTER].lo;
     ok(all && t.idAt(CardSlot::What) == id("D07"), "Deep Water: FILTER down 700 on all lanes (clamped)");
-    pj.sounds[5].colour[engines::colour::RESO] += 33;   // the player turns something else meanwhile
+    pj.sounds[5].colour[engines::colour::RESO] += 33;
     ok(t.lift(pj, CardSlot::What, ctx()), "Deep Water lifts");
     pj.sounds[5].colour[engines::colour::RESO] -= 33;
     ok(same(), "Deep Water: lifting puts every FILTER back exactly");
 
-    // ---- roles: busiest, quietest, lowest, highest, selected
+    // ---- roles
     fresh();
     t.land(pj, id("D09"), ctx());
     ok(t.mutes(3) && !t.mutes(2) && !pj.sounds[3].mute, "Pull the Rug mutes the busiest lane (3), and writes no mute in the project");
@@ -94,17 +93,17 @@ int main() {
        colour(9, engines::colour::FILTER) == before.sounds[9].colour[engines::colour::FILTER] - 350, "Sparkle: the highest lane's (9) filter closes, and its ENV opens it on each hit");
     t.lift(pj, CardSlot::What, ctx());
     ok(same(), "role cards lift exactly");
-    pj.sounds[3].mute = 1;   // a muted lane is not a candidate
+    pj.sounds[3].mute = 1;
     before = pj;
     t.land(pj, id("D09"), ctx());
     ok(pj.sounds[3].mute == 1 && t.slot(CardSlot::Where).n == 1 && t.slot(CardSlot::Where).moves[0].at != 3, "busiest skips a muted lane");
     t.lift(pj, CardSlot::Where, ctx());
     ok(same(), "...and lifts exactly");
 
-    // ---- covering, one level deep
+    // ---- covering
     fresh();
     t.land(pj, id("D07"), ctx());                   // Deep Water
-    t.land(pj, id("D08"), ctx());                   // Blown Speaker covers it
+    t.land(pj, id("D08"), ctx());
     ok(t.slot(CardSlot::What).covered == id("D07") && colour(0, engines::colour::FILTER) == before.sounds[0].colour[engines::colour::FILTER],
        "a card covers the one on its slot (Deep Water's moves taken away)");
     t.lift(pj, CardSlot::What, ctx());
@@ -113,13 +112,12 @@ int main() {
     ok(same() && !t.idAt(CardSlot::What), "...and lifting that one leaves the Ground as it was");
     t.land(pj, id("D07"), ctx());
     t.land(pj, id("D08"), ctx());
-    t.land(pj, id("M09"), ctx());                   // a third: Deep Water drops
+    t.land(pj, id("M09"), ctx());
     t.lift(pj, CardSlot::What, ctx());
     ok(t.idAt(CardSlot::What) == id("D08"), "one level deep: the third card brings back the second");
     t.lift(pj, CardSlot::What, ctx());
     ok(same() && !t.idAt(CardSlot::What), "...and the first is gone");
 
-    // ---- slots are independent
     t.land(pj, id("D07"), ctx());
     t.land(pj, id("D01"), ctx());
     t.land(pj, id("M02"), ctx());
@@ -143,7 +141,7 @@ int main() {
     t.lift(pj, CardSlot::When, ctx());
     ok(t.rate[3] == 0 && t.rate[9] == 0 && same(), "rate cards lift exactly");
 
-    // ---- world kinds: own knob (ramped), host knob, reseed, CYCLE, swap
+    // ---- world kinds
     Ground& g = pj.grounds[0];
     t.land(pj, id("M01"), ctx());   // Fireflies Wake: COUPLING +60 over 8 bars
     ok(g.worlds[0].knobs[2] == 20, "Fireflies Wake lands with nothing added yet");
@@ -172,7 +170,7 @@ int main() {
     t.lift(pj, CardSlot::When, ctx());
     ok(same(), "world cards lift exactly");
 
-    // ---- resting Energy, ramped over 4 bars
+    // ---- resting Energy
     t.land(pj, id("M07"), ctx());
     for (uint32_t s = 1; s < 4 * cap::kStepsPerBar; ++s) t.step(pj, s, ctx());
     ok(g.rest == EN_GROUND, "Lift: the rest level is still Ground a step short of 4 bars");
@@ -181,7 +179,7 @@ int main() {
     t.lift(pj, CardSlot::When, ctx());
     ok(same(), "...and back to Ground");
 
-    // ---- LIFE: Chop It Up lifts itself on the bar line after 2 bars
+    // ---- LIFE: Chop It Up's is 2 bars
     t.land(pj, id("M13"), ctx());
     ok(t.repeat[3] == 4 && colour(3, engines::colour::BITS) == before.sounds[3].colour[engines::colour::BITS] + 350, "Chop It Up: the busiest lane chops in fours, BITS up");
     uint32_t lifted = 0, at = 0;
@@ -195,7 +193,6 @@ int main() {
     t.lift(pj, CardSlot::What, ctx());
     ok(same(), "...which lifts exactly");
 
-    // ---- T58 (#443): Stutter, Chipmunk, Pump, Music Box, Wrong Foot
     t.land(pj, id("M14"), ctx());
     ok(t.rate[3] == 1, "Stutter doubles the busiest lane");
     lifted = 0;
@@ -234,7 +231,7 @@ int main() {
     t.lift(pj, CardSlot::When, ctx());
     ok(same(), "...and its length, hits and rotation come back");
 
-    // ---- B9: a card with nothing to change is refused, and the table and the project stay exactly as they were
+    // ---- a card with nothing to change is refused
     fresh();
     pj.grounds[0].worlds[0].quantize = lim::kQuantize.hi; pj.grounds[0].worlds[1].quantize = lim::kQuantize.hi;
     before = pj;
@@ -242,7 +239,6 @@ int main() {
     pj.grounds[0].worlds[1].quantize = 90;
     ok(t.land(pj, id("M05"), ctx()) && pj.grounds[0].worlds[1].quantize == lim::kQuantize.hi, "with room on one world it lands");
     t.lift(pj, CardSlot::When, ctx());
-    // Loosen Up: SWING on the Ground's own, or on the project's where the Ground follows it; back exactly either way, and QUANTIZE too
     for (const bool own : {true, false}) {
         fresh();
         pj.swing = 8;
@@ -254,7 +250,6 @@ int main() {
         t.lift(pj, CardSlot::When, ctx());
         ok(same(), "...and it lifts exactly");
     }
-    // the Ground set to follow while the card is down stays following, and the project's swing is not the card's to move
     fresh();
     pj.swing = 8;
     pj.grounds[0].swing = 20;
@@ -268,9 +263,9 @@ int main() {
     t.lift(pj, CardSlot::When, ctx());
     ok(t.land(pj, id("D11"), ctx()) && t.idAt(CardSlot::When) == id("D11"), "One Finger has no move and still sits on the table (an instruction to the player)");
     t.lift(pj, CardSlot::When, ctx());
-    // a rate card picks a lane whose steps the sequencer reads, never one a world plays
+    // it needs steps the sequencer reads
     fresh();
-    pj.grounds[0].lanes[9].over = 1; pj.grounds[0].lanes[9].combine = COMB_WORLD;   // the quietest lane is a world's
+    pj.grounds[0].lanes[9].over = 1; pj.grounds[0].lanes[9].combine = COMB_WORLD;
     ok(t.land(pj, id("D03"), ctx()) && t.rate[8] == 1 && !t.rate[9], "Espresso: the quietest lane is a world's, so it doubles the next quietest that has steps");
     t.lift(pj, CardSlot::When, ctx());
     for (int l = 0; l < cap::kLanes; ++l) { pj.grounds[0].lanes[l].over = 1; pj.grounds[0].lanes[l].combine = COMB_WORLD; }
@@ -279,16 +274,16 @@ int main() {
     pj.grounds[0].lanes[4].combine = COMB_BOTH;
     ok(t.land(pj, id("M14"), ctx()) && t.rate[4] == 1, "a world lane that also plays its steps takes a rate (Stutter)");
     t.lift(pj, CardSlot::When, ctx());
-    // a card with two moves on one role lands both on one lane: Chop It Up's chop and its BITS
+    // two moves on one role land on one lane
     fresh();
-    pj.grounds[0].lanes[3].over = 1; pj.grounds[0].lanes[3].combine = COMB_WORLD;   // the busiest lane is a world's
+    pj.grounds[0].lanes[3].over = 1; pj.grounds[0].lanes[3].combine = COMB_WORLD;
     hits[6] = 5;
     before = pj;
     ok(t.land(pj, id("M13"), ctx()) && t.repeat[6] == 4 && colour(6, engines::colour::BITS) != before.sounds[6].colour[engines::colour::BITS] &&
        colour(3, engines::colour::BITS) == before.sounds[3].colour[engines::colour::BITS], "Chop It Up: chop and BITS both on the busiest lane that has steps (6)");
     t.lift(pj, CardSlot::What, ctx());
     ok(same(), "...and it lifts exactly");
-    // a role is one lane for the whole card, also when the card's first move changes which lane holds it
+    // a role is one lane for the whole card, also when its first move changes which lane holds it
     fresh();
     {
         MintedCard& m = pj.minted[0];
@@ -314,11 +309,11 @@ int main() {
       t.land(pj, id("M12"), stopped);
       ok(colour(9, engines::colour::DELAY) == before.sounds[9].colour[engines::colour::DELAY] + 450, "stopped (no hits counted): the quietest lane that plays");
       t.lift(pj, CardSlot::Where, stopped); }
-    // a refused card leaves the card it would have covered exactly as it was: its lanes, its ramp, its LIFE
+    // a refused card leaves the one beneath: its lanes, its ramp, its LIFE
     fresh();
     ok(t.land(pj, id("M14"), ctx()) && t.rate[3] == 1, "Stutter down on the busiest lane (3)");
     for (uint32_t s2 = 1; s2 <= 5; ++s2) t.step(pj, s2, ctx());
-    hits[3] = 2; hits[5] = 9;   // the busiest lane has changed since
+    hits[3] = 2; hits[5] = 9;
     for (int l = 0; l < cap::kLanes; ++l) { pj.grounds[0].lanes[l].over = 1; pj.grounds[0].lanes[l].combine = COMB_WORLD; }
     const Project held = pj;
     ok(!t.land(pj, id("D03"), ctx()) && !memcmp(&pj, &held, sizeof pj) && t.idAt(CardSlot::When) == id("M14") && t.rate[3] == 1 && !t.rate[5] &&
@@ -336,7 +331,6 @@ int main() {
     ok(!memcmp(&pj, &under, sizeof pj) && t.lift(pj, CardSlot::What, ctx()) && same(), "and Deep Water still lifts exactly");
     t = CardTable{};
 
-    // ... whatever the card does: each card of the deck, under one that is refused, stays as it landed, and then lifts exactly
     uint32_t verbs = 0;
     for (int i = 0; i < kDeckCards; ++i) {
         const CardDef& d = kDeck[i];
@@ -351,9 +345,9 @@ int main() {
         before = pj;
         CardTable one;
         if (!one.land(pj, d.id, ctx())) continue;
-        for (uint32_t s2 = 1; s2 <= cap::kStepsPerBar / 2; ++s2) one.step(pj, s2, ctx());   // (a ramp has given something by then)
+        for (uint32_t s2 = 1; s2 <= cap::kStepsPerBar / 2; ++s2) one.step(pj, s2, ctx());   // a ramp has given something by then
         const Project down = pj;
-        bool silent = false;   // (no knob has a place for these: Cards.h, beneath)
+        bool silent = false;   // no knob has a place for these: Cards.h, beneath
         for (int k = 0; k < d.nFx; ++k) {
             const CardDo what = d.fx(k).what;
             verbs |= 1u << (int)what;
@@ -371,12 +365,11 @@ int main() {
     for (int k = 0; k < kCardDos; ++k) if (!(verbs >> k & 1)) printf("CardDo %d: no card of the deck that lands here does it\n", k);
     ok(verbs == (1u << kCardDos) - 1u, "every kind of move has been under a refused card");
 
-    // ---- the deck: every card resolves by its number. Main's run 1..N, each on the place of its number
+    // ---- the deck: main's cards run 1..N
     bool ids = true;
     for (int i = 0; i < kDeckCards; ++i) ids &= deckCard(kDeck[i].id) == &kDeck[i] && (i >= kDeckRun || kDeck[i].id == i + 1);
     ok(ids && kDeckRun > 0 && !deckCard(0) && !deckCard((uint16_t)(kDeckRun + 1)), "the deck's ids run 1..N, and each card is found by its own");
-    // ... and a build that is not main's adds its own after them, numbered from the kept range in any order (tools/id_ranges.py CARDS_KEPT):
-    // those are found too, and a number no card has is null, wherever it lies.
+    // a build that is not main's adds its own after them, numbered from the kept range in any order (tools/id_ranges.py CARDS_KEPT)
     {
         const CardDef own[] = {{1, CardSuit::Dare, CardSlot::None, 0, 0, 0, "a", "", ""}, {2, CardSuit::Dare, CardSlot::None, 0, 0, 0, "b", "", ""},
                                {3, CardSuit::Dare, CardSlot::None, 0, 0, 0, "c", "", ""}, {10417, CardSuit::Dare, CardSlot::None, 0, 0, 0, "d", "", ""},
@@ -387,7 +380,7 @@ int main() {
         bool none = true;
         for (const int id : {0, 1, 3, 4, 5, 9999, 10001, 10416, 10418, 10999, 11000, (int)kMintBase - 1, (int)kMintBase, 0xFFFF}) none &= !ownCard(own + run, n - run, (uint16_t)id);
         ok(found && none && underMints(own, n), "a deck with cards of its own after main's: the run ends where they begin, each is found by its number, and no other number finds one");
-        bool real = true;   // this build's deck: a kept number finds a card only if a card has it (on main, none)
+        bool real = true;   // on main no card has a kept number
         for (int id = 10000; id <= 10999; ++id) {
             const CardDef* has = nullptr;
             for (int i = 0; i < kDeckCards; ++i) if (kDeck[i].id == id) has = &kDeck[i];

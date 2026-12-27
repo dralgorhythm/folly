@@ -1,6 +1,5 @@
-// The effect-model registries (fx/FxDelay.h kDelayModels, fx/FxReverb.h kReverbModels) held to their committed, append-only id lists in tests/core/ids: a project stores a
-// model as its index, so a row may only ever be appended (check_ids.py holds each file to main's). And the models' levels: a new model changes the
-// space, not the mix, so each one's return is within kMaxDb of the reference model's (DIGITAL, PLATE) over plucks and noise hits up the keyboard.
+// The effect-model registries (fx/FxDelay.h, fx/FxReverb.h) against their append-only id lists in tests/core/ids: a project stores a model as its index.
+// And a new model changes the space, not the mix: each return is within kMaxDb of the reference model's (DIGITAL, PLATE).
 #include <math.h>
 
 #include <algorithm>
@@ -19,7 +18,7 @@ namespace {
 constexpr float kSr = 44100.0f, kMaxDb = 1.5f;
 constexpr int kBlock = 64, kN = 44100 * 3 / kBlock * kBlock;   // three seconds, in whole blocks
 
-// Four hits, 0.5 s apart: a saw at `hz` (0: noise), falling to -60 dB in `sec`.
+// Four hits, 0.5 s apart: a saw at `hz` (0: noise), falling to -60 dB in `sec`
 std::vector<float> phrase(float hz, float sec) {
     std::vector<float> x((size_t)kN, 0.0f);
     uint32_t seed = 1;
@@ -37,7 +36,7 @@ double loud(const std::vector<float>& l, const std::vector<float>& r) {
     return 10.0 * log10(s);
 }
 template <class Fx, class Play>
-bool level(const fx::ModelDef* defs, int n, int ref, Play play) {   // the median over the phrases, model by model
+bool level(const fx::ModelDef* defs, int n, int ref, Play play) {   // the median over the phrases
     std::vector<std::vector<double>> db((size_t)n);
     for (const float hz : {0.0f, 65.4f, 98.0f, 130.8f, 196.0f, 261.6f, 392.0f, 523.3f, 784.0f})
         for (const float sec : {0.08f, 0.5f}) {
@@ -65,8 +64,8 @@ bool level(const fx::ModelDef* defs, int n, int ref, Play play) {   // the media
     return ok;
 }
 
-// LORES: a quiet echo is as loud beside its sound as a loud one is, wherever CRUSH stands; its last bits once rounded it to silence. And it ends:
-// ten seconds after the last hit, at the most FEEDBACK there is, it has fallen by kEnds at least.
+// LORES: a quiet echo is as loud beside its sound as a loud one, wherever CRUSH stands (its last bits can round it to silence). And it ends:
+// ten seconds after the last hit, at full FEEDBACK, it has fallen by kEnds at least.
 bool crushed() {
     constexpr float kApart = 2.0f, kEnds = 20.0f;   // dB
     bool ok = true;
@@ -107,8 +106,7 @@ bool crushed() {
 }
 }  // namespace
 
-// COMP: every stop of RATIO holds a loud note down further than the one before, and every quarter of RELEASE's turn, the fast one too, lets go sooner or later
-// than the next.
+// COMP: every stop of RATIO and every quarter of RELEASE's turn is heard.
 bool compHeard() {
     const auto level = [](float ratio, float releaseMs, float gain, bool after) {   // dB of the last 50 ms of a second; `after`: the first 50 ms behind it, 24 dB down
         fx::FxComp c;
@@ -130,7 +128,7 @@ bool compHeard() {
     return ok;
 }
 
-// ROOM's EARLY: each half of its turn brings the first 45 ms behind a click up.
+// ROOM's EARLY: each half of its turn brings up the first 45 ms behind a click.
 bool earlyHeard() {
     float was = -1e9f;
     for (const float early : {0.0f, 0.5f, 1.0f}) {

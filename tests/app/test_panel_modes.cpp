@@ -1,8 +1,4 @@
-// Mode controllers on the host, built over a stub app::Panel with no app::Ui in sight: the point of GitHub issue #33 is that a mode is now constructible
-// from the narrow boundary (PanelState + the Project/Transport/samples + the collaborators + the roles) instead of a friend `Ui&`, so a unit test can hold
-// one and drive it against fakes (mirror tests/app/test_record_session, tests/app/test_card_slots). Here: several modes are built over the stub, their eight
-// knob bindings are asked for, RecordMode's cells are read off a real RecordSession over a fake Recorder, and the typed lock transitions on PanelState are
-// checked. Run: ctest --test-dir tests/build
+// Mode controllers over a stub app::Panel, with no app::Ui: their knob bindings, keys and cells.
 #include <algorithm>
 #include <stdio.h>
 #include <string.h>
@@ -41,8 +37,7 @@ static void ok(bool c, const std::string& m) {
     if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
 }
 
-// The least a Services must be to build a Panel: the role interfaces' pure virtuals (a clock, dice, and the SD card). The rest default to no-ops, which is
-// all a mode test needs — there is no card, no engine and no clock that moves.
+// The least a Services must be to build a Panel: no card, no engine, and a clock only the test moves.
 struct FakeServices : Services {
     uint32_t now = 0;
     uint32_t nowMs() override { return now; }
@@ -59,7 +54,6 @@ struct FakeServices : Services {
     void setBrightness(const Brightness& b) override { light = b; }
 };
 
-// A Panel whose whole-panel operations do nothing (or note that they were asked): enough to build and drive a mode controller, nothing of a real Ui.
 struct StubPanel : Panel {
     StubPanel(Project& pj, Transport& tp, const SampleLib& lib, Services& sv) : Panel(pj, tp, lib, sv) {}
     int modeSet = -1, patternPicked = -1, backs = 0, saveOpened = 0;
@@ -108,8 +102,7 @@ static Bind bindAt(ModeController& mc, int i) {
     return b[i];
 }
 
-// BRIGHT and LENGTH (app/NearField.h): on lists of many sizes, with ties, every sound can be reached from every other, turning back goes over the
-// same sounds, and a sound with no place is left by the first click
+// BRIGHT and LENGTH (app/NearField.h)
 static void testNearField() {
     uint32_t seed = 1;
     const auto rnd = [&seed](int n) { seed = seed * 1664525u + 1013904223u; return (int)((seed >> 8) % (uint32_t)n); };
@@ -117,7 +110,7 @@ static void testNearField() {
     std::string lost;
     bool reached = true, back = true, inOrder = true;
     for (const int n : {1, 2, 3, 14, 31}) {
-        for (const int spread : {5, 255}) {   // (5: many sounds share a number)
+        for (const int spread : {5, 255}) {   // 5: many sounds share a number
             std::vector<int> b(n), l(n);
             for (int i = 0; i < n; ++i) { b[i] = 1 + rnd(spread); l[i] = 1 + rnd(spread); }
             NearField f;
@@ -136,7 +129,7 @@ static void testNearField() {
                         for (const int d : {-1, 1}) {
                             At to = todo[k];
                             to.row = to.f.step(to.row, a, d);
-                            if (!seen.insert(std::string((const char*)&to.f, sizeof to.f)).second) continue;   // (the point it holds, too)
+                            if (!seen.insert(std::string((const char*)&to.f, sizeof to.f)).second) continue;
                             ++to.n;
                             if (clicks[to.row] < 0) { clicks[to.row] = to.n; worst = worst > to.n ? worst : to.n; }
                             todo.push_back(to);
@@ -177,10 +170,9 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
     p.ps.mode = Mode::Fx;
     const auto slots = [&](int l) -> fl::Settings& { return p.project().sounds[l].slots; };
     s.entered();
-    const auto turn = [&](int i, int d) { const Bind b = bindAt(s, i); sv.now += 1000; const bool took = s.apply(b, d); sv.now += 200; s.settle(); s.tick(); return took; };   // (and the hand rests)
+    const auto turn = [&](int i, int d) { const Bind b = bindAt(s, i); sv.now += 1000; const bool took = s.apply(b, d); sv.now += 200; s.settle(); s.tick(); return took; };   // the hand rests before and after
     const auto cell = [&](int i) { Cell c; s.describe(bindAt(s, i), i, c); return std::string(c.value.c_str()); };
     ok(s.choosing() && cell(0) == "EMPTY" && bindAt(s, kWet).id == B::None, "an empty place is choosing, and has no knobs of its own");
-    // every effect: a page for each of its models, every value it shows moves, and every preset is found again
     for (int e = 0; e < fl::count(); ++e) {
         turn(0, 1);
         const fl::EffectDesc& d = *fl::at(e);
@@ -206,13 +198,12 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
         ok(!memcmp(slots(2).rec[0].v, first->v, sizeof(int16_t) * d.nParams), "the small ring: the first preset of its model");
         s.level(true);
     }
-    // there and back while choosing: the values come back; closed, they are gone
     s.key(Key::Ok);
     slots(2).rec[0].v[fl::WET] = 123;
     s.level(true);
     turn(0, -1); turn(0, 1);
     ok(slots(2).rec[0].v[fl::WET] == 123, "EFFECT turned back brings the values back");
-    {   // the name goes at once, the sound when the hand rests: what is passed on the way never starts
+    {   // the sound waits for the hand to rest: what is passed on the way never starts
         const Bind b = bindAt(s, 0);
         const auto* const was = s.desc();
         sv.now += 1000; s.apply(b, -1); sv.now += 50; s.apply(b, -1); sv.now += 100; s.settle(); s.tick();
@@ -224,14 +215,13 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
     }
     turn(0, -1); s.key(Key::Ok); s.level(true); turn(0, 1);
     ok(slots(2).rec[0].v[fl::WET] != 123, "not once the choice is closed");
-    // PLACE moves the effect and the page goes with it; its record stays the same one
     turn(kPlace, 1);
     ok(s.place() == 1 && s.inPlace(1) && !s.inPlace(0) && slots(2).places()[1] == 0, "PLACE");
     s.key(Key::Right);
     ok(s.place() == 2 && s.choosing(), "the arrows: the next place");
     s.key(Key::Right); s.key(Key::Left); s.key(Key::Left);
     ok(s.place() == 1, "and round");
-    // C and P: to another lane, which opens on its own place
+    // to another lane, which opens on its own place
     s.key(Key::Copy);
     p.selectLane(5);
     s.settle(); s.tick();
@@ -249,7 +239,6 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
     ok(slots(2).rec[0].v[fl::WET] == wet, "the turn goes on: not on this lane");
     sv.now += 400; s.apply(bindAt(s, kWet), -1);
     ok(slots(2).rec[0].v[fl::WET] != wet, "after a rest it does");
-    // several lanes held: the same effect, wherever it stands; a lane without it keeps what it has
     Bind other = bindAt(s, kWet);
     other.arg = 5;
     const int16_t five = slots(5).rec[0].v[fl::WET];
@@ -258,14 +247,13 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
     other.arg = 7;
     s.apply(other, -2);
     ok(slots(7).rec[0].effect == core::kNoUnit, "one without it does not");
-    // all the units taken: EFFECT says so and nothing changes
+    // all the units taken
     for (int i = 0, n = 0; i < cap::kLanes; ++i) for (auto& r : slots(i).rec) { const bool in = n++ < cap::kLaneFxRunning; r.effect = in ? fl::at(0)->id : core::kNoUnit; }
     p.selectLane(9);
     s.settle(); s.tick();
     turn(0, 1);
     ok(!s.desc() && s.onShow() == fl::at(0) && s.darkFor().id == Toast::EffectsAllTaken && s.darkFor().a == cap::kLaneFxRunning && !strcmp(s.darkFor().name, "LANES 1-4"), "no unit left: the effect is dark, why, and which lanes have them");
     turn(0, -1);
-    // an effect this build lacks is kept and shown as such
     slots(9).rec[0].effect = 60000;
     ok(cell(0) == "UNKNOWN" && s.choosing(), "an effect of a later build");
     for (int i = 0; i < cap::kLanes; ++i) slots(i) = fl::Settings();
@@ -284,7 +272,6 @@ int main() {
     sv.now = 0;
     panel.selectLane(0);
 
-    // Every one of these builds from the narrow boundary alone — no Ui.
     SourceMode laneKnobs(panel);
     StepMode step(panel, laneKnobs);
     FxMode fx(panel);
@@ -296,7 +283,6 @@ int main() {
     SaveMode save(panel);
     ProjectMode project(panel);
 
-    // HOME's top row is the band (design 5): ENERGY on T3, MAIN on T4 (proves bindings() runs with no shell)
     ok(bindAt(play, 2).bd == BD::Energy, "PLAY T3 is ENERGY");
     ok(bindAt(play, 3).bd == BD::Master, "PLAY T4 is MAIN");
 
@@ -315,7 +301,7 @@ int main() {
     ok(fxAt(0, FxMode::pack(FX_PUNCH, kPunchAmount)) && fxAt(1, FxMode::pack(FX_PUNCH, kPunchWidth)) && fxAt(2, FxMode::pack(FX_PUNCH, kPunchLow)) && fxAt(3, FxMode::pack(FX_PUNCH, kPunchHigh)) &&
            bindAt(mix, 4).id == MixerMode::MixComp && fxAt(5, FxMode::pack(FX_COMP, kFxDuckRelease)) && fxAt(6, FxMode::pack(FX_PUNCH, kPunchInto)) && bindAt(mix, 7).bd == BD::Master,
        "MIX, everything's: FILTER WIDTH LOW HIGH / COMP LENGTH INTO MAIN");
-    {   // COMP is one amount: 0 is off, a turn up switches the compressor on at that MIX, down to 0 switches it off
+    {   // COMP is one amount: turning it switches the compressor on and off
         pj.fx.comp[0] = 0;
         Cell cc;
         ok(mix.describe(bindAt(mix, 4), 4, cc) && std::string(cc.value.c_str()) == "OFF", "COMP reads OFF while the compressor is off");
@@ -331,12 +317,11 @@ int main() {
     const int backsBefore = panel.backs;
     ok(!mix.key(Key::File) && !mix.key(Key::Mixer) && mix.sub() == 0 && panel.backs == backsBefore, "MIX takes no key: the panel map answers for it");
 
-    // RecordMode reads the panel's real RecordSession (over the fake Recorder): SOURCE is LINE IN by default
     Cell c;
     ok(rec.describe(Bind::of(RecordMode::RecSource), 0, c) && std::string(c.value.c_str()) == "LINE IN", "REC SOURCE reads the session's settings");
 
 
-    // Every knob of STEPS that is a step's field says BF_STEP_EDIT, so its first turn on an empty step switches the step on (StepMode::touch)
+    // its first turn on an empty step switches the step on (StepMode::touch)
     panel.ps.mode = Mode::Step;
     ok(bindAt(step, 0).id == SourceMode::Src && bindAt(step, 5).id == B::Length, "no step picked: the lane's own knobs");
     step.pick(0);
@@ -352,11 +337,9 @@ int main() {
     for (int i = 0; i < 8; ++i) ok(bindAt(sound, i).id == B::Param && bindAt(sound, i).arg == i, "SOUND knob " + std::to_string(i + 1) + " is its page's parameter");
     ok(!sound.key(Key::Ok) && panel.saveOpened == 0, "SOUND OK without SHIFT falls through");
 
-    // BROWSE: its knobs, and FILE goes back through the panel
     ok(bindAt(browse, 0).id == BrowseMode::Bank && bindAt(browse, 6).id == BrowseMode::Bright && bindAt(browse, 7).id == BrowseMode::Length, "BROWSE T1 is BANK, B3 and B4 BRIGHT and LENGTH");
     ok(browse.key(Key::PartK) && panel.backs == backsBefore + 1, "BROWSE FILE goes back through Panel::goBack");
 
-    // SAVE: the arrows move the name cursor within the name; L is not its own (the panel goes back)
     ok(save.cursor() == 0, "SAVE starts at the first character");
     save.key(Key::Left);
     ok(save.cursor() == 0, "SAVE LEFT stops at the first character");
@@ -364,7 +347,6 @@ int main() {
     ok(save.cursor() == 1, "SAVE RIGHT moves the cursor");
     ok(save.key(Key::Lane) && panel.backs == backsBefore + 2, "SAVE L cancels, back through the panel");
 
-    // MEMORY: B1 and RIGHT move the row; INFO (the same controller): row 0 the project's field rows, then a lane's MIDI
     panel.ps.mode = Mode::ProjectM;
     ok(bindAt(project, 4).id == ProjectMode::CardSlot, "MEMORY B1 is the row");
     const int slot = panel.slot_;
@@ -373,7 +355,7 @@ int main() {
     panel.ps.mode = Mode::Info;
     panel.cables = true;
     ok(project.sub() == 1 && bindAt(project, 0).id == ProjectMode::Cable && bindAt(project, 0).arg == (int)Wire::ClockIn, "CABLES T1 is CLOCK IN");
-    {   // SCREEN and KEY LIGHTS: only on hardware that can dim, the instrument's own (no song changes), and never dark
+    {   // only on hardware that can dim; the instrument's own, in no song
         panel.ps.knobKey = true;
         ok(bindAt(project, 2).id != ProjectMode::ScreenLight, "no SCREEN knob where nothing dims");
         sv.dims = true;
@@ -422,7 +404,6 @@ int main() {
     panel.taught = false;
     panel.ps.mode = Mode::Play;
 
-    // The lock state machine's typed transitions on PanelState (one owner now)
     PanelState& s = panel.ps;
     s.openLock(2, 3, 5);
     ok(s.lockOn && s.lockPat == 2 && s.lockLane == 3 && s.lockIdx == 5 && !s.lockEdited, "openLock sets the lock, clears lockEdited");
@@ -433,13 +414,11 @@ int main() {
     s.closeLock();
     ok(!s.lockOn, "closeLock drops the lock");
 
-    // The held-key owner
     s.held.start(1, 7, 100);
     ok(s.held.on && s.held.i == 1 && s.held.idx == 7 && s.held.at == 100, "Hold::start sets the held cell");
     s.held.off();
     ok(!s.held.on, "Hold::off lets it go");
 
-    // The mode owner: entering records where BACK goes, BACK goes there and then only to PLAY
     PanelState n;
     n.enterMode(Mode::Step, -1);
     ok(n.mode == Mode::Step && n.backMode == Mode::Play, "enterMode from PLAY: BACK goes to PLAY");
@@ -457,7 +436,6 @@ int main() {
     n.enterMode(Mode::Play, -1);
     ok(!n.lockOn, "a mode that does not carry the lock closes it");
 
-    // MOD (W100): each mover's DEPTH over its RATE; the one turned last opens on the second face. Nothing is stored until a knob turns
     {
         MoversMode mm(panel);
         panel.ps.sel = 0;
@@ -474,7 +452,7 @@ int main() {
         mm.apply(bindAt(mm, 1), 20);
         ok(s.movers[1].target == MTGT_PITCH && s.movers[1].start == (uint8_t)audio::WaveStart::EachNote && value(1) == "+48 ct", "the second is a vibrato on each note, in cents");
         ok(mm.picked() == 1 && mm.reaching() == 1, "the mover turned last is the picked one");
-        for (int up = 1; up >= -1; up -= 2) {   // RATE: every click of the travel is another value, both ways, and the ends hold
+        for (int up = 1; up >= -1; up -= 2) {   // every click is another value, both ways, and the ends hold
             int16_t was = 0;
             int clicks = 0;
             mm.apply(bindAt(mm, 4), -100 * up);
@@ -484,7 +462,7 @@ int main() {
         }
         mm.setFace(MoversMode::ONE);
         ok(label(0) == "TO" && label(1) == "DEPTH" && label(2) == "RATE" && label(3) == "SOURCE" && label(4) == "SKEW" && label(7) == "START", "ONE MOVER: TO DEPTH RATE SOURCE over SKEW PHASE FADE START");
-        {   // FADE is a note's: with no note to begin from it says so
+        {   // FADE needs a note to begin from
             const uint8_t was = s.movers[0].start;
             for (int i = 0; i < audio::kWaveStarts; ++i) {
                 s.movers[0].start = (uint8_t)i;
@@ -495,7 +473,7 @@ int main() {
             }
             s.movers[0].start = was;
         }
-        {   // the flag waves faster at every click of RATE (but the one from the tempo's to the slowest in Hz), off or not, and a click is no jump
+        {   // Every click of RATE is faster, but the one from the tempo's rates to the slowest in Hz.
             const Mover was = s.movers[0];
             s.movers[0].depth = 0;
             MoverTrail t;
@@ -528,7 +506,7 @@ int main() {
         int last = cap::kListenPoints - 1;
         while (!points[last].name) --last;
         ok(s.movers[0].target == last && value(0) == points[last].name, "TO ends with the engine's own points, by name");
-        {   // ... and with those of the effects the lane holds, each with the names of its page
+        {
             fx::lane::Record& held = s.slots.rec[1];
             held.effect = core::unit::LaneRoom;
             fx::lane::defaults(*fx::lane::find(held.effect), held.v);
@@ -547,7 +525,7 @@ int main() {
         Cell off;
         mm.describe(bindAt(mm, 4), 4, off);
         ok(off.dis && off.why == Toast::OnlyAWave, "SKEW is off for a reading, and says why");
-        {   // a lane's hits have a FALL in time, a reading that goes smoothly a GLIDE
+        {   // a lane's hits have a FALL in time, a smooth reading a GLIDE
             const Mover was = s.movers[0];
             s.movers[0] = moverOn(MSRC_ZERO + 2, MTGT_FILTER, 500);
             mm.apply(bindAt(mm, 6), 3);
@@ -570,8 +548,7 @@ int main() {
         ok(label(1) == "TO LEVEL", "STRING does not bend: its second stands ready as a tremolo");
     }
 
-    // STEPS (F03): PATTERN walks to PHRASE, which takes the bank's first phrase into the project; PHRASE scrolls within its KIND, KIND jumps
-    // to the next kind's first; the lane takes LENGTH from the phrase; ROTATE wraps at its length
+    // PHRASE scrolls within its KIND; KIND jumps to the next kind's first phrase
     {
         SourceMode sm(panel);
         panel.ps.mode = Mode::Step;
@@ -580,7 +557,7 @@ int main() {
         setSource(h, SRC_STEPS);
         h.phrase = 0;
         for (int i = 0; i < 2; ++i) sm.apply(bindAt(sm, 0), 1);
-        sm.rest();   // (the hand rests: the lane takes it)
+        sm.rest();   // the lane takes it once the hand rests
         ok(heardFrom(h) == SRC_PHRASE && h.phrase != 0 && phraseAt(pj, h.phrase), "PATTERN to PHRASE takes a phrase into the project");
         ok(bindAt(sm, 1).id == SourceMode::Kind && bindAt(sm, 2).id == SourceMode::Pick && bindAt(sm, 3).id == SourceMode::OnFill && bindAt(sm, 4).id == SourceMode::Rate && bindAt(sm, 5).id == B::Length,
            "a phrase lane's knobs: KIND PHRASE FILL, RATE LENGTH");
@@ -608,7 +585,7 @@ int main() {
         sm.describe(bindAt(sm, 2), 2, c = Cell());
         ok(c.dis, "BASE is off on a FREE lane");
         panel.ps.mode = Mode::Step;
-        {   // LILT: off in the middle, every third step to the right, the beats to the left, a fast turn stops in the middle
+        {   // a fast turn stops in the middle
             auto lilt = [&](int d) { if (d) sm.apply(bindAt(sm, 6), d); sm.describe(bindAt(sm, 6), 6, c = Cell()); return std::string(c.label.c_str()) + " " + c.value.c_str() + " " + c.dest.c_str(); };
             ok(lilt(0) == "LILT OFF ", "LILT starts off: " + lilt(0));
             ok(lilt(12) == "LILT 60% THREES" && h.accent == 60, "to the right, every third step: " + lilt(0));
@@ -618,7 +595,7 @@ int main() {
             ok(sm.place(bindAt(sm, 6), v, lo, hi) && v == lo && hi == -lo, "it has a place between its ends");
             h.accent = 0;
         }
-        // LEAN: said as NUDGE says a step, half a step each way, and a fast turn stops on the grid
+        // half a step each way, and a fast turn stops on the grid
         auto lean = [&](int d) { if (d) sm.apply(bindAt(sm, 7), d); sm.describe(bindAt(sm, 7), 7, c = Cell()); return std::string(c.value.c_str()) + " " + c.dest.c_str(); };
         ok(lean(0) == "ON GRID ", "LEAN starts on the grid: " + lean(0));
         ok(lean(6) == "+25% LATE" && h.lean == 6, "a quarter step late: " + lean(0));
@@ -637,7 +614,7 @@ int main() {
             setSource(h, source);
             h.lean = 0;
         }
-        // the knob key + PHRASE while playing: a PhraseNow landing for this lane on the Step grid; without it, or stopped, none (the bar line's latch)
+        // the knob key + PHRASE while playing
         core::Landing l;
         while (tp.landings.pop(l)) {}
         tp.playing = 1;
@@ -648,17 +625,17 @@ int main() {
         sm.apply(bindAt(sm, 2), -1);
         ok(tp.landings.empty(), "PHRASE alone waits for the bar line");
         tp.playing = 0;
-        // WORLD: a lane goes into a World over its own pattern, and lifts off again
+        // a lane goes into a World over its own pattern, and lifts off again
         WorldMode wm(panel);
         Ground& gr = pj.grounds[tp.pat];
         WorldSetup& w = gr.worlds[0];
         for (LaneHead& l : gr.lanes) { l.over = 0; setSource(l, SRC_STEPS); l.channel = 0; }
         for (WorldSetup& one : gr.worlds) { one.type = core::kNoUnit; one.hear = kHearNone; }
-        for (int l = 0; l < 2; ++l) setStepOn(stepAt(gr, l, 0), true);   // (two that play)
+        for (int l = 0; l < 2; ++l) setStepOn(stepAt(gr, l, 0), true);
         const int lane = panel.ps.sel;
         h.under = SRC_EUCLID;
         const uint8_t steps = h.len;
-        const auto pick = [&](int d) { wm.apply(bindAt(wm, 0), d); wm.rest(); };   // a click, and the hand rests
+        const auto pick = [&](int d) { wm.apply(bindAt(wm, 0), d); wm.rest(); };
         const auto cell = [&](int i) { wm.describe(bindAt(wm, i), i, c = Cell()); return std::string(c.value.c_str()); };
         wm.entered();
         ok(!wm.choosing() && wm.listing() && cell(0) == "NO WORLD" && std::string(c.label.c_str()) == "LANE " + std::to_string(lane + 1) + " IN", "a Ground with no World lists them");
@@ -706,7 +683,6 @@ int main() {
         ok(named >= 36 && named == presets, "and every preset of each: " + std::to_string(named));
         int value = 0, lo = 0, hi = 0;
         ok(wm.place(bindAt(wm, 0), value, lo, hi) && value == hi && hi == worlds::places(), "its place runs from NO WORLD to the last");
-        // the level above, and the World's own four on the page
         while (worlds::find(gr.worlds[worldOfLane(h)].type)->id != core::unit::Fireflies) pick(-1);
         WorldSetup& f = gr.worlds[h.world];
         d = worlds::find(f.type);
@@ -727,14 +703,13 @@ int main() {
         wm.apply(bindAt(wm, 5), -1);
         ok(f.mischief == 1, "MISCHIEF turns the World's");
         wm.key(Key::Ok);
-        // one that hears nothing by itself listens to a lane that plays, never to its own
         for (int i = 0; i <= worlds::places() && gr.worlds[h.over ? h.world : 0].type != core::unit::Aftershock; ++i) pick(1);
         for (int i = 0; i <= worlds::places() && gr.worlds[h.over ? h.world : 0].type != core::unit::Aftershock; ++i) pick(-1);
         const WorldSetup& ear = gr.worlds[h.world];
         ok(ear.type == core::unit::Aftershock && ear.hear < cap::kLanes && ear.hear != lane, "a World silent without a lane to hear picks one that plays: " + std::to_string(ear.hear));
         ok(h.world == cap::kWorldSlots - 1, "and it is run last, after what it may hear");
         const int on = h.world;
-        {   // the only lane it can hear goes in and comes out again: it hears it as before
+        {
             const int only = ear.hear;
             uint8_t mutes[cap::kLanes];
             for (int l = 0; l < cap::kLanes; ++l) { mutes[l] = pj.sounds[l].mute; pj.sounds[l].mute = l != only; }
@@ -743,7 +718,7 @@ int main() {
             ok(in && deaf && ear.hear == only, "a World that has gone deaf hears the lane again once it is out: " + std::to_string(ear.hear));
             for (int l = 0; l < cap::kLanes; ++l) pj.sounds[l].mute = mutes[l];
         }
-        // several lanes in one World, each its own part, and who may push whom out
+        // several lanes in one World
         const int other = lane == 5 ? 6 : 5;
         ok(wm.give(other, on) && gr.lanes[other].over && gr.lanes[other].channel != h.channel, "another lane goes in too, with a part of its own");
         ok(wm.give(ear.hear, on) && ear.hear != kHearNone && !(gr.lanes[ear.hear].over && gr.lanes[ear.hear].world == on), "the lane it hears goes in: it hears another");
@@ -753,13 +728,13 @@ int main() {
         ok(!gr.lanes[other].over && wm.give(other, on) && gr.lanes[other].channel == part && gr.lanes[other].combine == COMB_AGREE, "out and in again: the part and what its steps do are as they were");
         pick(-1);
         ok(h.over && h.world != on && worlds::find(gr.worlds[on].type), "a World others are in stays when one lane goes to another");
-        // every slot full, and a lane in each: nothing may be pushed out
+        // every slot full, and a lane in each
         gr.lanes[7].over = 1;
         gr.lanes[7].world = h.world;
         std::set<int> full = {-1};
         core::UnitId were[cap::kWorldSlots];
         for (int w = 0; w < cap::kWorldSlots; ++w) {
-            for (int p = 1; !worlds::find(gr.worlds[w].type); ++p)   // (one that no other slot holds)
+            for (int p = 1; !worlds::find(gr.worlds[w].type); ++p)   // one that no other slot holds
                 if (std::none_of(gr.worlds, gr.worlds + cap::kWorldSlots, [&](const WorldSetup& o) { return o.type == worlds::atPlace(p)->id; })) gr.worlds[w].type = worlds::atPlace(p)->id;
             were[w] = gr.worlds[w].type;
             full.insert(w);

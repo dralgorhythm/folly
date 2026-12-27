@@ -1,6 +1,5 @@
-// A Ground as its positions, for a test that asks whether two Grounds hold the same notes. A step stores its pitch over its lane's ROOT and the
-// chord it was written over (issue 1935, app/Spelling.h), so the same notes laid in another key or scale, or on a lane whose sound is a sampler, are
-// other bytes. Here each written step's note is the position its lane counts it on, with no marks, and no lane has a home: equal notes, equal bytes.
+// Makes equal notes equal bytes. A step stores its pitch over its lane's ROOT and the chord it was written over (app/Spelling.h);
+// here its note is the position its lane counts it on, with no marks and no home.
 #pragma once
 #include "app/Spelling.h"
 

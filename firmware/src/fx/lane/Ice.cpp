@@ -22,7 +22,7 @@ const ParamDef kDefs[kParams] = {
     {"DISTANCE", 0, 1000, 450, core::Display::Permille, core::kLive, nullptr},
     {"BEND", 0, 1000, 300, core::Display::Permille, core::kLive, nullptr},
     {"ECHO", 0, 1000, 250, core::Display::Permille, core::kLive, nullptr},
-    {"SHORE", 0, kLastShore, 3, core::Display::List, 0, kShores},   // count-ok: three sixteenths
+    {"SHORE", 0, kLastShore, 3, core::Display::List, 0, kShores},
     {"WIDTH", 0, 1000, 400, core::Display::Permille, 0, nullptr},
     {"KEEP LOW", 0, 1000, 400, core::Display::Permille, 0, nullptr},
     {"TONE", 0, 1000, 1000, core::Display::Permille, core::kLive, nullptr},
@@ -40,8 +40,8 @@ constexpr float kLetGo = 1.0f / 256.0f;              // the echo down and up aga
 struct Split { float a0, a1, b0, b1; };              // two all-passes in each of two rows: a half-band split
 struct State {
     float row[kGroups][kGroup];
-    Split in[2], out[2];                 // count-ok: two halvings, there and back, the lane's rate first
-    float sr, a, aTo, low1, low2, cut, cutTo, echo, echoTo, gate, width, widthTo, cross, aside, soft, even, apart, tone, toneTo, dull[2];   // count-ok: both sides
+    Split in[2], out[2];                 // two halvings, there and back, the lane's rate first
+    float sr, a, aTo, low1, low2, cut, cutTo, echo, echoTo, gate, width, widthTo, cross, aside, soft, even, apart, tone, toneTo, dull[2];
     int16_t w, back, backTo;
     uint8_t groups, next, groupsTo, set;
 };
@@ -104,16 +104,16 @@ struct Four {   // where eight would be more code than they save
 void cross(float* row, int all, float a, float da, const float* x, float* y, int n) {   // da: what `a` moves in a sample
     for (; n >= kAbreast; n -= kAbreast, x += kAbreast, y += kAbreast) {
         a += (float)kAbreast * da;
-        Eight e = {x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]};   // count-ok: the eight
-        for (float* z = row; z != row + all; z += 4) { e.pass(a, z[0]); e.pass(a, z[1]); e.pass(a, z[2]); e.pass(a, z[3]); }   // count-ok: by fours, or half the work is moving registers about
-        y[0] = e.v0; y[1] = e.v1; y[2] = e.v2; y[3] = e.v3; y[4] = e.v4; y[5] = e.v5; y[6] = e.v6; y[7] = e.v7;   // count-ok: as above
+        Eight e = {x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]};
+        for (float* z = row; z != row + all; z += 4) { e.pass(a, z[0]); e.pass(a, z[1]); e.pass(a, z[2]); e.pass(a, z[3]); }   // by fours, or half the work is moving registers about
+        y[0] = e.v0; y[1] = e.v1; y[2] = e.v2; y[3] = e.v3; y[4] = e.v4; y[5] = e.v5; y[6] = e.v6; y[7] = e.v7;
     }
 }
 
 // every two samples of (l + r) / 2 become one under the middle of the band and one over it
 constexpr float kSplit[] = {0.07986642623635751f, 0.5453536510711322f, 0.28382934487410993f, 0.8344118914807379f};
 void part(Split& s, const float* l, const float* r, float* under, float* over, int m) {
-    for (; m >= 4; m -= 4, l += 8, r += 8, under += 4, over += 4) {   // count-ok: Four, and two for each
+    for (; m >= 4; m -= 4, l += 8, r += 8, under += 4, over += 4) {   // Four, and two for each
         const auto in = [&](int i) { return 0.25f * (l[i] + r[i]); };
         Four b = {in(0), in(2), in(4), in(6)};
         b.pass(kSplit[2], s.b0);
@@ -127,7 +127,7 @@ void part(Split& s, const float* l, const float* r, float* under, float* over, i
 }
 // part() undone, but for its phase
 void join(Split& s, const float* under, const float* over, float* x, int m) {
-    for (; m >= 4; m -= 4, under += 4, over += 4, x += 8) {   // count-ok: as above
+    for (; m >= 4; m -= 4, under += 4, over += 4, x += 8) {
         const auto sum = [&](int i) { return under[i] + over[i]; };
         const auto less = [&](int i) { return under[i] - over[i]; };
         Four a = {less(0), less(1), less(2), less(3)};
@@ -264,7 +264,7 @@ float cost(const int16_t* v) { return 0.6f + 0.00038f * (float)v[DISTANCE] + (v[
 
 const Preset kPresets[] = {
     // WET, MODEL, DISTANCE, BEND, ECHO, SHORE, WIDTH, KEEP LOW, TONE
-    {"FAR SHORE", {1000, 0, 450, 300, 250, 3, 400, 400, 1000}},   // count-ok: values
+    {"FAR SHORE", {1000, 0, 450, 300, 250, 3, 400, 400, 1000}},
     {"THIN ICE", {1000, 0, 200, 550, 0, 2, 200, 250, 1000}},
     {"SKIPPING STONE", {1000, 0, 500, 450, 750, 1, 700, 500, 1000}},
     {"FROZEN SEA", {900, 0, 1000, 100, 600, 5, 1000, 450, 1000}},
@@ -276,7 +276,7 @@ const Preset kPresets[] = {
 extern const EffectDesc kIce;
 constexpr EffectDesc kIce = {
     core::unit::LaneIce, "ICE", kDefs, kParams, kPages, 1, Mix::Power, sizeof(State), kRing * sizeof(float), 1.6f,
-    {{DISTANCE, 1000}, {BEND, 1000}, {ECHO, 1000}, {SHORE, kLastShore}, {TONE, 1000}},   // count-ok: mover reach
+    {{DISTANCE, 1000}, {BEND, 1000}, {ECHO, 1000}, {SHORE, kLastShore}, {TONE, 1000}},
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
     false, nullptr, nullptr, nullptr, nullptr, real};
 static_assert(fitsCaps(kIce), "ICE fits its unit");

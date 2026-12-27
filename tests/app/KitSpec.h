@@ -1,17 +1,17 @@
-// A kit described in lines of text, as tools/card_kits.py describes the card's: what tests/app/kit_card.cpp writes and tests/app/card_kit.cpp
-// plays, so the tools never write the file format.
+// A kit described in lines of text (tools/card_kits.py), as tests/app/kit_card.cpp writes it and tests/app/card_kit.cpp plays it, so the
+// tools never write the file format.
 //     kit <NAME>                                     a new kit, its effects the defaults
-//     file <n> <folder>/<file.wav> <path>            the pack file a sound plays, sorted by name; `tags <folder> <TAGS.TXT>` once per folder
+//     file <n> <folder>/<file.wav> <path>            a pack file, sorted by name; `tags <folder> <TAGS.TXT>` once per folder
 //     fx <view> <index> <value>                      one stored effect value
-//     sound <lane> <unit> <role> <voices> <trim> [<preset id>]   lane 0 first (the id is what the lane is called by); then its values:
+//     sound <lane> <unit> <role> <voices> <trim> [<preset id>]   lane 0 first; then its values:
 //     p <index> <value> | c <index> <value>          the engine's (a sampler's: see s) and COLOUR's, as stored
 //     s <PAGE> <knob> <value>                        a sampler page's knob by its names, a list's value by its word
-//     m <source> <target> <start> <follow> <depth> <rate> <skew> <phase> <fade>   its next mover, as stored (app/Mover.h). `level` and `loud` leave
-//                                                    the movers out: a wave swings round the knob, and the measure is what it swings round
-//     e <EFFECT>\t<PRESET>[\t<KNOB> <value>[, ...]]    the next effect its lane holds (fx/lane): the effect's own preset, and the values that are not its.
-//                                                    `level` and `loud` leave these out too: a lane's own loudness is what it hands them
+//     m <source> <target> <start> <follow> <depth> <rate> <skew> <phase> <fade>   its next mover, as stored (app/Mover.h)
+//     e <EFFECT>\t<PRESET>[\t<KNOB> <value>[, ...]]    its lane's next effect (fx/lane): a preset, and the values that are not its
 //     sample <folder>/<file.wav>                     what a sampler or GRAIN sound plays
 //     write <file.KIT>
+// `level` and `loud` leave out `m` (a wave swings round the knob, which is what they measure) and `e` (which is handed the lane's own
+// loudness).
 #pragma once
 #include <stdio.h>
 #include <stdlib.h>
@@ -41,11 +41,11 @@
 namespace kitspec {
 using namespace app;
 
-struct Lib {   // the built-in samples, then the kit's own, sorted by name as the card's are
+struct Lib {   // sorted by name after the built-in ones, as the card's are
     SampleLib lib;
     std::vector<std::unique_ptr<std::string>> names;
     std::vector<std::unique_ptr<std::vector<int16_t>>> audio;
-    Lib() {   // (the built-in ones are made once: a bench describes hundreds of kits)
+    Lib() {   // made once: a bench describes hundreds of kits
         static std::vector<int16_t> store(kFactoryFrames);
         static const auto builtIn = [] { auto l = std::make_unique<SampleLib>(); buildFactorySamples(*l, store.data(), store.size()); return l; }();
         lib = *builtIn;
@@ -56,7 +56,7 @@ struct Lib {   // the built-in samples, then the kit's own, sorted by name as th
         const auto rd = [&](size_t at, int n) { uint32_t v = 0; for (int i = 0; i < n && at + (size_t)i < b.size(); ++i) v |= (uint32_t)b[at + (size_t)i] << (8 * i); return v; };
         uint32_t rate = 0;
         auto x = std::make_unique<std::vector<int16_t>>();
-        for (size_t at = 12; at + 8 <= b.size(); at += 8 + rd(at + 4, 4) + (rd(at + 4, 4) & 1)) {   // 16-bit mono, chunks in any order
+        for (size_t at = 12; at + 8 <= b.size(); at += 8 + rd(at + 4, 4) + (rd(at + 4, 4) & 1)) {
             if (!memcmp(&b[at], "fmt ", 4) && rd(at + 8, 2) == 1 && rd(at + 10, 2) == 1 && rd(at + 22, 2) == 16) rate = rd(at + 12, 4);
             if (!memcmp(&b[at], "data", 4)) for (size_t i = 0; i + 1 < rd(at + 4, 4); i += 2) x->push_back((int16_t)rd(at + 8 + i, 2));
         }
@@ -99,7 +99,7 @@ inline bool setSampler(Sound& s, const std::string& page, const std::string& kno
     return false;
 }
 
-// The next effect of a lane: one of its presets, then "KNOB value, KNOB value" over it. A list's value is its place in it.
+// A list's value is its place in it.
 inline bool setSlot(Sound& s, const std::string& effect, const std::string& preset, const std::string& sets) {
     fx::lane::Record* const r = std::find_if(std::begin(s.slots.rec), std::end(s.slots.rec), [](const fx::lane::Record& x) { return x.effect == core::kNoUnit; });
     if (r == std::end(s.slots.rec)) return false;
@@ -130,7 +130,7 @@ struct Spec {
 
     Spec() { setSampleLib(&lib->lib); }
 
-    // Does what the line `op`, `in` says, if it is one of the above: did it work?
+    // Did the line's work succeed? Nothing if it is none of the above.
     std::optional<bool> take(const std::string& op, std::istringstream& in) {
         const auto rest = [&] { std::string t; std::getline(in >> std::ws, t); return t; };
         const auto tabs = [&] { std::vector<std::string> f; std::istringstream r(rest()); for (std::string t; std::getline(r, t, '\t');) f.push_back(t); f.resize(3); return f; };
@@ -162,7 +162,7 @@ struct Spec {
         } else if (op == "sound") {
             int unit = 0, role = 0, voices = 1, trim = 0, preset = -1;
             ok = (bool)(in >> a >> unit >> role >> voices >> trim) && a >= 0 && a < cap::kLanes;
-            if (!(in >> preset)) preset = -1;   // (none: the lane goes by its role)
+            if (!(in >> preset)) preset = -1;
             if (ok) {
                 s = &kit.sounds[a];
                 makeSound(*s, (core::UnitId)unit, engines::paramsOf);
@@ -204,7 +204,7 @@ struct Spec {
             static Kit back;
             int missing = 0;
             for (Sound& so : kit.sounds) vibratoMoves(so);
-            ok = writeKit(kit, f, &lib->lib) && readKit(f, scratch, back, &lib->lib, &missing) && missing == 0;   // (what the device will read)
+            ok = writeKit(kit, f, &lib->lib) && readKit(f, scratch, back, &lib->lib, &missing) && missing == 0;   // what the device will read
             for (int l = 0; ok && l < cap::kLanes; ++l)
                 ok = back.sounds[l].engine == kit.sounds[l].engine && !memcmp(back.sounds[l].params, kit.sounds[l].params, sizeof kit.sounds[l].params) &&
                      !memcmp(back.sounds[l].colour, kit.sounds[l].colour, sizeof kit.sounds[l].colour) && !memcmp(back.sounds[l].movers, kit.sounds[l].movers, sizeof kit.sounds[l].movers) &&

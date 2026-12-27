@@ -64,7 +64,7 @@ DBOY_COLD void LaneStrip::aim() {
 DBOY_COLD void LaneStrip::reshape(const Law& w) {
     const float hz = (float)shape_[LOW_CUT], up = turned_[LOW_CUT];
     cut_.set(flat_ ? 0.0f : up == 0.0f ? hz : lean::fclamp(hz * lean::fastExp2(kCutOct * up), LowCut::kOffHz, kMostCut), w.sr);
-    toWide_ = flat_ ? 1.0f : lean::fclamp(0.01f * (float)shape_[WIDTH] + turned_[WIDTH], 0.0f, 2.0f);   // count-ok: twice as wide
+    toWide_ = flat_ ? 1.0f : lean::fclamp(0.01f * (float)shape_[WIDTH] + turned_[WIDTH], 0.0f, 2.0f);   // twice as wide
     const float tilt = lean::fclamp(0.1f * (float)shape_[TILT] + kMostTilt * turned_[TILT], -kMostTilt, kMostTilt);
     if (tilt != tilt_) { tilt_ = tilt; aim(); }
 }
@@ -106,7 +106,7 @@ void LaneStrip::tone(const Law& w, float* l, float* r, int n) {
     for (int left = n; left > 0;) {
         const int run = left < kStretch ? left : kStretch;
         left -= run;
-        float at[3], to[3];   // count-ok: parts()
+        float at[3], to[3];
         const float from[kKnobs] = {cur_[LOW], cur_[MID], cur_[HIGH]};
         for (int k = 0; k < kKnobs; ++k)
             if (cur_[k] != tgt_[k]) { cur_[k] += w.glide * (tgt_[k] - cur_[k]); if (fabsf(tgt_[k] - cur_[k]) < kThere) cur_[k] = tgt_[k]; }

@@ -1,5 +1,4 @@
-// The movers played (firmware/src/audio/Movers.h, W100). What a player would hear go wrong: a knob's click that clicks, a hit's value that comes
-// late, two movers on one target that don't add up, a mover that is off and still moves something, a World that only leans one way on PAN.
+// The movers as a player hears them (firmware/src/audio/Movers.h).
 #include <math.h>
 #include <stdio.h>
 
@@ -157,7 +156,7 @@ void hits() {
     b.b.bar = true;
     b.step();
     ok(near(b.s.point[0], 1.0f), "for the bar line");
-    Rig e;   // EACH NOTE begins with the hit, wherever the song is; ONCE ends
+    Rig e;   // wherever the song is
     e.m[0] = sine(0, 1000, -100);
     e.m[0].start = (uint8_t)audio::WaveStart::EachNote;
     e.run(777);
@@ -168,7 +167,6 @@ void hits() {
     ok(near(e.s.point[0], 1.0f, 0.01f) && near(e.h.view(0, 0).phase, 0.25f, 0.01f), "and is at its top a quarter of a cycle on, as the page reads it");
 }
 
-// The largest step from one block to the next, on every target together, over `blocks`.
 float jump(Rig& r, int blocks) {
     float most = 0;
     for (int i = 0; i < blocks; ++i) {
@@ -181,14 +179,14 @@ float jump(Rig& r, int blocks) {
 }
 
 void glides() {
-    const auto top = [](Rig& r) { r.m[0] = sine(0, 1000); r.run(690); };   // half a second in at 120: a quarter of the bar, the wave's top
+    const auto top = [](Rig& r) { r.m[0] = sine(0, 1000); r.run(690); };   // a quarter of the bar at 120: the wave's top
     constexpr float kSmall = 0.012f;   // a glide of 0.3 s at its steepest, and the wave's own step
     { Rig r; top(r); ok(near(r.s.point[0], 1.0f, 0.01f), "(at the top)"); r.m[0].rate = 24; ok(jump(r, 500) < 0.06f, "a click of RATE glides"); }
     { Rig r; top(r); r.m[0].source = moverWave(audio::Wave::Saw); ok(jump(r, 300) < kSmall, "a click of SOURCE glides"); }
     { Rig r; top(r); r.m[0].source = MSRC_OFF; ok(jump(r, 500) < kSmall && r.s.point[0] == 0.0f && r.h.quiet(0, r.m), "OFF lets go gently, and then the lane is quiet"); }
     { Rig r; top(r); r.m[0].target = MTGT_FILTER;
       ok(jump(r, 500) < kSmall && r.s.point[0] == 0.0f, "a click of TO: the old target falls back as the new one rises"); }
-    { Rig r; top(r);   // TO turned past several, a detent every 60 ms
+    { Rig r; top(r);   // a detent every 60 ms
       float most = 0;
       for (uint8_t t : {(uint8_t)MTGT_FILTER, (uint8_t)MTGT_LEVEL, (uint8_t)MTGT_PAN, (uint8_t)MTGT_SEND_A}) { r.m[0].target = t; most = fmaxf(most, jump(r, 83)); }
       most = fmaxf(most, jump(r, 500));
@@ -208,7 +206,6 @@ void replays() {
     ok(a.s.lane[1] == b.s.lane[1] && a.s.lane[2] == b.s.lane[2] && a.s.lane[3] == b.s.lane[3] && a.s.lane[4] == b.s.lane[4], "WITH SONG lands on the same values after a seek");
 }
 
-// Notes from different hits (MoverHost::note): what each hears is the lane's and what it keeps apart from it.
 void notes() {
     using audio::NoteMove;
     struct Two : Rig {
@@ -229,7 +226,7 @@ void notes() {
         m.start = (uint8_t)start;
         return m;
     };
-    for (const audio::WaveStart start : {audio::WaveStart::EachNote, audio::WaveStart::Once, audio::WaveStart::Hold}) {   // what a note alone would hear, it hears under a later one
+    for (const audio::WaveStart start : {audio::WaveStart::EachNote, audio::WaveStart::Once, audio::WaveStart::Hold}) {
         for (const uint8_t target : {(uint8_t)0, (uint8_t)MTGT_PITCH}) {
             const int t = target ? (int)NoteMove::kBend : 0;
             Two one, two;
@@ -260,7 +257,7 @@ void notes() {
     v.m[0] = sine(0, 800);
     v.run(600);
     ok(!v.apart, "WITH SONG moves them all alike, once the glide is over");
-    Two c;   // a knob clicked while two notes hold: no jump for either of them
+    Two c;
     c.m[0] = each(audio::Wave::Random, MTGT_PITCH, 1000, audio::WaveStart::Hold);
     c.strike(c.old);
     c.run(1400);
@@ -277,7 +274,7 @@ void notes() {
     }
     ok(step < 0.06f, "a click of a knob glides for a note that holds");
     ok(!c.apart && c.hears(c.old, NoteMove::kBend) == 0.0f, "and a mover set to OFF lets both go home");
-    Two h;   // what the engine reads at the hit alone parts nothing
+    Two h;
     h.m[0] = reads(MSRC_VEL, 1, 1000);
     h.strike(h.old, 127);
     h.strike(h.young, 10);

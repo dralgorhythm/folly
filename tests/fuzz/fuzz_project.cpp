@@ -1,11 +1,8 @@
-// The NMPJ loader fuzzer (cutover X02 #136). The property, for any bytes:
-//   - readProject never reads or writes outside its buffers (run under ASan and UBSan) and never hangs;
-//   - a file it refuses leaves the project untouched;
-//   - a project it accepts is valid (sanitize changes nothing), and saving it, loading that and saving again gives the same bytes.
-// Two drivers share fuzzOne(): main() below, a deterministic mutation run sized for CI (seeds: a new, a typical and a full project; mutations:
-// bit flips, byte writes, inserts, deletes, truncation, section splices; half re-stamped so the CRC passes and the body reaches sanitize),
-// and LLVMFuzzerTestOneInput for long local runs under libFuzzer (clang: -DDBOY_LIBFUZZER -fsanitize=fuzzer,address,undefined).
-//   DBOY_FUZZ_ITERS=N  iterations of main() (default 5000, ~12 s under the sanitizers)
+// The project loader under any bytes: readProject stays inside its buffers (ASan, UBSan) and never hangs; a refused file leaves the project
+// untouched; an accepted one is valid, and saves and loads to the same bytes.
+// main() is a deterministic run for CI (half the files re-stamped so the CRC passes and the body reaches sanitize); LLVMFuzzerTestOneInput is for
+// long local runs (clang: -DDBOY_LIBFUZZER -fsanitize=fuzzer,address,undefined).
+//   DBOY_FUZZ_ITERS=N    iterations of main() (default 5000, ~12 s under the sanitizers)
 //   DBOY_FUZZ_SEEDS=dir  also write the seed files there (a libFuzzer corpus)
 #include <stdio.h>
 #include <stdlib.h>
@@ -57,7 +54,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t n) {
 static uint32_t rng = 0x2545F491u;
 static uint32_t next() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return rng; }
 
-// Section starts in a file (for splices that keep the frame).
+// For splices that keep the frame.
 static std::vector<size_t> sections(const std::vector<uint8_t>& f) {
     std::vector<size_t> at;
     size_t i = kFileHeaderBytes;
@@ -86,7 +83,7 @@ static void mutate(std::vector<uint8_t>& f, const std::vector<std::vector<uint8_
                 break;
             }
             case 5: f.resize(at); break;
-            case 6: {   // a section from another seed, put in at a section boundary
+            case 6: {   // a section from another seed
                 const std::vector<uint8_t>& o = seeds[next() % seeds.size()];
                 const std::vector<size_t> from = sections(o), to = sections(f);
                 if (from.empty() || to.empty()) break;
@@ -95,7 +92,7 @@ static void mutate(std::vector<uint8_t>& f, const std::vector<std::vector<uint8_
                 f[6] = (uint8_t)(f[6] + 1);
                 break;
             }
-            default: {   // a 16-bit count or length somewhere: large, small or zero
+            default: {   // a 16-bit count or length
                 if (at + 2 > f.size()) break;
                 const uint16_t v = (uint16_t)(next() % 3 == 0 ? 0xFFFF : next() % 3 == 0 ? 0 : next() % 700);
                 memcpy(&f[at], &v, 2);
@@ -121,7 +118,7 @@ int main() {
         for (int i = 0; i < cap::kGroundSteps; i += 3) setStepOn(g.steps[i], true);
         for (int i = 0; i < cap::kGroundLocks; ++i) setLock(g, (i * 7) % cap::kGroundSteps, (uint8_t)(i % 90), (int16_t)(i * 13));
     }
-    for (int i = 0; i < cap::kMintedCards; ++i) {   // a full deck of its own cards (section DECK), every kind of move, in the hand
+    for (int i = 0; i < cap::kMintedCards; ++i) {   // section DECK
         MintedCard& m = p.minted[i];
         m.id = (uint16_t)(0x4000 + 1 + i);
         m.slot = (uint8_t)(i % 3);

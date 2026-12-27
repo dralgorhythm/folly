@@ -1,5 +1,4 @@
-// A take of a sampler lane's knobs (app/SongMoves.h samplerKept): they are the song's like any other knob, home at STOP, and a loop on AUTO is
-// searched for the project's own knobs alone, so a sweep of START searches nothing and the song plays the same every time.
+// A take of a sampler lane's knobs (app/SongMoves.h samplerKept): AUTO searches a loop for the project's own knobs, never for a sweep
 #include <math.h>
 #include <algorithm>
 
@@ -14,7 +13,7 @@ constexpr int kLane = 7;   // lane 8, a sampler's in a new project
 constexpr int kStart = 1, kPlay = 3;   // SMP's knobs
 constexpr int at(int page, int knob) { return page * kParamsPerPage + knob; }
 
-void looped(Rig& r, std::vector<int16_t>& wave) {   // lane 8 loops a two-second note, its points found by AUTO; Ground 1 is the song, four times
+void looped(Rig& r, std::vector<int16_t>& wave) {   // a two-second note, its loop points found by AUTO
     makeNewProject(*r.pj);
     while (r.pj->rowLen) rowSlotRemove(*r.pj, 0);
     r.pj->grounds[0].bars = 1;
@@ -38,7 +37,7 @@ int value(const Rig& r, int knob = kStart) { return r.pj->sounds[kLane].params[k
 int fits(const Project& pj) { return (int)std::count_if(pj.loops, pj.loops + kLoopFits, [](const LoopFit& f) { return f.sample >= 0; }); }
 bool sameLoops(const Project& a, const Project& b) { return !memcmp(a.loops, b.loops, sizeof a.loops); }
 void page(Rig& r, int page) { r.ui->ps.sel = kLane; r.ui->ps.mode = Mode::Sound; r.ui->ps.page = page; }
-std::vector<int> played(Rig& r, int steps, int knob = kStart) {   // the song from its start: the knob on each step
+std::vector<int> played(Rig& r, int steps, int knob = kStart) {
     r.songPage();
     while (r.ui->rowCursor()) r.key(Key::Up);
     r.key(Key::Play);
@@ -53,7 +52,7 @@ std::vector<int> played(Rig& r, int steps, int knob = kStart) {   // the song fr
 
 void takerig::testSamplerKnobs() {
     std::vector<int16_t> wave, other;
-    {   // START swept for a whole take, a rest in the middle
+    {
         Rig r; looped(r, wave);
         ok(fits(*r.pj) == 1, "AUTO finds the loop of the player's own START");
         const std::unique_ptr<Project> own(new Project(*r.pj));
@@ -88,7 +87,7 @@ void takerig::testSamplerKnobs() {
         r.key(Key::SongK);
         ok(!r.pj->moves.n && value(r) == 0, "one UNDO takes the take out: " + r.toast());
     }
-    {   // the pedal over START
+    {
         Rig r; looped(r, wave);
         r.ui->keyDown(Key::StepK); page(r, PG_SMP); r.ui->turn(kStart, 30); r.ui->keyUp(Key::StepK);
         r.rest(600); r.songPage();
@@ -100,7 +99,7 @@ void takerig::testSamplerKnobs() {
         r.pedal(0); r.rest(600);
         ok(value(r) == 0 && sameLoops(*r.pj, *own), "and home it has the loop it had");
     }
-    {   // what a search follows is the project's, in a take too, and what comes with it
+    {
         Rig r; looped(r, wave);
         const int page6 = lanePageIndex(PG_LOOP), curve = value(r, at(page6, LP_CURVE));
         r.rec(); page(r, PG_LOOP); r.to(4);
@@ -110,14 +109,14 @@ void takerig::testSamplerKnobs() {
         ok(value(r, at(page6, LP_AUTO)) == AUTO_POWER && value(r, at(page6, LP_CURVE)) == CURVE_MATCH && curve != CURVE_MATCH && !r.pj->moves.n, "it stays after STOP, and its CURVE: " + std::to_string(r.pj->moves.n));
         ok(fits(*r.pj) == 2, "and its loop was searched once: " + std::to_string(fits(*r.pj)));
     }
-    {   // every other knob of its pages: a turn in a take is a move in the song
+    {
         int kept = 0;
         std::string bad;
         for (int i = 0; i < kLanePages * kParamsPerPage; ++i) {
             const KnobRange range = samplerRange(i);
             if (!range.known) continue;
             int face = kLanePageIds[i / kParamsPerPage], knob = i % kParamsPerPage;
-            if (face == PG_MOD) {   // (two of the old MOD page's are on FILTER, the others on none)
+            if (face == PG_MOD) {   // two of the old MOD page's are on FILTER, the others on none
                 if (knob < 5 || knob > 6) continue;
                 face = PG_SFLT; ++knob;
             }

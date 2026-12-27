@@ -1,4 +1,4 @@
-// COMP (fx/FxComp.h) held to what its knobs say: the curve, the two times, the detector's high pass, and that a throw of a knob makes no click.
+// COMP (fx/FxComp.h) does what its knobs say, and a throw of a knob makes no click.
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -14,7 +14,7 @@ struct Knobs { const char* name; float thresh, ratio, attack, release, makeup, m
 
 float dbOf(double part, double whole) { return (float)(10.0 * std::log10((part + 1e-30) / (whole + 1e-30))); }
 
-// a hit every eighth at 120 BPM over a bass note, wider than it is loud on one side
+// Every eighth at 120 BPM, over a bass note.
 void sound(int at, float* l, float* r) {
     static uint32_t rng;
     static float env;
@@ -32,14 +32,14 @@ void sound(int at, float* l, float* r) {
 constexpr float kAsSong = 0.35f;   // sound() at a whole song's level
 constexpr float kNoHpf = 20.0f, kKneeDb = 7.5f;   // HPF at its foot; how wide the knee is
 
-// What the curve takes off a level, in dB: nothing under the knee, 1 - 1/ratio of what is over the threshold above it, a parabola between.
+// Nothing under the knee, 1 - 1/ratio above it, a parabola between.
 float lawDb(float db, float thresh, float ratio) {
     const float over = db - thresh, slope = 1.0f - 1.0f / ratio;
     if (over <= -0.5f * kKneeDb) return 0.0f;
     return over >= 0.5f * kKneeDb ? -slope * over : -slope * (over + 0.5f * kKneeDb) * (over + 0.5f * kKneeDb) / (2.0f * kKneeDb);
 }
 
-// The factor a steady level comes out at: a tone of `hz`, or 0 for one that stands still. Louder on the left, and both sides must be turned down alike.
+// `hz` 0 stands still. Louder on the left, and both sides must be turned down alike.
 struct Out { float l, r; };
 Out steadyAt(const Knobs& k, float level, float hz) {
     fx::FxComp c;
@@ -62,7 +62,7 @@ Out steadyAt(const Knobs& k, float level, float hz) {
 
 bool near(float a, float b, float db) { return std::fabs(20.0f * std::log10(a / b)) < db; }
 
-// THRESH, RATIO, MAKEUP and MIX, on levels from under the knee to full scale
+// from under the knee to full scale
 bool curve(Knobs k) {
     k.hpf = kNoHpf;
     bool ok = true;
@@ -79,7 +79,7 @@ bool curve(Knobs k) {
     return ok;
 }
 
-// HPF: a tone under it reaches the detector as much quieter as a second-order high pass makes it, and no more of the sound is changed
+// As much quieter as a second-order high pass makes it.
 bool deaf() {
     bool ok = true;
     for (const float hpf : {100.0f, 300.0f, 1000.0f}) {
@@ -97,7 +97,7 @@ bool deaf() {
     return ok;
 }
 
-// ATTACK and RELEASE: the time to 63 % of the way, in dB, when the level steps up and when it falls (which the detector hears a little late)
+// To 63 % of the way, in dB; the detector hears a falling level a little late.
 bool times() {
     bool ok = true;
     for (const float ms : {10.0f, 30.0f, 100.0f, 250.0f}) {
@@ -126,7 +126,6 @@ bool times() {
     return ok;
 }
 
-// Any block size plays the same, and a knob thrown across its travel moves no sample further than the sound itself does.
 bool smooth() {
     fx::FxComp whole, bits;
     for (fx::FxComp* c : {&whole, &bits}) { c->prepare(kSr); c->set(true, -30.0f, 4.0f, 5.0f, 120.0f, 12.0f, 1.0f, 60.0f); }
@@ -149,11 +148,11 @@ bool smooth() {
         c.process(l, r, kBlock);
         for (int i = 0; i < kBlock; ++i) { if (b) most = fmaxf(most, fabsf(l[i] - last)); last = l[i]; }
     }
-    const bool ok = same && most < 0.01f;   // (the way from 0.1 to 0.8 at once is 0.7)
+    const bool ok = same && most < 0.01f;   // the way from 0.1 to 0.8 at once is 0.7
     printf("%s any block size plays the same; ACTIVE, MIX and MAKEUP thrown about step by %.4f at most\n", ok ? "  " : "FAIL", most);
     return ok;
 }
-// MOST from the top to the foot is about as loud, wherever THRESH stands: MAKEUP gives way by what MOST leaves in. At NO LIMIT it changes nothing.
+// MAKEUP gives way by what MOST leaves in.
 bool steady() {
     bool ok = true;
     for (const float thresh : {-18.0f, -30.0f, -40.0f, -50.0f})

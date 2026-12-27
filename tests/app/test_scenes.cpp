@@ -1,8 +1,4 @@
-// The engines' scenes (gfx/scenes): a knob on a page that has one always shows in it. Each knob of the page is walked from one end of its travel to
-// the other a click at a time with the machine stopped, and the pixels of the scene (between the knob capsules and the lane pill) are compared
-// before and after each click. A click that moves the value and leaves the picture as it was is counted; none may come at either end, and at
-// most kStillPercent of a knob's clicks anywhere. And playing, no scene halts, none jumps, and each comes to rest when its lane does (moves()). A knob that has nothing to do in the patch as it stands (TIME with no BEND) is given its cause first.
-//
+// A scene that misses a turn of its knob, halts, jumps or never comes to rest fails here.
 //   ctest --test-dir tests/build -R scenes
 #include <stdio.h>
 #include <string.h>
@@ -26,13 +22,13 @@ namespace {
 
 namespace dr = engines::drum;
 namespace cl = engines::colour;
-constexpr int kStillPercent = 10, kFrom = 60, kTo = 440, kMostClicks = 400;   // screen rows of the scene
+constexpr int kStillPercent = 10, kFrom = 60, kTo = 440, kMostClicks = 400;   // percent of a knob's clicks; then the scene's screen rows
 
 struct Case {
     const char* name;
     core::UnitId engine;
-    Key key;                                                // of the page
-    std::initializer_list<std::pair<int, int>> set;         // values over the engine's defaults
+    Key key;
+    std::initializer_list<std::pair<int, int>> set;         // over the engine's defaults
 };
 const Case kCases[] = {
     {"DRUM excite", core::unit::Drum, Key::Flt1, {{dr::B_BEND, 200}, {dr::B_LEVEL, 600}, {dr::B_DECAY, 200}}},
@@ -54,7 +50,7 @@ const Case kCases[] = {
     {"BOW body", core::unit::Bow, Key::Flt2, {}},
 };
 
-void scene(Rig& r, std::vector<uint16_t>& px) {   // into the caller's pixels: a walk makes thousands of these
+void scene(Rig& r, std::vector<uint16_t>& px) {   // the caller's pixels: a walk makes thousands of these
     static uint8_t arena[192 * 1024];
     gfx::Canvas cv(arena, sizeof arena);
     r.ui->settle();
@@ -63,7 +59,7 @@ void scene(Rig& r, std::vector<uint16_t>& px) {   // into the caller's pixels: a
     for (int y = kFrom; y < kTo; y += 20) cv.raster(px.data() + (size_t)(y - kFrom) * gfx::kWidth, y, 20);
 }
 
-// Turns `knob` up from `lo`, where its bar is empty, to `hi`, a click at a time. `v` is where its value lives.
+// `lo`: where the bar is empty. `v`: where the knob's value lives.
 int climb(Rig& r, const char* name, const char* param, int knob, int16_t& v, int lo, int hi, bool list) {
     v = (int16_t)lo;
     r.sv.readsWork = false;
@@ -72,7 +68,7 @@ int climb(Rig& r, const char* name, const char* param, int knob, int16_t& v, int
     int clicks = 0, still = 0, firstStill = 0, lastStill = 0;
     while (v != hi && clicks < kMostClicks) {
         const int before = v;
-        r.sv.now += 1000;   // a slow hand: one click, one step
+        r.sv.now += 1000;   // one click, one step
         r.ui->turn(r.ui->placeOfKnob(knob), 1);
         r.sv.now += 1500;   // past any toast
         r.ui->tick();
@@ -89,20 +85,16 @@ int climb(Rig& r, const char* name, const char* param, int knob, int16_t& v, int
     return ok ? 0 : 1;
 }
 
-// ---- how a scene moves (gfx/Moves.h)
-struct Film {   // the lane plays three uneven hits a bar, as fast as most songs do, and the scene is looked at every 33 ms, as the display does
+struct Film {
     static constexpr int kFrameMs = 33, kTickMs = 11, kAcross = gfx::kWidth / 3, kDown = (kTo - kFrom) / 3;
     static constexpr float kDrumMs = 90.0f, kNoteMs = 250.0f;   // how long the lane rings
     Rig& r;
     int lane;
     std::vector<uint16_t> px;
-    std::vector<uint8_t> now, was;   // an art pixel in one byte a colour
+    std::vector<uint8_t> now, was;   // one byte a colour
     float ringsMs = kDrumMs;
     uint32_t songMs = 0, crushMs = 0;
-    // An effect that keeps time with the song (EffectDesc::place) has a song that goes on, and catches as its EVERY and LENGTH say. It starts at beat 13.8:
-    // walkHeard looks at its last picture before beat 16, where every EVERY has its catch.
-    // LAMP turns as fast as SPEED says, after WEIGHT's time, for as long as the lane sounds; CREASE is folded by a hit, and unfolds as UNFOLD and TIME say.
-    // SINGER sings with the lane and for as long after it as HOLD says, VOICES of it by the four and the rest by the lane, and SAY moves the mouth on.
+    // Stands in for the audio side. From beat 13.8 walkHeard's last picture comes before 16, where every EVERY has its catch.
     float rate = -1.0f, said = 0.0f, singing = 0.0f;
     uint32_t sung = 0;
     void song() {
@@ -119,7 +111,7 @@ struct Film {   // the lane plays three uneven hits a bar, as fast as most songs
             r.sv.levelNow = (float)e.v[kFirst] * 0.001f * (1.0f - much + much * (way >= 0.0f ? ride : 1.0f - ride));
         }
         if (e.effect == core::unit::LaneSinger) {
-            constexpr int kVoices = 2, kVowel = 4, kSay = 5, kHold = 7, kOwnVoice = fx::lane::kSingers + 1;   // its values, and what its level() says after the voices and the vowel
+            constexpr int kVoices = 2, kVowel = 4, kSay = 5, kHold = 7, kOwnVoice = fx::lane::kSingers + 1;   // its values, and what its level() says
             const uint32_t hit = r.tp.hitAtMs[lane];
             if (hit != sung) sung = hit, said += (float)e.v[kSay] * 0.0004f;
             singing = std::max(0.5f * r.sv.laneNow[lane], singing * expf(-(float)kTickMs / real(kHold)));
@@ -127,9 +119,9 @@ struct Film {   // the lane plays three uneven hits a bar, as fast as most songs
             for (int k = 0; k < fx::lane::kSingers; ++k) r.sv.levelsNow[(size_t)k] = loud * voices;
             r.sv.levelsNow[fx::lane::kSingers] = fmodf((float)e.v[kVowel] * 0.0008f + said, 1.0f);
             r.sv.levelsNow[kOwnVoice] = loud * (1.0f - voices);
-            r.sv.levelsNow[kOwnVoice + 1] = 60.0f / 128.0f;   // the note played: a C
+            r.sv.levelsNow[kOwnVoice + 1] = 60.0f / 128.0f;   // a C
         }
-        if (e.effect == core::unit::LaneCrush && r.tp.playing) r.sv.sweepNow = 0.5f + 0.45f * sinf(1.0f + (float)(crushMs += kTickMs) * 0.0013f);   // its clock wanders (DRIFT)
+        if (e.effect == core::unit::LaneCrush && r.tp.playing) r.sv.sweepNow = 0.5f + 0.45f * sinf(1.0f + (float)(crushMs += kTickMs) * 0.0013f);   // DRIFT
         if (e.effect != core::unit::LaneStutter || !r.tp.playing) return;
         constexpr int kEvery = 3, kLength = 4;   // its values (tests/core/ids/lane_fx.ids)
         constexpr float kEverys[] = {1, 2, 4, 8, 16}, kLengths[] = {0.5f, 1, 2, 3, 4};
@@ -144,7 +136,7 @@ struct Film {   // the lane plays three uneven hits a bar, as fast as most songs
         for (uint32_t t = 0; t < ms; t += kTickMs) {
             r.sv.now += kTickMs;
             song();
-            r.sv.laneNow[lane] = expf(-(float)(r.sv.now - r.tp.hitAtMs[lane]) / ringsMs);   // (as loud as a drum that rings for a quarter of a second)
+            r.sv.laneNow[lane] = expf(-(float)(r.sv.now - r.tp.hitAtMs[lane]) / ringsMs);   // a drum that rings for a quarter of a second
             r.ui->tick();
         }
     }
@@ -160,7 +152,7 @@ struct Film {   // the lane plays three uneven hits a bar, as fast as most songs
                 o[0] = (uint8_t)(p >> 11 << 3), o[1] = (uint8_t)((p >> 5 & 63) << 2), o[2] = (uint8_t)((p & 31) << 3);
             }
     }
-    // How many art pixels hold a colour that was nowhere within four of them a frame ago: what moved did not get there, it is just there.
+    // Pixels with a colour that was nowhere within four of them a frame ago.
     int jumped() const {
         constexpr int kReach = 4, kSame = 30;
         int n = 0;
@@ -184,9 +176,8 @@ struct Film {   // the lane plays three uneven hits a bar, as fast as most songs
     }
 };
 
-// Playing, nothing halts and nothing jumps; and when the lane has been quiet for a while, all of it has come to rest.
 int moves(const char* name, Rig& r, int lane, int most, const std::function<void(int)>& before = {}, std::vector<std::vector<uint8_t>>* kept = nullptr, float ringsMs = Film::kDrumMs) {   // `before` each picture; `kept`: them all
-    constexpr int kFrames = 150, kFirst = 30, kStillest = 4;   // in a hundred
+    constexpr int kFrames = 150, kFirst = 30, kStillest = 4;   // kStillest: in a hundred
     Film f{r, lane, {}, {}, {}};
     f.ringsMs = ringsMs;
     int still = 0, worst = 0, at = 0, over = 0;
@@ -205,10 +196,10 @@ int moves(const char* name, Rig& r, int lane, int most, const std::function<void
         if (n > worst) worst = n, at = i;
     }
     r.sv.active[lane] = 0;
-    r.tp.playing = r.sound(lane).slots.rec[0].effect != core::unit::LaneStutter;   // (its record turns for as long as the song goes)
+    r.tp.playing = r.sound(lane).slots.rec[0].effect != core::unit::LaneStutter;   // its record turns for as long as the song goes
     if (!r.tp.playing) r.sv.sweepNow = 0.0f;
     if (r.sound(lane).slots.rec[0].effect == core::unit::LaneLamp) r.sound(lane).slots.rec[0].v[2] = 0;
-    for (int i = 0; before && i < 400; ++i) f.pass(Film::kFrameMs), f.look();   // (a runner on its way to a knob gets on picture by picture, and so does a hill that sinks)
+    for (int i = 0; before && i < 400; ++i) f.pass(Film::kFrameMs), f.look();   // a runner on its way to a knob, or a sinking hill, takes many pictures
     f.pass(20000);
     f.look();
     f.pass(500);
@@ -217,7 +208,7 @@ int moves(const char* name, Rig& r, int lane, int most, const std::function<void
     printf("%s %-22s %3d of %d frames stand still, at most %4d art pixels jump (frame %d; %d over half of the %d allowed), %s\n", ok ? "    " : "FAIL", name, still, kFrames - kFirst, worst, at, over, most, rests ? "then rests" : "never rests");
     return ok ? 0 : 1;
 }
-constexpr int kMostJump = 250, kMostSweep = 700, kMostFling = 2400;   // of 40,000; what a sound itself flings right across the picture (a filter's envelope, a short sample being read) may be quicker, and what an LFO or LISTEN throws from end to end quicker still: a steep edge that goes sideways counts at its whole height
+constexpr int kMostJump = 250, kMostSweep = 700, kMostFling = 2400;   // of 40,000. Sweep: a filter's envelope, a short sample. Fling: an LFO or LISTEN from end to end; a steep edge counts at its whole height
 
 int alive(const Case& c) {
     Rig r;
@@ -225,8 +216,7 @@ int alive(const Case& c) {
     for (const auto& [i, v] : c.set) r.sound(3).params[i] = (int16_t)v;
     return moves(c.name, r, 3, c.engine == core::unit::Prism && c.key == Key::Flt2 ? kMostSweep : kMostJump);
 }
-// A list knob has nothing between two of its values, so the scene goes over from one to the other (gfx::Swap): nearly every picture moves, the first is
-// about half way at most, and by the sixth it is all but there. Knob by knob, a click at a time through the list.
+// The scene crosses over (gfx::Swap): neither at once nor late.
 struct ListKnob { const char* name; core::UnitId engine; Key key; int right, param, knob; };
 constexpr ListKnob kLists[] = {
     {"METAL SET", core::unit::Metal, Key::Flt1, 0, engines::metal::SET, 0},
@@ -261,7 +251,7 @@ int goesOver(const ListKnob& k) {
         }
         f.pass(2000);
         f.look();
-        const auto way = [&](const std::vector<uint8_t>& picture) {   // how far it is, in a hundred: 0 `from`, 100 where it ends
+        const auto way = [&](const std::vector<uint8_t>& picture) {   // in a hundred: 0 `from`, 100 where it ends
             int64_t off = 0, left = 0;
             for (size_t i = 0; i < picture.size(); ++i) off += abs(picture[i] - from[i]), left += abs(picture[i] - f.now[i]);
             return (int)(100 * off / (off + left + 1));
@@ -275,7 +265,6 @@ int goesOver(const ListKnob& k) {
 }
 const char* samplerName(int page) { return page == PG_SMP ? "SAMPLER sample" : page == PG_SFLT ? "SAMPLER filter" : page == PG_SAMP ? "SAMPLER amp" : "SAMPLER grit"; }
 constexpr int kSamplerPages[] = {PG_SMP, PG_SFLT, PG_SAMP, PG_GRIT};
-// GRIT with a little of everything, so MIX and COMPAND have something to work on
 void worn(Rig& r) { static constexpr int16_t kSome[] = {8, 40, 90, 40, 40, 40, 40, 100}; memcpy(r.page(7, lanePageIndex(PG_GRIT)), kSome, sizeof kSome); }
 int aliveSampler(int page) {
     Rig r;
@@ -285,7 +274,6 @@ int aliveSampler(int page) {
     if (page == PG_GRIT) worn(r);
     return moves(samplerName(page), r, 7, page == PG_SFLT ? kMostJump : kMostSweep);
 }
-// COLOUR, which is every lane's: its two pages, with everything on them up, and with FILTER open
 void colourUp(Rig& r, bool open) {
     r.engine(core::unit::Fm, Key::Grit, 0);
     int16_t* c = r.sound(3).colour;
@@ -300,12 +288,12 @@ int aliveColour(bool open) {
 }
 int walkColour(int knob) {
     const uint8_t p = cl::kPage.knob[knob];
-    if (p == engines::kNoParam || p == cl::ENV_DECAY) return 0;   // (ENV DECAY is a pace: seen in time)
+    if (p == engines::kNoParam || p == cl::ENV_DECAY) return 0;   // a pace: seen in time
     Rig r;
     colourUp(r, p == cl::RESO || p == cl::ENV);   // these two show what waits, too
     return climb(r, "COLOUR", cl::kParamDefs[p].name, knob, r.sound(3).colour[p], cl::kParamDefs[p].lo, cl::kParamDefs[p].hi, false);
 }
-// MIX's own pages, every knob they have but the last, which is the lane's send.
+// The last knob is the lane's send.
 struct MixPage { const char* name; int page, effect, model; };
 constexpr MixPage kMixPages[] = {
     {"MIX filter", MixPages::Filter, FX_PUNCH, 0}, {"MIX repeat", MixPages::Filter, FX_PUNCH, 1}, {"MIX tape", MixPages::Filter, FX_PUNCH, 2},
@@ -317,26 +305,25 @@ void mixUp(Rig& r, const MixPage& m) {
     if (m.effect == FX_PUNCH) r.pj->fx.punch[kPunchModel] = (int16_t)m.model, r.pj->fx.punch[kPunchAmount] = 20;
     if (m.effect == FX_CHORUS) r.pj->fx.slots[0] = SLOT_CHORUS;
     if (m.effect == FX_DELAY || m.effect == FX_REVERB) setFxModel(r.pj->fx, m.effect, m.model);
-    if (m.effect == FX_COMP) {   // held down hard; every lane pushed by the first, and by any other
+    if (m.effect == FX_COMP) {   // every lane pushed by the first, and by any other
         const int16_t comp[] = {1, 20, 3, 20, 40, 0, 100};
         memcpy(r.pj->fx.comp, comp, sizeof(comp));
         for (int l = 0; l < cap::kLanes; ++l) r.sound(l).colour[cl::DUCK] = 800;
     }
     r.mixPage(m.page);
-    static uint32_t later = 0;   // (COMP and PUMP glide from what they last showed, so no two of their songs are at the same time)
+    static uint32_t later = 0;   // COMP and PUMP glide from what they last showed: no two songs at the same time
     r.sv.now += later += 60000;
 }
-int heardOn(const MixPage& m) { return m.page == MixPages::Pump ? 0 : 3; }   // the lane that plays: PUMP's is the one that pushes
+int heardOn(const MixPage& m) { return m.page == MixPages::Pump ? 0 : 3; }   // PUMP's lane pushes
 int aliveMix(const MixPage& m) {
     Rig r;
     mixUp(r, m);
-    constexpr int kMostLake = 300;   // (five echoes at once come up out of the lake)
+    constexpr int kMostLake = 300;   // five echoes at once come up out of the lake
     const bool flung = m.effect == FX_COMP || m.page == MixPages::Eq;
-    return moves(m.name, r, heardOn(m), flung ? kMostFling : m.effect == FX_PUNCH ? kMostSweep : m.effect == FX_DELAY ? kMostLake : kMostJump, flung ? [](int) {} : std::function<void(int)>{});   // (a hit throws the apples and the fountains up and flares the sun; a glide goes on picture by picture)
+    return moves(m.name, r, heardOn(m), flung ? kMostFling : m.effect == FX_PUNCH ? kMostSweep : m.effect == FX_DELAY ? kMostLake : kMostJump, flung ? [](int) {} : std::function<void(int)>{});   // a hit throws the apples and flares the sun; a glide goes on picture by picture
 }
-// What an effect's knob does is heard after a hit, so it is looked for there: the same moment of the same three hits, `set` putting its value at every
-// `step`th up to `most`. `stops`: how many of them must differ, where what is heard goes by lengths (0: nearly all).
-int walkHeard(const char* page, const char* name, int lane, int step, int most, int stops, bool glides, const std::function<void(Rig&, int)>& set, float ringsMs = Film::kDrumMs, int pictures = 12) {   // `pictures` after a hit it is looked at
+// The same moment of the same three hits. `stops`: how many must differ where it goes by lengths (0: nearly all).
+int walkHeard(const char* page, const char* name, int lane, int step, int most, int stops, bool glides, const std::function<void(Rig&, int)>& set, float ringsMs = Film::kDrumMs, int pictures = 12) {   // `pictures` after the hit
     std::vector<uint16_t> was, now;
     int looks = 0, still = 0, first = 0, last = 0;
     for (int v = 0;; v += step) {
@@ -370,16 +357,15 @@ int walkMix(const MixPage& m, int knob) {
     const bool glides = m.effect == FX_COMP;
     if (b[knob].id == B::Table && b[knob].arg == (int)BD::LanePump)
         return walkHeard(m.name, "PUMP", heardOn(m), 125, 1000, 0, glides, [&](Rig& at, int v) { mixUp(at, m); at.sound(3).colour[cl::DUCK] = (int16_t)v; });
-    if (b[knob].id != FxMode::FxParam && b[knob].id != MixerMode::MixComp) return 0;   // (TIME goes through two values: mix_pages turns it)
-    constexpr int kCompMix = 6;   // (app/FxParams.cpp kComp)
+    if (b[knob].id != FxMode::FxParam && b[knob].id != MixerMode::MixComp) return 0;   // TIME goes through two values: mix_pages turns it
+    constexpr int kCompMix = 6;   // app/FxParams.cpp kComp
     const int at = b[knob].id == MixerMode::MixComp ? kCompMix : FxMode::indexOf(b[knob].arg);
     const FxParamDef& d = fxDef(m.effect, at);
-    const bool byLength = m.effect == FX_PUNCH && m.model;   // REPEAT and TAPE go from one length to the next, and so does what is heard
-    const bool quick = m.effect == FX_COMP && at == kFxDuckAttack;   // (its first steps are shorter than a picture)
+    const bool byLength = m.effect == FX_PUNCH && m.model;   // these go by lengths
+    const bool quick = m.effect == FX_COMP && at == kFxDuckAttack;   // its first steps are shorter than a picture
     return walkHeard(m.name, d.name, heardOn(m), d.list ? 1 : 8, fxMax(d), byLength ? fx::FxRepeat::STOPS - 1 : quick ? 14 : 0, glides, [&](Rig& to, int v) { mixUp(to, m); if (at == kPunchGritMix && m.effect == FX_PUNCH) to.pj->fx.punch[kPunchDrive] = 100; if (m.page == MixPages::Eq) to.pj->fx.punch[at == kPunchHighFreq ? kPunchHigh : at == kPunchLowFreq ? kPunchLow : at] = 127; fxValues(to.pj->fx, m.effect, 3)[at] = (int16_t)v; });
 }
 
-// FX: a lane's own effects (fx/lane/LaneFx.h), every knob of every model, WET up
 void slotUp(Rig& r, const fx::lane::EffectDesc& d, int model) {
     r.ui->layerDown(3); r.ui->layerUp(3);
     r.holds(3, 0, d.id);
@@ -390,11 +376,11 @@ void slotUp(Rig& r, const fx::lane::EffectDesc& d, int model) {
     r.sv.now += 1500;
 }
 std::string slotName(const fx::lane::EffectDesc& d, int model) { return std::string("FX ") + d.name + " " + d.params[fx::lane::MODEL].list[model]; }
-// RESONATOR's bottles, CRUSH's ground, AMP's iron, PHASER's bushes and STUTTER's petals are the lane's sound itself and glide to it picture by picture; the ground comes up whole with a hit
+// Pictures that are the lane's sound and glide to it.
 bool isTheSound(const fx::lane::EffectDesc& d) { return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp || d.id == core::unit::LanePhaser || d.id == core::unit::LaneStutter || d.id == core::unit::LaneResonator; }
-// ... and so do the knobs of BAD LINE's wharf, ICE's ship, LAMP's lens, CREASE's rock and SINGER's four
+// ... and whose knobs glide
 bool glidesTo(const fx::lane::EffectDesc& d) { return isTheSound(d) || d.id == core::unit::LaneBadLine || d.id == core::unit::LaneIce || d.id == core::unit::LaneLamp || d.id == core::unit::LaneCrease || d.id == core::unit::LaneSinger; }
-float rings(const fx::lane::EffectDesc& d) { return isTheSound(d) || d.id == core::unit::LaneSinger ? Film::kNoteMs : Film::kDrumMs; }   // (it sings with a tune, not with a drum)
+float rings(const fx::lane::EffectDesc& d) { return isTheSound(d) || d.id == core::unit::LaneSinger ? Film::kNoteMs : Film::kDrumMs; }   // it sings with a tune, not with a drum
 int aliveSlot(const fx::lane::EffectDesc& d, int model) {
     Rig r;
     slotUp(r, d, model);
@@ -405,25 +391,24 @@ int walkSlot(const fx::lane::EffectDesc& d, int model, int knob) {
     if (at == fx::lane::kNoValue) return 0;
     const core::ParamDef& p = d.params[at];
     const bool list = p.show == core::Display::List;
-    const bool holds = d.id == core::unit::LaneSinger && p.name == std::string("HOLD");   // it is heard after a short sound, and soon
+    const bool holds = d.id == core::unit::LaneSinger && p.name == std::string("HOLD");   // heard after a short sound, and soon
     return walkHeard(slotName(d, model).c_str(), p.name, 3, list ? 1 : (p.hi - p.lo) / 8, p.hi - p.lo, 0, glidesTo(d),
                      [&](Rig& r, int v) {
                          slotUp(r, d, model);
                          r.sound(3).slots.rec[0].v[at] = (int16_t)(p.lo + v);
-                         if (d.id == core::unit::LaneResonator && at == fx::lane::kOwn) r.sv.sweepNow = (float)v / (float)(p.hi - p.lo);   // the water stands where the strings play
+                         if (d.id == core::unit::LaneResonator && at == fx::lane::kOwn) r.sv.sweepNow = (float)v / (float)(p.hi - p.lo);
                      }, holds ? 30.0f : rings(d), holds ? 3 : 12);
 }
 
-// ---- what moves a sound moves its scene, the knobs where they are: an envelope, LISTEN, and a take, a card or a pedal, that set a value a 16th at a
-// time. The picture must not be the one of the sound left alone, and must neither jump nor go on when the lane is quiet.
+// The knobs stand still while an envelope, LISTEN, a take, a card or a pedal moves the sound.
 struct Moving {
     const char* name;
     core::UnitId engine;
     Key key;
-    std::initializer_list<std::pair<int, int>> set;   // values over the engine's defaults
-    int off;                                           // the one that is 0 when nothing moves it (-1: `listen` or `take`)
-    int listen = -1;                                   // the listen point that goes by the hit, high and low in turn
-    int take = -1, from = 0, to = 0;                   // the value that goes there and back in 16ths
+    std::initializer_list<std::pair<int, int>> set;   // over the engine's defaults
+    int off;                                           // 0 when nothing moves it (-1: `listen` or `take`)
+    int listen = -1;                                   // the point that goes by the hit
+    int take = -1, from = 0, to = 0;                   // there and back in 16ths
 };
 const Moving kMovers[] = {
     {"PRISM ENV>TIMBRE", core::unit::Prism, Key::Flt1, {{px::ENV_TIMB, 600}, {px::TIMBRE, 100}, {px::FDECAY, 600}}, px::ENV_TIMB},
@@ -438,7 +423,7 @@ const Moving kMovers[] = {
     {"FM take", core::unit::Fm, Key::Flt1, {}, -1, -1, engines::fm::INDEX, 100, 900},
 };
 int moved(const Moving& m) {
-    std::vector<std::vector<uint8_t>> films[2];   // left alone, and moved
+    std::vector<std::vector<uint8_t>> films[2];
     int fails = 0;
     for (int on = 0; on < 2; ++on) {
         Rig r;
@@ -480,20 +465,19 @@ int walk(const Case& c, int knob) {
     const engines::PageDef* pages = enginePages(c.engine, &n);
     while (at < n && pages[at].group != (c.key == Key::Flt1 ? engines::Group::Excite : engines::Group::Body)) ++at;
     const uint8_t p = pages[at].knob[knob];
-    if (p == engines::kNoParam || (c.engine == core::unit::Prism && p == px::BANK)) return 0;   // a bank's wave is on the card, which this rig hasn't got
+    if (p == engines::kNoParam || (c.engine == core::unit::Prism && p == px::BANK)) return 0;   // a bank's wave is on the card
     Sound& s = r.sound(3);
     for (const auto& [i, v] : c.set) s.params[i] = (int16_t)v;
     return climb(r, c.name, defs[p].name, knob, s.params[p], defs[p].lo, defs[p].hi, defs[p].show == core::Display::Sample);
 }
 
-// The sampler's LOOP and SLICE, with a loop and with a sample cut into eight
 Rig& cutting(Rig& r, int page) {
     r.ui->layerDown(7); r.ui->layerUp(7);
     int16_t* const smp = r.page(7, lanePageIndex(PG_SMP));
     if (page == PG_LOOP) { smp[1] = 20; smp[2] = 100; smp[3] = 2; r.page(7, lanePageIndex(PG_LOOP))[LP_XFADE] = 30; }
     else { r.page(7, lanePageIndex(PG_SLC))[SLC_MODE] = SLICE_STEP; r.page(7, lanePageIndex(PG_SLC))[SLC_GRID] = 2; }
     r.soundPage(page);
-    for (int i = 0; i < 300; ++i) { r.sv.now += 11; r.ui->tick(); }   // (it cuts when the hand has rested)
+    for (int i = 0; i < 300; ++i) { r.sv.now += 11; r.ui->tick(); }   // it cuts when the hand has rested
     return r;
 }
 int aliveCut(int page) {
@@ -511,7 +495,6 @@ int walkSlice(int knob) {
     return climb(r, "SAMPLER slice", d.name, knob, r.page(7, lanePageIndex(PG_SLC))[knob], d.min, d.max, d.list || knob == SLC_SLICE);
 }
 
-// The sampler's four, whose pages are app/Params.h's
 int walkSampler(int page, int knob) {
     const PageKnob at = pageKnob(page, knob);
     const ParamDef& d = pageDef(at.page).p[at.param];
@@ -526,8 +509,7 @@ int walkSampler(int page, int knob) {
                  down ? d.min : d.unit == Unit::Sample ? r.ui->samples().count - 1 : d.max, d.unit == Unit::Sample || d.list);   // SAMPLE stays in its folder
 }
 
-// ---- the pages behind the first: low, a third of the way and high in a knob's travel are three different pictures (two, for a knob of two values).
-// Words under the picture don't count: they start at kWords.
+// Low, a third and high of a knob are three pictures. Words, from kWords down, don't count.
 constexpr int kWords = 420;
 struct Set { int param, value; };
 struct Page {
@@ -535,7 +517,7 @@ struct Page {
     core::UnitId engine;
     Key key;
     int face;
-    std::initializer_list<Set> set;   // what gives every knob of the page something to do
+    std::initializer_list<Set> set;
 };
 const Page kBehind[] = {
     {"DRUM more", core::unit::Drum, Key::Flt1, 1, {{dr::A_BEND, 200}, {dr::B_SRC, dr::kSine}, {dr::B_TUNE, 500}, {dr::B_BEND, 200}, {dr::B_LEVEL, 600}, {dr::B_DECAY, 200}}},
@@ -574,7 +556,7 @@ int behind(const Page& p, int knob) {
         Rig r;
         r.engine(p.engine, p.key, p.face);
         const uint8_t at = pages[enginePageOf(r.ui->page())].knob[knob];
-        if (at == engines::kNoParam || (p.engine == core::unit::Prism && at == px::O2_BANK)) return 0;   // (a bank's wave is on the card)
+        if (at == engines::kNoParam || (p.engine == core::unit::Prism && at == px::O2_BANK)) return 0;   // a bank's wave is on the card
         int lo = defs[at].lo;
         const int hi = defs[at].hi;
         param = defs[at].name;
@@ -596,13 +578,11 @@ int behind(const Page& p, int knob) {
     return kinds >= want ? 0 : 1;
 }
 
-// ---- MIX, HOME and NOTES, whose knobs are a lane's and the whole song's: walked as they stand on the panel, while the lanes sound. Each
-// click shows, but for kStillPercent of them, and each quarter of a knob's travel changes at least kLeast art pixels.
-enum class Walk { Mix, Gold, Home, Notes };   // Gold: MIX with nine dots held
+enum class Walk { Mix, Gold, Home, Notes };   // the knob key held
 int walkPage(Walk page, int knob) {
     const bool home = page == Walk::Home;
     const int kLeast = home && (knob == 4 || knob == 6) ? 90 : 150;
-    const int kQuarters = page == Walk::Notes && knob == 1 ? 3 : 4;   // (ROOT: two octaves on, only the rail's name is another)
+    const int kQuarters = page == Walk::Notes && knob == 1 ? 3 : 4;   // ROOT: two octaves on, only the rail's name is another
     Rig r;
     makeDemo(*r.pj);
     const int me = page == Walk::Mix && knob == 2 ? 0 : 6;
@@ -619,10 +599,10 @@ int walkPage(Walk page, int knob) {
     }
     r.tp.playing = 1;
     for (int i = 0; i < kSounds; ++i) r.sv.laneNow[i] = 0.1f + 0.03f * (float)i;
-    if (mix) r.sv.laneNow[me] = 0.5f;   // (peaks at half of full scale)
+    if (mix) r.sv.laneNow[me] = 0.5f;   // peaks at half of full scale
     r.sv.now += 1500;
     Cell c[8];
-    const auto bar = [&] {   // (some have none)
+    const auto bar = [&] {   // some have none
         const Ground& g = r.pj->grounds[0];
         r.ui->cells(c);
         if (c[knob].bar >= 0.0f || mix) return c[knob].bar;
@@ -633,7 +613,7 @@ int walkPage(Walk page, int knob) {
     if (c[knob].dis) { printf("FAIL %s does nothing\n", name.c_str()); return 1; }
     for (int i = 0; i < kMostClicks; ++i) r.ui->turn(knob, -1);
     Film f{r, 6, {}, {}, {}};
-    r.tp.energy = r.pj->grounds[0].rest;   // (the sequencer's to say)
+    r.tp.energy = r.pj->grounds[0].rest;   // the sequencer's to say
     r.sv.now += 2500; r.ui->tick();
     f.look();
     std::vector<uint8_t> quarter = f.now;
@@ -644,12 +624,12 @@ int walkPage(Walk page, int knob) {
     for (; clicks < kMostClicks; ++clicks) {
         r.ui->turn(knob, 1);
         r.tp.energy = r.pj->grounds[0].rest;
-        if (!mix) r.sv.laneNow[6] = 0.3f * powf(10.0f, (float)r.sound(6).colour[engines::colour::LEVEL] / 200.0f);   // (0.1 dB: what comes out follows its fader)
+        if (!mix) r.sv.laneNow[6] = 0.3f * powf(10.0f, (float)r.sound(6).colour[engines::colour::LEVEL] / 200.0f);   // 0.1 dB: what comes out follows its fader
         for (int i = 0; i < 2; ++i) { r.sv.now += 1250; r.ui->tick(); r.ui->settle(); }
         if (bar() == at) break;
         at = bar();
         if (mix && name.compare(0, 4, "PUMP") == 0) { r.tp.hitAtMs[r.pj->fx.comp[kFxDuckSource]] = r.sv.now; r.sv.now += 120; r.ui->tick(); }
-        if (name == "PUMP LENGTH") {   // its turn sends the sun up once: how low it is a little later is how long it takes
+        if (name == "PUMP LENGTH") {   // its turn sends the sun up once: how low it is later is how long it takes
             r.ui->turn(knob, 1); f.look(); r.ui->turn(knob, -1); r.sv.now += 33; f.look(); r.sv.now += 250; r.ui->tick();
         }
         f.look();
@@ -668,7 +648,6 @@ int walkPage(Walk page, int knob) {
     return ok ? 0 : 1;
 }
 
-// HOME playing: the flare over the embers goes with the clock between two steps, further the faster the song is.
 int homeRuns() {
     int moved[2] = {};
     for (const int fast : {0, 1}) {
@@ -690,7 +669,7 @@ int homeRuns() {
         r.tp.shownStep = 4;
         r.ui->tick();
         const int from = ember();
-        r.sv.now += 90;   // (less than a step of either)
+        r.sv.now += 90;   // less than a step of either
         r.ui->tick();
         moved[fast] = ember() - from;
     }
@@ -699,7 +678,6 @@ int homeRuns() {
     return ok ? 0 : 1;
 }
 
-// HOME draws a kit's loop in SYNC as a lane that plays by itself: not as an empty one, and a step nobody hears is hollow.
 int homeLoop() {
     const auto page = [](bool sync, bool step) {
         Rig r;
@@ -714,14 +692,14 @@ int homeLoop() {
     };
     const auto inks = [](const std::vector<uint16_t>& a, const std::vector<uint16_t>& b) { int n = 0; for (size_t i = 0; i < a.size(); ++i) n += a[i] != b[i]; return n; };
     const int shows = inks(page(true, false), page(false, false)), hollow = inks(page(true, true), page(true, false)), filled = inks(page(false, true), page(false, false));
-    const bool ok = shows && hollow && hollow < filled;   // (a step nobody hears is an outline)
+    const bool ok = shows && hollow && hollow < filled;
     printf("%s HOME draws a loop in SYNC: %d pixels say so; a step under it %d, one that sounds %d\n", ok ? "    " : "FAIL", shows, hollow, filled);
     return ok ? 0 : 1;
 }
 
 }  // namespace
 
-// A turn leans a scene without a jump (gfx::tiltOf): one click, a fast run of them and a run the other way, looked at 30 times a second. 1.0 is all of the lean.
+// One click, a fast run, a run the other way, at 30 pictures a second. 1.0 is all of the lean.
 int leansWithoutAJump() {
     gfx::TurnWay way;
     uint32_t at = 0;
@@ -740,7 +718,7 @@ int leansWithoutAJump() {
         if (lean > up) up = lean;
         if (lean < down) down = lean;
     }
-    // It goes by milliseconds and keeps nothing from picture to picture, so a picture 100 ms late shows what one in time would: never past the whole lean.
+    // A late picture may never show more than the whole lean.
     bool within = true;
     for (const float from : {-1.0f, 0.0f, 1.0f})
         for (uint32_t ms = 0; ms < 1000; ++ms) within = within && fabsf(gfx::tiltOf(ms, {1, from})) <= 1.0f && (ms || fabsf(gfx::tiltOf(0, {1, from}) - from) < 1e-5f);
@@ -752,13 +730,13 @@ int leansWithoutAJump() {
 int main() {
     int fails = leansWithoutAJump();
     for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkPage(Walk::Mix, k) + walkPage(Walk::Gold, k);
-    for (int k = 1; k < cap::kPageKnobs; ++k) fails += walkPage(Walk::Home, k);   // (TEMPO is how fast the page moves: no still picture shows it)
-    for (const int k : {1, 2, 3}) fails += walkPage(Walk::Notes, k);   // ROOT, BASE, STRAY: they move its lanterns
+    for (int k = 1; k < cap::kPageKnobs; ++k) fails += walkPage(Walk::Home, k);   // no still picture shows TEMPO
+    for (const int k : {1, 2, 3}) fails += walkPage(Walk::Notes, k);   // ROOT, BASE, STRAY
     fails += homeRuns();
     fails += homeLoop();
     for (const Page& p : kBehind)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += behind(p, k);
-    for (const Page& p : kBehind) if (!strstr(p.name, "mod") && !strstr(p.name, "filter 2")) fails += aliveBehind(p);   // (those two are still pictures)
+    for (const Page& p : kBehind) if (!strstr(p.name, "mod") && !strstr(p.name, "filter 2")) fails += aliveBehind(p);   // those two are still pictures
     for (const int page : {PG_LOOP, PG_SLC}) fails += aliveCut(page);
     for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkSlice(k);
     for (const Case& c : kCases) fails += alive(c);

@@ -1,7 +1,7 @@
-// How far each knob goes: every knob of every page and face, turned from one end to the other by slow clicks, by quick ones, and with the shift key
-// held. The rule (app/KeyFeel.h) holds on all of them. `knob_feel_test report` writes the table, one row a knob, tab between: page, face, lane, knob, name, clicks from end to end slow, quick
-// (30 clicks a second) and shift-held slow; 0: it does not turn, 999: no end found. Then which held keys take it: T, TEMP brings it
-// home; M, a mover can move it (MOD held); I, a controller can (I held).
+// How far each knob of every page and face goes from end to end, by slow clicks, quick ones and with SHIFT held: app/KeyFeel.h's rule holds on all.
+// `knob_feel_test report` writes the table, tab between: page, face, lane, knob, name, clicks slow, quick (30 a second) and shift-held slow (0: does not turn,
+// 999: no end found),
+// then which held keys take it: T TEMP brings it home, M a mover can move it, I a controller can.
 #include <stdio.h>
 
 #include <set>
@@ -21,7 +21,6 @@ constexpr int kMost = 999, kShort = 20, kATurn = 26;   // clicks: no end; a list
 
 struct Page { const ViewRow* row; Kind kind; int face; bool whole = false; };   // whole: everything's half, its faces counted on from the key's own
 
-// The page as a player reaches it, on a fresh song
 void open(Rig& r, const Page& p) {
     makeDemo(*r.pj);
     if (r.sound(p.kind.lane).engine != p.kind.id) makeSound(r.sound(p.kind.lane), p.kind.id, engines::paramsOf);

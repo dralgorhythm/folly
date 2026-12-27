@@ -104,7 +104,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
             c.fill(x - arm, y, 2 * arm + A::kPx, A::kPx, col, 110 + (145 * k >> 8));
             c.fill(x, y - arm, A::kPx, 2 * arm + A::kPx, col, 110 + (145 * k >> 8));
             c.fill(x - 3, y - 3, 9, 9, col, 110 + (145 * k >> 8));
-            for (int q = 0; q < 4; ++q)   // count-ok: the four diagonal glints
+            for (int q = 0; q < 4; ++q)   // the four diagonal glints
                 c.fill(x + (q & 1 ? 6 : -6), y + (q & 2 ? 6 : -6), A::kPx, A::kPx, col, 220 * k >> 8);
             c.fill(x, y, 3, 3, kCream);
         } else if (st.mag <= kBright) {   // a cross of glints on a sky-ink pad
@@ -121,7 +121,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
     });
     constexpr int kFalls = 5;
     for (int i = 0; i < kFalls; ++i) c.fill(lx, l.y0 - 12 + (l.h + 36) * i / kFalls, 3, (l.h + 36) / kFalls + 1, kLineC, 200 - 32 * i);   // the line, brightest at the top, and its lantern
-    for (int q = 0; q < 4; ++q)   // count-ok: the lantern's four glints
+    for (int q = 0; q < 4; ++q)   // the lantern's four glints
         c.fill(lx + (q & 1 ? 12 : -12), l.y0 + l.h + 33 + (q & 2 ? 12 : -12), A::kPx, A::kPx, kEmber, 140);
     c.fill(lx - 6, l.y0 + l.h + 27, 15, 15, 0x3a2a20);
     c.fill(lx - 3, l.y0 + l.h + 30, 9, 9, 0xf0b060);

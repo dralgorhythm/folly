@@ -13,7 +13,7 @@ namespace fx {
 class FxPunch {
    public:
     static constexpr float kGlideMs = 30.0f;   // one-pole time constant, per process() call
-    static constexpr int kMaxCall = 64;        // count-ok: samples per pass (the section's chunk is at most this)
+    static constexpr int kMaxCall = 64;        // samples per pass (the section's chunk is at most this)
     enum Model { FILTER = 0, REPEAT = 1, TAPE = 2, MODELS };
 
     void prepare(float sampleRate);   // allocates the ring REPEAT and TAPE share: boot only

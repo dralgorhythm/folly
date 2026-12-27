@@ -10,14 +10,10 @@ namespace nemesis::dsp
     {
         constexpr Real kTwoPi = 6.283185307179586476925286766559;
 
-        // The tonal-correction shelf's pole, clamped so a nearly-black damping setting
-        // cannot ask for an unbounded top-end boost. 0.7 caps it at (1+b)/(1-b) = 5.7x
-        // (~+15 dB) at Nyquist.
+        // The tonal shelf's pole at most: 0.7 is a boost of 5.7× (15 dB) at Nyquist, however dark the damping.
         constexpr Real kMaxTonalCorrectionB = 0.7;
 
-        // §0.6 start phases: consecutive multiples of the golden ratio spread N points
-        // around the circle about as evenly as a fixed rule can, for ANY N — which is
-        // what "uncorrelated LFO phases per line" needs at M = 4, 8 and 16 alike.
+        // Multiples of the golden ratio spread any number of LFO phases about evenly round the circle.
         constexpr Real kPhaseSpread = 0.61803398874989484820458683436564;
 
         Real clampD (Real v, Real lo, Real hi) noexcept
@@ -25,7 +21,6 @@ namespace nemesis::dsp
             return v < lo ? lo : (v > hi ? hi : v);
         }
 
-        // One-pole coefficient for an `hz` corner at `fs` (unity DC gain form).
         Real onePoleHz (Real hz, Real fs) noexcept
         {
             return 1.0 - std::exp (-kTwoPi * clampD (hz, 1.0, 0.49 * fs) / fs);
@@ -43,11 +38,7 @@ namespace nemesis::dsp
             return true;
         }
 
-        // The nearest prime to `want` inside [lo, hi] that no earlier line has taken.
-        // §0.4 asks for MUTUALLY prime lengths; distinct primes are mutually prime by
-        // construction, so the whole rule reduces to "never hand out the same prime
-        // twice". Searching outward from `want` keeps each line as close as possible to
-        // the length its caller asked for.
+        // The prime nearest to `want` in [lo, hi] that no earlier line took: different primes share no factor, so no echoes line up.
         int pickDistinctPrime (Real want, const Real* taken, int takenCount, int lo, int hi) noexcept
         {
             if (hi < lo)
@@ -67,7 +58,7 @@ namespace nemesis::dsp
 
                     bool used = false;
                     for (int k = 0; k < takenCount; ++k)
-                        // `taken` holds prime sample counts, i.e. exact integral doubles.
+                        // Whole numbers, so == is safe.
                         if (taken[k] == static_cast<Real> (c))
                         {
                             used = true;
@@ -77,16 +68,12 @@ namespace nemesis::dsp
                         return c;
 
                     if (r == 0)
-                        break; // c is the same value for both signs at r == 0
+                        break; // both signs are the same number
                 }
             }
             return centre;
         }
     }
-
-    // =============================================================================
-    // Allpass
-    // =============================================================================
 
     void ReverbCore::Allpass::prepare (int maxDelaySamples)
     {
@@ -109,23 +96,13 @@ namespace nemesis::dsp
         pos_ = 0;
     }
 
-    // =============================================================================
-    // Analytic laws
-    // =============================================================================
-
     Real ReverbCore::decayGainFor (Real delaySamples, Real rt60Seconds, Real fs) noexcept
     {
-        // §7 "Freeze / infinite": loop gain exactly 1.0 is the lossless prototype.
         if (rt60Seconds <= 0.0 || fs <= 0.0)
             return 1.0;
 
-        // §0.2: g = 10^(-3·D/RT60), D in seconds.
         return std::pow (10.0, -3.0 * (delaySamples / fs) / rt60Seconds);
     }
-
-    // =============================================================================
-    // Lifecycle
-    // =============================================================================
 
     DBOY_COLD void ReverbCore::prepare (Real sampleRate,
         int numLines,
@@ -135,13 +112,10 @@ namespace nemesis::dsp
     {
         sampleRate_ = sampleRate > 0.0 ? sampleRate : 48000.0;
 
-        // Snap to the sizes the three FDN types actually use. Hadamard needs a power of
-        // two, and a size no type asks for is untested surface.
         numLines_ = numLines <= 4 ? 4 : (numLines <= 8 ? 8 : 16);
         mixing_ = mixing;
 
-        // §7 buffer sizing: longest delay + max modulation depth + interpolation margin,
-        // rounded to a power of two for masked indexing.
+        // The longest delay, the modulation's depth and the read's neighbour, up to a power of two for masking.
         const Real wantLine = clampD (maxLineDelayMs, 1.0, 1.0e6) * sampleRate_ * 0.001;
         const Real need = wantLine + kMaxModDepthSamples + 2.0;
 
@@ -155,16 +129,15 @@ namespace nemesis::dsp
             kMinLineDelaySamples,
             static_cast<Real> (lineSize_) - kMaxModDepthSamples - 2.0);
 
-        // FIREFORK B16: room at the old end of each ring for a stand-in, written a chunk ahead, past the longest read (else a glide is a jump)
+        // Room at the old end of each ring for a stand-in, written a chunk ahead, past the longest read. Without it a glide is a jump.
         readMax_ = static_cast<Real> (lineSize_ - 2);
         canGlide_ = wantLine + kMaxModDepthSamples + 2.0 + kControlChunk + 1 < static_cast<Real> (lineSize_ - kStandIn);
         glide_ = false;
         moving_ = -1;
 
-        lineStride_ = lineSize_ + 261; // FIREFORK B12: each line's write in a D-cache set of its own
+        lineStride_ = lineSize_ + 261; // so each line's write is in a D-cache set of its own
         lineBuf_.assign (static_cast<std::size_t> (numLines_) * static_cast<std::size_t> (lineStride_), 0.0);
 
-        // §0.5 pre-delay ring.
         const Real wantPre = clampD (maxPreDelayMs, 0.0, 1.0e6) * sampleRate_ * 0.001;
         int prePow2 = 8;
         while (static_cast<Real> (prePow2) < wantPre + 2.0)
@@ -175,15 +148,11 @@ namespace nemesis::dsp
         maxPreDelaySamples_ = clampD (wantPre, 0.0, static_cast<Real> (preSize_) - 2.0);
         preBuf_.assign (static_cast<std::size_t> (preSize_), 0.0);
 
-        // §0.3 diffusers, sized for the longest stage any type asks for.
         const int maxDiffSamples = static_cast<int> (kMaxDiffuserMs * sampleRate_ * 0.001) + 1;
         for (auto& ap : diffusers_)
             ap.prepare (maxDiffSamples);
 
-        // Defaults a caller can override: line lengths spread across a hall-ish 20–80 ms
-        // (§2.3's band), diffuser stages on §2.2's mutually-prime ms set. Without these a
-        // freshly prepared core would have every line the same length, which is a
-        // degenerate network rather than a neutral one.
+        // Defaults a caller may set over: lines from 20 to 80 ms. All of one length would be a comb.
         for (int i = 0; i < kMaxLines; ++i)
         {
             const Real frac = numLines_ > 1 ? static_cast<Real> (i) / static_cast<Real> (numLines_ - 1) : 0.0;
@@ -194,12 +163,10 @@ namespace nemesis::dsp
         for (int i = 0; i < kMaxDiffusers; ++i)
             diffuserMs_[static_cast<std::size_t> (i)] = kDefaultDiffuserMs[i];
 
-        // b_i = 1/sqrt(M) so an impulse injects exactly unit ENERGY into the network, and
-        // c_i = sqrt(2/M) over the M/2 lines feeding each side so the tap is level-neutral
-        // for uncorrelated lines. Both are pure scale factors; nothing in §0 fixes them.
+        // An impulse puts unit energy into the network, and each side's tap is level-neutral for uncorrelated lines.
         const Real m = static_cast<Real> (numLines_);
         inputGain_ = 1.0 / std::sqrt (m);
-        constexpr Real kTapLift = 1.12; // FIREFORK B17: what the shared mode added, so the level is as it was
+        constexpr Real kTapLift = 1.12; // the level the lines' shared mode added before the taps alternated in sign
         tapGain_ = std::sqrt (2.0 / m) * kTapLift;
 
         dirty_ = true;
@@ -212,11 +179,11 @@ namespace nemesis::dsp
             s = 0.0;
         for (Real& s : preBuf_)
             s = 0.0;
-        clearPos_ = 0; // FIREFORK B14: a whole reset() also ends any resetSome() under way
-        resetState(); // FIREFORK B14: the rest of reset(), shared with resetSome()
+        clearPos_ = 0; // a whole reset() ends any resetSome() under way
+        resetState();
     }
 
-    bool ReverbCore::resetSome (int maxSamples) noexcept // FIREFORK B14
+    bool ReverbCore::resetSome (int maxSamples) noexcept
     {
         const std::size_t nl = lineBuf_.size(), total = nl + preBuf_.size();
         std::size_t end = clearPos_ + static_cast<std::size_t> (maxSamples > 0 ? maxSamples : 0);
@@ -232,14 +199,14 @@ namespace nemesis::dsp
         return true;
     }
 
-    void ReverbCore::resetState() noexcept // FIREFORK B14
+    void ReverbCore::resetState() noexcept
     {
         for (auto& ap : diffusers_)
             ap.reset();
 
         writePos_ = 0;
         prePos_ = 0;
-        glide_ = false; // FIREFORK B16: nothing left to fade
+        glide_ = false; // nothing left to fade
         moving_ = -1;
 
         for (int i = 0; i < kMaxLines; ++i)
@@ -248,8 +215,6 @@ namespace nemesis::dsp
             dcState_[static_cast<std::size_t> (i)] = 0.0;
             dcPrev_[static_cast<std::size_t> (i)] = 0.0;
 
-            // §0.6 uncorrelated phases — re-seeded here (and only here), so a reset render
-            // repeats bit for bit.
             const Real turns = static_cast<Real> (i) * kPhaseSpread;
             const Real phase = kTwoPi * (turns - std::floor (turns));
             lfoU_[static_cast<std::size_t> (i)] = std::cos (phase);
@@ -263,7 +228,7 @@ namespace nemesis::dsp
         denorm_ = kDenormalGuard;
 
         dirty_ = true;
-        chunkCountdown_ = 0; // the next sample resolves, so a pre-render setter lands at n = 0
+        chunkCountdown_ = 0; // the next sample resolves, so a setter called before it is in time
         resolveControls();
     }
 
@@ -285,16 +250,12 @@ namespace nemesis::dsp
         dirty_ = true;
     }
 
-    // =============================================================================
-    // Control-rate resolution — the only place this class calls libm.
-    // =============================================================================
-
     void ReverbCore::resolveControls() noexcept
     {
         const int lo = static_cast<int> (kMinLineDelaySamples);
         const int hi = static_cast<int> (maxLineDelay_);
 
-        auto& len = glide_ ? target_ : lineDelay_; // FIREFORK B16: gliding, these are where the lines are going
+        auto& len = glide_ ? target_ : lineDelay_; // gliding, these are where the lines are going
         auto& gain = glide_ ? gainTo_ : decayGain_;
         for (int i = 0; i < numLines_; ++i)
         {
@@ -307,13 +268,10 @@ namespace nemesis::dsp
             gain[static_cast<std::size_t> (i)] = decayGainFor (static_cast<Real> (p), rt60_, sampleRate_);
         }
 
-        // §0.4 per-line damping.
         dampActive_ = dampingHz_ > 0.0 && dampingHz_ < 0.49 * sampleRate_;
         dampCoef_ = dampActive_ ? onePoleHz (dampingHz_, sampleRate_) : 1.0;
 
-        // §0.4 tonal correction. `a` is the damping filter's Nyquist-to-DC gain ratio
-        // (1-d)/(1+d); Jot's shelf pole is b = (1-a)/(1+a), so damping off (a == 1) gives
-        // b == 0 and E(z) == 1 EXACTLY — the correction cannot colour an undamped tail.
+        // a is the damping filter's Nyquist-to-DC gain, (1−d)/(1+d); Jot's pole is b = (1−a)/(1+a).
         tcActive_ = false;
         tcB_ = 0.0;
         tcGain_ = 1.0;
@@ -330,17 +288,14 @@ namespace nemesis::dsp
             }
         }
 
-        // §0.5 input tilt.
         inLpActive_ = inLpHz_ > 0.0 && inLpHz_ < 0.49 * sampleRate_;
         inLpCoef_ = inLpActive_ ? onePoleHz (inLpHz_, sampleRate_) : 1.0;
         inHpActive_ = inHpHz_ > 0.0;
         inHpCoef_ = inHpActive_ ? onePoleHz (inHpHz_, sampleRate_) : 0.0;
 
-        // §0.5 pre-delay.
         preDelaySamples_ = clampD (preDelayMs_ * sampleRate_ * 0.001, 0.0, maxPreDelaySamples_);
 
-        // §0.6 modulation. The rotation runs at the LFO rate; the phases themselves are
-        // owned by reset(), so a rate change bends the sweep rather than restarting it.
+        // The phases are reset()'s: a new rate bends the sweep and doesn't start it again.
         modActive_ = modDepth_ > 0.0 && modRateHz_ > 0.0;
         modDepth_ = clampD (modDepth_, 0.0, kMaxModDepthSamples);
         if (modActive_)
@@ -355,7 +310,7 @@ namespace nemesis::dsp
             lfoSin_ = 0.0;
         }
 
-        // §0.3 diffuser stage lengths — mutually prime, like the FDN lines.
+        // Different primes here too.
         {
             std::array<Real, kMaxDiffusers> taken {};
             const int dLo = 1;
@@ -372,7 +327,7 @@ namespace nemesis::dsp
         dirty_ = false;
     }
 
-    // FIREFORK B16: one chunk of a glide: ends the moving line's fade, starts the next line's, and writes the stand-in a chunk ahead.
+    // One chunk of a glide: ends the moving line's fade, starts the next line's, and writes the stand-in a chunk ahead.
     void ReverbCore::glideChunk() noexcept
     {
         constexpr int kAhead = kControlChunk + 1; // the samples from one chunk boundary to the next

@@ -1,6 +1,5 @@
-// A player's timing on STEPS as a house: every thing the page does, done quickly, slowly, with either finger up first, stopped and while the
-// song plays, ends in the same steps as when it is done calmly, and one UNDO takes it back. Then the sloppy ones: two fingers in the wrong order, a key or
-// a knob a little behind the music.
+// A player's timing on STEPS: whatever is done quickly, slowly, either finger first, stopped or playing, ends in the same steps as done
+// calmly, and one UNDO takes it back.
 #include "ScreenStates.h"
 
 using namespace app;
@@ -9,13 +8,13 @@ namespace {
 int fails = 0;
 #define CHECK(ok, ...) do { if (!(ok)) { printf("FAIL %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); ++fails; } } while (0)
 
-struct Timing { const char* name; int gap, hold; bool keyLast; };   // between two fingers going down (and up), and how long both are down
+struct Timing { const char* name; int gap, hold; bool keyLast; };   // ms between two fingers going down (and up), and how long both are down
 constexpr Timing kCalm = {"calm", 200, 120, true};
 constexpr Timing kTimings[] = {{"quick", 15, 25, true}, {"quick, the step's key up first", 15, 25, false}, {"slow", 600, 700, true}, {"slow, the step's key up first", 600, 700, false}};
 
 struct Hands : Rig {
     Timing t = kCalm;
-    explicit Hands(int l, bool playing = false) {   // every lane plays 64 steps of its own, every fourth one on; the page is stopped on the first bar
+    explicit Hands(int l, bool playing = false) {   // 64 steps, every fourth one on; the page is stopped on the first bar
         for (int k = 0; k < kLanes; ++k) {
             setSource(lane(k), SRC_STEPS); lane(k).len = kMaxSteps;
             for (int i = 0; i < kMaxSteps; ++i) { freshStep(st(k, i), 16); if (i % 4 == 0) setStepOn(st(k, i), true); }
@@ -31,7 +30,7 @@ struct Hands : Rig {
     }
     void ms(int n) { if (tp.playing) play(0); for (int i = 0; i < n; ++i) { if (tp.playing) seq->process(48, sv.now); ++sv.now; if (sv.now % 5 == 0) ui->tick(); } }
     void press(Key k) { key(k); ms(60); }
-    void with(int step, const std::function<void()>& down, const std::function<void()>& up) {   // the step's key held, and something done
+    void with(int step, const std::function<void()>& down, const std::function<void()>& up) {
         ui->layerDown(step); ms(t.gap); down(); ms(t.hold);
         if (t.keyLast) up(); else ui->layerUp(step);
         ms(t.gap);
@@ -41,7 +40,7 @@ struct Hands : Rig {
     void with(int step, Key k) { with(step, [=, this] { ui->keyDown(k); }, [=, this] { ui->keyUp(k); }); }
     void turn(int step, int knob, int d) { with(step, [=, this] { for (int i = 0; i < 3; ++i) { ui->turn(knob, d); ms(20); } }, [] {}); }
     void ring(int knob) { ui->keyDown(Key::Clear); ms(t.gap + 100); ui->turn(knob, 1); ms(t.hold); ui->keyUp(Key::Clear); ms(500); }
-void sliced() {   // sixteen even slices of the lane's sample
+void sliced() {
         SliceMap& m = pj->slices[0];
         m.sample = pj->sounds[ui->sel()].params[Panel::kSampleKey];
         m.count = kSlices;
@@ -49,7 +48,7 @@ void sliced() {   // sixteen even slices of the lane's sample
         for (int k = 0; k < kSlices; ++k) { m.s[k] = Slice{}; m.s[k].start = (uint32_t)k * (m.frames / kSlices); }
         pj->sounds[ui->sel()].params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] = SLICE_STEP;
     }
-    std::string song() const {   // every step and every sound a step has of its own
+    std::string song() const {
         const Ground& g = pj->grounds[0];
         std::string s((const char*)&g.steps[0], sizeof g.steps);
         return s.append((const char*)&g.locks[0], sizeof g.locks[0] * g.nLocks);
@@ -115,13 +114,13 @@ void taps() {
         h.ui->layerDown(6); h.ms(20); h.ui->layerDown(7); h.ms(hold - 10); h.ui->layerUp(6); h.ms(20); h.ui->layerUp(7); h.ms(50);
         CHECK(stepOn(h.st(0, 6)) && stepOn(h.st(0, 7)), "two rolled in %d ms", hold);
     }
-    Hands h(0);   // a slip of the finger: eight quick taps along the bar are eight steps
+    Hands h(0);   // a slip of the finger: eight quick taps are eight steps
     for (int i = 0; i < 8; ++i) { h.ui->layerDown(i); if (i) h.ui->layerUp(i - 1); h.ms(45); }
     h.ui->layerUp(7); h.ms(50);
     for (int i = 0; i < 8; ++i) CHECK(stepOn(h.st(0, i)) == (i % 4 != 0), "a run along the keys, step %d", i + 1);
 }
 
-// C, P or the small ring a moment before the step's key: the step's. Well before it: a lane's, as everywhere
+// C, P or the small ring a moment before the step's key is the step's; well before it, a lane's
 void wrongOrder() {
     for (const bool playing : {false, true}) for (const bool stepLast : {true, false}) for (const int early : {10, 40, 70}) for (const Key k : {Key::Clear, Key::Copy, Key::Paste}) {
         Hands right(0, playing), h(0, playing);
@@ -139,13 +138,13 @@ void wrongOrder() {
     Hands h(0);
     h.ui->keyDown(Key::Clear); h.ms(300); h.ui->layerDown(4); h.ms(60); h.ui->layerUp(4); h.ui->keyUp(Key::Clear); h.ms(50);
     CHECK(!stepOn(h.st(4, 0)) && stepOn(h.st(0, 4)), "held first: lane 5");
-    Hands n(0);   // on NOTES a key is no step: the wrong note goes, and the right one is the hit's, however close
+    Hands n(0);   // on NOTES a key is no step: the right note replaces the wrong one, however close
     n.shiftKey(Key::Osc2); n.press(Key::Right); n.ui->layerDown(3); n.ms(60); n.ui->layerUp(3); n.ms(300);
     n.ui->keyDown(Key::Clear); n.ms(30); n.ui->layerDown(6); n.ms(40); n.ui->layerUp(6); n.ms(20); n.ui->keyUp(Key::Clear); n.ms(50);
     CHECK(stepOn(n.st(6, 0)) && stepOn(n.st(0, 0)) && n.notch(0, 0) == 11, "NOTES: the ring, then the right note at once (%d)", n.notch(0, 0));
 }
 
-// The song has gone on to the next bar. For a fifth of a second a key is still meant for the bar the eye saw, at every tempo and speed
+// The song has gone on to the next bar: for a fifth of a second a key is still meant for the bar the eye saw
 void lateKeys() {
     for (const int bpm : {60, 120, 180}) for (const int late : {-60, 30, 120, 170, 260, 400}) {
         Hands h(0);
@@ -158,7 +157,6 @@ void lateKeys() {
     }
 }
 
-// Something else happens while a step is held
 void interrupted() {
     for (const Key k : {Key::Play, Key::Stop, Key::SongK, Key::Mixer, Key::Osc1}) for (const bool playing : {false, true}) {
         Hands h(0, playing);
@@ -170,7 +168,6 @@ void interrupted() {
     }
 }
 
-// Notes written as fast as a hand plays them, one finger down before the last is up
 void legato() {
     for (const int gap : {40, 90, 250}) for (const int over : {-20, 10, 30}) {
         Hands h(0);

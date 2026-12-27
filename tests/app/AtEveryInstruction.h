@@ -1,16 +1,10 @@
 #pragma once
-// The interrupt between any two instructions of a main-loop function, every place tried once.
-//
-// On the board the audio interrupt comes between any two instructions of the main loop and runs to its end before the main loop goes on. The race
-// harness (tests/play/test_race.cpp) splits the main loop's STORES for an interrupt that reads. This is the other half: the main loop READS what the
-// interrupt writes, and a fact kept in two words can be read half old and half new (audio/Resolver.h had a lane number and a pointer; K20 stopped on it).
-//
-// atEveryInstruction(body, interrupt) runs body() one instruction at a time (the processor's trap flag). At each instruction the process is copied:
-// in the copy `interrupt` runs there and then, as the board's would, and body() goes on to its end at full speed. A copy that dies, or whose `good`
-// says no, is a place where the interrupt breaks the function. One pass of body() tries them all, so the answer is the same on every run.
-//
-// x86-64 Linux only (CI's host). The instructions are the host compiler's, not the board's: the order of two reads can differ, but two reads of one
-// fact have a place between them on any processor, and every place is tried. Elsewhere kCanStep is false and a test says that it was not run.
+// The audio interrupt between any two instructions of a main-loop function: for a main loop that READS what the interrupt writes, where a fact kept
+// in two words can be read half old and half new. (tests/play/test_race.cpp splits the main loop's STORES.)
+// body() runs one instruction at a time (the trap flag). At each one the process is copied: in the copy `interrupt` runs there and body() goes on. A
+// copy that dies, or whose `good` says no, is a place where the interrupt breaks it.
+// x86-64 Linux only: elsewhere kCanStep is false, and a test must say that it was not run. The board's compiler may order two reads otherwise, but
+// there is a place between them on any processor.
 #if defined(__linux__) && defined(__x86_64__)
 #include <signal.h>
 #include <sys/wait.h>
@@ -29,7 +23,7 @@ constexpr long long kTrapFlag = 0x100;
 inline void onTrap(int, siginfo_t*, void* context) {
     const long at = g.r.places++;
     const pid_t pid = fork();
-    if (pid == 0) {   // the copy: the interrupt comes here, and body() is not stepped any more
+    if (pid == 0) {   // body() is stepped no more
         g.copy = true;
         static_cast<ucontext_t*>(context)->uc_mcontext.gregs[REG_EFL] &= ~kTrapFlag;
         g.interrupt();

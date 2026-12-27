@@ -1,10 +1,8 @@
-// The effects section on the stress scene (app::makeStressProject: seven parts, every one sounding on every 16th at 140 BPM, delay and
-// reverb sends at 40 on each), in the board's effects configuration (float DSP, FX_HALF_RATE as built). Writes the section's output so
-// a change can be compared with the build before it, and times FxSection::process.
-//   fx_cost SECONDS [OUT.f32]   a cost run (callgrind: --toggle-collect='fx::FxSection::process*' for instructions per sample)
-//   fx_cost --check             the render gate (ctest fx_render): 3 s against tests/fx/golden/stress.f32, three windows, SNR >= 60 dB
-//   DBOY_UPDATE_GOLDEN=1 fx_cost --check   rewrites the golden (and say why in the pull request)
-// The scene moves a send at 1 s (part 0's delay to 90, part 3's reverb to 0), so the smoothed path is in the render too.
+// The effects section on the stress scene, in the board's configuration.
+//   fx_cost SECONDS [OUT.f32]   a cost run (callgrind: --toggle-collect='fx::FxSection::process*')
+//   fx_cost --check             3 s against tests/fx/golden, three windows, SNR >= 60 dB
+//   DBOY_UPDATE_GOLDEN=1 fx_cost --check   rewrites the golden: say why in the pull request
+// A send moves at 1 s, so the smoothed path is in it too.
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -18,10 +16,9 @@
 
 namespace {
 constexpr float kSr = 44100.0f;
-constexpr int kBlock = 32;   // the audio ISR's block (DBOY_AUDIO_BLOCK)
+constexpr int kBlock = 32;   // the audio interrupt's block (DBOY_AUDIO_BLOCK)
 constexpr int P = fx::FxSection::kSounds;
 
-// a part's hit: a decaying tone plus noise, a different pitch per part, struck on every 16th (the stress scene's rhythm)
 struct Hit {
     float ph = 0.0f, inc = 0.0f, env = 0.0f;
     uint32_t rng = 1;
@@ -56,7 +53,6 @@ int check(const std::vector<float>& lr, int model, int rmodel) {
         for (size_t f = f0; f < f0 + kWindowFrames; ++f) { w.push_back(lr[2 * f]); w.push_back(lr[2 * f + 1]); }
     }
     for (float v : lr) if (!std::isfinite(v)) { std::printf("FAIL fx_render: a non-finite sample\n"); return 1; }
-    // one golden per delay model: the default (model 0) keeps the original name
     const std::string path = std::string(DBOY_FX_GOLDEN_DIR) + (model    ? "/stress_delay" + std::to_string(model) + ".f32"
                                                                 : rmodel ? "/stress_reverb" + std::to_string(rmodel) + ".f32"
                                                                          : "/stress.f32");
@@ -92,7 +88,7 @@ int main(int argc, char** argv) {
     app::defaultFx(s);
     for (int p = 0; p < P; ++p) s.send[p][0] = s.send[p][1] = 40;
     fxs.apply(s, 140);
-    fxs.setDelayModel(model);   // picked before any sound: lands at once, no dip
+    fxs.setDelayModel(model);   // before any sound: lands at once, no dip
     fxs.setReverbModel(rmodel);
     const int step = (int)lround(60.0 / 140.0 / 4.0 * kSr);
     Hit hit[P];

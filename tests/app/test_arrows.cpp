@@ -1,6 +1,5 @@
-// The four arrows are safe everywhere. On every page of every key, stopped and playing: ◁ ▷ + − pressed alone never change the song and never leave the page's
-// key, + and − are the lane above and below (DECK walks its own list with them), and a key opens again on the page it was left on.
-//   ctest --test-dir tests/build -R '^arrows$'
+// The arrows, pressed alone on any page, never change the song or leave the page's key. + and - are the lane above and below (DECK walks its own
+// list), and a key opens again on the page it was left on.
 #include <stdio.h>
 
 #include <string>
@@ -43,7 +42,7 @@ void page(const ViewRow& row, int face, bool playing) {
         ++pages;
     }
     if (row.place == Place::Home) return;
-    Hands r;   // left, and opened again by the same keys
+    Hands r;
     makeDemo(*r.pj);
     r.openRow(row);
     const int faces = r.ui->faces();
@@ -57,7 +56,7 @@ void page(const ViewRow& row, int face, bool playing) {
     ok(r.ui->face() == was && r.ui->place() == at, std::string(row.name) + " page " + std::to_string(face + 1) + " opens again where it was left, not on " + std::to_string(r.ui->face() + 1));
 }
 
-// From a lane with three pages past one with fewer and back, by + and - and by the key: the page is still there
+// Past a lane with fewer pages.
 void acrossEngines() {
     for (const Place place : {Place::Excite, Place::Body}) for (const bool byKey : {false, true}) {
         Hands r;

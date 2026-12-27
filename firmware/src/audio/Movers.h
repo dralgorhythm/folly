@@ -1,20 +1,15 @@
 #ifndef __AUDIO_MOVERS_H
 #define __AUDIO_MOVERS_H
 
-// The movers played (W100): each lane's four (app/Mover.h) turned into what they add to its targets, once a block. The knobs' own values stay as
-// they are; the lane adds these on top, last.
+// Each lane's four movers (app/Mover.h) turned into what they add to its targets, once a block, last: the knobs' own values stay.
 //
-//   A wave swings both ways round the knob, PLUCK pushes one way. A World swings both ways on PITCH and PAN, which have a centre, and one way
-//   elsewhere; ENERGY, the beat, VEL, VALUE, the wheel and touch push one way. DEPTH's sign turns it round. Two movers on one target add up.
-//   A change of source, target, RATE, START or FOLLOW glides: the old value lets go over kGlideSec while the new one takes hold, so a click of
-//   a knob is never a click in the sound. DEPTH follows the hand through a short one-pole.
-//   A lane's hits: each is there at once, as hard as it was, and falls away over RATE; one that comes before the last has gone lifts it, never drops
-//   it. GLIDE (a reading's `fade`) is how long SMOOTH takes to get there.
-//   A target the engine reads at the hit (engines::kSmooth missing) takes its value at the hit, whatever the source.
+// Waves swing both ways round the knob, PLUCK one way; a World both ways on PITCH and PAN, one way elsewhere; every other source one way. DEPTH's sign turns it round.
+//   A change of source, target, RATE, START or FOLLOW glides over kGlideSec, so it never clicks.
+//   Following a lane's hits: each is there at once and falls over RATE; an early one lifts the level, never drops it.
+//   A target the engine reads at the hit (no engines::kSmooth) takes its value then, whatever the source.
 //
-// EACH NOTE and ONCE run here from the lane's newest hit, and what goes by a hit (HOLD, PER HIT, VEL, VALUE) is that hit's. A note still sounding when
-// a later one is struck keeps its own on the engine's points and on PITCH (note(), audio/NoteMove.h); FILTER, LEVEL, PAN and the sends are the
-// lane's, after its notes are one sound. Header-only, no allocation, no library call.
+// What goes by a hit goes by the lane's newest. An older note still sounding keeps its own on the engine's points and PITCH (note(), audio/NoteMove.h); the other
+// targets come after a lane's notes are summed, so they are the lane's. Header-only, no allocation, no library call.
 #include <stdint.h>
 
 #include "app/ListenFrom.h"
@@ -26,45 +21,42 @@
 
 namespace audio {
 
-// What a lane's movers add up to in a block.
 struct MoverSum {
-    float point[cap::kListenPoints];   // the engine's points, -1..1 (engines::ModIn::listen)
-    float lane[app::kLaneTargets];     // PITCH in octaves (engines::ModIn::bend); the others -1..1 of the knob's whole way
-    uint32_t touched;                  // which of the two have something, points first: the others are 0
+    float point[cap::kListenPoints];   // -1..1 (engines::ModIn::listen)
+    float lane[app::kLaneTargets];     // PITCH in octaves (engines::ModIn::bend); the others -1..1 of the knob's way
+    uint32_t touched;                  // bits set in point[], then lane[]; the others are 0
     static_assert(cap::kListenPoints + app::kLaneTargets <= 32);
-    uint32_t slots;                    // the lane's own effects: which of them have something (target - MTGT_SLOT), and how much, -1..1. The others aren't written
+    uint32_t slots;                    // a bit for each slot[] written (target - MTGT_SLOT); the others aren't. -1..1
     float slot[app::kSlotTargets];
 
-    // What a sounding note has of its own (MoverHost::note): the movers that go by its hit, on a target each voice reads.
-    enum class Own : uint8_t { No, Run, Held, Glide };   // a wave that runs from the note; a value it took; VEL or VALUE, gliding to its own
+    // What a sounding note may have of its own (MoverHost::note).
+    enum class Own : uint8_t { No, Run, Held, Glide };   // a wave run from the note; a value taken; VEL or VALUE, gliding to its own
     struct Each { const app::Mover* mover; uint32_t seed; float gain, mine, follow; Own own; uint8_t target; bool vel, fresh; };
     Each each[cap::kMovers];
-    float whole[NoteMove::kTargets];   // the points and PITCH before they are held to -1..1
-    float close;                       // how far an older note goes towards its own this block: all the way, but in a glide
-    bool notes;                        // some mover has one
+    float whole[NoteMove::kTargets];   // point[] and PITCH, unclamped
+    float close;                       // how far an older note goes towards its own this block; 1 but in a glide
+    bool notes;
 };
 
 class MoverHost {
    public:
-    static constexpr float kGlideSec = 0.3f;    // the design's, seen and heard alike
-    static constexpr float kFollow = 0.125f;    // SMOOTH's one-pole step a block, as LISTEN's: readings move once a tick, a staircase without it
+    static constexpr float kGlideSec = 0.3f;
+    static constexpr float kFollow = 0.125f;    // SMOOTH's one-pole step a block: readings move once a tick, a staircase without it
 
-    // What a block can read, the same for every lane.
     struct Block {
         uint16_t world[cap::kWorldSlots][cap::kReadings];
         uint16_t zero[cap::kReadings];
-        bool bar;                 // a bar line fell since the last block
-        core::Tick tick;          // the song's place, and the part of a tick after it
+        bool bar;
+        core::Tick tick;          // the song's place; `part` of a tick after it
         float part;
-        uint32_t sample;          // the sample clock, for a RATE in Hz
+        uint32_t sample;
         float invRate, seconds;   // 1 / the sample rate; the block's length
         float ticksPerSecond;
     };
 
     void reset() { for (Lane& L : lanes_) L = Lane(); forget(); }
 
-    // Lane `lane` was struck: for the movers of any lane that follow it, whether or not it sounds here (a stem leaves lanes out). Before the block's
-    // movers run, and heard() after them all, so it does not matter which lane is worked out first.
+    // Call for every struck lane, sounding here or not (a stem leaves lanes out), before the block's movers run; heard() after them all, so lane order doesn't matter.
     void struck(int lane, uint8_t vel) { if (lane >= 0 && lane < cap::kLanes && vel > struck_[lane]) struck_[lane] = vel; }
     void heard() { for (uint8_t& v : struck_) v = 0; }
 
@@ -83,19 +75,19 @@ class MoverHost {
         for (int i = 0; i < cap::kMovers; ++i) if (live(m[i])) return true;
         return false;
     }
-    // Nothing set and nothing still letting go: block() would only write zeros.
+    // block() would only write zeros.
     bool quiet(int lane, const app::Mover* m) const {
         const Lane& L = lanes_[lane];
         for (int i = 0; i < cap::kMovers; ++i)
             if (live(m[i]) || L.run[i].on) return false;
         return true;
     }
-    void skip(int lane) { lanes_[lane].hit = false; }   // a quiet lane's hit, used up without a block() call
+    void skip(int lane) { lanes_[lane].hit = false; }   // uses up a quiet lane's hit without block()
 
-    // `points`: the sound's own (engines/Points.h; null: none). `bends`: PITCH reaches it. `seed`: the song's dice.
+    // `points`: engines/Points.h (null: none). `bends`: PITCH reaches it. `seed`: the song's dice.
     void block(int lane, const app::Mover* movers, const engines::ListenPoint* points, bool bends, const Block& b, uint32_t seed, MoverSum& out) {
         Lane& L = lanes_[lane];
-        for (float& v : out.point) v = 0.0f;   // (each[]'s waves are written where they are used: 200 bytes not cleared for every lane)
+        for (float& v : out.point) v = 0.0f;   // (each[]'s other fields stay uncleared, 200 bytes a lane: written where used)
         for (float& v : out.lane) v = 0.0f;
         for (MoverSum::Each& e : out.each) e.own = MoverSum::Own::No;
         out.close = 1.0f;
@@ -119,10 +111,10 @@ class MoverHost {
         for (uint32_t m = out.slots; m; m &= m - 1) { float& v = out.slot[__builtin_ctz(m)]; v = lean::fclamp(v, -1.0f, 1.0f); }
     }
 
-    // The mix's four, as lane kMixLane: one by one the same, and what they add up to for each MixTarget, -1..1. `reach`: a bit for each there is something to move of
+    // The mix's four, added up for each MixTarget, -1..1. `reach`: a bit for each target there is something to move of
     void mix(const app::Mover* movers, uint32_t reach, Block& b, uint32_t seed, float out[app::kMixTargets]) {
         static_assert(app::kMixTargets <= app::kLaneTargets, "they add up where a lane's do");
-        if (waits_) {   // the blocks that waited, with this one
+        if (waits_) {   // the blocks that waited, too
             b.seconds += waited_;
             b.bar |= waitedBar_;
             for (int l = 0; l < cap::kLanes; ++l) struck(l, waitedHits_[l]);
@@ -143,7 +135,7 @@ class MoverHost {
     }
 
     bool waits() const { return waits_ > 0; }
-    // The mix's movers leave this block out, and mix() makes it up in the next. False once they have left out as many in a row as may be: work them out.
+    // The mix's movers skip this block; mix() makes it up. False after kMostWaits in a row: call mix().
     bool wait(const Block& b) {
         if (waits_ == kMostWaits) return false;
         ++waits_;
@@ -155,7 +147,6 @@ class MoverHost {
 
     app::MoverNow view(int lane, int i) const { const Run& R = lanes_[lane].run[i]; return {R.out, R.phase}; }
 
-    // A note starts as a copy of its lane, whose newest hit it is.
     void begin(int lane, NoteMove& n) const {
         const Lane& L = lanes_[lane];
         for (int i = 0; i < cap::kMovers; ++i) take(n, i, L.run[i]);
@@ -165,7 +156,7 @@ class MoverHost {
         for (int16_t& a : n.apart) a = 0;
     }
 
-    // A sounding note's block, after block(): its own waves go on, and what it adds to the lane's. False when that is nothing.
+    // Call after block(). False when the note adds nothing to the lane's.
     bool note(int lane, NoteMove& n, const MoverSum& sum, const Block& b) const {
         const Lane& L = lanes_[lane];
         float own[NoteMove::kTargets];
@@ -206,22 +197,22 @@ class MoverHost {
         return apart;
     }
 
-    // DEPTH on PITCH: the square of the knob, an octave at its end, so a vibrato's few cents have room on the knob.
+    // PITCH's DEPTH is squared, an octave at its end: room on the knob for a vibrato's few cents.
     static float reach(uint8_t target, float depth) { return target == app::MTGT_PITCH ? depth * fabsf(depth) : depth; }
 
    private:
     struct Run {
         WaveRun wave;
-        float depth = 0.0f;               // as the ear has it, following the knob
+        float depth = 0.0f;
         float held = 0.0f;                // a reading's glide, or what a hit or a bar line took
         float out = 0.0f, phase = 0.0f;
-        float was = 0.0f, go = 0.0f;      // the glide: the value that lets go, and how much of it is left, 1..0
-        float in = 1.0f;                  // and how far what came has taken hold
-        uint32_t key = 0;                 // what it plays: a change is a click, and glides
+        float was = 0.0f, go = 0.0f;      // the outgoing value, and what is left of it, 1..0
+        float in = 1.0f;                  // how far the incoming one has taken hold
+        uint32_t key = 0;                 // what it plays: a change starts a glide
         int16_t rate = 0;
         uint8_t to = 0, wasTo = 0;
         bool on = false, fresh = true;
-        bool runs = false;                // a wave from the note: a note takes its place, and from any other mover what it holds
+        bool runs = false;                // a wave from the note: a note copies its place, else `held`
     };
     struct Lane {
         Run run[cap::kMovers];
@@ -235,7 +226,7 @@ class MoverHost {
         n.at[i] = R.runs ? R.wave.at : R.held;
         n.cycle[i] = (uint16_t)R.wave.cycle;
     }
-    // How far a reading goes towards where it is now in a block: GLIDE says how long it takes to be nearly there
+    // GLIDE is how long a reading takes to be nearly there
     static float followOf(const app::Mover& m, float seconds) {
         if (!m.fade) return kFollow;
         const float k = seconds * 3000.0f / (float)m.fade;   // three time constants, in ms
@@ -252,7 +243,7 @@ class MoverHost {
     static void add(MoverSum& out, uint8_t target, float v) {
         if (target < cap::kListenPoints) { out.point[target] += v; out.touched |= 1u << target; }
         else if (target < app::MTGT_SLOT) { out.lane[target - app::MTGT_PITCH] += v; out.touched |= 1u << (cap::kListenPoints + target - app::MTGT_PITCH); }
-        else if (target >= app::MIX_FILTER) out.lane[target - app::MIX_FILTER] += v;   // (mix() clamps all of its own)
+        else if (target >= app::MIX_FILTER) out.lane[target - app::MIX_FILTER] += v;   // (mix() clamps its own)
         else {
             const int i = target - app::MTGT_SLOT;
             out.slot[i] = (out.slots >> i) & 1 ? out.slot[i] + v : v;
@@ -272,29 +263,26 @@ class MoverHost {
             case app::MSRC_VALUE: return (float)L.value * k7;
             case app::MSRC_WHEEL: return L.wheel;
             case app::MSRC_TOUCH: return L.touch;
-            default: return 0.0f;   // an id a newer build wrote: still, and kept in the file
+            default: return 0.0f;   // an id from a newer build: still, and kept in the file
         }
     }
 
-    // A click of a knob: the glide begins.
     static void letGo(Run& R, const app::Mover& m) {
-        // the value under way lets go from where it is, and what comes takes hold from nothing. While an older target still lets go (TO turned
-        // past several), the larger of the two keeps the glide
+        // If an older value is still letting go, the larger of the two keeps the glide
         if (R.go <= 0.0f || R.wasTo == R.to || fabsf(R.out) >= fabsf(R.was) * ease(R.go)) {
             R.was = R.out;
             R.wasTo = R.to;
             R.go = R.out != 0.0f ? 1.0f : 0.0f;
         }
-        R.in = R.on ? 0.0f : 1.0f;   // a mover that was at rest has only its DEPTH to climb
+        R.in = R.on ? 0.0f : 1.0f;   // a mover at rest has only its DEPTH to climb
         if (!R.on) R.depth = (float)m.depth * 0.001f;
         R.fresh = true;
         R.to = m.target;
     }
 
-    // A lane's hits: the newest, as far as it has fallen
     [[gnu::noinline]] static void fallen(const Lane& L, Run& R, const app::Mover& m, const Block& b, bool smooth, uint8_t hit) {
-        float& level = R.wave.at;   // (no wave runs here: the last hit, as far as it has fallen)
-        constexpr float kGone = 1e-4f, kRise = 0.5f;   // a hit is there in a few blocks, not in one step
+        float& level = R.wave.at;   // (no wave runs here, so its place holds the level)
+        constexpr float kGone = 1e-4f, kRise = 0.5f;   // smoothed, a hit takes a few blocks
         level = R.fresh ? 0.0f : level * lean::fastExp2(-app::kFallOct * b.seconds * b.ticksPerSecond / (float)(m.rate > 0 ? m.rate : core::kTicksPerBar));
         if (level < kGone) level = 0.0f;
         const float now = (float)hit * (1.0f / 127.0f);
@@ -362,7 +350,7 @@ class MoverHost {
             const float gain = reach(m.target, R.depth) * (R.in < 1.0f ? ease(R.in) : 1.0f);
             mine = v * gain;
             R.fresh = false;
-            if (own != MoverSum::Own::No && smooth && m.target <= app::MTGT_PITCH) {   // (what the engine reads at the hit alone, its voices keep by themselves)
+            if (own != MoverSum::Own::No && smooth && m.target <= app::MTGT_PITCH) {   // (a target read only at the hit is kept by the engine's own voices)
                 each.own = own;
                 each.mover = &m;
                 each.seed = seed;
@@ -398,10 +386,10 @@ class MoverHost {
         for (uint8_t& v : waitedHits_) v = 0;
     }
     static constexpr int kMostWaits = 3;   // 2 ms, under glides of 20
-    uint8_t waits_ = 0, waitedHits_[cap::kLanes] = {};   // the blocks the mix's movers have still to make up (wait()): how many, and what fell in them
+    uint8_t waits_ = 0, waitedHits_[cap::kLanes] = {};   // what mix() must make up: blocks, and the hits in them
     bool waitedBar_ = false;
     float waited_ = 0.0f;
-    uint8_t struck_[cap::kLanes] = {};   // how hard each was hit in this block, 0 not
+    uint8_t struck_[cap::kLanes] = {};   // 0: not struck this block
 };
 
 }  // namespace audio

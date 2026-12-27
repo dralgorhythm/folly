@@ -1,8 +1,6 @@
-// The key map (WB02 #343, design section 17): docs/KEYMAP.md and the printable docs/keymap.html, written out from app/KeyMap.h (what each
-// key does) and the panel map app/modes/Views.cpp (the page each key opens). Never hand-written: this test checks every key is on the map and
-// diffs both files against what the tables say now.
-//   tests/build/keymap_test                         check the tables, diff docs/KEYMAP.md and docs/keymap.html
-//   DBOY_UPDATE_GOLDEN=1 tests/build/keymap_test    rewrite both (a change to a table is a change to the page, reviewed with it)
+// docs/KEYMAP.md and docs/keymap.html are written from app/KeyMap.h (what each key does) and app/modes/Views.cpp (the page it opens): every key is on the map,
+// and both files are up to date.
+//   DBOY_UPDATE_GOLDEN=1 tests/build/keymap_test    rewrites both
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -40,7 +38,6 @@ std::string pageOf(Key k) {   // "opens X (faces)" from the panel map, "" when t
     return s;
 }
 
-// one block's rows: the key, then its page (if any) and its gestures
 struct Row { std::string key, how, where, does; bool built; };
 
 template <class F> void eachRow(bool left, F f) {
@@ -123,7 +120,6 @@ bool sameAsFile(const std::string& want, const char* path, bool update) {
 }  // namespace
 
 int main() {
-    // every key is on the map: it opens a page (kViews) or has a row here
     for (int ki = 0; ki < (int)Key::Count; ++ki) {
         const Key k = (Key)ki;
         bool any = viewOfKey(k) != nullptr;
@@ -136,8 +132,7 @@ int main() {
     for (int i = 0; i < kGestureCount; ++i) lanes = lanes || kGestures[i].key == kLaneKeys;
     ok(lanes, "the lane keys are on the key map");
 
-    // The panel itself. web/www/panel.js was measured from photographs of the device (and checked key by key against two more, 2026-12-21): what a
-    // key prints and what it is called here must be what is drawn there. Twenty of the 32 caps were wrong before this was compared.
+    // The panel: web/www/panel.js was measured from photographs of the device, so a key's print and name here must be what is drawn there.
     {
         std::ifstream f(DBOY_PANEL_JS, std::ios::binary);
         std::stringstream b;

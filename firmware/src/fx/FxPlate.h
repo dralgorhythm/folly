@@ -32,21 +32,21 @@ class FxPlate {
     void resetWritePeak() { writePeak_ = 0; }
 
    private:
-    static constexpr int kLines = 11;   // count-ok: 4 input allpasses, 2 x (2 allpasses + delay), the pre-delay
-    static constexpr int kTaps = 4;     // count-ok: output taps per side
-    static constexpr int kEarly = 3;    // count-ok: ROOM's early reflections per side
-    static constexpr int kShiftWindow = 2048;   // count-ok: samples (46 ms), a power of two: the phase wraps by mask
-    static constexpr int kRings = 2;   // count-ok: the long one, the short one
-    static constexpr int kShort = 8192;   // count-ok: samples (32 KB): the eight allpasses at PLATE's largest size, and their stand-ins
+    static constexpr int kLines = 11;   // 4 input allpasses, 2 x (2 allpasses + delay), the pre-delay
+    static constexpr int kTaps = 4;     // output taps per side
+    static constexpr int kEarly = 3;    // ROOM's early reflections per side
+    static constexpr int kShiftWindow = 2048;   // samples (46 ms), a power of two: the phase wraps by mask
+    static constexpr int kRings = 2;   // the long one, the short one
+    static constexpr int kShort = 8192;   // samples (32 KB): the eight allpasses at PLATE's largest size, and their stand-ins
     static constexpr int kShortMask = kShort - 1;
-    static constexpr bool isShort(int line) { return line != 6 && line < 9; }   // count-ok: 6 and 9 the arms' delays, 10 the pre-delay
-    alignas(32) float short_[kShort] = {};   // count-ok: a cache line
+    static constexpr bool isShort(int line) { return line != 6 && line < 9; }   // 6 and 9 the arms' delays, 10 the pre-delay
+    alignas(32) float short_[kShort] = {};   // a cache line
     std::vector<float> ring_;   // the long lines; a multiple of kShort, so one pointer serves both
     int mask_ = 0, wp_ = 0, base_[kLines] = {}, len_[kLines] = {}, clearPos_ = 0, writePeak_ = 0;
     // glideSize: a line's region holds its last samples whatever its length, so the read at a new length is there already. The moving line is
     // read from a stand-in, a spare line that glide() writes ahead of each block with the two reads faded.
-    static constexpr int kFade = 512;   // count-ok: samples a line's fade takes (12 ms)
-    static constexpr int kGlideBlock = 32;   // count-ok: the most samples written ahead: under the shortest read of any moving line
+    static constexpr int kFade = 512;   // samples a line's fade takes (12 ms)
+    static constexpr int kGlideBlock = 32;   // the most samples written ahead: under the shortest read of any moving line
     enum StandIn { TAIL, TAP_L, TAP_R, kStandIns };
     int tgt_[kLines] = {}, standIn_[kRings][kStandIns] = {}, from_[kStandIns] = {}, to_[kStandIns] = {};   // standIn_: long ring, short ring
     int moving_ = -1, next_ = 0, fadePos_ = 0, modBase_ = 0;   // the line that is moving (-1: none), where to look for the next, its fade
@@ -67,7 +67,7 @@ class FxPlate {
     float shimmer_ = 0.0f, out_ = 0.6f;
     int head_[kLines] = {}, tail_[kLines] = {}, tapL_[kTaps] = {}, tapR_[kTaps] = {}, earlyL_[kEarly] = {}, earlyR_[kEarly] = {};
     // The places a block reads, as offsets from the write head in their ring
-    static constexpr int kStreams = kLines + 2 * kTaps + 2 * kEarly;   // count-ok: tails, pre-delay, taps, early (arm A's swing is apart)
+    static constexpr int kStreams = kLines + 2 * kTaps + 2 * kEarly;   // tails, pre-delay, taps, early (arm A's swing is apart)
     int stream_[kRings][kStreams] = {}, nStreams_[kRings] = {}, modLo_ = 0, modHi_ = 0;   // modLo_, modHi_: the ends of arm A's modulated read
     float modCentre_ = 0.0f;
     void voice();
@@ -77,7 +77,7 @@ class FxPlate {
     // A stage at a time with plain pointers, while no stream wraps its ring (flat()). Arm A reads arm B at least cross_ samples back, and arm B
     // reads arm A after it has run, so a block no longer than cross_ gives run()'s result bit for bit.
     void staged(const float* in, float* outL, float* outR, int n, float inGain);
-    static constexpr int kStageMax = 64;   // count-ok: the staged path's scratch block (FxReverb hands in at most 64)
+    static constexpr int kStageMax = 64;   // the staged path's scratch block (FxReverb hands in at most 64)
     int cross_ = 0;
     int flat(int n);   // how many of the next n samples no stream wraps in
     // Samples until the first stream reaches its ring's end (0: scan again)

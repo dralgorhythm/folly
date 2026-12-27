@@ -81,7 +81,7 @@ void burst(gfx::Canvas& c, const Stage& g, int x, int vel, int since, uint32_t c
     static constexpr int8_t kRay[][2] = {{-9, -4}, {-5, -8}, {0, -10}, {5, -8}, {9, -4}};
     const int reach = g.r + (vel * g.r >> 5), out = reach * (since + 6) / (kBurstTicks + 6), alpha = 255 - 200 * since / kBurstTicks;
     for (const auto& d : kRay)
-        for (int k = 0; k < 4; ++k) {   // count-ok: a stroke's four dabs
+        for (int k = 0; k < 4; ++k) {   // a stroke's four dabs
             const int at = g.r / 2 + out * (k + 2) / 5;
             c.fill(x + d[0] * at / 10 - A::kPx, g.floor + d[1] * at / 10, 2 * A::kPx, 2 * A::kPx, col, alpha);
         }
@@ -156,7 +156,7 @@ void bone(gfx::Canvas& c, int xa, int ya, int xb, int yb, int r, uint32_t col, b
     const int top = ((ya < yb ? ya : yb) - r) / 16, bottom = ((ya > yb ? ya : yb) + r) / 16;
     for (int y = top; y <= bottom; ++y) {
         int from = kShoulderX * 2, to = 0;
-        for (int i = 0; i <= 16; ++i) {   // count-ok: places along the bone
+        for (int i = 0; i <= 16; ++i) {   // places along the bone
             const int cx = xa + (xb - xa) * i / 16, dy = y * 16 + 8 - (ya + (yb - ya) * i / 16);
             for (int x = (cx - r) / 16; x <= (cx + r) / 16; ++x) {
                 const int dx = x * 16 + 8 - cx;

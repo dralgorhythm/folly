@@ -1,8 +1,5 @@
-// board::Lcd on the host, against a fake bus that records what reaches the panel (tests/board/FakeLcdBus.*): the panel must show exactly what it shows
-// under the plain presenter (the one before display-list signatures, kept here as RefPresenter: rasterise every strip, hash every tile's
-// pixels, send the tiles whose hash moved). From the start-up mark, over every ScreenStates scene in a row, animated sequences, the forced full resend
-// (waking from the screen saver), a frame over many passes, and random display lists. Also the Canvas's byte stability that signatures rest on.
-//
+// board::Lcd over a fake bus (tests/board/FakeLcdBus.*): the panel must show exactly what the plain presenter (RefPresenter: rasterise
+// every strip, hash every tile's pixels, send those whose hash moved) puts there.
 //   ctest --test-dir tests/build -R lcd        (prints the host time per frame of both presenters)
 #include <stdio.h>
 #include <string.h>
@@ -27,7 +24,7 @@ static void ok(bool c, const std::string& m) {
 using HostClock = std::chrono::steady_clock;
 static double usSince(HostClock::time_point t0) { return std::chrono::duration<double, std::micro>(HostClock::now() - t0).count(); }
 
-// the presenter as it was before signatures (board/Lcd.cpp up to #108), on its own recorder
+// without display-list signatures
 struct RefPresenter {
     static constexpr int kRows = board::Lcd::kStripRows, kTileW = board::Lcd::kTileW, kTilesX = board::Lcd::kTilesX, kStrips = board::Lcd::kStrips;
     std::vector<LcdWrite> writes;
@@ -60,7 +57,6 @@ struct RefPresenter {
 
 static uint8_t gArena[192 * 1024];
 
-// the two presenters side by side: the same frames in, the same writes out
 struct Pair {
     board::Lcd lcd;
     RefPresenter ref;
@@ -84,8 +80,7 @@ struct Pair {
         passesTotal += passes;
         same(at, refAt, what);
     }
-    // Each presenter's writes on its own panel: the panels must match after every frame. The Lcd sends one window for each tile the plain
-    // presenter sends, inside that tile and cut to the part that changed (W16), so never more pixels.
+    // One window for each tile the plain presenter sends, cut to the part that changed.
     std::vector<uint16_t> panel = std::vector<uint16_t>((size_t)gfx::kWidth * gfx::kHeight, 0), refPanel = panel;
     long px = 0, refPx = 0;
     static void put(std::vector<uint16_t>& to, const LcdWrite& w) {
@@ -125,7 +120,6 @@ static void drawScene(gfx::Canvas& cv, const std::string& name, Rig& r) {
     gfx::drawScreen(cv, *r.ui);
 }
 
-// every scene, one after the other (a mode change each time), then the playhead walking in two of them
 static void scenes(Pair& p, uint32_t budgetUs, const char* tag) {
     gfx::Canvas cv(gArena, sizeof(gArena));
     for (const auto& [name, setup] : screenStates()) {
@@ -156,10 +150,9 @@ static void scenes(Pair& p, uint32_t budgetUs, const char* tag) {
     }
 }
 
-// Random display lists: a few dozen commands of every kind, each frame a small edit of the last (a command moved, recoloured, dropped, a clip
-// changed), as the screens do, and now and then a new list.
+// Each frame is a small edit of the last, as the screens do.
 struct RandomList {
-    struct C { int kind, x, y, w, h, a, b, col; std::string s; int bump = 0; };   // bump: where a curve is dented, eight columns wide
+    struct C { int kind, x, y, w, h, a, b, col; std::string s; int bump = 0; };   // bump: where a curve is dented
     std::vector<C> cs;
     std::mt19937 rng{1234};
     int rnd(int n) { return (int)(rng() % (unsigned)n); }
@@ -202,7 +195,7 @@ struct RandomList {
                     std::vector<int16_t> lo((size_t)c.w), hi((size_t)c.w);
                     std::vector<uint8_t> pick((size_t)c.w);
                     for (int i = 0; i < c.w; ++i) { lo[(size_t)i] = (int16_t)(c.y + (i * 7 + c.b) % 30 + dent(c, i)); hi[(size_t)i] = (int16_t)(lo[(size_t)i] + (i * 13) % 40); pick[(size_t)i] = (uint8_t)(i % 3 == 0); }
-                    if (c.b & 1) for (int i = 0; i < c.w; ++i) { lo[(size_t)i] = (int16_t)(c.y + dent(c, i)); hi[(size_t)i] = (int16_t)(i % 3 == c.a % 4 ? lo[(size_t)i] : c.y + c.h); pick[(size_t)i] = c.a & 1; }   // bars of one colour with gaps between, the most of a tile inside them
+                    if (c.b & 1) for (int i = 0; i < c.w; ++i) { lo[(size_t)i] = (int16_t)(c.y + dent(c, i)); hi[(size_t)i] = (int16_t)(i % 3 == c.a % 4 ? lo[(size_t)i] : c.y + c.h); pick[(size_t)i] = c.a & 1; }   // bars of one colour with gaps between
                     if (c.a & 2) for (int i = 0; i < c.w; ++i) if (i % 11) pick[(size_t)i] |= gfx::Canvas::kLeads;
                     if (c.a & 4) cv.columns(c.x, lo.data(), hi.data(), pick.data(), c.w / 3, c.col, c.col ^ 0xFFFFFF, 3);
                     else cv.columns(c.x, lo.data(), hi.data(), pick.data(), c.w, c.col, c.col ^ 0xFFFFFF);
@@ -236,8 +229,7 @@ struct RandomList {
     }
 };
 
-// Two sheets cut straight from column to column (Canvas::kLeads), one behind the other: no seam between them and nothing of one over the other, and
-// where a single column moves, or goes under, the panel follows, also in the tile beside it.
+// One behind the other (Canvas::kLeads).
 static void cutSheets() {
     constexpr int kCols = gfx::kWidth / 3, kLow = 400;
     static uint8_t arena[64 * 1024];
@@ -250,7 +242,7 @@ static void cutSheets() {
     std::vector<uint16_t> px((size_t)gfx::kWidth * gfx::kHeight);
     int seams = 0, over = 0;
     for (int f = 0; f < 96; ++f) {
-        for (int i = 0; i < kCols; ++i) front[i] = (int16_t)(260 + (i * 5) % 40), back[i] = (int16_t)(200 + (i / 20 % 2 ? 120 : 0) + (i * 7) % 30);   // (every other piece of it lies hidden)
+        for (int i = 0; i < kCols; ++i) front[i] = (int16_t)(260 + (i * 5) % 40), back[i] = (int16_t)(200 + (i / 20 % 2 ? 120 : 0) + (i * 7) % 30);   // every other piece of it lies hidden
         front[f % 48 + 20] -= 90;
         back[f % 48 + 40] = (int16_t)(f & 1 ? 390 : 150);
         cv.begin(0u);
@@ -268,7 +260,7 @@ static void cutSheets() {
     ok(!seams && !over, "cut sheets meet: " + std::to_string(seams) + " seams, " + std::to_string(over) + " px of the front one covered");
 }
 
-// The signatures hash every byte of a command: what the arena held before must not show through (payload padding), on any target.
+// The arena's old bytes must not show through a command's padding: signatures hash it.
 static void byteStability() {
     static uint8_t a[64 * 1024], b[64 * 1024];
     memset(a, 0xA5, sizeof(a));
@@ -283,8 +275,7 @@ static void byteStability() {
     ok(memcmp(a, b, ca.used()) == 0, "the same frame is the same bytes, whatever the arena held");
 }
 
-// The message of a slow card operation goes over the last frame (gfx::drawToast, main's showBusy): on every screen it is the picture a whole new frame
-// would have been, whatever message was there before.
+// gfx::drawToast, main's showBusy.
 static void toastOver() {
     using board::Lcd;
     static uint8_t arena2[sizeof(gArena)];
@@ -305,8 +296,7 @@ static void toastOver() {
     }
 }
 
-// Another World's backdrop: with pictureUs set, the frame ends early and the next ones send the rest. The top of each picture is always the newest,
-// the panel ends as the plain presenter's, and a World changed again before it is all out leaves nothing of the one between.
+// With pictureUs set a frame may end early and the next ones send the rest.
 static void anotherWorld() {
     using board::Lcd;
     constexpr int kTop = Lcd::kFirstStrips * Lcd::kStripRows;
@@ -317,10 +307,10 @@ static void anotherWorld() {
         ok(bd != nullptr, "a World's backdrop to draw");
         if (!bd) return;
         cv.begin(*bd);
-        cv.fill(20 + mark * 40, 20, 30, 30, 0xf0c060);      // a knob's mark
-        cv.fill(20 + mark * 40, 400, 30, 30, 0xf0c060);     // and something of the scene
+        cv.fill(20 + mark * 40, 20, 30, 30, 0xf0c060);
+        cv.fill(20 + mark * 40, 400, 30, 30, 0xf0c060);
     };
-    const auto go = [&] {   // a frame as main sends it, and whether it left some of itself owed
+    const auto go = [&] {   // as main sends it: whether it left some of itself owed
         const size_t at = gLcdBus.writes.size();
         p.lcd.start(cv);
         while (!p.lcd.resume(1)) {}
@@ -328,7 +318,7 @@ static void anotherWorld() {
         ok(p.lcd.tilesSent == gLcdBus.writes.size() - at, "another World: tilesSent counts this picture's");
         return p.lcd.owed();
     };
-    const auto differ = [&](int rows) {   // pixels of the panel's first rows that are not the picture drawn last
+    const auto differ = [&](int rows) {   // pixels of the first rows that are not the picture drawn last
         p.ref.wake();
         const size_t from = p.ref.writes.size();
         p.ref.present(cv);
@@ -339,7 +329,7 @@ static void anotherWorld() {
     };
     draw(core::unit::Loom, 0);
     ok(!go() && differ(gfx::kHeight) == 0, "the first picture goes whole");
-    p.lcd.pictureUs = 1;   // a strip is longer than this: every picture ends as early as it may
+    p.lcd.pictureUs = 1;   // shorter than a strip: every picture ends as early as it may
     draw(core::unit::Loom, 1);
     ok(go() && differ(kTop) == 0, "over the same backdrop a picture that takes too long ends early too, its top the newest");
     draw(core::unit::Loom, 1);
@@ -350,7 +340,7 @@ static void anotherWorld() {
     draw(core::unit::Tombola, 1);
     ok(go() && differ(gfx::kHeight) > 0, "another World's is not all there after one picture");
     int pictures = 1;
-    for (; p.lcd.owed() && pictures < 100; ++pictures) {   // the knob goes on turning for a while
+    for (; p.lcd.owed() && pictures < 100; ++pictures) {
         draw(core::unit::Tombola, pictures < 30 ? 2 + pictures % 9 : 2);
         go();
         ok(differ(kTop) == 0, "the top is the newest in every picture");
@@ -359,17 +349,16 @@ static void anotherWorld() {
     draw(core::unit::Tombola, 3);
     go(); go();
     ok(!p.lcd.owed() && differ(gfx::kHeight) == 0, "and a mark that moved is there after its two pictures");
-    // working a picture out is part of its time: one that used it all up sends the least a picture may
-    p.lcd.pictureUs = 200000;   // (far more than a frame takes here)
+    p.lcd.pictureUs = 200000;   // far more than a frame takes
     draw(core::unit::Loom, 3);
     ok(!go(), "a picture within its time goes whole");
     p.lcd.drawing();
     draw(core::unit::Tombola, 3);
-    std::this_thread::sleep_for(std::chrono::milliseconds(210));   // (a page that took this long to work out)
+    std::this_thread::sleep_for(std::chrono::milliseconds(210));
     ok(go() && p.lcd.lastPresentUs >= 200000 && differ(kTop) == 0, "and one that took its time to work out ends early, its top the newest");
     draw(core::unit::Tombola, 3);
     ok(!go() && differ(gfx::kHeight) == 0, "the next has its own time, and sends the rest");
-    // so is what the main loop does between its passes (the card being read, a pedal over a whole song)
+    // What the main loop does between its passes is part of its time.
     draw(core::unit::Loom, 3);
     const size_t before = gLcdBus.writes.size();
     p.lcd.start(cv);
@@ -381,7 +370,7 @@ static void anotherWorld() {
     draw(core::unit::Loom, 3);
     ok(!go() && differ(gfx::kHeight) == 0, "and the next sends the rest");
     p.lcd.pictureUs = 1;
-    // a scene that changes everywhere in every picture (a knob that recolours it): no part of it waits longer than the pictures one whole one takes
+    // No strip may wait longer than the pictures one whole one takes.
     std::vector<int> waited((size_t)Lcd::kStrips), worst((size_t)Lcd::kStrips);
     for (int i = 0; i < 200; ++i) {
         draw(core::unit::Tombola, 3);
@@ -402,7 +391,6 @@ static void anotherWorld() {
     draw(core::unit::Tombola, 3);
     for (int i = 0; i < 100 && (go() || i == 0);) ++i;
     ok(!p.lcd.owed() && differ(gfx::kHeight) == 0, "and when it rests it is all there");
-    // changed again half way, to a third and back to the first
     for (const core::UnitId world : {core::unit::Loom, core::unit::Tombola, core::unit::Loom, core::unit::Tombola}) {
         draw(world, 4);
         for (int i = 0; i < 9; ++i) go();
@@ -412,12 +400,11 @@ static void anotherWorld() {
     ok(differ(gfx::kHeight) == 0, "Worlds changed half way: only the last is there");
     draw(core::unit::Loom, 5);
     go();
-    p.lcd.present(cv);   // a message before a slow card operation goes at once, whatever is owed
+    p.lcd.present(cv);   // for a message before a slow card operation
     ok(!p.lcd.owed(), "present() leaves nothing owed");
 }
 
-// A new place uncovered a few tiles at a time (gfx::Canvas::open): beside what is open the panel keeps the old picture, and it ends as the new one, also
-// when the place changes again half way, from the other side.
+// Beside what is open the panel keeps the old picture.
 static void uncovered() {
     using board::Lcd;
     Pair p;
@@ -427,7 +414,7 @@ static void uncovered() {
         const gfx::Backdrop* bd = testBackdrops().find(world);
         if (!bd) { ok(false, "a World's backdrop to draw"); return; }
         cv.begin(*bd);
-        cv.fill(20 + mark * 90, 200, 60, 60, 0xf0c060);   // something that moves while it opens
+        cv.fill(20 + mark * 90, 200, 60, 60, 0xf0c060);
         cv.open(x0, x1);
         const size_t at = gLcdBus.writes.size();
         p.lcd.present(cv);
@@ -443,7 +430,7 @@ static void uncovered() {
     for (int w = kStep; w <= kW / 2; w += kStep) show(core::unit::Loom, w / kStep, 0, w, "from the left, " + std::to_string(w));
     for (int w = kStep; w <= kW; w += kStep) show(core::unit::Fireflies, w / kStep, kW - w, kW, "another half way, " + std::to_string(w));
     show(core::unit::Fireflies, 1, 0, kW, "and it is all there");
-    // one recording, held, opened further each time: only the strip the edge has crossed goes out
+    // One recording, held.
     const gfx::Backdrop* bd = testBackdrops().find(core::unit::Loom);
     if (!bd) return;
     cv.begin(*bd);
@@ -472,20 +459,19 @@ int main() {
     toastOver();
 
     Pair p;
-    {   // power-on: the mark is the panel's first frame, and all of it goes
+    {   // power-on
         gfx::Canvas cv(gArena, sizeof(gArena));
         gfx::drawSplash(cv, gfx::SplashState{});
         p.present(cv, "the start-up mark");
         ok(p.lcd.tilesSent == board::Lcd::kStrips * board::Lcd::kTilesX, "the start-up mark: every tile");
     }
 
-    // one pass a frame (the firmware's default)
+    // the firmware's default
     scenes(p, 0, "");
     const long f1 = p.frames;
     printf("scenes + animation, %ld frames: Lcd %.0f us/frame, plain presenter %.0f us/frame; %.1f tiles sent, %.1f rasterised a frame (of %d)\n",
            f1, p.lcdUs / f1, p.refUs / f1, (double)p.sentTotal / f1, (double)p.rasteredTotal / f1, board::Lcd::kStrips * board::Lcd::kTilesX);
 
-    // the forced full resend: waking from the screen saver
     {
         gfx::Canvas cv(gArena, sizeof(gArena));
         Rig r;
@@ -499,7 +485,7 @@ int main() {
         p.present(cv, "play after waking");
         ok(p.lcd.tilesSent == 810, "waking sends every tile");
 
-        // a frame given up half way (a new start() over it): the next is sent whole
+        // a new start() over a frame half sent: the next is sent whole
         Rig r2;
         r2.stepNext();
         gfx::Canvas cv2(gArena, sizeof(gArena));
@@ -512,12 +498,11 @@ int main() {
         ok(p.lcd.tilesSent == 810, "a frame over one given up sends every tile");
     }
 
-    // the same over many passes (1 us: about a strip a pass): what reaches the panel is the same as in one pass
+    // 1 us: about a strip a pass
     const long framesBefore = p.frames, passesBefore = p.passesTotal;
     scenes(p, 1, "passes: ");
     ok(p.passesTotal - passesBefore > 3 * (p.frames - framesBefore), "1 us passes split the frames (" + std::to_string(p.passesTotal - passesBefore) + " passes for " + std::to_string(p.frames - framesBefore) + " frames)");
 
-    // random display lists
     {
         gfx::Canvas cv(gArena, sizeof(gArena));
         RandomList rl;

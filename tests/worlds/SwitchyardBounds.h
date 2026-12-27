@@ -1,12 +1,11 @@
-// SWITCHYARD's bounds, from the trial it was picked from (its tests/keep.js, and the lab that listened to 23 breaks), written down before the kernel
-// was checked against them. A kernel that misses one is wrong, not the number.
+// SWITCHYARD's bounds. A kernel that misses one is wrong, not the number.
 #pragma once
 
 namespace bounds {
 
 constexpr int kSeeds = 3, kBars = 16, kRounds = kBars / 2;
 
-// Each preset over 16 bars: the share of its beats that play somewhere else than written, in percent, and how many different orders of the two bars it plays
+// Over 16 bars: the percent of beats that play somewhere else than written, and how many orders of the two bars it plays.
 struct Groove { int movedMin, movedMax, ordersMin; };
 constexpr Groove kGroove[] = {{25, 60, 4}, {20, 60, 4}, {10, 45, 3}, {50, 90, 7}};   // LAST TRAM, SHIFT CHANGE, TAIL FIRST, NIGHT LINE
 

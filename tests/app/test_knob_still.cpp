@@ -1,6 +1,5 @@
-// CLEAR, INFO (a controller's knob) and MOD (a mover's) held, and every knob on every page turned, at both its ends and between (issue 1547): a knob the
-// key can do nothing for is where it was, INFO moves none at all, UNDO has nothing new, what could be redone still can, and a take keeps nothing of it.
-// Run: ctest --test-dir tests/build -R knob_still
+// CLEAR, INFO or MOD held while a knob turns, on every page: a knob the key can do nothing for stays where it was, INFO moves none, and UNDO, REDO
+// and a take see nothing of it.
 #include <memory>
 #include <string>
 
@@ -19,11 +18,11 @@ bool open(Rig& r, const Page& p) {
     r.sv.readsWork = false;
     r.ui->startedOn({(int16_t)0, false});
     r.ui->keyDown(Key::Shift); r.ui->layerDown(p.lane); r.ui->layerUp(p.lane); r.ui->keyUp(Key::Shift);
-    if (p.lock) {   // a step held on STEP: its lock is open on the pages after it
+    if (p.lock) {   // its lock is open on the pages after it
         setSource(r.pj->grounds[0].lanes[p.lane], SRC_STEPS);
         r.key(Key::Sub);
         r.ui->layerDown(0); r.sv.now += 700; r.ui->tick(); r.ui->layerUp(0);
-        if (!r.ui->lockOpen()) return false;   // (a lane whose keys are notes)
+        if (!r.ui->lockOpen()) return false;   // a lane whose keys are notes
     }
     const ViewRow& row = viewOf((Place)p.place);
     if (!row.built) return false;
@@ -31,7 +30,7 @@ bool open(Rig& r, const Page& p) {
     if (p.up) tap(r, Key::Spare);   // the choice over the knobs
     return true;
 }
-std::unique_ptr<Project> song(const Rig& r) {   // but for what the device works out by itself
+std::unique_ptr<Project> song(const Rig& r) {
     std::unique_ptr<Project> p(new Project(*r.pj));
     p->idle = p->ampHeld = 0;
     memset(p->loops, 0, sizeof(p->loops));
@@ -50,7 +49,6 @@ void everyKnob(const Page& p) {
             r->ui->settle();
             r->ui->cells(c);
             if (c[e].dis || c[e].ro) continue;
-            // something to redo
             r->pj->grounds[0].lanes[0].root ^= 1; r->ui->undoing().begin(r->sv.now); r->ui->undoing().name("X"); rest(*r);
             for (const auto& h : kHeld)
                 for (int way : {1, -1}) {
@@ -71,7 +69,7 @@ void everyKnob(const Page& p) {
                     const std::string at = std::string(viewOf((Place)p.place).name) + " " + std::to_string(p.face + 1) + (p.up ? ", choosing" : "") + (p.lock ? ", a step's lock" : "") + ", lane " + std::to_string(p.lane + 1);
                     ++(no ? refused : taken);
                     ok(still || (!no && h.key != Key::Info), at + ": " + h.name + " held, " + c[e].label.c_str() + " at " + c[e].value.c_str() + " moves: " + said);
-                    if (!still || r->ui->place() != (Place)p.place) {   // back to the page as it was
+                    if (!still || r->ui->place() != (Place)p.place) {
                         r = std::make_unique<Rig>();
                         open(*r, p);
                         if (end) { r->ui->turn(e, end); rest(*r); }
@@ -80,7 +78,6 @@ void everyKnob(const Page& p) {
         }
 }
 
-// A take over the song: a turn is kept in it, the same knob asked for a controller is not.
 int kept(bool info) {
     Rig r;
     dealDemo(*r.pj);

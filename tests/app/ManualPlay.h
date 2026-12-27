@@ -209,7 +209,7 @@ class Reader : public Rig {
     uint32_t laneAt_ = 0;   // a lane key: when it went down, and whether it is down
     bool laneDown_ = false;
     std::set<std::string> done_;   // the keys and knobs used since the line began
-    Cell cells_[8];                // count-ok: the eight knobs
+    Cell cells_[8];                // the eight knobs
 };
 
 // ---- Getting started

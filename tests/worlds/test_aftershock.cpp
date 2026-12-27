@@ -1,8 +1,5 @@
-// Aftershock (S09): roll shapes inside AftershockBounds.h for every preset, the input bus through the host,
-// "the same input hits always give the same rolls" (time invariance, seed independence at Mischief 0),
-// exact CYCLE loops with a looping input, the Energy subset rule, the pulse limit, the QUANTIZE lookahead
-// rule, the face on a garbled copy, hit goldens (every preset x 3 seeds x 16 bars, Mischief 0 and 48) and
-// the host cost per tick. The same binary runs under WASM (node) against the same golden file.
+// Aftershock against AftershockBounds.h and its hit goldens: the same input hits always give the same rolls. The WASM build (node) must match the
+// same golden file.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -56,7 +53,7 @@ static Run run(const uint8_t* knobs, uint32_t seed, int bars, const Input& in, u
     return r;
 }
 
-static Input fixture(int bars) {   // a shock on the one of every bar, 127 and 100 alternating
+static Input fixture(int bars) {   // velocity 127 and 100 alternating
     Input in;
     for (int b = 0; b < bars; ++b) in.push_back({(Tick)b * kTicksPerBar, (uint8_t)(b & 1 ? 100 : 127)});
     return in;
@@ -65,7 +62,7 @@ static Input fixture(int bars) {   // a shock on the one of every bar, 127 and 1
 static const uint8_t* preset(int p) { return aftershock::kPreset[p].knobs; }
 static const char* name(int p) { return aftershock::kPreset[p].name; }
 
-// One roll from a single shock: the gaps between echoes (the first from the shock) and their velocities.
+// The first gap is from the shock.
 struct Roll { std::vector<int> gaps; std::vector<int> vel; Hits hits; };
 static Roll roll(int p, Tick at = 0, uint8_t vel = 127) {
     const Run r = run(preset(p), kSeeds[0], bounds::kShapeBars + (int)(at / kTicksPerBar) + 1, {{at, vel}});
@@ -137,7 +134,6 @@ static void testShapes() {
     printf("  Seismic        %2zu echoes  gaps %s (per bar %d %d %d)\n", q.gaps.size(), list(q.gaps).c_str(), b1, b2, b3);
 }
 
-// The same input hits always give the same rolls: wherever the shock falls, and whatever the seed.
 static void testSameInputSameRoll() {
     for (int p = 0; p < aftershock::kPresets; ++p) {
         const Roll ref = roll(p);
@@ -154,7 +150,6 @@ static void testSameInputSameRoll() {
         CHECK(a.hits.size() == b.hits.size() && std::equal(a.hits.begin(), a.hits.end(), b.hits.begin(), [](const groove::Hit& x, const groove::Hit& y) {
                   return x.tick == y.tick && x.vel == y.vel && x.channel == y.channel;
               }), "%s: the seed changed the rolls at Mischief 0", name(p));
-        // A quieter shock gives a quieter, no longer roll.
         const Roll soft = roll(p, 0, 64);
         CHECK(soft.hits.size() <= ref.hits.size() && !soft.hits.empty() && soft.hits[0].vel < ref.hits[0].vel, "%s: a softer shock", name(p));
     }
@@ -189,7 +184,7 @@ static void testMischiefNeverOutshouts() {
         for (uint8_t shockVel : {(uint8_t)127, (uint8_t)70})
             for (uint32_t seed : kSeeds)
                 for (uint8_t m : {(uint8_t)48, (uint8_t)127}) {
-                    // one roll per run, each from a shock at a different tick, so the transport-keyed draws differ
+                    // At different ticks, so the transport-keyed draws differ.
                     for (Tick at : {(Tick)0, (Tick)500, (Tick)1001}) {
                         const Input in = {{at, shockVel}};
                         const size_t base = run(preset(p), seed, 6 + (int)(at / kTicksPerBar), in).hits.size();
@@ -252,7 +247,7 @@ static void testCycleLoops() {
             const Tick len = cyc * kTicksPerBar;
             std::vector<std::string> per(bounds::kBars / cyc);
             for (const groove::Hit& h : r.hits) per[h.tick / len] += std::to_string(h.tick % len) + "." + std::to_string(h.vel) + ";";
-            // CYCLE 1 with a 2-bar input (127, 100) loops only the shock's velocity it hears, so compare like with like.
+            // CYCLE 1 loops one bar of a 2-bar input (127, 100): compare like with like.
             const size_t step = cyc == 1 ? 2 : 1;
             for (size_t i = step; i < per.size(); ++i)
                 CHECK(per[i] == per[i % step], "%s CYCLE %d: cycle %zu differs", name(p), cyc, i);
@@ -280,16 +275,14 @@ static void testEnergySubset() {
     }
 }
 
-// Four rolls live; a fifth shock takes over the quietest, and the others keep rolling untouched.
-// Two rolls whose echoes land on one channel closer than kMinHitGap: the later is swallowed (testDenseInput).
 static void testPulseLimit() {
     const uint8_t* k = preset(aftershock::kCorridor);
-    // kMinHitGap apart, so no echo of one roll is swallowed by another's
+    // kMinHitGap apart, so no echo of one roll is swallowed by another's (testDenseInput).
     const Input four = {{0, 127}, {6, 110}, {12, 60}, {18, 90}};
     Input five = four;
     five.push_back({24, 120});
     const Run a = run(k, 0, 4, four), b = run(k, 0, 4, five);
-    auto from = [](const Run& r, Tick shock) {   // echoes of the roll started at `shock` (corridor: on its 48-tick grid)
+    auto from = [](const Run& r, Tick shock) {   // corridor: on its 48-tick grid
         std::vector<int> v;
         for (const groove::Hit& h : r.hits) if (h.tick % 48 == shock) v.push_back(h.vel);
         return v;
@@ -353,7 +346,6 @@ static void testFace() {
     CHECK(lit > 0, "the face drew nothing");
 }
 
-// The path the page dots ahead of a ball is the one it takes: begun and bounced by hand, a roll lands on the ticks it is heard on, and ends with it.
 static void testPathAhead() {
     for (int p = 0; p < aftershock::kPresets; ++p) {
         Slot s;

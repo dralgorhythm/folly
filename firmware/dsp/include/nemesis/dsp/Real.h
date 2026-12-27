@@ -1,10 +1,9 @@
 #pragma once
 
-// FIREFORK: the sample and state type of the effects' cores: double by default, float when NEMESIS_DSP_FLOAT is defined, which the Cortex-M7
-// firmware does: its FPU does float in hardware at one op per cycle, and double several times slower.
-//
-// Do NOT use unsuffixed literals in Real expressions in float builds without checking: `x * 0.5` is a double
-// multiply unless the build passes -fsingle-precision-constant (the firmware does for these files).
+// The effects' sample and state type: float with NEMESIS_DSP_FLOAT, which the board sets (the M7's FPU does float at one op a cycle, double
+// several times slower), double without.
+// On the board an unsuffixed literal is float only by -fsingle-precision-constant, which firmware/CMakeLists.txt gives to the files that name
+// this header: anywhere else `x * 0.5` is a double multiply.
 
 namespace nemesis::dsp
 {
