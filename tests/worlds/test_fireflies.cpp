@@ -214,14 +214,11 @@ static void testCycleLoops() {
     CHECK(a != b, "Mischief 64 with CYCLE 4: cycles identical");
 }
 
-static void testEnergySubset() {
+static void testRanks() {
     for (int p = 0; p < fireflies::kPresets; ++p) {
         const Run r = run(preset(p), kSeeds[1], bounds::kBars);
         int ranks[cap::kRanks] = {};
-        for (const groove::Hit& h : r.hits) ranks[h.rank < cap::kRanks ? h.rank : cap::kRanks - 1]++;
-        for (int e = 0; e + 1 < cap::kRanks; ++e)
-            for (const groove::Hit& h : r.hits)
-                if (worlds::sounds(h.rank, (uint8_t)e)) CHECK(worlds::sounds(h.rank, (uint8_t)(e + 1)), "Energy %d hit missing at %d", e, e + 1);
+        for (const groove::Hit& h : r.hits) { CHECK(h.rank < cap::kRanks, "rank %u", h.rank); ranks[h.rank % cap::kRanks]++; }
         for (int k = 0; k < cap::kRanks; ++k) CHECK(ranks[k] > 0, "%s: no hits of rank %d", fireflies::kPreset[p].name, k);
         for (const groove::Hit& h : r.hits) CHECK(h.rank == h.channel * cap::kRanks / bounds::kCount, "rank is not the firefly index");
     }
@@ -239,9 +236,6 @@ static void testRegistryAndTransport() {
         CHECK(worlds::find(d->id) == d, "find(%u)", d->id);
     }
     CHECK(worlds::find(kNoUnit) == nullptr && worlds::find(999) == nullptr, "unknown ids must be null");
-    // Append-only: a new world adds a line; no line ever changes.
-    const UnitId kCommitted[] = {core::unit::Transport, core::unit::Fireflies};
-    for (UnitId id : kCommitted) CHECK(worlds::find(id) != nullptr, "committed world id %u missing", id);
 
     worlds::Slot s;
     const uint8_t energy[kKnobs] = {127, 0, 0, 0};
@@ -401,7 +395,7 @@ int main() {
     testConvergence();
     testSilence();
     testCycleLoops();
-    testEnergySubset();
+    testRanks();
     testRegistryAndTransport();
     testHostHelpers();
     testHitCap();

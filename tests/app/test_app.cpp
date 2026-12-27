@@ -3428,7 +3428,7 @@ static void testReviewFindings() {
     {
         Rig r;
         partEd(*r.pj, 7).voices = 8; r.tap(7); r.key(Key::PartK); r.farTurn(3, 1);
-        ok(partEd(*r.pj, 7).type == PT_CATHODE && partEd(*r.pj, 7).voices == 5, "sampler with 8 voices made a CATHODE: 5 voices");
+        ok(partEd(*r.pj, 7).type == PT_CATHODE && partEd(*r.pj, 7).voices == 5, "sampler with 8 voices made a synth: 5 voices");
         r.key(Key::SongK); ok(partEd(*r.pj, 7).type == PT_SAMPLER && partEd(*r.pj, 7).voices == 8, "undo: a sampler with 8 again");
     }
     {

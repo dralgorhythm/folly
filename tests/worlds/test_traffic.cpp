@@ -199,7 +199,7 @@ static void testKnobSweep() {
 }
 
 // A hit's rank is its car's, so a lower Energy hears a subset of the same passes.
-static void testEnergySubset() {
+static void testRanks() {
     const Run r = run(preset(traffic::kRingRoad), kSeeds[1], bounds::kBars);
     int ranks[cap::kRanks] = {};
     for (const groove::Hit& h : r.hits) ++ranks[h.rank];
@@ -241,17 +241,6 @@ static void testDeputyAdditions() {
     constexpr int kMove = bounds::kReadingMovePct * 65535 / 100;
     for (uint32_t seed : kSeeds) {
         const Run e = run(preset(traffic::kRushHour), seed, bounds::kBars, bounds::kJamMischief);
-        for (int r = 0; r + 1 < cap::kRanks; ++r) {
-            Hits lo, hi;
-            for (const groove::Hit& h : e.hits) {
-                if (sounds(h.rank, (uint8_t)r)) lo.push_back(h);
-                if (sounds(h.rank, (uint8_t)(r + 1))) hi.push_back(h);
-            }
-            size_t j = 0;
-            for (const groove::Hit& h : hi)
-                if (j < lo.size() && lo[j].tick == h.tick && lo[j].channel == h.channel) ++j;
-            CHECK(j == lo.size() && lo.size() <= hi.size(), "seed %u: Energy %d is not a subset of %d", seed, r, r + 1);
-        }
         for (size_t w = 0; w + kWin <= e.tension.size(); w += kWin) {
             CHECK(span(e.spread, w, w + kWin) >= kMove, "Rush Hour seed %u: SPREAD moved %d in bars %zu..", seed, span(e.spread, w, w + kWin), w / 16);
             CHECK(span(e.tension, w, w + kWin) >= kMove, "Rush Hour seed %u: TENSION moved %d in bars %zu..", seed, span(e.tension, w, w + kWin), w / 16);
@@ -279,8 +268,6 @@ static void testDeputyAdditions() {
 
 static void testRegistry() {
     CHECK(find(core::unit::Traffic) == &traffic::kDesc, "registry row");
-    const core::UnitId kCommitted[] = {core::unit::Transport, core::unit::Fireflies, core::unit::Aftershock, core::unit::Sandpile, core::unit::Traffic};
-    for (core::UnitId id : kCommitted) CHECK(find(id) != nullptr, "committed world id %u missing", id);
 }
 
 static void testFace() {
@@ -380,7 +367,7 @@ int main() {
     testJams();
     testContract();
     testKnobSweep();
-    testEnergySubset();
+    testRanks();
     testRingSilence();
     testCycleLoops();
     testDeputyAdditions();

@@ -153,7 +153,7 @@ int main() {
         a.play(1, 0.3f);
         ok(dry && (a.s->ampHeld() & 1), "... and the other way round");
     }
-    if (fx::lane::find(unit::LaneCrease)) {   // a note's start reaches only the effects of its own lane
+    {   // a note's start reaches only the effects of its own lane
         Rig a;
         for (int p : {1, 2}) a.put(p, unit::LaneCrease, 1000);
         a.play(6, 4.0f);
