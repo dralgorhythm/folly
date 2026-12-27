@@ -413,13 +413,13 @@ static Mark recMark(const Ui& ui) {
 
 // The pill, on every page (design 5's permanent line): the page's name (a lock open: where it is), the key's printed cap when the page isn't
 // named for it (C1: EXCITE · FLT 1), the faces as dots (the arrows move them: design 11.2), then the ten lanes as marks with the selected one lit
-// (shape = source, lit = sounding, hollow = muted or left out by a solo). Returns its ends.
+// (shape = source, lit = sounding, hollow = muted). Returns its ends.
 // What the place seat says, the first row that holds (hints-and-state; one table, so a page never argues with the footer):
 //   0 a message (drawToast)
 //   1 a held key's job for the ten lane keys 4 LOCK: the step whose knobs these are
 //   2 HAND, CHORDS, MOD: a held layer        5 the place: whose · the key's page · its face (· what the keys are, when not lanes)
 //   3 KNOBS, GROUNDS: what a held key makes of the knobs or keys
-// then what is on beside it: SONG n/m, KEYS, LIT. REC, SOLO, TEMP and FILL stand before all of it as marks and hide none of it.
+// then what is on beside it: SONG n/m, KEYS, LIT. REC, TEMP and FILL stand before all of it as marks and hide none of it.
 static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, int& x0, int& x1) {
     const Ground& pat = ui.pattern();
     const Place pl = ui.place();
@@ -498,8 +498,8 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     if (walks && line.at >= 0) { if (line.at > line.n) along.add("NEXT"); else { if (line.at) along.num(line.at); else along.ch('-'); along.ch('/').num(line.n); } }
     const int moves = faces ? faces * kDot : along.empty() ? 0 : Canvas::measure(F::kMono400_16, along.c_str());
     int movesW = moves || walks ? moves + 2 * kArrowW : 0;
-    // before the words, a mark for what is on whatever the page: REC, SOLO, which silences the other lanes until it is let go, and TEMP and FILL while held
-    const Mark on[] = {recMark(ui), ui.soloing() ? Mark{"SOLO", kCapInk, false} : Mark{}, ui.tempHeld() ? Mark{"TEMP", kCapInk, false} : Mark{}, Mark{ui.swellHeld(), kCapInk, false},
+    // before the words, a mark for what is on whatever the page: REC, and TEMP and FILL while held
+    const Mark on[] = {recMark(ui), ui.tempHeld() ? Mark{"TEMP", kCapInk, false} : Mark{}, Mark{ui.swellHeld(), kCapInk, false},
                        plays && (ui.thrown(0) | ui.thrown(1)) ? Mark{"THROWN", kCapInk, false} : Mark{}};   // (the lanes' own lamps say which, where they stand)
     const auto markW = [](const Mark& m) { return m.word ? Canvas::measure(F::kDisplay600_16, m.word, 0) + 12 : 0; };
     int head = kPad;

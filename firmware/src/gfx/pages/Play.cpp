@@ -263,7 +263,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     drawWhoPlays(cv, pat, pj, ui.sel());
     for (int li = 0; li < kLanes; ++li) {
         const LaneHead& ln = pat.lanes[li];
-        const bool mute = !ui.laneHeard(li);   // (or a solo leaves it out)
+        const bool mute = !ui.laneHeard(li);
         const uint32_t lc = kPartHex[li];
         const bool sel = li == ui.sel();
         const int top = jr(kMainTop + kRowH * li), bot = jr(kMainTop + kRowH * (li + 1)) - 1;
@@ -306,7 +306,6 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         }
         const bool flips = f.wait.mutes >> li & 1;
         if (flips || (f.wait.into | f.wait.outOf) >> li & 1) waitMark(cv, f.wait, kMarkX - 10, top + 5, 20, 25, 4);
-        if (ui.soloed(li)) cv.text(F::kMono600_18, kMarkX, ty, "S", kGood, Align::Center);
         else if (mute || flips) {
             const bool card = !flips && ui.transport().cards.mutes(li) && !laneMuteSet(pj, ui.transport(), li);   // the M on a card: a card did it, and lifting it brings the lane back
             if (card) cv.fill(kMarkX - 10, top + 6, 20, 23, kCardStock, 255, 4);

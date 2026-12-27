@@ -111,10 +111,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
     bool deckHeld() const { return groundsHeld(); }      // L held: the lane keys are the Grounds, and type them into the song on DECK (design 13.1)
     bool harmonyHeld() const { return infoDown_; }   // INFO held: the lane keys are chords (H04b)
-    bool soloing() const { return solo_ != 0; }
-    bool soloed(int lane) const { return solo_ >> lane & 1; }
     bool muted(int lane) const { return laneMuted(pj_, tp_, lane); }   // by the hand, the song or a card (Transport.h)
-    bool laneHeard(int lane) const { return app::laneHeard(tp_.solo, lane, laneMuted(pj_, tp_, lane)); }   // not muted, or picked by a solo
+    bool laneHeard(int lane) const { return !laneMuted(pj_, tp_, lane); }
     const char* swellHeld() const { return fillHold_ == FH_FILL ? "FILL" : fillHold_ == FH_DRAIN ? "DRAIN" : nullptr; }   // FILL's key held, and what it does
     bool fxHeld() const { return fxDown_; }   // FX held: the lane keys throw their lanes
     bool modHeld() const { return modDown_; }     // MOD held: a turned knob is given to a mover
@@ -564,9 +562,6 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void copyKey();
     void pasteKey();
     void addKey();
-    void soloTakes(uint16_t lanes, int lane) override;
-    uint16_t soloHeard() const;
-    uint16_t solo_ = 0;        // a bit per lane picked
     void muteLane(int lane, bool now);   // flip its mute: on the bar line, `now`: on the next step; stopped: at once
     void postFill(uint8_t hold);   // FillHold
     void tempUp();

@@ -66,7 +66,6 @@ struct StubPanel : Panel {
     bool keyPressed = false;
     void setMode(Mode m, int) override { modeSet = (int)m; }
     void goBack() override { ++backs; }
-    void soloTakes(uint16_t, int) override {}
     bool recKeeps() const override { return false; }
     void selectLane(int i) override { ps.sel = i; }
     void selectPattern(int p) override { patternPicked = p; }

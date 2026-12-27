@@ -1617,25 +1617,6 @@ void Ui::postFill(uint8_t hold) {
 
 // MUTE lands on the bar line, SHIFT + MUTE at the next step (design: "everything lands on the bar line; SHIFT means now"). The audio
 // interrupt flips it on its step line (core/Landing.h); stopped, it flips here and now.
-void Ui::soloTakes(uint16_t lanes, int l) {
-    if (!solo_) return;
-    solo_ = (uint16_t)((solo_ & ~lanes) | 1u << l);
-    tp_.solo = soloHeard();
-}
-
-// The lanes a solo leaves: the ones picked, and what a FOLLOW lane among them follows, or it would have no hits.
-uint16_t Ui::soloHeard() const {
-    uint16_t m = solo_;
-    for (int l = 0; l < kLanes; ++l) {
-        if (!(solo_ >> l & 1)) continue;
-        const Ground& g = pattern();
-        int at = l;
-        for (int hop = 0; hop < kLanes && at < kLanes && heardFrom(g.lanes[at]) == SRC_FOLLOW; ++hop) at = g.lanes[at].follow;   // (as Sequencer::findFollowers)
-        if (at < kLanes) m |= (uint16_t)(1u << at);
-    }
-    return m;
-}
-
 void Ui::muteLane(int l, bool now) {
     Sound& so = pj_.sounds[l];
     Str<40> lab;
@@ -3267,7 +3248,6 @@ void Ui::tick() {
     momentsTick(now);
     cablesTick();
     if (!exportSess_.running()) keysRest();
-    if (!exportSess_.running()) tp_.solo = show_.on ? 0 : soloHeard();
     if (!exportSess_.running() && !show_.on) { lookUnsaved(now); keepWork(now); }
     switch (exportSess_.pump()) {
         case ExportSession::Pump::Idle: break;

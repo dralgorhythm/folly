@@ -6,21 +6,19 @@
 // kLedRows (LedRules.cpp), the first that asks wins:
 // The rows ask in the order Ui::layerDown hands the keys out, so the lights always say what a press would do now.
 //   - which lanes sound?    left M held: a lane that is not muted is on; one whose mute flips on the bar line blinks slowly until it does
-//   - which lanes are solo? SHIFT held on MIX: the lanes picked, none dark
-//   - which steps?          STEPS' grid: a step that plays is on, the cursor blinks slowly, an open lock blinks fast; keys 9 and 10 say a
-//                           page before / after
+//   - which steps?          STEPS held, or the keys turned to steps: a step that plays is on, the cursor blinks slowly, an open lock blinks fast
 //   - which step is locked? a lock open on a sound or FX page (keys 1-8 pick the locked step there): steps on, the locked one blinks fast
 //   - which cards?          DECK's key held: a lane key with a card in that slot of the hand is on, and blinks slowly while that card is on the
-//                           table (the key lifts it), fast while it waits for the bar line; an empty slot is dark. DECK's HAND too
+//                           table (the key lifts it), fast while it waits for the bar line; an empty slot is dark
 //   - which lanes are thrown? FX held: a lane thrown into a send is on
-//   - which chord?          INFO held: the degree the band is on; one that waits for the bar line blinks fast
-//   - where is the key?     KEYS: the key note and its octave (1 and 8) are on; a key that sounds is turned over. Lit notes: the lit ones, and a key whose
+//   - which chord?          INFO held, or the keys turned to chords: the degree the band is on; one that waits for the bar line blinks fast
+//   - where is the key?     the keys are notes: the key note and its octave (1 and 8) are on; a key that sounds is turned over. Lit notes: the lit ones, and a key whose
 //                           semitone is lit blinks slowly
-//   - what does the World say?  the page of a World that has the lane keys, while it plays (worlds/World.h HANDS): its own lights
+//   - what does the World say?  the keys turned to a World's own things (worlds/World.h HANDS): its own lights
 //   - which Grounds?        L held: a Ground something plays on is on, the one playing blinks slowly, the next one fast
-//   - which note?           STEP, a lane that follows the harmony: the key of the note at the cursor; playing, of the step that sounds
+//   - which note?           NOTES with the keys turned: the key of the note at the cursor; playing, of the step that sounds
 //   - which lanes move?     MOD: a lane with a mover at work is on; the selected one blinks slowly
-//   - which lane, and did it play?  everywhere else (and on STEP with SHIFT): the selected lane is on; a lane
+//   - which lane, and did it play?  everywhere else, and wherever SHIFT is held: the selected lane is on; a lane
 //                           still thrown blinks slowly; a lane that plays flips for a moment
 // A held key with a question of its own is a row above the page's (DECK's key and MUTE are).
 //

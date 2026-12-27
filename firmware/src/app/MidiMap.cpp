@@ -66,7 +66,7 @@ int noteOut(const Project& pj, int lane, int pitch, bool sampler) {
 }
 
 DBOY_COLD bool laneSends(const Project& pj, const Transport& tp, int lane) {
-    return (tp.wires.sends() & wires::kNotes) && channelOut(pj, lane) && pj.sounds[lane].out.plays != PLAYS_HERE && laneHeard(tp.solo, lane, laneMuted(pj, tp, lane));
+    return (tp.wires.sends() & wires::kNotes) && channelOut(pj, lane) && pj.sounds[lane].out.plays != PLAYS_HERE && !laneMuted(pj, tp, lane);
 }
 DBOY_COLD uint8_t drumOf(const Sound& s) {
     int note = s.midiNote;
