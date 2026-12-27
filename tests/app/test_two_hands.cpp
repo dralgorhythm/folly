@@ -2,6 +2,7 @@
 #include <stdio.h>
 
 #include "ScreenStates.h"
+#include "app/KeyMap.h"
 
 static int fails = 0;
 static void ok(bool is, const char* what) { if (!is) { ++fails; printf("FAIL %s\n", what); } }
@@ -60,9 +61,9 @@ void nineDots() {
     down(r, Key::Shift); ok(knob(r, 0) == "TEMPO", "nine dots changes no knob of HOME's"); up(r, Key::Shift); wait(r, 400);
     const int swing = r.pj->swing, tempo = r.pj->bpm;
     down(r, Key::Spare); ok(knob(r, 0) == "SWING", "the knob key: TEMPO's is SWING");
-    r.ui->turn(0, 1); ok(r.pj->swing == swing + 1, "... one a click"); up(r, Key::Spare);
-    r.ui->turn(0, 1); ok(r.pj->bpm == tempo && r.pj->swing == swing + 1, "let go in the middle of the turn: the rest of it does not go to TEMPO");
-    wait(r, 400); r.ui->turn(0, 1); ok(r.pj->bpm == tempo + 1, "... and the next turn does");
+    r.ui->handTurn(0, 1); ok(r.pj->swing == swing + 1, "... one a click"); up(r, Key::Spare);
+    r.ui->handTurn(0, 1); ok(r.pj->bpm == tempo && r.pj->swing == swing + 1, "let go in the middle of the turn: the rest of it does not go to TEMPO");
+    wait(r, 400); r.ui->handTurn(0, 1); ok(r.pj->bpm == tempo + 1, "... and the next turn does");
 }
 void cards() {
     Rig r; start(r);
@@ -264,10 +265,10 @@ void borrowed() {
     up(r, Key::Mixer); ok(back(), "... let go: the page and face it was pressed on");
     down(r, Key::Mixer); wait(r, 900); up(r, Key::Mixer); ok(r.ui->mode() == Mode::Mixer, "held long with nothing touched: it is a tap");
     tap(r, Key::Mixer); ok(back(), "the same key again: back there, not HOME");
-    down(r, Key::Mixer); wait(r, 120); r.ui->turn(0, 1); up(r, Key::Mixer); ok(r.ui->mode() == Mode::Mixer, "a tap with a knob on the move is a tap"); tap(r, Key::Mixer);
+    down(r, Key::Mixer); wait(r, 120); r.ui->handTurn(0, 1); up(r, Key::Mixer); ok(r.ui->mode() == Mode::Mixer, "a tap with a knob on the move is a tap"); tap(r, Key::Mixer);
     r.key(Key::Lane); wait(r, 400); const std::string tempo = value(r, 0);
-    down(r, Key::Mixer); wait(r, 260); r.ui->turn(0, 1); up(r, Key::Mixer);
-    for (int i = 0; i < 4; ++i) { wait(r, 50); r.ui->turn(0, 1); }
+    down(r, Key::Mixer); wait(r, 260); r.ui->handTurn(0, 1); up(r, Key::Mixer);
+    for (int i = 0; i < 4; ++i) { wait(r, 50); r.ui->handTurn(0, 1); }
     ok(r.ui->mode() == Mode::Play && value(r, 0) == tempo, "the end of a turn does not reach the page that comes back");
     wait(r, 400); r.ui->turn(0, 1); ok(value(r, 0) != tempo, "... the next one does");
     r.key(Key::Sub); r.key(Key::Right); wait(r, 50);
@@ -308,6 +309,63 @@ void behindTheKnobs() {
     const int low = r.pj->fx.punch[kPunchLow], own = r.sound(3).colour[engines::colour::LOW];
     down(r, Key::Spare); down(r, Key::Copy); up(r, Key::Copy); r.ui->turn(0, 3); up(r, Key::Spare);
     ok(r.pj->fx.punch[kPunchLow] > low && r.sound(3).colour[engines::colour::LOW] == own && r.ui->mixPages().page() == MixPages::LaneEq, "the lane's EQ: everything's behind it");
+}
+// A hand still turns as another knob takes the place of the one it is on: what is left of the turn reaches nothing, on every page and by every key that opens one
+void turnsStay() {
+    const Key pages[] = {Key::Lane, Key::Osc1, Key::Osc2, Key::Sub, Key::Flt1, Key::Flt2, Key::Grit, Key::ModK, Key::Amp, Key::Mixer, Key::Info, Key::SongK, Key::PartK};
+    int took = 0, kept = 0, later = 0;
+    const auto turned = [&](Rig& r, int k, const std::string& was, const std::string& how) {
+        if (knob(r, k) == was) return;   // (the same knob still: MIX's wait for the hand)
+        const Project before = *r.pj;
+        r.ui->handTurn(k, 2); r.ui->tick();
+        const bool same = !memcmp(&before, r.pj, sizeof(Project));
+        kept += same;
+        if (!same && ++took < 12) printf("   %s, knob %d: %s took what was left of %s's turn\n", how.c_str(), k + 1, knob(r, k).c_str(), was.c_str());
+        wait(r, 400);
+        const Project rested = *r.pj;
+        r.ui->handTurn(k, 2); r.ui->tick();
+        later += memcmp(&rested, r.pj, sizeof(Project)) != 0;
+    };
+    for (const bool all : {false, true}) for (const Key from : pages) for (int k = 0; k < 8; ++k) {
+        const std::string at = std::string(keymap::capRow(from)->words) + (all ? " of everything" : "");
+        const auto open = [&](Rig& r) { start(r); down(r, Key::Shift); lane(r, 3); up(r, Key::Shift); if (all) whole(r, from); else tap(r, from); wait(r, 400); };
+        { Rig r; open(r); const std::string was = knob(r, k); r.ui->handTurn(k, 1); wait(r, 30); down(r, Key::Spare); turned(r, k, was, at + ", the knob key down"); }
+        { Rig r; open(r); down(r, Key::Spare); wait(r, 400); const std::string was = knob(r, k); r.ui->handTurn(k, 1); wait(r, 30); up(r, Key::Spare); turned(r, k, was, at + ", the knob key up"); }
+        for (const Key to : pages) if (to != from) { Rig r; open(r); const std::string was = knob(r, k); r.ui->handTurn(k, 1); wait(r, 30); down(r, to); wait(r, 10); up(r, to); turned(r, k, was, at + " to " + keymap::capRow(to)->words); }
+    }
+    ok(!took, "what is left of a turn reaches no other knob");
+    ok(kept > 500 && later > 500, "... and after a rest that knob turns");
+    // another lane is picked: a lane's own knob is another one there, and one of everything's goes on
+    for (const bool plus : {false, true}) for (const Key from : {Key::Lane, Key::Flt1, Key::Flt2, Key::Grit, Key::Sub, Key::ModK, Key::Amp, Key::Mixer}) for (int k = 0; k < 8; ++k) {
+        Rig r; start(r); down(r, Key::Shift); lane(r, 3); up(r, Key::Shift); tap(r, from); wait(r, 400);
+        for (int i = 0; i < 3; ++i) { r.ui->handTurn(k, 1); wait(r, 20); }
+        if (plus) { down(r, Key::Up); wait(r, 10); up(r, Key::Up); } else { down(r, Key::Shift); r.ui->layerDown(5); r.ui->layerUp(5); up(r, Key::Shift); }
+        const Project before = *r.pj;
+        r.ui->handTurn(k, 2); r.ui->tick();
+        const bool still = !memcmp(&before, r.pj, sizeof before);
+        if (from != Key::Lane || k >= 4) { ok(still, "a lane's own knob stops as another lane is picked"); if (!still) printf("   %s, knob %d: %s\n", keymap::capRow(from)->words, k + 1, knob(r, k).c_str()); }
+        else if (k == 0) ok(r.pj->bpm > before.bpm, "... and TEMPO goes on");
+    }
+    // a step's key goes down in the middle of a lane knob's turn, and comes up again
+    for (int k = 0; k < 8; ++k) {
+        Rig r; start(r); down(r, Key::Shift); lane(r, 8); tap(r, Key::Sub); up(r, Key::Shift); wait(r, 400);
+        r.ui->handTurn(k, 1); wait(r, 30);
+        r.ui->layerDown(2); wait(r, 90);
+        const Project before = *r.pj;
+        r.ui->handTurn(k, 2); wait(r, 200); r.ui->handTurn(k, 2); r.ui->tick();
+        ok(!memcmp(&before, r.pj, sizeof before), "a step pressed in the middle of a turn: what is left is not that step's");
+        if (k == 5) { wait(r, 400); r.ui->handTurn(k, 2); r.ui->tick(); ok(memcmp(&before, r.pj, sizeof before) != 0, "... and after a rest it is"); }
+        r.ui->layerUp(2);
+    }
+    {
+        Rig r; start(r); tap(r, Key::Lane); wait(r, 400);
+        const auto told = [](Rig& r) { const char* const t = r.ui->toast(); return t && !strncmp(t, "ANOTHER KNOB NOW", 16); };
+        r.ui->handTurn(0, 1); wait(r, 30); tap(r, Key::Mixer);
+        r.ui->handTurn(0, 1); ok(!told(r), "the end of a turn is dropped without a word");
+        for (int i = 0; i < 40; ++i) { wait(r, 20); r.ui->handTurn(0, 1); }
+        ok(told(r), "a hand that goes on turning is told");
+    }
+    printf("turns: %d reached another knob, %d didn't, %d turned after a rest\n", took, kept, later);
 }
 void oneNameOnePlace() {
     for (const auto e : {core::unit::Prism, core::unit::Drum, core::unit::Sampler}) for (const Key k : {Key::Flt1, Key::Flt2, Key::Grit}) {
@@ -364,7 +422,7 @@ void knobHome() {
 int main() {
     shippedPresets();
     verbs(); eachLaneAtOnce(); borrowed(); borrowedUnderALock(); stepKept(); strip(); knobHome();
-    upALevel(); gold(); wholeMix(); behindTheKnobs(); oneNameOnePlace(); worldLook(); nineDots(); cards(); grounds(); pages(); longHolds(); chordsOnTheirPage(); handKnobs(); thoughtBetter(); deadKnob(); worldFace(); ontoAnotherPage(); oneAtATime(); tempo();
+    upALevel(); gold(); wholeMix(); behindTheKnobs(); oneNameOnePlace(); turnsStay(); worldLook(); nineDots(); cards(); grounds(); pages(); longHolds(); chordsOnTheirPage(); handKnobs(); thoughtBetter(); deadKnob(); worldFace(); ontoAnotherPage(); oneAtATime(); tempo();
     printf(fails ? "two hands: %d failed\n" : "two hands: ok\n", fails);
     return fails != 0;
 }

@@ -10,11 +10,8 @@ For each region (`tools/mem_ratchet.py`), `delta` is the used bytes minus the ba
 1. **Growth.** `delta` may not exceed the region's growth per PR.
 2. **Floor, once met, holds.** If the base has at least `floor` bytes free, the PR must too.
 3. **Floor not yet met is a ratchet.** If the base has less than `floor` free, `delta <= 0`.
-4. **ITCM has no free-bytes floor.** What it holds must fit `gen_itcm.py`'s default `--budget`; `tools/board_cost.py --itcm` picks the functions. `tools/itcm_cover.py` also walks the call graph from the render
-   and holds the hot bytes placed in ITCM to the line below. More than 512 B under fails: a renamed function would leave the voice in flash with every count unchanged.
-   More than 512 B over is a warning: raise the line. A real shrink lowers it, with the reason.
-
-ITCM hot bytes placed: 11172 B
+4. **ITCM has no free-bytes floor.** What it holds must fit `gen_itcm.py`'s default `--budget`; `tools/board_cost.py --itcm` picks the functions. `tools/itcm_cover.py` fails when a function in that list is
+   not at an ITCM address: a renamed one would leave with every count unchanged.
 
 Samples' room, at least: 5076 KB
 
