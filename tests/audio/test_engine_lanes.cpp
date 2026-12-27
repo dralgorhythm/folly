@@ -657,7 +657,7 @@ int main() {
             audio::VoicePool pool;
             pool.init(cap::kVoices);
             audio::EngineLanes h;
-            h.init(kSr, &pool, nullptr, nullptr);
+            h.init(kSr, &pool, nullptr);
             const Values plain(d->id);
             h.bind(0, d->id, how == 0 ? v : plain.engine, plain.colour, 1, 1);
             for (int i = 0; i < 2 * cap::kLanes; ++i) h.settleChanges();
