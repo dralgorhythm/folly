@@ -414,18 +414,9 @@ void Ui::verbLane(int i) {
 
 // Nine dots and the small ring, twice: the Ground is emptied, as nine dots and C or P take the whole of it
 void Ui::emptyGroundKey() {
-    const uint32_t now = clock_.nowMs();
-    if (!holds_.groundAsked || now - holds_.groundAt >= feel::kAgainMs || holds_.groundAsk != tp_.pat) {
-        holds_.groundAsked = true;
-        holds_.groundAt = now;
-        holds_.groundAsk = tp_.pat;
-        Str<16> what;
-        what.add("GROUND ").num(tp_.pat + 1);
-        say(Toast::DeleteAgain, what.c_str());
-        return;
-    }
-    holds_.groundAsked = false;
-    emptyPattern();
+    Str<16> what;
+    what.add("GROUND ").num(tp_.pat + 1);
+    if (confirmed(Ask::Ground, tp_.pat, Toast::DeleteAgain, what.c_str())) emptyPattern();
 }
 
 // The small ring held and a knob turned: the knob goes to the value a new sound, effect or World starts with. Its further clicks wait until the ring is up.

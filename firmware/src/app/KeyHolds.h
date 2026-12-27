@@ -29,7 +29,7 @@ struct KeyHolds {
     uint16_t worldTaps = 0;              // the lanes sent in or out of the World while it is held, a bit each
     uint32_t worldHolds = 0;             // which hold it is: all of one is one step of UNDO
     LaneHead worldHad[cap::kLanes];      // ... and how each lane was before
-    uint32_t borrowAt = 0, groundAt = 0;
+    uint32_t borrowAt = 0;
     int lent = 0;                        // the page it opened (Ui::spotShown)
     int front = -1;                      // the sound page the knob key turned over: what lies behind it is on show; -1: none
     bool seen = false;                   // ... and one of those knobs has turned: their own scene is there, until the key is let go
@@ -41,8 +41,6 @@ struct KeyHolds {
     int8_t copied = -1;                  // the lane C has just copied, not said yet
     int8_t clearLane = -1;               // the lane the small ring cleared last
     uint8_t homed = 0;                   // the knobs put back to their start in this hold, a bit each
-    bool groundAsked = false;
-    int groundAsk = 0;                   // ... which
 };
 
 }  // namespace app

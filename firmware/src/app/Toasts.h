@@ -153,6 +153,7 @@
     X(Recorder, "RECORDER")                                 \
     X(LanePlayedNothing, "LANE # PLAYED NOTHING")           \
     X(LanePrinted, "LANE # PRINTED")                        \
+    X(PrintedBars, "ONLY # BARS KEPT")                      \
     X(PrintedLocksLost, "PRINTED, # LOCKS LOST")            \
     X(GroundKept, "GROUND # KEPT")                          \
     X(KeptMerged, "KEPT, # DOUBLES MERGED")                 \
