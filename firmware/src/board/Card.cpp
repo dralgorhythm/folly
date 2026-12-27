@@ -1971,6 +1971,7 @@ void Card::goesTo(int slot) {
     leftGoes_ = slot != kWorkSlot;
     if (leftGoes_) left_ = app::Left::OnItsWay;
 }
+uint8_t Card::keepStep() const { return gKeep.step; }
 bool Card::packing() const { return gKeep.step == KeepJob::Pack; }
 void Card::packRest() { while (gKeep.step == KeepJob::Pack && keepSome() == Keep::More) {} }
 bool Card::ready(bool checked) {

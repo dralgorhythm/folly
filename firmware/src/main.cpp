@@ -236,8 +236,10 @@ static void keepPiece() {
     const bool left = board::card.leftGoes();   // (not the work: how it goes is leftEnds')
     const uint32_t t0 = HAL_GetTick();
     Keep k;
+    const uint8_t step = board::card.keepStep();
     do k = board::card.keepSome(); while (k == Keep::More && gKeep.atStop && HAL_GetTick() - t0 < 10);
     if (k == Keep::Idle) return;
+    if (const uint32_t took = HAL_GetTick() - t0; !gKeep.atStop && took > gKeep.pieceMaxMs) { gKeep.pieceMaxMs = took; gKeep.pieceStep = step; }
     (gKeep.atStop ? gKeep.inPass : gKeep.inPlayPass) = true;
     if (k == Keep::More || left) return;
     if (!gKeep.atStop) ++(k == Keep::Done ? gKeep.playing : gKeep.playingFailed);

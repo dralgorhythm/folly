@@ -150,6 +150,7 @@ class Card {
     bool beginKeep(const app::Project& pj, const app::WorkPlace& at, const app::SampleLib& lib, bool stays = false);
     void packRest();
     bool packing() const;
+    uint8_t keepStep() const;   // what keepSome does next: 0 nothing, 1 packs, 2 and 3 look at the files there are, 4 reads the last one, 5 opens, 6 writes 4 KB or closes, 7 reads back
     Keep keepSome();
     // A slot's song that a load left with changes no save holds, by keepSome too: to LEFTn.DBP and .BAK, taken in turn, with the save it was made from. Once
     // the slot holds another save it is not looked at any more, and is written over (app::CardStore::keepLeft). At a card not yet checked it waits for the check, which goes on a piece a pass. `stays`: as in beginKeep.
