@@ -22,6 +22,8 @@
 #include "app/Ui.h"
 #include "audio/Instrument.h"
 #include "audio/Sounds.h"
+#include "board/CableCount.h"
+#include "board/SessionParts.h"
 #include "midi/ControlMap.h"
 #include "midi/MidiParser.h"
 #include "../play/WorldProjects.h"
@@ -1151,6 +1153,59 @@ static void lanesOut() {
     }
 }
 
+// The card's cable run (board/SessionParts.h Cables), as the runner plays it: with both cables in, with none, with a message lost and with pulses that don't arrive
+static void cableRun() {
+    enum Cables { None, Both, Losing, NoSync };
+    static bool cabled;
+    static int out, in, errors, lose;
+    static std::vector<std::pair<double, midi::Event>> wire;
+    std::unique_ptr<Project> a(new Project);
+    makeSong(*a, "A SONG", 1, 120, 0);
+    for (const Cables how : {Both, None, Losing, NoSync}) {
+        Rig r(*a);
+        r.tp->wires.reset();
+        wire.clear(); out = in = errors = 0;
+        cabled = how != None;
+        lose = how == Losing ? 900 : 0;   // the message that never comes: in the first part
+        r.inst->setMidi(&r.in, [](const uint8_t* b, int n) {
+            static midi::Parser p;
+            out += n;
+            if (lose && !--lose) return true;
+            for (int i = 0; i < n; ++i) { midi::Event e; if (p.feed(b[i], e) && cabled) wire.push_back({gNow + 0.002, e}); }
+            if (cabled) in += n;
+            return true;
+        });
+        static bool pin;
+        pin = false;
+        if (how == Both || how == Losing) r.inst->setSyncPins([] { return pin; }, [](bool pulse, bool) { pin = pulse; });
+        else r.inst->setSyncPins([] { return false; }, [](bool, bool) {});
+        board::PartTour t(board::PartTour::Cables);
+        board::CableCount c;
+        const auto bytes = [&] { return board::CableCount::Bytes{(uint32_t)in, (uint32_t)out, (uint32_t)errors}; };
+        std::vector<std::string> lines;
+        r.key(Key::Play);
+        for (int i = 0; i < 400000 && !t.done(); ++i) {
+            while (!wire.empty() && wire[0].first <= gNow) { r.in.push(wire[0].second); wire.erase(wire.begin()); }
+            r.blocks(1);
+            if (i % 8) continue;   // (a pass of the main loop: 6 ms)
+            c.look(*r.pj, *r.tp);
+            const bool over = t.step(*r.ui, *r.pj, *r.tp, r.sv.now);
+            if (over) { char s[700]; c.line(s, sizeof s, *r.tp, bytes()); lines.push_back(s); printf("%s: %s", t.name(), s); }
+            if (over && t.at() == 2) ok(r.ui->place() == Place::Info, "the last part is on CABLES");
+            if (t.started()) c.begin(*r.tp, bytes());
+        }
+        ok(lines.size() == 3 && r.tp->playing, "three parts, and it still plays");
+        for (size_t i = 0; i < lines.size(); ++i) {
+            const auto says = [&](const char* w) { ok(lines[i].find(w) != std::string::npos, std::string(w) + " in " + lines[i]); };
+            says(how == None ? "midi=NONE" : how == Losing && i == 0 ? "midi=FAIL" : "midi=PASS");
+            says(how == None || how == NoSync ? "sync=NONE" : "sync=PASS");
+            says(i ? "rate=24" : "rate=2 ");
+            if (how == Both) says(i ? "loop_found=0" : "loop_found=1");
+            if (how == Both && i) says("notes_back=0");
+        }
+    }
+}
+
 int main() {
     projectFileInit();
     slicerInit();
@@ -1174,6 +1229,7 @@ int main() {
     thru();
     keysOnScreen();
     lanesOut();
+    cableRun();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

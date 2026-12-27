@@ -775,7 +775,7 @@ target_include_directories(slide_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fir
 target_link_libraries(slide_test PRIVATE fw_dsp)
 target_compile_options(slide_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME slide COMMAND slide_test)
-add_executable(midi_gear_test app/test_midi_gear.cpp ${_gear_srcs})
+add_executable(midi_gear_test app/test_midi_gear.cpp ${_gear_srcs} ../firmware/src/board/SessionParts.cpp ../firmware/src/board/SessionViews.cpp ../firmware/src/board/RandomHands.cpp)
 target_include_directories(midi_gear_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(midi_gear_test PRIVATE fw_dsp)
 target_compile_options(midi_gear_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
