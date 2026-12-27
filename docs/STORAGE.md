@@ -105,6 +105,10 @@ the change reads a newer song's lanes on other notes, and what it saves is lost 
 The mix's four movers (`Project::mixMovers`) are at the end of the effects' section, a song's and a kit's; a file without them has none. A target this build
 lacks stays as it is and moves nothing.
 
+A value a file doesn't have loads at the value that leaves the sound as it was, never at 0: a sound's and COLOUR's values carry their count, and a lane
+effect's record says `kNoValue` in each place its effect has no knob for. Records from before that (22 bytes, up to main 0fa1fefe) hold 0 there, so ROOM's
+DIFFUSION, PHASER's STAGES, STUTTER's LUCK and ICE's TONE are given their starting values when such a file loads (`getLaneEffect`).
+
 The mark went from 4 to 5 when a mover's FADE became a reading's GLIDE too, and a sound marked 4 still loads: the FADE of a mover that reads (a World, ENERGY, VEL) is
 taken as 0, because it was left over from a wave and nobody heard it. A preset has no such mark: one saved before with a mover on VEL, WHEEL or TOUCH may
 glide by the FADE left there. Accepted before the first release.
