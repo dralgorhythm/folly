@@ -578,6 +578,7 @@ void Ui::kitHome() {
 }
 
 void Ui::handTurn(int enc, int clicks) {
+    songs_.whole();   // (turnStrays asks what stands here now)
     layers();
     const bool known = clicks && enc >= 0 && enc < 8;
     if (known && turnStrays(enc)) return;
@@ -1871,6 +1872,8 @@ void Ui::otherSong() {
     turned_ = KeysAre::Lanes;
     memset(keys_.octave, 0, sizeof(keys_.octave));
     sourceMode_.otherSong();
+    worldMode_.otherSong();
+    slotPages_.otherSong();
     browser_.forget();
     throwsOver();
     exportSess_.setSong(pj_.rowLen ? kRowSong : 0);

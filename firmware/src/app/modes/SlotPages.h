@@ -61,6 +61,7 @@ class SlotPages final : public ModeController {
     bool key(Key k) override;
     uint32_t visit(const Bind& b) const override;
     void rest() override;
+    void otherSong() { leave(); }   // (an effect still being chosen was for the old one's lane)
     int recordAt() const;
 
    private:
