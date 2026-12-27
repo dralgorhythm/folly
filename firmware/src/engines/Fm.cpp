@@ -381,8 +381,8 @@ constexpr ParamDef kParamDefs[kParams] = {
 };
 int16_t asKnob(const int16_t* v, int i) { return dsp::held(kParamDefs[i], v[i]); }
 constexpr PageDef kPages[] = {
-    {"EXCITE", Group::Excite, {RATIO, FINE, INDEX, IDX_DECAY, FEEDBACK, VEL_IDX, IDX_HOLD, KEY_IDX}},
-    {"BODY",   Group::Body,   {TUNE, ATTACK, DECAY, SUSTAIN, RELEASE, CHORD, BEND, BEND_TIME}},
+    {"EXCITE", Group::Excite, {RATIO, FINE, INDEX, IDX_DECAY, FEEDBACK, KEY_IDX, IDX_HOLD, VEL_IDX}},
+    {"BODY",   Group::Body,   {TUNE, CHORD, BEND, BEND_TIME, ATTACK, DECAY, SUSTAIN, RELEASE}},
 };
 
 const char* needs(const int16_t* v, int p) {
