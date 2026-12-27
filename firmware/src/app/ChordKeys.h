@@ -1,6 +1,6 @@
 // A keyboard on MIDI IN sets the band's chord (M15; design 14.5, 14.6). The keys held are read as one of the key's chords: one finger is the chord
 // built on that note, more are the chord they fit best (a seventh, a ninth or an inversion is still its chord), from the parallel scale (BORROW)
-// when that fits better. Notes on midi::ControlMap::kChordChannel do it, and with HARMONY held every channel's (Instrument::chordNote).
+// when that fits better. Notes on the channel CHORDS ON names (app/Wires.h) do it, and with HARMONY held every channel's (Instrument::chordNote).
 //
 // Playing, a chord sounds from the next bar line, as a tapped one does (Harmony::tap), and holding the keys keeps it bar after bar; let go,
 // the progression goes on. Stopped, each chord is written at HARMONY's slot cursor. Pure logic, main loop: Ui::chordKeys acts on what poll says.

@@ -5973,6 +5973,17 @@ static void testGlobalAndMod() {
     ok(r.val(1) == "OFF", "no channel sets the chord");
     r.ui->keyUp(Key::Spare);
     ok(!memcmp(&song, r.pj, sizeof(Project)), "none of it is the song's");
+    {   // CABLES.TXT keeps names and places in a list: neither may move (a new one goes at the end, here and there)
+        const char* const kKept[] = {"CLOCK IN:IGNORE,FOLLOW", "PULSES IN:IGNORE,FOLLOW", "RATE IN:1 A BEAT,2 A BEAT,4 A BEAT,8 A BEAT,24 A BEAT,48 A BEAT", "SENDS:ALL,CLOCK+START,NOTES+CLOCK,NOTES,OFF",
+                                     "RATE OUT:1 A BEAT,2 A BEAT,4 A BEAT,8 A BEAT,24 A BEAT,48 A BEAT", "PULSES OUT:WITH PLAY,ALWAYS,OFF", "KEYS PLAY:LANE ON SCREEN,BY CHANNEL", "THRU:OFF,ON", "SONG CHANGE:OFF,ON", "CHORDS ON:"};
+        int i = 0;
+        for (const char* kept : kKept) {
+            std::string now = std::string(kWires[i].name) + ":";
+            for (int c = 0; kWires[i].choices && c <= kWires[i].top; ++c) now += std::string(c ? "," : "") + kWires[i].choices[c];
+            ok(!now.compare(0, strlen(kept), kept), "a kept setting means what it did: " + now);
+            ++i;
+        }
+    }
     r.tp.playing = 1;
     r.ui->midiKnobs();
     ok(r.sv.cableWrites == 0, "nothing is written while it plays");

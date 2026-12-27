@@ -1,6 +1,6 @@
 // How the four sockets are used: who leads, how fast the SYNC sockets count, what goes out. The instrument's own, never a song's: a loaded song changes
 // none of it, and it is kept in MY FOLLY/CABLES.TXT. A new setting is a row at the end of kWires. The panel writes a value, the audio interrupt reads it:
-// a byte each, and no two have to change together. Who leads and why: docs/MIDI.md.
+// a byte each, and no two have to change together. The file keeps a choice by its place in its list, so a list grows at its end too (ctest app holds them). Who leads and why: docs/MIDI.md.
 #pragma once
 #include <stdint.h>
 #include <string.h>

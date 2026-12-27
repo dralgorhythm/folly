@@ -98,9 +98,9 @@ same channels.
 
 **THRU** sends on what comes in at MIDI IN, notes and controls but no clock (Folly sends its own, or the one it follows).
 
-**OUT cabled into IN**, straight or through a machine with its own THRU, brings Folly's own messages back. They never lead it and never go out again. When eight in a row
-have come back in the order they went, notes and clock together, the screen says `OUT GOES INTO IN` and from then on each is dropped as it returns, so no lane plays twice
-(`midi/Echo.h`). A key you strike yourself is always heard.
+**OUT cabled into IN**, straight or through a machine with its own THRU, brings Folly's own messages back. They never lead it and never go out again. When eight notes or controls
+in a row have come back in the order they went, and no clock tick between them is missing, the screen says `OUT GOES INTO IN` and from then on each is dropped as it returns, so no lane plays twice
+(`midi/Echo.h`). Ticks alone prove nothing: another machine's are the same. A key you strike yourself is always heard.
 
 ## A keyboard that sets the chord
 
