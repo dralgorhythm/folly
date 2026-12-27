@@ -1237,6 +1237,42 @@ static uint8_t vel127(float vel01) {
     return (uint8_t)(v < 1 ? 1 : v > 127 ? 127 : v);
 }
 
+// Three notes for a sound on trial, on a lane with none. (As moveMix)
+__attribute__((noinline)) void Instrument::previewNotes(int frames) {
+    const uint64_t end = clock_ + (uint64_t)frames;
+    bool live = false;
+    for (PreviewNote& pn : preview_) {
+        if (pn.state == 0 && pn.at < end) {
+            const int k = allocNote(previewPart_, pn.midi, true);
+            Ev e;
+            e.on = 1;
+            e.part = (uint8_t)previewPart_;
+            e.offset = (int16_t)(pn.at > clock_ ? pn.at - clock_ : 0);
+            e.vel = 100.0f / 127.0f;
+            e.live = 1;
+            if (k >= 0) {
+                e.note = (uint8_t)k;
+                e.gen = notes_[previewPart_][k].gen;
+                if (queue(e)) { pn.slot = (int8_t)k; pn.gen = e.gen; pn.state = 1; }
+                else { notes_[previewPart_][k].used = false; pn.state = 2; }
+            } else {
+                pn.state = 2;   // no slot: this note is skipped
+            }
+        }
+        if (pn.state == 1 && pn.off < end) {
+            Ev e;
+            e.on = 0;
+            e.part = (uint8_t)previewPart_;
+            e.note = (uint8_t)pn.slot;
+            e.gen = pn.gen;
+            e.offset = (int16_t)(pn.off > clock_ ? pn.off - clock_ : 0);
+            if (!queue(e)) endLaneNote(previewPart_, pn.slot, pn.gen);
+            pn.state = 2;
+        }
+        live = live || pn.state != 2;
+    }
+    if (!live) previewPart_ = -1;
+}
 __attribute__((noinline)) void Instrument::keepTrial() {   // (as moveMix)
     trialStep_ = kTrialKept;
     if (trialOn_ >= 0) leaving_ |= 1u << trialOn_;
@@ -1623,8 +1659,9 @@ void Instrument::updateMovers(int frames) {
     const uint32_t mix = 1u << app::kMixLane;
     if (const bool quiet = movers_.quiet(app::kMixLane, pj_->mixMovers); !quiet || moving_ & mix) {   // (gone quiet: one more block of zeros, as a lane)
         look();
-        // Every second block, and not one that starts notes, the song's dearest: the next one takes its time and its hits too
-        if (!(starts_ || !movers_.waits()) || !movers_.wait(b)) {
+        // Every second block, and not one with notes to start, the song's dearest: the next one takes its time and its hits too
+        const bool dear = starts_ || nev_ > lateEnds_;
+        if ((!dear && movers_.waits()) || !movers_.wait(b)) {
             moving_ = (moving_ & ~mix) | (quiet ? 0u : mix);
             const uint32_t filter = 1u << (app::MIX_RESO - app::MIX_FILTER) | 1u;   // (REPEAT and TAPE are held at a place, not swept)
             movers_.mix(pj_->mixMovers, pj_->fx.punch[app::kPunchModel] == fx::FxPunch::FILTER ? ~0u : ~filter, b, seq_->runSeed(), mixMoved_);
@@ -1819,42 +1856,7 @@ void Instrument::render(float* left, float* right, int frames) {
         }
     }
     if (useFx) wrote_ = 0;
-    // three notes for a sound on trial, on a lane with none
-    if (previewPart_ >= 0) {
-        const uint64_t end = clock_ + (uint64_t)frames;
-        bool live = false;
-        for (PreviewNote& pn : preview_) {
-            if (pn.state == 0 && pn.at < end) {
-                const int k = allocNote(previewPart_, pn.midi, true);
-                Ev e;
-                e.on = 1;
-                e.part = (uint8_t)previewPart_;
-                e.offset = (int16_t)(pn.at > clock_ ? pn.at - clock_ : 0);
-                e.vel = 100.0f / 127.0f;
-                e.live = 1;
-                if (k >= 0) {
-                    e.note = (uint8_t)k;
-                    e.gen = notes_[previewPart_][k].gen;
-                    if (queue(e)) { pn.slot = (int8_t)k; pn.gen = e.gen; pn.state = 1; }
-                    else { notes_[previewPart_][k].used = false; pn.state = 2; }
-                } else {
-                    pn.state = 2;   // no slot: this note is skipped
-                }
-            }
-            if (pn.state == 1 && pn.off < end) {
-                Ev e;
-                e.on = 0;
-                e.part = (uint8_t)previewPart_;
-                e.note = (uint8_t)pn.slot;
-                e.gen = pn.gen;
-                e.offset = (int16_t)(pn.off > clock_ ? pn.off - clock_ : 0);
-                if (!queue(e)) endLaneNote(previewPart_, pn.slot, pn.gen);
-                pn.state = 2;
-            }
-            live = live || pn.state != 2;
-        }
-        if (!live) previewPart_ = -1;
-    }
+    if (previewPart_ >= 0) previewNotes(frames);
     // events in time order (they arrive in order per source; the previews may interleave)
     for (int i = 1; i < nev_; ++i)
         for (int j = i; j > 0 && ev_[j - 1].offset > ev_[j].offset; --j) { const Ev t = ev_[j]; ev_[j] = ev_[j - 1]; ev_[j - 1] = t; }

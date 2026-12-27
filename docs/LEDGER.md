@@ -217,7 +217,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.drum.kick | 2589 | Drum, KICK (two tones), as above |
 | colour.busy | 1860 | COLOUR on a mono lane: filter + envelope + drive |
 | colour.drift | 2383 | COLOUR busy as above with DRIFT at full: a drifted hit every 8 blocks (three draws, the level ramp on the lane sum, the tone moving the cutoff) |
-| colour.locks | 2346 | A step's COLOUR locks taking hold on ten lanes in one block: FILTER and PAN move on each. About 230 instructions a lane; a lock on PAN or LEVEL alone makes no libm call. The most a step can ask (five libm values on every lane) is about five times this |
+| colour.locks | 1896 | A step's COLOUR locks taking hold on ten lanes in one block: FILTER and PAN move on each. About 230 instructions a lane; a lock on PAN or LEVEL alone makes no libm call. The most a step can ask (five libm values on every lane) is about five times this |
 | world.fireflies | 5054 | Fireflies, Flams preset, 8 flies: one tick (a tick falls in at most one block) |
 | world.transport | 208 | Transport (world zero, plain steps), ENERGY 64: one tick |
 | world.aftershock | 394 | Aftershock, Seismic preset, a shock every beat (all rolls live): one tick |
@@ -264,7 +264,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.step | 144547 | The whole instrument on the same scene: its worst block in 600, the step where ten notes start (sampler hits, locked patches, voices, effects), with the main loop's `prebuild` before every block: the best case |
 | stress.first | 154863 | The first block a fresh instrument renders on the same scene, PLAY down, no warm-up: the step's ten starts with nothing built by an earlier block. What an engine builds on its first note lands only here |
 | stress.mix | 150816 | The full mix from PLAY with an amp, the chorus, the reverb and COMP on, the load of the block before and the cycle counter fed as on the board: worst of two seconds, the block where every effect wakes included. Without the block made ahead, one is late from about 180,000 (93%, K9) |
-| stress.mix.movers | 150937 | stress.mix with the mix's own four movers on FILTER, LOW, MID and HIGH, the dearest it has: about 3,900 more than stress.mix, most of it the filter and the EQ that are flat without them |
+| stress.mix.movers | 155658 | stress.mix with the mix's own four movers on FILTER, LOW, MID and HIGH, the dearest it has. The same block takes 150,756 with the movers worked out in it, 3,679 more than stress.mix's 147,077, most of it the filter and the EQ that are flat without them. They wait for the block after the notes (`MoverHost::wait`), and the start limiter spends the room on one more of the step's ten notes |
 | stress.movers | 158851 | stress.mix with the most movers there can be: four at work on every lane, a filter sweep, a sweep of the reverb send, a pan and a vibrato each. They add about 23,000 at the worst block. Under 180,000 because a note that waits for room waits until a given-up effect is gone (`kStartWait`, 16 blocks) |
 | stress.step.late | 142741 | The same as stress.step with no prebuild: every locked patch built in the interrupt. **The bound the governor must assume**: a pass of the main loop under a redraw (52-80 ms) can outlast a 16th |
 | stress.rest | 18938 | That instrument after STOP, rung out, its four sampled lanes silent: what a block costs before any sound. A silent lane is not mixed (22,356 when it was) |

@@ -1,4 +1,4 @@
-/* tools/board_cost.py --itcm: 183 functions, about 59392 B, that the songs' dearest blocks waited for, and its ITCM_KEPT */
+/* tools/board_cost.py --itcm: 185 functions, about 59392 B, that the songs' dearest blocks waited for, and its ITCM_KEPT */
 *(.text._ZN2fx10readLine16EPKsiiffPfi)
 *(.text._ZN2fx4Duck3hitEi)
 *(.text._ZN2fx4Duck6struckEPfii)
@@ -19,6 +19,7 @@
 *(.text._ZN2fx7FxPlate5blockEPKfPfS3_if)
 *(.text._ZN2fx7FxPlate6stagedILb0EEEvPKfPfS4_if)
 *(.text._ZN2fx7FxPlate7processEPKfPfS3_if)
+*(.text._ZN2fx4Ramp7advanceEi.isra.0)
 *(.text._ZN2fx7FxPunch7processEPfS1_i)
 *(.text._ZN2fx8FxReverb4leanEPKfPfS3_ib)
 *(.text._ZN2fx8FxReverb7processEPKfPfS3_i)
@@ -99,6 +100,7 @@
 *(.text._ZN5audio11EngineLanes6renderEiPfS1_i)
 *(.text._ZN5audio11EngineLanes6unlockERNS0_4LaneERNS0_4SlotE)
 *(.text._ZN5audio11SamplerPool7acquireEPNS_7SamplerEi)
+*(.text._ZN5audio6waveOfERKN3app5MoverE)
 *(.text._ZN5audio7Sampler11renderSpansERNS0_5VoiceEPfS3_i)
 *(.text._ZN5audio7Sampler11renderVoiceERNS0_5VoiceEPfS3_i)
 *(.text._ZN5audio7Sampler4readERNS0_5VoiceEPfi)

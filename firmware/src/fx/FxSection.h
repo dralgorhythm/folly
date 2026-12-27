@@ -40,7 +40,7 @@ class FxSection {
     void init(float sampleRate);   // allocates the delay lines and the reverb network: boot only
     void apply(const app::FxSettings& fx, int bpm, uint32_t made = 0);   // control rate: only what changed is pushed on. `made`: which composition `fx` is (Resolver::made; 0: not known), so the same one is not compared again
     void setPlace(float beat, bool playing, int frames) { rack_->setPlace(beat, playing, frames); }   // LaneRack::setPlace, before process()
-    void struck(uint32_t lanes) { rack_->struck(lanes); if (lanes) punch_.hold(); }
+    void struck(uint32_t lanes);   // the lanes whose notes start in the coming process(), a bit each
     void sound(int lane, int midi, bool with) { rack_->sound(lane, midi, with); }   // LaneRack::sound
     void forget(int lane) { rack_->forget(lane); }
     void setKey(uint8_t key, uint8_t scale) { rack_->setSong({rack_->song().bpm, key, scale}); }   // the song's, for the lanes' effects: once a block, a compare while it stays

@@ -297,6 +297,11 @@ void FxSection::moveStrip(int part, const float by[lane::LaneStrip::kKnobs]) {
     wantStrip(part);
 }
 
+void FxSection::struck(uint32_t lanes) {
+    rack_->struck(lanes);
+    if (lanes) punch_.hold();
+}
+
 void FxSection::flatStrips(bool on) {
     if (on == flat_) return;
     flat_ = on;

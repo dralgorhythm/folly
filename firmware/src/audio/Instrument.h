@@ -561,6 +561,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void meterLanes(int frames);
     void meterStarts();
     void keepTrial();
+    void previewNotes(int frames);
     float partGain_[app::kSounds] = {}, partGoal_[app::kSounds] = {};   // each lane's LEVEL as it plays, and where its knob is (glideLevels)
     static constexpr float kLevelMs = 10.0f;
     float main_ = 0.0f;   // MAIN's gain as it plays
