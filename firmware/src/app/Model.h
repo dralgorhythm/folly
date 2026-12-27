@@ -670,7 +670,7 @@ struct Project {
     uint16_t ampHeld;
     Sound sounds[cap::kLanes];           // lane i plays sounds[i]
     FxSettings fx;                       // shared effects; X04 re-keys the per-part rows (sends move to COLOUR, amps are insert slots)
-    Mover mixMovers[cap::kMovers];       // what moves the mix by itself (MixTarget): the song's, so a kit leaves them
+    Mover mixMovers[cap::kMovers];       // what moves the mix by itself (MixTarget): with the effects, so a kit brings its own
     Ground grounds[cap::kGrounds];
     SliceMap slices[kSliceMaps];         // these go with the sample, as today
     LoopFit loops[kLoopFits];

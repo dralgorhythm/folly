@@ -47,6 +47,7 @@ constexpr int slotRecord(uint8_t t) { return (t - MTGT_SLOT) / kSlotRoom; }
 constexpr int slotPoint(uint8_t t) { return (t - MTGT_SLOT) % kSlotRoom; }   // 0 its WET
 // From 160 the whole mix's own: what the song's four gold movers reach (Project::mixMovers), and no lane's does.
 enum MixTarget : uint8_t { MIX_FILTER = 160, MIX_RESO, MIX_WIDTH, MIX_LOW, MIX_MID, MIX_HIGH, MIX_INTO, MIX_PUMP, kMixTargetsEnd };
+static_assert(MTGT_SLOT + kSlotTargets <= MIX_FILTER, "a lane's targets end before the mix's begin");
 constexpr int kMixTargets = kMixTargetsEnd - MIX_FILTER, kMixLane = cap::kLanes;   // and the lane number they go by, where a number is asked for
 constexpr bool isMixTarget(uint8_t t) { return t >= MIX_FILTER && t < kMixTargetsEnd; }
 constexpr bool hasCentre(uint8_t target) { return target == MTGT_PITCH || target == MTGT_PAN || (target >= MTGT_LOW && target <= MTGT_HIGH) || target == MIX_FILTER || (target >= MIX_WIDTH && target <= MIX_HIGH); }   // a World swings both ways round it
@@ -55,7 +56,7 @@ enum MoverFollow : uint8_t { MFOL_SMOOTH = 0, MFOL_PER_HIT = 1, MFOL_PER_BAR = 2
 
 struct Mover {
     uint8_t source;       // MoverSource
-    uint8_t target;       // MoverTarget
+    uint8_t target;       // MoverTarget, or a MixTarget where it is the mix's
     uint8_t start;        // audio::WaveStart, for a wave
     uint8_t follow;       // MoverFollow, for a reading
     int16_t depth;        // -1000..1000: the target's whole way; 0 is off

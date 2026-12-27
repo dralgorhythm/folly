@@ -2203,6 +2203,7 @@ static void testMixMovers() {
     Sound& s = r.pj->sounds[r.ui->sel()];
     for (Mover& m : s.movers) m = Mover{};
     Mover* const mix = r.pj->mixMovers;
+    for (const int k : {kPunchLow, kPunchMid, kPunchHigh}) ok(fxDef(FX_PUNCH, k).a == -kToneDb && fxDef(FX_PUNCH, k).b == kToneDb, "a mover on the EQ reaches as far as the knob");
     r.shiftKey(Key::Amp);
     ok(r.ui->mode() == Mode::Movers && r.ui->wholeMix() && r.label(0) == "TO FILTER", "nine dots and MOD: the mix's: " + r.label(0));
     r.ui->turn(0, 20);

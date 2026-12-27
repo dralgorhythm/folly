@@ -72,7 +72,7 @@ __attribute__((optimize("Os"))) void groups(const int16_t* v, float sr, uint32_t
     const int f = v[FILTER];
     if (moved & kFilterGroup) {
         p.mode = f < 0 ? 0 : 2;
-        if (moved & bit(FILTER)) p.cutoffHz = f < 0 ? 20000.0f * powf(2.0f, 10.0f * (float)f * 0.001f) : 20.0f * powf(2.0f, 10.0f * (float)f * 0.001f);
+        if (moved & bit(FILTER)) p.cutoffHz = (f < 0 ? 20000.0f : 20.0f) * lean::fastExp2(10.0f * (float)f * 0.001f);   // (no libm: a sweep asks on every block)
         p.envOct = filterRuns(v) ? 5.0f * (float)v[ENV] * 0.001f : 0.0f;
     }
     if (moved & bit(RESO)) p.q = 0.7071f * powf(2.0f, 4.0f * (float)v[RESO] * 0.001f);

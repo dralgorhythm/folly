@@ -115,16 +115,15 @@ DBOY_COLD inline void tempHome(Project& pj, const TempLog& t) {
     for (int i = 0; i < t.n; ++i) if ((all || t.e[i].glide) && tempMine(pj, t, t.e[i])) tempPut(pj, t.e[i], t.e[i].home);
 }
 
-// A kit landed: the edits on the sounds and the effects held the old kit's values, and are void. `home`: they go home in it first (the old kit
+// A kit landed: the edits on the sounds, the effects and the mix's movers held the old kit's values, and are void. `home`: they go home in it first (the old kit
 // is kept, app/KitSwap.h).
 // `lane`: that lane's sound alone.
 DBOY_COLD inline void tempVoid(TempLog& t, Project* home = nullptr, int lane = -1) {
-    constexpr size_t kFrom = parts::kSounds, kFxAt = parts::kFx;
     if (!tempAway(t) && !t.gliding) return;
     bool any = false;
     for (int i = 0; i < t.n; ++i) {
         const uint32_t off = t.e[i].off;
-        if (lane >= 0 ? ofLaneSound(off, lane) : (off >= kFrom && off < kFrom + sizeof(Project::sounds)) || (off >= kFxAt && off < kFxAt + sizeof(Project::fx))) {
+        if (lane >= 0 ? ofLaneSound(off, lane) : parts::ofKit(off, off + 1)) {
             if (home && tempMine(*home, t, t.e[i])) tempPut(*home, t.e[i], t.e[i].home);
             t.e[i].off = kTempVoid;
             any = true;

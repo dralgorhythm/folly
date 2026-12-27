@@ -26,13 +26,14 @@ static_assert(offsetof(Project, name) == 0 && offsetof(Project, loud) + sizeof(P
 // What the device works out by itself (idle, ampHeld): before it the song's head, after it the sounds.
 constexpr size_t kOwnFrom = offsetof(Project, idle), kOwnTo = offsetof(Project, sounds);
 
-// The sounds and the effects, which lie together: with the kit id, what a kit replaces (app/KitSwap.h). After them the mix's movers, looked at with them.
+// The sounds, the effects and the mix's movers, which lie together: with the kit id, what a kit replaces (app/KitSwap.h).
 constexpr size_t kSounds = offsetof(Project, sounds), kFx = offsetof(Project, fx), kMixMovers = offsetof(Project, mixMovers), kSoundsTo = offsetof(Project, grounds);
+constexpr size_t kFxTo = kMixMovers + sizeof(Project::mixMovers);   // the effects with their movers: a kit's in one piece
 constexpr size_t soundAt(int lane) { return kSounds + (size_t)lane * sizeof(Sound); }
 constexpr size_t laneOf(size_t off) { return (off - kSounds) / sizeof(Sound); }   // (an offset before the sounds wraps past them)
-constexpr bool ofKit(size_t from, size_t to) {   // [from, to) lies in the sounds, the effects or the kit id
+constexpr bool ofKit(size_t from, size_t to) {   // [from, to) lies in the sounds, the effects with the mix's movers, or the kit id
     const auto in = [=](size_t at, size_t n) { return from >= at && to <= at + n; };
-    return in(kSounds, sizeof(Project::sounds)) || in(kFx, sizeof(Project::fx)) || in(offsetof(Project, kit), sizeof(Project::kit));
+    return in(kSounds, sizeof(Project::sounds)) || in(kFx, kFxTo - kFx) || in(offsetof(Project, kit), sizeof(Project::kit));
 }
 
 // The Grounds.

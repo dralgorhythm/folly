@@ -1623,10 +1623,13 @@ void Instrument::updateMovers(int frames) {
     const uint32_t mix = 1u << app::kMixLane;
     if (const bool quiet = movers_.quiet(app::kMixLane, pj_->mixMovers); !quiet || moving_ & mix) {   // (gone quiet: one more block of zeros, as a lane)
         look();
-        moving_ = (moving_ & ~mix) | (quiet ? 0u : mix);
-        const uint32_t filter = 1u << (app::MIX_RESO - app::MIX_FILTER) | 1u;   // (REPEAT and TAPE are held at a place, not swept)
-        movers_.mix(pj_->mixMovers, pj_->fx.punch[app::kPunchModel] == fx::FxPunch::FILTER ? ~0u : ~filter, b, seq_->runSeed(), mixMoved_);
-        mixDue_ = true;
+        // Every second block, and not one that starts notes, the song's dearest: the next one takes its time and its hits too
+        if (!(starts_ || !movers_.waits()) || !movers_.wait(b)) {
+            moving_ = (moving_ & ~mix) | (quiet ? 0u : mix);
+            const uint32_t filter = 1u << (app::MIX_RESO - app::MIX_FILTER) | 1u;   // (REPEAT and TAPE are held at a place, not swept)
+            movers_.mix(pj_->mixMovers, pj_->fx.punch[app::kPunchModel] == fx::FxPunch::FILTER ? ~0u : ~filter, b, seq_->runSeed(), mixMoved_);
+            mixDue_ = true;
+        }
     }
     movers_.heard();
     barPosValid_ = have;
