@@ -108,13 +108,6 @@ body.online .top .menubar{flex:none;width:auto;margin:0 auto 0 0;padding:0}
   .along #plate.open{--knob:36px;row-gap:1px;grid-template-rows:40px auto 40px repeat(6,minmax(34px,1fr)) minmax(46px,56px)}
   .along #plate.open .key svg{width:19px;height:19px} .along #plate.open .key .ch{line-height:19px}
 }
-@media (max-width:700px) and (max-height:700px) and (orientation:portrait){   /* a short phone, opened */
-  .online #plate.open{--knob:36px;row-gap:1px;grid-template-rows:40px auto 40px repeat(6,minmax(38px,1fr)) minmax(50px,60px)}
-  .online #plate.open .key svg{width:20px;height:20px} .online #plate.open .key .ch{line-height:20px}
-  .along #plate:not(.open){--knob:42px;grid-template-rows:46px auto 46px 40px minmax(40px,1fr) minmax(40px,1fr) minmax(54px,.8fr)} .along #plate:not(.open) .key:not(.step){margin:3px 4px} .along #plate:not(.open) :is([data-key=KNOBS],[data-key=SHIFT]) svg{width:26px;height:26px} .along #plate:not(.open) .key .ch{line-height:26px}
-  .along #plate.open{--knob:34px;grid-template-rows:35px auto 35px repeat(6,34px) minmax(46px,1fr)} .along #plate.open .key svg{width:17px;height:17px} .along #plate.open .key .ch{line-height:17px} .along #plate.open .key:not(.step) .nm{line-height:13px}
-}
-
 @media (max-width:700px) and (max-height:700px) and (orientation:portrait){   /* a short one: the picture gives way, so that the ten lanes are in sight */
   .online #plate:not(.open){--knob:36px;row-gap:1px;grid-template-rows:40px auto 40px 38px repeat(2,minmax(40px,1fr)) minmax(48px,1fr)} .online #plate:not(.open) .key:not(.step){margin:2px 4px;gap:0} .online #plate:not(.open) :is([data-key=LEFT],[data-key=RIGHT],[data-key=UP],[data-key=DOWN],#allKeys){margin:0} .online #plate:not(.open) .key svg,.online #plate:not(.open) [data-key=PLAY] svg{width:22px;height:22px} .online #plate:not(.open) .key .ch{font-size:18px;line-height:20px} .online #plate:not(.open) .key .nm,.online #plate:not(.open) .key.first .nm::after{font-size:12px;line-height:13px}
   .online #plate.open{--knob:36px;row-gap:1px;grid-template-rows:38px auto 38px repeat(6,minmax(38px,1fr)) minmax(42px,1fr)} .online #plate.open .key svg{width:17px;height:17px} .online #plate.open .key .ch{line-height:17px} .online #plate.open .key:not(.step) .nm{line-height:13px}
