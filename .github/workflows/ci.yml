@@ -20,6 +20,10 @@ concurrency:   # a commit on main has a run of its own, so a red one names its c
 permissions:
   contents: read
 
+env:   # a fetch that stands still for 30 s fails, and the checkout asks again (one stood for 14 minutes)
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_TIME: 30
+
 jobs:
   changes:
     runs-on: ubuntu-26.04
@@ -27,6 +31,7 @@ jobs:
     outputs:
       parts: ${{ steps.map.outputs.parts }}
       arm: ${{ steps.map.outputs.arm }}
+      costs: ${{ steps.map.outputs.costs }}
       web: ${{ steps.map.outputs.web }}
     steps:
       - uses: actions/checkout@v7
@@ -90,7 +95,7 @@ jobs:
 
       # what the sound benches answered for main's last run (tools/kept.py); the nightly run measures every sound
       - uses: actions/cache/restore@v6
-        if: matrix.part == 'rest' && github.event_name != 'schedule'
+        if: matrix.part != 'gate-2' && github.event_name != 'schedule'
         with: { path: .kept, key: "kept-main-${{ steps.image.outputs.version }}-${{ github.sha }}", restore-keys: "kept-main-${{ steps.image.outputs.version }}-" }
       - name: Quick checks
         env:
@@ -134,7 +139,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.arm == 'true'
     runs-on: ubuntu-26.04
-    timeout-minutes: 60   # a change to all 40 card kits is 120 songs on the simulated board, which took over 20 minutes by itself (#1593)
+    timeout-minutes: 30
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 400M
@@ -211,12 +216,6 @@ jobs:
         env:
           MAIN_COUNTS: base-counts.txt
         run: python3 tools/slice_report.py memory base-link.log pr-link.log firmware/build
-      - name: The dearest block of each Starter this changed   # seconds a Starter (tools/board_cost.py); nothing when no song or kit changed
-        if: github.event_name == 'pull_request'
-        run: git diff --quiet HEAD^1 -- content/deck/cards.json content/kits/factory.json content/kits/card.json content/phrases/factory.json || python3 tools/board_cost.py --starters HEAD^1
-      - name: The dearest block of each card kit this changed   # about 25 seconds a kit; a preset counts with the kits that play it
-        if: github.event_name == 'pull_request'
-        run: git diff --quiet HEAD^1 -- content/kits/card.json content/engines/presets.json || python3 tools/board_cost.py --kits HEAD^1
       - name: Kernel instructions (QEMU), start-up, stack, room
         if: github.event_name != 'pull_request'
         shell: bash
@@ -258,6 +257,39 @@ jobs:
       - uses: actions/cache/save@v6
         if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.built.outputs.missed != '0'
         with: { path: .ccache, key: "ccache-staged-${{ github.sha }}" }
+
+  # The dearest block of each Starter or card kit a pull request changes, on the simulated board (tools/board_cost.py): about 40 s of a processor a
+  # song. On machines of their own, so that they don't add to the firmware's job.
+  costs:
+    name: board cost, ${{ matrix.part }}
+    needs: changes
+    if: needs.changes.outputs.costs != '[]'
+    strategy:
+      fail-fast: false
+      matrix: { part: "${{ fromJSON(needs.changes.outputs.costs) }}" }
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60   # a change to all 40 card kits is 120 songs, which took over 20 minutes by itself (#1593)
+    env:
+      ARM_GNU_ROOT: /usr
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2   # HEAD^1: what a song or a kit was
+      - id: image
+        run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with: { path: .ci-debs, key: "debs-arm-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_apt.sh') }}" }
+      - run: tools/ci_apt.sh arm
+      - uses: actions/cache/restore@v6
+        with: { path: .ccache, key: "ccache-arm-${{ github.sha }}", restore-keys: ccache-arm- }
+      - name: Build
+        run: |
+          cmake -S firmware -B firmware/build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          cmake --build firmware/build -j"$(nproc)"
+      - run: python3 tools/board_cost.py --${{ matrix.part }} HEAD^1
 
   # The browser target: the same C++ compiled to WASM (what broke after #44 and needed #53), the kernels and play-through
   # against the host's goldens, then the site driven in the runner's headless Chrome (CHROME= picks the binary). The manual's PDF is not
@@ -347,7 +379,7 @@ jobs:
   # What a merge waits for. A job skipped because the one before it failed counts as passed on GitHub, so this one looks for itself.
   gate:
     name: gate
-    needs: [changes, quick, arm, web]
+    needs: [changes, quick, arm, costs, web]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
