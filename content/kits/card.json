@@ -5,7 +5,7 @@
     {"name": "ATTIC TAPES", "group": "TAPE", "starter": "S01", "about": "a cardboard-box band in an attic: cajon and rope snare, a clock for a shaker, voices for a keyboard",
      "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 60, "MODE": "1/8.", "FEEDBACK": 40, "TONE": 2200}, "REVERB": {"MODEL": "SPRING", "CHARACTER": 45, "DECAY": 1.6, "DAMP": 3500}},
      "sounds": [
-       {"role": "kick", "sample": "ATTIC KICK/Cajon Bass.wav", "set": {"SAMPLE PITCH": -3}, "level": 43, "colour": {"LOUD": 14, "DRIFT": 100}},
+       {"role": "kick", "sample": "ATTIC KICK/Cajon Bass.wav", "set": {"SAMPLE PITCH": -3}, "level": 44, "colour": {"LOUD": 14, "DRIFT": 100}},
        {"role": "snare", "sample": "ATTIC SNARE/Rope Snare Loose.wav", "colour": {"REVERB": 150, "LOUD": 17, "DRIFT": 200}, "level": 27},
        {"role": "hat", "preset": 207, "level": -32, "colour": {"LOUD": 27, "DRIFT": 250}},
        {"role": "perc", "sample": "SHED FOLEY/Mantel Tock.wav", "colour": {"REVERB": 200, "LOUD": 19, "DRIFT": 250}, "level": -81},

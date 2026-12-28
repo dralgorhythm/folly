@@ -1,6 +1,7 @@
 name: CI
 
 # On a pull request: the gate (check_all.sh --quick, in two halves), the firmware when an input of it changed, and the web build when the change edits it.
+# One that changes sounds or Starters also has every sound measured and their cost on the board, on machines of their own.
 # On every push to main: the same, and what is too slow for a pull request (check_all.sh --part rest). Main's runs write the compile caches that
 # pull requests read. A red main opens an issue. The nightly run does everything and measures every sound afresh.
 # Every job names its image, never ubuntu-latest: the audio goldens hold for one compiler and one glibc.
