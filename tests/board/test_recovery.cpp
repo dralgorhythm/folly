@@ -2,17 +2,9 @@
 // codec/Settle.h times the codec.
 #include <cstdio>
 
+#include "../core/Check.h"
 #include "board/Recovery.h"
 #include "codec/Settle.h"
-
-static int failures = 0;
-#define CHECK(c) \
-    do { \
-        if (!(c)) { \
-            std::printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); \
-            ++failures; \
-        } \
-    } while (0)
 
 // One chip on a two-wire bus. Open drain: a line is low if anyone pulls it.
 struct Bus {
@@ -223,7 +215,7 @@ int main() {
     whatCannotBeFreed();
     audioWatch();
     codecSettles();
-    if (failures) std::printf("%d FAILED\n", failures);
+    if (fails) std::printf("%d FAILED\n", fails);
     else std::printf("recovery: ok\n");
-    return failures != 0;
+    return fails != 0;
 }

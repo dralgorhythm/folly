@@ -13,24 +13,15 @@
 #include <utility>
 #include <vector>
 
+#include "../core/Check.h"
 #include "GrooveProxy.h"
+#include "HitGolden.h"
 #include "OwlsBounds.h"
 #include "gfx/Backdrop.h"
 #include "gfx/Canvas.h"
 #include "worlds/Owls.h"
 #include "worlds/Registry.h"
 #include "worlds/WorldHost.h"
-
-static int g_fail = 0;
-#define CHECK(c, ...) \
-    do { \
-        if (!(c)) { \
-            ++g_fail; \
-            printf("FAIL %s:%d: ", __FILE__, __LINE__); \
-            printf(__VA_ARGS__); \
-            printf("\n"); \
-        } \
-    } while (0)
 
 using namespace worlds;
 using namespace worlds::owls;
@@ -458,50 +449,6 @@ void testWhySilent() {
           "a CYCLE that ends with your turn says so");
 }
 
-uint64_t hashOf(const Hits& hs) {   // FNV-1a over every hit of a run
-    uint64_t x = 1469598103934665603ull;
-    auto mix = [&](uint32_t v) {
-        for (int i = 0; i < 4; ++i) {
-            x ^= (v >> (8 * i)) & 255;
-            x *= 1099511628211ull;
-        }
-    };
-    for (const groove::Hit& h : hs) {
-        mix(h.tick);
-        mix((uint32_t)h.channel << 24 | (uint32_t)h.vel << 16 | (uint32_t)h.value << 8 | h.rank);
-    }
-    return x;
-}
-
-void testGoldens(const std::string& path) {
-    std::string now;
-    for (int p = 0; p < kPresets; ++p)
-        for (uint8_t m : {(uint8_t)0, (uint8_t)48})
-            for (uint32_t seed : kSeed) {
-                const Run r = run(kPreset[p].knobs, lanes()[3].in, seed, m);
-                char line[128];
-                snprintf(line, sizeof line, "%s|%d|%u|%zu|%016llx\n", kPreset[p].name, m, seed, r.hits.size(),
-                         (unsigned long long)hashOf(r.hits));
-                now += line;
-            }
-    if (getenv("DBOY_UPDATE_GOLDEN")) {
-        FILE* f = fopen(path.c_str(), "wb");
-        CHECK(f, "cannot write %s", path.c_str());
-        if (f) {
-            fputs(now.c_str(), f);
-            fclose(f);
-        }
-        return;
-    }
-    std::string want;
-    if (FILE* f = fopen(path.c_str(), "rb")) {
-        char b[4096];
-        size_t n;
-        while ((n = fread(b, 1, sizeof b, f)) > 0) want.append(b, n);
-        fclose(f);
-    }
-    CHECK(now == want, "hit goldens differ from %s; got:\n%s", path.c_str(), now.c_str());
-}
 }   // namespace
 
 int main() {
@@ -519,8 +466,8 @@ int main() {
     testFace();
     testEveryStopIsSeen();
     testWhySilent();
-    const std::string here = __FILE__;
-    testGoldens(here.substr(0, here.find_last_of('/') + 1) + "golden/owls_hits.golden");
-    printf(g_fail ? "owls: %d FAILED\n" : "owls: all passed\n", g_fail);
-    return g_fail ? 1 : 0;
+    groove::testGolden(owls::kDesc, kSeed, [](int p, uint32_t seed, uint8_t mischief) {
+        return run(kPreset[p].knobs, lanes()[3].in, seed, mischief).hits;
+    });
+    return done();
 }

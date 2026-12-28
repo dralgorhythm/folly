@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "../core/Check.h"
 #include "core/capacity/Kits.h"
 #include "core/capacity/Phrases.h"
 #include "core/capacity/Screen.h"
@@ -43,14 +44,6 @@
 using namespace app;
 
 extern "C" Disk_drvTypeDef disk;
-extern int failures;
-#define CHECK(c) \
-    do { \
-        if (!(c)) { \
-            printf("FAILED %s:%d: %s\n", __FILE__, __LINE__, #c); \
-            ++failures; \
-        } \
-    } while (0)
 
 namespace memory {
 size_t sdramHeapBytesFree() { return 8u * 1024 * 1024; }

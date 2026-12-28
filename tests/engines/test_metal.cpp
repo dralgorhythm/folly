@@ -344,6 +344,5 @@ int main() {
     testVelBright();
     testChoke();
     testShedAndLanes();
-    std::printf("metal: %d checks, %d failed\n", gChecks, gFail);
-    return gFail ? 1 : 0;
+    return done();
 }

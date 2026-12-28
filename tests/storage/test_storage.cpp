@@ -9,20 +9,12 @@
 #include <string>
 #include <vector>
 
+#include "../core/Check.h"
 #include "FatAudit.h"
 #include "SdModel.h"
 #include "fatfs.h"
 
 extern "C" Disk_drvTypeDef disk;
-
-int failures = 0;
-#define CHECK(c) \
-    do { \
-        if (!(c)) { \
-            printf("FAILED %s:%d: %s\n", __FILE__, __LINE__, #c); \
-            ++failures; \
-        } \
-    } while (0)
 
 using Files = std::map<std::string, std::vector<uint8_t>>;
 
@@ -291,8 +283,8 @@ int main() {
     testCache();
     testFaults();
     testCard();
-    if (failures) {
-        printf("%d failed\n", failures);
+    if (fails) {
+        printf("%d failed\n", fails);
         return 1;
     }
     printf("storage: all passed\n");

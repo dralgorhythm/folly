@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "../core/Check.h"
 #include "SwitchyardBounds.h"
 #include "core/Random.h"
 #include "gfx/Backdrop.h"
@@ -18,17 +19,6 @@
 #include "worlds/Registry.h"
 #include "worlds/Switchyard.h"
 #include "worlds/WorldHost.h"
-
-static int g_fail = 0;
-#define CHECK(c, ...) \
-    do { \
-        if (!(c)) { \
-            ++g_fail; \
-            printf("FAIL %s:%d: ", __FILE__, __LINE__); \
-            printf(__VA_ARGS__); \
-            printf("\n"); \
-        } \
-    } while (0)
 
 using namespace worlds;
 using namespace worlds::switchyard;
@@ -689,6 +679,6 @@ int main() {
     const std::string here = __FILE__;
     testGoldens(here.substr(0, here.find_last_of('/') + 1) + "golden/switchyard_orders.golden");
     testFace(here.substr(0, here.find_last_of('/') + 1) + "../board/backdrops/");
-    printf("switchyard: %s (%d bytes of state)\n", g_fail ? "FAIL" : "ok", (int)sizeof(State));
-    return g_fail ? 1 : 0;
+    printf("switchyard: %s (%d bytes of state)\n", fails ? "FAIL" : "ok", (int)sizeof(State));
+    return fails ? 1 : 0;
 }

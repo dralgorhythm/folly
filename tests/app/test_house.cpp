@@ -1,19 +1,10 @@
 // STEP as a house (gfx/pages/House.cpp): every knob is seen in the picked lane's room, on a drum, a synth and a sampler
 // lane. `house_test DIR` leaves the pictures there.
+#include "../core/Check.h"
 #include "ScreenStates.h"
 
 using namespace app;
 namespace {
-int fails = 0;
-#define CHECK(ok, ...) \
-    do { \
-        if (!(ok)) { \
-            printf("FAIL %d: ", __LINE__); \
-            printf(__VA_ARGS__); \
-            printf("\n"); \
-            ++fails; \
-        } \
-    } while (0)
 const char* gOut = nullptr;
 
 using Shot = std::vector<uint16_t>;
@@ -336,6 +327,5 @@ int main(int argc, char** argv) {
     notes();
     opening();
     pictures();
-    if (!fails) printf("house: ok\n");
-    return fails != 0;
+    return done();
 }

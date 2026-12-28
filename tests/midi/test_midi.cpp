@@ -6,22 +6,13 @@
 #include <thread>
 #include <vector>
 
+#include "../core/Check.h"
 #include "midi/ControlMap.h"
 #include "midi/MidiOutRing.h"
 #include "midi/MidiParser.h"
 #include "midi/MidiTypes.h"
 
 using namespace midi;
-
-static int gFail = 0, gChecks = 0;
-#define CHECK(cond) \
-    do { \
-        ++gChecks; \
-        if (!(cond)) { \
-            ++gFail; \
-            std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); \
-        } \
-    } while (0)
 
 static std::vector<Event> parse(Parser& p, std::initializer_list<int> bytes) {
     std::vector<Event> out;
@@ -276,6 +267,5 @@ int main() {
     testQueue();
     testQueueTwoThreads();
     testControlMap();
-    std::printf("%d checks, %d failed\n", gChecks, gFail);
-    return gFail ? 1 : 0;
+    return done();
 }
