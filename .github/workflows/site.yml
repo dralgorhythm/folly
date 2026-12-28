@@ -64,6 +64,7 @@ jobs:
     needs: build
     runs-on: ubuntu-26.04
     timeout-minutes: 15
+    outputs: { url: "${{ steps.pages.outputs.page_url }}" }
     permissions:
       pages: write
       id-token: write   # Pages asks who deploys
@@ -73,3 +74,32 @@ jobs:
     steps:
       - id: pages
         uses: actions/deploy-pages@v5
+  # The address itself, as a visitor has it: the pages, the films and every lesson, in headless Chrome (web/test/site.mjs)
+  try:
+    needs: deploy
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env: { SITE: "${{ needs.deploy.outputs.url }}" }
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ inputs.ref || github.sha }}" }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: This commit is what the address answers with
+        run: |
+          for _ in $(seq 40); do
+            if curl -fsS "${SITE%/}/LICENSES.txt" | grep -F "commit $(tools/commit.sh)"; then exit 0; fi
+            sleep 15   # a copy on the way is kept for up to ten minutes
+          done
+          exit 1
+      - name: The pages
+        run: |
+          export CHROME="$(command -v google-chrome)"
+          node web/tools/make_start_page.mjs >/dev/null   # (site.mjs weighs it)
+          failed=0
+          install=install
+          curl -fsS "${SITE%/}/install.html" | grep -q -- -install.zip || install=   # before a release it has no download to try
+          for page in start online lesson lessons $install manual credits; do
+            node web/test/site.mjs "$SITE" --only "$page" || failed=1
+          done
+          exit $failed
