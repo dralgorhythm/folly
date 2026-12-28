@@ -189,8 +189,8 @@ static void hands() {
     int breaks = 0, finds = 0, takes = 0, keys = 0, lit = 0, kept = 0, playing = 0, looks = 0;
     std::vector<uint32_t> did[3];   // 0 and 1: the same seed; 2: the others
     std::string last[3];
-    // K21's runs, the first of them twice
-    constexpr int kRuns = 9, kFirst[] = {240, 240, 250, 260, 270, 280, 290, 300, 310, 320};
+    // K21's and K22's runs, the first of them twice
+    constexpr int kRuns = 12, kFirst[] = {240, 240, 250, 260, 270, 280, 290, 300, 310, 320, 330, 340, 350};
     for (int run = 0; run < kRuns + 1; ++run) {
         Rig r;
         static Project other;
@@ -553,6 +553,20 @@ int main() {
         check(r.pj->sounds[5].engine == core::unit::String && r.pj->sounds[6].engine == core::unit::Prism &&
                   r.pj->sounds[0].engine == core::unit::Drum,
               "the engines its names promise");
+    }
+    {
+        Rig r;
+        board::makeLiveScene(*r.pj);
+        check(std::string(r.pj->name) == "LEMON SODA", "a dear song");
+        const char* const faces[] = {"HOME", "SCOPE", "MIX", "FILTER", "FIRST", "COLOUR", "FILTER", "BODY"};
+        const std::vector<Part> parts = walk(r, board::ViewTour::Live);
+        for (size_t i = 0; i < parts.size(); ++i)
+            check(parts[i].face == faces[i / 2], parts[i].name + " opens " + parts[i].face);
+        for (const Sound& s : r.pj->sounds)
+            for (const fx::lane::Record& k : s.slots.rec) check(k.effect == core::kNoUnit, "FX stays empty");
+        check(r.pj->sounds[4].engine == core::unit::Prism && r.pj->sounds[5].engine == core::unit::String,
+              "the engines its names promise");
+        check(r.tp.playing, "and it still plays");
     }
     hands();
     printf("%d checks, %d failed\n", checks, bad);

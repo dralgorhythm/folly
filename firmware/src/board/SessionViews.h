@@ -10,8 +10,9 @@ namespace board {
 
 class ViewTour {
    public:
-    // Views: the pages that move most; Engines: each engine's scenes, and other pages
-    enum Kind : uint8_t { Views, Engines };
+    // Views: the pages that move most; Engines: each engine's scenes, and other pages; Live: the pages that draw the
+    // sound as it plays, in a song that leaves the main loop little time
+    enum Kind : uint8_t { Views, Engines, Live };
     explicit ViewTour(Kind k) : kind_(k) {}
     static int count(Kind k);
 
@@ -34,8 +35,9 @@ class ViewTour {
 };
 
 // What each kind looks at: the demo set with every lane in. Views: a STRING on lane 6. Engines: an engine each on the
-// first eight.
+// first eight. Live: LEMON SODA, its FM lane on PRISM.
 void makeViewsScene(app::Project& pj);
 void makeEnginesScene(app::Project& pj);
+void makeLiveScene(app::Project& pj);
 
 }   // namespace board

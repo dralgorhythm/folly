@@ -53,13 +53,17 @@ class Lcd {
     uint32_t tilesRastered = 0;   // tiles whose signature moved
     // In cycles, summed over frames since resetSplit(): list: drawing() to start(); hash: signatures and hashing; send:
     // the bus. maxPass: the longest resume(); maxWhole: from a start() until nothing is owed(), by the clock; mostList:
-    // the longest display list, bytes; lost: pictures that did not fit it, what is drawn last left out
+    // the longest display list, bytes; lost: pictures that did not fit it, what is drawn last left out; cut: those that
+    // ended with a rest owed(), so the panel showed parts of two
     struct Split {
         uint64_t list = 0, raster = 0, hash = 0, send = 0;
-        uint32_t frames = 0, tiles = 0, maxFrame = 0, maxPass = 0, maxWhole = 0, mostList = 0, lost = 0;
+        uint32_t frames = 0, tiles = 0, maxFrame = 0, maxPass = 0, maxWhole = 0, mostList = 0, lost = 0, cut = 0;
     };
     Split split;
-    void resetSplit() { split = Split{}; }
+    void resetSplit() {   // a picture half out counts from here
+        split = Split{};
+        since_ = ticks();
+    }
 
     static constexpr int kStripRows = 20, kTileW = 32;
     static constexpr int kFirstStrips = 5;

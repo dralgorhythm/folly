@@ -314,6 +314,7 @@ bool Lcd::resume(uint32_t budgetUs) {
     split.hash += spent_ - listT_ - rasterT_ - sendT_;   // signatures, hashing and comparing
     split.tiles += sent_;
     ++split.frames;
+    split.cut += cut;
     if (spent_ > split.maxFrame) split.maxFrame = spent_;
     if (!cut && ticks() - since_ > split.maxWhole) split.maxWhole = ticks() - since_;
     return true;

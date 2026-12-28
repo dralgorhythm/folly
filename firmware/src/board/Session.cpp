@@ -21,9 +21,9 @@ struct Table {
     const char* then = nullptr;
 };
 #define DBOY_TABLE(id, t, ...) {id, t, (int)(sizeof(t) / sizeof(t[0])), ##__VA_ARGS__}
-// The two cables come first, alone, as they go in and out only with the power off; a person's run waits for PLAY, so
-// the power can go once more. The rest needs nobody and goes by worth. K21B is the same commit with one option turned
-// round, and plays K21's loaded runs again. Then the release.
+// K21: the two cables come first, alone, as they go in and out only with the power off; a person's run waits for PLAY,
+// so the power can go once more. The rest needs nobody and goes by worth. K21B is the same commit with one option
+// turned round, and plays K21's loaded runs again. Then the release.
 constexpr int kWorldsSecs = 124;   // each World in turn, then four at once and with TEMP held
 const SessionRun kK21[] = {
     {"cables", 520, SessionScene::Demo, 1, LoadNone, 120, 4000, FxPlain, SessionParts::Cables},
@@ -64,8 +64,28 @@ const SessionRun kK21B[] = {
     {"twelve effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::Twelve},
     {"worlds", 520, SessionScene::Demo, 1, LoadNone, kWorldsSecs, 4000, FxPlain, SessionParts::Worlds},
 };
+// First the hands: what only a person can hear and see (docs/board_checks/start-keys-screen-light.md). Then the pages
+// that draw the sound, in a dear song, and K21's loaded runs.
+const SessionRun kK22[] = {
+    {"by hand", 520, SessionScene::Demo, 1, LoadByHand, 3600, 4000},
+    {"projects first", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Opens},
+    {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
+    {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
+    {"live pages", 520, SessionScene::Song, 1, LoadViews, 600, 4000},
+    {"engine views", 520, SessionScene::Engines, 1, LoadViews, 900, 4000},
+    {"saves and loads", 520, SessionScene::Kept, 1, LoadNone, 400, 4000, FxPlain, SessionParts::Saves},
+    {"keys gov", 520, SessionScene::Demo, 1, LoadNone, 90, 4000, FxPlain, SessionParts::Keys},
+    {"all at once", 520, SessionScene::AtOnce, 1, LoadNone, 120, 4000, FxPlain, SessionParts::AtOnce},
+    {"twelve effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::Twelve},
+    {"worlds", 520, SessionScene::Demo, 1, LoadNone, kWorldsSecs, 4000, FxPlain, SessionParts::Worlds},
+    {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
+    {"hands 330 to 339", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 330},
+    {"hands 340 to 349", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 340},
+    {"hands 350 to 359", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 350},
+};
 // K21B must come before K21: a name is found by how it begins
-const Table kTables[] = {DBOY_TABLE("K21B", kK21B, "PLAY"), DBOY_TABLE("K21", kK21, "K21B")};
+const Table kTables[] = {DBOY_TABLE("K21B", kK21B, "PLAY"), DBOY_TABLE("K21", kK21, "K21B"),
+                         DBOY_TABLE("K22", kK22, "PLAY")};
 // a player's build names none, so the linker leaves them all out
 const Table* gTable = kBoardSessions ? &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1] : nullptr;
 bool gPoweredOn = false, gAwaitPower = false, gAgain = false, gActive = false;
