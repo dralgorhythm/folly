@@ -7,7 +7,7 @@ const SEEN = "folly-lesson-play-it";
 const PLAY = 1;                 // (app::Key)
 const HELD_BARS = 0.5;          // a key to be held for a bar has been held by now
 const FAR_ENOUGH = 0.6;         // of the way the film turns a knob: by here it is heard
-const LAST = 'That was the first minute. Keep playing, or <a href="index.html#make-a-beat">make a first beat</a>.';
+const LAST = 'That was the first minute. Keep playing, or <a href="./#make-a-beat">make a first beat</a>.';
 
 const seen = () => { try { return !!localStorage.getItem(SEEN); } catch { return false; } };   // (a browser that keeps nothing shows it each time)
 const see = () => { try { localStorage.setItem(SEEN, "1"); } catch {} };

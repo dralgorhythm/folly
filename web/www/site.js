@@ -1,11 +1,11 @@
 "use strict";
 // The line at the top of every page.
 (() => {
-  const PAGES = [["index.html", "Guide"], ["online.html", "Play"], ["install.html", "Install"], ["manual.html", "Manual"], ["credits.html", "Credits"]];
-  const stem = (name) => name.replace(/\.html$/, "");   // (some hosts drop the .html)
-  const here = stem(location.pathname.split("/").pop() || "index");
-  const bar = document.getElementById("bar");
-  if (bar) bar.innerHTML = `<a class="logo" href="index.html">Folly</a><nav aria-label="Pages">` +
+  const PAGES = [["./", "Guide"], ["online.html", "Play"], ["install.html", "Install"], ["manual.html", "Manual"], ["credits.html", "Credits"]];
+  const stem = (name) => name.replace(/^(\.\/|index\.html|index)$/, "").replace(/\.html$/, "");   // (some hosts drop the .html)
+  if (/\/index(\.html)?$/.test(location.pathname)) history.replaceState(null, "", "./" + location.search + location.hash);   // the start page has one address
+  const here = stem(location.pathname.split("/").pop());
+  for (const bar of document.querySelectorAll(".menubar")) bar.innerHTML = `<a class="logo" href="./">Folly</a><nav aria-label="Pages">` +
     PAGES.map(([href, label]) => `<a href="${href}"${stem(href) === here ? ' aria-current="page"' : ""}>${label}</a>`).join("") + `</nav>`;
 
   // A phone set to larger text makes every word wider inside an app, whatever the page asks for. Reading text may grow; a label in a drawing, a name in a
