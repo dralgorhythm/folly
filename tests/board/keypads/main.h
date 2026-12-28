@@ -4,12 +4,16 @@
 struct GPIO_TypeDef {
     uint32_t IDR;
 };
-inline GPIO_TypeDef port[5];   // A, C, E, F, G: no encoder moves
+inline GPIO_TypeDef port[6];   // A, C, E, F, G: no encoder moves; D
 #define GPIOA (&port[0])
 #define GPIOC (&port[1])
 #define GPIOE (&port[2])
 #define GPIOF (&port[3])
 #define GPIOG (&port[4])
+#define GPIOD (&port[5])
+#define MX_X_INT_GPIO_Port GPIOD
+#define MX_A_INT_GPIO_Port GPIOA
+#define MX_B_INT_GPIO_Port GPIOA
 enum : uint32_t {
     ENCO_0A_Pin = 1,
     ENCO_0B_Pin = 2,
@@ -26,7 +30,10 @@ enum : uint32_t {
     ENCO_6A_Pin = 1,
     ENCO_6B_Pin = 1,
     ENCO_7A_Pin = 2,
-    ENCO_7B_Pin = 2
+    ENCO_7B_Pin = 2,
+    MX_X_INT_Pin = 1u << 11,
+    MX_A_INT_Pin = 1u << 14,   // clear of the encoders' stand-ins
+    MX_B_INT_Pin = 1u << 15
 };
 struct TIM_TypeDef {
     uint32_t CR1, PSC, ARR, EGR, SR, DIER;
