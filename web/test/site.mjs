@@ -161,7 +161,7 @@ async function startPage() {
   const size = zlib.gzipSync(fs.readFileSync(path.join(root, "web/www/index.html"))).length;
   ok(size < 140e3, `start: the page is light, ${Math.round(size / 1e3)} KB packed`);
   const early = await ev(`performance.getEntriesByType("resource").map((r) => r.name).filter((n) => n.includes("/film/"))`);
-  ok(early.length <= 2 && early.every((n) => n.endsWith(".jpg")), "start: a film and its picture wait until they are near: " + early.join(" "));
+  ok(early.length <= 2 && early.every((n) => n.endsWith(".avif")), "start: a film and its picture wait until they are near: " + early.join(" "));
   const lost = await ev(`[...document.querySelectorAll('a[href^="#"]')].map((a) => a.getAttribute("href")).filter((h) => !document.getElementById(h.slice(1)))`);
   ok(lost.length === 0, "start: every link in the page has a target: " + lost.join(" "));
   const ids = await ev(`[...document.querySelectorAll("[id]")].map((e) => e.id)`);
@@ -204,8 +204,10 @@ async function films() {
   ok(await ev(`${colour}.paused`), "start: a screen out of sight stands still");
   await ev(`${colour}.scrollIntoView({ block: "center", behavior: "instant" })`);
   await until(`!${colour}.paused && ${colour}.muted && ${playing} === 0`, 5000, "Colour's screen to move, without its sound");
+  ok(/-quiet\.mp4$/.test(await ev(`${colour}.currentSrc`)), "start: it moves from the small film: " + await ev(`${colour}.currentSrc`));
   await click("button.hear");
   await until(`${playing} === 1 && !${colour}.muted && document.querySelector("button.hear").getAttribute("aria-pressed") === "true"`, 5000, "Hear it to play Colour's sound");
+  ok(!/-quiet/.test(await ev(`${colour}.currentSrc`)), "start: and that one has its sound");
   await click("button.hear");
   await until(`${colour}.paused`, 3000, "a second tap to stop it moving too");
 }

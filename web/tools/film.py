@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Films the site's lessons and demos: every script in web/film, played on the instrument by tests/build/film_lessons (web/film/film.cpp says what a script can order).
-For each it writes web/www/film/NAME.mp4 (screen and sound), NAME.jpg (one picture of it, shown until it plays) and NAME.json (its steps, and every key,
+For each it writes web/www/film/NAME.mp4 (screen and sound), NAME.avif (one picture of it, shown until it plays) and NAME.json (its steps, and every key,
 knob and light). A script called sound-NAME makes only NAME's sound, sound-NAME.mp3; page-NAME is a screen the page runs by itself, so it is packed
-smaller. They are not in git: the release makes them, so they always show the
+smaller, and page-NAME-quiet.mp4 is the same without sound and smaller still (AV1), for a browser that plays it. They are not in git: the release makes them, so they always show the
 instrument it ships. The start page (web/tools/make_start_page.mjs) uses those it finds.
 
-    python3 web/tools/film.py [NAME ...]     film them all, or these (needs ffmpeg)
+    python3 web/tools/film.py [NAME ...]     film them all, or these (needs ffmpeg with libx264, libsvtav1 and libaom)
     python3 web/tools/film.py --check        play every script and film nothing: does each still work, and is its lesson as it was written? (ctest: films)
     python3 web/tools/film.py --lessons      write the lessons that are played along with on the panel's page (LESSONS), from the same scripts
     --tool PATH                              the filming tool, if it is not tests/build/film_lessons"""
@@ -37,15 +37,16 @@ def film(tool, name):
     # packed as a drawn screen that mostly stands still: a whole picture every 10 s is enough (nothing seeks in a film but to its start), and it is half the size
     with tempfile.TemporaryDirectory() as tmp:
         picture = f"{tmp}/picture.mp4"
+        quiet = ["-c:v", "libsvtav1", "-preset", "5", "-crf", "48", "-pix_fmt", "yuv420p", "-g", "300", "-movflags", "+faststart", f"{OUT}/{name}-quiet.mp4"]
         play = subprocess.Popen([tool, DATA, f"{SCRIPTS}/{name}.film", f"{tmp}/sound.wav", f"{OUT}/{name}.json"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=False)
         see = subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "960x540", "-r", "30", "-i", "-",
-                              "-c:v", "libx264", "-preset", "slower", "-tune", "animation", "-crf", "27" if name.startswith("page-") else "21", "-pix_fmt", "yuv420p", "-g", "300", picture], stdin=play.stdout, capture_output=True, text=True)
+                              "-c:v", "libx264", "-preset", "slower", "-tune", "animation", "-crf", "27" if name.startswith("page-") else "21", "-pix_fmt", "yuv420p", "-g", "300", picture, *(quiet if name.startswith("page-") else [])], stdin=play.stdout, capture_output=True, text=True)
         said = play.stderr.read().decode()
         if play.wait() or see.returncode:
             return (said + see.stderr).strip()
         both = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", picture, "-i", f"{tmp}/sound.wav", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k",
                                "-movflags", "+faststart", "-shortest", f"{OUT}/{name}.mp4"], capture_output=True, text=True)
-        still = subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{shown(f'{OUT}/{name}.json') * STILL:.2f}", "-i", f"{OUT}/{name}.mp4", "-frames:v", "1", "-q:v", "4", f"{OUT}/{name}.jpg"],
+        still = subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{shown(f'{OUT}/{name}.json') * STILL:.2f}", "-i", f"{OUT}/{name}.mp4", "-frames:v", "1", "-pix_fmt", "yuv420p", "-c:v", "libaom-av1", "-still-picture", "1", "-crf", "26", "-cpu-used", "4", f"{OUT}/{name}.avif"],
                                capture_output=True, text=True)
         return (both.stderr + still.stderr).strip()
 
@@ -77,6 +78,10 @@ def main(args):
     if not os.path.exists(tool):
         sys.exit(f"FAILED: no {tool}: ninja -C tests/build film_lessons")
     subprocess.run([sys.executable, f"{ROOT}/web/tools/make_data.py"], check=True, stdout=subprocess.DEVNULL)   # the sounds, as the page has them
+    if not checking and not lessons:
+        can = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True).stdout.split()
+        if missing := [e for e in ("libx264", "libsvtav1", "libaom-av1") if e not in can]:
+            sys.exit(f"FAILED: this ffmpeg cannot write {', '.join(missing)}: ffmpeg -encoders lists what it has")
     os.makedirs(OUT, exist_ok=True)
     with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
         wrong = {n: w for n, w in zip(names, pool.map(lambda n: (check if checking else teach if lessons else record if n.startswith("sound-") else film)(tool, n), names)) if w}
