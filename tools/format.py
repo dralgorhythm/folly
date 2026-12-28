@@ -35,8 +35,9 @@ def main():
         sys.exit(__doc__)
     found = shutil.which("clang-format") and subprocess.run(["clang-format", "--version"], capture_output=True, text=True).stdout
     if not found or VERSION not in found:
-        print("format: %s clang-format %s: python3 -m pip install clang-format==%s" % ("FAILED: needs" if "CI" in os.environ else "skipped, needs", VERSION, VERSION))
-        return "CI" in os.environ or args != ["--check"]
+        bad = "CI" in os.environ or args != ["--check"]
+        print("format: %s, needs clang-format %s: python3 -m pip install clang-format==%s" % ("FAILED" if bad else "skipped", VERSION, VERSION))
+        return bad
     files = git("ls-files", "*.h", "*.cpp")
     if args == ["--check"]:
         base = git("merge-base", "origin/main", "HEAD") or git("rev-parse", "-q", "--verify", "HEAD^1")
