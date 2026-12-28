@@ -109,7 +109,7 @@ alignas(16) unsigned char drumPatch[cap::kPatchBytes], drumVoice[cap::kVoiceByte
 engines::ModIn drumMod{};
 int drumBlock = 0;
 void drumPrepare(const char* preset) {
-    const engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
+    const engines::HitCtx ctx{kRate};
     engines::drum::kDesc.compile(engines::presetValues(engines::drum::kDesc, preset), ctx, drumPatch);
     for (unsigned char& b : drumVoice) b = 0;
     drumBlock = 0;
@@ -121,7 +121,7 @@ void drumRun() {
         ev.vel = 127;
         ev.step = core::kNoStep;
         ev.ratchet = 1;
-        const engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
+        const engines::HitCtx ctx{kRate};
         engines::drum::kDesc.start(drumVoice, drumPatch, ev, ctx);
     }
     void* vs[1] = {drumVoice};
@@ -164,7 +164,7 @@ void rungPrepare() {
     ev.vel = 127;
     ev.step = core::kNoStep;
     ev.ratchet = 1;
-    const engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
+    const engines::HitCtx ctx{kRate};
     engines::drum::kDesc.start(rungStruck, drumPatch, ev, ctx);
     void* vs[1] = {rungStruck};
     float sink[16] = {};
@@ -327,7 +327,7 @@ struct EngineLane {
     alignas(16) unsigned char voice[cap::kVoiceBytes];
     // the largest arena a registered engine or host row asks for
     alignas(16) unsigned char arena[engines::string::kArenaBytes];
-    engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
+    engines::HitCtx ctx{kRate};
     engines::ModIn mod{};
     int blocks = 0;
     void prepare(const engines::EngineDesc& desc, const int16_t* v) {
@@ -354,7 +354,6 @@ struct EngineLane {
         for (int i = 0; i < kBlock; i += 16) {   // C3's largest segment
             const int n = kBlock - i < 16 ? kBlock - i : 16;   // C3's largest segment
             d->render(vs, 1, patch, mod, outL + i, r ? r + i : nullptr, n);
-            mod.t += (uint32_t)n;
         }
     }
     // a new value every block, two semitones either way, as a mover or a hand on the wheel gives

@@ -17,7 +17,6 @@
 #include "core/ParamDef.h"
 
 namespace audio {
-struct SharedTables;
 class WaveBanks;
 }
 namespace app {
@@ -63,16 +62,15 @@ struct ListenPoint {
     ListenLaw law;
     int16_t by;
 };
+// What the host brings a sounding note. The wheel and the pressure come as movers, so in listen[] and bend.
 // listen[]: -1..1, held by the host per mode; an engine reads the points it names
 struct ModIn {
     float listen[cap::kListenPoints];
-    float bend, wheel, pressure;
-    uint32_t t;
+    float bend;
 };
 // bend: octaves, signed, 0 at rest, added up by the host (the MIDI wheel, the lane's PITCH movers). An engine with
-// kBends moves its sounding notes by it at control rate (GRAIN: its new grains); at 0 it changes no sample. t: the
-// lane's sample clock at this segment's start, so what moves with time is on one wave for all the lane's notes,
-// whatever their patches. samples: for an engine with kNeedsSamples. PROVISIONAL: app::SampleLib's shape is not part of
+// kBends moves its sounding notes by it at control rate (GRAIN: its new grains); at 0 it changes no sample.
+// samples: for an engine with kNeedsSamples. PROVISIONAL: app::SampleLib's shape is not part of
 // this contract, and a second such engine may change what is handed here. arena: this lane's SDRAM (arenaBytes), null
 // when that is 0. An engine that needs it keeps the pointer in its patch at compile. banks: the card's wavetable banks
 // (audio/WaveBanks.h), or null. An engine takes a Ref in compile, checks live() once per patch per block, and plays its
@@ -80,9 +78,8 @@ struct ModIn {
 // played (the governor does so in the audio interrupt): compile may leave out whatever those two do not read.
 struct HitCtx {
     float sampleRate;
-    const audio::SharedTables* tables;
-    const app::SampleLib* samples;
-    void* arena;
+    const app::SampleLib* samples = nullptr;
+    void* arena = nullptr;
     const audio::WaveBanks* banks = nullptr;
     bool costOnly = false;
 };

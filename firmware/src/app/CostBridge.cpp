@@ -67,7 +67,7 @@ static Rungs engineRungs(const Sound& so, const engines::EngineDesc* row) {
     Rungs r;
     if (!row || !row->compile || !row->cost) return r;
     alignas(16) unsigned char b[cap::kPatchBytes];
-    const engines::HitCtx ctx{kSr, nullptr, nullptr, nullptr, nullptr, true};
+    const engines::HitCtx ctx{kSr, nullptr, nullptr, nullptr, true};
     row->compile(so.params, ctx, b);
     r.cost[0] = row->cost(b);
     for (int k = 1; row->shed && k <= kEngineRungs && r.n < cost::kDetails - engines::colour::kShedRungs; ++k) {

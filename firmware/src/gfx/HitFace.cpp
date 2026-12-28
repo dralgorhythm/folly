@@ -56,7 +56,7 @@ void play(const engines::EngineDesc& d, const int16_t* v, const app::SampleLib* 
     e[mute] = 0;
     uint8_t *const patch = gPictureVoice.patch, *const voice = gPictureVoice.voice;
     memset(voice, 0, sizeof gPictureVoice.voice);
-    const engines::HitCtx ctx{kRate, nullptr, lib, nullptr};
+    const engines::HitCtx ctx{kRate, lib};
     d.compile(e, ctx, patch);
     core::NoteEvent ev{};
     ev.note = 60;
@@ -68,7 +68,6 @@ void play(const engines::EngineDesc& d, const int16_t* v, const app::SampleLib* 
     for (int at = 0; at < n; at += kSeg) {
         float seg[kSeg] = {};
         const uint32_t alive = d.render(voices, 1, patch, mod, seg, nullptr, kSeg);
-        mod.t += kSeg;
         for (int i = 0; i < kSeg; ++i) widen(out, at + i, n, seg[i]);
         if (!alive) break;
     }

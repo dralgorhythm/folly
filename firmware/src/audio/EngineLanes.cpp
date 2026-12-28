@@ -38,7 +38,7 @@ DBOY_COLD void EngineLanes::init(float sampleRate, VoicePool* pool, const app::S
         delete[] static_cast<unsigned char*>(L.arena);   // a second init (a host test) replaces it
         L.arena = arena ? new unsigned char[arena] : nullptr;
         arenaBytes_ = arena;
-        L.ctx = engines::HitCtx{sampleRate, nullptr, samples, L.arena, banks_};
+        L.ctx = engines::HitCtx{sampleRate, samples, L.arena, banks_};
         colour::reset(L.cs);
         endFade(L);
         L.heard = false;
@@ -626,14 +626,13 @@ void EngineLanes::render(int lane, float* l, float* r, int n) {
     if (L.rest) playRest(L, l, r, n);
     if (!L.d || sounding(lane) == 0) {
         colour(L, nullptr, nullptr, l, r, n);   // only while its own tail rings
-        L.clock += (uint32_t)n;   // in silence too: a free-running engine catches up from it
+        L.clock += (uint32_t)n;   // in silence too
         return;
     }
     float bl[kSeg], br[kSeg];
     const bool mono = (L.d->flags & engines::kMono) != 0;
     memset(bl, 0, sizeof bl);
     if (!mono) memset(br, 0, sizeof br);
-    L.mod.t = L.clock;
     if (L.slides) slideOn(L);
     renderVoices(L, bl, mono ? nullptr : br, n);
     if (!(fabsf(bl[n - 1]) < kGone && (mono || fabsf(br[n - 1]) < kGone))) endGone(L, bl, mono ? nullptr : br);

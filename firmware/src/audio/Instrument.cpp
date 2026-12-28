@@ -352,16 +352,10 @@ void Instrument::layBend(int p) {
     sampler_[p].setBend(mod_[p].bend);
 }
 void Instrument::ctlWheel(int p, float v) {
-    mod_[p].wheel = v;
     movers_.wheel(p, v);
-    lanes_->setMod(p, mod_[p]);
     sampler_[p].setWheel(v);
 }
-void Instrument::ctlPressure(int p, float v) {
-    mod_[p].pressure = v;
-    movers_.touch(p, v);
-    lanes_->setMod(p, mod_[p]);
-}
+void Instrument::ctlPressure(int p, float v) { movers_.touch(p, v); }
 
 fx::lane::LaneScope* Instrument::scopeOf(int lane) {
     fx::lane::LaneScope* s = lane >= 0 && lane < fx::lane::LaneScope::kRings ? fx_.scope() : nullptr;
