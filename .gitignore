@@ -16,6 +16,7 @@ __pycache__/
 /web/www/index.html
 /web/www/manual.html
 /web/www/credits.html
+/web/www/cheat-sheet.html
 /web/www/downloads/
 .ci-debs/
 /.emsdk/

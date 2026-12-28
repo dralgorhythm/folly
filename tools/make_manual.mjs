@@ -1,4 +1,4 @@
-// What tools/make_manual.sh runs: prints web/www/manual.html as the PDF. Node 22+, no packages.
+// What tools/make_manual.sh runs: prints web/www/manual.html as the PDF, and web/www/cheat-sheet.html as two, on A4 and on US Letter. Node 22+, no packages.
 //   node tools/make_manual.mjs URL      URL: `python3 web/serve.py PORT`, serving web/www
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -56,6 +56,19 @@ async function makePdf() {
   console.log(Object.keys(pages).length, "places found;", fs.statSync(pdf).size, "bytes");
 }
 
+async function makeSheet(name, w, h) {
+  await goto("cheat-sheet.html", "true");
+  await ev(`(() => { const s = document.createElement("style"); s.textContent = "@page{size:${w}mm ${h}mm}.cheat{--w:${w}mm;--h:${h}mm}"; document.head.append(s); return document.fonts.ready.then(() => 0); })()`);
+  await sleep(300);
+  const file = path.join(path.dirname(pdf), name);
+  fs.writeFileSync(file, await printed());
+  const pages = +spawnSync("pdfinfo", [file], { encoding: "utf8" }).stdout.match(/Pages:\s+(\d+)/)[1];
+  // (what does not fit is cut off without a word)
+  const over = await ev(`(() => { const px = document.querySelector(".side2").clientHeight, foot = document.querySelector(".cheat footer").offsetTop; return [...document.querySelectorAll(".cols>div")].some((d) => d.offsetTop + d.scrollHeight > foot) || document.querySelector(".side1").scrollHeight > px; })()`);
+  if (pages !== 2 || over) throw new Error(`${name} wants one sheet, two sides: ${pages} pages${over ? ", and words past the end of a side" : ""}`);
+  console.log(name, fs.statSync(file).size, "bytes");
+}
+
 (async () => {
   try {
     let targets;   // (a new machine's first Chrome can take over ten seconds to answer)
@@ -65,6 +78,9 @@ async function makePdf() {
     ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { const p = pending.get(d.id); pending.delete(d.id); d.error ? p.rej(new Error(JSON.stringify(d.error))) : p.res(d.result); } };
     await call("Runtime.enable"); await call("Page.enable");
     await makePdf();
+    await call("Emulation.setEmulatedMedia", { media: "print" });   // (so that what makeSheet measures is what prints)
+    await makeSheet("folly-cheat-sheet.pdf", 297, 210);
+    await makeSheet("folly-cheat-sheet-letter.pdf", 279.4, 215.9);
     await closeChrome();
     process.exit(0);
   } catch (e) { console.error(e); await closeChrome(); process.exit(1); }

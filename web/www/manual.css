@@ -123,7 +123,24 @@ kbd.k b{color:var(--soft)}
 .panel .lt{font:600 40px var(--read)}
 .panel .nm{font:600 16px var(--read);letter-spacing:-.02em;fill:var(--red)}
 
+/* the cheat sheet: the job on one line, the keys for it on the next */
+#sheet li>strong,.cheat li>strong{display:block}
+.sheet .nm,.sheet text.sh{font:600 17px var(--read)}
+.sheet .sh{fill:var(--blue);color:var(--blue);font-weight:600}
+.sheet text:not([class]){font:400 17px var(--read)}
+.sheet path.gl{stroke-width:4}
+.sheet-keys{display:none}
+#sheet{columns:2;column-gap:32px}
+#sheet>.ch-head,#sheet>.only-web,#sheet>figure,#sheet>.sheet-keys,#sheet>p{column-span:all}
+#sheet h3{break-after:avoid;margin-top:0}
+#sheet ul{list-style:none;padding:0;margin-bottom:24px}
+#sheet li{break-inside:avoid;border-top:1px solid var(--line);margin:0;padding:5px 0}
+
 @media screen and (max-width:860px){
+  .sheet{display:none}
+  #sheet{columns:1}
+  .sheet-keys{display:block}
+  .sheet-keys td:nth-child(3){color:var(--blue)}
   .side{grid-template-columns:minmax(0,1fr)}
   .toc{columns:1}
   .doc .knobs ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}

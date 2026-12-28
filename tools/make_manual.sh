@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The Folly manual as a PDF: web/www/downloads/folly-manual.pdf, made from web/www/manual.html.
+# The Folly manual as a PDF, web/www/downloads/folly-manual.pdf, and the cheat sheet beside it, on A4 and on US Letter.
 #   tools/make_manual.sh
 # The page and its pictures come first, from web/tools/make_manual_page.py (which also says what is stale). Headless Chrome then prints the page: once to find
 # what page each chapter falls on, and again with those numbers in the contents. Needs node, python3, Chrome (CHROME= picks the binary) and poppler's pdfinfo.
@@ -19,4 +19,4 @@ trap 'kill "$server" 2>/dev/null || true; pkill -f "user-data-dir=.*nemesis-manu
 for _ in $(seq 1 50); do curl -s -o /dev/null "http://localhost:$port/manual.html" && break; sleep 0.1; done
 
 node tools/make_manual.mjs "http://localhost:$port/"
-ls -l web/www/downloads/folly-manual.pdf
+ls -l web/www/downloads/*.pdf
