@@ -26,7 +26,8 @@ constexpr uint32_t kWater = 0x1a3640, kLit = 0xf4fbf2;
 constexpr Figure kDrop = {4, 2, 21, 32}, kBubble = {30, 14, 21, 21}, kCrown = {58, 4, 32, 32},
                  kFallen = {98, 6, 34, 30}, kPad = {4, 59, 36, 15}, kFrog = {45, 48, 27, 20}, kLeap = {79, 46, 28, 26},
                  kCalls = {111, 48, 27, 21}, kBlinks = {143, 48, 27, 20}, kLeaf = {180, 2, 64, 39},
-                 kMilo[] = {{181, 61, 22, 29}, {213, 61, 22, 29}};
+                 kMilo[] = {{181, 61, 22, 29}, {213, 61, 22, 29}},
+                 kPecker[] = {{2, 82, 10, 16}, {14, 82, 10, 16}, {26, 82, 10, 16}};   // at rest, drawn back, striking
 constexpr int kMostRings = 14;
 // px between rings: at the bottom of TUNE, at its top, and with a BEND over that
 constexpr float kWide = 45.0f, kTight = 15.0f, kClosest = 9.0f;
@@ -192,10 +193,18 @@ void pool(Canvas& cv, const Backdrop& cast, int cx, const Layer& l, const HitFac
               lit, 0, 255, 0, 0, s);
 }
 
+// A woodpecker on the far trunk strikes with every hit; one harder than half gets a second.
+void woodpecker(Canvas& cv, const Backdrop& cast, const Moves& m) {
+    const uint32_t since = m.past[0] < 150u || m.force < 0.5f ? m.past[0] : m.past[0] - 150u;
+    const Figure& f = kPecker[since < 60u ? 2 : since < 130u ? 1 : 0];
+    cv.figure(187 * kPx, 62 * kPx, f.w, f.h, cast, f.x, f.y, 0xd0342c, 0xd0342c);
+}
+
 }   // namespace
 
 void rainGarden(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     if (!in.cast) return;
+    woodpecker(cv, *in.cast, in.moves);
     pool(cv, *in.cast, kPoolX[0], layerOf(in.v, 0), in, lane);
     pool(cv, *in.cast, kPoolX[1], layerOf(in.v, dr::kLayerStride), in, lane);
     const Figure& milo = kMilo[swaying(in.moves.runMs, 4300) > 0.5f];

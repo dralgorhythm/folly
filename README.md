@@ -1,14 +1,14 @@
 <p align="center"><img src="docs/readme/folly.gif" width="820" alt="A pen drawing of the Drumboy Pro beside a cup of tea. Its real screen is running: owls answer each other in a barn, beads fall about in a hexagon, fireflies blink over a pond, and cars bunch up on the road. The lane keys light as each one plays."></p>
 
-<h3 align="center">A drum machine that plays small worlds.</h3>
+<h1 align="center">Folly, a drum machine that plays small worlds</h1>
 
-<p align="center">Free, open source firmware for the <a href="https://www.randomwaves.io/#drumboy-pro">Drumboy Pro</a> groovebox.<br>Ten lanes, played by hand, by steps, or by worlds with rules of their own.</p>
+<p align="center">Free, open source custom firmware for the <a href="https://www.randomwaves.io/#drumboy-pro">Randomwaves Drumboy Pro</a> groovebox.<br>Ten lanes, played by hand, by steps, or by worlds with rules of their own.</p>
 
 <p align="center"><b><a href="#play-it-in-your-browser">Play it</a></b> &nbsp;&nbsp;&nbsp; <b><a href="#put-it-on-a-drumboy">Put it on a Drumboy</a></b> &nbsp;&nbsp;&nbsp; <b><a href="#add-to-it">Add to it</a></b></p>
 
 ## Worlds
 
-A world is a neighbour with one habit. It runs by itself and plays your lanes: every time a grain topples, a bell swings or an owl answers, you hear a hit.
+A world is a neighbour with one habit. It runs by itself and plays your lanes: every time a grain topples, a bell swings or an owl answers, you hear a hit. The **[guide](https://fouronthefjord.org/folly/)** plays each of them for you.
 
 <p align="center">
 <img src="docs/readme/world-owls.png" width="32%" alt="Owls: five owls in scarves on a barn beam">
