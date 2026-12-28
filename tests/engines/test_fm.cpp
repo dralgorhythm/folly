@@ -47,7 +47,7 @@ static const Bound kBounds[] = {
 
 static float tailOf(const int16_t* v) {
     alignas(16) unsigned char patch[cap::kPatchBytes];
-    HitCtx ctx{kSr, nullptr, nullptr, nullptr};
+    HitCtx ctx{kSr};
     fm::kDesc.compile(v, ctx, patch);
     return fm::kDesc.tail(patch);
 }

@@ -56,7 +56,7 @@ struct Engine {
 unsigned count(const Engine& e) {
     Counter c;
     engines::ModIn mod{};
-    const engines::HitCtx ctx{kRate, nullptr, nullptr, arena};
+    const engines::HitCtx ctx{kRate, nullptr, arena};
     memset(voice, 0, sizeof voice);
     bool alive = false;
     for (int b = 0; b < e.every * e.strikes; ++b) {
@@ -74,10 +74,8 @@ unsigned count(const Engine& e) {
         void* vs[1] = {voice};
         float* r = (e.d.flags & engines::kMono) ? nullptr : outR;
         const uint32_t t0 = kSystCvr;
-        for (int i = 0; i < kBlock; i += kSeg) {
+        for (int i = 0; i < kBlock; i += kSeg)
             alive = e.d.render(vs, 1, patch, mod, outL + i, r ? r + i : nullptr, kSeg) != 0;
-            mod.t += (uint32_t)kSeg;
-        }
         const uint32_t t1 = kSystCvr;
         if (at > e.skip && alive) {
             c.ticks += (t0 - t1) & 0xFFFFFF;
@@ -88,7 +86,7 @@ unsigned count(const Engine& e) {
 }
 
 void row(const Engine& e, const char* preset, const int16_t* v, const char* what, int n, int rungs) {
-    const engines::HitCtx ctx{kRate, nullptr, lib, arena};
+    const engines::HitCtx ctx{kRate, lib, arena};
     if (e.d.init) e.d.init(arena, ctx);
     e.d.compile(v, ctx, patch);
     if (rungs) e.d.shed(patch, (uint16_t)((1u << rungs) - 1));

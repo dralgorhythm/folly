@@ -16,7 +16,6 @@
 #include "core/ParamDef.h"
 
 namespace audio {
-struct SharedTables;
 class WaveBanks;
 }
 namespace app {
@@ -62,15 +61,14 @@ struct ListenPoint {
     ListenLaw law;
     int16_t by;
 };
+// What the host brings a sounding note. The wheel and the pressure come as movers, so in listen[] and bend.
 // listen[]: -1..1, held by the host per mode
 struct ModIn {
     float listen[cap::kListenPoints];
-    float bend, wheel, pressure;
-    uint32_t t;
+    float bend;
 };
 // bend: octaves, 0 at rest, summed by the host (the MIDI wheel, the lane's PITCH movers). An engine with kBends moves
 // its sounding notes by it at control rate (GRAIN: its new grains); 0 changes no sample.
-// t: the lane's sample clock at this segment's start, so all the lane's notes share one wave.
 // samples: for an engine with kNeedsSamples. PROVISIONAL: app::SampleLib's shape is not part of this contract, and a
 // second such engine may change what is handed here.
 // arena: this lane's SDRAM (arenaBytes), null when that is 0. An engine that needs it keeps the pointer in its patch at
@@ -81,9 +79,8 @@ struct ModIn {
 // interrupt): compile may skip what those two do not read.
 struct HitCtx {
     float sampleRate;
-    const audio::SharedTables* tables;
-    const app::SampleLib* samples;
-    void* arena;
+    const app::SampleLib* samples = nullptr;
+    void* arena = nullptr;
     const audio::WaveBanks* banks = nullptr;
     bool costOnly = false;
 };

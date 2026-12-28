@@ -176,11 +176,7 @@ class EngineLanes {
     // live one's own count.
     void drift(int lane, core::Tick t, float amount, engines::colour::Drift& d, uint32_t& rStart) const;
     float driftAmount(int lane) const { return lanes_[lane].cp.drift; }
-    void setMod(int lane, const engines::ModIn& m) {
-        const uint32_t t = lanes_[lane].mod.t;
-        lanes_[lane].mod = m;
-        lanes_[lane].mod.t = t;
-    }
+    void setMod(int lane, const engines::ModIn& m) { lanes_[lane].mod = m; }
     // What slot j's note keeps of the lane's movers (audio/NoteMove.h), or null.
     NoteMove* noteMove(int lane, int j) {
         const Slot& s = lanes_[lane].slots[j];
@@ -232,7 +228,7 @@ class EngineLanes {
         const engines::EngineDesc* d = nullptr;
         core::UnitId id = core::kNoUnit;
         uint32_t gen = 0;
-        uint32_t clock = 0;   // samples
+        uint32_t clock = 0;   // samples: a slide goes by it, and a live hit's dice
         float gain = 1.0f;
         float after = 1.0f;   // applied past the lane, only counted here
         float panL = 1.0f, panR = 1.0f;   // COLOUR's gains at 0 dB
