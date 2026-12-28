@@ -38,8 +38,9 @@ def half(o):  # at half its size: of each four pixels the commonest, or the ligh
 # haze
 Light = namedtuple('Light', 'at air airs edge edges drop haze')
 # fn(Art, frame); how far into the haze; the row its shadow starts at (0: none); the frames whose shapes together are
-# its outline and shadow; those drawn over another, which need no shape
-Thing = namedtuple('Thing', 'fn frames haze foot shape over', defaults=(1, 0, 0, (0,), ()))
+# its outline and shadow; those drawn over another, which need no shape;
+# another painting and its own two colours, put in after the colours are shared out, so the others keep theirs
+Thing = namedtuple('Thing', 'fn frames haze foot shape over redrawn', defaults=(1, 0, 0, (0,), (), ()))
 
 def moved(m, dy, dx): return np.roll(np.roll(m, dy, 0), dx, 1)  # nothing here touches the picture's edge
 def lit(a, haze, L):
@@ -91,6 +92,7 @@ def cast(things, L):
     def asks(m, ink=None): todo.append((m, ink)); return len(todo) - 1
     rows = []
     for th, F, o in zip(things, A, own):
+        if th.redrawn: o = [np.array(hexc(c), float) for c in th.redrawn[1]]; F = [drawn(th._replace(fn=th.redrawn[0]), k, L) for k in range(th.frames)]
         full = np.array([hexc(c) for c in KEYS] + p.pal[4:], float); full[1:3] = [hexc(hx(c)) for c in o]; full[[0, 3]] = -999; poses = []
         for k, a in enumerate(F):
             m = a[..., 3] > 0; ink = np.zeros((H, W), np.uint8); ink[m] = (((a[m][:, None, :3].astype(float) - full[None]) ** 2) * (3, 6, 2)).sum(-1).argmin(1); poses.append((asks(m, ink), None if k in th.over else asks(m)))
