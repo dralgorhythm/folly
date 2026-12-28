@@ -101,8 +101,8 @@ Aim for about 60 tiles while playing and no idle animation. When a change beats 
 | PRISM amp | 8 | a bead on the envelope |
 | PRISM filter 2 | 198 | two curves move while the envelope falls |
 | PRISM grit | 77 | as PRISM osc 2 |
-| DRUM excite | 112 | the rain garden: drops, rings and frogs |
-| DRUM body | 112 | as DRUM excite |
+| DRUM excite | 114 | the rain garden: drops, rings and frogs |
+| DRUM body | 114 | as DRUM excite |
 | DRUM more | 75 | the two layers' waves swell with each hit |
 | MODAL body | 132 | the pond: six rings and the koi |
 | FM excite | 57 | the tank: jellyfish, fish and cats |
