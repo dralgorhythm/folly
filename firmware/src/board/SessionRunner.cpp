@@ -64,7 +64,7 @@ struct SessionState {
     uint32_t viewFrom = 0, viewOverruns = 0, viewLate = 0;
     bool seen = false;
     char report[24576];
-    char partLine[700];
+    char partLine[1000];
 };
 static SessionState* gS = nullptr;
 
@@ -163,6 +163,10 @@ static const char* pageName(int place) {
                       (unsigned long)board::passLog.worst.ms, board::passLog.worst.piece,
                       (unsigned long)board::passLog.worst.pieceMs, pageName(board::passLog.worst.from),
                       pageName(board::passLog.worst.to), board::passLog.worst.control);
+    if (const board::PassLog::Pass& w = board::passLog.worst; w.ms >= 30)
+        for (int i = 0; i < w.path.n && (size_t)n < sizeof(t); ++i)
+            n += snprintf(t + n, sizeof(t) - n, "%s%08lx/%08lx", i ? "," : " pass_at=", (unsigned long)w.path.at[i].pc,
+                          (unsigned long)w.path.at[i].lr);
 #endif
     // the cost model's unit x100, with any amp of the scene's
     if ((gRun->parts == SessionParts::Slots || gRun->parts == SessionParts::Twelve) && blocks && (size_t)n < sizeof(t))
