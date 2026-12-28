@@ -28,7 +28,6 @@
 #include "audio/Recorder.h"
 #include "audio/SongExport.h"
 #include "app/Ui.h"
-#include "WebModel.h"
 #include "WebState.h"
 #include "gfx/Cast.h"
 #include "audio/CardBanks.h"
@@ -442,7 +441,6 @@ struct WebServices : HostServices {
     const char* exportWhere() override { return "YOUR DOWNLOADS"; }
     const char* exportPlace() override { return "It comes to your browser as a download, several files as a zip."; }
     audio::SongExport* exporter = nullptr;
-    int exportsDone = 0;
     WebFiles exported;
     Project* exportScratch = nullptr;
 
@@ -633,11 +631,8 @@ bool WebServices::exportStart(int kind, int song) {
 }
 
 bool WebServices::exportStep(ExportStatus& out) {
-    for (int i = 0; i < 3; ++i) {
-        if (exporter->step(out)) continue;
-        if (out.result == EXPORT_DONE) ++exportsDone;
-        return false;
-    }
+    for (int i = 0; i < 3; ++i)
+        if (!exporter->step(out)) return false;
     return true;
 }
 
@@ -1013,83 +1008,17 @@ EMSCRIPTEN_KEEPALIVE uint32_t wb_layer_leds() {
 
 // In WebState.def's order (the page and web/test read web-state.js, made from it).
 EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
-    Ui& ui = *W->ui;
-    const Project& pj = *W->pj;
-    const Transport& tp = ui.transport();
-    const Ground& g = ui.pattern();
-    const int pi = ui.part();
-    const web::SoundView snd = web::soundView(pj, ui, pi);
-    const web::HeadView head = web::headView(g, pi);
-    const web::StepView st = web::stepView(ui, g, pi, ui.cursor());
-    uint32_t muted = 0;
-    for (int i = 0; i < kLanes; ++i)
-        if (pj.sounds[i].mute) muted |= 1u << i;
+    const Ui& ui = *W->ui;
     int32_t v[WS_COUNT] = {};
     v[WS_mode] = (int32_t)ui.mode();
-    v[WS_part] = pi;
     v[WS_lane] = ui.sel();
     v[WS_page] = ui.page();
-    v[WS_playing] = tp.playing ? 1 : 0;
-    v[WS_step] = tp.shownStep;
-    v[WS_pattern] = tp.pat;
-    v[WS_shift] = ui.shift() ? 1 : 0;
-    v[WS_fxView] = ui.place() == Place::Fx ? 1 + ui.face() : 0;   // 1 + the lane's place on show
-    v[WS_stepPage] = ui.stepPage();
-    v[WS_cursor] = ui.cursor();
-    v[WS_browseCat] = ui.browseCat();
-    v[WS_browseIdx] = ui.browseIdx();
-    v[WS_steps] = (int32_t)head.steps;
-    v[WS_muted] = (int32_t)muted;
-    v[WS_cutoff] = snd.cutoff;
-    v[WS_level] = snd.level;
-    v[WS_length] = head.len;
-    v[WS_euclid] = head.euclid;
-    v[WS_hits] = head.hits;
-    for (int i = 0; i < kLanes; ++i) {
-        const web::SoundView s = web::soundView(pj, ui, i);
-        v[WS_preset + i] = s.preset;
-        v[WS_soundLevel + i] = s.level;
-        v[WS_voices + i] = s.voices;
-    }
-    for (int i = 0; i < kSendsUsed; ++i) v[WS_sends + i] = snd.send[i];
-    v[WS_master] = pj.master;
-    v[WS_bpm] = bpmOf(pj, ui.pattern());   // the tempo heard
-    v[WS_lockOpen] = ui.lockOpen() ? 1 : 0;
-    v[WS_lockStep] = ui.lockIdx();
-    v[WS_locks] = st.locks;
-    v[WS_note] = st.note;
-    v[WS_velocity] = st.vel;
-    v[WS_gate] = st.gate;
-    v[WS_mixView] = ui.mixSub();
-    v[WS_stepView] = ui.stepSub();
-    v[WS_amp] = snd.amp;
+    v[WS_playing] = ui.transport().playing;
+    v[WS_master] = W->pj->master;
+    v[WS_bpm] = bpmOf(*W->pj, ui.pattern());   // the tempo heard
     if (ui.mode() == Mode::Sound)
         for (int i = 0; i < 8; ++i) v[WS_knob + i] = ui.shownValue(ui.page(), i);
-    v[WS_lanePart] = pi;
-    v[WS_sample] = snd.sample;
-    v[WS_sliceCount] = web::sliceCount(pj, snd);
-    v[WS_sliceEdit] = ui.sliceEdit() ? 1 : 0;
-    v[WS_sliceSel] = ui.sliceSel();
-    v[WS_prob] = st.prob;
-    v[WS_stepSlice] = st.slice;
-    v[WS_loopFound] = web::loopFound(pj, *W->lib, pi, snd) ? 1 : 0;
-    v[WS_chordType] = st.chord;
-    v[WS_root] = head.root;
-    v[WS_laneSampler] = snd.sampler ? 1 : 0;
-    const RecSettings& rs = ui.recSettings();
-    v[WS_rec] = (int32_t)W->sv.recorder.state();
-    v[WS_recSource] = rs.source;
-    v[WS_recGain] = rs.gain;
-    v[WS_recAuto] = rs.autoCapture;
-    v[WS_recMonitor] = rs.monitor;
-    v[WS_recStop] = rs.stop;
-    SlotInfo si;
-    v[WS_slot] = ui.slot();
-    v[WS_loaded] = ui.loadedSlot();
-    v[WS_slotUsed] = ui.slot() >= 0 && ui.slotInfo(ui.slot(), si) ? 1 : 0;
-    v[WS_deleteAsked] = ui.deleteAsked();
     v[WS_projSub] = ui.projSub();
-    v[WS_exportsDone] = W->sv.exportsDone;
     v[WS_exportKind] = ui.exportKind();
     memcpy(out, v, sizeof(v));
 }
