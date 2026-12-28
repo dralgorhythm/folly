@@ -542,12 +542,12 @@ class Manual:
 </section>
 {chr(10).join(body)}
 </main>"""
-        return self.shell("Folly manual", "The manual for Folly, free firmware for the Drumboy Pro: getting started, every page, and every key and knob.", css, main, "contents")
+        return self.shell("Folly manual: every page, key and knob", "The manual for Folly, free firmware for the Drumboy Pro: getting started, making a song, sounds, samples, effects, MIDI, and every key and knob.", css, main, "contents")
 
     def credits(self):
         _, lines = self.source("credits.md")
         main = f'<main class="wrap doc" id="credits">\n<div class="ch-head"><h1>Credits</h1></div>\n{self.blocks(lines)}\n</main>'
-        return self.shell("Folly credits", "Whose work Folly is built on, and under what licences.", "", main, "credits")
+        return self.shell("Folly credits and licences", "Whose work Folly, the free firmware for the Drumboy Pro, is built on, and under what licences.", "", main, "credits")
 
     # ---- the pictures
     def stale(self):

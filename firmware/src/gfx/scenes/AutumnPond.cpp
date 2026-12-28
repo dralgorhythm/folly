@@ -2,7 +2,7 @@
 // (tools/art/autumn_pond.py). MATERIAL: which body, TUNE its size; STRETCH: how far apart the rings stand; DECAY: how
 // far they reach; DAMP: the fallen leaves, and how faint the higher rings are; POSITION: where the mallet lands;
 // HARDNESS, VEL HARD: its core and its wool; BOUNCE: the flat rings beside it; RISE: how far the skin gives; SCATTER:
-// the worn patch every hit lands in; NOISE, NOISE TONE, BURST: the leaves thrown up; BEND, BEND TIME: the koi's leap,
+// the worn patch every hit lands in; NOISE, NOISE TONE, BURST: the leaves thrown up; BEND, BEND TIME: the trout's leap,
 // over the water or under it.
 #include "engines/Modal.h"
 #include "gfx/WaveScratch.h"
@@ -36,7 +36,7 @@ constexpr Body kBodies[] = {
 static_assert(sizeof kBodies / sizeof kBodies[0] == md::kBell + 1, "a body per Material");
 constexpr Figure kFigures[] = {{3, 4, 62, 47}, {71, 6, 46, 46}, {122, 19, 64, 33}, {190, 19, 64, 33}, {259, 0, 54, 51}};
 constexpr int16_t kSkinRow[] = {6, 6, 2, 2, 7};   // the stored row the mallet lands on
-constexpr Figure kHead = {3, 66, 18, 17}, kStick = {30, 67, 28, 28}, kKoi = {70, 66, 24, 9},
+constexpr Figure kHead = {3, 66, 18, 17}, kStick = {30, 67, 28, 28}, kTrout = {70, 66, 24, 9},
                  kLeaf[2] = {{100, 66, 7, 4}, {110, 66, 7, 4}};
 constexpr int kTinted = 20;
 
@@ -125,7 +125,7 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
                             : 1.0f - strides((float)(over - leaps) / (float)(Moves::kSlowMs - leaps));
         const int x = kFishX + nearest(u * (float)wide), y = air ? yAt(u) + 6 : kFishY + 6;
         const float rises = high < 0.0f ? 0.0f : 3.0f * bout(over, 0, leaps), leaves = rises < 1.0f ? rises : 1.0f;
-        cv.figure(x - 46, y - nearest(12.0f * leaves), kKoi.w, kKoi.h, cast, kKoi.x, kKoi.y, lane, up,
+        cv.figure(x - 46, y - nearest(12.0f * leaves), kTrout.w, kTrout.h, cast, kTrout.x, kTrout.y, lane, up,
                   air || home ? 0 : Canvas::kMirror, 120 + nearest(135.0f * leaves), 0, 0, 330);
         if (const float fall = bout(over, leaps, leaps + 420); fall > 0.0f)
             for (int s = -2; s <= 2; ++s)

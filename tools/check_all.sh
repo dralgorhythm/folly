@@ -65,7 +65,7 @@ measure_places() {
     runf "card_kits:|FAILED|kept answers" python3 tools/card_kits.py check   # the card's kits: the data, each sound's level
 }
 measure_sounds() { measure_presets; measure_places; python3 tools/kept.py clean; }
-self_tests() { for t in tools/deck.py tools/starters.py tools/phrases.py tools/feature_sets.py tools/card_kits.py tools/kept.py tools/bake_pack.py tools/sample_pack.py web/tools/make_manual_page.py web/tools/stamp.py tools/doc_refs.py tools/board_checks.py tools/board_probe.py tools/qemu_kernels.py tools/merge_trial.py tools/merge_pr.py tools/preset_owner_lint.py tools/step_doors_lint.py tools/stepped_lines_lint.py; do
+self_tests() { for t in tools/deck.py tools/starters.py tools/phrases.py tools/feature_sets.py tools/card_kits.py tools/kept.py tools/bake_pack.py tools/sample_pack.py web/tools/make_manual_page.py web/tools/stamp.py web/tools/find.py tools/doc_refs.py tools/board_checks.py tools/board_probe.py tools/qemu_kernels.py tools/merge_trial.py tools/merge_pr.py tools/preset_owner_lint.py tools/step_doors_lint.py tools/stepped_lines_lint.py; do
     if [ "$part" = gate ] && ! printf '%s\n' "${CHANGED:-}" | grep -qxF "$t"; then continue; fi   # (the gate: a tool this change edits, or main goes red after the merge, #2020)
     runf "reported|FAILED|MISSED|self-test" python3 $t --self-test; done; }
 if [ "$part" = measure ]; then step "the sounds, measured"; measure_sounds; finish; fi

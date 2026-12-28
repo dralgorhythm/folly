@@ -4,7 +4,7 @@ tools/bake_backdrop.py. gfx/scenes/LampRoom.cpp draws the lens, its beams, the d
 Tiny over this, then the iron before the beams.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
-from pk import *
+from pk import *; import animals
 S0, S1, S2, S3, S4, S5, GAP, W0, W1, IR, IR2, IR3, OAK, B1, B2, B3 = range(16)
 PAL = [0x20285a, 0x313873, 0x5a4883, 0x8b5d94, 0xc5798b, 0xee9d7b, 0x38203a, 0x34588f, 0x274579, 0x141a34, 0x292852, 0x4a3862, 0x4c2c3c, 0x83503c, 0xc5803c, 0xf0b45c]
 # the lens's middle, its first row and the one under it, the horizon: as the scene has them
@@ -36,4 +36,4 @@ def room(p):
     # what the governor stands on
     p.rect(54, 134, 75, 138, B1); p.rect(54, 134, 75, 135, B3); p.rect(58, 138, 71, 148, IR)
 if __name__ == '__main__':
-    p = outside(); room(p); p.save(sys.argv[1]); print('orphans %.4f' % p.orphans())
+    p = outside(); room(p); animals.settle(p, 'lamproom').save(sys.argv[1]); print('orphans %.4f' % p.orphans())

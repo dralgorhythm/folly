@@ -8,7 +8,7 @@ name=folly-website.zip
 before=
 [ "${1:-}" != --before-release ] || { before=1; shift; }
 out=$(cd "$(dirname "${1:-$name}")" && pwd)/$(basename "${1:-$name}")
-for f in drumboy.wasm data/{prs,banks/index,samples/index,kits}.bin downloads/folly-{manual,cheat-sheet,cheat-sheet-letter}.pdf film/play-it.mp4; do
+for f in drumboy.wasm data/{prs,banks/index,samples/index,kits}.bin downloads/folly-{manual,cheat-sheet,cheat-sheet-letter}.pdf film/world-owls.mp4; do
     [ -e "web/www/$f" ] || { echo "no web/www/$f: build the web version, tools/make_manual.sh and web/tools/film.py first"; exit 1; }
 done
 if [ "$before" ]; then python3 web/tools/make_manual_page.py; else python3 web/tools/make_manual_page.py --release; fi
@@ -21,6 +21,7 @@ rm -f "$tmp"/cheat-sheet.{html,css}   # only what its PDFs are printed from
 [ -z "$before" ] || python3 tools/make_install_page.py --before-release "$tmp/install.html"
 cp LICENSE "$tmp/COPYING.txt"
 printf '\n\nThis website was built from commit %s of that source code.\n' "$(tools/commit.sh)" >> "$tmp/LICENSES.txt"
+python3 web/tools/find.py "$tmp"
 python3 web/tools/stamp.py "$tmp"
 rm -f "$out"
 tools/zip_same.sh "$tmp" "$out"

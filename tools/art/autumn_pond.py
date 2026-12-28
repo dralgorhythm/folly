@@ -3,7 +3,7 @@
 gfx/scenes/AutumnPond.cpp stands the struck body on the rock (kRock) and spreads its rings on the open water.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from cast import *; import birds
+from cast import *; import animals; import birds, plants
 SKY0, SKY1, SKY2, SUN, HILL0, HILL1, RUST0, RUST1, RUST2, TRUNK, WAT0, WAT1, WAT2, WAT3, ROCK, ROCK1 = range(16)
 PAL = [0x4c8088, 0x88a898, 0xd8c08c, 0xfcecb4, 0x7c9888, 0x4c7470, 0x74302c, 0xb44c2c, 0xec9440, 0x2c2028, 0x18444c, 0x20585c, 0x347470, 0x90a488, 0x54505c, 0x908878]
 SHORE, ROCKX, ROCKY = 62, 160, 112
@@ -32,12 +32,17 @@ def paint():
         if G.random() < .3: [crown(p, R, x + s, y + 3 - q * 5, r * (.8 - .2 * q), sun) for q, s in ((0, 0), (1, 1), (2, 0))]
         else: crown(p, R, x, y, r, sun)
         x += int(r * (.9 + .7 * G.random())) + 4 + (6 if G.random() < .2 else 0)
+    gold = (RUST1, RUST2, SKY2)
+    for x, tall, wide in ((104, 21, 4.6), (112, 15, 3.6), (212, 22, 4.8), (221, 16, 3.8), (256, 18, 4)): plants.tamarack(p, x, SHORE - 1, tall, wide, *gold, -1)
+    for x, tall, lean, w in ((52, 21, 1, 1), (127, 23, -2, 1), (133, 29, 1, 2), (140, 25, 3, 2), (184, 23, -2, 1), (190, 28, 2, 2), (243, 22, -1, 1)): plants.birch(p, x, SHORE - 1, tall, lean, x, SUN, TRUNK, SKY2, gold, 1 if x < 86 else -1, w)
     p.m(p.ridge(SHORE - 3 + wobble(W, 1.4, 22, 23)) & (p.yy < SHORE), RUST0)  # the undergrowth
     p.m(p.yy >= SHORE, WAT2); p.rect(0, SHORE - 1, W, SHORE + 1, TRUNK)
     for y in range(SHORE + 1, SHORE + 22):  # the trees upside down, broken by ripples
         src = np.roll(p.a[max(0, 2 * SHORE - y)].copy(), int(2 * math.sin(y * 1.3))); d = y - SHORE
         red = np.isin(src, (RUST0, RUST1, RUST2)) & (((p.xx[0] // 4 + y * 3) % 7) > d // 5); p.a[y][red] = np.where(src == RUST2, RUST1, RUST0)[red] if y % 3 else RUST0
         sky = np.isin(src, (SKY2, SUN)) & ((p.xx[0] // 5 + y) % 3 == 0); p.a[y][sky] = WAT3
+    for x, tall in ((52, 21), (127, 23), (133, 29), (140, 25), (184, 23), (190, 28), (243, 22)):  # the white trunks in it
+        for y in range(SHORE + 2, SHORE + tall // 2, 2): u = x - 1 + y // 2 % 2 * 2; p.rect(u, y, u + 2, y + 1, WAT3 if y > SHORE + 7 else SKY2)
     for y0, c in ((86, WAT1), (134, WAT0)):
         for k, lv in enumerate((1, 2, 3)): p.dither((p.yy >= y0 + 3 * k) & (p.yy < y0 + 3 * k + 3), c, lv)
         p.m(p.yy >= y0 + 9, c)
@@ -54,7 +59,7 @@ def paint():
     for x, y, r in ((312, 20, 13), (296, 29, 11), (281, 33, 9), (264, 39, 6)): crown(p, R, x, y, r, -1)
     p.clean(1, keep=(RUST2, WAT2, WAT3, SUN, ROCK)); return p
 
-WOOD, WOODL, WOODD, SKIN, SKINL, DARK, KOI, KOIW, LEAF = range(4, 13)
+WOOD, WOODL, WOODD, SKIN, SKINL, DARK, RED, PALE, LEAF = range(4, 13)
 def cast():
     p = Sheet([0x7c5038, 0xc09060, 0x3c2828, 0xe8dcbc, 0xfcf4dc, 0x1c1a20, 0xec6430, 0xfcf0e0, 0xf0a840]); R = rng(5)
     def turned(cx, y0, y1, side):  # a solid of the lane's colour, lit from the left
@@ -86,22 +91,12 @@ def cast():
     # the mallets: a woolly head, a hard one, the stick
     p.m(p.ell(12, 74, 8.5, 8), SKIN); p.m(p.ell(10, 71.5, 4.5, 3.5), SKINL); p.m(p.ell(12, 74, 8.5, 8) & ~p.ell(10, 72, 8.5, 8), WOODL)
     for k in range(26): p.rect(30 + k, 92 - k, 33 + k, 94 - k, WOODL); p.rect(32 + k, 93 - k, 34 + k, 95 - k, WOOD)
-    # the koi, leaping
-    p.text(70, 66, [
-"..........KKKK..........",
-"....W...KKKKKWWW........",
-"KK..WWKKKKWWWWWKKKK.....",
-".KKKWWKKWWWWWWKKKKKKW...",
-"..KKKWWWWWWWWWWKKKKKdWW.",
-".KKKWWWWWWWWWWWWWKKKWWW.",
-"KKK..WWWWWWWWWWWWWWWWW..",
-"K......WWWW.WWWWWWW.....",
-"........KK....KK........"], {'K': KOI, 'W': KOIW, 'd': DARK})
+    animals.stand(p, animals.TROUT, 70, 75)  # leaping
     # two fallen leaves
-    p.text(100, 66, ["...KK..", ".KKKKK.", "KKkkKKl", ".kKKK.."], {'K': KOI, 'k': LEAF, 'l': WOODD}); p.text(110, 66, [".KK...", "KKKKK.", ".KkkKKl", "..KKk.."], {'K': LEAF, 'k': KOI, 'l': WOODD})
+    p.text(100, 66, ["...KK..", ".KKKKK.", "KKkkKKl", ".kKKK.."], {'K': RED, 'k': LEAF, 'l': WOODD}); p.text(110, 66, [".KK...", "KKKKK.", ".KkkKKl", "..KKk.."], {'K': LEAF, 'k': RED, 'l': WOODD})
     # as a hit throws them up, in NOISE TONE's colour
     p.text(120, 66, ["...LL..", ".LAAAA.", "LAssAAs", ".sAAA.."], {'A': LANE, 'L': LIT, 's': SHADE}); p.text(130, 66, [".LL...", "LAAAA.", ".AssAAs", "..AAs.."], {'A': LANE, 'L': LIT, 's': SHADE})
     return p
 if __name__ == '__main__':
-    pic = paint(); birds.settle(pic, 'modal').save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))
+    pic = paint(); animals.settle(birds.settle(pic, 'modal'), 'modal').save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))
     if len(sys.argv) > 2: cast().save(sys.argv[2])

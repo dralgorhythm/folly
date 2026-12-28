@@ -60,7 +60,8 @@ page = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" type="image/png" href="img/icon.png">
-<title>Install Folly</title>
+<title>Install Folly on a Drumboy Pro</title>
+<meta name="description" content="How to put Folly, free custom firmware, on a Randomwaves Drumboy Pro with its SD card, and how to go back to the original firmware.">
 <link rel="stylesheet" href="site.css">
 </head>
 <body class="site">
@@ -75,7 +76,7 @@ page = """<!doctype html>
     <p>Its <a id="source" href="%s">source code</a> is on GitHub.</p>
   </section>
 %s
-  <section class="box"><h2 class="box-head">It is on. Now what?</h2><p><a href="./#play-it">The first minute</a>, as a film. Then <a href="manual.html#play">the manual</a>.</p></section>
+  <section class="box"><h2 class="box-head">It is on. Now what?</h2><p><a href="online.html#play-it">The first minute</a>, in your browser. Then <a href="manual.html#play">the manual</a>.</p></section>
 </main>
 <script src="site.js"></script>
 </body>

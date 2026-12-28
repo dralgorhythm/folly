@@ -4,7 +4,7 @@
 it draws the leaves the drops hang from.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from cast import *; import pets
+from cast import *; import birds, pets, plants
 CAN0, CAN1, FAR0, FAR1, FAR2, MIST, HAZE, MOSS0, MOSS1, MOSS2, MOSS3, WAT, WAT2, ST0, ST1, LAMP = range(16)
 PAL = [0x0e1c20, 0x16302e, 0x244a48, 0x3c6a64, 0x5c8c80, 0x9cc4ac, 0x7caa98, 0x1c3a2c, 0x2c5638, 0x447446, 0x74a058, 0x163644, 0x28586a, 0x4c5a58, 0x8a9c92, 0xffcf80]
 CX, CY, RX, RY = (85, 235), 112, 60, 25   # the water
@@ -64,7 +64,10 @@ def paint():
     rim = p.edge(trunk, 0, -1) & (p.yy > 32); p.m(rim, MOSS1); p.m(rim & (p.yy > 44) & (p.yy < 82), FAR2)
     for x, y, rx, ry in ((301, 126, 5, 3), (290, 144, 8, 3), (302, 108, 3, 4)): e = p.ell(x, y, rx, ry) & trunk; p.m(e, MOSS0); p.m(p.edge(e, -1, 0), MOSS2)
     fern(314, 154, 22, CAN1, MOSS1, 7)
-    p.clean(1, keep=(LAMP,)); return p
+    # showy lady's slippers in clumps, smaller toward the trees. The dark moss gives its place to their pink
+    p.clean(1, keep=(LAMP,)); p.a[p.a == MOSS0] = CAN1; p.pal[MOSS0] = hexc(0xd8789c); ink = dict(w=MIST, p=MOSS0, g=MOSS2, L=MOSS3)
+    for x, foot, k in ((26, 89, 2), (31, 88, 2), (287, 87, 2), (292, 89, 2), (296, 87, 2), (19, 100, 1), (12, 103, 1), (1, 115, 0), (7, 121, 0), (0, 129, 0)): plants.rows(p, x, foot, plants.SLIPPER[k], ink, x % 2)
+    return p
 GRN0, GRN1, GRN2, CREAM, EYE, PINK, PINK1, PAD0, PAD1, WHITE, FUR, LEAF0 = range(4, 16)
 def cast():
     p = Sheet([0x2f6b3c, 0x58a04a, 0x9cd06a, 0xf0ecc8, 0x101a18, 0xf0a0b4, 0xc86484, 0x2c7848, 0x54a85c, 0xf8fcf8, 0x4a4858, 0x1c4434])
@@ -102,7 +105,9 @@ def cast():
     m = p.poly([(180, 14), (190, 5), (206, 2), (222, 6), (234, 16), (241, 30), (243, 40), (236, 32), (224, 28), (208, 28), (192, 24)]); p.m(m, GRN0); p.m(m & p.poly([(180, 14), (190, 5), (206, 2), (222, 6), (234, 16), (243, 40), (228, 20), (208, 13)]), GRN1); p.m(p.edge(m, -1, 0), GRN2)
     for q in range(5): x, y = 192 + q * 9, 13 + q * 1.6; p.m(p.poly([(x, y), (x + 1, y), (x + 9, y + 11 + q), (x + 8, y + 11 + q)]) & m, LEAF0); p.m(p.poly([(x, y), (x + 1, y), (x + 5, y - 9 + q), (x + 4, y - 9 + q)]) & m, GRN0)
     for a, b, c, d in ((180, 14, 208, 13), (208, 13, 228, 20), (228, 20, 242, 39)): p.m(p.poly([(a, b), (c, d), (c, d + 1.4), (a, b + 1.4)]) & m, GRN2)
-    C = dict(ink=EYE, sheen=FUR, white=CREAM, eye=GRN2, nose=PINK, pupil=EYE); out['kMilo0'] = pets.stamp(p, pets.milo_sit(), 180, 60, C); out['kMilo1'] = pets.stamp(p, pets.milo_sit(1), 212, 60, C); print(out)
+    C = dict(ink=EYE, sheen=FUR, white=CREAM, eye=GRN2, nose=PINK, pupil=EYE); out['kMilo0'] = pets.stamp(p, pets.milo_sit(), 180, 60, C); out['kMilo1'] = pets.stamp(p, pets.milo_sit(1), 212, 60, C)
+    for k, rows in enumerate(birds.WOODPECKER): p.text(2 + 12 * k, 82, rows.split(), dict(m=LANE, K=EYE, W=WHITE, F=FUR, g=FUR, n=FUR))
+    print(out)
     return p
 if __name__ == '__main__':
     pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))

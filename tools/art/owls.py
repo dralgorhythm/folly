@@ -68,9 +68,10 @@ def barn():
 KL,KH,KS=(0,255,0),(0,255,255),(0,0,255)
 CAST=[0x1c1418,0x3e2a28,0x5e3c2e,0x8c5c3c,0xb88652,0xe4bc7c,0xf8ecd8,0x36344a,0x56546c,0x807888,0xf2b83c,0xb8a494]
 c_=[C(v) for v in CAST];INK_,BR0,BR1,BR2,BR3,BR4,PALE,CO0,CO1,CO2,YEL,GRY=c_
+# four that live in northern Minnesota: great gray, long-eared, barred and northern saw-whet
 KIND=dict(  # body, shade, light, face, face's edge, bars, eye, half breadth, height
- BARN=(BR3,BR2,BR4,PALE,BR2,BR2,INK_,11.6,43),LONG=(BR2,BR1,BR3,BR4,BR0,BR0,YEL,10.8,42),TAWNY=(BR2,BR1,BR3,BR4,BR0,BR0,INK_,13.6,40),
- LITTLE=(CO1,CO0,CO2,GRY,BR0,PALE,YEL,11.8,30),YOU=(CO1,CO0,CO2,CO2,CO0,CO0,YEL,12.6,37))
+ GRAY=(CO2,CO1,GRY,GRY,CO1,CO1,YEL,13.8,44),LONG=(BR2,BR1,BR3,BR4,BR0,BR0,YEL,10.8,42),BARRED=(BR2,BR1,BR3,GRY,BR1,BR1,INK_,13.,40),
+ SAWWHET=(BR2,BR1,BR3,BR4,BR2,PALE,YEL,11.4,28),YOU=(CO1,CO0,CO2,CO2,CO0,CO0,YEL,12.6,37))
 POSES=('left','half','front','away','sing','asleep','flap','slim');CW,CH=56,58;X0,FT=28,50
 Yc,Xc=np.mgrid[0:CH,0:CW]
 def owl(kind,pose):
@@ -86,32 +87,34 @@ def owl(kind,pose):
         for sd in(-1,1):
             for i in range(5):
                 an=math.radians(-62+i*24);L=(17.5,18.5,18,16,13)[i]*(ht/42.)**.7;sx,sy_=x+sd*rx*.72,by-ry*.42;dx,dy=(X-sx)*sd,Y-sy_;al=dx*math.cos(an)+dy*math.sin(an);ac=-dx*math.sin(an)+dy*math.cos(an)
-                q=(al>-1)&(al<L)&(abs(ac)<3.1*np.sqrt(np.clip(1-(np.clip(al,0,L)/L)**3,0,1)));p(q,(li if sd>0 else b) if i%2 else (b if sd>0 else sh));p(q&(al>L-4),br if kind!='LITTLE' else GRY)
-    t=(abs(X-x)<3.6)&(Y>=foot)&(Y<foot+7);p(t,sh);p(t&(Yc%3==0),br if kind!='LITTLE' else GRY)
+                q=(al>-1)&(al<L)&(abs(ac)<3.1*np.sqrt(np.clip(1-(np.clip(al,0,L)/L)**3,0,1)));p(q,(li if sd>0 else b) if i%2 else (b if sd>0 else sh));p(q&(al>L-4),br if kind!='SAWWHET' else GRY)
+    t=(abs(X-x)<3.6)&(Y>=foot)&(Y<foot+7);p(t,sh);p(t&(Yc%3==0),br if kind!='SAWWHET' else GRY)
     body=((X-x)/rx)**2+((Y-by)/ry)**2<1;hed=((X-x)/hr)**2+((Y-hy)/(hr*.88))**2<1;m=body|hed;u=(X-x)/rx
     p(m,b);p(m&(u<-.42),sh);p(m&(u>.55),li);bb=body&(abs(u)<.62)&(Y>hy+hr*.7)
-    if kind=='BARN':p(bb,PALE);p(bb&((Xc*5+Yc*3)%11==0),br)
-    elif kind=='LITTLE':p(bb,b);p(bb&((Xc+2*(Yc//3))%4<2)&(Yc%3!=0),br)
+    if kind=='SAWWHET':p(bb,b);p(bb&((Xc+2*(Yc//3))%4<2)&(Yc%3!=0),br)
     else:p(bb,li);p(bb&((Xc-x)%4==0)&(Yc%4!=3),br);p(bb&(Yc%5==0)&((Xc-x)%4!=2),b)
     for s in(() if flap else (-1,1)):
-        w=body&(((X-x-s*rx*.82)/(rx*.36))**2+((Y-by-1)/(ry*.86))**2<1);p(w,sh if s<0 else b);p(w&((Yc+(Xc*s)//2)%5==0),br if kind!='LITTLE' else sh)
+        w=body&(((X-x-s*rx*.82)/(rx*.36))**2+((Y-by-1)/(ry*.86))**2<1);p(w,sh if s<0 else b);p(w&((Yc+(Xc*s)//2)%5==0),br if kind!='SAWWHET' else sh)
         if s>0:p(w&(X>x+rx*.86),li)
+    low=m&(Y>hy+hr*.86+1)&(Y<foot-2)  # a pale breast in streaks
+    if kind=='BARRED':q=low&(((X-x)/(rx*.65))**2+((Y-foot+17)/16.6)**2<1);p(q,PALE);p(q&((Xc-x)%4==1)&(Yc%7!=0),BR1)
+    if kind=='SAWWHET':q=low&(((X-x)/(rx*.65))**2+((Y-foot+11)/11)**2<1);p(q,PALE);p(q&((Xc-x)//2%2==0)&(Yc%5!=0),BR2)
     fx=x+turn*hr*.42;fr=hr*.80
-    if kind=='BARN':
-        heart=lambda e:((((X-fx+3.7)/(6+e))**2+((Y-hy+.7)/(7.2+e))**2<1)|(((X-fx-3.7)/(6+e))**2+((Y-hy+.7)/(7.2+e))**2<1)|(((X-fx)/(5.8+e))**2+((Y-hy-2.6)/(7.7+e))**2<1))&hed
-        p(heart(1.2),ed);p(heart(0),fc)
-    else:
-        for e,c in((0,ed),(1.1,fc)):
-            for s in(-1,1):p((np.hypot(X-fx-s*fr*.46,Y-hy-.4)<fr*.66-e)&hed,c)
-        p((abs(X-fx)<1.1)&(Y<hy-1)&hed,b)
-        for i in range(2,int(fr)+1):
-            for s in(-1,1):
-                yb=int(hy-1.6-i*.42);xb=int(fx+s*(i-.5));q=np.zeros_like(hed);q[max(0,yb),min(CW-1,max(0,xb))]=1;p(q&hed,li)
-    ex=round(4 if kind=='BARN' else fr*.46);put_=lambda y0,x0,c:(o.__setitem__((y0,x0,slice(0,3)),c),o.__setitem__((y0,x0,3),255))
+    for e,c in((0,ed),(1.1,fc)):
+        for s in(-1,1):p((np.hypot(X-fx-s*fr*.46,Y-hy-.4)<fr*.66-e)&hed,c)
+    p((abs(X-fx)<1.1)&(Y<hy-1)&hed,b)
+    for i in range(2,int(fr)+1):
+        for s in(-1,1):
+            yb=int(hy-1.6-i*.42);xb=int(fx+s*(i-.5));q=np.zeros_like(hed);q[max(0,yb),min(CW-1,max(0,xb))]=1;p(q&hed,li)
+    if kind=='GRAY':  # the rings of its great face, and its white moustache
+        for s in(-1,1):d=np.hypot(X-fx-s*fr*.46,Y-hy-.4);p((d>3.9)&(d<4.9)&(d<fr*.66-1)&((X-fx)*s>0)&hed,CO1)
+        k=int(hy)+6;n=abs(Xc-int(round(fx-.5)))
+        if not sing:p(m&(((Yc==k)&(n<5))|((Yc==k-1)&((n==2)|(n==3)))),PALE)
+    ex=round(fr*.46);put_=lambda y0,x0,c:(o.__setitem__((y0,x0,slice(0,3)),c),o.__setitem__((y0,x0,3),255))
     for s in(-1,1):
         cx=int(round(fx+s*ex-.5));cy=int(round(hy-.5))
         if zz:  # a lid hanging down
-            for i,dy in((-2,0),(-1,1),(0,1),(1,1),(2,0)):put_(cy+dy+1,cx+i,INK_ if kind!='BARN' else BR1)
+            for i,dy in((-2,0),(-1,1),(0,1),(1,1),(2,0)):put_(cy+dy+1,cx+i,INK_)
         elif sing:  # a smile the other way up
             for i,dy in((-2,1),(-1,0),(0,-1),(1,0),(2,1)):put_(cy+dy,cx+i,INK_)
         elif ey is INK_:
@@ -120,6 +123,10 @@ def owl(kind,pose):
                     if (j in(-1,2))and(i in(-1,2)):continue
                     put_(cy+j,cx+i,INK_)
             put_(cy,cx+1,PALE)
+        elif kind=='GRAY':  # small, in so large a face
+            for j in(-1,0,1):
+                for i in(-1,0,1):put_(cy+j,cx+i,YEL)
+            put_(cy,cx,INK_);put_(cy,cx-s,INK_)
         else:
             for j in range(-2,3):
                 for i in range(-2,3):
@@ -131,11 +138,11 @@ def owl(kind,pose):
     if sing:
         for d in(2,3,4):put_(y0+d,bx,INK_);put_(y0+d,bx+1,INK_)
         put_(y0+5,bx,YEL)
-    if kind=='LONG':
+    if kind=='LONG':  # its tufts, close together over the eyes
         for s in(-1,1):
-            for i in range(6):
-                xq=int(round(x+turn*2+s*(4.2+i*.5)-.5));yq=int(round(hy-hr*.60-i+(3 if zz else 0)))
-                for k in((0,-s) if i>3 else (0,-s,-2*s)):put_(max(0,yq),min(CW-1,max(0,xq+k)),ed if k==0 or i>4 else b)
+            for i in range(8):
+                xq=int(x+turn*2+s*(3.2+i*.12)-.5);yq=int(hy-hr*.62-i+(3 if zz else 0))
+                for k in((0,s) if i<6 else (0,)):put_(max(0,yq),xq+k,ed if k==0 else b)
     # a scarf in the owl's lane's colour
     if kind!='x':
         sy=hy+hr*.86;arc=sy+((X-x)/rx)**2*-2.2;sc=m&(Y>=arc-(1.6 if not sing else 2.4))&(Y<arc+(2.6 if not sing else 4.4))&(abs(u)<.93)
@@ -152,7 +159,7 @@ def owl(kind,pose):
     for s in(-2,2):
         for d in(-1,0,1):put_(foot+d,x+s-1,YEL if not zz else BR3);put_(foot+d,x+s,BR3)
     return o.astype(np.uint8)
-FLOCK=('BARN','LONG','TAWNY','LITTLE');ORDER=('YOU',)+FLOCK
+FLOCK=('GRAY','LONG','BARRED','SAWWHET');ORDER=('YOU',)+FLOCK
 BREATH=[['..HHH..','.HHHHH.','HHHHHHL','HHHHHLL','.HLLLL.'],['....HHH...','.HHHHHHH..','HHHHHHHHL.','HHHHHHHLL.','.HHLLLLL..','...L....HH','........LL'],['....HH.....','.HHHHHH....','HHHHLLL.HH.','.LLL...HHLL','........LL.']]
 # The mouse runs from you to them while you play and back while they answer. b s its coat and its shade, e ear, i eye, n
 # nose, t tail, p belly, C c K a scarf in your lane's colour.

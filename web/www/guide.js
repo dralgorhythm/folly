@@ -37,11 +37,11 @@
     sound.pause();
     load(video, true);
     if (video.muted) { video.currentTime = 0; video.muted = video.loop = false; }   // from the start, once
-    const lesson = video.closest(".les");   // a lesson opens to its whole width, with its steps
-    if (lesson) {
-      all(".les.open").forEach((l) => l !== lesson && l.classList.remove("open"));
-      lesson.classList.add("open");
-      const y = lesson.getBoundingClientRect().top;
+    const song = video.closest(".les");   // a Starter opens to its whole width
+    if (song) {
+      all(".les.open").forEach((l) => l !== song && l.classList.remove("open"));
+      song.classList.add("open");
+      const y = song.getBoundingClientRect().top;
       if (y < 0 || y > innerHeight / 2) scrollTo({ top: scrollY + y - 12 });
     }
     video.play().catch(() => {});
@@ -69,14 +69,9 @@
     eyes.observe(v);
   }
   for (const v of all(".pic video")) {
-    const button = v.closest("button"), steps = v.closest(".les") ? all("li", v.closest(".les")) : [];
-    const from = steps.map((s) => +s.dataset.t);
+    const button = v.closest("button");
     v.onplay = () => button.setAttribute("aria-pressed", "true");
     v.onpause = () => button.setAttribute("aria-pressed", "false");
     v.onended = () => { v.currentTime = 0; };
-    v.ontimeupdate = () => {
-      const now = v.paused ? -1 : from.findLastIndex((t) => t <= v.currentTime);
-      steps.forEach((s, i) => s.classList.toggle("now", i === now));
-    };
   }
 })();

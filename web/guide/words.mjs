@@ -5,6 +5,8 @@
 export const worlds = {
   Fireflies: ["#13263c", "#e8eedd", "Yoshiki Kuramoto's coupled oscillators, 1975",
     "Each one blinks at its own pace and gets pulled along by the others. Turn the pull up far enough and they all blink together.", "hats, shakers, high bells"],
+  Owls: ["#2a2029", "#f8ecd8", "Call and response",
+    "They wait while you play. Then each owl answers in its own way: backwards, at half speed, or with only the loud parts.", "plucks, bells and wood"],
   Aftershock: ["#33463c", "#f1efe0", "Fusakichi Omori's law of aftershocks, 1894",
     "It listens to another lane. Every hit there sets off a run of answers that die away.", "percussion that follows a drum"],
   Sandpile: ["#e9c9a3", "#3c1c17", "Bak, Tang and Wiesenfeld's sandpile, 1987",
@@ -19,8 +21,6 @@ export const worlds = {
     "The hexagon stays still and gravity turns. With a little bounce the beads settle into a loop. With a lot they never do.", "crackle, clicks, small percussion"],
   Traffic: ["#cbd8a8", "#22301c", "Nagel and Schreckenberg's road, 1992",
     "Drivers keep their distance, and now and then one brakes for no reason. That can start a jam, and the jam changes the rhythm.", "hats, claps, wood"],
-  Owls: ["#2a2029", "#f8ecd8", "Call and response",
-    "They wait while you play. Then each owl answers in its own way: backwards, at half speed, or with only the loud parts.", "plucks, bells and wood"],
   Switchyard: ["#7a3b2e", "#f8e9cf", "A tram depot, and the chopped break",
     "Each tram carries one beat you wrote. The trams swap doors, so your own drums play in a different order.", "kicks, snares, hats and whole breaks"],
 };
@@ -57,21 +57,6 @@ export const songs = {
   "Second Hand": "Strings and piano records, already cut into pieces for you to rearrange.",
   "Loud Mouth": "A garage band with room left in the middle for a voice.",
   "Market Day": "Four worlds playing one song at the same time.",
-};
-
-// Films (web/film): the line under each lesson's title and its chapter in the manual, in the order to watch them
-export const lessons = {
-  "play-it": ["The first minute", "Play, tap along, fill.", "play"],
-  "make-a-beat": ["Make a beat", "Kick, hat and clap.", "first"],
-  "find-a-sound": ["Find a sound", "Try them in the song.", "sounds"],
-  "give-a-lane-to-a-world": ["Add a world", "Keep the parts you like.", "worlds"],
-  "play-the-band": ["Play the band", "All ten, or one.", "home"],
-  "break-and-build": ["Break and build", "ENERGY down, then up.", "energy"],
-  "an-effect-that-moves": ["Add an effect", "Then make its knob move.", "fx"],
-  "find-its-place": ["Place it in the mix", "Left or right, near or far.", "mix"],
-  "throw-an-echo": ["Throw an echo", "For as long as you hold a key.", "fx"],
-  "play-a-card": ["Play a card", "Change one rule, then undo it.", "perform"],
-  "change-songs": ["Change songs", "Without stopping.", "projects"],
 };
 
 // The keys in the order they sit, three to a row: name on the page, a few words, and the colour of their part in the first drawing

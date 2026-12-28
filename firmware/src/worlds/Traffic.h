@@ -1,5 +1,5 @@
 // Traffic: cars on a ring road, the Nagel-Schreckenberg model. A car that passes a flag is a hit on its channel, on the
-// tick it crosses. Mischief is the random brake (the sheep), from which jams form and travel backwards.
+// tick it crosses. Mischief is the random brake (the cow), from which jams form and travel backwards.
 #pragma once
 #include "worlds/World.h"
 
@@ -12,7 +12,7 @@ enum Channel : uint8_t { kFlag1, kFlag2, kFlag3, kFlag4, kChannels };
 constexpr int kMaxCars = 24;   // at most half the road: past that the ring barely moves
 constexpr int kMinRoad = 16, kMaxRoad = 64, kRoadStep = 8;   // cells
 constexpr int kMaxLimit = 5;   // cells a step
-constexpr int kSheepSteps = 4;   // one sheep on the road at a time: a step in, a step standing, off again
+constexpr int kCowSteps = 4;   // one cow on the road at a time: a step in, a step standing, off again
 constexpr int kMaxEvents = kChannels * cap::kHitsPerChannelPerStep;   // that a step can sound
 
 // A car's velocity byte: the speed in the low bits, and what happened to it on the last step
@@ -37,8 +37,8 @@ struct State {
     uint8_t n;
     uint8_t flags;   // as last ticked
     uint8_t nEv, nextEv;
-    uint8_t sheepAt;   // for the face: the last sheep's cell, just ahead of the car that braked for it
-    uint8_t sheepAge;   // steps since it stepped out (saturates)
+    uint8_t cowAt;   // for the face: the last cow's cell, just ahead of the car that braked for it
+    uint8_t cowAge;   // steps since it stepped out (saturates)
     uint8_t wave[kChannels];   // for the face: ticks since each flag waved (saturates)
 };
 static_assert(sizeof(State) <= cap::kWorldBytes, "Traffic state over the world cap");

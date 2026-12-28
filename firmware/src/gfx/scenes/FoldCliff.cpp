@@ -26,8 +26,9 @@ constexpr struct {
     int8_t light;
 } kBeds[] = {{0, 0}, {4, 8}, {18, -19}, {26, 6}, {44, -19}, {53, 0}, {255, 0}};
 
-// The goat, in letters: h horns, w wool, s shade, k eye and hooves, c its scarf (the lane's colour)
-constexpr int kFly = 5, kGoatW = 32, kGoatH = 34, kGoatX = 9, kGoatY = 24, kLong = 14;
+// The deer, in letters: h antlers and the white of its tail, w coat, s shade, k eye and hooves, c its scarf (the lane's
+// colour)
+constexpr int kFly = 5, kDeerW = 32, kDeerH = 34, kDeerX = 9, kDeerY = 24, kLong = 14;
 constexpr uint64_t row(const char* s) {
     uint64_t v = 0;
     for (int i = 0; s[i]; ++i)
@@ -40,21 +41,21 @@ constexpr uint64_t row(const char* s) {
             << (4 * i);
     return v;
 }
-constexpr uint32_t kGoat[] = {0, 1, 2, 3, 0xc5798b, 0xffe6b8, 0x8b5d94, 0x0c1030};
-constexpr int kHeadRows = 9, kBodyRows = 6;
-constexpr uint64_t kHeads[3][kHeadRows] = {   // up, as it stands, and down at the grass
-    {row("   hh  "), row("  h hh "), row("  h  h "), row(" wwwss "), row("wkwwws "), row("wwwww  "), row("kccccc "),
-     row("kccccc "), row(" kkkk  ")},
-    {row("   hhh "), row("  h  h "), row(" wwwss "), row("wkwwws "), row("wwwww  "), row("kccccc "), row("kccccc "),
-     row(" kkkk  "), 0},
-    {row("     hh"), row("    h h"), row("  wwwss"), row(" wkwwcck"), row(" wwwwcck"), row(" wwskcc "), row("   s kk "),
-     0, 0}};
+constexpr uint32_t kDeer[] = {0, 1, 2, 3, 0xf0dcb8, 0xc07840, 0x7c4840, 0x0c1030};
+constexpr int kHeadRows = 10, kBodyRows = 6;
+constexpr uint64_t kHeads[3][kHeadRows] = {
+    {row("h  h  h "), row("h h  h h"), row(" hh  hh "), row("  h  h  "), row("  hhhh  "), row(" wwwwsss"),
+     row("wkwwws  "), row("kwwww   "), row(" ccccc  "), row(" ccccc  ")},
+    {row("  h  h h"), row("  h h  h"), row("   hh hh"), row("    h h "), row("   hhh  "), row(" wwwwsss"),
+     row("wkwwws  "), row("kwwww   "), row(" ccccc  "), row(" ccccc  ")},
+    {row("        "), row("        "), row(" h  h h "), row(" h h  h "), row("  hh hh "), row("   hhh  "),
+     row("  wwwwss"), row(" wkwwscc"), row(" kww ccc"), row("     cc ")}};
 constexpr struct {
     int8_t x, y;
-} kHeadAt[] = {{-4, -13}, {-4, -11}, {-5, -5}};
-constexpr uint64_t kBody[kBodyRows] = {row("wwwwwwwwwwwws "), row("wwwwwwwwwwwwss"), row("wwwwwwwwwwwws "),
-                                       row("swwwwwwwwwwws "), row(" wwwwwwwwwwws "), row(" wwsssssswwws ")};
-constexpr uint64_t kLegs[] = {row(" ww s    ww s "), row(" w  s    w  s "), row(" w  s    w  s "),
+} kHeadAt[] = {{-4, -14}, {-4, -12}, {-5, -7}};
+constexpr uint64_t kBody[kBodyRows] = {row("wwwwwwwwwwwww "), row("wwwwwwwwwwwwwh"), row("wwwwwwwwwwwwwh"),
+                                       row("wwwwwwwwwwwwsh"), row("shhhhhhhhhwws "), row(" ws      sww  ")};
+constexpr uint64_t kLegs[] = {row(" w  s    w  s "), row(" w  s    w  s "), row(" w  s    w  s "),
                               row(" w  s    w  s ")};
 constexpr uint64_t kTip[] = {row(" wws    wwss  "), row("  wws   wws   "), row("   ws  wws    "), row("   ws  ws     "),
                              row("    wsws      "), row("    wsws      "), row("    kkkk      ")};
@@ -67,15 +68,15 @@ struct State {
     float folds, lean, edge, keep, tone, wet, half;
     // how folded it is, and was: the newest first, and how long each lasted
     float up, level[4], ms[4];
-    int crest;   // the goat's
+    int crest;   // the deer's
     float leap, fromX, fromY;
     int to;
     int head;
     bool right, tip;
 };
 State gState;
-SheetRoom gSheet((size_t)kHalf*(kRows + 1)), gGoatSheet((size_t)(kGoatW / 2) * (kGoatH + 1));
-Backdrop gRock, gGoat;
+SheetRoom gSheet((size_t)kHalf*(kRows + 1)), gDeerSheet((size_t)(kDeerW / 2) * (kDeerH + 1));
+Backdrop gRock, gDeer;
 
 // At rest, art pixels: its top at a column, its nose at a row
 float topAt(int x) {
@@ -122,7 +123,7 @@ void foldCliff(Canvas& cv, uint32_t lane, bool opened, float dtMs, const Crease&
         return s.level[kKept - 1];
     };
 
-    // the goat stays on its crest while the rock moves, and leaps to another
+    // the deer stays on its crest while the rock moves, and leaps to another
     if (s.leap >= 1.0f && crestOf(s.folds) != s.crest &&
         crestOf(fmaxf(s.folds - 0.12f, 0.0f)) == crestOf(s.folds + 0.12f)) {
         s.to = s.crest + (crestOf(s.folds) > s.crest ? 1 : -1);
@@ -132,7 +133,7 @@ void foldCliff(Canvas& cv, uint32_t lane, bool opened, float dtMs, const Crease&
     }
     const bool leaping = s.leap < 1.0f;
     if (leaping) s.leap = fminf(s.leap + dtMs * (1.0f / kLeapMs), 1.0f);
-    const float gone = soft(s.leap), goatAt = between(crestX(s.crest, s), crestX(s.to, s), gone),
+    const float gone = soft(s.leap), deerAt = between(crestX(s.crest, s), crestX(s.to, s), gone),
                 number = between((float)s.crest, (float)s.to, gone);
     const bool landed = leaping && s.leap >= 1.0f, aloft = leaping && !landed;
     if (landed) s.crest = s.to;
@@ -152,10 +153,10 @@ void foldCliff(Canvas& cv, uint32_t lane, bool opened, float dtMs, const Crease&
         rise[x] = 0;
         if (x < kFold0 || x >= kFold1) continue;
         const float u = (float)(x - kFold0) * (1.0f / (float)(kFold1 - kFold0)), un = u * s.folds,
-                    off = ((float)x - goatAt) * (1.0f / 24.0f), near_ = 1.0f / (1.0f + off * off * (1.0f + off * off));
-        // the goat's is the tallest
+                    off = ((float)x - deerAt) * (1.0f / 24.0f), near_ = 1.0f / (1.0f + off * off * (1.0f + off * off));
+        // the deer's is the tallest
         const float big = 0.80f + 0.06f * sinf(u * 9.0f + 1.0f) + 0.20f * near_ -
-            0.16f * soft((goatAt - (float)x - 16.0f) * (1.0f / 30.0f));
+            0.16f * soft((deerAt - (float)x - 16.0f) * (1.0f / 30.0f));
         const float which = fminf(floorf(un), (float)(last > 0 ? last : 0)) - number, two = (which + 1.0f) * 0.5f,
                     odd = fabsf(2.0f * (two - floorf(two)) - 1.0f);
         const float k =
@@ -276,12 +277,12 @@ void foldCliff(Canvas& cv, uint32_t lane, bool opened, float dtMs, const Crease&
         s.fromX = gx, s.fromY = gy;
     }
     const bool right = s.right, bent = lifted > 0.3f && lifted < 0.75f;
-    uint8_t* const to_ = gGoatSheet.px();
-    memset(to_, 0, (size_t)(kGoatW / 2) * (kGoatH + 1));
+    uint8_t* const to_ = gDeerSheet.px();
+    memset(to_, 0, (size_t)(kDeerW / 2) * (kDeerH + 1));
     const auto dot = [&](int x, int y, int c) {   // from its left end and its ground
-        x += kGoatX, y += kGoatY + 1;
-        if (x < 0 || x >= kGoatW || y < 1 || y > kGoatH || !c) return;
-        uint8_t& b = to_[y * (kGoatW / 2) + (x >> 1)];
+        x += kDeerX, y += kDeerY + 1;
+        if (x < 0 || x >= kDeerW || y < 1 || y > kDeerH || !c) return;
+        uint8_t& b = to_[y * (kDeerW / 2) + (x >> 1)];
         b = (uint8_t)(x & 1 ? (b & 15) | c << 4 : (b & 240) | c);
     };
     const float tilts = -2.0f * s.lean * lifted * (1.0f / 7.0f);
@@ -312,8 +313,8 @@ void foldCliff(Canvas& cv, uint32_t lane, bool opened, float dtMs, const Crease&
                   x = right ? kLong - 1 - out + kHeadAt[head].x * -1 : kHeadAt[head].x + out;
         for (int j = 0; j < 2; ++j) dot(x, y + kHeadAt[head].y + 6 + down + j, 1);
     }
-    show(gGoat, to_, kGoatW, kGoatH, kGoat, (int)(sizeof kGoat / sizeof *kGoat));
-    cv.figure(nearest((gx - 7.0f - (float)kGoatX) * kPx), nearest((gy - (float)kGoatY) * kPx), kGoatW, kGoatH, gGoat, 0,
+    show(gDeer, to_, kDeerW, kDeerH, kDeer, (int)(sizeof kDeer / sizeof *kDeer));
+    cv.figure(nearest((gx - 7.0f - (float)kDeerX) * kPx), nearest((gy - (float)kDeerY) * kPx), kDeerW, kDeerH, gDeer, 0,
               1, lane, 0);
 
     for (int i = 0; i < 14; ++i) {

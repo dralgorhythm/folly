@@ -49,19 +49,26 @@ def paint():
 CREAM, CREAM1, CREAM2, BEAK, EYE, INK, PEG, BLUE, BLUE1, RED, RED1, GINGER = range(4, 16)
 def cast():
     p = Sheet([0xf4e8d0, 0xd0bca0, 0xa08c80, 0xf0a83c, 0x140e1c, 0x181224, 0xb97a42, 0x6c8cb0, 0x48648c, 0xc8584c, 0x943c40, 0xe0a868])
-    # the bird, looking left: perched, wings up, wings down. Its feet at the bottom middle of a 36 by 30 window
+    # a blue jay in the lane's colour, looking left: perched, wings up, wings down. Its feet at the bottom middle of a
+    # 36 by 30 window; the scene draws the rest of its crest
+    def barred(m, x):  # the black bars and white ends of its wing and tail
+        p.m(m, LANE); p.m(m & ((p.xx - x) % 4 == 0), EYE); p.m(p.edge(m, 0, 1) | p.edge(m, 1, 0) & ((p.xx - x) % 4 == 2), CREAM)
     def body(x, y):
-        p.m(p.poly([(x + 8, y - 2), (x + 17, y + 3), (x + 16, y + 6), (x + 7, y + 4)]), SHADE)
-        b = p.ell(x, y, 10, 8.4); p.m(b, LANE); p.m(b & ~p.ell(x - 1, y - 2, 10, 8), SHADE)
-        p.m(p.ell(x - 4, y + 3, 5.4, 4), LIT)
-        h = p.ell(x - 7, y - 7, 6.2, 5.8); p.m(h, LANE); p.m(h & (p.yy < y - 10) & (p.xx < x - 5), LIT)
-        p.rect(x - 17, y - 7, x - 12, y - 5, BEAK); p.rect(x - 16, y - 5, x - 13, y - 4, BEAK)
-        p.rect(x - 10, y - 9, x - 7, y - 6, CREAM); p.rect(x - 10, y - 8, x - 8, y - 6, EYE)
+        barred(p.poly([(x + 5, y + 1), (x + 17, y + 6), (x + 17, y + 8), (x + 4, y + 5)]), x + 1)
+        b = p.ell(x - 2, y + 1, 9, 7.4); p.m(b, CREAM); p.m(b & ~p.ell(x - 3, y - .4, 9, 7.4), CREAM1)
+        p.m(b & (p.xx - x > -5 + (p.yy - y) * 1.1), LANE)
+        h = p.ell(x - 7, y - 7, 5.8, 5.6); p.m(h, CREAM); p.m(h & ((p.yy < y - 9) | (p.xx > x - 4)), LANE)
+        c = p.poly([(x - 11, y - 11), (x - 5, y - 13), (x + 5, y - 13), (x - 1, y - 7)]); p.m(c, LANE); p.m(c & (p.yy < y - 11) & (p.xx < x - 1), LIT)
+        for q, r in ((-3, -8), (-3, -7), (-3, -6), (-3, -5), (-4, -4), (-4, -3), (-5, -2), (-6, -1), (-7, -1), (-8, -1), (-9, -1), (-10, -2)): p.a[y + r, x + q] = EYE
+        p.rect(x - 17, y - 7, x - 12, y - 5, EYE); p.rect(x - 15, y - 5, x - 12, y - 4, EYE); p.rect(x - 9, y - 8, x - 7, y - 6, EYE); p.a[y - 8, x - 8] = CREAM
     x, y = 20, 18; body(x, y)
-    p.m(p.poly([(x - 2, y - 4), (x + 8, y - 3), (x + 14, y + 4), (x + 3, y + 4)]), SHADE); p.m(p.poly([(x - 1, y - 3), (x + 6, y - 2), (x + 9, y + 1), (x + 2, y + 1)]), LANE)
-    for k in (-3, 1): p.rect(x + k, y + 8, x + k + 1, y + 12, BEAK)
-    x = 60; p.m(p.poly([(x - 3, y - 3), (x + 2, y - 17), (x + 16, y - 16), (x + 9, y - 1)]), SHADE); body(x, y); p.m(p.poly([(x - 5, y), (x - 7, y - 16), (x + 5, y - 17), (x + 7, y)]), LANE); p.m(p.poly([(x - 5, y - 6), (x - 7, y - 16), (x - 1, y - 17), (x, y - 6)]), LIT)
-    x = 100; body(x, y); p.m(p.poly([(x - 5, y - 3), (x + 7, y - 3), (x + 13, y + 12), (x + 1, y + 11)]), SHADE); p.m(p.poly([(x - 4, y - 2), (x + 4, y - 2), (x + 7, y + 7), (x, y + 7)]), LANE)
+    w = p.poly([(x - 3, y - 4), (x + 5, y - 3), (x + 12, y + 4), (x + 2, y + 3)]); p.m(w, LANE); p.m(p.edge(w, 1, 0), SHADE); barred(w & (p.xx > x + 1) & (p.yy > y - 2), x + 2)
+    for k in (-3, 1): p.rect(x + k, y + 8, x + k + 1, y + 12, EYE)
+    for x, far, near, up in ((60, [(-2, -3), (-3, -12), (1, -17), (5, -16), (5, -3)], [(-3, 0), (0, -8), (8, -17), (17, -17), (11, -9), (7, 1)], 1),
+                             (100, [(4, -2), (12, 2), (17, 12), (13, 12), (6, 5)], [(-4, -2), (3, -3), (9, 3), (12, 12), (7, 12), (0, 6)], 0)):
+        at = lambda q: p.poly([(x + a, y + b) for a, b in q]); p.m(at(far), SHADE); body(x, y); m = at(near); p.m(m, LANE)
+        q = m & ((p.yy < y - 7) if up else (p.yy > y + 3)); p.m(q & ((p.xx + p.yy) % 4 == 0 if up else (p.yy - p.xx) % 4 == 0), EYE)
+        p.m(p.edge(m, 0, -1) & (p.yy > y - 13), SHADE); p.m(q & (p.edge(m, 0, 1) | p.edge(m, 1, 0)), CREAM)
     # the washing, its pegs at the top of a 34 by 48 window each
     def cloth(m, c, c1, lit): p.m(m, c); p.m(p.edge(m, 0, 1) | p.edge(m, 0, 2) | p.edge(m, 0, 3), c1); p.m(p.edge(m, 0, -1), lit)
     def pegs(*xs):

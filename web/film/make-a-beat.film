@@ -1,5 +1,6 @@
 # "Make a first beat", from no notes at all.
 title Make a beat
+about Kick, hat and clap.
 press PROJECTS
 turn ROW to EMPTY SONG
 press OK
@@ -9,7 +10,7 @@ press PLAY
 shows NOTHING TO PLAY
 bars 1
 roll
-say An empty song: ten sounds, no notes. Tap {LANE 1}, the kick. Then hold {SHIFT} and press {STEPS}.
+say An empty song. Tap {LANE 1}, the kick, then hold {SHIFT} and press {STEPS}.
 press LANE 1
 wait 0.6
 hold SHIFT

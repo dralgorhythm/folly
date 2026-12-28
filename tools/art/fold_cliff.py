@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """CREASE's place: a headland in the last light. python3 fold_cliff.py OUT.png, then tools/bake_backdrop.py.
-gfx/scenes/FoldCliff.cpp draws the folding rock over this one, with its goat and the sun's way over the water; here the
+gfx/scenes/FoldCliff.cpp draws the folding rock over this one, with its deer and the sun's way over the water; here the
 rock lies at rest. The house and the pines stand on ground that never folds.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
