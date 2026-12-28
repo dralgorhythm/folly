@@ -71,7 +71,7 @@ Aim for about 60 tiles while playing and no idle animation. When a change beats 
 | MIX pump | 11 | nine lanes ducked by the kick |
 | COLOUR hits | 153 | every hit rolls through the surface |
 | MIX theatre | 185 | ten lanes struck twice a second, DELAY and REVERB at half |
-| MIX scope | 164 | SCOPE: the last two bars as land, the wave across the water |
+| MIX scope | 99 | SCOPE: the last two bars as land, the wave across the water |
 | MIX filter | 147 | the mix's FILTER while its knob turns |
 | MIX eq | 158 | EQ, all lanes struck twice a second while its knobs turn |
 | MIX comp | 84 | COMP, every lane struck twice a second |
@@ -281,11 +281,11 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | hold.longest | 14094 | the longest the panel holds the sound off |
 | hold.pedal | 22240 | the same for MORPH's pedal |
 | pass.pedal | 112801 | one pass of the main loop while that pedal moves |
-| pass.list | 793162 | working out one picture of PRISM's filter page |
-| pass.home | 504721 | working out one picture of HOME |
+| pass.list | 662618 | working out one picture of PRISM's filter page |
+| pass.home | 485360 | working out one picture of HOME |
 | pass.keep | 336064 | the longest pass of keeping that song while it plays |
 | stress.retune | 191075 | six MODAL lanes, every knob moved in one block |
-| screen.page | 8520661 | one page opening, in the main loop: not a block |
+| screen.page | 7021990 | one page opening, in the main loop: not a block |
 | engine.compile | 1866 | the dearest `compile()` without `kDearCompile` |
 | engine.compile.dear | 12820 | the same for engines marked `kDearCompile` |
 | sampler.voice | 4436 | KICK_808, both filters on, the low pass sweeping |

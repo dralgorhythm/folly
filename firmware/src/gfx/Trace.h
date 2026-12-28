@@ -15,7 +15,7 @@ class Trace {
     void other();   // another lane: the last shape stands until the new sound has one
     // `ring`: spectrum::kSamples at spectrum::kRate, the oldest at `head`; `dtMs` since the last picture.
     void hear(const int16_t* ring, int head, float dtMs);
-    float at(int x) const;   // at a pixel column, -1..1
+    void across(int16_t* y, float high) const;   // a value a pixel column, `high` standing for 1
     float tall() const { return has_ ? tall_ : 0.0f; }   // 0..1, by loudness as the ear has it
     float bright() const { return bright_; }   // 0..1: it sounds
 

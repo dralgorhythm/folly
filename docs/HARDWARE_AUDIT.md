@@ -68,8 +68,8 @@ measured it here. Settle it on the board before it decides anything.
   and sync leave when their block plays, not when it is made (`audio/BlockAhead.h`).
 - An error stops the transfer; the main loop starts it again (`board/Recovery.h`).
 - **SGTL5000** ([datasheet](https://pjrc.com/teensy/SGTL5000.pdf)): asks for MCLK before any I2C, and about 400 ms for the reference to rise before
-  the outputs open. We write its registers before MCLK runs, as stock does, and they read back as written. `DBOY_CODEC_SETTLE` waits for the
-  reference. LINEOUT has no zero-cross detector: ramp it.
+  the outputs open. We write its registers before MCLK runs, as stock does, and they read back as written. The outputs
+  stay muted until the reference is up (`codec/Settle.h`). LINEOUT has no zero-cross detector: ramp it.
 
 ## I2C, knobs, card
 
@@ -122,7 +122,7 @@ These rules bind every change to `firmware/`. Comments cite them by number, so a
    for a UI change. The strip stays in DTCM.
 14. **I2C.** I2C3 carries the codec: at most 400 kHz, never FM+. Never from an ISR. No new `HAL_MAX_DELAY`: every transfer has a bounded timeout and a
    recovery that can free a chip holding SDA (9 SCL + STOP).
-15. **SGTL5000.** Keep the stock order at start-up until `DBOY_CODEC_SETTLE` has passed on a card. Ramp LINE_OUT_VOL and ADC gain. Keep the DAP off:
+15. **SGTL5000.** Keep the stock order of writes at start-up, and the outputs muted until `codec/Settle.h` opens them. Ramp LINE_OUT_VOL and ADC gain. Keep the DAP off:
    the browser has none.
 16. **SD.** FatFs is main-loop only. Direct IDMA only to 32-byte-aligned AXI buffers. A change of the SD clock ships with a `DbgSoak` result and a
    decision on flow control.

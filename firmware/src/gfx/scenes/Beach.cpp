@@ -235,7 +235,8 @@ void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float 
         // px: BITS' terraces, an edge where the wave rests, so that it always runs over one
         const float tall = 6.0f + 40.0f * bits, edge = kRest - 0.5f * tall;
         int held = -1;
-        for (int s = 0; s < kWidth; ++s) {
+        const int each = block > 0.0f ? 1 : kPx;   // px: straight between, too fine to be seen
+        for (int s = 0; s <= kWidth; s += each) {
             const int b = block > 0.0f ? (int)((float)s / block) : s,
                       x = block > 0.0f ? nearest(((float)b + 0.5f) * block) : s;
             if (b == held) {
@@ -257,6 +258,10 @@ void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float 
             const float up = h + swell * (h < 60.0f ? h / 60.0f : 1.0f) * sinf((float)x * 0.019f - run);
             rise[s] = (int16_t)nearest(
                 (float)kFine * (bits > 0.0f ? stair(up - edge, tall, bits < 0.2f ? 5.0f * bits : 1.0f) + edge : up));
+        }
+        for (int s = 0; each == kPx && s < kWidth; s += kPx) {
+            const int a = rise[s], more = rise[s + kPx] - a;
+            for (int q = 1; q < kPx; ++q) rise[s + q] = (int16_t)(a + more * q / kPx);
         }
     };
     auto shown = [&](float part) {

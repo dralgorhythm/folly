@@ -6,7 +6,7 @@ body:
     id: version
     attributes:
       label: Folly version
-      description: It is in the name of the .bin file you installed. For the web version, write "web" and your browser.
+      description: It is in the name of the .bin file you installed. Built it yourself? The commit. In a browser? Write "web" and which browser.
     validations:
       required: true
   - type: textarea

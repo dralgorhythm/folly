@@ -3,6 +3,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "core/Cold.h"
 #include "gfx/FontBits.h"
 #include "gfx/SheetRoom.h"
 
@@ -111,7 +112,7 @@ static int cornerFrom(int ry, int h, int r) {
     return imax(0, (rr - (int)sqrtf((float)((rr + 1) * (rr + 1) - dy * dy))) / 2 - 1);
 }
 
-Canvas::Canvas(uint8_t* arena, size_t size) {
+DBOY_COLD Canvas::Canvas(uint8_t* arena, size_t size) {
     SheetRoom::takeAll();
     const uintptr_t a = (uintptr_t)arena, aligned = (a + 7) & ~(uintptr_t)7;
     arena_ = reinterpret_cast<uint8_t*>(aligned);
@@ -241,7 +242,7 @@ void Canvas::fill(int x, int y, int w, int h, uint32_t col, int alpha, int radiu
 // all of it is open: beside the glass
 static int edgeAt(int x0, int x1, int wide) { return x0 ? x0 : x1 < kWidth ? x1 - wide : -wide; }
 
-void Canvas::edge(int wide, uint32_t c) {
+DBOY_COLD void Canvas::edge(int wide, uint32_t c) {
     if (!openFrom_ && openTo_ == kWidth) return;
     const size_t at = len_;
     fill(edgeAt(openFrom_, openTo_, wide), 0, wide, kHeight, c);
@@ -255,7 +256,7 @@ void Canvas::openHeld(int x0, int x1) {
     c->x = (int16_t)edgeAt(x0, x1, c->w);
 }
 
-void Canvas::stroke(int x, int y, int w, int h, int width, uint32_t col, bool dashed, int alpha, int radius) {
+DBOY_COLD void Canvas::stroke(int x, int y, int w, int h, int width, uint32_t col, bool dashed, int alpha, int radius) {
     if (w <= 0 || h <= 0 || width <= 0 || alpha <= 0) return;
     Cmd* c = push(Op::Stroke);
     if (!c) return;
@@ -270,7 +271,7 @@ void Canvas::stroke(int x, int y, int w, int h, int width, uint32_t col, bool da
     c->radius = (uint8_t)clampRadius(radius, w, h);
 }
 
-int Canvas::measure(const Font& f, const char* s, int spacing16) {
+DBOY_COLD int Canvas::measure(const Font& f, const char* s, int spacing16) {
     int w16 = 0;
     while (*s) {
         const Glyph* g = f.find(utf8Next(s));
@@ -279,8 +280,8 @@ int Canvas::measure(const Font& f, const char* s, int spacing16) {
     return (w16 + 15) / 16;
 }
 
-int Canvas::text(const Font& f, int x, int y, const char* s, uint32_t col, Align a, int spacing16, int clipW,
-                 int alpha) {
+DBOY_COLD int Canvas::text(const Font& f, int x, int y, const char* s, uint32_t col, Align a, int spacing16, int clipW,
+                           int alpha) {
     if (!s || !*s || alpha <= 0) return 0;
     size_t n = strlen(s);
     if (n > 1024) n = 1024;   // keeps a command's size bounded
@@ -396,7 +397,7 @@ void Canvas::columns(int x0, const int16_t* lo, const int16_t* hi, const uint8_t
     c->c2 = rgb565(b);
 }
 
-void Canvas::hatch(int x, int y, int w, int h, uint32_t col, int alpha) {
+DBOY_COLD void Canvas::hatch(int x, int y, int w, int h, uint32_t col, int alpha) {
     if (w <= 0 || h <= 0 || alpha <= 0) return;
     Cmd* c = push(Op::Hatch);
     if (!c) return;
@@ -408,7 +409,7 @@ void Canvas::hatch(int x, int y, int w, int h, uint32_t col, int alpha) {
     c->alpha = (uint8_t)clampAlpha(alpha);
 }
 
-void Canvas::picture(int x, int y, int w, int h, const Backdrop& b, int sx, int sy, int art) {
+DBOY_COLD void Canvas::picture(int x, int y, int w, int h, const Backdrop& b, int sx, int sy, int art) {
     if (sx < 0 || sy < 0) return;
     w = imin(w, b.w - sx);
     h = imin(h, b.h - sy);
@@ -425,8 +426,8 @@ void Canvas::picture(int x, int y, int w, int h, const Backdrop& b, int sx, int 
     c->bd = &b;
 }
 
-void Canvas::figure(int x, int y, int w, int h, const Backdrop& sheet, int sx, int sy, uint32_t col, uint32_t lit,
-                    int flip, int alpha, int swing, int phase, int size) {
+DBOY_COLD void Canvas::figure(int x, int y, int w, int h, const Backdrop& sheet, int sx, int sy, uint32_t col,
+                              uint32_t lit, int flip, int alpha, int swing, int phase, int size) {
     w = imin(w, sheet.w - sx) * size >> 8;
     h = imin(h, sheet.h - sy) * size >> 8;
     if (w <= 0 || h <= 0 || alpha <= 0) return;
@@ -452,7 +453,7 @@ void Canvas::figure(int x, int y, int w, int h, const Backdrop& sheet, int sx, i
     }
 }
 
-void Canvas::pushClip(int x, int y, int w, int h) {
+DBOY_COLD void Canvas::pushClip(int x, int y, int w, int h) {
     const int16_t* cur = clips_[clipDepth_];
     const int x0 = imax(x, cur[0]), y0 = imax(y, cur[1]);
     int x1 = imin(x + w, cur[0] + cur[2]), y1 = imin(y + h, cur[1] + cur[3]);
@@ -472,7 +473,7 @@ void Canvas::pushClip(int x, int y, int w, int h) {
     c->h = nc[3];
 }
 
-void Canvas::popClip() {
+DBOY_COLD void Canvas::popClip() {
     if (clipDepth_ > 0) --clipDepth_;
     const int16_t* cur = clips_[clipDepth_];
     Cmd* c = push(Op::Clip);
@@ -526,56 +527,50 @@ void Canvas::rasterLine(const Cmd& c, uint16_t* strip, int base, int y0, int y1,
     for (int k = 0; k <= reach; ++k)
         pen[k] = (int)(sqrtf((float)(c.a1 * c.a1 - 4 * k * k)) * (float)(kFine / 2) + 0.5f);
     int16_t top[kMost], bot[kMost];
-    const int16_t* const last = ys + n - 1;
     const uint32_t ink = (c.c | (uint32_t)c.c << 16) & kApart;
-    for (int i = from - 1; i <= to; ++i) {
-        const int16_t* const at = ys + (i < 0 ? 0 : i >= n ? n - 1 : i);
-        const bool ends = at - reach < ys || at + reach > last;
+    int16_t level[kMost + 2 * kReach];   // the points, and past an end the line goes on level
+    for (int k = 0, x = from - 1 - reach; x <= to + reach; ++k, ++x) level[k] = ys[x < 0 ? 0 : x >= n ? n - 1 : x];
+    for (int i = 0; i < to - from + 2; ++i) {
+        const int16_t* const at = level + reach + i;
         int t = *at - pen[0], b = *at + pen[0];
         for (int k = 1; k <= reach; ++k) {
-            const int l = ends && at - k < ys ? *ys : at[-k], r = ends && at + k > last ? *last : at[k], p = pen[k];
-            if (l < r) {
-                if (l - p < t) t = l - p;
-                if (r + p > b) b = r + p;
-            } else {
-                if (r - p < t) t = r - p;
-                if (l + p > b) b = l + p;
-            }
+            const int l = at[-k], r = at[k], p = pen[k];
+            const int high = (l < r ? l : r) - p, low = (l < r ? r : l) + p;
+            if (high < t) t = high;
+            if (low > b) b = low;
         }
-        top[i - from + 1] = (int16_t)t;
-        bot[i - from + 1] = (int16_t)b;
+        top[i] = (int16_t)t;
+        bot[i] = (int16_t)b;
     }
+    if (!from) top[0] = top[1], bot[0] = bot[1];
+    if (to == n) top[to - from + 1] = top[to - from], bot[to - from + 1] = bot[to - from];
+    const uint16_t full = c.c;
     for (int i = from; i < to; ++i) {
         const int16_t *const t = top + (i - from) + 1, *const b = bot + (i - from) + 1;
-        int ta = (t[-1] + t[0]) >> 1, tb = (t[0] + t[1]) >> 1, ba = (b[-1] + b[0]) >> 1, bb = (b[0] + b[1]) >> 1;
-        if (ta > tb) {
-            const int v = ta;
-            ta = tb;
-            tb = v;
-        }
-        if (ba > bb) {
-            const int v = ba;
-            ba = bb;
-            bb = v;
-        }
-        const int first = imax(y0, ta >> 4), end = imin(y1, (bb >> 4) + 1);
-        if (first >= end) continue;
-        const int wt = tb - ta + kFine, wb = bb - ba + kFine, et = (32 << 16) / wt, eb = (32 << 16) / wb;
+        const int tl = (t[-1] + t[0]) >> 1, tr = (t[0] + t[1]) >> 1, bl = (b[-1] + b[0]) >> 1, br = (b[0] + b[1]) >> 1;
+        const int ta = imin(tl, tr), tb = imax(tl, tr), ba = imin(bl, br), bb = imax(bl, br);
+        int y = imax(y0, ta >> 4);
+        const int end = imin(y1, (bb >> 4) + 1);
+        if (y >= end) continue;
         const int solid = (tb + kFine - 1) >> 4, open = ba >> 4;   // the rows between are covered whole
-        uint16_t* px = strip + c.x + i + (first - base) * kWidth;
-        for (int y = first; y < end; ++y, px += kWidth) {
-            if (y >= solid && y < open) {
-                *px = c.c;
-                continue;
-            }
-            const int foot = (y + 1) * kFine;
-            int part = y < solid ? under(foot - ta, wt, et) : 32;
-            if (y >= open) part -= under(foot - ba, wb, eb);
-            if (part <= 0) continue;
+        uint16_t* px = strip + c.x + i + (y - base) * kWidth;
+        const auto lies = [&](int part) __attribute__((always_inline)) {
             const uint32_t r =
                 (((*px | (uint32_t)*px << 16) & kApart) * (32u - (uint32_t)part) + ink * (uint32_t)part) >> 5 & kApart;
             *px = (uint16_t)(r | r >> 16);
+        };
+        const int wb = bb - ba + kFine, eb = y1 > open ? (32 << 16) / wb : 0;
+        if (y < solid) {
+            const int wt = tb - ta + kFine, et = (32 << 16) / wt;
+            for (const int last = imin(end, solid); y < last; ++y, px += kWidth) {
+                const int foot = (y + 1) * kFine;
+                const int part = under(foot - ta, wt, et) - (y >= open ? under(foot - ba, wb, eb) : 0);
+                if (part > 0) lies(part);
+            }
         }
+        for (const int last = imin(end, open); y < last; ++y, px += kWidth) *px = full;
+        for (; y < end; ++y, px += kWidth)
+            if (const int part = 32 - under((y + 1) * kFine - ba, wb, eb); part > 0) lies(part);
     }
 }
 
@@ -872,7 +867,7 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
 // Signatures. Each command (but a curve: pieceOf) is hashed once, all its bytes and the clip in force, then folded in
 // list order into every tile its footprint reaches.
 
-bool Canvas::textInk(const Cmd& c, int& x0, int& x1) {
+DBOY_COLD bool Canvas::textInk(const Cmd& c, int& x0, int& x1) {
     const Font& f = *c.font;
     const char* s = reinterpret_cast<const char*>(payloadOf(c));
     int pen16 = c.x * 16;
@@ -903,7 +898,7 @@ Canvas::Piece Canvas::pieceOf(const Cmd& c, int x0, int x1) {
               reach = fine ? c.a1 / 2 + 1
         : curve            ? half + 1
                            : 0,
-              pen = c.a1 * (kFine / 2), each = curve ? 1 : 3, wide = curve ? 1 : c.a1;
+              pen = c.a1 * (kFine / 2), wide = curve ? 1 : c.a1;
     const int i0 = imax(0, x0 - c.x - reach) / wide;
     int i1 = (imin(c.w, x1 - c.x + reach) + wide - 1) / wide;
     if (!curve && i1 > i0 && i1 * wide < c.w && p[3 * i1 - 1] & kLeads) ++i1;
@@ -916,21 +911,47 @@ Canvas::Piece Canvas::pieceOf(const Cmd& c, int x0, int x1) {
     int pick = -1;   // one colour all through
     bool one = true;
     o.within = o.hash * 16777619u + 1u;
-    for (int i = i0; i < i1; ++i) {
-        const int16_t* at = p + i * each;
-        for (int k = 0; k < each; ++k) mixIn((uint16_t)at[k]);
+    if (curve) {
+        int lo = kHeight * kFine, hi = -kHeight * kFine, i = i0;
+        const auto look = [&](int v) __attribute__((always_inline)) {
+            if (v < lo) lo = v;
+            if (v > hi) hi = v;
+        };
+        for (; i + 1 < i1; i += 2) {
+            const int a = p[i], b = p[i + 1];
+            mixIn((uint16_t)a | (uint32_t)b << 16);
+            look(a);
+            look(b);
+        }
+        if (i < i1) {
+            mixIn((uint16_t)p[i]);
+            look(p[i]);
+        }
+        if (i0 < i1) {   // the first and the last row it touches
+            o.top = fine ? (lo - pen) >> 4 : lo;
+            o.in0 = fine ? (hi + pen - 1) >> 4 : hi;
+            o.bot = o.in0 + 1;
+        }
+        o.in0 = imax(o.in0, 0);
+        o.bot = imax(o.bot, 0);
+        o.top = imin(o.top, kHeight);
+    }
+    for (int i = curve ? i1 : i0; i < i1; ++i) {
+        const int16_t* at = p + i * 3;
+        mixIn((uint16_t)at[0] | (uint32_t)at[1] << 16);
+        mixIn((uint16_t)at[2]);
         // a gap between bars: it is one at every height
-        if (!curve && at[0] >= at[1] &&
+        if (at[0] >= at[1] &&
             !((at[2] & kLeads && i + 1 < i1 && at[3] < at[4]) || (i > i0 && at[-1] & kLeads && at[-3] < at[-2]))) {
             o.within = (o.within ^ (uint32_t)(i - i0)) * 16777619u;
             continue;
         }
-        // the first and the last row it touches
-        const int y = fine ? (at[0] - pen) >> 4 : at[0], foot = fine ? (at[0] + pen - 1) >> 4 : y;
-        o.top = imin(o.top, y);
-        o.bot = imax(o.bot, curve ? foot + 1 : at[1]);
-        o.in0 = imax(o.in0, foot);
-        if (!curve) o.in1 = imin(o.in1, at[1]), one = one && (pick < 0 || at[2] == pick), pick = at[2];
+        o.top = imin(o.top, at[0]);
+        o.bot = imax(o.bot, at[1]);
+        o.in0 = imax(o.in0, at[0]);
+        o.in1 = imin(o.in1, at[1]);
+        one = one && (pick < 0 || at[2] == pick);
+        pick = at[2];
     }
     if (curve) {
         o.top -= half;
@@ -943,7 +964,7 @@ Canvas::Piece Canvas::pieceOf(const Cmd& c, int x0, int x1) {
     return o;
 }
 
-uint32_t Canvas::shownOf(const Cmd& c, int x0, int y0, int x1, int y1) {
+DBOY_COLD uint32_t Canvas::shownOf(const Cmd& c, int x0, int y0, int x1, int y1) {
     const int art = (int)reinterpret_cast<const uint32_t*>(payloadOf(c))[1];
     if (c.flag || c.radius || c.w / art > c.bd->w || art < c.bd->art) {
         x0 = c.x;

@@ -41,20 +41,26 @@ float periodOf(const Sound& s) {
         y[i] = (int16_t)(v / kDown);
         all += y[i];
     }
-    const float mean = (float)all / (float)kAll;
+    const int mean = all / kAll;
+    int most = 1;
+    for (int i = 0; i < kAll; ++i) most |= y[i] - mean < 0 ? mean - y[i] : y[i] - mean;
+    int down = 0;
+    while (most >> down > 2047) ++down;   // so that a sum of kSum products fits a word
+    for (int i = 0; i < kAll; ++i) y[i] = (int16_t)((y[i] - mean) >> down);
+    // The later stretch stays, the earlier one goes back a place a time.
+    const int16_t* const later = y + (kAll - kSum);
+    int bb = 1, aa = 1;
+    for (int i = 0; i < kSum; ++i) bb += later[i] * later[i], aa += later[i - kShort] * later[i - kShort];
     float best = 0.0f;
     bool dipped = false;
     for (int lag = kShort; lag < kLong; ++lag) {
-        float ab = 0.0f, aa = 1.0f, bb = 1.0f;
-        for (int i = kAll - kSum - lag; i < kAll - lag; ++i) {
-            const float a = (float)y[i] - mean, b = (float)y[i + lag] - mean;
-            ab += a * b;
-            aa += a * a;
-            bb += b * b;
-        }
-        like[lag] = (int16_t)(1000.0f * ab / sqrtf(aa * bb));
+        const int16_t* const early = later - lag;
+        int ab = 0;
+        for (int i = 0; i < kSum; ++i) ab += early[i] * later[i];
+        like[lag] = (int16_t)(1000.0f * (float)ab / sqrtf((float)aa * (float)bb));
         dipped = dipped || like[lag] < 200;
         if (dipped) best = fmaxf(best, (float)like[lag]);
+        if (lag + 1 < kLong) aa += early[-1] * early[-1] - early[kSum - 1] * early[kSum - 1];
     }
     if (best < 300.0f) return 0.0f;
     dipped = false;
@@ -99,12 +105,19 @@ void Trace::other() {
     struck_ = true;
 }
 
-float Trace::at(int x) const {
+void Trace::across(int16_t* y, float high) const {
     constexpr int kStep = kWidth / (kPoints - 1);
-    const int i = x / kStep;
-    const auto p = [&](int k) { return (float)shape_[k < 0 ? 0 : k > kPoints - 1 ? kPoints - 1 : k]; };
-    const float t = (float)(x - i * kStep) / (float)kStep, a = p(i - 1), b = p(i), c = p(i + 1), d = p(i + 2);
-    return (b + 0.5f * t * (c - a + t * (2.0f * a - 5.0f * b + 4.0f * c - d + t * (3.0f * (b - c) + d - a)))) / kUnit;
+    const float unit = high / kUnit;
+    for (int i = 0; i < kPoints - 1; ++i) {   // a curve through the points
+        const float a = shape_[i ? i - 1 : 0], b = shape_[i], c = shape_[i + 1],
+                    d = shape_[i + 2 < kPoints ? i + 2 : kPoints - 1];
+        const float one = 0.5f * (c - a), two = 0.5f * (2.0f * a - 5.0f * b + 4.0f * c - d),
+                    three = 0.5f * (3.0f * (b - c) + d - a);
+        for (int k = 0; k < kStep; ++k) {
+            const float t = (float)k * (1.0f / (float)kStep);
+            *y++ = (int16_t)lroundf(unit * (b + t * (one + t * (two + t * three))));
+        }
+    }
 }
 
 void Trace::hear(const int16_t* ring, int head, float dtMs) {

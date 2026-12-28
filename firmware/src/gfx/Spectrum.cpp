@@ -131,13 +131,17 @@ void of(const int16_t* ring, int head, uint8_t out[kPitches]) {
     while (peak << up < 8192) ++up;   // quiet sounds keep their bits
     Pair* const z = reinterpret_cast<Pair*>(&gColumns);
     int most = 0;
-    for (int i = 0; i < kSamples; ++i) {
+    for (int i = 0; i < kSamples; i += 2) {   // one step of the window for two samples
         // in softly over the first half, out at once: what just sounded counts most
-        const int w = sine(i / 2), ramp = i < kHalf ? 6554 + (int)((int64_t)26213 * i / kHalf) : 32767;
-        const int v =
-            (int)(((int64_t)(ring[(head + i) & (kSamples - 1)] * (1 << up)) * ((w * w) >> 15) >> 15) * ramp >> 15);
-        (i & 1 ? z[i / 2].im : z[i / 2].re) = (int16_t)(v / 2);
-        most |= size(v / 2);
+        const int w = sine(i / 2), square = (w * w) >> 15;
+        const auto heard = [&](int at) {
+            const int ramp = at < kHalf ? 6554 + 26213 * at / kHalf : 32767;
+            const int v =
+                (int)(((int64_t)(ring[(head + at) & (kSamples - 1)] * (1 << up)) * square >> 15) * ramp >> 15);
+            most |= size(v / 2);
+            return (int16_t)(v / 2);
+        };
+        z[i / 2] = {heard(i), heard(i + 1)};
     }
     const int halved = transform(z, most);
     // full scale: a sine of 32768 comes out as kSamples / 4 times it, by the window

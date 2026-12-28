@@ -162,7 +162,7 @@ To test one, build it both ways from the same commit and install each in turn:
 
 ```
 cmake -S firmware -B build-a && cmake --build build-a -j4                        # A: as shipped
-cmake -S firmware -B build-b -DDBOY_KEY_LEVEL=ON && cmake --build build-b -j4    # B: the staged change
+cmake -S firmware -B build-b -DDBOY_THE_CHANGE=ON && cmake --build build-b -j4    # B: the staged change
 ```
 
 Play the same scene on both and keep both `NEMDIAG.TXT` files. When B passes, the pull request that logs it turns the option ON and moves its check to

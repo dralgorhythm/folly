@@ -14,6 +14,7 @@ namespace {
 
 // columns; the sea's edge, screen px; the highest land, art px
 constexpr int kAcross = kWidth / kPx, kSea = 249, kUp = 46;
+constexpr int kPairs = kWidth / 64;
 constexpr float kFine = 64.0f;   // heights are in this much of an art pixel
 constexpr uint32_t kKey = 0x53434f50u;
 constexpr uint32_t kDusk = 0x40305c, kFar = 0x7c5278;
@@ -31,6 +32,9 @@ struct Kept {
     float top, seenTop, level, pan, echo, room, sway, bob, high, lit, sinking;
     float run, swell;   // how much the water moves by itself, 0..1; how far, in steps of 133 ms
     float owed;   // ms of sound in no column yet
+    // over each two of the panel's tiles: by how much its land is raised, and Ages::behind() then
+    float raised[kPairs];
+    uint8_t behind[kPairs];
 };
 static_assert(sizeof(Land) <= 3 * sizeof(Wave), "it fits the waves' scratch");   // gWaves.a, b, c
 static_assert(sizeof(Kept) <= sizeof(PictureVoice) && alignof(Kept) <= 8, "so does the rest");
@@ -39,7 +43,7 @@ Kept& kept() { return *reinterpret_cast<Kept*>(&gPictureVoice); }
 
 struct Work {
     int16_t lo[kAcross], hi[kAcross], here[kAcross], echo[kAcross], ring[kAcross], cap[kAcross], shade[kAcross];
-    uint8_t pick[kAcross];
+    uint8_t late[kAcross];   // which step of the dusk it is in, times 16: columns() reads only the lowest bits
 };
 static_assert(sizeof(Work) <= sizeof(Columns), "it fits the pages' scratch");
 Work& work() { return *reinterpret_cast<Work*>(&gColumns); }
@@ -59,20 +63,22 @@ int sunAt(float pan) { return whole((float)kAcross * (0.5f + 0.4f * pan)); }
 struct Ages {
     int at;
     int of(int i) const { return (at - i + kAcross) % kAcross; }
-    // the boat is not between them
-    bool near(int i, int j) const {
-        const int d = of(i) - of(j);
-        return d > -9 && d < 9;
-    }
     static constexpr int kSteps = 11, kFrom = 100, kEach = 13;
+    // How far behind its age a column is drawn. The columns over two of the panel's tiles move on together, twenty at a
+    // time, each pair at its own moment: a picture sends a few of them again and never the whole land.
+    static constexpr int kPair = kWidth / kPairs;
+    static int left(int pair) { return (pair * kPair + kPx - 1) / kPx; }   // its first column
+    int behind(int pair) const { return (of(left(pair)) + 7 * pair) % 20; }
+    static bool slow(int age) { return age > kFrom && age < kAcross - 40; }
     int step(int i) const {
-        const int s = (of(i) - kFrom) / kEach;
+        const int pair = i * kPx / kPair, a = of(left(pair)), s = ((slow(a) ? a - behind(pair) : a) - kFrom) / kEach;
         return s < 0 ? 0 : s >= kSteps ? kSteps - 1 : s;
     }
     float stands(int i) const {   // up behind the boat, lower with age, under before it comes back
-        const float n = (float)of(i);
+        const int a = of(i);
+        const float n = (float)(slow(a) ? a - behind(i * kPx / kPair) : a);
         return fminf(soft((n + 1.0f) * 0.1f), soft(((float)kAcross - n - 9.0f) / 26.0f)) *
-            (1.0f - 0.5f * soft((n - (float)kFrom) / 130.0f));
+            (1.0f - 0.3f * soft((n - (float)kFrom) / 130.0f));
     }
 };
 
@@ -105,113 +111,131 @@ void hearLand(Kept& k, const ScopeIn& in, float dtMs, float bow) {
     }
 }
 
-// The land's outline and the rows on it, into work(), in art pixels
+// Two slow waves over the columns, worked out at every eighth.
+struct Swell {
+    float at[kAcross / 8 + 1];
+    Swell(float middle, float high, float wide, float from, float high2, float wide2, float from2) {
+        for (int k = 0; k <= kAcross / 8; ++k)
+            at[k] = middle + high * sinf((float)(8 * k) * wide + from) + high2 * sinf((float)(8 * k) * wide2 + from2);
+    }
+    float operator[](int i) const {
+        const float* const p = at + (i >> 3);
+        return p[0] + (p[1] - p[0]) * (float)(i & 7) * 0.125f;
+    }
+};
+
+// The land's outline and the rows on it, into work(), in art pixels. Worked out from the oldest column (0) to the
+// boat's (the last), so no neighbour is across the boat; then turned to the page's columns.
 void shapeLand(const Kept& k, const ScopeIn& in, const Ages& age) {
     Work& w = work();
     int16_t *const a = w.lo, *const b = w.hi;
-    const auto around = [&](const int16_t* v, int i, int reach, auto&& take) {
-        for (int q = -reach; q <= reach; ++q)
-            if (const int j = wrap(i + q); age.near(i, j)) take(v[j]);
-    };
-    for (int i = 0; i < kAcross; ++i) {
-        const float v = (float)land().up[i] / 255.0f;
-        a[i] = (int16_t)(kFine * (float)kUp * fminf(4.0f, k.level * powf(v * v / k.seenTop, 0.8f)));
+    const int first = wrap(age.at + 1);
+    const auto place = [&](int n) { return n + first < kAcross ? n + first : n + first - kAcross; };
+    const auto from = [](int n) { return n < 0 ? 0 : n; };
+    const auto to = [](int n) { return n < kAcross ? n : kAcross - 1; };
+    for (int n = 0; n < kAcross; ++n) {
+        const float v = (float)land().up[place(n)] / 255.0f;
+        a[n] = v > 0.0f ? (int16_t)(kFine * (float)kUp *
+                                    fminf(4.0f, k.level * powf(v, 1.6f) * k.raised[place(n) * kPx / Ages::kPair]))
+                        : 0;
     }
-    for (int i = 0; i < kAcross; ++i) {
+    for (int n = 0; n < kAcross; ++n) {
         int most = 0;
-        around(a, i, 2, [&](int v) { most = v > most ? v : most; });
-        b[i] = (int16_t)most;
+        for (int j = from(n - 2); j <= to(n + 2); ++j) most = a[j] > most ? a[j] : most;
+        b[n] = (int16_t)most;
     }
-    for (int i = 0; i < kAcross; ++i) {
-        int all = 0, n = 0;
-        around(b, i, 2, [&](int v) {
-            all += v;
-            ++n;
-        });
-        w.here[i] = (int16_t)(all / n);
+    for (int n = 0; n < kAcross; ++n) {
+        int all = 0;
+        for (int j = from(n - 2); j <= to(n + 2); ++j) all += b[j];
+        w.here[n] = (int16_t)(all / (to(n + 2) - from(n - 2) + 1));
     }
-    for (int i = 0; i < kAcross; ++i) {   // a slope up to a hit, and rough stone, fixed by place
+    for (int n = 0; n < kAcross; ++n) {   // a slope up to a hit, and rough stone, fixed by place
         static constexpr float kFoot[] = {1.0f, 0.86f, 0.66f, 0.50f, 0.34f, 0.22f, 0.13f, 0.06f};
-        const auto rough = [](int n) { return (float)((uint32_t)n * 2654435761u >> 16 & 255) / 127.5f - 1.0f; };
+        const auto rough = [](int i) { return (float)((uint32_t)i * 2654435761u >> 16 & 255) / 127.5f - 1.0f; };
         float most = 0.0f;
-        // kFoot's
-        for (int q = 0; q < 8; ++q)
-            if (const int j = wrap(i + q); age.near(i, j)) most = fmaxf(most, (float)w.here[j] * kFoot[q]);
-        a[i] = (int16_t)(most * (1.0f + 0.051f * rough(i / 5) + 0.034f * rough(i / 2 + 900)));
+        for (int j = n; j <= to(n + 7); ++j) most = fmaxf(most, (float)w.here[j] * kFoot[j - n]);
+        a[n] = (int16_t)(most * (1.0f + 0.051f * rough(place(n) / 5) + 0.034f * rough(place(n) / 2 + 900)));
     }
     // drops single columns that stick up
-    for (int i = 0; i < kAcross; ++i) {
-        const int l = a[wrap(i - 1)], m = a[i], r = a[wrap(i + 1)];
-        b[i] = (int16_t)(l < m ? (l < r ? l : r) : m < r ? m : r);
+    for (int n = 0; n < kAcross; ++n) {
+        const int l = a[from(n - 1)], m = a[n], r = a[to(n + 1)];
+        b[n] = (int16_t)(l < m ? (l < r ? l : r) : m < r ? m : r);
     }
-    for (int i = 0; i < kAcross; ++i) {
-        const int l = b[wrap(i - 1)], m = b[i], r = b[wrap(i + 1)];
-        w.here[i] = (int16_t)(l > m ? (l > r ? l : r) : m > r ? m : r);
+    for (int n = 0; n < kAcross; ++n) {
+        const int l = b[from(n - 1)], m = b[n], r = b[to(n + 1)];
+        w.here[n] = (int16_t)(l > m ? (l > r ? l : r) : m > r ? m : r);
     }
 
     const float ms = 480000.0f / fmaxf(in.bpm, 10.0f) / (float)kAcross;   // a column's time, two bars being eight beats
     const float keeps = expf(-3.4f * ms / fmaxf(in.roomMs, 150.0f)), ringing = 0.95f * powf(k.room, 0.6f),
-                first = 0.9f * powf(k.echo, 0.6f), next = 0.35f + 0.6f * in.again;
+                loud = 0.9f * powf(k.echo, 0.6f), next = 0.35f + 0.6f * in.again;
     const int step = whole(in.echoMs / ms) < 3 ? 3 : whole(in.echoMs / ms);
     float still = 0.0f;
-    for (int n = 1; n <= kAcross; ++n) {   // from the oldest to the boat
-        const int i = wrap(age.at + n);
-        still = fmaxf(still * keeps, (float)w.here[i]);
-        w.ring[i] = (int16_t)(still * ringing / kFine);
-        float e = 0.0f, part = first;
-        for (int m = 1; m <= 4 && m * step < kAcross - 40 && n > m * step; ++m, part *= next)
-            e = fmaxf(e, part * (float)w.here[wrap(i - m * step)]);
-        w.echo[i] = (int16_t)e;
+    for (int n = 0; n < kAcross; ++n) {
+        still = fmaxf(still * keeps, (float)w.here[n]);
+        w.ring[n] = (int16_t)(still * ringing / kFine);
+        float e = 0.0f, part = loud;
+        for (int m = 1; m <= 4 && m * step < kAcross - 40 && n >= m * step; ++m, part *= next)
+            e = fmaxf(e, part * (float)w.here[n - m * step]);
+        w.echo[n] = (int16_t)e;
     }
-    for (int i = 0; i < kAcross; ++i) {
-        const float stands = age.stands(i) / kFine, most = 1.06f * (float)kUp * kFine;
-        w.here[i] = (int16_t)whole(fminf(most, w.here[i]) * stands);
-        w.echo[i] = (int16_t)whole(fminf(most, w.echo[i]) * stands);
+    for (int n = 0; n < kAcross; ++n) {
+        const float stands = age.stands(place(n)) / kFine, most = 1.06f * (float)kUp * kFine;
+        w.here[n] = (int16_t)whole(fminf(most, w.here[n]) * stands);
+        w.echo[n] = (int16_t)whole(fminf(most, w.echo[n]) * stands);
     }
     constexpr int kAround = 3, kLeft = 44, kRight = 40;   // columns
-    for (int i = 0; i < kAcross; ++i) {
-        float highs = 0.0f, all = 1e-3f;
-        for (int q = -kAround; q <= kAround; ++q)
-            if (const int j = wrap(i + q); age.near(i, j)) {
-                const float v = (float)land().up[j];
-                highs += v * v * (float)land().highs[j];
-                all += v * v;
-            }
-        const int lit = whole((float)w.here[i] * fminf(0.8f, 0.34f * powf(highs / all / 115.0f, 1.7f)));
-        w.cap[i] = (int16_t)(lit < 1 ? 1 : lit);
+    for (int n = 0; n < kAcross; ++n) {
+        int highs = 0, all = 0;
+        for (int j = from(n - kAround); j <= to(n + kAround); ++j) {
+            const int v = land().up[place(j)] * land().up[place(j)];
+            highs += v * land().highs[place(j)];
+            all += v;
+        }
+        const float share = (float)highs / ((float)all + 1e-3f) / 115.0f;
+        const int lit = w.here[n] && highs ? whole((float)w.here[n] * fminf(0.8f, 0.34f * powf(share, 1.7f))) : 0;
+        w.cap[n] = (int16_t)(lit < 1 ? 1 : lit);
     }
     // The side away from the sun
     const int sun = sunAt(k.pan);
     memset(w.shade, 0, sizeof w.shade);
     const int16_t* const h = w.here;
-    for (int i = 0; i < kAcross; ++i) {
-        bool top = h[i] >= 7;   // art px: lower, nothing is made out
-        for (int q = 1; q <= 10 && top; ++q) top = h[i] > h[wrap(i - q)] && h[i] >= h[wrap(i + q)];
+    for (int n = 0; n < kAcross; ++n) {
+        if (h[n] < 7) continue;   // art px: lower, nothing is made out
+        bool top = true;
+        for (int q = 1; q <= 10 && top; ++q) top = (n < q || h[n] > h[n - q]) && (n + q >= kAcross || h[n] >= h[n + q]);
         if (!top) continue;
-        const int lit = i < sun ? 1 : -1;
-        int low = h[i], foot = 0;
+        const int lit = place(n) < sun ? 1 : -1;
+        int low = h[n], foot = 0;
         for (int q = 0; q < kLeft; ++q) {
-            const int j = wrap(i - lit * q);
-            if (h[j] > low + 7 || !h[j] || !age.near(j, wrap(j + lit))) break;
+            const int j = n - lit * q;
+            if (j < 0 || j >= kAcross || h[j] > low + 7 || !h[j]) break;
             if (h[j] < low) {
                 low = h[j];
                 foot = q;
             }
         }
         for (int q = 0; q <= foot; ++q) {
-            const int j = wrap(i - lit * q),
-                      up = q < 2 ? h[j] : (int)((float)(foot - q) * 1.5f + 2.5f * sinf((float)j * 0.9f)) + 1;
+            const int j = n - lit * q,
+                      up = q < 2 ? h[j] : (int)((float)(foot - q) * 1.5f + 2.5f * sinf((float)place(j) * 0.9f)) + 1;
             w.shade[j] = (int16_t)(up < h[j] ? up : h[j]);
         }
         for (int q = 1; q < kRight; ++q) {
-            const int j = wrap(i + lit * q),
-                      up = h[i] -
-                (int)(fmaxf((float)q * 2.6f, 3.5f * (float)(h[i] - h[j])) + 3.0f * sinf((float)q * 0.8f + (float)i) +
-                      1.0f);
-            if (up <= 0 || !age.near(j, wrap(j - lit))) break;
+            const int j = n + lit * q;
+            if (j < 0 || j >= kAcross) break;
+            const int up = h[n] -
+                (int)(fmaxf((float)q * 2.6f, 3.5f * (float)(h[n] - h[j])) +
+                      3.0f * sinf((float)q * 0.8f + (float)place(n)) + 1.0f);
+            if (up <= 0) break;
             const int most = up < h[j] ? up : h[j];
             if (most > w.shade[j]) w.shade[j] = (int16_t)most;
         }
+    }
+    int16_t* const turned[] = {w.here, w.echo, w.ring, w.cap, w.shade};
+    for (int16_t* const v : turned) {
+        memcpy(w.lo + first, v, sizeof(int16_t) * (size_t)(kAcross - first));
+        memcpy(w.lo, v + (kAcross - first), sizeof(int16_t) * (size_t)first);
+        memcpy(v, w.lo, sizeof w.lo);
     }
 }
 
@@ -230,9 +254,8 @@ void strips(Canvas& cv, int y, int rows, uint32_t c, int alpha, On&& on) {
 
 // One layer of the land: `span` gives a column's top and foot, art px over the sea
 template <class Span>
-void layer(Canvas& cv, const Ages& age, uint32_t fresh, uint32_t late, Span&& span) {
+void layer(Canvas& cv, uint32_t fresh, uint32_t late, Span&& span) {
     Work& w = work();
-    memset(w.pick, 0, sizeof w.pick);
     for (int i = 0; i < kAcross; ++i) {
         int top = 0, foot = 0;
         span(i, top, foot);
@@ -240,16 +263,16 @@ void layer(Canvas& cv, const Ages& age, uint32_t fresh, uint32_t late, Span&& sp
         w.hi[i] = (int16_t)(kSea - kPx * foot);
     }
     for (int i = 0; i < kAcross;) {   // a stretch of one step of the dusk
-        const int step = age.step(i);
+        const int step = w.late[i];
         int from = -1, to = i;
-        for (; i < kAcross && age.step(i) == step; ++i)
+        for (; i < kAcross && w.late[i] == step; ++i)
             if (w.lo[i] < w.hi[i]) {
                 if (from < 0) from = i;
                 to = i + 1;
             }
         if (from >= 0)
-            cv.columns(kPx * from, w.lo + from, w.hi + from, w.pick, to - from,
-                       mix(late, fresh, 255 * step / (Ages::kSteps - 1)), 0, kPx);
+            cv.columns(kPx * from, w.lo + from, w.hi + from, w.late + from, to - from,
+                       mix(late, fresh, 255 * step / (16 * (Ages::kSteps - 1))), 0, kPx);
     }
 }
 
@@ -262,11 +285,9 @@ void sunAndHills(Canvas& cv, float pan) {
         cv.fill(kPx * (x - kWide[i]), kPx * (kSunTop + i), 2 * kPx * kWide[i], kPx, 0xf8b478);
         if (kCore[i]) cv.fill(kPx * (x - kCore[i]), kPx * (kSunTop + i), 2 * kPx * kCore[i], kPx, 0xffdc9c);
     }
-    const auto hill = [](int i) {
-        return 1.9f + 1.4f * sinf((float)i * 0.043f + 0.6f) + 0.9f * sinf((float)i * 0.107f + 2.0f);
-    };
+    const Swell hill(1.9f, 1.4f, 0.043f, 0.6f, 0.9f, 0.107f, 2.0f);
     for (int row = 1; row <= 4; ++row)
-        strips(cv, kSea - kPx * (row - 1), 1, 0x84587c, 255, [&](int i) { return hill(i) >= (float)row; });
+        strips(cv, kSea - kPx * (row - 1), 1, 0x84587c, 255, [&](int i) { return hill[i] >= (float)row; });
     static constexpr struct {
         int8_t dx, down, wide;
     } kGlints[] = {{-15, 2, 30}, {-9, 4, 22}, {-13, 7, 19}, {-4, 11, 14}, {-9, 16, 10}, {0, 22, 8}};
@@ -277,17 +298,17 @@ void drawLand(Canvas& cv, const Kept& k, const ScopeIn& in, const Ages& age) {
     const Work& w = work();
     const uint32_t c = in.c, pale = mix(0xfffaf0, c, 120), late = mix(c, kFar, 34);
     const int16_t* const h = w.here;
-    if (k.echo > 0.01f) layer(cv, age, mix(c, 0xa06c84, 96), late, [&](int i, int& t, int&) { t = w.echo[i]; });
-    layer(cv, age, mix(c, 0x6c4460, 214), late, [&](int i, int& t, int&) { t = h[i]; });
+    if (k.echo > 0.01f) layer(cv, mix(c, 0xa06c84, 96), late, [&](int i, int& t, int&) { t = w.echo[i]; });
+    layer(cv, mix(c, 0x6c4460, 214), late, [&](int i, int& t, int&) { t = h[i]; });
     const auto cap = [&](int i, int& t, int& u) {
         t = h[i];
         u = t - w.cap[i] > 0 ? t - w.cap[i] : 0;
     };
-    layer(cv, age, mix(pale, c, 150), mix(c, late, 40), [&](int i, int& t, int& u) {
+    layer(cv, mix(pale, c, 150), mix(c, late, 40), [&](int i, int& t, int& u) {
         if (w.shade[i] < h[i]) cap(i, t, u);
     });
-    layer(cv, age, mix(c, 0x483060, 150), late, [&](int i, int& t, int&) { t = w.shade[i]; });
-    layer(cv, age, mix(mix(pale, c, 110), 0x584070, 165), late, [&](int i, int& t, int& u) {
+    layer(cv, mix(c, 0x483060, 150), late, [&](int i, int& t, int&) { t = w.shade[i]; });
+    layer(cv, mix(mix(pale, c, 110), 0x584070, 165), late, [&](int i, int& t, int& u) {
         if (w.shade[i] >= h[i]) cap(i, t, u);
     });
     // its image in the water; CHORUS sways it
@@ -297,7 +318,8 @@ void drawLand(Canvas& cv, const Kept& k, const ScopeIn& in, const Ages& age) {
         const int aside = whole(9.0f * k.sway * sinf(swing + (float)row * 1.1f));
         strips(cv, kSea + kPx * (2 + 2 * row), 1, mix(c, kDusk, 150), 150 - 14 * row, [&](int i) {
             const int j = i + aside;
-            return j >= 0 && j < kAcross && age.step(j) < 4 && (float)h[j] * (0.42f + 0.3f * k.sway) > (float)(2 * row);
+            return j >= 0 && j < kAcross && w.late[j] < 4 * 16 &&
+                (float)h[j] * (0.42f + 0.3f * k.sway) > (float)(2 * row);
         });
     }
     if (k.room > 0.01f) {   // REVERB
@@ -342,49 +364,47 @@ void boat(Canvas& cv, int mast, int foot, uint32_t flag) {   // foot: the row un
         }
 }
 
+// The near water: its top is the wave, and it lies on deeper, calmer water that hardly moves, so a picture sends the
+// wave and little else. Only a trough pushes the deeper bands down.
 void nearWater(Canvas& cv, Kept& k, const ScopeIn& in, float dtMs, float bow) {
-    constexpr int kMiddle = 352, kFoot = 480, kMid = kMiddle * Canvas::kFine;   // kFoot: under the lower knobs' tops
-    int16_t *const y = gColumns.a, *const band = gColumns.b;
+    constexpr int kMiddle = 352, kFoot = 480;   // kFoot: under the lower knobs' tops
     k.high += (80.0f * powf(k.trace.tall() * k.level, 0.6f) * bow - k.high) * eased(dtMs, 65.0f);
-    constexpr float kFine = (float)Canvas::kFine;
     const float calm = 1.0f - fminf(1.0f, k.high / 14.0f), swing = k.swell * 0.133f;
-    for (int i = 0; i < kWidth; ++i)
-        y[i] = (int16_t)whole(
-            kFine *
-            ((float)kMiddle - k.high * k.trace.at(i) +
-             calm * (2.6f * sinf((float)i * 0.0131f + swing * 0.9f) + 1.6f * sinf((float)i * 0.0293f - swing * 0.6f))));
-    // the deeper, the calmer
-    static constexpr struct {
-        uint8_t reach, down;
-        float much;
-        uint32_t c;
-    } kDeeper[] = {
-        {0, 0, 1.0f, 0x3c78a4}, {14, 18, 0.92f, 0x2a5490}, {45, 42, 0.45f, 0x20386c}, {110, 74, 0.12f, 0x181e4c}};
-    for (const auto& d : kDeeper) {
-        int all = 0, n = 0;
-        const int step = d.much < 0.5f ? 2 : 1;
-        for (int i = 0; i < d.reach; ++i) {
-            all += y[i] - kMid;
-            ++n;
-        }
-        for (int i = 0; i < kWidth; ++i) {
-            if (i + d.reach < kWidth) {
-                all += y[i + d.reach] - kMid;
-                ++n;
-            }
-            if (i - d.reach - 1 >= 0) {
-                all -= y[i - d.reach - 1] - kMid;
-                --n;
-            }
-            const int deep = kMid + d.down * Canvas::kFine + whole(d.much * (float)all / (float)n),
-                      least = d.down ? y[i] + (5 + d.down / 6) * Canvas::kFine : y[i];
-            band[i] = (int16_t)(deep > least ? deep : least);
-        }
-        // whole px, the deepest by two: calm water is not sent again
-        for (int i = 0; i < kWidth; ++i)
-            band[i] = (int16_t)((band[i] + step * Canvas::kFine / 2) / (step * Canvas::kFine) * step);
-        cv.curve(0, band, kWidth, 1, d.c, kFoot, d.c, 255);
+    int16_t *const y = gColumns.a, *const top = gColumns.b, *const foot = gColumns.b + kAcross;
+    k.trace.across(y, -k.high * (float)Canvas::kFine);
+    if (calm > 0.0f) {
+        const Swell sway(0.0f, 2.6f, 0.0393f, swing * 0.9f, 1.6f, 0.0879f, -swing * 0.6f);
+        for (int x = 0; x < kWidth; ++x) y[x] = (int16_t)((float)y[x] + calm * (float)Canvas::kFine * sway[x / kPx]);
     }
+    for (int x = 0; x < kWidth; ++x) y[x] = (int16_t)(y[x] + kMiddle * Canvas::kFine);
+
+    static constexpr struct {   // where it rests, art px under the middle, and its swell; its least height, screen px
+        uint8_t down;
+        float high, wide, speed;
+        uint8_t least;
+        uint32_t c;
+    } kDeeper[] = {{8, 1.4f, 0.031f, 0.9f, 15, 0x2a5490},
+                   {16, 1.0f, 0.024f, -0.6f, 9, 0x20386c},
+                   {25, 0.7f, 0.017f, 0.4f, 9, 0x181e4c}};
+    const auto surface = [&](int i) { return y[kPx * i] / Canvas::kFine; };
+    for (int i = 0; i < kAcross; ++i) top[i] = (int16_t)surface(i);
+    for (int band = 0; band < 3; ++band) {
+        const auto& d = kDeeper[band];
+        const Swell rest((float)d.down, d.high, d.wide, swing * d.speed, 0.6f * d.high, 2.3f * d.wide,
+                         -swing * d.speed);
+        for (int i = 0; i < kAcross; ++i) {
+            const int lies = kMiddle + kPx * whole(rest[i]), least = top[i] + d.least;
+            foot[i] = (int16_t)(lies > least ? lies : least);
+        }
+        // the surface is cut straight under its line, the others lie in steps
+        memset(gColumns.pick, band ? 0 : Canvas::kLeads, kAcross);
+        cv.columns(0, top, foot, gColumns.pick, kAcross, band ? kDeeper[band - 1].c : 0x3c78a4, 0, kPx);
+        // under a slope the next one starts at its upper end, so nothing shows between them
+        for (int i = 0; i < kAcross; ++i)
+            top[i] = band || i + 1 == kAcross || foot[i] < foot[i + 1] ? foot[i] : foot[i + 1];
+    }
+    for (int i = 0; i < kAcross; ++i) foot[i] = kFoot;
+    cv.columns(0, top, foot, gColumns.pick, kAcross, kDeeper[2].c, 0, kPx);
     k.lit += (k.trace.bright() * (1.0f - calm) - k.lit) * eased(dtMs, 65.0f);
     cv.line(0, y, kWidth, 3, mix(mix(0xfffaf0, in.c, 120), 0x6ca4c0, whole(255.0f * fminf(1.0f, k.lit * 1.4f))));
 }
@@ -418,6 +438,7 @@ void scope(Canvas& cv, const ScopeIn& in) {
         k.sinking = 1.0f;
         k.lane = in.lane;
         k.top = k.seenTop = 0.05f;   // the boat stays
+        memset(k.raised, 0, sizeof k.raised);
     }
     const float dt = fminf((float)(in.nowMs - k.ms), 100.0f);
     k.ms = in.nowMs;
@@ -432,15 +453,23 @@ void scope(Canvas& cv, const ScopeIn& in) {
     if (k.run > 0.02f) k.swell += k.run * dt / 133.0f;
     const float bow = 1.0f - 0.75f * in.pump * in.duck;
     if (in.playing) hearLand(k, in, dt, bow);
-    to(k.seenTop, k.top, 350.0f);   // the older land comes down to a louder hit's measure
+    to(k.seenTop, k.top, 350.0f);
     k.trace.hear(in.ring, in.head, dt);
 
     const Ages age{k.last < 1 ? 0 : k.last - 1};
+    // The older land comes down to a louder hit's measure at once, and up again only when it is drawn anew.
+    const float raised = powf(k.seenTop, -0.8f);
+    for (int p = 0; p < kPairs; ++p) {
+        const int behind = age.behind(p);
+        if (behind < k.behind[p] || k.raised[p] > 1.04f * raised || k.raised[p] <= 0.0f) k.raised[p] = raised;
+        k.behind[p] = (uint8_t)behind;
+    }
+    for (int i = 0; i < kAcross; ++i) work().late[i] = (uint8_t)(16 * age.step(i));
     sunAndHills(cv, k.pan);
     if (k.sinking > 0.05f) {
         for (int i = 0; i < kAcross; ++i) work().echo[i] = (int16_t)whole((float)land().stood[i] * soft(k.sinking));
         const int left = whole(255.0f * fminf(1.0f, k.sinking));
-        layer(cv, age, mix(mix(k.sankC, 0xb48ca0, 150), kFar, left), mix(mix(k.sankC, kFar, 34), kFar, left),
+        layer(cv, mix(mix(k.sankC, 0xb48ca0, 150), kFar, left), mix(mix(k.sankC, kFar, 34), kFar, left),
               [&](int i, int& t, int&) { t = work().echo[i]; });
         k.sinking -= dt / 330.0f;
     }

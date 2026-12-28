@@ -3579,6 +3579,16 @@ void readMidi() {
         r.press("HOME");
         r.cables();
     };
+    r.at("On a Drumboy, hold {{key:KNOBS}} there");
+    setup();
+    r.sv.dims = true;
+    r.hold("KNOBS");
+    r.turn("SCREEN", -1);
+    r.turn("KEY LIGHTS", -1);
+    r.is(has(r.says("SCREEN"), "90%") && has(r.says("KEY LIGHTS"), "DIM"), "darker, and the lights dim");
+    r.letGo("KNOBS");
+    r.is(r.sv.light.screen == app::Brightness::kSteps - 1 && r.sv.light.dimKeys, "the instrument has both");
+    r.sv.dims = false;
     r.at("Plug in a keyboard and play");
     setup();
     r.is(has(r.says("KEYS PLAY"), "LANE ON SCREEN"), "the lane on screen, from the start");

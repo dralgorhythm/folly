@@ -25,6 +25,7 @@ struct Change {
 };
 std::vector<Change> changes;
 size_t next = 0;
+bool deaf = false;   // no fall of a line is heard as an interrupt
 
 struct Expander {
     uint8_t pins[2] = {0xFF, 0xFF}, intf[2] = {}, intcap[2] = {0xFF, 0xFF};
@@ -36,7 +37,14 @@ struct Expander {
         const bool low = intf[0] | intf[1];
         intf[p] = m;
         intcap[p] = pins[p];
-        if (!low) board::input.onKeypadInterrupt(pad);   // INTA and INTB are one line: only its fall is an interrupt
+        line(pad);
+        if (!low && !deaf)
+            board::input.onKeypadInterrupt(pad);   // INTA and INTB are one line: only its fall is an interrupt
+    }
+    void line(int pad) const {   // the pin the board looks at: low from a change until it is read
+        GPIO_TypeDef* const at = pad ? GPIOA : GPIOD;
+        const uint32_t pin = pad == 0 ? MX_X_INT_Pin : pad == 1 ? MX_A_INT_Pin : MX_B_INT_Pin;
+        at->IDR = intf[0] | intf[1] ? at->IDR & ~pin : at->IDR | pin;
     }
     uint8_t read(int reg) {
         const int p = reg & 1;
@@ -73,6 +81,7 @@ HAL_StatusTypeDef HAL_I2C_Mem_Read(I2C_HandleTypeDef*, uint16_t addr, uint16_t r
     until(now + 0.1);   // the address and the register
     for (int i = 0; i < n; ++i) {
         to[i] = pads[pad].read(reg + i);
+        pads[pad].line(pad);
         until(now + 0.0225);
     }   // a byte at 400 kHz
     return HAL_OK;
@@ -86,7 +95,10 @@ struct Lost {
 Lost play(double pass, double held, double bounce, int taps, uint32_t seed) {
     std::mt19937 rng(seed);
     const auto dice = [&](double most) { return most * (double)(rng() >> 8) / (double)(1u << 24); };
-    for (Expander& e : pads) e = Expander{};
+    for (int i = 0; i < 3; ++i) {
+        pads[i] = Expander{};
+        pads[i].line(i);
+    }
     changes.clear();
     next = 0;
     const double from = now + 1000;
@@ -145,6 +157,15 @@ int main() {
                     "FAIL: taps of %.0f ms (bounce %.0f) in passes of %.0f ms: of 200, %d are not a press and a release, %d are more than one tap\n",
                     held, bounce, pass, l.unheard, l.doubled);
             }
+    // An edge that got lost: the line itself says that a pad must be read, long before the sweep.
+    deaf = true;
+    for (const double pass : {1.0, 8.0}) {
+        const Lost l = play(pass, 30, 0, 200, (uint32_t)pass);
+        if (!l.unheard && !l.doubled) continue;
+        ++fails;
+        printf("FAIL: with no interrupt, passes of %.0f ms: of 200 taps %d unheard, %d doubled\n", pass, l.unheard,
+               l.doubled);
+    }
     printf("%s\n", fails ? "FAILED" : "every tap is one press and one release");
     return fails ? 1 : 0;
 }

@@ -80,14 +80,10 @@ void Dac::initialize() {
     // MODE_LR = MODE_CM = 0: the headphone short detectors are OFF (NXP enables them)
     writeRegisterFull(SHORT_CTRL_REG, 0x0000);
 
-    // 4. CHIP_ANA_CTRL = 0x0035: line-out open (bit 8 MUTE_LO 0), DAC to the headphones (6 SELECT_HP 0), zero-cross
-    // detector against pops (5 EN_ZCD_HP 1), headphones muted during set-up (4 MUTE_HP 1), line-in to the ADC (2
-    // SELECT_ADC 1), ADC muted against idle noise (0 MUTE_ADC 1).
-#if DBOY_CODEC_SETTLE
-    writeRegisterFull(ANA_CTRL_REG, 0x0135);   // line-out muted too, until tick() opens both
-#else
-    writeRegisterFull(ANA_CTRL_REG, 0x0035);
-#endif
+    // 4. CHIP_ANA_CTRL = 0x0135: line-out and headphones muted (bits 8 MUTE_LO 1, 4 MUTE_HP 1) until tick() opens
+    // both, DAC to the headphones (6 SELECT_HP 0), zero-cross detector against pops (5 EN_ZCD_HP 1), line-in to the ADC
+    // (2 SELECT_ADC 1), ADC muted against idle noise (0 MUTE_ADC 1).
+    writeRegisterFull(ANA_CTRL_REG, 0x0135);
 
     // 5. CHIP_SSS_CTRL = 0x0010: I2S_IN straight to the DAC, past the DAP (bits 5:4 DAC_SELECT 1), the ADC to I2S_OUT
     // (1:0 I2S_SELECT 0).
@@ -124,11 +120,7 @@ void Dac::initialize() {
 
     writeRegisterMask(ANA_HP_CTRL_REG, ANA_HP_CTRL_HP_VOL_LEFT_MASK, ANA_HP_CTRL_HP_VOL_LEFT_SHIFT, kHpBase);
     writeRegisterMask(ANA_HP_CTRL_REG, ANA_HP_CTRL_HP_VOL_RIGHT_MASK, ANA_HP_CTRL_HP_VOL_RIGHT_SHIFT, kHpBase);
-#if DBOY_CODEC_SETTLE
     settle_.poweredOn(HAL_GetTick());
-#else
-    writeRegisterMask(ANA_CTRL_REG, ANA_CTRL_MUTE_HP_MASK, ANA_CTRL_MUTE_HP_SHIFT, 0x00);
-#endif
 
     writeRegisterMask(LINE_OUT_VOL_REG, LINE_OUT_VOL_LO_VOL_LEFT_MASK, LINE_OUT_VOL_LO_VOL_LEFT_SHIFT, 0x19);
     writeRegisterMask(LINE_OUT_VOL_REG, LINE_OUT_VOL_LO_VOL_RIGHT_MASK, LINE_OUT_VOL_LO_VOL_RIGHT_SHIFT, 0x19);
@@ -158,21 +150,9 @@ void Dac::enableLineIn() {
     // 2. The ADC's analog block: bit 1 ADC_POWERUP, bit 6 ADC_MONO (1 = stereo). The first power-up after reset also
     // charges the line-in coupling caps through the input bias network, which takes far longer.
     writeRegisterFull(ANA_POWER_REG, 0x40FF);
-#if DBOY_CODEC_SETTLE
     settle_.lineInOn(HAL_GetTick());
-#else
-    static bool firstEnable = true;
-    HAL_Delay(firstEnable ? 400 : 100);
-    firstEnable = false;
-
-    // 3. The digital logic (ADC and I2S out), only once the analog side has settled.
-    writeRegisterFull(DIG_POWER_REG, 0x0063);
-    HAL_Delay(50);
-    openLineIn();
-#endif
 }
 
-#if DBOY_CODEC_SETTLE
 void Dac::tick(uint32_t ms) {
     switch (settle_.due(ms)) {
         case codec::Due::Nothing: return;
@@ -196,7 +176,6 @@ void Dac::tick(uint32_t ms) {
 void Dac::finishLineIn() {
     while (settle_.lineInSettles()) tick(HAL_GetTick());
 }
-#endif
 
 void Dac::openLineIn() {
     // 4. Volume at zero and the ADC muted while the route changes.
@@ -216,9 +195,7 @@ void Dac::openLineIn() {
 }
 
 void Dac::disableLineIn() {
-#if DBOY_CODEC_SETTLE
     settle_.lineInOff();
-#endif
 
     // Gain down before the mute, against clicks.
     writeRegisterMask(ANA_ADC_CTRL_REG, ANA_ADC_CTRL_ADC_VOL_LEFT_MASK, ANA_ADC_CTRL_ADC_VOL_LEFT_SHIFT, 0x00);

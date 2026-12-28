@@ -1,20 +1,18 @@
 # Adding to Folly
 
-Folly is meant to grow. Worlds, effects, Starters, cards, engines, kits, presets and sample packs are open collections: each new one is a file and a row beside the
-others, and nothing already there has to change for it.
+Worlds, engines, effects, Starters, cards, kits, presets and sample packs are open collections: each new one is a file and a row beside the others. You need a computer, not a Drumboy.
 
-1. **See how it fits together** in `docs/ARCHITECTURE.md`, then **find your row in `docs/CHANGING.md`**: what to edit for each kind of thing, which test proves it, and how to build.
-   You need a computer, not a Drumboy.
-2. **Bring what shows it off.** An engine comes with its presets, a World with a Starter that plays it. `docs/PRESET_STRATEGY.md` has the list.
-3. **Open a pull request** as `docs/WORKFLOW.md` says. Until then your unit, picture or preset has a number from the range kept for builds that are not main's
-   (`docs/CHANGING.md`, "Numbers"); ask for its lasting number in the pull request. Say what only a board can prove, and someone with a board tries it.
+1. **Find your way.** [ARCHITECTURE](docs/ARCHITECTURE.md) shows how it fits together. [CHANGING](docs/CHANGING.md) says how to build, what to edit for each kind of thing, and which test proves it.
+2. **Bring what shows it off.** An engine comes with its presets, a World with a Starter that plays it: [PRESET_STRATEGY](docs/PRESET_STRATEGY.md).
+3. **Open a pull request** from a fork, as [WORKFLOW](docs/WORKFLOW.md) says. Say what only a board can prove, and someone with a board tries it.
+   A new engine, World, preset or card carries a temporary number until then ([Numbers](docs/CHANGING.md#numbers)): ask for its lasting one in the pull request.
 
-You don't have to write C++. Starters, kits, phrases and cards are data files (`docs/SONGWRITING.md` first). The places behind the sounds are painted by small Python scripts:
-`docs/PLACES.md`, `docs/PEOPLE.md` and `tools/art/README.md`.
+**You don't have to write C++.** Starters, kits, phrases and cards are data files: start with [SONGWRITING](docs/SONGWRITING.md). The places behind the sounds are painted by small Python scripts:
+[PLACES](docs/PLACES.md), [PEOPLE](docs/PEOPLE.md) and [the painting tools](tools/art/README.md).
 
-**Found a fault?** Open an issue: the form asks for the version, what you pressed and what happened.
+**Something large,** such as an engine? Open an issue first, and say what a player could do with it.
 
-For something large, such as an engine, open an issue first and say what a player could do with it that they can't today.
+**Found a fault?** [Open an issue](../../issues/new/choose): the form asks for the version, what you pressed and what happened.
 
 ## What we can take
 

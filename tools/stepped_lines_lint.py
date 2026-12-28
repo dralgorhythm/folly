@@ -36,7 +36,7 @@ ROWS = {
     "gfx/scenes/NextDoor.cpp": (2, "the dancers' limbs, the curtain"),
     "gfx/scenes/RainGarden.cpp": (2, "rings on the puddles"),
     "gfx/scenes/Rooftops.cpp": (2, "the cat's tail"),
-    "gfx/scenes/Scope.cpp": (2, "the land behind the boat, the deeper water"),
+    "gfx/scenes/Scope.cpp": (3, "the land behind the boat, the water under the wave (its top kLeads), the deepest"),
     "gfx/scenes/Shapes.cpp": (1, "a disc"),
     "gfx/scenes/SnowPorch.cpp": (2, "a cord, the mist"),
     "gfx/scenes/SunField.cpp": (2, "the stems"),
