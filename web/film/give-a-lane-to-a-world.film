@@ -1,17 +1,18 @@
 # "The worlds" and "Keep what you heard".
-title Give a lane to a world
+title Add a world
+about Keep the parts you like.
 starter BARE BONES
 press HOME
 press PLAY
 bars 1
 roll
-say A kick, a snare and a hat. Pick the hat and press {WORLD}.
+say A kick, a snare and a hat. Pick the hat, {LANE 3}, and press {WORLD}.
 press LANE 3
 wait 0.4
 press WORLD
 on WORLD
 wait 1
-say Turn LANE 3 IN until you like the look of a world. That world plays the lane now.
+say Turn LANE 3 IN until it says LOOM. That world plays the lane now.
 turn LANE 3 IN to LOOM
 wait 1
 world Loom

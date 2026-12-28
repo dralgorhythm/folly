@@ -1,5 +1,6 @@
 # "Mix": a lane with an effect finds its place on the stage.
-title Find its place in the mix
+title Place it in the mix
+about Left or right, near or far.
 starter SLOW BURN
 press HOME
 turn ENERGY to LIFT
@@ -11,7 +12,7 @@ press HOME
 press PLAY
 bars 1
 roll
-say Lane 8 has an effect on it now, and it gets in the way of the other lanes. Press {MIX}, the double ring.
+say Lane 8 has an effect on it now, and it gets in the way of the other lanes. Press {MIX}[, the double ring].
 press MIX
 on MIX
 bars 1

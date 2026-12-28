@@ -10,6 +10,7 @@
 //
 // One order a line, # starts a comment:
 //   title WORDS        what the film is called
+//   about WORDS        a lesson's line under its title, in the list on the panel's page
 //   say WORDS          a new step of the lesson, and its words; {PLAY} in them is that key's picture. The hands wait
 //                      while they are read.
 //                      Before the next step the hands must have pressed every key it names, and its WORDS IN CAPITALS
@@ -153,14 +154,22 @@ struct Lesson {
         std::string words, goals;
         int bars = 0;
     };
+    bool on = false;   // --lesson
     std::vector<Step> steps;
-    std::string song;
+    std::string about, song, setup;   // setup: what the hands do before `roll`, for the page to do by itself
+    std::vector<std::string> named;   // the keys the step's words name: only those are waited for
+    bool byChord = false;             // the page was opened by two keys, so no one key goes back to it
+    std::string held;                 // a key held, and nothing used with it yet
 
     bool taken() const { return gFilm.rolling && !steps.empty(); }
+    void ready(const std::string& what) {
+        if (!gFilm.rolling) setup += (setup.empty() ? "[" : ",[") + what + "]";
+    }
     void step(std::string words) {
         for (size_t a; (a = words.find('[')) != std::string::npos;) words.erase(a, words.find(']', a) - a + 1);
         steps.push_back({words, "", 0});
     }
+    bool names(const std::string& key) const { return std::find(named.begin(), named.end(), key) != named.end(); }
     void goal(const std::string& what) {
         if (!taken()) return;
         Step& now = steps.back();
@@ -172,7 +181,8 @@ struct Lesson {
         if (taken()) steps.back().bars += bars;
     }
     void write(const std::string& title) const {
-        printf("{\"title\":%s,\"song\":%s,\"steps\":[", quoted(title).c_str(), quoted(song).c_str());
+        printf("{\"title\":%s,\"about\":%s,\"song\":%s,\"setup\":[%s],\"steps\":[", quoted(title).c_str(),
+               quoted(about).c_str(), quoted(song).c_str(), setup.c_str());
         for (size_t i = 0; i < steps.size(); ++i)
             printf("%s\n{\"say\":%s,\"do\":[%s],\"bars\":%d}", i ? "," : "", quoted(steps[i].words).c_str(),
                    steps[i].goals.c_str(), steps[i].bars);
@@ -317,32 +327,69 @@ void turnTo(int knob, const std::string& want) {
     wrong("it never says " + want + "; now it says " + says(knob));
 }
 
-// for the lesson: the page a key belongs to where another page gives it another job
+// for the lesson: the page a key or a knob belongs to, and the key that opens it
 std::string pageNow() {
     const Place p = W->ui->place();
-    if (p == Place::Count) wrong("a lesson can't happen in a list");
-    return ",\"on\":[" + std::to_string((int)W->ui->mode()) + "," + std::to_string((int)viewOf(p).key) + "]";
+    const Key opens = p == Place::Count ? Key::File : viewOf(p).key;   // (the one list a lesson goes to: SOUNDS)
+    return ",\"on\":[" + std::to_string((int)W->ui->mode()) +
+           (gLesson.byChord ? "" : "," + std::to_string((int)opens)) + "]";
 }
 std::string numbered(const std::string& name) {
     const int lane = laneOf(name);
     return lane >= 0 ? "\"lane\":" + std::to_string(lane + 1) : "\"key\":" + std::to_string((int)keyOf(name));
 }
+// a key held for what comes next
+std::string with(const std::string& name = "") {
+    for (const std::string& h : gHeld) {
+        if (h == name || laneOf(h) >= 0) continue;
+        gLesson.held.clear();
+        return ",\"with\":" + std::to_string((int)keyOf(h));
+    }
+    return "";
+}
 void teach(const std::string& name, const char* how = "") {
-    if (gLesson.taken())
-        gLesson.goal(numbered(name) + how + (name == "FACE ON" || name == "FACE BACK" ? pageNow() : ""));
+    if (!gLesson.taken() || !(gLesson.names(name) || laneOf(name) >= 0)) return;
+    const bool here = name == "FACE ON" || name == "FACE BACK" || (laneOf(name) >= 0 && W->ui->mode() == Mode::Step);
+    const std::string held = with(name);
+    if (laneOf(name) < 0) gLesson.byChord = !held.empty();
+    gLesson.goal(numbered(name) + how + held + (here && held.empty() ? pageNow() : ""));
+}
+void teachTurn(int knob, float from, bool choice, bool named = true) {
+    if (!gLesson.on) return;
+    const float to = W->ui->knobPlace(knob);
+    // any turn will do: no place to watch, a mover took the turn, a sound to choose, or "turn anything"
+    const bool any = from < 0.0f || from == to || W->ui->mode() == Mode::Browse || (choice && !named);
+    char g[64];
+    if (!gFilm.rolling) {
+        if (to < 0.0f) wrong("a lesson's page can't set this knob");
+        snprintf(g, sizeof g, "\"knob\",%d,%.5f", knob, to);
+        gLesson.ready(g);
+        return;
+    }
+    if (any) snprintf(g, sizeof g, "\"knob\":%d", knob);
+    else if (choice) snprintf(g, sizeof g, "\"knob\":%d,\"at\":%.5f", knob, to);
+    else snprintf(g, sizeof g, "\"knob\":%d,\"from\":%.3f,\"to\":%.3f", knob, from, to);
+    gLesson.goal(g + with() + pageNow());
 }
 
 void press(const std::string& name) {
+    teach(name);
     key(name, true);
     run(kPressS);
     key(name, false);
     run(kAfterPressS);
+    const int lane = laneOf(name);
+    gLesson.ready(lane >= 0 ? "\"lane\"," + std::to_string(lane) : "\"key\"," + std::to_string((int)keyOf(name)));
+    if (name == "OK") gLesson.ready("\"song\"," + quoted(W->pj->name));
 }
 void starter(const std::string& name) {
     for (int i = 0; i < kStarterCount; ++i) {
         if (name != kStarters[i].name) continue;
         press("PROJECTS");
-        turnTo(knobOf("ROW"), "NEW " + std::to_string(i + 1));   // as PROJECTS says its row (ProjectMode)
+        const int row = knobOf("ROW");
+        turnTo(row, "NEW " + std::to_string(i + 1));   // as PROJECTS says its row (ProjectMode)
+        if (gFilm.rolling) gLesson.goal("\"knob\":" + std::to_string(row) + pageNow());
+        else teachTurn(row, 0.0f, false);
         press("OK");
         return;
     }
@@ -372,12 +419,17 @@ void obey(const std::string& line) {
     in >> verb;
     std::getline(in >> std::ws, rest);
     if (verb == "title") gFilm.title = rest;
+    else if (verb == "about") gLesson.about = rest;
     else if (verb == "say") {
         gPromise.kept();
+        if (!gLesson.held.empty()) gLesson.goal(numbered(gLesson.held));   // held on into the next step
+        gLesson.held.clear();
+        gLesson.named.clear();
         for (size_t a = rest.find('{'), b; a != std::string::npos; a = rest.find('{', b)) {
             b = rest.find('}', a);
             if (b == std::string::npos) wrong("a { with no }");
-            if (const std::string name = rest.substr(a + 1, b - a - 1); laneOf(name) < 0) keyOf(name);
+            gLesson.named.push_back(rest.substr(a + 1, b - a - 1));
+            if (const std::string& name = gLesson.named.back(); laneOf(name) < 0) keyOf(name);
         }
         if (std::count(rest.begin(), rest.end(), '[') != std::count(rest.begin(), rest.end(), ']'))
             wrong("a [ with no ]");
@@ -401,21 +453,25 @@ void obey(const std::string& line) {
         gPromise.kept();
         gFilm.rolling = false;
     } else if (verb == "press") {
-        teach(rest);
         press(rest);
     } else if (verb == "starter") starter(rest);
     else if (verb == "sound") sound(rest);
     else if (verb == "hold") {
-        teach(rest, ",\"hold\":true");
+        if (gLesson.on && !gFilm.rolling) wrong("a lesson's page holds no key before `roll`");
+        if (gLesson.names(rest) || laneOf(rest) >= 0) gLesson.held = rest;
         key(rest, true);
         run(kPressS);
     } else if (verb == "let") {
         key(rest, false);
+        if (gLesson.held == rest) {
+            gLesson.held.clear();
+            teach(rest, ",\"hold\":true");
+        }
         run(kAfterPressS);
     } else if (verb == "wait") run(atof(rest.c_str()));
     else if (verb == "bars") {
         bars(atoi(rest.c_str()));
-        if (gHeld.empty()) gLesson.listen(atoi(rest.c_str()));
+        gLesson.listen(atoi(rest.c_str()));
     } else if (verb == "on") {
         const Place p = W->ui->place();
         const std::string here = p == Place::Count ? "a list" : viewOf(p).name;
@@ -453,11 +509,7 @@ void obey(const std::string& line) {
             // with MOD held a mover takes the turn, and the knob stays
             if (n && says(knob) == was && !gHeld.count("MOD")) wrong("the knob does nothing: it still says " + was);
         }
-        if (gLesson.taken()) {
-            char g[64];
-            snprintf(g, sizeof g, "\"knob\":%d,\"from\":%.3f,\"to\":%.3f", knob, from, W->ui->knobPlace(knob));
-            gLesson.goal(g + pageNow());
-        }
+        teachTurn(knob, from, !count && isalpha((unsigned char)goal[0]), gPromise.words.count(rest.substr(0, count ? by : to)));
         run(kReachS);
     } else wrong("no order is called " + verb);
     gPromise.look();
@@ -496,6 +548,7 @@ int main(int argc, char** argv) {
         return 2;
     }
     gData = argv[1];
+    gLesson.on = lesson;
     if (argc == 5) gFilm.frames = stdout;
     wb_init();
     // the card, in the order the page gives it (web/www/engine-worker.js): a kit names its samples

@@ -1,5 +1,6 @@
 # "Choosing a sound": try them in the song, keep one, take it back.
 title Find a sound
+about Try them in the song.
 starter NIGHT SHIFT
 press HOME
 press LANE 1
@@ -24,7 +25,7 @@ bars 1
 say Press {OK} to keep it.
 press OK
 bars 2
-say If you change your mind, {UNDO}, the S on the right, brings the old one back.
+say If you change your mind, {UNDO}[, the S on the right,] brings the old one back.
 press UNDO
 bars 2
 cut
