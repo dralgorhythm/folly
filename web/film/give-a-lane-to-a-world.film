@@ -11,7 +11,7 @@ wait 0.4
 press WORLD
 on WORLD
 wait 1
-say Turn LANE 3 IN until you like the look of a world. The lane is that world's to play.
+say Turn LANE 3 IN until you like the look of a world. That world plays the lane now.
 turn LANE 3 IN to LOOM
 wait 1
 world Loom
@@ -26,7 +26,7 @@ press LANE 2
 wait 0.4
 let WORLD
 bars 3
-say Did it play something good? Press {PRINT}. Those hits are your steps now, to keep or change.
+say When it plays something you like, press {PRINT}. Those hits become steps you can keep or change.
 press PRINT
 shows LANE 3 PRINTED
 wait 1

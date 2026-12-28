@@ -5,10 +5,10 @@ press HOME
 press PLAY
 bars 1
 roll
-say A song is playing. The knobs over the screen are for the whole band. Turn ALL FILTER down, and it all goes under water.
+say A song is playing. The knobs over the screen are for the whole band. Turn ALL FILTER down and the whole band sounds like it's under water.
 turn ALL FILTER by -36
 bars 1
-say Back to the middle, and it comes up again.
+say Turn it back to the middle to bring it up again.
 turn ALL FILTER by 36
 bars 1
 say The knobs under the screen are for the lane you picked. Tap {LANE 6}, the bass, and turn THIN up: its weakest hits rest first.
@@ -16,7 +16,7 @@ press LANE 6
 wait 0.3
 turn THIN 6 by 24
 bars 2
-say Turn it back, and every hit is there. Nothing you wrote has changed.
+say Turn it back and every hit plays again. Nothing you wrote has changed.
 turn THIN 6 by -24
 bars 2
 cut

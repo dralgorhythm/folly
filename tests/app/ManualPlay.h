@@ -385,7 +385,7 @@ void readPanel() {
     r.press("MOD");
     r.is(r.ui->place() == Place::Colour, "the same key again: the page before it");
     r.press("HOME");
-    r.at("Only need a page for a moment?");
+    r.at("If you only need a page for a moment");
     for (const char* page : {"MIX", "WORLD", "STEPS", "NOTES", "EXCITE", "BODY", "COLOUR"}) {
         r.hold(page);
         r.wait(400);
@@ -547,7 +547,7 @@ void readPanel() {
     r.is(has(toast(r), "PRINTED") || has(toast(r), "KEPT") || has(toast(r), "ALREADY"), "the dot too: " + toast(r));
     r.press("STOP");
     r.press("UNDO");
-    r.at("it works on the one thing the page marks");
+    r.at("on just the one thing the page marks");
     r.turned("STEPS");
     r.laneDown(1);
     r.wait(500);
@@ -686,7 +686,7 @@ void readPanel() {
     r.letGo("KNOBS");
     r.is(!r.knob("MODEL"), "it closes when you let go");
     r.press("HOME");
-    r.at("A key alone is for the lane you picked");
+    r.at("A key on its own works on the lane you picked");
     r.press("HOME");
     r.press("MIX");
     r.is(!r.ui->wholeMix(), "MIX alone: the lane's");
@@ -863,7 +863,7 @@ void readPlayIt() {
     r.is(r.ui->mode() == Mode::World && heardFrom(r.head()) == SRC_WORLD, "a world on show, and lane 3 is its");
     r.turn("COUPLING", 45);
     r.bars(2);   // (and up goes COUPLING, the next line)
-    r.at("You cannot break it");
+    r.at("You can't break anything");
     r.press("PROJECTS");
     for (int i = 0; i < 200 && r.ui->slot() > kDemoRow; ++i) r.turn("ROW", -1);
     r.press("OK");
@@ -906,7 +906,7 @@ void readFirstBeat() {
     r.turnTo("HITS", "2");
     r.turnTo("ROTATE", "4");
     r.is(r.hits(2) == 2 && r.on(2, 5) && r.on(2, 13), "two hits that answer the kick");
-    r.at("5. Want another sound?");
+    r.at("5. To change the sound");
     r.press("SOUNDS");
     const Sound sound = r.snd();
     r.turn("SCROLL", 2);
@@ -921,11 +921,11 @@ void readFirstBeat() {
     r.turn("LANE IN", 1);
     r.wait(400);
     r.is(heardFrom(r.head()) == SRC_WORLD, "the lane is the world's to play");
-    r.at("7. Heard something good?");
+    r.at("7. When you hear something good");
     r.bars(3);
     r.press("PRINT");
     r.is(heardFrom(r.head()) == SRC_STEPS && r.hits(4) > 0, "what it played is the lane's steps");
-    r.at("Rather begin with something?");
+    r.at("If you don't want to start from nothing");
     r.press("STOP");
     r.press("PROJECTS");
     while (r.ui->slot() < kNewRow) r.turn("ROW", 1);
@@ -1190,7 +1190,7 @@ void readSheet() {
     r.is(!r.muted(1) && r.muted(5), "the others are out");
     alone();
     r.is(!r.muted(5), "and back");
-    r.at("**Everybody out, and back**");
+    r.at("**Mute all ten, and back**");
     r.press("PLAY");
     r.bars(1);
     r.with("SHIFT", "MUTE");
@@ -1216,7 +1216,7 @@ void readSheet() {
     r.letGo("FILL");
     r.letGo("SHIFT");
     r.press("STOP");
-    r.at("**Turn knobs that come home**");
+    r.at("**Turn knobs that go back**");
     const auto lvl = [&] { return (int)r.snd().colour[engines::colour::LEVEL]; };
     const int was = lvl();
     r.hold("TEMP");
@@ -1352,7 +1352,7 @@ void readHome() {
     r.lane(8);
     r.letGo("COPY");
     r.is(r.ui->sel() == 5, "COPY held: from that lane");
-    r.at("asks, and pressed again it takes the steps");
+    r.at("twice, because it asks first");
     r.turned("STEPS");
     r.lane(2);
     r.press("HOME");
@@ -1375,7 +1375,7 @@ void readHome() {
     r.is(!r.hits(8), "held with a lane key, at once");
     r.press("UNDO");
     r.is(r.hits(8), "and back");
-    r.at("the lane's weakest hits rest");
+    r.at("rests the lane's weakest hits");
     r.lane(1);
     const int all = r.hits(1);
     int left = 0, of = 0, least = 0;
@@ -1661,7 +1661,7 @@ void readStep() {
     r.press("REC");
     r.press("REC");
     r.press("STOP");
-    r.at("Can't hear your steps?");
+    r.at("If you can't hear your steps");
     r.hold("SHIFT");
     r.lane(1);
     r.letGo("SHIFT");
@@ -1721,7 +1721,7 @@ void readNotes() {
         r.lane(5);
         r.is(!memcmp(&was, &r.ground(), sizeof was), "a key only plays");
     }
-    r.at("The next key gives it its note");
+    r.at("The next key sets its note");
     r.press("FACE ON");
     r.is(r.ui->stepMode().picked() && r.knob("VELOCITY"), "a hit, and its knobs");
     const int cursor = r.ui->cursor();
@@ -2456,7 +2456,7 @@ void readSounds() {
     r.is(r.sv.kitBank.count() == 1, "and back");
     r.sv.hasKits = false;
     r.press("HOME");
-    r.at("is what starts the sound");
+    r.at("is what strikes the sound");
     const auto labels = [&](const char* key) {
         r.press(key);
         Cell c[8];
@@ -3109,7 +3109,7 @@ void readFx() {
     r.is(r.ground().laneFxOff && !r.pj->grounds[1].laneFxOff, "off in this Ground alone");
     r.press("OK");
     r.is(!r.ground().laneFxOff, "and back");
-    r.at("and that lane goes into the shared delay");
+    r.at("to send that lane into the shared delay");
     r.hold("FX");
     r.laneDown(3);
     r.is(r.ui->thrown(0) == 4, "lane 3 into A");
@@ -3141,7 +3141,7 @@ void readFx() {
         const std::string was = r.says("KEEP LOW");
         r.is(r.turn("KEEP LOW", 9) != was, "KEEP LOW, " + r.says("KEEP LOW"));
     }
-    r.at("letting go does it for you");
+    r.at("it goes back by itself when you let go");
     r.hold("TEMP");
     r.turn("FILTER", 20);
     r.is(r.says("FILTER") != "OFF", "away");
@@ -3178,7 +3178,7 @@ void readPerform() {
     r.letGo("TEMP");
     r.bars(1);
     r.is(filter() != home, "PRINT, and it stays");
-    r.at("**How it comes home**");
+    r.at("**How it goes back**");
     r.press("HAND");
     r.is(r.knob("TEMP RELEASE") && r.knob("TEMP LAND"), "how it comes home is on HAND");
     r.at("It works on what shapes the sound");
@@ -3214,7 +3214,7 @@ void readPerform() {
     r.letGo("HAND");
     r.bars(1);
     r.is(!down(), "again, and it lifts");
-    r.at("To have them sooner");
+    r.at("If you don't want to wait");
     r.lands("16TH");
     r.hold("HAND");
     r.lane(1);
@@ -3705,7 +3705,7 @@ void readSong() {
     r.is(r.tp.slideBpm && r.tp.slideBpm < songs + 20, "it slides in from the Ground before");
     r.press("STOP");
     r.turnTo("TEMPO", "SONG", -1);
-    r.at("Press {{key:SHIFT}} + {{key:PRINT}}, on any page");
+    r.at("press {{key:SHIFT}} + {{key:PRINT}}, on any page");
     {
         const std::string parts = row();
         const std::unique_ptr<Project> was(new Project(*r.pj));
@@ -3798,7 +3798,7 @@ void readSong() {
     r.press("STOP");
     r.is(level() == own, "and at STOP all is home");
     r.song();
-    r.at("**No song yet?**");
+    r.at("**Record from an empty song page**");
     const std::unique_ptr<Project> full(new Project(*r.pj));
     r.pj->rowLen = 0;
     r.pj->nRowEvents = 0;
@@ -4144,7 +4144,7 @@ void readMidi() {
     cc(4, 60);
     r.letGo("HARMONY");
     r.is(has(toast(r), "4"), "CC 4 it is");
-    r.at("Only a program change needs a yes first");
+    r.at("The exception is a program change");
     setup();
     r.hold("KNOBS");
     r.is(has(r.turn("SONG CHANGE", 1), "ON"), "it may load songs");

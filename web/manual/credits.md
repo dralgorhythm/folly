@@ -2,7 +2,7 @@ title: Credits
 ---
 <p class="lead">Folly builds on two firmwares that came before it: the original one for the Drumboy Pro, by Randomwaves, and Nemesis, by Ulf Sandfrost.</p>
 
-### Standing on
+### Whose work is in Folly
 - **Randomwaves** made the Drumboy Pro and published its original firmware. Folly uses its code to start the board and the screen, and to run the audio chip.
 - **Ulf Sandfrost** wrote Nemesis, the firmware Folly grew from. The heart of the AMP and HALL effects is still Ulf's, and so are some of the wavetables and presets, and parts of the sampler, MIDI and card code.
 - **Emilie Gillet** of Mutable Instruments wrote Plaits and stmlib. Folly's engines are new and hold none of that code, but Plaits was read for reference.
