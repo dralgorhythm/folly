@@ -5,25 +5,24 @@
 
 #include "gfx/Moves.h"   // kMovesLongAgo
 
-// The big moments of a set, as light over HOME's rows and a World's scene (drawn by gfx/pages/Page.cpp drawMoments),
-// one motion each:
-//   FILL held           light climbs from the foot, to be full on the bar line
-//   the drop, or PEAK   that light goes up through the page. PEAK that stays: the foot swells on each beat
+// The big moments of a set, as light over HOME's rows and a World's scene (gfx/pages/Page.cpp drawMoments):
+//   FILL held           light climbs from the foot, full on the bar line
+//   the drop, or PEAK   that light goes up through the page; while PEAK stays, the foot swells on each beat
 //   BREAK               shade comes from the top, and stays
-//   TEMP held           frost grows out of the corners of every page (gfx/Frost.h), and melts when TEMP goes home
-//   a song or a Round that waits for its bar: a fuse along the top of every page, as long as what is left of the bar
-//   a song comes in     a light goes across, left to right
+//   TEMP held           frost on every page (gfx/Frost.h), which melts when TEMP goes home
+//   a change waits      (a song, a Round) a fuse along the top of every page: what is left of the bar
+//   a song comes in     a light goes across
 //   a Round comes in    its cards are dealt along the foot
-// What stays eases in and out; only what lands on a bar line begins at once, and then at the page's edge.
+// What stays eases in and out; what lands on a bar line begins at once, at the page's edge.
 namespace gfx {
 
 struct Moments {
     static constexpr uint32_t kSweepMs = 700, kAcrossMs = 720, kDealMs = 1600;
-    float heat = 1.0f;   // the Energy (app/Energy.h EnergyLevel) on its way to where it is: HOME's embers
-    float climb = 0.0f;   // 0..1: FILL's light
+    float heat = 1.0f;
+    float climb = 0.0f;   // 0..1: FILL
     float shade = 0.0f;   // 0..1: BREAK
     float frost = 0.0f;   // 0..1: TEMP held
-    float melt = 0.0f;   // 0..1: how far that frost has melted since
+    float melt = 0.0f;   // 0..1: how far that frost has melted
     float swell = 0.0f;   // 0..1: PEAK's beat
     float fuse = -1.0f;   // what is left of the bar a change waits for, 1..0; under 0: nothing waits
     uint32_t drop = kMovesLongAgo, song = kMovesLongAgo, deal = kMovesLongAgo;   // ms since each
@@ -36,11 +35,11 @@ class MomentClock {
         bool line = false;   // a bar line is sounding (its first step)
         uint32_t toLineMs = 0;   // to the next one
         uint8_t energy = 1;
-        uint8_t songs = 0, deals = 0;   // counted: songs that have come in, Rounds that have
+        uint8_t songs = 0, deals = 0;
     };
     void tick(uint32_t now, const Now& n);
-    Moments at(uint32_t now, float beat) const;   // `beat`: how far into the beat it is, 0..1
-    bool moves(uint32_t now) const;   // a picture now would not be the last one
+    Moments at(uint32_t now, float beat) const;   // `beat`: how far into the beat, 0..1
+    bool moves(uint32_t now) const;   // the next picture differs from the last
     // the frost has moved: it lies over every page, the rest over HOME and the Worlds
     bool frosts() const { return frosts_; }
 

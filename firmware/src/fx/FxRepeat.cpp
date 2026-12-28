@@ -87,7 +87,7 @@ bool FxRepeat::ready() const {
 }
 
 void FxRepeat::pick(int len, bool keep) {
-    const uint32_t most = (uint32_t)longest(), held = rec_ < most ? rec_ : most;   // frames there are to loop
+    const uint32_t most = (uint32_t)longest(), held = rec_ < most ? rec_ : most;   // frames to loop
     const int beat = sliceFor(QUARTER, false);
     const float mix = level(rec_ - ((uint32_t)beat < held ? (uint32_t)beat : held), beat),
                 enough = mix * kUnder * kUnder;
@@ -131,7 +131,7 @@ void FxRepeat::process(float* l, float* r, int n) {
         xf_ = kFade;
         oldDry_ = false;
     };
-    // not enough recorded yet: the mix plays on
+    // not enough recorded yet
     const int want = stop_ == OFF && want_ != OFF && !ready() ? (int)OFF : want_;
     if (stop_ == OFF && want != OFF) {
         run_ = 0;

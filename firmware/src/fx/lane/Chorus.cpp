@@ -3,9 +3,8 @@
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
-// CHORUS and FLANGER: one mono line read at two moving points, one a side.
-// COMB is the line at the length of a note, so it rings there and at every harmonic. FEEDBACK under the middle comes
-// back turned over from a line half as long: the same note with its odd harmonics alone.
+// CHORUS and FLANGER: one mono line read at two moving points, one a side. COMB is the line at the length of a note, so
+// it rings there; FEEDBACK under the middle comes back turned over from a line half as long: the odd harmonics alone.
 namespace fx {
 namespace lane {
 namespace {
@@ -25,7 +24,7 @@ const ParamDef kDefs[kParams] = {
     {"WIDTH", 0, 1000, 1000, core::Display::Permille, 0, nullptr},
     {"TONE", 0, 1000, 800, core::Display::Permille, 0, nullptr},
     {"LOW CUT", 0, 1000, 350, core::Display::Permille, 0, nullptr},
-    // from the song's key, in the octave under the middle C
+    // from the song's key, in the octave under middle C
     {"NOTE", -120, 240, 0, core::Display::Semis, core::kLive, nullptr},
 };
 const uint8_t kPages[kModels][cap::kPageKnobs] = {
@@ -47,14 +46,14 @@ struct State {
     float hp, lp[kSides];
     bool set;
     bool comb, combTo, turned;   // which loop plays; whether COMB's line comes back turned over
-    float len;   // COMB's line, a step behind, so that a NOTE thrown over doesn't set out with a jerk
+    float len;   // COMB's line, a step behind, so a NOTE thrown over doesn't start with a jerk
     float in, out, loud;   // the level in and out, and the gain that evens them
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "CHORUS's state");
 
 void start(void* s, void*, float sr) { ((State*)s)->sr = sr; }
 
-constexpr float kNoteHz = 130.813f;   // C, the octave under the middle one: where NOTE is 0 in the key of C
+constexpr float kNoteHz = 130.813f;   // C, the octave under middle C: NOTE 0 in the key of C
 // FEEDBACK at full; how much longer the right side's line is at full WIDTH; DEPTH's sweep, a share of the line
 constexpr float kMostBack = 0.96f, kApart = 0.004f, kSwing = 0.65f;
 constexpr float kLetGo = 1.0f / 256.0f;   // the evening gain's step a sample
@@ -134,7 +133,6 @@ float swept(State& s, int16_t* ring, const float* l, const float* r, float* ol, 
     const float cut = s.cut, tone = s.tone, dfb = inv * (fbTo - s.fb);
     float fb = s.fb;
     const int w = s.w;
-    // Runs between the odd sample passed twice or passed over, and up to the ring's end
     ba += da;
     bb += db;
     int ia = (int)ba + 1, ib = (int)bb + 1;
@@ -160,13 +158,13 @@ float swept(State& s, int16_t* ring, const float* l, const float* r, float* ol, 
         run = run < kRing - at ? run : kRing - at;
         const int16_t *pa = ring + ((ia + 1) & kMask), *pb = ring + ((ib + 1) & kMask);
         int16_t* q = ring + at;
-        float a = (float)ring[ia], b = (float)ring[ib];
+        float a = load16(ring[ia]), b = load16(ring[ib]);
         for (const int end = i + run; i < end; ++i) {
-            const float x = 0.5f * (l[i] + r[i]), a1 = (float)*pa++, b1 = (float)*pb++;
+            const float x = 0.5f * (l[i] + r[i]), a1 = load16(*pa++), b1 = load16(*pb++);
             hp += cut * (x - hp);
             fb += dfb;
-            la += tone * ((a + fa * (a1 - a)) * (1.0f / kStore16) - la);
-            lb += tone * ((b + fe * (b1 - b)) * (1.0f / kStore16) - lb);
+            la += tone * (a + fa * (a1 - a) - la);
+            lb += tone * (b + fe * (b1 - b) - lb);
             a = a1;
             b = b1;
             fa -= da;

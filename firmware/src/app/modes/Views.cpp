@@ -6,9 +6,8 @@
 
 namespace app {
 
-// PROJECTS SOUNDS HAND over the 3x3 (WHEN: WORLD NOTES STEPS / WHAT: EXCITE BODY COLOUR / WHERE: MOD FX MIX), then HOME
-// HARMONY UNDO. F and D hold what they held in the stock firmware (FILE; DRUMKIT). What is printed on each key:
-// app/KeyMap.h kCaps.
+// Rows follow Place's order. The 3x3 is WHEN: WORLD NOTES STEPS, WHAT: EXCITE BODY COLOUR, WHERE: MOD FX MIX. What is
+// printed on each key: app/KeyMap.h kCaps.
 const ViewRow kViews[] = {
     {Place::Home, Key::Lane, "HOME", Mode::Play, true, true},
     {Place::World, Key::Osc1, "WORLD", Mode::World, true, true},
@@ -23,10 +22,9 @@ const ViewRow kViews[] = {
     {Place::File, Key::PartK, "SOUNDS", Mode::Browse, false, true},
     {Place::Deck, Key::Glob, "HAND", Mode::Song, true, true},   // the table and the hand
     {Place::Memory, Key::File, "PROJECTS", Mode::ProjectM, false, true},
-    {Place::Info, Key::Info, "HARMONY", Mode::Info, true, true},   // the harmony to play (T34)
+    {Place::Info, Key::Info, "HARMONY", Mode::Info, true, true},
     {Place::Rec, Key::Rec, "REC", Mode::Record, true, true},
-    // Behind another page's key: L holds the Grounds, one and all of them; M the cards and what is found; D one sound
-    // and all ten; F the songs and the sockets
+    // Behind another page's key
     {Place::Song, Key::Lane, "SONG", Mode::Song, true, true, true},
     {Place::Finds, Key::Glob, "FINDS", Mode::Info, false, true, true},
     {Place::Kits, Key::PartK, "KITS", Mode::Browse, false, true, true},
@@ -36,17 +34,15 @@ const int kViewCount = (int)(sizeof(kViews) / sizeof(kViews[0]));
 static_assert(sizeof(kViews) / sizeof(kViews[0]) == (int)Place::Count, "one row per place, in Place order");
 
 namespace {
-// The sampler has no C3 row
+// the sampler has no EngineDesc
 constexpr Face kSampleExcite[] = {{"SAMPLE", PG_SMP}, {"SLICE", PG_SLC}, {"LOOP", PG_LOOP}};
 constexpr Face kSampleBody[] = {{"FILTER", PG_SFLT}, {"AMP", PG_SAMP}};
 constexpr Face kSampleColour[] = {{"COLOUR", kFaceColour}, {"GRIT", PG_GRIT}};
 constexpr Face kWorld[] = {{"WORLD", -1}};
-constexpr Face kMod[] = {{"MOVERS", -1}, {"ONE MOVER", -1}};   // the lane's four, then the one turned last
-constexpr Face kWholeMod[] = {{"MOVERS", -1}, {"ONE MOVER", -1}};
+constexpr Face kMod[] = {{"MOVERS", -1}, {"ONE MOVER", -1}};
 constexpr Face kFx[] = {{"FIRST", -1}, {"SECOND", -1}, {"THIRD", -1}};
-// the lane's; every lane's stand behind nine dots (kWhole...)
+// the lane's; everybody's are kWholeMix
 constexpr Face kMix[] = {{"MIX", -1}, {"SCOPE", -1}, {"EQ", -1}};
-// MIDI: how the sockets are used, what each lane hears and sends, which controller turns what
 constexpr Face kWires[] = {{"CABLES", -1}, {"LANES", -1}, {"TAUGHT", -1}};
 constexpr Face kWholeColour[] = {{"FILTER", -1}}, kWholeFx[] = {{"EFFECT A", -1}, {"EFFECT B", -1}},
                kWholeMix[] = {{"MIX", -1}, {"EQ", -1}, {"COMP", -1}, {"PUMP", -1}};
@@ -81,7 +77,7 @@ engines::Group groupOf(Place p) {
                               : engines::Group::Colour;
 }
 
-// COLOUR opens on the host's shared page, then the row's pages of that group. A face past the ceiling is not shown (the
+// COLOUR opens on the shared page, then the engine's pages of that group. A face past the ceiling is not shown (the
 // engines test reports it).
 Faces fromRow(Place p, UnitId engine) {
     Faces o{};
@@ -94,7 +90,7 @@ Faces fromRow(Place p, UnitId engine) {
         if (pg.group != g) continue;
         o.f[o.n++] = Face{pg.name, (int16_t)engineFace((int)g, i)};
     }
-    // the place still opens, on nothing to turn
+    // no page: the place still opens, with no knobs
     if (o.n == 0) o.f[o.n++] = Face{viewOf(p).name, (int16_t)(kFaceEmpty + (int)g)};
     return o;
 }
@@ -120,7 +116,7 @@ static Faces wholeFor(Place p) {
     return p == Place::Colour ? table(kWholeColour)
         : p == Place::Fx      ? table(kWholeFx)
         : p == Place::Mix     ? table(kWholeMix)
-        : p == Place::Movers  ? table(kWholeMod)
+        : p == Place::Movers  ? table(kMod)
                               : Faces{};
 }
 int wholeFacesOf(Place p) { return wholeFor(p).n; }
@@ -172,7 +168,6 @@ Place placeOfSoundPage(int page, UnitId engine) {
     return Place::Count;
 }
 
-// The place stays, the face goes to one.
 Place placeOfAnyPage(int page) {
     if (page == kFaceColour) return Place::Colour;
     static constexpr Place kByGroup[] = {Place::Excite, Place::Body, Place::Colour};   // engines::Group order

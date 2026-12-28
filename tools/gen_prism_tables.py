@@ -1,20 +1,19 @@
 #!/usr/bin/env python3
 """Writes firmware/src/engines/PrismTables.inc: PRISM's built-in wavetable banks (engines/Prism.cpp, model WAVETABLE).
 
-Every frame is made here from a harmonic recipe (no sampled or third-party waves), then stored INTEGRATED: the engine reads the running
-integral and differences it over the phase step, which band-limits the read at any pitch (a box filter over one sample's travel) with one
-short table per frame and no mip levels. int16 with one global scale: the error is static and periodic (it is the same wave every cycle), so
-it lands as harmonics under about -60 dB, not as noise.
-
     python3 tools/gen_prism_tables.py            # rewrite the .inc
-    python3 tools/gen_prism_tables.py --check    # fail if the .inc differs (what check_all could run)
+    python3 tools/gen_prism_tables.py --check    # fail if the .inc differs
+
+Every frame is made here from a harmonic recipe and stored INTEGRATED: the engine reads the running integral and
+differences it over the phase step, a box filter that band-limits the read at any pitch without mip levels. int16 with
+one global scale: the error is harmonics under about -60 dB, not noise.
 """
 import math
 import sys
 from pathlib import Path
 
-N = 128           # samples per frame: harmonics up to 63 are representable; recipes stop at 40
-FRAMES = 6        # frames per bank, read with a crossfade between neighbours (TIMBRE)
+N = 128  # samples per frame: up to 63 harmonics; recipes stop at 40
+FRAMES = 6  # per bank, crossfaded by TIMBRE
 MAXH = 40
 OUT = Path(__file__).resolve().parent.parent / "firmware/src/engines/PrismTables.inc"
 
@@ -33,7 +32,7 @@ def frame(amps, phases=None):
 
 
 def glass(t):
-    # sine -> a few odd partials -> bright high partials in a falling comb: a glass/bell colour that stays harmonic
+    # sine -> a few odd partials -> high partials in a falling comb: glass, still harmonic
     amps = {1: 1.0}
     for h in (3, 5, 7):
         amps[h] = t * 0.6 / h ** 0.5
@@ -43,7 +42,7 @@ def glass(t):
 
 
 def vox(t):
-    # five vowels at a 110 Hz reference fundamental: harmonic amplitudes from three formant bumps (A E I O U across the bank)
+    # five vowels, A E I O U: three formant bumps at a 110 Hz fundamental
     vowels = [(800, 1150, 2900), (400, 1600, 2700), (300, 2300, 3000), (450, 800, 2830), (325, 700, 2530)]
     pos = t * (len(vowels) - 1)
     i = min(int(pos), len(vowels) - 2)
@@ -58,7 +57,7 @@ def vox(t):
 
 
 def organ(t):
-    # drawbar registrations over the 8' and above: footages 8' 4' 2 2/3' 2' 1 3/5' 1 1/3' 1' are harmonics 1 2 3 4 5 6 8
+    # drawbars: footages 8' 4' 2 2/3' 2' 1 3/5' 1 1/3' 1' are harmonics 1 2 3 4 5 6 8
     regs = [
         (8, 0, 0, 0, 0, 0, 0),   # flute 8'
         (8, 8, 0, 0, 0, 0, 0),
@@ -72,7 +71,7 @@ def organ(t):
 
 
 def digi(t):
-    # the spectrum of a hard-synced saw, slave ratio 1 -> 4 across the bank (computed from the synced cycle, then band-limited to MAXH)
+    # a hard-synced saw, slave ratio 1 -> 4 across the bank, band-limited to MAXH
     ratio = 1.0 + 3.0 * t
     M = 4096
     cyc = [2.0 * ((i * ratio / M) % 1.0) - 1.0 for i in range(M)]
@@ -82,7 +81,7 @@ def digi(t):
     for h in range(1, MAXH + 1):
         re = sum(cyc[i] * math.cos(2 * math.pi * h * i / M) for i in range(0, M, 4)) * 4 / M
         im = sum(cyc[i] * math.sin(2 * math.pi * h * i / M) for i in range(0, M, 4)) * 4 / M
-        amps[h] = math.hypot(re, im) * (1.0 - (h / (MAXH + 1)) ** 2)   # a gentle taper toward the top, no Gibbs ringing
+        amps[h] = math.hypot(re, im) * (1.0 - (h / (MAXH + 1)) ** 2)  # a taper toward the top, against Gibbs ringing
         phases[h] = math.atan2(re, im)
     return amps, phases
 
@@ -91,9 +90,8 @@ BANKS = [("GLASS", glass), ("VOX", vox), ("ORGAN", organ), ("DIGI", digi)]
 
 
 def chip_tri():
-    # CHIP's 4-bit triangle: 32 steps a cycle over 16 levels (up 8..15, down 15..0, up 0..7), the console sound itself. Stored integrated like
-    # the banks: the integral of a staircase is piecewise linear with its corners on the 128-sample grid, so the table is exact and the
-    # engine's read box-filters the steps at any pitch.
+    # CHIP's 4-bit triangle: 32 steps a cycle over 16 levels (up 8..15, down 15..0, up 0..7). The integral's corners lie
+    # on the 128-sample grid, so the table is exact.
     levels = list(range(8, 16)) + list(range(15, -1, -1)) + list(range(0, 8))
     return [(levels[i * 32 // N] - 7.5) / 7.5 for i in range(N)]
 
@@ -107,7 +105,7 @@ def build():
             frames.append(frame(*r) if isinstance(r, tuple) else frame(r))
     nbank = len(frames)
     frames.append(chip_tri())
-    # integrate: I[i] = sum_{j<i} x[j] / N (cycles x amplitude), periodic because every frame is zero mean
+    # I[i] = sum_{j<i} x[j] / N (cycles x amplitude), periodic because every frame is zero mean
     ints = []
     for x in frames:
         acc, I = 0.0, []
@@ -115,7 +113,8 @@ def build():
             I.append(acc)
             acc += v / N
         ints.append(I)
-    big = max(max(abs(v) for v in I) for I in ints[:nbank])   # the banks set the scale (the extra frames' integrals are smaller)
+    # the banks set the scale; the extra frames' integrals are smaller
+    big = max(max(abs(v) for v in I) for I in ints[:nbank])
     assert max(max(abs(v) for v in I) for I in ints) <= big
     scale = 32767.0 / big
     return ints, scale

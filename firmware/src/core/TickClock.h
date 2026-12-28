@@ -2,9 +2,8 @@
 // so results differ between targets (the host has FMA, WASM none): never pin them, and keep it out of worlds.
 //
 // An anchor says step S starts at sample X and a step lasts L samples. Every odd step (counted from PLAY) starts late
-// by swing% of a step, so an even step lasts L * (1 + swing) and an odd one L * (1 - swing); a position inside a step
-// keeps its share of it. setTempoAt() moves the anchor to a step line; positions before it keep the previous anchor's
-// map. A ramp is a run of anchors.
+// by swing% of a step; a position inside a step keeps its share of it. setTempoAt() moves the anchor to a step line;
+// positions before it keep the previous anchor's map. A ramp is a run of anchors.
 #pragma once
 #include <stdint.h>
 
@@ -13,7 +12,7 @@
 
 namespace core {
 
-// Musical time in 16.16 fixed point: ticks and a fraction, fine enough to place a slice on its sample.
+// 16.16 fixed point: ticks and a fraction, fine enough to place a slice on its sample
 using TickPos = uint64_t;
 constexpr int kTickFracBits = 16;
 constexpr TickPos kPosPerTick = TickPos(1) << kTickFracBits;
@@ -40,7 +39,7 @@ class TickClock {
         return place(p >> kTickFracBits < TickPos(cur_.step) * cap::kTicksPerStep ? prev_ : cur_, p);
     }
     double sampleOfStep(uint32_t step) const { return sampleOf(TickPos(step) * kPosPerStep); }
-    // Where `step` would start with no swing, for a clock sent out.
+    // with no swing, for a clock sent out
     double sampleUnswung(uint32_t step) const {
         const uint32_t even = step & ~1u;
         return sampleOfStep(even) + (step & 1 ? (even < cur_.step ? prev_ : cur_).len : 0.0);
@@ -54,7 +53,7 @@ class TickClock {
         uint32_t step;
         double sample, len, late;
     };
-    // where step k (>= s.step) starts
+    // k >= s.step
     static double start(const Seg& s, uint32_t k) {
         // 32-bit: k + 1 can't wrap (a step number is under 2^32 / kTicksPerStep), and the M7 turns a 64-bit count into
         // a double by a library call
@@ -63,7 +62,7 @@ class TickClock {
         return s.sample + double(evens) * s.len * (1.0 + s.late) + double(odds) * s.len * (1.0 - s.late);
     }
     static double place(const Seg& s, TickPos p) {
-        // p / kPosPerStep and p % kPosPerStep without a 64-bit divide, a library call on the M7
+        // without a 64-bit divide, a library call on the M7
         const uint32_t tick = static_cast<uint32_t>(p >> kTickFracBits);
         const uint32_t k = tick / cap::kTicksPerStep;
         const uint32_t inStep = ((tick - k * cap::kTicksPerStep) << kTickFracBits) |

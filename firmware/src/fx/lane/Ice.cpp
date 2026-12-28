@@ -2,12 +2,10 @@
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
-// ICE: a crack crossing a frozen lake. A long row of all-passes lets the highs arrive first and the lows last. DISTANCE
-// is how many, BEND the pitch the fall lands on. ECHO sends what arrives back from the far SHORE, so each time round it
-// has fallen further.
-//
-// What lies under KEEP LOW steps round the row, or a kick would come 50 ms late. The row runs at a quarter of the rate;
-// the upper parts, which it would hardly hold back, go straight across.
+// ICE: a crack crossing a frozen lake. A row of all-passes lets the highs arrive first and the lows last. DISTANCE is
+// how many, BEND the pitch the fall lands on. ECHO feeds back what arrives from SHORE. What lies under KEEP LOW steps
+// round the row, or a kick would come 50 ms late. The row runs at a quarter of the rate; the upper parts go straight
+// across.
 namespace fx {
 namespace lane {
 namespace {
@@ -30,7 +28,7 @@ const ParamDef kDefs[kParams] = {
 };
 const uint8_t kPages[1][cap::kPageKnobs] = {{DISTANCE, BEND, ECHO, SHORE, WIDTH, TONE, KEEP_LOW, WET}};
 
-// the row: all-passes in a group, groups, and the fewest that sound
+// all-passes in a group, groups, and the fewest that sound
 constexpr int kGroup = 8, kGroups = 11, kNear = 2;
 constexpr int kRate = 4, kMost = 64 / kRate;   // samples of the row in the longest process()
 constexpr uint32_t kRing = 16384, kMask = kRing - 1;   // samples at the row's rate
@@ -42,7 +40,7 @@ constexpr float kLetGo = 1.0f / 256.0f;   // the echo down and up again round a 
 
 struct Split {
     float a0, a1, b0, b1;
-};   // two all-passes in each of two rows: a half-band split
+};   // a half-band split
 struct State {
     float row[kGroups][kGroup];
     Split in[2], out[2];   // two halvings, there and back, the lane's rate first
@@ -60,7 +58,7 @@ DBOY_COLD Real real(const int16_t* v, int k) {
         case BEND: return {expo(v[BEND], 120.0f, 1200.0f), In::Hz};
         case KEEP_LOW: return {expo(v[KEEP_LOW], 50.0f, 800.0f), In::Hz};
         case TONE: return {expo(v[TONE], 500.0f, 20000.0f), In::Hz};
-        case SHORE: return {kShoreBeats[v[SHORE]], In::None};   // in beats, for the page
+        case SHORE: return {kShoreBeats[v[SHORE]], In::None};   // in beats
         default: return {};
     }
 }
@@ -76,7 +74,7 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     float d = kShoreBeats[v[SHORE]] * 60.0f / fmaxf(song.bpm, 20.0f) * rate;
     while (d > (float)(kRing - 2 * kMost)) d *= 0.5f;
     s.backTo = (int16_t)d;
-    // all the way up it takes nothing, and no time
+    // at the top it takes nothing, and no time
     s.toneTo = v[TONE] >= kDefs[TONE].hi ? 1.0f : corner(real(v, TONE).x, s.sr);
     if (s.set) return;
     s.set = 1;
@@ -96,8 +94,7 @@ inline float pass(float a, float v, float& z) {
     return o;
 }
 
-// Eight samples through an all-pass together: its state is read and written once, and an all-pass needn't wait for the
-// one before it
+// Eight samples through an all-pass together: its state is read and written once, and none waits for the one before it
 constexpr int kAbreast = 8;
 struct Eight {
     float v0, v1, v2, v3, v4, v5, v6, v7;   // not an array, which the compiler would keep in memory
@@ -114,7 +111,7 @@ struct Eight {
         kept = z;
     }
 };
-struct Four {   // where eight would be more code than they save
+struct Four {   // for the tails: eight would be more code than they save
     float v0, v1, v2, v3;
     inline void pass(float a, float& kept) {
         float z = kept;
@@ -125,7 +122,7 @@ struct Four {   // where eight would be more code than they save
         kept = z;
     }
 };
-// da: what `a` moves in a sample
+// `da`: a's step a sample
 void cross(float* row, int all, float a, float da, const float* x, float* y, int n) {
     for (; n >= kAbreast; n -= kAbreast, x += kAbreast, y += kAbreast) {
         a += (float)kAbreast * da;
@@ -151,7 +148,7 @@ void cross(float* row, int all, float a, float da, const float* x, float* y, int
 // every two samples of (l + r) / 2 become one under the middle of the band and one over it
 constexpr float kSplit[] = {0.07986642623635751f, 0.5453536510711322f, 0.28382934487410993f, 0.8344118914807379f};
 void part(Split& s, const float* l, const float* r, float* under, float* over, int m) {
-    for (; m >= 4; m -= 4, l += 8, r += 8, under += 4, over += 4) {   // Four, and two for each
+    for (; m >= 4; m -= 4, l += 8, r += 8, under += 4, over += 4) {
         const auto in = [&](int i) { return 0.25f * (l[i] + r[i]); };
         Four b = {in(0), in(2), in(4), in(6)};
         b.pass(kSplit[2], s.b0);
@@ -169,7 +166,6 @@ void part(Split& s, const float* l, const float* r, float* under, float* over, i
         out(3, a.v3, b.v3);
     }
 }
-// part() undone, but for its phase
 void join(Split& s, const float* under, const float* over, float* x, int m) {
     for (; m >= 4; m -= 4, under += 4, over += 4, x += 8) {
         const auto sum = [&](int i) { return under[i] + over[i]; };
@@ -206,7 +202,7 @@ DBOY_COLD float darken(State& s, float* l, float* r, int n, float to) {
     return pk;
 }
 
-// The row grows or shrinks: from what the shorter one gives (x0) to what the longer one does, or back
+// The row grows or shrinks: from the shorter one's sound (x0) to the longer one's, or back
 DBOY_COLD void fade(float* x, const float* x0, float c, float dc, int m) {
     for (int i = 0; i < m; ++i) {
         c += dc;
@@ -280,7 +276,6 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
         if (to >= 1.0f) s.groups = s.next;
     }
 
-    // together the ears hear exactly what arrived
     const float even0 = s.even, apart0 = s.apart;
     s.width += ease * (s.widthTo - s.width);
     // near enough 1 / sqrt(1 + width^2), and what the echoes add
@@ -322,7 +317,6 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     return pk + fabsf(d) + 0.0f * (x[0] + s.low2);   // lets NaN through
 }
 
-// counted
 float cost(const int16_t* v) { return 0.6f + 0.00038f * (float)v[DISTANCE] + (v[TONE] < kDefs[TONE].hi ? 0.1f : 0.0f); }
 
 const Preset kPresets[] = {

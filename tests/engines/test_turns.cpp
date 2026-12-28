@@ -86,6 +86,5 @@ int main() {
         CHECK(bad == 0);
         if (bad) std::printf("  %s: %d of 400 patches at random\n", d->name, bad);
     }
-    std::printf("turns: %d checks, %d failed\n", gChecks, gFail);
-    return gFail ? 1 : 0;
+    return done();
 }

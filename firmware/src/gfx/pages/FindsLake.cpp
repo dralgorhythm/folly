@@ -1,7 +1,7 @@
 #include "core/PictureId.h"
 #include "gfx/pages/FindsPlace.h"
 
-// The high lake of FINDS. Painted by tools/art/finds_lake.py.
+// Painted by tools/art/finds_lake.py.
 namespace gfx::page {
 namespace {
 

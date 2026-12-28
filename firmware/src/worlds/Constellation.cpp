@@ -1,11 +1,10 @@
-// Constellation kernel: a line sweeps the sky a 16th at a time. ConstellationFace.cpp draws it.
-//
-// A star sounds on the step its place in the sector falls on. Per step, each channel sounds its brightest star: channel
-// = the star's strip of latitude (eight across 90 degrees, north first, middle set by TILT), velocity its brightness,
-// value its colour (blue 0 .. red 127), rank its magnitude in quarters between 1 and LIMIT. The cycle is SKY's sectors
-// (12, 28 or 27) times SPEED's steps a sector. Turning either keeps the line's place, as a share of the cycle. Mischief
-// throws a shooting star, at most one a bar: one hit per strip, half a step apart, off the stars' own ticks, quieter
-// than any star.
+// Constellation kernel: the line moves a 16th at a time, and a star sounds on the step its place in the sector falls
+// on. Per step, each channel sounds its brightest star: channel = the star's strip of latitude (eight across 90
+// degrees, north first, middle set by TILT), velocity its brightness, value its colour (blue 0 .. red 127), rank its
+// magnitude in quarters between 1 and LIMIT. The cycle is SKY's sectors (12, 28 or 27) times SPEED's steps a sector;
+// turning either keeps the line's place in it.
+// Mischief throws a shooting star, at most one a bar: one hit per strip, half a step apart, off the stars' own ticks,
+// quieter than any star.
 #include "worlds/Constellation.h"
 
 #include "core/Cold.h"
@@ -20,16 +19,16 @@ namespace {
 #include "worlds/ConstellationSky.inc"
 
 constexpr int kSkies = sizeof(kSkyRows) / sizeof(kSkyRows[0]);
-constexpr uint8_t kSteps[] = {8, 4, 2, 1};   // steps a sector, SPEED low to high
+constexpr uint8_t kSteps[] = {8, 4, 2, 1};   // a sector, SPEED low to high
 constexpr int kSpeeds = sizeof(kSteps) / sizeof(kSteps[0]);
-constexpr int kStrip = 90;   // degrees of latitude under the line
-constexpr int kTiltMax = 45;   // degrees the strip's middle moves either way
+constexpr int kStrip = 90;   // degrees of latitude
+constexpr int kTiltMax = 45;   // degrees, either way
 constexpr uint8_t kMag1 = 60, kMagSpan = 46;   // LIMIT: magnitude 1.0 .. 3.3, as (V+2)x20 (tools/bake_sky.py MAG_LIMIT)
 constexpr uint8_t kMagBrightest = 10;   // V -1.5 (Sirius): velocity 127
 constexpr int kVelFloor = 36;
 constexpr uint8_t kColourLo = 10, kColourSpan = 105;   // B-V -0.3 .. 1.8 is value 0 .. 127
 constexpr uint8_t kNoColour = 255;
-constexpr int kTensionFull = 16;   // stars heard in the next sector for full TENSION
+constexpr int kTensionFull = 16;   // stars heard in the next sector
 constexpr uint8_t kMeteorVel = kVelFloor - 6;   // quieter than any star
 constexpr uint32_t kMeteorScale = 68;   // chance a step: mischief * 68 / 65536, about nine bars in ten at the top
 constexpr uint32_t kMeteorGap = cap::kTicksPerStep / 2;
@@ -100,7 +99,7 @@ void tick(void* p, const WorldIn& in, WorldOut& out) {
     State& s = *static_cast<State*>(p);
     const uint8_t* k = in.knobs;
     const int sky = skyOf(k[kSky]), sps = stepsPerSector(k[kSpeed]);
-    if (sky != s.sky || sps != s.sps) {   // keep the line's place, as a share of the cycle
+    if (sky != s.sky || sps != s.sps) {   // keep the line's place in the cycle
         const uint32_t was = (uint32_t)sectors(s.sky < kSkies ? s.sky : 0) * (s.sps ? s.sps : 1),
                        now = (uint32_t)sectors(sky) * sps;
         s.at = (uint16_t)((uint32_t)s.at * now / was);
@@ -156,15 +155,15 @@ void tick(void* p, const WorldIn& in, WorldOut& out) {
                 s.meteorBar = bar;
             }
         }
-    } else if (s.meteorLeft && sub % kMeteorGap == kMinHitGap) {   // the next strip, between the stars
+    } else if (s.meteorLeft && sub % kMeteorGap == kMinHitGap) {   // between the stars
         if (out.n < out.cap)
             out.hits[out.n++] = WorldHit{(uint8_t)(cap::kWorldChannels - s.meteorLeft), kMeteorVel, 127, kMeteorRank};
         out.mischiefFired = 1;
         --s.meteorLeft;
     }
 
-    // TENSION: the stars ahead, in the next sector. PHASE: the line's place in the cycle. SPREAD: the strips this
-    // sector's stars span.
+    // TENSION: the stars in the next sector. PHASE: the line's place in the cycle. SPREAD: the strips this sector's
+    // stars span.
     out.readings[0] = s.tension;
     // < 2^29: 32-bit
     out.readings[1] = (uint16_t)((((uint32_t)s.at * cap::kTicksPerStep + sub) << 16) / (cycle * cap::kTicksPerStep));

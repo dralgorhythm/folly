@@ -12,7 +12,7 @@ namespace app {
 namespace {
 
 constexpr int kBar = cap::kStepsPerBar, kBeat = cap::kStepsPerBeat, kHalf = kBar / 2;
-constexpr int kLowest = 48;   // C3, a MIDI note: under it a line is a bass
+constexpr int kLowest = 48;   // C3: a line below it is a bass
 constexpr int kPartBars = cap::kMaxSteps / kBar;
 
 enum class Do : uint8_t {
@@ -20,18 +20,18 @@ enum class Do : uint8_t {
     Out,
     More,   // a hit or two more a bar, in its longest gaps
     Held,
-    Four,   // a beat it nearly had, whole; else more
+    Four,
     Half,
-    Beats,   // only its hits on one place of the beat, where most of them are
-    Long,   // its own hits, each until the next, and few of them
-    Roll,   // a roll into the last bar line when ENERGY is at PEAK
+    Beats,   // only the hits on the place of the beat that has most
+    Long,   // each hit held until the next, and few of them
+    Roll,   // into the last bar line at PEAK
     Tail,
     Drive,   // short, every eighth and between
     Stab,   // its first bar, short, every bar
-    Hook,   // the tune's own opening, higher, with room after it
+    Hook,   // the tune's opening, higher, with a rest after it
     Echo,   // the opening once, long, and an answer
     Riff,   // the opening's first notes, short, every other bar
-    Answer,   // the opening upside down at half the pace
+    Answer,   // the opening inverted at half the pace
 };
 struct Moves {
     Do by[kNextParts];
@@ -53,11 +53,11 @@ constexpr Moves kMoves[] = {
 };
 static_assert(sizeof(kMoves) / sizeof(kMoves[0]) == (size_t)kRoleCount, "a row per Role");
 
-// Four chords a part may turn to, as degrees from I. A chord the scale makes diminished drops its row, so one table
+// Four chords for a part, as degrees from I. A row with a chord the scale makes diminished is dropped, so one table
 // serves every mode.
 struct Turn {
     uint8_t degree[kPartBars];
-    // of two, a bridge takes its start and its end
+    // a bridge on two chords takes the first and the last
     uint8_t of(int i, int n, bool chorus) const { return degree[n < kPartBars && i && !chorus ? kPartBars - 1 : i]; }
 };
 constexpr Turn kChorusDark[] = {{{5, 6, 0, 0}}, {{5, 2, 6, 0}}, {{3, 5, 0, 6}}, {{5, 6, 0, 2}}, {{2, 6, 0, 5}},
@@ -69,8 +69,7 @@ constexpr Turn kBridgeDark[] = {{{3, 0, 3, 4}}, {{5, 5, 3, 4}}, {{3, 3, 6, 6}}, 
 constexpr Turn kBridgeBright[] = {{{5, 2, 3, 4}}, {{1, 1, 3, 4}}, {{5, 5, 3, 4}}, {{2, 5, 1, 4}},
                                   {{3, 3, 1, 4}}, {{5, 3, 5, 4}}, {{3, 3, 6, 6}}, {{5, 3, 6, 6}}};
 
-// A hit of a lane's line: where it falls, the step of the Ground it came from (its locks), and its position, as its
-// lane counts.
+// A hit of a lane's line: where it falls, the Ground's step it came from (for its locks), and its position
 struct Hit {
     uint8_t at, from;
     int8_t notch;
@@ -89,7 +88,7 @@ class Maker {
           b_(pj.grounds[to]),
           part_(part),
           s_(((a_.seed ^ (uint32_t)a_.nLocks) + take * 0x9e3779b9u + (uint32_t)part * 0x5bd1e995u) | 1u) {
-        for (int i = 0; i < 8; ++i) next();   // throws, so near numbers part
+        for (int i = 0; i < 8; ++i) next();   // warm-up, so near seeds part
     }
 
     void make() {
@@ -142,7 +141,6 @@ class Maker {
             s.params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] != SLICE_OFF;
     }
 
-    int distinct(uint32_t m) const { return __builtin_popcount(m); }
     bool dim(int degree) const {
         int iv[kMaxChordNotes];
         diatonicChord(pj_.scale, degree, kTriad, iv);
@@ -153,7 +151,7 @@ class Maker {
         p.rate = (uint8_t)(bars_ / n ? bars_ / n : 1);
         p.length = (uint8_t)(n < bars_ ? n : bars_);
         for (int i = 0; i < p.length; ++i) p.slots[i] = c[i];
-        for (ChordOwn& o : p.own) o = ChordOwn{};   // none keeps the length or bass of the chord that was there
+        for (ChordOwn& o : p.own) o = ChordOwn{};   // no slot keeps the old chord's length or bass
     }
     void chords() {
         const Progression& p = a_.prog;
@@ -164,7 +162,7 @@ class Maker {
         for (int l = 0; l < cap::kLanes; ++l)
             if (pitched(l) && lanePlaysOn(pj_, a_, l) && follow(l) == Follow::Free) moves = false;
         if (part_ == NextPart::Chorus || part_ == NextPart::Bridge) {
-            // a drone stays one until its bridge
+            // a drone waits for its bridge
             if (moves && !(part_ == NextPart::Chorus && p.length == 1)) turn(home);
             return;
         }
@@ -187,7 +185,7 @@ class Maker {
         constexpr int kChoruses = sizeof(kChorusDark) / sizeof(Turn), kBridges = sizeof(kBridgeDark) / sizeof(Turn);
         static_assert(sizeof(kChorusBright) == sizeof(kChorusDark) && sizeof(kBridgeBright) == sizeof(kBridgeDark),
                       "as many bright as dark");
-        const int n = distinct(home) > 2 ? kPartBars : 2;   // a song on two chords keeps their pace
+        const int n = __builtin_popcount(home) > 2 ? kPartBars : 2;
         const Turn* best = nullptr;
         int bestAt = -1000;
         for (const Turn* c = t; c < t + (chorus ? kChoruses : kBridges); ++c) {
@@ -204,7 +202,7 @@ class Maker {
             if (out || same) continue;
             if (c->of(0, n, chorus) == p.slots[0].degree) at -= 3;
             if (c->of(n - 1, n, chorus) == p.slots[0].degree) at -= 3;   // the way home is a move
-            if (chorus && distinct(has & home) * 2 < distinct(home)) at -= 8;
+            if (chorus && __builtin_popcount(has & home) * 2 < __builtin_popcount(home)) at -= 8;
             if (!chorus && !(has & ~home)) at -= 8;
             if (at > bestAt) {
                 bestAt = at;
@@ -239,7 +237,7 @@ class Maker {
             }
             if (role(l) != Role::Lead || !lanePlaysOn(pj_, a_, l) || pj_.sounds[l].mute) continue;
             read(l, x);
-            // a written line before a world's, and a tune before a run of sixteenths
+            // a written line before a world's, a tune before a run of sixteenths
             const int n = x.n > 0 && written(l) ? 100 - (x.n > 16 ? x.n : 0) : 1;
             if (n > best) {
                 second_ = lead_;
@@ -247,7 +245,6 @@ class Maker {
                 lead_ = l;
             } else second_ = l;
         }
-        // the other voice sings the bridge
         if (part_ == NextPart::Bridge && second_ >= 0 && written(second_)) {
             const int l = lead_;
             lead_ = second_;
@@ -259,17 +256,16 @@ class Maker {
         const Role r = role(l);
         Do d = kMoves[(int)r].by[(int)part_];
         if (loop(l)) d = part_ == NextPart::Breakdown || part_ == NextPart::Bridge ? Do::Out : Do::Keep;
-        // a run under the tune thins to its beats
         else if (r == Role::Lead && l != lead_)
             d = part_ == NextPart::Chorus ? Do::Keep : part_ == NextPart::Breakdown ? Do::Beats : Do::Out;
-        // a song as thin as a breakdown already
+        // the song is as thin as a breakdown already
         if (part_ == NextPart::Breakdown && r == Role::Chord && pad_ && a_.rest == EN_BREAK) d = Do::Out;
         if (part_ == NextPart::Drop && r == Role::Pad && !kick_) d = Do::Keep;   // no floor to clear the air for
         if (heardFrom(a_.lanes[l]) == SRC_FOLLOW) d = part_ == NextPart::Breakdown ? Do::Out : Do::Keep;
         if (!written(l)) {
             if (part_ == NextPart::Chorus && l == lead_)
                 b_.lanes[l].base = (int8_t)clampi(a_.lanes[l].base + 2, lim::kBase.lo, lim::kBase.hi);
-            // into a breakdown a world's drums go and its tune thins by itself, unless the song was that thin already
+            // in a breakdown a world's drums go and its tune thins by itself, unless the song was that thin already
             if (d != Do::Out && !(part_ == NextPart::Breakdown && (!pitched(l) || a_.rest == EN_BREAK))) return;
             silence(l);
             return;
@@ -292,18 +288,17 @@ class Maker {
         setSource(h, SRC_STEPS);
         h.lenAway = 0;
         h.euK = h.euR = 0;
-        setStepRate(h, PR_NORMAL);   // its hits are read as they were heard, on the Ground's own steps
+        setStepRate(h, PR_NORMAL);   // its hits are read as heard, on the Ground's own steps
         setRide(h, 0);
         clearLaneLocks(b_, l);
         for (int i = 0; i < cap::kMaxSteps; ++i) freshStep(stepAt(b_, l, i), h.gate);
     }
 
-    // Steps of a lane at SPEED `rate` in the Ground's, and back.
+    // A step of a lane at SPEED `rate` as a step of the Ground, and back
     static int toGround(int rate, int own) { return rate == PR_HALF ? 2 * own : rate == PR_DOUBLE ? own / 2 : own; }
     static int toOwn(int rate, int at) { return rate == PR_HALF ? at / 2 : rate == PR_DOUBLE ? 2 * at : at; }
 
-    // Lane l's hits over the part's steps, in order and as heard: its loop unrolled, and what only some passes play
-    // settled.
+    // Lane l's hits over the part's steps, as heard: its loop unrolled, and what only some passes play settled.
     void read(int l, Line& x) const {
         x.n = 0;
         const LaneHead& h = a_.lanes[l];
@@ -332,7 +327,6 @@ class Maker {
                 t.s.gate = gateOf(toGround(rate, gateLen(t.s.gate)));
                 t.s.micro = (int8_t)clampi(toGround(rate, t.s.micro) + (late ? cap::kTicksPerStep / 2 : 0),
                                            lim::kMicro.lo, lim::kMicro.hi);
-                // two in one step: a roll
                 if (two && !late && ratchet(t.s) == 1) t.s.energy = packEnergy(energyLo(t.s), energyHi(t.s), 2);
             }
             if (t.s.cond >= kCondAofB && toOwn(rate, steps_) > len) {
@@ -347,7 +341,7 @@ class Maker {
 
     static uint8_t loud(int vel) { return (uint8_t)clampi(vel, 1, 127); }
     static int8_t noteOf(int n) { return (int8_t)clampi(n, lim::kNote.lo, lim::kNote.hi); }
-    // One hit in the part, with the locks of the step it came from.
+    // One hit in the part, with the locks of the step it came from
     void put(int l, int at, const Hit& t, int note, int vel, int gate, int lo = EN_BREAK) {
         if (at < 0 || at >= steps_) return;
         StepCore& s = stepAt(b_, l, at);
@@ -378,7 +372,7 @@ class Maker {
         s.micro = t.s.micro;
     }
 
-    // A KEY lane's note nearest `note` in the chord that sounds at `at`.
+    // A KEY lane's note nearest `note` in the chord that sounds at `at`
     int fit(int l, int note, int at) const {
         if (follow(l) != Follow::Key || scaleSteps(pj_.scale) != 7) return note;
         const ChordSlot& c = chordAt(at);
@@ -404,7 +398,7 @@ class Maker {
             const bool onLine = rate != PR_DOUBLE || i % 2 == 0;   // half a step on is never on a beat
             if (!stepPlays(b_, l, i, false) || !leans(onLine ? at : 1, gate)) continue;
             const int was = stepNotch(pj_, b_, l, s), to = noteOf(fit(l, was, at));
-            if (to != was) setStepNotch(pj_, b_, l, i, to);   // one that fits stays as it was written
+            if (to != was) setStepNotch(pj_, b_, l, i, to);   // one that fits stays as written
         }
     }
 
@@ -470,7 +464,6 @@ class Maker {
             }
         }
     }
-    // Whether a held note of lane l goes on sounding
     bool sustains(int l) const {
         int n = 0;
         const core::ParamDef* d = engines::paramsOf(pj_.sounds[l].engine, &n);
@@ -478,7 +471,7 @@ class Maker {
             if (!strcmp(d[i].name, "SUSTAIN")) return pj_.sounds[l].params[i] > 0;
         return false;
     }
-    // Held notes are louder than the line was, and the drop then has nothing to rise from.
+    // Held notes are louder than the line was, and would leave the drop nothing to rise from.
     void soften(int l, const Line& x) {
         int was = 0, now = 0, n = 0;
         for (int i = 0; i < x.n; ++i) was += gateLen(x.hit[i].s.gate);
@@ -494,7 +487,7 @@ class Maker {
     }
     void held(int l, const Line& x) {
         const bool low = role(l) == Role::Bass;
-        // a bass speaks each bar, a busy one twice; a chord rings until the next one
+        // a bass speaks each bar, a busy one twice; a chord rings until the next
         const int every = low ? (x.n * kBar > 2 * steps_ ? kHalf : kBar) : 0;   // over two a bar is busy
         for (int p = 0; p < steps_; p += every ? every : kBar) {
             if (!every && !newChord(p)) continue;
@@ -590,7 +583,7 @@ class Maker {
     }
 
     static constexpr int kOpening = 5;
-    // The tune: its opening is the hits of its fullest bar, up to the first long breath and kOpening notes.
+    // The tune's opening: the hits of its fullest bar, up to the first long rest and kOpening notes.
     void tune(int l, Do d, const Line& x) {
         int bar = 0, most = 0;
         const int first = below(steps_ / kBar);
@@ -609,7 +602,7 @@ class Maker {
         for (int i = 0; i < x.n && n < kOpening; ++i) {
             const Hit& t = x.hit[i];
             if (t.at / kBar != bar) continue;
-            if (n >= 3 && t.at - m[n - 1].at >= 6) break;   // three notes and a breath are an opening
+            if (n >= 3 && t.at - m[n - 1].at >= 6) break;   // three notes and a rest are an opening
             m[n] = t;
             gates[n] = gateLen(t.s.gate);
             top = t.notch > top ? t.notch : top;
@@ -677,8 +670,8 @@ class Maker {
         }
     }
 
-    // A breakdown with almost nothing left keeps the time: one ride, hat or shaker, and in a song of drums alone the
-    // kick at half its pace.
+    // A breakdown with almost nothing left keeps time: one ride, hat or shaker, or in a song of drums alone the kick at
+    // half its pace.
     void keepTime() {
         int hits = 0;
         bool tune = false;
@@ -694,7 +687,6 @@ class Maker {
             if (alone(r, Do::Beats)) break;
         if (!tune) alone(Role::Kick, Do::Half);
     }
-    // False: there is none.
     bool alone(Role r, Do d) {
         Line x;
         for (int l = 0; l < cap::kLanes; ++l) {
@@ -707,7 +699,7 @@ class Maker {
         }
         return false;
     }
-    // A part that left out everything keeps the lane that says most about the song.
+    // A part that left out everything keeps one lane, a pitched one if it can.
     void hold() {
         if (!groundEmpty(pj_, b_)) return;
         int keep = -1;

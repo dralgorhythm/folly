@@ -1,21 +1,19 @@
 #!/usr/bin/env python3
-"""Squash-merge a PR on its own green: no rebase onto a moved main, no rerun.
+"""Squash-merges a PR on its own green: no rebase onto a moved main, no rerun.
 
     tools/merge_pr.py 123          merge #123 when every check on its head is green and main is not red
     tools/merge_pr.py 123 --fix    the same while main is red (the PR fixes it), then every check on main
     tools/merge_pr.py --self-test  who holds whom, on a small repository made for it
 
-The PR gate is a light one (ci.yml). It tested the PR against main as it was at the PR's last push; if main moved since, the PR still merges unless GitHub
-reports a conflict, and main's own run on that commit has the last word. So the only refusals are: a branch from a fork, a check not green, a conflict, a
-conflict it would cause for the head of a hot-file queue, or a red main (HOLDS: in what a PR runs too).
-A fork's branch is refused because the next step runs its code here, and its author can edit what the checks check: a maintainer reads it and merges it on GitHub.
-Two PRs that pass alone can still break main together. When main has moved past the PR, tools/merge_trial.py looks at the tree the merge would
-make: the checks that need no build (check_all.sh --text), and main's free memory less what this PR adds. About 10 seconds.
-Right of way (docs/WORKFLOW.md, hot files): an open PR labelled `right-of-way` is the head of a hot-file queue; the integrator sets
-and clears the label. Another PR waits for it only if a trial merge (git merge-tree, a second) says that landing first would give the head
-a conflict it doesn't have. Sharing a file is not enough. A head that conflicts with main already keeps its turn while somebody is on it (REPAIR_MIN):
-#1180 lost three green runs on 2026-12-23, then its turn to a PR that landed while it was being put right. Of several heads the lowest number goes first, so
-two can't hold each other, as #1180 and #1191 did.
+Main's own run after the merge has the last word. Refused:
+    a branch from a fork: the next step runs its code here. A maintainer reads it and merges it on GitHub
+    a check that is not green, or a red main (HOLDS)
+    a conflict, or one it would cause for the head of a hot-file queue
+    when main has moved, a merged tree that fails tools/merge_trial.py
+Right of way (docs/WORKFLOW.md, hot files): an open PR labelled `right-of-way` is the head of a queue; the integrator
+sets and clears the label. Another PR waits only if landing first would give the head a conflict it doesn't have. A head
+already in conflict keeps its turn while somebody is on it (REPAIR_MIN). Of several heads the lowest number goes first,
+so two can't hold each other.
 Needs `gh` signed in, and git 2.40 or later.
 """
 import datetime, json, os, subprocess, sys, tempfile, time
@@ -25,14 +23,15 @@ from merge_trial import REPO, api, git, trial
 
 GREEN = ("success", "skipped", "neutral")
 HOLD_LABEL = "right-of-way"
-# The jobs whose failure on main stops merges: what a pull request runs too, so while they are red every new branch is. A fault that only main's longer checks
-# see (the tests the gate leaves out, the web build, Chrome) has its "main is red" issue and an owner, and work goes on beside it.
+# The jobs whose failure on main stops merges: those a pull request runs too. A fault only main's longer checks see gets
+# a "main is red" issue, and work goes on beside it.
 HOLDS = ("changes", "check_all gate", "firmware")
-REPAIR_MIN = 45   # a head in conflict holds others this long after it was last touched (a push, a comment, the label), so a forgotten one holds nobody
+REPAIR_MIN = 45  # how long a head in conflict holds others after it was last touched (a push, a comment, the label)
 
 
 def ahead_of(n, heads, now):
-    """The heads #n waits for, first in line first: all of them, or for a head those with a lower number. With each, whether it holds while in conflict."""
+    """[(head #n waits for, whether it holds while in conflict)], first in line first: for a head, only lower
+    numbers."""
     n = int(n)
     first = sorted((h for h in heads if h["number"] != n), key=lambda h: h["number"])
     if any(h["number"] == n for h in heads):
@@ -41,7 +40,8 @@ def ahead_of(n, heads, now):
 
 
 def new_conflicts(base, after, head, in_repair):
-    """The files in which a merge (base becomes after) makes work for the head: conflicts it didn't have, and changes to a file it has in conflict."""
+    """The files in which a merge (base becomes after) makes work for the head: new conflicts, and changes to a file it
+    has in conflict."""
     had = set(trial(base, head)[1])
     if had and not in_repair:
         return []
@@ -72,7 +72,8 @@ def held_by(n, base):
 
 
 def red_run(runs, jobs_of):
-    """The first of main's runs, newest first, in which a job of HOLDS failed or was cut short that no newer run has passed, else None. A run that skipped a job says nothing of it."""
+    """The newest of main's runs in which a job of HOLDS failed or was cut short and no newer run has passed it, else
+    None. A run that skipped a job says nothing of it."""
     passed = set()
     for r in runs:
         for j in jobs_of(r):
@@ -87,7 +88,7 @@ def red_run(runs, jobs_of):
 
 
 def main_red():
-    """The red run's URL, else None. A run still going counts as soon as one of its jobs has failed."""
+    """The red run's URL, else None. A run still going counts once one of its jobs has failed."""
     runs = [r for r in api(f"repos/{REPO}/actions/workflows/ci.yml/runs?branch=main&per_page=100")["workflow_runs"] if r["event"] != "pull_request"]
     red = red_run(runs, lambda r: api(f"repos/{REPO}/actions/runs/{r['id']}/jobs?per_page=50")["jobs"])
     return red and red["html_url"]
@@ -108,7 +109,7 @@ def self_test():
         try:
             git("init", "-q")
 
-            def commit(parent, **files):   # a commit on top of parent with these files changed
+            def commit(parent, **files):  # a commit on top of parent with these files changed
                 git("read-tree", parent) if parent else git("read-tree", "--empty")
                 for name, text in files.items():
                     blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], input=text, capture_output=True, text=True).stdout.strip()
@@ -117,13 +118,16 @@ def self_test():
                 return git("-c", "user.name=t", "-c", "user.email=t@localhost", "commit-tree", tree, *(("-p", parent) if parent else ()), "-m", "x").stdout.strip()
             root = commit(None, ledger="1\n", kit="1\n", other="1\n")
             head = commit(root, ledger="2\n", kit="2\n")
-            moved = commit(root, ledger="3\n")   # main has moved: the head is in conflict in ledger
+            moved = commit(root, ledger="3\n")  # the head is now in conflict in ledger
             ok &= new_conflicts(root, commit(root, other="4\n"), head, True) == []
-            ok &= new_conflicts(root, commit(root, kit="4\n"), head, False) == ["kit"]          # a clean head holds, touched lately or not
+            # a clean head holds, touched lately or not
+            ok &= new_conflicts(root, commit(root, kit="4\n"), head, False) == ["kit"]
             ok &= new_conflicts(moved, commit(moved, other="4\n"), head, True) == []
-            ok &= new_conflicts(moved, commit(moved, kit="4\n"), head, True) == ["kit"]         # in repair: one more file to put right
-            ok &= new_conflicts(moved, commit(moved, ledger="4\n"), head, True) == ["ledger"]   # in repair: the file it is putting right moves again
-            ok &= new_conflicts(moved, commit(moved, kit="4\n"), head, False) == []             # forgotten: holds nobody
+            # in repair: one more file to put right
+            ok &= new_conflicts(moved, commit(moved, kit="4\n"), head, True) == ["kit"]
+            # in repair: the file it is putting right moves again
+            ok &= new_conflicts(moved, commit(moved, ledger="4\n"), head, True) == ["ledger"]
+            ok &= new_conflicts(moved, commit(moved, kit="4\n"), head, False) == []  # forgotten: holds nobody
         finally:
             os.chdir(here)
     print("merge_pr self-test: " + ("a head keeps its turn, a forgotten one doesn't, and two can't hold each other" if ok else f"FAILED: {line}"))
@@ -138,7 +142,7 @@ def main(argv):
         sys.exit(__doc__)
     n, fix = args[0], "--fix" in argv
     pr = api(f"repos/{REPO}/pulls/{n}")
-    for _ in range(5):   # GitHub computes mergeable lazily: null until it has tried the merge
+    for _ in range(5):  # GitHub computes mergeable lazily: null until it has tried the merge
         if pr.get("mergeable") is not None:
             break
         time.sleep(2)
@@ -165,7 +169,7 @@ def main(argv):
         sys.exit(f"#{n}: CANCELLED, not red, on {head[:7]}: {', '.join(n_ for n_, _ in bad)}: a newer push superseded the run, or rerun "
                  f"just those jobs (gh api -X POST repos/{REPO}/actions/runs/RUN/rerun-failed-jobs). No merge of "
                  f"{base} needed.")
-    if not any(c["name"] == "gate" for c in checks):   # listed last, once the others have ended; a branch from before it has none
+    if not any(c["name"] == "gate" for c in checks):  # listed last, once the others have ended; an old branch has none
         sys.exit(f"#{n}: no `gate` on {head[:7]}: retry when its run ends, or merge {base} in if the branch is older than that job")
     hold = held_by(n, base)
     if hold:
@@ -180,7 +184,7 @@ def main(argv):
                  "green. One owner fixes it (the integrator, unless the issue names another), in one PR merged with --fix: "
                  "don't copy the fix into your PR, just retry after main is green.")
     if base == "main":
-        for _ in range(3):   # again if main moved while it was being looked at
+        for _ in range(3):  # again if main moved meanwhile
             wrong = merge_trial.findings(n)
             if wrong:
                 sys.exit(f"#{n} passes alone and would break main as it is now: {wrong}")
@@ -195,9 +199,9 @@ def main(argv):
             sys.exit(f"#{n} conflicts with {base}: merge {base} into the branch, push, and merge after its CI is green")
         sys.exit(f"#{n}: GitHub refused the merge: {why}")
     print(f"#{n} squash-merged onto {base} {main_head[:7]}")
-    if issue and not fix:   # red in what holds no merge: the longer checks
+    if issue and not fix:  # red in what holds no merge
         print(f"main is red in a check that holds no merge, the integrator's to put right unless it names another: {issue}")
-    if fix and base == "main":   # the push runs only what the fix touches, and the job that was red may not be among it
+    if fix and base == "main":  # the push runs only what the fix touches, maybe not the job that was red
         subprocess.run(["gh", "api", "-X", "POST", f"repos/{REPO}/actions/workflows/ci.yml/dispatches", "-f", "ref=main"], check=True)
         print("started everything on main")
 

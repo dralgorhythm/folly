@@ -1,4 +1,4 @@
-// The toast table's out-of-line half (app/Toast.h): what a file that only hands a toast on needs of it.
+// The toast table's out-of-line half (app/Toast.h), for files that only hand a toast on.
 #include "app/Toasts.h"
 
 namespace app {

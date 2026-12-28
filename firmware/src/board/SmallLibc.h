@@ -5,8 +5,8 @@
 #include <stdint.h>
 #include <string.h>
 
-// Small versions of library routines this firmware calls rarely, with the same results: newlib's took 11 KB of flash.
-// SmallLibc.cpp puts them in the library's place; the host and the web keep their own library.
+// Small versions of rarely called library routines, with the same results, to save flash. SmallLibc.cpp puts them in
+// the library's place; the host and the web keep their own.
 namespace board::small {
 
 inline const char* find(const char* text, const char* word) {   // strstr
@@ -69,7 +69,7 @@ inline char* copy(char* to, const char* s) {   // strcpy
     return to;
 }
 
-inline char* copy(char* to, const char* s, size_t n) {   // strncpy: zeros to the end of n
+inline char* copy(char* to, const char* s, size_t n) {
     for (size_t i = 0; i < n; ++i) to[i] = *s ? *s++ : '\0';
     return to;
 }
@@ -82,8 +82,7 @@ inline char* append(char* to, const char* s, size_t n) {   // strncat
     return to;
 }
 
-// qsort, as a shell sort: the callers sort a card's file names, most of them in order already. Like qsort it does not
-// keep the order of equals.
+// qsort, as a shell sort: the callers' names are mostly in order already. Not stable.
 inline void sort(void* base, size_t count, size_t size, int (*cmp)(const void*, const void*)) {
     char* const a = static_cast<char*>(base);
     size_t gap = 1;
@@ -98,7 +97,7 @@ inline void sort(void* base, size_t count, size_t size, int (*cmp)(const void*, 
                 }
 }
 
-// asinf and acosf: newlib's fractions, with the square root as a double. Within 1 of the last place (ctest small_libc).
+// asinf and acosf, within 1 of the last place (ctest small_libc).
 inline float arcPart(float z) {   // (asin(x) - x) / x for z = x * x, up to x = 0.5
     return z * (1.6666586697e-01f + z * (-4.2743422091e-02f + z * -8.6563630030e-03f)) /
         (1.0f + z * -7.0662963390e-01f);
@@ -119,12 +118,11 @@ inline float arccosine(float x) {
     return (float)(x < 0 ? 3.141592653589793 - arcTop(-x) : arcTop(x));
 }
 
-// tanf, for the filters' corners (PRISM's stay under 0.45 pi).
+// for the filters' corners (PRISM's stay under 0.45 pi)
 inline float tangent(float x) { return sinf(x) / cosf(x); }
 
 inline float decimal(float x) { return (float)((double)logf(x) * 0.4342944819032518); }   // log10f
 
-// fmod: long division, a bit a step, and exact like the library's.
 inline double mod(double x, double y) {
     constexpr int kFraction = 52, kExponents = 0x7FF;
     constexpr uint64_t kOne = uint64_t{1} << kFraction, kSign = uint64_t{1} << 63;
@@ -137,7 +135,6 @@ inline double mod(double x, double y) {
     int ea = (int)(a >> kFraction), eb = (int)(b >> kFraction);
     if (ea == kExponents || b == 0 || b > uint64_t{kExponents} << kFraction) return (x * y) / (x * y);   // not a number
     if (a < b) return x;
-    // The mantissas, the leading 1 in place (a subnormal is moved up to it).
     if (ea) a = (a & (kOne - 1)) | kOne;
     else
         for (ea = 1; a < kOne; --ea) a <<= 1;
@@ -215,8 +212,7 @@ inline int format(char* to, size_t cap, const char* f, va_list args) {
     return (int)n;
 }
 
-// A 64-bit integer as a double, by the FPU: both halves are exact, so the one addition rounds once, like the library's
-// software routine.
+// Both halves are exact, so the one addition rounds once, like the library's software routine.
 inline double wide(uint32_t hi, uint32_t lo) { return (double)hi * 4294967296.0 + (double)lo; }
 inline double wide(int32_t hi, uint32_t lo) { return (double)hi * 4294967296.0 + (double)lo; }
 

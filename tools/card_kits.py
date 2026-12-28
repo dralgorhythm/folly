@@ -1,39 +1,51 @@
 #!/usr/bin/env python3
-"""The card's kits: content/kits/card.json is their home, content/made/kits/*.KIT the files the card gets
-(tools/make_sd_content.py). A flash kit is engine presets only; a card kit also plays the sample packs, by their lasting names.
+"""The card's kits, which may play samples: content/kits/card.json, baked to content/made/kits/*.KIT.
 
     tools/card_kits.py check        exit 1 on a finding
-    tools/card_kits.py gen          writes content/made/kits/*.KIT, which are not in git: the host build does it (tools/card_files.py)
-    tools/card_kits.py trim         sets every sound's "level" so it lands on its role's target, and COLOUR LOUD, then `even`
-    tools/card_kits.py even         moves each kit's levels together until it is as loud as the others over the same songs, then gen
+    tools/card_kits.py gen          writes content/made/kits/*.KIT, not in git: the host build runs it
+                                    (tools/card_files.py)
+    tools/card_kits.py trim         sets every sound's "level" onto its role's target, and COLOUR LOUD, then `even`
+    tools/card_kits.py even         levels each kit to be as loud as the others over the same songs, then gen
     tools/card_kits.py play DIR     DIR/<KIT>.wav: its Starter's Ground on the kit, the break joining half-way
-    tools/card_kits.py alike [S09 ...]   how much each Starter's bars repeat, all of them or these (docs/SONGWRITING.md)
+    tools/card_kits.py alike [S09 ...]   how much each Starter's bars repeat, all of them or these
     tools/card_kits.py --self-test  planted faults are each reported
 
-A kit: name (at most 15 capitals, each once), group (where it stands on KITS: CLUB, BEATS, POP, TAPE or HANDS), starter (the Starter whose lanes it follows, "S03": its sounds have that Starter's roles in lane
-order, then the extra lanes), about, fx (as a factory kit's: tools/starters.py), and ten sounds, lane 1 first, each:
+It needs tests/build/card_kit (tests/app/card_kit.cpp).
+
+A kit: name (at most 15 capitals, each once), group (CLUB, BEATS, POP, TAPE or HANDS), starter (the Starter whose lanes
+it follows, "S03": the same roles in lane order, then the extra lanes), about, fx (as in tools/starters.py), and ten
+sounds, lane 1 first, each:
     role, voices     as a factory kit's
     preset           a factory engine preset by id (content/engines/presets.json), or
     sound            "ENGINE/PRESET", an engine's own, or
-    sample           "FOLDER/File.wav" of a pack: a sampler lane, `set` its pages' knobs ("SAMPLE PITCH", "SLICE MODE": app/Params.cpp)
-    colour           COLOUR's values over the preset's, never LEVEL (that is the player's fader) or PAN
+    sample           "FOLDER/File.wav" of a pack; `set` its pages' knobs ("SAMPLE PITCH", "SLICE MODE": app/Params.cpp)
+    colour           COLOUR's values over the preset's, never LEVEL (the player's fader) or PAN
     level            the sound's loudness match, 0.1 dB (Sound::trim), set by `trim`
-    movers           what moves by itself, four at most (app/Mover.h). Each: `wave` (SINE, TRIANGLE, SAW, SQUARE, PLUCK, RANDOM, WANDER) with `every` ("4 BARS",
-                     "1 BAR", "1/8", "1/8T", "1/8.") or `hz`, and, optional, `start` (SONG, NOTE, ONCE, HOLD), `skew`, `phase`, `fade` ms; or `from` ("WORLD A TENSION",
-                     PHASE or SPREAD, "ENERGY", "BAR", "BEAT", "VEL", "VALUE", "WHEEL", "TOUCH") and, optional, `follow` (SMOOTH, HIT, BAR), `fade` ms (GLIDE); or `from`: "LANE 1", that lane's hits, and `every`, how long each takes to fall away; then `to`
-                     (PITCH, FILTER, LEVEL, PAN, SEND A, SEND B, PUMP, or the engine's own: "GRAIN POSITION") and `depth`, -1000..1000: the knob's whole way
-                     A kit's `mix` has four more of the same, that move the whole mix: `to` FILTER, RESO, WIDTH, LOW, MID, HIGH, INTO REVERB or PUMP, and
-                     none that wants a hit or a keyboard of its own (VEL, VALUE, WHEEL, TOUCH, `start`)
-    slots            the effects the lane holds itself, three at most, in the order it plays them (fx/lane). Each: `fx` ("DELAY"), `preset` (the effect's own,
-                     "DUB TAIL") and, optional, `set` {KNOB: value} over it. A kit holds twelve at most
-Rules: loudness (tools/phrase_level.py's measure) within 3 dB of the role's target (content/engines/presets.json "targets"; a break has its own, "break_target" here); peaks
-at most 0 dBFS; a kit's samples at most 1.5 MB, each at most 1.5 s but for a note's ring (a pad's up to 6 s), and apart from them at most 4.2 MB of breaks and
-other takes a lane plays by slices (a song's own room for samples is about 5.1 MB); the voices fit the pool; no more kits than the device
-holds (core/capacity/Kits.h kKitBank, less OWN, left for the player's own); a Starter that names a card kit is as loud on it as on its factory
-kit, within 2 dB; its dearest block at most 93% of the time there is, over three songs (tools/board_cost.py --kits); chosen from KITS over a song that plays, no kit is louder or quieter than the others (EVEN_TOL, over the five songs of EVEN); COMP turned up never makes a kit quieter. All is read through tests/build/card_kit (tests/app/card_kit.cpp).
-Dense: what costs, by the board's model (#1503): a slot's effect 1 to 6% of a block (ROOM and AMP most, more on a lane that never rests), a grain voice 5% with three grains at once and
-8 with seven (GRAIN DENSITY 720 and 950), a sampler voice about 3 and PRISM's PWM PAD 3, a mover under 1, HALL 8 more than PLATE. So: PLATE where HALL is not the point, a voice less where the Starter plays one note and the preset rings, the
-kit's own REVERB with a higher send in place of a ROOM, and movers only where they are heard.
+    movers           what moves by itself, four at most (app/Mover.h), each one of:
+                       `wave` (SINE, TRIANGLE, SAW, SQUARE, PLUCK, RANDOM, WANDER) with `every` ("4 BARS", "1 BAR",
+                       "1/8", "1/8T", "1/8.") or `hz`; optional `start` (SONG, NOTE, ONCE, HOLD), `skew`, `phase`,
+                       `fade` ms
+                       `from` ("WORLD A TENSION", PHASE or SPREAD, "ENERGY", "BAR", "BEAT", "VEL", "VALUE", "WHEEL",
+                       "TOUCH"); optional `follow` (SMOOTH, HIT, BAR), `fade` ms (GLIDE)
+                       `from` "LANE 1", that lane's hits, with `every`, how long each takes to fall away
+                     and all with `to` (PITCH, FILTER, LEVEL, PAN, SEND A, SEND B, PUMP, or the engine's own: "GRAIN
+                     POSITION") and `depth`, -1000..1000: the knob's whole way
+    slots            the lane's own effects, three at most, in order (fx/lane), a kit's twelve at most. Each: `fx`
+                     ("DELAY"), `preset` ("DUB TAIL") and, optional, `set` {KNOB: value} over it
+A kit's `mix` has up to four movers for the whole mix: `to` FILTER, RESO, WIDTH, LOW, MID, HIGH, INTO REVERB or PUMP,
+and none that needs a hit or a keyboard (VEL, VALUE, WHEEL, TOUCH, `start`).
+
+Rules:
+    each sound within 3 dB of its role's target (tools/phrase_level.py; "targets" in content/engines/presets.json, a
+    break "break_target" here), peaks at most 0 dBFS; the voices fit the pool
+    samples: at most 1.5 MB a kit, each at most 1.5 s but for a note's ring (a pad's up to 6 s); besides them at most
+    4.2 MB of breaks and other sliced takes (a song's room is about 5.1 MB)
+    no more kits than the device holds, less OWN for the player's (core/capacity/Kits.h kKitBank)
+    a Starter as loud on its card kit as on its factory kit, within 2 dB
+    the dearest block at most 93% of its time, over three songs (tools/board_cost.py --kits)
+    all kits equally loud over the songs of EVEN, within EVEN_TOL; COMP turned up never makes one quieter
+What costs, in % of a block: a slot's effect 1 to 6 (ROOM and AMP most), a GRAIN voice 5 to 8 by DENSITY, a sampler
+voice or PRISM's PWM PAD about 3, a mover under 1, HALL 8 more than PLATE.
 """
 import copy, json, os, re, statistics, sys, wave
 from concurrent.futures import ThreadPoolExecutor
@@ -45,20 +57,24 @@ from phrase_level import bench  # noqa: E402
 
 DATA = os.path.join(REPO, "content", "kits", "card.json")
 OUT = os.path.join(REPO, "content", "made", "kits")
-BREAK = "SHED BREAK/"          # a folder of breaks is any pack's "NAME BREAK" (is_break)
+BREAK = "SHED BREAK/"  # any folder "NAME BREAK" is one (is_break)
 KIT_BYTES, SLICED_BYTES, SAMPLE_SECONDS, LEVEL_TOL, STARTER_TOL, LOUD_TOL, TRIM = 1500000, 4200000, 1.5, 3.0, 2.0, 1.0, (-600, 120)
-EVEN, EVEN_TOL = ("S01", "S02", "S08", "S10", "S12"), 0.5   # five songs whose mean is within 0.2 dB of the mean over all 24 (2026-12-22); dB from the middle kit, so two kits are 1 dB apart at most
+# five songs that stand for all; dB from the middle kit, so two kits are 1 dB apart at most
+EVEN, EVEN_TOL = ("S01", "S02", "S08", "S10", "S12"), 0.5
 COMP_MIX, COMP_TOL = (0, 50, 100), 0.2   # %, dB
-MOVERS, SLOTS, KIT_SLOTS, HEARD = 4, 3, 12, -30.0   # core/Capacity.h kMovers, capacity/LaneFx.h kLaneFx and kLaneFxRunning; dB of the lane that must be another sound without the mover or the effect
+# core/Capacity.h kMovers, capacity/LaneFx.h kLaneFx and kLaneFxRunning; dB of the lane that must change with a mover or
+# an effect
+MOVERS, SLOTS, KIT_SLOTS, HEARD = 4, 3, 12, -30.0
 KEPT = 3.0   # dB an effect may move the level of its lane in the song
-LEFT = {("VOLT GARDEN", 8), ("HOT FUSE", 6), ("HOT FUSE", 7), ("LONG SHADOW", 3), ("SUGAR LIFT", 2)}   # older than that rule: their songs were mixed with them as they are
+# allowed over KEPT: their songs were mixed with them
+LEFT = {("VOLT GARDEN", 8), ("HOT FUSE", 6), ("HOT FUSE", 7), ("LONG SHADOW", 3), ("SUGAR LIFT", 2)}
 KIT_KEYS, SOUND_KEYS = {"name", "group", "starter", "about", "fx", "mix", "sounds"}, {"role", "voices", "preset", "sound", "sample", "set", "colour", "level", "movers", "slots"}
-ALIKE = 0.9   # over this a Starter repeats like a machine: `check` names it and passes. The songs that play well are at 0.3 to 0.8, the stiff ones were at 0.83 to 1 (2026-12-23)
-OWN = 20   # kits of the bank left for the player's
+ALIKE = 0.9  # over this `check` names a Starter whose bars repeat, and passes
+OWN = 20  # kits of the bank left for the player's
 
 
 class Source:
-    """What a kit may name: the engines, the engine presets, the Starters and their kits, the firmware's constants."""
+    """What a kit may name: engines, engine presets, Starters and their kits, the firmware's constants."""
     def __init__(self):
         self.engines, self.colour = presets.engines()
         self.presets = {p["id"]: p for p in json.load(open(presets.DATA))["presets"]}
@@ -72,11 +88,11 @@ class Source:
         self.bank = int(re.search(r"kKitBank\s*= (\d+)", registry.flat(os.path.join(REPO, "firmware/src/core/capacity/Kits.h"))).group(1))
         views = re.search(r"enum FxView[^{]*\{([^}]*)\}", open(os.path.join(REPO, "firmware/src/app/FxSettings.h")).read()).group(1)
         self.views = [v.strip() for v in views.split(",")]
-        self.points = movers.points()   # each engine's own targets, in order
+        self.points = movers.points()  # each engine's own targets, in order
 
 
 def spec_of(snd):
-    """The engine preset (tools/engine_presets.py's shape) behind a sound that is not a sampler's, or None."""
+    """The engine preset (tools/engine_presets.py's shape) behind a sound, or None for a sampler's."""
     return snd["preset_spec"] if "preset_spec" in snd else {"id": 0, "name": "", "role": snd["role"], "sound": snd["sound"], "set": snd.get("set")}
 
 
@@ -85,7 +101,7 @@ def is_break(f):
 
 
 def is_sliced(snd):
-    """A take a lane cuts up: a break, or any recording it plays by its slices."""
+    """A take a lane cuts up: a break, or any recording it plays by slices."""
     return is_break(snd.get("sample") or "") or snd.get("set", {}).get("SLICE MODE", "OFF") != "OFF"
 
 
@@ -102,13 +118,13 @@ def mover_lines(all_, eng, src):
 
 
 def lines_of(kit, src):
-    """The bench's lines that describe this kit."""
+    """The lines that describe this kit to card_kit."""
     sounds = [dict(s, preset_spec=src.presets[s["preset"]]) if "preset" in s else s for s in kit["sounds"]]
     files = sorted({f for f in map(sample_of, sounds) if f})
     out = ["kit " + kit["name"], "group %d" % starters.KIT_GROUPS.index(kit["group"])] + ["file %s\t%s" % (f, presets.sample_path(f)) for f in files]
     out += ["tags " + os.path.join(os.path.dirname(presets.sample_path(f)), "TAGS.TXT") for f in files]
     out += ["fx %d %d %d" % (src.views.index(starters.FX_VIEWS[e][0]), i, v) for e, i, v in starters.fx_sets(kit.get("fx", {}), src.fw)[0]]
-    out += mover_lines(kit.get("mix", ()), "MIX", src)   # (before any sound: the mix's)
+    out += mover_lines(kit.get("mix", ()), "MIX", src)  # the mix's, before any sound
     names = [p["name"] for p in src.colour]
     for lane, s in enumerate(sounds):
         role = presets.prs.ROLES.index(s["role"].upper())
@@ -135,7 +151,7 @@ def lines_of(kit, src):
 
 
 def loop_beats(f):
-    """How many beats a loop lasts at its own tempo (its pack's TAGS.TXT), or None for a sample with none."""
+    """How many beats a loop lasts at its own tempo (its pack's TAGS.TXT), or None."""
     path = presets.sample_path(f)
     for row in open(os.path.join(os.path.dirname(path), "TAGS.TXT")):
         col = row.rstrip("\n").split("\t")
@@ -155,7 +171,7 @@ def mover_errs(tag, all_, eng, src):
     return errs
 
 
-def check_data(data, src, loud=True):   # loud: every sound has its COLOUR LOUD (`trim` is what sets it)
+def check_data(data, src, loud=True):  # loud: every sound has its COLOUR LOUD (`trim` sets it)
     errs, names = [], set()
     kits = data.get("kits", [])
     if len(kits) > src.bank - OWN:
@@ -262,8 +278,8 @@ def check_levels(data, src, errs):
 
 
 def check_octaves(data, src, errs):
-    """A Starter's lane that says its own notes (`pitch` free, own or tochord) keeps its root as written, so the kit's sound there can't be one whose TUNE is whole
-    octaves away: Second Hand's bass played two octaves low, at 27 Hz."""
+    """A lane with `pitch` free, own or tochord keeps its root as written, so its sound's TUNE can't be whole octaves
+    away."""
     kits = {k["name"]: k for k in data["kits"]}
     for c in src.starters.values():
         k = kits.get(c["brief"].get("card_kit"))
@@ -280,8 +296,8 @@ def check_octaves(data, src, errs):
 
 
 def check_starters(data, src, errs, keys=()):
-    """A Starter that plays one of these kits (its brief's card_kit) is as loud on it as on the factory kit it plays without the card.
-    Gives back how alike each one's bars are: {key: 0..1} (tests/app/card_kit.cpp, `alike`), of `keys` or of all."""
+    """A Starter with a card_kit is as loud on it as on its factory kit. Returns {key: 0..1}, how alike each one's bars
+    are (tests/app/card_kit.cpp, `alike`), of `keys` or of all."""
     kits, alike = {k["name"]: k for k in data["kits"]}, {}
     for c in src.starters.values():
         k = kits.get(c["brief"].get("card_kit"))
@@ -310,12 +326,13 @@ def say_alike(src, alike):
 
 
 def song_of(kit, src):
-    """The Starter this kit is heard in: its own, or the one whose lanes it follows."""
+    """The Starter this kit is heard in: the one that names it, or the one whose lanes it follows."""
     return next((c for c in src.starters.values() if c["brief"].get("card_kit") == kit["name"]), None) or src.starters[kit["starter"]]
 
 
 def check_heard(data, src, errs, presets=True):
-    """Every mover and every effect of a lane is heard in the kit's song: without it the lane is another sound. A preset's are tried in the first kit with a lane of its role."""
+    """Every mover and lane effect is heard in the kit's song. A preset's are tried in the first kit with a lane of its
+    role."""
     kits = [k for k in data["kits"] if any(s.get("movers") or s.get("slots") for s in k["sounds"])]
     for p in src.presets.values():
         if presets and p.get("movers"):
@@ -340,7 +357,7 @@ def check_heard(data, src, errs, presets=True):
 
 
 def comp_loudness(kit, src, mix):
-    """The song this kit plays, LUFS, with COMP off (0) or at `mix` %: its own Starter, or the Ground of the Starter it follows."""
+    """LUFS of the kit's song with COMP at `mix` % (0 is off)."""
     kit = copy.deepcopy(kit)
     kit.setdefault("fx", {}).setdefault("COMP", {}).update({"ACTIVE": "ON", "MIX": mix} if mix else {"ACTIVE": "OFF"})
     own = next((c for c in src.starters.values() if c["brief"].get("card_kit") == kit["name"]), None)
@@ -351,8 +368,7 @@ def comp_loudness(kit, src, mix):
 
 
 def check_comp(data, src, errs):
-    """COMP on MIX is turned up to hit harder: at half and at full the song is at least as loud as without it. A THRESH far under the song
-    with a MAKEUP that doesn't give back what it takes makes it quieter."""
+    """At half and at full COMP the song is at least as loud as without it."""
     jobs = [(k, m) for k in data["kits"] for m in COMP_MIX]
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         loud = list(pool.map(lambda j: comp_loudness(j[0], src, j[1]), jobs))
@@ -365,7 +381,7 @@ def check_comp(data, src, errs):
 
 
 def unevenness(data, src, errs):
-    """How much louder than the middle kit each one is, dB, chosen over the same songs (their steps, its sounds and effects)."""
+    """How many dB louder than the middle kit each one is, over the same songs."""
     songs = ["over %d %.3f" % (src.starters[k]["id"], 4 * 240 / src.starters[k]["brief"]["bpm"]) for k in EVEN]
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         runs = list(pool.map(lambda k: bench(lines_of(k, src) + songs), data["kits"]))
@@ -386,9 +402,10 @@ def check_even(data, src, errs):
 
 
 def even(data, src, errs):
-    for _ in range(2):   # (once more: the master's limiter and COMP answer the level)
+    for _ in range(2):  # again: the master's limiter and COMP answer the level
         for k, d in zip(data["kits"], unevenness(data, src, errs)):
-            for s in k["sounds"] if abs(d) > EVEN_TOL / 2 else ():   # (one that is even stays as it is: its Starter's lanes are set against it)
+            # an even kit stays: its Starter's lanes are set against it
+            for s in k["sounds"] if abs(d) > EVEN_TOL / 2 else ():
                 s["level"] = max(TRIM[0], min(TRIM[1], s.get("level", 0) - round(d * 10)))
 
 
@@ -415,7 +432,7 @@ def check(data, src):
 
 
 def save(data):
-    """card.json as it is laid out: a line per sound."""
+    """card.json, a line per sound."""
     dump = lambda x: json.dumps(x, ensure_ascii=False)
     kits = []
     for k in data["kits"]:
@@ -426,7 +443,7 @@ def save(data):
 
 
 def drive_match(data, src, errs):
-    """Every sound's COLOUR LOUD as measured: what DRIVE's level match goes by (tests/app/card_kit.cpp)."""
+    """Every sound's COLOUR LOUD is as measured (tests/app/card_kit.cpp)."""
     for k in data["kits"]:
         out, err = bench(lines_of(k, src) + ["loud %d" % src.starters[k["starter"]]["id"]])
         if err:
@@ -437,7 +454,7 @@ def drive_match(data, src, errs):
 
 def trim(data, src, errs):
     drive_match(data, src, errs)
-    for _ in range(2):   # (once more, for a sound whose COLOUR drive or the clip answers the level)
+    for _ in range(2):  # again: COLOUR's drive or the clip may answer the level
         for k in data["kits"]:
             for s, (loud, _) in zip(k["sounds"], levels(k, src, errs)):
                 s["level"] = max(TRIM[0], min(TRIM[1], s.get("level", 0) + round((target(s, data, src) - loud) * 10)))
@@ -521,7 +538,8 @@ def main(argv):
                 os.remove(os.path.join(OUT, f))
         write(data, src, OUT, errs)
         if not errs:
-            open(os.path.join(OUT, ".made"), "w").write("".join(k["name"] + ".KIT\n" for k in data["kits"]))   # the build's stamp, and tools/card_files.py's list
+            # the build's stamp, and tools/card_files.py's list
+            open(os.path.join(OUT, ".made"), "w").write("".join(k["name"] + ".KIT\n" for k in data["kits"]))
     if argv[1] == "play" and not errs:
         os.makedirs(argv[2], exist_ok=True)
         for k in data["kits"]:

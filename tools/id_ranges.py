@@ -1,17 +1,20 @@
-"""Which numbers are whose, for the lists a song stores a number of (docs/CHANGING.md, "Numbers", is this for people).
+"""Which numbers are whose, for the lists a song stores a number of (docs/CHANGING.md, "Numbers").
 
-A build that is not main's (a fork, a branch that still waits for its numbers) takes a number from a kept range, so it can never be one
-main gives out later and a song from one build never names another build's thing. Main never holds a kept number: for_main() says when a
-tree is headed there. The checks that hold this import it: tests/core/check_ids.py (units, pictures and presets), tools/engine_presets.py,
-tools/deck.py (cards and Starters)."""
+A build that is not main's (a fork, a branch that waits for its numbers) takes a number from a kept range, which main
+never gives out, so a song from one build never names another build's thing. for_main() says when a tree is headed for
+main. Imported by the checks that hold this: tests/core/check_ids.py, tools/engine_presets.py, tools/deck.py.
+"""
 import json
 import os
 
-UNITS_MAIN = (1, 999)          # core/Id.h and core/PictureId.h: given out by whoever keeps the merge order
+UNITS_MAIN = (1, 999)  # core/Id.h and core/PictureId.h
 UNITS_KEPT = (20000, 20999)    # the same two lists, in a build that is not main's
-CAST = 1000                    # gfx/Cast.h kCast: a unit's cast sheet is the picture file numbered its id + CAST, so the CAST numbers above each range are never a unit's
-PRESETS_KEPT = (32600, 32767)  # the end of the factory's second range (app/PresetFile.h, docs/PRESETS_AND_WAVETABLES.md)
-CARDS_KEPT = (10000, 10999)    # content/deck/cards.json, after main's 1..N: under app/Cards.h kMintBase (16384), from which a number is a card the player made
+# gfx/Cast.h kCast: a cast sheet's file number is its unit's id + CAST, so the CAST numbers above each range are never a
+# unit's
+CAST = 1000
+PRESETS_KEPT = (32600, 32767)  # the end of the factory's second range (app/PresetFile.h)
+# content/deck/cards.json, after main's 1..N; app/Cards.h kMintBase (16384) and up are cards the player made
+CARDS_KEPT = (10000, 10999)
 
 
 def within(v, r):
@@ -19,8 +22,7 @@ def within(v, r):
 
 
 def for_main(env=os.environ):
-    """Whether this run decides what goes to main: a CI run in the repository main lives in. GitHub's event says whether a repository is a
-    fork; a run on somebody's own machine, a fork's CI, and a run whose event does not say are not for main."""
+    """Whether this run decides what goes to main: a CI run whose event says the repository is not a fork."""
     if not env.get("GITHUB_ACTIONS"):
         return False
     try:

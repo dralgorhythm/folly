@@ -6,7 +6,7 @@
 #include "app/Fmt.h"
 #include "app/TheoryTables.h"
 
-// Integer maths, no heap: the sequencer calls much of it in the audio interrupt.
+// Integer maths, no heap: the audio interrupt calls much of it.
 namespace app {
 
 inline constexpr const char* kNoteNames[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
@@ -19,10 +19,10 @@ inline int mod(int a, int b) {
 inline int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 inline int signOf(int v) { return v > 0 ? 1 : v < 0 ? -1 : 0; }
 
-// A note's name as the key spells it. For the screen only: a file, a MIDI message and a Starter's key are numbers or
-// kNoteNames. A minor key's raised seventh is a sharp in a flat key too (C# in D minor).
+// As the key spells it, for the screen only: a file, a MIDI message and a Starter's key use numbers or kNoteNames. A
+// minor key's raised seventh is a sharp in a flat key too (C# in D minor).
 __attribute__((noinline)) inline const char* spelt(int m, int key, int scale) {
-    // from the key up to the major key of its signature, per kScales (OFF's chords are MAJOR's)
+    // from the key up to its signature's major key, per kScales
     static constexpr uint8_t kMajor[] = {0, 0, 3, 10, 8, 7, 5, 1, 3, 3, 0, 3, 3};
     static constexpr char kFlats[] = "Db\0Eb\0Gb\0Ab\0Bb";
     const int pc = mod(m, 12), major = mod(key + kMajor[scale], 12);
@@ -48,7 +48,7 @@ struct Scale {
     uint8_t deg[7];
 };
 inline constexpr Scale kScales[] = {
-    // inline: one copy in the image, not one per translation unit
+    // inline: one copy in the image
     {"OFF", 0, {}},
     {"MAJOR", 7, {0, 2, 4, 5, 7, 9, 11}},
     {"MINOR", 7, {0, 2, 3, 5, 7, 8, 10}},
@@ -111,7 +111,7 @@ constexpr int kChordCount = sizeof(kChords) / sizeof(kChords[0]);
 
 inline constexpr const char* kArpModes[] = {"OFF", "UP", "DOWN", "UP/DN", "RAND"};
 constexpr int kArpModeCount = 5;
-static const uint8_t kArpRates[] = {1, 2, 3, 4, 6, 8};   // notes per step
+static const uint8_t kArpRates[] = {1, 2, 3, 4, 6, 8};
 constexpr int kArpRateCount = 6;
 
 constexpr int kMaxChordNotes = 5;
@@ -125,7 +125,7 @@ inline void sortUp(int* v, int n) {
             v[j - 1] = t;
         }
 }
-// Each inversion lifts the lowest note an octave; `v` stays in rotated order, not sorted.
+// Each inversion lifts the lowest note an octave; `v` stays in rotated order.
 inline void invertUp(int* v, int n, int inv) {
     for (int i = 0; i < inv && n > 1; ++i) {
         const int lo = v[0];
@@ -134,7 +134,7 @@ inline void invertUp(int* v, int n, int inv) {
     }
 }
 
-// `iv`: n semitones above the root, rising. Open voicing (`spread`) lifts every other note an octave.
+// `iv`: n semitones above the root, rising. `spread` lifts every other note an octave.
 inline int voiceChord(int root, const int* iv, int n, int inv, int spread, int* out) {
     int v[kMaxChordNotes];
     for (int i = 0; i < n; ++i) v[i] = iv[i];
@@ -148,19 +148,12 @@ inline int voiceChord(int root, const int* iv, int n, int inv, int spread, int* 
 }
 inline int chordNotes(int root, int chord, int inv, int spread, int* out) {
     const Chord& c = kChords[chord];
-    int n = c.count;
-    int v[kMaxChordNotes];
-    for (int i = 0; i < n; ++i) v[i] = c.iv[i];
-    invertUp(v, n, inv);
-    if (spread)
-        for (int i = 0; i < n; ++i)
-            if (i % 2) v[i] += 12;
-    sortUp(v, n);
-    for (int i = 0; i < n; ++i) out[i] = root + v[i];
-    return n;
+    int iv[kMaxChordNotes];
+    for (int i = 0; i < c.count; ++i) iv[i] = c.iv[i];
+    return voiceChord(root, iv, c.count, inv, spread, out);
 }
 
-// `count` notes of the arpeggio over `notes` across `oct` octaves. `rnd` returns [0, 1).
+// `oct`: octaves; `rnd` returns [0, 1).
 template <class Rnd>
 __attribute__((always_inline)) inline void arpSeq(const int* notes, int n, int mode, int oct, int count, Rnd&& rnd,
                                                   int* out) {
@@ -184,8 +177,7 @@ __attribute__((always_inline)) inline void arpSeq(const int* notes, int n, int m
     for (int i = 0; i < count; ++i) out[i] = mode == 4 ? pool[(int)(rnd() * pn)] : order[i % on];
 }
 
-// ---- A degree counts steps of the project scale from the tonic: 0 the tonic, 7 (in a seven-note scale) an octave up,
-// -1 the step below it. OFF counts the 12 semitones.
+// ---- A degree counts scale steps from the tonic (0); SCALE OFF counts the 12 semitones.
 
 inline int scaleSteps(int scale) {
     const int n = scale > 0 && scale < kScaleCount ? kScales[scale].count : 0;
@@ -198,13 +190,13 @@ inline int degreeNote(int tonic, int scale, int degree) {
     return tonic + 12 * floorDiv(degree, n) + (n == 12 ? s : kScales[scale].deg[s]);
 }
 
-// With SCALE OFF the chords are MAJOR's (diatonicChord), so their roots are too.
+// With SCALE OFF the chords are MAJOR's.
 inline int chordRoot(int tonic, int scale, int degree) {
     return degreeNote(tonic, scaleSteps(scale) == 12 ? 1 : scale, degree);
 }
 
-// The scale a borrowed chord comes from: a major third borrows from MINOR, a minor third from MAJOR. One with no clear
-// parallel (OFF, the pentatonics, BLUES) is its own.
+// Where a borrowed chord comes from: a major third borrows from MINOR, a minor third from MAJOR. A scale with no clear
+// parallel returns itself.
 constexpr int kScaleMajor = 1, kScaleMinor = 2;   // kScales rows: stored by index, so they never move
 inline int parallelScale(int scale) {
     if (scale <= 0 || scale >= kScaleCount || kScales[scale].count != kScales[kScaleMajor].count) return scale;
@@ -213,8 +205,8 @@ inline int parallelScale(int scale) {
 
 constexpr int kTriad = 3, kSeventh = 4, kNinth = 5;
 
-// The chord on `degree` of `scale`: every other scale step, `notes` of them (clamped to kTriad..kMaxChordNotes), as
-// semitones above its root, rising (out[0] is 0). OFF's chords are MAJOR's.
+// Every other scale step from `degree`, as semitones above it, rising. `notes` is clamped to kTriad..kMaxChordNotes.
+// OFF's chords are MAJOR's.
 inline int diatonicChord(int scale, int degree, int notes, int* out) {
     const int sc = scaleSteps(scale) == 12 ? 1 : scale;
     const int n = clampi(notes, kTriad, kMaxChordNotes);
@@ -227,9 +219,7 @@ enum Stack : uint8_t { STACK_TRIAD, STACK_SEVENTH, STACK_NINTH, STACK_FLAT_NINTH
 constexpr int kStacks = 4;
 inline int stackNotes(int stack) { return kTriad + (stack < STACK_NINTH ? stack : (int)STACK_NINTH); }
 
-// The scale puts a flat ninth on a minor chord (the V and II of MINOR, the III and VII of MAJOR), a semitone against
-// its root: the eleventh is played there, or over a flat fifth, which the eleventh rubs too, the root again. Over a
-// major third it stays.
+// A flat ninth over a minor third clashes with the root: play the eleventh or, over a flat fifth, the octave.
 inline int easedNinth(const int* iv) { return iv[4] == 13 && iv[1] == 3 ? (iv[2] == 7 ? 17 : 12) : iv[4]; }
 inline void easeNinth(int* iv) { iv[4] = easedNinth(iv); }
 inline int stackedChord(int scale, int degree, int stack, int* out) {
@@ -238,8 +228,8 @@ inline int stackedChord(int scale, int degree, int stack, int* out) {
     return n;
 }
 
-// A chord's own STACK. Stored + 1 (app/Model.h ChordOwn::stack), append-only. The sus chords, the sixth, the added
-// ninth and the bare fifth are counted from the root, so their names are true on every degree.
+// A chord's own STACK. Stored + 1 (ChordOwn::stack), append-only. All but TRIAD, SEVENTH and NINTH count from the root,
+// so their names hold on every degree.
 enum ChordKind : uint8_t { CK_FIFTH, CK_SUS2, CK_SUS4, CK_TRIAD, CK_SEVENTH, CK_NINTH, CK_SIXTH, CK_ADD9 };
 constexpr int kChordKinds = 8;
 inline int kindChord(int scale, int degree, int kind, int* iv) {   // iv: kMaxChordNotes; returns its notes
@@ -261,30 +251,26 @@ inline int kindChord(int scale, int degree, int kind, int* iv) {   // iv: kMaxCh
         default: return kTriad;
     }
 }
-// The pitch class `pc`, at the nearest place to the root
 inline int bassBy(int root, int pc) {
     const int d = mod(pc - root, 12);
     return root + (d > 6 ? d - 12 : d);
 }
 
-// A chord tone counted from the root (0 root, 1 third, 2 fifth), past the top an octave up, below 0 an octave down.
+// `index`: 0 the root, 1 the third, 2 the fifth; past the top an octave up, below 0 an octave down.
 inline int chordTone(const int* iv, int n, int index) { return iv[mod(index, n)] + 12 * floorDiv(index, n); }
 
-// A lane's PITCH, the lens its stored notes are read through (app/Lens.h). Ids are stored (append-only): a new lens is
-// a new id, a case in lens::pitch and a stop of the knob. AUTO must be resolved by lensOf (app/Spelling.h) first: one
-// that reaches lens::pitch is read as OWN NOTES.
+// A lane's PITCH, the lens its stored notes are read through (app/Lens.h). Stored, append-only: a new lens is a new id,
+// a case in lens::pitch and a stop of the knob. AUTO must be resolved by lensOf (app/Spelling.h) first.
 enum class Follow : uint8_t { Free = 0, Key = 1, Chord = 2, Auto = 3, InKey = 4, ToChord = 5 };
 constexpr int kFollows = 6;   // a file's larger id loads as FREE
 static_assert(kFollows == (int)Follow::ToChord + 1, "kFollows counts Follow: a new id moves it");
-// What a lane counts positions in: degrees of the scale where it follows the key, tones of the chord where it follows
-// the chord, else semitones over its ROOT.
 constexpr Follow gridOf(Follow lens) { return lens == Follow::Key || lens == Follow::Chord ? lens : Follow::Free; }
-// Not AUTO's reading of a sound: whoever set it meant this lane's ROOT and length of note too, whatever sound plays it.
+// Uses this lane's own ROOT and note length, whatever sound plays it.
 constexpr bool saysOwnNotes(Follow pitch) {
     return pitch == Follow::Free || pitch == Follow::InKey || pitch == Follow::ToChord;
 }
 
-// The note a lane's stored `value` plays under the chord on `chordDegree` (a `stack` of thirds) of `scale` on `tonic`.
+// What a lane's stored `value` plays under the chord on `chordDegree` (`stack` notes).
 inline int followNote(Follow f, int value, int tonic, int scale, int chordDegree, int stack) {
     switch (f) {
         case Follow::Key: return degreeNote(tonic, scale, value);
@@ -293,26 +279,24 @@ inline int followNote(Follow f, int value, int tonic, int scale, int chordDegree
             const int n = diatonicChord(scale, chordDegree, stack, iv);
             return chordRoot(tonic, scale, chordDegree) + chordTone(iv, n, value);
         }
-        default: break;   // FREE, an unresolved AUTO, and the lenses that are no position's (gridOf)
+        default: break;   // FREE, an unresolved AUTO, and the lenses that count no positions
     }
     return tonic + value;
 }
 
-// The project key (0..11) at or below the lane's root (a MIDI note): ROOT picks the octave, the key the pitch class.
+// The project key (0..11) at or below the lane's root (a MIDI note).
 inline int laneTonic(int root, int key) { return root - mod(root - key, 12); }
 
-// The notch a world hit's value (0..127) plays: BASE, spread over `range` notches either side, low to high, in
-// 2*range+1 equal bins.
+// A world hit's value (0..127) as a notch, `range` either side of BASE, in equal bins.
 inline int hitNotch(int value, int base, int range) {
     const int v = clampi(value, 0, 127), r = range > 0 ? range : 0;
     return base + ((v * (2 * r + 1)) >> 7) - r;
 }
 
-// WANDER: the chord a third below, which shares two of its three notes.
+// The chord a third below shares two of its three notes.
 inline int wanderDegree(int degree) { return mod(degree - 2, 7); }
 
-// SPREAD on a voiced chord (rising, n notes): 0 close; 1 open, every other note from the second up an octave; 2 wide,
-// open with the bass an octave down.
+// `v`: rising. `spread`: 0 close; 1 every other note up an octave; 2 also the bass an octave down.
 inline void spreadVoicing(int* v, int n, int spread) {
     if (spread <= 0) return;
     for (int i = 1; i < n; i += 2) v[i] += 12;
@@ -320,25 +304,25 @@ inline void spreadVoicing(int* v, int n, int spread) {
     sortUp(v, n);
 }
 
-// STRAY: a CHORD lane goes to the next scale note (`direction` > 0 up, < 0 down), a KEY lane to the next semitone, out
-// of key; a FREE lane does not stray. `chordDegree` is unused.
+// A CHORD lane goes to the next scale note, a KEY lane to the next semitone; a FREE lane does not stray. `chordDegree`
+// is unused.
 inline int stray(int note, Follow f, int key, int scale, int chordDegree, int direction) {
     (void)chordDegree;
     const int d = signOf(direction);
     if ((f != Follow::Key && f != Follow::Chord) || d == 0) return note;
     if (f == Follow::Key || scaleSteps(scale) == 12) return note + d;
-    for (int m = note + d;; m += d)   // a scale holds a note in every octave, so this ends within 12 steps
+    for (int m = note + d;; m += d)   // ends within 12 steps
         if (scaleHas(scale, mod(m - key, 12))) return m;
 }
 
-// Bit i = i semitones above its root.
+// Bit i: i semitones above its root.
 inline uint16_t chordPcs(const int* iv, int n) {
     uint16_t m = 0;
     for (int i = 0; i < n; ++i) m |= (uint16_t)(1u << mod(iv[i], 12));
     return m;
 }
 
-// -1 when tonal has no name for them.
+// -1: tonal has no name for it.
 inline int chordType(const int* iv, int n) {
     const uint16_t m = chordPcs(iv, n);
     int lo = 0, hi = kChordTypeCount - 1;
@@ -351,13 +335,13 @@ inline int chordType(const int* iv, int n) {
     return -1;
 }
 
-// "Dm7": the root's name and tonal's symbol (a major triad is just "D"); "D?" when the type has no name.
+// "Dm7"; "D?" when the type has no name.
 template <int N, class P>
 inline void chordName(Str<N>& out, int root, int type, const P& in) {
     out.add(spelt(root, in)).add(type >= 0 && type < kChordTypeCount ? kChordTypes[type].symbol : "?");
 }
 
-// One with no name of its own has the name it has over another bass ("F#m/A": the five-note scales' chords).
+// One with no name of its own is named over another bass ("F#m/A").
 template <int N, class P>
 inline void chordName(Str<N>& out, int root, const int* iv, int n, const P& in) {
     int type = chordType(iv, n);
@@ -373,7 +357,7 @@ inline void chordName(Str<N>& out, int root, const int* iv, int n, const P& in) 
     chordName(out, root, type, in);
 }
 
-// "IIm7". Counted on the scale's own degrees, so MINOR's third chord is "III", where tonal writes "bIII".
+// "IIm7", on the scale's own degrees: MINOR's third chord is "III", where tonal writes "bIII".
 template <int N>
 inline void romanName(Str<N>& out, int degree, int type) {
     static const char* const kNumerals[] = {"I", "II", "III", "IV", "V", "VI", "VII"};
@@ -381,10 +365,9 @@ inline void romanName(Str<N>& out, int degree, int type) {
         .add(type >= 0 && type < kChordTypeCount ? kChordTypes[type].symbol : "");
 }
 
-// Voice leading: the chord `iv` on `root` voiced to move least from `prev` (np notes, rising), into `out` (rising);
-// returns n. Least top-note move wins, then least total move, then the lower voicing. One that leaves [lo, hi] loses to
-// any that fits, which keeps a looping progression from drifting; if none fits, the window is ignored. np 0: root
-// position on `root`.
+// The chord `iv` on `root` voiced to move least from `prev` (np notes, rising), into `out` (rising); returns n. Least
+// top-note move wins, then least total move, then the lower voicing. One outside [lo, hi] loses to any that fits, so a
+// looping progression can't drift; if none fits, the window is ignored. np 0: root position.
 inline int voiceLead(const int* prev, int np, int root, const int* iv, int n, int lo, int hi, int* out) {
     n = clampi(n, 1, kMaxChordNotes);
     if (np <= 0) {
@@ -396,13 +379,13 @@ inline int voiceLead(const int* prev, int np, int root, const int* iv, int n, in
     const int prevTop = prev[np - 1];
     int up[kMaxChordNotes];   // the inversion being tried
     for (int i = 0; i < n; ++i) up[i] = root + iv[i];
-    // added up only where two voicings tie, in the block that starts a chord's notes
+    // only on a tie: this runs in the block that starts a chord's notes
     const auto total = [&](const int* v, int shift) {
         int sum = 0;
         for (int i = 0; i < n; ++i) {
             const int at = v[i] + shift;
             int j = 0;
-            while (j < np - 1 && prev[j] < at) ++j;   // prev rises: its nearest is this one or the one under it
+            while (j < np - 1 && prev[j] < at) ++j;
             const int over = absi(prev[j] - at), under = j ? at - prev[j - 1] : over;
             sum += under < over ? under : over;
         }
@@ -418,9 +401,9 @@ inline int voiceLead(const int* prev, int np, int root, const int* iv, int n, in
             if (up[i] < low) low = up[i];
             if (up[i] > high) high = up[i];
         }
-        // top note within a tritone of prev's (the lower on a tie)
+        // within a tritone of prev's top (the lower on a tie)
         const int near = 12 * floorDiv(prevTop - high + 5, 12);
-        // the nearest octave; and one either side when the window refuses it, or the next is as near
+        // the nearest octave; one either side when the window refuses it, or the next is as near
         const bool only = low + near >= lo && high + near <= hi && high + near - prevTop > -6;
         for (int shift = only ? near : near - 12; shift <= (only ? near : near + 12); shift += 12) {
             const bool fits = low + shift >= lo && high + shift <= hi, first = bestTop < 0;
@@ -447,7 +430,7 @@ inline int voiceLead(const int* prev, int np, int root, const int* iv, int n, in
     return n;
 }
 
-// Euclid: hit i of n when (i * k) mod n < k, rotated right by r. E(3,8) = x..x..x.
+// Hit i of n when (i * k) mod n < k, rotated right by r. E(3,8) = x..x..x.
 inline bool euclidHit(int n, int k, int r, int i) {
     if (k <= 0 || n <= 0) return false;
     return (mod(i - r, n) * k) % n < k;

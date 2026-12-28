@@ -94,8 +94,7 @@ static void asLoudAsHeard(const Project& pj, Sound& s) {
     if (whole - s.trim > level) level = (int16_t)clampi(whole - s.trim, -600, 60);
 }
 
-// As a sampler nobody has touched. noinline: a whole Sound must not lie on the stack under what keepTake goes on to
-// (tools/stack_check.py).
+// noinline: a whole Sound must not lie on the stack under what keepTake goes on to (tools/stack_check.py).
 __attribute__((noinline)) static void plainUnder(Sound& s) {
     Sound plain;
     makeSound(plain, core::unit::Sampler, engines::paramsOf);
@@ -105,13 +104,13 @@ __attribute__((noinline)) static void plainUnder(Sound& s) {
 }
 
 // The lane plays the take, sample `n`: all of it under one hold. False: a song or a kit landed since `landed` was read,
-// and nothing is written. (noinline: as plainUnder)
+// and nothing is written. noinline: as plainUnder
 __attribute__((noinline)) bool RecordMode::takesLane(int li, int n, int bars, SliceMap* m, uint32_t landed, int& muted,
                                                      int& last) {
     Sound to = p_.project().sounds[li];
-    // (in bars: a start, a pitch or a filter of the sample before would put it out of time)
+    // in bars, the old sample's start, pitch or filter would put it out of time
     const bool fresh = bars || !p_.isSamplerPart(li);
-    if (fresh) {   // a lane with a synth on it becomes a sampler, as the screen says (UNDO brings the synth back)
+    if (fresh) {
         p_.startOf(to, core::unit::Sampler);
         p_.soundTurns(li, core::unit::Sampler);
     }
@@ -127,10 +126,10 @@ __attribute__((noinline)) bool RecordMode::takesLane(int li, int n, int bars, Sl
         m->s[0].flags = (uint8_t)(swing_ << kSliceSwing);
     }
     Sound& s = p_.project().sounds[li];
-    if (bars) {   // as it went round: the effects, sends and movers of the sound before would change it
+    if (bars) {   // the old effects, sends and movers would change the take
         plainUnder(s);
         p_.transport().cards.leaveLane(li);
-        for (Ground& g : p_.project().grounds) {   // and so would the notes and velocities under it, or a World
+        for (Ground& g : p_.project().grounds) {   // and so would the notes under it, or a World
             p_.emptyLane(g, li);
             g.lanes[li].lean = 0;
             g.lanes[li].accent = 0;
@@ -169,11 +168,10 @@ void RecordMode::keepTake(bool toLane) {
     const uint32_t landed = p_.transport().soundsLanded();
     SliceMap* const m = bars && toLane && n >= 0 ? sliceMapFor(p_.project(), n) : nullptr;
     const bool full = toLane && bars && !m;
-    if (full) bars = 0;   // (every slice map is in use: it can't follow the song)
+    if (full) bars = 0;   // every slice map is in use: it can't follow the song
     if (toLane) toLane = takesLane(li, n, bars, m, landed, muted, last);
     // before the song is kept: a map with no slices is written without its swing
     if (bars && toLane) p_.refreshSlices();
-    // in memory, not on the card: that matters more than where
     if (const ToastMsg why = p_.recSession().saveNote()) p_.say(why);
     else if (full) p_.say(Toast::MostSamplesCut, kSliceMaps);
     else if (toLane) {

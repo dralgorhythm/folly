@@ -15,8 +15,7 @@ uint32_t hillOf(const Ui& ui) { return mix(kPartHex[ui.part()], 0x1c2c4c, 120); 
 
 constexpr uint32_t kNight = 0x141a34;
 
-// The rice hill's country late in the evening, its foreground that ground: a page may draw no further down than its
-// line.
+// The rice hill's country late in the evening.
 const Backdrop* dusk(const Backdrop* bd) {
     static Backdrop late;
     if (!bd) return nullptr;
@@ -84,8 +83,8 @@ void drawEmpty(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     cv.columns(0, top, foot, gColumns.pick, kAcross, dark, dark, scenes::kPx);
     for (int x = 0; x < kAcross; ++x) {
         const float side = fabsf((float)x / (float)kAcross - 0.5f) * 2.0f;
-        const int blade = x * 37 % 11 < 4 ? x * 53 % 7 : 0;   // art pixels
-        // art pixels
+        const int blade = x * 37 % 11 < 4 ? x * 53 % 7 : 0;
+        // in art pixels
         top[x] = (int16_t)((kHeight / scenes::kPx - 37 -
                             scenes::nearest(13.0f * side * side + 1.5f * sinf((float)x * 0.11f)) - blade -
                             (blade ? (int)(4.0f * side) : 0)) *

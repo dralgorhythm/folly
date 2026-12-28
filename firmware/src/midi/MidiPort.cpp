@@ -15,7 +15,7 @@ static void setUp(USART_TypeDef* port, GPIO_TypeDef* gpio, uint32_t pin, uint32_
     HAL_GPIO_Init(gpio, &to);
 
     constexpr uint32_t kBaud = 31250;
-    port->CR1 = 0;   // off, whatever the bootloader left: the rest can only be set then
+    port->CR1 = 0;   // whatever the bootloader left: the rest can only be set while it is off
     port->CR2 = 0;   // one stop bit
     port->CR3 = USART_CR3_HDSEL;
     port->PRESC = 0;

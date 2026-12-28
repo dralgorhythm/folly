@@ -10,16 +10,16 @@
 #include "app/Transport.h"
 #include "audio/Instrument.h"
 
-// A song to files. No HAL, no card: they go through ExportFiles. Runs in slices from the main loop, so the screen stays
-// alive and STOP works. The caller must have taken the instrument off the audio interrupt; the governor is off and a
-// block takes as long as it takes. A stem is the whole song again with one lane let through, from the same seed, so a
-// step's PROB falls alike everywhere. It keeps its effects and DUCK; the master compressor is left out.
+// A song to files (ExportFiles). Runs in slices from the main loop, so the screen stays alive and STOP works. The
+// caller must have taken the instrument off the audio interrupt; the governor is off. A stem is the whole song again
+// with one lane let through, from the same seed, so a step's PROB falls alike everywhere. It keeps its effects and
+// DUCK, without the master compressor.
 namespace audio {
 
 class ExportFiles {
    public:
     virtual ~ExportFiles() {}
-    virtual bool open(const char* folder, const char* name) = 0;   // never an existing one
+    virtual bool open(const char* folder, const char* name) = 0;   // must never replace an existing one
     virtual bool write(const void* data, size_t n) = 0;
     virtual bool rewrite(uint32_t at, const void* data, size_t n) = 0;   // the WAV header, once the length is known
     // false: delete the file. True: check what reached it

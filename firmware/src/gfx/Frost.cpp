@@ -10,27 +10,24 @@
 namespace gfx {
 namespace {
 using art::kPx;
-// in art pixels: a side of the glass, and as far in as ice is ever looked at
 constexpr int kTall = kHeight / kPx, kIn = 48;
 constexpr int kSides = 2, kKnobRows = 2, kKnobsARow = 4;
 enum Ice : uint8_t { None, Stem, Leaf, Tip, Mist, Words };
-// from, to: of 100 of the melt, when the first and the last of it go
+// from, to: percent of the melt when its first and its last pixel go
 struct Look {
     uint32_t c;
     uint8_t alpha, from, to;
 };
 constexpr Look kLook[] = {
     {0, 0, 0, 0}, {0x96c0d8, 204, 35, 85}, {0xbcdcec, 224, 10, 50}, {0xeef9ff, 255, 0, 25}, {0x78a0be, 107, 60, 100}};
-constexpr uint32_t kUnder = 0x2c4260;   // one darker pixel under the ice: it stands on a pale wall too
+constexpr uint32_t kUnder = 0x2c4260;
 
-// Where it starts, which way it goes (cosine and sine, of 100), how it bends (of 1000 a pixel, all one way), how long,
-// its longest shoot, how long it waits (of 100).
+// Start, direction (cosine and sine, of 100), bend (of 1000 a pixel), length, longest shoot, delay (of 100).
 struct Fern {
     uint8_t x, y;
     int8_t c, s, bend;
     uint8_t len, shoot, late;
 };
-// The lower ones end in tips under the footer's row.
 constexpr Fern kGreat[] = {{0, 0, 79, 62, 10, 44, 13, 0},
                            {0, 2, 10, 99, -5, 50, 8, 10},
                            {0, 62, 47, 88, -9, 30, 8, 30},
@@ -41,7 +38,7 @@ constexpr Fern kSlim[] = {{0, 0, 77, 64, 14, 24, 8, 0},
                           {0, 179, 74, -67, 30, 24, 7, 4},
                           {0, 176, 30, -95, 40, 13, 4, 14}};
 
-struct Glass {   // one side, two pixels a byte, in the pictures' common scratch
+struct Glass {
     uint8_t* const at = reinterpret_cast<uint8_t*>(&gColumns);
     static constexpr size_t kBytes = kIn * kTall / 2;
     static_assert(sizeof(Columns) >= kBytes, "a side fits");
@@ -52,9 +49,9 @@ struct Glass {   // one side, two pixels a byte, in the pictures' common scratch
         b = (uint8_t)(x & 1 ? (b & 15) | v << 4 : (b & 240) | v);
     }
     int room(int y) const {
-        // beside the knobs, and the footer's row over the lower ones; as far as a page's words leave free
+        // beside the knobs, and the footer's row over the lower ones
         constexpr int kKnobs = 72 / kPx, kSeats = 443 / kPx, kFoot = 482 / kPx, kMargin = 4;
-        // where a dog, a cat or a keeper may stand
+        // where people and animals may stand
         constexpr int kLiving = 84, kEdge = 2;
         if (y < kKnobs || y >= kFoot) return kIn;
         return !scene || y >= kSeats ? kMargin : y >= kLiving ? kEdge : kIn;
@@ -78,7 +75,7 @@ void grow(Glass& g, const Fern& f, float t, bool right, bool odd) {
     for (int i = 0; (float)i <= grown; ++i) {
         const float left = grown - (float)i;
         g.put(x, y, left < 2.0f ? Tip : Stem);
-        if (i % 4 == 3) {   // a pair of shoots, 55 degrees off the stem
+        if (i % 4 == 3) {
             const float u = (float)i / len,
                         most = (float)f.shoot * (u < 0.16f ? u * 4.0f + 0.35f : 1.0f) * sqrtf(1.0f - u),
                         to = most < left * 0.8f ? most : left * 0.8f;
@@ -89,7 +86,7 @@ void grow(Glass& g, const Fern& f, float t, bool right, bool odd) {
                 for (int j = 1; j <= n; ++j) {
                     if (!g.put(x + bc * (float)j, y + bs * (float)j, j == n ? Tip : (float)j > to * 0.5f ? Leaf : Stem))
                         break;
-                    // forks: none near the corner, where dark glass must show between
+                    // none near the corner, where dark glass must show between
                     if (f.shoot > 10 && i > 12 && n > 5 && j == n / 2)
                         for (int q = 1; q <= n * 3 / 10; ++q)
                             g.put(x + bc * (float)j + c * (float)q, y + bs * (float)j + s * (float)q, Leaf);
@@ -112,7 +109,7 @@ int bayer(int x, int y) {
 
 void drawFrost(Canvas& cv, float grown, float melted, bool scene, uint8_t capsules) {
     if (grown <= 0.0f || melted >= 1.0f) return;
-    const size_t page = cv.used();   // the ice looks for words in the page, not in itself
+    const size_t page = cv.used();   // only the page's texts, not the ice
     for (int side = 0; side < kSides; ++side) {
         Glass g{.scene = scene};
         memset(g.at, None, Glass::kBytes);
@@ -124,7 +121,6 @@ void drawFrost(Canvas& cv, float grown, float melted, bool scene, uint8_t capsul
                 for (int a = x0; a <= x1 && a < kIn; ++a) g.set(a, b, Words);
         };
         cv.eachText(page, [&](int x, int y, int w, int h) { keep(side ? kWidth - x - w : x, y, w, h); });
-        // a capsule is see-through; the last one is as far from its side as the first
         for (int low = 0; low < kKnobRows; ++low)
             if (capsules >> (low * kKnobsARow + side * (kKnobsARow - 1)) & 1)
                 keep(page::capX(0), low ? page::kCapBotY : page::kCapTopY, page::kCapW, page::kCapH);

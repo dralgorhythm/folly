@@ -1,20 +1,26 @@
 #!/usr/bin/env python3
-"""Films the site's lessons and demos: every script in web/film, played on the instrument by tests/build/film_lessons (web/film/film.cpp says what a script can order).
-For each it writes web/www/film/NAME.mp4 (screen and sound), NAME.avif (one picture of it, shown until it plays) and NAME.json (its steps, and every key,
-knob and light). A script called sound-NAME makes only NAME's sound, sound-NAME.mp3; page-NAME is a screen the page runs by itself, so it is packed
-smaller, and page-NAME-quiet.mp4 is the same without sound and smaller still (AV1), for a browser that plays it. They are not in git: the release makes them, so they always show the
-instrument it ships. The start page (web/tools/make_start_page.mjs) uses those it finds.
+"""Films the site's lessons and demos: every script in web/film, played by tests/build/film_lessons.
 
     python3 web/tools/film.py [NAME ...]     film them all, or these (needs ffmpeg with libx264, libsvtav1 and libaom)
-    python3 web/tools/film.py --check        play every script and film nothing: does each still work, and is its lesson as it was written? (ctest: films)
-    python3 web/tools/film.py --lessons      write the lessons that are played along with on the panel's page (LESSONS), from the same scripts
-    --tool PATH                              the filming tool, if it is not tests/build/film_lessons"""
+    python3 web/tools/film.py --check        play every script and film nothing: each still works, its lesson is as
+                                             written
+    python3 web/tools/film.py --lessons      write the lessons played along with on the panel's page (LESSONS)
+    --tool PATH                              the filming tool, if it is not tests/build/film_lessons
+
+Writes to web/www/film, not in git (the release makes them):
+    NAME.mp4, NAME.avif, NAME.json   screen and sound; a still, shown until it plays; its steps, and every key, knob,
+                                     light
+    sound-NAME                       the script makes only a sound, sound-NAME.mp3
+    page-NAME                        a screen the page runs by itself, packed smaller; page-NAME-quiet.mp4: no sound
+                                     (AV1)
+"""
 import concurrent.futures, json, os, pathlib, subprocess, sys, tempfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 DATA, SCRIPTS, OUT = f"{ROOT}/web/www/data", f"{ROOT}/web/film", f"{ROOT}/web/www/film"
-LESSONS = {"play-it": f"{ROOT}/web/www/lesson-play-it.json"}   # in git: the page needs them, and the panel's page is there without films (web/www/app-lesson.js)
-STILL = 0.6   # how far in the picture is taken: every lesson and world is in full swing by then
+# in git: the panel's page needs them, also without films (web/www/app-lesson.js)
+LESSONS = {"play-it": f"{ROOT}/web/www/lesson-play-it.json"}
+STILL = 0.6  # how far in the still is taken
 
 
 def check(tool, name, write=False):
@@ -34,7 +40,7 @@ def teach(tool, name):
 
 
 def film(tool, name):
-    # packed as a drawn screen that mostly stands still: a whole picture every 10 s is enough (nothing seeks in a film but to its start), and it is half the size
+    # A drawn screen mostly stands still and nothing seeks in a film, so a whole picture every 10 s is enough.
     with tempfile.TemporaryDirectory() as tmp:
         picture = f"{tmp}/picture.mp4"
         quiet = ["-c:v", "libsvtav1", "-preset", "5", "-crf", "48", "-pix_fmt", "yuv420p", "-g", "300", "-movflags", "+faststart", f"{OUT}/{name}-quiet.mp4"]
@@ -57,7 +63,7 @@ def shown(path):
 
 
 def record(tool, name):
-    """The sound alone: levelled, because one engine's kick and another's pad are tapped one after the other."""
+    """The sound alone, levelled: a page plays several one after the other."""
     with tempfile.TemporaryDirectory() as tmp:
         play = subprocess.run([tool, DATA, f"{SCRIPTS}/{name}.film", f"{tmp}/sound.wav", f"{tmp}/steps.json"], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         if play.returncode:
@@ -77,7 +83,8 @@ def main(args):
     names = [a for a in args if not a.startswith("--")] or sorted(LESSONS if lessons else (f[:-5] for f in os.listdir(SCRIPTS) if f.endswith(".film")))
     if not os.path.exists(tool):
         sys.exit(f"FAILED: no {tool}: ninja -C tests/build film_lessons")
-    subprocess.run([sys.executable, f"{ROOT}/web/tools/make_data.py"], check=True, stdout=subprocess.DEVNULL)   # the sounds, as the page has them
+    # the sounds, as the page has them
+    subprocess.run([sys.executable, f"{ROOT}/web/tools/make_data.py"], check=True, stdout=subprocess.DEVNULL)
     if not checking and not lessons:
         can = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True).stdout.split()
         if missing := [e for e in ("libx264", "libsvtav1", "libaom-av1") if e not in can]:

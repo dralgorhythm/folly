@@ -6,22 +6,12 @@
 #include <string>
 #include <vector>
 
+#include "../core/Check.h"
 #include "PlayRun.h"
 #include "app/Cards.h"
 #include "app/Deck.h"
 
 namespace {
-
-int fails = 0;
-#define CHECK(c, ...) \
-    do { \
-        if (!(c)) { \
-            ++fails; \
-            printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); \
-            printf(__VA_ARGS__); \
-            printf("\n"); \
-        } \
-    } while (0)
 
 constexpr uint32_t kSeqBar = cap::kStepsPerBar * cap::kTicksPerStep;   // the sequencer's
 constexpr uint32_t kLandBar = 2, kLiftBar = 5;   // posted in the middle of the bar before these (from 0)

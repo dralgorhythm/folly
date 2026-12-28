@@ -12,14 +12,14 @@
 
 namespace app {
 
-// A KEY lane's degrees (of the scale its notes were written in, as stepNotch), a CHORD lane's tones, else semitones
+// A KEY lane's degrees (in the scale its notes were written in), a CHORD lane's tones, else semitones
 int StepMode::notesAnOctave() const {
     const Follow f = Harmony::followOf(p_.lane(), p_.project().sounds[p_.ps.sel].role);
     return f == Follow::Key ? scaleSteps(lens::homeScale(p_.lane().home)) : f == Follow::Chord ? kTriad : 12;
 }
 
 namespace {
-// Every window a step can hold, from only the lowest level through every level to only the highest.
+// Every window a step can hold, from lowest only through all to highest only.
 struct Window {
     uint8_t lo, hi;
 };
@@ -44,20 +44,19 @@ uint8_t condAt(int stop) {
     return condAofB(a + 1, b);
 }
 
-constexpr int kSlideKey = kLockColour + engines::colour::SLIDE;
 const core::ParamDef& slideDef() { return engines::colour::kParamDefs[engines::colour::SLIDE]; }
 }   // namespace
 
 int StepMode::slidePos() const { return stepKnobs() ? stepPos(p_.ps.sel, p_.ps.cursor) : -1; }   // -1: the whole lane's
 int StepMode::slideMs() const {
     const int pos = slidePos(), own = p_.project().sounds[p_.ps.sel].colour[engines::colour::SLIDE];
-    return pos < 0 ? own : lockValue(p_.pattern(), pos, (uint8_t)kSlideKey, (int16_t)own);
+    return pos < 0 ? own : lockValue(p_.pattern(), pos, kSlideKey, (int16_t)own);
 }
 
 void StepMode::bindings(Bind b[8]) const {
     if (!stepKnobs()) {
         laneKnobs_.bindings(b);
-        if (sub() && !p_.lane().arp.mode) setBind(b, 7, StepSlide);   // no arpeggio: the seat is the whole lane's SLIDE
+        if (sub() && !p_.lane().arp.mode) setBind(b, 7, StepSlide);   // no arpeggio: the whole lane's SLIDE instead
         return;
     }
     const bool smp = p_.isSamplerPart(p_.ps.sel);
@@ -78,7 +77,7 @@ void StepMode::bindings(Bind b[8]) const {
         setBind(b, 0, BD::Chord);
         setBind(b, 1, BD::Inversion);
         setBind(b, 2, BD::Voicing);
-        // a chord's one after another, or one note into the next
+        // strum a chord, or slide one note into the next
         if (p_.stepEx(p_.ps.sel, p_.ps.cursor).chord && !p_.lane().arp.mode) setBind(b, 3, BD::Strum);
         else setBind(b, 3, StepSlide);
     }
@@ -196,7 +195,7 @@ bool StepMode::apply(const Bind& bd, int d) {
             bool ok;
             {
                 const AudioHold hold(p_.engine());
-                ok = setLock(g, at, (uint8_t)kSlideKey, (int16_t)v);
+                ok = setLock(g, at, kSlideKey, (int16_t)v);
             }
             if (!ok) p_.say(Panel::lockRefusal(g, at));
             return true;

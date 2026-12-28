@@ -1,20 +1,11 @@
 // A player's timing on STEPS: whatever is done quickly, slowly, either finger first, stopped or playing, ends in the
 // same steps as done calmly, and one UNDO takes it back.
+#include "../core/Check.h"
 #include "ScreenStates.h"
 
 using namespace app;
 
 namespace {
-int fails = 0;
-#define CHECK(ok, ...) \
-    do { \
-        if (!(ok)) { \
-            printf("FAIL %d: ", __LINE__); \
-            printf(__VA_ARGS__); \
-            printf("\n"); \
-            ++fails; \
-        } \
-    } while (0)
 
 // ms between two fingers going down (and up), and how long both are down
 struct Timing {
@@ -376,6 +367,5 @@ int main() {
     lateKeys();
     interrupted();
     legato();
-    if (!fails) printf("house hands: ok\n");
-    return fails != 0;
+    return done();
 }

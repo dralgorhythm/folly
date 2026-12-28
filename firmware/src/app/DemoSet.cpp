@@ -22,25 +22,23 @@
 
 namespace app {
 
-// Ten lanes, one sound each: KICK, CLAP, HAT, RIDE, PERC, TOM, BASS, STAB, BELL, TUNE. Four 4-bar Grounds: 1 loose, 1b
-// build, 2 break, 3 tight. World A is Fireflies (HAT, RIDE, BELL), B Sandpile (PERC, TOM). Lanes the set brings in
-// later start muted. The script: tests/play/scripts/demo.play.
+// Four 4-bar Grounds: 1 loose, 1b build, 2 break, 3 tight. World A is Fireflies, B Sandpile. Lanes brought in later
+// start muted. The script: tests/play/scripts/demo.play.
 namespace {
 enum DemoLane { D_KICK, D_CLAP, D_HAT, D_RIDE, D_PERC, D_TOM, D_BASS, D_STAB, D_BELL, D_TUNE, kDemoLanes };
 static_assert(kDemoLanes == cap::kLanes, "the set has a sound on every lane");
 enum DemoGround { G_LOOSE, G_BUILD, G_BREAK, G_TIGHT, kDemoGrounds };
 constexpr int kDemoBars = 4;   // PRINT needs a phrase: 64-step lanes
 constexpr int kDemoSteps = kDemoBars * cap::kStepsPerBar;
-// From a scan of seeds with the set's script: it fires once in 88 bars, inside the bars PRINT keeps. A change can fail
-// the PRINT and feel checks.
+// Picked with the set's script. A change can fail the PRINT and feel checks.
 constexpr uint32_t kFirefliesSeed = 156;
 constexpr uint8_t kLooseMischief = 1;
-// From a scan with "Fill writer" from PLAY; holds while the world runs on from PLAY.
+// picked with "Fill writer"
 constexpr uint32_t kSandpileSeed = 4865;
 constexpr int kSwing58 = 16, kSwing54 = 8;
 // STAB's resting cutoff, and how far TENSION opens it, of 1000
 constexpr int16_t kStabCutoff = 300, kStabListen = 1000;
-// 0.1 dB, from renders with the board's lean voice (the plain host render_song plays every engine as a sine).
+// 0.1 dB, from renders with the board's lean voice (the host's render_song plays every engine as a sine)
 constexpr int16_t kLevel[kDemoLanes] = {-80, -83, -20, -91, 60, 60, 60, -117, -148, -85};
 constexpr uint8_t kPercUnder = 43, kTomUnder = 44;   // their own steps, under Sandpile
 constexpr int16_t kDrift = 250;   // per mille, while the set is loose
@@ -48,17 +46,17 @@ constexpr int16_t kDuck[kDemoLanes] = {0, 0, 0, 0, 0, 0, 700, 750, 0, 450};   //
 constexpr int16_t kPan[kDemoLanes] = {0, 0, 300, -450, 650, -400, 0, 0, 300, -150};
 constexpr int16_t kReverb[kDemoLanes] = {0, 160, 0, 120, 200, 300, 0, 220, 420, 520},
                   kDelay[kDemoLanes] = {0, 0, 0, 0, 250, 0, 0, 160, 260, 280};
-// Per mille, 0 open.
+// Per mille, 0 open
 constexpr int16_t kFilter[kDemoLanes] = {0, 0, 200, 0, 0, -250, 0, 0, -260, 0};
-// COLOUR LOUD as tools/phrase_level.py measures it (TOM: the preset's).
+// COLOUR LOUD, from tools/phrase_level.py (TOM: the preset's)
 constexpr uint8_t kLoud[kDemoLanes] = {9, 17, 26, 27, 51, 21, 28, 14, 19, 22};
-// Set for avalanches at velocities 20 to 73, so a hard hit is held down.
+// for avalanches at velocities 20 to 73, so a hard hit is held down
 constexpr int16_t kTomDrive = 400, kTomHeld = -600;
 constexpr int16_t kPercTrim = 140;   // 0.1 dB
-constexpr int16_t kBellIndex = 280;   // of 1000: at the preset's 450 the bell fills 2 to 8 kHz
+constexpr int16_t kBellIndex = 280;   // of 1000; higher fills 2 to 8 kHz
 constexpr int kClapLate = 5;   // ticks behind the beat
 
-// Repeated over the lane: x a hit, X an accent, o a quiet one. Set ROOT and PITCH first: hits go on the lane's resting
+// Repeated over the lane: x a hit, X an accent, o a quiet one. Set ROOT and PITCH first: hits go on the resting
 // position.
 void steps(const Project& pj, Ground& g, int lane, const char* hits, int len = kDemoSteps) {
     LaneHead& h = g.lanes[lane];
@@ -79,11 +77,11 @@ void onWorld(Ground& g, int lane, int slot, int channel, uint8_t combine = COMB_
     h.len = kDemoSteps;
 }
 
-// `tones`: chord tones from the root (0 the root, 2 the fifth), repeated over the hits; `wholeChord` sounds the chord.
+// `tones`: chord tones from the root (0 the root, 2 the fifth), repeated over the hits.
 void chordLane(const Project& pj, Ground& g, int lane, const char* hits, const int8_t* tones, int nTones,
                bool wholeChord = false) {
     LaneHead& h = g.lanes[lane];
-    h.pitch = (uint8_t)Follow::Chord;   // before its notes: they are written as the lane counts
+    h.pitch = (uint8_t)Follow::Chord;   // first: the notes are written as the lane counts
     steps(pj, g, lane, hits);
     int k = 0;
     for (int i = 0; i < kDemoSteps; ++i) {
@@ -91,7 +89,7 @@ void chordLane(const Project& pj, Ground& g, int lane, const char* hits, const i
         if (!stepOn(st)) continue;
         setStepNotch(pj, g, lane, i, tones[(k++) % nTones]);
         st.gate = h.gate;
-        // the Ground's whole chord (Harmony::stepNotes); the type is a flag
+        // the Ground's whole chord (Harmony::stepNotes); the value is only a flag
         if (wholeChord) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), 1);
     }
 }
@@ -105,12 +103,12 @@ void progression(Ground& g, const uint8_t (&degrees)[kDemoBars], int borrowSlot 
     p.advance = ADV_BAR;
 }
 
-// Semitones from A4, sounding as written: the one outside A minor is kept (keepStep).
+// `note`: semitones from A4, as it sounds
 struct TuneNote {
     uint8_t step;
     int8_t note;
     uint8_t gate;
-};   // 32nds of a step
+};   // gate: 32nds of a step
 void tune(const Project& pj, Ground& g, int which) {
     static constexpr TuneNote kLoose[] = {{18, 9, 127}, {24, 7, 127}, {50, 5, 127}, {56, 2, 127}};
     static constexpr TuneNote kBuild[] = {{2, 7, 127}, {10, 3, 127}, {18, 2, 127}, {26, 5, 90},  {34, 0, 127},
@@ -142,7 +140,7 @@ void tune(const Project& pj, Ground& g, int which) {
     }
 }
 
-// Steps that play only from LIFT up (l) or at PEAK (p).
+// l plays only from LIFT up, p at PEAK
 void waiting(const Project& pj, Ground& g, int lane, const char* bar) {
     for (int i = 0; i < g.lanes[lane].len; ++i) {
         const char c = bar[i % cap::kStepsPerBar];
@@ -209,7 +207,7 @@ void demoGround(const Project& pj, Ground& g, int which) {
     tom.pitch = (uint8_t)Follow::Key;
     tom.root = 57;   // A3
     tom.range = 3;
-    // What the World lanes play when a player takes them out of it: soft, as they are mixed for a World's light taps.
+    // What the World lanes play once taken out of it: soft, as they are mixed for a World's light taps
     steps(pj, g, D_RIDE, "o...o...o..oo...");
     steps(pj, g, D_PERC, "..o...o.o...o...");
     steps(pj, g, D_TOM, "..........o.....");
@@ -228,7 +226,7 @@ void demoGround(const Project& pj, Ground& g, int which) {
         for (int i = 0; i < kDemoSteps; ++i)
             if (duck >= 0 && stepOn(stepAt(g, D_KICK, i))) setLock(g, stepPos(D_KICK, i), (uint8_t)duck, 100);
     }
-    // ENERGY down: only the kick on the Ground's own one stays of KICK, CLAP and STAB.
+    // ENERGY down: of KICK, CLAP and STAB only the Ground's first kick stays
     if (which != G_BREAK)
         for (const int lane : {(int)D_KICK, (int)D_CLAP, (int)D_STAB})
             for (int i = lane == D_KICK ? 1 : 0; i < kDemoSteps; ++i) {
@@ -248,7 +246,7 @@ void demoGround(const Project& pj, Ground& g, int which) {
         if (kWaiting[which][k]) waiting(pj, g, kWaits[k], kWaiting[which][k]);
 }
 
-// noinline: a page's key can lead to makeDemo from deep down, so the copies stay off the stack (tools/stack_check.py).
+// noinline: a page's key can lead to makeDemo from deep down, so the copies stay off the stack (tools/stack_check.py)
 [[gnu::noinline]] void soundsFromV0(Project& pj) {
     struct From {
         int lane, v0;
@@ -276,9 +274,8 @@ void demoGround(const Project& pj, Ground& g, int which) {
     }
 }
 
-// The four drums from our packs: each keeps its lane's place, sends, DUCK and DRIFT, as loud as the sound it replaces
-// (tests/app/test_demo_drums.cpp). A kit is heard whole or not at all: one missing on the card, and the firmware's own
-// four play.
+// Four drums from the sample packs, as loud as the sounds they replace (tests/app/test_demo_drums.cpp). If one is
+// missing on the card, the firmware's own four play.
 [[gnu::noinline]] void cardDrums(Project& pj) {
     using namespace engines;
     static constexpr struct {
@@ -331,7 +328,7 @@ bool makeDemo(Project& pj) {
     found &= enginePreset(pj.sounds[D_TOM], core::unit::Modal, "MARIMBA");
     found &= enginePreset(pj.sounds[D_BELL], core::unit::Fm, "BELL");
     pj.sounds[D_BELL].params[fm::INDEX] = kBellIndex;
-    {   // low: the listen below opens it
+    {   // low: the mover below opens it
         const LaneWired as = wiredAs(pj.sounds[D_STAB]);
         found &= enginePreset(pj.sounds[D_STAB], core::unit::Prism, "HYPER");
         wire(pj.sounds[D_STAB], as);
@@ -357,7 +354,7 @@ bool makeDemo(Project& pj) {
     for (int l = 0; l < cap::kLanes; ++l) pj.sounds[l].mute = 0;
     for (const int l : {(int)D_RIDE, (int)D_PERC, (int)D_TOM, (int)D_BELL}) pj.sounds[l].mute = 1;
     pj.sounds[D_STAB].voices = 3;
-    // TOM and BELL have no role: one would move their PITCH AUTO off the notes their worlds play.
+    // TOM and BELL have no role: one would move their PITCH AUTO off the notes their worlds play
     static constexpr Role kLaneRole[kDemoLanes] = {Role::Kick, Role::Snare, Role::Hat,   Role::Ride, Role::Perc,
                                                    Role::None, Role::Bass,  Role::Chord, Role::None, Role::Lead};
     for (int l = 0; l < kDemoLanes; ++l) pj.sounds[l].role = (uint8_t)kLaneRole[l];
@@ -379,7 +376,7 @@ bool makeDemo(Project& pj) {
     pj.sounds[D_STAB].movers[2] = moverOn(moverWorld(1, 0), 2, kStabListen);
     pj.sounds[D_TOM].colour[engines::colour::DRIVE] = kTomDrive;
     pj.sounds[D_TOM].movers[0] = moverOn(MSRC_VEL, MTGT_LEVEL, kTomHeld, MFOL_PER_HIT);
-    // BROKEN TOY, its TONE down: the bell's lane stands no louder.
+    // BROKEN TOY, its TONE down so the lane is no louder
     putLaneEffect(pj, D_BELL, 0, {core::unit::LaneDelay, {500, 2, 11, 500, 600, 450, 0, 400, 750}});
     strcpy(pj.name, "DEMO");
     pj.bpm = 100;
@@ -389,8 +386,8 @@ bool makeDemo(Project& pj) {
     for (Ground& g : pj.grounds) makeGround(g);
     for (int i = 0; i < kDemoGrounds; ++i) demoGround(pj, pj.grounds[i], i);
     for (Ground& g : pj.grounds) g.lanes[D_KICK].energy = defaultResponse(Role::Kick);
-    // The first four, on the first lane keys, reach all three places of the table. cardId runs at compile time: no keys
-    // in flash. Fireflies Wake, Nothing on the One, Chop It Up, Throw It to the Hall
+    // The first four reach all three slots of the table: Fireflies Wake, Nothing on the One, Chop It Up, Throw It to
+    // the Hall.
     constexpr uint16_t kHand[] = {cardId("M01"), cardId("D01"), cardId("M13"), cardId("M02"),
                                   // Another Drummer, Deep Water, Drums Only
                                   cardId("M30"), cardId("D07"), cardId("M20")};
@@ -403,8 +400,8 @@ bool makeDemo(Project& pj) {
     return found;
 }
 
-// The set as its script plays it, 88 bars, less what only hands do. It starts by saying which lanes sound and ends with
-// every card and FILL let go, so each time round is the same.
+// The set as its script plays it, 88 bars, less what only hands do. It says first which lanes sound and ends with every
+// card and FILL let go, so each time round is the same.
 void makeDemoSong(Project& pj) {
     using core::LandKind;
     static constexpr struct {
@@ -412,7 +409,7 @@ void makeDemoSong(Project& pj) {
     } kSlots[] = {{G_LOOSE, 32}, {G_BUILD, 16}, {G_BREAK, 16}, {G_TIGHT, 24}};
     constexpr uint8_t kEMajor = 4 | core::kChordTapBorrow;   // A minor's V, with its major third
     constexpr uint8_t kWhen = (uint8_t)CardSlot::When, kWhere = (uint8_t)CardSlot::Where;
-    // of the 88, from 1
+    // bar: of the 88, from 1
     static constexpr struct {
         uint8_t bar, step;
         LandKind kind;
@@ -443,7 +440,7 @@ void makeDemoSong(Project& pj) {
         {49, 0, LandKind::Fill, FH_NONE, 0},
         {55, 8, LandKind::Fill, FH_DRAIN, 0},
         {56, 8, LandKind::Fill, FH_NONE, 0},
-        {61, 0, LandKind::CardLand, D_KICK, cardId("M02")},   // Throw It to the Hall
+        {61, 0, LandKind::CardLand, D_KICK, cardId("M02")},
         {63, 0, LandKind::Fill, FH_FILL, 0},
         {64, 8, LandKind::Chord, kEMajor, 0},
         {65, 0, LandKind::CardLift, kWhere, 0},

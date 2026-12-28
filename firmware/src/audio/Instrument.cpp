@@ -23,6 +23,7 @@
 #include "midi/ControlMap.h"
 #include "audio/Sounds.h"
 #include "lean/LeanDsp.h"
+#include "lean/Mix.h"
 
 namespace audio {
 static_assert(cost::kLaneFx == cap::kLaneFx, "the ladder has a rung for every slot of a lane");
@@ -31,22 +32,22 @@ using namespace app;
 namespace snd = sounds;
 
 namespace {
-constexpr float kLaneHeadroom = 2.0f;   // about 8 dB under the drums; a full chord meets the limiter
-constexpr float kMasterScale = 0.7f;   // gain at master 127
+constexpr float kLaneHeadroom = 2.0f;   // about 8 dB under the drums
+constexpr float kMasterScale = 0.7f;
 constexpr float kAuditionLevel = 0.6f;
-// -40 dB after its lane's gain: under it a falling voice is the first thing a heavy block gives up
+// -40 dB after its lane's gain: a quieter falling voice is the first thing a heavy block gives up
 constexpr float kTailRung = 0.01f;
-// tails ring past their lane's VOICES only under this recent peak, to leave room for new notes
+// tails ring past their lane's VOICES only under this recent peak
 constexpr float kTailPeak = 0.65f;
-constexpr float kStartLine = 0.88f;   // the load a block's note starts may bring it to
+constexpr float kStartLine = 0.88f;   // the load a block's note starts may reach
 // the share of that room given out: a start's cost is known to about a tenth
 constexpr float kStartTrust = 0.9f;
-constexpr int kStartWait = 16;   // blocks (12 ms): the longest a note waits for what the governor takes off
-constexpr int kStartsAlways = 1;   // starts a full block still makes once some wait, so every note starts
-constexpr float kQueueUnits = 0.3f;   // units a note queued this block has cost, without a cycle counter
-constexpr float kUnitCycles = 1.2f * (float)cost::kPlainCycles;   // a unit in cycles a sample
-constexpr float kStepFade = 1.0f / 4096.0f;   // per block: the dearest step line is forgotten at a unit in 3 s
-constexpr float kLaneLine = 0.80f;   // under this load a block has room to work a lane out again
+constexpr int kStartWait = 16;   // blocks (12 ms): the longest a note waits for room
+constexpr int kStartsAlways = 1;   // a full block still starts this many once some wait
+constexpr float kQueueUnits = 0.3f;   // per queued note, without a cycle counter
+constexpr float kUnitCycles = 1.2f * (float)cost::kPlainCycles;   // cycles a sample
+constexpr float kStepFade = 1.0f / 4096.0f;   // a block: the dearest step line fades by a unit in 3 s
+constexpr float kLaneLine = 0.80f;   // under this load a lane's detail may be worked out again
 constexpr int kLaneWait = 64;   // blocks (46 ms): then it is done anyway
 constexpr float kNoLimit = 1e9f;
 }   // namespace
@@ -65,18 +66,18 @@ DBOY_COLD void Instrument::init(double sampleRate, Project& pj, Transport& tp, c
     res_.bind(pj);
     trialOn_ = trialNext_ = -1;
     trialStep_ = kTrialRests;
-    syncAll_ = true;   // desc_ may hold another project's
+    syncAll_ = true;
     seenGoal_ = -1;
     stepUnits_ = waitUnits_ = 0.0f;
     samplerPool_.init(cap::kSamplerVoices);
-    voicePool_.init(cap::kVoices);   // DTCM on the board
+    voicePool_.init(cap::kVoices);
     if (!lanes_) lanes_ = new EngineLanes;
     lanes_->init((float)sampleRate, &voicePool_, &lib);
     lanes_->faderOutside(true);   // LEVEL is the fader after the amp (FxSection)
     for (int i = 0; i < kSounds; ++i) {
         type_[i] = kTypeUnset;
         cap_[i] = 5;
-        seenAmp_[i] = 0xFF;   // nothing seen yet
+        seenAmp_[i] = 0xFF;
         sampler_[i].init(sampleRate, &samplerPool_);
     }
     audition_.init(sampleRate, &samplerPool_);
@@ -117,7 +118,7 @@ void Instrument::stopReading(const int16_t* lo, const int16_t* hi) {
     if (!push({ReqStopReading, 0, 0})) stopsAsked_ = stopsAsked_ - 1;
 }
 void Instrument::trySound(int part, const Sound& so, const FxSettings& fx) {
-    // (an engine this build lacks)
+    // an engine this build lacks
     if (part < 0 || part >= kSounds || snd::sampler(*pj_, part) || !engines::find(so.engine)) return;
     Trial& t = trial_[trialAt_ ^ 1];
     t.sound = so;
@@ -182,7 +183,7 @@ DBOY_COLD void Instrument::placeFx(int frames) {
     fx_.setPlace(seq_->placeBeat(frames), tp_->playing != 0 && seq_->begun(), frames);
 }
 
-Follow Instrument::followOf(int lane, int role) const {   // the grid the lane's PITCH counts on
+Follow Instrument::followOf(int lane, int role) const {
     return gridOf(lensOf(pj_->grounds[tp_->pat < kGrounds ? tp_->pat : 0].lanes[lane], (uint8_t)role, false));
 }
 
@@ -253,7 +254,6 @@ DBOY_COLD void Instrument::takeTrial() {
     }
 }
 
-// All that reads sample memory.
 void Instrument::stopSamples() {
     for (int p = 0; p < kSounds; ++p) sampler_[p].stopAll();
     audition_.stopAll();
@@ -305,13 +305,12 @@ DBOY_COLD void Instrument::takeRequests() {
             }
             case ReqStop:
                 sendAllOff();
-                // a key held for another machine
                 for (MidiHeld& m : held_) {
                     if (m.used && m.sent) sendOff(m.handle);
                     m.used = false;
                 }
                 sustain_ = 0;
-                for (int p = 0; p < kSounds; ++p) {   // or a bend held through a load detunes the next project
+                for (int p = 0; p < kSounds; ++p) {   // a bend held through a load would detune the next project
                     ctlBend(p, 0.0f);
                     ctlWheel(p, 0.0f);
                     ctlPressure(p, 0.0f);
@@ -340,7 +339,7 @@ DBOY_COLD void Instrument::takeRequests() {
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-// The wheel's range: two semitones, in octaves.
+// Two semitones.
 constexpr float kWheelOct = 2.0f / 12.0f;
 void Instrument::ctlBend(int p, float v) {
     wheelBend_[p] = v * kWheelOct;
@@ -375,7 +374,7 @@ float Instrument::laneGain(int p, const int16_t* colour) const {
     return snd::levelOf(colour[engines::colour::LEVEL], sound(p).trim);
 }
 
-// One walk for all the parts: walked per part it took a twentieth of a block.
+// One walk for all: a walk per part took a twentieth of a block.
 void Instrument::takenAt(int level, Taken& out) {
     for (ActionMask& a : out.actions) a = 0;
     for (int i = 0; i < kSounds; ++i) out.sound[i] = desc_[i];
@@ -391,10 +390,10 @@ void Instrument::takenAt(int level, Taken& out) {
     }
 }
 
-// eff is this block's from here on. Only the sounds the main loop (watch) and the song's knobs name are compared,
-// except where a change must not come late: with a note played now, after a step line, while TEMP glides home, when
-// other sounds came. If the main loop doesn't watch, sounds are compared in turn, and all of them the block before a
-// step's notes, the dearest there is.
+// eff is this block's from here on. Compares only the sounds the main loop (watch) and the song's knobs name, and all
+// where a change must not come late: with a note played now, after a step line, while TEMP glides home, when other
+// sounds came. If the main loop doesn't watch, sounds are compared in turn, and all of them the block before a step's
+// notes.
 void Instrument::findMoved() {
     // in the next block or this one; in this one
     const bool soon = seq_ && seq_->lineAhead(2 * (int)blockFrames_), step = soon && seq_->lineAhead((int)blockFrames_);
@@ -428,7 +427,7 @@ void Instrument::findMoved() {
         return;
     }
     moved_ = res_.recompose(!tp_->temp.spread || binding_ > 0 ? kSounds : busy ? 0 : 1, look);
-    found_ = moved_ & ~told;   // a card, a pedal or a hand often moves several: the next block compares all
+    found_ = moved_ & ~told;   // often several move: the next block compares all
     if (tp_->temp.spread && !res_.waiting()) tp_->temp.spread = 0;
     for (uint32_t m = res_.takeRest(); m; m &= m - 1) {
         const int p = __builtin_ctz(m);
@@ -441,7 +440,7 @@ void Instrument::findMoved() {
 
 void Instrument::watch() {
     if (!seq_) return;
-    // (racing the interrupt, this names a sound too many, never one too few)
+    // racing the interrupt, this names a sound too many, never one too few
     if (const uint32_t m = res_.moved()) told_ = told_ | m;
     watched_ = kWatchHolds;
 }
@@ -452,16 +451,16 @@ void Instrument::syncParts() {
     if (!looked_ && !syncAll_ && !slotsMoved_ && !owed_ && fx_.ampHeld() == seenHeld_ && level_ == seenLevel_ &&
         goal == seenGoal_ && banksGen == banksSeen_ && snd::idle(*pj_) == seenIdle_)
         return;
-    if (!looked_ && !syncAll_) res_.still();   // the values are as they were
+    if (!looked_ && !syncAll_) res_.still();
     // The governor keeps its level over a new ladder, so a knob turned under load does not hand the CPU back at once.
     bool changed[kSounds], anyChanged = false;
     snd::setAmpHeld(*pj_, fx_.ampHeld());
     const uint8_t heldMoved = snd::ampHeld(*pj_) ^ seenHeld_;
     seenHeld_ = snd::ampHeld(*pj_);
-    // Only the load control asks prices, so while it takes nothing the ten new sounds of a song or a kit are priced one
-    // a block, from the next one on.
+    // Only the load control asks prices: while it takes nothing, a landed song's or kit's sounds are priced one a
+    // block.
     const bool rests = !(level_ | goal) && !syncAll_, later = rests && landed_;
-    const uint32_t due = later ? 0u : rests ? owed_ & (0u - owed_) : owed_;   // the lowest bit, or all
+    const uint32_t due = later ? 0u : rests ? owed_ & (0u - owed_) : owed_;
     for (int i = 0; i < kSounds; ++i) {
         const uint8_t amp = (uint8_t)snd::ampModel(*pj_, i);
         const int16_t trim = sound(i).trim;
@@ -472,7 +471,7 @@ void Instrument::syncParts() {
         seenAmp_[i] = amp;
         seenTrim_[i] = trim;
         const bool whole = syncAll_ || (due & bit) || (res_.dirty(i) & ~Resolver::kColourWords);
-        // all that is read of it while nothing is taken
+        // all that is read while nothing is taken
         if (whole && later) {
             desc_[i].voices = sound(i).voices;
             owed_ |= bit;
@@ -480,7 +479,7 @@ void Instrument::syncParts() {
             desc_[i] = partDesc(*pj_, i, sound(i));
             owed_ &= ~bit;
         }
-        // COLOUR alone costs no compile: a card can move every lane's filter in one block
+        // COLOUR alone costs no compile
         else if (!(owed_ & bit))
             recolourDesc(*pj_, i, sound(i), desc_[i]);
         if (!(owed_ & bit) && (whole || ((slotsMoved_ >> i) & 1))) {
@@ -501,7 +500,7 @@ void Instrument::syncParts() {
         h = cost::signature(snd::idle(*pj_), cost::signature(fxMask, h));
         if (h != ladderSig_) {
             ladderSig_ = h;
-            // desc_ is every sound as it is now: working them out again is half of a kit landing's cost
+            // desc_ is up to date: working it out again is half of a kit landing's cost
             buildLadder(*pj_, desc_, ladder_);
             if (level_ > ladder_.count) level_ = ladder_.count;
             ladderMoved = true;
@@ -511,8 +510,8 @@ void Instrument::syncParts() {
         seenLevel_ = level_;
         ladderMoved = true;
     }
-    // Effects (the shared ones are the ladder's last part) and voices go at once, ahead of the lanes' detail
-    // (nextLevel): both save from this block.
+    // Effects (the ladder's last part) and voices go at once, ahead of the lanes' detail (nextLevel): both save from
+    // this block.
     const bool goalMoved = ladderMoved || goal != seenGoal_;
     Taken wanted, taken;   // at the governor's level, and at the one the lanes' detail has reached
     if (goalMoved || anyChanged) takenAt(goal, wanted);
@@ -530,7 +529,6 @@ void Instrument::syncParts() {
     }
     const bool banksMoved = banksGen != banksSeen_;   // a PRISM lane must take its Ref again
     // Most blocks stop here. anyChanged covers recompose's moved bits: engine, voices, LEVEL and DUCK too.
-    // the old source pumps now, the new one never does
     if (pj_->fx.comp[app::kFxDuckSource] != duckSource_) {
         duckSource_ = pj_->fx.comp[app::kFxDuckSource];
         fx_.setDuckSource(duckSource_);
@@ -544,7 +542,7 @@ void Instrument::syncParts() {
     for (int i = 0; i < kSounds; ++i) {
         if (!all && !changed[i]) continue;
         const core::UnitId kind = sound(i).engine;
-        // a part that changed instrument ends what the old one plays (its tails ring out)
+        // end what the old instrument plays (its tails ring out)
         if (type_[i] != kind) {
             if (type_[i] == core::unit::Sampler) sampler_[i].stopAll();
             else if (type_[i] != kTypeUnset)
@@ -564,27 +562,25 @@ void Instrument::syncParts() {
             if (res_.dirty(i) & Resolver::kColourWords) ++laneGen_[i];
             lanes_->bind(i, kind, nullptr, res_.colour(i), 1, laneGen_[i]);
             lanes_->shed(i, 0, shedColour_[i]);
-            // A voice the governor took goes now, over 4 ms, to be gone before the next panic is judged
-            // (cost::GovernorConfig::panicHoldBlocks).
+            // 4 ms: gone before the next panic is judged (cost::GovernorConfig::panicHoldBlocks).
             if (cap_[i] < sound(i).voices) sampler_[i].trim(cap_[i], 0.004f);
         } else {
             if (const engines::EngineDesc* row = engines::find(kind)) {
                 const bool patch =
                     (res_.dirty(i) & ~Resolver::kColourWords) || (banksMoved && kind == core::unit::Prism);
                 if (patch) ++laneGen_[i];
-                // the cap: what the governor left of VOICES
+                // what the governor left of VOICES
                 lanes_->bind(i, row, res_.eff(i).params, res_.colour(i), cap_[i], laneGen_[i]);
-                // COLOUR alone: no patch to make
                 if (!patch) lanes_->recolour(i, res_.colour(i), res_.dirtyColour(i));
             } else lanes_->bind(i, kind, nullptr, nullptr, 1, laneGen_[i]);   // an id this build lacks: silent
-            if (redo) trimNotes(i, cap_[i]);   // held notes go now, not at the next start
+            if (redo) trimNotes(i, cap_[i]);   // held notes too
             lanes_->shed(i, shedEngine_[i], shedColour_[i]);
         }
         const bool locked = (colourLaid_[i] >> engines::colour::LEVEL) & 1;
         if (changed[i] || locked || first) partGoal_[i] = laneGain(i, locked ? res_.colour(i) : sound(i).colour);
         if (locked) partGain_[i] = partGoal_[i];
         if (landed_ && partGoal_[i] > partGain_[i] && sampler_[i].busy()) ringsOn(i);
-        layDuck(i);   // the source never ducks itself
+        layDuck(i);
         setStrip(i, res_.colour(i));
     }
     banksSeen_ = banksGen;
@@ -630,7 +626,7 @@ int Instrument::sendOn(const NoteStart& n, bool passed) {
     if (!midiOut_ || n.lane >= kLanes || !(tp_->wires.sends() & app::wires::kNotes)) return 0;
     const int ch = pj_->sounds[n.lane].out.plays == app::PLAYS_HERE ? 0 : channelOut(*pj_, n.lane);
     if (!ch) return 0;
-    if (pj_->sounds[n.lane].out.patch) tellPatch(n.lane);   // a song that came in with this very note
+    if (pj_->sounds[n.lane].out.patch) tellPatch(n.lane);   // this note may be the song's first
     for (int s = 0; s < kMidiSent; ++s) {
         if (sent_[s].used) continue;
         const int note = noteOut(*pj_, n.lane, n.pitch, n.sampler);
@@ -640,9 +636,9 @@ int Instrument::sendOn(const NoteStart& n, bool passed) {
         uint8_t m[6] = {(uint8_t)(0x80 | (ch - 1)), (uint8_t)note, 0,
                         (uint8_t)(0x90 | (ch - 1)), (uint8_t)note, (uint8_t)vel};
         const bool again = soundingOut(ch, note, -1);
-        // (what THRU holds needs room for its ends too)
+        // what THRU holds needs room for its ends too
         if (thruOn_ && !again && notesOut() >= midi::kMaxNotesOut) return 0;
-        if (!sendOwn(again ? m : m + 3, again ? 6 : 3, passed)) return 0;   // the socket is behind: dropped
+        if (!sendOwn(again ? m : m + 3, again ? 6 : 3, passed)) return 0;
         sent_[s] = MidiSent{true, false, (uint8_t)ch, (uint8_t)note, passed};
         return s + 1;
     }
@@ -682,12 +678,12 @@ void Instrument::sendAllOff() {
 DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
     tp_->heardNote = (uint32_t)ch << 16 | (uint32_t)note;
     tp_->notesHeard = (uint8_t)(tp_->notesHeard + 1);
-    // what plays it: a lane on that channel, or the part on screen for a channel no lane uses
+    // a lane on that channel, or the part on screen for a channel no lane uses
     MidiRoute r;
     int part, pitch;
     const snd::Pages* smp = nullptr;
     const bool onScreen = keysOnScreen(ch);
-    // played as a sampler lane alone on its channel is
+    // as a sampler lane alone on its channel
     if (onScreen && livePart_ >= 0 && livePart_ < kLanes && snd::sampler(*pj_, livePart_)) {
         const int d = note - pj_->sounds[livePart_].midiNote;
         r = MidiRoute{livePart_, d < -48 ? -48 : d > 48 ? 48 : d, true};
@@ -717,7 +713,7 @@ DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
         SampleHit hit;
         const SliceMap* sm =
             snd::smp(smp, PG_SLC, SLC_MODE) != SLICE_OFF ? findSlices(*pj_, snd::smp(smp, PG_SMP, 0)) : nullptr;
-        // keys play the slices, the lane's own note the first
+        // keys play the slices from the lane's own note up
         if (!makeHit(smp, nullptr, 0, sm ? 0 : pitch, (float)vel, *lib_, sr_, hit, pj_->key)) return;
         if (sm) {
             const int k = ((pitch % sm->count) + sm->count) % sm->count;
@@ -763,7 +759,7 @@ DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
 
 // null: all are taken
 DBOY_COLD Instrument::MidiHeld* Instrument::heldPlace(int ch, int note) {
-    // the same key again under the pedal starts over
+    // the same key again under the pedal
     for (MidiHeld& m : held_)
         if (m.used && m.sustained && m.ch == ch && m.note == note) releaseHeld(m);
     for (MidiHeld& m : held_)
@@ -772,7 +768,7 @@ DBOY_COLD Instrument::MidiHeld* Instrument::heldPlace(int ch, int note) {
         if (m.sustained) {
             releaseHeld(m);
             return &m;
-        }   // (a pedal must not stop the keys)
+        }
     return nullptr;
 }
 
@@ -826,7 +822,7 @@ DBOY_COLD void Instrument::tellPatch(int l) {
     if (sendOwn(m, sizeof(m))) patches_[ch - 1] = (uint8_t)patch;
 }
 
-// REC: written as a lane key is, its length when it is let go
+// REC writes the key now, its length when it is let go
 DBOY_COLD void Instrument::keepKey(MidiHeld& m, int vel, int pitch) {
     if (!tp_->recKeys || !seq_) return;
     const bool trigger = !keysOnScreen(m.ch) && lanesOnChannel(*pj_, m.ch) > 1;
@@ -868,13 +864,13 @@ DBOY_COLD void Instrument::releaseHeld(MidiHeld& m) {
 
 // ---- the clock (settings: app/Wires.h; players: docs/MIDI.md).
 // Whoever starts first leads until STOP. PLAY joins a running MIDI clock, waits for the first SYNC pulse where that is
-// followed, else plays by itself. If the leader falls silent and its socket is ignored, Folly goes on by itself. Six
-// MIDI ticks a step. SYNC has RATE IN and RATE OUT pulses a quarter note: under four, the steps with no edge fall
-// evenly after the pulse. Neither swings. The tempo heard follows what comes in (Transport::extBpm); the song keeps its
-// own. Following, Folly passes on the leader's clock (its own would drift), its panel's PLAY and STOP, and SYNC pulses
-// as 24 ticks a beat. What it sent and hears again (midi/Echo.h) neither leads nor goes on.
+// followed, else plays by itself. If the leader falls silent and its socket is ignored, Folly goes on by itself.
+// Six MIDI ticks a step. SYNC has RATE IN and RATE OUT pulses a quarter note: under four, the steps with no edge fall
+// evenly after the pulse. Neither swings. The tempo heard is Transport::extBpm; the song keeps its own.
+// Following, Folly passes on the leader's clock, its panel's PLAY and STOP, and SYNC pulses as 24 ticks a beat. What it
+// sent and hears again (midi/Echo.h) neither leads nor goes on.
 static constexpr uint32_t kPulseFrames = 220;   // 5 ms
-static constexpr int kTicksABeat = 24;   // MIDI's
+static constexpr int kTicksABeat = 24;
 
 bool Instrument::sendOwn(const uint8_t* b, int n, bool passed) {
     if (!midiOut_ || !midiOut_(b, n)) return false;
@@ -888,7 +884,7 @@ uint32_t Instrument::stamp() const {
 
 // As SENDS lets it out. `passed`: a leader's own
 void Instrument::sendByte(uint8_t b, bool passed) {
-    if (b != 0xF8) lateStart_ = false;   // a START or a STOP of the run's own
+    if (b != 0xF8) lateStart_ = false;   // a START or a STOP
     if (!(tp_->wires.sends() & (b == 0xF8 ? app::wires::kClock : app::wires::kStart))) return;
     if (b == 0xF8) tp_->ticksOut = app::Arrivals::more(tp_->ticksOut, stamp());
     if (!passed) sendOwn(&b, 1);
@@ -901,10 +897,10 @@ void Instrument::pulseTick(uint32_t n, uint32_t frames) {
     if (tp_->wires.get(app::Wire::PulsesOut) == app::wires::Never ||
         (rate < kTicksABeat && n % (uint32_t)(kTicksABeat / rate)))
         return;
-    // up for half its time at most, or the next has no edge
+    // up for at most half its time, or the next has no edge
     const uint32_t half = frames * kTicksABeat / (uint32_t)rate / 2;
     pulseWide_ = half && half < kPulseFrames ? half : kPulseFrames;
-    pulsesDue_ += halfOut_ > 0 ? 2 : 1;   // a second one that had no time to fall goes out as well
+    pulsesDue_ += halfOut_ > 0 ? 2 : 1;   // a second one that had no time to fall goes out too
     halfOut_ = rate > kTicksABeat ? (int32_t)(frames / 2) : 0;
 }
 
@@ -921,24 +917,22 @@ void Instrument::lateStart(uint32_t tick) {
     if (lateStart_ && tick % (kTicksABeat * cap::kStepsPerBar / cap::kStepsPerBeat) == 0) sendByte(0xFA);
 }
 
-// STOP while nothing plays: ends what a key or a pedal holds, here and past THRU (a cable pulled under a key never
-// brings its end).
+// STOP while nothing plays: ends what a key or a pedal holds, here and past THRU (a pulled cable never brings the end).
 DBOY_COLD void Instrument::letGo() {
     sustain_ = 0;
     for (MidiHeld& m : held_)
         if (m.used) releaseHeld(m);
     for (int ch = 0; ch < 16; ++ch)
         for (int k = 0; thruOn_ > 0 && k < 4; ++k)
-            // no walk over every key
             for (uint32_t w = thruKeys_[ch][k]; w; w &= w - 1)
                 passThru({midi::Type::NoteOff, (uint8_t)ch, (uint8_t)(32 * k + __builtin_ctz(w)), 0});
     restThru();
 }
 
-// The pedals and bends THRU has passed on: with THRU off, their release would never come
+// With THRU off, the release of a pedal or bend it passed on would never come
 DBOY_COLD void Instrument::restThru() {
     for (int ch = 0; ch < 16 && midiOut_; ++ch) {
-        // the sustain pedal; a bend's middle
+        // sustain; a bend's middle
         const uint8_t pedal[] = {(uint8_t)(0xB0 | ch), 64, 0}, bend[] = {(uint8_t)(0xE0 | ch), 0, 64};
         const uint16_t bit = (uint16_t)(1u << ch);
         // the socket is behind: the next STOP tries again
@@ -947,8 +941,7 @@ DBOY_COLD void Instrument::restThru() {
     }
 }
 
-// A leader stays one whatever its knob says, until it falls silent: a slip of CLOCK IN doesn't part Folly from the
-// drummer
+// A leader stays one until it falls silent, whatever its knob says
 bool Instrument::ledStill(int source) const {
     if (!clockIn_ || rendering_ || source != source_ || !tp_->playing || runSeen_ != tp_->playGen) return false;
     return source == 1 ? clockRuns() : source == 2 && pulsePeriod_ && sincePulse_ < 3 * pulsePeriod_;
@@ -967,10 +960,10 @@ void Instrument::addExtStep() {
 }
 
 void Instrument::setFollowed(int bpm) {
-    // past the tempo knob's ends the steps still follow; gates and delays go by the end
+    // gates and delays stay in the tempo knob's range; the steps still follow
     bpm = bpm < 40 ? 40 : bpm > 240 ? 240 : bpm;
     const int was = tp_->extBpm;
-    // a flicker of one is no change of tempo
+    // ignore a flicker of one
     if (bpm > was + 1 || bpm < was - 1 || bpm == 40 || bpm == 240) tp_->extBpm = (uint16_t)bpm;
 }
 
@@ -1031,7 +1024,7 @@ DBOY_COLD void Instrument::leadBy(int source) {
 }
 
 DBOY_COLD void Instrument::hearPulses() {
-    // the steps a pulse gives
+    // steps a pulse
     const int rate = tp_->wires.rateIn(), steps = rate < cap::kStepsPerBeat ? cap::kStepsPerBeat / rate : 1;
     const auto rest = [&] {
         for (; restIn_ > 0; --restIn_) addExtStep();
@@ -1043,7 +1036,7 @@ DBOY_COLD void Instrument::hearPulses() {
     }
     sincePulse_ += (int)blockFrames_;
     const bool high = syncIn_();
-    // a bounce is no pulse; at 24 a beat and more they come from gates, which have none
+    // ignore bounces; at 24 a beat and more pulses come from gates, which have none
     if (high && !syncHigh_ && sincePulse_ > (rate < kTicksABeat ? 256u : 64u)) {
         // SYNC has no START: pulses back after three or more left out are a leader that begins again
         const bool silence = pulsePeriod_ && sincePulse_ > pulsePeriod_ * 7 / 2 && sincePulse_ > (uint32_t)(sr_ / 5);
@@ -1065,7 +1058,7 @@ DBOY_COLD void Instrument::hearPulses() {
             pulsesDue_ = 1;
             halfOut_ = 0;
         }
-        rest();   // those that had no time to fall: this run stays on the grid
+        rest();   // the steps that had no time to fall
         nextIn_ = 0;
         if (tp_->playing) {
             if (pulseAt_ == 0) {
@@ -1100,7 +1093,7 @@ DBOY_COLD void Instrument::runClock() {
     int source = 0;
     if (begins) source = mayLead();
     else if (on || wasPlaying_) source = hearsIt(source_) ? source_ : 0;
-    else source = hearsIt(1) ? 1 : hearsIt(2) ? 2 : 0;   // stopped: whose clock goes on to the next machine
+    else source = hearsIt(1) ? 1 : hearsIt(2) ? 2 : 0;   // whose clock goes on while stopped
     // owed: a step come and not played yet
     const bool inside = on && !begins && source == 0 && was != 0, owed = tp_->extSteps != 0;
     const uint32_t had = tick_;
@@ -1163,7 +1156,7 @@ DBOY_COLD void Instrument::runClock() {
         }
         if (playing) {
             // Where the sequencer places it, so no change of tempo parts the two; the first with START, in the block
-            // the run begins. One a block at most, the next one's place a block later: a step line has enough to do.
+            // the run begins. One a block at most: a step line has enough to do.
             bool due = outTicks_ == 0;
             if (!due && seq_->begun()) {
                 if (outAt_ < 0.0) outAt_ = seq_->clockTickAt(outTicks_);
@@ -1203,7 +1196,7 @@ DBOY_COLD void Instrument::runClock() {
     }
     endsHeard_ = tp_->songEnds;
     wasPlaying_ = playing;
-    if (pulsesDue_ && pulseLeft_ <= 0 && !pulseUp_) {   // each needs an edge of its own: several at once go out short
+    if (pulsesDue_ && pulseLeft_ <= 0 && !pulseUp_) {   // each needs its own edge
         --pulsesDue_;
         tp_->pulsesOut = app::Arrivals::more(tp_->pulsesOut, stamp());
         pulseLeft_ = (int32_t)(pulsesDue_ ? blockFrames_ : pulseWide_);
@@ -1213,7 +1206,7 @@ DBOY_COLD void Instrument::runClock() {
     if (pulseLeft_ > 0) pulseLeft_ -= (int)blockFrames_;
 }
 
-// True: the note sets the chord, no lane gets it. A note-off goes to the lanes too: a key struck before HARMONY went
+// True: the note sets the chord and no lane gets it. A note-off goes to the lanes too: a key struck before HARMONY went
 // down is theirs to let go.
 DBOY_COLD bool Instrument::chordNote(const midi::Event& e) {
     volatile uint32_t& w = chordDown_[(e.data1 >> 5) & 3];
@@ -1235,7 +1228,7 @@ DBOY_COLD void Instrument::leaderStops() {
         tp_->ranSong = tp_->songPlaying;
         tp_->startAt = -1;
         const int slot = tp_->playRow;
-        // a Ground the hand cut in with is let go: the pass that waits for it starts
+        // a Ground cut in by hand is let go: the pass that waits for it starts
         if (tp_->songPlaying && tp_->gstep >= 0 && slot < pj_->rowLen) {
             const int pass = pj_->row[slot].times - tp_->repLeft;
             tp_->startAt = (int32_t)app::rowSongPlace(
@@ -1288,7 +1281,6 @@ DBOY_COLD void Instrument::goOn() {
     runSeen_ = tp_->playGen;
 }
 
-// Follow the MIDI socket while stopped, and while playing if it leads
 DBOY_COLD bool Instrument::follows() {
     if (!(hears(app::Wire::ClockIn) || ledStill(1)) || (tp_->playing && source_ != 1)) return false;
     leadBy(1);
@@ -1300,8 +1292,7 @@ bool Instrument::keysOnScreen(int ch) const {
     return tp_->wires.get(app::Wire::KeysPlay) == 0 && (ch != app::kDrumChannel || lanesOnChannel(*pj_, ch) == 0);
 }
 
-// Never a clock: Folly sends its own, or the one it follows. A note goes on only with room for its end
-// (midi/MidiOutRing.h).
+// Never a clock: Folly sends its own, or the leader's. A note goes on only with room for its end (midi/MidiOutRing.h).
 DBOY_COLD void Instrument::passThru(const midi::Event& e) {
     const bool start = e.type == midi::Type::NoteOn && e.data2,
                end = e.type == midi::Type::NoteOff || (e.type == midi::Type::NoteOn && !e.data2);
@@ -1318,10 +1309,10 @@ DBOY_COLD void Instrument::passThru(const midi::Event& e) {
     if (end) --thruOn_;
     if (start || end) word ^= (word & bit) ? (end ? bit : 0) : bit;
     const uint16_t channel = (uint16_t)(1u << e.channel);
-    // the sustain pedal
+    // sustain
     if (e.type == midi::Type::ControlChange && e.data1 == 64)
         thruPedals_ = (uint16_t)(e.data2 ? thruPedals_ | channel : thruPedals_ & ~channel);
-    // 64: a bend's middle
+    // 64: the middle
     if (e.type == midi::Type::PitchBend)
         thruBends_ = (uint16_t)(e.data1 || e.data2 != 64 ? thruBends_ | channel : thruBends_ & ~channel);
     if (e.type == midi::Type::ControlChange && (e.data1 == 120 || e.data1 == 123))   // all sound off, all notes off
@@ -1342,7 +1333,7 @@ DBOY_COLD void Instrument::takeMidi() {
     thruWas_ = thru;
     midi::Event e;
     while (midiIn_->pop(e)) {
-        if (rendering_) {   // or a dropped end holds its chord, and THRU's note, for good
+        if (rendering_) {   // a dropped end would hold its chord, and THRU's note, for good
             for (volatile uint32_t& w : chordDown_) w = 0;
             if (e.type == midi::Type::NoteOff || (e.type == midi::Type::NoteOn && !e.data2)) passThru(e);
             continue;
@@ -1350,8 +1341,8 @@ DBOY_COLD void Instrument::takeMidi() {
         // before the echo check: Folly's own ticks and another machine's are the same byte
         if (e.type == midi::Type::Clock && !echo_.looped()) tp_->ticksIn = app::Arrivals::more(tp_->ticksIn, stamp());
         // What comes back never leads or goes out again, and plays nothing once a loop is sure. Only a start is held
-        // back: an end always counts, as its start may have come before that. A leader that is followed is another
-        // machine whatever it says.
+        // back: an end always counts, as its start may have come before that. A followed leader is always another
+        // machine.
         const bool end = e.type == midi::Type::NoteOff || (e.type == midi::Type::NoteOn && !e.data2),
                    back = echo_.came(e, (uint32_t)clock_);
         backIn_ = back && (echo_.looped() || !echo_.own());
@@ -1362,13 +1353,12 @@ DBOY_COLD void Instrument::takeMidi() {
         // a lane's PATCH, back too late for the echo to know it
         if (e.type == midi::Type::ProgramChange && ownPatch(e)) continue;
         if ((!back || end) && e.type < midi::Type::Clock) passThru(e);
-        if (midi::ControlMap::is(e)) {   // the main loop acts on it
+        if (midi::ControlMap::is(e)) {
             if (ctlOut_) ctlOut_->push(e);
             continue;
         }
         if (e.type <= midi::Type::NoteOn && chordNote(e)) continue;
         const int ch = e.channel + 1;
-        // the lanes on its channel, or the part on screen
         auto forParts = [&](auto fn) {
             const auto each = [&](int p) {
                 if (p >= 0 && p < kLanes && outOnly(p)) ctlOnward(p, e);
@@ -1441,7 +1431,7 @@ DBOY_COLD void Instrument::takeMidi() {
                 }
                 sendByte(0xFA, true);
                 outOn_ = true;
-                if (!tp_->playing) {   // else as it was: PLAY waited for this, or it starts over
+                if (!tp_->playing) {   // else PLAY waited for this, or it starts over
                     tp_->songPlaying = tp_->ranSong = tp_->startRow >= 0;
                     tp_->nextPat = -1;
                 }
@@ -1500,7 +1490,7 @@ void Instrument::stampBlock() {
 
 uint32_t Instrument::blockAt(uint32_t cycles, uint16_t* frame) const {
     uint32_t s, n, start, period, frames;
-    do {   // the interrupt may stamp meanwhile: read until a whole stamp is seen
+    do {   // until a whole stamp is seen: the interrupt may write meanwhile
         s = bc_.seq;
         n = bc_.n;
         start = bc_.cycle;
@@ -1524,9 +1514,8 @@ uint32_t Instrument::blockAt(uint32_t cycles, uint16_t* frame) const {
     return k;
 }
 
-// As many as bring `load` back under peakExit, by what each saves of what sounds next, and no more voices than land
-// before the next panic. A rung is priced with every voice of its lane held; a detail rung thins only the notes still
-// to start.
+// As many as bring `load` back under peakExit, and no more voices than land before the next panic. A rung is priced
+// with every voice of its lane held; a detail rung thins only the notes still to start.
 DBOY_COLD int Instrument::rungsFor(float load) const {
     int heard[kSounds], cap[kSounds], coming[kSounds] = {}, rungs = 0, voices = 0;
     for (int i = 0; i < nev_; ++i) coming[ev_[i].part] += ev_[i].on;
@@ -1578,7 +1567,7 @@ void Instrument::beginBlock() {
     const int was = level_;
 #endif
     if (autoDegrade_ && loadFn_) {
-        // as a share of a block: it descends only if the recent peak has room
+        // giveBack: a share of a block. It descends only if the recent peak has room
         const int at = governor_.level();
         const float giveBack = at > 0 && at <= ladder_.count ? ladder_.steps[at - 1].saved() * onceLoad_ : 0.0f;
         float load = loadFn_();
@@ -1587,8 +1576,8 @@ void Instrument::beginBlock() {
         // the overshoot needs. The ladder judges the load without them.
         const float line = governor_.config().enter;
         if (load > line) load -= voicePool_.endQuiet(kTailRung, (load - line) / onceLoad_) * onceLoad_;
-        // Where the load is going: what sounds, what waits, and the dearest step line of late. A block is late from
-        // about 93%, so room is made before the line comes.
+        // What sounds, what waits, and the dearest recent step line. A block is late from about 93%, so room is made
+        // before the line comes.
         const float ahead = cyclesFn_ ? load + (stepUnits_ - startsCost_ + waitUnits_) * onceLoad_ : 0.0f;
         const float most = ahead > load ? ahead : load;
         level_ = nextLevel(governor_.update(load, ladder_.count, giveBack,
@@ -1626,14 +1615,14 @@ void Instrument::beginBlock() {
 void Instrument::laySlots() {
     if (fxHoldReq_) return;   // clearFx, in the main loop, has them
     uint32_t off = pj_->grounds[tp_->pat < app::kGrounds ? tp_->pat : 0].laneFxOff;
-    // the song's kit has another effect there: the mark rests, as its locks do
+    // the song's kit has another effect there: ignore the switch, as its locks are
     if (tp_->songKit.on) off &= ~app::v10::marksLost(tp_->songKit.lanes);
     for (uint32_t m = insertOffOn_ & ((1u << kSounds) - 1); m; m &= m - 1) {
         const int l = __builtin_ctz(m);
         for (int k = 0; k < cap::kLaneFx; ++k)
             if (sound(l).slots.rec[k].effect == core::unit::LaneAmp) off |= app::v10::laneFxBit(l, k);
     }
-    if (off != slotsOff_) {   // another Ground, or a slot switched off
+    if (off != slotsOff_) {
         for (int l = 0; l < kSounds; ++l)
             if (((off ^ slotsOff_) >> (l * cap::kLaneFx)) & ((1u << cap::kLaneFx) - 1)) slotsMoved_ |= 1u << l;
         slotsOff_ = off;
@@ -1644,24 +1633,20 @@ void Instrument::laySlots() {
         const int l = __builtin_ctz(m);
         fx::lane::Settings s = sound(l).slots;
         const uint8_t opened = app::opensSlots(sound(l).movers);
-        // its cost counts from here on
         if (opened != slotOpened_[l]) {
             slotOpened_[l] = opened;
             slotsMoved_ |= 1u << l;
         }
-        res_.laySlots(l, s);   // what a step holds
+        res_.laySlots(l, s);
         setLaneFx(l, s);
     }
 }
 
-// ---------------------------------------------------------------------------------------------------------------------------------
-// notes
-
-// How far a hit's start drifts at full DRIFT: a drum keeps its attack, yet no two hits are the same cut.
+// How far a hit's start drifts at full DRIFT: a drum keeps its attack.
 static constexpr float kDriftStartSecs = 0.0015f;
 
 void Instrument::driftHit(int part, SampleHit& h, core::Tick t) {
-    // the lane's own knob, and COLOUR's where something moved it
+    // the lane's own knob, and COLOUR's
     float amount = h.drift + lanes_->driftAmount(part);
     if (!(amount > 0.0f)) return;
     if (amount > 1.0f) amount = 1.0f;
@@ -1675,14 +1660,14 @@ void Instrument::driftHit(int part, SampleHit& h, core::Tick t) {
     h.peak = h.peak * tone > 18000.0f ? 18000.0f : h.peak * tone;
     if (h.peak < h.cutoff) h.peak = h.cutoff;
     // Later only. Never on a loop: its points were fitted
-    if (h.mode == 2 || h.reverse || h.cutLane) return;   // a slice meets the one before it: its start stays
+    if (h.mode == 2 || h.reverse || h.cutLane) return;   // a slice meets the one before it
     const double room = (h.end - h.start) * 0.125;
     double by = (double)(amount * kDriftStartSecs * ((float)(rStart >> 8) * (1.0f / 16777216.0f))) * sr_ * h.step;
     if (by > room) by = room;
     if (by > 0.0) h.start += by;
 }
 
-// A loop at rest plays as its knobs say, hard join and all. For a second after they move, or while something but the
+// A loop at rest plays as its knobs say, hard join and all. For a second after they move, or while anything but the
 // player's own project holds them, nobody has listened to the join, so it gets a short one (joinLoop).
 __attribute__((noinline)) void Instrument::loopHit(int lane, const snd::Pages* smp, SampleHit& h) {
     if (h.mode != 2) return;
@@ -1763,7 +1748,7 @@ __attribute__((noinline)) void Instrument::moveMix(uint8_t rests) {   // noinlin
     fx_.moveMix(res_.fx(), rests, mixMoved_);
     mixDue_ = false;
 }
-void Instrument::layDuck(int p) {   // a knob or a lock, and the movers on top. The source has none
+void Instrument::layDuck(int p) {   // a knob or a lock, plus the movers; the source has none
     fx_.setDuckAmount(
         p,
         p == duckSource_
@@ -1772,8 +1757,7 @@ void Instrument::layDuck(int p) {   // a knob or a lock, and the movers on top. 
 }
 void Instrument::moverHit(int p, const NoteStart& ns) { movers_.hit(p, vel127(ns.vel01), ns.value); }
 
-// Its sound is compared here, not where it can change (a pick, a kit, a card, a song, SOURCE): a line that changes it
-// starts it too.
+// A line that changes its sound (a pick, a kit, a card, a song, SOURCE) starts it too, so the sound is compared here.
 void Instrument::duckStart(int offset) {
     const app::Sound& s = sound(duckSource_);
     // one picked by hand has no preset's number
@@ -1805,14 +1789,14 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     const int sent = rendering_ ? 0 : sendOn(ns);
     const int32_t sentBits = (int32_t)sent << kSentShift;
     if (outOnly(ns.lane)) return sent ? (sentBits | kNoInternal) : -1;
-    // a chord step on a sound that is a chord already: its root alone (MIDI has the whole chord)
+    // a chord step on a sound that is a chord already: only its root (MIDI has the whole chord)
     int pitch = ns.pitch;
     if (ns.toRoot && ns.toRoot != NoteStart::kChordRoot &&
         rootOnly(sound(p), *lib_, locks, p == trialOn_ && otherEngine(p) ? 0 : nLocks) != RootOnly::No) {
         if (ns.toRoot == NoteStart::kChordOther) return sent ? (sentBits | kNoInternal) : -1;
         pitch += ns.toRoot;
     }
-    // the part changed type since the step was read (a strum, an arp): its pitch means something else
+    // the part changed type since the step was read
     if (snd::sampler(*pj_, p) != (ns.sampler != 0)) return sent ? (sentBits | kNoInternal) : -1;
     if (snd::sampler(*pj_, p)) {
         const snd::Pages* ln = snd::samplerPages(*pj_, ns.pattern, ns.lane);
@@ -1845,7 +1829,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
         return (h & ((1 << kSentShift) - 1)) | sentBits;
     }
     if (p == previewPart_ && preview_[0].state == 0) endPreview();
-    const int k = nev_ < kChordNotes - 1 ? allocNote(p, pitch, false) : -1;   // (room is kept for an end)
+    const int k = nev_ < kChordNotes - 1 ? allocNote(p, pitch, false) : -1;   // leaves room for an end
     if (k < 0) return sent ? (sentBits | kNoInternal) : -1;
     moverHit(p, ns);
     Ev e;
@@ -1881,7 +1865,7 @@ void Instrument::noteOff(int part, int32_t handle, int offset) {
     e.note = (uint8_t)k;
     e.gen = (uint16_t)gen;
     e.offset = (int16_t)(offset + (maySlide(part) ? kTouch : 0));
-    if (!queue(e)) endLaneNote(part, k, gen);   // no room to wait: now rather than never
+    if (!queue(e)) endLaneNote(part, k, gen);   // no room to wait
 }
 
 static bool sameLocks(const app::Lock* a, const app::Lock* b, int n) {
@@ -1925,8 +1909,8 @@ void Instrument::prebuild() {
     }
 }
 
-// Under load a chord wider than its part's cap loses notes before they start: each would pay its note-on only to be
-// ended by the next. A live key and a preview always start.
+// Under load a chord wider than its part's cap loses notes before they start, not after a note-on. A live key and a
+// preview always start.
 void Instrument::dropSurplusStarts() {
     for (int p = 0; p < kSounds; ++p) {
         if (cap_[p] >= sound(p).voices) continue;
@@ -1947,7 +1931,7 @@ void Instrument::dropSurplusStarts() {
     }
 }
 
-// The oldest go first, their releases still sound
+// The oldest first, their releases still sound
 void Instrument::trimNotes(int p, int most) {
     for (;;) {
         int sounding = 0, oldest = -1;
@@ -2000,7 +1984,7 @@ bool Instrument::slideNote(int p, Note& n) {
     return true;
 }
 
-// Notes struck within `within` of each other are a chord; a strum's share a tick.
+// Notes within `within` of each other are a chord; a strum's share a tick.
 void Instrument::tellNote(int p, int midi, uint32_t at, uint32_t within) {
     const int role = sound(p).role;
     fx_.sound(p, role && followOf(p, role) == Follow::Free ? 0 : midi, at - soundAt_[p] <= within);
@@ -2010,7 +1994,7 @@ void Instrument::tellNote(int p, int midi, uint32_t at, uint32_t within) {
 void Instrument::tellHit(int p, const SampleHit& hit, uint32_t at, uint32_t within) {
     if (!hearsNotes()) return;
     const SampleItem& it = *hit.smp;
-    // untagged, on KEY or CHORD: taken to be the key's own
+    // untagged, on KEY or CHORD: taken to be in the key
     const int note = it.root                         ? it.root
         : followOf(p, sound(p).role) != Follow::Free ? fx::lane::kRootNote + pj_->key
                                                      : 0;
@@ -2048,7 +2032,7 @@ void Instrument::startLaneNote(const Ev& e) {
         ev.step = core::kNoStep;
         ev.ratchet = 1;
         ev.gate = 0xFFFF;   // held until endLaneNote; gate 0 would make PRISM and FM ring as one-shots
-        ev.tick = e.live ? n.at : e.hand ? tp_->handAtMs[p] : e.tick;   // what the dice go by
+        ev.tick = e.live ? n.at : e.hand ? tp_->handAtMs[p] : e.tick;   // for the dice
         ev.origin = e.live ? core::Origin::Live : core::Origin::Step;
         const uint32_t c1 = cyclesFn_ ? cyclesFn_() : 0;
         const int32_t h = lanes_->start(p, ev, values, spare);
@@ -2059,7 +2043,7 @@ void Instrument::startLaneNote(const Ev& e) {
             return;
         }
         movers_.begin(p, *lanes_->noteMove(p, EngineLanes::slotOf(h)));
-        n.voice = 0;   // sounding: the lane's handle is the note's group
+        n.voice = 0;   // the lane's handle is the note's group
         n.group = (uint64_t)(uint32_t)h;
         return;
     }
@@ -2102,16 +2086,14 @@ void Instrument::renderLanes(int from, int to) {
     }
 }
 
-// ---------------------------------------------------------------------------------------------------------------------------------
-
-// Only what the locked values make is worked out again (colour::lay).
+// Works out again only what the locked values make (colour::lay).
 DBOY_COLD void Instrument::recolour() {
     for (uint32_t t = res_.takeColourTouched(); t; t &= t - 1) {
         const int p = __builtin_ctz(t);
         if (p >= kSounds) continue;
         uint32_t laid = 0;
         const int16_t* c = res_.colour(p, &laid);
-        const uint32_t moved = laid | colourLaid_[p];   // held now, or until now (it goes home)
+        const uint32_t moved = laid | colourLaid_[p];   // held now, or until now
         colourLaid_[p] = laid;
         lanes_->recolour(p, c, moved);
         if ((moved >> engines::colour::LEVEL) & 1)
@@ -2123,7 +2105,7 @@ DBOY_COLD void Instrument::recolour() {
     }
 }
 
-// a stem takes every lane's: a DUCK DEPTH locked on another lane's step moves this one too
+// a stem takes every lane's: another lane's locked DUCK DEPTH moves this one too
 void Instrument::fxSet(int lane, int part, const app::Lock* locks, int n, uint32_t token, int) {
     res_.fxLock(lane, part, locks, n, token);
 }
@@ -2141,10 +2123,9 @@ __attribute__((noinline)) void Instrument::laySwitches() {
     insertOffOn_ = io;
 }
 
-// The next block binds the new engine, so this block has the old one's last output.
+// The next block binds the new engine: this block has the old one's last output.
 DBOY_COLD uint32_t Instrument::enginesGoing() const {
     uint32_t m = 0;
-    // (a sampler fades its own)
     for (int p = 0; p < kSounds; ++p)
         if (type_[p] != sound(p).engine && type_[p] != core::unit::Sampler) m |= 1u << p;
     return m;
@@ -2153,7 +2134,7 @@ DBOY_COLD void Instrument::keepLast(int frames) {
     if (!useFx_) {
         leaving_ = 0;
         return;
-    }   // (the effects are held: the lanes share one buffer)
+    }   // the effects are held: the lanes share one buffer
     for (int p = 0; p < kSounds; ++p) {
         last_[p][0] = outL_[p][frames - 1] * partGain_[p];
         last_[p][1] = outR_[p][frames - 1] * partGain_[p];
@@ -2180,24 +2161,17 @@ __attribute__((noinline)) void Instrument::renderSamplers(int frames) {
         float* ol = outL_[p];
         float* orr = outR_[p];
         if (!own) {
-            for (int i = 0; i < frames; ++i) {
-                ol[i] += tl[i] * g;
-                orr[i] += tr[i] * g;
-            }
+            lean::add(ol, orr, tl, tr, g, g, frames);
             continue;
         }
         if (!plain) {   // COLOUR may ring on with nothing going in
             wrote_ |= 1u << p;
             lanes_->renderInput(p, sounds ? tl : nullptr, sounds ? tr : nullptr, ol, orr, frames);
         } else if (sounds) {   // LEVEL and PAN glide over the block; a silent lane starts on them
-            const float dl = (gl - was[0]) / (float)frames, dr = (gr - was[1]) / (float)frames;
-            float l = was[0], r = was[1];
-            for (int i = 0; i < frames; ++i) {
-                ol[i] += tl[i] * (l += dl);
-                orr[i] += tr[i] * (r += dr);
-            }
+            lean::glide(ol, orr, tl, tr, was[0], was[1], (gl - was[0]) / (float)frames, (gr - was[1]) / (float)frames,
+                        frames);
         }
-        was[0] = gl;   // it goes on from here: neutral again, or a hit after silence
+        was[0] = gl;
         was[1] = gr;
     }
 }
@@ -2214,7 +2188,7 @@ float Instrument::spentUnits(int queued, float changed, float* stays) {
     const float smp = ((float)(samplerPool_.inUse() - samplersIn_) + (float)hits * 0.5f) * cost::kSamplerVoice;
     const float asleep = fx_.asleepUnits();
     if (queued || hits) *stays = smp + 1.15f * asleep;
-    // Effects that woke last block ran for part of it: what they still climb is not in its load
+    // Effects that woke last block ran for part of it: the rest is not in its load yet
     const float climb = fxAsleep_ - asleep - (fxUnits_ - fxWas_);
     if (climb > 0.0f) *stays += climb;
     fxAsleep_ = asleep;
@@ -2223,8 +2197,7 @@ float Instrument::spentUnits(int queued, float changed, float* stays) {
     return u;
 }
 
-// Per block while the note sounds. A lane's first also brings its COLOUR and the engine's setting up: prices are fitted
-// on full lanes, and the six dearest sounds, one note each, ran 1.23 x theirs.
+// Per block while the note sounds. A lane's first also brings its COLOUR and the engine's setup, hence 1.25.
 float Instrument::stays(int part, float voice) const {
     return cyclesFn_ && !lanes_->busy(part) ? voice * 1.25f + desc_[part].laneAt[0] : voice;
 }
@@ -2237,7 +2210,7 @@ DBOY_COLD void Instrument::newSong() {
 }
 
 DBOY_COLD void Instrument::hearSong(const float* left, const float* right, int frames) {
-    // Lanes held back by hand: this counts only while there is no better. A mute the song's row makes is the song.
+    // Lanes held back by hand: this counts only while there is no better. The song row's own mutes are the song.
     const auto thin = [&] {
         if (seq_->energyLevel() == EN_BREAK) return true;
         const uint32_t idle = snd::idle(*pj_);
@@ -2300,7 +2273,7 @@ void Instrument::render(float* left, float* right, int frames) {
     const bool meters = meterLeft_ > 0, looked = fx_.look(frames);
     leaving_ = seq_->soundsLanded() ? enginesGoing() : 0u;
     if (trialStep_ == kTrialAsked) keepTrial();
-    // only there has a lane a buffer of its own to look at
+    // only there has a lane its own buffer
     if ((meters || looked || leaving_) && !fxHoldReq_) useFx = true;
     if (useFx != useFx_)   // the fader moves into the section or out of it: its glide goes on from the same level
         for (int p = 0; p < kSounds; ++p) {
@@ -2337,7 +2310,7 @@ void Instrument::render(float* left, float* right, int frames) {
     }
     if (useFx) wrote_ = 0;
     if (previewPart_ >= 0) previewNotes(frames);
-    // into time order: the previews may interleave
+    // into time order
     for (int i = 1; i < nev_; ++i)
         for (int j = i; j > 0 && ev_[j - 1].offset > ev_[j].offset; --j) {
             const Ev t = ev_[j];
@@ -2428,7 +2401,7 @@ void Instrument::render(float* left, float* right, int frames) {
     clock_ += (uint64_t)frames;
 }
 
-// After the lane's fader and DUCK. Every other sample is enough for a meter.
+// After the lane's fader and DUCK. Every other sample is enough.
 __attribute__((noinline)) void Instrument::meterLanes(int frames) {
     const float keep = 1.0f - (float)frames / (kMeterFall * sr_);
     for (int p = 0; p < app::kSounds; ++p) {

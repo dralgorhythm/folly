@@ -31,9 +31,9 @@ enum class LandKind : uint8_t {
     MuteSet,
 };
 constexpr int kLandKinds = (int)LandKind::MuteSet + 1;   // a stored kind at or past it is a later build's
-constexpr uint8_t kChordTapBorrow = 8;   // Chord's `a`: borrows from the parallel scale
-constexpr uint16_t kChordWrite = 1;   // Chord's `v`: with REC, written into the slot it replaces
-constexpr uint16_t kChordStays = 2;   // Chord's `v`: sounds until the progression moves on, not for its bar alone
+constexpr uint8_t kChordTapBorrow = 8;   // `a`: borrows from the parallel scale
+constexpr uint16_t kChordWrite = 1;   // `v`: with REC, written into the slot it replaces
+constexpr uint16_t kChordStays = 2;   // `v`: sounds until the progression moves on, not for its bar alone
 // Where a change lands: the first step on this grid at or after the next one, by its place in the Ground (whole bars).
 // Append-only (tests/core/check_ids.py): the song row stores it.
 enum class LandGrid : uint8_t { Step, Beat, Bar };
@@ -64,7 +64,7 @@ class LandingRing {
         const uint32_t h = head_;
         if (h - tail_ >= N) return false;
         buf_[h & (N - 1)] = l;
-        barrier();   // the slot before the head
+        barrier();
         head_ = h + 1;
         return true;
     }
@@ -92,13 +92,12 @@ class LandingRing {
 // Posted and not landed yet, in order. The sequencer's: the main loop touches it only with the audio held.
 class Landings {
    public:
-    // Start of a block. What doesn't fit waits in the ring.
+    // Call at the start of a block. What doesn't fit waits in the ring.
     void take(LandingRing& ring) {
         Landing l;
         while (n_ < cap::kLandings && ring.pop(l)) due_[n_++] = l;
     }
-    // `fn(landing)` for each change due `place` steps into the Ground. `all`: every change now (the sequencer has
-    // stopped).
+    // for each change due `place` steps into the Ground. `all`: every change now (the sequencer has stopped)
     template <class Fn>
     DBOY_COLD void land(uint32_t place, bool all, Fn&& fn) {
         int k = 0;
@@ -108,7 +107,7 @@ class Landings {
         }
         n_ = k;
     }
-    // The same, for the changes `want(landing)` picks.
+    // for the changes `want(landing)` picks
     template <class Want, class Fn>
     DBOY_COLD void landIf(uint32_t place, bool all, Want&& want, Fn&& fn) {
         int k = 0;

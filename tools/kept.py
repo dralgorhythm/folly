@@ -1,19 +1,19 @@
-"""What the sound benches (tests/build/card_kit, preset_lab) answered before, so that CI measures a sound again only when its answer can have changed.
+"""Keeps what the sound benches (tests/build/card_kit, preset_lab) answered, so that CI measures a sound again only when
+its answer can have changed.
 
     run([PROGRAM, ARGS...], STDIN)      (stdout, stderr, exit code), as subprocess.run gives them
+    tools/kept.py clean                 deletes answers nobody asked for in KEEP_DAYS
+    tools/kept.py --self-test
 
-With KEPT_ANSWERS=FOLDER an answer is kept there under a hash of all it comes from: the program's own bytes, its arguments, every line it is given and
-every file those lines name. Any difference is another name, so nothing can be out of date. The two programs are linked without the code they cannot
-reach (tests/CMakeLists.txt), so a change to the panel or a page leaves their bytes alone. tools/check_all.sh sets it, on main too (ci.yml);
-the nightly run starts with an empty folder and measures every sound.
-The two read no environment and no folder (--self-test looks). A new line that takes a file names it whole, at one of the places name()
-looks. A kept answer has no stderr, so a bench says what matters on stdout or by failing (a failure is never kept).
-An answer nobody asked for in KEEP_DAYS is deleted by `tools/kept.py clean`.
+With KEPT_ANSWERS=FOLDER (tools/check_all.sh sets it) an answer is kept there under a hash of the program's bytes, its
+arguments, every line it is given and every file those lines name. So a bench may read no environment and no folder
+(--self-test looks), and a new line that takes a file names it whole, at one of the places name() looks. A kept answer
+has no stderr and a failure is never kept: a bench says what matters on stdout or by failing.
 """
 import atexit, functools, hashlib, os, re, subprocess, sys, tempfile, time
 
 KEEP_DAYS = 2
-WRITES = ("write ", "play ", "song ", "bare ")   # these can leave a file behind, and then are never kept; to "-" they leave none
+WRITES = ("write ", "play ", "song ", "bare ")  # these write a file, so they are never kept; to "-" they write none
 count = {"kept": 0, "measured": 0}
 
 
@@ -23,19 +23,20 @@ def content(path):
 
 
 @functools.lru_cache(maxsize=None)
-def content_at(path, *_):   # (read again once the file has changed: a tool may write one and measure it)
+def content_at(path, *_):  # read again once the file has changed
     with open(path, "rb") as f:
         return hashlib.sha256(f.read()).hexdigest()
 
 
 def name(cmd, text):
-    """The hash, or None when a line has a whole path that is no file read here: the bench may open it, so the answer is not one to keep."""
+    """The hash, or None when a line has a whole path that is no file read here: the bench may open it."""
     h = hashlib.sha256(content(cmd[0]).encode())
     for part in cmd[1:]:
         h.update(b"\0" + part.encode())
     for line in text.splitlines():
         h.update(b"\n" + line.encode())
-        files = [p for p in dict.fromkeys((line.split("\t")[-1], line.partition(" ")[2], line.split(" ", 2)[-1])) if os.path.isfile(p)]   # file <name>\t<path>, tags and banks <path>, sample <n> <path>
+        # file <name>\t<path>, tags and banks <path>, sample <n> <path>
+        files = [p for p in dict.fromkeys((line.split("\t")[-1], line.partition(" ")[2], line.split(" ", 2)[-1])) if os.path.isfile(p)]
         for path in files:
             h.update(b"\0" + content(path).encode())
         if not files and any(part.startswith("/") for part in line.split()):
@@ -74,14 +75,15 @@ def clean(folder):
 
 
 def hidden():
-    """The benches that can read an environment variable or a folder: what they found there would be missing from the hash."""
+    """The benches that can read an environment variable or a folder, which the hash would miss."""
     build = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests", "build")
     benches = [p for p in (os.path.join(build, n) for n in ("card_kit", "preset_lab")) if os.path.exists(p)] if sys.platform == "linux" else []
     return [p for p in benches if re.search(r" U (getenv|secure_getenv|opendir)\b", subprocess.run(["nm", "-D", p], capture_output=True, text=True, check=True).stdout)]
 
 
 def self_test():
-    """A changed line, file or program is another answer; the same three are the kept one; what writes a file runs each time."""
+    """A changed line, file or program is another answer; the same three are the kept one; what writes a file runs each
+    time."""
     with tempfile.TemporaryDirectory() as d:
         bench, sound, runs = (os.path.join(d, n) for n in ("bench", "a sound.wav", "runs"))
         def put(path, text):

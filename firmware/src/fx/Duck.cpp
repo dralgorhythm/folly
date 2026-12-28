@@ -8,8 +8,8 @@
 namespace fx {
 
 static constexpr float kPeakMs = 8.0f;   // the source's level between its cycles
-static constexpr float kForgetMs = 18000.0f;   // how long the loudest is remembered
-static constexpr float kFloor = 0.02f;   // never less than this (-34 dB): a lane's rustle is no kick
+static constexpr float kForgetMs = 18000.0f;
+static constexpr float kFloor = 0.02f;   // -34 dB: a lane's rustle is no kick
 static constexpr float kFollowMs = 20.0f;
 
 DBOY_COLD void Duck::prepare(float sampleRate) {
@@ -111,7 +111,7 @@ bool Duck::struck(float* env, int base, int n) {
     bool any = false;
     for (int k = 0; k < nHits_ && !any; ++k) any = hits_[k] >= base && hits_[k] < base + n;
     if (!any && env_.held() && env_.cur == 0.0f) return false;
-    // straight pieces, cut where a start lands or the hold lets go; the one-pole is exact at each piece's end
+    // straight pieces, cut where a start lands or the hold lets go: the one-pole is exact at each piece's end
     int i = 0;
     while (i < n) {
         int m = n - i < kCtl ? n - i : kCtl;
@@ -122,7 +122,7 @@ bool Duck::struck(float* env, int base, int n) {
                 hold_ = holdLen_;
             } else if (h > i && h - i < m) m = h - i;
         }
-        if (hold_ > 0) {   // the target lets go at the hold's last sample
+        if (hold_ > 0) {
             if (hold_ == 1) {
                 hold_ = 0;
                 aim(0.0f);

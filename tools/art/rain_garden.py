@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""DRUM's backdrop painter: a garden in the rain, early, two ponds under great trees and a stone lantern still lit between them.
-python3 rain_garden.py OUT.png [CAST.png]
-The ponds sit where gfx/scenes/RainGarden.cpp draws (kPoolX, kPoolY, kRx, kSquash), in art px (screen / 3); the leaves the drops hang from are its own."""
+"""DRUM's place: a garden in the rain, two ponds and a lit stone lantern between them. python3 rain_garden.py OUT.png
+[CAST.png] The ponds sit where gfx/scenes/RainGarden.cpp draws (kPoolX, kPoolY, kRx, kSquash), in art px (screen / 3);
+it draws the leaves the drops hang from.
+"""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
 from cast import *; import pets
 CAN0, CAN1, FAR0, FAR1, FAR2, MIST, HAZE, MOSS0, MOSS1, MOSS2, MOSS3, WAT, WAT2, ST0, ST1, LAMP = range(16)
@@ -9,19 +10,20 @@ PAL = [0x0e1c20, 0x16302e, 0x244a48, 0x3c6a64, 0x5c8c80, 0x9cc4ac, 0x7caa98, 0x1
 CX, CY, RX, RY = (85, 235), 112, 60, 25   # the water
 def paint():
     p = Pic(PAL); X = np.arange(W); p.a[:] = CAN1; R = rng(11)
-    # the light comes through the mist low between the trunks, and is gone in the crowns
+    # light through the mist between the trunks, gone in the crowns
     for y0, c in ((30, FAR0), (38, FAR1), (47, FAR2), (57, HAZE), (66, MIST)):
         for k, lv in enumerate((1, 2, 3)): p.dither((p.yy >= y0 + 2 * k) & (p.yy < y0 + 2 * k + 2), c, lv)
         p.m(p.yy >= y0 + 6, c)
-    # three depths of trees, each darker and nearer
+    # three depths of trees, darker the nearer
     for seed, n, c, w0, foot in ((3, 13, HAZE, 3, 80), (5, 10, FAR2, 4, 82), (9, 7, FAR1, 6, 84)):
         G = rng(seed)
         for i in range(n):
             x = int((i + .2 + .6 * G.random()) * W / n); w = w0 + int(G.integers(0, 3))
-            if c == FAR1 and 140 < x < 184 or c != HAZE and 22 < x < 66: continue   # the lantern's clearing, and at the left the wood opens: that side lies further off
+            # clear round the lantern, and open at the left
+            if c == FAR1 and 140 < x < 184 or c != HAZE and 22 < x < 66: continue
             p.m(p.poly([(x - w // 2, 0), (x + w - w // 2, 0), (x + w - w // 2 + 1, foot - 5), (x + w, foot), (x - w // 2 - 2, foot), (x - w // 2 - 1, foot - 5)]), c)
             for q in range(3): y = 34 + int(G.integers(0, 26)); L = int(G.integers(6, 15)); s = 1 if G.random() < .5 else -1; p.m(p.poly([(x, y), (x + s * L, y + 3), (x + s * L * .5, y + 4), (x, y + 2)]), c)
-    # the crowns: clumps hanging in from above, the nearest nearly black
+    # the crowns: hanging clumps, the nearest nearly black
     for c, y0, r0, n, seed in ((FAR0, 30, 9, 40, 1), (CAN1, 24, 10, 38, 2), (CAN0, 15, 11, 34, 6)):
         G = rng(seed)
         for i in range(n):
@@ -32,10 +34,10 @@ def paint():
     for (x, y, rx, ry) in ((22, 90, 38, 8), (160, 89, 34, 8), (300, 91, 38, 8), (160, 128, 22, 8)):
         e = p.ell(x, y, rx, ry); p.m(e, MOSS2); p.m(p.ell(x + 2, y + 3, rx - 1, ry - 1), MOSS1); p.m(p.edge(e, -1, 0) & (p.xx < x + rx // 3), MOSS3)
     p.dither((p.yy >= 140) & (p.yy < 146), MOSS0, 2); p.m(p.yy >= 146, MOSS0); p.dither((p.yy >= 158) & (p.yy < 164), CAN1, 2); p.m(p.yy >= 164, CAN1)
-    # the lantern on its mossy stone, and its light on the ground
+    # the lantern on its stone, and its light on the ground
     p.m(p.ell(160, 90, 9, 3), ST0); p.rect(157, 77, 163, 90, ST1); p.rect(161, 77, 163, 90, ST0); p.rect(153, 75, 167, 78, ST1); p.rect(154, 66, 166, 75, ST0); p.rect(156, 67, 164, 74, LAMP); p.rect(159, 67, 161, 74, ST0)
     p.m(p.poly([(149, 66), (155, 61), (165, 61), (171, 66)]), ST1); p.rect(149, 66, 171, 67, ST0); p.rect(158, 57, 162, 61, ST1); p.m(p.ell(160, 95, 17, 2), MOSS3)
-    # the ponds: a ring of stones no two alike, moss in between, dark water that has the light of the mist at its far side
+    # the ponds: a ring of stones, moss between, dark water lit at its far side
     for i, cx in enumerate(CX):
         G = rng(20 + i); p.m(p.ell(cx + 2, CY + 5, RX + 10, RY + 9), MOSS0)
         for a in np.linspace(-math.pi / 2, 1.5 * math.pi, 27)[:-1]:
@@ -45,7 +47,7 @@ def paint():
         order = sorted((math.sin(a), a) for a in np.linspace(0, math.pi, 13))
         for _, a in order:
             rx, ry = G.integers(6, 10), G.integers(4, 6); x, y = cx + (RX + 5) * math.cos(a), CY + (RY + 4) * math.sin(a); p.m(p.ell(x + 1, y + 2, rx, ry), CAN1); p.m(p.ell(x, y, rx, ry), ST0); p.m(p.ell(x - 1, y - 1.4, rx - 1.6, ry - 1.6), ST1 if G.random() < .6 else MOSS2); p.m(p.ell(x - 2, y - 2.4, rx - 4, 1), MOSS3 if G.random() < .4 else ST1)
-    # ferns: arching fronds at the edges and between the ponds
+    # ferns at the edges and between the ponds
     def fern(x, y, r, c, c1, seed):
         G = rng(seed)
         for a in np.linspace(-2.7, -.45, 9):
@@ -54,7 +56,8 @@ def paint():
                 xx, yy = x + L * t * math.cos(a), y + L * t * math.sin(a) + L * .55 * t * t; h = 2.4 * (1 - t) + .4
                 p.rect(int(xx), int(yy - h * .5), int(xx) + 1, int(yy + h) + 1, c); p.a[min(H - 1, max(0, int(yy - h * .5))), min(W - 1, max(0, int(xx)))] = c1
     fern(8, 104, 24, MOSS1, MOSS3, 1); fern(312, 104, 24, MOSS1, MOSS3, 2); fern(150, 142, 15, MOSS1, MOSS3, 3); fern(172, 143, 15, MOSS1, MOSS2, 4); fern(2, 150, 26, CAN1, MOSS1, 5); fern(318, 150, 26, CAN1, MOSS1, 6)
-    # the great tree on the near side, at the right: the second leaf's stalk comes out of it. Its bark has the mist's light on the left, its roots go down in front of the pond
+    # the great tree at the right: the second leaf's stalk comes out of it. Lit on the left, its roots go down in front
+    # of the pond
     trunk = p.poly([(299, 0), (301, 60), (300, 104), (295, 128), (284, 146), (276, 153), (276, 158), (320, 158), (320, 0)]); p.m(trunk, CAN0)
     for x0, y0, x1, y1 in ((306, 40, 307, 120), (312, 30, 311, 142), (303, 96, 298, 140), (308, 118, 300, 152), (316, 60, 317, 150)):
         for q in range(y1 - y0): p.a[y0 + q, min(W - 1, round(x0 + (x1 - x0) * q / (y1 - y0) + .8 * math.sin(q * .3)))] = CAN1
@@ -91,9 +94,11 @@ def cast():
         for s in (-5, 5): p.m(p.ell(x + s, y - 6, 3.4, 3.2), GRN2); p.rect(x + s - 1, y - 7, x + s + 1, y - 4, EYE); p.a[y - 7, x + s - 1] = WHITE
         p.rect(x - 5, y - 1, x + 6, y, GRN0)
     frog(58, 58, False); frog(92, 56, True); out = {}
-    frog(124, 58, False); p.m(p.ell(124, 63, 7, 5.4), CREAM); p.m(p.ell(122, 61, 3, 2), WHITE)   # calling, its throat full
-    frog(156, 58, False); [p.rect(156 + q - 3, 49, 156 + q + 3, 53, GRN1) or p.rect(156 + q - 3, 52, 156 + q + 3, 53, GRN0) for q in (-5, 5)]   # its eyes shut
-    # a great leaf: its stalk comes in at the left, its tip hangs down at the right
+    # calling, its throat full
+    frog(124, 58, False); p.m(p.ell(124, 63, 7, 5.4), CREAM); p.m(p.ell(122, 61, 3, 2), WHITE)
+    # its eyes shut
+    frog(156, 58, False); [p.rect(156 + q - 3, 49, 156 + q + 3, 53, GRN1) or p.rect(156 + q - 3, 52, 156 + q + 3, 53, GRN0) for q in (-5, 5)]
+    # a great leaf: its stalk at the left, its tip hanging at the right
     m = p.poly([(180, 14), (190, 5), (206, 2), (222, 6), (234, 16), (241, 30), (243, 40), (236, 32), (224, 28), (208, 28), (192, 24)]); p.m(m, GRN0); p.m(m & p.poly([(180, 14), (190, 5), (206, 2), (222, 6), (234, 16), (243, 40), (228, 20), (208, 13)]), GRN1); p.m(p.edge(m, -1, 0), GRN2)
     for q in range(5): x, y = 192 + q * 9, 13 + q * 1.6; p.m(p.poly([(x, y), (x + 1, y), (x + 9, y + 11 + q), (x + 8, y + 11 + q)]) & m, LEAF0); p.m(p.poly([(x, y), (x + 1, y), (x + 5, y - 9 + q), (x + 4, y - 9 + q)]) & m, GRN0)
     for a, b, c, d in ((180, 14, 208, 13), (208, 13, 228, 20), (228, 20, 242, 39)): p.m(p.poly([(a, b), (c, d), (c, d + 1.4), (a, b + 1.4)]) & m, GRN2)

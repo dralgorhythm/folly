@@ -6,23 +6,13 @@
 #include <string>
 #include <vector>
 
+#include "../core/Check.h"
 #include "core/capacity/Hand.h"
 #include "PlayRun.h"
 #include "app/Temp.h"
 #include "engines/ColourParams.h"
 
 namespace {
-
-int fails = 0;
-#define CHECK(c, ...) \
-    do { \
-        if (!(c)) { \
-            ++fails; \
-            printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); \
-            printf(__VA_ARGS__); \
-            printf("\n"); \
-        } \
-    } while (0)
 
 constexpr int kSlotA = 0;
 
@@ -450,6 +440,5 @@ int main() {
     keepCase();
     stoppedCase();
     printf("feel 3 %s\n", ok ? "pass" : "fail");
-    printf("%s\n", fails ? "FAILED" : "all temp tests passed");
-    return fails ? 1 : 0;
+    return done();
 }

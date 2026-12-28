@@ -11,7 +11,7 @@ namespace gfx::page {
 
 using scenes::nearest;
 
-// engines/Colour.cpp compile(): left closes a low pass from 20 kHz, right opens a high pass from 20 Hz
+// As engines/Colour.cpp compile(): left closes a low pass from 20 kHz, right opens a high pass from 20 Hz.
 FilterShape::FilterShape(int filter, int reso) {
     constexpr int kOff = 10;   // the stage's own dead zone
     on = filter < -kOff || filter > kOff;
@@ -35,7 +35,6 @@ void drawPunched(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
     const auto share = [&](int i) { return (float)v[i] / 127.0f; };
     const float grit = share(kPunchGritMix), drive = share(kPunchDrive) * grit,
                 keep = lowHz(kPunchKeepLow, v[kPunchKeepLow]);
-    // as COLOUR wears them
     Surface s{m,
               0.0f,
               (8.0f + 14.0f * m.heard) * (1.0f + 0.9f * drive),
@@ -47,7 +46,7 @@ void drawPunched(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
     if (model == 1 && stop) s.slice = all / (float)((1 << (stop - 1)) * (amount < 0 ? 3 : 2));
     // TAPE: a half note is the width
     if (model == 2 && amount < 0 && stop) s.stop = 0.9f * all / (float)(1 << (stop - 1));
-    if (model == 2 && amount > 0) s.w.wow = 4.0f * (float)amount * 0.001f;   // ... and it sways
+    if (model == 2 && amount > 0) s.w.wow = 4.0f * (float)amount * 0.001f;
     const FilterShape open(model ? 0 : fx::punchFilter(amount),
                            jr(fxReal(fxDef(FX_PUNCH, kPunchReso), v[kPunchReso]) * 10.0));
     s.tone([&](float hz) {   // KEEP LOW: what is under it stands over the rest, and stays there

@@ -19,7 +19,7 @@ class TptSvf {
 
     void reset() noexcept;
 
-    // Hz and Q. Both are clamped: the cutoff under Nyquist, Q above 0.
+    // Both are clamped: the cutoff under Nyquist, Q above 0.
     void setCutoff(float cutoffHz, float q) noexcept;
 
     // k = 1/Q: hp + k·bp + lp == the input.
@@ -27,7 +27,7 @@ class TptSvf {
     Real a2() const noexcept { return a2_; }
     Real a3() const noexcept { return a3_; }
 
-    // Inline, no libm: this is the hot path.
+    // The hot path: inline, no libm.
     Outputs processSample(float x) noexcept {
         const Real v0 = static_cast<Real>(x);
         const Real v3 = v0 - ic2eq_;

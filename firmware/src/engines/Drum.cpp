@@ -1,5 +1,5 @@
-// The Drum engine (engines/Drum.h). Written natively from public techniques (two-layer drum voices as on the Volca
-// Drum, Simper's SVF for the noise filter); Plaits' drum classes were read for reference only.
+// Written natively from public techniques (two-layer drum voices as on the Volca Drum, Simper's SVF for the noise
+// filter); Plaits' drum classes were read for reference only.
 #include "core/Cold.h"
 #include "engines/Drum.h"
 
@@ -13,8 +13,8 @@ namespace engines {
 namespace drum {
 namespace {
 
-using lean::kCtl;   // samples between moves of pitch and filter
-constexpr float kIdle = dsp::kTailEnd;   // -60 dB: an envelope under it is over
+using lean::kCtl;
+constexpr float kIdle = dsp::kTailEnd;
 using dsp::kLn1e3;
 using dsp::white;
 using dsp::laneSeed;
@@ -25,12 +25,12 @@ enum Stage : uint8_t { kOff, kAttack, kDecay, kBurst };
 
 struct LayerPatch {
     uint8_t on, src, shape, mod;
-    float hz;   // tone: pitch, noise: cutoff, before the modulator
-    float bendOct;   // octaves at modulator value 1
-    float modK;   // per control block; fall: multiplier, sine: cycles
+    float hz;   // tone: pitch, noise: cutoff
+    float bendOct;
+    float modK;   // per control block; fall: a multiplier, sine: cycles
     int32_t modN;   // random: control blocks per new value
     float q;
-    float noiseGain;   // keeps LEVEL meaning loudness as TUNE and RES move
+    float noiseGain;   // keeps loudness on LEVEL as TUNE and RES move
     float phase0;
     float level;
     int32_t attackN;
@@ -55,20 +55,20 @@ struct Layer {
     uint8_t stage, burst;
     float m, mPhase;
     int32_t mCount;
-    float hz0, q0, oct;   // what control() last worked from
+    float hz0, q0, oct;
     uint32_t rng;
     lean::Svf svf;
     lean::SvfCoef c;
-    float decayK, decayStep;   // the patch's, rescaled once by the DECAY listen
+    float decayK, decayStep;
 };
-// All-zero bytes are an idle voice (the pool zeroes it).
+// All-zero bytes are idle.
 struct Voice {
     Layer L[2];
     float vel, pitchMul;
     float off, offStep;
-    int32_t offN;   // re-strike declick: the old voice's last value, faded to 0
+    int32_t offN;   // re-strike declick: the old voice's last value fades out
     float last;
-    lean::OnePoleHp dc;   // 5 Hz: a decaying sine from phase 0 has an offset
+    lean::OnePoleHp dc;   // 5 Hz
     int32_t ctl;
     dsp::Level lv;
     uint8_t active, fresh;
@@ -76,8 +76,8 @@ struct Voice {
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "Drum patch over the cap");
 static_assert(sizeof(Voice) <= (size_t)cap::kVoiceBytes, "Drum voice over the cap");
 
-// a, d: the layer's offsets into the main and the deep parameters.
-int16_t asKnob(const int16_t* v, int i);   // v[i] held to its knob's range
+// a, d: the layer's offsets into the main and deep parameters.
+int16_t asKnob(const int16_t* v, int i);
 
 void compileLayer(const int16_t* v, int a, int d, float sr, LayerPatch& p) {
     p.src = (uint8_t)v[a + A_SRC];
@@ -92,11 +92,11 @@ void compileLayer(const int16_t* v, int a, int d, float sr, LayerPatch& p) {
     p.modN = (int32_t)(timeS / ctlS + 0.5f);
     if (p.modN < 1) p.modN = 1;
     p.q = 0.5f * powf(20.0f, (float)asKnob(v, d + A_RES) * 0.001f);   // held: out of range the filter never settles
-    {   // white noise in [-1, 1): variance 1/3 over 0..sr/2, of which the filter keeps its bandwidth's share
+    {   // white noise has variance 1/3 over 0..sr/2; the filter keeps its bandwidth's share
         const float nyq = 0.5f * sr;
         const float bw = p.src == kNoiseBp ? kPi * p.hz / (2.0f * p.q) : (p.src == kNoiseLp ? 1.1f * p.hz : nyq - p.hz);
         const float rms = sqrtf((1.0f / 3.0f) * fminf(fmaxf(bw, 1.0f), nyq) / nyq);
-        // low- and high-pass noise rings by Q at the cutoff; the band-pass is normalised in renderLayer
+        // low- and high-pass noise rings by Q; renderLayer normalises the band-pass
         const float ring = p.src != kNoiseBp && p.q > 1.0f ? 1.0f / sqrtf(p.q) : 1.0f;
         p.noiseGain = fminf(fmaxf(0.3f / rms, 1.0f), 4.0f) * ring;
     }
@@ -112,7 +112,6 @@ void compileLayer(const int16_t* v, int a, int d, float sr, LayerPatch& p) {
     p.burstK = expf(-3.0f / (float)p.spaceN);   // a burst falls to 5% by the next one
 }
 
-// Seconds until this layer is 60 dB under `peak`.
 float layerTail(const LayerPatch& p, float peak, float sr) {
     if (!p.on) return 0.0f;
     const float pre = (float)(p.shape == kMulti ? kClapBursts * p.spaceN : p.attackN);
@@ -137,7 +136,6 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
 
 inline bool isNoise(uint8_t src) { return src >= kNoiseLp; }
 
-// Moves the modulator, then the pitch: ramped for a tone, the filter's coefficients for noise.
 void control(Layer& s, const LayerPatch& p, const Patch& P, float pitchMul, float pitchOct, float bendScale,
              bool first) {
     if (!first) {
@@ -215,7 +213,6 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const bool restrike = v.active;
     const float last = v.last;
-    // detune: cents
     const float pitchMul = ev.note >= 0 || ev.detune
         ? lean::fastExp2(((float)(ev.note >= 0 ? ev.note - 60 : 0) + (float)ev.detune * 0.01f) * (1.0f / 12.0f))
         : 1.0f;
@@ -239,7 +236,6 @@ float level(const void* voice) {
     return v.active ? v.lv.value(v.vel) : 0.0f;
 }
 
-// Value then step, a stage's run at a time.
 void envBlock(Layer& s, const LayerPatch& p, float* e, int m) {
     // ATTACK turned down under the hit
     if (s.stage == kAttack && s.n > p.attackN) s.n = (int32_t)((1.0f - s.env) * (float)p.attackN);
@@ -277,7 +273,7 @@ void envBlock(Layer& s, const LayerPatch& p, float* e, int m) {
                     e[j] = env;
                     env *= s.decayK;
                 }
-            if (line ? env <= under : env < under) {   // ended in here: silence from the first sample under the end
+            if (line ? env <= under : env < under) {   // silence from the first sample under the end
                 j = from + 1;
                 while (j < m && (line ? e[j] > under : e[j] >= under)) ++j;
                 for (; j < m; ++j) e[j] = 0.0f;
@@ -290,7 +286,7 @@ void envBlock(Layer& s, const LayerPatch& p, float* e, int m) {
     }
 }
 
-// 0.25 - |phase from the crest| goes up and down without a branch.
+// Up and down without a branch.
 template <bool kSineWave>
 __attribute__((noinline)) void toneBlock(Layer& s, const float* e, float g, float* buf, int m) {
     float w = s.phase, inc = s.inc;
@@ -311,21 +307,13 @@ __attribute__((noinline)) void toneBlock(Layer& s, const float* e, float g, floa
     s.inc = inc;
 }
 
-// Out of line, as toneBlock: loops this long run as fast from cached flash, and renderLayer sits in ITCM.
+// Out of line: renderLayer sits in ITCM, and a loop this long runs as fast from cached flash.
 template <int kMode>
-__attribute__((noinline)) void noiseBlock(Layer& s, const float* e, float g, float* buf, int m) {
-    const float a1 = s.c.a1, a2 = s.c.a2, a3 = s.c.a3, k = s.c.k;
-    float ic1 = s.svf.ic1, ic2 = s.svf.ic2;
+__attribute__((noinline)) DBOY_UNFUSED void noiseBlock(Layer& s, const float* e, float g, float* buf, int m) {
+    lean::SvfRun f(s.svf, s.c);
     uint32_t rng = s.rng;
-    for (int j = 0; j < m; ++j) {
-        const float x = white(rng), v3 = x - ic2;
-        const float v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
-        ic1 = 2.0f * v1 - ic1;
-        ic2 = 2.0f * v2 - ic2;
-        buf[j] += g * e[j] * (kMode == kNoiseLp ? v2 : kMode == kNoiseBp ? v1 : x - k * v1 - v2);
-    }
-    s.svf.ic1 = ic1;
-    s.svf.ic2 = ic2;
+    for (int j = 0; j < m; ++j) buf[j] += g * e[j] * f.tick(white(rng), kMode - kNoiseLp);
+    f.keep(s.svf);
     s.rng = rng;
 }
 
@@ -345,15 +333,15 @@ void renderLayer(Layer& s, const LayerPatch& p, float g, float* buf, int m) {
 
 uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float* r, int n) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    const float pitchOct = mod.listen[0] + mod.bend;   // PITCH: +-1 octave
-    const float bendScale = 1.0f + mod.listen[3];   // BEND: 0..2 times the depth
-    const float bal = mod.listen[2];   // BALANCE: -1 A only .. +1 B only
+    const float pitchOct = mod.listen[0] + mod.bend;
+    const float bendScale = 1.0f + mod.listen[3];
+    const float bal = mod.listen[2];
     const float gA = bal > 0.0f ? 1.0f - bal : 1.0f, gB = bal < 0.0f ? 1.0f + bal : 1.0f;
     uint32_t alive = 0;
     for (int vi = 0; vi < nv; ++vi) {
         Voice& v = *static_cast<Voice*>(voices[vi]);
         if (!v.active) continue;
-        if (v.fresh) {   // DECAY, latched per hit: time times 2^listen
+        if (v.fresh) {   // DECAY, latched per hit
             v.fresh = 0;
             const float d = mod.listen[1];
             if (d != 0.0f)
@@ -376,7 +364,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             if (v.L[1].stage != kOff) renderLayer(v.L[1], P.L[1], gB, buf, m);
             const float vel = v.vel, dcA = P.dcA;
             float y = v.last, pk = 0.0f, z = v.dc.z;
-            if (v.offN > 0 || (v.L[0].stage == kOff && v.L[1].stage == kOff)) {   // a re-strike's fade, or the end
+            if (v.offN > 0 || (v.L[0].stage == kOff && v.L[1].stage == kOff)) {
                 float off = v.off;
                 int32_t offN = v.offN;
                 for (int j = 0; j < m; ++j) {
@@ -388,7 +376,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                         off -= v.offStep;
                         if (--offN == 0) off = 0.0f;
                     }
-                    // the blocker's tail ends on a sample, not a block
+                    // end the blocker's tail on a sample, not a block
                     if (buf[j] == 0.0f && offN == 0 && fabsf(z) < 1e-6f) z = 0.0f;
                     buf[j] = y;
                     l[i + j] += y;
@@ -408,7 +396,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             v.dc.z = z;
             v.last = y;
             if (r)
-                for (int j = 0; j < m; ++j) r[i + j] += buf[j];   // kMono, for a stereo caller
+                for (int j = 0; j < m; ++j) r[i + j] += buf[j];
             v.ctl -= m;
             v.lv.add(pk, m);
             i += m;
@@ -422,7 +410,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
     return alive;
 }
 
-// Voice units (1 u = one plain lean voice), fitted to the M7's instructions (tests/qemu/costs.cpp) over a 16th.
+// Voice units (1 u = one plain lean voice) over a 16th (tests/qemu/costs.cpp).
 DBOY_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     constexpr int kBoth = sizeof P.L / sizeof P.L[0];
@@ -440,7 +428,7 @@ DBOY_COLD float cost(const void* patch) {
     return u;
 }
 
-// Rung 0: the quieter layer goes when under a third of the louder.
+// Rung 0: drops a layer under a third of the other.
 void shed(void* patch, uint16_t mask) {
     Patch& P = *static_cast<Patch*>(patch);
     if (!(mask & 1u) || !P.L[0].on || !P.L[1].on) return;
@@ -488,11 +476,10 @@ int16_t asKnob(const int16_t* v, int i) { return dsp::held(kParamDefs[i], v[i]);
 constexpr PageDef kPages[] = {
     {"EXCITE", Group::Excite, {A_SRC, A_TUNE, A_BEND, A_TIME, B_SRC, B_TUNE, B_BEND, B_TIME}, 2},
     {"BODY", Group::Body, {A_SHAPE, A_ATTACK, A_DECAY, A_LEVEL, B_SHAPE, B_ATTACK, B_DECAY, B_LEVEL}},
-    // EXCITE's second face
     {"MORE", Group::Excite, {A_MOD, A_RES, A_PHASE, A_SPACE, B_MOD, B_RES, B_PHASE, B_SPACE}},
 };
 
-const char* needs(const int16_t* v, int p) {   // a tone gives RES nothing to ring at; only MULTI has bursts to space
+const char* needs(const int16_t* v, int p) {   // a tone doesn't use RES; only MULTI has bursts to space
     const bool b = p == B_RES || p == B_SPACE;
     if (p == A_RES || p == B_RES) return v[b ? B_SRC : A_SRC] < kNoiseLp ? "NOISE" : nullptr;
     return (p == A_SPACE || p == B_SPACE) && v[b ? B_SHAPE : A_SHAPE] != kMulti ? "SHAPE MULTI" : nullptr;
@@ -500,7 +487,7 @@ const char* needs(const int16_t* v, int p) {   // a tone gives RES nothing to ri
 
 }   // namespace
 
-// The presets the kernel bounds pin (tests/engines/test_drum.cpp).
+// The kernel tests use these presets (tests/engines/test_drum.cpp).
 //            SRC       TUNE BEND TIME SHAPE  ATK DECAY LVL | layer B ...                              | MOD A, MOD B,
 //            RES A, RES B, PH A, PH B, SP A, SP B
 const Preset kPresets[] = {

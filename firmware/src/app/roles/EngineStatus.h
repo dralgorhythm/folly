@@ -12,7 +12,6 @@ namespace app {
 
 class HitRing;
 
-// Read only.
 class EngineStatus {
    public:
     virtual ~EngineStatus() {}
@@ -31,9 +30,9 @@ class EngineStatus {
         (void)lane;
         return 0.0f;
     }
-    // laneScope: the last gfx/Spectrum.h kSamples of a lane after its effects, as at 0 dB, before PUMP, 16 bits at 22
-    // kHz, the oldest at `head`; kSounds: the mix; null: can't be read. laneLoud: 0..1 of full scale and over. Asking
-    // keeps both running; a page starts from silence.
+    // laneScope: a lane's last gfx/Spectrum.h kSamples after its effects, as at 0 dB, before PUMP, 16 bits at 22 kHz,
+    // the oldest at `head`; kSounds: the mix; null: can't be read. laneLoud: 0..1 of full scale and over. Asking keeps
+    // both running; a page starts from silence.
     virtual const int16_t* laneScope(int lane, int& head) {
         (void)lane;
         (void)head;
@@ -68,7 +67,7 @@ class EngineStatus {
         (void)record;
         return 0.5f;
     }
-    // the effects the load control holds off now, a bit a record
+    // effects the load control holds off now, a bit a record
     virtual uint8_t slotsResting(int lane) {
         (void)lane;
         return 0;

@@ -40,10 +40,10 @@ void apply(const Setting& s) {
     FMC_SDRAM_Init(hsdram1.Instance, &hsdram1.Init);
     __FMC_ENABLE();
     Sdram_Start(s.burst);
-    FMC_Bank5_6_R->SDRTR |= FMC_SDRTR_CRE;   // its refresh error flag down
+    FMC_Bank5_6_R->SDRTR |= FMC_SDRTR_CRE;   // clears the refresh error flag
 }
 
-uint32_t lineCycles(uint32_t stride) {   // to read one cache line from the memory, `stride` bytes from the last one
+uint32_t lineCycles(uint32_t stride) {   // to read one cache line, `stride` bytes from the last one
     constexpr uint32_t kLines = 4096;
     SCB_CleanInvalidateDCache();
     uint32_t at = 0;

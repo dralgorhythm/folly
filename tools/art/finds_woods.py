@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""FINDS' woods (gfx/pages/FindsWoods.cpp): a clearing by a pond, the sky still warm behind the trees.
-python3 finds_woods.py OUT.png CAST.png    writes both pictures and prints the page's tables"""
+"""FINDS' woods (gfx/pages/FindsWoods.cpp): a clearing by a pond at dusk.
+python3 finds_woods.py OUT.png CAST.png    writes both pictures and prints the page's tables
+"""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
 from finds import *
 from finds_village import bands
@@ -15,10 +16,10 @@ def paint():
     bands(p, ((24, 1), (42, 2), (60, 3), (74, 4), (86, 5)))
     for x0, n, y, c in ((92, 58, 66, 4), (112, 30, 67, 4), (128, 66, 80, 5), (70, 34, 81, 5)): p.rect(x0, y, x0 + n, y + 1, c)
     for _ in range(12): x, y = int(R.integers(46, 210)), int(R.integers(20, 38)); p.a[y, x] = WHITE
-    # beyond the trees: the far shore, and the evening in the water before it
+    # beyond the trees: the far shore, and the evening in the water
     p.m(p.ridge(90 - 5 * np.exp(-((X - 176) / 40.) ** 2) + wobble(W, 1.2, 4, 9)), MIST); p.rect(0, 95, W, H, 4); bands(p, ((97, 3),), p.yy >= 97, 1)
     for x0, n, y, c in ((112, 20, 97, 5), (150, 16, 97, 5), (128, 28, 99, 5), (166, 18, 100, 5), (104, 16, 101, 4), (140, 22, 102, 4)): p.rect(x0, y, x0 + n, y + 1, c)
-    # across the water, small and white, its window lit: the house that is in every place
+    # the small white house that is in every place, its window lit
     x = 140; p.rect(x - 13, 94, x + 19, 95, MIST2); p.rect(x - 7, 93, x + 13, 94, MIST2); p.rect(x, 87, x + 9, 94, WHITE); p.rect(x + 7, 87, x + 9, 94, MIST); p.rect(x + 3, 89, x + 5, 92, LAMP)
     p.rect(x - 1, 86, x + 10, 87, 3); p.rect(x, 85, x + 9, 86, 3); p.rect(x + 1, 84, x + 8, 85, 3); p.rect(x + 6, 82, x + 8, 85, 3); p.rect(x + 1, 96, x + 8, 97, LAMP); p.rect(x + 3, 98, x + 7, 99, 5)
     def pine(x, b, h, w, c, lit=None):
@@ -26,7 +27,7 @@ def paint():
             q = k / h; n = max(4, h // 7); r = max(0, w * q * (.62 + .38 * (k % n / n))); p.rect(int(x - r), b - h + k, int(x + r) + 1, b - h + k + 1, c)
             if lit is not None and k % n > n * .55: e = int(x + r) if x < 150 else int(x - r); p.rect(e, b - h + k, e + 1, b - h + k + 1, lit)
         p.rect(x - 1, b - 2, x + 1, b + 3, c)
-    # the wood round it, pale with mist far off, open where the water is
+    # the wood, pale with mist far off, open where the water is
     for i, x in enumerate(range(-2, W + 8, 9)):
         far = max(0, min(1, (abs(x - 148) - 38) / 40))
         if far > 0: pine(x + int(R.integers(-3, 4)), 107, int(12 + 26 * far + R.integers(0, 12)), 6, MIST if i % 2 else MIST2)
@@ -40,7 +41,7 @@ def paint():
     for _ in range(44):
         x, y = int(R.integers(0, W)), int(R.integers(112, 146))
         if p.a[y, x] in (G1, G0) and not pond[y, x]: p.rect(x, y - 1, x + 1, y + 1, G2)
-    # the old tree: one long arm out over the water
+    # the old tree: one long arm over the water
     t = p.poly([(262, 60), (276, 60), (277, 112), (285, 132), (253, 132), (261, 114)]) | p.poly([(264, 74), (228, 63), (208, 63), (208, 67), (228, 67), (264, 83)]); p.m(t, TREE); p.m(p.edge(t, 0, -1) & (p.yy > 74), 3); p.m(p.edge(t, 0, -1) & (p.yy > 120), MIST)
     c = np.zeros((H, W), bool)
     for cx, cy, rx, ry in ((268, 46, 36, 17), (240, 52, 20, 10), (296, 54, 22, 12), (256, 34, 22, 12), (284, 32, 24, 12), (222, 56, 12, 7)): c |= p.ell(cx, cy, rx, ry)
@@ -59,7 +60,7 @@ def paint():
                     if 0 <= v < W: p.a[168 - q, v] = TREE if i % 3 else LEAF
     bands(p, ((164, TREE),), p.yy >= 164, 3); return p
 
-# ---- the things, each drawn in its place on the art grid. Frame 0 is what it is before it is found
+# The things, each drawn in its place. Frame 0 is before it is found.
 def rows(s, x, y, art, key):
     for j, r in enumerate(art):
         for i, c in enumerate(r):
@@ -69,19 +70,20 @@ def posed(p, colours):   # a pet, in its own colours
     for i, n in enumerate(p.names):
         if i: o[a == i] = hexc(pets.named(colours, n)) + (255,)
     ys, xs = np.nonzero(o[..., 3]); return o[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-def owl(s, k):   # ahead, to one side, to the other, eyes shut
+def owl(s, k):  # ahead, to one side, to the other, eyes shut
     rows(s, 233, 49, ['.bb....bb.', '.bBBBBBBb.', 'bBBBBBBBBb', 'bBBBBBBBBb', 'bBBBooBBBb', 'bBBBooBBBb', 'bBcBccBcBb', 'bBBcBBcBBb', 'bBcBccBcBb', '.bBBccBBb.', '..bBBBBb..', '...o..o...'], dict(b=0x5c4038, B=0x94684c, o=0xe89850, c=0xe0bc98))
     for x in (234, 239): s.lamp.rect(x, 51, 3, 3, 0xf8cc80 if k < 3 else 0x94684c); s.lamp.rect(*((x + 1, 52, 1, 2), (x, 52, 1, 2), (x + 2, 52, 1, 2), (x, 53, 3, 1))[k], 0x181420)
 def swing(s, k): x, y = 219, 66; s.rect(x - 5, y, 1, 48, 0xb8a488); s.rect(x + 5, y, 1, 48, 0xb8a488); s.rect(x - 8, y + 48, 17, 2, 0xc85c50); s.rect(x - 8, y + 50, 17, 1, 0x7c3840)
-def fireflies(s, k): s.lamp.rect(150, 90, 2, 2, 0xf0f4a0)   # one of them (the page flies them)
-def tent(s, k):   # its flap, a little wider each time
+def fireflies(s, k): s.lamp.rect(150, 90, 2, 2, 0xf0f4a0)  # one of them; the page flies them
+def tent(s, k):  # its flap, a little wider each time
     x, b = 39, 137; s.poly([(x - 20, b), (x, b - 25), (x + 19, b)], 0x3c8c84); s.poly([(x + 1, b - 25), (x + 19, b), (x + 9, b)], 0x28585c); s.poly([(x - 20, b), (x, b - 25), (x - 12, b)], 0x64b8a8); s.rect(x - 1, b - 28, 1, 4, 0x6c4838); s.rect(x + 1, b - 28, 1, 4, 0x6c4838)
     w = 3 + k; s.lamp.poly([(x + 1 - w, b), (x + 1, b - 17), (x + 1 + w, b)], 0xf8cc80); s.lamp.poly([(x + 1 - w * .4, b), (x + 1, b - 9), (x + 1 + w * .4, b)], 0xfff0c8); s.line([(x - 20, b), (x - 24, b + 2)], 0xb8a488); s.line([(x + 19, b), (x + 23, b + 2)], 0xb8a488)
 def campfire(s, k):
     s.rect(70, 142, 12, 3, 0x4c3430); s.rect(70, 142, 12, 1, 0x84583c); s.rect(89, 141, 18, 2, 0x3c2c30); s.rect(91, 139, 5, 2, 0x54382c); s.rect(99, 139, 6, 2, 0x54382c)
     for x in (87, 92, 98, 104, 108): s.rect(x, 142, 3, 2, 0x686878)
     h = (9, 11, 10, 12)[k]; s.lamp.poly([(93, 140), (96 + k % 2, 140 - h), (101, 140)], 0xf08040); s.lamp.poly([(95, 140), (98 - k % 2, 140 - h * .62), (100, 140)], 0xf8c868); s.lamp.rect(97, 138, 2, 2, 0xfff0c8)
-def milo(s, k): s.put(posed(pets.cat_back('milo', 1, (0, .5, 1)[k]), {**pets.MILO, 'ink': 0x2c2a3c}), 124, 147)   # looking over the pond; his tail
+# looking over the pond; his tail
+def milo(s, k): s.put(posed(pets.cat_back('milo', 1, (0, .5, 1)[k]), {**pets.MILO, 'ink': 0x2c2a3c}), 124, 147)
 def frog(s, k):   # sitting; croaking; eyes shut
     x, y = 180, 125; s.ell(x + 9, y, 11, 2.4, 0x3c7450); s.rect(x + 2, y - 1, 12, 1, 0x5c9464); s.rect(x + 17, y - 2, 3, 2, 0xe8a0b0); shut = k == 2
     rows(s, x + 2, y - 10, ['..gg....gg..', '.gggg..gggg.' if shut else '.gygg..gygg.', '.gggGGGGggg.' if shut else '.gkgGGGGgkg.', 'GGGGGGGGGGGG', 'GGddddddddGG', '.GGllllllGG.', 'dGGllllllGGd', 'dGGGllllGGGd', '.ddGG..GGdd.'], dict(g=0x84b86c, G=0x6ca05c, y=0xf0e898, k=0x101a28, d=0x3c6c48, l=0xf8f4cc if k == 1 else 0xc8dc9c))

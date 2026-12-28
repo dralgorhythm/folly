@@ -4,20 +4,17 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// The C++ heap, in the external 16 MB SDRAM (0xC0000000), and the only one: a `new` before sdramHeapEnable() (in a
-// static constructor) stops the start, and tools/boot_check.py finds it. A bump allocator, and delete does nothing, on
-// purpose: start-up takes everything and nothing is taken afterwards, so there is nothing to reuse and no fragmentation
-// to manage. main() seals the heap before its loop. A `new` after that is a leak, so it is counted, and NEMDIAG.TXT
-// says so (late_allocs); on the host it fails a test (tests/app/HeapSeal.h). What is needed later must be taken at
-// start-up, once, and kept. It is cached (memory/Mpu.h), and a miss is a line fill over the 16-bit FMC bus: state
-// touched every sample belongs in DTCM (docs/HARDWARE_AUDIT.md).
+// The C++ heap, in the external 16 MB SDRAM, and the only one: a `new` before sdramHeapEnable() (in a static
+// constructor) stops the start (tools/boot_check.py finds it). A bump allocator whose delete does nothing, on purpose:
+// start-up takes everything, once. main() seals the heap before its loop; a `new` after that is a leak, counted in
+// NEMDIAG.TXT (late_allocs) and a failed test on the host (tests/app/HeapSeal.h). It is cached, but slow on a miss:
+// state touched every sample belongs in DTCM (docs/HARDWARE_AUDIT.md).
 namespace memory {
 
 constexpr uintptr_t kSdram = 0xC0000000u;
 constexpr size_t kSdramBytes = 16u * 1024u * 1024u;
 
-// call after memory::unpack(): the heap ends in what that copied on. It also clears .sdram_bss, the pages' notes,
-// behind which the heap begins
+// call after memory::unpack(). Also clears .sdram_bss, in front of the heap
 void sdramHeapEnable();
 size_t sdramHeapBytesUsed();
 size_t sdramHeapBytesFree();
@@ -25,7 +22,7 @@ void sdramHeapSeal();   // start-up is over
 struct LateAllocs {
     uint32_t count = 0, bytes = 0;
 };
-LateAllocs sdramHeapLate();   // taken since the seal: should stay 0
+LateAllocs sdramHeapLate();   // since the seal: should stay 0
 
 }   // namespace memory
 

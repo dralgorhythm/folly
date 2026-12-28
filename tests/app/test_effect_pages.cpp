@@ -1,19 +1,10 @@
 // BAD LINE, ICE, CHORUS's COMB, LAMP, SINGER and CREASE: every knob moves the page's picture, playing and standing
 // still. An argument names a folder for the pictures.
+#include "../core/Check.h"
 #include "ScreenStates.h"
 
 using namespace app;
 namespace {
-int fails = 0;
-#define CHECK(ok, ...) \
-    do { \
-        if (!(ok)) { \
-            printf("FAIL %d: ", __LINE__); \
-            printf(__VA_ARGS__); \
-            printf("\n"); \
-            ++fails; \
-        } \
-    } while (0)
 
 using Shot = std::vector<uint16_t>;
 Shot shot(Rig& r, int at = 29) {
@@ -108,6 +99,5 @@ int main(int argc, char** argv) {
         CHECK(differ(comb, page(core::unit::LaneChorus, kFeedback, fb, true)) > kSeen, "COMB is not CHORUS's shoals");
         if (argc > 1) write(std::string(argv[1]) + (fb < 0 ? "/COMB_hollow.ppm" : "/COMB_bright.ppm"), comb);
     }
-    if (!fails) printf("the staged effects' pages: ok\n");
-    return fails != 0;
+    return done();
 }

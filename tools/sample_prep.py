@@ -1,30 +1,24 @@
 #!/usr/bin/env python3
-"""Gets a folder of your own samples onto the card. Runs on your computer;
-nothing leaves it.
+"""Gets a folder of your own samples onto the card. It writes nothing anywhere but CARD. Needs numpy.
 
     sample_prep.py scan SRC[=FOLDER] [...] -o CARD [--list FILE] [--max-mb N] [--rate HZ]
     sample_prep.py --self-test
 
-For every .wav under SRC (or every path in --list, one per line, relative to the first SRC or absolute): read it (PCM 8/16/24/32 or
-float 32, any channel count, any rate), fold to mono, resample to 48 kHz, trim silence at both ends (a 1 ms lead and a 10 ms fade are
-kept), normalise the peak to -1 dBFS, and guess a role from the file's name and folders, else from its sound. Exact duplicates (same
-audio after all that) are written once. Out:
-    CARD/Sample/<FOLDER>/<name>.wav   48 kHz mono 16-bit. FOLDER is the role (app/Roles.h names: KICK SNARE HAT RIDE PERC TOM BASS
-                                      CHORD LEAD PAD) or one of BREAK FOLEY VOX; SRC=FOLDER puts everything from SRC in FOLDER instead
-                                      (a drum machine kept together as a kit; at most 11 characters, the board's category name). The
-                                      board's folder is its category today, so this works with no firmware change (route 2). Names are at most 23 printable ASCII characters
-                                      (app/SampleLib.h kSampleNameLen 24 with its NUL), unique in their folder.
-    CARD/Sample/<FOLDER>/TAGS.TXT     one line a file, tab-separated: file name, role, root note (MIDI, or -), loudness (RMS dBFS),
-                                      tempo (BPM from the name, or -), seconds. One per folder, so packs and your own never collide. The
-                                      device reads name, role and root at boot (app/SampleLib.h applyTags): BROWSE's ROLE, and a pitched
-                                      BASS/CHORD/LEAD/PAD sample tuned to the project's key.
-    CARD/Sample/REPORT.TXT            counts and sizes per folder, what was skipped and why, and the RAM rule (16.5): Floor and Motion
-                                      samples at most 1.5 s each; a kit's samples at most 1.5 MB.
---rate 22050 (or 11025) writes a lo-fi pack: the same files at that rate, so they take 2.2 (4.4) times less of the card and of the board's
-sample memory, sound like an old sampler, and need nothing from the firmware (it plays any rate). Loudness, role and root are still judged
-at 48 kHz. A second run onto the same card is fine if its folders are others (SRC=FOLDER): a folder's TAGS.TXT is the last run's.
-The card's 4,096-file and 64-folder limits (SampleLib.h) and --max-mb (default 2048) stop the scan with a message. Licences are yours to
-judge: this tool copies nothing anywhere but CARD. Needs numpy."""
+Takes every .wav under SRC (or in --list: one path a line, relative to the first SRC or absolute): PCM 8/16/24/32 or
+float 32, any channels, any rate. Makes it mono at 48 kHz, trims silence, normalises the peak to -1 dBFS, and guesses a
+role from the name and folders, else from the sound. Exact duplicates are written once. Out:
+    CARD/Sample/<FOLDER>/<name>.wav   16-bit. FOLDER is the role (app/Roles.h: KICK SNARE HAT RIDE PERC TOM BASS CHORD
+                                      LEAD PAD) or BREAK FOLEY VOX; SRC=FOLDER puts everything from SRC in FOLDER
+                                      instead (at most 11 characters). Names: at most 23 printable ASCII characters,
+                                      unique there
+    CARD/Sample/<FOLDER>/TAGS.TXT     one line a file, tab-separated: file name, role, root note (MIDI, or -), loudness
+                                      (RMS dBFS), tempo (BPM from the name, or -), seconds
+    CARD/Sample/REPORT.TXT            counts and sizes per folder, what was skipped and why, and what is too long for a
+                                      kit
+--rate 22050 (or 11025) writes a lo-fi pack, 2.2 (4.4) times smaller on the card and in memory.
+A second run onto the same card must use other folders (SRC=FOLDER): a folder's TAGS.TXT is the last run's. The scan
+stops at the card's 4,096 files or 64 folders (SampleLib.h) and at --max-mb (default 2048). Licences are yours to judge.
+"""
 import hashlib, os, re, struct, sys, tempfile
 
 try:
@@ -35,16 +29,17 @@ except ImportError:  # pragma: no cover
 RATE = 48000
 NAME_LEN = 23                 # app/SampleLib.h kSampleNameLen 24, less the NUL
 MAX_FILES, MAX_FOLDERS = 4096, 64   # app/SampleLib.h kMaxSamples, kMaxSampleCats
-MAX_SECONDS = 120             # board/Card.cpp readWav keeps at most 120 s
+MAX_SECONDS = 120  # board/Card.cpp readWav keeps no more
 SILENCE_DB = -60.0
-LATE_S, STRUCK_S = 0.005, 0.010   # a sound that is quiet for longer than the first and then hits within the second speaks late (to_attack)
+# quiet for longer than the first, then a hit within the second: it speaks late (to_attack)
+LATE_S, STRUCK_S = 0.005, 0.010
 PEAK_DB = -1.0
-SHORT_ROLES = {"KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM"}   # Floor and Motion: the 1.5 s rule
+SHORT_ROLES = {"KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM"}  # the 1.5 s rule
 SHORT_LIMIT = 1.5
 KIT_BYTES = 1.5 * 1024 * 1024
 FOLDERS = ["KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM", "BASS", "CHORD", "LEAD", "PAD", "BREAK", "FOLEY", "VOX"]
 
-# Name and folder words, first match wins. Order matters: "snare roll" is a snare, "808 kick" a kick, a "drum loop" a break.
+# First match wins, so order matters: "808 kick" is a kick, a "drum loop" a break.
 WORDS = [
     ("BREAK", r"break|breaks|loop|groove|amen|fill"),
     ("VOX", r"vox|vocal|voice|choir|chant|acapella|adlib|spoken|speech"),
@@ -69,7 +64,7 @@ NOTE_BASE = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 # ---------------------------------------------------------------- reading
 
 def read_wav(path):
-    """(samples as float64 mono in -1..1, rate) or raises ValueError."""
+    """(float64 mono in -1..1, rate), or raises ValueError."""
     with open(path, "rb") as f:
         data = f.read()
     if len(data) < 12 or data[:4] != b"RIFF" or data[8:12] != b"WAVE":
@@ -131,7 +126,7 @@ def db(v):
 
 
 def trim(x):
-    """Silence off both ends (below SILENCE_DB of full scale), keeping a 1 ms lead and fading the last 10 ms."""
+    """Silence off both ends, keeping a 1 ms lead and fading the last 10 ms."""
     if len(x) == 0:
         return x
     floor = 10 ** (SILENCE_DB / 20)
@@ -148,7 +143,7 @@ def trim(x):
 
 
 def to_attack(x):
-    """A struck sound from its attack: a recording's hiss or handling before the hit plays every note late. A sound that swells is left as it is."""
+    """A struck sound from its attack, without the hiss before it. A sound that swells is left as it is."""
     if not len(x):
         return x
     loud = np.abs(x) / max(1e-12, float(np.max(np.abs(x))))
@@ -173,7 +168,7 @@ def centroid(x):
 
 
 def root_note(x):
-    """MIDI note of a steady pitch (autocorrelation over 40 ms..240 ms in), or None if it has none."""
+    """The MIDI note of a steady pitch (autocorrelation over 40 ms..240 ms in), or None."""
     seg = x[int(0.04 * RATE): int(0.24 * RATE)]
     if len(seg) < 2048:
         return None
@@ -200,11 +195,11 @@ def note_from_name(text):
 
 def guess_role(rel, seconds, cent, root):
     name = os.path.splitext(os.path.basename(rel))[0].replace("_", " ")
-    for text in (name, rel.replace("_", " ")):        # the file's own name first, then its folders
+    for text in (name, rel.replace("_", " ")):  # the file's own name first, then its folders
         for folder, rx in WORD_RES:
             if rx.search(text):
                 return folder, "name" if text is name else "folder"
-    # by sound: long and pitched is a pad or a lead, long and not is a break or foley; short by brightness
+    # long and pitched is a pad, long and not a break; short by brightness
     if seconds > 4.0:
         return ("PAD" if root is not None else "BREAK"), "sound"
     if root is not None and root < 48:
@@ -219,8 +214,7 @@ def guess_role(rel, seconds, cent, root):
 
 
 def short_stem(rel):
-    """The file's name without the words it repeats from its folders ("Reverb LinnDrum Sample Pack_Kick" in a folder of that name
-    is "Kick"), so a 23-character card name keeps the part that tells samples apart."""
+    """The file's name without the words it repeats from its folders, so 23 characters keep what tells samples apart."""
     stem = os.path.splitext(os.path.basename(rel))[0]
     for d in sorted(rel.replace("\\", "/").split("/")[:-1], key=len, reverse=True):
         d = d.strip()
@@ -374,7 +368,7 @@ def self_test():
                 f.write(b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt " +
                         struct.pack("<IHHIIHH", 16, code, ch, rate, rate * ch * bits // 8, ch * bits // 8, bits) + b"data" + struct.pack("<I", len(pcm)) + pcm)
         save("BD 808 Long Name That Goes On And On.wav", np.concatenate([np.zeros(4410), kick]))
-        save("kick copy.wav", np.concatenate([np.zeros(4410), kick]))                 # same audio: a duplicate
+        save("kick copy.wav", np.concatenate([np.zeros(4410), kick]))  # a duplicate
         save("Closed HH 01.wav", np.random.default_rng(1).uniform(-0.5, 0.5, 4000) * np.exp(-np.arange(4000) / 600), 96000, 32, 2)
         save("mystery.wav", np.sin(2 * np.pi * 440 * np.arange(48000) / 48000) * 0.5, 48000)
         save("silence.wav", np.zeros(1000))

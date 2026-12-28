@@ -21,29 +21,22 @@ extern "C" void SystemClock_Config(void) {
     RCC_OscInitTypeDef RCC_OscInitStruct = {0};
     RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
 
-    /** Supply configuration update enable
-     */
     HAL_PWREx_ConfigSupply(PWR_LDO_SUPPLY);
 
-    /** Configure the main internal regulator output voltage
-     */
     __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE0);
 
     while (!__HAL_PWR_GET_FLAG(PWR_FLAG_VOSRDY)) {}
 
-    /** Initializes the RCC Oscillators according to the specified parameters
-     * in the RCC_OscInitTypeDef structure.
-     */
     RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSE;
     RCC_OscInitStruct.HSEState = RCC_HSE_ON;
     RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
     RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
     RCC_OscInitStruct.PLL.PLLM = 1;
-    // the option, unless a board session asks for the other
+    // a board session may ask for the other
     const bool mhz520 = board::sessionClock(DBOY_CPU_520 ? 520 : 550) == 520;
-    // 520 MHz: the ceiling without the CPUFREQ_BOOST option bit (8 MHz HSE x 65). Only the core, AXI and APB clocks
-    // move (AHB 260, APB 130); audio (PLL3), FMC/SDMMC (PLL2) keep theirs. 550 MHz (below) is in spec only with boost
-    // set.
+    // 520 MHz (8 MHz HSE x 65): the ceiling without the CPUFREQ_BOOST option bit. Only the core, AXI and APB clocks
+    // move (AHB 260, APB 130); audio (PLL3) and FMC/SDMMC (PLL2) keep theirs. 550 MHz (below) is in spec only with
+    // boost set.
     RCC_OscInitStruct.PLL.PLLN = mhz520 ? 65 : 68;
     RCC_OscInitStruct.PLL.PLLP = 1;
     RCC_OscInitStruct.PLL.PLLQ = 3;
@@ -53,8 +46,6 @@ extern "C" void SystemClock_Config(void) {
     RCC_OscInitStruct.PLL.PLLFRACN = mhz520 ? 0 : 6144;
     if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK) { Error_Handler(); }
 
-    /** Initializes the CPU, AHB and APB buses clocks
-     */
     RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK | RCC_CLOCKTYPE_SYSCLK | RCC_CLOCKTYPE_PCLK1 |
         RCC_CLOCKTYPE_PCLK2 | RCC_CLOCKTYPE_D3PCLK1 | RCC_CLOCKTYPE_D1PCLK1;
     RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_PLLCLK;
@@ -67,16 +58,12 @@ extern "C" void SystemClock_Config(void) {
 
     if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_3) != HAL_OK) { Error_Handler(); }
 
-    /** Enables the Clock Security System
-     */
     HAL_RCC_EnableCSS();
 }
 
 extern "C" void PeriphCommonClock_Config(void) {
     RCC_PeriphCLKInitTypeDef PeriphClkInitStruct = {0};
 
-    /** Initializes the peripherals clock
-     */
     PeriphClkInitStruct.PeriphClockSelection = RCC_PERIPHCLK_FMC | RCC_PERIPHCLK_SDMMC;
     PeriphClkInitStruct.PLL2.PLL2M = 1;
     PeriphClkInitStruct.PLL2.PLL2N = 30;
@@ -91,9 +78,8 @@ extern "C" void PeriphCommonClock_Config(void) {
     if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK) { Error_Handler(); }
 }
 
-// The two timers we use: the knobs' sampler (board/Input.cpp) and the backlight's wave (board/Dimmer.cpp). Each file
-// sets its own up; here they get their clock, from their reset state whatever the bootloader did with them. The stock
-// app starts eleven more, whose interrupts did nothing here.
+// The knobs' sampler (board/Input.cpp) and the backlight's wave (board/Dimmer.cpp), each set up in its file. Here they
+// get their clock and a reset, whatever the bootloader did with them.
 static void startTimers() {
     __HAL_RCC_TIM7_CLK_ENABLE();
     __HAL_RCC_TIM7_FORCE_RESET();
@@ -106,7 +92,6 @@ static void startTimers() {
 }
 
 extern "C" void System_Initialize() {
-    // Initialize HAL Modules
     MX_GPIO_Init();
     MX_DMA_Init();
     MX_FMC_Init();
@@ -117,15 +102,14 @@ extern "C" void System_Initialize() {
     startTimers();
 }
 
-// as the stock firmware. 1, as ST sets this memory family up, was no faster on cards 14 and 15 (#71)
+// as the stock firmware; 1, as ST sets this memory family up, was no faster
 constexpr uint32_t kSdramBurst = 2;
 
 extern "C" void Sdram_Start(uint32_t burst);
 extern "C" void Sdram_Initialize() { Sdram_Start(kSdramBurst); }
 
-// (burst: the memory's burst length, 1 or 2)
+// `burst`: the memory's burst length, 1 or 2
 extern "C" void Sdram_Start(uint32_t burst) {
-    // Configure Sdram
     SDRAM_HandleTypeDef* hsdram = &hsdram1;
     FMC_SDRAM_CommandTypeDef Command;
     __IO uint32_t tmpmrd = 0;

@@ -18,9 +18,8 @@ uint32_t resetFlags() {
 
 }   // namespace board
 
-// The audio transfer goes round by itself: left alone, a stopped board repeats its last 1.45 ms as a buzz until the
-// power goes. It runs on over zeros, so the codec keeps its clocks and doesn't click. Interrupts are off, so nobody
-// fills it again.
+// The audio transfer runs by itself: a stopped board would repeat its last 1.45 ms as a buzz. Over zeros the codec
+// keeps its clocks and doesn't click. Interrupts are off, so nobody fills it again.
 extern "C" void crashSilence(void) {
     __disable_irq();
     for (volatile uint32_t& s : dmaBuffers.tx) s = 0;   // uncached (memory::mpuConfigure)
@@ -29,7 +28,7 @@ extern "C" void crashSilence(void) {
 
 extern "C" {
 extern uint32_t _estack;   // from the linker script
-volatile uint32_t gCrashAliveMs = 0;   // the last sign of progress, by crashAlive()
+volatile uint32_t gCrashAliveMs = 0;   // written by crashAlive()
 void crashAlive(void) { gCrashAliveMs = HAL_GetTick(); }
 }
 
@@ -103,7 +102,7 @@ constexpr uint32_t kDrillWays = 5;
 
 void crashDrillArm(bool fresh) {
     const uint32_t step = fresh ? 0u : RTC->BKP16R;
-    // all done: a crash from here on is a real one, and ends the run
+    // a crash from here on is a real one
     RTC->BKP16R = step >= kDrillWays ? kDrillWays + 1u : step;
     gDrill = true;
 }
@@ -121,14 +120,14 @@ static void drill(uint32_t now) {
         case 0: *(volatile uint32_t*)0xFFFFFFF0u = 0; break;   // nothing there: a fault
         case 1: Error_Handler(); break;
         case 2:
-            while (true) { __NOP(); }   // the main loop stuck, the sound still running
+            while (true) { __NOP(); }
         case 3:
             __disable_irq();
             while (true) { __NOP(); }   // everything stopped
         default:
             __set_MSP(0x1FFFFF00u);
             __asm volatile("push {r0-r7}");
-            break;   // a stack run out of its memory
+            break;   // a stack overflow
     }
 }
 #else
@@ -155,7 +154,7 @@ void crashService() {
 
 extern "C" {
 
-// From Error_Handler (board.cpp): who called it.
+// From Error_Handler (board.cpp).
 void crashHalt(uint32_t caller) {
     board::CrashRecord c;
     c.kind = board::Crash::Halt;
@@ -163,7 +162,7 @@ void crashHalt(uint32_t caller) {
     board::crashed(c);
 }
 
-// The 1 ms tick, with the frame of what it interrupted: the main loop, as the tick has the lowest priority.
+// With the frame of what it interrupted: the main loop, as the tick has the lowest priority.
 __attribute__((used)) void crashTick(const uint32_t* frame) {
     HAL_IncTick();
     if (!board::gGuarding) return;
@@ -198,7 +197,7 @@ __attribute__((naked)) void SysTick_Handler(void) { __asm volatile("mrs r0, msp\
 
 extern "C" {
 
-// A fault takes the whole stack for itself: the one it came on may be what ran out.
+// A fault starts a fresh stack: the one it came on may be what ran out.
 __attribute__((naked)) void HardFault_Handler(void) {
     __asm volatile("mrs r0, msp\n ldr r1, =_estack\n msr msp, r1\n isb\n b crashFault\n .ltorg\n");
 }

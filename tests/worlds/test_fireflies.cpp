@@ -7,24 +7,15 @@
 #include <string>
 #include <vector>
 
+#include "../core/Check.h"
 #include "FirefliesBounds.h"
 #include "GrooveProxy.h"
+#include "HitGolden.h"
 #include "gfx/Canvas.h"
 #include "worlds/Fireflies.h"
 #include "worlds/Registry.h"
 #include "worlds/Transport.h"
 #include "worlds/WorldHost.h"
-
-static int g_fail = 0;
-#define CHECK(c, ...) \
-    do { \
-        if (!(c)) { \
-            ++g_fail; \
-            printf("FAIL %s:%d: ", __FILE__, __LINE__); \
-            printf(__VA_ARGS__); \
-            printf("\n"); \
-        } \
-    } while (0)
 
 using namespace worlds;
 using groove::Hits;
@@ -366,21 +357,6 @@ static void testFace() {
 }
 
 // FNV-1a over every hit of a run.
-static uint64_t hashOf(const Hits& hs) {
-    uint64_t x = 1469598103934665603ull;
-    auto mix = [&](uint32_t v) {
-        for (int i = 0; i < 4; ++i) {
-            x ^= (v >> (8 * i)) & 255;
-            x *= 1099511628211ull;
-        }
-    };
-    for (const groove::Hit& h : hs) {
-        mix(h.tick);
-        mix((uint32_t)h.channel << 24 | h.vel << 16 | h.value << 8 | h.rank);
-    }
-    return x;
-}
-
 // COUNT flies fireflies in and out, each in kArrive ticks.
 static void testArrivals() {
     Slot s;
@@ -416,40 +392,7 @@ static void testArrivals() {
     CHECK(!st.here[7] && st.here[0] == fireflies::kArrive && !st.moving, "and gone: %d", st.here[7]);
 }
 
-static void testGoldens(const char* path) {
-    std::string now;
-    for (int p = 0; p < fireflies::kPresets; ++p)
-        for (uint32_t seed : kSeeds) {
-            const Run r = run(preset(p), seed, bounds::kBars);
-            char line[128];
-            snprintf(line, sizeof line, "%s %u %zu %016llx\n", fireflies::kPreset[p].name, seed, r.hits.size(),
-                     (unsigned long long)hashOf(r.hits));
-            now += line;
-        }
-    if (getenv("DBOY_UPDATE_GOLDEN")) {
-        FILE* f = fopen(path, "wb");
-        CHECK(f, "cannot write %s", path);
-        if (f) {
-            fputs(now.c_str(), f);
-            fclose(f);
-        }
-        printf("  wrote %s\n", path);
-        return;
-    }
-    std::string want;
-    if (FILE* f = fopen(path, "rb")) {
-        char b[4096];
-        size_t n;
-        while ((n = fread(b, 1, sizeof b, f)) > 0) want.append(b, n);
-        fclose(f);
-    }
-    CHECK(now == want, "hit goldens differ from %s; got:\n%s", path, now.c_str());
-}
-
 int main() {
-    // Next to this file, so the host and the WASM build (NODERAWFS) read the same one.
-    std::string golden = __FILE__;
-    golden = golden.substr(0, golden.find_last_of('/') + 1) + "golden/fireflies_hits.golden";
     testScattered();
     testFlams();
     testLocked();
@@ -463,7 +406,8 @@ int main() {
     testHitCap();
     testFace();
     testArrivals();
-    testGoldens(golden.c_str());
-    printf(g_fail ? "worlds: %d FAILED\n" : "worlds: all passed\n", g_fail);
-    return g_fail ? 1 : 0;
+    groove::testGolden(fireflies::kDesc, kSeeds, [](int p, uint32_t seed, uint8_t mischief) {
+        return run(preset(p), seed, bounds::kBars, mischief).hits;
+    });
+    return done();
 }

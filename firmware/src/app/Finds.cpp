@@ -9,7 +9,7 @@
 namespace app {
 namespace {
 
-constexpr int kSparseHits = 4;   // hits a bar, at most
+constexpr int kSparseHits = 4;   // a bar, at most
 constexpr int kBeatTaps = 4;   // taps that make a beat
 constexpr int kMischief = 90;   // of 127
 constexpr int kWetSend = 24;   // of 127: a send that can be heard
@@ -37,7 +37,7 @@ LaneBits givenTo(const FindsIn& in) {
         return heardFrom(h) == SRC_WORLD && worldOf(in, h.world) == World;
     });
 }
-LaneBits moved(const FindsIn& in) {   // by a World, on MOD
+LaneBits moved(const FindsIn& in) {   // by a World
     return lanesWhere([&](int l) {
         for (const Mover& m : in.pj.sounds[l].movers)
             if (moverSlot(m.source) >= 0 && m.depth && worldOf(in, moverSlot(m.source)) != core::kNoUnit) return true;
@@ -137,7 +137,7 @@ LaneBits tappedIn(const FindsIn& in) {
 LaneBits backAgain(const FindsIn& in) { return in.redone ? kAllLanes : 0; }
 LaneBits bent(const FindsIn& in) { return in.bent ? kAllLanes : 0; }
 
-struct Sum {   // FNV-1a
+struct Sum {
     uint32_t h = 2166136261u;
     void add(const void* p, size_t n) {
         for (const uint8_t* b = static_cast<const uint8_t*>(p); n--; ++b) h = (h ^ *b) * 16777619u;
@@ -350,7 +350,7 @@ void Finds::tick(const FindsIn& now, const Transport& tp, bool heard) {
     in.borrowed =
         (tp.chordFlags & (kChordBorrow | kChordTurn)) == kChordBorrow && !(borrowGiven_[in.ground] >> tp.chordSlot & 1);
     in.rewritten = in.ground == printGround_ ? rewritten_ : 0;
-    // Then what a lane does may be the song's doing.
+    // What a lane does may then be the song's doing.
     const bool songs = tp.songKit.on || (tp.songPlaying && (tp.knobs.n || tp.cards.any()));
     for (int s = 0; s < kTableSlots; ++s) in.ownCard |= !tp.songPlaying && isMinted(tp.cards.idAt((CardSlot)s));
     for (int r = 0; r < kFinds; ++r) {
@@ -359,13 +359,13 @@ void Finds::tick(const FindsIn& now, const Transport& tp, bool heard) {
         Going& g = going_[r];
         LaneBits does;
         if (row.when == FindRow::Hand) does = row.lanes(in);
-        else {   // once a step
+        else {
             if (looks) says_[r] = songs ? 0 : (LaneBits)(row.lanes(in) & ~given_[in.ground][r]);
             does = says_[r];
         }
         const bool lasted = g.lanes && step - g.since >= row.steps && (g.lanes & g.struck);
         bool won = false;
-        if (g.lanes && !(g.lanes & does)) {   // over
+        if (g.lanes && !(g.lanes & does)) {
             won = lasted && row.end == FindRow::AsItIsLetGo;
             g = Going{};
         } else if (g.lanes) {
@@ -398,7 +398,7 @@ void Finds::print(Str<kText>& o) const {
 }
 
 void Finds::parse(const char* t) {
-    constexpr int kMostId = 255;   // a byte
+    constexpr int kMostId = 255;
     while (*t) {
         int id = 0;
         for (; *t >= '0' && *t <= '9' && id <= kMostId; ++t) id = id * 10 + (*t - '0');

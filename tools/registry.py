@@ -1,21 +1,25 @@
-"""The engines and Worlds the firmware has, read from its registries (engines/Registry.cpp, worlds/Registry.cpp), so that a new one is a row there
-and no list in the tools. A row inside an #if is staged: the default build hasn't got it, so the factory's briefs can't name it yet."""
+"""The engines and Worlds the firmware has, read from its registries (engines/Registry.cpp, worlds/Registry.cpp). A row
+inside an #if is staged: the default build lacks it, so the factory's briefs can't name it.
+"""
 import os, re
 from collections import namedtuple
 
 SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "firmware", "src")
-Unit = namedtuple("Unit", "name id file staged flags")   # name: as the player reads it; id: its core::unit name; file: its source; staged: the option its row waits for, or ""; flags: an engine's
+# name: as the player reads it; id: its core::unit name; file: its source; staged: the option its row waits for, or "";
+# flags: an engine's
+Unit = namedtuple("Unit", "name id file staged flags")
 
 
 def flat(path):
-    """A source file as one line with no comments: a pattern reads it the same however it is laid out."""
+    """A source file as one line with no comments, so that its layout doesn't matter."""
     with open(path, encoding="utf-8") as f:
         text = re.sub(r'("(?:[^"\\\n]|\\.)*")|//[^\n]*|/\*.*?\*/', lambda m: m[1] or " ", f.read(), flags=re.S)
     return re.sub(r"\s*([{}])\s*", r"\1", re.sub(r"\s+", " ", text))
 
 
 def units(folder):
-    """Every row of a folder's registry, in its order. ValueError: a row whose file or descriptor is not where they all are."""
+    """Every row of a folder's registry, in order. ValueError: a row whose file or descriptor is not where they all
+    are."""
     at = os.path.join(SRC, folder)
     with open(os.path.join(at, "Registry.cpp"), encoding="utf-8") as f:
         rows = re.search(r"kRows\[\] = \{(.*?)\n?\};", f.read(), re.S)
@@ -45,4 +49,5 @@ def worlds():
     return [w for w in units("worlds") if w.id != "Transport"]
 
 
-ONE_NOTE = tuple(e.name for e in engines() if "kOneObject" in e.flags)   # one object that rings: a new note takes the last one's place
+# one object that rings: a new note takes the last one's place
+ONE_NOTE = tuple(e.name for e in engines() if "kOneObject" in e.flags)

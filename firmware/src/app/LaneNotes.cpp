@@ -58,7 +58,7 @@ void LaneNotes::chordOf(int step) {
 int LaneNotes::at(const lens::Lane& l, int songStep, lens::Spelt sp, int chord, int inv, int spread, int* out) {
     const Follow f = gridOf(l.lens);
     const int tonic = laneTonic(ln_.root, pj_.key);
-    const bool reads = l.lens == Follow::Chord || l.lens == Follow::ToChord;   // the other lenses ask for no chord
+    const bool reads = l.lens == Follow::Chord || l.lens == Follow::ToChord;   // the other lenses need no chord
     if (reads) chordOf(songStep);
     const lens::Chord c{root_, bass_, iv_, tri_, tag_, n_ ? n_ : stackNotes(g_.prog.stack)};
     int tones[kMaxChordNotes];

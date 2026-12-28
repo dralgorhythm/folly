@@ -13,9 +13,9 @@ struct Cell {
     Text value;
     Str<8> dest;   // the note after a step offset, in the accent colour
     Str<16> tag;   // T1..B4, LOCK, INFO, a cost badge
-    Toast why = kNoToast;   // why a disabled (dis) cell can't be turned; Ui::turn says it
+    Toast why = kNoToast;   // why a `dis` cell can't be turned; Ui::turn says it
 
-    uint32_t col = 0;   // accent override (0xRRGGBB), 0 = the page accent
+    uint32_t col = 0;   // 0xRRGGBB, 0 = the page accent
     float bar = -1.0f;   // 0..1, < 0 = none
     bool middle = false;   // the bar starts in its middle: a value with a side
     bool idle = false;   // dimmed: no effect in the patch as it stands, but still turnable

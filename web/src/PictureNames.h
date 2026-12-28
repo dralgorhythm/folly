@@ -1,6 +1,6 @@
 // Which unit or picture a baked backdrop belongs to, by its file's name: the browser and the host tests hold the
 // pictures by name, the card by number (tools/make_sd_content.py). A picture that is no World's or engine's must have a
-// row here (tests/app/ScreenStates.h stops at one that has none).
+// row here (tests/app/ScreenStates.h).
 #pragma once
 #include <strings.h>
 

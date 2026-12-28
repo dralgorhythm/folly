@@ -18,7 +18,7 @@ constexpr int kBlock = 32;
 constexpr uint32_t kRate = 44100;
 // effects ring on until this long is silent (a delay's gap can be 1.5 s), or for this long at most
 constexpr uint32_t kTailMost = 12 * kRate, kTailQuiet = 2 * kRate;
-constexpr uint32_t kDrainMost = 6 * kRate;   // the longest wait for older sound to die away
+constexpr uint32_t kDrainMost = 6 * kRate;   // for older sound to die away
 constexpr float kSilence = 1.0f / 16384.0f;
 
 void folderOf(const Project& pj, Str<48>& out) {
@@ -40,7 +40,7 @@ struct FileSink : ByteSink {
     bool write(const void* d, size_t n) override { return f.write(d, n); }
 };
 
-// The Ground once through, in frames, or the song row once through (app::kRowSong)
+// In frames: the Ground once through, or the song row (app::kRowSong)
 double songLength(const Project& pj, int song) {
     if (song == app::kRowSong) return app::rowSamples(pj, kRate);
     return (pj.grounds[song].bars * cap::kStepsPerBar * 60.0 / app::bpmOf(pj, pj.grounds[song]) / 4.0 * kRate);
@@ -94,14 +94,14 @@ bool SongExport::start(int kind, int song) {
         savedRow_ = tp_.playRow;
         savedRep_ = tp_.repLeft;
         savedFeeds_ = tp_.songKit.feeds;
-        // (whoever starts a render has read the samples of the row's kits: nothing is read midway)
+        // whoever starts a render has read the samples of the row's kits: nothing is read midway
         tp_.songKit.feeds = false;
         savedNext_ = tp_.nextPat;
         savedStart_ = tp_.startRow;
         savedDegrade_ = inst_.autoDegrade();
         tp_.fill = 0;
         tp_.rests = 0;
-        tp_.fillLanded = 0;   // nor a FILL
+        tp_.fillLanded = 0;
         inst_.setAutoDegrade(false);
         inst_.setRendering(true);
     }
@@ -247,7 +247,7 @@ bool SongExport::step(ExportStatus& s, int blocks) {
         finish(EXPORT_DONE);
         s.result = result_;
         return false;
-    }   // (written in one go)
+    }
     if (cancel_) {
         finish(EXPORT_STOPPED);
         s.result = result_;

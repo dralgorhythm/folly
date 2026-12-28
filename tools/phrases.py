@@ -1,27 +1,27 @@
 #!/usr/bin/env python3
-"""The factory phrases as data: content/phrases/factory.json holds them, this
-tool checks them and bakes them. Flash is tight, so only the few marked `builtin` are compiled in (firmware/src/app/PhraseTable.inc, which
-app/FactoryPhrases.cpp unpacks at start-up: a card-less instrument still scrolls one of each KIND); the rest ship on the card as project
-files of phrases, content/made/phrases/FACTORYn.PHR, which make_sd_content.py puts in /FOLLY/PHRASES and board::Card::readPhrases reads
-(their ids kept). PhraseTableAll.inc holds every phrase for the host: tests/app/phrase_card.cpp writes the .PHR files from it.
+"""Checks and bakes the factory phrases of content/phrases/factory.json.
 
-    tools/phrases.py check        exit 1 on a finding (and when PhraseTable*.inc is stale)
-    tools/phrases.py gen          writes firmware/src/app/PhraseTable.inc and PhraseTableAll.inc
-    tools/phrases.py card         writes content/made/phrases/*.PHR, which are not in git: the host build does it, after it built
-                                  tests/build/phrase_card from the table (tools/card_files.py)
+    tools/phrases.py check        exit 1 on a finding, or when PhraseTable*.inc is stale
+    tools/phrases.py gen          writes firmware/src/app/PhraseTable.inc (compiled in) and PhraseTableAll.inc (every
+                                  phrase, for the host)
+    tools/phrases.py card         writes those not compiled in to content/made/phrases/*.PHR, not in git, with
+                                  tests/build/phrase_card, which the host build makes from the table
+                                  (tools/card_files.py)
     tools/phrases.py --self-test  planted faults are each reported
 
-A phrase: id (stable, append-only, 1..999: card and kept phrases take 1000 up), name (the device's, capitals, at most 11 characters),
-kind (a phrase KIND, app/Roles.h: kick snare hat perc bass chord lead arp), pole (Dust, Haunt or Glitch: the palette's three), for (the Starter
-that deals it, its card key, as the 16.11 table lists), builtin (true: compiled in, as is any a Starter's lane names; one of each KIND, at most BUILTIN_MAX), and its steps:
-    hits    one character a step, its length the phrase's (1..64): X accent, x hit, o ghost, 2 3 4 a ratchet of that many, y a hit every 2nd
-            time round, z one every 4th (a turnaround, as in a Starter's hits), . rest, and _ to hold the note before it one step more
-            (app/Model.h gateOf: past four steps, whole steps)
-    notes   one per hit, repeated: scale degrees on a lead (it follows the key), chord tones on a bass, chord or arp (they follow the chord).
-            Drum kinds carry none. A chord phrase's hits play the whole chord (F02 voices a CHORD-kind phrase as the lane's chord)
-    micro   one per hit, repeated: ticks late (+) or early (-), lim::kMicro; prob the same in %; gate the hit's gate in 32nds of a step
-How a phrase should play, before any of these fields: docs/SONGWRITING.md.
-The rules for a phrase's character and velocity are FactoryPhrases.cpp's unpack, mirrored here only to check gate lengths.
+A phrase (how one should play: docs/SONGWRITING.md):
+    id      stable, append-only, 1..999 (card and kept phrases take 1000 up)
+    name    capitals, at most 11 characters
+    kind    a phrase KIND (app/Roles.h): kick snare hat perc bass chord lead arp
+    pole    Dust, Haunt or Glitch
+    for     the card key of the Starter that deals it
+    builtin true: compiled in, as is any a Starter's lane names; one of each KIND, at most BUILTIN_MAX
+    hits    one character a step, 1..64: X accent, x hit, o ghost, 2 3 4 a ratchet, y every 2nd time round, z every 4th,
+            . rest, _ holds the note before it a step more (app/Model.h gateOf: past four steps, whole steps)
+    notes   one per hit, repeated: scale degrees on a lead, chord tones on a bass, chord or arp; none on a drum kind. A
+            chord phrase's hits play the whole chord
+    micro   one per hit, repeated: ticks late (+) or early (-), lim::kMicro; prob the same in %; gate in 32nds of a step
+Character and velocity rules are FactoryPhrases.cpp's unpack, mirrored here only to check gate lengths.
 """
 import collections, copy, json, os, re, sys
 
@@ -32,12 +32,12 @@ TABLE = os.path.join(REPO, "firmware", "src", "app", "PhraseTable.inc")
 TABLE_ALL = os.path.join(REPO, "firmware", "src", "app", "PhraseTableAll.inc")
 CARD = os.path.join(REPO, "content", "made", "phrases")
 BAKER = os.environ.get("PHRASE_CARD", os.path.join(REPO, "tests", "build", "phrase_card"))
-BUILTIN_MAX = 12   # phrases compiled in (the flash freeze): the rest are card files
+BUILTIN_MAX = 12  # compiled in, to save flash
 KINDS = {"kick": "Kick", "snare": "Snare", "hat": "Hat", "perc": "Perc", "bass": "Bass", "chord": "Chord", "lead": "Lead", "arp": "Arp"}
 PITCHED = {"bass", "chord", "lead", "arp"}
 POLES = ("Dust", "Haunt", "Glitch")
 HITS, HOLD = set("Xxo234yz."), "_"
-MAX_STEPS, NAME, ID_HI = 64, 11, 999          # core/Capacity.h kPhraseSteps, app/Model.h kPhraseName - 1, the factory's ids
+MAX_STEPS, NAME, ID_HI = 64, 11, 999  # core/Capacity.h kPhraseSteps, app/Model.h kPhraseName - 1, the factory's ids
 NOTE, MICRO, PROB, GATE, MAX_HOLD = (-24, 24), (-12, 11), (0, 100), (1, 127), 63   # app/Model.h lim::
 POLE_SHARE = (0.28, 0.39)                     # about a third each
 
@@ -113,7 +113,7 @@ def cstr(s):
 
 
 def compiled(data, deck):
-    """The phrases the firmware compiles in: the builtin ones, and those a Starter's lanes name (it plays without a card)."""
+    """The phrases compiled in: the builtin ones, and those a Starter's lanes name (it plays without a card)."""
     briefs = [c.get("brief") or {} for c in deck["cards"]]
     lanes = [ln for b in briefs for ln in b.get("lanes", [])] + [ln for b in briefs for p in b.get("parts", []) for ln in p["lanes"].values() if ln]
     named = {ln.get("phrase") for ln in lanes}
@@ -121,7 +121,7 @@ def compiled(data, deck):
 
 
 def table(phrases, what):
-    """The C++ of firmware/src/app/PhraseTable.inc (the ones compiled in) or PhraseTableAll.inc (every one)."""
+    """The C++ of PhraseTable.inc (those compiled in) or PhraseTableAll.inc (every one)."""
     pools = {"notes": [], "micro": [], "prob": []}
     rows = []
     for p in phrases:
@@ -142,7 +142,7 @@ def table(phrases, what):
 
 
 def card_files():
-    """{name: bytes} of the .PHR files tests/build/phrase_card writes now (every phrase that is not compiled in)."""
+    """{name: bytes} of the .PHR files tests/build/phrase_card writes now."""
     import subprocess, tempfile
     if not os.path.exists(BAKER):
         sys.exit("phrases: %s is not built (cmake --build tests/build --target phrase_card)" % BAKER)
@@ -214,7 +214,8 @@ def main(argv):
         for f, b in files.items():
             open(os.path.join(CARD, f), "wb").write(b)
             print("wrote content/made/phrases/%s" % f)
-        open(os.path.join(CARD, ".made"), "w").write("".join(f + "\n" for f in files))   # the build's stamp, and tools/card_files.py's list
+        # the build's stamp, and tools/card_files.py's list
+        open(os.path.join(CARD, ".made"), "w").write("".join(f + "\n" for f in files))
         return 0
     if argv[1] == "check" and not errs:
         for path, text in tables:

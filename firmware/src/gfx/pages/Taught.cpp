@@ -16,7 +16,7 @@ constexpr uint32_t kQuiet = 0xb8a890, kTrack = 0x4a4468, kStands = 0xb8b2cc;
 struct Turns {
     Text knob, where;
     int lane = -1;
-};   // the knob's name, whose it is, and its lane
+};
 
 Turns turnsWhat(const Project& pj, int ground, const app::KnobRef& r) {
     using app::KnobRef;
@@ -47,7 +47,6 @@ void drawTaught(Canvas& cv, const Ui& ui) {
         of.num(n).add(" of ").num(cap::kLearned);
         cv.text(F::kMono400_16, kWidth - kEdge, head, of.c_str(), kQuiet, Align::Right);
     }
-    // the row stays in the middle of a long list
     const int first = n <= kRows ? 0 : clampi(row - kRows / 2, 0, n - kRows);
     for (int i = first; i < n && i < first + kRows; ++i) {
         const app::Learned& l = list.at(i);

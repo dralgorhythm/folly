@@ -93,7 +93,7 @@ void ProjectMode::bindings(Bind b[8]) const {
     } else setBind(b, 5, PackAt);
 }
 
-// The session's choice, or Ground 1 when it is the song and the row has gone.
+// The session's choice; Ground 1 when that is an emptied song.
 int ProjectMode::exportSong() const {
     const int s = p_.exportSession().song();
     return s == kRowSong && !p_.project().rowLen ? 0 : s;
@@ -244,7 +244,7 @@ bool ProjectMode::apply(const Bind& bd, int d) {
             LearnedSpot s;
             taughtAt_ = p_.clock().nowMs();
             if (!spot(s)) return true;
-            // a World's setting is a run of values: from the one a controller gives it
+            // a World's setting covers a run of controller values: start from the one it is sent as
             const int from = tempGet(p_.project(), at(s)), start = ccOf(s, from),
                       was = s.world ? ccValue(s, start) : from;
             int cc = start + (s.down ? -d : d), to = was;
@@ -265,12 +265,12 @@ bool ProjectMode::apply(const Bind& bd, int d) {
                 p_.slot_ = to;
                 return true;
             }
-            // The knob passes the empty slots after the first; the arrows go through them.
+            // The knob skips the empty slots after the first; the arrows go through them.
             if (sg > 0 ? p_.slot_ >= firstFree() : p_.slot_ >= kCardSlots)
                 p_.slot_ = sg > 0 ? kCardSlots : clampi(firstFree(), 0, kCardSlots - 1);
             else p_.slot_ = clampi(p_.slot_ + sg, kDemoRow, kCardSlots);
             return true;
-        case PackAt: {   // from above them the first pack's, from below them the last one's
+        case PackAt: {   // from the rows above, the first pack; from below, the last
             const int at = starter() >= 0 ? packOf(starter()).pack : p_.slot_ < kNewRow ? -1 : kStarterPackCount;
             const int to = at + sg;
             if (to >= 0 && to < kStarterPackCount) p_.slot_ = kNewRow + packFirst(to);

@@ -1,6 +1,5 @@
-// The two largest objects, made after the unpacking and not before main(): their constructors are 8 KB of code that
-// runs once, which the linker script packs (.packed) and keeps out of the constructors that run first;
-// memory::makeLate() runs them. Nothing may use one of these before startAndLoop().
+// The two largest objects, made after the unpacking and not before main(): the linker script packs their constructors
+// (.packed), and memory::makeLate() runs them. Nothing may use either before startAndLoop().
 #include "board/Device.h"
 #include "memory/Packed.h"
 #include "memory/PackedForm.h"

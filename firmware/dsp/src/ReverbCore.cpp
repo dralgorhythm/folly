@@ -8,10 +8,10 @@ namespace nemesis::dsp {
 namespace {
 constexpr Real kTwoPi = 6.283185307179586476925286766559;
 
-// The tonal shelf's pole at most: 0.7 is a boost of 5.7× (15 dB) at Nyquist, however dark the damping.
+// The tonal shelf's pole at most: a boost of 15 dB at Nyquist, however dark the damping.
 constexpr Real kMaxTonalCorrectionB = 0.7;
 
-// Multiples of the golden ratio spread any number of LFO phases about evenly round the circle.
+// Multiples of the golden ratio spread any number of phases about evenly round the circle.
 constexpr Real kPhaseSpread = 0.61803398874989484820458683436564;
 
 Real clampD(Real v, Real lo, Real hi) noexcept { return v < lo ? lo : (v > hi ? hi : v); }
@@ -26,8 +26,7 @@ bool isPrimeInt(int n) noexcept {
     return true;
 }
 
-// The prime nearest to `want` in [lo, hi] that no earlier line took: different primes share no factor, so no echoes
-// line up.
+// The prime nearest to `want` in [lo, hi] that no earlier line took, so no echoes line up.
 int pickDistinctPrime(Real want, const Real* taken, int takenCount, int lo, int hi) noexcept {
     if (hi < lo) return lo;
 
@@ -48,7 +47,7 @@ int pickDistinctPrime(Real want, const Real* taken, int takenCount, int lo, int 
                 }
             if (!used) return c;
 
-            if (r == 0) break;   // both signs are the same number
+            if (r == 0) break;
         }
     }
     return centre;
@@ -80,7 +79,7 @@ Real ReverbCore::decayGainFor(Real delaySamples, Real rt60Seconds, Real fs) noex
 DBOY_COLD void ReverbCore::prepare(Real sampleRate, Real maxLineDelayMs, Real maxPreDelayMs) {
     sampleRate_ = sampleRate > 0.0 ? sampleRate : 48000.0;
 
-    // The longest delay, the modulation's depth and the read's neighbour, up to a power of two for masking.
+    // A power of two for masking, over the longest delay, the modulation's depth and the read's neighbour.
     const Real wantLine = clampD(maxLineDelayMs, 1.0, 1.0e6) * sampleRate_ * 0.001;
     const Real need = wantLine + kMaxModDepthSamples + 2.0;
 
@@ -113,7 +112,7 @@ DBOY_COLD void ReverbCore::prepare(Real sampleRate, Real maxLineDelayMs, Real ma
     const int maxDiffSamples = static_cast<int>(kMaxDiffuserMs * sampleRate_ * 0.001) + 1;
     for (auto& ap : diffusers_) ap.prepare(maxDiffSamples);
 
-    // Defaults a caller may set over: lines from 20 to 80 ms. All of one length would be a comb.
+    // Defaults a caller may set over: lines from 20 to 80 ms.
     for (int i = 0; i < kLines; ++i) {
         const Real frac = static_cast<Real>(i) / static_cast<Real>(kLines - 1);
         requestedDelay_[static_cast<std::size_t>(i)] = (20.0 + 60.0 * frac) * sampleRate_ * 0.001;
@@ -125,7 +124,7 @@ DBOY_COLD void ReverbCore::prepare(Real sampleRate, Real maxLineDelayMs, Real ma
     // An impulse puts unit energy into the network, and each side's tap is level-neutral for uncorrelated lines.
     const Real m = static_cast<Real>(kLines);
     inputGain_ = 1.0 / std::sqrt(m);
-    constexpr Real kTapLift = 1.12;   // the level the lines' shared mode added before the taps alternated in sign
+    constexpr Real kTapLift = 1.12;   // makes up for the lines' shared mode, which the alternating taps cancel
     tapGain_ = std::sqrt(2.0 / m) * kTapLift;
 
     dirty_ = true;
@@ -135,7 +134,7 @@ DBOY_COLD void ReverbCore::prepare(Real sampleRate, Real maxLineDelayMs, Real ma
 void ReverbCore::reset() noexcept {
     for (Real& s : lineBuf_) s = 0.0;
     for (Real& s : preBuf_) s = 0.0;
-    clearPos_ = 0;   // a whole reset() ends any resetSome() under way
+    clearPos_ = 0;   // ends any resetSome() under way
     resetState();
 }
 
@@ -156,7 +155,7 @@ void ReverbCore::resetState() noexcept {
 
     writePos_ = 0;
     prePos_ = 0;
-    glide_ = false;   // nothing left to fade
+    glide_ = false;
     moving_ = -1;
 
     for (int i = 0; i < kLines; ++i) {
@@ -244,7 +243,6 @@ void ReverbCore::resolveControls() noexcept {
         lfoSin_ = 0.0;
     }
 
-    // Different primes here too.
     {
         std::array<Real, kDiffusers> taken{};
         const int dLo = 1;
@@ -262,10 +260,10 @@ void ReverbCore::resolveControls() noexcept {
 
 // One chunk of a glide: ends the moving line's fade, starts the next line's, and writes the stand-in a chunk ahead.
 void ReverbCore::glideChunk() noexcept {
-    constexpr int kAhead = kControlChunk + 1;   // the samples from one chunk boundary to the next
-    const int standIn = lineSize_ - kStandIn;   // the stand-in's near end, samples back from the write head
+    constexpr int kAhead = kControlChunk + 1;   // from one chunk boundary to the next
+    const int standIn = lineSize_ - kStandIn;   // its near end, samples back from the write head
 
-    if (moving_ >= 0 && fadePos_ >= kFade + kSwing + 2)   // (its swing reads back over the fade's end)
+    if (moving_ >= 0 && fadePos_ >= kFade + kSwing + 2)   // its swing reads back over the fade's end
     {
         lineDelay_[static_cast<std::size_t>(moving_)] = static_cast<Real>(to_ + kSwing / 2);
         moving_ = -1;
@@ -277,7 +275,7 @@ void ReverbCore::glideChunk() noexcept {
         if (lineDelay_[u] == target_[u]) continue;
         moving_ = i;
         fadePos_ = 0;
-        from_ = static_cast<int>(lineDelay_[u]) - kSwing / 2;   // the near end of the read's swing, before and after
+        from_ = static_cast<int>(lineDelay_[u]) - kSwing / 2;   // the near end of the read's swing
         to_ = static_cast<int>(target_[u]) - kSwing / 2;
         lineDelay_[u] = static_cast<Real>(standIn + kSwing / 2);
         Real* const line = lineBuf_.data() + u * static_cast<std::size_t>(lineStride_);

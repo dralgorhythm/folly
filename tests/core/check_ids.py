@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
-"""The append-only id check (contract §0; audit-plan "Registries"). Holds every committed id list to main's copy:
-  - the unit:: list in firmware/src/core/Id.h with the pictures' numbers in firmware/src/core/PictureId.h (one run of numbers in two files:
-    a new id in either is above every id main has in both, and a name may move between them with its number), and the purpose:: list in firmware/src/core/Random.h: `constexpr UnitId Name = N;`, ids unique, above 0 and rising;
-    every name main has keeps its id (a retired unit keeps its line)
-  - enums that files and scripts store by value (ENUMS: app::Key, core::Origin, app::Source ...), `enum class` or plain: main's list is a prefix.
-    A plain enum's closing count (kSources) is no value and is left out
-  - tables a file stores a row number of (TABLES: a scale is a row of app::kScales, a loop's length a row of kSliceBeats): main's rows are a
-    prefix. A scale's name is not held, its notes are: the row number means the notes, on the screen it may be called anything
-  - the deck (content/deck/cards.json): main's cards, each with its number and its key, are a prefix of the tree's own of main's numbers.
-    tools/deck.py check holds that they run 1..N; this holds that they are still main's
-  - tests/core/ids/*.ids, one `<key> <name>` line per id: main's lines are a prefix; keys unique
-  - whose a unit's number is (tools/id_ranges.py): main's are 1..999; a build that is not main's takes one from 20000..20999, which need not rise
-    and which main refuses (check_ranges()); the thousand above each range is their cast sheets' file numbers (gfx/Cast.h kCast), never a unit.
-    A name may move from a kept number to one of main's (the build's unit was merged), and no other way
-  - factory presets (content/engines/presets.json, and each card file `content/<set>/<number> <name>.PRS`): main holds none from 32600..32767,
-    which are a build's own (check_presets()). Here, because a pull request waits for this test and not for tools/engine_presets.py check
-Run from anywhere: check_ids.py <repo root>. `--self-test` runs the rules on built-in cases.
-"Main" is the base branch (base_branch(): the PR's base, so v10 PRs are held to v10); on CI (GITHUB_ACTIONS) it is fetched, and a missing base fails; a run is held to a fixed base (pushed_before(): a PR's base.sha, the last commit main passed on). Locally origin/main is used if present, else the check is skipped."""
+"""Holds every committed append-only id list to main's copy.
+
+    check_ids.py <repo root>    exit 1 on a finding
+    check_ids.py --self-test    the rules on built-in cases
+
+  - unit:: (core/Id.h and PictureId.h, one run of numbers) and purpose:: (core/Random.h): ids unique, above 0 and
+    rising; a name keeps its id, and a retired unit its line
+  - enums stored by value (ENUMS): main's list is a prefix. A plain enum's closing count (kSources) is left out
+  - tables a file stores a row number of (TABLES): main's rows are a prefix. A scale's notes are held, not its name
+  - the deck (content/deck/cards.json): main's cards, number and key, are a prefix
+  - tests/core/ids/*.ids, a `<key> <name>` line per id: main's lines are a prefix; keys unique
+  - whose a number is (tools/id_ranges.py): main's units are 1..999. A build that is not main's takes 20000..20999,
+    which need not rise and which main refuses. The thousand above each range is cast sheets' (gfx/Cast.h kCast), never
+    a unit's. A name may move only from a kept number to one of main's
+  - factory presets (content/engines/presets.json, `content/<set>/<number> <name>.PRS`): main holds none from
+    32600..32767, a build's own
+"Main" is the base branch (base_branch()). On CI it is fetched, a missing base fails, and a run is held to a fixed
+commit (pushed_before()). Locally it is origin/main, and without one the check is skipped.
+"""
 import json
 import os, re, subprocess, sys, tempfile
 
@@ -24,18 +25,18 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../
 import id_ranges  # noqa: E402
 
 UNITS = "firmware/src/core/Id.h"
-PICTURES = "firmware/src/core/PictureId.h"   # the same namespace and the same run of numbers: check_shared()
-CAST = "firmware/src/gfx/Cast.h"             # kCast: a cast sheet's file number is its unit's id + kCast (check_ranges())
-PRESETS = "content/engines/presets.json"     # the presets tools/engine_presets.py makes card files of (check_presets())
-# Lists of named constants: (file, namespace, type). Same rules as units: unique, above 0, rising, a name keeps its value.
+PICTURES = "firmware/src/core/PictureId.h"  # one run of numbers with UNITS: check_shared()
+CAST = "firmware/src/gfx/Cast.h"  # a cast sheet's file number is its unit's id + kCast
+PRESETS = "content/engines/presets.json"
+# Lists of named constants: (file, namespace, type), under the unit rules.
 LISTS = [(UNITS, "unit", "UnitId"), ("firmware/src/core/Random.h", "purpose", "uint8_t")]
 ENUMS = [("firmware/src/app/PanelState.h", "Key"), ("firmware/src/core/InputEvent.h", "InputKind"),
          ("firmware/src/core/NoteEvent.h", "Origin"), ("firmware/src/core/Probe.h", "ProbeKind"), ("firmware/src/core/Probe.h", "Why"),
          ("firmware/src/core/Landing.h", "LandKind"), ("firmware/src/core/Landing.h", "LandGrid"), ("firmware/src/app/Roles.h", "Role"), ("firmware/src/app/Model.h", "MoveKind"),
          ("firmware/src/app/Cards.h", "CardSuit"), ("firmware/src/app/Cards.h", "CardSlot"), ("firmware/src/app/Cards.h", "CardDo"),
          ("firmware/src/app/Cards.h", "CardTarget")]
-# Plain enums a song stores the value of: a lane's source and its ways (Model.h), the sampler's settings and the places of the SLICE and LOOP
-# pages' values in their stored page (Params.h). Not here: app::Cond, whose values are written out and whose kCondBasic moves when a kind is added
+# Plain enums a song stores the value of. Not app::Cond: its values are written out, and its kCondBasic moves when a
+# kind is added.
 ENUMS += [("firmware/src/app/Model.h", n) for n in ("Source", "PhraseRate", "Combine", "EnergyResponse", "QGrid", "Advance", "LockStep", "TempRelease", "TempLand")]
 ENUMS += [("firmware/src/app/Params.h", n) for n in ("SlicePage", "SliceMode", "SliceFit", "LoopPage", "LoopAuto", "LoopUnit", "LoopCurve")]
 TABLES = [("firmware/src/app/Theory.h", "kScales"), ("firmware/src/app/Params.h", "kSliceBeats")]
@@ -57,7 +58,7 @@ def parse_units(text, ns="unit", typ="UnitId"):
     return [(n, int(v, 0)) for n, v in rows]
 
 
-ENUM = r"enum\s+(?:class\s+)?"   # `enum class Name` or a plain `enum Name : uint8_t`
+ENUM = r"enum\s+(?:class\s+)?"  # `enum class Name` or a plain `enum Name : uint8_t`
 
 
 def parse_enum(text, name):
@@ -67,13 +68,13 @@ def parse_enum(text, name):
     items = [e.strip() for e in m.group(1).split(",") if e.strip()]
     if any("=" in e for e in items):
         raise ValueError(f"enum {name}: values are positional; an explicit `=` hides a renumbering")
-    if items and re.fullmatch(r"k[A-Z]\w*", items[-1]):   # a plain enum's count of itself (kSources): it moves with every new value
+    if items and re.fullmatch(r"k[A-Z]\w*", items[-1]):  # a plain enum's count of itself (kSources)
         items.pop()
     return [e for e in items if e != "Count"]
 
 
 def parse_table(text, name):
-    """The rows of `name[...] = { ... }`, each without its spaces and its words in quotes: what a stored row number stands for."""
+    """The rows of `name[...] = { ... }`, without spaces and quoted words."""
     s = strip_comments(text)
     m = re.search(r"\b" + name + r"\s*\[[^\]]*\]\s*=\s*\{", s)
     if not m:
@@ -97,7 +98,7 @@ def parse_table(text, name):
 
 
 def deck_cards(text):
-    """Main's cards of a deck, as (number, key): a card of a build's own (tools/id_ranges.py CARDS_KEPT) is not held to main's."""
+    """Main's cards as (number, key), without a build's own (tools/id_ranges.py CARDS_KEPT)."""
     cards = json.loads(text).get("cards", [])
     return [(str(c.get("id")), str(c.get("key"))) for c in cards
             if not (isinstance(c.get("id"), int) and id_ranges.within(c["id"], id_ranges.CARDS_KEPT))]
@@ -116,7 +117,7 @@ def kept(v):
 
 
 def check_ranges(units, main, what="unit"):
-    """Whose each number of the unit lists is (tools/id_ranges.py). `main`: the tree is headed for main, which holds no kept number."""
+    """Whose each number is (tools/id_ranges.py). `main`: the tree is headed for main, which holds no kept number."""
     errs = []
     (lo, hi), (klo, khi) = id_ranges.UNITS_MAIN, id_ranges.UNITS_KEPT
     for n, v in units:
@@ -129,7 +130,7 @@ def check_ranges(units, main, what="unit"):
 
 
 def moved_ok(was, now):
-    """A name's number changed: right only from a kept one to one of main's (a build's unit was merged, and the build takes main's number)."""
+    """Whether a name may change its number: only from a kept one to one of main's."""
     return kept(was) and id_ranges.within(now, id_ranges.UNITS_MAIN)
 
 
@@ -141,7 +142,7 @@ def check_units(old, new, what="unit"):
         if v in seen:
             errs.append(f"{what} {n} reuses id {v} of {seen[v]}")
         seen.setdefault(v, n)
-        if kept(v):   # a number of a build that is not main's: main's lines land around it, so it has no place in the order
+        if kept(v):  # not main's, so it has no place in the order
             continue
         if last and v <= last:
             errs.append(f"{what} {n} = {v}: a new id goes at the end, above every id before it")
@@ -156,7 +157,8 @@ def check_units(old, new, what="unit"):
 
 
 def check_shared(old, parts, what="unit", main=False):
-    """Lists that share one run of numbers (`parts`, a list per file), against main's ids in all of them (`old`, or None)."""
+    """Checks lists that share one run of numbers (`parts`, a list per file) against main's ids in all of them (`old`,
+    or None)."""
     errs = [e for part in parts for e in check_units(None, part, what) + check_ranges(part, main, what)]
     seen = {}
     for part in parts:
@@ -177,7 +179,7 @@ def check_shared(old, parts, what="unit", main=False):
 
 
 def preset_numbers(root):
-    """Every factory preset number the tree holds, with where: presets.json's ids, and the number a card file's name starts with."""
+    """Every factory preset number the tree holds, with where."""
     with open(os.path.join(root, PRESETS)) as f:
         out = [(p.get("id"), f"{PRESETS}: {p.get('name')}") for p in json.load(f).get("presets", [])]
     for d, _, files in os.walk(os.path.join(root, "content")):
@@ -206,15 +208,14 @@ def check_prefix(old, new, what):
 
 
 def base_branch():
-    """The branch the lists are held to: a PR's base (main, or the v10 cutover branch), else the pushed branch, else main.
-    v10 is held to v10, not main: main gains ids between the daily main-into-v10 merges, and a v10 PR can't carry them."""
+    """The branch the lists are held to: a PR's base, else the pushed branch, else main."""
     return os.environ.get("GITHUB_BASE_REF") or os.environ.get("GITHUB_REF_NAME") or "main"
 
 
 def pushed_before():
-    """The fixed base this CI run is held to: on a push, the commit before the push (github.event.before); on a pull request,
-    the base commit its merge ref was built on (pull_request.base.sha); on a run by the clock
-    or by hand, the commit before. None for new branches or outside an event."""
+    """The fixed commit this CI run is held to: on a push, the one before it (github.event.before); on a pull request,
+    the base its merge ref was built on (pull_request.base.sha); by the clock or by hand, the commit before. None for a
+    new branch or outside an event."""
     if os.environ.get("GITHUB_EVENT_NAME") in ("schedule", "workflow_dispatch"):
         return subprocess.run(["git", "rev-parse", "HEAD^1"], capture_output=True, text=True).stdout.strip() or None
     try:
@@ -233,8 +234,8 @@ def git_main(root):
                               capture_output=True).returncode == 0
     if os.environ.get("GITHUB_ACTIONS"):
         before = pushed_before()
-        # Held to a fixed base, never the moving branch: a later merge's new ids would read as "removed" in an earlier
-        # run (d5cd663 vs N07 on main; PR 362 vs DUCK's colour ids). Falls back to the branch tip without an event.
+        # Never the moving branch: a later merge's new ids would read as "removed" here. Without an event, the branch
+        # tip.
         subprocess.run(["git", "-C", root, "fetch", "-q", "--no-tags", "--depth=1", "origin", before or branch], capture_output=True)
         if ok("FETCH_HEAD"):
             return "FETCH_HEAD"
@@ -248,10 +249,10 @@ def at(root, ref, path):
     if ref is None:
         return None
     r = subprocess.run(["git", "-C", root, "show", f"{ref}:{path}"], capture_output=True, text=True)
-    return r.stdout if r.returncode == 0 else None   # not on main yet: nothing to hold it to
+    return r.stdout if r.returncode == 0 else None  # not on main yet
 
 
-def moved(root, ref, name):   # the enum exists somewhere under firmware/src on main
+def moved(root, ref, name):  # the enum is somewhere under firmware/src on main
     r = subprocess.run(["git", "-C", root, "grep", "-q", "-E", r"enum\s+(class\s+)?" + name + r"\b", ref, "--", "firmware/src"],
                        capture_output=True)
     return r.returncode == 0
@@ -268,7 +269,7 @@ def run(root):
         new = parse_units(read(path), ns, typ)
         if not new:
             errs.append(f"{path}: namespace {ns} has no `constexpr {typ} Name = N;` lines")
-        if path == UNITS:   # with the pictures' numbers, as one list
+        if path == UNITS:  # with the pictures' numbers, as one list
             olds = [at(root, ref, f) for f in (UNITS, PICTURES)]
             old = [x for o in olds if o for x in parse_units(o, ns, typ)]
             errs += check_shared(old if any(olds) else None, [new, parse_units(read(PICTURES), ns, typ)], ns, id_ranges.for_main())
@@ -382,7 +383,7 @@ def self_test():
         ("ids: removed", check_prefix([("Cathode.0", "cutoff"), ("Cathode.1", "res")], parse_ids("Cathode.1 res\n"), "p"), True),
         ("ids: reused key", check_prefix(None, parse_ids("Cathode.0 a\nCathode.0 b\n"), "p"), True),
     ]
-    with tempfile.TemporaryDirectory() as tmp:   # for_main(): what a CI run's event says of its repository
+    with tempfile.TemporaryDirectory() as tmp:  # for_main(): what a CI run's event says of its repository
         def ci(event):
             with open(os.path.join(tmp, "event.json"), "w") as f:
                 f.write(event)

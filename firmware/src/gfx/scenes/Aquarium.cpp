@@ -1,16 +1,8 @@
 // FM's scene: jellyfish in a tank (tools/art/aquarium.py). The slow wave round a hem is the note, the quick one that
-// shakes it the modulator.
-//   RATIO     how many frills
-//   FINE      the bell inside and its spots: off the middle as it is off the note
-//   INDEX     how hard the hem is shaken
-//   FEEDBACK  the frills lean over; bubbles curl back into the bell
-//   VEL IDX   the pale one behind is a soft hit's
-//   IDX DECAY, IDX HOLD   its arms: how long the shaking lasts, and what stays
-//   KEY IDX   the small ones go dark and small
-//   TUNE      how big it is
-//   BEND, BEND TIME   where it comes from at a hit, how the way winds
-//   ATTACK, DECAY, SUSTAIN, RELEASE   the reef, a fish over each corner
-//   CHORD     the small ones, a note each
+// shakes it the modulator. RATIO: how many frills, FINE: the bell inside off the middle, INDEX: how hard the hem is
+// shaken, FEEDBACK: the frills lean, bubbles curl back, VEL IDX: the pale one behind is a soft hit's, IDX DECAY and IDX
+// HOLD: the arms, KEY IDX: the small ones go dark and small, TUNE: its size, BEND and BEND TIME: where it comes from at
+// a hit, ATTACK to RELEASE: the reef, CHORD: the small ones, a note each.
 #include "engines/Fm.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/Envelope.h"
@@ -26,7 +18,6 @@ namespace f = engines::fm;
 constexpr int kX = 372, kY = 210, kFloor = 384, kReefX = 620, kReefTop = 279, kBench = 432;
 constexpr uint32_t kSea = 0x10284c, kLit = 0xf4f8ff, kSoft = 0x8ca0d0, kReef = 0x2e4a7a, kReefShade = 0x1c3258,
                    kReefLit = 0x6a90b8;
-// looking ahead or aside, the tail down or up
 constexpr Figure kCats[][4] = {{{12, 4, 22, 33}, {46, 4, 22, 33}, {80, 4, 22, 33}, {114, 4, 22, 33}},
                                {{11, 42, 24, 34}, {45, 42, 24, 34}, {79, 42, 24, 34}, {113, 42, 24, 34}}};
 constexpr Figure kFish = {140, 8, 16, 8};
@@ -54,7 +45,7 @@ void jelly(Canvas& cv, int x, int y, float r, float shut, const Hem& hem, float 
     const int links = 1 + (int)(arms / (float)(2 * kPx));   // so that every length shows
     for (int k = 0; k < kArms; ++k) {
         const float from = ((float)k - 0.5f * (float)(kArms - 1)) * 0.3f * w;
-        for (int i = 0; i < links - (k & 1) * links / 4; ++i) {   // every other one a quarter shorter
+        for (int i = 0; i < links - (k & 1) * links / 4; ++i) {
             const float down = (float)i / (float)links;
             const int ax = x +
                 nearest(from * (1.0f - 0.25f * down) +
@@ -66,7 +57,7 @@ void jelly(Canvas& cv, int x, int y, float r, float shut, const Hem& hem, float 
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     uint8_t* const pick = gColumns.pick;
     const float inner[] = {1.0f, 0.62f};
-    for (const float part : inner) {   // the bell, and the brighter one inside it
+    for (const float part : inner) {
         for (int i = 0; i < n; ++i) {
             const float u = ((float)i + 0.5f) * 2.0f / (float)n - 1.0f, in = (part < 1.0f ? u - off : u) / part,
                         round_ = in * in < 1.0f ? sqrtf(1.0f - in * in) : 0.0f;
@@ -79,7 +70,7 @@ void jelly(Canvas& cv, int x, int y, float r, float shut, const Hem& hem, float 
         }
         cv.columns(x - half, lo, hi, pick, n, part < 1.0f ? core : body, body, kPx);
         if (part < 1.0f) continue;
-        for (int i = 0; i < n; ++i) lo[i] = (int16_t)(hi[i] - 2 * kPx);   // the hem
+        for (int i = 0; i < n; ++i) lo[i] = (int16_t)(hi[i] - 2 * kPx);
         cv.columns(x - half, lo, hi, pick, n, mix(kLit, lit, 60 + nearest(195.0f * glow)), body, kPx);
     }
 }
@@ -121,13 +112,11 @@ void aquarium(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     }
     const float hold = (float)v[f::IDX_HOLD] * 0.001f,
                 shake = hold + (1.0f - hold) * ringing(m, 50.0f, 60.0f + 0.22f * idxMs);
-    // where a hit puts it, and what is left of that
     const float bend = (float)v[f::BEND] / 480.0f,
                 bent = bend *
         (ringing(m, 50.0f, 90.0f + 0.5f * (float)v[f::BEND_TIME]) + 0.4f * turn.spring() * turn.spring());
     const float size = (1.0f - 0.25f * bent) * (104.0f - 46.0f * (float)v[f::TUNE] / 1350.0f + 9.0f * turn.spring()),
                 beat = ringing(m, 110.0f, 420.0f);
-    // of the arms: a longer or a stronger shake bends them further
     const float curl = 3.0f * turns(idxMs) + 0.007f * (float)v[f::INDEX] + 2.5f * (float)v[f::IDX_HOLD] * 0.001f;
     const float index =
         3.4f * powf((float)v[f::INDEX] * 0.001f, 0.7f) * (0.5f + 0.5f * shake) + 0.5f * turn.spring() * turn.spring();
@@ -142,7 +131,7 @@ void aquarium(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const float shut = 0.35f + 0.35f * swaying(ms, 3300, 1.6f) + 0.3f * beat;
     const float off = 0.0029f * (float)v[f::FINE];
     jelly(cv, x, y, size, shut, hem, (float)arms, curl, beat, lane, ms, off);
-    for (int k = 0; k < 6; ++k) {   // the spots, faint at the back of the bell
+    for (int k = 0; k < 6; ++k) {
         const float a = kPi * (float)k / 3.0f + 0.012f * (float)v[f::FINE] +
             2.0f * kPi * (float)(ms % 21000u) / 21000.0f,
                     far = sinf(a);
@@ -150,7 +139,6 @@ void aquarium(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
                 y - nearest(0.44f * size - 0.09f * size * far) - 3, far > 0.0f ? 9 : 6, far > 0.0f ? 9 : 6, kLit,
                 far > 0.0f ? 230 : 110);
     }
-    // BEND's bubbles
     constexpr int kWay = 5;
     for (int k = 1; k <= kWay && v[f::BEND]; ++k) {
         const float far = (12.0f + 44.0f * fabsf(bend)) * (float)k / (float)kWay;
@@ -159,7 +147,6 @@ void aquarium(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
                   by = kY + 18 + nearest(bend > 0.0f ? -0.9f * size - far : (arms < 110 ? (float)arms : 110.0f) + far);
         cv.fill(bx - s / 2, by - s / 2, s, s, mix(lane, kLit, 150), 200, s / 2);
     }
-    // FEEDBACK's bubbles
     constexpr int kBubbles = 9;
     for (int k = 0; k < kBubbles && v[f::FEEDBACK] > 0; ++k) {
         const float a = (float)v[f::FEEDBACK] * 0.0042f * (float)(k + 1) / (float)kBubbles,

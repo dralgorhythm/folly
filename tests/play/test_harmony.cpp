@@ -8,6 +8,7 @@
 #include <set>
 #include <vector>
 
+#include "../core/Check.h"
 #include "WorldProjects.h"
 #include "app/Clipboard.h"
 #include "app/HitRing.h"
@@ -21,17 +22,6 @@
 #include "app/Transport.h"
 
 namespace {
-
-int fails = 0;
-#define CHECK(c, ...) \
-    do { \
-        if (!(c)) { \
-            ++fails; \
-            printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); \
-            printf(__VA_ARGS__); \
-            printf("\n"); \
-        } \
-    } while (0)
 
 constexpr uint32_t kRate = 44100;
 constexpr int kBar = core::kTicksPerBar;
@@ -1168,6 +1158,5 @@ int main() {
     testOwn();
     testStoredNotes();
     testPageAndSound();
-    printf("harmony: %d failed\n", fails);
-    return fails ? 1 : 0;
+    return done();
 }

@@ -2,29 +2,25 @@
 """Instructions per audio block per kernel on the Cortex-M7, under QEMU (mps2-an500, -icount: deterministic).
 
     tools/qemu_kernels.py [FIRMWARE_BUILD]            print "kernel instructions" per row of tests/qemu/kernels.cpp
-    tools/qemu_kernels.py [FIRMWARE_BUILD] --check    also hold them against docs/LEDGER.md "Kernels", as refused() says; a compiler other than the
-                                                      ledger's Toolchain line fails once, before any row; a registered engine or
-                                                      world with no kernel row fails, and a cost() that is not what it costs. --lag-warns, on main: a row only warns
+    tools/qemu_kernels.py [FIRMWARE_BUILD] --check    exit 1 when a row is past docs/LEDGER.md "Kernels" (refused()),
+                                                      the compiler is not the ledger's, an engine or world has no row,
+                                                      or a cost() is wrong
+    ... --check --lag-warns                           on main: a row past LAG only warns
     tools/qemu_kernels.py --self-test                 what refused() and wrong_costs() let through
 
-MAIN_COUNTS=FILE names what the first form printed for the base on main. With it a change answers for its own step, not for the small ones main took before it,
-so two changes that each move the same total by 1% write nothing in the ledger and don't conflict there.
-
-FIRMWARE_BUILD (default firmware/build) is a firmware build configured with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON and built.
-The harness is compiled with the exact command the firmware compiles src/fx/FxReverb.cpp with, and linked against the
-firmware's own object files, so what is counted is the code that goes on the board. Host x86 counts don't track the M7
-(audit-plan §1.1). QEMU counts instructions, not cycles: no cache, flash wait states or dual issue; a board's DWT run
-converts them (per-kernel ratios, board deputy). Needs qemu-system-arm and arm-none-eabi-g++.
+MAIN_COUNTS=FILE: what the first form printed for the base on main. A change then answers for its own step only.
+FIRMWARE_BUILD (default firmware/build) is a built firmware configured with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON: the code
+counted is the board's. Not cycles: no cache, flash wait states or dual issue. Needs qemu-system-arm, arm-none-eabi-g++.
 """
 import json, os, re, shlex, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HARNESS = os.path.join(ROOT, "tests/qemu")
 LEDGER = os.path.join(ROOT, "docs/LEDGER.md")
-SHIFT = 6          # -icount shift: an instruction is 64 ns of virtual time, finer than SysTick's 40 ns tick
-GROWTH = 0.03      # audit-plan §1.1: +3% over the stored value fails
-LAG = 0.10         # what small steps may add up to before a row has to be written again
-# object files of the firmware build the kernels link against (everything but the board: main, HAL, drivers)
+SHIFT = 6  # -icount shift: an instruction is 64 ns of virtual time, longer than SysTick's 40 ns tick
+GROWTH = 0.03  # over the stored value: fails
+LAG = 0.10  # what small steps may add up to before the row must be rewritten
+# The firmware's objects the kernels do not link: the board's.
 SKIP = re.compile(r"/(main|board|system_stm32\w*|startup_\w*)\.\w+\.obj$|/platform/|/board/|/codec/|/storage/|/midi/|/memory/(Mpu|SdramHeap)")
 
 LINKER = """
@@ -88,7 +84,7 @@ def firmware_command(build):
 
 
 def objects(build):
-    """What the build compiles now. Not every object in its folder: a source file deleted since leaves its own there, and linked, it defines things twice."""
+    """What the build compiles now; a deleted source leaves its object in the folder."""
     jobs = json.load(open(os.path.join(build, "compile_commands.json")))
     objs = [os.path.join(j["directory"], re.search(r" -o (\S+\.obj)", j["command"])[1]) for j in jobs]
     return sorted(o for o in objs if not SKIP.search(o))
@@ -131,17 +127,18 @@ def run(build):
     return counts, re.findall(r"^unit (engine|world) (\S+)$", out, re.M)
 
 
-UNIT = 5300              # instructions a block of one voice unit (the plain lean voice's row, before it was retired)
-OFF, OFF_SHARE = 0.15, 0.2   # units, share: what cost() may be off by, whichever is more
-OFF_COLOUR = 0.1         # units: the same for COLOUR, whose parts are small
-TIMED = {"LAMP": 1.38, "CREASE": 1.5, "SINGER": 1.2, "PHASER": 1.75, "RESONATOR": 1.29}   # an effect that a card timed dearer than it counts: by how much (K16, K17, docs/BOARD_TESTING.md). Its cost() says the card's
-WORTH = 0.03             # units: a rung that claims less is folded into the next (app/CostBridge.cpp kWorth)
+UNIT = 5300  # instructions a block of one voice unit
+OFF, OFF_SHARE = 0.15, 0.2  # units, share: how far cost() may be off, whichever is more
+OFF_COLOUR = 0.1  # units: for COLOUR, whose parts are small
+# how much dearer the board times these effects than they count; cost() says the board's (docs/BOARD_TESTING.md)
+TIMED = {"LAMP": 1.38, "CREASE": 1.5, "SINGER": 1.2, "PHASER": 1.75, "RESONATOR": 1.29}
+WORTH = 0.03  # units: a rung that claims less is folded into the next (app/CostBridge.cpp kWorth)
 
 
 def lane_costs(build):
-    """What tests/qemu/lane_costs.cpp prints, with the time an effect's line waits for memory (tools/board_cost.py's model), counted in instructions
-    that wait for nothing, as costs.cpp counts."""
-    import board_cost   # (it imports this file)
+    """What tests/qemu/lane_costs.cpp prints, with an effect line's waits for memory (tools/board_cost.py) as
+    instructions."""
+    import board_cost  # here: it imports this file
     with tempfile.TemporaryDirectory() as t:
         board = board_cost.Board(os.path.abspath(build), t, "lane_costs.cpp")
         out = board.run([], board.plugin)
@@ -151,7 +148,8 @@ def lane_costs(build):
 
 
 def wrong_costs(out):
-    """Rows of tests/qemu/costs.cpp or lane_costs.cpp where cost() is not what it costs, or a shed rung or an effect's LITE saves under half of what it claims."""
+    """Rows of tests/qemu/costs.cpp or lane_costs.cpp where cost() is wrong, or a shed rung or an effect's LITE saves
+    under half its claim."""
     bad = [f"{e}: no row in tests/qemu/costs.cpp" for e in re.findall(r"^uncosted (.+)$", out, re.M)]
     last = None
     for engine, preset, case, said, counted in re.findall(r"^cost ([^|]+)\|([^|]+)\|([^|]+)\|(\d+)\|(\d+)$", out, re.M):
@@ -166,7 +164,7 @@ def wrong_costs(out):
 
 
 def unmeasured(counts, units):
-    """Registered engines and worlds that no kernel row measures (engine.<name> or engine.<name>.*, likewise world)."""
+    """Registered engines and worlds without a kernel row (engine.<name> or engine.<name>.*, likewise world)."""
     out = []
     for kind, name in units:
         stem = f"{kind}.{name.lower()}"
@@ -177,24 +175,25 @@ def unmeasured(counts, units):
 
 def ledger():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import mem_ratchet   # the one home of the ledger's table format
+    import mem_ratchet  # the ledger's table format
     return mem_ratchet.section(open(LEDGER).read(), "Kernels")
 
 
 def ceilings():
-    """{kernel: absolute ceiling} from '## Kernel ceilings': a peak row may creep +3% per PR, never past this."""
+    """{kernel: absolute ceiling} from '## Kernel ceilings', which no row may pass however small the steps."""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import mem_ratchet
     return mem_ratchet.section(open(LEDGER).read(), "Kernel ceilings")
 
 
 def ledger_toolchain():
-    r"""The `Toolchain: \`...\`` line under '## Kernels': the compiler the rows were counted with."""
+    r"""The `Toolchain:` line under '## Kernels': the compiler the rows were counted with."""
     m = re.search(r"^## Kernels$.*?^Toolchain: `([^`]+)`", open(LEDGER).read(), re.M | re.S)
     return m[1] if m else None
 
 
-COUNT = re.compile(r"^([a-z][\w.]*) +(\d+) +(\d+|-) +\S+$", re.M)   # a line of the table main() prints: kernel, count, ledger row, delta
+# a line main() prints: kernel, count, ledger row, delta
+COUNT = re.compile(r"^([a-z][\w.]*) +(\d+) +(\d+|-) +\S+$", re.M)
 
 
 def main_counts():
@@ -203,8 +202,9 @@ def main_counts():
 
 
 def refused(n, stored, was=None):
-    """Whether this change has to write the kernel's ledger row: it is past GROWTH of the row by this change's own step (from `was`, the base's count),
-    or it is the one that goes past LAG. A row main already left past LAG is not held against a change that hardly moves it."""
+    """Whether this change must rewrite the kernel's ledger row: its own step (from `was`, the base's count) goes past
+    GROWTH of the row, or it is the one that passes LAG. A row already past LAG is not held against a change that hardly
+    moves it."""
     off = lambda x: (x - stored) / stored
     if not was:
         return off(n) > GROWTH
@@ -217,7 +217,8 @@ def self_test():
              ("+5% on a main at +2%", 1071, 1000, 1020, True), ("the small step past +10%", 1110, 1000, 1095, True), ("a small step on a main past it", 1125, 1000, 1110, False),
              ("+4% on a main past it", 1155, 1000, 1110, True), ("-4% at once", 960, 1000, 1000, False), ("half the price", 500, 1000, 1000, False)]
     bad = [what for what, n, stored, was, want in cases if refused(n, stored, was) != want]
-    costs = "cost A|P|x|1000|5300\ncost A|P|x, lite|500|4900\ncost B|P|x|700|2500\ncost B|Q|x|700|3000\nuncosted C\n"   # A's LITE claims half and saves little, B's cost() is off by 0.23
+    # A's LITE claims half and saves little, B's cost() is off by 0.23
+    costs = "cost A|P|x|1000|5300\ncost A|P|x, lite|500|4900\ncost B|P|x|700|2500\ncost B|Q|x|700|3000\nuncosted C\n"
     if [b.split(",")[0].split(":")[0] for b in wrong_costs(costs)] != ["C", "A P", "A P", "B P"]:
         bad.append("wrong_costs")
     print("qemu_kernels self-test: " + ("FAILED: " + ", ".join(bad) if bad else f"{len(cases)} steps judged right"))
@@ -228,7 +229,7 @@ def main(argv):
     if argv == ["--self-test"]:
         return self_test()
     check = "--check" in argv
-    lag_warns = "--lag-warns" in argv   # on main: steps that each passed may add up here, which is no reason to call main red (the ceilings still fail)
+    lag_warns = "--lag-warns" in argv  # on main: small steps that each passed may add up here (the ceilings still fail)
     args = [a for a in argv if a not in ("--check", "--lag-warns")]
     build = args[0] if args else os.path.join(ROOT, "firmware/build")
     counts, units = run(build)
@@ -238,7 +239,7 @@ def main(argv):
     bad = 0
     have, want = toolchain(build), ledger_toolchain()
     if check and have != want:
-        # another compiler moves every count by a few percent, as much as the gate: one failure, not one per kernel
+        # Another compiler moves every count by a few percent: one failure, not one per kernel.
         print(f"FAIL toolchain changed: this build is `{have}`, docs/LEDGER.md Kernels was counted with `{want}`.\n"
               "Re-seed the Kernels rows (and the Toolchain line) from CI's numbers, and say so in the pull request.")
         check, bad = False, 1
@@ -255,7 +256,7 @@ def main(argv):
             step = f", {(n - base[k]) / base[k]:+.1%} from main" if base.get(k) else ""
             print(f"FAIL {k}: {n} instructions per block, {d} from docs/LEDGER.md{step}: make it cheaper, or write the row to {n} and say in the pull request what it buys")
             bad += 1
-        elif check and s and n < s * (1 - GROWTH):   # a row far over its kernel would let a slowdown through (fx.delay's sat 80% over), but a cheaper kernel is no reason to stop
+        elif check and s and n < s * (1 - GROWTH):  # a row far over its kernel would let a slowdown through
             print(f"::warning::{k}: {n} instructions per block, {d} from docs/LEDGER.md: cheaper than its row (tools/arm_check.py --seed writes it)")
         elif check and s and abs(n - s) > s * GROWTH:
             todo = f"past {LAG:.0%}, so the integrator has it written" if abs(n - s) > s * LAG else f"small steps; the row stands until {LAG:.0%}"

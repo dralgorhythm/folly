@@ -22,7 +22,7 @@ class Exporter {
     // main loop: call until false; then out.result says how it ended
     virtual bool exportStep(ExportStatus& out) { return false; }
     virtual void exportCancel() {}
-    virtual Toast exportWhy() { return kNoToast; }   // why it did not start, or failed
+    virtual Toast exportWhy() { return kNoToast; }
     virtual const char* exportWhere() { return "FOLDER EXPORT"; }   // for the message at the end
     virtual const char* exportPlace() { return "It goes to the card, in Export, in a folder with the project's name."; }
 };

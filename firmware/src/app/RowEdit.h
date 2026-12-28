@@ -1,5 +1,5 @@
-// One change of the song, picked, moved, taken out and named. A knob's moves in a slot are one change, a run. Main loop
-// only, under AudioHold.
+// One change of the song, picked, moved and named. A knob's moves in a slot are one change, a run. Main loop only,
+// under AudioHold.
 #pragma once
 #include <stdint.h>
 
@@ -13,9 +13,8 @@ namespace app {
 
 inline int rowSlotEvents(const Project& pj, int slot) { return rowFirst(pj, slot + 1) - rowFirst(pj, slot); }
 
-// To `step` of its slot, or as near as it can; returns its new index. Never lands where one of two would go
-// (rowReplaces): it stops beyond that step, or short of it, so a knob running a change past others deletes none. On a
-// shared step it lands last.
+// To `step` of its slot, or as near as it can; returns its new index. It never lands where one of two would go
+// (rowReplaces), so a knob running a change past others deletes none. On a shared step it lands last.
 inline int rowEventMove(Project& pj, int i, int step) {
     if (i < 0 || i >= pj.nRowEvents) return i;
     const RowEvent e = pj.rowEvents[i];
@@ -57,7 +56,7 @@ inline void rowEachRun(const MoveList& l, int slot, Fn&& fn) {
     for (int i = movesFrom(l, slot); i < l.n && l.v[i].slot == slot; i = rowRunEnd(l, i))
         if (!fn(i)) return;
 }
-// Moves whole, and stops where its first or last move meets the slot's ends.
+// Moves whole, within the slot.
 DBOY_COLD inline void rowRunMove(Project& pj, int from, int step) {
     MoveList& l = pj.moves;
     const int end = rowRunEnd(l, from), room = (int)rowSlotSteps(pj, l.v[from].slot) - 1 - l.v[end - 1].step;
@@ -82,7 +81,7 @@ DBOY_COLD inline int rowItemsBefore(const Project& pj, int slot, uint32_t step) 
     return n;
 }
 inline int rowItems(const Project& pj, int slot) { return rowItemsBefore(pj, slot, 0x10000); }
-DBOY_COLD inline RowItem rowItem(const Project& pj, int slot, int k) {   // from 0
+DBOY_COLD inline RowItem rowItem(const Project& pj, int slot, int k) {
     if (k < 0 || k >= rowItems(pj, slot)) return RowItem{};
     // the last step with no more than k before it; halved, as a slot can hold very many
     uint32_t lo = 0, hi = 0x10000;
@@ -115,7 +114,7 @@ DBOY_COLD inline int rowItemPlace(const Project& pj, int slot, const RowItem& it
     return n + rowFirst(pj, slot, step + 1) - e + runs;
 }
 
-// In a knob's few letters: MUTE 4, FILL, FILL OFF, the card's name, LIFT WHEN, IIm7, PHRASE 4.
+// Such as MUTE 4, LIFT WHEN, IIm7, PHRASE 4.
 template <int N>
 inline void rowEventName(Str<N>& out, const Project& pj, const RowEvent& e) {
     static const char* const kTable[] = {"WHEN", "WHAT", "WHERE"};

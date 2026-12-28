@@ -6,10 +6,10 @@
 
 namespace app {
 
-constexpr uint32_t kHoldMs = 350;   // longer is held, not tapped
+constexpr uint32_t kHoldMs = 350;
 
-// STEPS (when the lane plays) and NOTES (which notes). The knobs are the whole lane's (SourceMode); of one step while
-// it is held, and after, until the page's key, a tap or an arrow lets it go (stepKnobs). ROOT, LENGTH, HITS and the
+// STEPS (when the lane plays) and NOTES (which notes). The knobs are the whole lane's (SourceMode), or one step's while
+// it is held or picked, until the page's key, a tap or an arrow lets it go (stepKnobs). ROOT, LENGTH, HITS and the
 // sample knobs' FOLDER stay in Ui's switches. Keys: StepHouse.cpp.
 class StepMode final : public ModeController {
    public:
@@ -33,42 +33,42 @@ class StepMode final : public ModeController {
     bool key(Key k) override;
 
     int sub() const;   // 0 STEPS, 1 NOTES
-    bool stepKnobs() const;   // held down past a tap, or still picked
+    bool stepKnobs() const;   // held past a tap, or still picked
     bool picked() const { return picked_; }
     void pick(int idx);
     void unpick();
-    // from settle(): what is held, and an open lock, go when their place does
+    // from settle(): drops what is held, and an open lock, once their place is gone
     void fix();
-    void touch(const Bind& bd);   // a knob that edits the framed step puts a note on it first
+    void touch(const Bind& bd);   // an edit on an empty step puts a note on it first
 
     // ---- the house (StepHouse.cpp)
     bool house() const;
     bool onMusic() const;
     bool isDown(int idx) const;
-    static constexpr uint32_t kOpenMs = 150;   // a lane's room opens in so long
+    static constexpr uint32_t kOpenMs = 150;   // a lane's room opens in this time
     uint32_t openedAt() const { return openedAt_; }
     bool anyDown() const;
-    // the screen frames a step, and not the one that happens to sound: what three bars, C and P work on
+    // the screen frames a step, not just the one that sounds: three bars, C and P work on it
     bool marked() const;
     bool holds(int i) const { return i < kHeldKeys && down_[i].on; }
-    bool taps(int i) const { return !down_[i].used; }   // nothing has been done with it yet
-    void usedDown();   // held for something: no tap
+    bool taps(int i) const { return !down_[i].used; }
+    void usedDown();
     void press(int i);
     int lift(int i);
     void letGo();
-    void keep();   // what is held stays held only on its own lane, Ground and page
-    void follow();   // once a tick
-    void before(int enc);   // a step held is no tap
+    void keep();   // held only on its own lane, Ground and page
+    void follow();
+    void before(int enc);   // a step held for a knob is no tap
     bool mine();
     void starts();
     void stops();
-    bool knobHome(const Bind& b);   // false: no start here
+    bool knobHome(const Bind& b);   // false: no default here
     template <class F>
-    // the other steps held (Ui.cpp, its one caller: Panel is whole there)
+    // the other steps held (in Ui.cpp, its one caller: Panel is complete there)
     void eachOther(F&& f);
 
    private:
-    int slidePos() const;   // as a pool position
+    int slidePos() const;   // a pool position
     int slideMs() const;
     int notesAnOctave() const;
     void lengthen(int dir);
@@ -102,13 +102,13 @@ class StepMode final : public ModeController {
     Down down_[kHeldKeys] = {};
     From from_ = {};   // the page as PLAY was pressed
     int before_ = -1;   // on show before the bar turned
-    int half_ = 0;   // which eight of a bar the hand chose
-    int lane_ = -1, pat_ = -1;   // when last looked at
+    int half_ = 0;   // the eight steps of a bar chosen by hand
+    int lane_ = -1, pat_ = -1;
     int shown_ = -1;
     uint32_t shownAt_ = 0;
     bool away_ = false;   // a hand has stopped the page
 
-    bool picked_ = false;   // the cursor's step keeps the knobs
+    bool picked_ = false;
 
     Panel& p_;
     SourceMode& laneKnobs_;

@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "../core/Check.h"
 #include "core/capacity/Voices.h"
 #include "audio/ChordCap.h"
 #include "audio/EngineLanes.h"
@@ -17,16 +18,6 @@
 #include "engines/Registry.h"
 
 namespace colour = engines::colour;
-
-static int gFail = 0, gChecks = 0;
-#define CHECK(c) \
-    do { \
-        ++gChecks; \
-        if (!(c)) { \
-            ++gFail; \
-            std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #c); \
-        } \
-    } while (0)
 
 namespace {
 constexpr float kSr = 44100.0f;
@@ -880,6 +871,5 @@ int main() {
         CHECK(engines >= 8 && outside > 15000);   // the engines there are, and that the trials were outside at all
         alarm(0);
     }
-    std::printf("%d checks, %d failed\n", gChecks, gFail);
-    return gFail ? 1 : 0;
+    return done();
 }

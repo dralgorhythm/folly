@@ -15,7 +15,7 @@ using scenes::round;
 
 constexpr uint32_t kLamp = 0xffe9b0, kStone = 0xd8d4cc;
 
-// How dark a TONE of `v` leaves band `i` (0..3), 1..0: the bands take the clicks in turns, so no click sends the whole
+// How dark a TONE of `v` leaves band `i` (0..3), 1..0. The bands take the clicks in turns, so no click sends the whole
 // water.
 constexpr int kBands = 4;
 float darkIn(int v, int i) { return 1.0f - (float)clampi((v + 1 + i) / kBands * kBands, 0, 127) / 127.0f; }
@@ -27,7 +27,7 @@ static_assert(PITCH == fx::kDelayModelCount - 1, "a kind of thing on the shore f
 enum ReverbModel { HALL, PLATE, ROOM, SPRING, CLOUD };
 static_assert(CLOUD == fx::kReverbModelCount - 1, "a kind of skyline for each reverb model");
 
-// ---- DELAY (tools/art/delay_lake.py): the lighthouse is the hit, each boat an echo, TIME how far apart they sail.
+// DELAY (tools/art/delay_lake.py): the lighthouse is the hit, each boat an echo, TIME how far apart they sail.
 constexpr Figure kBoats[2][3] = {{{4, 4, 44, 52}, {4, 60, 28, 32}, {4, 96, 17, 19}},
                                  {{54, 4, 44, 52}, {54, 60, 28, 32}, {54, 96, 17, 19}}},
                  kLight = {190, 1, 38, 65}, kGlowing = {243, 1, 17, 17};
@@ -36,8 +36,7 @@ constexpr struct {
     int8_t x, y;
 } kHeld[] = {{25, 38}, {25, 34}, {26, 31}, {26, 27}, {26, 24}, {26, 20}, {26, 16}};
 constexpr Figure kBalloon[] = {{178, 4, 7, 10}, {164, 4, 11, 15}, {146, 4, 15, 20}, {124, 4, 19, 25}};
-// From another MODE's a click away it slides there. At the list's ends a turn may have changed nothing, so there it
-// does not.
+// A click of MODE or TIME slides there, but not at the list's ends, where a turn may have changed nothing.
 float apartMs(const UiFrameState& f, const int16_t* v, int bpm) {
     constexpr float kSlideMs = 200.0f;
     const float to = (float)delayMs(v[0], v[1], bpm), left = 1.0f - ((float)f.turnMs + 16.0f) / kSlideMs;
@@ -92,7 +91,7 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
     const int mist = nearest(108.0f * v[6] / 127.0f);
     for (int i = 0; i < 3 && mist > 0; ++i)
         cv.fill(0, kLine - mist * (3 - i) / 6, kWidth, mist * (3 - i) / 3 + 3 * i, kMist, 80);
-    for (int k = n; k >= 1; --k) {   // the near ones sail before the far
+    for (int k = n; k >= 1; --k) {
         const Boat& b = boat[k];
         const float age = (float)(k - 1) / (float)k, at = ms * (float)k;
         const int fog = 255 - nearest(110.0f * dark * age), lost = 255 - nearest(200.0f * dark * (0.55f + 0.45f * age));
@@ -119,7 +118,7 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
                 continue;
             }
             const float whole = 0.92f * b.size;
-            const int drawn = whole > 0.62f ? 0 : whole > 0.36f ? 1 : 2;   // the sheet's sizes: 52 rows, 32 and 19
+            const int drawn = whole > 0.62f ? 0 : whole > 0.36f ? 1 : 2;
             const Figure& e = kBoats[model == TAPE][drawn];
             const bool about = model == REVERSE || (model == PINGPONG && !(k & 1) && own >= 0.5f);
             // LORES, by CRUSH: the later the sooner.
@@ -131,7 +130,6 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
                                           : kPx;
             coarse[px] = cast;
             coarse[px].art = (uint8_t)px;
-            // whole rows, or its hull's last is lost
             const int tall = clampi(nearest(156.0f * whole / (float)px), 5, e.h), size = (tall * 256 + e.h - 1) / e.h,
                       high = tall * px, left = x - (e.w * size >> 8) * px / 2;
             // the far ones are only touched in: moving water is what this page costs
@@ -172,14 +170,14 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
         cv.figure(kLampX - 8 * kPx, kLampY - 8 * kPx, kGlowing.w, kGlowing.h, cast, kGlowing.x, kGlowing.y, air, air);
     cv.figure(kLightX - 57, kLine + 6 - kLight.h * kPx, kLight.w, kLight.h, cast, kLight.x, kLight.y, acc, up);
     for (int part = 0; part < 2 && beam > 8; ++part) {
-        const int half = part ? 5 : 11, axis = kLampY / kPx;   // a row more would light another row of tiles
+        const int half = part ? 5 : 11, axis = kLampY / kPx;
         for (int r = -half; r <= half; ++r) {
             const int x = kLampX + 5 * kPx + (kWidth - kLampX) * (r < 0 ? -r : r) / (half + 1) / kPx * kPx;
             cv.fill(x, (axis + r) * kPx, kWidth - x, kPx, kLamp, beam * (part ? 2 : 3) / 5);
         }
     }
     if (beam > 8) cv.fill(kLampX - 2 * kPx, kLampY - 2 * kPx, 4 * kPx, 4 * kPx, kWhite, beam * 3 / 2);
-    // At one hit in many (every third slow act, Moves::slow).
+    // The keeper holds the lamp up at one hit in many (every third slow act, Moves::slow).
     constexpr int kStandX = 14 * kPx, kStandY = 95 * kPx, kHolds = sizeof kHeld / sizeof *kHeld;
     constexpr float kRaised = 1000.0f, kLowers = 1500.0f;
     const float act = f.moves.slow.n % 3 == 1 ? (float)f.moves.slow.ms : (float)Moves::kSlowMs;
@@ -196,8 +194,7 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
     cv.figure(kStandX, kStandY, kKeeper.w, kKeeper.h, cast, kKeeper.x + pose * (kKeeper.w + 1), kKeeper.y, acc, up);
 }
 
-// ---- REVERB (tools/art/reverb_fjord.py): a hit is the lantern, and shore after shore answers it, later is farther
-// off.
+// REVERB (tools/art/reverb_fjord.py): a hit is the lantern, and shore after shore answers it, later is farther off.
 constexpr Figure kShores[] = {{0, 0, 112, 36},
                               {0, 36, 112, 36},
                               {0, 72, 112, 36},
@@ -205,7 +202,7 @@ constexpr Figure kShores[] = {{0, 0, 112, 36},
                               {0, 144, 112, 34}},
                  kHomes[] = {{118, 104, 112, 36}, {118, 140, 112, 36}, {230, 104, 88, 36}, {230, 140, 88, 36}},
                  kBanks[] = {{118, 0, 200, 27}, {118, 30, 200, 27}}, kGlow = {118, 63, 61, 34};
-constexpr uint32_t kDogCoat = 0xa8481f;   // as DOG in tools/art/reverb_fjord.py
+constexpr uint32_t kDogCoat = 0xa8481f;
 constexpr Figure kHull = {190, 57, 60, 15}, kLantern = {240, 73, 10, 18}, kDog = {252, 57, 15, 15},
                  kDogLooks = {268, 57, 17, 10}, kDogFaces = {286, 57, 17, 10},
                  kDogTail[] = {{268, 68, 16, 7}, {304, 57, 10, 15}};
@@ -227,7 +224,6 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
                 back = real(FX_REVERB, v, 7) / 100.0f, own = (float)v[kFxCharacter] / 127.0f;
     const bool frozen = v[1] == fxMax(fxDef(FX_REVERB, 1));
     const scenes::Turn turn{f.turnMs, f.turnWay};
-    // the time sounded: no hit ever sends the fog and the boat back
     const float age = f.tp.playing ? (float)f.hitAgeMs : -1.0f, time = (float)(f.moves.runMs % 6000000u) * 0.001f;
     // how large a thing stands, as many ms away: 1 at your feet
     auto near = [](float ms) { return 1.0f / (1.0f + 0.62f * log2f(1.0f + ms / 90.0f)); };
@@ -253,12 +249,12 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
     if (f.moves.runMs - before > kLongPast) litMs[0] = litMs[1] = f.moves.runMs;
     for (int k = kLayers - 1; k >= 0; --k) {
         const float at = 30.0f * exp2f((float)k + 5.0f * size - 2.7f) + late;
-        const uint32_t seenMs = litMs[k == 1 || k == 3];   // the two that light the most are a set
+        const uint32_t seenMs = litMs[k == 1 || k == 3];
         const float left = frozen ? 1.0f : 1.0f - at / dec, n = near(at);
         if (left <= 0.0f) continue;
         const float dulled = dull * (0.7f + 0.9f * (1.0f - n)), cold = dulled < 1.0f ? dulled : 1.0f,
                     strong = left * (0.25f + 0.75f * back);
-        // stopped, they only glimmer; by tenths, so that few are sent again at once
+        // stopped, they only glimmer
         const float swell = age < 0.0f
             ? 0.25f
             : scenes::ringing(f.moves, (fall < 600.0f ? 160.0f + 0.4f * fall : 400.0f) * loud, fall,
@@ -314,9 +310,8 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
                 if (top - up > 66) cv.fill(x + wide * (i + 1) / 4, top - up, z, z, windows, 230);
             }
         const Figure& b = kBanks[k & 1];
-        // ten times a second is enough for fog
         const float drifts = (float)((seenMs + 33u * (uint32_t)k) / 100u * 100u % 6000000u) * 0.001f;
-        // a bank is wide: it takes the light in sixths
+        // a bank is wide: it takes the light in sixths, to be sent seldom
         const float cut = v[6] / 127.0f, mist = floorf(6.0f * lit + 0.5f) / 6.0f;
         const int from = nearest((9.0f + 36.0f * mod) * sinf(drifts * (0.08f + 0.2f * mod) + 1.9f * (float)k)),
                   rise = nearest(66.0f * n * cut + 7.0f * turn.spring());
@@ -415,7 +410,6 @@ void chorusReef(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t ac
                 const float* comb = nullptr, bool over = false) {
     constexpr int kSurface = 102, kDry = 150, kFrom = 316, kSpan = kWidth - kFrom + 42, kFish = 9, kPx = scenes::kPx;
     constexpr float kTurn = 2.0f * scenes::kPi, kShownSec = 2.0f, kLatestMs = 45.0f;
-    // as many waves as nine fish a side can draw
     const float depth = real(FX_CHORUS, v, 1) / 100.0f, late = real(FX_CHORUS, v, 2),
                 fb = real(FX_CHORUS, v, 3) / 100.0f, apart = 0.5f * kTurn * real(FX_CHORUS, v, 4) / 100.0f,
                 back = real(FX_CHORUS, v, 7) / 100.0f, tone = v[5] / 127.0f, rises = 0.4f + 3.4f * v[0] / 127.0f;
@@ -530,7 +524,7 @@ constexpr Shown kLaneShown[SLOT_EFFECTS] = {
     {{7, kNone, 0, 1, 2, 3, kFxCharacter, 6, kNone, kNone, kNone}, {127, 0, 127, 66, 127, 51, 127, 127, 0, 0, 0}},
     {{7, kNone, 0, 1, 2, 3, 4, 5, 6, kNone, kNone}, {127, 0, 127, 127, 127, 127, 127, 127, 127, 0, 0}},
 };
-constexpr int kRoomStays = 34;   // even its shortest DECAY is long enough to be seen
+constexpr int kRoomStays = 34;
 // places in the same list
 constexpr int kPreDelay = 5, kPreMost = 80, kDelayTime = 2, kDelayModel = 1, kDelayTape = 1, kDelayCrush = 8,
               kDelaySpread = 9, kDelaySmear = 10, kDiffusion = 8;
@@ -573,7 +567,7 @@ void drawLanePlace(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect, 
         reverbFjord(cv, f, v, lane, *cast, 1.0f + 3.0f * fmaxf((float)own[0] * 0.001f - 0.35f, 0.0f),
                     (float)own[kDiffusion] * 0.001f);
     } else {
-        constexpr int kOwnModel = 1, kOwnNote = 9, kComb = 2;   // places in the same list, and one in its MODELs
+        constexpr int kOwnModel = 1, kOwnNote = 9, kComb = 2;
         const float octaves = (float)(own[kOwnNote] + 10 * ui.project().key) / 120.0f;
         if (own[kOwnModel] == kComb) return chorusReef(cv, f, v, lane, *cast, &octaves);
         const bool over = v[3] < 0;

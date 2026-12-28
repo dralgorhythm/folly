@@ -3,10 +3,10 @@
 
     tools/fp_profile.py ELF [--top N]
 
-Walks every function the audio interrupt can reach, engines and other calls through pointers included (the graph is tools/stack_check.py's), and counts the
-double-precision instructions and the calls into the maths library in each. Expected: the sequencer's and the clock's times, what is worked out once a note or a
-setting, and the sampler's place in its sample (Sampler::read), which is per sample and needs it: a float has too few bits for a place in a long sample. Anything
-else that runs per sample is a bug. It does not weigh by how often a line runs.
+Counts the double-precision instructions and maths library calls in every function the audio interrupt can reach
+(tools/stack_check.py's graph), not how often each runs. Expected: the sequencer's and the clock's times, what is worked
+out once a note or a setting, and Sampler::read, per sample because a float has too few bits for a place in a long
+sample. Anything else per sample is a bug.
 """
 import argparse, collections, re, subprocess
 import stack_check

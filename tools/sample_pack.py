@@ -1,65 +1,64 @@
 #!/usr/bin/env python3
-"""Factory sample packs: one-shots from a licence-clean upstream, cut to the
-card's rules, with a provenance line per file. tools/bake_pack.py check runs the check below on every pack that has src/samples.json.
+"""Factory sample packs, cut or made from recordings with a free licence, with a provenance line per file.
 
-    sample_pack.py build PACKDIR     fetch each upstream file (pinned commit, sha256 checked; cached in ~/.cache/folly-packs), cut it,
-                                     and rewrite PACKDIR/Sample/, PACKDIR/CREDITS.TXT. The one step that needs the network.
-    sample_pack.py check [PACKDIR]   no network: what is on disk is what samples.json lists and keeps the rules; exit 1 on a finding
-    sample_pack.py levels [check]    each file's level, measured (tools/phrase_level.py, so tests/build/card_kit) and written to its TAGS.TXT;
-                                     check: exit 1 when one is over a dB off
+    sample_pack.py build PACKDIR     fetch the sources (pinned commit, sha256 checked, cached in ~/.cache/folly-packs)
+                                     and rewrite PACKDIR/Sample/ and CREDITS.TXT. Needs numpy, and what sample_make.py
+                                     says
+    sample_pack.py check [PACKDIR]   what is on disk is what samples.json lists and keeps the rules; exit 1 on a finding
+    sample_pack.py levels [check]    measure each file's level (tests/build/card_kit) into its TAGS.TXT; check: exit 1
+                                     when one is over a dB off
     sample_pack.py --self-test       planted faults are each reported
 
-Folder convention (C01's, plus samples): content/packs/NAME/ holds src/samples.json, CREDITS.TXT and Sample/<FOLDER>/*.wav; the card gets
-/FOLLY/SAMPLES/<FOLDER>/ (the sampler's folders: tools/make_sd_content.py copies them) and /FOLLY/PACKS/NAME/CREDITS.TXT. FOLDER is the pack's
-prefix and a role, at most 11 characters (the board's category name: "ATTIC SNARE"). Each folder has a TAGS.TXT, one line a file,
-tab-separated: file name, role, root note (MIDI, or -), loudness (RMS dBFS), tempo (-), seconds: the columns of tools/sample_prep.py's,
-then level: the dB every hit of the file takes (app/SampleLib.h SampleItem::level) so that the files of a role play equally loud (LEVELS), and
-WHOLE for a file that is a whole chord by itself ("whole": true in the data): a chord step plays its root alone (app/ChordSound.h). It is
-per folder so packs and your own samples never write the same file (the device reads them in C11 #339).
+content/packs/NAME/ holds src/samples.json, CREDITS.TXT and Sample/<FOLDER>/*.wav. FOLDER is the pack's prefix and a
+role ("ATTIC SNARE"), at most 11 characters. Its TAGS.TXT has a line a file, tab-separated: tools/sample_prep.py's
+columns, then
+    level   dB every hit takes (app/SampleLib.h SampleItem::level), so the files of a role play equally loud (LEVELS)
+    WHOLE   for a whole chord by itself ("whole": true): a chord step plays its root alone (app/ChordSound.h)
 
-src/samples.json: "upstream" {name, repo, commit, licence, author, url}: where every file comes from; "prefix"; "caps" {ROLE: seconds}
-(a sample is cut there with a 20 ms fade); "samples" [{role, name, src, sha256}] (src: the path in the upstream repo; licence and author
-may be given per sample). The cut: fold to mono, 48 kHz, trim silence (sample_prep.py's trim), start a struck sound at its hit (to_attack), cap, normalise the peak to -1 dBFS, 16-bit.
-A sample that plays a note also gives "note" (its root, MIDI) and "cents" (what brings the recording onto that note; VCSL's names count octaves
-two ways, so both are measured), and may give "start", the seconds into the recording where it has begun to speak. It is brought to full scale
-before the trim, tuned, and faded over the last third of a second.
+src/samples.json:
+    upstream   {name, repo, commit, licence, author, url}: where every file comes from
+    prefix
+    caps       {ROLE: seconds}: a sample is cut there with a 20 ms fade
+    samples    [{role, name, src, sha256}], src the path in the upstream repo; optional licence and author. A pitched
+               one also has "note" (its root, MIDI), "cents" (what brings the recording onto it), optional "start"
+               (seconds in)
+A pack that makes its samples has instead:
+    upstreams  {key: as "upstream", or "archive" {url, sha256}, a tar of the files, in place of repo and commit}
+    sources    {alias: {up, src, sha256}}
+    samples    [{folder, role, name, make, from}]: folder one of FOLDERS, role "-" for none, make a recipe of
+               tools/sample_make.py, from [aliases] (a break names its own in its lanes)
 
-A pack may also make its samples (M26: SHED's breaks, foley and voices): "upstreams" {key: as "upstream", or with "archive" {url, sha256} in
-place of repo and commit: a tar whose members are the files}, "sources" {alias: {up, src, sha256}}, and samples [{folder, role, name, make}]
-with "from" [aliases] (a break names its own in its lanes). "folder" is one of FOLDERS, in the folder's name where a one-shot's role
-is (a folder of mixed roles, DRUMS or TONES or HANDS, keeps a pack to few of the card's places for folders); "role" is what the device tags it with, "-" for none. "make" is tools/sample_make.py's recipe. A voice's root is the note it was made on.
-
-`check` needs only the standard library (CI has no numpy); `build` needs numpy (and what sample_make.py says). The rules: licence one of
-CC0-1.0, CC-BY-3.0 or CC-BY-4.0 (NC, ND, private or stock refused: E10); every file listed, every listed file there, 48 kHz
-mono 16-bit; a Floor or Motion one-shot, and foley, at most 1.5 s (E8), a loop at most LOOP_LIMIT; the pack at most MAX_MB; names at most 23 printable characters, unique per
-folder; CREDITS.TXT and each TAGS.TXT exactly what the data makes."""
+The rules: licence CC0-1.0, CC-BY-3.0 or CC-BY-4.0; the files on disk are exactly those listed, 48 kHz mono 16-bit; a
+Floor or Motion one-shot, and foley, at most 1.5 s, a loop at most LOOP_LIMIT; the pack at most MAX_MB; names at most 23
+printable characters, unique per folder; CREDITS.TXT and each TAGS.TXT exactly what the data makes.
+"""
 import hashlib, json, math, os, re, struct, sys, tarfile, tempfile, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
-LATE_S, STRUCK_S = 0.005, 0.010   # = tools/sample_prep.py's, as the next line's
-RATE, NAME_LEN, SHORT_LIMIT = 48000, 23, 1.5   # = tools/sample_prep.py's (imported only to build: CI's check runs without numpy)
+LATE_S, STRUCK_S = 0.005, 0.010  # = tools/sample_prep.py's
+RATE, NAME_LEN, SHORT_LIMIT = 48000, 23, 1.5  # = tools/sample_prep.py's, not imported: CI's check has no numpy
 PACKS = os.path.join(REPO, "content", "packs")
 CACHE = os.path.join(os.path.expanduser("~"), ".cache", "folly-packs")
 ALLOWED = {"CC0-1.0": "https://creativecommons.org/publicdomain/zero/1.0/", "CC-BY-3.0": "https://creativecommons.org/licenses/by/3.0/",
-           "CC-BY-4.0": "https://creativecommons.org/licenses/by/4.0/"}   # ... and its text, which CC BY wants named beside the credit
-NOTICES = ("web/www/LICENSES.txt", "THIRD_PARTY_NOTICES.md")   # what a release says of each pack
-SHORT = {"KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM"}   # Floor and Motion: 1.5 s at most
+           "CC-BY-4.0": "https://creativecommons.org/licenses/by/4.0/"}  # CC BY wants its text named beside the credit
+NOTICES = ("web/www/LICENSES.txt", "THIRD_PARTY_NOTICES.md")  # what a release says of each pack
+SHORT = {"KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM"}  # 1.5 s at most
 ROLES = SHORT | {"BASS", "CHORD", "LEAD", "PAD"}
-FOLDERS = {"BREAK", "FOLEY", "VOX", "DRUMS", "HANDS", "TONES"}   # a made sample's folder, beside the role folders
-LOOPS = ("break", "take")   # kinds that wrap: their length is exact, their first sound where it was played
-LOOP_LIMIT = 8.0        # s: a loop, or a held tone, is the cache's budget
-MAX_MB = 6.0            # the first factory pack, under 6 MB on the card
-FOLDER_LEN = 11         # the board's category name (app/SampleLib.h)
-FADE_S, NOTE_FADE_S = 0.02, 0.35   # s: a one-shot's end at its cap, and a note's, which rings on past it
-# LUFS of a role's phrase (tools/phrase_level.py) at COLOUR LEVEL and trim 0: about what the packs' files of that role had by themselves, so the
-# offsets go both ways. A sampler lane's start trim (app/Panel.cpp samplerStartTrim) is the way from here to content/engines/presets.json's targets.
+FOLDERS = {"BREAK", "FOLEY", "VOX", "DRUMS", "HANDS", "TONES"}  # a made sample's folder
+LOOPS = ("break", "take")  # these wrap: exact length, no trim
+LOOP_LIMIT = 8.0  # s: a loop or a held tone
+MAX_MB = 6.0  # on the card
+FOLDER_LEN = 11  # app/SampleLib.h
+FADE_S, NOTE_FADE_S = 0.02, 0.35  # s: a one-shot's end at its cap, and a note's
+# LUFS of a role's phrase (tools/phrase_level.py) at COLOUR LEVEL and trim 0, near the files' own, so offsets go both
+# ways. app/Panel.cpp samplerStartTrim leads from here to content/engines/presets.json's targets.
 LEVELS = {"KICK": -31.0, "SNARE": -36.0, "HAT": -33.0, "RIDE": -33.0, "PERC": -34.0, "TOM": -34.0, "BASS": -25.0, "CHORD": -25.0, "LEAD": -25.0,
           "PAD": -25.0, "BREAK": -29.0, "VOX": -25.0,
-          "TONES": -34.0}   # a tone with no role is a bed: it lies under the song
-LEVEL_MAX, LEVEL_TOL = 24.0, 1.0   # dB: the device's range (app/SampleLib.cpp), and how far `levels check` lets a file be off
+          "TONES": -34.0}  # no role: a bed under the song
+LEVEL_MAX, LEVEL_TOL = 24.0, 1.0  # dB: the device's range (app/SampleLib.cpp), and what `levels check` allows
 
 
 def folder_of(data, s):
@@ -75,7 +74,7 @@ def licence_of(data, s):
 
 
 def aliases(s):
-    """The sources a made sample plays: its "from", its break lanes', its take's hits' or its hit layers'."""
+    """The sources a made sample plays, wherever its recipe names them."""
     if s["make"].get("kind") == "hit":
         return sorted({l["from"] for l in s["make"]["layers"]})
     if s["make"].get("kind") == "take":
@@ -119,7 +118,7 @@ def cut_note(raw_path, cap, s):
 
 
 def read_source(path, name):
-    """A source recording. FLAC goes through ffmpeg first (build only)."""
+    """A source recording; FLAC goes through ffmpeg."""
     import sample_prep as sp
     if not name.lower().endswith(".flac"):
         return sp.read_wav(path)
@@ -131,7 +130,7 @@ def read_source(path, name):
 
 
 def made(data, s):
-    """A made sample's PCM (tools/sample_make.py), from its sources. A loop keeps its exact length: no trim, no fade."""
+    """A made sample's PCM (tools/sample_make.py). A loop keeps its exact length: no trim, no fade."""
     import sample_make as sm
     import sample_prep as sp
     src = {}
@@ -141,7 +140,7 @@ def made(data, s):
         if s["make"]["kind"] == "break":
             src[a] = sp.trim(src[a])
     x = sm.make(s["name"], s["make"], src)
-    x = x / max(1e-9, float(sp.np.max(sp.np.abs(x))))   # (a quiet recording: the trim's floor is under full scale)
+    x = x / max(1e-9, float(sp.np.max(sp.np.abs(x))))  # the trim's floor is relative to full scale
     return pcm_of(x if s["make"]["kind"] in LOOPS else sp.to_attack(sp.trim(x)), cap_of(data, s), fade=0 if s["make"]["kind"] in LOOPS else FADE_S)
 
 
@@ -161,7 +160,7 @@ def pcm_of(x, cap, fade=FADE_S):
 
 
 def tags_line(name, role, pcm, note=None, bpm="-", whole=False):
-    """TAGS.TXT's line for a file (build: root note for a TOM, loudness)."""
+    """TAGS.TXT's line for a file."""
     import sample_prep as sp
     x = sp.np.frombuffer(pcm, "<i2").astype(sp.np.float64) / 32768.0
     root = note or (sp.root_note(x) if role == "TOM" else None)
@@ -259,8 +258,8 @@ def read_wav16(path):
 
 
 def tags_ok(line, s, pcm):
-    """Whether a TAGS.TXT line is this sample's: name, role, tempo, a voice's root, and seconds as the file is (loudness and a tom's root are
-    build's, unchecked; its level is `levels check`'s)."""
+    """Whether a TAGS.TXT line fits this sample. Loudness and a tom's root are not checked, nor its level (`levels
+    check` does)."""
     f = line.split("\t")
     return f[7:] == ["WHOLE"] * bool(s.get("whole")) and len(f) >= 7 and re.fullmatch(r"-?\d+\.[05]", f[6]) and abs(float(f[6])) <= LEVEL_MAX and f[0] == s["name"] + ".wav" and f[1] == s["role"] and f[2] == (root_of(s) or f[2]) and f[4] == bpm_of(s) and f[5] == "%.3f" % (len(pcm) / 2 / RATE)
 
@@ -278,7 +277,7 @@ def late(pcm):
 
 
 def notice_errs(name, data):
-    """A shipped pack is named in the release's notices, with everybody whose licence asks for a credit."""
+    """The release's notices name every shipped pack, and everybody whose licence asks for a credit."""
     errs = []
     owed = {u["author"].split(",")[0] for u in (data.get("upstreams") or {"": data.get("upstream")}).values() if u and u.get("licence") != "CC0-1.0"}
     for f in NOTICES:
@@ -355,7 +354,7 @@ def keep(p, b):
 
 
 def fetch(u, s):
-    """The upstream file `s` (src, sha256) of upstream `u`, in the cache."""
+    """The upstream file `s` (src, sha256) of `u`, in the cache."""
     os.makedirs(CACHE, exist_ok=True)
     p = os.path.join(CACHE, s["sha256"])
     if not os.path.exists(p) and u.get("archive"):
@@ -399,7 +398,7 @@ def build(d):
 
 
 def levels(packs, check=False):
-    """Each file's level: how far its role's phrase sits from LEVELS, to half a dB. Written to TAGS.TXT, or compared with it; returns how many are off."""
+    """Writes each file's level to TAGS.TXT, to half a dB, or compares it; returns how many are off."""
     import engine_presets as ep, phrase_level
     engs_colour = [p["def"] for p in ep.engines()[1]]
     sampler = int(re.search(r"\bSampler = (\d+)", open(os.path.join(REPO, "firmware/src/core/Id.h")).read()).group(1))
@@ -470,7 +469,6 @@ def self_test():
     for what, change in plants:
         if not data_errs(dict(good, **change)):
             print("sample_pack self-test: NOT reported:", what); missed += 1
-    # on disk: a stray file, a stereo file, a long file
     with tempfile.TemporaryDirectory() as t:
         d = os.path.join(t, "T")
         os.makedirs(os.path.join(d, "src"))

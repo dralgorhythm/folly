@@ -30,9 +30,9 @@ struct Kept {
     uint32_t ms, c, sankC;   // the lane's; the one's before it
     int lane, last;   // `last`: the boat's column, -1: nowhere yet
     float top, seenTop, level, pan, echo, room, sway, bob, high, lit, sinking;
-    float run, swell;   // how much the water moves by itself, 0..1; how far, in steps of 133 ms
+    float run, swell;
     float owed;   // ms of sound in no column yet
-    // over each two of the panel's tiles: by how much its land is raised, and Ages::behind() then
+    // over each two of the panel's tiles: how much its land is raised, and Ages::behind() then
     float raised[kPairs];
     uint8_t behind[kPairs];
 };
@@ -49,23 +49,19 @@ static_assert(sizeof(Work) <= sizeof(Columns), "it fits the pages' scratch");
 Work& work() { return *reinterpret_cast<Work*>(&gColumns); }
 
 int wrap(int i) { return (i % kAcross + kAcross) % kAcross; }
-float soft(float v) {
-    v = v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v;
-    return v * v * (3.0f - 2.0f * v);
-}
 int whole(float v) { return (int)lroundf(v); }
 // 0: the lane isn't heard
 float levelOf(float db) { return db <= theatre::kOff ? 0.0f : powf(10.0f, (db - 6.0f) / 46.0f); }
 
 int sunAt(float pan) { return whole((float)kAcross * (0.5f + 0.4f * pan)); }
 
-// Columns since the boat was there. All goes by this, so nothing jumps when the boat comes in again.
+// Columns since the boat was there: nothing jumps when the boat comes in again.
 struct Ages {
     int at;
     int of(int i) const { return (at - i + kAcross) % kAcross; }
     static constexpr int kSteps = 11, kFrom = 100, kEach = 13;
-    // How far behind its age a column is drawn. The columns over two of the panel's tiles move on together, twenty at a
-    // time, each pair at its own moment: a picture sends a few of them again and never the whole land.
+    // How far behind its age a column is drawn. The columns over two of the panel's tiles move on together, each pair
+    // at its own moment: a picture sends a few of them again and never the whole land.
     static constexpr int kPair = kWidth / kPairs;
     static int left(int pair) { return (pair * kPair + kPx - 1) / kPx; }   // its first column
     int behind(int pair) const { return (of(left(pair)) + 7 * pair) % 20; }
@@ -74,7 +70,7 @@ struct Ages {
         const int pair = i * kPx / kPair, a = of(left(pair)), s = ((slow(a) ? a - behind(pair) : a) - kFrom) / kEach;
         return s < 0 ? 0 : s >= kSteps ? kSteps - 1 : s;
     }
-    float stands(int i) const {   // up behind the boat, lower with age, under before it comes back
+    float stands(int i) const {
         const int a = of(i);
         const float n = (float)(slow(a) ? a - behind(i * kPx / kPair) : a);
         return fminf(soft((n + 1.0f) * 0.1f), soft(((float)kAcross - n - 9.0f) / 26.0f)) *
@@ -111,7 +107,6 @@ void hearLand(Kept& k, const ScopeIn& in, float dtMs, float bow) {
     }
 }
 
-// Two slow waves over the columns, worked out at every eighth.
 struct Swell {
     float at[kAcross / 8 + 1];
     Swell(float middle, float high, float wide, float from, float high2, float wide2, float from2) {
@@ -125,7 +120,7 @@ struct Swell {
 };
 
 // The land's outline and the rows on it, into work(), in art pixels. Worked out from the oldest column (0) to the
-// boat's (the last), so no neighbour is across the boat; then turned to the page's columns.
+// boat's (the last), then turned to the page's columns.
 void shapeLand(const Kept& k, const ScopeIn& in, const Ages& age) {
     Work& w = work();
     int16_t *const a = w.lo, *const b = w.hi;
@@ -149,7 +144,7 @@ void shapeLand(const Kept& k, const ScopeIn& in, const Ages& age) {
         for (int j = from(n - 2); j <= to(n + 2); ++j) all += b[j];
         w.here[n] = (int16_t)(all / (to(n + 2) - from(n - 2) + 1));
     }
-    for (int n = 0; n < kAcross; ++n) {   // a slope up to a hit, and rough stone, fixed by place
+    for (int n = 0; n < kAcross; ++n) {
         static constexpr float kFoot[] = {1.0f, 0.86f, 0.66f, 0.50f, 0.34f, 0.22f, 0.13f, 0.06f};
         const auto rough = [](int i) { return (float)((uint32_t)i * 2654435761u >> 16 & 255) / 127.5f - 1.0f; };
         float most = 0.0f;
@@ -201,7 +196,7 @@ void shapeLand(const Kept& k, const ScopeIn& in, const Ages& age) {
     memset(w.shade, 0, sizeof w.shade);
     const int16_t* const h = w.here;
     for (int n = 0; n < kAcross; ++n) {
-        if (h[n] < 7) continue;   // art px: lower, nothing is made out
+        if (h[n] < 7) continue;
         bool top = true;
         for (int q = 1; q <= 10 && top; ++q) top = (n < q || h[n] > h[n - q]) && (n + q >= kAcross || h[n] >= h[n + q]);
         if (!top) continue;
@@ -252,7 +247,7 @@ void strips(Canvas& cv, int y, int rows, uint32_t c, int alpha, On&& on) {
     }
 }
 
-// One layer of the land: `span` gives a column's top and foot, art px over the sea
+// `span` gives a column's top and foot, art px over the sea
 template <class Span>
 void layer(Canvas& cv, uint32_t fresh, uint32_t late, Span&& span) {
     Work& w = work();
@@ -262,7 +257,7 @@ void layer(Canvas& cv, uint32_t fresh, uint32_t late, Span&& span) {
         w.lo[i] = (int16_t)(kSea - kPx * top);
         w.hi[i] = (int16_t)(kSea - kPx * foot);
     }
-    for (int i = 0; i < kAcross;) {   // a stretch of one step of the dusk
+    for (int i = 0; i < kAcross;) {
         const int step = w.late[i];
         int from = -1, to = i;
         for (; i < kAcross && w.late[i] == step; ++i)
@@ -364,8 +359,7 @@ void boat(Canvas& cv, int mast, int foot, uint32_t flag) {   // foot: the row un
         }
 }
 
-// The near water: its top is the wave, and it lies on deeper, calmer water that hardly moves, so a picture sends the
-// wave and little else. Only a trough pushes the deeper bands down.
+// The near water: its top is the wave. The deeper bands hardly move, so a picture sends the wave and little else.
 void nearWater(Canvas& cv, Kept& k, const ScopeIn& in, float dtMs, float bow) {
     constexpr int kMiddle = 352, kFoot = 480;   // kFoot: under the lower knobs' tops
     k.high += (80.0f * powf(k.trace.tall() * k.level, 0.6f) * bow - k.high) * eased(dtMs, 65.0f);
@@ -396,10 +390,9 @@ void nearWater(Canvas& cv, Kept& k, const ScopeIn& in, float dtMs, float bow) {
             const int lies = kMiddle + kPx * whole(rest[i]), least = top[i] + d.least;
             foot[i] = (int16_t)(lies > least ? lies : least);
         }
-        // the surface is cut straight under its line, the others lie in steps
         memset(gColumns.pick, band ? 0 : Canvas::kLeads, kAcross);
         cv.columns(0, top, foot, gColumns.pick, kAcross, band ? kDeeper[band - 1].c : 0x3c78a4, 0, kPx);
-        // under a slope the next one starts at its upper end, so nothing shows between them
+        // under a slope the next one starts at its upper end, so nothing shows between
         for (int i = 0; i < kAcross; ++i)
             top[i] = band || i + 1 == kAcross || foot[i] < foot[i + 1] ? foot[i] : foot[i + 1];
     }
@@ -414,7 +407,7 @@ void nearWater(Canvas& cv, Kept& k, const ScopeIn& in, float dtMs, float bow) {
 void scope(Canvas& cv, const ScopeIn& in) {
     Kept& k = kept();
     const uint32_t gone = in.nowMs - k.ms;
-    if (gWaves.key != kKey || gone > 2000u) {   // the page opens
+    if (gWaves.key != kKey || gone > 2000u) {
         gWaves.key = kKey;
         memset(&land(), 0, sizeof(Land));
         memset(&k, 0, sizeof k);
@@ -431,13 +424,12 @@ void scope(Canvas& cv, const ScopeIn& in) {
     } else if (k.lane != in.lane) {
         memset(land().up, 0, sizeof land().up);
         k.trace.other();
-        // what sinks goes on from where it is
         if (k.sinking > 0.05f)
             for (uint8_t& v : land().stood) v = (uint8_t)whole((float)v * soft(k.sinking));
         else k.sankC = k.c;
         k.sinking = 1.0f;
         k.lane = in.lane;
-        k.top = k.seenTop = 0.05f;   // the boat stays
+        k.top = k.seenTop = 0.05f;
         memset(k.raised, 0, sizeof k.raised);
     }
     const float dt = fminf((float)(in.nowMs - k.ms), 100.0f);
@@ -486,7 +478,6 @@ void scope(Canvas& cv, const ScopeIn& in) {
         if (lift) cv.fill(kPx * (x - 4), kSea, 11 * kPx, kPx * lift, 0x4c5c90);
     }
     constexpr int kWake = 3;
-    // its wake
     for (int i = 0; i < kWake; ++i)
         cv.fill(kPx * (age.at - 6 - 9 * i), kSea + kPx * (1 + i), kPx * (9 - 2 * i), kPx, 0xd8b4b8, 200 - 50 * i);
     nearWater(cv, k, in, dt, bow);

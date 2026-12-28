@@ -1,21 +1,22 @@
-"""Movers as the content files write them (app/Mover.h): a kit's sounds (tools/card_kits.py, whose text says what each word means) and a preset's
-(tools/engine_presets.py)."""
+"""Movers as the content files write them (app/Mover.h), in kits (tools/card_kits.py explains the words) and presets."""
 import os, re
 
 POINTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests", "core", "ids", "points.ids")
 WAVES = ("SINE", "TRIANGLE", "SAW", "SQUARE", "PLUCK", "RANDOM", "WANDER")   # audio/Waves.h
 STARTS, FOLLOWS, TARGETS = ("SONG", "NOTE", "ONCE", "HOLD"), ("SMOOTH", "HIT", "BAR"), ("PITCH", "FILTER", "LEVEL", "PAN", "SEND A", "SEND B")
-READINGS = ("TENSION", "PHASE", "SPREAD")   # what every World gives, in its order (worlds/*.cpp)
-READS = {"BAR": 96, "BEAT": 97, "ENERGY": 98, "VEL": 104, "VALUE": 105, "WHEEL": 106, "TOUCH": 107}   # app/Mover.h; the first three are the transport's
-LANES, LATER = 10, ("PUMP", "LOW CUT", "TILT", "WIDTH", "RESO")   # app/Mover.h MSRC_LANE (108) + the lane, core/Capacity.h kLanes; from MTGT_PUMP (74)
-OF_SOUND = ("VEL", "VALUE", "WHEEL", "TOUCH")   # ... and app::ofSound: with the waves, what a preset may carry
-MIX = ("FILTER", "RESO", "WIDTH", "LOW", "MID", "HIGH", "INTO REVERB", "PUMP")   # app/Mover.h MixTarget, from 160: the whole mix's
-HANDS = ("WHEEL", "TOUCH")   # ... and what no song plays by itself
+READINGS = ("TENSION", "PHASE", "SPREAD")  # what every World gives, in its order (worlds/*.cpp)
+# app/Mover.h; the first three are the transport's
+READS = {"BAR": 96, "BEAT": 97, "ENERGY": 98, "VEL": 104, "VALUE": 105, "WHEEL": 106, "TOUCH": 107}
+# app/Mover.h MSRC_LANE (108) + the lane; from MTGT_PUMP (74)
+LANES, LATER = 10, ("PUMP", "LOW CUT", "TILT", "WIDTH", "RESO")
+OF_SOUND = ("VEL", "VALUE", "WHEEL", "TOUCH")  # app::ofSound: with the waves, what a preset may carry
+MIX = ("FILTER", "RESO", "WIDTH", "LOW", "MID", "HIGH", "INTO REVERB", "PUMP")  # app/Mover.h MixTarget, from 160
+HANDS = ("WHEEL", "TOUCH")  # no song plays these by itself
 BAR_TICKS = 384   # core/Tick.h
 
 
 def points():
-    """{engine: its own targets, in order}: the listen points as tests/core/ids/points.ids holds them, each line its engine's next index."""
+    """{engine: its own targets, in order} from tests/core/ids/points.ids, each line its engine's next index."""
     out = {}
     for line in open(POINTS):
         if line.strip() and not line.startswith("#"):
@@ -23,7 +24,7 @@ def points():
             own = out.setdefault(engine.upper(), [])
             if int(index) != len(own):
                 raise ValueError("%s: %s's point %s is not its next" % (POINTS, engine, index))
-            own.append(name.replace("_", " "))   # the list writes a space as _
+            own.append(name.replace("_", " "))  # the list writes a space as _
     return out
 
 
@@ -36,7 +37,7 @@ def ticks_of(every):
     return int(t) if t == int(t) and BAR_TICKS / 32 <= t <= 8 * BAR_TICKS else None
 
 
-def mover_of(m, engine, points):   # engine "MIX": one of the mix's
+def mover_of(m, engine, points):  # engine "MIX": one of the mix's
     """A mover as stored, app/Mover.h's nine numbers. ValueError: what is wrong with it."""
     odd = set(m) - {"wave", "every", "hz", "start", "skew", "phase", "fade", "from", "follow", "to", "depth"}
     if odd or ("wave" in m) == ("from" in m):
@@ -63,7 +64,7 @@ def mover_of(m, engine, points):   # engine "MIX": one of the mix's
             raise ValueError("a wave is one of %s, `every` up to 8 BARS or `hz` up to 40, start one of %s" % (", ".join(WAVES), ", ".join(STARTS)))
         return [1 + WAVES.index(m["wave"]), to, STARTS.index(m.get("start", "SONG")), 0, v["depth"], rate, v["skew"], v["phase"], v["fade"]]
     lane = re.fullmatch(r"LANE (\d+)", m["from"])
-    if lane:   # that lane's hits: `every` is how long one takes to fall away
+    if lane:  # `every` is how long a hit takes to fall away
         fall = ticks_of(m.get("every", "1 BAR"))
         if not 1 <= int(lane[1]) <= LANES or not fall or set(m) & {"follow", "hz", "start", "skew", "phase"}:
             raise ValueError("a lane's hits: LANE 1 to %d, and `every`, how long each takes to fall away" % LANES)

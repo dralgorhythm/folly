@@ -1,7 +1,7 @@
 #include "core/PictureId.h"
 #include "gfx/pages/FindsPlace.h"
 
-// The village of FINDS. Painted by tools/art/finds_village.py.
+// Painted by tools/art/finds_village.py.
 namespace gfx::page {
 namespace {
 
@@ -40,10 +40,10 @@ constexpr Look kLooks[] = {
 };
 enum { BELLS, BRIDGE, WINDMILL, LAST_BUS, WHEAT, WASHING, RUG, LUCKY_DIP };
 constexpr uint8_t kBackToFront[kFindsAPlace] = {WHEAT, WINDMILL, BELLS, BRIDGE, LAST_BUS, LUCKY_DIP, WASHING, RUG};
-constexpr int kSails = sizeof(kWindmill) / sizeof(kWindmill[0]);   // its poses: a quarter turn
+constexpr int kSails = sizeof(kWindmill) / sizeof(kWindmill[0]);
 
-// How far the bus has come of kRoad, in screen pixels, and how high the road is there.
-// kBrook: how far from the houses it still is, when the brook is in its way
+// How far the bus has come of kRoad, in screen pixels, and how high the road is there. kBrook: how far from the houses
+// it still is, when the brook is in its way.
 constexpr float kRoad = 212.0f, kBrook = 126.0f;
 Spot onTheRoad(float to) {
     constexpr float kHump = 14.0f, kHumpAt = 91.0f, kHumpHalf = 45.0f;   // the bridge
@@ -55,7 +55,7 @@ Seen seen(const Thing& a) {
     Seen s = a.s;
     if (a.i == WINDMILL) s.pose = a.look().poses[(int)(a.t * 5.0f) % kSails];
     if (a.i == LAST_BUS) {
-        const bool open = a.there >> BRIDGE & 1;   // without the bridge it stays on the houses' side
+        const bool open = a.there >> BRIDGE & 1;
         bool back = false;
         const float from = open ? 0.0f : kBrook;
         s.off = onTheRoad(from + (float)wanders(a.t * 11.0f, kRoad - from, back));
@@ -113,7 +113,6 @@ void there(const Thing& a) {
         return;
     }
     stands(a);
-    // five places, straight down the middle one
     if (a.i == BELLS) ink(a, l.poses[3 + nearest(2.0f * sinf(a.t * 3.0f))]);
     if (a.i == WHEAT) ripens(a);
     if (a.i == LUCKY_DIP) {

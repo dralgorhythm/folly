@@ -3,33 +3,32 @@
 
 #include "fx/FxUtil.h"
 
-// The master compressor, stereo-linked, in place: a peak detector behind a high pass, a soft knee. ACTIVE, MIX and
-// MAKEUP glide inside the one gain.
+// The master compressor, stereo-linked: a peak detector behind a high pass, a soft knee. ACTIVE, MIX and MAKEUP glide
+// inside the one gain.
 namespace fx {
 
 class FxComp {
    public:
     void prepare(float sampleRate);
-    // control rate
-    // mostDb: the most it takes off
+    // control rate. mostDb: the most it takes off
     void set(bool active, float threshDb, float ratio, float attackMs, float releaseMs, float makeupDb, float mix01,
              float scHpfHz, float mostDb = 1e9f);
     bool running() const { return on_.tgt > 0.5f || on_.cur > 1e-4f; }
-    void process(float* l, float* r, int n);   // in place
+    void process(float* l, float* r, int n);
     void reset();
-    // what it leaves of the mix before MAKEUP; 1 is all of it
+    // what it leaves of the mix before MAKEUP; 1: all
     float held() const { return running() ? 1.0f - (1.0f - gain_) * mix_.cur * on_.cur : 1.0f; }
 
    private:
-    static constexpr int kStep = 8;   // samples from one gain to the next
+    static constexpr int kStep = 8;   // samples
     float next(float peak);
     float sr_ = 44100.0f;
-    float most_ = 1e9f, th_ = 1e9f, ra_ = 0, at_ = 0, re_ = 0, hp_ = 0;   // as set
+    float most_ = 1e9f, th_ = 1e9f, ra_ = 0, at_ = 0, re_ = 0, hp_ = 0;
     float slope_ = 0.0f, attack_ = 0.0f, release_ = 0.0f, fall_ = 0.0f;
-    float b0_ = 1.0f, b1_ = 0.0f, b2_ = 0.0f, a1_ = 0.0f, a2_ = 0.0f;   // the detector's high pass
-    float z_[2][2] = {};   // two sides, a second-order filter
+    float b0_ = 1.0f, b1_ = 0.0f, b2_ = 0.0f, a1_ = 0.0f, a2_ = 0.0f;
+    float z_[2][2] = {};
     float env_ = 0.0f, down_ = 0.0f, gain_ = 1.0f;
-    float now_ = 1.0f, step_ = 0.0f;   // the whole stage's factor, and its step per sample
+    float now_ = 1.0f, step_ = 0.0f;   // the whole stage's factor, and its step a sample
     int left_ = 0;
     Ramp on_, makeup_, mix_;
 };

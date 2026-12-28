@@ -20,7 +20,7 @@ int Take::table(Project& pj, const SongDraft& d, uint32_t& places) {
 
 int Take::write(Project& pj, uint32_t* places) {
     int lost = 0, fill = -1;
-    // all before the first is in: what the take itself writes stays
+    // all before the first goes in: what the take itself writes stays
     for (int i = 0; i < n_; ++i) clearOf(pj, hits_[i]);
     for (int i = 0; i < n_; ++i) {
         const TakeHit& h = hits_[i];

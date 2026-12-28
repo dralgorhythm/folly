@@ -30,11 +30,11 @@ struct EngineDesc;
 #include "midi/MidiOutRing.h"
 #include "midi/MidiTypes.h"
 
-// The whole instrument behind the audio interrupt: parts, sequencer, live MIDI, the mix, and one degrade ladder walked
-// by one governor. No HAL here: the board passes in the load, the clocks and the sockets.
+// The whole instrument behind the audio interrupt: parts, sequencer, live MIDI, the mix, one degrade ladder and its
+// governor. No HAL: the board passes in the load, the clocks and the sockets.
 namespace audio {
 
-// A bit per cost::Action the ladder has applied to a part.
+// A bit per cost::Action applied to a part.
 using ActionMask = uint16_t;
 class Instrument : public AudioRenderer, public app::NoteSink {
    public:
@@ -43,13 +43,12 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     ~Instrument() override;
     // `fn`: the share of the last block's budget rendering took (0..1+)
     void setLoadSource(float (*fn)()) { loadFn_ = fn; }
-    // The sound is made one block ahead (DBOY_AUDIO_AHEAD). The load source must then give AheadLoad::block(), `steady`
-    // AheadLoad::steady().
+    // For DBOY_AUDIO_AHEAD. The load source must then give AheadLoad::block(), `steady` AheadLoad::steady().
     void setAhead(float (*steady)()) {
         steadyFn_ = steady;
         onceLoad_ = kUnitLoad * AheadLoad::kOnce;
     }
-    // The card's wavetables. A PRISM lane recompiles when their gen() moves.
+    // A PRISM lane recompiles when their gen() moves.
     void setBanks(const WaveBanks* banks);
     void setClockMs(uint32_t (*fn)()) { msFn_ = fn; }
     // `in`: the UART fills it, every block drains it first. `out`: called from the audio interrupt; queues a whole
@@ -72,10 +71,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     const fx::FxSection& effects() const { return fx_; }
     fx::FxSection& effects() { return fx_; }   // for the browser's A/B; settings go through apply()
     bool fxFault() const { return fx_.fault(); }   // the main loop must then call clearFx()
-    // times a lane ended its voices because their sound was no number (EngineLanes::endGone): a card's log and the long
-    // play ask, and it is 0
+    // times a lane's voices were ended by EngineLanes::endGone; should be 0
     uint32_t voicesGone() const { return lanes_ ? lanes_->goneEnded() : 0; }
-    // The part on screen: it plays the notes of a channel no lane uses.
+    // The part on screen plays the notes of a channel no lane uses.
     void setLivePart(int part) { livePart_ = part; }
     const VoicePool& voicePool() const { return voicePool_; }
     const SamplerPool& samplerPool() const { return samplerPool_; }
@@ -89,14 +87,14 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int32_t noteOn(const app::NoteStart& n, int offset) override;
     uint8_t reserveAhead(int lane, const app::Lock* locks, int n) override;
     void releaseAhead(uint8_t handle) override;
-    int aheadHeld() const;   // (tests)
+    int aheadHeld() const;   // tests
     void noteOff(int part, int32_t handle, int offset) override;
     // a sampler's hit took its values at its start
     void keepSounding(uint32_t sounds) override {
         for (; sounds; sounds &= sounds - 1) lanes_->keepPatch(__builtin_ctz(sounds));
     }
     void sliceCut(int part, int lane) override { sampler_[part].cut(lane + 1); }
-    // a step's effects locks, for the step's length
+    // for the step's length
     void fxSet(int lane, int part, const app::Lock* locks, int n, uint32_t token, int offset) override;
     void fxRelease(int lane, uint32_t token, int offset) override;
     void fxReleaseAll() override;
@@ -104,11 +102,11 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // ---- requests from the main loop: a lock-free queue the interrupt drains
     void auditionSample(int sample);
     void auditionSlice(int sample, int slice);   // the project must have sliced it
-    // ---- a sound on trial: main loop, under an AudioHold. From the block after next `part` plays it, held notes too;
-    // the project is never written. A lane with nothing to play for a beat (at once when stopped) plays three notes.
-    // Loading the same preset goes on without a break.
+    // ---- a sound on trial: main loop, under an AudioHold.
+    // From the block after next `part` plays it, held notes too; the project is never written. A lane with nothing to
+    // play for a beat (at once when stopped) plays three notes. Loading the same preset goes on without a break.
     void trySound(int part, const app::Sound& so, const app::FxSettings& fx);
-    // what loading the preset would give; nothing if it is not read yet (presetReady)
+    // does nothing if the preset is not read yet (presetReady)
     void previewPreset(int part, int preset);
     void endTrial();
     void stopAllSound();
@@ -147,7 +145,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         onlyLane_ = lane;
         fx_.setOnly(lane);
     }
-    // no note starts at the MIDI socket, and what comes in is dropped but for the end of a note THRU passed on
+    // no note starts at the MIDI socket; incoming MIDI is dropped but for the end of a note THRU passed on
     void setRendering(bool on) { rendering_ = on; }
     bool autoDegrade() const { return autoDegrade_; }
     void reseed() {
@@ -159,7 +157,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     float slotSweep(int lane, int record) const { return fx_.laneSweep(lane, record); }
     // not the ones the player switched off
     uint8_t slotsResting(int lane) const { return (uint8_t)(fx_.lanes().resting(lane) & ~offOf(lane)); }
-    // What the listen point got in the last block, -1..1. Any thread: one word, a block stale at worst.
+    // -1..1, from the last block. Any thread: one word, a block stale at worst.
     float listenOut(int lane, int point) const {
         if (lane >= 0 && lane < cap::kLanes && point >= 0 && point < cap::kListenPoints)
             return mod_[lane].listen[point];
@@ -167,8 +165,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         (void)point;
         return 0.0f;
     }
-    // Level in the mix, 0..1 of full scale. Asking keeps the meters running for kMeterRest; they cost a pass over every
-    // sounding lane.
+    // 0..1 of full scale. Asking keeps the meters running for kMeterRest; they cost a pass over every sounding lane.
     float laneLevel(int lane) {
         meterAsked_ = true;
         return lane >= 0 && lane < app::kSounds ? laneLevel_[lane] : 0.0f;
@@ -201,18 +198,17 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // Call once a pass, after what the pass turned: the interrupt then compares only what this names for kWatchHolds
     // blocks. Without it, it looks for itself, a few sounds a block (findMoved).
     void watch();
-    // (tests, after a block) moved, but the next block won't look: a bit a sound, and Resolver::kFx for effects this
-    // block should have played
+    // (tests, after a block) moved, but the next block won't look: a bit a sound, and Resolver::kFx
     uint32_t unnamed() const {
         const bool all = wasStep_ || found_ || syncAll_ || res_.laid() || nev_ > 0 || binding_ > 0 ||
             tp_->temp.spread || tp_->temp.gliding;
         const uint32_t m = fxHoldReq_ ? res_.moved() & ~Resolver::kFx : res_.moved();
         return all ? m & Resolver::kFx : m & ~((told_ | tp_->knobs.touched) & ~Resolver::kFx);
     }
-    void lookEverywhere(bool on) { everywhere_ = on; }   // (tests) compare every sound in every block
+    void lookEverywhere(bool on) { everywhere_ = on; }   // tests
     struct AheadCounts {
-        uint32_t used = 0, late = 0;
-    };   // prebuilt / built in the interrupt
+        uint32_t used = 0, late = 0;   // prebuilt; built in the interrupt
+    };
     const AheadCounts& aheadCounts() const { return ahead_; }
 
     // ---- status for the UI: any thread, a word each
@@ -235,7 +231,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         if (seq_) seq_->resetWorstCycles();
     }
     const SectionCycles& sectionCycles() const { return sec_; }
-    // The dearest block since resetWorstBlock() (docs/BOARD_TESTING.md).
+    // The dearest block since resetWorstBlock().
     struct WorstBlock {
         SectionCycles sec;
         fx::FxSection::Cycles fx;
@@ -248,17 +244,16 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void resetWorstBlock() {
         if (worst_) worst_->total = 0;
     }
-    // ---- the block clock. Any thread but the audio interrupt: the block whose span holds `cycles` (as blocks()
-    // counts), and the sample in it in `frame`. Before two blocks, or without a cycle counter: the current block and
-    // frame 0.
+    // ---- the block clock. Any thread but the audio interrupt: the block whose span holds `cycles`, and the sample in
+    // it in `frame`. Before two blocks, or without a cycle counter: the current block and frame 0.
     uint32_t blockAt(uint32_t cycles, uint16_t* frame) const;
-    // For blocks rendered ahead (DBOY_AUDIO_AHEAD): the cycle a block starts at. Null: the render's own start.
+    // For DBOY_AUDIO_AHEAD: the cycle a block starts at. Null: the render's own start.
     void setBlockStart(uint32_t (*fn)()) { blockStartFn_ = fn; }
     uint32_t blocks() const { return bc_.n; }
     float cpuLoad() const { return governor_.smoothedLoad(); }
     int degradeLevel() const { return level_; }
     const app::Ladder& ladder() const { return ladder_; }
-    // The load of a voice unit: the budget's plain voices take the board from idle, 3.9%, to 85% (CostTable.h)
+    // a voice unit's load: the budget's plain voices take the board from idle, 3.9%, to 85% (CostTable.h)
     static constexpr float kUnitLoad = (0.85f - 0.039f) / (float)cost::kVoiceBudget;
     static constexpr int kTraceLevels = 8;   // the last also counts any deeper
     // DBOY_SEQ_CYCLES builds only
@@ -269,7 +264,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     };
     const LevelTrace& levelTrace() const { return trace_; }
     void resetLevelTrace() { trace_ = LevelTrace{}; }
-    float peak(int ch) const { return peak_[ch]; }   // since the last clearPeaks
+    float peak(int ch) const { return peak_[ch]; }
     void clearPeaks() { peak_[0] = peak_[1] = 0.0f; }
 
    private:
@@ -284,19 +279,18 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     };
     static constexpr int kNotes = 24;
     static constexpr int32_t kLaneTag = 1 << 30;   // set in an engine-lane note's handle, clear in a sampler hit's
-    // waits for its sample in the block
     struct EvHead {
-        uint8_t on = 0, part = 0, note = 0;   // index into notes_[part]
+        uint8_t on = 0, part = 0, note = 0;   // note: index into notes_[part]
         uint8_t live = 0;   // a key, MIDI or a preview: it has no tick, so DRIFT draws from the lane's clock
         uint16_t gen = 0;
         int16_t offset = 0;
-        core::Tick tick = 0;   // DRIFT's dice
+        core::Tick tick = 0;
         float vel = 0.0f;
         uint8_t nLocks = 0;
         uint8_t hand = 0;
     };
     struct Ev : EvHead {
-        // only the first nLocks are set or copied: a block can queue dozens of these
+        // only the first nLocks are set or copied: a block can queue dozens
         app::Lock locks[app::kLocksPerStep];
         Ev() {}
         Ev(const Ev& o) { *this = o; }
@@ -320,7 +314,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         bool sustained = false;   // key up, held by the pedal
         bool kept = false;   // REC wrote it; its length is to come
         bool sent = false;   // only passed on to another machine
-        int8_t pitch = 0;   // for Sequencer::midiKeyUp
+        int8_t pitch = 0;
     };
     // A note sent out, so its end goes where it went even if the table changes. The slot stays taken until the
     // sequencer ends the note, also after STOP has sent the note-off (`flushed`): reused sooner, the old note's end
@@ -330,10 +324,10 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         uint8_t ch = 0, note = 0;
         bool passed = false;   // a key's: proves no loop (midi/Echo.h)
     };
-    static constexpr int kMidiSent = midi::kMaxNotesOut;   // (the out ring keeps room for all their note-offs)
+    static constexpr int kMidiSent = midi::kMaxNotesOut;   // the out ring keeps room for all their note-offs
     static_assert(kMidiSent < 64, "a sent note's slot + 1 must fit the handle's 6 bits");
     static constexpr int kSentShift = 23;   // bits 23..28: the sent note's slot + 1
-    static constexpr int32_t kNoInternal = 1 << 29;   // only a sent note: the part did not sound
+    static constexpr int32_t kNoInternal = 1 << 29;   // the note was only sent out
     struct PreviewNote {
         uint64_t at = 0, off = 0;
         int8_t midi = -1;
@@ -355,7 +349,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int sendOn(const app::NoteStart& n, bool passed = false);   // a sent-note slot + 1, or 0. `passed`: a key's
     void sendOff(int slot);
     void sendAllOff();
-    // The ladder `level` rungs up. actions: the shared effects are the last.
+    // The ladder `level` rungs up. actions: the last is the shared effects'.
     struct Taken {
         cost::PartState sound[app::kSounds];
         ActionMask actions[app::kSounds + 1];
@@ -376,8 +370,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
             slotsMoved_ |= 1u << lane;
         }
     }
-    uint32_t slotsDue_ = 0;   // for laySlots: slots or movers moved
-    int allocNote(int part, int midi, bool live);   // a slot, or -1
+    uint32_t slotsDue_ = 0;   // set when slots or movers moved
+    int allocNote(int part, int midi, bool live);   // -1: none
     bool queue(const Ev& e);
     void startLaneNote(const Ev& e);
     void dropSurplusStarts();
@@ -394,7 +388,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void trimNotes(int part, int most);
     int slideMs(int part) { return res_.colour(part)[engines::colour::SLIDE]; }   // a step's lock holds
     bool maySlide(int part) const;
-    // Samples late a note ends on a lane that may slide: two notes that touch can round a sample apart, and the first
+    // Samples late a note ends on a lane that may slide: two touching notes can round a sample apart, and the first
     // must still be held.
     static constexpr int kTouch = 2;
     bool slideNote(int part, Note& n);   // a held note glides to `n` and becomes it: `n` is not struck
@@ -429,7 +423,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint32_t tick_ = 0, outTicks_ = 0, sinceTick_ = 0x10000000u, sincePulse_ = 0, pulsePeriod_ = 0, beatFrames_ = 0,
              beatTicks_ = 0;
     uint32_t pulseAt_ = 0;
-    int32_t nextIn_ = 0, restIn_ = 0;   // under four: samples to the next step, and the steps still to fall
+    // SYNC under four pulses a beat: samples to the next step, and the steps still to fall
+    int32_t nextIn_ = 0, restIn_ = 0;
     // samples the pulse out is still up; at 48 a beat, samples to the tick's second one
     int32_t pulseLeft_ = 0, halfOut_ = 0;
     uint32_t pulseWide_ = 0, pulsesDue_ = 0;   // the next pulse's length, and the pulses not out yet
@@ -440,7 +435,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     double outAt_ = -1.0;   // the next tick out, on the sequencer's clock; under 0: not known yet
     uint32_t outRun_ = 0;
     uint32_t pulsesIn_ = 0, endsHeard_ = 0;
-    bool outOn_ = false;   // the machine after this one runs: START or CONTINUE sent, no STOP since
+    bool outOn_ = false;   // START or CONTINUE sent to the next machine, no STOP since
     bool syncHigh_ = false, socketHigh_ = false, wasPlaying_ = false, tickSeen_ = false, clockIn_ = false,
          runOn_ = false;
     int source_ = 0;   // 0 Folly, 1 the MIDI clock, 2 the pulses
@@ -460,15 +455,15 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     EngineLanes* lanes_ = nullptr;   // made in init (DTCM on the board, 20 KB)
     engines::ModIn mod_[app::kSounds] = {};
     uint32_t laneGen_[app::kSounds] = {};   // moves with a sound's values or the banks: its lane recompiles
-    uint32_t parted_ = 0;   // lanes with a note that goes its own way
+    uint32_t parted_ = 0;   // lanes with a note that moves apart
     uint32_t movable_ = 0;
-    uint32_t moving_ = 0;   // lanes moved in the last block (bit kMixLane: the mix)
-    core::Tick moverTick_ = 0;   // where the song was: a stopped song's waves hang there
+    uint32_t moving_ = 0;   // in the last block (bit kMixLane: the mix)
+    core::Tick moverTick_ = 0;   // where a stopped song's waves stand
     float moverPart_ = 0.0f;
-    float wheelBend_[app::kSounds] = {}, moverBend_[app::kSounds] = {};   // octaves: a lane gets the sum
+    float wheelBend_[app::kSounds] = {}, moverBend_[app::kSounds] = {};   // octaves, summed for the lane
     float duckMoved_[app::kSounds] = {};
     uint16_t lastBarPos_ = 0;   // a fall is a bar line
-    bool barPosValid_ = false;   // false: claim no bar line
+    bool barPosValid_ = false;
     void updateMovers(int frames);
     void readForMovers(MoverHost::Block& b, int frames);
     void updateMixMovers(MoverHost::Block& b);
@@ -484,7 +479,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     Sampler audition_;
     sounds::Table locked_;
     // What the spare patch was built from. state: 0 none, 1 the main loop is writing it, 2 ready. The interrupt reads
-    // it only at 2, and it holds still meanwhile: the main loop can't run inside the interrupt. engine: a lane can be
+    // it only at 2, and it can't change meanwhile: the main loop can't run inside the interrupt. engine: a lane can be
     // rebound without a new generation, so never copy a patch made for another row.
     struct Ahead {
         volatile uint8_t state = 0;
@@ -495,7 +490,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     };
     Ahead aheadOf_[app::kSounds];
     AheadCounts ahead_;
-    // Two steps in flight per lane: the one sounding and the one read ahead. Audio interrupt only.
+    // Two steps in flight per lane: the sounding one and the one read ahead. Audio interrupt only.
     app::LockShelf<cap::kLanes * 2> reserved_;
     sounds::Table aheadTable_;   // main loop only
     bool aheadFits(int p, const app::Lock* locks, int n) const;
@@ -504,14 +499,14 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     Note notes_[app::kSounds][kNotes];
     uint32_t noteOrder_ = 0;
     Ev ev_[kChordNotes];
-    int lateEnds_ = 0;   // of them, the ends kTouch carried over
+    int lateEnds_ = 0;   // ends kTouch carried over
     int nev_ = 0;   // between blocks: the starts that wait
     float startRoom_ = 1e9f;   // voice units this block's starts may cost; no limit without a load source
-    float startsCost_ = 0.0f;   // what the last block's starts took once
-    float waitUnits_ = 0.0f;   // what the waiting notes will add to every block
+    float startsCost_ = 0.0f;   // what the last block's starts took, once
+    float waitUnits_ = 0.0f;   // what the waiting notes will add
     // units: effects asleep, and the section's cost in the last two blocks
     float fxAsleep_ = 0.0f, fxUnits_ = 0.0f, fxWas_ = 0.0f;
-    float stepUnits_ = 0.0f;   // the dearest step line of late
+    float stepUnits_ = 0.0f;   // the dearest recent step line
     uint32_t blockFrom_ = 0;
     int samplersIn_ = 0;
     float spentUnits(int queued, float changed, float* stays);
@@ -519,30 +514,30 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int rungsFor(float load) const;
     int nextLevel(int goal, float load);
     int waitBlocks_ = 0;   // blocks in a row that ended with a note waiting
-    int laneWait_ = 0;   // blocks the next detail rung has waited for room
-    bool wasStep_ = true;   // the last block had a step line
+    int laneWait_ = 0;   // blocks the next detail rung has waited
+    bool wasStep_ = true;
     bool lookedAhead_ = false;   // the last block compared every sound for this one's line
     bool everywhere_ = false;
-    bool found_ = false;   // a sound moved that nobody had named
+    bool found_ = false;   // a sound moved that nobody named
     bool looked_ = true, landed_ = false;   // findMoved has sounds to go through; another song or kit came in
     uint32_t moved_ = 0;
     static constexpr uint8_t kWatchHolds = 32;   // blocks, 23 ms: a slow pass of the main loop
     volatile uint8_t watched_ = 0;   // watch() sets it, the interrupt counts it down; 0: it looks for itself
     volatile uint32_t told_ = 0;   // watch() adds, the interrupt clears: sounds to look at, and Resolver::kFx
-    int seenGoal_ = -1;   // the level the effects were last thinned to
+    int seenGoal_ = -1;
     static constexpr int kBinding = 2;   // blocks a note waits when its step line changed the sounds
     int binding_ = 0;
-    uint8_t soundsFrom_ = 0;   // song and kit landings, as last seen
+    uint8_t soundsFrom_ = 0;   // landings, as last seen
 
     // With no effect in use the parts sum straight into the output; otherwise each has its own buffers, which the
-    // section amps, sends and mixes. The board's block (I2S_BLOCK_SIZE 32): a longer render goes in pieces.
+    // section mixes. The board's block (I2S_BLOCK_SIZE 32): a longer render goes in pieces.
     static constexpr int kFxFrames = 32;
     fx::FxSection fx_;
     int duckSource_ = 0;   // as of the last syncParts()
     uint32_t duckSound_ = 0;
     void duckStart(int offset);
     float partL_[app::kSounds][kFxFrames], partR_[app::kSounds][kFxFrames];
-    // lanes whose engine goes at the next block's binding; last_: their last samples
+    // lanes whose engine goes at the next block; last_: their last samples
     uint32_t leaving_ = 0;
     float last_[app::kSounds][2] = {};
     float* outL_[app::kSounds] = {};
@@ -556,7 +551,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     bool chordNote(const midi::Event& e);
     volatile bool chordAll_ = false;   // written by the main loop
     volatile uint32_t chordDown_[4] = {};   // written by the interrupt
-    uint32_t throwOn_[cap::kSendSlots] = {};   // what the section has; interrupt only
+    uint32_t throwOn_[cap::kSendSlots] = {};   // interrupt only
     bool mixDue_ = false;   // the section must take the mix movers' values, or let go of them
     bool useFx_ = false;
     uint32_t struck_ = 0;
@@ -574,26 +569,25 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void tellHit(int p, const SampleHit& hit, uint32_t at, uint32_t within);
     uint32_t starts_ = 0;   // for the lanes' effects, told once each (struck_ may stand for two blocks)
     uint32_t sounding_ = 0;
-    uint32_t wrote_ = ~0u;   // its buffers may hold more than zeros
+    uint32_t wrote_ = ~0u;   // lanes whose buffers may hold more than zeros
 
     app::Ladder ladder_;
     uint32_t ladderSig_ = 0;
     cost::Governor governor_;
     int level_ = 0;
-    uint8_t shedColour_[app::kSounds] = {}, shedEngine_[app::kSounds] = {};   // detail rungs taken
+    uint8_t shedColour_[app::kSounds] = {}, shedEngine_[app::kSounds] = {};   // rungs taken
     uint8_t cap_[app::kSounds];
-    // what the last block saw
     Resolver res_;
     uint8_t seenAmp_[app::kSounds];
     uint8_t seenHeld_ = 0;
     cost::PartDesc desc_[app::kSounds];
     uint32_t owed_ = 0;   // desc_ has no price of it yet
     uint8_t seenFx_ = 0xFF;
-    uint32_t seenIdle_ = ~0u;   // a bit a sound: ten do not fit a byte
+    uint32_t seenIdle_ = ~0u;
     int seenLevel_ = -1;
     uint32_t colourLaid_[app::kSounds] = {};   // what a step's lock holds (bit: colour::Param)
     void recolour();
-    bool syncAll_ = true;   // take every sound, moved or not
+    bool syncAll_ = true;   // every sound, moved or not
     bool autoDegrade_ = true;
     LevelTrace trace_;
 
@@ -625,8 +619,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     PreviewNote preview_[3];
     uint64_t clock_ = 0;
 
-    // ---- main loop -> audio interrupt
-    Req q_[32];
+    Req q_[32];   // main loop -> audio interrupt
     volatile uint32_t qHead_ = 0, qTail_ = 0;
 
     midi::SpscQueue<64>* midiIn_ = nullptr;
@@ -644,7 +637,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     bool ledStill(int source) const;
     int patchOf(int lane) const;
     bool ownPatch(const midi::Event& e) const;
-    bool backIn_ = false;   // this message has come back: a loop is known, or it was passed on a moment ago
+    bool backIn_ = false;   // this message has come back
     uint8_t patches_[app::lim::kMidiCh.hi] = {};
     int patchLane_ = 0;
     int rateIn_ = 0;
@@ -661,8 +654,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         const uint8_t m[3] = {(uint8_t)(0x80 | (ch - 1)), (uint8_t)note, 0};
         sendOwn(m, 3, passed);
     }
-    // the lanes' and THRU's, each with an end to come. At most midi::kMaxNotesOut, or the out ring has no room for the
-    // ends
+    // the lanes' and THRU's. At most midi::kMaxNotesOut, or the out ring has no room for their ends
     int notesOut() const;
     bool soundingOut(int ch, int note, int except) const;
     volatile int livePart_ = 0;
@@ -690,7 +682,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     };
     LoopSeen loopSeen_[app::kLanes];
     uint32_t smpLive_ = 0;   // stands in for a live hit's tick
-    // The block clock: the audio interrupt writes it under `seq` (odd while it writes); blockAt reads it.
+    // The audio interrupt writes it under `seq` (odd while it writes); blockAt reads it.
     struct BlockStamp {
         volatile uint32_t seq = 0, n = 0, cycle = 0, period = 0, frames = 0;
     };

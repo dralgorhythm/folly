@@ -28,7 +28,6 @@
 #include "audio/Recorder.h"
 #include "audio/SongExport.h"
 #include "app/Ui.h"
-#include "WebModel.h"
 #include "WebState.h"
 #include "gfx/Cast.h"
 #include "audio/CardBanks.h"
@@ -47,7 +46,6 @@ namespace {
 constexpr double kSr = 44100.0;
 constexpr int kBlock = 32;
 
-// The files JS gives, behind the storage interface the card implements.
 struct MemPresets : PresetStorage {
     std::map<std::string, std::vector<uint8_t>> files;
     std::vector<uint8_t> index;
@@ -93,7 +91,7 @@ struct MemPresets : PresetStorage {
 };
 
 // PRISM's card bank pack (BANKS.NPK), a piece at a time (web/tools/make_data.py cuts it): the index, then a bank's
-// section when a sound names it. Samples that have not come can't be read: ask only for banks that have().
+// section when a sound names it. Ask only for banks that have().
 struct WebBankPack : storage::NpkSource {
     static constexpr uint32_t kHead = audio::WaveBanks::kHeadBytes, kSection = audio::WaveBanks::kSectionBytes;
     std::vector<uint8_t> index;
@@ -153,7 +151,7 @@ struct WebBankPack : storage::NpkSource {
 // audio comes when something names it.
 struct WebSamples {
     SampleLib* lib = nullptr;
-    int first = 0, count = 0;   // the library's items that are ours
+    int first = 0, count = 0;
     std::deque<std::string> paths;
     std::deque<std::vector<int16_t>> audio;   // a deque: what plays is never moved
     // "SMP1", u16 folders; each: str name, u16 files, (str file, u32 frames, u32 rate) a file, u16 size + TAGS.TXT.
@@ -305,15 +303,15 @@ struct WebServices : HostServices {
     void previewOver() override;
     void auditionSample(int sample) override;
     void auditionSlice(int sample, int slice) override;
-    void songWaits(const app::Project* pj) override;   // a song, or the show, begins once its samples are here
+    void songWaits(const app::Project* pj) override;
     bool songReady() override;
     void wavesChanged() override { wavesDirty = true; }
     void throwSend(int lane, int slot, bool on) override;
     bool wavesDirty = false;
 
-    // ---- what the player keeps: the memory here is the card; the page copies every change to the browser's storage
-    // and gives it back at the next start (web/www/keep.js). The files: SONG00..29, LEFT00..29 (that song with changes
-    // no save holds), WORK (the song as it was left), KIT/<name>, PRS/<file>, REC/<n>, MIDI.TXT, FINDS.TXT, KNOCK.TXT,
+    // What the player keeps: the memory here is the card; the page copies every change to the browser's storage and
+    // gives it back at the next start (web/www/keep.js). The files: SONG00..29, LEFT00..29 (that song with changes no
+    // save holds), WORK (the song as it was left), KIT/<name>, PRS/<file>, REC/<n>, MIDI.TXT, FINDS.TXT, KNOCK.TXT,
     // CABLES.TXT
     std::set<std::string> changed;
     static std::string songFile(int slot) {
@@ -407,7 +405,6 @@ struct WebServices : HostServices {
         take.resize(60 * (size_t)kSr);
         if (s.need > take.size()) return false;
         recorder.start(take.data(), (uint32_t)take.size(), c);
-        // armed: the loop is taken whole
         if (c.autoCapture && !c.bars) linePos = (int)line.size() + kLineGap - (int)(kSr * 0.8);
         return true;
     }
@@ -442,7 +439,6 @@ struct WebServices : HostServices {
     const char* exportWhere() override { return "YOUR DOWNLOADS"; }
     const char* exportPlace() override { return "It comes to your browser as a download, several files as a zip."; }
     audio::SongExport* exporter = nullptr;
-    int exportsDone = 0;
     WebFiles exported;
     Project* exportScratch = nullptr;
 
@@ -473,7 +469,7 @@ struct WebServices : HostServices {
     float lineGain = 1.0f;
 };
 
-// One bar at 120 BPM, a quarter of full scale at its loudest, so that GAIN has work to do.
+// One bar at 120 BPM, a quarter of full scale at its loudest.
 void WebServices::makeLine(const SampleLib& samples) {
     static const struct {
         int sample;
@@ -564,7 +560,6 @@ struct Web {
         for (int i = 0; i < previewBankCount; ++i) ids[n++] = previewBanks[i];
         return n;
     }
-    // One still on its way plays the built-in wave until it lands.
     void loadBanks() {
         int16_t ids[audio::kCardBanksWanted];
         int n = 0;
@@ -572,7 +567,7 @@ struct Web {
             if (bankPack.have(ids[i])) ids[n++] = ids[i];
         for (int i = 0; i < n && !cardBanks->want(ids, n); ++i) {}
     }
-    const Project* waiting = nullptr;   // the song that waits for its samples (songWaits)
+    const Project* waiting = nullptr;
     bool waitingReady() const {
         static SampleSet used;
         if (waiting) samplesUsed(*waiting, used, lib->count);
@@ -633,11 +628,8 @@ bool WebServices::exportStart(int kind, int song) {
 }
 
 bool WebServices::exportStep(ExportStatus& out) {
-    for (int i = 0; i < 3; ++i) {
-        if (exporter->step(out)) continue;
-        if (out.result == EXPORT_DONE) ++exportsDone;
-        return false;
-    }
+    for (int i = 0; i < 3; ++i)
+        if (!exporter->step(out)) return false;
     return true;
 }
 
@@ -686,7 +678,7 @@ float WebServices::slotSweep(int lane, int record) { return W->inst ? W->inst->s
 const audio::WaveBanks* WebServices::waveBanks() { return W->cardBanks; }
 int WebServices::activeVoices(int part) { return W->inst ? W->inst->activeVoices(part) : 0; }
 void WebServices::quiet() { stopAllSound(); }
-void WebServices::auditionSample(int sample) {   // a pack's sample is heard once it is here
+void WebServices::auditionSample(int sample) {
     W->heardNext = {sample, 0, -1};
     if (sample >= 0) W->hearWaiting();
 }
@@ -786,9 +778,8 @@ EMSCRIPTEN_KEEPALIVE int wb_kit_alts(const uint8_t* text, int n) {
     return n > 0 && W->alts.parse((const char*)text, (size_t)n) > 0 ? 1 : 0;
 }
 
-// ---- the page takes every file that changed, and must give them all back at the next start, after the release's
-// samples and kits and before wb_presets_ready, in this order: REC, PRS, KIT, the texts, SONG, LEFT, WORK; then
-// wb_keep_open.
+// The page takes every file that changed, and must give them all back at the next start, after the release's samples
+// and kits and before wb_presets_ready, in this order: REC, PRS, KIT, the texts, SONG, LEFT, WORK; then wb_keep_open.
 static std::string gKeptName;
 static std::vector<uint8_t> gKept;
 // wb_kept_next: the next file that changed, or null; wb_kept_data and wb_kept_size are its bytes, none when it was
@@ -922,7 +913,7 @@ EMSCRIPTEN_KEEPALIVE int wb_load_preset(int id) {
     if (!W->ui->debugLoadPreset(0, id)) return 0;
     return 1;
 }
-// On the first lane; the lane's own sound comes back after a while (nobody leaves a page here).
+// On the first lane; the lane's own sound comes back after a while.
 EMSCRIPTEN_KEEPALIVE void wb_device_preview(int id) {
     if (W->ui->exporting()) return;
     W->sv.previewPreset(0, id);
@@ -945,11 +936,6 @@ EMSCRIPTEN_KEEPALIVE void wb_clear_peaks() {
     W->inst->clearPeaks();
     W->sv.monitorPeak[0] = W->sv.monitorPeak[1] = 0.0f;
 }
-EMSCRIPTEN_KEEPALIVE int wb_voices() {
-    int n = 0;
-    for (int p = 0; p < kSounds; ++p) n += W->inst->activeVoices(p);
-    return n;
-}
 
 EMSCRIPTEN_KEEPALIVE void wb_key(int k, int down) {
     if (k < 0 || k >= (int)Key::Count) return;
@@ -963,8 +949,8 @@ EMSCRIPTEN_KEEPALIVE void wb_layer(int i, int down) {
 EMSCRIPTEN_KEEPALIVE void wb_knob_places(float* out) {
     for (int i = 0; i < 8; ++i) out[i] = W->ui->knobPlace(i);
 }
-// A knob dragged to a place on its travel, a detent at a time, so everything a turn does happens. A value stays until
-// the pointer is nearer the next one, or a short list would flip at every pixel.
+// A knob dragged to a place on its travel, a detent at a time. A value stays until the pointer is nearer the next one,
+// or a short list would flip at every pixel.
 EMSCRIPTEN_KEEPALIVE void wb_knob_to(int enc, float target) {
     if (W->ui->exporting()) return;
     constexpr int kMostDetents = 1024;
@@ -987,112 +973,48 @@ EMSCRIPTEN_KEEPALIVE void wb_turn(int enc, int detents) {
 EMSCRIPTEN_KEEPALIVE uint32_t wb_revision() { return W->ui->revision(); }
 // what the screen shows: a frame may open only in part (gfx::Canvas::open)
 static uint16_t glass[gfx::kWidth * gfx::kHeight];
-static void toRgba(uint8_t* rgba) {
+static uint32_t shown[gfx::kWidth * gfx::kHeight];   // the same as the page's canvas takes it: red in the low byte
+static void toRgba() {
+    static uint32_t rb[32], g[64];
+    if (!g[63]) {
+        for (uint32_t v = 0; v < 32; ++v) rb[v] = v * 255 / 31;
+        for (uint32_t v = 0; v < 64; ++v) g[v] = v * 255 / 63;
+    }
     for (int i = 0; i < gfx::kWidth * gfx::kHeight; ++i) {
-        const uint16_t p = glass[i];
-        uint8_t* d = rgba + (size_t)i * 4;
-        d[0] = (uint8_t)(((p >> 11) & 31) * 255 / 31);
-        d[1] = (uint8_t)(((p >> 5) & 63) * 255 / 63);
-        d[2] = (uint8_t)((p & 31) * 255 / 31);
-        d[3] = 255;
+        const uint32_t p = glass[i];
+        shown[i] = rb[p >> 11] | g[(p >> 5) & 63] << 8 | rb[p & 31] << 16 | 0xFF000000u;
     }
 }
-EMSCRIPTEN_KEEPALIVE void wb_frame(uint8_t* rgba) {
+EMSCRIPTEN_KEEPALIVE const uint32_t* wb_frame() {
     W->ui->settle();   // as the board does before each frame
     gfx::drawScreen(*W->canvas, *W->ui);
     constexpr int kRows = 24;
     for (int y0 = 0; y0 < gfx::kHeight; y0 += kRows)
         W->canvas->raster(glass + (size_t)y0 * gfx::kWidth, y0, gfx::kHeight - y0 < kRows ? gfx::kHeight - y0 : kRows,
                           W->canvas->openFrom(), W->canvas->openTo());
-    toRgba(rgba);
+    toRgba();
+    return shown;
 }
 
 // By app/LedRules.h: bits 0..9 the lane keys, bits 16..27 the right bar. The page draws the left bar from the peaks.
-// The argument is unused: blinks are on the firmware's clock.
-EMSCRIPTEN_KEEPALIVE uint32_t wb_layer_leds(uint32_t) {
+EMSCRIPTEN_KEEPALIVE uint32_t wb_layer_leds() {
     const leds::LedView v = leds::ledView(*W->ui, W->nowMs());
     return leds::laneKeys(v) | (uint32_t)leds::rightBar(v) << 16;
 }
 
 // In WebState.def's order (the page and web/test read web-state.js, made from it).
 EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
-    Ui& ui = *W->ui;
-    const Project& pj = *W->pj;
-    const Transport& tp = ui.transport();
-    const Ground& g = ui.pattern();
-    const int pi = ui.part();
-    const web::SoundView snd = web::soundView(pj, ui, pi);
-    const web::HeadView head = web::headView(g, pi);
-    const web::StepView st = web::stepView(ui, g, pi, ui.cursor());
-    uint32_t muted = 0;
-    for (int i = 0; i < kLanes; ++i)
-        if (pj.sounds[i].mute) muted |= 1u << i;
+    const Ui& ui = *W->ui;
     int32_t v[WS_COUNT] = {};
     v[WS_mode] = (int32_t)ui.mode();
-    v[WS_part] = pi;
     v[WS_lane] = ui.sel();
     v[WS_page] = ui.page();
-    v[WS_playing] = tp.playing ? 1 : 0;
-    v[WS_step] = tp.shownStep;
-    v[WS_pattern] = tp.pat;
-    v[WS_shift] = ui.shift() ? 1 : 0;
-    v[WS_fxView] = ui.place() == Place::Fx ? 1 + ui.face() : 0;   // 1 + the lane's place on show
-    v[WS_stepPage] = ui.stepPage();
-    v[WS_cursor] = ui.cursor();
-    v[WS_browseCat] = ui.browseCat();
-    v[WS_browseIdx] = ui.browseIdx();
-    v[WS_steps] = (int32_t)head.steps;
-    v[WS_muted] = (int32_t)muted;
-    v[WS_cutoff] = snd.cutoff;
-    v[WS_level] = snd.level;
-    v[WS_length] = head.len;
-    v[WS_euclid] = head.euclid;
-    v[WS_hits] = head.hits;
-    for (int i = 0; i < kLanes; ++i) {
-        const web::SoundView s = web::soundView(pj, ui, i);
-        v[WS_preset + i] = s.preset;
-        v[WS_soundLevel + i] = s.level;
-        v[WS_voices + i] = s.voices;
-    }
-    for (int i = 0; i < kSendsUsed; ++i) v[WS_sends + i] = snd.send[i];
-    v[WS_master] = pj.master;
-    v[WS_bpm] = bpmOf(pj, ui.pattern());   // the tempo heard
-    v[WS_lockOpen] = ui.lockOpen() ? 1 : 0;
-    v[WS_lockStep] = ui.lockIdx();
-    v[WS_locks] = st.locks;
-    v[WS_note] = st.note;
-    v[WS_velocity] = st.vel;
-    v[WS_gate] = st.gate;
-    v[WS_mixView] = ui.mixSub();
-    v[WS_stepView] = ui.stepSub();
-    v[WS_amp] = snd.amp;
+    v[WS_playing] = ui.transport().playing;
+    v[WS_master] = W->pj->master;
+    v[WS_bpm] = bpmOf(*W->pj, ui.pattern());   // the tempo heard
     if (ui.mode() == Mode::Sound)
         for (int i = 0; i < 8; ++i) v[WS_knob + i] = ui.shownValue(ui.page(), i);
-    v[WS_lanePart] = pi;
-    v[WS_sample] = snd.sample;
-    v[WS_sliceCount] = web::sliceCount(pj, snd);
-    v[WS_sliceEdit] = ui.sliceEdit() ? 1 : 0;
-    v[WS_sliceSel] = ui.sliceSel();
-    v[WS_prob] = st.prob;
-    v[WS_stepSlice] = st.slice;
-    v[WS_loopFound] = web::loopFound(pj, *W->lib, pi, snd) ? 1 : 0;
-    v[WS_chordType] = st.chord;
-    v[WS_root] = head.root;
-    v[WS_laneSampler] = snd.sampler ? 1 : 0;
-    const RecSettings& rs = ui.recSettings();
-    v[WS_rec] = (int32_t)W->sv.recorder.state();
-    v[WS_recSource] = rs.source;
-    v[WS_recGain] = rs.gain;
-    v[WS_recAuto] = rs.autoCapture;
-    v[WS_recMonitor] = rs.monitor;
-    v[WS_recStop] = rs.stop;
-    SlotInfo si;
-    v[WS_slot] = ui.slot();
-    v[WS_loaded] = ui.loadedSlot();
-    v[WS_slotUsed] = ui.slot() >= 0 && ui.slotInfo(ui.slot(), si) ? 1 : 0;
-    v[WS_deleteAsked] = ui.deleteAsked();
     v[WS_projSub] = ui.projSub();
-    v[WS_exportsDone] = W->sv.exportsDone;
     v[WS_exportKind] = ui.exportKind();
     memcpy(out, v, sizeof(v));
 }
@@ -1107,7 +1029,7 @@ EMSCRIPTEN_KEEPALIVE int wb_missing_banks(int* out) {
     return k;
 }
 
-// ---- what EXPORT made; the page must call wb_export_clear when it has them
+// What EXPORT made; the page must call wb_export_clear when it has them
 EMSCRIPTEN_KEEPALIVE int wb_export_count() { return W->ui->exporting() ? 0 : (int)W->sv.exported.done.size(); }
 EMSCRIPTEN_KEEPALIVE const char* wb_export_name(int i) { return W->sv.exported.done[(size_t)i].name.c_str(); }
 EMSCRIPTEN_KEEPALIVE int wb_export_size(int i) { return (int)W->sv.exported.done[(size_t)i].bytes.size(); }

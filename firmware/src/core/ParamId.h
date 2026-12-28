@@ -9,7 +9,7 @@ namespace core {
 
 struct ParamId {
     UnitId unit;
-    uint8_t index;   // append-only inside its unit; a removed one keeps its index
+    uint8_t index;   // append-only; a removed one keeps its index
     uint8_t pad = 0;   // zeroed: lock keys are compared and hashed as words
 };
 constexpr bool operator==(ParamId a, ParamId b) { return a.unit == b.unit && a.index == b.index; }

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """CI's ARM job on this machine, before the push: the same compiler, so the same numbers.
 
-    tools/arm_check.py            build this tree and its base on main, then the memory ratchet, the kernels under QEMU, ITCM placement and the start-up
-    tools/arm_check.py --seed     the same, and first write docs/LEDGER.md's lines that this tree moved (Kernels rows the gate refuses)
+    tools/arm_check.py            build this tree and its base on main, then the memory ratchet, the kernels under QEMU,
+                                  ITCM placement and the start-up
+    tools/arm_check.py --seed     the same, and first write docs/LEDGER.md's lines that this tree moved (Kernels rows
+                                  the gate refuses)
 
-Most PR runs that failed on 2026-12-21 (10 of 11 jobs) failed on these lines, which nobody could see without pushing: another gcc
-counts a few percent differently. The first run fetches CI's gcc (about 600 MB down, 340 MB kept in ~/.cache/folly-arm). Linux x86-64
-only, needs dpkg-deb, cmake and qemu-system-arm. The full report is in firmware/build-ci/report.md; this prints what needs reading.
-The gates stay in their own tools (slice_report.py memory runs them, as CI does). Changed code behind an option that is OFF? tools/staged_build.sh too.
+The first run fetches CI's gcc (600 MB down, 340 MB kept in ~/.cache/folly-arm). Linux x86-64 only; needs dpkg-deb,
+cmake and qemu-system-arm. The full report is in firmware/build-ci/report.md. Changed code behind an option that is OFF?
+Run tools/staged_build.sh too.
 """
 import hashlib, os, re, shutil, subprocess, sys, tarfile, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -17,8 +18,8 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import qemu_kernels  # noqa: E402  (the ledger's lines and limits have one home each)
 
 LEDGER = os.path.join(ROOT, "docs/LEDGER.md")
-OUT = os.path.join(ROOT, "firmware/build-ci")   # build-*/ is ignored by git
-# Ubuntu 26.04's packages, the ones ci.yml's ARM job installs. When docs/LEDGER.md's Toolchain line moves, move these with it.
+OUT = os.path.join(ROOT, "firmware/build-ci")  # ignored by git
+# The Ubuntu packages ci.yml's ARM job installs. They move with docs/LEDGER.md's Toolchain line.
 VERSION = "15:14.2.rel1-1"
 POOL = "http://archive.ubuntu.com/ubuntu/pool/universe/"
 DEBS = {
@@ -29,8 +30,8 @@ DEBS = {
     "libs/libstdc++-arm-none-eabi/libstdc++-arm-none-eabi-dev_14.2.rel1-1+29_all.deb": "c28934e5400744a294c1650a35127f9aec248cccf904164d2ec2643e5487c4a1",
     "libs/libstdc++-arm-none-eabi/libstdc++-arm-none-eabi-newlib_14.2.rel1-1+29_all.deb": "07cd65917323151f7e72ba6e7a9e019ffd7103084d1962108807832943a571a6",
 }
-UNICORN = "unicorn==2.1.4"   # tools/ci_apt.sh installs the same
-OTHER_CPU = re.compile(r"/thumb/(?!v7e-m\+dp(/hard(/|$)|/?$))|/arm/v\d")   # library copies for cores that aren't the board's
+UNICORN = "unicorn==2.1.4"  # = tools/ci_apt.sh
+OTHER_CPU = re.compile(r"/thumb/(?!v7e-m\+dp(/hard(/|$)|/?$))|/arm/v\d")  # library copies for other cores
 
 
 def toolchain():
@@ -63,7 +64,7 @@ def toolchain():
     try:
         with ThreadPoolExecutor() as ex:
             list(ex.map(unpack, DEBS.items()))
-        lib = os.path.join(tmp, "usr/lib/arm-none-eabi")   # the two links the packages' postinst makes
+        lib = os.path.join(tmp, "usr/lib/arm-none-eabi")  # the links the packages' postinst makes
         os.symlink("newlib", lib + "/lib")
         os.symlink("../../include/newlib", lib + "/include")
         os.rename(tmp, home)
@@ -75,9 +76,10 @@ def toolchain():
 
 
 def emulator():
-    """unicorn, for tools/boot_check.py and tools/sample_room.py: kept beside the compiler, so nothing is installed into the system's Python."""
+    """unicorn, for tools/boot_check.py and tools/sample_room.py, kept beside the compiler and not in the system's
+    Python."""
     home = os.path.expanduser("~/.cache/folly-arm/python")
-    if not os.path.isdir(home + "/unicorn"):   # no pip, no network: boot_check.py says it was skipped, and the rest still runs
+    if not os.path.isdir(home + "/unicorn"):  # no pip, no network: boot_check.py says it was skipped
         subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps", "--target", home, UNICORN])
     return home
 
@@ -87,12 +89,13 @@ def git(*args):
 
 
 def build(src, out, log):
-    """Links SRC's firmware into OUT; the link's memory table goes to LOG, where mem_ratchet.py reads it."""
+    """Links SRC's firmware into OUT; the link's memory table goes to LOG, for mem_ratchet.py."""
     launch = [f"-DCMAKE_{l}_COMPILER_LAUNCHER=ccache" for l in ("C", "CXX")] if shutil.which("ccache") else []
     for elf in [f for f in os.listdir(out) if f.endswith((".elf", ".map"))] if os.path.isdir(out) else []:
-        os.remove(os.path.join(out, elf))   # relink: an up-to-date build prints no table
+        os.remove(os.path.join(out, elf))  # an up-to-date build prints no table
     with open(log, "w") as f:
-        for cmd in (["cmake", "-S", src + "/firmware", "-B", out, "-UDBOY_*", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON", *launch],   # (-U: an option whose default moved is not left as an older build had it)
+        # -U: an option whose default moved must not keep an older build's value
+        for cmd in (["cmake", "-S", src + "/firmware", "-B", out, "-UDBOY_*", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON", *launch],
                     ["cmake", "--build", out, f"-j{os.cpu_count()}"]):
             if subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT).returncode:
                 f.flush()
@@ -100,7 +103,8 @@ def build(src, out, log):
 
 
 def build_base():
-    """The commit this branch left main at, linked once per commit (CI compares with main's head, which may be newer)."""
+    """Links the commit where this branch left main, once per commit (CI compares with main's head, which may be
+    newer)."""
     sha = git("merge-base", "origin/main", "HEAD")
     log = os.path.join(OUT, f"base-{sha[:12]}.log")
     if not os.path.exists(log[:-4] + ".map"):
@@ -127,8 +131,8 @@ def report(base, head):
 
 
 def seed(text):
-    """Writes the measured figure into each ledger line the gate refuses, and says how much of it main left. A smaller step is not written: it would
-    only put two changes in conflict. New rows are printed: they need a description."""
+    """Writes the measured figure into each ledger line the gate refuses. A smaller step is not written: it would only
+    put two changes in conflict. New rows are printed: they need a description."""
     before = qemu_kernels.main_counts()
     s = open(LEDGER).read()
     at = s.index("\n## Kernels\n")
@@ -139,7 +143,8 @@ def seed(text):
             print(f"New row for docs/LEDGER.md Kernels (say what runs):  | {name} | {n} | ... |")
             continue
         n, old, was = int(n), int(old), before.get(name, int(old))
-        if qemu_kernels.refused(n, old, was) or n < old * (1 - qemu_kernels.GROWTH) and n < was * (1 - qemu_kernels.GROWTH):   # slower than its row, or this change made it cheaper
+        # slower than its row, or this change made it cheaper
+        if qemu_kernels.refused(n, old, was) or n < old * (1 - qemu_kernels.GROWTH) and n < was * (1 - qemu_kernels.GROWTH):
             rows, hit = re.subn(rf"^\| {re.escape(name)} \| {old} \|", f"| {name} | {n} |", rows, flags=re.M)
             done += [f"{name} {old} -> {n} (main left it at {was / old - 1:+.1%}, this tree adds {n / was - 1:+.1%})"] * hit
     s = s[:at] + rows + s[end:]

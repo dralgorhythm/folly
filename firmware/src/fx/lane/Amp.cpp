@@ -40,11 +40,11 @@ constexpr float kLouder[kModels][kSteps] = {
 constexpr float kDbToOct = 0.16609640f;   // dB / 20 * log2(10)
 constexpr float kListen = 1.0f / (0.2f * 44100.0f);
 constexpr int kEvery = 8;   // blocks between two settings handed on: resolving an amp is a tenth of a block
-constexpr float kToneStep = 3.0f;   // dB the tone knobs move in one of those, too small to hear the filters step
+constexpr float kToneStep = 3.0f;   // dB the tone knobs move in one of those: too small to hear
 
-// The amp turns the phase of low notes (measured: BASS by half a turn at 240 Hz, LEAD at 82 Hz, CRUNCH below 50), so
-// the lane's own sound beside it has to go along: a second-order all-pass (s^2 - as + b) / (s^2 + as + b). A and B here
-// are octaves, log2 of a T/2 and of b T^2/4. At kStill's nothing turns. LITE and CLEAN hardly turn: theirs is shut.
+// The amp turns the phase of low notes (BASS by half a turn at 240 Hz, LEAD at 82 Hz, CRUNCH below 50), so the lane's
+// own sound beside it goes along: a second-order all-pass (s^2 - as + b) / (s^2 + as + b). A and B here are octaves,
+// log2 of a T/2 and of b T^2/4. At kStill's nothing turns. LITE and CLEAN hardly turn: theirs is shut.
 struct Corners {
     float a, b;
 };
@@ -53,7 +53,7 @@ constexpr Corners kTurn[kModels] = {kStill, {-7.55f, -19.10f}, {-6.51f, -15.02f}
 constexpr float kFrom = 5.0f;   // 1 / the WET where the corners have arrived
 constexpr float kIn = 20.0f;   // 1 / the WET where the filter is fully open; at WET 0 it is shut (c2 = 0)
 
-// A normalised lattice: whatever its corners do it never puts out more than went in
+// A normalised lattice: whatever its corners do, it never puts out more than went in
 struct Lattice {
     float k1, c1, k2, c2;
 };
@@ -66,10 +66,10 @@ constexpr int kSides = 2;
 
 struct State {
     FxAmp* amp;
-    AmpSettings want, given;   // where the knobs stand, and how far the amp has been told
+    AmpSettings want, given;   // where the knobs stand, and what the amp has been told
     float base, baseTo, level, levelTo, trim, inE, outE;
     Corners at;
-    float open;   // 0: nothing to turn, and the filter is shut
+    float open;   // 0: the filter is shut
     Lattice now;
     float z1[kSides], z2[kSides];
     int wait;
@@ -88,7 +88,7 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
     a.model = v[MODEL] + 1;
     a.lite = s.want.lite;
     s.even = v[GAIN] == 0;
-    // steps of 1%: a slow mover asks for a new amp only when it would be heard. OWN keeps an old song's exact value
+    // steps of 1%, so a slow mover asks for a new amp only when it would be heard. OWN keeps an old song's exact value
     a.drive = s.even ? 0.01f * (float)((v[DRIVE] + 5) / 10) : 0.001f * (float)v[DRIVE];
     a.bassDb = 0.1f * (float)v[BASS];
     a.midDb = 0.1f * (float)v[MID];
@@ -190,7 +190,6 @@ void turn(void* p, float* l, float* r, int n, float wet) {
     const Lattice c = lattice(in * in * lean::fastExp2(kStill.a + t * (s.at.a - kStill.a)),
                               lean::fastExp2(kStill.b + t * (s.at.b - kStill.b)));
     const float per = 1.0f / (float)n;
-    // a line between two turns is no longer than either
     const Lattice by = {(c.k1 - s.now.k1) * per, (c.c1 - s.now.c1) * per, (c.k2 - s.now.k2) * per,
                         (c.c2 - s.now.c2) * per};
     const bool moves = by.k1 != 0.0f || by.c1 != 0.0f || by.k2 != 0.0f || by.c2 != 0.0f;
@@ -220,7 +219,7 @@ void turn(void* p, float* l, float* r, int n, float wet) {
     s.now = c;
 }
 
-float cab(const int16_t* v) { return v[CAB] ? 0.0f : 0.4f; }   // what it does not do with no cabinet
+float cab(const int16_t* v) { return v[CAB] ? 0.0f : 0.4f; }   // voice units saved with no cabinet
 float cost(const int16_t* v) { return cost::ampCost((uint8_t)(v[MODEL] + 1)) - cab(v); }
 float liteCost(const int16_t* v) { return cost::ampCost((uint8_t)(v[MODEL] + 1), true) - cab(v); }
 

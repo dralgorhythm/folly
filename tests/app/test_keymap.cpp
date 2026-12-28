@@ -26,7 +26,12 @@ static void ok(bool c, const char* what) {
 
 namespace {
 
-std::string capText(Key k) { return k == kLaneKeys ? "lane keys 1-10" : capRow(k)->words; }
+// What is printed on the key, and the name the rows' words use for it
+std::string capText(Key k) {
+    if (k == kLaneKeys) return "lane keys 1-10";
+    const char* name = nameOf(k);
+    return capRow(k)->words + (name && *name ? ", " + std::string(name) : "");
+}
 
 std::string pageOf(Key k) {   // "opens X (faces)" from the panel map, "" when the key opens no page
     const ViewRow* v = viewOfKey(k);

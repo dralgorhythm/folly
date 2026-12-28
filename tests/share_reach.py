@@ -3,10 +3,10 @@
 
     share_reach.py OUT.cmake ROOT MACROS_FILE SOURCES_FILE [INCLUDE_DIRS_FILE]
 
-A macro "reaches" a source when its name appears anywhere (code or comment: conservative) in the source or in a header it
-includes, transitively, from the source's own folder, firmware/src, the DSP fork's include folders or any include directory
-any test target passes (INCLUDE_DIRS_FILE: so a header a target's own folder supplies, such as tests/storage/hal, is scanned too). Writes one
-set(_reach_<id> "M1;M2") line per source, <id> being CMake's MAKE_C_IDENTIFIER of the absolute path.
+A macro reaches a source when its name appears, even in a comment, in the source or in a header it includes,
+transitively, from the source's own folder, firmware/src, the DSP fork's include folders or any include directory a test
+target passes (INCLUDE_DIRS_FILE). Writes one set(_reach_<id> "M1;M2") line per source, <id> being CMake's
+MAKE_C_IDENTIFIER of the absolute path.
 """
 import os, re, sys
 
@@ -21,7 +21,7 @@ def ident(path):
 def main(out, root, macros_file, sources_file, include_dirs_file=None):
     macros = sorted(set(open(macros_file).read().split()))
     dirs = [os.path.join(root, d) for d in ("firmware/src", "firmware/dsp/include")]
-    if include_dirs_file:   # fail closed: every folder any target could resolve an include from
+    if include_dirs_file:  # every folder any target could resolve an include from
         dirs += [d for d in dict.fromkeys(open(include_dirs_file).read().split()) if os.path.isdir(d) and d not in dirs]
     text_of, closure_of = {}, {}
 
@@ -38,7 +38,7 @@ def main(out, root, macros_file, sources_file, include_dirs_file=None):
                 continue
             seen.add(p)
             for inc in INC.findall(text(p)):
-                for d in [os.path.dirname(p), *dirs]:   # every match, not the first: which one a target sees depends on its flags
+                for d in [os.path.dirname(p), *dirs]:  # every match: which one a target sees depends on its flags
                     q = os.path.normpath(os.path.join(d, inc))
                     if os.path.isfile(q):
                         todo.append(q)
@@ -47,7 +47,7 @@ def main(out, root, macros_file, sources_file, include_dirs_file=None):
     words = re.compile(r"\b(" + "|".join(map(re.escape, macros)) + r")\b") if macros else None
     hits_of = {}
 
-    def hits(p):   # the macros one file names
+    def hits(p):  # the macros one file names
         if p not in hits_of:
             hits_of[p] = set(words.findall(text(p))) if words else set()
         return hits_of[p]

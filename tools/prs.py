@@ -1,28 +1,36 @@
 #!/usr/bin/env python3
-"""Preset files for the Drumboy Pro (firmware/src/app/PresetFile.h): one .PRS file per preset in /MY FOLLY/PRESETS on the card.
-Version 2 (256 bytes, 320 with movers, any engine, C06 #334) is what the firmware reads and writes, and what `new` makes. No other is read.
+"""Preset files for the Drumboy Pro: one .PRS file per preset in /MY FOLLY/PRESETS on the card
+(firmware/src/app/PresetFile.h). Version 2 only: 256 bytes, 320 with movers.
 
   prs.py show FILE...            print presets
   prs.py export FILE             a preset as JSON on stdout (edit it, then `new`)
-  prs.py new SPEC.json [-d DIR] [--id N]  make a preset file from a JSON description (the id: the next free one from 1000, or N; an \"id\" in the JSON is ignored)
-  prs.py check DIR [--renamed]   validate a folder of presets (duplicate ids and names, damaged files); --renamed also fails on a file that still has a name from content/data/renames.json, and on near doubles
+  prs.py new SPEC.json [-d DIR] [--id N]  make a preset file (id: N, or the next free one from 1000; an "id" in the JSON
+                                          is ignored)
+  prs.py check DIR [--renamed]   validate a folder (duplicate ids and names, damaged files); --renamed also fails on a
+                                 name that content/data/renames.json retired, and on near doubles
 
-The JSON is what `export` prints: "version" 2, "name", "engine" (core/Id.h), "role" (app/Roles.h), "voices", "v" (the engine's values by ParamDef
-index), "colour", "sends", "movers" (the sound's own, each with MOVER's names and numbers) and, where "mask" says so, "amp", "delay", "reverb", "chorus". The firmware brings a value outside a knob's range into it."""
+The JSON: "version" 2, "name", "engine" (core/Id.h), "role" (app/Roles.h), "voices", "v" (the engine's values by
+ParamDef index), "colour", "sends", "movers" (MOVER's names) and, where "mask" says so, "amp", "delay", "reverb",
+"chorus". The firmware brings a value outside a knob's range into it.
+"""
 import json, os, re, struct, sys, zlib
 
-BODY2 = 256   # version 2: any engine (PresetFile.h)
-MOVING = 320  # ... of a sound that moves by itself: its movers before the CRC
-MOVER = ("source", "target", "start", "follow", "depth", "rate", "skew", "phase", "fade")   # = app/Mover.h, in the file's order
+BODY2 = 256  # without movers
+MOVING = 320  # with movers, which come before the CRC
+# = app/Mover.h, in the file's order
+MOVER = ("source", "target", "start", "follow", "depth", "rate", "skew", "phase", "fade")
 MOVER_PACK, MOVERS_MAX = "<4B3h2H", 4
-ROLES = ["NONE", "KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM", "BASS", "CHORD", "LEAD", "PAD", "ARP"]   # = app/Roles.h kRoles
-ENGINES = {1: "CATHODE", 12: "DRUM", 15: "METAL", 17: "FM", 18: "MODAL", 24: "STRING", 25: "PRISM", 28: "GRAIN", 63: "BOW"}   # = core/Id.h (the engines with presets)
+# = app/Roles.h kRoles
+ROLES = ["NONE", "KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM", "BASS", "CHORD", "LEAD", "PAD", "ARP"]
+# = core/Id.h (the engines with presets)
+ENGINES = {1: "CATHODE", 12: "DRUM", 15: "METAL", 17: "FM", 18: "MODAL", 24: "STRING", 25: "PRISM", 28: "GRAIN", 63: "BOW"}
 NAME_MAX = 20
-SAMPLE_ENGINES = (28,)   # = core/Id.h playsSample, of ENGINES: value 0 is a sample, a card one by its lasting name after the values
+SAMPLE_ENGINES = (28,)  # = core/Id.h playsSample: value 0 is a sample, a card one by its name after the values
 SAMPLE_MAX = 63          # = PresetFile.h kPresetSampleMax
 VOICES_MAX = 5
 FIRST_USER_ID = 1000
-# Whose a preset is, by its number (PresetFile.h presetOwner; docs/PRESETS_AND_WAVETABLES.md). Everything else asks owner() (tools/preset_owner_lint.py).
+# Whose a preset is, by its number (PresetFile.h presetOwner). Everything else asks owner()
+# (tools/preset_owner_lint.py).
 OWNERS = ((10, 899, "factory"), (900, 999, "built in"), (FIRST_USER_ID, 32000, "player"), (32001, 32767, "factory"))
 
 
@@ -38,7 +46,7 @@ def check_id(pid):
 
 
 def renames():
-    """{old name: new name} from content/data/renames.json: presets whose name pointed at an instrument or a voice they do not sound like; `check --renamed` fails one that has the old name."""
+    """{old name: new name} from content/data/renames.json; `check --renamed` fails a preset that has the old name."""
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "content/data/renames.json")
     if not os.path.exists(path):
         return {}
@@ -70,14 +78,16 @@ def check_name(name):
         raise PresetError(f"name {name!r}: 1-{NAME_MAX} printable ASCII characters, not starting with a space")
 
 
-OF_SOUND = 14   # COLOUR's values a preset file holds (engines/ColourParams.h kOfSound): those after them are the lane's
+OF_SOUND = 14  # COLOUR's values a preset file holds (engines/ColourParams.h kOfSound); those after them are the lane's
 
 
-PM_MATCHED = 32   # PresetFile.h: DRIVE (COLOUR 3) and BITS (9) are today's; a file without it that uses either is older and is converted as it loads
+# PresetFile.h: DRIVE (COLOUR 3) and BITS (9) are on the current scale; a file without it is converted as it loads
+PM_MATCHED = 32
 
 
 def decode_v2(b):
-    """A version 2 file (any engine): dict(id, name, engine, role, voices, v (its value count of int16), colour, sends, mask, amp, delay, reverb, chorus, place)."""
+    """A version 2 file as a dict: id, name, engine, role, voices, v (its value count of int16), colour, sends, mask,
+    amp, delay, reverb, chorus, place."""
     if zlib.crc32(b[:-4]) & 0xFFFFFFFF != struct.unpack_from("<I", b, len(b) - 4)[0]:
         raise PresetError("the checksum does not match")
     name = bytes(b[16:40]).rstrip(b"\0").decode("ascii", "replace")
@@ -104,8 +114,10 @@ def decode_v2(b):
 
 
 def encode_v2(p):
-    """A version 2 file from dict(id, name, engine, role, voices, v, colour, sends, mask) (app::encodePresetFile's layout) and, where the mask says so,
-    amp, delay, reverb, chorus (8 ints each). Mask bit PM_LEVEL 16: loading takes the preset's COLOUR LEVEL. "sample": the card sample a GRAIN preset plays, by its path under /Sample. "place": how bright and how long it is (tools/sound_places.py; none: 0, 0)."""
+    """A version 2 file from decode_v2's dict (app::encodePresetFile's layout); amp, delay, reverb and chorus (8 ints
+    each) where the mask says so. Mask bit PM_LEVEL 16: loading takes the preset's COLOUR LEVEL. "sample": the card
+    sample a GRAIN preset plays, by its path under /Sample. "place": how bright and how long it is
+    (tools/sound_places.py; none: 0, 0)."""
     b = bytearray(BODY2)
     b[0:4] = b"DBPR"
     b[4] = 2
@@ -151,7 +163,7 @@ def file_name(p):
 
 
 def load_dir(d, strict=True):
-    """[(file name, preset)] of the folder's valid presets; a bad file raises with its name (strict) or is skipped."""
+    """[(file name, preset)] of the folder; a bad file raises with its name (strict) or is skipped."""
     out = []
     for f in sorted(os.listdir(d)):
         if f.upper().endswith(".PRS") and not f.startswith("."):
@@ -170,7 +182,7 @@ def cmd_show(files):
 
 
 def near_doubles(roles):
-    """[(name, name)]: two presets of one role, where the words of one name are all in the other ("Hypno Pulse", "Hypno Pulse Seq")."""
+    """Pairs of names of one role where all the words of one are in the other."""
     return [(a, b) for names in roles.values() for a in names for b in names if a != b and set(a.lower().split()) <= set(b.lower().split())]
 
 
@@ -217,7 +229,7 @@ def cmd_new(spec_file, d, want_id=None):
     except (OSError, json.JSONDecodeError) as e:
         raise PresetError(f"{spec_file}: {e}")
     used = {p["id"] for _, p in load_dir(d, strict=False)} if os.path.isdir(d) else set()
-    pid = want_id   # the "id" an export carries is only information: a new preset takes the next free id unless --id says otherwise
+    pid = want_id  # an export's "id" is only information
     if pid is None:
         pid = FIRST_USER_ID
         while pid in used:
@@ -231,7 +243,7 @@ def cmd_new(spec_file, d, want_id=None):
         data = encode_v2(p)
     except (KeyError, TypeError, ValueError, IndexError, struct.error) as e:
         raise PresetError(f"{spec_file}: {type(e).__name__}: {e}")
-    decode_v2(data)   # (checked as a file is, before anything is written)
+    decode_v2(data)  # checked before anything is written
     path = os.path.join(d, file_name(p))
     check_file_name(os.path.basename(path))
     os.makedirs(d, exist_ok=True)

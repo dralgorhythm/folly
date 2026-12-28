@@ -1,36 +1,34 @@
 #!/usr/bin/env python3
-"""Bakes a data pack: sources in content/packs/NAME/src, one binary file out.
+"""Bakes a data pack: content/packs/NAME/src into one binary file.
 
     bake_pack.py bake  [PACKDIR]          writes PACKDIR/PACK.NPK from PACKDIR/src (default: content/packs/BRIGHTSKY)
-    bake_pack.py check [PACKDIR ...]      every pack under content/packs by default: PACK.NPK is what src bakes to, reads back
-                                          through the reader below, and keeps its rules; exit 1 on a finding
-    bake_pack.py dump  FILE.NPK           what a pack holds, read by the reader below
-    bake_pack.py extract-bright-sky HYG.csv STELLARIUM_DIR   rebuilds content/packs/BRIGHTSKY/src from the upstream files
-    bake_pack.py --self-test              damaged packs are each refused (check_all.sh)
+    bake_pack.py check [PACKDIR ...]      PACK.NPK is what src bakes to, reads back and keeps its rules (default: every
+                                          pack; a sample pack by tools/sample_pack.py); exit 1 on a finding
+    bake_pack.py dump  FILE.NPK           print what a pack holds
+    bake_pack.py extract-bright-sky HYG.csv STELLARIUM_DIR   rebuild content/packs/BRIGHTSKY/src from the upstream files
+    bake_pack.py --self-test              damaged packs are each refused
 
-Folder convention. content/packs/NAME/ is the card's /FOLLY/PACKS/NAME/ exactly, minus src/: PACK.NPK plus CREDITS.TXT
-(tools/make_sd_content.py copies both). NAME is upper case letters and digits. A pack with src/samples.json is a sample pack
-instead (C12): Sample/ folders, no PACK.NPK; tools/sample_pack.py is its home and `check` runs its rules. src/ holds the trimmed upstream data the
-pack is baked from, so CI rebakes it without the 34 MB catalogue; extract-bright-sky is the one step that needs it.
+content/packs/NAME/, without src/, is the card's /FOLLY/PACKS/NAME/. NAME is upper case letters and digits.
 
-PACK.NPK, format 1, little-endian. Bad files are skipped, not trusted: a reader checks every length against the file.
+PACK.NPK, format 1, little-endian. A reader checks every length against the file and skips a bad file.
     header  16 bytes: "NPK1", u16 format (1), u16 sections, u32 file size, u32 CRC-32 (zlib) of bytes 16..size
-    table   sections x 12 bytes: 4-byte tag, u32 offset from the file start, u32 length; a reader skips a tag it does not know
+    table   sections x 12 bytes: 4-byte tag, u32 offset from the file start, u32 length; a reader skips an unknown tag
     "STAR"  u16 stars, then 6 bytes a star, brightest first (so a magnitude limit is a prefix):
-            u16 RA and i16 Dec as binary angles (65536 = 360 degrees, about 20 arcsec a step; Dec within +-16384),
-            u8 magnitude (V + 2) x 20 (0.05 steps, 0..254), u8 colour (B-V + 0.5) x 50 (0.02 steps, 0..254; 255 = unknown)
+            u16 RA and i16 Dec as binary angles (65536 = 360 degrees; Dec within +-16384),
+            u8 magnitude (V + 2) x 20 (0..254), u8 colour (B-V + 0.5) x 50 (0..254; 255 = unknown)
     "CULT"  one section a sky culture, in pack order: str culture, u8 figures, u8 ring, ring x u8 figure index (the
-            culture's cycle in order: its length is the cycle length), then figures x { str name, str meaning,
-            u8 lines, lines x { u8 head (bits 0-6 points, at least 2; bit 7 a thin, secondary line), points x u16 star } }
-    str     u8 length, then that many ASCII bytes 32..126 (the board font; transliterations drop diacritics)
-Stars carry no catalogue number: figures point at them by position in STAR. Needs only the Python standard library."""
+            culture's cycle in order), then figures x { str name, str meaning, u8 lines, lines x
+            { u8 head (bits 0-6 points, at least 2; bit 7 a thin, secondary line), points x u16 star } }
+    str     u8 length, then that many ASCII bytes 32..126
+Figures point at stars by position in STAR. Needs only the Python standard library.
+"""
 import csv, hashlib, json, os, re, struct, sys, unicodedata, zlib
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PACKS = os.path.join(REPO, "content", "packs")
 MAGIC, FORMAT, HEADER, ENTRY = b"NPK1", 1, 16, 12
-MAX_BYTES = 20 * 1024   # audit 06's figure for Bright Sky; a pack over it is a design question, not a bake
-LIMITS = {"name": 20, "meaning": 32}   # provisional, until the Constellation face is drawn (W05)
+MAX_BYTES = 20 * 1024  # the budget for Bright Sky
+LIMITS = {"name": 20, "meaning": 32}  # characters
 THIN = 0x80
 
 # ---------------------------------------------------------------- the reader (the format's executable definition)
@@ -116,7 +114,7 @@ def read(b):
 # ---------------------------------------------------------------- the writer
 
 def ascii_name(s):
-    """Board-font text: diacritics dropped (IAST and pinyin tones), nothing else changed."""
+    """Board-font text: only the diacritics are dropped."""
     t = "".join(ch for ch in unicodedata.normalize("NFKD", s) if not unicodedata.combining(ch))
     if any(ord(ch) < 32 or ord(ch) > 126 for ch in t):
         sys.exit(f"{s!r}: not ASCII once diacritics are dropped")
@@ -148,7 +146,7 @@ def pack(sections):
     return MAGIC + struct.pack("<HHII", FORMAT, len(sections), HEADER + len(rest), zlib.crc32(rest)) + rest
 
 def bake(src):
-    """src/stars.csv + src/figures.json -> PACK.NPK bytes. Deterministic: the same sources give the same bytes."""
+    """src/stars.csv + src/figures.json -> PACK.NPK bytes. The same sources give the same bytes."""
     with open(os.path.join(src, "stars.csv"), newline="") as f:
         rows = list(csv.DictReader(f))
     rows.sort(key=lambda r: (float(r["mag"]), int(r["hyg"])))
@@ -158,7 +156,7 @@ def bake(src):
     with open(os.path.join(src, "figures.json")) as f:
         cultures = json.load(f)["cultures"]
     for cu in cultures:
-        data = wstr(cu["name"]) + bytes([len(cu["figures"]), len(cu["ring"])]) + bytes(cu["ring"])   # ring: figure indices
+        data = wstr(cu["name"]) + bytes([len(cu["figures"]), len(cu["ring"])]) + bytes(cu["ring"])  # figure indices
         for fg in cu["figures"]:
             data += wstr(fg["name"]) + wstr(fg["meaning"]) + bytes([len(fg["lines"])])
             for line in fg["lines"]:
@@ -202,7 +200,7 @@ def check(dirs):
     bad = 0
     for d in dirs:
         name = os.path.basename(os.path.normpath(d))
-        if os.path.isfile(os.path.join(d, "src", "samples.json")):   # a sample pack (C12): tools/sample_pack.py holds its rules
+        if os.path.isfile(os.path.join(d, "src", "samples.json")):  # a sample pack
             import sample_pack
             bad += bool(sample_pack.check_pack(d))
             continue
@@ -242,14 +240,14 @@ def dump(path):
 
 # ---------------------------------------------------------------- Bright Sky from upstream
 
-MAG_LIMIT = 5.0   # about 1,600 stars (audit 06); stars a kept figure needs are added whatever their magnitude
+MAG_LIMIT = 5.0  # about 1,600 stars; those a kept figure needs are added whatever their magnitude
 ZODIAC = ["Ari", "Tau", "Gem", "Cnc", "Leo", "Vir", "Lib", "Sco", "Sgr", "Cap", "Aqr", "Psc"]
-# The 28 mansions in their traditional order from the Horn, by Stellarium's English names (pinyin without tones collides:
-# three Wei, two Bi). Only the mansions are kept from Stellarium's 318 Chinese asterisms (audit 06: the rest do not fit).
+# The 28 mansions in their traditional order from the Horn, by Stellarium's English names (pinyin without tones
+# collides). Its other Chinese asterisms do not fit.
 MANSIONS = ["Horn", "Neck", "Root", "Room", "Heart", "Tail", "Winnowing Basket", "Dipper", "Ox", "Girl", "Emptiness",
             "Rooftop", "Encampment", "Wall", "Legs", "Bond", "Stomach", "Hairy Head", "Net", "Turtle Beak", "Three Stars",
             "Well", "Ghosts", "Willow", "Star", "Extended Net", "Wings", "Chariot"]
-NAKSHATRAS = 27   # Stellarium's N01..N27 from Asvini; N28 Abhijit is the 28th of some traditions and outside the 27 cycle
+NAKSHATRAS = 27  # Stellarium's N01..N27 from Asvini; N28 Abhijit is outside the 27 cycle
 
 def git_blob(path):
     b = open(path, "rb").read()

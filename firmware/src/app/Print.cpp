@@ -5,8 +5,6 @@
 #include "app/Roles.h"
 #include "app/Spelling.h"
 
-#include <string.h>
-
 namespace app {
 
 static constexpr int kHalfStep = cap::kTicksPerStep / 2;   // -12..+11 ticks round the step (lim::kMicro)
@@ -23,20 +21,20 @@ void planPrint(const HitRing& ring, int ground, int lane, int groundSteps, int g
         freshStep(out.steps[j], gate);
         out.src[j] = kNoStep;
     }
-    const int32_t last = ring.lastStep();   // the step just read
+    const int32_t last = ring.lastStep();
     if (last < 0) return;
     if (end == kNow) end = last;
     const int endPos = ring.lastPos() - (int)(last - end);
     for (int32_t at = end - window + 1; at <= end; ++at) {
         const int pos = ((endPos - (int)(end - at)) % window + window) % window;
-        ring.eachAt(lane, ring.source(lane, at), [&](const RingHit& h) {   // a lane a card repeats: its source
+        ring.eachAt(lane, ring.source(lane, at), [&](const RingHit& h) {   // source(): a lane a card repeats
             if (pos >= out.len) {
                 ++out.cut;
                 return;
             }
             const uint8_t src = ringGround(h) == ground ? ringStep(h) : kNoStep;
             if (stepOn(out.steps[pos])) {   // two in one step: the lane's own first, then the harder
-                out.merged += ringMicro(h) != out.steps[pos].micro;   // on the same tick they were one hit to the ear
+                out.merged += ringMicro(h) != out.steps[pos].micro;   // on the same tick they sounded as one
                 const bool own = src != kNoStep, had = out.src[pos] != kNoStep;
                 if (own != had ? had : ringVel(h) <= out.steps[pos].vel) return;
             } else ++out.hits;
@@ -47,7 +45,7 @@ void planPrint(const HitRing& ring, int ground, int lane, int groundSteps, int g
     }
 }
 
-// The old locks at pool position `from`: start in the sorted snapshot, and count.
+// The locks at pool position `from`: count, and their start in the sorted snapshot.
 static int locksOf(const StepLock* locks, int n, int from, int* first) {
     int lo = 0, hi = n;
     while (lo < hi) {
@@ -63,8 +61,8 @@ static int locksOf(const StepLock* locks, int n, int from, int* first) {
 
 int applyPrint(const Project& pj, Ground& g, int lane, const PrintPlan& p, const StepLock* oldLocks, int nOldLocks,
                const Ground* from) {
-    // As steps store notes (app/Spelling.h). A hit of the lane's own steps kept its note and marks; any other kept a
-    // position, written over the chord at its new step (a leader's: semitones over ROOT).
+    // A hit of the lane's own steps kept its note and marks. Any other kept a position, written over the chord at its
+    // new step (a leader's: semitones over ROOT).
     const Ground& old = from ? *from : g;
     const LaneHead was = old.lanes[lane];
     uint8_t marks[cap::kMaxSteps];
@@ -83,18 +81,18 @@ int applyPrint(const Project& pj, Ground& g, int lane, const PrintPlan& p, const
         if (!stepOn(s)) continue;
         if (p.positions >> j & 1) {
             const lens::Spelt sp = lens::atNotch(phraseNotch(s), grid, laneHome(h), tagAt(g, j));
-            // and a Phrase's semitone, as setStepNotch writes it
+            // with a Phrase's semitone, as setStepNotch writes it
             setStepNote(s, lens::held8(sp.note + phraseAbove(s)));
             setStepMarks(s, sp.marks);
         } else if (lens::written(marks[j]))
             setStepMarks(s, lens::tagged(marks[j]) ? marks[j] : (uint8_t)(marks[j] | tagAt(g, j)));
-        else setStepMarks(s, 0);   // a rhythm's hit on an unwritten step: still the resting position
+        else setStepMarks(s, 0);   // a rhythm's hit on an unwritten step stays at the resting position
     }
     setSource(h, SRC_STEPS);
-    if (was.over) h.combine = COMB_WORLD;   // given back to its World, the lane rests them, or it would sound twice
-    h.rests = 0;   // what THIN rested was not heard, so it is not here
+    if (was.over) h.combine = COMB_WORLD;   // back in its World the lane rests the steps, or they would sound twice
+    h.rests = 0;   // what THIN rested was not heard, so not printed
     setStepRate(h, PR_NORMAL);
-    setRide(h, 0);   // the order is in the steps now
+    setRide(h, 0);   // the steps hold the order now
     h.len = (uint8_t)p.len;
     h.lenAway = 0;
     h.euK = h.euR = 0;
@@ -122,10 +120,11 @@ void keepBegins(Ground& out) {
 int keepLane(const Project& pj, const Ground& was, Ground& out, int lane, PrintPlan& p) {
     const LaneHead& h = was.lanes[lane];
     const Phrase* const ph = heardFrom(h) == SRC_PHRASE ? phraseAt(pj, h.phrase) : nullptr;
-    for (int j = 0; ph && j < p.len; ++j) p.src[j] = kNoStep;   // the lane's own locks are not heard
+    for (int j = 0; ph && j < p.len; ++j) p.src[j] = kNoStep;   // the lane's own locks were not heard
     int lost = applyPrint(pj, out, lane, p, was.locks, was.nLocks, &was);
     out.lanes[lane].energy = ER_OFF;
-    for (int j = 0; ph && ph->kind == (uint8_t)Role::Chord && j < p.len; ++j)   // a chord phrase: a chord lock a hit
+    // a chord phrase: a chord lock on every hit
+    for (int j = 0; ph && ph->kind == (uint8_t)Role::Chord && j < p.len; ++j)
         if (stepOn(p.steps[j]) && !setLock(out, stepPos(lane, j), (uint8_t)(kLockStep + LS_CHORD), 1)) ++lost;
     return lost;
 }
@@ -176,10 +175,9 @@ int stepsToPhrase(const Project& pj, const Ground& g, int lane, uint8_t role, bo
         s = stepAt(g, lane, i);
         int first = 0;
         const int n = findLocks(g, stepPos(lane, i), &first);
-        bool single = !g.lanes[lane].arp.mode;   // a chord or an arpeggio has no semitone beside it
+        bool single = !g.lanes[lane].arp.mode;   // with a chord or an arpeggio, no semitone beside it
         for (int k = first; k < first + n; ++k)
             single = single && !(g.locks[k].key == kLockStep + LS_CHORD && g.locks[k].value);
-        // a position as the lane counted it, and the semitone beside it
         const NotchBeside at = stepBeside(pj, g, lane, s, single);
         setPhraseNotch(s, clampi(at.notch, lim::kNote.lo, lim::kNote.hi), at.above);
         const bool on = stepPlays(g, lane, i, false);

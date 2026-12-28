@@ -13,7 +13,7 @@ struct Brightness {
     static constexpr int kSteps = 10;   // the last is full
     static constexpr int kText = 24;   // the file's longest, with its end
     uint8_t screen = kSteps;   // 1..kSteps: never dark, or the knob can't be found
-    bool dimKeys = false;   // the lane lights and the two bars at their one lower level
+    bool dimKeys = false;   // the lane lights and the two bars, at their one lower level
     bool operator==(const Brightness& o) const { return screen == o.screen && dimKeys == o.dimKeys; }
 
     // The backlight's on time: small steps at the bottom, as the eye wants
@@ -46,7 +46,7 @@ struct Brightness {
 class Lights {
    public:
     virtual ~Lights() {}
-    virtual const Brightness* brightness() { return nullptr; }   // nullptr: can't be dimmed, and no knob offers it
+    virtual const Brightness* brightness() { return nullptr; }   // nullptr: can't be dimmed, no knob offers it
     virtual void setBrightness(const Brightness& b) {}   // at once; kept on the card when nothing plays
 };
 

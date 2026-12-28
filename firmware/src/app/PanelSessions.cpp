@@ -1,4 +1,4 @@
-// The panel's session members that name a toast: out of line, so that their headers need not include app/Toasts.h.
+// Out of line, so that the sessions' headers need not include app/Toasts.h.
 #include <math.h>
 
 #include "app/ExportSession.h"
@@ -12,7 +12,7 @@ static_assert(kSampleNameLen - 1 <= kToastNameMax, "a sample's toast shows all o
 
 Toast RecordSession::pace(uint32_t need, float give) {
     if (rec_.state == REC_TAKING) {
-        set_.bars = waits_;   // it has its bars
+        set_.bars = waits_;
         if (set_.need && need && fabsf((float)need - (float)set_.need) > give * (float)set_.need) recorder_.recStop();
         return Toast::None;
     }
@@ -23,7 +23,7 @@ Toast RecordSession::pace(uint32_t need, float give) {
     if (need || waits_ != set_.bars) set_.need = set_.bars ? need : 0;   // stopped, it waits for PLAY
     if (waits_ == set_.bars) return Toast::None;
     refresh();
-    if (rec_.state != REC_ARMED) return Toast::None;   // it began just now
+    if (rec_.state != REC_ARMED) return Toast::None;
     recorder_.recStop();
     refresh();
     return rec_.state == REC_IDLE ? key(0) : Toast::None;
@@ -78,7 +78,6 @@ bool RecordSession::poll(uint32_t now, Toast& msg) {
     level_ = rec_.peak > level_ ? rec_.peak : level_ * 0.8f;
     if (rec_.state != seen_) {
         if (rec_.state == REC_TAKING && seen_ == REC_ARMED) msg = Toast::Recording;
-        // the screen says TAKE DONE
         if (rec_.state == REC_DONE)
             msg = rec_.clipped ? Toast::TakeClipped : set_.need && !rec_.bars ? Toast::TakeOffBars : Toast::None;
         seen_ = rec_.state;

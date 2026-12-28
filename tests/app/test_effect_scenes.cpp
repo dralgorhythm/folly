@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "../core/Check.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/EffectScenes.h"
 
@@ -22,17 +23,6 @@ PictureVoice gPictureVoice;
 }   // namespace gfx
 
 using namespace gfx;
-
-static int fails = 0;
-#define CHECK(ok, ...) \
-    do { \
-        if (!(ok)) { \
-            printf("FAIL %d: ", __LINE__); \
-            printf(__VA_ARGS__); \
-            printf("\n"); \
-            ++fails; \
-        } \
-    } while (0)
 
 static uint8_t arena[kFrameArenaBytes];
 

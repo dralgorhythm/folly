@@ -9,9 +9,8 @@ namespace app {
 
 class Ease {
    public:
-    // `v`: becomes what to draw at `now`. `what`: whose they are; another's start where they stand, as they do with
-    // `atOnce` (the hand's own turn). `choice(i)`: value i only jumps. `slow`: a bit each, values that glide even with
-    // `atOnce`.
+    // `v` becomes what to draw at `now`. `what`: whose they are; another's do not glide, nor any with `atOnce` (the
+    // hand's own turn). `choice(i)`: value i only jumps. `slow`: a bit each, values that glide even with `atOnce`.
     template <class Choice>
     void to(int16_t* v, int n, uint32_t what, uint32_t now, bool atOnce, Choice choice, uint32_t slow = 0) {
         // gathers pace, so the first picture of a glide is not half of it

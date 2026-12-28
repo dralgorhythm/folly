@@ -6,21 +6,13 @@
 #include <functional>
 #include <vector>
 
+#include "../core/Check.h"
 #include "cost/Degrade.h"
 #include "audio/AheadLoad.h"
 #include "cost/Governor.h"
 
 using namespace cost;
 
-static int gFail = 0, gChecks = 0;
-#define CHECK(cond) \
-    do { \
-        ++gChecks; \
-        if (!(cond)) { \
-            ++gFail; \
-            std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); \
-        } \
-    } while (0)
 #define NEAR(a, b, tol) CHECK(std::fabs((double)(a) - (double)(b)) <= (tol))
 
 static uint32_t rngState = 12345;
@@ -443,6 +435,5 @@ int main() {
     testLadder();
     testLadderOrder();
     testGovernor();
-    std::printf("%d checks, %d failed\n", gChecks, gFail);
-    return gFail ? 1 : 0;
+    return done();
 }

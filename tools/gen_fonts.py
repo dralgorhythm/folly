@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
-"""Converts the panel's two fonts (Chakra Petch, IBM Plex Mono; both SIL OFL, tools/fonts/) into anti-aliased 4-bit bitmaps for the
-firmware's screen, at four faces (two per family; wave-close fix 1, 2026-12-21: 13 faces were 116 KB of flash). Every
-screen draws with one of these four; a new face costs 7-11 KB of flash and needs a LEDGER line. Writes firmware/src/gfx/fonts/Fonts.{h,cpp}.
-
-Each glyph is cropped to its ink; the advance is kept in 1/16 pixel so letter spacing and proportional text land where the browser puts
-them. Symbols the fonts lack (the play triangle, the stop square, the small triangle, and the symbols printed on the keys) are drawn here as shapes.
-
-The four faces' glyphs, their measures and their nibbles, are stored packed (Packer, below); gfx/FontBits.cpp unpacks them once at start-up.
+"""Bakes the panel's fonts (Chakra Petch, IBM Plex Mono; both SIL OFL, tools/fonts/) into
+firmware/src/gfx/fonts/Fonts.{h,cpp}.
 
   python3 tools/gen_fonts.py
+
+Anti-aliased 4-bit bitmaps in four faces, all the screen draws with. A new face costs 7-11 KB of flash and needs a
+LEDGER line. Each glyph is cropped to its ink; its advance is in 1/16 pixel. Symbols the fonts lack are drawn here.
+Glyphs and measures are packed (Packer), and gfx/FontBits.cpp unpacks them once at start-up.
 """
 import os
 import struct
@@ -27,13 +25,12 @@ SPECS = [
     ("kMono600_18", "IBMPlexMono-SemiBold.ttf", 18),      # values and emphasis (knob capsules, selected rows)
 ]
 
-# ASCII plus what the screen's text uses: middle dot, plus-minus, en dash, minus, right arrow, and drawn symbols: the triangles, the square, the ADD and CLEAR keys
-# and the hollow left and right arrow keys (◁ ▷) as they are printed
+# Beyond ASCII: what the screen's text uses, and the drawn symbols (triangles, square, rings).
 EXTRA = [0xB7, 0xB1, 0x2013, 0x2212, 0x2192, 0x2026, 0x25A0, 0x25B6, 0x25B7, 0x25B8, 0x25C1, 0x25CB, 0x25CF]
 DRAWN = {0x25B6, 0x25B8, 0x25A0, 0x25CF, 0x25CB, 0x25C1, 0x25B7}
 
-# The symbols printed on the keys, at private codepoints (app/Fmt.h GLYPH_*, app/KeyMap.h kCaps): web/www/panel.js's drawings, which were measured
-# from photographs of the panel, on its 100 x 100 box. Lines are lists of points, `o` a ring and `*` a dot (x, y, radius).
+# The symbols printed on the keys, at private codepoints (app/Fmt.h GLYPH_*, app/KeyMap.h kCaps), as web/www/panel.js
+# draws them, on a 100 x 100 box. Lines are lists of points, `o` a ring and `*` a dot (x, y, radius).
 def bezier(*p):
     out = []
     for i in range(0, len(p) - 3, 3):
@@ -46,23 +43,26 @@ def bezier(*p):
 
 KEYS = {
     0xE000: [[(26, 26), (26, 74)], [(50, 26), (50, 74)], [(74, 26), (74, 74)]],                              # bars: OK
-    0xE001: [bezier((11.5, 50), (17.8, 35.1), (23.8, 21), (30.8, 21), (37.8, 21), (43.7, 35.1), (50, 50), (56.3, 64.9), (62.3, 79), (69.3, 79), (76.3, 79), (82.2, 64.9), (88.5, 50))],   # sine
-    0xE002: [[(32, 15.5), (32, 34)] + bezier((32, 34), (32, 46), (40, 53.5), (50, 53.5), (60, 53.5), (68, 46), (68, 34)) + [(68, 15.5)], [(50, 53.5), (50, 84.5)]],   # fork
-    0xE003: [("o", 50, 50, 24.5), ("*", 7.5, 50, 6), ("*", 92.5, 50, 6)],                                    # sub: a ring between two dots
-    0xE004: [[(9.5, 24), (39.4, 24)] + bezier((39.4, 24), (62, 24), (88.5, 44), (90.2, 77.7))],              # lp: the filter curve
-    0xE005: [[(29.2, 20), (29.2, 40)], [(29.2, 60), (29.2, 80)], [(70.8, 20), (70.8, 40)], [(70.8, 60), (70.8, 80)], ("o", 29.2, 50, 11), ("o", 70.8, 50, 11)],   # sliders
-    0xE006: [("o", 50, 50, 34), ("*", 50, 50, 9)],                                                           # tgt1: a ring with a dot
-    0xE007: [("o", 50, 50, 36), ("o", 50, 50, 14)],                                                          # tgt2: a double ring
-    0xE008: [("*", x, y, 7.5) for y in (24, 50, 76) for x in (24, 50, 76)],                                  # grid: nine dots
-    0xE009: [("o", 50, 50, 34), [(50, 48), (50, 84)]],                                                       # power: a ring with a line down
-    0xE00A: [("o", 50, 50, 36)],                                                                             # ring: the large one, REC
+    # sine
+    0xE001: [bezier((11.5, 50), (17.8, 35.1), (23.8, 21), (30.8, 21), (37.8, 21), (43.7, 35.1), (50, 50), (56.3, 64.9), (62.3, 79), (69.3, 79), (76.3, 79), (82.2, 64.9), (88.5, 50))],
+    # fork
+    0xE002: [[(32, 15.5), (32, 34)] + bezier((32, 34), (32, 46), (40, 53.5), (50, 53.5), (60, 53.5), (68, 46), (68, 34)) + [(68, 15.5)], [(50, 53.5), (50, 84.5)]],
+    0xE003: [("o", 50, 50, 24.5), ("*", 7.5, 50, 6), ("*", 92.5, 50, 6)],  # sub: a ring between two dots
+    0xE004: [[(9.5, 24), (39.4, 24)] + bezier((39.4, 24), (62, 24), (88.5, 44), (90.2, 77.7))],  # lp: the filter curve
+    # sliders
+    0xE005: [[(29.2, 20), (29.2, 40)], [(29.2, 60), (29.2, 80)], [(70.8, 20), (70.8, 40)], [(70.8, 60), (70.8, 80)], ("o", 29.2, 50, 11), ("o", 70.8, 50, 11)],
+    0xE006: [("o", 50, 50, 34), ("*", 50, 50, 9)],  # tgt1: a ring with a dot
+    0xE007: [("o", 50, 50, 36), ("o", 50, 50, 14)],  # tgt2: a double ring
+    0xE008: [("*", x, y, 7.5) for y in (24, 50, 76) for x in (24, 50, 76)],  # grid: nine dots
+    0xE009: [("o", 50, 50, 34), [(50, 48), (50, 84)]],  # power: a ring with a line down
+    0xE00A: [("o", 50, 50, 36)],  # ring: the large one, REC
 }
 EXTRA += sorted(KEYS)
 CODEPOINTS = list(range(32, 127)) + EXTRA
 
 
 def key_glyph(cp, size, ascent):
-    """A key's printed symbol, centred on the cap height. Returns (alpha image, dx, dy_top, advance)."""
+    """A key's printed symbol, centred on the cap height: (alpha image, dx, dy_top, advance)."""
     box, scale = round(size * 1.1), 8
     k = box * scale / 100
     big = Image.new("L", (box * scale, box * scale), 0)
@@ -84,7 +84,7 @@ def key_glyph(cp, size, ascent):
 
 
 def drawn_glyph(cp, size, ascent):
-    """A shape for a symbol the font lacks, sized to the cap height. Returns (alpha image, dx, dy_top, advance)."""
+    """A shape for a symbol the font lacks, sized to the cap height: (alpha image, dx, dy_top, advance)."""
     cap = round(size * 0.68)
     scale = 4
     if cp == 0x25B8:      # small right triangle
@@ -110,7 +110,7 @@ def drawn_glyph(cp, size, ascent):
     else:
         d.polygon([(0, 0), (w * scale - 1, h * scale / 2), (0, h * scale - 1)], fill=255)
     img = big.resize((w, h), Image.LANCZOS)
-    top = ascent - round(size * 0.70) + (cap - h) // 2   # centred on the cap height
+    top = ascent - round(size * 0.70) + (cap - h) // 2  # centred on the cap height
     return img, 1, top, (w + 3) * 16
 
 
@@ -126,20 +126,20 @@ def build(name, file, size):
             img, dx, top, adv16 = drawn_glyph(cp, size, ascent)
         else:
             adv16 = round(font.getlength(ch) * 16)
-            box = font.getbbox(ch, anchor="ls")          # relative to the left of the baseline
+            box = font.getbbox(ch, anchor="ls")  # relative to the left of the baseline
             if box[2] <= box[0] or box[3] <= box[1]:
                 glyphs.append((cp, len(bits), 0, 0, 0, 0, adv16))
                 continue
             img = Image.new("L", (box[2] - box[0], box[3] - box[1]), 0)
             ImageDraw.Draw(img).text((-box[0], -box[1]), ch, font=font, fill=255, anchor="ls")
-            dx, top = box[0], ascent + box[1]                # top: rows below the line's top (ascent above the baseline)
+            dx, top = box[0], ascent + box[1]  # rows below the line's top
         w, h = img.size
         px = img.load()
         off = len(bits)
         nib = []
         for y in range(h):
             for x in range(w):
-                # a gamma below 1 thickens the edges the way the browser's font smoothing on macOS does (the mockup was judged there)
+                # below 1 thickens the edges, as macOS font smoothing does
                 nib.append(round(15 * (px[x, y] / 255) ** 0.72))
         if len(nib) % 2:
             nib.append(0)
@@ -150,9 +150,11 @@ def build(name, file, size):
 
 
 class Packer:
-    """An adaptive binary range coder. A bit is coded with the mean of two chances, each learned from the bits that had the same place before it. A pixel's four
-    bits go from the top one down: the first chance goes by the bits above it and the pixels left, above, above left and above right (none, light, dark, full),
-    the second by the two pixels left of it and the two above. A glyph's measure has one place, for both. gfx/FontBits.cpp is its other half: change both or neither."""
+    """An adaptive binary range coder; gfx/FontBits.cpp is its other half: change both or neither. A bit is coded with
+    the mean of two chances, each learned from earlier bits in the same place. A pixel's four bits go from the top one
+    down: the first chance goes by the bits above it and the pixels left, above, above left and above right (none,
+    light, dark, full), the second by the two pixels left of it and the two above. A glyph's measure has one place, for
+    both."""
 
     def __init__(self):
         self.low, self.range, self.held, self.pending, self.out = 0, 0xFFFFFFFF, 0, 0, bytearray()

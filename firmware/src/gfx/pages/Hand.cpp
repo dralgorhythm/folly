@@ -4,8 +4,6 @@
 
 namespace gfx::page {
 
-// ---- cards: a band in the slot's colour, the suit's pip in its corner, and LIFE (bars before it lifts itself) as pips
-// along the foot. In art pixels (3 px), centred on (x, y).
 static void suitPip(Canvas& cv, int x, int y, CardSuit s, uint32_t c) {
     constexpr int P = 3;
     if (s == CardSuit::Dare) {
@@ -23,7 +21,7 @@ static void suitPip(Canvas& cv, int x, int y, CardSuit s, uint32_t c) {
     }
 }
 
-// Mirrored left to right, from the card's id, in pixels of `px`, centred on x.
+// Mirrored left to right, from the card's id; `px`: a pixel's size.
 static void sigil(Canvas& cv, int x, int y, int px, uint16_t id, uint32_t c, uint32_t frame) {
     uint32_t h = 2166136261u ^ id;
     for (int k = 0; k < 4; ++k) h = (h ^ (h >> 13)) * 16777619u;
@@ -38,7 +36,6 @@ static void sigil(Canvas& cv, int x, int y, int px, uint16_t id, uint32_t c, uin
             }
 }
 
-// `big`: the table's size, with what the card does. `lit`: on the table. `up`: how far over its place it still is.
 static void drawCard(Canvas& cv, int x, int y, int w, int h, const CardDef& d, bool big, bool lit, uint32_t acc,
                      int up = 0) {
     const uint32_t band = slotColour(d.slot);
@@ -67,7 +64,7 @@ static void drawCard(Canvas& cv, int x, int y, int w, int h, const CardDef& d, b
     if (lit) cv.stroke(x - 4, y - 4, w + 8, h + 8, 3, acc, false, 255, 7);
 }
 
-// What the hand's cards for an empty place would do, each under its lane key's number.
+// What the hand's cards for an empty place would do, by lane key.
 static bool offers(Canvas& cv, const Project& pj, CardSlot slot, int x, int y, int w, int h) {
     constexpr int kLineH = 18, kGap = 8, kNoW = 30;
     int at = y + 32;
@@ -95,8 +92,7 @@ static void cardPlace(Canvas& cv, int x, int y, int w, int h, const char* name, 
     if (name) cv.text(F::kDisplay600_16, x + w / 2, y + h / 2 - 9, name, c, Align::Center, kLs06);
 }
 
-// The table's three cards on top, the hand below, one card per lane key. `cursor`: the hand slot HAND has picked (-1:
-// the held peek has none).
+// The table's cards on top, the hand below, one per lane key. `cursor`: the hand slot HAND has picked (-1: none).
 static void hand(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, int cursor) {
     const Project& pj = ui.project();
     const CardTable& table = ui.transport().cards;
@@ -113,8 +109,7 @@ static void hand(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, 
         CardDef own;
         const CardDef* d = cardOf(pj, comes ? comes : table.idAt((CardSlot)s), own);
         const int x = sx0 + s * (kBigW + kBigGap);
-        const uint32_t ms = ui.laid(s);   // one that has just come falls the last of its way
-        // one that waits lies still, whole under its veil
+        const uint32_t ms = ui.laid(s);
         const int up = comes ? 0 : (int)(kFalls - kFalls * ms * ms / (Ui::kLayMs * Ui::kLayMs));
         if (d) drawCard(cv, x, kTop - up, kBigW, kBigH, *d, true, false, acc, up);
         else {
@@ -145,7 +140,6 @@ static void hand(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, 
 
 void drawHand(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) { hand(cv, ui, f, acc, -1); }
 
-// HAND: the hand, and in the margin the slot the CARD knob fills.
 void drawTable(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     hand(cv, ui, f, acc, ui.handCursor());
     CardDef own;
@@ -162,7 +156,6 @@ void drawTable(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     }
     const int y = wrapText(cv, F::kDisplay600_16, kX, 126, kW, 18, 3, d->name, kInk, Align::Left);
     Str<96> says;
-    // one of the player's own: what it changes
     if (const MintedCard* m = mintedById(ui.project(), d->id)) mintSays(*m, says);
     const char* line = says.size() ? says.c_str() : d->line;
     if (line) wrapText(cv, F::kMono400_16, kX, 126 + y * 18 + 8, kW, 18, 6, line, kDim, Align::Left);
