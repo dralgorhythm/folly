@@ -531,9 +531,11 @@ void emptyGroundSaysSo() {
     Rig r;
     makeNewProject(*r.pj);
     const auto lands = [&] {   // the sequencer's part: the Ground queued is the one that plays
-        r.tp.pat = (uint8_t)r.tp.nextPat;
-        r.tp.nextPat = -1;
-        r.tp.patChanges = r.tp.patChanges + 1;
+        if (r.tp.nextPat >= 0) {   // (none is queued in an empty song)
+            r.tp.pat = (uint8_t)r.tp.nextPat;
+            r.tp.nextPat = -1;
+            r.tp.patChanges = r.tp.patChanges + 1;
+        }
         wait(r, 10);
     };
     press(r, Key::Play);

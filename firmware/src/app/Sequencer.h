@@ -92,8 +92,8 @@ class Sequencer {
     void process(int frames, uint32_t nowMs);
 
     uint64_t sampleClock() const { return clock_; }
-    // Every draw is rnd(run seed, lane, tick, purpose) (core/Random.h), so a lane's chances depend on no other lane. A
-    // reseed takes hold at the next PLAY.
+    // Every draw is rnd(run seed, lane, tick, purpose) (core/Random.h), so a lane's chances depend on no other lane,
+    // and every PLAY replays the same take. A reseed takes hold at the next PLAY.
     void reseed(uint32_t seed = kSeed) { seed_ = seed; }
     uint32_t runSeed() const { return runSeed_; }
     int pending() const { return q_.count(); }
@@ -104,7 +104,8 @@ class Sequencer {
     // CLOCK is INT again while it plays: go on from the outside clock's place, `ticks` of its ticks before the next
     // step.
     void clockInside(int ticks);
-    // A world slot that follows lane li hears this hit once, on its next tick.
+    // A world slot that follows lane li hears this hit once, on its next tick: a step the hand writes ahead of its line
+    // is not heard again there.
     void handHeard(int li, int vel);
     // REC is on. `pitch`: a note, or a sampler's semitones; kLiveBase: the lane's own sound
     void midiKeyDown(int li, int vel, int pitch);

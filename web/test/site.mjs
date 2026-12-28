@@ -179,8 +179,10 @@ async function startPage() {
   else await films();
   await click('#bar nav a[href="online.html"]');
   await landed("online.html");
-  await click("#more"); await click('#bar nav a[href="index.html"]');   // (Online Folly has the pages in its menu)
-  await landed("index.html");
+  await click('#bar nav a[href="./"]');
+  await landed("");
+  await goto("index.html#keys");
+  ok(await ev("location.pathname.endsWith('/') && location.hash") === "#keys", "start: index.html becomes the page's one address: " + await ev("location.href"));
   await viewport(1366, 768); await goto("index.html"); await wide("start, laptop");
   for (const w of [360, 390]) { await viewport(w, 800, true); await goto("index.html"); await wide(`start, phone ${w}`); }
   await shot("start_phone");
@@ -193,8 +195,10 @@ async function films() {
   const playing = `[...document.querySelectorAll("video")].filter((v) => !v.paused && !v.muted).length`;
   await click(".leaf button.pic");
   await until(`${playing} === 1`, 5000, "a world's film to play");
-  await click(".les button.pic");
-  await until(`!document.querySelector(".les video").paused && ${playing} === 1`, 5000, "a lesson to play and the world to stop");
+  await click("#songs button.pic");
+  await until(`!document.querySelector("#songs video").paused && ${playing} === 1`, 5000, "a Starter to play and the world to stop");
+  await click("#lessons button.pic");
+  await until(`!document.querySelector("#lessons video").paused && ${playing} === 1`, 5000, "a lesson to play and the Starter to stop");
   await until(`!!document.querySelector(".les.open li.now")`, 5000, "the lesson's step to be marked");
   await click("button.tile");
   await until(`${playing} === 0 && !!document.querySelector("button.tile.on")`, 5000, "an engine to sound and the lesson to stop");
@@ -254,7 +258,7 @@ async function onlinePage() {
   ok(await ev(`document.querySelector("#menu").matches(":popover-open") && document.querySelector("#panelKeysHelp").getBoundingClientRect().height > 100`), "online: the menu opens, with the computer's keys in it");
   await key("Escape", "Escape", 27);
   ok(await ev(`!document.querySelector("#menu").matches(":popover-open")`), "online: and Escape closes it");
-  for (const [w, h] of [[390, 844], [393, 727], [360, 640], [844, 390], [844, 340], [667, 330]]) await folded(w, h);   // a phone upright, with the browser's bars and a small one; then on its side
+  for (const [w, h] of [[390, 844], [393, 727], [360, 640], [375, 560], [844, 390], [844, 340], [667, 330]]) await folded(w, h);   // a phone upright, with the browser's bars and a small one; then on its side
   for (const [w, h, least] of [[800, 600, 30], [1280, 720, 44]]) {   // a small window, a laptop
     await viewport(w, h); await goto("online.html");
     const name = `online, ${w}x${h}`;
@@ -272,6 +276,7 @@ async function onlinePage() {
 async function folded(w, h, along = false) {
   const name = `online, phone ${w}x${h}${along ? ", with the lesson" : ""}`;
   await viewport(w, h, true); await goto("online.html", false, along); await wide(name);
+  if (h > w) ok(await ev(`(() => { const a = [...document.querySelectorAll("#bar nav a")].map((e) => e.getBoundingClientRect()); return a.length === 5 && a.every((r) => r.width && r.height >= 44 && r.left >= 0 && r.right <= innerWidth); })()`), name + ": the five pages are in view, not in the menu");
   const look = () => ev(`[...document.querySelectorAll("#plate .key, #plate .enc, #plate .bezel, #allKeys, #more, #along")].map((e) => { const r = e.getBoundingClientRect(); return { n: e.dataset.key || e.id || "screen", x: r.x, y: r.y, w: r.width, h: r.height, enc: e.classList.contains("enc"), lane: e.classList.contains("step") }; }).filter((r) => r.w)`);
   const sound = (all, what, least) => {
     const out = all.filter((r) => r.x < -0.5 || r.y < -0.5 || r.x + r.w > w + 0.5 || r.y + r.h > h + 0.5).map((r) => r.n);

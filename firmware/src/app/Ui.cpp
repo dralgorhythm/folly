@@ -854,7 +854,8 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
     const bool song = songOn(), pedal = !bd && !to;
     if (song) hand_.before(undo_.opened(), pedal);
     if (bd && temp_.byHand() && ps.mode == Mode::Movers) moversMode_.wake(*bd);
-    const Temp::Edit took = temp_.edit(pj_, groundNow(), change, pedal);
+    const int ground = groundNow();   // once: it may change on a bar line meanwhile
+    const Temp::Edit took = temp_.edit(pj_, ground, change, pedal);
     if (song) {
         if (taking() && recHeld_) recUsed_ = true;
         hand_.turned(took == Temp::Taken, taking());
@@ -865,7 +866,7 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
             w = KnobHand::NotKept;
         if (w != KnobHand::Fine) say(w == KnobHand::Full ? Toast::SongKnobsFull : Toast::KnobNotKept);
     }
-    if (temp_.byPedal() && (bd || to)) morph_.handTurned(pj_, groundNow(), temp_);
+    if (temp_.byPedal() && (bd || to)) morph_.handTurned(pj_, ground, temp_);
     if (took == Temp::Full) say(Toast::TempFull);
     return took;
 }

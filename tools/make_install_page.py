@@ -75,7 +75,7 @@ page = """<!doctype html>
     <p>Its <a id="source" href="%s">source code</a> is on GitHub.</p>
   </section>
 %s
-  <section class="box"><h2 class="box-head">It is on. Now what?</h2><p><a href="index.html#play-it">The first minute</a>, as a film. Then <a href="manual.html#play">the manual</a>.</p></section>
+  <section class="box"><h2 class="box-head">It is on. Now what?</h2><p><a href="./#play-it">The first minute</a>, as a film. Then <a href="manual.html#play">the manual</a>.</p></section>
 </main>
 <script src="site.js"></script>
 </body>

@@ -173,9 +173,8 @@ D.how = () => {
     p.line([[x + 4, 292], [x + 4, 292 - h]], { w: 2.2 - i * 0.25 });
   }
   p.line([[180, 293], [334, 292]], { w: 1.2 });
-  p.t(12, 279, "through its effects,", { z: 16 });
-  p.t(12, 297, "with echo and reverb", { z: 16 });
-  return p.svg("how", "Something plays a lane: your finger, steps you write, or a world. The lane sounds, from an engine. Then it goes out, through its effects, with echo and reverb.");
+  p.t(12, 279, "through its effects", { z: 16 });
+  return p.svg("how", "Something plays a lane: your finger, steps you write, or a world. The lane sounds, from an engine. Then it goes out, through its effects.");
 };
 const Y = "#f3cf63";
 D.fireflies = () => {

@@ -1,8 +1,9 @@
 // The instrument in a Web Worker: runs the WebAssembly module, makes sound ahead of the sound card (sound-worklet.js),
 // fetches the preset library and the wavetable banks it needs, and answers the page's messages.
-importScripts("drumboy.js");
-importScripts("keep.js");         // Keep: what the player makes, in the browser's storage
-importScripts("web-state.js");   // STATE: how many values wb_state gives (made from web/src/WebState.def)
+const VERSION = self.location.search;   // the published site's (web/tools/stamp.py): all of one publish, never a script of one with the engine of another
+importScripts("drumboy.js" + VERSION);
+importScripts("keep.js" + VERSION);         // Keep: what the player makes, in the browser's storage
+importScripts("web-state.js" + VERSION);   // STATE: how many values wb_state gives (made from web/src/WebState.def)
 
 const BLOCK = 128, BLOCKS = 12;   // frames per render call; how many calls ahead of the sound card it is (35 ms)
 let M = null, sound = null;   // sound: the port to the audio worklet
@@ -17,7 +18,7 @@ const badBank = new Set();   // a bank that could not be fetched: asked for once
 let bankIndex = null;        // promise: the list of PRISM's card banks (a few KB) is with the module; the banks come one by one, when a sound names them
 
 async function fetched(url) {
-  const r = await fetch(url);
+  const r = await fetch(url + VERSION);
   if (!r.ok) throw new Error(url + ": " + r.status);
   return r;
 }

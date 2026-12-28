@@ -21,6 +21,7 @@ rm -f "$tmp"/cheat-sheet.{html,css}   # only what its PDFs are printed from
 [ -z "$before" ] || python3 tools/make_install_page.py --before-release "$tmp/install.html"
 cp LICENSE "$tmp/COPYING.txt"
 printf '\n\nThis website was built from commit %s of that source code.\n' "$(tools/commit.sh)" >> "$tmp/LICENSES.txt"
+python3 web/tools/stamp.py "$tmp"
 rm -f "$out"
 tools/zip_same.sh "$tmp" "$out"
 ls -l "$out"
