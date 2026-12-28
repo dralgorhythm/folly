@@ -20,19 +20,21 @@
 //   region 9   part of region 7            as region 4: given back to the heap (memory::packedGiven())
 //   region 10  the start of RAM_D1         cached, read-only: the sound's tables and code, in eighths of 64 or 128 KB
 // The rest uses the default map: flash and AXI SRAM cached, TCM uncached, peripherals device.
-// DMA to or from SDRAM bypasses the cache: call invalidateAfterDma() before the CPU reads, cleanBeforeDma() before the DMA does.
+// DMA to or from SDRAM bypasses the cache: call invalidateAfterDma() before the CPU reads, cleanBeforeDma() before the
+// DMA does.
 namespace memory {
 
 // Configures the MPU and enables the D-cache. Call after Sdram_Initialize().
 void mpuConfigure();
 
-// What memory::unpack() wrote, the last kPackedBytes of the SDRAM: out of the D-cache, then a region of its own that can't be written, but for its start (packedGiven()).
+// What memory::unpack() wrote, the last kPackedBytes of the SDRAM: out of the D-cache, then a region of its own that
+// can't be written, but for its start (packedGiven()).
 void mpuSealPacked();
 
-void cleanBeforeDma(const void* p, size_t len);      // CPU wrote it, DMA will read it
+void cleanBeforeDma(const void* p, size_t len);   // CPU wrote it, DMA will read it
 // DMA wrote it, CPU will read it. p and len must be 32-byte aligned (else Error_Handler)
 void invalidateAfterDma(void* p, size_t len);
 
-}  // namespace memory
+}   // namespace memory
 
 #endif

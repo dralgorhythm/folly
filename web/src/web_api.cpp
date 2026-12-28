@@ -794,7 +794,10 @@ static std::vector<uint8_t> gKept;
 // wb_kept_next: the next file that changed, or null; wb_kept_data and wb_kept_size are its bytes, none when it was
 // deleted.
 EMSCRIPTEN_KEEPALIVE const char* wb_song_name() { return W->pj->name; }
-EMSCRIPTEN_KEEPALIVE const char* wb_page_name() { const Place p = W->ui->place(); return p == Place::Count ? "" : viewOf(p).name; }
+EMSCRIPTEN_KEEPALIVE const char* wb_page_name() {
+    const Place p = W->ui->place();
+    return p == Place::Count ? "" : viewOf(p).name;
+}
 EMSCRIPTEN_KEEPALIVE const char* wb_kept_next() {
     WebServices& sv = W->sv;
     std::set<std::string>& from = sv.changed.empty() ? W->presets.changed : sv.changed;
