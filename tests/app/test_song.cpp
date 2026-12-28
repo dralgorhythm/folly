@@ -962,6 +962,36 @@ static void testSongKit() {
     }
     {
         KitRig r;
+        const auto pedal = [&](int v) {
+            r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)midi::ControlMap::kMorphCC, (uint8_t)v});
+            r.ui->midiKnobs();
+            r.go(4);
+        };
+        r.ui->keyDown(Key::StepK);
+        r.ui->temp().edit(*r.pj, 0, [&] {
+            for (int k = 1; k < 4; ++k)
+                r.pj->fx.reverb[kFxModel + k] += r.pj->fx.reverb[kFxModel + k] > 50 ? -9 - k : 9 + k;
+        });
+        r.ui->keyUp(Key::StepK);
+        r.go(4);
+        for (Mover& m : r.pj->mixMovers) m = Mover{};
+        pedal(127);
+        *was = *r.pj;   // the three, all the way
+        pedal(64);
+        const uint32_t kinds = tempKinds(*r.pj);
+        r.ui->keyDown(Key::Shift);
+        r.key(Key::Amp);
+        r.ui->keyUp(Key::Shift);
+        r.go(11);
+        r.ui->turn(0, 20);
+        ok(r.ui->mode() == Mode::Movers && r.ui->tempHeld() && tempKinds(*r.pj) != kinds,
+           "(the hand gives the mix its first mover)");
+        pedal(127);
+        ok(!memcmp(&r.pj->fx, &was->fx, sizeof was->fx),
+           "a mover made with the pedal down takes no knob from the pedal");
+    }
+    {
+        KitRig r;
         *was = *r.pj;
         r.play(0);
         r.to(2);

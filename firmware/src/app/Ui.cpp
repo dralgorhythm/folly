@@ -878,8 +878,7 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
             w = KnobHand::NotKept;
         if (w != KnobHand::Fine) say(w == KnobHand::Full ? Toast::SongKnobsFull : Toast::KnobNotKept);
     }
-    if (temp_.byPedal() && (bd || to))
-        temp_.eachMoved(pj_, groundNow(), [this](const TempEdit& m) { morph_.drop(pj_, groundNow(), m.off); });
+    if (temp_.byPedal() && (bd || to)) morph_.handTurned(pj_, groundNow(), temp_);
     if (took == Temp::Full) say(Toast::TempFull);
     return took;
 }

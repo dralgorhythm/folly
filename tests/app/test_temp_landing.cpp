@@ -103,6 +103,18 @@ T inACopy(Fn&& fn) {
     return out;
 }
 
+template <class Run>
+void chooseKit(Run&& run) {   // from SOUNDS: it comes on its bar
+    Rig& r = *gR;
+    r.key(Key::PartK);
+    for (int i = 0; i < 30; ++i) r.ui->turn(0, -1);   // PAGE: KITS
+    for (int i = 0; i < kFactoryKitCount && r.ui->browse().kitAt(r.ui->browseIdx()) != 2; ++i) r.key(Key::Right);
+    run(60);
+    r.ui->keyDown(Key::Ok);
+    run(40);
+    r.ui->keyUp(Key::Ok);
+}
+
 void kitLands(bool letGo, bool slots) {
     const std::string what = std::string(slots ? "a song slot's own kit comes as " : "a kit lands as ") +
         (letGo ? "TEMP is let go" : "a knob turns under TEMP");
@@ -149,13 +161,7 @@ void kitLands(bool letGo, bool slots) {
     } else {
         r.play(8);
         run(600);
-        r.key(Key::PartK);
-        for (int i = 0; i < 30; ++i) r.ui->turn(0, -1);   // PAGE: KITS
-        for (int i = 0; i < kFactoryKitCount && r.ui->browse().kitAt(r.ui->browseIdx()) != 2; ++i) r.key(Key::Right);
-        run(60);
-        r.ui->keyDown(Key::Ok);
-        run(40);
-        r.ui->keyUp(Key::Ok);
+        chooseKit(run);
     }
     r.key(Key::Flt1);
     run(9);
@@ -191,6 +197,77 @@ void kitLands(bool letGo, bool slots) {
            " places do not, the first after instruction " + std::to_string(res.first) + ")");
 }
 
+// A pedal holds TEMP with a send of four lanes in MORPH, and the hand turns a fifth lane's as a kit lands: the pedal
+// still takes the four all the way.
+constexpr int kMorphed = 4;
+TempEdit gAway[kMorphed];   // where each is, and in `put` how far the pedal takes it
+void pedal(int cc) {
+    gR->ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)midi::ControlMap::kMorphCC, (uint8_t)cc});
+    gR->ui->midiKnobs();
+}
+bool pedalHasThem() {
+    if (gWaits) return false;
+    gR->ui->tick();
+    pedal(127);
+    for (int l = 0; l < kMorphed; ++l)
+        if (tempGet(*gR->pj, gAway[l]) != gAway[l].put) return false;
+    return true;
+}
+void pedalHolds() {
+    const std::string what = "a kit lands as a knob turns under the pedal";
+    Rig r;
+    gR = &r;
+    gWaits = gLetGo = false;
+    static Kit staged, home;
+    r.tp.kit.staged = &staged;
+    r.tp.songKit.home = &home;
+    dealDemo(*r.pj);
+    r.sv.readsWork = false;
+    r.sv.onHold = [](bool h) {
+        if (!h && gWaits) {
+            gWaits = false;
+            oneBlock();
+        }
+    };
+    const auto run = [&](int n) {
+        for (int b = 0; b < n; ++b) {
+            oneBlock();
+            if (b % 3 == 2) r.ui->tick();
+        }
+    };
+    r.play(8);
+    run(600);
+    r.mixPage(MixPages::SendA);
+    r.ui->keyDown(Key::StepK);
+    for (int l = 0; l < kMorphed; ++l) r.ui->turn(l, 9 + l);
+    ok(r.tp.temp.n == kMorphed, what + ": (TEMP has four sends)");
+    memcpy(gAway, r.tp.temp.e, sizeof gAway);
+    r.ui->keyUp(Key::StepK);
+    for (int b = 0; b < 20000 && (tempPending(r.tp.temp) || r.tp.temp.gliding); ++b) oneBlock();
+    run(9);
+    chooseKit(run);
+    r.mixPage(MixPages::SendA);
+    pedal(64);
+    run(9);
+    ok(r.tp.temp.held && r.tp.temp.pedal, what + ": (the pedal holds TEMP)");
+    const uint32_t was = r.tp.kit.landed;
+    const int away = inACopy<int>([&] {
+        int k = 0;
+        for (; k < 40000 && r.tp.kit.landed == was; ++k) oneBlock();
+        return r.tp.kit.landed == was ? -1 : k;
+    });
+    ok(away > 1, what + ": the kit is on its way (" + std::to_string(away) + " blocks)");
+    if (away <= 1) return;
+    for (int b = 0; b < away - 1; ++b) oneBlock();
+    const every_instruction::Result res =
+        every_instruction::atEveryInstruction([] { gR->ui->turn(kMorphed, -1); }, interrupt, pedalHasThem);
+    ok(res.places > 100, what + ": the turn was stepped (" + std::to_string(res.places) + " instructions)");
+    ok(res.broken == 0,
+       what + ": wherever the landing falls the pedal still moves what the hand did not (" +
+           std::to_string(res.broken) + " of " + std::to_string(res.places) +
+           " places do not, the first after instruction " + std::to_string(res.first) + ")");
+}
+
 }   // namespace
 
 int main() {
@@ -201,6 +278,7 @@ int main() {
     kitLands(false, false);
     kitLands(true, false);
     kitLands(false, true);
+    pedalHolds();
     printf("temp_landing: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

@@ -203,6 +203,19 @@ class MorphHold {
         for (int i = 0; i < n_; ++i)
             if (r.kind && e_[i].knob == r) dropped_ |= 1u << i;
     }
+    // What the hand's last turn moved is the hand's. Where the knobs stand is worked out before Temp holds the audio.
+    template <class Temp>
+    DBOY_COLD void handTurned(Project& pj, int g, const Temp& temp) {
+        uint32_t at[cap::kTempEdits];
+        for (int i = 0; i < n_; ++i) {
+            LearnedSpot s;
+            at[i] = knobSpot(pj, g, e_[i].knob, s) ? (uint32_t)((uint8_t*)s.at - (uint8_t*)&pj) : kTempVoid;
+        }
+        temp.eachMoved(pj, g, [&](const TempEdit& m) {
+            for (int i = 0; i < n_; ++i)
+                if (at[i] == m.off) dropped_ |= 1u << i;
+        });
+    }
     // A hold that turned nothing leaves the one before.
     DBOY_COLD void take(Project& pj, int g, const TempLog& log) {
         if (!log.n) return;
