@@ -427,7 +427,7 @@ class Manual:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" type="image/png" href="img/icon.png">
-<link rel="apple-touch-icon" href="img/icon-phone.png">
+<link rel="apple-touch-icon" href="img/icon.png">
 <title>{title}</title>
 <meta name="description" content="{about}">
 <link rel="stylesheet" href="site.css">
