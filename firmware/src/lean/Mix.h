@@ -18,6 +18,15 @@ __attribute__((always_inline)) inline void fours(int n, F f) {
 
 #define DBOY_MIX __attribute__((noinline, optimize("O2"))) inline
 
+// one signal; returns its peak
+DBOY_MIX float add(float* __restrict out, const float* __restrict in, int n) {
+    float peak = 0.0f;
+    fours(n, [&](int i) {
+        out[i] += in[i];
+        peak = fmaxf(peak, fabsf(in[i]));
+    });
+    return peak;
+}
 // one signal to two sides
 DBOY_MIX void add(float* __restrict l, float* __restrict r, const float* __restrict in, float gl, float gr, int n) {
     fours(n, [&](int i) {

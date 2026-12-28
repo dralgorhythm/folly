@@ -13,6 +13,7 @@ namespace lean {
 // samples per control block: modulation, envelope targets and filter coefficients move at this rate
 constexpr int kCtl = 16;
 constexpr float kPi = 3.14159265358979f;
+constexpr float kDbToOct = 0.16609640f, kOctToDb = 6.0205999f;   // of gain
 
 // two instructions on the M7
 __attribute__((always_inline)) inline float fclamp(float x, float lo, float hi) { return fminf(fmaxf(x, lo), hi); }

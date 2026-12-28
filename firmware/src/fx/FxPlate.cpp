@@ -1,5 +1,6 @@
 #include "fx/FxPlate.h"
 #include "core/Cold.h"
+#include "fx/FxUtil.h"
 #include "lean/Mix.h"
 
 #include <assert.h>
@@ -44,7 +45,6 @@ static int pow2Above(int n) {
     while (p < n) p <<= 1;
     return p;
 }
-static float onePole(float hz, float sr) { return 1.0f - expf(-6.2831853f * hz / sr); }
 
 DBOY_COLD void FxPlate::prepare(float sr) {
     sr_ = sr;

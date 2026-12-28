@@ -460,7 +460,7 @@ void cluster(Voice& v, const Patch& P, float noise, float* buf, int m) {
     else bands<true>(v.b[0], v.b[1], g0, g1, buf, m);
 }
 
-uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float* r, int n) {
+uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float*, int n) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const float spread = fmaxf(P.spread + mod.listen[2], 0.0f);
     const float tone = mod.listen[1];
@@ -497,7 +497,6 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 for (int j = 0; j < m; ++j) {
                     y = buf[j] * g;
                     pk = fmaxf(pk, fabsf(y));
-                    buf[j] = y;
                     l[i + j] += y;
                 }
             } else {
@@ -510,14 +509,11 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                         off -= v.offStep;
                         if (--offN == 0) off = 0.0f;
                     }
-                    buf[j] = y;
                     l[i + j] += y;
                 }
                 v.off = off;
                 v.offN = offN;
             }
-            if (r)
-                for (int j = 0; j < m; ++j) r[i + j] += buf[j];
             v.last = y;
             v.ctl -= m;
             v.lv.add(pk, m);

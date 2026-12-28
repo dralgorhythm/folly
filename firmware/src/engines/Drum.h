@@ -5,6 +5,7 @@
 // and per-lane noise seeds make a lane's hits identical. One object per lane (kOneObject): a new hit re-strikes the
 // voice, declicked over kDeclickMs. Mono; COLOUR pans.
 #include "engines/Engine.h"
+#include "engines/EngineDsp.h"
 
 namespace engines {
 namespace drum {
@@ -47,7 +48,7 @@ enum Mod : uint8_t { kFall, kSineMod, kRandom };
 // TUNE: tenths of a MIDI semitone (690 = A4 440 Hz; for noise the filter's cutoff). BEND: tenths of a semitone (+ falls
 // from above, - rises from below). TIME, DECAY: ms. ATTACK, SPACE: 0.1 ms. LEVEL, RES: 0..1000. PHASE: 1/1000 cycle.
 // DECAY runs from the attack's end (or the last clap burst) to -60 dB.
-constexpr float kDeclickMs = 1.5f;   // kernel bounds: 1 to 2 ms
+using dsp::kDeclickMs;
 constexpr int kClapBursts = 3;   // bursts before the main hit (4 peaks)
 
 extern const EngineDesc kDesc;

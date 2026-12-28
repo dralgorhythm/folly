@@ -331,7 +331,7 @@ void renderLayer(Layer& s, const LayerPatch& p, float g, float* buf, int m) {
     }
 }
 
-uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float* r, int n) {
+uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float*, int n) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const float pitchOct = mod.listen[0] + mod.bend;
     const float bendScale = 1.0f + mod.listen[3];
@@ -378,7 +378,6 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                     }
                     // end the blocker's tail on a sample, not a block
                     if (buf[j] == 0.0f && offN == 0 && fabsf(z) < 1e-6f) z = 0.0f;
-                    buf[j] = y;
                     l[i + j] += y;
                 }
                 v.off = off;
@@ -389,14 +388,11 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                     z += dcA * (x - z);
                     y = x - z;
                     pk = fmaxf(pk, fabsf(y));
-                    buf[j] = y;
                     l[i + j] += y;
                 }
             }
             v.dc.z = z;
             v.last = y;
-            if (r)
-                for (int j = 0; j < m; ++j) r[i + j] += buf[j];
             v.ctl -= m;
             v.lv.add(pk, m);
             i += m;

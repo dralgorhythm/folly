@@ -87,7 +87,7 @@ __attribute__((noinline)) bool Duck::heard(float* env, const float* keyL, const 
         else
             for (int j = 0; j < m; ++j) peak *= fall_;
         loudest_ = fmaxf(peak, fmaxf(loudest_ * forget_, kFloor));
-        const float under = 1.0f + (6.0205999f / kReachDb) * lean::fastLog2((peak + 1e-9f) / loudest_);
+        const float under = 1.0f + (lean::kOctToDb / kReachDb) * lean::fastLog2((peak + 1e-9f) / loudest_);
         const float was = dip_;
         float want = under > 0.0f ? under * depth_ : 0.0f;
         if (want >= dip_) stay_ = stayLen_;

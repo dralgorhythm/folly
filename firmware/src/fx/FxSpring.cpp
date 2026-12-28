@@ -1,5 +1,6 @@
 #include "fx/FxSpring.h"
 #include "core/Cold.h"
+#include "fx/FxUtil.h"
 
 #include <math.h>
 
@@ -9,8 +10,6 @@ static const float kLenMs[] = {37.2f, 43.8f};   // at SIZE 50: unequal, so the s
 static const float kPreMaxMs = 200.0f;
 static const float kDampMaxHz = 4000.0f;   // under the chain's first mirror image: DAMP above it changes nothing
 static const float kInGain = 0.5f, kOutGain = 1.76f;   // level-matched to the HALL
-
-static float onePole(float hz, float sr) { return 1.0f - expf(-6.2831853f * hz / sr); }
 
 DBOY_COLD void FxSpring::prepare(float sr) {
     sr_ = sr;
