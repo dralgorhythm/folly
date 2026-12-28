@@ -402,15 +402,14 @@ void doorsHeld() {
     r->play(100);
     ok(!held(*r) && tramHeard(*r, 0) == tramHeard(*r, 1), "let go, the tune is where it would have been");
 
-    r->ui->layerDown(3);   // leaving the page lets a held door go
+    r->ui->layerDown(3);   // the keys stay doors on every page
     r->play(40);
     r->key(Key::Osc2);
     r->play(40);
-    ok(!held(*r), "another page, and nothing is held");
+    ok(held(*r) == 4, "another page, and the door stays held");
     r->key(Key::Osc1);
-    r->shiftKey(Key::Osc1);
     r->play(40);
-    ok(held(*r) == 4, "back on it, the key that is still down holds its door");
+    ok(held(*r) == 4, "and back on it");
     r->key(Key::Play);
     r->play(40);
     ok(held(*r) == 4 && depot(*r).hand.from == 0, "down at PLAY, it is held from the first line (%x from %d)",

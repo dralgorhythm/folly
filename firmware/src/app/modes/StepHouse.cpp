@@ -172,7 +172,7 @@ void StepMode::press(int i) {
     ps.stepPage = page;
     ps.cursor = idx;
     ps.held.start(i, idx, p_.clock().nowMs());
-    down_[i] = {true, false, (uint8_t)idx, (uint8_t)ps.sel, (uint8_t)p_.transport().pat, p_.clock().nowMs()};
+    down_[i] = {true, false, (uint8_t)idx, (uint8_t)ps.sel, (uint8_t)p_.transport().pat, house(), p_.clock().nowMs()};
     p_.dirty();
 }
 
@@ -192,7 +192,7 @@ int StepMode::lift(int i) {
         p_.ps.cursor = o.idx;
     }
     if (!d.used && now - d.at < kHoldMs) return d.idx;
-    if (!anyDown() && stepPlays(p_.pattern(), p_.ps.sel, d.idx, false)) pick(d.idx);
+    if (house() && !anyDown() && stepPlays(p_.pattern(), p_.ps.sel, d.idx, false)) pick(d.idx);
     return -1;
 }
 
@@ -455,7 +455,9 @@ void StepMode::keep() {
         pat_ = pat;
     }
     for (const Down& d : down_)
-        if (d.on && (!house() || d.lane != ps.sel || d.pat != pat || d.idx >= p_.lane().len || !ownsSteps(p_.lane()))) {
+        if (d.on &&
+            (d.house != house() || d.lane != ps.sel || d.pat != pat || d.idx >= p_.lane().len ||
+             !ownsSteps(p_.lane()))) {
             letGo();
             return;
         }

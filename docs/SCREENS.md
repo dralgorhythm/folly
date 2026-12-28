@@ -27,7 +27,7 @@ Do not edit by hand. The rule: one key opens one page, the key again goes to the
 
 ## The whole mix: SHIFT and the page's key, in gold
 
-The key alone is the lane's. EXCITE and BODY have no such half: with SHIFT they open as they do alone. SHIFT and STEPS, NOTES, WORLD or HARMONY turn the lane keys to steps, notes, doors or chords.
+The key alone is the lane's. EXCITE and BODY have no such half: with SHIFT they open as they do alone. SHIFT and STEPS, NOTES, WORLD or HARMONY turn the lane keys to steps, notes, doors or chords, and the page stays.
 
 | SHIFT + | Pages |
 |---|---|

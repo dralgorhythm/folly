@@ -78,6 +78,7 @@ class StepMode final : public ModeController {
     struct Down {
         bool on, used;
         uint8_t idx, lane, pat;
+        bool house;   // pressed on STEPS or NOTES
         uint32_t at;
     };
     struct From {

@@ -513,16 +513,17 @@ void readPanel() {
     r.is(r.home(), "and nothing opened");
     r.at("To keep both hands free");
     for (const char* key : {"STEPS", "NOTES", "HARMONY"}) {
-        r.press(key);
-        r.turned(key);
         r.with("SHIFT", key);
-        r.is(r.ui->keysAre() == KeysAre::Lanes, "the same again: the lanes");
+        const KeysAre to = r.ui->keysAre();
+        r.is(to != KeysAre::Lanes && r.home(), "on HOME, and HOME stays");
+        r.with("SHIFT", key);
+        r.is(r.ui->keysAre() == KeysAre::Lanes && r.home(), "the same again: the lanes, and HOME stays");
         r.turned(key);
         r.press("HOME");
         r.is(r.ui->keysAre() == KeysAre::Lanes, "HOME: the lanes");
         r.turned(key);
         r.press("HAND");
-        r.is(r.ui->keysAre() == KeysAre::Lanes, "a page they mean nothing on: the lanes");
+        r.is(r.ui->keysAre() == to, "and they go along to another page");
         r.press("HOME");
     }
     r.at("work on the lane you picked, on every page");

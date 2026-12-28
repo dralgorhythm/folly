@@ -303,6 +303,8 @@ static void pageRules() {
     r.ui->keyUp(Key::Shift);
     r.lane(0).pitch = (uint8_t)app::Follow::Key;
     r.key(Key::Osc2);
+    asks("WHICH STEPS", "NOTES, the keys still steps");
+    r.shiftKey(Key::Sub);
     asks("WHICH LANE", "NOTES");
     r.shiftKey(Key::Osc2);
     asks("WHERE IS THE KEY", "NOTES, the keys turned to notes");
