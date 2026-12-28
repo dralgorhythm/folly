@@ -1,4 +1,4 @@
-/* tools/board_cost.py --itcm, evened by hand (#1176): 174 functions; in are the small ones a dear block fetched for a few bytes; out are those that hardly ran and the main loop's, in its ITCM_KEPT */
+/* tools/board_cost.py --itcm, evened by hand (#1176): 179 functions; in are the small ones a dear block fetched for a few bytes; out are those that hardly ran and the main loop's, in its ITCM_KEPT */
 *(.text._ZN2fx10readLine16EPKsiiffPfi)
 *(.text._ZN2fx4Duck3hitEi)
 *(.text._ZN2fx4Duck6struckEPfii)
@@ -28,7 +28,6 @@
 *(.text._ZN2fx9FxSection7playPanEiPfS1_i)
 *(.text._ZN2fx9FxSection7processEPKPfS3_PKfmS1_S1_i)
 *(.text._ZN2fx9FxSection9moveStripEiPKfS2_)
-*(.text._ZN2fxL8addPartsEPKPfPKiiS0_i)
 *(.text._ZN2fxL9readSidesEPKsS1_iiNS_4BackES2_fPA32_fi)
 *(.text._ZN3app10EnergyRamp4stepEmhh)
 *(.text._ZN3app10EventQueueINS_9Sequencer2EvELi256EE3popEv)
@@ -80,6 +79,12 @@
 *(.text._ZN4lean13fastSinCyclesEf)
 *(.text._ZN4lean8fastExp2Ef)
 *(.text._ZN4midi4Echo3oldEh)
+*(.text._ZN4lean3addEPfPKfS2_S2_S2_i)
+*(.text._ZN4lean3addEPfPKffS2_fi)
+*(.text._ZN4lean3addEPfS0_PKfS2_ffi)
+*(.text._ZN4lean3addEPfS0_PKfffi)
+*(.text._ZN4lean5glideEPfS0_PKfS2_ffffi)
+*(.text._ZN4lean5scaleEPffi)
 *(.text._ZN5audio10Instrument10countStartEmmb)
 *(.text._ZN5audio10Instrument10spentUnitsEifPf)
 *(.text._ZN5audio10Instrument10stampBlockEv)

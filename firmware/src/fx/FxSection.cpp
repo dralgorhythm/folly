@@ -2,6 +2,7 @@
 #include "app/FxParams.h"
 #include "core/Cold.h"
 #include "fx/FxSection.h"
+#include "lean/Mix.h"
 
 #include <math.h>
 
@@ -415,23 +416,16 @@ __attribute__((noinline)) static bool onlySane(float* l, float* r, int n) {
     return dropped;
 }
 
-// One read and write of the output for four parts; each sample still sums in the parts' order.
-static void addParts(float* const part[], const int* live, int count, float* out, int n) {
+// One read and write of the output for four parts. Each sample sums in the parts' order.
+static void addParts(float* const partL[], float* const partR[], const int* live, int count, float* outL, float* outR,
+                     int n) {
     int k = 0;
     for (; k + 3 < count; k += 4) {
-        const float *const a = part[live[k]], *const b = part[live[k + 1]], *const c = part[live[k + 2]],
-                           *const d = part[live[k + 3]];
-        for (int i = 0; i < n; ++i) out[i] = out[i] + a[i] + b[i] + c[i] + d[i];
+        const int a = live[k], b = live[k + 1], c = live[k + 2], d = live[k + 3];
+        lean::add(outL, partL[a], partL[b], partL[c], partL[d], n);
+        lean::add(outR, partR[a], partR[b], partR[c], partR[d], n);
     }
-    if (k + 1 < count) {
-        const float *const a = part[live[k]], *const b = part[live[k + 1]];
-        for (int i = 0; i < n; ++i) out[i] = out[i] + a[i] + b[i];
-        k += 2;
-    }
-    if (k < count) {
-        const float* const a = part[live[k]];
-        for (int i = 0; i < n; ++i) out[i] += a[i];
-    }
+    for (; k < count; ++k) lean::add(outL, outR, partL[live[k]], partR[live[k]], 1.0f, 1.0f, n);
 }
 
 __attribute__((noinline)) void FxSection::bowTails(const float* env, float* l, float* r, int n) const {
@@ -476,7 +470,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         if (scoped_) scope_->take(p, partL[p], partR[p], n);
         // A sample that is not sane is dropped before it can enter a feedback loop; the block's energy says whether
         // there can be one.
-        float el = 0.0f, er = 0.0f;
+        float energy = 0.0f;
         const float g = gain[p];
         float* const xl = partL[p];
         float* const xr = partR[p];
@@ -489,27 +483,20 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
                 const float l = xl[i] * gi, r = xr[i] * gi;
                 xl[i] = l;
                 xr[i] = r;
-                el += l * l;
-                er += r * r;
+                energy += l * l + r * r;
             }
-        } else
-            for (int i = 0; i < n; ++i) {
-                const float l = xl[i] * g, r = xr[i] * g;
-                xl[i] = l;
-                xr[i] = r;
-                el += l * l;
-                er += r * r;
-            }
+        } else {
+            energy = lean::scale(xl, g, n) + lean::scale(xr, g, n);
+        }
         duckWas_[p] = duckAmt_[p];
-        // Energy under 8 x 8: every sample is under 8; NaN fails it. If one was dropped, the strip's filters held it
-        // and must go too.
-        if (!(el < 64.0f && er < 64.0f) && onlySane(xl, xr, n)) rack_->strip[p].clear();
+        // Energy under 8 x 8: every sample is under 8, and NaN fails it. If one was dropped, the strip's filters held
+        // it and must go too.
+        if (!(energy < 64.0f) && onlySane(xl, xr, n)) rack_->strip[p].clear();
     }
     uint32_t heard = 0;
     for (int k = 0; k < nLive; ++k) heard |= 1u << live[k];
     heard_ = heard;
-    addParts(partL, live, nLive, outL, n);
-    addParts(partR, live, nLive, outR, n);
+    addParts(partL, partR, live, nLive, outL, outR, n);
     // a silent lane's knobs land, and its next hit finds nothing held
     for (uint32_t t = strips_ & ~heard; t; t &= t - 1) {
         lane::LaneStrip& s = rack_->strip[__builtin_ctz(t)];
@@ -591,44 +578,22 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         for (int i = 0; i < n; ++i) busL_[i] = 0.0f;
         if (!mono)
             for (int i = 0; i < n; ++i) busR_[i] = 0.0f;
-        // two landed sends a pass
-        int k0 = 0;
-        for (; k0 + 1 < nFeed && send_[feed[k0]][e].held() && send_[feed[k0 + 1]][e].held(); k0 += 2) {
-            const float *const al = partL[feed[k0]], *const ar = partR[feed[k0]], *const bl = partL[feed[k0 + 1]],
-                               *const br = partR[feed[k0 + 1]];
-            const float ga = send_[feed[k0]][e].cur, gb = send_[feed[k0 + 1]][e].cur;
-            if (mono)
-                for (int i = 0; i < n; ++i) busL_[i] += (al[i] + ar[i]) * ga + (bl[i] + br[i]) * gb;
-            else
-                for (int i = 0; i < n; ++i) {
-                    busL_[i] += al[i] * ga + bl[i] * gb;
-                    busR_[i] += ar[i] * ga + br[i] * gb;
-                }
-        }
-        for (int k = k0; k < nFeed; ++k) {
+        for (int k = 0; k < nFeed; ++k) {
             const int p = feed[k];
             const float* const xl = partL[p];
             const float* const xr = partR[p];
             Smooth& sm = send_[p][e];
-            if (mono) {
-                if (sm.held()) {
-                    const float g = sm.cur;
-                    for (int i = 0; i < n; ++i) busL_[i] += (xl[i] + xr[i]) * g;
-                } else
-                    for (int i = 0; i < n; ++i) busL_[i] += (xl[i] + xr[i]) * sm.next();
-            } else if (sm.held()) {
-                const float g = sm.cur;
-                for (int i = 0; i < n; ++i) {
-                    busL_[i] += xl[i] * g;
-                    busR_[i] += xr[i] * g;
-                }
-            } else {
+            if (sm.held()) {
+                if (mono) lean::add(busL_, xl, sm.cur, xr, sm.cur, n);
+                else lean::add(busL_, busR_, xl, xr, sm.cur, sm.cur, n);
+            } else if (mono)
+                for (int i = 0; i < n; ++i) busL_[i] += (xl[i] + xr[i]) * sm.next();
+            else
                 for (int i = 0; i < n; ++i) {
                     const float g = sm.next();
                     busL_[i] += xl[i] * g;
                     busR_[i] += xr[i] * g;
                 }
-            }
         }
         if (echo) {
             const float b = byp_[DELAY].cur;
@@ -654,11 +619,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
             pk = 0.0f;
         } else if (ducking && (tails_ > 0.0f || tailsNow_ > 0.0f)) bowTails(duckEnv, retL_, retR_, n);
         if (!bad && byp_[e].held()) {
-            const float b = byp_[e].cur;
-            for (int i = 0; i < n; ++i) {
-                outL[i] += retL_[i] * b;
-                outR[i] += retR_[i] * b;
-            }
+            lean::add(outL, outR, retL_, retR_, byp_[e].cur, byp_[e].cur, n);
         } else if (!bad)
             for (int i = 0; i < n; ++i) {
                 const float b = byp_[e].next();
@@ -683,11 +644,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
     if (split) keep_.take(outL, outR, retL_, retR_, n, stripLaw_.turn);
     else keep_.rest();
     punch_.process(outL, outR, n);
-    if (split)
-        for (int i = 0; i < n; ++i) {
-            outL[i] += retL_[i];
-            outR[i] += retR_[i];
-        }
+    if (split) lean::add(outL, outR, retL_, retR_, 1.0f, 1.0f, n);
     if (grit_.running()) grit_.process(outL, outR, retL_, retR_, n, sr_);
     if (cyc_) cycles_->punch += cyc_() - tP;
     const uint32_t tC = cyc_ ? cyc_() : 0;

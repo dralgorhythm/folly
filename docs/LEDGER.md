@@ -254,7 +254,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.first | 154863 | the first block of a fresh instrument, with no warm-up |
 | stress.mix | 150816 | the full mix from PLAY with AMP, CHORUS, REVERB and COMP |
 | stress.mix.movers | 155658 | stress.mix with the mix's four movers on |
-| stress.movers | 165981 | stress.mix with four movers on every lane |
+| stress.movers | 160718 | stress.mix with four movers on every lane |
 | stress.step.late | 142741 | stress.step, every locked patch built in the interrupt |
 | stress.rest | 18938 | that instrument after STOP, rung out |
 | stress.wires | 144448 | stress.step.late with every cable at work |
@@ -288,10 +288,10 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | screen.page | 7021990 | one page opening, in the main loop: not a block |
 | engine.compile | 1866 | the dearest `compile()` without `kDearCompile` |
 | engine.compile.dear | 12820 | the same for engines marked `kDearCompile` |
-| sampler.voice | 4202 | KICK_808, both filters on, the low pass sweeping |
-| sampler.grit | 6859 | the same with GRIT |
-| sampler.fine | 5375 | sampler.voice a fifth up, read twice a sample |
-| sampler.bend | 4277 | sampler.voice bent a semitone |
+| sampler.voice | 3930 | KICK_808, both filters on, the low pass sweeping |
+| sampler.grit | 6271 | the same with GRIT |
+| sampler.fine | 5103 | sampler.voice a fifth up, read twice a sample |
+| sampler.bend | 4003 | sampler.voice bent a semitone |
 | sampler.noteon | 6611 | four sampled lanes' notes starting in one block |
 | engine.string | 4231 | PIPE, one lane struck every 8 blocks |
 | engine.prism.va | 5170 | VA: SAW BASS, one lane struck every 8 blocks |

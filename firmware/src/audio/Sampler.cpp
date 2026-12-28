@@ -9,6 +9,7 @@
 #include "core/Cold.h"
 #include "core/Scaled.h"
 #include "engines/EngineDsp.h"
+#include "lean/Mix.h"
 
 namespace audio {
 
@@ -789,17 +790,20 @@ void Sampler::renderSpans(Voice& v, float* left, float* right, int frames) {
         filter(v, x, m);
         if (v.kind & kGrit) grit(v, x, m);
         float env = v.env;
-        const float level = h.level, gl = v.gl, gr = v.gr;
-        for (int i = 0; i < m; ++i) {
-            env += add + (to - env) * by;
-            if (env <= over) {
-                v.on = false;
-                break;
+        float level = h.level;
+        int run = m;
+        if (over < 0.0f && add == 0.0f && (by == 0.0f || env == to)) level *= env;
+        else
+            for (int i = 0; i < m; ++i) {
+                env += add + (to - env) * by;
+                if (env <= over) {
+                    v.on = false;
+                    run = i;
+                    break;
+                }
+                x[i] *= env;
             }
-            const float out = x[i] * env * level;
-            left[i] += out * gl;
-            right[i] += out * gr;
-        }
+        lean::add(left, right, x, level * v.gl, level * v.gr, run);
         v.env = env;
         if (sliceFades) fade(v, (float)(last / stride / sr_));
 
