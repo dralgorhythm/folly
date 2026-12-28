@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Films the site's lessons and demos: every script in web/film, played by tests/build/film_lessons.
+"""Films the site's demos and writes its lessons: every script in web/film, played by tests/build/film_lessons.
 
-    python3 web/tools/film.py [NAME ...]     film them all, or these (needs ffmpeg with libx264, libsvtav1 and libaom)
+    python3 web/tools/film.py [NAME ...]     film all but the lessons, or these (needs ffmpeg with libx264, libsvtav1 and libaom)
     python3 web/tools/film.py --check        play every script and film nothing: each still works, its lesson is as
                                              written
     python3 web/tools/film.py --lessons      write web/www/lessons.json: the lessons played along with on the panel's
@@ -94,7 +94,7 @@ def main(args):
         tool = args[at + 1]
         del args[at:at + 2]
     checking, lessons = "--check" in args, "--lessons" in args
-    names = [a for a in args if not a.startswith("--")] or sorted(f[:-5] for f in os.listdir(SCRIPTS) if f.endswith(".film"))
+    names = [a for a in args if not a.startswith("--")] or sorted(n for f in os.listdir(SCRIPTS) if f.endswith(".film") and ((n := f[:-5]) not in LESSONS or checking))
     if not os.path.exists(tool):
         sys.exit(f"FAILED: no {tool}: ninja -C tests/build film_lessons")
     # the sounds, as the page has them

@@ -8,7 +8,7 @@ name=folly-website.zip
 before=
 [ "${1:-}" != --before-release ] || { before=1; shift; }
 out=$(cd "$(dirname "${1:-$name}")" && pwd)/$(basename "${1:-$name}")
-for f in drumboy.wasm data/{prs,banks/index,samples/index,kits}.bin downloads/folly-{manual,cheat-sheet,cheat-sheet-letter}.pdf film/play-it.mp4; do
+for f in drumboy.wasm data/{prs,banks/index,samples/index,kits}.bin downloads/folly-{manual,cheat-sheet,cheat-sheet-letter}.pdf film/world-owls.mp4; do
     [ -e "web/www/$f" ] || { echo "no web/www/$f: build the web version, tools/make_manual.sh and web/tools/film.py first"; exit 1; }
 done
 if [ "$before" ]; then python3 web/tools/make_manual_page.py; else python3 web/tools/make_manual_page.py --release; fi

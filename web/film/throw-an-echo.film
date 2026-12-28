@@ -15,7 +15,7 @@ bars 1
 let LANE 2
 let FX
 bars 1
-say To filter the whole mix, hold {SHIFT}, press {COLOUR} and turn FILTER. Gold means it works on everything.
+say To filter the whole mix, hold {SHIFT}, press {COLOUR} and turn FILTER down.
 hold SHIFT
 wait 0.4
 press COLOUR

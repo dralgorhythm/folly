@@ -4,6 +4,7 @@
 import { $, $$, esc } from "./app-dom.js";
 
 const FIRST = "play-it";        // the one a first visit opens
+const LIST = "lessons";         // online.html#lessons: the list, open
 const STOP = 0, PLAY = 1, HOME = 27, SHIFT = 30;   // (app::Key)
 const HELD_BARS = 0.5;          // a key to be held for a bar has been held by now
 const FAR_ENOUGH = 0.6;         // of the way the film turns a knob: by here it is heard
@@ -21,7 +22,7 @@ const songName = (name) => (name === "NEW SONG" ? "an empty song" : "the song " 
 function told(words) {
   return esc(words).replace(/\{(key|lane) (\d+)\}([.,]?)/g, (_, kind, n, stop) => {
     if (kind === "lane") return `<b>lane ${n}</b>${stop}`;
-    const [, , , face, name] = KEYS.find((row) => row[0] === +n);
+    const [, , , face, name] = KEYS.find((row) => row[0] === +n) ?? [31, , , glyph("power"), "KNOBS"];   // (the one key panel.js draws apart)
     return `<b class="press"><i class="cap">${face}</i>${name === "LEFT" || name === "RIGHT" ? "" : " " + label(name)}${stop}</b>`;
   });
 }
@@ -34,6 +35,7 @@ export function createLesson({ send, startAudio }) {
   let lessons = null, lesson = null, at = -1, left = [], next = 0, down = 0, shown = "", lit = [], now = null, song = null;
   let byItself = false;          // opened by the page: it makes way for another song
   let run = 0, tick = () => {};  // setting up: a newer lesson or Skip ends it; tick: a frame has come
+  let turned = null;             // the goal whose knob a hand has been on: before that its place may be another lane's
   const held = new Set();
 
   const say = (html) => { if (html !== shown) { shown = html; $("#alongSays").innerHTML = html; } };
@@ -131,7 +133,7 @@ export function createLesson({ send, startAudio }) {
 
   function look(knobs) {
     if (at < 0 || at === lesson.steps.length) return light([]);
-    did((goal) => (goal.key === PLAY && now.playing) || ("knob" in goal && ("at" in goal || "to" in goal) && goal === left[0] && goal.on[0] === now.mode && come(goal, knobs[goal.knob])));
+    did((goal) => (goal.key === PLAY && now.playing) || ("knob" in goal && ("at" in goal || "to" in goal) && goal === turned && goal.on[0] === now.mode && come(goal, knobs[goal.knob])));
     if (!left.length) {
       box.classList.add("done");
       light([]);
@@ -152,22 +154,24 @@ export function createLesson({ send, startAudio }) {
   return {
     async wire() {
       $("#alongSkip").onclick = () => { if (lesson?.name === FIRST || !lesson) see(FIRST); close(); };
-      $("#menuLessons").onclick = () => { $("#menu").hidePopover(); $("#lessons").showPopover(); };
+      $("#menuLessons").onclick = () => { $("#menu").hidePopover(); choose(); };
       document.addEventListener("click", (e) => {
         const button = e.target.closest("[data-lesson]");
         if (!button) return;
         for (const pop of $$(":popover-open")) pop.hidePopover();
         start(named(button.dataset.lesson));
       });
-      if (!seen(FIRST) || location.hash) reserve();
+      const linked = () => location.hash.slice(1), choose = () => $("#lessons").showPopover();
+      const link = linked();
+      if (link !== LIST && (link || !seen(FIRST))) reserve();
       try { lessons = await (await fetch("lessons.json")).json(); } catch (e) { close(); throw e; }
       list();
       addEventListener("resize", room);
       document.fonts?.ready.then(room);
-      const linked = () => named(location.hash.slice(1));
-      addEventListener("hashchange", () => { if (linked()) offer(linked()); });
+      addEventListener("hashchange", () => { if (linked() === LIST) choose(); else if (named(linked())) offer(named(linked())); });
+      if (link === LIST) return choose();
       if (box.hidden) return;   // (skipped meanwhile, or there is no engine to play it on)
-      if (linked()) return offer(linked());
+      if (named(link)) return offer(named(link));
       lesson = named(FIRST);
       if (seen(FIRST) || (song !== null && song !== lesson.song)) return close();
       open(lesson);
@@ -179,6 +183,7 @@ export function createLesson({ send, startAudio }) {
       if (m.cmd === "key") { if (m.down) held.add(m.k); else held.delete(m.k); }
       if (at < 0 || !now || first() !== -2) return;
       const is = (goal) => (m.cmd === "key" ? goal.key === m.k && m.k !== PLAY : m.cmd === "layer" && goal.lane === m.i + 1);
+      if (left[0]?.knob === m.enc) turned = left[0];
       if (m.cmd === "turn" || m.cmd === "knob") meet((goal) => goal.knob === m.enc && !("at" in goal) && !("to" in goal));
       else if (m.down) { down = performance.now(); meet((goal) => is(goal) && !goal.hold); }
       else meet((goal) => is(goal) && goal.hold && performance.now() - down >= HELD_BARS * barMs());

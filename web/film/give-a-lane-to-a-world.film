@@ -27,7 +27,7 @@ press LANE 2
 wait 0.4
 let WORLD
 bars 3
-say When it plays something you like, press {PRINT}. Those hits become steps you can keep or change.
+say When you like what it plays, press {PRINT}. Those hits become steps of your own.
 press PRINT
 shows LANE 3 PRINTED
 wait 1

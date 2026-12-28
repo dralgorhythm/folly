@@ -13,7 +13,7 @@ body.online .top .menubar{flex:none;width:auto;margin:0 auto 0 0;padding:0}
 .online #plate .enc.wanted{box-shadow:0 0 0 4px #ffc04d,0 0 18px 4px #ffc04d80}
 .online #plate:not(.open) .key.first .nm{font-size:0;line-height:0} .online #plate:not(.open) .key.first .nm::after{content:"Press to play";display:block;font-size:14px;line-height:16px}
 /* the lesson to play along with (app-lesson.js): the guide's paper above the live panel. On a phone it stands where the song's name and the menu are */
-#along{flex:none;box-sizing:border-box;min-height:68px;display:flex;align-items:baseline;gap:14px;width:100%;max-width:1080px;margin:0 auto;padding:4px 20px 8px 28px;background:var(--paper);color:var(--ink);font:400 20px/28px var(--read)}
+#along{flex:none;box-sizing:border-box;min-height:70px;display:flex;align-items:baseline;gap:14px;width:100%;max-width:1080px;margin:0 auto;padding:4px 20px 8px 28px;background:var(--paper);color:var(--ink);font:400 20px/28px var(--read)}
 #along[hidden]{display:none}
 #alongAt{flex:none;color:var(--red);font:600 17px/28px var(--read);white-space:nowrap} #along.done #alongAt::after{content:" \2713"}
 #alongSays{flex:1;margin:0;text-wrap:pretty} #alongSays b{font-weight:600;white-space:nowrap}
@@ -110,14 +110,14 @@ body.online .top .menubar{flex:none;width:auto;margin:0 auto 0 0;padding:0}
 }
 
 @media (max-width:700px) and (orientation:portrait){
-  #along{min-height:96px;font-size:17px;line-height:22px} #alongAt,#alongSkip{line-height:22px}
+  #along{min-height:104px;font-size:17px;line-height:22px} #alongAt,#alongSkip{line-height:22px}
   .along #plate.open{--knob:36px;row-gap:1px;grid-template-rows:40px auto 40px repeat(6,minmax(34px,1fr)) minmax(46px,56px)}
   .along #plate.open .key svg{width:19px;height:19px} .along #plate.open .key .ch{line-height:19px}
 }
 @media (max-width:700px) and (max-height:700px) and (orientation:portrait){   /* a short one: the picture gives way, so that the ten lanes are in sight */
   .online #plate:not(.open){--knob:36px;row-gap:1px;grid-template-rows:40px auto 40px 38px repeat(2,minmax(40px,1fr)) minmax(48px,1fr)} .online #plate:not(.open) .key:not(.step){margin:2px 4px;gap:0} .online #plate:not(.open) :is([data-key=LEFT],[data-key=RIGHT],[data-key=UP],[data-key=DOWN],#allKeys){margin:0} .online #plate:not(.open) .key svg,.online #plate:not(.open) [data-key=PLAY] svg{width:22px;height:22px} .online #plate:not(.open) .key .ch{font-size:18px;line-height:20px} .online #plate:not(.open) .key .nm,.online #plate:not(.open) .key.first .nm::after{font-size:12px;line-height:13px}
   .online #plate.open{--knob:36px;row-gap:1px;grid-template-rows:38px auto 38px repeat(6,minmax(38px,1fr)) minmax(42px,1fr)} .online #plate.open .key svg{width:17px;height:17px} .online #plate.open .key .ch{line-height:17px} .online #plate.open .key:not(.step) .nm{line-height:13px}
-  .online #plate .bezel{justify-self:center;width:min(100% + 10px,(100dvh - var(--rest,310px)) * 1.7778)} .along #plate{--rest:424px} .online #plate.open{--rest:412px} .along #plate.open{--rest:484px;grid-template-rows:38px auto 38px repeat(6,minmax(34px,1fr)) minmax(42px,1fr)}
+  .online #plate .bezel{justify-self:center;width:min(100% + 10px,(100dvh - var(--rest,310px)) * 1.7778)} .along #plate{--rest:432px} .online #plate.open{--rest:412px} .along #plate.open{--rest:492px;grid-template-rows:38px auto 38px repeat(6,minmax(34px,1fr)) minmax(42px,1fr)}
 }
 
 /* ---- on its side: a thumb each end. Opened, the keys stand where the instrument has them */
