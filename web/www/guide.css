@@ -2,7 +2,7 @@
 .guide{padding-bottom:58px}
 .guide *{margin:0}
 .guide p,.guide li,.guide span{text-wrap:pretty}
-.guide .in{margin:0 auto;padding-left:28px;padding-right:20px} .guide .menubar{margin:0 auto;padding-left:28px;padding-right:20px}
+.guide .in{margin:0 auto}
 .guide .foot p+p{margin-top:10px}
 html:has(.guide){scroll-padding-top:0}
 .guide svg{display:block;overflow:visible}
@@ -95,7 +95,7 @@ button.tile b{text-decoration:underline;text-underline-offset:3px;text-decoratio
 .eight b{display:block;font:400 calc(16px*var(--k,1))/1.1 var(--hand)}
 
 .rows{margin-top:16px;border-top:2px solid}
-.rows div{padding:8px 0;align-items:baseline;border-bottom:1.5px solid var(--line);display:grid;grid-template-columns:7.2em 1fr;gap:2px 12px}
+.rows div{padding:8px 0;align-items:baseline;border-bottom:1.5px solid var(--line);display:grid;grid-template-columns:8.6em 1fr;gap:2px 12px}
 .rows b{font:400 22px/1.2 var(--hand)}
 .nums{margin-top:12px;max-width:36em}
 .nums p{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-bottom:1.5px solid var(--line)}
