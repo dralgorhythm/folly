@@ -29,8 +29,6 @@ struct Glide {
 };
 Glide gGlide;
 
-float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
-
 // The sun's light on the sky, `rx` by `ry`, in level bars
 void light(Canvas& cv, float rx, float ry, int alpha) {
     static constexpr uint32_t kWarm[] = {0xc06c8c, 0xe08088, 0xffc070, 0xffd8a0};

@@ -40,7 +40,6 @@ State gState;
 SheetRoom gSheet((size_t)kHalf*(kRows + 1));
 Backdrop gIce;
 
-float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 int alphaOf(float v) { return 32 * nearest(8.0f * unit(v)) * 255 / 256; }
 // Our side's edge at column x, art pixels
 float edgeAt(int x) {

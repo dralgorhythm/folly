@@ -36,7 +36,6 @@ struct Glide {
 };
 Glide gGlide;
 
-float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 void box(Canvas& cv, float x, float y, float w, float h, uint32_t c) {
     cv.fill(nearest(x * kPx), nearest(y * kPx), nearest(w * kPx), nearest(h * kPx), c);
 }

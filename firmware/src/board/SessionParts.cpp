@@ -59,11 +59,15 @@ void page(Panel& p, app::Key k) {
     tap(p.ui, k);
 }
 
-// Loads PROJECTS' row `row`: OK, and OK again where it asks first.
-void load(Panel& p, int row) {
+void toRow(Panel& p, int row) {
     page(p, app::Key::File);
     for (int n = 0; n < app::kFactoryProjects + app::kCardSlots && p.ui.slot() != row; ++n)
         p.ui.turn(4, p.ui.slot() < row ? 1 : -1);
+}
+
+// Loads PROJECTS' row `row`: OK, and OK again where it asks first.
+void load(Panel& p, int row) {
+    toRow(p, row);
     tap(p.ui, app::Key::Ok);
     if (p.ui.asking()) tap(p.ui, app::Key::Ok);
 }
@@ -756,13 +760,7 @@ constexpr Part kNewKnobs[] = {
     {"FM, HELD AND BENT", kNewSecs, [](Panel& p) { struck(p, core::unit::Fm, engines::fm::IDX_HOLD); }},
 };
 // Songs saved and loaded while one plays. A press has a pass to itself: the row is found in an earlier step
-constexpr int kRowKnob = 4;
 constexpr int kSaveEvery = 6;
-void toRow(Panel& p, int row) {
-    page(p, app::Key::File);
-    for (int n = 0; n < app::kFactoryProjects + app::kCardSlots && p.ui.slot() != row; ++n)
-        p.ui.turn(kRowKnob, p.ui.slot() < row ? 1 : -1);
-}
 // in step `at`, and again in the next if the panel asks: sooner counts as a bounce
 void press(Panel& p, int n, int at, bool save) {
     if (n % kSaveEvery != at && !(n % kSaveEvery == at + 1 && p.ui.asking())) return;

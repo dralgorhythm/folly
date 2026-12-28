@@ -2929,12 +2929,14 @@ bool Ui::recWritesHere() const {
     return !keysOnlyPick() && !(ps.lockOn && PanelState::modeLocksOnPages(ps.mode));
 }
 
+void Ui::sayTapsNotKept() {
+    if (!takeSaid_) say(Toast::TapsNotKept);
+    takeSaid_ = true;
+}
+
 void Ui::noteKey(int i) {
     const bool rec = stepRecording();
-    if (taking() && !takeSaid_) {
-        takeSaid_ = true;
-        say(Toast::TapsNotKept);
-    }
+    if (taking()) sayTapsNotKept();
     if (recHeld_) recUsed_ = true;
     LiveHit h{(uint8_t)ps.sel, (uint8_t)(tp_.fill ? kLiveAccent : kLiveVel), keyFrame_, keyBlock_,
               (uint8_t)(rec ? 1 : 0)};
@@ -2987,10 +2989,8 @@ void Ui::noteDone() {
 
 void Ui::playLane(int i) {
     const bool rec = stepRecording();
-    if (taking() && !takeSaid_) {
-        takeSaid_ = true;
-        say(Toast::TapsNotKept);
-    } else if (!rec && !onWires() && pj_.sounds[i].out.plays == PLAYS_OUT)
+    if (taking() && !takeSaid_) sayTapsNotKept();
+    else if (!rec && !onWires() && pj_.sounds[i].out.plays == PLAYS_OUT)
         say(tp_.wires.sends() & wires::kNotes ? Toast::LaneOnlyOut : Toast::LaneOutNoNotes, i + 1);
     else if (onWires() && !(tp_.wires.sends() & wires::kNotes)) say(Toast::LaneOutNoNotes);
     if (recHeld_) recUsed_ = true;
@@ -3184,10 +3184,7 @@ void Ui::keysPress(int i) {
         return;
     }
     const bool rec = stepRecording();
-    if (taking() && !takeSaid_) {
-        takeSaid_ = true;
-        say(Toast::TapsNotKept);
-    }
+    if (taking()) sayTapsNotKept();
     LiveHit h{(uint8_t)ps.sel, (uint8_t)(tp_.fill ? kLiveAccent : kLiveVel), keyFrame_, keyBlock_,
               (uint8_t)(rec ? 1 : 0)};
     h.notch = (int8_t)keyOver(i);
@@ -3371,10 +3368,7 @@ void Ui::writeRecorded() {
         const uint32_t key = h.key < kLanes * 2 ? 1u << h.key : 0u;
         // a MIDI key's; playLane says it for a lane key
         if (songOn() && !h.gate) {
-            if (!takeSaid_) {
-                takeSaid_ = true;
-                say(Toast::TapsNotKept);
-            }
+            sayTapsNotKept();
             continue;
         }
         if (!h.marks && h.note == kLiveLost) {

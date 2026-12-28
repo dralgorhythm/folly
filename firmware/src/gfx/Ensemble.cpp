@@ -27,7 +27,6 @@ struct {
 uint8_t gUnder[kLanes][Ensemble::kSpan];
 static_assert(sizeof gKept + sizeof gUnder <= 1024, "ten lanes, a kilobyte");
 
-float share(float part, float ms) { return 1.0f - powf(1.0f - part, ms * 0.03f); }
 int16_t fine(float db) { return (int16_t)(db * kFine); }
 
 }   // namespace

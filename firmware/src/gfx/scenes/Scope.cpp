@@ -49,10 +49,6 @@ static_assert(sizeof(Work) <= sizeof(Columns), "it fits the pages' scratch");
 Work& work() { return *reinterpret_cast<Work*>(&gColumns); }
 
 int wrap(int i) { return (i % kAcross + kAcross) % kAcross; }
-float soft(float v) {
-    v = v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v;
-    return v * v * (3.0f - 2.0f * v);
-}
 int whole(float v) { return (int)lroundf(v); }
 // 0: the lane isn't heard
 float levelOf(float db) { return db <= theatre::kOff ? 0.0f : powf(10.0f, (db - 6.0f) / 46.0f); }

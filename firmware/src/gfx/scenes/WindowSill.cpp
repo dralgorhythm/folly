@@ -40,7 +40,6 @@ State gState;
 Backdrop gGlass[Sill::kBottles], gLine[Sill::kBottles], gCloth;   // the picture is drawn after this has returned
 SheetRoom gSheets((size_t)(kSheetW*(kHigh + 1) + kClothW / 2 * (kClothH + 1)));
 
-float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 // `c` at `by` parts of itself, with `add` parts of `light` on it
 uint32_t shade(uint32_t c, float by, float add = 0.0f, uint32_t light = 0) {
     uint32_t out = 0;

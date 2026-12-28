@@ -21,7 +21,6 @@ Glide gGlide;
 
 constexpr float kFootHz = 14.0f;   // LOW CUT and MONO LOW, off: under every jet
 float octaves(float hz) { return hz > kFootHz ? log2f(hz * (1.0f / kFootHz)) : 0.0f; }
-float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 
 // The pipe's upper edge, a jet's width at the left and how much less it is at the right, and the gap; far row, near row
 constexpr struct Place {

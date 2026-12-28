@@ -41,7 +41,6 @@ SheetRoom gAirRoom((size_t)kBeamW * (2 * kBeamH + 1));
 SheetRoom gLensRoom((size_t)(kLensW / 2) * (kLensH + 1)), gGovRoom((size_t)(kGovW / 2) * (kGovH + 1));
 Backdrop gLens, gGov, gAir;
 
-float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 int alphaOf(float v) { return 16 * nearest(16.0f * unit(v)) * 255 / 256; }
 float curveAt(int x) {
     const float d = (float)(x - kX) * (1.0f / 60.0f);

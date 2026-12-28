@@ -8,6 +8,8 @@ namespace {
 
 using cap::kLanes;
 using scenes::nearest;
+using scenes::soft;
+using scenes::unit;
 using spectrum::kPitches;
 constexpr int kSpan = Heard::kSpan;
 constexpr float kMore = 0.3f;
@@ -15,18 +17,12 @@ constexpr int kMists = 3;   // the banks of REVERB
 constexpr uint32_t kDusk = 0x342854, kHaze = 0xc8847c, kFarther = 0x6a4a78, kCream = 0xfffae2;
 
 float within(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
-float unit(float v) { return within(v, 0.0f, 1.0f); }
-float soft(float v) {
-    v = unit(v);
-    return v * v * (3.0f - 2.0f * v);
-}
 int whole(float v, int lo, int hi) {
     const int n = nearest(v);
     return n < lo ? lo : n > hi ? hi : n;
 }
 int part(float v) { return nearest(255.0f * unit(v)); }
 float tall(float db, float most = 60.0f) { return most * within((db + 66.0f) / 44.0f, 0.0f, 3.0f); }   // art pixels
-float share(float part, float ms) { return 1.0f - powf(1.0f - part, ms * 0.03f); }
 
 float shows(const float db[kTones], float hz, const Corners& at) {
     const float a = hz / at.low, b = hz / at.high, low = 1.0f / (1.0f + a * a), high = b * b / (1.0f + b * b),

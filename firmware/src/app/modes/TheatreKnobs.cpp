@@ -70,6 +70,4 @@ bool TheatreKnobs::describe(const Bind& b, int i, Cell& c) const {
     return true;
 }
 
-bool TheatreKnobs::key(Key) { return false; }
-
 }   // namespace app

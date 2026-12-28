@@ -373,13 +373,12 @@ int midiPhrases(const uint8_t* data, size_t n, const MidiPhraseOpts& o, Phrase* 
                 if (!split && !drumKind && !chordal) {   // a chord part's hits are note 0
                     // A note outside the scale keeps its semitone, but not in a part that counts chord tones: read only
                     // against the I triad, it would be a guess.
-                    const bool degrees = inKey && roleDesc((uint8_t)melodic).autoFollow == Follow::Key;
+                    const bool key = roleDesc((uint8_t)melodic).autoFollow == Follow::Key;
                     const int beside = h.pitch - scaleNote(h.pitch, o.key, o.scale);
-                    const int v = roleDesc((uint8_t)melodic).autoFollow == Follow::Key
-                        ? degreeOf(h.pitch, tonic, o.key, o.scale)
-                        : notchOf(scaleNote(h.pitch, o.key, o.scale), tonic, o.scale);
+                    const int v = key ? degreeOf(h.pitch, tonic, o.key, o.scale)
+                                      : notchOf(scaleNote(h.pitch, o.key, o.scale), tonic, o.scale);
                     setPhraseNotch(st, clampi(v, lim::kNote.lo, lim::kNote.hi),
-                                   degrees && beside >= -1 && beside <= 1 ? beside : 0);
+                                   inKey && key && beside >= -1 && beside <= 1 ? beside : 0);
                 }
             }
             if (!any) continue;

@@ -23,7 +23,6 @@ struct Glide {
 Glide gGlide;
 Backdrop gBud;
 
-float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 float columnAt(float hz) {
     return (float)kAcross * log2f(hz / spectrum::kFrom) / log2f(spectrum::kTo / spectrum::kFrom);
 }

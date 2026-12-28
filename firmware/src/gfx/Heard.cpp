@@ -29,7 +29,6 @@ uint32_t gLoudMs;
 
 float dbOf(float steps) { return steps * 0.5f + spectrum::kFloorDb; }
 constexpr float stepsOf(float db) { return (db - spectrum::kFloorDb) * 2.0f; }
-float share(float part, float ms) { return 1.0f - powf(1.0f - part, ms * 0.03f); }
 
 }   // namespace
 

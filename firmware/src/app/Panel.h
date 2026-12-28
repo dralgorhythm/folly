@@ -112,7 +112,7 @@ class Panel {
     const Sound& sound() const { return pj_.sounds[curSound()]; }
     bool isSamplerPart(int s) const { return pj_.sounds[s].engine == core::unit::Sampler; }
     static constexpr int kLenMax = cap::kMaxSteps;
-    int curLaneIndex() const;
+    int curLaneIndex() const { return ps.sel; }
     bool laneHasContent(int ln) const;
     void startOf(Sound& s, UnitId engine) const;   // for the role it has; COLOUR, movers and effects stay
     void switchEngine(int ln, UnitId engine);   // its engine locks go
@@ -157,7 +157,7 @@ class Panel {
 
     int16_t& pageValue(int page, int param);
     void sampleKnobTurned(int lane, int page, int param);
-    int pageValue(int page, int param) const;
+    int pageValue(int page, int param) const { return const_cast<Panel*>(this)->pageValue(page, param); }
     int shownValue(int page, int param) const;   // the open step lock's if it has one, else the sound's
     int paramMax(int page, int param) const;
     int paramMin(int page, int param) const;

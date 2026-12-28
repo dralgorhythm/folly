@@ -20,7 +20,7 @@ class TheatreKnobs final : public ModeController {
 
     void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) const override;
-    bool key(Key k) override;
+    bool key(Key) override { return false; }
 
    private:
     static constexpr int kPump = 5;   // the lane's PUMP

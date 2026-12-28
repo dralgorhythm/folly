@@ -17,6 +17,11 @@ constexpr float kPi = 3.14159265f;
 constexpr float kDb60 = 6.9078f;   // exp(-kDb60) is -60 dB
 
 inline int nearest(float v) { return (int)floorf(v + 0.5f); }
+inline float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
+inline float soft(float v) {
+    v = unit(v);
+    return v * v * (3.0f - 2.0f * v);
+}
 inline float root4(float v) { return sqrtf(sqrtf(v)); }
 // a time as an angle, 0..6: even clicks (app/KnobTravel.h)
 inline float turns(float ms) { return logf(1.0f + ms * 0.05f); }

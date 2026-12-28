@@ -578,6 +578,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     const ModeController& controller() const;
     void finishCell(int i, Cell& c) const;
     void bindings(Bind out[8]) const;
+    Bind bindOf(int enc) const;
     BindCtx bindCtx(const Bind& b) const;
     mutable StepEx ex_;   // as bindCtx loaded them; apply writes them back
     void describe(const Bind& b, int i, Cell& c) const;
@@ -867,6 +868,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void stepWritten(const StepCore& st);
     void asked();
     bool songFirst() const { return songs_.coming() && !waiting().songBars; }   // another song has the next bar line
+    void sayTapsNotKept();   // once a take
     void noteKey(int key);
     template <class F>
     void keyWrites(int key, F&& spell);   // spell(at): step `at` gets the key's note

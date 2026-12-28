@@ -65,7 +65,6 @@ Backdrop gRecord;
 // gInks: a colour each, and which petal it is
 SheetRoom gSheet((size_t)kSheetW* kSheetH / 2), gInks(2 * (size_t)kSheetW * kHigh);
 
-float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 float wrapped(float v, float round) { return v - round * floorf(v / round); }
 // Turns, 0..1, clockwise from the right
 float turnOf(float x, float y) {

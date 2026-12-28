@@ -77,12 +77,6 @@ State gState;
 SheetRoom gSheet((size_t)kHalf*(kRows + 1)), gGoatSheet((size_t)(kGoatW / 2) * (kGoatH + 1));
 Backdrop gRock, gGoat;
 
-float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
-float soft(float v) {
-    v = unit(v);
-    return v * v * (3.0f - 2.0f * v);
-}
-
 // At rest, art pixels: its top at a column, its nose at a row
 float topAt(int x) {
     if (x >= kHouse0 && x < kHouse1) x = kHouse0;
