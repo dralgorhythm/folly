@@ -198,7 +198,7 @@ void company(Canvas& cv, const Backdrop& cast, const Moves& moves) {
     };
     const auto hops = [&](uint32_t who, uint32_t at) { return whose == who && ms - at < 100u ? 2 : 0; };
     bird(cv, cast, GOLDFINCH + pecks(1, 150), 268, 54);
-    bird(cv, cast, DOWNY + (tap < 540u && tap / 60u % 2u == 1u), 267, 78, Canvas::kMirror);
+    bird(cv, cast, DOWNY + (tap < 540u && tap / 60u % 2u == 1u), 266, 68);
     bird(cv, cast, CARDINAL + (whose == 2 && ms < 900u && ms / 150u % 3u == 1u), 262, 92);
     bird(cv, cast, SPARROW + pecks(2, 700), 218, 92 - hops(2, 400));
     bird(cv, cast, SPARROW + pecks(1, 500), 228, 92 - hops(1, 300), Canvas::kMirror);
