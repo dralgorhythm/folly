@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PHASER's place: a field of blazing star in the last sun, spruces round the house, under big clouds. python3 lavender.py OUT.png [CAST.png], then
+"""PHASER's place: a field of blazing star in the last sun, under big clouds. python3 lavender.py OUT.png [CAST.png], then
 tools/bake_backdrop.py each to tests/board/backdrops/lavender.nbd and lavender_cast.nbd. The shade that crosses the
 field is this same picture with other palette colours, so nothing flickers (firmware/src/gfx/scenes/Lavender.cpp, which
 has BLOOM and HORIZON too). The cast: the clouds, each with a tower that rises from behind it, and Fern. The sun is low
