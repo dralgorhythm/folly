@@ -361,7 +361,8 @@ add_executable(first_time_test app/test_first_time.cpp $<FILTER:$<TARGET_PROPERT
 target_include_directories(first_time_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(first_time_test)
 target_compile_definitions(first_time_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_MANUAL="${CMAKE_CURRENT_SOURCE_DIR}/../web/manual/manual.md"
-    DBOY_MANUAL_OWED="${CMAKE_CURRENT_SOURCE_DIR}/../web/manual/owed.txt")
+    DBOY_MANUAL_OWED="${CMAKE_CURRENT_SOURCE_DIR}/../web/manual/owed.txt"
+    DBOY_WEB="${CMAKE_CURRENT_SOURCE_DIR}/../web")
 target_compile_options(first_time_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME first_time COMMAND first_time_test)
 
