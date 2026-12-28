@@ -20,9 +20,7 @@ class Leds {
    private:
     bool setup(int dev);
     bool write(int dev, uint16_t bits);
-#if DBOY_DIM
     void dimTo(bool dim);
-#endif
     bool dim_ = false;   // lit through the pins' pull-ups (board/Dimmer.h)
     uint16_t layer_ = 0xFFFF, barL_ = 0xFFFF, barR_ = 0xFFFF;
     float level_ = 0;   // the left bar's falling peak

@@ -3,12 +3,12 @@
 
 #include "app/roles/Brightness.h"
 
-// The screen's and the key lights' brightness. Staged: DBOY_DIM, docs/BOARD_TESTING.md; without it nothing here is
-// used. The screen: PG14 is the enable pin of the backlight's driver (MP3302, through R4 and R7), which takes a 200 Hz
-// to 1 kHz square wave as its dimming input (datasheet), and it is also TIM23's channel 3: the timer makes the wave, no
-// code runs for it. Full is the pin held high. The keys and bars: their expanders only know on and off, but each pin
-// has a pull-up of about 100 kOhm (MCP23017, GPPU). A light whose pin is an input is lit dimly through that; one whose
-// pin is an output driven low is dark. One lower level, with no more bus traffic (Leds.cpp).
+// The screen's and the key lights' brightness. The screen: PG14 is the enable pin of the backlight's driver (MP3302,
+// through R4 and R7), which takes a 200 Hz to 1 kHz square wave as its dimming input (datasheet), and it is also
+// TIM23's channel 3: the timer makes the wave, no code runs for it. Full is the pin held high. The keys and bars: their
+// expanders only know on and off, but each pin has a pull-up of about 100 kOhm (MCP23017, GPPU). A light whose pin is
+// an input is lit dimly through that; one whose pin is an output driven low is dark. One lower level, with no more bus
+// traffic (Leds.cpp).
 namespace board {
 
 class Dimmer {

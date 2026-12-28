@@ -208,8 +208,11 @@ static void codecSettles() {
     s.lineInOff();   // between its two steps
     CHECK(next(Due::Nothing) == 5000);
 
-    s.poweredOn(ms);
-    s.lineInOn(ms);
+    // The pass took its time before the wait began: nothing is due yet.
+    s.poweredOn(ms + 1);
+    s.lineInOn(ms + 1);
+    CHECK(s.due(ms) == Due::Nothing && s.due(ms) == Due::Nothing);
+    ++ms;
     CHECK(next(Due::LineInDigital) == Settle::kLineMs);
     CHECK(next(Due::LineInOpen) == Settle::kDigitalMs);
     CHECK(next(Due::Outputs) == Settle::kVagMs - Settle::kLineMs - Settle::kDigitalMs);
