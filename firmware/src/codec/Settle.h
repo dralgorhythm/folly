@@ -37,12 +37,14 @@ class Settle {
     void lineInOff() { line_ = Due::Nothing; }
     bool lineInSettles() const { return line_ != Due::Nothing; }
 
-    Due due(uint32_t ms) {   // each one is handed out once
-        if (muted_ && ms - outFrom_ >= outWait_) {
+    // Each one is handed out once. `ms` may be older than the start of a wait: a pass takes its time before the hands
+    // act.
+    Due due(uint32_t ms) {
+        if (muted_ && over(ms, outFrom_, outWait_)) {
             muted_ = false;
             return Due::Outputs;
         }
-        if (line_ == Due::Nothing || ms - lineFrom_ < lineWait_) return Due::Nothing;
+        if (line_ == Due::Nothing || !over(ms, lineFrom_, lineWait_)) return Due::Nothing;
         const Due d = line_;
         line_ = d == Due::LineInDigital ? Due::LineInOpen : Due::Nothing;
         lineFrom_ = ms;
@@ -52,6 +54,7 @@ class Settle {
     }
 
    private:
+    static bool over(uint32_t ms, uint32_t from, uint32_t wait) { return (int32_t)(ms - from) >= (int32_t)wait; }
     bool muted_ = false, charged_ = false;
     Due line_ = Due::Nothing;
     uint32_t outFrom_ = 0, outWait_ = 0, lineFrom_ = 0, lineWait_ = 0;

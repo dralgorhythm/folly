@@ -60,7 +60,8 @@ void Dimmer::load() {
 }
 
 void Dimmer::keep(uint32_t now, bool busy) {
-    if (!due_ || busy || now - setAt_ < kRestMs) return;
+    // signed: a knob turned in this pass is later than `now`
+    if (!due_ || busy || (int32_t)(now - setAt_) < (int32_t)kRestMs) return;
     // one try: a card that takes no writes says so at the next save, and the setting holds until the power goes
     due_ = false;
     app::Str<app::Brightness::kText> t;

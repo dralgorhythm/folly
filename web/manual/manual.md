@@ -852,7 +852,7 @@ Hold {{key:SHIFT}} and press {{key:PROJECTS}}, and go to the first of its three 
 
 What runs along a wire is what is on that cable now. Bright runs are a clock, a long one for each beat, and a window lights when its lane plays. The last note that came in stands beside MIDI IN. The lamp burns at whoever leads: on a pole, or under the roof when Folly keeps its own time. So if nothing moves on the wire, nothing comes in.
 
-While you hold {{key:KNOBS}} there, `SCREEN` sets how bright the screen is and `KEY LIGHTS` turns the lights of the keys and the bars to `DIM`. The instrument remembers both.
+On a Drumboy, hold {{key:KNOBS}} there for two more: `SCREEN` sets how bright the screen is and `KEY LIGHTS` turns the lights of the keys and the bars to `DIM`. The instrument remembers both.
 
 {{knobs:MIDI/CABLES}}
 {{knobs:MIDI/LANES}}

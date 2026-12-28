@@ -123,6 +123,7 @@ bool Input::revivePad(int p, uint32_t ms) {
     uint16_t s;
     if (!readPad(p, s) || !setupPad(p)) return false;
     ++recoveryStats.pads;
+    pending_[p] = 1;   // that read's keys were not taken, and it cleared the line: once more
     return ok_[p] = true;
 }
 

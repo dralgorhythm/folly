@@ -52,7 +52,7 @@ void Lcd::data(uint16_t d) {
 }
 
 // At the port's fastest edge the data lines and strobes would swing next to the codec's analogue side. One step up from
-// the slowest is enough for this bus: K9, K12 and K13 ran with it.
+// the slowest is enough for this bus.
 static void softEdges() {
     LCD_DATA_PORT->OSPEEDR = 0x55555555u;   // medium, all 16
     const uint32_t both = GPIO_OSPEEDR_OSPEED0, medium = GPIO_SPEED_FREQ_MEDIUM;
