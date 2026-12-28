@@ -6,7 +6,7 @@ has BLOOM and HORIZON too). The cast: the clouds, each with a tower that rises f
 at the left.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from cast import *; import pets, plants
+from cast import *; import animals; import pets, plants
 SKY0, SKY1, SKY2, SKY3, SKY4, SUN, FAR, HILL, ROOF, DEEP, P1, P2, P3, TIP, LEAF, SOIL = range(16)
 PAL = [0x3c3464, 0x5c4680, 0x94608c, 0xd08888, 0xf4bc90, 0xffecc0, 0x785c90, 0x4c4070, 0x7c3c4c, 0x34286c, 0x4c3c8c, 0x7054b0, 0xa47cd4, 0xf0b8d8, 0x28384c, 0x1c1838]
 HORIZON, MIDDLE = 98, 150
@@ -80,5 +80,5 @@ def cast():
     for i, pose in enumerate((pets.fern_sit(1), pets.fern_sit(1, 1))): at.append(pets.stamp(s, pose, 212 + 40 * i, 130, of))
     return s, at
 if __name__ == '__main__':
-    paint().save(sys.argv[1])
+    animals.settle(paint(), 'lavender').save(sys.argv[1])
     if len(sys.argv) > 2: s, at = cast(); s.save(sys.argv[2]); print(*at, sep='\n')

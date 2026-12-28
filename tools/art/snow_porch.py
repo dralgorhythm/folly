@@ -4,7 +4,7 @@ gfx/scenes/SnowPorch.cpp hangs the chimes' and the lanterns' cords from the beam
 stays calm for them.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from cast import *; import birds; import pets
+from cast import *; import animals; import birds; import pets
 SKY0, SKY1, SKY2, HILL, WOOD0, WOOD1, TREE, TREE2, SNOW0, SNOW1, SNOW2, BEAM0, BEAM1, BEAM2, WARM, ROOF = range(16)
 PAL = [0x2e4258, 0x3c546a, 0x50697e, 0x64809a, 0x1a1a22, 0x2a2830, 0x263648, 0x344a5e, 0x8098b8, 0xa5b5d6, 0xe4ecee, 0x241c1c, 0x3a2c28, 0x5a463a, 0xf0b45c, 0x4a3038]
 # the floor's snow edge, over the page's row of seats (art rows 148 to 160), so that the cats sit clear of them
@@ -64,16 +64,14 @@ def cast():
         for k in range(-r, r + 1): p.a[y + k, x] = FUR; p.a[y, x + k] = FUR
         for k in range(-(r - 1), r): p.a[y + k, x + k] = FUR if abs(k) > r // 2 or r < 4 else FUR1; p.a[y + k, x - k] = FUR if abs(k) > r // 2 or r < 4 else FUR1
         p.a[y, x] = FUR1
-    # the hare, looking left: sitting up, and in its leap
-    x, y = 16, 66; p.m(p.ell(x + 5, y + 4, 8, 7), 14); p.m(p.ell(x + 3, y + 3, 7.4, 6.6), CORD); p.m(p.ell(x - 4, y - 4, 5.4, 4.8), CORD); p.m(p.ell(x + 13, y + 6, 2.6, 2.4), CORD)
-    for dx in (-5, -1): p.m(p.poly([(x + dx - 1, y - 7), (x + dx, y - 19), (x + dx + 3, y - 18), (x + dx + 2, y - 6)]), CORD if dx < -2 else 14); p.rect(x + dx + (0 if dx < -2 else 1), y - 16, x + dx + (1 if dx < -2 else 2), y - 9, PINK)
-    p.rect(x - 7, y - 5, x - 5, y - 3, EYE); p.a[y - 3, x - 10] = PINK; p.rect(x - 5, y + 9, x + 10, y + 11, 14); p.rect(x - 7, y + 9, x - 1, y + 11, CORD)
-    x, y = 58, 66; p.m(p.poly([(x + 6, y - 2), (x + 19, y + 5), (x + 20, y + 8), (x + 5, y + 6)]), 14); b = p.ell(x + 2, y, 11, 5.6); p.m(b, CORD); p.m(b & (p.yy > y + 2), 14); p.m(p.ell(x - 10, y - 4, 5.2, 4.4), CORD); p.m(p.poly([(x - 8, y + 1), (x - 18, y + 6), (x - 17, y + 8), (x - 4, y + 4)]), CORD)
-    for dy in (0, 3): p.m(p.poly([(x - 9, y - 7 + dy), (x + 3, y - 14 + dy), (x + 4, y - 11 + dy), (x - 7, y - 5 + dy)]), CORD if dy else 14)
-    p.rect(x - 13, y - 5, x - 11, y - 3, EYE); p.m(p.ell(x + 13, y - 3, 2.4, 2.2), CORD)
+    # the snowshoe hare, looking left: sitting up, and in its leap
+    animals.stand(p, animals.HARE, 6, 78)
+    x, y = 58, 66; p.m(p.poly([(x + 6, y - 2), (x + 19, y + 5), (x + 20, y + 8), (x + 5, y + 6)]), FUR1); b = p.ell(x + 2, y, 11, 5.6); p.m(b, FUR); p.m(b & (p.yy > y + 2), FUR1); p.m(p.ell(x - 10, y - 4, 5.2, 4.4), FUR); p.m(p.poly([(x - 8, y + 1), (x - 18, y + 6), (x - 17, y + 8), (x - 4, y + 4)]), FUR)
+    for dy in (0, 3): p.m(p.poly([(x - 9, y - 7 + dy), (x + 3, y - 14 + dy), (x + 4, y - 11 + dy), (x - 7, y - 5 + dy)]), FUR if dy else FUR1)
+    p.rect(x - 13, y - 5, x - 11, y - 3, EYE); p.m(p.ell(x + 13, y - 3, 2.4, 2.2), FUR); p.rect(x + 2, y - 13, x + 4, y - 11, EYE)
     C = dict(ink=IRON, sheen=IRON1, white=FUR, grey=FUR1, eye=12, nose=PINK, pupil=EYE, fur=13, glow2=FUR2, rust=14, cream=15)
     print({n: pets.stamp(p, q, x, 90, C) for n, q, x in (('sits', pets.milo_sit(), 4), ('tail', pets.milo_sit(1), 36), ('bats', pets.milo_sit(1, 1), 68), ('tiny', pets.tiny_loaf(), 100))})
     return p
 if __name__ == '__main__':
-    pic = paint(); birds.settle(pic, 'metal').save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))
+    pic = paint(); animals.settle(birds.settle(pic, 'metal'), 'metal').save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))
     if len(sys.argv) > 2: cast().save(sys.argv[2])

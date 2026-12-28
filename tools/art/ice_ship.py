@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """ICE's place: an old ship frozen into the sea. python3 ice_ship.py OUT.png CAST.png, then tools/bake_backdrop.py each.
-A hit cracks the ice from her hull to our side; the scene draws that crack, and her nearer or further. The cast: her, a
-seal, and the backdrop's old cracks once more, for the shock that lights them.
+A hit cracks the ice from her hull to our side; the scene draws that crack, and her nearer or further. The cast: her, an
+otter, and the backdrop's old cracks once more, for the shock that lights them.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
-from pk import *; import birds; from PIL import ImageDraw; import cast as C
+from pk import *; import animals; import birds; from PIL import ImageDraw; import cast as C
 S0, S1, S2, S3, S4, S5, S6, I0, I1, I2, I3, SNW, SN1, FAR, FARL, DK = range(16)
 PAL = [0x1c3450, 0x28506c, 0x3c7488, 0x6c9c9c, 0xb4b49c, 0xecb884, 0xfff0c4, 0x28586e, 0x3a7086, 0x5c98a4, 0x90c0c0, 0xe4f0ec, 0x9cc4c8, 0x34586c, 0xc8a890, 0x0c2230]
 FAR_ICE, NEAR = 80, 108  # the first row of the ice, and the first where the old cracks are lit
@@ -46,9 +46,9 @@ def scenery():
         q = p.ell(cx, cy, rx, ry); p.m(q, SN1); p.m(q & p.ell(cx + 2, cy - .8, rx * .8, ry * .6), SNW if cy < 110 else SN1)
     p.clean(1, keep=(I2,)); return p
 # ---- the cast
-HULL, HULL2, GOLD, INK, ROPE, SAIL, FROST, ICE, ICEL, SEAL, SEAL2, LAMP = range(4, 16)
-CPAL = [0x3c2828, 0x643c2c, 0xd09c50, 0x201a20, 0x3c5460, 0xb8a890, 0xf4f0e0, 0x9cc4c8, 0xf0dcc0, 0x4c5c68, 0x748890, 0xffd888]
-SHIP, SEALS, CRACKS = (0, 1, 128, 84), (200, 1, 56, 30), (0, NEAR, 320, H - NEAR)
+HULL, HULL2, GOLD, INK, ROPE, SAIL, FROST, ICE, ICEL, FUR, FUR1, LAMP = range(4, 16)
+CPAL = [0x3c2828, 0x643c2c, 0xd09c50, 0x201a20, 0x3c5460, 0xb8a890, 0xf4f0e0, 0x9cc4c8, 0xf0dcc0, 0x6a4a3c, 0xc0a88c, 0xffd888]
+SHIP, CRACKS = (0, 1, 128, 84), (0, NEAR, 320, H - NEAR)
 # broadside, bow to the right, her keel in the ice at (x, y); k: 1 is 136 wide. The scene draws her masts and yards
 def ship(s, x, y, k):
     im = Image.fromarray(s.a); d = ImageDraw.Draw(im); T = lambda u, v: (x + u * k, y - v * k); big = k > .6
@@ -68,16 +68,8 @@ def ship(s, x, y, k):
     for u in range(-56, 54, 6):  # the plates round her
         h = r.random() * 4 + 2.4; P([(u - 4, -2.5), (u + r.random() * 3, h), (u + 6, -2.5)], ICE); P([(u + 1, h - .6), (u + 6, -2.5), (u + 2, -2.5)], ICEL)
     cx, cy = T(-60, -1.6); d.line((cx, cy, T(58, 0)[0], cy), fill=FROST, width=2 if big else 1); s.a[:] = np.array(im)
-def seal(s, x0, y0, up):
-    Y, X = np.mgrid[0:30, 0:56]; z = np.zeros((30, 56), np.uint8); q = 5 if up else 0; E = lambda x, y, a, b: ((X - x) / a) ** 2 + ((Y - y) / b) ** 2 <= 1
-    for m in (E(28, 21, 17, 6.2), E(16, 19 - q * .5, 8, 6.4), E(11, 15 - q, 6, 5.4)): z[m] = SEAL
-    z[(E(28, 18.6, 15, 3) | E(16, 15.4 - q * .6, 6, 3)) & (z > 0)] = SEAL2; on = z > 0; z[on & ~np.roll(on, 1, 0) & (X > 5) & (X < 42)] = ICEL
-    z[E(28, 25.4, 15, 2) & on] = ICE; z[E(47, 20, 5, 2) | ((X > 42) & (X < 50) & (np.abs(Y - 20 + (X - 44) * .7) < 1.8))] = ROPE; z[((X - 22) * .5 + Y > 33) & E(21, 25, 5, 3)] = ROPE
-    z[14 - q:16 - q, 9:11] = INK; z[14 - q:16 - q, 13:14] = INK; z[17 - q, 7:9] = INK; z[18 - q, 4:7] = FROST
-    for x, y in ((26, 20), (31, 18), (35, 21), (22, 18), (39, 19)): z[y, x:x + 2] = ROPE
-    s.a[y0:y0 + 30, x0:x0 + 56] = np.where(z > 0, z, s.a[y0:y0 + 30, x0:x0 + 56])
 def sheet(ground):
-    s = C.Sheet(CPAL); ship(s, SHIP[0] + 58, SHIP[1] + 79, .88); seal(s, SEALS[0], SEALS[1], 0); seal(s, SEALS[0], SEALS[1] + 32, 1)
+    s = C.Sheet(CPAL); ship(s, SHIP[0] + 58, SHIP[1] + 79, .88); animals.stand(s, animals.OTTER, 203, 30); animals.stand(s, animals.OTTER_UP, 203, 62)
     s.a[0, :4] = range(4); e, _ = plates(s); g = ground.a; s.m(e & (s.yy >= NEAR) & ((g == I2) | (g == I1)), C.LANE); return s
 if __name__ == '__main__':
     p = scenery()

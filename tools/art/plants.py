@@ -62,3 +62,11 @@ def rows(p, x, foot, art, ink, flip=False):
 SLIPPER = ('..w... .www.. wwwww. .wpw.. .pppp. pppppp .pppp. ...g.. ..Lg.. .LLgL. LL.gLL ...g.. .Lg... ...g..', '..w.. .www. w.w.w .ppp. .ppp. ..g.. .Lgg. L.g.L ..g..', 'w.. wpw .p. .g. Lg.')
 # a prickly pear: lit pads (l) toward the lamp, their dark sides (d), flowers (y)
 PEAR = ('....y...... .lg...y.... .lggd.lgd.. lgggdlgggd. lgkgdlgkgd. lggggdgggd. .lggddlgdd. ..lgggggd.. ...dddddd..', '..y... .lgd.. lggdgd lgkggd .lgdd.')
+def prickly_pears(p):
+    """SANDPILE's, lit from the left. The mesas' rarest brown gives its place to their green."""
+    tone = lambda c: p.pal.index(hexc(c)); green = tone(0x7b4942); p.a[p.a == green] = tone(0x7b3d31); p.pal[green] = hexc(0x747a3c)
+    ink = dict(g=green, l=tone(0xd6a26b), d=tone(0x5a2419), k=tone(0x5a2419), y=tone(0xd67942)); shade = {tone(a): tone(b) for a, b in ((0xe6aa73, 0xad794a), (0xd6a26b, 0xad794a), (0xce965a, 0x9c654a), (0xbd8652, 0x9c654a), (0xad794a, 0x9c654a))}
+    for x, foot, k in ((285, 114, 0), (299, 107, 1), (7, 118, 1)):
+        for q in range(2, len(PEAR[k].split()[-1]) + 3): p.a[foot, x + q] = shade.get(int(p.a[foot, x + q]), p.a[foot, x + q])
+        rows(p, x, foot, PEAR[k], ink)
+    return p

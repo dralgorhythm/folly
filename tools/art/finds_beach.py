@@ -52,7 +52,7 @@ def buoy(s, k):
     a = .08 * (k - 2); x, y = 256, 95; q = lambda u, v: (x + u * math.cos(a) - v * math.sin(a), y + u * math.sin(a) + v * math.cos(a))
     s.poly([q(-7, 0), q(7, 0), q(5, 4), q(-5, 4)], 0xb84c40); s.poly([q(-7, 0), q(7, 0), q(7, 1), q(-7, 1)], 0xe07858); s.line([q(-5, 0), q(-2, -13)], 0x282440); s.line([q(5, 0), q(2, -13)], 0x282440); s.poly([q(-2, -10), q(2, -10), q(3, -5), q(-3, -5)], 0xf0b078); s.rect(*q(0, -5), 1, 2, 0x7e6054); s.poly([q(-3, -13), q(3, -13), q(0, -16)], 0xb84c40)
 def turtle(s, k):
-    o = grab(chorus_sea, ((7, 26, 58, 51), (58, 26, 110, 51), (110, 26, 162, 60))[k], 0x4c8c70, 0x84b888, 0x2c5c58); s.put(half(o)[:12], 64, 126)
+    o = grab(chorus_sea, ((4, 22, 68, 53), (68, 22, 132, 53), (4, 68, 68, 99))[k], 0x446848, 0x7c9c60, 0x2c4438); s.put(half(o), 62, 126)
 def kite(s, k):
     o = grab(beach, (233, 34, 256, 68), 0x3c9c94, 0x8cd8c4, 0x2c6c70); g = o[..., :3].mean(-1, keepdims=True); o[..., :3] = o[..., :3] * .72 + g * .28; s.put(o, 185, 64)
 def castle(s, k):

@@ -3,7 +3,7 @@
 gfx/scenes/AutumnPond.cpp stands the struck body on the rock (kRock) and spreads its rings on the open water.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from cast import *; import birds, plants
+from cast import *; import animals; import birds, plants
 SKY0, SKY1, SKY2, SUN, HILL0, HILL1, RUST0, RUST1, RUST2, TRUNK, WAT0, WAT1, WAT2, WAT3, ROCK, ROCK1 = range(16)
 PAL = [0x4c8088, 0x88a898, 0xd8c08c, 0xfcecb4, 0x7c9888, 0x4c7470, 0x74302c, 0xb44c2c, 0xec9440, 0x2c2028, 0x18444c, 0x20585c, 0x347470, 0x90a488, 0x54505c, 0x908878]
 SHORE, ROCKX, ROCKY = 62, 160, 112
@@ -59,7 +59,7 @@ def paint():
     for x, y, r in ((312, 20, 13), (296, 29, 11), (281, 33, 9), (264, 39, 6)): crown(p, R, x, y, r, -1)
     p.clean(1, keep=(RUST2, WAT2, WAT3, SUN, ROCK)); return p
 
-WOOD, WOODL, WOODD, SKIN, SKINL, DARK, KOI, KOIW, LEAF = range(4, 13)
+WOOD, WOODL, WOODD, SKIN, SKINL, DARK, RED, PALE, LEAF = range(4, 13)
 def cast():
     p = Sheet([0x7c5038, 0xc09060, 0x3c2828, 0xe8dcbc, 0xfcf4dc, 0x1c1a20, 0xec6430, 0xfcf0e0, 0xf0a840]); R = rng(5)
     def turned(cx, y0, y1, side):  # a solid of the lane's colour, lit from the left
@@ -91,22 +91,12 @@ def cast():
     # the mallets: a woolly head, a hard one, the stick
     p.m(p.ell(12, 74, 8.5, 8), SKIN); p.m(p.ell(10, 71.5, 4.5, 3.5), SKINL); p.m(p.ell(12, 74, 8.5, 8) & ~p.ell(10, 72, 8.5, 8), WOODL)
     for k in range(26): p.rect(30 + k, 92 - k, 33 + k, 94 - k, WOODL); p.rect(32 + k, 93 - k, 34 + k, 95 - k, WOOD)
-    # the koi, leaping
-    p.text(70, 66, [
-"..........KKKK..........",
-"....W...KKKKKWWW........",
-"KK..WWKKKKWWWWWKKKK.....",
-".KKKWWKKWWWWWWKKKKKKW...",
-"..KKKWWWWWWWWWWKKKKKdWW.",
-".KKKWWWWWWWWWWWWWKKKWWW.",
-"KKK..WWWWWWWWWWWWWWWWW..",
-"K......WWWW.WWWWWWW.....",
-"........KK....KK........"], {'K': KOI, 'W': KOIW, 'd': DARK})
+    animals.stand(p, animals.TROUT, 70, 75)  # leaping
     # two fallen leaves
-    p.text(100, 66, ["...KK..", ".KKKKK.", "KKkkKKl", ".kKKK.."], {'K': KOI, 'k': LEAF, 'l': WOODD}); p.text(110, 66, [".KK...", "KKKKK.", ".KkkKKl", "..KKk.."], {'K': LEAF, 'k': KOI, 'l': WOODD})
+    p.text(100, 66, ["...KK..", ".KKKKK.", "KKkkKKl", ".kKKK.."], {'K': RED, 'k': LEAF, 'l': WOODD}); p.text(110, 66, [".KK...", "KKKKK.", ".KkkKKl", "..KKk.."], {'K': LEAF, 'k': RED, 'l': WOODD})
     # as a hit throws them up, in NOISE TONE's colour
     p.text(120, 66, ["...LL..", ".LAAAA.", "LAssAAs", ".sAAA.."], {'A': LANE, 'L': LIT, 's': SHADE}); p.text(130, 66, [".LL...", "LAAAA.", ".AssAAs", "..AAs.."], {'A': LANE, 'L': LIT, 's': SHADE})
     return p
 if __name__ == '__main__':
-    pic = paint(); birds.settle(pic, 'modal').save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))
+    pic = paint(); animals.settle(birds.settle(pic, 'modal'), 'modal').save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))
     if len(sys.argv) > 2: cast().save(sys.argv[2])
