@@ -4,7 +4,7 @@ it to tests/board/backdrops/openwater.nbd. firmware/src/gfx/scenes/Scope.cpp dra
 the land that is the sound, the boat and the near water. The sea's edge is row SEA.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from pk import *
+from pk import *; import birds
 PAL = [0x141a3c, 0x1c2450, 0x2c3064, 0x443c74, 0x644c80, 0x8c5c80, 0xb87478, 0xe0986c, 0xf4bc78, 0x283868, 0x2c3c70, 0x34487c, 0x7c5480, 0x182048, 0xb06878]
 EDGE, FAR3, FAR2, FAR1, PLUM, DEEP, ROSE = 8, 9, 10, 11, 12, 13, 14  # 0 to 7: the sky, from the top down
 SEA = 83
@@ -25,4 +25,4 @@ def paint():
     for y, n, c, a, b in ((85, 8, ROSE, 10, 40), (87, 5, ROSE, 6, 22), (90, 6, ROSE, 8, 30), (94, 5, PLUM, 8, 26), (99, 4, PLUM, 6, 20), (105, 3, PLUM, 6, 18)):
         for x in np.linspace(0, W, n, endpoint=False) + r.integers(0, int(W / n * .7), n): p.rect(int(x), y, int(x) + int(r.integers(a, b)), y + 1, c)
     return p
-if __name__ == '__main__': paint().save(sys.argv[1])
+if __name__ == '__main__': birds.settle(paint(), 'openwater').save(sys.argv[1])

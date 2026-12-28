@@ -4,7 +4,7 @@ turn up there.
 python3 finds_beach.py OUT.png CAST.png    writes both pictures and prints the page's tables
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from finds import *; import beach, chorus_sea
+from finds import *; import birds; import beach, chorus_sea
 
 SUN = Light(118, 0xd8a0a0, .38, 0xffc890, .55, .34, 0xc87870)
 WOOD, RED, PALE = 0x54382c, 0xc85444, 0xe4d8d0
@@ -66,4 +66,4 @@ def fern(s, k): s.put(grab(beach, ((225, 0, 250, 30), (257, 0, 282, 30))[k], 0xf
 
 THINGS = [Thing(lighthouse, haze=.10), Thing(kite), Thing(sailboat, haze=.18), Thing(turtle, 3, foot=126), Thing(buoy, 5, .12, shape=(2,)), Thing(jellyfish),
           Thing(castle, 3, foot=147, shape=(1,)), Thing(fern, 2, foot=147)]
-if __name__ == '__main__': main(paint, THINGS, SUN)
+if __name__ == '__main__': main(lambda: birds.settle(paint(), 'finds_beach'), THINGS, SUN)
