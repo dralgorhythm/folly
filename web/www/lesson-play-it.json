@@ -1,7 +1,7 @@
 {"title":"Play it","song":"DEMO","steps":[
 {"say":"Press {key 1}. The demo starts small: a kick, a hat, a bass and a few notes.","do":[{"key":1}],"bars":3},
 {"say":"The ten keys under the screen are lanes. Tap {lane 2} and {lane 9} to play along.","do":[{"lane":2},{"lane":9}],"bars":2},
-{"say":"Hold {key 13} for a bar and the band builds up. Let go and it lands on the one.","do":[{"key":13,"hold":true}],"bars":2},
+{"say":"Hold {key 13} for a bar to build up. Let go and it lands on the one.","do":[{"key":13,"hold":true}],"bars":2},
 {"say":"Press {key 8}. The next part waits for this one to end: NEXT counts the bars.","do":[{"key":8,"on":[0,27]}],"bars":5},
 {"say":"Tap {lane 3}, then press {key 18}. These fireflies are playing that lane.","do":[{"lane":3},{"key":18}],"bars":2},
 {"say":"Turn COUPLING up. The fireflies start to blink together, and the hat follows them.","do":[{"knob":6,"from":0.000,"to":0.529,"on":[11,18]}],"bars":4}

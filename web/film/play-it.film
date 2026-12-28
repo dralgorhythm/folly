@@ -18,7 +18,7 @@ press LANE 9
 wait 0.8
 press LANE 9
 bars 2
-say Hold {FILL}[, the F on the left,] for a bar and the band builds up. Let go and it lands on the one.
+say Hold {FILL}[, the F on the left,] for a bar to build up. Let go and it lands on the one.
 hold FILL
 bars 1
 let FILL

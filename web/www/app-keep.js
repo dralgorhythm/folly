@@ -27,7 +27,7 @@ export function createKeeper({ send, toast, again = () => location.reload() }) {
     copy(m) { download(m.blob, "My Folly.folly"); },
     copied(m) {
       if (!m.why) { again(); return; }
-      toast(m.why === "cut short" ? "That copy is incomplete. Nothing here has changed." : "That file is not a copy of Folly's songs. Nothing here has changed.", 6000);
+      toast(m.why === "cut short" ? "That copy is cut short. Nothing here has changed." : "That file is not a copy of Folly's songs. Nothing here has changed.", 6000);
     },
     wire() {
       const pick = $("#copyFile");
