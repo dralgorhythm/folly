@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: How to add something yourself
+    url: https://github.com/dralgorhythm/folly/blob/main/CONTRIBUTING.md
+    about: What to bring and what we can take. A Starter or a kit needs no C++, and something small needs no issue.

@@ -1,0 +1,38 @@
+name: An idea, or something to add
+description: A World, an engine, an effect, a Starter, a kit, a card, or a change to how Folly plays
+labels: [enhancement]
+body:
+  - type: textarea
+    id: play
+    attributes:
+      label: What could a player do with it?
+      description: What you would press or turn, what you would hear and see. A song or an instrument that does it helps.
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is it?
+      options:
+        - A World
+        - An engine or an effect
+        - A Starter, kit, card, preset or sample pack
+        - A change to something Folly does already
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: who
+    attributes:
+      label: Would you like to make it?
+      options:
+        - Yes, and I know where to start
+        - Yes, with some help
+        - No, it's an idea
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Does it use anybody else's sounds, pictures or code?
+      description: Where it comes from, and its licence.
