@@ -8,13 +8,15 @@ draft: This is the new manual, written while the last features land.
 
 Neighbours live along the water. Invite a few onto your Ground, and play whatever is in your Hand.
 
-The neighbours are the **worlds**: a pond of fireflies, a pile of sand, a ring road full of cars. Each runs by its own rules, and its hits become your rhythm. When one plays something you like, one key keeps it. A **Ground** is one part of a song, with room for {{word:worlds at once}} of them. Your **hand** is ten cards, each a change you can play and take back. And a lane needs none of these: play it like a drum pad, or write its steps.
+- The neighbours are the **worlds**: a pond of fireflies, a pile of sand, a ring road full of cars. Each runs by its own rules, and its hits become your rhythm. When one plays something you like, one key keeps it.
+- A **Ground** is one part of a song: ten lanes, with room for {{word:worlds at once}} worlds.
+- Your **hand** is ten cards, each a change you can play and take back.
 
-Nothing needs a computer, and the music never stops while you work on it.
+A lane needs none of these. Play it like a drum pad, or write its steps. Nothing needs a computer, and the music never stops while you work.
 
 Folly builds on the original Drumboy Pro firmware by Randomwaves and on Nemesis by Ulf Sandfrost. It is an independent project, not made or supported by Randomwaves. {{ref:credits}} says whose work is in it.
 
-> How this manual shows things: A key looks like {{key:PLAY}}: what is printed on it, then what Folly calls it. Where two keys carry the same mark, it says which one, as in {{key:PROJECTS}} and {{key:FILL}}. A knob looks like {{knob:HOME/TEMPO}}, by the name the screen gives it at that moment. `WORDS LIKE THIS` are on the screen.
+> How to read this: {{key:PLAY}} is a key: the mark printed on it, then its name. Two keys can carry the same mark, so {{key:PROJECTS}} and {{key:FILL}} say where they are. {{knob:HOME/TEMPO}} is a knob, by its name on the screen. `WORDS LIKE THIS` are on the screen. {{key:SHIFT}} + {{key:OK}} means hold the first and press the second.
 
 ## disclaimer | Read this first
 
@@ -58,15 +60,15 @@ It takes about ten minutes and a computer. [The install page](install.html) has 
 
 {{shot:play_demo|Home. Ten lanes, the hits they play, and eight knobs.}}
 
-1. Switch on and wait for the word to light up. The first time it is evening, and somebody knocks ({{ref:shore}}). Any key but a lane key goes on from there. A demo is loaded: it is the song `DEMO`, the first on the shelf.
+1. Switch on. The first time it is evening, and somebody knocks ({{ref:shore}}). Press any key but a lane key to go on. The song `DEMO` is loaded.
 2. Press {{key:PLAY}}.
 3. Tap the lane keys. Each one plays its sound and picks its lane.
 4. Hold {{key:FILL}} for a bar and let go. The band lifts, and lands on the one.
-5. Press {{key:FACE ON}}. The next part of the song waits for this one to end, then takes over.
+5. Press {{key:FACE ON}}. The next part of the song comes in when this one ends.
 6. Tap lane key 3 and press {{key:WORLD}}. Those fireflies are playing that lane.
 7. Turn `COUPLING` up. They start to blink together, and the hat follows them.
 
-You cannot break it. To start again, open {{key:PROJECTS}} and load `DEMO` once more. If you hold {{key:SHIFT}} while you switch on, you always get the demo.
+You cannot break it. To start again, load `DEMO` from {{key:PROJECTS}}, or hold {{key:SHIFT}} while you switch on.
 
 :::web
 The same in a minute: [the first lesson](index.html#play-it). No Drumboy yet? [Play online](online.html).
@@ -74,15 +76,15 @@ The same in a minute: [the first lesson](index.html#play-it). No Drumboy yet? [P
 
 ## first | Make a first beat
 
-1. Open {{key:PROJECTS}}, turn {{knob:PROJECTS/ROW}} to `EMPTY SONG`, one step before the new songs, and press {{key:OK}}. Press {{key:HOME}}, then {{key:PLAY}}. Ten sounds and no notes: you hear nothing yet.
-2. Tap lane key 1, the kick. Hold {{key:SHIFT}} and press {{key:STEPS}}: its page opens, and the lane keys are its steps now. Press 1 and 5. {{key:FACE ON}} goes to the next eight: 1 and 5 again, and the kick is on every beat.
-3. Hold {{key:SHIFT}} and tap lane key 3, the hat. Turn {{knob:STEPS/HITS}} to 7, and the hits spread out evenly.
-4. Now lane 2, the clap: hold {{key:SHIFT}} and tap its key. Give it two hits, and turn {{knob:STEPS/ROTATE}} until they answer the kick.
+1. Open {{key:PROJECTS}}, turn {{knob:PROJECTS/ROW}} to `EMPTY SONG`, one step before the new songs, and press {{key:OK}}. Press {{key:HOME}}, then {{key:PLAY}}. There are no notes yet, so you hear nothing.
+2. Tap lane key 1, the kick. {{key:SHIFT}} + {{key:STEPS}} turns the lane keys into its steps: press 1 and 5. {{key:FACE ON}} goes to the next eight: 1 and 5 again, and the kick is on every beat.
+3. {{key:SHIFT}} + lane key 3 picks the hat. Turn {{knob:STEPS/HITS}} to 7, and the hits spread out evenly.
+4. {{key:SHIFT}} + lane key 2 picks the clap. Give it two hits, and turn {{knob:STEPS/ROTATE}} until they answer the kick.
 5. Want another sound? Press {{key:SOUNDS}}, turn {{knob:SOUNDS/SCROLL}}, listen, and press {{key:OK}}.
-6. Now give a lane to a world. Pick a lane with nothing on it, press {{key:WORLD}} and turn {{knob:WORLD/LANE IN}} until you like the look of one. The lane is the world's to play.
-7. Did the world play something good? Press {{key:PRINT}}. What the lane just played is now its steps, and yours to edit.
+6. Pick a lane with nothing on it, press {{key:WORLD}} and turn {{knob:WORLD/LANE IN}} until you like the look of a world. It plays the lane now.
+7. Heard something good? Press {{key:PRINT}}, and what the lane just played becomes steps you can edit.
 
-Rather begin with something? The songs from `NEW 1` on are Starters: a small beginning, each with a kit, an idea and a few cards. They stand in six packs, and {{knob:PROJECTS/PACK}} goes from one to the next. {{key:OK}} loads one, and {{key:PLAY}} plays it. Bare Bones, in the pack `WORKBENCH`, is the plainest: a kick, a snare and a hat.
+Rather begin with something? From `NEW 1` on, the songs are Starters: a kit, an idea and a few cards. {{knob:PROJECTS/PACK}} goes through their six packs, {{key:OK}} loads one, and {{key:PLAY}} plays it. Bare Bones, in the pack `WORKBENCH`, is the plainest: a kick, a snare and a hat.
 
 :::web
 Steps 1 to 4 are a lesson too: [Make a beat](index.html#make-a-beat).
@@ -90,9 +92,9 @@ Steps 1 to 4 are a lesson too: [Make a beat](index.html#make-a-beat).
 
 ## keep | Keep it
 
-Folly keeps what you are doing. When nothing plays and your hands are still, it writes the song to the card, and it is there when you switch on again. While the music plays it writes every 20 seconds or so. Stop the music before you switch off and you lose nothing.
+Folly keeps the song you are on by itself: when nothing plays and your hands are still, and every 20 seconds or so while the music plays. It is there when you switch on again. Stop the music before you switch off and you lose nothing.
 
-To put a song on the shelf, hold {{key:SHIFT}} and press {{key:OK}}, on any page. From `DEMO` or a new song it goes into the first empty slot. A song you saved before asks first, and {{key:OK}} once more saves over it. To name it, open {{key:PROJECTS}}, turn {{knob:PROJECTS/CURSOR}} and {{knob:PROJECTS/CHARACTER}} on its row, then save it again.
+To put a song on the shelf, press {{key:SHIFT}} + {{key:OK}} on any page. `DEMO` or a new song goes into the first empty slot. A song you saved before asks first, and {{key:OK}} saves over it. To name it, open {{key:PROJECTS}}, turn {{knob:PROJECTS/CURSOR}} and {{knob:PROJECTS/CHARACTER}} on its row, then save it again.
 
 {{ref:projects}} has the rest.
 
@@ -162,66 +164,65 @@ A comma means "then". A plus means "at the same time": hold the first, press the
 
 The ten keys under the screen are the **lanes**, one sound each. The keys on the right open **pages**. The keys on the left play, record and edit.
 
-- A page key opens its page, for the lane you picked. It opens on the page of its own you left it on. The same key again goes back to the page before, and {{key:HOME}} always goes home.
-- The lane keys are the ten lanes on **every** page: a key plays its lane and picks it. Hold {{key:SHIFT}} and it picks without a sound. On {{key:MIX}} it only picks.
-- **Hold** a key, and they are what that key has: its steps with {{key:STEPS}}, its notes with {{key:NOTES}}, the chords with {{key:HARMONY}}, the Grounds with {{key:HOME}}, your cards with {{key:HAND}}. Let go, and they are the lanes again.
-- To keep both hands free, hold {{key:SHIFT}} and press {{key:STEPS}}, {{key:NOTES}} or {{key:HARMONY}}, and they stay steps, notes or chords. The same again, {{key:HOME}}, or a page they have no meaning on, and they are the lanes. The line at the bottom always names what the ten keys are.
-- {{key:SHIFT}} is **everybody**: hold it first, and the next key works on all ten lanes, or on the whole song, instead of the one lane you picked.
-- Only need a page for a moment? Hold its key, turn what you came for, and let go. This works with {{key:MIX}}, {{key:WORLD}}, {{key:STEPS}}, {{key:NOTES}} and the three sound pages.
-- {{key:FACE BACK}} and {{key:FACE ON}} move along what the page has: its other faces, one for each dot between the two arrows in the line at the bottom, or the things in a row, with a count there such as `2/4`. On HOME that is the Ground, on {{key:STEPS}} the steps, on {{key:NOTES}} the hits, on {{key:HAND}} the cards, on the song's page its parts, and on {{key:SOUNDS}} and {{key:PROJECTS}} the shelf. Faces go round, and a row stops at both ends. Neither takes you to another key's page.
-- {{key:LANE UP}} and {{key:LANE DOWN}} change the lane and stay, on every page.
-- {{key:COPY}}, {{key:PASTE}} and {{key:CLEAR}} are for the lane you picked, on every page. Hold one and tap a lane key, and it works on that lane. Hold one and press {{key:OK}}, and it works on the one thing the page marks: a step, a chord, an effect, a card, a part of the song or a tape. {{key:PRINT}} keeps what the lane just played as its steps, on every page too.
+### Pages
+- A page key opens its page, for the lane you picked, the way you left it. The same key again goes back to the page before, and {{key:HOME}} always goes home.
+- Only need a page for a moment? Hold its key, turn a knob, and let go. This works with {{key:MIX}}, {{key:WORLD}}, {{key:STEPS}}, {{key:NOTES}}, {{key:EXCITE}}, {{key:BODY}} and {{key:COLOUR}}.
+- {{key:FACE BACK}} and {{key:FACE ON}} move along what a page has: the Grounds on HOME, eight steps on {{key:STEPS}}, the hits on {{key:NOTES}}, the chords on {{key:HARMONY}}, the worlds on {{key:WORLD}}, the cards on {{key:HAND}}, the parts of a song, and the shelves of {{key:SOUNDS}} and {{key:PROJECTS}}. A row stops at both ends. On other pages they go round its faces, one for each dot between the two arrows at the bottom of the screen.
+- {{key:LANE UP}} and {{key:LANE DOWN}} change the lane, and the page stays.
 - {{key:OK}} says yes to whatever is marked. It never takes you to another kind of page.
-- The eight knobs are the eight names on the screen, four along its top and four along its bottom. A dim name does nothing right now; turn it and the screen says why.
+
+### Lane keys
+- A lane key plays its lane and picks it, on every page. On {{key:MIX}} it only picks, and with {{key:SHIFT}} it picks without a sound.
+- **Hold** a key and they are what that key has: steps with {{key:STEPS}}, notes with {{key:NOTES}}, chords with {{key:HARMONY}}, Grounds with {{key:HOME}}, cards with {{key:HAND}}.
+- To keep both hands free, press {{key:SHIFT}} + {{key:STEPS}}, {{key:NOTES}} or {{key:HARMONY}}, and they stay that way. The same again, {{key:HOME}}, or a page they have no meaning on makes them lanes again. The line at the bottom always says what they are.
+
+### Copy, paste, clear, print
+- {{key:COPY}}, {{key:PASTE}}, {{key:CLEAR}} and {{key:PRINT}} work on the lane you picked, on every page. Hold one and tap a lane key, and it works on that lane.
+- Hold {{key:COPY}}, {{key:PASTE}} or {{key:CLEAR}} and press {{key:OK}}, and it works on the one thing the page marks: a step, a chord, an effect, a card, a part of the song or a tape.
+
+### Knobs
+The eight knobs are the eight names on the screen, four along the top and four along the bottom. Turn slowly for one at a time, or quickly to go from end to end. A dim name does nothing right now; turn it and the screen says why.
+
+To put a knob of a sound, an effect, the mix or a world back to its plain setting, hold {{key:CLEAR}} and turn it a little.
+
+Most pages have more knobs **behind** these. Hold {{key:KNOBS}} to reach them. Tap it and they stay, from lane to lane, until you tap it again or open another page. A page with nothing behind says so.
+
+- HOME: `SWING`, `ALL RESO`, `ALL PUMP` and `WIDTH`, and the lane's `REVERB`, `RESO`, `PUMP` and `PAN`. {{key:HAND}} has the same top four, and `LANDS`.
+- {{key:MOD}}: what each mover moves, and what moves it.
+- {{key:MIX}}: `WIDTH` behind `PAN`, and `LOW FREQ` and `HIGH FREQ` behind `LOW` and `HIGH`. On `EQ`, the `EQ` of the whole mix.
+- {{key:EXCITE}}: `TYPE`, behind the top left knob, which puts the lane on another engine. A PRISM lane has its second oscillator there, all but the `TUNE`, and a DRUM lane has more knobs for its sound.
+- {{key:BODY}}: the second filter of a PRISM lane.
+- {{key:COLOUR}}: the `GRIT` page of a PRISM or a sampler lane.
+- {{key:STEPS}}: `ROTATE` behind `FILL`, on a lane that plays a phrase.
+- {{key:WORLD}}, {{key:FX}} and the gold effects: how the world runs, which effect, which model.
+- `SONG`: the changes in the part you picked.
+
+### SHIFT: everybody
+A key alone is for the lane you picked. Hold {{key:SHIFT}} first, and it is for all ten lanes or the whole song:
+
+- {{key:MUTE}}: **the break**. All ten lanes go quiet on the bar line. {{key:MUTE}} or {{key:UNDO}} brings them back on a later one, and {{key:MUTE}} held with a lane key brings back that lane alone. A lane you muted yourself stays muted.
+- {{key:PLAY}}: the whole song, from its first part. Alone it plays the Ground you are on.
+- {{key:COPY}}: the whole Ground. {{key:PASTE}} puts it into the next empty one, never over another, and goes there. {{key:CLEAR}}, twice, empties a Ground.
+- {{key:PRINT}}: what all ten lanes just played becomes a Ground of its own.
+- {{key:COLOUR}}, {{key:MOD}}, {{key:FX}} and {{key:MIX}}: the same page for the **whole mix**, in gold.
+- {{key:HOME}}, {{key:SOUNDS}}, {{key:HAND}} and {{key:PROJECTS}}: the pages `SONG`, `KITS`, `FINDS` and `MIDI`.
+
+A key with nothing for everybody does what it does alone. {{ref:sheet}} has them all. Or tap {{key:SHIFT}}, and the screen shows what every key does:
+
+{{shot:shift_map|Each key's name, and its second job under it.}}
 
 ### The line at the bottom
 {{shot:next_both|What plays, where you are, your ten lanes, and what comes next.}}
 
-One line runs along the bottom of every page, over the lower knobs. Its parts always stand in the same place:
-
 - **What plays**: the tempo, the Ground and the bar. `G1 2.1` is Ground 1, bar 2, beat 1.
-- **Where you are**: whose knobs these are, then the page. `LANE 1 KICK · EXCITE` is one lane's, in its colour. `ALL · MIX` is the whole mix, in gold. A page that belongs to neither begins with `GROUND 1` or `SONG`. When Folly has something to tell you, its message stands here, dark on a pale strip.
-- **Your lanes**: a mark for each, lit while the lane sounds. The one you picked stands in a box, and a hollow one is silent.
-- **`NEXT`**: what you asked for and don't hear yet, such as `G2` for a Ground or a lane's number for a mute. A filled sign comes in, a hollow one goes out. The dashes are the beats left to the bar line, and `3 BARS` is how long the Ground that plays still has. With nothing waiting, `NEXT` is not there.
-
-### SHIFT: everybody
-A key alone is for the lane you picked. Hold {{key:SHIFT}} first and the same key is for everybody, on every page:
-
-- {{key:MUTE}}: **the break**. All ten lanes go quiet on the bar line. {{key:MUTE}} brings them back on a later one, and so does {{key:UNDO}}. Hold {{key:MUTE}} and tap a lane key, and that lane comes back alone. Nothing is written: a lane you muted yourself stays muted.
-- {{key:PLAY}}: the whole song, from its first part. Alone it plays the Ground you are on.
-- {{key:OK}}: save the song.
-- {{key:COPY}}: the whole Ground. {{key:PASTE}} puts it into the next empty one and goes there, and never over one with music in it. {{key:CLEAR}}, twice, empties a Ground.
-- {{key:PRINT}}: what all ten lanes just played becomes a Ground of its own.
-- {{key:FILL}}: everybody comes down instead of up.
-- {{key:COLOUR}}, {{key:MOD}}, {{key:FX}} and {{key:MIX}}: the same page for the **whole mix**, in gold.
-- {{key:HOME}}: `SONG`, all the Grounds in a row. {{key:SOUNDS}}: `KITS`, ten sounds at once. {{key:HAND}}: `FINDS`, everything there is to try. {{key:PROJECTS}}: `MIDI`, the sockets and the other machines.
-- {{key:STEPS}}, {{key:NOTES}}, {{key:HARMONY}} and {{key:WORLD}}: the lane keys stay theirs.
-- {{key:REC}}: records sound. {{key:UNDO}}: brings back what you took back.
-- A lane key: picks that lane without a sound.
-
-A key that has nothing for everybody does what it does alone. Lost? Tap {{key:SHIFT}}, and the screen draws the whole panel, with every key's name and its second job.
-
-{{shot:shift_map|Tap SHIFT and the screen shows what every key does.}}
-
-### KNOBS
-The key in the bottom left corner is for the knobs. Hold {{key:KNOBS}} and each knob is the one that lies behind it; let go and the first are back. Tap it, and the knobs behind stay, on whichever lane you pick, until you tap it again or open another page. A page with nothing behind its knobs says so. What lies behind is a relative of the knob in front:
-
-- On HOME: `SWING`, `ALL RESO`, `ALL PUMP` and `WIDTH` over the screen, and the lane's `REVERB`, `RESO`, `PUMP` and `PAN` under it. {{key:HAND}} has the same four on top, and `LANDS` last.
-- On {{key:MOD}}: what each mover moves, and what moves it.
-- On {{key:MIX}}: the lane's `WIDTH` behind `PAN`, and behind `LOW` and `HIGH` the `LOW FREQ` and `HIGH FREQ` where they begin. On its `EQ`: the `EQ` of the whole mix, in gold.
-- On the sound pages of a PRISM lane: the second oscillator behind {{key:EXCITE}}, all but its `TUNE`, the second filter behind {{key:BODY}}. A DRUM lane has more of {{key:EXCITE}} there, and {{key:COLOUR}} has the `GRIT` page of a PRISM or a sampler lane.
-- On every page of {{key:EXCITE}}: `TYPE` behind the top left knob, which puts the lane on another engine.
-
-On {{key:WORLD}}, {{key:FX}} and the gold effects it opens a page above the knobs: how the world runs, which effect, which model. Tap it and the choice stays until you tap again; hold it and the choice closes when you let go. On {{key:STEPS}}, where a phrase plays, it puts `ROTATE` in `FILL`'s place. On the song's page it has the changes in the part you picked.
-
-On every page, a slow turn moves a knob by one with each click, and a quick turn goes from one end to the other.
-
-To put a knob of a sound, an effect, the mix or a world back to its plain setting, hold {{key:CLEAR}} and turn it a little.
+- **Where you are**: whose knobs these are, then the page. `LANE 1 KICK · EXCITE` is one lane's, in its colour. `ALL · MIX` is the whole mix, in gold. `GROUND 1` or `SONG` is neither. Folly's messages stand here too, dark on a pale strip.
+- **Your lanes**: lit while they sound. The one you picked is in a box, and a hollow one is silent.
+- **`NEXT`**: what you asked for and don't hear yet, such as `G2` for a Ground or a lane's number for a mute. A filled sign comes in, a hollow one goes out. The dashes are the beats left to the bar line, and `3 BARS` is how long this Ground still has. With nothing waiting, `NEXT` is not there.
 
 ### The lights
-The light of a lane key says what that key would do right now: hold {{key:FX}} and they show the lanes you have thrown, hold {{key:HOME}} and they show the Grounds with something on them. There a slow blink is the Ground you are on, and a fast one comes on the next bar line.
+A lane key's light says what the key would do now. Hold {{key:HOME}} and they show the Grounds with something on them: a slow blink is the one you are on, a fast one comes next. Hold {{key:FX}} and they show the lanes you have thrown.
 
-The bar on the left of the panel is the volume. The bar on the right counts the bar and shows how much Energy there is. Its top light blinks while something waits for the bar line, and the whole bar flashes when it lands. With {{key:REC}} on, it starts full and empties.
+The bar on the left is the volume. The bar on the right counts the bar and shows the Energy. Its top light blinks while something waits for the bar line, and all of it flashes when that lands. With {{key:REC}} on, it starts full and empties.
 
 # Rhythm
 
@@ -231,203 +232,220 @@ The bar on the left of the panel is the volume. The bar on the right counts the 
 
 Home is where you play. Each row is a lane, with its hits from left to right.
 
-What you turn, you see. The four knobs over the screen are the whole band's: `TEMPO` is the light that runs along the embers at the top once a bar, `ALL FILTER` takes the light from every row, and `ENERGY` stokes the embers. The four under it belong to the lane you picked and carry its number: `LEVEL` lights the row, `FILTER` takes that light from the top or the foot, `DELAY` puts echoes after its hits, and `THIN` dims the hits it rests.
+The four knobs along the top are the whole band's, and the screen shows what they do: `TEMPO` is the light that runs along the embers once a bar, `ALL FILTER` takes light from every row, and `ENERGY` stokes the embers. The four along the bottom belong to the lane you picked and carry its number: `LEVEL` lights the row, `FILTER` darkens it from the top or the foot, `DELAY` puts echoes after its hits, and `THIN` dims the hits it rests.
 
 {{knobs:HOME}}
 
-- A lane key plays its sound and picks it, here and on every page but {{key:MIX}}, where it only picks, so you can turn a knob and hear it with the song stopped. With {{key:SHIFT}} it picks without a sound.
-- {{key:MUTE}} silences the lane at the next bar, or sooner if you set {{key:HAND}}'s `LANDS` so. **Hold** {{key:MUTE}} and tap lane keys to silence those lanes together, and again to bring them back. A mute stays when the next Ground comes.
-- {{key:COPY}} and {{key:PASTE}} copy a lane's rhythm to another lane. The sound stays where it is. To paste on several lanes, hold {{key:PASTE}} and tap their keys. {{key:COPY}}, {{key:CLEAR}} and {{key:PRINT}} take lane keys the same way.
-- {{key:CLEAR}} asks, by the lane's name, and pressed again it empties that lane: its steps, and the phrase or the world that plays it. The sound stays. Held with a lane key it empties that lane at once, and {{key:UNDO}} brings it back.
+- **Mute**: {{key:MUTE}} silences the lane at the next bar. Hold it and tap lane keys to silence several together, and again to bring them back. A mute stays when the next Ground comes. {{key:HAND}}'s `LANDS` makes it land sooner.
+- **Copy a rhythm**: {{key:COPY}} takes the lane's rhythm, and {{key:PASTE}} puts it on another lane, which keeps its own sound. For several lanes, hold {{key:PASTE}} and tap their keys.
+- **Empty a lane**: {{key:CLEAR}} asks, and pressed again it takes the steps, and the phrase or world that plays the lane. The sound stays. Held with a lane key it doesn't ask. {{key:UNDO}} brings it all back.
 
 ### Thin a lane
-{{knob:HOME/THIN}} plays less of the lane you picked. Turn it up and the lane's weakest hits rest first, then the next weakest. The strongest always play. How strong a hit is comes from how loud it is and where in the bar it falls, against the others of its own lane.
+Turn {{knob:HOME/THIN}} up and the lane's weakest hits rest, one more with each click. The strongest always play. How strong a hit is comes from how loud it is and where in the bar it falls.
 
-Nothing you wrote changes: turn it back and every hit is there again. It works on steps, a rhythm, a phrase and a world alike. One click is one hit: it reads `12 OF 16`, or a percentage when a world plays, whose hits nobody can count beforehand. The number belongs to the Ground, so a break can be thin and the lift full. {{key:PRINT}} keeps what you hear.
+Nothing you wrote changes: turn it back and every hit is there again. It works on steps, phrases and worlds alike, and each Ground has its own setting, so a break can be thin and the lift full. {{key:PRINT}} keeps what you hear.
 
-A lane that follows another has no THIN of its own: thin the lane it follows. A loop in SYNC has no hits to rest.
+It reads `12 OF 16`, or a percentage when a world plays. A lane that follows another has no THIN of its own, so thin the lane it follows. A loop in SYNC has no hits to rest.
 
 ### Swing
-`SWING` pushes every second step late. On HOME, hold {{key:KNOBS}} and turn {{knob:HOME/TEMPO}}'s knob. It is on {{key:HAND}} too.
+`SWING` pushes every second step late. It is behind {{knob:HOME/TEMPO}}: hold {{key:KNOBS}} and turn. {{key:HAND}} has it too.
 
 ### Grounds
-A song has {{word:grounds}} **Grounds**. A Ground is one part of the song: all ten lanes, up to four worlds and their chords. On HOME, {{key:FACE BACK}} and {{key:FACE ON}} move between them. While the music plays they skip the empty ones, and the next one waits for this one to end. `NEXT` counts the bars. From any page, hold {{key:HOME}} and tap lane key 1 to 10 to go straight to that Ground.
+A **Ground** is one part of a song: its lanes, up to four worlds, and its chords. A song has {{word:grounds}}.
 
-Some Starters bring their next parts with them: Ground 2 lifts the song and Ground 3 breaks it down. Go to the break, hold {{key:FILL}} for its last bar, and go back to the lift.
+- **Go to the next**: {{key:FACE BACK}} and {{key:FACE ON}}. While the music plays they skip the empty ones, and the new Ground waits for this one to end. `NEXT` counts the bars.
+- **Go straight to one**: hold {{key:HOME}} and tap lane key 1 to 10, from any page.
+- **Build the next part from this one**: {{key:SHIFT}} + {{key:COPY}}, then {{key:SHIFT}} + {{key:PASTE}}. The copy goes into the next empty Ground, and you go with it. One {{key:UNDO}} takes back both.
+- **Take it to another song**: load that song and press {{key:SHIFT}} + {{key:PASTE}} there. The Ground plays on that song's sounds, and brings its own for lanes that have none.
+- **Empty it**: {{key:SHIFT}} + {{key:CLEAR}}, twice. The sounds stay.
 
-To build the next part from this one, hold {{key:SHIFT}} and press {{key:COPY}}, then {{key:PASTE}}. The copy goes into the next empty Ground, and Folly goes there with you; one {{key:UNDO}} takes back both. It works in another song as well: there the Ground plays on that song's sounds, and brings its own for lanes that have none. While the song plays, a Ground you turn to waits for its line: a lane pasted straight after onto the one it came from goes to the Ground that waits, and the message names it. {{key:SHIFT}} with {{key:CLEAR}}, twice, empties a Ground; the sounds stay.
+In some Starters, Ground 2 lifts the song and Ground 3 breaks it down. Go to the break, hold {{key:FILL}} for its last bar, and go back to the lift.
+
+To carry one lane into the next Ground while the music plays, copy it, turn to that Ground, and paste it on the same lane. The message names the Ground it went to.
 
 ## step | Steps
 
-{{shot:step1|The lane you picked has the open room. A lantern is a note.}}
+{{shot:step1|A room for each lane, and yours is the open one. Lanterns hang higher for high notes, wider for long ones, bigger for loud ones.}}
 
-{{key:STEPS}} is when a lane plays. It is a house, with a room for each lane, and the lane you picked has the open one. Each lantern in it is a note: as high as it sounds, as long as it is held, as big as it is loud. The windows in the roof are the lane's bars, and the one you are in is lit.
+{{key:STEPS}} shows when a lane plays.
 
-Hold {{key:STEPS}}, and lane keys 1 to 8 turn the eight steps over their numbers on or off. Hold {{key:SHIFT}} and press {{key:STEPS}}, and they stay steps until you do it again. {{key:FACE BACK}} and {{key:FACE ON}} go eight steps back or on. Press twice for a bar. Every lane can have its own length, up to {{n:steps}} steps, with {{knob:STEPS/LENGTH}}. The Ground is as long as its longest lane.
+- **Write**: hold {{key:STEPS}} and tap lane keys 1 to 8. {{key:SHIFT}} + {{key:STEPS}} keeps the keys as steps, and the same again lets them go.
+- **Move**: {{key:FACE BACK}} and {{key:FACE ON}} go eight steps, half a bar. The lit window in the roof is the bar you are in.
+- **Length**: {{knob:STEPS/LENGTH}} goes up to {{n:steps}} steps. Each lane has its own, and the Ground is as long as the longest.
 
-The knobs are the whole lane's: what plays it, and how. {{ref:source}} has them.
+The house follows the music until you touch a step. {{key:STEPS}} sends it back.
 
-A lantern drawn faint is left out right now, by its {{knob:STEPS HELD/ENERGY}} or by {{knob:STEPS HELD/PLAYS}}.
-
-While the song plays, the house goes along with it. The first step you touch stops the house where it is; the music plays on. {{key:STEPS}} goes back to the music.
-
-### One step, or a few
-**Hold** a step, and the knobs are that step's. Let go and they stay with it, so one hand is enough. Press {{key:STEPS}} and they are the lane's again.
+### Change one step
+Press {{key:SHIFT}} + {{key:STEPS}}, then hold a step's key, or several, and the knobs are theirs until you press {{key:STEPS}}. On an empty step, the first turn adds a note.
 
 {{screen:STEPS HELD|With a step held}}
 
-Hold several, and they change together.
+A faint lantern is one that {{knob:STEPS HELD/ENERGY}} or {{knob:STEPS HELD/PLAYS}} leaves out for now. While you hold a step:
 
-- Turn a knob: {{knob:STEPS HELD/VELOCITY}}, {{knob:STEPS HELD/PROB}}, any of them. On an empty step, the first turn puts a note there.
-- {{key:FACE ON}} makes the note a step longer, and {{key:FACE BACK}} a step shorter.
-- {{key:LANE UP}} and {{key:LANE DOWN}} move it an octave.
-- {{key:COPY}} holds the step, and {{key:PASTE}} puts it on another. {{key:CLEAR}} takes it away.
+- {{key:FACE BACK}} {{key:FACE ON}} make it shorter or longer.
+- {{key:LANE UP}} {{key:LANE DOWN}} move it an octave.
+- {{key:COPY}} {{key:PASTE}} {{key:CLEAR}} copy, paste and remove it.
 
-With your finger off it, a step you held stays picked: {{key:OK}} turns it on or off, {{key:COPY}} held with {{key:OK}} takes it along, and {{key:PASTE}} held with {{key:OK}} puts that on the step picked now. {{key:CLEAR}} held with {{key:OK}} takes it away. While the music plays, {{key:OK}} works on a step you picked, never on the one that happens to sound.
+Let go and it stays picked: {{key:OK}} turns it on or off, and {{key:COPY}}, {{key:PASTE}} or {{key:CLEAR}} held with {{key:OK}} still work on it.
 
-A step can keep a sound of its own too, with up to {{word:locks per step}} knobs locked to it:
-
-1. Hold a step and press the key of a sound page. The step's **lock** is open.
-2. Let go of both and turn a knob. The step remembers it; the other steps do not. {{key:CLEAR}} held with {{key:OK}} throws its locks away.
-3. Press {{key:STEPS}} to close the lock.
+### Give one step its own sound
+1. Hold a step and press the key of a sound page.
+2. Let go and turn up to {{word:locks per step}} knobs. Only this step changes. {{key:CLEAR}} held with {{key:OK}} undoes them all.
+3. Press {{key:STEPS}} to finish.
 
 ### Play it in
-While a Ground plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. What you play is written into the steps, timing and all. A step you hit plays once, every time, from then on, whatever chance, Energy or roll it had. {{key:REC}} again ends it, and so does {{key:STOP}}. Pressed while the song is stopped, it waits for {{key:PLAY}}. You can also hold {{key:REC}} for just the hits you want; press {{key:PLAY}} while you hold it, and the recording stays on when you let go.
+1. Press {{key:PLAY}}, then {{key:REC}}, and tap the lanes on {{key:HOME}}. Your timing is kept.
+2. Press {{key:REC}} or {{key:STOP}} to end.
 
-On a lane that plays a phrase or another lane, a step you write is not heard, and the screen says so. Press {{key:PRINT}} while it plays, and what it plays becomes steps. Or turn {{knob:STEPS/PATTERN}} to `YOUR STEPS`, and the lane plays only what you write.
+For just a few hits, hold {{key:REC}} instead, and add {{key:PLAY}} to stay recording. Pressed while stopped, {{key:REC}} waits for {{key:PLAY}}. A step you play over loses its chance, Energy and roll. While the whole song plays, {{key:REC}} records your performance: {{ref:song}}.
 
-A lane in a world keeps its steps underneath, and you can go on writing them. They are heard when the lane comes out, or when you let them play too: {{ref:worlds}}.
-
-When the whole song plays, {{key:REC}} records your performance instead: {{ref:song}} has it.
+> Can't hear your steps?: Something else plays the lane, and the screen says what. {{key:PRINT}} turns it into steps. For a phrase or another lane, {{knob:STEPS/PATTERN}} on `YOUR STEPS` brings yours back. In a world they wait underneath: {{ref:worlds}}.
 
 ## notes | Notes
 
-{{key:NOTES}} is which notes a lane plays. Hold it, and the lane keys are a keyboard. Hold {{key:SHIFT}} and press it, and they stay one. 1 to 8 are the song's scale, and 9 and 10 move them an octave down or up. Without a scale they are the white keys. {{key:SHIFT}} held makes a key a semitone higher. On a lane that follows the key or the chords, no note is wrong; {{ref:harmony}} explains.
+{{key:NOTES}} is which notes a lane plays. Hold it and the lane keys are a keyboard; {{key:SHIFT}} + {{key:NOTES}} keeps them one. Keys 1 to 8 are the song's scale, or the white keys if it has none. 9 and 10 go an octave down and up. {{key:SHIFT}} held makes a key a semitone higher. On a lane that follows the key or the chords, no note is wrong: {{ref:harmony}} explains.
 
 {{knobs:NOTES}}
 
-A key only plays, until you ask it to write:
+The keys only play, until you ask them to write:
 
-- {{key:FACE BACK}} and {{key:FACE ON}} pick a hit. The next key gives it its note, and the knobs are that hit's. Press {{key:NOTES}} and they are the lane's again.
-- With {{key:REC}} on and the song stopped, each key writes the step after the last. {{key:OK}} takes the last one off. For a long note, hold its key and press {{key:FACE ON}}: each press makes it a step longer, up to four bars.
+- **Change a hit**: pick it with {{key:FACE BACK}} or {{key:FACE ON}}. The next key gives it its note, and the knobs are that hit's until you press {{key:NOTES}}.
+- **Write one note after another**: with the song stopped, press {{key:REC}}. Each key fills the next step, and {{key:OK}} takes the last one off. For a long note, hold its key and press {{key:FACE ON}}: each press adds a step, up to four bars.
 
 ### Record a melody
-1. Pick a lane that is empty or that you can spare. Press {{key:SOUNDS}}, turn {{knob:SOUNDS/ROLE}} to `LEAD`, find a sound with {{knob:SOUNDS/SCROLL}} and press {{key:OK}}. If the shelf is empty, the lane plays samples: hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}} to `PRISM` first.
-2. Hold {{key:SHIFT}} and press {{key:NOTES}}. The lane keys are its notes now.
-3. Press {{key:PLAY}}, then {{key:REC}}, and play. A note sounds until you let its key go. Stay on this page: on {{key:HOME}} a lane key plays only the lane's own note.
+1. Pick a lane you can spare. Press {{key:SOUNDS}}, turn {{knob:SOUNDS/ROLE}} to `LEAD`, find a sound with {{knob:SOUNDS/SCROLL}} and press {{key:OK}}. Is the shelf empty? The lane plays samples: hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}} to `PRISM` first.
+2. {{key:SHIFT}} + {{key:NOTES}} makes the lane keys its notes.
+3. Press {{key:PLAY}}, then {{key:REC}}, and play. A note lasts as long as you hold its key. Stay on this page: on {{key:HOME}} a lane key plays only the lane's own note.
 4. Press {{key:REC}} again when you like it. {{key:UNDO}} takes the notes back.
 
-### Chords and arpeggios
-Pick a hit on {{key:NOTES}} with {{key:FACE ON}}, and {{knob:NOTES HELD/CHORD}} makes a chord of it. Its lanterns hang on one string. A chord needs enough voices on the lane; the page warns you when there are too few.
+### Chords and slides
+Pick a hit with {{key:FACE ON}}, and the knobs are its own:
 
 {{screen:NOTES HELD|With a hit picked}}
 
-A hit with no chord has {{knob:NOTES SLIDE/SLIDE}} there. Turn it up, and the note before it bends into it instead of the hit being struck. A note whose {{knob:STEPS HELD/GATE}} ends before the next one lets it strike. With no hit picked, {{knob:NOTES/SLIDE}} is the whole lane's. An arpeggio slides that far too, with {{knob:NOTES ARP/ARP GATE}} at 100%: it takes the knob over while {{knob:NOTES/ARP}} is on.
+- {{knob:NOTES HELD/CHORD}} makes a chord of it, and its lanterns hang on one string. The page warns you when the lane has too few voices.
+- {{knob:NOTES HELD/STRUM}} spreads that chord's notes in time.
+- {{knob:NOTES SLIDE/SLIDE}} takes `STRUM`'s place on a hit with no chord. The note before bends into this one, as long as that note's {{knob:STEPS HELD/GATE}} reaches it.
 
-On a hit with a chord the same knob is {{knob:NOTES HELD/STRUM}}, which spreads the chord's notes in time.
+With no hit picked, {{knob:NOTES/SLIDE}} is for the whole lane. Turn {{knob:NOTES/ARP}} on, and that knob is {{knob:NOTES ARP/ARP GATE}}: at 100% the arpeggio slides as far as you had set.
 
-On a sampler lane, {{key:NOTES}} gives one hit a sample of its own: with the hit picked, the first knob is `STEP` and the name of the folder the sample comes from.
+On a sampler lane the first knob is `STEP` and a folder's name: it gives the hit you picked a sample of its own.
 
 ## source | Where hits come from
 
 {{shot:steps_euclid|A lane fed by EUCLID: four hits in sixteen steps.}}
 
-Every lane has a rhythm of its own. {{knob:STEPS/PATTERN}} on {{key:STEPS}} is where you choose where it comes from.
-
-HOME says who plays the lane you picked, in a line over the rows, with the key that changes it or keeps what it played. A lane can go into a world as well: that is on {{key:WORLD}}, and the lane keeps its own rhythm underneath.
+Turn {{knob:STEPS/PATTERN}} on {{key:STEPS}} to choose what plays the lane:
 
 - `YOUR STEPS`: what you wrote.
-- `EUCLID`: a number of hits, spread evenly. Your own steps wait under them, and `YOUR STEPS` brings them back. Switch a step on or off, and the hits as they stand become your steps.
-- `PHRASE`: a ready-made part that fits the key, or one of your own. On a lane that plays steps, hold {{key:PRINT}} and press {{key:OK}} to keep them as `MINE 1`, for any lane in this song: turn {{knob:STEPS PHRASE/KIND}} to the kind of lane it came from, then {{knob:STEPS PHRASE/PHRASE}}.
+- `EUCLID`: a number of hits, spread evenly. Switch a step on or off, and the hits as they stand become your steps.
+- `PHRASE`: a ready-made part that fits the key, or one of your own.
 - `FOLLOW LANE`: another lane's hits.
 
 {{screen:STEPS EUCLID|With EUCLID}}
 {{screen:STEPS PHRASE|With a phrase}}
 {{screen:STEPS FOLLOW LANE|Following a lane}}
 
-Turn the knob as far as you like: the lane goes on playing what it played until your hand rests, so the patterns you pass are never heard. However many you try, one press of {{key:UNDO}} gives the lane back as it was before you touched the knob. So does turning back: a lane that tried a phrase and returns to `YOUR STEPS` has all its steps, at their own length.
+Nothing changes until your hand rests, so you never hear the patterns you pass. Your own steps wait underneath: turn back to `YOUR STEPS`, or press {{key:UNDO}} once.
 
-### The whole lane, early or late
-{{knob:STEPS/LEAN}} pulls the whole lane early or late, up to half a step each way. A snare a little late drags; a hat a little early pushes. The steps keep their own {{knob:STEPS HELD/NUDGE}}.
-
-{{knob:STEPS/RATE}} plays the steps you wrote at another speed while everything else goes on. `HALF` puts a kick and a snare in half time. `DOUBLE` suits hats. The steps stay as you wrote them, and {{key:HOME}} marks the lane `/2` or `x2`. The Starter FLASH FLOOD does both, in the Grounds after its first.
-
-{{knob:STEPS/LILT}} gives a lane a shape without touching a step. To the right it lifts every third step, so the stress wanders and comes round every three bars. To the left it lifts the beats. The middle is off.
+A world can play the lane too, over all of these: that is on {{key:WORLD}}. HOME always says who plays the lane you picked, over the rows.
 
 ### Keep what you heard
-{{key:PRINT}} takes what the lane just played and makes it the lane's steps. There is nothing to arm: hear it, like it, press it. It keeps one whole time round the Ground, so let it come round once first. A phrase you have just chosen starts on the bar line, and until then there is nothing of it to keep: the screen says so.
+Hear something you like? Press {{key:PRINT}}. What the lane just played becomes its steps, one whole time round the Ground, so let it come round once first. A phrase you have just chosen starts on the bar line; until then there is nothing to keep, and the screen says so.
+
+To make a phrase of your own, open {{key:STEPS}} on a lane that plays steps, hold {{key:PRINT}} and press {{key:OK}}. It becomes `MINE 1`, for any lane in this song. Find it with {{knob:STEPS PHRASE/KIND}} on the kind of lane it came from, then {{knob:STEPS PHRASE/PHRASE}}.
+
+### Shift the whole lane
+- {{knob:STEPS/LEAN}} plays it early or late. A snare a little late drags; a hat a little early pushes. The steps keep their own {{knob:STEPS HELD/NUDGE}}.
+- {{knob:STEPS/RATE}} plays your steps, or the phrase, at another speed while everything else goes on: `HALF` for a half-time kick and snare, `DOUBLE` for hats. {{key:HOME}} marks the lane `/2` or `x2`. The Starter FLASH FLOOD does both, in the Grounds after its first.
+- {{knob:STEPS/LILT}} lifts some hits over others. To the right it is every third step, so the stress wanders and comes round every three bars. To the left it is the beats.
 
 ## worlds | The worlds
 
-A world is a neighbour with one habit: one blinks, one weaves, one rings bells. A lane goes to stay with one, and the world plays it. The lane's own rhythm waits underneath, just as it was.
+A world is a neighbour with one habit: one blinks, one weaves, one rings bells. Send a lane to stay with one, and the world plays it. The lane's own rhythm waits underneath, just as it was.
 
 ### Send a lane into a world
-Pick a lane and press {{key:WORLD}}. The knobs above the screen are the lane's, in its own colour:
+Pick a lane and press {{key:WORLD}}. The knobs along the top are the lane's:
 
-- {{knob:WORLD/LANE IN}} runs along the worlds, with `NO WORLD` before the first. The lane goes in when your hand rests. While the song plays it waits for the bar line, and so does a lane that comes out.
+- {{knob:WORLD/LANE IN}} runs along the worlds, with `NO WORLD` first. The lane goes in when your hand rests, or on the next bar line while the song plays. It comes out the same way.
 - {{knob:WORLD/PART}} is what the lane does there: which firefly, which bell.
-- {{knob:WORLD/STEPS}} is what its own rhythm does meanwhile. `REST` leaves the world alone. `PLAY TOO` plays everything. `ON HITS` plays only where the two meet, and `IN GAPS` only where your steps are silent.
+- {{knob:WORLD/STEPS}} is what its own rhythm does meanwhile. `REST` leaves the world alone, `PLAY TOO` plays everything, `ON HITS` plays only where the two meet, and `IN GAPS` only where your steps are silent.
 - {{knob:WORLD/RANGE}} is how far the world spreads the lane's notes.
 
-Look around as long as you like: every world you pass keeps its settings, and one press of {{key:UNDO}} takes the lane back to where it was.
+Look around as long as you like: every world you pass keeps its settings, and one {{key:UNDO}} takes the lane back to where it was.
 
-### Several lanes at once
-Hold {{key:WORLD}} and tap lane keys. Each lane you tap goes into the world on show, or comes out if it was in one; tap it again before you let go, and it stays where it was. They all move on one bar line, and one {{key:UNDO}} takes them all back.
+To move several lanes, hold {{key:WORLD}} and tap their keys. Each goes into the world on show, or comes out if it was in one. A second tap changes your mind. They all move on one bar line, and one {{key:UNDO}} takes them all back.
 
-A Ground has room for four worlds, and each can play as many lanes as you like. {{key:FACE BACK}} and {{key:FACE ON}} go from one to the next. A fifth has to wait until no lane needs one of the four. To hear four at once, load the Starter Market Day.
+A Ground has room for four worlds, each with as many lanes as you like, and {{key:FACE BACK}} and {{key:FACE ON}} go from one to the next. A fifth has to wait until one of them has no lane left. To hear four at once, load the Starter Market Day.
 
 ### Play it
-The four knobs below the screen are the world's own:
+The knobs along the bottom are the world's own, and each click is a setting you can hear:
 
 {{screen:WORLD|Here Fireflies|Fireflies}}
 
-Each click is the next setting you can hear. A dimmed knob has only one setting for now, as {{knob:Loom/REPEAT}} has on Loom's plain weave.
+A dimmed knob has only one setting for now, as {{knob:Loom/REPEAT}} has on Loom's plain weave.
 
-Tap {{key:KNOBS}} for how the world runs, and tap it again, or {{key:OK}}, to come back. {{knob:WORLD RUNS/PRESET}} sets its knobs to one of four starting points, and {{knob:WORLD RUNS/SEED}} deals it again. Some worlds listen, and {{knob:WORLD RUNS/HEARS}} is the lane they hear.
+Tap {{key:KNOBS}} for how the world runs. Tap it again, or {{key:OK}}, to come back.
 
 {{screen:WORLD RUNS|How it runs|WORLD}}
 
-With {{knob:WORLD RUNS/MISCHIEF}} at 0 a world always does the same thing, so it is safe to build on. A little of it, and no two bars are quite alike.
+With {{knob:WORLD RUNS/MISCHIEF}} at 0 a world always does the same thing, so it is safe to build on. With a little of it, no two bars are quite alike.
 
 {{worlds}}
 
 > About Aftershock: It makes no sound without a lane to listen to. It starts on the first lane that plays; {{knob:WORLD RUNS/HEARS}} moves it to another.
 
-> About Switchyard: It has no hits of its own. A lane that goes in plays its own steps, in the order the trams stand. Hold {{key:WORLD}} and tap the drums, and they all get on, at once: only the other Worlds wait for the bar line.
+> About Switchyard: It has no hits of its own. A lane that goes in plays its own steps, in the order the trams stand. Hold {{key:WORLD}} and tap the drums, and they all get on at once, without waiting for the bar line.
 
-> The doors: Open Switchyard's page, hold {{key:SHIFT}} and press {{key:WORLD}}. While the song plays, lane keys 1 to 8 are its doors. Hold one, and its tram keeps coming until you let go; then the song is where it would have been. 9 swaps two trams, the two you hold if you hold two. 10 sends everyone home. With {{key:SHIFT}} held a key picks its lane.
+> The doors: On Switchyard's page, press {{key:SHIFT}} + {{key:WORLD}}. While the song plays, lane keys 1 to 8 are its doors. Hold one, and its tram keeps coming until you let go; then the song is where it would have been. 9 swaps two trams, the two you hold if you hold two. 10 sends everyone home. {{key:SHIFT}} with a lane key still picks a lane.
 
 ## energy | Energy and FILL
 
-Every hit in Folly has a rank, from the ones that hold the beat up to the ones that only decorate it. **Energy** decides how many ranks you hear. {{knob:HOME/ENERGY}} sets where the Ground rests: `BREAK`, `GROUND`, `LIFT` or `PEAK`. At `PEAK` your steps and phrases also play harder.
+Every hit has a rank, from the ones that hold the beat to the ones that only decorate it. **Energy** is how many ranks you hear. {{knob:HOME/ENERGY}} sets where the Ground rests: `BREAK`, `GROUND`, `LIFT` or `PEAK`, where your steps and phrases also play harder.
 
-- Hold {{key:FILL}} and Energy climbs to the bar line. Let go, and it comes home. Tap a lane key while you hold it to accent that lane.
-- Hold {{key:SHIFT}} with {{key:FILL}} and Energy drains instead, down to the bones.
+- **Build up**: hold {{key:FILL}}, and Energy climbs to the bar line. Let go and it comes home. Tap a lane key meanwhile to accent that lane.
+- **Drain**: hold {{key:SHIFT}} + {{key:FILL}}, and it goes down to the bones.
 
-HOME and the worlds show it as a stage would: light climbs while you hold {{key:FILL}}, and goes down in `BREAK`.
+The light on HOME and in the worlds goes with it: up while you hold {{key:FILL}}, down in `BREAK`.
 
-It works on worlds and on your own steps. A phrase plays as it was written, and only `BREAK` thins it, down to the beats.
+It works on worlds and on your steps. A phrase plays as it was written, and only `BREAK` thins it, down to the beats.
 
 ## harmony | Key and chords
 
 {{shot:harmony|The Ground's chords, tied up along a jetty. You stand at the one the knobs turn.}}
 
-{{key:HARMONY}} has the chords. Each one of the Ground is a boat, as long as it lasts. The lanterns on its mast are its notes, and the round lamp at its stern is its bass. A Ground holds up to {{word:chord slots}} chords, and lanes that follow them move together.
+{{key:HARMONY}} has the Ground's chords, up to {{word:chord slots}} of them. Each is a boat, as long as it lasts. The lanterns on its mast are its notes, and the round lamp at its stern is its bass.
 
 {{knobs:HARMONY/HARMONY}}
 
-- {{key:FACE BACK}} and {{key:FACE ON}} walk along the jetty and stop at its ends, and the chord you reach is heard. The knobs are that chord's own: which chord it is, how it is stacked, how long it lasts and its bass.
-- Past the last chord is the `NEXT` berth. A chord played there with {{key:REC}} on ties up one more. Hold {{key:COPY}} and press {{key:OK}} to take the chord you stand at along, and {{key:PASTE}} with {{key:OK}} ties it up after the one you stand at then. {{key:CLEAR}} with {{key:OK}} unties a chord.
-- {{key:OK}} borrows the chord from the parallel key, which is where the sad ones come from.
-- Tap {{key:KNOBS}} and the knobs are the key, the scale and what the whole Ground has. Tap it again for the chord's own. {{knob:HARMONY GROUND/TURNAROUND}} is there: with it on, the last bar of a held {{key:FILL}} plays the fifth chord, and the bar line comes home.
+- **Walk along them**: {{key:FACE BACK}} and {{key:FACE ON}}. The knobs are the chord's own, and while the song is stopped you hear it.
+- **Add one**: stop the song, go past the last chord to the `NEXT` berth, press {{key:REC}}, hold {{key:HARMONY}} and tap a lane key. Or hold {{key:COPY}} and press {{key:OK}} to take the chord you stand at, and do the same with {{key:PASTE}} to put it after another.
+- **Take one away**: hold {{key:CLEAR}} and press {{key:OK}}.
+- **Borrow one**: {{key:OK}} takes the chord from the parallel key, a sad one in major, a bright one in minor. {{key:OK}} again puts it back.
+- **Set the key**: tap {{key:KNOBS}}, and the knobs are the whole Ground's. Tap it again for the chord's own. Turn on {{knob:HARMONY GROUND/TURNAROUND}} there, and the last bar of a held {{key:FILL}} plays the fifth chord; the bar line comes home.
 
 {{screen:HARMONY GROUND|With KNOBS tapped|HARMONY}}
 
-- **Hold** {{key:HARMONY}} on any page and the lane keys play chords: 1 to 7 are the chords of the key, and 8 is the last one again. They land on the bar, or where {{key:HAND}}'s `LANDS` says, and stay until the Ground's next chord.
-- Hold {{key:SHIFT}} and press {{key:HARMONY}}, and the lane keys stay chords. While the song is stopped you hear each one. With {{key:REC}} on it is written too, where you stand, and you step on to the next.
+### Play the chords
+Hold {{key:HARMONY}} on any page, and lane keys 1 to 7 are the chords of the key. 8 is the last one you played, again. A chord lands on the bar, or where {{key:HAND}}'s `LANDS` says, and stays until the Ground's next chord.
+
+{{key:SHIFT}} + {{key:HARMONY}} keeps the lane keys as chords. While the song is stopped you hear each one. With {{key:REC}} on it is written too, where you stand, and you step on to the next.
 
 ### What a lane follows
-{{knob:NOTES/PITCH}} on {{key:NOTES}} says how a lane's notes are read. `OWN NOTES` plays each note as it was written, whatever the key. `IN KEY` moves a note that is off the scale to the nearest one on it, and `TO CHORD` to the nearest note of the chord. `FOLLOWS KEY` moves the lane's notes when the key or the scale changes, and `FOLLOWS CHORD` moves them with the chords. `AUTO` picks by the kind of sound: a bass follows the chords, a kick does not. With `SCALE` off there is no scale to fit to, so `IN KEY` plays every note as written, and the knob says `IN KEY, SCALE OFF`. None of them rewrites a note: turn `PITCH` back and the lane plays as it did. A lane that plays a world has no notes of its own: there `OWN NOTES`, `IN KEY` and `TO CHORD` put every hit on one note, and the two that follow give it a tune. `BASE` sets where in the key or chord a lane that follows sits, and `ROOT` which octave: the lane counts from the key note at or under its `ROOT`. So when the key moves up past `ROOT`, the lane drops to the key note below it, most of an octave down; turn `ROOT` up to bring it back.
+{{knob:NOTES/PITCH}} on {{key:NOTES}} says how the lane's notes are read:
+
+- `OWN NOTES`: as written, whatever the key.
+- `IN KEY`: a note off the scale moves to the nearest one on it.
+- `TO CHORD`: to the nearest note of the chord.
+- `FOLLOWS KEY`: the notes move when the key or the scale changes.
+- `FOLLOWS CHORD`: they move with the chords.
+- `AUTO`: by the kind of sound. A bass follows the chords, a kick does not.
+
+It rewrites nothing: turn it back and the lane plays as it did.
+
+On a lane that follows, `BASE` is where in the key or chord it sits, and `ROOT` becomes `OCTAVE`. When the key moves up past it, the lane drops most of an octave. Turn `OCTAVE` up to bring it back.
+
+On a lane that a world plays, only `FOLLOWS KEY` and `FOLLOWS CHORD` make a tune; the others put every hit on one note. With `SCALE` off there is nothing for `IN KEY` to fit to, and the knob says so.
 
 The scales are {{list:SCALE}}.
 

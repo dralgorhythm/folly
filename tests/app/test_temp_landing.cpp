@@ -198,7 +198,8 @@ void kitLands(bool letGo, bool slots) {
 }
 
 // A pedal holds TEMP with a send of four lanes in MORPH, and the hand turns a fifth lane's as a kit lands: the pedal
-// still takes the four all the way.
+// still takes the four all the way. `ground`: the same with the THIN of four lanes, as the next Ground comes, on which
+// they are elsewhere.
 constexpr int kMorphed = 4;
 TempEdit gAway[kMorphed];   // where each is, and in `put` how far the pedal takes it
 void pedal(int cc) {
@@ -213,8 +214,9 @@ bool pedalHasThem() {
         if (tempGet(*gR->pj, gAway[l]) != gAway[l].put) return false;
     return true;
 }
-void pedalHolds() {
-    const std::string what = "a kit lands as a knob turns under the pedal";
+void pedalHolds(bool ground) {
+    const std::string what =
+        std::string(ground ? "the Ground changes" : "a kit lands") + " as a knob turns under the pedal";
     Rig r;
     gR = &r;
     gWaits = gLetGo = false;
@@ -222,6 +224,13 @@ void pedalHolds() {
     r.tp.kit.staged = &staged;
     r.tp.songKit.home = &home;
     dealDemo(*r.pj);
+    if (ground) {
+        r.pj->grounds[1] = r.pj->grounds[0];
+        for (int l = 0; l < kMorphed; ++l) {
+            r.pj->grounds[0].lanes[l].rests = 0;
+            r.pj->grounds[1].lanes[l].rests = (uint8_t)(3 + l);
+        }
+    }
     r.sv.readsWork = false;
     r.sv.onHold = [](bool h) {
         if (!h && gWaits) {
@@ -239,24 +248,35 @@ void pedalHolds() {
     run(600);
     r.mixPage(MixPages::SendA);
     r.ui->keyDown(Key::StepK);
-    for (int l = 0; l < kMorphed; ++l) r.ui->turn(l, 9 + l);
-    ok(r.tp.temp.n == kMorphed, what + ": (TEMP has four sends)");
+    if (ground)
+        r.ui->temp().edit(*r.pj, 0, [&] {
+            for (int l = 0; l < kMorphed; ++l) r.pj->grounds[0].lanes[l].rests = (uint8_t)(40 + l);
+        });
+    else
+        for (int l = 0; l < kMorphed; ++l) r.ui->turn(l, 9 + l);
+    ok(r.tp.temp.n == kMorphed, what + ": (TEMP has four values)");
     memcpy(gAway, r.tp.temp.e, sizeof gAway);
+    if (ground)
+        for (TempEdit& e : gAway) e.off += (uint32_t)sizeof(Ground);
     r.ui->keyUp(Key::StepK);
     for (int b = 0; b < 20000 && (tempPending(r.tp.temp) || r.tp.temp.gliding); ++b) oneBlock();
     run(9);
-    chooseKit(run);
+    if (ground) {
+        ok(r.tp.pat == 0, what + ": (on the first)");
+        r.tp.nextPat = 1;
+    } else chooseKit(run);
     r.mixPage(MixPages::SendA);
     pedal(64);
     run(9);
     ok(r.tp.temp.held && r.tp.temp.pedal, what + ": (the pedal holds TEMP)");
-    const uint32_t was = r.tp.kit.landed;
+    const auto count = [&] { return ground ? (uint32_t)r.tp.pat : (uint32_t)r.tp.kit.landed; };
+    const uint32_t was = count();
     const int away = inACopy<int>([&] {
         int k = 0;
-        for (; k < 40000 && r.tp.kit.landed == was; ++k) oneBlock();
-        return r.tp.kit.landed == was ? -1 : k;
+        for (; k < 40000 && count() == was; ++k) oneBlock();
+        return count() == was ? -1 : k;
     });
-    ok(away > 1, what + ": the kit is on its way (" + std::to_string(away) + " blocks)");
+    ok(away > 1, what + ": it is on its way (" + std::to_string(away) + " blocks)");
     if (away <= 1) return;
     for (int b = 0; b < away - 1; ++b) oneBlock();
     const every_instruction::Result res =
@@ -278,7 +298,8 @@ int main() {
     kitLands(false, false);
     kitLands(true, false);
     kitLands(false, true);
-    pedalHolds();
+    pedalHolds(false);
+    pedalHolds(true);
     printf("temp_landing: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

@@ -20,7 +20,7 @@ WHAT YOU NEED
 - A computer and a way to put the card in it. The steps below are for Windows and macOS. On another system the job is the same: back up the card, copy two things to its top level, eject it.
 - About 10 minutes.
 
-Using a different card? It must be formatted FAT32, so 32 GB or smaller is simplest, and it must hold a copy of everything on your Drumboy's own card. Cards bigger than 32 GB usually come as exFAT, which the Drumboy cannot read.
+Using a different card? It must be formatted FAT32 with a Master Boot Record, so a new one of 32 GB or smaller is simplest, and it must hold a copy of everything on your Drumboy's own card. If you erase a card on a Mac, Disk Utility asks for a scheme: pick Master Boot Record, because the Drumboy cannot read a GUID card. Cards bigger than 32 GB usually come as exFAT, which the Drumboy cannot read.
 
 
 WHAT IS IN THIS PACKAGE
