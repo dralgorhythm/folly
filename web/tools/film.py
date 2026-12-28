@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Films the site's lessons and demos: every script in web/film, played by tests/build/film_lessons.
+"""Films the site's demos and writes its lessons: every script in web/film, played by tests/build/film_lessons.
 
-    python3 web/tools/film.py [NAME ...]     film them all, or these (needs ffmpeg with libx264, libsvtav1 and libaom)
+    python3 web/tools/film.py [NAME ...]     film all but the lessons, or these (needs ffmpeg with libx264, libsvtav1 and libaom)
     python3 web/tools/film.py --check        play every script and film nothing: each still works, its lesson is as
                                              written
-    python3 web/tools/film.py --lessons      write the lessons played along with on the panel's page (LESSONS)
+    python3 web/tools/film.py --lessons      write web/www/lessons.json: the lessons played along with on the panel's
+                                             page, in the order of LESSONS
     --tool PATH                              the filming tool, if it is not tests/build/film_lessons
 
 Writes to web/www/film, not in git (the release makes them):
@@ -18,25 +19,38 @@ import concurrent.futures, json, os, pathlib, subprocess, sys, tempfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 DATA, SCRIPTS, OUT = f"{ROOT}/web/www/data", f"{ROOT}/web/film", f"{ROOT}/web/www/film"
-# in git: the panel's page needs them, also without films (web/www/app-lesson.js)
-LESSONS = {"play-it": f"{ROOT}/web/www/lesson-play-it.json"}
+LESSONS = ["play-it", "make-a-beat", "find-a-sound", "give-a-lane-to-a-world", "play-the-band", "break-and-build", "an-effect-that-moves", "find-its-place",
+           "throw-an-echo", "play-a-card", "change-songs"]
+TAUGHT = f"{ROOT}/web/www/lessons.json"  # in git: the panel's page needs them, also without films (web/www/app-lesson.js)
 STILL = 0.6  # how far in the still is taken
 
 
-def check(tool, name, write=False):
-    lesson = LESSONS.get(name)
-    r = subprocess.run([tool, DATA, f"{SCRIPTS}/{name}.film", *(["--lesson"] if lesson else [])], capture_output=True, text=True)
+def play(tool, name):
+    """What went wrong, and the lesson the script is, if it is one."""
+    r = subprocess.run([tool, DATA, f"{SCRIPTS}/{name}.film", *(["--lesson"] if name in LESSONS else [])], capture_output=True, text=True)
     if r.returncode:
-        return r.stderr.strip() or f"stopped with {r.returncode}"
-    if write:
-        pathlib.Path(lesson).write_text(r.stdout, encoding="utf-8")
-    elif lesson and pathlib.Path(lesson).read_text(encoding="utf-8") != r.stdout:
-        return f"{os.path.relpath(lesson, ROOT)} is not what the script does now: python3 web/tools/film.py --lessons"
-    return ""
+        return r.stderr.strip() or f"stopped with {r.returncode}", ""
+    return "", r.stdout.replace("{", f'{{"name":"{name}",', 1).strip()
 
 
-def teach(tool, name):
-    return check(tool, name, True)
+def check(tool, name):
+    wrong, lesson = play(tool, name)
+    if lesson and not wrong and lesson not in pathlib.Path(TAUGHT).read_text(encoding="utf-8"):
+        return f"{os.path.relpath(TAUGHT, ROOT)} is not what the script does now: python3 web/tools/film.py --lessons"
+    return wrong
+
+
+def teach(tool):
+    with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
+        played = list(pool.map(lambda n: play(tool, n), LESSONS))
+    for name, (wrong, _) in zip(LESSONS, played):
+        if wrong:
+            print(f"FAILED: web/film/{name}.film: {wrong}")
+    if any(wrong for wrong, _ in played):
+        return True
+    pathlib.Path(TAUGHT).write_text("[\n" + ",\n".join(lesson for _, lesson in played) + "\n]\n", encoding="utf-8")
+    print(f"films: {len(LESSONS)} lessons written to {os.path.relpath(TAUGHT, ROOT)}")
+    return False
 
 
 def film(tool, name):
@@ -80,21 +94,23 @@ def main(args):
         tool = args[at + 1]
         del args[at:at + 2]
     checking, lessons = "--check" in args, "--lessons" in args
-    names = [a for a in args if not a.startswith("--")] or sorted(LESSONS if lessons else (f[:-5] for f in os.listdir(SCRIPTS) if f.endswith(".film")))
+    names = [a for a in args if not a.startswith("--")] or sorted(n for f in os.listdir(SCRIPTS) if f.endswith(".film") and ((n := f[:-5]) not in LESSONS or checking))
     if not os.path.exists(tool):
         sys.exit(f"FAILED: no {tool}: ninja -C tests/build film_lessons")
     # the sounds, as the page has them
     subprocess.run([sys.executable, f"{ROOT}/web/tools/make_data.py"], check=True, stdout=subprocess.DEVNULL)
-    if not checking and not lessons:
+    if lessons:
+        return teach(tool)
+    if not checking:
         can = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True).stdout.split()
         if missing := [e for e in ("libx264", "libsvtav1", "libaom-av1") if e not in can]:
             sys.exit(f"FAILED: this ffmpeg cannot write {', '.join(missing)}: ffmpeg -encoders lists what it has")
     os.makedirs(OUT, exist_ok=True)
     with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
-        wrong = {n: w for n, w in zip(names, pool.map(lambda n: (check if checking else teach if lessons else record if n.startswith("sound-") else film)(tool, n), names)) if w}
+        wrong = {n: w for n, w in zip(names, pool.map(lambda n: (check if checking else record if n.startswith("sound-") else film)(tool, n), names)) if w}
     for n, w in wrong.items():
         print(f"FAILED: web/film/{n}.film: {w}")
-    print(f"films: {len(names) - len(wrong)} of {len(names)} {'still work' if checking else 'written as lessons' if lessons else 'made in web/www/film'}")
+    print(f"films: {len(names) - len(wrong)} of {len(names)} {'still work' if checking else 'made in web/www/film'}")
     return bool(wrong)
 
 

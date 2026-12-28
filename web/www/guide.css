@@ -107,7 +107,7 @@ button.tile b{text-decoration:underline;text-underline-offset:3px;text-decoratio
 .cap span{font-size:calc(15.5px*var(--k,1));display:block}
 .side:last-child .cap:last-child{grid-column:3}   /* the nine dots are in the corner */
 
-/* lessons and installing */
+/* Starters and installing */
 .less{display:grid;gap:12px 36px;margin-top:16px}
 .les{display:grid;grid-template-columns:44% 1fr;gap:0 14px;align-items:center}
 .les h3{font-size:22px}
@@ -115,14 +115,8 @@ button.tile b{text-decoration:underline;text-underline-offset:3px;text-decoratio
 .les .pic{position:relative}
 .guide .les .btn{min-height:28px;font-size:16px;gap:6px;padding:0 9px 0 7px;border-width:1.6px;margin:0;position:absolute;left:5px;bottom:5px;background:var(--paper)} .les .btn svg{width:12px;height:12px}
 .guide .les.open .btn{position:static;margin-top:8px}   /* (a time may sit on a thumbnail; a film that is open shows its knobs) */
-.les ol{display:none;grid-column:1/-1;padding-left:1.2em;margin-top:9px}
-.les li{padding:3px 0}
 .guide .les .btn{font-family:var(--read);font-weight:600}
-.les li::marker{font-weight:600}
-.les .pic[aria-pressed=true]~ol li:not(.now){opacity:.7}
 .les.open{grid-template-columns:minmax(0,1fr)}
-.les.open ol{display:block}
-.les .far{display:none;margin:6px 0 0} .les.open .far{display:block}
 .les:target{scroll-margin-top:16px}
 .les.open .pic+div{margin-top:9px}
 .inst{display:grid;gap:16px 34px;margin-top:14px}

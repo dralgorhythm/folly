@@ -1,18 +1,18 @@
 # "Energy and FILL".
-title Break it down, build it up
+title Break and build
+about ENERGY down, then up.
 press PROJECTS
 turn ROW to DEMO
 press OK
 press HOME
+press FACE ON   # its second part: the first is quiet
 press PLAY
 bars 1
-press FACE ON   # its second part: the first is quiet
-bars 5
 roll
 say Turn ENERGY down to BREAK. The kick and snare nearly stop, and the rest plays on.
 turn ENERGY to BREAK
 bars 2
-say Hold {FILL}, the F on the left. The band builds up to the bar line. Let go and it drops back.
+say Hold {FILL}[, the F on the left]. The band builds up to the bar line. Let go and it drops back.
 hold FILL
 bars 1
 let FILL

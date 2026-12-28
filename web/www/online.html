@@ -15,12 +15,13 @@
   <header id="bar" class="menubar"></header>
   <h1 id="song">Folly</h1>
   <span id="notKept" role="status"></span>
+  <button id="lessonsOpen" popovertarget="lessons">Lessons</button>
   <button id="more" popovertarget="menu">Menu</button>
 </div>
 <div id="menu" popover>
   <div class="menubar"></div>
   <section>
-    <p><button id="alongAgain" class="btn">Play along: the first minute</button></p>
+    <p><button id="menuLessons" class="btn">Lessons</button></p>
   </section>
   <section>
     <p><span id="keptState"></span></p>
@@ -32,7 +33,12 @@
   </section>
   <section id="keysHelp" class="soft"></section>
 </div>
-<section id="along" aria-label="The first minute, to play along with" hidden>
+<div id="lessons" popover>
+  <h2>Lessons</h2>
+  <p class="soft">Play along, here on the panel. Each lesson loads its own song. One you've changed is kept in Projects first.</p>
+  <ol id="lessonList"></ol>
+</div>
+<section id="along" hidden>
   <span id="alongAt"></span>
   <p id="alongSays" aria-live="polite"></p>
   <button id="alongSkip">Skip</button>
