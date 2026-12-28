@@ -6,6 +6,7 @@
 #include <new>
 #include <string.h>
 
+#include "core/Cold.h"
 #include "engines/EngineDsp.h"
 #include "lean/LeanDsp.h"
 #include "lean/Mix.h"
@@ -101,7 +102,7 @@ float kOf(float ms, float sr) {   // per sample: 60 dB over ms
 
 int16_t asKnob(const int16_t* v, int i);
 
-__attribute__((noinline, optimize("Os"))) void compile(const int16_t* v, const HitCtx& ctx, void* out) {
+DBOY_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     Patch& P = *static_cast<Patch*>(out);
     memset(&P, 0, sizeof P);
     P.sr = ctx.sampleRate;
@@ -310,7 +311,7 @@ void pairs(Voice& v, int n, bool shared, float* buf, int m) {
     }
 }
 
-uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float* r, int n) {
+uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float*, int n) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const float ki = lean::fclamp(P.index + mod.listen[0], 0.0f, 1.0f);
     const float kf = lean::fclamp(P.fb + mod.listen[2], 0.0f, 1.0f);
@@ -376,7 +377,6 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                     x *= k;
                     y = g * (s + x) * buf[j];
                     pk = fmaxf(pk, fabsf(y));
-                    buf[j] = y;
                     l[i + j] += y;
                 }
                 v.env = s + x;
@@ -391,14 +391,11 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                         off -= v.offStep;
                         if (--offN == 0) off = 0.0f;
                     }
-                    buf[j] = y;
                     l[i + j] += y;
                 }
                 v.off = off;
                 v.offN = offN;
             }
-            if (r)
-                for (int j = 0; j < m; ++j) r[i + j] += buf[j];
             v.last = y;
             v.ctl -= m;
             v.lv.add(pk, m);

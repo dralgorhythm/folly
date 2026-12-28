@@ -4,6 +4,7 @@
 // The Grain engine: a cloud of short windowed pieces of one sample. Stereo: WIDTH places each grain. Chords come from
 // the host as notes, one voice each.
 #include "engines/Engine.h"
+#include "engines/EngineDsp.h"
 
 namespace engines {
 namespace grain {
@@ -42,7 +43,7 @@ enum Param : uint8_t {
 // GAIN: 0..+24 dB in 0.1 dB: a sample's tail is quieter than COLOUR's LEVEL can lift.
 constexpr int kGrains = 8;
 constexpr int kOverlap = kGrains - 2;   // two stay free for a new note's first grains while the old note's close
-constexpr float kDeclickMs = 1.5f;   // a re-strike lets the old note's grains close
+using dsp::kDeclickMs;
 
 extern const EngineDesc kDesc;
 

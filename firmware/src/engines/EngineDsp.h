@@ -8,7 +8,8 @@
 namespace engines {
 namespace dsp {
 
-constexpr float kLn1e3 = -6.907755f;   // ln(1e-3): -60 dB
+constexpr float kLn1e3 = -6.907755f, kLog2Of1e3 = -9.96578428f;   // -60 dB
+constexpr float kDeclickMs = 1.5f;   // a re-strike's or a stolen voice's fade-out
 // A voice's tail ends when its envelope is 60 dB under its peak, as in tail(). That step is under the mix's own noise,
 // so there is no end fade.
 constexpr float kTailEnd = 1e-3f;

@@ -174,7 +174,7 @@ DBOY_COLD Drift drift(float amount, uint32_t rLevel, uint32_t rPitch, uint32_t r
     Drift d;
     if (amount <= 0.0f) return d;
     // dB to gain
-    d.gain = lean::fastExp2(amount * kDriftDb * tri(rLevel) * (3.3219281f / 20.0f));
+    d.gain = lean::fastExp2(amount * kDriftDb * tri(rLevel) * lean::kDbToOct);
     d.cents = (int8_t)lean::floorInt(amount * (float)kDriftCents * tri(rPitch) + 0.5f);
     d.oct = amount * kDriftOct * tri(rTone);
     return d;

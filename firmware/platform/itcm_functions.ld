@@ -81,6 +81,7 @@
 *(.text._ZN4lean13fastSinCyclesEf)
 *(.text._ZN4lean8fastExp2Ef)
 *(.text._ZN4midi4Echo3oldEh)
+*(.text._ZN4lean3addEPfPKfi)
 *(.text._ZN4lean3addEPfPKfS2_S2_S2_i)
 *(.text._ZN4lean3addEPfPKffS2_fi)
 *(.text._ZN4lean3addEPfS0_PKfS2_ffi)

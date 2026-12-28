@@ -27,7 +27,6 @@ static constexpr float kMinRead = 2.0f;   // samples: the interpolation's upper 
 static const int kPitchLag = 2 + 768;
 static_assert(kPitchLag == (int)kMinRead + (int)(kPitchWindow / 2.0f), "kPitchLag is the shifter's mean delay");
 
-static float onePole(float hz, float sr) { return 1.0f - expf(-6.2831853f * hz / sr); }
 static int pow2Above(int n) {
     int p = 1;
     while (p < n) p <<= 1;

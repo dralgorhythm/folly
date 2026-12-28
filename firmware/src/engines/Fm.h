@@ -6,6 +6,7 @@
 // a high note thins instead of aliasing. CHORD runs up to four pairs in one voice of the pool. SUSTAIN 0 is a one-shot
 // (the gate is ignored). Mono; COLOUR pans.
 #include "engines/Engine.h"
+#include "engines/EngineDsp.h"
 
 namespace engines {
 namespace fm {
@@ -57,7 +58,7 @@ enum Chord : uint8_t {
     kChordTypes
 };
 constexpr int kMaxNotes = 4;
-constexpr float kDeclickMs = 1.5f;   // a re-strike's fade-out
+using dsp::kDeclickMs;
 
 extern const EngineDesc kDesc;
 

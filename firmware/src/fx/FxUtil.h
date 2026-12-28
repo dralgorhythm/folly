@@ -91,9 +91,10 @@ inline float sat(float x) {
     return x - 0.14814815f * x * x * x;
 }
 
+inline float onePole(float hz, float sr) { return 1.0f - expf(-6.2831853f * hz / sr); }
 inline float lpCoef(float hz, float sr) {
     if (hz >= sr * 0.45f) return 1.0f;
-    return 1.0f - expf(-6.2831853f * hz / sr);
+    return onePole(hz, sr);
 }
 
 #ifndef FX_HALF_RATE

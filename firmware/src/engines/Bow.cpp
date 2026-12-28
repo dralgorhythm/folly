@@ -10,6 +10,7 @@
 #include "engines/EngineDsp.h"
 #include "engines/Wood.h"
 #include "lean/LeanDsp.h"
+#include "lean/Mix.h"
 
 namespace engines {
 namespace bow {
@@ -26,7 +27,7 @@ constexpr float kStill = 0.05f;   // samples a block: a line changing by less co
 constexpr int kPuff = 4;   // samples between values of the breath's noise
 constexpr int kFracBits = 16;
 constexpr float kFrac = 65536.0f;
-constexpr float kLog2Of1e3 = -9.96578428f;
+using dsp::kLog2Of1e3;
 constexpr float kTau = 6.28318531f;
 constexpr float kIdle = dsp::kTailEnd;
 constexpr float kLeast[kHands] = {0.25f, 0.7f, 0.9f};   // the least drive: below it a note only fades,
@@ -516,7 +517,7 @@ bool control(Voice& v, const Patch& P, const ModIn& mod) {
     return true;
 }
 
-uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float* r, int n) {
+uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float*, int n) {
     const Patch& P = *static_cast<const Patch*>(patch);
     uint32_t alive = 0;
     for (int vi = 0; vi < nv; ++vi) {
@@ -536,14 +537,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             }
             const int m = n - i < v.ctl ? n - i : v.ctl;
             const float* y = v.out + (kCtl - v.ctl);
-            float pk = 0.0f;
-            for (int j = 0; j < m; ++j) {
-                pk = fmaxf(pk, fabsf(y[j]));
-                l[i + j] += y[j];
-            }
-            if (r)
-                for (int j = 0; j < m; ++j) r[i + j] += y[j];
-            v.lv.add(pk, m);
+            v.lv.add(lean::add(l + i, y, m), m);
             v.ctl -= m;
             i += m;
         }

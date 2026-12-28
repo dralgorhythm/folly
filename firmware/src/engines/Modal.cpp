@@ -5,27 +5,22 @@
 #include <math.h>
 #include <string.h>
 
+#include "core/Cold.h"
 #include "engines/EngineDsp.h"
 #include "engines/Exciter.h"
 #include "lean/LeanDsp.h"
+#include "lean/Mix.h"
 
 namespace engines {
 namespace modal {
 namespace {
-
-// Runs once a hit or a knob change: compiled for size.
-#if defined(__GNUC__) && !defined(__clang__)
-#define MODAL_COLD __attribute__((noinline, optimize("Os")))
-#else
-#define MODAL_COLD __attribute__((noinline))
-#endif
 
 using lean::kCtl;   // bend and idle check move on this grid
 constexpr float kIdle = dsp::kTailEnd;
 // octaves (2.4 cents): a nearer bend snaps to TUNE and stops costing
 constexpr float kBendDone = 0.002f;
 constexpr float kDead = 1e-7f;   // -140 dB: a quieter mode stops before denormals
-constexpr float kLog2Of1e3 = -9.96578428f;
+using dsp::kLog2Of1e3;
 constexpr float kTopCycles = 0.45f;   // of the rate: higher modes are left out
 constexpr float kLevel = 0.6f;   // the peak at velocity 127: room for a re-strike onto a ringing body
 
@@ -128,7 +123,7 @@ inline float decayOf(const Patch& P, float lrk, float scale) {
 }
 
 // For f0 cycles a sample: frequencies f, input gains g.
-MODAL_COLD int modes(const Patch& P, float f0, float pos, float* f, float* g) {
+DBOY_COLD int modes(const Patch& P, float f0, float pos, float* f, float* g) {
     const int top = P.n < P.maxModes ? P.n : P.maxModes;
     int n = 0;
     for (; n < top; ++n) {
@@ -145,7 +140,7 @@ struct Body {
     int n = 0;
     float ratio[kModes], g[kModes], r[kModes], decay[kModes];
 };
-MODAL_COLD void bodyOf(const Patch& P, Body& B) {
+DBOY_COLD void bodyOf(const Patch& P, Body& B) {
     B.n = P.n < P.maxModes ? P.n : P.maxModes;
     for (int k = 0; k < B.n; ++k) {
         const float lrk = P.lr[k] * P.stretch;
@@ -162,7 +157,7 @@ constexpr float kToneMore = 3.0f, kToneMost = 16.0f;
 
 // What each mode rings at for the nominal hit (velocity 127, note 60, no listens). Returns how many sound. `tone`:
 // NOISE TONE's distance from its middle, 0..1, for a patch whose burst does not have its gain yet; `gain` receives it.
-MODAL_COLD int nominal(const Patch& P, const Body& B, float* a, float tone, float& gain) {
+DBOY_COLD int nominal(const Patch& P, const Body& B, float* a, float tone, float& gain) {
     const float width = exciter::widthOf(P.ex.hardness, P.sr), w = width < 1.0f ? 1.0f : width;
     const float f0 = topped(P.baseHz * P.invSr), bend = lean::fastExp2(P.bendOct);
     const exciter::SampledPulse pulse(w);
@@ -197,7 +192,7 @@ MODAL_COLD int nominal(const Patch& P, const Body& B, float* a, float tone, floa
 // Sets Patch::key from a middling hit's power at each point, under the pulse's slope without its nulls: they move with
 // the velocity, and the level would jump from note to note. The points are octaves apart, so a mode's versine is found
 // once and carried up.
-MODAL_COLD void keyGains(Patch& P, const Body& B) {
+DBOY_COLD void keyGains(Patch& P, const Body& B) {
     const float w = exciter::strikeWidth(P.ex, dsp::hardOf(100.0f), 0.0f, P.sr);
     const exciter::BurstPower burst(P.ex, w);
     const bool noisy = burst.peak > 0.0f;
@@ -229,7 +224,7 @@ MODAL_COLD void keyGains(Patch& P, const Body& B) {
 
 int16_t asKnob(const int16_t* v, int i);
 
-MODAL_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
+DBOY_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     Patch& P = *static_cast<Patch*>(out);
     memset(&P, 0, sizeof P);
     P.sr = ctx.sampleRate;
@@ -445,7 +440,7 @@ void body(Voice& v, const float* x, float* y, int m) {
     }
 }
 
-uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float* r, int n) {
+uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float*, int n) {
     const Patch& P = *static_cast<const Patch*>(patch);
     uint32_t alive = 0;
     for (int vi = 0; vi < nv; ++vi) {
@@ -495,14 +490,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             float x[kCtl], y[kCtl];
             for (int j = 0; j < m; ++j) y[j] = 0.0f;
             body(v, v.exciting && exciter::fill(v.ex, P.ex, v.vel, x, m) ? x : nullptr, y, m);
-            float pk = 0.0f;
-            for (int j = 0; j < m; ++j) {
-                l[i + j] += y[j];
-                pk = fmaxf(pk, fabsf(y[j]));
-            }
-            if (r)
-                for (int j = 0; j < m; ++j) r[i + j] += y[j];
-            v.lv.add(pk, m);
+            v.lv.add(lean::add(l + i, y, m), m);
             v.ctl -= m;
             i += m;
         }
@@ -514,12 +502,12 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 
 // Voice units (1 u = one plain lean voice), fitted re-struck every 8 blocks (tests/qemu/costs.cpp), as if every mode
 // rang the whole hit and the bend always moved: the modes, then the stick (its noise: all of it from a BURST of 8 ms).
-MODAL_COLD float cost(const void* patch) {
+DBOY_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const int n = P.sounding < P.maxModes ? P.sounding : P.maxModes;
     const float ofMs = 1000.0f * P.invSr, burst = lean::fclamp(0.83f * ofMs / (1.0f - P.ex.burstK), 0.0f, 1.0f);
     const float stick = P.ex.rise > 0.0f ? 0.08f : P.ex.noise > 0.0f ? 0.19f * burst : 0.0f;
-    return 0.185f + 0.041f * (float)n + (P.bendOct != 0.0f ? 0.02f + 0.008f * (float)n : 0.0f) + stick +
+    return 0.17f + 0.041f * (float)n + (P.bendOct != 0.0f ? 0.02f + 0.008f * (float)n : 0.0f) + stick +
         0.06f * ofMs * exciter::widthOf(P.ex.hardness, P.sr);
 }
 
@@ -530,7 +518,7 @@ void shed(void* patch, uint16_t mask) {
 }
 
 // The longest a mode takes to fall to 1e-3 of the summed start.
-MODAL_COLD float tail(const void* patch) {
+DBOY_COLD float tail(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     Body B;
     bodyOf(P, B);

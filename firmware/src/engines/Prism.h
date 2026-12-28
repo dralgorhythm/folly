@@ -14,6 +14,7 @@
 //   WAVETABLE  SHAPE   bank (GLASS, VOX, ORGAN, DIGI)
 //              TIMBRE  position through the bank         MORPH  scan wobble
 #include "engines/Engine.h"
+#include "engines/EngineDsp.h"
 
 namespace engines {
 namespace prism {
@@ -117,7 +118,7 @@ enum LfoShape : uint8_t { kSine, kTri, kSaw, kHold, kSquare, kLfoShapes };
 
 constexpr int kSaws = 7;
 constexpr int kEnsemble = 3;
-constexpr float kDeclickMs = 1.5f;   // a stolen voice's fade-out
+using dsp::kDeclickMs;
 
 extern const EngineDesc kDesc;
 

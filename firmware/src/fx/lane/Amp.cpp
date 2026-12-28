@@ -37,7 +37,7 @@ constexpr int kSteps = 4;
 constexpr float kAt[kSteps] = {0.0f, 0.25f, 0.5f, 1.0f};
 constexpr float kLouder[kModels][kSteps] = {
     {-16.0f, -7.0f, 1.2f, 10.0f}, {-2.0f, 3.2f, 5.7f, 8.1f}, {3.5f, 5.8f, 7.4f, 9.1f}, {-4.2f, -1.5f, 2.6f, 7.6f}};
-constexpr float kDbToOct = 0.16609640f;   // dB / 20 * log2(10)
+using lean::kDbToOct;
 constexpr float kListen = 1.0f / (0.2f * 44100.0f);
 constexpr int kEvery = 8;   // blocks between two settings handed on: resolving an amp is a tenth of a block
 constexpr float kToneStep = 3.0f;   // dB the tone knobs move in one of those: too small to hear

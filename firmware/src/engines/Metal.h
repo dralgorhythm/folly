@@ -6,6 +6,7 @@
 // step; the lane is one object (kOneObject), so a closed hit chokes the open one. A lane's hits are identical. Mono;
 // COLOUR pans.
 #include "engines/Engine.h"
+#include "engines/EngineDsp.h"
 
 namespace engines {
 namespace metal {
@@ -38,7 +39,7 @@ enum Wave : uint8_t { kSquare, kTriangle };
 // TUNE (the lowest oscillator), the bands' FREQ, HPF (0: off): tenths of a MIDI semitone (690 = A4 440 Hz).
 // SPREAD 0..1000: 500 the set's own ratios, 0 all on TUNE, 1000 squares the ratios. RING, NOISE, LEVEL, RES 0..1000.
 // DECAY: ms to -60 dB. VEL BRIGHT 0..1000: how much darker a soft hit is (0: only quieter).
-constexpr float kDeclickMs = 1.5f;   // a re-strike's fade-out
+using dsp::kDeclickMs;
 
 extern const EngineDesc kDesc;
 

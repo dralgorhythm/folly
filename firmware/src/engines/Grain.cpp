@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "app/SampleLib.h"
+#include "core/Cold.h"
 #include "engines/EngineDsp.h"
 #include "lean/LeanDsp.h"
 
@@ -22,7 +23,7 @@ using lean::kCtl;   // windows, envelope and new grains move on this grid
 constexpr float kLevel = 0.5f / 32768.0f;
 constexpr float kNearlyShut = 0.9999f;
 constexpr float kIdle = dsp::kTailEnd;
-constexpr float kLog2Of1e3 = -9.96578428f;
+using dsp::kLog2Of1e3;
 constexpr int kFracBits = 24;   // 8.24 fixed point: exact however the host cuts the block
 constexpr uint32_t kFracMask = (1u << kFracBits) - 1u;
 constexpr float kFracUnit = 1.0f / (float)(1u << kFracBits);
@@ -103,7 +104,7 @@ float perBlock(int16_t ms, float sr) {
     return lean::fastExp2(kLog2Of1e3 * (float)kCtl / ((float)(ms > 1 ? ms : 1) * 0.001f * sr));
 }
 
-__attribute__((noinline, optimize("Os"))) void compile(const int16_t* v, const HitCtx& ctx, void* out) {
+DBOY_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     Patch& P = *static_cast<Patch*>(out);
     memset(&P, 0, sizeof P);
     const float sr = ctx.sampleRate;
@@ -465,7 +466,7 @@ float level(const void* voice) {
 
 // Voice units (1 u = one plain lean voice), fitted under QEMU for a held note at note 60. Short or low notes cost less;
 // a worst block about 1.4 times it.
-__attribute__((optimize("Os"))) float cost(const void* patch) {
+DBOY_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const float want = lean::fastExp2(P.density), n = want < P.maxOverlap ? want : P.maxOverlap;
     return 0.13f + n * ((P.linear ? 0.175f : 0.27f + 0.06f * P.bentStep) + 0.045f * P.usualStep);

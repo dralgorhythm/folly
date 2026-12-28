@@ -7,6 +7,7 @@
 #include <nemesis/dsp/Svf.h>
 
 #include "fx/FxUtil.h"
+#include "lean/LeanDsp.h"
 
 // The amp's LITE voicing, which the governor takes before it takes the amp away: GampEffect's own rows through one gain
 // stage, the tone stack as one SVF, a DC blocker and a four-section cabinet. kTrim holds each model's loudness to the
@@ -43,10 +44,10 @@ class AmpLite {
         const Gamp::Tone& t = Gamp::toneFor(kModel[m]);
         pre_ = dbToLin(drive * 36.0f + (float)v.gainOffsetDb);
         bias_ = (float)v.bias;
-        biasOut_ = clip(bias_);
-        hpK_ = onePole((float)v.interHpHz);
-        plateK_ = onePole((float)v.stageLpHz);
-        dcK_ = onePole(kDcHz);
+        biasOut_ = lean::tanhFast(bias_);
+        hpK_ = onePole((float)v.interHpHz, sr_);
+        plateK_ = onePole((float)v.stageLpHz, sr_);
+        dcK_ = onePole(kDcHz, sr_);
         // the mid tap also carries the model's noon tilt
         tone_.setCutoff((float)t.midHz, (float)t.midQ);
         const float k = (float)t.midQ;
@@ -77,7 +78,7 @@ class AmpLite {
             const float in = x[i] * pre;
             hp = (1.0f - hpK) * (hp + in - hpX);   // the coupling cap
             hpX = in;
-            const float y = clip(hp + bias) - biasOut;
+            const float y = lean::tanhFast(hp + bias) - biasOut;
             plate += plateK * (y - plate);   // the plate's Miller low-pass
             const nemesis::dsp::TptSvf::Outputs s = tone_.processSample(plate);
             const float t = plate + gBass_ * s.lp + gMid_ * s.bp + gTreble_ * s.hp;
@@ -98,15 +99,6 @@ class AmpLite {
     }
 
    private:
-    // tanh's Pade fit, flat at +-1 past |x| = 3
-    static float clip(float x) {
-        if (x > 3.0f) return 1.0f;
-        if (x < -3.0f) return -1.0f;
-        const float x2 = x * x;
-        return x * (27.0f + x2) / (27.0f + 9.0f * x2);
-    }
-    float onePole(float hz) const { return 1.0f - expf(-6.2831853f * hz / sr_); }
-
     static constexpr float kDcHz = 10.0f;
     // Output trim in dB at drive 0, 0.5 and 1. Rows: unused, clean, crunch, lead, bass.
     static constexpr float kTrim[5][3] = {{0.0f, 0.0f, 0.0f},

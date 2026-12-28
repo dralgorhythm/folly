@@ -18,7 +18,7 @@ static constexpr float kAttackMs = 3.0f, kReleaseMs = 110.0f, kPeakMs = 12.0f, k
 static constexpr float kStartDb = 1.0f;   // over the sound itself, at most, once a hit is heard
 static constexpr float kLifted = 1.2f;   // the gain from which a stretch is looked at before it is played
 static constexpr float kTopMs = 4000.0f, kLearnMs = 700.0f;   // of sound: a silent lane forgets nothing
-static constexpr float kDbToOct = 0.16609640f, kOctToDb = 6.0205999f;
+using lean::kDbToOct, lean::kOctToDb;
 static constexpr float kThere = 1e-4f;
 static constexpr float kRestDb = 1e-3f;
 

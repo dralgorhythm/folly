@@ -11,6 +11,7 @@
 #include "engines/Exciter.h"
 #include "engines/Wood.h"
 #include "lean/LeanDsp.h"
+#include "lean/Mix.h"
 
 namespace engines {
 namespace string {
@@ -24,7 +25,7 @@ constexpr float kNoiseLevel = 0.25f;   // the burst's RMS into the loop at NOISE
 constexpr float kNoiseYield = 0.3f;   // NOISE 1000 takes this off both (3 dB): pulse and burst peak together
 constexpr float kIdle = dsp::kTailEnd * kLevel;   // a whole period under it ends the hit
 constexpr float kGMax = 0.99995f;   // gain a pass: over it a high note self-oscillates
-constexpr float kLog2Of1e3 = -9.96578428f;
+using dsp::kLog2Of1e3;
 constexpr float kMinPeriod = 8.0f;   // samples: the tube's tap still has four points behind it
 constexpr float kMaxPeriod = (float)(kLine - 4);
 constexpr int kFade = 64;   // samples (1.5 ms): taps crossfade to a new pitch
@@ -427,25 +428,23 @@ void loopSlow(Voice& v, float* line, const float* x, float* y, int m, float& pea
     peak = pk;
 }
 
-// In place. Returns the loudest.
-float box(Voice& v, const wood::Wood& b, float* y, int m) {
+// In place.
+void box(Voice& v, const wood::Wood& b, float* y, int m) {
     const wood::Biquad q = b.bump;
-    float s1 = v.s1, s2 = v.s2, top = v.top, pk = 0.0f;
+    float s1 = v.s1, s2 = v.s2, top = v.top;
     for (int j = 0; j < m; ++j) {
         const float in = y[j], o = dsp::mulAdd(q.b0, in, s1);
         s1 = dsp::mulAdd(q.b1, in, s2) - q.a1 * o;
         s2 = q.b2 * in - q.a2 * o;
         top += (o - top) * b.topK;
         y[j] = top;
-        pk = fmaxf(pk, fabsf(top));
     }
     v.s1 = s1;
     v.s2 = s2;
     v.top = top;
-    return pk;
 }
 
-uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float* r, int n) {
+uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float*, int n) {
     const Patch& P = *static_cast<const Patch*>(patch);
     uint32_t alive = 0;
     for (int vi = 0; vi < nv; ++vi) {
@@ -509,11 +508,8 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 v.hist = v.hist + (uint32_t)m < (uint32_t)kLine ? v.hist + (uint32_t)m : (uint32_t)kLine;
             }
             if (pk > v.blockPeak) v.blockPeak = pk;
-            if (P.boxed) pk = box(v, P.box, y, m);
-            v.lv.add(pk, m);
-            for (int j = 0; j < m; ++j) l[i + j] += y[j];
-            if (r)
-                for (int j = 0; j < m; ++j) r[i + j] += y[j];
+            if (P.boxed) box(v, P.box, y, m);
+            v.lv.add(lean::add(l + i, y, m), m);
             v.ctl -= m;
             i += m;
         }

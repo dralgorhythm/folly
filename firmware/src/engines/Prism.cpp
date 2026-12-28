@@ -12,6 +12,7 @@
 #include <new>
 
 #include "audio/WaveBanks.h"
+#include "core/Cold.h"
 #include "engines/EngineDsp.h"
 #include "engines/PrismGrit.h"
 #include "lean/LeanDsp.h"
@@ -41,14 +42,11 @@ constexpr int kOscs = kSaws + 1;
 // waves outside the sum: hard sync's second oscillator or a ringing one, and OSC 2
 enum Held : int { kHeldOsc, kHeldTwin, kHeldO2, kHelds };
 constexpr int kO2 = kOscs - 1;   // OSC 2's phase beside a model other than VA
-// Control-rate and edit-time code, compiled for size.
-#if defined(__GNUC__) && !defined(__clang__)
-#define PRISM_COLD __attribute__((noinline, optimize("Os")))
 // The hottest loop, for speed: compiled for size it is a fifth dearer.
+#if defined(__GNUC__) && !defined(__clang__)
 #define PRISM_HOT __attribute__((noinline, flatten, optimize("O2")))
 #else
 #define PRISM_HOT __attribute__((noinline))
-#define PRISM_COLD __attribute__((noinline))
 #endif
 
 const char* const kF2Names[] = {"OFF", "LP", "BP", "HP", "LP24"};
@@ -246,7 +244,7 @@ struct Voice {
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "PRISM patch over the cap");
 static_assert(sizeof(Voice) <= (size_t)cap::kVoiceBytes, "PRISM voice over the cap");
 
-PRISM_COLD float kOf(float ms, float sr) {   // per sample: 60 dB over ms
+DBOY_COLD float kOf(float ms, float sr) {   // per sample: 60 dB over ms
     const float n = ms * 0.001f * sr;
     return expf(kLn1e3 / (n > 1.0f ? n : 1.0f));
 }
@@ -257,11 +255,11 @@ float u01(int16_t v) { return (float)v * 0.001f; }
 // What render() asks of a patch every control block, found at compile() and after shed().
 enum Part : uint8_t { kBefore = 1, kSubPart = 2, kNoisePart = 4, kDrivePart = 8, kAfter = 16 };
 // PWM's pulses and CHIP's arpeggio have their own clock; OSC 2's sine is resynced every control block.
-PRISM_COLD bool steadyOf(const Patch& P) {
+DBOY_COLD bool steadyOf(const Patch& P) {
     return P.envTimb == 0.0f && !P.grit.move && (P.o2Sine <= 0.0f || P.o2Level <= 0.0f) && P.model != kPwm &&
         P.model != kChip;
 }
-PRISM_COLD void plan(Patch& P) {
+DBOY_COLD void plan(Patch& P) {
     const bool before = P.o2Level > 0.0f || P.oscLevel < 1.0f || P.hiCut || P.lowCut > 0.0f || P.grit.on || P.ceil;
     P.parts = (uint8_t)((before ? kBefore : 0) | (P.sub > 0.0f ? kSubPart : 0) | (P.noise > 0.0f ? kNoisePart : 0) |
                         (P.drive > 0.0f ? kDrivePart : 0) | (P.f2Type || P.ceil ? kAfter : 0));
@@ -269,7 +267,7 @@ PRISM_COLD void plan(Patch& P) {
 }
 int16_t asKnob(const int16_t* v, int i);
 
-PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
+DBOY_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     Patch& P = *static_cast<Patch*>(out);
     new (&P) Patch();   // zeroes the padding too: hosts compare patches byte-wise
     P.sr = ctx.sampleRate;
@@ -389,7 +387,7 @@ inline float ladderGain(const Patch& P) {
 // FTYPE, or the SVF low-pass for a ladder the governor took.
 inline uint8_t filterOf(const Patch& P) { return P.ftype >= kLadder && (P.shed & kNoLadder) ? (uint8_t)kLp : P.ftype; }
 
-PRISM_COLD void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
+DBOY_COLD void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     Voice& v = *static_cast<Voice*>(voice);
     const Patch& P = *static_cast<const Patch*>(patch);
     const bool restrike = v.active;
@@ -438,7 +436,7 @@ void release(void* voice) {
     if (v.active && !v.oneShot && v.stage != kIdleStage) v.stage = kRelease;
 }
 
-PRISM_COLD float level(const void* voice) {
+DBOY_COLD float level(const void* voice) {
     const Voice& v = *static_cast<const Voice*>(voice);
     return v.active ? v.lv.rising(v.stage == kAttack, v.vel) : 0.0f;
 }
@@ -954,7 +952,7 @@ __attribute__((noinline)) float tanh1(float x) { return lean::tanhFast(x); }
 float hzOf(float semis) { return 440.0f * ex2((semis - 69.0f) * (1.0f / 12.0f)); }
 
 // Triangle -> saw -> square -> narrow pulse.
-PRISM_COLD void vaWave(Wave& W, float shape) {
+DBOY_COLD void vaWave(Wave& W, float shape) {
     W = Wave{};
     W.w = 0x80000000u;
     if (shape < 1.0f / 3.0f) {
@@ -983,7 +981,7 @@ void builtIn(Block& b, int f0, int f1) {
 }
 
 // card, card2: Patch::bank, bank2 are live this render.
-PRISM_COLD void setOscs(Voice& v, const Patch& P, float semis, float timbre, float morph, bool card, bool card2) {
+DBOY_COLD void setOscs(Voice& v, const Patch& P, float semis, float timbre, float morph, bool card, bool card2) {
     const float shape = P.shape;
     const float cyc = hzOf(semis) * P.invSr;
     v.grit.cyc = fminf(cyc, 0.5f);
@@ -1269,7 +1267,7 @@ PRISM_COLD void setOscs(Voice& v, const Patch& P, float semis, float timbre, flo
     }
 }
 // oct: log2 Hz
-PRISM_COLD void setFilter(Voice& v, const Patch& P, float oct) {
+DBOY_COLD void setFilter(Voice& v, const Patch& P, float oct) {
     Block& b = v.b;
     const float fc = fclamp(ex2(fclamp(oct, 4.0f, 15.0f)) * P.invSr, 0.0005f, 0.45f);
     if (P.f2Type) {   // relative to filter 1's modulated cutoff, as CATHODE's
@@ -1360,7 +1358,7 @@ inline uint32_t heardOf(const ModIn& mod) {
     return h;
 }
 // A held note with nothing moving keeps its oscillators, and its filter once F ENV has settled.
-PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod, bool card, bool card2) {
+DBOY_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod, bool card, bool card2) {
     Block& b = v.b;
     const float timbre =
         fclamp(P.timbre + mod.listen[0] + P.velTimb * (v.hard - 1.0f) + P.envTimb * v.fenv, 0.0f, 1.0f);
@@ -1841,12 +1839,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             const int m = n - i < v.ctl ? n - i : v.ctl;
             float* const body = v.body + (kCtl - v.ctl);
             const float g = v.b.outG * v.vel;
-            float apart[kCtl], *to = l + i;
-            // a stereo caller gets the same signal (kMono)
-            if (r) {
-                to = apart;
-                for (int j = 0; j < m; ++j) apart[j] = 0.0f;
-            }
+            float* const to = l + i;
             if (v.stage >= kDecay && v.offN <= 0 && v.b.clipG <= 0.0f) {   // most of a note, in one pass
                 const bool falls = v.stage == kDecay;
                 const float s = falls && !v.oneShot ? P.sus : 0.0f, gs = g * s, k = falls ? v.decayK : v.relK;
@@ -1887,11 +1880,6 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 v.last = y;
                 v.lv.add(pk, m);
             }
-            if (r)
-                for (int j = 0; j < m; ++j) {
-                    l[i + j] += apart[j];
-                    r[i + j] += apart[j];
-                }
             v.ctl -= m;
             i += m;
         }
@@ -1906,7 +1894,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 
 // Voice units (1 u = one plain lean voice), fitted to the M7's instructions: tests/qemu/costs.cpp fails when a part
 // here drifts from its count.
-PRISM_COLD float cost(const void* patch) {
+DBOY_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const bool off = P.oscLevel <= 0.0f, o2 = !off && P.o2Level > 0.0f, ladder = filterOf(P) >= kLadder;
     // the voice, its envelopes and the SVF
@@ -1974,7 +1962,7 @@ PRISM_COLD float cost(const void* patch) {
 //   2  HI CUT keeps one of its three stages; GRIT's converter and LOOP ERR off (DRIFT and WOW, the pitch, stay)
 //   3  one oscillator: OSC 2 (with RING), VA's twin and WAVETABLE's STACK off; not into a BP or HP, which may pass
 //      little else
-PRISM_COLD void shed(void* patch, uint16_t mask) {
+DBOY_COLD void shed(void* patch, uint16_t mask) {
     Patch& P = *static_cast<Patch*>(patch);
     P.shed = (uint8_t)(mask & kAllShed);
     if (mask & kFewer) {
@@ -2098,7 +2086,7 @@ constexpr PageDef kPages[] = {
 }   // namespace
 
 // Must match the render's own conditions: a knob greys exactly when compile or setBlock ignores it.
-PRISM_COLD const char* needs(const int16_t* v, int p) {
+DBOY_COLD const char* needs(const int16_t* v, int p) {
     const bool o2 = v[O2_LEVEL] != 0, wt = v[MODEL] == kWavetable;
     switch (p) {
         case BANK: return v[MODEL] == kWavetable ? nullptr : "WAVETABLE MODEL";
@@ -2142,7 +2130,7 @@ PRISM_COLD const char* needs(const int16_t* v, int p) {
     }
 }
 
-PRISM_COLD const char* nameNow(const int16_t* v, int p) {
+DBOY_COLD const char* nameNow(const int16_t* v, int p) {
     if (v[MODEL] == kSupersaw && v[STACK] >= 2) {
         if (p == SHAPE) return "DETUNE";
         if (p == TIMBRE) return "WAVE";
