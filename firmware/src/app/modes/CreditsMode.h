@@ -12,7 +12,7 @@ namespace app {
 class CreditsMode final : public ModeController {
    public:
     enum Tag : int16_t { Who = B::Mode };
-    static_assert(kThankCount <= 8, "a bit for each boat");
+    static_assert(kThankCount < 32, "a bit for each boat");
 
     explicit CreditsMode(Panel& p) : p_(p) {}
 
@@ -68,12 +68,12 @@ class CreditsMode final : public ModeController {
         if (boat < 0 || out(boat)) return;
         const uint32_t next = lastAt_ + kApartMs;   // apart, however fast THANKS is turned
         wentAt_[boat] = lastAt_ = out_ && (int32_t)(next - now) > 0 ? next : now;
-        out_ |= (uint8_t)(1u << boat);
+        out_ |= 1u << boat;
     }
     int who() const { return who_; }   // of kThanks; -1: the title
     uint32_t whoMs(uint32_t now) const { return now - since_; }
     bool out(int boat) const { return out_ >> boat & 1; }
-    uint8_t allOut() const { return out_; }
+    bool allOut() const { return out_ == (1u << kThankCount) - 1; }
     uint32_t outMs(int boat, uint32_t now) const {
         return (int32_t)(now - wentAt_[boat]) > 0 ? now - wentAt_[boat] : 0;
     }
@@ -83,7 +83,7 @@ class CreditsMode final : public ModeController {
     static constexpr uint32_t kApartMs = 300;
     Panel& p_;
     int8_t who_ = -1;
-    uint8_t out_ = 0;   // a bit per boat whose wentAt_ is set
+    uint32_t out_ = 0;   // a bit per boat whose wentAt_ is set
     uint32_t since_ = 0, lastAt_ = 0, wentAt_[kThankCount] = {};
 };
 

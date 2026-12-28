@@ -14,10 +14,9 @@ inline constexpr Font kMono600_18 = {3, 19, 5, 18};   // IBMPlexMono-SemiBold.tt
 
 // Every face's glyphs, one face after the other, as gfx/FontBits.cpp unpacks them.
 constexpr int kFaceCount = 4;
-constexpr size_t kPackedSize = 12914;
+constexpr size_t kPackedSize = 13207;
 extern const uint8_t kPacked[kPackedSize];
-constexpr size_t kBitsSize = 31730;
-// for the test: CRC-32 of the nibbles, and of the glyphs
-constexpr uint32_t kBitsCrc = 0x4B510A6B, kGlyphsCrc = 0xD7B1A690;
+constexpr size_t kBitsSize = 32577;
+constexpr uint32_t kBitsCrc = 0x89C3024A, kGlyphsCrc = 0xF19DBB92;   // for the test: CRC-32 of the nibbles, and of the glyphs
 
 }  // namespace gfx::fonts

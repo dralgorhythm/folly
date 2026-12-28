@@ -793,13 +793,13 @@ void theCredits() {
     r->key(Key::Lane);
     r->shiftKey(Key::Glob);
     if (!r->ui->onCredits()) r->key(Key::Right);
-    r->ui->turn(0, 8);
+    r->ui->turn(0, kThankCount);
     ok(page.who() == kThankCount - 1, "THANKS turned to the end shows the last");
     r->shiftKey(Key::Glob);
     wait(*r, 3000);
     r->shiftKey(Key::Glob);
     r->key(Key::Right);
-    ok(r->ui->onCredits() && page.who() == -1 && !page.allOut(), "opened again, it starts over");
+    ok(r->ui->onCredits() && page.who() == -1 && !page.out(0), "opened again, it starts over");
     for (int i = 0; i < kThankCount; ++i) r->ui->turn(0, 1);
     for (int i = 1; i < kThankCount; ++i)
         ok(page.outMs(i - 1, r->sv.now + 9000) == page.outMs(i, r->sv.now + 9000) + 300,

@@ -350,7 +350,10 @@ void drawPorch(Canvas& cv, const PorchScene& s) {
 
 namespace {
 constexpr uint32_t kSailMs = 9000;
-constexpr Spot kMoored[] = {{131, 97}, {171, 95}, {116, 102}, {186, 100}, {142, 93}, {161, 101}, {141, 105}, {151, 96}};
+constexpr Spot kMoored[] = {{149, 93},  {136, 105}, {137, 92}, {169, 99}, {163, 92}, {151, 104}, {157, 97},
+                            {163, 104}, {176, 103}, {175, 94}, {144, 97}, {131, 98}, {123, 92},  {124, 104},
+                            {108, 94},  {111, 104}, {117, 97}, {101, 97}, {83, 92},  {96, 105},  {95, 94},
+                            {67, 94},   {89, 99},   {77, 98},  {81, 104}, {62, 99},  {68, 104}};
 static_assert(sizeof(kMoored) / sizeof(kMoored[0]) == app::kThankCount, "a place for each boat");
 
 void boat(Canvas& cv, uint32_t ageMs, const Spot& to, float t, float i) {
