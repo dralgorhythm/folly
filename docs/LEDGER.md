@@ -121,7 +121,7 @@ Aim for about 60 tiles while playing and no idle animation. When a change beats 
 | SOUNDS trial | 28 | the sound on trial: its ring and its record |
 | SOUNDS turn | 125 | a hand on BRIGHT and LENGTH, four clicks a second |
 | MOD movers | 201 | four balloons at work over their whole reach |
-| MOD one mover | 57 | the mover opened: its balloon and its bar |
+| MOD one mover | 59 | the mover opened: its balloon and its bar |
 | MOD mix movers | 243 | four movers of the mix |
 | HARMONY keys | 64 | the firefly on the deck; the worst is a change of chord |
 | WORLD ringing | 30 | the row's mark, the struck bell and the postie |
