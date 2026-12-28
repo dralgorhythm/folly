@@ -20,7 +20,10 @@ using namespace app;
 static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& m) {
     ++checks;
-    if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
+    if (!c) {
+        ++fails;
+        printf("FAIL %s\n", m.c_str());
+    }
 }
 
 namespace {
@@ -84,49 +87,75 @@ void starter(const StarterDef& s) {
             clean = g;
             sanitize(clean);
             ok(same(clean, g), what + "is a Ground a file may hold");
-            if (!take) first = g; else others += !same(first, g);
+            if (!take) first = g;
+            else others += !same(first, g);
 
             ok(!memcmp(g.worlds, was.worlds, sizeof g.worlds), what + "keeps the worlds");
-            ok(g.bpm == was.bpm && g.swing == was.swing && g.bars % was.bars == 0, what + "keeps tempo, swing and the bar count's sense");
+            ok(g.bpm == was.bpm && g.swing == was.swing && g.bars % was.bars == 0,
+               what + "keeps tempo, swing and the bar count's sense");
             ok(!same(g, was), what + "is not the Ground it came from");
             ok(!groundEmpty(pj, g), what + "sounds");
             const double now = hits(pj, g);
             const uint32_t shared = degrees(g) & degrees(was);
             if (part == NextPart::Chorus) {
                 ok(g.rest > was.rest || was.rest == EN_PEAK, what + "rests higher");
-                ok(__builtin_popcount(shared) * 2 >= __builtin_popcount(degrees(was)), what + "has half the song's chords");
-                ok(now >= home * 0.9, what + "is as busy, but for the tune's rests: " + std::to_string(now) + " of " + std::to_string(home));
+                ok(__builtin_popcount(shared) * 2 >= __builtin_popcount(degrees(was)),
+                   what + "has half the song's chords");
+                ok(now >= home * 0.9,
+                   what + "is as busy, but for the tune's rests: " + std::to_string(now) + " of " +
+                       std::to_string(home));
             }
             if (part == NextPart::Breakdown) {
                 ok(g.rest == EN_BREAK, what + "rests at BREAK");
-                ok(now <= std::max(home * 0.6, 4.0), what + "lets most of the hits go: " + std::to_string(now) + " of " + std::to_string(home));
+                ok(now <= std::max(home * 0.6, 4.0),
+                   what + "lets most of the hits go: " + std::to_string(now) + " of " + std::to_string(home));
                 bool tune = false;
-                for (int l = 0; l < cap::kLanes; ++l) tune = tune || (roleDesc(pj.sounds[l].role).group >= RoleGroup::Harmony && lanePlaysOn(pj, g, l));
-                for (int l = 0; tune && l < cap::kLanes; ++l) if ((Role)pj.sounds[l].role == Role::Kick) ok(!hits(pj, g, l), what + "has no kick");
+                for (int l = 0; l < cap::kLanes; ++l)
+                    tune = tune || (roleDesc(pj.sounds[l].role).group >= RoleGroup::Harmony && lanePlaysOn(pj, g, l));
+                for (int l = 0; tune && l < cap::kLanes; ++l)
+                    if ((Role)pj.sounds[l].role == Role::Kick) ok(!hits(pj, g, l), what + "has no kick");
             }
             // A bass that goes on sounding is let down, so that the drop is louder than what it follows.
-            if (part == NextPart::Breakdown) for (int l = 0; l < cap::kLanes; ++l) {
-                if ((Role)pj.sounds[l].role != Role::Bass || heardFrom(g.lanes[l]) != SRC_STEPS) continue;
-                int defs = 0, loudest = 0, shortest = 127 * kGatePerStep;
-                bool sustains = false;
-                const core::ParamDef* d = engines::paramsOf(pj.sounds[l].engine, &defs);
-                for (int i = 0; i < defs; ++i) sustains = sustains || (!strcmp(d[i].name, "SUSTAIN") && pj.sounds[l].params[i] > 0);
-                for (int i = 0; i < g.lanes[l].len; ++i) if (const StepCore& st = stepAt(g, l, i); stepOn(st)) { loudest = std::max(loudest, (int)st.vel); shortest = std::min(shortest, (int)gateLen(st.gate)); }
-                const bool shorter = heardFrom(was.lanes[l]) == SRC_STEPS && gateLen(was.lanes[l].gate) * (ownRate(was.lanes[l]) == PR_HALF ? 2 : 1) < 4 * kGatePerStep;   // as heard
-                if (sustains && shorter && loudest && shortest >= 8 * kGatePerStep) { ++held; ok(loudest <= 64, what + "holds its bass softly: " + std::to_string(loudest)); }
-            }
+            if (part == NextPart::Breakdown)
+                for (int l = 0; l < cap::kLanes; ++l) {
+                    if ((Role)pj.sounds[l].role != Role::Bass || heardFrom(g.lanes[l]) != SRC_STEPS) continue;
+                    int defs = 0, loudest = 0, shortest = 127 * kGatePerStep;
+                    bool sustains = false;
+                    const core::ParamDef* d = engines::paramsOf(pj.sounds[l].engine, &defs);
+                    for (int i = 0; i < defs; ++i)
+                        sustains = sustains || (!strcmp(d[i].name, "SUSTAIN") && pj.sounds[l].params[i] > 0);
+                    for (int i = 0; i < g.lanes[l].len; ++i)
+                        if (const StepCore& st = stepAt(g, l, i); stepOn(st)) {
+                            loudest = std::max(loudest, (int)st.vel);
+                            shortest = std::min(shortest, (int)gateLen(st.gate));
+                        }
+                    // as heard
+                    const bool shorter = heardFrom(was.lanes[l]) == SRC_STEPS &&
+                        gateLen(was.lanes[l].gate) * (ownRate(was.lanes[l]) == PR_HALF ? 2 : 1) < 4 * kGatePerStep;
+                    if (sustains && shorter && loudest && shortest >= 8 * kGatePerStep) {
+                        ++held;
+                        ok(loudest <= 64, what + "holds its bass softly: " + std::to_string(loudest));
+                    }
+                }
             if (part == NextPart::Drop) {
                 ok(g.rest >= EN_LIFT, what + "rests high");
-                for (int l = 0; l < cap::kLanes; ++l) if ((Role)pj.sounds[l].role == Role::Kick && hits(pj, was, l) > 0) ok(hits(pj, g, l) >= hits(pj, was, l), what + "keeps every kick");
+                for (int l = 0; l < cap::kLanes; ++l)
+                    if ((Role)pj.sounds[l].role == Role::Kick && hits(pj, was, l) > 0)
+                        ok(hits(pj, g, l) >= hits(pj, was, l), what + "keeps every kick");
             }
-            // Only four of HARM MIN's chords are neither diminished nor augmented: a song on all of them has no other to turn to.
-            const bool allFour = !strcmp(kScales[pj.scale].name, "HARM MIN") && (degrees(was) & 0x39) == 0x39;   // I, IV, V, VI
-            if (part == NextPart::Bridge && degrees(was) != degrees(g) && !allFour) ok(degrees(g) & ~degrees(was), what + "brings a chord the song has not had");
+            // Only four of HARM MIN's chords are neither diminished nor augmented: a song on all of them has no other
+            // to turn to. I, IV, V, VI
+            const bool allFour = !strcmp(kScales[pj.scale].name, "HARM MIN") && (degrees(was) & 0x39) == 0x39;
+            if (part == NextPart::Bridge && degrees(was) != degrees(g) && !allFour)
+                ok(degrees(g) & ~degrees(was), what + "brings a chord the song has not had");
         }
         fresh += others > 0;
     }
     bool tune = false;   // a song of sliced recordings only (Loud Mouth) has no notes to write anew
-    for (int l = 0; l < s.nLanes; ++l) tune = tune || (roleDesc(pj.sounds[l].role).group >= RoleGroup::Harmony && lanePlaysOn(pj, was, l) && Harmony::followOf(was.lanes[l], pj.sounds[l].role) != Follow::Free);
+    for (int l = 0; l < s.nLanes; ++l)
+        tune = tune ||
+            (roleDesc(pj.sounds[l].role).group >= RoleGroup::Harmony && lanePlaysOn(pj, was, l) &&
+             Harmony::followOf(was.lanes[l], pj.sounds[l].role) != Follow::Free);
     ok(fresh >= 2 || s.nLanes < 4 || !tune, who + "another take is another part");
 }
 
@@ -135,7 +164,8 @@ struct Heard {
     int at, note, vel;
     bool operator==(const Heard& o) const { return at == o.at && note == o.note && vel == o.vel; }
 };
-std::vector<Heard> heard(const Project& pj, const Ground& g, int l) {   // positions, as the lane counts them: app/Spelling.h
+// positions, as the lane counts them: app/Spelling.h
+std::vector<Heard> heard(const Project& pj, const Ground& g, int l) {
     std::vector<Heard> out;
     const LaneHead& h = g.lanes[l];
     const uint32_t steps = (uint32_t)g.bars * cap::kStepsPerBar;
@@ -143,7 +173,8 @@ std::vector<Heard> heard(const Project& pj, const Ground& g, int l) {   // posit
         OwnPlace o;
         if (!ownPlace(ownRate(h), at / 2 % steps, at / 2 / steps, steps, (int)(at & 1), o)) continue;
         const int i = (int)(o.place % h.len);
-        if (stepPlays(g, l, i, false)) out.push_back({(int)at, stepNotch(pj, g, l, stepAt(g, l, i)), stepAt(g, l, i).vel});
+        if (stepPlays(g, l, i, false))
+            out.push_back({(int)at, stepNotch(pj, g, l, stepAt(g, l, i)), stepAt(g, l, i).vel});
     }
     return out;
 }
@@ -153,8 +184,10 @@ bool rewrite(const Project& pj, Ground& g, int l, uint8_t rate) {
     was = g;
     LaneHead& h = g.lanes[l];
     const bool twice = rate == PR_DOUBLE;
-    if (heardFrom(h) != SRC_STEPS || ownRate(h) != PR_NORMAL || h.len % 2 || (twice && h.len * 2 > cap::kMaxSteps)) return false;
-    for (int i = 1; !twice && i < h.len; i += 2) if (stepOn(stepAt(g, l, i))) return false;
+    if (heardFrom(h) != SRC_STEPS || ownRate(h) != PR_NORMAL || h.len % 2 || (twice && h.len * 2 > cap::kMaxSteps))
+        return false;
+    for (int i = 1; !twice && i < h.len; i += 2)
+        if (stepOn(stepAt(g, l, i))) return false;
     clearLaneLocks(g, l);
     for (int i = 0; i < cap::kMaxSteps; ++i) freshStep(stepAt(g, l, i), h.gate);
     for (int i = 0; i < h.len; ++i) {
@@ -180,25 +213,32 @@ void speeds(const StarterDef& s) {
     static Project pj, other;
     makeFactoryProject(1, pj);
     dealStarter(pj, s.card, 0, true);
-    for (int l = 0; l < cap::kLanes; ++l) if (heardFrom(pj.grounds[kFrom].lanes[l]) == SRC_EUCLID) laneToSteps(pj.grounds[kFrom], l);
-    for (int l = 0; l < cap::kLanes; ++l) for (const uint8_t rate : {PR_HALF, PR_DOUBLE}) {
-        if (!lanePlaysOn(pj, pj.grounds[kFrom], l)) continue;
-        other = pj;
-        if (!rewrite(other, other.grounds[kFrom], l, rate)) continue;
-        ++respelt[rate == PR_DOUBLE];
-        for (int k = 0; k < kNextParts; ++k) for (uint32_t take = 0; take < 2; ++take) {
-            makePart(pj, kFrom, kTo, (NextPart)k, take);
-            makePart(other, kFrom, kTo, (NextPart)k, take);
-            for (int m = 0; m < cap::kLanes; ++m) {
-                const std::vector<Heard> a = heard(pj, pj.grounds[kTo], m), b = heard(other, other.grounds[kTo], m);
-                ok(a == b, std::string(s.name) + ": " + kNames[k] + " with lane " + std::to_string(l) + (rate == PR_HALF ? " at HALF" : " at DOUBLE") + ", lane " + std::to_string(m) + " plays "
-                   + std::to_string(b.size()) + " hits in four bars, not the same " + std::to_string(a.size()));
-            }
+    for (int l = 0; l < cap::kLanes; ++l)
+        if (heardFrom(pj.grounds[kFrom].lanes[l]) == SRC_EUCLID) laneToSteps(pj.grounds[kFrom], l);
+    for (int l = 0; l < cap::kLanes; ++l)
+        for (const uint8_t rate : {PR_HALF, PR_DOUBLE}) {
+            if (!lanePlaysOn(pj, pj.grounds[kFrom], l)) continue;
+            other = pj;
+            if (!rewrite(other, other.grounds[kFrom], l, rate)) continue;
+            ++respelt[rate == PR_DOUBLE];
+            for (int k = 0; k < kNextParts; ++k)
+                for (uint32_t take = 0; take < 2; ++take) {
+                    makePart(pj, kFrom, kTo, (NextPart)k, take);
+                    makePart(other, kFrom, kTo, (NextPart)k, take);
+                    for (int m = 0; m < cap::kLanes; ++m) {
+                        const std::vector<Heard> a = heard(pj, pj.grounds[kTo], m),
+                                                 b = heard(other, other.grounds[kTo], m);
+                        ok(a == b,
+                           std::string(s.name) + ": " + kNames[k] + " with lane " + std::to_string(l) +
+                               (rate == PR_HALF ? " at HALF" : " at DOUBLE") + ", lane " + std::to_string(m) +
+                               " plays " + std::to_string(b.size()) + " hits in four bars, not the same " +
+                               std::to_string(a.size()));
+                    }
+                }
         }
-    }
 }
 
-}  // namespace
+}   // namespace
 
 int main() {
     for (const StarterDef& s : kStarters) starter(s);
@@ -215,7 +255,8 @@ int main() {
     ok(!makePart(pj, kFrom, kFrom, NextPart::Drop, 0) && same(was, pj.grounds[kFrom]), "never over itself");
     makeGround(pj.grounds[3]);
     was = pj.grounds[kTo];
-    ok(!makePart(pj, 3, kTo, NextPart::Drop, 0) && same(was, pj.grounds[kTo]), "nothing from an empty Ground, and nothing changes");
+    ok(!makePart(pj, 3, kTo, NextPart::Drop, 0) && same(was, pj.grounds[kTo]),
+       "nothing from an empty Ground, and nothing changes");
 
     std::mt19937 dice(7);
     for (int n = 0; n < 3000; ++n) {
@@ -225,7 +266,10 @@ int main() {
         sanitize(g);
         pj.scale = (uint8_t)(dice() % kScaleCount);
         pj.key = (uint8_t)(dice() % 12);
-        for (Sound& s : pj.sounds) { s.role = (uint8_t)(dice() % kRoleCount); s.mute = dice() % 4 == 0; }
+        for (Sound& s : pj.sounds) {
+            s.role = (uint8_t)(dice() % kRoleCount);
+            s.mute = dice() % 4 == 0;
+        }
         was = g;
         for (int k = 0; k < kNextParts; ++k) {
             if (!makePart(pj, kFrom, kTo, (NextPart)k, dice())) continue;
@@ -234,8 +278,11 @@ int main() {
             sanitize(clean);
             if (!same(clean, pj.grounds[kTo]) || !same(was, g)) {
                 size_t at = 0;
-                while (at < sizeof clean && ((const uint8_t*)&clean)[at] == ((const uint8_t*)&pj.grounds[kTo])[at]) ++at;
-                ok(false, "random Ground " + std::to_string(n) + ", " + kNames[k] + ": byte " + std::to_string(at) + " is not what a file may hold");
+                while (at < sizeof clean && ((const uint8_t*)&clean)[at] == ((const uint8_t*)&pj.grounds[kTo])[at])
+                    ++at;
+                ok(false,
+                   "random Ground " + std::to_string(n) + ", " + kNames[k] + ": byte " + std::to_string(at) +
+                       " is not what a file may hold");
                 break;
             }
         }

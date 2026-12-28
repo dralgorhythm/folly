@@ -1,4 +1,5 @@
-// Every page fits the board's display list (gfx::kFrameArenaBytes) on the fullest songs: what is drawn past it is missing, with no word.
+// Every page fits the board's display list (gfx::kFrameArenaBytes) on the fullest songs: what is drawn past it is
+// missing, with no word.
 #include <stdio.h>
 #include <string.h>
 
@@ -26,23 +27,41 @@ void fill(Rig& r, const std::function<void(Ground&, int, int)>& step, const std:
     }
     for (int k = 0; k < cap::kGroundLocks; ++k) setLock(g, stepPos(k % kLanes, k / kLanes), key(k), 1);
 }
-void hit(Ground& g, int l, int i) { StepCore& s = stepAt(g, l, i); setStepOn(s, true); s.vel = (uint8_t)(40 + i); }
+void hit(Ground& g, int l, int i) {
+    StepCore& s = stepAt(g, l, i);
+    setStepOn(s, true);
+    s.vel = (uint8_t)(40 + i);
+}
 
 const Song kFull[] = {
     {"a knob held on each step", [](Rig& r) { fill(r, hit, [](int) { return (uint8_t)2; }); }},
     {"a chord on each step", [](Rig& r) { fill(r, hit, [](int) { return lockKeyOfStep(LS_CHORD); }); }},
-    {"a sample on each step", [](Rig& r) {
-        for (int l = 0; l < kLanes; ++l) app::makeSound(r.sound(l), core::unit::Sampler, engines::paramsOf);
-        fill(r, hit, [](int) { return Panel::kSampleKey; });
-    }},
-    {"every other hit of a rhythm taken out", [](Rig& r) {
-        fill(r, [](Ground& g, int l, int i) { if (i & 1) hit(g, l, i); }, [](int) { return (uint8_t)2; });
-        for (int l = 0; l < kLanes; ++l) { setSource(r.lane(l), SRC_EUCLID); r.lane(l).euK = cap::kMaxSteps; }
-    }},
-    {"lanes that follow one, with steps of their own", [](Rig& r) {
-        fill(r, hit, [](int) { return (uint8_t)2; });
-        for (int l = 1; l < kLanes; ++l) { setSource(r.lane(l), SRC_FOLLOW); r.lane(l).follow = 0; }
-    }},
+    {"a sample on each step",
+     [](Rig& r) {
+         for (int l = 0; l < kLanes; ++l) app::makeSound(r.sound(l), core::unit::Sampler, engines::paramsOf);
+         fill(r, hit, [](int) { return Panel::kSampleKey; });
+     }},
+    {"every other hit of a rhythm taken out",
+     [](Rig& r) {
+         fill(
+             r,
+             [](Ground& g, int l, int i) {
+                 if (i & 1) hit(g, l, i);
+             },
+             [](int) { return (uint8_t)2; });
+         for (int l = 0; l < kLanes; ++l) {
+             setSource(r.lane(l), SRC_EUCLID);
+             r.lane(l).euK = cap::kMaxSteps;
+         }
+     }},
+    {"lanes that follow one, with steps of their own",
+     [](Rig& r) {
+         fill(r, hit, [](int) { return (uint8_t)2; });
+         for (int l = 1; l < kLanes; ++l) {
+             setSource(r.lane(l), SRC_FOLLOW);
+             r.lane(l).follow = 0;
+         }
+     }},
 };
 
 size_t largest = 0;
@@ -56,8 +75,14 @@ void draw(Rig& r, const std::string& name) {
     gfx::drawScreen(cv, *r.ui);
     const size_t used = cv.overflowed() ? sizeof(arena) : cv.used();
     ++pictures;
-    if (used > largest) { largest = used; at = name; }
-    if (used > gfx::kFrameArenaBytes) { if (++over <= 20) printf("FAIL %s: a list of %zu B, the board has %zu\n", name.c_str(), used, gfx::kFrameArenaBytes); }
+    if (used > largest) {
+        largest = used;
+        at = name;
+    }
+    if (used > gfx::kFrameArenaBytes) {
+        if (++over <= 20)
+            printf("FAIL %s: a list of %zu B, the board has %zu\n", name.c_str(), used, gfx::kFrameArenaBytes);
+    }
 }
 
 void pages(const std::string& name, const std::function<void(Rig&)>& make) {
@@ -75,12 +100,14 @@ void pages(const std::string& name, const std::function<void(Rig&)>& make) {
         }
 }
 
-}  // namespace
+}   // namespace
 
 int main() {
     shippedPresets();
-    for (int i = 0; i < kFactoryProjects; ++i) pages(factoryProjectName(i), [i](Rig& r) { makeFactoryProject(i, *r.pj); });
-    printf("the shipped songs' largest display list: %zu B of the board's %zu (%s), %d pictures\n", largest, gfx::kFrameArenaBytes, at.c_str(), pictures);
+    for (int i = 0; i < kFactoryProjects; ++i)
+        pages(factoryProjectName(i), [i](Rig& r) { makeFactoryProject(i, *r.pj); });
+    printf("the shipped songs' largest display list: %zu B of the board's %zu (%s), %d pictures\n", largest,
+           gfx::kFrameArenaBytes, at.c_str(), pictures);
     for (const Song& s : kFull) {
         largest = 0;
         pages(s.name, s.make);

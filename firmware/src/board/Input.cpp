@@ -7,7 +7,8 @@
 
 namespace board {
 
-// In DTCM: zero-wait for the interrupts that stamp into it. .dtcm_bss is NOLOAD and zeroed at start-up, so the defaults in Input.h are NOT loaded: init() must set every field whose default is not zero.
+// In DTCM: zero-wait for the interrupts that stamp into it. .dtcm_bss is NOLOAD and zeroed at start-up, so the defaults
+// in Input.h are NOT loaded: init() must set every field whose default is not zero.
 __attribute__((section(".dtcm_bss"))) Input input;
 
 using app::Key;
@@ -19,15 +20,28 @@ const int8_t Input::kDirection[kKnobs] = {1, 1, 1, 1, 1, 1, 1, 1};
 
 // 7-bit 0x20 | n, shifted for the HAL; the key on each bit is the stock firmware's (Global.h).
 static const uint16_t kAddr[3] = {(0x20 | 0x25) << 1, (0x20 | 0x20) << 1, (0x20 | 0x21) << 1};
-static const Key kLeftKeys[16] = {Key::Stop, Key::Play, Key::Rec, Key::Add, Key::Up, Key::Clear, Key::Left, Key::Ok,
-                                  Key::Right, Key::Copy, Key::Down, Key::Paste, Key::Mute, Key::Fill, Key::StepK, Key::Spare};
+static const Key kLeftKeys[16] = {Key::Stop, Key::Play, Key::Rec,   Key::Add,  Key::Up,   Key::Clear,
+                                  Key::Left, Key::Ok,   Key::Right, Key::Copy, Key::Down, Key::Paste,
+                                  Key::Mute, Key::Fill, Key::StepK, Key::Spare};
 // Stock: RESET PLAYSTOP REC ADD UP CLEAR LEFT CENTER RIGHT COPY DOWN PASTE MUTE FILL STYLE SONG (bottom left)
-static const Key kRightKeys[16] = {Key::File, Key::PartK, Key::Glob, Key::Osc1, Key::Osc2, Key::Sub, Key::Flt1, Key::Flt2,
-                                   Key::Grit, Key::Amp, Key::ModK, Key::Mixer, Key::Lane, Key::Info, Key::SongK, Key::Shift};
-// Stock: FILE DRUMKIT MIXER RHYTHM METRONOME IO FILTER_0 FILTER_1 EQ EFFECT_0 EFFECT_1 REVERB LFO LAYER_INST LAYER_SONG KNOB
+static const Key kRightKeys[16] = {Key::File, Key::PartK, Key::Glob,  Key::Osc1, Key::Osc2, Key::Sub,
+                                   Key::Flt1, Key::Flt2,  Key::Grit,  Key::Amp,  Key::ModK, Key::Mixer,
+                                   Key::Lane, Key::Info,  Key::SongK, Key::Shift};
+// Stock: FILE DRUMKIT MIXER RHYTHM METRONOME IO FILTER_0 FILTER_1 EQ EFFECT_0 EFFECT_1 REVERB LFO LAYER_INST LAYER_SONG
+// KNOB
 
 // MCP23017 registers (IOCON.BANK = 0).
-enum : uint8_t { MCP_IODIRA = 0x00, MCP_IPOLA = 0x02, MCP_GPINTENA = 0x04, MCP_DEFVALA = 0x06, MCP_INTCONA = 0x08, MCP_IOCONA = 0x0A, MCP_GPPUA = 0x0C, MCP_INTFA = 0x0E, MCP_GPIOA = 0x12 };
+enum : uint8_t {
+    MCP_IODIRA = 0x00,
+    MCP_IPOLA = 0x02,
+    MCP_GPINTENA = 0x04,
+    MCP_DEFVALA = 0x06,
+    MCP_INTCONA = 0x08,
+    MCP_IOCONA = 0x0A,
+    MCP_GPPUA = 0x0C,
+    MCP_INTFA = 0x0E,
+    MCP_GPIOA = 0x12
+};
 
 // A of encoder n in bit 2n + 1, B in bit 2n.
 static uint32_t knobLevels() {
@@ -35,11 +49,11 @@ static uint32_t knobLevels() {
     const auto ab = [](uint32_t aPort, uint32_t aPin, uint32_t bPort, uint32_t bPin, int n) {
         return ((aPort & aPin ? 2u : 0u) | (bPort & bPin ? 1u : 0u)) << (2 * n);
     };
-    return ab(e, ENCO_0A_Pin, e, ENCO_0B_Pin, 0) | ab(e, ENCO_1A_Pin, a, ENCO_1B_Pin, 1) | ab(e, ENCO_2A_Pin, a, ENCO_2B_Pin, 2)
-         | ab(e, ENCO_3A_Pin, a, ENCO_3B_Pin, 3) | ab(g, ENCO_4A_Pin, g, ENCO_4B_Pin, 4) | ab(g, ENCO_5A_Pin, g, ENCO_5B_Pin, 5)
-         | ab(f, ENCO_6A_Pin, c, ENCO_6B_Pin, 6) | ab(f, ENCO_7A_Pin, c, ENCO_7B_Pin, 7);
+    return ab(e, ENCO_0A_Pin, e, ENCO_0B_Pin, 0) | ab(e, ENCO_1A_Pin, a, ENCO_1B_Pin, 1) |
+        ab(e, ENCO_2A_Pin, a, ENCO_2B_Pin, 2) | ab(e, ENCO_3A_Pin, a, ENCO_3B_Pin, 3) |
+        ab(g, ENCO_4A_Pin, g, ENCO_4B_Pin, 4) | ab(g, ENCO_5A_Pin, g, ENCO_5B_Pin, 5) |
+        ab(f, ENCO_6A_Pin, c, ENCO_6B_Pin, 6) | ab(f, ENCO_7A_Pin, c, ENCO_7B_Pin, 7);
 }
-
 
 static bool padWrite(int p, uint8_t reg, uint8_t* data, uint16_t n) {
     if (!i2cReady(I2cBus::Keys)) return false;
@@ -62,7 +76,10 @@ bool Input::setupPad(int p) {
 }
 
 void Input::init() {
-    for (int p = 0; p < 3; ++p) { state_[p] = 0xFFFF; pending_[p] = 1; }   // the Input.h defaults (see `input` above)
+    for (int p = 0; p < 3; ++p) {
+        state_[p] = 0xFFFF;
+        pending_[p] = 1;
+    }   // the Input.h defaults (see `input` above)
     for (int p = 0; p < 3; ++p) {
         const bool good = setupPad(p);
         ok_[p] = good;
@@ -72,8 +89,12 @@ void Input::init() {
         stamp_[p].take(0);   // an edge before init (MX_GPIO_Init unmasks the EXTI lines first) is not a wait to measure
     }
     const uint32_t at = knobLevels();
-    for (int i = 0; i < kKnobs; ++i) { knobs_[i].start((uint8_t)(at >> (2 * i) & 3)); detents_[i] = 0; }
-    // Twice APB1's clock (the prescaler is not 1). Its priority is below the audio render: the reader rides out the wait.
+    for (int i = 0; i < kKnobs; ++i) {
+        knobs_[i].start((uint8_t)(at >> (2 * i) & 3));
+        detents_[i] = 0;
+    }
+    // Twice APB1's clock (the prescaler is not 1). Its priority is below the audio render: the reader rides out the
+    // wait.
     TIM7->CR1 = 0;
     TIM7->PSC = 9;
     TIM7->ARR = 2u * HAL_RCC_GetPCLK1Freq() / (10u * 1000u * Knob::kHz) - 1u;
@@ -94,7 +115,8 @@ bool Input::readPad(int pad, uint16_t& state, uint16_t* first) {
     return true;
 }
 
-// Tried again every kReviveMs: the pad must answer first, then it gets its whole set-up, as it may have lost it. state_ stays, so a key let go meanwhile is still released by the next read.
+// Tried again every kReviveMs: the pad must answer first, then it gets its whole set-up, as it may have lost it. state_
+// stays, so a key let go meanwhile is still released by the next read.
 bool Input::revivePad(int p, uint32_t ms) {
     if (ms - lostAt_[p] < kReviveMs) return false;
     lostAt_[p] = ms;
@@ -130,7 +152,10 @@ void Input::queue(InputKind kind, uint8_t id, int8_t delta, uint32_t cycles) {
     s.ev.id = id;
     s.ev.delta = delta;
     s.cycles = cycles;
-    if (!events_.push(s)) { ++stats_.dropped; return; }
+    if (!events_.push(s)) {
+        ++stats_.dropped;
+        return;
+    }
     if (kind == InputKind::Turn) ++stats_.turns;
     else ++stats_.keys;
 #if DBOY_BOARD_SESSION
@@ -175,7 +200,8 @@ static bool lineLow(int pad) {   // by Input::Pad
     static const uint16_t kPin[] = {MX_X_INT_Pin, MX_A_INT_Pin, MX_B_INT_Pin};
     return !(kPort[pad]->IDR & kPin[pad]);
 }
-constexpr uint32_t kSweepMs = 250;   // the line says when a pad must be read: the sweep is only for a line that is stuck
+// the line says when a pad must be read: the sweep is only for a line that is stuck
+constexpr uint32_t kSweepMs = 250;
 #else
 constexpr uint32_t kSweepMs = 50;
 #endif
@@ -215,7 +241,10 @@ void Input::collect() {
         if (line_[p].owes(lineLow(p))) pending_[p] = 1;
 #endif
         // Settle 1 ms after an interrupt before reading.
-        if (pending_[p] && !armed_[p]) { armed_[p] = true; pendingSince_[p] = ms; }
+        if (pending_[p] && !armed_[p]) {
+            armed_[p] = true;
+            pendingSince_[p] = ms;
+        }
         const bool due = armed_[p] && ms - pendingSince_[p] >= 1;
         if (!due && !sweep) continue;
         // Cleared BEFORE the read: an interrupt during the read arms the next one instead of being lost.
@@ -229,8 +258,9 @@ void Input::collect() {
             lostAt_[p] = ms;
             continue;
         }
-        failures_ = 0;
-        // A key tapped during a long pass (a song loading) is up again by now: taken as the pad stood when it spoke, then as it stands. Only then: a read that comes soon finds the key still down, and an edge just after a change is that key's bounce.
+        // A key tapped during a long pass (a song loading) is up again by now: taken as the pad stood when it spoke,
+        // then as it stands. Only then: a read that comes soon finds the key still down, and an edge just after a
+        // change is that key's bounce.
         const uint32_t waited = (now - at) / (SystemCoreClock / 1000u);
         if (waited < kBounceMs || (int32_t)(ms - waited - changedMs_[p]) < (int32_t)kBounceMs) first = s;
 #if DBOY_KEY_LEVEL
@@ -246,7 +276,10 @@ void Input::collect() {
         __enable_irq();
         if (d) {
             activityMs_ = ms;
-            if (dark_) { wakeAsked_ = true; continue; }
+            if (dark_) {
+                wakeAsked_ = true;
+                continue;
+            }
             // A delta past int8 is split, not clipped.
             for (int v = d * kDirection[i]; v;) {
                 const int step = v > 127 ? 127 : v < -127 ? -127 : v;
@@ -257,4 +290,4 @@ void Input::collect() {
     }
 }
 
-}  // namespace board
+}   // namespace board

@@ -49,7 +49,7 @@ export function createPanel({ engine, startAudio, sent }) {
       if (m.px) screen(m.px);   // (none when nothing changed)
       plateLeds(m.leds);
       plateKnobs(m.knobs);
-      plateState(m.state);
+      plateState(m.state, m.page);
     },
     buildKeys() { buildPlate({ send, startAudio, master: () => $("#master") }); },
     tick() {

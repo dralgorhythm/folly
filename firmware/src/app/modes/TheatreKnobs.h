@@ -6,35 +6,33 @@
 namespace app {
 
 class FxMode;
+class MixPages;
 
-// MIX's first page and SCOPE beside it: eight knobs of the lane picked, in its colour, and behind them, while the knob key is held, eight of everything, in gold. A knob that is
-// turning stays what it is until it has rested, so the knob key let go a moment early never lands the last clicks on the other layer.
+// MIX's first page and SCOPE: the lane's eight knobs, and with nine dots + MIX eight of everything, in gold. A knob
+// that is turning stays what it is until it has rested, so the key let go early never lands the last clicks on the
+// other layer.
 class TheatreKnobs final : public ModeController {
    public:
-    static constexpr int kKnobs = 8;   // count-ok: the panel's
-    static constexpr uint32_t kRestMs = 300;
+    static constexpr int kKnobs = 8;
+    TheatreKnobs(Panel& p, FxMode& fx, const MixPages& pages) : p_(p), fx_(fx), pages_(pages) {}
 
-    TheatreKnobs(Panel& p, FxMode& fx) : p_(p), fx_(fx) {}
+    void turned(int i);
+    bool gold() const;   // everything's eight are on show
 
-    bool settle(uint32_t now, bool shift);   // which layer each knob is on; true: one changed
-    void turned(int i, uint32_t now);
-    bool gold(int i) const { return gold_ >> i & 1; }
-
-    void bindings(Bind out[8]) const override;   // count-ok: ModeController::bindings signature
+    void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) const override;
     bool key(Key k) override;
 
    private:
-    static constexpr int kPump = 5;   // count-ok: the lane's PUMP, the second of the lower row
+    static constexpr int kPump = 5;   // the lane's PUMP
     void whyNoPump() const;
     void whyNoDepth() const;
 
     Panel& p_;
     FxMode& fx_;
-    uint32_t at_[kKnobs] = {};
-    uint8_t gold_ = 0, turning_ = 0;
+    const MixPages& pages_;
 };
 
-}  // namespace app
+}   // namespace app
 
 #endif

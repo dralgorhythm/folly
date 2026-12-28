@@ -12,7 +12,10 @@
 
 namespace board {
 
-// About 20 KB in SRAM1/2 (RAM_D2), so DTCM keeps its room for the audio's hot state. The MPU makes that RAM non-cacheable (memory/Mpu.cpp region 6), so the probe sees what the CPU sees; the interrupt's 26 or so stores a block cost under 100 cycles. The section is NOLOAD, not zeroed at reset, and a soft reset keeps it: debugHookEarly() must clock and clear it first.
+// About 20 KB in SRAM1/2 (RAM_D2), so DTCM keeps its room for the audio's hot state. The MPU makes that RAM
+// non-cacheable (memory/Mpu.cpp region 6), so the probe sees what the CPU sees; the interrupt's 26 or so stores a block
+// cost under 100 cycles. The section is NOLOAD, not zeroed at reset, and a soft reset keeps it: debugHookEarly() must
+// clock and clear it first.
 __attribute__((section(".RAM_D2"))) alignas(8) DebugMailbox debugMail;
 
 static_assert(offsetof(DebugMailbox, ev) == 4 * 4, "tools/board_script.py reads the mailbox by word index");
@@ -31,7 +34,8 @@ static_assert(offsetof(DebugMailbox, cap) == 4 * 152, "tools/board_script.py rea
 static_assert(sizeof(DebugMailbox::soak) == sizeof(SoakStatus), "the mailbox holds the soak status");
 
 void debugHookEarly() {
-    // SRAM1/2's clocks are off after reset (RM0468 RCC_AHB2ENR); a stale mailbox from the last run (magic set) must not look ready.
+    // SRAM1/2's clocks are off after reset (RM0468 RCC_AHB2ENR); a stale mailbox from the last run (magic set) must not
+    // look ready.
     RCC->AHB2ENR |= RCC_AHB2ENR_D2SRAM1EN | RCC_AHB2ENR_D2SRAM2EN;
     (void)RCC->AHB2ENR;   // read back: the clock is on before the first access
     memset(&debugMail, 0, sizeof(debugMail));
@@ -49,12 +53,24 @@ static void apply(app::Ui& ui, app::Project& pj, DebugGovernorFn setGovernor, ui
     const uint8_t type = (uint8_t)(w & 0xFF), a = (uint8_t)((w >> 8) & 0xFF);
     const int b = (int16_t)(w >> 16);
     switch (type) {
-        case DbgKeyDown: if (a < (uint8_t)app::Key::Count) ui.keyDown((app::Key)a); break;
-        case DbgKeyUp: if (a < (uint8_t)app::Key::Count) ui.keyUp((app::Key)a); break;
-        case DbgLayerDown: if (a < 10) ui.layerDown(a); break;
-        case DbgLayerUp: if (a < 10) ui.layerUp(a); break;
-        case DbgTurn: if (a < 8 && b != 0) ui.turn(a, b); break;
-        case DbgMuteLane: if (a < app::kLanes) pj.sounds[a].mute = b != 0; break;
+        case DbgKeyDown:
+            if (a < (uint8_t)app::Key::Count) ui.keyDown((app::Key)a);
+            break;
+        case DbgKeyUp:
+            if (a < (uint8_t)app::Key::Count) ui.keyUp((app::Key)a);
+            break;
+        case DbgLayerDown:
+            if (a < 10) ui.layerDown(a);
+            break;
+        case DbgLayerUp:
+            if (a < 10) ui.layerUp(a);
+            break;
+        case DbgTurn:
+            if (a < 8 && b != 0) ui.turn(a, b);
+            break;
+        case DbgMuteLane:
+            if (a < app::kLanes) pj.sounds[a].mute = b != 0;
+            break;
         case DbgSoloPart:
             for (int l = 0; l < app::kLanes; ++l) pj.sounds[l].mute = a != 255 && l != a;   // a lane is its own sound
             break;
@@ -65,11 +81,14 @@ static void apply(app::Ui& ui, app::Project& pj, DebugGovernorFn setGovernor, ui
             e.channel = 15;
             e.data1 = a;
             e.data2 = (uint8_t)(b > 0 ? b : 0);
-            midi::rxQueue.push(e);   // the UART interrupt is the other producer: it must be idle while a script drives the board
+            // the UART interrupt is the other producer: it must be idle while a script drives the board
+            midi::rxQueue.push(e);
             break;
         }
         case DbgPartVoices: ui.debugSetVoices(a, b); break;
-        case DbgGovernor: if (setGovernor) setGovernor(b != 0); break;
+        case DbgGovernor:
+            if (setGovernor) setGovernor(b != 0);
+            break;
         case DbgSoak: soakStart((uint32_t)b); break;
         case DbgLanePart: break;   // retired; the id stays so that old scripts don't misparse
         default: break;
@@ -78,7 +97,8 @@ static void apply(app::Ui& ui, app::Project& pj, DebugGovernorFn setGovernor, ui
 
 void debugHookService(app::Ui& ui, app::Project& pj, DebugGovernorFn setGovernor, const gfx::Canvas& canvas) {
     DebugMailbox& m = debugMail;
-    if (m.head - m.tail > (uint32_t)kDebugEvents) m.tail = m.head - kDebugEvents;   // the script overran the ring: drop the oldest
+    // the script overran the ring: drop the oldest
+    if (m.head - m.tail > (uint32_t)kDebugEvents) m.tail = m.head - kDebugEvents;
     while (m.tail != m.head) {
         const uint32_t w = m.ev[m.tail % kDebugEvents];
         m.tail = m.tail + 1;
@@ -95,6 +115,6 @@ void debugHookService(app::Ui& ui, app::Project& pj, DebugGovernorFn setGovernor
     }
 }
 
-}  // namespace board
+}   // namespace board
 
 #endif

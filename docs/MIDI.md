@@ -58,7 +58,7 @@ starts first leads, until STOP:**
 
 Following, the song keeps its own tempo: TEMPO still turns that one.
 
-START plays the song if DECK's SONG is open, and loops the Ground on show from any other page. On pulses, PLAY on DECK's SONG plays the song. STOP and
+START plays the song if the song's page (nine dots + L) is open, and loops the Ground on show from any other page. On pulses, PLAY on the song's page plays the song. STOP and
 CONTINUE go on where the song was. A Song Position Pointer takes the song to the slot, the time round and the step, with the mutes, cards and FILL it would
 have there; past the end of a song that stops, Folly is silent.
 
@@ -94,12 +94,12 @@ dropped as it returns, so no lane plays twice; an end never is (`midi/Echo.h`). 
 ## A keyboard that sets the chord
 
 Notes on the channel CHORDS ON names (**16** from the start) are the chord every KEY and CHORD lane follows, unless a lane is on that channel. Any keyboard
-does the same while INFO's key is held.
+does the same while HARMONY's key is held.
 
 - **One finger** is the chord built on that note. **More** are the chord of the key they fit best: a seventh, a ninth or an inversion is still its chord.
   Notes from the parallel major or minor give a borrowed chord (D F# A in A minor is IV borrowed). Notes that fit neither say NO CHORD IN KEY and change
   nothing.
-- **Playing**, the chord sounds from the next bar line (SHIFT held: from the next step) and stays while any of its keys is held. Let go before the bar's last
+- **Playing**, the chord sounds from the next bar line (or the line LANDS says) and stays while any of its keys is held. Let go before the bar's last
   beat and the Ground's own chords go on. With REC on, each bar held is written into the Ground's chords.
 - **Stopped**, a chord is written at HARMONY's slot cursor when a finger lifts, and the cursor moves on.
 
@@ -110,7 +110,7 @@ eight bars, a loop inside them once. They are read in the song's key, when Folly
 
 ## Teach a controller a knob
 
-Hold INFO's key, turn the knob, then move the controller. The list is the instrument's, in `MY FOLLY/MIDI.TXT`, written once Folly stops.
+Hold HARMONY's key, turn the knob, then move the controller. The list is the instrument's, in `MY FOLLY/MIDI.TXT`, written once Folly stops.
 
 - **Which knobs:** the ones that play. A list that picks a sample or a wave, an effect's MODEL, tempo or a step's own values say NO CONTROLLER FOR it, and a
   controller from the table above that is moved next does nothing until it rests: it was meant for that knob.
@@ -130,4 +130,4 @@ The pedal goes from the song at home to where the last TEMP hold had turned its 
   hand has it.
 - A knob turned by hand while the pedal is down stays there. The pedal has it again the next time it leaves the bottom.
 - The next TEMP hold that turns something replaces it. Loading a song empties it. A turned knob of an engine the lane no longer plays stays where it is.
-- INFO's key and TEMP, then the small ring instead of a controller, forgets the one taught.
+- HARMONY's key and TEMP, then the small ring instead of a controller, forgets the one taught.

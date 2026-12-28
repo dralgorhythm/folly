@@ -25,7 +25,8 @@ inline void steps(app::Ground& g, int lane, int every, int from = 0) {
     for (int i = from; i < g.lanes[lane].len; i += every) app::setStepOn(app::stepAt(g, lane, i), true);
 }
 
-// For scripts/paste-on-the-step.play: lane 10 on every step, each with its own velocity and send; lane 1's sound the script turns
+// For scripts/paste-on-the-step.play: lane 10 on every step, each with its own velocity and send; lane 1's sound the
+// script turns
 inline void makeHats(app::Project& pj) {
     app::makeNewProject(pj);
     pj.bpm = 132;
@@ -48,12 +49,17 @@ inline void makeWorldsFireflies(app::Project& pj) {
     setWorld(g, 0, core::unit::Fireflies);
     for (int l = 0; l < 4; ++l) tap(g, l, 0, l);
     steps(g, 4, 4);
-    tap(g, 5, 0, 4, app::COMB_AGREE); steps(g, 5, 8, 3);   // fly 5 flashes on the last 16th of each beat: only steps 4 and 12 agree
-    tap(g, 6, 0, 5, app::COMB_STEPS_SILENCE); steps(g, 6, 4);   // fly 6 except on the beat
-    tap(g, 7, 0, 6, app::COMB_BOTH); steps(g, 7, 8, 4);   // fly 7 and a backbeat of its own
+    // fly 5 flashes on the last 16th of each beat: only steps 4 and 12 agree
+    tap(g, 5, 0, 4, app::COMB_AGREE);
+    steps(g, 5, 8, 3);
+    tap(g, 6, 0, 5, app::COMB_STEPS_SILENCE);
+    steps(g, 6, 4);   // fly 6 except on the beat
+    tap(g, 7, 0, 6, app::COMB_BOTH);
+    steps(g, 7, 8, 4);   // fly 7 and a backbeat of its own
 }
 
-// Pulled half way to 16ths it runs 12 ticks ahead; it loops every four bars, as its HOLD phrase does at the default knob
+// Pulled half way to 16ths it runs 12 ticks ahead; it loops every four bars, as its HOLD phrase does at the default
+// knob
 inline void makeWorldsSandpile(app::Project& pj) {
     app::makeNewProject(pj);
     app::Ground& g = pj.grounds[0];
@@ -64,8 +70,8 @@ inline void makeWorldsSandpile(app::Project& pj) {
     steps(g, 4, 4);
 }
 
-// Fireflies snapped to 8ths runs 24 ticks ahead, and every flash is a shock to Aftershock. Ground 1 swaps B for Sandpile: its landing restarts the
-// worlds on its bar line.
+// Fireflies snapped to 8ths runs 24 ticks ahead, and every flash is a shock to Aftershock. Ground 1 swaps B for
+// Sandpile: its landing restarts the worlds on its bar line.
 inline void makeWorldsCoupled(app::Project& pj) {
     app::makeNewProject(pj);
     app::Ground& g = pj.grounds[0];

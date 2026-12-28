@@ -1,6 +1,6 @@
-// ExportSession on the host, against a fake Exporter: the knobs, WAV / stems / MIDI steps, progress, cancel, a refused start, a failed
-// render, and the message at the end (file kind, where, samples missing).
-// Run: ctest --test-dir tests/build
+// ExportSession on the host, against a fake Exporter: the knobs, WAV / stems / MIDI steps, progress, cancel, a refused
+// start, a failed render, and the message at the end (file kind, where, samples missing). Run: ctest --test-dir
+// tests/build
 #include <stdio.h>
 #include <string.h>
 
@@ -15,27 +15,47 @@ using Pump = ExportSession::Pump;
 static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& m) {
     ++checks;
-    if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
+    if (!c) {
+        ++fails;
+        printf("FAIL %s\n", m.c_str());
+    }
 }
 static bool same(const char* a, const char* b) { return a && b && strcmp(a, b) == 0; }
 
 struct FakeExport : Exporter {
     bool accept = true;
     int startKind = -1, startSong = -1, steps = 0, cancels = 0;
-    int slices = 3;                 // pumps before it ends
+    int slices = 3;   // pumps before it ends
     uint8_t result = EXPORT_DONE;
     uint16_t missing = 0;
     Toast why = Toast::None;
     bool cancelled = false;
-    bool exportStart(int kind, int song) override { startKind = kind; startSong = song; steps = 0; cancelled = false; return accept; }
+    bool exportStart(int kind, int song) override {
+        startKind = kind;
+        startSong = song;
+        steps = 0;
+        cancelled = false;
+        return accept;
+    }
     bool exportStep(ExportStatus& out) override {
         ++steps;
-        if (cancelled) { out.result = EXPORT_STOPPED; return false; }
-        if (steps > slices) { out.result = result; out.missing = missing; out.percent = 100; return false; }
+        if (cancelled) {
+            out.result = EXPORT_STOPPED;
+            return false;
+        }
+        if (steps > slices) {
+            out.result = result;
+            out.missing = missing;
+            out.percent = 100;
+            return false;
+        }
         out.percent = (uint8_t)(steps * 100 / (slices + 1));
         return true;
     }
-    void exportCancel() override { ++cancels; cancelled = true; }
+    void exportCancel() override {
+        ++cancels;
+        cancelled = true;
+    }
     Toast exportWhy() override { return why; }
     const char* exportWhere() override { return "EXPORT/DEMO"; }
 };
@@ -57,14 +77,18 @@ static void flowTests(int kind, const char* what) {
     e.setKind(kind);
     ok(e.start(), std::string(what) + ": starts");
     ok(sv.startKind == kind && sv.startSong == 2, std::string(what) + ": Services is asked for that song and kind");
-    ok(e.running() && e.status().kind == kind && e.status().percent == 0, std::string(what) + ": running, status is fresh");
+    ok(e.running() && e.status().kind == kind && e.status().percent == 0,
+       std::string(what) + ": running, status is fresh");
     ok(*e.noteText() == 0, std::string(what) + ": no note while running");
-    ok(e.pump() == Pump::Progress && e.status().percent == 25, std::string(what) + ": first slice moves the percentage");
+    ok(e.pump() == Pump::Progress && e.status().percent == 25,
+       std::string(what) + ": first slice moves the percentage");
     ok(e.pump() == Pump::Progress && e.pump() == Pump::Progress, std::string(what) + ": and the rest");
     ok(e.running(), std::string(what) + ": still running");
     ok(e.pump() == Pump::Finished && !e.running(), std::string(what) + ": finishes");
     ok(e.status().result == EXPORT_DONE, std::string(what) + ": status says done");
-    const char* want = kind == EXPORT_MIDI ? "MIDI SAVED TO EXPORT/DEMO" : kind == EXPORT_STEMS ? "STEMS SAVED TO EXPORT/DEMO" : "SONG SAVED TO EXPORT/DEMO";
+    const char* want = kind == EXPORT_MIDI ? "MIDI SAVED TO EXPORT/DEMO"
+        : kind == EXPORT_STEMS             ? "STEMS SAVED TO EXPORT/DEMO"
+                                           : "SONG SAVED TO EXPORT/DEMO";
     ok(same(e.noteText(), want), std::string(what) + ": the note: " + e.noteText());
     ok(e.pump() == Pump::Idle, std::string(what) + ": then idle");
     ok(same(e.noteText(), want), std::string(what) + ": the note stays until the next");
@@ -77,7 +101,8 @@ static void runningNoProgressTests() {
     e.start();
     ok(e.pump() == Pump::Running && e.running(), "a slice that moves no percent is Running: no redraw");
     int progress = 0;
-    for (int i = 0; i < 10; ++i) if (e.pump() == Pump::Progress) ++progress;
+    for (int i = 0; i < 10; ++i)
+        if (e.pump() == Pump::Progress) ++progress;
     ok(progress == 0 || e.status().percent > 0, "the percentage shows once it moves");
 }
 

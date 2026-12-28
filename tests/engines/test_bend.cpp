@@ -18,7 +18,11 @@ constexpr int kBefore = kSeg * 64, kAfter = 16384;   // the bend comes 23 ms int
 std::vector<float> bent(const EngineDesc& d, const int16_t* v, float oct) {
     Lane L(d, v);
     NoteEvent ev{};
-    ev.step = core::kNoStep; ev.note = 60; ev.vel = 127; ev.ratchet = 1; ev.gate = 96;
+    ev.step = core::kNoStep;
+    ev.note = 60;
+    ev.vel = 127;
+    ev.ratchet = 1;
+    ev.gate = 96;
     d.start(L.voice, L.patch, ev, L.ctx);
     std::vector<float> first((size_t)kBefore, 0.0f), x((size_t)kAfter, 0.0f);
     L.render(first.data(), kBefore);
@@ -31,7 +35,8 @@ std::vector<float> bent(const EngineDesc& d, const int16_t* v, float oct) {
 constexpr double kLow = 60.0, kBinCents = 10.0;
 constexpr int kBins = 800;
 std::vector<double> logSpectrum(std::vector<float> x) {
-    for (size_t i = 0; i < x.size(); ++i) x[i] *= (float)(0.5 - 0.5 * std::cos(2.0 * M_PI * (double)i / (double)x.size()));
+    for (size_t i = 0; i < x.size(); ++i)
+        x[i] *= (float)(0.5 - 0.5 * std::cos(2.0 * M_PI * (double)i / (double)x.size()));
     std::vector<std::complex<double>> a(4 * x.size());
     for (size_t i = 0; i < x.size(); ++i) a[i] = x[i];
     fft(a);
@@ -53,21 +58,31 @@ double movedCents(const std::vector<float>& a, const std::vector<float>& b) {
         double ab = 0.0, aa = 0.0, bb = 0.0;
         for (int i = 60; i < kBins - 60; ++i) {
             const double x = A[(size_t)i], y = B[(size_t)(i + k)];
-            ab += x * y; aa += x * x; bb += y * y;
+            ab += x * y;
+            aa += x * x;
+            bb += y * y;
         }
         const double r = ab / std::sqrt(aa * bb + 1e-30);
-        if (r > best) { best = r; at = k; }
+        if (r > best) {
+            best = r;
+            at = k;
+        }
     }
     return at * kBinCents;
 }
 
 // One with a pitch to follow.
 const char* tuned(const EngineDesc& d) {
-    static const struct { UnitId id; const char* preset; } kRows[] = {
-        {core::unit::Drum, "TOM"}, {core::unit::Metal, "COWBELL"}, {core::unit::Fm, "BELL"}, {core::unit::Modal, "MARIMBA"},
-        {core::unit::Grain, "HAZE"}, {core::unit::Prism, "SAW BASS"}, {core::unit::String, "PLUCK"}, {core::unit::Bow, "REED"},
+    static const struct {
+        UnitId id;
+        const char* preset;
+    } kRows[] = {
+        {core::unit::Drum, "TOM"},      {core::unit::Metal, "COWBELL"}, {core::unit::Fm, "BELL"},
+        {core::unit::Modal, "MARIMBA"}, {core::unit::Grain, "HAZE"},    {core::unit::Prism, "SAW BASS"},
+        {core::unit::String, "PLUCK"},  {core::unit::Bow, "REED"},
     };
-    for (const auto& r : kRows) if (r.id == d.id) return r.preset;
+    for (const auto& r : kRows)
+        if (r.id == d.id) return r.preset;
     return nullptr;
 }
 
@@ -80,7 +95,10 @@ void one(const EngineDesc& d) {
     const std::vector<float> rest = bent(d, v, 0.0f);
     for (float oct : {1.0f / 6.0f, -1.0f / 6.0f, 1.0f / 24.0f}) {
         const std::vector<float> x = bent(d, v, oct);
-        if (!(d.flags & kBends)) { CHECK(x == rest); continue; }
+        if (!(d.flags & kBends)) {
+            CHECK(x == rest);
+            continue;
+        }
         const double c = movedCents(rest, x);
         std::printf("  %-8s %-9s bent %6.0f cents: moved %6.0f\n", d.name, name, 1200.0 * oct, c);
         CHECK(std::fabs(c - 1200.0 * oct) <= 25.0);
@@ -97,7 +115,7 @@ void one(const EngineDesc& d) {
     }
 }
 
-}  // namespace
+}   // namespace
 
 int main() {
     for (int i = 0; i < count(); ++i) one(*at(i));

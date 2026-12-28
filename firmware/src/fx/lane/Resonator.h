@@ -6,7 +6,8 @@ namespace fx {
 namespace lane {
 
 constexpr int kStrings = 4;
-void stringNotes(const int16_t* v, const Song& song, uint8_t* notes);   // the MIDI note each is tuned to: kStrings of them
+// the MIDI note each is tuned to: kStrings of them
+void stringNotes(const int16_t* v, const Song& song, uint8_t* notes);
 
-}  // namespace lane
-}  // namespace fx
+}   // namespace lane
+}   // namespace fx

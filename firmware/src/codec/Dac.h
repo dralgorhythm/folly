@@ -1,4 +1,5 @@
-// From the Drumboy Pro stock firmware, Copyright (c) 2026 Randomwaves, MIT licence (firmware/LICENSE.stock-mit), with changes since.
+// From the Drumboy Pro stock firmware, Copyright (c) 2026 Randomwaves, MIT licence (firmware/LICENSE.stock-mit), with
+// changes since.
 #ifndef __DAC_H
 #define __DAC_H
 
@@ -23,7 +24,6 @@ class Dac {
     uint16_t readRegisterFull(uint16_t reg_);
     void writeRegisterFull(uint16_t reg_, uint16_t data_);
     void writeRegisterMask(uint16_t reg_, uint16_t mask, uint16_t shift_, uint16_t input_);
-    HAL_StatusTypeDef i2cWaitReady(uint32_t timeout_);
 
     codec::Settle settle_;   // used with DBOY_CODEC_SETTLE
     uint8_t lineInGain_ = 0;
@@ -44,7 +44,8 @@ class Dac {
     void setLineInGain(uint8_t gain);   // 0..15, 1.5 dB each
     void disableLineIn();
 #if DBOY_CODEC_SETTLE
-    void tick(uint32_t ms);   // call every pass of the main loop: the outputs' unmute and the line input's steps, when their time has come
+    // call every pass of the main loop: the outputs' unmute and the line input's steps, when their time has come
+    void tick(uint32_t ms);
     void finishLineIn();      // waits for what is left: a take must not start on an input that still settles
 #endif
 };

@@ -16,7 +16,10 @@ enum class Type : uint8_t {
     ProgramChange,
     ChannelPressure,
     PitchBend,   // data1 = LSB, data2 = MSB (14-bit, centre 8192)
-    Clock, Start, Continue, Stop,   // no channel
+    Clock,
+    Start,
+    Continue,
+    Stop,   // no channel
     SongPosition,   // sixteenths from the song's start: data1 = LSB, data2 = MSB. No channel
 };
 
@@ -27,8 +30,8 @@ struct Event {
     uint8_t data2 = 0;
 };
 
-// Ring from the UART interrupt to the audio interrupt. Either can preempt the other, so each index has exactly one writer.
-// A full queue drops the NEW event and counts it.
+// Ring from the UART interrupt to the audio interrupt. Either can preempt the other, so each index has exactly one
+// writer. A full queue drops the NEW event and counts it.
 template <size_t N>
 class SpscQueue {
     static_assert((N & (N - 1)) == 0 && N >= 2, "N must be a power of two");
@@ -41,7 +44,7 @@ class SpscQueue {
             return false;
         }
         buf_[h & (N - 1)] = e;
-        barrier();            // the slot before the new head
+        barrier();   // the slot before the new head
         head_ = h + 1;
         return true;
     }
@@ -51,7 +54,7 @@ class SpscQueue {
         if (t == head_) return false;
         barrier();
         e = buf_[t & (N - 1)];
-        barrier();            // the slot is read before it is handed back
+        barrier();   // the slot is read before it is handed back
         tail_ = t + 1;
         return true;
     }
@@ -71,6 +74,6 @@ class SpscQueue {
     volatile uint32_t dropped_ = 0;
 };
 
-}  // namespace midi
+}   // namespace midi
 
 #endif

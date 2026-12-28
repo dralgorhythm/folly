@@ -7,9 +7,11 @@
 namespace audio {
 
 // One finished block kept in hand, so one that overruns borrows from the lighter one after it. Costs a block of delay.
-//   the hand-over, in the DMA's interrupt: puts the spare block into the half that came free. Short, and never waits for a render.
-// the render, in an interrupt below it: makes blocks until one is spare. A late one goes straight into the half that waits for it.
-// No HAL: the caller gives the clock, the DMA's words and a lock around finish(), the one place where the render side writes what the hand-over reads.
+//   the hand-over, in the DMA's interrupt: puts the spare block into the half that came free. Short, and never waits
+//   for a render.
+// the render, in an interrupt below it: makes blocks until one is spare. A late one goes straight into the half that
+// waits for it. No HAL: the caller gives the clock, the DMA's words and a lock around finish(), the one place where the
+// render side writes what the hand-over reads.
 template <int Words>
 class BlockAhead {
    public:
@@ -20,8 +22,8 @@ class BlockAhead {
         uint32_t rx[Words] = {};
     };
 
-    // The hand-over. `half`: the half of `tx` that came free; the other begins to play. `rx`: this half of the input, null when nobody listens.
-    // True: the spare block plays next.
+    // The hand-over. `half`: the half of `tx` that came free; the other begins to play. `rx`: this half of the input,
+    // null when nobody listens. True: the spare block plays next.
     bool handOver(uint32_t* tx, int half, const uint32_t* rx, uint32_t now) {
         if (waits_ >= 0) {   // never filled: fade its old block out rather than cut it
             ++missed;
@@ -46,13 +48,21 @@ class BlockAhead {
     bool due() const { return !spare_; }
     // Null at the start: the block that becomes the spare has no turn of its own.
     const Turn* turn() const { return turns_ ? &turn_[first_] : nullptr; }
-    // Call with the hand-over held off. `had`: turn() gave one. True: a half was waiting, the block is in it and plays next.
+    // Call with the hand-over held off. `had`: turn() gave one. True: a half was waiting, the block is in it and plays
+    // next.
     bool finish(uint32_t* tx, const uint32_t* block, bool had) {
-        if (had) { first_ = (first_ + 1) % kTurns; --turns_; }
-        if (waits_ >= 0) { put(tx, block); return true; }
+        if (had) {
+            first_ = (first_ + 1) % kTurns;
+            --turns_;
+        }
+        if (waits_ >= 0) {
+            put(tx, block);
+            return true;
+        }
         memcpy(block_, block, sizeof(block_));
         spare_ = true;
-        first_ = (first_ + turns_) % kTurns;   // leftover turns were missed blocks': dropped, so input and output stay as far apart
+        // leftover turns were missed blocks': dropped, so input and output stay as far apart
+        first_ = (first_ + turns_) % kTurns;
         turns_ = 0;
         return false;
     }
@@ -75,7 +85,9 @@ class BlockAhead {
 // The longest the render keeps out everything below it: runs that follow each other within kPause count as one.
 class BusySpell {
    public:
-    void begin(uint32_t now) { if (!ran_ || now - end_ > kPause) from_ = now; }
+    void begin(uint32_t now) {
+        if (!ran_ || now - end_ > kPause) from_ = now;
+    }
     void end(uint32_t now) {
         ran_ = true;
         end_ = now;
@@ -89,6 +101,6 @@ class BusySpell {
     uint32_t from_ = 0, end_ = 0;
 };
 
-}  // namespace audio
+}   // namespace audio
 
 #endif

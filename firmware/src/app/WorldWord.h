@@ -1,5 +1,5 @@
-// A World in a word, where a value names one of its channels or readings: "FIRE FLY 1" is FIREFLIES' first. A Ground has four at the most, and players know them by
-// name: which place one sits in (A to D in songs and cards) is nowhere on the screen. With one World in the Ground nothing needs saying.
+// "FIRE FLY 1" is FIREFLIES' first channel. The screen never shows which place (A to D) a World sits in. One World in
+// the Ground needs no word.
 #pragma once
 #include <string.h>
 
@@ -13,13 +13,14 @@ inline const char* worldNameAt(const Ground& g, int slot) {
     const worlds::WorldDesc* w = slot >= 0 && slot < cap::kWorldSlots ? worlds::find(g.worlds[slot].type) : nullptr;
     return w ? w->name : "";
 }
-// Its first four letters. The same World twice: three and a number. "" for an empty slot
+// Four letters; three and a number for the same World twice; "" for an empty slot
 inline Str<8> worldWord(const Ground& g, int slot) {
     constexpr int kLetters = 4;
     Str<8> out;
     const char* const name = worldNameAt(g, slot);
     bool twice = false;
-    for (int s = 0; s < cap::kWorldSlots; ++s) twice = twice || (s != slot && *name && !strcmp(worldNameAt(g, s), name));
+    for (int s = 0; s < cap::kWorldSlots; ++s)
+        twice = twice || (s != slot && *name && !strcmp(worldNameAt(g, s), name));
     char letters[kLetters + 1] = {};
     strncpy(letters, name, (size_t)(kLetters - twice));
     out.upper(letters);
@@ -32,4 +33,4 @@ inline bool manyWorlds(const Ground& g) {
     return n > 1;
 }
 
-}  // namespace app
+}   // namespace app

@@ -1,8 +1,8 @@
 // Owls kernel. OwlsFace.cpp draws it.
 //
-// A turn opens on the beat of the first hit heard while nobody speaks; half a 16th early still counts. TURN and WAIT are read then, AWAKE
-// and MANNERS every tick. When the turn is over, the call becomes a bit per owl, hit and time round, cleared as it is sung. An answer is
-// due at startOf() + answerAt() and can be held to a later 16th:
+// A turn opens on the beat of the first hit heard while nobody speaks; half a 16th early still counts. TURN and WAIT
+// are read then, AWAKE and MANNERS every tick. When the turn is over, the call becomes a bit per owl, hit and time
+// round, cleared as it is sung. An answer is due at startOf() + answerAt() and can be held to a later 16th:
 //   ROWDY   a quarter louder, held for nobody, and all of it once more over your next turn
 //   FAIR    held while you played within the last 16th, unless you leave no gaps at all
 //   POLITE  the same, half as strong, one owl at a time: the one quiet longest
@@ -25,23 +25,28 @@ enum Purpose : uint8_t { kPurposeWay = 1 };
 
 constexpr int kStep = cap::kTicksPerStep, kBeat = (int)kTicksPerBeat;
 constexpr int kGrace = kStep / 2;
-constexpr int kStrong = 100;                                      // velocity that leaves as breath in the cold
-constexpr int kFree = kStep;                                      // you are speaking until this long after a hit
+constexpr int kStrong = 100;   // velocity that leaves as breath in the cold
+constexpr int kFree = kStep;   // you are speaking until this long after a hit
 constexpr int16_t kTurns[] = {(int16_t)kBeat, (int16_t)(2 * kBeat), (int16_t)kTicksPerBar, (int16_t)(2 * kTicksPerBar)};
 constexpr int16_t kWaits[] = {0, (int16_t)kStep, (int16_t)(3 * kStep), (int16_t)(6 * kStep)};
-constexpr uint8_t kLoud[kMannersCount] = {5, 4, 2};               // quarters of the strength you played
-constexpr int kStops[kKnobs] = {sizeof kTurns / sizeof kTurns[0], sizeof kWaits / sizeof kWaits[0], kMannersCount, kChannels};
+constexpr uint8_t kLoud[kMannersCount] = {5, 4, 2};   // quarters of the strength you played
+constexpr int kStops[kKnobs] = {sizeof kTurns / sizeof kTurns[0], sizeof kWaits / sizeof kWaits[0], kMannersCount,
+                                kChannels};
 constexpr int kMaxTurn = 2 * (int)kTicksPerBar, kVel = (1 << kVelBits) - 1;
 static_assert(kMaxTurn / 2 <= 1 << (16 - kVelBits), "a place and a strength are one word");
-constexpr int kLate = 1 << 14, kLateBack = 256 * kStep;           // an answered call grows no older than this: whole 16ths come off
+// an answered call grows no older than this: whole 16ths come off
+constexpr int kLate = 1 << 14, kLateBack = 256 * kStep;
 static_assert(kLate - kLateBack > 5 * kMaxTurn, "and all of it stays due");
 
 // What an owl still has to say: a word a time round, a bit a hit (State::todo holds the two as one string of bits)
-struct List { uint32_t round[kTimes]; };
+struct List {
+    uint32_t round[kTimes];
+};
 constexpr uint32_t kAll = (1u << kMost) - 1;
 List listOf(const uint8_t* b) {
     const uint32_t low = b[0] | b[1] << 8 | b[2] << 16;
-    return {{low & kAll, low >> kMost | (uint32_t)b[3] << (24 - kMost) | (uint32_t)b[4] << (32 - kMost)}};   // bits in three bytes, in four
+    // bits in three bytes, in four
+    return {{low & kAll, low >> kMost | (uint32_t)b[3] << (24 - kMost) | (uint32_t)b[4] << (32 - kMost)}};
 }
 void keep(uint8_t* b, const List& l) {
     const uint32_t low = l.round[0] | l.round[1] << kMost;
@@ -66,7 +71,8 @@ uint32_t strongest(const uint16_t* hit, int n) {
     uint32_t all = 0;
     for (int left = n < 3 ? 1 : n / 3; left > 0; --left) {
         int best = -1, vel = -1;
-        for (int i = 0; i < n; ++i) if ((hit[i] & kVel) > vel && !(all >> i & 1)) best = i, vel = hit[i] & kVel;
+        for (int i = 0; i < n; ++i)
+            if ((hit[i] & kVel) > vel && !(all >> i & 1)) best = i, vel = hit[i] & kVel;
         if (best < 0) break;
         all |= 1u << best;
     }
@@ -82,8 +88,10 @@ void answers(State& s, const WorldIn& in) {
     s.at = (uint8_t)(c ^ 1);
     s.grid = 0;
     s.top = 0;
-    for (int i = 0; i < n; ++i) if ((hit[i] & kVel) > s.top) s.top = (uint8_t)(hit[i] & kVel);
-    const int round = t - s.end + (n ? (hit[0] >> kVelBits) * 2 : 0);   // from the last hit over the bar line to the first
+    for (int i = 0; i < n; ++i)
+        if ((hit[i] & kVel) > s.top) s.top = (uint8_t)(hit[i] & kVel);
+    // from the last hit over the bar line to the first
+    const int round = t - s.end + (n ? (hit[0] >> kVelBits) * 2 : 0);
     s.hush = (s.gap > round ? s.gap : round) > kFree;
     s.odd = s.way = 0;
     const bool again = stopAt(kManners, in.knobs[kManners]) == kRowdy;
@@ -108,7 +116,8 @@ void answers(State& s, const WorldIn& in) {
 
 void hear(State& s, const WorldIn& in) {
     int vel = 0;
-    for (int h = 0; h < in.nHeard && in.heard; ++h) if (in.heard[h].vel > vel) vel = in.heard[h].vel;
+    for (int h = 0; h < in.nHeard && in.heard; ++h)
+        if (in.heard[h].vel > vel) vel = in.heard[h].vel;
     if (!vel) return;
     if (s.phase == kIdle) {
         const int past = (int)((in.tick + kGrace) % (Tick)kBeat);
@@ -128,11 +137,14 @@ void hear(State& s, const WorldIn& in) {
     s.heard = 0;
 }
 
-struct Said { uint8_t vel, rank; };
+struct Said {
+    uint8_t vel, rank;
+};
 
 // Takes what `owl` has due off its list if `take`, and gives the first of it (vel 0: nothing)
 Said due(State& s, int owl, bool take) {
-    const int c = s.at ^ 1, t = turnOf(s.set[c]), way = s.way >> 2 * owl & 3, late = (int)s.since - startOf(s.set[c], owl);
+    const int c = s.at ^ 1, t = turnOf(s.set[c]), way = s.way >> 2 * owl & 3,
+              late = (int)s.since - startOf(s.set[c], owl);
     List l = listOf(s.todo[owl]);
     if (late < 0) return {0, 0};
     int first[kTimes] = {};
@@ -205,10 +217,15 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
         }
     }
     if (second) sing(s, kLittle, {s.twice, s.twiceRank}, manners, out);
-    for (int owl = awake; owl < kChannels; ++owl) memset(s.todo[owl], 0, sizeof s.todo[owl]);   // who falls asleep forgets
+    // who falls asleep forgets
+    for (int owl = awake; owl < kChannels; ++owl) memset(s.todo[owl], 0, sizeof s.todo[owl]);
 
-    // TENSION rises through your turn and falls through theirs, PHASE runs over both, SPREAD is how many owls are heard.
-    const int turn = s.phase == kIdle ? 1 : turnOf(s.set[s.phase == kCall ? s.at : s.at ^ 1]), at = s.phase == kIdle || s.now < 0 ? 0 : s.now < 2 * turn ? s.now : 2 * turn - 1;
+    // TENSION rises through your turn and falls through theirs, PHASE runs over both, SPREAD is how many owls are
+    // heard.
+    const int turn = s.phase == kIdle ? 1 : turnOf(s.set[s.phase == kCall ? s.at : s.at ^ 1]),
+              at = s.phase == kIdle || s.now < 0 ? 0
+        : s.now < 2 * turn                       ? s.now
+                                                 : 2 * turn - 1;
     out.readings[0] = (uint16_t)((at < turn ? at : 2 * turn - 1 - at) * 65535 / turn);
     out.readings[1] = (uint16_t)(at * 32767 / turn);
     int voices = 0;
@@ -222,32 +239,51 @@ int stopAt(int knob, uint8_t value) { return value * kStops[knob] >> 7; }
 int stopsOf(int knob) { return kStops[knob]; }
 int turnTicks(int stop) { return kTurns[stop]; }
 int waitTicks(int stop) { return kWaits[stop]; }
-int startOf(uint8_t set, int owl) { const int t = turnOf(set); return t + kWaits[set >> 2 & 3] * (owl + 1) % t; }
+int startOf(uint8_t set, int owl) {
+    const int t = turnOf(set);
+    return t + kWaits[set >> 2 & 3] * (owl + 1) % t;
+}
 
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);
 
 DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
-    static constexpr const char* kWord[][4] = {{"1 BEAT", "2 BEATS", "1 BAR", "2 BARS"}, {"NONE", "1/16", "3/16", "3/8"}, {"ROWDY", "FAIR", "POLITE", nullptr}};   // the longest list
+    // the longest list
+    static constexpr const char* kWord[][4] = {{"1 BEAT", "2 BEATS", "1 BAR", "2 BARS"},
+                                               {"NONE", "1/16", "3/16", "3/8"},
+                                               {"ROWDY", "FAIR", "POLITE", nullptr}};
     const int i = stopAt(knob, knobs[knob]);
     return {(uint8_t)i, (int16_t)(i + 1), knob == kAwake ? nullptr : kWord[knob][i]};
 }
 
 DBOY_COLD const char* why(const uint8_t* knobs, uint8_t channel, uint8_t cycle) {
-    static constexpr const char* kAsleep[kChannels] = {nullptr, "ASLEEP: AWAKE 2", "ASLEEP: AWAKE 3", "ASLEEP: AWAKE 4"};
+    static constexpr const char* kAsleep[kChannels] = {nullptr, "ASLEEP: AWAKE 2", "ASLEEP: AWAKE 3",
+                                                       "ASLEEP: AWAKE 4"};
     if (channel < kChannels && channel > stopAt(kAwake, knobs[kAwake])) return kAsleep[channel];
     const uint8_t set = (uint8_t)(stopAt(kTurn, knobs[kTurn]) | stopAt(kWait, knobs[kWait]) << 2);
-    return cycle && cycle * (int)kTicksPerBar <= startOf(set, channel < kChannels ? channel : (int)kBarn) ? "CYCLE CUTS THEM OFF" : nullptr;   // CYCLE jumps back before this owl's turn
+    // CYCLE jumps back before this owl's turn
+    return cycle && cycle * (int)kTicksPerBar <= startOf(set, channel < kChannels ? channel : (int)kBarn)
+        ? "CYCLE CUTS THEM OFF"
+        : nullptr;
 }
 
 const WorldDesc kDesc = {
-    core::unit::Owls, "Owls",
+    core::unit::Owls,
+    "Owls",
     {{"TURN", 48}, {"WAIT", 16}, {"MANNERS", 64}, {"AWAKE", 48}},
     kChannels,
     {"BARN", "LONG EAR", "TAWNY", "LITTLE"},
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
-    reset, tick, face,
-    kPreset, kPresets, Ear::Needs, kBarn, stop, 1 << kTurn | 1 << kWait, why,
+    reset,
+    tick,
+    face,
+    kPreset,
+    kPresets,
+    Ear::Needs,
+    kBarn,
+    stop,
+    1 << kTurn | 1 << kWait,
+    why,
 };
 
 const WorldPreset kPreset[kPresets] = {

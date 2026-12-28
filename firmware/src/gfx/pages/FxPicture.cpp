@@ -12,8 +12,9 @@ namespace gfx::page {
 using scenes::nearest;
 constexpr int kPad = 20;
 
-FilterShape::FilterShape(int filter, int reso) {   // engines/Colour.cpp compile(): left closes a low pass from 20 kHz, right opens a high pass from 20 Hz
-    constexpr int kOff = 10;   // count-ok: the stage's own dead zone
+// engines/Colour.cpp compile(): left closes a low pass from 20 kHz, right opens a high pass from 20 Hz
+FilterShape::FilterShape(int filter, int reso) {
+    constexpr int kOff = 10;   // the stage's own dead zone
     on = filter < -kOff || filter > kOff;
     highPass = filter > 0;
     hz = kLowestHz * powf(2.0f, kOctavesShown * ((highPass ? 0.0f : 1.0f) + (float)filter * 0.001f));
@@ -21,34 +22,45 @@ FilterShape::FilterShape(int filter, int reso) {   // engines/Colour.cpp compile
 }
 float FilterShape::db(float at, float octaves) const {
     if (!on) return 0.0f;
-    const float fc = hz * powf(2.0f, octaves), r = highPass ? fc / at : at / fc;   // a high pass is the low pass mirrored
+    // a high pass is the low pass mirrored
+    const float fc = hz * powf(2.0f, octaves), r = highPass ? fc / at : at / fc;
     const float a = 1.0f - r * r, b = r / q;
     return -10.0f * log10f(a * a + b * b + 1e-8f);
 }
 float hzAt(float across) { return kLowestHz * powf(2.0f, kOctavesShown * across); }
 float acrossOf(float hz) { return log2f(hz / kLowestHz) / kOctavesShown; }
 
-// PUNCH on the whole mix, as the surface it makes of it
 void drawPunched(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, int left) {
     const Moves& m = f.moves;
     const int amount = punchAmount(v[kPunchAmount]), model = v[kPunchModel];
     const auto share = [&](int i) { return (float)v[i] / 127.0f; };
-    const float grit = share(kPunchGritMix), drive = share(kPunchDrive) * grit, keep = lowHz(kPunchKeepLow, v[kPunchKeepLow]);
-    Surface s{m, 0.0f, (8.0f + 14.0f * m.heard) * (1.0f + 0.9f * drive), {drive, share(kPunchBits) * grit, share(kPunchRate) * grit}, left};   // (as COLOUR wears them)
+    const float grit = share(kPunchGritMix), drive = share(kPunchDrive) * grit,
+                keep = lowHz(kPunchKeepLow, v[kPunchKeepLow]);
+    // as COLOUR wears them
+    Surface s{m,
+              0.0f,
+              (8.0f + 14.0f * m.heard) * (1.0f + 0.9f * drive),
+              {drive, share(kPunchBits) * grit, share(kPunchRate) * grit},
+              left};
     const int stop = model ? fx::FxRepeat::stopOf(amount) : 0;
     const float all = (float)(kWidth - left);
-    if (model == 1 && stop) s.slice = all / (float)((1 << (stop - 1)) * (amount < 0 ? 3 : 2));   // count-ok: REPEAT: a quarter to a thirty-second, triplets on the left
-    if (model == 2 && amount < 0 && stop) s.stop = 0.9f * all / (float)(1 << (stop - 1));        // count-ok: TAPE: a half note is the width
-    if (model == 2 && amount > 0) s.w.wow = 4.0f * (float)amount * 0.001f;                       // count-ok: ... and it sways
-    const FilterShape open(model ? 0 : fx::punchFilter(amount), jr(fxReal(fxDef(FX_PUNCH, kPunchReso), v[kPunchReso]) * 10.0));
+    // REPEAT: a quarter to a thirty-second, triplets on the left
+    if (model == 1 && stop) s.slice = all / (float)((1 << (stop - 1)) * (amount < 0 ? 3 : 2));
+    // TAPE: a half note is the width
+    if (model == 2 && amount < 0 && stop) s.stop = 0.9f * all / (float)(1 << (stop - 1));
+    if (model == 2 && amount > 0) s.w.wow = 4.0f * (float)amount * 0.001f;   // ... and it sways
+    const FilterShape open(model ? 0 : fx::punchFilter(amount),
+                           jr(fxReal(fxDef(FX_PUNCH, kPunchReso), v[kPunchReso]) * 10.0));
     s.tone([&](float hz) {   // KEEP LOW: what is under it stands over the rest, and stays there
-        const float q = keep > 0.0f ? hz / keep : 0.0f, stays = keep > 0.0f ? 1.0f / (1.0f + q * q * q * q) : 0.0f, db = open.db(hz, 0.0f);
-        return db + (10.0f - db) * stays;   // count-ok: dB over the line
+        const float q = keep > 0.0f ? hz / keep : 0.0f, stays = keep > 0.0f ? 1.0f / (1.0f + q * q * q * q) : 0.0f,
+                    db = open.db(hz, 0.0f);
+        return db + (10.0f - db) * stays;   // dB over the line
     });
     s.shape();
     s.flames(cv, drive, kEmber);
     s.line(cv, 5, mix(kWhite, acc, 110), acc, 0x34);
-    for (float x = s.slice; s.slice > 0.0f && x < all - 1.0f; x += s.slice) cv.fill(left + nearest(x) - 1, kFlat - 20, 3, kMainTop + kMainH - kFlat + 20, kScreenBg, 150);
+    for (float x = s.slice; s.slice > 0.0f && x < all - 1.0f; x += s.slice)
+        cv.fill(left + nearest(x) - 1, kFlat - 20, 3, kMainTop + kMainH - kFlat + 20, kScreenBg, 150);
 }
 
 Heard hear(const Ui& ui, const UiFrameState& f, uint32_t page, int lane) {
@@ -60,7 +72,7 @@ Heard hear(const Ui& ui, const UiFrameState& f, uint32_t page, int lane) {
 }
 
 void dimmed(Canvas& cv) {
-    cv.popClip();   // (a page's own clip ends above the lower knobs, its place doesn't: gfx/Screen.cpp)
+    cv.popClip();   // a page's own clip ends above the lower knobs, its place doesn't: gfx/Screen.cpp
     cv.fill(0, 0, kWidth, kHeight, kBox, 150);
     cv.pushClip(0, 0, kWidth, kMainTop + kMainH);
 }
@@ -69,8 +81,12 @@ void inTheDark(Canvas& cv, const char* why) {
     says(cv, why, kWidth / 2, kFootY);
 }
 
-theatre::Corners meetOf(const int16_t mix[kPunchValues]) { return {toneHz(kPunchLowFreq, mix[kPunchLowFreq]), toneHz(kPunchHighFreq, mix[kPunchHighFreq])}; }
-theatre::Corners meetOf(const Sound& lane) { return {(float)lane.colour[engines::colour::LOW_FREQ], (float)lane.colour[engines::colour::HIGH_FREQ]}; }
+theatre::Corners meetOf(const int16_t mix[kPunchValues]) {
+    return {toneHz(kPunchLowFreq, mix[kPunchLowFreq]), toneHz(kPunchHighFreq, mix[kPunchHighFreq])};
+}
+theatre::Corners meetOf(const Sound& lane) {
+    return {(float)lane.colour[engines::colour::LOW_FREQ], (float)lane.colour[engines::colour::HIGH_FREQ]};
+}
 
 void lanesNow(const Ui& ui, theatre::Player lanes[cap::kLanes], float db[cap::kLanes]) {
     const Project& pj = ui.project();
@@ -100,4 +116,4 @@ void takeOne(const Ui& ui, Ensemble& ten, int but) {
     if (const int l = ten.due(but); l >= 0) takeLane(ui, ten, l, in);
 }
 
-}  // namespace gfx::page
+}   // namespace gfx::page

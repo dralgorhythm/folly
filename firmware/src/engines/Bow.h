@@ -1,9 +1,10 @@
 #ifndef __ENGINES_BOW_H
 #define __ENGINES_BOW_H
 
-// The Bow engine: a string (or pipe) cut in two where it is driven, two delay lines in the lane's arena, and three hands that keep it sounding: BOW's hair sticks
-// and slips, REED is a valve opened by pressure, FLUTE a jet tipping over an edge. PRESS and PLACE move a held note's tone. One object per lane (kOneObject): a new
-// note takes over the moving string, so a line is legato and GLIDE slides it. Mono; COLOUR pans.
+// The Bow engine: a string (or pipe) cut in two where it is driven, two delay lines in the lane's arena, and three
+// hands that keep it sounding: BOW's hair sticks and slips, REED is a valve opened by pressure, FLUTE a jet tipping
+// over an edge. PRESS and PLACE move a held note's tone. One object per lane (kOneObject): a new note takes over the
+// moving string, so a line is legato and GLIDE slides it. Mono; COLOUR pans.
 #include "engines/Engine.h"
 
 namespace engines {
@@ -11,24 +12,41 @@ namespace bow {
 
 // Append only, an index never reused: files store them.
 enum Param : uint8_t {
-    HAND, PRESS, PLACE, AIR, VIBRATO, SPEED, GLIDE, VEL_PRESS,      // what drives the string
-    TUNE, BRIGHT, BODY, SIZE, ATTACK, DECAY, SUSTAIN, RELEASE,      // the string, its wood and the stroke
+    HAND,
+    PRESS,
+    PLACE,
+    AIR,
+    VIBRATO,
+    SPEED,
+    GLIDE,
+    VEL_PRESS,   // what drives the string
+    TUNE,
+    BRIGHT,
+    BODY,
+    SIZE,
+    ATTACK,
+    DECAY,
+    SUSTAIN,
+    RELEASE,   // the string, its wood and the stroke
     kParams
 };
 enum Hand : uint8_t { kBow, kReed, kFlute, kHands };
 
-// Floats, a power of two each, with a guard before each that repeats its end, so a control block's reads never wrap. The bridge's part is the shorter, so it has
-// half the room. Down to about 39 Hz; a lower note sounds an octave up.
+// Floats, a power of two each, with a guard before each that repeats its end, so a control block's reads never wrap.
+// The bridge's part is the shorter, so it has half the room. Down to about 39 Hz; a lower note sounds an octave up.
 constexpr int kNeck = 1024, kBridge = kNeck / 2, kGuard = 64;
 constexpr uint32_t kArenaBytes = (kNeck + kBridge + 2 * kGuard) * sizeof(float);
 
 extern const EngineDesc kDesc;
 
-struct Preset { const char* name; int16_t v[kParams]; };
+struct Preset {
+    const char* name;
+    int16_t v[kParams];
+};
 extern const Preset kPresets[];
 extern const int kPresetCount;
 
-}  // namespace bow
-}  // namespace engines
+}   // namespace bow
+}   // namespace engines
 
 #endif

@@ -1,9 +1,6 @@
-// The roles a sound plays in a kit, and the phrase KINDs (design 16.2, 15), as one table: the names are
-// shared, so a role and its phrases never drift apart. A role is a tag on a sound, not a lane slot. What it supplies today:
-// what PITCH AUTO resolves to (14.2), and the phrase KIND a lane of that role scrolls. Header only, no state.
-//
-// Role is stored by value (a preset file will carry it, C06 #334): append only, positional, held by tests/core/check_ids.py and
-// tests/core/ids/roles.ids. A row that is a KIND but no role (ARP) is never a sound's role.
+// The roles a sound plays in a kit and the phrase KINDs. A role is a tag on a sound, not a lane slot; it decides what
+// PITCH AUTO means and which phrases a lane scrolls. Stored by value: append only (tests/core/check_ids.py,
+// tests/core/ids/roles.ids). A row that is a KIND but no role (ARP) is never a sound's role.
 #pragma once
 #include <stdint.h>
 
@@ -17,15 +14,16 @@ enum class RoleGroup : uint8_t { None, Floor, Motion, Harmony, Air };
 
 struct RoleDesc {
     Role id;
-    const char* name;        // screen name, capitals, at most 8 characters
-    RoleGroup group;         // RoleGroup::None: a phrase KIND only, never a sound's role
-    Follow autoFollow;   // what PITCH AUTO means on a lane whose sound has this role
-    Role phraseKind;         // the KIND its phrases come from; Role::None: no phrases (PAD)
-    uint8_t home;            // the note its part sits around, as heard (app/Model.h homeRoot: the ROOT that puts a sound there)
-    uint8_t gate;            // how long a note typed on its lane lasts, in 32nds of a step, until a hand says otherwise
+    const char* name;   // capitals, at most 8 characters
+    RoleGroup group;   // None: a phrase KIND only
+    Follow autoFollow;   // what PITCH AUTO means
+    Role phraseKind;   // None: no phrases
+    uint8_t home;   // the note its part sits around (app/Model.h homeRoot)
+    uint8_t gate;   // a typed note's default length, in 32nds of a step
 };
 
-inline constexpr RoleDesc kRoles[] = {   // (inline: one copy in the firmware, however many files read it at run time)
+inline constexpr RoleDesc kRoles[] = {
+    // inline: one copy in the firmware
     {Role::None, "NONE", RoleGroup::None, Follow::Free, Role::None, 60, 16},
     {Role::Kick, "KICK", RoleGroup::Floor, Follow::Free, Role::Kick, 60, 16},
     {Role::Snare, "SNARE", RoleGroup::Floor, Follow::Free, Role::Snare, 60, 16},
@@ -49,12 +47,12 @@ constexpr bool rowsInOrder() {
 }
 static_assert(rowsInOrder(), "kRoles[i].id == i");
 
-// The row for a stored value; an unknown value (a newer file) reads as NONE.
+// A newer file's value reads as NONE.
 constexpr const RoleDesc& roleDesc(uint8_t v) { return kRoles[v < kRoleCount ? v : 0]; }
 constexpr bool isSoundRole(uint8_t v) { return roleDesc(v).group != RoleGroup::None; }
 constexpr bool isPhraseKind(uint8_t v) { return v != 0 && v < kRoleCount && kRoles[v].phraseKind == kRoles[v].id; }
 
-// The roles a sound may carry, in table order (NONE and the phrase-only KINDs left out): BROWSE's and SAVE's ROLE knob walk these.
+// In table order: what BROWSE's and SAVE's ROLE knob walks.
 constexpr int soundRoleCount() {
     int n = 0;
     for (int i = 0; i < kRoleCount; ++i) n += isSoundRole((uint8_t)i);
@@ -71,12 +69,11 @@ constexpr int soundRoleIndex(int role) {   // -1: not a sound role
     return -1;
 }
 
-// A Cathode preset's category (tools/prs.py CATS) as a role (16.10 C04): BASS -> BASS; LEAD, PLUCK, SEQ, BELL -> LEAD;
-// STAB, POLY, KEYS -> CHORD; PAD, TEXTURE -> PAD; FX -> PERC. ALL or an unknown category: NONE.
+// By a CATHODE preset's category (tools/prs.py CATS).
 constexpr Role roleOfPresetCat(int cat) {
-    constexpr Role kByCat[] = {Role::None, Role::Bass, Role::Lead, Role::Pad, Role::Lead, Role::Chord, Role::Chord,
-                               Role::Chord, Role::Perc, Role::Lead, Role::Pad, Role::Lead};
+    constexpr Role kByCat[] = {Role::None,  Role::Bass,  Role::Lead, Role::Pad,  Role::Lead, Role::Chord,
+                               Role::Chord, Role::Chord, Role::Perc, Role::Lead, Role::Pad,  Role::Lead};
     return cat >= 0 && cat < (int)(sizeof(kByCat) / sizeof(kByCat[0])) ? kByCat[cat] : Role::None;
 }
 
-}  // namespace app
+}   // namespace app

@@ -1,5 +1,6 @@
-// Holds a registry's live rows to its committed, append-only list, tests/core/ids/<name>.ids (one `<key> <name>` a line; check_ids.py holds
-// the file to main's). A line with no live row is a retired id and stays. Returns "" or the first problem.
+// Holds a registry's live rows to its committed, append-only list, tests/core/ids/<name>.ids (one `<key> <name>` a
+// line; check_ids.py holds the file to main's). A line with no live row is a retired id and stays. Returns "" or the
+// first problem.
 #pragma once
 #include <fstream>
 #include <map>
@@ -7,7 +8,9 @@
 #include <string>
 #include <vector>
 
-struct IdRow { std::string key, name; };
+struct IdRow {
+    std::string key, name;
+};
 
 static std::string checkIdList(const std::string& path, const std::vector<IdRow>& live) {
     std::ifstream f(path);
@@ -25,7 +28,8 @@ static std::string checkIdList(const std::string& path, const std::vector<IdRow>
         if (seen[r.key]++) return "two live rows share key " + r.key;
         auto it = committed.find(r.key);
         if (it == committed.end()) return r.key + " " + r.name + ": not in " + path + " (append it)";
-        if (it->second != r.name) return r.key + " is `" + it->second + "` in " + path + ", `" + r.name + "` in the table";
+        if (it->second != r.name)
+            return r.key + " is `" + it->second + "` in " + path + ", `" + r.name + "` in the table";
     }
     return "";
 }

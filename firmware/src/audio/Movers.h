@@ -1,15 +1,18 @@
 #ifndef __AUDIO_MOVERS_H
 #define __AUDIO_MOVERS_H
 
-// Each lane's four movers (app/Mover.h) turned into what they add to its targets, once a block, last: the knobs' own values stay.
+// Each lane's four movers (app/Mover.h) turned into what they add to its targets, once a block, last: the knobs' own
+// values stay.
 //
-// Waves swing both ways round the knob, PLUCK one way; a World both ways on PITCH and PAN, one way elsewhere; every other source one way. DEPTH's sign turns it round.
+// Waves swing both ways round the knob, PLUCK one way; a World both ways on PITCH and PAN, one way elsewhere; every
+// other source one way. DEPTH's sign turns it round.
 //   A change of source, target, RATE, START or FOLLOW glides over kGlideSec, so it never clicks.
 //   Following a lane's hits: each is there at once and falls over RATE; an early one lifts the level, never drops it.
 //   A target the engine reads at the hit (no engines::kSmooth) takes its value then, whatever the source.
 //
-// What goes by a hit goes by the lane's newest. An older note still sounding keeps its own on the engine's points and PITCH (note(), audio/NoteMove.h); the other
-// targets come after a lane's notes are summed, so they are the lane's. Header-only, no allocation, no library call.
+// What goes by a hit goes by the lane's newest. An older note still sounding keeps its own on the engine's points and
+// PITCH (note(), audio/NoteMove.h); the other targets come after a lane's notes are summed, so they are the lane's.
+// Header-only, no allocation, no library call.
 #include <stdint.h>
 
 #include "app/ListenFrom.h"
@@ -23,42 +26,59 @@ namespace audio {
 
 struct MoverSum {
     float point[cap::kListenPoints];   // -1..1 (engines::ModIn::listen)
-    float lane[app::kLaneTargets];     // PITCH in octaves (engines::ModIn::bend); the others -1..1 of the knob's way
-    uint32_t touched;                  // bits set in point[], then lane[]; the others are 0
+    float lane[app::kLaneTargets];   // PITCH in octaves (engines::ModIn::bend); the others -1..1 of the knob's way
+    uint32_t touched;   // bits set in point[], then lane[]; the others are 0
     static_assert(cap::kListenPoints + app::kLaneTargets <= 32);
-    uint32_t slots;                    // a bit for each slot[] written (target - MTGT_SLOT); the others aren't. -1..1
+    uint32_t slots;   // a bit for each slot[] written (target - MTGT_SLOT); the others aren't. -1..1
     float slot[app::kSlotTargets];
 
     // What a sounding note may have of its own (MoverHost::note).
-    enum class Own : uint8_t { No, Run, Held, Glide };   // a wave run from the note; a value taken; VEL or VALUE, gliding to its own
-    struct Each { const app::Mover* mover; uint32_t seed; float gain, mine, follow; Own own; uint8_t target; bool vel, fresh; };
+    // a wave run from the note; a value taken; VEL or VALUE, gliding to its own
+    enum class Own : uint8_t { No, Run, Held, Glide };
+    struct Each {
+        const app::Mover* mover;
+        uint32_t seed;
+        float gain, mine, follow;
+        Own own;
+        uint8_t target;
+        bool vel, fresh;
+    };
     Each each[cap::kMovers];
     float whole[NoteMove::kTargets];   // point[] and PITCH, unclamped
-    float close;                       // how far an older note goes towards its own this block; 1 but in a glide
+    float close;   // how far an older note goes towards its own this block; 1 but in a glide
     bool notes;
 };
 
 class MoverHost {
    public:
     static constexpr float kGlideSec = 0.3f;
-    static constexpr float kFollow = 0.125f;    // SMOOTH's one-pole step a block: readings move once a tick, a staircase without it
+    // SMOOTH's one-pole step a block: readings move once a tick, a staircase without it
+    static constexpr float kFollow = 0.125f;
 
     struct Block {
         uint16_t world[cap::kWorldSlots][cap::kReadings];
         uint16_t zero[cap::kReadings];
         bool bar;
-        core::Tick tick;          // the song's place; `part` of a tick after it
+        core::Tick tick;   // the song's place; `part` of a tick after it
         float part;
         uint32_t sample;
         float invRate, seconds;   // 1 / the sample rate; the block's length
         float ticksPerSecond;
     };
 
-    void reset() { for (Lane& L : lanes_) L = Lane(); forget(); }
+    void reset() {
+        for (Lane& L : lanes_) L = Lane();
+        forget();
+    }
 
-    // Call for every struck lane, sounding here or not (a stem leaves lanes out), before the block's movers run; heard() after them all, so lane order doesn't matter.
-    void struck(int lane, uint8_t vel) { if (lane >= 0 && lane < cap::kLanes && vel > struck_[lane]) struck_[lane] = vel; }
-    void heard() { for (uint8_t& v : struck_) v = 0; }
+    // Call for every struck lane, sounding here or not (a stem leaves lanes out), before the block's movers run;
+    // heard() after them all, so lane order doesn't matter.
+    void struck(int lane, uint8_t vel) {
+        if (lane >= 0 && lane < cap::kLanes && vel > struck_[lane]) struck_[lane] = vel;
+    }
+    void heard() {
+        for (uint8_t& v : struck_) v = 0;
+    }
 
     void hit(int lane, uint8_t vel, uint8_t value) {
         if (lane < 0 || lane >= cap::kLanes) return;
@@ -72,7 +92,8 @@ class MoverHost {
     void touch(int lane, float v) { lanes_[lane].touch = v; }
 
     static bool anyLive(const app::Mover* m) {
-        for (int i = 0; i < cap::kMovers; ++i) if (live(m[i])) return true;
+        for (int i = 0; i < cap::kMovers; ++i)
+            if (live(m[i])) return true;
         return false;
     }
     // block() would only write zeros.
@@ -85,9 +106,11 @@ class MoverHost {
     void skip(int lane) { lanes_[lane].hit = false; }   // uses up a quiet lane's hit without block()
 
     // `points`: engines/Points.h (null: none). `bends`: PITCH reaches it. `seed`: the song's dice.
-    void block(int lane, const app::Mover* movers, const engines::ListenPoint* points, bool bends, const Block& b, uint32_t seed, MoverSum& out) {
+    void block(int lane, const app::Mover* movers, const engines::ListenPoint* points, bool bends, const Block& b,
+               uint32_t seed, MoverSum& out) {
         Lane& L = lanes_[lane];
-        for (float& v : out.point) v = 0.0f;   // (each[]'s other fields stay uncleared, 200 bytes a lane: written where used)
+        // (each[]'s other fields stay uncleared, 200 bytes a lane: written where used)
+        for (float& v : out.point) v = 0.0f;
         for (float& v : out.lane) v = 0.0f;
         for (MoverSum::Each& e : out.each) e.own = MoverSum::Own::No;
         out.close = 1.0f;
@@ -108,7 +131,10 @@ class MoverHost {
             float& v = t < cap::kListenPoints ? out.point[t] : out.lane[t - cap::kListenPoints];
             v = lean::fclamp(v, -1.0f, 1.0f);
         }
-        for (uint32_t m = out.slots; m; m &= m - 1) { float& v = out.slot[__builtin_ctz(m)]; v = lean::fclamp(v, -1.0f, 1.0f); }
+        for (uint32_t m = out.slots; m; m &= m - 1) {
+            float& v = out.slot[__builtin_ctz(m)];
+            v = lean::fclamp(v, -1.0f, 1.0f);
+        }
     }
 
     // The mix's four, added up for each MixTarget, -1..1. `reach`: a bit for each target there is something to move of
@@ -128,8 +154,11 @@ class MoverHost {
         Lane& L = lanes_[app::kMixLane];
         for (int i = 0; i < cap::kMovers; ++i) {
             const app::Mover& m = movers[i];
-            const bool on = live(m) && app::isMixTarget(m.target) && (reach >> (m.target - app::MIX_FILTER) & 1) && app::ofMix(m.source);
-            if (on || L.run[i].on) one(L, L.run[i], m, on, nullptr, b, seed ^ (uint32_t)(app::kMixLane * cap::kMovers + i + 1) * 0x85EBCA6Bu, sum, sum.each[i]);
+            const bool on = live(m) && app::isMixTarget(m.target) && (reach >> (m.target - app::MIX_FILTER) & 1) &&
+                app::ofMix(m.source);
+            if (on || L.run[i].on)
+                one(L, L.run[i], m, on, nullptr, b,
+                    seed ^ (uint32_t)(app::kMixLane * cap::kMovers + i + 1) * 0x85EBCA6Bu, sum, sum.each[i]);
         }
         for (int t = 0; t < app::kMixTargets; ++t) out[t] = lean::fclamp(sum.lane[t], -1.0f, 1.0f);
     }
@@ -141,11 +170,15 @@ class MoverHost {
         ++waits_;
         waited_ += b.seconds;
         waitedBar_ |= b.bar;
-        for (int l = 0; l < cap::kLanes; ++l) if (struck_[l] > waitedHits_[l]) waitedHits_[l] = struck_[l];
+        for (int l = 0; l < cap::kLanes; ++l)
+            if (struck_[l] > waitedHits_[l]) waitedHits_[l] = struck_[l];
         return true;
     }
 
-    app::MoverNow view(int lane, int i) const { const Run& R = lanes_[lane].run[i]; return {R.out, R.phase}; }
+    app::MoverNow view(int lane, int i) const {
+        const Run& R = lanes_[lane].run[i];
+        return {R.out, R.phase};
+    }
 
     void begin(int lane, NoteMove& n) const {
         const Lane& L = lanes_[lane];
@@ -189,7 +222,8 @@ class MoverHost {
         }
         bool apart = false;
         for (int t = 0; t < NoteMove::kTargets; ++t) {
-            const float want = (lean::fclamp(own[t], -1.0f, 1.0f) - lean::fclamp(sum.whole[t], -1.0f, 1.0f)) * NoteMove::kOne;
+            const float want =
+                (lean::fclamp(own[t], -1.0f, 1.0f) - lean::fclamp(sum.whole[t], -1.0f, 1.0f)) * NoteMove::kOne;
             const float was = (float)n.apart[t], to = was + (want - was) * sum.close;
             n.apart[t] = (int16_t)(to + (to < 0.0f ? -0.5f : 0.5f));
             apart |= n.apart[t] != 0;
@@ -204,15 +238,15 @@ class MoverHost {
     struct Run {
         WaveRun wave;
         float depth = 0.0f;
-        float held = 0.0f;                // a reading's glide, or what a hit or a bar line took
+        float held = 0.0f;   // a reading's glide, or what a hit or a bar line took
         float out = 0.0f, phase = 0.0f;
-        float was = 0.0f, go = 0.0f;      // the outgoing value, and what is left of it, 1..0
-        float in = 1.0f;                  // how far the incoming one has taken hold
-        uint32_t key = 0;                 // what it plays: a change starts a glide
+        float was = 0.0f, go = 0.0f;   // the outgoing value, and what is left of it, 1..0
+        float in = 1.0f;   // how far the incoming one has taken hold
+        uint32_t key = 0;   // what it plays: a change starts a glide
         int16_t rate = 0;
         uint8_t to = 0, wasTo = 0;
         bool on = false, fresh = true;
-        bool runs = false;                // a wave from the note: a note copies its place, else `held`
+        bool runs = false;   // a wave from the note: a note copies its place, else `held`
     };
     struct Lane {
         Run run[cap::kMovers];
@@ -241,9 +275,13 @@ class MoverHost {
         return (target > app::MTGT_PITCH && target < app::kMoverTargetsEnd) || app::isSlotTarget(target);
     }
     static void add(MoverSum& out, uint8_t target, float v) {
-        if (target < cap::kListenPoints) { out.point[target] += v; out.touched |= 1u << target; }
-        else if (target < app::MTGT_SLOT) { out.lane[target - app::MTGT_PITCH] += v; out.touched |= 1u << (cap::kListenPoints + target - app::MTGT_PITCH); }
-        else if (target >= app::MIX_FILTER) out.lane[target - app::MIX_FILTER] += v;   // (mix() clamps its own)
+        if (target < cap::kListenPoints) {
+            out.point[target] += v;
+            out.touched |= 1u << target;
+        } else if (target < app::MTGT_SLOT) {
+            out.lane[target - app::MTGT_PITCH] += v;
+            out.touched |= 1u << (cap::kListenPoints + target - app::MTGT_PITCH);
+        } else if (target >= app::MIX_FILTER) out.lane[target - app::MIX_FILTER] += v;   // (mix() clamps its own)
         else {
             const int i = target - app::MTGT_SLOT;
             out.slot[i] = (out.slots >> i) & 1 ? out.slot[i] + v : v;
@@ -257,7 +295,8 @@ class MoverHost {
             const int at = source - app::MSRC_WORLD, slot = at / app::kReadingsRoom, index = at % app::kReadingsRoom;
             return slot < cap::kWorldSlots && index < cap::kReadings ? (float)b.world[slot][index] * k16 : 0.0f;
         }
-        if (source >= app::MSRC_ZERO && source < app::MSRC_ZERO + cap::kReadings) return (float)b.zero[source - app::MSRC_ZERO] * k16;
+        if (source >= app::MSRC_ZERO && source < app::MSRC_ZERO + cap::kReadings)
+            return (float)b.zero[source - app::MSRC_ZERO] * k16;
         switch (source) {
             case app::MSRC_VEL: return (float)L.vel * k7;
             case app::MSRC_VALUE: return (float)L.value * k7;
@@ -280,21 +319,28 @@ class MoverHost {
         R.to = m.target;
     }
 
-    [[gnu::noinline]] static void fallen(const Lane& L, Run& R, const app::Mover& m, const Block& b, bool smooth, uint8_t hit) {
+    [[gnu::noinline]] static void fallen(const Lane& L, Run& R, const app::Mover& m, const Block& b, bool smooth,
+                                         uint8_t hit) {
         float& level = R.wave.at;   // (no wave runs here, so its place holds the level)
         constexpr float kGone = 1e-4f, kRise = 0.5f;   // smoothed, a hit takes a few blocks
-        level = R.fresh ? 0.0f : level * lean::fastExp2(-app::kFallOct * b.seconds * b.ticksPerSecond / (float)(m.rate > 0 ? m.rate : core::kTicksPerBar));
+        level = R.fresh ? 0.0f
+                        : level *
+                lean::fastExp2(-app::kFallOct * b.seconds * b.ticksPerSecond /
+                               (float)(m.rate > 0 ? m.rate : core::kTicksPerBar));
         if (level < kGone) level = 0.0f;
         const float now = (float)hit * (1.0f / 127.0f);
         if (now > level) level = now;
-        if (!smooth) { if (L.hit || R.fresh) R.held = level; }
-        else R.held = R.fresh ? level : R.held + (level - R.held) * (m.fade ? followOf(m, b.seconds) : kRise);
+        if (!smooth) {
+            if (L.hit || R.fresh) R.held = level;
+        } else R.held = R.fresh ? level : R.held + (level - R.held) * (m.fade ? followOf(m, b.seconds) : kRise);
         if (level == 0.0f && R.held < kGone) R.held = 0.0f;
         R.phase = 0.0f;
     }
 
-    void one(Lane& L, Run& R, const app::Mover& m, bool on, const engines::ListenPoint* points, const Block& b, uint32_t seed, MoverSum& out, MoverSum::Each& each) {
-        const uint32_t key = on ? (uint32_t)m.source | (uint32_t)m.target << 8 | (uint32_t)m.start << 16 | (uint32_t)m.follow << 24 : 0u;
+    void one(Lane& L, Run& R, const app::Mover& m, bool on, const engines::ListenPoint* points, const Block& b,
+             uint32_t seed, MoverSum& out, MoverSum::Each& each) {
+        const uint32_t key =
+            on ? (uint32_t)m.source | (uint32_t)m.target << 8 | (uint32_t)m.start << 16 | (uint32_t)m.follow << 24 : 0u;
         if (key != R.key || (on && m.rate != R.rate)) {
             letGo(R, m);
             R.key = key;
@@ -302,7 +348,9 @@ class MoverHost {
         }
         float mine = 0.0f;
         if (on) {
-            const uint8_t modes = m.target < cap::kListenPoints ? points[m.target].modes : (uint8_t)(engines::kSmooth | engines::kPerHit | engines::kPerBar);
+            const uint8_t modes = m.target < cap::kListenPoints
+                ? points[m.target].modes
+                : (uint8_t)(engines::kSmooth | engines::kPerHit | engines::kPerBar);
             const bool smooth = (modes & engines::kSmooth) != 0;
             const bool fresh = R.fresh;
             MoverSum::Own own = MoverSum::Own::No;
@@ -333,7 +381,8 @@ class MoverHost {
                 v = R.held;
             } else {
                 float to = reading(L, b, m.source);
-                if (m.source >= app::MSRC_WORLD && m.source < app::MSRC_ZERO && app::hasCentre(m.target)) to = 2.0f * to - 1.0f;
+                if (m.source >= app::MSRC_WORLD && m.source < app::MSRC_ZERO && app::hasCentre(m.target))
+                    to = 2.0f * to - 1.0f;
                 const int follow = app::moverFollow(m.follow, modes);
                 if (R.fresh) R.held = to;
                 else if (follow == app::MFOL_PER_HIT ? L.hit : follow == app::MFOL_PER_BAR ? b.bar : false) R.held = to;
@@ -342,7 +391,10 @@ class MoverHost {
                 v = R.held;
                 each.vel = m.source == app::MSRC_VEL;
                 if (follow == app::MFOL_PER_HIT) own = MoverSum::Own::Held;
-                else if (follow == app::MFOL_SMOOTH && (each.vel || m.source == app::MSRC_VALUE)) { own = MoverSum::Own::Glide; each.follow = followOf(m, b.seconds); }
+                else if (follow == app::MFOL_SMOOTH && (each.vel || m.source == app::MSRC_VALUE)) {
+                    own = MoverSum::Own::Glide;
+                    each.follow = followOf(m, b.seconds);
+                }
             }
             const float goal = (float)m.depth * 0.001f;
             R.depth += (goal - R.depth) * kFollow;
@@ -350,7 +402,8 @@ class MoverHost {
             const float gain = reach(m.target, R.depth) * (R.in < 1.0f ? ease(R.in) : 1.0f);
             mine = v * gain;
             R.fresh = false;
-            if (own != MoverSum::Own::No && smooth && m.target <= app::MTGT_PITCH) {   // (a target read only at the hit is kept by the engine's own voices)
+            // (a target read only at the hit is kept by the engine's own voices)
+            if (own != MoverSum::Own::No && smooth && m.target <= app::MTGT_PITCH) {
                 each.own = own;
                 each.mover = &m;
                 each.seed = seed;
@@ -378,7 +431,7 @@ class MoverHost {
         R.on = on || R.go > 0.0f;
     }
 
-    Lane lanes_[cap::kLanes + 1];        // and the mix's
+    Lane lanes_[cap::kLanes + 1];   // and the mix's
     void forget() {
         waits_ = 0;
         waited_ = 0.0f;
@@ -392,6 +445,6 @@ class MoverHost {
     uint8_t struck_[cap::kLanes] = {};   // 0: not struck this block
 };
 
-}  // namespace audio
+}   // namespace audio
 
 #endif

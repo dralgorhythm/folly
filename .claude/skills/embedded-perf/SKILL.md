@@ -31,7 +31,7 @@ How to measure, and how far to trust a number: `docs/PERFORMANCE.md`. The chip, 
 Engines, worlds, COLOUR, effects, the sequencer's step, the sampler:
 
 1. **`-Os`, with exceptions.** Most audio code is built for size (`firmware/CMakeLists.txt`). A loop of small functions called for every sample gets dearer there (ICE by 60%), so count a new
-   engine or effect both ways (`tools/qemu_kernels.py`) and keep it at `-O2`, or on the inlining list, when it does. An `app/` file the interrupt runs is listed in `DBOY_ISR_APP`; its edit-time functions take `DBOY_COLD` (`core/Cold.h`).
+   engine or effect both ways (`tools/qemu_kernels.py`) and keep it at `-O2`, or on the inlining list, when it does. An `app/` file the interrupt runs is listed in `DBOY_ISR_APP`; its edit-time functions take `DBOY_COLD` (`core/Cold.h`). Worlds stay at `-Os`.
 2. **Nothing on first use.** Tables and caches are built in `init` or `warm()`. A note-on or step makes no library call (transcendental maths, 64-bit divide or modulo, 64-bit
    integer to double): work it out a step ahead in the main loop. Plain `double` arithmetic is hardware and fine at control rate; the tick clock and `Wide` phase use it on purpose.
 3. **Smoothing and LFOs at control rate** (`lean::kCtl`) with a block-linear ramp, as COLOUR does (the shared ramp: `fx/FxUtil.h`), not a `.next()` per sample.
@@ -53,7 +53,8 @@ Engines, worlds, COLOUR, effects, the sequencer's step, the sampler:
 ## Making something cheaper
 
 1. Read the "Audit backlog" in `docs/HARDWARE_AUDIT.md` first: what was tried and refused.
-2. Pick the hot spot from the Kernels rows, `board_cost.py --why` or `tools/board_profile.py` (probe). Don't guess.
+2. Pick the hot spot from the Kernels rows, `board_cost.py --why` or `tools/board_profile.py` (probe). Don't guess. A kernel row is one number: compare it with its neighbour rows, or run
+   `tools/arm_check.py` again after each change.
 3. Record the baseline (`tools/arm_check.py`), then make one change:
    - **Placement:** state and tables to DTCM; code that misses the I-cache to ITCM.
    - **Keep SDRAM out of the per-sample loop.**

@@ -5,20 +5,19 @@
 #include "app/ProjectFile.h"
 #include "app/SampleLib.h"
 
-// A Ground (`song` names it: songs went with the SONG key, L11) as a Standard MIDI File, type 1: a tempo track, then one track for each lane that plays. The notes come from the real sequencer, run on its own and quicker than
-// time, so what is in the file is what plays: Euclid rhythms, tapped steps, chords, strums, arpeggios, swing, the scale. A step with a PROB plays or not once, as it did
-// on that run, the same each time the file is made. Each lane's notes are what its MIDI out sends (MidiMap.h noteOut): on the same channel.
-// Nothing here touches what is playing.
+// Ground `song` as a Standard MIDI File, type 1: a tempo track, then one for each lane that plays. The real sequencer
+// runs on its own, faster than time, so the file holds what plays; PROB falls the same each time. The notes are what
+// MIDI out sends (MidiMap.h noteOut). What plays is not touched.
 namespace app {
 
-constexpr int kMidiPpq = 480;   // (fine enough for a short arpeggio's notes)
+constexpr int kMidiPpq = 480;   // fine enough for a short arpeggio
 constexpr int kMidiMostNotes = 24000;
 
-// `work` is a copy of the project, which the export may change. False: no such Ground, or `out` refused.
+// `work`: a copy the export may change. False: no such Ground, or `out` refused.
 bool writeSongMidi(Project& work, int song, const SampleLib* lib, ByteSink& out);
-bool midiTooManyNotes();   // the last writeSongMidi failed because the song has more than kMidiMostNotes
-void midiExportInit();   // takes the memory it needs. At start-up on the board, where nothing can be had later
+bool midiTooManyNotes();   // why the last writeSongMidi failed: over kMidiMostNotes
+void midiExportInit();   // call at start-up: takes its memory, which can't be had later
 
-}  // namespace app
+}   // namespace app
 
 #endif

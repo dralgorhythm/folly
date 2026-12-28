@@ -40,7 +40,7 @@ minutes under the sanitizers and prints the shortest list of actions for each fa
 
 ## A red ARM job
 
-`tools/arm_check.py --seed` gives the same lines here. The limits are rows of `docs/LEDGER.md`; a looser one has its reason in the pull request.
+`tools/arm_check.py` gives the same lines here; `--seed` also writes the rows that got dearer, so look without it first. The limits are rows of `docs/LEDGER.md`; a looser one has its reason in the pull request.
 
 | It says | It means | Do |
 |---|---|---|

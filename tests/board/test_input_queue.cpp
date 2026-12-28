@@ -1,5 +1,5 @@
-// The key path from the keypad interrupt to the main loop (firmware/src/board/Input.h), a thread for each. The ring is small so that
-// it runs full and empty thousands of times.
+// The key path from the keypad interrupt to the main loop (firmware/src/board/Input.h), a thread for each. The ring is
+// small so that it runs full and empty thousands of times.
 #include <atomic>
 #include <cstdio>
 #include <thread>
@@ -16,7 +16,13 @@ using core::InputEvent;
 using core::InputKind;
 
 static int failures = 0;
-#define CHECK(c) do { if (!(c)) { std::printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); ++failures; } } while (0)
+#define CHECK(c) \
+    do { \
+        if (!(c)) { \
+            std::printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); \
+            ++failures; \
+        } \
+    } while (0)
 
 static InputEvent ev(uint32_t seq) {
     InputEvent e{};
@@ -38,7 +44,10 @@ static void ringSingleThread() {
     CHECK(!r.pop(out));
     for (uint32_t i = 0; i < 4; ++i) CHECK(r.push(ev(i)));
     CHECK(!r.push(ev(99)));   // refused, nothing overwritten
-    for (uint32_t i = 0; i < 4; ++i) { CHECK(r.pop(out)); CHECK(same(out, ev(i))); }
+    for (uint32_t i = 0; i < 4; ++i) {
+        CHECK(r.pop(out));
+        CHECK(same(out, ev(i)));
+    }
     CHECK(!r.pop(out));
 }
 
@@ -48,11 +57,15 @@ static void ringInterleaved() {
     std::atomic<uint32_t> refused{0};
     std::thread producer([&] {
         for (uint32_t i = 0; i < kN; ++i)
-            while (!r.push(ev(i))) { refused.fetch_add(1, std::memory_order_relaxed); std::this_thread::yield(); }
+            while (!r.push(ev(i))) {
+                refused.fetch_add(1, std::memory_order_relaxed);
+                std::this_thread::yield();
+            }
     });
     uint32_t next = 0, bad = 0;
     InputEvent out{};
-    while (refused.load(std::memory_order_relaxed) == 0) std::this_thread::yield();   // the full path is exercised whatever the scheduler does
+    // the full path is exercised whatever the scheduler does
+    while (refused.load(std::memory_order_relaxed) == 0) std::this_thread::yield();
     while (next < kN) {
         if (!r.pop(out)) continue;
         if (!same(out, ev(next))) ++bad;
@@ -79,13 +92,13 @@ static void ringWraps() {
 
 static void stampSemantics() {
     board::PadStamp s;
-    CHECK(s.take(500) == 500);    // a read nobody asked for: its own time
+    CHECK(s.take(500) == 500);   // a read nobody asked for: its own time
     CHECK(s.mark(100));
-    CHECK(!s.mark(200));          // a second edge before the read keeps the first
-    CHECK(s.take(300) == 101);    // never 0 (0 = none)
-    CHECK(s.take(400) == 400);    // taken: the next read is unannounced again
+    CHECK(!s.mark(200));   // a second edge before the read keeps the first
+    CHECK(s.take(300) == 101);   // never 0 (0 = none)
+    CHECK(s.take(400) == 400);   // taken: the next read is unannounced again
     s.mark(0);
-    CHECK(s.take(9) == 1);        // a stamp of cycle 0 still counts
+    CHECK(s.take(9) == 1);   // a stamp of cycle 0 still counts
 }
 
 // The chip pulls the line from a change until the next read. A dead line must not be read every pass.
@@ -96,19 +109,33 @@ static void lineLevel() {
     uint32_t rnd = 1;
     for (int pass = 0; pass < 100000; ++pass) {
         rnd = rnd * 1664525u + 1013904223u;
-        if (rnd >> 29 == 0) { ++pin; low = true; ++changes; }
-        if (!l.owes(low)) { missed += pin != seen; continue; }
+        if (rnd >> 29 == 0) {
+            ++pin;
+            low = true;
+            ++changes;
+        }
+        if (!l.owes(low)) {
+            missed += pin != seen;
+            continue;
+        }
         ++reads;
         const bool changed = pin != seen;
         seen = pin;
         low = rnd >> 20 & 1 && rnd >> 21 & 1;   // now and then a key moves in the moment after the read
-        if (low) { ++pin; ++changes; }
+        if (low) {
+            ++pin;
+            ++changes;
+        }
         l.read(changed, low);
     }
     CHECK(missed == 0 && changes > 1000 && reads <= changes);
     board::PadLine dead;
     int dry = 0;
-    for (int pass = 0; pass < 1000; ++pass) if (dead.owes(true)) { ++dry; dead.read(false, true); }
+    for (int pass = 0; pass < 1000; ++pass)
+        if (dead.owes(true)) {
+            ++dry;
+            dead.read(false, true);
+        }
     CHECK(dry == 1);
     CHECK(!dead.owes(false) && dead.owes(true));   // it went up once: trusted again
 }
@@ -122,8 +149,13 @@ static void stampInterleaved() {
     std::atomic<uint32_t> takes{0};
     std::thread isr([&] {
         for (uint32_t i = 1; i <= kMarks; ++i) {
-            if (s.mark(i * 2u)) { ++sets; setSum += i * 2u | 1u; }
-            if (i == kMarks / 2) while (takes.load(std::memory_order_acquire) == 0) std::this_thread::yield();   // so taken > 1 holds on any scheduler
+            if (s.mark(i * 2u)) {
+                ++sets;
+                setSum += i * 2u | 1u;
+            }
+            // so taken > 1 holds on any scheduler
+            if (i == kMarks / 2)
+                while (takes.load(std::memory_order_acquire) == 0) std::this_thread::yield();
         }
         done.store(true, std::memory_order_release);
     });
@@ -132,7 +164,13 @@ static void stampInterleaved() {
     for (;;) {
         const bool end = done.load(std::memory_order_acquire);
         const uint32_t t = s.take(0);
-        if (t) { ++taken; takes.store(taken, std::memory_order_release); takenSum += t; if (t < lastSeen) ++backwards; lastSeen = t; }
+        if (t) {
+            ++taken;
+            takes.store(taken, std::memory_order_release);
+            takenSum += t;
+            if (t < lastSeen) ++backwards;
+            lastSeen = t;
+        }
         if (end && !t) break;
     }
     isr.join();
@@ -150,7 +188,10 @@ int main() {
     stampSemantics();
     lineLevel();
     stampInterleaved();
-    if (failures) { std::printf("%d input queue checks failed\n", failures); return 1; }
+    if (failures) {
+        std::printf("%d input queue checks failed\n", failures);
+        return 1;
+    }
     std::printf("input queue: all checks passed\n");
     return 0;
 }

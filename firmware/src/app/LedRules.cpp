@@ -30,16 +30,20 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     v.energy = tp.energy;
     v.mute = ui.muteHeld();
     for (int i = 0; i < cap::kLanes; ++i) {
-        if (laneMuted(ui.project(), tp, i)) v.muted |= (uint16_t)(1u << i);
-        if (mutePending(tp, i)) v.flips |= (uint16_t)(1u << i);
+        if (laneOut(ui.project(), tp, i)) v.muted |= (uint16_t)(1u << i);
+        if (tp.breakWant | tp.breakOut ? (tp.breakWant ^ tp.breakOut) >> i & 1 : mutePending(tp, i))
+            v.flips |= (uint16_t)(1u << i);
     }
+    v.out = tp.breakOut;
+    v.all = ui.everybody();
     v.fillHold = tp.fillLanded;
     v.rec = ui.recOn();
     v.landedAtMs = tp.landedAtMs;
     v.wait = ui.waiting();
     v.nextPat = v.playing ? tp.nextPat : -1;
     v.hand = ui.handHeld();
-    const KeysAre are = ui.verbName() || (ui.shift() && ui.keysAre() != KeysAre::Notes) ? KeysAre::Lanes : ui.keysAre();   // (nine dots: the lanes, or the sharps. C, P or a dot held: that lane)
+    // nine dots: the lanes, or the sharps. A verb held: that lane
+    const KeysAre are = ui.verbName() || (ui.shift() && ui.keysAre() != KeysAre::Notes) ? KeysAre::Lanes : ui.keysAre();
     v.chordFace = are == KeysAre::Chords;
     v.world = ui.handLights(v.worldKeys);
     v.cards = ui.project().hand;
@@ -53,16 +57,22 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     const Project& pj = ui.project();
     for (int g = 0; v.deck && g < kGrounds && g < cap::kLanes; ++g)
         for (int l = 0; l < cap::kLanes; ++l)
-            if (lanePlaysOn(pj, pj.grounds[g], l)) { v.filled |= (uint16_t)(1u << g); break; }
+            if (lanePlaysOn(pj, pj.grounds[g], l)) {
+                v.filled |= (uint16_t)(1u << g);
+                break;
+            }
     v.stepGrid = are == KeysAre::Steps;
     v.notes = are == KeysAre::Notes && ui.noteKeys() && !(ui.shift() && !ui.keysOn());
     if (v.notes && v.len > 0) {
         const int at = v.laneStep >= 0 && !ui.stepMode().picked() ? v.laneStep : v.cursor % v.len;
         const StepCore& st = stepAt(*v.ground, v.sel, at);
-        if (stepOn(st) && !ui.keysOn()) v.note = stepNotch(pj, *v.ground, v.sel, st);   // a slice: the lane key that writes it
-        else if (stepOn(st)) for (int k = 0; v.note < 0 && k < PlayKeys::kNotes; ++k) if (ui.keyNote(k) == stepSounds(pj, *v.ground, v.sel, at, st, nullptr)) v.note = k;
+        // a slice: the lane key that writes it
+        if (stepOn(st) && !ui.keysOn()) v.note = stepNotch(pj, *v.ground, v.sel, st);
+        else if (stepOn(st))
+            for (int k = 0; v.note < 0 && k < PlayKeys::kNotes; ++k)
+                if (ui.keyNote(k) == stepSounds(pj, *v.ground, v.sel, at, st, nullptr)) v.note = k;
     }
-    v.keys = ui.keysOn() && !(v.notes && ui.stepMode().picked());   // (a hit picked on NOTES: its own key, not the scale's ends)
+    v.keys = ui.keysOn() && !(v.notes && ui.stepMode().picked());   // a hit picked: its own key, not the scale's ends
     v.keysDown = ui.keysDown();
     v.latch = ui.keysLatch();
     v.keysLit = ui.keysLit();
@@ -77,7 +87,6 @@ LedView ledView(const Ui& ui, uint32_t ms) {
 static bool slow(uint32_t ms) { return (ms / kSlowMs) & 1; }
 static bool fast(uint32_t ms) { return (ms / kFastMs) & 1; }
 
-// the selected lane's page of steps on keys 1-8: on where a step plays, the open lock blinking fast, the cursor blinking slowly if it is shown
 static uint16_t stepKeys(const LedView& v, bool cursor) {
     uint16_t bits = 0;
     const int s0 = v.stepPage * kStepKeys;
@@ -92,24 +101,22 @@ static uint16_t stepKeys(const LedView& v, bool cursor) {
     return bits;
 }
 
-static uint16_t gridKeys(const LedView& v) {
-    return stepKeys(v, true);
-}
+static uint16_t gridKeys(const LedView& v) { return stepKeys(v, true); }
 
 static uint16_t lockKeys(const LedView& v) { return stepKeys(v, false); }
 
 static uint16_t laneLights(const LedView& v) {
+    if (v.all) return (1u << cap::kLanes) - 1u;   // nine dots held: everybody
     uint16_t bits = 0;
     for (int i = 0; i < cap::kLanes; ++i) {
         bool on = i == v.sel;
-        if (v.thrown >> i & 1) on = slow(v.ms);   // latched: it goes on until its key lets it go
-        if (v.playing && v.hitAtMs && v.ms - v.hitAtMs[i] < kHitMs) on = !on;   // the lane played: a short flip
+        if (v.thrown >> i & 1) on = slow(v.ms);   // latched
+        if (v.playing && v.hitAtMs && v.ms - v.hitAtMs[i] < kHitMs) on = !on;
         if (on) bits |= (uint16_t)(1u << i);
     }
-    return bits;
+    return (uint16_t)(bits & ~v.out);   // (dark in the break)
 }
 
-// DECK's key held: the slots with a card on, the ones on the table blinking slowly
 static uint16_t handKeys(const LedView& v) {
     uint16_t bits = 0;
     for (int i = 0; i < cap::kHandSlots && v.cards; ++i) {
@@ -124,17 +131,14 @@ static uint16_t handKeys(const LedView& v) {
     return bits;
 }
 
-// M held: the lanes not muted, one that waits for its line blinking slowly
 static uint16_t muteKeys(const LedView& v) {
     constexpr uint16_t kAll = (1u << cap::kLanes) - 1u;
     const uint16_t on = (uint16_t)(~v.muted & kAll);
     return (uint16_t)((on & ~v.flips) | (slow(v.ms) ? v.flips : 0));
 }
 
-// FX held: a press throws the lane, or lets a latched one go
 static uint16_t throwKeys(const LedView& v) { return v.thrown; }
 
-// INFO held: the chord the band is on, and the one coming
 static uint16_t chordKeys(const LedView& v) {
     const uint16_t now = (uint16_t)(1u << v.chord);
     if (v.wait.chord < 0) return now;
@@ -142,7 +146,6 @@ static uint16_t chordKeys(const LedView& v) {
     return (uint16_t)((now & ~next) | (fast(v.ms) ? next : 0));
 }
 
-// L held: the Grounds with something on them, the one playing and the one coming
 static uint16_t groundKeys(const LedView& v) {
     uint16_t bits = v.filled;
     const auto set = [&](int g, bool on) { bits = (uint16_t)(on ? bits | 1u << g : bits & ~(1u << g)); };
@@ -151,9 +154,14 @@ static uint16_t groundKeys(const LedView& v) {
     return bits;
 }
 
-static uint16_t noteKeys(const LedView& v) { return v.note >= 0 && v.note < cap::kLanes ? (uint16_t)(1u << v.note) : 0; }
+static uint16_t noteKeys(const LedView& v) {
+    return v.note >= 0 && v.note < cap::kLanes ? (uint16_t)(1u << v.note) : 0;
+}
 
-static uint16_t playKeys(const LedView& v) { return v.latch ? (uint16_t)(v.keysLit ^ (slow(v.ms) ? v.keysHalf : 0)) : (uint16_t)((1u | 1u << (PlayKeys::kNotes - 1)) ^ v.keysDown); }
+static uint16_t playKeys(const LedView& v) {
+    return v.latch ? (uint16_t)(v.keysLit ^ (slow(v.ms) ? v.keysHalf : 0))
+                   : (uint16_t)((1u | 1u << (PlayKeys::kNotes - 1)) ^ v.keysDown);
+}
 
 static uint16_t moverKeys(const LedView& v) { return slow(v.ms) ? (uint16_t)(v.moved ^ 1u << v.sel) : v.moved; }
 
@@ -167,19 +175,18 @@ static bool asksWorld(const LedView& v) { return v.world; }
 static uint16_t worldKeys(const LedView& v) { return v.worldKeys; }
 static bool asksNotes(const LedView& v) { return v.notes; }
 static bool asksKeys(const LedView& v) { return v.keys; }
-static bool asksMovers(const LedView& v) { return v.movers; }
+static bool asksMovers(const LedView& v) { return v.movers && !v.all && !v.out; }
 static bool asksSteps(const LedView& v) { return v.stepGrid; }
-static bool asksLock(const LedView& v) { return v.lockOnPage; }
+static bool asksLock(const LedView& v) { return v.lockOnPage && !v.all; }
 static bool asksLanes(const LedView&) { return true; }
 
-// The questions the lane keys answer, the first that asks wins (LedRules.h). A held key with its own question is a row above the last.
 struct LedRow {
     const char* question;
     bool (*asks)(const LedView&);
     uint16_t (*answer)(const LedView&);
 };
 static const LedRow kLedRows[] = {
-    {"WHICH LANES SOUND", asksMutes, muteKeys},   // (the order the lane keys themselves ask in: Ui::layerDown)
+    {"WHICH LANES SOUND", asksMutes, muteKeys},   // in Ui::layerDown's order
     {"WHERE IS THE KEY", asksKeys, playKeys},
     {"WHICH CARDS", asksHand, handKeys},
     {"WHICH LANES ARE THROWN", asksThrow, throwKeys},
@@ -206,9 +213,9 @@ const char* laneQuestion(const LedView& v) { return rowFor(v).question; }
 uint16_t clockBar(int shownStep, uint8_t energy, uint32_t ms) {
     if (shownStep < 0) return 0;
     constexpr uint16_t kAll = (1u << kBarSegs) - 1u;
-    if (shownStep < cap::kStepsPerBeat) return fast(ms) ? kAll : 0;   // the phrase line
+    if (shownStep < cap::kStepsPerBeat) return fast(ms) ? kAll : 0;
     const int head = shownStep % cap::kStepsPerBar * kBarSegs / cap::kStepsPerBar;
-    const int solid = energy >= EN_LIFT ? kSegsPerBeat : energy == EN_GROUND ? 2 : 1;   // of each beat's segments, how many the fill lights
+    const int solid = energy >= EN_LIFT ? kSegsPerBeat : energy == EN_GROUND ? 2 : 1;   // of each beat's segments
     uint16_t bits = 0;
     for (int s = 0; s < kBarSegs; ++s) {
         const int k = s % kSegsPerBeat;
@@ -222,21 +229,25 @@ uint16_t rightBar(const LedView& v) {
     constexpr uint16_t kAll = (1u << kBarSegs) - 1u, kTop = 1u << (kBarSegs - 1);
     if (v.shownStep < 0) return v.rec && slow(v.ms) ? kAll : 0;
     if (v.landedAtMs && v.ms - v.landedAtMs < kLandMs) return kAll;
-    const uint8_t energy = v.fillHold == FH_FILL ? (uint8_t)EN_PEAK : v.fillHold == FH_DRAIN ? (uint8_t)EN_BREAK : v.energy;
+    const uint8_t energy = v.fillHold == FH_FILL ? (uint8_t)EN_PEAK
+        : v.fillHold == FH_DRAIN                 ? (uint8_t)EN_BREAK
+                                                 : v.energy;
     uint16_t bits = clockBar(v.shownStep, energy, v.ms);
     if (v.rec) bits = (uint16_t)(~bits & kAll);
     if (!v.wait.any()) return bits;
-    const bool thisBar = v.wait.atBar();   // (a Ground, and a song that waits for the end of this one, may be bars away)
+    const bool thisBar = v.wait.atBar();   // a queued Ground, or a song waiting for this one's end, may be bars away
     return (uint16_t)((bits & ~kTop) | ((thisBar ? fast(v.ms) : slow(v.ms)) ? kTop : 0));
 }
 
 uint16_t peakBar(float peak) {
-    static const uint16_t kThreshold[kBarSegs] = {207, 519, 1036, 2067, 4125, 8231, 11626, 16422, 20675, 23197, 26028, 29193};   // 16-bit peak
+    // 16-bit peak
+    static const uint16_t kThreshold[kBarSegs] = {207,   519,   1036,  2067,  4125,  8231,
+                                                  11626, 16422, 20675, 23197, 26028, 29193};
     const int v = (int)(peak * 32767.0f);
     int n = 0;
     while (n < kBarSegs && v >= kThreshold[n]) ++n;
     return (uint16_t)((1u << n) - 1u);
 }
 
-}  // namespace leds
-}  // namespace app
+}   // namespace leds
+}   // namespace app

@@ -6,7 +6,7 @@ namespace fx {
 
 namespace {
 constexpr float kStill = 0.98f;   // a peak this near the envelope keeps it held
-}  // namespace
+}   // namespace
 
 void FxLimit::prepare(float sr) {
     keep_ = expf(-1.0f / (kReleaseMs * 0.001f * sr));
@@ -58,4 +58,4 @@ __attribute__((noinline)) void FxLimit::turnDown(float* l, float* r, int n) {
     hold_ = hold;
 }
 
-}  // namespace fx
+}   // namespace fx

@@ -1,6 +1,6 @@
-// Constellation's face: the stars LIMIT and TILT let through, laid out as the cycle from left to right. Only the line moves, so a frame
-// redraws little. A star sounds on the step that holds it, so the line runs half a step ahead to stay near it.
-// Every index from the copy is clamped.
+// Constellation's face: the stars LIMIT and TILT let through, laid out as the cycle from left to right. Only the line
+// moves, so a frame redraws little. A star sounds on the step that holds it, so the line runs half a step ahead to stay
+// near it. Every index from the copy is clamped.
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
 #include "gfx/Pets.h"
@@ -11,13 +11,16 @@ namespace constellation {
 namespace {
 namespace A = gfx::art;
 constexpr Tick kFlashTicks = kTicksPerBeat;   // how long a sounded star glows
-constexpr int kEnds = 3;                         // art pixels a line of the figure stays off its stars
+constexpr int kEnds = 3;   // art pixels a line of the figure stays off its stars
 constexpr uint32_t kFigureC = 0xa8b4e0;
-constexpr int kTrail = 5;                        // a shooting star's dashes, its head last
-constexpr uint32_t kStarC = 0xd8dce8, kCream = 0xf2ecd2, kRust = 0xd0603c, kEmber = 0xe88a50, kLineC = 0xf0e0b0, kRule = 0x8890c0, kInk = 0x1c2444;
+constexpr int kTrail = 5;   // a shooting star's dashes, its head last
+constexpr uint32_t kStarC = 0xd8dce8, kCream = 0xf2ecd2, kRust = 0xd0603c, kEmber = 0xe88a50, kLineC = 0xf0e0b0,
+                   kRule = 0x8890c0, kInk = 0x1c2444;
 constexpr uint8_t kBright = 60, kMid = 85;   // magnitude bytes: V 1 and V 2.25
 
-struct Layout { int x0, w, y0, h; };   // the sky's rect; the strip's north edge is at y0
+struct Layout {
+    int x0, w, y0, h;
+};   // the sky's rect; the strip's north edge is at y0
 
 int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -42,7 +45,9 @@ void eachStar(const State& s, const uint8_t* knobs, const Layout& l, F f) {
 int lineX(const State& s, const Layout& l) {
     const int sky = s.sky < skies() ? s.sky : 0;
     const int cycle = skyRow(sky).sectors * (s.sps < 1 ? 1 : s.sps > 8 ? 8 : s.sps);
-    return l.x0 + (int)(((int64_t)(s.at % cycle) * cap::kTicksPerStep + s.t % cap::kTicksPerStep + cap::kTicksPerStep / 2) * l.w / (cycle * cap::kTicksPerStep));
+    return l.x0 +
+        (int)(((int64_t)(s.at % cycle) * cap::kTicksPerStep + s.t % cap::kTicksPerStep + cap::kTicksPerStep / 2) * l.w /
+              (cycle * cap::kTicksPerStep));
 }
 
 int litBy(const State& s, int index, int rest = 0) {   // the channel this star has just sounded on, or -1
@@ -79,7 +84,8 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
     for (int& x : fx) x = -1;
     const int nFigure = s.nFigure < kFigure ? s.nFigure : kFigure;
     eachStar(s, in.knobs, l, [&](int x, int y, int i, const Star&) {
-        for (int k = 0; k < nFigure; ++k) if (s.figure[k] == i) fx[k] = x, fy[k] = y;
+        for (int k = 0; k < nFigure; ++k)
+            if (s.figure[k] == i) fx[k] = x, fy[k] = y;
     });
     for (int k = 1; k < nFigure; ++k) {
         if (fx[k] < 0 || fx[k - 1] < 0) continue;   // LIMIT or TILT has let go of it
@@ -87,19 +93,25 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
         if (wide > l.w / 4) continue;   // not across the sky when the line has gone round
         const int n = (wide > tall ? wide : tall) / A::kPx;
         for (int i = kEnds; i <= n - kEnds; ++i)
-            if ((i - kEnds) % 5 < 3) c.fill(A::snap(fx[k - 1] + dx * i / n), A::snap(fy[k - 1] + dy * i / n), A::kPx, A::kPx, kFigureC, 240 - 36 * (k - 1));   // three on, two off
+            // three on, two off
+            if ((i - kEnds) % 5 < 3)
+                c.fill(A::snap(fx[k - 1] + dx * i / n), A::snap(fy[k - 1] + dy * i / n), A::kPx, A::kPx, kFigureC,
+                       240 - 36 * (k - 1));
     }
     eachStar(s, in.knobs, l, [&](int x, int y, int i, const Star& st) {
-        x = A::snap(x); y = A::snap(y);
+        x = A::snap(x);
+        y = A::snap(y);
         const int ch = litBy(s, i, in.rest);
         if (ch >= 0) {
             const uint32_t col = in.lane[ch] ? in.lane[ch] : kStarC;   // starlight when no lane plays it
-            const int left = 256 - (s.age[ch] + in.rest) * 256 / (int)kFlashTicks, k = left * left >> 8;   // of 256: fades fast at first, as a struck sound does
+            // of 256: fades fast at first, as a struck sound does
+            const int left = 256 - (s.age[ch] + in.rest) * 256 / (int)kFlashTicks, k = left * left >> 8;
             // A sparkle: long arms that draw in as it fades, short diagonal glints, a cream heart
             const int arm = (2 + (7 * k >> 8)) * A::kPx;
             if (in.lane[ch] && k > 40) {   // the thread from the line
                 const int from = x < lx ? x : lx, to = x < lx ? lx : x;
-                if (to - from < l.w / 2) c.fill(from, y, to - from, A::kPx, col, 200 * k >> 8);   // not across the sky when the line has gone round
+                // not across the sky when the line has gone round
+                if (to - from < l.w / 2) c.fill(from, y, to - from, A::kPx, col, 200 * k >> 8);
             }
             c.fill(x - arm, y, 2 * arm + A::kPx, A::kPx, col, 110 + (145 * k >> 8));
             c.fill(x, y - arm, A::kPx, 2 * arm + A::kPx, col, 110 + (145 * k >> 8));
@@ -120,7 +132,9 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
         }
     });
     constexpr int kFalls = 5;
-    for (int i = 0; i < kFalls; ++i) c.fill(lx, l.y0 - 12 + (l.h + 36) * i / kFalls, 3, (l.h + 36) / kFalls + 1, kLineC, 200 - 32 * i);   // the line, brightest at the top, and its lantern
+    // the line, brightest at the top, and its lantern
+    for (int i = 0; i < kFalls; ++i)
+        c.fill(lx, l.y0 - 12 + (l.h + 36) * i / kFalls, 3, (l.h + 36) / kFalls + 1, kLineC, 200 - 32 * i);
     for (int q = 0; q < 4; ++q)   // the lantern's four glints
         c.fill(lx + (q & 1 ? 12 : -12), l.y0 + l.h + 33 + (q & 2 ? 12 : -12), A::kPx, A::kPx, kEmber, 140);
     c.fill(lx - 6, l.y0 + l.h + 27, 15, 15, 0x3a2a20);
@@ -129,13 +143,15 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
         const int fallen = age * 3 / 2;
         const int y = l.y0 + age * l.h / (int)kTicksPerBeat, x = clampi(lx - 120, l.x0, l.x0 + l.w - 240) + fallen;
         const int fade = 255 - age * 2;
-        for (int k = 0; k < kTrail; ++k) c.fill(x + 18 * k, y + 9 * k, 12, 3, k == kTrail - 1 ? kCream : kLineC, fade * (k + 1) / kTrail);
+        for (int k = 0; k < kTrail; ++k)
+            c.fill(x + 18 * k, y + 9 * k, 12, 3, k == kTrail - 1 ? kCream : kLineC, fade * (k + 1) / kTrail);
     }
     if (in.pets) {   // on the farmhouse roof
         constexpr int kRidgeY = 282, kMiloX = 135, kTinyX = 174, kNight = 215;
         const int look = lx < kMiloX ? 0 : lx > kTinyX + 42 ? 2 : 1;   // left, ahead, right
         in.pets->draw(c, gfx::pets::kMiloBack, look + 3 * in.pets->wags(0, 2), kMiloX, kRidgeY, 0, kNight);
-        in.pets->draw(c, gfx::pets::kTinyBack, 2 - look + 3 * in.pets->wags(1, 2), kTinyX, kRidgeY, gfx::Canvas::kMirror, kNight);
+        in.pets->draw(c, gfx::pets::kTinyBack, 2 - look + 3 * in.pets->wags(1, 2), kTinyX, kRidgeY,
+                      gfx::Canvas::kMirror, kNight);
     }
 }
 

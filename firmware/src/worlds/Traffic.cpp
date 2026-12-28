@@ -1,15 +1,16 @@
 // Traffic kernel. TrafficFace.cpp draws it.
 //
-// Once a step, on the model's own clock s.t (which CYCLE restores), for every car in parallel, the Nagel-Schreckenberg rules:
+// Once a step, on the model's own clock s.t (which CYCLE restores), for every car in parallel, the Nagel-Schreckenberg
+// rules:
 //   1. speed up by one, to LIMIT;
 //   2. slow to the cells free before the next car;
 //   3. with chance brakeQ16 lose one more, drawn by the transport tick so each pass of a loop differs;
 //   4. move.
 // A car that moves v cells passes the flag d cells ahead of it (d < v) at tick 24 d / v of the step.
 //
-// Past the critical density, 1 / (LIMIT + 1), more CARS mean fewer hits. In free flow at Mischief 0 the road loops every ROAD / gcd(ROAD,
-// LIMIT) steps: 48 at 3 or 32 at 2 is a bar, 56 at 3 drifts against it.
-// A pass's rank comes from its car, so a lower Energy silences whole cars.
+// Past the critical density, 1 / (LIMIT + 1), more CARS mean fewer hits. In free flow at Mischief 0 the road loops
+// every ROAD / gcd(ROAD, LIMIT) steps: 48 at 3 or 32 at 2 is a bar, 56 at 3 drifts against it. A pass's rank comes from
+// its car, so a lower Energy silences whole cars.
 #include "worlds/Traffic.h"
 
 #include <string.h>
@@ -36,8 +37,8 @@ int gapOf(const State& s, int i, int L) {
     return (ahead - s.pos[i] - 1 + 2 * L) % L;
 }
 
-// Re-lays the cars on a road of L cells, keeping their order and car 0 where it is: unrolled from car 0, scaled from the old road, pushed
-// apart where they collide, and pulled back where the last would reach car 0 again.
+// Re-lays the cars on a road of L cells, keeping their order and car 0 where it is: unrolled from car 0, scaled from
+// the old road, pushed apart where they collide, and pulled back where the last would reach car 0 again.
 void rescale(State& s, int L) {
     const int old = s.road ? s.road : L, n = s.n;
     int u[kMaxCars];
@@ -59,7 +60,10 @@ void addCar(State& s, int L) {
     int best = 0, bestGap = -1;
     for (int i = 0; i < s.n; ++i) {
         const int g = gapOf(s, i, L);
-        if (g > bestGap) { bestGap = g; best = i; }
+        if (g > bestGap) {
+            bestGap = g;
+            best = i;
+        }
     }
     if (bestGap < 1) return;
     const int at = best + 1;   // the new car's index: just ahead of `best`
@@ -94,7 +98,8 @@ void readings(State& s) {
         sq += (uint64_t)g * g;
     }
     s.readings[0] = (uint16_t)(n ? stopped * 65535 / n : 0);
-    // The largest jam: the longest run of stopped cars, nose to tail; its tail is the rearmost. Kept while the road flows.
+    // The largest jam: the longest run of stopped cars, nose to tail; its tail is the rearmost. Kept while the road
+    // flows.
     if (stopped == n && n) {
         s.tail = (uint16_t)(s.pos[0] * 65536u / (uint32_t)L);
     } else if (stopped) {
@@ -105,7 +110,10 @@ void readings(State& s) {
             const int i = (start + k) % n;
             if (speedOf(s, i) == 0) {
                 if (!len) tail = i;
-                if (++len > bestLen) { bestLen = len; bestTail = tail; }
+                if (++len > bestLen) {
+                    bestLen = len;
+                    bestTail = tail;
+                }
             } else {
                 len = 0;
             }
@@ -125,8 +133,8 @@ void reset(void* p, uint32_t seed, const uint8_t* knobs) {
     s.road = (uint8_t)L;
     s.n = (uint8_t)cars(knobs[kCars], L);
     s.flags = (uint8_t)sensors(knobs[kSensors]);
-    // One car to each equal stretch of road, seeded, already as fast as its gap allows: the road starts settled, so CYCLE loops the flow
-    // and not the start.
+    // One car to each equal stretch of road, seeded, already as fast as its gap allows: the road starts settled, so
+    // CYCLE loops the flow and not the start.
     for (int i = 0; i < s.n; ++i) {
         const int lo = i * L / s.n, span = (i + 1) * L / s.n - lo;
         s.pos[i] = (uint8_t)(lo + (int)(core::rnd(seed, (uint8_t)i, 0, kPurposePlace) % (uint32_t)(span - 1)));
@@ -145,7 +153,9 @@ void reset(void* p, uint32_t seed, const uint8_t* knobs) {
 __attribute__((noinline)) void sortBySub(Pass* p, int n) {
     for (int a = 1; a < n; ++a)
         for (int b = a; b > 0 && p[b].sub < p[b - 1].sub; --b) {
-            const Pass t = p[b]; p[b] = p[b - 1]; p[b - 1] = t;
+            const Pass t = p[b];
+            p[b] = p[b - 1];
+            p[b - 1] = t;
         }
 }
 
@@ -165,15 +175,18 @@ void step(State& s, const WorldIn& in, WorldOut& out) {
         if (brake && nv > 0 && (core::rnd(in.seed, (uint8_t)i, in.tick, kPurposeBrake) & 0xFFFF) < brake) {
             --nv;
             mark = kDawdled;
-            if (s.sheepAge >= kSheepSteps) { s.sheepAt = (uint8_t)((s.pos[i] + nv + 2) % L); s.sheepAge = 0; }
+            if (s.sheepAge >= kSheepSteps) {
+                s.sheepAt = (uint8_t)((s.pos[i] + nv + 2) % L);
+                s.sheepAge = 0;
+            }
             out.mischiefFired = 1;
         }
         next[i] = (uint8_t)(nv | mark | (nv < v ? kBraked : 0));
     }
     if (s.sheepAge < 0xFF) ++s.sheepAge;
 
-    // Car i crosses the flag d cells ahead at tick 24 d / nv. One flag's passes are kept kMinHitGap apart, counting from its last wave: a
-    // pass too close is held back, and one held past the step is not sounded.
+    // Car i crosses the flag d cells ahead at tick 24 d / nv. One flag's passes are kept kMinHitGap apart, counting
+    // from its last wave: a pass too close is held back, and one held past the step is not sounded.
     s.nEv = 0;
     for (int j = 0; j < flags; ++j) {
         const int cell = flagCell(j, flags, L);
@@ -215,7 +228,8 @@ void tick(void* p, const WorldIn& in, WorldOut& out) {
         const int v = speedOf(s, car < s.n ? car : 0);
         s.wave[flag] = 0;
         if (out.n < out.cap)
-            out.hits[out.n++] = WorldHit{(uint8_t)flag, (uint8_t)(56 + 14 * v), (uint8_t)(25 * v), kRankOf[car % cap::kRanks]};
+            out.hits[out.n++] =
+                WorldHit{(uint8_t)flag, (uint8_t)(56 + 14 * v), (uint8_t)(25 * v), kRankOf[car % cap::kRanks]};
     }
     ++s.t;
     memcpy(out.readings, s.readings, sizeof s.readings);
@@ -248,15 +262,21 @@ DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
 }
 
 const WorldDesc kDesc = {
-    core::unit::Traffic, "Traffic",
+    core::unit::Traffic,
+    "Traffic",
     {{"CARS", 22}, {"LIMIT", 77}, {"ROAD", 80}, {"SENSORS", 96}},
     kChannels,
     {"FLAG 1", "FLAG 2", "FLAG 3", "FLAG 4"},
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
-    reset, tick, face,
-    kPreset, kPresets,
-    Ear::Deaf, 0, stop,
+    reset,
+    tick,
+    face,
+    kPreset,
+    kPresets,
+    Ear::Deaf,
+    0,
+    stop,
 };
 
 const WorldPreset kPreset[kPresets] = {

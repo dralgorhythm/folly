@@ -10,22 +10,26 @@ using nemesis::dsp::GampEffect;
 
 static const float kRestMs = 500.0f;
 constexpr int kMost = 64;
-static const int kSettle = 256;          // unheard samples: a new model starts empty in the middle of a wave, and LEAD makes a crack of that
-static const float kSilent = 1e-14f;     // one sample's energy at -140 dBFS: the amp's gain, near 60 dB at most, lifts anything louder toward hearing
+// unheard samples: a new model starts empty in the middle of a wave, and LEAD makes a crack of that
+static const int kSettle = 256;
+// one sample's energy at -140 dBFS: the amp's gain, near 60 dB at most, lifts anything louder toward hearing
+static const float kSilent = 1e-14f;
 
 DBOY_COLD void FxAmp::prepare(float sr) {
     lite_.prepare(sr);
     amp_.prepare(sr);   // every model at 1x: its soft clips band-limit themselves (ADAA)
     rest_ = (int)(kRestMs * 0.001f * sr);
     quiet_ = 0;
-    fade_.setTime(1.5f, sr);    // down to nothing in 10 ms: an amp the governor sheds costs in full till then
+    fade_.setTime(1.5f, sr);   // down to nothing in 10 ms: an amp the governor sheds costs in full till then
     fade_.snap(0.0f);
     primed_ = false;
 }
 
 DBOY_COLD void FxAmp::apply() {
-    static const int kModel[5] = {0, (int)GampEffect::Model::Clean, (int)GampEffect::Model::Crunch, (int)GampEffect::Model::Lead, (int)GampEffect::Model::Bass};
-    static const int kCab[4] = {(int)GampEffect::Cabinet::Direct, (int)GampEffect::Cabinet::Single12, (int)GampEffect::Cabinet::Dual12, (int)GampEffect::Cabinet::Quad12};
+    static const int kModel[5] = {0, (int)GampEffect::Model::Clean, (int)GampEffect::Model::Crunch,
+                                  (int)GampEffect::Model::Lead, (int)GampEffect::Model::Bass};
+    static const int kCab[4] = {(int)GampEffect::Cabinet::Direct, (int)GampEffect::Cabinet::Single12,
+                                (int)GampEffect::Cabinet::Dual12, (int)GampEffect::Cabinet::Quad12};
     const AmpSettings& s = want_;
     if (s.model <= 0) return;
     const int cab = kCab[s.cab < 0 ? 0 : s.cab > 3 ? 3 : s.cab];
@@ -37,8 +41,9 @@ DBOY_COLD void FxAmp::apply() {
         return;
     }
     // One refresh for all the knobs: each of the class's own setters re-resolves the whole amp, a tenth of a block.
-    amp_.setVoicing(kModel[s.model > 4 ? 4 : s.model], s.drive * 36.0f, 50.0f + s.bassDb / 12.0f * 50.0f, 50.0f + s.midDb / 12.0f * 50.0f,
-                    50.0f + s.trebleDb / 12.0f * 50.0f, s.presence * 100.0f, cab, s.levelDb);
+    amp_.setVoicing(kModel[s.model > 4 ? 4 : s.model], s.drive * 36.0f, 50.0f + s.bassDb / 12.0f * 50.0f,
+                    50.0f + s.midDb / 12.0f * 50.0f, 50.0f + s.trebleDb / 12.0f * 50.0f, s.presence * 100.0f, cab,
+                    s.levelDb);
     have_ = s;
     primed_ = true;
 }
@@ -58,7 +63,10 @@ bool FxAmp::process(const float* l, const float* r, float* ol, float* or_, int n
         fade_.tgt = 0.0f;
     } else if (primed_ && have_.model == want_.model && have_.lite == want_.lite) {
         fade_.tgt = 1.0f;
-        if (!(have_ == want_)) { apply(); quiet_ = 0; }    // the class glides only while it runs, so it wakes to finish
+        if (!(have_ == want_)) {
+            apply();
+            quiet_ = 0;
+        }   // the class glides only while it runs, so it wakes to finish
     } else if (fade_.cur > 0.02f) {
         fade_.tgt = 0.0f;
     } else {
@@ -79,10 +87,13 @@ bool FxAmp::process(const float* l, const float* r, float* ol, float* or_, int n
     if (e > kSilent) quiet_ = 0;
     else if (quiet_ >= rest_) {   // silence in, silence out: the amp picks up where it stopped
         fade_.snap(fade_.tgt);
-        if (!all) for (int i = 0; i < n; ++i) { ol[i] = l[i]; or_[i] = r[i]; }
+        if (!all)
+            for (int i = 0; i < n; ++i) {
+                ol[i] = l[i];
+                or_[i] = r[i];
+            }
         return all;
-    }
-    else quiet_ += n;
+    } else quiet_ += n;
     if (primed_) {
         if (have_.lite) lite_.process(a, n);
         else amp_.process(a, n);
@@ -119,4 +130,4 @@ DBOY_COLD void FxAmp::begin(const AmpSettings& s) {
     fade_.snap(1.0f);
 }
 
-}  // namespace fx
+}   // namespace fx

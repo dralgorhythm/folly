@@ -1,6 +1,6 @@
-// A setting that is stored and shown but never reaches the sound fails here, as the project's value and as a lock. One that needs
-// something else turned up first gets a line in prepareColour() or prepareFx().
-// Part of demo_listen_test:   ctest --test-dir tests/build -R demo_listen
+// A setting that is stored and shown but never reaches the sound fails here, as the project's value and as a lock. One
+// that needs something else turned up first gets a line in prepareColour() or prepareFx(). Part of demo_listen_test:
+// ctest --test-dir tests/build -R demo_listen
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -26,7 +26,8 @@ namespace col = engines::colour;
 
 namespace {
 constexpr double kRate = 44100.0, kFloorDb = -70.0;   // a change quieter than this counts as none
-constexpr int kBlock = 32, kKick = 0, kTone = 1, kGate = 120, kBlocks = 1200;   // 0.8 s: two kicks and a delay's first repeats
+// 0.8 s: two kicks and a delay's first repeats
+constexpr int kBlock = 32, kKick = 0, kTone = 1, kGate = 120, kBlocks = 1200;
 int failures = 0, checks = 0;
 
 void scene(Project& pj, UnitId engine = core::unit::Prism) {
@@ -56,7 +57,10 @@ std::vector<float> render(const Project& from) {
     static std::vector<int16_t> store;
     const auto owned = std::make_unique<audio::Instrument>();   // a new one each time: init() keeps what it had seen
     audio::Instrument& inst = *owned;
-    if (store.empty()) { store.resize(kFactoryFrames); buildFactorySamples(lib, store.data(), store.size()); }
+    if (store.empty()) {
+        store.resize(kFactoryFrames);
+        buildFactorySamples(lib, store.data(), store.size());
+    }
     pj = from;
     Transport tp;
     inst.init(kRate, pj, tp, lib);
@@ -76,7 +80,10 @@ std::vector<float> render(const Project& from) {
 double changeDb(const Project& a, const Project& b) {
     const std::vector<float> x = render(a), y = render(b);
     double d = 0, s = 0;
-    for (size_t i = 0; i < x.size(); ++i) { d += (x[i] - y[i]) * (x[i] - y[i]); s += x[i] * x[i]; }
+    for (size_t i = 0; i < x.size(); ++i) {
+        d += (x[i] - y[i]) * (x[i] - y[i]);
+        s += x[i] * x[i];
+    }
     return s > 0 ? 10 * log10((d + 1e-20) / s) : -999;
 }
 void expect(const char* what, const char* name, const Project& a, const Project& b) {
@@ -96,7 +103,10 @@ void prepareColour(Project& pj, int i) {
     if (i == col::LOW_FREQ) c[col::LOW] = 120;   // a corner is heard where the levels beside it differ
     if (i == col::HIGH_FREQ) c[col::HIGH] = 120;
     if (i == col::WIDTH) c[col::PAN] = 500;   // to widen
-    if (i == col::ENV_DECAY) { c[col::FILTER] = -600; c[col::ENV] = 800; }
+    if (i == col::ENV_DECAY) {
+        c[col::FILTER] = -600;
+        c[col::ENV] = 800;
+    }
     if (i == col::SLIDE)   // notes that reach one another
         for (int k = 0; k < 16; k += 4) {
             stepAt(pj.grounds[0], kTone, k).gate = gateOf(4 * kGatePerStep);
@@ -118,8 +128,12 @@ void testColour(UnitId engine, const char* what) {
         turned.sounds[kTone].colour[i] = to;
         expect(what, d.name, base, turned);
         turned = base;
-        if (setLock(turned.grounds[0], stepPos(kTone, i == col::SLIDE ? 4 : 0), (uint8_t)(kLockColour + i), to)) expect(locked, d.name, base, turned);
-        else { ++failures; printf("  FAIL COLOUR %s does not lock\n", d.name); }
+        if (setLock(turned.grounds[0], stepPos(kTone, i == col::SLIDE ? 4 : 0), (uint8_t)(kLockColour + i), to))
+            expect(locked, d.name, base, turned);
+        else {
+            ++failures;
+            printf("  FAIL COLOUR %s does not lock\n", d.name);
+        }
     }
 }
 
@@ -128,14 +142,37 @@ void prepareFx(Project& pj, int view, int i) {
     int16_t* c = pj.sounds[kTone].colour;
     if (view == FX_DELAY || view == FX_SLOTS) c[col::DELAY] = 800;
     if (view == FX_REVERB || view == FX_SLOTS) c[col::REVERB] = 800;
-    if (view == FX_DELAY && i != 0) { fx.delay[0] = 0; fx.delay[1] = 24; }     // MODE FREE, for TIME, and repeats inside the locked step
-    if (view == FX_REVERB && i == 5) { fx.reverb[1] = 55; fx.reverb[3] = 0; }   // MOD is in the tail; DECAY 1.2 s, where ROOM is still small (FxPlate kGrowFrom)
-    if (view == FX_REVERB && (i == 1 || i == 5)) setFxModel(fx, view, 2);       // heard once the sound is round the loop, for ROOM inside the locked step
-    if (view == FX_CHORUS) { fx.slots[0] = SLOT_CHORUS; fx.slots[1] = SLOT_REVERB; c[col::DELAY] = 800; }
-    if (view == FX_COMP && i < kFxParams) { fx.comp[0] = i != 0; fx.comp[1] = 32; }
+    // MODE FREE, for TIME, and repeats inside the locked step
+    if (view == FX_DELAY && i != 0) {
+        fx.delay[0] = 0;
+        fx.delay[1] = 24;
+    }
+    // MOD is in the tail; DECAY 1.2 s, where ROOM is still small (FxPlate kGrowFrom)
+    if (view == FX_REVERB && i == 5) {
+        fx.reverb[1] = 55;
+        fx.reverb[3] = 0;
+    }
+    // heard once the sound is round the loop, for ROOM inside the locked step
+    if (view == FX_REVERB && (i == 1 || i == 5)) setFxModel(fx, view, 2);
+    if (view == FX_CHORUS) {
+        fx.slots[0] = SLOT_CHORUS;
+        fx.slots[1] = SLOT_REVERB;
+        c[col::DELAY] = 800;
+    }
+    if (view == FX_COMP && i < kFxParams) {
+        fx.comp[0] = i != 0;
+        fx.comp[1] = 32;
+    }
     if (view == FX_COMP && i >= kFxParams) c[col::DUCK] = 1000;
-    if (view == FX_COMP && i == kFxMost) { fx.comp[0] = 1; fx.comp[1] = 0; }
-    if (view == FX_COMP && i == kFxDuckTails) { c[col::DELAY] = 800; fx.delay[0] = 0; fx.delay[1] = 24; }
+    if (view == FX_COMP && i == kFxMost) {
+        fx.comp[0] = 1;
+        fx.comp[1] = 0;
+    }
+    if (view == FX_COMP && i == kFxDuckTails) {
+        c[col::DELAY] = 800;
+        fx.delay[0] = 0;
+        fx.delay[1] = 24;
+    }
     if (view == FX_AMP) fx.amp[kTone][0] = i != 0;
     if (view == FX_PUNCH && i == kPunchReso) fx.punch[kPunchAmount] = 24;
     if (view == FX_PUNCH && i == kPunchLowFreq) fx.punch[kPunchLow] = 127;
@@ -144,10 +181,16 @@ void prepareFx(Project& pj, int view, int i) {
     if (view == FX_PUNCH && i == kPunchGritMix) fx.punch[kPunchDrive] = 110;
     if (view == FX_PUNCH && i == kPunchMonoLow) c[col::PAN] = 500;
     if (view == FX_PUNCH && i == kPunchModel) fx.punch[kPunchAmount] = 110;
-    if (view == FX_PUNCH && i == kPunchWidth) c[col::REVERB] = 800;            // to widen
-    if (view == FX_PUNCH && i == kPunchInto) { c[col::DELAY] = 800; fx.delay[0] = 0; fx.delay[1] = 24; }   // an echo inside the locked step
+    if (view == FX_PUNCH && i == kPunchWidth) c[col::REVERB] = 800;   // to widen
+    // an echo inside the locked step
+    if (view == FX_PUNCH && i == kPunchInto) {
+        c[col::DELAY] = 800;
+        fx.delay[0] = 0;
+        fx.delay[1] = 24;
+    }
     if (view == FX_DELAY || view == FX_REVERB)   // the first model that uses the knob
-        for (int m = 0; i != kFxModel && fxIgnored(fx, view, i) && m <= fxMax(fxDef(view, kFxModel)); ++m) setFxModel(fx, view, m);
+        for (int m = 0; i != kFxModel && fxIgnored(fx, view, i) && m <= fxMax(fxDef(view, kFxModel)); ++m)
+            setFxModel(fx, view, m);
 }
 void testFx() {
     static Project base, turned;
@@ -198,12 +241,17 @@ void testFader() {
                 else turned.sounds[kTone].colour[col::LEVEL] = -320;
                 const std::vector<float> x = render(base), y = render(turned);
                 double a = 0, b = 0;
-                for (size_t i = 0; i < x.size(); ++i) { a += x[i] * x[i]; b += y[i] * y[i]; }
+                for (size_t i = 0; i < x.size(); ++i) {
+                    a += x[i] * x[i];
+                    b += y[i] * y[i];
+                }
                 const double db = 10 * log10((b + 1e-20) / (a + 1e-20));
                 ++checks;
                 if (fabs(db + 12) < 0.1) continue;
                 ++failures;
-                printf("  FAIL %s %s 12 dB down%s: %.1f dB\n", unit == core::unit::Sampler ? "a sampler's" : "a synth's", trim ? "trim" : "LEVEL", amp ? " through its amp" : "", db);
+                printf("  FAIL %s %s 12 dB down%s: %.1f dB\n",
+                       unit == core::unit::Sampler ? "a sampler's" : "a synth's", trim ? "trim" : "LEVEL",
+                       amp ? " through its amp" : "", db);
             }
 }
 
@@ -212,7 +260,8 @@ void testLevelGlides() {
     static Project pj;
     static SampleLib lib;
     constexpr int kTurnEvery = 28, kTurns = 20, kStill = 700;   // blocks
-    enum { Dry, Wet, Main, Drop, Cases };   // Dry: without the effects section. Drop: to its floor in one move, as a card can
+    // Dry: without the effects section. Drop: to its floor in one move, as a card can
+    enum { Dry, Wet, Main, Drop, Cases };
     static const char* const what[Cases] = {"LEVEL", "LEVEL with the effects running", "MAIN", "LEVEL dropped at once"};
     for (int c = 0; c < Cases; ++c) {
         scene(pj);
@@ -247,7 +296,8 @@ void testLevelGlides() {
         }
         printf("%s turned: the wave bends %.1f times as sharply as the note alone\n", what[c], bend[1] / bend[0]);
         ++checks;
-        const float most = c == Drop ? 5.0f : 3.0f;   // 60 dB in one move falls over kLevelMs; taken at once it bends 35 times
+        // 60 dB in one move falls over kLevelMs; taken at once it bends 35 times
+        const float most = c == Drop ? 5.0f : 3.0f;
         if (bend[0] > 0 && bend[1] < most * bend[0]) continue;
         ++failures;
         printf("  FAIL %s moves in steps\n", what[c]);
@@ -258,14 +308,18 @@ void testLevelGlides() {
 void testMeterPumps() {
     static Project pj;
     static SampleLib lib;
-    constexpr int kBeat = (int)kRate / 2 / kBlock, kPeriod = 64;   // blocks: a beat at 120 bpm; two of the note's cycles or more
+    // blocks: a beat at 120 bpm; two of the note's cycles or more
+    constexpr int kBeat = (int)kRate / 2 / kBlock, kPeriod = 64;
     double swing[2] = {}, own[2] = {};
     bool rings = true;
     for (const bool duck : {false, true}) {
         scene(pj);
         pj.sounds[kTone].colour[col::DUCK] = duck ? 1000 : 0;
         pj.sounds[kTone].params[engines::prism::SUSTAIN] = 1000;
-        for (int i = 1; i < 16; ++i) stepAt(pj.grounds[0], kTone, i) = stepAt(pj.grounds[0], kTone, 0), setStepOn(stepAt(pj.grounds[0], kTone, i), true);   // no gap to fall into
+        // no gap to fall into
+        for (int i = 1; i < 16; ++i)
+            stepAt(pj.grounds[0], kTone, i) = stepAt(pj.grounds[0], kTone, 0),
+                                         setStepOn(stepAt(pj.grounds[0], kTone, i), true);
         const auto inst = std::make_unique<audio::Instrument>();
         Transport tp;
         inst->init(kRate, pj, tp, lib);
@@ -285,13 +339,18 @@ void testMeterPumps() {
         swing[duck] = 20 * log10((high + 1e-9) / (low + 1e-9));
         own[duck] = 20 * log10((loud + 1e-9) / (quiet + 1e-9));
         int head = 0;
-        rings = rings && loud > 0.01f && inst->laneScope(kTone, head) && inst->laneScope(kLanes, head) && !inst->laneScope(kLanes + 1, head) && !inst->laneScope(-1, head);
+        rings = rings && loud > 0.01f && inst->laneScope(kTone, head) && inst->laneScope(kLanes, head) &&
+            !inst->laneScope(kLanes + 1, head) && !inst->laneScope(-1, head);
     }
     ++checks;
-    if (!rings || std::fabs(own[1] - own[0]) > 0.5) ++failures, printf("  FAIL a lane's own sound can't be read, or PUMP moves it: %.1f dB a beat, %.1f without\n", own[1], own[0]);
+    if (!rings || std::fabs(own[1] - own[0]) > 0.5)
+        ++failures,
+            printf("  FAIL a lane's own sound can't be read, or PUMP moves it: %.1f dB a beat, %.1f without\n", own[1],
+                   own[0]);
     printf("meter: a ducked lane swings %.1f dB a beat, %.1f dB without DUCK\n", swing[1], swing[0]);
     ++checks;
-    if (swing[1] > swing[0] + 4.0) return;   // the pump lets go before the meter (20 dB in 0.3 s) has fallen: about 6 dB show
+    // the pump lets go before the meter (20 dB in 0.3 s) has fallen: about 6 dB show
+    if (swing[1] > swing[0] + 4.0) return;
     ++failures;
     printf("  FAIL MIX's meter does not show DUCK's pump\n");
 }
@@ -306,7 +365,8 @@ void testPumpNewKick() {
         scene(pj);
         pj.fx.comp[kFxDuckSource] = kTone;
         pj.fx.comp[kFxFollow] = (int16_t)fxMax(fxDef(FX_COMP, kFxFollow));
-        for (int l = 0; l < kLanes; ++l) if (l != kTone) pj.sounds[l].colour[col::DUCK] = 1000;
+        for (int l = 0; l < kLanes; ++l)
+            if (l != kTone) pj.sounds[l].colour[col::DUCK] = 1000;
         const auto inst = std::make_unique<audio::Instrument>();
         Transport tp;
         inst->init(kRate, pj, tp, lib);
@@ -334,7 +394,8 @@ void testPumpNewKick() {
 void testTempTail() {
     static Project pj;
     static SampleLib lib;
-    constexpr int kSecond = 8, kPress = 60, kUp = 300, kEnd = 2400, kNext = 300;   // the second note's step; blocks, kNext how much of that note is compared
+    // the second note's step; blocks, kNext how much of that note is compared
+    constexpr int kSecond = 8, kPress = 60, kUp = 300, kEnd = 2400, kNext = 300;
     enum { Held, LetGo, Never, Runs };
     std::vector<float> out[Runs];
     int second = 0;
@@ -355,42 +416,57 @@ void testTempTail() {
         const int16_t home = so.params[engines::prism::CUTOFF];
         float l[kBlock], r[kBlock];
         for (int b = 0; b < kEnd; ++b) {
-            if (run != Never && b == kPress) {   // what Temp::press and Temp::edit leave (tests/play/test_temp.cpp has the keys)
+            // what Temp::press and Temp::edit leave (tests/play/test_temp.cpp has the keys)
+            if (run != Never && b == kPress) {
                 so.params[engines::prism::CUTOFF] = 900;
                 tp.temp.held = 1;
-                tp.temp.e[0] = TempEdit{(uint32_t)((uint8_t*)&so.params[engines::prism::CUTOFF] - (uint8_t*)&pj), home, 2, 0};
+                tp.temp.e[0] =
+                    TempEdit{(uint32_t)((uint8_t*)&so.params[engines::prism::CUTOFF] - (uint8_t*)&pj), home, 2, 0};
                 tp.temp.n = 1;
             }
             if (run == LetGo && b == kUp) {
                 tempLetGo(pj, tp.temp);
-                tp.landings.push(core::Landing{core::LandKind::TempRelease, tempGrid(pj.tempLand), 0, 0, tp.temp.posted});
+                tp.landings.push(
+                    core::Landing{core::LandKind::TempRelease, tempGrid(pj.tempLand), 0, 0, tp.temp.posted});
             }
             inst->beginBlock();
             inst->render(l, r, kBlock);
             if (!second && tp.gstep == kSecond) second = b * kBlock;
             out[run].insert(out[run].end(), l, l + kBlock);
         }
-        if (run == LetGo && so.params[engines::prism::CUTOFF] != home) { ++failures; printf("  FAIL TEMP's release did not land\n"); }
+        if (run == LetGo && so.params[engines::prism::CUTOFF] != home) {
+            ++failures;
+            printf("  FAIL TEMP's release did not land\n");
+        }
     }
     const auto apart = [&](int a, int b, int from, int to) {   // dB under the first
         double d = 0, s = 0;
-        for (int i = from; i < to; ++i) { d += (out[a][i] - out[b][i]) * (out[a][i] - out[b][i]); s += out[a][i] * out[a][i]; }
+        for (int i = from; i < to; ++i) {
+            d += (out[a][i] - out[b][i]) * (out[a][i] - out[b][i]);
+            s += out[a][i] * out[a][i];
+        }
         return 10 * log10((d + 1e-20) / (s + 1e-20));
     };
     const int up = kUp * kBlock, on = second - 2 * kBlock;
-    const double kept = apart(Held, LetGo, up, on), teeth = apart(Held, Never, up, on), next = apart(Never, LetGo, second, second + kNext * kBlock);
-    printf("TEMP let go under a note: the note moves by %.0f dB (going home would be %.0f), the next plays home to %.0f dB\n", kept, teeth, next);
+    const double kept = apart(Held, LetGo, up, on), teeth = apart(Held, Never, up, on),
+                 next = apart(Never, LetGo, second, second + kNext * kBlock);
+    printf(
+        "TEMP let go under a note: the note moves by %.0f dB (going home would be %.0f), the next plays home to %.0f dB\n",
+        kept, teeth, next);
     ++checks;
     if (kept < -100 && teeth > -20 && next < -40) return;
     ++failures;
     printf("  FAIL a TEMP release moves a note already sounding, or the next is not home\n");
 }
-}  // namespace
+}   // namespace
 
 int audibleFailures() {
     static Project a;
     scene(a);
-    if (changeDb(a, a) > -150) { printf("  FAIL the same song renders differently twice\n"); return 1; }
+    if (changeDb(a, a) > -150) {
+        printf("  FAIL the same song renders differently twice\n");
+        return 1;
+    }
     testColour(core::unit::Prism, "COLOUR");
     testColour(core::unit::Sampler, "a sampler's COLOUR");
     testFader();

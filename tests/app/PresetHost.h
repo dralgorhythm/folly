@@ -28,7 +28,8 @@ struct DirPresets : app::PresetStorage {
         if (!d) return false;
         std::string names[2048];
         int n = 0;
-        while (dirent* e = readdir(d)) if (e->d_name[0] != '.' && n < 2048) names[n++] = e->d_name;
+        while (dirent* e = readdir(d))
+            if (e->d_name[0] != '.' && n < 2048) names[n++] = e->d_name;
         closedir(d);
         for (int i = 0; i < n; ++i) {
             struct stat st;
@@ -69,7 +70,10 @@ struct DirPresets : app::PresetStorage {
         struct stat st;
         return stat((dir + "/" + name).c_str(), &st) == 0;
     }
-    bool removeFile(const char* name) override { const HeapOpen files; return ::remove((dir + "/" + name).c_str()) == 0; }
+    bool removeFile(const char* name) override {
+        const HeapOpen files;
+        return ::remove((dir + "/" + name).c_str()) == 0;
+    }
     bool failWrites = false;   // a card that cannot be written
     int fileWrites = 0;
     bool writeFile(const char* name, const uint8_t* buf, size_t n) override {
@@ -101,11 +105,18 @@ inline DirPresets& shippedPresets() {
         char tmpl[] = "/tmp/dboy_prs_XXXXXX";
         const char* t = mkdtemp(tmpl);
         static std::string tmpRoot;   // removed at exit
-        if (t) { tmpRoot = t; atexit([] { const std::string c = "rm -rf '" + tmpRoot + "'"; if (system(c.c_str())) {} }); }
+        if (t) {
+            tmpRoot = t;
+            atexit([] {
+                const std::string c = "rm -rf '" + tmpRoot + "'";
+                if (system(c.c_str())) {}
+            });
+        }
         // A copy: tests that save presets never write into the repo.
         const std::string root = t ? t : "/tmp", lib = root + "/lib";
         mkdir(lib.c_str(), 0755);
-        // DBOY_PRESET_SRC: another folder in place of everything the card is given (content/presets and DBOY_PRESET_MORE, tests/CMakeLists.txt).
+        // DBOY_PRESET_SRC: another folder in place of everything the card is given (content/presets and
+        // DBOY_PRESET_MORE, tests/CMakeLists.txt).
         std::vector<std::string> srcs;
         if (getenv("DBOY_PRESET_SRC")) srcs.push_back(getenv("DBOY_PRESET_SRC"));
         else {

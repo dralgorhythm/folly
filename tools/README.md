@@ -1,11 +1,12 @@
 # The tools
 
-Every change uses these four, in this order, from anywhere in the repository.
+Every change uses these five, in this order, from anywhere in the repository.
 
 | Run | It tells you |
 |---|---|
 | `python3 tools/run_tests.py tests/build -R NAME` | whether one host test passes, after `cmake --build tests/build` |
 | `tools/check_all.sh --text` | whether everything that needs no build holds: 5 seconds |
+| `tools/format.py [FILE...]` | lays out the C++ (`--check` only asks) |
 | `tools/check_all.sh --quick` | whether CI's host jobs will pass |
 | `tools/arm_check.py --seed` | whether CI's ARM job will: flash, memory, instructions, start-up. Linux x86-64 only; on a Mac, read CI's |
 

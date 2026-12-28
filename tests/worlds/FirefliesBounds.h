@@ -1,5 +1,6 @@
-// A preset that breaks a bound is changed, never the number. Every run: 3 seeds x 16 bars, RATE one flash per beat, COUNT 8, Mischief 0. "Aligned" =
-// within ±8 ticks of a beat (96 ticks). Detune and K: phase per tick out of 65536 (a beat is 683).
+// A preset that breaks a bound is changed, never the number. Every run: 3 seeds x 16 bars, RATE one flash per beat,
+// COUNT 8, Mischief 0. "Aligned" = within ±8 ticks of a beat (96 ticks). Detune and K: phase per tick out of 65536 (a
+// beat is 683).
 #pragma once
 
 namespace bounds {

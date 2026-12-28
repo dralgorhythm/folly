@@ -4,7 +4,8 @@
 
 using namespace core;
 
-static_assert(tickOf(0, 0) == 0 && tickOf(1, 0) == cap::kTicksPerStep && tickOf(2, 5) == 2 * cap::kTicksPerStep + 5, "tickOf");
+static_assert(tickOf(0, 0) == 0 && tickOf(1, 0) == cap::kTicksPerStep && tickOf(2, 5) == 2 * cap::kTicksPerStep + 5,
+              "tickOf");
 
 int main() {
     bool round = true;

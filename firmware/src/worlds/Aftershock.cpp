@@ -1,9 +1,8 @@
 // Aftershock kernel: every heard hit starts a decaying roll. AftershockFace.cpp draws it.
 //
-// A hit of velocity v starts a pulse at x in a corridor W ticks wide (WIDTH, labelled GAP). It echoes off each wall in turn, alternately 2x
-// and 2(W - x) ticks apart, keeping ABSORB of its velocity, until it falls under a floor. DRIFT scales W at each bounce: the roll speeds up
-// or slows down.
-// Echo k is on channel min(k, 2) at rank min(k, kRanks - 1).
+// A hit of velocity v starts a pulse at x in a corridor W ticks wide (WIDTH, labelled GAP). It echoes off each wall in
+// turn, alternately 2x and 2(W - x) ticks apart, keeping ABSORB of its velocity, until it falls under a floor. DRIFT
+// scales W at each bounce: the roll speeds up or slows down. Echo k is on channel min(k, 2) at rank min(k, kRanks - 1).
 #include "worlds/Aftershock.h"
 
 #include <string.h>
@@ -21,8 +20,8 @@ namespace {
 enum Purpose : uint8_t { kPurposeMischief = 1 };
 
 // WIDTH: the echo period, a 32nd to a quarter
-constexpr uint32_t kWidths[] = {cap::kTicksPerStep / 2, kTicksPerBeat / 6, cap::kTicksPerStep, kTicksPerBeat / 3,
-                                kTicksPerBeat / 2, kTicksPerBeat * 2 / 3, kTicksPerBeat * 3 / 4, kTicksPerBeat};
+constexpr uint32_t kWidths[] = {cap::kTicksPerStep / 2, kTicksPerBeat / 6,     cap::kTicksPerStep,    kTicksPerBeat / 3,
+                                kTicksPerBeat / 2,      kTicksPerBeat * 2 / 3, kTicksPerBeat * 3 / 4, kTicksPerBeat};
 constexpr int kWidthCount = sizeof(kWidths) / sizeof(kWidths[0]);
 
 // Closer than this the host would drop hits, so the roll ends.
@@ -32,8 +31,9 @@ static_assert(kMaxWidthQ8 * 112 / 64 >> 8 < 65536, "a flight must fit Pulse::gap
 constexpr uint32_t kMaxRollTicks = kMaxRollBars * kTicksPerBar;
 static_assert(kMaxRollTicks < 65536, "a roll's age must fit Pulse::age");
 
-// MISCHIEF: an echo flares with a chance of mischief * 258 / 65536 (half at the top). Its velocity jumps at least a third of the way to the
-// shock's, each size half as likely as the one below, and its next flight moves by up to an eighth.
+// MISCHIEF: an echo flares with a chance of mischief * 258 / 65536 (half at the top). Its velocity jumps at least a
+// third of the way to the shock's, each size half as likely as the one below, and its next flight moves by up to an
+// eighth.
 constexpr uint32_t kMischiefScale = 258;
 constexpr uint32_t kFlareSizes = 8, kFlareLeast = 3;   // a flare of size s: (s + 1 + least) of (sizes + least)
 constexpr int kDragShare = 8, kDragLeast = 3;
@@ -81,7 +81,8 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
     const uint8_t* k = in.knobs;
     memcpy(s.knobs, k, sizeof s.knobs);
     if (s.flared < 255) ++s.flared;
-    for (uint8_t& q : s.quiet) if (q < 255) ++q;
+    for (uint8_t& q : s.quiet)
+        if (q < 255) ++q;
 
     // Live pulses first, so a shock heard this tick first echoes a full flight later
     for (int i = 0; i < kPulses; ++i) {
@@ -90,7 +91,10 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
         ++p.age;
         if (--p.wait) continue;
         const uint32_t v = echoVel(p, k);   // a flare never lengthens the roll
-        if (v < kFloor) { p = Pulse{}; continue; }
+        if (v < kFloor) {
+            p = Pulse{};
+            continue;
+        }
         uint32_t heardVel = v;
         int nudge = 0;
         if (in.mischief) {
@@ -121,8 +125,8 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
         begin(s.p[quietest(s)], k, in.heard[h].vel);
     }
 
-    // TENSION: the sum of the live rolls' velocities. PHASE: the loudest roll's flight, out to the wall and back. SPREAD: its width, full
-    // at two beats.
+    // TENSION: the sum of the live rolls' velocities. PHASE: the loudest roll's flight, out to the wall and back.
+    // SPREAD: its width, full at two beats.
     uint32_t energy = 0;
     for (const Pulse& p : s.p) energy += p.wQ8 ? p.vel : 0;
     out.readings[0] = (uint16_t)(energy >= 127 ? 65535 : energy * 65535 / 127);
@@ -170,35 +174,47 @@ uint32_t driftQ8(uint8_t d) {
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);
 
 DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
-    static constexpr const char* kWidthName[kWidthCount] = {"1/32", "1/16T", "1/16", "1/8T", "1/8", "1/4T", "1/8 DOT", "1/4"};
+    static constexpr const char* kWidthName[kWidthCount] = {"1/32", "1/16T", "1/16",    "1/8T",
+                                                            "1/8",  "1/4T",  "1/8 DOT", "1/4"};
     const uint8_t v = knobs[knob];
     switch (knob) {
-        case kWidth: { const int i = v * kWidthCount / 128; return {(uint8_t)i, 0, kWidthName[i]}; }
+        case kWidth: {
+            const int i = v * kWidthCount / 128;
+            return {(uint8_t)i, 0, kWidthName[i]};
+        }
         case kPosition: return {(uint8_t)(positionQ(v) - positionQ(0)), v};
         case kAbsorb: return {(uint8_t)(absorbQ8(0) - absorbQ8(v)), v};
         default: {   // the dead band is one stop and reads as its middle
             const int still = kDriftRest - kDriftDead;
-            return driftQ8(v) == driftQ8(kDriftRest) ? KnobStop{(uint8_t)still, kDriftRest} : KnobStop{(uint8_t)(v < still ? v : v - 2 * kDriftDead), v};
+            return driftQ8(v) == driftQ8(kDriftRest) ? KnobStop{(uint8_t)still, kDriftRest}
+                                                     : KnobStop{(uint8_t)(v < still ? v : v - 2 * kDriftDead), v};
         }
     }
 }
 
 const WorldDesc kDesc = {
-    core::unit::Aftershock, "Aftershock",
+    core::unit::Aftershock,
+    "Aftershock",
     {{"GAP", 72}, {"POSITION", 64}, {"ABSORB", 64}, {"DRIFT", 64}},
     kChannels,
     {"FIRST", "SECOND", "TAIL"},
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
-    reset, tick, face,
-    kPreset, kPresets, Ear::Needs, 0, stop,
+    reset,
+    tick,
+    face,
+    kPreset,
+    kPresets,
+    Ear::Needs,
+    0,
+    stop,
 };
 
 const WorldPreset kPreset[kPresets] = {
     {"Corridor", {72, 64, 64, 64}},   // even 8ths
-    {"Shuffle", {40, 92, 72, 64}},         // a 16th entered off centre: long-short
+    {"Shuffle", {40, 92, 72, 64}},   // a 16th entered off centre: long-short
     {"Dropped ball", {120, 64, 24, 30}},   // speeds up to its end
-    {"Seismic", {40, 64, 40, 100}},        // slows as it thins
+    {"Seismic", {40, 64, 40, 100}},   // slows as it thins
 };
 
 }   // namespace aftershock

@@ -9,10 +9,16 @@ namespace groove {
 constexpr int kTicksPerStep = 24, kStepsPerBar = 16;
 constexpr int kTicksPerBeat = kTicksPerStep * 4, kTicksPerBar = kTicksPerStep * kStepsPerBar;
 
-struct Hit { uint32_t tick; uint8_t channel, vel, value, rank; };
+struct Hit {
+    uint32_t tick;
+    uint8_t channel, vel, value, rank;
+};
 using Hits = std::vector<Hit>;
 
-inline int distToBeat(uint32_t t) { const int m = (int)(t % kTicksPerBeat); return m < kTicksPerBeat - m ? m : kTicksPerBeat - m; }
+inline int distToBeat(uint32_t t) {
+    const int m = (int)(t % kTicksPerBeat);
+    return m < kTicksPerBeat - m ? m : kTicksPerBeat - m;
+}
 
 // % of hits in bars [b0, b1) within ±tol ticks of a beat; -1 if there are none
 inline int alignedPct(const Hits& h, int b0, int b1, int tol = 8) {

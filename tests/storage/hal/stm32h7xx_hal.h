@@ -1,5 +1,5 @@
-// What the SD driver sees of the HAL and the core, on the host: tests/storage/SdModel.cpp stands behind it. The real sd_diskio.c, bsp_driver_sd.c and
-// FatFs compile against this unchanged.
+// What the SD driver sees of the HAL and the core, on the host: tests/storage/SdModel.cpp stands behind it. The real
+// sd_diskio.c, bsp_driver_sd.c and FatFs compile against this unchanged.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -22,15 +22,24 @@ extern "C" {
 #define GPIOC 0
 typedef enum { HAL_OK, HAL_ERROR, HAL_BUSY, HAL_TIMEOUT } HAL_StatusTypeDef;
 typedef enum { HAL_SD_CARD_TRANSFER = 4, HAL_SD_CARD_PROGRAMMING = 7 } HAL_SD_CardStateTypeDef;
-typedef struct { uint32_t LogBlockNbr, LogBlockSize; } HAL_SD_CardInfoTypeDef;
-typedef struct { int ClockEdge, ClockPowerSave, BusWide, HardwareFlowControl, ClockDiv; } SD_InitStub;
-typedef struct { int Instance; SD_InitStub Init; uint32_t CSD[4]; } SD_HandleTypeDef;
+typedef struct {
+    uint32_t LogBlockNbr, LogBlockSize;
+} HAL_SD_CardInfoTypeDef;
+typedef struct {
+    int ClockEdge, ClockPowerSave, BusWide, HardwareFlowControl, ClockDiv;
+} SD_InitStub;
+typedef struct {
+    int Instance;
+    SD_InitStub Init;
+    uint32_t CSD[4];
+} SD_HandleTypeDef;
 
 uint32_t HAL_GetTick(void);
 HAL_StatusTypeDef HAL_SD_Init(SD_HandleTypeDef* hsd);
 HAL_StatusTypeDef HAL_SD_ConfigWideBusOperation(SD_HandleTypeDef* hsd, uint32_t mode);
 HAL_StatusTypeDef HAL_SD_ReadBlocks(SD_HandleTypeDef* hsd, uint8_t* d, uint32_t add, uint32_t n, uint32_t timeout);
-HAL_StatusTypeDef HAL_SD_WriteBlocks(SD_HandleTypeDef* hsd, const uint8_t* d, uint32_t add, uint32_t n, uint32_t timeout);
+HAL_StatusTypeDef HAL_SD_WriteBlocks(SD_HandleTypeDef* hsd, const uint8_t* d, uint32_t add, uint32_t n,
+                                     uint32_t timeout);
 HAL_StatusTypeDef HAL_SD_ReadBlocks_DMA(SD_HandleTypeDef* hsd, uint8_t* d, uint32_t add, uint32_t n);
 HAL_StatusTypeDef HAL_SD_WriteBlocks_DMA(SD_HandleTypeDef* hsd, const uint8_t* d, uint32_t add, uint32_t n);
 HAL_StatusTypeDef HAL_SD_Erase(SD_HandleTypeDef* hsd, uint32_t a, uint32_t b);

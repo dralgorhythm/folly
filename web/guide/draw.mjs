@@ -1055,11 +1055,13 @@ const run = (fn, n = 36) => Array.from({ length: n + 1 }, (_, i) => [6 + (68 * i
     p.arrow([[lit ? 74 : 6, 28], [lit ? 74 : 6, 10]], { w: 1.4, h: 5 });
     floor(p);
   };
-knob("filter", 301, (p) => {
+const closing = (p) => {
   p.wash([[6, 17], [44, 17], [54, 17], [70, 42], [6, 42]], grn, 0.5);
   p.c([[6, 17], [26, 17], [44, 17], [54, 19], [63, 31], [71, 42]], { w: 2.1 });
   floor(p);
-});
+};
+knob("filter", 301, closing);
+knob("all-filter", 301, closing);
 knob("reso", 302, (p) => {
   p.wash([[6, 26], [38, 26], [50, 7], [58, 24], [68, 42], [6, 42]], grn, 0.5);
   p.c([[6, 26], [24, 26], [38, 24], [50, 6], [58, 24], [70, 42]], { w: 2.1 });
@@ -1131,7 +1133,7 @@ knob("pump", 314, (p) => {
   p.line(run((t) => bow(t, 5), 44), { w: 1.9, step: 4 });
   for (const x of [7, 41]) p.dot(x, 42, 3.8, red);
 });
-knob("length", 315, (p) => {
+knob("pump-length", 315, (p) => {
   p.wash([[6, 42], ...run((t) => bow(t, 2.4)), [74, 42]], blu, 0.4);
   p.line(run((t) => bow(t, 2.4), 44), { w: 1.9, step: 4 });
   p.arrow([[10, 7], [36, 7]], { w: 1.3, h: 5 });

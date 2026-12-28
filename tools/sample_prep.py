@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gets a folder of your own samples onto the card (issue C10 #338; design 16.5 route 1, T51 in section 17). Runs on your computer;
+"""Gets a folder of your own samples onto the card. Runs on your computer;
 nothing leaves it.
 
     sample_prep.py scan SRC[=FOLDER] [...] -o CARD [--list FILE] [--max-mb N] [--rate HZ]
@@ -340,7 +340,7 @@ def make_report(rows, skipped, total):
     if folders:
         L += ["", "folder        files     MB"] + [f"{f:11s} {sum(r['folder'] == f for r in rows):7d} {sum(r['bytes'] for r in rows if r['folder'] == f) / 1048576:6.1f}" for f in folders]
     long_ = [r for r in rows if r["role"] in SHORT_ROLES and r["sec"] > SHORT_LIMIT]
-    L += ["", f"RAM rule (design 16.5): {len(long_)} Floor/Motion samples over {SHORT_LIMIT} s; a kit's samples at most {KIT_BYTES / 1048576:.1f} MB."]
+    L += ["", f"RAM rule: {len(long_)} Floor/Motion samples over {SHORT_LIMIT} s; a kit's samples at most {KIT_BYTES / 1048576:.1f} MB."]
     L += [f"  {r['path']}  {r['sec']:.1f} s" for r in long_[:40]]
     by_sound = [r for r in rows if r["why"] == "sound"]
     if by_sound:

@@ -41,7 +41,9 @@ void beginPhrases(const app::Project& pj) {
     phrasesFor(pj);
     allPhrases();
 }
-void phrasesFor(const app::Project& pj) { if (gCardOk) board::card.phrasesFor(gPhrases, pj.key, pj.scale); }
+void phrasesFor(const app::Project& pj) {
+    if (gCardOk) board::card.phrasesFor(gPhrases, pj.key, pj.scale);
+}
 bool nextPhrases() {
     if (!board::card.phrasesLeft()) return false;
     if (!board::card.reading() && !board::card.packing()) board::card.readPhrases(gPhrases, *scratchProject, *samples);
@@ -62,12 +64,16 @@ static void kitsRead() {
     bootAt("kits");
 }
 bool nextKit() {
-    if (gKitsDue && !board::card.reading() && !board::card.packing() && !board::card.readKit(gKits, *scratchProject, *samples)) kitsRead();   // a sample somebody waits for goes first
+    // a sample somebody waits for goes first
+    if (gKitsDue && !board::card.reading() && !board::card.packing() &&
+        !board::card.readKit(gKits, *scratchProject, *samples))
+        kitsRead();
     return gKitsDue;
 }
 void allKits() {
     if (gKitsDue) board::card.packRest();   // read through the scratch project
-    while (gKitsDue && board::card.mounted()) if (!board::card.readKit(gKits, *scratchProject, *samples)) kitsRead();
+    while (gKitsDue && board::card.mounted())
+        if (!board::card.readKit(gKits, *scratchProject, *samples)) kitsRead();
 }
 
 static void scratchFree() {   // call before using the scratch project for something else
@@ -89,7 +95,9 @@ PassLog passLog;
 class BoardServices : public app::Services {
    public:
     [[gnu::section(".text_hold")]]   // not .text.*: the rest of this file is packed, this must stay in flash
-    void holdAudio(bool hold) override {   // the audio DMA interrupt is priority 0: only PRIMASK holds it. Nested: the outermost restores
+    // the audio DMA interrupt is priority 0: only PRIMASK holds it. Nested: the outermost restores
+    void
+    holdAudio(bool hold) override {
         if (hold) {
             const uint32_t was = __get_PRIMASK();
             __disable_irq();
@@ -101,7 +109,8 @@ class BoardServices : public app::Services {
             }
         } else if (holdDepth_ > 0 && --holdDepth_ == 0) {
 #if DBOY_BOARD_SESSION
-            if (const uint32_t took = DWT->CYCCNT - holdSince_; took > longestHold.cycles) longestHold = {took, app::gHeldFrom};
+            if (const uint32_t took = DWT->CYCCNT - holdSince_; took > longestHold.cycles)
+                longestHold = {took, app::gHeldFrom};
             app::gHeldFrom = nullptr;
 #endif
             __set_PRIMASK(holdPrimask_);
@@ -115,7 +124,8 @@ class BoardServices : public app::Services {
         return seed_;
     }
     void auditionSample(int s) override {
-        // Not into the cache, which is for what the project plays. A short one is read here, a longer one by the main loop.
+        // Not into the cache, which is for what the project plays. A short one is read here, a longer one by the main
+        // loop.
         auditionStart(s, true);
         auditionPump();
     }
@@ -123,8 +133,15 @@ class BoardServices : public app::Services {
     bool recAvailable() override { return true; }
     void recListen(const app::RecSettings& s, bool on) override {
         const bool line = on && s.source == 0;
-        if (line && !lineInOn) { dac.enableLineIn(); lineInOn = true; }   // off when not in use: the ADC adds a little hiss
-        if (!line && lineInOn) { dac.disableLineIn(); lineInOn = false; }
+        // off when not in use: the ADC adds a little hiss
+        if (line && !lineInOn) {
+            dac.enableLineIn();
+            lineInOn = true;
+        }
+        if (!line && lineInOn) {
+            dac.disableLineIn();
+            lineInOn = false;
+        }
         if (line) dac.setLineInGain(s.gain);
         recorder.setSource(s.source == 0 ? audio::Recorder::Line : audio::Recorder::Output);
         recorder.setMonitor(on ? s.monitor / 127.0f : 0.0f);
@@ -136,7 +153,10 @@ class BoardServices : public app::Services {
 #endif
         size_t frames = 0;
         int16_t* at = board::card.lendPool(frames);
-        if (frames < AUDIO_SAMPLE_RATE / 2 || frames < s.need) { board::card.endLend(); return false; }
+        if (frames < AUDIO_SAMPLE_RATE / 2 || frames < s.need) {
+            board::card.endLend();
+            return false;
+        }
         audio::Recorder::Config c;
         c.source = s.source == 0 ? audio::Recorder::Line : audio::Recorder::Output;
         c.channel = s.channel;
@@ -154,7 +174,8 @@ class BoardServices : public app::Services {
     }
     void recStop() override {
         recorder.stop();
-        if (recorder.state() == audio::Recorder::Idle) board::card.endLend();   // read after the stop: the sound may have just come
+        // read after the stop: the sound may have just come
+        if (recorder.state() == audio::Recorder::Idle) board::card.endLend();
     }
     void recStatus(app::RecStatus& o) override {
         o.state = (uint8_t)recorder.state();   // the enums share one order
@@ -190,8 +211,7 @@ class BoardServices : public app::Services {
         if (app::presetEngine(preset) == core::unit::Prism) {
             int16_t v[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
             if (app::applyPresetSound(core::unit::Prism, v, colour, preset)) previewBanks(v);
-        }
-        else if (core::playsSample(app::presetEngine(preset))) {   // and so must a GRAIN preset's sample
+        } else if (core::playsSample(app::presetEngine(preset))) {   // and so must a GRAIN preset's sample
             int16_t v[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
             if (app::applyPresetSound(app::presetEngine(preset), v, colour, preset) && !recording()) need(v[0]);
         }
@@ -206,17 +226,24 @@ class BoardServices : public app::Services {
     }
     void busy(app::Toast msg) override { showBusy(msg); }
     bool readText(app::CardText which, char* text, size_t cap, bool shipped) override {
-        if ((which == app::CardText::Knock || which == app::CardText::Cables) && !ownSong()) return false;   // a timed run opens on its own song
+        // a timed run opens on its own song
+        if ((which == app::CardText::Knock || which == app::CardText::Cables) && !ownSong()) return false;
         if (shipped) return board::card.readIfPresent("FOLLY/KNOCK.TXT", text, cap);
         return board::card.readIfPresent(board::ownPath(app::kCardTextFile[(int)which]), text, cap);
     }
-    bool writeText(app::CardText which, const char* text, size_t n) override { return ownSong() && board::card.writeText(board::ownPath(app::kCardTextFile[(int)which]), text, n); }
+    bool writeText(app::CardText which, const char* text, size_t n) override {
+        return ownSong() && board::card.writeText(board::ownPath(app::kCardTextFile[(int)which]), text, n);
+    }
 #if DBOY_DIM
     const app::Brightness* brightness() override { return &dimmer.now(); }
     void setBrightness(const app::Brightness& b) override { dimmer.set(b); }
 #endif
-    // Read one a pass after the start: whoever needs the bank or the scratch project first must have the rest read (allKits).
-    const app::KitBank* kits() const override { allKits(); return &gKits; }
+    // Read one a pass after the start: whoever needs the bank or the scratch project first must have the rest read
+    // (allKits).
+    const app::KitBank* kits() const override {
+        allKits();
+        return &gKits;
+    }
     app::KitKept keepKit(const app::Kit& k, int& at) override {
         allKits();
         const int has = gKits.find(k.name);
@@ -233,7 +260,10 @@ class BoardServices : public app::Services {
         return true;
     }
     const app::HotSet* hotSet() const override { return &gHot; }
-    const app::PhraseBank* phrases() const override { allPhrases(); return &gPhrases; }
+    const app::PhraseBank* phrases() const override {
+        allPhrases();
+        return &gPhrases;
+    }
     const audio::WaveBanks* waveBanks() override { return cardBanks; }
     void wavesChanged() override { wavesChangedAt(HAL_GetTick()); }
     bool slotInfo(int slot, app::SlotInfo& out) override { return board::card.slotInfo(slot, out); }
@@ -266,7 +296,7 @@ class BoardServices : public app::Services {
     void keepLeft(int slot, const app::Project& pj, bool fresh) override {
         if (!ownSong()) return;
         if (!transport.playing) lateTakes();   // their names are in the file
-        gKeep.atStop = !transport.playing;     // main.cpp's keepPiece does the rest
+        gKeep.atStop = !transport.playing;   // main.cpp's keepPiece does the rest
         board::card.beginLeft(slot, pj, *samples, fresh, &pj == transport.song.other);
     }
     void leftCopied() override { board::card.packRest(); }
@@ -274,7 +304,11 @@ class BoardServices : public app::Services {
     app::Left leftEnds(bool now) override { return board::card.leftEnds(now); }
     bool hasLeft(int slot, uint32_t save) override { return board::card.hasLeft(slot, save); }
     const app::Project* peekLeft(int slot, int& missing) override { return peek(slot, missing, true); }
-    app::Project& draft() override { scratchLent(); return *scratchProject; }   // the show leaves the player's song in it
+    // the show leaves the player's song in it
+    app::Project& draft() override {
+        scratchLent();
+        return *scratchProject;
+    }
     void takePeek(app::Project& pj) override {
         beforeLoad();
         pj = *scratchProject;
@@ -292,7 +326,9 @@ class BoardServices : public app::Services {
     const app::Project* peek(int slot, int& missing, bool left) {
         gKeep.songInPass = transport.playing;
         scratchFree();
-        return board::card.loadSlot(slot, *scratchProject, *scratchProject, *samples, missing, left) ? scratchProject : nullptr;   // a read ends up in the scratch anyway
+        // a read ends up in the scratch anyway
+        return board::card.loadSlot(slot, *scratchProject, *scratchProject, *samples, missing, left) ? scratchProject
+                                                                                                     : nullptr;
     }
     void songWaits(const app::Project* pj) override { board::songWaits(pj); }
     bool songReady() override { return board::songReady(); }
@@ -316,9 +352,14 @@ class BoardServices : public app::Services {
         int missing = board::card.ensureProjectSamples(*samples, *project);
         // And its slots' card kits' (app/KitSwap.h): the render reads nothing midway.
         if (song == app::kRowSong)
-            missing += app::slotKitSamples(*project, &gKits, *samples, [&](int s) { return board::card.ensureLoaded(*samples, s) == board::Card::Load::Ok; });
+            missing += app::slotKitSamples(*project, &gKits, *samples, [&](int s) {
+                return board::card.ensureLoaded(*samples, s) == board::Card::Load::Ok;
+            });
         exporter->setMissing(missing);
-        if (exporter->start(kind, song)) { rendering = true; return true; }
+        if (exporter->start(kind, song)) {
+            rendering = true;
+            return true;
+        }
         audioEngine.setRenderer(&instrument);
         return false;
     }
@@ -329,7 +370,9 @@ class BoardServices : public app::Services {
         return false;
     }
     void exportCancel() override { exporter->cancel(); }
-    const char* exportWhere() override { return board::card.exportedTo(exporter && exporter->kind() == app::EXPORT_STEMS); }
+    const char* exportWhere() override {
+        return board::card.exportedTo(exporter && exporter->kind() == app::EXPORT_STEMS);
+    }
     app::Toast exportWhy() override {
         if (exporter && exporter->why() != app::Toast::None) return exporter->why();
         if (const app::Toast w = board::card.exportProblem(); w != app::Toast::None) return w;
@@ -361,13 +404,15 @@ class BoardServices : public app::Services {
     void quiet() override { beforeLoad(); }
 
    private:
-    // Takes made while the card was out or full: written before the song that names them, and before a load empties their memory.
+    // Takes made while the card was out or full: written before the song that names them, and before a load empties
+    // their memory.
     static void lateTakes(bool anew = false) {
         if (!board::card.hasLateTakes(*samples, anew) || recording()) return;
         showBusy(app::Toast::Saving);
         board::card.keepLateTakes(*samples);
     }
-    // Nothing may play from the sample cache while it is refilled: the audio interrupt takes the stop, and every voice fades out in 6 ms.
+    // Nothing may play from the sample cache while it is refilled: the audio interrupt takes the stop, and every voice
+    // fades out in 6 ms.
     void beforeLoad() {
         lateTakes();
         instrument.stopAllSound();
@@ -390,4 +435,4 @@ class BoardServices : public app::Services {
 static BoardServices services;
 app::Services& boardServices() { return services; }
 
-}  // namespace board
+}   // namespace board

@@ -51,10 +51,13 @@ class HostServices : public app::Services {
     bool deleteFails = false, saveFails = false, fellBack = false, pulled = false, readFails = false;
     int peekMissing = 0, slotReads = 0;
     bool exportRefuses = false;
-    int exportCalls = 0, exportCancels = 0, exportKind = -1, exportSong = -1, exportPercent = 0, exportResult = app::EXPORT_RUNNING, exportMissing = 0;
+    int exportCalls = 0, exportCancels = 0, exportKind = -1, exportSong = -1, exportPercent = 0,
+        exportResult = app::EXPORT_RUNNING, exportMissing = 0;
     std::vector<int> auditions;
     std::vector<int> sliceAuditions;
-    struct Preview { int part, preset; };
+    struct Preview {
+        int part, preset;
+    };
     std::vector<Preview> previews;
     int previewsOver = 0;
     float load = 0.0f;
@@ -73,24 +76,32 @@ class HostServices : public app::Services {
     float laneNow[app::kSounds] = {};
     float laneLevel(int lane) override { return laneNow[lane]; }
     float laneLoud(int lane) override { return laneNow[lane]; }
-    const int16_t* laneScope(int lane, int& head) override {   // a note and its overtones, higher from lane to lane, as loud as laneNow; kSounds: all of them
+    // a note and its overtones, higher from lane to lane, as loud as laneNow; kSounds: all of them
+    const int16_t* laneScope(int lane, int& head) override {
         constexpr int kSamples = 2048;
         static float tone[app::kSounds][kSamples];
         static int16_t ring[kSamples];
         static bool made = false;
         for (int l = 0; !made && l < app::kSounds; ++l)
             for (int i = 0; i < kSamples; ++i)
-                for (int k = 1; k <= 24; ++k) tone[l][i] += 9000.0f * sinf(6.2831853f * fmodf(55.0f * powf(2.0f, 0.4f * (float)l) * (float)(k * i) / 22050.0f, 1.0f)) / (float)k;
+                for (int k = 1; k <= 24; ++k)
+                    tone[l][i] += 9000.0f *
+                        sinf(6.2831853f *
+                             fmodf(55.0f * powf(2.0f, 0.4f * (float)l) * (float)(k * i) / 22050.0f, 1.0f)) /
+                        (float)k;
         made = true;
         for (int i = 0; i < kSamples; ++i) {
             float v = 0.0f;
-            for (int l = 0; l < app::kSounds; ++l) if (l == lane || lane == app::kSounds) v += tone[l][i] * laneNow[l];
+            for (int l = 0; l < app::kSounds; ++l)
+                if (l == lane || lane == app::kSounds) v += tone[l][i] * laneNow[l];
             ring[i] = (int16_t)(v < -32768.0f ? -32768.0f : v > 32767.0f ? 32767.0f : v);
         }
         head = 0;
         return ring;
     }
-    float listenOut(int, int point) override { return point >= 0 && point < cap::kListenPoints ? listenNow[point] : 0.0f; }
+    float listenOut(int, int point) override {
+        return point >= 0 && point < cap::kListenPoints ? listenNow[point] : 0.0f;
+    }
     app::MoverNow moverNows[cap::kMovers];
     app::MoverNow moverNow(int, int i) override { return moverNows[i]; }
     float sweepNow = 0.5f;   // PHASER's sweep
@@ -108,19 +119,30 @@ class HostServices : public app::Services {
 
     uint32_t nowMs() override { return now; }
     uint32_t random() override {
-        seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
         return seed;
     }
-    void auditionSample(int s) override { const HeapOpen own; auditions.push_back(s); }
+    void auditionSample(int s) override {
+        const HeapOpen own;
+        auditions.push_back(s);
+    }
     app::Toast auditionWhy = app::Toast::None;
     app::Toast auditionProblem() override { return auditionWhy; }
-    void auditionSlice(int s, int k) override { const HeapOpen own; sliceAuditions.push_back(k); }
+    void auditionSlice(int s, int k) override {
+        const HeapOpen own;
+        sliceAuditions.push_back(k);
+    }
     bool recOn = false, recListening = false, recRoom = true;
     app::RecSettings recLast;
     app::RecStatus recNow;
     int recNext = 3, recDrops = 0, recKeeps = 0;
     bool recAvailable() override { return recOn; }
-    void recListen(const app::RecSettings& s, bool on) override { recLast = s; recListening = on; }
+    void recListen(const app::RecSettings& s, bool on) override {
+        recLast = s;
+        recListening = on;
+    }
     bool recStart(const app::RecSettings& s) override {
         if (!recRoom) return false;
         recLast = s;
@@ -132,8 +154,16 @@ class HostServices : public app::Services {
     }
     void recStop() override { recNow.state = recNow.state == app::REC_ARMED ? app::REC_IDLE : app::REC_DONE; }
     void recStatus(app::RecStatus& o) override { o = recNow; }
-    int recKeep() override { if (recNow.state != app::REC_DONE) return -1; recNow.state = app::REC_IDLE; ++recKeeps; return recNext; }
-    void recDiscard() override { recNow.state = app::REC_IDLE; ++recDrops; }
+    int recKeep() override {
+        if (recNow.state != app::REC_DONE) return -1;
+        recNow.state = app::REC_IDLE;
+        ++recKeeps;
+        return recNext;
+    }
+    void recDiscard() override {
+        recNow.state = app::REC_IDLE;
+        ++recDrops;
+    }
     // null: the factory's; chordPhrase() is a bank of one, a chord part from a MIDI file
     const app::PhraseBank* bank = nullptr;
     const app::PhraseBank* phrases() const override { return bank; }
@@ -144,15 +174,26 @@ class HostServices : public app::Services {
     std::string knock, newKnock;   // MY FOLLY/KNOCK.TXT, FOLLY/KNOCK.TXT
     int controllerWrites = 0, findsWrites = 0, knockWrites = 0;
     bool readText(app::CardText which, char* text, size_t cap, bool shipped) override {
-        const std::string& from = which == app::CardText::Controllers ? controllers : which == app::CardText::Finds ? finds : which == app::CardText::Cables ? cables : shipped ? newKnock : knock;
+        const std::string& from = which == app::CardText::Controllers ? controllers
+            : which == app::CardText::Finds                           ? finds
+            : which == app::CardText::Cables                          ? cables
+            : shipped                                                 ? newKnock
+                                                                      : knock;
         if (from.empty() || from.size() >= cap) return false;
         memcpy(text, from.c_str(), from.size() + 1);
         return true;
     }
     bool writeText(app::CardText which, const char* text, size_t n) override {
         const HeapOpen own;
-        (which == app::CardText::Controllers ? controllers : which == app::CardText::Finds ? finds : which == app::CardText::Cables ? cables : knock).assign(text, n);
-        ++(which == app::CardText::Controllers ? controllerWrites : which == app::CardText::Finds ? findsWrites : which == app::CardText::Cables ? cableWrites : knockWrites);
+        (which == app::CardText::Controllers  ? controllers
+             : which == app::CardText::Finds  ? finds
+             : which == app::CardText::Cables ? cables
+                                              : knock)
+            .assign(text, n);
+        ++(which == app::CardText::Controllers  ? controllerWrites
+               : which == app::CardText::Finds  ? findsWrites
+               : which == app::CardText::Cables ? cableWrites
+                                                : knockWrites);
         return true;
     }
     static const app::PhraseBank& chordPhrase() {
@@ -165,15 +206,24 @@ class HostServices : public app::Services {
         ph.kind = (uint8_t)app::Role::Chord;
         ph.len = 16;
         memcpy(ph.name, "NIGHT BUS", 9);
-        for (int i = 0; i < ph.len; ++i) { app::freshStep(ph.steps[i], 16); if (i % 4 == 0) app::setStepOn(ph.steps[i], true); }
+        for (int i = 0; i < ph.len; ++i) {
+            app::freshStep(ph.steps[i], 16);
+            if (i % 4 == 0) app::setStepOn(ph.steps[i], true);
+        }
         app::PhraseChords c{};
-        c.length = 4; c.rate = 2;
-        c.slots[1] = {3, app::kSlotBorrow}; c.slots[2].degree = 5; c.slots[3].degree = 6;
+        c.length = 4;
+        c.rate = 2;
+        c.slots[1] = {3, app::kSlotBorrow};
+        c.slots[2].degree = 5;
+        c.slots[3].degree = 6;
         b.init(&store, 1, &chords);
         b.add(ph, &c);
         return b;
     }
-    void previewPreset(int part, int preset) override { const HeapOpen own; previews.push_back({part, preset}); }
+    void previewPreset(int part, int preset) override {
+        const HeapOpen own;
+        previews.push_back({part, preset});
+    }
     void previewOver() override { ++previewsOver; }
     bool slotInfo(int slot, app::SlotInfo& out) override {
         ++slotReads;
@@ -198,7 +248,8 @@ class HostServices : public app::Services {
         card[slot] = sink.bytes;
         return true;
     }
-    // Beside its slot: four bytes for the save a changed song was made from, then the song (Card::beginLeft). leftLate holds it up
+    // Beside its slot: four bytes for the save a changed song was made from, then the song (Card::beginLeft). leftLate
+    // holds it up
     std::vector<uint8_t> left[app::kCardSlots];
     bool leftLate = false;
     int leftWrites = 0;
@@ -226,10 +277,10 @@ class HostServices : public app::Services {
             leftPack = app::v10::ProjectPack(leftRoom.data(), (uint32_t)leftRoom.size());
             leftMoment = sink.bytes;
             leftPacking = true;
-        }
-        else if (!leftLate) storeLeft();
+        } else if (!leftLate) storeLeft();
     }
-    // `leftFrom` (Transport::song.other) goes a part in `leftEvery` passes; 0: at once. leftTorn: songs not all of one moment
+    // `leftFrom` (Transport::song.other) goes a part in `leftEvery` passes; 0: at once. leftTorn: songs not all of one
+    // moment
     const app::Project* leftFrom = nullptr;
     int leftEvery = 0, leftPass = 0, leftPacked = 0, leftTorn = 0;
     bool leftPacking = false;
@@ -238,10 +289,13 @@ class HostServices : public app::Services {
     bool leftSome() {
         if (!leftPacking || app::packMore(leftPack, *leftFrom, lib)) return leftPacking;
         ++leftPacked;
-        if (leftPack.bytes() != leftMoment.size() || memcmp(leftRoom.data(), leftMoment.data(), leftMoment.size()) != 0) ++leftTorn;
+        if (leftPack.bytes() != leftMoment.size() || memcmp(leftRoom.data(), leftMoment.data(), leftMoment.size()) != 0)
+            ++leftTorn;
         return leftPacking = false;
     }
-    void leftCopied() override { while (leftSome()) {} }
+    void leftCopied() override {
+        while (leftSome()) {}
+    }
     app::Left leftEnds(bool now) override {
         const HeapOpen own;
         if (now) leftCopied();
@@ -302,8 +356,12 @@ class HostServices : public app::Services {
     void songWaits(const app::Project* pj) override { songWaiting = pj; }
     bool songReady() override { return songSamplesIn; }
     bool songLost() override { return songWaiting && !songSamplesIn && pulled; }
-    void songLanded() override { songWaiting = nullptr; ++songsLanded; }
-    // A part of the scratch project in `packEvery` passes (Card::beginKeep); 0: at once. packTorn: songs not all of one moment
+    void songLanded() override {
+        songWaiting = nullptr;
+        ++songsLanded;
+    }
+    // A part of the scratch project in `packEvery` passes (Card::beginKeep); 0: at once. packTorn: songs not all of one
+    // moment
     int packEvery = 0, packPass = 0, packed = 0, packTorn = 0;
     bool packing = false;
     app::v10::ProjectPack pack;
@@ -320,7 +378,9 @@ class HostServices : public app::Services {
         workAt = packAt;
         return false;
     }
-    void packRest() { while (packSome()) {} }   // before anything writes into the scratch project
+    void packRest() {
+        while (packSome()) {}
+    }   // before anything writes into the scratch project
     bool keepsPlaying() override {
         if (packing && ++packPass % packEvery == 0) packSome();
         return canKeepPlaying;
@@ -356,7 +416,10 @@ class HostServices : public app::Services {
         return ok ? &scratch : nullptr;
     }
     void takePeek(app::Project& pj) override { pj = scratch; }
-    app::Project& draft() override { packRest(); return scratch; }
+    app::Project& draft() override {
+        packRest();
+        return scratch;
+    }
     bool loadFellBack() override { return fellBack; }
     bool exportStart(int kind, int song) override {
         ++exportCalls;
@@ -376,7 +439,10 @@ class HostServices : public app::Services {
     app::KitBank kitBank;
     bool kitWriteFails = false;
     int kitWrites = 0, kitDeletes = 0;
-    void withKits() { kitBank.init(new app::Kit[cap::kKitBank], cap::kKitBank); hasKits = true; }
+    void withKits() {
+        kitBank.init(new app::Kit[cap::kKitBank], cap::kKitBank);
+        hasKits = true;
+    }
     bool hasKits = false;
     const app::KitBank* kits() const override { return hasKits ? &kitBank : nullptr; }
     app::KitKept keepKit(const app::Kit& k, int& at) override {
@@ -418,5 +484,9 @@ class HostServices : public app::Services {
     void busy(app::Toast msg) override { lastBusy = msg; }
     int held = 0, holds = 0;   // open now, and how many times
     void (*onHold)(bool) = nullptr;
-    void holdAudio(bool h) override { held += h ? 1 : -1; holds += h; if (onHold && held == h) onHold(h); }
+    void holdAudio(bool h) override {
+        held += h ? 1 : -1;
+        holds += h;
+        if (onHold && held == h) onHold(h);
+    }
 };

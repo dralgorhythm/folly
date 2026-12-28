@@ -119,7 +119,7 @@ not read is passed over.
 | `MIDI.TXT` | all | which controller turns which knob (`docs/MIDI.md`) |
 | `CABLES.TXT` | all (`app/Wires.h`) | how the MIDI and SYNC sockets are used, a line a setting: its name on screen and the number of its choice from 0 (`RATE IN 1`). A setting without a line is as a new instrument has it |
 | `LIGHT.TXT` | `DBOY_DIM` | `SCREEN 1` to `10`, `KEYS 0` or `1` (1: dim) |
-| `KNOCK.TXT` | all (`app/Knock.h`) | the last rhythm of three hits or more played on the evening shore: `NEXT`, then a line a hit, up to 16, with ms from the first, lane, how hard (`375 2 100`). The next start shows it once, and the file then says `HEARD`. With no such file, the release's `FOLLY/KNOCK.TXT` is knocked |
+| `KNOCK.TXT` | all (`app/Knock.h`) | `HEARD`, written once the release's `FOLLY/KNOCK.TXT` (a rhythm: `NEXT`, then a line a hit: ms from the first, lane, how hard, `375 2 100`) has been knocked. With no such file, a start knocks it on the evening shore |
 | `FINDS.TXT` | all (`app/Finds.h`) | a line for each thing found: its id and the song it was found in (`2 NIGHT BUS`). An id this build does not know is kept. Id 64 says the shore's last picture has been seen |
 
 **Presets** are replaced where they lie. The old bytes go to `MY FOLLY/PRESET.JNL`, are read back, and stay until the new ones have been read back. The next

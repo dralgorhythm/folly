@@ -1,5 +1,5 @@
-// The field-binding table (app/Binding.h, Bindings.cpp): every row reads and writes its field at the right size, and bindApply clamps, wraps, scales
-// and steps as the row says.
+// The field-binding table (app/Binding.h, Bindings.cpp): every row reads and writes its field at the right size, and
+// bindApply clamps, wraps, scales and steps as the row says.
 #include <stdio.h>
 
 #include <memory>
@@ -17,7 +17,10 @@ using namespace app;
 static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& m) {
     ++checks;
-    if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
+    if (!c) {
+        ++fails;
+        printf("FAIL %s\n", m.c_str());
+    }
 }
 
 // arg picks the sound for the per-sound knobs.
@@ -102,8 +105,7 @@ static void everyRow() {
             ok(after > mid && after < mid + mid / 16, tag + ": one detent up is a small step by ratio");
             continue;
         }
-        const int step = (e.flags & BF_WRAP) ? lo + mod(mid + e.mul - lo, hi - lo + 1)
-                                             : clampi(mid + e.mul, lo, hi);
+        const int step = (e.flags & BF_WRAP) ? lo + mod(mid + e.mul - lo, hi - lo + 1) : clampi(mid + e.mul, lo, hi);
         ok(after == step, tag + ": one detent up moves by mul");
     }
 }
@@ -125,19 +127,25 @@ static void fineVsSingleStep() {
         Project& pj = *s.pj;
         Ground& g = pj.grounds[0];
         const BindDesc& swing = bindDesc(BD::Swing);
-        pj.bpm = 100; pj.swing = 10;
-        g.bpm = 130; g.swing = 20;
+        pj.bpm = 100;
+        pj.swing = 10;
+        g.bpm = 130;
+        g.swing = 20;
         bindApply(tempo, x, +4);
         bindApply(swing, x, +3);
-        ok(g.bpm == 134 && pj.bpm == 100 && readVal(tempo, x) == 134, "TEMPO on a Ground with its own tempo turns the Ground's");
-        ok(g.swing == 23 && pj.swing == 10 && readVal(swing, x) == 23, "SWING on a Ground with its own swing turns the Ground's");
-        g.bpm = kFollowBpm; g.swing = kFollowSwing;
+        ok(g.bpm == 134 && pj.bpm == 100 && readVal(tempo, x) == 134,
+           "TEMPO on a Ground with its own tempo turns the Ground's");
+        ok(g.swing == 23 && pj.swing == 10 && readVal(swing, x) == 23,
+           "SWING on a Ground with its own swing turns the Ground's");
+        g.bpm = kFollowBpm;
+        g.swing = kFollowSwing;
         bindApply(tempo, x, +4);
         bindApply(swing, x, +3);
         ok(g.bpm == kFollowBpm && pj.bpm == 104, "TEMPO on a Ground that follows turns the project's");
         ok(g.swing == kFollowSwing && pj.swing == 13, "SWING on a Ground that follows turns the project's");
         bindApply(tempo, x, -1000);
-        ok(pj.bpm == lim::kBpm.lo && g.bpm == kFollowBpm, "the clamp holds: a turn never makes a Ground follow or stop following");
+        ok(pj.bpm == lim::kBpm.lo && g.bpm == kFollowBpm,
+           "the clamp holds: a turn never makes a Ground follow or stop following");
     }
 
     const BindDesc& pitch = bindDesc(BD::Pitch);
@@ -235,7 +243,8 @@ static void levelInColour() {
     Scratch s;
     BindCtx x = s.ctx(0);
     const BindDesc& lane = bindDesc(BD::PartLevel);
-    ok(lane.type == Fld::I16 && lane.ref(x) == &x.pj.sounds[0].colour[engines::colour::LEVEL], "a lane's level is its sound's COLOUR LEVEL");
+    ok(lane.type == Fld::I16 && lane.ref(x) == &x.pj.sounds[0].colour[engines::colour::LEVEL],
+       "a lane's level is its sound's COLOUR LEVEL");
     writeVal(lane, x, 0);
     bindApply(lane, x, -3);
     ok(readVal(lane, x) == -15, "three detents down is -1.5 dB");
@@ -251,12 +260,13 @@ static void knobTravel() {   // app/KnobTravel.h: every engine's and COLOUR's un
         for (int i = 0; i < n; ++i) {
             const core::ParamDef& d = defs[i];
             const int way = d.flags & core::kTravel;
-            if (way == core::kOffAtTop && (d.show != core::Display::Hz || d.lo != 0 || d.hi <= kDarkest)) ends += std::string(" ") + who + "." + d.name;
+            if (way == core::kOffAtTop && (d.show != core::Display::Hz || d.lo != 0 || d.hi <= kDarkest))
+                ends += std::string(" ") + who + "." + d.name;
             if (way == core::kDown && d.hi - d.lo < 2) ends += std::string(" ") + who + "." + d.name;
             if (way & (way - 1)) two += std::string(" ") + who + "." + d.name;
             if (travelsEvenly(d)) continue;
             const bool off = d.flags & core::kOffAtTop;   // its ends: the darkest, and OFF
-            const bool down = d.flags & core::kDown;        // its ends: the top, and one over the bottom
+            const bool down = d.flags & core::kDown;   // its ends: the top, and one over the bottom
             const int bottom = off ? kDarkest : down ? d.hi : d.lo, end = off ? 0 : down ? d.lo + 1 : d.hi;
             int v = bottom, turns = 0;
             for (float at = -1.0f; v != end && turns <= 2 * kKnobTurn; ++turns) {
@@ -265,10 +275,13 @@ static void knobTravel() {   // app/KnobTravel.h: every engine's and COLOUR's un
                 at = now;
                 v = travelStep(d, d.hi, v, 1);
             }
-            const bool up = v == end && travelOf(d, d.hi, bottom) == 0.0f && fabsf(travelOf(d, d.hi, end) - 1.0f) < 1e-5f;
+            const bool up =
+                v == end && travelOf(d, d.hi, bottom) == 0.0f && fabsf(travelOf(d, d.hi, end) - 1.0f) < 1e-5f;
             const int top = v;
             v = travelStep(d, d.hi, v, -2 * kKnobTurn);
-            if (!up || v != bottom || turns > 2 * kKnobTurn) bad += std::string(" ") + who + "." + d.name + " (" + std::to_string(turns) + " turns to " + std::to_string(top) + ")";
+            if (!up || v != bottom || turns > 2 * kKnobTurn)
+                bad += std::string(" ") + who + "." + d.name + " (" + std::to_string(turns) + " turns to " +
+                    std::to_string(top) + ")";
         }
     };
     walk("COLOUR", engines::colour::kParamDefs, engines::colour::kParams);
@@ -280,16 +293,26 @@ static void knobTravel() {   // app/KnobTravel.h: every engine's and COLOUR's un
     }
     ok(bad.empty(), "a knob that travels unevenly reaches both ends, and every detent moves it:" + bad);
     ok(two.empty(), "a knob travels one way (core::kTravel):" + two);
-    ok(ends.empty(), "OFF at the top is a frequency from 0 to over the darkest, and one that counts down has three values or more:" + ends);
+    ok(ends.empty(),
+       "OFF at the top is a frequency from 0 to over the darkest, and one that counts down has three values or more:" +
+           ends);
     const core::ParamDef bits = {"BITS", 0, 16, 16, core::Display::Bits, core::kDown, nullptr};
-    ok(travelRank(bits, 16, 0) == 16 && travelRank(bits, 16, 1) == 1 && travelStep(bits, 16, 0, 1) == 15 && travelStep(bits, 16, 1, 1) == 1 && travelStep(bits, 16, 16, -1) == 16, "BITS at an older sound's 0 is as clean as at its top, and turns from there");
-    const core::ParamDef level = {"LEVEL", 0, 1000, 800, core::Display::Permille, core::kLowFine, nullptr}, pass = {"LOW CUT", 0, 1350, 0, core::Display::Pitch, core::kHighFine, nullptr};
-    ok(travelAt(level, 1000, 0.5f) == 250 && travelAt(pass, 1350, 0.5f) == 1013, "a level's middle is a quarter, a high-pass's middle three quarters of the way");
+    ok(travelRank(bits, 16, 0) == 16 && travelRank(bits, 16, 1) == 1 && travelStep(bits, 16, 0, 1) == 15 &&
+           travelStep(bits, 16, 1, 1) == 1 && travelStep(bits, 16, 16, -1) == 16,
+       "BITS at an older sound's 0 is as clean as at its top, and turns from there");
+    const core::ParamDef level = {"LEVEL", 0, 1000, 800, core::Display::Permille, core::kLowFine, nullptr},
+                         pass = {"LOW CUT", 0, 1350, 0, core::Display::Pitch, core::kHighFine, nullptr};
+    ok(travelAt(level, 1000, 0.5f) == 250 && travelAt(pass, 1350, 0.5f) == 1013,
+       "a level's middle is a quarter, a high-pass's middle three quarters of the way");
     const core::ParamDef cut = {"HI CUT", 0, 20000, 0, core::Display::Hz, core::kOffAtTop, nullptr};
-    ok(travelStep(cut, cut.hi, 0, 1) == 0 && travelStep(cut, cut.hi, 0, -1) == 20000 && travelStep(cut, cut.hi, 20000, 1) == 0 && travelStep(cut, cut.hi, 20000, -1) > 18000, "a low-pass turned down from OFF starts to close, and is OFF again one detent past its top");
-    ok(travelStep(cut, cut.hi, 60, -1) == 60 && travelStep(cut, cut.hi, 60, 1) > 100, "an older song's darker value stays until it is turned up");
+    ok(travelStep(cut, cut.hi, 0, 1) == 0 && travelStep(cut, cut.hi, 0, -1) == 20000 &&
+           travelStep(cut, cut.hi, 20000, 1) == 0 && travelStep(cut, cut.hi, 20000, -1) > 18000,
+       "a low-pass turned down from OFF starts to close, and is OFF again one detent past its top");
+    ok(travelStep(cut, cut.hi, 60, -1) == 60 && travelStep(cut, cut.hi, 60, 1) > 100,
+       "an older song's darker value stays until it is turned up");
     const core::ParamDef decay = {"DECAY", 5, 8000, 300, core::Display::Ms, 0, nullptr};
-    ok(travelStep(decay, decay.hi, 300, 1) - 300 < 30 && travelStep(decay, decay.hi, 4000, 1) - 4000 > 100, "one detent is a little at 300 ms and a lot at 4 s");
+    ok(travelStep(decay, decay.hi, 300, 1) - 300 < 30 && travelStep(decay, decay.hi, 4000, 1) - 4000 > 100,
+       "one detent is a little at 300 ms and a lot at 4 s");
 }
 
 int main() {

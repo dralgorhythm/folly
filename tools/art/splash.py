@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The start-up picture (design section 18): the word folly in stone by a pond, under an arch of the ten world emblems, in the woods of FIREFLIES, with SOURCE's ruin on its hill.
+"""The start-up picture: the word folly in stone by a pond, under an arch of the ten world emblems, in the woods of FIREFLIES, with SOURCE's ruin on its hill.
 
     tools/art/splash.py            writes content/art/splash.png and splash.nbd (the scenery) and firmware/src/gfx/SplashArt.cpp (its tables)
     tools/art/splash.py --check    exits 1 if any of them is not what this script writes
@@ -8,7 +8,7 @@ The scenery is baked: one 320 x 180 picture on the 3 px art grid, at most 16 exa
 It lives on the card (FOLLY/BD/SPLASH.NBD, from content/art/splash.nbd by make_sd_content.py), not in flash: until the card is mounted,
 or with no file, gfx/Splash.cpp draws the plain mark instead, the word from the grid below on the night sky. What changes is drawn live from
 the tables written here: the moon at its phase, its path on the water, the ten lantern stones as start-up lights them, their reflections.
-This file is the one source of the emblems (ICONS) and their colours: a new world adds its grid and colour here.
+This file is the one source of the emblems (ICONS) and their colours (ten stones, all taken).
 Deterministic: the same script writes the same bytes. Needs Pillow and numpy."""
 import math, os, random, sys
 import numpy as np
@@ -47,7 +47,7 @@ WORD = {
 }
 LETTERS, GAP = "folLy", 2
 
-# The world emblems (design section 3): 11 x 11 art px, '#' the colour, '+' its lit edge, 'o' a lamp left dark. Arch order, left foot first.
+# The world emblems: 11 x 11 art px, '#' the colour, '+' its lit edge, 'o' a lamp left dark. Arch order, left foot first.
 ICONS = [
     ("Sandpile", 0xE0573A, [".....#.....", "...........", ".....#.....", "...........", ".....+.....", "....#++....", "...####+...",
                             "..######+..", ".########+.", "###########", "..........."]),

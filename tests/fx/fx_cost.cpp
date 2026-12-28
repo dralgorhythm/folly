@@ -32,7 +32,7 @@ struct Hit {
         return s;
     }
 };
-}  // namespace
+}   // namespace
 
 constexpr int kWindowFrames = 4096;
 constexpr double kTolDb = 60.0;
@@ -40,7 +40,10 @@ constexpr double kTolDb = 60.0;
 double snrDb(const std::vector<float>& ref, const std::vector<float>& got) {
     if (ref.size() != got.size()) return -INFINITY;
     double sig = 0, err = 0;
-    for (size_t i = 0; i < ref.size(); ++i) { sig += (double)ref[i] * ref[i]; err += ((double)ref[i] - got[i]) * ((double)ref[i] - got[i]); }
+    for (size_t i = 0; i < ref.size(); ++i) {
+        sig += (double)ref[i] * ref[i];
+        err += ((double)ref[i] - got[i]) * ((double)ref[i] - got[i]);
+    }
     if (err == 0) return INFINITY;
     return sig == 0 ? -INFINITY : 10 * log10(sig / err);
 }
@@ -50,12 +53,20 @@ int check(const std::vector<float>& lr, int model, int rmodel) {
     std::vector<float> w;
     for (double at : {0.1, 0.5, 0.9}) {
         const size_t f0 = (size_t)(at * (double)(frames - kWindowFrames));
-        for (size_t f = f0; f < f0 + kWindowFrames; ++f) { w.push_back(lr[2 * f]); w.push_back(lr[2 * f + 1]); }
+        for (size_t f = f0; f < f0 + kWindowFrames; ++f) {
+            w.push_back(lr[2 * f]);
+            w.push_back(lr[2 * f + 1]);
+        }
     }
-    for (float v : lr) if (!std::isfinite(v)) { std::printf("FAIL fx_render: a non-finite sample\n"); return 1; }
-    const std::string path = std::string(DBOY_FX_GOLDEN_DIR) + (model    ? "/stress_delay" + std::to_string(model) + ".f32"
-                                                                : rmodel ? "/stress_reverb" + std::to_string(rmodel) + ".f32"
-                                                                         : "/stress.f32");
+    for (float v : lr)
+        if (!std::isfinite(v)) {
+            std::printf("FAIL fx_render: a non-finite sample\n");
+            return 1;
+        }
+    const std::string path = std::string(DBOY_FX_GOLDEN_DIR) +
+        (model        ? "/stress_delay" + std::to_string(model) + ".f32"
+             : rmodel ? "/stress_reverb" + std::to_string(rmodel) + ".f32"
+                      : "/stress.f32");
     if (std::getenv("DBOY_UPDATE_GOLDEN")) {
         FILE* f = std::fopen(path.c_str(), "wb");
         if (!f) return 1;
@@ -68,7 +79,10 @@ int check(const std::vector<float>& lr, int model, int rmodel) {
     FILE* f = std::fopen(path.c_str(), "rb");
     const size_t got = f ? std::fread(ref.data(), sizeof(float), ref.size(), f) : 0;
     if (f) std::fclose(f);
-    if (got != ref.size()) { std::printf("FAIL fx_render: no golden at %s\n", path.c_str()); return 1; }
+    if (got != ref.size()) {
+        std::printf("FAIL fx_render: no golden at %s\n", path.c_str());
+        return 1;
+    }
     const double snr = snrDb(ref, w);
     const bool ok = snr >= kTolDb;
     std::printf("%s fx_render: SNR %.1f dB against the golden (passes at %.0f dB)\n", ok ? "ok" : "FAIL", snr, kTolDb);
@@ -79,7 +93,8 @@ int main(int argc, char** argv) {
     const bool checking = argc > 1 && std::strcmp(argv[1], "--check") == 0;
     const double seconds = checking ? 3.0 : argc > 1 ? atof(argv[1]) : 10.0;
     const char* outPath = !checking && argc > 2 ? argv[2] : nullptr;
-    // --check [DELAY [REVERB]] or SECONDS OUT [DELAY [REVERB]]: the models (fx/FxDelay.h kDelayModels, fx/FxReverb.h kReverbModels)
+    // --check [DELAY [REVERB]] or SECONDS OUT [DELAY [REVERB]]: the models (fx/FxDelay.h kDelayModels, fx/FxReverb.h
+    // kReverbModels)
     const int at = checking ? 2 : 3;
     const int model = argc > at ? atoi(argv[at]) : 0, rmodel = argc > at + 1 ? atoi(argv[at + 1]) : 0;
     static fx::FxSection fxs;
@@ -92,11 +107,17 @@ int main(int argc, char** argv) {
     fxs.setReverbModel(rmodel);
     const int step = (int)lround(60.0 / 140.0 / 4.0 * kSr);
     Hit hit[P];
-    for (int p = 0; p < P; ++p) { hit[p].inc = (55.0f * (float)(p + 2)) / kSr; hit[p].rng = 1u + (uint32_t)p * 7919u; }
+    for (int p = 0; p < P; ++p) {
+        hit[p].inc = (55.0f * (float)(p + 2)) / kSr;
+        hit[p].rng = 1u + (uint32_t)p * 7919u;
+    }
     static float bl[P][kBlock], br[P][kBlock];
     float* pl[P];
     float* pr[P];
-    for (int p = 0; p < P; ++p) { pl[p] = bl[p]; pr[p] = br[p]; }
+    for (int p = 0; p < P; ++p) {
+        pl[p] = bl[p];
+        pr[p] = br[p];
+    }
     const float gain[P] = {0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f};
     const long blocks = (long)(seconds * kSr / kBlock);
     std::vector<float> out;
@@ -105,19 +126,35 @@ int main(int argc, char** argv) {
     long clock = 0, next = 0;
     float outL[kBlock], outR[kBlock];
     for (long b = 0; b < blocks; ++b) {
-        if (b == (long)(kSr / kBlock)) { s.send[0][0] = 90; s.send[3][1] = 0; fxs.apply(s, 140); }
+        if (b == (long)(kSr / kBlock)) {
+            s.send[0][0] = 90;
+            s.send[3][1] = 0;
+            fxs.apply(s, 140);
+        }
         for (int i = 0; i < kBlock; ++i, ++clock) {
-            if (clock >= next) { for (Hit& h : hit) h.env = 0.5f; next += step; }
-            for (int p = 0; p < P; ++p) { const float x = hit[p].next(); bl[p][i] = x; br[p][i] = 0.9f * x; }
+            if (clock >= next) {
+                for (Hit& h : hit) h.env = 0.5f;
+                next += step;
+            }
+            for (int p = 0; p < P; ++p) {
+                const float x = hit[p].next();
+                bl[p][i] = x;
+                br[p][i] = 0.9f * x;
+            }
         }
         for (int i = 0; i < kBlock; ++i) outL[i] = outR[i] = 0.0f;
         const auto a = std::chrono::steady_clock::now();
         fxs.process(pl, pr, gain, (1u << P) - 1, outL, outR, kBlock);
         ns += std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - a).count();
-        if (outPath || checking) for (int i = 0; i < kBlock; ++i) { out.push_back(outL[i]); out.push_back(outR[i]); }
+        if (outPath || checking)
+            for (int i = 0; i < kBlock; ++i) {
+                out.push_back(outL[i]);
+                out.push_back(outR[i]);
+            }
     }
-    std::printf("fx_cost half_rate=%d %.1f s: %.2f ns/sample  delay %s reverb %s\n", FX_HALF_RATE, seconds, ns / ((double)blocks * kBlock),
-                fxs.asleep(fx::FxSection::DELAY) ? "asleep" : "awake", fxs.asleep(fx::FxSection::REVERB) ? "asleep" : "awake");
+    std::printf("fx_cost half_rate=%d %.1f s: %.2f ns/sample  delay %s reverb %s\n", FX_HALF_RATE, seconds,
+                ns / ((double)blocks * kBlock), fxs.asleep(fx::FxSection::DELAY) ? "asleep" : "awake",
+                fxs.asleep(fx::FxSection::REVERB) ? "asleep" : "awake");
     if (checking) return check(out, model, rmodel);
     if (outPath) {
         FILE* f = std::fopen(outPath, "wb");

@@ -12,7 +12,10 @@ using namespace app;
 static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& m) {
     ++checks;
-    if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
+    if (!c) {
+        ++fails;
+        printf("FAIL %s\n", m.c_str());
+    }
 }
 
 constexpr int kBar = cap::kStepsPerBar;
@@ -42,13 +45,15 @@ int main() {
     // Let go one step late.
     {
         auto v = run(3 * kBar, EN_GROUND, [](int s) { return s >= 12 && s <= kBar ? FH_FILL : FH_NONE; });
-        ok(str(v, 12, kBar + 2) == "333311", "pressed on the last beat: Peak at once, the line drops: " + str(v, 12, kBar + 2));
+        ok(str(v, 12, kBar + 2) == "333311",
+           "pressed on the last beat: Peak at once, the line drops: " + str(v, 12, kBar + 2));
     }
     // One step before the line, held past it.
     {
         auto v = run(4 * kBar, EN_GROUND, [](int s) { return s >= kBar - 1 && s < 3 * kBar + 5 ? FH_FILL : FH_NONE; });
         ok(v[kBar - 1] == EN_PEAK && v[kBar] == EN_GROUND, "a late press jumps to Peak, and the line still drops");
-        ok(str(v, kBar + 1, 3 * kBar + 5) == std::string(2 * kBar + 4, '3'), "held past the line: a plateau, bar lines included");
+        ok(str(v, kBar + 1, 3 * kBar + 5) == std::string(2 * kBar + 4, '3'),
+           "held past the line: a plateau, bar lines included");
         ok(str(v, 3 * kBar + 5, 4 * kBar) == std::string(kBar - 5, '3'), "let go on the plateau: Peak to the bar line");
     }
     {
@@ -57,11 +62,13 @@ int main() {
     }
     {
         auto v = run(2 * kBar, EN_GROUND, [](int s) { return s >= 2 && s < 9 ? FH_FILL : FH_NONE; });
-        ok(v[8] > EN_GROUND && v[9] == EN_GROUND && str(v, 9, 2 * kBar) == std::string(2 * kBar - 9, '1'), "let go early: back at rest at once");
+        ok(v[8] > EN_GROUND && v[9] == EN_GROUND && str(v, 9, 2 * kBar) == std::string(2 * kBar - 9, '1'),
+           "let go early: back at rest at once");
     }
     {
         auto v = run(kBar, EN_BREAK, [](int) { return FH_FILL; });
-        ok(str(v, 0, kBar) == "0000111122223333", "from Break: through every level to Peak on the last beat: " + str(v, 0, kBar));
+        ok(str(v, 0, kBar) == "0000111122223333",
+           "from Break: through every level to Peak on the last beat: " + str(v, 0, kBar));
         auto p = run(2 * kBar, EN_PEAK, [](int s) { return s < kBar + 3 ? FH_FILL : FH_NONE; });
         ok(str(p, 0, 2 * kBar) == std::string(2 * kBar, '3'), "resting at Peak: FILL changes nothing");
     }
@@ -69,7 +76,8 @@ int main() {
         auto v = run(4 * kBar, EN_LIFT, [](int s) { return s >= 4 && s < kBar + 6 ? FH_DRAIN : FH_NONE; });
         ok(v[3] == EN_LIFT && v[4] <= EN_LIFT && v[kBar - 1] < EN_LIFT, "drain: from rest, and down by the line");
         for (int s = 5; s < kBar; ++s) ok(v[s] <= v[s - 1], "the drain never rises while held");
-        ok(str(v, kBar, 2 * kBar) == std::string(kBar, '0'), "Break from the line, and after the release to the next line: " + str(v, kBar, 2 * kBar));
+        ok(str(v, kBar, 2 * kBar) == std::string(kBar, '0'),
+           "Break from the line, and after the release to the next line: " + str(v, kBar, 2 * kBar));
         ok(v[2 * kBar] == EN_LIFT, "back on the bar line after the release");
         auto a = run(kBar, EN_GROUND, [](int s) { return s >= 3 && s < 7 ? FH_DRAIN : FH_NONE; });
         ok(str(a, 0, kBar) == std::string(kBar, '1'), "a drain let go before the line, from Ground: nothing yet heard");

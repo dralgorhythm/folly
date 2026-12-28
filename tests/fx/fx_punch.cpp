@@ -28,19 +28,28 @@ static double through(int amount, float hz) {
     for (int b = 0; b < (int)(0.7f * kSr) / kBlock; ++b) {
         for (int i = 0; i < kBlock; ++i) l[i] = r[i] = sinf(6.2831853f * hz * (float)(b * kBlock + i) / kSr);
         p.process(l, r, kBlock);
-        if (b * kBlock > (int)(0.5f * kSr)) for (int i = 0; i < kBlock; ++i) { s += (double)l[i] * l[i]; ++n; }
+        if (b * kBlock > (int)(0.5f * kSr))
+            for (int i = 0; i < kBlock; ++i) {
+                s += (double)l[i] * l[i];
+                ++n;
+            }
     }
     return sqrt(s / (double)n) / sqrt(0.5);
 }
 
 // Every sample differs, so a looped slice can be found exactly.
-static float sig(long t) { return 0.4f * sinf(0.0007f * (float)t) + 0.3f * sinf(0.031f * (float)t + 0.000002f * (float)t * (float)t); }
+static float sig(long t) {
+    return 0.4f * sinf(0.0007f * (float)t) + 0.3f * sinf(0.031f * (float)t + 0.000002f * (float)t * (float)t);
+}
 
 static void repeat() {
     using R = fx::FxRepeat;
-    ok(R::stopOf(0) == R::OFF && R::stopOf(10) == R::OFF && R::stopOf(-10) == R::OFF && !R::tripletOf(-10), "REPEAT: the centre is off", 0.0);
-    ok(R::stopOf(-700) == R::SIXTEENTH && R::tripletOf(-700) && !R::tripletOf(700), "REPEAT: left is the same stops, as triplets", 0.0);
-    ok(R::stopOf(11) == R::QUARTER && R::stopOf(400) == R::EIGHTH && R::stopOf(700) == R::SIXTEENTH && R::stopOf(1000) == R::THIRTYSECOND,
+    ok(R::stopOf(0) == R::OFF && R::stopOf(10) == R::OFF && R::stopOf(-10) == R::OFF && !R::tripletOf(-10),
+       "REPEAT: the centre is off", 0.0);
+    ok(R::stopOf(-700) == R::SIXTEENTH && R::tripletOf(-700) && !R::tripletOf(700),
+       "REPEAT: left is the same stops, as triplets", 0.0);
+    ok(R::stopOf(11) == R::QUARTER && R::stopOf(400) == R::EIGHTH && R::stopOf(700) == R::SIXTEENTH &&
+           R::stopOf(1000) == R::THIRTYSECOND,
        "REPEAT: the stops run quarter to thirty-second to the right", 0.0);
     constexpr int kBpm = 120;
     const int quarter = (int)(kSr * 60.0f / kBpm), sixteenth = quarter / 4;
@@ -50,13 +59,17 @@ static void repeat() {
     p.setBpm(kBpm);
     p.set(0, 0);
     const long grabAt = (long)kSr / kBlock * kBlock;
-    std::vector<float> in, out;   // compare against what went in, not sig() again: a second inlining may round its phase differently
+    // compare against what went in, not sig() again: a second inlining may round its phase differently
+    std::vector<float> in, out;
     bool same = true;
     long t = 0;
     float l[kBlock], r[kBlock];
     auto run = [&](long until) {
         for (; t < until; t += kBlock) {
-            for (int i = 0; i < kBlock; ++i) { l[i] = r[i] = sig(t + i); in.push_back(l[i]); }
+            for (int i = 0; i < kBlock; ++i) {
+                l[i] = r[i] = sig(t + i);
+                in.push_back(l[i]);
+            }
             p.process(l, r, kBlock);
             for (int i = 0; i < kBlock; ++i) out.push_back(l[i]);
         }
@@ -67,18 +80,21 @@ static void repeat() {
     p.set(700, 0);
     run(grabAt + 4 * sixteenth);
     double err = 0, per = 0;
-    for (int k = R::kFade; k < sixteenth - R::kFade; ++k) err = fmax(err, fabs(out[(size_t)(grabAt + k)] - in[(size_t)(grabAt - sixteenth + k)]));
+    for (int k = R::kFade; k < sixteenth - R::kFade; ++k)
+        err = fmax(err, fabs(out[(size_t)(grabAt + k)] - in[(size_t)(grabAt - sixteenth + k)]));
     for (int k = 0; k < sixteenth; ++k)
         per = fmax(per, fabs(out[(size_t)(grabAt + 2 * sixteenth + k)] - out[(size_t)(grabAt + sixteenth + k)]));
     ok(err < 1.0 / fx::kStore16, "REPEAT: it loops the sixteenth that just played (largest error against it)", err);
     ok(per == 0.0 && p.running(), "REPEAT: each pass of the slice is the same, seams included", per);
     p.set(-700, 0);
     run(t + 4 * sixteenth);
-    ok(p.running() && std::abs(p.repeat().sliceLen() - sixteenth * 2 / 3) <= 1, "REPEAT left: a sixteenth triplet (slice length)", (double)p.repeat().sliceLen());
+    ok(p.running() && std::abs(p.repeat().sliceLen() - sixteenth * 2 / 3) <= 1,
+       "REPEAT left: a sixteenth triplet (slice length)", (double)p.repeat().sliceLen());
     {
         const long a = t - 2 * p.repeat().sliceLen();
         double tp = 0;
-        for (int k = 0; k < p.repeat().sliceLen(); ++k) tp = fmax(tp, fabs(out[(size_t)(a + k)] - out[(size_t)(a - p.repeat().sliceLen() + k)]));
+        for (int k = 0; k < p.repeat().sliceLen(); ++k)
+            tp = fmax(tp, fabs(out[(size_t)(a + k)] - out[(size_t)(a - p.repeat().sliceLen() + k)]));
         ok(tp == 0.0, "REPEAT left: each pass of the triplet is the same", tp);
     }
     p.set(0, 0);
@@ -95,12 +111,17 @@ static void repeat() {
     for (int b = 0; b < (int)(4.0f * kSr) / kBlock; ++b) {
         const int at[] = {0, 1000, 1400, 1800, 2200, 2600, 3000};
         const int to[] = {0, 400, 700, 1000, 11, -700, 0};
-        for (int k = 0; k < 7; ++k) if (b == at[k]) q.set(to[k], 0);
+        for (int k = 0; k < 7; ++k)
+            if (b == at[k]) q.set(to[k], 0);
         for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.5f * sinf(6.2831853f * 220.0f * (float)(b * kBlock + i) / kSr);
         q.process(l, r, kBlock);
-        for (int i = 0; i < kBlock; ++i) { maxStep = fmaxf(maxStep, fabsf(l[i] - prev)); prev = l[i]; }
+        for (int i = 0; i < kBlock; ++i) {
+            maxStep = fmaxf(maxStep, fabsf(l[i] - prev));
+            prev = l[i];
+        }
     }
-    ok(maxStep < 0.05f, "REPEAT: grab, rolls, a triplet and release make no click (largest step; the sine moves 0.016)", maxStep);
+    ok(maxStep < 0.05f, "REPEAT: grab, rolls, a triplet and release make no click (largest step; the sine moves 0.016)",
+       maxStep);
 }
 
 // A click is a large second difference: a tone has none.
@@ -108,22 +129,34 @@ struct TapeRun {
     fx::FxPunch p;
     std::vector<float> in, out;
     float hz;
-    TapeRun(int bpm, float toneHz) : hz(toneHz) { p.prepare(kSr); p.setModel(fx::FxPunch::TAPE); p.setBpm(bpm); }
+    TapeRun(int bpm, float toneHz) : hz(toneHz) {
+        p.prepare(kSr);
+        p.setModel(fx::FxPunch::TAPE);
+        p.setBpm(bpm);
+    }
     void run(double sec, int amount) {
         float l[kBlock], r[kBlock];
         for (const size_t end = in.size() + (size_t)(sec * kSr); in.size() < end;) {
             p.set(amount, 0);
-            for (int i = 0; i < kBlock; ++i) { l[i] = r[i] = (float)(0.5 * sin(6.283185307179586 * hz * (double)in.size() / kSr)); in.push_back(l[i]); }
+            for (int i = 0; i < kBlock; ++i) {
+                l[i] = r[i] = (float)(0.5 * sin(6.283185307179586 * hz * (double)in.size() / kSr));
+                in.push_back(l[i]);
+            }
             p.process(l, r, kBlock);
             for (int i = 0; i < kBlock; ++i) out.push_back(l[i]);
         }
     }
     double worst(size_t from) const {   // a 220 Hz tone at 0.5 makes 0.0005, a step of 1% makes 0.005
         double w = 0;
-        for (size_t i = from < 2 ? 2 : from; i < out.size(); ++i) w = fmax(w, fabs((double)out[i] - 2.0 * out[i - 1] + out[i - 2]));
+        for (size_t i = from < 2 ? 2 : from; i < out.size(); ++i)
+            w = fmax(w, fabs((double)out[i] - 2.0 * out[i - 1] + out[i - 2]));
         return w;
     }
-    bool dry(size_t from) const { for (size_t i = from; i < out.size(); ++i) if (out[i] != in[i]) return false; return true; }
+    bool dry(size_t from) const {
+        for (size_t i = from; i < out.size(); ++i)
+            if (out[i] != in[i]) return false;
+        return true;
+    }
 };
 static void tape() {
     {
@@ -133,29 +166,40 @@ static void tape() {
         const size_t at = t.out.size();
         t.run(1.2, -200);   // a half note at 120: one second
         size_t last = at;
-        for (size_t i = at; i < t.out.size(); ++i) if (t.out[i] != 0.0f) last = i;
-        ok(fabs((double)(last - at) / kSr - 1.0) < 0.01, "TAPE left: a half note to stand still (s)", (double)(last - at) / kSr);
+        for (size_t i = at; i < t.out.size(); ++i)
+            if (t.out[i] != 0.0f) last = i;
+        ok(fabs((double)(last - at) / kSr - 1.0) < 0.01, "TAPE left: a half note to stand still (s)",
+           (double)(last - at) / kSr);
         int up = 0, down = 0;   // rising zero crossings in the first and the last third
         for (size_t i = at + 1; i < last; ++i)
-            if (t.out[i - 1] < 0.0f && t.out[i] >= 0.0f) { if (i - at < (last - at) / 3) ++up; else if (i - at > (last - at) * 2 / 3) ++down; }
-        ok(up > 4 * down && down > 0, "TAPE left: the pitch falls all the way (turns in the first third for each in the last)", (double)up / fmax(down, 1));
+            if (t.out[i - 1] < 0.0f && t.out[i] >= 0.0f) {
+                if (i - at < (last - at) / 3) ++up;
+                else if (i - at > (last - at) * 2 / 3) ++down;
+            }
+        ok(up > 4 * down && down > 0,
+           "TAPE left: the pitch falls all the way (turns in the first third for each in the last)",
+           (double)up / fmax(down, 1));
         const size_t back = t.out.size();
         t.run(0.3, 0);
-        ok(t.dry(back + fx::FxTape::kFade) && !t.p.running(), "TAPE let go: the mix is back untouched after one fade", 0.0);
-        ok(t.worst(at) < 0.003, "TAPE: the stop, the silence and letting go do not click (largest second difference)", t.worst(at));
+        ok(t.dry(back + fx::FxTape::kFade) && !t.p.running(), "TAPE let go: the mix is back untouched after one fade",
+           0.0);
+        ok(t.worst(at) < 0.003, "TAPE: the stop, the silence and letting go do not click (largest second difference)",
+           t.worst(at));
     }
     {
         TapeRun t(120, 220.0f);
         t.run(0.1, -1000);
         const float early = t.p.tape().speed();
         t.run(0.05, -1000);
-        ok(early > 0.0f && early < 0.3f && t.p.tape().speed() == 0.0f, "TAPE hard left: a sixteenth (speed after 100 ms; still by 150)", early);
+        ok(early > 0.0f && early < 0.3f && t.p.tape().speed() == 0.0f,
+           "TAPE hard left: a sixteenth (speed after 100 ms; still by 150)", early);
     }
     {   // the head must stay inside the ring
         TapeRun t(40, 220.0f);
         t.run(1.0, 1000);
         t.run(3.2, -200);
-        ok(t.p.tape().speed() == 0.0f && t.p.tape().lag() < (int)(kSr * fx::FxRepeat::kMaxSec), "TAPE at 40 BPM: the longest stop fits the ring (samples behind)", t.p.tape().lag());
+        ok(t.p.tape().speed() == 0.0f && t.p.tape().lag() < (int)(kSr * fx::FxRepeat::kMaxSec),
+           "TAPE at 40 BPM: the longest stop fits the ring (samples behind)", t.p.tape().lag());
         ok(t.worst(0) < 0.003, "TAPE from a wobble into a stop does not click", t.worst(0));
     }
     double was = 0;
@@ -166,10 +210,13 @@ static void tape() {
         for (int k = 0; k < 400; ++k) {
             t.run(0.01, amount);
             const double lag = t.p.tape().lag();
-            if (k) most = fmax(most, fabs(lag - prev) / (double)(size_t)(((size_t)(0.01 * kSr) + kBlock - 1) / kBlock * kBlock));
+            if (k)
+                most = fmax(most,
+                            fabs(lag - prev) / (double)(size_t)(((size_t)(0.01 * kSr) + kBlock - 1) / kBlock * kBlock));
             prev = lag;
         }
-        ok(most > was * 1.5 && most < 0.065, "TAPE right: the pitch bends, more as the knob turns, never past about a semitone", most);
+        ok(most > was * 1.5 && most < 0.065,
+           "TAPE right: the pitch bends, more as the knob turns, never past about a semitone", most);
         was = most;
         const size_t back = t.out.size();
         t.run(1.5, 0);
@@ -198,19 +245,25 @@ static void repeatFromNothing() {
                         for (int i = 0; i < kBlock; ++i) l[i] = r[i] = gain * sig(t + i);
                         p.process(l, r, kBlock);
                         for (int i = 0; i < kBlock; ++i) most = fmaxf(most, fabsf(l[i]));
-                        if (gain > 0.0f && t % (kBlock * 64) == 0) { quietest = fminf(quietest, most); most = 0.0f; }
+                        if (gain > 0.0f && t % (kBlock * 64) == 0) {
+                            quietest = fminf(quietest, most);
+                            most = 0.0f;
+                        }
                     }
                 };
                 run(1.0f, 1.0f);
                 p.setModel(P::REPEAT);
                 p.set(amount, 0);
                 if (rest > 0.0f) run(rest, 0.0f);
-                quietest = 1.0f; most = 1.0f;
+                quietest = 1.0f;
+                most = 1.0f;
                 run(1.5f, 1.0f);
                 const bool loops = p.running();
                 p.set(100, 0);   // a quarter
                 run(1.5f, 1.0f);
-                ok(loops && quietest > 0.05f, "REPEAT chosen with the knob turned: never silent, and it loops in the end (the quietest 46 ms)", quietest);
+                ok(loops && quietest > 0.05f,
+                   "REPEAT chosen with the knob turned: never silent, and it loops in the end (the quietest 46 ms)",
+                   quietest);
             }
 }
 
@@ -236,7 +289,9 @@ static void repeatOnHits() {
                     const long at = t + i, step = at / kStep, in = at % kStep;
                     if (!in) p.hit(i);
                     const float a = step % 4 == 0 ? 0.8f : 0.2f;
-                    l[i] = r[i] = in < 1500 ? a * sinf(6.2831853f * (step % 4 ? 3000.0f : 80.0f) * (float)in / kSr) * expf(-(float)in / 400.0f) : 0.0f;
+                    l[i] = r[i] = in < 1500 ? a * sinf(6.2831853f * (step % 4 ? 3000.0f : 80.0f) * (float)in / kSr) *
+                            expf(-(float)in / 400.0f)
+                                            : 0.0f;
                     if (at >= 8L * kStep && at < 24L * kStep) mix += (double)l[i] * l[i];
                 }
                 p.process(l, r, kBlock);
@@ -278,11 +333,13 @@ int main() {
         for (int b = 0; b < 100; ++b) {
             for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.3f * sinf(0.01f * (float)(b * kBlock + i));
             p.process(l, r, kBlock);
-            for (int i = 0; i < kBlock; ++i) same = same && l[i] == 0.3f * sinf(0.01f * (float)(b * kBlock + i)) && r[i] == l[i];
+            for (int i = 0; i < kBlock; ++i)
+                same = same && l[i] == 0.3f * sinf(0.01f * (float)(b * kBlock + i)) && r[i] == l[i];
         }
         ok(same && !p.running(), "at the centre the mix is untouched and nothing runs", 0.0);
     }
-    const double lpHi = through(-700, 5000.0f), lpLo = through(-700, 80.0f), hpLo = through(700, 80.0f), hpHi = through(700, 5000.0f);
+    const double lpHi = through(-700, 5000.0f), lpLo = through(-700, 80.0f), hpLo = through(700, 80.0f),
+                 hpHi = through(700, 5000.0f);
     ok(lpHi < 0.05 && lpLo > 0.9, "left: a low pass (5 kHz gone, 80 Hz kept)", lpHi);
     ok(hpLo < 0.05 && hpHi > 0.9, "right: a high pass (80 Hz gone, 5 kHz kept)", hpLo);
     {
@@ -294,10 +351,14 @@ int main() {
         for (int b = 0; b < (int)(2.0f * kSr) / kBlock; ++b) {
             if (b == 100) p.set(-1000, 0);
             if (b == 1500) p.set(0, 0);
-            for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.5f * sinf(6.2831853f * 220.0f * (float)(b * kBlock + i) / kSr);
+            for (int i = 0; i < kBlock; ++i)
+                l[i] = r[i] = 0.5f * sinf(6.2831853f * 220.0f * (float)(b * kBlock + i) / kSr);
             const float in0 = l[0];
             p.process(l, r, kBlock);
-            for (int i = 0; i < kBlock; ++i) { maxStep = fmaxf(maxStep, fabsf(l[i] - prev)); prev = l[i]; }
+            for (int i = 0; i < kBlock; ++i) {
+                maxStep = fmaxf(maxStep, fabsf(l[i] - prev));
+                prev = l[i];
+            }
             if (b > 1900) back = back && l[0] == in0 && !p.running();
         }
         ok(maxStep < 0.04f, "a jump of the knob glides: the largest sample step (a 220 Hz sine moves 0.016)", maxStep);

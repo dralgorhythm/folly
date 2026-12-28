@@ -1,4 +1,4 @@
-{"about": "The factory phrases (F04 #310; design 15 and 16.11). Our own figures: none copies a song. Checked and baked by tools/phrases.py. Ids 35, 44, 62 and 68 were phrases that left: never given again.",
+{"about": "The factory phrases. Our own figures: none copies a song. Checked and baked by tools/phrases.py. Ids 35, 44, 62 and 68 were phrases that left: never given again.",
  "phrases": [
 {"id": 1, "name": "LATE SNARE", "builtin": true, "kind": "snare", "pole": "Dust", "for": "S01", "hits": "....X..o....X..o", "micro": [6, 2, 5, 3]},
 {"id": 2, "name": "LAZY KICK", "kind": "kick", "pole": "Dust", "for": "S01", "hits": "X.....o...X..x..", "micro": [0, 4, -2, 3]},

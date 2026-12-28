@@ -7,7 +7,7 @@ static const float kLineMs[8] = {24.7f, 31.3f, 39.1f, 46.9f, 56.3f, 65.5f, 74.9f
 static constexpr int kHallLines = (int)(sizeof(kLineMs) / sizeof(kLineMs[0]));
 static const float kDiffMs[4] = {4.8f, 7.3f, 10.0f, 12.7f};
 static const float kSizeMin = 0.7f, kSizeMax = 1.5f;
-static const float kFreezeInMs = 20.0f;          // a step at FREEZE would click
+static const float kFreezeInMs = 20.0f;   // a step at FREEZE would click
 
 // a row per kReverbModels row, in order
 struct ModelEngine {
@@ -15,11 +15,9 @@ struct ModelEngine {
     FxPlate::Layout layout;
 };
 static constexpr ModelEngine kEngines[] = {
-    {FxReverb::Engine::Core, FxPlate::PLATE},     // HALL
-    {FxReverb::Engine::Plate, FxPlate::PLATE},
-    {FxReverb::Engine::Plate, FxPlate::ROOM},
-    {FxReverb::Engine::Spring, FxPlate::PLATE},
-    {FxReverb::Engine::Plate, FxPlate::CLOUD},
+    {FxReverb::Engine::Core, FxPlate::PLATE},   // HALL
+    {FxReverb::Engine::Plate, FxPlate::PLATE},  {FxReverb::Engine::Plate, FxPlate::ROOM},
+    {FxReverb::Engine::Spring, FxPlate::PLATE}, {FxReverb::Engine::Plate, FxPlate::CLOUD},
 };
 static_assert((int)(sizeof(kEngines) / sizeof(kEngines[0])) == kReverbModelCount, "one engine row per reverb model");
 
@@ -103,10 +101,12 @@ DBOY_COLD void FxReverb::voice(int m) {
     if (e == Engine::Core) {
         core_.setRt60Seconds(decay);
         core_.setDampingHz(fz ? 0.0f : damp_);
-        core_.setDcBlockEnabled(!fz);   // its gain near Nyquist is over 1: with nothing else losing, the held tail would grow
+        // its gain near Nyquist is over 1: with nothing else losing, the held tail would grow
+        core_.setDcBlockEnabled(!fz);
         core_.setPreDelayMs(pre_);
 #if FX_HALF_RATE
-        core_.setModDepthSamples(fz ? 0.0f : mod_ * 3.0f);   // samples of the half-rate lines; frozen, whole-sample reads lose nothing
+        // samples of the half-rate lines; frozen, whole-sample reads lose nothing
+        core_.setModDepthSamples(fz ? 0.0f : mod_ * 3.0f);
 #else
         core_.setModDepthSamples(fz ? 0.0f : mod_ * 6.0f);
 #endif
@@ -114,11 +114,13 @@ DBOY_COLD void FxReverb::voice(int m) {
     } else if (e == Engine::Spring) {
         spring_.set(size_, decay, damp_, pre_, mod_, lowCut_, character_);
     } else {
-        plate_.set(size_, decay, damp_, pre_, fz ? 0.0f : mod_, lowCut_, character_);   // frozen: the read is unmoved, so not interpolated
+        // frozen: the read is unmoved, so not interpolated
+        plate_.set(size_, decay, damp_, pre_, fz ? 0.0f : mod_, lowCut_, character_);
     }
 }
 
-DBOY_COLD void FxReverb::set(float size01, float decaySec, float dampHz, float preMs, float width01, float mod01, float lowCutHz, float returnLin) {
+DBOY_COLD void FxReverb::set(float size01, float decaySec, float dampHz, float preMs, float width01, float mod01,
+                             float lowCutHz, float returnLin) {
     size_ = size01;
     decay_ = decaySec;
     width_.set(width01);
@@ -190,7 +192,9 @@ float FxReverb::process(const float* in, float* outL, float* outR, int n) {
     }
     if (clearing_) {
         const Engine e = engineOf(model_);
-        const bool done = e == Engine::Core ? core_.resetSome(kClearSlice) : e == Engine::Spring ? spring_.clearSome(kClearSlice) : plate_.clearSome(kClearSlice);
+        const bool done = e == Engine::Core ? core_.resetSome(kClearSlice)
+            : e == Engine::Spring           ? spring_.clearSome(kClearSlice)
+                                            : plate_.clearSome(kClearSlice);
         for (int i = 0; i < n; ++i) outL[i] = outR[i] = 0.0f;
         if (done) {
             clearing_ = false;
@@ -200,7 +204,8 @@ float FxReverb::process(const float* in, float* outL, float* outR, int n) {
     }
     pristine_ = false;
     if (changing()) duckG_.set(0.0f);
-    if (engineOf(model_) != Engine::Core) return lean(in, outL, outR, n, duckG_.tgt == 1.0f && duckG_.held() && ret_.held() && width_.held());
+    if (engineOf(model_) != Engine::Core)
+        return lean(in, outL, outR, n, duckG_.tgt == 1.0f && duckG_.held() && ret_.held() && width_.held());
     const bool steady = duckG_.tgt == 1.0f && duckG_.held() && ret_.held() && width_.held();
     const float half = 0.5f * inputGain(n);   // exactly 0.5 unless FREEZE has moved it
     float peak = 0.0f;
@@ -248,7 +253,8 @@ float FxReverb::lean(const float* in, float* outL, float* outR, int n, bool stea
         else plate_.process(in + o, wl, wr, m, half);
         // WIDTH as two weights on the engine's sides, with the gains in them
         if (steady) {
-            const float g = ret_.cur * duckG_.cur, wd = width_.cur, p = 0.5f * (1.0f + wd) * g, q = 0.5f * (1.0f - wd) * g;
+            const float g = ret_.cur * duckG_.cur, wd = width_.cur, p = 0.5f * (1.0f + wd) * g,
+                        q = 0.5f * (1.0f - wd) * g;
             for (int i = 0; i < m; ++i) {
                 outL[o + i] = p * wl[i] + q * wr[i];
                 outR[o + i] = q * wl[i] + p * wr[i];
@@ -257,7 +263,8 @@ float FxReverb::lean(const float* in, float* outL, float* outR, int n, bool stea
         } else {
             for (int i = 0; i < m; ++i) {
                 duckG_.set(changing() ? 0.0f : 1.0f);
-                const float g = ret_.next() * duckG_.next(), wd = width_.next(), p = 0.5f * (1.0f + wd) * g, q = 0.5f * (1.0f - wd) * g;
+                const float g = ret_.next() * duckG_.next(), wd = width_.next(), p = 0.5f * (1.0f + wd) * g,
+                            q = 0.5f * (1.0f - wd) * g;
                 outL[o + i] = p * wl[i] + q * wr[i];
                 outR[o + i] = q * wl[i] + p * wr[i];
                 peak = fmaxf(peak, fmaxf(fabsf(wl[i]), fabsf(wr[i])));
@@ -289,4 +296,4 @@ void FxReverb::reset() {
     inG_.snap(inG_.tgt);
 }
 
-}  // namespace fx
+}   // namespace fx

@@ -18,14 +18,17 @@ void LaneScope::ask() {
 bool LaneScope::running(int n) {
     if (!on_.load(std::memory_order_acquire)) return false;
     if (asked_.exchange(false, std::memory_order_relaxed)) left_ = (int)(kRest * sr_);
-    else if ((left_ -= n) <= 0) { on_.store(false, std::memory_order_release); return false; }
+    else if ((left_ -= n) <= 0) {
+        on_.store(false, std::memory_order_release);
+        return false;
+    }
     keep_ = 1.0f - (float)n / (kFall * sr_);
     return true;
 }
 
 void LaneScope::take(int i, const float* l, const float* r, int n) {
-    // Two samples to one: what lies over 11 kHz folds back, 3 dB down at the edge and less under it. The head moves by the same stretch as a
-    // rule, so a stretch seldom wraps.
+    // Two samples to one: what lies over 11 kHz folds back, 3 dB down at the edge and less under it. The head moves by
+    // the same stretch as a rule, so a stretch seldom wraps.
     const float gain = 0.25f * gain_[i];
     int at = head_;
     float peak = 0.0f;
@@ -59,5 +62,5 @@ void LaneScope::close(int n) {
     head_ = (head + half) & (kSamples - 1);
 }
 
-}  // namespace lane
-}  // namespace fx
+}   // namespace lane
+}   // namespace fx

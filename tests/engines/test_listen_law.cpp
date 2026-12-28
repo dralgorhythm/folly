@@ -1,5 +1,6 @@
-// The marks a listened knob shows (engines/ListenLaw.h) are where it sounds: every listen point of every preset, rendered with the listen on, is much nearer
-// to its knobs turned by hand to where the law puts them than to the sound nobody moved.
+// The marks a listened knob shows (engines/ListenLaw.h) are where it sounds: every listen point of every preset,
+// rendered with the listen on, is much nearer to its knobs turned by hand to where the law puts them than to the sound
+// nobody moved.
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -12,8 +13,8 @@
 
 using namespace engines;
 
-// 0 (the same) up: the energy in third octaves in 25 ms frames, each sound at its own loudness, so that a phase or a level the engine evens out is no
-// difference.
+// 0 (the same) up: the energy in third octaves in 25 ms frames, each sound at its own loudness, so that a phase or a
+// level the engine evens out is no difference.
 static std::vector<double> picture(const std::vector<float>& x) {
     constexpr int kFrame = 1024;
     std::vector<double> out;
@@ -23,7 +24,8 @@ static std::vector<double> picture(const std::vector<float>& x) {
         double lo = 40;
         for (; lo < 16000; lo *= 1.26) {
             double e = 0;
-            for (size_t i = (size_t)(lo / s.hzPerBin); i <= (size_t)(lo * 1.26 / s.hzPerBin); ++i) e += s.mag[i] * s.mag[i];
+            for (size_t i = (size_t)(lo / s.hzPerBin); i <= (size_t)(lo * 1.26 / s.hzPerBin); ++i)
+                e += s.mag[i] * s.mag[i];
             out.push_back(std::sqrt(e));
             all += e;
         }
@@ -52,17 +54,24 @@ static void engine(const EngineDesc& d) {
                 enginehost::Lane listened(d, pre);
                 listened.mod.listen[p] = x;
                 int16_t v[cap::kSoundParams] = {};
-                for (int i = 0; i < d.nParams; ++i) v[i] = (int16_t)std::lround(listenMoves(pt, d.params[i], (uint8_t)i, pre[i], x));
+                for (int i = 0; i < d.nParams; ++i)
+                    v[i] = (int16_t)std::lround(listenMoves(pt, d.params[i], (uint8_t)i, pre[i], x));
                 enginehost::Lane turned(d, v);
-                const std::vector<float> a = enginehost::play(listened, {{0, 127, 60}}, kLen), b = enginehost::play(turned, {{0, 127, 60}}, kLen);
+                const std::vector<float> a = enginehost::play(listened, {{0, 127, 60}}, kLen),
+                                         b = enginehost::play(turned, {{0, 127, 60}}, kLen);
                 const double m = apart(a, b), n = apart(a, enginehost::hitOnce(d, pre, kLen));
                 miss += m;
                 moved += n;
-                if (n > 1e-5 && m / n > worst) { worst = m / n; at = std::string(d.presets.name(k)) + " at " + std::to_string(x); }
+                if (n > 1e-5 && m / n > worst) {
+                    worst = m / n;
+                    at = std::string(d.presets.name(k)) + " at " + std::to_string(x);
+                }
             }
-        printf("%-7s %-9s the turned knob misses the listen by %5.1f%% of what the listen moves; worst %5.1f%% (%s)\n", d.name, pt.name, 100 * miss / moved, 100 * worst, at.c_str());
+        printf("%-7s %-9s the turned knob misses the listen by %5.1f%% of what the listen moves; worst %5.1f%% (%s)\n",
+               d.name, pt.name, 100 * miss / moved, 100 * worst, at.c_str());
         CHECK(moved > 0);
-        CHECK(miss < 0.35 * moved);   // METAL SPREAD: a cluster that opens a moment after the hit beats differently from one struck open
+        // METAL SPREAD: a cluster that opens a moment after the hit beats differently from one struck open
+        CHECK(miss < 0.35 * moved);
     }
 }
 

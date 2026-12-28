@@ -34,7 +34,10 @@ DBOY_COLD void LaneRack::set(int lane, const Settings& s) {
     chain_[lane].set(s, song_);
     timed_ = false;
     for (const Settings& all : set_)
-        for (const Record& r : all.rec) { const EffectDesc* d = find(r.effect); timed_ = timed_ || (d && d->place); }
+        for (const Record& r : all.rec) {
+            const EffectDesc* d = find(r.effect);
+            timed_ = timed_ || (d && d->place);
+        }
     look(lane);
 }
 
@@ -45,7 +48,8 @@ DBOY_COLD void LaneRack::setSong(const Song& song) {
 }
 
 bool LaneRack::ringing() const {
-    for (uint32_t m = busy_; m; m &= m - 1) if (chain_[__builtin_ctz(m)].ringing()) return true;
+    for (uint32_t m = busy_; m; m &= m - 1)
+        if (chain_[__builtin_ctz(m)].ringing()) return true;
     return false;
 }
 
@@ -60,7 +64,10 @@ void LaneRack::sound(int lane, int midi, bool with) {
     uint8_t* n = notes_[lane];
     if (!with) forget(lane);
     for (int k = 0; k < Place::kNotes; ++k)
-        if (!n[k] || n[k] == midi) { n[k] = (uint8_t)(midi > 0 && midi < 128 ? midi : 0); return; }
+        if (!n[k] || n[k] == midi) {
+            n[k] = (uint8_t)(midi > 0 && midi < 128 ? midi : 0);
+            return;
+        }
 }
 
 DBOY_COLD void LaneRack::clear() {
@@ -70,5 +77,5 @@ DBOY_COLD void LaneRack::clear() {
     for (int l = 0; l < cap::kLanes; ++l) look(l);
 }
 
-}  // namespace lane
-}  // namespace fx
+}   // namespace lane
+}   // namespace fx

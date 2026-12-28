@@ -5,12 +5,13 @@
 #include <stdint.h>
 #include <string.h>
 
-// A data pack (NPK1; tools/bake_pack.py is the format's home) read in place: a section is read by offset when wanted, so a big pack never sits in memory.
-// Little endian; every length is checked against the file; a reader skips a tag it does not know.
+// A data pack (NPK1; tools/bake_pack.py is the format's home) read in place: a section is read by offset when wanted,
+// so a big pack never sits in memory. Little endian; every length is checked against the file; a reader skips a tag it
+// does not know.
 //   header 16 bytes: "NPK1", u16 format (1), u16 sections, u32 file size, u32 CRC-32 (zlib) of bytes 16..size
 //   table  sections x 12 bytes: 4-byte tag, u32 offset from the file start, u32 length
-// npkOpen does not check the file's CRC (a 3 MB pack would stall the main loop): a section that must be trusted carries its own (audio/WaveBanks.h
-// "BANK"), and npkCrcOk checks a small pack's.
+// npkOpen does not check the file's CRC (a 3 MB pack would stall the main loop): a section that must be trusted carries
+// its own (audio/WaveBanks.h "BANK"), and npkCrcOk checks a small pack's.
 namespace storage {
 
 class NpkSource {
@@ -24,12 +25,21 @@ constexpr uint32_t kNpkHeader = 16, kNpkEntry = 12;
 constexpr uint16_t kNpkFormat = 1;
 constexpr uint16_t kNpkMaxSections = 1024;
 
-struct NpkSection { char tag[4]; uint32_t offset, bytes; };
+struct NpkSection {
+    char tag[4];
+    uint32_t offset, bytes;
+};
 
 inline uint32_t npkRd16(const uint8_t* p) { return (uint32_t)p[0] | ((uint32_t)p[1] << 8); }
 inline uint32_t npkRd32(const uint8_t* p) { return npkRd16(p) | (npkRd16(p + 2) << 16); }
-inline void npkWr16(uint8_t* p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
-inline void npkWr32(uint8_t* p, uint32_t v) { npkWr16(p, v); npkWr16(p + 2, v >> 16); }
+inline void npkWr16(uint8_t* p, uint32_t v) {
+    p[0] = (uint8_t)v;
+    p[1] = (uint8_t)(v >> 8);
+}
+inline void npkWr32(uint8_t* p, uint32_t v) {
+    npkWr16(p, v);
+    npkWr16(p + 2, v >> 16);
+}
 
 // CRC-32 (zlib's) in steps: start from 0xFFFFFFFF, complement at the end.
 inline uint32_t npkCrcUpdate(uint32_t c, const uint8_t* d, size_t n) {
@@ -78,6 +88,6 @@ inline bool npkCrcOk(NpkSource& s, uint8_t* buf, uint32_t bufBytes) {
     return ~c == npkRd32(h + 12);
 }
 
-}  // namespace storage
+}   // namespace storage
 
 #endif

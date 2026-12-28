@@ -1,4 +1,5 @@
-// Shared by the project file tests (tests/storage/test_project_file_v10.cpp) and the loader fuzzer (tests/fuzz/fuzz_project.cpp).
+// Shared by the project file tests (tests/storage/test_project_file_v10.cpp) and the loader fuzzer
+// (tests/fuzz/fuzz_project.cpp).
 #pragma once
 #include <string.h>
 
@@ -46,8 +47,12 @@ inline std::vector<uint8_t> save(const Project& pj, const app::SampleLib* lib = 
 // So a fuzzed body gets past the check and into sanitize.
 inline void restamp(std::vector<uint8_t>& f) {
     if (f.size() < (size_t)kFileHeaderBytes) return;
-    const uint32_t size = (uint32_t)f.size(), crc = app::crc32(f.data() + kFileHeaderBytes, f.size() - kFileHeaderBytes);
-    for (int i = 0; i < 4; ++i) { f[8 + i] = (uint8_t)(size >> (8 * i)); f[12 + i] = (uint8_t)(crc >> (8 * i)); }
+    const uint32_t size = (uint32_t)f.size(),
+                   crc = app::crc32(f.data() + kFileHeaderBytes, f.size() - kFileHeaderBytes);
+    for (int i = 0; i < 4; ++i) {
+        f[8 + i] = (uint8_t)(size >> (8 * i));
+        f[12 + i] = (uint8_t)(crc >> (8 * i));
+    }
 }
 
 inline void makeTypical(Project& pj) {
@@ -93,8 +98,9 @@ inline void makeTypical(Project& pj) {
         sm.count = 16;
         for (int k = 0; k < sm.count; ++k) sm.s[k] = {(uint32_t)(k * 20000), 0, 127, 0, 0};
     }
-    for (int m = 0; m < 2; ++m) pj.loops[m] = {(int16_t)(m * 2 + 1), 0, 100, 1, 2, 0, 90, (int16_t)(m ? -38 : 64), 300000, 1000, 200000};
+    for (int m = 0; m < 2; ++m)
+        pj.loops[m] = {(int16_t)(m * 2 + 1), 0, 100, 1, 2, 0, 90, (int16_t)(m ? -38 : 64), 300000, 1000, 200000};
     sanitize(pj, registryParams);
 }
 
-}  // namespace v10file
+}   // namespace v10file

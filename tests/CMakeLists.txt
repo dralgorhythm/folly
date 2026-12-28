@@ -217,7 +217,7 @@ target_compile_definitions(param_ids_test PRIVATE DBOY_PARAM_IDS="${CMAKE_CURREN
 target_compile_options(param_ids_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME param_ids COMMAND param_ids_test)
 
-# The role table (firmware/src/app/Roles.h, design 16.2, C04): header only, held to tests/core/ids/roles.ids.
+# The role table (firmware/src/app/Roles.h): header only, held to tests/core/ids/roles.ids.
 add_executable(roles_test app/test_roles.cpp)
 target_include_directories(roles_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/core)
 target_compile_definitions(roles_test PRIVATE DBOY_ROLE_IDS="${CMAKE_CURRENT_SOURCE_DIR}/core/ids/roles.ids")
@@ -295,7 +295,7 @@ add_test(NAME fuzz_project COMMAND fuzz_project)
 # The mode controllers (firmware/src/app/modes/) over the app::Panel boundary, with no app::Ui: a host unit test proving each is constructible from
 # PanelState + the Project/Transport/samples + the collaborators + the roles, and driving its bindings/cells and the typed lock transitions (issue #33).
 set(_panel_srcs ${FW_APP_SRCS})
-list(FILTER _panel_srcs EXCLUDE REGEX "/(Ui|UiFinds|UiKeys|UiKnock|UiMarks|UiMidi|UiMovers|UiShow|LedRules)\\.cpp$")   # the point of this test: the pages work without the Ui
+list(FILTER _panel_srcs EXCLUDE REGEX "/(Ui|UiBand|UiFinds|UiKeys|UiKnock|UiMarks|UiMidi|UiMovers|UiShow|LedRules)\\.cpp$")   # the point of this test: the pages work without the Ui
 add_executable(panel_modes_test app/test_panel_modes.cpp ${_panel_srcs} ${FW_ENGINES})
 target_include_directories(panel_modes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(panel_modes_test)
@@ -359,7 +359,8 @@ add_executable(first_time_test app/test_first_time.cpp $<FILTER:$<TARGET_PROPERT
 target_include_directories(first_time_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(first_time_test)
 target_compile_definitions(first_time_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_MANUAL="${CMAKE_CURRENT_SOURCE_DIR}/../web/manual/manual.md"
-    DBOY_MANUAL_OWED="${CMAKE_CURRENT_SOURCE_DIR}/../web/manual/owed.txt")
+    DBOY_MANUAL_OWED="${CMAKE_CURRENT_SOURCE_DIR}/../web/manual/owed.txt"
+    DBOY_WEB="${CMAKE_CURRENT_SOURCE_DIR}/../web")
 target_compile_options(first_time_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME first_time COMMAND first_time_test)
 
@@ -395,6 +396,12 @@ target_include_directories(performers_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/.
 with_engines(performers_test)
 target_compile_options(performers_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME performers COMMAND performers_test)
+# TEMP held and a kit lands inside a knob's turn, or as TEMP is let go: the landing at every instruction (tests/app/test_temp_landing.cpp)
+add_executable(temp_landing_test app/test_temp_landing.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(temp_landing_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(temp_landing_test)
+target_compile_options(temp_landing_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME temp_landing COMMAND temp_landing_test)
 # UNDO covers every change (app/Undo.h): every key and knob on every page, and long random sessions
 add_executable(undo_sweep_test app/test_undo_sweep.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(undo_sweep_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -475,14 +482,14 @@ target_compile_definitions(controls_test PRIVATE DBOY_CONTROLS_DOC="${CMAKE_CURR
 target_compile_options(controls_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME controls COMMAND controls_test)
 
-# The LED rules (app/LedRules.h, design L18): the lane keys on a real Ui as each page and held key asks, the bar clock and the peak bar.
+# The LED rules (app/LedRules.h): the lane keys on a real Ui as each page and held key asks, the bar clock and the peak bar.
 add_executable(leds_test app/test_leds.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(leds_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(leds_test)
 target_compile_options(leds_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME leds COMMAND leds_test)
 
-# The key map (app/KeyMap.h + the panel map, design section 17): docs/KEYMAP.md and the printable docs/keymap.html are generated from them
+# The key map (app/KeyMap.h): docs/KEYMAP.md and the printable docs/keymap.html are generated from them
 # and diffed here, so the page cannot go stale (DBOY_UPDATE_GOLDEN=1 tests/build/keymap_test rewrites both).
 add_executable(keymap_test app/test_keymap.cpp ../firmware/src/app/modes/Views.cpp ../firmware/src/app/SampleLib.cpp)
 target_include_directories(keymap_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -523,9 +530,10 @@ add_executable(house_test app/test_house.cpp $<FILTER:$<TARGET_PROPERTY:screens_
 add_executable(house_keys_test app/test_house_keys.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 add_executable(arrows_test app/test_arrows.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 add_executable(lane_keys_test app/test_lane_keys.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+add_executable(everybody_test app/test_everybody.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 add_executable(house_hands_test app/test_house_hands.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 add_executable(house_edits_test app/test_house_edits.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
-foreach(_t screen_budget_house house house_keys arrows lane_keys house_hands house_edits)
+foreach(_t screen_budget_house house house_keys arrows lane_keys everybody house_hands house_edits)
     target_include_directories(${_t}_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
     with_engines(${_t}_test)
     target_compile_definitions(${_t}_test PRIVATE $<$<STREQUAL:${_t},screen_budget_house>:DBOY_LCD_FAKE_BUS=1> $<$<STREQUAL:${_t},screen_budget_house>:BUDGET_HOUSE=1> DBOY_LEDGER="${CMAKE_CURRENT_SOURCE_DIR}/../docs/LEDGER.md")
@@ -609,7 +617,7 @@ file(GLOB FX_LANE_SRCS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware
 add_executable(render_song app/render_song.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES}
     ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp ../firmware/src/audio/InstrumentMovers.cpp
     ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp ../firmware/src/fx/MixGrit.cpp)
-target_sources(render_song PRIVATE ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp)
+target_sources(render_song PRIVATE ../firmware/src/audio/EngineLanes.cpp)
 target_include_directories(render_song PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(render_song PRIVATE fw_dsp)
 target_compile_options(render_song PRIVATE -Wall -Wextra -Wno-unused-parameter)
@@ -747,7 +755,7 @@ set_tests_properties(bank_preset PROPERTIES FIXTURES_REQUIRED banks_small)
 add_executable(audio_test app/test_audio.cpp ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/SongExport.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES}
     ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp ../firmware/src/audio/InstrumentMovers.cpp
     ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp ../firmware/src/fx/MixGrit.cpp)
-target_sources(audio_test PRIVATE ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp)
+target_sources(audio_test PRIVATE ../firmware/src/audio/EngineLanes.cpp)
 target_include_directories(audio_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(audio_test PRIVATE fw_dsp)
 target_compile_options(audio_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
@@ -785,7 +793,7 @@ add_test(NAME sound_ids COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/sound_ids.
 add_test(NAME knob_names COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/knob_names.sh)   # control clarity: knobs are named by label, never numbered (ceiling only goes down)
 add_test(NAME key_names COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/key_names.sh)   # the device names a key by the symbol printed on it
 add_test(NAME fx_params_reach COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/fx_params_reach.sh)   # #1429: no header includes app/FxParams.h, which changes most days
-add_test(NAME toasts COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/toasts.sh)   # design 11.5: every toast is a row of app/Toasts.h (4 words, 24 characters)
+add_test(NAME toasts COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/toasts.sh)   # every toast is a row of app/Toasts.h (4 words, 24 characters)
 add_test(NAME sync_gate COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/sync_gate.sh)   # #2126: SYNC OUT's ring stays low, so a mono plug joins two low pins
 add_test(NAME amber COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/amber.sh)   # amber means only that something waits
 # web/www/web-state.js: the page's reading of wb_state, made from web/src/WebState.def (tools/gen_web_state.cpp; check_all.sh checks it)
@@ -799,7 +807,7 @@ target_compile_options(web_state PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # only. DBOY_UPDATE_GOLDEN=1 rewrites them (and needs its reason in the pull request).
 set(AUDIO_GOLDEN_SRCS audio/test_audio_golden.cpp ${_engine_srcs} ${FW_MODEL_SRCS} ${FW_ENGINES}
     ../firmware/src/app/Sequencer.cpp ../firmware/src/app/SequencerRide.cpp ../firmware/src/app/Harmony.cpp ../firmware/src/app/WorldSlots.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp
-    ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp ../firmware/src/audio/InstrumentMovers.cpp ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp
+    ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp ../firmware/src/audio/InstrumentMovers.cpp ../firmware/src/audio/EngineLanes.cpp
     ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp ../firmware/src/fx/MixGrit.cpp)
 add_executable(audio_golden_test ${AUDIO_GOLDEN_SRCS})
 target_include_directories(audio_golden_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
@@ -946,7 +954,7 @@ endif()
 
 # The effects section on the stress scene in the board's effects configuration (tests/fx/fx_cost.cpp): the DSP in float, the cores at half
 # rate as the board has them, single-precision literals. A cost bench (ns here, instructions under callgrind) and the render a
-# cost change is held to: fx_cost_render compares it with tests/fx/golden (60 dB, the "same sound" line of design section 12.3).
+# cost change is held to: fx_cost_render compares it with tests/fx/golden (60 dB, the "same sound" line).
 set(FX_SRCS ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp
     ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp ../firmware/src/fx/MixGrit.cpp ../firmware/src/engines/Colour.cpp)
 set(FX_DSP_SRCS ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/GampEffect.cpp ${FORK_DSP}/src/Svf.cpp)

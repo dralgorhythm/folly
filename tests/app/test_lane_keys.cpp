@@ -1,6 +1,7 @@
-// The ten lane keys are the lanes, on every page. Every key on every page of every key, stopped and playing, with REC and without: a plain press picks the
-// lane and plays it (on the mix it only picks), nine dots and a press picks it in silence, and neither writes anything without REC. They change only while
-// another key is held, or when nine dots with STEPS, the fork, I or the wave turns them, and they come back.
+// The ten lane keys are the lanes, on every page. Every key on every page of every key, stopped and playing, with REC
+// and without: a plain press picks the lane and plays it (on the mix it only picks), nine dots and a press picks it in
+// silence, and neither writes anything without REC. They change only while another key is held, or when nine dots with
+// STEPS, the fork, I or the wave turns them, and they come back.
 //   ctest --test-dir tests/build -R '^lane_keys$'
 #include <stdio.h>
 
@@ -14,22 +15,50 @@ using namespace app;
 
 namespace {
 int fails = 0, checks = 0;
-void ok(bool b, const std::string& what) { ++checks; if (!b) { printf("FAIL %s\n", what.c_str()); ++fails; } }
+void ok(bool b, const std::string& what) {
+    ++checks;
+    if (!b) {
+        printf("FAIL %s\n", what.c_str());
+        ++fails;
+    }
+}
 
 struct Hands : Rig {
-    void rest(int ms = 400) { for (int i = 0; i < ms / 20; ++i) { sv.now += 20; ui->tick(); } }
-    void press(Key k) { key(k); rest(); }
-    void with(Key held, Key k) { ui->keyDown(held); key(k); ui->keyUp(held); rest(); }
-    int struck() {   // the lane that was struck since the last look, 1 to 10; 0: none; 99: something else, or more than one
+    void rest(int ms = 400) {
+        for (int i = 0; i < ms / 20; ++i) {
+            sv.now += 20;
+            ui->tick();
+        }
+    }
+    void press(Key k) {
+        key(k);
+        rest();
+    }
+    void with(Key held, Key k) {
+        ui->keyDown(held);
+        key(k);
+        ui->keyUp(held);
+        rest();
+    }
+    // the lane that was struck since the last look, 1 to 10; 0: none; 99: something else, or more than one
+    int struck() {
         int got = 0;
-        for (LiveHit h; tp.live.pop(h);) { if (h.up) continue; got = got || h.lane >= cap::kLanes || h.notch != kLiveBase ? 99 : h.lane + 1; }
+        for (LiveHit h; tp.live.pop(h);) {
+            if (h.up) continue;
+            got = got || h.lane >= cap::kLanes || h.notch != kLiveBase ? 99 : h.lane + 1;
+        }
         return got;
     }
-    void lane(int i) { ui->layerDown(i); ui->layerUp(i); }
+    void lane(int i) {
+        ui->layerDown(i);
+        ui->layerUp(i);
+    }
     uint32_t mark() { return projectMark(ui->clean()); }
 };
 
-std::string nameOfPage(const ViewRow& row, int face, bool playing) { return std::string(row.name) + " page " + std::to_string(face + 1) + (playing ? ", playing" : ""); }
+std::string nameOfPage(const ViewRow& row, int face, bool playing) {
+    return std::string(row.name) + " page " + std::to_string(face + 1) + (playing ? ", playing" : "");
+}
 
 bool open(Hands& r, const ViewRow& row, int face, bool playing) {
     makeDemo(*r.pj);
@@ -52,53 +81,113 @@ void page(const ViewRow& row, int face, bool playing) {
         r.lane(i);
         const int heard = r.struck();
         ok(r.ui->sel() == i, who + " picks its lane");
-        ok(heard == (mix ? 0 : i + 1), who + (mix ? " is silent" : " plays its lane") + ", not " + std::to_string(heard));
+        ok(heard == (mix ? 0 : i + 1),
+           who + (mix ? " is silent" : " plays its lane") + ", not " + std::to_string(heard));
         ok(r.ui->place() == at && r.mark() == song, who + " changes nothing else");
         ok(leds::laneKeys(leds::ledView(*r.ui, r.sv.now)) >> i & 1 || r.ui->mode() == Mode::Movers, who + " is lit");
         const int next = (i + 3) % cap::kLanes;
         r.ui->keyDown(Key::Shift);
         r.lane(next);
         r.ui->keyUp(Key::Shift);
-        ok(r.ui->sel() == next && !r.struck() && r.mark() == song, who + ", then another with nine dots: picked, and not a sound");
+        ok(r.ui->sel() == next && !r.struck() && r.mark() == song,
+           who + ", then another with nine dots: picked, and not a sound");
     }
 }
 
 // A page's way in, and its way back
 void turned() {
-    static constexpr struct { Key key; KeysAre are; Place at; } kTurns[] = {
-        {Key::Sub, KeysAre::Steps, Place::Step}, {Key::Osc2, KeysAre::Notes, Place::Notes}, {Key::Info, KeysAre::Chords, Place::Info}};
-    for (const auto& t : kTurns) for (const bool playing : {false, true}) {
-        const std::string who = std::string("nine dots + ") + viewOf(t.at).name + (playing ? ", playing" : "");
-        const auto start = [&](Hands& r) { open(r, viewOf(Place::Home), 0, playing); r.with(Key::Shift, t.key); };
-        { Hands r; start(r); ok(r.ui->keysAre() == t.are && r.ui->place() == t.at, who + ": its page, and its keys"); r.with(Key::Shift, t.key); ok(r.ui->keysAre() == KeysAre::Lanes && r.ui->place() == t.at, who + " again: lanes, on the same page"); }
-        { Hands r; start(r); r.press(Key::Lane); ok(r.ui->keysAre() == KeysAre::Lanes, who + ", L: lanes"); r.press(viewOf(t.at).key); ok(r.ui->keysAre() == KeysAre::Lanes, who + ", L, and its page again: still lanes"); }
-        { Hands r; start(r); r.press(Key::Mixer); r.press(viewOf(t.at).key); ok(r.ui->keysAre() == KeysAre::Lanes, who + ": another page ends it"); }
-        { Hands r; start(r); r.ui->keyDown(Key::Lane); r.rest(); r.lane(2); r.ui->keyUp(Key::Lane); r.rest(); ok(r.ui->keysAre() == t.are, who + ": L held for a Ground doesn't"); }
-        { Hands r; start(r); r.press(playing ? Key::Stop : Key::Play); ok(r.ui->keysAre() == t.are, who + ": nor does PLAY or STOP"); r.press(Key::Rec); ok(r.ui->keysAre() == t.are, who + ": nor REC"); }
-        { Hands r; start(r); r.struck(); r.ui->keyDown(Key::Mute); r.lane(4); r.ui->keyUp(Key::Mute); ok(!r.struck() && r.ui->keysAre() == t.are, who + ": M held has them meanwhile"); }
-        {   // the first key counts at once, with nine dots still down
-            Hands r;
-            open(r, viewOf(Place::Home), 0, playing);
-            const int was = r.ui->sel();
-            r.ui->keyDown(Key::Shift);
-            r.key(t.key);
-            r.lane(4);
-            r.ui->keyUp(Key::Shift);
-            ok(r.ui->sel() == was, who + ", not let go, and a key: no lane is picked");
+    static constexpr struct {
+        Key key;
+        KeysAre are;
+        Place at;
+    } kTurns[] = {{Key::Sub, KeysAre::Steps, Place::Step},
+                  {Key::Osc2, KeysAre::Notes, Place::Notes},
+                  {Key::Info, KeysAre::Chords, Place::Info}};
+    for (const auto& t : kTurns)
+        for (const bool playing : {false, true}) {
+            const std::string who = std::string("nine dots + ") + viewOf(t.at).name + (playing ? ", playing" : "");
+            const auto start = [&](Hands& r) {
+                open(r, viewOf(Place::Home), 0, playing);
+                r.with(Key::Shift, t.key);
+            };
+            {
+                Hands r;
+                start(r);
+                ok(r.ui->keysAre() == t.are && r.ui->place() == t.at, who + ": its page, and its keys");
+                r.with(Key::Shift, t.key);
+                ok(r.ui->keysAre() == KeysAre::Lanes && r.ui->place() == t.at, who + " again: lanes, on the same page");
+            }
+            {
+                Hands r;
+                start(r);
+                r.press(Key::Lane);
+                ok(r.ui->keysAre() == KeysAre::Lanes, who + ", L: lanes");
+                r.press(viewOf(t.at).key);
+                ok(r.ui->keysAre() == KeysAre::Lanes, who + ", L, and its page again: still lanes");
+            }
+            {
+                Hands r;
+                start(r);
+                r.press(Key::Mixer);
+                r.press(viewOf(t.at).key);
+                ok(r.ui->keysAre() == KeysAre::Lanes, who + ": another page ends it");
+            }
+            {
+                Hands r;
+                start(r);
+                r.ui->keyDown(Key::Lane);
+                r.rest();
+                r.lane(2);
+                r.ui->keyUp(Key::Lane);
+                r.rest();
+                ok(r.ui->keysAre() == t.are, who + ": L held for a Ground doesn't");
+            }
+            {
+                Hands r;
+                start(r);
+                r.press(playing ? Key::Stop : Key::Play);
+                ok(r.ui->keysAre() == t.are, who + ": nor does PLAY or STOP");
+                r.press(Key::Rec);
+                ok(r.ui->keysAre() == t.are, who + ": nor REC");
+            }
+            {
+                Hands r;
+                start(r);
+                r.struck();
+                r.ui->keyDown(Key::Mute);
+                r.lane(4);
+                r.ui->keyUp(Key::Mute);
+                ok(!r.struck() && r.ui->keysAre() == t.are, who + ": M held has them meanwhile");
+            }
+            {   // the first key counts at once, with nine dots still down
+                Hands r;
+                open(r, viewOf(Place::Home), 0, playing);
+                const int was = r.ui->sel();
+                r.ui->keyDown(Key::Shift);
+                r.key(t.key);
+                r.lane(4);
+                r.ui->keyUp(Key::Shift);
+                ok(r.ui->sel() == was, who + ", not let go, and a key: no lane is picked");
+            }
+            if (t.are != KeysAre::Notes) {
+                Hands r;
+                start(r);
+                r.struck();
+                r.ui->keyDown(Key::Shift);
+                r.lane(6);
+                r.ui->keyUp(Key::Shift);
+                ok(r.ui->sel() == 6 && !r.struck() && r.ui->keysAre() == t.are,
+                   who + ": nine dots picks a lane in silence there too");
+            }
         }
-        if (t.are != KeysAre::Notes) {
-            Hands r;
-            start(r);
-            r.struck();
-            r.ui->keyDown(Key::Shift); r.lane(6); r.ui->keyUp(Key::Shift);
-            ok(r.ui->sel() == 6 && !r.struck() && r.ui->keysAre() == t.are, who + ": nine dots picks a lane in silence there too");
-        }
-    }
     Hands r;   // notes come along to the pages of the sound, and not to the mix
     open(r, viewOf(Place::Excite), 0, false);
     r.with(Key::Shift, Key::Osc2);
     ok(r.ui->place() == Place::Excite && r.ui->keysOn(), "nine dots + the fork on EXCITE: the page stays");
-    for (const Key k : {Key::Flt2, Key::Grit, Key::Amp, Key::ModK, Key::PartK, Key::Osc2}) { r.press(k); ok(r.ui->keysOn(), std::string("notes come along to ") + viewOf(r.ui->place()).name); }
+    for (const Key k : {Key::Flt2, Key::Grit, Key::Amp, Key::ModK, Key::PartK, Key::Osc2}) {
+        r.press(k);
+        ok(r.ui->keysOn(), std::string("notes come along to ") + viewOf(r.ui->place()).name);
+    }
     r.press(Key::Mixer);
     ok(!r.ui->keysOn(), "not to MIX");
     r.press(Key::Flt1);
@@ -106,10 +195,53 @@ void turned() {
 }
 
 void held() {
-    { Hands r; open(r, viewOf(Place::Home), 0, false); const uint32_t song = r.mark(); r.ui->keyDown(Key::Sub); r.rest(); r.lane(2); ok(r.mark() != song && !r.struck() && r.ui->sel() == 0, "STEPS held: a step, and no lane"); r.ui->keyUp(Key::Sub); r.rest(); ok(r.ui->place() == Place::Home && r.ui->keysAre() == KeysAre::Lanes, "let go: HOME, and lanes"); }
-    { Hands r; open(r, viewOf(Place::Step), 0, false); const uint32_t song = r.mark(); r.ui->keyDown(Key::Sub); r.lane(2); r.ui->keyUp(Key::Sub); r.rest(); ok(r.mark() != song && r.ui->place() == Place::Step && r.ui->keysAre() == KeysAre::Lanes, "on STEPS too, and it stays there"); }
-    { Hands r; open(r, viewOf(Place::Excite), 0, false); r.ui->keyDown(Key::Osc2); r.rest(); r.lane(2); ok(r.struck() == 99 && r.ui->sel() == 0 && r.ui->place() == Place::Excite, "the fork held on EXCITE: a note, over its own knobs"); r.ui->keyUp(Key::Osc2); r.rest(); ok(r.ui->place() == Place::Excite && r.ui->keysAre() == KeysAre::Lanes, "let go: still EXCITE, and lanes"); r.press(Key::Osc2); ok(r.ui->place() == Place::Notes, "tapped, the fork opens NOTES"); }
-    { Hands r; open(r, viewOf(Place::Deck), 0, false); r.ui->keyDown(Key::Glob); r.lane(1); ok(r.tp.cards.idAt(CardSlot::When) || r.tp.cards.idAt(CardSlot::What) || r.tp.cards.idAt(CardSlot::Where) || !r.pj->hand[1], "top M held: a card"); r.ui->keyUp(Key::Glob); }
+    {
+        Hands r;
+        open(r, viewOf(Place::Home), 0, false);
+        const uint32_t song = r.mark();
+        r.ui->keyDown(Key::Sub);
+        r.rest();
+        r.lane(2);
+        ok(r.mark() != song && !r.struck() && r.ui->sel() == 0, "STEPS held: a step, and no lane");
+        r.ui->keyUp(Key::Sub);
+        r.rest();
+        ok(r.ui->place() == Place::Home && r.ui->keysAre() == KeysAre::Lanes, "let go: HOME, and lanes");
+    }
+    {
+        Hands r;
+        open(r, viewOf(Place::Step), 0, false);
+        const uint32_t song = r.mark();
+        r.ui->keyDown(Key::Sub);
+        r.lane(2);
+        r.ui->keyUp(Key::Sub);
+        r.rest();
+        ok(r.mark() != song && r.ui->place() == Place::Step && r.ui->keysAre() == KeysAre::Lanes,
+           "on STEPS too, and it stays there");
+    }
+    {
+        Hands r;
+        open(r, viewOf(Place::Excite), 0, false);
+        r.ui->keyDown(Key::Osc2);
+        r.rest();
+        r.lane(2);
+        ok(r.struck() == 99 && r.ui->sel() == 0 && r.ui->place() == Place::Excite,
+           "the fork held on EXCITE: a note, over its own knobs");
+        r.ui->keyUp(Key::Osc2);
+        r.rest();
+        ok(r.ui->place() == Place::Excite && r.ui->keysAre() == KeysAre::Lanes, "let go: still EXCITE, and lanes");
+        r.press(Key::Osc2);
+        ok(r.ui->place() == Place::Notes, "tapped, the fork opens NOTES");
+    }
+    {
+        Hands r;
+        open(r, viewOf(Place::Deck), 0, false);
+        r.ui->keyDown(Key::Glob);
+        r.lane(1);
+        ok(r.tp.cards.idAt(CardSlot::When) || r.tp.cards.idAt(CardSlot::What) || r.tp.cards.idAt(CardSlot::Where) ||
+               !r.pj->hand[1],
+           "top M held: a card");
+        r.ui->keyUp(Key::Glob);
+    }
 }
 
 // What is written: nothing without REC but steps
@@ -121,9 +253,19 @@ void written() {
         if (rec) r.press(Key::Rec);
         r.with(Key::Shift, Key::Info);
         r.lane(3);
-        ok((r.mark() != song) == rec, rec ? "a chord with REC on, stopped: written" : "a chord without REC: heard, not written");
-        r.lane(8); r.lane(9);
-        ok(r.pj->key == Hands().pj->key || r.pj->key == [] { Hands d; makeDemo(*d.pj); return d.pj->key; }(), "keys 9 and 10 leave the song's key alone");
+        ok((r.mark() != song) == rec,
+           rec ? "a chord with REC on, stopped: written" : "a chord without REC: heard, not written");
+        r.lane(8);
+        r.lane(9);
+        ok(
+            r.pj->key == Hands().pj->key ||
+                r.pj->key ==
+                    [] {
+                        Hands d;
+                        makeDemo(*d.pj);
+                        return d.pj->key;
+                    }(),
+            "keys 9 and 10 leave the song's key alone");
     }
     for (const Place p : {Place::Home, Place::World, Place::Memory, Place::Step}) {
         Hands r;
@@ -132,18 +274,56 @@ void written() {
         r.struck();
         r.ui->layerDown(2);
         LiveHit h;
-        ok(r.tp.live.pop(h) && h.lane == 2 && h.rec, std::string("REC on, playing: a lane is recorded on ") + viewOf(p).name);
+        ok(r.tp.live.pop(h) && h.lane == 2 && h.rec,
+           std::string("REC on, playing: a lane is recorded on ") + viewOf(p).name);
         ok(r.ui->recWritesHere(), std::string("and the strip says so on ") + viewOf(p).name);
     }
 }
-}  // namespace
+
+// A note under a finger while the ten keys turn to something else: its key up still ends it, on its own lane
+void letGo() {
+    static constexpr struct {
+        Key key;
+        const char* name;
+    } kThen[] = {{Key::Sub, "STEPS"}, {Key::Mixer, "MIX"},  {Key::Osc2, "NOTES"}, {Key::Info, "HARMONY"},
+                 {Key::Glob, "HAND"}, {Key::Lane, "L"},     {Key::Rec, "REC"},    {Key::Stop, "STOP"},
+                 {Key::Play, "PLAY"}, {Key::Spare, "KNOBS"}};
+    for (const bool playing : {false, true})
+        for (const bool rec : {false, true})
+            for (const auto& then : kThen)
+                for (const bool dots : {false, true}) {
+                    Hands r;
+                    open(r, viewOf(Place::Home), 0, playing);
+                    r.with(Key::Shift, Key::Osc2);
+                    if (rec) r.press(Key::Rec);
+                    r.struck();
+                    r.ui->layerDown(3);
+                    LiveHit down, up;
+                    const std::string who = std::string("a note held, then ") + (dots ? "nine dots + " : "") +
+                        then.name + (rec ? ", REC" : "") + (playing ? ", playing" : "");
+                    if (!r.tp.live.pop(down) || down.key == LiveHit::kNoKey) {
+                        ok(false, who + ": it sounds until the key is up");
+                        continue;
+                    }
+                    if (dots) r.with(Key::Shift, then.key);
+                    else r.press(then.key);
+                    r.ui->layerUp(3);
+                    bool ended = false;
+                    while (r.tp.live.pop(up)) ended |= up.up && up.key == down.key && up.lane == down.lane;
+                    ok(ended, who + ": it ends");
+                }
+}
+}   // namespace
 
 int main() {
     int pages = 0;
     for (int v = 0; v < kViewCount; ++v)
         for (int face = 0; face < 8; ++face) {
             if (kViews[v].place == Place::Rec) continue;
-            { Hands r; if (!open(r, kViews[v], face, false)) break; }
+            {
+                Hands r;
+                if (!open(r, kViews[v], face, false)) break;
+            }
             ++pages;
             for (const bool playing : {false, true}) page(kViews[v], face, playing);
         }
@@ -151,6 +331,7 @@ int main() {
     turned();
     held();
     written();
+    letGo();
     printf("lane_keys: %d checks on %d pages, %d failed\n", checks, pages, fails);
     return fails ? 1 : 0;
 }

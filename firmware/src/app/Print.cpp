@@ -9,8 +9,9 @@
 
 namespace app {
 
-static constexpr int kHalfStep = cap::kTicksPerStep / 2;   // a hit belongs to the nearest step: −12..+11 ticks round it (lim::kMicro)
-static_assert(lim::kMicro.lo == -kHalfStep && lim::kMicro.hi == kHalfStep - 1, "the print offset is the step's timing offset (C1 §1.6)");
+static constexpr int kHalfStep = cap::kTicksPerStep / 2;   // -12..+11 ticks round the step (lim::kMicro)
+static_assert(lim::kMicro.lo == -kHalfStep && lim::kMicro.hi == kHalfStep - 1,
+              "the print offset is the step's timing offset (C1 §1.6)");
 
 void planPrint(const HitRing& ring, int ground, int lane, int groundSteps, int gate, PrintPlan& out, int32_t end) {
     const int window = groundSteps > 0 ? groundSteps : 1;
@@ -22,17 +23,20 @@ void planPrint(const HitRing& ring, int ground, int lane, int groundSteps, int g
         freshStep(out.steps[j], gate);
         out.src[j] = kNoStep;
     }
-    const int32_t last = ring.lastStep();   // the step just read, and its place in the Ground
+    const int32_t last = ring.lastStep();   // the step just read
     if (last < 0) return;
     if (end == kNow) end = last;
     const int endPos = ring.lastPos() - (int)(last - end);
-    for (int32_t at = end - window + 1; at <= end; ++at) {   // (a hit queued ahead has not played)
-        const int pos = ((endPos - (int)(end - at)) % window + window) % window;   // its place in the Ground
-        ring.eachAt(lane, ring.source(lane, at), [&](const RingHit& h) {           // (a lane a card repeats: what it repeats there)
-            if (pos >= out.len) { ++out.cut; return; }
+    for (int32_t at = end - window + 1; at <= end; ++at) {
+        const int pos = ((endPos - (int)(end - at)) % window + window) % window;
+        ring.eachAt(lane, ring.source(lane, at), [&](const RingHit& h) {   // a lane a card repeats: its source
+            if (pos >= out.len) {
+                ++out.cut;
+                return;
+            }
             const uint8_t src = ringGround(h) == ground ? ringStep(h) : kNoStep;
-            if (stepOn(out.steps[pos])) {   // two in one step: the lane's own before a World's or a leader's, then the harder one
-                out.merged += ringMicro(h) != out.steps[pos].micro;   // (on the same tick they were one hit to the ear)
+            if (stepOn(out.steps[pos])) {   // two in one step: the lane's own first, then the harder
+                out.merged += ringMicro(h) != out.steps[pos].micro;   // on the same tick they were one hit to the ear
                 const bool own = src != kNoStep, had = out.src[pos] != kNoStep;
                 if (own != had ? had : ringVel(h) <= out.steps[pos].vel) return;
             } else ++out.hits;
@@ -43,7 +47,7 @@ void planPrint(const HitRing& ring, int ground, int lane, int groundSteps, int g
     }
 }
 
-// The old locks of lane step `src` (pool position `from`): where they start in the sorted snapshot, and how many.
+// The old locks at pool position `from`: start in the sorted snapshot, and count.
 static int locksOf(const StepLock* locks, int n, int from, int* first) {
     int lo = 0, hi = n;
     while (lo < hi) {
@@ -57,9 +61,10 @@ static int locksOf(const StepLock* locks, int n, int from, int* first) {
     return k - lo;
 }
 
-int applyPrint(const Project& pj, Ground& g, int lane, const PrintPlan& p, const StepLock* oldLocks, int nOldLocks, const Ground* from) {
-    // The notes as steps store them (issue 1935, app/Spelling.h). A hit of one of the lane's own steps kept that step's note: its marks are the
-    // old step's. Any other kept a position: it is written over the chord at its new step, on the lane's grid (a leader's: semitones over ROOT).
+int applyPrint(const Project& pj, Ground& g, int lane, const PrintPlan& p, const StepLock* oldLocks, int nOldLocks,
+               const Ground* from) {
+    // As steps store notes (app/Spelling.h). A hit of the lane's own steps kept its note and marks; any other kept a
+    // position, written over the chord at its new step (a leader's: semitones over ROOT).
     const Ground& old = from ? *from : g;
     const LaneHead was = old.lanes[lane];
     uint8_t marks[cap::kMaxSteps];
@@ -70,7 +75,7 @@ int applyPrint(const Project& pj, Ground& g, int lane, const PrintPlan& p, const
     }
     memcpy(&g.steps[stepPos(lane, 0)], p.steps, sizeof(p.steps));
     LaneHead& h = g.lanes[lane];
-    if (own) h.home = was.home;   // (its own notes stay where they were written)
+    if (own) h.home = was.home;
     else homeLane(pj, g, lane);
     const Follow grid = heardFrom(was) == SRC_FOLLOW ? Follow::Free : gridOf(lensOf(pj, h, lane));
     for (int j = 0; j < cap::kMaxSteps; ++j) {
@@ -78,16 +83,18 @@ int applyPrint(const Project& pj, Ground& g, int lane, const PrintPlan& p, const
         if (!stepOn(s)) continue;
         if (p.positions >> j & 1) {
             const lens::Spelt sp = lens::atNotch(phraseNotch(s), grid, laneHome(h), tagAt(g, j));
-            setStepNote(s, lens::held8(sp.note + phraseAbove(s)));   // (and the semitone a Phrase's note had beside it, as setStepNotch writes one)
+            // and a Phrase's semitone, as setStepNotch writes it
+            setStepNote(s, lens::held8(sp.note + phraseAbove(s)));
             setStepMarks(s, sp.marks);
-        } else if (lens::written(marks[j])) setStepMarks(s, lens::tagged(marks[j]) ? marks[j] : (uint8_t)(marks[j] | tagAt(g, j)));
-        else setStepMarks(s, 0);   // (a rhythm's hit on a step no hand wrote: it is the resting position still)
+        } else if (lens::written(marks[j]))
+            setStepMarks(s, lens::tagged(marks[j]) ? marks[j] : (uint8_t)(marks[j] | tagAt(g, j)));
+        else setStepMarks(s, 0);   // a rhythm's hit on an unwritten step: still the resting position
     }
-    setSource(h, SRC_STEPS);   // frozen to steps
-    if (was.over) h.combine = COMB_WORLD;   // (what a World played is in the steps now: given back to it, the lane rests them, or it would sound twice)
-    h.rests = 0;   // (what THIN rested was not heard, so it is not here)
-    setStepRate(h, PR_NORMAL);   // (as they were heard)
-    setRide(h, 0);   // (the order it rode is in the steps now)
+    setSource(h, SRC_STEPS);
+    if (was.over) h.combine = COMB_WORLD;   // given back to its World, the lane rests them, or it would sound twice
+    h.rests = 0;   // what THIN rested was not heard, so it is not here
+    setStepRate(h, PR_NORMAL);
+    setRide(h, 0);   // the order is in the steps now
     h.len = (uint8_t)p.len;
     h.lenAway = 0;
     h.euK = h.euR = 0;
@@ -97,7 +104,7 @@ int applyPrint(const Project& pj, Ground& g, int lane, const PrintPlan& p, const
     int room = want;
     StepLock* out = &g.locks[openLaneLocks(g, lane, &room)];
     int put = 0;
-    for (int j = 0; j < p.len && put < room; ++j) {   // in step order, each step's locks in key order: the pool stays sorted
+    for (int j = 0; j < p.len && put < room; ++j) {   // in step, then key order: the pool must stay sorted
         if (p.src[j] == kNoStep) continue;
         for (int k = 0, n = locksOf(oldLocks, nOldLocks, stepPos(lane, p.src[j]), &first); k < n && put < room; ++k) {
             out[put] = oldLocks[first + k];
@@ -115,10 +122,10 @@ void keepBegins(Ground& out) {
 int keepLane(const Project& pj, const Ground& was, Ground& out, int lane, PrintPlan& p) {
     const LaneHead& h = was.lanes[lane];
     const Phrase* const ph = heardFrom(h) == SRC_PHRASE ? phraseAt(pj, h.phrase) : nullptr;
-    for (int j = 0; ph && j < p.len; ++j) p.src[j] = kNoStep;   // (a phrase holds no locks: the lane's own steps are not heard)
+    for (int j = 0; ph && j < p.len; ++j) p.src[j] = kNoStep;   // the lane's own locks are not heard
     int lost = applyPrint(pj, out, lane, p, was.locks, was.nLocks, &was);
     out.lanes[lane].energy = ER_OFF;
-    for (int j = 0; ph && ph->kind == (uint8_t)Role::Chord && j < p.len; ++j)   // (a chord phrase's hits are chords: a chord lock each)
+    for (int j = 0; ph && ph->kind == (uint8_t)Role::Chord && j < p.len; ++j)   // a chord phrase: a chord lock a hit
         if (stepOn(p.steps[j]) && !setLock(out, stepPos(lane, j), (uint8_t)(kLockStep + LS_CHORD), 1)) ++lost;
     return lost;
 }
@@ -154,7 +161,7 @@ void planPhrasePrint(const Phrase& ph, const LaneHead& h, PrintPlan& out, const 
         }
         if (!stepOn(s)) continue;
         out.steps[i] = s;
-        out.positions |= 1ull << i;   // (a phrase's notes are positions)
+        out.positions |= 1ull << i;
         ++out.hits;
     }
 }
@@ -169,23 +176,29 @@ int stepsToPhrase(const Project& pj, const Ground& g, int lane, uint8_t role, bo
         s = stepAt(g, lane, i);
         int first = 0;
         const int n = findLocks(g, stepPos(lane, i), &first);
-        bool single = !g.lanes[lane].arp.mode;   // (a chord or an arpeggio is the harmony at its position: no semitone beside it)
-        for (int k = first; k < first + n; ++k) single = single && !(g.locks[k].key == kLockStep + LS_CHORD && g.locks[k].value);
-        const NotchBeside at = stepBeside(pj, g, lane, s, single);   // (a phrase's note is a position, as the lane counted it, and the semitone it was beside it)
+        bool single = !g.lanes[lane].arp.mode;   // a chord or an arpeggio has no semitone beside it
+        for (int k = first; k < first + n; ++k)
+            single = single && !(g.locks[k].key == kLockStep + LS_CHORD && g.locks[k].value);
+        // a position as the lane counted it, and the semitone beside it
+        const NotchBeside at = stepBeside(pj, g, lane, s, single);
         setPhraseNotch(s, clampi(at.notch, lim::kNote.lo, lim::kNote.hi), at.above);
         const bool on = stepPlays(g, lane, i, false);
         setStepOn(s, on);
         if (!on) continue;
         ++hits;
         lost += n;
-        for (int k = first; k < first + n; ++k) chords += g.locks[k].key == kLockStep + LS_CHORD && g.locks[k].value == 1;   // (what PRINT writes for a chord phrase)
+        // as PRINT writes a chord phrase
+        for (int k = first; k < first + n; ++k)
+            chords += g.locks[k].key == kLockStep + LS_CHORD && g.locks[k].value == 1;
     }
     Role kind = roleDesc(role).phraseKind;
-    if (chords && chords == hits) { kind = Role::Chord; lost -= chords; }
-    else if (kind == Role::Chord) kind = Role::Arp;   // (single notes: a CHORD phrase would play each as a chord)
+    if (chords && chords == hits) {
+        kind = Role::Chord;
+        lost -= chords;
+    } else if (kind == Role::Chord) kind = Role::Arp;   // single notes: CHORD would play each as a chord
     else if (kind == Role::None) kind = sampler ? Role::Perc : Role::Lead;
     out.kind = (uint8_t)kind;
     return hits;
 }
 
-}  // namespace app
+}   // namespace app

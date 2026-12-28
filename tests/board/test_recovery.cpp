@@ -1,21 +1,27 @@
-// board/Recovery.h frees a bus from a chip abandoned at any clock of a transfer, and restarts a dead audio transfer. codec/Settle.h times the
-// codec.
+// board/Recovery.h frees a bus from a chip abandoned at any clock of a transfer, and restarts a dead audio transfer.
+// codec/Settle.h times the codec.
 #include <cstdio>
 
 #include "board/Recovery.h"
 #include "codec/Settle.h"
 
 static int failures = 0;
-#define CHECK(c) do { if (!(c)) { std::printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); ++failures; } } while (0)
+#define CHECK(c) \
+    do { \
+        if (!(c)) { \
+            std::printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); \
+            ++failures; \
+        } \
+    } while (0)
 
 // One chip on a two-wire bus. Open drain: a line is low if anyone pulls it.
 struct Bus {
-    bool mScl = true, mSda = true;    // true = released
+    bool mScl = true, mSda = true;   // true = released
     bool sclShort = false, sdaShort = false;
-    bool drives = false;              // the chip pulls SDA low
+    bool drives = false;   // the chip pulls SDA low
     enum { Idle, Receive, Send } state = Idle;
-    int bit = 0;                      // of the byte under way; 8 = the acknowledge
-    unsigned char data = 0;           // what the chip sends, every byte
+    int bit = 0;   // of the byte under way; 8 = the acknowledge
+    unsigned char data = 0;   // what the chip sends, every byte
     int clocks = 0, stops = 0;
     bool scl() const { return mScl && !sclShort; }
     bool sdaLine() const { return mSda && !drives && !sdaShort; }
@@ -25,16 +31,27 @@ struct Bus {
         mScl = high;
         const bool now = scl();
         if (was && !now) fall();
-        if (!was && now) { ++clocks; if (state == Send && bit == 8 && sdaLine()) state = Idle; }   // no acknowledge: it stops sending
+        // no acknowledge: it stops sending
+        if (!was && now) {
+            ++clocks;
+            if (state == Send && bit == 8 && sdaLine()) state = Idle;
+        }
     }
     void setSda(bool high) {
         const bool was = sdaLine();
         mSda = high;
         const bool now = sdaLine();
-        if (scl() && !was && now) { state = Idle; drives = false; ++stops; }   // STOP
+        if (scl() && !was && now) {
+            state = Idle;
+            drives = false;
+            ++stops;
+        }   // STOP
     }
     void fall() {
-        if (state == Idle) { drives = false; return; }
+        if (state == Idle) {
+            drives = false;
+            return;
+        }
         bit = (bit + 1) % 9;
         drives = state == Send ? bit < 8 && !((data >> (7 - bit)) & 1) : bit == 8;
     }
@@ -79,9 +96,25 @@ static void everyAbandonedTransfer() {
 }
 
 static void whatCannotBeFreed() {
-    { Bus b; b.sclShort = true; Pins p{b}; CHECK(!board::freeBus(p)); CHECK(b.mScl && b.mSda); }
-    { Bus b; b.sdaShort = true; Pins p{b}; CHECK(!board::freeBus(p)); CHECK(b.mScl && b.mSda); }
-    { Bus b; Pins p{b}; CHECK(board::freeBus(p)); }
+    {
+        Bus b;
+        b.sclShort = true;
+        Pins p{b};
+        CHECK(!board::freeBus(p));
+        CHECK(b.mScl && b.mSda);
+    }
+    {
+        Bus b;
+        b.sdaShort = true;
+        Pins p{b};
+        CHECK(!board::freeBus(p));
+        CHECK(b.mScl && b.mSda);
+    }
+    {
+        Bus b;
+        Pins p{b};
+        CHECK(board::freeBus(p));
+    }
 }
 
 static void audioWatch() {
@@ -89,14 +122,20 @@ static void audioWatch() {
     {   // healthy, through a 600 ms card read
         W w;
         uint32_t blocks = 5000, n = 0;
-        for (uint32_t ms = 4000; ms < 60000; ms += ms == 20000 ? 600 : 5) { blocks += 7; n += w.restartDue(ms, blocks, 0, true); }
+        for (uint32_t ms = 4000; ms < 60000; ms += ms == 20000 ? 600 : 5) {
+            blocks += 7;
+            n += w.restartDue(ms, blocks, 0, true);
+        }
         CHECK(n == 0);
     }
     {   // the input side stopped: restarted after kDeadMs, then every kRetryMs
         W w;
         uint32_t first = 0, n = 0;
         for (uint32_t ms = 1000; ms < 2000; ++ms)
-            if (w.restartDue(ms, 77, 0, true)) { if (!n) first = ms; ++n; }
+            if (w.restartDue(ms, 77, 0, true)) {
+                if (!n) first = ms;
+                ++n;
+            }
         CHECK(first == 1000 + W::kDeadMs);
         CHECK(n == 10);
     }
@@ -141,7 +180,10 @@ static void codecSettles() {
     uint32_t ms = 0xFFFFFFF0u;
     const auto next = [&](Due want) {   // ms until something is due
         for (uint32_t t = 0; t < 5000; ++t, ++ms)
-            if (const Due d = s.due(ms); d != Due::Nothing) { CHECK(d == want); return t; }
+            if (const Due d = s.due(ms); d != Due::Nothing) {
+                CHECK(d == want);
+                return t;
+            }
         return 5000u;
     };
     CHECK(next(Due::Nothing) == 5000);

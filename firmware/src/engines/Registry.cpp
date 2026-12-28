@@ -16,11 +16,11 @@
 
 namespace engines {
 namespace {
-const EngineDesc* const kRows[] = {&drum::kDesc, &metal::kDesc, &fm::kDesc, &modal::kDesc, &string::kDesc, &prism::kDesc, &grain::kDesc,
-    &bow::kDesc,
+const EngineDesc* const kRows[] = {
+    &drum::kDesc, &metal::kDesc, &fm::kDesc, &modal::kDesc, &string::kDesc, &prism::kDesc, &grain::kDesc, &bow::kDesc,
 };   // uniqueness and caps: tests/engines/test_drum.cpp
 constexpr int kRowCount = sizeof(kRows) / sizeof(kRows[0]);
-}  // namespace
+}   // namespace
 
 const EngineDesc* find(UnitId id) {
     for (const EngineDesc* d : kRows)
@@ -37,12 +37,19 @@ const int16_t* presetValues(const EngineDesc& d, const char* name) {
 }
 
 const ParamDef* paramsOf(UnitId id, int* count) {
-    if (id == core::unit::Colour) { *count = colour::kParams; return colour::kParamDefs; }
-    if (const fx::lane::EffectDesc* e = fx::lane::find(id)) { *count = e->nParams; return e->params; }   // a lane's effect is a unit with values too
+    if (id == core::unit::Colour) {
+        *count = colour::kParams;
+        return colour::kParamDefs;
+    }
+    // a lane's effect is a unit with values too
+    if (const fx::lane::EffectDesc* e = fx::lane::find(id)) {
+        *count = e->nParams;
+        return e->params;
+    }
     const EngineDesc* d = find(id);
     if (!d) return nullptr;
     *count = d->nParams;
     return d->params;
 }
 
-}  // namespace engines
+}   // namespace engines

@@ -1,27 +1,49 @@
-// CLEAR, INFO or MOD held while a knob turns, on every page: a knob the key can do nothing for stays where it was, INFO moves none, and UNDO, REDO
-// and a take see nothing of it.
+// CLEAR, HARMONY or MOD held while a knob turns, on every page: a knob the key can do nothing for stays where it was,
+// HARMONY moves none, and UNDO, REDO and a take see nothing of it.
 #include <memory>
 #include <string>
 
 #include "ScreenStates.h"
 
 static int checks = 0, fails = 0;
-static void ok(bool is, const std::string& what) { ++checks; if (!is && ++fails <= 40) printf("FAIL %s\n", what.c_str()); }
+static void ok(bool is, const std::string& what) {
+    ++checks;
+    if (!is && ++fails <= 40) printf("FAIL %s\n", what.c_str());
+}
 
 namespace {
-void rest(Rig& r) { for (int i = 0; i < 40; ++i) { r.sv.now += 20; r.ui->tick(); } }
-void tap(Rig& r, Key k) { r.ui->keyDown(k); r.ui->keyUp(k); r.sv.now += 700; r.ui->tick(); }
+void rest(Rig& r) {
+    for (int i = 0; i < 40; ++i) {
+        r.sv.now += 20;
+        r.ui->tick();
+    }
+}
+void tap(Rig& r, Key k) {
+    r.ui->keyDown(k);
+    r.ui->keyUp(k);
+    r.sv.now += 700;
+    r.ui->tick();
+}
 
-struct Page { int lane, place, face; bool up, lock; };
+struct Page {
+    int lane, place, face;
+    bool up, lock;
+};
 bool open(Rig& r, const Page& p) {
     dealDemo(*r.pj);
     r.sv.readsWork = false;
     r.ui->startedOn({(int16_t)0, false});
-    r.ui->keyDown(Key::Shift); r.ui->layerDown(p.lane); r.ui->layerUp(p.lane); r.ui->keyUp(Key::Shift);
+    r.ui->keyDown(Key::Shift);
+    r.ui->layerDown(p.lane);
+    r.ui->layerUp(p.lane);
+    r.ui->keyUp(Key::Shift);
     if (p.lock) {   // its lock is open on the pages after it
         setSource(r.pj->grounds[0].lanes[p.lane], SRC_STEPS);
         r.key(Key::Sub);
-        r.ui->layerDown(0); r.sv.now += 700; r.ui->tick(); r.ui->layerUp(0);
+        r.ui->layerDown(0);
+        r.sv.now += 700;
+        r.ui->tick();
+        r.ui->layerUp(0);
         if (!r.ui->lockOpen()) return false;   // a lane whose keys are notes
     }
     const ViewRow& row = viewOf((Place)p.place);
@@ -39,17 +61,29 @@ std::unique_ptr<Project> song(const Rig& r) {
 
 int refused = 0, taken = 0;
 void everyKnob(const Page& p) {
-    static constexpr struct { Key key; const char *name, *no; } kHeld[] = {{Key::Clear, "CLEAR", "HAS NO START"}, {Key::Info, "INFO", "NO CONTROLLER FOR"}, {Key::Amp, "MOD", "NO MOD ON"}};
+    static constexpr struct {
+        Key key;
+        const char *name, *no;
+    } kHeld[] = {{Key::Clear, "CLEAR", "HAS NO START"},
+                 {Key::Info, "INFO", "NO CONTROLLER FOR"},
+                 {Key::Amp, "MOD", "NO MOD ON"}};
     for (int e = 0; e < 8; ++e)
         for (int end : {0, -300, 300}) {
             auto r = std::make_unique<Rig>();
             if (!open(*r, p)) return;
-            if (end) { r->ui->turn(e, end); rest(*r); if (r->ui->place() != (Place)p.place) continue; }
+            if (end) {
+                r->ui->turn(e, end);
+                rest(*r);
+                if (r->ui->place() != (Place)p.place) continue;
+            }
             Cell c[8];
             r->ui->settle();
             r->ui->cells(c);
             if (c[e].dis || c[e].ro) continue;
-            r->pj->grounds[0].lanes[0].root ^= 1; r->ui->undoing().begin(r->sv.now); r->ui->undoing().name("X"); rest(*r);
+            r->pj->grounds[0].lanes[0].root ^= 1;
+            r->ui->undoing().begin(r->sv.now);
+            r->ui->undoing().name("X");
+            rest(*r);
             for (const auto& h : kHeld)
                 for (int way : {1, -1}) {
                     r->sv.now += 2000;
@@ -64,15 +98,23 @@ void everyKnob(const Page& p) {
                     const bool no = said.find(h.no) != std::string::npos;
                     rest(*r);
                     const auto now = song(*r);
-                    const bool still = !memcmp(was.get(), now.get(), sizeof(Project)) && r->ui->undoing().undos() == undos && r->ui->undoing().redos() == redos;
+                    const bool still = !memcmp(was.get(), now.get(), sizeof(Project)) &&
+                        r->ui->undoing().undos() == undos && r->ui->undoing().redos() == redos;
                     r->ui->keyUp(h.key);
-                    const std::string at = std::string(viewOf((Place)p.place).name) + " " + std::to_string(p.face + 1) + (p.up ? ", choosing" : "") + (p.lock ? ", a step's lock" : "") + ", lane " + std::to_string(p.lane + 1);
+                    const std::string at = std::string(viewOf((Place)p.place).name) + " " + std::to_string(p.face + 1) +
+                        (p.up ? ", choosing" : "") + (p.lock ? ", a step's lock" : "") + ", lane " +
+                        std::to_string(p.lane + 1);
                     ++(no ? refused : taken);
-                    ok(still || (!no && h.key != Key::Info), at + ": " + h.name + " held, " + c[e].label.c_str() + " at " + c[e].value.c_str() + " moves: " + said);
+                    ok(still || (!no && h.key != Key::Info),
+                       at + ": " + h.name + " held, " + c[e].label.c_str() + " at " + c[e].value.c_str() +
+                           " moves: " + said);
                     if (!still || r->ui->place() != (Place)p.place) {
                         r = std::make_unique<Rig>();
                         open(*r, p);
-                        if (end) { r->ui->turn(e, end); rest(*r); }
+                        if (end) {
+                            r->ui->turn(e, end);
+                            rest(*r);
+                        }
                     }
                 }
         }
@@ -81,25 +123,34 @@ void everyKnob(const Page& p) {
 int kept(bool info) {
     Rig r;
     dealDemo(*r.pj);
-    r.key(Key::Glob);
-    if (r.ui->mode() != Mode::Song || r.ui->face() == 0) r.key(Key::Right);
-    r.ui->keyDown(Key::Rec); r.key(Key::Play); r.ui->keyUp(Key::Rec);
+    if (!r.ui->onSong()) r.shiftKey(Key::Lane);
+    r.ui->keyDown(Key::Rec);
+    r.key(Key::Play);
+    r.ui->keyUp(Key::Rec);
     r.play(20);
     ok(r.tp.draft.on, "a song is being made");
     r.key(Key::Lane);
     if (info) r.ui->keyDown(Key::Info);
-    for (int e = 0; e < 8; ++e) { r.ui->turn(e, 1); r.play(8); }
+    for (int e = 0; e < 8; ++e) {
+        r.ui->turn(e, 1);
+        r.play(8);
+    }
     if (info) r.ui->keyUp(Key::Info);
     r.play(20);
     r.key(Key::Stop);
     rest(r);
     return r.pj->moves.n;
 }
-}  // namespace
+}   // namespace
 
 int main() {
     int sampler = -1;
-    { Rig r; dealDemo(*r.pj); for (int i = 0; i < kLanes && sampler < 0; ++i) if (r.ui->isSamplerPart(i)) sampler = i; }
+    {
+        Rig r;
+        dealDemo(*r.pj);
+        for (int i = 0; i < kLanes && sampler < 0; ++i)
+            if (r.ui->isSamplerPart(i)) sampler = i;
+    }
     for (int lane : {0, sampler})
         for (int v = 0; v < (int)Place::Count; ++v)
             for (int f = 0; f < 2 * kFacesPerKey; ++f)

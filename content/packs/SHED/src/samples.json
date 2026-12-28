@@ -1,7 +1,7 @@
 {
   "name": "SHED",
   "prefix": "SHED",
-  "about": "The second factory sample pack (M26, design 16.5, 16.11): breaks played from one-shots, foley, and sung and chopped voices. Every pattern and every melody is ours; the recordings are CC0 and CC BY.",
+  "about": "The second factory sample pack: breaks played from one-shots, foley, and sung and chopped voices. Every pattern and every melody is ours; the recordings are CC0 and CC BY.",
   "caps": {"BREAK": 6.0, "FOLEY": 1.5, "VOX": 2.0},
   "upstreams": {
     "vcsl": {"name": "Versilian Community Sample Library (VCSL)", "repo": "sgossner/VCSL", "url": "https://github.com/sgossner/VCSL", "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", "licence": "CC0-1.0", "author": "Sam Gossner and the VCSL contributors"},

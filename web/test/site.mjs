@@ -436,7 +436,7 @@ async function stepKeys() {
   await sleep(200);
   ok(await ev(`window.__st[${WS.lane}]`) === lane && await ev(`window.__st[${WS.mode}]`) === 1, "STEPS: an arrow goes along the steps, not to another lane or page");
   await key("w", "KeyW", 87);
-  const named = (n) => until(`document.querySelector("#pageName").textContent === "${n}"`, 2000, "the page's name to be " + n);   // (what a phone shows between the arrows: web-state.js's MODE)
+  const named = (n) => until(`document.querySelector("#pageName").textContent === "${n}"`, 2000, "the page's name to be " + n);   // (what a phone shows between the arrows)
   await until(`window.__st[${WS.mode}] === 13`, 3000, "W to open NOTES");   // (Mode::Notes: a mode's number is append-only)
   await named("Notes");
   await key("s", "KeyS", 83);

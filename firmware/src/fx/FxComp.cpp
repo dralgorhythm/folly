@@ -5,13 +5,13 @@
 
 namespace fx {
 
-static constexpr float kPeakMs = 5.0f;    // the detector's fall: rides over a bass note's cycles, short beside a hit
+static constexpr float kPeakMs = 5.0f;   // the detector's fall: rides over a bass note's cycles, short beside a hit
 static constexpr float kKneeDb = 7.5f;
 static constexpr float kRestDb = 1e-6f;
 static constexpr float kHpfOff = 20.0f;
 static constexpr float kSilent = 1e-12f;
 static constexpr float kGlideMs = 10.0f;
-static constexpr float kSongDb = -12.5f;  // what the detector reads of a whole song (the Starters measure -12 to -14)
+static constexpr float kSongDb = -12.5f;   // what the detector reads of a whole song (the Starters measure -12 to -14)
 
 DBOY_COLD void FxComp::prepare(float sr) {
     sr_ = sr;
@@ -24,13 +24,23 @@ DBOY_COLD void FxComp::prepare(float sr) {
     reset();
 }
 
-void FxComp::set(bool active, float threshDb, float ratio, float attackMs, float releaseMs, float makeupDb, float mix01, float scHpfHz, float mostDb) {
+void FxComp::set(bool active, float threshDb, float ratio, float attackMs, float releaseMs, float makeupDb, float mix01,
+                 float scHpfHz, float mostDb) {
     const auto stepOf = [&](float ms) { return 1.0f - expf(-(float)kStep / (ms * 0.001f * sr_)); };
     th_ = threshDb;
     most_ = mostDb;
-    if (ratio != ra_) { ra_ = ratio; slope_ = 1.0f - 1.0f / ratio; }
-    if (attackMs != at_) { at_ = attackMs; attack_ = stepOf(attackMs); }
-    if (releaseMs != re_) { re_ = releaseMs; release_ = stepOf(releaseMs); }
+    if (ratio != ra_) {
+        ra_ = ratio;
+        slope_ = 1.0f - 1.0f / ratio;
+    }
+    if (attackMs != at_) {
+        at_ = attackMs;
+        attack_ = stepOf(attackMs);
+    }
+    if (releaseMs != re_) {
+        re_ = releaseMs;
+        release_ = stepOf(releaseMs);
+    }
     if (scHpfHz != hp_) {   // second order, no peak; off at the knob's foot
         hp_ = scHpfHz;
         const bool off = scHpfHz <= kHpfOff;
@@ -42,7 +52,8 @@ void FxComp::set(bool active, float threshDb, float ratio, float attackMs, float
         a2_ = off ? 0.0f : (1.0f - 1.4142136f * g + g * g) * d;
     }
     on_.set(active ? 1.0f : 0.0f);
-    makeup_.set(dbToLin(makeupDb - fmaxf(0.0f, slope_ * (kSongDb - threshDb) - mostDb)));   // less by what MOST leaves in, so MOST isn't a volume knob
+    // less by what MOST leaves in, so MOST isn't a volume knob
+    makeup_.set(dbToLin(makeupDb - fmaxf(0.0f, slope_ * (kSongDb - threshDb) - mostDb)));
     mix_.set(mix01);
 }
 
@@ -50,7 +61,8 @@ float FxComp::next(float peak) {
     const float over = 6.0205999f * lean::fastLog2(peak + 1e-9f) - th_;
     float want = 0.0f;
     if (over > 0.5f * kKneeDb) want = -slope_ * over;
-    else if (over > -0.5f * kKneeDb) want = -slope_ * (over + 0.5f * kKneeDb) * (over + 0.5f * kKneeDb) * (0.5f / kKneeDb);
+    else if (over > -0.5f * kKneeDb)
+        want = -slope_ * (over + 0.5f * kKneeDb) * (over + 0.5f * kKneeDb) * (0.5f / kKneeDb);
     want = fmaxf(want, -most_);
     down_ += (want < down_ ? attack_ : release_) * (want - down_);
     if (down_ > -kRestDb) down_ = 0.0f;
@@ -84,7 +96,10 @@ void FxComp::process(float* l, float* r, int n) {
         l[i] = x * now;
         r[i] = y * now;
     }
-    z_[0][0] = z0; z_[0][1] = z1; z_[1][0] = y0; z_[1][1] = y1;
+    z_[0][0] = z0;
+    z_[0][1] = z1;
+    z_[1][0] = y0;
+    z_[1][1] = y1;
     env_ = env;
     now_ = now;
     step_ = step;
@@ -99,4 +114,4 @@ void FxComp::reset() {
     on_.snap(0.0f);
 }
 
-}  // namespace fx
+}   // namespace fx

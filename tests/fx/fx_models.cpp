@@ -1,5 +1,6 @@
-// The effect-model registries (fx/FxDelay.h, fx/FxReverb.h) against their append-only id lists in tests/core/ids: a project stores a model as its index.
-// And a new model changes the space, not the mix: each return is within kMaxDb of the reference model's (DIGITAL, PLATE).
+// The effect-model registries (fx/FxDelay.h, fx/FxReverb.h) against their append-only id lists in tests/core/ids: a
+// project stores a model as its index. And a new model changes the space, not the mix: each return is within kMaxDb of
+// the reference model's (DIGITAL, PLATE).
 #include <math.h>
 
 #include <algorithm>
@@ -64,13 +65,14 @@ bool level(const fx::ModelDef* defs, int n, int ref, Play play) {   // the media
     return ok;
 }
 
-// LORES: a quiet echo is as loud beside its sound as a loud one, wherever CRUSH stands (its last bits can round it to silence). And it ends:
-// ten seconds after the last hit, at full FEEDBACK, it has fallen by kEnds at least.
+// LORES: a quiet echo is as loud beside its sound as a loud one, wherever CRUSH stands (its last bits can round it to
+// silence). And it ends: ten seconds after the last hit, at full FEEDBACK, it has fallen by kEnds at least.
 bool crushed() {
     constexpr float kApart = 2.0f, kEnds = 20.0f;   // dB
     bool ok = true;
     const std::vector<float> x = phrase(196.0f, 0.5f);
-    const auto echo = [&](float gain, float crush, float feedback, int n, std::vector<float>& l, std::vector<float>& r) {
+    const auto echo = [&](float gain, float crush, float feedback, int n, std::vector<float>& l,
+                          std::vector<float>& r) {
         auto d = std::make_unique<fx::FxDelay>();
         d->prepare(kSr);
         d->setModel(fx::FxDelay::LORES);
@@ -93,22 +95,26 @@ bool crushed() {
             const double db = loud(l, r) + under;
             if (under == 0.0f) full = db;
             const bool in = fabs(db - full) <= kApart;
-            std::printf("%s LORES CRUSH %3.0f%%, %2.0f dB down: its echo %+.1f dB beside the loud one's\n", in ? "  " : "FAIL", 100.0f * crush, under, db - full);
+            std::printf("%s LORES CRUSH %3.0f%%, %2.0f dB down: its echo %+.1f dB beside the loud one's\n",
+                        in ? "  " : "FAIL", 100.0f * crush, under, db - full);
             ok &= in;
         }
     }
     const int sec = (int)kSr, n = kN + 10 * sec;
     echo(1.0f, 1.0f, 0.95f, n, l, r);
-    const auto second = [&](int at) { return loud({l.begin() + at, l.begin() + at + sec}, {r.begin() + at, r.begin() + at + sec}); };
+    const auto second = [&](int at) {
+        return loud({l.begin() + at, l.begin() + at + sec}, {r.begin() + at, r.begin() + at + sec});
+    };
     const double fell = second(kN - sec) - second(n - sec - kBlock);
     std::printf("%s LORES at FEEDBACK 95%% falls %.1f dB in ten seconds\n", fell >= kEnds ? "  " : "FAIL", fell);
     return ok && fell >= kEnds;
 }
-}  // namespace
+}   // namespace
 
 // COMP: every stop of RATIO and every quarter of RELEASE's turn is heard.
 bool compHeard() {
-    const auto level = [](float ratio, float releaseMs, float gain, bool after) {   // dB of the last 50 ms of a second; `after`: the first 50 ms behind it, 24 dB down
+    // dB of the last 50 ms of a second; `after`: the first 50 ms behind it, 24 dB down
+    const auto level = [](float ratio, float releaseMs, float gain, bool after) {
         fx::FxComp c;
         c.prepare(kSr);
         c.set(true, -30.0f, ratio, 5.0f, releaseMs, 0.0f, 1.0f, 60.0f);
@@ -116,15 +122,22 @@ bool compHeard() {
         const int loud = (int)kSr, tail = (int)(kSr * 0.05f), total = loud + (after ? tail : 0);
         for (int i = 0; i < total; i += kBlock) {
             float l[kBlock], r[kBlock];
-            for (int k = 0; k < kBlock; ++k) l[k] = r[k] = (i + k < loud ? gain : gain / 16.0f) * std::sin(6.2831853f * 500.0f * (float)(i + k) / kSr);
+            for (int k = 0; k < kBlock; ++k)
+                l[k] = r[k] =
+                    (i + k < loud ? gain : gain / 16.0f) * std::sin(6.2831853f * 500.0f * (float)(i + k) / kSr);
             c.process(l, r, kBlock);
-            for (int k = 0; k < kBlock; ++k) if (i + k >= total - tail) sum += l[k] * l[k];
+            for (int k = 0; k < kBlock; ++k)
+                if (i + k >= total - tail) sum += l[k] * l[k];
         }
         return 10.0f * std::log10((float)sum / (float)tail + 1e-12f);
     };
     bool ok = true;
-    for (int i = 1; i < 9; ++i) ok = ok && level((float)app::compRatio(i), 200.0f, 0.5f, false) < level((float)app::compRatio(i - 1), 200.0f, 0.5f, false) - 0.1f;
-    for (float ms = 10.0f; ms < 700.0f; ms *= 3.16f) ok = ok && level(4.0f, ms, 0.5f, true) > level(4.0f, ms * 3.16f, 0.5f, true) + 0.3f;
+    for (int i = 1; i < 9; ++i)
+        ok = ok &&
+            level((float)app::compRatio(i), 200.0f, 0.5f, false) <
+                level((float)app::compRatio(i - 1), 200.0f, 0.5f, false) - 0.1f;
+    for (float ms = 10.0f; ms < 700.0f; ms *= 3.16f)
+        ok = ok && level(4.0f, ms, 0.5f, true) > level(4.0f, ms * 3.16f, 0.5f, true) + 0.3f;
     return ok;
 }
 
@@ -152,22 +165,29 @@ bool earlyHeard() {
 }
 
 int main() {
-    const bool delays = level<fx::FxDelay>(fx::kDelayModels, fx::kDelayModelCount, fx::FxDelay::DIGITAL, [](fx::FxDelay& d, const std::vector<float>& x, std::vector<float>& l, std::vector<float>& r) {
-        d.set(300.0f, 0.4f, 5000.0f, 0.5f, 0.1f, 150.0f, 1.0f);   // app/FxParams.cpp's defaults, as the reverb's below
-        d.wake();
-        for (int i = 0; i < kN; i += kBlock) d.process(&x[(size_t)i], &x[(size_t)i], &l[(size_t)i], &r[(size_t)i], kBlock);
-    });
-    const bool reverbs = level<fx::FxReverb>(fx::kReverbModels, fx::kReverbModelCount, fx::FxReverb::PLATE, [](fx::FxReverb& v, const std::vector<float>& x, std::vector<float>& l, std::vector<float>& r) {
-        v.set(0.6f, 2.5f, 6000.0f, 20.0f, 1.0f, 0.3f, 120.0f, 1.0f);
-        v.wake();
-        for (int i = 0; i < kN; i += kBlock) v.process(&x[(size_t)i], &l[(size_t)i], &r[(size_t)i], kBlock);
-    });
+    const bool delays = level<fx::FxDelay>(
+        fx::kDelayModels, fx::kDelayModelCount, fx::FxDelay::DIGITAL,
+        [](fx::FxDelay& d, const std::vector<float>& x, std::vector<float>& l, std::vector<float>& r) {
+            d.set(300.0f, 0.4f, 5000.0f, 0.5f, 0.1f, 150.0f,
+                  1.0f);   // app/FxParams.cpp's defaults, as the reverb's below
+            d.wake();
+            for (int i = 0; i < kN; i += kBlock)
+                d.process(&x[(size_t)i], &x[(size_t)i], &l[(size_t)i], &r[(size_t)i], kBlock);
+        });
+    const bool reverbs = level<fx::FxReverb>(
+        fx::kReverbModels, fx::kReverbModelCount, fx::FxReverb::PLATE,
+        [](fx::FxReverb& v, const std::vector<float>& x, std::vector<float>& l, std::vector<float>& r) {
+            v.set(0.6f, 2.5f, 6000.0f, 20.0f, 1.0f, 0.3f, 120.0f, 1.0f);
+            v.wake();
+            for (int i = 0; i < kN; i += kBlock) v.process(&x[(size_t)i], &l[(size_t)i], &r[(size_t)i], kBlock);
+        });
     std::vector<IdRow> d, r;
     for (int i = 0; i < fx::kDelayModelCount; ++i) d.push_back({std::to_string(i), fx::kDelayModels[i].name});
     for (int i = 0; i < fx::kReverbModelCount; ++i) r.push_back({std::to_string(i), fx::kReverbModels[i].name});
     std::string e = checkIdList(std::string(DBOY_IDS_DIR) + "/delay_models.ids", d);
     if (e.empty()) e = checkIdList(std::string(DBOY_IDS_DIR) + "/reverb_models.ids", r);
-    if (e.empty() && !(delays && reverbs)) e = "a model is louder or quieter than the rest: set its level (fx/FxModels.h)";
+    if (e.empty() && !(delays && reverbs))
+        e = "a model is louder or quieter than the rest: set its level (fx/FxModels.h)";
     if (e.empty() && !crushed()) e = "LORES loses a quiet echo, or holds one for good";
     if (e.empty() && !compHeard()) e = "a stop of COMP's RATIO or RELEASE is not heard";
     if (e.empty() && !earlyHeard()) e = "ROOM's EARLY is not heard";

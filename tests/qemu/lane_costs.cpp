@@ -1,5 +1,6 @@
-// What each lane effect says it costs beside what it costs; tools/qemu_kernels.py holds the two together. Under boardmem.c: an instruction
-// count can't see a delay line wait for SDRAM. The effect has the caches to itself, as an engine in costs.cpp.
+// What each lane effect says it costs beside what it costs; tools/qemu_kernels.py holds the two together. Under
+// boardmem.c: an instruction count can't see a delay line wait for SDRAM. The effect has the caches to itself, as an
+// engine in costs.cpp.
 //   cost <effect>|<preset or model>|<case>|<said, thousandths of a unit>|<counted, cycles a block>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,13 +18,16 @@ constexpr int kBlock = I2S_BLOCK_SIZE, kWarm = 24, kRuns = 32;   // blocks
 constexpr float kRate = 44100.0f;
 
 uint32_t line[cap::kFxLineBytes / sizeof(uint32_t)] __attribute__((section(".sdram")));
-__attribute__((section(".dtcm_bss"))) LaneFxPool pool;    // as on the board (LaneRack)
+__attribute__((section(".dtcm_bss"))) LaneFxPool pool;   // as on the board (LaneRack)
 __attribute__((section(".dtcm_bss"))) LaneChain chain;
 fx::FxAmp amp;
 int8_t holder;
 float l[kBlock], r[kBlock];
 uint32_t noise = 22222;
-float next() { noise = noise * 1664525u + 1013904223u; return (float)(int32_t)noise * (0.25f / 2147483648.0f); }
+float next() {
+    noise = noise * 1664525u + 1013904223u;
+    return (float)(int32_t)noise * (0.25f / 2147483648.0f);
+}
 
 // One that plays with the bar: the dearest kRuns blocks in a row of the last bar of four, where it does the most
 constexpr float kFast = 240.0f, kBeat = kFast * (float)kBlock / (60.0f * kRate);   // BPM; beats a block
@@ -31,7 +35,10 @@ unsigned dearest() {
     uint32_t took[kRuns] = {}, sum = 0, most = 0;
     int b = 0;
     for (float beat = kPlaceBeats - 4.0f; beat < kPlaceBeats; beat += kBeat, ++b) {
-        for (int i = 0; i < kBlock; ++i) { l[i] = next(); r[i] = next(); }
+        for (int i = 0; i < kBlock; ++i) {
+            l[i] = next();
+            r[i] = next();
+        }
         pool.place = {beat, true};
         boardMark();
         const uint32_t from = boardClock();
@@ -58,7 +65,10 @@ unsigned counted(const EffectDesc& d, const int16_t* v, bool lite) {
     if (d.place) return dearest();
     uint32_t cycles = 0;
     for (int b = 0; b < kWarm + kRuns; ++b) {
-        for (int i = 0; i < kBlock; ++i) { l[i] = next(); r[i] = next(); }
+        for (int i = 0; i < kBlock; ++i) {
+            l[i] = next();
+            r[i] = next();
+        }
         boardMark();
         const uint32_t from = boardClock();
         chain.process(l, r, kBlock, true, true);
@@ -69,9 +79,10 @@ unsigned counted(const EffectDesc& d, const int16_t* v, bool lite) {
 
 void row(const EffectDesc& d, const char* of, const char* what, int n, const int16_t* v) {
     for (int lite = 0; lite <= (d.lite ? 1 : 0); ++lite)
-        printf("cost %s|%s|%s %d%s|%d|%u\n", d.name, of, what, n, lite ? ", lite" : "", (int)((lite ? d.liteCost : d.cost)(v) * 1000.0f + 0.5f), counted(d, v, lite != 0));
+        printf("cost %s|%s|%s %d%s|%d|%u\n", d.name, of, what, n, lite ? ", lite" : "",
+               (int)((lite ? d.liteCost : d.cost)(v) * 1000.0f + 0.5f), counted(d, v, lite != 0));
 }
-}  // namespace
+}   // namespace
 
 extern "C" void onStack() {
     amp.prepare(kRate);
@@ -89,7 +100,11 @@ extern "C" void onStack() {
             v[WET] = 1000;
             for (int i = kOwn; i < d.nParams; ++i) {
                 const int16_t was = v[i];
-                for (const int16_t x : {d.params[i].lo, d.params[i].hi}) if (x != was) { v[i] = x; row(d, model, d.params[i].name, x, v); }
+                for (const int16_t x : {d.params[i].lo, d.params[i].hi})
+                    if (x != was) {
+                        v[i] = x;
+                        row(d, model, d.params[i].name, x, v);
+                    }
                 v[i] = was;
             }
         }

@@ -1,5 +1,5 @@
-// How many voices real content asks of the shared pools: every factory project, DEMO V0 and the board's stress project, 32 bars each.
-// Prints each peak and fails if a pool had to steal, which is heard.
+// How many voices real content asks of the shared pools: every factory project, DEMO V0 and the board's stress project,
+// 32 bars each. Prints each peak and fails if a pool had to steal, which is heard.
 #include <stdio.h>
 #include <string.h>
 
@@ -40,22 +40,31 @@ void play(const char* name, Project& pj) {
     const double seconds = kBars * 4 * 60.0 / (pj.bpm ? pj.bpm : 120);
     const int blocks = (int)(seconds * kRate / kBlock);
     float l[kBlock], r[kBlock];
-    for (int b = 0; b < blocks; ++b) { inst->beginBlock(); inst->render(l, r, kBlock); }
+    for (int b = 0; b < blocks; ++b) {
+        inst->beginBlock();
+        inst->render(l, r, kBlock);
+    }
     const audio::SamplerPool& sp = inst->samplerPool();
     const audio::VoicePool& vp = inst->voicePool();
-    printf("%-16s %3d bpm  synth pool peak %2d of %d, %u steals   sampler pool peak %2d of %d, %u steals\n", name, pj.bpm, vp.peak(), vp.size(),
-           (unsigned)vp.steals(), sp.peak(), sp.size(), (unsigned)sp.steals());
-    if (vp.steals() || sp.steals()) { printf("FAIL %s: a pool stole a voice\n", name); ++failed; }
+    printf("%-16s %3d bpm  synth pool peak %2d of %d, %u steals   sampler pool peak %2d of %d, %u steals\n", name,
+           pj.bpm, vp.peak(), vp.size(), (unsigned)vp.steals(), sp.peak(), sp.size(), (unsigned)sp.steals());
+    if (vp.steals() || sp.steals()) {
+        printf("FAIL %s: a pool stole a voice\n", name);
+        ++failed;
+    }
     delete inst;
 }
 
-}  // namespace
+}   // namespace
 
 int main() {
     static Project pj;
     makeDefaultProject(pj);
     play("boot", pj);
-    for (int i = 0; i < kFactoryProjects; ++i) { makeFactoryProject(i, pj); play(factoryProjectName(i), pj); }
+    for (int i = 0; i < kFactoryProjects; ++i) {
+        makeFactoryProject(i, pj);
+        play(factoryProjectName(i), pj);
+    }
     makeDemoV0(pj);
     play("DEMO V0", pj);
     makeStressProject(pj);

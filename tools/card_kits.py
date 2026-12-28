@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The card's kits (M27; design 16.3, 16.7a): content/kits/card.json is their home, content/made/kits/*.KIT the files the card gets
+"""The card's kits: content/kits/card.json is their home, content/made/kits/*.KIT the files the card gets
 (tools/make_sd_content.py). A flash kit is engine presets only; a card kit also plays the sample packs, by their lasting names.
 
     tools/card_kits.py check        exit 1 on a finding
@@ -69,7 +69,7 @@ class Source:
         self.lanes = {k: [s["role"] for s in starters.written(starters.kit_by_id(factory, c["brief"]["kit"]))] for k, c in self.starters.items()}
         self.names = {k["name"] for k in factory["kits"]}
         self.sampler = int(re.search(r"\bSampler = (\d+)", open(os.path.join(REPO, "firmware/src/core/Id.h")).read()).group(1))
-        self.bank = int(re.search(r"kKitBank\s*= (\d+)", open(os.path.join(REPO, "firmware/src/core/capacity/Kits.h")).read()).group(1))
+        self.bank = int(re.search(r"kKitBank\s*= (\d+)", registry.flat(os.path.join(REPO, "firmware/src/core/capacity/Kits.h"))).group(1))
         views = re.search(r"enum FxView[^{]*\{([^}]*)\}", open(os.path.join(REPO, "firmware/src/app/FxSettings.h")).read()).group(1)
         self.views = [v.strip() for v in views.split(",")]
         self.points = movers.points()   # each engine's own targets, in order

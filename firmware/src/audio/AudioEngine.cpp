@@ -19,8 +19,9 @@ static inline int32_t toInt32(float v) {
 }
 
 #if DBOY_AUDIO_AHEAD
-// SWPMI1 is unused on this board: its line is the render's, two levels under the audio DMA. The level between is for short work that can't wait while late blocks
-// catch up: the knobs, the keys' lines, and both ends of MIDI, whose receiver holds 5 ms.
+// SWPMI1 is unused on this board: its line is the render's, two levels under the audio DMA. The level between is for
+// short work that can't wait while late blocks catch up: the knobs, the keys' lines, and both ends of MIDI, whose
+// receiver holds 5 ms.
 static constexpr IRQn_Type kRenderIrq = SWPMI1_IRQn;
 static constexpr uint32_t kUrgentLevel = 1, kRenderLevel = 2;
 #endif
@@ -28,7 +29,8 @@ static constexpr uint32_t kUrgentLevel = 1, kRenderLevel = 2;
 void AudioEngine::onBlock(int half) {
     const uint32_t t0 = perf::cycles();
 
-    // The HAL leaves the I2S error interrupts off, so poll. An rx overrun can shift word alignment for good: it must be counted.
+    // The HAL leaves the I2S error interrupts off, so poll. An rx overrun can shift word alignment for good: it must be
+    // counted.
     const uint32_t sr = SPI3->SR;
     if (sr & SPI_SR_OVR) {
         ++i2sOverruns;
@@ -43,7 +45,8 @@ void AudioEngine::onBlock(int half) {
 #if DBOY_AUDIO_AHEAD
     const uint32_t missed = ahead_.missed;
     if (release_) release_(nextSends_);
-    if (ahead_.handOver(i2s_txBuffer, half, recorder_ && recorder_->hears() ? rx : nullptr, t0)) nextSends_ = spareSends_;
+    if (ahead_.handOver(i2s_txBuffer, half, recorder_ && recorder_->hears() ? rx : nullptr, t0))
+        nextSends_ = spareSends_;
     NVIC_SetPendingIRQ(kRenderIrq);
 #else
     renderBlock(rx);
@@ -51,7 +54,8 @@ void AudioEngine::onBlock(int half) {
 #endif
 
     const uint32_t budget = budgetCycles();
-    const bool second = __HAL_DMA_GET_COUNTER(hi2s3.hdmatx) <= I2S_TOTAL_BUFFER_SIZE / 2;   // what the DMA has left of its round: which half plays
+    // what the DMA has left of its round: which half plays
+    const bool second = __HAL_DMA_GET_COUNTER(hi2s3.hdmatx) <= I2S_TOTAL_BUFFER_SIZE / 2;
     late.add(t0, half, second ? 1 : 0, budget);
 #if DBOY_AUDIO_AHEAD
     late.count = late.count + (ahead_.missed - missed);   // the DMA went round in time, but a block was not ready
@@ -63,7 +67,8 @@ void AudioEngine::onBlock(int half) {
 #endif
 }
 
-static_assert(I2S_BLOCK_SIZE % 32 == 0 && I2S_BLOCK_SIZE <= 64, "what an effect a lane holds is promised (fx/lane/LaneFx.h, process)");
+static_assert(I2S_BLOCK_SIZE % 32 == 0 && I2S_BLOCK_SIZE <= 64,
+              "what an effect a lane holds is promised (fx/lane/LaneFx.h, process)");
 
 // The instrument's block into left_ and right_, then the recorder's look at it. `rx`: the line input.
 void AudioEngine::renderBlock(const uint32_t* rx) {
@@ -73,7 +78,9 @@ void AudioEngine::renderBlock(const uint32_t* rx) {
     } else {
         for (int i = 0; i < I2S_BLOCK_SIZE; ++i) left_[i] = right_[i] = 0.0f;
     }
-    if (recorder_) recorder_->block(rx, left_, right_, I2S_BLOCK_SIZE, renderer_ && recorder_->inBars() ? renderer_->barNow(I2S_BLOCK_SIZE) : BarNow{});
+    if (recorder_)
+        recorder_->block(rx, left_, right_, I2S_BLOCK_SIZE,
+                         renderer_ && recorder_->inBars() ? renderer_->barNow(I2S_BLOCK_SIZE) : BarNow{});
 }
 
 void AudioEngine::toCodec(uint32_t* out) const {

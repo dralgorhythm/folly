@@ -84,7 +84,7 @@ there: `error=0` passed, any other is the step that failed (`SoakError`). Leave 
 ### The demo by itself, and the two-hour run (`NEMSHOW.TXT`)
 
 With an empty file `NEMSHOW.TXT` in the root, every start plays the demo's song (a little over 3 minutes) round and round, in any build. CABLES (nine
-dots and PROJECTS), then three bars twice, does it without the file. Any key or knob ends it and gives the song in memory back. With `NEMDIAG.TXT`
+dots + top right F), then three bars twice, does it without the file. Any key or knob ends it and gives the song in memory back. With `NEMDIAG.TXT`
 there too, the start and each lap **add** a line. `load_max` and `load_avg` are that lap's own; the rest counts from power-on. `lines_lost`: lines the
 card did not take.
 

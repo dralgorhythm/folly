@@ -14,7 +14,7 @@ machine that plays small worlds. This file holds what the code can't tell you. L
 4. **Audio never drops.** Before writing code the audio interrupt runs (engines, worlds, effects, sequencer, sampler, mixer), read the audio-path
    rules in `embedded-perf`. A performance change with no number does not merge.
 5. **Every stored byte has an owner and a budget** (`docs/LEDGER.md`). Size a buffer from its measured peak, with a test that holds the peak.
-6. **Before a push: `tools/check_all.sh --quick`**, and `tools/arm_check.py --seed` for firmware code (CI's compiler and counts on your machine).
+6. **Before a push: `tools/format.py` (lays out the C++), `tools/check_all.sh --quick`**, and `tools/arm_check.py --seed` for firmware code (CI's compiler and counts on your machine).
    Work isn't done until they pass; a push to learn a number costs a full CI run.
 7. **Nothing goes to `main` but a squash merge by `tools/merge_pr.py N`.** Merge main in, never rebase, and only on a conflict or a contract
    change. Subscribe only to PRs you opened: a PR's events go to one session.

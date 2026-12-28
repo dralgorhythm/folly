@@ -104,4 +104,4 @@ void FxPunch::filter(float* l, float* r, int n) {
     on_ = filter;
 }
 
-}  // namespace fx
+}   // namespace fx

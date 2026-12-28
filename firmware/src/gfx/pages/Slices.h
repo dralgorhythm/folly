@@ -6,8 +6,9 @@
 namespace gfx::page {
 
 // `pg`: the page's knobs as they are seen now. `smp` is there and cut as `m` says.
-void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, const SampleItem& smp, const SliceMap& m, const int16_t* pg, float bpm);
+void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, const SampleItem& smp, const SliceMap& m,
+                const int16_t* pg, float bpm);
 
-}  // namespace gfx::page
+}   // namespace gfx::page
 
 #endif

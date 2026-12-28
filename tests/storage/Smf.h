@@ -17,19 +17,26 @@ inline void be(std::vector<uint8_t>& o, uint32_t v, int bytes) {
 inline void vlq(std::vector<uint8_t>& o, uint32_t v) {
     uint8_t b[5];
     int n = 0;
-    do { b[n++] = (uint8_t)(v & 0x7f); v >>= 7; } while (v);
+    do {
+        b[n++] = (uint8_t)(v & 0x7f);
+        v >>= 7;
+    } while (v);
     while (n--) o.push_back((uint8_t)(b[n] | (n ? 0x80 : 0)));
 }
 // Note-offs are note-ons of velocity 0, in running status where it can
 inline std::vector<uint8_t> track(const std::vector<Note>& notes) {
-    struct Ev { uint32_t t; uint8_t s, a, b; };
+    struct Ev {
+        uint32_t t;
+        uint8_t s, a, b;
+    };
     std::vector<Ev> ev;
     for (const Note& n : notes) {
         ev.push_back({n.at, (uint8_t)(0x90 | n.ch), n.pitch, n.vel});
         ev.push_back({n.at + n.len, (uint8_t)(0x90 | n.ch), n.pitch, 0});
     }
     for (size_t i = 1; i < ev.size(); ++i)   // offs before ons at the same tick
-        for (size_t j = i; j > 0 && (ev[j].t < ev[j - 1].t || (ev[j].t == ev[j - 1].t && !ev[j].b && ev[j - 1].b)); --j) std::swap(ev[j], ev[j - 1]);
+        for (size_t j = i; j > 0 && (ev[j].t < ev[j - 1].t || (ev[j].t == ev[j - 1].t && !ev[j].b && ev[j - 1].b)); --j)
+            std::swap(ev[j], ev[j - 1]);
     std::vector<uint8_t> body;
     uint32_t t = 0;
     int status = -1;
@@ -51,7 +58,8 @@ inline std::vector<uint8_t> file(int division, const std::vector<std::vector<Not
     std::vector<uint8_t> o = {'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 1};
     be(o, (uint32_t)tracks.size() + 1, 2);
     be(o, (uint32_t)division, 2);
-    const std::vector<uint8_t> tempo = {'M', 'T', 'r', 'k', 0, 0, 0, 11, 0x00, 0xFF, 0x51, 0x03, 0x07, 0xA1, 0x20, 0x00, 0xFF, 0x2F, 0x00};
+    const std::vector<uint8_t> tempo = {'M',  'T',  'r',  'k',  0,    0,    0,    11,   0x00, 0xFF,
+                                        0x51, 0x03, 0x07, 0xA1, 0x20, 0x00, 0xFF, 0x2F, 0x00};
     o.insert(o.end(), tempo.begin(), tempo.end());
     for (const auto& t : tracks) {
         const std::vector<uint8_t> b = track(t);
@@ -60,4 +68,4 @@ inline std::vector<uint8_t> file(int division, const std::vector<std::vector<Not
     return o;
 }
 
-}  // namespace smf
+}   // namespace smf
