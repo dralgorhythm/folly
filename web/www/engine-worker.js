@@ -200,7 +200,6 @@ onmessage = async (e) => {
       case "copyIn":
         try { await Keep.copyIn(m.bytes); postMessage({ ev: "copied" }); } catch (e) { postMessage({ ev: "copied", why: e.message }); }
         break;
-      case "stats": postMessage({ ev: "stats", peakL: M._wb_peak(0), peakR: M._wb_peak(1), voices: M._wb_voices() }); M._wb_clear_peaks(); break;
       case "frame": {
         if (M._wb_export_count() > 0) {
           const files = [];
@@ -211,10 +210,7 @@ onmessage = async (e) => {
         const rev = M._wb_revision(), out = { ev: "frame" };
         if (rev !== drawnRev) {   // 2 MB: only a picture that changed
           drawnRev = rev;
-          const p = M._malloc(960 * 540 * 4);
-          M._wb_frame(p);
-          out.px = new Uint8ClampedArray(mem(), p, 960 * 540 * 4).slice().buffer;
-          M._free(p);
+          out.px = new Uint8ClampedArray(mem(), M._wb_frame(), 960 * 540 * 4).slice();
         }
         const state = ints(STATE, (p) => { M._wb_state(p); });
         const kb = M._malloc(32);
@@ -222,7 +218,9 @@ onmessage = async (e) => {
         const knobs = Array.from(new Float32Array(mem(), kb, 8));
         M._free(kb);
         fetchMissing();
-        postMessage({ ...out, leds: M._wb_layer_leds(Date.now() >>> 0), knobs, state, song: M.UTF8ToString(M._wb_song_name()), page: M.UTF8ToString(M._wb_page_name()) }, out.px ? [out.px] : []);
+        const peak = Math.max(M._wb_peak(0), M._wb_peak(1));
+        M._wb_clear_peaks();
+        postMessage({ ...out, peak, leds: M._wb_layer_leds(), knobs, state, song: M.UTF8ToString(M._wb_song_name()), page: M.UTF8ToString(M._wb_page_name()) }, out.px ? [out.px.buffer] : []);
         break;
       }
     }

@@ -31,7 +31,6 @@ const engine = createEngine({
     copied: keeper.copied,
     export: (m) => exporter.save(m.files),
     ready: onReady,
-    stats: (m) => panel.stats(m),
     frame: (m) => {
       panel.frame(m);
       const master = $("#master");   // (the level is the song's: the slider follows it, and a hand on the slider sets it)
@@ -78,7 +77,7 @@ function wire() {
   $("#master").oninput = (e) => engine.send({ cmd: "master", v: +e.target.value });
   keeper.wire();
   lesson.wire();
-  setInterval(panel.tick, 80);
+  setInterval(() => { if (engine.ready) engine.requestFrame(); }, 33);   // (the board's pace: Ui::pictureEveryMs)
 }
 
 // What web/test uses of the page's script.

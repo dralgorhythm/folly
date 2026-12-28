@@ -945,11 +945,6 @@ EMSCRIPTEN_KEEPALIVE void wb_clear_peaks() {
     W->inst->clearPeaks();
     W->sv.monitorPeak[0] = W->sv.monitorPeak[1] = 0.0f;
 }
-EMSCRIPTEN_KEEPALIVE int wb_voices() {
-    int n = 0;
-    for (int p = 0; p < kSounds; ++p) n += W->inst->activeVoices(p);
-    return n;
-}
 
 EMSCRIPTEN_KEEPALIVE void wb_key(int k, int down) {
     if (k < 0 || k >= (int)Key::Count) return;
@@ -987,29 +982,31 @@ EMSCRIPTEN_KEEPALIVE void wb_turn(int enc, int detents) {
 EMSCRIPTEN_KEEPALIVE uint32_t wb_revision() { return W->ui->revision(); }
 // what the screen shows: a frame may open only in part (gfx::Canvas::open)
 static uint16_t glass[gfx::kWidth * gfx::kHeight];
-static void toRgba(uint8_t* rgba) {
+static uint32_t shown[gfx::kWidth * gfx::kHeight];   // the same as the page's canvas takes it: red in the low byte
+static void toRgba() {
+    static uint32_t rb[32], g[64];
+    if (!g[63]) {
+        for (uint32_t v = 0; v < 32; ++v) rb[v] = v * 255 / 31;
+        for (uint32_t v = 0; v < 64; ++v) g[v] = v * 255 / 63;
+    }
     for (int i = 0; i < gfx::kWidth * gfx::kHeight; ++i) {
-        const uint16_t p = glass[i];
-        uint8_t* d = rgba + (size_t)i * 4;
-        d[0] = (uint8_t)(((p >> 11) & 31) * 255 / 31);
-        d[1] = (uint8_t)(((p >> 5) & 63) * 255 / 63);
-        d[2] = (uint8_t)((p & 31) * 255 / 31);
-        d[3] = 255;
+        const uint32_t p = glass[i];
+        shown[i] = rb[p >> 11] | g[(p >> 5) & 63] << 8 | rb[p & 31] << 16 | 0xFF000000u;
     }
 }
-EMSCRIPTEN_KEEPALIVE void wb_frame(uint8_t* rgba) {
+EMSCRIPTEN_KEEPALIVE const uint32_t* wb_frame() {
     W->ui->settle();   // as the board does before each frame
     gfx::drawScreen(*W->canvas, *W->ui);
     constexpr int kRows = 24;
     for (int y0 = 0; y0 < gfx::kHeight; y0 += kRows)
         W->canvas->raster(glass + (size_t)y0 * gfx::kWidth, y0, gfx::kHeight - y0 < kRows ? gfx::kHeight - y0 : kRows,
                           W->canvas->openFrom(), W->canvas->openTo());
-    toRgba(rgba);
+    toRgba();
+    return shown;
 }
 
 // By app/LedRules.h: bits 0..9 the lane keys, bits 16..27 the right bar. The page draws the left bar from the peaks.
-// The argument is unused: blinks are on the firmware's clock.
-EMSCRIPTEN_KEEPALIVE uint32_t wb_layer_leds(uint32_t) {
+EMSCRIPTEN_KEEPALIVE uint32_t wb_layer_leds() {
     const leds::LedView v = leds::ledView(*W->ui, W->nowMs());
     return leds::laneKeys(v) | (uint32_t)leds::rightBar(v) << 16;
 }
