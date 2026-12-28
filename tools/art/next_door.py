@@ -4,7 +4,7 @@ then tools/bake_backdrop.py each. gfx/scenes/NextDoor.cpp draws the lamp's stren
 curtain and the player, except for what the cast has: her head, the chair with her lap and feet, the cello and Tiny.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
-from pk import *; from PIL import ImageDraw; import cast as C, people, pets
+from pk import *; import birds; from PIL import ImageDraw; import cast as C, people, pets
 X0, X1, Y0, Y1 = 80, 240, 21, 142   # the window
 CORNER = 291  # the house ends here
 # P0 to P5: the room's wall with BRIGHT at 60, from its corners to the lamp
@@ -124,5 +124,5 @@ def sheet():
     for k, f in enumerate(BACKS): cat(s, f, pets.cat_back('tiny', tail=k / 2))
     cat(s, EARS, pets.cat_back('tiny', turn=-1)); cat(s, SEES, pets.tiny_sit()); s.a[0, :4] = range(4); return s, told
 if __name__ == '__main__':
-    p = scenery(); p.save(sys.argv[1]); print('orphans %.4f' % p.orphans())
+    p = scenery(); birds.settle(p, 'bow').save(sys.argv[1]); print('orphans %.4f' % p.orphans())
     if len(sys.argv) > 2: s, told = sheet(); s.save(sys.argv[2]); [print(n, *w) for n, w in told.items()]

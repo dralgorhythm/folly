@@ -4,7 +4,7 @@ gfx/scenes/SnowPorch.cpp hangs the chimes' and the lanterns' cords from the beam
 stays calm for them.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from cast import *; import pets
+from cast import *; import birds; import pets
 SKY0, SKY1, SKY2, HILL, WOOD0, WOOD1, TREE, TREE2, SNOW0, SNOW1, SNOW2, BEAM0, BEAM1, BEAM2, WARM, ROOF = range(16)
 PAL = [0x2e4258, 0x3c546a, 0x50697e, 0x64809a, 0x1a1a22, 0x2a2830, 0x263648, 0x344a5e, 0x8098b8, 0xa5b5d6, 0xe4ecee, 0x241c1c, 0x3a2c28, 0x5a463a, 0xf0b45c, 0x4a3038]
 # the floor's snow edge, over the page's row of seats (art rows 148 to 160), so that the cats sit clear of them
@@ -75,5 +75,5 @@ def cast():
     print({n: pets.stamp(p, q, x, 90, C) for n, q, x in (('sits', pets.milo_sit(), 4), ('tail', pets.milo_sit(1), 36), ('bats', pets.milo_sit(1, 1), 68), ('tiny', pets.tiny_loaf(), 100))})
     return p
 if __name__ == '__main__':
-    pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))
+    pic = paint(); birds.settle(pic, 'metal').save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))
     if len(sys.argv) > 2: cast().save(sys.argv[2])

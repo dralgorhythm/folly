@@ -4,7 +4,7 @@ A hit cracks the ice from her hull to our side; the scene draws that crack, and 
 seal, and the backdrop's old cracks once more, for the shock that lights them.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
-from pk import *; from PIL import ImageDraw; import cast as C
+from pk import *; import birds; from PIL import ImageDraw; import cast as C
 S0, S1, S2, S3, S4, S5, S6, I0, I1, I2, I3, SNW, SN1, FAR, FARL, DK = range(16)
 PAL = [0x1c3450, 0x28506c, 0x3c7488, 0x6c9c9c, 0xb4b49c, 0xecb884, 0xfff0c4, 0x28586e, 0x3a7086, 0x5c98a4, 0x90c0c0, 0xe4f0ec, 0x9cc4c8, 0x34586c, 0xc8a890, 0x0c2230]
 FAR_ICE, NEAR = 80, 108  # the first row of the ice, and the first where the old cracks are lit
@@ -82,4 +82,4 @@ def sheet(ground):
 if __name__ == '__main__':
     p = scenery()
     if len(sys.argv) > 2: sheet(p).save(sys.argv[2])
-    bank(p); p.save(sys.argv[1]); print('orphans %.4f' % p.orphans())
+    bank(p); birds.settle(p, 'iceship').save(sys.argv[1]); print('orphans %.4f' % p.orphans())

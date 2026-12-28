@@ -4,7 +4,7 @@ gfx/scenes/RainField.cpp grows the wheat (the sample) from kSoil, stands the hil
 windsock from kPole.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from cast import *; import pets
+from cast import *; import birds; import pets
 SKY0, SKY1, SKY2, SKY3, SUN, FAR, FLD0, FLD1, CROP0, CROP1, SOIL0, SOIL1, WALL, ROOF, DARK, WARM = range(16)
 PAL = [0x2c3450, 0x4a5274, 0x7c7690, 0xb89a98, 0xf0c898, 0x5a6470, 0x5e6048, 0x747048, 0x5c4a30, 0x7a6238, 0x2a221e, 0x40322a, 0x9a8c80, 0x6a3c3c, 0x1c1a20, 0xffc070]
 FAR_Y, SOIL = 100, 135
@@ -71,5 +71,5 @@ def cast():
     F = dict(coat=COAT, glow=SOCK, deep=DEEP, pale=FEATHER, dark=INK, vest=VEST); print({n: pets.stamp(p, f, x, 60, F) for n, f, x in (('sits', pets.fern_sit(), 196), ('up', pets.fern_sit(1), 228), ('wags', pets.fern_sit(1, 1), 260))})
     return p
 if __name__ == '__main__':
-    pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))
+    pic = paint(); birds.settle(pic, 'grain').save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))
     if len(sys.argv) > 2: cast().save(sys.argv[2])

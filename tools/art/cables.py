@@ -4,7 +4,7 @@ ten windows, and relies on these places: a flat band of sky from row 110 to 130 
 house at rows 58 and 106, the poles at columns 21 and 297, their arms at rows 48 and 98.
 """
 import sys
-from pk import *
+from pk import *; import birds
 S0,S1,S2,S3,S4,S5,WOOD,INK,NEEDLE,TILE,SLOT,MOONLIT,WALL,GROUND,EMBER,MOON=range(16)
 PAL=[0x1a1c48,0x242356,0x312b62,0x41336a,0x573c6c,0x744a6a,0x2a2650,0x131533,0x2a2c58,0x3a2b46,0x2c2038,0x8078a4,0x432e4b,0x171c34,0x96606a,0xb8b2cc]
 from house import pine
@@ -41,4 +41,4 @@ for x in (21,297):
     for y in (48,98):
         p.rect(x-6,y,x+9,y+2,INK); p.rect(x-6,y,x+9,y+1,MOONLIT)
         for q in (x-5,x+6): p.rect(q,y-3,q+2,y,MOON)
-p.save(sys.argv[1])
+birds.settle(p, 'cables').save(sys.argv[1])

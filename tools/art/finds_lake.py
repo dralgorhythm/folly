@@ -3,7 +3,7 @@
 python3 finds_lake.py OUT.png CAST.png    writes both pictures and prints the page's tables
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from finds import *
+from finds import *; import birds
 from finds_village import bands
 from finds_woods import rows
 import snow_porch
@@ -91,4 +91,4 @@ def hare(s, k):   # in its winter coat
     o[m & (q > 480) & ~pink, :3] = hexc(0xf8f4f8); o[m & (q > 200) & (q <= 480), :3] = hexc(0xa8a4c4); s.put(o, 207, 124)
 
 THINGS = [Thing(lights), Thing(stars), Thing(moon), Thing(cabin, 4, foot=111), Thing(stones, 3, foot=125), Thing(telescope, 3, foot=146), Thing(balloon, 2, haze=.10), Thing(hare, foot=124)]
-if __name__ == '__main__': main(paint, THINGS, DUSK)
+if __name__ == '__main__': main(lambda: birds.settle(paint(), 'finds_lake'), THINGS, DUSK)

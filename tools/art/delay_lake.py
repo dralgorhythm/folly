@@ -4,7 +4,7 @@ The boats that are its echoes sail in the open water right of the lighthouse (gf
 at the left.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from cast import *; import people
+from cast import *; import birds; import people
 S0, S1, S2, S3, S4, MOON, H0, H1, H2, W0, W1, W2, W3, REED, REED1, FOAM = range(16)
 PAL = [0x1a2240, 0x2c3860, 0x4c5480, 0x8c7090, 0xd89484, 0xf8e0b8, 0x5c6288, 0x3c4a70, 0x263254, 0x9c7488, 0x4a5078, 0x2c3a5e, 0x1c2846, 0x141c30, 0x3a4a48, 0xc8b8c8]
 SHORE = 96
@@ -100,5 +100,5 @@ def cast():
     for q in (x + 16, x + 46): p.rect(q, y - 5, q + 4, y + 12, BARK); p.rect(q + 3, y - 5, q + 4, y + 12, GREY); p.rect(q, y - 5, q + 4, y - 4, GREY)
     return p
 if __name__ == '__main__':
-    pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))
+    pic = paint(); birds.settle(pic, 'fxdelay').save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))
     if len(sys.argv) > 2: cast().save(sys.argv[2])

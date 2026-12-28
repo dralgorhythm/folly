@@ -5,7 +5,7 @@ works out the bottles, their light on the table and the curtain, and has SILL, S
 cast: the sun and its two glows, the hills that hide it, and Milo.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
-from cast import *; import pets
+from cast import *; import birds; import pets
 SKY0, SKY1, SKY2, SKY3, FAR, HILL, NEAR, WALL0, WALL1, FR0, FR1, FR2, T0, T1, T2 = range(15)
 PAL = [0x5888a0, 0x88aca8, 0xc0c49c, 0xf0d490, 0x90a498, 0x5c7c70, 0x34524c, 0x241c28, 0x382a38, 0x54382c, 0x845c3c, 0xd0a060, 0x3a241e, 0x583828, 0x7c5236]
 # the window, the table's far edge, the sun, and where the table's boards run to
@@ -48,7 +48,7 @@ def doze(tail):  # Milo, his chin on his paws, his tail over the table's edge
     s.put(2, 5, ['.K.....K...', '.KK...KK...', '.KKKWKKKK..', 'KKKKWWKKKK.', 'KKKKWWWWKK.', 'KkkkWWWkkW.', '.KKWWnWWWW.', '..WWWWWWW..'], dict(K='ink', W='white', k='sheen', n='nose'))
     return s
 if __name__ == '__main__':
-    p, out = window(); p.save(sys.argv[1])
+    p, out = window(); birds.settle(p, 'sill').save(sys.argv[1])
     names = ['ink', 'sheen', 'white', 'grey', 'nose']; s = Sheet([pets.MILO[n] for n in names] + [PAL[FAR], PAL[HILL], PAL[NEAR]]); own = {n: 4 + i for i, n in enumerate(names)}
     for k in (0, 1): pets.stamp(s, doze(k), 2 + 40 * k, 2, own)
     # the sun, its glows

@@ -4,7 +4,7 @@ gfx/scenes/FoldCliff.cpp draws the folding rock over this one, with its goat and
 rock lies at rest. The house and the pines stand on ground that never folds.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
-from pk import *
+from pk import *; import birds
 S0, S1, S2, S3, S4, GLOW, LIT, SEA0, SEA1, SEA2, R0, R1, R2, TURF, INK, LAMP = range(16)
 PAL = [0x20285a, 0x313873, 0x5a4883, 0x8b5d94, 0xc5798b, 0xee9d7b, 0xffc68b, 0x34588f, 0x274579, 0x1b3060, 0x292852, 0x4a3862, 0x83506a, 0x29484a, 0x0c1030, 0xffe6b8]
 # the scene ends at PAGE: below, there is only the backdrop
@@ -55,4 +55,4 @@ def water(p):  # the rock's shadow; then, below the scene, the lit rock broken u
             q, y = round(x + lean * (j / h) ** 2), int(bank[x] - j)
             if 0 <= q < W and 0 <= y < H: p.a[y, q] = S4 if seeds and j == h - 1 else INK
 if __name__ == '__main__':
-    p = scenery(); rock(p); standing(p); water(p); p.save(sys.argv[1]); print('orphans %.4f' % p.orphans())
+    p = scenery(); rock(p); standing(p); water(p); birds.settle(p, 'foldcliff').save(sys.argv[1]); print('orphans %.4f' % p.orphans())

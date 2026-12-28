@@ -6,7 +6,7 @@ draws the bells into the opening, the hand on the clock, the sheet's figures, Mi
 postie before the tower: none of those may move here.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
-from pk import *
+from pk import *; import birds
 (FORE, DEEP, SHADE, GRASS, FAR, CAP, CAPL, RED, REDL, STONE, STONEM, STONEL, PAPER, SKY0, SKY1, SKY2) = range(16)
 PAL = [0x1c2620, 0x2c4034, 0x4a6238, 0x7a8640, 0x9a8e54, 0x4a3634, 0x86614a, 0x7a3c34, 0xb85e42, 0x6c6258, 0x9c8868, 0xdcbc82, 0xf7ebce, 0x6e87a0, 0x98a4a4, 0xcab592]
 X = np.arange(W)
@@ -60,4 +60,4 @@ def paint():
     p.m(np.roll(np.roll(paper, 2, 0), -2, 1) & ~paper, CAP); p.m(paper, PAPER); p.m(p.edge(paper, 0, -1) | p.edge(paper, 1, 0), STONEL)
     for x in (221, 296): p.m(p.ell(x, 36, 3, 3) & (abs(p.xx - x) < 3) & (abs(p.yy - 36) < 3), RED); a[34:36, x:x + 2] = REDL
     return p
-if __name__ == '__main__': paint().save(sys.argv[1])
+if __name__ == '__main__': birds.settle(paint(), 'ringing').save(sys.argv[1])

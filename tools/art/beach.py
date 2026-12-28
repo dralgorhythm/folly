@@ -4,7 +4,7 @@ gfx/scenes/Beach.cpp draws the rocks (the sample), the wave (the filter) and Fer
 is the horizon, from row 126 the sand is dry.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from cast import *; import pets, people
+from cast import *; import birds; import pets, people
 SKY0, SKY1, SKY2, SKY3, SKY4, SEA0, SEA1, SEA2, SEA3, FOAM, WET, SAND0, SAND1, BAND, FAR, NEAR = range(16)
 PAL = [0x2a2a50, 0x4c3a66, 0x86506e, 0xc87868, 0xf0b078, 0x5a5c7c, 0x44587c, 0x34507a, 0x2c6488, 0xe4d8d0, 0x7c6660, 0x9c7c68, 0xb8967a, 0x8c3c40, 0x3c3458, 0x282440]
 BARE = PAL[:BAND] + [0x7e6054] + PAL[BAND + 1:]  # FINDS' beach: a darker sand in place of the red
@@ -86,5 +86,5 @@ def cast():
     for n, f in out.items(): print(f'{n} = {{{f[0]}, {f[1]}, {f[2]}, {f[3]}}}', end=', ')
     print('kHand', HAND); return p
 if __name__ == '__main__':
-    pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))
+    pic = paint(); birds.settle(pic, 'sampler').save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))
     if len(sys.argv) > 2: cast().save(sys.argv[2])
