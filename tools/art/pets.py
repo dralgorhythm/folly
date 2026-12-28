@@ -1,13 +1,14 @@
-"""The house's three animals, for any scene's cast sheet, drawn from photos:
-  Fern   a deep red golden retriever: a long feathered tail, gold on the chest and the backs of the legs, ears a shade darker than the coat
-  Milo   black and white, and his face is halved: black round his right eye, which is cloudy, white round the other, a dark one; both ears black,
-         a white collar and bib, white legs, a black saddle with a white notch behind the shoulder, a black tail
-  Tiny   a long-haired pale ginger: big ears, gold eyes, a white blaze, ruff and paws, faint stripes, a plume of a tail with a paler end
-Bodies are drawn eight times too large in smooth parts and brought down to art pixels by whichever colour fills most of one, so the outline stays
-whole. Each part is as thick as it is wide, so one lamp, up on the left and before them, lights them as it does our people (people.py): a lit tone, the coat,
-a shade, and what one part throws on another (TONES, shaded()); heads are set pixel by pixel. stamp(sheet, POSE(), x, y, colours)
-puts one on a sheet and gives its Figure numbers back. A sheet lists only the colours it can spare (at most 16 with the keys): FALL says what
-stands in for one that is not there. They look to the right; `left` turns the body and keeps Milo's black eye on its own side, which mirroring would not."""
+"""The house's three animals, for any scene's cast sheet:
+  Fern   a deep red golden retriever: a long feathered tail, gold on the chest and the backs of the legs, darker ears
+  Milo   black and white: black round his right eye, which is cloudy, white round the other, a dark one; both ears
+         black, a white collar and bib, white legs, a black saddle with a white notch behind the shoulder, a black tail
+  Tiny   a long-haired pale ginger: big ears, gold eyes, a white blaze, ruff and paws, faint stripes, a plume of a tail
+Bodies are drawn eight times too large and brought down by the colour that fills most of a pixel, then lit by one lamp
+as our people are (people.py): TONES, shaded(). Heads are set pixel by pixel. stamp(sheet, POSE(), x, y, colours) puts
+one on a sheet and returns its Figure numbers. A sheet lists only the colours it can spare (at most 16 with the keys):
+FALL says what stands in for the others. They look to the right; `left` turns the body and keeps Milo's black eye on its
+own side, which mirroring would not.
+"""
 import numpy as np
 from PIL import Image, ImageDraw
 K = 8
@@ -15,8 +16,9 @@ FERN = dict(coat=0xa8481f, deep=0x702a2c, glow=0xd47434, pale=0xe0994e, dark=0x2
 MILO = dict(ink=0x201e28, sheen=0x484658, white=0xf4f0e8, grey=0xaca8c8, eye=0x9cc8c0, nose=0xe89898)
 TINY = dict(fur=0xe0a868, rust=0xb06e4a, glow2=0xf2cb94, cream=0xfaf0de, eye=0xd8b440, nose=0xe89898)
 FALL = dict(glow='coat', glow2='fur', grey='white', sheen='ink', tongue='nose', pupil='dark', dark='ink', ink='dark', shut='dark', gold='eye', tag='pale', cream='white', white='cream')
-TONES = dict(coat=('deep', 'glow'), pale=('glow', None), fur=('rust', 'glow2'), glow2=('fur', None), ink=(None, 'sheen'), white=('grey', None), cream=('glow2', None))   # a coat's shade, and its lit tone
-LAMP = (-.45, -.72, .53)   # toward it: left, up, to you
+# a coat's shade, and its lit tone
+TONES = dict(coat=('deep', 'glow'), pale=('glow', None), fur=('rust', 'glow2'), glow2=('fur', None), ink=(None, 'sheen'), white=('grey', None), cream=('glow2', None))
+LAMP = (-.45, -.72, .53)  # toward it: left, up, to you
 class Pose:
     def __init__(s, w, h): s.w, s.h = w, h; s.names = [None]; s.over = []; s.im = Image.new('L', (w * K, h * K), 0); s.d = ImageDraw.Draw(s.im); s.z = np.zeros((h * K, w * K), np.float32); s.lit = True
     def c(s, name):
@@ -25,15 +27,15 @@ class Pose:
     def ell(s, x, y, rx, ry, c, tilt=0):
         t = np.linspace(0, 2 * np.pi, 40); a = np.radians(tilt)
         s.poly([(x + rx * np.cos(q) * np.cos(a) - ry * np.sin(q) * np.sin(a), y + rx * np.cos(q) * np.sin(a) + ry * np.sin(q) * np.cos(a)) for q in t], c, (x, y, rx, ry, a))
-    def poly(s, pts, c, thick=None):   # flat, on whatever it lies on; an ellipse is as thick as it is narrow
+    def poly(s, pts, c, thick=None):  # flat, on whatever it lies on; an ellipse is as thick as it is narrow
         s.d.polygon([(x * K, y * K) for x, y in pts], fill=s.c(c))
         if thick: s.rise(*thick)
-    def rise(s, x, y, rx, ry, a=0., fore=0.):   # how far a round part comes toward you, in pixels
+    def rise(s, x, y, rx, ry, a=0., fore=0.):  # how far a round part comes toward you, in pixels
         r = max(rx, ry) + 1; y0, y1, x0, x1 = max(0, int((y - r) * K)), min(s.h * K, int((y + r) * K) + 1), max(0, int((x - r) * K)), min(s.w * K, int((x + r) * K) + 1)
         if y1 <= y0 or x1 <= x0: return
         Y, X = np.mgrid[y0:y1, x0:x1] / K; u, v = X - x, Y - y; u, v = u * np.cos(a) + v * np.sin(a), v * np.cos(a) - u * np.sin(a)
         q = 1 - (u / rx) ** 2 - (v / ry) ** 2; z = np.where(q > 0, min(rx, ry) * np.sqrt(np.maximum(0, q)) + fore, 0); s.z[y0:y1, x0:x1] = np.maximum(s.z[y0:y1, x0:x1], z)
-    def limb(s, pts, c, fore=0.):   # (x, y, radius) from joint to joint; `fore`: it stands that far before the rest, a front leg
+    def limb(s, pts, c, fore=0.):  # (x, y, radius) from joint to joint; `fore`: how far it stands before the rest
         for (x0, y0, r0), (x1, y1, r1) in zip(pts, pts[1:]):
             for q in np.linspace(0, 1, 24): x, y, r = x0 + (x1 - x0) * q, y0 + (y1 - y0) * q, r0 + (r1 - r0) * q; s.d.ellipse([(x - r) * K, (y - r) * K, (x + r) * K, (y + r) * K], fill=s.c(c)); s.rise(x, y, r, r, 0., fore)
     def dot(s, x, y, w, h, c): s.d.rectangle([x * K, y * K, (x + w) * K - 1, (y + h) * K - 1], fill=s.c(c))
@@ -50,16 +52,17 @@ class Pose:
                 for x, ch in enumerate(row):
                     if ch != '.' and 0 <= y0 + y < s.h and 0 <= x0 + x < s.w: out[y0 + y, x0 + x] = s.c(legend[ch])
         return out
-    def shaded(s, out):   # the lamp on it, a tone a pixel, no patch under three pixels
+    def shaded(s, out):  # a tone a pixel, no patch under three
         z = np.asarray(Image.fromarray(s.z).resize((s.w * K, s.h * K), 0)); p = np.pad(z, K)
-        for axis in (0, 1, 0, 1): p = np.apply_along_axis(lambda v: np.convolve(v, np.full(K + 1, 1 / (K + 1)), 'same'), axis, p)   # the parts flow into each other a little
+        # the parts flow into each other a little
+        for axis in (0, 1, 0, 1): p = np.apply_along_axis(lambda v: np.convolve(v, np.full(K + 1, 1 / (K + 1)), 'same'), axis, p)
         gy, gx = np.gradient(p * K); light = (-gx * LAMP[0] - gy * LAMP[1] + LAMP[2]) / np.sqrt(gx * gx + gy * gy + 1); light = light[K:-K, K:-K]
         by = light.reshape(s.h, K, s.w, K).mean((1, 3)); head = np.zeros((s.h + 4, s.w + 4), bool)
         for x0, y0, rows, _ in s.over:
             for y, row in enumerate(rows):
                 for x, ch in enumerate(row):
                     if ch != '.' and 0 <= y0 + y < s.h and 0 <= x0 + x < s.w: head[y0 + y + 2, x0 + x + 2] = True
-        under = head[:-4, 2:-2] | head[1:-3, 2:-2] | head[1:-3, 1:-3]   # a head keeps the light off the neck
+        under = head[:-4, 2:-2] | head[1:-3, 2:-2] | head[1:-3, 1:-3]  # a head shades the neck
         tone = np.where((by < .10) | under, -1, np.where(by > .84, 1, 0))
         for name, (shade, lit) in TONES.items():
             if name not in s.names: continue
@@ -67,7 +70,7 @@ class Pose:
             for v in (1, -1): t = whole(t, v)
             if shade: out[m & (t == -1)] = s.c(shade)
             if lit: out[m & (t == 1)] = s.c(lit)
-def whole(t, v, least=3):   # patches of tone `v` too small to read go back to the plain one
+def whole(t, v, least=3):  # small patches of tone `v` go back to the plain one
     left = t == v; t = t.copy()
     while left.any():
         patch = np.zeros_like(left); patch[tuple(np.argwhere(left)[0])] = True; n = 0
@@ -75,7 +78,7 @@ def whole(t, v, least=3):   # patches of tone `v` too small to read go back to t
         left &= ~patch
         if n < least: t[patch] = 0
     return t
-def named(colours, name):   # a colour's number, or what stands in for it
+def named(colours, name):  # a colour's number, or what stands in for it
     for _ in range(4):
         if name in colours: return colours[name]
         name = FALL.get(name, name)
@@ -93,15 +96,15 @@ PANT = HEAD[:7] + ('CDDDDDCCDDDDD.', '.DDDDDDCTTT...', '.DDDD.PCCTT...', '..DDD.
 DOZE = HEAD[:3] + ('.CCDCCCCCCGGG.', 'CCDDDCDDCCCCKK') + HEAD[5:]
 UP = ('.........GGKK', '.......GGGCKK', '..GGGGGCCCCD.', '.GGCCCKCCDDD.', 'GCCCCCKCCDCD.', 'CDDCCCCCCD...', 'DDDDCCCC.....', 'DDDDDCCP.....', 'DDDDDCP......', '.DDDD........', '..DD.........')
 MID = ('...GGGG...GG..', '..GGGGCCCGGKK.', '.GGCCCCKCCCKK.', '.GCDCCCCCCCDD.', 'GCDDDCCCCCDDD.', 'CDDDDCCCCDDD..', 'CDDDDDCCCD....', 'CDDDDDCCP.....', '.DDDDDDP......', '.DDDD.........', '..DDD.........')
-SING = [   # she howls, her mouth further and further open
+SING = [  # she howls, her mouth further and further open
         ('.........GGKK', '.......GGGCKK', '..GGGGGCCCCD.', '.GGCCCCCCDTT.', 'GCCCKKCCDDCDD', 'CDDCCCCCCCDD.') + UP[6:],
         ('........GGKK.', '......GGGCKK.', '..GGGGCCCCD..', '.GGCCCCCDTT..', 'GCCCKKCDDTT..', 'CDDCCCCCDTCCD', 'DDDDCCCCCCCD.', 'DDDDDCCPDD...') + UP[8:],
         ('........GKK..', '......GGGKK..', '..GGGGCCCD...', '.GGCCCCCDT...', 'GCCCKKCDDTT..', 'CDDCCCCDDTT..', 'DDDDCCCDDTTCD', 'DDDDDCCCCCCD.', 'DDDDDCPDDD...') + UP[9:]]
-def feather(s, pts, c='pale'):   # a fringe that hangs from a line, in points: (x, y) along it, then how far each hangs
+def feather(s, pts, c='pale'):  # a hanging fringe: (x, y) along it, then how far each hangs
     out = [(x, y) for x, y, _ in pts]
     for (x0, y0, h0), (x1, y1, h1) in reversed(list(zip(pts, pts[1:]))): out += [(x1, y1 + h1 * .4), ((x0 + x1) / 2 - .6, (y0 + y1) / 2 + (h0 + h1) / 2), (x0 + .3, y0 + h0 * .4)]
     s.poly(out, c)
-def plume(s, a, b, c, w=2.4):   # her tail, from the root over its bend to the tip: coat along the top, long gold hair below
+def plume(s, a, b, c, w=2.4):  # her tail, root, bend and tip: coat along the top, long gold hair below
     (ax, ay), (bx, by), (cx, cy) = a, b, c; s.limb([(ax, ay, 1.4), (bx, by + 1, w), (cx, cy + .8, .8)], 'pale'); s.limb([(ax, ay - .4, 1.5), (bx, by - .7, 1.3), ((bx + cx) / 2, (by + cy) / 2 - .4, .8)], 'coat')
 def fern_run(k):   # 0 stretched, 1 landing, 2 gathered, 3 pushing off
     s = Pose(46, 30); hump, pitch = ((0, -1), (.4, 1.6), (1.4, .6), (.6, -1.6))[k]; y = 14
@@ -129,7 +132,7 @@ def fern_lie(asleep=False, wag=0):
     else: s.limb([(27.4, 15, 1.7), (28.4, 16.8, 1.4)], 'pale'); s.limb([(26, 12, 3), (27.6, 8.6, 2.6)], 'coat'); s.put(23, 0, HEAD, F)
     return s
 
-def fern_rise(u):   # from lying (0) to sitting (1), without her head: that goes at rise_head(u)
+def fern_rise(u):  # from lying (0) to sitting (1), without her head: that goes at rise_head(u)
     m = lambda a, b: tuple(p + (q - p) * u for p, q in zip(a, b)); s = Pose(40, 32)
     plume(s, m((7, 26.3), (9, 27)), m((3.2, 25.3), (4.4, 26.4)), m((1, 23.6), (1.6, 25)), 1.9)
     s.limb([m((10, 24.7, 4.3), (10.4, 24, 4.9)), m((18, 24.1, 3.9), (14.6, 18, 4.5)), m((25, 23.7, 4.2), (17, 13, 3.6))], 'coat'); s.ell(11, 25.6, 5.4, 4.1, 'coat')
@@ -175,7 +178,7 @@ def tiny_sit(tail=0):
     s.poly([(13, 11), (23.6, 11), (24, 15), (22.6, 17), (22.4, 20), (20.6, 19.6), (19, 23), (17.4, 20), (15.4, 20), (14.8, 16.6), (12.6, 15)], 'cream')
     s.limb([(17, 29.2, 1.1), (18, 29.2, 1.1)], 'cream'); s.limb([(20.6, 29.2, 1.1), (21.6, 29.2, 1)], 'cream'); s.limb([(19.3, 24.6, .45), (19.4, 29, .45)], 'rust'); s.limb([(10.4, 29.6, .9), (14, 29.6, .9)], 'cream')
     s.put(12, 1, TINY_FACE, T); return s
-def cat_back(who, turn=0, tail=0):   # from behind, looking away at something: turn -1..1
+def cat_back(who, turn=0, tail=0):  # looking away at something: turn -1..1
     s = Pose(32, 36); milo = who == 'milo'; w = 0 if milo else 1.2; x = 15; ink = 'ink' if milo else 'fur'
     t = [(x + 5, 32, 1.5 + w), (x + 11, 32.2 - tail, 1.4 + w), (x + 13.6, 28.6 - 3 * tail, 1.1 + w)]; s.limb(t, 'sheen' if milo else 'fur'); milo or s.limb([t[1], t[2]], 'cream')
     s.limb([(x, 29, 6 + w), (x + turn * .6, 21, 4.8 + w), (x + turn, 16, 3.8 + w)], ink); s.ell(x, 30, 7 + w, 4, ink)
@@ -186,9 +189,9 @@ def cat_back(who, turn=0, tail=0):   # from behind, looking away at something: t
     s.ell(h, 10, 6 + w * .4, 4.8, ink)
     if turn: s.ell(h + turn * 5, 11.6, 1.3, 2, 'white' if milo else 'cream'); s.limb([(h + turn * 5, 5, .6), (h + turn * 5, 6.4, .6)], 'nose')
     return s
-def colours(p, names, extra=None):   # a sheet's own numbers for a pet's colours, by name
+def colours(p, names, extra=None):  # a sheet's numbers for a pet's colours, by name
     out = {n: 4 + i for i, n in enumerate(names)}; out.update(extra or {}); return out
-if __name__ == '__main__':   # a sheet of all of them to look at
+if __name__ == '__main__':  # a sheet of all of them to look at
     import sys
     allc = {**FERN, **MILO, **TINY, 'tongue': 0xe88088, 'pupil': 0x181820}
     rows = [[fern_run(k) for k in range(4)], [fern_sit(), fern_sit(1, 1), fern_lie(), fern_lie(True)], [milo_sit(), milo_sit(1, 1), milo_sit(left=True)] + [milo_walk(k) for k in range(3)], [tiny_loaf(), tiny_loaf(False), tiny_sit(), tiny_sit(1), cat_back('milo'), cat_back('milo', 1, 1), cat_back('tiny', -1)]]

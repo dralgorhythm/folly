@@ -1,8 +1,8 @@
 #pragma once
-// A lane's own amp in songs, kits and presets from before the three slots: it becomes the AMP effect in one of them,
-// first in the chain, with its step locks and the song's moves. GAIN at OWN keeps the amp's level and marks it as the
-// sound's: another preset takes it out, SAVE puts it in the preset. The insert still plays for a lane whose slots are
-// all taken, or in a song that holds all the effects it can.
+// A lane's own amp from songs, kits and presets older than the three slots becomes the AMP effect in one of them, first
+// in the chain, with its step locks and the song's moves. GAIN at OWN keeps the amp's level and marks it as the
+// sound's: another preset takes it out, SAVE puts it in the preset. The insert still plays where no slot is free or the
+// song holds all the effects it can.
 #include "app/FxSettings.h"
 #include "app/Kit.h"
 #include "app/Model.h"
@@ -15,7 +15,7 @@ namespace old_amp {
 constexpr int kWet = 0, kGain = 9, kOwnGain = 1;
 constexpr int slotValue(int i) { return i + 1; }   // in the insert's order (fx/lane/Amp.cpp)
 
-// Between the insert's 0..127 or choice and the slot's tenths of a percent or dB. The slot's MODEL has no OFF.
+// The insert's 0..127 or choice, and the slot's tenths of a percent or dB. The slot's MODEL has no OFF.
 struct Span {
     int lo, wide;
 };
@@ -34,7 +34,7 @@ inline int16_t fromSlot(int i, int v) {
 }
 }   // namespace old_amp
 
-// The record with the amp that came with the sound, not one chosen for the lane. -1: none.
+// The record of the amp that came with the sound, not one chosen for the lane. -1: none.
 inline int soundsAmp(const fx::lane::Settings& s) {
     for (int k = 0; k < cap::kLaneFx; ++k)
         if (s.rec[k].effect == core::unit::LaneAmp && s.rec[k].v[old_amp::kGain] == old_amp::kOwnGain) return k;
@@ -43,7 +43,7 @@ inline int soundsAmp(const fx::lane::Settings& s) {
 
 // Moves insert `amp` (kFxParams values) into `s` as the sound's amp and turns the insert off: where the sound's amp is,
 // else first, in an empty record. An insert that is off takes the sound's amp out. Returns the record; -1: none (off,
-// all three taken, or no `room` for one more effect: it stays an insert).
+// all three taken, or no `room`: it stays an insert).
 int ampToSlot(fx::lane::Settings& s, int16_t* amp, bool room = true);
 
 // For a preset file. False: it has none.

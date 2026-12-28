@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Every preset as loud as its role asks, so loading one never jumps.
 
-    tools/card_levels.py gen      measure PRISM's card presets and the built-in rows, and write their trims:
-                                    content/data/levels.json (preset id -> 0.1 dB), the .PRS files (COLOUR LEVEL with PM_LEVEL, which loading
-                                    makes the sound's trim), and the ROW and STARTS tables in firmware/src/app/Params.cpp
-    tools/card_levels.py check    exit 1 when one is off its role's target by more than TOL dB, or a file does not carry its trim
+    tools/card_levels.py gen      measure PRISM's card presets and the built-in rows and write their trims:
+                                  content/data/levels.json (preset id -> 0.1 dB), the .PRS files (COLOUR LEVEL with
+                                  PM_LEVEL), and the ROW and STARTS tables in firmware/src/app/Params.cpp
+    tools/card_levels.py check    exit 1 when one is off its role's target by more than TOL dB, or a file does not carry
+                                  its trim
 
-The measure is tools/phrase_level.py's (a phrase of the role, LUFS), the targets are content/engines/presets.json's. The factory
-engine presets (content/engines) carry their trims in that file: `engine_presets.py trim`. A preset at the end of the range (TRIM) passes.
-The generator that writes PRISM files (prism_presets.py) calls leveled(), so a rerun keeps the trims; a new preset has none
-until `gen`."""
+The measure is tools/phrase_level.py's, the targets content/engines/presets.json's, whose own presets `engine_presets.py
+trim` levels. A preset at the end of the range (TRIM) passes. prism_presets.py calls leveled(), so a rerun keeps the
+trims; a new preset has none until `gen`.
+"""
 import glob, json, os, re, struct, sys, zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -21,16 +22,20 @@ LEVELS = os.path.join(REPO, "content", "data", "levels.json")
 BANKS = os.path.join(REPO, "content", "data", "banks", "BANKS.NPK")
 PARAMS = os.path.join(REPO, "firmware", "src", "app", "Params.cpp")
 NOT_CARD = ("content/engines",)
-TOUCH = os.path.join(REPO, "content", "data", "touch.json")   # preset id -> PRISM's VEL>CUT (W38), set by hand: a struck, plucked or driven sound darkens when it is played softly; pads, organs, chips and the ondes stay even. PRISM's own presets have it in prism_presets.py
+# preset id -> PRISM's VEL>CUT, set by hand: a struck, plucked or driven sound darkens when played softly. PRISM's own
+# presets have it in prism_presets.py
+TOUCH = os.path.join(REPO, "content", "data", "touch.json")
 PRISM, VEL_CUT = 25, 15   # core/Id.h, engines/Prism.h
-PM_LEVEL, LEVEL, TOL, TRIM = 16, 4, 1.0, (-600, 60)   # app/PresetFile.h, engines/Colour.h, dB, COLOUR LEVEL's range
-STARTS = re.compile(r"STARTS\((\w+)((?:, -?\d+)+)\)")   # engineStart: an engine, and (preset row, trim) for each role of SOUND_ROLES
-SOUND_ROLES = ("Kick", "Snare", "Hat", "Ride", "Perc", "Tom", "Bass", "Chord", "Lead", "Pad")   # app/Roles.h soundRoleAt
-ROW = re.compile(r"ROW\((\w+), (\w+), (\d+), (\w+)(?:, (-?\d+))?((?:, \d+)*)\)")   # (the rest: its place, tools/sound_places.py)
+PM_LEVEL, LEVEL, TOL, TRIM = 16, 4, 1.0, (-600, 60)  # app/PresetFile.h, engines/Colour.h, dB, COLOUR LEVEL's range
+# engineStart: an engine, and (preset row, trim) for each of SOUND_ROLES
+STARTS = re.compile(r"STARTS\((\w+)((?:, -?\d+)+)\)")
+SOUND_ROLES = ("Kick", "Snare", "Hat", "Ride", "Perc", "Tom", "Bass", "Chord", "Lead", "Pad")  # app/Roles.h soundRoleAt
+# the rest is its place (tools/sound_places.py)
+ROW = re.compile(r"ROW\((\w+), (\w+), (\d+), (\w+)(?:, (-?\d+))?((?:, \d+)*)\)")
 
 
 def touched(b):
-    """A version 2 preset file's bytes with its VEL>CUT from touch.json, or as they are when it has none there."""
+    """A version 2 preset file's bytes with its VEL>CUT from touch.json, if it has one there."""
     val = json.load(open(TOUCH)).get(str(struct.unpack_from("<H", b, 6)[0]))
     if val is None or b[4] != 2 or struct.unpack_from("<H", b, 8)[0] != PRISM:
         return b
@@ -41,13 +46,13 @@ def touched(b):
 
 
 def leveled(b, levels=None):
-    """A version 2 preset file's bytes with its touch and its place, and its trim from levels.json; without the trim when it has none there."""
+    """A version 2 preset file's bytes with its touch and place, and its trim from levels.json, if it has one there."""
     b = sound_places.placed(touched(b))
     levels = json.load(open(LEVELS)) if levels is None else levels
     trim = levels.get(str(struct.unpack_from("<H", b, 6)[0]))
     if b[4] != 2 or trim is None:
         return b
-    b = bytearray(b)   # in place: everything else in the file stays as its maker wrote it
+    b = bytearray(b)  # in place: everything else stays as its maker wrote it
     if b[13] == 0:
         c = colour_defaults()[:prs.OF_SOUND]
         b[13] = len(c)
@@ -72,7 +77,8 @@ def card_files():
 
 
 def trims():
-    """({preset id: trim}, {(engine namespace, row): trim}, {(unit, role): trim}: where a lane made that engine starts) as measured: how far each sits under its role's target at LEVEL 0."""
+    """({preset id: trim}, {(engine namespace, row): trim}, {(unit, role): trim}: where a lane made that engine starts),
+    measured: how far each sits under its role's target at LEVEL 0."""
     import engine_presets as ep
     if not os.path.exists(BANKS):
         sys.exit("card_levels: FAILED: no content/data/banks/BANKS.NPK (tools/check_all.sh bakes it)")
@@ -102,7 +108,8 @@ def trims():
     for ns, unit, i, r, _, _ in ROW.findall(src):
         if i.isdigit():
             e = engs[ns.upper()]
-            add((ns, i), r.lower(), e["id"], 3 if r in ("Chord", "Pad") else 1, e["presets"][int(i)]["v"], flat)   # (a row has no voices: a chord's)
+            # a row has no voices: a chord's
+            add((ns, i), r.lower(), e["id"], 3 if r in ("Chord", "Pad") else 1, e["presets"][int(i)]["v"], flat)
     loud = phrase_level.level(sounds)
     t = {k: max(TRIM[0], min(TRIM[1], int(round((targets[r] - loud[k]) * 2)) * 5)) for k, r in role.items()}
     return {k: v for k, v in t.items() if isinstance(k, str)}, {k: v for k, v in t.items() if len(k) == 2 and isinstance(k, tuple)}, \

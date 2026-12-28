@@ -1,6 +1,5 @@
 #pragma once
-// One function for loading a preset (BrowseMode) and trying it (audio::Instrument::previewPreset), so both sound the
-// same.
+// For loading a preset (BrowseMode) and trying it (audio::Instrument::previewPreset), so both sound the same.
 #include "app/Model.h"
 #include "app/OldAmp.h"
 #include "app/Params.h"
@@ -26,7 +25,7 @@ DBOY_COLD inline bool presetSound(const Project& pj, int sound, int id, Sound& s
     s.engine = to;
     s.colour[engines::colour::DELAY] = sendToColour(sends[0]);   // after its COLOUR: the sends live there
     s.colour[engines::colour::REVERB] = sendToColour(sends[1]);
-    if (presetVoices(id) > 0) s.voices = (uint8_t)presetVoices(id);   // the voices it was made for
+    if (presetVoices(id) > 0) s.voices = (uint8_t)presetVoices(id);
     s.preset = (int16_t)id;
     s.role = isSoundRole((uint8_t)presetRole(id)) ? (uint8_t)presetRole(id) : 0;
     so = s;

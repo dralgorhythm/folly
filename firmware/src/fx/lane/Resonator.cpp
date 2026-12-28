@@ -4,9 +4,9 @@
 #include "lean/LeanDsp.h"
 
 // RESONATOR: four strings tuned to a chord of the song's key, struck by what the lane plays. Each is a short echo that
-// feeds itself: its length is the note, how much comes back is RING, a one-pole in the way back is TONE. PIPES come
-// back turned over at half the length: the odd harmonics alone. A string that changes its note is read at both lengths
-// while one fades into the other, so what rings goes on.
+// feeds itself: its length is the note, RING how much comes back, TONE a one-pole on the way. PIPES come back turned
+// over at half the length: the odd harmonics alone. A string that changes its note fades from one length to the other,
+// so what rings goes on.
 namespace fx {
 namespace lane {
 namespace {
@@ -41,18 +41,18 @@ constexpr int kFade = 128;
 // samples in one go while a string moves: fewer than the shortest
 constexpr int kBit = 8;
 constexpr int kMost = 64;
-// at full WIDTH; the last two as far out as each other
+// at full WIDTH
 constexpr float kPan[kStrings] = {-0.35f, 0.75f, -1.0f, 1.0f};
 // UNISON's own; DETUNE 1000 is kApart times that
 constexpr float kCents[kStrings] = {0.0f, 5.0f, -5.0f, 10.0f}, kApart = 3.0f;
-// the blow itself: without half of it a string and the dry sound leave holes where WET mixes them
+// without half of the blow itself a string and the dry sound leave holes where WET mixes them
 constexpr float kStrike = 0.5f * (float)kStrings;
 // kLonger: the highs go first and the evening gain takes a little, so the strings ring longer than RING says
 constexpr float kAlone = 0.25f, kLonger = 1.4f;
 constexpr float kLoud = 1.0f, kOver = 1.0f;   // its peaks against the peaks of what strikes it
 constexpr int kLook = 4;
 constexpr float kEar = 0.068f;   // a one-pole at 120 Hz, every kLook samples
-// C, the octave under the middle one: where NOTE is 0
+// C, the octave under middle C: NOTE 0
 constexpr float kRootHz = 130.813f;
 
 struct String {
@@ -63,7 +63,7 @@ struct String {
         b += ease * (bTo - b);
     }
     bool still() const { return len == to && fabsf(gTo - g) < 1e-6f && fabsf(bTo - b) < 1e-5f; }
-};   // len: samples; g: what comes back; b: the one-pole
+};
 struct State {
     String s[kStrings];
     // in, out: how strong it was lately; top, high: the peaks of both
@@ -139,7 +139,7 @@ struct Out {
 struct Head {
     float f, was;
     const float* at;
-};   // `f` of the way from `at` to the sample before it, `was`
+};
 inline Head headAt(const float* ring, float len, int w) {
     const int far = (int)len;
     return {len - (float)far, ring[(w - far - 1) & kMask], ring + ((w - far) & kMask)};
@@ -187,7 +187,6 @@ void run(String* s, float* ring, int w, Head* from, const Out& io, int i, int n)
     from[3].was = a3;
 }
 
-// Both lengths, one fading into the other
 void cross(const float* ring, int w, float len, float to, float fade, float* out, int n) {
     Head a = headAt(ring, len, w), b = headAt(ring, to, w);
     for (int i = 0; i < n; ++i) {
@@ -295,7 +294,6 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
         ol[i] = m - d;
         or_[i] = m + d;
     }
-    // one sample a block is enough for a picture
     for (int k = 0; k < kStrings; ++k) s.heard[k] = fmaxf(fabsf(s.s[k].lp) * loud, 0.97f * s.heard[k]);
     return fmaxf(loud, s.loud) * high + 0.0f * (o + hp);
 }
@@ -304,7 +302,7 @@ float level(const void* p, int k) { return k >= 0 && k < kStrings ? ((const Stat
 
 float noteAt(const void* p) { return (float)(((const State*)p)->note + kOct) * (1.0f / (float)kNotes); }
 
-float cost(const int16_t*) { return 1.2f; }   // measured on the board
+float cost(const int16_t*) { return 1.2f; }
 
 const Preset kPresets[] = {
     // WET, MODEL, NOTE, CHORD, RING, TONE, WIDTH, LOW CUT, DETUNE

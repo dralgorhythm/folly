@@ -7,8 +7,8 @@
 #include "app/Toast.h"
 #include "app/roles/Exporter.h"
 
-// The song export's session (docs/EXPORT.md): what to make, the running render, how the last one ended. Whether there
-// is anything to play, stopping the transport first, the toast and the redraw are Ui's. Main loop only.
+// The song export's session (docs/EXPORT.md). Whether there is anything to play, stopping the transport first, the
+// toast and the redraw are Ui's. Main loop only.
 namespace app {
 
 class ExportSession {

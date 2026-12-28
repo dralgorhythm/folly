@@ -3,9 +3,9 @@
 
 #include <stdint.h>
 
-// A lane's hits lifted and lowered by where they fall. Over 0 every third step from PLAY is lifted, under 0 the beats;
-// the size is how far: at 100 a lifted hit is at full and the rest at kAccentFloor of their own. 0: nothing. Applied as
-// a hit is queued (Sequencer::pushLeaning).
+// LILT: a lane's hits lifted and lowered by where they fall from PLAY, over 0 every third step, under 0 the beats. At
+// 100 a lifted hit is at full and the rest at kAccentFloor of their own. Applied as a hit is queued
+// (Sequencer::pushLeaning).
 namespace app {
 
 constexpr int kLiltStep = 5;   // %

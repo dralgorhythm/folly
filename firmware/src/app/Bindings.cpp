@@ -13,7 +13,7 @@
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
 
-// The table of field bindings (Binding.h), and below it the one clamp-edit, cell and knob's place they share.
+// The table of field bindings (Binding.h), and the functions that read, edit and show one.
 namespace app {
 
 static const char* const kPrio[4] = {"LOW", "MID", "HIGH", "KEEP"};
@@ -43,9 +43,8 @@ constexpr bool fldMatches(Fld f) {
         return &(expr); \
     }
 
-// ---- the rows' own words, for a value a number does not say
-// position v's note: the step's own where it is on that position (it may have something above it), or the one a turn
-// would write
+// ---- how a row shows a value that is not a plain number
+// The note at position v: the step's own if it sits there, else the one a turn would write
 static LaneNote noteAt(const BindCtx& x, int v) {
     return v == x.ex.note && lens::written(stepMarks(x.st)) ? ownNote(x.g, x.lane, x.st)
                                                             : knobNote(x.pj, x.g, x.lane, v);
@@ -73,7 +72,7 @@ static void showMidiCh(const BindCtx&, int v, Cell& c) {
     if (v) c.value.add("CH ").num(v);
     else c.value.add("OFF");
 }
-static void showSendsTo(const BindCtx& x, int v, Cell& c) {   // left as it hears, it says which channel that is
+static void showSendsTo(const BindCtx& x, int v, Cell& c) {   // what the lane sends to; unset, the channel it hears
     if (!v) c.value.add("SAME, ");
     showMidiCh(x, v ? v : channelOut(x.pj, x.midiLane), c);
 }
@@ -100,16 +99,16 @@ static void showMidiNote(const BindCtx& x, int v, Cell& c) {
     // on a shared channel the lane's own note; alone, a sampler lane's untransposed note
     const Sound& m = x.pj.sounds[x.midiLane];
     const bool shared = m.midiCh && lanesOnChannel(x.pj, m.midiCh) > 1, smp = m.engine == core::unit::Sampler;
-    // a synth lane alone plays every note, and keeps its own for when it shares the channel
+    // a synth lane alone plays every note
     c.label.add(smp && !shared ? "BASE NOTE" : "TRIG NOTE");
     c.value.num(v).ch(' ');
     noteName(c.value, v, x.pj);
 }
-static void showPan(const BindCtx&, int v, Cell& c) {   // COLOUR PAN, -1000..1000: L, the middle, R in percent
+static void showPan(const BindCtx&, int v, Cell& c) {   // COLOUR PAN, -1000..1000 as L, middle, R in percent
     if (v == 0) c.value.add("CENTRE");
     else c.value.ch(v < 0 ? 'L' : 'R').num((v < 0 ? -v : v) / 10);
 }
-// a sound's COLOUR send, 0..1000, named by what its slot holds
+// a COLOUR send, 0..1000, named by the effect in its slot
 static void showSend(const BindCtx& x, int slot, int v, Cell& c) {
     c.label.add(sendName(x.pj, slot)).ch(' ').num(x.arg + 1);
     c.col = kPartHex[x.arg];
@@ -118,7 +117,7 @@ static void showSend(const BindCtx& x, int slot, int v, Cell& c) {
 static void showSendA(const BindCtx& x, int v, Cell& c) { showSend(x, 0, v, c); }
 static void showSendB(const BindCtx& x, int v, Cell& c) { showSend(x, 1, v, c); }
 static void showPump(const BindCtx&, int v, Cell& c) { c.value.num(v / 10).ch('%'); }
-// the lane that pumps never pumps itself
+// a lane never pumps itself
 static void idlePump(const BindCtx& x, int, Cell& c) { c.idle = x.arg == x.pj.fx.comp[kFxDuckSource]; }
 static void showFilter(const BindCtx&, int v, Cell& c) { c.value.sgn(v / 10).ch('%'); }   // COLOUR FILTER, -1000..1000
 static void showLevel(const BindCtx&, int v, Cell& c) {   // COLOUR LEVEL, 0.1 dB; its floor is off
@@ -189,8 +188,7 @@ static void dimOut(const BindCtx& x, int v, Cell& c) {
         c.why = Toast::NeedsMidiChannel;
     }
 }
-// WIDTH has nothing to do on a lane that is the same left and right: a one-channel engine (a sample is one too) in the
-// middle, and no effect that parts the sides
+// WIDTH does nothing on a lane whose sides are the same: a one-channel engine in the middle, no effect that parts them
 static void dimOneSided(const BindCtx& x, int, Cell& c) {
     const Sound& s = x.pj.sounds[x.arg];
     const engines::EngineDesc* const d = engines::find(s.engine);
@@ -221,7 +219,7 @@ static void idleThreshold(const BindCtx& x, int v, Cell& c) {
 }
 static void idleBars(const BindCtx& x, int v, Cell& c) { c.idle = v && !x.rec.need; }   // stopped
 
-// A Ground with its own TEMPO or SWING: the label names it ("TEMPO G3")
+// The label names a Ground with its own TEMPO or SWING: "TEMPO G3"
 static void ownPace(const BindCtx& x, int, Cell& c) {
     if (x.g.bpm != kFollowBpm || x.g.swing != kFollowSwing) c.label.add(" G").num((int)(&x.g - x.pj.grounds) + 1);
 }
@@ -287,11 +285,10 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::RecBars, "BARS", REF(U8, x.rec.bars), 0, kRecBarChoices - 1, 0, 0.0f, 0, 1, nullptr, showRecBars, idleBars},
     // HOME: the Ground's Energy rest level
     {BD::Energy, "ENERGY", REF(U8, x.g.rest), EN_BREAK, EN_PEAK, BF_PLACE, 0.0f, 0, 1, nullptr, showEnergy},
-    // MIDI, PROJECT
     {BD::TempRelease, "TEMP RELEASE", REF(U8, x.pj.tempRelease), 0, kTempReleases - 1, BF_PLACE, 0.0f, 0, 1, nullptr,
      showTempRelease},
     {BD::TempLand, "TEMP LAND", REF(U8, x.pj.tempLand), 0, kTempLands - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showTempLand},
-    // MIX's top row: send A feeds slot A (COLOUR's DELAY column), B slot B (REVERB): app::sendOf
+    // MIX's top row: send A feeds slot A (COLOUR's DELAY), B slot B (REVERB): app::sendOf
     {BD::LanePan, "PAN ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::PAN]), -1000, 1000, BF_FINE | BF_PART,
      2000.0f, -1000, 20, nullptr, showPan},
     {BD::SendA, nullptr, REF(I16, x.pj.sounds[x.arg].colour[engines::colour::DELAY]), 0, 1000, BF_FINE | BF_PART,
@@ -311,7 +308,7 @@ static constexpr BindDesc kBindDescs[] = {
     // HOME: left closes a low pass, right a high pass, the middle is open
     {BD::LaneFilter, "FILTER ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::FILTER]), -1000, 1000,
      BF_FINE | BF_PART, 2000.0f, -1000, 20, nullptr, showFilter},
-    // MIX's PUMP page: how far the lane goes down at each hit of the lane that pumps
+    // MIX's PUMP page: how far each hit of the pumping lane pushes this one down
     {BD::LanePump, "PUMP ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::DUCK]), 0, 1000, BF_FINE | BF_PART,
      1000.0f, 0, 10, nullptr, showPump, idlePump},
     // MIX and its EQ page (fx/lane/LaneStrip.h)
@@ -417,7 +414,7 @@ void bindApply(const BindDesc& e, const BindCtx& x, int d) {
         return;
     }
     const int v = load(e.type, p);
-    // an IN KEY lane plays the scale: each click is its next note
+    // an IN KEY lane: each click is the scale's next note
     if (e.id == BD::Note && lensOf(x.pj, x.ln, x.lane) == Follow::InKey) {
         store(e.type, p, nextInScale(x.pj, x.ln.root, v, signOf(d)));
         return;

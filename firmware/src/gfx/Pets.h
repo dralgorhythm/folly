@@ -6,8 +6,8 @@
 #include "gfx/Cast.h"
 #include "gfx/Moves.h"
 
-// Fern (a dog), Milo (a black and white cat) and Tiny (a ginger one) in the Worlds: one cast sheet
-// (tools/art/world_pets.py). Nothing a World says depends on them, and without the sheet they are away.
+// Fern (a dog), Milo (a black and white cat) and Tiny (a ginger one) in the Worlds, off one cast sheet
+// (tools/art/world_pets.py). Without it they are away; nothing a World says may depend on them.
 namespace gfx {
 
 constexpr core::UnitId kPetsSheet = core::unit::Pets + kCast;
@@ -15,8 +15,7 @@ constexpr core::UnitId kPetsSheet = core::unit::Pets + kCast;
 struct Pets {
     const Backdrop* sheet;   // never null
     Moves moves;
-    // Since the last small thing one of them does of its own accord (a flick, a wag) began: `whose` of `of` takes the
-    // turn, else long ago.
+    // Since the last small thing (a flick, a wag) began, if it is the turn of `whose` of `of`; else long ago.
     uint32_t turn(uint32_t whose, uint32_t of) const {
         return moves.slow.n % of == whose ? moves.slow.ms : kMovesLongAgo;
     }
@@ -24,7 +23,7 @@ struct Pets {
         const uint32_t ms = turn(whose, of);
         return ms < 1200 && ms / 200 % 2 == 0;
     }
-    // Its feet at y, its left at x, its `frame`th drawing (they lie side by side, kGap apart).
+    // Feet at y, left side at x; `frame`: which drawing.
     void draw(Canvas& cv, Figure f, int frame, int x, int y, int flip = 0, int alpha = 255) const {
         cv.figure(x, y - f.h * Canvas::kPageArt, f.w, f.h, *sheet, f.x + frame * (f.w + kGap), f.y, kMoonlit, 0, flip,
                   alpha);
@@ -46,8 +45,7 @@ constexpr Figure kFernFar{176, 40, 11, 9};   // sitting: tail down, up
 constexpr Figure kFernLies{206, 40, 16, 8};   // head level, looking up with the tail up
 constexpr Figure kPostie{6, 70, 11, 15};   // a person: standing, two strides, waving twice
 constexpr Figure kTinySuns{246, 40, 13, 7};   // tail down, up
-// in rows of kLizardRow: its head from the far heaps to the near ones, up on its arms (half, all the way), its tail
-// thrown up and back
+// in rows of kLizardRow: its head, far to near; up on its arms (half, all the way); its tail thrown up and back
 constexpr Figure kLizard{6, 88, 50, 31};
 constexpr int kLizardRow = 6, kLizardLooks = 5, kLizardUp = 5, kLizardTail = 7, kLizardTails = 5;
 }   // namespace pets

@@ -35,9 +35,8 @@ constexpr float kFallOct = 4.0f;   // halvings over RATE: FILTER and PITCH hear 
 constexpr uint8_t moverWave(audio::Wave w) { return (uint8_t)(MSRC_WAVE + (int)w); }
 constexpr bool isWave(uint8_t source) { return source >= MSRC_WAVE && source < MSRC_WAVE + audio::kWaves; }
 
-// 0 .. cap::kListenPoints - 1: the engine's own points.
 enum MoverTarget : uint8_t {
-    MTGT_POINT = 0,
+    MTGT_POINT = 0,   // to cap::kListenPoints - 1: the engine's own points
     MTGT_PITCH = 64,
     MTGT_FILTER = 65,
     MTGT_LEVEL = 66,
@@ -67,7 +66,7 @@ constexpr bool isSlotTarget(uint8_t t) {
     return t >= MTGT_SLOT && t < MTGT_SLOT + kSlotTargets && (t - MTGT_SLOT) % kSlotRoom < kSlotReach;
 }
 constexpr int slotRecord(uint8_t t) { return (t - MTGT_SLOT) / kSlotRoom; }
-constexpr int slotPoint(uint8_t t) { return (t - MTGT_SLOT) % kSlotRoom; }   // 0 its WET
+constexpr int slotPoint(uint8_t t) { return (t - MTGT_SLOT) % kSlotRoom; }   // 0: its WET
 // From 160 the whole mix's: only Project::mixMovers reach these.
 enum MixTarget : uint8_t {
     MIX_FILTER = 160,
@@ -95,11 +94,11 @@ enum MoverFollow : uint8_t { MFOL_SMOOTH = 0, MFOL_PER_HIT = 1, MFOL_PER_BAR = 2
 
 struct Mover {
     uint8_t source;
-    uint8_t target;   // or a MixTarget where it is the mix's
-    uint8_t start;   // audio::WaveStart, for a wave
-    uint8_t follow;   // MoverFollow, for a reading
+    uint8_t target;   // or a MixTarget
+    uint8_t start;
+    uint8_t follow;
     int16_t depth;   // -1000..1000; 0 is off
-    // over 0 a cycle in ticks, under 0 hundredths of a Hz; a lane's hits: ticks one takes to fall away
+    // > 0: a cycle in ticks; < 0: hundredths of a Hz; a lane's hits: ticks one takes to fall away
     int16_t rate;
     int16_t skew;   // -1000..1000, 0 plain
     uint16_t phase;   // thousandths of a cycle
@@ -107,7 +106,7 @@ struct Mover {
 };
 struct MoverNow {
     float out = 0.0f, phase = 0.0f;
-};   // after its DEPTH; its place in the cycle
+};   // out: after its DEPTH; phase: its place in the cycle
 static_assert(sizeof(Mover) == 14, "a mover's size is in every song: say so in docs/LEDGER.md");
 // 8 bars, a 32nd, 40 Hz
 constexpr int kMoverDepth = 1000, kSlowestTicks = 8 * core::kTicksPerBar, kFastestTicks = cap::kTicksPerStep / 2,
@@ -116,7 +115,6 @@ static_assert(kSlowestTicks <= INT16_MAX && kMostCentiHz <= INT16_MAX, "Mover::r
 constexpr uint16_t kMoverPhase = 1000, kMoverFade = 10000;   // thousandths of a cycle; ms
 
 constexpr uint8_t moverWorld(int slot, int reading) { return (uint8_t)(MSRC_WORLD + slot * kReadingsRoom + reading); }
-// or -1
 constexpr int moverSlot(uint8_t source) {
     return source >= MSRC_WORLD && source < MSRC_ZERO ? (source - MSRC_WORLD) / kReadingsRoom : -1;
 }
@@ -125,7 +123,7 @@ inline bool moved(const Mover* m, int n, uint8_t target) {
         if (m[i].source != MSRC_OFF && m[i].depth && m[i].target == target) return true;
     return false;
 }
-// Records whose WET one of a lane's movers can open, a bit each: they may run though the knob is at 0.
+// Records whose WET a lane's movers can open, a bit each: they may run though the knob is at 0.
 inline uint8_t opensSlots(const Mover* m) {
     uint8_t bits = 0;
     for (int k = 0; k < cap::kLaneFx; ++k)
@@ -137,14 +135,14 @@ inline void clearSlotMovers(Mover* m, int record) {
     for (int i = 0; i < cap::kMovers; ++i)
         if (isSlotTarget(m[i].target) && slotRecord(m[i].target) == record) m[i] = Mover{};
 }
-// Part of the sound itself: a wave, or what a hand does. Readings and another lane's hits are the song's, effects the
+// A wave, or what a hand does, is part of the sound itself. Readings and other lanes' hits are the song's, effects the
 // lane's: a preset has no mover on either.
 constexpr bool ofSound(const Mover& m) {
     return m.source != MSRC_OFF && !isSlotTarget(m.target) &&
         (m.source < MSRC_WORLD || (m.source >= MSRC_VEL && m.source < MSRC_LANE));
 }
-// Another sound comes to a lane: `own` replace the old sound's movers. The song's stay, and with no slot left the last
-// of `own` are dropped.
+// Another sound comes to a lane: `own` replace the old sound's movers. The song's stay; with no slot left the last of
+// `own` are dropped.
 inline void bringMovers(Mover lane[cap::kMovers], const Mover own[cap::kMovers]) {
     for (int i = 0; i < cap::kMovers; ++i)
         if (ofSound(lane[i])) lane[i] = Mover{};
@@ -154,7 +152,7 @@ inline void bringMovers(Mover lane[cap::kMovers], const Mover own[cap::kMovers])
         if (k < cap::kMovers) lane[k] = own[i];
     }
 }
-// A gold mover can read it: the mix has no hit and no keyboard of its own.
+// The mix has no hit and no keyboard of its own.
 constexpr bool ofMix(uint8_t source) { return source < MSRC_VEL || source >= MSRC_LANE; }
 // From a file. What this build lacks stays as it is: it moves nothing.
 inline void sanitize(Mover& m) {

@@ -1,4 +1,3 @@
-// Building a factory kit from its table (app/FactoryKits.h, tools/starters.py).
 #include "app/FactoryKits.h"
 #include "app/FxSettings.h"
 
@@ -13,9 +12,9 @@
 namespace app {
 namespace {
 
-// The id on the list of built-in presets, or -1: PRISM's are not on it.
+// The id among the built-in presets, or -1: PRISM's are not there.
 int16_t builtinId(core::UnitId engine, const char* name) {
-    // one after another; the number after a full block is the player's
+    // built-ins are numbered without gaps; past a full block come the player's
     for (int k = 0; k < kPresetBuiltins && presetExists(kPresetBuiltinFirst + k); ++k) {
         const int id = kPresetBuiltinFirst + k;
         if (presetEngine(id) == engine && strcmp(presetName(id), name) == 0) return (int16_t)id;

@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""BAD LINE's place: eight wharf houses across the water in driving snow, a telephone box on our side. python3 wharf.py OUT.png CAST.png, then tools/bake_backdrop.py each of
-them. A house is a band of the sound, the lowest at the left; its windows are dark here, the scene lights them. The cast has a row of lit windows, the telephone box, Fern
-from behind and the snow that drives before a lost house."""
+"""BAD LINE's place: eight wharf houses across the water in driving snow, a telephone box on our side. python3 wharf.py
+OUT.png CAST.png, then tools/bake_backdrop.py each. A house is a band of the sound, the lowest at the left; the scene
+lights its windows. The cast: a row of lit windows, the telephone box, Fern from behind and the snow that drives before
+a lost house.
+"""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from pk import *; import cast as C, evening, pets
 SK0, SK1, SK2, SK3, SN1, SNW, SEA, INK, RED, REDD, OCH, OCHD, GRY, TEAL, AMB, AMBD = range(16)
 PAL = [0x1c2848, 0x2a3a60, 0x3c4e78, 0x5a6c94, 0x98a8c6, 0xd4deec, 0x16203c, 0x0e1428, 0x883c3c, 0x5a2a3a, 0xa87c4c, 0x70503c, 0x808a9c, 0x4a6878, 0xf0c078, 0xa0785c]
-QUAY, FIRST, EACH, WIDE, ROWS = 106, 49, 31, 30, 3   # where the wharf meets the water; the first house, one every so far; rows of windows
+# where the wharf meets the water; the first house, one every so far; rows of windows
+QUAY, FIRST, EACH, WIDE, ROWS = 106, 49, 31, 30, 3
 TALL = (31, 35, 30, 36, 32, 34, 29, 35)
 WALL = ((RED, REDD), (OCH, OCHD), (GRY, SK3), (REDD, SEA), (OCHD, REDD), (GRY, SK3), (RED, REDD), (TEAL, SK2))
-def windows(i):   # their top left corners, the lowest row first; the last is the one in the gable
+def windows(i):  # their top left corners, the lowest row first; the last is the one in the gable
     x, top = FIRST + EACH * i, QUAY - 3 - TALL[i]
     return [(x + 3, top + 4 + f * ((TALL[i] - 8) // 3)) for f in (2, 1, 0)] + [(x + 13, top - 3)]
 def scenery():
@@ -19,11 +22,12 @@ def scenery():
         p.m(p.yy >= y0 + 6, c)
     r = np.interp(X, [0, 40, 84, 128, 170, 214, 252, 290, 320], [74, 60, 44, 58, 66, 52, 38, 54, 62]) + wobble(W, 2.2, 4, 24); m = p.ridge(r) & (p.yy < QUAY); p.m(m, SK1)
     p.m(p.edge(m, -1, 0), SK2)
-    for cx, a, b, deep in ((84, 1.3, 1.0, 15), (252, 1.2, 1.0, 18), (40, 1., 1., 8)):   # snow on the peaks, lit from the left
+    # snow on the peaks, lit from the left
+    for cx, a, b, deep in ((84, 1.3, 1.0, 15), (252, 1.2, 1.0, 18), (40, 1., 1., 8)):
         d = p.yy - r[cx]; k = p.xx - cx; low = deep + 3 * np.sin(p.xx * .8) + 2 * np.sin(p.xx * .31); p.m(m & (k <= 1 + np.round(np.sin(p.yy * .9))) & (k > -d * a - 3) & (d < low), SK3); p.dither(m & (k > 1) & (k < d * b + 3) & (d < low - 5), SK2, 3)
     for i in range(8): house(p, i)
     p.rect(44, QUAY - 3, 300, QUAY, SK2); p.rect(44, QUAY - 4, 300, QUAY - 3, SN1)
-    # the water, and the houses in it, broken by its own rows
+    # the water, and the houses in it, broken by its rows
     p.rect(0, QUAY, W, H, SEA)
     for y0, k in ((QUAY + 6, 1), (QUAY + 16, 2)): p.dither((p.yy >= y0) & (p.yy < y0 + 20) & (p.yy % 4 != 2), SK0, k)
     dim = {RED: REDD, OCH: OCHD, GRY: SK3, REDD: SEA, OCHD: REDD, SN1: SK2, SNW: SK3, SK2: SK1, SK3: SK2, TEAL: SK1, INK: SEA, SK0: SEA, SK1: SEA, AMB: AMBD}
@@ -34,16 +38,17 @@ def scenery():
         for x in range(46, 300):
             if y < QUAY + 20 or y % 4 == 1: p.a[y, x] = dim[p.a[s, x - o]] if p.a[s, x - o] in dim else SEA
     for x in range(46, 300, 9): p.rect(x, QUAY, x + 2, QUAY + 4, INK)
-    for i in range(8):   # its lamp-post, between door and door
+    for i in range(8):  # its lamp-post, between door and door
         x = FIRST + EACH * i + 15; p.rect(x, QUAY - 13, x + 1, QUAY - 3, INK); p.rect(x - 1, QUAY - 15, x + 2, QUAY - 12, AMB)
-    for t in np.linspace(0, 1, 900): p.a[int(38 + t * 5 + 28 * t * (1 - t)), int(17 + t * 279)] = INK   # the wire, over the water to them
-    # our side: a snowy quay, the pole, and the light of the telephone box on the snow
+    # the wire, over the water to them
+    for t in np.linspace(0, 1, 900): p.a[int(38 + t * 5 + 28 * t * (1 - t)), int(17 + t * 279)] = INK
+    # our side: a snowy quay, the pole, and the telephone box's light
     top = 139 + np.round(wobble(W, .8, 9, 6)); g = p.yy >= top[None, :]; p.m(g, SK3); p.m(g & (p.yy < top + 2), SNW); p.m(g & (p.yy < top + 4) & (p.yy >= top + 2), SN1); p.dither(g & (p.yy >= top + 9) & (p.yy < top + 13), SK2, 2); p.m(g & (p.yy >= top + 13), SK2)
     p.dither(g & (p.yy >= top + 24) & (p.yy < top + 28), SK1, 2); p.m(g & (p.yy >= top + 28), SK1); p.m(p.ell(40.5, 145.5, 40, 6.6) & g, AMBD); p.m(p.ell(37.5, 144.5, 26, 3.6) & g, AMB)
     p.rect(8, 31, 11, 143, INK); p.rect(8, 31, 9, 143, SK2); p.rect(2, 40, 20, 42, INK); p.rect(2, 39, 20, 40, SNW)
     for x in (3, 15): p.rect(x, 36, x + 2, 39, SN1)
     return p
-def house(p, i):   # one gable: boards, a steep roof with snow on it, a hoist, dark windows
+def house(p, i):  # boards, a steep roof with snow on it, a hoist, dark windows
     x, top = FIRST + EACH * i, QUAY - 3 - TALL[i]; cx = x + WIDE // 2; c, dark = WALL[i]
     for y in range(top - WIDE // 2 - 1, QUAY - 3):
         half = min(WIDE // 2, max(0, y - top + WIDE // 2)); x0, x1 = cx - half, cx + half
@@ -65,12 +70,13 @@ PHONE, SQUALL, LIGHTS, FLAKES, HOUSE, POOL = (0, 12, 34, 78), (0, 92, 40, 72), (
 def sheet():
     s = C.Sheet(CPAL)
     def light(x, y): s.rect(x, y + 1, x + 6, y + 6, SHADE); s.rect(x + 1, y, x + 5, y + 7, SHADE); s.rect(x + 1, y + 1, x + 5, y + 6, LANE); s.rect(x + 2, y + 1, x + 4, y + 3, LIT)
-    for i, apart in enumerate((7, 8, 9)):   # all the windows of a house, for each height of a floor
+    for i, apart in enumerate((7, 8, 9)):  # all the windows of a house, for each height of a floor
         x, y = LIGHTS[0] + 32 * i, LIGHTS[1]; light(x + 10, y)
         for f in range(ROWS): [light(x + 7 * k, y + 7 + f * apart) for k in range(4)]
-    for i, tone in enumerate((SHADOW, LANE, LIT)):   # a flake's streak, far to near: as much of its width is shown as it is long
+    for i, tone in enumerate((SHADOW, LANE, LIT)):  # a flake's streak, far to near: as much of its width is shown as the streak is long
         for u in range(16): s.a[FLAKES[1] + 10 * i + 7 - u // 2, FLAKES[0] + u] = tone
-    x, y = PHONE[:2]; R = lambda a, b, c, d, i: s.rect(x + a - 17, y + b - 69, x + c - 17, y + d - 69, i)   # (as it stands on the quay, less its corner)
+    # as it stands on the quay, less its corner
+    x, y = PHONE[:2]; R = lambda a, b, c, d, i: s.rect(x + a - 17, y + b - 69, x + c - 17, y + d - 69, i)
     R(20, 78, 48, 145, BOXD); R(20, 78, 24, 145, BOX); R(18, 74, 50, 79, BOX); R(18, 78, 50, 79, BOXD); R(18, 72, 50, 74, WHITE); R(21, 70, 47, 72, WHITE); R(25, 69, 42, 70, WHITE); R(40, 73, 50, 74, SHADOW)
     R(24, 80, 44, 85, CREAM); R(26, 82, 42, 83, BOXD); R(25, 87, 43, 128, LANE); R(25, 87, 43, 92, LIT); R(25, 119, 43, 128, SHADE)
     for a in (31, 37): R(a, 87, a + 1, 128, BOX)
@@ -80,9 +86,11 @@ def sheet():
         q = evening.fern_back(-.8 * (j > 1), j % 2); a = q.small()
         for i, n in enumerate(q.names):
             if i: ys, xs = np.nonzero(a == i); s.a[ys + 1, xs + 60 + 46 * j] = pets.named(FERN, n)
-    for y in range(HOUSE[3]): k = min(y, 16); s.rect(HOUSE[0] + 16 - k, HOUSE[1] + y, HOUSE[0] + 16 + k, HOUSE[1] + y + 1, LANE)   # what darkens a house
-    x, y, w, h = POOL; s.m(s.ell(x + 16, y + 9, 16.4, 9.4), LANE); s.m(s.ell(x + 16, y + 9, 10.4, 5.6), LIT)   # a lamp's light
-    # the snow before a lost house, four pictures of it: it runs on by a quarter of its way each time
+    # what darkens a house
+    for y in range(HOUSE[3]): k = min(y, 16); s.rect(HOUSE[0] + 16 - k, HOUSE[1] + y, HOUSE[0] + 16 + k, HOUSE[1] + y + 1, LANE)
+    # a lamp's light
+    x, y, w, h = POOL; s.m(s.ell(x + 16, y + 9, 16.4, 9.4), LANE); s.m(s.ell(x + 16, y + 9, 10.4, 5.6), LIT)
+    # the snow before a lost house, four pictures: it moves on by a quarter of its way each time
     x0, y0, w, h = SQUALL; r = rng(77); flakes = [(int(r.integers(0, 32)), (i * 4 + int(r.integers(0, 3))) % 32, int(r.integers(6, 13)), i % 3) for i in range(16)]
     for k in range(4):
         z = np.zeros((h, w), np.uint8)

@@ -3,8 +3,7 @@
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/EffectScenes.h"
 
-// PUMP's place. The sun, the stems, the leaves and the shadows are drawn; the faces and Milo come off the cast. Lit
-// from the right.
+// PUMP's place. The sun, the stems, the leaves and the shadows are drawn; the faces and Milo are of its cast.
 namespace gfx::scenes {
 namespace {
 
@@ -14,7 +13,6 @@ constexpr int kBigFaces = 17, kFacesRow = 6, kSmallFaces = 12, kBig = 50, kSmall
 constexpr float kBigTurn = 2.3f, kSmallTurn = 1.95f;
 constexpr float kSunX = 236.0f, kSunY = 66.0f, kBigX = 138.0f;
 constexpr int kLeft = 15, kRight = 305;   // between the curtain's sides
-// the front row's; where the page's line is
 constexpr float kFeet = 126.0f, kPageFrom = 147.0f;
 // the shadow is the painter's LOW
 constexpr uint32_t kStem = 0x3c6438, kLitStem = 0x90a850, kEdge = 0x1c2c24, kShadow = 0x3c5434;
@@ -24,9 +22,8 @@ constexpr uint32_t kPetal = 0xf0c858;
 constexpr Figure kMilo[] = {{262, 102, 26, 31}, {288, 102, 26, 31}};   // his tail down, and up
 
 struct Glide {
-    // `turned`: from the last lane's colour to this one's
     float length = 0.0f, follow = 0.0f, tails = 0.0f, loud = 0.0f, turned = 0.0f;
-    float dips[4] = {};   // the dip now and in the three pictures before: it runs over the field
+    float dips[4] = {};
     float lane[cap::kLanes] = {}, up[cap::kLanes] = {}, bow[cap::kLanes] = {}, speed[cap::kLanes] = {};
     uint32_t c = 0, was = 0;
 };
@@ -51,11 +48,10 @@ void light(Canvas& cv, float rx, float ry, int alpha) {
 struct Tip {
     float x, y;
 };
-// `n` art pixels from (x, y), bent by `turn` radians to the left at its end. As few boxes as show it, none if `w` is 0.
+// `n` art pixels from (x, y), bent by `turn` radians to the left at its end. As few boxes as show it.
 Tip stem(Canvas& cv, float x, float y, int n, float turn, float w, bool lit) {
     Tip t = {x, y};
     const float each = 1.0f / (float)n;
-    // its dark edge, then itself, so no piece's edge lies on the piece before
     for (int pass = lit ? 0 : 1; pass < 2; ++pass) {
         t = {x, y};
         float fromX = x, fromY = y;
@@ -122,14 +118,14 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
     go(g.tails, to.tails, way);
     const float loud = unit((to.pushDb + 42.0f) * (1.0f / 36.0f));
     go(g.loud, loud, part(loud > g.loud ? 0.15f : 0.80f));
-    for (int i = 3; i > 0; --i) g.dips[i] = g.dips[i - 1];   // Glide::dips
+    for (int i = 3; i > 0; --i) g.dips[i] = g.dips[i - 1];
     go(g.dips[0], to.dip, part(to.dip > g.dips[0] ? 0.10f : 0.35f));
 
-    // the sun; FOLLOW: how far its light reaches
+    // FOLLOW: how far its light reaches
     const uint32_t c = mix(g.c, g.was, nearest(255.0f * g.turned));
     const float r = 16.0f + 2.5f * g.loud;
     const int cx = nearest(kSunX * kPx), cy = nearest(kSunY * kPx);
-    const float far = sqrtf(g.follow);   // so that a little of it shows past the rim
+    const float far = sqrtf(g.follow);
     light(cv, 15.5f + 56.5f * far, 15.5f + 28.5f * far, 80);
     const float swells = 2.0f * g.loud * g.follow;
     light(cv, 15.0f + 25.0f * g.follow + swells, 15.0f + 10.0f * g.follow + swells, 110);
@@ -145,7 +141,6 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
     round(cv, cx + nearest(0.14f * r * kPx), cy - nearest(0.14f * r * kPx), 0.74f * r * kPx, 0.74f * r * kPx,
           mix(0xfff0c4, c, 190));
 
-    // the field: each lane bows as deep as it is set
     cv.pushClip(kLeft * kPx, 0, (kRight - kLeft) * kPx, kHeight);
     const auto spring = [&](int l, float want) {
         const int steps = nearest(dtMs * 0.125f);
@@ -162,7 +157,6 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
         go(g.lane[l], l == to.by ? 0.0f : to.lane[l], way);
         go(g.up[l], l == to.by || l == to.shown ? 0.0f : 1.0f, part(0.75f));
         if (g.up[l] < 0.02f) continue;
-        // LENGTH is how long the shadows are
         const float x = place(l), foot = footOf(l), head = 1.5f + 2.0f * g.length,
                     down = (3.0f + (kPageFrom - 6.0f - foot - 3.0f) * g.length) * g.up[l];
         const float across = (x < kSunX ? -1.0f : 1.0f) * (3.0f + 33.0f * g.length) *
@@ -173,7 +167,6 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
         round(cv, nearest((x + across) * kPx), nearest((foot + down) * kPx), (5.0f + 3.0f * g.length) * g.up[l] * kPx,
               head * g.up[l] * kPx, kShadow);
     }
-    // a slow breeze while it plays
     const float wind = (float)(moves.runMs % kBreezeMs) * (2.0f * kPi / (float)kBreezeMs);
     const auto breeze = [&](float x) { return sinf(wind - 0.025f * x); };
     for (int i = 0; i < kTufts; ++i) {

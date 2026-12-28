@@ -26,7 +26,7 @@ enum Cloth : uint8_t { PALE = 3, FOLD, SHADE, HEM, UNDER };
 struct Shape {
     uint32_t glass;
     float wide, neck, tall;
-};   // how wide, how much of that its neck is, and of its height
+};
 constexpr Shape kShape[Sill::kBottles] = {{0xa8682c, 1.0f, 0.34f, 0.24f},
                                           {0x5c8c50, 0.86f, 0.36f, 0.32f},
                                           {0x98aca4, 1.12f, 0.4f, 0.2f},
@@ -95,7 +95,6 @@ float halfOf(int k, float tall, float pipe) {
         (7.6f - 0.5f * (float)k) * pipe;
 }
 
-// Bottle k, `n` high: the neck, the shoulder, the body
 void bottle(const Sheet& glass, const Sheet& line, int k, const State& s, uint32_t ms) {
     const Shape& b = kShape[k];
     const int n = nearest(s.tall[k]), mid = k * kEach + kEach / 2, top = kHigh - n;
@@ -110,7 +109,7 @@ void bottle(const Sheet& glass, const Sheet& line, int k, const State& s, uint32
     };
     // NOTE: more water, less air, higher
     const int room = n - throat - shoulder / 2 - 3, level = n - 3 - nearest((float)room * s.fill);
-    // DETUNE: a sharper string has more in it, and they rock against each other as they beat
+    // DETUNE: a sharper string has more in it, and they rock as they beat
     static constexpr int8_t kSharp[] = {0, 3, -3, 6};
     const float sets = s.apart * (float)kSharp[k],
                 tips = 5.0f * sqrtf(s.apart) * (k & 1 ? -1.0f : 1.0f) * cosf(2.0f * kPi * s.rock);
@@ -157,7 +156,6 @@ void bottle(const Sheet& glass, const Sheet& line, int k, const State& s, uint32
                  WAVE);
 }
 
-// The curtain: the dry sound moves it, LOW CUT takes it up
 int curtain(const Sheet& to, const State& s) {
     const float push = s.push * (1.0f - 0.45f * s.cut);
     const int hem = nearest((float)kSill - 66.0f * s.cut);
@@ -186,7 +184,6 @@ void windowSill(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, fl
     const float frames = dtMs * 0.03f, most = kMost * frames;
     const auto part = [&](float left) { return opened ? 1.0f : 1.0f - powf(left, frames); };
     const auto go = [&](float& v, float where, float left) { v += (where - v) * part(left); };
-    // art pixels
     const auto glide = [&](float& v, float where) {
         const float d = (where - v) * part(0.5f);
         v += opened ? d : fmaxf(-most, fminf(most, d));
@@ -194,7 +191,7 @@ void windowSill(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, fl
     // as State has them, from `fill`
     const float knobs[] = {0.06f + 0.88f * to.note, to.ring, to.tone, to.width, to.lowCut, to.apart, to.wet,
                            to.pipes ? 1.0f : 0.0f};
-    for (int i = 0; i < 8; ++i) go((&s.fill)[i], knobs[i], 0.57f);   // the knobs
+    for (int i = 0; i < 8; ++i) go((&s.fill)[i], knobs[i], 0.57f);
     if (moves.running) s.rock += 0.001f * dtMs * fminf(to.beatHz, 2.5f);
     s.rock -= floorf(s.rock);
     const bool struck = moves.running && moves.past[0] < 110u;   // ms a breath lasts
@@ -215,13 +212,12 @@ void windowSill(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, fl
     float sings[Sill::kBottles];   // in eighths: a quiet one is not sent again
     for (int k = 0; k < Sill::kBottles; ++k) {
         glide(s.tall[k], fmaxf(24.0f, 63.0f - 1.1f * (float)to.up[k]));
-        const float now = sqrtf(unit(to.level[k]));   // a quiet lane's light the boards too
+        const float now = sqrtf(unit(to.level[k]));
         go(s.ring[k], now, now > s.ring[k] ? 0.25f : 0.80f);
         glide(s.x[k], 144.0f + ((float)k - 1.5f) * (26.0f + 21.0f * s.width));
         sings[k] = (float)nearest(8.0f * s.ring[k] * strong) * (1.0f / 8.0f);
     }
 
-    // the light they throw over the table
     const float far = (16.0f + 30.0f * s.far) * (0.2f + 0.8f * strong), low = 0.75f + 0.25f * s.tone;
     for (int k = 0; k < Sill::kBottles; ++k) {
         const float w = halfOf(k, s.tall[k], s.pipe), n = far * (0.50f + 0.35f * s.ring[k]);
@@ -233,7 +229,7 @@ void windowSill(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, fl
                         r = w * (1.0f + (float)j * (1.0f / 60.0f)) * end;
             const int x0 = nearest(x - r), x1 = nearest(x + r), y = kFoot + j;
             const float bright = (0.22f + 0.56f * sings[k]) * (1.0f - 0.55f * q) * low * (0.3f + 0.7f * strong);
-            const int a = nearest(8.0f * bright) * 31;   // in eighths
+            const int a = nearest(8.0f * bright) * 31;
             if (x1 <= x0 || !a) continue;
             cv.fill(x0 * kPx, y * kPx, (x1 - x0) * kPx, kPx, lit, a);
             const int c0 = nearest(x + 0.15f * w - 0.36f * w * end), c1 = nearest(x + 0.15f * w + 0.36f * w * end),

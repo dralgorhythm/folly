@@ -1,5 +1,5 @@
-// CABLES: a wire for each socket, and on it what is on the cable now: a clock is bright runs a beat apart, a note a
-// light. The lamp burns at whoever leads. The picture is tools/art/cables.py's.
+// CABLES (tools/art/cables.py): a wire for each socket, and on it what is on the cable now: a clock is bright runs a
+// beat apart, a note a light. The lamp burns at whoever leads.
 #include <math.h>
 
 #include "app/Arrivals.h"
@@ -49,13 +49,12 @@ void bead(Canvas& cv, const Cord& w, float t, int wide, int thick, uint32_t c) {
     cv.line(w.x + from, ys, n, thick, c);
 }
 
-// For half a second it runs on and fades when it has ended.
 struct Flow {
     float beat = 0, perMs = 0;
     uint32_t at = 0;
     int rate = 1;
     bool ran = false;
-    // `perBeat`: how many of them a beat has. Up to 8 can be told apart by eye; over that only the beat goes by.
+    // `perBeat`: how many of them a beat has. Over 8 only the beat goes by.
     void draw(Canvas& cv, const Cord& w, uint32_t now, const app::Arrivals& a, int perBeat, uint32_t wire,
               bool goes = true) {
         const uint32_t gone = now - at;
@@ -72,7 +71,7 @@ struct Flow {
         }
         const int fade = on ? 255 : (int)((kFadeMs - gone) * 255 / kFadeMs), show = rate <= 8 ? rate : 1;
         const float to = on ? beat : beat + (float)gone * perMs;
-        for (int k = (int)floorf(beat * show); k >= 0; --k) {   // none sets out once it has ended
+        for (int k = (int)floorf(beat * show); k >= 0; --k) {
             const float t = (to - (float)k / show) * kPace / kSpan;
             if (t > 1) break;
             const bool small = k % show;
@@ -133,7 +132,6 @@ void clock(Text& a, Text& b, const app::Arrivals& in, const char* what, int rate
     }
     a.add(what);
     const int bpm = (in.perMinute + rate / 2) / rate;
-    // no song goes at that: the other machine sends another rate
     if (in.perMinute && knob && (bpm < 30 || bpm > 300)) {
         a.ch(' ').num(in.perMinute).add(" a minute");
         b.add(bpm > 300 ? "RATE IN is too low" : "RATE IN is too high");
@@ -181,7 +179,7 @@ void drawCables(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     static Notes notes;
     for (int l = 0; l < kLanes; ++l) notes.look(f.nowMs, l, tp.hitAtMs[l], app::laneSends(pj, tp, l));
     notes.draw(cv, kMidiOut, f.nowMs, midiOut);
-    if (const uint32_t gone = f.nowMs - heard.at; heard.ch && gone < kInMs)   // its last stretch, for it sounds already
+    if (const uint32_t gone = f.nowMs - heard.at; heard.ch && gone < kInMs)
         bead(cv, kMidiIn, 0.6f + 0.4f * (float)gone / kInMs, 13, 8, heard.lane >= 0 ? kPartHex[heard.lane] : kBeat);
     if (w.get(Wire::Thru)) {
         const uint32_t c = heard.fresh ? kLit : kCord;

@@ -1,5 +1,5 @@
-// The chords of a card's MIDI file, beside its phrase: a Ground's progression without the player's settings (WANDER,
-// STACK, SPREAD).
+// The chords of a card's MIDI file, beside its phrase: a progression without the player's settings (WANDER, STACK,
+// SPREAD).
 #pragma once
 #include <stdint.h>
 
@@ -18,7 +18,7 @@ inline void takeChords(Progression& pg, const PhraseChords& c) {
     for (ChordOwn& o : pg.own) o = ChordOwn{};   // each a bar, as the Ground stacks them
     pg.length = c.length;
     pg.rate = c.rate;
-    pg.advance = ADV_BAR;   // the file says when they change
+    pg.advance = ADV_BAR;
 }
 
 }   // namespace app

@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Every sound is what its shelf says (issue 1447): in tune with the others at the same key, near the octave its role plays, and with its weight where the role has it.
+"""Checks that every sound is in tune with the others, near the octave its role plays, and has its role's weight.
 
     tools/sound_notes.py check        exit 1 on a finding
     tools/sound_notes.py list         what every sound measures, worst first
     tools/sound_notes.py --self-test  sounds with planted faults are each reported
 
-One note of every card preset, built-in row and pack sound is held at the lane's own ROOT, in C, through the whole instrument, dry (tests/app/card_kit.cpp `note`):
-    tune   dB: how loud its own note is beside the loudest thing in it, as the ear weighs them. A chord, lead or pad must have a C near where
-           its role plays within TUNE; a bass one of its first ten harmonics
+One note of every card preset, built-in row and pack sound, held at the lane's own ROOT, in C, dry:
+    tune   dB: how loud its own note is beside the loudest thing in it, as the ear weighs them. A chord, lead or pad
+           must have a C near where its role plays within TUNE; a bass one of its first ten harmonics
     low    %: how much of its energy lies under 200 Hz (LOW, each role's limits)
-A sound that is meant to be otherwise stands in content/data/note_waivers.json with the reason; one that no longer needs it there fails, so the list only shrinks.
-A new sound that fails is wrong in one of three ways: its TUNE, or a loud partial that isn't its note (turn that down, or SUB up); its brightness; or its role."""
+A sound meant to be otherwise is in content/data/note_waivers.json with the reason; one that no longer needs it fails.
+Else fix its TUNE, a loud partial that isn't its note (turn it down, or SUB up), its brightness, or its role.
+"""
 import copy, glob, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -21,7 +22,7 @@ import engine_presets, phrase_level, prs, sound_places  # noqa: E402
 WAIVERS = os.path.join(REPO, "content", "data", "note_waivers.json")
 TUNE = {"BASS": -6, "CHORD": -12, "LEAD": -12, "PAD": -12}   # dB
 LOW = {"KICK": (50, 100), "SNARE": (0, 85), "HAT": (0, 30), "RIDE": (0, 30), "BASS": (45, 100), "LEAD": (0, 70)}   # %
-OCTAVE = 120   # TUNE's tenths of a semitone
+OCTAVE = 120  # tenths of a semitone
 
 
 def pack_sounds(colour):
@@ -44,7 +45,8 @@ def sounds():
     for s in out:
         if isinstance(s["tag"], tuple):
             s["tag"] = "%s %s" % (s["tag"][0].upper(), s["name"])
-            if prs.ROLES[s["role"]] in TUNE and s["unit"] in tune:   # (as loading a row does: app/Params.cpp applyPresetSound)
+            # as loading a row does: app/Params.cpp applyPresetSound
+            if prs.ROLES[s["role"]] in TUNE and s["unit"] in tune:
                 s["values"] = list(s["values"])
                 s["values"][tune[s["unit"]]] = (s["values"][tune[s["unit"]]] + OCTAVE // 2) // OCTAVE * OCTAVE
     return out + pack_sounds([d["def"] for d in colour])
@@ -64,7 +66,8 @@ def findings(sounds, heard):
 
 
 def measure(sounds):
-    return phrase_level.measure(sounds, place={s["tag"]: 0 for s in sounds}, what="note")   # (each on the first lane: the dice are a lane's)
+    # each on the first lane: the dice are a lane's
+    return phrase_level.measure(sounds, place={s["tag"]: 0 for s in sounds}, what="note")
 
 
 def self_test(all_sounds):

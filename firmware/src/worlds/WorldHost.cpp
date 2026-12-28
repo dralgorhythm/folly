@@ -40,7 +40,7 @@ __attribute__((always_inline)) inline int run(Slot& s, Tick t, TimedHit* out, in
     s.mischiefFired = o.mischiefFired;
     if (t % cap::kTicksPerStep == 0) memset(s.stepHits, 0, sizeof(s.stepHits));
     const int n = o.n < o.cap ? o.n : o.cap;
-    for (int i = 1; i < n; ++i) {   // stable by rank, so an overflow drops the highest rank numbers first
+    for (int i = 1; i < n; ++i) {   // stable, so an overflow drops the highest rank numbers first
         const WorldHit v = hits[i];
         int j = i;
         for (; j > 0 && hits[j - 1].rank > v.rank; --j) hits[j] = hits[j - 1];

@@ -1,14 +1,17 @@
-"""What FINDS' places are painted with (finds_beach.py, finds_village.py): a thing is drawn once in its place on the art grid, lit by the place's own light, and
-laid on a sheet; the C++ tables of the page's file for the place (gfx/pages/Finds<Place>.cpp) are printed, to be pasted there.
+"""What FINDS' places are painted with (finds_beach.py, finds_village.py ..): a thing is drawn once in its place on the
+art grid, lit by the place's light, and laid on a sheet; the C++ tables for the place's page
+(gfx/pages/Finds<Place>.cpp) are printed, to be pasted there.
 
-A thing has its frames, each with a flat copy of its shape (what is seen of it before it is found, and its rim), an outline, and the shadow it throws.
-Colours: all share the sheet's twelve; each has two of its own, which the page hands Canvas::figure as the keys' colours."""
+A thing has its frames, each with a flat copy of its shape (what is seen of it before it is found, and its rim), an
+outline, and its shadow. All share the sheet's twelve colours; each has two of its own, which the page hands
+Canvas::figure as the keys' colours.
+"""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
 from cast import *
 from collections import namedtuple
 from PIL import ImageDraw
 
-class Art:   # a thing being drawn; `lamp`: what of it gives light, so nothing lights it
+class Art:  # a thing being drawn; `lamp`: what of it gives light, so nothing lights it
     def __init__(s, lamp=True): s.im = Image.new('RGBA', (W, H)); s.d = ImageDraw.Draw(s.im); s.lamp = Art(False) if lamp else None
     def c(s, c): return hexc(c) + (255,)
     def rect(s, x, y, w, h, c): s.d.rectangle((round(x), round(y), round(x) + w - 1, round(y) + h - 1), fill=s.c(c))
@@ -17,12 +20,12 @@ class Art:   # a thing being drawn; `lamp`: what of it gives light, so nothing l
     def ell(s, x, y, rx, ry, c): s.d.ellipse((round(x - rx), round(y - ry), round(x + rx), round(y + ry)), fill=s.c(c))
     def put(s, o, x, foot): s.im.alpha_composite(Image.fromarray(o), (x, foot - o.shape[0]))
 _sheets = {}
-def grab(m, box, lane, lit, shade):   # a figure off another scene's sheet
+def grab(m, box, lane, lit, shade):  # a figure off another scene's sheet
     if m not in _sheets: _sheets[m] = m.cast()
     p = _sheets[m]; x0, y0, x1, y1 = box; a = p.a[y0:y1, x0:x1]
     pal = np.zeros((256, 3), np.uint8); pal[1:4] = [hexc(c) for c in (lane, lit, shade)]; pal[4:len(p.pal)] = p.pal[4:]
     o = np.dstack([pal[a], (a > 0) * 255]).astype(np.uint8); ys, xs = np.nonzero(a); return o[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-def half(o):   # at half its size: of each four pixels the commonest, or the lightest
+def half(o):  # at half its size: of each four pixels the commonest, or the lightest
     h, w = o.shape[0] // 2, o.shape[1] // 2; r = np.zeros((h, w, 4), np.uint8)
     for y in range(h):
         for x in range(w):
@@ -31,14 +34,14 @@ def half(o):   # at half its size: of each four pixels the commonest, or the lig
     return r
 
 
-# A place's light: where it stands (its column), the colour of the air and how much of it a thing takes, its colour on an edge and how strong, how far a
-# shadow falls, the haze
+# its column; the air's colour and how much a thing takes; an edge's colour and strength; how far a shadow falls; the
+# haze
 Light = namedtuple('Light', 'at air airs edge edges drop haze')
-# fn(Art, frame); how far into the haze; the row its shadow starts at (0: none); the frames whose shapes together are its outline and its shadow; those that
-# are drawn over another and need no shape of their own
+# fn(Art, frame); how far into the haze; the row its shadow starts at (0: none); the frames whose shapes together are
+# its outline and shadow; those drawn over another, which need no shape
 Thing = namedtuple('Thing', 'fn frames haze foot shape over', defaults=(1, 0, 0, (0,), ()))
 
-def moved(m, dy, dx): return np.roll(np.roll(m, dy, 0), dx, 1)   # (nothing here touches the picture's edge)
+def moved(m, dy, dx): return np.roll(np.roll(m, dy, 0), dx, 1)  # nothing here touches the picture's edge
 def lit(a, haze, L):
     m = a[..., 3] > 0; c = a[..., :3].astype(float); c = c * (1 - L.airs) + c * np.array(hexc(L.air)) / 255 * L.airs
     side = 1 if L.at < np.nonzero(m)[1].mean() else -1; warm = np.array(hexc(L.edge))
@@ -55,7 +58,7 @@ def shadow(m, foot, L):
     return (q | (moved(q, 0, 1) & moved(q, 0, -1))) & ~m
 def box(m): ys, xs = np.nonzero(m); return ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
 
-def fit(px):   # px: a thing's colours, each {colour: how many}. The twelve that all share, and two for each
+def fit(px):  # px: a thing's {colour: how many}. Returns the twelve all share, and two for each
     C = [np.array(list(d), float) for d in px]; N = [np.sqrt(np.array(list(d.values()), float)) for d in px]; R = np.random.default_rng(3); best = None
     dist = lambda c, p: (((c[:, None] - p[None]) ** 2) * (3, 6, 2)).sum(-1)
     for _ in range(24):
@@ -74,7 +77,7 @@ def fit(px):   # px: a thing's colours, each {colour: how many}. The twelve that
 
 def cast(things, L):
     A = [[drawn(th, k, L) for k in range(th.frames)] for th in things]; px = []
-    for F in A:   # (in the order they are met: the fit starts from a draw of them)
+    for F in A:  # in the order they are met: the fit starts from a draw of them
         d = {}
         for a in F:
             for c in a[a[..., 3] > 0][:, :3]: c = tuple(int(v) for v in c); d[c] = d.get(c, 0) + 1
@@ -82,9 +85,9 @@ def cast(things, L):
     share, own = fit(px); hx = lambda c: int(round(c[0])) << 16 | int(round(c[1])) << 8 | int(round(c[2])); taken = {hexc(k) for k in KEYS}; pal = []
     for c in share:
         c = hx(c)
-        while hexc(c) in taken: c ^= 0x080000   # (a stored picture holds no colour twice)
+        while hexc(c) in taken: c ^= 0x080000  # a stored picture holds no colour twice
         taken.add(hexc(c)); pal.append(c)
-    p = Sheet(pal); todo = []   # (the shape, its colours or None for a flat one)
+    p = Sheet(pal); todo = []  # (shape, its colours or None for a flat one)
     def asks(m, ink=None): todo.append((m, ink)); return len(todo) - 1
     rows = []
     for th, F, o in zip(things, A, own):

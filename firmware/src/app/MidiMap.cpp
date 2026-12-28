@@ -21,7 +21,6 @@ bool routeIn(const Project& pj, int pattern, int ch, int note, MidiRoute& out) {
         if (shared > 1 && pj.sounds[i].midiNote != note) continue;
         out.lane = i;
         out.sampler = pj.sounds[i].engine == core::unit::Sampler;
-        // a trigger note: the lane's own sound
         if (shared > 1) out.pitch = out.sampler ? 0 : pj.grounds[pattern].lanes[i].root;
         else if (out.sampler) {   // as far as the sequencer transposes a sample
             const int d = note - pj.sounds[i].midiNote;
@@ -34,7 +33,7 @@ bool routeIn(const Project& pj, int pattern, int ch, int note, MidiRoute& out) {
 
 static bool tune(const Sound& s) {
     const RoleGroup g = roleDesc(s.role).group;
-    // no role: a synth is a lead, as PRINT takes it
+    // no role: a synth counts as a lead, as in PRINT
     if (g == RoleGroup::None) return s.engine != core::kNoUnit && s.engine != core::unit::Sampler;
     return g == RoleGroup::Harmony || g == RoleGroup::Air;
 }
@@ -51,7 +50,7 @@ int channelOut(const Project& pj, int lane) {
     for (const Sound& s : pj.sounds) taken |= 1u << s.midiCh | 1u << s.out.ch;
     for (int l = kDrumLane;; ++l) {
         if (!leavesDrums(pj, l)) continue;
-        int ch = l + 1;   // its own number where free, so it doesn't move with the lanes beside it
+        int ch = l + 1;   // its own number if free, so other lanes don't move it
         while (taken >> ch & 1) ch = ch % lim::kMidiCh.hi + 1;
         if (l == lane) return ch;
         taken |= 1u << ch;
@@ -62,9 +61,8 @@ int noteOut(const Project& pj, int lane, int pitch, bool sampler) {
     const Sound& m = pj.sounds[lane];
     int n;
     if (m.out.note) return m.out.note - 1;
-    // its trigger note is a drum's: a sample's own pitch goes out as middle C
+    // its trigger note is a drum's, so a sample's own pitch goes out as middle C
     if (leavesDrums(pj, lane)) n = sampler ? kMiddleC + pitch : pitch;
-    // a shared channel: the lane is its trigger note
     else if (!m.out.ch && m.midiCh && lanesOnChannel(pj, m.midiCh) > 1) n = m.midiNote;
     else n = sampler ? m.midiNote + pitch : pitch;
     return n < 0 ? 0 : n > 127 ? 127 : n;

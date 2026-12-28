@@ -1,7 +1,7 @@
 #include "core/PictureId.h"
 #include "gfx/pages/FindsPlace.h"
 
-// The beach of FINDS. Painted by tools/art/finds_beach.py.
+// Painted by tools/art/finds_beach.py.
 namespace gfx::page {
 namespace {
 
@@ -69,7 +69,6 @@ Seen seen(const Thing& a) {
     return s;
 }
 
-// Out over the sea to one side, then the other.
 void beam(Canvas& cv, float t, float g) {
     // the lamp: its column in art pixels, its row on the screen; art pixels a part of the beam
     constexpr int kLampX = 292, kLampY = 118, kPart = 5;
@@ -82,7 +81,7 @@ void beam(Canvas& cv, float t, float g) {
     }
 }
 
-// The kite's string, down to its stake, and the bows of its tail; `flat`: as a shape that is not there yet.
+// Down to its stake, and the bows of its tail. `flat`: the colour of a kite not found yet, else 0.
 void kiteLine(Canvas& cv, Spot off, float t, uint32_t flat, int alpha) {
     constexpr int kKnots = 26, kStakeX = 162 * kPx, kStakeY = 131 * kPx, kFromX = 196 * kPx, kFromY = 63 * kPx,
                   kBows = 5;

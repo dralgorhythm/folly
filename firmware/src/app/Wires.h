@@ -1,6 +1,6 @@
-// The four sockets' settings, the instrument's own and never a song's, kept in MY FOLLY/CABLES.TXT (docs/MIDI.md). The
-// panel writes a value, the audio interrupt reads it: a byte each, no two change together. The file keeps a choice by
-// its place in its list, so kWires and each list grow only at the end.
+// The four sockets' settings, the instrument's and never a song's, kept in MY FOLLY/CABLES.TXT (docs/MIDI.md). The
+// panel writes, the audio interrupt reads: a byte each, no two change together. The file keeps a choice by its place in
+// its list, so kWires and each list grow only at the end.
 #pragma once
 #include <stdint.h>
 #include <string.h>
@@ -80,7 +80,7 @@ class Wires {
     int rateOut() const { return wires::kRate[get(Wire::RateOut)]; }
     int sends() const { return wires::kSendBits[get(Wire::Sends)]; }
 
-    // A line a setting, its name and number. Other lines are passed over; a setting with no line is as new.
+    // A line a setting: name, number. Other lines are skipped; a setting with no line takes its default.
     static constexpr int kTextMax = kWireCount * 16;   // the longest line is "PULSES OUT 2
                                                        // "
     template <int N>

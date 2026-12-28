@@ -64,7 +64,6 @@ void drawFilter(Canvas& cv, const Ui& ui, const UiFrameState& f) {
 constexpr float kUnheard = -90.0f;
 float laneDb(const UiFrameState& f, int lane) { return 20.0f * log10f(f.level[lane] + 1e-5f); }
 
-// The picked lane's jets in front, everything's behind them.
 void drawEq(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     const int me = ui.sel();
     int16_t v[kPunchValues];
@@ -107,7 +106,7 @@ void easedComp(const Ui& ui, int16_t v[kCompValues]) {
 }
 float compReal(const int16_t* v, int i) { return (float)fxReal(fxDef(FX_COMP, i), v[i]); }
 
-// What it takes away is worked out here from the lanes' meters, as fx/FxComp.cpp would.
+// What it takes away is worked out from the lanes' meters, as fx/FxComp.cpp would.
 void drawPress(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     enum { ACTIVE, THRESH, RATIO, ATTACK, RELEASE, MAKEUP, MIX, LOW_CUT };   // app/FxParams.cpp
     int16_t v[kCompValues];
@@ -131,7 +130,7 @@ void drawPress(Canvas& cv, const Ui& ui, const UiFrameState& f) {
 }
 
 // What LENGTH, ATTACK and HOLD make of a kick, 0..1, played once when one of them turns and no kick comes. A click
-// meanwhile waits for the bow under way, and then there is one more, of the last value.
+// meanwhile waits for the bow under way.
 float shownBow(const UiFrameState& f, const int16_t* v) {
     enum { AtLength = 1, AtAttack = 4, AtHold };
     constexpr uint32_t kQuietMs = 2000;
@@ -173,7 +172,7 @@ void drawPump(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     scenes::Pump p;
     p.by = clampi(v[kFxDuckSource], 0, cap::kLanes - 1);
     p.shown = ui.sel();
-    if (p.shown == p.by) {   // the one it pushes most stands in front, so that every knob is seen on it
+    if (p.shown == p.by) {   // the one it pushes most stands in front
         p.shown = p.by ? 0 : 1;
         // its own amount: DEPTH at 0 doesn't change who it is
         const auto pushed = [&](int l) { return ui.project().sounds[l].colour[engines::colour::DUCK]; };
@@ -186,7 +185,7 @@ void drawPump(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     p.lane = lane;
     p.colours = colours;
     p.dip = fmaxf(depth > 0.0f ? f.duck / depth : 0.0f, shownBow(f, v));
-    p.pushDb = depth > 0.0f ? laneDb(f, p.by) + 20.0f * log10f(depth) : kUnheard;   // at DEPTH 0 its kick moves nobody
+    p.pushDb = depth > 0.0f ? laneDb(f, p.by) + 20.0f * log10f(depth) : kUnheard;
     const Heard clock(kPumpKey, f.nowMs, nullptr);
     scenes::sunField(cv, views::backdropOf(core::unit::SunField + kCast), p, f.moves, clock.dtMs(), clock.opened());
 }

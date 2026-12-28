@@ -1,8 +1,8 @@
 #ifndef __GLOBAL_H
 #define __GLOBAL_H
 
-// Minimal replacement for the stock app's Global.h: only what the platform code and the SGTL5000
-// driver need. Audio rate and block size match the stock firmware so the I2S/codec setup is unchanged.
+// What the platform code and the SGTL5000 driver need of the stock app's Global.h. Audio rate and block size match the
+// stock firmware, so the I2S/codec setup is unchanged.
 
 #include <stdint.h>
 

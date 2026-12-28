@@ -8,9 +8,9 @@
 
 #include "fx/FxUtil.h"
 
-// The amp's LITE voicing: the governor steps an insert down to it before it takes the amp away. GampEffect's own rows
-// through one gain stage, the tone stack as one SVF, a DC blocker and a four-section cabinet; no power amp, sag,
-// transformer, crossover or mic. kTrim holds each model's loudness to the full one's (tests/fx/fx_amp_lite.cpp).
+// The amp's LITE voicing, which the governor takes before it takes the amp away: GampEffect's own rows through one gain
+// stage, the tone stack as one SVF, a DC blocker and a four-section cabinet. kTrim holds each model's loudness to the
+// full one's (tests/fx/fx_amp_lite.cpp).
 namespace fx {
 
 class AmpLite {
@@ -47,7 +47,7 @@ class AmpLite {
         hpK_ = onePole((float)v.interHpHz);
         plateK_ = onePole((float)v.stageLpHz);
         dcK_ = onePole(kDcHz);
-        // one SVF at the model's mid, its taps weighted by the knobs; the mid tap also carries the model's noon tilt
+        // the mid tap also carries the model's noon tilt
         tone_.setCutoff((float)t.midHz, (float)t.midQ);
         const float k = (float)t.midQ;
         gBass_ = dbToLin(bassDb * (float)t.rangeDb / 12.0f) - 1.0f;
@@ -64,7 +64,7 @@ class AmpLite {
             gLf_ = (dbToLin((float)c.lfDb) - 1.0f) / (float)c.lfQ;
             gPres_ = (dbToLin((float)c.presDb) - 1.0f) / (float)c.presQ;
         }
-        const float d = drive < 0.0f ? 0.0f : drive > 1.0f ? 1.0f : drive;   // a parabola through the three trims
+        const float d = drive < 0.0f ? 0.0f : drive > 1.0f ? 1.0f : drive;
         const float* T = kTrim[m];
         out_ = dbToLin(levelDb + T[0] * (1.0f - d) * (1.0f - 2.0f * d) + T[1] * 4.0f * d * (1.0f - d) +
                        T[2] * d * (2.0f * d - 1.0f));
@@ -98,7 +98,7 @@ class AmpLite {
     }
 
    private:
-    // A soft clip without libm: x(27 + x^2) / (27 + 9x^2), tanh's Pade fit, flat at +-1 past |x| = 3
+    // tanh's Pade fit, flat at +-1 past |x| = 3
     static float clip(float x) {
         if (x > 3.0f) return 1.0f;
         if (x < -3.0f) return -1.0f;

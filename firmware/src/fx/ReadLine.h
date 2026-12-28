@@ -16,11 +16,11 @@ inline int readRun(float at, float s, int most) {
 }
 
 // y[i] is what was written d + s * i samples before place w + i, interpolated. All of it must be written: d + s * i >=
-// m. The ring is mask + 1 samples, a power of two. On a slow wobble the read steps one sample at a time but for the odd
-// one, so the runs between are plain copies with a sliding mix.
+// m. The ring is mask + 1 samples, a power of two. On a slow wobble the runs between the odd sample passed twice or
+// over are plain copies with a sliding mix.
 inline __attribute__((noinline)) void readLine16(const int16_t* ring, int mask, int w, float d, float s, float* y,
                                                  int m) {
-    int whole = (int)d + 1;   // the read starts this far back, and `at` past there
+    int whole = (int)d + 1;
     float at = (float)whole - d;
     if (at >= 1.0f) {
         at -= 1.0f;

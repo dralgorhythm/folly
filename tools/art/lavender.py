@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""PHASER's place: a field of lavender in the last sun, under big clouds. python3 lavender.py OUT.png [CAST.png], then tools/bake_backdrop.py each of
-them to tests/board/backdrops/lavender.nbd and lavender_cast.nbd. What stands still is on the first. The shade that goes over the field is this same
-picture again with other colours in its palette, so nothing flickers in it (firmware/src/gfx/scenes/Lavender.cpp: it has BLOOM and HORIZON too). On the
-second are the clouds, each with a tower that rises from behind it, and Fern, who watches them. The sun is low at the left, and all is lit from there."""
+"""PHASER's place: a field of lavender in the last sun, under big clouds. python3 lavender.py OUT.png [CAST.png], then
+tools/bake_backdrop.py each to tests/board/backdrops/lavender.nbd and lavender_cast.nbd. The shade that crosses the
+field is this same picture with other palette colours, so nothing flickers (firmware/src/gfx/scenes/Lavender.cpp, which
+has BLOOM and HORIZON too). The cast: the clouds, each with a tower that rises from behind it, and Fern. The sun is low
+at the left.
+"""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
 from cast import *; import pets
 SKY0, SKY1, SKY2, SKY3, SKY4, SUN, FAR, HILL, ROOF, DEEP, P1, P2, P3, TIP, LEAF, SOIL = range(16)
@@ -21,12 +23,12 @@ def paint():
     p.m(p.ell(40, 86, 9.5, 9.5), SUN)
     p.m(p.ridge(np.round(88 + wobble(W, 5, 5, 3) - 5 * np.clip((X - 150) / 170., 0, 1))), FAR)
     y = np.round(94 + wobble(W, 3, 11, 4)); p.m(p.ridge(y), HILL)
-    # the house, low enough for every cloud to pass over it: one window lit
+    # the house, low enough for every cloud to pass over it
     for x, tall, wide in ((188, 21, 2.4), (194, 26, 2.8), (236, 24, 2.6), (242, 17, 2.2), (64, 17, 2.2), (70, 12, 2), (118, 9, 1.6), (283, 12, 1.8)): cypress(p, x, 99, tall, wide)
     p.rect(215, 74, 219, 82, ROOF); p.rect(215, 74, 216, 82, SKY3); p.rect(201, 86, 229, 99, SKY2); p.rect(201, 86, 203, 99, SKY4); p.rect(226, 86, 229, 99, FAR); p.rect(203, 86, 226, 87, HILL)
     for j in range(7): p.rect(198 + j, 86 - j, 232 - j, 87 - j, ROOF); p.rect(198 + j, 86 - j, 200 + j, 87 - j, SKY3)
     p.rect(207, 90, 211, 95, SUN); p.rect(217, 90, 222, 99, HILL)
-    # the field: rows that run away from you, each rounded and lit on its left; calm far away, and in full light only near by
+    # the field: rounded rows lit on their left, calm far away
     for y in range(HORIZON, H):
         d = y - 87.; pitch = d * .60
         for x in range(W):
@@ -42,7 +44,7 @@ DARK, LOW, MID, WARM, LIGHT, NIGHT = range(4, 10)
 SHEET = [0x5c4a84, 0x90689c, 0xc88898, 0xf4b898, 0xffe8c4, 0x100c28]
 NAMES = ['coat', 'deep', 'glow', 'pale', 'dark', 'vest']
 def cloud(s, x, foot, big, seed):
-    """one body out of round heaps, small ones along the edge of the large; the sun has its left and its tops, its foot is flat and in the shade"""
+    """Round heaps, small ones along the edge of the large; lit at the left and on top, its foot flat and in shade."""
     R = rng(seed); X, Y = s.xx + .5, s.yy + .5; z = np.full((H, W), -1.); lumps = [(x + dx, foot - up, r) for dx, up, r in big]
     for bx, by, r in list(lumps):
         for a in np.linspace(math.pi * .95, math.pi * .05, max(4, int(r * .55))): q = r * (.30 + .16 * R.random()); lumps.append((bx + math.cos(a) * r * .84, by - math.sin(a) * r * .80, q))
@@ -56,13 +58,13 @@ def cloud(s, x, foot, big, seed):
     for c, over in ((LOW, .20), (MID, .40), (WARM, .60), (LIGHT, .84)): s.m(m & (v > over), c)
     s.m(m & (s.yy >= foot - 2), DARK); s.m(m & (s.yy == foot - 3) & (s.a > LOW), LOW)
     ys, xs = np.nonzero(m); return tuple(int(q) for q in (xs.min(), ys.min(), xs.max() - xs.min() + 1, ys.max() - ys.min() + 1))
-# far off at the left, the great one in the middle, a low one; and what DEPTH brings up behind each: wide at its foot, so that they stand there as one
+# far off at the left, the great one in the middle, a low one; and what DEPTH brings up behind each, wide at its foot
 CLOUDS = (((40, 34), [(-12, 4, 8), (13, 4, 8), (-3, 9, 11), (7, 7, 9), (-22, 1, 5), (22, 1, 5)], (32, 104), [(-10, 6, 10), (10, 6, 10), (-6, 16, 12), (7, 17, 11), (2, 27, 11)]),
           ((122, 40), [(-24, 6, 11), (24, 6, 11), (-9, 13, 16), (11, 10, 14), (-36, 1, 6), (36, 1, 6)], (106, 118), [(-17, 8, 13), (16, 8, 13), (-10, 24, 17), (12, 22, 16), (-3, 37, 16), (5, 47, 11)]),
           ((214, 34), [(-24, 3, 8), (22, 4, 9), (6, 9, 12), (-10, 7, 10), (-34, 1, 5), (34, 1, 5)], (178, 104), [(-13, 6, 11), (13, 6, 11), (6, 16, 13), (-7, 17, 12), (-2, 26, 11)]))
 def patch(s, x, y, half, tall, lean, c, dim, seed):
-    """what a cloud throws on the field, or the sun between two: flat, and its near edge is broken along the rows, `lean` columns a row. Its
-    side away from the sun is dim"""
+    """What a cloud throws on the field, or the sun between two: flat, its near edge broken along the rows, `lean`
+    columns a row, dim on the side away from the sun."""
     R = rng(seed); long = [int(1 + R.random() * 3) if k % 2 else 0 for k in range(80)]; far = tall + 9
     for j in range(far):
         for q in range(-half - 30, half + 30):
@@ -73,7 +75,7 @@ def patch(s, x, y, half, tall, lean, c, dim, seed):
 def cast():
     s = Sheet(SHEET + [pets.FERN[n] for n in NAMES]); at = []
     for i, (f, front, b, back) in enumerate(CLOUDS): at.append(cloud(s, *f, front, 3 + i)); at.append(cloud(s, *b, back, 13 + i))
-    s.clean(1); s.a[0, :4] = range(4)   # (the sheet's keys are no specks)
+    s.clean(1); s.a[0, :4] = range(4)  # the sheet's keys are no specks
     for x, y, r in ((214, 60, 3), (226, 60, 4.2), (241, 60, 5.4)):   # the house's smoke
         m = s.ell(x, y, r, r * .8) | s.ell(x + r * .8, y + r * .3, r * .7, r * .55); s.m(m, MID); s.m(m & (s.ell(x - .8, y - 1, r * .8, r * .6)), WARM)
     for x, y, half, tall, lean, c, dim, seed in ((40, 118, 25, 12, -1.2, NIGHT, LIT, 5), (118, 118, 38, 15, 1.0, NIGHT, LIT, 6), (46, 146, 32, 13, 2.0, NIGHT, LIT, 7), (128, 146, 17, 11, .6, LANE, LANE, 8)):

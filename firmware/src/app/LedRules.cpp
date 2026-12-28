@@ -66,7 +66,6 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     if (v.notes && v.len > 0) {
         const int at = v.laneStep >= 0 && !ui.stepMode().picked() ? v.laneStep : v.cursor % v.len;
         const StepCore& st = stepAt(*v.ground, v.sel, at);
-        // a slice: the lane key that writes it
         if (stepOn(st) && !ui.keysOn()) v.note = stepNotch(pj, *v.ground, v.sel, st);
         else if (stepOn(st))
             for (int k = 0; v.note < 0 && k < PlayKeys::kNotes; ++k)
@@ -106,7 +105,7 @@ static uint16_t gridKeys(const LedView& v) { return stepKeys(v, true); }
 static uint16_t lockKeys(const LedView& v) { return stepKeys(v, false); }
 
 static uint16_t laneLights(const LedView& v) {
-    if (v.all) return (1u << cap::kLanes) - 1u;   // nine dots held: everybody
+    if (v.all) return (1u << cap::kLanes) - 1u;
     uint16_t bits = 0;
     for (int i = 0; i < cap::kLanes; ++i) {
         bool on = i == v.sel;
@@ -114,7 +113,7 @@ static uint16_t laneLights(const LedView& v) {
         if (v.playing && v.hitAtMs && v.ms - v.hitAtMs[i] < kHitMs) on = !on;
         if (on) bits |= (uint16_t)(1u << i);
     }
-    return (uint16_t)(bits & ~v.out);   // (dark in the break)
+    return (uint16_t)(bits & ~v.out);   // dark in the break
 }
 
 static uint16_t handKeys(const LedView& v) {
@@ -215,7 +214,7 @@ uint16_t clockBar(int shownStep, uint8_t energy, uint32_t ms) {
     constexpr uint16_t kAll = (1u << kBarSegs) - 1u;
     if (shownStep < cap::kStepsPerBeat) return fast(ms) ? kAll : 0;
     const int head = shownStep % cap::kStepsPerBar * kBarSegs / cap::kStepsPerBar;
-    const int solid = energy >= EN_LIFT ? kSegsPerBeat : energy == EN_GROUND ? 2 : 1;   // of each beat's segments
+    const int solid = energy >= EN_LIFT ? kSegsPerBeat : energy == EN_GROUND ? 2 : 1;   // per beat
     uint16_t bits = 0;
     for (int s = 0; s < kBarSegs; ++s) {
         const int k = s % kSegsPerBeat;

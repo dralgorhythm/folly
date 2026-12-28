@@ -1,7 +1,6 @@
-// Minting a card from what TEMP holds away from home. What no card can make (an engine's own knob, an effect's) is left
-// out. A lane's move goes by the lane's role, to mean the same on another Ground, or by the lane. The amount is the
-// distance from home. Main loop's, with the audio held when the project is the one playing. Minting writes the project
-// only.
+// Minting: making a card from what TEMP holds away from home. Changes no card can make (an engine's or effect's own
+// knob) are left out. A lane's change names the lane by its role, so it means the same on another Ground, or else by
+// number. Main loop only, with the audio held if `pj` is playing.
 #pragma once
 #include <stddef.h>
 #include <string.h>
@@ -14,13 +13,13 @@
 
 namespace app {
 
-enum class Minted : uint8_t { Made, Nothing, Full };   // Nothing: no value a card can move. Full: cap::kMintedCards
+enum class Minted : uint8_t { Made, Nothing, Full };   // Nothing: no change a card can make. Full: cap::kMintedCards
 
 namespace mint {
 
 inline bool within(uint32_t off, size_t at, size_t size) { return off >= at && off < at + size; }
 
-// The table slot, by its first move.
+// The first move decides the table slot.
 constexpr CardSlot slotOf(const MintFx& f) {
     const CardDo w = (CardDo)f.what;
     if (w == CardDo::WorldKnob || w == CardDo::Rest || w == CardDo::Swing) return CardSlot::When;
@@ -30,7 +29,7 @@ constexpr CardSlot slotOf(const MintFx& f) {
 }
 
 inline void laneTarget(const Project& pj, const Ground& g, const CardCtx& c, int lane, MintFx& f) {
-    // those that hold still first
+    // the steadiest roles first
     static constexpr CardTarget kRoles[] = {CardTarget::Lowest, CardTarget::Highest, CardTarget::Busiest,
                                             CardTarget::Quietest};
     for (CardTarget tg : kRoles) {
@@ -64,7 +63,7 @@ inline bool fxOf(const Project& pj, const TempEdit& e, int d, const CardCtx& c, 
         return true;
     }
     if (e.wide != 1) return false;
-    // heard only while the Ground follows
+    // only heard while the Ground follows it
     if (e.off == offsetof(Project, swing)) {
         f.what = (uint8_t)CardDo::Swing;
         return g.swing == kFollowSwing;
@@ -132,7 +131,7 @@ inline const char* knobWord(const MintFx& f) {
 
 }   // namespace mint
 
-// "FILTER UP, DELAY DOWN". A knob that comes twice is said once.
+// "FILTER UP, DELAY DOWN", each knob once.
 template <class S>
 inline void mintSays(const MintedCard& m, S& out) {
     for (int i = 0; i < m.nFx && i < cap::kMintFx; ++i) {
@@ -161,8 +160,8 @@ inline int mintSpan(const MintFx& f) {
     }
 }
 
-// In TEMP's order. Past cap::kMintFx those that travelled furthest across their range are kept. `c`: the Ground that
-// plays and its lanes' hits (the roles). Returns how many.
+// In TEMP's order; past cap::kMintFx, those that travelled furthest across their range. `c`: the playing Ground and its
+// lanes' hits. Returns how many.
 inline int mintMoves(const Project& pj, const TempLog& log, const CardCtx& c, MintFx* out) {
     MintFx all[cap::kTempEdits];
     int32_t travel[cap::kTempEdits];
@@ -176,7 +175,7 @@ inline int mintMoves(const Project& pj, const TempLog& log, const CardCtx& c, Mi
             const int span = mintSpan(all[n]);
             travel[n++] = (int32_t)((d < 0 ? -d : d) * 4096 / (span > 0 ? span : 1));
         }
-    for (int drop = n - cap::kMintFx; drop > 0; --drop) {   // the least travelled, the later of two the same
+    for (int drop = n - cap::kMintFx; drop > 0; --drop) {   // drop the least travelled, the later of two equal
         int least = 0;
         for (int i = 1; i < n; ++i)
             if (travel[i] <= travel[least]) least = i;
@@ -210,7 +209,7 @@ inline Minted mintCard(Project& pj, const TempLog& log, const CardCtx& c, uint16
     return Minted::Made;
 }
 
-// `from` (any project's) as a card of `pj`'s own, with the next number here at the end of its name.
+// Copies `from` (any project's) as `pj`'s own, with this project's next number at the end of its name.
 inline Minted mintCopy(Project& pj, const MintedCard& from, uint16_t& id) {
     if (!from.id || !from.nFx) return Minted::Nothing;
     MintedCard* at = nullptr;

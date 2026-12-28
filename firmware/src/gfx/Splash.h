@@ -6,9 +6,8 @@
 
 #include "gfx/Canvas.h"
 
-// The start-up picture: folly under an arch of the ten world emblems, whose stones light as start-up finishes. The
-// scenery (tools/art/splash.py) is FOLLY/BD/SPLASH.NBD on the card: main.cpp hands it over with setSplashScenery. Until
-// then, or with no file, the picture is the plain mark.
+// The start-up picture: folly under an arch of the ten world emblems, whose stones light as start-up finishes. Without
+// its scenery (FOLLY/BD/SPLASH.NBD on the card), the plain mark.
 namespace gfx {
 
 struct SplashState {

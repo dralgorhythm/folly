@@ -15,7 +15,7 @@
 namespace app {
 
 struct MixPages::Knob {
-    int16_t id;   // B::None: nothing here; B::Table: a row of the shared field table, `arg` the BD, of the lane on show
+    int16_t id;   // B::None: nothing; B::Table: `arg` is a BD, of the lane on show
     int8_t arg;
 };
 
@@ -38,7 +38,7 @@ const MixPages::Knob* MixPages::knobs(bool up) const {
         {F, punch(kPunchAmount)},  {F, punch(kPunchReso)},   {M, 0},
         {F, punch(kPunchKeepLow)}, {F, punch(kPunchDrive)},  {F, punch(kPunchBits)},
         {F, punch(kPunchRate)},    {F, punch(kPunchGritMix)}};
-    // the lane's, and everything's: the same places, a frequency under its level
+    // the lane's, then everybody's in the same places, a frequency under its level
     static constexpr Knob kEq[2][FxMode::kKnobs] = {{{L, (int8_t)BD::LaneLow},
                                                      {L, (int8_t)BD::LaneMid},
                                                      {L, (int8_t)BD::LaneHigh},
@@ -63,7 +63,7 @@ const MixPages::Knob* MixPages::knobs(bool up) const {
     constexpr Knob share = {L, (int8_t)BD::SendA};   // bindings() names the slot
     constexpr Knob named = {Preset, 0};
     static constexpr Knob kSend[SLOT_EFFECTS][2][FxMode::kKnobs] = {
-        // the page, and the upper row of the level above
+        // the page, then the upper row of the level above
         {{{Time, 0},
           {F, delay(2)},
           {F, delay(kFxCharacter)},
@@ -172,12 +172,12 @@ bool MixPages::fed() const {
         fx_.stepsBring(kLockColour + (slot() ? engines::colour::REVERB : engines::colour::DELAY));
 }
 
-// No lane with PUMP: FxMode says that.
+// FxMode says when no lane has PUMP.
 void MixPages::whyNot(const Bind& b) const {
     const FxSettings& fx = p_.project().fx;
     const auto rests = [&](int arg) { return !fx_.stepsBring(fx_.lockKey(arg)); };
     switch (page_) {
-        // a corner is heard where the levels on its two sides differ
+        // a corner is heard only where the levels on its two sides differ
         case Theatre:
         case Scope:
         case LaneEq:
@@ -316,7 +316,7 @@ void MixPages::turnModel(int d) {
     p_.uncovers(to > now ? 1 : -1);
 }
 
-// From knobs of the player's own, the first turn takes the nearest end
+// From YOUR OWN the first turn takes the nearest end
 void MixPages::turnPreset(int d) {
     presets_ = true;
     p_.dirty();
@@ -358,7 +358,7 @@ float MixPages::bar(const Bind& b) const {
     return fx_.bar(b);
 }
 
-// TIME in the MODE it is in
+// TIME in its current MODE
 const void* MixPages::value(const Bind& b) const {
     return fx_.value(b.id == Time ? Bind::of(FxMode::FxParam, delay(1)) : b);
 }
@@ -377,7 +377,7 @@ bool MixPages::key(Key k) {
     }
 }
 
-// As a new song has it, but for the MODEL; the lane's share stays.
+// Back to a new song's values, but for the MODEL and the lane's share.
 void MixPages::reset() {
     if (page_ == LaneEq) {
         namespace colour = engines::colour;
@@ -398,7 +398,7 @@ void MixPages::reset() {
         p_.say(Toast::FxReset, name());
         return;
     }
-    // by Page: stretches of its effect's values, from and how many
+    // for each Page, up to three runs of its effect's values: first and count
     static constexpr struct {
         uint8_t from, n, from2, n2, from3, n3;
     } kOf[PAGES] = {

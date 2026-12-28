@@ -2,8 +2,7 @@
 #include "gfx/pages/FindsPlace.h"
 
 // FINDS (app/Finds.h, app/modes/FindsMode.h). What has not turned up yet is a shape a step darker than what is behind
-// it; the one FIND has picked has an outline. Keys 1 to 8 are the things, in the order of the lamps: a press moves one.
-// On the shore 1 to 4 open a place.
+// it.
 #include "gfx/KnockFace.h"
 #include "views/WorldView.h"
 
@@ -84,7 +83,7 @@ void hangs(const Thing& a, const Pose& p, float swing, float far, float curl, bo
     constexpr int kRows = 2;
     if (!rim && a.picked && a.g >= 1.0f) hangs(a, p, swing, far, curl, true);
     for (int y = 0; y < p.ink.h; y += kRows) {
-        const int h = p.ink.h - y < 2 * kRows ? p.ink.h - y : kRows;   // the last strip takes the odd row
+        const int h = p.ink.h - y < 2 * kRows ? p.ink.h - y : kRows;
         const float u = (float)(y + h) / (float)p.ink.h;
         const int off = nearest(far * u * sinf(swing - curl * u));
         if (!rim)
@@ -162,7 +161,7 @@ void drawFinds(Canvas& cv, const Ui& ui, uint32_t acc) {
             }
     }
     const FindRow& row = kFindRows[picked];
-    const int x = capX(2), w = capX(3) + kCapW - x;   // where the third and fourth knobs' capsules would be
+    const int x = capX(2), w = capX(3) + kCapW - x;
     capsule(cv, x, kCapTopY, w, kCapH);
     cv.text(F::kMono400_16, x + 12, kCapTopY + 6, row.hint, kCapInk);
     Text where;

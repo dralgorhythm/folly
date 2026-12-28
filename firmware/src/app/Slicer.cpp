@@ -9,9 +9,9 @@ static constexpr int kHopsMax = 8192;   // of 5 ms, longer for a sample past 40 
 static constexpr int kCandidates = 128;
 static constexpr int kLookBack = 6;   // hops: 30 ms
 static constexpr int kEars = 2;   // how much the wave moves in a hop, and how loud its low end is
-static constexpr float kLowHz = 200.0f;   // under this a kick is heard that a ringing hat hides
-static constexpr float kLowShare = 0.6f;   // a rise down there counts less: it swells where an attack jumps
-static constexpr int kLeadInUnder = 50;   // quieter than the loudest by this, 34 dB, is the room before the sound
+static constexpr float kLowHz = 200.0f;   // below this a kick is heard under a ringing hat
+static constexpr float kLowShare = 0.6f;   // a rise there counts less: it swells where an attack jumps
+static constexpr int kLeadInUnder = 50;   // 34 dB under the loudest is the room before the sound
 static float* gOnset = nullptr;   // slicerInit; on the SDRAM heap
 
 static void clearSlice(Slice& s, uint32_t start) {
@@ -22,7 +22,7 @@ static void clearSlice(Slice& s, uint32_t start) {
     s.pad = 0;
 }
 
-// When the table is full the loud ones stay: kicks and snares, not hats.
+// Decides who stays when the table is full: kicks and snares over hats.
 static float loudnessAt(const int16_t* d, uint32_t n, uint32_t at, uint32_t len) {
     float sum = 0.0f;
     const uint32_t end = at + len < n ? at + len : n;
@@ -37,7 +37,7 @@ static uint32_t zeroBefore(const int16_t* d, uint32_t at, uint32_t reach) {
     return at;
 }
 
-// The wait before a recording's first sound is no slice.
+// The silence before a recording's first sound is no slice.
 static void dropLeadIn(const int16_t* d, uint32_t n, SliceMap& m) {
     if (m.count < 2) return;
     int before = 0, top = 0;
@@ -81,13 +81,13 @@ int detectSlices(const int16_t* d, uint32_t n, uint32_t rate, int sens, int grid
     if (n / hop >= kHopsMax) hop = n / (kHopsMax - 1) + 1;
     const int hops = (int)(n / hop);
     if (hops < 8) return 1;
-    // Per hop, on a log scale: how much the wave moves (the difference weighs the top end) and how loud its low end is.
-    // The larger rise counts.
+    // Per hop, on a log scale: how much the wave moves (favours the top end) and how loud its low end is. The larger
+    // rise counts.
     float* e = gOnset;
     const float slow = 6.2832f * kLowHz / (float)rate;
     float once = 0.0f, low = 0.0f;   // two gentle filters in a row
-    // Compared with the loudest hop before the last: an attack is split over two hops, and a low note's period is
-    // longer than a hop, so a shorter look back would cut on every cycle.
+    // Compared with the loudest hop before the last one: an attack spans two hops, and a low note's period is longer
+    // than a hop, so looking back less would cut on every cycle.
     float back[kEars][kLookBack + 2] = {};
     for (int h = 0; h < hops; ++h) {
         float sum[kEars] = {};
@@ -110,7 +110,7 @@ int detectSlices(const int16_t* d, uint32_t n, uint32_t rate, int sens, int grid
             if (now - ref > e[h]) e[h] = now - ref;
         }
     }
-    // A peak well over what is around it. A low SENS asks for a bigger jump.
+    // A peak well over its surroundings; a low SENS asks for a bigger jump.
     const float sq = 1.0f - (float)(sens < 0 ? 0 : sens > 127 ? 127 : sens) / 127.0f;
     const float delta = 0.3f + 2.7f * sq * sq;
     const int around = (int)(0.2f * (float)rate / (float)hop) + 1;
@@ -180,7 +180,7 @@ int detectSlices(const int16_t* d, uint32_t n, uint32_t rate, int sens, int grid
                 break;
             }
         }
-        // An attack often begins softer: back to there, or the slice before would end on its first moment.
+        // An attack often begins softer: go back to there, or the slice before would end on its first moment.
         const uint32_t lo = at > reach / 2 ? at - reach / 2 : 1;
         for (uint32_t i = at, still = 0; i > lo && still < reach / 8; --i) {
             const int v = d[i] - d[i - 1];
@@ -221,7 +221,7 @@ bool splitSlice(SliceMap& m, int k, const int16_t* d) {
         if (z > a + 16 && z < b - 16) mid = z;
     }
     for (int i = m.count; i > k + 1; --i) m.s[i] = m.s[i - 1];
-    m.s[k + 1] = m.s[k];   // the two halves keep the slice's settings
+    m.s[k + 1] = m.s[k];   // both halves keep its settings
     m.s[k + 1].start = mid;
     ++m.count;
     return true;

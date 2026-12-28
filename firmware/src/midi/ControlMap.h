@@ -15,12 +15,12 @@ struct Control {
     Ctl what = Ctl::None;
     // card slot, Ground, send slot, lane or (ChordKey) MIDI note; Knob: the place in the learned list (app/Learned.h)
     uint8_t index = 0;
-    uint8_t value = 0;   // PUNCH, MORPH: 0..127; the switches: 0 off, 1 on
-    uint8_t slot = 0;   // THROW: the send slot
+    uint8_t value = 0;   // PUNCH, MORPH: 0..127; the switches: 0, 1
+    uint8_t slot = 0;   // THROW's
 };
 
 struct ControlMap {
-    static constexpr int kSlots = 30;   // card slots PC reaches (app::kCardSlots)
+    static constexpr int kSlots = 30;   // PC reaches (app::kCardSlots)
     static constexpr uint8_t kGroundCC = 69;
     static constexpr uint8_t kSlotCC = 85;   // + send slot
     static constexpr uint8_t kPunchCC = 87;
@@ -31,7 +31,7 @@ struct ControlMap {
     static_assert(kSlotCC + cap::kSendSlots <= kPunchCC, "the slot switches run into PUNCH");
     static_assert(kThrowCC + cap::kLanes <= 32 && kInsertCC + cap::kLanes <= 120,
                   "a lane CC left MIDI's undefined range");
-    // A and B; CC64 is sustain
+    // CC64 is sustain
     static_assert(cap::kSendSlots == 2 && kThrowCC + kThrowB + cap::kLanes <= 64, "a slot B throw ran into the pedals");
 
     // Whether `e` is a control message, and which. False for a value out of range. A note only reaches this queue as a
@@ -49,7 +49,6 @@ struct ControlMap {
         if (cc >= kSlotCC && cc < kSlotCC + cap::kSendSlots) return set(out, Ctl::SlotOn, (uint8_t)(cc - kSlotCC), on);
         if (cc == kPunchCC) return set(out, Ctl::Punch, 0, v);
         if (cc == kMorphCC) return set(out, Ctl::Morph, 0, v);
-        // slot A's range, then slot B's
         if (const uint8_t lane = (uint8_t)((cc & ~kThrowB) - kThrowCC); lane < cap::kLanes && cc < 2 * kThrowB) {
             out.slot = cc >= kThrowB ? 1 : 0;
             return set(out, Ctl::Throw, lane, on);
@@ -62,12 +61,12 @@ struct ControlMap {
     // the channel modes). Runs in the audio interrupt from ITCM: keep it small. The loop drops what nobody maps.
     static bool is(const Event& e) {
         if (e.type == Type::ProgramChange) return true;
-        return e.type == Type::ControlChange && e.data1 != 1 && e.data1 != 64 && e.data1 < 120;   // MIDI's CC numbers
+        return e.type == Type::ControlChange && e.data1 != 1 && e.data1 != 64 && e.data1 < 120;
     }
 
     // A 14-bit fader sends two CCs, the coarse half and 32 over it: a fine one's coarse CC, or -2.
     static constexpr int halfOf(int cc) { return cc >= 32 && cc < 64 ? cc - 32 : -2; }
-    // MIDI's NRPN, RPN and their steps
+    // NRPN, RPN and their steps
     static constexpr bool names(int cc) { return cc >= 96 && cc <= 101; }
 
    private:

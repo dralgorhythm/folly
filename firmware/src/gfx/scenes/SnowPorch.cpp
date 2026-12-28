@@ -1,12 +1,9 @@
-// METAL's scene: chimes hung from a beam, between two lanterns; up is high (tools/art/snow_porch.py).
-//   SET       six rods (808), two bells (COWBELL), six discs (PLATE)
-//   TUNE, SPREAD   how high the lowest ends, how far above and beside it the others do
-//   WAVE      the weight under each: a block for the square, a point for the triangle
-//   RING      how slack the cord through them is
-//   NOISE     the snow
-//   VEL BRIGHT the weights: a soft hit's at the left, a hard one's at the right
-//   HPF       the mist: what is under it is not heard
-//   LO, HI    the lanterns: FREQ their height, RES how narrow the halo, DECAY the tassel, LEVEL their size
+// METAL's scene: chimes hung from a beam, between two lanterns; up is high (tools/art/snow_porch.py). SET: six rods
+// (808), two bells (COWBELL), six discs (PLATE); TUNE, SPREAD: how high the lowest ends, how far above and beside it
+// the others do; WAVE: the weight under each, a block for the square, a point for the triangle; RING: how slack the
+// cord is; NOISE: the snow; VEL BRIGHT: the weights, a soft hit's at the left, a hard one's at the right; HPF: the
+// mist, what is under it is not heard; LO, HI: the lanterns, FREQ their height, RES the halo, DECAY the tassel, LEVEL
+// their size.
 #include "engines/Metal.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/Scene.h"
@@ -61,7 +58,7 @@ void chime(Canvas& cv, const Backdrop& cast, int set, float grown, int x0, int y
         }
     if (!weigh && set == mt::k808) {
         const int half = 3 + 9 * size / 256;
-        for (int k = 0; k < 2 * kPieces; ++k) {   // a rod in eight, each a little further over
+        for (int k = 0; k < 2 * kPieces; ++k) {
             const int a = top + (y - top) * k / (2 * kPieces), n = top + (y - top) * (k + 1) / (2 * kPieces) - a,
                       x = xAt(a);
             cv.fill(x - half, a, 2 * half, n, c);
@@ -80,7 +77,7 @@ void chime(Canvas& cv, const Backdrop& cast, int set, float grown, int x0, int y
     cv.fill((xAt(y) + wx) / 2 - 1, y, kPx, 12, kCord);
     const int heavy = 6 * size / 256;
     const uint32_t bright = mix(weight, kCord, 130), dim = mix(weight, kDark, 150);
-    constexpr int kRows = 4;   // a point in four steps, a block as high
+    constexpr int kRows = 4;
     for (int k = 0; k < kRows; ++k) {
         const int half = (point ? kRows - k : 3) * heavy, high = point ? kPx * (heavy / 2) : heavy,
                   top2 = y + 12 + high * k;
@@ -91,7 +88,6 @@ void chime(Canvas& cv, const Backdrop& cast, int set, float grown, int x0, int y
     }
 }
 
-// A lantern with its light at y; `glow`, how much of its hit is left.
 void lantern(Canvas& cv, const Backdrop& cast, int x, float pitch, const int16_t* band, float glow, float spring,
              uint32_t lane) {
     const float level = (float)band[mt::LO_LEVEL - mt::LO_FREQ] * 0.001f,
@@ -102,14 +98,13 @@ void lantern(Canvas& cv, const Backdrop& cast, int x, float pitch, const int16_t
               ri = nearest(12.6f * (float)(kPx * size) / 256.0f);
     // in eighths: it is sent again only at a step
     const float lit = floorf(glow * (0.4f + 0.6f * level) * 8.0f + 0.7f) * 0.125f;
-    // lit is bright, whatever the lane's colour
     const uint32_t shine = mix(lane, kSnow, 170),
                    paper = mix(mix(kSnow, lane, 120), mix(lane, kDark, nearest(110.0f + 90.0f * level)),
                                nearest(190.0f * lit)),
                    light = mix(kSnow, shine, nearest(190.0f * lit));
     cv.fill(x - 1, kBeam, kPx, y - ri - 9 - kBeam, kCord);
     const float wide = 46.0f + 36.0f * level, tall = 100.0f - 90.0f * res;
-    for (int k = 0; k < 3; ++k) {   // in bars: whole rows are quick to lay
+    for (int k = 0; k < 3; ++k) {
         const float part = 1.0f - 0.27f * (float)k, bar = tall * part * 0.125f;
         constexpr int kBars = 8;
         for (int b = -kBars; b < kBars; ++b) {
@@ -118,7 +113,6 @@ void lantern(Canvas& cv, const Backdrop& cast, int x, float pitch, const int16_t
             cv.fill(x - half, y0, 2 * half, y + nearest(bar * (float)(b + 1)) - y0, shine, 22 + nearest(38.0f * lit));
         }
     }
-    // its light on the snow and the post
     const int seen = 70 + nearest(110.0f * level);
     round(cv, x, kFloor - 15, 1.6f * wide, 15.0f, shine, seen);
     cv.fill(x < kMiddle ? 42 : kWidth - 48, y - 63, 2 * kPx, 126, shine, seen);
@@ -142,7 +136,6 @@ void snowPorch(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     for (int k = 0; k < 2; ++k)
         glow[k] = ringing(m, 130.0f, 90.0f + 0.3f * (float)bands[k][mt::LO_DECAY - mt::LO_FREQ]);
     const float spread = (float)v[mt::SPREAD] * 0.002f, part = in.swap.part(mt::SET);
-    // from the first to the last
     auto across = [&](int set) {
         const int n = kHung[set].n;
         return ((n == 2 ? 150.0f : 57.0f) + 18.0f * spread) * (float)(n - 1);
@@ -158,7 +151,7 @@ void snowPorch(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
             22.0f * turn.spring() * cosf(0.8f * (float)i);
         return all > 40.0f ? 40.0f : all < -40.0f ? -40.0f : all;
     };
-    const auto weightOf = [&](int i, int n) {   // the left ones as a soft hit sounds, the right ones as a hard one
+    const auto weightOf = [&](int i, int n) {
         const float u = 2.0f * (float)i / (float)(n - 1) - 1.0f;
         return mix(u < 0.0f ? kDark : kSnow, weight,
                    velBright > 0.0f ? nearest((30.0f + 225.0f * velBright) * fabsf(u)) : 0);
@@ -189,10 +182,9 @@ void snowPorch(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         cv.curve(nearest(x0), ys, n, 2 * kPx, kCord);
         round(cv, kMiddle, kBeam + 27 + nearest(sag), 13.0f, 13.0f, hot);
     }
-    // the hare: over the snow, and at some later hit back
     {
         constexpr uint32_t kRunMs = 1500;
-        const bool runs = m.slow.ms < kRunMs, away = m.slow.n & 1;   // where it is, or is on its way to
+        const bool runs = m.slow.ms < kRunMs, away = m.slow.n & 1;
         const float part = runs ? (float)m.slow.ms / (float)kRunMs : 1.0f,
                     gone = away ? strides(part) : 1.0f - strides(part);
         const Figure& f = runs ? kHareRuns : kHare;
@@ -202,7 +194,6 @@ void snowPorch(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     }
     if (v[mt::HPF] > 0) {
         constexpr int kX = 48, kW = 864, kBanks = 2;
-        // wisps along the floor from the first click
         const float top = (float)(kFloor - kPitchHi) * (float)v[mt::HPF] / (float)kPitchMax;
         int16_t* const ys = gColumns.a;
         for (int b = 0; b < kBanks; ++b) {

@@ -1,4 +1,4 @@
-// RIDE and HANDS (C2, worlds/World.h). Once a step, or once a key: a file of its own, compiled for size
+// RIDE and HANDS (C2, worlds/World.h). Runs once a step or once a key: a file of its own, compiled for size
 #include "app/Sequencer.h"
 
 namespace app {
@@ -15,7 +15,7 @@ void Sequencer::askRide(core::Tick line) {
     uint32_t away = 0;
     rode_ = twice_ = 0;
     ridePat_ = tp_.pat;
-    for (int s = 0; s < cap::kWorldSlots; ++s) {   // afresh on every line: what was asked a step ahead may have changed
+    for (int s = 0; s < cap::kWorldSlots; ++s) {   // on every line: what was asked a step ahead may have changed
         if (fingers_[s].due) {
             takeHand(s, line);
             early_ &= (uint16_t)~ridersOf(s);
@@ -44,7 +44,7 @@ int Sequencer::ridden(int li, uint32_t place, int k, const Phrase* ph) {
     return (int)(from % len);
 }
 
-// How far `at` is into the step that plays: 0 on its line, 1 on the next
+// 0 on the line of the step that plays, 1 on the next
 double Sequencer::intoStep(uint64_t at) const {
     const uint32_t g = (uint32_t)tp_.gstep;
     const double s0 = ticks_.sampleOfStep(g), s1 = ticks_.sampleOfStep(g + 1);
@@ -61,7 +61,7 @@ void Sequencer::handsAtPlay() {
     }
 }
 
-// It counts from the next line, or from the one just gone when that is hardly over
+// It counts from the next line, or from the one just gone if within kLateKey ticks of it
 void Sequencer::handKey(const LiveHit& h, uint64_t at) {
     using worlds::Hand;
     const int s = h.lane - LiveHit::kHands, key = h.key - Hand::kKeys;
@@ -80,7 +80,7 @@ void Sequencer::handKey(const LiveHit& h, uint64_t at) {
             down |= (k & 15) << n;
             n += 4;
         }   // a nibble a key
-    // A second finger a moment later: the line is not played yet again. The first door keeps the first turn
+    // A second finger a moment later: not played again; the first door keeps the first turn
     if (!h.up) {
         f.fresh = true;
         down = down && late && (rode_ & kPlayedAgain) ? down | mine << n : down << 4 | mine;
@@ -99,9 +99,9 @@ void Sequencer::handKey(const LiveHit& h, uint64_t at) {
         if (!f.due || !late) return;
         takeHand(s, line);
     } else {
-        if (f.due && f.fresh) return;   // let go again before its line came: one turn
-        f.due = false;   // what waited was only the others' going
-        // let go a little after a line, it was meant for that line
+        if (f.due && f.fresh) return;   // let go before its line came: one turn
+        f.due = false;
+        // let go a little after a line: meant for that line
         const core::Tick let = line + (core::Tick)into - worlds::kLateKey;
         if (let < held.from && !f.tap) held = f.was;
         held.let = let < held.from ? held.from : let;
@@ -120,16 +120,16 @@ void Sequencer::takeHand(int s, core::Tick line) {
     f.due = f.fresh = false;
 }
 
-// The lanes that ride and read another step now play the line just gone again, from here, in a block that runs no World
-// (process). To PRINT and to a World that hears them it is one line, played once.
+// The riding lanes that now read another step play the line just gone again, in a block that runs no World (process).
+// To PRINT and to a World that hears them it is one line, played once.
 void Sequencer::rideAgain(uint32_t nowMs) {
-    if (ridePat_ != tp_.pat) return;   // a Ground's last step, and the next one has its place
+    if (ridePat_ != tp_.pat) return;   // a Ground's last step
     const uint32_t heard = heardLanes_, rode = rode_;
     const core::Tick line = core::tickOf((uint32_t)tp_.gstep, 0);
     uint16_t was[cap::kWorldSlots][2];
     memcpy(was, ride_, sizeof was);
     askRide(line);
-    // another step on this line; on this one or, read ahead, on the next; both with those who follow them
+    // lanes: another step on this line; riders: on this or, read ahead, the next; back and ahead add their followers
     uint32_t lanes = 0, riders = 0, back = 0, ahead = 0;
     for (int s = 0; s < cap::kWorldSlots; ++s) {
         if (!(again_ >> s & 1)) continue;
@@ -149,7 +149,6 @@ void Sequencer::rideAgain(uint32_t nowMs) {
         }
         if (riders >> li & 1) ahead |= with;
     }
-    // what they had queued goes, and what has begun ends
     for (int i = q_.count(); i-- > 0;) {
         Ev& e = q_.at(i);
         const uint32_t bit = 1u << e.note.lane;
@@ -169,9 +168,9 @@ void Sequencer::rideAgain(uint32_t nowMs) {
     for (int li = 0; li < kLanes && ring_; ++li)
         if (ahead >> li & 1) ring_->again(li, line, back >> li & 1 ? HitRing::kSpare : 1);
     rode_ = (uint16_t)(lanes ? rode | kPlayedAgain : rode);
-    heardEarly_ |= early_ & riders;   // a World has heard the next line's step, which now is not to be
-    early_ = (uint16_t)((early_ & ~riders) | (riders & ~lanes));   // as step() has it: they have played this line
-    heardLanes_ = 0;   // and it hears this one once
+    heardEarly_ |= early_ & riders;   // a World heard the next line's step, now another
+    early_ = (uint16_t)((early_ & ~riders) | (riders & ~lanes));   // as step() leaves it: they have played this line
+    heardLanes_ = 0;   // it hears this line once
     const bool turned = tp_.pstep == 0;
     groundPass_ -= turned;
     stepLanes((uint32_t)tp_.gstep, line_, tp_.shownStep, riders, nowMs);

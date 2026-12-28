@@ -1,5 +1,5 @@
-// What a lane whose hits aren't steps (a world's, a followed lane's, a phrase's) just played, as HOME draws it. PRINT
-// keeps the same pass (app/Print.h).
+// What a lane whose hits aren't its own steps (a world's, a followed lane's, a phrase's) just played, as HOME draws it.
+// PRINT keeps the same pass (app/Print.h).
 #pragma once
 #include <stdint.h>
 #include <string.h>
@@ -21,8 +21,8 @@ inline bool playsByItself(const LaneHead& l) {
     return heardFrom(l) == SRC_WORLD || heardFrom(l) == SRC_FOLLOW || heardFrom(l) == SRC_PHRASE;
 }
 
-// Call under an AudioHold; reads back one pass. `steps`: the lane's own steps too. The ring has such a hit as the step
-// stores it, so its position is read with the step's marks.
+// Call under an AudioHold; reads back one pass. `steps`: include the lane's own steps, whose hits hold a note, read
+// with the step's marks.
 inline void trackOf(const HitRing& ring, const Project& pj, const Ground& g, int lane, bool steps, LaneTrack& out) {
     const LaneHead& l = g.lanes[lane];
     const int ground = (int)(&g - pj.grounds);

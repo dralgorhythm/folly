@@ -43,33 +43,33 @@ const uint8_t kPages[kModels][cap::kPageKnobs] = {
 
 constexpr int kRing = 65536, kMask = kRing - 1;
 constexpr int kMost = 64;
-// all of a block's echoes are read before any of it is written
+// a block's echoes are all read before any of it is written
 constexpr float kMostBack = (float)(kRing - 70), kLeastBack = (float)(kMost + 2);
 constexpr float kMostFeedback = 0.95f;
 // echoes over this are fed back less, or a hit on every repeat grows until the line clips
 constexpr float kFull = 1.5f;
 constexpr float kFall = 1.0f / (0.3f * 44100.0f), kListen = 1.0f / (0.05f * 44100.0f);
-constexpr float kLoud = 1.12f;   // the echoes against what goes in (tests/fx/lane_fx.cpp holds the loudness)
+constexpr float kLoud = 1.12f;   // the echoes against what goes in (tests/fx/lane_fx.cpp)
 constexpr float kGlide = 1.0f / (0.12f * 44100.0f);
 // LORES: the longest hold; a step is at most half the echo's own level
 constexpr float kMaxHold = 16.0f, kFewest = 0.5f, kQuiet = 1.0f / kStore16;
 
-constexpr int kBlurs[] = {113, 67};   // SMEAR: two all-passes in the way back, 2.6 and 1.5 ms
+constexpr int kBlurs[] = {113, 67};   // SMEAR: two all-passes in the way back, samples
 constexpr float kBlur = 0.65f, kUnheard = -0.25f;
 
 struct State {
     int32_t w;
     float sr;
-    float to, at;   // samples back: set, and now (0: not started)
+    float to, at;   // samples: set, and now (0: not started)
     float fb, fbTo, tone, toneTo, cut, cutTo;
     float lp, hp;
     float drive, driveTo, wow, flutter, mod;   // shares of the distance (wow), samples (the rest)
     float phase, wowPh, flPh;
     float holdInc, quant, holdPh, hold, level;
-    float loud, inE, outE;   // the echoes' peak; LORES: the energy into its steps, and out of them
+    float loud, inE, outE;   // the echoes' peak; LORES: the energy into its steps, and out
     int32_t model;
     float aside, at2, lp2, hp2, hold2;   // the right ear: how much later it reads, and its own state
-    float blur, blurTo, blurOn;   // SMEAR: each pass's gain, and 0 to 1 as it comes in
+    float blur, blurTo, blurOn;   // each pass's gain, and 0 to 1 as it comes in
     uint8_t ba, bb;
     int16_t za[kBlurs[0]], zb[kBlurs[1]];
 };
@@ -102,7 +102,7 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     s.fbTo = (float)v[FEEDBACK] * 0.001f * kMostFeedback;
     s.toneTo = corner(real(v, TONE).x, s.sr);
     s.cutTo = corner(real(v, LOW_CUT).x, s.sr);
-    s.mod = (float)v[MOD] * 0.001f * 0.004f * s.sr;   // up to 4 ms
+    s.mod = (float)v[MOD] * 0.001f * 0.004f * s.sr;
     if (v[MODEL] == LORES && s.model != LORES) s.holdPh = 1.0f;
     s.model = v[MODEL];
     s.driveTo = v[MODEL] == TAPE ? 1.0f + 3.0f * c : 1.0f;
@@ -127,7 +127,7 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     }
 }
 
-inline float sat(float x) {   // flat at +-1.5 in, +-1 out, unity slope at 0
+inline float sat(float x) {
     x = lean::fclamp(x, -1.5f, 1.5f);
     return x - 0.14814815f * x * x * x;
 }

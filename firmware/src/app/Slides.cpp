@@ -53,7 +53,7 @@ void slidesOf(const Project& pj, const Ground& g, const SampleLib& lib, int lane
         int midi, seen;   // its pitch, and where that is drawn
         float from;
         int over;   // on its way from this place for so long; 0: it is there
-        NoteSlide* shown;   // the note of the pass on show that it is
+        NoteSlide* shown;   // the note on show that it is
     } held[cap::kLaneVoices];
     int nHeld = 0;
     const auto drop = [&](int k) {
@@ -70,8 +70,7 @@ void slidesOf(const Project& pj, const Ground& g, const SampleLib& lib, int lane
     const Follow f = gridOf(lensOn.lens);
     const uint8_t rate = ownRate(ln);
     LaneNotes tones(pj, g, ln, chords);
-    // the lane twice, to be where it is when it comes round, the pass that is shown, and the one its last notes go on
-    // into
+    // two laps to settle, the pass shown, and one for its last notes to go on into
     constexpr int kShown = 2, kLaps = kShown + 2;
     const auto songStep = [&](int lap, int i) {
         const int own = (lap - kShown) * ln.len + i;
@@ -80,7 +79,7 @@ void slidesOf(const Project& pj, const Ground& g, const SampleLib& lib, int lane
     const auto chordOf = [&](int i) {
         return clampi(lockValue(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), 0), 0, kChordCount - 1);
     };
-    // a chord is voiced from the one before it, so from the round of the progression before this one
+    // a chord is voiced from the one before, so start a round of the progression earlier
     if (f == Follow::Chord) {
         constexpr int kFar = 16;   // bars
         const int round = clampi((progSteps(g.prog) + cap::kStepsPerBar - 1) / cap::kStepsPerBar, 1, kFar),
@@ -105,15 +104,15 @@ void slidesOf(const Project& pj, const Ground& g, const SampleLib& lib, int lane
                 chord = 0;
             const LaneNote own = ownNote(g, lane, st);
             drawn = drawnNotes(pj, g, lane, own, chord, inv, spread, seen);
-            // no chord is asked: it sounds where it is drawn
+            // no chord needed: it sounds where it is drawn
             if (f == Follow::Free && lensOn.lens != Follow::ToChord) {
                 notes = drawn;
                 for (int k = 0; k < notes; ++k) midi[k] = seen[k];
             } else notes = tones.at(lensOn, songStep(lap, i), own.sp, chord, inv, spread, midi);
             const int hits = ratchet(st), share = kSlideUnits / hits, gate = gateLen(st.gate) * cap::kTicksPerStep;
-            // a step before its line starts while the step before it still holds its locks (Sequencer::play lets go of
+            // a step before its line starts while the step before still holds its locks (Sequencer::play lets go of
             // them at the line)
-            const int micro = rate == PR_DOUBLE ? st.micro / 2 * 2 : st.micro;   // whole ticks: Sequencer::speedLane
+            const int micro = rate == PR_DOUBLE ? st.micro / 2 * 2 : st.micro;   // whole ticks
             const int by = micro < 0 && !lockedOn(g, lane, i) ? (i + ln.len - 1) % ln.len : i;
             const int ms = slideOn(g, pj, lane, by != i && sounds(by) ? by : i);
             for (int h = 0; h < hits; ++h) {

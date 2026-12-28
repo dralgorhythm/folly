@@ -6,7 +6,7 @@
 
 namespace app {
 
-// MIX: the paper theatre (TheatreKnobs) and the pages beside it (MixPages), and the one knob both have, COMP's amount.
+// MIX: the paper theatre (TheatreKnobs), the pages beside it (MixPages), and COMP's amount, which both have.
 class FxMode;
 
 class MixerMode final : public ModeController {
@@ -31,7 +31,7 @@ class MixerMode final : public ModeController {
     void step(int way) { pages_.step(way); }
     TheatreKnobs* theatre() { return pages_.beside() ? nullptr : &theatre_; }   // null: another page is on show
     const TheatreKnobs* theatre() const { return pages_.beside() ? nullptr : &theatre_; }
-    // the lane's own: held lanes turn it together
+    // held lanes turn it together
     bool laneKnob(int i) const {
         return pages_.over()  ? pages_.page() == MixPages::Eq
             : pages_.beside() ? MixPages::laneKnob(pages_.page(), i)

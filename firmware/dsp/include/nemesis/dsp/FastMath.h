@@ -1,8 +1,7 @@
 #pragma once
 
-// A float tan for the Cortex-M7, behind NEMESIS_DSP_FAST_MATH: the filters ask for one whenever a corner moves, and
-// newlib's costs hundreds of cycles. Relative error <= 3e-7. Without the switch, or when Real is double, it is
-// std::tan.
+// A float tan for the Cortex-M7, behind NEMESIS_DSP_FAST_MATH: newlib's costs hundreds of cycles, whenever a corner
+// moves. Relative error <= 3e-7. Without the switch, or when Real is double, it is std::tan.
 
 #include <nemesis/dsp/Real.h>
 

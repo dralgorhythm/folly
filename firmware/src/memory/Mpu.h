@@ -27,12 +27,12 @@ namespace memory {
 // Configures the MPU and enables the D-cache. Call after Sdram_Initialize().
 void mpuConfigure();
 
-// What memory::unpack() wrote, the last kPackedBytes of the SDRAM: out of the D-cache, then a region of its own that
-// can't be written, but for its start (packedGiven()).
+// What memory::unpack() wrote, the last kPackedBytes of the SDRAM: flushed from the D-cache, then made read-only, but
+// for its start (packedGiven()).
 void mpuSealPacked();
 
-void cleanBeforeDma(const void* p, size_t len);   // CPU wrote it, DMA will read it
-// DMA wrote it, CPU will read it. p and len must be 32-byte aligned (else Error_Handler)
+void cleanBeforeDma(const void* p, size_t len);   // before the DMA reads what the CPU wrote
+// before the CPU reads what the DMA wrote. p and len must be 32-byte aligned (else Error_Handler)
 void invalidateAfterDma(void* p, size_t len);
 
 }   // namespace memory

@@ -3,8 +3,7 @@
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/EffectScenes.h"
 
-// AMP's place, from the back: the wall (the backdrop), Tiny, the room's sides, the fire, the smith, the iron, the
-// sparks.
+// AMP's place, from the back to the front.
 namespace gfx::scenes {
 namespace {
 
@@ -26,7 +25,6 @@ constexpr int kPoses = sizeof kSmith / sizeof *kSmith, kBlows = kPoses - 2;
 constexpr float kRests = 0.0f, kRaised = 1.0f, kFalls = 1.4f;
 constexpr Figure kTiny = {284, 153, 27, 20};
 constexpr int kFace[] = {114, 123};
-// what the fire lights: as the painter has them
 constexpr uint32_t kLitBrick = 0x945038, kLitStone = 0x9c8a84;
 
 struct Glide {
@@ -71,7 +69,6 @@ void sheet(Canvas& cv, int x0, int x1, uint32_t c, uint32_t seam, Edge edge) {
 
 // CAB: from a wall to a room with sides and a roof
 void room(Canvas& cv, float cab) {
-    // at the most the window and the horseshoe are just whole
     const float in = 42.0f * cab, roof = 2.0f + 28.0f * cab;
     const int left = nearest(in);
     constexpr uint32_t kBrick = 0x2c1e2c, kGap = 0x1a1420, kBeam = 0x38242a, kLitBeam = 0x7a5038;
@@ -105,8 +102,7 @@ void room(Canvas& cv, float cab) {
     box(cv, in, roof, (float)kAcross - 2.0f * in, 1.0f, kLitBeam);
 }
 
-// DRIVE lights the wall: the backdrop again there, two of its colours changed. In steps: it is sent again only now and
-// then
+// DRIVE lights the wall: the backdrop again there, two of its colours changed, in steps so that it is seldom sent again
 void glow(Canvas& cv, const Backdrop& still, float drive) {
     constexpr int kSteps = 6, x0 = 35, y0 = 42, wide = 138, high = kBench - y0;
     static Backdrop lit;
@@ -157,8 +153,7 @@ void fire(Canvas& cv, const Amp& a, uint32_t runMs, float awake) {
     }
 }
 
-// Where she is on the swing `since` ms after a blow at `low`: a moment on the iron, up, and much later the hammer goes
-// to her shoulder.
+// Where she is on the swing `since` ms after a blow at `low`.
 float swing(float since, float low) {
     constexpr float kStays = 75.0f, kRises = 460.0f, kWaits = 1700.0f, kShoulders = 420.0f;
     const float left = 1.0f - unit((since - kStays) * (1.0f / kRises)),
@@ -167,7 +162,6 @@ float swing(float since, float low) {
 }
 float swingNow(const Moves& moves, float low) {
     const float since = (float)moves.past[0];
-    // from high up she is seen once on her way down
     return since < 30.0f && swing((float)moves.past[1] - since, low) < kFalls - 0.2f ? kFalls : swing(since, low);
 }
 
@@ -186,7 +180,7 @@ void forge(Canvas& cv, const Backdrop* still, const Backdrop* cast, uint32_t lan
     go(g.a.cab, to.cab, heard.opened() ? 1.0f : 1.0f - powf(0.82f, frames));
     go(g.a.wet, to.wet, way);
 
-    // the iron: as thick as each pitch is loud, and the tone knobs make it
+    // the iron: as thick as each pitch is loud
     float loud[Heard::kSpan];
     for (int i = 0; i < Heard::kSpan; ++i) {
         const float a = fmaxf(heard.now(2 * i), heard.rest(2 * i)),
@@ -233,7 +227,6 @@ void forge(Canvas& cv, const Backdrop* still, const Backdrop* cast, uint32_t lan
     int pose = at >= low - 0.03f ? kBlows + g.blow : 0;
     while (pose < kBlows - 1 && at > 0.5f * (kSmith[pose].at + kSmith[pose + 1].at)) ++pose;
     const float down = unit((at - kRaised) / (low - kRaised)), waits = unit(((float)moves.past[0] - 500.0f) * 0.002f);
-    // waiting, she breathes
     const int bend = nearest((float)g.lean * down),
               breath = nearest(0.5f - 0.5f * cosf((float)(moves.runMs % 2600u) * (2.0f * kPi / 2600.0f)) * waits);
     const Figure& f = kSmith[pose].f;
@@ -282,7 +275,6 @@ void forge(Canvas& cv, const Backdrop* still, const Backdrop* cast, uint32_t lan
             });
     }
 
-    // PRESENCE: the sparks
     const int sparks = nearest((5.0f + 16.0f * g.a.presence) * g.a.wet * (0.3f + 0.7f * g.a.drive));
     for (int h = 0; h < 4; ++h)
         for (int i = 0; i < sparks; ++i) {

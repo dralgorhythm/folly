@@ -1,89 +1,86 @@
 #!/usr/bin/env python3
-"""The Starters and their factory kits as data: each Starter
-card's `brief` in content/deck/cards.json says the Ground it makes and names the kit it deals; content/kits/factory.json holds the
-kits. This tool checks both and bakes them into the tables the firmware deals from.
+"""The Starters and their factory kits, checked and baked into the tables the firmware deals from.
 
-    tools/starters.py check       exit 1 on a finding (and when StarterTable.inc, KitTable.inc or the count is stale)
-    tools/starters.py gen         writes firmware/src/app/StarterTable.inc (app/Starters.h), KitTable.inc (app/FactoryKits.h) and how many
-                                  Starters there are (core/capacity/Starters.h, cap::kStarters): nobody counts them by hand
+    tools/starters.py check       exit 1 on a finding, or when a generated file is stale
+    tools/starters.py gen         writes, under firmware/src/, app/StarterTable.inc, app/KitTable.inc
+                                  and core/capacity/Starters.h (cap::kStarters)
     tools/starters.py --self-test planted faults are each reported
 
-A kit (content/kits/factory.json): id (stable, 1..255), name (the device's, at most 15 characters, capitals), poles, about, and sounds
-in lane order, ten, each:
-    role           a sound role (app/Roles.h): what PITCH follows on the lane that plays it (KEY, CHORD or FREE by the role)
-    sound          "ENGINE/PRESET", an engine's own preset by name; `set` its values by ParamDef name, `colour` COLOUR's
-    voices         most it takes from the shared pool (the kit's sum at most the pool)
-and, optional, `starter_sounds`: the Starters were written for its first so many sounds. The ones after them are for a song that is
-given the kit: a lane a Starter plays there is silent without its card kit, whatever sound the kit has. And `fx`: the effects it lands with, {effect: {knob: value}} for DELAY, REVERB, COMP and SLOTS by the names in app/FxParams.cpp.
-A value is in the knob's own unit (ms, Hz, s, dB, %), a list's by its word; DELAY and REVERB take MODEL and CHARACTER (a model with stops:
-the stop's word). A knob it leaves out has its default. A MODEL without a CHARACTER takes the model's own default.
-A sound whose role follows the key or the chord (tom, bass, chord, lead, pad) has its TUNE on a C (a multiple of 120 tenths; 600 plays the
-lane's notes as written), or the lane's notes land off the key: TUNE adds to every note.
+Values are in ParamDef units, as the firmware stores them. How a song should play: docs/SONGWRITING.md.
 
-A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
-    bpm, swing (none|light|medium|heavy), energy (low|mid|high: the resting Energy), poles ("Dust + Haunt"; "none")
-    loud               how loud it plays, dB (audio/Loudness.h), on its card kit where it names one: a song brought in while another plays is turned to
-                       the set's level by it. starter_level_test and tools/card_kits.py check it and say what they measure
-    world_a .. world_d a world's name or null; a = {preset, knobs, hear, seed, mischief, quantize, cycle} sets slot A up, b slot B ..
-    kit, card_kit      the factory kit it plays, by id; and, optional, a card kit (content/kits/card.json) by name, played instead when the card has
-                       it. The two have the same roles in lane order. Lanes past the kit's `starter_sounds` are silent without the card's
+A kit (content/kits/factory.json): id (stable, 1..255), name (at most 15 capitals), group, poles, about, and ten sounds
+in lane order, each:
+    role           a sound role (app/Roles.h): what PITCH follows on its lane
+    sound          "ENGINE/PRESET"; `set` changes its values by ParamDef name, `colour` COLOUR's
+    voices         most it takes from the shared pool (the kit's sum at most the pool)
+Optional for a kit:
+    starter_sounds the Starters use the first so many sounds. A Starter's lane past them is silent without its card kit
+    fx             {effect: {knob: value}} for DELAY, REVERB, COMP and SLOTS, named as in app/FxParams.cpp; a value in
+                   the knob's own unit (ms, Hz, s, dB, %) or a list's word. DELAY and REVERB take MODEL and CHARACTER
+                   (default: the model's own; a word when the model has stops)
+A sound whose role follows the key or the chord has its TUNE on a C (a multiple of 120 tenths; 600 plays as written).
+
+A Starter is the `brief` of its card in content/deck/cards.json (name, line, plain, bpm, worlds: tools/deck.py):
+    bpm, swing (none|light|medium|heavy), energy (low|mid|high: the resting Energy), poles ("Dust + Haunt" or "none")
+    loud               how loud it plays, dB (audio/Loudness.h), on its card kit if it names one: a song brought in
+                       while another plays is levelled by it
+    world_a .. world_d a world's name or null; a = {preset, knobs, hear, seed, mischief, quantize, cycle} sets slot A,
+                       b slot B ..
+    kit, card_kit      the factory kit, by id; optional, a card kit (content/kits/card.json) by name, played when the
+                       card has it. Both have the same roles in lane order
     bars               the Ground's length, 1..4 (a lane holds 64 steps)
-    key, scale         the key's note (app/Theory.h kNoteNames, sharps) and a kScales name: the project's, when the Starter starts one (H06)
-    progression        {chords, rate, stack, spread, wander}: up to 8 degrees as numerals I..VII (case is ignored: the scale gives each
-                       its quality; a trailing * borrows it from the parallel major or minor), bars per chord, STACK, SPREAD, WANDER
-                       A chord with something of its own (HARMONY's knobs for the chord you stand at) is written
-                       {"chord": "V", "beats": 2, "push": 2, "stack": "SUS4", "bass": 1}: its length in beats (else `rate` bars), steps its
-                       change lands early (-1..2), its own STACK by name, and the note of the chord a bass plays under it (0 its root)
-    hand               3 to 5 cards by their deck key ("M01"), dealt onto lane keys 1, 2 .. under HAND when the Starter starts a song. Pick
-                       ones that change this Starter: tests/play/test_starters.cpp fails a card that moves neither a hit nor a sound
-    lanes              in lane order (lane 1 first), at most the kit's sounds; the rest play nothing. Each (its sound is the kit's):
-        pitch          free|key|chord|auto|tochord|own: what PITCH follows, when not what the kit's sound's role says. auto: whatever sound the lane holds (a
-                       loop's lane, so a lead a player puts there follows the key by itself). tochord: semitones over the root, each played on the
-                       nearest note of the chord sounding (TO CHORD). own: semitones over the root, played as written whatever the key (OWN NOTES)
-        hits           X accent, x hit, o ghost, 2 3 4 a ratchet of that many, y a hit on every second pass of the lane,
-                       z on every fourth (the turnaround that keeps a loop from standing still), . rest, _ the hit before it lasts a step more; repeated over `len` steps (default the Ground's)
-        when           from which ENERGY up to which each hit plays, a character a step, read beside `hits` and repeated like it: . every
-                       level, - from GROUND up (gone at BREAK), + from LIFT up, ! PEAK only, b BREAK only, g BREAK and GROUND only (gone
-                       once the song lifts). One character alone is the whole lane's. Beside a phrase, the lane holds the phrase's steps as
-                       its own (its PATTERN is YOUR STEPS). Beside a world it is for the lane's own hits: the world's
-                       come and go by their rank
-        notes          one per hit, whatever level it plays at, repeated: scale degrees on a KEY lane, chord tones on a CHORD lane, semitones on a FREE one.
-                       "3#" or "4b" is a semitone over or under that position: a note outside the key, which a lane that follows carries with it (issue 1935)
-        level          its LEVEL when the Starter starts a song, 0.1 dB: the mix. The kit's sound is on its role's loudness (tools/engine_presets.py
-                       kits trim), so another sound on the lane keeps the mix. tests/app/test_starter_level.cpp holds them within 3 dB
-                       With a card_kit, a KEY or CHORD lane's root is the note as heard: a sound's TUNE in whole octaves is taken off it on either kit
-        bare           its LEVEL on the factory kit, in a Starter with a card_kit: what plays without the card (default: level)
-        pan            where it stands, -100 (left) to 100, when the Starter starts a song and the card's kit lands. Without a card_kit, or without
-                       the card, the factory kit's own PAN stands
-        root gate lean accent prob mute base range  as the lane head and steps name them (app/Model.h lim::). lean: the whole lane late, or early
-                       under 0, in 24ths of a step (LEAN on STEPS). speed: "half" or "double", its steps at that time (RATE on STEPS). accent: how far every third step is lifted, or under 0 the beats (app/Accent.h)
-        euclid         [hits, rotation] over `len`, in place of hits: PATTERN EUCLID. `notes` are then one per step, not one per hit
-        follow         a lane's number, in place of hits: PATTERN FOLLOW LANE, every hit and note of that lane, from this one's own root
-        arp            [mode, rate, octaves]: UP, DOWN, UP/DN or RAND, 1 2 3 4 6 or 8 notes a step, 1..4 octaves (the lane's own steps only)
+    key, scale         a note (app/Theory.h kNoteNames, sharps) and a kScales name
+    progression        {chords, rate, stack, spread, wander}: up to 8 degrees, numerals I..VII (the scale gives the
+                       quality; a trailing * borrows from the parallel major or minor), bars per chord, STACK, SPREAD,
+                       WANDER. A chord of its own: {"chord": "V", "beats": 2, "push": 2, "stack": "SUS4", "bass": 1},
+                       its length in beats (else `rate` bars), steps it lands early (-1..2), STACK, a bass's chord note
+                       (0 root)
+    hand               3 to 5 cards by deck key ("M01"), dealt onto lane keys 1, 2 ..; each must change a hit or a sound
+                       of this Starter
+    lanes              in lane order, at most the kit's sounds; the rest play nothing. Each:
+        pitch          free|key|chord|auto|tochord|own, when not the role's. auto: by whatever sound the lane holds.
+                       tochord: semitones over the root, each on the nearest chord note. own: semitones, whatever the
+                       key
+        hits           X accent, x hit, o ghost, 2 3 4 a ratchet, y every second pass of the lane, z every fourth, .
+                       rest, _ holds the hit before it a step more; repeated over `len` steps (default the Ground's)
+        when           the ENERGY levels each hit plays at, a character a step, repeated like `hits`: . every level,
+                       - from GROUND up, + from LIFT up, ! PEAK only, b BREAK only, g BREAK and GROUND only. One
+                       character is the whole lane's. With a phrase, the lane holds its steps as YOUR STEPS. With a
+                       world, it is for the lane's own hits only
+        notes          one per hit, at whatever level it plays, repeated: scale degrees on a KEY lane, chord tones on a
+                       CHORD lane, semitones on a FREE one. "3#" or "4b" is a semitone over or under that position
+        level          its LEVEL, 0.1 dB; the lanes stay within 3 dB (tests/app/test_starter_level.cpp). With a
+                       card_kit, a KEY or CHORD lane's root is the note as heard: TUNE's whole octaves are taken off it
+                       on either kit
+        bare           its LEVEL on the factory kit, in a Starter with a card_kit (default: level)
+        pan            -100 (left) to 100, applied only with the card kit; else the factory kit's own PAN stands
+        root gate lean accent prob mute base range   app/Model.h lim::
+                       lean: late, or early under 0, in 24ths of a step
+                       accent: how far every third step is lifted, or under 0 the beats (app/Accent.h)
+        speed          "half" or "double": RATE on STEPS
+        euclid         [hits, rotation] over `len`, in place of hits. `notes` are then one per step
+        follow         a lane's number, in place of hits: that lane's hits and notes from this one's root
+        arp            [mode, rate, octaves]: UP, DOWN, UP/DN or RAND, 1 2 3 4 6 or 8 notes a step, 1..4 octaves (the
+                       lane's own steps only)
         strum          ms between the notes of a `chord`
-        phrase         a factory phrase by name (content/phrases/factory.json), in place of hits, notes and len: the lane's PATTERN is
-                       PHRASE, so CHANNEL scrolls to the next of its kind. `rotate` (the step it starts on) and `speed` are the lane's. It carries its own gate, timing and chances, plays CHORD
-                       tones (bass, chord, arp) or KEY degrees (lead) by its kind, and is compiled in (tools/phrases.py gen again)
-        chord          a chord name (app/Theory.h kChords) on every hit: a CHORD lane then plays the Ground's chord voiced, a KEY lane
-                       the diatonic chord of that size on its note
-        thin           HOME's THIN, 0..100: the percent of the lane's hits that rest, the weakest first. Written full, for a player to open. Not on a `follow` lane
-        world, channel, combine   "A" to "D", the world's channel by name (or 1-based number), world|both|agree|silence. A world
-                       this build lacks leaves its slot empty and the lane plays `hits` until the world lands (gen again then). `hits` are
-                       needed beside a world: they wait under it, and play when a player takes the lane out
-        aboard         "A" to "D": the lane plays its steps, or its phrase's, in the order of that slot's world, one that has an order (Switchyard)
-    parts              optional, at most 2: the Grounds after the first when the Starter starts a song. The first is home, the next the lift (a
-                       chorus, a drop), the last the break. Kit, key, tempo, worlds, levels and mutes are the song's. Each part has its `energy`,
-                       its `progression` (default the first's) and `lanes`: {"6": the lane, written whole, "1": null for a silent one}; a lane
-                       it leaves out plays what it plays at home
-How a song should play, before any of these fields: docs/SONGWRITING.md.
-Dense: a song's dearest block decides how many effects a player can add before the load control rests them. It comes where many lanes start a
-note on one line, most often the wrap. It stays under 75% of a block with FILL held
-(tools/board_cost.py --starters prints it, on the song's card kit; CI refuses more):
-    1. at most two or three lanes start in the same instant. Leave the kick and the snare on the line and lean the rest 1 to 4 apart, the hats
-       and percussion early, bass, chords and leads late, dearest last: a 24th of a step is 4 to 7 ms, which nobody hears as late
-    2. a lead that plays one note at a time takes one voice, and a chord's RELEASE ends before its next hit
-    3. then hear it against the old one lane by lane: no lane moves by a dB, but a ducked hat that leaves the kick's line may (it ducks more after it, less before)
-Values are in ParamDef units, as the firmware stores them. The Starters carry their key and progression since H06 (#305).
+        phrase         a factory phrase by name (content/phrases/factory.json), in place of hits, notes and len, with
+                       its own gate, timing and chances; `rotate` (the step it starts on) and `speed` are the lane's.
+                       Plays CHORD tones (bass, chord, arp) or KEY degrees (lead). Then run tools/phrases.py gen
+        chord          a chord name (app/Theory.h kChords) on every hit: a CHORD lane plays the Ground's chord voiced, a
+                       KEY lane the diatonic chord of that size on its note
+        thin           THIN, 0..100: the percent of hits that rest, the weakest first. Not on a `follow` lane
+        world, channel, combine   "A" to "D", the world's channel by name (or 1-based number), world|both|agree|silence.
+                       `hits` still play when a player takes the lane out, or while this build lacks the world
+        aboard         "A" to "D": the lane plays its steps in the order of that slot's world, one that has an order
+    parts              optional, at most 2 more Grounds: first the lift, last the break. Each has its `energy`, its
+                       `progression` (default the first's) and `lanes`: {"6": the lane, written whole, "1": null for a
+                       silent one}; one left out plays as at home
+
+A song's dearest block, usually the wrap, stays under 75% with FILL held (tools/board_cost.py --starters, held by CI):
+    1. at most two or three lanes start in one instant: kick and snare on the line, the rest leaned 1 to 4 apart, hats
+       and percussion early, bass, chords and leads late, dearest last (a 24th of a step is 4 to 7 ms)
+    2. a one-note lead takes one voice, and a chord's RELEASE ends before its next hit
+    3. no lane moves by a dB against the old song, except a ducked hat that leaves the kick's line
 """
 import copy, json, math, os, re, sys
 
@@ -100,52 +97,59 @@ KIT_TABLE = os.path.join(REPO, "firmware", "src", "app", "KitTable.inc")
 COUNT = os.path.join(REPO, "firmware", "src", "core", "capacity", "Starters.h")
 SRC = os.path.join(REPO, "firmware", "src")
 
-# What a brief may name: a staged unit waits for its switch, and a factory kit has no sample to give an engine that plays one. A brief spells them "Drum", "FM"
+# a staged unit waits for its switch, and a factory kit has no sample to give an engine that plays one
 ENGINES = {e.name: e for e in registry.engines() if not e.staged and "kNeedsSamples" not in e.flags}
 WORLDS = {w.name: w for w in registry.worlds() if not w.staged}
-SWING = {"none": 0, "light": 8, "medium": 16, "heavy": 24}   # lim::kSwing: an odd 16th late by half this % of a step (16 = 58%)
+SWING = {"none": 0, "light": 8, "medium": 16, "heavy": 24}  # lim::kSwing: an odd 16th is late by half this % of a step
 REST = {"low": "EN_BREAK", "mid": "EN_GROUND", "high": "EN_LIFT"}
 POLES = ("Dust", "Haunt", "Glitch")
 COMBINE = {"world": "COMB_WORLD", "both": "COMB_BOTH", "agree": "COMB_AGREE", "silence": "COMB_STEPS_SILENCE"}
 SPEED = ("normal", "half", "double")   # app::PhraseRate
-WORLD_SLOTS = ("a", "b", "c", "d")   # cap::kWorldSlots, as a brief says them
-ABOARD = {s.upper(): i + 1 << 2 for i, s in enumerate(WORLD_SLOTS)}   # the slot a lane rides, over SPEED's two bits (app/Model.h kRideAt)
-FOLLOW = {"free": 4, "key": 1, "chord": 2, "auto": 3, "tochord": 5, "own": 0}   # app::Follow (Theory.h). A brief's "free" is IN KEY: semitones over the root, each played on the nearest note of the scale (issue 1935)
-ABOVE = 64   # app/Starters.h kStarterAbove: a note a semitone over ("3#") or under ("4b") its position, in one byte with it
+WORLD_SLOTS = ("a", "b", "c", "d")  # cap::kWorldSlots
+# the slot, over SPEED's two bits (app/Model.h kRideAt)
+ABOARD = {s.upper(): i + 1 << 2 for i, s in enumerate(WORLD_SLOTS)}
+# app::Follow (Theory.h). "free" is IN KEY: semitones over the root, each on the nearest note of the scale
+FOLLOW = {"free": 4, "key": 1, "chord": 2, "auto": 3, "tochord": 5, "own": 0}
+ABOVE = 64  # app/Starters.h kStarterAbove: added for "3#", taken off for "4b", in one byte with the position
 
 
 def note_of(x):
-    """A brief's note as kStarterNotes holds it, or None: a position, or "3#" / "4b" a semitone over or under one."""
+    """A brief's note as kStarterNotes holds it, or None."""
     if isinstance(x, int) and not isinstance(x, bool):
         return x if NOTE[0] <= x <= NOTE[1] else None
     m = re.fullmatch(r"(-?\d+)([#b])", x) if isinstance(x, str) else None
     if not m or not NOTE[0] <= int(m.group(1)) <= NOTE[1]:
         return None
     return int(m.group(1)) + (ABOVE if m.group(2) == "#" else -ABOVE)
-PHRASE_FOLLOW = {"bass": "chord", "chord": "chord", "arp": "chord", "lead": "key"}   # what a phrase's notes are; a drum kind has none
-WITH_PHRASE = ("phrase", "when", "root", "mute", "level", "bare", "base", "range", "lean", "accent", "thin", "pan", "aboard", "rotate", "speed")   # all a phrase lane says: the rest is the phrase's
+# what a phrase's notes are; a drum kind has none
+PHRASE_FOLLOW = {"bass": "chord", "chord": "chord", "arp": "chord", "lead": "key"}
+# all a phrase lane may say
+WITH_PHRASE = ("phrase", "when", "root", "mute", "level", "bare", "base", "range", "lean", "accent", "thin", "pan", "aboard", "rotate", "speed")
 HITS = set("Xxo.234yz_")
 WHEN = set(".-+!bg")   # app/Starters.cpp kWindows
 LANES, MAX_STEPS, STEPS_PER_BAR, VOICES, KNOBS, CHANNELS = 10, 64, 16, 16, 4, 8   # core/Capacity.h
 NOTE, ROOT, GATE, LEAN, ACCENT, PROB, BASE, RANGE, KNOB = (-24, 24), (12, 108), (1, 127), (-12, 12), (-100, 100), (0, 100), (-21, 21), (0, 14), (0, 127)
 SET_COLOUR = 0x80   # app/Starters.h kSetColour
-HAND_CARDS = (3, 5)   # cards a Starter deals (the hand has a slot per lane key)
+HAND_CARDS = (3, 5)  # cards a Starter deals
 LOUD = (-40, -12)   # dB
 PAN = (-100, 100)
 STRUM, ROTATE = (0, 120), (0, 63)
 ARP_MODES, ARP_RATES, ARP_OCTAVES = ("OFF", "UP", "DOWN", "UP/DN", "RAND"), (1, 2, 3, 4, 6, 8), (1, 4)   # app/Theory.h
-LEVEL = (-300, 60)   # a lane's level, 0.1 dB: COLOUR LEVEL goes no higher
-PARTS = 2           # Grounds a Starter fills after its first
+LEVEL = (-300, 60)  # 0.1 dB: COLOUR LEVEL goes no higher
+PARTS = 2  # Grounds after the first
 CHORD_SLOTS = 8     # core/Capacity.h kChordSlots
 NUMERALS = ("I", "II", "III", "IV", "V", "VI", "VII")
 
 
-OWN_STACKS = ("FIFTH", "SUS2", "SUS4", "TRIAD", "SEVENTH", "NINTH", "SIXTH", "ADD9")   # app/Theory.h ChordKind, in its order
-OWN_KEYS = {"beats": (1, 16), "push": (-1, 2), "bass": (0, 4)}   # core/Capacity.h kChordBeats, app/Model.h lim::kChordPush; a chord has 5 notes at most
+# app/Theory.h ChordKind, in its order
+OWN_STACKS = ("FIFTH", "SUS2", "SUS4", "TRIAD", "SEVENTH", "NINTH", "SIXTH", "ADD9")
+# core/Capacity.h kChordBeats, app/Model.h lim::kChordPush; a chord has 5 notes at most
+OWN_KEYS = {"beats": (1, 16), "push": (-1, 2), "bass": (0, 4)}
 
 
 def degree(ch):
-    """(degree 0..6, borrowed) for a numeral such as "iv" or "VI*", or None. A chord with something of its own is {"chord": numeral, ...}."""
+    """(degree 0..6, borrowed) for a numeral such as "iv" or "VI*", or for a {"chord": numeral, ...}; None when it is
+    neither."""
     if isinstance(ch, dict):
         ch = ch.get("chord")
     if not isinstance(ch, str):
@@ -155,7 +159,7 @@ def degree(ch):
 
 
 def block(text, start):
-    """The text of the brace block that opens at the first '{' after `start`."""
+    """The text of the first brace block after `start`."""
     i = text.index("{", text.index(start))
     depth = 0
     for j in range(i, len(text)):
@@ -171,25 +175,27 @@ def num(s):
 
 
 def param_defs(text):
-    """[(name, min, max)] in ParamDef index order; min or max None where the source writes an expression."""
+    """[(name, min, max)] in ParamDef index order; None where the source writes an expression."""
     body = block(text, "ParamDef kParamDefs")
     return [(m.group(1), num(m.group(2)), num(m.group(3))) for m in re.finditer(r'\{"([A-Z0-9 ]+)",\s*([^,]+),\s*([^,]+),', body)]
 
 
 def firmware():
-    """What the briefs may name, read from the C++ (so a brief can never name what the build lacks)."""
+    """What the briefs may name, read from the C++."""
     fw = {"engines": {}, "worlds": {}, "roles": {}}
     for name, unit in ENGINES.items():
         text = open(unit.file).read()
         rows = re.findall(r'\{"([A-Z0-9 ]+)",\s*\{([^}]*)\}', block(text, "const Preset kPresets[]"))
         fw["engines"][name] = {"params": param_defs(text), "presets": [n for n, _ in rows],
-                               "values": {n: [num(v) for v in vals.split(",")] for n, vals in rows}}   # None where the source names a constant
+                               # None where the source names a constant
+                               "values": {n: [num(v) for v in vals.split(",")] for n, vals in rows}}
     fw["colour"] = param_defs(open(os.path.join(SRC, "engines", "Colour.cpp")).read())
     for w, unit in WORLDS.items():
         text = open(unit.file).read()
         desc = block(text, "const WorldDesc kDesc")
         knobs = re.findall(r'\{"([A-Z ]+)",\s*\d+\}', desc)
-        lists = re.findall(r'\{\s*("[A-Z0-9 ]+"(?:\s*,\s*"[A-Z0-9 ]+")*)\s*\}', desc)   # string-only lists: the channels, then the readings
+        # string-only lists: the channels, then the readings
+        lists = re.findall(r'\{\s*("[A-Z0-9 ]+"(?:\s*,\s*"[A-Z0-9 ]+")*)\s*\}', desc)
         chans = re.findall(r'"([A-Z0-9 ]+)"', lists[0])
         presets = {m.group(1): [int(x) for x in m.group(2).split(",")]
                    for m in re.finditer(r'\{"([^"]+)",\s*\{([\d,\s]+)\}\}', block(text, "const WorldPreset kPreset"))}
@@ -209,12 +215,13 @@ def firmware():
 
 FX_VIEWS = {"DELAY": ("FX_DELAY", "kDelay", "kDelayModel"), "REVERB": ("FX_REVERB", "kReverb", "kReverbModel"),
             "CHORUS": ("FX_CHORUS", "kChorus", None), "PUNCH": ("FX_PUNCH", "kPunch", None),
-            "COMP": ("FX_COMP", "kComp", "kCompDuck"), "SLOTS": ("FX_SLOTS", "kSlots", None)}   # effect -> (view, its table, the rows after it)
+            # effect: (view, its table, the rows after it)
+            "COMP": ("FX_COMP", "kComp", "kCompDuck"), "SLOTS": ("FX_SLOTS", "kSlots", None)}
 
 
 def fx_params():
-    """{effect: [(knob, kind, a, b, words)]} in stored index order, read from app/FxParams.cpp; {effect: [model rows of fx/FxModels.h]};
-    and {(effect, knob): how far its last stops reach} for a knob with a FxParamDef::far."""
+    """From app/FxParams.cpp and fx/FxModels.h: {effect: [(knob, kind, a, b, words)]} in stored index order,
+    {effect: [model rows]}, and {(effect, knob): how far its last stops reach} (FxParamDef::far)."""
     text = open(os.path.join(SRC, "app", "FxParams.cpp")).read()
     models = open(os.path.join(SRC, "fx", "FxModels.h")).read()
     words = {m.group(1): re.findall(r'"([^"]+)"', m.group(2)) for m in re.finditer(r'const char\* (?:const )?(\w+)\[\] = \{([^}]*)\}', text + models)}
@@ -268,7 +275,7 @@ def fx_sets(fx, fw):
             else:
                 t = math.log(v / a) / math.log(b / a) if kind == "EXP" else (v - a) / (b - a)
                 at = int(math.floor(t * 127 + 0.5))
-                if far and at > FAR_FROM:   # the last stops reach further (FxParamDef::far)
+                if far and at > FAR_FROM:  # FxParamDef::far
                     knee = a * (b / a) ** (FAR_FROM / 127)
                     at = FAR_FROM + int(math.floor(math.log(v / knee) / math.log(far / knee) * (126 - FAR_FROM) + 0.5))
                 out.append((effect, i, at))
@@ -279,22 +286,22 @@ def fx_sets(fx, fw):
 
 
 FAR_FROM = 112   # app/FxParams.h kFarFrom
-PACKS = ("attic", "belfry", "arcade", "weather", "workbench", "rink")   # as PROJECTS shows them
+PACKS = ("attic", "belfry", "arcade", "weather", "workbench", "rink")  # in PROJECTS' order
 
 
 def starters(deck):
-    """The Starter cards pack by pack (one with no pack last: check refuses it), in the deck's order within a pack."""
+    """The Starter cards by pack, in the deck's order within one; one with no pack comes last, for check to refuse."""
     own = [c for c in deck.get("cards", []) if c.get("suit") == "starter"]
     return sorted(own, key=lambda c: PACKS.index(c["pack"]) if c.get("pack") in PACKS else len(PACKS))
 
 
 def playable(deck):
-    """{deck key: id} of the cards a hand can hold: every one but the Starters."""
+    """{deck key: id} of the cards a hand can hold."""
     return {c.get("key"): c.get("id") for c in deck.get("cards", []) if c.get("suit") != "starter"}
 
 
 def check_when(tag, when, hits, steps, errs):
-    """A mark on a step no hit starts on is a mark in the wrong place."""
+    """Refuses a mark on a step no hit starts on."""
     if not isinstance(when, str) or not when or set(when) - WHEN:
         errs.append("%s: when is a character a step, of %s" % (tag, " ".join(sorted(WHEN)))); return
     if len(when) == 1 or not hits:
@@ -323,7 +330,7 @@ def in_range(tag, name, v, r, errs):
 
 
 def channel_of(world, ch):
-    """The 0-based channel `ch` names on `world` (fw entry or None), or None when it cannot be read."""
+    """The 0-based channel `ch` names on `world` (fw entry or None), or None."""
     if isinstance(ch, int):
         return ch - 1
     if world and ch in world["channels"]:
@@ -332,8 +339,9 @@ def channel_of(world, ch):
 
 
 SOUND_KEYS = ("role", "sound", "set", "colour", "voices")
-KIT_GROUPS = re.findall(r'"([A-Z]+)"', re.search(r"kKitGroups\[\] = \{(.*?)\}", open(os.path.join(REPO, "firmware", "src", "app", "Kit.h")).read(), re.S).group(1))   # the first is no group: the player's own
-NAME_MAX = 15   # app/Kit.h Kit::name, less its zero
+# the first is no group: the player's own
+KIT_GROUPS = re.findall(r'"([A-Z]+)"', re.search(r"kKitGroups\[\] = \{(.*?)\}", open(os.path.join(REPO, "firmware", "src", "app", "Kit.h")).read(), re.S).group(1))
+NAME_MAX = 15  # app/Kit.h Kit::name, less its zero
 
 
 def check_kits(kits, fw):
@@ -388,7 +396,7 @@ def check_kits(kits, fw):
 
 
 def tune_of(e, preset, sets):
-    """The sound's pitch parameter (TUNE, or a Drum's TUNE A: tenths of a semitone, 600 = C4, the note it plays for MIDI 60), or None."""
+    """The sound's TUNE (a Drum's TUNE A) in tenths of a semitone, 600 = MIDI 60, or None."""
     names = [p[0] for p in e["params"]]
     name = "TUNE" if "TUNE" in names else "TUNE A" if "TUNE A" in names else None
     if name is None:
@@ -404,7 +412,7 @@ def kit_by_id(kits, kid):
 
 
 def card_kit(brief, errs=None, tag=""):
-    """The card's kit (content/kits/card.json) the brief names, or None."""
+    """The card kit the brief names, or None."""
     name = brief.get("card_kit")
     k = next((k for k in json.load(open(CARD_KITS))["kits"] if k["name"] == name), None) if name is not None else None
     if name is not None and k is None and errs is not None:
@@ -413,12 +421,12 @@ def card_kit(brief, errs=None, tag=""):
 
 
 def written(kit):
-    """The kit's sounds the Starters were written for, lane 1 first."""
+    """The sounds the Starters were written for, lane 1 first."""
     return (kit.get("sounds") or [])[:kit.get("starter_sounds", LANES)]
 
 
 def roles_of(kit, card):
-    """The role of each lane: the factory kit's sounds, then the ones only the card's kit has."""
+    """Each lane's role: the factory kit's, then those only the card kit has."""
     own = [s.get("role") for s in written(kit)]
     return own + [s.get("role") for s in card["sounds"]][len(own):] if card else own
 
@@ -444,7 +452,7 @@ def check_chords(tag, pr, errs):
 
 
 def check_fits(lt, n, bars, errs):
-    if n > bars * STEPS_PER_BAR:   # (the Ground goes round before the lane does: half of 14 songs' tunes was never heard)
+    if n > bars * STEPS_PER_BAR:  # the Ground would go round before the lane does
         errs.append("%s: %d steps on a Ground of %d bars, so the last %d never play: give the Starter more `bars`" % (lt, n, bars, n - bars * STEPS_PER_BAR))
 
 
@@ -525,7 +533,7 @@ def check_lane(lt, ln, bars, slots, fw, errs):
 
 
 def check_way(lt, ln, n, errs):
-    """The lane's other ways to play (euclid, follow, arp, strum). True: it needs no hits of its own, so the rest of check_lane is not for it."""
+    """Checks euclid, follow, arp and strum. True: the lane needs no hits of its own."""
     if "arp" in ln:
         a = ln["arp"]
         if not isinstance(a, list) or len(a) != 3 or a[0] not in ARP_MODES[1:] or a[1] not in ARP_RATES or not isinstance(a[2], int) or not ARP_OCTAVES[0] <= a[2] <= ARP_OCTAVES[1]:
@@ -654,7 +662,7 @@ def check(deck, kits, fw):
             if not isinstance(hear, int) or not 1 <= hear <= len(lanes):
                 errs.append("%s: slot %s hears lane %r, not a lane of the brief" % (tag, s.upper(), hear)); continue
             heard = lanes[hear - 1].get("world")
-            if heard is not None and heard >= s.upper():   # coupling order: never this slot or a higher one (C2)
+            if heard is not None and heard >= s.upper():  # a slot hears only a lower slot's lane (C2)
                 errs.append("%s: slot %s may not hear lane %d, which plays slot %s" % (tag, s.upper(), hear, heard))
     return errs, waiting
 
@@ -664,8 +672,9 @@ def cstr(t):
 
 
 def lane_row(b, kit, i, ln, notes, fw):
-    """(the StarterLane of lane `i` (0-based) playing `ln` of a brief, its comment); its notes go on `notes`."""
-    snd = written(kit)[i] if i < len(written(kit)) else {"role": roles_of(kit, card_kit(b))[i], "sound": "%s's own" % b["card_kit"]}   # (silent without the card)
+    """(the StarterLane of 0-based lane `i`, its comment); appends its notes to `notes`."""
+    # silent without the card
+    snd = written(kit)[i] if i < len(written(kit)) else {"role": roles_of(kit, card_kit(b))[i], "sound": "%s's own" % b["card_kit"]}
     note0 = len(notes)
     notes.extend(note_of(x) for x in ln.get("notes", []))
     role, autof = fw["roles"][snd["role"]]
@@ -681,7 +690,8 @@ def lane_row(b, kit, i, ln, notes, fw):
     comb = COMBINE[ln.get("combine", "world")] if on_world else "COMB_WORLD"
     hits = ln.get("hits", "")
     rate = SPEED.index(ln.get("speed", "normal"))
-    if "euclid" in ln:      # a lane no world plays keeps its way of playing where a world's slot, channel and COMBINE go (app/Starters.h)
+    # a lane no world plays keeps its way of playing where a world's slot, channel and COMBINE go (app/Starters.h)
+    if "euclid" in ln:
         src, (slot, ch) = "SRC_EUCLID", ln["euclid"]
     elif "follow" in ln:
         src, slot = "SRC_FOLLOW", ln["follow"] - 1
@@ -701,7 +711,7 @@ def lane_row(b, kit, i, ln, notes, fw):
 
 
 def chords_row(pr, owns):
-    """The StarterChords of a progression. Chords with something of their own add a row each to `owns` (kStarterOwns)."""
+    """The StarterChords of a progression; a chord with settings of its own adds a row to `owns` (kStarterOwns)."""
     slots = ["{%d, %s}" % (d, "kSlotBorrow" if bor else "0") for d, bor in map(degree, pr["chords"])]
     own0 = 0
     if any(isinstance(ch, dict) for ch in pr["chords"]):
@@ -713,7 +723,7 @@ def chords_row(pr, owns):
 
 
 def count_header(deck):
-    """core/capacity/Starters.h: the model sizes PROJECTS by it and cannot include the table, so the number is written beside it."""
+    """core/capacity/Starters.h: the model sizes PROJECTS by it and cannot include the table."""
     return ("// The deck's Starters (app/Starters.h). Written by tools/starters.py gen, never by hand: a Starter is its card in content/deck/cards.json.\n"
             "// Apart from core/Capacity.h, so that an engine or a World is not compiled again when a song comes.\n"
             "#pragma once\n\nnamespace cap {\n\n"
@@ -723,7 +733,7 @@ def count_header(deck):
 
 def table(deck, kits, fw):
     """The C++ of firmware/src/app/StarterTable.inc."""
-    defs, lanes, notes, changes, parts, owns = [], [], [], [], [], ["{}"]   # (own row 0: nobody's, so 0 can say "none")
+    defs, lanes, notes, changes, parts, owns = [], [], [], [], [], ["{}"]  # own row 0 is nobody's, so 0 can say "none"
     for c in starters(deck):
         b = c["brief"]
         kit = kit_by_id(kits, b["kit"])
@@ -780,7 +790,8 @@ def kit_table(kits, fw):
             pnames = [p[0] for p in e["params"]]
             cnames = [p[0] for p in fw["colour"]]
             row = ["{%d, %d}" % (pnames.index(n), v) for n, v in (snd.get("set") or {}).items()]
-            row += ["{kSetColour + %d, %d}" % (cnames.index(n), v) for n, v in (snd.get("colour") or {}).items() if n != "LOUD"]   # (LOUD, which every sound has, sits in its row)
+            # LOUD has its own place in the row
+            row += ["{kSetColour + %d, %d}" % (cnames.index(n), v) for n, v in (snd.get("colour") or {}).items() if n != "LOUD"]
             if row:
                 sets.append(", ".join(row) + ",   // %s %s" % (k["name"], snd["sound"]))
             sounds.append("{core::unit::%s, %s, Role::%s, %d, %d, %d, %d},   // %s" % (

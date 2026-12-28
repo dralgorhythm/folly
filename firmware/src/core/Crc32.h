@@ -1,5 +1,5 @@
 #pragma once
-// CRC-32, four bits at a time: a byte at a time would take a 1 KB table. `crc`: the result for the bytes before.
+// Four bits at a time: a byte at a time would take a 1 KB table. `crc`: the result for the bytes before.
 #include <stddef.h>
 #include <stdint.h>
 

@@ -15,7 +15,7 @@ static constexpr float kStill[app::kMixTargets] = {};
 static float duckDepth(const app::FxSettings& fx) {
     return (float)app::fxReal(app::fxDef(app::FX_COMP, app::kFxDuckDepth), fx.comp[app::kFxDuckDepth]) / 100.0f;
 }
-static const float kSilent = 1e-6f;   // nothing coming in: -120 dBFS
+static const float kSilent = 1e-6f;   // -120 dBFS
 
 using namespace app;
 
@@ -233,7 +233,7 @@ bool FxSection::active() const {
     for (int e = 0; e < EFFECTS; ++e) {
         if (byp_[e].tgt < 0.5f && byp_[e].cur < 1e-3f) continue;
         if (!sleeping_[e]) return true;
-        // asleep with a send up: the section must see the signal that wakes it
+        // asleep with a send up: it must see the signal that wakes it
         for (uint32_t t = open_[e]; t; t &= t - 1)
             if (send_[__builtin_ctz(t)][e].tgt > 0.0f) return true;
     }
@@ -269,7 +269,6 @@ void FxSection::process(float* const partL[kSounds], float* const partR[kSounds]
     rack_->hear(sounding);
 }
 
-// A send from its knob, 0..127, and its mover
 static float sendNow(int16_t knob, float by) { return lean::fclamp((float)knob / 127.0f + by, 0.0f, 1.0f); }
 
 void FxSection::pushSends(const FxSettings& fx) {
@@ -401,13 +400,13 @@ __attribute__((noinline)) void FxSection::playPan(int p, float* l, float* r, int
     }
 }
 
-__attribute__((noinline)) static bool onlySane(float* l, float* r, int n) {   // true: it dropped a sample
+__attribute__((noinline)) static bool onlySane(float* l, float* r, int n) {
     bool dropped = false;
     for (int i = 0; i < n; ++i) {
         if (!(fabsf(l[i]) < 8.0f)) {
             l[i] = 0.0f;
             dropped = true;
-        }   // one compare; NaN fails it too
+        }   // NaN fails it too
         if (!(fabsf(r[i]) < 8.0f)) {
             r[i] = 0.0f;
             dropped = true;
@@ -416,7 +415,7 @@ __attribute__((noinline)) static bool onlySane(float* l, float* r, int n) {   //
     return dropped;
 }
 
-// One read and write of the output for four parts. Each sample sums in the parts' order.
+// One read and write of the output for four parts; each sample still sums in the parts' order.
 static void addParts(float* const part[], const int* live, int count, float* out, int n) {
     int k = 0;
     for (; k + 3 < count; k += 4) {
@@ -435,7 +434,6 @@ static void addParts(float* const part[], const int* live, int count, float* out
     }
 }
 
-// TAILS
 __attribute__((noinline)) void FxSection::bowTails(const float* env, float* l, float* r, int n) const {
     const float step = (tails_ - tailsNow_) / (float)n;
     float a = tailsNow_;
@@ -484,7 +482,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         float* const xr = partR[p];
         if (ducking && (duckAmt_[p] > 0.0f || duckWas_[p] > 0.0f)) {   // at the fader, so the part's sends pump with it
             float a = duckWas_[p] * g;
-            const float to = (duckAmt_[p] - duckWas_[p]) * g / (float)n;   // a mover's PUMP glides over the piece
+            const float to = (duckAmt_[p] - duckWas_[p]) * g / (float)n;   // a mover's PUMP glides
             for (int i = 0; i < n; ++i) {
                 a += to;
                 const float gi = g - a * duckEnv[i];
@@ -503,8 +501,8 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
                 er += r * r;
             }
         duckWas_[p] = duckAmt_[p];
-        // Energy under 8 x 8: every sample is under 8, and NaN fails it. If one was dropped, the strip's filters held
-        // it and must go too.
+        // Energy under 8 x 8: every sample is under 8; NaN fails it. If one was dropped, the strip's filters held it
+        // and must go too.
         if (!(el < 64.0f && er < 64.0f) && onlySane(xl, xr, n)) rack_->strip[p].clear();
     }
     uint32_t heard = 0;
@@ -522,7 +520,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         cycles_->amp += ampC;
         cycles_->mix += (cyc_() - tMix) - ampC;
     }
-    bool echoed = false;   // retL_ and retR_ hold DELAY's return (it comes right before REVERB)
+    bool echoed = false;   // DELAY's return is in retL_ and retR_ (it comes right before REVERB)
     for (int e = 0; e < EFFECTS; ++e) {
         bool sending = false;
         for (uint32_t t = open_[e]; t; t &= t - 1) {
@@ -537,7 +535,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         if (echo) into_.advance(n);
         else if (e == REVERB) into_.snap(into_.tgt);
         sending = sending || echo;
-        // bypassed: faded out, then not run; its lines stay frozen
+        // faded out, then not run; its lines stay frozen
         if (byp_[e].tgt < 0.5f && byp_[e].cur < 1e-3f) {
             wasByp_[e] = true;
             continue;
@@ -550,7 +548,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
             quiet_[e] = 0;
         }
         if (!sending && sleeping_[e]) continue;
-        if (sleeping_[e]) {   // only a signal wakes it, not a send up
+        if (sleeping_[e]) {
             byp_[e].snap(byp_[e].tgt);   // bypassed while asleep: no fade, or it would wake only to fade out
             if (byp_[e].tgt < 0.5f) {
                 wasByp_[e] = true;
@@ -567,7 +565,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
             }
             if (!heard) {
                 // Nothing goes through it: the sends land, so the first sound goes in at its level. On a playing part
-                // they glide, or they would click.
+                // they glide.
                 for (uint32_t t = open_[e]; t; t &= t - 1) {
                     Smooth& s = send_[__builtin_ctz(t)][e];
                     s.snap(s.tgt);
@@ -698,7 +696,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
     tone_.process(outL, outR, n);
     comp_.process(outL, outR, n);
     if (cyc_) cycles_->comp += cyc_() - tC;
-    // mid/side: 0 mono, 1 untouched, 2 twice as wide
+    // 0 mono, 1 untouched, 2 twice as wide
     if (!(width_.held() && width_.cur == 1.0f))
         for (int i = 0; i < n; ++i) {
             const float w = width_.next(), m = 0.5f * (outL[i] + outR[i]), s = 0.5f * (outL[i] - outR[i]) * w;

@@ -6,27 +6,25 @@
 #include "app/Ui.h"
 #include "board/Recovery.h"
 
-// The ten lane-key LEDs (one colour each, one MCP23017 on I2C4) and the two 12-segment bars (two more). What they show
-// is app/LedRules.h; this only writes it.
+// The ten lane-key LEDs and the two 12-segment bars, three MCP23017 on I2C4 (app/LedRules.h).
 namespace board {
 
 class Leds {
    public:
     void init();
-    // Main loop; writes only what changed, at most every 20 ms. True when it took the peaks: the caller must then clear
-    // them.
+    // Main loop; writes only what changed, at most every 20 ms. True: the caller must clear the peaks.
     bool update(app::Ui& ui, float peakL, float peakR);
 
    private:
     bool setup(int dev);
     bool write(int dev, uint16_t bits);
     void dimTo(bool dim);
-    bool dim_ = false;   // lit through the pins' pull-ups (board/Dimmer.h)
+    bool dim_ = false;
     uint16_t layer_ = 0xFFFF, barL_ = 0xFFFF, barR_ = 0xFFFF;
-    float level_ = 0;   // the left bar's falling peak
+    float level_ = 0;   // the left bar's
     uint32_t last_ = 0;
     bool ok_ = false;
-    // each chip on its own: one that stopped answering is set up again, every kReviveMs until it takes it
+    // false: set up again, tried every kReviveMs
     bool up_[kLedChips] = {};
     uint32_t lostAt_[kLedChips] = {};
 };

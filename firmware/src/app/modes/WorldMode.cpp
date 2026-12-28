@@ -12,9 +12,9 @@
 namespace app {
 
 namespace {
-// GRID's stops, coarse to fine (QGrid's own order is the file's)
+// coarse to fine (QGrid's own order is the file's)
 constexpr uint8_t kGridStops[] = {QG_4, QG_8, QG_8T, QG_16, QG_16T, QG_32};
-constexpr int kFewStops = 16;   // with fewer settings than this a knob goes one a detent, however fast
+constexpr int kFewStops = 16;   // with fewer settings than this a knob goes one a detent
 constexpr const char* kGridNames[] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
 constexpr int kGridCount = (int)(sizeof(kGridStops) / sizeof(kGridStops[0]));
 static_assert(kGridCount == kQGrids && sizeof(kGridNames) / sizeof(kGridNames[0]) == kQGrids,
@@ -28,7 +28,7 @@ const worlds::WorldDesc* worldOf(const Ground& g, const LaneHead& l) {
     const worlds::WorldDesc* d = l.over && l.world < cap::kWorldSlots ? worlds::find(g.worlds[l.world].type) : nullptr;
     return d && d->channels ? d : nullptr;
 }
-// Bars: whole rounds of the ridden World's order, and more than one, or each loop would have the same
+// Bars; more than one round of the ridden World's order, or every loop would be the same
 constexpr int kRideCycles[] = {0, 4, 8, cap::kGroundBars};
 constexpr int kLastRideCycle = (int)(sizeof(kRideCycles) / sizeof(kRideCycles[0])) - 1;
 int rideCycle(int bars) {
@@ -79,7 +79,6 @@ void WorldMode::entered() {
     follow();
 }
 
-// A lane in no World leaves the page where it was, if a World is there
 void WorldMode::follow() {
     const Ground& g = p_.pattern();
     if (const int own = worldOfLane(p_.lane()); own >= 0) slot_ = (int8_t)own;
@@ -119,8 +118,7 @@ bool WorldMode::rides() const {
     return d && d->ride;
 }
 
-// C2's coupling order: a slot never hears a lane that it or a higher slot plays (one turned to it later is heard again
-// once it plays by itself)
+// C2's coupling order: a slot never hears a lane that it or a higher slot plays
 int WorldMode::hearable(int slot, int from, int dir) const {
     const Ground& g = p_.pattern();
     for (int l = from + dir; l >= 0 && l < cap::kLanes; l += dir)
@@ -128,7 +126,6 @@ int WorldMode::hearable(int slot, int from, int dir) const {
     return -1;
 }
 
-// By a lane, a mover, or the chords that move with it
 bool WorldMode::needed(int s, int but) const {
     const Ground& g = p_.pattern();
     for (int l = 0; l < cap::kLanes; ++l)
@@ -140,7 +137,6 @@ bool WorldMode::needed(int s, int but) const {
     return g.prog.advance == ADV_WORLD && g.prog.world == s;
 }
 
-// A slot is empty, or no other lane needs what stands there
 bool WorldMode::room() const {
     for (int s = 0; s < cap::kWorldSlots; ++s)
         if (!worlds::find(p_.pattern().worlds[s].type) || !needed(s, p_.ps.sel)) return true;
@@ -159,7 +155,7 @@ int WorldMode::placeNow() const {
     return s < 0 ? 0 : worlds::placeOf(p_.pattern().worlds[s].type);
 }
 
-// The first free one: what lane l had there before, the one the World leads with, then in their order
+// The first free one: what lane l had there before, the World's lead, then in order
 int WorldMode::partFor(int l, int s) const {
     const Ground& g = p_.pattern();
     const LaneHead& h = g.lanes[l];
@@ -169,7 +165,7 @@ int WorldMode::partFor(int l, int s) const {
             if (o != l && g.lanes[o].over && g.lanes[o].world == s && g.lanes[o].channel == c) return false;
         return c < d.channels;
     };
-    // 0 is also what a lane new to Worlds has: that one is dealt
+    // 0 is also a new lane's: that one is dealt
     if (!h.over && h.world == s && h.channel && free(h.channel)) return h.channel;
     if (free(d.first)) return d.first;
     for (int c = 0; c < d.channels; ++c)
@@ -198,7 +194,7 @@ bool WorldMode::give(int l, int s) {
     const AudioHold hold(p_.engine());   // the sequencer reads the head: all of it, or none
     g.lanes[l] = h;
     if (d && w.hear == l) w.hear = kHearNone;
-    // a World that needs to hear gets the first lane that plays: this one may have been it, or may be now
+    // a World that must hear a lane gets the first one that plays
     for (int k = 0; k < cap::kWorldSlots; ++k)
         if (const worlds::WorldDesc* const e = worlds::find(g.worlds[k].type);
             e && e->ear == worlds::Ear::Needs && g.worlds[k].hear >= cap::kLanes)
@@ -231,7 +227,7 @@ void WorldMode::settle() {
         const bool same = pickLane_ == p_.ps.sel && pickGround_ == p_.transport().pat;
         // a page key let go at once still gets what the knob was turned to
         if (same && pick_.turning() && (!here || pick_.due(p_.clock().nowMs()))) rest();
-        if (!here || !same || lastPlace_ != placeNow()) {   // or somebody else moved this one: UNDO, a load
+        if (!here || !same || lastPlace_ != placeNow()) {   // or something else moved this one: UNDO, a load
             if (here && same) p_.uncovers(placeNow() > lastPlace_ ? 1 : -1);
             pick_.end();
         }
@@ -245,9 +241,8 @@ void WorldMode::settle() {
     if (choosing()) open();
 }
 
-// A World that is on this Ground is joined; else it gets a slot: one this visit has made (what stood there is back
-// first, so a World only walked past leaves nothing), an empty one, one that nothing needs, the lane's own if it is
-// alone there.
+// Joins a World already on this Ground; else takes a slot: the one this visit made (what stood there is restored
+// first), an empty one, one nothing needs, or the lane's own if it is alone there.
 void WorldMode::rest() {
     if (!pick_.turning()) return;
     Ground& g = p_.pattern();
@@ -257,7 +252,7 @@ void WorldMode::rest() {
     const worlds::WorldDesc* const d = worlds::atPlace(to);
     const int in = worldOfLane(p_.lane());
     if (in >= 0) pick_.keep(from, g.worlds[in]);
-    if (made_ >= 0 && needed(made_, lane)) made_ = -1;   // another lane has gone into it since: it stays
+    if (made_ >= 0 && needed(made_, lane)) made_ = -1;   // another lane has joined it: it stays
     int s = d ? slotOf(to) : -1;
     if (s >= 0 && s == made_) s = -1;
     WorldSetup now[cap::kWorldSlots];
@@ -265,7 +260,7 @@ void WorldMode::rest() {
     if (made_ >= 0) now[made_] = was_;
     int made = -1;
     if (d && s < 0) {
-        // one that has to hear a lane goes last: C2's coupling order
+        // one that must hear a lane goes last (C2's coupling order)
         const auto pickOne = [&](auto fits) {
             for (int i = 0; i < cap::kWorldSlots && s < 0; ++i) {
                 const int k = d->ear == worlds::Ear::Needs ? cap::kWorldSlots - 1 - i : i;
@@ -303,12 +298,12 @@ void WorldMode::rest() {
         memcpy(g.worlds, now, sizeof now);
         if (d && d->ride) g.worlds[s].cycle = (uint8_t)kRideCycles[rideCycle(g.worlds[s].cycle)];
         give(lane, s);
-        if (to == pick_.cameTo() && s == worldOfLane(had_)) {   // its place in the World too
+        if (to == pick_.cameTo() && s == worldOfLane(had_)) {
             LaneHead& l = g.lanes[lane];
             l.world = had_.world;
             l.channel = had_.channel;
             l.combine = had_.combine;
-            // and what they heard: this lane, maybe
+            // they may have heard this lane
             for (int k = 0; k < cap::kWorldSlots; ++k)
                 if (g.worlds[k].type == hadWorlds_[k].type) g.worlds[k].hear = hadWorlds_[k].hear;
         }
@@ -409,7 +404,6 @@ bool WorldMode::describe(const Bind& bd, int, Cell& c) const {
         c.why = Toast::LanesKeepTiming;
         return true;
     }
-    // they keep what they are set to
     if (!d && (bd.id == Seed || bd.id == Cycle || bd.id == Mischief || bd.id == Grid)) {
         c.dis = true;
         c.why = Toast::NoWorldInSlot;
@@ -614,7 +608,7 @@ bool WorldMode::apply(const Bind& bd, int d) {
     }
     const auto turn = [d](uint8_t& v, int lo, int hi) { v = (uint8_t)clampi(v + d, lo, hi); };
     switch (bd.id) {
-        case WorldKnob: {   // World.h KnobStop
+        case WorldKnob: {
             const worlds::WorldDesc* desc = worlds::find(w.type);
             if (!desc || bd.arg >= cap::kWorldKnobs) return true;
             const int at = worlds::stopOf(*desc, w.knobs, bd.arg).at, last = worlds::lastStop(*desc, w.knobs, bd.arg);
@@ -639,11 +633,11 @@ bool WorldMode::apply(const Bind& bd, int d) {
             return true;
         }
         case Range: turn(p_.lane().range, 0, lim::kRange.hi); return true;
-        case Lane: {   // the World comes when the hand rests
+        case Lane: {   // the World changes when the hand rests
             const int from = pick_.at(placeNow()), by = d > 0 ? 1 : -1;
             int to = from + by;
             const bool full = !room();
-            // others need every World there: the knob goes between those
+            // every slot is needed: only the Worlds already there can be picked
             while (full && to > 0 && to <= worlds::places() && slotOf(to) < 0) to += by;
             if (full && to > worlds::places()) p_.say(Toast::WorldsBusy);
             if (to < 0 || to > worlds::places()) to = from;
@@ -652,13 +646,13 @@ bool WorldMode::apply(const Bind& bd, int d) {
             return true;
         }
         case Preset: {
-            const AudioHold hold(p_.engine());   // all four are this World's: a song can land
+            const AudioHold hold(p_.engine());   // all four must be this World's: a song can land meanwhile
             const worlds::WorldDesc* desc = worlds::find(w.type);
             if (!desc || !desc->presets) return true;
             const Presets s = presets();
             if (!s.n) return true;
             const int to = clampi(s.at + (d > 0 ? 1 : -1), 0, s.n - 1);
-            // to go back to
+            // the player's own, to go back to
             if (worlds::presetOf(*desc, w.knobs) < 0) {
                 memcpy(own_, w.knobs, sizeof own_);
                 ownPlace_ = (int8_t)worlds::placeOf(w.type);

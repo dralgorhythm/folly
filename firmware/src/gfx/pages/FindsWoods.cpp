@@ -1,7 +1,7 @@
 #include "core/PictureId.h"
 #include "gfx/pages/FindsPlace.h"
 
-// The woods of FINDS. Painted by tools/art/finds_woods.py.
+// Painted by tools/art/finds_woods.py.
 namespace gfx::page {
 namespace {
 
@@ -43,7 +43,6 @@ enum { OWL, SWING, FIREFLIES, TENT, CAMPFIRE, MILO, FROG, FOX };
 constexpr uint8_t kBackToFront[kFindsAPlace] = {OWL, SWING, FOX, TENT, FROG, CAMPFIRE, MILO, FIREFLIES};
 constexpr uint32_t kFire = 0xff9c50;
 
-// Which of its `n` poses, by its own time.
 int turn(float t, float perSecond, int n) { return (int)(t * perSecond) % n; }
 
 Seen seen(const Thing& a) {

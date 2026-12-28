@@ -6,7 +6,7 @@
 namespace gfx::page {
 
 struct ColourRoom {
-    float repeatMs;   // how far apart the DELAY slot's repeats are
+    float repeatMs;   // between the DELAY slot's repeats
     float deepest;   // the furthest DUCK's source pushes, 0..1 (UiFrameState::duck: now)
     uint32_t ducker;   // the colour of the lane that pushes
 };

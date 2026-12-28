@@ -48,7 +48,7 @@ DBOY_COLD float corner(float hz, float sr) {
 }
 
 namespace {
-constexpr int kMost = 64;   // samples in one process()
+constexpr int kMost = 64;   // in one process()
 constexpr uint32_t kClearBytes = 2048;   // of one line a block: a whole one takes 64 blocks (46 ms)
 constexpr float kWetMs = 6.0f, kLand = 1e-3f;
 constexpr float kSilentIn = 1e-6f, kSilentOut = 1e-5f, kRunaway = 16.0f;
@@ -311,7 +311,7 @@ void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
             }
             s.asleep = false;
             s.quiet = 0;
-            // the sound starts here: a WET gliding up would let its start through dry
+            // the sound starts here: a gliding WET would let its start through dry
             if (!heard) s.wet.snap(s.wet.tgt);
             // WET opens under a sound: without a fade in the edge would echo as a click
             s.fadeIn = heard && s.wet.cur == 0.0f ? kFadeIn : 0;
@@ -382,7 +382,7 @@ void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
         }
         if ((float)s.quiet > pool_->sampleRate() * (off ? kDrySec : d.tailSec)) {
             s.quiet = 0;
-            if (off) rest(s);   // or what its line holds now would come back with it
+            if (off) rest(s);   // or what its line holds would come back with it
             else s.asleep = true;
         }
     }

@@ -4,10 +4,9 @@
 #include <stdint.h>
 #include "core/Cold.h"
 
-// The sequencer's event queue: N events, each fixed in its slot, and a binary heap of slot numbers by (at, seq). A sift
-// moves bytes, not events: copying 128-byte events took a third of a step block. E needs `at` and `seq` (stamped by
-// enter(): equal times come out as they went in). Never allocates. A slot is the caller's between take() or pop() and
-// the give() or enter() that must end it.
+// The sequencer's event queue: N events, each fixed in its slot, and a binary heap of slot numbers by (at, seq), so a
+// sift moves bytes, not events. E needs `at` and `seq` (stamped by enter(): equal times come out as they went in).
+// Never allocates. A slot is the caller's between take() or pop() and the give() or enter() that must end it.
 namespace app {
 
 template <class E, int N>
@@ -33,7 +32,6 @@ class EventQueue {
     uint8_t take() { return nFree_ > 0 ? free_[--nFree_] : (uint8_t)used_++; }   // the caller must check !full() first
     void give(uint8_t slot) { free_[nFree_++] = slot; }
 
-    // Numbered as the newest.
     void enter(uint8_t slot) {
         ev_[slot].seq = seq_++;
         int i = count_++;
@@ -100,7 +98,7 @@ class EventQueue {
     uint32_t seq_ = 0;
     E ev_[N];
     uint8_t heap_[N];
-    uint8_t free_[N];   // slots handed back
+    uint8_t free_[N];
     int count_ = 0, nFree_ = 0, used_ = 0;   // used_: slots ever handed out
 };
 

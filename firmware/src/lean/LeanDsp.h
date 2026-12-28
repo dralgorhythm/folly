@@ -16,20 +16,20 @@ constexpr float kPi = 3.14159265358979f;
 
 inline float fclamp(float x, float lo, float hi) { return x < lo ? lo : (x > hi ? hi : x); }
 
-// A rational tanh: odd, error below 0.4% over the range the filters use, hard-limited beyond +-3
+// rational: error below 0.4% over the range the filters use, hard-limited beyond +-3
 inline float tanhFast(float x) {
     x = fclamp(x, -3.0f, 3.0f);
     const float x2 = x * x;
     return x * (27.0f + x2) / (27.0f + 9.0f * x2);
 }
 
-// Short-polynomial stand-ins for libm, least-squares fits on Chebyshev nodes.
+// Stand-ins for libm: least-squares fits on Chebyshev nodes.
 inline int floorInt(float x) {
     const int i = (int)x;
     return i - (x < (float)i);
 }   // floorf for |x| < 2e9
 
-// 2^x, relative error 1e-7; x is held to +-100
+// relative error 1e-7; x is held to +-100
 inline float fastExp2(float x) {
     x = fclamp(x, -100.0f, 100.0f);
     const int i = floorInt(x);
@@ -42,13 +42,12 @@ inline float fastExp2(float x) {
     return p * two;
 }
 
-// log2(x) for a normal x > 0, absolute error 1e-7: m into [0.707, 1.414), log2 m = s (c0 + c1 s^2 + c2 s^4), s =
-// (m-1)/(m+1)
+// for a normal x > 0, absolute error 1e-7: m into [0.707, 1.414), log2 m = s (c0 + c1 s^2 + c2 s^4), s = (m-1)/(m+1)
 inline float fastLog2(float x) {
     uint32_t bits;
     memcpy(&bits, &x, sizeof bits);
     int e = (int)((bits >> 23) & 255u) - 127;
-    bits = (bits & 0x7FFFFFu) | 0x3F800000u;   // m in [1, 2)
+    bits = (bits & 0x7FFFFFu) | 0x3F800000u;
     float m;
     memcpy(&m, &bits, sizeof m);
     if (m > 1.41421356f) {
@@ -116,15 +115,15 @@ struct SvfRun {
     }
 };
 
-// x - x^3/3, held at +-2/3 beyond |x| = 1
+// x - x^3/3, held at +-2/3
 inline float softClip(float x) {
     if (x >= 1.0f) return 2.0f / 3.0f;
     if (x <= -1.0f) return -2.0f / 3.0f;
     return x - x * x * x * (1.0f / 3.0f);
 }
 
-// For the soft clip with first-order antiderivative anti-aliasing (Parker et al., "Reducing the aliasing of nonlinear
-// waveshaping using continuous-time convolution", DAFx 2016): y = (F(x) - F(x_prev)) / (x - x_prev), F = this.
+// F for the soft clip with first-order antiderivative anti-aliasing (Parker et al., "Reducing the aliasing of nonlinear
+// waveshaping using continuous-time convolution", DAFx 2016): y = (F(x) - F(x_prev)) / (x - x_prev).
 inline float softClipInt(float x) {
     const float a = fabsf(x);
     return a < 1.0f ? x * x * (0.5f - x * x * (1.0f / 12.0f)) : (2.0f / 3.0f) * a - 0.25f;
@@ -147,7 +146,7 @@ inline PdCoef pdCoef(float amount, float shape, float incCycles) {
 constexpr int kPdTaps = 5;   // odd taps either side of the centre: 19 in all
 struct PdTables {
     float sine[2049];
-    float h[kPdTaps];   // half-band taps at offsets 1, 3, 5, 7, 9 (the centre is 0.5)
+    float h[kPdTaps];   // at offsets 1, 3, 5, 7, 9 (the centre is 0.5)
     PdTables() {
         for (int i = 0; i <= 2048; ++i) sine[i] = sinf(2.0f * kPi * (float)i / 2048.0f);
         const float beta = 7.0f;
@@ -174,7 +173,7 @@ inline const PdTables& pdTables() {
     return t;
 }
 
-// A slow random wander: targets in [-1, 1) joined by straight lines, one every `seg` samples.
+// Targets in [-1, 1) joined by straight lines, one every `seg` samples.
 struct SlowNoise {
     uint32_t s = 1;
     int seg = 1000, pos = 0;

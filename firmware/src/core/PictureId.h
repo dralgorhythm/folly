@@ -7,14 +7,14 @@
 
 namespace core {
 namespace unit {
-constexpr UnitId FindsBeach = 30;   // gfx/pages/Finds.cpp, as the next three places
+constexpr UnitId FindsBeach = 30;   // gfx/pages/Finds.cpp, as the next three
 constexpr UnitId Evening = 31;   // the shore of the knock (gfx/KnockFace.cpp)
 constexpr UnitId FindsVillage = 32;
 constexpr UnitId FindsWoods = 33;
 constexpr UnitId FindsLake = 34;
-constexpr UnitId Theatre = 39;   // the paper theatre, where effects are shown (gfx/scenes/Theatre.h)
+constexpr UnitId Theatre = 39;   // where effects are shown (gfx/scenes/Theatre.h)
 constexpr UnitId Porch = 40;   // Evening's other side
-constexpr UnitId RiceHill = 41;   // a place that holds nothing yet (gfx/pages/EmptyPlace.cpp)
+constexpr UnitId RiceHill = 41;   // holds nothing yet (gfx/pages/EmptyPlace.cpp)
 constexpr UnitId Forge = 42;   // AMP (gfx/scenes/EffectScenes.h, as the next ones)
 constexpr UnitId CiderPress = 43;   // COMP
 constexpr UnitId SunField = 44;   // PUMP
@@ -25,13 +25,13 @@ constexpr UnitId Orchard = 53;   // STUTTER
 constexpr UnitId Sill = 56;   // RESONATOR
 constexpr UnitId Wharf = 60;   // BAD LINE
 constexpr UnitId IceShip = 61;   // ICE
-constexpr UnitId House = 64;   // STEP as a house (gfx/pages/House.cpp)
+constexpr UnitId House = 64;   // STEP (gfx/pages/House.cpp)
 constexpr UnitId LampRoom = 68;   // LAMP
 constexpr UnitId FoldCliff = 70;   // CREASE
 constexpr UnitId Chapel = 72;   // SINGER
 constexpr UnitId OpenWater = 73;   // SCOPE (gfx/scenes/Scope.h)
 constexpr UnitId Jetty = 74;   // HARMONY (gfx/pages/Info.cpp)
-constexpr UnitId Pets = 75;   // a cast sheet and no picture (gfx/Pets.h)
-constexpr UnitId Cables = 76;   // CABLES (gfx/pages/Cables.cpp)
+constexpr UnitId Pets = 75;   // a cast sheet, no picture (gfx/Pets.h)
+constexpr UnitId Cables = 76;   // gfx/pages/Cables.cpp
 }   // namespace unit
 }   // namespace core

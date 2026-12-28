@@ -12,16 +12,15 @@
 #include "gfx/Pets.h"
 #include "views/WorldView.h"
 
-// STEPS and NOTES as a house at dusk: the picked lane's room is open, its notes hang there as lanterns; the other lanes
-// are windows, its bars the dormers. tools/art/house.py shares the measures here.
+// STEPS and NOTES as a house: the picked lane's room is open, its notes hang there as lanterns; the other lanes are
+// windows, its bars the dormers. tools/art/house.py shares the measures here.
 namespace gfx::page {
 
 namespace {
 using art::kPx;
-// in art pixels
-// the first window, one every so far; the wall; the rooms
+// in art pixels: the first window, one every so far; the wall; the rooms
 constexpr int kCols = cap::kStepsPerBar, kX = 68, kEach = 15, kWall = 63, kWide = 248, kTop = 30, kThin = 5, kOpen = 70;
-constexpr int kIn = kWall + 2, kInWide = kWide - 4;   // a room between its walls
+constexpr int kIn = kWall + 2, kInWide = kWide - 4;
 constexpr int kDormers = 4, kDormerEach = 60, kDormerY = 21, kDormerW = 50;   // the lane's longest is four bars
 // screen pixels: where the names end; the lane keys that are steps
 constexpr int kNameX = 182, kKeys = 8;
@@ -30,7 +29,7 @@ constexpr uint32_t kRoom = 0x2b1c34, kLowRoom = 0x33213b, kPane = 0x2a1d36, kPan
 constexpr uint32_t kPickedCol = 0x4a2f48, kHeldCol = 0x6a4c62, kName = 0xd0cae6, kSoft = 0xb8a8c0, kHeart = 0xffe6a4,
                    kWarm = 0xf0b89c, kFloorInk = 0xd8c8d8, kFillOnly = 0xd87a98;
 constexpr uint32_t kTile = 0x3a2b46, kFrame = 0x4e4260, kFrameOn = 0x7c7086;
-// the next bar, and another lane's lanterns, come in from the left: no picture has all of it to draw
+// the next bar, and another lane's lanterns, come in from the left: no picture draws them all at once
 constexpr uint32_t kTurnMs = 270, kOpenMs = StepMode::kOpenMs;
 
 void put(Canvas& cv, uint32_t c, int x, int y, int w, int h, int alpha = 255) {
@@ -40,7 +39,7 @@ void put(Canvas& cv, uint32_t c, int x, int y, int w, int h, int alpha = 255) {
 struct Paper {
     uint32_t col;
     int size, vel;   // 0..2 and 1..127: how loud
-    int chance;   // of 100: the paper is there as far as that, 0 only its two ends
+    int chance;   // of 100: the paper reaches that far; 0: only its two ends
     bool lit, face, marked, faint;
 };
 
@@ -53,7 +52,6 @@ int inset(int r, int h, int w) {
 
 void drawPaper(Canvas& cv, int x, int y, int w, int h, const Paper& p) {
     constexpr uint32_t kEnds = 0x7a5a58, kEyes = 0x7a4028, kMark = 0xd8d0e4;
-    // a World's hit: lighter, or the wall has its two ends
     const uint32_t ends = p.chance ? p.col : mix(0xffffff, p.col, 60);
     const uint32_t rest = mix(ends, kRoom, p.faint ? 60 : 140 + p.vel * 115 / 127);
     const uint32_t body = p.lit ? mix(0xffffff, rest, 64) : rest,
@@ -77,7 +75,7 @@ void drawPaper(Canvas& cv, int x, int y, int w, int h, const Paper& p) {
         if (!ends && wide <= in) put(cv, ink(r), x + in, y + r, 1, n, 150);   // the rest is only a line
         if (!ends && wide < w - in) put(cv, ink(r), x + w - in - 1, y + r, 1, n, 150);
     }
-    if (h > 5 && wide > 4 && !p.faint) {   // thinner paper in the middle: a louder note more
+    if (h > 5 && wide > 4 && !p.faint) {
         const int tall = p.lit ? h - 4
             : h > 10           ? 5
             : h > 8            ? 3
@@ -122,7 +120,7 @@ struct House {
     const int sel = ui.sel();
     const bool smp = samplerOf(pj, sel), steps = ownsSteps(own);
     const ThinCut spared = own.rests && playsOwnSteps(own) ? thinCut(g, sel) : ThinCut();
-    bool bare = false;   // the room just opened, before its lanterns are in
+    bool bare = false;
     int bar = 0;
     const int16_t* old = nullptr;   // every small room's first step as it was, while the next go over them
     float at = -1.0f;   // where it sounds, in its steps; -1: nothing does in this picture
@@ -135,7 +133,7 @@ struct House {
     const bool follows = Harmony::followOf(own, pj.sounds[sel].role) != Follow::Free;
 
     const Lift lift = liftOf(f.tp, own);
-    const bool still = !ui.stepMode().onMusic();   // a hand has stopped the page: it stays while the music goes on
+    const bool still = !ui.stepMode().onMusic();
     bool playing() const { return at >= 0.0f; }
     int first() const { return bar * kCols; }
     int longest() const { return own.len ? own.len : 1; }
@@ -154,7 +152,7 @@ struct House {
         const SliceMap* const m = st.smpOwn >= 0 ? cutOf(st.smpOwn) : cut;
         return m && m->s[sliceOf(i, st)].flags & SLICE_MUTED;
     }
-    // On a lane that plays one note at a time, or whose sound is a chord by itself: only its root is heard.
+    // On a lane that plays one note at a time, or whose sound is a chord by itself.
     bool rootAlone(int i, const StepView& st) const {
         if (arps || smp || !st.chord) return false;
         int first = 0;
@@ -163,7 +161,6 @@ struct House {
         return !takesChord(snd, &g.locks[first], locks) &&
             rootOnly(snd, ui.samples(), &g.locks[first], locks) != RootOnly::No;
     }
-    // RAND: a stand-in for the dice.
     int stairOf(int i, const StepView& st, int* out) const {
         int notes[kMaxChordNotes];
         const int n = notesOf(i, st, notes), count = kArpRates[clampi(own.arp.rate, 0, kArpRateCount - 1)];
@@ -186,7 +183,6 @@ struct House {
             }
         return 0;
     }
-    // What it is going to play there.
     int planned(int i, int* note) const {
         if (own.under == SRC_PHRASE) {
             const Phrase* const ph = phraseAt(pj, own.phrase);
@@ -243,7 +239,7 @@ struct House {
             return st;
         }   // LILT
         int note = 0;
-        int vel = own.under == SRC_PHRASE ? 0 : heard(sel, i, &note);   // a phrase is all there before it has sounded
+        int vel = own.under == SRC_PHRASE ? 0 : heard(sel, i, &note);
         if (!vel) vel = planned(i, &note);
         st = StepView{};
         st.smpOwn = -1;
@@ -279,7 +275,6 @@ struct House {
         if (hi - low > most) low = lo;
         rows = clampi(hi - low, kOctave, most);
     }
-    // a lantern's
     int middle(int semis, int floor) const { return floor - 7 - (clampi(semis, low, low + rows) - low) * 45 / rows; }
 
     bool left(const StepCore& s, int i) const {
@@ -295,7 +290,6 @@ struct House {
             !(steps && left(s, i));
     }
 
-    // So that the window under the playhead is the one that sounds; a lane at a pace of its own shows its bar.
     int begins(int lane) const {
         const LaneHead& ln = g.lanes[lane];
         const int now = playing() && ownRate(ln) == ownRate(own) ? (int)stepSounding(f.tp, ln) : -1;
@@ -338,7 +332,7 @@ struct House {
         }
     }
 
-    // An arpeggio, a paper a note. Six and eight in a step leave no room for paper: a column each on a bright cord.
+    // An arpeggio, a paper a note. Six and eight in a step: a column each on a bright cord.
     void stair(int i, const StepView& st, int x0, int y0, int fl) const {
         constexpr int kTall = 7;
         int notes[kMaxArpNotes];
@@ -418,7 +412,6 @@ struct House {
             float x = (place(k) - (float)start) / pace - (float)from;
             while (x + wide <= 0.02f) x += (float)all / pace;
             for (; x < (float)last; x += (float)all / pace) {
-                // a slice cut just before its beat is that beat's
                 const int owner = mod(from + (int)floorf(x + 0.05f), longest());
                 if (stepView(g, sel, owner, f.tp.fill, true).slice) continue;
                 const float gone = at - (float)from - x, end = x + wide < (float)last ? x + wide : (float)last;
@@ -434,7 +427,6 @@ struct House {
     // STRAY: a dim twin beside a lantern, the further and brighter the more often the lane strays.
     void twin(int i, int x, int y, int w, int y0, int fl) const {
         const float far = (float)own.stray / (float)lim::kStray.hi;
-        // each a little ahead of the next: every click moves one
         const int by = 3 + (int)(16.0f * far + (float)((i * 7 + i / 4) % 16) / 16.0f),
                   to = clampi(i % 8 < 4 ? y - by : y + by, y0 + 4, fl - 5),
                   dim = 40 + (int)(150.0f * far + (float)(i * 3 % 16) / 3.0f);
@@ -452,13 +444,11 @@ struct House {
         }
         const StepCore& s = st.c;
         int notes[kMaxChordNotes];
-        // an arpeggio of one slice strikes it again
         const int n = notesOf(i, st, notes), size = (s.vel > 50) + (s.vel > 95),
                   hits = cut && !synced && own.arp.mode > 0 ? kArpRates[clampi(own.arp.rate, 0, kArpRateCount - 1)]
                                                             : ratchet(s),
                   gate = gateLen(s.gate);
         const bool on = sounds(i, s), longer = gate > kGatePerStep, picked = i == ui.cursor() && playing() && steps;
-        // under a step: up to four narrower
         const int w = longer ? gate * kEach / kGatePerStep - 3
             : hits > 1       ? 12 + (size == 2)
                              : 8 + size + (4 * gate + kGatePerStep / 2) / kGatePerStep;
@@ -475,7 +465,6 @@ struct House {
                          picked && n == 1,
                          steps && (left(s, i) || (cut && sliceMuted(i, st)))};
         const int top = middle(notes[n - 1], fl), foot = middle(notes[0], fl);
-        // STRUM: each note so much of a step after the one below it, to the same end
         const float late = n > 1 ? (float)st.strum / stepMs(pj, g, sel) : 0.0f;
         if (own.stray && follows && !left(s, i)) twin(i, x, middle(notes[n - 1], fl), longer ? 12 : w, y0, fl);
         put(cv, kCord, x + hang, y0 + 3, 1, foot - y0 - 3);
@@ -513,7 +502,7 @@ struct House {
         if (energyLo(s) != EN_BREAK || energyHi(s) != EN_PEAK)   // the levels it plays at, the lowest at the left
             for (int e = EN_BREAK; e <= EN_PEAK; ++e)
                 put(cv, e >= energyLo(s) && e <= energyHi(s) ? kSoft : kNo, x + hang - 5 + 3 * e, y0 + 4, 2, 2);
-        if (cut && st.notch)   // a slice's PITCH: a tick for each octave begun, over it or under it
+        if (cut && st.notch)
             // an octave and one
             for (int k = 0; k <= (st.notch < 0 ? -st.notch : st.notch) / 13; ++k)
                 put(cv, kSoft, x + w + 1, st.notch > 0 ? top - 1 - 2 * k : top + 1 + 2 * k, 2, 1);
@@ -550,7 +539,6 @@ struct House {
     bool mine(int i) const { return ui.stepMode().isDown(i) || (ui.stepMode().picked() && ui.cursor() == i); }
 
     void open(int y0) const {
-        // where the lane ends, when that is in this bar
         const int fl = y0 + kOpen - 9, from = first(), last = own.len - from < kCols ? own.len - from : kCols;
         const int now = playing() ? (int)at : -1, half = ui.stepPage() % 2 * kKeys, cur = ui.cursor() - from;
         put(cv, kRoom, kIn, y0, kInWide, fl - y0 - 20);
@@ -599,7 +587,6 @@ struct House {
             put(cv, kRoom, kX + last * kEach, y0 + 3, kIn + kInWide - kX - last * kEach, fl - y0 - 3, 166);
             put(cv, 0x7a6078, kX + last * kEach - 1, y0 + 2, 2, fl - y0 - 2);
         }
-        // the floor: a mark a step, and the eight the keys are
         put(cv, kFloor, kIn, fl, kInWide, 8);
         put(cv, kJoist, kIn, fl, kInWide, 1);
         for (int q = 0; q < last; ++q) put(cv, q % 4 ? 0x4a3652 : 0x8a7088, kX + q * kEach + 5, fl - 1, 4, 1);
@@ -798,7 +785,6 @@ struct House {
     }
 };
 
-// The picked lane's bar, and the first step in every other room; and what they showed before.
 struct Shown {
     int lane = -1, bar = 0, before = 0;
     int16_t begins[kLanes] = {}, begun[kLanes] = {};
@@ -826,7 +812,7 @@ void drawStepMode(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc)
     const uint32_t gone = f.nowMs - shown.since, open = f.nowMs - ui.stepMode().openedAt();
     const int top = kTop * kPx - kPx, tall = (kLanes * kThin + kOpen) * kPx;
     h.roof();
-    if (open < kOpenMs) {   // another lane: names, frame and knobs at once, its lanterns from the left
+    if (open < kOpenMs) {
         const int edge = (kIn + (int)(open * kInWide / kOpenMs)) * kPx;
         cv.pushClip(0, top, edge, tall);
         h.rooms();

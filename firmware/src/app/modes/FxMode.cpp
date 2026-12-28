@@ -62,7 +62,7 @@ void FxMode::bindBandBehind(Bind b[kKnobs]) {
     setBind(b, 3, FxParam, pack(FX_PUNCH, kPunchWidth));
 }
 
-// A RESO behind a FILTER that is off is not heard: the lane's, or everything's
+// RESO is not heard while its FILTER is off
 bool FxMode::needsFilter(const Bind& b) const {
     const Sound& so = p_.sound();
     if (b.id == LaneColour)
@@ -137,7 +137,7 @@ bool FxMode::apply(const Bind& bd, int d) {
     return true;
 }
 
-void FxMode::stepsKeep(int arg) {   // the steps may hold the value: the knob turns and nothing is heard
+void FxMode::stepsKeep(int arg) {   // says so if steps hold the value, as the turn is not heard
     const int view = viewOf(arg), idx = indexOf(arg), key = lockKey(arg);
     if (key < 0) return;
     const FxSettings& fx = p_.project().fx;
@@ -162,7 +162,6 @@ int FxMode::shown(int arg) const {
 
 void FxMode::put(int arg, int v) {
     const int key = lockKey(arg);
-    // then the project's value is back
     if (p_.lockPos() >= 0) {
         if (key >= 0) p_.lockTo(key, Panel::toLock(key, v));
         return;

@@ -3,8 +3,7 @@
 //
 // The sample sits in SDRAM and up to eight places in it are read at once, so each grain's span for a control block is
 // first copied, in order, to a float buffer on the stack (internal RAM; docs/HARDWARE_AUDIT.md contract rule 8). The
-// copy also turns a reversed grain round, puts silence past the sample's ends and low-passes a grain pitched up, or it
-// would fold back as false tones.
+// copy also reverses a backwards grain, puts silence past the sample's ends and low-passes a grain pitched up.
 #include "engines/Grain.h"
 
 #include <math.h>
@@ -18,55 +17,55 @@ namespace engines {
 namespace grain {
 namespace {
 
-using lean::kCtl;   // windows, the envelope and new grains move every kCtl samples
-// a full-scale sample at velocity 127: -6 dBFS, room for a dense cloud that adds in phase
+using lean::kCtl;   // windows, envelope and new grains move on this grid
+// full scale at velocity 127: -6 dBFS, room for a dense cloud in phase
 constexpr float kLevel = 0.5f / 32768.0f;
 constexpr float kNearlyShut = 0.9999f;
 constexpr float kIdle = dsp::kTailEnd;
 constexpr float kLog2Of1e3 = -9.96578428f;
-constexpr int kFracBits = 24;   // a place in a run: 8.24 fixed point, exact however the host cuts the block
+constexpr int kFracBits = 24;   // 8.24 fixed point: exact however the host cuts the block
 constexpr uint32_t kFracMask = (1u << kFracBits) - 1u;
 constexpr float kFracUnit = 1.0f / (float)(1u << kFracBits);
-// frames per output sample (two octaves up); a higher note drops by octaves, in tune
+// frames per output sample; a higher note drops by octaves
 constexpr int kMaxStep = 4;
-constexpr int kTaps = 4;   // one behind, two ahead
+constexpr int kTaps = 4;
 constexpr int kFetch = 4;   // frames at a time
 constexpr int kSpan = kCtl * kMaxStep + kTaps + 1;
-// frames a sample from which a grain is low-passed: under it little folds, over 16 kHz only
+// frames a sample from which a grain is low-passed
 constexpr float kBent = 1.2f;
 constexpr float kBentTo = 2.4f;   // up to which: past it a half-band hardly helps and costs twice as much
-constexpr int kReach = 3;   // the low-pass's, to each side, frames
+constexpr int kReach = 3;   // frames, each side
 constexpr float kMinSizeMs = 5.0f, kMaxSizeMs = 1000.0f;
 constexpr float kMinOverlap = 0.25f;   // at DENSITY 0
 constexpr float kShedOverlap = 3.0f;
-// SPRAY loosens the timing too, all of it from 250 on (even spacing buzzes at its rate)
+// SPRAY 250 on: fully loose timing (even spacing buzzes at its rate)
 constexpr float kLoose = 4.0f;
-constexpr float kPan = 0.7f;   // at WIDTH 1000 (linear, so the sides add to the centre's)
+constexpr float kPan = 0.7f;   // at WIDTH 1000
 
 inline bool bent(float step) { return step > kBent && step <= kBentTo; }
 
 enum Stage : uint8_t { kIdleStage, kAttack, kDecay, kRelease };
 
 struct Patch {
-    const app::SampleItem* item;   // its audio is taken at the note's start: it may load after this was compiled
+    const app::SampleItem* item;   // taken at the note's start: it may load after compile
     float position, spray, scan, sizeN, density, jitter;   // sizeN: samples; density: log2 of the overlap
     float reverse, shimmer, tune, detune, width;   // tune, detune: octaves
     float attackN, decayK, releaseK, sus;   // the K: per control block
     float usualStep, bentStep;   // at note 60, for cost(): the mean, and the low-passed grains' part
-    float gain;   // with the full scale of 16 bits
+    float gain;   // includes 16-bit full scale
     float maxOverlap, minN, maxN, invSr, tail;
-    uint8_t linear;   // 2-point reads
+    uint8_t linear;
 };
 
 struct Grain {
     const int16_t* data;   // a re-strike may play another sample while this one rings
     int32_t len, pos;   // frames; pos: at ph 0
     uint32_t ph, step;   // 8.24 frames past pos, and per sample
-    float g, dg, amp;   // the gain now, its slope, the grain's level
+    float g, dg, amp;   // now, its slope, the grain's level
     float win, winInc;   // 0..1 at the end of this control block
-    float pan;   // the side's share of the middle
-    int8_t dir;   // 1, or -1: backwards
-    // old: the note before's (its envelope is in amp); onset: a note's first grain, no fade-in
+    float pan;
+    int8_t dir;   // -1: backwards
+    // old: the previous note's; onset: a note's first grain, no fade-in
     uint8_t on, old, onset;
 };
 
@@ -75,26 +74,26 @@ struct Voice {   // all-zero is idle
     const int16_t* data;
     int32_t len;
     float ratio;   // the sample's rate over ours
-    float pitch;   // the note, octaves from the sample's own
+    float pitch;   // octaves from the sample's own
     float vel, env, next, scan;   // samples to the next grain; frames the reading place has moved
     float attackLeft;
     uint32_t rng;
     int32_t ctl;   // samples of this control block not handed out yet
-    // the control block rendered whole: a note begins anywhere, and cutting would restart every grain's run
+    // rendered whole: a note begins anywhere, and cutting would restart every grain's run
     float mid[kCtl], side[kCtl];
     dsp::Level lv;
-    uint8_t active, stage, oneShot, first;   // first: the first grain is still to come
+    uint8_t active, stage, oneShot, first;   // the first grain is still to come
 };
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "Grain patch over the cap");
 static_assert(sizeof(Voice) <= (size_t)cap::kVoiceBytes, "Grain voice over the cap");
 
-// The longest a grain rings on once a new note has the voice.
+// The longest an old note's grain rings on.
 constexpr float kLetGoMs = 40.0f;
 
 inline float unit(int16_t v) { return (float)v * 0.001f; }
-inline float rnd01(uint32_t& s) { return (float)(dsp::xorshift(s) >> 8) * (1.0f / 16777216.0f); }   // [0, 1)
+inline float rnd01(uint32_t& s) { return (float)(dsp::xorshift(s) >> 8) * (1.0f / 16777216.0f); }
 
-// At an overlap of two, a falling half and the next rising one add to exactly one.
+// At an overlap of two the halves add to exactly one.
 inline float window(float p) {
     const float u = p < 0.5f ? 2.0f * p : 2.0f - 2.0f * p;
     return u <= 0.0f ? 0.0f : u * u * (3.0f - 2.0f * u);
@@ -113,7 +112,7 @@ __attribute__((noinline, optimize("Os"))) void compile(const int16_t* v, const H
     int shift = 0;
     if (lib && s >= 0 && s < lib->count) {
         P.item = &lib->items[s];
-        shift = lib->keyShift(s, 0);   // a pitched sample's root to C, which note 60 is
+        shift = lib->keyShift(s, 0);   // brings a pitched sample's root to C
     }
     P.position = unit(v[POSITION]);
     P.spray = 0.5f * unit(v[SPRAY]);
@@ -142,7 +141,7 @@ __attribute__((noinline, optimize("Os"))) void compile(const int16_t* v, const H
     P.tail = (float)(v[ATTACK] + v[DECAY]) * 0.001f;
 }
 
-// Takes back the last n samples of a run, rendered but not heard.
+// Takes back a run's last n samples, not heard.
 void back(Grain& g, int n) {
     const int32_t at = (int32_t)(g.ph - (uint32_t)n * g.step);
     g.pos += g.dir * (at >> kFracBits);
@@ -156,8 +155,7 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx& ct
     if (!v.active) memset(&v, 0, sizeof v);
     for (Grain& g : v.grain)
         if (g.on) back(g, v.ctl);
-    // the note before leaves through its grains: each keeps its envelope's level and shuts within kLetGoMs, so nothing
-    // steps and a roll never piles up
+    // the previous note's grains keep their level and shut within kLetGoMs, so a roll never piles up
     const float letGo = 500.0f / kLetGoMs * P.invSr;
     for (Grain& g : v.grain) {
         if (!g.on) continue;
@@ -166,12 +164,12 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx& ct
             g.amp *= v.env;
         }
         if (g.win < 0.5f) g.win = g.onset ? 0.5f : 1.0f - g.win;
-        if (g.win >= 1.0f) g.win = kNearlyShut;   // it gets a whole control block to close in
+        if (g.win >= 1.0f) g.win = kNearlyShut;   // a whole control block to close in
         if (g.winInc < letGo) g.winInc = letGo;
     }
     const int16_t* data = P.item ? P.item->data : nullptr;
     v.active = 1;
-    v.ctl = 0;   // the control grid starts at the note
+    v.ctl = 0;
     v.stage = kIdleStage;
     v.env = 0.0f;
     v.first = 0;
@@ -185,7 +183,7 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx& ct
     v.next = 0.0f;
     v.scan = 0.0f;
     v.lv = dsp::Level{};
-    v.oneShot = P.sus <= 0.0f || ev.gate == 0;   // gate 0: the engine decides
+    v.oneShot = P.sus <= 0.0f || ev.gate == 0;   // gate 0: the engine decides the length
     v.attackLeft = P.attackN;
     v.stage = kAttack;
     v.first = 1;
@@ -200,7 +198,7 @@ void stepEnvelope(Voice& v, const Patch& P) {
     switch (v.stage) {
         case kAttack:
             if (P.attackN <= 0.0f) v.attackLeft = 0.0f;
-            // ATTACK turned under the note: on from where it is
+            // ATTACK turned under the note
             else if (v.env != 1.0f - v.attackLeft / P.attackN) v.attackLeft = P.attackN * (1.0f - v.env);
             v.attackLeft -= (float)kCtl;
             if (v.attackLeft <= 0.0f) {
@@ -240,9 +238,9 @@ Grain* freeSlot(Voice& v, bool hurry) {
     return nullptr;
 }
 
-// `wait`: samples into this control block. Listens are read only here: they move the cloud, never a grain.
+// `wait`: samples into this control block. Listens are read only here: they never move a sounding grain.
 void spawn(Voice& v, const Patch& P, const ModIn& mod, Grain& g, float wait, float overlap, float size) {
-    // always as many draws, in this order: a knob changes what they do, not which grain gets which
+    // always the same draws in this order: a knob never changes which grain gets which
     const float uPos = rnd01(v.rng) * 2.0f - 1.0f, uPitch = rnd01(v.rng) * 2.0f - 1.0f,
                 uPan = rnd01(v.rng) * 2.0f - 1.0f;
     const bool up = rnd01(v.rng) < P.shimmer, back = rnd01(v.rng) < P.reverse;
@@ -259,7 +257,7 @@ void spawn(Voice& v, const Patch& P, const ModIn& mod, Grain& g, float wait, flo
     g.data = v.data;
     g.len = v.len;
     g.dir = back ? -1 : 1;
-    // `wait` samples of run-up, the window shut, to a fraction of a frame
+    // `wait` samples of run-up, the window shut
     const float lead = wait * step;
     const int32_t whole = (int32_t)lead + 1;
     g.pos = back ? (int32_t)(at + (span < len ? span : len)) - 1 + whole : (int32_t)at - whole;
@@ -276,7 +274,7 @@ void spawn(Voice& v, const Patch& P, const ModIn& mod, Grain& g, float wait, flo
     v.first = 0;
 }
 
-// The start of a control block. False once nothing sounds.
+// False once nothing sounds.
 bool control(Voice& v, const Patch& P, const ModIn& mod) {
     const bool ringing = v.stage != kIdleStage;
     for (Grain& g : v.grain)
@@ -304,7 +302,7 @@ bool control(Voice& v, const Patch& P, const ModIn& mod) {
         if (!g.on) continue;
         any = true;
         g.win += (float)kCtl * g.winInc;
-        if (!g.old && v.stage == kIdleStage) g.win = 1.0f;   // the envelope has ended: its grains need not play out
+        if (!g.old && v.stage == kIdleStage) g.win = 1.0f;   // the envelope has ended
         const float w = g.win >= 1.0f ? 0.0f : g.onset && g.win < 0.5f ? 1.0f : window(g.win);
         const float to = g.amp * w * (g.old ? 1.0f : v.env);
         g.dg = (to - g.g) * (1.0f / (float)kCtl);
@@ -312,7 +310,7 @@ bool control(Voice& v, const Patch& P, const ModIn& mod) {
     return any;
 }
 
-// A run's frames in reading order; silence past the sample's ends. Reads on to a whole number of fetches.
+// Frames in reading order, silence past the sample's ends; reads a whole number of fetches.
 inline void stage(const Grain& g, float* s, int n, int before) {
     int32_t at = g.pos - g.dir * before;
     n = (n + kFetch - 1) & ~(kFetch - 1);
@@ -333,8 +331,8 @@ inline void stage(const Grain& g, float* s, int n, int before) {
     for (int k = 0; k < n; ++k, at += g.dir) s[k] = at >= 0 && at < g.len ? (float)g.data[at] : 0.0f;
 }
 
-// A half-band low-pass (its other taps are 0) over n frames, in place: s[k] becomes the frame that stood kReach on.
-// `amount` 0..1. Four at a time, each frame read once: this is most of a pitched-up grain's cost.
+// A half-band low-pass (its other taps are 0), in place: s[k] becomes the frame kReach on. `amount` 0..1. Four at a
+// time, each frame read once: this is most of a pitched-up grain's cost.
 inline void halfBand(float* s, int n, float amount) {
     const float mid = 1.0f - 0.5f * amount, side = (9.0f / 32.0f) * amount, edge = (-1.0f / 32.0f) * amount;
     const auto at = [&](float a, float c, float d, float e, float g) {
@@ -367,11 +365,10 @@ inline void halfBand(float* s, int n, float amount) {
     }
 }
 
-// A control block from the frames at s, added to mid and side. Returns the last gain.
+// Adds a control block to mid and side. Returns the last gain.
 __attribute__((noinline)) float read(const float* __restrict s, uint32_t ph, uint32_t step, float a, float dg,
                                      float pan, float* __restrict mid, float* __restrict side) {
-    // The cubic as a line and what bends it: most steps don't wait for each other. Horner's chain has as many and
-    // stalls the M7 four cycles in ten.
+    // The cubic as a line plus its bend: Horner's chain stalls the M7 four cycles in ten.
     for (int j = 0; j < kCtl; ++j) {
         const float* x = s + (ph >> kFracBits);
         const float x0 = x[0], x1 = x[1], x2 = x[2], x3 = x[3];
@@ -407,7 +404,7 @@ void play(Grain& g, bool linear, float* mid, float* side) {
     const int n = (int)((end - g.step) >> kFracBits) + kTaps;
     const float up = (float)g.step * kFracUnit;
     const bool half = !linear && bent(up);
-    stage(g, s, half ? n + 2 * kReach : n, half ? 1 + kReach : 1);   // (the interpolator's one point behind)
+    stage(g, s, half ? n + 2 * kReach : n, half ? 1 + kReach : 1);   // 1: the interpolator's point behind
     if (half) halfBand(s, n, fminf(2.0f * (up - 1.0f), 1.0f));   // all of it from 1.5 frames a sample
     // two calls: the packed code's check can't follow a pointer
     if (linear) g.g = readLinear(s, g.ph, g.step, g.g, g.dg, g.pan, mid, side);
@@ -438,7 +435,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             const float *mid = v.mid + (kCtl - v.ctl), *side = v.side + (kCtl - v.ctl);
             float pk = 0.0f;
             for (int j = 0; j < m; ++j) {   // a side is middle +- rest, so the louder is the two sizes together
-                const float c = mid[j], d = r ? side[j] : 0.0f;   // a mono caller gets the middle
+                const float c = mid[j], d = r ? side[j] : 0.0f;
                 pk = fmaxf(pk, fabsf(c) + fabsf(d));
                 l[i + j] += c + d;
                 if (r) r[i + j] += c - d;
@@ -458,16 +455,15 @@ float level(const void* voice) {
     return v.active ? v.lv.rising(v.stage == kAttack, v.vel) : 0.0f;
 }
 
-// Voice units (1 u = one plain lean voice, 5,330 M7 instructions a block), fitted under QEMU (engine.grain,
-// engine.grain.shed) for a held note at note 60: reads, copying out of SDRAM, low-passing. Short or low notes cost less
-// (1.2 u struck 16 times a second, where this says 2.0); a worst block about 1.4 times it.
+// Voice units (1 u = one plain lean voice), fitted under QEMU for a held note at note 60. Short or low notes cost less;
+// a worst block about 1.4 times it.
 __attribute__((optimize("Os"))) float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const float want = lean::fastExp2(P.density), n = want < P.maxOverlap ? want : P.maxOverlap;
     return 0.13f + n * ((P.linear ? 0.175f : 0.27f + 0.06f * P.bentStep) + 0.045f * P.usualStep);
 }
 
-// Rung 0: 2-point reads and no low-pass. Rung 1: at most kShedOverlap grains. Every note still sounds.
+// Rung 0: 2-point reads and no low-pass. Rung 1: at most kShedOverlap grains.
 void shed(void* patch, uint16_t mask) {
     Patch& P = *static_cast<Patch*>(patch);
     if (mask & 1u) P.linear = 1;
@@ -476,10 +472,10 @@ void shed(void* patch, uint16_t mask) {
 
 float tail(const void* patch) { return static_cast<const Patch*>(patch)->tail; }
 
-void init(void*, const HitCtx&) {}   // no arena: the sample is the library's
+void init(void*, const HitCtx&) {}
 
 using core::Display;
-constexpr uint8_t kLv = core::kLive;   // a performance knob
+constexpr uint8_t kLv = core::kLive;
 constexpr ParamDef kParamDefs[kParams] = {
     {"SAMPLE", 0, app::kMaxSamples - 1, 0, Display::Sample, 0, nullptr},
     {"POSITION", 0, 1000, 100, Display::Permille, kLv, nullptr},
@@ -505,7 +501,7 @@ constexpr PageDef kPages[] = {
 
 }   // namespace
 
-// The presets the kernel bounds pin (tests/engines/test_grain.cpp), on built-in samples (app/SampleLib.cpp: 7 Crash, 8
+// The kernel tests use these presets (tests/engines/test_grain.cpp), on built-in samples (app/SampleLib.cpp: 7 Crash, 8
 // Conga, 10 Bass Stab, 6 Hat Open), so they need no card.
 //               SMP  POS SPRAY SCAN SIZE DENS  REV GAIN | TUNE DET SHIM WIDTH ATK  DEC  SUS  REL
 const Preset kPresets[] = {
