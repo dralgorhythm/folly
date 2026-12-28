@@ -14,7 +14,7 @@ constexpr UnitId FindsWoods = 33;
 constexpr UnitId FindsLake = 34;
 constexpr UnitId Theatre = 39;   // where effects are shown (gfx/scenes/Theatre.h)
 constexpr UnitId Porch = 40;   // Evening's other side
-constexpr UnitId RiceHill = 41;   // holds nothing yet (gfx/pages/EmptyPlace.cpp)
+constexpr UnitId RiceHill = 41;   // retired
 constexpr UnitId Forge = 42;   // AMP (gfx/scenes/EffectScenes.h, as the next ones)
 constexpr UnitId CiderPress = 43;   // COMP
 constexpr UnitId SunField = 44;   // PUMP
@@ -33,5 +33,6 @@ constexpr UnitId OpenWater = 73;   // SCOPE (gfx/scenes/Scope.h)
 constexpr UnitId Jetty = 74;   // HARMONY (gfx/pages/Info.cpp)
 constexpr UnitId Pets = 75;   // a cast sheet, no picture (gfx/Pets.h)
 constexpr UnitId Cables = 76;   // gfx/pages/Cables.cpp
+constexpr UnitId EveningLake = 77;   // holds nothing yet (gfx/pages/EmptyPlace.cpp)
 }   // namespace unit
 }   // namespace core

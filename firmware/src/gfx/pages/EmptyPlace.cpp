@@ -1,98 +1,81 @@
 #include <math.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include "core/PictureId.h"
-#include "gfx/Heard.h"
+#include "gfx/Spectrum.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/pages/FxPicture.h"
-#include "gfx/scenes/EffectScenes.h"
+#include "gfx/scenes/Shapes.h"
 #include "views/WorldView.h"
 
-// A place that holds nothing yet: the lane's own sound as a hill in its colour.
+// A place that holds nothing yet: how loud the lane is goes by on the evening lake, the newest at the left.
 namespace gfx::page {
 
 namespace {
-uint32_t hillOf(const Ui& ui) { return mix(kPartHex[ui.part()], 0x1c2c4c, 120); }
+using scenes::kPx;
+constexpr int kCols = kWidth / kPx, kBarCols = 3, kBars = kCols / kBarCols + 1;   // art columns; a bar's last is a gap
+constexpr int kMid = 110 * kPx, kReach = 19 * kPx, kFull = 127;
+constexpr uint32_t kBarsIn50Ms = 3;
+constexpr int kBarSamples = (int)spectrum::kRate / 60;
+constexpr uint32_t kWater = 0x3d4d7c, kPale = 0xfff6de;
+static_assert(kBars <= kWaveCols && (spectrum::kSamples & (spectrum::kSamples - 1)) == 0,
+              "a wave holds them, and the ring wraps by a mask");
 
-constexpr uint32_t kNight = 0x141a34;
-
-// The rice hill's country late in the evening.
-const Backdrop* dusk(const Backdrop* bd) {
-    static Backdrop late;
-    if (!bd) return nullptr;
-    const uint32_t hash = bd->hash * 16777619u + 1u;
-    if (late.hash == hash) return &late;
-    late = *bd;
-    late.hash = hash;
-    const int ground = bd->px[bd->w * bd->h / 2 - 1] & 15;
-    for (int i = 0; i < kBackdropColours; ++i) {
-        const uint16_t c = bd->pal[i];
-        const uint32_t full = (uint32_t)((c >> 11) * 255 / 31) << 16 | (uint32_t)((c >> 5 & 63) * 255 / 63) << 8 |
-            (uint32_t)((c & 31) * 255 / 31);
-        late.pal[i] = rgb565(i == ground ? kNight : mix(0x202c60, full, 120));
+// The loudest of two bars' time (a low note's half cycle is longer than one), `ago` bars back; 0..kFull.
+int loudness(const int16_t* ring, int head, int ago) {
+    const int back = clampi((ago + 2) * kBarSamples, 0, spectrum::kSamples);
+    int peak = 0;
+    for (int k = 0; k < 2 * kBarSamples; ++k) {
+        const int v = ring[(head + spectrum::kSamples - back + k) & (spectrum::kSamples - 1)];
+        if (abs(v) > peak) peak = abs(v);
     }
-    return &late;
+    const float level = (float)peak / 32768.0f;
+    return scenes::nearest((float)kFull * scenes::unit(1.5f * sqrtf(level * sqrtf(level))));
 }
 
+// The bars, kept in gWaves. They go on by whole ones, so what is inside the shape stands still for the display.
+const int8_t* carried(const Ui& ui, uint32_t nowMs) {
+    static uint32_t last;
+    int8_t* const bars = gWaves.a.y;
+    const uint32_t no = (uint32_t)((uint64_t)nowMs * kBarsIn50Ms / 50), key = 0x4500u + (uint32_t)ui.part();
+    if (gWaves.key != key) {
+        gWaves.key = key;
+        memset(bars, 0, kBars);
+        last = no;
+    }
+    const int came = no - last < (uint32_t)kBars ? (int)(no - last) : kBars;
+    last = no;
+    int head = 0, was = bars[0];
+    const int16_t* const ring = ui.laneScope(ui.part(), head);
+    memmove(bars + came, bars, (size_t)(kBars - came));
+    for (int i = came - 1; i >= 0; --i) {
+        const int now = ring ? loudness(ring, head, i) : 0, least = was * 13 / 16;
+        was = now > least ? now : least;   // up at once, down in a slope
+        bars[i] = (int8_t)was;
+    }
+    return bars;
+}
 }   // namespace
 
-const Backdrop* emptyBackdrop() { return dusk(views::backdropOf(core::unit::RiceHill)); }
+const Backdrop* emptyBackdrop() { return views::backdropOf(core::unit::EveningLake); }
 
 void drawEmpty(Canvas& cv, const Ui& ui, const UiFrameState& f) {
-    constexpr int kAcross = kWidth / scenes::kPx, kRise = 78, kFoot = 420, kEachEdge = 5;
-    // art rows a crest rises freely, and the most it gets above that: clear of the names
-    constexpr float kFree = 70.0f, kMost = (float)(kFoot / scenes::kPx - 34) - kFree;
-    constexpr uint32_t kHaze = 0x47497a;
-    const Heard heard = hear(ui, f, 0x4500u, ui.part());
-    const float leap = 1.0f + 0.45f * scenes::ringing(f.moves, 90.0f, 260.0f);
-    int16_t *const top = gColumns.a, *const foot = gColumns.b;
-    for (int x = 0; x < kAcross; ++x) {
-        const float u = (float)x / (float)kAcross;
-        top[x] =
-            (int16_t)(scenes::nearest(82.0f + 3.0f * sinf(5.0f * u + 0.6f) + 1.5f * sinf(13.0f * u)) * scenes::kPx);
-        foot[x] = kHeight;
-        gColumns.pick[x] = 0;
+    constexpr int kCalm = 2;   // px: the lane's colour lies this thin where nothing sounds
+    const int8_t* const bars = carried(ui, f.nowMs);
+    const uint32_t lane = kPartHex[ui.part()];
+    for (const bool core : {false, true}) {
+        for (int i = 0; i < kCols; ++i) {
+            const int h = bars[i / kBarCols] * kReach / kFull;
+            int half = core ? h * 5 / 8 : h > kCalm ? h : kCalm;
+            if (i % kBarCols == kBarCols - 1 || (core && half < kPx)) half = 0;
+            gColumns.a[i] = (int16_t)(kMid - half);
+            gColumns.b[i] = (int16_t)(kMid + half);
+            gColumns.pick[i] = h <= kCalm;
+        }
+        cv.columns(0, gColumns.a, gColumns.b, gColumns.pick, kCols, core ? mix(lane, kPale, 140) : lane,
+                   mix(lane, kWater, 120), kPx);
     }
-    cv.columns(0, top, foot, gColumns.pick, kAcross, kHaze, kHaze, scenes::kPx);
-    for (int x = 0; x < kAcross; ++x) {
-        const float at = (float)x * (float)(Heard::kSpan * 2 - 1) / (float)kAcross;
-        const int i = (int)at;
-        const float left = fmaxf(heard.now(i), heard.rest(i)),
-                    db = left + (at - (float)i) * (fmaxf(heard.now(i + 1), heard.rest(i + 1)) - left);
-        float rows = (db + 72.0f) * (float)kRise / 12.0f * leap / scenes::kPx;
-        if (rows > kFree) rows = kFree + kMost * (rows - kFree) / (rows - kFree + kMost);
-        top[x] = (int16_t)scenes::nearest((float)Canvas::kFine * ((float)kFoot - rows * (float)scenes::kPx));
-    }
-    const uint32_t body = hillOf(ui), edge = mix(kPartHex[ui.part()], kWhite, 150);
-    int16_t* const line = gColumns.b;
-    for (int x = 0; x < kWidth; ++x) {
-        const int i = x / scenes::kPx, next = i + 1 < kAcross ? i + 1 : i;
-        line[x] = (int16_t)(top[i] + (top[next] - top[i]) * (x % scenes::kPx) / scenes::kPx);
-    }
-    cv.line(0, line, kWidth, kEachEdge, edge, kHeight, body, 255);
-    for (int x = 0; x < kAcross; ++x) top[x] = (int16_t)(top[x] / Canvas::kFine);
-    constexpr int kWide = 9;   // columns to each side
-    int sum = 0;
-    for (int i = -kWide; i <= kWide; ++i) sum += kFoot - top[i < 0 ? 0 : i];
-    for (int x = 0; x < kAcross; ++x) {
-        const int shade = kFoot - sum / (3 * (2 * kWide + 1));
-        sum += top[x > kWide ? x - kWide : 0] - top[x + kWide + 1 < kAcross ? x + kWide + 1 : kAcross - 1];
-        foot[x] = (int16_t)(shade > top[x] + kEachEdge ? shade : top[x] + kEachEdge);
-    }
-    for (int x = 0; x < kAcross; ++x) top[x] = foot[x], foot[x] = kHeight, gColumns.pick[x] = Canvas::kLeads;
-    const uint32_t dark = mix(body, kNight, 165);
-    cv.columns(0, top, foot, gColumns.pick, kAcross, dark, dark, scenes::kPx);
-    for (int x = 0; x < kAcross; ++x) {
-        const float side = fabsf((float)x / (float)kAcross - 0.5f) * 2.0f;
-        const int blade = x * 37 % 11 < 4 ? x * 53 % 7 : 0;
-        // in art pixels
-        top[x] = (int16_t)((kHeight / scenes::kPx - 37 -
-                            scenes::nearest(13.0f * side * side + 1.5f * sinf((float)x * 0.11f)) - blade -
-                            (blade ? (int)(4.0f * side) : 0)) *
-                           scenes::kPx);
-        foot[x] = kHeight;
-        gColumns.pick[x] = 0;
-    }
-    cv.columns(0, top, foot, gColumns.pick, kAcross, kNight, kNight, scenes::kPx);
 }
 
 }   // namespace gfx::page
