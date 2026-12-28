@@ -77,6 +77,16 @@ enum class Key : uint8_t {
 };
 static_assert((int)Key::Count <= 32, "a bit a key (PlayKeys::plain)");
 
+// The two keypads, three keys a row from the top, the last alone in the corner. The place in the list is also the key's
+// bit on the keypad's chip, as in the stock firmware (its Global.h).
+constexpr int kKeysABlock = 16;
+inline constexpr Key kLeftKeys[kKeysABlock] = {Key::Stop, Key::Play, Key::Rec,   Key::Add,  Key::Up,   Key::Clear,
+                                               Key::Left, Key::Ok,   Key::Right, Key::Copy, Key::Down, Key::Paste,
+                                               Key::Mute, Key::Fill, Key::StepK, Key::Spare};
+inline constexpr Key kRightKeys[kKeysABlock] = {Key::File, Key::PartK, Key::Glob,  Key::Osc1, Key::Osc2, Key::Sub,
+                                                Key::Flt1, Key::Flt2,  Key::Grit,  Key::Amp,  Key::ModK, Key::Mixer,
+                                                Key::Lane, Key::Info,  Key::SongK, Key::Shift};
+
 #if DBOY_BOARD_SESSION   // for a card's log (board/PassLog.h): the last Key pressed, or 100 + the knob
 inline int gLastControl = -1;
 #endif

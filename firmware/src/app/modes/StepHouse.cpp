@@ -16,7 +16,6 @@ namespace {
 // reaction time: a hand means the note, and the bar, of this long ago
 constexpr uint32_t kReachMs = 200;
 constexpr int kHalf = 8, kHalves = cap::kStepsPerBar / kHalf;
-constexpr int kSlideKey = kLockColour + engines::colour::SLIDE;
 float inBar(float at) { return at - (float)((int)at / cap::kStepsPerBar * cap::kStepsPerBar); }
 // a key is still meant for the bar before
 bool barIsNew(float at, float ms) { return inBar(at) * ms < (float)kReachMs; }

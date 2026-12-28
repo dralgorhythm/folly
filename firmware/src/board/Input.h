@@ -124,7 +124,7 @@ class Input {
     void sampleKnobs();   // from TIM7_IRQHandler, Knob::kHz times a millisecond
 
     // To be checked on the board (docs/BRINGUP.md).
-    static constexpr int kKnobs = 8;
+    static constexpr int kKnobs = cap::kPageKnobs;
     static const uint8_t kKnobOfEncoder[kKnobs];   // encoder number -> knob (0..3 T1..T4, 4..7 B1..B4)
     static const int8_t kDirection[kKnobs];   // +1 or -1
 

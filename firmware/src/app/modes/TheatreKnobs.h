@@ -12,7 +12,7 @@ class MixPages;
 // knob changes only once it rests, so letting the key go early never lands the last clicks on the other layer.
 class TheatreKnobs final : public ModeController {
    public:
-    static constexpr int kKnobs = 8;
+    static constexpr int kKnobs = cap::kPageKnobs;
     TheatreKnobs(Panel& p, FxMode& fx, const MixPages& pages) : p_(p), fx_(fx), pages_(pages) {}
 
     void turned(int i);

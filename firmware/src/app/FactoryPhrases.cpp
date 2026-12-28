@@ -15,7 +15,6 @@ namespace {
 
 constexpr int kPhraseCount = (int)(sizeof(kFactoryPhrases) / sizeof(kFactoryPhrases[0]));
 constexpr uint8_t kVelAccent = 124, kVelHit = 100, kVelGhost = 56;   // X, x, o: as in app/Starters.cpp
-constexpr int kNewGate = 20;
 constexpr int kHoldTrim = 8;   // a quarter step before the next
 
 }   // namespace

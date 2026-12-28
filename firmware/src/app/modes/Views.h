@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "app/PanelState.h"
+#include "core/Capacity.h"
 #include "core/Id.h"
 
 namespace engines {
@@ -41,7 +42,7 @@ enum class Place : uint8_t {
     Count
 };
 
-constexpr int kFacesPerKey = 3;   // a soft ceiling
+using cap::kFacesPerKey;
 
 struct ViewRow {
     Place place;
