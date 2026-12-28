@@ -18,7 +18,7 @@ namespace g = engines::grain;
 
 // As painted, in page pixels.
 constexpr int kSoil = 405, kFar = 300, kPoleX = 831, kPoleY = 150;
-constexpr int kLeft = 80, kBar = 5, kFieldW = kSampleBars * kBar, kTall = 112;
+constexpr int kLeft = 80, kBar = 5, kFieldW = kSampleBars * kBar;
 constexpr Figure kCloud = {5, 4, 104, 43}, kDrop = {113, 4, 6, 12},
                  kCrows[] = {{141, 3, 23, 15}, {171, 9, 23, 15}, {111, 27, 25, 10}},
                  kSits[] = {{197, 61, 26, 29}, {229, 60, 25, 30}, {261, 60, 25, 30}}, kSockRing = {204, 4, 10, 13},

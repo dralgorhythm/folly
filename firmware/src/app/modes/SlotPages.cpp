@@ -16,7 +16,6 @@ using namespace fx::lane;
 namespace {
 constexpr uint32_t kRestMs = 300;
 constexpr int kKnobs = cap::kPageKnobs;
-constexpr int kTop = 4;
 // 0 is EMPTY
 int placeOf(UnitId effect) {
     for (int i = 0; i < count(); ++i)

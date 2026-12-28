@@ -358,7 +358,6 @@ void Panel::pickPut(const Pick& p, int sample) {
         Str<40> lab;
         lab.add("SAMPLE ON STEP ").num(p.step + 1);
         undo_.name(lab.c_str());
-        ps.markLockEdited();
         note = browser_.stepPicked(p, sample);
     }
     say(note);
@@ -422,7 +421,6 @@ void Panel::lockTo(int key, int16_t v, UnitId madeFor) {
     }
     if (!same) return;
     if (!ok) say(lockRefusal(pattern(), pos));
-    ps.markLockEdited();
 }
 
 Toast Panel::lockRefusal(const Ground& g, int pos) {

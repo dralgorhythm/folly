@@ -10,7 +10,7 @@ constexpr int kFlam = 90;   // ms: closer, two hits are one gesture
 constexpr int kOnePulse = 300;   // ms for a single hit
 constexpr uint32_t kLongest = 8000;   // ms: a longer rhythm is over
 constexpr int kMostVel = 127;
-constexpr const char *kNext = "NEXT", *kHeard = "HEARD";   // what the file starts with
+constexpr const char* kNext = "NEXT";   // what the file starts with, until it is heard
 bool reached(uint32_t now, uint32_t at) { return (int32_t)(now - at) >= 0; }
 }   // namespace
 

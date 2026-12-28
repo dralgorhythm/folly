@@ -102,7 +102,7 @@ struct PanelState {
     bool shift = false;
     bool knobKey = false;
 
-    bool lockOn = false, lockEdited = false;
+    bool lockOn = false;
     int lockPat = 0, lockLane = 0, lockIdx = 0;
 
     // the held layer key: its step is selected at once, a turn edits that step, a release taps it or opens its lock
@@ -148,7 +148,6 @@ struct PanelState {
         lockPat = pat;
         lockLane = lane;
         lockIdx = idx;
-        lockEdited = false;
     }
     void moveLock(int pat, int lane, int idx) {
         lockPat = pat;
@@ -156,7 +155,6 @@ struct PanelState {
         lockIdx = idx;
     }
     void closeLock() { lockOn = false; }
-    void markLockEdited() { lockEdited = true; }
 
     // pg < 0 keeps the page. BACK goes to where it came from, except within SOUND and on PLAY.
     void enterMode(Mode m, int pg) {
