@@ -24,6 +24,7 @@ constexpr struct {
 constexpr int kPoses = sizeof kSmith / sizeof *kSmith, kBlows = kPoses - 2;
 constexpr float kRests = 0.0f, kRaised = 1.0f, kFalls = 1.4f;
 constexpr Figure kTiny = {284, 153, 27, 20};
+constexpr Figure kPython = {277, 102, 43, 33}, kTongue = {277, 140, 3, 3};
 constexpr int kFace[] = {114, 123};
 constexpr uint32_t kLitBrick = 0x945038, kLitStone = 0x9c8a84;
 
@@ -213,6 +214,9 @@ void forge(Canvas& cv, const Backdrop* still, const Backdrop* cast, uint32_t lan
         if (cast) cv.figure(x * kPx, y * kPx, f.w, f.h, *cast, f.x, f.y, lane, litLane);
     };
     stands(kTiny, 228, 61);   // before room(): the sides of a large one cover it
+    stands(kPython, 52, 37);
+    // a hit now and then has it taste the air, twice
+    if (moves.slow.ms < 1200 && moves.slow.ms % 600 >= 200 && moves.slow.ms % 600 < 420) stands(kTongue, 95, 44);
     room(cv, g.a.cab);
     fire(cv, g.a, moves.runMs, g.awake);
     if (moves.past[0] < g.sinceMs || heard.opened()) {
