@@ -24,14 +24,6 @@ async function fetched(url) {
 }
 const fetchBytes = async (url) => new Uint8Array(await (await fetched(url)).arrayBuffer());
 
-// A file that is there packed as well (web/tools/pack.py), as it was before: the plain one is for a browser that cannot unpack. `through` sees it as it comes.
-const UNPACKS = typeof DecompressionStream === "function";
-async function fetchPacked(url, type, through = (r) => r.body) {
-  const r = await fetched(UNPACKS ? url + ".packed" : url), body = through(r);
-  return new Response(UNPACKS ? body.pipeThrough(new DecompressionStream("gzip")) : body, { headers: { "content-type": type } });
-}
-const unpackedBytes = async (url) => new Uint8Array(await (await fetchPacked(url, "application/octet-stream")).arrayBuffer());
-
 // bytes into the module for the length of one call
 function withBytes(bytes, fn) {
   const ptr = M._malloc(bytes.length);
@@ -40,7 +32,7 @@ function withBytes(bytes, fn) {
 }
 
 function loadBankIndex() {
-  return bankIndex ??= unpackedBytes("data/banks/index.bin").then((b) => { if (!withBytes(b, M._wb_banks_index)) throw new Error("the bank index does not read"); });
+  return bankIndex ??= fetchBytes("data/banks/index.bin").then((b) => { if (!withBytes(b, M._wb_banks_index)) throw new Error("the bank index does not read"); });
 }
 
 async function fetchBank(b) {
@@ -97,11 +89,10 @@ function cstr(s) {
 // The module, compiled as it comes, and how much has come, so the page can say so: on a slow line this is most of the wait. `total` is 0 when the server
 // packs the file on its way (it says only that size).
 async function fetchModule(url) {
-  return WebAssembly.compileStreaming(fetchPacked(url, "application/wasm", (r) => {
-    const total = r.headers.get("content-encoding") ? 0 : +r.headers.get("content-length") || 0;
-    let got = 0;
-    return r.body.pipeThrough(new TransformStream({ transform(part, out) { got += part.length; postMessage({ ev: "loading", got, total }); out.enqueue(part); } }));
-  }));
+  const r = await fetched(url), total = r.headers.get("content-encoding") ? 0 : +r.headers.get("content-length") || 0;
+  let got = 0;
+  const counted = r.body.pipeThrough(new TransformStream({ transform(part, out) { got += part.length; postMessage({ ev: "loading", got, total }); out.enqueue(part); } }));
+  return WebAssembly.compileStreaming(new Response(counted, { headers: { "content-type": "application/wasm" } }));
 }
 
 // each file of a pack (web/tools/make_data.py): u8 name length, name, u16 size, bytes
@@ -168,11 +159,11 @@ onmessage = async (e) => {
   try {
     switch (m.cmd) {
       case "init": {
-        const library = unpackedBytes("data/prs.bin");   // (asked for with the module, not after it)
+        const library = fetchBytes("data/prs.bin");   // (asked for with the module, not after it)
         library.catch(() => {});                      // (loadLibrary says what went wrong)
-        const samples = unpackedBytes("data/samples/index.bin");
+        const samples = fetchBytes("data/samples/index.bin");
         samples.catch(() => {});
-        const kits = unpackedBytes("data/kits.bin");
+        const kits = fetchBytes("data/kits.bin");
         kits.catch(() => {});
         const kept = Keep.open();
         const code = await fetchModule("drumboy.wasm");

@@ -37,4 +37,3 @@ target_compile_options(drumboy PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_options(drumboy PRIVATE -sMODULARIZE=1 -sEXPORT_NAME=createDrumboy -sENVIRONMENT=worker,node -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=96MB -sSTACK_SIZE=2MB
     -sFILESYSTEM=0 -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPF32,UTF8ToString -sEXPORTED_FUNCTIONS=_malloc,_free)
 set_target_properties(drumboy PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/www)
-add_custom_command(TARGET drumboy POST_BUILD COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tools/pack.py $<TARGET_FILE_DIR:drumboy>/drumboy.wasm VERBATIM)   # what the page loads
