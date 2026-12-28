@@ -363,7 +363,7 @@ void longHolds() {
 void chordsOnTheirPage() {
     Rig r;
     start(r);
-    r.shiftKey(Key::Info);
+    r.turnedOnPage(Key::Info, KeysAre::Chords);
     const int sel = r.ui->sel();
     const auto slots = [&] {
         const app::Progression& p = r.pj->grounds[0].prog;
@@ -988,7 +988,7 @@ void borrowedUnderALock() {
     start(r);
     Ground& g = r.pj->grounds[0];
     setSource(g.lanes[r.ui->sel()], SRC_STEPS);
-    r.shiftKey(Key::Sub);
+    r.turnedOnPage(Key::Sub, KeysAre::Steps);
     r.ui->layerDown(0);
     wait(r, 50);
     r.key(Key::Flt1);
@@ -1005,7 +1005,7 @@ void stepKept() {
     start(r);
     r.key(Key::Lane);
     setSource(r.pj->grounds[0].lanes[r.ui->sel()], SRC_STEPS);
-    r.shiftKey(Key::Sub);
+    r.turnedOnPage(Key::Sub, KeysAre::Steps);
     r.ui->layerDown(7);
     wait(r, 50);
     r.ui->layerUp(7);

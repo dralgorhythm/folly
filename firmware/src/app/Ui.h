@@ -99,14 +99,19 @@ class Ui : public Panel, public ViewSource, private SongHost {
     const StepMode& stepMode() const { return stepMode_; }
     bool waitsForBar(int lane) const { return sourceMode_.waitsForBar(lane); }
     KeysAre keysAre() const {
-        if (holds_.borrow == Key::Sub && keysFit(KeysAre::Steps)) return KeysAre::Steps;
-        if (holds_.borrow == Key::Osc2 && keysFit(KeysAre::Notes)) return KeysAre::Notes;
-        return keysFit(turned_) ? turned_ : KeysAre::Lanes;
+        if (holds_.borrow == Key::Sub && ps.mode == Mode::Step) return KeysAre::Steps;
+        if (holds_.borrow == Key::Osc2 && (ps.mode == Mode::Notes || forkStays())) return KeysAre::Notes;
+        if (ps.lockOn && PanelState::modeLocksOnPages(ps.mode))
+            return KeysAre::Lanes;   // the keys pick the lock's step
+        return turned_ != KeysAre::Doors || doorsHere() ? turned_ : KeysAre::Lanes;
     }
     bool keysLentOut() const {
         return muteDown_ || holds_.verb != Key::Count || handHeld() || fxDown_ || infoDown_ || holds_.grounds;
     }
-    bool doorsHere() const { return keysFit(KeysAre::Doors); }
+    bool hasDoors(int slot) const;
+    bool doorsHere() const {
+        return hasDoors(worldMode_.slot());
+    }   // the World that WORLD shows, whatever page is open
     // `there`: it has something; `on`: marked or playing
     struct KeyName {
         Str<8> name;
@@ -114,8 +119,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     };
     bool keyName(int i, KeyName& out) const;   // false: the keys are lanes or notes (keyHeard)
     KeysAre keysTurned() const { return turned_; }
-    // a lane held to turn its knob with others must not strike
-    bool keysOnlyPick() const { return ps.mode == Mode::Mixer || wholeMix(); }
+    // a lane held to turn its knob with others must not strike; SCOPE is one lane's sound, so there it does
+    bool keysOnlyPick() const { return wholeMix() || (ps.mode == Mode::Mixer && mixPages().page() != MixPages::Scope); }
     bool keysOn() const { return keysHere() && !keysLentOut(); }
     int keyNote(int i) const;   // -1: none
     int keyHeard(int i) const;   // keyNote as an IN KEY lane plays it
@@ -186,6 +191,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
 
     void cells(Cell out[8]) const;
     bool worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const override;
+    bool slotView(int slot, worlds::SlotView& out) const;
     const WorldSetup& worldSetup(int slot) const override;
     int worldLane(int slot, int channel) const override;
     uint16_t rest() const override;
@@ -888,9 +894,10 @@ class Ui : public Panel, public ViewSource, private SongHost {
     uint16_t keysUp_ = 0;   // of those: up, the sequencer not told
     void keysEnds();
     PlayKeys keys_;
-    KeysAre turned_ = KeysAre::Lanes;   // until the same nine dots + key again, L, or a page they don't fit
+    KeysAre turned_ = KeysAre::Lanes;   // on every page, until the same nine dots + key again, or L
     bool turnSpent_ = false;   // the nine dots still down did that: the lane keys act as if they were up
-    bool keysFit(KeysAre k) const;
+    // the fork held plays notes here, without a look at NOTES
+    bool forkStays() const { return PanelState::modeHasKeys(ps.mode) && !wholeMix(); }
     void turnKeys(KeysAre to);
     void keysBack(bool lightsToo);
     void keysFollow();

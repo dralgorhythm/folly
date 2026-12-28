@@ -47,7 +47,7 @@ void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, c
     const float up = gone > 500 ? 1.0f : inUnit((float)gone / 70.0f),
                 down = gone > 500 ? 1.0f : inUnit((float)gone / 150.0f);
 
-    const int struck = off || !f.tp.playing ? -1 : f.hitSlice & 0x7f,
+    const int struck = off || !f.plays ? -1 : f.hitSlice & 0x7f,
               held = edit           ? clampi(ui.sliceSel(), 0, m.count - 1)
         : pg[SLC_SLICE] > 0 && !off ? (pg[SLC_SLICE] - 1) % m.count
                                     : -1;

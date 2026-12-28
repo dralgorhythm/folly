@@ -33,7 +33,7 @@ struct Hands : Rig {
         }
         ui->layerDown(l);
         ui->layerUp(l);
-        shiftKey(Key::Sub);
+        turnedOnPage(Key::Sub, KeysAre::Steps);
         rests();
         if (!playing) return;
         play(1);
@@ -274,7 +274,7 @@ void wrongOrder() {
     h.ms(50);
     CHECK(!stepOn(h.st(4, 0)) && stepOn(h.st(0, 4)), "held first: lane 5");
     Hands n(0);   // on NOTES a key is no step: the right note replaces the wrong one, however close
-    n.shiftKey(Key::Osc2);
+    n.turnedOnPage(Key::Osc2, KeysAre::Notes);
     n.press(Key::Right);
     n.ui->layerDown(3);
     n.ms(60);
@@ -328,7 +328,7 @@ void legato() {
         for (const int over : {-20, 10, 30}) {
             Hands h(0);
             for (int i = 0; i < kMaxSteps; ++i) setStepOn(h.st(0, i), false);
-            h.shiftKey(Key::Osc2);
+            h.turnedOnPage(Key::Osc2, KeysAre::Notes);
             h.press(Key::Rec);   // (stopped with REC on: a key writes the step after the last)
             const int white[] = {0, 2, 4, 5, 7, 9, 11, 12};
             const int tune[] = {2, 4, 6, 4, 2, 0};

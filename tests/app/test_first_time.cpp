@@ -44,7 +44,8 @@ void shifted(Rig& r, Key k) {
     wait(r, 500);
 }
 void tapNotes(Rig& r) {
-    if (r.ui->mode() != Mode::Step || r.ui->keysAre() != KeysAre::Steps) shifted(r, Key::Sub);
+    if (r.ui->mode() != Mode::Step) press(r, Key::Sub);
+    if (r.ui->keysAre() != KeysAre::Steps) shifted(r, Key::Sub);
     for (int i = 0; i < 5; ++i) {
         r.ui->layerDown(i);
         r.ui->layerUp(i);

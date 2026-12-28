@@ -21,7 +21,7 @@ struct Hands : Rig {
         if (sliced) pj->sounds[l].params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] = SLICE_STEP;
         ui->layerDown(l);
         ui->layerUp(l);
-        shiftKey(Key::Sub);
+        turnedOnPage(Key::Sub, KeysAre::Steps);
         wait(400);
     }
     void wait(int ms) {
@@ -59,7 +59,7 @@ struct Hands : Rig {
     // ... with its first hit picked
     void notes(bool hit = true) {
         if (!ui->noteKeys()) {
-            shiftKey(Key::Osc2);
+            turnedOnPage(Key::Osc2, KeysAre::Notes);
             wait(60);
         }
         if (hit) press(Key::Right);

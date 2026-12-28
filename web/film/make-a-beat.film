@@ -10,13 +10,15 @@ press PLAY
 shows NOTHING TO PLAY
 bars 1
 roll
-say An empty song. Tap {LANE 1}, the kick, then hold {SHIFT} and press {STEPS}.
+say An empty song. Tap {LANE 1}, the kick, and press {STEPS}. Then hold {SHIFT} and press {STEPS} again.
 press LANE 1
+wait 0.6
+press STEPS
+on STEPS
 wait 0.6
 hold SHIFT
 wait 0.3
 press STEPS
-on STEPS
 let SHIFT
 wait 0.6
 say The lane keys are its steps now. Put the kick on 1 and 5.

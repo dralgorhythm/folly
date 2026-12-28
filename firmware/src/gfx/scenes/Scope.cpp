@@ -32,6 +32,7 @@ struct Kept {
     float top, seenTop, level, pan, echo, room, sway, bob, high, lit, sinking;
     float run, swell;
     float owed;   // ms of sound in no column yet
+    float sails;   // where the boat is, in columns
     // over each two of the panel's tiles: how much its land is raised, and Ages::behind() then
     float raised[kPairs];
     uint8_t behind[kPairs];
@@ -79,7 +80,7 @@ struct Ages {
 };
 
 void hearLand(Kept& k, const ScopeIn& in, float dtMs, float bow) {
-    const int now = (int)(in.through * (float)kAcross) % kAcross;
+    const int now = (int)k.sails % kAcross;
     const int n = k.last < 0 ? 0 : wrap(now - k.last), from = k.last < 0 ? now : k.last;
     k.last = now;
     k.owed += dtMs;
@@ -407,7 +408,8 @@ void nearWater(Canvas& cv, Kept& k, const ScopeIn& in, float dtMs, float bow) {
 void scope(Canvas& cv, const ScopeIn& in) {
     Kept& k = kept();
     const uint32_t gone = in.nowMs - k.ms;
-    if (gWaves.key != kKey || gone > 2000u) {
+    // stopped, nothing is drawn between two notes played by hand: the land waits for the next
+    if (gWaves.key != kKey || (gone > 2000u && in.playing)) {
         gWaves.key = kKey;
         memset(&land(), 0, sizeof(Land));
         memset(&k, 0, sizeof k);
@@ -444,7 +446,11 @@ void scope(Canvas& cv, const ScopeIn& in) {
     to(k.run, in.playing || k.trace.bright() > 0.05f ? 1.0f : 0.0f, 400.0f);   // after STOP it comes to rest
     if (k.run > 0.02f) k.swell += k.run * dt / 133.0f;
     const float bow = 1.0f - 0.75f * in.pump * in.duck;
-    if (in.playing) hearLand(k, in, dt, bow);
+    // stopped, a sound played by hand sails the boat on at the song's pace, and it lies still in silence
+    const bool sails = in.playing || in.loud > 0.001f;
+    if (in.playing) k.sails = in.through * (float)kAcross;
+    else if (sails) k.sails = fmodf(k.sails + dt * (float)kAcross * fmaxf(in.bpm, 10.0f) / 480000.0f, (float)kAcross);
+    if (sails) hearLand(k, in, dt, bow);
     to(k.seenTop, k.top, 350.0f);
     k.trace.hear(in.ring, in.head, dt);
 
@@ -471,7 +477,7 @@ void scope(Canvas& cv, const ScopeIn& in) {
         for (int i = 0; i < kAcross; ++i) land().stood[i] = (uint8_t)work().here[i];
 
     to(k.bob, fminf(1.0f, in.loud / k.top), 115.0f);
-    const int lift = in.playing ? whole(1.6f * k.bob) : 0;
+    const int lift = whole(1.6f * k.bob);
     for (int side = 0; side < 2; ++side) {
         const int x = age.at + 6 - side * kAcross;
         boat(cv, x, kSea / kPx + 1 - lift, in.c);

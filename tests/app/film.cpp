@@ -67,7 +67,7 @@ void hands(Rig& r, const char* script, int ms) {
         else if (what[0] == '-' && !n) r.key(Key::Down);
         else if (*what == '<' || *what == '>') r.key(*what == '<' ? Key::Left : Key::Right);
         else if (*what == 's') r.key(Key::Sub);
-        else if (*what == 'd') r.shiftKey(Key::Sub);
+        else if (*what == 'd') r.stepNext();
         else if (*what == 'r') r.key(Key::Clear);
         else if (*what == 'p') r.key(Key::Play);
         else if (n > 0) r.ui->layerDown(n - 1);

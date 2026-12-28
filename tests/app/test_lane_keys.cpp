@@ -1,14 +1,17 @@
 // The ten lane keys are the lanes, on every page. Every key on every page of every key, stopped and playing, with REC
-// and without: a plain press picks the lane and plays it (on the mix it only picks), nine dots and a press picks it in
-// silence, and neither writes anything without REC. They change only while another key is held, or when nine dots with
-// STEPS, the fork, I or the wave turns them, and they come back.
+// and without: a plain press picks the lane and plays it (on the mix it only picks, but for SCOPE), nine dots and a
+// press picks it in silence, and neither writes anything without REC. They change only while another key is held, or
+// when nine dots with STEPS, the fork, I or the wave turns them: on any page, which stays, until the same again or
+// HOME.
 //   ctest --test-dir tests/build -R '^lane_keys$'
 #include <stdio.h>
 
 #include <string>
 
+#include "app/KeyMap.h"
 #include "app/LedRules.h"
 #include "app/ProjectMark.h"
+#include "app/StepNote.h"
 #include "ScreenStates.h"
 
 using namespace app;
@@ -77,7 +80,8 @@ void page(const ViewRow& row, int face, bool playing) {
         const std::string who = nameOfPage(row, face, playing) + ": key " + std::to_string(i + 1);
         const Place at = r.ui->place();
         const uint32_t song = r.mark();
-        const bool mix = r.ui->mode() == Mode::Mixer || r.ui->wholeMix();
+        const bool mix =
+            (r.ui->mode() == Mode::Mixer && r.ui->mixPages().page() != MixPages::Scope) || r.ui->wholeMix();
         r.lane(i);
         const int heard = r.struck();
         ok(r.ui->sel() == i, who + " picks its lane");
@@ -94,7 +98,67 @@ void page(const ViewRow& row, int face, bool playing) {
     }
 }
 
-// A page's way in, and its way back
+// Turned on and off again with nine dots, on every page there is: the page never changes
+void stays() {
+    static constexpr struct {
+        Key key;
+        KeysAre are;
+    } kTurns[] = {{Key::Sub, KeysAre::Steps}, {Key::Osc2, KeysAre::Notes}, {Key::Info, KeysAre::Chords}};
+    for (int v = 0; v < kViewCount; ++v)
+        for (int face = 0; face < 8; ++face)
+            for (const bool playing : {false, true}) {
+                if (kViews[v].place == Place::Rec) continue;
+                for (const auto& t : kTurns) {
+                    Hands r;
+                    if (!open(r, kViews[v], face, playing)) break;
+                    const Place at = r.ui->place();
+                    const int on = r.ui->face();
+                    const bool gold = r.ui->wholeMix();
+                    const auto here = [&] {
+                        return r.ui->place() == at && r.ui->face() == on && r.ui->wholeMix() == gold;
+                    };
+                    const std::string who =
+                        nameOfPage(kViews[v], face, playing) + ": nine dots + " + app::keymap::capOf(t.key);
+                    r.with(Key::Shift, t.key);
+                    ok(here() && r.ui->keysAre() == t.are, who + " turns the keys, and the page stays");
+                    const int was = r.ui->sel();
+                    const bool stepsOwn = ownsSteps(r.ui->lane());
+                    r.struck();
+                    const uint32_t song = r.mark();
+                    r.lane(2);
+                    r.rest();
+                    ok(r.ui->sel() == was && here(), who + ": a key picks no lane and opens nothing");
+                    ok(t.are == KeysAre::Notes       ? r.struck() == 99
+                           : t.are == KeysAre::Steps ? r.mark() != song || !stepsOwn
+                                                     : r.mark() == song,
+                       who + ": and it does what it says");
+                    r.with(Key::Shift, t.key);
+                    ok(here() && r.ui->keysAre() == KeysAre::Lanes, who + " again: lanes, and the page stays");
+                }
+            }
+}
+
+// Doors: from any page, if a World of the Ground has some
+void doors() {
+    for (const Place p : {Place::Home, Place::Excite, Place::Mix, Place::Step}) {
+        Hands r;
+        open(r, viewOf(p), 0, false);
+        const std::string who = std::string(viewOf(p).name) + ": nine dots + the wave";
+        for (WorldSetup& w : r.pj->grounds[r.tp.pat].worlds) w.type = core::kNoUnit;
+        r.with(Key::Shift, Key::Osc1);
+        ok(r.ui->place() == p && r.ui->keysAre() == KeysAre::Lanes, who + ", no World: nothing turns, the page stays");
+        r.pj->grounds[r.tp.pat].worlds[1].type = core::unit::Switchyard;
+        r.with(Key::Shift, Key::Osc1);
+        ok(r.ui->place() == p && r.ui->keysAre() == KeysAre::Doors, who + ": its doors, and the page stays");
+        r.with(Key::Shift, Key::Osc1);
+        ok(r.ui->place() == p && r.ui->keysAre() == KeysAre::Lanes, who + " again: lanes, and the page stays");
+        r.with(Key::Shift, Key::Osc1);
+        r.pj->grounds[r.tp.pat].worlds[1].type = core::kNoUnit;
+        r.rest();
+        ok(r.ui->keysAre() == KeysAre::Lanes, who + ": the World gone, lanes");
+    }
+}
+
 void turned() {
     static constexpr struct {
         Key key;
@@ -113,9 +177,9 @@ void turned() {
             {
                 Hands r;
                 start(r);
-                ok(r.ui->keysAre() == t.are && r.ui->place() == t.at, who + ": its page, and its keys");
+                ok(r.ui->keysAre() == t.are && r.ui->place() == Place::Home, who + ": its keys, on HOME");
                 r.with(Key::Shift, t.key);
-                ok(r.ui->keysAre() == KeysAre::Lanes && r.ui->place() == t.at, who + " again: lanes, on the same page");
+                ok(r.ui->keysAre() == KeysAre::Lanes && r.ui->place() == Place::Home, who + " again: lanes");
             }
             {
                 Hands r;
@@ -130,7 +194,7 @@ void turned() {
                 start(r);
                 r.press(Key::Mixer);
                 r.press(viewOf(t.at).key);
-                ok(r.ui->keysAre() == KeysAre::Lanes, who + ": another page ends it");
+                ok(r.ui->keysAre() == t.are, who + ": it goes along to other pages");
             }
             {
                 Hands r;
@@ -180,18 +244,14 @@ void turned() {
                    who + ": nine dots picks a lane in silence there too");
             }
         }
-    Hands r;   // notes come along to the pages of the sound, and not to the mix
+    Hands r;
     open(r, viewOf(Place::Excite), 0, false);
     r.with(Key::Shift, Key::Osc2);
     ok(r.ui->place() == Place::Excite && r.ui->keysOn(), "nine dots + the fork on EXCITE: the page stays");
-    for (const Key k : {Key::Flt2, Key::Grit, Key::Amp, Key::ModK, Key::PartK, Key::Osc2}) {
+    for (const Key k : {Key::Flt2, Key::Grit, Key::Amp, Key::ModK, Key::PartK, Key::Osc2, Key::Mixer}) {
         r.press(k);
         ok(r.ui->keysOn(), std::string("notes come along to ") + viewOf(r.ui->place()).name);
     }
-    r.press(Key::Mixer);
-    ok(!r.ui->keysOn(), "not to MIX");
-    r.press(Key::Flt1);
-    ok(!r.ui->keysOn(), "and they don't come back by themselves");
 }
 
 void held() {
@@ -328,6 +388,8 @@ int main() {
             for (const bool playing : {false, true}) page(kViews[v], face, playing);
         }
     ok(pages > 30, "every page was opened: " + std::to_string(pages));
+    stays();
+    doors();
     turned();
     held();
     written();
