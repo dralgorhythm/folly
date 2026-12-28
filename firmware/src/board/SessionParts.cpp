@@ -911,4 +911,11 @@ bool PartTour::step(app::Ui& ui, app::Project& pj, app::Transport& tp, uint32_t 
     return ended_;
 }
 
+void playLiveSong(app::Ui& ui, app::Project& pj, app::Transport& tp) {
+    Panel p{ui, pj, tp};
+    song(p, "LEMON SODA");
+    app::makeSound(pj.sounds[kLivePrismLane], core::unit::Prism, engines::paramsOf);
+    app::refreshIdle(pj);
+}
+
 }   // namespace board

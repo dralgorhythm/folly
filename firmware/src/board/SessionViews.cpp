@@ -77,7 +77,7 @@ constexpr View kEngines[] = {
     {"CABLES, LANES", 6, app::Key::File, 1, 0, false, 0, 200, 4, true},
     {"CABLES, TAUGHT", 6, app::Key::File, 2, 0, false, 0, 200, 4, true},
 };
-constexpr int kPrismLane = 4, kStringLane = 5;
+constexpr int kPrismLane = kLivePrismLane, kStringLane = 5;
 constexpr View kLive[] = {
     {"LIVE HOME", 0, app::Key::Lane, 0, 0, false, 5, 50, 40},
     {"LIVE SCOPE", kStringLane, app::Key::Mixer, 1, 0, false, 0, 50, 40},
@@ -126,15 +126,6 @@ void makeEnginesScene(app::Project& pj) {
     for (core::UnitId e : kOnLane) app::makeSound(pj.sounds[l++], e, engines::paramsOf);
     pj.sounds[l] = sampler;
     pj.sounds[l].mute = 0;
-    app::refreshIdle(pj);
-}
-
-void makeLiveScene(app::Project& pj) {
-    int i = 0;
-    while (i < app::kFactoryProjects - 1 && strcmp(app::factoryProjectName(i), "LEMON SODA") != 0) ++i;
-    app::makeFactoryProject(i, pj);
-    for (app::Sound& s : pj.sounds) s.mute = 0;
-    app::makeSound(pj.sounds[kPrismLane], core::unit::Prism, engines::paramsOf);
     app::refreshIdle(pj);
 }
 

@@ -28,7 +28,7 @@ A person is a few round shapes in space, seen three-quarters on and lit by one l
 6. **Nothing passes before the face** but a pipe at the lips. The arm that swings is the far one. An arm on the far side of a thing goes behind it, and only the hand is drawn again on top.
 
 The animals stand in the same light (`pets.py`). Charlie, SANDPILE's leopard gecko, and Snake, the ball python over AMP's fire, have painters of their own, `gecko.py` and `ball_python.py`; each lives in that one place.
-The birds that sit still are real ones of northern Minnesota, small and at the side, a few kinds in a flock: `birds.py` has who is where, how big and in whose light.
+The birds that sit still are real ones of northern Minnesota, small and at the side, a few kinds in a flock: `birds.py` has who is where, how big and in whose light. A bird in the air flies (`gfx/Flights.h`), and those at RESONATOR's feeder come and go.
 The other wild animals are Minnesota's too, one kind to a place, still or in the page's cast: `animals.py`.
 
 ## Small and large

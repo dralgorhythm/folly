@@ -172,6 +172,54 @@ int curtain(const Sheet& to, const State& s) {
     return hem;
 }
 
+// Who comes to the feeder (tools/art/birds.py COMPANY): a cell each, its feet on the cell's last row.
+enum Bird {
+    CHICKADEE,
+    PECKS,
+    FLIES,
+    FLIES_DOWN,
+    GOLDFINCH,
+    CARDINAL = 6,
+    DOWNY = 8,
+    SPARROW = 10,
+    JUNCO = 12,
+    CHIPMUNK = 14
+};
+void bird(Canvas& cv, const Backdrop& cast, int cell, int x, int foot, int flip = 0) {
+    constexpr int kEvery = 14, kW = 12, kH = 11;
+    cv.figure(x * kPx, (foot - kH) * kPx, kW, kH, cast, 2 + kEvery * cell, 96 - kH, 0, 0, flip);
+}
+// Each has its turn at a slow act, and is back in its place by the end of it.
+void company(Canvas& cv, const Backdrop& cast, const Moves& moves) {
+    const uint32_t whose = moves.slow.n % 3, ms = moves.slow.ms, tap = moves.quick.ms;
+    const auto pecks = [&](uint32_t who, uint32_t from) {
+        const uint32_t in = ms - from;
+        return whose == who && in < 1500u && in / 170u % 3u == 1u;
+    };
+    const auto hops = [&](uint32_t who, uint32_t at) { return whose == who && ms - at < 100u ? 2 : 0; };
+    bird(cv, cast, GOLDFINCH + pecks(1, 150), 268, 54);
+    bird(cv, cast, DOWNY + (tap < 540u && tap / 60u % 2u == 1u), 267, 78, Canvas::kMirror);
+    bird(cv, cast, CARDINAL + (whose == 2 && ms < 900u && ms / 150u % 3u == 1u), 262, 92);
+    bird(cv, cast, SPARROW + pecks(2, 700), 218, 92 - hops(2, 400));
+    bird(cv, cast, SPARROW + pecks(1, 500), 228, 92 - hops(1, 300), Canvas::kMirror);
+    bird(cv, cast, JUNCO + pecks(1, 900), 241, 92 - hops(1, 700));
+    bird(cv, cast, CHIPMUNK + (whose != 1 && ms < 1920u && ms / 120u % 2u == 1u), 182, 92);
+
+    // it takes a seed, goes round by the sun to eat it on the wall, and comes back for the next
+    constexpr uint32_t kOff = 350, kFlight = 600, kBack = 1850;
+    const bool out = whose == 0 && ms - kOff < kBack - kOff, back = whose == 0 && ms - kBack < kFlight;
+    const uint32_t in = ms - (back ? kBack : kOff);
+    if ((out && in < kFlight) || back) {
+        const float u = (float)in / (float)kFlight, q = back ? 1.0f - u : u;
+        bird(cv, cast, FLIES + (int)(in / 65u % 2u), nearest(248.0f + 3.0f * q - 30.0f * sinf(kPi * q)),
+             nearest(54.0f + 38.0f * q * q), u < 0.5f ? 0 : Canvas::kMirror);
+    } else if (out) {
+        bird(cv, cast, in / 140u % 3u == 1u ? PECKS : CHICKADEE, 251, 92);
+    } else {
+        bird(cv, cast, whose == 0 && ms < kOff && ms > 120u ? PECKS : CHICKADEE, 248, 54, Canvas::kMirror);
+    }
+}
+
 }   // namespace
 
 void windowSill(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float dtMs, const Sill& to,
@@ -206,6 +254,7 @@ void windowSill(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, fl
         cv.figure((kSunX - kSun.w / 2) * kPx, (y - kSun.h / 2) * kPx, kSun.w, kSun.h, *cast, kSun.x, kSun.y,
                   mix(0xfffae8, c, 150), 0);
         cv.figure(kHillsX * kPx, kHillsY * kPx, kHills.w, kHills.h, *cast, kHills.x, kHills.y, 0, 0);
+        company(cv, *cast, moves);
     }
 
     float sings[Sill::kBottles];   // in eighths: a quiet one is not sent again

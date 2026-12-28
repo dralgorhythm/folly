@@ -39,13 +39,13 @@
   <div class="stop"><h2>Engines</h2>
   <p class="txt">The engine makes the lane's sound. It can be a drum, a bell, a bowed string or a sample. Tap one to hear it.</p>
   <div class="tiles">{{engines}}</div></div>
-  <div class="stop"><h3>{{chip:COLOUR}} Colour</h3>
+  <div class="stop"><h3>Colour</h3>
   <p class="txt">Makes the sound darker, brighter or dirtier.</p>
   {{eight:COLOUR}}</div>
-  <div class="stop"><h3>{{chip:FX}} Effects</h3>
+  <div class="stop"><h3>Effects</h3>
   <p class="txt">Makes it echo, wobble or fall apart. Up to {{n:lane effects}} on a lane, {{n:running effects}} in a song.</p>
   <div class="tiles">{{laneEffects}}</div></div>
-  <div class="stop"><h3>{{chip:MIX}} Its place in the mix</h3>
+  <div class="stop"><h3>Its place in the mix</h3>
   <p class="txt">How loud the lane is, how far left or right, and how far back. On the mix page the lanes are hills, with yours in front.</p>
   {{eight:MIX}}</div>
 </div></section>
@@ -57,7 +57,7 @@
   <div class="stop"><h3>Rooms</h3>
   <p class="txt">They share one room too, so ten separate sounds feel like one band.</p>
   <div class="tiles six">{{rooms}}</div></div>
-  <div class="stop"><h3>{{chip:SHIFT}}{{chip:MIX}} The whole mix</h3>
+  <div class="stop"><h3>The whole mix</h3>
   <p class="txt">The same kind of knobs, for everything at once. Make the whole song darker, wider, tighter or louder.</p>
   {{eight:WHOLE MIX/MIX}}</div>
   <div class="stop last"><h3>Out</h3>
@@ -142,9 +142,9 @@
     <p>Demo, two hours, 22 Dec <b>no dropouts</b></p>
   </div>
   <h3 class="sub">Signal flow</h3>
-  <p class="txt">Solid lines are sound. Dashed lines are notes and control.</p>
-  <figure class="flow" role="img" aria-label="Signal flow. In each lane: steps, a world, keys or MIDI play an engine or the sampler, then filter, drive, bits and rate, three effects, low cut, EQ, compressor and width, pan and level. All ten lanes go to the mix and to effects A and B, which come back into it. The mix goes through filter, repeat or tape, then drive, bits and rate, low cut, mono low and EQ, compressor, width, main level and limiter, to the output.">{{flow}}</figure>
-  <p class="txt">Pump is a sidechain: one lane's hits push the others down. Effects A and B can each be the delay, the reverb or the chorus.</p>
+  <p class="txt">The thick line is the sound. Thin lines are sends and side routes, and dashed ones are notes and control.</p>
+  <figure class="flow" role="img" aria-label="Signal flow. In each of the ten lanes, steps, a phrase, a world, keys or MIDI play an engine or the sampler. Then come filter, drive, bits, rate, three effects, low cut, EQ, compressor, width, pan and level. Pump, a sidechain, turns the level down. Movers reach the engine, the filter, the effects, everything from low cut to level, and the sends. After the level, two sends feed effects A and B, a delay and a reverb, and the delay can feed the reverb. The lanes and both effects are summed into the mix. The mix goes through filter, repeat or tape, which the lows can go round, then drive, bits, rate, low cut, mono low, EQ, compressor, width, main level and limiter. Movers of its own reach the filter, EQ and width. The line input joins before the output. The recorder takes the line input or the output.">{{flow}}</figure>
+  <p class="txt">The sends are post-fader, so they pump with the lane, and any lane can key the pump. A and B start as a delay and a reverb, and either can be a chorus instead. The delay can also feed the reverb, by an amount a mover can turn.</p>
 </div></section>
 </main>
 <footer class="foot"><div class="in">

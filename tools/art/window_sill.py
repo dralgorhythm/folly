@@ -2,7 +2,7 @@
 """RESONATOR's place: old bottles on a window sill, late in the afternoon. python3 window_sill.py OUT.png CAST.png, then
 tools/bake_backdrop.py each to tests/board/backdrops/sill.nbd and sill_cast.nbd. firmware/src/gfx/scenes/WindowSill.cpp
 works out the bottles, their light on the table and the curtain, and has SILL, SUNX and the window's left edge too. The
-cast: the sun and its two glows, the hills that hide it, and Milo.
+cast: the sun and its two glows, the hills that hide it, Milo, and who comes to the feeder.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from cast import *; import birds; import pets
@@ -55,4 +55,7 @@ if __name__ == '__main__':
     for x, r in ((100, 9.7), (125, 14), (158, 19)): s.m((s.xx - x) ** 2 + (s.yy - 22) ** 2 < r * r, LANE)
     x, y, w, h = BEHIND; part = out[y:y + h, x:x + w]
     for c, to in ((FAR, 9), (HILL, 10), (NEAR, 11)): s.a[50:50 + h, 2:2 + w][part == c] = to
+    # who comes to the feeder, a cell each
+    s.pal[12:] = [hexc(c) for c in (0xd03a30, 0xf0c840, 0x84502c, 0xd8a870)]
+    for k, bird in enumerate(birds.COMPANY): birds.stamp(s, bird, (2 + 14 * k, 96, 0), birds.PLACES['sill'], range(4, 16), {}, 0)
     s.save(sys.argv[2])
