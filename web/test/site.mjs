@@ -24,7 +24,11 @@ const pending = new Map(), problems = [], dialogs = [];
 let leavePage = true;
 // CI builds the site without the release files (the manual's PDF: tools/make_manual.sh makes it); every other check still runs
 const noDownloads = !!process.env.NEMESIS_NO_DOWNLOADS;   // what a page's "leave this page?" question is answered
-const call = (method, params = {}) => new Promise((res, rej) => { const i = ++id; pending.set(i, { res, rej }); ws.send(JSON.stringify({ id: i, method, params })); });
+const call = (method, params = {}) => new Promise((res, rej) => {
+  const i = ++id, late = setTimeout(() => { pending.delete(i); rej(new Error("Chrome did not answer in 60 s: " + method + " " + JSON.stringify(params).slice(0, 300))); }, 60000);
+  pending.set(i, { res: (v) => { clearTimeout(late); res(v); }, rej: (e) => { clearTimeout(late); rej(e); } });
+  ws.send(JSON.stringify({ id: i, method, params }));
+});
 async function ev(e) {
   const r = await call("Runtime.evaluate", { expression: e, awaitPromise: true, returnByValue: true });
   if (r.exceptionDetails) throw new Error("in the page: " + (r.exceptionDetails.exception?.description || r.exceptionDetails.text) + "\n  " + e);

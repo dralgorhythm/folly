@@ -284,6 +284,5 @@ int main() {
     testLines();
     testTurned();
     testStroke();
-    std::printf("bow: %d checks, %d failed\n", gChecks, gFail);
-    return gFail ? 1 : 0;
+    return done();
 }

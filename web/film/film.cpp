@@ -114,20 +114,18 @@ struct Film {
         steps += (steps.empty() ? "" : ",\n") + std::string(at) + quoted(words) + "]";
     }
     void picture() {
-        static std::vector<uint8_t> rgba((size_t)gfx::kWidth * gfx::kHeight * 4),
-            rgb((size_t)gfx::kWidth * gfx::kHeight * 3);
+        static std::vector<uint8_t> rgb((size_t)gfx::kWidth * gfx::kHeight * 3);
         static uint32_t drawn = ~0u;
         if (const uint32_t r = wb_revision(); r != drawn) {
             drawn = r;
-            wb_frame(rgba.data());
-            for (size_t i = 0, o = 0; i < rgba.size(); i += 4)
-                for (int c = 0; c < 3; ++c) rgb[o++] = rgba[i + (size_t)c];
+            const uint32_t* shown = wb_frame();
+            for (size_t i = 0; i < rgb.size(); ++i) rgb[i] = (uint8_t)(shown[i / 3] >> i % 3 * 8);
         }
         if (frames) fwrite(rgb.data(), 1, rgb.size(), frames);
         ++shot;
     }
     void lightsNow() {
-        if (const uint32_t l = wb_layer_leds(0); l != lights) {
+        if (const uint32_t l = wb_layer_leds(); l != lights) {
             lights = l;
             event("\"l\"," + std::to_string(l));
         }

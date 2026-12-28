@@ -3,14 +3,11 @@ import { $ } from "./app-dom.js";
 
 const mb = (n) => (n / 1e6).toFixed(1);
 
-// engine: {send, ready, requestFrame()}   startAudio(): the first key press starts the sound   sent(m): what the panel told the firmware
+// engine: {send, ready}   startAudio(): the first key press starts the sound   sent(m): what the panel told the firmware
 export function createPanel({ engine, startAudio, sent }) {
   const mctx = $("#meter").getContext("2d");
-  let peakHold = 0;
-
+  let screen = null;   // the plate's canvas, once it is built
   let playWhenReady = false, dead = false;
-
-  const screen = (px) => $("#screen").getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(px), 960, 540), 0, 0);
 
   // A press before the engine is up has nothing to work on. PLAY is kept, as whoever pressed it is waiting to hear something, until STOP or a second PLAY takes it back.
   function send(m) {
@@ -22,19 +19,17 @@ export function createPanel({ engine, startAudio, sent }) {
     plateKeys.PLAY.el.classList.toggle("kept", playWhenReady);
   }
 
-  function drawMeter(m) {
-    const v = Math.max(m.peakL, m.peakR);
-    peakHold = Math.max(v, peakHold * 0.92);
-    mctx.clearRect(0, 0, 90, 14);
+  let held = 0;
+  function drawMeter(peak) {   // (in the menu)
+    held = Math.max(peak, held * 0.97);
+    if (!$("#menu").matches(":popover-open")) return;
     const css = getComputedStyle(document.documentElement);
-    const w = Math.min(90, Math.sqrt(peakHold) * 90);
-    mctx.fillStyle = peakHold > 0.9 ? css.getPropertyValue("--c") : css.getPropertyValue("--a");
-    mctx.fillRect(0, 2, w, 10);
+    mctx.clearRect(0, 0, 90, 14);
+    mctx.fillStyle = css.getPropertyValue(held > 0.9 ? "--c" : "--a");
+    mctx.fillRect(0, 2, Math.min(90, Math.sqrt(held) * 90), 10);
     mctx.strokeStyle = css.getPropertyValue("--line"); mctx.strokeRect(0.5, 1.5, 89, 11);
-    $("#audioState").title = "voices " + m.voices;
   }
   return {
-    stats(m) { drawMeter(m); plateBars(m.peakL, m.peakR); },
     ready() {
       plateNote("");
       if (!playWhenReady) return;
@@ -46,14 +41,13 @@ export function createPanel({ engine, startAudio, sent }) {
     // nothing will come: say why, and light nothing
     failed(why) { dead = true; plateKeys.PLAY.el.classList.remove("kept"); plateNote(why); },
     frame(m) {
-      if (m.px) screen(m.px);   // (none when nothing changed)
+      if (m.px) screen.putImageData(new ImageData(m.px, 960, 540), 0, 0);   // (none when nothing changed)
+      drawMeter(m.peak);
+      plateBar(m.peak);
       plateLeds(m.leds);
       plateKnobs(m.knobs);
-      plateState(m.state, m.page);
+      platePage(m.page);
     },
-    buildKeys() { buildPlate({ send, startAudio, master: () => $("#master") }); },
-    tick() {
-      if (engine.ready) engine.requestFrame();
-    },
+    buildKeys() { screen = buildPlate({ send, startAudio, master: () => $("#master") }).canvas.getContext("2d", { alpha: false }); },
   };
 }

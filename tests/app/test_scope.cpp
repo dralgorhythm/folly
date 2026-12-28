@@ -10,6 +10,7 @@
 #include <iterator>
 #include <vector>
 
+#include "../core/Check.h"
 #include "app/Model.h"
 #include "gfx/Spectrum.h"
 #include "gfx/Trace.h"
@@ -23,17 +24,6 @@ PictureVoice gPictureVoice;
 }   // namespace gfx
 
 using namespace gfx;
-
-static int fails = 0;
-#define CHECK(ok, ...) \
-    do { \
-        if (!(ok)) { \
-            printf("FAIL %d: ", __LINE__); \
-            printf(__VA_ARGS__); \
-            printf("\n"); \
-            ++fails; \
-        } \
-    } while (0)
 
 static uint8_t arena[kFrameArenaBytes];
 using Picture = std::vector<uint16_t>;
@@ -359,6 +349,5 @@ int main() {
     testNoJump();
     testColours();
     testKnobs();
-    printf("scope: %d failed\n", fails);
-    return fails != 0;
+    return done();
 }

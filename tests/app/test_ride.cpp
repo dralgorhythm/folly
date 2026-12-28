@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "../core/Check.h"
 #include "ScreenStates.h"
 #include "app/Cards.h"
 #include "app/Deck.h"
@@ -13,18 +14,6 @@
 #include "app/Print.h"
 #include "app/Starters.h"
 #include "worlds/Registry.h"
-
-static int checks = 0, fails = 0;
-#define CHECK(c, ...) \
-    do { \
-        ++checks; \
-        if (!(c)) { \
-            ++fails; \
-            printf("FAIL "); \
-            printf(__VA_ARGS__); \
-            printf("\n"); \
-        } \
-    } while (0)
 
 namespace {
 int gAsked = 0;
@@ -767,6 +756,5 @@ int main() {
     }
 
     worlds::lend(nullptr);
-    printf("ride: %d checks, %d failed\n", checks, fails);
-    return fails ? 1 : 0;
+    return done();
 }

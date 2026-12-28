@@ -102,10 +102,10 @@ table.ref thead{display:table-header-group}
 .doc .knobs li{margin:0;padding:6px 0 0;border-top:2px solid var(--ink);border-radius:0 90px 4px 0/0 6px 3px 0;font-size:16px;line-height:21px}
 .doc .knobs li.no{border-color:transparent}
 .doc .knobs li{padding-bottom:4px}
-.knobs li b,.kl b{display:block;font:600 16px/22px var(--read)}
+.knobs li>b,.kl li>b{display:block;font:600 16px/22px var(--read)}
 .doc .side .kl{list-style:none;padding:0}
 .doc .kl li{margin:0 0 6px}
-.kl b{color:inherit}
+.kl li>b{color:inherit}
 .doc .world h3{margin:0 0 4px}
 .scroll{position:relative;overflow-x:auto;margin:12px 0 20px}
 .scroll table.ref{margin:0}
@@ -228,7 +228,7 @@ kbd.k b{color:var(--soft)}
   .doc .knobs ul{gap:4pt 9pt}
   .doc .knobs li{margin:0;padding:2pt 0 3pt;font-size:8.4pt;line-height:11pt;border-width:1pt}
   .doc .knobs li{padding-bottom:4px}
-.knobs li b,.kl b{font-size:7.8pt;line-height:11pt}
+.knobs li>b,.kl li>b{font-size:7.8pt;line-height:11pt}
   .doc .kl li{margin:0 0 2pt}
   .how{font-size:7.6pt;line-height:11pt}
   .scroll{overflow:visible;margin:4pt 0 8pt}

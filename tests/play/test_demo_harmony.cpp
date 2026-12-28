@@ -5,22 +5,12 @@
 
 #include <vector>
 
+#include "../core/Check.h"
 #include "app/Model.h"
 #include "app/Sequencer.h"
 #include "app/Transport.h"
 
 namespace {
-
-int fails = 0;
-#define CHECK(c, ...) \
-    do { \
-        if (!(c)) { \
-            ++fails; \
-            printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); \
-            printf(__VA_ARGS__); \
-            printf("\n"); \
-        } \
-    } while (0)
 
 constexpr uint32_t kRate = 44100;
 constexpr int kBass = 6, kStab = 7, kBars = 4, kGrounds = 4;   // the set's lanes 7 and 8; four 4-bar Grounds
@@ -99,6 +89,5 @@ void checkGround(int which) {
 
 int main() {
     for (int g = 0; g < kGrounds; ++g) checkGround(g);
-    printf(fails ? "demo_harmony: %d FAILED\n" : "demo_harmony: all passed\n", fails);
-    return fails ? 1 : 0;
+    return done();
 }

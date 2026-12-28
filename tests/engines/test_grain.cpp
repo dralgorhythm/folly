@@ -449,6 +449,5 @@ int main() {
     testSamples();
     testAnything();
     testCostAndShed();
-    std::printf("grain: %d checks, %d failed\n", gChecks, gFail);
-    return gFail ? 1 : 0;
+    return done();
 }

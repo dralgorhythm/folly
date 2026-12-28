@@ -28,7 +28,6 @@
 #include "audio/Recorder.h"
 #include "audio/SongExport.h"
 #include "app/Ui.h"
-#include "WebModel.h"
 #include "WebState.h"
 #include "gfx/Cast.h"
 #include "audio/CardBanks.h"
@@ -440,7 +439,6 @@ struct WebServices : HostServices {
     const char* exportWhere() override { return "YOUR DOWNLOADS"; }
     const char* exportPlace() override { return "It comes to your browser as a download, several files as a zip."; }
     audio::SongExport* exporter = nullptr;
-    int exportsDone = 0;
     WebFiles exported;
     Project* exportScratch = nullptr;
 
@@ -630,11 +628,8 @@ bool WebServices::exportStart(int kind, int song) {
 }
 
 bool WebServices::exportStep(ExportStatus& out) {
-    for (int i = 0; i < 3; ++i) {
-        if (exporter->step(out)) continue;
-        if (out.result == EXPORT_DONE) ++exportsDone;
-        return false;
-    }
+    for (int i = 0; i < 3; ++i)
+        if (!exporter->step(out)) return false;
     return true;
 }
 
@@ -941,11 +936,6 @@ EMSCRIPTEN_KEEPALIVE void wb_clear_peaks() {
     W->inst->clearPeaks();
     W->sv.monitorPeak[0] = W->sv.monitorPeak[1] = 0.0f;
 }
-EMSCRIPTEN_KEEPALIVE int wb_voices() {
-    int n = 0;
-    for (int p = 0; p < kSounds; ++p) n += W->inst->activeVoices(p);
-    return n;
-}
 
 EMSCRIPTEN_KEEPALIVE void wb_key(int k, int down) {
     if (k < 0 || k >= (int)Key::Count) return;
@@ -983,112 +973,48 @@ EMSCRIPTEN_KEEPALIVE void wb_turn(int enc, int detents) {
 EMSCRIPTEN_KEEPALIVE uint32_t wb_revision() { return W->ui->revision(); }
 // what the screen shows: a frame may open only in part (gfx::Canvas::open)
 static uint16_t glass[gfx::kWidth * gfx::kHeight];
-static void toRgba(uint8_t* rgba) {
+static uint32_t shown[gfx::kWidth * gfx::kHeight];   // the same as the page's canvas takes it: red in the low byte
+static void toRgba() {
+    static uint32_t rb[32], g[64];
+    if (!g[63]) {
+        for (uint32_t v = 0; v < 32; ++v) rb[v] = v * 255 / 31;
+        for (uint32_t v = 0; v < 64; ++v) g[v] = v * 255 / 63;
+    }
     for (int i = 0; i < gfx::kWidth * gfx::kHeight; ++i) {
-        const uint16_t p = glass[i];
-        uint8_t* d = rgba + (size_t)i * 4;
-        d[0] = (uint8_t)(((p >> 11) & 31) * 255 / 31);
-        d[1] = (uint8_t)(((p >> 5) & 63) * 255 / 63);
-        d[2] = (uint8_t)((p & 31) * 255 / 31);
-        d[3] = 255;
+        const uint32_t p = glass[i];
+        shown[i] = rb[p >> 11] | g[(p >> 5) & 63] << 8 | rb[p & 31] << 16 | 0xFF000000u;
     }
 }
-EMSCRIPTEN_KEEPALIVE void wb_frame(uint8_t* rgba) {
+EMSCRIPTEN_KEEPALIVE const uint32_t* wb_frame() {
     W->ui->settle();   // as the board does before each frame
     gfx::drawScreen(*W->canvas, *W->ui);
     constexpr int kRows = 24;
     for (int y0 = 0; y0 < gfx::kHeight; y0 += kRows)
         W->canvas->raster(glass + (size_t)y0 * gfx::kWidth, y0, gfx::kHeight - y0 < kRows ? gfx::kHeight - y0 : kRows,
                           W->canvas->openFrom(), W->canvas->openTo());
-    toRgba(rgba);
+    toRgba();
+    return shown;
 }
 
-// By app/LedRules.h: bits 0..9 the lane keys, bits 16..27 the right bar. The page draws the left bar. The argument is
-// unused.
-EMSCRIPTEN_KEEPALIVE uint32_t wb_layer_leds(uint32_t) {
+// By app/LedRules.h: bits 0..9 the lane keys, bits 16..27 the right bar. The page draws the left bar from the peaks.
+EMSCRIPTEN_KEEPALIVE uint32_t wb_layer_leds() {
     const leds::LedView v = leds::ledView(*W->ui, W->nowMs());
     return leds::laneKeys(v) | (uint32_t)leds::rightBar(v) << 16;
 }
 
 // In WebState.def's order (the page and web/test read web-state.js, made from it).
 EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
-    Ui& ui = *W->ui;
-    const Project& pj = *W->pj;
-    const Transport& tp = ui.transport();
-    const Ground& g = ui.pattern();
-    const int pi = ui.part();
-    const web::SoundView snd = web::soundView(pj, ui, pi);
-    const web::HeadView head = web::headView(g, pi);
-    const web::StepView st = web::stepView(ui, g, pi, ui.cursor());
-    uint32_t muted = 0;
-    for (int i = 0; i < kLanes; ++i)
-        if (pj.sounds[i].mute) muted |= 1u << i;
+    const Ui& ui = *W->ui;
     int32_t v[WS_COUNT] = {};
     v[WS_mode] = (int32_t)ui.mode();
-    v[WS_part] = pi;
     v[WS_lane] = ui.sel();
     v[WS_page] = ui.page();
-    v[WS_playing] = tp.playing ? 1 : 0;
-    v[WS_step] = tp.shownStep;
-    v[WS_pattern] = tp.pat;
-    v[WS_shift] = ui.shift() ? 1 : 0;
-    v[WS_fxView] = ui.place() == Place::Fx ? 1 + ui.face() : 0;   // 1 + the lane's place on show
-    v[WS_stepPage] = ui.stepPage();
-    v[WS_cursor] = ui.cursor();
-    v[WS_browseCat] = ui.browseCat();
-    v[WS_browseIdx] = ui.browseIdx();
-    v[WS_steps] = (int32_t)head.steps;
-    v[WS_muted] = (int32_t)muted;
-    v[WS_cutoff] = snd.cutoff;
-    v[WS_level] = snd.level;
-    v[WS_length] = head.len;
-    v[WS_euclid] = head.euclid;
-    v[WS_hits] = head.hits;
-    for (int i = 0; i < kLanes; ++i) {
-        const web::SoundView s = web::soundView(pj, ui, i);
-        v[WS_preset + i] = s.preset;
-        v[WS_soundLevel + i] = s.level;
-        v[WS_voices + i] = s.voices;
-    }
-    for (int i = 0; i < kSendsUsed; ++i) v[WS_sends + i] = snd.send[i];
-    v[WS_master] = pj.master;
-    v[WS_bpm] = bpmOf(pj, ui.pattern());   // the tempo heard
-    v[WS_lockOpen] = ui.lockOpen() ? 1 : 0;
-    v[WS_lockStep] = ui.lockIdx();
-    v[WS_locks] = st.locks;
-    v[WS_note] = st.note;
-    v[WS_velocity] = st.vel;
-    v[WS_gate] = st.gate;
-    v[WS_mixView] = ui.mixSub();
-    v[WS_stepView] = ui.stepSub();
-    v[WS_amp] = snd.amp;
+    v[WS_playing] = ui.transport().playing;
+    v[WS_master] = W->pj->master;
+    v[WS_bpm] = bpmOf(*W->pj, ui.pattern());   // the tempo heard
     if (ui.mode() == Mode::Sound)
         for (int i = 0; i < 8; ++i) v[WS_knob + i] = ui.shownValue(ui.page(), i);
-    v[WS_lanePart] = pi;
-    v[WS_sample] = snd.sample;
-    v[WS_sliceCount] = web::sliceCount(pj, snd);
-    v[WS_sliceEdit] = ui.sliceEdit() ? 1 : 0;
-    v[WS_sliceSel] = ui.sliceSel();
-    v[WS_prob] = st.prob;
-    v[WS_stepSlice] = st.slice;
-    v[WS_loopFound] = web::loopFound(pj, *W->lib, pi, snd) ? 1 : 0;
-    v[WS_chordType] = st.chord;
-    v[WS_root] = head.root;
-    v[WS_laneSampler] = snd.sampler ? 1 : 0;
-    const RecSettings& rs = ui.recSettings();
-    v[WS_rec] = (int32_t)W->sv.recorder.state();
-    v[WS_recSource] = rs.source;
-    v[WS_recGain] = rs.gain;
-    v[WS_recAuto] = rs.autoCapture;
-    v[WS_recMonitor] = rs.monitor;
-    v[WS_recStop] = rs.stop;
-    SlotInfo si;
-    v[WS_slot] = ui.slot();
-    v[WS_loaded] = ui.loadedSlot();
-    v[WS_slotUsed] = ui.slot() >= 0 && ui.slotInfo(ui.slot(), si) ? 1 : 0;
-    v[WS_deleteAsked] = ui.deleteAsked();
     v[WS_projSub] = ui.projSub();
-    v[WS_exportsDone] = W->sv.exportsDone;
     v[WS_exportKind] = ui.exportKind();
     memcpy(out, v, sizeof(v));
 }
