@@ -54,33 +54,33 @@ const label = (key) => LABELS[key] || key[0] + key.slice(1).toLowerCase();
 const TIPS = {
   STOP: "the square: stop",
   PLAY: "the triangle: play, or stop. With SHIFT, the whole song",
-  REC: "the large ring: records what you play into the steps. With SHIFT, the sound recorder, where a drum loop stands in for the line input",
-  ADD: "the dot: what the lane just played becomes its steps. With SHIFT, what all ten played becomes the next Ground",
+  REC: "the large ring: records what you play into the steps. With SHIFT, opens the sound recorder. A drum loop stands in for the line input here",
+  ADD: "the dot: what the lane just played becomes its steps. With SHIFT, keeps what all ten played as a new Ground",
   UP: "+: the lane before", DOWN: "\u2212: the lane after",
-  CLEAR: "the small ring: asks, and again empties the lane. Hold it and press three bars: the thing the page marks. Hold it and turn a knob: back where it began",
-  LEFT: "\u25c1: back along what the page has. On HOME, the Ground before", RIGHT: "\u25b7: on along what the page has. On HOME, the next Ground",
-  OK: "three bars: yes to what is marked. With SHIFT, saves the song",
-  COPY: "C: the lane. Hold it and press three bars: the thing the page marks. With SHIFT, the Ground",
-  PASTE: "P: onto the lane. Hold it and press three bars: where the page marks. With SHIFT, into the next empty Ground",
-  MUTE: "M on the left: mutes the lane. Hold it and tap lanes. With SHIFT, all ten",
-  FILL: "F on the left: hold it, and the band climbs. With SHIFT, it comes down",
-  TEMP: "S on the left: hold it and turn knobs. Let go, and they go back",
-  KNOBS: "the ring with a line: hold it, or tap it, and each knob is the one behind it. On WORLD and FX it opens the choice",
-  PROJECTS: "F on the right: the songs. Three bars loads one. With SHIFT, the MIDI and SYNC sockets",
-  SOUNDS: "D: tries sounds in the song. Three bars keeps one. With SHIFT, whole kits",
-  HAND: "M on the right: your cards. Hold it and tap a lane key: that card. With SHIFT, things to find",
-  WORLD: "the sine wave: the world that plays this lane. Hold it and tap lanes: into the world, or out",
-  NOTES: "the tuning fork: which notes this lane plays. Hold it, and the lane keys are its notes. With SHIFT they stay so",
-  STEPS: "the ring between dots: when this lane plays. Hold it, and the lane keys are its steps. With SHIFT they stay so",
+  CLEAR: "the small ring: press it twice to empty the lane. Hold it and press three bars to clear the one thing the page marks. Hold it and turn a knob to reset that knob",
+  LEFT: "\u25c1: goes back through what the page has. On HOME, the Ground before", RIGHT: "\u25b7: goes on through what the page has. On HOME, the next Ground",
+  OK: "three bars: says yes to what is marked. With SHIFT, saves the song",
+  COPY: "C: copies the lane. Hold it and press three bars to copy the one thing the page marks. With SHIFT, copies the Ground",
+  PASTE: "P: pastes onto the lane. Hold it and press three bars to paste where the page marks. With SHIFT, pastes into the next empty Ground",
+  MUTE: "M on the left: mutes the lane. Hold it and tap lanes to mute several. With SHIFT, mutes all ten",
+  FILL: "F on the left: hold it to build up. With SHIFT, hold it to thin out",
+  TEMP: "S on the left: hold it and turn knobs. They go back when you let go",
+  KNOBS: "the ring with a line: hold it or tap it to reach the knobs behind these. On WORLD and FX it opens the choice",
+  PROJECTS: "F on the right: your songs. Press three bars to load one. With SHIFT, the MIDI and SYNC sockets",
+  SOUNDS: "D: tries sounds in the song. Press three bars to keep one. With SHIFT, whole kits",
+  HAND: "M on the right: your cards. Hold it and tap a lane key to play one. With SHIFT, things to find",
+  WORLD: "the sine wave: the world that plays this lane. Hold it and tap lanes to send them in or take them out",
+  NOTES: "the tuning fork: which notes this lane plays. Hold it to play notes on the lane keys. With SHIFT they stay that way",
+  STEPS: "the ring between dots: when this lane plays. Hold it to switch steps with the lane keys. With SHIFT they stay that way",
   EXCITE: "the left curve: what strikes the sound", BODY: "the middle curve: what rings",
   COLOUR: "two sliders: filter and grit. With SHIFT, on the whole mix",
-  MOD: "the left ring with a dot: four movers. Hold it and turn a knob, and that knob moves by itself. With SHIFT, on the whole mix",
-  FX: "the middle ring with a dot: the lane's own effects. Hold it and tap a lane: into the echo. With SHIFT, the two that all lanes share",
+  MOD: "the left ring with a dot: four movers. Hold it and turn a knob to make that knob move by itself. With SHIFT, on the whole mix",
+  FX: "the middle ring with a dot: the lane's own effects. Hold it and press a lane key to throw that lane into the echo. With SHIFT, the two that all lanes share",
   MIX: "the double ring: where this lane sits in the mix. With SHIFT, the whole mix",
-  HOME: "L: the ten lanes. Hold it and tap a lane key: that Ground. With SHIFT, the song",
-  HARMONY: "I: the key and the chords. Hold it, and the lane keys are chords. With SHIFT they stay so",
+  HOME: "L: the ten lanes. Hold it and tap a lane key to go to that Ground. With SHIFT, the song",
+  HARMONY: "I: the key and the chords. Hold it to play chords on the lane keys. With SHIFT they stay that way",
   UNDO: "S on the right: takes back the last change. With SHIFT, brings it back",
-  SHIFT: "nine dots: everybody. Click it, and the next key is for all ten lanes or the whole song",
+  SHIFT: "nine dots: click it first to make the next key work on all ten lanes or the whole song",
 };
 const tipOf = (key) => `${keyName(key).toUpperCase()} (${TIPS[key].replace(": ", "): ")}`;
 const ENC_X = [728, 886, 1044, 1202];
@@ -198,7 +198,7 @@ function buildPlate(h) {
     const b = el("key step", '<i class="led"></i>', x, 888, 97, 100, "button");
     b.style.setProperty("--i", i); b.dataset.key = "LAYER " + (i + 1); b.title = "Lane " + (i + 1); b.setAttribute("aria-label", b.title);
     byName["LAYER " + (i + 1)] = { el: b, send: (d) => h.send({ cmd: "layer", i, down: d }) };
-    b.addEventListener("pointerenter", () => (hint.textContent = `LANE ${i + 1}: plays the lane and picks it. Hold STEPS, NOTES, HARMONY, HOME or HAND, and it is what that key has`));
+    b.addEventListener("pointerenter", () => (hint.textContent = `LANE ${i + 1}: plays the lane and picks it. Hold STEPS, NOTES, HARMONY, HOME or HAND to use it for that page`));
     byName["LAYER " + (i + 1)].hold = holding(b, "lane " + (i + 1), byName["LAYER " + (i + 1)].send);
   });
   // the bottom-left key (the matrix's 16th left-keypad key, Key::Spare): KNOBS. The device's cap carries a ring with a line from its centre down

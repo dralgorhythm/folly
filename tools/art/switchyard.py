@@ -4,7 +4,7 @@ One tram is painted four ways, its livery in the sheet's three key colours, and 
 own; its letter and the lights are figures of their own.
 """
 import sys, math
-from cast import *
+from cast import *; import birds
 import pets
 INK, NIGHT, S0, S1, S2, S3, S4, WARM, B0, B1, B2, STONE, L0, L1, G0, G1 = range(16)
 PAL = [0x15121f, 0x1d1930, 0x2b2b58, 0x443a72, 0x744f80, 0xb4687e, 0xec9c70, 0xffd793, 0x432a3a, 0x613541, 0x844548, 0xb98570, 0x2b2b49, 0x474a72, 0x332c44, 0x4a3d56]
@@ -197,6 +197,6 @@ def cat(s, x, y):  # Milo, his tail down and up: his eyes and nose take the two 
         for j, i in zip(ys, xs): s.a[y + j - y0, x + i - x0] = key[q.names[a[j, i]]]
         s.names[(x, y)] = (22, ys.max() + 1 - y0); x += 23
 if __name__ == '__main__':
-    p = paint(); p.save(sys.argv[1])
+    p = paint(); birds.settle(p, 'switchyard').save(sys.argv[1])
     s = Sheet(CAST); trams(s); letters(s); lights(s); dial(s, 100, 1); cat(s, 121, 1); s.save(sys.argv[2])
     for at, size in s.names.items(): print(*at, *size)

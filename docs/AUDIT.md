@@ -54,7 +54,7 @@ with the reason.
 
 ## Choices that are the owner's
 
-Made by ear or eye. A change to one is a question, not a refactor: PRINT replaces a lane's steps and doesn't merge; COLOUR has the same eight knobs on every lane; the right light
+Made by ear or eye. Ask before you change one: PRINT replaces a lane's steps and doesn't merge; COLOUR has the same eight knobs on every lane; the right light
 bar is the bar's clock, not a second meter; the arrows go round the pages of one key and never leave it; CHORUS is a choice for a send, not a third send; changing an effect's model
 drops the old tail; a card has a playful line over a dry line that says what it does; how-to lives in the key map, and messages on the screen only say what happened; the left hand's KNOBS key is for knobs
 and the right hand's nine dots for keys, meaning everybody on every page; PUNCH is one knob over the whole mix; the names players see (Starters, Dares, Moves, the Worlds, EXCITE, BODY, COLOUR).

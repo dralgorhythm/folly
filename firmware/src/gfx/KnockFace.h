@@ -61,13 +61,17 @@ struct PorchScene {
     float words = 0.0f;
 };
 void drawPorch(Canvas& cv, const PorchScene& s);
-// The credits (app/Thanks.h): a paper boat goes out for each thank-you.
+// The credits (app/Thanks.h): a bubble and a paper boat for each thank-you.
 struct ThanksScene {
     static constexpr uint32_t kAshore = ~0u;
     const Backdrop* cast = nullptr;
     uint32_t ms = 0;
-    int who = -1;   // of app::kThanks; -1: the title
-    uint32_t whoMs = 0;
+    int who = -1;   // the newest, of app::kThanks; -1: the title
+    uint32_t whoMs = 0, partMs = 0;   // since it came; since its part began
+    struct Bubble {
+        int who = -1;
+        uint32_t ageMs = 0, leftMs = 0;
+    } bubbles[app::kThankPlaces];
     uint32_t boatMs[app::kThankCount] = {};
 };
 void drawThanks(Canvas& cv, const ThanksScene& s);

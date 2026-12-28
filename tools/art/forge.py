@@ -5,7 +5,7 @@ without its fire, the window and the anvil. firmware/src/gfx/scenes/Forge.cpp dr
 move with CAB), the fire, the iron, the smith and the sparks, and has HEARTH and BENCH too.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
-from cast import *; import pets, people
+from cast import *; import ball_python, pets, people
 NIGHT, W0, W1, W2, W3, S0, S1, S2, SKY, DUSK, GLOW, MOON, T0, T1, I0, I1 = range(16)
 PAL = [0x1a1420, 0x2c1e2c, 0x44282e, 0x683630, 0x945038, 0x3e3644, 0x645864, 0x9c8a84, 0x263862, 0x64588e, 0xc87c80, 0xfce8bc, 0x38242a, 0x7a5038, 0x343a50, 0x8890a8]
 HEARTH, BENCH = (104, 112, 37, 54), 130  # its middle, foot, half its width, its height; the anvil's face
@@ -78,10 +78,12 @@ INK, BLACK, HIDE, DARK, SKIN, MITT, GLEAM, NAVY, SHIRT, SHIRTL, STEEL, STEELL = 
 CAST = [0x241430, 0x44304c, 0x7c5868, 0x64303a, 0xa05848, 0xdca070, 0xfce0a0, 0x303c70, 0x4c6498, 0x88a4c4, 0x6c7498, 0xf8f4f0]
 OWN = dict(kerchief0=SHADE, kerchief1=SHADE, kerchief2=LANE, kerchief3=LIT, brown0=DARK, brown1=DARK, brown2=SKIN, brown3=MITT, mitt0=DARK, mitt1=SKIN, mitt2=MITT, mitt3=GLEAM, hide0=INK, hide1=BLACK, hide2=HIDE, hide3=HIDE, steel0=NAVY, steel1=STEEL, steel2=SHIRTL, steel3=STEELL, curl3=HIDE)
 FOOT, LAMP = (186, 150), (-.75, .35, .6)  # where she stands, behind the anvil, and the light on her
+BEAM = 74, 50     # where the ball python lies, over the fire
 # The smith's poses (people.smith's `at`), hammer on her shoulder to hammer on the iron; the last two are blows, eyes
 # shut, on thick iron and on thin. A blow's window goes down to the bench, the others to where iron at its thinnest
 # hides her.
 SMITH = (0, .5, 1, 1.25, 1.4, 1.6, 1.76, 1.85)
+TONGUE = '..G GG. ..G'.split()  # the ball python's, forked
 FIG = {}          # window on the sheet (x, y, w, h), then its place on the screen
 def cast():
     p = Sheet(CAST); to = people.own({c: i + 4 for i, c in enumerate(CAST)}, OWN); w, h = 150, 130; foot = 80, 124; left, top = FOOT[0] - foot[0], FOOT[1] - foot[1]; x, y, tall = 1, 1, 0
@@ -92,6 +94,8 @@ def cast():
         assert y + a.shape[0] <= H; f = people.lay(p, a, x, y, to); FIG['smith%d' % k] = *f, left + int(xs.min()), top + int(ys.min()); x += a.shape[1] + 1; tall = max(tall, a.shape[0])
     C = dict(fur=MITT, rust=SKIN, glow2=GLEAM, cream=STEELL, nose=SKIN, eye=GLEAM, pupil=INK, ink=INK)
     FIG['tiny'] = tuple(int(v) for v in pets.stamp(p, pets.tiny_loaf(), 282, 150, C))
+    x, y, w, h, dx, dy = ball_python.lay(p, ball_python.frame(), 277, 102, ball_python.tones((INK, BLACK, DARK, SKIN), (DARK, SKIN, MITT, GLEAM)))
+    FIG['snake'] = x, y, w, h, BEAM[0] + dx, BEAM[1] + dy; p.text(277, 140, TONGUE, dict(G=GLEAM)); FIG['tongue'] = 277, 140, 3, 3
     return p
 if __name__ == '__main__':
     pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4)); c = cast(); c.save(sys.argv[2]); [print(n, *v) for n, v in FIG.items()]

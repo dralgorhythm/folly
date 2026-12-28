@@ -5,7 +5,7 @@ firmware/src/gfx/scenes/SunField.cpp draws the sun, the stems and the shadows; t
 by TURN a picture, and Milo sits among them. The sun is at the right.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from cast import *; import pets
+from cast import *; import birds; import pets
 from paper_theatre import curtain
 PAL = [0x34506c, 0x64748c, 0xb4887c, 0xf0b478, 0x7c6c84, 0x54506c, 0xe8b040, 0xa8742c, 0x586c38, 0x3c5434, 0x243828, 0x182420, 0x5a5a5a, 0x7a7a7a, 0x3a3a3a, 0xf4c868]
 SKY0, SKY1, SKY2, SKY3, FAR, HILL, GOLD, GOLD2, GRASS, LOW, DEEP, DARK, CLOTH, LITC, SHADEC, HEM = range(16)
@@ -59,4 +59,4 @@ def cast():
     s.a[0, :4] = range(4)
     return s, at
 MILO = ['ink', 'sheen', 'white', 'grey', 'eye', 'nose']
-if __name__ == '__main__': paint().save(sys.argv[1]); s, at = cast(); s.save(sys.argv[2]); print(at)
+if __name__ == '__main__': birds.settle(paint(), 'sunfield').save(sys.argv[1]); s, at = cast(); s.save(sys.argv[2]); print(at)

@@ -16,7 +16,7 @@ turn SCROLL by 1
 bars 1
 turn SCROLL by 1
 bars 1
-say Want it brighter? Turn BRIGHT, and the next brighter one comes.
+say Turn BRIGHT to go to the next brighter sound.
 turn BRIGHT by 1
 bars 1
 turn BRIGHT by 1
@@ -24,7 +24,7 @@ bars 1
 say Press {OK} to keep it.
 press OK
 bars 2
-say Changed your mind? {UNDO}, the S on the right, brings the old one back.
+say If you change your mind, {UNDO}, the S on the right, brings the old one back.
 press UNDO
 bars 2
 cut

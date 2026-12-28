@@ -226,7 +226,7 @@ void playOnlineKeys() {
     r.press("LANE DOWN");
     r.is(r.ui->sel() == 1, "lane 2");
     r.lane(1);
-    r.at("asks, and again empties the lane");
+    r.at("press it twice to empty the lane");
     clearsAKnob(r);
     r.turned("STEPS");
     r.lane(1);
@@ -243,21 +243,21 @@ void playOnlineKeys() {
     r.press("CLEAR");
     r.is(!r.hits(1), "and empties");
     r.press("UNDO");
-    r.at("back along what the page has");
+    r.at("goes back through what the page has");
     {
         const int g = r.tp.pat;
         r.press("FACE ON");
         r.press("FACE BACK");
         r.is(r.tp.pat == g, "the Ground before");
     }
-    r.at("on along what the page has");
+    r.at("goes on through what the page has");
     {
         const int g = r.tp.pat;
         r.press("FACE ON");
         r.is(r.tp.pat == g + 1, "the next Ground");
         r.press("FACE BACK");
     }
-    r.at("yes to what is marked");
+    r.at("says yes to what is marked");
     r.with("SHIFT", "OK");
     r.is(!r.sv.card[0].empty(), "saved");
     {
@@ -268,7 +268,7 @@ void playOnlineKeys() {
         r.is(projectMark(*r.pj) != was, "the sound is taken");
         r.press("HOME");
     }
-    r.at("C: the lane");
+    r.at("C: copies the lane");
     r.press("COPY");
     r.is(has(toast(r), "LANE 1 COPIED"), "the lane");
     r.turned("STEPS");
@@ -280,7 +280,7 @@ void playOnlineKeys() {
     r.press("HOME");
     r.with("SHIFT", "COPY");
     r.is(has(toast(r), "GROUND"), "the Ground: " + toast(r));
-    r.at("P: onto the lane");
+    r.at("P: pastes onto the lane");
     {
         const int from = r.tp.pat;
         r.with("SHIFT", "PASTE");
@@ -444,7 +444,7 @@ void playOnlineKeys() {
         r.is(filterOf(r) == now, "and again");
         r.press("HOME");
     }
-    r.at("everybody");
+    r.at("work on all ten lanes");
     golden(r, "MIX");
 }
 
@@ -480,7 +480,7 @@ void playStartKeys() {
         r.is(r.tp.pat == g + 1, "on");
         r.press("FACE BACK");
     }
-    r.at("a lane rests");
+    r.at("silence a lane");
     r.press("MUTE");
     r.is(r.muted(1), "it rests");
     r.press("MUTE");
@@ -489,7 +489,7 @@ void playStartKeys() {
     r.lane(3);
     r.letGo("MUTE");
     r.is(r.muted(2) && r.muted(3), "those two");
-    r.at("the band climbs");
+    r.at("build up");
     bandClimbs(r);
     r.at("try, then let go");
     tempGoesHome(r);

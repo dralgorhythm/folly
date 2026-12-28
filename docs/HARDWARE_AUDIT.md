@@ -104,7 +104,7 @@ These rules bind every change to `firmware/`. Comments cite them by number, so a
    and 3: the core may speculate into addresses that fault (ES0491 §2.1.1). ITCM starts at 0x100 so that a null call traps. A build with the cache
    off, for debugging, may not rely on unaligned or packed access to the SDRAM (ES0491 §2.7.3). The end of the SDRAM is read-only and holds what was
    unpacked at start-up (`memory/Packed.h`): texts, tables, and code that only the main loop runs. No interrupt may reach it (`tools/pack_image.py`
-   checks). The code for ITCM and the internal RAMs (`d1_code.ld`, `d1_more.ld`, `d2_code.ld`, `d3_code.ld`) and `.tables` come through there too:
+   checks). The code for ITCM and the internal RAMs (`d1_code.ld`, `d2_code.ld`, `d3_code.ld`) and `.tables` come through there too:
    nothing may call or read them before `memory::unpack()`.
 8. **SDRAM access pattern.** Read sample data sequentially. The render never reads SDRAM at random per sample when a copy at the block's start can do
    it, and never runs code from there (measured: 9 to 18 points more at a song's peak). Long-lived engine state touched per sample goes in DTCM.

@@ -5,7 +5,7 @@ apples (one figure, moved whole), the pile in the crate, the big apples and Tiny
 draws the plate, the screw, the basket's front and the juice. The light comes from the left.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from cast import *; import pets
+from cast import *; import birds; import pets
 from paper_theatre import curtain
 SKY0, SKY1, SKY2, SKY3, HAZE, GRASS, DARK, RUST0, RUST1, RUST2, WOOD, LITW, CLOTH, LIT, SHADE, HEM = range(16)
 PAL = [0x38405c, 0x6c6478, 0xb4807c, 0xf0b47c, 0x584c64, 0x4c5038, 0x2c2c2c, 0x5c2c2c, 0xa8482c, 0xe08c40, 0x7c5038, 0xb88454, 0x5a5a5a, 0x7a7a7a, 0x3a3a3a, 0xf4c868]
@@ -114,4 +114,4 @@ def cast():
     fruit(170, 3, BIG, True)  # a cooking apple
     of = dict(fur=FUR, rust=RUST, glow2=GOLD1, cream=CREAM, nose=RED2, eye=GOLD1, pupil=GAP)
     return s, [pets.stamp(s, pets.tiny_loaf(shut), 200 + 40 * i, 4, of) for i, shut in enumerate((True, False))]
-if __name__ == '__main__': paint().save(sys.argv[1]); s, at = cast(); s.save(sys.argv[2]); print(at)
+if __name__ == '__main__': birds.settle(paint(), 'ciderpress').save(sys.argv[1]); s, at = cast(); s.save(sys.argv[2]); print(at)

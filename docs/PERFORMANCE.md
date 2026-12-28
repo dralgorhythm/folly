@@ -110,8 +110,8 @@ so neither is a way out. What is left costs load:
   up to 19% dearer.
 - **Running a third of it packed, from SDRAM,** gives as much back and failed on card K13: 9 to 18 points more at a song's peak.
 - **All of it at a plain `-Os`** gives 66 KB, and the mean rises by 13 points with effects on four lanes.
-- **An order for the code left in flash** (`firmware/platform/code_order.ld`, `tools/board_cost.py --order`) is worth 0.2 points now, and it ages in a few merges, so the list is empty. If
-  `DBOY_MORE_SOUND_IN_D1` is ever turned off, count it again.
+- **An order for the code left in flash** (`firmware/platform/code_order.ld`, `tools/board_cost.py --order`) is worth 0.2 points now, and it ages in a few merges, so the list is empty.
+  Count it again if much of the sound's code goes back to flash.
 - **The ITCM list ages** as the sound's code moves: a day-old one cost 1.1 points. CI's ARM job fails when a voice's code has left it.
 - **What is unpacked into SDRAM** grows by 16 KB at a time out of the samples' room (`PACKED_BYTES`, `firmware/CMakeLists.txt`). `tools/pack_image.py --check` says how much is used.
 - **DTCM under the stack** is free, and is what a stack that runs over would hit.

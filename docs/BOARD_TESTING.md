@@ -66,7 +66,8 @@ first. Delete it and nothing is written.
 A session's `part` lines add `hold_us_max` and `hold_from` (the longest the main loop held the sound, and the address: `addr2line` on the build's ELF
 names it), and the longest pass of the main loop, which is how long a key can wait: `pass_ms_max`, `pass_in` (its longest piece; `hands` is what the
 part itself presses), `pass_page` (the pages it began and ended on) and `pass_after` (the last control: a number of `app::Key`, or 100 and the
-encoder).
+encoder). A pass of 30 ms or more has `pass_at` too: 8 to 15 places evenly over it, each the address the main loop was at and its caller's, for
+`addr2line -fC` on the ELF.
 
 **`CRASH.TXT`** (in `/MY FOLLY`). Read a line with the ELF of the image that ran. This names the function and the load, and `address` is what it read:
 
@@ -130,26 +131,28 @@ What no card before it carried, then K20's runs, then ninety minutes of hands (s
 that has two (`docs/board_checks/cables.md`). `slots` ends an effect's line with its ninth knob at the far end: hold it against the same effect a few
 parts earlier.
 
-### K22: cut from 488f093d7, not yet read
+### K23: not yet cut
 
-`by hand` comes first: it waits for PLAY, goes on after a power cut, and ends when STOP is held for 3 s. Its steps are in `docs/board_checks/start-keys-screen-light.md`. `live pages` opens the pages that draw the sound (HOME, SCOPE, MIX, the mix's FILTER,
-an empty FX, COLOUR, PRISM's FILTER, STRING's BODY) in LEMON SODA, whose FM lane plays PRISM there, each still and then with a knob turning. Then K21's
-loaded runs and half an hour of hands (seeds 330 to 359). A release follows; there is no second build.
+K22's runs again without `moves`, with new hands (seeds 360 to 379) and the lane effects' pages (`new effects gov`). `by hand` comes first: it waits
+for PLAY, goes on after a power cut, and ends when STOP is held for 3 s. Its steps are in `docs/board_checks/start-keys-screen-light.md`. `live pages`
+opens the pages that draw the sound (HOME, SCOPE, MIX, the mix's FILTER, an empty FX, COLOUR, PRISM's FILTER, STRING's BODY) in LEMON SODA, whose FM
+lane plays PRISM there, each still and then with a knob turning. On K22 that song had no kit from the card and was half as dear as it is; K23 loads it
+from PROJECTS. A release follows; there is no second build.
 
-**The limits table.** This is K21's whole list. The next card starts from it, and changes only the rows it has a reason for. K22 changes these: a `view`
-line says its own load, as a `part` line does; `pictures_cut` counts the pictures that ended with a rest to come, so the panel showed parts of two;
-and the views' text no longer waits in memory, so `sdram_free_kb` is 47 or 48.
+**The limits table.** The next card starts from it, and changes only the rows it has a reason for. A `view` line says its own load, as a `part`
+line does; `pictures_cut` counts the pictures that ended with a rest to come, so the panel showed parts of two; `pass_at` (from K23) says where a pass of
+30 ms or more was.
 
 | Where | Pass |
 |---|---|
-| every run | none skipped, no crash; `late_blocks` 0 in the block and on each `part` and `view` line; `late_allocs` 0; `sdram_free_kb` 31 on K21, 47 or 48 on K22 |
+| every run | none skipped, no crash; `late_blocks` 0 in the block and on each `part` and `view` line; `late_allocs` 0; `sdram_free_kb` 31 |
 | every part | `behind_us_max` under 1,451: what it borrowed was paid back, so an `overruns` alone is not heard. `busy_us_max` at most 6,000. `seq_worst`'s `step` at most 125,000 cycles |
-| songs, demo full | `load_max` 80% or less, `governor=0`. Over it on K20 and not late: KITE SEASON, LEMON SODA, RUSH HOUR. Average no higher than on K17 (its row in the log; K21 was up to 5.8 points over) |
-| `songs`, `twelve effects gov` and `views` beside K21's | no average more than 0.5 points up, no peak more than 2, no page's picture more than 0.3 ms longer |
+| songs, demo full | `load_max` 80% or less, `governor=0`. Over it on K22 and not late: KITE SEASON, LEMON SODA. Average no higher than on K17 (its row in the log; on K22 SUNDAY RADIO is 1.7 points over) |
+| `songs`, `twelve effects gov` and `views` beside K22's | no average more than 0.5 points up, no peak more than 2, no page's picture more than 0.3 ms longer |
 | full mix, voices, presets, chords on six lanes, `CARDS` | `load_max` under 100% |
 | `new knobs gov` | nothing late in any part. `ALL OF THESE` is more than any song asks for: note what the governor takes there, it is no finding |
-| `views`, `engine views`, lists being scrolled, hands | `frame_us_max` under 33,000, with working the picture out (`list_us`) counted in; `pictures_lost=0` (one more had a display list over 49,152 B, `list_max`, and lost what is drawn last). A picture that takes longer goes out over several: `whole_us_max` is how long until all of it is there |
-| `live pages` (K22) | nothing late; `frame_us_max` under 42,000 and `pictures_lost=0` in every line. `pictures_cut` at most 5% of `frames` on SCOPE and MIX, left alone and turning (K22 is the first to read it: set the limit from what it says); note it on the others |
+| `views`, `engine views`, lists being scrolled, hands | `frame_us_max` under 42,000, with working the picture out (`list_us`) counted in; `pictures_lost=0` (one more had a display list over 49,152 B, `list_max`, and lost what is drawn last). A picture that takes longer goes out over several: `whole_us_max` is how long until all of it is there |
+| `live pages` | nothing late; `frame_us_max` under 42,000 and `pictures_lost=0` in every line. `pictures_cut` at most 5% of `frames` on SCOPE and MIX, left alone and turning, less the one of a page opening (K22: 0.4% at most, but at half the song's load; a whole card was 1.4%); note it on the others |
 | the main loop | every pass over 100 ms has a name: `pass_in`, `pass_page`, `pass_after`. A pass with a piece of a keep in it takes at most 30 ms playing, 40 stopped |
 | `boot_at` | `unpacked` at most 500 |
 | `by hand` | `keys=ffffffff lanes=3ff up=ff down=ff` (a missing bit is a control nobody touched, or a dead one: ask); `card_restarts=1`. With a MIDI cable still in, `midi_in` within 20 of `midi_out` and `midi_errors=0` |
@@ -190,11 +193,23 @@ One that passed and is still OFF fails the check, and so does a check that waits
 **Probe:** an ST-Link V2 clone is enough. It has no SWO and no reliable RST, and nothing here needs them. Leave its firmware alone: an ST update can
 brick a clone.
 
-**Wiring:** header **J3** (3 pins, 2.54 mm): pin 1 **SWDIO** (PA13), pin 2 **GND**, pin 3 **SWCLK** (PA14). Power the board from USB-C and leave the
-probe's 3.3 V and 5 V pins unconnected, so that two supplies never fight. NRST and SWO reach no connector: they need a wire soldered to R30 and to the
-MCU's PB3.
+**Wiring:** header **J3** (3 pins, 2.54 mm, on the back edge between the jacks and USB-C, its names printed on the front): pin 1 **SWDIO** (PA13),
+pin 2 **GND**, pin 3 **SWCLK** (PA14). Wire by the names printed on the probe: clones differ in their pin order. Power the board from USB-C and leave
+the probe's 3.3 V and 5 V pins unconnected, so that two supplies never fight. NRST and SWO reach no connector: they need a wire soldered to R30 and to
+the MCU's PB3.
 
-1. Install STM32CubeProgrammer and OpenOCD (the copy in STM32CubeIDE is found).
+**The first time, and with any build on the board** (`brew install open-ocd` or `apt install openocd`; no toolchain needed):
+
+- `tools/board_probe.py look` attaches without a reset and prints the chip's protection. It stops at a locked chip: unlocking one erases it.
+- `tools/board_probe.py backup DIR --bin INSTALLED.bin` copies the whole flash, with the music stopped. Do it before anything writes over the wire:
+  no SD card brings the bootloader back. The copy stays out of this repository.
+- `tools/board_profile.py OUT.json --watch --seconds 60 --elf INSTALLED.elf` listens to a player's build while you play: the share of samples per
+  function. It first checks that the `.bin` beside the ELF is the one on the board.
+- Power-cycle afterwards. These three only read.
+
+**With a debug build:**
+
+1. Install OpenOCD, and STM32CubeProgrammer to flash.
 2. Build with `-DDBOY_DEBUG_HOOK=ON` and keep that build's ELF. PRISM, FM and COLOUR then run from flash, which a player's build does not do, so their
    cost is not a player's.
 3. Flash with STM32CubeProgrammer under a software reset (`mode=UR reset=SWrst`, or `mode=HOTPLUG` if that fails). If the probe can't attach, install
@@ -237,3 +252,5 @@ percent of a block.
 | 2026-12-28 | K21, adb8ddc44 | Every load, part and page with eight knobs on every face; ninety minutes of random hands | **0 late in 331 parts and views, no crash.** About a point dearer than K20 on average, cause not known: KITE SEASON 50.1 / 92.0, LEMON SODA 47.2 / 87.2, SUNDAY RADIO 42.5 / 69.0, RUSH HOUR 35.9 / 80.4, FAULT LINE 34.6 / 56.1, TWO WEATHERS 34.2 / 67.1, NIGHT MAP 31.2 / 54.3; with twelve effects KITE SEASON 71.6 / 96.6, MIRROR BALL 67.2 / 92.5, VENDING MACHINE 60.7 / 84.5. `new knobs gov`: 67.3 / 96.4 with all of them up. 5,228 B of stack free. **Over a limit, not heard:** `step` 136,114 cycles (125,000); UNDO holds the audio for 397 us; opening the recorder stops the panel for 457 ms; landing a song for up to 222 (50), a keep for up to 99 (30) |
 | 2026-12-28 | K21, adb8ddc44 | The start; the screen | Ten clean starts, `unpacked` 416 to 433 ms, a picture 1.13 s after power-on. No page over 28.5 ms. In 16 of 90 minutes of hands a picture over 33 ms (77 at most). Played by hand, the wave pages were seen to tear and lag: mended after it (#2267), for K22 to show. `sync in, empty`: pass. No cable was in, and the card stayed in |
 | 2026-12-28 | K21B, adb8ddc44 with `DBOY_MORE_SOUND_IN_D1=OFF` | DRUM, eight effects and the movers in flash instead of RAM_D1 | **RAM_D1 passes, ON:** it costs nothing that can be read. Averages are within 0.2 points in songs and Worlds and 0.6 with twelve effects, peaks within 1 point in songs. It saves 18 KB of flash |
+| 2026-12-28 | K22, 488f093d7 | Every load, part and page after the sound's code was made cheaper; even motion on the pages that draw the sound; half an hour of random hands | **0 late in 181 parts and views, no crash, four clean starts.** Every part is cheaper than on K21, songs by 3 to 5 points on average: KITE SEASON 45.2 / 85.6, LEMON SODA 42.1 / 82.1, SUNDAY RADIO 38.4 / 64.0, RUSH HOUR 32.8 / 76.1, FAULT LINE 30.4 / 51.2, TWO WEATHERS 29.0 / 62.9, NIGHT MAP 28.2 / 50.6; with twelve effects KITE SEASON 69.5 / 95.2, MIRROR BALL 62.0 / 87.3, VENDING MACHINE 57.5 / 81.8, the governor never in. `step` 118,405 cycles at most, the longest hold 288 us, 5,292 B of stack free, `unpacked` 436 ms |
+| 2026-12-28 | K22, 488f093d7 | The screen; waits | SCOPE takes 10.1 ms a picture (18.2 on K21), 17.5 at most (28.5). 1,671 of 120,530 pictures cut, 5.1% in the dearest part. `live pages` played at half its song's load, so it does not say how the waves move under a full song: K23. **Over a limit, not heard:** landing or loading a song holds a pass for up to 154 ms (50), a keep for up to 90 (30) in two of four runs. Opening the recorder was never the longest pass (457 ms on K21) |

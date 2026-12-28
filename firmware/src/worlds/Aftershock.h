@@ -7,6 +7,7 @@ namespace aftershock {
 
 enum Knob : uint8_t { kWidth, kPosition, kAbsorb, kDrift };
 enum Channel : uint8_t { kFirst, kSecond, kTail, kChannels };   // by echo order
+constexpr int channelOf(int echo) { return echo < kTail ? echo : (int)kTail; }
 
 constexpr int kPulses = 4;   // live rolls; a fifth shock takes the quietest
 constexpr int kMaxRollBars = 4;

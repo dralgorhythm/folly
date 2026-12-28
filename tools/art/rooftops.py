@@ -4,7 +4,7 @@ The left post, the line's height and the parapet sit where gfx/scenes/Rooftops.c
 draws the line, the birds and the washing in the calm sky between.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from cast import *; import pets
+from cast import *; import birds; import pets
 SKY0, SKY1, SKY2, SKY3, SKY4, CLOUD, FAR, FAR2, WALL0, WALL1, WALL2, TILE0, TILE1, WIN, POST0, POST1 = range(16)
 PAL = [0x1c1630, 0x2c2044, 0x4a2c58, 0x7a4066, 0xb46066, 0xd88a72, 0x3e2850, 0x54345c, 0x140f1e, 0x2a1e30, 0x46303e, 0x5e3440, 0x8a4a48, 0xf4c46a, 0x5a4030, 0xa07a50]
 POST, WALLY = 36, 131
@@ -93,5 +93,5 @@ def cast():
     print(out)
     return p
 if __name__ == '__main__':
-    pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))
+    pic = paint(); birds.settle(pic, 'string').save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))
     if len(sys.argv) > 2: cast().save(sys.argv[2])

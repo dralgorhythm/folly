@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """desert.py SRC OUT.png : Sandpile's desert as it lies under its page. SRC is lift_bed.py's picture (a PNG or an .nbd).
 Takes away the painted fence (the page strings HOLD's rope on stakes of its own) and the bed's ruled front edge, moves
-the right-hand cactus, and adds the lizard's warm rock (worlds/SandpileFace.cpp lays it there, kX and kY; lizard.py).
+the right-hand cactus, and adds the gecko's warm rock (worlds/SandpileFace.cpp lays it there, kX and kY; gecko.py).
 """
 import os, struct, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
@@ -37,7 +37,7 @@ def main(src, dst):
             if 0 <= q < W: near.append((abs(q - x), q, d))
         near.sort(); _, q, d = near[0] if len(near) < 2 or R.random() < near[1][0] / (near[0][0] + near[1][0]) else near[1]
         k = min(max(q + d * int(R.integers(0, 4)), 0), W - 1); out[y, x] = a[y, q if gone[y, k] else k]
-    # the cactus: up and away from the lizard's back
+    # the cactus: up and away from the gecko's back
     cactus = [(y - 15, x + 13, a[y, x]) for y in range(109, 129) for x in range(289, 304) if not sand[y, x] and a[y, x] != C['9c654a']]
     for y in range(108, 131):
         for x in range(286, W):

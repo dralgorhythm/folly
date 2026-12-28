@@ -6,7 +6,7 @@
 The cast: each cat looking left, ahead and right, its scarf's end five ways in the wind, and the balloons.
 """
 import sys
-from cast import *
+from cast import *; import birds
 import pets
 PAL=[0x0e1430,0x16204a,0x243264,0x3c4478,0x6a5488,0xa8688a,0xe09488,0xf6c49a,  # sky, night to the last light
      0x2c3862,0x1a2646,0x7c96bc,0x2e4870,0x4c6e9a,0xc4d8ec,0xffd890,0x0a1626]
@@ -146,7 +146,7 @@ def cast():
         for i in range(5): x, y = 120 + 10 * i, 4 + 40 * row; long_end(p, x, y, wool, shade, i - 2); at[f'{who} end {i}'] = (x, y, 3 + 2 * REACH, END)
     return p, at
 if __name__ == '__main__':
-    paint().save(sys.argv[1])
+    birds.settle(paint(), 'movers').save(sys.argv[1])
     if len(sys.argv) > 2:
         p, at = cast(); p.save(sys.argv[2])
         for n, w in at.items(): print(n, w)

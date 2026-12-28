@@ -376,12 +376,12 @@ class Manual:
         groups = re.split(r"(?=<h3>)", self.blocks(lines[start:]))[1:]
         half = [groups[i:i + 2] for i in range(0, len(groups), 2)]
         rules = [("Tap", "a page key to open its page, for the lane you picked. Tap it again to go back."),
-                 ("Hold", "STEPS, NOTES, WORLD, MIX, EXCITE, BODY or COLOUR, turn a knob, let go, and you are back where you were."),
-                 ("SHIFT first", "and the key works on everybody: all ten lanes, or the whole song."),
+                 ("Hold", "STEPS, NOTES, WORLD, MIX, EXCITE, BODY or COLOUR to use its knobs. Let go to be back where you were."),
+                 ("SHIFT first", "and the key works on all ten lanes, or the whole song."),
                  ("Eight knobs", "have their names on the screen: four along the top, four along the bottom.")]
         side = "".join(f"<p><b>{a}</b> {b}</p>" for a, b in rules)
         body = (f'{self.symbols()}<main class="doc"><section class="side1"><h1>Folly on one sheet</h1>{self.sheet()}<div class="rules">{side}</div></section>'
-                f'<section class="side2"><header><h1>How do I...?</h1><p>{self.inline(how)}</p></header><div class="cols">{"".join("<div>" + "".join(h) + "</div>" for h in half)}</div>'
+                f'<section class="side2"><header><h1>How to</h1><p>{self.inline(how)}</p></header><div class="cols">{"".join("<div>" + "".join(h) + "</div>" for h in half)}</div>'
                 f'<footer><span>Folly {esc(VERSION)}, for the Drumboy Pro</span><span>The manual: fouronthefjord.org/folly</span></footer></section></main>')
         return ('<!doctype html>\n<html lang="en" class="cheat">\n<head>\n<!-- Made by web/tools/make_manual_page.py from web/manual: edit that, not this. -->\n<meta charset="utf-8">\n<title>Folly cheat sheet</title>\n'
                 f'<link rel="stylesheet" href="site.css">\n<link rel="stylesheet" href="manual.css">\n<link rel="stylesheet" href="cheat-sheet.css">\n</head>\n<body>\n{body}\n</body>\n</html>\n')

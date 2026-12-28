@@ -77,7 +77,7 @@ def paint(v):
     saguaro(20, 142, 26, [(4, 14, 8, 1), (3, 9, 6, -1)], 1)
     saguaro(306, 146, 32, [(3, 18, 10, -1), (5, 12, 6, 1)], 2)
     saguaro(12, 98, 9, [(2, 5, 3, 1)], 3); saguaro(301, 96, 10, [(2, 6, 4, -1)], 4)
-    # the rock of the face's lizard, lit top-left
+    # the rock of the face's gecko, lit top-left
     rock = p.poly([(270, 133), (272, 124), (279, 119), (290, 118), (299, 122), (304, 130), (302, 134)])
     p.m(rock, MESA); p.m(rock & (p.yy < 123 + (p.xx - 270) * .1) & (p.xx < 292), MESL); p.m(rock & (p.yy > 129 - (p.xx - 270) * .1), MESD)
     p.m(rock & (p.yy == 126) & (p.xx > 284) & (p.xx < 292), MESD); p.outline(rock, INK)

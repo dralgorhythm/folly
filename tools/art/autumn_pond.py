@@ -3,7 +3,7 @@
 gfx/scenes/AutumnPond.cpp stands the struck body on the rock (kRock) and spreads its rings on the open water.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from cast import *
+from cast import *; import birds
 SKY0, SKY1, SKY2, SUN, HILL0, HILL1, RUST0, RUST1, RUST2, TRUNK, WAT0, WAT1, WAT2, WAT3, ROCK, ROCK1 = range(16)
 PAL = [0x4c8088, 0x88a898, 0xd8c08c, 0xfcecb4, 0x7c9888, 0x4c7470, 0x74302c, 0xb44c2c, 0xec9440, 0x2c2028, 0x18444c, 0x20585c, 0x347470, 0x90a488, 0x54505c, 0x908878]
 SHORE, ROCKX, ROCKY = 62, 160, 112
@@ -103,5 +103,5 @@ def cast():
     p.text(120, 66, ["...LL..", ".LAAAA.", "LAssAAs", ".sAAA.."], {'A': LANE, 'L': LIT, 's': SHADE}); p.text(130, 66, [".LL...", "LAAAA.", ".AssAAs", "..AAs.."], {'A': LANE, 'L': LIT, 's': SHADE})
     return p
 if __name__ == '__main__':
-    pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))
+    pic = paint(); birds.settle(pic, 'modal').save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))
     if len(sys.argv) > 2: cast().save(sys.argv[2])

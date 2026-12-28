@@ -8,7 +8,7 @@
 
 ## Worlds
 
-A world is a neighbour with one habit. It runs by itself, and what happens there is your rhythm: when a grain topples, a bell swings or an owl answers, a lane plays.
+A world is a neighbour with one habit. It runs by itself and plays your lanes: every time a grain topples, a bell swings or an owl answers, you hear a hit.
 
 <p align="center">
 <img src="docs/readme/world-owls.png" width="32%" alt="Owls: five owls in scarves on a barn beam">
@@ -29,7 +29,7 @@ Many of the rules are real ones: Kuramoto's oscillators, Omori's law of aftersho
 
 <p align="center"><img src="docs/readme/mix.gif" width="640" alt="The mix page as a paper theatre at sunset, watched by two cats. As its knobs turn, a green hill slides to one side, mist rolls in, and the hills move with the music."></p>
 
-This is the mix. Your lane is the hill in front: PAN leans it to one side, REVERB brings in the mist, and with PUMP it bows each time the kick comes.
+This is the mix. Your lane is the hill in front: PAN leans it to one side, REVERB brings in the mist, and PUMP makes it duck every time the kick hits.
 
 ## What you can do with it
 
@@ -37,9 +37,9 @@ This is the mix. Your lane is the hill in front: PAN leans it to one side, REVER
 |---|---|
 | **Find a sound** | Nine engines, from drums and struck metal to bowed strings, grains and samples. 552 presets, 420 samples. |
 | **Bend it** | Three effects on a lane, then an echo and a room for all ten. |
-| **Wreck it** | Hold TEMP and turn a few knobs. Let go, and you are home on the beat. |
+| **Wreck it** | Hold TEMP and turn a few knobs. Let go and they go back, on the beat. |
 | **Keep an accident** | PRINT turns what a lane just played into steps. |
-| **Play a card** | 43 of them. Each changes one rule of the song, and lifts off again. |
+| **Play a card** | 43 of them. Each changes one rule of the song until you lift it. |
 | **Start from something** | 35 Starters: unfinished songs, each with a kit, chords and cards. |
 | **Change your mind** | Undo, up to 256 moves back. |
 | **Take it with you** | One WAV, a stem for each lane, or MIDI. |
@@ -56,7 +56,7 @@ You don't need a Drumboy. **[Online Folly](https://fouronthefjord.org/folly/onli
 
 Read [all the steps](https://fouronthefjord.org/folly/install.html) first; they are in the download too, and they also say how to go back.
 
-Your samples work in both. Songs and kits made with the original firmware stay on the card, but don't open in Folly.
+Your samples work in both. Songs and kits you made with the original firmware stay on the card, but they won't open in Folly.
 
 ## Add to it
 
@@ -67,7 +67,7 @@ Worlds, engines, effects, Starters, cards, kits and presets are all open collect
 - **[Changing one thing](docs/CHANGING.md)**: what to edit, and which test says it is right.
 - **[All the docs](docs/README.md)**: the panel, the sound, the pictures, the board.
 
-Something broken? [Open an issue](../../issues/new/choose).
+If something's broken, [open an issue](../../issues/new/choose).
 
 ## Licence
 

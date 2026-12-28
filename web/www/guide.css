@@ -155,3 +155,12 @@ button.tile b{text-decoration:underline;text-underline-offset:3px;text-decoratio
   .leaf:nth-child(odd) .draw{order:2}
   .leaf h3{font-size:62px} .idea{font-size:21px} .sk{margin-bottom:0} .leaf .tell{font-size:20px;line-height:30px}
 }
+
+/* the signal flow: across where there is room, else down */
+.guide .flow{margin:14px 0;color:var(--ink)}
+.flow svg{width:100%;height:auto} .flow .wide{display:none} .flow .tall{max-width:440px}
+.guide .flow text{font:400 15px/1 var(--read);font-variant-ligatures:none} .guide .flow .nm{font:400 19px/1 var(--hand)} .guide .flow .sm{font-size:14px;fill:var(--soft)}
+.flow .fr{fill:var(--tint)} .flow .bx{fill:var(--paper);stroke:currentColor;stroke-width:1.5}
+.flow .w{fill:none;stroke:currentColor;stroke-width:1.5} .flow .hd,.flow .dt{fill:currentColor}
+.flow .w.ct{stroke:var(--blue);stroke-dasharray:4 3} .flow .hd.ct{fill:var(--blue)}
+@media (min-width:920px){ .flow .wide{display:block} .flow .tall{display:none} }
