@@ -4,12 +4,13 @@
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/EffectScenes.h"
 
-// ICE's place. The ship, the seal and the old cracks (to be lit) are of its cast; the new crack and the snow are drawn.
+// ICE's place. The ship, the otter and the old cracks (to be lit) are of its cast; the new crack and the snow are
+// drawn.
 namespace gfx::scenes {
 namespace {
 
 constexpr int kAcross = kWidth / kPx, kIce = 80, kOurs = 150, kBow = 98;
-constexpr Figure kHull = {0, 1, 128, 84}, kSeal[] = {{200, 1, 56, 30}, {200, 33, 56, 30}};
+constexpr Figure kHull = {0, 1, 128, 84}, kOtter[] = {{200, 1, 56, 30}, {200, 33, 56, 30}};
 // the row the old cracks are kept from; the sheet's first row on the page, and its size
 constexpr int kOld = 108, kFrom = 82, kRows = 74, kHalf = kAcross / 2;
 // the brighter over the duller; a glow has 3 steps, an old crack too, a new one 5
@@ -216,8 +217,8 @@ void iceShip(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float
     chips(left, landed, s.wet);
     if (s.width > 0.02f) chips(right, landed, s.wet);
     chips(landing, landed - backMs, s.wet * s.echo);
-    const Figure& seal = kSeal[ringing(moves, 60.0f, 260.0f) > 0.45f];
-    cv.figure(226 * kPx, nearest((117.0f + up) * kPx), seal.w, seal.h, *cast, seal.x, seal.y, 0, 0);
+    const Figure& otter = kOtter[ringing(moves, 60.0f, 260.0f) > 0.45f];
+    cv.figure(226 * kPx, nearest((117.0f + up) * kPx), otter.w, otter.h, *cast, otter.x, otter.y, 0, 0);
 }
 
 }   // namespace gfx::scenes

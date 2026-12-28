@@ -5,7 +5,7 @@ sheet holds the game's sky, Fern running and the two cats as numbers, not colour
 firmware/src/gfx/scenes/Television.cpp gives the game its colours, which BITS changes, and has SCREEN too.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
-from pk import *; import pets
+from pk import *; import animals; import pets
 SCREEN = (78, 34, 148, 100)
 LOG0, LOG1, LOG2, LOG3, DK, FR, NI, NI2, STAR, W0, W1, W2, W3, GRY, GR2, BRS = range(16)
 ROOM = [0x33241c, 0x4a3424, 0x64482e, 0x826038, 0x1a1216, 0x3a2418, 0x121a34, 0x20305a, 0xb8c0d8, 0x4c2c1c, 0x70442a, 0x98623a, 0xc08850, 0x32323a, 0x5a5a64, 0xc8a060]
@@ -86,4 +86,4 @@ def cast():
                 m[on & ~np.roll(on, -1 if i == 0 else 1, 1)] = CATS[who]['rim']; p.a[106 + 37 * i:142 + 37 * i, 34 * (3 * k + t):34 * (3 * k + t) + 32] = m
     return p
 if __name__ == '__main__':
-    r = room(); r.save(sys.argv[1]); cast().save(sys.argv[2]); print('orphans %.4f' % r.orphans())
+    r = room(); animals.settle(r, 'television').save(sys.argv[1]); cast().save(sys.argv[2]); print('orphans %.4f' % r.orphans())

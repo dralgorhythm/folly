@@ -5,7 +5,7 @@ the box and the unlit lanterns. The horn, the arm, the lanterns' light and Tiny'
 firmware/src/gfx/scenes/Orchard.cpp works out the record, and has RECORD and LAMPS too.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
-from cast import *; import pets
+from cast import *; import animals; import pets
 NIGHT, SK1, SK2, SK3, TREE, TREE2, LEAF, WARM, LAMP, T0, T1, T2, B0, B1, B2, FRUIT = range(16)
 PAL = [0x141c38, 0x1c2a50, 0x2a4068, 0x446080, 0x0c1424, 0x16243a, 0x24405a, 0x6c4830, 0xffd890, 0x2a1c20, 0x44302c, 0x5c4038, 0x3a2018, 0x6c3c22, 0xa8683a, 0x7c3440]
 RECORD = (146, 110, 84, 31)  # its middle, and half its width and its height
@@ -113,4 +113,4 @@ def cast():
     FIG['shade'] = tuple(int(v) for v in pets.stamp(p, s, 60, 136, dict(k=LANE)))
     return p
 if __name__ == '__main__':
-    pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4)); c = cast(); c.save(sys.argv[2]); [print(n, *v) for n, v in FIG.items()]
+    pic = paint(); animals.settle(pic, 'orchard').save(sys.argv[1]); print('orphans', round(pic.orphans(), 4)); c = cast(); c.save(sys.argv[2]); [print(n, *v) for n, v in FIG.items()]
