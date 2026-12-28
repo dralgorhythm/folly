@@ -1,5 +1,5 @@
 // The ten lane keys are the lanes, on every page. Every key on every page of every key, stopped and playing, with REC
-// and without: a plain press picks the lane and plays it (on the mix it only picks), nine dots and a
+// and without: a plain press picks the lane and plays it (on the mix it only picks, but for SCOPE), nine dots and a
 // press picks it in silence, and neither writes anything without REC. They change only while another key is held, or
 // when nine dots with STEPS, the fork, I or the wave turns them: on any page, which stays, until the same again or
 // HOME.
@@ -80,7 +80,8 @@ void page(const ViewRow& row, int face, bool playing) {
         const std::string who = nameOfPage(row, face, playing) + ": key " + std::to_string(i + 1);
         const Place at = r.ui->place();
         const uint32_t song = r.mark();
-        const bool mix = r.ui->mode() == Mode::Mixer || r.ui->wholeMix();
+        const bool mix =
+            (r.ui->mode() == Mode::Mixer && r.ui->mixPages().page() != MixPages::Scope) || r.ui->wholeMix();
         r.lane(i);
         const int heard = r.struck();
         ok(r.ui->sel() == i, who + " picks its lane");

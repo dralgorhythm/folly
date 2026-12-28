@@ -119,8 +119,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     };
     bool keyName(int i, KeyName& out) const;   // false: the keys are lanes or notes (keyHeard)
     KeysAre keysTurned() const { return turned_; }
-    // a lane held to turn its knob with others must not strike
-    bool keysOnlyPick() const { return ps.mode == Mode::Mixer || wholeMix(); }
+    // a lane held to turn its knob with others must not strike; SCOPE is one lane's sound, so there it does
+    bool keysOnlyPick() const { return wholeMix() || (ps.mode == Mode::Mixer && mixPages().page() != MixPages::Scope); }
     bool keysOn() const { return keysHere() && !keysLentOut(); }
     int keyNote(int i) const;   // -1: none
     int keyHeard(int i) const;   // keyNote as an IN KEY lane plays it

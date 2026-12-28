@@ -224,7 +224,7 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
                 back = real(FX_REVERB, v, 7) / 100.0f, own = (float)v[kFxCharacter] / 127.0f;
     const bool frozen = v[1] == fxMax(fxDef(FX_REVERB, 1));
     const scenes::Turn turn{f.turnMs, f.turnWay};
-    const float age = f.tp.playing ? (float)f.hitAgeMs : -1.0f, time = (float)(f.moves.runMs % 6000000u) * 0.001f;
+    const float age = f.plays ? (float)f.hitAgeMs : -1.0f, time = (float)(f.moves.runMs % 6000000u) * 0.001f;
     // how large a thing stands, as many ms away: 1 at your feet
     auto near = [](float ms) { return 1.0f / (1.0f + 0.62f * log2f(1.0f + ms / 90.0f)); };
     auto rowOf = [&](float n) { return kFar + nearest((float)kWater * n); };

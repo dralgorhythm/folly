@@ -303,6 +303,40 @@ void testLevelGlides() {
     }
 }
 
+// What a page draws of a lane's sound (laneScope, laneLoud) is there for a note played by hand too.
+void testHandIsRead() {
+    static Project pj;
+    static SampleLib lib;
+    for (const bool playing : {false, true})
+        for (const bool steps : {false, true}) {
+            scene(pj);
+            for (int i = 0; !steps && i < cap::kMaxSteps; ++i) setStepOn(stepAt(pj.grounds[0], kTone, i), false);
+            const auto inst = std::make_unique<audio::Instrument>();
+            Transport tp;
+            inst->init(kRate, pj, tp, lib);
+            tp.playing = playing;
+            tp.playGen = playing;
+            float l[kBlock], r[kBlock], before = 0.0f, after = 0.0f;
+            int head = 0, most = 0;
+            const int half = (int)kRate / 4 / kBlock;   // a quarter of a second
+            for (int b = 0; b < 2 * half; ++b) {
+                if (b == half) tp.live.push(LiveHit{kTone, 127, 0, 0, 0});
+                inst->laneScope(kTone, head);
+                inst->beginBlock();
+                inst->render(l, r, kBlock);
+                float& loud = b < half ? before : after;
+                loud = std::max(loud, inst->laneLoud(kTone));
+            }
+            const int16_t* const ring = inst->laneScope(kTone, head);
+            for (int i = 0; ring && i < 2048; ++i) most = std::max(most, std::abs((int)ring[i]));
+            ++checks;
+            if ((steps && playing) == (before > 0.001f) && after > 0.01f && most > 300) continue;
+            ++failures;
+            printf("  FAIL a note by hand, %s, on a lane %s steps, is not read: %.4f before, %.4f after, %d\n",
+                   playing ? "playing" : "stopped", steps ? "with" : "without", before, after, most);
+        }
+}
+
 // The meters read after DUCK, laneLoud before it.
 void testMeterPumps() {
     static Project pj;
@@ -473,6 +507,7 @@ int audibleFailures() {
     testTempTail();
     testFx();
     testKickLocksItsPump();
+    testHandIsRead();
     testMeterPumps();
     testPumpNewKick();
     printf("audible: %d of %d settings change the sound\n", checks - failures, checks);

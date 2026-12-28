@@ -3711,8 +3711,7 @@ bool Ui::playsByHand() const {
     const uint32_t at = tp_.hitAtMs[sel()];
     if (mode() == Mode::Browse)
         return !tp_.playing && trying_ >= 0 && clock_.nowMs() - browseMode_.heardAt() < kGestureMs;
-    return !tp_.playing && mode() == Mode::Sound &&
-        ((at && clock_.nowMs() - at < kGestureMs) || activeVoices(sel()) > 0);
+    return !tp_.playing && ((at && clock_.nowMs() - at < kGestureMs) || activeVoices(sel()) > 0);
 }
 
 // Only when a song names a kit: the board then reads the rest of its kits.

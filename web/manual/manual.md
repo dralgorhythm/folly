@@ -168,7 +168,7 @@ The ten keys under the screen are the **lanes**, one sound each. The keys on the
 - {{key:OK}} says yes to whatever is marked. It never takes you to another kind of page.
 
 ### Lane keys
-- A lane key plays its lane and picks it, on every page. On {{key:MIX}} it only picks, and with {{key:SHIFT}} it picks without a sound.
+- A lane key plays its lane and picks it, on every page. On {{key:MIX}} it only picks, but for its `SCOPE`, and with {{key:SHIFT}} it picks without a sound.
 - **Hold** a page key and the lane keys change: steps with {{key:STEPS}}, notes with {{key:NOTES}}, chords with {{key:HARMONY}}, Grounds with {{key:HOME}}, cards with {{key:HAND}}.
 - To keep both hands free, press {{key:SHIFT}} + {{key:STEPS}}, {{key:NOTES}} or {{key:HARMONY}}, and they stay so on every page until the same again, or {{key:HOME}}. The page doesn't change. The bottom line says what they are.
 
