@@ -71,7 +71,7 @@ Aim for about 60 tiles while playing and no idle animation. When a change beats 
 | MIX pump | 11 | nine lanes ducked by the kick |
 | COLOUR hits | 153 | every hit rolls through the surface |
 | MIX theatre | 185 | ten lanes struck twice a second, DELAY and REVERB at half |
-| MIX scope | 99 | SCOPE: the last two bars as land, the wave across the water |
+| MIX scope | 100 | SCOPE: the last two bars as land, the wave across the water |
 | MIX filter | 147 | the mix's FILTER while its knob turns |
 | MIX eq | 158 | EQ, all lanes struck twice a second while its knobs turn |
 | MIX comp | 84 | COMP, every lane struck twice a second |
@@ -84,12 +84,12 @@ Aim for about 60 tiles while playing and no idle animation. When a change beats 
 | FX crush | 96 | CRUSH |
 | FX phaser | 155 | PHASER on its sweep |
 | FX stutter | 160 | STUTTER |
-| FX resonator | 185 | RESONATOR |
+| FX resonator | 186 | RESONATOR |
 | FX bad line | 263 | BAD LINE: snow over the whole picture |
 | FX bad line, TEMP | 246 | the same, TEMP held and let go |
 | FX ice | 129 | ICE |
 | FX lamp | 210 | LAMP turning once a second |
-| FX crease | 192 | CREASE folding with every hit |
+| FX crease | 193 | CREASE folding with every hit |
 | FX singer | 183 | SINGER |
 | FX comb | 49 | CHORUS on COMB |
 | FX amp | 124 | AMP |
@@ -109,8 +109,8 @@ Aim for about 60 tiles while playing and no idle animation. When a change beats 
 | METAL body | 149 | the porch: chimes, lanterns and mist |
 | GRAIN cloud | 61 | the field: rain, gusts and crows |
 | BOW hand | 121 | the window next door: she bows with every note |
-| BOW bright | 308 | the same while a hand turns BRIGHT |
-| STRING body | 72 | the washing line while DECAY rings |
+| BOW bright | 310 | the same while a hand turns BRIGHT |
+| STRING body | 78 | the washing line while DECAY rings |
 | WORLD fireflies | 34 | the clusters' glows and flashes over a still backdrop |
 | WORLD sandpile | 115 | the hopper, the rope and the waves; the release drops it all |
 | SAMPLER sample | 91 | a light where the sample reads, Fern, the surf |
@@ -121,10 +121,10 @@ Aim for about 60 tiles while playing and no idle animation. When a change beats 
 | SOUNDS trial | 28 | the sound on trial: its ring and its record |
 | SOUNDS turn | 125 | a hand on BRIGHT and LENGTH, four clicks a second |
 | MOD movers | 201 | four balloons at work over their whole reach |
-| MOD one mover | 59 | the mover opened: its balloon and its bar |
-| MOD mix movers | 243 | four movers of the mix |
+| MOD one mover | 62 | the mover opened: its balloon and its bar |
+| MOD mix movers | 244 | four movers of the mix |
 | HARMONY keys | 64 | the firefly on the deck; the worst is a change of chord |
-| WORLD ringing | 30 | the row's mark, the struck bell and the postie |
+| WORLD ringing | 32 | the row's mark, the struck bell and the postie |
 | WORLD loom | 157 | the shuttle over a still warp; the worst winds the cloth down |
 | WORLD aftershock | 47 | four balls bounce along the chalkboard |
 | WORLD constellation | 44 | the line over a fixed sky, and the stars it crosses |

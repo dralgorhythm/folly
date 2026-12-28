@@ -374,7 +374,7 @@ inline void owlsAt(Rig& r, int preset) {
     w = WorldSetup{};
     w.type = core::unit::Owls;
     memcpy(w.knobs, worlds::owls::kPreset[preset].knobs, sizeof w.knobs);
-    constexpr int kFirstOwl = 4;   // the lane that plays BARN
+    constexpr int kFirstOwl = 4;   // the lane that plays GREAT GRAY
     for (int i = 0; i < worlds::owls::kChannels; ++i) {
         r.lane(kFirstOwl + i).over = 1;
         r.lane(kFirstOwl + i).world = 0;
@@ -1124,7 +1124,7 @@ inline const ScreenStateList& screenStates() {
         {"world_switchyard", [](Rig& r) { r.starter("S33", 0, 18 * 375); }},
         // your two beats said, theirs begun
         {"world_owls", [](Rig& r) { owlsAt(r, worlds::owls::kFirstAnswer); r.play(5 * 375); }},
-        // LITTLE's lane: the title says what wakes it
+        // SAW-WHET's lane: the title says what wakes it
         {"world_owls_asleep", [](Rig& r) { owlsAt(r, worlds::owls::kFirstAnswer); r.pj->grounds[0].worlds[0].knobs[worlds::owls::kAwake] = 0; r.ui->layerDown(7); r.ui->layerUp(7); r.play(5 * 375); }},
         // CYCLE ends before their turn
         {"world_owls_cut", [](Rig& r) { owlsAt(r, worlds::owls::kFirstAnswer); r.pj->grounds[0].worlds[0].knobs[worlds::owls::kTurn] = 127; r.pj->grounds[0].worlds[0].cycle = 1; r.play(5 * 375); }},

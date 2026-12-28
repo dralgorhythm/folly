@@ -155,22 +155,23 @@ void expect(const char* what, const std::vector<Pat>& got, std::initializer_list
 void testTheFourWays() {
     const Input call = {{0, 120}, {(Tick)(3 * kStep), 70}, {(Tick)(6 * kStep), 104}};
     const int turn = 2 * (int)kTicksPerBeat;
-    expect("BARN", owlSays(kBarn, call), {{turn + kStep, 104}, {turn + 4 * kStep, 70}, {turn + 7 * kStep, 120}});
+    expect("GREAT GRAY", owlSays(kGreatGray, call),
+           {{turn + kStep, 104}, {turn + 4 * kStep, 70}, {turn + 7 * kStep, 120}});
     expect("LONG EAR", owlSays(kLongEar, call), {{turn, 120}, {turn + 6 * kStep, 70}});
-    expect("TAWNY", owlSays(kTawny, call), {{turn, 120}, {turn + 3 * kStep, 70}, {turn + 6 * kStep, 104}});
-    expect("LITTLE", owlSays(kLittle, call), {{turn, 120}, {turn + kStep / 2, 120}});
-    expect("TAWNY, a 16th apart", owlSays(kTawny, call, {1, 1, kFair, 3}),
+    expect("BARRED", owlSays(kBarred, call), {{turn, 120}, {turn + 3 * kStep, 70}, {turn + 6 * kStep, 104}});
+    expect("SAW-WHET", owlSays(kSawWhet, call), {{turn, 120}, {turn + kStep / 2, 120}});
+    expect("BARRED, a 16th apart", owlSays(kBarred, call, {1, 1, kFair, 3}),
            {{turn + 3 * kStep, 120}, {turn + 6 * kStep, 70}, {turn + 9 * kStep, 104}});
-    expect("TAWNY, rowdy", owlSays(kTawny, call, {1, 0, kRowdy, 3}),
+    expect("BARRED, rowdy", owlSays(kBarred, call, {1, 0, kRowdy, 3}),
            {{turn, 127},
             {turn + 3 * kStep, 87},
             {turn + 6 * kStep, 127},
             {2 * turn, 127},
             {2 * turn + 3 * kStep, 87},
             {2 * turn + 6 * kStep, 127}});
-    CHECK(owlSays(kTawny, {{(Tick)(2 * kBar - kStep / 2), 100}}).front().step == 2 * kBar + turn,
+    CHECK(owlSays(kBarred, {{(Tick)(2 * kBar - kStep / 2), 100}}).front().step == 2 * kBar + turn,
           "a hit a little early opens its beat's turn");
-    CHECK(owlSays(kTawny, {{(Tick)(2 * kBar + 2 * kStep), 100}}).front().step == 2 * kBar + turn + 2 * kStep,
+    CHECK(owlSays(kBarred, {{(Tick)(2 * kBar + 2 * kStep), 100}}).front().step == 2 * kBar + turn + 2 * kStep,
           "a late hit keeps its place in the turn");
 }
 
@@ -393,7 +394,7 @@ void testEveryStopIsSeen() {
         return px;
     };
     for (int k = 0; k < kKnobs; ++k)
-        for (int awake : {(int)kLittle, 1}) {
+        for (int awake : {(int)kSawWhet, 1}) {
             const int want = awake == 1 ? bounds::kSeen[k].two : bounds::kSeen[k].four;
             int least = 1 << 30;
             for (int stop = 0; stop + 1 < stopsOf(k); ++stop) {
@@ -421,7 +422,7 @@ void testWhySilent() {
         const char* w = owls::kDesc.why(knobsOf(s).v, ch, cycle);
         return std::string(w ? w : "");
     };
-    CHECK(why({1, 0, kFair, 1}, kTawny, 0) == "ASLEEP: AWAKE 3" && why({1, 0, kFair, 1}, kLongEar, 1).empty() &&
+    CHECK(why({1, 0, kFair, 1}, kBarred, 0) == "ASLEEP: AWAKE 3" && why({1, 0, kFair, 1}, kLongEar, 1).empty() &&
               why({}, kNoChannel, 0).empty(),
           "a sleeping owl says which AWAKE wakes it");
     int silent = 0;
@@ -444,8 +445,8 @@ void testWhySilent() {
                         }
                     }
     printf("  %d silences, each with its reason in the title\n", silent);
-    CHECK(!why({2, 0, kFair, 1}, kBarn, 1).empty() && why({2, 0, kFair, 1}, kBarn, 2).empty() &&
-              !why({3, 0, kFair, 1}, kBarn, 2).empty(),
+    CHECK(!why({2, 0, kFair, 1}, kGreatGray, 1).empty() && why({2, 0, kFair, 1}, kGreatGray, 2).empty() &&
+              !why({3, 0, kFair, 1}, kGreatGray, 2).empty(),
           "a CYCLE that ends with your turn says so");
 }
 
