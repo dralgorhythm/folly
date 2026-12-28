@@ -67,6 +67,7 @@ const SessionRun kK23[] = {
     {"by hand", 520, SessionScene::Demo, 1, LoadByHand, 3600, 4000},
     {"projects first", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Opens},
     {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
+    {"new knobs gov", 520, SessionScene::Demo, 1, LoadNone, 160, 4000, FxPlain, SessionParts::NewKnobs},
     {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
     {"live pages", 520, SessionScene::Song, 1, LoadViews, 600, 4000},
     {"engine views", 520, SessionScene::Engines, 1, LoadViews, 900, 4000},
