@@ -3,6 +3,9 @@ let seed = 11;
 const R = () => (seed = (seed * 48271) % 2147483647) / 2147483647,
   J = (a = 1) => (R() + R() - 1) * a,
   f = (v) => +v.toFixed(1);
+// two numbers given in tenths, as short as a path takes them: 12 -3 is 1.2-.3
+const tenth = (v) => String(v / 10).replace(/^(-?)0\./, "$1."),
+  tenths = ([x, y]) => tenth(x) + (y < 0 ? "" : " ") + tenth(y);
 export const reseed = (n) => {
   seed = n;
   for (let i = 0; i < 5; ++i) R();
@@ -72,10 +75,22 @@ export class Pen {
     this.o.push(`<path d="${this.smooth([...a, ...b.reverse()])}" fill="${c}"${op ? ` opacity="${op}"` : ""}/>`);
     return this;
   }
+  // A closed curve through the middles of p's sides, each corner the control point of its piece. `t` leaves the control point out: SVG mirrors the last one, and
+  // because every end is a middle, the mirrored point is the next corner. Whole tenths, each end picked from the control point SVG will have, so rounding does not add up.
   smooth(p) {
-    const m = (a, b) => `${f((a[0] + b[0]) / 2)} ${f((a[1] + b[1]) / 2)}`;
-    let d = `M${m(p[p.length - 1], p[0])}`;
-    p.forEach((q, i) => (d += `Q${f(q[0])} ${f(q[1])} ${m(q, p[(i + 1) % p.length])}`));
+    const T = (v) => Math.round(v * 10),
+      n = p.length,
+      mid = (c, q) => c.map((v, k) => Math.round((v + q[k] * 10) / 2));
+    let c = p[0].map(T),
+      at = mid(p[n - 1].map(T), p[0]),
+      d = `M${tenths(at)}q${tenths([c[0] - at[0], c[1] - at[1]])}`;
+    for (let i = 0; i < n; ++i) {
+      const to = mid(c, p[(i + 1) % n]),
+        step = tenths([to[0] - at[0], to[1] - at[1]]);
+      d += i === 1 ? "t" + step : /^-/.test(step) ? step : " " + step;
+      c = [2 * to[0] - c[0], 2 * to[1] - c[1]];
+      at = to;
+    }
     return d + "z";
   }
   c(p, o) {

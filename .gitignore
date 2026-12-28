@@ -10,6 +10,7 @@ __pycache__/
 /content/made/
 /web/www/drumboy.js
 /web/www/drumboy.wasm
+/web/www/drumboy.wasm.packed
 /web/www/data/
 /web/www/film/
 /web/www/index.html

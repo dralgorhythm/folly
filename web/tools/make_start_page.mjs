@@ -62,7 +62,7 @@ const keys = (mine, isLeft) => {
 // ---- films
 const arrow = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.4.6 9 5.2 1.7 9.6z"/></svg>';
 const film = (name, label, says, still, beside = "") => {
-  if (there(`film/${name}.mp4`)) return `<button class="pic" aria-pressed="false" aria-label="${esc(label)}"><video preload="none" playsinline poster="film/${name}.jpg" data-src="film/${name}.mp4"></video><span class="btn">${arrow}${says}</span>${beside}</button>`;
+  if (there(`film/${name}.mp4`)) return `<button class="pic" aria-pressed="false" aria-label="${esc(label)}"><video preload="none" playsinline data-poster="film/${name}.jpg" data-src="film/${name}.mp4"></video><span class="btn">${arrow}${says}</span>${beside}</button>`;
   later.push(`no web/www/film/${name}.mp4: python3 web/tools/film.py ${name}`);
   return still && there(still) ? `<div class="pic"><img src="${still}" alt="" width="960" height="540" loading="lazy">${beside}</div>` : "";
 };
@@ -98,7 +98,7 @@ const effects = (p, list, mine, section) => list.map((n) => `<div class="tile">$
 
 // ---- the eight knobs of a page as they sit, four above its screen and four below: the names are the firmware's (docs/CONTROLS.md)
 const moving = (name, still) => {   // a film that runs without its sound while it is in sight (web/www/guide.js)
-  if (there(`film/${name}.mp4`)) return `<video class="moves" preload="none" muted loop playsinline aria-hidden="true" poster="film/${name}.jpg" data-src="film/${name}.mp4"></video>`;
+  if (there(`film/${name}.mp4`)) return `<video class="moves" preload="none" muted loop playsinline aria-hidden="true" data-poster="film/${name}.jpg" data-src="film/${name}.mp4"></video>`;
   later.push(`no web/www/film/${name}.mp4: python3 web/tools/film.py ${name}`);
   return `<img src="${still}" alt="" width="960" height="540" loading="lazy">`;
 };

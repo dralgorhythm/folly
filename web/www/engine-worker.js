@@ -16,11 +16,20 @@ const mem = () => M.HEAPU8.buffer;   // (the heap can move when it grows: views 
 const badBank = new Set();   // a bank that could not be fetched: asked for once, not on every frame
 let bankIndex = null;        // promise: the list of PRISM's card banks (a few KB) is with the module; the banks come one by one, when a sound names them
 
-async function fetchBytes(url) {
+async function fetched(url) {
   const r = await fetch(url);
   if (!r.ok) throw new Error(url + ": " + r.status);
-  return new Uint8Array(await r.arrayBuffer());
+  return r;
 }
+const fetchBytes = async (url) => new Uint8Array(await (await fetched(url)).arrayBuffer());
+
+// A file that is there packed as well (web/tools/pack.py), as it was before: the plain one is for a browser that cannot unpack. `through` sees it as it comes.
+const UNPACKS = typeof DecompressionStream === "function";
+async function fetchPacked(url, type, through = (r) => r.body) {
+  const r = await fetched(UNPACKS ? url + ".packed" : url), body = through(r);
+  return new Response(UNPACKS ? body.pipeThrough(new DecompressionStream("gzip")) : body, { headers: { "content-type": type } });
+}
+const unpackedBytes = async (url) => new Uint8Array(await (await fetchPacked(url, "application/octet-stream")).arrayBuffer());
 
 // bytes into the module for the length of one call
 function withBytes(bytes, fn) {
@@ -30,7 +39,7 @@ function withBytes(bytes, fn) {
 }
 
 function loadBankIndex() {
-  return bankIndex ??= fetchBytes("data/banks/index.bin").then((b) => { if (!withBytes(b, M._wb_banks_index)) throw new Error("the bank index does not read"); });
+  return bankIndex ??= unpackedBytes("data/banks/index.bin").then((b) => { if (!withBytes(b, M._wb_banks_index)) throw new Error("the bank index does not read"); });
 }
 
 async function fetchBank(b) {
@@ -85,14 +94,13 @@ function cstr(s) {
 }
 
 // The module, compiled as it comes, and how much has come, so the page can say so: on a slow line this is most of the wait. `total` is 0 when the server
-// packs the file (it says only the packed size).
+// packs the file on its way (it says only that size).
 async function fetchModule(url) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(url + ": " + r.status);
-  const total = r.headers.get("content-encoding") ? 0 : +r.headers.get("content-length") || 0;
-  let got = 0;
-  const counted = r.body.pipeThrough(new TransformStream({ transform(part, out) { got += part.length; postMessage({ ev: "loading", got, total }); out.enqueue(part); } }));
-  return WebAssembly.compileStreaming(new Response(counted, { headers: { "content-type": "application/wasm" } }));
+  return WebAssembly.compileStreaming(fetchPacked(url, "application/wasm", (r) => {
+    const total = r.headers.get("content-encoding") ? 0 : +r.headers.get("content-length") || 0;
+    let got = 0;
+    return r.body.pipeThrough(new TransformStream({ transform(part, out) { got += part.length; postMessage({ ev: "loading", got, total }); out.enqueue(part); } }));
+  }));
 }
 
 // each file of a pack (web/tools/make_data.py): u8 name length, name, u16 size, bytes
@@ -159,11 +167,11 @@ onmessage = async (e) => {
   try {
     switch (m.cmd) {
       case "init": {
-        const library = fetchBytes("data/prs.bin");   // (asked for with the module, not after it)
+        const library = unpackedBytes("data/prs.bin");   // (asked for with the module, not after it)
         library.catch(() => {});                      // (loadLibrary says what went wrong)
-        const samples = fetchBytes("data/samples/index.bin");
+        const samples = unpackedBytes("data/samples/index.bin");
         samples.catch(() => {});
-        const kits = fetchBytes("data/kits.bin");
+        const kits = unpackedBytes("data/kits.bin");
         kits.catch(() => {});
         const kept = Keep.open();
         const code = await fetchModule("drumboy.wasm");

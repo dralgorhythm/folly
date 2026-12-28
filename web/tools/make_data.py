@@ -6,11 +6,14 @@
                 header, section table and every section's 48-byte head; NNN.bin is bank NNN's section
      samples/   the card's sample packs (content/packs/*/Sample): index.bin lists every folder's files and holds its TAGS.TXT, NNN.bin is file NNN's audio
                 (16-bit frames), fetched when a sound plays it; and each pack's credits
+The four every visit loads (prs.bin, kits.bin and the two lists) are also there packed: web/tools/pack.py
 """
 import glob, os, shutil, struct, subprocess, sys, tempfile, wave
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 OUT = os.path.join(ROOT, "web", "www", "data")
+sys.path.insert(0, HERE)
+from pack import pack as gz  # noqa: E402
 os.makedirs(OUT, exist_ok=True)
 blob = bytearray(); n = 0
 for path in sorted(glob.glob(os.path.join(ROOT, "content", "*", "*.PRS"))):
@@ -89,3 +92,5 @@ for c in glob.glob(os.path.join(ROOT, "content", "packs", "*", "Sample")):
     pack_dir = os.path.dirname(c)
     shutil.copy(os.path.join(pack_dir, "CREDITS.TXT"), os.path.join(sample_dir, os.path.basename(pack_dir) + "-CREDITS.TXT"))
 print("samples:", n, "files,", size, "bytes, index.bin", len(listing), "bytes")
+first = sum(gz(os.path.join(OUT, f)) for f in ("prs.bin", "kits.bin", "banks/index.bin", "samples/index.bin"))
+print("what every visit loads of it, packed:", first, "bytes")
