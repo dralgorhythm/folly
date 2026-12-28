@@ -96,6 +96,9 @@ jobs:
         run: |
           export CHROME="$(command -v google-chrome)"
           node web/tools/make_start_page.mjs >/dev/null   # (site.mjs weighs it)
+          for f in drumboy.wasm data/prs.bin data/kits.bin data/banks/index.bin data/samples/index.bin; do   # (and these, which only a build has)
+            curl -fsS --create-dirs -o "web/www/$f" "${SITE%/}/$f"
+          done
           failed=0
           install=install
           curl -fsS "${SITE%/}/install.html" | grep -q -- -install.zip || install=   # before a release it has no download to try
