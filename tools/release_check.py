@@ -13,8 +13,8 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 IMAGE = re.compile(r"Drumboy_Pro_Fw_[^/]*\.bin")  # any the stock bootloader would install
 NOTICES = ("Randomwaves", "Ulf Sandfrost", "tonal", "STMicroelectronics", "Apache License", "FatFs", "Chakra Petch", "IBM Plex Mono", "newlib", "HYG database", "ESC-10", "Speech Commands", "Versilian")
 WEB_NOTICES = ("Ulf Sandfrost", "tonal", "Emscripten", "musl", "Mansalva", "Rosario", "HYG database")
-# the last two: a name in the code, a C++ type; "wrote": the thanks on CREDITS
-CREDIT = re.compile(rb"(based on|modified version of|built on|came with|wrote) nemesis|and on nemesis by ulf|window\.Nemesis|N7nemesis3dsp", re.I)
+# the last two: a name in the code, a C++ type; ", which": the thanks on CREDITS, app/Thanks.h
+CREDIT = re.compile(rb"(based on|modified version of|built on|came with) nemesis|and on nemesis by ulf|\0nemesis, which |window\.Nemesis|N7nemesis3dsp", re.I)
 CREDIT_FILES = ("LICENSES.txt", "credits.html", "manual.html")  # whole texts about whose work it is
 # a pack's CREDITS.TXT, as tools/sample_pack.py writes it
 SOURCE = re.compile(r"^  \w+: (.+?) \(https?://.*?\), by .*?, licence (\S+)", re.M)
