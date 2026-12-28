@@ -2,6 +2,7 @@
 #include "audio/EngineLanes.h"
 
 #include "lean/LeanDsp.h"
+#include "lean/Mix.h"
 
 #include <string.h>
 
@@ -259,20 +260,14 @@ void EngineLanes::sway(Lane& L, const float* inL, const float* inR, float* l, fl
         if (glide) {
             const float k = 1.0f / (float)L.swayLeft, dl = (L.swayToL - L.swayL) * k, dr = (L.swayToR - L.swayR) * k,
                         cl = dl * cut, cr = dr * cut;
-            for (int i = 0; i < glide; ++i) {
-                l[off + i] += xl[i] * (gl += cl);
-                r[off + i] += xr[i] * (gr += cr);
-            }
+            lean::glide(l + off, r + off, xl, xr, gl, gr, cl, cr, glide);
             L.swayLeft -= glide;
             L.swayL = L.swayLeft ? L.swayL + dl * (float)glide : L.swayToL;
             L.swayR = L.swayLeft ? L.swayR + dr * (float)glide : L.swayToR;
             gl = L.swayL * cut;
             gr = L.swayR * cut;
         }
-        for (int i = glide; i < m; ++i) {
-            l[off + i] += xl[i] * gl;
-            r[off + i] += xr[i] * gr;
-        }
+        if (glide < m) lean::add(l + off + glide, r + off + glide, xl + glide, xr + glide, gl, gr, m - glide);
     }
 }
 

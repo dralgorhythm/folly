@@ -1,5 +1,6 @@
 #include "engines/Colour.h"
 #include "core/Cold.h"
+#include "lean/Mix.h"
 
 #include <math.h>
 #include <string.h>
@@ -259,16 +260,13 @@ float side(lean::Svf& svf, float& held, const State& s, const Patch& p, const fl
 }
 void run(State& s, const Patch& p, const float* inL, const float* inR, float* outL, float* outR, int m) {
     float x[kCtl];
-    const float ph = side(s.fl, s.holdL, s, p, inL, x, m), gl = p.gainL, gr = p.gainR;
+    const float ph = side(s.fl, s.holdL, s, p, inL, x, m);
     if (inR) {
-        for (int j = 0; j < m; ++j) outL[j] += x[j] * gl;
-        side(s.fr, s.holdR, s, p, inR, x, m);
-        for (int j = 0; j < m; ++j) outR[j] += x[j] * gr;
+        float y[kCtl];
+        side(s.fr, s.holdR, s, p, inR, y, m);
+        lean::add(outL, outR, x, y, p.gainL, p.gainR, m);
     } else {
-        for (int j = 0; j < m; ++j) {
-            outL[j] += x[j] * gl;
-            outR[j] += x[j] * gr;
-        }
+        lean::add(outL, outR, x, p.gainL, p.gainR, m);
         if (p.parts & kRate) s.holdR = 0.0f;
     }
     s.ph = ph;
@@ -295,17 +293,8 @@ void process(State& s, const Patch& p, float sr, const float* inL, const float* 
     }
     const int parts = p.parts & (kFilter | kDrive | kBits | kRate);
     if (!parts) {
-        if (inR)
-            for (int i = 0; i < n; ++i) {
-                outL[i] += inL[i] * p.gainL;
-                outR[i] += inR[i] * p.gainR;
-            }
-        else
-            for (int i = 0; i < n; ++i) {
-                const float x = inL[i];
-                outL[i] += x * p.gainL;
-                outR[i] += x * p.gainR;
-            }
+        if (inR) lean::add(outL, outR, inL, inR, p.gainL, p.gainR, n);
+        else lean::add(outL, outR, inL, p.gainL, p.gainR, n);
         return;
     }
     int i = 0;

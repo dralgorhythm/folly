@@ -23,6 +23,7 @@
 #include "midi/ControlMap.h"
 #include "audio/Sounds.h"
 #include "lean/LeanDsp.h"
+#include "lean/Mix.h"
 
 namespace audio {
 static_assert(cost::kLaneFx == cap::kLaneFx, "the ladder has a rung for every slot of a lane");
@@ -2161,22 +2162,15 @@ __attribute__((noinline)) void Instrument::renderSamplers(int frames) {
         float* ol = outL_[p];
         float* orr = outR_[p];
         if (!own) {
-            for (int i = 0; i < frames; ++i) {
-                ol[i] += tl[i] * g;
-                orr[i] += tr[i] * g;
-            }
+            lean::add(ol, orr, tl, tr, g, g, frames);
             continue;
         }
         if (!plain) {   // COLOUR may ring on with nothing going in
             wrote_ |= 1u << p;
             lanes_->renderInput(p, sounds ? tl : nullptr, sounds ? tr : nullptr, ol, orr, frames);
         } else if (sounds) {   // LEVEL and PAN glide over the block; a silent lane starts on them
-            const float dl = (gl - was[0]) / (float)frames, dr = (gr - was[1]) / (float)frames;
-            float l = was[0], r = was[1];
-            for (int i = 0; i < frames; ++i) {
-                ol[i] += tl[i] * (l += dl);
-                orr[i] += tr[i] * (r += dr);
-            }
+            lean::glide(ol, orr, tl, tr, was[0], was[1], (gl - was[0]) / (float)frames, (gr - was[1]) / (float)frames,
+                        frames);
         }
         was[0] = gl;
         was[1] = gr;
