@@ -82,6 +82,7 @@ target_compile_definitions(storage_test PRIVATE DBOY_BOARD_SESSION=1 DBOY_STORAG
 set_source_files_properties(${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c
     ${FF}/src/ffunicode.c PROPERTIES COMPILE_OPTIONS -w)
 add_test(NAME storage COMMAND storage_test)
+add_test(NAME storage_saves COMMAND storage_test saves)
 
 add_executable(cost_test cost/test_cost.cpp)
 target_include_directories(cost_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -402,6 +403,7 @@ target_include_directories(temp_landing_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
 with_engines(temp_landing_test)
 target_compile_options(temp_landing_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME temp_landing COMMAND temp_landing_test)
+set_tests_properties(temp_landing PROPERTIES TIMEOUT 600)   # minutes long, and right
 # UNDO covers every change (app/Undo.h): every key and knob on every page, and long random sessions
 add_executable(undo_sweep_test app/test_undo_sweep.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(undo_sweep_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -997,6 +999,7 @@ target_compile_definitions(lane_fx PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_
 target_compile_options(lane_fx PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_fx PRIVATE fw_dsp_float)
 add_test(NAME lane_fx COMMAND lane_fx)
+set_tests_properties(lane_fx PROPERTIES TIMEOUT 600)   # minutes long, and right
 add_executable(lane_rack fx/lane_rack.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # the slots in the section: only their lane, before the fader and the sends
 target_include_directories(lane_rack PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(lane_rack PRIVATE FX_HALF_RATE=1)

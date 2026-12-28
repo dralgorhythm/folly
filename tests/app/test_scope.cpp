@@ -175,6 +175,45 @@ static void testRest() {
     CHECK(differs(a, b) > 150, "at rest a knob is seen too");
 }
 
+// Stopped, a note every quarter second for a second, a rest longer than any page waits, and one more
+static void testByHand() {
+    const auto up = [] { return reinterpret_cast<const uint8_t*>(&gWaves.a); };   // the land's heights come first
+    const auto columns = [&] { return std::count_if(up(), up() + kWidth / 3, [](uint8_t v) { return v > 60; }); };
+    Water w;
+    w.in.playing = false;
+    Picture calm, p;
+    w.next(&calm);
+    const auto tap = [&](int pictures) {
+        w.in.playing = true;   // (only this rig's sound)
+        for (int i = 0; i < pictures; ++i) {
+            w.in.nowMs += 33;
+            w.sound((int)(spectrum::kRate * 0.033f));
+            w.in.ring = w.ring;
+            w.in.head = (int)((size_t)w.at % spectrum::kSamples);
+            w.in.loud = 0.4f;
+            w.in.playing = false;
+            Canvas cv(arena, sizeof arena);
+            cv.begin(w.still);
+            scenes::scope(cv, w.in);
+            w.in.playing = true;
+        }
+        w.in.playing = false;
+    };
+    tap(30);
+    const auto first = columns();
+    w.next(&p);
+    CHECK(first > 15, "a second played by hand, stopped, leaves %d columns of land", (int)first);
+    CHECK(differs(calm, p, 0, 249) > 150, "and it is seen: %d art px", differs(calm, p, 0, 249));
+    w.play(60);
+    const auto rested = columns();
+    w.play(30);
+    CHECK(columns() == rested, "in silence the boat lies still");
+    w.in.nowMs += 5000;
+    tap(30);
+    CHECK(columns() > first + 10, "a note after a rest goes on from the last: %d columns, then %d", (int)first,
+          (int)columns());
+}
+
 static void testLaneChange() {
     Water w;
     w.loud = 0.8f;
@@ -346,6 +385,7 @@ int main() {
     testTwoLaneChanges();
     testSlow();
     testRest();
+    testByHand();
     testNoJump();
     testColours();
     testKnobs();

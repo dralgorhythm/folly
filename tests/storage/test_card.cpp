@@ -4364,23 +4364,31 @@ static void testFullStart() {
     CHECK(bank.count() == cap::kKitBank && board::card.kitsSkipped() == 0);
 }
 
-void testCard() {
+static void makeRoom() {
     lib = new SampleLib;
     pj = new Project;
     scratch = new Project;
     presetMem = new PresetInfo[kPresetCap];
+}
+// longer than all the others together: a test of its own, so that they run side by side
+void testCardSaveFaults() {
+    makeRoom();
+    testSaveFaults();
+}
+void testCard() {
+    makeRoom();
     testBootWritesNothing();
     testSaves();
     testSlotUnread();
     testSongRead();
     testDeadSector();
-    testSaveFaults();
     testSessionLog();
     testSessionNextBuild();
     testSessionLeavesARelease({"K21", "K21B", "PLAY"});
     testSessionLeavesARelease({"K21", "PLAY"});
     testSessionLeavesARelease({"K21B", "PLAY"});
     testSessionLeavesARelease({"K23", "PLAY"});
+    testSessionLeavesARelease({"K24", "PLAY"});
     testHandsComeAfterTheCables();
     testHandsHaveTheirOwnFolder();
     testDamagedCard();

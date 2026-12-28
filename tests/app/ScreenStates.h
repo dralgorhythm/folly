@@ -279,6 +279,11 @@ struct Rig {
         key(k);
         ui->keyUp(Key::Shift);
     }
+    // on the page of that key, with the lane keys turned to what it gives
+    void turnedOnPage(Key k, KeysAre to) {
+        if (ui->place() != viewOfKey(k)->place) key(k);
+        if (ui->keysAre() != to) shiftKey(k);
+    }
     void mixPage(int page) {
         const MixPages::Run run = MixPages::runOf(page);
         if (ui->mode() != Mode::Mixer || ui->mixPages().run().first != run.first) {
@@ -317,7 +322,7 @@ struct Rig {
         ui->tick();
         ui->layerUp(i);
     }
-    void stepNext() { shiftKey(Key::Sub); }   // STEPS, and the lane keys its steps
+    void stepNext() { turnedOnPage(Key::Sub, KeysAre::Steps); }   // STEPS, and the lane keys its steps
     // its key, and nine dots where it stands behind one
     void openRow(const ViewRow& row) {
         if (row.behind) shiftKey(row.key);
@@ -622,7 +627,7 @@ inline const ScreenStateList& screenStates() {
              r.key(Key::Osc2); r.chord(0, 0, 2); r.lock(0, 0, engines::fm::CHORD, engines::fm::kMin7); r.key(Key::Right);
          }},
         {"notes_drum", [](Rig& r) {
-             r.ui->layerDown(7); r.ui->layerUp(7); r.stepNext(); r.pickStep(2); r.key(Key::Osc2);
+             r.ui->layerDown(7); r.ui->layerUp(7); r.stepNext(); r.pickStep(2); r.shiftKey(Key::Sub); r.key(Key::Osc2);
              r.lock(7, 2, Rig::kSmpKey, 2);
          }},
         {"step_tabs", [](Rig& r) { r.stepNext(); r.pj->key = 9; r.pj->scale = 8; r.chord(0, 0, 10); }},
@@ -997,7 +1002,7 @@ inline const ScreenStateList& screenStates() {
         {"picker-end", [](Rig& r) { r.card(); r.folder(4, 2); r.pick(4, 500); }},
         {"picker-sound", [](Rig& r) { r.card(); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.folder(1, 1); r.pick(0, 12); }},
         {"picker-step", [](Rig& r) {
-             r.card(); r.stepNext(); r.pickStep(2); r.key(Key::Osc2);
+             r.card(); r.stepNext(); r.pickStep(2); r.shiftKey(Key::Sub); r.key(Key::Osc2);
              setStepOn(r.st(7, 2), false);
              r.folder(0, 2); r.pick(0, 5);
          }},
@@ -1030,7 +1035,7 @@ inline const ScreenStateList& screenStates() {
         {"step_play", [](Rig& r) { r.stepNext(); r.tp.playing = 1; r.tp.shownStep = 5; r.ui->tick(); }},
         // the page says how the lane keys become steps
         {"step_lanes", [](Rig& r) { makeDemo(*r.pj); setSource(r.lane(6), SRC_STEPS); r.ui->layerDown(6); r.ui->layerUp(6); r.key(Key::Sub); r.tp.playing = 1; r.tp.shownStep = 5; r.ui->tick(); }},
-        {"harmony_keys", [](Rig& r) { makeDemo(*r.pj); r.shiftKey(Key::Info); r.ui->tick(); }},   // they stay chords
+        {"harmony_keys", [](Rig& r) { makeDemo(*r.pj); r.turnedOnPage(Key::Info, KeysAre::Chords); r.ui->tick(); }},   // they stay chords
         // they stay the yard's doors
         {"world_doors", [](Rig& r) { r.starter("S33", 0, 18 * 375); r.shiftKey(Key::Osc1); }},
         // an empty one held
@@ -1113,11 +1118,11 @@ inline const ScreenStateList& screenStates() {
         {"world_sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.play(6 * 375); r.key(Key::Osc1); }},
         {"world_empty", [](Rig& r) { r.key(Key::Osc1); }},
         // each from the Starter that plays it, a few bars in, the lane on its first channel selected
-        {"world_aftershock", [](Rig& r) { r.starter("S02", 1, 8 * 375); }},
+        {"world_aftershock", [](Rig& r) { r.starter("S02", 3, 8 * 375); }},
         {"world_ringing", [](Rig& r) { r.starter("S03", 2, 8 * 375); }},
-        {"world_loom", [](Rig& r) { r.starter("S05", 2, 8 * 375); }},
+        {"world_loom", [](Rig& r) { r.starter("S05", 3, 8 * 375); }},
         {"world_constellation", [](Rig& r) { r.starter("S06", 3, 8 * 375); }},
-        {"world_tombola", [](Rig& r) { r.starter("S07", 2, 8 * 375); }},
+        {"world_tombola", [](Rig& r) { r.starter("S07", 3, 8 * 375); }},
         {"world_traffic", [](Rig& r) { r.starter("S08", 1, 8 * 375); }},
         // a slot's first world on a lane of steps, which three bars will give it; one that hears a lane
         // DEPOT CAT, its drums aboard: two trams have swapped doors

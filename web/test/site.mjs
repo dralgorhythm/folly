@@ -1,6 +1,6 @@
 // The pages in headless Chrome with real pointer events (Node 22+, no packages). Needs
 // `python3 web/serve.py PORT` running, with the web build in web/www.
-//   node web/test/site.mjs [URL] [--shots DIR] [--only NAME]      exit status 1 when a check fails
+//   node web/test/site.mjs [URL] [--shots DIR] [--only NAMES] [--but NAMES]      exit status 1 when a check fails
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import zlib from "node:zlib";
@@ -11,7 +11,8 @@ import { hands } from "./hands.mjs";
 const args = process.argv.slice(2);
 const base = (args[0] && !args[0].startsWith("--") ? args[0] : "http://localhost:8765/").replace(/\/?$/, "/");
 const shots = args.includes("--shots") ? args[args.indexOf("--shots") + 1] : null;
-const only = args.includes("--only") ? args[args.indexOf("--only") + 1] : null;
+const named = (flag) => args.includes(flag) ? args[args.indexOf(flag) + 1].split(",") : null;
+const only = named("--only"), but = named("--but");   // pages: --only lesson,lessons
 const root = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "..");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let checks = 0, fails = 0;
@@ -413,6 +414,7 @@ async function everyLesson() {
         }
         await must(`document.querySelector(${JSON.stringify(sel)}).classList.contains("wanted")`, 5000, `${name}: step ${i + 1}: ${sel} is lit`);
         if ("knob" in goal) {
+          await sleep(350);   // a hand rests before the next knob: without 300 ms (feel::kSpentMs) it is still the last lane's turn, and is dropped
           const up = "at" in goal ? null : !("to" in goal) || goal.to > goal.from;
           for (let n = 0; n < 60 && (n === 0 || await ev(`document.querySelector(${JSON.stringify(sel)}).classList.contains("wanted") && document.querySelector("#alongAt").textContent.startsWith("${i + 1} of")`)); ++n) {
             const way = up ?? (await ev(`window.__knobs[${goal.knob}]`)) < goal.at;
@@ -685,7 +687,7 @@ async function firstTab() {
   start();
   try { await firstTab(); } catch (e) { console.log(e.message + ": a fresh start"); chrome.kill("SIGKILL"); start(); await firstTab(); }
   for (const [name, fn] of [["start", startPage], ["online", onlinePage], ["lesson", lessonPage], ["lessons", everyLesson], ["kept", keptPage], ["hands", () => hands({ root, call, ev, ok, goto, viewport, freshTab })], ["export", exportPanel], ["install", installPage], ["manual", manualPage], ["credits", creditsPage]]) {
-    if (only && only !== name) continue;
+    if (only ? !only.includes(name) : but?.includes(name)) continue;
     if (crashed) { crashed = false; await freshTab(); }
     console.log("page: " + name);   // the last one named is where a run stood still
     try { await fn(); } catch (e) { ok(false, name + " page stopped: " + e.message); }

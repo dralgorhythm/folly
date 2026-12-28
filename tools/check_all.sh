@@ -6,6 +6,7 @@
 #   tools/check_all.sh --text    only what reads files and needs nothing built: seconds (tools/merge_pr.py runs it on the tree a merge would make)
 #   tools/check_all.sh --part rest   what --quick leaves to main: the tests that need a build of their own or are slow (tools/test_part.py names them),
 #                                every sound measured, the checkers' own self-tests. Run it when you change one of those
+#   --part gate-1, --part gate-2   --quick in two halves, as CI runs it: the second has tests only
 #   --allow-skip                 a full run passes with a step skipped for a missing toolchain or source (without it, a skip fails the run)
 set -u
 cd "$(dirname "$0")/.."
@@ -15,12 +16,13 @@ while [ $# -gt 0 ]; do
     case "$a" in
         --quick) quick=1; part=gate ;;
         --text) quick=1; text=1 ;;
-        --part) quick=1; part=${1:-}; shift; case "$part" in gate|rest|measure) ;; *) echo "--part gate, rest or measure, not '$part'"; exit 2 ;; esac ;;
+        --part) quick=1; part=${1:-}; shift; case "$part" in gate|gate-1|gate-2|rest|measure) ;; *) echo "--part gate, gate-1, gate-2, rest or measure, not '$part'"; exit 2 ;; esac ;;
         --allow-skip) allow_skip=1 ;;
         *) echo "unknown option: $a (--quick, --text, --part, --allow-skip)"; exit 2 ;;
     esac
 done
 fail=0
+half=$part; part=${part%-?}   # the halves of the gate are the gate, but for the tests they build and run
 # a full-run step that cannot run here: a failure, unless --allow-skip says a partial run is what was meant
 skip() { echo "skipped: $*"; [ $allow_skip = 1 ] || { echo "FAILED: a step was skipped (pass --allow-skip to accept it)"; fail=1; }; }
 # like runf, but shows the last $1 lines of the output
@@ -46,7 +48,7 @@ run cmake -S tests -B tests/build >/dev/null
 only=; pick=
 if base=$(base_of); then CHANGED=$(git diff --name-only "$base"); export CHANGED; fi   # a test this change edits runs, wherever test_part.py has it
 if [ -n "$part" ]; then
-    { only=$(python3 tools/test_part.py tests/build ${part/measure/sounds} programs) && pick=$(python3 tools/test_part.py tests/build ${part/measure/sounds} ctest); } || { fail=1; finish; }
+    { only=$(python3 tools/test_part.py tests/build ${half/measure/sounds} programs) && pick=$(python3 tools/test_part.py tests/build ${half/measure/sounds} ctest); } || { fail=1; finish; }
     only="--target $only"
 fi
 runf "error:|multiple definition|undefined reference|FAILED|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $only
@@ -69,7 +71,9 @@ self_tests() { for t in tools/deck.py tools/starters.py tools/phrases.py tools/f
     if [ "$part" = gate ] && ! printf '%s\n' "${CHANGED:-}" | grep -qxF "$t"; then continue; fi   # (the gate: a tool this change edits, or main goes red after the merge, #2020)
     runf "reported|FAILED|MISSED|self-test" python3 $t --self-test; done; }
 if [ "$part" = measure ]; then step "the sounds, measured"; measure_sounds; finish; fi
-runf "tests passed|tests failed|Failed|FAIL|^golden:|host (build|tests) cost" python3 tools/run_tests.py tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $pick
+# 180 s a test, twice what the slowest takes on CI: one that loops for ever is stopped and named (tests/CMakeLists.txt gives two slow ones longer)
+runf "tests passed|tests failed|Failed|FAIL|Timeout|^golden:|host (build|tests) cost" python3 tools/run_tests.py tests/build --timeout 180 -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $pick
+[ "$half" != gate-2 ] || finish
 if [ "$part" = gate ] && printf '%s\n' "${CHANGED:-}" | grep -qE '^content/(engines|kits|packs)/'; then
     step "every sound, because this changes a preset, a kit or a sample (its place, its LOUD and its level follow from it)"
     runf "error:|multiple definition|undefined reference|FAILED|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" --target $(python3 tools/test_part.py tests/build sounds programs)

@@ -20,7 +20,7 @@ The device's messages say what happened; this page says how. Every page key open
 | +, LANE UP | press | anywhere | the lane before. With a step held, an octave up |
 | dot, PRINT | press | anywhere | make what the lane just played its steps |
 | dot, PRINT | press | anywhere | with TEMP held, keep the turns you made |
-| dot, PRINT | press | anywhere | with the lane keys as notes on a sound page, light notes that play by themselves; again on any page puts them out |
+| dot, PRINT | press | anywhere | with the lane keys as notes on any page but NOTES, light notes that play by themselves; again on any page puts them out |
 | dot, PRINT | hold | anywhere | + lane keys: print those lanes |
 | dot, PRINT | hold | EXCITE, BODY, COLOUR | + OK: save the lane's sound |
 | dot, PRINT | hold | SOUNDS | + OK: save the lane's sound |
@@ -125,15 +125,15 @@ The device's messages say what happened; this page says how. Every page key open
 | double ring | SHIFT + | anywhere | the whole mix, in gold: MIX, EQ, COMP and PUMP |
 | sine wave | press | anywhere | opens WORLD; again: the page before |
 | sine wave | hold | anywhere | + lane keys: send those lanes into the World on show, or out of theirs |
-| sine wave | SHIFT + | anywhere | the lane keys stay what the World gives them, such as SWITCHYARD's doors. Again, or HOME: lanes |
+| sine wave | SHIFT + | anywhere | the lane keys are what the World gives them, such as SWITCHYARD's doors, on every page, and the page stays. Again, or HOME: lanes |
 | tuning fork | press | anywhere | opens NOTES; again: the page before |
 | tuning fork | hold | anywhere | + lane keys: the lane's notes, 1 to 8 in the song's scale, 9 and 10 an octave down and up. On a sliced lane, on NOTES, its first ten slices |
 | tuning fork | press | NOTES | the whole lane's knobs again. With nothing picked, back to the page before |
-| tuning fork | SHIFT + | anywhere | the lane keys stay notes, on the pages of the lane's sound too. Again, or HOME: lanes |
+| tuning fork | SHIFT + | anywhere | the lane keys are notes on every page, and the page stays. Again, or HOME: lanes |
 | ring between dots | press | anywhere | opens STEPS; again: the page before |
 | ring between dots | hold | anywhere | + lane keys 1 to 8: turn those steps on or off. Hold one longer for its knobs |
 | ring between dots | press | STEPS | the whole lane's knobs again. With nothing picked, back to the page before |
-| ring between dots | SHIFT + | anywhere | the lane keys stay steps. Again, or HOME: lanes |
+| ring between dots | SHIFT + | anywhere | the lane keys are the eight steps on every page, and the page stays. Again, or HOME: lanes |
 | curve (left) | press | anywhere | opens EXCITE; again: the page before |
 | curve (left) | hold | anywhere | + a knob or a key: its page, until you let go |
 | curve (middle) | press | anywhere | opens BODY; again: the page before |
@@ -156,7 +156,7 @@ The device's messages say what happened; this page says how. Every page key open
 | I | press | anywhere | opens HARMONY; again: the page before |
 | I | hold | anywhere | + lane keys 1 to 7: the chords of the key, and 8 the last again. Playing, a chord lands on the bar or where LANDS says; REC on writes it |
 | I | hold | anywhere | + a knob, then a MIDI controller: the two go together. + a knob, then CLEAR: forgotten. + TEMP, then a pedal: it morphs |
-| I | SHIFT + | anywhere | the lane keys stay chords. Again, or HOME: lanes |
+| I | SHIFT + | anywhere | the lane keys are chords on every page, and the page stays. Again, or HOME: lanes |
 | S (right), UNDO | press | anywhere | take back what still waits for the bar, then each press and turn, the last first |
 | S (right), UNDO | SHIFT + | anywhere | bring back what UNDO took |
 | nine dots, SHIFT | hold | anywhere | + a key: that key's other job |

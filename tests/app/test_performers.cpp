@@ -257,7 +257,7 @@ void pageTurns() {
 void anotherDrummer() {
     const uint16_t id = cardId("M30");
     int sources = 0, dealt = 0;   // bits: the kinds of pattern it took over
-    for (const char* starter : {"S01", "S03", "S08", "S10", "the demo"}) {
+    for (const char* starter : {"S15", "S03", "S08", "S10", "the demo"}) {
         const std::string n = std::string("Another Drummer on ") + starter;
         Rig r;
         if (starter[0] == 'S') dealStarter(*r.pj, cardId(starter), 0, true);
@@ -362,7 +362,7 @@ void lengthCardOnAStarter() {
             if (d.fx(i).what == CardDo::Length) seven = d.id;
     for (int turned = 0; turned < 2; ++turned) {
         Rig r;
-        dealStarter(*r.pj, cardId("S01"), 0, true);
+        dealStarter(*r.pj, cardId("S15"), 0, true);
         Ground& g = r.pj->grounds[0];
         int l = 0;
         while (l < cap::kLanes && (heardFrom(g.lanes[l]) != SRC_PHRASE || g.lanes[l].lenAway)) ++l;
@@ -549,7 +549,7 @@ void drummerAgain() {
     ok(!memcmp(home, g.lanes, sizeof home) && !t.any(), "and that one lifts to the old beat");
 }
 
-// On Night Map: C MINOR, i VI iv V*
+// On Night Map: C MINOR, i VI iv v
 void harmonyCards() {
     const auto pj = std::unique_ptr<Project>(new Project);
     makeFactoryProject(0, *pj);

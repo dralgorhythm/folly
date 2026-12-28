@@ -1,13 +1,13 @@
 # scene frames fnv1a64 tolerance (exact, or an SNR in dB): tests/audio/test_audio_golden.cpp. A change here needs its reason in the pull request
 # toolchain gcc-13.3.0/glibc-2.39
-exact-v10 176384 95180576adb12e5f exact
-factory-demo 176384 12b952365c9c5a97 exact
-fx-amp 132288 c35797423ecaeb0b exact
-fx-chorus 132288 6d9eb68369e6f2ac exact
-fx-comp 132288 36f522a222afd413 exact
-fx-delay 132288 6519e8ef4ee06929 exact
-fx-reverb 132288 37a0ba5eb1a5402c exact
-presets-library 9701120 6b95cbf0077934ce exact
+exact-v10 176384 97f7f13c33768833 exact
+factory-demo 176384 94fa753d62daada7 exact
+fx-amp 132288 c35db881eb07942b exact
+fx-chorus 132288 dc922919e428f559 exact
+fx-comp 132288 65448f0cb6d550f3 exact
+fx-delay 132288 7b73b4f438000e60 exact
+fx-reverb 132288 d897330032a9f068 exact
+presets-library 9701120 b266bc1ac1fd0a12 exact
 prism-model-0 88192 aed93d0e0bf0c093 exact
 prism-model-1 88192 e822d75880e0a3ef exact
 prism-model-2 88192 ff61b1c2a635bbaf exact
@@ -17,4 +17,4 @@ prism-model-5 88192 5d5f1136520c7313 exact
 prism-model-6 88192 9b8b317b80e0e457 exact
 prism-model-7 88192 4a316162ff5b65e7 exact
 prism-model-8 88192 c95354c6b20cd0ab exact
-sampler-drums 132288 950cf65e8d6715b7 exact
+sampler-drums 132288 7d09951e190b233b exact

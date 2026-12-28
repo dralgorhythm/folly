@@ -17,7 +17,7 @@ struct ScopeIn {
     int head = 0;
     float loud = 0.0f;   // 0..1 of full scale
     uint32_t nowMs = 0;
-    bool playing = false;
+    bool playing = false;   // stopped, `loud` alone moves the boat: a note by hand
     float through = 0.0f;   // of the two bars, 0..1
     float bpm = 120.0f;
     float gain = 0.0f;   // dB, its fader

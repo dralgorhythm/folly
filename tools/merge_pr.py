@@ -76,11 +76,12 @@ def red_run(runs, jobs_of):
     None. A run that skipped a job says nothing of it."""
     passed = set()
     for r in runs:
-        for j in jobs_of(r):
-            hold = next((h for h in HOLDS if j["name"].startswith(h)), None)
-            if hold and hold not in passed and j["conclusion"] in ("failure", "cancelled", "timed_out"):
+        jobs = jobs_of(r)
+        for hold in set(HOLDS) - passed:  # one name can be several jobs (the gate's halves): passed when all of them did
+            ends = [j["conclusion"] for j in jobs if j["name"].startswith(hold)]
+            if {"failure", "cancelled", "timed_out"} & set(ends):
                 return r
-            if hold and j["conclusion"] == "success":
+            if ends and set(ends) == {"success"}:
                 passed.add(hold)
         if len(passed) == len(HOLDS):
             break
@@ -99,9 +100,10 @@ def self_test():
     heads = [{"number": k, "updated_at": f"2026-12-23T0{t}:00Z"} for k, t in ((1191, "2:19"), (1180, "1:30"))]
     line = [[(h["number"], fresh) for h, fresh in ahead_of(n, heads, now)] for n in ("1230", "1191", "1180")]
     ok = line == [[(1180, False), (1191, True)], [(1180, False)], []]
-    ran = lambda **jobs: [{"name": {"gate": "check_all gate", "arm": "firmware (ARM)"}[k], "conclusion": v} for k, v in jobs.items()] + [{"name": "changes", "conclusion": "success"}]
+    ran = lambda **jobs: [{"name": {"gate": "check_all gate-1", "half": "check_all gate-2", "arm": "firmware (ARM)"}[k], "conclusion": v} for k, v in jobs.items()] + [{"name": "changes", "conclusion": "success"}]
     for runs, red in (([ran(gate="skipped", arm="skipped"), ran(gate="failure", arm="success")], 1), ([ran(gate="success", arm="skipped"), ran(gate="failure", arm="success")], None),
-                      ([ran(gate="success", arm="success"), ran(gate="failure", arm="failure")], None), ([ran(gate=None, arm="failure")], 0), ([ran(gate="cancelled", arm="success")], 0)):
+                      ([ran(gate="success", arm="success"), ran(gate="failure", arm="failure")], None), ([ran(gate=None, arm="failure")], 0), ([ran(gate="cancelled", arm="success")], 0),
+                      ([ran(gate="success", half="failure", arm="success")], 0), ([ran(gate="success", half=None), ran(gate="success", half="failure", arm="success")], 1)):
         ok &= red_run(runs, lambda r: r) is (None if red is None else runs[red])
     here = os.getcwd()
     with tempfile.TemporaryDirectory() as tmp:

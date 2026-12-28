@@ -258,7 +258,10 @@ struct Rig {
     void house(int notes) {
         if (notes) {
             if (ui->mode() != Mode::Notes) key(Key::Osc2);
-        } else if (ui->mode() != Mode::Step || ui->keysAre() != KeysAre::Steps) shiftKey(Key::Sub);
+        } else {
+            if (ui->mode() != Mode::Step) key(Key::Sub);
+            if (ui->keysAre() != KeysAre::Steps) shiftKey(Key::Sub);
+        }
     }
     void noteKeys() {
         house(1);
@@ -270,6 +273,7 @@ struct Rig {
         ui->keyUp(Key::Glob);
     }
     void chordKeys() {
+        if (!ui->onChords()) key(Key::Info);
         if (ui->keysAre() != KeysAre::Chords) shiftKey(Key::Info);
     }
     void page(int pg) {
@@ -2217,7 +2221,7 @@ static void testLaneKeysPlay() {
     r.run(2000);
     ok(r.seq->pending() == 0 && r.rec.offs.size() >= r.rec.ons.size() - n0 - 0,
        "every played note is let go (one step long, stopped or not)");
-    r.shiftKey(Key::Sub);   // the lane keys edit steps there, they never play
+    r.house(0);   // the lane keys edit steps there, they never play
     const size_t n2 = r.rec.ons.size();
     r.tap(0);
     r.run(1);
@@ -2419,7 +2423,7 @@ static void testTheatreLock() {
     r.home();
     setSource(r.pj->grounds[0].lanes[2], SRC_STEPS);
     r.tap(2);
-    r.shiftKey(Key::Sub);
+    r.house(0);
     r.lockStep(3, Key::Mixer);
     ok(r.ui->ps.lockOn && r.ui->mode() == Mode::Mixer, "a step held and MIX: its lock");
     const int16_t level = r.pj->sounds[2].colour[engines::colour::LEVEL];
@@ -12808,7 +12812,7 @@ static void testSecondEvening() {
     };
     {
         Rig r;
-        starter(r, "PORCH LIGHT");
+        starter(r, "VENDING MACHINE");
         const Ground there = r.pj->grounds[0];
         int phrases = 0;
         for (const LaneHead& h : there.lanes) phrases += heardFrom(h) == SRC_PHRASE;

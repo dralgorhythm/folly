@@ -219,20 +219,10 @@ inline float drive(float x, float g, float mix) {
 }
 inline float crush(float x, float scale, float inv) { return (float)lean::floorInt(x * scale + 0.5f) * inv; }
 
-DBOY_UNFUSED void filter(lean::Svf& svf, const lean::SvfCoef& c, int mode, const float* in, float* x, int m) {
-    lean::SvfRun f(svf, c);
-    for (int j = 0; j < m; ++j) x[j] = f.tick(in[j], mode);
-    f.keep(svf);
-}
-
-// One part at a time, one side at a time: a loop for every mix of parts was 9 KB. `x`: kCtl samples at most.
-float side(lean::Svf& svf, float& held, const State& s, const Patch& p, const float* in, float* x, int m) {
+// One part at a time: a loop for every mix of parts was 9 KB. `x`: kCtl samples at most.
+float rest(float& held, const State& s, const Patch& p, const float* in, float* x, int m) {
     const int parts = p.parts;
     const float g = p.driveG, mix = p.driveMix, scale = p.bitScale, inv = p.bitInv;
-    if (parts & kFilter) {
-        filter(svf, s.c, p.mode, in, x, m);
-        in = x;
-    }
     float ph = s.ph;
     if (parts & kRate) {
         float h = held;
@@ -251,7 +241,16 @@ float side(lean::Svf& svf, float& held, const State& s, const Patch& p, const fl
         return ph;
     }
     if (parts & kDrive) {
-        for (int j = 0; j < m; ++j) x[j] = drive(in[j], g, mix);
+        int j = 0;
+        for (; j + 4 <= m; j += 4) {   // four read, then four written: one at a time waits for each product
+            const float a = in[j], b = in[j + 1], c = in[j + 2], d = in[j + 3];
+            const float ya = drive(a, g, mix), yb = drive(b, g, mix), yc = drive(c, g, mix), yd = drive(d, g, mix);
+            x[j] = ya;
+            x[j + 1] = yb;
+            x[j + 2] = yc;
+            x[j + 3] = yd;
+        }
+        for (; j < m; ++j) x[j] = drive(in[j], g, mix);
         in = x;
     }
     if (parts & kBits)
@@ -259,11 +258,18 @@ float side(lean::Svf& svf, float& held, const State& s, const Patch& p, const fl
     return ph;
 }
 void run(State& s, const Patch& p, const float* inL, const float* inR, float* outL, float* outR, int m) {
-    float x[kCtl];
-    const float ph = side(s.fl, s.holdL, s, p, inL, x, m);
+    float x[kCtl], y[kCtl];
+    if (p.parts & kFilter) {
+        lean::svf(s.fl, s.c, p.mode, inL, x, m);
+        inL = x;
+        if (inR) {
+            lean::svf(s.fr, s.c, p.mode, inR, y, m);
+            inR = y;
+        }
+    }
+    const float ph = rest(s.holdL, s, p, inL, x, m);
     if (inR) {
-        float y[kCtl];
-        side(s.fr, s.holdR, s, p, inR, y, m);
+        rest(s.holdR, s, p, inR, y, m);
         lean::add(outL, outR, x, y, p.gainL, p.gainR, m);
     } else {
         lean::add(outL, outR, x, p.gainL, p.gainR, m);

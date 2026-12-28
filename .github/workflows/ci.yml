@@ -1,6 +1,6 @@
 name: CI
 
-# On a pull request: the gate (check_all.sh --quick), the firmware when an input of it changed, and the web build when the change edits it.
+# On a pull request: the gate (check_all.sh --quick, in two halves), the firmware when an input of it changed, and the web build when the change edits it.
 # On every push to main: the same, and what is too slow for a pull request (check_all.sh --part rest). Main's runs write the compile caches that
 # pull requests read. A red main opens an issue. The nightly run does everything and measures every sound afresh.
 # Every job names its image, never ubuntu-latest: the audio goldens hold for one compiler and one glibc.
@@ -47,7 +47,7 @@ jobs:
       fail-fast: false   # one push shows everything that is wrong
       matrix: { part: "${{ fromJSON(needs.changes.outputs.parts) }}" }
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 250M
@@ -72,12 +72,15 @@ jobs:
           c++ --version
           python3 --version
 
+      # both halves: a new test moves others from one to the other
       - uses: actions/cache/restore@v6
-        with: { path: .ccache, key: "ccache-gate-${{ github.sha }}", restore-keys: "ccache-gate-" }
+        with: { path: .ccache, key: "ccache-gate-1-${{ github.sha }}", restore-keys: "ccache-gate-1-" }
+      - uses: actions/cache/restore@v6
+        with: { path: .ccache, key: "ccache-gate-2-${{ github.sha }}", restore-keys: "ccache-gate-2-" }
       - uses: actions/cache/restore@v6
         if: matrix.part == 'rest'
         with: { path: .ccache, key: "ccache-rest-${{ github.sha }}", restore-keys: "ccache-rest-" }
-      # this pull request's own last cache on top (ccache names an entry by its content, so the two merge)
+      # this pull request's own last cache on top (ccache names an entry by its content, so they merge)
       - uses: actions/cache/restore@v6
         if: github.event_name == 'pull_request'
         with:
@@ -101,7 +104,7 @@ jobs:
         id: built
         if: always()
         run: |
-          ccache --evict-older-than 2700s   # (the job's own limit is 30 minutes; a hit makes an entry new)
+          ccache --evict-older-than 2700s   # (the job's own limit is 20 minutes; a hit makes an entry new)
           echo "missed=$(ccache --print-stats | awk '$1 == "cache_miss" { print $2 }')" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/save@v6
         if: always() && matrix.part == 'rest'
@@ -260,11 +263,14 @@ jobs:
   # against the host's goldens, then the site driven in the runner's headless Chrome (CHROME= picks the binary). The manual's PDF is not
   # built here, so site.mjs leaves that check out (NEMESIS_NO_DOWNLOADS).
   web:
-    name: web (WASM, Chrome)
+    name: web ${{ matrix.part }}
     needs: changes
     if: needs.changes.outputs.web == 'true'
+    strategy:
+      fail-fast: false
+      matrix: { part: [pages, lessons] }   # the lessons are played through in real time: half of the browser's time
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 150M
@@ -284,14 +290,15 @@ jobs:
         with: { path: .emsdk, key: "emsdk-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_emsdk.sh') }}" }
       - run: tools/ci_emsdk.sh
       - uses: actions/cache/restore@v6   # main's last run's, then this PR's own last one on top
-        with: { path: .ccache, key: "ccache-web-${{ github.sha }}", restore-keys: ccache-web- }
+        with: { path: .ccache, key: "ccache-web-${{ matrix.part }}-${{ github.sha }}", restore-keys: "ccache-web-${{ matrix.part }}-\nccache-web-" }
       - uses: actions/cache/restore@v6
         if: github.event_name == 'pull_request'
-        with: { path: .ccache, key: "ccache-pr-web-${{ github.event.pull_request.number }}-${{ github.sha }}", restore-keys: "ccache-pr-web-${{ github.event.pull_request.number }}-" }
+        with: { path: .ccache, key: "ccache-pr-web-${{ matrix.part }}-${{ github.event.pull_request.number }}-${{ github.sha }}", restore-keys: "ccache-pr-web-${{ matrix.part }}-${{ github.event.pull_request.number }}-" }
       - run: ccache -z
       # The world and engine kernels in WASM (tests/kernels.cmake, under node): the host's own tests and goldens, so a world's hit list or an
       # engine's render that differs from the host fails here. A few seconds; first, so a divergence fails before the slow steps.
       - name: World and engine kernels in WASM against the host's goldens
+        if: matrix.part == 'pages'
         run: |
           emcmake cmake -S tests -B build-kernels
           cmake --build build-kernels -j"$(nproc)"
@@ -303,6 +310,7 @@ jobs:
       # the play-through in WASM (tests/play/PlayRun.h): app core + sequencer + screen only, no DSP, so it builds in seconds. It must print the host's
       # hit-list goldens byte for byte (the quick job holds the host to the same files).
       - name: Play-through in WASM against the host's goldens
+        if: matrix.part == 'pages'
         run: |
           emcmake cmake -S tests/play -B build-play
           cmake --build build-play --target play_run -j"$(nproc)"
@@ -317,14 +325,15 @@ jobs:
         run: ccache -s && ccache --evict-older-than 2700s
       - uses: actions/cache/save@v6
         if: always()
-        with: { path: .ccache, key: "${{ github.event_name == 'pull_request' && format('ccache-pr-web-{0}', github.event.pull_request.number) || 'ccache-web' }}-${{ github.sha }}" }
+        with: { path: .ccache, key: "${{ github.event_name == 'pull_request' && format('ccache-pr-web-{0}-{1}', matrix.part, github.event.pull_request.number) || format('ccache-web-{0}', matrix.part) }}-${{ github.sha }}" }
       - name: A card-bank preset in WASM against the host's golden, and the card's samples
+        if: matrix.part == 'pages'
         run: |
           python3 web/tools/make_data.py
           node web/test/banks.cjs
           node web/test/samples.cjs
       - name: Site in headless Chrome
-        timeout-minutes: 8   # it takes under 3; a start that stood still and a fresh one add 1
+        timeout-minutes: 6   # it takes about 2; a start that stood still and a fresh one add 1
         env:
           NEMESIS_NO_DOWNLOADS: "1"
         run: |
@@ -333,7 +342,7 @@ jobs:
           python3 web/tools/make_data.py
           python3 web/serve.py 8799 >/dev/null 2>&1 &
           sleep 1
-          node web/test/site.mjs http://localhost:8799/
+          node web/test/site.mjs http://localhost:8799/ ${{ matrix.part == 'lessons' && '--only' || '--but' }} lesson,lessons
 
   # What a merge waits for. A job skipped because the one before it failed counts as passed on GitHub, so this one looks for itself.
   gate:

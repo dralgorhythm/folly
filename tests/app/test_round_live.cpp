@@ -106,7 +106,8 @@ void takerig::testRoundLive() {
         const int back = 32 + first + 16;
         r.to(back + 40);
         for (int l = 0; l < kLanes; ++l)
-            ok(!laneMuted(*r.pj, r.tp, l), in + "no mute of the Round's stays: lane " + std::to_string(l + 1));
+            ok(laneMuted(*r.pj, r.tp, l) == (was->sounds[l].mute != 0),
+               in + "no mute of the Round's stays: lane " + std::to_string(l + 1));
         for (int s = 0; s < kTableSlots; ++s) ok(!r.tp.cards.idAt((CardSlot)s), in + "and no card of its");
         plain.to(41);
         ok(!memcmp((const void*)r.pj.get(), (const void*)was.get(), sizeof(Project)), in + "the project is as it was");
@@ -150,7 +151,7 @@ void takerig::testRoundLive() {
     }
     {   // over a looping Ground, a Round that opens on another
         Rig r;
-        fresh(r, 1, false);
+        fresh(r, kStarterCount, false);   // a full song: a Round opens on a sparser one
         for (int g = 1; g < 3; ++g) dealStarter(*r.pj, kStarters[g].card, g, false);
         int number = kRoundNumber.lo;
         for (const std::unique_ptr<Project> w(new Project); number < kRoundNumber.hi; ++number) {

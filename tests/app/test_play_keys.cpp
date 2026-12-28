@@ -669,8 +669,7 @@ void testHands() {
     r.ui->keyDown(Key::Shift);
     r.key(Key::Mixer);
     r.ui->keyUp(Key::Shift);
-    ok(r.ui->wholeMix() && !r.ui->keysOn(),
-       "with no note played nine dots is what it was, and MIX has its own lane keys");
+    ok(r.ui->wholeMix() && r.ui->keysOn(), "with no note played nine dots is what it was, and the keys play on there");
     r.key(Key::Flt1);
     ok(r.ui->keysOn(), "back on a sound page the lane plays on");
     r.ui->keyDown(Key::Flt2);
@@ -697,7 +696,7 @@ void testHands() {
     r.go(20);
     ok(r.ui->muted(3) && r.ui->keysOn(), "and it mutes them");
     r.key(Key::Sub);
-    ok(!r.ui->keysOn(), "STEP: steps");
+    ok(r.ui->keysOn(), "STEPS: still notes");
     r.key(Key::Flt1);
     ok(r.ui->keysOn(), "and back");
     r.ui->keyDown(Key::Lane);
@@ -715,12 +714,10 @@ void testHands() {
     ok(!r.ui->keysOn() && r.ui->place() == Place::Excite, "and so does the same press again");
     r.home();
     r.shiftKey(Key::Osc2);
-    ok(r.ui->keysOn() && r.ui->mode() == Mode::Notes, "from HOME it opens NOTES, where the keys are notes already");
+    ok(r.ui->keysOn() && r.ui->mode() == Mode::Play, "on HOME too, and HOME stays");
     r.shiftKey(Key::Osc2);
-    ok(!r.ui->keysOn() && r.ui->mode() == Mode::Notes && has(r.toast(), "KEYS ARE LANES"),
+    ok(!r.ui->keysOn() && r.ui->mode() == Mode::Play && has(r.toast(), "KEYS ARE LANES"),
        "the same again: lanes, and the page stays: " + r.toast());
-    r.key(Key::Osc2);
-    ok(!r.ui->keysOn() && r.ui->mode() == Mode::Play, "its key goes back to the page it left");
     r.pick(0);
     r.shiftKey(Key::Sub);
     r.ui->layerDown(0);

@@ -33,7 +33,7 @@ void crushSet(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v)
     c.lowCut = d.real(v, kLowCut).x;
     const float drift = (float)v[kDrift] * 0.001f;
     c.lean = f.turnMs < kLookMs ? drift
-        : f.tp.playing          ? drift * (2.0f * ui.slotSweep(ui.part(), ui.slotPages().recordAt()) - 1.0f)
+        : f.plays               ? drift * (2.0f * ui.slotSweep(ui.part(), ui.slotPages().recordAt()) - 1.0f)
                                 : 0.0f;
     c.grain = (float)v[kCompand] * 0.001f;
     const Heard heard = hear(ui, f, 0x4300u, ui.part());
@@ -113,7 +113,7 @@ void resonatorSill(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_
     scenes::Sill s;
     s.wet = (float)v[fx::lane::WET] * 0.001f;
     s.pipes = v[kModel] != 0;
-    s.note = f.tp.playing ? ui.slotSweep(lane, record) : (float)(v[kNote] - note.lo) / (float)(note.hi - note.lo);
+    s.note = f.plays ? ui.slotSweep(lane, record) : (float)(v[kNote] - note.lo) / (float)(note.hi - note.lo);
     s.ring = (float)v[kRing] * 0.001f;
     s.tone = (float)v[kTone] * 0.001f;
     s.width = (float)v[kWidthOf] * 0.001f;
@@ -149,14 +149,14 @@ void badLineWharf(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t
     s.wet = part(fx::lane::WET);
     for (int k = kLoss; k <= kTone; ++k) (&s.loss)[k - kLoss] = part(k);   // BadLine has them in the same order
     constexpr uint32_t kShowsMs = 1500;
-    s.luck = f.tp.playing || f.turnMs < kShowsMs ? v[kLuck] : -1.0f;
+    s.luck = f.plays || f.turnMs < kShowsMs ? v[kLuck] : -1.0f;
     // The sound says what becomes of each band; if all is lost, or nothing runs, the same deal is worked out here.
     // After a silence nothing is lost, but a knob being turned shows what it would do.
     float some = 0.0f;
-    if (f.tp.playing)
+    if (f.plays)
         for (int k = 0; k < kBands; ++k)
             some += s.through[k] = ui.slotLevel(lane, record, k), s.stuck[k] = ui.slotLevel(lane, record, kBands + k);
-    if (some <= 0.0f && ((f.tp.playing && f.moves.past[0] < kShowsMs) || f.turnMs < kShowsMs)) {
+    if (some <= 0.0f && ((f.plays && f.moves.past[0] < kShowsMs) || f.turnMs < kShowsMs)) {
         // fx::lane::kPlaceBeats
         const float beat =
             f.tp.gstep >= 0 ? (float)(f.tp.gstep % (16 * cap::kStepsPerBeat)) / (float)cap::kStepsPerBeat : 0.0f;
@@ -197,7 +197,7 @@ void lampRoom(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v)
     s.low = (float)v[kLow] * 0.001f;
     s.sweep = ui.slotSweep(lane, ui.slotPages().recordAt());
     s.speed = fx::lane::find(core::unit::LaneLamp)->real(v, kSpeed).x;
-    s.lit = f.tp.playing || f.turnMs < kLookMs;
+    s.lit = f.plays || f.turnMs < kLookMs;
     const Since last = since(0x4b00u + (uint32_t)lane, f.nowMs, f.arrives);
     scenes::lampRoom(cv, views::backdropOf(core::unit::Forge + kCast), last.opened, last.dtMs, s, f.moves);
 }
@@ -228,7 +228,7 @@ void singerChapel(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t
         const float up = (float)(notes[k] - at + 2) * (1.0f / 11.0f) + (float)(at - home[0]) * (1.0f / 60.0f);
         s.high[k] = 0.5f + 0.714f * up / (1.0f + fabsf(up));
     }
-    s.loud = f.tp.playing ? ui.slotLevel(lane, record, 0) + ui.slotLevel(lane, record, kSpoken) : 0.0f;
+    s.loud = f.plays ? ui.slotLevel(lane, record, 0) + ui.slotLevel(lane, record, kSpoken) : 0.0f;
     s.vowel = ui.slotLevel(lane, record, kSingers);
     if (s.loud < 0.005f && f.turnMs < kLookMs) {   // nothing sounds: as a hit would have it, a fifth of a second after
         s.loud = 0.5f * expf(-200.0f / fx::lane::find(core::unit::LaneSinger)->real(v, kHold).x);
