@@ -69,7 +69,8 @@ self_tests() { for t in tools/deck.py tools/starters.py tools/phrases.py tools/f
     if [ "$part" = gate ] && ! printf '%s\n' "${CHANGED:-}" | grep -qxF "$t"; then continue; fi   # (the gate: a tool this change edits, or main goes red after the merge, #2020)
     runf "reported|FAILED|MISSED|self-test" python3 $t --self-test; done; }
 if [ "$part" = measure ]; then step "the sounds, measured"; measure_sounds; finish; fi
-runf "tests passed|tests failed|Failed|FAIL|^golden:|host (build|tests) cost" python3 tools/run_tests.py tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $pick
+# 180 s a test, twice what the slowest takes on CI: one that loops for ever is stopped and named (tests/CMakeLists.txt gives two slow ones longer)
+runf "tests passed|tests failed|Failed|FAIL|Timeout|^golden:|host (build|tests) cost" python3 tools/run_tests.py tests/build --timeout 180 -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $pick
 if [ "$part" = gate ] && printf '%s\n' "${CHANGED:-}" | grep -qE '^content/(engines|kits|packs)/'; then
     step "every sound, because this changes a preset, a kit or a sample (its place, its LOUD and its level follow from it)"
     runf "error:|multiple definition|undefined reference|FAILED|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" --target $(python3 tools/test_part.py tests/build sounds programs)
