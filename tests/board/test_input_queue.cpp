@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <thread>
 
+#include "../core/Check.h"
 #include "board/Input.h"
 
 #ifdef __SANITIZE_THREAD__
@@ -14,15 +15,6 @@ constexpr uint32_t kShare = 1;
 
 using core::InputEvent;
 using core::InputKind;
-
-static int failures = 0;
-#define CHECK(c) \
-    do { \
-        if (!(c)) { \
-            std::printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); \
-            ++failures; \
-        } \
-    } while (0)
 
 static InputEvent ev(uint32_t seq) {
     InputEvent e{};
@@ -188,8 +180,8 @@ int main() {
     stampSemantics();
     lineLevel();
     stampInterleaved();
-    if (failures) {
-        std::printf("%d input queue checks failed\n", failures);
+    if (fails) {
+        std::printf("%d input queue checks failed\n", fails);
         return 1;
     }
     std::printf("input queue: all checks passed\n");

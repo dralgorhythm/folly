@@ -5994,8 +5994,8 @@ static void testShedFloor() {
             so.colour[engines::colour::COMP] = (int16_t)(n % 3 * 500);   // (the lane's strip, two times of three)
             // HitCtx::costOnly: a patch made only to be costed costs what the playing one does, whole and rung by rung
             alignas(16) unsigned char plays[cap::kPatchBytes], costed[cap::kPatchBytes], shed[cap::kPatchBytes];
-            d->compile(so.params, {44100.0f, nullptr, nullptr, nullptr}, plays);
-            d->compile(so.params, {44100.0f, nullptr, nullptr, nullptr, nullptr, true}, costed);
+            d->compile(so.params, {44100.0f}, plays);
+            d->compile(so.params, {44100.0f, nullptr, nullptr, nullptr, true}, costed);
             bool as = d->cost(plays) == d->cost(costed);
             for (int k = 1; d->shed && k <= 8; ++k) {
                 memcpy(shed, plays, d->patchBytes);

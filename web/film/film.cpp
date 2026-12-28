@@ -48,7 +48,7 @@
 
 namespace {
 constexpr int kFps = 30, kRenderFrames = 32;
-// a calm hand: a key down, the pause after it, one click, going to a knob; the eyes: a word
+// seconds: a key down, the pause after it, one click, going to a knob; reading a word
 constexpr double kPressS = 0.14, kAfterPressS = 0.22, kClickS = 0.03, kReachS = 0.25, kReadWordS = 0.24;
 constexpr int kMostClicks = 420;
 
@@ -114,20 +114,18 @@ struct Film {
         steps += (steps.empty() ? "" : ",\n") + std::string(at) + quoted(words) + "]";
     }
     void picture() {
-        static std::vector<uint8_t> rgba((size_t)gfx::kWidth * gfx::kHeight * 4),
-            rgb((size_t)gfx::kWidth * gfx::kHeight * 3);
+        static std::vector<uint8_t> rgb((size_t)gfx::kWidth * gfx::kHeight * 3);
         static uint32_t drawn = ~0u;
         if (const uint32_t r = wb_revision(); r != drawn) {
             drawn = r;
-            wb_frame(rgba.data());
-            for (size_t i = 0, o = 0; i < rgba.size(); i += 4)
-                for (int c = 0; c < 3; ++c) rgb[o++] = rgba[i + (size_t)c];
+            const uint32_t* shown = wb_frame();
+            for (size_t i = 0; i < rgb.size(); ++i) rgb[i] = (uint8_t)(shown[i / 3] >> i % 3 * 8);
         }
         if (frames) fwrite(rgb.data(), 1, rgb.size(), frames);
         ++shot;
     }
     void lightsNow() {
-        if (const uint32_t l = wb_layer_leds(0); l != lights) {
+        if (const uint32_t l = wb_layer_leds(); l != lights) {
             lights = l;
             event("\"l\"," + std::to_string(l));
         }
@@ -167,7 +165,7 @@ struct Lesson {
         if (!taken()) return;
         Step& now = steps.back();
         const std::string g = "{" + what + "}";
-        now.bars = 0;   // (the listening comes after the last of them)
+        now.bars = 0;
         if (now.goals.find(g) == std::string::npos) now.goals += (now.goals.empty() ? "" : ",") + g;
     }
     void listen(int bars) {
@@ -184,7 +182,7 @@ struct Lesson {
 Lesson gLesson;
 
 std::string gData;
-void fetch() {   // what the page would fetch: a sound's bank or sample, when it first plays
+void fetch() {
     char name[40];
     static int ids[256];
     static std::set<int> asked;
@@ -253,7 +251,6 @@ struct Promise {
 };
 Promise gPromise;
 
-// ---- the hands
 int laneOf(const std::string& key) {
     if (key.rfind("LANE ", 0) || !isdigit((unsigned char)key[5])) return -1;
     const int n = atoi(key.c_str() + 5);
@@ -301,12 +298,12 @@ std::string says(int knob) {
     return c[knob].value.c_str();
 }
 void click(int knob, int way) {
-    W->ui->turn(knob, way);   // (a script counts values: a quick hand on MIX would go further, app/QuickTurn.h)
+    W->ui->turn(knob, way);
     gFilm.event("\"n\"," + std::to_string(knob) + "," + std::to_string(way));
     run(kClickS);
     gPromise.look();
 }
-void turnTo(int knob, const std::string& want) {   // up to the end of its travel, then down
+void turnTo(int knob, const std::string& want) {
     for (int way : {1, -1}) {
         int still = 0;
         for (int n = 0; n < kMostClicks; ++n) {
@@ -320,7 +317,7 @@ void turnTo(int knob, const std::string& want) {   // up to the end of its trave
     wrong("it never says " + want + "; now it says " + says(knob));
 }
 
-// for the lesson: the key by its number, and the page it belongs to where another page gives it another job
+// for the lesson: the page a key belongs to where another page gives it another job
 std::string pageNow() {
     const Place p = W->ui->place();
     if (p == Place::Count) wrong("a lesson can't happen in a list");
@@ -377,7 +374,6 @@ void obey(const std::string& line) {
     if (verb == "title") gFilm.title = rest;
     else if (verb == "say") {
         gPromise.kept();
-        // a key in the words is a key there is
         for (size_t a = rest.find('{'), b; a != std::string::npos; a = rest.find('{', b)) {
             b = rest.find('}', a);
             if (b == std::string::npos) wrong("a { with no }");
@@ -385,7 +381,7 @@ void obey(const std::string& line) {
         }
         if (std::count(rest.begin(), rest.end(), '[') != std::count(rest.begin(), rest.end(), ']'))
             wrong("a [ with no ]");
-        std::string light = rest;   // (the lesson's keys by number)
+        std::string light = rest;
         for (size_t a = light.find('{'); a != std::string::npos; a = light.find('{', a + 1)) {
             const size_t b = light.find('}', a);
             const std::string name = light.substr(a + 1, b - a - 1);
@@ -454,7 +450,7 @@ void obey(const std::string& line) {
             const int n = atoi(goal.c_str());
             const std::string was = says(knob);
             for (int i = 0; i < abs(n); ++i) click(knob, n < 0 ? -1 : 1);
-            // (with MOD held a mover takes the turn, and the knob stays: `shows` says what came of it)
+            // with MOD held a mover takes the turn, and the knob stays
             if (n && says(knob) == was && !gHeld.count("MOD")) wrong("the knob does nothing: it still says " + was);
         }
         if (gLesson.taken()) {

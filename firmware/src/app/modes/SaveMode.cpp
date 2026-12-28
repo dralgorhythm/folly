@@ -14,7 +14,7 @@ char nameChar(char c, int d) {
     const int n = (int)sizeof(kSaveChars) - 1;
     int i = 0;
     while (i < n && kSaveChars[i] != c) ++i;
-    if (i == n) i = 0;   // a loaded name may have one that can't be typed
+    if (i == n) i = 0;   // a loaded name may have a character that can't be typed
     return kSaveChars[((i + d) % n + n) % n];
 }
 
@@ -134,7 +134,7 @@ bool SaveMode::key(Key k) {
         case Key::Lane:
             p_.say(Toast::PresetNotSaved);
             p_.goBack();
-            return true;   // SAVE is no page of the panel map
+            return true;   // SAVE is not on the panel map
         case Key::Play:
         case Key::Stop: return false;
         default: return true;
@@ -165,7 +165,7 @@ void SaveMode::open() {
         p_.say(Toast::CloseLockFirst);
         return;
     }
-    p_.previewPending_ = -1;   // a preview about to play does not
+    p_.previewPending_ = -1;
     const int src = p_.sound().preset;
     // only the player's own can be replaced
     src_ = presetOwner(src) == PresetOwner::Player && presetExists(src) ? src : -1;
@@ -173,7 +173,7 @@ void SaveMode::open() {
     edited_ = false;
     cur_ = 0;
     armUntil_ = 0;
-    // The lane's, else the loaded preset's, else the one SOUNDS was filtered on, else BASS
+    // The lane's role, else the loaded preset's, else the one SOUNDS was filtered on, else BASS
     const int browseCat = p_.browseCat();
     const int lane = soundRoleIndex(p_.sound().role),
               own = lane >= 0 ? lane
@@ -203,7 +203,7 @@ void SaveMode::record(PresetRecord& rec) const {
     rec.place[0] = (uint8_t)presetBright(so.preset);
     rec.place[1] = (uint8_t)presetLength(so.preset);
     memcpy(rec.v, so.params, sizeof(rec.v));
-    // a card sample goes by its lasting name
+    // a card sample is stored by its lasting name
     if (core::playsSample(so.engine) && so.params[0] >= 0 && so.params[0] < p_.samples().count &&
         p_.samples().items[so.params[0]].path) {
         p_.samples().keyWithin(so.params[0], rec.sample, sizeof rec.sample);
@@ -243,7 +243,7 @@ __attribute__((noinline)) PresetSave SaveMode::write(int len, int over, int& id)
 }
 
 void SaveMode::commit() {
-    // the press that opened the editor, or a bounce, does not save
+    // not the press that opened the editor, nor its bounce
     if (!touched_ && (int32_t)(p_.clock().nowMs() - openedAt_) < 400) return;
     int len = kPresetNameMax;
     while (len > 0 && name_[len - 1] == ' ') --len;
@@ -281,7 +281,7 @@ void SaveMode::commit() {
             p_.undoing().beside.loaded[part] = (int16_t)id;
             p_.soundKept(part);
             p_.goBack();
-            if (p_.ps.mode == Mode::Browse) p_.browseReselect(id);   // a stray OK then loads what it just saved
+            if (p_.ps.mode == Mode::Browse) p_.browseReselect(id);   // so a stray OK loads what it just saved
             p_.say(Toast::PresetSaved, presetName(id));
             p_.dirty();
             return;

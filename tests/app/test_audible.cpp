@@ -21,7 +21,6 @@
 #include "engines/Registry.h"
 
 using namespace app;
-using namespace app::v10;
 namespace col = engines::colour;
 
 namespace {

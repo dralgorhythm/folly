@@ -5,8 +5,8 @@
 
 namespace gfx::page {
 
-// REC: the input's level is light on the far edge of the sea with the threshold as a post in it, and the take grows out
-// of the water.
+// REC: the input's level is light on the far edge of the sea, the threshold a post in it; the take grows out of the
+// water.
 
 static constexpr int kPx = art::kPx;
 
@@ -24,7 +24,7 @@ void harbour(Canvas& cv) { cv.fill(266 * kPx, 41 * kPx, 4 * kPx, 4 * kPx, 0xf0c0
 
 void reflect(Canvas& cv, int x, int mid, int16_t* lo, int16_t* hi, uint8_t* pick, int n, uint32_t c, uint32_t picked) {
     int16_t* const line = gColumns.a + kWidth / 2;
-    for (int i = 0; i < n; ++i) {   // the louder side stands over the water: cuts and loops are set by it
+    for (int i = 0; i < n; ++i) {
         const int up = mid - lo[i], down = hi[i] - mid, most = up > down ? up : down;
         pick[i] &= 1;
         // ripples
@@ -85,14 +85,14 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         cv.fill(795, 120, 18, 12, kWarn);
         cv.fill(777, 123, 54, 6, kWarn, 90);
     }
-    if (!s.need && (s.autoCapture || s.stop)) {   // THRESHOLD: a post in the water
+    if (!s.need && (s.autoCapture || s.stop)) {   // THRESHOLD
         const int tx = toX((float)s.thresholdDb);
         cv.fill(tx - kPx, hy - 7 * kPx, 2 * kPx, 12 * kPx, 0x14122c);
         cv.fill(tx - kPx, hy - 7 * kPx, kPx, 9 * kPx, kInk);
         cv.fill(tx - 2 * kPx, hy - 8 * kPx, 4 * kPx, kPx, kInk);
     }
     const int T = 180, H = 250, mid = T + H / 2;
-    const int bars = r.state == REC_IDLE ? (s.need ? kRecBars[s.bars] : 0) : r.bars;   // the bars it will fill, or has
+    const int bars = r.state == REC_IDLE ? (s.need ? kRecBars[s.bars] : 0) : r.bars;
     constexpr int kBeats = cap::kStepsPerBar / cap::kStepsPerBeat;
     for (int beat = 0; beat < bars * kBeats; ++beat) {
         const bool bar = beat % kBeats == 0;
@@ -108,7 +108,7 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if ((r.state == REC_TAKING || r.state == REC_DONE) && r.data && r.frames > 1) {
         int16_t *const lo = gColumns.a, *const hi = gColumns.b;
         uint8_t* const pick = gColumns.pick;
-        // four seconds, and twice as many each time it is full; the whole take once it is done
+        // four seconds, and twice as many each time it is full
         uint32_t span = r.rate * 4;
         while (r.state == REC_TAKING && r.frames > span) span *= 2;
         if (r.state == REC_DONE && (r.bars || r.frames > span)) span = r.frames;

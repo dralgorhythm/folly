@@ -1,19 +1,17 @@
 #!/usr/bin/env python3
-"""What waits for the board is told apart from what the board has answered (docs/BOARD_TESTING.md), so a result can't be read and then forgotten.
+"""Holds the checks that wait for the board against the results it has given (docs/BOARD_TESTING.md).
 
     tools/board_checks.py              exit 1 on a finding, each with what to do
     tools/board_checks.py --list       the open checks, a line each, by what they wait for
     tools/board_checks.py --self-test  planted faults are each reported
 
-DBOY_KEEP_PLAYING passed on two cards and stayed off for a day, because the log told its result in a sentence and nothing compared the two. So:
-    the options  each option() that is OFF in firmware/CMakeLists.txt is staged in an open check (docs/board_checks/, a file each), or is named in
-                 "Staged changes" as a tool. No check is left for one that is ON
-    the log      a row that names a staged option gives its verdict right after the name: `DBOY_X`: pass, fail or owed. One whose last verdict is a pass
-                 is turned on in the same pull request
-    the waiting  an open check names what it waits for: a card (K12), an issue (#1206) or both. A card that has a row in the log has been played, so
-                 nothing waits for it any more
-    the hands    a staged option that a player's hands or a song reach (its name is in the code under PLAYED) is switched on for the random play
-                 (tests/play/CMakeLists.txt): every other test plays without it (#1723, #1809)
+    the options  each option() that is OFF in firmware/CMakeLists.txt has an open check (a file in docs/board_checks/),
+                 or is named in "Staged changes" as a tool. No check is left for one that is ON
+    the log      a row that names a staged option gives its verdict right after the name: `DBOY_X`: pass, fail or owed.
+                 One whose last verdict is a pass is turned on in the same pull request
+    the waiting  an open check names the card (K12) or the issue (#1206) it waits for, and no card already in the log
+    the hands    a staged option that a player's hands or a song reach (its name is in the code under PLAYED) is ON for
+                 the random play (tests/play/CMakeLists.txt): every other test plays without it
 """
 import os, re, sys
 
@@ -31,7 +29,7 @@ CARD = re.compile(r"\bK(\d+)")
 
 
 def section(text, title):
-    """The lines under a heading, up to the next heading of its level or above."""
+    """The lines under a heading, up to the next one of its level or above."""
     level = title.split(" ")[0]
     out, on = [], False
     for line in text.splitlines():

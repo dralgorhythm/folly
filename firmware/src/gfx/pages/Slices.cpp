@@ -1,4 +1,3 @@
-// SLICE: the sample as the pieces it is cut into.
 #include "gfx/WaveScratch.h"
 #include "gfx/pages/Page.h"
 #include "gfx/pages/Slices.h"
@@ -12,8 +11,7 @@ constexpr int kStep = scenes::kPx, kLeft = 30, kWide = kWidth - 2 * kLeft,
               kRow = (kMainTop + kMainH / 2 + 8) / kStep * kStep, kTopY = kMainTop + 81, kTall = 207;
 constexpr uint32_t kCut = 0xf0b89c, kMutedC = 0x5a5044, kAsleep = 0x6a6058;
 
-// A step in the sound, and glides here: how much of its place a piece fills, how brightly each is lit and how far it
-// has turned round.
+// A step in the sound, and glides here: how much of its place a piece fills, how bright it is and how far turned round.
 struct Glide {
     float fills = 1.0f;
     uint32_t at = 0;
@@ -92,7 +90,6 @@ void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, c
         g.lit[k] = toward(g.lit[k], goal, goal * 255.0f > (float)g.lit[k] ? up : down);
         g.round[k] = toward(g.round[k], turns, up);
         const float glow = (float)g.lit[k] / 255.0f, way = (float)g.round[k] / 255.0f;
-        // each its own way; the one that plays is back in the line
         const float loose = (0.65f * random + 0.35f * sqrtf(random)) * (1.0f - 0.8f * glow) *
                 (26.0f + 0.18f * (float)(k * 98 & 255)) * (k % 2 ? -1.0f : 1.0f) +
             4.0f * lit * scenes::swaying(f.moves.runMs, 2200, 0.9f * (float)k);
@@ -144,7 +141,6 @@ void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, c
                           : 90);
         Str<8> no;
         no.num(k + 1);
-        // a slice too thin for its number has none
         if (on || (!off && count <= 16 && x + 6 + Canvas::measure(F::kDisplay600_16, no.c_str()) <= place(k + 1))) {
             cv.text(F::kDisplay600_16, x + 3, kTopY - 3, no.c_str(), on || k == struck ? kWhite : kDim);
         }

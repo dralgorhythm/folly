@@ -3,9 +3,9 @@
 
     mem_ratchet.py BASE_LOG PR_LOG [--ledger docs/LEDGER.md] [--itcm-budget-from tools/gen_itcm.py] [--no-growth]
 
-Each log is the output of a firmware build that linked (the linker's --print-memory-usage table). Prints every region's
-used bytes, delta and free space, and exits 1 if a rule of the ledger is broken. CI's ARM job runs it on pull requests, and on
-main with --no-growth against the last main link that passed: a batch of merges may add up past one PR's growth, never past a floor.
+A log is a firmware build's output with the linker's --print-memory-usage table. Prints every region's used bytes, delta
+and free space, and exits 1 if a rule of the ledger is broken. --no-growth, on main against its last good link: merges
+may add up past one PR's growth, never past a floor.
 """
 import argparse
 import re
@@ -15,7 +15,7 @@ UNITS = {"B": 1, "KB": 1024, "MB": 1024 * 1024}
 
 
 def usage(path):
-    """{region: (used, size)} from a link's memory-usage table (the last one in the log)."""
+    """{region: (used, size)} from the last memory-usage table in the log."""
     regions = {}
     for line in open(path, errors="replace"):
         m = re.search(r"^\S*\s*(\w+):\s+(\d+) (B|KB|MB)\s+(\d+) (B|KB|MB)\s+[\d.]+%", line)
@@ -39,13 +39,13 @@ def ledger(path):
     return rows
 
 
-# The ledger's other budget tables: a name and one number, where a larger number is looser. Read by tools/qemu_kernels.py
-# (tests/app/test_screen_budget.cpp reads Screens the same way in C++).
+# The ledger's other budget tables: a name and one number, larger is looser. Read by tools/qemu_kernels.py (and Screens
+# by tests/app/test_screen_budget.cpp).
 BUDGET_SECTIONS = ("Screens", "Kernels", "Kernel ceilings")
 
 
 def section(text, heading):
-    """{name: number} from the first two cells of the table rows under '## <heading>' in the ledger's text."""
+    """{name: number} from the first two cells of the table rows under '## <heading>'."""
     rows, on = {}, False
     for line in text.splitlines():
         if line.startswith("## "):
@@ -61,7 +61,7 @@ def itcm_budget(path):
     m = re.search(r'"--budget",\s*type=int,\s*default=([0-9* ]+)\)', open(path).read())
     if not m:
         sys.exit(f"{path}: no --budget default found")
-    return eval(m.group(1), {"__builtins__": {}})   # digits, spaces and * only (the regex)
+    return eval(m.group(1), {"__builtins__": {}})  # only digits, spaces and *
 
 
 def main():
@@ -89,8 +89,8 @@ def main():
             why.append(f"{pfree} B free, under its floor of {floor} B, which the base met")
         if floor is not None and bfree < floor and delta > 0:
             why.append(f"grew {delta} B while under its floor of {floor} B (a ratchet: it may not get worse until the floor is met)")
-        # over the budget: this PR's fault only if it adds to it. Main holds the absolute line (two PRs can cross it together), and
-        # while main is over, a PR that adds nothing isn't the one to stop (9 runs on 6 branches failed at +0 B, 2026-12-21).
+        # This PR's fault only if it adds to it: two PRs can cross the budget together, and main holds the absolute
+        # line.
         if region == "ITCMRAM" and pu > budget and (delta > 0 or a.no_growth):
             why.append(f"{pu} B used, more than gen_itcm.py's budget of {budget} B")
         state = "ratchet" if floor is not None and bfree < floor else "ok"

@@ -10,13 +10,13 @@
 
 namespace gfx::page {
 
-// MOD: the lane's four movers as balloons over a frozen lake, each under its DEPTH knob and over its RATE.
+// MOD (tools/art/frozen_lake.py, app/MoverTrail.h): the lane's four movers as balloons over a frozen lake, each under
+// its DEPTH knob and over its RATE.
 //   on the ice, or up     DEPTH off, or something is moved
 //   how it moves          light (a tone), height (PITCH), side to side (PAN), swell (LEVEL), wide (WIDTH), pushed down
 //                         (PUMP), a ring a hit (a send)
-//   the picked streamer   what it gave out, newest at the top
+//   the streamer          what the picked one gave out, newest at the top (it at rest: the first that flies)
 //   by it on the ice      who drives it when no wave does: glints a World, a post of lamps VEL or a lane's hits
-// The painting and the cast sheet are tools/art/frozen_lake.py's; what the page remembers is app/MoverTrail.h's.
 namespace {
 
 constexpr int kGround = 417;   // the ice under the balloons
@@ -39,7 +39,6 @@ Moves4 familyOf(uint8_t target) {
     }
 }
 
-// ---- the cast sheet's windows, as frozen_lake.py prints them
 constexpr Figure kBig[] = {{172, 4, 67, 72}, {244, 4, 67, 72}, {172, 80, 67, 72}, {244, 80, 67, 72}};
 constexpr Figure kSmall[] = {{6, 125, 47, 54}, {56, 125, 47, 54}, {106, 125, 47, 54}, {120, 58, 47, 54}};
 constexpr Figure kHeap[] = {{6, 98, 50, 9}, {60, 98, 50, 9}, {6, 110, 50, 9}, {60, 110, 50, 9}};
@@ -83,7 +82,7 @@ const Cast& cast(bool gold) {
 void put(Canvas& cv, const Backdrop& b, const Figure& f, int x, int y, int size = 256) {
     cv.figure(x, y, f.w, f.h, b, f.x, f.y, 0, 0, 0, 255, 0, 0, size);
 }
-// `more` columns wider (under 0: narrower) and no taller: columns all along it are drawn twice, or left out.
+// `more` columns wider (under 0: narrower) and no taller.
 void putWide(Canvas& cv, const Backdrop& b, const Figure& f, int x, int y, int more) {
     const int cuts = more < 0 ? -more : more, step = more < 0 ? -1 : 1;
     for (int k = 0; k <= cuts; ++k) {
@@ -98,8 +97,8 @@ float smooth(float v) {
     return v * v * (3.0f - 2.0f * v);
 }
 
-// Its mouth at (cx, mouth), lit up to `level` of its height, the fire's own light `fire` high. `tone`: the light's edge
-// is lit, and stitches show where the knob was left.
+// Its mouth at (cx, mouth), lit up to `level` of its height, the fire's own light `fire` high. `tone`: with a lit edge,
+// and stitches where the knob was left.
 struct Envelope {
     int x, y, w, h;
 };
@@ -165,29 +164,31 @@ void pool(Canvas& cv, int cx, int rx, float light) {
 }
 
 // Mover `i`'s streamer from `top` down to the ice, a row of 3 px for each picture past, as wide as the value was; on
-// PAN one width, `swing` px at most.
+// PAN one width, `swing` px at most. In whole art pixels and the balloon's own four cloths, and never so narrow or so
+// dark that it is lost before the trees: a mover may rest at its lowest for bars.
 void streamer(Canvas& cv, const MoverTrail& trail, int i, int top, float part, int home, int swing) {
-    constexpr uint32_t kLow = 0x7a3e46, kHigh = 0xffd884;
-    constexpr int kShades = 8;
+    constexpr uint32_t kCloth[] = {0xc8502c, 0xe87034, 0xf8a048, 0xf8d48c},
+                       kHem[] = {0x8a3428, 0xa84a2c, 0xc07038, 0xc89c64};
+    constexpr int kTones = 4, kNarrow = 3, kWider = 6;   // art pixels to each side of its middle, and more at the most
     const int rows = (kGround + 3 - top) / art::kPx, y0 = top + jr(part * 3.0f);
-    int fromY = top, wasX = 0, wasW = 0, wasS = 0;
+    int fromY = top, wasX = 0, wasHalf = 0, wasTone = 0;
     const auto flush = [&](int y) {
-        if (wasW <= 0 || y <= fromY) return;
-        const uint32_t c = mix(kHigh, kLow, wasS * 255 / kShades);
-        cv.fill(wasX, fromY, wasW, y - fromY, c);
-        if (wasW > 9) cv.fill(wasX + wasW - 3, fromY, 3, y - fromY, mix(c, 0x4a2a3a, 160));
+        if (wasHalf <= 0 || y <= fromY) return;
+        const int w = 2 * wasHalf * art::kPx;
+        cv.fill(wasX - w / 2, fromY, w, y - fromY, kCloth[wasTone]);
+        if (wasHalf > 1) cv.fill(wasX + w / 2 - art::kPx, fromY, art::kPx, y - fromY, kHem[wasTone]);
     };
     for (int r = 0; r <= rows; ++r) {
-        const float k = (float)r / (float)rows, was = trail.at(i, r), v = swing ? 0.4f : clamp01(0.5f + 0.8f * was),
-                    taper = clamp01((float)(rows - r) / 6.0f);
-        const int w = jr((5.0f + 60.0f * v) * taper), x = jr((float)home + was * (float)swing * (1.0f - k * k)) - w / 2,
-                  s = jr(v * (float)kShades), y = r ? y0 + r * art::kPx - 3 : top;
-        if (w == wasW && x == wasX && s == wasS) continue;
+        const float k = (float)r / (float)rows, was = trail.at(i, r), v = swing ? 0.4f : clamp01(0.5f + 0.5f * was);
+        const int tip = rows - r, wide = kNarrow + jr(v * kWider), half = wide < tip ? wide : tip,
+                  x = home + jr(was * (float)swing * (1.0f - k * k) / art::kPx) * art::kPx,
+                  tone = v >= 1.0f ? kTones - 1 : (int)(v * kTones), y = r ? y0 + r * art::kPx - 3 : top;
+        if (half == wasHalf && x == wasX && tone == wasTone) continue;
         flush(y);
         fromY = y;
         wasX = x;
-        wasW = w;
-        wasS = s;
+        wasHalf = half;
+        wasTone = tone;
     }
 }
 
@@ -229,7 +230,6 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const MoversMode& mm = ui.movers();
     const MoverTrail& trail = ui.moverTrail();
     const float fire = f.plays ? fireOf(f) : 0.0f, part = f.tp.playing ? trail.part(f.nowMs) : 0.0f;
-    // a ring ends inside its own quarter
     constexpr int kMouth = 257, kLow = kGround - 48, kSwing = 96, kBob = 46, kPush = 60, kSides = 6, kRing = 86,
                   kRings = 29;
     struct One {
@@ -254,7 +254,7 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             pool(cv, o.home + (o.x - o.home) * 3 / 5, 74,
                  (o.kind == Moves4::Tone ? 0.16f + 0.30f * clamp01(0.5f + o.v * 0.78f) : 0.30f) * o.lift);
     }
-    for (int i = 0; i < cap::kMovers; ++i) {   // a send: a hit's ring travels as far as that hit was sent
+    for (int i = 0; i < cap::kMovers; ++i) {
         const One& o = one[i];
         if (o.kind != Moves4::Space || o.lift < 0.5f || !f.plays) continue;
         if (c.gold) {
@@ -275,12 +275,17 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         }
     }
     const int pick = mm.picked();
-    static float grown = 0.0f;   // the flag of a mover at rest, while its RATE is turned and a second more
+    static float grown = 0.0f;
     static uint32_t seen = 0;
     grown +=
         ((f.turnMs < 1300 && mm.reaching() != pick ? 1.0f : 0.0f) - grown) * clamp01((float)(f.nowMs - seen) * 0.012f);
     seen = f.nowMs;
-    if (c.sheet) cats(cv, c, one[pick].x, f.nowMs);
+    int trails = pick;   // whose streamer hangs: the picked one's, or with that at rest the first that flies
+    for (int i = 0; i < cap::kMovers && one[trails].lift <= 0.05f; ++i)
+        if (one[i].lift > 0.05f) trails = i;
+    if (const One& o = one[trails]; c.sheet && o.lift > 0.05f)   // behind the cats
+        streamer(cv, trail, trails, o.y + 45, part, o.home, o.kind == Moves4::Pan ? kSwing : 0);
+    if (c.sheet) cats(cv, c, one[trails].x, f.nowMs);
     for (int i = 0; i < cap::kMovers; ++i) {
         const One& o = one[i];
         const bool on = o.up > 0.02f;
@@ -290,7 +295,6 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
                 cv.fill(o.home + jr(a * (30 + 5 * k)), kGround + 3 + jr(b * 10.0f), 6, 3,
                         scenes::swaying(f.nowMs, 2420, k * 1.9f) > -0.1f ? kLit : 0x96b0ce);
             }
-        // a post, lit as high as the hit was hard or the wheel is up
         if (const int from = hitLane(o.m.source);
             on && (from >= 0 || (o.m.source >= MSRC_VEL && o.m.source <= MSRC_TOUCH))) {
             constexpr int kLamps = 6;
@@ -300,7 +304,7 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
                         of * kLamps > (float)k + 0.3f ? (from >= 0 ? kPartHex[from] : 0xffd682) : 0x1e2c48);
         }
         if (!c.sheet) continue;
-        const int side = o.home < 414 && o.home > 300 ? -1 : 1;   // its basket stands off the cats' blanket
+        const int side = o.home < 414 && o.home > 300 ? -1 : 1;
         const float gone = smooth(o.up / 0.4f);
         if (o.up < 0.2f) {
             if (pick == i) flag(cv, o.home - side * 14, kGround + 3 - kHeap[i].h * 3, trail.wave(), acc, 0.9f, grown);
@@ -314,7 +318,6 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int bx =
             o.home + jr((float)(side * 84) * (1.0f - gone)) - (gone >= 1.0f ? o.home - o.x : 0) - kBasket.w * 3 / 2;
         if (o.lift > 0.05f) {
-            if (i == pick) streamer(cv, trail, i, o.y + 45, part, o.home, o.kind == Moves4::Pan ? kSwing : 0);
             for (int s = -1; s <= 1; s += 2) {
                 cv.fill(o.x + s * 10 - 1, mouth - 4, 3, 12, 0x281e28);
                 cv.fill(o.x + s * 13 - 1, mouth + 8, 3, 12, 0x281e28);
@@ -363,7 +366,7 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
 // points of the string a step
 constexpr int kX0 = 392, kX1 = 926, kMid = 205, kAmp = 128, kPole = kMid - kAmp, kSteps = cap::kStepsPerBar, kFine = 4;
 
-// Its own, or, when a World plays it, those the lane on show was last hit on (nobody notes another's).
+// Its own; a World's only for the lane on show, as it was last hit.
 bool ownSteps(const LaneHead& l) { return heardFrom(l) == SRC_STEPS || heardFrom(l) == SRC_EUCLID; }
 uint32_t hitSteps(const Ui& ui, const UiFrameState& f, int lane, int bar) {
     const LaneHead& l = ui.pattern().lanes[lane];
@@ -375,7 +378,7 @@ uint32_t hitSteps(const Ui& ui, const UiFrameState& f, int lane, int bar) {
     return bits;
 }
 
-// -1000..1000, by its DEPTH. What the dice or the playing decide is what each step got when it last came by.
+// -1000..1000, by its DEPTH. Where dice or the playing decide, what each step last got.
 void along(const Ui& ui, const UiFrameState& f, const app::Mover& m, int pick, int bar, uint32_t hits, int16_t* v) {
     using audio::WaveStart;
     const bool dice = m.source == moverWave(audio::Wave::Random) || m.source == moverWave(audio::Wave::Wander);
@@ -416,7 +419,6 @@ void along(const Ui& ui, const UiFrameState& f, const app::Mover& m, int pick, i
         // ms
         return audio::waveAt(s, audio::songPlace(s, t, 0.0f, (uint32_t)((float)t / ticksPerSec * 1000.0f), 0.001f), 1u);
     };
-    // it still runs from the last bar's last hit
     if (run && last >= 0) r.advance(s, (float)(kSteps - last) * stepSec, ticksPerSec);
     if (s.start == WaveStart::Hold && last >= 0) held = song(last * kFine);
     for (int k = 0; k <= kSteps * kFine; ++k) {
@@ -487,14 +489,14 @@ void drawOne(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     ui.easedLamps(at, kSteps * kFine + 1);
     const auto lampX = [](int s) { return kX0 + 8 + s * (kX1 - kX0 - 16) * 10 / 156; };
     const bool fast = tooFast(m, f.tp.bpm);
-    if (fast) {   // a string that swings many times between two lamps is a scribble: a soft band
+    if (fast) {
         const int swing = m.depth * kAmp / kMoverDepth, up = audio::waveOf(m).oneWay ? 0 : -swing;
         const int hi = swing > up ? swing : up, lo = swing > up ? up : swing;
         cv.fill(lampX(0) - 6, kMid - hi, lampX(kSteps) - lampX(0) + 12, hi - lo + 1, 0x968096, 70, 9);
     } else {
         const int x0 = lampX(0), n = lampX(kSteps) - x0 + 1, points = kSteps * kFine;
         int16_t* const ys = gColumns.a;
-        const bool jumps = from >= 0 && !m.fade;   // a hit is there at once: the line goes straight up to it
+        const bool jumps = from >= 0 && !m.fade;
         for (int k = 0; k < n; ++k) {
             const int p = k * points * 256 / (n - 1), i = p >> 8 < points ? p >> 8 : points - 1, u = p - (i << 8);
             const int next = jumps && abs(at[i + 1]) > abs(at[i]) ? at[i] : at[i + 1];
@@ -530,7 +532,7 @@ void drawOne(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             .num(bar % (m.rate / (int)core::kTicksPerBar) + 1)
             .add(" OF ")
             .num(m.rate / (int)core::kTicksPerBar);
-    constexpr int kKey = 27;   // two dashes of the straight wire before the name: where this knob was left
+    constexpr int kKey = 27;
     const int w = Canvas::measure(F::kDisplay600_16, say.c_str(), kLs04) + 24 + kKey, wx = kX1 - w;
     cv.fill(wx, kGround - 52, w, 28, 0x0e1428, 220, 7);
     dashes(cv, wx + 10, wx + 10 + kKey - 3, kGround - 38, 0xb2a8c6, 255);

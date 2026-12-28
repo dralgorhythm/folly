@@ -48,7 +48,7 @@ static const Bound kBounds[] = {
 
 static float tailOf(const int16_t* v) {
     alignas(16) unsigned char patch[cap::kPatchBytes];
-    HitCtx ctx{kSr, nullptr, nullptr, nullptr};
+    HitCtx ctx{kSr};
     metal::kDesc.compile(v, ctx, patch);
     return metal::kDesc.tail(patch);
 }
@@ -85,7 +85,7 @@ static void testSetUnderRange() {
     int16_t v[metal::kParams];
     std::memcpy(v, presetValues(metal::kDesc, kBounds[0].name), sizeof v);
     alignas(16) unsigned char first[cap::kPatchBytes] = {}, under[cap::kPatchBytes] = {};
-    const HitCtx ctx{kSr, nullptr, nullptr, nullptr};
+    const HitCtx ctx{kSr};
     v[metal::SET] = 0;
     metal::kDesc.compile(v, ctx, first);
     for (const int set : {-1, -3, -48, -32768}) {
@@ -344,6 +344,5 @@ int main() {
     testVelBright();
     testChoke();
     testShedAndLanes();
-    std::printf("metal: %d checks, %d failed\n", gChecks, gFail);
-    return gFail ? 1 : 0;
+    return done();
 }

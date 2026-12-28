@@ -11,13 +11,13 @@ constexpr const char* kPlaces[] = {"BEACH", "VILLAGE", "WOODS", "HIGH LAKE"};
 static_assert(sizeof(kPlaces) / sizeof(kPlaces[0]) == (size_t)FindPlace::Count, "a name for each place");
 
 constexpr float kPi = 3.14159265f;
-// A clock `s` seconds into a run of `len` that starts and stops softly: half of `len`, in the end
+// A clock `s` seconds into a run of `len` with a soft start and stop; it ends at half of `len`
 float eased(float s, float len) {
     if (s <= 0.0f) return 0.0f;
     if (s >= len) return len * 0.5f;
     return s * 0.5f - len / (4.0f * kPi) * sinf(2.0f * kPi * s / len);
 }
-// `s` seconds after three bars: at once at full speed, then softly to a stop
+// `s` seconds after a press: full speed at once, then softly to a stop
 float struck(float s) {
     constexpr float kFull = 1.5f, kSlows = 1.5f;
     if (s <= kFull) return s;
@@ -96,7 +96,7 @@ void FindsMode::entered(uint32_t now) {
         } else toldAt_[i] = now - kNewMs;
 }
 
-void FindsMode::open(FindPlace place, uint32_t now) {   // what is new there comes up now
+void FindsMode::open(FindPlace place, uint32_t now) {   // the new ones there come up now
     at_ = At::Place;
     if (kFindRows[row_].place != place) pick(firstOf(place));
     for (int i = firstOf(place), n = 0; n < kFindsAPlace; ++i, ++n)

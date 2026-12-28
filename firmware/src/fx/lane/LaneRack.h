@@ -3,11 +3,11 @@
 #include "fx/lane/LaneChain.h"
 #include "fx/lane/LaneStrip.h"
 
-// Every lane's three slots and the pool of units they share. A lane with empty slots costs one bit in a mask.
+// Every lane's three slots and the pool of units they share.
 namespace fx {
 namespace lane {
 
-// A lane's PAN over one block, a straight line from l, r to toL, toR
+// A lane's PAN over one block: a line from l, r to toL, toR
 struct Pan {
     float l, r, toL, toR;
 };
@@ -18,7 +18,7 @@ class LaneRack {
     // of what they wait for.
     static void* operator new(size_t bytes);
     static void operator delete(void* p);
-    void init(float sampleRate, uint32_t* lines, int n);   // LaneFxPool::init's memory; boot only
+    void init(float sampleRate, uint32_t* lines, int n);   // `lines`: LaneFxPool::init's memory; boot only
     void setAmps(FxAmp* amps, int8_t* holder, int n) { pool_.setAmps(amps, holder, n); }   // before init
     void set(int lane, const Settings& s);   // control rate; the same settings again cost a compare
     void setSong(const Song& song);   // for DELAY's note lengths and what an effect tunes itself to
@@ -39,11 +39,11 @@ class LaneRack {
     bool active() const { return busy_ != 0 || pool_.clearing(); }
     uint32_t busy() const { return busy_; }
     bool busy(int lane) const { return (busy_ >> lane) & 1u; }   // has to run, whether or not the lane plays
-    bool ringing() const;   // a tail may still sound
+    bool ringing() const;
     bool ringing(int lane) const { return chain_[lane].ringing(); }
     // at every block's end, whether the section ran or not: the lanes that had sound of their own
     void hear(uint32_t sounding) { before_ = sounding; }
-    // The start of this call of the section, and how many samples it has
+    // where this call of the section starts, and its samples
     void setPlace(float beat, bool playing, int frames) {
         place_.beat = beat;
         place_.playing = playing;
@@ -70,7 +70,6 @@ class LaneRack {
     void step() { pool_.step(); }   // once a block that runs, before the lanes
     void process(int lane, float* l, float* r, int n, bool sounding);
     void clear();   // main loop, with the effects held
-    // what the lanes' next hits wake
     float asleepCost() const {
         float c = 0.0f;
         for (uint32_t m = busy_; m; m &= m - 1) c += chain_[__builtin_ctz(m)].asleepCost();
@@ -79,7 +78,7 @@ class LaneRack {
     float cost(int lane) const { return chain_[lane].cost(); }
     float fullCost(int lane) const { return chain_[lane].fullCost(); }
 
-    LaneStrip strip[cap::kLanes];   // here for this fast memory; the section runs them
+    LaneStrip strip[cap::kLanes];   // here for this fast memory
     Pan pan[cap::kLanes];
     uint32_t panned = 0;   // the lanes whose `pan` applies in this block
 

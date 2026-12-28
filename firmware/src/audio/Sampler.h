@@ -10,23 +10,24 @@
 #include "audio/Sounds.h"
 #include "audio/StealFade.h"
 #include "core/Capacity.h"
+#include "lean/LeanDsp.h"
 
-// The sampler: each lane plays its own mono 16-bit sample from SDRAM. Audio interrupt only; never allocates.
+// Each lane plays its own mono 16-bit sample from SDRAM. Audio interrupt only; never allocates.
 namespace audio {
 
 struct SampleHit {
     const app::SampleItem* smp = nullptr;
     const int16_t* data = nullptr;   // held from the start: the library's cache may be refilled
     uint32_t length = 0;
-    double start = 0, end = 0;   // frames of the region
+    double start = 0, end = 0;   // the region, in frames
     double step = 1;   // frames per output sample
     bool reverse = false;
     uint8_t mode = 0;   // 0 one-shot (ignores the gate), 1 gated, 2 loop
-    float attack = 0, decayTau = 0, sustain = 1, releaseTau = 0;   // seconds (taus are time constants)
+    float attack = 0, decayTau = 0, sustain = 1, releaseTau = 0;   // seconds; taus are time constants
     float level = 1, pan = 0;   // pan -1..1
     uint8_t choke = 0;   // 0 none, 1..4 a group: a new hit cuts the others in it
     uint8_t cutLane = 0;   // a slice: its lane + 1. The lane's next slice cuts it
-    double loopIn = 0;   // LOOP IN: the share of the region, 0..1, that plays once before the lap
+    double loopIn = 0;   // the share of the region, 0..1, that plays once before the lap
     double loopFade = 0;   // frames at a LOOP's end that melt into what comes before its start
     double loopPct = 0;   // the fade as a share of the loop (0: it is in frames)
     // where the end goes back to (the start, or later if too little lies before it for the fade), and the lap that
@@ -39,12 +40,12 @@ struct SampleHit {
     // a slice: frames past its end that it plays and fades over, to crossfade with the next
     double sliceTail = 0;
     uint8_t model = 0;   // 0 LP, 1 BP, 2 HP
-    float cutoff = 18000, peak = 18000, q = 0.7f;   // the cutoff goes from `peak` to `cutoff` in 120 ms
-    float drive = 0, hpf = 0;   // 0..1, and Hz (0 off)
-    float bits = 16, srHz = 0, gritMix = 1;   // srHz 0 = no rate reduction
+    float cutoff = 18000, peak = 18000, q = 0.7f;   // Hz: from `peak` to `cutoff` in 120 ms
+    float drive = 0, hpf = 0;   // 0..1; Hz (0 off)
+    float bits = 16, srHz = 0, gritMix = 1;   // srHz 0: no rate reduction
     float compand = 0, clip = 0;   // GRIT: mu-law around the bits, and a soft clip
-    float drift = 0, wow = 0;   // GRIT: the pitch wanders, quickly and slowly
-    float loopErr = 0;   // GRIT: a loop's points land a little off each lap
+    float drift = 0, wow = 0;   // GRIT: quick and slow pitch wander
+    float loopErr = 0;   // GRIT: a loop's points shift a little each lap
     float wheelAmt = 0;
 };
 
@@ -60,10 +61,10 @@ bool makeHit(const sounds::Pages* smp, const app::Lock* locks, int nLocks, int s
 bool applySlice(SampleHit& h, const sounds::Pages* smp, const app::SliceMap& m, int slice, int how, int bpm,
                 int laneIndex, int from = 0);
 
-// Puts a looping hit on the points AUTO found. False: none yet, and it plays on the knobs' points.
+// Puts a looping hit on the points AUTO found. False: none yet.
 bool applyLoopFit(SampleHit& h, const app::Project& pj, int sample);
 
-// For loop points nobody chose, as while knobs turn: a fade of a few ms, if XFADE is not longer.
+// A short fade for loop points nobody chose, as while knobs turn, if XFADE is not longer.
 void joinLoop(SampleHit& h, double sampleRate);
 
 class SamplerPool;
@@ -72,14 +73,14 @@ class Sampler {
    public:
     static constexpr int kVoices = 8;   // a hit's handle names one; the voices behind them come from the pool
 
-    // `pool`: the voices shared with other samplers. Without one it allocates its own, kVoices deep.
+    // `pool`: shared with other samplers. Null: it allocates its own, kVoices deep.
     void init(double sampleRate, SamplerPool* pool = nullptr);
     // Starts a hit `offset` samples into the next render; at most `maxVoices` sound (the oldest fades out). Returns a
     // handle for release, or -1.
     int32_t start(const SampleHit& h, int maxVoices, int offset);
-    void trim(int most, float seconds);   // at most `most` hits sound: the oldest fade out over `seconds`
+    void trim(int most, float seconds);   // at most `most` hits sound: the oldest fade out
     void release(int32_t handle, int offset);   // a one-shot ignores it
-    void render(float* left, float* right, int frames);   // adds into the buffers
+    void render(float* left, float* right, int frames);   // adds
     void setBend(float octaves) { bend_ = octaves; }
     void setCut(float v) { cut_ = v; }   // -1..1: four octaves each way on CUTOFF
     // by a hit's handle or a slot
@@ -91,7 +92,7 @@ class Sampler {
     void stopAll();
     void turnOld(float by);   // hits older than the last render, by this gain
     void stopReading(const int16_t* lo, const int16_t* hi);   // a fast fade on hits whose sample lies in [lo, hi)
-    void cut(int cutLane);   // a fast fade on one lane's slices
+    void cut(int cutLane);
     int active() const { return held_; }
     bool busy() const;   // also while the fade-out of a voice taken by another sampler plays
 
@@ -108,20 +109,21 @@ class Sampler {
         // 0 waiting, 1 attack, 2 decay/sustain, 3 release, 4 fast fade, 5 a one-shot's own release
         int stage = 0;
         float env = 0, fadeStep = 0;
-        float sweepT = 0;   // seconds since the start, for the cutoff sweep
+        float sweepT = 0;   // seconds since the start
         float sweepOct = 0;   // octaves from the cutoff to its peak
-        float g = 0, k = 0, a1 = 1, a2 = 0, a3 = 0, ic1 = 0, ic2 = 0;
+        lean::SvfCoef coef = {1, 0, 0, 0};
+        lean::Svf filter;
         float attackStep = 1, decayK = 0, releaseK = 0, oneShotK = 0, levels = 0, holdInc = 1;
         double tail = 0;   // a one-shot's own release starts this many frames before its region ends
         // START or END stops it inside the sample: a gated hit, or one still in its attack, gets that release too
         bool cutShort = false;
-        bool swept = false;   // the coefficients no longer change
+        bool swept = false;
         float hpA = 0, hpX = 0, hpY = 0;
-        float holdVal = 0, holdPhase = 0;   // rate reducer
+        float holdVal = 0, holdPhase = 0;
         float gl = 1, gr = 1;
         int coefIn = 0;
         bool moving = false;
-        uint8_t kind = 0;   // Sampler.cpp kindOf
+        uint8_t kind = 0;
         int modIn = 0;
         float wanderT = 0, cutMul = 1;
         double stepMul = 1;
@@ -164,22 +166,22 @@ class Sampler {
         float oneShotK = 0;
     } k_;
     bool wheelOn_ = false;
-    Voice* v_[kVoices] = {};   // a pool voice while its hit sounds (nullptr: idle)
+    Voice* v_[kVoices] = {};   // a pool voice while its hit sounds (null: idle)
     int held_ = 0;
     SamplerPool* pool_ = nullptr;
     uint32_t gen_ = 1, age_ = 0;
-    uint32_t ageWas_[2] = {};   // age_ at the last two renders
+    uint32_t ageWas_[2] = {};   // at the last two renders
     float bend_ = 0, cut_ = 0, wheel_ = 0;
 };
 
 // The voices the samplers share: a slot holds one only while its hit sounds. Audio interrupt only.
 class SamplerPool {
    public:
-    void init(int voices);   // <= cap::kSamplerVoices; boot only
+    void init(int voices);   // boot only; <= cap::kSamplerVoices
     int size() const { return n_; }
     int inUse() const;
-    int peak() const { return peak_; }   // since init
-    uint32_t steals() const { return steals_; }   // hits that took a sounding voice
+    int peak() const { return peak_; }
+    uint32_t steals() const { return steals_; }
 
    private:
     friend class Sampler;

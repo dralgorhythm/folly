@@ -89,7 +89,7 @@ void sound() {
        "a player's sound of that synth stays out");
     file[6] = 100;
     file[7] = 0;   // a library number
-    presetWr32(file + kPresetSize - 4, presetCrc(file, kPresetSize - 4));
+    core::wr32(file + kPresetSize - 4, core::crc32(file, kPresetSize - 4));
     ok(parsePresetFile(file, sizeof file, r) == PresetParse::Field, name, "and so does a library sound of it");
 }
 }   // namespace
@@ -167,7 +167,7 @@ void oldAmp(Rig& rig) {
            setLock(g, pos, slotLockKey(0, 0), 300) && setLock(g, far, lockOf(1), 5),
        name, "(locks)");
     const auto load = [&]() {
-        std::vector<uint8_t> f(v10::kMaxFileBytes);
+        std::vector<uint8_t> f(kMaxFileBytes);
         f.resize(encodeProject(*was, f.data(), (uint32_t)f.size()));
         FILE* in = fmemopen(f.data(), f.size(), "rb");
         FileSource src(in);

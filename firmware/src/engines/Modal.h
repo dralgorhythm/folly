@@ -2,19 +2,19 @@
 #define __ENGINES_MODAL_H
 
 // The Modal engine: the shared exciter (engines/Exciter.h) strikes up to twelve resonant modes at a material's ratios.
-// Coefficients are set at the hit, never per block (three times the cost), so every listen point is per hit. One object
+// Coefficients are set at the hit (per block costs three times as much), so every listen point is per hit. One object
 // per lane (kOneObject): a new hit strikes the body still ringing, so a re-strike needs no declick. Mono; COLOUR pans.
 #include "engines/Engine.h"
 
 namespace engines {
 namespace modal {
 
-// Append only, an index never reused: files store them.
+// Append-only: files store the indices.
 enum Param : uint8_t {
     HARDNESS,
     NOISE,
     BURST,
-    VEL_HARD,   // the shared exciter
+    VEL_HARD,
     MATERIAL,
     TUNE,
     STRETCH,
@@ -22,21 +22,23 @@ enum Param : uint8_t {
     DAMP,
     POSITION,
     BEND,
-    BEND_TIME,   // the resonator
+    BEND_TIME,
     BOUNCE,
     RISE,
     SCATTER,
-    NOISE_TONE,   // the exciter
+    NOISE_TONE,
     kParams
 };
 
-enum Material : uint8_t { kMembrane, kTabla, kBar, kMarimba, kBell };   // the ratio tables (Modal.cpp)
+enum Material : uint8_t { kMembrane, kTabla, kBar, kMarimba, kBell };
 
-// Units: TUNE in tenths of a MIDI semitone (690 = A4 440 Hz), the lowest mode (a bell's hum). STRETCH 0..1000: 500 the
-// material's own ratios, 0 all on TUNE, 1000 squares the ratios. DECAY: ms to -60 dB of the lowest mode. DAMP 0..1000:
-// 0 rings all modes alike, at 1000 a mode's decay falls with its ratio squared. POSITION 0..1000: centre to edge. BEND:
-// tenths of a semitone the pitch starts above (or below) TUNE; BEND TIME: ms to 1/1000 of it. The rest:
-// engines/Exciter.h.
+// TUNE: tenths of a MIDI semitone (690 = A4 440 Hz), the lowest mode (a bell's hum).
+// STRETCH 0..1000: 500 the material's own ratios, 0 all on TUNE, 1000 squares the ratios.
+// DECAY: ms to -60 dB of the lowest mode. DAMP 0..1000: at 0 all modes ring alike, at 1000 the decay falls with the
+// ratio squared.
+// POSITION 0..1000: centre to edge. BEND: tenths of a semitone the pitch starts off TUNE; BEND TIME: ms to 1/1000 of
+// it.
+// The rest: engines/Exciter.h.
 
 extern const EngineDesc kDesc;
 

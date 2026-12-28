@@ -1,6 +1,6 @@
 // Stable ids for everything a file, card, script or MIDI map can name. Files store the id, never a table position.
-// Append-only: never reused or renumbered. A file naming an id this build lacks loads a silent placeholder and saves
-// the id back untouched.
+// Append-only: never reused or renumbered. An id this build lacks loads as a silent placeholder and is saved back
+// untouched.
 #pragma once
 #include <stdint.h>
 
@@ -26,25 +26,25 @@ constexpr UnitId FxAmp = 8;
 constexpr UnitId FxSend = 9;   // retired
 constexpr UnitId Transport = 10;   // world
 constexpr UnitId Fireflies = 11;   // world
-constexpr UnitId Drum = 12;   // engines/Drum.cpp
-constexpr UnitId Colour = 13;   // engines/Colour.cpp, the shared COLOUR stage
+constexpr UnitId Drum = 12;   // engine
+constexpr UnitId Colour = 13;   // engines/Colour.cpp
 constexpr UnitId Aftershock = 14;   // world
-constexpr UnitId Metal = 15;   // engines/Metal.cpp
+constexpr UnitId Metal = 15;   // engine
 constexpr UnitId Sandpile = 16;   // world
-constexpr UnitId Fm = 17;   // engines/Fm.cpp
-constexpr UnitId Modal = 18;   // engines/Modal.cpp
+constexpr UnitId Fm = 17;   // engine
+constexpr UnitId Modal = 18;   // engine
 constexpr UnitId Ringing = 19;   // world
 constexpr UnitId Loom = 20;   // world
 constexpr UnitId Constellation = 21;   // world
 constexpr UnitId Tombola = 22;   // world
 constexpr UnitId Traffic = 23;   // world
-constexpr UnitId String = 24;   // engines/String.cpp
-constexpr UnitId Prism = 25;   // engines/Prism.cpp
-constexpr UnitId FxPunch = 26;   // fx/FxPunch.cpp, the PUNCH slot on the whole mix
+constexpr UnitId String = 24;   // engine
+constexpr UnitId Prism = 25;   // engine
+constexpr UnitId FxPunch = 26;   // the slot on the whole mix
 constexpr UnitId FxSlot = 27;   // which shared effect send slots A and B hold (app::FX_SLOTS)
-constexpr UnitId Grain = 28;   // engines/Grain.cpp
+constexpr UnitId Grain = 28;   // engine
 constexpr UnitId Movers = 29;   // a lane's four movers
-// fx/lane/Delay.cpp: an effect a lane holds (fx/lane/LaneFx.h), as every Lane... below
+// an effect a lane holds (fx/lane/LaneFx.h), as every Lane... below
 constexpr UnitId LaneDelay = 35;
 constexpr UnitId LaneRoom = 36;
 constexpr UnitId LaneChorus = 37;
@@ -57,10 +57,10 @@ constexpr UnitId Owls = 57;   // world
 constexpr UnitId LaneBadLine = 58;
 constexpr UnitId LaneIce = 59;
 constexpr UnitId Switchyard = 62;   // world
-constexpr UnitId Bow = 63;   // engines/Bow.cpp
+constexpr UnitId Bow = 63;   // engine
 constexpr UnitId LaneLamp = 65;   // 66 and 69 were never given
 constexpr UnitId LaneCrease = 67;
-constexpr UnitId LaneSinger = 71;   // 69 was never given
+constexpr UnitId LaneSinger = 71;
 }   // namespace unit
 
 // Engines whose value 0 is a library sample (app/SampleLib.h), which files store by its lasting name: every registry

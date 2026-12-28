@@ -8,7 +8,7 @@
 namespace app {
 
 namespace {
-// 0 the BAR, then every channel of the world in slot A, then of B's and on
+// 0 the BAR, then every channel of the world in slot A, of B's and on
 int channelsOf(const Ground& g, int slot) {
     const worlds::WorldDesc* d = worlds::find(g.worlds[slot].type);
     return d ? d->channels : 0;
@@ -33,7 +33,7 @@ static void describeAdvance(const Ground& g, Cell& c) {
         c.why = Toast::NoWorldInSlot;
     }
     if (at == 0) c.value.add("BAR");
-    else if (at < 0) c.value.add("NOTHING");   // its world has gone: the chords stay where they are
+    else if (at < 0) c.value.add("NOTHING");   // the chords stay where they are
     else {
         const int slot = g.prog.world, ch = g.prog.channel;   // read again: another song can have landed since `at`
         const worlds::WorldDesc* d = slot < cap::kWorldSlots ? worlds::find(g.worlds[slot].type) : nullptr;
@@ -56,7 +56,6 @@ static void applyAdvance(Ground& g, int d) {
     g.prog.channel = (uint8_t)to;
 }
 
-// ---- the chord you stand at: every knob is a row of stops
 constexpr uint8_t kBeatStops[] = {1, 2, 4, 6, 8, 12, 16};
 constexpr int kBeatStopN = (int)(sizeof(kBeatStops) / sizeof(kBeatStops[0])), kDegrees = lim::kChordDegree.hi + 1;
 int beatStop(int beats) {
@@ -109,7 +108,6 @@ void setStop(Progression& pg, int slot, int tag, int v) {
         default: pg.turnaround = (uint8_t)v; break;
     }
 }
-// By how far it is above the root
 const char* partName(int semis) {
     static const char* const k[12] = {"ROOT", "9TH", "2ND", "3RD", "3RD", "4TH",
                                       "5TH",  "5TH", "5TH", "6TH", "7TH", "7TH"};
@@ -120,7 +118,7 @@ const char* partName(int semis) {
 int chordLooks(const Project& pj, const Progression& pg, ChordLook* out) {
     const int len = progLength(pg);
     int prev[kMaxChordNotes] = {}, np = 0, at = 0;
-    // twice: the first chord is led from the last, as the band leads it every round after the first
+    // twice: the first chord is led from the last, as in every round after the first
     for (int round = 0; round < 2; ++round, at = 0)
         for (int i = 0; i < len; ++i) {
             ChordLook& c = out[i];
@@ -198,7 +196,7 @@ bool HarmonyMode::describe(const Bind& bd, int, Cell& c) const {
     const Stop at = stopOf(pj, pg, s, bd.id);
     c.label.add(kLabels[bd.id - Chord]);
     c.bar = (float)(at.v - at.lo) / (float)(at.hi - at.lo);
-    ChordLook looks[cap::kChordSlots];
+    ChordLook looks[cap::kChordSlots] = {};   // a song may land in mid-picture
     // those that name a note or a turn
     if (bd.id == Chord || bd.id == Bass || bd.id == Voicing) chordLooks(pj, pg, looks);
     const ChordLook& look = looks[s];
@@ -250,7 +248,6 @@ bool HarmonyMode::describe(const Bind& bd, int, Cell& c) const {
         case Octave: c.value.add(at.v < 0 ? "LOW" : at.v ? "HIGH" : "MIDDLE"); break;
         default: c.value.add(at.v ? "ON" : "OFF"); break;
     }
-    // a World says when
     if ((bd.id == Bars || bd.id == Push) && pg.advance == ADV_WORLD) {
         c.dis = true;
         c.why = Toast::WorldMovesChords;
@@ -293,7 +290,7 @@ bool HarmonyMode::apply(const Bind& bd, int d) {
 }
 
 int HarmonyMode::cursor() const {
-    if (ground_ != p_.transport().pat) return 0;   // its chords are written from the first
+    if (ground_ != p_.transport().pat) return 0;
     // all full: no berth past them
     const int len = progLength(p_.pattern().prog), last = len < cap::kChordSlots ? len : len - 1;
     return at_ < last ? at_ : last;
@@ -323,7 +320,7 @@ int HarmonyMode::writeSlot(int degree, bool borrow) {
     }
     pg.slots[at].degree = (uint8_t)clampi(degree, lim::kChordDegree.lo, lim::kChordDegree.hi);
     pg.slots[at].flags = (uint8_t)(borrow ? pg.slots[at].flags | kSlotBorrow : pg.slots[at].flags & ~kSlotBorrow);
-    to(at + 1);   // the NEXT berth
+    to(at + 1);
     edit_ = true;
     return at;
 }
@@ -398,7 +395,7 @@ bool HarmonyMode::key(Key k) {
                     pg.slots[i] = pg.slots[i + 1];
                     pg.own[i] = pg.own[i + 1];
                 }
-                pg.own[len - 1] = ChordOwn{};   // whoever ties one up there gets a chord as the Ground has them
+                pg.own[len - 1] = ChordOwn{};   // for the next one tied up there
                 pg.length = (uint8_t)(len - 1);
             }
             to(s);

@@ -25,11 +25,11 @@ constexpr float kLowestHz = 20.0f, kOctavesShown = 10.0f;   // the ear's range, 
 float hzAt(float across);   // 0..1 across the picture
 float acrossOf(float hz);
 
-// PUNCH's values `v` as what they make of the mix, from `left` to the right edge.
+// What PUNCH's values `v` make of the mix, from `left` to the right edge.
 void drawPunched(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, int left);
-// What a page hears of a lane now, kSounds: of the mix. `page`: which page it is: another one starts from silence.
+// What a page hears of a lane now (kSounds: of the mix). `page`: another one starts from silence.
 Heard hear(const Ui& ui, const UiFrameState& f, uint32_t page, int lane);
-constexpr int kFootY = 408;   // where a place says something, as every message (gfx/Screen.cpp)
+constexpr int kFootY = 408;   // where a place says something
 // Its effect is off in this Ground.
 void dimmed(Canvas& cv);
 void inTheDark(Canvas& cv, const char* why);
@@ -43,7 +43,7 @@ bool takeLane(const Ui& ui, Ensemble& ten, int lane, uint8_t in[spectrum::kPitch
 void drawMixPage(Canvas& cv, const Ui& ui, const UiFrameState& f);
 // The place of what a send slot can hold (FxScene.cpp), over its backdrop.
 void drawFxScene(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect);
-// ... and of one a lane holds, `own` its values (fx/lane/LaneFx.h).
+// One a lane holds; `own`: its values (fx/lane/LaneFx.h).
 void drawLanePlace(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect, const int16_t* own);
 
 }   // namespace gfx::page

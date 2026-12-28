@@ -16,7 +16,7 @@ namespace gfx::page {
 // plays by itself is a thread until the song reaches it; then its holes are what it has just played.
 namespace {
 
-constexpr int kSheetW = app::SongRoll::kSheetW, kSheetY = 160, kSheetH = 278, kEdge = 14;
+constexpr int kSheetW = app::SongRoll::kSheetW, kSheetY = 160, kSheetH = 278;
 constexpr int kColW = 17, kRowH = 20, kHole = 12, kGridX = 8, kGridY = kSheetY + 46;
 constexpr int kSteps = cap::kStepsPerBar;
 constexpr uint32_t kFeed = 0x14110e, kThread = 0xb09f7f;
@@ -44,7 +44,6 @@ void drawSheet(Canvas& cv, const Project& pj, int ground, int x, int bar, int ph
     }
     for (int c = 4; c < kSteps; c += 4)
         cv.fill(x + kGridX + c * kColW - 1, kGridY, 1, cap::kLanes * kRowH, kCardLine, 60);
-    // over a hole as it sounds; off the sheet's edge at the bar's end
     if (const int gone = ph * kColW + part * kColW / 256; ph >= 0)
         cv.fill(x + kGridX + gone, kGridY - 2, gone < (kSteps - 1) * kColW ? kColW - 1 : kSteps * kColW - gone,
                 cap::kLanes * kRowH + 2, kCardInk, 60, 3);
@@ -81,7 +80,6 @@ void drawSheet(Canvas& cv, const Project& pj, int ground, int x, int bar, int ph
     }
 }
 
-// The bar starts at step `first`; as high as the knob stands on each step.
 void drawRun(Canvas& cv, const Project& pj, int slot, int run, int x, uint32_t first) {
     const app::SongKnob k = app::knobOf(pj.moves.v[run]);
     const app::KnobRange r = app::knobRange(k, engines::paramsOf);
@@ -130,14 +128,13 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     cv.text(F::kDisplay600_16, kX, 102, t.c_str(), kDim, Align::Left, kLs04);
     const int lineX = t.n ? 224 : kX;
     t.clear();
-    if (!n) {   // the first sheet waits off the roll: the Ground on show
+    if (!n) {
         t.add(would                ? "NOT DEALT YET"
                   : ui.onChanges() ? "NOTHING TO CHANGE YET"
                                    : "NO SONG YET")
             .add(pj.rowLoop ? GLYPH_DOT "LOOPS" : GLYPH_DOT "PLAYS ONCE");
         cv.text(F::kMono400_16, lineX, 101, t.c_str(), kInk);
         t.clear();
-        // over the bars TEMPO climbs to the Ground's own, and past its end if it takes longer
         const Ground& g = pj.grounds[f.tp.pat];
         constexpr int kBar = kW / cap::kGroundBars;
         const int ramp = g.bpm == kFollowBpm && g.swing == kFollowSwing ? 0 : g.rampBars,
@@ -150,7 +147,6 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         if (pj.rowLoop) cv.fill(kX, kY + kH + 3, g.bars * kBar - 4, 3, acc);
         Mutes all;
         for (uint16_t& m : all.at) m = now;
-        // then the Ground is heard, and its sheet goes by as a song's do
         const bool plays = f.tp.playing && f.tp.shownStep >= 0 && !would;
         const int step = plays ? f.tp.shownStep : 0;
         drawSheet(cv, pj, f.tp.pat, kX, step / kSteps % g.bars, plays ? step % kSteps : -1, f.tp.stepPart,
@@ -168,7 +164,6 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             {{app::keymap::capOf(Key::Lane), "1-10"}, "hold, and type Grounds on the lane keys"},
             {{app::keymap::capOf(Key::Rec), app::keymap::capOf(Key::Play)}, "makes it as you play"},
             {{app::keymap::capOf(Key::Shift), app::keymap::capOf(Key::Add)}, "keeps what all lanes just played"}};
-        // CHANGES: what they need, and what makes them
         const Way first[] = {{{app::keymap::capOf(Key::Spare), nullptr}, "the slots, to put a Ground in first"},
                              {{app::keymap::capOf(Key::Rec), app::keymap::capOf(Key::Play)},
                               "keeps mutes, fills and cards as you play"}};
@@ -220,7 +215,6 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     else if (!changes) t.add(GLYPH_DOT "PLAY STARTS AT SLOT ").num(ui.rowPlaySlot() + 1);
     const int told = lineX + cv.text(F::kMono400_16, lineX, 101, t.c_str(), kInk);
     if (!soon.empty()) fitText(cv, kX + kW, 101, kX + kW - told - 24, soon.c_str(), kAmber, Align::Right);
-    // wound on to keep the picked slot in sight, or the one that plays
     const int rollX = kX - ui.songRoll(n, cur, live ? f.tp.playRow : -1);
     uint32_t at = 0;
     int ev = 0, mv = 0;
@@ -260,8 +254,8 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         }
         const int x = rollX + s * kSheetW;
         const bool seen = x < kWidth && x + kSheetW > 0;
-        // as the song's changes leave the lanes; from the step that sounds on, as they are now (a hand may have been
-        // there)
+        // as the song's changes leave the lanes; from the step that sounds on, as they are now (a hand may have changed
+        // them)
         Mutes mutes{};
         const uint32_t first = ((uint32_t)pass * (gl / kSteps) + (uint32_t)bar) * kSteps;
         int k = app::rowFirst(pj, s);
@@ -282,14 +276,13 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             const uint32_t es = e.step;
             if (e.slot != s || es >= steps) return;
             cv.fill(x0 + (int)((uint64_t)es * (uint32_t)w / steps), kY + kH - 7, 3, 7, tick);
-            // a flag on the sheet, over the step it lands on
             if (seen && (int)(es / kSteps) == pass * (int)(gl / kSteps) + bar)
                 cv.fill(x + kGridX + (int)(es % kSteps) * kColW, kGridY - 6, kColW - 1, 5, flag, 255, 2);
         };
         for (; ev < pj.nRowEvents && pj.rowEvents[ev].slot <= s; ++ev)
             if (ev != pick) mark(pj.rowEvents[ev], kInk, kWarn);
         for (int i = 0; i < ui.take().count(); ++i) mark(ui.take().at(i), kWarn, kWarn);
-        if (pick >= 0) {   // last, over any it shares a step with
+        if (pick >= 0) {
             mark(pj.rowEvents[pick], acc, kCardInk);
             cv.fill(x0 + (int)((uint64_t)ps * (uint32_t)w / steps) - 1, kY + kH, 5, 5, acc, 255, 2);
             if (seen && (int)(ps / kSteps) == pass * (int)(gl / kSteps) + bar) {
@@ -334,7 +327,7 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         cv.text(F::kDisplay600_16, x + 14, kSheetY + 14, t.c_str(), kCardInk, Align::Left, kLs06);
         t.clear();
         if (g.bars > 1) t.add("BAR ").num(bar + 1).ch('/').num(g.bars);
-        if (!offered) t.add(g.bars > 1 ? "  x" : "x").num(sl.times);   // a part's name is long, and it plays once
+        if (!offered) t.add(g.bars > 1 ? "  x" : "x").num(sl.times);
         cv.text(F::kMono400_16, x + kSheetW - 14, kSheetY + 13, t.c_str(), kCardInk, Align::Right);
         const char* kit = app::slotKitName(pj, sl.kit);
         const int pitch = kit && sl.times > 8 ? 8 : 16;

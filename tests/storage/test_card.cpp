@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "../core/Check.h"
 #include "core/capacity/Kits.h"
 #include "core/capacity/Phrases.h"
 #include "core/capacity/Screen.h"
@@ -43,14 +44,6 @@
 using namespace app;
 
 extern "C" Disk_drvTypeDef disk;
-extern int failures;
-#define CHECK(c) \
-    do { \
-        if (!(c)) { \
-            printf("FAILED %s:%d: %s\n", __FILE__, __LINE__, #c); \
-            ++failures; \
-        } \
-    } while (0)
 
 namespace memory {
 size_t sdramHeapBytesFree() { return 8u * 1024 * 1024; }
@@ -3688,7 +3681,7 @@ static void partition(uint8_t type, uint32_t start, uint32_t size) {
     le(e + 12, size, 4);
     le(sector(0) + 510, 0xAA55, 2);
 }
-static uint32_t sum() { return crc32(sd::view(), (size_t)sd::sectors() * 512); }
+static uint32_t sum() { return core::crc32(sd::view(), (size_t)sd::sectors() * 512); }
 // No byte of the card may change, and each time the reason is `why`.
 static void refuses(const char* what, bool mounts, Toast why) {
     const uint32_t before = sum();

@@ -1,7 +1,6 @@
 #include "app/Undo.h"
 
-// The half of UNDO that reads, compares and writes the project. Much of it runs with the audio held, so this file runs
-// from flash, not SDRAM (tools/pack_image.py, HELD_MOST).
+// Much of this runs with the audio held, so this file runs from flash, not SDRAM (tools/pack_image.py, HELD_MOST).
 namespace app {
 
 void Undo::tick(uint32_t now) {
@@ -83,7 +82,6 @@ void Undo::settle(const Ids& was) {
     at_ = kDone;
 }
 
-// A gesture that changed nothing is not there to undo.
 void Undo::ends() {
     if (own_ && j_.open() && j_.undoTag().kind == Kind::Edit) j_.dropIdle();
     j_.close();
@@ -127,7 +125,7 @@ bool Undo::resumes(uint32_t run) {
 void Undo::land() {
     finish();
     const uint32_t n = tp_.landed - seenLanded_;
-    if (!n) return;   // the look under way saw the landing
+    if (!n) return;
     const bool onKit = onKit_;
     open(0);
     onKit_ = onKit;
@@ -178,7 +176,7 @@ void Undo::range(int i, size_t& from, size_t& to) const {
         case kHot:
             from = offsetof(P, grounds);
             to = offsetof(P, loops);
-            return;   // the slices are last in it
+            return;
         case kHot + 1:
             from = offsetof(P, phrases);
             to = offsetof(P, row);
@@ -189,7 +187,7 @@ void Undo::range(int i, size_t& from, size_t& to) const {
             return;
         default: break;
     }
-    if (i >= kFar) {   // the Grounds the cards are or were on, but for the one on show
+    if (i >= kFar) {
         uint32_t far = far_;
         for (int k = i - kFar; k > 0; --k) far &= far - 1;
         from = far ? parts::groundAt(__builtin_ctz(far)) : 0;
@@ -215,22 +213,20 @@ void Undo::look(size_t budget) {
 
 void Undo::lookAt(size_t budget) {
     songKit();
-    // a landing is a gesture of its own: a look that follows from the last one ends here, or both go back as one
     if (!own_ && tp_.landed != seenLanded_) {
         at_ = kDone;
         return;
     }
-    // the interrupt wrote since the last part: from the start, all one gesture
+    // the interrupt wrote since the last part: start again, all one gesture
     if (at_ != 0 && stamp() != seenAt_) at_ = 0;
     if (at_ == 0) {
-        if (landsBare_) tag_.kit = kNoKit;   // as in land
+        if (landsBare_) tag_.kit = kNoKit;
         landsBare_ = false;
         if (own_ && run_ == kRunTake) j_.goesOn();
         seen();
         seenAt_ = stamp();
         far_ = (cardsOn_ | cardGrounds()) & ~(1u << ground_);
         if (own_) {
-            // UNDO takes both back, and says so
             if (tag_.landed != seenLanded_ && tag_.name.c_str()[0] && strcmp(tag_.name.c_str(), landing_.c_str())) {
                 if (!with_.c_str()[0]) tag_.name.add(" + ").add(landing_.c_str());
                 with_ = landing_;
@@ -246,20 +242,18 @@ void Undo::lookAt(size_t budget) {
         if (own_ && (onKit_ || kitIn_)) songOnOwn();
     }
     lookOn(budget);
-    // each song's own, even if the same: one gets another as it leaves (saved, settled)
+    // even if the same: it may change as the song leaves
     if (own_ && j_.open() && tag_.kind == Kind::Song && covered_ != tag_.opened) {
         covered_ = tag_.opened;
         j_.cover(offsetof(Project, name), offsetof(Project, name) + sizeof(Project::name));
         j_.cover(offsetof(Project, loud), offsetof(Project, loud) + sizeof(Project::loud));
         j_.cover(kBeside, kAllBytes);
-        // another song's cuts, where this one has none, are not its own
         for (size_t at = kCuts; at < kCutsTo; at += sizeof(SliceMap)) j_.cover(at, at + sizeof(SliceMap));
     }
-    if (stamp() != seenAt_) {   // or during this one
+    if (stamp() != seenAt_) {
         seen();
         at_ = 0;
     }
-    // the load is told on the player's own sounds: what the song's cards do to the kit follows from it
     if (at_ == kDone && own_ && tag_.kind == Kind::Song && tp_.songKit.on) {
         ends();
         own_ = onKit_ = kitIn_ = false;
@@ -270,13 +264,11 @@ DBOY_COLD void Undo::songKit() {
     const uint32_t moved = tp_.songKit.moved;
     if (seenKit_ == moved) return;
     seenKit_ = moved;
-    // another song came: a gesture of its own, which takes the player's
     const bool song = seenSong_ != tp_.song.landed;
-    // the clock's leader started at once: the look at the load is unfinished
     const bool going = !song && own_ && at_ != kDone && tag_.kind == Kind::Song;
     landsBare_ = tp_.landed != seenLanded_ && !song && !going;
     if (!going) j_.close();
-    for (int i = j_.undos() + j_.redos() - 1; i >= 0; --i) {   // what was done to a song's kit alone went with it
+    for (int i = j_.undos() + j_.redos() - 1; i >= 0; --i) {   // what was done to a song's kit alone goes with it
         Tag& t = j_.undoTagAt(i);
         if (t.kit && t.kit != kNoKit && t.kind == Kind::Edit &&
             j_.within(i, [](size_t from, size_t to) { return ofKit(from, to); }))
@@ -295,15 +287,15 @@ DBOY_COLD void Undo::songKit() {
     }   // songOnOwn
     absorbKit();
     if (landsBare_) return;
-    const bool own = own_;   // what the cards had room for follows from the last gesture
+    const bool own = own_;
     own_ = false;
     if (j_.undos() && !j_.undoTag().kit) cardsOnOwn();
     else cardTable([this](size_t from, size_t to) { take(from, to, false); });
     own_ = own;
 }
 
-// The last gesture was on the player's own sounds, and a card left the table while a song's kit is on (or was): UNDO
-// puts it back there, so what it adds goes in too.
+// The last gesture was on the player's own sounds, and a card left the table under a song's kit: UNDO puts the card
+// back there, with what it adds.
 DBOY_COLD void Undo::cardsOnOwn() {
     const AudioHold hold(engine_);
     bool same = true;
@@ -324,8 +316,7 @@ DBOY_COLD void Undo::cardsOnOwn() {
 }
 
 // A song's load is one gesture on the player's OWN sounds, with what the cards add; the kit's are never in it. So each
-// look from the start tells the own sounds first, with the kit off, then has the journal take the kit for what is
-// there; what moves on the kit afterwards follows from it (cardsOnOwn).
+// look takes the own sounds first, with the kit off, then absorbs the kit.
 DBOY_COLD void Undo::songOnOwn() {
     const AudioHold hold(engine_);
     const bool on = onKit_;
@@ -388,7 +379,7 @@ void Undo::step(bool again, uint32_t later) {
         putKitHome(pj_, *tp_.songKit.home);
         tp_.cards.rebase(pj_);
     }
-    absorbKit(true);   // the journal keeps the shadow's as the way forward: these sounds, not the ones aside
+    absorbKit(true);
     absorbCards();
     go();
     level();
@@ -429,7 +420,7 @@ void Undo::lookOn(size_t budget) {
 void Undo::owned(size_t from, size_t to, Look look) {
     const KnobLog& log = tp_.knobs;
     while (from < to) {
-        size_t end = to;   // up to the next held value, or, on one, to its end
+        size_t end = to;
         HeldKnob h{};
         for (int i = 0; i < log.n; ++i) {
             const HeldKnob& k = log.k[i];
@@ -452,7 +443,7 @@ void Undo::owned(size_t from, size_t to, Look look) {
 
 // `as`: what the bytes are taken for (null: as they are)
 void Undo::compare(size_t from, size_t to, bool rest, const uint8_t* as) {
-    if (!own_ && !j_.open()) {   // it follows from the last gesture, and goes back with it
+    if (!own_ && !j_.open()) {   // it goes back with the last gesture
         if (j_.undos() && j_.undoTag().kit != tp_.songKit.epoch()) {
             absorbKit();
             if (!j_.undoTag().kit && from >= kCards && to <= kBeside) {

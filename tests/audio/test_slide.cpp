@@ -285,7 +285,7 @@ int main(int argc, char**) {
     ok(steps(0, 3.0f, plain) == 2, "nor any with SLIDE at 0");
     ok(steps(0, 2.0f,
              [](Rig& r) {
-                 v10::setLock(r.pj->grounds[0], stepPos(kLane, 2), (uint8_t)(kLockColour + engines::colour::SLIDE), 60);
+                 setLock(r.pj->grounds[0], stepPos(kLane, 2), (uint8_t)(kLockColour + engines::colour::SLIDE), 60);
              }) == 1,
        "a step's lock on SLIDE: that one glides");
     ok(steps(60, 2.0f,
@@ -321,8 +321,7 @@ int main(int argc, char**) {
             at(r);
             for (int i = 0; i < 8; ++i)
                 if (i != 1 && i != 3)
-                    v10::setLock(r.pj->grounds[0], stepPos(kLane, i), (uint8_t)(kLockColour + engines::colour::SLIDE),
-                                 40);
+                    setLock(r.pj->grounds[0], stepPos(kLane, i), (uint8_t)(kLockColour + engines::colour::SLIDE), 40);
         };
         const auto hits = [&](Rig& r) {
             at(r);
@@ -357,10 +356,10 @@ int main(int argc, char**) {
                 s.prob = 100;
                 // with a chord held, its later hits may take the chord's other notes: the picture has the first hit's
                 if (dice(5) == 0 && r.pj->sounds[kLane].voices == 1) s.energy = packEnergy(energyLo(s), energyHi(s), 2);
-                if (dice(4) == 0) v10::setLock(g, stepPos(kLane, i), lockKeyOfStep(LS_CHORD), (int16_t)(1 + dice(4)));
+                if (dice(4) == 0) setLock(g, stepPos(kLane, i), lockKeyOfStep(LS_CHORD), (int16_t)(1 + dice(4)));
                 if (dice(5) == 0)
-                    v10::setLock(g, stepPos(kLane, i), (uint8_t)(kLockColour + engines::colour::SLIDE),
-                                 (int16_t)(dice(2) * 80));
+                    setLock(g, stepPos(kLane, i), (uint8_t)(kLockColour + engines::colour::SLIDE),
+                            (int16_t)(dice(2) * 80));
             }
             NoteSlide seen[kLen][kMaxChordNotes];
             slidesOf(*r.pj, g, lib, kLane, ChordPlace(), false, EN_GROUND, 0, kLen, seen);
@@ -380,8 +379,7 @@ int main(int argc, char**) {
                 off.pj->bpm = r.pj->bpm;
                 off.pj->sounds[kLane].voices = r.pj->sounds[kLane].voices;
                 for (int i = 0; i < kLen; ++i)
-                    v10::setLock(off.pj->grounds[0], stepPos(kLane, i), (uint8_t)(kLockColour + engines::colour::SLIDE),
-                                 0);
+                    setLock(off.pj->grounds[0], stepPos(kLane, i), (uint8_t)(kLockColour + engines::colour::SLIDE), 0);
                 off.play();
                 off.run(2.5 * lap);
                 const int from = (int)off.starts();
@@ -442,7 +440,7 @@ int main(int argc, char**) {
                 if (dice(4) == 0) continue;
                 r.step(i, dice(ln.pitch == (uint8_t)Follow::Chord ? 3 : 5), (float)(1 + dice(12)) * 0.25f).prob = 100;
                 if (voices > 1 && dice(4) == 0)
-                    v10::setLock(g, stepPos(kLane, i), lockKeyOfStep(LS_CHORD), (int16_t)(1 + dice(4)));
+                    setLock(g, stepPos(kLane, i), lockKeyOfStep(LS_CHORD), (int16_t)(1 + dice(4)));
             }
             int slides = 0, before = -1;
             for (int pass = 0; pass < passes; ++pass) {

@@ -15,8 +15,7 @@
 
 namespace app {
 
-// The player's own sounds, the factory kits, then the card's in the bank's order. A slot naming a kit the card lacks
-// plays the player's own, and reads so.
+// A kit the card lacks reads as the player's own, which is what plays.
 static uint8_t slotKitAt(int i) { return i > 0 ? (uint8_t)(kFactoryKits[i - 1].id + 1) : 0; }
 static int slotKitIndex(const Project& pj, const KitBank* bank, uint8_t kit) {
     if (const char* name = rowKitName(pj, kit)) {
@@ -39,7 +38,6 @@ int RowMode::cursor() const {
 
 RowItem RowMode::picked() const {
     const Project& pj = p_.project();
-    // UNDO or a take may have changed how many
     const int at = cursor(), n = changes_ && pick_ && pickSlot_ == at && pj.rowLen ? rowItems(pj, at) : 0;
     return rowItem(pj, at, (pick_ < n ? pick_ : n) - 1);
 }
@@ -184,7 +182,7 @@ const char* RowMode::wouldPart(int* from) const {
     return kNextPartNames[starter_];
 }
 
-// On a copy clean of cards and TEMP, as the deal itself is: the same picture.
+// On a copy clean of cards and TEMP, as the deal itself is.
 void RowMode::show(Shows what) {
     Project& w = *would_;
     copyClean(p_.project(), p_.transport(), p_.engine(), w);
@@ -197,7 +195,7 @@ void RowMode::show(Shows what) {
         if (!w.rowLen) rowSlotInsert(w, 0, p_.transport().pat);
         any = rowSlotInsert(w, cursor() + 1, to);
     }
-    asked_ = what;   // (nothing to draw: three bars says why)
+    asked_ = what;
     shows_ = any ? what : Shows::Nothing;
 }
 
@@ -205,7 +203,7 @@ bool RowMode::apply(const Bind& bd, int d) {
     if (bd.id != StarterPick && bd.id != RoundPick) shows_ = asked_ = Shows::Nothing;
     Project& pj = p_.project();
     RowSlot& s = pj.row[cursor()];
-    if (bd.id == StarterPick) {   // nothing in the project moves until it is dealt
+    if (bd.id == StarterPick) {
         starter_ = (uint8_t)clampi(starter_ + signOf(d), 0, kNextParts + kStarterCount - 1);
         show(onPart() ? Shows::Part : Shows::Starter);
         return true;
@@ -224,7 +222,7 @@ bool RowMode::apply(const Bind& bd, int d) {
         p_.undoing().wide();   // the song's lists are past what UNDO looks at first
         {
             const AudioHold hold(p_.engine());
-            // it stays where it lies in the list: a knob's moves are together
+            // it keeps its place in the list: a knob's moves stay together
             if (it.run) rowRunMove(pj, it.at, itemStep(pj, it) + d);
             else it.at = rowEventMove(pj, it.at, itemStep(pj, it) + d);
         }
@@ -234,7 +232,7 @@ bool RowMode::apply(const Bind& bd, int d) {
     }
     if (bd.id == GroundBars || bd.id == GroundPace) {   // one field each, read by the sequencer at its step lines
         Ground& g = pj.grounds[ground()];
-        // the song being made is counted in its Grounds' bars
+        // the song being recorded is counted in its Grounds' bars
         if (bd.id == GroundBars && p_.transport().draft.on) {
             p_.say(Toast::StopToType);
             return true;
@@ -246,7 +244,7 @@ bool RowMode::apply(const Bind& bd, int d) {
                 if (pj.moves.n) p_.undoing().wide();   // the song's knob moves are numbered again
                 const AudioHold hold(p_.engine());
                 g.bars = (uint8_t)now;
-                // the player's own, until it is what the Ground needs again
+                // the player's own, unless it is what the Ground needs
                 g.fitted = groundFit(pj, g) == now ? g.bars : 0;
                 if (const int lost = rowGroundBars(pj, ground(), was)) p_.say(Toast::ChangesFellOff, lost);
             }
@@ -255,7 +253,7 @@ bool RowMode::apply(const Bind& bd, int d) {
         else if (const int at = clampi(paceAt(g) + d, 0, 1 + lim::kRampBars.hi)) {
             if (g.bpm == kFollowBpm) g.bpm = pj.bpm;
             if (g.swing == kFollowSwing) {
-                // a card may hold the project's swing: it holds the Ground's from here
+                // a card holding the project's swing must hold the Ground's from here
                 const AudioHold hold(p_.engine());
                 p_.transport().cards.swingOwn(pj, ground());
             }
@@ -273,7 +271,6 @@ bool RowMode::apply(const Bind& bd, int d) {
         show(Shows::Round);
         return true;
     }
-    // Ui has said why
     if (!pj.rowLen && bd.id != RowLoop) return bd.id == SlotGround || bd.id == SlotTimes || bd.id == SlotKit;
     switch (bd.id) {   // one byte each: the sequencer reads whichever value is there at the wrap
         case SlotGround: s.ground = (uint8_t)clampi(s.ground + d, 0, kGrounds - 1); break;
@@ -361,14 +358,14 @@ bool RowMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     }
 }
 
-// Under a hold: the sequencer's cursor reads the row at its step lines.
+// Under a hold: the sequencer reads the row.
 bool RowMode::insert(int at, const RowSlot& as) {
     Project& pj = p_.project();
     const AudioHold hold(p_.engine());
     if (!rowSlotInsert(pj, at, as.ground)) return false;
-    if (pj.moves.n) p_.undoing().wide();   // as at GroundBars
+    if (pj.moves.n) p_.undoing().wide();
     pj.row[at] = as;
-    if (pj.rowLen == 1) p_.exportSession().setSong(kRowSong);   // the first slot: EXPORT makes the song now
+    if (pj.rowLen == 1) p_.exportSession().setSong(kRowSong);
     return true;
 }
 
@@ -450,7 +447,6 @@ void RowMode::deal() {
     Project& pj = p_.project();
     const Transport& tp = p_.transport();
     const int g = pj.rowLen ? pj.row[cursor()].ground : tp.pat;
-    // (still drawn: three bars again asks for it again)
     if (tp.playing && (g == tp.pat || g == tp.nextPat)) {
         show(Shows::Starter);
         p_.say(Toast::StopToType);
@@ -481,11 +477,11 @@ int RowMode::partOf(const Project& pj) const {
 }
 
 int RowMode::makeNext(Project& pj, int from, int to) const {
-    constexpr int kTries = 8;   // a sparse Ground has few ways to go
+    constexpr int kTries = 8;
     const bool again = from == from_ && starter_ == part_;
     for (int take = again ? take_ + 1 : 0, n = 0;; ++take, ++n) {
         if (!makePart(pj, from, to, (NextPart)starter_, (uint32_t)take)) return -1;
-        if (!again || n == kTries || groundMark(pj.grounds[to]) != madeMark_) return take & 0xff;   // take_ is a byte
+        if (!again || n == kTries || groundMark(pj.grounds[to]) != madeMark_) return take & 0xff;
     }
 }
 
@@ -520,8 +516,8 @@ int RowMode::round() const {
     return dealt_ && pj.rowLen && rowMark(pj) == mark_ ? dealt_ : 0;
 }
 
-// On a clean copy, so what is sounding never hears the cards it tries; then the song alone comes over.
-// Sequencer::rowTurns starts it, Ui::songTurns undoes it.
+// Dealt on a clean copy, so the playing song never hears the cards it tries. Sequencer::rowTurns starts it,
+// Ui::songTurns undoes it.
 void RowMode::dealRound() {
     Transport& tp = p_.transport();
     const bool plays = tp.playing;
@@ -541,7 +537,6 @@ void RowMode::dealRound() {
     what.add("ROUND ").num(round_);
     const bool song = tp.songPlaying && tp.rowNext == RowNext::None;
     if (!plays) p_.undoing().songFrom(RowNext::None, 0);
-    // one on another, inside a bar
     else if (tp.rowNext != RowNext::None) p_.undoing().songFrom(tp.rowNext, tp.rowNextAt);
     else p_.undoing().songFrom(song ? RowNext::Song : RowNext::Loop, song ? tp.playRow : tp.pat);
     p_.undoing().name(what.c_str(), true);
@@ -563,8 +558,7 @@ void RowMode::dealRound() {
     else p_.say(Toast::RoundDealt, round_);
 }
 
-// From the hit ring: what was heard, luck, Worlds and fills with it. A muted lane and a sampler's loop keep their own
-// steps; a lane that had nothing to play is empty.
+// What was heard, with luck, Worlds and fills. A muted lane and a sampler's loop keep their own steps.
 void RowMode::keepThat() {
     const Transport& tp = p_.transport();
     const Project& pj = p_.project();
@@ -580,13 +574,12 @@ void RowMode::keepThat() {
         p_.say(Toast::PrintWantsAPass, from + 1);
         return;
     }
-    // as emptyGround, whatever room the song has
     const int to = nextEmptyGround(pj, tp.pat, true, tp.playing ? tp.nextPat : -1);
     if (to < 0) {
         p_.say(Toast::NoEmptyGround);
         return;
     }
-    shows_ = asked_ = Shows::Nothing;   // (would_ is what it draws from)
+    shows_ = asked_ = Shows::Nothing;
     const Ground& was = pj.grounds[from];
     Ground& made = would_->grounds[to];
     made = was;
@@ -598,7 +591,7 @@ void RowMode::keepThat() {
             const AudioHold hold(p_.engine());
             planPrint(*ring, from, l, steps, was.lanes[l].gate, plan_, end);
         }
-        if (!plan_.hits && (laneMuted(pj, tp, l) || loopRuns(pj, was.lanes[l], l))) {   // a loop has no hits
+        if (!plan_.hits && (laneMuted(pj, tp, l) || loopRuns(pj, was.lanes[l], l))) {
             for (int i = 0; i < was.nLocks; ++i)
                 if (was.locks[i].pos / cap::kMaxSteps == l &&
                     !setLock(made, was.locks[i].pos, was.locks[i].key, was.locks[i].value))
@@ -630,11 +623,10 @@ bool RowMode::key(Key k) {
     shows_ = asked_ = Shows::Nothing;
     Project& pj = p_.project();
     const int n = pj.rowLen, at = cursor();
-    // (a slot was picked by hand)
     if (k == Key::Left || k == Key::Right || k == Key::Ok || k == Key::Clear) typed_ = -1;
     switch (k) {
         case Key::Left:
-        case Key::Right: {   // the slot, and the song's ends are ends
+        case Key::Right: {
             if (!n) {
                 p_.say(Toast::SongEmpty);
                 return true;
@@ -659,7 +651,7 @@ bool RowMode::key(Key k) {
             p_.say(Toast::SlotAdded, cursor_ + 1);
             return true;
         case Key::Copy:
-            if (changes_) return false;   // (a change is not copied)
+            if (changes_) return false;
             if (!n) {
                 p_.say(Toast::SongEmpty);
                 return true;
@@ -687,7 +679,7 @@ bool RowMode::key(Key k) {
                 p_.say(Toast::SongEmpty);
                 return true;
             }
-            if (const RowItem it = picked(); it.at >= 0) {   // the next one takes its place under the knob
+            if (const RowItem it = picked(); it.at >= 0) {
                 Str<cap::kUndoName> what, of;
                 itemName(of, pj, it);
                 what.add(of.c_str()).add(" REMOVED");
@@ -701,7 +693,7 @@ bool RowMode::key(Key k) {
                 p_.dirty();
                 return true;
             }
-            // never the slot from here
+            // CLEAR never takes the slot from here
             if (changes_) {
                 p_.say(rowItems(pj, at) ? Toast::PickAChange : Toast::NoChanges);
                 return true;
@@ -709,7 +701,7 @@ bool RowMode::key(Key k) {
             {
                 Str<24> what;
                 what.add("SLOT ").num(at + 1).add(" REMOVED");
-                p_.undoing().name(what.c_str(), true);   // the song is the whole project's
+                p_.undoing().name(what.c_str(), true);
                 const AudioHold hold(p_.engine());
                 rowSlotRemove(pj, at);
             }

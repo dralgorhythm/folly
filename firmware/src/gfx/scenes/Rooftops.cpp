@@ -1,15 +1,8 @@
-// STRING's scene: a washing line, and the bird that sits on it (tools/art/rooftops.py).
-//   TUNE      how far off the right post stands
-//   DECAY     how long the line swings, how high the aerial stands
-//   POSITION, SCATTER   where the bird sits, the pale stretch it may land on
-//   DAMP      the washing
-//   TUBE      a pipe pushed along the line
-//   HARDNESS, VEL HARD   the bird, plump to small; its crest
-//   NOISE, NOISE TONE, BURST   the feathers: how many, dark to pale, how far
-//   BOUNCE    the smaller hops, and the loose pegs
-//   RISE      how far the line sinks, how slowly its swing comes up
-//   LET GO    Milo's tail along the line: a hit lifts it off
-//   WOOD, BOX   the nesting box: how plainly it answers a hit, its size
+// STRING's scene: a washing line, and the bird that sits on it (tools/art/rooftops.py). TUNE: how far off the right
+// post stands; DECAY: how long the line swings, how high the aerial stands; POSITION, SCATTER: where the bird sits, the
+// pale stretch it may land on; DAMP: the washing; TUBE: a pipe along the line; HARDNESS, VEL HARD: the bird, plump to
+// small, its crest; NOISE, NOISE TONE, BURST: the feathers; BOUNCE: the smaller hops, the loose pegs; RISE: how far the
+// line sinks; LET GO: Milo's tail along the line; WOOD, BOX: the nesting box.
 #include "engines/String.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/Scene.h"
@@ -25,21 +18,17 @@ namespace st = engines::string;
 constexpr int kPost = 108, kLineY = 222, kWall = 393, kShortest = 330, kLongest = 770;
 constexpr uint32_t kWire = 0xe8cfae, kLit = 0xfff6e6, kDark = 0x1a1222, kPipe = 0x8c9a86, kPipeLit = 0xc4ceb4,
                    kPipeDark = 0x4a5650;
-constexpr uint32_t kWood = 0x5a4030, kWoodLit = 0xa07a50, kSky = 0x4a2c58, kFur = 0xf0e4d0, kPeg = 0xd8a868;
+constexpr uint32_t kWood = 0x5a4030, kWoodLit = 0xa07a50, kFur = 0xf0e4d0, kPeg = 0xd8a868;
 // px the line swings at the pluck; half the pipe's width
 constexpr int kSwing = 15, kPipeR = 21, kFeathers = 14, kWashing = 6, kPegs = 6;
 constexpr int kAerialX = 324;
 constexpr Figure kPerched = {3, 5, 35, 26}, kWings[] = {{43, 1, 35, 26}, {83, 5, 35, 26}},
                  kMilo[] = {{197, 59, 22, 29}, {229, 59, 22, 29}, {257, 59, 26, 29}}, kTiny = {288, 65, 27, 20},
                  kAerial = {210, 94, 50, 15};
-constexpr int kTail = 6;   // the last columns of Milo's figure: his tail
+constexpr int kTail = 6;
 constexpr int kFeet = 25;
-struct Cloth {
-    Figure f;
-    int peg;
-};   // how far in from its left its first peg is
-constexpr Cloth kCloths[kWashing] = {{{1, 58, 37, 43}, 9},   {{42, 60, 27, 47}, 4}, {{78, 60, 14, 28}, 4},
-                                     {{112, 60, 32, 50}, 3}, {{92, 60, 14, 28}, 4}, {{146, 60, 35, 45}, 12}};
+constexpr Figure kCloths[kWashing] = {{1, 58, 37, 43},   {42, 60, 27, 47}, {78, 60, 14, 28},
+                                      {112, 60, 32, 50}, {92, 60, 14, 28}, {146, 60, 35, 45}};
 
 // A bird with its feet at (x, y), `size` of 256; `pose` -1 perched, 0 or 1: its wings up, down.
 void bird(Canvas& cv, const Backdrop& cast, int x, int y, int size, int pose, uint32_t c, uint32_t lit, int flip,
@@ -49,10 +38,8 @@ void bird(Canvas& cv, const Backdrop& cast, int x, int y, int size, int pose, ui
               alpha, 0, 0, size);
 }
 
-// The feathers on its crown, `up` of 1000.
 void crest(Canvas& cv, int x, int y, int size, int up, uint32_t c, uint32_t lit, bool flip) {
     if (up == 0) return;
-    // where each stands on the bird, and how far it leans, of 8
     constexpr int kPlumes = 3, kColumn[kPlumes] = {9, 11, 13}, kLean[kPlumes] = {2, 4, 7};
     const int all = (up * (128 + size) / 384 * (3 * 50) + 999) / 1000, back = flip ? -1 : 1;
     for (int k = 0; k < kPlumes; ++k) {
@@ -80,7 +67,6 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const float e = ringing(in.moves, 50.0f, decay < 700.0f ? 140.0f : decay * 0.2f);
     const float rise = (float)v[st::RISE], sinks = root4(rise * 0.001f), paw = (float)v[st::LET_GO] * 0.001f;
     const float free = 1.0f - paw * (1.0f - in.moves.heard);   // what LET GO leaves of the swing after the note
-    // the line: a slow swing standing for the fast one
     const float quick = 2.0f * kPi * 0.001f * (2.0f + 1.2f * (float)(v[st::TUNE] - 240) / 840.0f);
     float wob = 14.0f * turn.spring() +
         (float)kSwing * shaken(in.moves, decay < 900.0f ? 900.0f : decay, quick) * free *
@@ -112,7 +98,7 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const int round_ = paw > 0.0f ? kTail : 0;   // his tail is drawn apart then
     cv.figure(right - (tail == 2 ? 45 : 33), kLineY - 48 - kMilo[tail].h * kPx, kMilo[tail].w - round_, kMilo[tail].h,
               cast, kMilo[tail].x, kMilo[tail].y, lane, lit);
-    if (paw > 0.0f) {   // his tail
+    if (paw > 0.0f) {
         const int edge = right - 27, on = edge - 15, out = 12 + nearest(114.0f * paw), ends = footing((float)on) - 4;
         cv.fill(edge - 6, kLineY - 54, 48, 6, kDark);
         for (int y = kLineY - 51; y < ends; y += 2 * kPx) {
@@ -135,10 +121,9 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
                   seen = 110 + nearest(145.0f * much);
         cv.fill(x0, top, wide, tall, kWood, seen);
         cv.fill(x0, top, kPx, tall, kWoodLit, seen);
-        for (int i = 0; i < kGrain; ++i)   // the grain: each click makes one stroke longer
+        for (int i = 0; i < kGrain; ++i)
             if (const int w = (v[st::WOOD] * kGrain * kLong / 1000 + i) / kGrain; w > 0)
                 cv.fill(i & 1 ? kPost + wide / 2 - 3 - w : x0 + 6, top + 4 + i * (tall - 8) / kGrain, w, 2, kWoodLit);
-        // its roof, each board in turn a pixel wider
         for (int k = 0; k < 3; ++k) {
             const int eaves = 3 - 6 * k + (v[st::BOX] * 36 / 1000 + k) / 3;
             cv.fill(x0 - eaves, top - 6 - 6 * k, wide + 2 * eaves, 6, kWoodLit, seen);
@@ -159,16 +144,15 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         // one after another, each growing on
         const int grown = v[st::DAMP] * 5 * 20 / 1000 - ((k * 5) % kWashing) * 14;
         if (grown <= 0) continue;
-        const Cloth& c = kCloths[k];
+        const Figure& c = kCloths[k];
         const int size = 64 + (grown > 60 ? 60 : grown) * 128 / 60 + v[st::DAMP] * 52 / 1000;
         const float x = (float)kPost + 30.0f + (float)(len - 130) * (float)k / (float)kWashing;
-        // the hems follow the line a moment later
         const int y = footing(x + 30.0f),
                   blown = nearest(3.0f * swaying(ms, 3400, 0.8f * (float)k) + 9.0f * turn.spring() +
                                   7.0f * shaken(in.moves, 900.0f, 0.007f, 60.0f + 45.0f * (float)k));
-        cv.figure(nearest(x), y - 2 * kPx, c.f.w, 8, cast, c.f.x, c.f.y, lane, lit, 0, 255, 0, 0, size);
-        cv.figure(nearest(x) + blown, y - 2 * kPx + (8 * size >> 8) * kPx, c.f.w, c.f.h - 8, cast, c.f.x, c.f.y + 8,
-                  lane, lit, 0, 255, 0, 0, size);
+        cv.figure(nearest(x), y - 2 * kPx, c.w, 8, cast, c.x, c.y, lane, lit, 0, 255, 0, 0, size);
+        cv.figure(nearest(x) + blown, y - 2 * kPx + (8 * size >> 8) * kPx, c.w, c.h - 8, cast, c.x, c.y + 8, lane, lit,
+                  0, 255, 0, 0, size);
     }
     if (freeLen > kPx) {
         int16_t* const ys = gColumns.a;
@@ -180,7 +164,6 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
             cv.line(from, ys + from - free0, (b < right ? b : right) - from, 2 * kPx, mix(kLit, kWire, 150));
         }
     }
-    // the pipe, its holes lit while it sounds
     if (pipe > 0) {
         cv.fill(kPost, kLineY - kPipeR, pipe, 2 * kPipeR, kPipe);
         cv.fill(kPost, kLineY - kPipeR, pipe, 3 * kPx, kPipeLit);
@@ -202,7 +185,6 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
                 70.0f * hops.lift((float)in.moves.past[0] - rise - 60.0f));
     const int pose = beats ? (int)((turn.live() ? in.turnMs : in.moves.past[0]) / 90u) & 1 : -1,
               flip = act.n % 3 == 2 ? Canvas::kMirror : 0;
-    // with its wings up its head is four rows lower
     const uint32_t bright = mix(kLit, lit, nearest(255.0f * e));
     crest(cv, x, y + (pose == 0 ? (4 * sizeOf(struck) >> 8) * kPx : 0), sizeOf(struck), v[st::VEL_HARD],
           mix(lane, kDark, 205), bright, flip != 0);
@@ -224,7 +206,7 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
                        quill = tone < 0.0f ? mix(mix(lane, kLit, 150), kLit, much) : kLit;
         const float reach = 48.0f + 150.0f * root4((float)v[st::BURST] * 0.002f), wind = (float)v[st::BURST] * 0.004f;
         for (int k = 0; k < kFeathers; ++k) {
-            const int size = (v[st::NOISE] / 7 + k) / kFeathers;   // each click grows one of them
+            const int size = (v[st::NOISE] / 7 + k) / kFeathers;
             if (size == 0) continue;
             const float way = (float)(ms % 6000u) / 6000.0f + (float)(k * 5 % kFeathers) / (float)kFeathers,
                         down = way - floorf(way);

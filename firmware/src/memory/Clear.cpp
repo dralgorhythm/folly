@@ -1,7 +1,6 @@
-/* memset, for the whole firmware. The audio clears about sixty buffers of 64 and 128 bytes a block, and the C library's
-   small one took a hundred cycles for each (1.6% of a block in the dearest Starters). In assembly, because GCC turns a
-   clearing loop into a call to memset, and adds two counters to one it leaves alone. It stays in flash, in no section
-   the ITCM list names: start-up code calls it before ITCM is filled. */
+/* memset, for the whole firmware: the audio clears about sixty small buffers a block, and the C library's took a
+   hundred cycles for each. In assembly, because GCC turns a clearing loop into a call to memset. It stays in flash, in
+   no section the ITCM list names: start-up code calls it before ITCM is filled. */
 #include <stddef.h>
 
 extern "C" __attribute__((naked, used, section(".text.clear"))) void* memset(void*, int, size_t) {

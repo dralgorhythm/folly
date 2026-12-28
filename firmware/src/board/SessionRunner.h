@@ -4,16 +4,14 @@
 #include "board/Card.h"
 #include "board/CrashGuard.h"
 
-// Plays a board session (Session.h: the table of runs, and the restarts between them) with no one at the keys: builds
-// the run's scene, presses the keys, and appends its block to NEMDIAG.TXT. device::gRun is the run, nullptr without a
-// session.
+// Plays a board session (Session.h) with no one at the keys. device::gRun is the run, nullptr without a session.
 namespace board {
 
-// Call at start-up, in this order. sessionOpen may restart the board into the run's clock and NVIC layout.
+// Call these four at start-up, in this order. sessionOpen may restart the board into the run's clock.
 void sessionOpen(bool cardOk);
-// the run's project. False: no run, or one that plays the player's own song, which is loaded as at any start
+// false: no run, or one that plays the player's own song, loaded as at any start
 bool sessionScene();
-// that song: a line in NEMDIAG.TXT says what came back, and after what
+// logs what came back, and after what
 void sessionLoaded(const CrashRecord& crash, Card::Work work);
 void sessionPrepare();   // takes its memory
 

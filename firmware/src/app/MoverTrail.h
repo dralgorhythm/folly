@@ -1,6 +1,6 @@
 #pragma once
-// What the MOD page draws of the lane on show: each mover's last second and a half (the streamer), what each step of
-// the bar got (the lamps), and its balloon. Filled on the panel's tick, only while the page is up.
+// What the MOD page draws of the lane on show: each mover's last second and a half (the streamer), its value at each
+// step of the bar (the lamps), and its balloon. Filled on the panel's tick, only while the page is up.
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
@@ -14,14 +14,14 @@ class MoverTrail {
    public:
     static constexpr int kRows = 48;   // a power of two over the streamer's 40 rows
     static constexpr uint32_t kRowMs = 33;
-    static constexpr float kUpMs = 1250.0f;   // from the ice into the air
+    static constexpr float kUpMs = 1250.0f;   // a balloon's rise from the ice
     static constexpr float kFull = 127.0f;
     static constexpr uint32_t kWaveMs = 1050;   // the flag, once to and fro
-    // a cycle of a second waves it at that pace; four times as fast, twice
+    // a one-second cycle waves it at that pace; four times as fast, twice
     static constexpr float kWaveEase = 31.6f;
 
-    // `now4`: each mover's output, -1..1; `flies`: a bit a mover at work. `step`: -1 stopped; `struck`: the lane was
-    // hit in it. `cycleMs`: the picked mover's cycle.
+    // `now4`: each mover's output, -1..1; `flies`: a bit a mover at work; `step`: -1 stopped; `struck`: it had a hit;
+    // `cycleMs`: the picked mover's cycle.
     void tick(uint32_t now, int lane, const float* now4, uint8_t flies, int step, bool struck, float cycleMs) {
         const uint32_t gone = now - ms_;
         const bool other = lane != lane_ || gone > 500;   // ms: the page was away
@@ -50,7 +50,7 @@ class MoverTrail {
         if (step < 0 && !other) {
             ms_ = now;
             return;
-        }   // stopped: the streamer hangs as it was
+        }   // stopped: the streamer stays as it was
         if (!other && gone < kRowMs) return;
         for (uint32_t n = other ? 1 : gone / kRowMs; n; --n) {
             head_ = (uint8_t)((head_ + 1) % kRows);
@@ -67,7 +67,7 @@ class MoverTrail {
         return g < kRowMs ? (float)g / (float)kRowMs : 1.0f;
     }
     float step(int mover, int s) const { return (float)steps_[mover][s] / kFull; }
-    uint32_t wave() const { return (uint32_t)wave_; }   // 0..kWaveMs: carried on, so a turn of RATE is no jump
+    uint32_t wave() const { return (uint32_t)wave_; }   // 0..kWaveMs; carried on, so turning RATE makes no jump
     uint16_t struck() const { return struck_; }
     float up(int mover) const { return up_[mover]; }
     bool still(uint8_t flies) const {

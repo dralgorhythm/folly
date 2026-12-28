@@ -54,13 +54,13 @@ bool PlayMode::describe(const Bind& b, int, Cell& c) const {
         return true;
     }
     if (!v) c.value.add("OFF");
-    else if (counted() && now.of > 1)   // a lane emptied by hand keeps its THIN till a turn left
+    else if (counted() && now.of > 1)   // a lane emptied by hand keeps its THIN until it is turned
         c.value.num(now.left).add(" OF ").num(now.of);
     else c.value.num(v).ch('%');
     return true;
 }
 
-// A click rests one hit more, or one fewer
+// One hit more or fewer rests per click
 void PlayMode::thin(int d) {
     constexpr int kUncounted = 5;
     uint8_t& v = p_.lane().rests;
@@ -72,11 +72,11 @@ void PlayMode::thin(int d) {
     if (now.of < 2) {
         if (d < 0) v = 0;
         return;
-    }   // one hit always plays
+    }
     const int was = now.of - now.left, held = clampi(was + d, 0, now.of - 1);
     if (held == was) return;
     const int next = held > 0 ? (held - 1) * kThinAll / now.of + 1 : 0;
-    v = (uint8_t)clampi(next == v ? v + d : next, 0, kThinAll);   // past a hundred hits a percent is more than one
+    v = (uint8_t)clampi(next == v ? v + d : next, 0, kThinAll);   // past a hundred hits, 1 % is more than one hit
 }
 
 bool PlayMode::apply(const Bind& b, int d) {
@@ -104,7 +104,7 @@ bool PlayMode::key(Key k) {
             const Transport& tp = p_.transport();
             const int dir = k == Key::Right ? 1 : -1;
             int to = (tp.nextPat >= 0 ? tp.nextPat : tp.pat) + dir;
-            if (tp.playing) {   // an arrow never brings silence: an empty Ground is gone to by its own key
+            if (tp.playing) {   // an arrow never brings silence: an empty Ground needs its own key
                 while (to >= 0 && to < kGrounds && to != tp.pat && groundEmpty(p_.project(), p_.project().grounds[to]))
                     to += dir;
             }

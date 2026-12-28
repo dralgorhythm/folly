@@ -18,7 +18,7 @@ DBOY_COLD void FxTone::prepare(float sr) {
 }
 
 // dB / 20 * log2(10), without libm: the mix's movers ask on every block
-static float levelOf(float db) { return db == 0.0f ? 1.0f : lean::fastExp2(FxTone::partDb(db) * 0.16609640f); }
+static float levelOf(float db) { return db == 0.0f ? 1.0f : lean::fastExp2(FxTone::partDb(db) * lean::kDbToOct); }
 
 void FxTone::set(float lowDb, float midDb, float highDb) {
     const float db[kKnobs] = {lowDb, midDb, highDb};

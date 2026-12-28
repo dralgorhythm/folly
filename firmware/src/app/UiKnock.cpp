@@ -3,29 +3,29 @@
 #include "app/Ui.h"
 
 // The evening shore, on the first start and FINDS' last evening (app/Knock.h, gfx/KnockFace.cpp). The far window plays
-// the lanes' own sounds, only while this page is open and the song is stopped; nothing it plays is written anywhere.
+// the lanes' own sounds, only while this page is open and the song is stopped; nothing it plays is written.
 namespace app {
 
 namespace {
 constexpr uint32_t kSettleMs = 900;   // from the page's opening to the first knock
-constexpr uint32_t kQuietMs = 600;   // the hour moves on in a silence
+constexpr uint32_t kQuietMs = 600;   // a silence this long moves the hour on
 constexpr uint32_t kWordsMs = 400;
-constexpr uint32_t kHits = 3;   // what it knocks: a dotted eighth apart
-constexpr int kFarLoud = 82;   // of 100, 3.5 dB: for a small speaker
+constexpr uint32_t kHits = 3;   // a knock's hits, a dotted eighth apart
+constexpr int kFarLoud = 82;   // percent of the velocity, 3.5 dB down: for a small speaker
 constexpr uint8_t kFirstVel = 95;
 constexpr uint32_t kHandDownMs = 500;   // after their last hit
-constexpr uint32_t kWaveMs = 2600;   // from the porch's coming on screen
-[[maybe_unused]] constexpr uint32_t kSayMs = 2900, kSaidMs = 9400;   // from then to then
+constexpr uint32_t kWaveMs = 2600;   // from when the porch appears
+constexpr uint32_t kSayMs = 2900, kSaidMs = 9400;   // the words are up between these
 constexpr uint32_t kLampQuietMs = 12000;   // no sound and no touch
-// ms from a knock: soft in and out, or it looks like a fault in the picture
+// ms from a knock: soft in and out, or it looks like a picture fault
 constexpr struct {
     uint16_t until;
     uint8_t lit;
 } kLampSwell[] = {{70, 1}, {220, gfx::kLampFull}, {300, 1}};
-constexpr int kHigherNotch = 2, kHigherDrum = 4;   // notches up the key or the chord; semitones on a drum
+constexpr int kHigherNotch = 2, kHigherDrum = 4;   // notches up the key or chord; semitones on a drum
 }   // namespace
 
-// The snare first: a small speaker always gives it (tests/app/test_knock_level.cpp).
+// The snare first: even a small speaker gives it (tests/app/test_knock_level.cpp).
 int Ui::knockLane() const {
     for (const Role r : {Role::Snare, Role::Perc, Role::Tom, Role::Kick})
         for (int i = 0; i < kLanes; ++i)
@@ -43,7 +43,7 @@ void Ui::knockKey(int lane) {
     for (int i = gfx::kKnockRings - 1; i > 0; --i) evening_.ringAt[i] = evening_.ringAt[i - 1];
     evening_.ringAt[0] = now;
     if (evening_.hits < UINT16_MAX) ++evening_.hits;
-    constexpr int kTurns = 2;   // on your second hit: a cut
+    constexpr int kTurns = 2;   // cuts to the porch on your second hit
     if (evening_.open && lastEvening() && evening_.farHit && evening_.hits >= kTurns) {
         finds_.crossed(pj_.name);
         findsMode_.porch(true);
@@ -55,9 +55,9 @@ void Ui::knockKey(int lane) {
     dirty();
 }
 
-// A lane key knocks back; any other key does its work on HOME.
+// A lane key knocks back; any other key goes HOME and does its work.
 void Ui::guestGoes(bool home) {
-    if (home && onKnock()) setMode(Mode::Play);   // (after a knock back too: no key opens that shore)
+    if (home && onKnock()) setMode(Mode::Play);   // even after a knock back: no key opens that shore
     if (!left_.calls) return;
     left_.calls = false;
     left_.due = true;
@@ -108,7 +108,7 @@ void Ui::knockTick(uint32_t now) {
             if (left_.calls) first = left_.knock;
             e = Evening{};
             e.openedAt = now;
-            knock_.open(now + kSettleMs, onPorch() ? Rhythm{} : first);   // over there nobody knocks at you
+            knock_.open(now + kSettleMs, onPorch() ? Rhythm{} : first);   // nobody knocks at you on the porch
         } else knock_.close();
         e.open = open;
     }
@@ -153,7 +153,7 @@ void Ui::knockScene(gfx::KnockScene& s) const {
     if (e.farHit) s.farMs = now - e.farAt;
     for (int i = 0; i < e.hits && i < gfx::kKnockRings; ++i) s.ringMs[i] = now - e.ringAt[i];
     s.hits = e.hits;
-    // their light is on before the cut, and on through it
+    // their light is on before the cut, and through it
     if (lastEvening()) {
         s.lit = gfx::kShoreLights;
         s.farStays = e.words || e.hits;
@@ -165,7 +165,7 @@ void Ui::knockScene(gfx::KnockScene& s) const {
     }
 }
 
-// A knock nobody has heard yet is knocked at the start. It sounds on a new card only, so that no start is loud.
+// A knock nobody has heard yet plays at the start, on a new card only, so no later start is loud.
 void Ui::readKnock() {
     char text[Rhythm::kText + 1];
     if (card_.readText(CardText::Knock, text, sizeof(text), false) ||
@@ -178,7 +178,7 @@ void Ui::readKnock() {
 }
 
 void Ui::writeKnock() {
-    left_.due = false;   // one try: a card that takes no writes says so
+    left_.due = false;   // one try: a card that can't be written says so
     static constexpr char kHeard[] = "HEARD\n";
     if (!card_.writeText(CardText::Knock, kHeard, sizeof kHeard - 1) && card_.cardProblem() != Toast::None)
         say(card_.cardProblem());

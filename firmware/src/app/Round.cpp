@@ -1,4 +1,3 @@
-// Dealing a Round (app/Round.h).
 #include "app/Round.h"
 
 #include <stdlib.h>
@@ -12,20 +11,20 @@
 namespace app {
 namespace {
 
-constexpr int kSeconds = 180;   // about as long as a Round lasts
-constexpr int kPartBars = 8;   // before the Ground's length and chords round it
-constexpr int kPartsLo = 7, kPartsHi = 14;   // each a slot of the row
+constexpr int kSeconds = 180;   // about
+constexpr int kPartBars = 8;   // about: rounded to the Ground's length and chords
+constexpr int kPartsLo = 7, kPartsHi = 14;
 static_assert(kPartsHi <= cap::kRowSlots, "a Round fits the row");
 
-constexpr int kHalves = 2;   // a part changes its lanes once
+constexpr int kHalves = 2;
 
 enum class Part : uint8_t { Open, Build, Peak, Break, End };
 
 struct Shape {
-    uint8_t busy;   // which Ground it wants: 0 the sparsest
-    uint8_t lanes[kHalves];   // of the Ground's lanes that sound in each half, percent
-    uint8_t hits;   // hits a bar, percent of the song's fullest Ground
-    uint8_t card;   // the chance of one, percent
+    uint8_t busy;   // 0: the sparsest Ground
+    uint8_t lanes[kHalves];   // percent of the Ground's
+    uint8_t hits;   // percent of the song's fullest Ground, a bar
+    uint8_t card;   // chance, percent
 };
 constexpr int kBusiest = 8;
 constexpr Shape kShapes[] = {
@@ -56,12 +55,12 @@ void shuffle(Dice& d, T* a, int n) {
 }
 
 struct Lay {
-    uint16_t lanes = 0;   // a bit per lane that plays here and is not muted
+    uint16_t lanes = 0;   // those that play here, unmuted
     uint16_t hits[cap::kLanes] = {};   // a bar, about
     uint16_t bars[cap::kLanes] = {};   // a bit per bar the lane surely sounds in
-    int weight = 0;   // hits a bar, all lanes
+    int weight = 0;
 };
-constexpr int kWorldHits = 4;   // a bar: a guess, as they are the world's own
+constexpr int kWorldHits = 4;   // a guess
 bool sure(const Ground& g, const StepCore& s) {
     return s.prob >= 100 && s.cond == 0 && g.rest >= energyLo(s) && g.rest <= energyHi(s);
 }
@@ -76,7 +75,7 @@ Lay layOf(const Project& pj, const Ground& g) {
         int n = 0;
         if (heardFrom(h) == SRC_STEPS || heardFrom(h) == SRC_EUCLID ||
             (heardFrom(h) == SRC_WORLD && h.combine == COMB_BOTH)) {
-            for (int at = 0; at < 2 * steps && h.len; ++at) {   // in half steps, for a lane at DOUBLE
+            for (int at = 0; at < 2 * steps && h.len; ++at) {   // half steps: a lane can run at DOUBLE
                 const int p = at / 2;
                 OwnPlace o;
                 if (!ownPlace(ownRate(h), (uint32_t)p, 0, (uint32_t)steps, at & 1, o)) continue;
@@ -118,7 +117,7 @@ int timesOf(const Ground& g) {
 
 class Dealer {
    public:
-    // so near numbers part
+    // mixes the seed
     Dealer(Project& pj, int number) : pj_(pj), d_{0x9e3779b9u * (uint32_t)number ^ 0x5bd1e995u} {
         for (int i = 0; i < 8; ++i) d_.next();
     }
@@ -138,7 +137,7 @@ class Dealer {
                 used_[j] = used_[j - 1];
                 used_[j - 1] = t;
             }
-        const int partSeconds10 = kPartBars * 4 * 600 / (beats / nUsed_);   // four beats a bar, tenths of a second
+        const int partSeconds10 = kPartBars * 4 * 600 / (beats / nUsed_);   // tenths of a second
         parts_ = clampi((kSeconds * 10 + partSeconds10 / 2) / partSeconds10, kPartsLo, kPartsHi);
         plan();
         cards();
@@ -148,7 +147,7 @@ class Dealer {
         pj_.rowLoop = 0;
         for (int s = 0; s < parts_; ++s)
             if (!lay(s)) break;
-        if (fill_) unpair(core::LandKind::Fill);   // the row was full
+        if (fill_) unpair(core::LandKind::Fill);
         if (lift_ >= 0) unpair(core::LandKind::CardLand);
         sanitizeRow(pj_);
         return true;
@@ -162,7 +161,7 @@ class Dealer {
         constexpr int kTail = (int)(sizeof(kLast) / sizeof(kLast[0]));
         const int mid = parts_ - 1 - kTail;
         plan_[0] = Part::Open;
-        // into a break always from a peak
+        // a break always follows a peak
         for (int i = 0; i < mid; ++i)
             plan_[1 + i] = i == mid - 1 && kMiddle[i % kTurn] != Part::Peak ? Part::Peak : kMiddle[i % kTurn];
         for (int i = 0; i < kTail; ++i) plan_[1 + mid + i] = kLast[i];
@@ -197,15 +196,14 @@ class Dealer {
         last_ = best;
         return best;
     }
-    // When a lane comes in: the lower, the sooner.
+    // The lower, the sooner the lane comes in.
     int place(Part p, int lane) const {
-        // RoleGroup's order: none, floor, motion, harmony, air
+        // by RoleGroup
         static constexpr uint8_t kAir[] = {24, 36, 24, 12, 0}, kFloor[] = {12, 0, 12, 36, 48};
         const int group = (int)roleDesc(pj_.sounds[lane].role).group;
-        // a break lets the drums go, whatever opened the song
         return (floorFirst_ && p != Part::Break ? kFloor : kAir)[group] + jitter_[lane];
     }
-    // `keep`, then by place up to `percent` of the Ground's, and more until no bar that can sound is silent.
+    // `keep`, then by place up to `percent` of the Ground's, then more until no bar that can sound is silent.
     uint32_t lanes(Part p, const Ground& g, const Lay& y, int percent, uint32_t keep) const {
         const uint32_t whole = (1u << g.bars) - 1u;
         const int full = lay_[used_[nUsed_ - 1]].weight * kShapes[(int)p].hits / 100;
@@ -224,7 +222,6 @@ class Dealer {
             int best = -1;
             for (int l = 0; l < cap::kLanes; ++l) {
                 if (!((uint32_t)y.lanes >> l & 1) || (in >> l & 1)) continue;
-                // past the count: only a lane that fills a silent bar
                 if (in && (n >= want || hits + y.hits[l] > full) && !(y.bars[l] & can & ~sounds)) continue;
                 if (best < 0 || place(p, l) < place(p, best)) best = l;
             }
@@ -238,8 +235,7 @@ class Dealer {
     bool event(int slot, uint32_t step, core::LandKind k, int a, int v) {
         return rowEventAdd(pj_, slot, step, core::Landing{k, core::LandGrid::Step, (uint8_t)a, 0, (uint16_t)v});
     }
-    // The lanes of `y` not in `in` go silent. The song's first line says it for every lane, so a looping Round starts
-    // as it began.
+    // Sets every lane on the song's first line, so a looping Round starts as it began.
     void mutes(int slot, uint32_t step, const Lay& y, uint32_t in) {
         for (int l = 0; l < cap::kLanes; ++l) {
             const uint32_t b = 1u << l;
@@ -252,7 +248,7 @@ class Dealer {
             muted_ = off ? muted_ | b : muted_ & ~b;
         }
     }
-    // Whether card `id` changes something here: tried on the project, and taken home.
+    // Tried on the project, then undone.
     bool works(uint16_t id, int g, const Lay& y, uint32_t in, int sel) {
         uint8_t was[cap::kLanes];
         for (int l = 0; l < cap::kLanes; ++l) {
@@ -260,10 +256,10 @@ class Dealer {
             pj_.sounds[l].mute = !(in >> l & 1);
         }
         bool ok = true;
-        for (int pass = 0; pass < 2 && ok; ++pass) {   // with the hits counted, and with none
+        for (int pass = 0; pass < 2 && ok; ++pass) {
             CardTable t;
             ok = t.land(pj_, id, CardCtx{(uint8_t)g, (uint8_t)sel, pass ? nullptr : y.hits});
-            uint32_t can = 0, sounds = 0;   // what it leaves must still leave no bar silent
+            uint32_t can = 0, sounds = 0;
             for (int l = 0; l < cap::kLanes; ++l) {
                 if (in >> l & 1) can |= y.bars[l];
                 if (!pj_.sounds[l].mute && !t.mutes(l)) sounds |= y.bars[l];
@@ -279,7 +275,7 @@ class Dealer {
             if (c.fx(i).what == CardDo::Mute) return true;
         return false;
     }
-    static bool thins(const CardDef& c) {   // not what a peak is for
+    static bool thins(const CardDef& c) {
         for (int i = 0; i < c.nFx; ++i) {
             const CardFx& f = c.fx(i);
             if (f.what == CardDo::Mask || (f.by < 0 && (f.what == CardDo::Rate || f.what == CardDo::Rest))) return true;
@@ -294,16 +290,15 @@ class Dealer {
             const CardDef* d = cardOf(pj_, cards_[i], own);
             const bool whole = d->suit == CardSuit::Move && slot && !silences(*d);
             const uint32_t on = in[whole ? 0 : 1];
-            if (silences(*d) && bits(on) < 4) continue;   // enough lanes for one to go
+            if (silences(*d) && bits(on) < 4) continue;
             if (p == Part::Peak && thins(*d)) continue;
             int sel = d_.below(cap::kLanes);
             while (!(on >> sel & 1)) sel = (sel + 1) % cap::kLanes;
             if (!works(d->id, g, y, on, sel)) continue;
             const uint32_t at = whole ? 0 : half, lasts = steps - at;
             if (!event(slot, at, core::LandKind::CardLand, sel, d->id)) return;
-            // a shorter LIFE lifts it by itself
             if (!d->life || (uint32_t)d->life * cap::kStepsPerBar > lasts) lift_ = (int)d->slot;
-            for (; i + 1 < nCards_; ++i) cards_[i] = cards_[i + 1];   // once a Round
+            for (; i + 1 < nCards_; ++i) cards_[i] = cards_[i + 1];
             --nCards_;
             return;
         }
@@ -319,11 +314,10 @@ class Dealer {
     bool lay(int s) {
         const Part p = plan_[s];
         const Shape& shape = kShapes[(int)p];
-        // A lift, FILL up and down, a card, and every lane twice.
+        // a lift, FILL up and down, a card, every lane twice
         constexpr int kMost = 2 * cap::kLanes + 5;
         if (pj_.nRowEvents + kMost > cap::kRowEvents) return false;
         const int before = last_;
-        // sometimes the build was this Ground already
         const int g = p == Part::Peak && s && plan_[s - 1] == Part::Build && d_.chance(35) ? last_ : ground(p);
         const Ground& gr = pj_.grounds[g];
         const Lay& y = lay_[g];
@@ -340,14 +334,14 @@ class Dealer {
             event(s, 0, core::LandKind::Fill, FH_NONE, 0);
             fill_ = false;
         }
-        for (uint8_t& j : jitter_) j = (uint8_t)d_.below(14);   // over a group's step, so two groups can swap
+        for (uint8_t& j : jitter_) j = (uint8_t)d_.below(14);   // wider than a group's step, so two groups can swap
         uint32_t in[kHalves];   // a build goes on from what sounded on its own Ground
         in[0] = lanes(p, gr, y, shape.lanes[0], p == Part::Build && g == before ? ~muted_ : 0);
         in[1] = lanes(p, gr, y, shape.lanes[1], shape.lanes[1] > shape.lanes[0] ? in[0] : 0);
         mutes(s, 0, y, in[0]);
         if (half) mutes(s, half, y, in[1]);
         if (d_.chance(shape.card)) card(p, s, g, y, in, half, steps);
-        if (s + 1 < parts_ && plan_[s + 1] == Part::Peak && p != Part::Peak) {   // the last bar rises into it
+        if (s + 1 < parts_ && plan_[s + 1] == Part::Peak && p != Part::Peak) {
             event(s, steps - cap::kStepsPerBar, core::LandKind::Fill, FH_FILL, 0);
             fill_ = true;
         }
@@ -357,7 +351,7 @@ class Dealer {
     Project& pj_;
     Dice d_;
     Lay lay_[cap::kGrounds];
-    uint8_t used_[cap::kGrounds] = {};   // the sparsest first
+    uint8_t used_[cap::kGrounds] = {};
     int nUsed_ = 0;
     uint8_t plays_[cap::kGrounds] = {};
     int last_ = -1;
@@ -365,11 +359,11 @@ class Dealer {
     Part plan_[kPartsHi] = {};
     uint16_t cards_[kDeckCards + cap::kHandSlots] = {};
     int nCards_ = 0;
-    bool floorFirst_ = false;   // the song opens on the drums
+    bool floorFirst_ = false;
     uint8_t jitter_[cap::kLanes] = {};
     uint32_t muted_ = 0;
-    int lift_ = -1;   // the slot whose card the next part lifts
-    bool fill_ = false;   // FILL is down: the next part lets go
+    int lift_ = -1;   // the slot whose card the next part lifts, or -1
+    bool fill_ = false;   // the next part lets go of FILL
 };
 
 }   // namespace

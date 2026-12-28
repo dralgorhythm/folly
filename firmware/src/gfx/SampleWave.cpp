@@ -9,7 +9,7 @@ namespace gfx {
 namespace {
 
 static_assert(kSampleBars <= kWaveCols, "a sample's bars fit one kept wave");
-constexpr uint32_t kLooks = 64;   // the places a bar's share of a long sample is looked at in
+constexpr uint32_t kLooks = 64;
 
 const app::SampleItem* loaded(const app::SampleLib* lib, int i) {   // the audio may load after the page is opened
     return lib && i >= 0 && i < lib->count && lib->items[i].data && lib->items[i].length > 1 ? &lib->items[i] : nullptr;
@@ -33,7 +33,6 @@ const int8_t* sampleWave(const app::SampleLib* lib, int index) {
             for (uint32_t i = from; i < to; i += step) loud[c] = fmaxf(loud[c], fabsf((float)s->data[i]));
             most = fmaxf(most, loud[c]);
         }
-        // a quiet tail is lifted, or it would be a flat line
         for (int c = 0; c < kSampleBars; ++c) gWaves.a.y[c] = (int8_t)(127.0f * powf(loud[c] / most, 0.7f));
     }
     return gWaves.a.y;

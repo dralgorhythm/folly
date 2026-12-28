@@ -2,15 +2,15 @@
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/EffectScenes.h"
 
-// PHASER's place. The field in bud is the backdrop again in other colours; the clouds, their shade, the sun, the smoke
-// and Fern are of its cast; the front row is drawn.
+// PHASER's place. The field in bud is the backdrop again in other colours; the front row is drawn, the rest is of its
+// cast.
 namespace gfx::scenes {
 namespace {
 
 // rows: the field's first, and where the front row stands
 constexpr int kAcross = kWidth / kPx, kHorizon = 98, kFront = 148;
 constexpr int kNotches = 3;   // what six stages make
-// octaves: how far the outer clouds of one, two and three stand from the middle; a whole DEPTH's way from CENTRE
+// octaves: how far the outer clouds of one, two and three stand from the middle; a whole DEPTH's way
 constexpr float kApart[] = {1.9f, 1.27f, 1.9f}, kReach = 1.6f;
 
 // there: 0..1, the first cloud, the others. turn: the sweep, in cycles; told: what the effect last said of it, -1..1;
@@ -23,11 +23,9 @@ struct Glide {
 Glide gGlide;
 Backdrop gBud;
 
-float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 float columnAt(float hz) {
     return (float)kAcross * log2f(hz / spectrum::kFrom) / log2f(spectrum::kTo / spectrum::kFrom);
 }
-// As the painter has them (tools/art/lavender.py)
 constexpr uint32_t kBloom[] = {0x34286c, 0x4c3c8c, 0x7054b0, 0xa47cd4, 0xf0b8d8},
                    kBud[] = {0x243c48, 0x2c5450, 0x40705c, 0x6c9870, 0xd8d098};
 void bud(const Backdrop& still) {
@@ -40,7 +38,7 @@ void bud(const Backdrop& still) {
                 break;
             }
 }
-// Columns [x0, x1) of it, in pieces a tile wide: one without the edge is as in the last picture, and is not sent again.
+// Columns [x0, x1) of it, in pieces a tile wide: one without the edge is not sent again.
 void strip(Canvas& cv, float x0, float x1, int y0, int y1) {
     constexpr int kTile = 32;
     const int from = nearest(fmaxf(x0, 0.0f) * kPx), to = nearest(fminf(x1, (float)kAcross) * kPx);
@@ -52,7 +50,6 @@ void strip(Canvas& cv, float x0, float x1, int y0, int y1) {
         a = b;
     }
 }
-// `foot`: the row it lies on; DEPTH brings the tower up from behind the front
 constexpr struct {
     Figure front, tower;
     int foot, shade;
@@ -88,7 +85,7 @@ void lavender(Canvas& cv, const Backdrop& still, const Backdrop* cast, const Hea
        (float)kAcross - ((float)kAcross - open) * log2f(20000.0f / fmaxf(to.corner, 100.0f)) * (1.0f / 4.84f));
     go(g.wet, to.wet);
     go(g.apart, kApart[to.notches - 1]);
-    go(g.there[0], to.notches == 2 ? 0.0f : 1.0f);   // the middle one goes where two are left
+    go(g.there[0], to.notches == 2 ? 0.0f : 1.0f);
     go(g.there[1], to.notches == 1 ? 0.0f : 1.0f);
     const auto there = [&](int i) { return g.there[i != 1]; };
 
@@ -102,12 +99,12 @@ void lavender(Canvas& cv, const Backdrop& still, const Backdrop* cast, const Hea
     }
 
     const float octave = (float)kAcross / log2f(spectrum::kTo / spectrum::kFrom), far_ = g.depth * kReach * octave;
-    // The quicker the sweep, the shorter their way and the softer the shade: no more than the eye follows.
+    // The quicker the sweep, the shorter their way and the softer the shade.
     constexpr float kFollowed = 3.6f * 30.0f / (2.0f * kPi);   // art pixels a picture, times Hz
     const float followed = kFollowed / fmaxf(0.05f * exp2f(7.0f * g.wind), 0.05f), goes = fminf(far_, followed),
                 blurred = unit(1.0f - 1.3f * followed / fmaxf(g.depth * kReach * octave, 1.0f));
-    // The effect sleeps in a lane's rests, and what it tells then is old. So the sweep goes on here at RATE while the
-    // lane plays, and closes on what is told by going a little quicker or slower: a cloud never stops or turns back.
+    // The effect sleeps in a lane's rests, so what it tells is then old: the sweep goes on here at RATE while the lane
+    // plays, and closes on what is told a little quicker or slower. A cloud never stops or turns back.
     const float told = 2.0f * unit(to.place) - 1.0f;
     const uint32_t ms = moves.runMs - g.ranMs;
     const float on_ = ms < 1000u ? (float)ms * 0.001f * to.rateHz : 0.0f;
@@ -131,13 +128,11 @@ void lavender(Canvas& cv, const Backdrop& still, const Backdrop* cast, const Hea
     const float hard = g.feedback, half = (22.0f + 9.0f * hard) * unit(5.0f * g.wet),
                 soft = 5.0f * (1.0f - hard) + 7.0f * blurred;
 
-    // the field: in bud right of TONE
     bud(still);
     static constexpr int8_t kOn[] = {0, 4, 7, 12, 15}, kRows[] = {6, 8, 10, 12, 14};
     for (int i = 0, y = kHorizon; i < 5; y += kRows[i++])
         strip(cv, g.corner + (float)kOn[i], (float)kAcross, y, y + kRows[i]);
-    // The sun between two clouds, by FEEDBACK, and their shade, which WIDTH (the other ear) slides away from under
-    // them.
+    // The sun between two clouds, by FEEDBACK, and their shade, which WIDTH slides away from under them.
     float under[kNotches];
     for (int i = 0; i < kNotches; ++i) under[i] = 46.0f * g.width + g.shade[i == 0 ? 1 : 0] + at[i] - at[1];
     const float halfway = 0.5f * g.apart * octave, grown = 0.85f + 0.35f * hard;
@@ -146,7 +141,6 @@ void lavender(Canvas& cv, const Backdrop& still, const Backdrop* cast, const Hea
             figure(cv, *cast, f, x - 0.5f * grown * (float)f.w, y, f.h, nearest(255.0f * alpha), 0,
                    nearest(256.0f * grown));
     };
-    // what stands beside a cloud that has gone
     for (int i = -1; i < kNotches; ++i)
         patch(kSun, under[i < 0 ? 0 : i] + (i < 0 ? -halfway : halfway), i & 1 ? 110 : 118,
               0.36f * hard * g.wet *
@@ -157,13 +151,12 @@ void lavender(Canvas& cv, const Backdrop& still, const Backdrop* cast, const Hea
         patch(kShade[i], under[i], kClouds[i].shade,
               (0.46f + 0.10f * hard) * (1.0f - 0.35f * blurred) * g.wet * there(i));
     }
-    // the clouds; with WET their towers go first
+    // with WET their towers go first
     const float rises = g.depth * unit(2.0f * g.wet - 0.4f);
     for (int i = 0; i < kNotches && cast && g.wet > 0.01f; ++i) {
         if (there(i) < 0.02f) continue;
         const auto& c = kClouds[i];
         const float x = at[i] - 0.5f * (float)c.front.w;
-        // at DEPTH 0 it is behind the front; one cloud alone stays clear of the names
         const int tall = c.foot - c.front.h - nearest(rises * (float)(c.tower.h - c.front.h - 3)),
                   clear = nearest(34.0f - 13.0f * g.there[1]), top = tall > clear ? tall : clear;
         if (rises > 0.01f)
@@ -172,7 +165,6 @@ void lavender(Canvas& cv, const Backdrop& still, const Backdrop* cast, const Hea
         figure(cv, *cast, c.front, x, c.foot - c.front.h, c.front.h, nearest(255.0f * unit(3.0f * g.wet) * there(i)));
     }
 
-    // the front row
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     uint8_t* const pick = gColumns.pick;
     constexpr int kBushes = Heard::kSpan / 4, kEach = kAcross / kBushes;
@@ -197,7 +189,6 @@ void lavender(Canvas& cv, const Backdrop& still, const Backdrop* cast, const Hea
         const float d = shaded((float)x + 0.5f);
         return (d < half - 2.0f ? 2 : d < half + 2.0f + soft ? 1 : 0) + (x / kEach < budding ? 0 : 3);
     };
-    // percent of its height, a bunch: two wide, and a gap
     static constexpr uint8_t kSpikes[] = {44, 44, 12, 72, 72, 20, 88, 88, 16, 100, 100, 24, 80, 80, 14, 56, 56};
     for (int layer = 0; layer < 4; ++layer) {   // spikes, their shaded side, tips, leaves
         for (int x = 0; x < kAcross; ++x) {
@@ -207,7 +198,7 @@ void lavender(Canvas& cv, const Backdrop& still, const Backdrop* cast, const Hea
             const float from = layer == 3 ? (float)kFront - 2.0f - (float)(in * (kEach - 1 - in)) * 0.07f : top,
                         end = layer == 2 ? fminf(top + 2.0f, (float)kFront) : (float)kFront;
             const bool off = (layer == 1 && in % 3 != 1) || (layer == 2 && in % 3 == 2);   // the sun is at the left
-            lo[x] = (int16_t)(nearest(from) * kPx);   // a flower's own pixels: a small move of the sound moves none
+            lo[x] = (int16_t)(nearest(from) * kPx);   // in a flower's own pixels: a small move of the sound moves none
             hi[x] = (int16_t)(off ? lo[x] : nearest(fmaxf(from, end)) * kPx);
             pick[x] = 0;
         }
@@ -218,7 +209,6 @@ void lavender(Canvas& cv, const Backdrop& still, const Backdrop* cast, const Hea
             while (x < kAcross && toneAt(x) == tone) ++x;
             const uint32_t c = kColours[tone / 3][layer],
                            lit = tone == 0 && layer != 3 ? mix(0xffb8c8, c, nearest(90.0f * hard * g.wet)) : c;
-            // about as dark as the field's shade
             const uint32_t seen = mix(0x100c28, lit, nearest(255.0f * 0.31f * (float)(tone % 3) * g.wet));
             cv.columns(from * kPx, lo + from, hi + from, pick, x - from, seen, seen, kPx);
         }

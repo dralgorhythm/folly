@@ -1,4 +1,4 @@
-// COLOUR: the lane's tone, low to high, as the stage plays it (engines/Colour.h), as a surface that every hit rolls
+// COLOUR: the lane's tone, low to high, as the stage plays it (engines/Colour.h): a surface that every hit rolls
 // through.
 #include "gfx/pages/ColourPicture.h"
 #include "gfx/pages/Surface.h"
@@ -14,9 +14,9 @@ constexpr float kDeepest = 170.0f;   // what DUCK takes away, as a part of the g
 
 float part(const int16_t* v, int i) { return (float)v[i] * 0.001f; }
 
-// 0..1 of its reach: a hit takes it up from where the last one had let it come back to.
+// 0..1 of its reach: a hit takes it up from where it had come back to.
 float thrownNow(const Moves& m, float decayMs) {
-    constexpr float kUpMs = 130.0f;   // a whole slope swings over, and is not just there
+    constexpr float kUpMs = 130.0f;
     const float t = (float)m.past[0], up = t < kUpMs ? t / kUpMs : 1.0f,
                 left = scenes::seenFall((float)m.past[1], decayMs);
     return left + (scenes::seenFall(t, decayMs) - left) * up * up * (3.0f - 2.0f * up);
@@ -65,7 +65,6 @@ void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, const Colou
         Surface low = live;
         low.lift = kPerDb * level - kDeepest * room.deepest * part(v, col::DUCK);
         low.tone(s);
-        // still, whatever rolls through the tone over it
         for (int i = 6; i < kWidth; i += 15)
             cv.fill(i, clampi(kFlat - nearest(kPerDb * (float)gColumns.b[i / kStep] / 256.0f + low.lift), kHigh, kLow),
                     2 * kStep, kStep, room.ducker);
@@ -80,7 +79,7 @@ void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, const Colou
     live.tone(s, thrown);
     live.shape();
     live.flames(cv, drive, c);
-    if (thrown != 0.0f) live.tone(s);   // its rays stay where FILTER is: the lane's colour fills what is between
+    if (thrown != 0.0f) live.tone(s);
     live.line(cv, 5, hot, c, 0x34);
     if (s.on) {
         const int at = clampi(nearest((acrossOf(s.hz) + thrown / kOctavesShown) * (float)kWidth), 14, kWidth - 15),
@@ -90,7 +89,6 @@ void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, const Colou
     if (wait && f.active > 0 && f.active < 4) says(cv, "TURN FILTER TO HEAR RESO AND ENV");
 }
 
-// The sampler's GRIT: what went in is the thin line where the two differ.
 void drawGrit(Canvas& cv, const UiFrameState& f, const int16_t* pg, bool loops, uint32_t acc) {
     enum { BITS, COMPAND, RATE, DRIFT, LOOP_ERR, WOW, CLIP, MIX };   // app/Params.cpp
     constexpr float kAll = 1.0f / 127.0f;
@@ -147,7 +145,6 @@ void drawSampAmp(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t*
         const int n = nearest(x4) - 40;
         for (int x = 0; x < n; ++x)
             ys[x] = (int16_t)nearest((float)kFine * (kFoot - top * part_ * high((float)(x + 40))));
-        // red in it: amber over the night's sea is mud
         cv.line(40, ys, n, thick, ink, nearest(kFoot) + 3, mix(acc, 0x8a3c50, 90), alpha);
     };
     hill(1.0f, 5, mix(kWhite, acc, nearest(10.0f + 150.0f * m.heard)), 0x38);

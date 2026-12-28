@@ -18,7 +18,7 @@ static constexpr float kAttackMs = 3.0f, kReleaseMs = 110.0f, kPeakMs = 12.0f, k
 static constexpr float kStartDb = 1.0f;   // over the sound itself, at most, once a hit is heard
 static constexpr float kLifted = 1.2f;   // the gain from which a stretch is looked at before it is played
 static constexpr float kTopMs = 4000.0f, kLearnMs = 700.0f;   // of sound: a silent lane forgets nothing
-static constexpr float kDbToOct = 0.16609640f, kOctToDb = 6.0205999f;
+using lean::kDbToOct, lean::kOctToDb;
 static constexpr float kThere = 1e-4f;
 static constexpr float kRestDb = 1e-3f;
 
@@ -74,7 +74,7 @@ DBOY_COLD void LaneStrip::reshape(const Law& w) {
                  : up == 0.0f ? hz
                               : lean::fclamp(hz * lean::fastExp2(kCutOct * up), LowCut::kOffHz, kMostCut),
              w.sr);
-    toWide_ = flat_ ? 1.0f : lean::fclamp(0.01f * (float)shape_[WIDTH] + turned_[WIDTH], 0.0f, 2.0f);   // twice as wide
+    toWide_ = flat_ ? 1.0f : lean::fclamp(0.01f * (float)shape_[WIDTH] + turned_[WIDTH], 0.0f, 2.0f);
     const float tilt = lean::fclamp(0.1f * (float)shape_[TILT] + kMostTilt * turned_[TILT], -kMostTilt, kMostTilt);
     if (tilt != tilt_) {
         tilt_ = tilt;
@@ -185,7 +185,7 @@ void LaneStrip::tone(const Law& w, float* l, float* r, int n) {
         peak_ = peak / (0.5f * (was + next));
         gain_ = next;
     }
-    // a tail lands on nothing; NaN is dropped at the fader
+    // NaN is dropped at the fader
     const auto rest = [](float s) { return fabsf(s) < 1e-15f ? 0.0f : s; };
     p_[0] = rest(p);
     q_[0] = rest(q);

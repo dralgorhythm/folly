@@ -20,8 +20,8 @@ static void sleeveTag(Canvas& cv, int right, int y, const char* s, uint32_t c) {
     cv.text(F::kDisplay600_16, right - tw / 2, y + 2, s, kDark, Align::Center, kLs06);
 }
 
-// ---- the field: dark sounds left, bright ones right, short ones at the foot. The one on show is amber while it is
-// only on trial; small squares lead back over the last few heard.
+// The field: dark sounds left, bright ones right, short ones at the foot. The one on show is amber while it is only on
+// trial; small squares lead back over the last few heard.
 constexpr int kFieldX = 408, kFieldY = 90, kFieldW = 500, kFieldH = 304, kFieldIn = 16;
 constexpr int kNoPlaceY = 428;   // sounds with no place stand in a row under it
 
@@ -48,8 +48,7 @@ static void drawField(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     cv.text(F::kMono400_16, kFieldX, kFieldY + kFieldH + 3, "DARK", kDim);
     cv.text(F::kMono400_16, kFieldX + kFieldW, kFieldY + kFieldH + 3, "BRIGHT", kDim, Align::Right);
 
-    // its rows come in the field's own order
-    // more dots than the field has columns say nothing more, and the frame has no room for them
+    // its rows come in the field's own order; the frame has no room for more dots
     constexpr int kMost = 512;
     const int skip = n / kMost + 1;
     At on{}, trail[BrowseMode::kHeard], lanes[kSounds];
@@ -81,7 +80,7 @@ static void drawField(Canvas& cv, const Ui& ui, const UiFrameState& f) {
             if (own[k] == id) lanes[k] = a;
     });
 
-    if (on.id >= 0) {   // back over the ones heard
+    if (on.id >= 0) {
         const At* from = &on;
         int lit = 230;
         for (const At& t : trail) {
@@ -140,7 +139,7 @@ static void drawSounds(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     const bool trying = ui.trying() == here && !ui.browseOn(here, id);
     drawDisc(cv, kDiscX, kY + kW / 2, kDiscR, s.col, s.on || trying ? f.tp.through(cap::kStepsPerBar) : 0.0f);
     drawSleeve(cv, kX, kY, kW, s, 255);
-    if (trying) sleeveTag(cv, kX + kW + 8, kY - 2, GLYPH_OK " KEEPS IT", kAmber);   // it goes home unless it is kept
+    if (trying) sleeveTag(cv, kX + kW + 8, kY - 2, GLYPH_OK " KEEPS IT", kAmber);
     else if (s.on) sleeveTag(cv, kX + kW + 8, kY - 2, s.tag.c_str(), kGood);
     nameUnder(cv, s, kCx, 312, kNameW);
 }
@@ -201,7 +200,6 @@ void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     };
     constexpr int kBig = 196, kBigX = 296, kBigY = 92, kSide = 3, kDiscR = 92, kDiscX = kBigX + kBig + 30;
     static constexpr int kW[kSide] = {120, 100, 84}, kGap[kSide] = {18, 12, 10}, kShade[kSide] = {200, 150, 110};
-    // the far ones first, so the near ones lie over them
     for (int k = kSide - 1; k >= 0; --k) {
         for (int side = -1; side <= 1; side += 2) {
             const int idx = sel + side * (k + 1);
@@ -221,7 +219,7 @@ void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         nameUnder(cv, s, kWidth / 2, 304, kWidth - 2 * kBigX + 200);
         if (!s.tag.empty()) sleeveTag(cv, kBigX + kBig + 8, kBigY - 2, s.tag.c_str(), s.on ? kGood : acc);
     }
-    if (n <= 0) {   // what is missing, and the knob that helps
+    if (n <= 0) {
         Text why, todo;
         ui.browseEmpty(why, todo);
         cv.text(F::kDisplay700_22, kWidth / 2, 176, why.c_str(), kInk, Align::Center, kLs02);

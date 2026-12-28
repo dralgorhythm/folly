@@ -4,8 +4,8 @@
 #include <cmath>
 
 namespace nemesis::dsp {
-// A one-pole low-pass, and the high-pass left over: hp(x) = x − lp(x) in the same frame. Call one or the other per
-// sample: both step it. setCutoff() is control rate (an `exp`).
+// A one-pole low-pass, and the high-pass left over: hp(x) = x − lp(x). Call one or the other per sample: both step it.
+// setCutoff() is control rate (an `exp`).
 struct OnePole {
     // a = 1 − exp(−2π·fc/fs), held to [0, 1]. A corner or rate <= 0 gives 0: a silent low-pass, a transparent
     // high-pass. The corner is not clamped under Nyquist: the caller does that.

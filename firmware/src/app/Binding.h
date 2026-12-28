@@ -8,29 +8,27 @@
 #include "app/roles/Recorder.h"
 
 // What a knob is bound to:
-// * a FIELD binding: one number in the project, a lane or a step, turned between two limits. One BD id and one row of
-// kBindDescs (app/Bindings.cpp).
-// * a BESPOKE binding (a tag): a knob with something of its own to do. The mode controller that has it answers for it
-// in its describe() and apply().
+// * a FIELD: a number in the project, a lane or a step. One BD id and one row of kBindDescs (app/Bindings.cpp).
+// * a BESPOKE tag: its mode controller answers for it in describe() and apply().
 namespace app {
 
-// The bespoke tags more than one mode reads (Bind::id). Any other is private to its mode: an enum there from B::Mode
-// on. Ui must hand a Bind back only to the controller that made it, as two modes' tags may share a number.
+// The bespoke tags more than one mode reads. The rest are private to a mode, from B::Mode on: Ui must hand a Bind back
+// only to the controller that made it, as two modes' tags may share a number.
 namespace B {
 enum Shared : int16_t {
     None,
-    Table,   // a field binding: Bind::bd is its row
+    Table,   // Bind::bd is its row
     Root,
     Folder,
     Length,
     Hits,   // Ui draws and turns these, for more than one mode
-    StepSample,   // StepMode's own, shared only because Ui's knob key remap turns it into Folder
-    Param,   // SoundMode's own, the same
-    Mode   // the first of a mode's own tags
+    StepSample,   // StepMode's, shared only because Ui's knob key remap turns it into Folder
+    Param,   // SoundMode's, the same
+    Mode   // a mode's own start here
 };
 }
 
-// The rows of the field table, in the order of kBindDescs (Bindings.cpp checks).
+// In the order of kBindDescs (Bindings.cpp checks).
 enum class BD : uint8_t {
     Tempo,
     Swing,
@@ -93,7 +91,7 @@ enum class BD : uint8_t {
 };
 
 struct Bind {
-    int16_t id = B::None;   // a B:: tag, or the owning mode's own
+    int16_t id = B::None;
     int8_t arg = 0;
     BD bd = BD::Tempo;   // the row, when id is B::Table
 
@@ -112,72 +110,70 @@ struct Bind {
     }
 };
 
-// Sets one knob of a mode's binding array.
 inline void setBind(Bind b[], int i, int id, int arg = 0) { b[i] = Bind::of(id, arg); }
 inline void setBind(Bind b[], int i, BD bd, int arg = 0) { b[i] = Bind::of(bd, arg); }
 
-// A step's extras as the field rows turn them (in the model they are locks), and its note as the position it sits on
-// (stepNotch), which a step does not store. Ui must load them before a call and write back what changed after
-// (Ui::bindCtx, Panel::putStepEx; the note by setStepNotch).
+// A step's extras as the field rows turn them (in the model they are locks), and its note as a position. Ui must load
+// them before a call and write back what changed after (Ui::bindCtx, Panel::putStepEx, setStepNotch).
 struct StepEx {
     uint8_t chord = 0, inv = 0, spread = 0, strum = 0;
     int8_t note = 0;
 };
 
-// What a field binding can reach. Ui builds it for each call.
+// Ui builds it for each call.
 struct BindCtx {
     Project& pj;
-    Ground& g;   // the Ground on show
+    Ground& g;
     LaneHead& ln;
     StepCore& st;
     StepEx& ex;
     RecSettings& rec;
-    int lane;   // the lane on show (= its sound)
+    int lane;
     int midiLane;   // the lane PROJECT's MIDI view is on
-    int arg;   // Bind::arg: which sound, for a knob a sound has each
+    int arg;   // Bind::arg: which sound, for BF_PART
 };
 
 enum class Fld : uint8_t { U8, I8, U16, I16, Bool };   // how the number is stored (Bool: a turn right is on)
 
 enum BindFlag : uint16_t {
-    BF_FINE = 1,   // a turn is the detents it was given, else one step each way
-    BF_WRAP = 2,   // past one end it goes round to the other
-    BF_PLACE = 4,   // the panel shows where it sits between its limits (Ui::knobPlace)
-    BF_PART = 8,   // a knob each sound has: the label ends with its lane's number, the cell has its colour
+    BF_FINE = 1,   // a turn is the detents given, else one step each way
+    BF_WRAP = 2,
+    BF_PLACE = 4,   // the panel shows its place between its limits
+    BF_PART = 8,   // one for each sound: the label ends with its lane's number, the cell has its colour
     BF_STEP_EDIT = 16,   // it edits the cursor's step: on an empty one the first turn puts a note there
     BF_RELISTEN = 32,   // the REC input listens again with the new setting
     BF_PCT = 64,
-    BF_SGN = 128,   // shown with its sign
-    BF_STOPS = 256,   // its values are stops on its bar: the next is 1 / (hi - lo) of the travel away
-    BF_RATIO = 512   // a frequency: it travels by ratio (app/KnobTravel.h), and its bar with it
+    BF_SGN = 128,
+    BF_STOPS = 256,   // a bar of stops: the next is 1 / (hi - lo) of the travel away
+    BF_RATIO = 512   // a frequency: it and its bar travel by ratio (app/KnobTravel.h)
 };
 
 struct BindDesc {
     BD id;
     const char* label;   // null: `show` sets it
     Fld type;
-    void* (*ref)(const BindCtx&);   // the number it turns; null from it: there is nothing to turn now
+    void* (*ref)(const BindCtx&);   // null: nothing to turn now
     int16_t lo, hi;
     uint16_t flags;
-    float barDen = 0.0f;   // > 0: the cell has a bar, (value - barLo) / barDen
+    float barDen = 0.0f;   // > 0: a bar, (value - barLo) / barDen
     int16_t barLo = 0;
-    int8_t mul = 1;   // how many of its units a detent is
-    int (*hiFn)(const BindCtx&) = nullptr;   // an upper limit that depends on the state: replaces hi
-    // the value (and the label, when there is none) where a number is not enough
+    int8_t mul = 1;   // units a detent
+    int (*hiFn)(const BindCtx&) = nullptr;   // replaces hi
+    // where a number is not enough
     void (*show)(const BindCtx&, int v, Cell&) = nullptr;
-    void (*after)(const BindCtx&, int v, Cell&) = nullptr;   // what the cell says besides: dimmed, a warning, a colour
+    void (*after)(const BindCtx&, int v, Cell&) = nullptr;   // dimmed, a warning, a colour
 };
 
 const BindDesc& bindDesc(BD bd);
 const char* energyName(int level);
-int bindHi(const BindDesc& e, const BindCtx& x);   // the upper limit now
+int bindHi(const BindDesc& e, const BindCtx& x);
 void bindDescribe(const BindDesc& e, const BindCtx& x, Cell& c);
 void bindApply(const BindDesc& e, const BindCtx& x, int d);   // a turn of `d` detents
-// `v` moved by a turn of `d` detents of `mul` units, clamped to [lo, hi]. `flags`: BF_FINE and BF_WRAP alone are read.
+// `mul`: units a detent. `flags`: only BF_FINE and BF_WRAP are read.
 int stepClamp(int v, int d, int lo, int hi, uint16_t flags, int mul);
-// the knob's bar 0..1 without building the cell; must match bindDescribe's. < 0: none
+// 0..1 without building the cell; must match bindDescribe's. < 0: none
 float bindBar(const BindDesc& e, const BindCtx& x);
-bool bindGap(const BindDesc& e, const BindCtx& x, float& g);   // for a knob with a bar: false, it has no stops to say
+bool bindGap(const BindDesc& e, const BindCtx& x, float& g);   // false: it has no bar with stops
 bool bindPlace(const BindDesc& e, const BindCtx& x, int& value, int& lo, int& hi);   // false: it has no place to show
 
 }   // namespace app

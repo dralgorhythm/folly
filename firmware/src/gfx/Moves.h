@@ -4,9 +4,9 @@
 #include <stdint.h>
 
 // How a scene moves (app::Ui fills it once a frame, for the lane on show). None of these ever jumps:
-//   runMs        what goes on by itself: wind, water, breath, while the lane plays
-//   past         what a hit adds: every hit still ringing counts (scenes::ringing)
-//   quick, slow  what somebody does because of a hit. A creature ends what it is doing before it does it again
+//   runMs        what goes on by itself while the lane plays: wind, water, breath
+//   past         every hit still ringing adds (scenes::ringing)
+//   quick, slow  what a creature does because of a hit; it ends one before it begins the next
 namespace gfx {
 
 constexpr uint32_t kMovesLongAgo = 100000;
@@ -26,8 +26,8 @@ struct Moves {
                             kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo};
     float place = 0.0f;   // -1..1: where in SCATTER's width the last hit landed (engines/Exciter.h landing), eased
     Act quick, slow;
-    float stroke = 0.0f;   // -1..1: a bow's way over the string. Each note turns it round; it lies still in a rest
-    // The clocks as they were when runMs last passed a multiple of `ms`: what is wide and slow is drawn again only that
+    float stroke = 0.0f;   // -1..1: a bow's way over the string; each note turns it round, a rest stops it
+    // The clocks as they were when runMs last passed a multiple of `ms`: what is wide and slow is drawn only that
     // often.
     Moves every(uint32_t ms) const {
         Moves m = *this;
@@ -44,17 +44,15 @@ struct TurnWay {
     float from = 0.0f;
     operator int() const { return way; }
 };
-// What a turn does to a scene, -1..1 (scenes::Turn::spring): it leans the way the knob went, and is still again in half
-// a second.
+// The lean a turn gives a scene, -1..1 (scenes::Turn::spring): the way the knob went, gone in half a second.
 float tiltOf(uint32_t ms, const TurnWay& t);
 
-// A list knob (an engine's MATERIAL, a filter's TYPE) has no values in between: for a moment after the click a scene is
-// on its way from one to the other. Most of the way is behind it when a fast turn's next picture is due
-// (Ui::pictureLater).
+// A list knob (an engine's MATERIAL, a filter's TYPE) has no values in between, so a scene glides from one to the
+// other. A fast turn's next picture (Ui::pictureLater) finds most of the way done.
 struct Swap {
     int param = -1, was = 0;   // as the engine numbers it, and its value before
     uint32_t ms = kMovesLongAgo;
-    // How far the scene is from `was` to now, 0..1; 1: another knob, or there.
+    // From `was` (0) to now (1; also for another knob).
     float part(int knob) const {
         constexpr uint32_t kMs = 190, kBegun = 12;   // the click's own picture has moved already
         if (param != knob || ms + kBegun >= kMs) return 1.0f;
@@ -77,7 +75,7 @@ class MoveClock {
     } quick_, slow_;
     uint32_t hits_[Moves::kPast] = {}, runMs_ = 0, part_ = 0, seen_ = 0, soundedAt_ = 0;
     float landed_ = 0.0f, place_ = 0.0f;
-    float stroke_ = 0.0f, speed_ = 0.0f;   // where the bow is, and how fast and which way it goes, -1..1
+    float stroke_ = 0.0f, speed_ = 0.0f;
     int16_t pace_ = 0, heard_ = 0;   // 0 to all of it: how fast runMs runs, how much of a note is heard
     uint8_t vel_ = kFullVel;
     int8_t lane_ = -1, way_ = 1;

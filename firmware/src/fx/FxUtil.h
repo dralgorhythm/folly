@@ -6,12 +6,14 @@
 
 #include <vector>
 
+#include "core/Scaled.h"
+
 // Every level a knob or a lock can move goes through a Smooth or a Ramp: a step would click.
 namespace fx {
 
 inline float dbToLin(float db) { return powf(10.0f, db * 0.05f); }
 
-// One-pole smoother, per sample. `ms`: the time to cover 63% of a step.
+// One-pole smoother, per sample. `ms`: to cover 63% of a step.
 struct Smooth {
     float cur = 0.0f, tgt = 0.0f, coef = 0.01f;
     void setTime(float ms, float sr) { coef = 1.0f - expf(-1.0f / (ms * 0.001f * sr)); }
@@ -22,8 +24,7 @@ struct Smooth {
         return cur;
     }
     bool settled() const { return fabsf(tgt - cur) < 1e-5f; }
-    // next() would leave cur as it is, for good, so a loop may read cur once. Asks next() itself, to round the same
-    // way.
+    // next() would leave cur as it is for good, so a loop may read cur once. Asks next() itself, to round the same way.
     bool held() const {
         Smooth t = *this;
         return t.next() == cur;
@@ -45,7 +46,7 @@ struct Ramp {
         step = 0.0f;
     }
     void set(float v) { tgt = v; }
-    void jump(float v) {   // to v at once, the target kept
+    void jump(float v) {   // the target is kept
         cur = from = v;
         step = 0.0f;
     }
@@ -57,7 +58,7 @@ struct Ramp {
             step = 0.0f;
             return cur;
         }
-        if (n != lastN_) {   // the block size rarely changes
+        if (n != lastN_) {
             lastN_ = n;
             kN_ = 1.0f - expf(-(float)n * perSample_);
         }
@@ -75,17 +76,25 @@ struct Ramp {
 };
 
 // int16 rings: +-4.0 full scale, 12 dB over the mix's for a feedback loop's swell. Rounded, because truncation pulls
-// every pass of a loop toward zero. rintf is inline on the M7; lrintf is a library call.
-constexpr float kStore16 = 8192.0f;
-inline int16_t store16(float x) { return (int16_t)(int)rintf(fminf(fmaxf(x * kStore16, -32767.0f), 32767.0f)); }
+// every pass of a loop toward zero.
+constexpr int kStoreBits = 13;
+constexpr float kStore16 = (float)(1 << kStoreBits);
+inline int16_t store16(float x) { return core::to16(core::nearest(x * kStore16)); }
 // Cut toward zero, for a lane's own line: rounded, a loop at FEEDBACK 60% and up holds its last steps for good and the
 // effect never sleeps.
-inline int16_t cut16(float x) { return (int16_t)(int)fminf(fmaxf(x * kStore16, -32767.0f), 32767.0f); }
-inline float load16(int16_t v) { return (float)v * (1.0f / kStore16); }
+inline int16_t cut16(float x) { return core::to16(core::fixed<kStoreBits>(x)); }
+inline float load16(int16_t v) { return core::scaled<kStoreBits>((int32_t)v); }
 
+// tape: an odd cubic, flat at +-1.5 in, +-1 out, slope 1 at 0
+inline float sat(float x) {
+    x = fminf(fmaxf(x, -1.5f), 1.5f);
+    return x - 0.14814815f * x * x * x;
+}
+
+inline float onePole(float hz, float sr) { return 1.0f - expf(-6.2831853f * hz / sr); }
 inline float lpCoef(float hz, float sr) {
     if (hz >= sr * 0.45f) return 1.0f;
-    return 1.0f - expf(-6.2831853f * hz / sr);
+    return onePole(hz, sr);
 }
 
 #ifndef FX_HALF_RATE
@@ -93,7 +102,7 @@ inline float lpCoef(float hz, float sr) {
     0   // 1: the reverb and delay cores run at half the sample rate (set by the build; web/CMakeLists.txt)
 #endif
 
-// A 31-tap Kaiser halfband down and back up. At 44.1 kHz it is flat to 8 kHz, -6 dB at 11.025, -83 dB at 16. Latency 15
+// A 31-tap Kaiser halfband down and back up. At 44.1 kHz flat to 8 kHz, -6 dB at 11.025, -83 dB at 16. Latency 15
 // samples each way.
 constexpr int kHalfBandTaps = 8;   // odd taps each side; every even one but the centre is zero
 constexpr float kHalfBandOdd[kHalfBandTaps] = {0.31304553f, -0.09122481f, 0.04153670f, -0.01922764f,

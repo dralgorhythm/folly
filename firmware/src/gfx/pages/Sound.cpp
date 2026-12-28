@@ -14,7 +14,7 @@
 
 namespace gfx::page {
 
-// SAMPLE and FILTER are a scene: gfx/scenes/Beach.cpp.
+// LOOP, and SLICE while slicing is off. The sampler's other pages are scenes (gfx/scenes/Beach.cpp).
 static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, const int16_t* pg) {
     const SampleLib& lib = ui.samples();
     if (!lib.count) return;
@@ -40,7 +40,6 @@ static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
         s1 = (float)loopE / (float)smp.length;
     }
     const bool rev = pg[6] == 1;
-    // LOOP IN: the lap lies from here to there
     const float once = haveLoop ? (float)loopOnce * (s1 - s0) : 0.0f, lap0 = rev ? s0 : s0 + once,
                 lap1 = rev ? s1 - once : s1;
     const int T = kMainTop;
@@ -78,14 +77,12 @@ static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
     }
     if (const float gone = (float)f.hitAgeMs * 0.001f * (float)(smp.rate ? smp.rate : 44100) / (float)n;
         f.moves.heard > 0.0f && s1 > s0) {
-        // all of it once, and then the lap
         const float lap = lap1 - lap0,
                     way = haveLoop && gone > s1 - s0 ? once + (gone - once) - lap * floorf((gone - once) / lap) : gone;
         if (way < s1 - s0)
             cv.fill(xAt(rev ? s1 - way : s0 + way) - 4, mid - 130, 8, 260, kWhite,
                     scenes::nearest(150.0f * f.moves.heard), 4);
     }
-    // START is named at the top of its line and END at the foot: they stay apart however close the lines are
     constexpr int kNameH = 24;
     const auto mark = [&](float at, int y, const char* name, int nameY, int up = 0) {
         const int x = xAt(at);
@@ -116,7 +113,6 @@ static void drawSoundLabel(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     else if (!lanePlaysOn(ui.project(), ui.pattern(), ui.part())) note(cv, "NO NOTES");
 }
 
-// One with no row in gfx/PrismFace.cpp or gfx/HitFace.cpp draws its eight knobs as columns.
 // A list knob turned fast: the picture is the value it last showed (UiFrameState::late).
 static void showLate(const UiFrameState& f, const engines::PageDef& pg, int16_t* v, int n) {
     if (f.late >= 0 && f.late < cap::kPageKnobs && pg.knob[f.late] < n) v[pg.knob[f.late]] = (int16_t)f.lateValue;
@@ -199,7 +195,6 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
             if (const SceneDraw scene = sceneOf(so.engine, pages[enginePageOf(page)])) {
                 if (pos < 0) ui.heardNow(v, nd);
                 inRange(so.engine, v, nd);
-                // a scene shows the turn; a wave face plays the values
                 for (int i = 0; i < nd; ++i) v[i] = (int16_t)travelSeen(defs[i], v[i]);
                 scene(cv, in, kPartHex[ui.part()]);
                 drawNeeds(cv, waits, kPartHex[ui.part()]);
@@ -273,7 +268,6 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         return;
     }
     int16_t pg[cap::kPageKnobs];
-    // an open step lock shows in the picture too
     for (int i = 0; i < cap::kPageKnobs; ++i) {
         const PageKnob k = pageKnob(page, i);
         pg[i] = (int16_t)ui.shownValue(k.page, k.param);
@@ -310,7 +304,7 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         int16_t sp[cap::kPageKnobs];
         for (int i = 0; i < cap::kPageKnobs; ++i) sp[i] = (int16_t)ui.shownValue(PG_SMP, i);
         const SliceMap* sl = ui.shownSlices();
-        if (sl && sl->sample != sp[0]) sl = nullptr;   // a step lock shows another sample, not this one's cuts
+        if (sl && sl->sample != sp[0]) sl = nullptr;
         const SampleItem* smp = sl && sl->count && sl->frames && sp[0] >= 0 && sp[0] < ui.samples().count
             ? &ui.samples().items[sp[0]]
             : nullptr;

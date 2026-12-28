@@ -3,18 +3,21 @@
 
     tools/release_check.py INSTALL.zip SITE.zip
 
-One commit, with nothing changed after it, in the image and in both LICENSES.txt; the firmware file as the stock bootloader wants it; the licences, the
-notices and every sample pack's credits in place; and the name Nemesis only where it says whose work Folly is built on.
+One clean commit in the image and in both LICENSES.txt; the firmware file as the stock bootloader wants it; the
+licences, the notices and every sample pack's credits in place; and the name Nemesis only where it says whose work Folly
+is built on.
 """
 import os, re, struct, sys, zipfile, zlib
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-IMAGE = re.compile(r"Drumboy_Pro_Fw_[^/]*\.bin")   # any the stock bootloader would install, so that a stray one is counted
+IMAGE = re.compile(r"Drumboy_Pro_Fw_[^/]*\.bin")  # any the stock bootloader would install
 NOTICES = ("Randomwaves", "Ulf Sandfrost", "tonal", "STMicroelectronics", "Apache License", "FatFs", "Chakra Petch", "IBM Plex Mono", "newlib", "HYG database", "ESC-10", "Speech Commands", "Versilian")
 WEB_NOTICES = ("Ulf Sandfrost", "tonal", "Emscripten", "musl", "Mansalva", "Rosario", "HYG database")
-CREDIT = re.compile(rb"(based on|modified version of|built on|came with|wrote) nemesis|and on nemesis by ulf|window\.Nemesis|N7nemesis3dsp", re.I)   # the last two: a name in the code, a C++ type; "wrote": the thanks on CREDITS
-CREDIT_FILES = ("LICENSES.txt", "credits.html", "manual.html")   # whole texts about whose work it is
-SOURCE = re.compile(r"^  \w+: (.+?) \(https?://.*?\), by .*?, licence (\S+)", re.M)   # a pack's CREDITS.TXT, as tools/sample_pack.py and sample_make.py write it
+# the last two: a name in the code, a C++ type; "wrote": the thanks on CREDITS
+CREDIT = re.compile(rb"(based on|modified version of|built on|came with|wrote) nemesis|and on nemesis by ulf|window\.Nemesis|N7nemesis3dsp", re.I)
+CREDIT_FILES = ("LICENSES.txt", "credits.html", "manual.html")  # whole texts about whose work it is
+# a pack's CREDITS.TXT, as tools/sample_pack.py writes it
+SOURCE = re.compile(r"^  \w+: (.+?) \(https?://.*?\), by .*?, licence (\S+)", re.M)
 bad = []
 
 
@@ -28,7 +31,7 @@ def text(z, name):
 
 
 def common(z, which, notices):
-    """the commit a package says it is from"""
+    """The commit a package says it is from."""
     licences = text(z, "LICENSES.txt")
     check(text(z, "COPYING.txt") == open(os.path.join(ROOT, "LICENSE"), encoding="utf-8").read(), f"{which}: COPYING.txt is not the GPL as in LICENSE")
     for n in notices:
@@ -63,15 +66,18 @@ def main():
     names = install.namelist()
     for pack in sorted({n.split("/")[2] for n in names if n.startswith("FOLLY/PACKS/") and n.count("/") > 2}):
         check(f"FOLLY/PACKS/{pack}/CREDITS.TXT" in names, f"install: the pack {pack} has no CREDITS.TXT")
-        for source, licence in SOURCE.findall(text(install, f"FOLLY/PACKS/{pack}/CREDITS.TXT")):   # LICENSES.txt names whoever's licence asks for it
+        # LICENSES.txt names whoever's licence asks for it
+        for source, licence in SOURCE.findall(text(install, f"FOLLY/PACKS/{pack}/CREDITS.TXT")):
             check(licence.startswith("CC0") or source.split(",")[0] in text(install, "LICENSES.txt"), f"install: LICENSES.txt does not name {source} ({licence}), which {pack} is made from")
-    for folder in sorted({n.split("/")[2] for n in names if n.startswith("FOLLY/SAMPLES/")}):   # a sample folder's first word is its pack
+    # a sample folder's first word is its pack
+    for folder in sorted({n.split("/")[2] for n in names if n.startswith("FOLLY/SAMPLES/")}):
         check(f"FOLLY/PACKS/{folder.split()[0]}/CREDITS.TXT" in names, f"install: the samples in {folder} have no credits")
     for n in names:
         if n.startswith("FOLLY/SAMPLES/") and n.endswith(".wav"):
             folder, file = n.split("/")[2:]
             check(f"{folder}/{file} <- " in text(install, f"FOLLY/PACKS/{folder.split()[0]}/CREDITS.TXT"), f"install: no credit says what {n} is made from")
-    beside = {n.split("/")[0] for n in names if "/" in n} - {"FOLLY"}   # a player's folder in a release is a player's folder replaced
+    # a player's folder in a release would replace the player's own
+    beside = {n.split("/")[0] for n in names if "/" in n} - {"FOLLY"}
     check(not beside, f"install: {', '.join(sorted(beside))} beside FOLLY")
     for need in ("FOLLY/PHRASES/", "FOLLY/PRESETS/", "FOLLY/KITS/", "FOLLY/BD/"):
         check(any(n.startswith(need) for n in names), f"install: no {need}")

@@ -6,9 +6,9 @@ namespace nemesis::dsp {
 // TptSvf for a place that wants one mix of its taps, out = in·x + bp·band + lp·low, worked out beforehand: the same
 // filter to the last rounding, in 7 operations a sample against 11. The integrators are read in another basis, z1 =
 // 2·a2·s1 and z2 = 2·a3·(2·s2 − s1), where
-//     s1' = r·s1 + (x − e·s2),   s2' = s2 + s1',      e = 4·a3,  r = 1 − 2·k·a2
-// and any mix is c0·x + c1·s1 + c2·s2. s2 is an integrator, so a corner at 15 Hz is as exact in float as TptSvf's.
-// A moved corner hands z1 and z2 over, as TptSvf keeps them.
+//     s1' = r·s1 + (x − e·s2),   s2' = s2 + s1',   e = 4·a3,   r = 1 − 2·k·a2
+// and any mix is c0·x + c1·s1 + c2·s2. s2 is an integrator, so a corner at 15 Hz is as exact in float as TptSvf's. A
+// moved corner hands z1 and z2 over, as TptSvf keeps them.
 class TapSvf {
    public:
     void reset() noexcept {
@@ -31,7 +31,7 @@ class TapSvf {
         r_ = 1.0 - 2.0 * k_ * a2;
     }
 
-    // What comes out. Call it again after setCutoff().
+    // Call it again after setCutoff().
     void mix(Real in, Real bp, Real lp) noexcept {
         const Real ka2 = k_ * a2_;
         c0_ = in + bp * a2_ + lp * a3_;

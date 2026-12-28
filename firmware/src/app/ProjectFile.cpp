@@ -21,9 +21,7 @@ namespace app {
 #error "the project file is little-endian (host and Cortex-M7 both are)"
 #endif
 
-// The sampler is no registry row: its page tables clamp its values.
-
-// STACK in the file: 2 and 3 are swapped from the code's own numbers.
+// STACK in the file: 2 and 3 are swapped from the code's numbers.
 static uint8_t fileStack(uint8_t stack) {
     if (stack == STACK_NINTH) return STACK_FLAT_NINTH;
     if (stack == STACK_FLAT_NINTH) return STACK_NINTH;
@@ -49,21 +47,21 @@ static void sanitizeTodaysPages(Project& pj) {
 }
 
 bool readProject(ByteSource& in, Project& scratch, Project& out, const SampleLib* lib, int* missing) {
-    const bool ok = v10::readProject(in, scratch, out, engines::paramsOf, lib, missing);
+    const bool ok = readProject(in, scratch, out, engines::paramsOf, lib, missing);
     if (ok) sanitizeTodaysPages(out);
     return ok;
 }
 uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, const SampleLib* lib) {
-    return v10::encodeProject(pj, out, room, engines::paramsOf, lib);
+    return encodeProject(pj, out, room, engines::paramsOf, lib);
 }
-bool packMore(v10::ProjectPack& pack, const Project& pj, const SampleLib* lib) {
+bool packMore(ProjectPack& pack, const Project& pj, const SampleLib* lib) {
     return pack.more(pj, engines::paramsOf, lib);
 }
 uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, const SampleLib* lib) {
-    return v10::encodeKit(k, out, room, engines::paramsOf, lib);
+    return encodeKit(k, out, room, engines::paramsOf, lib);
 }
 bool readKit(ByteSource& in, Project& scratch, Kit& out, const SampleLib* lib, int* missing) {
-    if (!v10::readKit(in, scratch, out, engines::paramsOf, lib, missing)) return false;
+    if (!readKit(in, scratch, out, engines::paramsOf, lib, missing)) return false;
     const uint8_t group = out.group;
     sanitizeTodaysPages(scratch);
     kitOf(scratch, scratch.name, out);
@@ -71,11 +69,10 @@ bool readKit(ByteSource& in, Project& scratch, Kit& out, const SampleLib* lib, i
     return true;
 }
 void sanitize(Project& pj) {
-    v10::sanitize(pj, engines::paramsOf);
+    sanitize(pj, engines::paramsOf);
     sanitizeTodaysPages(pj);
 }
 
-namespace v10 {
 namespace {
 
 static_assert(cap::kLanes <= 255 && cap::kMaxSteps <= 256 && cap::kWorldSlots <= 255 && cap::kGrounds <= 255,
@@ -86,10 +83,8 @@ static_assert(cap::kSoundParams <= 255 && cap::kColourParams <= 255 && cap::kLis
 static_assert(cap::kGroundSteps <= 65535 && cap::kGroundLocks <= 65535, "a Ground's step and lock counts are 16 bits");
 static_assert(kSliceMaps <= 255 && kLoopFits <= 255 && kSlices <= 255, "slice and loop tables are counted in bytes");
 
-// Move a section's version when its payload changes meaning: an older reader then skips it. Appending a field needs
-// none.
+// Move it when a section's payload changes meaning: an older reader then skips it. Appending a field needs no move.
 constexpr uint16_t kSectionVersion = 1;
-// A reader takes what it knows of a longer record and defaults what a shorter one lacks.
 constexpr int kStepBytes = 10, kLockBytes = 8, kMoverBytes = 14, kSlotBytes = 2 + 2 * cap::kFxValues, kSliceBytes = 7,
               kChordSlotBytes = 2, kChordOwnBytes = 5;
 // append-only. SLOT: a value of the lane's own effect (index: record * kSlotStride + value; the unit is the effect)
@@ -100,7 +95,7 @@ constexpr int kSkipChunk = 64;
 struct Out {
     uint8_t* mem;
     uint32_t room, n = 0;
-    bool ok = true;   // false from the first byte that found no room; nothing is written past it
+    bool ok = true;   // false once a byte found no room
     Out(uint8_t* m, uint32_t bytes) : mem(m), room(bytes) {}
     void raw(const void* p, size_t len) {
         ok = ok && len <= room - n;
@@ -144,16 +139,16 @@ void section(Out& o, uint32_t t, int* count, F&& f) {
     ++*count;
 }
 
-// A cursor over a bounded span. A read past its end gives the caller's default (an older record); a span that claims
-// more than its parent holds is damage and fails the file. Bytes left over are skipped (a newer writer's).
+// A cursor over a bounded span. Reading past its end gives the default (an older record), leftover bytes are skipped (a
+// newer one); a span longer than its parent fails the file.
 struct In {
     ByteSource* src;
     bool ok;
     uint32_t crc;
-    int steps = 0;   // the file's kStepsNow, from META; 0: it does not say
+    int steps = 0;   // META's kStepsNow; 0: it does not say
     bool raw(void* p, size_t n) {
         if (ok && !src->read(p, n)) ok = false;
-        if (ok) crc = crc32(p, n, crc);
+        if (ok) crc = core::crc32(p, n, crc);
         return ok;
     }
 };
@@ -172,7 +167,7 @@ struct Cur {
     int u16(int def) {
         uint16_t v;
         return take(&v, 2) ? v : def;
-    }   // the host is little-endian: checked above
+    }   // little-endian: checked above
     uint32_t u32(uint32_t def) {
         uint32_t v;
         return take(&v, 4) ? v : def;
@@ -196,8 +191,7 @@ struct Cur {
     }
 };
 
-// A fresh Ground, to tell what is worth writing. It must be exactly makeGround's bytes, as the reader starts every
-// Ground from that. Made by projectFileInit.
+// Must be exactly makeGround's bytes: the reader starts every Ground from that. Made by projectFileInit.
 Ground* gBlank = nullptr;
 const Ground& blank() {
     if (!gBlank) {
@@ -206,7 +200,7 @@ const Ground& blank() {
     }
     return *gBlank;
 }
-// Which samples a save names, and where a load's are on this card. 8.5 KB, made by projectFileInit.
+// 8.5 KB, made by projectFileInit.
 struct SampleTable {
     SampleSet used;
     int16_t map[kMaxSamples];
@@ -216,16 +210,15 @@ SampleTable& sampleTable() {
     if (!t) t = new SampleTable();
     return *t;
 }
-// What a sound's values mean, written after each. Under kSoundsOldest the file is refused, not misread.
+// What a sound's values mean. A file below kSoundsOldest is refused, not misread.
 constexpr int kSoundsNow = 5, kSoundsOldest = 4;   // 5: a mover's FADE is a reading's GLIDE too
-// Marks a song that was to sound as an older one: nothing plays that way now, so the file is refused.
+// Marks a song that must sound as an older one: nothing plays that way now, so it is refused.
 void noOldMark(Cur& c) {
     if (c.u8(0)) c.in->ok = false;
 }
 constexpr int kNoOldMark = 0, kTodays = 1;   // what older builds take for "as today"
 
-// A unit's table's count when the build knows it, else up to the last non-zero: an unknown unit keeps its values.
-int textLen(const char* s, int max) {   // not in every C library
+int textLen(const char* s, int max) {   // strnlen is not in every C library
     int n = 0;
     while (n < max && s[n]) ++n;
     return n;
@@ -250,11 +243,11 @@ void getValues(Cur& c, int16_t* v, int size) {
     }
 }
 
-// What a song's steps mean, in META. 1: a step under a rhythm waits; at 0 a lit one flips the rhythm's hit, and a song
-// with such a lane is refused (getGround).
+// What a song's steps mean, in META. 1: a step under a rhythm waits. 0: it flips the rhythm's hit, and a song with such
+// a lane is refused (getGround).
 constexpr int kStepsNow = 1;
 
-// Four movers, a lane's or the mix's: count, record size, records.
+// A lane's or the mix's: count, record size, records.
 void putMovers(Out& o, const Mover (&all)[cap::kMovers]) {
     o.u8(cap::kMovers);
     o.u8(kMoverBytes);
@@ -326,11 +319,11 @@ void getMeta(Cur& c, Project& pj) {
     c.u8(0);   // unused
     pj.loud = (uint8_t)c.u8(0);
     c.in->steps = c.u8(0);
-    if (c.in->steps > kStepsNow) c.in->ok = false;   // a later build's steps mean something this one does not know
+    if (c.in->steps > kStepsNow) c.in->ok = false;   // a later build's steps, unknown here
 }
-// Past the effect's own values: a knob appended later finds it and takes its default.
+// Fills values an effect does not have, so a knob appended later takes its default.
 constexpr int kNoValue = INT16_MIN;
-// Records of kOldFxBytes have 0 there, but four effects have a ninth knob that does not rest at 0.
+// Records of kOldFxBytes have 0 there, but four effects have a ninth knob whose default is not 0.
 constexpr int kOldFxBytes = 22, kNinth = 8;   // ROOM DIFFUSION, PHASER STAGES, STUTTER LUCK, ICE TONE
 constexpr bool ninthRestsUp(UnitId e) {
     return e == core::unit::LaneRoom || e == core::unit::LanePhaser || e == core::unit::LaneStutter ||
@@ -356,7 +349,7 @@ void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
     o.u8(s.midiNote);
     putValues(o, s.params, valueCount(s.params, cap::kSoundParams, s.engine, paramsOf));
     putValues(o, s.colour, valueCount(s.colour, cap::kColourParams, core::unit::Colour, paramsOf));
-    o.u8(0);   // unused: none
+    o.u8(0);   // unused
     o.u8(0);
     o.u8(s.role);
     o.u16(s.trim);
@@ -365,7 +358,7 @@ void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
     putMovers(o, s.movers);
     const bool own = s.slots.any() || s.slots.order;
     o.u8(own ? cap::kLaneFx : 0);   // the lane's own effects
-    if (own) {   // no early way out: the sends come after
+    if (own) {   // no early return: the sends come after
         o.u8(kSlotBytes);
         o.u8(s.slots.order);
         for (const fx::lane::Record& r : s.slots.rec) {
@@ -395,7 +388,7 @@ void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
     c.sub((uint32_t)(n * bytes)).skip();
     const int role = c.u8(0);
     s.trim = c.i16(0);
-    s.role = isSoundRole((uint8_t)role) ? (uint8_t)role : 0;   // an unknown role reads as NONE
+    s.role = isSoundRole((uint8_t)role) ? (uint8_t)role : 0;   // unknown: NONE
     const int mark = c.u8(0);
     if (mark < kSoundsOldest) c.in->ok = false;
     noOldMark(c);
@@ -413,7 +406,6 @@ void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
     s.out.patch = (uint8_t)c.u8(0);
 }
 
-// By the effect's unit id, each rows x columns. A shorter or missing block loads as defaults.
 struct FxBlock {
     UnitId unit;
     int16_t* v;
@@ -421,8 +413,8 @@ struct FxBlock {
 };
 int fxBlocks(FxSettings& fx, FxBlock* out) {
     int n = 0;
-    // a missing MODEL column keeps meaning the default of the version that wrote the file: a new default must not
-    // re-voice a saved project
+    // a missing MODEL column must keep the default of the version that wrote the file: a new default would re-voice a
+    // saved project
     out[n++] = {core::unit::FxDelay, fx.delay, 1, kFxValues};
     out[n++] = {core::unit::FxReverb, fx.reverb, 1, kFxValues};
     out[n++] = {core::unit::FxChorus, fx.chorus, 1, kFxParams};
@@ -465,8 +457,8 @@ void getFx(Cur& c, FxSettings& fx) {
     }
 }
 
-// One section per Ground that differs from a new one. A lock goes in as what it names. False: the reader would refuse
-// it (an engine lock on a silent sound), so the writer leaves it out: a load and a save give the same bytes.
+// A lock is stored as what it names. False: the reader would refuse it (an engine lock on a silent sound), so it is not
+// written.
 struct Named {
     int lane, step, kind, index;
     UnitId unit;
@@ -499,7 +491,7 @@ bool nameLock(const StepLock& lk, const Project& pj, Named* out) {
 }
 
 bool sameStep(const StepCore& a, const StepCore& b) {
-    uint64_t x, y;   // no call: every step of every Ground is looked at
+    uint64_t x, y;   // no call: every step of every Ground is compared
     static_assert(sizeof(StepCore) == sizeof(x), "read as one number");
     memcpy(&x, &a, sizeof(x));
     memcpy(&y, &b, sizeof(y));
@@ -543,7 +535,7 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
         r.u8(g.fitted);
         r.u8(kNoOldMark);   // unused
         r.u32(g.laneFxOff);
-        r.u8(cap::kChordSlots);   // an older file's are a bar each, stacked as the Ground says
+        r.u8(cap::kChordSlots);   // absent: a bar each, stacked as the Ground says
         r.u8(kChordOwnBytes);
         for (const ChordOwn& o : p.own) {
             r.u8(o.beats);
@@ -556,7 +548,7 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
     o.u8(cap::kLanes);
     for (const LaneHead& h : g.lanes)
         record(o, [&](Out& r) {
-            for (const LaneByte& b : kLaneBytes) {   // the file's order: app/LaneBytes.h
+            for (const LaneByte& b : kLaneBytes) {   // app/LaneBytes.h order
                 if (b.wide == 2) r.u16((uint16_t)laneByteGet(h, b));
                 else r.u8((uint8_t)laneByteGet(h, b));
             }
@@ -575,7 +567,7 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
             r.u32(w.seed);
             r.u8(kNoOldMark);   // unused
         });
-    // One look at each step and lock: a song is packed inside one pass of the main loop.
+    // One pass: a song is packed inside one pass of the main loop.
     int steps = 0;
     const uint32_t stepsAt = o.n;
     o.u16(0);
@@ -594,7 +586,7 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
                                        (uint8_t)s.micro,
                                        s.energy,
                                        s.cond};
-        o.raw(r, sizeof(r));   // whole: a byte at a time looks for room at each
+        o.raw(r, sizeof(r));   // whole: checks for room once, not at each byte
     }
     o.fill(stepsAt, (uint32_t)steps, sizeof(uint16_t));
     const int nLocks = g.nLocks < cap::kGroundLocks ? g.nLocks : cap::kGroundLocks;
@@ -742,7 +734,6 @@ void getGround(Cur& c, Project& pj) {
     }
 }
 
-// Each phrase's slot, id, KIND, length and name, then the `len` steps in use.
 void putPhrases(Out& o, const Project& pj) {
     int n = 0;
     for (const Phrase& ph : pj.phrases) n += ph.id != 0;
@@ -811,8 +802,8 @@ void getPhrases(Cur& c, Project& pj) {
         r.skip();
     }
 }
-// `loop`, then the slots and the changes (each: count, record size, records). A change's kind and grid are
-// core::LandKind and LandGrid by value: append-only. A kind this build lacks is kept.
+// `loop`, then the slots and the changes. A change's kind and grid are core::LandKind and LandGrid by value:
+// append-only. An unknown kind is kept.
 constexpr int kRowSlotBytes = 4, kRowEventBytes = 8;
 void putRow(Out& o, const Project& pj) {
     o.u8(pj.rowLoop);
@@ -869,11 +860,11 @@ void getRow(Cur& c, Project& pj) {
         q.skip();
     }
 }
-// The names of the kits that slots play on (count, bytes a name, the names); a slot names one by place.
+// The names of the kits slots play on; a slot names its kit by place.
 void putRowKits(Out& o, const Project& pj) {
     o.u8(cap::kRowKits);
     o.u8((int)sizeof(pj.rowKits[0]));
-    constexpr char kFree[sizeof(pj.rowKits[0])] = {};   // no slot plays on it: a load drops it, so a save does
+    constexpr char kFree[sizeof(pj.rowKits[0])] = {};
     for (int i = 0; i < cap::kRowKits; ++i) o.raw(rowKitUsed(pj, i) ? pj.rowKits[i] : kFree, sizeof(kFree));
 }
 void getRowKits(Cur& c, Project& pj) {
@@ -887,8 +878,8 @@ void getRowKits(Cur& c, Project& pj) {
         q.skip();
     }
 }
-// The song's knob moves (count, record size, records). Must follow ROW, whose slots they are in. Where any move jumps
-// each has a byte more: an older build glides there.
+// Must follow ROW, whose slots they are in. If any move jumps, each record has one more byte: an older build glides
+// there.
 constexpr int kMoveBytes = 10;
 void putMoves(Out& o, const Project& pj) {
     bool jumps = false;
@@ -927,8 +918,8 @@ void getMoves(Cur& c, Project& pj) {
         q.skip();
     }
 }
-// The project's own cards (app/Mint.h): the count so far, then a record per card (id, slot, LIFE, name, moves). A
-// move's kind and target are CardDo and CardTarget by value: append-only. sanitize drops one this build cannot make.
+// The project's own cards (app/Mint.h). A move's kind and target are CardDo and CardTarget by value: append-only.
+// sanitize drops one this build cannot make.
 constexpr int kMintFxBytes = 8;
 void putDeck(Out& o, const Project& pj) {
     int n = 0;
@@ -1088,8 +1079,7 @@ void getLoops(Cur& c, Project& pj) {
     }
 }
 
-// The lasting name (SampleLib::keyOf) of every sample number in use, so another card's numbering finds them: slices,
-// loop points, and the sample and sample locks (key 0) of a sound that plays one (its value 0).
+// Marks every sample in use: its lasting name (SampleLib::keyOf) is saved, as another card numbers samples differently.
 void markSamples(const Project& pj, int count) {
     samplesUsed(pj, sampleTable().used, count);
     for (const SliceMap& m : pj.slices)
@@ -1147,13 +1137,13 @@ void getSamples(Cur& c, const SampleLib* lib, int* missing) {
         if (now < 0 && missing) ++*missing;
     }
 }
-void remap(Project& pj) {   // a sample SMPL did not name or this card lacks: its slices or loop points go
+void remap(Project& pj) {   // a sample SMPL did not name or this card lacks loses its slices or loop points
     auto to = [](int s) { return s >= 0 && s < kMaxSamples ? sampleTable().map[s] : (int16_t)-1; };
     for (SliceMap& m : pj.slices)
         if (m.sample >= 0 && (m.sample = to(m.sample)) < 0) m.count = 0;
     for (LoopFit& f : pj.loops)
         if (f.sample >= 0) f.sample = to(f.sample);
-    for (int l = 0; l < kLanes; ++l) {   // a sample this card lacks: the sound plays sample 0, a lock the sound's own
+    for (int l = 0; l < kLanes; ++l) {   // a sound whose sample is missing plays sample 0; a lock, the sound's own
         Sound& so = pj.sounds[l];
         if (!core::playsSample(so.engine)) continue;
         if (so.params[0] >= 0) {
@@ -1170,7 +1160,7 @@ void remap(Project& pj) {   // a sample SMPL did not name or this card lacks: it
     }
 }
 
-// After sanitize: what no section stores goes back to its new value, so a load saves back the same.
+// After sanitize: resets what no section stores, so a save writes the same bytes again.
 void tidy(Project& pj) {
     for (SliceMap& m : pj.slices) {
         if (m.sample < 0) {
@@ -1186,7 +1176,7 @@ void tidy(Project& pj) {
             f.sample = -1;
         }
     Named l;
-    for (Ground& g : pj.grounds)   // a lock left nameless by a later KIT (its lane went silent)
+    for (Ground& g : pj.grounds)   // a later KIT silenced its lane: the lock has no name
         for (int i = g.nLocks - 1; i >= 0; --i)
             if (!nameLock(g.locks[i], pj, &l)) removeLock(g, g.locks[i].pos, g.locks[i].key);
 }
@@ -1198,7 +1188,7 @@ void putKit(Out& o, const Sound* sounds, ParamsOf paramsOf, int* sections) {
     });
 }
 
-// The body, a part a call: before the Grounds, each Ground, then the rest in three. False: `part` is past the last.
+// A part a call: before the Grounds, each Ground, then the rest in three. False: `part` is past the last.
 constexpr int kTailParts = 3;
 bool putPart(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib, int* sections, int* grounds,
              int part) {
@@ -1216,7 +1206,7 @@ bool putPart(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib,
         section(o, kTagGround, sections, [&](Out& s) { putGround(s, pj.grounds[i], i, pj); });
         bool plays = false;
         for (int l = 0; l < cap::kLanes && !plays; ++l) plays = lanePlaysOn(pj, pj.grounds[i], l);
-        *grounds += plays;   // those with something in them
+        *grounds += plays;
         return true;
     }
     switch (part - 1 - cap::kGrounds) {
@@ -1273,7 +1263,7 @@ static uint32_t encodeFile(uint8_t* out, uint32_t room, const char* nameIn, int 
     int sections = 0, grounds = 0;
     Out b(out + kFileHeaderBytes, room - (uint32_t)kFileHeaderBytes);
     body(b, &sections, &grounds);
-    return b.ok ? putHead(out, b.n, crc32(b.mem, b.n), nameIn, bpm, group, sections, grounds) : 0;
+    return b.ok ? putHead(out, b.n, core::crc32(b.mem, b.n), nameIn, bpm, group, sections, grounds) : 0;
 }
 
 uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, ParamsOf paramsOf, const SampleLib* lib) {
@@ -1288,7 +1278,7 @@ bool ProjectPack::more(const Project& pj, ParamsOf paramsOf, const SampleLib* li
     o.n = n_;
     const bool more = putPart(o, pj, paramsOf, lib, &sections_, &grounds_, part_++);
     if (!o.ok) return false;
-    crc_ = crc32(body + n_, o.n - n_, crc_);
+    crc_ = core::crc32(body + n_, o.n - n_, crc_);
     n_ = o.n;
     if (!more) bytes_ = putHead(out_, n_, crc_, pj.name, pj.bpm, 0, sections_, grounds_);
     return more;
@@ -1410,8 +1400,6 @@ void headerInfo(const FileHeader& h, SlotInfo& out) {
     out.songs = 0;
     out.bpm = h.bpm;
 }
-
-}   // namespace v10
 
 void projectFileInit() {
     blank();

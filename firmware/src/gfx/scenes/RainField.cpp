@@ -1,13 +1,8 @@
 // GRAIN's scene: a cloud over a field of wheat, which is the sample; what rains is grains of it
-// (tools/art/rain_field.py).
-//   SAMPLE    the wheat: how loud it is along its length
-//   POSITION, SPRAY   where the cloud hangs, how much of the field it reaches
-//   SCAN      the windsock: which way the grains are read, how fast
-//   SIZE, DENSITY   the drops: how long, how many
-//   REVERSE   the pool: that share of the drops rises
-//   GAIN, TUNE, DETUNE   the cloud: how heavy, how high, how ragged its rain
-//   SHIMMER, WIDTH   the stars; how far the two small clouds stand off
-//   ATTACK, DECAY, SUSTAIN, RELEASE   the far hills, a crow over each corner
+// (tools/art/rain_field.py). SAMPLE: how loud it is along its length; POSITION, SPRAY: where the cloud hangs, how much
+// of the field it reaches; SCAN: the windsock; SIZE, DENSITY: the drops; REVERSE: the pool, that share of the drops
+// rises; GAIN, TUNE, DETUNE: how heavy, how high, how ragged the cloud; SHIMMER: the stars; WIDTH: the small clouds;
+// ATTACK to RELEASE: the far hills, a crow over each corner.
 #include "engines/Grain.h"
 #include "gfx/SampleWave.h"
 #include "gfx/WaveScratch.h"
@@ -23,12 +18,11 @@ namespace g = engines::grain;
 
 // As painted, in page pixels.
 constexpr int kSoil = 405, kFar = 300, kPoleX = 831, kPoleY = 150;
-constexpr int kLeft = 80, kBar = 5, kFieldW = kSampleBars * kBar, kTall = 112;
+constexpr int kLeft = 80, kBar = 5, kFieldW = kSampleBars * kBar;
 constexpr Figure kCloud = {5, 4, 104, 43}, kDrop = {113, 4, 6, 12},
                  kCrows[] = {{141, 3, 23, 15}, {171, 9, 23, 15}, {111, 27, 25, 10}},
                  kSits[] = {{197, 61, 26, 29}, {229, 60, 25, 30}, {261, 60, 25, 30}}, kSockRing = {204, 4, 10, 13},
                  kStarFig = {256, 4, 13, 13};
-// a crow's body's row, wings up, down and spread; from one ring of the windsock to the next
 constexpr int kCrowBody[] = {11, 5, 7}, kSockStep = 12;
 constexpr uint32_t kLit = 0xfff6e6, kWheat = 0x9a7c3c, kHill = 0x5c5478, kHillShade = 0x443f64, kCrest = 0xc89a94,
                    kPale = 0xdcdce4, kStorm = 0x3a3c50, kDusk = 0xb8a8bc, kAfterglow = 0xf0b48c, kWater = 0x7aa0c0;
@@ -36,7 +30,7 @@ constexpr int kDrops = 14, kStars = 20;
 // px from one clump to the next; its window on the sheet, and the column it is rooted at
 constexpr int kClump = 15, kClumps = kFieldW / kClump, kStalks = 44, kLeans = 7, kLeanStep = 26, kRoot = 9;
 
-uint32_t scatter(uint32_t i) {   // the same every time it is drawn
+uint32_t scatter(uint32_t i) {
     uint32_t r = (i + 1u) * 2654435761u;
     r ^= r >> 15;
     return r * 2246822519u >> 8;
@@ -56,11 +50,8 @@ void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const int16_t* v = in.v;
     const Envelope env{v[g::ATTACK], v[g::DECAY], v[g::SUSTAIN], v[g::RELEASE]};
     const uint32_t ms = in.moves.runMs;
-    // in fifths: much of the field takes this light
     const float hit = floorf(5.0f * ringing(in.moves, 90.0f, 420.0f) + 0.5f) * 0.2f;
     const uint32_t hot = mix(lane, kLit, 190);
-    // the hills, and a crow for each time
-    // with every time at its longest it ends before the tree
     const EnvelopeLine hills(env, 66, kFar - 111, kFar, 16.5f, 66);
     hills.draw(cv, kCrest, kHill, kHillShade);
     for (int k = 0; k < 3; ++k) {
@@ -75,7 +66,7 @@ void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     {
         const float pull = (float)v[g::SCAN] * 0.055f;   // px, the way it blows
         const float len = fabsf(pull), droop = 24.0f - len * 0.4f;
-        // the sock in four rings (its reach rounds up at SCAN's end: the last click is one thousandth)
+        // the sock in four rings
         for (int k = 3; k >= 0; --k) {
             const int out = nearest(len * 0.32885f * (float)k),
                       x = pull < 0.0f ? kPoleX - out - kSockRing.w * kPx : kPoleX + out,
@@ -114,12 +105,10 @@ void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
                   dw = (kDrop.w * size >> 8) * kPx;
         const uint32_t c = back ? kWater : mix(lane, kPale, 170);
         const int seen = nearest(255.0f * (p < 0.12f ? p / 0.12f : p > 0.9f ? (1.0f - p) * 10.0f : 1.0f));
-        // the streak of a long one
         if (len > dh) cv.fill(at - kPx / 2, back ? top + dh / 2 : top, kPx, len - dh / 2, mix(c, kPale, 190), seen);
         cv.figure(at - dw / 2, back ? top : top + len - dh, kDrop.w, kDrop.h, cast, kDrop.x, kDrop.y, c, kLit,
                   back ? Canvas::kUpset : 0, seen, 0, 0, size);
     }
-    // the wheat
     if (const int8_t* wave = sampleWave(in.samples, v[g::SAMPLE])) {
         const uint32_t ripe = mix(lane, kLit, 235 - nearest(110.0f * hit));
         for (int i = 0; i < kClumps; ++i) {
@@ -134,21 +123,19 @@ void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
                       k = lean < 0 ? 0
                 : lean < kLeans    ? lean
                                    : kLeans - 1;
-            // px of it in the cloud's reach
             const int over = cx - x < 0 ? x - cx : cx - x, edge = reach - over + kClump / 2;
             const uint32_t c = edge <= 0 ? kWheat : mix(ripe, kWheat, edge < kClump ? 255 * edge / kClump : 255);
             cv.figure(cx - kRoot * kPx, kSoil - h * kPx, kLeanStep - 2, h, cast, 6 + kLeanStep * k, 58, c,
                       mix(c, kLit, 130));
         }
     }
-    if (v[g::REVERSE] > 0) {   // the pool
+    if (v[g::REVERSE] > 0) {
         round(cv, x, kSoil + 15, pond, 5.0f + pond * 0.05f, kWater);
         round(cv, x - nearest(pond * 0.2f), kSoil + 13, pond * 0.5f, 3.0f, mix(kWater, kLit, 130));
     }
     for (int i = 0; i < kStars; ++i) {
-        const int grown = ((v[g::SHIMMER] + 7) / 8 + i) / kStars;   // each click grows one of them
+        const int grown = ((v[g::SHIMMER] + 7) / 8 + i) / kStars;
         if (grown == 0) continue;
-        // they glitter after a hit
         const int sx = 213 + i * 29, sy = 78 + i * 2 % 5 * 14 + (int)(scatter((uint32_t)i) % 22u),
                   size = 112 + grown * 32 + nearest(48.0f * ringing(in.moves, 60.0f, 300.0f, (float)(i * 37 % 200)));
         cv.figure(sx - (kStarFig.w * size >> 8) * kPx / 2, sy - (kStarFig.h * size >> 8) * kPx / 2, kStarFig.w,

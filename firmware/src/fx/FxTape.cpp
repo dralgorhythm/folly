@@ -8,7 +8,7 @@ namespace {
 constexpr int kNear = 2;   // the curve needs a sample newer than the two it reads between
 constexpr int kReach = 4;   // frames behind the write head that a read at kNear touches
 constexpr float kQuiet = 0.125f;   // under this speed the level falls with it: a stopped tape is silent
-// a second, slower wow: the two never line up, so it isn't a vibrato
+// a second, slower wow that never lines up with the first, so it isn't a vibrato
 constexpr float kDriftRatio = 0.618f, kDriftPart = 0.35f;
 constexpr float kSlack = 0.025f;   // seconds left free for the wobble's distance (20 ms at most) and the fades
 constexpr float kTwoPi = 6.2831853f;
@@ -111,19 +111,19 @@ void FxTape::process(float* l, float* r, int n) {
         const float inL = l[i], inR = r[i];
         ring[w * 2] = store16(inL);
         ring[w * 2 + 1] = store16(inR);
-        int k = w - lag;   // the frame the head has just passed; it reads between that and the one before
+        int k = w - lag;   // the head reads between this frame and the one before
         if (k < 0) k += size;
-        const int16_t* f[4];   // the curve's four frames, newest first
+        const int16_t* f[4];   // newest first
         if (k >= 2 && k + 1 < size) {
             const int16_t* const q = ring + k * 2;
             f[0] = q + 2;
             f[1] = q;
             f[2] = q - 2;
-            f[3] = q - 4;   // L and R interleaved
+            f[3] = q - 4;
         } else
             for (int j = 0; j < 4; ++j)
                 f[j] = ring + (k + 1 - j < 0 ? k + 1 - j + size : k + 1 - j == size ? 0 : k + 1 - j) * 2;
-        // Hermite, between f[1] (part 0) and f[2] (part 1), with the ring's scale and the level in them
+        // Hermite between f[1] and f[2], with the ring's scale and the level in it
         const float t = part, t2 = t * t, t3 = t2 * t;
         float x = speed < kQuiet ? speed * (1.0f / (kQuiet * kStore16)) : 1.0f / kStore16, dry = 0.0f;
         if (xf > 0) {

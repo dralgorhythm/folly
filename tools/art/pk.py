@@ -1,4 +1,4 @@
-"""pk: a tiny indexed pixel-art painter on the 320x180 art grid (3 px art pixels on the 960x540 panel)."""
+"""A tiny indexed pixel-art painter on the 320x180 art grid (3 px art pixels on the 960x540 panel)."""
 import numpy as np, math
 from PIL import Image
 W, H = 320, 180
@@ -20,7 +20,7 @@ class Pic:
     def poly(s, pts):
         from PIL import ImageDraw
         im = Image.new('1', (W, H), 0); ImageDraw.Draw(im).polygon([tuple(p) for p in pts], fill=1); return np.array(im, bool)
-    def ridge(s, ys):  # mask below a per-column height line
+    def ridge(s, ys):  # below a per-column height line
         return s.yy >= np.asarray(ys)[None, :]
     def dither(s, mask, c, level):  # level 0..4 of 4 (2x2 Bayer)
         bay = np.array([[0, 2], [3, 1]])[s.yy % 2, s.xx % 2]
@@ -31,9 +31,9 @@ class Pic:
         dirs = {'all': [(1,0),(-1,0),(0,1),(0,-1)], 'top': [(1,0)], 'left': [(0,1)], 'right': [(0,-1)]}[sides]
         for dy, dx in dirs: e |= sh(dy, dx) & ~mask
         s.m(e, c)
-    def edge(s, mask, dy, dx):  # pixels of mask whose neighbour at (dy,dx) is outside: lit/shade rims
+    def edge(s, mask, dy, dx):  # pixels of mask whose neighbour at (dy,dx) is outside: a rim
         return mask & ~np.roll(np.roll(mask, -dy, 0), -dx, 1)
-    def clean(s, passes=1, keep=()):  # orphans: a pixel with no 4-neighbour of its own colour takes the commonest neighbour
+    def clean(s, passes=1, keep=()):  # a pixel with no 4-neighbour of its own colour takes the commonest neighbour
         for _ in range(passes):
             a = s.a; nb = [np.roll(a, 1, 0), np.roll(a, -1, 0), np.roll(a, 1, 1), np.roll(a, -1, 1)]
             same = sum((n == a).astype(int) for n in nb)

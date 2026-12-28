@@ -44,7 +44,7 @@ void SongLoads::load(bool wire) {
     int missing = 0;
     Face face = faceOf(i, wire);
     goes();   // before the read: both use the card's room
-    if (i < 0) {   // the firmware's own
+    if (i < 0) {
         host_.songLeaves();
         names(i, factoryProjectName(i + kFactoryProjects));
         card_.loadFactory(i + kFactoryProjects, pj_);
@@ -53,7 +53,7 @@ void SongLoads::load(bool wire) {
         says(face, false, 0);
         return;
     }
-    // Read first: a slot that cannot be read costs neither the project in memory nor the undo waiting on the copy.
+    // Read first: a slot that can't be read costs neither the project in memory nor the undo.
     card_.busy(Toast::Loading);
     if (!reads(i, face, missing)) {
         saysUnread(i);
@@ -66,13 +66,13 @@ void SongLoads::load(bool wire) {
     host_.songLoaded(face == Face::AsLeft);
     says(face, card_.loadFellBack(), missing);
 }
-// An unkept take lies in the free end of the samples' memory, which a load while stopped empties. The panel leaves the
-// REC screen first, which keeps it; a Program Change does not, nor a song whose bar never came.
+// An unkept take lies in the free end of the samples' memory, which a load while stopped empties. Leaving the REC
+// screen keeps it; a Program Change, or a song whose bar never came, does not leave it.
 bool SongLoads::takeOpen() {
     p.recSession().refresh();
     return p.recSession().status().state != REC_IDLE;
 }
-// The song a Program Change asks for is in memory with unsaved changes: it plays on, and one that waited does not come.
+// A Program Change asked for the song in memory, which has unsaved changes: it plays on, and a waiting one is dropped.
 void SongLoads::stays() {
     if (next_.on) {
         callsOff();
@@ -82,7 +82,7 @@ void SongLoads::stays() {
     p.say(Toast::LoadedLeft, pj_.name);
     p.dirty();
 }
-// With the changes it was left with, if any; asked again from that one, as saved.
+// The one with changes, if any; asked again from that one, the saved one.
 SongLoads::Face SongLoads::faceOf(int slot, bool wire) {
     if (slot < 0) return Face::Only;
     const bool here = slot == undo_.beside.slot && p.onItsTape();
@@ -154,7 +154,7 @@ void SongLoads::promised(const Project& song) {
     undo_.beside.tape = p.cardSlots().tape(undo_.beside.slot);
     undo_.beside.mark = fresh_.mark = projectMark(song);
 }
-// the same, or its beginning and a number.
+// the same, or its beginning and a number
 static bool nameOf(const char* of, const char* name) {
     if (!strcmp(of, name)) return true;
     size_t n = strlen(of);
@@ -163,7 +163,7 @@ static bool nameOf(const char* of, const char* name) {
     return n > 1 && n < all && of[n - 1] == ' ' && !strncmp(of, name, n - 1);
 }
 // The power went after a song got its slot and before the kept work said so: finds that slot, so it takes no second
-// one. The song the device started with may have a number after its name.
+// one.
 void SongLoads::foundAgain() {
     const bool began = began_;
     began_ = false;
@@ -179,7 +179,7 @@ void SongLoads::foundAgain() {
         if (!card_.slotHas(at, p.clean())) continue;
         undo_.beside.slot = (int8_t)at;
         promised(p.clean());
-        undo_.saved(at);   // as a save: the name stays
+        undo_.saved(at);
         return;
     }
     memcpy(pj_.name, was, sizeof(was));
@@ -242,13 +242,13 @@ void SongLoads::leftEnds(bool now) {
             if (undo_.beside.slot == to) {
                 onTape();
                 undo_.settled();
-            }   // UNDO has brought it back meanwhile
+            }
         }
         fresh_.row = kNoSlot;
         p.dirty();
     }
     if (left_.empty()) return;
-    p.toasts().then({tell_, leftAt_ + 1, 0, left_.c_str()}, true);   // after what the load has to say
+    p.toasts().then({tell_, leftAt_ + 1, 0, left_.c_str()}, true);   // after the load's own message
     left_.clear();
 }
 
@@ -256,7 +256,7 @@ void SongLoads::saysUnread(int slot) {
     if (card_.cardProblem() == Toast::NoCard) p.say(Toast::NoCard);
     else p.say(Toast::SlotUnreadable, slot + 1);
 }
-// slot under 0: one of the firmware's own, by name.
+// slot under 0: the firmware's, by name
 DBOY_COLD static const char* loadLabel(Str<40>& lab, int slot, const char* name) {
     if (slot < 0) lab.add("LOAD OF ").add(name);
     else lab.add("LOAD OF SLOT ").num(slot + 1);
@@ -277,11 +277,11 @@ void SongLoads::says(Face face, bool fellBack, int missing) {
     if (const char* kit = kitMissing()) p.toasts().then({Toast::SlotKitMissing, 0, 0, kit});
 }
 
-// app/SongSwap.h. Not while a take is recorded or a song is made by playing it, nor without a second project.
+// Not while a take is recorded or a song is made by playing it, nor without a second project.
 bool SongLoads::besides() const {
     return tp_.playing && tp_.song.other && !tp_.draft.on && host_.songMayWait() && !p.exportSession().running();
 }
-// In the song's last slot; -1 before that, or while anything but its row plays.
+// Only in the song's last slot; -1 before, or while anything but the song plays.
 int SongLoads::stepsLeft() const {
     if (!tp_.playing || !tp_.songPlaying || tp_.songAside || tp_.rowNext != RowNext::None ||
         tp_.playRow + 1 != pj_.rowLen)
@@ -299,7 +299,7 @@ void SongLoads::loadBeside(int i, bool wire) {
         waits();
         return;
     }
-    knowsTape();   // now, while the card's room is free: at the landing there is no time to
+    knowsTape();   // now, while the card's room is free: at the landing there is no time
     foundAgain();
     callsOff();   // the last one chosen is the one that comes
     otherGoes();
@@ -312,7 +312,6 @@ void SongLoads::loadBeside(int i, bool wire) {
     if (i < 0) {
         makeFactoryProject(i + kFactoryProjects, next, card_.kits());
     } else {
-        // Read first: a slot that cannot be read changes nothing.
         int missing = 0;
         card_.busy(Toast::Loading);
         n.face = faceOf(i, wire);
@@ -331,8 +330,8 @@ void SongLoads::loadBeside(int i, bool wire) {
     card_.songWaits(&next);
     waits();
 }
-// The song that waits gives up its line; one that has landed comes in whole first. It is still the next one (tick posts
-// it again) until something else is written where it waits. An UNDO called off is not made.
+// The waiting song gives up its line; one that has landed comes in whole first. tick posts it again unless something
+// else is written in its place.
 void SongLoads::callsOff() {
     SongSwapLog& s = tp_.song;
     if (s.waits()) {
@@ -354,7 +353,7 @@ void SongLoads::tick() {
     Next& n = next_;
     otherGoes();
     leftEnds(false);
-    if (s.settled != s.landed) {   // the rest, a piece a hold, before anything can queue a Ground or play the row
+    if (s.settled != s.landed) {   // the rest, a piece per hold, before anything can queue a Ground or play the row
         for (int i = 0; i < songswap::kRestPieces; ++i) {
             const AudioHold hold(engine_);
             songswap::rest(pj_, *s.other, i, s.ground < kGrounds ? s.ground : 0, s.row, s.need);
@@ -414,7 +413,7 @@ void SongLoads::landed() {
     otherLeft();
     undo_.beside.ground = tp_.song.left;
     undo_.settled();
-    undo_.follows();   // the landing is a gesture, and the rest of the song is in it
+    undo_.follows();   // the landing is a gesture, and holds the rest of the song too
     names(n.slot, pj_.name);
     cameFrom(n.slot, n.face);
     undo_.beside.tape = n.tape;
@@ -429,7 +428,6 @@ void SongLoads::landed() {
     p.dirty();
 }
 
-// UNDO or REDO of a song change while playing, when the second project still holds the other song.
 bool SongLoads::canTurnBack(const Undo::Tag& t, bool again) const {
     return besides() && t.kind == Undo::Kind::Song && gesture_ && t.opened == gesture_ && otherIsOld_ == !again &&
         !next_.on && !tp_.song.waits() && tp_.song.settled == tp_.song.landed && !tp_.songKit.on;
@@ -444,7 +442,7 @@ bool SongLoads::turnsBack(const Undo::Tag& t, bool again) {
     next_ = n;
     undo_.songTurns(true);
     tp_.song.ground = tp_.song.left;
-    tp_.song.row = 0;   // looping: where in its row it was is not kept
+    tp_.song.row = 0;   // looping: where it was in its row is not kept
     stages();
     {
         const AudioHold hold(engine_);
@@ -481,8 +479,8 @@ void SongLoads::cameBack(const Next& n) {
     p.dirty();
 }
 
-// The coming song's phrases the bar line brings: its first Ground's, or all where a card the first slot lands could
-// give a lane another. The old song's cards go home on the line, so only the row counts.
+// The phrases the bar line must bring: the first Ground's, or all if a card in the first slot could give a lane
+// another. The old song's cards go home on the line, so only the row counts.
 SongNeed SongLoads::needs(const Project& next, int ground, bool row) const {
     bool card = false;
     if (row)
@@ -490,13 +488,12 @@ SongNeed SongLoads::needs(const Project& next, int ground, bool row) const {
             card |= next.rowEvents[i].what.kind == core::LandKind::CardLand;
     return songswap::needs(pj_, next, ground, card);
 }
-// Set `ground` and `row` first, and call before it is posted: until then nothing else reads this.
+// Set `ground` and `row` first, and call before posting: until then nothing else reads this.
 void SongLoads::stages() {
     SongSwapLog& s = tp_.song;
     const int ground = s.ground < kGrounds ? s.ground : 0;
     s.need = needs(*s.other, ground, s.row);
 }
-// The first kit the song names that the card lacks, or null.
 const char* SongLoads::kitMissing() {
     if (!rowNamesKit(pj_)) return nullptr;
     const KitBank* bank = card_.kits();

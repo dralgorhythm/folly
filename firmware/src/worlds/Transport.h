@@ -1,5 +1,5 @@
-// World zero: the transport, always on, never in a slot, with readings and no hits: BAR = place in the bar, BEAT = a
-// ramp that falls from full at each beat, ENERGY = the host's Energy.
+// World zero: always on, never in a slot, with readings and no hits: BAR = place in the bar, BEAT = a ramp that falls
+// from full at each beat, ENERGY = the host's Energy.
 #pragma once
 #include "worlds/World.h"
 

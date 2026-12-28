@@ -1,7 +1,6 @@
 // Where a value (core/ParamDef.h) sits on its knob's travel. Most travel evenly; a time or a frequency by ratio; an
 // amount heard mostly at one end by squares (kLowFine, kHighFine) or a gentler power (kLowCoarse). core::kDown travels
-// from its top to one over its bottom, which is OFF. Only the hand, a learned controller and the drawn bar come through
-// here: what is stored is the value.
+// from its top to one over its bottom, which is OFF. What is stored is the value.
 #pragma once
 #include <math.h>
 
@@ -10,13 +9,13 @@
 namespace app {
 
 constexpr int kKnobTurn = 128;   // detents end to end, for a knob with more values
-constexpr float kTravelRatio = 400.0f;   // the widest ratio of the ends (a range from 0 has none)
-// for tenths of a millisecond and Hz from 0: under 1 ms or 25 Hz a step is not heard
+constexpr float kTravelRatio = 400.0f;   // a range from 0 has no ratio
+// from 0, tenths of a millisecond and Hz: finer steps are not heard
 constexpr float kShortRatio = 40.0f;
-constexpr int kDarkest = 100;   // Hz: a kOffAtTop low-pass's bottom; under it the sound is gone
+constexpr int kDarkest = 100;   // Hz: a kOffAtTop low-pass's bottom
 constexpr float kCoarsePower = 0.7f;   // the first sixteenth of the turn is a seventh of the range
-constexpr float kSliver = 0.5f / (float)kKnobTurn;   // less than half a detent from an end is the end
-constexpr float kLastOpen = 1.0f - 1.0f / (float)kKnobTurn;   // the brightest a kOffAtTop knob goes before OFF
+constexpr float kSliver = 0.5f / (float)kKnobTurn;   // closer to an end is the end
+constexpr float kLastOpen = 1.0f - 1.0f / (float)kKnobTurn;   // the last before OFF on a kOffAtTop knob
 
 inline bool byRatio(const core::ParamDef& d) {
     return d.show == core::Display::Ms || d.show == core::Display::TenthMs || d.show == core::Display::Hz ||
@@ -33,7 +32,7 @@ inline int travelRank(const core::ParamDef& d, int hi, int v) {
     return d.flags & (core::kOffAtTop | core::kDown) && v <= d.lo ? hi : v;
 }
 
-// `hi`: the knob's top now. 0..1 from lo to hi.
+// 0..1 from lo to `hi`, the knob's top now.
 inline float travelOf(const core::ParamDef& d, int hi, int v) {
     if (hi <= d.lo) return 0.0f;
     if (d.flags & core::kDown) return v <= d.lo ? 0.0f : (float)(hi - v) / (float)(hi - d.lo - 1);
@@ -65,14 +64,13 @@ inline int travelAt(const core::ParamDef& d, int hi, float at) {
     }
     return d.lo + (int)(at * (float)(hi - d.lo) + 0.5f);
 }
-// As a picture shows it: an amount as far along as the knob; a time or a frequency as it is, the scenes place those by
-// ratio.
+// For a picture: a time or a frequency stays as it is (the scenes place those by ratio).
 inline int travelSeen(const core::ParamDef& d, int v) {
     return d.flags & (core::kLowFine | core::kHighFine | core::kLowCoarse)
         ? d.lo + (int)(travelOf(d, d.hi, v) * (float)(d.hi - d.lo) + 0.5f)
         : v;
 }
-// At least one value a detent, however short the time.
+// At least one value a detent.
 inline int travelStep(const core::ParamDef& d, int hi, int v, int detents) {
     if (d.flags & core::kDown) {
         const int n = (v <= d.lo ? hi : v) - detents * (1 + (hi - d.lo - 1) / kKnobTurn);

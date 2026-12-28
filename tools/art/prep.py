@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """prep.py SRC OUT.png [--crop x0,y0,x1,y1] [--colours 16] [--palette hex,hex,...] [--clean 2]
 
-Reduces any picture (a Gemini concept, a scan, a painting) to a backdrop the bake tool accepts: cropped to 16:9, area-averaged down
-to the 320x180 art grid, mapped to at most 16 colours (median cut in RGB, or a fixed --palette such as a style bible's hex list),
-snapped to exact RGB565, cleaned of lone pixels, and scaled 3x nearest to 960x540. No dither is added: a source's own texture is
-kept only where it survives the grid. Then run preview.py and qc.py on OUT.png."""
+Reduces any picture to a backdrop the bake tool accepts: cropped to 16:9, area-averaged to the 320x180 art grid, mapped
+to at most 16 colours (median cut in RGB, or a fixed --palette), snapped to exact RGB565, cleaned of lone pixels, and
+scaled 3x nearest to 960x540. Adds no dither. Then run preview.py and qc.py on OUT.png.
+"""
 import argparse, os, sys
 import numpy as np
 from PIL import Image
@@ -28,7 +28,8 @@ if not o.palette:
 else:
     a = np.asarray(im, float); P = np.array(pal, float)
     idx = ((a[:, :, None, :] - P[None, None]) ** 2).sum(-1).argmin(-1).astype(np.uint8)
-uniq = list(dict.fromkeys(pal)); idx = np.array([uniq.index(c) for c in pal], np.uint8)[idx]; pal = uniq   # two may snap to one RGB565 value
+# two may snap to one RGB565 value
+uniq = list(dict.fromkeys(pal)); idx = np.array([uniq.index(c) for c in pal], np.uint8)[idx]; pal = uniq
 p = Pic([0] * len(pal)); p.pal = pal; p.a = idx
 before = p.orphans(); p.clean(o.clean); p.save(o.out)
 print(f'{o.out}: {len(pal)} colours, lone pixels {before:.3f} -> {p.orphans():.3f}')

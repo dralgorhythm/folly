@@ -2,8 +2,8 @@
 
 #include <algorithm>
 
-// What runs with the audio held. A file of its own because it runs from flash, not from SDRAM with the panel's code
-// (tools/pack_image.py, HELD_MOST).
+// What runs with the audio held: this file runs from flash, not from SDRAM with the panel's code (tools/pack_image.py,
+// HELD_MOST).
 namespace app {
 
 bool KnobHand::place(int& slot, uint32_t& step) const {
@@ -28,14 +28,14 @@ KnobHand::What KnobHand::after() {
     uint8_t* p = reinterpret_cast<uint8_t*>(&pj_);
     const auto one = [&](size_t off, int wide, int was) {
         if (w == NotKept) return;   // what follows from it, such as AUTO's CURVE, stays with it
-        // a card came in the middle: whose change is it?
+        // a card came in the middle
         if (tp_.cards.moved != carded_ && tp_.cards.added(pj_, p + off)) return;
         SongKnob k;
         if (!knobAt(pj_, ground_, off, k)) {
             if (rec) w = NotKept;
             return;
         }
-        if (!temp && tp_.temp.pedal)   // home is where the pedal had it from
+        if (!temp && tp_.temp.pedal)
             for (int i = 0; i < tp_.temp.n; ++i)
                 if (tp_.temp.e[i].off == off && tp_.temp.e[i].put == was) was = tp_.temp.e[i].home;
         if (!temp && !knobs_.turned(k, (uint32_t)off, was, rec)) {
@@ -44,7 +44,7 @@ KnobHand::What KnobHand::after() {
         }
         if (rec) keep(k, valueAt(p + off, wide) - tp_.cards.added(pj_, p + off));
     };
-    // a card came between the look and the hold, and may have moved the guard
+    // a card may have moved the guard since the look
     if (tp_.cards.moved != looked_) turned(temp, rec);
     const size_t rest = parts::groundAt(ground_) + offsetof(Ground, rest);
     if ((!temp || rec) && tp_.pat == ground_ && kits_ == kits() && (tp_.songPlaying || tp_.draft.on)) {
@@ -67,7 +67,7 @@ SongKnob KnobHand::turnBack(bool again, Overlay& over) {
     if (again) moves.again();
     else moves.back();
     SongKnob name{};
-    SongKnob done{core::kNoUnit, MoveKind::Energy, 0xff, 0xff};   // no knob's
+    SongKnob done{core::kNoUnit, MoveKind::Energy, 0xff, 0xff};
     int slot;
     uint32_t step;
     const bool in = place(slot, step), song = in && !tp_.draft.on;
@@ -75,7 +75,7 @@ SongKnob KnobHand::turnBack(bool again, Overlay& over) {
         name = knobOf(m);
         if (name == done) return;
         done = name;
-        SongMove last;   // an earlier slot's still stands, but for a Ground's knob and one the song has set since
+        SongMove last;   // an earlier slot's stands, except a Ground's knob or one the song has set since
         const bool has = in && moves.now(name, last) &&
             (last.slot == slot || !(ofGround(name.kind) || (song && knobNow(pj_.moves, slot, name, step, true).moved)));
         knobs_.returned(name, tp_.pat, has ? &last.value : nullptr, song ? slot : -1, over);
@@ -86,7 +86,7 @@ SongKnob KnobHand::turnBack(bool again, Overlay& over) {
 void MoveTake::back() {
     const uint32_t w = lastWhen();
     int k = n_;
-    for (int i = n_ - 1; i >= 0; --i)   // a knob turned further keeps its place in the list
+    for (int i = n_ - 1; i >= 0; --i)   // a knob turned again keeps its place
         if (when_[i] == w) {
             --k;
             std::rotate(s_ + i, s_ + i + 1, s_ + k + 1);

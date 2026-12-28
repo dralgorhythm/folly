@@ -12,7 +12,7 @@ namespace {
 constexpr int kN = spectrum::kSamples;
 constexpr float kPerMs = spectrum::kRate * 0.001f, kPicture = 33.0f, kUnit = 16000.0f;   // kUnit: 1.0 of a stored shape
 
-struct Sound {   // from the oldest sample to the newest
+struct Sound {
     const int16_t* ring;
     int head;
     float operator[](int i) const { return (float)ring[(head + i) & (kN - 1)] * (1.0f / 32768.0f); }
@@ -47,7 +47,6 @@ float periodOf(const Sound& s) {
     int down = 0;
     while (most >> down > 2047) ++down;   // so that a sum of kSum products fits a word
     for (int i = 0; i < kAll; ++i) y[i] = (int16_t)((y[i] - mean) >> down);
-    // The later stretch stays, the earlier one goes back a place a time.
     const int16_t* const later = y + (kAll - kSum);
     int bb = 1, aa = 1;
     for (int i = 0; i < kSum; ++i) bb += later[i] * later[i], aa += later[i - kShort] * later[i - kShort];
@@ -64,14 +63,14 @@ float periodOf(const Sound& s) {
     }
     if (best < 300.0f) return 0.0f;
     dipped = false;
-    for (int lag = kShort; lag < kLong - 1; ++lag) {   // the first that is nearly as like as the likest
+    for (int lag = kShort; lag < kLong - 1; ++lag) {
         dipped = dipped || like[lag] < 200;
         if (dipped && (float)like[lag] > 0.86f * best && like[lag] >= like[lag + 1]) return (float)(kDown * lag);
     }
     return 0.0f;
 }
 
-// ... of a sound too high or too rough for that: by how often it crosses the middle.
+// For a sound too high or too rough for periodOf: by how often it crosses the middle.
 float periodByCrossings(const Sound& s) {
     constexpr int kOver = 700, kFew = 20, kMany = 170;
     int n = 0;
@@ -135,7 +134,6 @@ void Trace::hear(const int16_t* ring, int head, float dtMs) {
     }
     bright_ += (1.0f - bright_) * eased(dtMs, 48.0f);
 
-    // A hit: the last shape stands until the stretch to be drawn holds only the new one.
     heldMs_ += dtMs;
     if (has_ && loud > 1.5f * before && loud > 0.12f * top_ && waitMs_ <= 0.0f && heldMs_ > 100.0f) {
         waitMs_ = kPicture + fminf(window_, 1400.0f) / kPerMs;
@@ -156,7 +154,6 @@ void Trace::hear(const int16_t* ring, int head, float dtMs) {
     window_ = anew ? wide : window_ * powf(wide / window_, eased(dtMs, 93.0f));
 
     // Where it looks most like the last one drawn, else at its highest rise through the middle.
-    // half of what each point is a mean of, of the page's width: no teeth
     constexpr float kSoft = 23.0f / (float)kWidth;
     const float half = fmaxf(1.5f, window_ * kSoft);
     const int last = kN - 3 - (int)(window_ + half),
@@ -183,7 +180,6 @@ void Trace::hear(const int16_t* ring, int head, float dtMs) {
                 most = l;
                 best = q;
             }
-        // between the samples: a high note's cycle is only a few of them
         const float a = like(best - 1), b = like(best + 1), bend = a + b - 2.0f * most;
         if (bend < -1e-6f) part = fmaxf(-1.0f, fminf(1.0f, 0.5f * (a - b) / bend));
     }

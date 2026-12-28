@@ -1,9 +1,9 @@
-// FILL's Energy: a world hit sounds when its rank is at most the level, a step when the level is inside its window. A
-// Ground rests at its ENERGY knob. FILL lifts to Peak on the last beat before the next bar line, and the line is the
-// drop; still held a step after it, Peak again until let go, then a drop on the next line. Nine dots + FILL drains to
-// Break by the line and stays while held. Let go before the line: back at rest from the next step. Run once a step line
-// in the audio interrupt, from the hold the landing queue delivered (LandKind::Fill), so a tap shorter than a step
-// counts.
+// FILL's Energy. A world hit sounds when its rank is at most the level, a step when the level is inside its window. A
+// Ground rests at its ENERGY knob. FILL climbs to Peak by the last beat before the next bar line and drops on the line;
+// still held a step later, Peak again until let go, then a drop on the next line. Nine dots + FILL drains to Break by
+// the line and stays while held. Let go before the line: back at rest from the next step.
+// Run once a step line in the audio interrupt, on the hold the landing queue delivered (LandKind::Fill), so a tap
+// shorter than a step counts.
 #pragma once
 #include <stdint.h>
 
@@ -14,18 +14,18 @@ namespace app {
 enum EnergyLevel : uint8_t { EN_BREAK, EN_GROUND, EN_LIFT, EN_PEAK };
 static_assert(EN_PEAK == cap::kRanks - 1, "a level for each rank");
 enum FillHold : uint8_t { FH_NONE, FH_FILL, FH_DRAIN };   // nothing, FILL, nine dots + FILL
-// Under FILL each hit is accented, and the bar's last is a ratchet of this many.
+// Under FILL each hit is accented, and the bar's last is this ratchet.
 constexpr int kFillRatchets = 3;
 static_assert(kFillRatchets <= cap::kRatchets, "a ratchet a step can hold");
 
 class EnergyRamp {
    public:
     void reset() { phase_ = Rest; }
-    // `place` steps into the Ground. Returns this step's level.
+    // `place`: steps into the Ground. Returns this step's level.
     uint8_t step(uint32_t place, uint8_t hold, uint8_t rest) {
         if (rest > EN_PEAK) rest = EN_PEAK;
         if (left_) --left_;
-        const bool line = left_ == 0;   // the line they aim at
+        const bool line = left_ == 0;   // the line aimed at
         const bool onBar = place % cap::kStepsPerBar == 0;
         switch (phase_) {
             case Rest: break;
@@ -52,7 +52,7 @@ class EnergyRamp {
                 break;
         }
         if ((phase_ == Finish || phase_ == Return) && onBar) phase_ = Rest;   // the drop, or the way back
-        if (phase_ == Rest && hold != FH_NONE) {   // aim at the next line after this step, even one step away
+        if (phase_ == Rest && hold != FH_NONE) {   // aim at the next line, even one step away
             phase_ = hold == FH_FILL ? Rise : Sink;
             span_ = left_ = (uint8_t)(cap::kStepsPerBar - place % cap::kStepsPerBar);
         }
@@ -67,7 +67,7 @@ class EnergyRamp {
    private:
     enum Phase : uint8_t { Rest, Rise, Dropped, Plateau, Finish, Sink, Floor, Return };
     uint8_t level(uint8_t rest) const {
-        const int k = span_ - left_;   // since the press (0 on its step)
+        const int k = span_ - left_;   // since the press
         switch (phase_) {
             case Rise: {   // even steps up to the last beat
                 if (rest >= EN_PEAK || left_ <= cap::kStepsPerBeat) return EN_PEAK;

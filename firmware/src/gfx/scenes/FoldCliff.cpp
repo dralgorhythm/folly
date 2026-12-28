@@ -5,7 +5,7 @@
 #include "gfx/scenes/EffectScenes.h"
 
 // CREASE's place. The rock is a sheet worked out for each picture, a column at a time: what lies `q` art pixels under
-// the turf is pushed up by how far that column is folded, less the deeper it lies; its slope then is how light it is.
+// the turf is pushed up by how far that column is folded, less the deeper it lies; its slope is how light it is.
 namespace gfx::scenes {
 namespace {
 
@@ -15,7 +15,6 @@ constexpr int kAcross = kWidth / kPx, kHalf = kAcross / 2, kFrom = 42, kRows = 1
 constexpr int kNose = 80, kSea = 141, kFold0 = 97, kFold1 = 257;
 // the house's ground is level; no rock lies deeper
 constexpr int kHouse0 = 272, kHouse1 = 294, kDeep = 104;
-// the goat's way from crest to crest; a hit's from the sea inland
 constexpr float kLeapMs = 267.0f, kLateMs = 70.0f;
 // the rock's six, dark to light
 enum Ink : uint8_t { CLEAR, LANE, LIT, SHADE, ROCK, TURF = ROCK + 6, INK, SHOAL, DEEP, kInks };
@@ -28,7 +27,6 @@ constexpr struct {
 } kBeds[] = {{0, 0}, {4, 8}, {18, -19}, {26, 6}, {44, -19}, {53, 0}, {255, 0}};
 
 // The goat, in letters: h horns, w wool, s shade, k eye and hooves, c its scarf (the lane's colour)
-// its sheet, where on it its ground is, how long it is
 constexpr int kFly = 5, kGoatW = 32, kGoatH = 34, kGoatX = 9, kGoatY = 24, kLong = 14;
 constexpr uint64_t row(const char* s) {
     uint64_t v = 0;
@@ -70,7 +68,7 @@ struct State {
     // how folded it is, and was: the newest first, and how long each lasted
     float up, level[4], ms[4];
     int crest;   // the goat's
-    float leap, fromX, fromY;   // 0..1 of its way to `to`; and where it set off
+    float leap, fromX, fromY;
     int to;
     int head;
     bool right, tip;
@@ -79,13 +77,7 @@ State gState;
 SheetRoom gSheet((size_t)kHalf*(kRows + 1)), gGoatSheet((size_t)(kGoatW / 2) * (kGoatH + 1));
 Backdrop gRock, gGoat;
 
-float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
-float soft(float v) {
-    v = unit(v);
-    return v * v * (3.0f - 2.0f * v);
-}
-
-// At rest, art pixels: its top at a column, its nose at a row (as tools/art/fold_cliff.py)
+// At rest, art pixels: its top at a column, its nose at a row
 float topAt(int x) {
     if (x >= kHouse0 && x < kHouse1) x = kHouse0;
     const float in = (108.0f - (float)x) * (1.0f / 24.0f), d = ((float)x - 108.0f) * (1.0f / 212.0f);
@@ -109,8 +101,7 @@ float crestX(int crest, const State& s) {
 void foldCliff(Canvas& cv, uint32_t lane, bool opened, float dtMs, const Crease& to, const Moves& moves) {
     State& s = gState;
     const float way = opened ? 1.0f : 1.0f - powf(0.62f, dtMs * 0.03f);
-    for (int i = 0; i < 7; ++i) (&s.folds)[i] += ((&to.folds)[i] - (&s.folds)[i]) * way;   // the knobs
-    // rock takes an eighth of a second to come up, and lies down slowly
+    for (int i = 0; i < 7; ++i) (&s.folds)[i] += ((&to.folds)[i] - (&s.folds)[i]) * way;
     const float most = (to.now > 0.0f ? 0.0078f : 0.001f) * dtMs, by = to.now - s.up;
     s.up = opened ? to.now : s.up + (by > most ? most : by < -most ? -most : by);
     constexpr int kKept = 4;
@@ -165,7 +156,6 @@ void foldCliff(Canvas& cv, uint32_t lane, bool opened, float dtMs, const Crease&
         // the goat's is the tallest
         const float big = 0.80f + 0.06f * sinf(u * 9.0f + 1.0f) + 0.20f * near_ -
             0.16f * soft((goatAt - (float)x - 16.0f) * (1.0f / 30.0f));
-        // HALF
         const float which = fminf(floorf(un), (float)(last > 0 ? last : 0)) - number, two = (which + 1.0f) * 0.5f,
                     odd = fabsf(2.0f * (two - floorf(two)) - 1.0f);
         const float k =
@@ -174,7 +164,7 @@ void foldCliff(Canvas& cv, uint32_t lane, bool opened, float dtMs, const Crease&
     }
     const auto ridge = [&](int x) { return -((rise[x] - top[x]) >> 6); };   // the first row of its rock
 
-    // how much of the push gets to each depth; KEEP LOW: none to the beds by the water. This and light below in 256ths
+    // how much of the push gets to each depth; KEEP LOW: none to the beds by the water. 256ths, as light below
     int16_t push[kDeep + 1], shade[kSea], glow[28];
     int16_t beds[kDeep + 1];
     uint8_t nose[kSea];
@@ -185,14 +175,13 @@ void foldCliff(Canvas& cv, uint32_t lane, bool opened, float dtMs, const Crease&
         while (q >= kBeds[bed + 1].from) ++bed;
         beds[q] = (int16_t)(8 * kBeds[bed].light + (bed && q < kBeds[bed].from + 2 ? 200 : 0));
     }
-    const float climb = 40.0f + (float)(kSea - 16) * s.tone;   // TONE: shade climbs out of the water
+    const float climb = 40.0f + (float)(kSea - 16) * s.tone;
     for (int y = kFrom; y < kSea; ++y) {
         nose[y] = (uint8_t)noseAt(y);
         shade[y] = (int16_t)(256.0f *
                              (2.55f - 1.8f * soft(((float)y - climb + 9.0f) * (1.0f / 18.0f)) - 0.5f * (1.0f - s.tone) -
                               0.6f * unit((float)(y - 124) * (1.0f / 17.0f))));
     }
-    // how far in the last light gets
     for (int i = 0; i < 28; ++i) glow[i] = (int16_t)(486.0f * expf(-(float)(i * i) * (1.0f / 81.0f)));
 
     uint8_t* const px = gSheet.px();
@@ -210,7 +199,6 @@ void foldCliff(Canvas& cv, uint32_t lane, bool opened, float dtMs, const Crease&
         const int first = ridge(x) > kFrom ? ridge(x) : kFrom, fringe = 4 + (x * 5 % 7 + x * 3 % 4) / 3;
         const auto rowOf = [&](int q) { return t0 + 64 * q - (r * push[q] >> 8); };
         int q = 0, next = rowOf(1), slope = 0;
-        // the still land's beds tilt a little
         const int dip = x < kFold1 ? 0
                                    : nearest(soft((float)(x - kFold1) * (1.0f / 24.0f)) *
                                              (0.11f * (float)(x - kFold1) + 1.6f * sinf((float)x * 0.13f)));
@@ -227,10 +215,9 @@ void foldCliff(Canvas& cv, uint32_t lane, bool opened, float dtMs, const Crease&
             int c;
             if (y == first)
                 c = slope > 48 && (float)y < climb + 4.0f ? ROCK + 5 : slope > -97 && s.tone > 0.3f ? ROCK + 2 : TURF;
-            else if (q < fringe) c = q < 4 && y > first + 1 && slope < -170 ? ROCK : TURF;   // the turf is four deep
+            else if (q < fringe) c = q < 4 && y > first + 1 && slope < -170 ? ROCK : TURF;
             else {
                 static constexpr uint8_t kDots[2][2] = {{99, 157}, {138, 118}};   // where two bands meet
-                // glow's
                 int t = shade[y] + slope + beds[q + dip < kDeep ? q + dip : kDeep] + (in < 28 ? glow[in] : 0);
                 t = t < 0 ? 0 : t > 1277 ? 1277 : t;
                 c = ROCK + (t >> 8) + ((t & 255) > kDots[x & 1][y & 1]);
@@ -264,12 +251,11 @@ void foldCliff(Canvas& cv, uint32_t lane, bool opened, float dtMs, const Crease&
         b.h = h + 1;
         b.art = kPx;
         b.live = true;
-        ++b.hash;   // another picture
+        ++b.hash;
     };
     show(gRock, px, kAcross, kRows, kColours, kInks);
     cv.figure(kNose / 2 * 2 * kPx, kFrom * kPx, kAcross - kNose, kRows, gRock, kNose, 1, lane, 0);
 
-    // The goat: where the ground falls away under a hoof it draws its feet together
     const int g = nearest(crestX(s.to, s));
     const float stands =
                     unit(levelAt(kLateMs * ((float)g - (float)kFold0) * (1.0f / (float)(kFold1 - kFold0))) * s.wet),
@@ -316,12 +302,12 @@ void foldCliff(Canvas& cv, uint32_t lane, bool opened, float dtMs, const Crease&
             const int x = right ? kLong - 1 - foot.x : foot.x, under = ridge(g - 7 + x) - (int)gy,
                       to0 = under < 4 ? under : 4;
             for (int j = 0; j < to0; ++j) dot(x, j, foot.c);
-            dot(x, to0 > 0 ? to0 - 1 : -1, 7);   // its hoof
+            dot(x, to0 > 0 ? to0 - 1 : -1, 7);
         }
     part(kBody, kBodyRows, 0, y - 6, kLong);
     const int head = aloft ? 0 : s.head;
     part(kHeads[head], kHeadRows, kHeadAt[head].x, y + kHeadAt[head].y, right ? kLong - 1 : 0);
-    for (int i = 0; i < (head < 2 ? kFly : 0); ++i) {   // the scarf's end hangs, and flies in a leap
+    for (int i = 0; i < (head < 2 ? kFly : 0); ++i) {
         const int out = aloft ? 5 + i : 5 + i / 3, down = aloft ? -(i * 5 % 7 == 3) : i,
                   x = right ? kLong - 1 - out + kHeadAt[head].x * -1 : kHeadAt[head].x + out;
         for (int j = 0; j < 2; ++j) dot(x, y + kHeadAt[head].y + 6 + down + j, 1);

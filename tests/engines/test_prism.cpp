@@ -9,6 +9,7 @@
 #include "../core/IdList.h"
 #include "EngineHost.h"
 #include "audio/WaveBanks.h"
+#include "core/Crc32.h"
 #include "Measure.h"
 #include "engines/Prism.h"
 #include "engines/PrismGrit.h"
@@ -71,7 +72,7 @@ constexpr double kGoldenSec = 0.2;
 
 static float tailOf(const int16_t* v) {
     alignas(16) unsigned char patch[cap::kPatchBytes];
-    HitCtx ctx{kSr, nullptr, nullptr, nullptr};
+    HitCtx ctx{kSr};
     prism::kDesc.compile(v, ctx, patch);
     return prism::kDesc.tail(patch);
 }
@@ -555,7 +556,7 @@ static void testChord() {
     const std::vector<int16_t> hv = preset("HYPER");
     alignas(16) unsigned char patch[cap::kPatchBytes];
     alignas(16) unsigned char voice[3][cap::kVoiceBytes] = {};
-    HitCtx ctx{kSr, nullptr, nullptr, nullptr};
+    HitCtx ctx{kSr};
     prism::kDesc.compile(hv.data(), ctx, patch);
     const int8_t notes[3] = {60, 63, 67};
     void* vs[3];
@@ -885,29 +886,29 @@ static void testBank() {
     MemNpk m;
     m.b.assign(table + WaveBanks::kSectionBytes, 0);
     std::memcpy(m.b.data(), "NPK1", 4);
-    npkWr16(m.b.data() + 4, 1);
-    npkWr16(m.b.data() + 6, 1);
-    npkWr32(m.b.data() + 8, (uint32_t)m.b.size());
+    core::wr16(m.b.data() + 4, 1);
+    core::wr16(m.b.data() + 6, 1);
+    core::wr32(m.b.data() + 8, (uint32_t)m.b.size());
     uint8_t* e = m.b.data() + kNpkHeader;
     std::memcpy(e, "BANK", 4);
-    npkWr32(e + 4, table);
-    npkWr32(e + 8, WaveBanks::kSectionBytes);
+    core::wr32(e + 4, table);
+    core::wr32(e + 8, WaveBanks::kSectionBytes);
     uint8_t* h = m.b.data() + table;
-    npkWr16(h, id);
+    core::wr16(h, id);
     h[2] = WaveBanks::kFrames;
-    npkWr16(h + 4, WaveBanks::kLen);
+    core::wr16(h + 4, WaveBanks::kLen);
     const double A = 16000.0, kPi = 3.14159265358979;
     const float un = (float)(1.0 / (6.0 * kPi * A));   // the integral of sin(2 pi 3 x) is (1 - cos) / (6 pi)
     uint32_t ub;
     std::memcpy(&ub, &un, 4);
-    npkWr32(h + 8, ub);
+    core::wr32(h + 8, ub);
     uint8_t* q = h + WaveBanks::kHeadBytes;
     for (int f = 0; f < WaveBanks::kFrames; ++f)
         for (int k = 0; k < WaveBanks::kStride; ++k)
-            npkWr16(q + 2 * (f * WaveBanks::kStride + k),
-                    (uint32_t)(int16_t)std::lround(A * (1.0 - std::cos(2.0 * kPi * 3.0 * k / WaveBanks::kLen))));
-    npkWr32(h + 12, ~npkCrcUpdate(0xFFFFFFFFu, q, WaveBanks::kSampleBytes));
-    npkWr32(m.b.data() + 12, ~npkCrcUpdate(0xFFFFFFFFu, m.b.data() + 16, m.b.size() - 16));
+            core::wr16(q + 2 * (f * WaveBanks::kStride + k),
+                       (uint32_t)(int16_t)std::lround(A * (1.0 - std::cos(2.0 * kPi * 3.0 * k / WaveBanks::kLen))));
+    core::wr32(h + 12, core::crc32(q, WaveBanks::kSampleBytes));
+    core::wr32(m.b.data() + 12, core::crc32(m.b.data() + 16, m.b.size() - 16));
     WaveBanks& w = *new WaveBanks;
     const int16_t ids[] = {id};
     CHECK(w.attach(&m) == 1);
@@ -1193,6 +1194,5 @@ int main() {
     testSubInv();
     testFilter2();
     testGrit();
-    std::printf("prism: %d checks, %d failed\n", gChecks, gFail);
-    return gFail ? 1 : 0;
+    return done();
 }

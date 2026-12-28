@@ -4,17 +4,16 @@
 #include "core/Capacity.h"
 #include "gfx/Canvas.h"
 
-// What stands still snaps to the art grid; what moves snaps only its shape and sits on whole screen pixels (3 px steps
-// at 30 frames a second stutter). Integer only, and as few Canvas commands as it can be: a face's commands share the
-// frame's arena.
+// What stands still snaps to the art grid; what moves snaps only its shape and sits on whole screen pixels, as 3 px
+// steps stutter. Few Canvas commands: a face shares the frame's arena.
 namespace gfx {
 namespace art {
 
-constexpr int kPx = 3;   // screen pixels a side of an art pixel (gfx/Backdrop.h)
+constexpr int kPx = 3;   // screen pixels a side
 
 inline int snap(int v) { return (v >= 0 ? (v + kPx / 2) : (v - kPx / 2)) / kPx * kPx; }
 
-// Radius r in screen px: the art pixels whose centres lie in it. `moving`: its centre is not snapped to the art grid.
+// The art pixels whose centres lie within r (screen px). `moving`: the centre is not snapped to the art grid.
 inline void disc(Canvas& c, int cx, int cy, int r, uint32_t col, int alpha = 255, bool moving = false) {
     int n = (r + kPx / 2) / kPx;
     if (n < 1) n = 1;
@@ -42,12 +41,12 @@ inline void dots(Canvas& c, int xa, int ya, int xb, int yb, int gap, uint32_t co
     for (int i = 0; i <= n; ++i) c.fill(snap(xa + dx * i / n), snap(ya + dy * i / n), size, size, col, alpha);
 }
 
-// The smear behind a thing that moves fast, over the `len` px it has just come, from its tail at (x, y middle); `dir`
-// is the way it goes, +1 right. Without it such a thing is seen in two places.
-constexpr int kSmearTicks = cap::kTicksPerStep / 3;   // how far back it reaches: about one picture at 130 BPM
+// The smear behind a fast thing, over the `len` px it has just come, from its tail at (x, y middle); `dir`: +1 moves
+// right.
+constexpr int kSmearTicks = cap::kTicksPerStep / 3;   // about one picture at 130 BPM
 inline void smear(Canvas& c, int x, int y, int dir, int len, int h, uint32_t col) {
     constexpr int kFades = 3;
-    if (len < 3 * kPx) return;   // slow enough to follow without one
+    if (len < 3 * kPx) return;   // slow enough to follow
     for (int k = 0; k < kFades; ++k) {
         const int from = len * k / kFades, w = len * (k + 1) / kFades - from;
         c.fill(dir > 0 ? x - from - w : x + from, y - h / 2, w, h, col, 170 - 55 * k);

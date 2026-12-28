@@ -1,46 +1,41 @@
 #!/usr/bin/env python3
-"""What a block costs on the board, with the time it waits for memory: every song that ships, by estimate, without a card.
+"""An estimate of what every shipped song costs a block on the board, waits for memory included.
 
-    tools/board_cost.py [FIRMWARE_BUILD] [--blocks N]        a table: every Starter, the demo song, the stress song and the full mix,
-                                                             with the kit and samples a player with the card hears
-    ... --bare                                               ... or on the factory kits, as without a card: 3 to 30 points less, so never what a song costs a player
-    tools/board_cost.py [FIRMWARE_BUILD] --rows 0 1 15       the same for a few of them, under a minute
-    tools/board_cost.py [FIRMWARE_BUILD] --slots 3           ... with CRUSH, DELAY and ROOM in the slots of that many lanes, WET at a half
-    tools/board_cost.py [FIRMWARE_BUILD] --slots 4 --fx AMP ROOM ROOM --control --blocks 40000    ... or others, and as a player hears it: the load
-                                                             control on, how many blocks came late all the same, and how much of the effects was left
-    ... --control --ahead                                    ... spending the block made ahead (DBOY_AUDIO_AHEAD), as the firmware does
-    ... --slots 4 --control --ahead --knobs                  ... and with what no Starter does: LOW CUT, TILT and WIDTH up on ten lanes, DIFFUSION, LOOP IN and the mix's four gold Movers
-    tools/board_cost.py [FIRMWARE_BUILD] --as-card           ... as a card's SONGS part plays them, 30 s each with FILL held from the middle on: only this may be set beside a card's log (load_max, load_avg),
-                                                             and with a build that has DBOY_BOARD_SESSION and DBOY_SEQ_CYCLES on, as a card's has: its clocks cost 1 to 2 points. With --why, a block of that table
-    ... --cold                                               ... each block starting with no code in the cache, as after a main loop that ran much of its own.
-                                                             The board lies between this and the table without it: for where code runs from, look at both
-    tools/board_cost.py [FIRMWARE_BUILD] --starters [BASE]   each Starter's dearest block played as with --as-card, exit 1 over STARTER_MOST: three minutes, or
-                                                             only those whose song or kit differs from commit BASE (CI does it: tools/starters.py, Dense). Each on its card kit, as a player with the card hears it
-    tools/board_cost.py [FIRMWARE_BUILD] --kits [BASE]       each card kit's dearest block over its own Starter and over KIT_SONGS, exit 1 over KIT_MOST (CI's compiler can say a point more): six minutes,
-                                                             or only the kits that differ from commit BASE, their presets included (CI does it)
-    tools/board_cost.py [FIRMWARE_BUILD] --watch FILE        the dearest block of WATCHED against FILE's, which it writes anew: a rise of more than RISE is a warning
-                                                             with the commits since, a block that would come late exits 1 (main's run in CI does it, #1538)
-    tools/board_cost.py [FIRMWARE_BUILD] --why ROW BLOCK     which code ran and waited, and for which data, in one block (rows and blocks as printed)
-    tools/board_cost.py [FIRMWARE_BUILD] --why ROW mean      ... in the average block of the song: what decides how much more fits
-    tools/board_cost.py [FIRMWARE_BUILD] --itcm              choose the functions that run from ITCM and write firmware/platform/itcm_functions.ld: those
-                                                             the songs' dearest blocks wait for, with and without effects. About ten minutes; then
-                                                             tools/gen_itcm.py says what the list does to each engine, World and effect alone
-    tools/board_cost.py [FIRMWARE_BUILD] --order             lay the rest of the busy functions out in flash and write firmware/platform/code_order.ld: the order that has a song's
-                                                             own fight least over the instruction cache. Two minutes, no instruction more. It ages in
-                                                             a few merges: made last, for the build a release is cut from (docs/RELEASE.md)
+    tools/board_cost.py [FIRMWARE_BUILD] [--blocks N]    a table: every Starter, the demo song, the stress song and the
+                                                         full mix, with a full card's kits and samples
+    ... --bare             on the factory kits, as without a card: 3 to 30 points less
+    ... --rows 0 1 15      only these rows
+    ... --slots 3          with CRUSH, DELAY and ROOM in the slots of that many lanes, WET at a half
+    ... --slots 4 --fx AMP ROOM ROOM    with other effects there
+    ... --control          the load control on: also how many blocks came late and how much of the effects was left
+    ... --control --ahead  spending the block made ahead (DBOY_AUDIO_AHEAD), as the firmware does
+    ... --slots 4 --control --ahead --knobs    also LOW CUT, TILT and WIDTH up on ten lanes, DIFFUSION, LOOP IN and four
+                           Movers on the mix
+    ... --as-card          as a card's SONGS part plays them, 30 s each, FILL held from the middle on. Only this
+                           compares with a card's log, and only with DBOY_BOARD_SESSION and DBOY_SEQ_CYCLES on in the
+                           build. With --why, a block of that table
+    ... --cold             each block starts with no code in the cache, as after a busy main loop. The board lies
+                           between this and the table without it: to judge where code runs from, look at both
+    ... --starters [BASE]  each Starter's dearest block, played as --as-card; exit 1 over STARTER_MOST. With BASE, only
+                           those whose song or kit differs from that commit
+    ... --kits [BASE]      each card kit's dearest block over its own Starter and KIT_SONGS; exit 1 over KIT_MOST (CI's
+                           compiler can say a point more). With BASE, only kits that differ, their presets included
+    ... --watch FILE       the dearest block of WATCHED against FILE's, which it rewrites: a rise over RISE warns and
+                           names the commits since; exit 1 when a block would come late
+    ... --why ROW BLOCK    which code ran and waited, and for which data, in one block of the table; ROW mean: on
+                           average
+    ... --itcm             choose the functions that run from ITCM and write firmware/platform/itcm_functions.ld (ten
+                           minutes); then see tools/gen_itcm.py
+    ... --order            lay out the other busy functions in flash against instruction cache conflicts and write
+                           firmware/platform/code_order.ld. It ages in a few merges: made last before a release
 
-tools/qemu_kernels.py counts instructions, which is right for comparing two versions of a loop. It cannot see that a loop waits for SDRAM: on the
-board PLATE spent two thirds of its time there. This plays whole songs (tests/qemu/board.cpp) through a model of the M7's caches
-(tests/qemu/boardmem.c), with the instrument, the project, the stack, and the ITCM list where the board has them. FIRMWARE_BUILD's own image says where
-the ordered code and the code in RAM_D1 to D3 lie, for the cache's sets are chosen by address.
+It plays whole songs (tests/qemu/board.cpp) through a model of the M7's caches (tests/qemu/boardmem.c). FIRMWARE_BUILD
+(default firmware/build) says where the ordered code and the code in RAM_D1 to D3 lie: the address picks the cache set.
 
-COSTS below were fitted to 26 timings of cards K7 and K10: 10% off on average, up to a third on the small parts. Trust a
-difference between two builds more than one number, and a card more than either. Room is what could still be added to every block: `alone` before the
-dearest block takes 93%, late in a build that makes no block ahead (there the load control acts at 85 to 90%, cost/Governor.h), and `ahead` before a block is late or the sound takes 75% of the
-processor. A line of code from RAM_D1 costs what a line of data from there does, one memory over one bus: no card has timed it by itself. RAM_D2's and
-RAM_D3's cost what flash's do (card K16). Sound is made one block ahead (DBOY_AUDIO_AHEAD), so a block over its own time borrows from the next.
-
-FIRMWARE_BUILD (default firmware/build) as for qemu_kernels.py. About three minutes on four cores.
+COSTS are fitted to timings on the board: 10% off on average, up to a third on the small parts. Trust a difference
+between two builds more than one number, and a card more than either. Room is what could still be added to every block:
+`alone` before the dearest takes 93%, `ahead` before a block is late or the sound takes 75% of the processor. Code in
+RAM_D1 is taken to cost what data there does (not timed); in RAM_D2 and RAM_D3, what flash does.
 """
 import argparse, bisect, collections, json, os, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -50,40 +45,43 @@ import starters
 from gen_itcm import ALIGN, ITCM_LD, write_list
 from mem_ratchet import itcm_budget
 
-COSTS = {"insn": 1.4, "sdram.load": 130, "sdram.store": 130, "sdram.back": 20, "axi.load": 15, "axi.store": 15, "axi.code": 15, "flash": 60}   # cycles
+# cycles
+COSTS = {"insn": 1.4, "sdram.load": 130, "sdram.store": 130, "sdram.back": 20, "axi.load": 15, "axi.store": 15, "axi.code": 15, "flash": 60}
 BLOCK = 520e6 * 32 / 44100
-LATE, AHEAD = 0.93, 0.75   # of a block: one that has only its own time; the mean over a quarter of a second
+LATE, AHEAD = 0.93, 0.75  # of a block: with only its own time; the mean over a quarter of a second
 QUARTER = 344              # blocks
-DEMO_SONG, FIRST_STARTER = 2, 3          # their rows (tests/qemu/board.cpp Row)
-CARD_BLOCKS, CARD_FILL = 41344, 20672    # 30 s, and the block FILL goes down in: a part of a card's SONGS (firmware/src/board/SessionParts.cpp)
+DEMO_SONG, FIRST_STARTER = 2, 3  # rows of tests/qemu/board.cpp Row
+# 30 s, and the block FILL goes down in (firmware/src/board/SessionParts.cpp, SONGS)
+CARD_BLOCKS, CARD_FILL = 41344, 20672
 STARTER_BLOCKS = 19000     # four bars of the slowest Starter, 72 BPM
-# % of a block for a Starter on its card kit with no effect added, played as a card plays it: 30 s are its tune twice, and the bar where it begins again has the last one's
-# tails under it; a player holds FILL, which adds up to 13 points (WARP AND WEFT). Over it a song leaves little for what a player adds (#1456). It was 70 without FILL.
+# % of a block for a Starter played as --as-card with no effect added, so that there is room for a player's.
 STARTER_MOST = 75
-# What a song may take instead, 2 points over what it takes. All three have LAMP, CREASE or SINGER in their kit (#1612), and KITE SEASON's movers go by other lanes' hits (#2069).
-# With twelve effects on top (`--as-card --slots 4 --fx AMP ROOM ROOM --control --ahead`) none has a late block, and the load control rests something only in KITE SEASON: there one dear
-# block borrows from the next. RUSH HOUR's is one block in eight bars, where its four-bar tune begins again; its stab leans 2 to stay out of that block (88% on the line, without FILL).
+# What a song may take instead, 2 points over what it takes. With twelve effects on top (`--as-card --slots 4 --fx AMP
+# ROOM ROOM --control --ahead`) none has a late block.
 STARTER_MORE = {"KITE SEASON": 84, "RUSH HOUR": 80, "LEMON SODA": 84}
 
-KIT_SONGS = ("S01", "S14")   # PORCH LIGHT and VENDING MACHINE: chords in every pad lane, and the most notes a second
-WATCHED = ("FULL MIX", "MIRROR BALL", "VENDING MACHINE", ("TAPE CHASE", "S17"))   # everything at once, two full Starters, and a card kit over its Starter
-RISE = 2                   # points of a block: a new layout of the code alone moves a song by about one
-KIT_MOST = 100 * LATE      # % of a block: a player lays any kit over any song, and what a Starter's own limit leaves for effects a kit has already spent
+KIT_SONGS = ("S01", "S14")  # chords in every pad lane; the most notes a second
+# everything at once, two full Starters, and a card kit over its Starter
+WATCHED = ("FULL MIX", "MIRROR BALL", "VENDING MACHINE", ("TAPE CHASE", "S17"))
+RISE = 2  # points of a block: a new layout of the code alone moves a song by about one
+KIT_MOST = 100 * LATE  # % of a block: a player lays any kit over any song
 
 
-# --itcm: the songs as they ship, and with effects in the slots of four lanes; what each counts. ALIGN bytes are allowed for each function.
+# --itcm: (weight, lanes with effects, the effects)
 ITCM_PLAYED = ((0.6, 0, ()), (1.0, 4, ("AMP", "ROOM", "ROOM")), (0.7, 4, ("CRUSH", "DELAY", "CHORUS")))
-ITCM_DEAREST, ITCM_BLOCKS = 24, 3000      # of a song's blocks, how many count, and how many it plays
-ITCM_ROUNDS = (0.60, 0.78, 0.90, 1.0)     # of the budget: what moved changes which lines collide, so the rest is picked again from what still waits
-ITCM_KEPT = ("_ZN7engines5prism12_GLOBAL__N_16renderEPKPviPKvRKNS_5ModInEPfSA_i",   # PRISM's voice: card K15 timed its lanes 20% dearer without it, which the model can't see (AMP's outer function gained nothing here on K17, #1176)
-             "_ZN5audio10Instrument12updateMoversEi", "_ZN5audio11EngineLanes4swayERNS0_4LaneEPKfS4_PfS5_i")   # every lane, every block: a point of KITE SEASON
+ITCM_DEAREST, ITCM_BLOCKS = 24, 3000  # blocks of a song: how many count, how many it plays
+ITCM_ROUNDS = (0.60, 0.78, 0.90, 1.0)  # of the budget: a move changes which lines collide, so the rest is picked again
+# PRISM's voice: the board times its lanes 20% dearer without it, which the model can't see
+ITCM_KEPT = ("_ZN7engines5prism12_GLOBAL__N_16renderEPKPviPKvRKNS_5ModInEPfSA_i",
+             # every lane, every block
+             "_ZN5audio10Instrument12updateMoversEi", "_ZN5audio11EngineLanes4swayERNS0_4LaneEPKfS4_PfS5_i")
 
 
-# --order: how much of a song is played and looked at, how many orders are tried from how many starts
+# --order: blocks of a song played and looked at, orders tried, starts
 ORDER_BLOCKS, ORDER_LOOKED, ORDER_TURNS, ORDER_SEEDS = 3000, 40, 300_000, 4
 CODE_ORDER = os.path.join(qk.ROOT, "firmware/platform/code_order.ld")
 RAM_CODE = ("_sd1code", "_ed1code", "d1_code_choice.ld"), ("_sd2code", "_ed2code", "d2_code_choice.ld"), ("_sd3code", "_ed3code", "d3_code_choice.ld")
-CACHE_WAY = 16384   # bytes: two addresses so far apart share a set of the instruction cache
+CACHE_WAY = 16384  # bytes: addresses this far apart share a set of the instruction cache
 
 
 def firmware_symbols(build):
@@ -93,8 +91,8 @@ def firmware_symbols(build):
 
 
 def layout(at):
-    """qemu_kernels.LINKER with the board's fast memories: DTCM apart from the rest, the ITCM list in one piece, and the ordered code and RAM_D1 to D3's in the
-    sets of the instruction cache where the firmware (its symbols: `at`) has them."""
+    """qemu_kernels.LINKER with the board's fast memories: DTCM apart, the ITCM list in one piece, and the ordered code
+    and RAM_D1 to D3's in the instruction cache sets where the firmware (its symbols: `at`) has them."""
     out = qk.LINKER
     placed = " ".join(f". = ALIGN({CACHE_WAY}) + {at[first] % CACHE_WAY}; {first}0 = .; INCLUDE {name} {first}1 = .;" for first, name in [(first, name) for first, _, name in RAM_CODE] + [("_sorder", "code_order.ld")])
     for was, now in (("ORIGIN = 0x20000000, LENGTH = 4M", "ORIGIN = 0x20000000, LENGTH = 3M DTCM (rwx) : ORIGIN = 0x20300000, LENGTH = 1M"),
@@ -172,7 +170,7 @@ def kept_up(blocks, more, ahead):
 
 
 def late(blocks, ahead):
-    """How many blocks were not there when they began to play."""
+    """How many blocks were not ready when they began to play."""
     if not ahead:
         return sum(c > LATE * BLOCK for c in blocks)
     done = n = 0
@@ -191,7 +189,7 @@ def room(blocks, ahead):
 
 
 def lane_effects(names):
-    """--fx's names as core/Id.h's numbers, three of them, an empty slot being 0."""
+    """--fx's names as core/Id.h's numbers, three of them; an empty slot is 0."""
     ids = {n.upper(): i for n, i in re.findall(r"constexpr UnitId Lane(\w+) = (\d+);", open(os.path.join(qk.ROOT, "firmware/src/core/Id.h")).read())}
     if wrong := [n for n in names if n not in ids]:
         sys.exit(f"no lane effect {', '.join(wrong)}: {', '.join(ids)}")
@@ -202,7 +200,7 @@ WHY_MEAN = 400   # blocks
 
 
 def on_card(board, tmp):
-    """What the harness plays for the demo and each Starter that names a card kit, {row: its arguments}: the song as a player with the card hears it, its samples included."""
+    """{row: the harness's arguments} for the demo and each Starter that names a card kit, with the card's samples."""
     card_kits, presets, src, kits = kit_source(board)
     kits, songs = {k["name"]: k for k in kits}, {}
     for i, c in enumerate(starters.starters(json.load(open(starters.DECK)))):
@@ -241,7 +239,8 @@ def table(board, blocks, rows, slots, control, cards={}, knobs=0, fill=0):
 
 
 def changed_starters(base):
-    """The rows of the Starters whose brief or kit is not what commit `base` has: all of them if a phrase changed, as a brief only names it."""
+    """The rows of the Starters whose brief or kit differs from commit `base`: all if a phrase changed, as a brief only
+    names it."""
     was = lambda path: json.loads(subprocess.run(["git", "show", f"{base}:{os.path.relpath(path, qk.ROOT)}"], cwd=qk.ROOT, capture_output=True, text=True, check=True).stdout)
     now = lambda path: json.load(open(path))
 
@@ -250,7 +249,8 @@ def changed_starters(base):
         card = {k["name"]: k for k in get(os.path.join(qk.ROOT, "content/kits/card.json"))["kits"]}
         return [(c["brief"], kits[c["brief"]["kit"]], card.get(c["brief"].get("card_kit"))) for c in starters.starters(deck)]
 
-    sound = lambda phrases: [{k: v for k, v in p.items() if k != "for"} for p in phrases["phrases"]]   # (which Starter deals a phrase moves no hit)
+    # "for" moves no hit
+    sound = lambda phrases: [{k: v for k, v in p.items() if k != "for"} for p in phrases["phrases"]]
     before = [] if sound(was(starters.PHRASES)) != sound(now(starters.PHRASES)) else songs(was)
     return [FIRST_STARTER + i for i, song in enumerate(songs(now)) if song not in before]
 
@@ -265,8 +265,8 @@ def check_starters(board, tmp, base):
 
 
 def kit_source(board):
-    import card_kits, engine_presets   # (here: the rest of this tool plays without them)
-    engine_presets.lab = lambda args, stdin=None: board.run(args)   # the ARM job has no host build to ask for the engines
+    import card_kits, engine_presets  # here: the rest of this tool runs without them
+    engine_presets.lab = lambda args, stdin=None: board.run(args)  # the ARM job has no host build
     return card_kits, engine_presets, card_kits.Source(), json.load(open(card_kits.DATA))["kits"]
 
 
@@ -304,7 +304,8 @@ def check_kits(board, tmp, base):
 
 
 def risen(was, now, head):
-    """What to keep of a song's two values, {"most": %, "at": commit}, and whether it rose. The lowest since the last report stays, so that small steps add up."""
+    """({"most": %, "at": commit} to keep, whether it rose). The lowest since the last report stays, so small steps add
+    up."""
     if was and now - was["most"] > RISE:
         return {"most": now, "at": head}, True
     return (was if was and was["most"] <= now else {"most": now, "at": head}), False
@@ -339,7 +340,7 @@ def watch(board, tmp, path):
         was = kept.get(name)
         new[name], up = risen(was, round(now, 1), head)
         print(f"{name:<20} {now:5.1f}% of a block, the dearest" + (f"; {was['most']:.1f} at {was['at'][:9]}" if was else "; the first value"))
-        if up:   # one line: an annotation ends at its first
+        if up:  # one line: an annotation ends at the first newline
             print(f"::warning::{name} takes {now:.1f}% of a block at its dearest, {now - was['most']:.1f} points more than at {was['at'][:9]}. "
                   f"Merged since: {'; '.join(commits_since(was['at'])) or 'nothing in firmware/ or content/ (the compiler?)'}")
         if now > 100 * LATE:
@@ -359,18 +360,20 @@ def self_test():
 
 
 def logged(board, args, blocks, stem, cards={}, more=""):
-    """What the blocks of that list fetched and ran, as [program counter, address, kind, times]."""
+    """What those blocks fetched and ran, as [program counter, address, kind, times]."""
     log, only = stem + ".log", stem + ".only"
     with open(only, "w") as f:
-        f.write(" ".join(str(b + 1) for b in blocks))   # (block 0 is mark 1)
+        f.write(" ".join(str(b + 1) for b in blocks))  # block 0 is mark 1
     row, *rest = args
-    board.run([*cards.get(row, [row, row + 1]), max(max(blocks) + 2, 601), *rest], f"{board.plugin},from=0,to={max(blocks) + 1},only={only},log={log}{more}")   # (one block more, or the end of the run is in it)
+    # one block more, or the end of the run is in it
+    board.run([*cards.get(row, [row, row + 1]), max(max(blocks) + 2, 601), *rest], f"{board.plugin},from=0,to={max(blocks) + 1},only={only},log={log}{more}")
     with open(log) as f:
         return [(int(pc, 16), int(a, 16), kind, int(n)) for pc, a, kind, n in map(str.split, f)]
 
 
 def spread(blocks, count):
-    """`count` blocks evenly over a song's `blocks`, its warm-up not among them. Their distance is odd, so they don't all fall on the same place in a step."""
+    """`count` blocks evenly over a song's `blocks` after its warm-up. Their distance is odd, so they fall on different
+    places in a step."""
     first = 600
     step = max(1, (blocks - first) // count) | 1
     return list(range(first, blocks, step))
@@ -397,10 +400,11 @@ def why(board, tmp, row, block, blocks, slots, control, cards, knobs, fill):
 
 
 def itcm(build, tmp):
-    """The list, picked in rounds: each adds the functions that waited most for flash, a byte, in the dearest blocks of every song."""
+    """The list, picked in rounds: each adds the functions that waited most for flash, per byte, in every song's
+    dearest blocks."""
     tool, budget = qk.firmware_command(build)[0].replace("g++", "nm"), itcm_budget(os.path.join(qk.ROOT, "tools/gen_itcm.py"))
     nm = lambda elf: [p for p in map(str.split, subprocess.run([tool, "-nS", elf], capture_output=True, text=True, check=True).stdout.splitlines()) if len(p) == 4 and p[2] in "tTwW"]
-    size = collections.Counter()   # (a file's own functions can share a name: a line of the list takes them all, as each lane effect's `process`)
+    size = collections.Counter()  # a file's own functions can share a name, and a line of the list takes them all
     for p in nm(os.path.join(build, "dboy_cathode.elf")):
         if int(p[0], 16) < 0x08100000:
             size[p[3]] += int(p[1], 16) + ALIGN
@@ -439,13 +443,13 @@ def itcm(build, tmp):
 
 
 def sections(map_file):
-    """The code a linker map has: {(object, section): (address, bytes)}."""
+    """The code in a linker map: {(object, section): (address, bytes)}."""
     text = open(map_file).read().split("Linker script and memory map", 1)[1]
     return {(m[4], m[1]): (int(m[2], 16), int(m[3], 16)) for m in re.finditer(r"^ (\.text\.\S+)\s+0x([0-9a-f]+)\s+0x([0-9a-f]+) \S*?/(src/\S+)$", text, re.M) if int(m[3], 16)}
 
 
 def order(build, tmp):
-    """The order: which lines of which function each song runs in a block, then tests/qemu/code_order.c."""
+    """Finds which lines of which function each song runs in a block, then runs tests/qemu/code_order.c."""
     board, at = Board(build, tmp), firmware_symbols(build)
     cards = on_card(board, tmp)
     here, there = sections(os.path.join(tmp, "board.map")), sections(os.path.join(build, "dboy_cathode.map"))
@@ -464,7 +468,8 @@ def order(build, tmp):
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         used = list(pool.map(ran, range(len(jobs))))
     share = lambda *at_once: " ".join(f"{max(u.get(place, 0) for place in at_once):.3g}" for u in used)
-    places, fixed, flash = collections.defaultdict(list), collections.defaultdict(list), []   # `fixed`: a line of RAM_D1 to D3, and what ran on it
+    # `fixed`: a line of RAM_D1 to D3, and what ran on it
+    places, fixed, flash = collections.defaultdict(list), collections.defaultdict(list), []
     for key, offset in sorted(set().union(*used)):
         places[key].append(offset)
     for key, offsets in places.items():
@@ -492,7 +497,7 @@ def order(build, tmp):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("build", nargs="?", default=os.path.join(qk.ROOT, "firmware/build"))
-    ap.add_argument("--blocks", type=int, default=6000)   # 4.4 seconds of each song
+    ap.add_argument("--blocks", type=int, default=6000)  # 4.4 seconds of each song
     ap.add_argument("--rows", nargs="+", type=int)
     ap.add_argument("--slots", type=int, default=0, metavar="LANES")
     ap.add_argument("--fx", nargs="+", type=str.upper, default=["CRUSH", "DELAY", "ROOM"])

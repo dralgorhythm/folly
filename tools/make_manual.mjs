@@ -4,6 +4,7 @@ import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { closeChrome } from "../web/test/close_chrome.mjs";
 
 const root = path.join(path.dirname(new URL(import.meta.url).pathname), "..");
 const pdf = path.join(root, "web/www/downloads/folly-manual.pdf");
@@ -15,7 +16,6 @@ fs.mkdirSync(path.dirname(pdf), { recursive: true });
 const port = 9700 + Math.floor(Math.random() * 90);
 const prof = fs.mkdtempSync(path.join(os.tmpdir(), "nemesis-manual-"));
 const chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--disable-gpu", "--no-sandbox", "--mute-audio", `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, "--window-size=1500,950", "--autoplay-policy=no-user-gesture-required", "about:blank"], { stdio: "ignore" });
-const closeChrome = async () => { chrome.kill(); await sleep(400); fs.rmSync(prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); };
 let ws, id = 0;
 const pending = new Map();
 const call = (method, params = {}) => new Promise((res, rej) => { const i = ++id; pending.set(i, { res, rej }); ws.send(JSON.stringify({ id: i, method, params })); });
@@ -81,7 +81,7 @@ async function makeSheet(name, w, h) {
     await call("Emulation.setEmulatedMedia", { media: "print" });   // (so that what makeSheet measures is what prints)
     await makeSheet("folly-cheat-sheet.pdf", 297, 210);
     await makeSheet("folly-cheat-sheet-letter.pdf", 279.4, 215.9);
-    await closeChrome();
+    await closeChrome(chrome, prof);
     process.exit(0);
-  } catch (e) { console.error(e); await closeChrome(); process.exit(1); }
+  } catch (e) { console.error(e); await closeChrome(chrome, prof); process.exit(1); }
 })();

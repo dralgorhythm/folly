@@ -33,12 +33,12 @@ namespace px = engines::prism;
 using art::kPx;
 
 constexpr uint32_t kInk = 0xf0e8d8, kDim = 0xc8bca8, kOff = 0x4f463c, kHot = 0xfff6e6;
-constexpr uint32_t kTwo = 0x5cb8b0, kSubC = 0x9a87c8, kOne = 0x8496ac;   // OSC 2, and the sub, on every PRISM page
+constexpr uint32_t kTwo = 0x5cb8b0, kSubC = 0x9a87c8, kOne = 0x8496ac;
 constexpr int kTop = 87, kH = 366, kBase = kTop + kH - 48;   // the picture's floor, over the footer line
-constexpr int kFootY = kTop + kH - 35;   // the footer line, clear of the side capsules
-constexpr int kMid = kTop + 176, kAmp = 114;   // a wave's centre line and full swing
+constexpr int kFootY = kTop + kH - 35;   // clear of the side capsules
+constexpr int kMid = kTop + 176, kAmp = 114;
 constexpr int kCols = kWaveCols;
-constexpr float kRate = 48000.0f;   // the picture's own: at the board's 44.1 kHz the shapes look the same
+constexpr float kRate = 48000.0f;
 
 float u01(int v) { return (float)v * 0.001f; }
 int driveSeen(const int16_t* v) { return app::travelSeen(px::kDesc.params[px::DRIVE], v[px::DRIVE]); }
@@ -98,13 +98,13 @@ void play(const int16_t* v, Layer what, const audio::WaveBanks* banks, float gai
 
     uint8_t *const patch = gPictureVoice.patch, *const voice = gPictureVoice.voice;
     memset(voice, 0, sizeof gPictureVoice.voice);
-    const engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr, banks};
+    const engines::HitCtx ctx{kRate, nullptr, nullptr, banks};
     px::kDesc.compile(e, ctx, patch);
     core::NoteEvent ev{};
     ev.gate = 0xFFFF;
     ev.note = 62;
     ev.detune = 37;
-    ev.vel = 127;   // 300 Hz: 160 samples a cycle, so a column a sample
+    ev.vel = 127;   // 300 Hz: 160 samples a cycle, a column a sample
     px::kDesc.start(voice, patch, ev, ctx);
     void* const voices[1] = {voice};
     engines::ModIn mod{};
@@ -114,7 +114,6 @@ void play(const int16_t* v, Layer what, const audio::WaveBanks* banks, float gai
     for (int at = -kLead; at < kCols; at += kSeg) {
         float seg[kSeg] = {};
         px::kDesc.render(voices, 1, patch, mod, seg, nullptr, kSeg);
-        mod.t += kSeg;
         for (int i = 0; i < kSeg && at >= 0; ++i) {
             buf[at + i] = seg[i];
             if (at + i < kCols && fabsf(seg[i]) > peak) peak = fabsf(seg[i]);
@@ -126,7 +125,6 @@ void play(const int16_t* v, Layer what, const audio::WaveBanks* banks, float gai
         : 0.0f;
     for (int i = 0; i < kCols; ++i) {
         float y = clampf(buf[i] * k, -127.0f, 127.0f);
-        // O2 SHAPE under 0: the triangle, rounded into the sine
         if (sine > 0.0f) y += sine * (127.0f * gain * sinf(1.5707963f * y / (127.0f * gain)) - y);
         out.y[i] = (int8_t)iround(y);
     }
@@ -143,11 +141,11 @@ uint32_t keyOf(const PrismFaceIn& in, uint32_t page) {   // by what play() hears
     return waveKey(page, e, px::kParams, in.banks ? in.banks->gen() + 1 : 0);
 }
 
-// A knob's click melts gWaves into gTo, a third of what is left a picture. Another page's waves are there at once.
+// After a knob's click gWaves glides to gTo, a third of the rest a picture.
 Waves gTo;
 uint8_t gMelts = 0;   // pictures left of it
 bool stale(const PrismFaceIn& in, uint32_t key) {   // true: make gTo again
-    constexpr uint32_t kTurnedMs = 1500;   // UiFrameState::late: a list knob's picture comes after the hand has rested
+    constexpr uint32_t kTurnedMs = 1500;
     if (gTo.key == key) return false;
     gTo.key = key;
     gMelts = in.turnMs < kTurnedMs ? 12 : 0;
@@ -169,7 +167,6 @@ void melt(uint32_t page) {
     gWaves.key = page;
 }
 
-// How hard the last note still sounds, 0..1: SUSTAIN is reached 60 dB over DECAY.
 float level(const PrismFaceIn& in) {
     const int16_t* v = in.v;
     const float t = (float)in.ageMs, a = (float)v[px::ATTACK];
@@ -197,7 +194,6 @@ void trace(Canvas& cv, const Wave& w, float amp, uint32_t c, int thickness) {
             thickness, c);
 }
 
-// A new hit adds to the last, so it never jumps; full size when stopped.
 constexpr float kLeast = 0.7f;
 float swellOf(const PrismFaceIn& in) {
     if (!in.playing) return 1.0f;
@@ -217,8 +213,8 @@ void legend(Canvas& cv, int& x, const char* name, uint32_t c) {
     x += cv.text(F::kDisplay600_16, x, kFootY, name, kDim) + 24;
 }
 
-// ---- OSC (tools/art/north_ice.py): the sound's wave is the hem of the northern lights, OSC 2 a second curtain, the
-// sub a low glow, NOISE the snow.
+// OSC (tools/art/north_ice.py): the sound's wave is the hem of the northern lights, OSC 2 a second curtain, the sub a
+// low glow, NOISE the snow.
 constexpr int kSkyMid = 236, kSkyAmp = 78, kIce = 402;
 constexpr uint32_t kNight = 0x101a30, kIceDark = 0x16283a, kMidGreen = 0x38b48c, kHighViolet = 0x6a48b4;
 int hemOf(const Wave& w, int col) { return kSkyMid - iround((float)w.y[col] * (float)kSkyAmp / 127.0f); }
@@ -228,8 +224,7 @@ struct Band {
     float to;
     uint32_t c, dark;
 };
-// `hem` and `tall`: a row and a height for each of kCols, in bands[n] from the foot up. The lowest goes down to the
-// rows of `foot`.
+// `hem`, `tall`: a row and a height for each of kCols, in bands[n] from the foot up. The lowest goes down to `foot`.
 void rays(Canvas& cv, const int16_t* hem, const int16_t* tall, const Band* bands, int n, const int16_t* foot) {
     int16_t *lo = gColumns.b, *hi = gColumns.b + kCols;
     uint8_t* const pick = gColumns.pick;
@@ -240,7 +235,7 @@ void rays(Canvas& cv, const int16_t* hem, const int16_t* tall, const Band* bands
             lo[i] = (int16_t)(top < hi[i] ? top : hi[i]);
         }
         cv.columns(0, lo, hi, pick, kCols, bands[b].c, bands[b].dark, kPx);
-        int16_t* const next = lo;   // a band's top is the next one's foot
+        int16_t* const next = lo;
         lo = hi;
         hi = next;
     }
@@ -256,7 +251,7 @@ void burn(int16_t* tall, const scenes::Turn& turn, int at, float loud) {
         tall[i] = (int16_t)iround((float)tall[i] * (k > 0.1f ? k : 0.1f));
     }
 }
-// `swell`: how far the hem's curve is up. The lights over it hang still, so a swell moves one edge only.
+// `swell`: of the hem's curve alone, so only one edge moves.
 void curtain(Canvas& cv, const Wave& w, const Band* bands, int n, int least, int most, const scenes::Turn& turn,
              int at = -1000, float loud = 0.0f, int mid = kSkyMid, float amp = (float)kSkyAmp, float swell = 1.0f) {
     int16_t *const hem = gColumns.a, *const tall = hem + kCols, *const foot = tall + kCols;
@@ -267,7 +262,7 @@ void curtain(Canvas& cv, const Wave& w, const Band* bands, int n, int least, int
         foot[i] = (int16_t)(mid - iround((float)w.y[i] * amp * swell / 127.0f));
         tall[i] = (int16_t)(least + (steep * 3 < most ? steep * 3 : most));
     }
-    constexpr int kEases = 5;   // px a column: the steepest a ray's neighbours come down from it
+    constexpr int kEases = 5;
     for (int i = 1; i < kCols; ++i)
         if (tall[i] < tall[i - 1] - kEases) tall[i] = (int16_t)(tall[i - 1] - kEases);
     for (int i = kCols - 2; i >= 0; --i)
@@ -301,7 +296,7 @@ void lightsOn(Canvas& cv, uint32_t c, const scenes::Turn& turn, int x0, int w, i
 }
 constexpr Figure kRun = {8, 8, 40, 18}, kSit = {8, 32, 23, 16}, kLookUp = {36, 32, 23, 16};
 constexpr int kGaits = 6, kGait = 44;   // a stride's drawings, and their pitch on the sheet
-// x: its left side; `gone`: px into its run. The legs go by the way made, so they never slide.
+// x: its left side; `gone`: px into its run, which moves the legs, so they never slide.
 void gallop(Canvas& cv, const PrismFaceIn& in, int x, int gone, bool left, uint32_t lit) {
     constexpr int kReach = 38;   // px a drawing carries it
     cv.figure(x, kIce + 6 - kRun.h * kPx, kRun.w, kRun.h, *in.cast, kRun.x + kGait * (gone / kReach % kGaits), kRun.y,
@@ -388,7 +383,7 @@ void lightsFace(Canvas& cv, const PrismFaceIn& at0) {
     if (sub > 0.0f) legend(cv, x, "SUB", kSubC);
 }
 
-// RING folds osc 1 into its product with OSC 2; OSC1 LEVEL is the height of both, the sub keeps its own.
+// RING folds OSC 1 into its product with OSC 2. OSC1 LEVEL is the height of both.
 void osc2Face(Canvas& cv, const PrismFaceIn& in) {
     const int16_t* v = in.v;
     const float o2 = fabsf(u01(v[px::O2_LEVEL])), sub = u01(v[px::SUB]);
@@ -432,8 +427,8 @@ void osc2Face(Canvas& cv, const PrismFaceIn& in) {
     if (sub > 0.0f) legend(cv, x, "SUB", kSubC);
 }
 
-// ---- VOICE: the pitches one played middle C sounds, each a string on its key. GAIN is the beads' size; VEL>TIMBRE a
-// pale bead: how far a soft hit falls short.
+// VOICE: the pitches a played middle C sounds, each a string on its key. GAIN is the beads' size; VEL>TIMBRE a pale
+// bead: how far a soft hit falls short.
 constexpr int kKeysLo = 24, kKeysOct = 7;
 constexpr int kKeyW = 18, kKeysX = (kWidth - (7 * kKeysOct + 1) * kKeyW) / 2;
 // a key's middle from C's edge, in half white keys
@@ -495,7 +490,7 @@ void voiceFace(Canvas& cv, const PrismFaceIn& in) {
         string(cv, in, note + (float)v[px::O2_TUNE] * 0.1f + (float)v[px::O2_FINE] * 0.01f, 150, kTwo, 2, bead);
     const bool saws = v[px::MODEL] == px::kSupersaw,
                stack = (saws || v[px::MODEL] == px::kWavetable) && v[px::STACK] >= 2;
-    if (stack) {   // the detune drawn 12 times wide; SUPERSAW's macros set what WAVETABLE has knobs for
+    if (stack) {   // the detune drawn 12 times wide
         const int n = v[px::STACK], det = v[saws ? px::SHAPE : px::STACK_DET],
                   side = v[saws ? px::MORPH : px::STACK_MIX];
         for (int i = 0; i < n; ++i) {
@@ -513,7 +508,7 @@ void voiceFace(Canvas& cv, const PrismFaceIn& in) {
     if (v[px::SUB] > 0) legend(cv, x, "SUB", kSubC);
 }
 
-// ---- the filters: magnitude at f for a cutoff fc
+// The filters: magnitude at f for a cutoff fc.
 struct C {
     float re, im;
 };
@@ -552,7 +547,6 @@ constexpr int px16(int v) { return (v + kFine / 2) / kFine; }   // the row it is
 int dbY(C h) { return px16(dbFine(h)); }
 int xOfHz(float hz) { return iround(logf(hz / 20.0f) / logf(1000.0f) * (float)kWidth); }
 float hzAt(int x) { return 20.0f * powf(1000.0f, (float)x / (float)kWidth); }
-// The curves on the way from the last TYPE to this one.
 struct Kinds {
     const int16_t* v;
     int16_t old[px::kParams];   // the patch with the TYPE it had
@@ -576,7 +570,7 @@ struct Kinds {
 //   VEL>CUT  the dotted one: where a soft hit has the cutoff
 //   KEYTRACK the same curve for the lowest key and the highest
 //   DRIVE    the harmonics on the curve, and the hut's smoke
-// dots along the curve for a cutoff `oct`
+// ridge(): dots along the curve for a cutoff `oct`
 void ridge(Canvas& cv, const Kinds& kinds, float oct, int gap, uint32_t c) {
     const float fc = cutHz(oct);
     for (int x = gap / 2; x < kWidth; x += gap) cv.fill(x, kinds.firstY(hzAt(x), fc), 2 * kPx, 2 * kPx, c);
@@ -590,7 +584,7 @@ void bayFace(Canvas& cv, const Kinds& kinds, float base) {
     cv.fill(x - 9, kIce - 63, 18, 21, kLamp);
     cv.fill(x - 4, kIce - 58, 9, 12, kHot);
 }
-// To the left when ENV is down; hoisted by DECAY. `wind`: the envelope, 0..1.
+// To the left when ENV is down. `wind`: the envelope, 0..1.
 void flag(Canvas& cv, const PrismFaceIn& in, float wind) {
     constexpr int kPole = 123, kDeep = 66, kFold = 6;
     constexpr uint32_t kRed = 0xe06a3c, kRedDark = 0xa8442c, kPole1 = 0x9cb4c4;
@@ -619,7 +613,7 @@ void puffs(Canvas& cv, const int16_t* v) {   // DRIVE: the hut's chimney
                           0x70808e);
     }
 }
-// The dotted curve is where a hit throws it (ENV); the posts are where C2 to C6 have it (KEY TRACK).
+// The dotted curve: where a hit throws it (ENV). The posts: where C2 to C6 have it (KEY TRACK).
 void secondMarks(Canvas& cv, const Kinds& kinds, float oct2, bool playing) {
     const int16_t* v = kinds.v;
     if (v[px::F2_ENV] && !playing) {
@@ -643,7 +637,7 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
     const float env = filterEnv(in);
     const float base = 9.965784f * u01(in.cutoff);
     const float oct1 = 9.965784f * u01(v[px::CUTOFF]) + 7.0f * u01(v[px::FENV]) * env;
-    // a pixel: a slow fall glides, and one as good as ended sends nothing
+    // a slow fall glides, and one as good as ended sends nothing
     auto stepped = [](float oct) { return cutHz((float)iround(oct * 96.0f) / 96.0f); };
     const float fc1 = stepped(oct1);
     const bool on2 = v[px::F2_TYPE] > 0;
@@ -651,7 +645,6 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
     const bool par = v[px::F2_ROUTE] > 0;
     const scenes::Turn turn{in.turnMs, in.turnWay};
     const Kinds kinds(in, second ? px::F2_TYPE : px::FTYPE);
-    // one for each art pixel, the curves in 1/kFine px
     int16_t *const ys = gColumns.a, *const y1 = ys + kCols, *const tall = y1 + kCols;
     auto across = [&](const int16_t* y) { return smoothly(gColumns.b, [y](int i) { return (int)y[i]; }); };
     const bool other = on2 || second;
@@ -669,16 +662,15 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
                 return dbFine(second && p[px::F2_TYPE] > 0 ? two(p, f, fc2) : one(p, f, fc1));
             });
     }
-    constexpr float kNote = 110.0f;   // A2: a note whose harmonics fill the picture
+    constexpr float kNote = 110.0f;
     const scenes::Passing light(xOfHz(kNote), in.moves.runMs, level(in));
     // to 5 kHz, where a bar still has an art pixel to itself
     constexpr int kHarmonics = 48, kStep = 2 * kPx, kTall = 250;
     const uint32_t key = keyOf(in, 3);
-    if (!second && gWaves.key != key) {   // their levels, kept as bar steps in the second wave's room
+    if (!second && gWaves.key != key) {
         gWaves.key = key;
         play(v, kFull, in.banks, 1.0f, gWaves.a);
         for (int n = 1; n <= kHarmonics; ++n) {
-            // Goertzel over the wave's two cycles of 160 columns
             const float c = 2.0f * cosf(6.2831853f * (float)n / 160.0f);
             float s1 = 0.0f, s2 = 0.0f;
             for (int i = 0; i < kCols; ++i) {
@@ -693,7 +685,7 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
         }
     }
     if (!second) {
-        constexpr int kNotch = 3 * kStep;   // a small move of the curve redraws few bars
+        constexpr int kNotch = 3 * kStep;
         for (int n = 1; n <= kHarmonics; ++n) {
             const int x = art::snap(xOfHz(kNote * (float)n));
             const int full = gWaves.b.y[n - 1] * kStep,
@@ -777,7 +769,7 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
     line(cv, kWidth - 24, t.c_str(), kDim, Align::Right);
 }
 
-// ---- AMP: the note's shape, a bead where the last note is now, the fox where the key is let go.
+// AMP: the note's shape, a bead where the last note is now, the fox where the key is let go.
 void ampFace(Canvas& cv, const PrismFaceIn& in) {
     const int16_t* v = in.v;
     const float a = (float)v[px::ATTACK], d = (float)v[px::DECAY], r = (float)v[px::RELEASE], s = u01(v[px::SUSTAIN]);

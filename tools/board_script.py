@@ -1,36 +1,42 @@
 #!/usr/bin/env python3
-"""board_script.py - drive the Drumboy through the debug probe: press keys, turn knobs, read what the firmware is doing, take a picture of the screen.
+"""Drives the Drumboy through the debug probe: presses keys, turns knobs, reads the firmware's state, saves the screen.
 
-    board_script.py SCRIPT.txt            run a script file
-    board_script.py -c "key PLAY; wait 2; status"      run commands given on the command line (separated by ;)
+    board_script.py SCRIPT.txt                      run a script file
+    board_script.py -c "key PLAY; wait 2; status"   run commands separated by ;
 
-It needs the firmware built with DBOY_DEBUG_HOOK (-DDBOY_DEBUG_HOOK=ON; src/board/DebugHook.h), an ST-Link on the board's SWD header, and
-OpenOCD (the copy inside STM32CubeIDE is found automatically; DBOY_OPENOCD and DBOY_OPENOCD_SCRIPTS override). If no OpenOCD is running on port 4444
-this starts one (it attaches without resetting the board) and stops it again at the end. The ELF (default firmware/build/dboy_cathode.elf) is only
-read for the address of the mailbox: it must be the build that is on the board.
+Needs firmware built with -DDBOY_DEBUG_HOOK=ON (src/board/DebugHook.h), an ST-Link on the SWD header, and OpenOCD (the
+copy inside STM32CubeIDE is found; DBOY_OPENOCD and DBOY_OPENOCD_SCRIPTS override). It uses an OpenOCD on port 4444, or
+starts one without resetting the board and stops it at the end. The ELF (default firmware/build/dboy_cathode.elf) must
+be the build on the board: it gives the mailbox's address.
 
-Script commands (one per line, `#` starts a comment; times are seconds):
-    key NAME [SEC]        press and release a key (held SEC, default 0.08).  Names: STOP PLAY REC UP ADD DOWN LEFT OK RIGHT COPY CLEAR PASTE MUTE FILL
-                          STEP FILE PART MIXER OSC1 OSC2 SUB FLT1 FLT2 GRIT AMP MOD GLOB LANE INFO SONG SHIFT
+Script commands (one per line, `#` starts a comment; SEC is seconds):
+    key NAME [SEC]        press and release a key (held SEC, default 0.08).  Names: STOP PLAY REC UP ADD DOWN LEFT OK
+                          RIGHT COPY CLEAR PASTE MUTE FILL STEP FILE PART MIXER OSC1 OSC2 SUB FLT1 FLT2 GRIT AMP MOD
+                          GLOB LANE INFO SONG SHIFT
     down NAME / up NAME   press / release separately (for chords such as SHIFT + a key)
-    layer N [SEC]         a layer key, N = 1..10, pressed and released;   layerdown N / layerup N
+    layer N [SEC]         a layer key, N = 1..10;   layerdown N / layerup N
     turn KNOB DELTA       turn a knob by DELTA detents;  KNOB = T1..T4 (top row) or B1..B4 (bottom row)
-    mute LANE [0|1]       mute (default) or unmute a lane, 1..10;   solo A|B|C|all   mute every lane that plays on another part (all: unmute)
-    governor on|off       the degrade governor (off: every voice stays, so a load measurement is not changed by it)
-    preset A|B ID         load library preset ID into that part (ids as in the .PRS files and the export);   note N [VEL] / noteoff N: MIDI note on channel 16
+    mute LANE [0|1]       mute (default) or unmute a lane, 1..10
+    solo A|B|C|all        mute every lane on another part (all: unmute)
+    governor on|off       the degrade governor (off: every voice stays, for a load measurement)
+    preset A|B ID         load library preset ID into that part
+    voices PART N         that part's VOICES setting
+    note N [VEL]          MIDI note on channel 16;   noteoff N
     wait SEC              let the board run
     reset                 reset the board and wait until it has booted
-    cycles [SEC]          the audio load over SEC seconds from the audio interrupt's own cycle counters: reads right even when the audio is so heavy that the main loop starves
-    profile [SEC]         wait SEC (default 3), then print where the audio load goes: each synth part, sampler, effects, sequencer
+    cycles [SEC]          the audio load from the interrupt's own counters: right even when the main loop starves
+    profile [SEC]         wait SEC (default 3), then print the load of each synth part, sampler, effects, sequencer
     lanepart N P          lane N (1-10) plays on part P (A-G), in the pattern on screen
-    status                print what the firmware reports (mode, part, playing, audio load, degrade level, toast ...)
-    expect FIELD OP VALUE      check a status field now (OP is == != < <= > >=); a failure ends the run with exit status 1
+    status                print what the firmware reports
+    expect FIELD OP VALUE      check a status field (OP is == != < <= > >=); a failure ends the run with exit status 1
     expect toast contains TEXT
     snap FILE.png         save the screen as a PNG
-    soak ROUNDS [SECS]    the card test on the board (board/CardSoak.h), with a progress line. A TEST CARD ONLY: it writes. Ends the run on any error
-    boot                  the silicon state the hardware audit checks (docs/HARDWARE_AUDIT.md, playbook step 3): CPUFREQ_BOOST, TCM/AXI split, FP mode at boot and inside the audio interrupt, core clock
+    soak ROUNDS [SECS]    the card test (board/CardSoak.h). A TEST CARD ONLY: it writes. Ends the run on any error
+    boot                  the silicon state the hardware audit checks (docs/HARDWARE_AUDIT.md, playbook step 3)
     log TEXT              print TEXT
-Fields: voices partLoad samplerLoad fxLoad seqLoad (lists, for status/profile only), loops revision nowMs mode part playing songPlaying pattern step degrade load(%) loadAvg(%) loadMax(%) overruns sdramFreeKb tilesSent presentUs toastOn toast
+Fields: voices partLoad samplerLoad fxLoad seqLoad (lists, for status/profile only), loops revision nowMs mode part
+playing songPlaying pattern step degrade load(%) loadAvg(%) loadMax(%) overruns sdramFreeKb tilesSent presentUs toastOn
+toast
 """
 import glob, os, re, socket, struct, subprocess, sys, tempfile, time, zlib
 
@@ -88,7 +94,7 @@ class Ocd:
                 self.log.seek(0)
                 raise Fail("OpenOCD did not start (is the ST-Link connected and no other tool using it?):\n" + self.log.read()[-600:])
         self.sock.settimeout(20)
-        self.sock.settimeout(0.5)   # the banner and its prompt, which belong to nobody
+        self.sock.settimeout(0.5)  # the banner and its prompt
         try:
             while self.sock.recv(65536):
                 pass
@@ -99,7 +105,7 @@ class Ocd:
     def cmd(self, c):
         self.sock.sendall((c + "\n").encode())
         out = b""
-        # OpenOCD echoes the command, prints its answer, then the prompt "> ": wait for the prompt that comes AFTER the echo
+        # OpenOCD echoes the command, prints its answer, then the prompt "> ": wait for the prompt after the echo.
         while not (out.rstrip().endswith(b">") and (not c or c.encode() in out)):
             try:
                 d = self.sock.recv(65536)
@@ -166,22 +172,22 @@ class Board:
     def __init__(self, elf):
         self.base = mailbox_address(elf)
         self.ocd = Ocd()
-        self.touched = False   # set when a command changes what must be put back at the end (the governor, lane mutes)
+        self.touched = False  # a command changed what must be put back at the end
         try:
             self.problem = self.check()
         except Exception:
-            self.ocd.close()   # an OpenOCD this script started must not outlive a failed start: it would hold the ST-Link
+            self.ocd.close()  # one left running would hold the ST-Link
             raise
 
-    def w(self, i):   # address of mailbox word i
+    def w(self, i):  # address of mailbox word i
         return self.base + 4 * i
 
     def check(self):
-        """None when the mailbox is there, else why not. Only `reset` may run without it (a board that has not booted yet)."""
+        """None when the mailbox is there, else why not. Only `reset` may run without it."""
         magic, version = self.ocd.read_words(self.base, 2)
         if magic != MAGIC or version != VERSION:
             return "the board has no matching debug mailbox (magic %08x version %d): it is not running yet, or flash the build this ELF came from" % (magic, version)
-        # RAM keeps its contents across a reset, so a mailbox can look fine on a board that is not running: the main loop must be counting
+        # RAM keeps its contents across a reset, so the main loop must also be counting.
         a = self.ocd.read_words(self.w(36), 1)[0]
         time.sleep(0.2)
         if self.ocd.read_words(self.w(36), 1)[0] == a:
@@ -214,11 +220,12 @@ class Board:
         s["mode"] = MODES[s["mode"]] if s["mode"] < len(MODES) else s["mode"]
         n = len(PARTS)
         v = self.ocd.read_words(self.w(80), 2 * n + 7)
-        s["startOnMaxKc"], s["startPatchMaxKc"], s["startOnSumKc"], s["starts"] = v[2 * n + 3:2 * n + 7]   # a note start, thousands of cycles
+        # a note start, thousands of cycles
+        s["startOnMaxKc"], s["startPatchMaxKc"], s["startOnSumKc"], s["starts"] = v[2 * n + 3:2 * n + 7]
         s["voices"] = v[0:n]
         s["cfgVoices"] = self.ocd.read_words(self.w(101), n)
         s["partPreset"] = [x - (1 << 32) if x >= 1 << 31 else x for x in self.ocd.read_words(self.w(108), n)]
-        s["partLoad"] = [x / 10.0 for x in v[n:2 * n]]   # % of the audio block budget, averaged over the last second
+        s["partLoad"] = [x / 10.0 for x in v[n:2 * n]]  # % of the audio block, averaged over the last second
         s["samplerLoad"], s["fxLoad"], s["seqLoad"] = v[2 * n] / 10.0, v[2 * n + 1] / 10.0, v[2 * n + 2] / 10.0
         s["step"] = s["step"] - (1 << 32) if s["step"] >= 1 << 31 else s["step"]
         s["load"] = s["loadLast10"] / 10.0
@@ -287,26 +294,26 @@ def run_line(bd, line, lineno, out_dir):
             bd.send(EV[c], int(f[1]) - 1)
         elif c == "turn":
             bd.send(EV["turn"], KNOBS[f[1].upper()], int(f[2])); time.sleep(0.05)
-        elif c == "mute":     # mute LANE (1..10) 0|1
+        elif c == "mute":
             bd.touched = True
             bd.send(EV["mute"], int(f[1]) - 1, int(f[2]) if len(f) > 2 else 1)
-        elif c == "solo":     # solo PART (A, B, C): every lane on another part is muted; "solo all" unmutes everything
+        elif c == "solo":
             bd.touched = True
             bd.send(EV["solo"], 255 if f[1].lower() == "all" else PARTS.index(f[1].upper()))
-        elif c == "governor":  # governor on|off: off keeps every voice, so a measurement is not changed by the load shedding
+        elif c == "governor":
             bd.touched = True
             bd.send(EV["governor"], 0, 0 if f[1].lower() == "off" else 1)
         elif c == "lanepart":
             bd.send(EV["lanepart"], int(f[1]) - 1, PARTS.index(f[2].upper())); time.sleep(0.1)
-        elif c == "preset":   # preset PART(A-G) ID: load a library preset into a synth part (as the BROWSE list's OK does)
+        elif c == "preset":  # as the BROWSE list's OK does
             bd.send(EV["preset"], PARTS.index(f[1].upper()), int(f[2])); time.sleep(0.3)
-        elif c == "voices":   # voices PART(A-G) N: the part's VOICES setting
+        elif c == "voices":
             bd.send(EV["voices"], PARTS.index(f[1].upper()), int(f[2])); time.sleep(0.2)
-        elif c == "note":     # note N [VEL]: MIDI note on channel 16, which plays the part on screen;  noteoff N
+        elif c == "note":
             bd.send(EV["note"], int(f[1]), int(f[2]) if len(f) > 2 else 100)
         elif c == "noteoff":
             bd.send(EV["note"], int(f[1]), 0)
-        elif c == "cycles":   # cycles [SEC]: the audio load from the interrupt's own counters (works even if the audio starves the main loop)
+        elif c == "cycles":
             sec = float(f[1]) if len(f) > 1 else 2.0
             n = len(PARTS)
             a = bd.ocd.read_words(bd.w(118), n + 4); t0 = time.time(); time.sleep(sec)
@@ -327,7 +334,7 @@ def run_line(bd, line, lineno, out_dir):
             s = bd.status()
             print("  mode %-8s part %d  playing %d  pattern %d step %3d  degrade %d | audio load %.1f%% (avg %.1f%%, worst %.1f%%, %d overruns) | loops %d  rev %d | toast: %r"
                   % (s["mode"], s["part"], s["playing"], s["pattern"], s["step"], s["degrade"], s["load"], s["loadAvg"], s["loadMax"], s["overruns"], s["loops"], s["revision"], s["toast"]))
-        elif c == "profile":   # where the audio load goes, sampled for SEC seconds (default 3)
+        elif c == "profile":
             time.sleep(float(f[1]) if len(f) > 1 else 3.0)
             s = bd.status()
             print("  load avg %.1f%% (worst block %.0f%%, %d overruns) | parts A-G %s%% with %s voices | sampler %.1f%% | effects %.1f%% | sequencer %.1f%% | degrade %d"
@@ -352,7 +359,7 @@ def run_line(bd, line, lineno, out_dir):
         elif c == "snap":
             path = f[1] if os.path.isabs(f[1]) else os.path.join(out_dir, f[1])
             bd.snap(path); print("  screen saved to", path)
-        elif c == "soak":     # soak ROUNDS [timeout s]: the card test (board/CardSoak.h): A TEST CARD ONLY, it writes. Waits for it, and fails on any error
+        elif c == "soak":
             rounds = int(f[1]); limit = float(f[2]) if len(f) > 2 else rounds * 5.0
             bd.touched = True
             bd.send(EV["soak"], 0, rounds)
@@ -370,7 +377,7 @@ def run_line(bd, line, lineno, out_dir):
                     print("  soak finished clean"); break
                 if time.time() - t0 > limit:
                     raise Fail("soak: no end after %.0f s, at round %d" % (limit, w[1]))
-        elif c == "boot":   # docs/HARDWARE_AUDIT.md, playbook step 3
+        elif c == "boot":
             optsr2, fpdscr, isr, hz = bd.ocd.read_words(bd.w(148), 4)
             fz = lambda v: "FZ %d DN %d" % ((v >> 24) & 1, (v >> 25) & 1)
             print("  OPTSR2_CUR %08x: CPUFREQ_BOOST %d (550 MHz needs 1), TCM_AXI_SHARED %d (the linker assumes the 64 KB ITCM split)" % (optsr2, (optsr2 >> 2) & 1, optsr2 & 3))
@@ -416,7 +423,7 @@ def main(argv):
         return 1
     finally:
         if bd:
-            if bd.touched:   # leave the board as a player would have it: the governor on and no lane muted by `solo` or `mute`
+            if bd.touched:  # leave the board as a player would have it
                 try:
                     bd.problem = None
                     bd.send(EV["governor"], 0, 1)

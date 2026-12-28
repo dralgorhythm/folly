@@ -2,7 +2,7 @@
 
 #include <stdlib.h>
 
-// The library's names: the linker takes these, and leaves the library's own files out.
+// The linker takes these names, and leaves the library's own out.
 extern "C" {
 
 char* strstr(const char* text, const char* word) { return const_cast<char*>(board::small::find(text, word)); }
@@ -36,13 +36,12 @@ void qsort(void* base, size_t count, size_t size, int (*cmp)(const void*, const 
     board::small::sort(base, count, size, cmp);
 }
 
-float fmodf(float x, float y) { return (float)board::small::mod(x, y); }   // exact: the rest of two floats is a float
+float fmodf(float x, float y) { return (float)board::small::mod(x, y); }
 float asinf(float x) { return board::small::arcsine(x); }
 float acosf(float x) { return board::small::arccosine(x); }
 float tanf(float x) { return board::small::tangent(x); }
 float log10f(float x) { return board::small::decimal(x); }
 
-// The core rounds to the nearest whole number, ties to even, in one instruction.
 long lrintf(float x) {
     float r;
     __asm("vcvtr.s32.f32 %0, %1" : "=t"(r) : "t"(x));
@@ -54,8 +53,7 @@ long lrint(double x) {
     return __builtin_bit_cast(int32_t, r);
 }
 
-// What the compiler calls to turn a 64-bit integer into a double: these two answer in core registers, whatever the
-// float ABI.
+// These two return in core registers, whatever the float ABI.
 __attribute__((pcs("aapcs"))) double __aeabi_l2d(int64_t v) {
     return board::small::wide((int32_t)(v >> 32), (uint32_t)v);
 }
@@ -63,12 +61,12 @@ __attribute__((pcs("aapcs"))) double __aeabi_ul2d(uint64_t v) {
     return board::small::wide((uint32_t)(v >> 32), (uint32_t)v);
 }
 
-// The library's raises a signal that nothing handles, and then waits here just the same.
+// The library's raises a signal nothing handles, then hangs too.
 [[noreturn]] void abort() {
     for (;;) {}
 }
 
-// main() never returns, so nothing is noted down for its end.
+// main() never returns.
 int atexit(void (*)()) { return 0; }
 int __aeabi_atexit(void*, void (*)(void*), void*) { return 0; }
 [[noreturn]] void exit(int) { abort(); }

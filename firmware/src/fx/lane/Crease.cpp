@@ -3,10 +3,10 @@
 #include "fx/lane/Match.h"
 #include "lean/LeanDsp.h"
 
-// CREASE: a wavefolder. The sound is brought to one loudness, folded and given its own loudness back, so a soft note is
-// as creased as a hard one. UNFOLD right: a hit lands crumpled and smooths out over TIME; left: it starts smooth. HALF
-// turns every other wave over first: an octave down. Against aliasing each sample is the fold's mean from the last
-// sample to this one.
+// CREASE: a wavefolder. The sound is brought to one loudness, folded and given its own back, so a soft note is as
+// creased as a hard one. UNFOLD right: a hit lands crumpled and smooths out over TIME; left: it starts smooth. HALF
+// turns every other wave over first: an octave down. Each sample is the fold's mean since the last one, against
+// aliasing.
 namespace fx {
 namespace lane {
 namespace {
@@ -69,15 +69,15 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
     s.keep = s.keepTo;
     s.tone = s.toneTo;
 }
-// Places are in rounds: 0 at 0, up to 1 at a quarter. A fold is `edge` of a triangle and `soft` of a sine.
-// its antiderivative, whose mean over a round is 0, so whole rounds add nothing
+// The fold's antiderivative. Places are in rounds: 0 at 0, up to 1 at a quarter. A fold is `edge` of a triangle and
+// `soft` of a sine. The mean over a round is 0, so whole rounds add nothing.
 inline float overFold(float q, float edge, float soft) {
     // w: the triangle's. The sine's, -cos / 2 pi, is a polynomial in it (error 1e-8)
     const float c = q + 0.25f, r = c - __builtin_floorf(c) - 0.5f, w = r - 2.0f * r * fabsf(r), a = fabsf(w);
     return w * (edge + soft * (0.999997914f + a * (2.00016308f + a * (1.41634631f + a * 0.558482766f))));
 }
 inline float foldAt(float q, float edge, float soft) {
-    // the sine of its quarter round, as lean::fastSinCycles
+    // as lean::fastSinCycles
     const float c = q + 0.25f, w = 1.0f - 4.0f * fabsf(c - __builtin_floorf(c) - 0.5f), a = w * w;
     return w *
         (edge +
@@ -120,7 +120,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
         s.ride -= s.fall * s.ride;
         const float way = s.unfold >= 0.0f ? s.ride : 1.0f - s.ride, much = fabsf(s.unfold);
         const float folds = s.fold * (1.0f - much + much * way);
-        // a high note takes fewer: a fold needs a few samples
+        // a fold needs a few samples
         const float most = fminf(0.25f + 0.5f * folds, kSteep / (s.steep + 0.001f));
         s.steep *= 0.994f;
         // a quarter of a round: the wave's top is the fold's

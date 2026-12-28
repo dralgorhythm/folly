@@ -58,7 +58,7 @@ static std::vector<uint8_t> bytesOf(const PresetRecord& r) {
     encodePresetFile(r, b.data());
     return b;
 }
-static void refix(std::vector<uint8_t>& b) { presetWr32(&b[b.size() - 4], presetCrc(b.data(), b.size() - 4)); }
+static void refix(std::vector<uint8_t>& b) { core::wr32(&b[b.size() - 4], core::crc32(b.data(), b.size() - 4)); }
 static PresetParse parseBytes(const std::vector<uint8_t>& b, PresetRecord* out = nullptr) {
     PresetRecord tmp;
     return parsePresetFile(b.data(), b.size(), out ? *out : tmp);
@@ -217,30 +217,30 @@ static void testFormat() {
     }
     {
         std::vector<uint8_t> b = good;
-        presetWr16(&b[6], 32000);
+        core::wr16(&b[6], 32000);
         refix(b);
         ok(parseBytes(b) == PresetParse::Ok, "id 32000 is the player's largest");
-        presetWr16(&b[6], kPresetFactoryMore);
+        core::wr16(&b[6], kPresetFactoryMore);
         refix(b);
         ok(parseBytes(b) == PresetParse::Ok, "id 32001 is the factory's again");
-        presetWr16(&b[6], kPresetFactoryMoreMax);
+        core::wr16(&b[6], kPresetFactoryMoreMax);
         refix(b);
         ok(parseBytes(b) == PresetParse::Ok, "to 32767");
         for (const int none : {0, 9, 32768, 65534, 65535}) {
-            presetWr16(&b[6], (uint16_t)none);
+            core::wr16(&b[6], (uint16_t)none);
             refix(b);
             ok(parseBytes(b) == PresetParse::Field, "id " + std::to_string(none) + " is nobody's");
         }
-        presetWr16(&b[6], 10);
+        core::wr16(&b[6], 10);
         refix(b);
         ok(parseBytes(b) == PresetParse::Ok, "id 10 is the smallest");
-        presetWr16(&b[6], kPresetBuiltinFirst);
+        core::wr16(&b[6], kPresetBuiltinFirst);
         refix(b);
         ok(parseBytes(b) == PresetParse::Field, "id 900 is the engines' own (built in): no card file has it");
-        presetWr16(&b[6], kPresetFirstUser - 1);
+        core::wr16(&b[6], kPresetFirstUser - 1);
         refix(b);
         ok(parseBytes(b) == PresetParse::Field, "nor 999");
-        presetWr16(&b[6], 77);
+        core::wr16(&b[6], 77);
         b[10] = 0;
         refix(b);
         ok(parseBytes(b) == PresetParse::Ok, "role NONE is allowed (shown under ALL only)");
@@ -249,8 +249,8 @@ static void testFormat() {
         std::vector<uint8_t> b = good;
         int count = 0;
         const core::ParamDef* d = engines::paramsOf(core::unit::Prism, &count);
-        presetWr16(&b[kPresetOffValues + 2 * 1], (uint16_t)(d[1].hi + 50));
-        presetWr16(&b[kPresetOffValues + 2 * 3], (uint16_t)(int16_t)(d[3].lo - 50));
+        core::wr16(&b[kPresetOffValues + 2 * 1], (uint16_t)(d[1].hi + 50));
+        core::wr16(&b[kPresetOffValues + 2 * 3], (uint16_t)(int16_t)(d[3].lo - 50));
         b[40] = 255;
         b[44] = 250;
         b[53] = 200;
@@ -263,8 +263,8 @@ static void testFormat() {
         b = good;
         b[12] = 10;
         b[13] = 4;
-        presetWr16(&b[kPresetOffValues + 2 * 20], 1);
-        presetWr16(&b[kPresetOffColour + 2 * 6], 999);
+        core::wr16(&b[kPresetOffValues + 2 * 20], 1);
+        core::wr16(&b[kPresetOffColour + 2 * 6], 999);
         refix(b);
         int nc = 0;
         const core::ParamDef* cd = engines::paramsOf(core::unit::Colour, &nc);
@@ -284,7 +284,7 @@ static void testFormat() {
         ok(parseBytes(b, &r) == PresetParse::Ok && r.engine == core::unit::Drum && r.role == (uint8_t)Role::Kick &&
                memcmp(r.v, dr.v, sizeof(r.v)) == 0 && b[12] == engines::drum::kDesc.nParams,
            "a DRUM preset reads back as written (its TUNE 512 is no int8), with DRUM's value count");
-        presetWr16(&b[8], 999);
+        core::wr16(&b[8], 999);
         refix(b);
         ok(parseBytes(b) == PresetParse::Field, "an engine this build lacks is refused");
     }
@@ -477,7 +477,7 @@ static void testLibrary() {
         memcpy(tmp, &ix[kPresetIndexHeader], kPresetIndexEntry);
         memcpy(&ix[kPresetIndexHeader], &ix[kPresetIndexHeader + kPresetIndexEntry], kPresetIndexEntry);
         memcpy(&ix[kPresetIndexHeader + kPresetIndexEntry], tmp, kPresetIndexEntry);
-        presetWr32(&ix[ix.size() - 4], presetCrc(ix.data(), ix.size() - 4));
+        core::wr32(&ix[ix.size() - 4], core::crc32(ix.data(), ix.size() - 4));
         st.index = ix;
         r = reopen(st);
         ok(r.rebuilt && presetIdAt(0) == 10 && presetIdAt(1) == 20,
@@ -899,7 +899,7 @@ static void testOwners() {
        "the index keeps that order");
     // index version 4: a build before the second range writes one over the same files
     st.index[4] = 4;
-    presetWr32(&st.index[st.index.size() - 4], presetCrc(st.index.data(), st.index.size() - 4));
+    core::wr32(&st.index[st.index.size() - 4], core::crc32(st.index.data(), st.index.size() - 4));
     freshLibrary();
     ok(presetsOpen(st).rebuilt && presetExists(32001), "an older build's index is read again from the files");
     MemStore only;

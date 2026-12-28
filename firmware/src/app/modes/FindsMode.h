@@ -7,7 +7,7 @@
 
 namespace app {
 
-// FINDS (app/Finds.h) on the panel, and the clocks its picture goes by (gfx/pages/Finds.cpp). Whatever leads here calls
+// The FINDS page (app/Finds.h) and the clocks its picture runs on (gfx/pages/Finds.cpp). Opening it must call
 // entered().
 class FindsMode final : public ModeController {
    public:
@@ -19,14 +19,14 @@ class FindsMode final : public ModeController {
     bool describe(const Bind& b, int i, Cell& c) const override;
     bool apply(const Bind& b, int d) override;
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
-    bool key(Key k) override;   // three bars: the marked one's place opens, or it moves
+    bool key(Key k) override;   // three bars: opens the picked one's place, or plays it
 
     void entered(uint32_t now);
     int picked() const { return row_; }   // of kFindRows
     bool onShore() const { return at_ == At::Shore; }   // all the finds as lights, FIND going through every one
     void pick(int row) { row_ = (uint8_t)row; }
     bool inPlace() const { return at_ == At::Place; }
-    // the shore from across the water: PLACE's last stop, once porch() says it is there
+    // the shore seen from across the water: PLACE's last stop, once porch() says it exists
     bool onPorch() const { return at_ == At::Porch; }
     void porch(bool there) {
         porch_ = there;
@@ -35,13 +35,13 @@ class FindsMode final : public ModeController {
     void toPorch() { at_ = At::Porch; }
     void open(FindPlace place, uint32_t now);
     void play(int row, uint32_t now);
-    // just told: it is picked, and comes up on the page (not `seen`: the next time it is opened)
+    // just told: picks and plays it. Not `seen`: it plays again the next time its place opens
     void turnedUp(int row, uint32_t now, bool seen);
 
-    // A thing's own time in seconds; it never runs back. Two or three move at a time, each for kMoves in every kRound;
-    // and at once when it turned up or three bars was pressed.
+    // A find's own time in seconds; never runs back. Each moves for kMoves in every kRound, two or three at a time, and
+    // at once when it turned up or was played.
     float clockOf(int row, uint32_t now) const;
-    float shown(int row, uint32_t now) const;   // 0..1: coming up, since it was told
+    float shown(int row, uint32_t now) const;   // 0..1: fading in since it was told
     float fresh(int row, uint32_t now) const;   // 1..0: its light on the shore
 
    private:
@@ -51,7 +51,7 @@ class FindsMode final : public ModeController {
     Panel& p_;
     uint32_t openedAt_ = 0;
     uint32_t playedAt_[kFinds] = {}, toldAt_[kFinds] = {};
-    float played_[kFinds] = {};   // added by its earlier plays
+    float played_[kFinds] = {};   // time added by earlier plays
     uint32_t live_ = 0, fresh_ = 0;   // a bit a row: playedAt_ is set; told, and its place not opened yet
     uint8_t row_ = 0;
     enum class At : uint8_t { Shore, Place, Porch } at_ = At::Shore;

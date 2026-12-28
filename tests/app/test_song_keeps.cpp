@@ -21,7 +21,7 @@ namespace {
 using Bytes = std::vector<uint8_t>;
 
 Bytes fileOf(const Project& pj, const SampleLib* lib) {
-    static Bytes room(app::v10::kMaxFileBytes);
+    static Bytes room(app::kMaxFileBytes);
     return Bytes(room.begin(), room.begin() + encodeProject(pj, room.data(), (uint32_t)room.size(), lib));
 }
 bool load(const Bytes& file, Project& out, const SampleLib* lib) {
@@ -38,7 +38,7 @@ std::string parts(const Bytes& a, const Bytes& b) {
     std::string out =
         a.size() == b.size() ? "" : std::to_string(a.size()) + " and " + std::to_string(b.size()) + " bytes, ";
     int grounds = 0;
-    for (size_t i = app::v10::kFileHeaderBytes; i + 12 <= a.size(); i += 12 + u32(i + 8)) {
+    for (size_t i = app::kFileHeaderBytes; i + 12 <= a.size(); i += 12 + u32(i + 8)) {
         const std::string tag((const char*)&a[i], 4);
         const int nth = tag == "GRND" ? grounds++ : 0;
         for (size_t k = i; k < i + 12 + u32(i + 8); ++k)

@@ -10,30 +10,30 @@ namespace core {
 enum class Display : uint8_t {
     Plain,
     List,   // ParamDef::list[v - lo]
-    Permille,   // 0..1000 as 0..100.0 %
-    Bipolar,   // -1000..1000 as -100..+100 %, 0 in the middle
+    Permille,   // 0..1000 is 0..100.0 %
+    Bipolar,   // -1000..1000 is -100..+100 %
     Pitch,   // tenths of a MIDI semitone (690 = A4), read as Hz and the nearest note
     Semis,   // tenths of a semitone, signed
     Ms,
     TenthMs,
     TenthDb,   // lo is mute when the unit says so
-    Cycle,   // thousandths of a cycle (a phase)
+    Cycle,   // thousandths of a cycle
     Bank,   // a card wavetable bank (audio/WaveBanks.h): -1 is BUILT-IN
     Hz,   // 0 is OFF
     CentiHz,
     HectoHz,   // hundreds of Hz; 0 and the top are OFF
-    // a library sample by its number now, read as its name. Only an engine's value 0 (core/Id.h playsSample)
+    // a library sample by its number, read as its name. Only an engine's value 0 (core/Id.h playsSample)
     Sample,
     Bits,   // a word length: 0 and the top are OFF
     Crush,   // 0..1000 as the bits left of ten, down to two; 0 is OFF
 };
 
 enum ParamFlag : uint8_t {
-    kLive = 1,   // a performance knob: safe to turn while it plays, on its key's first face
-    // How its knob travels (app/KnobTravel.h). It only places values on the turn: what they mean, 0 and OFF with it, is
+    kLive = 1,   // safe to turn while it plays, on its key's first face
+    // How its knob travels (app/KnobTravel.h): it only places values on the turn. What they mean, 0 and OFF with it, is
     // the engine's.
-    kLowFine = 2,   // small steps near the bottom (a level, an amount)
-    kHighFine = 4,   // small steps near the top (a high-pass, a band)
+    kLowFine = 2,   // small steps near the bottom
+    kHighFine = 4,   // small steps near the top
     kOffAtTop = 8,   // a low-pass whose 0 is OFF: OFF lies past its brightest end
     kLowCoarse = 16,   // large steps at the bottom, lost under the rest of the sound
     // less is more effect (a converter's bits): a turn right goes down from the top to one over the bottom, which is

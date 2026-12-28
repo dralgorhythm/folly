@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""The card's made files, brought up to date: content/made/kits/*.KIT and content/made/phrases/*.PHR. They are not in git: 34 kits changed with every
-change to the stored form, and two pull requests that each made them again were in conflict in files nobody reads.
+"""Brings the card's made files, which are not in git, up to date: content/made/kits/*.KIT and phrases/*.PHR.
 
-    tools/card_files.py      builds what makes them (tests/build, the target card_files) and makes the ones whose data moved
+    tools/card_files.py      builds what makes them (tests/build, the target card_files) and makes the ones whose data
+                             moved
 
-The host build makes them for its own tests. What takes them without it calls ensure() first: tools/make_sd_content.py, web/tools/make_data.py.
+The host build makes them for its tests. Other users call ensure() first.
 """
 import hashlib, os, subprocess, sys
 
@@ -14,14 +14,15 @@ MADE = [os.path.join(REPO, "content", "made", d) for d in ("kits", "phrases")]
 
 
 def whole(folder):
-    """Does the folder hold what its list says was made, no file more or less?"""
+    """Whether the folder holds exactly the files its list names."""
     stamp = os.path.join(folder, ".made")
     return os.path.exists(stamp) and sorted(open(stamp).read().splitlines()) == sorted(f for f in os.listdir(folder) if f != ".made")
 
 
 def ensure():
     for folder in MADE:
-        if not whole(folder) and os.path.exists(os.path.join(folder, ".made")):   # a file went missing since: make them all again
+        # a file is missing: make them all again
+        if not whole(folder) and os.path.exists(os.path.join(folder, ".made")):
             os.remove(os.path.join(folder, ".made"))
     steps = [["cmake", "--build", BUILD, f"-j{os.cpu_count()}", "--target", "card_files"]]
     if not os.path.exists(os.path.join(BUILD, "CMakeCache.txt")):
@@ -37,6 +38,6 @@ def ensure():
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1:   # it takes no arguments, and makes every kit
+    if len(sys.argv) > 1:  # it takes no arguments
         sys.exit(__doc__)
     ensure()

@@ -1,8 +1,7 @@
 // PRISM's GRIT stage: CATHODE's lo-fi converter and the clock that drives it.
-//   control  once a control block: the clock's DRIFT (pitch wander and level wobble) and WOW (pitch only), in semitones
-//   to add to the voice's pitch. block    per sample, before the filter: LOOP ERR (a delay that grows through each
-//   cycle and snaps back, a buzz at the note), then the converter
-//            (sample-and-hold at RATE, mu-law COMPAND, BITS), MIX and the level wobble.
+//   control()  once a control block: DRIFT (pitch wander and level wobble) and WOW (pitch only), in semitones
+//   block()    per sample, before the filter: LOOP ERR (a delay that grows through each cycle and snaps back, a buzz at
+//              the note), the converter (sample-and-hold at RATE, mu-law COMPAND, BITS), MIX, the level wobble
 // Seeds come from the hit's tick: every hit wanders differently, and a replay is identical.
 #pragma once
 #include <math.h>
@@ -14,29 +13,29 @@ namespace engines {
 namespace prism {
 namespace grit {
 
-// The compiled stage (in the patch). All zero: off.
+// All zero: off.
 struct Coef {
-    float inc;   // captures per sample (1: no hold)
-    float levels;   // quantiser half-levels, 2^(BITS-1) (0: no quantiser)
+    float inc;   // captures a sample (1: no hold)
+    float levels;   // quantiser half-levels, 2^(BITS-1) (0: none)
     float mix;
-    float mu, l2mu;   // COMPAND: mu (0: off) and log2(1 + mu)
-    float drift, wow;   // 0..1
+    float mu, l2mu;   // mu (0: off) and log2(1 + mu)
+    float drift, wow;
     float loop;   // LOOP ERR x MIX
     uint8_t on;
-    uint8_t conv;   // the converter runs (RATE, BITS or COMPAND)
-    uint8_t move;   // DRIFT or WOW: control() runs
+    uint8_t conv;   // the converter runs
+    uint8_t move;   // control() runs
 };
 
 struct State {
     lean::SlowNoise wow, flutter, lvl;
     float wowPrev;
-    float phase, held;   // the converter's clock, the value it holds
+    float phase, held;   // the converter's
     float seam, seamPrev;   // LOOP ERR's place in the cycle, the last input
-    float cyc;   // the oscillator's cycles per sample this block, at most 0.5
+    float cyc;   // the oscillator's cycles a sample, at most 0.5
     float gain, gainStep;   // the level wobble
 };
 
-// BITS 1..15 and RATE 10..440 (hundreds of Hz) are on, the rest 0..1. sr: the sample rate.
+// BITS 1..15 and RATE 10..440 (hundreds of Hz) are on, the rest 0..1.
 inline void compile(Coef& c, int bits, int rate, float mix, float compand, float drift, float loopErr, float wow,
                     float sr) {
     c = Coef{};
@@ -57,7 +56,7 @@ inline void compile(Coef& c, int bits, int rate, float mix, float compand, float
     c.on = 1;
 }
 
-// At a fresh voice's start. `stamp`: the hit's.
+// `stamp`: the hit's.
 inline void start(State& s, uint32_t stamp, float sr) {
     s = State{};
     const uint32_t sd = 0x13579BDFu + stamp * 2654435761u;
@@ -74,7 +73,7 @@ inline float control(State& s, const Coef& c, int n, float sr) {
     const float wowNow = s.wow.advance(n);
     float st = 0.8f * c.wow * wowNow;
     const float mp = 0.7f * wowNow + 0.3f * s.flutter.advance(n);
-    // a delay moving by d samples is a ratio
+    // a delay moving by d samples is a pitch ratio
     st += 17.312340f * (-(0.0012f * sr) * c.drift * (mp - s.wowPrev) / (float)n);
     s.wowPrev = mp;
     const float g1 = 1.0f + 0.15f * c.drift * s.lvl.advance(n);
@@ -82,7 +81,7 @@ inline float control(State& s, const Coef& c, int n, float sr) {
     return st;
 }
 
-// One capture, out of line: it runs at RATE, not per sample. The curve and the rounding see the magnitude.
+// Out of line: it runs at RATE, not per sample. The curve and the rounding see the magnitude.
 __attribute__((noinline)) inline float capture(float x, const Coef& c) {
     float a = fabsf(x);
     if (c.mu > 0.0f) a = lean::fastLog2(1.0f + c.mu * a) / c.l2mu;
@@ -91,15 +90,14 @@ __attribute__((noinline)) inline float capture(float x, const Coef& c) {
     return copysignf(a, x);
 }
 
-// The stage's share of a voice, in cost units, fitted under QEMU.
+// Voice units, fitted under QEMU.
 inline float cost(const Coef& c) {
     if (!c.on) return 0.0f;
     return (c.conv ? 0.15f + 0.25f * c.inc : 0.0f) + (c.mu > 0.0f ? 0.55f * c.inc : 0.0f) +
         (c.loop > 0.0f ? 0.06f : 0.0f) + (c.move ? 0.02f : 0.0f);
 }
 
-// m samples in place (m <= the control block), only when c.on. Out of line: a patch without GRIT doesn't carry it in
-// render(), and the ITCM list has it apart.
+// m samples in place (m <= the control block), only when c.on. Out of line: the ITCM list has it apart from render().
 __attribute__((noinline)) inline void block(State& s, const Coef& c, float* buf, int m) {
     if (c.loop > 0.0f) {
         const float inc = s.cyc, amt = c.loop;

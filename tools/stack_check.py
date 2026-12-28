@@ -1,50 +1,55 @@
 #!/usr/bin/env python3
-"""How deep the board's one stack can get, read from the image, against the room it has (issue #77).
+"""How deep the board's one stack can get, read from the image, against the room it has.
 
-    tools/stack_check.py ELF [--paths]        fails when the main loop's deepest call chain plus the audio interrupt's leaves less than SPARE bytes
+    tools/stack_check.py ELF [--paths]        exit 1 when the main loop's deepest call chain plus the interrupts' leaves
+                                              less than SPARE bytes; --paths prints the chains
 
-The main loop, the audio interrupt and the small interrupts share one stack, and nothing stops it at the end of the 16 KB the linker reserves: it runs on
-into whatever lies below. Today that is DTCM nobody uses (14 KB on 2026-12-24), so going past costs nothing until somebody takes that room. The board's mark (NEMDIAG.TXT stack_free_min) shows what a session reached, not what a page nobody opened would: on 2026-12-22 PRISM's FILTER page over a
-playing song came to 20 KB while every board run had reported 8 KB to spare.
+The main loop, the audio interrupt and the small interrupts share one stack, and nothing stops it at the end of the 16
+KB the linker reserves. The board's own mark (NEMDIAG.TXT stack_free_min) shows only what a session reached.
 
-Frames are read from each function's own pushes, calls from its branches. A call through a pointer has no target in the image, so CALLS names, for each place
-that makes one worth following, what it can reach. A chain through a pointer that is not in CALLS is not seen: a new kind of table (a role, a face, a kernel
-hook) belongs there. A function is counted once in a chain, so recursion is not multiplied.
+Frames are read from each function's pushes, calls from its branches. A call through a pointer has no target in the
+image and is seen only if CALLS names it: a new kind of table belongs there. A function is counted once in a chain, so
+recursion is not multiplied.
 """
 import argparse, os, re, subprocess, sys
 
 MODES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../firmware/src/app/modes")
 sys.setrecursionlimit(20000)
-SPARE = 3072      # kept free: what CALLS does not see, and room to grow
-OTHERS = 512      # the lower interrupts caught halfway (SysTick, a key, the card, the knob timer) and their saved registers
-FP_FRAME = 108    # what the core itself saves on the way into an interrupt, floating point included
+SPARE = 3072  # kept free: what CALLS does not see, and room to grow
+OTHERS = 512  # the lower interrupts caught halfway (SysTick, a key, the card, the knob timer) and their saved registers
+FP_FRAME = 108  # what the core saves on the way into an interrupt, floating point included
 
 MAIN, AUDIO = r"^main$", r"^HAL_I2SEx_TxRx(Half)?CpltCallback$"
-AHEAD = r"^SWPMI1_IRQHandler$"   # DBOY_AUDIO_AHEAD: the render's own interrupt, and the DMA's on top of it
+AHEAD = r"^SWPMI1_IRQHandler$"  # DBOY_AUDIO_AHEAD: the render's own interrupt; the DMA's comes on top of it
 RENDERS = r"^AudioEngine::"
 ENGINE = r"^engines::.*::"
-ACTS = r"(?!.*\) const)"   # not a const function: those are what drawing calls, and ask only for a number
+ACTS = r"(?!.*\) const)"  # not a const function: drawing calls those, and only asks for a number
 PANEL = "setMode|goBack|selectLane|selectPattern|settle|ensurePage|pressKey|loadSlot|saveSlot|deleteSlot|exportSong|playHand|openSaveMode|browseReselect|refreshSlices"
-# STEP's pointers are the clock's alone. Taken for PANEL's, settle() would call itself round through every page, and the search never ends.
+# STEP's pointers are the clock's alone: taken for PANEL's, every page would be one ring and the search never end.
 ASKS_NOTHING = r"StepMode::|BrowseMode::(choosing|rest)\("
-QUIET = ["StepHouse.cpp", "StepMode.cpp"]   # ... which these files have to keep true
-ASKS_ONE = {"BrowseMode::choosing": "", "BrowseMode::rest": "ensurePage"}   # ... and these functions, but for what stands here (CALLS has it): settle() itself comes by them
-RING = 70   # functions that can call each other round: with 56 the search takes 12 s, with 94 it did not end in nine minutes
-CALLS = [   # (who calls through a pointer, whom it can reach); demangled names, without return types
+QUIET = ["StepHouse.cpp", "StepMode.cpp"]  # these files have to keep that true
+# and these functions, except for what stands here (in CALLS): settle() calls them
+ASKS_ONE = {"BrowseMode::choosing": "", "BrowseMode::rest": "ensurePage"}
+RING = 70  # functions that can call each other round: 56 take 12 s, 94 did not end in nine minutes
+CALLS = [  # (who calls through a pointer, whom it can reach): demangled names, without return types
     (r"^gfx::drawScreen\(", r"^gfx::page::draw\w+\(|^(worlds|views)::.*::(face|frame|scene|draw)\("),
     (r"^gfx::page::drawSound\(", r"^gfx::scenes::"),
     (r"^gfx::.*::play\(", ENGINE + r"(compile|start|render|tail)\("),
-    (r"^app::Ui::(turn|apply|key\w+|pageKey|press\w*|layerDown|tick|rowKey)\(", r"^app::\w+Mode::(apply|key|rest)\("),       # ModeController
+    # ModeController
+    (r"^app::Ui::(turn|apply|key\w+|pageKey|press\w*|layerDown|tick|rowKey)\(", r"^app::\w+Mode::(apply|key|rest)\("),
     (r"^app::Ui::(bindings|describe|turn|apply|touched)\(", r"^app::\w+Mode::(bindings|describe|place|gap|bar|visit)\("),
     (r"^app::(?!" + ASKS_NOTHING + r")\w+Mode::" + ACTS, r"^app::Ui::(" + PANEL + r")\("),   # app/Panel.h
     (r"^app::BrowseMode::rest\(", r"^app::Ui::ensurePage\("),
     (r"^app::Panel::(?!say\()" + ACTS, r"^app::Ui::(settle|ensurePage|selectLane|refreshSlices)\("),
-    (r"^app::SongLoads::(load|tick|landed|cameBack)\(", r"^app::Ui::(song(Edited|MayWait|Stops|Leaves|Loaded|Landed|TurnedBack)|undoNow|setMode)\("),   # app/SongLoads.h SongHost
-    (r"^app::(Ui|Panel|SongLoads|\w+Mode|RecordSession|SampleBrowser|CardSlots|Undo)::" + ACTS, r"^board::BoardServices::(?!export)"),   # app/Services.h
+    # app/SongLoads.h SongHost
+    (r"^app::SongLoads::(load|tick|landed|cameBack)\(", r"^app::Ui::(song(Edited|MayWait|Stops|Leaves|Loaded|Landed|TurnedBack)|undoNow|setMode)\("),
+    # app/Services.h
+    (r"^app::(Ui|Panel|SongLoads|\w+Mode|RecordSession|SampleBrowser|CardSlots|Undo)::" + ACTS, r"^board::BoardServices::(?!export)"),
     (r"^app::ExportSession::", r"^board::BoardServices::export"),
     (RENDERS, r"^audio::Instrument::(render|beginBlock)\("),
     (r"^app::Sequencer::chordStep\(", ENGINE + r"\w+ForStep\("),   # engines/Engine.h ChordKnob
-    (r"^app::Sequencer::", r"^audio::Instrument::(noteOn|noteOff|reserveAhead|releaseAhead|fx\w+|sliceCut|keepSounding)\("),   # app/Sequencer.h NoteSink
+    # app/Sequencer.h NoteSink
+    (r"^app::Sequencer::", r"^audio::Instrument::(noteOn|noteOff|reserveAhead|releaseAhead|fx\w+|sliceCut|keepSounding)\("),
     (r"^app::WorldSlots::", r"^app::Sequencer::worldTap\("),   # its Tap
     (r"^worlds::(start|tick)\(", r"^worlds::.*::(start|tick)\("),
     (r"^audio::(EngineLanes|Instrument)::", ENGINE + r"(compile|start|render|release|level|shed|tail|init)\("),
@@ -66,7 +71,7 @@ class Image:
             if at is None or len(part) < 2:
                 continue
             self.line(at, part[1].strip(), part[2] if len(part) > 2 else "")
-        # a call between flash and ITCM goes through a stub of the linker's, named after the function it jumps to
+        # A call between flash and ITCM goes through a linker stub named after the function it jumps to.
         symbols = {n: int(v, 16) & ~1 for v, _, n in (l.split() for l in nm(elf) if len(l.split()) == 3)}
         for f, name in self.name.items():
             m = re.match(r"__(.+)_veneer$", name)
@@ -79,7 +84,7 @@ class Image:
         if re.match(r"(b|bl|cb)", op) and not re.match(r"(bic|bfi|bfc|bkpt)", op):
             m = re.search(r"(?:^|, )([0-9a-f]+) <.+>$", args)
             if m:
-                self.calls[at].add(int(m[1], 16))   # (a branch inside the function lands on no function's start, and is dropped below)
+                self.calls[at].add(int(m[1], 16))  # a branch inside the function is dropped below
             elif op.startswith("blx") or (op.startswith("bx") and not args.startswith("lr")):
                 self.pointer.add(at)
 
@@ -88,7 +93,7 @@ class Image:
         lost = []
         for who, whom in CALLS:
             if who == RENDERS and self.ahead():
-                who += "(?!onBlock)"   # there the DMA's interrupt only hands a block over
+                who += "(?!onBlock)"  # there the DMA's interrupt only hands a block over
             src = [f for f in self.pointer if re.search(who, self.name[f])]
             dst = [f for f in self.name if re.search(whom, self.name[f])]
             if not src or not dst:
@@ -102,15 +107,16 @@ class Image:
         return any(re.search(AHEAD, n) and self.calls[f] for f, n in self.name.items())
 
     def deepest(self, f):
-        """The deepest chain from f. Where functions can call each other round (a page's key opens a page that takes a key), which of them are still
-        unused decides how deep it goes on, so the answer is kept per function and what it can still reach: the same image gives the same number."""
+        """The deepest chain from f. Among functions that can call each other round, it depends on which are still
+        unused, so the answer is kept per function and set of those: the same image gives the same number."""
         if not self.ring:
             self.rings()
         ring = self.ring[f]
         return self.within(f, ring, self.reach(f, ring - {f}))
 
     def within(self, f, ring, free):
-        """The deepest chain from f through `free`, the functions of its ring it can still reach, and out of the ring."""
+        """The deepest chain from f through `free`, the functions of its ring it can still reach, and out of the
+        ring."""
         if (f, free) in self.memo:
             return self.memo[f, free]
         best = (0, ())
@@ -214,7 +220,8 @@ def main():
     audio, audio_chain = image.root(AUDIO)
     if image.ahead():
         render, chain = image.root(AHEAD)
-        audio, audio_chain = audio + render + 2 * FP_FRAME, chain + audio_chain   # (and one between them: MIDI, a key, the knobs)
+        # and one between them: MIDI, a key, the knobs
+        audio, audio_chain = audio + render + 2 * FP_FRAME, chain + audio_chain
     used = loop + audio + 2 * FP_FRAME + OTHERS
     bad = size - used < SPARE
     print(f"{'FAIL ' if bad else ''}stack: {used} of {size} B at the deepest (main loop {loop}, audio interrupt {audio}, other interrupts {OTHERS + 2 * FP_FRAME}), {size - used} free, {SPARE} wanted")

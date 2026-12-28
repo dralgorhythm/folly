@@ -3,10 +3,9 @@
 
 #include <stdint.h>
 
-// MIDI output on USART6 (the DIN out socket, 31250 baud, transmitter only).
-// The audio interrupt queues whole messages; the USART6 interrupt sends them a byte at a time from a ring
-// (midi/MidiOutRing.h). No lock. A 3-byte note takes ~1 ms. When the socket can't keep up, note-ons are dropped (and
-// counted) but their note-offs always fit.
+// MIDI output on USART6 (the DIN out socket, 31250 baud, transmitter only). The audio interrupt queues whole messages;
+// the USART6 interrupt sends them a byte at a time from a ring (midi/MidiOutRing.h). No lock. A 3-byte note takes ~1
+// ms. When the socket can't keep up, note-ons are dropped (and counted) but their note-offs always fit.
 namespace midi {
 
 struct OutStats {
@@ -14,7 +13,7 @@ struct OutStats {
 };
 extern OutStats outStats;
 
-// the transmitter on; once, after the HAL is up and before the audio starts
+// once, after the HAL is up and before the audio starts
 void startOut();
 bool send(const uint8_t* bytes, int n);   // whole 3-byte channel messages, all or none (audio interrupt)
 

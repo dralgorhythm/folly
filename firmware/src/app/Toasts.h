@@ -6,7 +6,7 @@
 #include "app/Fmt.h"
 #include "app/Toast.h"
 
-// STEP as a house's own (gfx/pages/House.cpp)
+// gfx/pages/House.cpp's
 #define FOLLY_HOUSE_TOASTS(X) \
     X(StepsRemoved, "# STEPS REMOVED") \
     X(StepCopied, "STEP # COPIED") \
@@ -40,11 +40,10 @@
     X(StepIsCopied, "A STEP IS COPIED: " GLYPH_STEP " PASTES IT") \
     X(RecOnNotes, "KEYS ARE STEPS: REC WRITES NOTHING")
 
-// Every toast the panel says. A toast states what happened and never teaches; FOLLY_ERRORS may. What waits for a bar
-// line is no toast: the footer's NEXT shows it, and a press that only queues calls Panel::queued(), which takes an
-// older message off.
-// `#` is a number (the message's a, then b), `@` a name it carries: one word, kToastNameMin characters toward the
-// limit, shown up to kToastNameMax.
+// A toast states what happened and never teaches; FOLLY_ERRORS may. What waits for a bar line is no toast: the footer's
+// NEXT shows it, and a press that only queues calls Panel::queued(), which takes an older message off.
+// `#` is a number (the message's a, then b), `@` a name: one word, kToastNameMin characters toward the limit, shown up
+// to kToastNameMax.
 #define FOLLY_TOASTS(X) \
     X(None, "") \
     /* a name on its own: a page, face, row or mode */ \
@@ -78,7 +77,6 @@
     X(EndOfSong, "END OF SONG") \
     X(RowFull, "SONG IS FULL") \
     X(SlotAdded, "SLOT # ADDED") \
-    X(SlotCleared, "SLOT # CLEARED") \
     X(SlotRemoved, "SLOT # REMOVED") \
     X(SongFromSlot, "SONG FROM SLOT #") \
     X(SlotIsGround, "SLOT # GROUND #") \
@@ -221,7 +219,6 @@
     X(NotLockable, "NOT LOCKABLE") \
     X(LaneEmpty, "LANE # IS EMPTY") \
     X(LaneEmptied, "LANE # EMPTIED") \
-    X(EditsCleared, "EDITS CLEARED") \
     X(PatternEmpty, "GROUND # IS EMPTY") \
     X(PatternEmptied, "GROUND # EMPTIED") \
     X(Undone, "UNDONE: @") \
@@ -332,7 +329,6 @@
     X(CpuRestored, "RESTORED: @") \
     /* why a knob is greyed (Cell::why) */ \
     X(NeedsPitchOnKey, "NEEDS PITCH: FOLLOWS") \
-    X(WorldLanesOnly, "FOR WORLD LANES") \
     X(OwnStepsOnly, "FOR A LANE'S STEPS") \
     X(LoopHasItsTime, "A LOOP KEEPS TIME") \
     X(NothingOnKnob, "NOTHING ON THIS KNOB") \
@@ -391,8 +387,8 @@
     X(NotUsedByModel, "NOT USED BY MODEL")
 
 // What stops a press: an error, a refusal, a question before work is lost. It stays until the next press or turn, and
-// may name the key that gets past it, by what is printed on that key (app/KeyMap.h kCaps). A row belongs here only if
-// it stays true until the player does something.
+// may name the key that gets past it as printed on it (app/KeyMap.h kCaps). Only for what stays true until the player
+// does something.
 #define FOLLY_ERRORS(X) \
     X(SamplesIgnored, "SAMPLES ON THE CARD LEFT OUT: #") \
     X(FoldersIgnored, "SAMPLE FOLDERS NOT READ: #") \

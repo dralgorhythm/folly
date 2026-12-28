@@ -1,6 +1,5 @@
-// Folly plays a rhythm, waits, and answers the one a player plays back, in ms from the main loop; the page plays and
-// draws it. A hit by hand stops the far side. The same rhythm always gets the same answer. It knocks kKnocks times
-// unasked, then keeps quiet.
+// Folly plays a rhythm, waits, and answers the one a player plays back, in ms from the main loop. A hit by hand stops
+// the far side. The same rhythm always gets the same answer. Unasked, it knocks kKnocks times.
 #pragma once
 
 #include <stdint.h>
@@ -25,9 +24,9 @@ struct Rhythm {
     int gap(int i) const { return hit[i + 1].at - hit[i].at; }
     int pulse() const;   // the shortest gap meant as one, ms
 
-    // MY FOLLY/KNOCK.TXT: NEXT, or HEARD once somebody has heard it, then a line a hit: ms, lane, velocity
+    // MY FOLLY/KNOCK.TXT: NEXT, or HEARD once heard, then a line a hit: ms, lane, velocity
     static constexpr int kText = 6 + kMax * 13;   // the word, then "65535 10 127" and a line end a hit
-    bool parse(const char* t);   // false, and empty: a line of it does not read
+    bool parse(const char* t);
 };
 Rhythm answerTo(const Rhythm& r);
 
@@ -45,7 +44,7 @@ class Knock {
         who_ = Who::Nobody;
     }
     void hit(uint32_t now, uint8_t lane, uint8_t vel);
-    const Rhythm::Hit* tick(uint32_t now);   // the next hit due, or nullptr: call until it is
+    const Rhythm::Hit* tick(uint32_t now);   // the next hit due, or nullptr: call until that
     Who turn() const { return who_; }
     const Rhythm& heard() const { return yours_; }
 

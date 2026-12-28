@@ -10,7 +10,7 @@ namespace {
 
 using spectrum::kPitches;
 
-// In 1/256 of a spectrum's steps, so that a slow fall goes on.
+// In 1/256 of a spectrum's steps, so that a slow fall still moves.
 struct Levels {
     uint16_t now[kPitches], rest[kPitches];
 };
@@ -24,22 +24,30 @@ uint8_t* rowAt(uint32_t no) {
     return reinterpret_cast<uint8_t*>(&gPictureVoice) + (size_t)(no % Heard::kKept) * Heard::kSpan;
 }
 
-uint32_t gAtMs, gRow;   // when it last heard, and the row of the past being written
-uint32_t gLoudMs;   // when it was last loud
+uint32_t gAtMs, gRow;
+uint32_t gLoudMs;
 
 float dbOf(float steps) { return steps * 0.5f + spectrum::kFloorDb; }
 constexpr float stepsOf(float db) { return (db - spectrum::kFloorDb) * 2.0f; }
-// How much of the way it goes in `ms`, when it goes `part` of it in a thirtieth of a second.
-float share(float part, float ms) { return 1.0f - powf(1.0f - part, ms * 0.03f); }
 
 }   // namespace
 
+Since since(uint32_t key, uint32_t nowMs, bool arrives) {
+    const bool opened = gWaves.key != key;
+    gWaves.key = key;
+    float dt = opened ? 33.0f : (float)(nowMs - gAtMs < 200u ? nowMs - gAtMs : 200u);
+    if (arrives && dt > 33.0f) dt = 33.0f;   // it goes on from the shape it stood in
+    gAtMs = nowMs;
+    return {opened, dt};
+}
+
 Heard::Heard(uint32_t key, uint32_t nowMs, const uint8_t* now, const float* was, bool playing, bool arrives) {
+    const Since s = since(key, nowMs, arrives);
+    opened_ = s.opened;
+    dt_ = s.dtMs;
     Levels& l = levels();
     const uint32_t row = nowMs / kEveryMs;
-    if (gWaves.key != key) {
-        opened_ = true;
-        gWaves.key = key;
+    if (opened_) {
         for (int i = 0; i < kPitches; ++i) {   // nothing heard yet: a low range, higher at the left as most sounds are
             const float u = (float)i / (float)kPitches,
                         db = was ? was[i / 2]
@@ -50,9 +58,6 @@ Heard::Heard(uint32_t key, uint32_t nowMs, const uint8_t* now, const float* was,
         memset(&gPictureVoice, 0, sizeof gPictureVoice);
         gRow = row;
     }
-    dt_ = opened_ ? 33.0f : (float)(nowMs - gAtMs < 200u ? nowMs - gAtMs : 200u);
-    if (arrives && dt_ > 33.0f) dt_ = 33.0f;   // it goes on from the shape it stood in
-    gAtMs = nowMs;
     if (now && dt_ > 0.0f) {
         constexpr int kLoud = (int)stepsOf(-48.0f);
         int most = 0;
@@ -67,7 +72,6 @@ Heard::Heard(uint32_t key, uint32_t nowMs, const uint8_t* now, const float* was,
             const float in = 256.0f * (float)now[i], at = (float)l.now[i];
             l.now[i] = (uint16_t)(at + (in - at) * (in > at ? up : down));
             const float rest = (float)l.rest[i];
-            // between the hits the rest stays
             if (!loud_) {
                 l.rest[i] = (uint16_t)fmaxf(rest - sinks, 0.0f);
                 continue;
@@ -77,7 +81,6 @@ Heard::Heard(uint32_t key, uint32_t nowMs, const uint8_t* now, const float* was,
             l.rest[i] = (uint16_t)(rest + (to - rest) * (to > rest ? restUp : restDown));
         }
     }
-    // the past goes on also in silence: what is still on its way arrives
     if (row - gRow > (uint32_t)kKept) gRow = row - kKept;
     do {
         if (gRow != row) ++gRow;
@@ -92,7 +95,7 @@ float Heard::rest(int i) const { return dbOf((float)levels().rest[i] * (1.0f / 2
 void Heard::past(uint32_t agoMs, float out[kSpan]) const {
     const uint32_t ago = agoMs < kReachMs ? agoMs : kReachMs, at = gAtMs - ago, row = at / kEveryMs;
     const float u = (float)(at % kEveryMs) * (1.0f / (float)kEveryMs);
-    const uint8_t *const a = rowAt(row - 1), *const b = rowAt(row);   // a row is whole when the next begins
+    const uint8_t *const a = rowAt(row - 1), *const b = rowAt(row);
     for (int i = 0; i < kSpan; ++i) out[i] = dbOf((float)a[i] + ((float)b[i] - (float)a[i]) * u);
 }
 

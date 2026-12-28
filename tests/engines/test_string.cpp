@@ -375,6 +375,5 @@ int main() {
     testBox();
     testRestrike();
     testShedAndLanes();
-    std::printf("string: %d checks, %d failed\n", gChecks, gFail);
-    return gFail ? 1 : 0;
+    return done();
 }

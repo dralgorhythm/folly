@@ -10,6 +10,7 @@
 
 #include "audio/CardBanks.h"
 #include "audio/WaveBanks.h"
+#include "core/Crc32.h"
 
 using audio::WaveBanks;
 
@@ -39,29 +40,29 @@ std::vector<uint8_t> pack(const std::vector<int>& ids) {
     const uint32_t n = (uint32_t)ids.size(), table = storage::kNpkHeader + n * storage::kNpkEntry;
     std::vector<uint8_t> o(table + n * WaveBanks::kSectionBytes, 0);
     memcpy(o.data(), "NPK1", 4);
-    storage::npkWr16(o.data() + 4, 1);
-    storage::npkWr16(o.data() + 6, n);
-    storage::npkWr32(o.data() + 8, (uint32_t)o.size());
+    core::wr16(o.data() + 4, 1);
+    core::wr16(o.data() + 6, n);
+    core::wr32(o.data() + 8, (uint32_t)o.size());
     for (uint32_t i = 0; i < n; ++i) {
         const uint32_t at = table + i * WaveBanks::kSectionBytes;
         uint8_t* e = o.data() + storage::kNpkHeader + i * storage::kNpkEntry;
         memcpy(e, "BANK", 4);
-        storage::npkWr32(e + 4, at);
-        storage::npkWr32(e + 8, WaveBanks::kSectionBytes);
+        core::wr32(e + 4, at);
+        core::wr32(e + 8, WaveBanks::kSectionBytes);
         uint8_t* s = o.data() + at;
-        storage::npkWr16(s, (uint32_t)ids[i]);
+        core::wr16(s, (uint32_t)ids[i]);
         s[2] = WaveBanks::kFrames;
-        storage::npkWr16(s + 4, WaveBanks::kLen);
+        core::wr16(s + 4, WaveBanks::kLen);
         const float u = 1e-5f;
         uint32_t ub;
         memcpy(&ub, &u, 4);
-        storage::npkWr32(s + 8, ub);
+        core::wr32(s + 8, ub);
         uint8_t* q = s + WaveBanks::kHeadBytes;
         for (uint32_t k = 0; k < WaveBanks::kSampleBytes / 2; ++k)
-            storage::npkWr16(q + 2 * k, (uint32_t)((ids[i] * 7 + (int)k) & 0x7FFF));
-        storage::npkWr32(s + 12, ~storage::npkCrcUpdate(0xFFFFFFFFu, q, WaveBanks::kSampleBytes));
+            core::wr16(q + 2 * k, (uint32_t)((ids[i] * 7 + (int)k) & 0x7FFF));
+        core::wr32(s + 12, core::crc32(q, WaveBanks::kSampleBytes));
     }
-    storage::npkWr32(o.data() + 12, ~storage::npkCrcUpdate(0xFFFFFFFFu, o.data() + 16, o.size() - 16));
+    core::wr32(o.data() + 12, core::crc32(o.data() + 16, o.size() - 16));
     return o;
 }
 
@@ -80,8 +81,6 @@ void testPack() {
     WaveBanks& w = *new WaveBanks;
     MemSource m;
     m.b = pack({3, 9, 200});
-    uint8_t buf[4096];
-    ok(storage::npkCrcOk(m, buf, sizeof buf), "a baked pack passes its file CRC");
     ok(w.attach(&m) == 3 && w.has(3) && w.has(200) && !w.has(4), "the directory lists the pack's banks");
     ok(!w.find(3).frames, "nothing is resident before want()");
     const int16_t ids[] = {3, 9, 4, -1, 300};   // 4 is not in the pack, -1 and 300 are no ids: ignored
@@ -103,10 +102,10 @@ void testPack() {
     m.b[8] ^= 1;
     ok(w.attach(&m) == 0, "a size field that is not the file's is refused");
     m.b = pack({3});
-    storage::npkWr16(m.b.data() + 6, 900);
+    core::wr16(m.b.data() + 6, 900);
     ok(w.attach(&m) == 0, "a table past the file is refused");
     m.b = pack({3, 9});
-    storage::npkWr32(m.b.data() + storage::kNpkHeader + 4, (uint32_t)m.b.size() - 10);
+    core::wr32(m.b.data() + storage::kNpkHeader + 4, (uint32_t)m.b.size() - 10);
     ok(w.attach(&m) == 1 && !w.has(3) && w.has(9), "a section outside the file is skipped, the others stand");
     m.b = pack({3, 3});
     ok(w.attach(&m) == 1, "a second section for an id is skipped");
@@ -189,7 +188,7 @@ void testNames() {
     const uint32_t table = storage::kNpkHeader + 2 * storage::kNpkEntry;
     memcpy(m.b.data() + table + 16, "factory.basic.tricircle", 23);
     memcpy(m.b.data() + table + WaveBanks::kSectionBytes + 16, "averyveryverylongname", 21);
-    storage::npkWr32(m.b.data() + 12, ~storage::npkCrcUpdate(0xFFFFFFFFu, m.b.data() + 16, m.b.size() - 16));
+    core::wr32(m.b.data() + 12, core::crc32(m.b.data() + 16, m.b.size() - 16));
     w.attach(&m);
     ok(!strcmp(w.name(7), "tricircle"), "a bank's name is the last part of its pack id");
     ok(strlen(w.name(8)) == (size_t)WaveBanks::kNameMax, "a long name is cut to kNameMax");

@@ -36,6 +36,6 @@ of a kernel in `sdk/dsp` (`WavetableKernels.cpp`, `*TableGenerator.cpp`). `conte
 * **Set.** `index.json` lists the files in slot order. The slot number is a preset's `table`; the WAVE knob would
   select slot `WAVE - 4`. Slot order is by use in the selected presets, most used first. `catalogue.json` describes all 200 banks (frames, five spectral probes each:
   nearest Drumboy shape, similarity, centroid), not only the exported ones.
-* **Basics** (catalogue 0) is the morph saw, square, triangle, sine that the firmware already builds at boot as `SharedTables::shapes`; its file is only there so every slot is uniform.
+* **Basics** (catalogue 0) is the morph saw, square, triangle, sine; its file is only there so every slot is uniform.
 
 Total for the current set: see `index.json` (`totalBytes`).

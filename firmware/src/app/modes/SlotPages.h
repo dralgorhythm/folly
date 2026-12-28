@@ -11,13 +11,12 @@
 
 namespace app {
 
-// FX: the lane's effects (fx/lane/LaneFx.h), each place a full page: the effect's knobs for its model, WET last. The
-// knob key goes a level up, to choose (app/Picker.h); an empty place is always there. An effect that can't be had is
-// shown dark, with why, and the one before it plays on.
+// FX: a page for each of the lane's effects (fx/lane/LaneFx.h), WET last. The knob key goes a level up, to choose
+// (app/Picker.h). An effect that can't be had is shown dark, with why, and the one before it plays on.
 class SlotPages final : public ModeController {
    public:
-    // Value: its index added; `arg` is the lane, so that a turn with several lane keys held reaches each of them
-    static constexpr int kChoosers = 4;   // the upper row; the lower one is always the effect's own
+    // Value: its index added; `arg` is the lane, so a turn reaches every held lane
+    static constexpr int kChoosers = 4;
     enum Tag : int16_t { Effect = B::Mode, Model, Preset, Place, Value, kTagEnd = Value + cap::kFxValues };
     using Settings = fx::lane::Settings;
     using Record = fx::lane::Record;
@@ -27,10 +26,10 @@ class SlotPages final : public ModeController {
     explicit SlotPages(Panel& p) : p_(p) {}
 
     void entered();
-    // before every input and picture: the lane may be another one now, and what the hand was turning rests first
+    // before every input and picture: the lane may have changed, and what the hand was turning rests first
     void settle();
     void level(bool on);
-    // each pass of the main loop: what was picked lands once the hand rests, and a visit ends where its place is left
+    // each main-loop pass
     void tick();
     int place() const { return place_; }
     void setPlace(int place);
@@ -39,22 +38,19 @@ class SlotPages final : public ModeController {
     const EffectDesc* desc() const { return fx::lane::find(record().effect); }
     const EffectDesc* inPlace(int place) const;
     const Record& record() const;
-    bool offHere() const;   // while the Ground on show plays (Ground::laneFxOff)
-    bool rests(int place) const;   // the load control holds off what is there: not heard, and back by itself
-    uint16_t holders() const;   // a bit a lane that holds the effect on show: held lane keys turn those together
+    bool offHere() const;   // in the Ground on show (Ground::laneFxOff)
+    bool rests(int place) const;   // the load control holds it off for now
+    uint16_t holders() const;   // a bit a lane that holds the effect on show
     void shown(int16_t* v) const;   // the open step's locks, else the song's
     int slotIndex(const Bind& b) const;   // as MoveKind::Slot counts them; -1: the knob sets none
     int preset() const { return presetOf(record()); }   // whatever its WET; -1: none
     void title(Text& t) const;
-    // The dark one that can't be had, if one is on show
     const EffectDesc* onShow() const { return dark_ ? fx::lane::at(dark_ - 1) : desc(); }
     ToastMsg darkFor() const { return dark_ ? why(dark_) : ToastMsg{}; }
-    // Of the choosing knob turned last
     Choices choices() const;
     const char* choiceName(int i) const;
     bool choosesPlace() const { return choice_ == Place; }
 
-    // in Hz or seconds where it is one
     static void formatValue(Text& out, const EffectDesc& d, const int16_t* v, int k);
 
     void bindings(Bind out[8]) const override;
@@ -66,12 +62,11 @@ class SlotPages final : public ModeController {
     bool key(Key k) override;
     uint32_t visit(const Bind& b) const override;
     void rest() override;
-    void otherSong() { leave(); }   // (an effect still being chosen was for the old one's lane)
+    void otherSong() { leave(); }   // an effect still being chosen was for the old song's lane
     int recordAt() const;
 
    private:
-    // What the picker keeps of an effect it passes; offIn: a bit a Ground; each mover in its own slot. Its steps' locks
-    // are in Panel::heldLocks().
+    // What the picker keeps of an effect it passes; offIn: a bit a Ground. Its steps' locks are in Panel::heldLocks().
     struct Held {
         Record r;
         uint16_t offIn = 0;
@@ -89,34 +84,34 @@ class SlotPages final : public ModeController {
     void put(const Record& r);
     Held held() const;
     void keepLocks(int effect);   // before another effect takes the place
-    void giveBack(int effect, const Held& h);   // what its record does not hold
+    void giveBack(int effect, const Held& h);
     void open();
     void leave() {
         pick_.end();
         dark_ = 0;
     }
-    int shownAt() const;   // on EFFECT's way
+    int shownAt() const;
     ToastMsg why(int effect) const;   // why the place can't have that one; None: it can
     Presets presets() const;
     const uint8_t* knobs() const;
     void close();
     void turnEffect(int d);
     Record as(int effect) const;   // as it stands, as it was left, or on its first preset
-    Record coming() const { return as(pick_.at(shownAt())); }   // what EFFECT's name is at
+    Record coming() const { return as(pick_.at(shownAt())); }
     static int presetOf(const Record& r);
     static void fill(Record& r, UnitId effect);
     void movePlace(int to);
     void switchOff();
     uint16_t offIn() const;   // a bit a Ground
     void setOffIn(uint16_t grounds);
-    bool resting(uint32_t now);   // a knob still in the hand when the page became another lane's
+    bool resting(uint32_t now);   // true while a knob is still in the hand after the page became another lane's
 
     Panel& p_;
     bool up_ = false;
     int8_t place_ = 0, lane_ = -1;
     int8_t last_[cap::kLanes] = {};
     bool seen_[cap::kLanes] = {};
-    Record copy_;   // C's
+    Record copy_;
     int16_t choice_ = Effect;
     static constexpr int kMostEffects = 16;   // the registry's, with room (tests/app/test_slot_pages.cpp holds it)
     Picker<Held, kMostEffects> pick_;

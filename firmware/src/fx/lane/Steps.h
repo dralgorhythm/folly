@@ -5,10 +5,10 @@
 
 namespace fx {
 namespace lane {
-constexpr int kRootNote = 48;   // C, the octave under the middle one
+constexpr int kRootNote = 48;   // C, the octave under middle C
 constexpr int kSeven = 7;
-// In semitones. With no scale set it is MAJOR. A scale of five or six has no step for each of a chord's seven, so a
-// chord step takes the next one up.
+// In semitones. No scale set: MAJOR. A scale of five or six has no step for each of a chord's seven, so a chord step
+// takes the next one up.
 constexpr int kMajor = 1;   // kScales' row in app/Theory.h
 inline int scaleRow(const Song& song) { return song.scale > 0 && song.scale < app::kScaleCount ? song.scale : kMajor; }
 inline int stepsIn(int row) { return app::kScales[row].count; }

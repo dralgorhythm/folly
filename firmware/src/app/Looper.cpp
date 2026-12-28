@@ -17,7 +17,7 @@ double loopIn(const int16_t* lp, double frames, uint32_t rate) {
 }
 
 void loopRegion(const int16_t* sm, const int16_t* lp, uint32_t length, uint32_t rate, LoopRegion& r) {
-    // Fractions of the sample. A START at or past END moves back, so the region is never empty.
+    // A START at or past END moves back, so the region is never empty.
     const double len = length, last = len - 1, minLen = leastLap(rate);
     double s0 = sm[1] / 127.0 * len, s1 = sm[2] / 127.0 * len;
     if (lp && lp[LP_AUTO] == AUTO_OFF) {   // 63 steps inside one of START's and END's
@@ -36,7 +36,7 @@ void loopRegion(const int16_t* sm, const int16_t* lp, uint32_t length, uint32_t 
     r.fade = lp ? loopFadeFrames(lp, (s1 - s0) * (1.0 - r.in), rate) : 0.0;
 }
 
-// Evenly over the whole reach however many there are.
+// Evenly over the whole reach, however many there are.
 static constexpr int kCrossings = 96;
 static int crossingsNear(const int16_t* d, uint32_t n, uint32_t c, uint32_t reach, uint32_t* out) {
     const uint32_t lo = c > reach ? c - reach : 1, hi = c + reach < n ? c + reach : n - 1;
@@ -63,7 +63,7 @@ static bool zeroMatch(const int16_t* d, uint32_t n, uint32_t s0, uint32_t e0, ui
         for (int b = 0; b < ne; ++b) {
             const uint32_t s = ss[a], e = es[b];
             if (e <= s || e - s < shortest) continue;
-            uint64_t diff = 0;   // the waves either side of the join should be one wave
+            uint64_t diff = 0;   // the waves either side of the join should match
             uint32_t count = 0;
             for (int32_t i = -half; i < half && (double)diff < best * kPoints; i += 4) {
                 const int64_t x = (int64_t)s + i, y = (int64_t)e + i;
@@ -97,7 +97,6 @@ static float energyOver(const int16_t* d, uint32_t n, uint32_t from, uint32_t le
     return (float)(count ? sum / count : 0.0);
 }
 
-// -1..1, over [point - before, point + after).
 static float alikeAt(const int16_t* d, uint32_t n, uint32_t s, uint32_t e, uint32_t before, uint32_t after) {
     double ab = 0, aa = 0, bb = 0;
     const int32_t step = (int32_t)((before + after) / 512) + 1;
@@ -124,7 +123,7 @@ static bool powerMatch(const int16_t* d, uint32_t n, uint32_t rate, uint32_t s0,
     float es[kPoints], ee[kPoints];
     for (int i = 0; i < kPoints; ++i) {
         const uint32_t s = sFrom + (uint32_t)i * hop, e = eFrom + (uint32_t)i * hop;
-        // what fades in comes from before the start, when there is any
+        // the fade-in comes from before the start, if there is any
         es[i] = s >= w ? energyOver(d, n, s - w, w) : energyOver(d, n, s, w);
         ee[i] = e >= w ? energyOver(d, n, e - w, w) : -1.0f;
     }
@@ -152,7 +151,7 @@ static bool powerMatch(const int16_t* d, uint32_t n, uint32_t rate, uint32_t s0,
     if (bs < 0) return false;
     const uint32_t s = sFrom + (uint32_t)bs * hop;
     uint32_t e = eFrom + (uint32_t)be * hop;
-    // In step with where the loop turns back to, by at most about a low note's period, or it would leave the place the
+    // In step with where the loop turns back to, by at most about a low note's period: more would leave the place the
     // energy search chose.
     const uint32_t slide = rate / 60, turn = s > (uint32_t)fade ? s : (uint32_t)fade;
     float top = -2.0f;
@@ -184,7 +183,7 @@ bool findLoopPoints(const int16_t* d, uint32_t n, uint32_t rate, uint32_t s0, ui
     const bool ok = algo == AUTO_POWER ? powerMatch(d, n, rate, s0, e0, reach, fade, outS, outE)
                                        : zeroMatch(d, n, s0, e0, reach, outS, outE);
     const uint32_t turn = outS > (uint32_t)fade ? outS : (uint32_t)fade;
-    // over what the fade will overlay
+    // over what the fade overlays
     const float r = fade > 16.0 ? alikeAt(d, n, turn, outE, (uint32_t)fade, 0) : alikeAt(d, n, turn, outE, 256, 256);
     corr = r < 0.0f ? 0.0f : r;
     return ok;

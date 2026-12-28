@@ -1,7 +1,7 @@
-// A lane head's stored values, a row each, in the project file's order (app/ProjectFile.cpp reads and writes by it),
-// with sanitize's range. A new lane knob is a member of LaneHead and a row at the END: an older file has no byte for
-// it, and the lane keeps a new lane's value. Under `lo` becomes `lo`; over `hi` becomes `over`: `hi` for a quantity,
-// the default for a choice. laneFree: sanitize has a rule of its own.
+// A lane head's stored values in the project file's order (app/ProjectFile.cpp), with sanitize's range. A new LaneHead
+// member needs a row at the END: an older file has no byte for it, and the lane keeps a new lane's value. Under `lo`
+// becomes `lo`; over `hi` becomes `over`: `hi` for a quantity, the default for a choice. laneFree: sanitize has a rule
+// of its own.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>

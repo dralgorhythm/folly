@@ -1340,7 +1340,7 @@ void fourWorlds() {
     }
     setRide(g.lanes[kLanes - 1], cap::kWorldSlots);
     const auto song = copyOf(*r.pj);
-    static std::vector<uint8_t> file(v10::kMaxFileBytes);
+    static std::vector<uint8_t> file(kMaxFileBytes);
     file.resize(encodeProject(*r.pj, file.data(), (uint32_t)file.size()));
     static Project scratch, back;
     MemSource in(file);

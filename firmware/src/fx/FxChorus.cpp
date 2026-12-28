@@ -33,7 +33,7 @@ void FxChorus::set(float rateHz, float depth, float delayMs, float feedback, flo
     const float topMs = kTopSamples * 1000.0f / sr_;   // 30.7 ms at 44.1 kHz, over the knob's top
     if (delayMs > topMs) delayMs = topMs;
     delayS_.set(delayMs);
-    depthS_.set(depth * delayMs * 0.5f);   // up to half the base delay either way
+    depthS_.set(depth * delayMs * 0.5f);
     fb_ = feedback;
     width_ = width;
     toneS_.set(lpCoef(toneHz, sr_));
@@ -82,14 +82,14 @@ float FxChorus::process(const float* inL, const float* inR, float* outL, float* 
             float* r = ring[c];
             float h = hp[c], l = lp[c];
             int wc = w;
-            // Runs between the odd sample passed twice or passed over, and up to the ring's end. `at`: how far past
-            // sample `k` the read is.
+            // Runs between the odd sample passed twice or passed over, up to the ring's end. `at`: how far past sample
+            // `k` the read is.
             const float d = d0 + dStep;
             int k = (int)d + 1;
             float at = (float)k - d, g = g0 + gStep;
             k = wc - k;
             for (int j = 0; j < m;) {
-                // while: DELAY turned from stop to stop moves the read by more than a sample a sample
+                // while: DELAY from stop to stop moves the read by more than a sample a sample
                 while (at < 0.0f) {
                     at += 1.0f;
                     --k;
@@ -112,7 +112,7 @@ float FxChorus::process(const float* inL, const float* inR, float* outL, float* 
                     a = b;
                     *q++ = (in0 - h) + fb * l;
                     *y++ = l * g;
-                    peak = fmaxf(peak, fabsf(l));   // the tail detector looks before the return
+                    peak = fmaxf(peak, fabsf(l));   // before the return
                     at -= dStep;
                     g += gStep;
                 }

@@ -19,22 +19,20 @@ void chordLabels(const Project& pj, int scale, int degree, int stack, Str<12>& r
 }
 
 // HARMONY: the Ground's chords are boats, each as long as it lasts, a pile a bar. On the mast its notes are lanterns,
-// voiced as a lane plays them; its bass is the round lamp at the stern. The only warm light here is a chord that
-// sounds.
+// voiced as a lane plays them; its bass is the round lamp at the stern.
 constexpr uint32_t kSounding = 0xf2d488, kWarm = 0xffe9a8, kNightSky = 0x10112c, kNightSea = 0x0a0b20,
                    kNightInk = 0x0b0d28, kThread = 0x7fd0c8;
 constexpr uint32_t kWood = 0x3a2848, kWoodLit = 0x8078a4, kWoodDark = 0x1e1630, kPile = 0x4a3c62, kHull = 0x93622a,
                    kRim = 0xe2b25e, kPaleWood = 0xe6c07c, kPaleRim = 0xfae8b8, kPaper = 0x8c86b8, kHome = 0xdcd8f0,
                    kMast = 0x3a3050;
-// tools/art/jetty.py's windows, in art pixels. With no sheet on the card each is drawn plain, so the page still reads.
+// tools/art/jetty.py's windows, in art pixels. With no sheet on the card each is drawn plain.
 constexpr Figure kYouFig{4, 4, 30, 34}, kLantern{104, 4, 9, 12}, kSlimLantern{116, 4, 7, 12}, kLamp{126, 4, 9, 9},
     kFlag{150, 4, 8, 7}, kWake{170, 4, 40, 2};
-// for a boat `from` art pixels long or longer; the row of its near rail, and how many rows of its inside show
+// `from`: the least length, in art pixels; the row of its near rail, and how many rows of its inside show
 struct Boat {
     Figure bow, stern;
     int from, rail, inside;
 };
-// 17: under it the page calls a boat slim, and stands its mast at its stern
 constexpr Boat kBoats[] = {{{104, 44, 14, 17}, {142, 44, 5, 17}, 34, 3, 2},
                            {{122, 44, 9, 17}, {150, 44, 3, 17}, 17, 3, 2},
                            // the last two: a dinghy, its name over it
@@ -80,7 +78,7 @@ static const Boat& boatOf(int w) {
 static void drawHull(Canvas& cv, const Backdrop* cast, int xa, int xb, uint32_t body, uint32_t rim, int clearA,
                      int clearB) {
     const Boat& b = boatOf(xb - xa);
-    if (cast) xb += kLean * kA;   // its bow's point leans out over the water before the next
+    if (cast) xb += kLean * kA;
     const int w = xb - xa;
     if (!cast) {
         cv.fill(xa, kHullY + kA, w, kHullH - kA, body, 255, 6);
@@ -138,11 +136,11 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     const Progression& pg = ui.pattern().prog;
     const Transport& tp = ui.transport();
     const bool live = tp.playing, world = pg.advance == ADV_WORLD;
-    ChordLook looks[cap::kChordSlots];
+    ChordLook looks[cap::kChordSlots] = {};   // a song may land in mid-picture
     const int len = chordLooks(pj, pg, looks), cur = ui.harmonyCursor();
     const bool berth = len < cap::kChordSlots;
     const int total = looks[len - 1].at + looks[len - 1].steps, all = total + (berth ? kBar : 0);
-    // Up to four bars (and the berth) the boats are drawn large, then eight bars across.
+    // Up to four bars (and the berth) the boats are large, then eight bars across.
     const int kStepW = all <= 5 * kBar ? 11 : 7, kViewSteps = kW / kStepW / kBar * kBar;
     const Backdrop* const cast = views::backdropOf(core::unit::Jetty + gfx::kCast);
     if (!views::backdropOf(core::unit::Jetty)) {
@@ -153,7 +151,6 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         art::disc(cv, 900, 111, 21, kNightSky);
     }
     Text t;
-    // "C OFF" read as the key switched off
     t.add(spelt(pj.key, pj)).ch(' ').add(pj.scale ? kScales[pj.scale].name : "NO SCALE");
     const int keyW = cv.text(F::kDisplay600_16, kX, 68, t.c_str(), kInk, Align::Left, kLs04);
     t.clear();
@@ -186,7 +183,6 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
                 ++n;
                 play += lanePlaysOn(pj, ui.pattern(), li);
             }
-        // Lanes that follow and have no note yet play nothing.
         if (n && !play)
             w.add(GLYPH_DOT)
                 .add(n == 1 ? "LANE" : "LANES")
@@ -210,10 +206,8 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     hint.add(GLYPH_OK " BORROW" GLYPH_DOT "HELD + " GLYPH_OK ": C COPY, P TIE UP, " GLYPH_RING " UNTIE");
     cv.text(F::kMono400_16, kX, 89, hint.c_str(), kDim);
 
-    // Up to eight bars all of it is in view; past that it goes with the music, or with you.
     const int pos =
         live && !world ? ((int)tp.chordBar * kBar + (f.tp.shownStep >= 0 ? f.tp.shownStep % kBar : 0)) % total : -1;
-    // a World moves them: the view goes with the boat that sounds
     const int standAt = live && world && tp.chordSlot < len ? looks[tp.chordSlot].at
         : cur < len                                         ? looks[cur].at
                                                             : total;
@@ -225,12 +219,10 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     const int deckTo = clampi(xOf(all) + 12, kX, kX + kW + 16);
     cv.pushClip(0, 62, kWidth, kShelfY - 62);
     // In turn on the mast's two sides, 5 px a semitone.
-    // px: no room for a lantern on each side of its mast
     const auto slimAt = [&](int i) {
         return ((i + 1 < len ? looks[i + 1].at - looks[i + 1].push : total) - (looks[i].at - looks[i].push)) * kStepW <
             60;
     };
-    // a dinghy's stands at its stern, its name beside it
     const auto mastAt = [&](int i) {
         const int x = art::snap(xOf(looks[i].at - looks[i].push) + 1);
         return slimAt(i) ? x + kA : x + 13 * kA;
@@ -251,7 +243,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
             Text n;
             n.num(st / kBar + 1);
             const int nx = x + 15, to = nx + Canvas::measure(F::kMono400_16, n.c_str());
-            bool room = true;   // a mast or a pole stands where the number would: the pile says it alone
+            bool room = true;
             for (int i = 0; i < len; ++i)
                 room = room && (mastAt(i) < nx - 4 || mastAt(i) > to + 3) && (lampAt(i) < nx - 4 || lampAt(i) > to + 3);
             if (room) cv.text(F::kMono400_16, nx, kDeck + 4 * kA - 1, n.c_str(), st < total ? kDim : kOffText);
@@ -363,7 +355,6 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
             if (!slim) cv.fill(lx < mx ? lx : mx, art::snap(ly) - 8 * kA, 6 * kA, kA, kMast);
             drawLantern(cv, cast, lx, ly, slim, mod(c.note[k], 12) == 0 ? kHome : kPaper, on, c.borrow);
         }
-        // A dark heart when it is not the chord's root: a slim boat shows it only then.
         const bool slash = mod(c.bass - c.root, 12) != 0;
         if (!slim || slash) {
             const int bx = lampAt(i), by = art::snap(300 - mod(c.bass, 12) * 2);
@@ -384,7 +375,6 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         if (x + w <= kWidth)
             cv.text(F::kDisplay600_16, x + w / 2, kHullY + 15, "NEXT", mine ? kCardStock : kDim, Align::Center);
     }
-    // A World says when, so it waits over the boat that sounds.
     if (pos >= 0) {
         const int x = xOf(pos) + (int)((float)kStepW * (float)f.tp.stepPart / 256.0f);
         art::disc(cv, x, kDeck - 5, 9, kSounding, 60, true);

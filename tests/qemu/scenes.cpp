@@ -21,6 +21,7 @@
 #include "audio/Instrument.h"
 #include "DryInstrument.h"
 #include "audio/WaveBanks.h"
+#include "core/Crc32.h"
 #include "engines/Colour.h"
 #include "engines/Drum.h"
 #include "engines/Fm.h"
@@ -170,28 +171,28 @@ void cardBanks(int) {
     memset(m.b, 0, sizeof m.b);
     constexpr uint32_t table = kNpkHeader + kNpkEntry;
     memcpy(m.b, "NPK1", 4);
-    npkWr16(m.b + 4, 1);
-    npkWr16(m.b + 6, 1);
-    npkWr32(m.b + 8, sizeof m.b);
+    core::wr16(m.b + 4, 1);
+    core::wr16(m.b + 6, 1);
+    core::wr32(m.b + 8, sizeof m.b);
     memcpy(m.b + kNpkHeader, "BANK", 4);
-    npkWr32(m.b + kNpkHeader + 4, table);
-    npkWr32(m.b + kNpkHeader + 8, WaveBanks::kSectionBytes);
+    core::wr32(m.b + kNpkHeader + 4, table);
+    core::wr32(m.b + kNpkHeader + 8, WaveBanks::kSectionBytes);
     uint8_t* h = m.b + table;
     h[2] = WaveBanks::kFrames;
-    npkWr16(h + 4, WaveBanks::kLen);
+    core::wr16(h + 4, WaveBanks::kLen);
     const float unit = 1.0f / 8192.0f;
     uint32_t bits;
     memcpy(&bits, &unit, 4);
-    npkWr32(h + 8, bits);
+    core::wr32(h + 8, bits);
     uint8_t* q = h + WaveBanks::kHeadBytes;
     for (int f = 0; f < WaveBanks::kFrames; ++f)
         for (int k = 0; k < WaveBanks::kStride; ++k) {
             constexpr int half = WaveBanks::kLen / 2;
-            npkWr16(q + 2 * (f * WaveBanks::kStride + k),
-                    (uint32_t)(int16_t)(half * half / 2 - (k - half) * (k - half) / 2));
+            core::wr16(q + 2 * (f * WaveBanks::kStride + k),
+                       (uint32_t)(int16_t)(half * half / 2 - (k - half) * (k - half) / 2));
         }
-    npkWr32(h + 12, ~npkCrcUpdate(0xFFFFFFFFu, q, WaveBanks::kSampleBytes));
-    npkWr32(m.b + 12, ~npkCrcUpdate(0xFFFFFFFFu, m.b + 16, sizeof m.b - 16));
+    core::wr32(h + 12, core::crc32(q, WaveBanks::kSampleBytes));
+    core::wr32(m.b + 12, core::crc32(m.b + 16, sizeof m.b - 16));
     static audio::WaveBanks banks IN_SDRAM;
     banks.attach(&m);
     const int16_t ids[] = {0};

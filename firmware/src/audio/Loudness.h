@@ -1,7 +1,6 @@
-// How loud a song plays, to match the next one to (app/SongSwap.h matches()) and to save with it (Project::loud). The
-// mix's power over 60 Hz in windows of 0.4 s, averaged over 30 s; a window 8 dB under the average (a break, a stop) is
-// left out. While part of the song is held back (muted lanes, ENERGY at BREAK) it counts only until the whole song has
-// been heard. Within 1 dB of LUFS on ten songs.
+// How loud a song plays, to match the next one to (app/SongSwap.h matches()) and to save with it (Project::loud): the
+// mix's power over 60 Hz in windows of 0.4 s, averaged over 30 s, without windows 8 dB under the average. While lanes
+// are muted or ENERGY is at BREAK it counts only until the whole song has been heard. Within 1 dB of LUFS.
 #pragma once
 #include <math.h>
 #include <stdint.h>
@@ -20,12 +19,12 @@ class Loudness {
         n_ = windows_ = 0;
         thin_ = false;
     }
-    // `l`, `r`: the outgoing mix; `gain`: the match's, taken off again; `thin()`: is part of the song held back (asked
-    // once a window). True: value() is new
+    // `gain`: the match's, taken off again; `thin()`: is part of the song held back (asked once a window). True:
+    // value() is new
     template <typename Thin>
     bool take(const float* l, const float* r, int frames, float gain, const Thin& thin) {
         float a = low_[0], b = low_[1], sum = sum_;
-        for (int i = 0; i < frames; i += kStride) {   // one frame in four has the same power
+        for (int i = 0; i < frames; i += kStride) {   // one in four has the same power
             a += keep_ * (l[i] - a);
             b += keep_ * (r[i] - b);
             const float x = l[i] - a, y = r[i] - b;
@@ -40,7 +39,7 @@ class Loudness {
     bool take(const float* l, const float* r, int frames, float gain) {
         return take(l, r, frames, gain, [] { return false; });
     }
-    bool thin() const { return thin_; }   // value() is of part of the song only
+    bool thin() const { return thin_; }
     uint8_t value() const {   // quarter dB below full scale; 0: not enough heard yet
         if (windows_ < kEnough) return 0;
         const float q = -40.0f * log10f(avg_);

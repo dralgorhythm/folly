@@ -31,6 +31,7 @@
 #include "audio/Resolver.h"
 #include "audio/Sampler.h"
 #include "audio/WaveBanks.h"
+#include "core/Crc32.h"
 #include "engines/Bow.h"
 #include "engines/Colour.h"
 #include "engines/Drum.h"
@@ -109,7 +110,7 @@ alignas(16) unsigned char drumPatch[cap::kPatchBytes], drumVoice[cap::kVoiceByte
 engines::ModIn drumMod{};
 int drumBlock = 0;
 void drumPrepare(const char* preset) {
-    const engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
+    const engines::HitCtx ctx{kRate};
     engines::drum::kDesc.compile(engines::presetValues(engines::drum::kDesc, preset), ctx, drumPatch);
     for (unsigned char& b : drumVoice) b = 0;
     drumBlock = 0;
@@ -121,7 +122,7 @@ void drumRun() {
         ev.vel = 127;
         ev.step = core::kNoStep;
         ev.ratchet = 1;
-        const engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
+        const engines::HitCtx ctx{kRate};
         engines::drum::kDesc.start(drumVoice, drumPatch, ev, ctx);
     }
     void* vs[1] = {drumVoice};
@@ -164,7 +165,7 @@ void rungPrepare() {
     ev.vel = 127;
     ev.step = core::kNoStep;
     ev.ratchet = 1;
-    const engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
+    const engines::HitCtx ctx{kRate};
     engines::drum::kDesc.start(rungStruck, drumPatch, ev, ctx);
     void* vs[1] = {rungStruck};
     float sink[16] = {};
@@ -327,7 +328,7 @@ struct EngineLane {
     alignas(16) unsigned char voice[cap::kVoiceBytes];
     // the largest arena a registered engine or host row asks for
     alignas(16) unsigned char arena[engines::string::kArenaBytes];
-    engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
+    engines::HitCtx ctx{kRate};
     engines::ModIn mod{};
     int blocks = 0;
     void prepare(const engines::EngineDesc& desc, const int16_t* v) {
@@ -354,7 +355,6 @@ struct EngineLane {
         for (int i = 0; i < kBlock; i += 16) {   // C3's largest segment
             const int n = kBlock - i < 16 ? kBlock - i : 16;   // C3's largest segment
             d->render(vs, 1, patch, mod, outL + i, r ? r + i : nullptr, n);
-            mod.t += (uint32_t)n;
         }
     }
     // a new value every block, two semitones either way, as a mover or a hand on the wheel gives
@@ -420,29 +420,29 @@ void prismCardSetup(bool two) {
     const uint32_t table = kNpkHeader + kNpkEntry;
     memset(cardPack, 0, sizeof cardPack);
     memcpy(cardPack, "NPK1", 4);
-    npkWr16(cardPack + 4, 1);
-    npkWr16(cardPack + 6, 1);
-    npkWr32(cardPack + 8, sizeof cardPack);
+    core::wr16(cardPack + 4, 1);
+    core::wr16(cardPack + 6, 1);
+    core::wr32(cardPack + 8, sizeof cardPack);
     memcpy(cardPack + kNpkHeader, "BANK", 4);
-    npkWr32(cardPack + kNpkHeader + 4, table);
-    npkWr32(cardPack + kNpkHeader + 8, WaveBanks::kSectionBytes);
+    core::wr32(cardPack + kNpkHeader + 4, table);
+    core::wr32(cardPack + kNpkHeader + 8, WaveBanks::kSectionBytes);
     uint8_t* h = cardPack + table;
-    npkWr16(h, 0);
+    core::wr16(h, 0);
     h[2] = WaveBanks::kFrames;
-    npkWr16(h + 4, WaveBanks::kLen);
+    core::wr16(h + 4, WaveBanks::kLen);
     const float un = 1.0f / 8192.0f;
     uint32_t ub;
     memcpy(&ub, &un, 4);
-    npkWr32(h + 8, ub);
+    core::wr32(h + 8, ub);
     uint8_t* q = h + WaveBanks::kHeadBytes;
     for (int f = 0; f < WaveBanks::kFrames; ++f)
         for (int k = 0; k < WaveBanks::kStride; ++k) {   // the integral of a saw: a parabola, 0 at both ends
             const int x = k - WaveBanks::kLen / 2;
-            npkWr16(q + 2 * (f * WaveBanks::kStride + k),
-                    (uint32_t)(int16_t)((WaveBanks::kLen / 2) * (WaveBanks::kLen / 2) / 2 - x * x / 2));
+            core::wr16(q + 2 * (f * WaveBanks::kStride + k),
+                       (uint32_t)(int16_t)((WaveBanks::kLen / 2) * (WaveBanks::kLen / 2) / 2 - x * x / 2));
         }
-    npkWr32(h + 12, ~npkCrcUpdate(0xFFFFFFFFu, q, WaveBanks::kSampleBytes));
-    npkWr32(cardPack + 12, ~npkCrcUpdate(0xFFFFFFFFu, cardPack + 16, sizeof cardPack - 16));
+    core::wr32(h + 12, core::crc32(q, WaveBanks::kSampleBytes));
+    core::wr32(cardPack + 12, core::crc32(cardPack + 16, sizeof cardPack - 16));
     m.b = cardPack;
     m.n = sizeof cardPack;
     cardBanks.attach(&m);
@@ -1706,7 +1706,7 @@ void passKeepRun() {
     const uint32_t mark = app::projectMark(song);
     uint32_t longest = (from - HoldClock::ticks()) & 0xFFFFFF;
     // its rows have run: the emulated board has no room for one more
-    app::v10::ProjectPack pack((uint8_t*)&songKitPj, sizeof(songKitPj));
+    app::ProjectPack pack((uint8_t*)&songKitPj, sizeof(songKitPj));
     for (bool more = true; more;) {
         const uint32_t part = HoldClock::ticks();
         more = app::packMore(pack, song, &stressLib);

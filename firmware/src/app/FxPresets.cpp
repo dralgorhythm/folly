@@ -5,7 +5,7 @@ namespace app {
 
 namespace {
 constexpr int kReturn = kFxParams - 1, kModes = 0, kTime = 1;   // DELAY's MODE and TIME
-// From mild to wild; rows may move: a song stores the values, never a preset's place.
+// Rows may move: a song stores the values, never a preset's place.
 // MODE TIME FEEDBACK TONE SPREAD MOD HPF - MODEL CHARACTER
 constexpr FxPreset kDelays[] = {
     {"SHADOW", {3, 88, 33, 64, 51, 13, 75, 127, 0, 51}}, {"SEESAW", {2, 88, 60, 92, 127, 6, 82, 127, 1, 127}},

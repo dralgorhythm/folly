@@ -12,22 +12,13 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../core/Check.h"
 #include "core/capacity/Voices.h"
 #include "audio/VoicePool.h"
 
 using audio::StealRank;
 using audio::VoiceClient;
 using audio::VoicePool;
-
-static int checks = 0, failed = 0;
-#define CHECK(c) \
-    do { \
-        ++checks; \
-        if (!(c)) { \
-            ++failed; \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); \
-        } \
-    } while (0)
 
 namespace {
 
@@ -150,6 +141,5 @@ int main() {
     rankOrder();
     victimAcrossClients();
     tailRung();
-    printf("steal_rank: %d checks, %d failed\n", checks, failed);
-    return failed ? 1 : 0;
+    return done();
 }

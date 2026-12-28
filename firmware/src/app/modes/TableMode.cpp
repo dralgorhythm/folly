@@ -11,11 +11,11 @@
 namespace app {
 
 void TableMode::bindings(Bind b[8]) const {
-    p_.ps.knobKey ? FxMode::bindBandBehind(b) : FxMode::bindBand(b);   // (as on HOME)
+    p_.ps.knobKey ? FxMode::bindBandBehind(b) : FxMode::bindBand(b);
     setBind(b, 4, HandCard);
     setBind(b, 5, BD::Swing);
     setBind(b, 6, BD::TempRelease);
-    if (p_.ps.knobKey) setBind(b, 7, Lands);   // (behind TEMP LAND: the same question, for a mute, a card and a chord)
+    if (p_.ps.knobKey) setBind(b, 7, Lands);   // beside TEMP LAND
     else setBind(b, 7, BD::TempLand);
 }
 
@@ -59,7 +59,7 @@ void TableMode::mint() {
     uint16_t id = kNoCard;
     Minted made;
     {
-        // what TEMP holds is read whole, and the card is there or not for the interrupt
+        // the interrupt must find the card whole or not at all
         const AudioHold hold(p_.engine());
         made = mintCard(pj, tp.temp, CardCtx{(uint8_t)(tp.pat < cap::kGrounds ? tp.pat : 0), 0, nullptr}, id);
     }
@@ -102,7 +102,7 @@ bool TableMode::throwAway(uint16_t id) {
     if (rowPlaysCard(pj, id) >= 0) {
         p_.say(Toast::SongPlaysCard);
         return true;
-    }   // the song would name nothing
+    }
     p_.undoing().name(name.c_str(), true);
     {
         const AudioHold hold(p_.engine());
@@ -143,7 +143,6 @@ bool TableMode::apply(const Bind& bd, int d) {
     CardDef own;
     const CardDef* wd = cardOf(pj, was, own);
     out_ = kNoMinted;
-    // a card that is down leaves by CLEAR, which lifts it
     if (wd && wd->slot != CardSlot::None && p_.transport().cards.idAt(wd->slot) == was) {
         p_.say(Toast::LiftCardFirst, wd->name);
         return true;
@@ -179,22 +178,22 @@ bool TableMode::key(Key k) {
     out_ = kNoMinted;   // any other key: the card stays in the list
     switch (k) {
         case Key::Left:
-        case Key::Right: {   // the hand slot, and its ends are ends
+        case Key::Right: {
             const int to = cursor_ + (k == Key::Right ? 1 : -1);
             if (to < 0 || to >= cap::kHandSlots) p_.say(to < 0 ? Toast::LineStart : Toast::LineEnd);
             else cursor_ = (uint8_t)to;
             p_.dirty();
             return true;
         }
-        case Key::Ok:   // with TEMP held, a card is minted
+        case Key::Ok:
             if (tempByHand(p_.transport().temp)) mint();
             else p_.playHand(cursor_);
             return true;
-        case Key::Clear: {   // on the table, it lifts first (on the bar while playing)
+        case Key::Clear: {
             const uint16_t id = pj.hand[cursor_];
             CardDef own;
             const CardDef* d = cardOf(pj, id, own);
-            if (!d) {   // CLEAR again throws away the minted card it just took out
+            if (!d) {
                 if (!out) {
                     p_.say(Toast::NothingToClear);
                     return true;
@@ -202,7 +201,7 @@ bool TableMode::key(Key k) {
                 if (throwAway(out)) out_ = mintedById(pj, out) ? out : kNoMinted;   // still down: it waits for its lift
                 return true;
             }
-            Str<24> name(d->name);   // kept past the change: a minted one's lives in the project
+            Str<24> name(d->name);   // a copy: a minted one's name lives in the project
             p_.undoing().name(name.c_str(), true);
             if (d->slot != CardSlot::None && p_.transport().cards.idAt(d->slot) == id) p_.playHand(cursor_);
             pj.hand[cursor_] = kNoCard;
@@ -229,7 +228,7 @@ bool TableMode::key(Key k) {
             uint16_t id = kNoCard;
             Minted made;
             {
-                const AudioHold hold(p_.engine());   // the card is there or not for the interrupt
+                const AudioHold hold(p_.engine());   // as in mint()
                 made = mintCopy(pj, p_.clipboard().card(), id);
             }
             if (made != Minted::Made) {

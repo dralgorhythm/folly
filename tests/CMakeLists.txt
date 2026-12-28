@@ -230,7 +230,7 @@ target_include_directories(card_slots_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/.
 target_compile_options(card_slots_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME card_slots COMMAND card_slots_test)
 
-# The v10 model (firmware/src/app/Model.h, app::v10; cutover X01 #135): sanitize's properties and the lock pool. COLOUR's table is the one
+# The song model (firmware/src/app/Model.h): sanitize's properties and the lock pool. COLOUR's table is the one
 # real registry row it reads; the rest is a fake engine (the registries link only for the factory builders, X04).
 add_executable(model_v10_test app/test_model_v10.cpp ${FW_MODEL_SRCS}
     ${FW_ENGINES})
@@ -247,7 +247,7 @@ target_link_libraries(cards_test PRIVATE fw_dsp_config)
 target_compile_options(cards_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME cards COMMAND cards_test)
 
-# NMPJ, the v10 project file (firmware/src/app/ProjectFile.*, app::v10; cutover X02 #136) on the real registries, and its loader fuzzer: a
+# NMPJ, the project file (firmware/src/app/ProjectFile.*) on the real registries, and its loader fuzzer: a
 # deterministic mutation run sized for CI, under the address and undefined-behaviour sanitizers (tests/fuzz/fuzz_project.cpp; DBOY_FUZZ_ITERS).
 file(GLOB _v10_file_engines CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/core/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/engines/*.cpp)
 set(_v10_file_srcs ../firmware/src/app/ProjectFile.cpp ${FW_MODEL_SRCS} ${_v10_file_engines} ${FW_LANE_FX_SRCS})

@@ -7,7 +7,7 @@ static const float kLineMs[8] = {24.7f, 31.3f, 39.1f, 46.9f, 56.3f, 65.5f, 74.9f
 static constexpr int kHallLines = (int)(sizeof(kLineMs) / sizeof(kLineMs[0]));
 static const float kDiffMs[4] = {4.8f, 7.3f, 10.0f, 12.7f};
 static const float kSizeMin = 0.7f, kSizeMax = 1.5f;
-static const float kFreezeInMs = 20.0f;   // a step at FREEZE would click
+static const float kFreezeInMs = 20.0f;   // a step would click
 
 // a row per kReverbModels row, in order
 struct ModelEngine {
@@ -23,7 +23,7 @@ static_assert((int)(sizeof(kEngines) / sizeof(kEngines[0])) == kReverbModelCount
 
 FxReverb::Engine FxReverb::engineOf(int m) { return kEngines[m].engine; }
 
-// Stepped n samples' worth, so its time doesn't depend on the block
+// n samples' worth, so its time doesn't depend on the block
 float FxReverb::inputGain(int n) {
     if (!inG_.held())
         for (int i = 0; i < n; ++i) inG_.next();
@@ -61,7 +61,7 @@ DBOY_COLD void FxReverb::prepare(float sr) {
     applyLines();
     core_.reset();
     pristine_ = true;
-    clearing_ = false;   // prepared again mid-change: every memory is silent, so it lands
+    clearing_ = false;   // every memory is silent, so a change under way lands
     model_ = pending_;
     land();
 }
@@ -96,12 +96,12 @@ void FxReverb::glideLines() {
 
 DBOY_COLD void FxReverb::voice(int m) {
     const bool fz = frozen();
-    const float decay = fz ? 0.0f : decay_;   // 0 is each engine's freeze
+    const float decay = fz ? 0.0f : decay_;   // 0: each engine's freeze
     const Engine e = engineOf(m);
     if (e == Engine::Core) {
         core_.setRt60Seconds(decay);
         core_.setDampingHz(fz ? 0.0f : damp_);
-        // its gain near Nyquist is over 1: with nothing else losing, the held tail would grow
+        // its gain near Nyquist is over 1: a frozen tail would grow
         core_.setDcBlockEnabled(!fz);
         core_.setPreDelayMs(pre_);
 #if FX_HALF_RATE
@@ -138,7 +138,7 @@ DBOY_COLD void FxReverb::set(float size01, float decaySec, float dampHz, float p
         applyLines();
         return;
     }
-    // a jump would click, and again each time round the loop
+    // a jump would click each time round the loop
     glideLines();
 }
 
@@ -153,7 +153,7 @@ void FxReverb::setModel(int model) {
     }
 }
 
-// The running model, set in full: it was not set while idle
+// set in full: it was not set while idle
 void FxReverb::land() {
     const Engine e = engineOf(model_);
     if (e == Engine::Core) core_.setDiffusion(hallDiffusion());
@@ -207,7 +207,7 @@ float FxReverb::process(const float* in, float* outL, float* outR, int n) {
     if (engineOf(model_) != Engine::Core)
         return lean(in, outL, outR, n, duckG_.tgt == 1.0f && duckG_.held() && ret_.held() && width_.held());
     const bool steady = duckG_.tgt == 1.0f && duckG_.held() && ret_.held() && width_.held();
-    const float half = 0.5f * inputGain(n);   // exactly 0.5 unless FREEZE has moved it
+    const float half = 0.5f * inputGain(n);
     float peak = 0.0f;
     for (int i = 0; i < n; ++i) {
         float g, wd;
@@ -217,7 +217,7 @@ float FxReverb::process(const float* in, float* outL, float* outR, int n) {
         } else {
             duckG_.set(changing() ? 0.0f : 1.0f);
             g = ret_.next() * duckG_.next();
-            wd = 0.0f;   // stepped after the core, below
+            wd = 0.0f;
         }
 #if FX_HALF_RATE
         float down;
@@ -234,7 +234,7 @@ float FxReverb::process(const float* in, float* outL, float* outR, int n) {
 #endif
         if (!steady) wd = width_.next();
         const float m = 0.5f * (wL + wR), s = 0.5f * (wL - wR) * wd;
-        const float a0 = m + s, b0 = m - s;   // the tail detector looks before the return
+        const float a0 = m + s, b0 = m - s;   // before the return
         outL[i] = a0 * g;
         outR[i] = b0 * g;
         peak = fmaxf(peak, fmaxf(fabsf(a0), fabsf(b0)));   // VMAXNM: a NaN is passed over
@@ -243,10 +243,10 @@ float FxReverb::process(const float* in, float* outL, float* outR, int n) {
 }
 
 float FxReverb::lean(const float* in, float* outL, float* outR, int n, bool steady) {
-    constexpr int kBlock = 64;   // the engines' scratch block (FxSection hands in 64)
+    constexpr int kBlock = 64;   // at least what FxSection hands in
     float wl[kBlock], wr[kBlock];
     float peak = 0.0f;
-    const float half = 0.5f * inputGain(n);   // 0.5 exactly unless FREEZE moved it, so the plain sum bit for bit
+    const float half = 0.5f * inputGain(n);   // 0.5 exactly unless FREEZE has moved it
     for (int o = 0; o < n; o += kBlock) {
         const int m = n - o < kBlock ? n - o : kBlock;
         if (engineOf(model_) == Engine::Spring) spring_.process(in + o, wl, wr, m, half);
@@ -279,7 +279,7 @@ void FxReverb::reset() {
     plate_.reset();
     spring_.reset();
     pristine_ = true;
-    if (clearing_ || changing()) {   // every memory is silent now, so a change under way lands
+    if (clearing_ || changing()) {   // every memory is silent, so a change under way lands
         clearing_ = false;
         model_ = pending_;
         land();

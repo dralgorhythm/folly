@@ -1,5 +1,5 @@
-// A toast as it is passed around. A file that only hands one on includes this, and is not compiled again when the table
-// changes; one that names a toast includes app/Toasts.h.
+// A toast as passed around. Files that only hand one on include this, so they do not recompile when the table changes;
+// one that names a toast includes app/Toasts.h.
 #pragma once
 #include <stdint.h>
 #include <string.h>

@@ -11,7 +11,7 @@ static constexpr float kRestDb = 1e-6f;
 static constexpr float kHpfOff = 20.0f;
 static constexpr float kSilent = 1e-12f;
 static constexpr float kGlideMs = 10.0f;
-static constexpr float kSongDb = -12.5f;   // what the detector reads of a whole song (the Starters measure -12 to -14)
+static constexpr float kSongDb = -12.5f;   // what the detector reads of a whole song
 
 DBOY_COLD void FxComp::prepare(float sr) {
     sr_ = sr;
@@ -58,7 +58,7 @@ void FxComp::set(bool active, float threshDb, float ratio, float attackMs, float
 }
 
 float FxComp::next(float peak) {
-    const float over = 6.0205999f * lean::fastLog2(peak + 1e-9f) - th_;
+    const float over = lean::kOctToDb * lean::fastLog2(peak + 1e-9f) - th_;
     float want = 0.0f;
     if (over > 0.5f * kKneeDb) want = -slope_ * over;
     else if (over > -0.5f * kKneeDb)
@@ -66,7 +66,7 @@ float FxComp::next(float peak) {
     want = fmaxf(want, -most_);
     down_ += (want < down_ ? attack_ : release_) * (want - down_);
     if (down_ > -kRestDb) down_ = 0.0f;
-    gain_ = lean::fastExp2(down_ * 0.16609640f);
+    gain_ = lean::fastExp2(down_ * lean::kDbToOct);
     const float m = mix_.advance(kStep) * on_.advance(kStep);
     return 1.0f - m + gain_ * makeup_.advance(kStep) * m;
 }
@@ -86,7 +86,7 @@ void FxComp::process(float* l, float* r, int n) {
         const float a = fmaxf(fabsf(hx), fabsf(hy));
         env = a > env ? a : a + fall * (env - a);
         if (left == 0) {
-            if (env < kSilent) env = z0 = z1 = y0 = y1 = 0.0f;   // a tail lands on nothing: numbers near zero are slow
+            if (env < kSilent) env = z0 = z1 = y0 = y1 = 0.0f;   // numbers near zero are slow
             const float to = next(env);
             step = (to - now) * (1.0f / (float)kStep);
             left = kStep;

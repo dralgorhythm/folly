@@ -52,7 +52,7 @@ static const Bound kBounds[] = {
 
 static float tailOf(const int16_t* v) {
     alignas(16) unsigned char patch[cap::kPatchBytes];
-    HitCtx ctx{kSr, nullptr, nullptr, nullptr};
+    HitCtx ctx{kSr};
     modal::kDesc.compile(v, ctx, patch);
     return modal::kDesc.tail(patch);
 }
@@ -315,6 +315,5 @@ int main() {
     testNoiseTone();
     testRestrike();
     testShedAndLanes();
-    std::printf("modal: %d checks, %d failed\n", gChecks, gFail);
-    return gFail ? 1 : 0;
+    return done();
 }

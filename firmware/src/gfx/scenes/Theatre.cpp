@@ -12,6 +12,7 @@ namespace theatre {
 namespace {
 
 using scenes::nearest;
+using scenes::unit;
 // As tools/art/paper_theatre.py paints them: the cloth's three tones, to be painted over, and what else stands before
 // the ridges
 constexpr uint32_t kRim = 0xd69654;
@@ -23,8 +24,6 @@ constexpr int kShade = 80;   // how much night is in shaded paper, of 255
 
 Backdrop gCurtain;
 uint16_t gFront;   // its palette's entries that stand in front, a bit each
-
-float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 
 constexpr int rows(int v) { return v * kPx; }
 constexpr int kGround = rows(kBase);
@@ -59,7 +58,6 @@ Stage::Stage(Canvas& cv) : cv_(cv) {
         top_[x] = (High)rows(y);
         const int side = x < kSides ? x : kAcross - 1 - x;
         if (side >= kSides || !gCurtain.px) continue;
-        // over the curtain's narrow part it hangs before the ridges again
         while (y > kBase - kTallest && !infront(x, y - 1)) --y;
         roof_[x >= kSides][side] = (uint8_t)y;
     }
@@ -72,7 +70,7 @@ int Stage::peak(int x, int h) const {
 }
 
 void Stage::seen(uint32_t c, uint32_t lit) {
-    // columns: hidden for this long, it is sent as two parts, which take less room in the frame's list
+    // columns: hidden for this long, it is sent as two parts: less room in the frame's list
     constexpr int kGap = 5;
     const int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     int from = -1, last = -1;
@@ -111,7 +109,6 @@ void Stage::band(const High* h, int thick, uint32_t c, int over) {
 
 // The light of a crest: an art pixel along the flank that faces the sun. `y`: its rows
 void Stage::rim(const High* y, const Paper& p) {
-    // which way a flank faces, over so many columns; both under the sun
     constexpr int kLook = 4, kSun = kAcross / 2, kUnder = 14;
     leads();
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
@@ -154,7 +151,6 @@ void Stage::ridge(const High* h, const Paper& p) {
         int end = x, tall = 0;
         for (; end < kAcross && y[end] < top_[end]; ++end) tall = top_[end] - y[end] > tall ? top_[end] - y[end] : tall;
         const bool scrap = end - x < kScrap || tall < rows(kScrap), small = tall < rows(2 * kScrap);
-        // a small piece has no shadow on it
         const auto hidden = [&](int i) {
             if (i >= 0 && i < kAcross) shade[i] = small ? top_[i] : y[i];
         };
@@ -189,7 +185,7 @@ void Stage::front(const High* h, const Paper& p, float heat) {
     feet(y, foot);
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     for (int x = 0; x < kAcross; ++x) {
-        const int at = y[x] + rows(3) > foot[x] ? y[x] + rows(3) : foot[x];   // a low one keeps its own colour on top
+        const int at = y[x] + rows(3) > foot[x] ? y[x] + rows(3) : foot[x];
         lo[x] = (int16_t)at;
         hi[x] = (int16_t)top_[x];
     }
@@ -331,7 +327,7 @@ void sparks(Canvas& cv, const High* h, float heat, uint32_t runMs) {
     if (heat < 0.03f) return;
     constexpr int kFires = 5, kApart = 26;
     int at[kFires], n = 0;
-    while (n < kFires) {   // the tallest peaks, apart
+    while (n < kFires) {
         int best = -1;
         for (int x = 18; x < kAcross - 18; ++x) {
             bool close = best >= 0 && h[x] <= h[best];
@@ -367,8 +363,8 @@ void cats(Canvas& cv, const Moves& moves, float where, float dtMs) {
     } kept;
     if (moves.past[0] < kept.last) ++kept.hits;
     kept.last = moves.past[0];
-    const float turns = 1.0f - powf(0.78f, dtMs * 0.03f);   // by time: the same moment drawn again is the same picture
-    constexpr int kWide = 36, kFoot = kEdge + 2;   // it hides the edge it sits on
+    const float turns = 1.0f - powf(0.78f, dtMs * 0.03f);
+    constexpr int kWide = 36, kFoot = kEdge + 2;
     for (int i = 0; i < 2; ++i) {
         const Cat& k = kCats[i];
         const float s = k.size, want = fmaxf(-1.0f, fminf(1.0f, (where * (float)kAcross - k.x) * (1.0f / 90.0f)));
@@ -378,7 +374,7 @@ void cats(Canvas& cv, const Moves& moves, float where, float dtMs) {
         for (const bool rim : {true, false}) {
             // `way`: 0 along the edge, a quarter turn up
             float x = k.x + (float)k.tail * 11.0f * s, y = (float)kEdge - 1.5f, way = 0.0f;
-            for (int q = 0; q < 17; ++q) {   // art pixels of tail
+            for (int q = 0; q < 17; ++q) {
                 const float u = (float)q * 0.06f, thick = 3.4f - 1.2f * u;
                 if (q > 10) way += 0.17f * (1.0f + 1.6f * curls);
                 x += (float)k.tail * cosf(way);

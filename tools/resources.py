@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""What the board has left, printed: memory, stack, samples' room and every song's share of the processor, for the tree as it is.
+"""What the board has left: memory, stack, samples' room and every song's share of the processor, for this tree.
 
-    tools/arm_check.py && tools/resources.py          two or three minutes more the first time, most of it the card build
+    tools/arm_check.py && tools/resources.py          two or three minutes more the first time
 
-It measures nothing of its own. The gates (docs/LEDGER.md) hold each number on every pull request; this puts today's in one place, for whoever plans a feature or an audit.
+It measures nothing of its own, and the gates (docs/LEDGER.md) hold each number.
 """
 import os, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -13,7 +13,7 @@ from mem_ratchet import ledger, usage
 
 ROOT = arm_check.ROOT
 BUILD = os.path.join(arm_check.OUT, "head")
-# what goes on a card beside the build that ships: what it adds to FLASH
+# the build on a test card: what it adds to FLASH
 CARDS = {"the same with a board session (`DBOY_BOARD_SESSION`)": ["-DDBOY_BOARD_SESSION=ON"]}
 REGIONS = {"FLASH": "", "ITCMRAM": " (its limit is `gen_itcm.py --budget`)", "DTCMRAM": "", "RAM_D1": " (with the code of `d1_code.ld` and `d1_more.ld`)", "RAM_D2": " (PRISM's and FM's code)", "RAM_D3": "",
            "NOTES": ": the start of the SDRAM, what the pages remember", "PACKED": ": the end of the SDRAM, what flash holds packed"}
@@ -29,15 +29,16 @@ def tool(*args):
 
 
 def flash(options):
-    """FLASH a build with `options` would use. It need not fit: the packer says what it comes to before it refuses."""
-    out = os.path.join(arm_check.OUT, "card" + "".join(options).replace("-DDBOY", "").replace("=", "_"))   # (kept: the next run builds what changed)
+    """FLASH a build with `options` would use, even if it does not fit."""
+    # kept: the next run builds what changed
+    out = os.path.join(arm_check.OUT, "card" + "".join(options).replace("-DDBOY", "").replace("=", "_"))
     elf = os.path.join(out, "dboy_cathode.elf")
     if os.path.exists(elf):
-        os.remove(elf)   # (it links again, and says its sizes)
+        os.remove(elf)  # it links again, and says its sizes
     subprocess.run(["cmake", "-S", ROOT + "/firmware", "-B", out, *([f"-DCMAKE_{x}_COMPILER_LAUNCHER=ccache" for x in ("C", "CXX")] if shutil.which("ccache") else []), *options], check=True, capture_output=True)
     log = subprocess.run(["cmake", "--build", out, f"-j{max(1, os.cpu_count() // 2)}"], capture_output=True, text=True).stdout
     found = re.findall(r"^ *FLASH: +(\d+) B", log, re.M)
-    if len(found) < 2:   # (the link's own table comes first, without what is packed)
+    if len(found) < 2:  # the link's own table comes first, without what is packed
         sys.exit(f"the build with {' '.join(options)} did not come to its end:\n{log[-2000:]}")
     return int(found[-1])
 
@@ -70,7 +71,8 @@ def measure():
     rows.append(f"| SDRAM: what a full card leaves the samples | {kb(size - free)} of {kb(size)} | {kb(free)} | {kb(floor)} | {kb(free - floor)} |")
     songs = []
     for line in played.result().splitlines():
-        m = re.match(r" *(\d+) (.{17}) +([\d.]+) +([\d.]+) +\d+ \|([^|]*)\|.* ([-\d.]+)$", line)   # (the last column: `ahead`)
+        # the last column: `ahead`
+        m = re.match(r" *(\d+) (.{17}) +([\d.]+) +([\d.]+) +\d+ \|([^|]*)\|.* ([-\d.]+)$", line)
         if m:
             lanes, sampler, fx, _, seq = map(float, m[5].split())
             songs.append((float(m[3]), float(m[4]), float(m[6]), int(m[1]), m[2].strip(), (lanes, sampler, fx, seq)))

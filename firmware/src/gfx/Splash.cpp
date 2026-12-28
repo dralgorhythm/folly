@@ -24,7 +24,7 @@ int isqrt(int v) {
     return r;
 }
 
-// The art px whose centres lie in radius r (+ half a px), one fill per run of equal rows.
+// The art px whose centres lie in radius r (+ half a px).
 void disc(Canvas& cv, int cx, int cy, int r, uint32_t c, int alpha) {
     int runY = -r, runW = -1;
     for (int y = -r; y <= r + 1; ++y) {
@@ -41,7 +41,7 @@ void disc(Canvas& cv, int cx, int cy, int r, uint32_t c, int alpha) {
     }
 }
 
-// The water on art row y, [l, r); none: they are equal.
+// On art row y, [l, r); none: they are equal.
 struct Water {
     int l, r;
 };
@@ -73,7 +73,6 @@ int drawMoon(Canvas& cv, uint8_t phase) {
     return (256 - c) / 2;
 }
 
-// The moon's path on the water, as wide as the moon is lit.
 void drawGlade(Canvas& cv, int frac) {
     if (frac < 10) return;
     int k = 0;
@@ -104,8 +103,7 @@ void runs(EmblemRow row, F f) {
     }
 }
 
-// For the reflection: r = -1..kStone (the cast shadow rings it), at art row y shifted by dx, kept inside [l, rgt), each
-// colour passed through `tint`.
+// For the reflection: r = -1..kStone (the cast shadow rings it), at art row y shifted by dx, kept inside [l, rgt).
 template <typename Tint>
 void stoneRow(Canvas& cv, const Stone& st, bool on, int r, int y, int dx, int l, int rgt, Tint tint) {
     auto put = [&](int x, int w, uint32_t c) {
@@ -164,7 +162,7 @@ void drawReflection(Canvas& cv, const Stone& st, bool on) {
     }
 }
 
-// The plain mark's ground, in the scenery's colours (tools/art/splash.py P[...]).
+// The scenery's colours (tools/art/splash.py P[...]).
 constexpr uint32_t kSky[] = {0x0E111C, 0x131828, 0x191F31, 0x1F253A};
 constexpr uint32_t kBank = 0x16241D, kStoneC = 0xB7AE9A, kStoneLit = 0xDCD3BD, kStoneShade = 0x6E675C;
 constexpr int kSkyTop = 14, kSkyBand = 16, kBankY = kWaterY - 6;
@@ -183,7 +181,6 @@ const Backdrop* gScenery = nullptr;
 }   // namespace
 
 namespace splash {
-// Lit as the scenery lights it, from above and the moon's side.
 void drawWord(Canvas& cv, int left, int top, int s) {
     for (int pass = 0; pass < 2; ++pass)
         for (int r = 0; r < kWordRows; ++r)

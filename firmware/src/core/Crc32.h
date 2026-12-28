@@ -1,9 +1,9 @@
 #pragma once
-// CRC-32, four bits at a time: a byte at a time would take a 1 KB table. `crc`: the result for the bytes before.
+// Four bits at a time: a byte at a time would take a 1 KB table. `crc`: the result for the bytes before.
 #include <stddef.h>
 #include <stdint.h>
 
-namespace app {
+namespace core {
 
 struct CrcTable {
     static constexpr uint32_t kNibbleBits = 4, kNibbles = 1u << kNibbleBits;
@@ -29,4 +29,4 @@ inline uint32_t crc32(const void* data, size_t len, uint32_t crc = 0) {
     return ~crc;
 }
 
-}   // namespace app
+}   // namespace core

@@ -10,9 +10,8 @@
 namespace board {
 namespace {
 
-// faces: RIGHT that often; rows: kChorus or none; ok: then three bars. knob: the encoder that turns, a detent every
-// `everyMs`, `sweep` detents one way and then back. whole: nine dots with the key, everything's half; held: KNOBS down
-// for as long as it is looked at
+// faces: how often RIGHT; rows: kChorus or none; ok: then OK. knob: the encoder that turns, a detent every `everyMs`,
+// `sweep` detents one way and then back. whole: SHIFT with the key; held: KNOBS down meanwhile
 struct View {
     const char* name;
     int8_t lane;
@@ -33,7 +32,7 @@ constexpr View kViews[] = {
     {"SCOPE", 6, app::Key::Mixer, 1, 0, false, 0, 50, 40},
     {"WORLD CHOOSER", 2, app::Key::Osc1, 0, 0, true, 0, 400, 6},
 };
-constexpr uint8_t kChorus = 1;   // the shared effects, `rows`: send slot A is made the chorus first
+constexpr uint8_t kChorus = 1;   // `rows`: send slot A is made the chorus first
 constexpr View kEngines[] = {
     {"DRUM EXCITE", 0, app::Key::Flt1, 0, 0, false, 2, 50, 40},
     {"DRUM BODY", 0, app::Key::Flt2, 0, 0, false, 2, 50, 40},
@@ -59,13 +58,13 @@ constexpr View kEngines[] = {
     {"STEPS", 6, app::Key::Sub, 0, 0, false, 6, 50, 40},
     {"MIX", 6, app::Key::Mixer, 0, 0, false, 0, 50, 40},
     {"HAND", 6, app::Key::Glob, 0, 0, false, 4, 200, 4},
-    {"PRISM OSC 2", 6, app::Key::Flt1, 1, 0, false, 0, 50, 40},   // the pages under the first ones
+    {"PRISM OSC 2", 6, app::Key::Flt1, 1, 0, false, 0, 50, 40},   // later faces
     {"PRISM GRIT", 6, app::Key::Grit, 1, 0, false, 4, 50, 40},
     {"DRUM MORE", 0, app::Key::Flt1, 1, 0, false, 1, 50, 40},
     {"SAMPLER SLICE", 7, app::Key::Flt1, 1, 0, false, 1, 100, 8},
     // a sound it stops on plays in the song: the turns are quicker than that
     {"SOUNDS BRIGHT", 6, app::Key::PartK, 0, 0, false, 6, 200, 12},
-    {"KNOBS HELD", 3, app::Key::Flt2, 0, 0, false, 2, 50, 40, false, true},   // the pages of the eighth knobs
+    {"KNOBS HELD", 3, app::Key::Flt2, 0, 0, false, 2, 50, 40, false, true},
     {"SAMPLER LOOP", 7, app::Key::Flt1, 2, 0, false, 7, 50, 40},
     {"MIX EQ", 6, app::Key::Mixer, 2, 0, false, 0, 50, 40},
     {"ONE MOVER", 0, app::Key::Amp, 1, 0, false, 2, 50, 40},
@@ -84,7 +83,7 @@ constexpr View kLive[] = {
     {"LIVE SCOPE", kStringLane, app::Key::Mixer, 1, 0, false, 0, 50, 40},
     {"LIVE MIX", kStringLane, app::Key::Mixer, 0, 0, false, 0, 50, 40},
     {"LIVE MIX'S FILTER", kStringLane, app::Key::Grit, 0, 0, false, 0, 50, 40, true},
-    {"LIVE FX, EMPTY", kStringLane, app::Key::ModK, 0, 0, false, 2, 50, 40},   // a knob with no name there
+    {"LIVE FX, EMPTY", kStringLane, app::Key::ModK, 0, 0, false, 2, 50, 40},   // this knob does nothing there
     {"LIVE COLOUR", kStringLane, app::Key::Grit, 0, 0, false, 0, 50, 40},
     {"LIVE PRISM FILTER", kPrismLane, app::Key::Flt2, 0, 0, false, 0, 50, 40},
     {"LIVE STRING BODY", kStringLane, app::Key::Flt2, 0, 0, false, 0, 50, 40},
@@ -101,7 +100,7 @@ void tap(app::Ui& ui, app::Key k) {
     ui.keyDown(k);
     ui.keyUp(k);
 }
-void select(app::Ui& ui, int lane) {   // SHIFT + the lane key: no note of it plays
+void select(app::Ui& ui, int lane) {   // plays no note
     ui.keyDown(app::Key::Shift);
     ui.layerDown(lane);
     ui.layerUp(lane);
@@ -148,13 +147,13 @@ const char* ViewTour::name() const {
 
 void ViewTour::open(app::Ui& ui) {
     const View& v = kLists[kind_].view[at_];
-    if (kind_ != Views) tap(ui, app::Key::Lane);   // from HOME, so every page opens on its first face
+    if (kind_ != Views) tap(ui, app::Key::Lane);
     select(ui, v.lane);
     ui.debugFirstPages();
     if (v.whole) ui.keyDown(app::Key::Shift);
     tap(ui, v.key);
     if (v.whole) ui.keyUp(app::Key::Shift);
-    // HARMONY's arrows walk its jetty: nine dots with them go on
+    // HARMONY's arrows walk its jetty: SHIFT with them changes the face
     const bool walks = v.key == app::Key::Info && v.faces;
     if (walks) ui.keyDown(app::Key::Shift);
     for (int i = 0; i < v.faces; ++i) tap(ui, app::Key::Right);

@@ -1,23 +1,28 @@
 #!/usr/bin/env python3
-"""Makes the pictures of README.md, docs/readme/: the instrument drawn by hand with its real screen running in it (folly.gif), the mix under a hand
-(mix.gif), and a card for each World (world-NAME.png). The screens are the instrument's own, played from web/film's scripts by tests/build/film_lessons,
-and the drawing is the site's (web/guide/draw.mjs). They are in git, because GitHub shows them from there: make them again when a screen in them changes.
+"""Makes README.md's pictures in docs/readme/. They are in git: make them again when a screen in them changes.
 
-    python3 web/tools/make_readme_pictures.py [folly] [mix] [worlds]     all, or these. Needs node, Pillow and Chrome (CHROME= picks the binary)"""
+    python3 web/tools/make_readme_pictures.py [folly] [mix] [worlds]     all, or these
+
+Needs node, Pillow and Chrome (CHROME= picks the binary).
+
+folly.gif is the drawn instrument with its real screen running, mix.gif the mix under a hand, world-NAME.png a card for
+each World. The screens are played from web/film's scripts by tests/build/film_lessons; the drawing is
+web/guide/draw.mjs.
+"""
 import json, os, re, subprocess, sys, tempfile
 from PIL import Image, ImageChops
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 OUT, TOOL = f"{ROOT}/docs/readme", f"{ROOT}/tests/build/film_lessons"
 CHROME = os.environ.get("CHROME") or "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-W, H = 480, 270            # the panel's own dots; the film has four pixels for each
-SCALE = 3.8                # the drawing, in pixels a unit: its screen is just larger than W x H
-SHOWN = ("owls", "tombola", "fireflies", "traffic")   # who comes by in the front picture
+W, H = 480, 270  # the panel's own dots; the film has four pixels for each
+SCALE = 3.8  # pixels a unit of the drawing: its screen is just larger than W x H
+SHOWN = ("owls", "tombola", "fireflies", "traffic")  # who comes by in the front picture
 SECONDS, FPS = 3, 20
 
 
 def play(script, start, seconds, fps):
-    """The screen's pictures from `start` on, and which lane keys are lit in each."""
+    """The screen's pictures from `start` on, and the lane keys lit in each."""
     with tempfile.TemporaryDirectory() as tmp:
         film = subprocess.Popen([TOOL, f"{ROOT}/web/www/data", f"{ROOT}/web/film/{script}.film", f"{tmp}/s.wav", f"{tmp}/e.json"], stdout=subprocess.PIPE)
         frames, size, want = [], 2 * W * 2 * H * 3, {round((start + k / fps) * 30) for k in range(round(seconds * fps))}
@@ -36,7 +41,7 @@ def play(script, start, seconds, fps):
 
 
 def page(html, w, h):
-    """A page as a picture. It is a file beside the site, whose fonts it uses."""
+    """A page as a picture: a file beside the site, whose fonts it uses."""
     with tempfile.TemporaryDirectory() as tmp:
         path = f"{ROOT}/web/www/readme-picture.html"
         with open(path, "w", encoding="utf-8") as f:
@@ -50,7 +55,8 @@ def page(html, w, h):
 
 
 def gif(name, frames, fps, colours=255):
-    """One palette for all of them, so what stands still is not stored again: a dot that didn't change is left clear."""
+    """One palette for all frames, and a dot that didn't change is left clear, so what stands still is not stored
+    again."""
     small = [f.resize((f.width // 4, f.height // 4), Image.NEAREST) for f in frames[::3]]
     sheet = Image.new("RGB", (small[0].width, small[0].height * len(small)))
     for k, f in enumerate(small):
@@ -99,7 +105,8 @@ def worlds():
     with open(f"{ROOT}/web/guide/words.mjs", encoding="utf-8") as f:
         said = re.findall(r'^  (\w+): \["(#\w+)", "(#\w+)"', f.read().split("export const worlds")[1].split("\n};")[0], re.M)
     for name, paper, ink in said:
-        screen = play(f"world-{name.lower()}", 9.6, 0.05, 30)[0][0].resize((W, H), Image.NEAREST).crop((0, 46, W, 218)).resize((2 * W, 344), Image.NEAREST)   # between the knobs
+        # between the knobs
+        screen = play(f"world-{name.lower()}", 9.6, 0.05, 30)[0][0].resize((W, H), Image.NEAREST).crop((0, 46, W, 218)).resize((2 * W, 344), Image.NEAREST)
         card = page(f'<body style="background:{paper};color:{ink}"><p style="position:absolute;margin:0;left:0;right:0;top:362px;text-align:center;font:400 108px/1.1 Mansalva">{name}</p>', 2 * W, 506)
         card.paste(screen, (0, 0))
         card.quantize(128, Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(f"{OUT}/world-{name.lower()}.png")

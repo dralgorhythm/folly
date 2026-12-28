@@ -3,12 +3,11 @@
 
 #include "gfx/scenes/Shapes.h"
 
-// ATTACK, DECAY, SUSTAIN, RELEASE as a shape in a scene.
 namespace gfx {
 namespace scenes {
 
 struct Envelope {
-    int attack, decay, sustain, release;   // ms, ms, 0..1000, ms: the engines' units
+    int attack, decay, sustain, release;   // ms, ms, 0..1000, ms
     float at(float ageMs) const;
 };
 
@@ -18,9 +17,9 @@ struct EnvelopeLine {
     // From x0 between rows `top` and `foot`; a time is `scale` px a fourth root of a ms, SUSTAIN `hold` px long at 0,
     // twice that at the top.
     EnvelopeLine(const Envelope& e, int x0, int top, int foot, float scale, int hold);
-    static constexpr int kSkirt = 45;   // px of foothill, so that ATTACK at 0 is still a mountain
+    static constexpr int kSkirt = 45;   // px of foothill: ATTACK at 0 is still a mountain
     int rowAt(int col) const;
-    void draw(Canvas& cv, uint32_t lit, uint32_t body, uint32_t shade) const;   // lit from the left
+    void draw(Canvas& cv, uint32_t lit, uint32_t body, uint32_t shade) const;
 };
 
 }   // namespace scenes

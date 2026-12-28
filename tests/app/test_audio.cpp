@@ -1294,7 +1294,7 @@ static void testTrial(SampleLib* lib) {
         // Panel::rootFollows
         for (Ground& g : r.pj->grounds)
             g.lanes[0].root = (uint8_t)rootWith(g.lanes[0], r.pj->sounds[0], so, engines::paramsOf);
-        if (so.engine != r.pj->sounds[0].engine) v10::setEngine(*r.pj, 0, so.engine, engines::paramsOf);
+        if (so.engine != r.pj->sounds[0].engine) setEngine(*r.pj, 0, so.engine, engines::paramsOf);
         r.pj->sounds[0] = so;
         r.pj->fx = fx;
     };
@@ -2886,7 +2886,7 @@ static void testVoiceAdmission(SampleLib* lib) {
         for (int i = 0; i < 4; ++i) {
             const engines::EngineDesc& d = *engines::find(r.pj->sounds[i].engine);
             alignas(16) unsigned char patch[cap::kPatchBytes];
-            d.compile(r.pj->sounds[i].params, engines::HitCtx{44100.0f, nullptr, lib, nullptr}, patch);
+            d.compile(r.pj->sounds[i].params, engines::HitCtx{44100.0f, lib}, patch);
             units += d.cost(patch) / 4.0f;
         }
         const float share = 0.0225f * units;   // a voice unit's share of a block
@@ -2949,7 +2949,7 @@ static void testLaneSlots(SampleLib* lib) {
     for (InstRig* r : {&dry, &turned}) r->run(4 * kBeat);
     ok(apart(turned, dry, 13, 3) < 1e-4, "off in this Ground: the lane plays without it");
     turned.tp.songKit.on = 1;   // as songKitLand leaves it: the player's own kit has another effect there
-    turned.tp.songKit.lanes = (v10::LockLoss)laneFxBit(0, 1) << 16;
+    turned.tp.songKit.lanes = (LockLoss)laneFxBit(0, 1) << 16;
     for (InstRig* r : {&dry, &turned}) r->run(4 * kBeat);
     ok(apart(turned, dry, 17, 3) > 0.02, "while the song's kit has another effect there the mark rests");
     turned.tp.songKit.on = 0;

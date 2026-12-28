@@ -10,9 +10,9 @@ using nemesis::dsp::GampEffect;
 
 static const float kRestMs = 500.0f;
 constexpr int kMost = 64;
-// unheard samples: a new model starts empty in the middle of a wave, and LEAD makes a crack of that
+// unheard samples: a new model starts empty in mid-wave, which LEAD turns into a crack
 static const int kSettle = 256;
-// one sample's energy at -140 dBFS: the amp's gain, near 60 dB at most, lifts anything louder toward hearing
+// one sample's energy at -140 dBFS: the amp's gain (60 dB at most) lifts anything louder toward hearing
 static const float kSilent = 1e-14f;
 
 DBOY_COLD void FxAmp::prepare(float sr) {
@@ -20,7 +20,7 @@ DBOY_COLD void FxAmp::prepare(float sr) {
     amp_.prepare(sr);   // every model at 1x: its soft clips band-limit themselves (ADAA)
     rest_ = (int)(kRestMs * 0.001f * sr);
     quiet_ = 0;
-    fade_.setTime(1.5f, sr);   // down to nothing in 10 ms: an amp the governor sheds costs in full till then
+    fade_.setTime(1.5f, sr);   // down in 10 ms: an amp the governor sheds costs in full till then
     fade_.snap(0.0f);
     primed_ = false;
 }
@@ -40,7 +40,7 @@ DBOY_COLD void FxAmp::apply() {
         primed_ = true;
         return;
     }
-    // One refresh for all the knobs: each of the class's own setters re-resolves the whole amp, a tenth of a block.
+    // One refresh for all the knobs: each setter of the class re-resolves the whole amp, a tenth of a block.
     amp_.setVoicing(kModel[s.model > 4 ? 4 : s.model], s.drive * 36.0f, 50.0f + s.bassDb / 12.0f * 50.0f,
                     50.0f + s.midDb / 12.0f * 50.0f, 50.0f + s.trebleDb / 12.0f * 50.0f, s.presence * 100.0f, cab,
                     s.levelDb);
@@ -85,7 +85,7 @@ bool FxAmp::process(const float* l, const float* r, float* ol, float* or_, int n
     }
     in = e;
     if (e > kSilent) quiet_ = 0;
-    else if (quiet_ >= rest_) {   // silence in, silence out: the amp picks up where it stopped
+    else if (quiet_ >= rest_) {
         fade_.snap(fade_.tgt);
         if (!all)
             for (int i = 0; i < n; ++i) {
@@ -104,7 +104,7 @@ bool FxAmp::process(const float* l, const float* r, float* ol, float* or_, int n
     }
     for (int i = 0; i < n; ++i) {
         float f = settle_ > 0 ? (--settle_, fade_.cur) : primed_ ? fade_.next() : 0.0f;
-        f *= f * (3.0f - 2.0f * f);   // flat at both ends: no corner, and the switch at the bottom is 58 dB down
+        f *= f * (3.0f - 2.0f * f);   // flat at both ends; the switch at the bottom is 58 dB down
         ol[i] = l[i] * (1.0f - f) + a[i] * f;
         or_[i] = r[i] * (1.0f - f) + a[i] * f;
     }
@@ -124,7 +124,7 @@ DBOY_COLD void FxAmp::begin(const AmpSettings& s) {
     primed_ = false;
     set(s);
     apply();
-    amp_.reset();   // its knobs land
+    amp_.reset();
     quiet_ = 0;
     settle_ = 0;
     fade_.snap(1.0f);

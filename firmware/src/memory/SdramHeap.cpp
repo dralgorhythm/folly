@@ -6,7 +6,7 @@
 #include "memory/Packed.h"
 
 extern "C" void Error_Handler(void);
-extern "C" uint8_t _ssdram_bss[], _esdram_bss[];   // the linker's: what stands before the heap (.sdram_bss)
+extern "C" uint8_t _ssdram_bss[], _esdram_bss[];   // the linker's: .sdram_bss, in front of the heap
 
 namespace {
 
@@ -19,13 +19,12 @@ bool gSealed = false;
 memory::LateAllocs gLate;
 
 void* sdramAlloc(size_t n, size_t align = kAlign) {
-    // a static constructor that allocates: the SDRAM isn't up yet, and there is no other heap (tools/boot_check.py
-    // stops here)
+    // a static constructor that allocates: the SDRAM isn't up yet
     if (!gEnabled) Error_Handler();
     if (n == 0) n = 1;
     if (align < kAlign) align = kAlign;
     uintptr_t p = (gNext + (align - 1)) & ~(uintptr_t)(align - 1);
-    if (p + n > gEnd) Error_Handler();   // out of SDRAM: fail loudly at start-up, never at run time
+    if (p + n > gEnd) Error_Handler();   // out of SDRAM: fail at start-up, never at run time
     gNext = p + n;
     if (gSealed) {
         ++gLate.count;
@@ -59,7 +58,7 @@ void* operator new(size_t n, std::align_val_t al, const std::nothrow_t&) noexcep
 void* operator new[](size_t n, std::align_val_t al, const std::nothrow_t&) noexcept {
     return sdramAlloc(n, (size_t)al);
 }
-// Nothing is given back: what start-up takes stays.
+// Nothing is given back, on purpose.
 void operator delete(void*) noexcept {}
 void operator delete[](void*) noexcept {}
 void operator delete(void*, size_t) noexcept {}

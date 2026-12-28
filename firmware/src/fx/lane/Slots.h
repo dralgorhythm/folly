@@ -1,9 +1,9 @@
 #ifndef __FX_LANE_SLOTS_H
 #define __FX_LANE_SLOTS_H
 
-// A lane's effects as a song stores them (app::Sound::slots). No sound code here: the model includes it.
-// All zeros is "no effects, in the order 1 2 3". An effect keeps its record when it changes place, so its step locks,
-// movers and UNDO follow it.
+// A lane's effects as a song stores them (app::Sound::slots). No sound code here: the model includes it. All zeros is
+// "no effects, in the order 1 2 3". An effect keeps its record when it changes place, so its step locks, movers and
+// UNDO follow it.
 #include <stdint.h>
 
 #include "core/Id.h"
@@ -37,9 +37,8 @@ struct Settings {
     uint8_t order;   // kOrders' row
     uint8_t spare[3];   // 0, up to a whole word
 
-    // the record in each place, first to last
+    // the record in each place
     const uint8_t* places() const { return kOrders[order < kOrderCount ? order : 0]; }
-    // Swaps the effects in two places.
     void swap(int a, int b) {
         const uint8_t* now = places();
         for (uint8_t k = 0; k < kOrderCount; ++k) {

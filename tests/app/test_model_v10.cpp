@@ -11,7 +11,7 @@
 #include "core/ParamDef.h"
 #include "engines/Colour.h"
 
-using namespace app::v10;
+using namespace app;
 namespace lim = app::lim;
 
 static_assert(engines::colour::kParams <= cap::kColourParams, "a sound holds every COLOUR parameter");
@@ -210,10 +210,18 @@ static void testEdges() {
     g.worlds[0].hear = 7;   // lane 7 plays slot 1, so slot 0 hears none of its hits
     g.worlds[1].hear = 8;   // lane 8 plays slot 0
     g.worlds[1].grid = 200;
+    SliceMap& m = a.slices[0];
+    m.sample = 0;
+    m.frames = 100;
+    m.count = 1;
+    m.s[0] = {};
+    m.s[0].flags = 255;
     sanitize(a, fakeParams);
     ok(valid(a), "edge cases are valid after sanitize");
     ok(g.worlds[0].hear == 7 && g.worlds[1].hear == 8, "HEARS is as it was set, whatever plays the lane");
     ok(g.worlds[1].grid == QG_16 && qGridTicks(QG_16T) * 3 == cap::kTicksPerStep * 2, "QUANTIZE's grid");
+    ok(m.count == 1 && m.s[0].flags == (SLICE_REVERSE | SLICE_MUTED | lim::kSwing.hi << kSliceSwing),
+       "a slice map's swing is held to the knob's range");
     ok(findLocks(h, pos, nullptr) == cap::kLocksPerStep && h.nLocks == cap::kLocksPerStep + 1,
        "a step keeps kLocksPerStep locks");
     ok(h.locks[0].pos == stepPos(0, 0) && h.locks[0].value == 1 &&

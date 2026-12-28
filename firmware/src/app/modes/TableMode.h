@@ -6,14 +6,13 @@
 
 namespace app {
 
-// HAND, where the hand is built (Project::hand). CARD scrolls the deck for the slot under the cursor: a card sits in a
-// hand once, and Starters are left out. A card that is down on the table lifts before CLEAR takes it out. Minting: with
-// TEMP held, OK keeps what TEMP holds as a card of the project's own, in the picked slot or the first empty one, else
-// it waits in the list. CLEAR twice throws one away for good. COPY's card outlives a load, so PASTE can bring it to
-// another song, with that song's next number.
+// HAND (Project::hand). CARD scrolls the deck for the slot under the cursor: a card sits in a hand once, and Starters
+// are left out. CLEAR lifts a card that is down before it takes it out; CLEAR again throws a minted one away. With TEMP
+// held, OK mints what it holds into the picked slot, else the first empty one, else the list. COPY's card outlives a
+// load, so PASTE can bring it to another song, with that song's next number.
 class TableMode final : public ModeController {
    public:
-    enum Tag : int16_t { HandCard = B::Mode + 90, Lands };   // (past FxMode's, whose FxParam HAND binds too)
+    enum Tag : int16_t { HandCard = B::Mode + 90, Lands };   // past FxMode's, whose FxParam HAND binds too
 
     TableMode(Panel& p, FxMode& fx) : p_(p), fx_(fx) {}
 
@@ -27,19 +26,19 @@ class TableMode final : public ModeController {
     const void* value(const Bind& b) const override { return fx_.value(b); }
     bool key(Key k) override;
 
-    void pick(int slot) { cursor_ = (uint8_t)slot; }   // its lane key was pressed: OK and CLEAR are about that card now
-    // the line a mute, a card and a chord wait for. The instrument's, until it is switched off: the BAR again
+    void pick(int slot) { cursor_ = (uint8_t)slot; }   // its lane key was pressed
+    // the line a mute, a card and a chord wait for; not stored
     core::LandGrid lands() const { return lands_; }
     int cursor() const { return cursor_; }
 
    private:
-    // empty, the deck's cards (a byte's worth at most), the project's own
+    // empty, the deck (at most 255), the project's own
     static constexpr int kList = 1 + 255 + cap::kMintedCards;
-    int list(uint16_t* ids) const;   // the CARD knob's stops, in that order
-    bool free(uint16_t id) const;   // a table card that no other hand slot holds
-    uint16_t next(uint16_t id, int dir) const;   // the next free one that way; `id`: there is none
-    void toHand(uint16_t id);   // one just made; says so, and names it for UNDO
-    void mint();   // app/Mint.h
+    int list(uint16_t* ids) const;
+    bool free(uint16_t id) const;   // a table card no other hand slot holds
+    uint16_t next(uint16_t id, int dir) const;   // the next free one that way; `id`: none
+    void toHand(uint16_t id);   // one just made; names it for UNDO
+    void mint();
     bool throwAway(uint16_t id);
     Panel& p_;
     FxMode& fx_;

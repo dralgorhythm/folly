@@ -11,7 +11,6 @@ void block(Canvas& cv, float x, float y, float w, float h, uint32_t c) {
 namespace {
 
 constexpr int kLeft = 114, kRight = 216;
-// the row it stands on when MAKE-UP is 0; the yoke's lower side
 constexpr int kFloor = 129, kYoke = 49;
 constexpr int kJarLeft = 26, kJarRight = 80, kJarTop = 78, kJarFoot = 129;   // the jar's inside
 // asleep, awake
@@ -28,11 +27,6 @@ struct Glide {
 };
 Glide gGlide;
 
-float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
-float soft(float v) {
-    v = unit(v);
-    return v * v * (3.0f - 2.0f * v);
-}
 void span(Canvas& cv, float x, float y, float w, float to, uint32_t c) {
     if (to > y) block(cv, x, y, w, to - y, c);
 }
@@ -46,7 +40,7 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     const auto go = [](float& v, float where, float way) { v += (where - v) * way; };
     const float way = part(0.65f), was = g.a.threshDb;
     go(g.a.threshDb, to.threshDb, way);
-    go(g.a.ratio, unit(log2f(fmaxf(to.ratio, 1.0f)) * (1.0f / 4.3f)), way);   // from here on 0..1: 1 to 20
+    go(g.a.ratio, unit(log2f(fmaxf(to.ratio, 1.0f)) * (1.0f / 4.3f)), way);
     go(g.a.attackMs, unit(log2f(fmaxf(to.attackMs, 0.1f) * 10.0f) * (1.0f / 10.0f)), way);   // 0.1 to 100 ms
     go(g.a.releaseMs, unit(log2f(fmaxf(to.releaseMs, 10.0f) * 0.1f) * (1.0f / 6.65f)), way);   // 10 ms to 1 s
     go(g.a.makeupDb, to.makeupDb, way);
@@ -55,12 +49,10 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     g.turned += g.a.threshDb - (opened ? g.a.threshDb : was);
     go(g.level, to.levelDb, part(to.levelDb > g.level ? 0.25f : 0.84f));
     go(g.taken, to.takenDb, part(to.takenDb > g.taken ? 0.35f : 0.75f));
-    // 6 dB a third, 20 the brim
     const float full =
         1.0f - unit(1.0f - to.takenDb * (1.0f / 20.0f)) * (0.72f + 0.28f * unit(1.0f - to.takenDb * (1.0f / 20.0f)));
     go(g.jar, full, part(full > g.jar ? 0.50f : 0.70f));
 
-    // the higher it stands, the less room a dB has
     const float base = (float)kFloor - fminf(fmaxf(g.a.makeupDb, 0.0f), 24.0f), aDb = (base - 65.0f) * (1.0f / 44.0f);
     const auto rowOf = [&](float db) { return base - 4.0f - (fmaxf(db, -44.0f) + 44.0f) * aDb; };
     // the plate: at THRESH, pushed up until it bites
@@ -69,7 +61,6 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     // MOST: a rail the plate stops at. No limit: it lies on the floor
     if (opened) g.rail = fminf(to.mostDb, 44.0f);
     go(g.rail, fminf(to.mostDb, 44.0f), way);
-    // there is always a layer of apples under it
     const float rail = rowOf(-g.rail), thick = 4.0f + 14.0f * g.a.ratio,
                 plate = fmaxf(fminf(fminf(rowOf(g.a.threshDb) - 1.3f * push, rail), base - 14.0f),
                               (float)kYoke + 5.0f + thick),
@@ -99,7 +90,7 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     const float thread = 0.8f * g.turned;
     for (float y = (float)kYoke + thread - 4.0f * floorf(thread * 0.25f); y < end - 1.0f; y += 4.0f)
         block(cv, 161.0f, y, 8.0f, 1.0f, kDarkSteel);
-    for (int i = 0; i < 5; ++i) {   // coils
+    for (int i = 0; i < 5; ++i) {
         const float y = end + spring * (float)i * 0.2f, out = i & 1 ? 0.0f : 3.0f;
         block(cv, 132.0f + out, y, 66.0f - 2.0f * out, fminf(3.0f, spring * 0.2f), i & 1 ? kLitSteel : kSteel);
     }
@@ -107,7 +98,6 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     block(cv, 165.0f - half, (float)kYoke - 15.0f, 2.0f * half, 4.0f, kLitWood);
     for (int s = -1; s <= 1; s += 2) block(cv, 162.0f + (float)s * half, (float)kYoke - 17.0f, 6.0f, 9.0f, 0xd84840);
 
-    // the apples: a hit lifts them, the plate presses them down
     const float loud = unit((g.level + 34.0f) * (1.0f / 26.0f)), t = (float)(moves.runMs % 1000000u) * 0.009f,
                 most = 4.0f * frames;
     const auto pile = [&](const Figure& f, float x, int top, int foot) {
@@ -143,7 +133,6 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
             block(cv, (float)kLeft, base - up, (float)(kRight - kLeft), 1.0f, kSteel);
     block(cv, (float)kLeft, base, (float)(kRight - kLeft), 5.0f, kWood);
     block(cv, (float)kLeft, base, (float)(kRight - kLeft), 1.0f, kLitWood);
-    // the plate shines where they push against it
     block(cv, (float)kLeft + 1.0f, head, (float)(kRight - kLeft) - 2.0f, thick, kWood);
     block(cv, (float)kLeft + 1.0f, head, (float)(kRight - kLeft) - 2.0f, 1.0f, kLitWood);
     block(cv, (float)kLeft + 1.0f, plate - 3.0f, (float)(kRight - kLeft) - 2.0f, 2.0f, kGap);
@@ -151,7 +140,7 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
           mix(0xfff0b8, kGap, nearest(255.0f * unit(over * 0.3f))));
 
     if (g.rail < 43.0f) {
-        const float at = fmaxf(rail, plate);   // no higher than the plate can go
+        const float at = fmaxf(rail, plate);
         for (const float x : {(float)kLeft - 6.0f, (float)kRight - 3.0f})
             block(cv, x, at - 2.0f, 9.0f, 6.0f, kDarkSteel), block(cv, x, at - 2.0f, 9.0f, 1.0f, kSteel);
         block(cv, (float)kLeft - 3.0f, at, (float)(kRight - kLeft) + 6.0f, 2.0f, kLitSteel);
@@ -183,7 +172,7 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
             hi[x] = (int16_t)(lo[x] + 2 * kPx < hi[x] ? lo[x] + 2 * kPx : hi[x]);
         cv.columns(kJarLeft * kPx, lo, hi, gColumns.pick, kJarRight - kJarLeft, 0xffe49c, 0xffe49c, kPx);
     }
-    if (g.jar > 0.01f) {   // up through the pipe, and in at the neck
+    if (g.jar > 0.01f) {
         const float up = unit(6.0f * g.jar), top = between(base + 3.0f, 62.0f, up);
         block(cv, 95.0f, base + 2.0f, (float)kLeft - 95.0f, 1.0f, kJuice);
         block(cv, 95.0f, top, 1.0f, base + 3.0f - top, kJuice);

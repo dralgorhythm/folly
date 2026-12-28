@@ -5,26 +5,25 @@
 
 #include <string.h>
 
-// MIDI DIN control (midi/ControlMap.h; docs/MIDI.md): a controller goes through the panel's own paths. Slots and
-// inserts switched here are the device's, not the project's: they hold across loads and Grounds.
+// MIDI DIN control (midi/ControlMap.h; docs/MIDI.md) through the panel's own paths. Slots and inserts switched here are
+// the device's, not the project's: they hold across loads and Grounds.
 namespace app {
 
 static_assert(midi::ControlMap::kSlots == kCardSlots, "PC reaches every card slot, and only those");
 
-// one control still moving is one gesture
 static uint32_t midiRun(midi::Ctl what, int index) {
     return Undo::kRunMidi + ((uint32_t)what + 1) * 256 + (uint32_t)index * 8192;
 }
 
 void Ui::midiIn(const midi::Event& e) {
-    if (show_.on) return;   // a wire does not end the show, and changes nothing in it
+    if (show_.on) return;   // MIDI neither ends the show nor changes it
     songs_.whole();
     if (e.type == midi::Type::ControlChange || e.type == midi::Type::ProgramChange || e.type == midi::Type::NoteOn) {
         came_ = {e, clock_.nowMs()};
         if (onCables()) dirty();
     }
     if (e.type == midi::Type::ControlChange && !exportSess_.running()) {
-        constexpr uint32_t kHalfMs = 20;   // between the two halves of one fader
+        constexpr uint32_t kHalfMs = 20;   // between a fader's two halves
         const bool near = movedCc_.channel == e.channel && clock_.nowMs() - movedCc_.at < kHalfMs;
         // the fine half of a known fader
         if (midi::ControlMap::halfOf(e.data1) == movedCc_.cc && near && learned_.find(movedCc_.cc, e.channel) >= 0 &&
@@ -75,7 +74,7 @@ __attribute__((noinline)) void Ui::writeCables() {
         say(card_.cardProblem());
 }
 
-// Another machine pressed START and nobody listens, or the two MIDI sockets are cabled together.
+// Another machine's START was ignored, or the two MIDI sockets are cabled together.
 void Ui::cablesTick() {
     constexpr uint32_t kPatchMs = 400;
     if (tp_.patchWaits && clock_.nowMs() - turnAt_ >= kPatchMs) tp_.patchWaits = 0;
@@ -127,8 +126,8 @@ void Ui::midiKnobs() {
     }
 }
 
-// Off its rest the pedal holds TEMP; back at rest everything is home. No gesture for UNDO. While the TEMP key is down
-// the hold is the hand's, and the pedal waits.
+// Off its rest the pedal holds TEMP; at rest everything goes home. No UNDO gesture. While the TEMP key is down the
+// pedal waits.
 void Ui::morphTo(int cc) {
     const bool rest = cc <= MorphHold::kRest;
     const auto gone = [this](uint32_t off) { morph_.drop(pj_, groundNow(), off); };
@@ -156,8 +155,8 @@ void Ui::morphTo(int cc) {
     dirty();
 }
 
-// The card came after the start: its two lists must be read before ours are written over them. What was taught or
-// turned meanwhile stays.
+// The card came after the start: its two lists must be read before ours overwrite them. What was taught or turned
+// meanwhile stays.
 DBOY_COLD __attribute__((noinline)) void Ui::readLate() {
     const LearnedList ours = learned_;
     const Wires turned = tp_.wires;
@@ -183,7 +182,7 @@ void Ui::readControllers() {
     readKnock();
 }
 
-// Nothing is turned to find out which value a knob has, so the song, a take, UNDO and the audio never know.
+// Read without turning anything, so the song, a take, UNDO and the audio are not touched.
 KnobRef Ui::knobOf(const Bind& bd) {
     const int g = tp_.pat < kGrounds ? tp_.pat : 0;
     const auto named = [&](const void* at) {   // a step's extras and REC's settings are not in the project
@@ -198,7 +197,7 @@ KnobRef Ui::knobOf(const Bind& bd) {
                         core::unit::Sampler};
         return knobSpot(pj_, g, k, s) ? k : KnobRef{};
     }
-    if (controller().visit(bd)) return {};   // it chooses
+    if (controller().visit(bd)) return {};
     if (ps.mode == Mode::Fx) {
         const int at = slotPages_.slotIndex(bd);
         return at < 0 ? KnobRef{} : KnobRef{KnobRef::Effect, (uint8_t)ps.sel, (uint8_t)at, slotPages_.desc()->id};
@@ -224,8 +223,8 @@ bool Ui::learnAsk(const char* name) {
     return true;
 }
 
-// The controller moved next was meant for a knob that can't have one, so its fixed job (midi/ControlMap.h) waits until
-// it has rested. A throw let go is always let go.
+// The controller moved next was meant for a knob that can't have one: its fixed job (midi/ControlMap.h) waits until it
+// has rested. A throw's release always goes through.
 void Ui::refuse() {
     if (strcmp(learnName_.c_str(), "-")) say(Toast::NotLearnable, learnName_.c_str());   // an empty place has said why
     refused_ = {true, 0, 0, clock_.nowMs()};
@@ -246,7 +245,7 @@ bool Ui::refusedMoves(const midi::Event& e, const midi::Control& c) {
 
 bool Ui::learnKey(Key k) {
     refused_ = Refused{};
-    if (infoDown_ && k == Key::StepK) {   // HARMONY held + TEMP: the controller moved next is MORPH's
+    if (infoDown_ && k == Key::StepK) {   // HARMONY held + TEMP: the next controller moved is MORPH's
         infoUsed_ = infoKnob_ = true;
         learnKnob_ = KnobRef{KnobRef::Morph, 0, 0, 0};
         learnName_.clear();
@@ -272,11 +271,10 @@ void Ui::forgetTaught(int i) {
     Str<8> cc;
     cc.add("CC ");
     cc.num(l.cc);
-    // a row that moved meanwhile is asked about by itself
     if (confirmed(Ask::Forget, l.channel * (kCcTop + 1) + l.cc, Toast::ForgetAgain, cc.c_str())) forget(i);
 }
 
-// Turns within a second are one thing UNDO takes back.
+// Turns within a second are one UNDO.
 void Ui::wireTurns(const Wires& was) {
     const uint32_t now = clock_.nowMs();
     if (!wireTurned_ || wiresBack_ || now - wireAt_ >= 1000) wiresWere_ = was;
@@ -321,7 +319,7 @@ bool Ui::undoDevice(bool again) {
     } else if (onTaught() && gone_.knob.kind && goneBack_ == again) {
         what.add("CC ").num(gone_.cc);
         if (again) learned_.forget(goneAt_);
-        else {   // a controller taught since ends this
+        else {
             learned_.learn(gone_.cc, gone_.channel, gone_.knob);
             learned_.lastTo(goneAt_);
             projectMode_.setTaughtRow(goneAt_);
@@ -350,7 +348,7 @@ void Ui::learnFrom(int cc, int channel, int value) {
     learnKnob_ = KnobRef{};
     const int had = learned_.find(cc, channel);
     const bool leaves = had >= 0 && !(learned_.at(had).knob == r);
-    gone_ = Learned{};   // its controller, knob or room may be this one's now
+    gone_ = Learned{};   // its controller, knob or place may be this one's now
     if (!learned_.learn(cc, channel, r)) {
         say(Toast::ControllersFull);
         return;
@@ -378,7 +376,7 @@ void Ui::midiControl(const midi::Control& c) {
             }
             wireTouched();
             slot_ = c.index;
-            songs_.load(true);   // nobody is at the panel to answer a question, and UNDO goes back
+            songs_.load(true);   // no question, as nobody may be at the panel; UNDO goes back
             return;
         case midi::Ctl::Ground: selectPattern(c.index); return;
         case midi::Ctl::Punch: {
@@ -401,7 +399,7 @@ void Ui::midiControl(const midi::Control& c) {
                 throws_.latch[c.slot] &= ~bit;
                 throws_.held[c.slot] &= ~bit;
             }
-            if (was == (c.value != 0)) return;   // a controller repeats itself
+            if (was == (c.value != 0)) return;
             throwSet(c.index, c.slot, c.value != 0);
             if (c.value) say(Toast::Thrown, sendName(pj_, c.slot), c.index + 1);
             else say(Toast::ThrowOff, c.index + 1);
@@ -431,7 +429,7 @@ void Ui::chordKeys(const NoteSet& down) {
         return;
     }
     wireTouched();
-    if (s != ChordKeys::Say::Hold) undo_.begin(clock_.nowMs());   // held on, still that one
+    if (s != ChordKeys::Say::Hold) undo_.begin(clock_.nowMs());
     playChord(c.degree, c.borrow, s == ChordKeys::Say::Hold);
 }
 
