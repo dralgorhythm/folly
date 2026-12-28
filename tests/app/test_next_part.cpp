@@ -151,10 +151,11 @@ void starter(const StarterDef& s) {
         }
         fresh += others > 0;
     }
-    bool tune = false;   // a song of sliced recordings only (Loud Mouth) has no notes to write anew
+    // sliced recordings alone (Loud Mouth), or a held chord over a bass (Fault Line), leave no tune to write anew
+    bool tune = false;
     for (int l = 0; l < s.nLanes; ++l)
         tune = tune ||
-            (roleDesc(pj.sounds[l].role).group >= RoleGroup::Harmony && lanePlaysOn(pj, was, l) &&
+            ((Role)pj.sounds[l].role == Role::Lead && lanePlaysOn(pj, was, l) &&
              Harmony::followOf(was.lanes[l], pj.sounds[l].role) != Follow::Free);
     ok(fresh >= 2 || s.nLanes < 4 || !tune, who + "another take is another part");
 }

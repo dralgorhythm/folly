@@ -126,7 +126,7 @@ Aim for about 60 tiles while playing and no idle animation. When a change beats 
 | HARMONY keys | 64 | the firefly on the deck; the worst is a change of chord |
 | WORLD ringing | 32 | the row's mark, the struck bell and the postie |
 | WORLD loom | 157 | the shuttle over a still warp; the worst winds the cloth down |
-| WORLD aftershock | 47 | four balls bounce along the chalkboard |
+| WORLD aftershock | 53 | four balls bounce along the chalkboard |
 | WORLD constellation | 44 | the line over a fixed sky, and the stars it crosses |
 | WORLD tombola | 42 | the beads, the arrow and the struck wall |
 | WORLD traffic | 91 | fourteen cars glide, each with a smear behind it |

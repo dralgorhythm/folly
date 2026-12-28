@@ -49,14 +49,14 @@ export const cards = {
   Trapdoor: ["trap", "Mutes the kick and snare for one bar."],
 };
 
-// Six Starters to hear on the page (web/film/song-NAME.film), and why each is there. Not those the Worlds already play
+// Six Starters to hear on the page (web/film/song-NAME.film), and why each is there: the simple ones first. Not those the Worlds already play
 export const songs = {
-  "Mirror Ball": "Dance music: four on the floor, slapped bass and a tune on top.",
-  "Last Carousel": "A music box under a slow tune. Good if you like to start from a melody.",
-  "Long Cable": "Slow dub with effects on most of its lanes, and plenty of space to play with.",
+  "Bare Bones": "Three drum lanes and nothing else. Seven lanes are waiting for you.",
+  "Last Carousel": "A music box under a slow tune, six parts in all. Good if you like to start from a melody.",
+  "Long Cable": "Slow dub: six plain parts with an effect on most of them, and room for more.",
+  "Mirror Ball": "Dance music with every lane busy: four on the floor, slapped bass and a tune on top.",
   "Second Hand": "Strings and piano records, already cut into pieces for you to rearrange.",
-  "Loud Mouth": "A garage band with room left in the middle for a voice.",
-  "Market Day": "Four worlds playing one song at the same time.",
+  "Market Day": "The wild one. Four worlds play one song at the same time.",
 };
 
 // The keys in the order they sit, three to a row: name on the page, a few words, and the colour of their part in the first drawing

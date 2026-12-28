@@ -331,13 +331,17 @@ int main() {
             ++phraseLanes;
         }
 
+        const auto plays = [&](int l) {   // or it is open: a sound with no hits, for the player
+            const StarterLane& d = kStarterLanes[s.lane0 + l];
+            return d.source != SRC_STEPS || d.phrase || *d.hits;
+        };
         const Sink sink = play(pj, s.bpm);
         for (int l = 0; l < cap::kLanes; ++l) {
             if (l < s.nLanes && kStarterLanes[s.lane0 + l].mute) continue;
-            if (l < s.nLanes)
+            if (l < s.nLanes && plays(l))
                 CHECK(sink.hits[l] > 0, "%s: lane %d (%s) sounds within %d bars", name, l + 1,
                       l < kit->nSounds ? kKitSounds[kit->sound0 + l].preset : s.cardKit, kBars);
-            else CHECK(sink.hits[l] == 0, "%s: empty lane %d is silent", name, l + 1);
+            else CHECK(sink.hits[l] == 0, "%s: open lane %d is silent", name, l + 1);
         }
 
         energyLevels(pj, s, name);

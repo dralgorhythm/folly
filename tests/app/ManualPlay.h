@@ -1376,12 +1376,12 @@ void readHome() {
     r.press("UNDO");
     r.is(r.hits(8), "and back");
     r.at("rests the lane's weakest hits");
-    r.lane(1);
-    const int all = r.hits(1);
+    r.lane(3);
+    const int all = r.hits(3);
     int left = 0, of = 0, least = 0;
     r.turn("THIN", 1);
     sscanf(r.says("THIN").c_str(), "%d OF %d", &left, &of);
-    r.is(of > 2 && left == of - 1 && r.hits(1) == all, "one hit rests, and it is still written: " + r.says("THIN"));
+    r.is(of > 2 && left == of - 1 && r.hits(3) == all, "one hit rests, and it is still written: " + r.says("THIN"));
     r.turn("THIN", 40);
     sscanf(r.says("THIN").c_str(), "%d OF", &least);
     r.is(least > 0 && least < left, "the strongest play: " + r.says("THIN"));

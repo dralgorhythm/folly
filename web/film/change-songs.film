@@ -1,7 +1,7 @@
 # "Your songs": the next song comes in on the bar line, and UNDO brings the last one back.
 title Change songs
 about Without stopping.
-starter RUSH HOUR
+starter NIGHT SHIFT
 press HOME
 press PLAY
 bars 2
@@ -15,6 +15,6 @@ say To go back, press {UNDO}[, the S on the right]. The song you left comes back
 press UNDO
 bars 1
 wait 0.3
-song RUSH HOUR
+song NIGHT SHIFT
 bars 4
 cut

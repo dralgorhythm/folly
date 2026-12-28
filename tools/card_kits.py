@@ -60,7 +60,7 @@ OUT = os.path.join(REPO, "content", "made", "kits")
 BREAK = "SHED BREAK/"  # any folder "NAME BREAK" is one (is_break)
 KIT_BYTES, SLICED_BYTES, SAMPLE_SECONDS, LEVEL_TOL, STARTER_TOL, LOUD_TOL, TRIM = 1500000, 4200000, 1.5, 3.0, 2.0, 1.0, (-600, 120)
 # five songs that stand for all; dB from the middle kit, so two kits are 1 dB apart at most
-EVEN, EVEN_TOL = ("S01", "S02", "S08", "S10", "S12"), 0.5
+EVEN, EVEN_TOL = ("S08", "S12", "S15", "S19", "S25", "S29"), 0.5   # full songs: a simple Starter weighs a few lanes alone
 COMP_MIX, COMP_TOL = (0, 50, 100), 0.2   # %, dB
 # core/Capacity.h kMovers, capacity/LaneFx.h kLaneFx and kLaneFxRunning; dB of the lane that must change with a mover or
 # an effect
@@ -330,14 +330,19 @@ def song_of(kit, src):
     return next((c for c in src.starters.values() if c["brief"].get("card_kit") == kit["name"]), None) or src.starters[kit["starter"]]
 
 
+def waits(c, i):
+    """0-based lane `i` of Starter `c` has a sound and no hits: open or muted, for the player."""
+    ln = c["brief"]["lanes"][i] if i < len(c["brief"]["lanes"]) else {}
+    return ln.get("hits") == "" or bool(ln.get("mute"))
+
+
 def check_heard(data, src, errs, presets=True):
-    """Every mover and lane effect is heard in the kit's song. A preset's are tried in the first kit with a lane of its
-    role."""
+    """Every mover and lane effect is heard in the kit's song, but for a lane that waits there. A preset's are tried in
+    the first kit whose song plays a lane of its role."""
     kits = [k for k in data["kits"] if any(s.get("movers") or s.get("slots") for s in k["sounds"])]
     for p in src.presets.values():
         if presets and p.get("movers"):
-            k = next(k for k in data["kits"] if any(s["role"] == p["role"] for s in k["sounds"]))
-            lane = next(i for i, s in enumerate(k["sounds"]) if s["role"] == p["role"])
+            k, lane = next((k, i) for k in data["kits"] for i, s in enumerate(k["sounds"]) if s["role"] == p["role"] and not waits(song_of(k, src), i))
             kits.append(dict(k, song=song_of(k, src), name="%s with %s" % (k["name"], p["name"]), sounds=[
                 {"role": p["role"], "preset": p["id"], "voices": p.get("voices", 1), "movers": [m for m in p["movers"] if m.get("from") not in movers.HANDS]}
                 if i == lane else {n: v for n, v in s.items() if n not in ("movers", "slots")} for i, s in enumerate(k["sounds"])]))
@@ -347,9 +352,12 @@ def check_heard(data, src, errs, presets=True):
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         runs = list(pool.map(run, kits))
     for k, (out, err) in zip(kits, runs):
+        c = k.get("song") or song_of(k, src)
         if err:
             errs.append("kit %s: movers: %s" % (k["name"], err))
         for lane, what, i, db, kept in (l.split()[1:] for l in out.splitlines() if l.startswith("heard ")):
+            if waits(c, int(lane)):
+                continue
             if db == "-" or float(db) < HEARD:
                 errs.append("kit %s sound %d: %s %d is not heard in its song (%s dB of the lane, at least %.0f)" % (k["name"], int(lane) + 1, what, int(i) + 1, db, HEARD))
             elif what == "slot" and (k["name"], int(lane) + 1) not in LEFT and abs(float(kept)) > KEPT:

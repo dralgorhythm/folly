@@ -37,7 +37,8 @@ A Starter is the `brief` of its card in content/deck/cards.json (name, line, pla
                        (0 root)
     hand               3 to 5 cards by deck key ("M01"), dealt onto lane keys 1, 2 ..; each must change a hit or a sound
                        of this Starter
-    lanes              in lane order, at most the kit's sounds; the rest play nothing. Each:
+    lanes              in lane order, at most the kit's sounds; the rest play nothing. {"hits": ""} is an open lane: its
+                       sound, root and level are there and it waits for the player. Each:
         pitch          free|key|chord|auto|tochord|own, when not the role's. auto: by whatever sound the lane holds.
                        tochord: semitones over the root, each on the nearest chord note. own: semitones, whatever the
                        key
@@ -512,7 +513,7 @@ def check_lane(lt, ln, bars, slots, fw, errs):
     if check_way(lt, ln, n, errs):
         return
     if w is None:
-        if not hits.strip("."):
+        if ln.get("hits") != "" and not hits.strip("."):
             errs.append("%s: a steps lane with no hits plays nothing" % lt)
         for k in ("channel", "combine"):
             if k in ln:
