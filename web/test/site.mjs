@@ -227,8 +227,8 @@ async function onlinePage() {
   await viewport(1400, 950);
   await goto("online.html");
   await common("online");
-  const first = ["drumboy.wasm", "data/prs.bin", "data/kits.bin", "data/banks/index.bin", "data/samples/index.bin"].reduce((n, f) => n + fs.statSync(path.join(root, "web/www", f + ".packed")).size, 0);
-  ok(first < 1.3e6, `online: the engine and its lists are light, ${(first / 1e6).toFixed(2)} MB packed`);
+  const first = ["drumboy.wasm", "data/prs.bin", "data/kits.bin", "data/banks/index.bin", "data/samples/index.bin"].reduce((n, f) => n + zlib.gzipSync(fs.readFileSync(path.join(root, "web/www", f))).length, 0);
+  ok(first < 1.3e6, `online: the engine and its lists are light, ${(first / 1e6).toFixed(2)} MB as the host packs them`);
   ok(await count("#demo, #sky") === 0 && await ev(`getComputedStyle(document.querySelector("body")).animationName`) === "none", "online: nothing moves behind the panel");
   await frames();
   await shot("online_laptop");
