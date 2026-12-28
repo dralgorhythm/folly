@@ -37,7 +37,18 @@ async function ev(e) {
   if (r.exceptionDetails) throw new Error("in the page: " + (r.exceptionDetails.exception?.description || r.exceptionDetails.text) + "\n  " + e);
   return r.result.value;
 }
-const until = async (e, ms = 8000, what = e) => { const t0 = Date.now(); for (;;) { if (await ev(e)) return true; if (Date.now() - t0 > ms) { ok(false, "timed out waiting for: " + what); return false; } await sleep(40); } };
+// an answer can be lost while one page takes the place of another: each question has 3 s, and a lost one is named and asked again (three times at most)
+const until = async (e, ms = 8000, what = e) => {
+  const t0 = Date.now();
+  for (let lost = 0; ;) {
+    let late;
+    const r = await Promise.race([ev(e), new Promise((r) => { late = setTimeout(r, 3000, "late"); })]).finally(() => clearTimeout(late));
+    if (r === "late") console.log("no answer in 3 s to: " + what);
+    else if (r) return true;
+    if (r === "late" ? ++lost === 3 : Date.now() - t0 > ms) { ok(false, "timed out waiting for: " + what); return false; }
+    await sleep(40);
+  }
+};
 // `kept`: with what the page kept there the last time; else as a first visit (web/www/keep.js)
 async function goto(page, kept = false, firstVisit = false) {
   if (!kept && page === "online.html") {
@@ -49,7 +60,7 @@ async function goto(page, kept = false, firstVisit = false) {
   problems.length = 0; await ev("window.__leaving = 1"); await call("Page.navigate", { url: new URL(page, base).href }); await until("!window.__leaving && document.readyState === 'complete'"); }   // (the mark goes with the old page: its readyState says nothing about the new one)
 // after a click that leaves the page: the new page is the one asked for and has loaded (its menu comes from site.js, at the end of the body: on a slow
 // host the address changes well before it is there, #62)
-const landed = (page) => until(`location.pathname.endsWith(${JSON.stringify(page)}) && document.readyState === "complete"`, 8000, "landing on " + page);
+const landed = (page) => until(`location.pathname.endsWith(${JSON.stringify(page)}) && document.readyState === "complete"`, 8000, "landing on " + (page || "the start page"));
 async function viewport(w, h, mobile = false) { await call("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: mobile ? 2 : 1, mobile }); }
 async function shot(name) { if (!shots) return; await sleep(200); const r = await call("Page.captureScreenshot", { format: "png" }); fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, name + ".png"), Buffer.from(r.data, "base64")); }
 async function centre(sel) {
