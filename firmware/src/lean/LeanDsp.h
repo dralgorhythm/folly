@@ -14,7 +14,8 @@ namespace lean {
 constexpr int kCtl = 16;
 constexpr float kPi = 3.14159265358979f;
 
-inline float fclamp(float x, float lo, float hi) { return x < lo ? lo : (x > hi ? hi : x); }
+// two instructions on the M7
+__attribute__((always_inline)) inline float fclamp(float x, float lo, float hi) { return fminf(fmaxf(x, lo), hi); }
 
 // rational: error below 0.4% over the range the filters use, hard-limited beyond +-3
 inline float tanhFast(float x) {

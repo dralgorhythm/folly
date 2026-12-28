@@ -76,14 +76,20 @@ struct Ramp {
 };
 
 // int16 rings: +-4.0 full scale, 12 dB over the mix's for a feedback loop's swell. Rounded, because truncation pulls
-// every pass of a loop toward zero. rintf is inline on the M7; lrintf is a library call.
+// every pass of a loop toward zero.
 constexpr int kStoreBits = 13;
 constexpr float kStore16 = (float)(1 << kStoreBits);
-inline int16_t store16(float x) { return (int16_t)(int)rintf(fminf(fmaxf(x * kStore16, -32767.0f), 32767.0f)); }
+inline int16_t store16(float x) { return core::to16(core::nearest(x * kStore16)); }
 // Cut toward zero, for a lane's own line: rounded, a loop at FEEDBACK 60% and up holds its last steps for good and the
 // effect never sleeps.
-inline int16_t cut16(float x) { return (int16_t)(int)fminf(fmaxf(x * kStore16, -32767.0f), 32767.0f); }
+inline int16_t cut16(float x) { return core::to16(core::fixed<kStoreBits>(x)); }
 inline float load16(int16_t v) { return core::scaled<kStoreBits>((int32_t)v); }
+
+// tape: an odd cubic, flat at +-1.5 in, +-1 out, slope 1 at 0
+inline float sat(float x) {
+    x = fminf(fmaxf(x, -1.5f), 1.5f);
+    return x - 0.14814815f * x * x * x;
+}
 
 inline float lpCoef(float hz, float sr) {
     if (hz >= sr * 0.45f) return 1.0f;

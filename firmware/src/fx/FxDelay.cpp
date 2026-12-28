@@ -33,11 +33,6 @@ static int pow2Above(int n) {
     while (p < n) p <<= 1;
     return p;
 }
-// TAPE: odd cubic, flat at +-1.5 in, +-1 out, unity slope at 0
-static inline float sat(float x) {
-    x = x > 1.5f ? 1.5f : x < -1.5f ? -1.5f : x;
-    return x - 0.14814815f * x * x * x;
-}
 
 DBOY_COLD void FxDelay::prepare(float sr) {
     sr_ = sr;
