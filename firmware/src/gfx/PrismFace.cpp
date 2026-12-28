@@ -98,7 +98,7 @@ void play(const int16_t* v, Layer what, const audio::WaveBanks* banks, float gai
 
     uint8_t *const patch = gPictureVoice.patch, *const voice = gPictureVoice.voice;
     memset(voice, 0, sizeof gPictureVoice.voice);
-    const engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr, banks};
+    const engines::HitCtx ctx{kRate, nullptr, nullptr, banks};
     px::kDesc.compile(e, ctx, patch);
     core::NoteEvent ev{};
     ev.gate = 0xFFFF;
@@ -114,7 +114,6 @@ void play(const int16_t* v, Layer what, const audio::WaveBanks* banks, float gai
     for (int at = -kLead; at < kCols; at += kSeg) {
         float seg[kSeg] = {};
         px::kDesc.render(voices, 1, patch, mod, seg, nullptr, kSeg);
-        mod.t += kSeg;
         for (int i = 0; i < kSeg && at >= 0; ++i) {
             buf[at + i] = seg[i];
             if (at + i < kCols && fabsf(seg[i]) > peak) peak = fabsf(seg[i]);

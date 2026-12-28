@@ -127,11 +127,6 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     }
 }
 
-inline float sat(float x) {
-    x = lean::fclamp(x, -1.5f, 1.5f);
-    return x - 0.14814815f * x * x * x;
-}
-
 DBOY_COLD void blurred(State& s, int16_t* ring, int n) {
     const float step = 1.0f / 1024.0f, to = s.blurTo > 0.0f ? 1.0f : 0.0f, dg = (s.blurTo - s.blur) * step;
     float g = s.blur, on = s.blurOn;
@@ -242,9 +237,10 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     for (int i = 0; i < n; ++i) {
         const float y = echo[i];
         fb += dfb;
-        const float x = 0.5f * (l[i] + r[i]) + fb * y;
+        float x = 0.5f * (l[i] + r[i]) + fb * y;
         all += x;
-        ring[(w + i) & kMask] = cut16(tape ? sat(x * drive) * invDrive : x);
+        if (tape) x = sat(x * drive) * invDrive;
+        ring[(w + i) & kMask] = cut16(x);
         pk = fmaxf(pk, fabsf(y));
         ol[i] = or_[i] = kLoud * y;
     }

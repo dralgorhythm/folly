@@ -37,7 +37,7 @@ struct Lane {
     alignas(16) unsigned char patch[cap::kPatchBytes];
     alignas(16) unsigned char voice[cap::kVoiceBytes];
     std::vector<unsigned char> arena;   // the lane's SDRAM (arenaBytes of it), as the host hands it over
-    engines::HitCtx ctx{kSr, nullptr, nullptr, nullptr};
+    engines::HitCtx ctx{kSr};
     engines::ModIn mod{};
     uint8_t lane = 0;
     core::Tick tick = 0;   // the next strike's

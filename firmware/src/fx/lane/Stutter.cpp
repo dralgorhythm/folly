@@ -380,7 +380,7 @@ float level(const void* p, int k) {
     return k == 0 && fails(s, (uint16_t)(s.rolls + 1)) ? 1.0f : 0.0f;
 }
 
-float cost(const int16_t* v) { return v[SPEED] == FALL || v[SPEED] == RISE ? 0.79f : 0.66f; }
+float cost(const int16_t* v) { return v[SPEED] == FALL || v[SPEED] == RISE ? 0.79f : 0.57f; }
 
 const Preset kPresets[] = {
     // WET, MODEL, SIZE, EVERY, LENGTH, SPEED, FADE, TONE, LUCK

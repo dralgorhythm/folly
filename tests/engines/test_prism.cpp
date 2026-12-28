@@ -72,7 +72,7 @@ constexpr double kGoldenSec = 0.2;
 
 static float tailOf(const int16_t* v) {
     alignas(16) unsigned char patch[cap::kPatchBytes];
-    HitCtx ctx{kSr, nullptr, nullptr, nullptr};
+    HitCtx ctx{kSr};
     prism::kDesc.compile(v, ctx, patch);
     return prism::kDesc.tail(patch);
 }
@@ -556,7 +556,7 @@ static void testChord() {
     const std::vector<int16_t> hv = preset("HYPER");
     alignas(16) unsigned char patch[cap::kPatchBytes];
     alignas(16) unsigned char voice[3][cap::kVoiceBytes] = {};
-    HitCtx ctx{kSr, nullptr, nullptr, nullptr};
+    HitCtx ctx{kSr};
     prism::kDesc.compile(hv.data(), ctx, patch);
     const int8_t notes[3] = {60, 63, 67};
     void* vs[3];

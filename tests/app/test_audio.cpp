@@ -2886,7 +2886,7 @@ static void testVoiceAdmission(SampleLib* lib) {
         for (int i = 0; i < 4; ++i) {
             const engines::EngineDesc& d = *engines::find(r.pj->sounds[i].engine);
             alignas(16) unsigned char patch[cap::kPatchBytes];
-            d.compile(r.pj->sounds[i].params, engines::HitCtx{44100.0f, nullptr, lib, nullptr}, patch);
+            d.compile(r.pj->sounds[i].params, engines::HitCtx{44100.0f, lib}, patch);
             units += d.cost(patch) / 4.0f;
         }
         const float share = 0.0225f * units;   // a voice unit's share of a block
