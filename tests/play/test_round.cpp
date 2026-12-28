@@ -240,6 +240,42 @@ void demoSong() {
     printf("\n");
 }
 
+// How many of 99 Rounds deal the card `key`, first in the hand, on a one-bar Ground resting at LIFT where every lane
+// plays beat one from Energy `lo` up, and beat two as well if `two`.
+int dealt(const char* key, int lo, bool two) {
+    static Project from, pj;
+    app::makeNewProject(from);
+    app::dealStarter(from, app::kStarters[0].card, 0, true);
+    for (app::Ground& g : from.grounds) app::makeGround(g);
+    app::Ground& g = from.grounds[0];
+    g.rest = app::EN_LIFT;
+    for (int l = 0; l < cap::kLanes; ++l) {
+        g.lanes[l].len = cap::kStepsPerBar;
+        for (int i = 0; i <= (two ? 4 : 0); i += 4) {
+            app::StepCore& s = app::stepAt(g, l, i);
+            app::setStepOn(s, true);
+            s.energy = app::packEnergy(lo, app::EN_PEAK, 1);
+        }
+    }
+    const uint16_t id = app::cardId(key);
+    from.hand[0] = id;
+    int n = 0;
+    for (int number = 1; number <= kNumbers; ++number) {
+        pj = from;
+        CHECK(app::dealRound(pj, number), "%s, Round %d", key, number);
+        for (int i = 0; i < pj.nRowEvents; ++i)
+            n += pj.rowEvents[i].what.kind == LandKind::CardLand && pj.rowEvents[i].what.v == id;
+    }
+    return n;
+}
+void cardsThatSilence() {
+    // Nothing on the One masks beat one, Music Box lowers ENERGY
+    CHECK(!dealt("D01", app::EN_GROUND, false), "beat one masked, where nothing else plays");
+    CHECK(dealt("D01", app::EN_GROUND, true) > 0, "beat one masked, with a beat two to hear: never dealt");
+    CHECK(!dealt("M17", app::EN_LIFT, false), "ENERGY lowered under every hit");
+    CHECK(dealt("M17", app::EN_GROUND, false) > 0, "ENERGY lowered, and the hits still play: never dealt");
+}
+
 }   // namespace
 
 int main(int argc, char** argv) {
@@ -247,6 +283,7 @@ int main(int argc, char** argv) {
     std::vector<Named> all = projects();
     static Project pj, again, before;
     demoSong();
+    cardsThatSilence();
     int most = 0, dead = 0, bars = 0, arcs = 0, songs = 0, minted = 0;
     for (Named& n : all) {
         int differs = 0;
