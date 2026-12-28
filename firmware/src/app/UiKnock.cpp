@@ -15,7 +15,7 @@ constexpr int kFarLoud = 82;   // of 100, 3.5 dB: for a small speaker
 constexpr uint8_t kFirstVel = 95;
 constexpr uint32_t kHandDownMs = 500;   // after their last hit
 constexpr uint32_t kWaveMs = 2600;   // from the porch's coming on screen
-[[maybe_unused]] constexpr uint32_t kSayMs = 2900, kSaidMs = 9400;   // from then to then
+constexpr uint32_t kSayMs = 2900, kSaidMs = 9400;   // from then to then
 constexpr uint32_t kLampQuietMs = 12000;   // no sound and no touch
 // ms from a knock: soft in and out, or it looks like a fault in the picture
 constexpr struct {

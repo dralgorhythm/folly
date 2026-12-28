@@ -107,9 +107,6 @@ class Clipboard {
         hasPattern_ = true;
     }
     const GroundClip& pattern() const { return pattern_; }
-    bool patternIs(const Project& pj, int ground) const {
-        return !memcmp(&pattern_.ground, &pj.grounds[ground], sizeof(Ground));
-    }
 
     // Whole, so it can be made again in another song.
     bool hasCard() const { return card_.id != 0; }

@@ -185,7 +185,6 @@ bool StepMode::apply(const Bind& bd, int d) {
             }
             if (!ok) p_.say(Panel::lockRefusal(g, pos));
             else if (v && m) p_.previewer().auditionSlice(m->sample, v - 1);
-            p_.ps.markLockEdited();
             return true;
         }
         case StepSlide: {
@@ -200,7 +199,6 @@ bool StepMode::apply(const Bind& bd, int d) {
                 ok = setLock(g, at, (uint8_t)kSlideKey, (int16_t)v);
             }
             if (!ok) p_.say(Panel::lockRefusal(g, at));
-            p_.ps.markLockEdited();
             return true;
         }
         default: return laneKnobs_.apply(bd, d);

@@ -78,7 +78,6 @@
     X(EndOfSong, "END OF SONG") \
     X(RowFull, "SONG IS FULL") \
     X(SlotAdded, "SLOT # ADDED") \
-    X(SlotCleared, "SLOT # CLEARED") \
     X(SlotRemoved, "SLOT # REMOVED") \
     X(SongFromSlot, "SONG FROM SLOT #") \
     X(SlotIsGround, "SLOT # GROUND #") \
@@ -221,7 +220,6 @@
     X(NotLockable, "NOT LOCKABLE") \
     X(LaneEmpty, "LANE # IS EMPTY") \
     X(LaneEmptied, "LANE # EMPTIED") \
-    X(EditsCleared, "EDITS CLEARED") \
     X(PatternEmpty, "GROUND # IS EMPTY") \
     X(PatternEmptied, "GROUND # EMPTIED") \
     X(Undone, "UNDONE: @") \
@@ -332,7 +330,6 @@
     X(CpuRestored, "RESTORED: @") \
     /* why a knob is greyed (Cell::why) */ \
     X(NeedsPitchOnKey, "NEEDS PITCH: FOLLOWS") \
-    X(WorldLanesOnly, "FOR WORLD LANES") \
     X(OwnStepsOnly, "FOR A LANE'S STEPS") \
     X(LoopHasItsTime, "A LOOP KEEPS TIME") \
     X(NothingOnKnob, "NOTHING ON THIS KNOB") \

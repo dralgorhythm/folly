@@ -13,7 +13,7 @@ namespace {
 using scenes::nearest;
 using scenes::round;
 
-constexpr uint32_t kLamp = 0xffe9b0, kStone = 0xd8d4cc, kBrick = 0xb4533e;
+constexpr uint32_t kLamp = 0xffe9b0, kStone = 0xd8d4cc;
 
 // How dark a TONE of `v` leaves band `i` (0..3), 1..0: the bands take the clicks in turns, so no click sends the whole
 // water.

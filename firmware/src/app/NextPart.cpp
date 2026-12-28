@@ -408,7 +408,6 @@ class Maker {
         }
     }
 
-    static int gap(const Line& x, int i, int end) { return (i + 1 < x.n ? x.hit[i + 1].at : end) - x.hit[i].at; }
     const Hit& loudest(const Line& x) const {
         const Hit* b = &x.hit[0];
         for (int i = 1; i < x.n; ++i)
@@ -581,13 +580,12 @@ class Maker {
         const uint16_t run = x.n <= bars ? kSlow[way]
             : x.n <= 3 * bars            ? kSteady[way]
                                          : kRuns[onFour ? 1 + 2 * way : 2 * way];
-        for (int p = 0, k = 0; p < steps_; ++p) {
+        for (int p = 0; p < steps_; ++p) {
             if (!(run >> p % kBar & 1)) continue;
             const Hit& t = before(x, p % (2 * kBar));
             const bool own = t.at == p % (2 * kBar);
             const int note = own || follow(l) == Follow::Key ? fit(l, t.notch, p) : x.hit[0].notch;
             put(l, p, t, note, own || p % kBeat == 0 ? t.s.vel : t.s.vel * 8 / 10, kGatePerStep * 3 / 4);
-            ++k;
         }
     }
 

@@ -10,7 +10,6 @@
 namespace gfx::page {
 
 using scenes::nearest;
-constexpr int kPad = 20;
 
 // engines/Colour.cpp compile(): left closes a low pass from 20 kHz, right opens a high pass from 20 Hz
 FilterShape::FilterShape(int filter, int reso) {

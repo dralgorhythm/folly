@@ -16,7 +16,7 @@ namespace gfx::page {
 // plays by itself is a thread until the song reaches it; then its holes are what it has just played.
 namespace {
 
-constexpr int kSheetW = app::SongRoll::kSheetW, kSheetY = 160, kSheetH = 278, kEdge = 14;
+constexpr int kSheetW = app::SongRoll::kSheetW, kSheetY = 160, kSheetH = 278;
 constexpr int kColW = 17, kRowH = 20, kHole = 12, kGridX = 8, kGridY = kSheetY + 46;
 constexpr int kSteps = cap::kStepsPerBar;
 constexpr uint32_t kFeed = 0x14110e, kThread = 0xb09f7f;

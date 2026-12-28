@@ -15,8 +15,7 @@ constexpr int kLensW = 92, kLensH = 71, kLensY = 38, kWide = 43;
 // the governor's, its place, and its spindle's column
 constexpr int kGovW = 68, kGovH = 46, kGovX = 30, kGovY = 90, kPin = 64 - kGovX;
 constexpr int kFlatDots[2][2] = {{0, 2}, {3, 1}};   // [y][x]: where two tones meet, in quarters
-constexpr uint32_t kIron = 0x141a34, kEdge = 0x4a3862, kCream = 0xffecc8, kWarm = 0xffd696, kHot = 0xff7846,
-                   kWhite = 0xfffbe4;
+constexpr uint32_t kIron = 0x141a34, kEdge = 0x4a3862, kCream = 0xffecc8, kWhite = 0xfffbe4;
 constexpr Figure kTiny = {284, 153, 27, 20};
 
 // the glass's seven, dark to light; the first five of it hot; brass dark to light; the governor's iron, where the lens

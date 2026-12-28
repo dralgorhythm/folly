@@ -512,13 +512,10 @@ int main() {
 
     PanelState& s = panel.ps;
     s.openLock(2, 3, 5);
-    ok(s.lockOn && s.lockPat == 2 && s.lockLane == 3 && s.lockIdx == 5 && !s.lockEdited,
-       "openLock sets the lock, clears lockEdited");
+    ok(s.lockOn && s.lockPat == 2 && s.lockLane == 3 && s.lockIdx == 5, "openLock sets the lock");
     ok(s.lockedHere(2) && !s.lockedHere(1), "lockedHere is the lock on this pattern");
-    s.markLockEdited();
     s.moveLock(2, 4, 6);
-    ok(s.lockOn && s.lockLane == 4 && s.lockIdx == 6 && s.lockEdited,
-       "moveLock moves the open lock and leaves lockEdited alone");
+    ok(s.lockOn && s.lockLane == 4 && s.lockIdx == 6, "moveLock moves the open lock");
     s.closeLock();
     ok(!s.lockOn, "closeLock drops the lock");
 

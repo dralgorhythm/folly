@@ -267,7 +267,6 @@ class Sequencer {
     bool laneSampler(int li) const { return pj_.sounds[li].engine == core::unit::Sampler; }
     // inline: -Os outlines it, and the step block pays a call per lane
     __attribute__((always_inline)) int laneRoot(int li) const { return head(li).root; }
-    const Arp& laneArp(int li) const { return head(li).arp; }
     int laneSample(int li) const { return pj_.sounds[li].params[0]; }
     int laneSlice(int li, int i) const { return pj_.sounds[li].params[lanePageIndex(PG_SLC) * kParamsPerPage + i]; }
     // RIDE (worlds/World.h; app/SequencerRide.cpp): the step a riding lane reads on a line, instead of the clock's own.
@@ -661,7 +660,6 @@ class Sequencer {
     uint32_t heardLanes_ = 0;   // set at each step line
     // heard lanes whose next step was heard a step ahead (hearAhead); this line's
     uint32_t heardEarly_ = 0, heardNow_ = 0;
-    uint64_t earlyAt_ = ~0ull;   // the block tempEarly last looked at
     uint64_t ghost_[kLanes] = {};
     static constexpr uint8_t kLights = 0x80;   // in Ev::ghost, over a lane step + 1 (64 at the most)
     static_assert(cap::kMaxSteps <= 64, "a lane's ghost steps are one 64-bit row");

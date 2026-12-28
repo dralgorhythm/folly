@@ -28,7 +28,7 @@ const ParamDef kDefs[kParams] = {
 const uint8_t kPages[1][cap::kPageKnobs] = {{SIZE, DECAY, DIFFUSION, PRE_DELAY, EARLY, DAMP, LOW_CUT, WET}};
 
 // the network's shape
-constexpr int kLines = 4, kDiff = 3, kLoop = 2, kTaps = 4, kSides = 2, kRings = kLines + kDiff + kLoop;
+constexpr int kLines = 4, kDiff = 3, kLoop = 2, kTaps = 4, kRings = kLines + kDiff + kLoop;
 // kStep: a ring to the next. Back to back the rings land on the same lines of the cache and push each other out: 98
 // lines read a block, 36 with this gap (counted on a model of the board)
 constexpr int kStep = 2048 + 400, kRing = 2048, kMask = kRing - 1, kPre = 4096, kPreMask = kPre - 1;

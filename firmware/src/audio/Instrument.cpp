@@ -556,7 +556,6 @@ void Instrument::syncParts() {
         }
         const bool redo = changed[i] || ladderMoved;
         if (redo) {
-            actions_[i] = now.actions[i];
             cap_[i] = wanted.sound[i].voices;
             shedColour_[i] = desc_[i].colourMask[now.sound[i].detail];   // COLOUR's rungs, then the engine row's
             shedEngine_[i] = desc_[i].engineMask[now.sound[i].detail];

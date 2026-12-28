@@ -25,7 +25,7 @@ namespace st = engines::string;
 constexpr int kPost = 108, kLineY = 222, kWall = 393, kShortest = 330, kLongest = 770;
 constexpr uint32_t kWire = 0xe8cfae, kLit = 0xfff6e6, kDark = 0x1a1222, kPipe = 0x8c9a86, kPipeLit = 0xc4ceb4,
                    kPipeDark = 0x4a5650;
-constexpr uint32_t kWood = 0x5a4030, kWoodLit = 0xa07a50, kSky = 0x4a2c58, kFur = 0xf0e4d0, kPeg = 0xd8a868;
+constexpr uint32_t kWood = 0x5a4030, kWoodLit = 0xa07a50, kFur = 0xf0e4d0, kPeg = 0xd8a868;
 // px the line swings at the pluck; half the pipe's width
 constexpr int kSwing = 15, kPipeR = 21, kFeathers = 14, kWashing = 6, kPegs = 6;
 constexpr int kAerialX = 324;
@@ -34,12 +34,8 @@ constexpr Figure kPerched = {3, 5, 35, 26}, kWings[] = {{43, 1, 35, 26}, {83, 5,
                  kAerial = {210, 94, 50, 15};
 constexpr int kTail = 6;   // the last columns of Milo's figure: his tail
 constexpr int kFeet = 25;
-struct Cloth {
-    Figure f;
-    int peg;
-};   // how far in from its left its first peg is
-constexpr Cloth kCloths[kWashing] = {{{1, 58, 37, 43}, 9},   {{42, 60, 27, 47}, 4}, {{78, 60, 14, 28}, 4},
-                                     {{112, 60, 32, 50}, 3}, {{92, 60, 14, 28}, 4}, {{146, 60, 35, 45}, 12}};
+constexpr Figure kCloths[kWashing] = {{1, 58, 37, 43},   {42, 60, 27, 47}, {78, 60, 14, 28},
+                                      {112, 60, 32, 50}, {92, 60, 14, 28}, {146, 60, 35, 45}};
 
 // A bird with its feet at (x, y), `size` of 256; `pose` -1 perched, 0 or 1: its wings up, down.
 void bird(Canvas& cv, const Backdrop& cast, int x, int y, int size, int pose, uint32_t c, uint32_t lit, int flip,
@@ -159,16 +155,16 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         // one after another, each growing on
         const int grown = v[st::DAMP] * 5 * 20 / 1000 - ((k * 5) % kWashing) * 14;
         if (grown <= 0) continue;
-        const Cloth& c = kCloths[k];
+        const Figure& c = kCloths[k];
         const int size = 64 + (grown > 60 ? 60 : grown) * 128 / 60 + v[st::DAMP] * 52 / 1000;
         const float x = (float)kPost + 30.0f + (float)(len - 130) * (float)k / (float)kWashing;
         // the hems follow the line a moment later
         const int y = footing(x + 30.0f),
                   blown = nearest(3.0f * swaying(ms, 3400, 0.8f * (float)k) + 9.0f * turn.spring() +
                                   7.0f * shaken(in.moves, 900.0f, 0.007f, 60.0f + 45.0f * (float)k));
-        cv.figure(nearest(x), y - 2 * kPx, c.f.w, 8, cast, c.f.x, c.f.y, lane, lit, 0, 255, 0, 0, size);
-        cv.figure(nearest(x) + blown, y - 2 * kPx + (8 * size >> 8) * kPx, c.f.w, c.f.h - 8, cast, c.f.x, c.f.y + 8,
-                  lane, lit, 0, 255, 0, 0, size);
+        cv.figure(nearest(x), y - 2 * kPx, c.w, 8, cast, c.x, c.y, lane, lit, 0, 255, 0, 0, size);
+        cv.figure(nearest(x) + blown, y - 2 * kPx + (8 * size >> 8) * kPx, c.w, c.h - 8, cast, c.x, c.y + 8, lane, lit,
+                  0, 255, 0, 0, size);
     }
     if (freeLen > kPx) {
         int16_t* const ys = gColumns.a;

@@ -23,8 +23,8 @@ namespace {
 namespace md = engines::modal;
 
 constexpr int kMiddle = 480, kRock = 345, kRingY = 352, kShore = 192, kFishX = 690, kFishY = 402;
-constexpr uint32_t kLit = 0xfff4dc, kWater = 0x20585c, kWool = 0xd0a878, kWoolDark = 0xa87850, kStain = 0x7c5438,
-                   kPale = 0x90b4a0, kBrown = 0x6a3a22, kRust = 0xd87838, kGold = 0xffe08a;
+constexpr uint32_t kLit = 0xfff4dc, kWool = 0xd0a878, kWoolDark = 0xa87850, kStain = 0x7c5438, kPale = 0x90b4a0,
+                   kBrown = 0x6a3a22, kRust = 0xd87838, kGold = 0xffe08a;
 constexpr int kReeds = 6, kThrown = 14, kFallen = 40;
 constexpr float kRingMs = 45.0f;
 constexpr int kSkims = 6, kSkimY = 300;   // BOUNCE's rings

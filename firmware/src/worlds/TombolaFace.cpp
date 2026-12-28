@@ -24,7 +24,7 @@ namespace A = gfx::art;
 constexpr int kCx = 420, kCy = 261, kRh = 144;
 constexpr int kMaxCols = 2 * kRh + 2 * A::kPx;   // the widest shape a column fill draws
 constexpr uint32_t kPaper[3] = {0xf4ead4, 0xe2d4b6, 0xcbb994};   // lit, middle, shaded
-constexpr uint32_t kEdge = 0x6a5a44, kEdgeShade = 0x8a7a5e, kRust = 0xd8582e, kPin = 0xf4ead4;
+constexpr uint32_t kEdge = 0x6a5a44, kEdgeShade = 0x8a7a5e, kPin = 0xf4ead4;
 constexpr uint32_t kDeep = 0x0e1322, kGlint = 0xfff4e0, kCream = 0xf0e6cf, kArrowHead = 0xd8705a, kArrowFold = 0xa84a3a,
                    kCoffee = 0x5a3820, kRing = 0x8a6444;
 // the channel names

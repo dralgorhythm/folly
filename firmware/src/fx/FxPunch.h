@@ -45,7 +45,7 @@ class FxPunch {
    private:
     void compile();
     void filter(float* l, float* r, int n);
-    float sr_ = 44100.0f, k_ = 0.0f;
+    float sr_ = 44100.0f;
     Ramp amt_;
     int reso_ = 0, compiled_ = 0x7fffffff, compiledReso_ = -1;
     bool on_ = false, hold_ = false, held_ = false;
