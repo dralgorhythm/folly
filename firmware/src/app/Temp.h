@@ -632,14 +632,17 @@ class Temp {
         if (log_.replaced != replaced_) return;
         const uint8_t* p = reinterpret_cast<const uint8_t*>(&pj);
         size_t k = 0;
-        tempScope(gi, kinds_, [&](size_t off, size_t len, int wide, bool) {
-            eachChanged(before_ + k, p + off, len, wide, [&](size_t b) {
-                int16_t was = before_[k + b];
-                if (wide == 2) memcpy(&was, before_ + k + b, 2);
-                fn(TempEdit{(uint32_t)(off + b), was, (uint8_t)wide, 0});
-            });
-            k += len;
-        });
+        tempRanges(
+            gi,
+            [&](size_t off, size_t len, int wide, bool) {
+                eachChanged(before_ + k, p + off, len, wide, [&](size_t b) {
+                    int16_t was = before_[k + b];
+                    if (wide == 2) memcpy(&was, before_ + k + b, 2);
+                    fn(TempEdit{(uint32_t)(off + b), was, (uint8_t)wide, 0});
+                });
+                k += len;
+            },
+            [](size_t, size_t) {}, kinds_);
     }
 
     // True: post `out`. False: nothing to land. Stopped, the caller must write home now with home().
