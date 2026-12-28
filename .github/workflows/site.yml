@@ -97,7 +97,9 @@ jobs:
           export CHROME="$(command -v google-chrome)"
           node web/tools/make_start_page.mjs >/dev/null   # (site.mjs weighs it)
           failed=0
-          for page in start online lesson lessons install manual credits; do
+          install=install
+          curl -fsS "${SITE%/}/install.html" | grep -q -- -install.zip || install=   # before a release it has no download to try
+          for page in start online lesson lessons $install manual credits; do
             node web/test/site.mjs "$SITE" --only "$page" || failed=1
           done
           exit $failed
