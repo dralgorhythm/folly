@@ -168,10 +168,8 @@ class Reader : public Rig {
         const KeysAre to = keyCalled(key) == Key::Sub ? KeysAre::Steps
             : keyCalled(key) == Key::Osc2             ? KeysAre::Notes
                                                       : KeysAre::Chords;
-        if (ui->keysAre() != to || (to == KeysAre::Notes && ui->mode() != Mode::Notes)) {
-            if (to == KeysAre::Notes) open(key);
-            if (ui->keysAre() != to) with("SHIFT", key);
-        }
+        if (to != KeysAre::Chords && ui->mode() != (to == KeysAre::Steps ? Mode::Step : Mode::Notes)) open(key);
+        if (ui->keysAre() != to) with("SHIFT", key);
         is(ui->keysAre() == to, std::string("SHIFT and ") + key + ": the lane keys are its");
     }
     // lane key 1 to 10
@@ -513,16 +511,17 @@ void readPanel() {
     r.is(r.home(), "and nothing opened");
     r.at("To keep both hands free");
     for (const char* key : {"STEPS", "NOTES", "HARMONY"}) {
-        r.press(key);
-        r.turned(key);
         r.with("SHIFT", key);
-        r.is(r.ui->keysAre() == KeysAre::Lanes, "the same again: the lanes");
+        const KeysAre to = r.ui->keysAre();
+        r.is(to != KeysAre::Lanes && r.home(), "on HOME, and HOME stays");
+        r.with("SHIFT", key);
+        r.is(r.ui->keysAre() == KeysAre::Lanes && r.home(), "the same again: the lanes, and HOME stays");
         r.turned(key);
         r.press("HOME");
         r.is(r.ui->keysAre() == KeysAre::Lanes, "HOME: the lanes");
         r.turned(key);
         r.press("HAND");
-        r.is(r.ui->keysAre() == KeysAre::Lanes, "a page they mean nothing on: the lanes");
+        r.is(r.ui->keysAre() == to, "and they go along to another page");
         r.press("HOME");
     }
     r.at("work on the lane you picked, on every page");
@@ -2291,6 +2290,7 @@ void readHarmony() {
     r.bars(1);
     r.is(r.tp.chordDegree == 5, "8 is the last one again");
     r.at("keeps the lane keys as chords");
+    r.open("HARMONY");
     r.with("SHIFT", "HARMONY");
     r.is(r.ui->onChords() && r.ui->keysAre() == KeysAre::Chords, "HARMONY, and its chords");
     r.bars(1);

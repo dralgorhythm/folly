@@ -17,7 +17,7 @@ struct Hands : Rig {
         }
         ui->layerDown(l);
         ui->layerUp(l);
-        shiftKey(Key::Sub);
+        turnedOnPage(Key::Sub, KeysAre::Steps);
         rests();
     }
     void down(int i) { ui->layerDown(i); }
@@ -257,7 +257,7 @@ void following() {
 void faces() {
     Hands h;
     const std::string plain = h.steps();
-    h.shifted(Key::Osc2);
+    h.turnedOnPage(Key::Osc2, KeysAre::Notes);
     CHECK(h.ui->noteKeys() && h.ui->mode() == Mode::Notes, "nine dots and the tuning fork: NOTES, the keys its notes");
     h.tap(3);
     CHECK(h.steps() == plain, "a key plays, and writes nothing");

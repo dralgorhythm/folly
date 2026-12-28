@@ -75,7 +75,7 @@ You can't break anything. To start again, load `DEMO` from {{key:PROJECTS}}, or 
 ## first | Make a first beat
 
 1. Open {{key:PROJECTS}}, turn {{knob:PROJECTS/ROW}} to `EMPTY SONG`, one step before the new songs, and press {{key:OK}}. Press {{key:HOME}}, then {{key:PLAY}}. There are no notes yet, so you hear nothing.
-2. Tap lane key 1, the kick. {{key:SHIFT}} + {{key:STEPS}} turns the lane keys into its steps: press 1 and 5. {{key:FACE ON}} goes to the next eight: 1 and 5 again, and the kick is on every beat.
+2. Tap lane key 1, the kick, and press {{key:STEPS}}. {{key:SHIFT}} + {{key:STEPS}} turns the lane keys into its steps: press 1 and 5. {{key:FACE ON}} goes to the next eight: 1 and 5 again, and the kick is on every beat.
 3. {{key:SHIFT}} + lane key 3 picks the hat. Turn {{knob:STEPS/HITS}} to 7 to get seven hits, spread evenly.
 4. {{key:SHIFT}} + lane key 2 picks the clap. Give it two hits, and turn {{knob:STEPS/ROTATE}} until they answer the kick.
 5. To change the sound, press {{key:SOUNDS}}, turn {{knob:SOUNDS/SCROLL}}, listen, and press {{key:OK}}.
@@ -170,7 +170,7 @@ The ten keys under the screen are the **lanes**, one sound each. The keys on the
 ### Lane keys
 - A lane key plays its lane and picks it, on every page. On {{key:MIX}} it only picks, and with {{key:SHIFT}} it picks without a sound.
 - **Hold** a page key and the lane keys change: steps with {{key:STEPS}}, notes with {{key:NOTES}}, chords with {{key:HARMONY}}, Grounds with {{key:HOME}}, cards with {{key:HAND}}.
-- To keep both hands free, press {{key:SHIFT}} + {{key:STEPS}}, {{key:NOTES}} or {{key:HARMONY}}, and they stay that way until the same again, {{key:HOME}}, or a page they don't fit. The line at the bottom always says what they are.
+- To keep both hands free, press {{key:SHIFT}} + {{key:STEPS}}, {{key:NOTES}} or {{key:HARMONY}}, and they stay so on every page until the same again, or {{key:HOME}}. The page doesn't change. The bottom line says what they are.
 
 ### Copy, paste, clear, print
 - {{key:COPY}}, {{key:PASTE}}, {{key:CLEAR}} and {{key:PRINT}} work on the lane you picked, on every page. To use one on another lane, hold it and tap that lane's key.
@@ -268,7 +268,7 @@ In some Starters, Ground 2 lifts the song and Ground 3 breaks it down. Go to the
 The page follows the music until you touch a step. {{key:STEPS}} sends it back.
 
 ### Change one step
-Press {{key:SHIFT}} + {{key:STEPS}}, then hold a step's key, or several. The knobs now change those steps, until you press {{key:STEPS}}. On an empty step, the first turn adds a note.
+On {{key:STEPS}}, press {{key:SHIFT}} + {{key:STEPS}}, then hold a step's key, or several. The knobs now change those steps, until you press {{key:STEPS}}. On an empty step, the first turn adds a note.
 
 {{screen:STEPS HELD|With a step held}}
 
@@ -307,7 +307,7 @@ The keys only play, until you ask them to write:
 ### Record a melody
 1. Pick a lane you can spare. Press {{key:SOUNDS}}, turn {{knob:SOUNDS/ROLE}} to `LEAD`, find a sound with {{knob:SOUNDS/SCROLL}} and press {{key:OK}}. If the shelf is empty, the lane plays samples: hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}} to `PRISM` first.
 2. {{key:SHIFT}} + {{key:NOTES}} makes the lane keys its notes.
-3. Press {{key:PLAY}}, then {{key:REC}}, and play. A note lasts as long as you hold its key. Stay on this page: on {{key:HOME}} a lane key plays only the lane's own note.
+3. Press {{key:PLAY}}, then {{key:REC}}, and play. A note lasts as long as you hold its key. Other pages keep the keys notes; {{key:HOME}} makes them lanes.
 4. Press {{key:REC}} again when you like it. {{key:UNDO}} takes the notes back.
 
 ### Chords and slides
@@ -389,7 +389,7 @@ With a little {{knob:WORLD RUNS/MISCHIEF}}, no two bars are quite alike.
 
 > About Switchyard: It has no hits of its own. A lane that goes in plays its own steps, in the order the trams stand. To put all the drums on at once, without waiting for the bar line, hold {{key:WORLD}} and tap them.
 
-> The doors: On Switchyard's page, press {{key:SHIFT}} + {{key:WORLD}}. While the song plays, lane keys 1 to 8 are its doors. Hold one, and its tram keeps coming until you let go; then the song is where it would have been. 9 swaps two trams, the two you hold if you hold two. 10 sends everyone home. {{key:SHIFT}} with a lane key still picks a lane.
+> The doors: On any page, press {{key:SHIFT}} + {{key:WORLD}}. While the song plays, lane keys 1 to 8 are its doors. Hold one, and its tram keeps coming until you let go; then the song is where it would have been. 9 swaps two trams, the two you hold if you hold two. 10 sends everyone home. {{key:SHIFT}} with a lane key still picks a lane.
 
 ## energy | Energy and FILL
 
@@ -419,7 +419,7 @@ It works on worlds and on your steps. A phrase keeps all its hits, except in `BR
 ### Play the chords
 Hold {{key:HARMONY}} on any page, and lane keys 1 to 7 are the chords of the key. 8 is the last one you played, again. A chord lands on the bar, or where {{key:HAND}}'s `LANDS` says, and stays until the Ground's next chord.
 
-{{key:SHIFT}} + {{key:HARMONY}} keeps the lane keys as chords. With the song stopped and {{key:REC}} on, each one is written where you stand, and you step on to the next.
+{{key:SHIFT}} + {{key:HARMONY}} keeps the lane keys as chords. On {{key:HARMONY}}, with the song stopped and {{key:REC}} on, each one is written where you stand, and you step on to the next.
 
 ### What a lane follows
 {{knob:NOTES/PITCH}} on {{key:NOTES}} says how the lane's notes are read:
@@ -473,7 +473,7 @@ The big one is the sound you hear. An amber ring means it is only on trial.
 {{key:EXCITE}} is what strikes the sound, {{key:BODY}} is what rings, and {{key:COLOUR}} is what happens to it afterwards. The first two change with the engine. Colour is the same for every lane.
 
 ### Play it on the lane keys
-{{key:SHIFT}} + {{key:NOTES}} keeps the lane keys a keyboard on {{key:EXCITE}}, {{key:BODY}}, {{key:COLOUR}}, {{key:SOUNDS}}, {{key:MOD}} and {{key:FX}} too, so one hand plays while the other turns a knob.
+{{key:SHIFT}} + {{key:NOTES}} keeps the lane keys a keyboard on every page, so one hand plays while the other turns a knob.
 
 - {{ref:notes}} says which key is which note. {{key:LANE UP}} and {{key:LANE DOWN}} choose the lane.
 - While the song plays, the lane's own steps wait until you have let go for a bar. With {{key:REC}} on they go on, and what you play is written with them, just as you heard it. A step you play over loses its `PROB`, `ENERGY` and `CHORD`.

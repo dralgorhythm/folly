@@ -190,6 +190,10 @@ bool Ui::worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const {
     const LaneHead& l = lane();
     slot = ps.mode == Mode::World ? worldMode_.slot() : l.world;
     channel = heardFrom(l) == SRC_WORLD && l.world == slot ? l.channel : worlds::kNoChannel;
+    return slotView(slot, out);
+}
+
+bool Ui::slotView(int slot, worlds::SlotView& out) const {
     bool ok;
     {
         const AudioHold hold(engine_);   // the audio interrupt writes the slot: copy its 128 bytes, nothing more
@@ -518,10 +522,8 @@ int Ui::handsOn() const { return keysAre() == KeysAre::Doors ? worldMode_.slot()
 
 bool Ui::handLights(uint16_t& keys) const {
     worlds::SlotView w;
-    int slot;
-    uint8_t channel;
     // nine dots held pick a lane; another World may play on until its bar is over
-    if (dotsHeld() || handsOn() < 0 || !worldView(w, slot, channel) || !w.desc || !w.desc->lights) return false;
+    if (dotsHeld() || handsOn() < 0 || !slotView(handsOn(), w) || !w.desc || !w.desc->lights) return false;
     keys = w.desc->lights(w.state, {w.ran(), w.knobs, 0, 0, nullptr, 0, &w.hand});
     return true;
 }
@@ -1428,7 +1430,7 @@ void Ui::keyDown(Key k) {
 
 bool Ui::lockHeldStep(Key k) {
     const ViewRow* v = viewOfKey(k);
-    if (!v || !stepMode_.house() || !stepMode_.anyDown() ||
+    if (!v || !stepMode_.anyDown() ||
         !(v->mode == Mode::Mixer || v->mode == Mode::Fx || v->mode == Mode::Sound ||
           (v->place == Place::Notes && !ps.shift && !stepMode_.sub())))
         return false;
@@ -1486,7 +1488,7 @@ void Ui::keyUp(Key k) {
             recLatched_ = true;
             say(keysAre() == KeysAre::Steps                                 ? Toast::RecOnNotes
                     : tp_.playing                                           ? Toast::RecOn
-                    : keysAre() == KeysAre::Chords                          ? Toast::RecByChord
+                    : keysAre() == KeysAre::Chords && onChords()            ? Toast::RecByChord
                     : ps.mode == Mode::Notes && keysAre() == KeysAre::Notes ? Toast::RecByStep
                                                                             : Toast::RecWaits);
         }
@@ -3030,37 +3032,30 @@ int Ui::keyHeard(int i) const {
                                                                     : pj_.key + lens::pulled(note - pj_.key, pj_.scale);
 }
 
-bool Ui::keysFit(KeysAre k) const {
-    switch (k) {
-        case KeysAre::Lanes: return true;
-        case KeysAre::Steps: return ps.mode == Mode::Step;
-        case KeysAre::Notes: return ps.mode == Mode::Notes || (PanelState::modeHasKeys(ps.mode) && !wholeMix());
-        case KeysAre::Chords: return onChords();
-        case KeysAre::Doors: {
-            const worlds::WorldDesc* const d =
-                ps.mode == Mode::World ? worlds::find(pattern().worlds[worldMode_.slot()].type) : nullptr;
-            return d && d->lights;
-        }
-    }
-    return false;
+bool Ui::hasDoors(int slot) const {
+    const worlds::WorldDesc* const d = worlds::find(pattern().worlds[slot].type);
+    return d && d->lights;
 }
 
+// The page stays, going in and coming out.
 void Ui::turnKeys(KeysAre to) {
     static constexpr Toast kSays[] = {Toast::KeysLanes, Toast::KeysSteps, Toast::KeysOn, Toast::KeysChords,
                                       Toast::KeysDoors};
     turnSpent_ = shiftUsed_ = true;
-    if (turned_ == to && keysFit(to)) {
+    if (keysAre() == to && turned_ == to) {
         keysBack(true);
         return;
     }
     ps.closeLock();
-    if (to == KeysAre::Doors ? ps.mode != Mode::World : !keysFit(to))
-        openPlace(viewOf(to == KeysAre::Steps        ? Place::Step
-                             : to == KeysAre::Notes  ? Place::Notes
-                             : to == KeysAre::Chords ? Place::Info
-                                                     : Place::World));
-    turned_ = keysFit(to) ? to : KeysAre::Lanes;
-    say(turned_ == to ? kSays[(int)to] : Toast::NoDoors, ps.sel + 1);
+    if (to == KeysAre::Doors && ps.mode != Mode::World)
+        for (int s = 0; s < cap::kWorldSlots && !doorsHere(); ++s)
+            if (hasDoors(s)) worldMode_.show(s);
+    if (to == KeysAre::Doors && !doorsHere()) {
+        say(Toast::NoDoors);
+        return;
+    }
+    turned_ = to;
+    say(kSays[(int)to], ps.sel + 1);
     dirty();
 }
 
@@ -3111,9 +3106,8 @@ void Ui::keysBack(bool lightsToo) {
 }
 
 void Ui::keysFollow() {
-    // a page borrowed, or HOME under L held: the player comes back to the page that fits
-    if (keysFit(turned_) || holds_.borrow != Key::Count || holds_.grounds) return;
-    if (turned_ == KeysAre::Doors && ps.mode == Mode::World) say(Toast::NoDoors);
+    if (turned_ != KeysAre::Doors || doorsHere()) return;
+    say(Toast::NoDoors);
     turned_ = KeysAre::Lanes;
     dirty();
 }
