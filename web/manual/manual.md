@@ -60,7 +60,7 @@ It takes about ten minutes and a computer. [The install page](install.html) has 
 
 {{shot:play_demo|Home. Ten lanes, the hits they play, and eight knobs.}}
 
-1. Switch on. The first time it is evening, and somebody knocks ({{ref:shore}}). Press any key but a lane key to go on. The song `DEMO` is loaded.
+1. Switch on. The first time it is evening, and somebody knocks ({{ref:finds}}). Press any key but a lane key to go on. The song `DEMO` is loaded.
 2. Press {{key:PLAY}}.
 3. Tap the lane keys. Each one plays its sound and picks its lane.
 4. Hold {{key:FILL}} for a bar and let go. The band lifts, and lands on the one.
@@ -831,160 +831,173 @@ If something still waits for the bar line, {{key:UNDO}} calls that off first. If
 
 {{shot:project|The shelf. The demo and the new songs are at the left, your own songs are at the right.}}
 
-{{key:PROJECTS}} is a shelf of tapes: `DEMO`, one empty song, a new song from each of the {{word:starters}} Starters, and room for {{n:song slots}} of yours. It opens on the song you loaded last.
+{{key:PROJECTS}} is a shelf of tapes: `DEMO`, one empty song, a new song from each of the {{word:starters}} Starters, room for {{n:song slots}} of yours, and `EXPORT`. It opens on the song you loaded last.
 
 {{knobs:PROJECTS}}
 
-- {{key:KNOBS}} with {{knob:PROJECTS/ROW}} goes from one end of the shelf to the other in four stops: `DEMO`, the new songs with `EMPTY SONG` first, yours, and `EXPORT`.
-- {{key:OK}} loads the tape. {{key:UNDO}} brings back the song you were on, with every change you had made. While a song has unsaved changes, a small red dot stands before the page's name in the line at the bottom, and its tape here says NOT SAVED.
-- While a song plays, the next one comes in without a stop, on the bar line. Chosen while the old song's last part plays, it waits for the end of that part, and {{key:OK}} again brings it on the next bar line instead. {{key:UNDO}} changes back the same way, and {{key:SHIFT}} with {{key:UNDO}} brings the new one again.
-- The new song plays as loud as the old one did. Play a song of your own for ten seconds or more before you save it: that is how Folly learns its level.
-- {{key:SHIFT}} with {{key:OK}} saves on the tape you stand at. On any other page it saves where the song lives. If another song is there, it asks first. On the song's own tape it asks too, once you have changed something: the version from before can't come back.
-- To keep both versions, turn {{knob:PROJECTS/ROW}} to an empty tape and save there. The new one gets the next number in its name.
-- A song from one of your tapes keeps its changes when you load another over it. Its tape says NOT SAVED, and loads with your changes. {{key:PROJECTS}} and {{key:OK}} once more bring it as you last saved it, and again with the changes. Saving it keeps what you hear.
-- A new song you wrote notes into takes the first empty tape when you load another over it, and Folly names the slot. So does the saved one of a tape that has your changes already. One where you only turned knobs, muted or swapped sounds does not: save it if you want it.
-- Hold {{key:COPY}} and press {{key:OK}} to take the saved song on the row along, and {{key:PASTE}} held with {{key:OK}} makes a second one of it, in an empty tape. What you changed since its last save is not in the copy.
-- {{key:CLEAR}} held with {{key:OK}} asks, and the same again deletes one of your songs from the card.
+- **Jump along it**: hold {{key:KNOBS}} and turn {{knob:PROJECTS/ROW}}. It stops at `DEMO`, at `EMPTY SONG`, at your songs and at `EXPORT`.
+- **Load**: {{key:OK}}. {{key:UNDO}} brings back the song you were on, with every change you had made.
+- **Save**: {{key:SHIFT}} + {{key:OK}}, on the tape you stand at. On any other page it saves where the song lives. It asks before it saves over another song, or over an older version of this one, because that can't come back.
+- **Keep both versions**: turn {{knob:PROJECTS/ROW}} to an empty tape and save there. The new one gets the next number in its name.
+- **Copy a saved song**: hold {{key:COPY}} and press {{key:OK}} on it, then hold {{key:PASTE}} and press {{key:OK}} on an empty tape. Changes you haven't saved are not in the copy.
+- **Delete one of yours**: hold {{key:CLEAR}} and press {{key:OK}}. It asks, and the same again deletes it.
 
-Folly checks the whole card before it first writes to it, while you play. If you save soon after you switch on, the save waits for that, for some seconds. The music plays on.
+If you save soon after you switch on, the save may wait some seconds while Folly checks the whole card. The music plays on.
+
+### Load while the music plays
+The next song comes in on the bar line, without a stop. If the old song is playing its last part, the new one waits for the end of it; press {{key:OK}} again and it comes on the next bar line instead. {{key:UNDO}} changes back the same way, and {{key:SHIFT}} + {{key:UNDO}} brings the new one again.
+
+The new song plays as loud as the old one did. Folly learns the level of your own song as you play it, so play it for ten seconds or more before you save.
+
+### Changes you haven't saved
+A small red dot before the page's name, in the line at the bottom, means the song has unsaved changes. Load another song over it, and this is what stays:
+
+- **A song from one of your tapes** keeps its changes, and its tape says NOT SAVED. Load it and they are there. {{key:PROJECTS}} and {{key:OK}} once more bring the version you saved, and again the changes. Saving there keeps the one you hear and drops the other, and it may not ask. To keep both, save one on an empty tape.
+- **A new song you wrote notes into** takes the first empty tape, and Folly names the slot. So does the saved version of a song whose tape already holds your changes, if you wrote notes into it.
+- **Anything else is not kept**: a song where you only turned knobs, muted or swapped sounds, or any new song when no tape is empty. {{key:UNDO}} brings it back until you switch off, so save it if you want it.
 
 ## song | Grounds in a row
 
 {{shot:deck-round|A song of eleven parts, playing the second.}}
 
-Hold {{key:SHIFT}} and press {{key:HOME}}. This page, `SONG`, puts your Grounds in order, and {{key:PLAY}} here plays them from the part you picked. {{key:SHIFT}} with {{key:PLAY}} plays them from the first, on every page. The screen calls each part a `SLOT`, and counts them from 1.
+{{key:SHIFT}} + {{key:HOME}} opens `SONG`, where your Grounds stand in order. {{key:PLAY}} here plays them from the part you picked, and {{key:SHIFT}} + {{key:PLAY}} on any page from the first. The screen calls each part a `SLOT`.
 
 {{knobs:SONG/SONG}}
 
-- {{key:OK}} adds a copy of the picked part after it. On an empty song it starts with the Ground you were on.
-- {{key:FACE BACK}} and {{key:FACE ON}} pick a part. Hold {{key:CLEAR}} and press {{key:OK}} to take it out. Hold {{key:COPY}} and press {{key:OK}} to take it along, and {{key:PASTE}} held with {{key:OK}} puts it after the part picked then.
-- With the music stopped, hold {{key:HOME}} here and tap lane keys 1 to 10 to write those Grounds one after another. Then press {{key:PLAY}}.
-- {{knob:SONG/NEXT PART}} has `CHORUS`, `BREAKDOWN`, `DROP` and `BRIDGE`. Turn it, and {{key:OK}} makes that part from the picked Ground's own lanes, chords and phrases, in the next empty Ground, and puts it after this one. Turn it to the same kind again for another one, and {{key:UNDO}} takes one back.
-- Turn that knob on past `BRIDGE` and it is `STARTER`. {{key:OK}} then puts a Starter on the Ground this part plays. It never touches the Ground that is playing.
-- {{knob:SONG/KIT}} gives the picked part another kit: a factory kit, a kit on the card or one you kept. It changes on the bar, and your own sounds come back at a part that says `YOURS` and when the song stops. Knobs you turn on the song's kit are not kept. On a card without that kit the part plays your own sounds, and the song says `NO KIT` and the name when it loads.
-- A Ground can have a tempo of its own. Turn {{knob:SONG/TEMPO}} from `SONG` to `OWN`, then set the tempo while that Ground plays. Turn it on to `OVER 4 BARS`, and the tempo slides there from the Ground before.
+- **Write the order**: stop the music, hold {{key:HOME}} here and tap lane keys 1 to 10, one Ground after another. It writes from the part you stand at, over the parts already there. Then press {{key:PLAY}}.
+- **Pick a part**: {{key:FACE BACK}} and {{key:FACE ON}}.
+- **Add one**: {{key:OK}} puts a copy of the picked part after it. On an empty song it starts with the Ground you were on.
+- **Move or remove one**: {{key:CLEAR}}, {{key:COPY}} or {{key:PASTE}} held with {{key:OK}}. {{key:PASTE}} puts it after the part you stand at.
+- **Let Folly write the next part**: turn {{knob:SONG/NEXT PART}} to `CHORUS`, `BREAKDOWN`, `DROP` or `BRIDGE` and press {{key:OK}}. It is made from the picked Ground's own lanes, chords and phrases, in the next empty Ground, and goes after this one. For another one, turn to the same kind and press {{key:OK}} again. Each is added to the song, and {{key:UNDO}} takes the last one back. Past `BRIDGE` the knob is `STARTER`, which puts a Starter in place of what is on this part's Ground, unless that Ground is playing or comes next.
+- **Another kit for a part**: {{knob:SONG/KIT}}. It changes on the bar, and your own sounds come back at a part that says `YOURS` and when the song stops. Knobs you turn on that kit are not kept. If the card doesn't have the kit, the part plays your own sounds, and the song says `NO KIT` and its name when it loads.
+- **A tempo of its own for a Ground**: turn {{knob:SONG/TEMPO}} from `SONG` to `OWN`, then set the tempo while that Ground plays. At `OVER 4 BARS` the tempo slides there from the Ground before.
 
 ### Keep that
-Did the lanes just do something you would like to hear again? Hold {{key:SHIFT}} and press {{key:PRINT}}, on any page. What the Ground played its last time round becomes the next empty Ground, with the luck, the worlds, the fill and the cards in it, and you go there. The song does not change: to give it a part, turn a part's {{knob:SONG/GROUND}} on the song's page to it. From then on it plays the same each time, and every hit is a step you can edit. One {{key:UNDO}} takes all of it back.
+Did the lanes just do something you would like to hear again? Press {{key:SHIFT}} + {{key:PRINT}}, on any page. What the Ground played its last time round, with the luck, the worlds, the fill and the cards in it, becomes the next empty Ground, and you go there. It plays the same each time from then on, and every hit is a step you can edit. One {{key:UNDO}} takes it all back.
 
-A step holds one hit of a lane, so two right beside each other become one, and the page says `DOUBLES MERGED`. A Ground of more than four bars keeps its first four. Knobs you turned meanwhile are not in it: that is what recording is for.
+The song's order does not change. To put the new Ground in it, turn a part's {{knob:SONG/GROUND}} to it.
+
+A step holds one hit of a lane, so two right beside each other become one, and the page says `DOUBLES MERGED`. A Ground of more than four bars keeps its first four. Knobs you turned meanwhile are not in it; recording is for that.
 
 ### Record a performance
-Put your parts in order, press {{key:PLAY}} on this page, and then {{key:REC}}. Now perform. Mutes, {{key:FILL}}, cards, chords and knob turns are written into the song where they land, whichever page you are on. A held {{key:TEMP}} is kept there and back. The line at the bottom has a red `REC` until the take ends. What you tap on the lane keys is not kept, nor are `TEMPO`, `SWING`, the master level, the key and the choice of a sound.
+1. Put your parts in order, and press {{key:PLAY}} on this page, then {{key:REC}}.
+2. Perform, on any page. Mutes, {{key:FILL}}, cards, chords and knob turns go into the song where they land, and a held {{key:TEMP}} there and back. A red `REC` stands in the line at the bottom.
+3. {{key:REC}} again or {{key:STOP}} ends the take.
 
-{{key:REC}} again or {{key:STOP}} ends the take. Made a wrong move? {{key:UNDO}} while you record takes back only the last one, and the recording goes on. After {{key:STOP}}, one {{key:UNDO}} takes the whole take out.
+Made a wrong move? {{key:UNDO}} while you record takes back only the last one, and the recording goes on. After {{key:STOP}}, one {{key:UNDO}} takes the whole take out.
 
-Your sounds stay as you made them. What the song moves goes home at {{key:STOP}}, the cards you played into it too. Until then a knob it moved has a mark on its bar where home is. Turn that knob while the song plays, and it is yours until the next part.
+**What it leaves out**: what you tap on the lane keys, `TEMPO`, `SWING`, the master level, the key and the choice of a sound. On a sampler lane also the sample, `AUTO` and `SEARCH` on the loop page, and `SENS` and `GRID` on the slice page.
 
-On a sampler lane every knob is kept but the sample, `AUTO` and `SEARCH` on the loop page, and `SENS` and `GRID` on the slice page.
+**Your sounds stay as you made them.** What the song moves goes home at {{key:STOP}}, and so do the cards you played into it. Until then a mark on the knob's bar shows where home is. Turn that knob while the song plays, and it is yours until the next part.
 
-With no song yet, {{key:REC}} and then {{key:PLAY}} on the empty song page makes one while you play. Every Ground you go to becomes the next slot, as many times over as you let it go round, with your changes in it. Hold {{key:HOME}} and press a lane key to choose the Ground that comes next.
+**No song yet?** On the empty song page press {{key:REC}}, then {{key:PLAY}}, and hold {{key:HOME}} with a lane key to choose each next Ground. Every Ground you go to becomes the next slot, for as many times as you let it go round, with your changes in it.
 
-To mend one change, go to the song's page and tap {{key:KNOBS}}. {{knob:SONG CHANGES/CHANGE}} picks a change in the slot, {{knob:SONG CHANGES/WHEN}} moves it a step at a time, and {{key:CLEAR}} held with {{key:OK}} takes it out. A knob you recorded is one change, from its first move in the slot to its last.
+**Mend one change**: tap {{key:KNOBS}} on the song's page. {{knob:SONG CHANGES/CHANGE}} picks a change in the slot, {{knob:SONG CHANGES/WHEN}} moves it a step at a time, and {{key:CLEAR}} held with {{key:OK}} takes it out. A knob you recorded is one change, from its first move in the slot to its last.
 
 ### Round: let Folly deal the song
-On the song's page, turn {{knob:SONG/ROUND}} to a number, and press {{key:OK}}. Folly shuffles your Grounds and your cards into a whole song: it grows, breaks, comes back and ends. While you turn the knob, the page shows that song faintly. It takes the place of the song that was there, on the next bar if something plays, and {{key:UNDO}} brings that one back. While you record, stop first.
+On the song's page, turn {{knob:SONG/ROUND}} to a number and press {{key:OK}}. Folly shuffles your Grounds and your cards into a whole song that grows, breaks, comes back and ends. The page shows it faintly while you turn.
 
-The same number always deals the same Round, as long as your Grounds stay as they are. It is an ordinary song, so change any part you like.
+It takes the place of the song that was there, on the next bar if something plays, and {{key:UNDO}} brings that one back. Stop a recording first. The same number always deals the same Round, as long as your Grounds stay as they are. Change any part you like: it is an ordinary song.
 
 ## export | Taking it with you
 
 {{shot:project-export|The last tape on the shelf.}}
 
-At the end of the shelf is `EXPORT`: turn {{knob:PROJECTS/ROW}} to the right, one click past the first empty tape after your last song.
+1. Load the song. On {{key:PROJECTS}}, turn {{knob:PROJECTS/ROW}} all the way right, to `EXPORT`.
+2. Turn the knob `EXPORT` to what you want: a WAV of the whole mix, `STEMS` for one file a lane, or a MIDI file of the notes.
+3. Press {{key:OK}}. The music stops while a WAV or stems are made, and {{key:STOP}} gives up.
 
 {{screen:PROJECTS EXPORT|On EXPORT}}
 
-A WAV is the whole mix, `STEMS` is one file for each lane, and a MIDI file holds the notes. {{key:OK}} starts, and {{key:STOP}} gives up. It is silent while it works. A song with nothing on its `SONG` page comes out as one Ground, once through. The files land on the card in `Export`, in a folder with the song's name.
-
-## show | Let it play by itself
-
-Folly can play its demo with nobody at it: in a shop window, at a stand, or while you make coffee. Hold {{key:SHIFT}} and press {{key:PROJECTS}}, then press {{key:OK}} twice. The demo goes round and round.
-
-Touch any key or knob and you have your instrument back: the song, the page, the cards on the table and everything {{key:UNDO}} remembers. That first touch does nothing else. Only the last pass {{key:PRINT}} would have kept is gone.
-
-To have it start by itself at power-on, put an empty file named `NEMSHOW.TXT` at the top of the card.
-
-## shore | The first evening
-
-{{shot:evening|The first start with a new card. Somebody is on the other shore.}}
-
-The first time you switch on with a new card, it is evening. After a moment, somebody across the water knocks three times.
-
-Knock back on the lane keys, in any rhythm you like. Wait a second and you get an answer, in your own sounds and softer, as it is far away. Any other key takes you to {{key:HOME}} and does what it always does. Nothing you knock goes into a song.
-
-It happens once. To hear it again, delete `KNOCK.TXT` from `MY FOLLY` on the card.
+The files land on the card in `Export`, in a folder with the song's name. A song with nothing on its `SONG` page comes out as one Ground, once through.
 
 ## finds | Things to find
 
 {{shot:finds|A light on the shore for each thing found.}}
 
-There are {{word:finds}} things on Folly to try, and it notices when you do one: throw a lane into the echo, give a lane to Loom, make a card of your own. Then a light goes on. Nothing is locked, and nothing waits for them. They are there for an evening when you don't know what to try next.
+There are {{word:finds}} things to try on Folly, such as throwing a lane into the echo or making a card of your own. Do one, and a light goes on; after {{key:STOP}} the screen tells you which. Nothing is locked, and nothing waits for them. What a song that came with Folly does by itself doesn't count.
 
-While a song plays, Folly says nothing. After {{key:STOP}} the screen tells you what you found. A song that came with Folly finds nothing by itself: it has to be your doing.
-
-Hold {{key:SHIFT}} and press {{key:HAND}} to see them all.
+{{key:SHIFT}} + {{key:HAND}} shows them all.
 
 {{knobs:FINDS/FINDS}}
 
 - Turn {{knob:FINDS/FIND}} and each light says its name. One you have not found gives a hint, and the page to try it on.
-- {{knob:FINDS/PLACE}} goes from the shore to four places. What you found is there and moves, and the rest are dim shapes. On the shore, {{key:OK}} goes to the place the light is in.
+- {{knob:FINDS/PLACE}} goes from the shore to four places, where what you found is there and moves. {{key:OK}} on the shore goes to the place the light is in.
 - In a place, {{key:OK}} plays the thing you picked, if you have found it.
-
-The list is in `MY FOLLY` on the card, in `FINDS.TXT`. An update leaves it alone. Delete that file, and the evening starts over.
 
 {{key:FACE ON}} goes on to `CREDITS`: a paper boat goes out for each of the people whose work Folly is built on. {{knob:FINDS/THANKS}} or {{key:OK}} sends one at once.
 
+<div id="shore"></div>
+
+### The first evening
+{{shot:evening|The first start with a new card. Somebody is on the other shore.}}
+
+The first time you switch on with a new card, it is evening, and somebody across the water knocks three times. Knock back on the lane keys, in any rhythm you like. Wait a second and you get an answer, in your own sounds and softer, as it is far away. Nothing you knock goes into a song. Any other key takes you to {{key:HOME}} and does what it always does.
+
+It happens once. To hear it again, delete `KNOCK.TXT` from `MY FOLLY` on the card. Your lights are there too, in `FINDS.TXT`, and an update leaves them alone. Delete that file and they all go out.
+
+<div id="show"></div>
+
+### Let it play by itself
+For a shop window, a stand, or while you make coffee: stop the music, press {{key:SHIFT}} + {{key:PROJECTS}}, then {{key:OK}} twice. The demo goes round and round.
+
+Touch any key or knob and you have your instrument back: the song, the page, the cards on the table and everything {{key:UNDO}} remembers. That first touch does nothing else. Only the last pass {{key:PRINT}} would have kept is gone.
+
+To have it start by itself at power-on, put an empty file named `NEMSHOW.TXT` at the top of the card.
+
 ## midi | MIDI
-
-{{shot:project-midi|LANES: what comes in for each lane, and where it goes out.}}
-
-Hold {{key:SHIFT}} and press {{key:PROJECTS}}, and go to the first of its three dots. `CABLES` says how the MIDI and SYNC sockets are used. It belongs to the instrument: no song changes it. Undo there takes back your last turn, and {{key:CLEAR}} held with {{key:OK}}, the same again when it asks, sets every socket as it was on the first day. A note leaves along the wire as a small amber light. {{key:FACE ON}} goes to `LANES`: a wire on the left is what plays a lane, a wire on the right is where it sends its notes. The knobs are for the lane on screen, and they stay with the song.
 
 {{shot:cables_led|CABLES: another machine's clock comes in on the left, and leads.}}
 
-What runs along a wire is what is on that cable now. Bright runs are a clock, a long one for each beat, and a window lights when its lane plays. The last note that came in stands beside MIDI IN. The lamp burns at whoever leads: on a pole, or under the roof when Folly keeps its own time. So if nothing moves on the wire, nothing comes in.
+Press {{key:SHIFT}} + {{key:PROJECTS}} and go to the first of its three pages. {{key:FACE ON}} goes to the next.
 
-On a Drumboy, hold {{key:KNOBS}} there for two more: `SCREEN` sets how bright the screen is and `KEY LIGHTS` turns the lights of the keys and the bars to `DIM`. The instrument remembers both.
+- `CABLES` is how the MIDI and SYNC sockets are used. It belongs to the instrument, and no song changes it.
+- `LANES` is what plays the lane on screen, on the left, and where it sends its notes, on the right. That is saved with the song.
+- `TAUGHT` lists the controllers you have taught a knob.
+
+If nothing moves on a wire, nothing comes in. Bright runs are a clock, a long one for each beat, and a small amber light is a note. The last note that came in stands beside MIDI IN, and a window lights when its lane plays. The lamp burns at whoever leads: on a pole, or under the roof when Folly keeps its own time.
 
 {{knobs:MIDI/CABLES}}
+{{shot:project-midi|LANES: what comes in for each lane, and where it goes out.}}
 {{knobs:MIDI/LANES}}
 
-Plug in a keyboard and play: it plays the lane on screen, whatever channel it sends on, and pads on channel 10 play the drums. For a sequencer that plays several lanes at once, turn {{knob:MIDI/KEYS PLAY}} to `BY CHANNEL`. Then a lane alone on its channel is played by the whole keyboard. Lanes that share a channel, like drums on 10, each answer to one note.
+On `CABLES`, {{key:UNDO}} takes back your last turn, and {{key:CLEAR}} held with {{key:OK}}, twice, sets every socket as it was on the first day. Hold {{key:KNOBS}} there for `SCREEN`, how bright the screen is, and `KEY LIGHTS`, which can go to `DIM`. The instrument remembers both.
 
-A lane sends its notes out the same way. Lanes 8 to 10 start on 10 with the drums: put a bass or a lead on one of them and its notes go out on a free channel, which {{knob:MIDI/SENDS TO}} shows.
+### Play Folly from a keyboard
+Plug it in and play. It plays the lane on screen, whatever channel it sends on, and pads on channel 10 play the drums.
 
-A lane that plays a synthesizer or a drum machine: set {{knob:MIDI/SENDS TO}} to its channel, and {{knob:MIDI/PLAYS}} to `OUT ONLY` if you want to hear it only there. Its shutters close, on HOME too, and a keyboard goes on to that machine. {{knob:MIDI/PATCH}} picks its program. If the synthesizer was switched on late, turn it away and back. For a drum machine, {{knob:MIDI/AS NOTE}} is the one note that has the sound.
+For a sequencer that plays several lanes at once, turn {{knob:MIDI/KEYS PLAY}} to `BY CHANNEL`. A lane alone on its channel is played by the whole keyboard. Lanes that share a channel, like drums on 10, each answer to one note.
 
-### Play along with another machine
-Whoever starts first leads, until you press {{key:STOP}}. Turn {{knob:MIDI/CLOCK IN}} to `FOLLOW` and the other machine's start, stop and continue at MIDI IN work Folly too. {{key:PLAY}} joins a clock that is already running; with none there, Folly plays alone and leads. The tempo you see is the one you hear. The song keeps its own.
+### Play another instrument from Folly
+A lane sends its notes on the channel it hears. Lanes 8 to 10 start on 10 with the drums, but with a bass or a lead on one its notes go out on a free channel, which {{knob:MIDI/SENDS TO}} shows.
 
-A pocket machine sends only pulses. Turn {{knob:MIDI/PULSES IN}} to `FOLLOW`, press {{key:PLAY}} first, then start the other machine: the screen says `WAITS ON SYNC` until one is heard. When it stops and starts again, Folly begins again at step 1. {{knob:MIDI/RATE IN}} is how many pulses it sends to a beat. Two suits most small machines. If Folly runs at half or double speed, that is the knob.
+1. Set {{knob:MIDI/SENDS TO}} to the other instrument's channel.
+2. To hear it only there, set {{knob:MIDI/PLAYS}} to `OUT ONLY`. The lane's shutters close, on HOME too, and a keyboard at MIDI IN plays that instrument.
+3. Pick its program with {{knob:MIDI/PATCH}}. If it was switched on late, turn that away and back. For a drum machine, set {{knob:MIDI/AS NOTE}} to the note that has the sound.
 
-SYNC IN is made for pulses of 3.3 volts. Many small machines send 5 and modular systems send more, and that can damage Folly: put something between that brings them down to 3.3, or use MIDI.
+### Keep time with another machine
+! Mind the plugs: SYNC IN takes pulses of 3.3 volts. Many small machines send 5 and modular systems send more, and that can damage Folly: put something between that brings them down to 3.3, or use MIDI. SYNC OUT sends 3.3 volts, on the tip. The MIDI sockets are small ones, type A, for a stereo plug with two black rings. A mono plug in MIDI OUT heats a part inside.
 
-If the cable is gone, turn {{knob:MIDI/CLOCK IN}} or {{knob:MIDI/PULSES IN}} back to `IGNORE` and Folly plays on alone.
+- **It leads, by MIDI**: turn {{knob:MIDI/CLOCK IN}} to `FOLLOW`, and its start, stop and continue work Folly too. {{key:PLAY}} joins a clock that is already running. With none there, Folly plays alone and leads. Whoever starts first leads, until you press {{key:STOP}}.
+- **It leads, by pulses**, as a pocket machine does: check its voltage first (above), turn {{knob:MIDI/PULSES IN}} to `FOLLOW`, press {{key:PLAY}}, then start the other machine. The screen says `WAITS ON SYNC` until a pulse comes. When the machine stops and starts again, Folly begins again at step 1. If Folly runs at half or double speed, turn {{knob:MIDI/RATE IN}}: two pulses a beat suits most small machines.
+- **Folly leads**: MIDI OUT sends a clock, start and stop with your notes. For a drum machine that plays its own beat, turn {{knob:MIDI/SENDS}} to `CLOCK+START`. SYNC OUT sends {{knob:MIDI/RATE OUT}} pulses to a beat while you play, or all the time with {{knob:MIDI/PULSES OUT}} at `ALWAYS`.
+- **Somebody took the cable**: turn {{knob:MIDI/CLOCK IN}} or {{knob:MIDI/PULSES IN}} back to `IGNORE`, and Folly plays on alone.
 
-### What goes out
-MIDI OUT sends your notes, a clock, start and stop. For a drum machine that should keep your time but play its own beat, turn {{knob:MIDI/SENDS}} to `CLOCK+START`. {{knob:MIDI/THRU}} passes on what comes in at MIDI IN, so Folly can sit in the middle of a chain. If a key you hold on a keyboard repeats by itself, something is sending MIDI OUT back into MIDI IN, often a computer that echoes. Turn {{knob:MIDI/THRU}} off, or turn off the echo.
+The tempo you see is the one you hear. The song keeps its own.
 
-SYNC OUT sends {{knob:MIDI/RATE OUT}} pulses to a beat while you play, or all the time if you turn {{knob:MIDI/PULSES OUT}} to `ALWAYS`. The pulses are 3.3 volts, on the tip of the plug.
-
-The MIDI sockets are small ones, type A, and want a stereo plug, with two black rings. A mono plug in MIDI OUT heats a part inside.
+{{knob:MIDI/THRU}} passes on what comes in at MIDI IN, so Folly can sit in the middle of a chain. If a key you hold on a keyboard repeats by itself, something is sending MIDI OUT back into MIDI IN, often a computer that echoes. Turn off {{knob:MIDI/THRU}} or the echo.
 
 ### A keyboard for the chords
-As long as no lane is on channel 16, notes there play none. They set the chord for the lanes whose {{knob:NOTES/PITCH}} follows the key or the chords. One finger is the chord built on that note, and a whole chord is read as the nearest one in the key.
+Notes on channel 16 set the chord for the lanes whose {{knob:NOTES/PITCH}} follows the key or the chords, as long as no lane is on that channel. If your keyboard can't change its channel, hold {{key:HARMONY}} while you play. To pick another channel, or none, hold {{key:KNOBS}} on `CABLES` and turn `CHORDS ON`.
 
-While the song plays, the chord starts on the next bar line and stays for as long as you hold it. When it is stopped, each chord is written into the Ground's row of chords. If your keyboard can't change its channel, hold {{key:HARMONY}} while you play. `CHORDS ON` picks another channel, or none: it is on `CABLES` while you hold {{key:KNOBS}}. {{ref:harmony}} has the rest.
+One finger is the chord built on that note, and a whole chord is read as the nearest one in the key. While the song plays, it starts on the next bar line and stays for as long as you hold it. While it is stopped, each chord is written into the Ground's row of chords ({{ref:harmony}}).
 
 ### Teach a controller a knob
-Hold {{key:HARMONY}}, turn a knob on Folly, then move a knob or a pedal on your controller. That is all. The two now go together, in every song, until you say otherwise. Almost every knob that shapes the sound can be taught.
-
-To undo it, hold {{key:HARMONY}}, turn the knob again and press {{key:CLEAR}}.
+Hold {{key:HARMONY}}, turn a knob on Folly, then move a knob or a pedal on your controller. The two now go together, in every song. Almost every knob that shapes the sound can be taught. To undo it, hold {{key:HARMONY}}, turn the knob again and press {{key:CLEAR}}.
 
 {{shot:taught|TAUGHT: every controller that turns a knob, and which.}}
 
-`TAUGHT`, the page after `LANES`, lists them all. Move a controller and its row comes up. {{key:CLEAR}} held with {{key:OK}}, the same again when it asks, forgets the one on the row (undo brings it back), and {{knob:MIDI/ROW}} picks another. The knob beside `ROW` is the one that row turns, so you can set it from here.
+On `TAUGHT`, move a controller and its row comes up, or pick one with {{knob:MIDI/ROW}}. The knob beside `ROW` is the one that row turns, so you can set it from here. {{key:CLEAR}} held with {{key:OK}}, twice, forgets the row, and {{key:UNDO}} brings it back.
 
 {{knobs:MIDI/TAUGHT}}
 
@@ -993,43 +1006,46 @@ Hold {{key:TEMP}}, turn a few knobs, and let go. The song goes home, and the ped
 
 It is CC 89. To use another pedal, hold {{key:HARMONY}}, press {{key:TEMP}} and move the pedal.
 
-### From a pedal or a controller
-These work on every channel, with nothing to teach. A program change is the exception: many keyboards send one with every sound, so it loads a song only once `SONG CHANGE` is on. It is on `CABLES` while you hold {{key:KNOBS}}.
+### Ready to use
+These work on every channel, with nothing to teach. Only a program change needs a yes first, as many keyboards send one with every sound: hold {{key:KNOBS}} on `CABLES` and turn on `SONG CHANGE`, and it loads songs.
 
 {{mdtable:docs/MIDI.md}}
 
 ## card | The card
 
-The card must be FAT32, with a Master Boot Record. A card of 32 GB or less is sold that way. One of 64 GB or more is not, and it has to be formatted first, which erases it:
+The card must be FAT32, with a Master Boot Record. A card of 32 GB or less is sold that way. One of 64 GB or more has to be formatted first, which erases it:
 
-- On a Mac, open Disk Utility, choose Show All Devices in the View menu, and pick the card itself, not the name below it. Erase it with the format MS-DOS (FAT) and the scheme Master Boot Record.
-- On Windows, right-click the card, choose Format, and pick FAT32. If FAT32 is not in the list, as with a bigger card, use a smaller one.
+- **On a Mac**: open Disk Utility, choose Show All Devices in the View menu, and pick the card itself, not the name below it. Erase it with the format MS-DOS (FAT) and the scheme Master Boot Record.
+- **On Windows**: right-click the card, choose Format, and pick FAT32. If FAT32 is not in the list, as with a bigger card, use a smaller one.
 
-A card Folly cannot use does no harm. Folly starts, plays the demo and says what is wrong. You can take the card out and put it back while the music plays.
+With a card it cannot use, Folly starts, plays the demo and says what is wrong. You can take the card out and put it back while the music plays.
 
-Folly writes in these places and nowhere else:
-
+### What is on it
+- `FOLLY`: everything that came with Folly. An update replaces this folder, so keep nothing of your own in it.
 - `MY FOLLY`: your songs, your sounds and your settings.
-- `Sample/REC`: your takes.
+- `Sample`: your own samples, as WAV files in folders. Your takes go in `Sample/REC`.
+- `PHRASES`: your own phrases, as short MIDI files.
 - `Export`: what you export.
 
-Everything that came with Folly is in `FOLLY`, and an update replaces that folder. Keep nothing of your own in it.
+Folly writes only in `MY FOLLY`, `Sample/REC` and `Export`. Every save is read back before it counts, and the save before it stays on the card until then. Make a backup all the same.
 
-Your own samples are WAV files in folders inside `Sample`. Folly lists them when it starts, and when you put the card back with nothing playing. A folder inside a folder is read too, and shows under its own name. Folders of the same name show as one, and files in no folder are under `NO FOLDER`. SOUNDS has room for {{n:samples}} samples in {{n:sample folders}} folders, Folly's own among them. Past that the last folders share one called `MORE`, and Folly says at the start what it left out.
+### Your own samples
+Folly lists them when it starts, and when you put the card back with nothing playing. A folder inside a folder is read too, under its own name. Folders of the same name show as one, and files in no folder are under `NO FOLDER`.
 
-Your own phrases go in `PHRASES`, as short MIDI files. Folly reads them when it starts and each time you load a song, in that song's key. A tune in the song's key keeps a sharp or flat outside it, and a tune from another key is fitted to the song's.
+There is room for {{n:samples}} samples in {{n:sample folders}} folders, Folly's own among them. Past that the last folders share one called `MORE`, and Folly says at the start what it left out.
+
+### Your own phrases
+Folly reads them when it starts and each time you load a song, in that song's key. A tune in the song's key keeps a sharp or flat outside it, and a tune from another key is fitted to the song's.
 
 A MIDI file of chords brings its chords too. Pick it on {{key:STEPS}}, and the screen lists them. Press {{key:OK}} and they become this Ground's chords.
 
 {{install:THE FIRST SAVE}}
 
-Every save is read back before it counts, and the save before it stays on the card until then. That is still no reason to skip the backup.
-
 ## trouble | When something is wrong
 
 A message at the bottom of the screen that stays there is waiting for you. It goes at your next press.
 
-If {{key:PLAY}} is on, the screen says `WAITS ON MIDI` or `WAITS ON SYNC` and nothing sounds, Folly is waiting for another machine. Hold {{key:SHIFT}} and press {{key:PROJECTS}}, then turn {{knob:MIDI/CLOCK IN}} and {{knob:MIDI/PULSES IN}} to `IGNORE`.
+If {{key:PLAY}} is on, the screen says `WAITS ON MIDI` or `WAITS ON SYNC` and nothing sounds, Folly is waiting for another machine. Press {{key:SHIFT}} + {{key:PROJECTS}}, then turn {{knob:MIDI/CLOCK IN}} and {{knob:MIDI/PULSES IN}} to `IGNORE`.
 
 {{messages}}
 
