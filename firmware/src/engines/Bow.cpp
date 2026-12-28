@@ -229,7 +229,7 @@ struct Moving {
           inc((uint32_t)(int32_t)(kFrac - (to - from) * (kFrac / (float)kCtl))) {}
     inline float next() {
         const float* q = line + (at >> kFracBits & mask);
-        const float f = (float)(int32_t)(at & 0xFFFFu) * (1.0f / kFrac);
+        const float f = core::scaled<kFracBits>(at & 0xFFFFu);
         at += inc;
         const float x0 = q[-3], x1 = q[-2], x2 = q[-1], x3 = q[0];   // the guard makes these safe
         const float c = x2 - x0, d = x1 - x2, h = x3 - x0, half = 0.5f * f;   // Catmull-Rom

@@ -279,12 +279,29 @@ void lampRoom(Canvas& cv, const Backdrop* smithy, bool opened, float dtMs, const
                  : band == 0 ? 0.35f
                              : 0.0f),
                     mid = 1.5f * glows * expf(-dy * dy * (1.0f / 484.0f)), per = 1.0f / half, dy2 = dy * dy;
+        // the eyes that can be seen in this row, and from where to where each: beyond that none of its rings or its
+        // heat
+        int near_ = 0;
+        struct {
+            const Eye* eye;
+            int from, to;
+        } here[4];
+        for (int k = 0; k < seen; ++k) {
+            const Eye& e = *facing[k];
+            const float ringed = (fmaxf(729.0f, e.rim) - dy2 * 0.96f) / e.across, heats = (hot[0] - dy2) / e.wide,
+                        far = fmaxf(ringed, heats);
+            if (far <= 0.0f) continue;
+            const float reach = sqrtf(far) + 1.0f, mid_ = e.x - (float)kX;
+            here[near_++] = {&e, (int)floorf(mid_ - reach), (int)ceilf(mid_ + reach)};
+        }
+        uint8_t* const row = lens.px + (y + 1) * (kLensW / 2);
         for (int dx = -wide; dx <= wide; ++dx) {
             const int x = kX + dx, far = dx < 0 ? -dx : dx, dots = kFlatDots[(y + kLensY) & 1][x & 1];
             float t = base - 0.55f * per * (float)far - 0.30f * per * (float)dx + mid * glow[far];
             bool heated = false;
-            for (int k = 0; k < seen; ++k) {
-                const Eye& e = *facing[k];
+            for (int k = 0; k < near_; ++k) {
+                if (dx < here[k].from || dx > here[k].to) continue;
+                const Eye& e = *here[k].eye;
                 const float d = (float)x - e.x, d2 = d * d, out = d2 * e.across + dy2 * 0.96f;
                 heated |= d2 * e.wide + dy2 < hot[dots];
                 if (out < 729.0f) t = 1.1f + rings[(int)(out * 0.25f)] * e.ring;
@@ -293,7 +310,8 @@ void lampRoom(Canvas& cv, const Backdrop* smithy, bool opened, float dtMs, const
             t = fminf(fmaxf(t, 0.0f), 6.0f);
             const int low = (int)t, tone = low + (t - (float)low > 0.39f + 0.075f * (float)dots),
                       ink = tone < 5 && heated ? HOT + tone : GLASS + (tone < 6 ? tone : 6);
-            lens.put(x - kX + kLensW / 2, y, dx == -wide ? BRASS + 2 : dx == wide ? BRASS : ink);
+            const int at = dx + kLensW / 2, c = dx == -wide ? BRASS + 2 : dx == wide ? BRASS : ink;
+            row[at >> 1] |= (uint8_t)(c << ((at & 1) * 4));   // it was cleared
         }
         for (int k = 0; k < 4; ++k) {
             const float at = 2.0f * kPi * (s.turn + 0.125f + 0.25f * (float)k);

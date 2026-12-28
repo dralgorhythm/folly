@@ -3,6 +3,8 @@
 #include <math.h>
 #include <stdint.h>
 
+#include "core/Scaled.h"
+
 namespace engines {
 namespace dsp {
 
@@ -50,8 +52,9 @@ inline uint32_t xorshift(uint32_t& s) {
     s ^= s << 5;
     return s;
 }
-inline float white(uint32_t& s) { return (float)(int32_t)xorshift(s) * (1.0f / 2147483648.0f); }   // [-1, 1)
-// Per-lane noise, the same on every hit. `part` tells apart two streams of one lane.
+inline float white(uint32_t& s) { return core::scaled<31>((int32_t)xorshift(s)); }   // [-1, 1)
+// Per-lane noise, the same on every hit of that lane. `part` tells apart two noise streams of one lane (Drum's two
+// layers).
 inline uint32_t laneSeed(uint8_t lane, int part) {
     uint32_t h = (uint32_t)(lane + 1) * 0x9E3779B9u + (uint32_t)part * 0x85EBCA6Bu;
     h ^= h >> 16;
@@ -71,8 +74,9 @@ inline float sinCycles(float p) {
         b * (6.28318529f + b2 * (-41.3416850f + b2 * (81.6027660f + b2 * (-76.5878660f + b2 * 39.8098860f))));
     return copysignf(s, x);
 }
-// A 32-bit phase as signed cycles in [-0.5, 0.5): exact to 24 bits.
-inline float cyclesOf(uint32_t ph) { return (float)(int32_t)ph * (1.0f / 4294967296.0f); }
+// A 32-bit phase accumulator (a full turn is 2^32) as signed cycles in [-0.5, 0.5): exact to 24 bits, one signed
+// convert.
+inline float cyclesOf(uint32_t ph) { return core::scaled<32>((int32_t)ph); }
 
 // a b + c, fused where the machine does that. Also when c is a product: a compiler left to itself may fuse differently
 // at a block's end, and where the host cuts a block would move a sample.

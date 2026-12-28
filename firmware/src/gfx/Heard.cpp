@@ -33,13 +33,23 @@ float share(float part, float ms) { return 1.0f - powf(1.0f - part, ms * 0.03f);
 
 }   // namespace
 
+Since since(uint32_t key, uint32_t nowMs, bool arrives) {
+    const bool opened = gWaves.key != key;
+    gWaves.key = key;
+    float dt = opened ? 33.0f : (float)(nowMs - gAtMs < 200u ? nowMs - gAtMs : 200u);
+    if (arrives && dt > 33.0f) dt = 33.0f;   // it goes on from the shape it stood in
+    gAtMs = nowMs;
+    return {opened, dt};
+}
+
 Heard::Heard(uint32_t key, uint32_t nowMs, const uint8_t* now, const float* was, bool playing, bool arrives) {
+    const Since s = since(key, nowMs, arrives);
+    opened_ = s.opened;
+    dt_ = s.dtMs;
     Levels& l = levels();
     const uint32_t row = nowMs / kEveryMs;
-    if (gWaves.key != key) {
-        opened_ = true;
-        gWaves.key = key;
-        for (int i = 0; i < kPitches; ++i) {
+    if (opened_) {
+        for (int i = 0; i < kPitches; ++i) {   // nothing heard yet: a low range, higher at the left as most sounds are
             const float u = (float)i / (float)kPitches,
                         db = was ? was[i / 2]
                                  : -55.0f - 5.0f * u + 2.5f * sinf(9.0f * u) + 1.2f * sinf(23.0f * u + 1.0f);
@@ -49,9 +59,6 @@ Heard::Heard(uint32_t key, uint32_t nowMs, const uint8_t* now, const float* was,
         memset(&gPictureVoice, 0, sizeof gPictureVoice);
         gRow = row;
     }
-    dt_ = opened_ ? 33.0f : (float)(nowMs - gAtMs < 200u ? nowMs - gAtMs : 200u);
-    if (arrives && dt_ > 33.0f) dt_ = 33.0f;   // on from the shape it stood in
-    gAtMs = nowMs;
     if (now && dt_ > 0.0f) {
         constexpr int kLoud = (int)stepsOf(-48.0f);
         int most = 0;

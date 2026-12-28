@@ -158,13 +158,13 @@ float swept(State& s, int16_t* ring, const float* l, const float* r, float* ol, 
         run = run < kRing - at ? run : kRing - at;
         const int16_t *pa = ring + ((ia + 1) & kMask), *pb = ring + ((ib + 1) & kMask);
         int16_t* q = ring + at;
-        float a = (float)ring[ia], b = (float)ring[ib];
+        float a = load16(ring[ia]), b = load16(ring[ib]);
         for (const int end = i + run; i < end; ++i) {
-            const float x = 0.5f * (l[i] + r[i]), a1 = (float)*pa++, b1 = (float)*pb++;
+            const float x = 0.5f * (l[i] + r[i]), a1 = load16(*pa++), b1 = load16(*pb++);
             hp += cut * (x - hp);
             fb += dfb;
-            la += tone * ((a + fa * (a1 - a)) * (1.0f / kStore16) - la);
-            lb += tone * ((b + fe * (b1 - b)) * (1.0f / kStore16) - lb);
+            la += tone * (a + fa * (a1 - a) - la);
+            lb += tone * (b + fe * (b1 - b) - lb);
             a = a1;
             b = b1;
             fa -= da;

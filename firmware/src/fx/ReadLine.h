@@ -31,18 +31,16 @@ inline __attribute__((noinline)) void readLine16(const int16_t* ring, int mask, 
         const int16_t* p = ring + from;
         while (m > 0) {
             const int k = readRun(at, s, m);
-            constexpr float unit = 1.0f / kStore16;
-            const float fall = s * unit;
-            float a = (float)*p, f = at * unit;
+            float a = load16(*p), f = at;
             for (int i = k / 2; i > 0; --i) {   // two a pass: no sample is moved between registers
-                const float b = (float)*++p;
-                *y++ = a * unit + f * (b - a);
-                a = (float)*++p;
-                f -= fall;
-                *y++ = b * unit + f * (a - b);
-                f -= fall;
+                const float b = load16(*++p);
+                *y++ = a + f * (b - a);
+                a = load16(*++p);
+                f -= s;
+                *y++ = b + f * (a - b);
+                f -= s;
             }
-            if (k & 1) *y++ = a * unit + f * ((float)*++p - a);
+            if (k & 1) *y++ = a + f * (load16(*++p) - a);
             at -= s * (float)k;
             if (at < 0.0f) {
                 at += 1.0f;
@@ -64,8 +62,8 @@ inline __attribute__((noinline)) void readLine16(const int16_t* ring, int mask, 
     for (int i = 0; i < m; ++i) {
         const float p = at + step * (float)i;
         const int k = (int)p;
-        const float a = (float)ring[(from - back + k) & mask];
-        y[i] = (a + (p - (float)k) * ((float)ring[(from - back + k + 1) & mask] - a)) * (1.0f / kStore16);
+        const float a = load16(ring[(from - back + k) & mask]);
+        y[i] = a + (p - (float)k) * (load16(ring[(from - back + k + 1) & mask]) - a);
     }
 }
 

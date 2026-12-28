@@ -864,7 +864,7 @@ __attribute__((noinline)) void formantBlock(Voice& v, float* buf) {
         ph += inc;
         const uint32_t left = inc ? ~ph / inc : 0xFFFFu;   // samples after this one before the period restarts
         const int n = left < (uint32_t)(kCtl - 1 - j) ? (int)left + 1 : kCtl - j;
-        const float p = (float)ph * kInvPhase;
+        const float p = core::scaled<32>(ph);
         float y[kFormants], d[kFormants], q = 1.0f - p;
         for (int k = 0; k < kFormants; ++k) {
             const float at = p * w.ratio[k];
@@ -904,7 +904,7 @@ __attribute__((noinline)) void pdBlock(Voice& v, float* buf, int m, bool lite) {
     float* to = x + kPdPast;
     for (int j = 2 * m; j > 0; --j) {
         ph += half;
-        const float p = (float)ph * kInvPhase;
+        const float p = core::scaled<32>(ph);
         const float at = p < c.knee ? s0 * p : 1024.0f + s1 * (p - c.knee);
         int i = (int)at;
         if (i > 2047) i = 2047;
@@ -936,7 +936,8 @@ __attribute__((noinline)) void foldBlock(Voice& v, float* buf) {
     // stepped as in formantBlock
     float s = sinCycles(cyclesOf(ph)), d = h * sinCycles(cyclesOf(ph) - half + 0.25f);
     for (int j = 0; j < kCtl; ++j) {
-        const float tri = 1.0f - 4.0f * fabsf((float)(ph + 0x40000000u) * kInvPhase - 0.5f);
+        // in phase with the sine: 0, rising
+        const float tri = 1.0f - 4.0f * fabsf(core::scaled<32>(ph + 0x40000000u) - 0.5f);
         buf[j] = sinCycles(a * (s + t * (tri - s)) + bias);
         ph += inc;
         d -= e * s;
@@ -1919,7 +1920,7 @@ PRISM_COLD float cost(const void* patch) {
     if (P.f2Type) c += 0.25f;
     if (P.lowCut > 0.0f) c += 0.11f;
     if (P.sub > 0.0f) c += 0.11f;
-    if (P.noise > 0.0f) c += 0.12f;
+    if (P.noise > 0.0f) c += 0.08f;
     if (P.clipG > 0.0f) c += 0.23f;
     if (P.hiCut) c += P.hiCut > 1 ? 0.2f : 0.1f;
     if (o2 && P.model != kVa) c += P.bank2.frames ? 0.19f : 0.14f;
@@ -1960,7 +1961,7 @@ PRISM_COLD float cost(const void* patch) {
             c += (0.28f + 0.026f * n) / (float)everyOf(n * cyc);
             break;
         }
-        case kFormant: c += P.morph > 0.0f ? 0.29f : 0.22f; break;
+        case kFormant: c += P.morph > 0.0f ? 0.22f : 0.16f; break;
         default: c += (P.stack ? 0.05f + 0.24f * (float)P.stack : 0.1f) + (P.morph > 0.0f ? 0.11f : 0.0f); break;
     }
     return c;

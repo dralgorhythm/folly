@@ -6,6 +6,8 @@
 
 #include <vector>
 
+#include "core/Scaled.h"
+
 // Every level a knob or a lock can move goes through a Smooth or a Ramp: a step would click.
 namespace fx {
 
@@ -75,12 +77,13 @@ struct Ramp {
 
 // int16 rings: +-4.0 full scale, 12 dB over the mix's for a feedback loop's swell. Rounded, because truncation pulls
 // every pass of a loop toward zero. rintf is inline on the M7; lrintf is a library call.
-constexpr float kStore16 = 8192.0f;
+constexpr int kStoreBits = 13;
+constexpr float kStore16 = (float)(1 << kStoreBits);
 inline int16_t store16(float x) { return (int16_t)(int)rintf(fminf(fmaxf(x * kStore16, -32767.0f), 32767.0f)); }
 // Cut toward zero, for a lane's own line: rounded, a loop at FEEDBACK 60% and up holds its last steps for good and the
 // effect never sleeps.
 inline int16_t cut16(float x) { return (int16_t)(int)fminf(fmaxf(x * kStore16, -32767.0f), 32767.0f); }
-inline float load16(int16_t v) { return (float)v * (1.0f / kStore16); }
+inline float load16(int16_t v) { return core::scaled<kStoreBits>((int32_t)v); }
 
 inline float lpCoef(float hz, float sr) {
     if (hz >= sr * 0.45f) return 1.0f;

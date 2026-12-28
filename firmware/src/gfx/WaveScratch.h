@@ -24,7 +24,7 @@ extern Waves gWaves;
 // A line or band while it is worked out, a value a pixel column (Canvas copies it): one for every picture. Not on the
 // stack, 16 KB in all, which the audio interrupt shares (tools/stack_check.py).
 struct Columns {
-    int16_t a[kWidth + 1], b[kWidth + 1];
+    alignas(uint32_t) int16_t a[kWidth + 1], b[kWidth + 1];   // a spectrum's pairs are read by the word
     uint8_t pick[kWidth];
 };
 extern Columns gColumns;
