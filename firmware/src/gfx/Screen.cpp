@@ -7,6 +7,7 @@
 
 #include "app/Harmony.h"
 #include "app/KeyMap.h"
+#include "gfx/Flights.h"
 #include "gfx/Frost.h"
 #include "gfx/KnockFace.h"
 #include "gfx/Names.h"
@@ -912,6 +913,13 @@ void drawToast(Canvas& cv, const Ui& ui) {
     cv.text(F::kDisplay600_16, kPillX + kPad, kPillY + 5, m.c_str(), kDark, Align::Left, kLs02, w - 2 * kPad);
 }
 
+// Only over the place itself: a page that borrows its picture in other colours has none.
+static void drawFlights(Canvas& cv, const Backdrop* on, const Ui& ui) {
+    if (!on) return;
+    for (const Flight& f : flights::kAll)
+        if (views::backdropOf(f.place) == on) drawFlights(cv, views::backdropOf(kPetsSheet), f, ui.moves().runMs);
+}
+
 void drawScreen(Canvas& cv, const Ui& ui) {
     // not on the stack, which every page goes on from here (tools/stack_check.py)
     alignas(UiFrameState) static uint8_t room[sizeof(UiFrameState)];
@@ -935,6 +943,7 @@ void drawScreen(Canvas& cv, const Ui& ui) {
         if (bd) cv.begin(*bd);
         else cv.begin(kScreenBg);
         uncover(cv, f);
+        drawFlights(cv, bd, ui);
         drawFarLamp(cv, bd, ui.farLamp());
         v.draw(cv, st, views::Rect{0, 0, kWidth, kHeight});
         if (emptySlot(ui)) drawEmpty(cv, ui, f);
@@ -944,6 +953,7 @@ void drawScreen(Canvas& cv, const Ui& ui) {
         cv.begin(*scene);
         if (scene == shoreByNight()) drawWoods(cv);
         if (ui.mode() == Mode::Fx || ui.mode() == Mode::Mixer || ui.mode() == Mode::Movers) uncover(cv, f);
+        drawFlights(cv, scene, ui);
         drawFarLamp(cv, scene, ui.farLamp());
     } else {
         cv.begin(kScreenBg);

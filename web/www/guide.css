@@ -74,7 +74,6 @@ button.tile b{text-decoration:underline;text-underline-offset:3px;text-decoratio
 .stop{position:relative;padding-top:40px}
 .stop:first-child{padding-top:0} .ten .stop:first-child{padding-top:26px}
 .stop h3{font-size:30px;margin-bottom:4px}
-.stop h3 .chip{font-size:21px;margin:-.2em .2em 0 0}
 .stop::before{content:"";position:absolute;left:-24px;top:51px;width:14px;height:14px;border-radius:50% 46% 52% 48%;background:var(--paper);border:2.2px solid}
 .one .stop:first-child::before{top:14px} .ten .stop:first-child::before{top:37px}
 .stop.last{padding-bottom:20px}
@@ -159,8 +158,8 @@ button.tile b{text-decoration:underline;text-underline-offset:3px;text-decoratio
 /* the signal flow: across where there is room, else down */
 .guide .flow{margin:14px 0;color:var(--ink)}
 .flow svg{width:100%;height:auto} .flow .wide{display:none} .flow .tall{max-width:440px}
-.guide .flow text{font:400 15px/1 var(--read);font-variant-ligatures:none} .guide .flow .nm{font:400 19px/1 var(--hand)} .guide .flow .sm{font-size:14px;fill:var(--soft)}
-.flow .fr{fill:var(--tint)} .flow .bx{fill:var(--paper);stroke:currentColor;stroke-width:1.5}
-.flow .w{fill:none;stroke:currentColor;stroke-width:1.5} .flow .hd,.flow .dt{fill:currentColor}
-.flow .w.ct{stroke:var(--blue);stroke-dasharray:4 3} .flow .hd.ct{fill:var(--blue)}
+.guide .flow text{font:400 15px/1 var(--read);font-feature-settings:"calt" 0,"swsh" 0,"liga" 0,"clig" 0} .guide .flow .nm{font:400 19px/1 var(--hand)} .guide .flow text.ct{fill:var(--blue)}
+.flow .fr{fill:var(--tint);stroke:var(--line)} .flow .bx{fill:var(--paper);stroke:currentColor;stroke-width:1.5;stroke-linejoin:round} .flow .dv{stroke:var(--line)}
+.flow .w{fill:none;stroke:currentColor;stroke-width:1.5} .flow .main{stroke-width:3} .flow .hd{fill:currentColor;stroke:none} .flow .dt{fill:currentColor}
+.flow .w.ctl{stroke:var(--blue);stroke-width:1.25;stroke-dasharray:4 3} .flow .hd.ctl{fill:var(--blue)}
 @media (min-width:920px){ .flow .wide{display:block} .flow .tall{display:none} }
