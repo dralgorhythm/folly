@@ -74,7 +74,7 @@ struct Rig {
         pj->key = (uint8_t)key;
         pj->scale = (uint8_t)scale;
         for (int l = 0; l < kLanes; ++l) pj->sounds[l].mute = l != 0;
-        v10::setEngine(*pj, 0, core::unit::Fm, engines::paramsOf);
+        setEngine(*pj, 0, core::unit::Fm, engines::paramsOf);
         pj->sounds[0].params[fm::CHORD] = (int16_t)chord;
         pj->sounds[0].voices = (uint8_t)voices;
         LaneHead& h = pj->grounds[0].lanes[0];
@@ -288,7 +288,7 @@ void testOneObject(Rig& r) {
     for (const uint8_t unit :
          {core::unit::String, core::unit::Modal, core::unit::Metal, core::unit::Drum, core::unit::Prism}) {
         r.lane(fm::kOff, 4, Follow::InKey, 0, 0);
-        v10::setEngine(*r.pj, 0, unit, engines::paramsOf);
+        setEngine(*r.pj, 0, unit, engines::paramsOf);
         r.pj->sounds[0].voices = 4;
         const bool one = engines::find(unit)->flags & engines::kOneObject;
         objects += one;

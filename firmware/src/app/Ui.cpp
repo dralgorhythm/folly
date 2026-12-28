@@ -2038,10 +2038,10 @@ void Ui::addKey() {
     for (int i = 0; i < g.nLocks; ++i)
         if (g.locks[i].pos >= stepPos(li, 0) && g.locks[i].pos < stepPos(li + 1, 0)) printed_[nOld++] = g.locks[i];
     const auto laneSum = [&] {
-        uint32_t c =
-            crc32(&g.steps[stepPos(li, 0)], sizeof(StepCore) * cap::kMaxSteps, crc32(&g.lanes[li], sizeof(LaneHead)));
+        uint32_t c = core::crc32(&g.steps[stepPos(li, 0)], sizeof(StepCore) * cap::kMaxSteps,
+                                 core::crc32(&g.lanes[li], sizeof(LaneHead)));
         for (int i = 0; i < g.nLocks; ++i)
-            if (g.locks[i].pos / cap::kMaxSteps == li) c = crc32(&g.locks[i], sizeof(StepLock), c);
+            if (g.locks[i].pos / cap::kMaxSteps == li) c = core::crc32(&g.locks[i], sizeof(StepLock), c);
         return c;
     };
     const uint32_t had = laneSum();

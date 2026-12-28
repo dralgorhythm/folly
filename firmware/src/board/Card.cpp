@@ -31,6 +31,7 @@ namespace board {
 Card card;
 
 using namespace app;
+using core::crc32;
 
 // SDRAM left free: past it the board stops (memory/SdramHeap.h)
 constexpr size_t kReserveBytes = 32u * 1024u;
@@ -2116,7 +2117,7 @@ struct KeepJob {
     WorkMark at = {};   // for Pack
     const Project* pj = nullptr;
     const SampleLib* lib = nullptr;
-    v10::ProjectPack pack;
+    ProjectPack pack;
     int current = -1;
     char path[32] = "";
     bool open = false;
@@ -2159,7 +2160,7 @@ bool Card::packs(const Project& pj, const SampleLib& lib, int slot) {
     gKeep.slot = slot;
     gKeep.pj = &pj;
     gKeep.lib = &lib;
-    gKeep.pack = v10::ProjectPack(gKeepBytes, kSongMost);
+    gKeep.pack = ProjectPack(gKeepBytes, kSongMost);
     gKeep.step = KeepJob::Pack;
     goesTo(slot);
     return true;

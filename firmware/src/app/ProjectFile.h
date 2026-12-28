@@ -45,8 +45,6 @@ void sanitize(Project& pj);
 // - Ids, never positions: an engine is its UnitId; a lock a ParamId (or a LockStep), never StepLock::key; a step (lane,
 // step).
 // - The caller must give a copy without a card on the table or a held TEMP (app/Performers.h).
-namespace v10 {
-
 // moves only when the header or the section frame changes; a newer file is refused
 constexpr uint16_t kFormatVersion = 1;
 constexpr uint32_t kMaxFileBytes = 1u << 20;   // a full project is ~135 KB
@@ -105,9 +103,8 @@ bool readKit(ByteSource& in, Project& scratch, Kit& out, ParamsOf paramsOf, cons
 bool readHeader(ByteSource& in, FileHeader& h);   // checks magic, version, size
 void headerInfo(const FileHeader& h, SlotInfo& out);
 
-}   // namespace v10
-bool packMore(v10::ProjectPack& pack, const Project& pj, const SampleLib* lib);
-using ProjectHeader = v10::FileHeader;   // what the slot list reads
+bool packMore(ProjectPack& pack, const Project& pj, const SampleLib* lib);
+using ProjectHeader = FileHeader;   // what the slot list reads
 
 }   // namespace app
 

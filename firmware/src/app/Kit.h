@@ -1,6 +1,6 @@
 #pragma once
 // The ten lane sounds and the effect settings, no rhythm. A kit file is the project file's KIT and FX sections
-// (v10::encodeKit). The bank is in RAM, so no landing reads the card.
+// (encodeKit). The bank is in RAM, so no landing reads the card.
 #include <string.h>
 
 #include "core/capacity/Kits.h"

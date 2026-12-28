@@ -15,7 +15,7 @@
 
 namespace v10file {
 
-using namespace app::v10;
+using namespace app;
 
 struct MemSource : app::ByteSource {
     const uint8_t* p;
@@ -48,7 +48,7 @@ inline std::vector<uint8_t> save(const Project& pj, const app::SampleLib* lib = 
 inline void restamp(std::vector<uint8_t>& f) {
     if (f.size() < (size_t)kFileHeaderBytes) return;
     const uint32_t size = (uint32_t)f.size(),
-                   crc = app::crc32(f.data() + kFileHeaderBytes, f.size() - kFileHeaderBytes);
+                   crc = core::crc32(f.data() + kFileHeaderBytes, f.size() - kFileHeaderBytes);
     for (int i = 0; i < 4; ++i) {
         f[8 + i] = (uint8_t)(size >> (8 * i));
         f[12 + i] = (uint8_t)(crc >> (8 * i));

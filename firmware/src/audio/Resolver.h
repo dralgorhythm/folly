@@ -205,8 +205,8 @@ class Resolver {
     void laySlots(int lane, fx::lane::Settings& s) const {
         const FxSet& o = fxSet_[lane];
         for (int i = 0; o.on && i < o.n; ++i) {
-            if (!app::v10::rtSlotLock(o.locks[i].key)) continue;
-            const int q = o.locks[i].key - app::v10::kRtSlotLock;
+            if (!app::rtSlotLock(o.locks[i].key)) continue;
+            const int q = o.locks[i].key - app::kRtSlotLock;
             s.rec[q / cap::kFxValues].v[q % cap::kFxValues] = o.locks[i].value;
         }
     }
@@ -225,8 +225,8 @@ class Resolver {
             const FxSet& o = fxSet_[l];
             if (!o.on || o.part != sound) continue;
             for (int i = 0; i < o.n; ++i) {
-                if (!app::v10::rtColourLock(o.locks[i].key)) continue;
-                const int q = o.locks[i].key - app::v10::kRtColourLock;
+                if (!app::rtColourLock(o.locks[i].key)) continue;
+                const int q = o.locks[i].key - app::kRtColourLock;
                 if (!bits) memcpy(colourEff_[sound], eff_[sound].colour, sizeof colourEff_[sound]);
                 colourEff_[sound][q] = o.locks[i].value;
                 bits |= 1u << q;
@@ -364,14 +364,14 @@ class Resolver {
     FxSet fxSet_[app::kLanes];
     static bool colourBits(const FxSet& o) {
         for (int i = 0; i < o.n; ++i)
-            if (app::v10::rtColourLock(o.locks[i].key)) return true;
+            if (app::rtColourLock(o.locks[i].key)) return true;
         return false;
     }
     int16_t colourEff_[kSounds][cap::kColourParams];
     uint32_t colourTouched_ = 0, slotsTouched_ = 0;
     static bool slotBits(const FxSet& o) {
         for (int i = 0; i < o.n; ++i)
-            if (app::v10::rtSlotLock(o.locks[i].key)) return true;
+            if (app::rtSlotLock(o.locks[i].key)) return true;
         return false;
     }
     int fxHeld_ = 0;

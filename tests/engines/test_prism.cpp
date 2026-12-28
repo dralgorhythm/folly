@@ -907,8 +907,8 @@ static void testBank() {
         for (int k = 0; k < WaveBanks::kStride; ++k)
             core::wr16(q + 2 * (f * WaveBanks::kStride + k),
                        (uint32_t)(int16_t)std::lround(A * (1.0 - std::cos(2.0 * kPi * 3.0 * k / WaveBanks::kLen))));
-    core::wr32(h + 12, app::crc32(q, WaveBanks::kSampleBytes));
-    core::wr32(m.b.data() + 12, app::crc32(m.b.data() + 16, m.b.size() - 16));
+    core::wr32(h + 12, core::crc32(q, WaveBanks::kSampleBytes));
+    core::wr32(m.b.data() + 12, core::crc32(m.b.data() + 16, m.b.size() - 16));
     WaveBanks& w = *new WaveBanks;
     const int16_t ids[] = {id};
     CHECK(w.attach(&m) == 1);

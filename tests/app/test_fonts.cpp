@@ -47,8 +47,8 @@ static int cardNames() {
 int main() {
     gfx::unpackFonts();
     const uint8_t* const first = gfx::fontBits;
-    const uint32_t crc = app::crc32(first, gfx::fonts::kBitsSize);
-    const uint32_t glyphs = app::crc32(gfx::fontGlyphs, gfx::fonts::kFaceCount * gfx::kGlyphs * sizeof(gfx::Glyph));
+    const uint32_t crc = core::crc32(first, gfx::fonts::kBitsSize);
+    const uint32_t glyphs = core::crc32(gfx::fontGlyphs, gfx::fonts::kFaceCount * gfx::kGlyphs * sizeof(gfx::Glyph));
     gfx::unpackFonts();
     const bool good = crc == gfx::fonts::kBitsCrc && glyphs == gfx::fonts::kGlyphsCrc && gfx::fontBits == first;
     printf("fonts: %zu bytes, crc %08X, %s\n", gfx::fonts::kBitsSize, (unsigned)crc,

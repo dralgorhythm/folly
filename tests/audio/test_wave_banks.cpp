@@ -60,9 +60,9 @@ std::vector<uint8_t> pack(const std::vector<int>& ids) {
         uint8_t* q = s + WaveBanks::kHeadBytes;
         for (uint32_t k = 0; k < WaveBanks::kSampleBytes / 2; ++k)
             core::wr16(q + 2 * k, (uint32_t)((ids[i] * 7 + (int)k) & 0x7FFF));
-        core::wr32(s + 12, app::crc32(q, WaveBanks::kSampleBytes));
+        core::wr32(s + 12, core::crc32(q, WaveBanks::kSampleBytes));
     }
-    core::wr32(o.data() + 12, app::crc32(o.data() + 16, o.size() - 16));
+    core::wr32(o.data() + 12, core::crc32(o.data() + 16, o.size() - 16));
     return o;
 }
 
@@ -188,7 +188,7 @@ void testNames() {
     const uint32_t table = storage::kNpkHeader + 2 * storage::kNpkEntry;
     memcpy(m.b.data() + table + 16, "factory.basic.tricircle", 23);
     memcpy(m.b.data() + table + WaveBanks::kSectionBytes + 16, "averyveryverylongname", 21);
-    core::wr32(m.b.data() + 12, app::crc32(m.b.data() + 16, m.b.size() - 16));
+    core::wr32(m.b.data() + 12, core::crc32(m.b.data() + 16, m.b.size() - 16));
     w.attach(&m);
     ok(!strcmp(w.name(7), "tricircle"), "a bank's name is the last part of its pack id");
     ok(strlen(w.name(8)) == (size_t)WaveBanks::kNameMax, "a long name is cut to kNameMax");

@@ -191,8 +191,8 @@ void cardBanks(int) {
             core::wr16(q + 2 * (f * WaveBanks::kStride + k),
                        (uint32_t)(int16_t)(half * half / 2 - (k - half) * (k - half) / 2));
         }
-    core::wr32(h + 12, app::crc32(q, WaveBanks::kSampleBytes));
-    core::wr32(m.b + 12, app::crc32(m.b + 16, sizeof m.b - 16));
+    core::wr32(h + 12, core::crc32(q, WaveBanks::kSampleBytes));
+    core::wr32(m.b + 12, core::crc32(m.b + 16, sizeof m.b - 16));
     static audio::WaveBanks banks IN_SDRAM;
     banks.attach(&m);
     const int16_t ids[] = {0};

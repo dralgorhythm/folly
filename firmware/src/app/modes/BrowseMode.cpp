@@ -469,7 +469,7 @@ DBOY_COLD void BrowseMode::rest() {
         return;
     }
     int16_t& loaded = p_.undoing().beside.loaded[ln];
-    if (!away_ || left_ != crc32(so.params, sizeof so.params)) {
+    if (!away_ || left_ != core::crc32(so.params, sizeof so.params)) {
         own_.sound = so;
         ownLoaded_ = loaded;
         for (int g = 0; g < cap::kGrounds; ++g)
@@ -497,7 +497,7 @@ DBOY_COLD void BrowseMode::rest() {
     const bool all = !back || p_.heldLocks().giveBack(pj, p_.engine(), 0);
     loaded = back ? ownLoaded_ : (int16_t)-1;
     away_ = !back;
-    left_ = crc32(so.params, sizeof so.params);
+    left_ = core::crc32(so.params, sizeof so.params);
     typeIs_ = to;
     const int voices = so.voices;
     const bool cut = !back && to != core::unit::Sampler && fitVoicesToBudget(pj, ln) < voices;
@@ -636,7 +636,7 @@ __attribute__((noinline)) static bool presetToLane(Panel& p, int it, int pi, boo
     laneSoundGoes(p.transport(), pi);
     p.rootFollows(pi, ns, false);
     // drops the lane's locks of the old engine's values
-    if (other) v10::setEngine(pj, pi, presetEngine(it), engines::paramsOf);
+    if (other) setEngine(pj, pi, presetEngine(it), engines::paramsOf);
     for (int k = 0; k < cap::kLaneFx; ++k) putLaneEffect(pj, pi, k, ns.slots.rec[k]);
     so = ns;
     pj.fx = nf;

@@ -1296,7 +1296,7 @@ static void testDeck() {
 }
 
 static void testNoRoom() {
-    ok(app::crc32("123456789", 9) == 0xCBF43926u, "the CRC is CRC-32");   // CRC-32's own check value
+    ok(core::crc32("123456789", 9) == 0xCBF43926u, "the CRC is CRC-32");   // CRC-32's own check value
     app::finishedSong(a);
     const std::vector<uint8_t> f = save(a);
     printf("  finished song: %zu bytes\n", f.size());

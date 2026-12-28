@@ -629,7 +629,7 @@ struct IndexReader {
             }
             out[i] = buf[pos++];
         }
-        if (inCrc) crc = crc32(out, n, crc);
+        if (inCrc) crc = core::crc32(out, n, crc);
         return true;
     }
 };
@@ -641,7 +641,7 @@ struct IndexWriter {
     bool ok;
     explicit IndexWriter(PresetStorage& s) : st(s), off(0), fill(0), crc(0), ok(true) {}
     void put(const uint8_t* d, size_t n, bool inCrc) {
-        if (inCrc) crc = crc32(d, n, crc);
+        if (inCrc) crc = core::crc32(d, n, crc);
         for (size_t i = 0; i < n && ok; ++i) {
             buf[fill++] = d[i];
             if (fill == kIndexChunk) flush();

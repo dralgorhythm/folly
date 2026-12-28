@@ -139,8 +139,6 @@ namespace core {
 struct ParamDef;
 }
 namespace app {
-namespace v10 {
-
 using core::UnitId;
 
 enum StepFlag : uint8_t { kStepOn = 1 };
@@ -914,10 +912,6 @@ int barsToFit(const Project& pj, int ground);
 void fitBars(Project& pj, int ground, int bars);
 bool groundEmpty(const Project& pj, const Ground& g);
 bool lanePlays(const Project& pj, int lane);
-
-}   // namespace v10
-
-using namespace v10;
 
 // Rows on PROJECTS above the card's: DEMO, an empty song, then one from each Starter (FactoryProjects.cpp).
 constexpr int kFactoryProjects = 1 + cap::kStarters + 1;

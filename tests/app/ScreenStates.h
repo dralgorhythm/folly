@@ -616,7 +616,7 @@ inline const ScreenStateList& screenStates() {
          }},
         {"notes_picked", [](Rig& r) { r.key(Key::Osc2); r.chord(0, 0, 1); r.chord(0, 4, 8); r.lock(0, 4, lockKeyOfStep(LS_STRUM), 20); r.key(Key::Right); }},
         {"notes_root", [](Rig& r) {   // the step's own CHORD lock makes the FM sound a chord: the lane plays its root
-             app::v10::setEngine(*r.pj, 0, core::unit::Fm, engines::paramsOf);
+             app::setEngine(*r.pj, 0, core::unit::Fm, engines::paramsOf);
              r.pj->sounds[0].params[engines::fm::CHORD] = engines::fm::kMin7;
              r.pj->sounds[0].voices = 4;
              r.key(Key::Osc2); r.chord(0, 0, 2); r.lock(0, 0, engines::fm::CHORD, engines::fm::kMin7); r.key(Key::Right);

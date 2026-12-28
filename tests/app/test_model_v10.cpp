@@ -11,7 +11,7 @@
 #include "core/ParamDef.h"
 #include "engines/Colour.h"
 
-using namespace app::v10;
+using namespace app;
 namespace lim = app::lim;
 
 static_assert(engines::colour::kParams <= cap::kColourParams, "a sound holds every COLOUR parameter");

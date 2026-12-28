@@ -3681,7 +3681,7 @@ static void partition(uint8_t type, uint32_t start, uint32_t size) {
     le(e + 12, size, 4);
     le(sector(0) + 510, 0xAA55, 2);
 }
-static uint32_t sum() { return crc32(sd::view(), (size_t)sd::sectors() * 512); }
+static uint32_t sum() { return core::crc32(sd::view(), (size_t)sd::sectors() * 512); }
 // No byte of the card may change, and each time the reason is `why`.
 static void refuses(const char* what, bool mounts, Toast why) {
     const uint32_t before = sum();
