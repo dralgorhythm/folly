@@ -8,7 +8,7 @@ const LIST = "lessons";         // online.html#lessons: the list, open
 const STOP = 0, PLAY = 1, HOME = 27, SHIFT = 30;   // (app::Key)
 const HELD_BARS = 0.5;          // a key to be held for a bar has been held by now
 const FAR_ENOUGH = 0.6;         // of the way the film turns a knob: by here it is heard
-const ASKS_MS = 3000;           // a song that has not come by now: the firmware is asking about the one that is open
+const LATE_MS = 3000;           // a song that has not come by now: the firmware is recording or exporting, and says so
 const MOUSE = matchMedia("(pointer:fine)").matches ? " With a mouse, right-click a key to hold it." : "";
 
 const mark = (name) => "folly-lesson-" + name;
@@ -102,13 +102,14 @@ export function createLesson({ send, startAudio }) {
     const mine = run;
     say(`Getting ${esc(songName(one.song))} ready.`);
     startAudio();
+    keyEl(PLAY).classList.remove("first");   // (panel.js: nobody has played yet)
     for (const [what, a, b] of [["key", STOP], ["key", HOME], ...one.setup]) {
       if (what === "key" || what === "lane") for (const d of [true, false]) send(what === "key" ? { cmd: "key", k: a, down: d } : { cmd: "layer", i: a, down: d });
       else if (what === "knob") send({ cmd: "knob", enc: a, to: b });
       await frames(2);   // (one may have been on its way)
       const since = performance.now();
       while (what === "song" && song !== a && mine === run) {
-        if (performance.now() - since > ASKS_MS) say(told("Folly has a question about the song that is open. Press {key 7} to go on."));
+        if (performance.now() - since > LATE_MS) say("The song hasn't come yet. The screen says why.");
         await frames(1);
       }
       if (mine !== run) return;

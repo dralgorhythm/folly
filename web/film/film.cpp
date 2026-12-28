@@ -158,8 +158,8 @@ struct Lesson {
     std::vector<Step> steps;
     std::string about, song, setup;   // setup: what the hands do before `roll`, for the page to do by itself
     std::vector<std::string> named;   // the keys the step's words name: only those are waited for
-    bool byChord = false;             // the page was opened by two keys, so no one key goes back to it
-    std::string held;                 // a key held, and nothing used with it yet
+    bool byChord = false;   // the page was opened by two keys, so no one key goes back to it
+    std::string held;   // a key held, and nothing used with it yet
 
     bool taken() const { return gFilm.rolling && !steps.empty(); }
     void ready(const std::string& what) {
@@ -332,7 +332,7 @@ std::string pageNow() {
     const Place p = W->ui->place();
     const Key opens = p == Place::Count ? Key::File : viewOf(p).key;   // (the one list a lesson goes to: SOUNDS)
     return ",\"on\":[" + std::to_string((int)W->ui->mode()) +
-           (gLesson.byChord ? "" : "," + std::to_string((int)opens)) + "]";
+        (gLesson.byChord ? "" : "," + std::to_string((int)opens)) + "]";
 }
 std::string numbered(const std::string& name) {
     const int lane = laneOf(name);
@@ -509,7 +509,8 @@ void obey(const std::string& line) {
             // with MOD held a mover takes the turn, and the knob stays
             if (n && says(knob) == was && !gHeld.count("MOD")) wrong("the knob does nothing: it still says " + was);
         }
-        teachTurn(knob, from, !count && isalpha((unsigned char)goal[0]), gPromise.words.count(rest.substr(0, count ? by : to)));
+        teachTurn(knob, from, !count && isalpha((unsigned char)goal[0]),
+                  gPromise.words.count(rest.substr(0, count ? by : to)));
         run(kReachS);
     } else wrong("no order is called " + verb);
     gPromise.look();
