@@ -4,9 +4,9 @@ The boats that are its echoes sail in the open water right of the lighthouse (gf
 at the left.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from cast import *; import birds; import people
+from cast import *; import birds, people, plants
 S0, S1, S2, S3, S4, MOON, H0, H1, H2, W0, W1, W2, W3, REED, REED1, FOAM = range(16)
-PAL = [0x1a2240, 0x2c3860, 0x4c5480, 0x8c7090, 0xd89484, 0xf8e0b8, 0x5c6288, 0x3c4a70, 0x263254, 0x9c7488, 0x4a5078, 0x2c3a5e, 0x1c2846, 0x141c30, 0x3a4a48, 0xc8b8c8]
+PAL = [0x1a2240, 0x2c3860, 0x4c5480, 0x8c7090, 0xd89484, 0xf8e0b8, 0x5c6288, 0x3c4a70, 0x263254, 0x9c7488, 0x4a5078, 0x2c3a5e, 0x1c2846, 0x141c30, 0x6c7050, 0xc8b8c8]
 SHORE = 96
 def paint():
     p = Pic(PAL); p.a[:] = S0; R = rng(8)
@@ -33,18 +33,10 @@ def paint():
             n = int(R.integers(2, 12 - d // 12)); x = 262 + int(R.normal() * (5 + d * .07)) - n // 2; p.rect(x, y, x + n, y + 1, MOON if d < 26 and R.random() < .7 else S4 if d < 50 else S3)
     for _ in range(70):
         y = int(R.integers(SHORE + 4, 178)); d = y - SHORE; x = int(R.integers(0, W - 16)); n = int(4 + d * .16 + R.integers(0, 6)); p.rect(x, y, x + n, y + 1, S3 if d < 14 else H0 if d < 40 else W1 if d < 66 else W2)
-    # the near bank: reeds in both corners
-    def reeds(x0, x1, seed, tall):
-        r = rng(seed)
-        for x in range(x0, x1, 2):
-            h = int(tall * (.4 + .6 * r.random())); lean = r.integers(-3, 4)
-            for k in range(h):
-                xx = x + int(lean * (k / h) ** 2)
-                if 0 <= xx < W: p.a[max(0, 179 - k), xx] = REED if (x // 2) % 3 else REED1
-            if r.random() < .3:
-                xx = x + lean; p.rect(xx - 1, 178 - h, xx + 1, 184 - h, REED)
-    reeds(0, 30, 3, 40); reeds(296, 320, 5, 34)
-    p.clean(1, keep=(FOAM, MOON, REED, REED1, H0)); return p
+    # wild rice in both corners; the moon lights the grain
+    plants.rice(p, ((299, 40), (303, 55), (307, 47), (311, 62), (316, 51), (319, 58)), 5, REED1, REED, S4, S3, -1)
+    plants.rice(p, ((1, 21), (5, 15), (9, 18), (14, 12)), 3, REED1, REED, S3, H0, 1)
+    p.clean(1, keep=(FOAM, MOON, REED, REED1, H0, S3, S4)); return p
 
 STONE, BRICK, LAMP, IRON, BARK, CREAM, COATD, COAT, COATL, SKIN, GREY, CAP = range(4, 16)
 CAST = [0xe8dccc, 0xb8503c, 0xffe2a0, 0x202640, 0x3a3048, 0xb4a8a4, 0x3c5454, 0x68805c, 0xa8b878, 0xc88468, 0x8c84a8, 0x50588c]

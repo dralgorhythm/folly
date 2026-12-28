@@ -5,6 +5,8 @@
 export const worlds = {
   Fireflies: ["#13263c", "#e8eedd", "Yoshiki Kuramoto's coupled oscillators, 1975",
     "Each one blinks at its own pace and gets pulled along by the others. Turn the pull up far enough and they all blink together.", "hats, shakers, high bells"],
+  Owls: ["#2a2029", "#f8ecd8", "Call and response",
+    "They wait while you play. Then each owl answers in its own way: backwards, at half speed, or with only the loud parts.", "plucks, bells and wood"],
   Aftershock: ["#33463c", "#f1efe0", "Fusakichi Omori's law of aftershocks, 1894",
     "It listens to another lane. Every hit there sets off a run of answers that die away.", "percussion that follows a drum"],
   Sandpile: ["#e9c9a3", "#3c1c17", "Bak, Tang and Wiesenfeld's sandpile, 1987",
@@ -19,8 +21,6 @@ export const worlds = {
     "The hexagon stays still and gravity turns. With a little bounce the beads settle into a loop. With a lot they never do.", "crackle, clicks, small percussion"],
   Traffic: ["#cbd8a8", "#22301c", "Nagel and Schreckenberg's road, 1992",
     "Drivers keep their distance, and now and then one brakes for no reason. That can start a jam, and the jam changes the rhythm.", "hats, claps, wood"],
-  Owls: ["#2a2029", "#f8ecd8", "Call and response",
-    "They wait while you play. Then each owl answers in its own way: backwards, at half speed, or with only the loud parts.", "plucks, bells and wood"],
   Switchyard: ["#7a3b2e", "#f8e9cf", "A tram depot, and the chopped break",
     "Each tram carries one beat you wrote. The trams swap doors, so your own drums play in a different order.", "kicks, snares, hats and whole breaks"],
 };

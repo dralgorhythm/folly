@@ -87,4 +87,8 @@ inline constexpr int kDearCards = sizeof(kDearCard) / sizeof(kDearCard[0]);
 // One slot that loops, cap::kSongKnobs knobs gliding over it.
 void makeAtOnceScene(app::Project& pj);
 
+// The Live view tour's song: LEMON SODA loaded from PROJECTS, as a player does, its FM lane on PRISM. Made as a scene
+// at the start it had no kit from the card yet, and played at half its load (K22).
+void playLiveSong(app::Ui& ui, app::Project& pj, app::Transport& tp);
+
 }   // namespace board

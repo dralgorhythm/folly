@@ -439,6 +439,11 @@ void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         s.ms = ui.nowMs();
         s.who = page.who();
         s.whoMs = page.whoMs(s.ms);
+        s.partMs = page.partMs(s.ms);
+        for (int i = 0; i < app::kThankPlaces; ++i) {
+            const auto& b = page.bubble(i);
+            s.bubbles[i] = {b.who, b.ageMs(s.ms), b.leftMs(s.ms)};
+        }
         for (int i = 0; i < app::kThankCount; ++i)
             s.boatMs[i] = page.out(i) ? page.outMs(i, s.ms) : ThanksScene::kAshore;
         drawThanks(cv, s);

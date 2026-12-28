@@ -897,7 +897,7 @@ There are {{word:finds}} things to try on Folly, such as throwing a lane into th
 - {{knob:FINDS/PLACE}} goes from the shore to four places, where the things you found move. {{key:OK}} on the shore goes to the place the light is in.
 - In a place, {{key:OK}} plays the thing you picked, if you have found it.
 
-{{key:FACE ON}} goes on to `CREDITS`: a paper boat goes out for each of the people whose work Folly is built on. {{knob:FINDS/THANKS}} or {{key:OK}} sends one at once.
+{{key:FACE ON}} goes on to `CREDITS`: a paper boat goes out for each of our thank-yous. {{knob:FINDS/THANKS}} or {{key:OK}} sends one at once.
 
 <div id="shore"></div>
 

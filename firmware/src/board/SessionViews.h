@@ -7,6 +7,8 @@
 // (tests/board/test_session_views.cpp).
 namespace board {
 
+inline constexpr int kLivePrismLane = 4;
+
 class ViewTour {
    public:
     // Views: the pages that move most; Engines: each engine's scenes; Live: pages that draw the sound, in a song that
@@ -33,9 +35,8 @@ class ViewTour {
     int turns_ = 0;
 };
 
-// Engines: an engine each on the first eight. Live: LEMON SODA, its FM lane on PRISM.
+// Engines: an engine each on the first eight. The Live tour's song: playLiveSong (SessionParts.h).
 void makeViewsScene(app::Project& pj);
 void makeEnginesScene(app::Project& pj);
-void makeLiveScene(app::Project& pj);
 
 }   // namespace board

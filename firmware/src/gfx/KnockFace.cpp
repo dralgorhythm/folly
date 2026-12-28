@@ -350,7 +350,11 @@ void drawPorch(Canvas& cv, const PorchScene& s) {
 
 namespace {
 constexpr uint32_t kSailMs = 9000;
-constexpr Spot kMoored[] = {{131, 97}, {171, 95}, {116, 102}, {186, 100}, {142, 93}, {161, 101}, {141, 105}, {151, 96}};
+constexpr Spot kMoored[] = {{159, 92},  {150, 97}, {146, 93},  {134, 92}, {145, 103}, {132, 104}, {156, 104},
+                            {171, 94},  {125, 99}, {162, 97},  {140, 98}, {181, 105}, {174, 97},  {168, 104},
+                            {109, 93},  {113, 97}, {194, 103}, {121, 94}, {109, 103}, {99, 94},   {87, 94},
+                            {120, 104}, {182, 94}, {101, 98},  {95, 103}, {186, 97},  {90, 98},   {79, 97},
+                            {71, 105},  {60, 104}, {85, 105},  {75, 93},  {63, 93},   {65, 97}};
 static_assert(sizeof(kMoored) / sizeof(kMoored[0]) == app::kThankCount, "a place for each boat");
 
 void boat(Canvas& cv, uint32_t ageMs, const Spot& to, float t, float i) {
@@ -389,21 +393,35 @@ void boat(Canvas& cv, uint32_t ageMs, const Spot& to, float t, float i) {
     }
 }
 
-void thanks(Canvas& cv, const app::Thank& k, float a01) {
-    constexpr int kLs = 15, kPad = 18, kTop = 70, kPlate = 62, kCentre = kWidth / 2;
-    const int a = nearest(255.0f * clamp1(a01));
-    const int what = Canvas::measure(fonts::kMono400_16, k.what);
-    if (!k.name) {
-        constexpr int kScale = 2;
-        splash::drawWord(cv, (kWidth / art::kPx - splash::kWord.cols * kScale) / 2, 19, kScale);
-        cv.fill(kCentre - what / 2 - kPad, 139, what + 2 * kPad, 26, 0x141a40, a * 200 / 255, 10);
-        cv.text(fonts::kMono400_16, kCentre, 141, k.what, 0xd8d4e8, Align::Center, 0, 0, a);
-        return;
-    }
-    const int name = Canvas::measure(fonts::kDisplay700_22, k.name, kLs), w = (name > what ? name : what) + 2 * kPad;
-    cv.fill(kCentre - w / 2, kTop, w, kPlate, 0x141a40, a * 200 / 255, 10);
-    cv.text(fonts::kDisplay700_22, kCentre, kTop + 8, k.name, 0xfff4dc, Align::Center, kLs, 0, a);
-    cv.text(fonts::kMono400_16, kCentre, kTop + 36, k.what, 0xd8d4e8, Align::Center, 0, 0, a);
+void thanksTitle(Canvas& cv, float a01) {
+    constexpr int kPad = 18, kCentre = kWidth / 2, kScale = 2;
+    const char* const what = app::kThanksTitle.what;
+    const int a = nearest(255.0f * clamp1(a01)), w = Canvas::measure(fonts::kMono400_16, what) + 2 * kPad;
+    splash::drawWord(cv, (kWidth / art::kPx - splash::kWord.cols * kScale) / 2, 19, kScale);
+    cv.fill(kCentre - w / 2, 139, w, 26, 0x141a40, a * 200 / 255, 10);
+    cv.text(fonts::kMono400_16, kCentre, 141, what, 0xd8d4e8, Align::Center, 0, 0, a);
+}
+
+constexpr uint32_t kPartColour[] = {0xfff4dc, 0xffcf8a, 0xa8e6dc, 0xfff4dc};   // app::ThankPart
+
+// Rises into its place a little too far, and drifts on up as it goes.
+void bubble(Canvas& cv, const ThanksScene::Bubble& b, int place) {
+    constexpr int kLs = 15, kPad = 16, kTall = 52;
+    constexpr Spot kAt[] = {{256, 64}, {704, 64}, {480, 122}, {264, 180}, {696, 180}, {480, 96}};
+    static_assert(sizeof(kAt) / sizeof(kAt[0]) == app::kThankPlaces, "a place for each bubble");
+    const bool last = place == app::kThanksAtOnce;
+    const float in = clamp1((float)b.ageMs / 380.0f), stays = last ? 1.0f : clamp1((float)b.leftMs / 600.0f);
+    if (stays <= 0.0f) return;
+    const float u = in - 1.0f, over = 1.0f + u * u * (2.7f * u + 1.7f);
+    const int a = nearest(255.0f * clamp1(in * 2.0f) * stays);
+    const int x = kAt[place].x + (last ? 0 : (b.who * 7 % 5 - 2) * 8),
+              y = kAt[place].y + nearest(16.0f * (1.0f - over) - 8.0f * (1.0f - stays));
+    const app::Thank& k = app::kThanks[b.who];
+    const int name = Canvas::measure(fonts::kDisplay700_22, k.name, kLs),
+              what = Canvas::measure(fonts::kMono400_16, k.what), w = (name > what ? name : what) + 2 * kPad;
+    cv.fill(x - w / 2, y, w, kTall, 0x141a40, a * 200 / 255, 14);
+    cv.text(fonts::kDisplay700_22, x, y + 4, k.name, kPartColour[(int)k.part], Align::Center, kLs, 0, a);
+    cv.text(fonts::kMono400_16, x, y + 28, k.what, 0xd8d4e8, Align::Center, 0, 0, a);
 }
 }   // namespace
 
@@ -430,7 +448,15 @@ void drawThanks(Canvas& cv, const ThanksScene& s) {
     stand(cv, s.cast, kShore.drum, 0);
     const float wag = went < 2600 ? (1.0f - (float)went / 2600.0f) * (0.5f - 0.5f * cosf((float)went * 0.0132f)) : 0.0f;
     stand(cv, s.cast, kShore.fern, nearest((float)(kFernWags - 1) * wag) * kFernStep);
-    thanks(cv, s.who < 0 ? app::kThanksTitle : app::kThanks[s.who], (float)s.whoMs / 400.0f);
+    if (s.who < 0) {
+        thanksTitle(cv, (float)s.whoMs / 400.0f);
+        return;
+    }
+    const int part = (int)app::kThanks[s.who].part;
+    cv.text(fonts::kDisplay600_16, kWidth / 2, 28, app::kThankParts[part], kPartColour[part], Align::Center, 24, 0,
+            nearest(255.0f * clamp1((float)s.partMs / 400.0f)));
+    for (int i = 0; i < app::kThankPlaces; ++i)
+        if (s.bubbles[i].who >= 0) bubble(cv, s.bubbles[i], i);
 }
 
 void drawFarLamp(Canvas& cv, const Backdrop* scene, int lit) {
