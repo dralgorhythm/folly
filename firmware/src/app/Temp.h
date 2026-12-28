@@ -777,7 +777,7 @@ class Temp {
     EngineControl& engine_;
     CardTable cardsWere_;
     uint8_t before_[kTempScopeBytes];   // the scope, and the cards, as a turn found them
-    uint8_t replaced_ = 0;              // TempLog::replaced, then
+    uint8_t replaced_ = 0;   // TempLog::replaced, then
 };
 
 }   // namespace app

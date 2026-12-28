@@ -209,7 +209,8 @@ bool pedalHasThem() {
     if (gWaits) return false;
     gR->ui->tick();
     pedal(127);
-    for (int l = 0; l < kMorphed; ++l) if (tempGet(*gR->pj, gAway[l]) != gAway[l].put) return false;
+    for (int l = 0; l < kMorphed; ++l)
+        if (tempGet(*gR->pj, gAway[l]) != gAway[l].put) return false;
     return true;
 }
 void pedalHolds() {
