@@ -80,7 +80,7 @@ button.tile b{text-decoration:underline;text-underline-offset:3px;text-decoratio
 .one .stop:first-child::before{top:14px} .ten .stop:first-child::before{top:37px}
 .stop.last{padding-bottom:20px}
 .join{width:300px;margin-left:-29px}
-.shore{font:400 19px/1.35 var(--hand);color:var(--soft);margin-top:10px;max-width:24em}
+.shore{font:400 19px/1.35 var(--hand);color:var(--soft);margin-top:10px;text-wrap:balance}
 .guide .in.joined{padding-top:12px;background:linear-gradient(#2f8d88,#2f8d88) 8.9px 0/4.2px 13px no-repeat}
 .sea{width:calc(100% + 48px);max-width:600px;margin:-2px 0 0 -28px}
 .eight{max-width:600px;margin-top:14px;display:grid;gap:12px}
