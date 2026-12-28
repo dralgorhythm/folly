@@ -1,6 +1,7 @@
 // Aftershock kernel. A hit of velocity v starts a pulse at x in a corridor W ticks wide (WIDTH, labelled GAP). It
 // echoes off each wall in turn, alternately 2x and 2(W - x) ticks apart, keeping ABSORB of its velocity, until it falls
-// under a floor. DRIFT scales W at each bounce. Echo k is on channel min(k, 2) at rank min(k, kRanks - 1).
+// under a floor. DRIFT scales W at each bounce. Echo k is on channel min(k, 2). Its rank is how faint it is against its
+// shock, so Energy sets how far down a roll is heard, and every channel has hits at GROUND.
 #include "worlds/Aftershock.h"
 
 #include <string.h>
@@ -60,6 +61,23 @@ int quietest(const State& s) {
     return best;
 }
 
+// The first alone is rank 0; the next two, and any at a quarter of the shock or more, are 1; to an eighth, 2.
+uint8_t rankOf(int echo, uint32_t vel, uint32_t shock) {
+    if (!echo) return 0;
+    return echo <= kTail || vel * 4 >= shock ? 1 : vel * 8 >= shock ? 2 : 3;
+}
+
+// A louder echo lands on `ch` too soon after pulse i's for both to sound: the louder one plays.
+bool yields(const State& s, int i, int ch, uint32_t vel, const uint8_t* k) {
+    for (int j = 0; j < kPulses; ++j) {
+        const Pulse& p = s.p[j];
+        // from i on they have not counted this tick yet
+        if (j != i && p.wQ8 && p.wait < kMinHitGap + (j > i) && channelOf(p.bounce) == ch && echoVel(p, k) > vel)
+            return true;
+    }
+    return false;
+}
+
 int loudest(const State& s) {
     int best = -1;
     for (int i = 0; i < kPulses; ++i)
@@ -106,14 +124,12 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
                 if (s.flared >= kBatTicks) s.flared = 0;
             }
         }
-        const uint8_t echo = p.bounce;
-        const uint8_t ch = echo < kTail ? echo : (uint8_t)kTail;
-        // Where two rolls meet on a channel the later echo is swallowed.
-        if (s.quiet[ch] >= kMinHitGap && out.n < out.cap) {
+        const uint8_t ch = (uint8_t)channelOf(p.bounce);
+        if (s.quiet[ch] >= kMinHitGap && out.n < out.cap && !yields(s, i, ch, v, k)) {
             s.quiet[ch] = 0;
             out.hits[out.n++] = WorldHit{ch, (uint8_t)heardVel,
                                          (uint8_t)(p.side ? 127 : 0),   // which wall, so a LISTEN can pan it
-                                         (uint8_t)(echo < cap::kRanks ? echo : cap::kRanks - 1)};
+                                         rankOf(p.bounce, v, p.shock)};
         }
         if (!bounce(p, k, v, nudge)) p = Pulse{};
     }
