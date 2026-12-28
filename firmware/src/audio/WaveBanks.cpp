@@ -1,5 +1,6 @@
 #include "audio/WaveBanks.h"
 #include "core/Cold.h"
+#include "core/Crc32.h"
 
 #include <string.h>
 
@@ -39,9 +40,9 @@ DBOY_COLD int WaveBanks::attach(storage::NpkSource* src) {
         uint8_t h[8];
         if (!storage::npkSection(*src, n, i, sec) || memcmp(sec.tag, "BANK", 4) != 0) continue;
         if (sec.bytes != kSectionBytes || !src->readAt(sec.offset, h, sizeof h)) continue;
-        const uint32_t id = storage::npkRd16(h);
+        const uint32_t id = core::rd16(h);
         // a second section for an id: the first stands
-        if (id >= (uint32_t)kIds || h[2] != kFrames || storage::npkRd16(h + 4) != (uint32_t)kLen || dir_[id]) continue;
+        if (id >= (uint32_t)kIds || h[2] != kFrames || core::rd16(h + 4) != (uint32_t)kLen || dir_[id]) continue;
         dir_[id] = sec.offset;
         char nm[32];
         if (src->readAt(sec.offset + 16, nm, sizeof nm)) {
@@ -67,9 +68,8 @@ DBOY_COLD bool WaveBanks::load(int i, int id) {
     uint8_t h[kHeadBytes];
     bool ok = src_->readAt(dir_[id], h, kHeadBytes) && src_->readAt(dir_[id] + kHeadBytes, s.data, kSampleBytes);
     if (ok) {
-        ok = ~storage::npkCrcUpdate(0xFFFFFFFFu, reinterpret_cast<const uint8_t*>(s.data), kSampleBytes) ==
-            storage::npkRd32(h + 12);
-        uint32_t u = storage::npkRd32(h + 8);
+        ok = app::crc32(s.data, kSampleBytes) == core::rd32(h + 12);
+        uint32_t u = core::rd32(h + 8);
         float f;
         memcpy(&f, &u, sizeof f);
         ok = ok && f > 0.0f && f < 1.0f;   // also false for a NaN

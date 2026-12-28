@@ -2,16 +2,16 @@
 
 #include <string.h>
 
+#include "core/Bytes.h"
+
 namespace storage {
 
 namespace {
+using core::rd16;
+using core::rd32;
+
 constexpr uint32_t kBufferSectors = kCardCheckBuffer / 512, kEntry = 32;
 constexpr uint32_t kBad = 0x0FFFFFF7u, kEnd = 0x0FFFFFF8u;
-
-uint32_t rd16(const uint8_t* p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8; }
-uint32_t rd32(const uint8_t* p) {
-    return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
-}
 }   // namespace
 
 const char* cardFaultName(CardFault f) {

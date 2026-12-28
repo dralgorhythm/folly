@@ -938,6 +938,48 @@ int leansWithoutAJump() {
     return !good;
 }
 
+// MOD's streamer never goes: wherever its mover rests, and with the picked mover at rest it hangs from one that flies.
+int hangs() {
+    constexpr int kAbove = 350, kWide = 15, kFar = 90;   // a row between the baskets and the ice; pixels; of 3 x 255
+    const auto row = [](int flies, int pick, float out) {
+        Rig r;
+        for (Mover& m : r.pj->sounds[0].movers) m = {moverWave(audio::Wave::Sine), MTGT_FILTER, 0, 0, 0, 96, 0, 0, 0};
+        r.key(Key::Amp);
+        if (flies >= 0) r.pj->sounds[0].movers[flies].depth = 1000;
+        r.ui->turn(4 + pick, 1);
+        r.key(Key::Play);
+        for (int f = 0; f < 90; ++f) {
+            for (app::MoverNow& n : r.sv.moverNows) n.out = out;
+            r.tp.shownStep = (int16_t)(f / 4 % cap::kStepsPerBar);
+            r.sv.now += 33;
+            r.ui->tick();
+        }
+        std::vector<uint16_t> px;
+        scene(r, px);
+        const auto from = px.begin() + (kAbove - kFrom) * gfx::kWidth;
+        return std::vector<uint16_t>(from, from + gfx::kWidth);
+    };
+    const std::vector<uint16_t> bare = row(-1, 0, 0.0f);
+    int bad = 0;
+    for (int flies = 0; flies < cap::kMovers; ++flies)
+        for (int pick = 0; pick < cap::kMovers; ++pick)
+            for (const float out : {-1.0f, 0.0f, 1.0f}) {
+                const std::vector<uint16_t> now = row(flies, pick, out);
+                int wide = 0;
+                for (int x = 0; x < gfx::kWidth; ++x) {
+                    const int a = now[x], b = bare[x];
+                    wide += 8 * abs((a >> 11) - (b >> 11)) + 4 * abs((a >> 5 & 63) - (b >> 5 & 63)) +
+                            8 * abs((a & 31) - (b & 31)) >=
+                        kFar;
+                }
+                if (wide >= kWide) continue;
+                printf("FAIL MOD: mover %d flies at %.0f, %d picked: its streamer is %d px wide\n", flies + 1, out,
+                       pick + 1, wide);
+                ++bad;
+            }
+    return bad;
+}
+
 int main() {
     int fails = leansWithoutAJump();
     for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkPage(Walk::Mix, k) + walkPage(Walk::Gold, k);
@@ -956,6 +998,7 @@ int main() {
     for (const ListKnob& k : kLists) fails += goesOver(k);
     for (const bool open : {false, true}) fails += aliveColour(open);
     for (const Moving& m : kMovers) fails += moved(m);
+    fails += hangs();
     for (const int page : kSamplerPages) fails += aliveSampler(page);
     for (int m = 1; m < fx::kDelayModelCount; ++m) fails += aliveMix({"MIX delays", MixPages::SendA, FX_DELAY, m});
     for (int m = 1; m < fx::kReverbModelCount; ++m) fails += aliveMix({"MIX reverbs", MixPages::SendB, FX_REVERB, m});

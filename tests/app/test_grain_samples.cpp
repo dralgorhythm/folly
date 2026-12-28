@@ -189,7 +189,7 @@ static void testPresets() {
         encodePresetFile(l, b);
     }
     b[kPresetOffValues + 2 * grain::kParams + 3] = 0x07;
-    presetWr32(b + kPresetSize - 4, presetCrc(b, kPresetSize - 4));
+    core::wr32(b + kPresetSize - 4, crc32(b, kPresetSize - 4));
     ok(parsePresetFile(b, sizeof b, got) == PresetParse::Field, "a name with a control character is refused");
     PresetRecord drum = r;   // an engine with no sample writes nothing past its values
     drum.engine = core::unit::Drum;

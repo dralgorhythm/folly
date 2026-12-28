@@ -15,7 +15,7 @@ namespace gfx::page {
 //   on the ice, or up     DEPTH off, or something is moved
 //   how it moves          light (a tone), height (PITCH), side to side (PAN), swell (LEVEL), wide (WIDTH), pushed down
 //                         (PUMP), a ring a hit (a send)
-//   the picked streamer   what it gave out, newest at the top
+//   the streamer          what the picked one gave out, newest at the top (it at rest: the first that flies)
 //   by it on the ice      who drives it when no wave does: glints a World, a post of lamps VEL or a lane's hits
 namespace {
 
@@ -164,29 +164,31 @@ void pool(Canvas& cv, int cx, int rx, float light) {
 }
 
 // Mover `i`'s streamer from `top` down to the ice, a row of 3 px for each picture past, as wide as the value was; on
-// PAN one width, `swing` px at most.
+// PAN one width, `swing` px at most. In whole art pixels and the balloon's own four cloths, and never so narrow or so
+// dark that it is lost before the trees: a mover may rest at its lowest for bars.
 void streamer(Canvas& cv, const MoverTrail& trail, int i, int top, float part, int home, int swing) {
-    constexpr uint32_t kLow = 0x7a3e46, kHigh = 0xffd884;
-    constexpr int kShades = 8;
+    constexpr uint32_t kCloth[] = {0xc8502c, 0xe87034, 0xf8a048, 0xf8d48c},
+                       kHem[] = {0x8a3428, 0xa84a2c, 0xc07038, 0xc89c64};
+    constexpr int kTones = 4, kNarrow = 3, kWider = 6;   // art pixels to each side of its middle, and more at the most
     const int rows = (kGround + 3 - top) / art::kPx, y0 = top + jr(part * 3.0f);
-    int fromY = top, wasX = 0, wasW = 0, wasS = 0;
+    int fromY = top, wasX = 0, wasHalf = 0, wasTone = 0;
     const auto flush = [&](int y) {
-        if (wasW <= 0 || y <= fromY) return;
-        const uint32_t c = mix(kHigh, kLow, wasS * 255 / kShades);
-        cv.fill(wasX, fromY, wasW, y - fromY, c);
-        if (wasW > 9) cv.fill(wasX + wasW - 3, fromY, 3, y - fromY, mix(c, 0x4a2a3a, 160));
+        if (wasHalf <= 0 || y <= fromY) return;
+        const int w = 2 * wasHalf * art::kPx;
+        cv.fill(wasX - w / 2, fromY, w, y - fromY, kCloth[wasTone]);
+        if (wasHalf > 1) cv.fill(wasX + w / 2 - art::kPx, fromY, art::kPx, y - fromY, kHem[wasTone]);
     };
     for (int r = 0; r <= rows; ++r) {
-        const float k = (float)r / (float)rows, was = trail.at(i, r), v = swing ? 0.4f : clamp01(0.5f + 0.8f * was),
-                    taper = clamp01((float)(rows - r) / 6.0f);
-        const int w = jr((5.0f + 60.0f * v) * taper), x = jr((float)home + was * (float)swing * (1.0f - k * k)) - w / 2,
-                  s = jr(v * (float)kShades), y = r ? y0 + r * art::kPx - 3 : top;
-        if (w == wasW && x == wasX && s == wasS) continue;
+        const float k = (float)r / (float)rows, was = trail.at(i, r), v = swing ? 0.4f : clamp01(0.5f + 0.5f * was);
+        const int tip = rows - r, wide = kNarrow + jr(v * kWider), half = wide < tip ? wide : tip,
+                  x = home + jr(was * (float)swing * (1.0f - k * k) / art::kPx) * art::kPx,
+                  tone = v >= 1.0f ? kTones - 1 : (int)(v * kTones), y = r ? y0 + r * art::kPx - 3 : top;
+        if (half == wasHalf && x == wasX && tone == wasTone) continue;
         flush(y);
         fromY = y;
         wasX = x;
-        wasW = w;
-        wasS = s;
+        wasHalf = half;
+        wasTone = tone;
     }
 }
 
@@ -278,7 +280,12 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     grown +=
         ((f.turnMs < 1300 && mm.reaching() != pick ? 1.0f : 0.0f) - grown) * clamp01((float)(f.nowMs - seen) * 0.012f);
     seen = f.nowMs;
-    if (c.sheet) cats(cv, c, one[pick].x, f.nowMs);
+    int trails = pick;   // whose streamer hangs: the picked one's, or with that at rest the first that flies
+    for (int i = 0; i < cap::kMovers && one[trails].lift <= 0.05f; ++i)
+        if (one[i].lift > 0.05f) trails = i;
+    if (const One& o = one[trails]; c.sheet && o.lift > 0.05f)   // behind the cats
+        streamer(cv, trail, trails, o.y + 45, part, o.home, o.kind == Moves4::Pan ? kSwing : 0);
+    if (c.sheet) cats(cv, c, one[trails].x, f.nowMs);
     for (int i = 0; i < cap::kMovers; ++i) {
         const One& o = one[i];
         const bool on = o.up > 0.02f;
@@ -311,7 +318,6 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int bx =
             o.home + jr((float)(side * 84) * (1.0f - gone)) - (gone >= 1.0f ? o.home - o.x : 0) - kBasket.w * 3 / 2;
         if (o.lift > 0.05f) {
-            if (i == pick) streamer(cv, trail, i, o.y + 45, part, o.home, o.kind == Moves4::Pan ? kSwing : 0);
             for (int s = -1; s <= 1; s += 2) {
                 cv.fill(o.x + s * 10 - 1, mouth - 4, 3, 12, 0x281e28);
                 cv.fill(o.x + s * 13 - 1, mouth + 8, 3, 12, 0x281e28);

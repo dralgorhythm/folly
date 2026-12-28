@@ -619,7 +619,7 @@ struct IndexReader {
     size_t total, off, have, pos;
     uint8_t buf[kIndexChunk];
     uint32_t crc;
-    IndexReader(PresetStorage& s, size_t n) : st(s), total(n), off(0), have(0), pos(0), crc(0xFFFFFFFFu) {}
+    IndexReader(PresetStorage& s, size_t n) : st(s), total(n), off(0), have(0), pos(0), crc(0) {}
     bool get(uint8_t* out, size_t n, bool inCrc) {
         for (size_t i = 0; i < n; ++i) {
             if (pos == have) {
@@ -631,7 +631,7 @@ struct IndexReader {
             }
             out[i] = buf[pos++];
         }
-        if (inCrc) crc = presetCrcUpdate(crc, out, n);
+        if (inCrc) crc = crc32(out, n, crc);
         return true;
     }
 };
@@ -641,9 +641,9 @@ struct IndexWriter {
     uint8_t buf[kIndexChunk];
     uint32_t crc;
     bool ok;
-    explicit IndexWriter(PresetStorage& s) : st(s), off(0), fill(0), crc(0xFFFFFFFFu), ok(true) {}
+    explicit IndexWriter(PresetStorage& s) : st(s), off(0), fill(0), crc(0), ok(true) {}
     void put(const uint8_t* d, size_t n, bool inCrc) {
-        if (inCrc) crc = presetCrcUpdate(crc, d, n);
+        if (inCrc) crc = crc32(d, n, crc);
         for (size_t i = 0; i < n && ok; ++i) {
             buf[fill++] = d[i];
             if (fill == kIndexChunk) flush();
@@ -669,7 +669,7 @@ static bool writeIndexFile(PresetStorage& st, uint32_t fp) {
         encodePresetIndexEntry(gList[i], ent);
         w.put(ent, sizeof(ent), true);
     }
-    presetWr32(tail, ~w.crc);
+    core::wr32(tail, w.crc);
     w.put(tail, sizeof(tail), false);
     w.flush();
     const bool ended = st.endIndex();
@@ -715,8 +715,8 @@ PresetOpen presetsOpen(PresetStorage& st) {
                 gList[i] = x;
             }
             uint8_t tail[4];
-            const uint32_t crc = ~rd.crc;
-            good = good && rd.get(tail, sizeof(tail), false) && crc == presetRd32(tail);
+            const uint32_t crc = rd.crc;
+            good = good && rd.get(tail, sizeof(tail), false) && crc == core::rd32(tail);
         }
         st.endIndex();
     }
