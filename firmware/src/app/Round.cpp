@@ -65,7 +65,8 @@ bool sure(const Ground& g, const StepCore& s) {
     return s.prob >= 100 && s.cond == 0 && g.rest >= energyLo(s) && g.rest <= energyHi(s);
 }
 
-Lay layOf(const Project& pj, const Ground& g) {
+// `masks`, a lane each: the steps of a bar a card on the table silences
+Lay layOf(const Project& pj, const Ground& g, const uint16_t* masks = nullptr) {
     Lay r;
     const int steps = g.bars * cap::kStepsPerBar;
     for (int l = 0; l < cap::kLanes; ++l) {
@@ -82,7 +83,8 @@ Lay layOf(const Project& pj, const Ground& g) {
                 const int i = (int)(o.place % h.len);
                 if (!stepPlays(g, l, i, false)) continue;
                 ++n;
-                if (sure(g, stepAt(g, l, i))) r.bars[l] |= (uint16_t)(1u << (p / cap::kStepsPerBar));
+                if (sure(g, stepAt(g, l, i)) && !(masks && masks[l] >> (p % cap::kStepsPerBar) & 1))
+                    r.bars[l] |= (uint16_t)(1u << (p / cap::kStepsPerBar));
             }
             n = (n + g.bars - 1) / g.bars;
         }
@@ -259,12 +261,13 @@ class Dealer {
         for (int pass = 0; pass < 2 && ok; ++pass) {
             CardTable t;
             ok = t.land(pj_, id, CardCtx{(uint8_t)g, (uint8_t)sel, pass ? nullptr : y.hits});
+            const Lay now = layOf(pj_, pj_.grounds[g], t.mask);   // its ENERGY too
             uint32_t can = 0, sounds = 0;
             for (int l = 0; l < cap::kLanes; ++l) {
                 if (in >> l & 1) can |= y.bars[l];
-                if (!pj_.sounds[l].mute && !t.mutes(l)) sounds |= y.bars[l];
+                if (!t.mutes(l)) sounds |= now.bars[l];
             }
-            ok = ok && sounds == can;
+            ok = ok && !(can & ~sounds);
             t.home(pj_);
         }
         for (int l = 0; l < cap::kLanes; ++l) pj_.sounds[l].mute = was[l];
