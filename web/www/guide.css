@@ -62,7 +62,6 @@ button.tile b{text-decoration:underline;text-underline-offset:3px;text-decoratio
 .cd{width:100%;max-width:150px;grid-row:1/3} .card b{align-self:end}
 .card b{font-size:22px;line-height:1.1}
 .card span:not(.chip){font-size:17px;line-height:1.35;display:block;margin-top:3px}
-.card.own span:not(.chip){line-height:1.6}
 .songs+.more{margin-top:18px}
 
 /* lists: a name in the hand, and what it is */
@@ -143,7 +142,7 @@ button.tile b{text-decoration:underline;text-underline-offset:3px;text-decoratio
   .tiles{grid-template-columns:repeat(5,minmax(0,1fr))} .tiles.six{grid-template-columns:repeat(6,minmax(0,1fr))}
   .cards{grid-template-columns:repeat(5,minmax(0,1fr))} .cards{gap:22px 20px} .card,.card.own div{display:block} .cd{margin-bottom:9px}
   .sides{display:grid;grid-template-columns:1fr 1fr;gap:0 60px} .side+.side{margin-top:22px}
-  .less{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .songs{grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 28px} .les.song{display:block} .guide .song>div{margin-top:9px} .inst{grid-template-columns:repeat(3,minmax(0,1fr))} .inst div{display:block} .inst .md{margin:0 0 8px}
+  .less{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .songs{grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 28px} .les.song{display:block} .guide .song>div{margin-top:9px} .guide .song.open .btn{position:absolute;margin:0} .guide .song .pic[aria-pressed=true] .btn{opacity:0} .inst{grid-template-columns:repeat(3,minmax(0,1fr))} .inst div{display:block} .inst .md{margin:0 0 8px}
 }
 @media (min-width:920px){
   .guide h1{font-size:112px} .guide h2{font-size:50px} h3.sub{font-size:33px} .big{font-size:23px}

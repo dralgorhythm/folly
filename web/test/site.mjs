@@ -195,8 +195,10 @@ async function films() {
   const playing = `[...document.querySelectorAll("video")].filter((v) => !v.paused && !v.muted).length`;
   await click(".leaf button.pic");
   await until(`${playing} === 1`, 5000, "a world's film to play");
-  await click(".les button.pic");
-  await until(`!document.querySelector(".les video").paused && ${playing} === 1`, 5000, "a lesson to play and the world to stop");
+  await click("#songs button.pic");
+  await until(`!document.querySelector("#songs video").paused && ${playing} === 1`, 5000, "a Starter to play and the world to stop");
+  await click("#lessons button.pic");
+  await until(`!document.querySelector("#lessons video").paused && ${playing} === 1`, 5000, "a lesson to play and the Starter to stop");
   await until(`!!document.querySelector(".les.open li.now")`, 5000, "the lesson's step to be marked");
   await click("button.tile");
   await until(`${playing} === 0 && !!document.querySelector("button.tile.on")`, 5000, "an engine to sound and the lesson to stop");
