@@ -170,7 +170,7 @@ The ten keys under the screen are the **lanes**, one sound each. The keys on the
 ### Lane keys
 - A lane key plays its lane and picks it, on every page. On {{key:MIX}} it only picks, and with {{key:SHIFT}} it picks without a sound.
 - **Hold** a page key and the lane keys change: steps with {{key:STEPS}}, notes with {{key:NOTES}}, chords with {{key:HARMONY}}, Grounds with {{key:HOME}}, cards with {{key:HAND}}.
-- To keep both hands free, press {{key:SHIFT}} + {{key:STEPS}}, {{key:NOTES}} or {{key:HARMONY}}, and they stay that way on every page until the same again, or {{key:HOME}}. The page you are on doesn't change. The line at the bottom always says what they are.
+- For both hands free, press {{key:SHIFT}} + {{key:STEPS}}, {{key:NOTES}} or {{key:HARMONY}}, and they stay so on every page until the same again, or {{key:HOME}}. The page doesn't change. The bottom line says what they are.
 
 ### Copy, paste, clear, print
 - {{key:COPY}}, {{key:PASTE}}, {{key:CLEAR}} and {{key:PRINT}} work on the lane you picked, on every page. To use one on another lane, hold it and tap that lane's key.
@@ -307,7 +307,7 @@ The keys only play, until you ask them to write:
 ### Record a melody
 1. Pick a lane you can spare. Press {{key:SOUNDS}}, turn {{knob:SOUNDS/ROLE}} to `LEAD`, find a sound with {{knob:SOUNDS/SCROLL}} and press {{key:OK}}. If the shelf is empty, the lane plays samples: hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}} to `PRISM` first.
 2. {{key:SHIFT}} + {{key:NOTES}} makes the lane keys its notes.
-3. Press {{key:PLAY}}, then {{key:REC}}, and play. A note lasts as long as you hold its key. You can open another page meanwhile, but {{key:HOME}} makes the keys lanes again.
+3. Press {{key:PLAY}}, then {{key:REC}}, and play. A note lasts as long as you hold its key. Other pages keep the keys notes; {{key:HOME}} makes them lanes.
 4. Press {{key:REC}} again when you like it. {{key:UNDO}} takes the notes back.
 
 ### Chords and slides

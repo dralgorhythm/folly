@@ -8,7 +8,7 @@
 {"say":"Turn COUPLING up. The fireflies start to blink together, and the hat follows them.","do":[{"knob":6,"from":0.000,"to":0.529,"on":[11,18]}],"bars":4}
 ]},
 {"name":"make-a-beat","title":"Make a beat","about":"Kick, hat and clap.","song":"NEW SONG","setup":[["key",15],["knob",4,0.01493],["key",7],["song","NEW SONG"],["key",27],["key",1]],"steps":[
-{"say":"An empty song. Tap {lane 1}, the kick, then hold {key 30} and press {key 20}.","do":[{"lane":1},{"key":20,"with":30}],"bars":0},
+{"say":"An empty song. Tap {lane 1}, the kick, and press {key 20}. Then hold {key 30} and press {key 20} again.","do":[{"lane":1},{"key":20},{"key":20,"with":30}],"bars":0},
 {"say":"The lane keys are its steps now. Put the kick on 1 and 5.","do":[{"lane":1,"on":[1]},{"lane":5,"on":[1]}],"bars":0},
 {"say":"{key 8} goes to the next eight steps. Do the same there.","do":[{"key":8,"on":[1,20]},{"lane":1,"on":[1,20]},{"lane":5,"on":[1,20]}],"bars":2},
 {"say":"Now the hat. Hold {key 30} and tap {lane 3}. Turn HITS to add hits, spread evenly.","do":[{"lane":3,"with":30},{"knob":1,"from":0.000,"to":0.438,"on":[1,20]}],"bars":2},
