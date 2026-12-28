@@ -28,7 +28,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 SRC, WWW = f"{ROOT}/web/manual", f"{ROOT}/web/www"
 SHOTS = "manual/screens"   # under web/www, one PNG per render_screens state
 NUMBERS = "no one two three four five six seven eight nine ten eleven twelve".split()
-MOST_WORDS = 29000   # on the page and in the PDF, tables and all: what keeps the manual short enough to read
+MOST_WORDS = 27800   # on the page and in the PDF, tables and all: what keeps the manual short enough to read
 NAMELESS = ("LANE UP", "LANE DOWN", "FACE BACK", "FACE ON")   # + - and the arrows do what the page says, so only the cap is shown
 POSITION = {"LEFT": "left", "TOP": "top", "MIDDLE": "middle", "RIGHT": "right"}
 esc = html.escape
@@ -266,7 +266,7 @@ class Manual:
             shot = self.shot(f"world_{w['name'].lower()}|")
             knobs = "".join(f"<li><b>{esc(k)}</b><span>{self.inline(self.words.get(k, w['name']))}</span></li>" for k in w["knobs"])
             out.append(f'<div class="side world">{shot}<div class="say"><h3 id="world-{w["name"].lower()}">{esc(w["name"])}</h3><p>{self.inline(self.words.get(w["name"], "worlds"))}</p>'
-                       f'<ul class="kl">{knobs}</ul>' + (f'<p class="dim">Channels: {esc(ends)}</p>' if chans else "") + '</div></div>')
+                       f'<ul class="kl">{knobs}</ul>' + (f'<p class="dim">Parts: {esc(ends)}</p>' if chans else "") + '</div></div>')
         return "".join(out)
 
     def named(self, section, names):
