@@ -55,18 +55,18 @@ class LowCut {
         }
     };
     float held(float s) const { return !running() || fabsf(s) < 1e-15f ? 0.0f : s; }   // a tail lands on nothing
-    void lows(const float* x, float* low, int n, int side, float band, float was);
+    void lows(const float* x, float* low, int n, int side, float was);
     float z_[4] = {};
     float g_ = 0.0f, toG_ = 0.0f, part_ = 0.0f, to_ = 0.0f;
 };
 
-__attribute__((noinline)) inline void LowCut::lows(const float* x, float* low, int n, int side, float band, float was) {
+__attribute__((noinline)) inline void LowCut::lows(const float* x, float* low, int n, int side, float was) {
     const Law k(g_);
     const float step = (part_ - was) / (float)n;
     float w = was, p = z_[2 * side], q = z_[2 * side + 1];
     for (int i = 0; i < n; ++i) {
         w += step;
-        low[i] = w * k.next(x[i], p, q, band);
+        low[i] = w * k.next(x[i], p, q, 0.0f);
     }
     z_[2 * side] = held(p);
     z_[2 * side + 1] = held(q);
@@ -89,17 +89,23 @@ __attribute__((noinline)) inline void LowCut::both(float* l, float* r, int n, fl
 
 __attribute__((noinline)) inline void LowCut::sides(float* l, float* r, int n, float glide) {
     each(n, glide, [&](int at, int m, float was) {
-        float low[kStretch];
-        for (int i = 0; i < m; ++i) low[i] = 0.5f * (l[at + i] - r[at + i]);
-        lows(low, low, m, 0, kWhole, was);
-        for (int i = 0; i < m; ++i) l[at + i] -= low[i], r[at + i] += low[i];
+        const Law k(g_);
+        const float step = (part_ - was) / (float)m;
+        float w = was, p = z_[0], q = z_[1];
+        for (int i = at; i < at + m; ++i) {
+            w += step;
+            const float low = w * k.next(0.5f * (l[i] - r[i]), p, q, kWhole);
+            l[i] -= low;
+            r[i] += low;
+        }
+        z_[0] = held(p), z_[1] = held(q);
     });
 }
 
 __attribute__((noinline)) inline void LowCut::take(float* l, float* r, float* lowL, float* lowR, int n, float glide) {
     each(n, glide, [&](int at, int m, float was) {
-        lows(l + at, lowL + at, m, 0, 0.0f, was);
-        lows(r + at, lowR + at, m, 1, 0.0f, was);
+        lows(l + at, lowL + at, m, 0, was);
+        lows(r + at, lowR + at, m, 1, was);
         for (int i = at; i < at + m; ++i) l[i] -= lowL[i], r[i] -= lowR[i];
     });
 }
