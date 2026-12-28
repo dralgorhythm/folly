@@ -324,6 +324,7 @@ jobs:
           node web/test/banks.cjs
           node web/test/samples.cjs
       - name: Site in headless Chrome
+        timeout-minutes: 8   # it takes under 3; a start that stood still and a fresh one add 1
         env:
           NEMESIS_NO_DOWNLOADS: "1"
         run: |

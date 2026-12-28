@@ -16,9 +16,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let checks = 0, fails = 0;
 const ok = (c, m) => { ++checks; if (!c) { ++fails; console.log("FAIL", m); } };
 
-const port = 9800 + Math.floor(Math.random() * 150);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nemesis-site-"));
-const chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--disable-gpu", "--no-sandbox", `--remote-debugging-port=${port}`, `--user-data-dir=${tmp}/prof`, "--autoplay-policy=no-user-gesture-required", "--mute-audio", "--window-size=1400,950", "about:blank"], { stdio: "ignore" });
+let port, chrome;
+function start() {
+  port = 9800 + Math.floor(Math.random() * 150);
+  chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--disable-gpu", "--no-sandbox", `--remote-debugging-port=${port}`, `--user-data-dir=${tmp}/prof${port}`, "--autoplay-policy=no-user-gesture-required", "--mute-audio", "--window-size=1400,950", "about:blank"], { stdio: "ignore" });
+}
 let ws, id = 0;
 const pending = new Map(), problems = [], dialogs = [];
 let leavePage = true;
@@ -34,7 +37,18 @@ async function ev(e) {
   if (r.exceptionDetails) throw new Error("in the page: " + (r.exceptionDetails.exception?.description || r.exceptionDetails.text) + "\n  " + e);
   return r.result.value;
 }
-const until = async (e, ms = 8000, what = e) => { const t0 = Date.now(); for (;;) { if (await ev(e)) return true; if (Date.now() - t0 > ms) { ok(false, "timed out waiting for: " + what); return false; } await sleep(40); } };
+// an answer can be lost while one page takes the place of another: each question has 3 s, and a lost one is named and asked again (three times at most)
+const until = async (e, ms = 8000, what = e) => {
+  const t0 = Date.now();
+  for (let lost = 0; ;) {
+    let late;
+    const r = await Promise.race([ev(e), new Promise((r) => { late = setTimeout(r, 3000, "late"); })]).finally(() => clearTimeout(late));
+    if (r === "late") console.log("no answer in 3 s to: " + what);
+    else if (r) return true;
+    if (r === "late" ? ++lost === 3 : Date.now() - t0 > ms) { ok(false, "timed out waiting for: " + what); return false; }
+    await sleep(40);
+  }
+};
 // `kept`: with what the page kept there the last time; else as a first visit (web/www/keep.js)
 async function goto(page, kept = false, firstVisit = false) {
   if (!kept && page === "online.html") {
@@ -46,7 +60,7 @@ async function goto(page, kept = false, firstVisit = false) {
   problems.length = 0; await ev("window.__leaving = 1"); await call("Page.navigate", { url: new URL(page, base).href }); await until("!window.__leaving && document.readyState === 'complete'"); }   // (the mark goes with the old page: its readyState says nothing about the new one)
 // after a click that leaves the page: the new page is the one asked for and has loaded (its menu comes from site.js, at the end of the body: on a slow
 // host the address changes well before it is there, #62)
-const landed = (page) => until(`location.pathname.endsWith(${JSON.stringify(page)}) && document.readyState === "complete"`, 8000, "landing on " + page);
+const landed = (page) => until(`location.pathname.endsWith(${JSON.stringify(page)}) && document.readyState === "complete"`, 8000, "landing on " + (page || "the start page"));
 async function viewport(w, h, mobile = false) { await call("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: mobile ? 2 : 1, mobile }); }
 async function shot(name) { if (!shots) return; await sleep(200); const r = await call("Page.captureScreenshot", { format: "png" }); fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, name + ".png"), Buffer.from(r.data, "base64")); }
 async function centre(sel) {
@@ -586,7 +600,7 @@ async function attach(id) {
   goto.was = null;   // (the script it runs first belongs to the tab before)
   tabId = id;
   ws = new WebSocket(`ws://127.0.0.1:${port}/devtools/page/${id}`);
-  await new Promise((r) => (ws.onopen = r));
+  await new Promise((r, no) => { ws.onopen = r; setTimeout(() => no(new Error("Chrome did not open its tab in 10 s")), 10000); });
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
     if (d.id && pending.has(d.id)) { const p = pending.get(d.id); pending.delete(d.id); d.error ? p.rej(new Error(JSON.stringify(d.error))) : p.res(d.result); }
@@ -604,15 +618,26 @@ async function freshTab() {
   await call("Target.closeTarget", { targetId: old });
 }
 
+// A cold Chrome on a CI runner can take well over 10 s to answer. One that has stood still at its start takes the connection and never answers: hence a
+// limit on each question.
+async function firstTab() {
+  const t0 = Date.now();
+  while (Date.now() - t0 < 30000 && chrome.exitCode === null) {
+    try {
+      const tab = (await (await fetch(`http://127.0.0.1:${port}/json`, { signal: AbortSignal.timeout(5000) })).json()).find((t) => t.type === "page");
+      if (tab) return attach(tab.id);
+    } catch {}
+    await sleep(200);
+  }
+  throw new Error(chrome.exitCode !== null ? `Chrome exited (${chrome.exitCode}) before its debug port opened` : `Chrome's debug port ${port} did not answer in 30 s`);
+}
+
 (async () => {
-  let targets;
-  // a cold Chrome on a fresh CI runner can take well over 10 s to open its debug port (PR #106): wait up to 30 s, and say which it was
-  for (let k = 0; k < 150 && chrome.exitCode === null; k++) { try { targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (targets.find((t) => t.type === "page")) break; } catch {} await sleep(200); }
-  const tab = targets?.find((t) => t.type === "page");
-  if (!tab) throw new Error(chrome.exitCode !== null ? `Chrome exited (${chrome.exitCode}) before its debug port opened` : `Chrome's debug port ${port} did not open in 30 s`);
-  await attach(tab.id);
+  start();
+  try { await firstTab(); } catch (e) { console.log(e.message + ": a fresh start"); chrome.kill("SIGKILL"); start(); await firstTab(); }
   for (const [name, fn] of [["start", startPage], ["online", onlinePage], ["lesson", lessonPage], ["kept", keptPage], ["hands", () => hands({ root, call, ev, ok, goto, viewport, freshTab })], ["export", exportPanel], ["install", installPage], ["manual", manualPage], ["credits", creditsPage]]) {
     if (only && only !== name) continue;
+    console.log("page: " + name);   // the last one named is where a run stood still
     try { await fn(); } catch (e) { ok(false, name + " page stopped: " + e.message); }
   }
   console.log(checks + " checks, " + fails + " failed");
