@@ -71,7 +71,8 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStar
 
 // ---- the Worlds, with the Starter that plays each
 const starters = cards.filter((c) => c.suit === "starter");
-const plays = facts.worlds.filter((w) => w.knobs.every(Boolean));   // (not Transport: it has readings only)
+const place = (w, at = Object.keys(words.worlds).indexOf(w.name)) => at < 0 ? facts.worlds.length : at;   // in the order of words.mjs, a new one last
+const plays = facts.worlds.filter((w) => w.knobs.every(Boolean)).sort((a, b) => place(a) - place(b));   // (not Transport: it has readings only)
 known("World", plays.map((w) => w.name), words.worlds);
 const starterOf = (name) => read(`web/film/world-${slug(name)}.film`).match(/^starter (.+)$/m)?.[1];
 const world = (w) => {
@@ -141,7 +142,7 @@ Object.assign(count, {
 });
 Object.assign(count, { khz: count.rate / 1000, ms: (count.block * 1000 / count.rate).toFixed(2) });
 const make = {
-  d: (a) => D[a]().replace(/\{\{face:([A-Z ]+)\}\}/g, (_, k) => face(k)), chip,
+  d: (a) => D[a]().replace(/\{\{face:([A-Z ]+)\}\}/g, (_, k) => face(k)),   // (no keys in the page itself: it says what a thing is, not where to press)
   n: (a) => (count[a] ?? facts.numbers[a])?.toLocaleString("en") ?? wrong.push(`page.html asks for a number ${a}`),
   worlds: () => plays.map(world).join("\n"),
   engines: () => engines.map(engine).join("") + next,

@@ -1,5 +1,5 @@
 #pragma once
-// What the site says about a key, played as the manual is (ManualPlay.h): the start page (web/guide), the line under
+// What the site says about a key, played as the manual is (ManualPlay.h): the start page (web/guide: its keys), the line under
 // the panel of Online Folly (web/www/panel.js) and the README. A line that is new, moved or gone stops here, and so
 // does one the instrument no longer does.
 #include <regex>
@@ -41,14 +41,8 @@ void readTheSite() {
     captions("the start page's keys",
              between(words, "export const left", "\n};") + between(words, "export const right", "\n};"),
              "\"?([A-Z][A-Z ]*)\"?: \\[\"[^\"]*\", \"([^\"]*)\"");
-    ManualChapter start{"the start page", {}}, readme{"the README", {}};
-    std::istringstream page(webFile("guide/page.html")), front(webFile("../README.md"));
-    for (std::string line; std::getline(page, line);) {
-        ManualLine l{line, {}};
-        for (size_t a = line.find("{{chip:"); a != std::string::npos; a = line.find("{{chip:", a + 2))
-            l.names.push_back("key:" + line.substr(a + 7, line.find("}}", a) - a - 7));
-        if (!l.names.empty() || line.find("Hold ") != std::string::npos) start.lines.push_back(l);
-    }
+    ManualChapter readme{"the README", {}};
+    std::istringstream front(webFile("../README.md"));
     static const std::regex key("\\b(TEMP|PRINT|SHIFT|KNOBS|HAND|WORLD|FILL|SOUNDS|STEPS|NOTES|HARMONY)\\b");
     for (std::string line; std::getline(front, line);) {
         ManualLine l{line, {}};
@@ -56,7 +50,6 @@ void readTheSite() {
             l.names.push_back("key:" + (*m)[1].str());
         if (!l.names.empty()) readme.lines.push_back(l);
     }
-    manual().push_back(start);
     manual().push_back(readme);
 }
 
@@ -542,21 +535,6 @@ void playStartKeys() {
     golden(r, "MIX");
 }
 
-void playStartPage() {
-    Reader r("the start page");
-    makeDemo(*r.pj);
-    r.at("Colour</h3>");
-    opens(r, "COLOUR", "FILTER");
-    r.at("Effects</h3>");
-    r.press("FX");
-    r.is(r.ui->faces() == 3, "three places");
-    r.press("HOME");
-    r.at("Its place in the mix");
-    opens(r, "MIX", "PAN");
-    r.at("The whole mix</h3>");
-    golden(r, "MIX");
-}
-
 void playReadme() {
     Reader r("the README");
     r.at("**Wreck it**");
@@ -569,7 +547,6 @@ void playTheSite() {
     readTheSite();
     playOnlineKeys();
     playStartKeys();
-    playStartPage();
     playReadme();
 }
 
