@@ -313,19 +313,11 @@ __attribute__((noinline)) void toneBlock(Layer& s, const float* e, float g, floa
 
 // Out of line, as toneBlock: loops this long run as fast from cached flash, and renderLayer sits in ITCM.
 template <int kMode>
-__attribute__((noinline)) void noiseBlock(Layer& s, const float* e, float g, float* buf, int m) {
-    const float a1 = s.c.a1, a2 = s.c.a2, a3 = s.c.a3, k = s.c.k;
-    float ic1 = s.svf.ic1, ic2 = s.svf.ic2;
+__attribute__((noinline)) DBOY_UNFUSED void noiseBlock(Layer& s, const float* e, float g, float* buf, int m) {
+    lean::SvfRun f(s.svf, s.c);
     uint32_t rng = s.rng;
-    for (int j = 0; j < m; ++j) {
-        const float x = white(rng), v3 = x - ic2;
-        const float v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
-        ic1 = 2.0f * v1 - ic1;
-        ic2 = 2.0f * v2 - ic2;
-        buf[j] += g * e[j] * (kMode == kNoiseLp ? v2 : kMode == kNoiseBp ? v1 : x - k * v1 - v2);
-    }
-    s.svf.ic1 = ic1;
-    s.svf.ic2 = ic2;
+    for (int j = 0; j < m; ++j) buf[j] += g * e[j] * f.tick(white(rng), kMode - kNoiseLp);
+    f.keep(s.svf);
     s.rng = rng;
 }
 

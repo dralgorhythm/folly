@@ -10,6 +10,7 @@
 #include "audio/Sounds.h"
 #include "audio/StealFade.h"
 #include "core/Capacity.h"
+#include "lean/LeanDsp.h"
 
 // The sampler: each lane plays its own mono 16-bit sample from SDRAM. Audio interrupt only; never allocates.
 namespace audio {
@@ -110,7 +111,8 @@ class Sampler {
         float env = 0, fadeStep = 0;
         float sweepT = 0;   // seconds since the start, for the cutoff sweep
         float sweepOct = 0;   // octaves from the cutoff to its peak
-        float g = 0, k = 0, a1 = 1, a2 = 0, a3 = 0, ic1 = 0, ic2 = 0;
+        lean::SvfCoef coef = {1, 0, 0, 0};
+        lean::Svf filter;
         float attackStep = 1, decayK = 0, releaseK = 0, oneShotK = 0, levels = 0, holdInc = 1;
         double tail = 0;   // a one-shot's own release starts this many frames before its region ends
         // START or END stops it inside the sample: a gated hit, or one still in its attack, gets that release too

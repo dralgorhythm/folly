@@ -1555,11 +1555,9 @@ __attribute__((noinline)) float bodyLoop(Voice& v, const Patch& P, int mode, con
                                          float* __restrict out) {
     return bodyRun<kType, kKnee>(v, P, mode, in, out);
 }
-// The low-pass most voices play, never fused: a fused multiply-add keeps the M7 waiting for its sum, and this filter's
-// sums follow each other (16 samples: 701 cycles fused, 524 apart; the ladder above is as fast fused).
-__attribute__((noinline, optimize("O2", "fp-contract=off"))) float lowPassLoop(Voice& v, const Patch& P,
-                                                                               const float* __restrict in,
-                                                                               float* __restrict out) {
+// The low-pass most voices play (the ladder is as fast fused)
+__attribute__((noinline)) DBOY_UNFUSED float lowPassLoop(Voice& v, const Patch& P, const float* __restrict in,
+                                                         float* __restrict out) {
     return bodyRun<kLp, false>(v, P, kLp, in, out);
 }
 template <int kType>

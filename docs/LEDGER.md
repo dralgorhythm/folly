@@ -152,7 +152,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.reverb.size | 6215 | the same, SIZE turning without a pause |
 | fx.duck | 765 | one ducked fader, a start in every block |
 | fx.pump | 1756 | PUMP with FOLLOW up, and one ducked fader |
-| fx.punch | 2355 | PUNCH: its filter in stereo, half way down |
+| fx.punch | 2475 | PUNCH: its filter in stereo, half way down |
 | fx.punch.rec | 1181 | PUNCH holding REPEAT at the centre: it records the mix |
 | fx.punch.repeat | 1493 | REPEAT looping a sixteenth |
 | fx.punch.stop | 3772 | TAPE stopping over a half note |
@@ -204,7 +204,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | pool.tailrung | 24152 | 24 quiet voices ranked and two ended; worst block |
 | engine.drum.snare | 3486 | SNARE, one voice struck every 64 blocks |
 | engine.drum.kick | 2589 | KICK, as above |
-| colour.busy | 1860 | COLOUR on a mono lane: filter, envelope, drive |
+| colour.busy | 1981 | COLOUR on a mono lane: filter, envelope, drive |
 | colour.drift | 2383 | the same with DRIFT at full |
 | colour.locks | 1896 | FILTER and PAN locks on ten lanes in one block |
 | world.fireflies | 5054 | Flams, 8 flies: one tick |
@@ -270,7 +270,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | mover.notes | 25421 | one PRISM lane, six notes, two movers on EACH NOTE |
 | mover.chord | 23479 | the same six struck at once |
 | lane.slide | 24875 | those six, each on a glide of its own |
-| mover.colour | 27723 | FILTER, LEVEL and PAN of ten lanes on movers |
+| mover.colour | 28923 | FILTER, LEVEL and PAN of ten lanes on movers |
 | song.land | 9867 | the interrupt's half of a plain song change |
 | song.land.most | 39732 | the same with every map, phrase, step and lock in use |
 | song.land.ground | 27635 | the same without a card on the first slot |
@@ -288,10 +288,10 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | screen.page | 7021990 | one page opening, in the main loop: not a block |
 | engine.compile | 1866 | the dearest `compile()` without `kDearCompile` |
 | engine.compile.dear | 12820 | the same for engines marked `kDearCompile` |
-| sampler.voice | 4436 | KICK_808, both filters on, the low pass sweeping |
+| sampler.voice | 4202 | KICK_808, both filters on, the low pass sweeping |
 | sampler.grit | 6859 | the same with GRIT |
-| sampler.fine | 5962 | sampler.voice a fifth up, read twice a sample |
-| sampler.bend | 4527 | sampler.voice bent a semitone |
+| sampler.fine | 5375 | sampler.voice a fifth up, read twice a sample |
+| sampler.bend | 4277 | sampler.voice bent a semitone |
 | sampler.noteon | 6611 | four sampled lanes' notes starting in one block |
 | engine.string | 4231 | PIPE, one lane struck every 8 blocks |
 | engine.prism.va | 5170 | VA: SAW BASS, one lane struck every 8 blocks |
