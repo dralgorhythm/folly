@@ -92,6 +92,61 @@ void goesThrough() {
     }
 }
 
+// Its lane keys strike, as on every page of one lane; MIX and EQ only pick. Stopped, its picture moves as the note
+// sounds.
+void scopePlaysByHand() {
+    static uint8_t arena[gfx::kFrameArenaBytes];
+    for (const int page : {(int)MixPages::Theatre, (int)MixPages::Scope, (int)MixPages::LaneEq}) {
+        Rig r;
+        r.sv.readsWork = false;
+        r.mixPage(page);
+        r.ui->layerDown(3);
+        r.ui->layerUp(3);
+        LiveHit h;
+        ok(r.ui->sel() == 3 && r.tp.live.pop(h) == (page == MixPages::Scope),
+           "a lane key on page " + std::to_string(page) + " of MIX");
+    }
+    Rig r;
+    r.sv.readsWork = false;
+    r.mixPage(MixPages::Scope);
+    const int lane = r.ui->sel();
+    const auto land = [&] {   // art pixels that differ over the water from the last look
+        static std::vector<uint16_t> was((size_t)gfx::kWidth * 249), now(was.size());
+        gfx::Canvas cv(arena, sizeof arena);
+        gfx::drawScreen(cv, *r.ui);
+        cv.raster(now.data(), 0, 249);
+        int n = 0;
+        for (size_t i = 0; i < now.size(); ++i) n += now[i] != was[i];
+        was = now;
+        return n / 9;
+    };
+    const auto wait = [&](int ms) {
+        const uint32_t from = r.ui->revision();
+        for (int i = 0; i < ms; i += 11) {
+            r.sv.now += 11;
+            r.ui->tick();
+            if (i % 33) continue;
+            gfx::Canvas cv(arena, sizeof arena);
+            gfx::drawScreen(cv, *r.ui);
+        }
+        return r.ui->revision() - from;
+    };
+    wait(6000);
+    land();
+    wait(500);
+    ok(land() == 0, "stopped and silent, SCOPE lies still");
+    r.tp.hitAtMs[lane] = r.tp.handAtMs[lane] = r.sv.now;
+    r.sv.active[lane] = 1;
+    r.sv.laneNow[lane] = 0.5f;
+    ok(wait(500) > 10, "a note by hand draws it again and again");
+    const int moved = [&] {
+        land();
+        wait(300);
+        return land();
+    }();
+    ok(moved > 60, "and its land moves: " + std::to_string(moved) + " art px");
+}
+
 // In two bars whatever the Ground's length: on one of a bar, step 9 of the second time round is half the page further
 // on
 void crossesInTwoBars() {
@@ -567,6 +622,7 @@ int main() {
     bothEqs();
     goesThrough();
     crossesInTwoBars();
+    scopePlaysByHand();
     aModelStartsAtOff();
     everyValueHasAKnob();
     models();
