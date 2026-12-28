@@ -4380,7 +4380,7 @@ void testCard() {
     testSessionLeavesARelease({"K21", "K21B", "PLAY"});
     testSessionLeavesARelease({"K21", "PLAY"});
     testSessionLeavesARelease({"K21B", "PLAY"});
-    testSessionLeavesARelease({"K22", "PLAY"});
+    testSessionLeavesARelease({"K23", "PLAY"});
     testHandsComeAfterTheCables();
     testHandsHaveTheirOwnFolder();
     testDamagedCard();
