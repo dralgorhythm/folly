@@ -77,6 +77,6 @@ static void engine(const EngineDesc& d) {
 
 int main() {
     for (int i = 0; i < count(); ++i) engine(*at(i));
-    std::printf("listen law: %d checks, %d failed\n", gChecks, gFail);
-    return gFail ? 1 : 0;
+    std::printf("listen law: %d checks, %d failed\n", checks, fails);
+    return fails ? 1 : 0;
 }

@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "../core/Check.h"
 #include "app/Cards.h"
 #include "app/Energy.h"
 #include "app/Round.h"
@@ -22,17 +23,6 @@ namespace {
 
 using app::Project;
 using core::LandKind;
-
-int fails = 0;
-#define CHECK(c, ...) \
-    do { \
-        if (!(c)) { \
-            ++fails; \
-            printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); \
-            printf(__VA_ARGS__); \
-            printf("\n"); \
-        } \
-    } while (0)
 
 constexpr uint32_t kRate = 44100;
 constexpr int kNumbers = 99, kPlayed = 12;   // dealt; played through
@@ -332,6 +322,5 @@ int main(int argc, char** argv) {
     app::makeProject(pj, nullptr);
     app::rowSlotInsert(pj, 0, 3);
     CHECK(!app::dealRound(pj, 1) && pj.rowLen == 1 && pj.row[0].ground == 3, "an empty project keeps its song");
-    printf("%s\n", fails ? "FAILED" : "ok");
-    return fails != 0;
+    return done();
 }

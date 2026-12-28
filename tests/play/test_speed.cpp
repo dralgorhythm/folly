@@ -9,6 +9,7 @@
 #include <random>
 #include <vector>
 
+#include "../core/Check.h"
 #include "app/HitRing.h"
 #include "app/Print.h"
 #include "app/Sequencer.h"
@@ -16,17 +17,6 @@
 
 namespace {
 using namespace app;
-
-int fails = 0;
-#define CHECK(c, ...) \
-    do { \
-        if (!(c)) { \
-            ++fails; \
-            printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); \
-            printf(__VA_ARGS__); \
-            printf("\n"); \
-        } \
-    } while (0)
 
 constexpr uint32_t kRate = 44100;
 constexpr int kStep = cap::kTicksPerStep, kBar = core::kTicksPerBar, kLane = 2;
@@ -330,6 +320,5 @@ int main() {
     testPlayhead();
     testCard();
     testKept();
-    printf("speed: %d failed\n", fails);
-    return fails ? 1 : 0;
+    return done();
 }

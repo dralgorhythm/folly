@@ -7,23 +7,14 @@
 #include <string>
 #include <vector>
 
+#include "../core/Check.h"
 #include "GrooveProxy.h"
+#include "HitGolden.h"
 #include "RingingBounds.h"
 #include "gfx/Canvas.h"
 #include "worlds/Registry.h"
 #include "worlds/Ringing.h"
 #include "worlds/WorldHost.h"
-
-static int g_fail = 0;
-#define CHECK(c, ...) \
-    do { \
-        if (!(c)) { \
-            ++g_fail; \
-            printf("FAIL %s:%d: ", __FILE__, __LINE__); \
-            printf(__VA_ARGS__); \
-            printf("\n"); \
-        } \
-    } while (0)
 
 using namespace worlds;
 using groove::Hits;
@@ -432,55 +423,7 @@ static void testFaces() {
     printf("  faces: %zu B of commands per frame (both)\n", used);
 }
 
-static uint64_t hashOf(const Hits& hs) {
-    uint64_t x = 1469598103934665603ull;
-    auto mix = [&](uint32_t v) {
-        for (int i = 0; i < 4; ++i) {
-            x ^= (v >> (8 * i)) & 255;
-            x *= 1099511628211ull;
-        }
-    };
-    for (const groove::Hit& h : hs) {
-        mix(h.tick);
-        mix((uint32_t)h.channel << 24 | h.vel << 16 | h.value << 8 | h.rank);
-    }
-    return x;
-}
-
-static void testGoldens(const char* path) {
-    std::string now;
-    for (int p = 0; p < ringing::kPresets; ++p)
-        for (uint8_t mischief : {(uint8_t)0, (uint8_t)48})
-            for (uint32_t seed : kSeeds) {
-                const Run r = run(preset(p), seed, bounds::kBars * kTicksPerBar, mischief);
-                char line[128];
-                snprintf(line, sizeof line, "%s|%u|%u|%zu|%016llx\n", name(p), mischief, seed, r.hits.size(),
-                         (unsigned long long)hashOf(r.hits));
-                now += line;
-            }
-    if (getenv("DBOY_UPDATE_GOLDEN")) {
-        FILE* f = fopen(path, "wb");
-        CHECK(f, "cannot write %s", path);
-        if (f) {
-            fputs(now.c_str(), f);
-            fclose(f);
-        }
-        printf("  wrote %s\n", path);
-        return;
-    }
-    std::string want;
-    if (FILE* f = fopen(path, "rb")) {
-        char b[4096];
-        size_t n;
-        while ((n = fread(b, 1, sizeof b, f)) > 0) want.append(b, n);
-        fclose(f);
-    }
-    CHECK(now == want, "hit goldens differ from %s; got:\n%s", path, now.c_str());
-}
-
 int main() {
-    std::string golden = __FILE__;
-    golden = golden.substr(0, golden.find_last_of('/') + 1) + "golden/ringing_hits.golden";
     testKnobMaps();
     testCourses();
     testSpacing();
@@ -497,7 +440,8 @@ int main() {
     testReadingsMove();
     testRegistry();
     testFaces();
-    testGoldens(golden.c_str());
-    printf(g_fail ? "ringing: %d FAILED\n" : "ringing: all passed\n", g_fail);
-    return g_fail ? 1 : 0;
+    groove::testGolden(ringing::kDesc, kSeeds, [](int p, uint32_t seed, uint8_t mischief) {
+        return run(preset(p), seed, bounds::kBars * kTicksPerBar, mischief).hits;
+    });
+    return done();
 }

@@ -10,27 +10,19 @@
 #include <string>
 #include <vector>
 
+#include "../core/Check.h"
 #include "../core/IdList.h"
 #include "EngineHost.h"
 #include "engines/Engine.h"
 
 using enginehost::kSr;
 
-static int gFail = 0, gChecks = 0;
-#define CHECK(cond) \
-    do { \
-        ++gChecks; \
-        if (!(cond)) { \
-            ++gFail; \
-            std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); \
-        } \
-    } while (0)
 #define CHECK_IN(x, lo, hi, what) \
     do { \
-        ++gChecks; \
+        ++checks; \
         const double v_ = (x); \
         if (!(v_ >= (lo) && v_ <= (hi))) { \
-            ++gFail; \
+            ++fails; \
             std::printf("FAIL %s:%d  %s = %g, bound [%g, %g]\n", __FILE__, __LINE__, what, v_, (double)(lo), \
                         (double)(hi)); \
         } \

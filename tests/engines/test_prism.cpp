@@ -1193,6 +1193,5 @@ int main() {
     testSubInv();
     testFilter2();
     testGrit();
-    std::printf("prism: %d checks, %d failed\n", gChecks, gFail);
-    return gFail ? 1 : 0;
+    return done();
 }

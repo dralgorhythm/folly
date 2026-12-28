@@ -119,6 +119,5 @@ void one(const EngineDesc& d) {
 
 int main() {
     for (int i = 0; i < count(); ++i) one(*at(i));
-    std::printf("bend: %d checks, %d failed\n", gChecks, gFail);
-    return gFail ? 1 : 0;
+    return done();
 }
