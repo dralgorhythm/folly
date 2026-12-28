@@ -61,10 +61,10 @@ int quietest(const State& s) {
     return best;
 }
 
-// The first alone is rank 0; the next two, and any at a quarter of the shock or more, are 1; to an eighth, 2.
+// The first alone is rank 0; the next two, and any at 3/8 of the shock or more, are 1; to a sixth, 2.
 uint8_t rankOf(int echo, uint32_t vel, uint32_t shock) {
     if (!echo) return 0;
-    return echo <= kTail || vel * 4 >= shock ? 1 : vel * 8 >= shock ? 2 : 3;
+    return echo <= kTail || vel * 8 >= shock * 3 ? 1 : vel * 6 >= shock ? 2 : 3;
 }
 
 // A louder echo lands on `ch` too soon after pulse i's for both to sound: the louder one plays.

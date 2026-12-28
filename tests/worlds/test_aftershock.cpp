@@ -330,6 +330,24 @@ static void testEveryPartAtGround() {
             }
 }
 
+// Each Energy above BREAK gives TAIL more hits, until the heard lane's rolls leave no gap to fill.
+static void testEnergyFillsTheTail() {
+    for (int p = 0; p < aftershock::kPresets; ++p)
+        for (Tick every : {kTicksPerBeat, 2 * kTicksPerBeat, kTicksPerBar}) {
+            Input in;
+            for (Tick t = 0; t < (Tick)bounds::kBars * kTicksPerBar; t += every) in.push_back({t, 100});
+            const Run r = run(preset(p), kSeeds[0], bounds::kBars, in);
+            int at[cap::kRanks] = {};
+            for (const groove::Hit& h : r.hits)
+                for (int e = 0; e < cap::kRanks; ++e)
+                    at[e] += h.channel == aftershock::kTail && sounds((uint8_t)h.rank, (uint8_t)e);
+            const bool full = every == kTicksPerBeat;
+            CHECK(!at[0] && at[1] && at[2] * 4 >= at[1] * 5 && (full || at[3] * 5 >= at[2] * 6),
+                  "%s, a shock every %u ticks: TAIL has %d, %d, %d, %d hits from BREAK to PEAK", name(p), every, at[0],
+                  at[1], at[2], at[3]);
+        }
+}
+
 // Where two rolls meet on TAIL the louder echo plays, also when it is the one a little later.
 static void testLouderEchoPlays() {
     const uint8_t* k = preset(aftershock::kCorridor);
@@ -463,6 +481,7 @@ int main() {
     testCycleLoops();
     testRanks();
     testEveryPartAtGround();
+    testEnergyFillsTheTail();
     testLouderEchoPlays();
     testPulseLimit();
     testLookahead();
