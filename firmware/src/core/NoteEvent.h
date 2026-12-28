@@ -25,7 +25,7 @@ struct NoteEvent {
     uint8_t rank;   // 0..cap::kRanks-1; Energy cuts the highest first
     uint8_t value;   // 0..127, which a LISTEN can route
     Origin origin;
-    uint8_t ratchet;   // the step is split into; 1 = plain
+    uint8_t ratchet;   // hits the step is split into; 1 = plain
     uint8_t slot;   // the world slot for Origin::World, else 0
     int8_t detune;   // cents: DRIFT's pitch offset. Every pitched engine reads it in start()
 };

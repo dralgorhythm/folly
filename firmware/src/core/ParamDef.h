@@ -48,7 +48,7 @@ struct ParamDef {
     int16_t lo, hi, def;
     Display show;
     uint8_t flags;   // ParamFlag
-    const char* const* list;   // Display::List: hi - lo + 1 of them; else null
+    const char* const* list;   // Display::List: hi - lo + 1 names; else null
 };
 
 }   // namespace core

@@ -111,7 +111,7 @@ struct WorldOut {
     uint16_t readings[cap::kReadings];   // 0..65535 read as 0..1; written every tick
 };
 
-// frozen; a knob's ParamId is {unit, knob index}. Additions are additive
+// frozen; a knob's ParamId is {unit, knob index}. A new member goes last
 struct WorldKnob {
     const char* name;
     uint8_t def;
@@ -124,7 +124,7 @@ struct WorldRect {
 // here: a field is added at the end, never moved, retyped or removed.
 struct FaceIn {
     const void* st;   // the state copy
-    const uint8_t* knobs;   // as the world ticks them
+    const uint8_t* knobs;   // kKnobs, as the world ticks them
     uint16_t readings[cap::kReadings];   // the last tick's
     // where the loop is, 0..65535: CYCLE's bars, or the 4-bar phrase while CYCLE is off
     uint16_t cycle;
@@ -215,7 +215,7 @@ struct WorldDesc {
 
 // What `ride` answers (provisional, as RIDE is). 0 is the lane as written, so a world that sends everything home is
 // right in a Ground of any length.
-constexpr int kRideSteps = 2 * cap::kStepsPerBar;   // the Ground's current two bars
+constexpr int kRideSteps = 2 * cap::kStepsPerBar;   // the window: the Ground's current two bars
 // how far round that window from the clock's own step the step to read is, 0 .. kRideSteps-1
 constexpr uint16_t kRideStep = 0x01f;
 // a loop on the song's clock (SLICE MODE SYNC) plays this step backwards; single hits have nothing to turn

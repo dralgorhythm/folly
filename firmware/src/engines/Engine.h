@@ -90,7 +90,7 @@ struct HitCtx {
 
 // kMono: render() gets r == nullptr.
 // kDecaysHeld: the sound decays while its key is down (struck or plucked), so when a voice must be taken a held one is
-// ranked by level() like a released one. Without it an engine must sustain under a held gate.
+// ranked by level() like a released one. Without it the host takes it to sustain.
 // kDearCompile: compile() takes a few hundredths of a block, not under one: the instrument leaves room for it
 // (EngineLanes::compileUnits).
 // kBends: the engine answers ModIn::bend. STRING can't: the strike sets its waveguide's length.
@@ -151,9 +151,9 @@ struct EngineDesc {
     // The host knows TUNE by its name: call no other knob that; an engine may have none. With Display::Pitch it
     // transposes the whole sound: 600 plays a note as written, every 120 is an octave. For a sound that follows the key
     // or the chord the host brings it to a whole octave and counts those octaves in where the lane's notes lie
-    // (app/Params.cpp tuneToC, app::tunedBy). MOD held and TUNE turned aims a mover at PITCH where the engine has
-    // kBends, unless a listen point holds that knob (app/UiMovers.cpp).
-    // pages: a key's faces in list order (EXCITE, BODY first). The host owns the COLOUR page.
+    // (app/Params.cpp tuneToC, app::tunedBy). Whatever it shows, MOD held and TUNE turned aims a mover at PITCH where
+    // the engine has kBends, unless a listen point holds that knob (app/UiMovers.cpp). pages: a key's faces in list
+    // order (EXCITE, BODY first). The host owns the COLOUR page.
     const PageDef* pages;
     uint8_t nPages;
     uint16_t patchBytes;   // <= cap::kPatchBytes
@@ -178,7 +178,7 @@ struct EngineDesc {
     // voice still sounding.
     uint32_t (*render)(void* const* voices, int nv, const void* patch, const ModIn&, float* l, float* r, int n);
     float (*cost)(const void* patch);   // voice units, for the governor and the meter
-    void (*shed)(void* patch, uint16_t mask);
+    void (*shed)(void* patch, uint16_t mask);   // `mask`: the degrade rungs this engine honours
     float (*tail)(const void* patch);   // seconds from note-on to -60 dB at full velocity (kernel bounds +-10%)
     // The voice's loudness now, linear, before the lane's gain: its peak over the last one to two dsp::Level buckets
     // (EngineDsp.h, 23 to 46 ms), at least its velocity until the first has filled, 0 for an all-zero or finished
