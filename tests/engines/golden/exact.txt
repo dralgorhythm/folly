@@ -3,14 +3,14 @@ colour BITS.hi efacc900b8afee83
 colour COMP.hi ced2bffe85b8797f
 colour DELAY.hi ced2bffe85b8797f
 colour DRIFT.hi a698040bba835cf3
-colour DRIVE.hi 41990029fd32148f
+colour DRIVE.hi 31d39647040ec0d7
 colour DUCK.hi ced2bffe85b8797f
 colour ENV DECAY.hi ced2bffe85b8797f
 colour ENV DECAY.lo ced2bffe85b8797f
 colour ENV.hi ced2bffe85b8797f
 colour ENV.lo ced2bffe85b8797f
 colour FILTER.hi c26336630a05b8a7
-colour FILTER.lo 6797ecf2268b5f6f
+colour FILTER.lo b296d6f12bce4a93
 colour HIGH FREQ.hi ced2bffe85b8797f
 colour HIGH FREQ.lo ced2bffe85b8797f
 colour HIGH.hi ced2bffe85b8797f
@@ -35,8 +35,8 @@ colour TILT.hi ced2bffe85b8797f
 colour TILT.lo ced2bffe85b8797f
 colour WIDTH.hi ced2bffe85b8797f
 colour WIDTH.lo ced2bffe85b8797f
-colour busy f977c1cf2692399f
-colour busy DRIFT.hi ba378d190b8114cb
+colour busy 28b7ae7e8533c10b
+colour busy DRIFT.hi 3192711a4ec475df
 colour default ced2bffe85b8797f
 engine.BOW AIR.hi fa9295f5a995d741
 engine.BOW AIR.lo 996189f8a5e8ffae

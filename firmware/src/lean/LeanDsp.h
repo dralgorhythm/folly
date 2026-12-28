@@ -116,11 +116,35 @@ struct SvfRun {
         f.ic2 = ic2;
     }
 };
+// Over a buffer; `out` may be `in`. The low pass takes both states straight from the last two and writes each sample
+// beside the next one's sums: by way of v1 and v2 it waits for four sums in a row.
+__attribute__((noinline)) DBOY_UNFUSED inline void svf(Svf& f, const SvfCoef& q, int mode, const float* in, float* out,
+                                                       int n) {
+    if (mode || n <= 0) {
+        SvfRun r(f, q);
+        for (int i = 0; i < n; ++i) out[i] = r.tick(in[i], mode);
+        r.keep(f);
+        return;
+    }
+    const float a = 2.0f * q.a1 - 1.0f, b = 2.0f * q.a2, c = 2.0f * q.a3;
+    float d = in[0] - f.ic2, was = f.ic2;
+    float s1 = a * f.ic1 + b * d, s2 = f.ic2 + b * f.ic1 + c * d;
+    for (int i = 1; i < n; ++i) {
+        d = in[i] - s2;
+        const float low = 0.5f * (was + s2);
+        was = s2;
+        s2 = s2 + b * s1 + c * d;
+        s1 = a * s1 + b * d;
+        out[i - 1] = low;
+    }
+    out[n - 1] = 0.5f * (was + s2);
+    f.ic1 = s1;
+    f.ic2 = s2;
+}
 
 // x - x^3/3, held at +-2/3
 inline float softClip(float x) {
-    if (x >= 1.0f) return 2.0f / 3.0f;
-    if (x <= -1.0f) return -2.0f / 3.0f;
+    x = fclamp(x, -1.0f, 1.0f);
     return x - x * x * x * (1.0f / 3.0f);
 }
 

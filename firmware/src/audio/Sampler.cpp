@@ -646,13 +646,7 @@ int Sampler::read(Voice& v, float* x, int m) {
 }
 
 DBOY_UNFUSED void Sampler::filter(Voice& v, float* x, int m) {
-    lean::SvfRun f(v.filter, v.coef);
-    const int model = v.h.model;
-    if (model == 0)
-        for (int i = 0; i < m; ++i) x[i] = f.tick(x[i], 0);
-    else
-        for (int i = 0; i < m; ++i) x[i] = f.tick(x[i], model);
-    f.keep(v.filter);
+    lean::svf(v.filter, v.coef, v.h.model, x, x, m);
     if (v.h.hpf <= 0.0f) return;
     const float hpA = v.hpA;
     float hpX = v.hpX, hpY = v.hpY;
