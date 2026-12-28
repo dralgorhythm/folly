@@ -46,16 +46,7 @@ This is the mix. Your lane is the hill in front: PAN leans it to one side, REVER
 
 ## Play it in your browser
 
-You don't need a Drumboy. The browser runs the same C++ as the instrument. On Linux or macOS, with git, CMake, a C++17 compiler, zlib, Node and Python 3:
-
-```sh
-tools/ci_emsdk.sh && . .emsdk/emsdk_env.sh      # the WebAssembly compiler, kept in .emsdk
-emcmake cmake -S web -B build-web && cmake --build build-web -j4
-python3 web/tools/make_data.py                  # the sounds
-python3 web/serve.py
-```
-
-Then open <http://localhost:8765/online.html>. The manual is beside it, at <http://localhost:8765/manual.html>.
+You don't need a Drumboy. **[Online Folly](https://fouronthefjord.org/folly/online.html)** runs the same C++ as the instrument, and the **[manual](https://fouronthefjord.org/folly/manual.html)** says what every key does. To run it on your own computer, see [How Folly is put together](docs/ARCHITECTURE.md).
 
 ## Put it on a Drumboy
 
