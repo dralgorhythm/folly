@@ -293,12 +293,13 @@ function plateLeds(bits) {
   document.querySelectorAll("#plate .bar.r i").forEach((s, k) => s.classList.toggle("on", (bits >>> (16 + 11 - k)) & 1));   // the first child is the top segment
 }
 const BAR_AT = [207, 519, 1036, 2067, 4125, 8231, 11626, 16422, 20675, 23197, 26028, 29193];   // 16-bit peak where each segment lights, -44 .. -1 dB
-let barLevel = 0;
-function plateBars(l, r) {
-  const p = Math.max(l, r);
-  barLevel = p > barLevel ? p : barLevel * 0.85;
-  const v = barLevel * 32767;
-  document.querySelectorAll("#plate .bar.l i").forEach((s, k) => s.classList.toggle("on", v >= BAR_AT[11 - k]));   // the first child is the top segment
+let barLevel = 0, barLit = 0;
+function plateBar(peak) {
+  barLevel = Math.max(peak, barLevel * 0.95);
+  const lit = BAR_AT.filter((at) => barLevel * 32767 >= at).length;
+  if (lit === barLit) return;
+  barLit = lit;
+  document.querySelectorAll("#plate .bar.l i").forEach((s, k) => s.classList.toggle("on", 12 - k <= lit));   // the first child is the top segment
 }
 
 // The computer keyboard on the Drumboy tab: the layer keys on 1 2 3 .. 9 0, the transport and the arrows where they are, a letter for each key that has one
@@ -310,12 +311,10 @@ const KEYMAP = { " ": "PLAY", Escape: "STOP", Enter: "OK", ArrowUp: "UP", ArrowD
 const kbd = (k) => `<kbd>${k}</kbd>`;
 const KEYBOARD_HELP = `<b>Mouse</b>: the right button (two fingers on a trackpad) keeps a key down until you click it again, so you can use others with it. <b>Keyboard</b>: ${kbd(1)} to ${kbd(0)} lanes, ${kbd("Space")} play, ${kbd("Esc")} stop, ${kbd("Enter")} OK, ${kbd("Backspace")} clear, ${kbd(".")} print, ${kbd("+")} ${kbd("-")} lane up and down, arrows, ${kbd("Shift")}, ` +
   Object.entries(KEYMAP).filter(([k]) => /^[a-z]$/.test(k)).map(([k, name]) => `${kbd(k.toUpperCase())} ${keyName(name).toLowerCase()}`).join(" ");
-let plateNow = null;
-const plateState = (a, page) => {
-  plateNow = readState(a);
+function platePage(page) {
   const name = document.getElementById("pageName"), says = page && label(page);
   if (name.textContent !== says) name.textContent = says;
-};   // (web-state.js, loaded before this: the values by name)
+}
 function plateKeyboard(byName, h) {
   if (plateKeyboard.on) return;
   plateKeyboard.on = true;

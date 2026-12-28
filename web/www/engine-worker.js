@@ -9,6 +9,7 @@ const BLOCK = 128, BLOCKS = 12;   // frames per render call; how many calls ahea
 let M = null, sound = null;   // sound: the port to the audio worklet
 let pL = 0, pR = 0;
 let drawnRev = null;   // the picture the page has
+let blank = null;      // 2 MB to draw in: one buffer goes round, as fresh ones cost more than filling them
 const haveBank = new Set();
 const loading = new Map();         // bank -> promise
 
@@ -192,8 +193,9 @@ onmessage = async (e) => {
       case "copyIn":
         try { await Keep.copyIn(m.bytes); postMessage({ ev: "copied" }); } catch (e) { postMessage({ ev: "copied", why: e.message }); }
         break;
-      case "stats": postMessage({ ev: "stats", peakL: M._wb_peak(0), peakR: M._wb_peak(1), voices: M._wb_voices() }); M._wb_clear_peaks(); break;
       case "frame": {
+        const began = performance.now();
+        blank = m.px ?? blank;
         if (M._wb_export_count() > 0) {
           const files = [];
           for (let i = 0, n = M._wb_export_count(); i < n; ++i) files.push({ name: M.UTF8ToString(M._wb_export_name(i)), bytes: new Uint8Array(mem(), M._wb_export_data(i), M._wb_export_size(i)).slice() });
@@ -201,12 +203,12 @@ onmessage = async (e) => {
           postMessage({ ev: "export", files }, files.map((f) => f.bytes.buffer));
         }
         const rev = M._wb_revision(), out = { ev: "frame" };
-        if (rev !== drawnRev) {   // 2 MB: only a picture that changed
+        if (rev !== drawnRev) {   // only a picture that changed
           drawnRev = rev;
-          const p = M._malloc(960 * 540 * 4);
-          M._wb_frame(p);
-          out.px = new Uint8ClampedArray(mem(), p, 960 * 540 * 4).slice().buffer;
-          M._free(p);
+          const drawn = new Uint8ClampedArray(mem(), M._wb_frame(), 960 * 540 * 4);
+          out.px = blank ?? new Uint8ClampedArray(drawn.length);
+          out.px.set(drawn);
+          blank = null;
         }
         const state = ints(STATE, (p) => { M._wb_state(p); });
         const kb = M._malloc(32);
@@ -214,7 +216,9 @@ onmessage = async (e) => {
         const knobs = Array.from(new Float32Array(mem(), kb, 8));
         M._free(kb);
         fetchMissing();
-        postMessage({ ...out, leds: M._wb_layer_leds(Date.now() >>> 0), knobs, state, song: M.UTF8ToString(M._wb_song_name()), page: M.UTF8ToString(M._wb_page_name()) }, out.px ? [out.px] : []);
+        const peak = Math.max(M._wb_peak(0), M._wb_peak(1));
+        M._wb_clear_peaks();
+        postMessage({ ...out, peak, leds: M._wb_layer_leds(), knobs, state, song: M.UTF8ToString(M._wb_song_name()), page: M.UTF8ToString(M._wb_page_name()), took: performance.now() - began }, out.px ? [out.px.buffer] : []);
         break;
       }
     }
