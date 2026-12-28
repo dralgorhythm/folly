@@ -174,7 +174,7 @@ constexpr bool ofLaneSound(size_t off, int lane) {
                  a = parts::kFx + offsetof(FxSettings, amp) + (size_t)lane * sizeof(FxSettings::amp[0]);
     return (off >= s && off < s + sizeof(Sound)) || (off >= a && off < a + sizeof(FxSettings::amp[0]));
 }
-inline int clampTo(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+[[nodiscard]] inline int clampTo(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 inline int valueAt(const void* at, int wide) { return wide == 2 ? *(const int16_t*)at : *(const uint8_t*)at; }
 inline int addTo(void* at, int wide, int d, int lo, int hi) {   // clamped; returns what was really added
     const int v = valueAt(at, wide), nv = clampTo(v + d, lo, hi);
