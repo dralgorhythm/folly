@@ -34,7 +34,7 @@ def stamp(folder):
 def self_test():
     with tempfile.TemporaryDirectory() as d:
         files = {"online.html": '<link href="site.css"><script src="app.js"></script><a href="manual.html">', "site.css": "a{}", "drumboy.wasm": "1",
-                 "app.js": 'import { $ } from "./app-dom.js";\nnew Worker("engine-worker.js"); addModule("sound-worklet.js"); fetch("lesson-play-it.json")'}
+                 "app.js": 'import { $ } from "./app-dom.js";\nnew Worker("engine-worker.js"); addModule("sound-worklet.js"); fetch("lessons.json")'}
         def make():
             for n, t in files.items():
                 with open(os.path.join(d, n), "w") as f:

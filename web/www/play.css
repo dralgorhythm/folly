@@ -6,7 +6,8 @@ body.online{height:100dvh;min-height:0;overflow:hidden}
 body.online .top .menubar{flex:none;width:auto;margin:0 auto 0 0;padding:0}
 .top h1{font:400 19px/1.35 var(--hand);color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #notKept{font-size:16px;line-height:20px;color:var(--red)}
-#more{flex:none;height:44px;margin:0 -12px 0 0;padding:0 12px;border:0;background:none;color:inherit;font:400 19px/1 var(--hand)}
+#more,#lessonsOpen{flex:none;height:44px;padding:0 12px;border:0;background:none;color:inherit;font:400 19px/1 var(--hand)}
+#more{margin:0 -12px}
 .online #plate .key:is(.first,.wanted),.online #plate #allKeys.wanted{color:#ffc04d;box-shadow:0 0 0 2px #ffc04d,0 0 16px #ffc04d66}
 .online #plate .step.wanted:is(*,.lit){z-index:1;box-shadow:0 0 0 2.5px #fff,0 0 14px 6px #ffc04dc0}   /* (a lane's own light is amber too) */
 .online #plate .enc.wanted{box-shadow:0 0 0 4px #ffc04d,0 0 18px 4px #ffc04d80}
@@ -17,7 +18,8 @@ body.online .top .menubar{flex:none;width:auto;margin:0 auto 0 0;padding:0}
 #alongAt{flex:none;color:var(--red);font:600 17px/28px var(--read);white-space:nowrap} #along.done #alongAt::after{content:" \2713"}
 #alongSays{flex:1;margin:0;text-wrap:pretty} #alongSays b{font-weight:600;white-space:nowrap}
 #alongSays .cap{display:inline-grid;place-items:center;vertical-align:-5px;width:26px;height:24px;border-radius:5px;background:var(--ink);color:var(--paper);font-style:normal} #alongSays .cap svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:7;stroke-linecap:round;stroke-linejoin:round} #alongSays .cap .ch{font:600 16px/24px var(--read)}
-#alongSkip{flex:none;min-width:44px;min-height:44px;margin:-8px 0;padding:0;border:0;background:none;color:inherit;font:400 19px/28px var(--hand);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+#alongSays button,#alongSkip{flex:none;min-width:44px;min-height:44px;margin:-8px 0;padding:0;border:0;background:none;color:inherit;font:400 19px/28px var(--hand);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+#alongSays button{min-height:28px;margin:0;font:600 1em/28px var(--read)}
 .online .pane{padding:0 20px 8px}
 .online #panelWrap{padding:6px 0 0;justify-content:center;gap:14px;overflow:hidden}
 .online #plate{box-shadow:0 0 0 .1cqw #0a0b0c,0 2.2cqw 2.6cqw -.6cqw #1d2a3a80,inset 0 .15cqw 0 #ffffff26}
@@ -26,7 +28,11 @@ body.online .top .menubar{flex:none;width:auto;margin:0 auto 0 0;padding:0}
 .online #panelHint{height:48px;width:min(100%,1100px);overflow:hidden;text-align:center;text-wrap:balance}
 @media (min-width:1001px),(orientation:landscape){ body.online #plate{width:min(100%,1180px,calc((100cqh - 74px) * 1.76))} }
 
-#menu{inset:56px max(20px,calc(50vw - 520px)) auto auto;margin:0;width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 64px);overflow:auto;padding:14px 22px 18px;border:2px solid var(--ink);border-radius:var(--edge);background:var(--paper);color:var(--ink);font:400 17px/25px var(--read)}
+#menu,#lessons{inset:56px max(20px,calc(50vw - 520px)) auto auto;margin:0;width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 64px);overflow:auto;padding:14px 22px 18px;border:2px solid var(--ink);border-radius:var(--edge);background:var(--paper);color:var(--ink);font:400 17px/25px var(--read)}
+#lessons h2{margin:0;font:400 24px/30px var(--hand)} #lessons p{margin:0 0 6px}
+#lessonList{margin:0 -10px;padding:0;list-style:none}
+#lessonList button{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;width:100%;min-height:44px;padding:9px 10px;border:0;border-top:1.5px solid var(--line);background:none;color:inherit;font:400 17px/25px var(--read);text-align:left;cursor:pointer}
+#lessonList b{font-weight:600} #lessonList span{color:var(--soft)} #lessonList .seen b::after{content:" \2713";color:var(--red)} #lessonList button:hover{background:#0000000a}
 #menu .menubar{display:none;padding:0;font-size:18px} #menu .menubar nav{justify-content:space-between;gap:0;flex:1} #menu .menubar .logo{display:none}   /* (for a phone on its side, which has no room for the line) */
 #menu section+section{border-top:1.5px solid var(--line);margin-top:10px;padding-top:12px} #menu section p{margin:0 0 8px}
 #menu .btn{min-height:42px;margin:0 8px 0 0}
@@ -36,7 +42,7 @@ body.online .top .menubar{flex:none;width:auto;margin:0 auto 0 0;padding:0}
 .soft{color:var(--soft)} #menu #panelKeysHelp{font-size:16px;line-height:27px;text-align:left}
 @media (pointer:coarse){ #keysHelp{display:none} }
 
-.top :is(h1,#more),.online #plate :is(.key .ch,.key .nm,#allKeys,#pageName){zoom:var(--k,1)}   /* (words with a place to fit in, on a phone set to larger text: site.js) */
+.top :is(h1,#more,#lessonsOpen),.online #plate :is(.key .ch,.key .nm,#allKeys,#pageName){zoom:var(--k,1)}   /* (words with a place to fit in, on a phone set to larger text: site.js) */
 /* ---- a phone, either way up */
 @media (max-width:700px) and (orientation:portrait),(max-height:500px) and (orientation:landscape){
   body.online{background:#1a1b1e;color:#e4e6ea;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
@@ -81,7 +87,7 @@ body.online .top .menubar{flex:none;width:auto;margin:0 auto 0 0;padding:0}
 @media (max-width:700px) and (orientation:portrait){
   .top{flex-wrap:wrap;padding:env(safe-area-inset-top) 14px 0} .top h1{display:none} body.online .top .menubar{flex:1} #more{font-size:0;width:44px;padding:0} #more::before{content:"\22EF";font:400 30px/44px var(--read)}
   #notKept{order:1;flex-basis:100%} #notKept:not(:empty){padding-bottom:6px}
-  #menu{inset:calc(48px + env(safe-area-inset-top)) 12px auto 12px;width:auto}
+  #lessonsOpen{display:none} #more{margin:0 -12px 0 0} :is(#menu,#lessons){inset:calc(48px + env(safe-area-inset-top)) 12px auto 12px;width:auto}
   .online #plate{--knob:50px;grid-template:58px auto 58px 46px minmax(44px,1fr) minmax(44px,1fr) minmax(72px,1.3fr)/repeat(60,1fr);padding:0 5px calc(10px + env(safe-area-inset-bottom));row-gap:2px}
   .online #plate .bezel{grid-area:2/1/auto/-1;margin:0 -5px;aspect-ratio:16/9}
   .online #plate .enc[data-key^=T]{grid-row:1} .online #plate .enc[data-key^=B]{grid-row:3}
@@ -117,10 +123,10 @@ body.online .top .menubar{flex:none;width:auto;margin:0 auto 0 0;padding:0}
 /* ---- on its side: a thumb each end. Opened, the keys stand where the instrument has them */
 @media (max-height:500px) and (orientation:landscape){
   .online #plate{--in:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));--lanes:clamp(56px,20dvh,76px);--tall:calc(100dvh - 16px - var(--lanes) - var(--strip,0px));--shot:calc((var(--tall) - 92px) * 1.7778);--knob:38px;--key:min(48px,calc((100vw - 2 * var(--in) - var(--shot) - 100px) / 6));display:block}
-  .top{position:fixed;z-index:2;top:4px;right:max(152px,calc(140px + env(safe-area-inset-right)));width:auto;height:44px;padding:0} .top :is(h1,.menubar){display:none} #more{margin:0;width:44px;padding:0;font-size:17px}
+  .top{position:fixed;z-index:2;top:4px;right:max(152px,calc(140px + env(safe-area-inset-right)));width:auto;height:44px;padding:0} .top :is(h1,.menubar,#lessonsOpen){display:none} #more{margin:0;width:44px;padding:0;font-size:17px}
   .along .top{display:none} #menu .menubar{display:flex} #menu .menubar+section{border-top:1.5px solid var(--line);margin-top:10px;padding-top:12px}
   .top #notKept{position:fixed;left:max(168px,calc(156px + env(safe-area-inset-left)));top:10px;width:84px;font-size:12px;line-height:15px}
-  #menu{inset:8px 12px auto auto;max-height:calc(100dvh - 16px)}
+  :is(#menu,#lessons){inset:8px 12px auto auto;max-height:calc(100dvh - 16px)}
   .along #plate{--strip:52px} #along{height:52px;min-height:0;padding:6px 16px;align-items:center;font-size:16px;line-height:20px}
   .online #plate>*{position:absolute} .online #plate .key:not(.step){margin:0}
   .online #plate .bezel{top:52px;height:calc(var(--tall) - 92px);width:var(--shot);left:calc(50% - var(--shot) / 2)}

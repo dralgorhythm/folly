@@ -240,7 +240,7 @@ async function plateIntact(name) {
   ok(await ev(`getComputedStyle(document.querySelector("#plate .bar.l")).position === "absolute" && getComputedStyle(document.querySelector("#plate .bar.l")).backgroundColor === "rgba(0, 0, 0, 0)"`), name + ": the plate's level bars are as style.css draws them");
   ok(await ev(`(() => { const w = document.querySelector("#panelWrap"); return w.scrollWidth <= w.clientWidth; })()`), name + ": the panel fits, with nothing to scroll sideways");
 }
-async function frames() { await until("typeof Nemesis !== 'undefined' && Nemesis.ready && !!Nemesis.worker", 20000, "the engine"); await ev(`(window.__st = null, Nemesis.worker.addEventListener("message", (e) => { if (e.data.ev === "frame") window.__st = e.data.state; }), 1)`); await until("window.__st !== null", 8000, "the first frame"); }
+async function frames() { await until("typeof Nemesis !== 'undefined' && Nemesis.ready && !!Nemesis.worker", 20000, "the engine"); await ev(`(window.__st = null, Nemesis.worker.addEventListener("message", (e) => { if (e.data.ev === "frame") (window.__st = e.data.state, window.__knobs = e.data.knobs); }), 1)`); await until("window.__st !== null", 8000, "the first frame"); }
 // where each wb_state value sits, by its name in web/src/WebState.def (web-state.js's reader run over the indices), so no number here goes stale
 const WS = new Function(fs.readFileSync(path.join(root, "web/www/web-state.js"), "utf8") + "; return readState([...Array(STATE).keys()]);")();
 const PLAYING = WS.playing, BPM = WS.bpm;
@@ -310,7 +310,7 @@ async function folded(w, h, along = false) {
   };
   if (along) await until(`document.querySelector("#alongAt").textContent`, 8000, "the lesson's words");   // (the page is loaded before they are)
   if (along) {   // (no step's words are longer than the room the strip has, or the panel would jump under the thumb)
-    const tall = await ev(`(async () => { const p = document.querySelector("#alongSays"), was = p.innerHTML, h = [p.parentNode.offsetHeight]; for (const s of (await (await fetch("lesson-play-it.json")).json()).steps) { p.textContent = s.say.replace(/\\{key \\d+\\}/g, "[k] World").replace(/[{}]/g, ""); h.push(p.parentNode.offsetHeight, p.parentNode.scrollHeight); } p.innerHTML = was; return h; })()`);
+    const tall = await ev(`(async () => { const p = document.querySelector("#alongSays"), was = p.innerHTML, h = [p.parentNode.offsetHeight]; for (const s of (await (await fetch("lessons.json")).json())[0].steps) { p.textContent = s.say.replace(/\\{key \\d+\\}/g, "[k] World").replace(/[{}]/g, ""); h.push(p.parentNode.offsetHeight, p.parentNode.scrollHeight); } p.innerHTML = was; return h; })()`);
     ok(tall.every((x) => x === tall[0]), `${name}: every step's words have room: ${tall.join(" ")}`);
   }
   const played = await look();
@@ -333,7 +333,7 @@ async function lessonPage() {
   const open = `document.body.classList.contains("along") && document.querySelector("#along").getBoundingClientRect().height > 20`;
   for (const [w, h] of [[393, 727], [360, 640], [844, 390], [667, 330]]) await folded(w, h, true);
   // the words come late, as they do to a slow phone: their room is kept from the first picture of the panel, so nothing moves when they are there
-  const slow = await call("Page.addScriptToEvaluateOnNewDocument", { source: `{ const get = fetch; window.fetch = async (u, ...o) => { if (/lesson-play-it/.test(u)) await new Promise((r) => setTimeout(r, 700)); return get(u, ...o); };
+  const slow = await call("Page.addScriptToEvaluateOnNewDocument", { source: `{ const get = fetch; window.fetch = async (u, ...o) => { if (/lessons\.json/.test(u)) await new Promise((r) => setTimeout(r, 700)); return get(u, ...o); };
     window.__at = new Set(); const look = () => { const b = document.querySelector("#plate .bezel")?.getBoundingClientRect(); if (b?.height) __at.add([b.x, b.y, b.width].map(Math.round).join()); requestAnimationFrame(look); }; look(); }` });
   for (const [w, h] of [[393, 727], [360, 640], [844, 390], [768, 1024], [1280, 720]]) {
     await viewport(w, h, w < 1000); await goto("online.html", false, true);
@@ -378,12 +378,59 @@ async function lessonPage() {
     ok(await ev(`(clearInterval(__watch), __at.size)`) === 1, name + ": the panel stands still under every step's words: " + await ev(`[...__at].join(" | ")`));
     await click("#alongSkip");
     ok(!await ev(open), name + ": Done closes it");
-    await click("#more"); await click("#alongAgain");
-    ok(await ev(open), name + ": the menu has it again");
+    await openLesson("play-it", phone);
+    await at(1); ok(await ev(open), name + ": the list has it again");
     await click("#alongSkip");
     ok(!await ev(open) && await ev(`localStorage.getItem("folly-lesson-play-it") === "1"`), name + ": Skip closes it, and it stays closed");
     ok(problems.length === 0, name + ": the console is clean: " + problems.join(" | "));
   }
+}
+
+async function openLesson(name, phone) {
+  if (phone) { await click("#more"); await click("#menuLessons"); } else await click("#lessonsOpen");
+  await click(`#lessonList [data-lesson="${name}"]`);
+}
+// Every lesson from start to end, by a hand that does only what is lit: its song comes, each step can be met, and none waits for what the panel can't do
+async function everyLesson() {
+  const phone = false;
+  const must = async (...a) => { if (!await until(...a)) throw new Error(a[2] + "; the strip says: " + await text("#along")); };
+  await viewport(1280, 720); await goto("online.html"); await frames();
+  const lessons = await ev(`(async () => (await fetch("lessons.json")).json())()`);
+  const hand = (type, sel, button = "left", dy = 0) => centre(sel).then(([x, y]) => call("Input.dispatchMouseEvent", { type, x, y: y + dy, button, buttons: type === "mouseReleased" ? 0 : button === "right" ? 2 : 1, clickCount: 1 }));
+  for (const l of lessons) {
+    const name = "lesson " + l.name;
+    console.log("  " + name);
+    await openLesson(l.name, phone);
+    await must(`document.querySelector("#alongAt").textContent.startsWith("1 of")`, 15000, name + ": its song to come");
+    for (const [i, step] of l.steps.entries()) {
+      await must(`document.querySelector("#alongAt").textContent.startsWith("${i + 1} of")`, 30000, `${name}: step ${i + 1}`);
+      let pinned = null;
+      for (const goal of step.do) {
+        const sel = `[data-key="${"knob" in goal ? await ev(`document.querySelectorAll("#plate .enc")[${goal.knob}].dataset.key`) : "lane" in goal ? "LAYER " + goal.lane : await ev(`Object.keys(plateKeys).find((n) => plateKeys[n].k === ${goal.key})`)}"]`;
+        if (goal.with && !(await ev(`!!document.querySelector("#plate .pinned")`))) {
+          pinned = `[data-key="${await ev(`Object.keys(plateKeys).find((n) => plateKeys[n].k === ${goal.with})`)}"]`;
+          await must(`document.querySelector(${JSON.stringify(pinned)}).classList.contains("wanted")`, 3000, `${name}: step ${i + 1}: the key to hold is lit`);
+          await hand("mousePressed", pinned, "right"); await hand("mouseReleased", pinned, "right");
+        }
+        await must(`document.querySelector(${JSON.stringify(sel)}).classList.contains("wanted")`, 5000, `${name}: step ${i + 1}: ${sel} is lit`);
+        if ("knob" in goal) {
+          const up = "at" in goal ? null : !("to" in goal) || goal.to > goal.from;
+          for (let n = 0; n < 60 && (n === 0 || await ev(`document.querySelector(${JSON.stringify(sel)}).classList.contains("wanted")`)); ++n) {
+            const way = up ?? (await ev(`window.__knobs[${goal.knob}]`)) < goal.at;
+            await wheel(sel, way ? -40 : 40, 1); await sleep(80);
+          }
+        } else if (goal.hold || !step.do.includes(goal) || (l.name === "play-a-card" && i === 0)) {
+          const pin = !goal.hold;
+          await hand("mousePressed", sel, pin ? "right" : "left"); if (!pin) await sleep(1500); await hand("mouseReleased", sel, pin ? "right" : "left");
+        } else await click(sel);
+      }
+      if (pinned) await click(pinned);
+    }
+    await must(`document.querySelector("#alongSkip").textContent === "Done"`, 40000, name + ": its end");
+    for (const key of await ev(`[...document.querySelectorAll("#plate .pinned")].map((e) => e.dataset.key)`)) await click(`[data-key="${key}"]`);
+    ok(await ev(`!!document.querySelector('#lessonList [data-lesson="${l.name}"].seen')`), name + ": the list has it ticked");
+  }
+  ok(problems.length === 0, "every lesson: the console is clean: " + problems.join(" | "));
 }
 
 // What the player makes is there when the page is opened again, goes into a copy and comes out of one
@@ -636,7 +683,7 @@ async function firstTab() {
 (async () => {
   start();
   try { await firstTab(); } catch (e) { console.log(e.message + ": a fresh start"); chrome.kill("SIGKILL"); start(); await firstTab(); }
-  for (const [name, fn] of [["start", startPage], ["online", onlinePage], ["lesson", lessonPage], ["kept", keptPage], ["hands", () => hands({ root, call, ev, ok, goto, viewport, freshTab })], ["export", exportPanel], ["install", installPage], ["manual", manualPage], ["credits", creditsPage]]) {
+  for (const [name, fn] of [["start", startPage], ["online", onlinePage], ["lesson", lessonPage], ["lessons", everyLesson], ["kept", keptPage], ["hands", () => hands({ root, call, ev, ok, goto, viewport, freshTab })], ["export", exportPanel], ["install", installPage], ["manual", manualPage], ["credits", creditsPage]]) {
     if (only && only !== name) continue;
     console.log("page: " + name);   // the last one named is where a run stood still
     try { await fn(); } catch (e) { ok(false, name + " page stopped: " + e.message); }
