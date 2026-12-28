@@ -23,12 +23,13 @@ function start() {
   port = 9800 + Math.floor(Math.random() * 150);
   chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--disable-gpu", "--no-sandbox", `--remote-debugging-port=${port}`, `--user-data-dir=${tmp}/prof${port}`, "--autoplay-policy=no-user-gesture-required", "--mute-audio", "--window-size=1400,950", "about:blank"], { stdio: "ignore" });
 }
-let ws, id = 0;
+let ws, id = 0, crashed = false;
 const pending = new Map(), problems = [], dialogs = [];
 let leavePage = true;
 // CI builds the site without the release files (the manual's PDF: tools/make_manual.sh makes it); every other check still runs
 const noDownloads = !!process.env.NEMESIS_NO_DOWNLOADS;   // what a page's "leave this page?" question is answered
 const call = (method, params = {}) => new Promise((res, rej) => {
+  if (crashed) throw new Error("Chrome's tab crashed");
   const i = ++id, late = setTimeout(() => { pending.delete(i); rej(new Error("Chrome did not answer in 60 s: " + method + " " + JSON.stringify(params).slice(0, 300))); }, 60000);
   pending.set(i, { res: (v) => { clearTimeout(late); res(v); }, rej: (e) => { clearTimeout(late); rej(e); } });
   ws.send(JSON.stringify({ id: i, method, params }));
@@ -198,6 +199,7 @@ async function startPage() {
   else await films();
   await click('#bar nav a[href="online.html"]');
   await landed("online.html");
+  await until("typeof Nemesis !== 'undefined' && Nemesis.ready", 20000, "the engine");   // Chrome can crash when its worker is stopped in mid-start
   await click('#bar nav a[href="./"]');
   await landed("");
   await goto("index.html#keys");
@@ -651,6 +653,7 @@ async function attach(id) {
     const d = JSON.parse(m.data);
     if (d.id && pending.has(d.id)) { const p = pending.get(d.id); pending.delete(d.id); d.error ? p.rej(new Error(JSON.stringify(d.error))) : p.res(d.result); }
     else if (d.method === "Page.javascriptDialogOpening") { dialogs.push(d.params); call("Page.handleJavaScriptDialog", { accept: leavePage }); }
+    else if (d.method === "Inspector.targetCrashed") { crashed = true; for (const p of pending.values()) p.rej(new Error("Chrome's tab crashed")); pending.clear(); }
     else if (d.method === "Runtime.exceptionThrown") problems.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text);
     else if (d.method === "Runtime.consoleAPICalled" && d.params.type === "error") problems.push(d.params.args.map((a) => a.value ?? a.description ?? "").join(" "));
     else if (d.method === "Log.entryAdded" && d.params.entry.level === "error") problems.push(d.params.entry.text + " " + (d.params.entry.url || ""));
@@ -683,6 +686,7 @@ async function firstTab() {
   try { await firstTab(); } catch (e) { console.log(e.message + ": a fresh start"); chrome.kill("SIGKILL"); start(); await firstTab(); }
   for (const [name, fn] of [["start", startPage], ["online", onlinePage], ["lesson", lessonPage], ["lessons", everyLesson], ["kept", keptPage], ["hands", () => hands({ root, call, ev, ok, goto, viewport, freshTab })], ["export", exportPanel], ["install", installPage], ["manual", manualPage], ["credits", creditsPage]]) {
     if (only && only !== name) continue;
+    if (crashed) { crashed = false; await freshTab(); }
     console.log("page: " + name);   // the last one named is where a run stood still
     try { await fn(); } catch (e) { ok(false, name + " page stopped: " + e.message); }
   }
