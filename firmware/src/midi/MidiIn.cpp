@@ -23,7 +23,8 @@ static void take(uint8_t b) {
     ++stats.bytes;
     Event e;
     if (parser.feed(b, e)) {
-        if (e.type < Type::Clock) ++stats.messages;   // a clock or song position is nobody playing: it must not keep the screen awake
+        // a clock or song position is nobody playing: it must not keep the screen awake
+        if (e.type < Type::Clock) ++stats.messages;
         rxQueue.push(e);   // a full queue drops the new event and counts it
     }
 }
@@ -39,4 +40,4 @@ extern "C" void USART1_IRQHandler() {
     }
 }
 
-}  // namespace midi
+}   // namespace midi

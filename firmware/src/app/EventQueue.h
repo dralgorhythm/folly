@@ -4,20 +4,17 @@
 #include <stdint.h>
 #include "core/Cold.h"
 
-// The sequencer's event queue as a data structure, and nothing else: N events kept in the slots they were given, a binary heap of slot numbers
-// ordered by (at, seq), and the list of slots handed back. Push and pop are O(log n), and a sift moves bytes, not events (K2: with 128-byte
-// events on the heap the copies were a third of a step block). It knows no clock, sink or model: what an event means, when it is due, what a
-// full queue drops and what STOP keeps are the Sequencer's (push, makeRoom, deliver, dropStarts, retime there).
-//
-// E needs `at` (what the heap orders on) and `seq` (stamped by enter(): equal times come out in the order they went in). Never allocates.
-// A slot is the caller's between take() or pop() and the give() or enter() that ends it; nothing else moves an event.
+// The sequencer's event queue: N events, each fixed in its slot, and a binary heap of slot numbers by (at, seq). A sift
+// moves bytes, not events: copying 128-byte events took a third of a step block. E needs `at` and `seq` (stamped by
+// enter(): equal times come out as they went in). Never allocates. A slot is the caller's between take() or pop() and
+// the give() or enter() that must end it.
 namespace app {
 
 template <class E, int N>
 class EventQueue {
     static_assert(N <= 256, "a queue slot is named by a byte");
 
-public:
+   public:
     static constexpr int kSlots = N;
 
     int count() const { return count_; }
@@ -26,21 +23,21 @@ public:
 
     static bool before(const E& a, const E& b) { return a.at < b.at || (a.at == b.at && a.seq < b.seq); }
 
-    const E& top() const { return ev_[heap_[0]]; }             // the earliest (count() > 0)
+    const E& top() const { return ev_[heap_[0]]; }   // needs count() > 0
     E& operator[](uint8_t slot) { return ev_[slot]; }
     const E& operator[](uint8_t slot) const { return ev_[slot]; }
-    uint8_t slotAt(int i) const { return heap_[i]; }           // heap position i, 0..count()-1: every queued event, in no useful order
+    uint8_t slotAt(int i) const { return heap_[i]; }   // 0..count()-1, in no useful order
     E& at(int i) { return ev_[heap_[i]]; }
     const E& at(int i) const { return ev_[heap_[i]]; }
 
-    uint8_t take() { return nFree_ > 0 ? free_[--nFree_] : (uint8_t)used_++; }   // a free slot (the caller has checked !full())
+    uint8_t take() { return nFree_ > 0 ? free_[--nFree_] : (uint8_t)used_++; }   // the caller must check !full() first
     void give(uint8_t slot) { free_[nFree_++] = slot; }
 
-    // puts the event in `slot` on the heap, numbered as the newest
+    // Numbered as the newest.
     void enter(uint8_t slot) {
         ev_[slot].seq = seq_++;
         int i = count_++;
-        while (i > 0) {   // sift up
+        while (i > 0) {
             const int p = (i - 1) / 2;
             if (!before(slot, heap_[p])) break;
             heap_[i] = heap_[p];
@@ -49,43 +46,46 @@ public:
         heap_[i] = slot;
     }
 
-    // takes the earliest event off the heap; its slot is still the caller's (give it back, or enter it again)
+    // The earliest event's slot is now the caller's: give() or enter() it.
     uint8_t pop() {
         const uint8_t first = heap_[0], last = heap_[--count_];
-        if (count_ > 0) sink(0, last);   // the last one, sifted down from the root
+        if (count_ > 0) sink(0, last);
         return first;
     }
 
-    // the earliest event stays in its slot with a later `at`: pop() and enter() in one
+    // After the earliest event got a later `at` in place.
     void again() {
         const uint8_t slot = heap_[0];
         ev_[slot].seq = seq_++;
         sink(0, slot);
     }
 
-    // takes heap position i off the heap and gives its slot back
+    // And gives its slot back.
     DBOY_COLD void removeAt(int i) {
         const uint8_t slot = heap_[i], last = heap_[--count_];
-        if (i < count_) {   // the last one fills the hole: up if it is earlier than the hole's parent, else down
+        if (i < count_) {   // the last one fills the hole
             int j = i;
-            while (j > 0 && before(last, heap_[(j - 1) / 2])) { heap_[j] = heap_[(j - 1) / 2]; j = (j - 1) / 2; }
+            while (j > 0 && before(last, heap_[(j - 1) / 2])) {
+                heap_[j] = heap_[(j - 1) / 2];
+                j = (j - 1) / 2;
+            }
             if (j == i) sink(i, last);
             else heap_[j] = last;
         }
         give(slot);
     }
 
-    // after the caller changed `at` on events in place: the heap again (seq is kept, so equal times keep their order)
+    // Call after changing `at` on events in place. seq is kept.
     DBOY_COLD void reorder() {
         for (int i = count_ / 2 - 1; i >= 0; --i) sink(i, heap_[i]);
     }
 
-    // takes every event off the heap at once. Each slot stays its holder's: read them with slotAt() first, then give() or enter() each
+    // Each slot stays its holder's: read them with slotAt() first, then give() or enter() each.
     void unheap() { count_ = 0; }
 
-private:
+   private:
     bool before(uint8_t a, uint8_t b) const { return before(ev_[a], ev_[b]); }
-    void sink(int i, uint8_t slot) {   // sifts `slot` down from heap position i
+    void sink(int i, uint8_t slot) {
         for (;;) {
             int c = 2 * i + 1;
             if (c >= count_) break;
@@ -98,12 +98,12 @@ private:
     }
 
     uint32_t seq_ = 0;
-    E ev_[N];               // the events, each in the slot it was given
-    uint8_t heap_[N];       // the slots in use, as a heap by (at, seq)
-    uint8_t free_[N];       // slots handed back
-    int count_ = 0, nFree_ = 0, used_ = 0;   // events queued; slots in free_; slots ever handed out (the rest are fresh)
+    E ev_[N];
+    uint8_t heap_[N];
+    uint8_t free_[N];   // slots handed back
+    int count_ = 0, nFree_ = 0, used_ = 0;   // used_: slots ever handed out
 };
 
-}  // namespace app
+}   // namespace app
 
 #endif

@@ -1,7 +1,8 @@
-// Knows Folly's own messages when MIDI OUT is cabled back into MIDI IN, by their order: on a cable they return as they went. The audio interrupt's.
-// A loop is believed after kSure in a row. Then each message sent takes away one that comes in, never more, so a key struck on the same note at the
-// same moment is still heard. Clock ticks prove nothing. Until a loop is sure, what THRU or an OUT ONLY lane passed on counts as back only within
-// kNear: later, the same key is a new one.
+// Knows Folly's own messages when MIDI OUT is cabled back into MIDI IN, by their order: on a cable they return as they
+// went. The audio interrupt's. A loop is believed after kSure in a row. Then each message sent takes away one that
+// comes in, never more, so a key struck on the same note at the same moment is still heard. Clock ticks prove nothing.
+// Until a loop is sure, what THRU or an OUT ONLY lane passed on counts as back only within kNear: later, the same key
+// is a new one.
 #pragma once
 #include <stdint.h>
 
@@ -11,10 +12,11 @@ namespace midi {
 
 class Echo {
    public:
-    static constexpr int kSure = 8, kGone = 8;   // in a row: a loop is sure / no longer one, as this many never came back
-    static constexpr uint32_t kTick = 256;      // samples in one unit of age
-    static constexpr int kNear = 4;              // THRU's come back within this (23 to 29 ms)
-    static constexpr int kWait = 64;             // after this (0.37 s: a full out ring) it won't come back
+    // in a row: a loop is sure / no longer one, as this many never came back
+    static constexpr int kSure = 8, kGone = 8;
+    static constexpr uint32_t kTick = 256;   // samples in one unit of age
+    static constexpr int kNear = 4;   // THRU's come back within this (23 to 29 ms)
+    static constexpr int kWait = 64;   // after this (0.37 s: a full out ring) it won't come back
 
     void sent(uint8_t status, uint8_t d1, uint8_t d2, uint32_t now, bool passed = false) {
         const uint8_t t = (uint8_t)(now / kTick);
@@ -24,8 +26,11 @@ class Echo {
     }
     // Whole messages, all of three bytes or one alone. `passed`: it came in, and THRU or a key's lane sends it on.
     void sent(const uint8_t* b, int n, uint32_t now, bool passed = false) {
-        if (n < 3) { sent(b[0], n > 1 ? b[1] : (uint8_t)0, 0, now, passed); return; }
-        for (; n >= 3; b += 3, n -= 3) sent(b[0], b[1], b[2], now, passed);   // count-ok: a MIDI message
+        if (n < 3) {
+            sent(b[0], n > 1 ? b[1] : (uint8_t)0, 0, now, passed);
+            return;
+        }
+        for (; n >= 3; b += 3, n -= 3) sent(b[0], b[1], b[2], now, passed);   // a MIDI message
     }
     bool came(const Event& e, uint32_t now) {
         const uint8_t t = (uint8_t)(now / kTick), s = statusOf(e);
@@ -61,13 +66,16 @@ class Echo {
             case Type::Stop: return 0xFC;
             case Type::SongPosition: return 0xF2;
             case Type::None: return 0;
-            default: return (uint8_t)((0x70 + ((int)e.type << 4)) | e.channel);   // NoteOff 0x80 .. PitchBend 0xE0, in the enum's order
+            // NoteOff 0x80 .. PitchBend 0xE0, in the enum's order
+            default: return (uint8_t)((0x70 + ((int)e.type << 4)) | e.channel);
         }
     }
 
    private:
-    struct Sent { uint8_t status, d1, d2, at; };   // status 0: it is back
-    static constexpr int kRoom = 128;   // count-ok: what a full out ring holds
+    struct Sent {
+        uint8_t status, d1, d2, at;
+    };   // status 0: it is back
+    static constexpr int kRoom = 128;   // what a full out ring holds
     static constexpr uint8_t kPassed = 0x80;   // marks THRU's, on the second byte's unused top bit
     void drop() {
         const Sent m = e_[from_];
@@ -77,11 +85,13 @@ class Echo {
         run_ = 0;
         if (looped_ && ++lost_ >= kGone) looped_ = false;
     }
-    void old(uint8_t now) { while (n_ && (!e_[from_].status || (uint8_t)(now - e_[from_].at) > kWait)) drop(); }
+    void old(uint8_t now) {
+        while (n_ && (!e_[from_].status || (uint8_t)(now - e_[from_].at) > kWait)) drop();
+    }
     Sent e_[kRoom];
     int from_ = 0, n_ = 0, run_ = 0, lost_ = 0;
     bool looped_ = false, own_ = false;
 };
 static_assert((int)Type::NoteOff == 1 && (int)Type::PitchBend == 7, "Echo::statusOf counts the types");
 
-}  // namespace midi
+}   // namespace midi

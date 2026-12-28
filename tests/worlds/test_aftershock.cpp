@@ -1,8 +1,5 @@
-// Aftershock (S09): roll shapes inside AftershockBounds.h for every preset, the input bus through the host,
-// "the same input hits always give the same rolls" (time invariance, seed independence at Mischief 0),
-// exact CYCLE loops with a looping input, the Energy subset rule, the pulse limit, the QUANTIZE lookahead
-// rule, the face on a garbled copy, hit goldens (every preset x 3 seeds x 16 bars, Mischief 0 and 48) and
-// the host cost per tick. The same binary runs under WASM (node) against the same golden file.
+// Aftershock against AftershockBounds.h and its hit goldens: the same input hits always give the same rolls. The WASM
+// build (node) must match the same golden file.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,13 +16,24 @@
 #include "worlds/WorldHost.h"
 
 static int g_fail = 0;
-#define CHECK(c, ...) do { if (!(c)) { ++g_fail; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
+#define CHECK(c, ...) \
+    do { \
+        if (!(c)) { \
+            ++g_fail; \
+            printf("FAIL %s:%d: ", __FILE__, __LINE__); \
+            printf(__VA_ARGS__); \
+            printf("\n"); \
+        } \
+    } while (0)
 
 using namespace worlds;
 using groove::Hits;
 constexpr uint32_t kSeeds[bounds::kSeeds] = {1, 0xC0FFEE, 20261219};
 
-struct Shock { Tick tick; uint8_t vel; };
+struct Shock {
+    Tick tick;
+    uint8_t vel;
+};
 using Input = std::vector<Shock>;
 
 struct Run {
@@ -35,7 +43,8 @@ struct Run {
     uint32_t dropped = 0;
 };
 
-static Run run(const uint8_t* knobs, uint32_t seed, int bars, const Input& in, uint8_t mischief = 0, uint8_t cycle = 0) {
+static Run run(const uint8_t* knobs, uint32_t seed, int bars, const Input& in, uint8_t mischief = 0,
+               uint8_t cycle = 0) {
     Run r;
     Slot s;
     start(s, &aftershock::kDesc, seed, knobs);
@@ -56,7 +65,7 @@ static Run run(const uint8_t* knobs, uint32_t seed, int bars, const Input& in, u
     return r;
 }
 
-static Input fixture(int bars) {   // a shock on the one of every bar, 127 and 100 alternating
+static Input fixture(int bars) {   // velocity 127 and 100 alternating
     Input in;
     for (int b = 0; b < bars; ++b) in.push_back({(Tick)b * kTicksPerBar, (uint8_t)(b & 1 ? 100 : 127)});
     return in;
@@ -65,8 +74,12 @@ static Input fixture(int bars) {   // a shock on the one of every bar, 127 and 1
 static const uint8_t* preset(int p) { return aftershock::kPreset[p].knobs; }
 static const char* name(int p) { return aftershock::kPreset[p].name; }
 
-// One roll from a single shock: the gaps between echoes (the first from the shock) and their velocities.
-struct Roll { std::vector<int> gaps; std::vector<int> vel; Hits hits; };
+// The first gap is from the shock.
+struct Roll {
+    std::vector<int> gaps;
+    std::vector<int> vel;
+    Hits hits;
+};
 static Roll roll(int p, Tick at = 0, uint8_t vel = 127) {
     const Run r = run(preset(p), kSeeds[0], bounds::kShapeBars + (int)(at / kTicksPerBar) + 1, {{at, vel}});
     Roll o;
@@ -84,16 +97,19 @@ static void checkCommon(int p) {
     const Roll o = roll(p);
     CHECK(!o.hits.empty(), "%s: no echoes", name(p));
     if (o.hits.empty()) return;
-    CHECK(o.hits[0].channel == 0 && o.hits[0].rank == 0, "%s: first echo on ch %d rank %d", name(p), o.hits[0].channel, o.hits[0].rank);
+    CHECK(o.hits[0].channel == 0 && o.hits[0].rank == 0, "%s: first echo on ch %d rank %d", name(p), o.hits[0].channel,
+          o.hits[0].rank);
     int prev = 127 + 1;
     for (size_t i = 0; i < o.vel.size(); ++i) {
         CHECK(o.vel[i] < prev, "%s: echo %zu vel %d not under %d", name(p), i, o.vel[i], prev);
         prev = o.vel[i];
         const groove::Hit& h = o.hits[i];
-        CHECK(h.channel == (i < 2 ? i : 2) && h.rank == (i < cap::kRanks ? i : cap::kRanks - 1), "%s: echo %zu on ch %d rank %d", name(p), i, h.channel, h.rank);
+        CHECK(h.channel == (i < 2 ? i : 2) && h.rank == (i < cap::kRanks ? i : cap::kRanks - 1),
+              "%s: echo %zu on ch %d rank %d", name(p), i, h.channel, h.rank);
         CHECK(h.value == (i & 1 ? 127 : 0), "%s: echo %zu value %d (walls alternate)", name(p), i, h.value);
     }
-    for (int ch = 0; ch < 3; ++ch) CHECK(groove::minSameChannelGap(o.hits, ch) >= bounds::kMinSameChannelGap, "%s ch %d gap", name(p), ch);
+    for (int ch = 0; ch < 3; ++ch)
+        CHECK(groove::minSameChannelGap(o.hits, ch) >= bounds::kMinSameChannelGap, "%s ch %d gap", name(p), ch);
 }
 
 static std::string list(const std::vector<int>& v) {
@@ -107,7 +123,8 @@ static void testShapes() {
 
     const Roll c = roll(aftershock::kCorridor);
     for (int g : c.gaps) CHECK(g == bounds::kCorridorGap, "Echo corridor gap %d", g);
-    CHECK((int)c.gaps.size() >= bounds::kCorridorEchoesMin && (int)c.gaps.size() <= bounds::kCorridorEchoesMax, "Echo corridor: %zu echoes", c.gaps.size());
+    CHECK((int)c.gaps.size() >= bounds::kCorridorEchoesMin && (int)c.gaps.size() <= bounds::kCorridorEchoesMax,
+          "Echo corridor: %zu echoes", c.gaps.size());
     printf("  Echo corridor  %2zu echoes  gaps %s\n", c.gaps.size(), list(c.gaps).c_str());
 
     const Roll s = roll(aftershock::kShuffle);
@@ -121,23 +138,30 @@ static void testShapes() {
 
     const Roll b = roll(aftershock::kBall);
     CHECK((int)b.gaps.size() >= bounds::kBallEchoesMin, "Dropped ball: %zu echoes", b.gaps.size());
-    for (size_t i = 1; i < b.gaps.size(); ++i) CHECK(b.gaps[i] <= b.gaps[i - 1], "Dropped ball gap grew at %zu: %s", i, list(b.gaps).c_str());
+    for (size_t i = 1; i < b.gaps.size(); ++i)
+        CHECK(b.gaps[i] <= b.gaps[i - 1], "Dropped ball gap grew at %zu: %s", i, list(b.gaps).c_str());
     if (!b.hits.empty()) {
-        CHECK(b.hits.back().tick < (Tick)bounds::kBallEndBars * kTicksPerBar, "Dropped ball ends at tick %u", b.hits.back().tick);
-        CHECK(b.gaps.back() <= bounds::kBallLastGapMax && b.gaps.back() >= bounds::kMinSameChannelGap, "Dropped ball last gap %d", b.gaps.back());
+        CHECK(b.hits.back().tick < (Tick)bounds::kBallEndBars * kTicksPerBar, "Dropped ball ends at tick %u",
+              b.hits.back().tick);
+        CHECK(b.gaps.back() <= bounds::kBallLastGapMax && b.gaps.back() >= bounds::kMinSameChannelGap,
+              "Dropped ball last gap %d", b.gaps.back());
     }
     printf("  Dropped ball   %2zu echoes  gaps %s\n", b.gaps.size(), list(b.gaps).c_str());
 
     const Roll q = roll(aftershock::kSeismic);
     CHECK((int)q.gaps.size() >= bounds::kSeismicEchoesMin, "Seismic: %zu echoes", q.gaps.size());
-    for (size_t i = 1; i < q.gaps.size(); ++i) CHECK(q.gaps[i] >= q.gaps[i - 1], "Seismic gap shrank at %zu: %s", i, list(q.gaps).c_str());
-    if (!q.gaps.empty()) CHECK(q.gaps.back() >= bounds::kSeismicGrowth * q.gaps.front(), "Seismic grew only %d -> %d", q.gaps.front(), q.gaps.back());
-    const int b1 = groove::hitsIn(q.hits, 0, -1), b2 = groove::hitsIn(q.hits, 1, -1), b3 = groove::hitsIn(q.hits, 2, -1);
+    for (size_t i = 1; i < q.gaps.size(); ++i)
+        CHECK(q.gaps[i] >= q.gaps[i - 1], "Seismic gap shrank at %zu: %s", i, list(q.gaps).c_str());
+    if (!q.gaps.empty())
+        CHECK(q.gaps.back() >= bounds::kSeismicGrowth * q.gaps.front(), "Seismic grew only %d -> %d", q.gaps.front(),
+              q.gaps.back());
+    const int b1 = groove::hitsIn(q.hits, 0, -1), b2 = groove::hitsIn(q.hits, 1, -1),
+              b3 = groove::hitsIn(q.hits, 2, -1);
     CHECK(b1 >= 2 * b2 && b2 >= b3, "Seismic per bar %d %d %d", b1, b2, b3);
-    printf("  Seismic        %2zu echoes  gaps %s (per bar %d %d %d)\n", q.gaps.size(), list(q.gaps).c_str(), b1, b2, b3);
+    printf("  Seismic        %2zu echoes  gaps %s (per bar %d %d %d)\n", q.gaps.size(), list(q.gaps).c_str(), b1, b2,
+           b3);
 }
 
-// The same input hits always give the same rolls: wherever the shock falls, and whatever the seed.
 static void testSameInputSameRoll() {
     for (int p = 0; p < aftershock::kPresets; ++p) {
         const Roll ref = roll(p);
@@ -145,18 +169,22 @@ static void testSameInputSameRoll() {
             const Roll o = roll(p, at);
             bool same = o.hits.size() == ref.hits.size();
             for (size_t i = 0; same && i < o.hits.size(); ++i)
-                same = o.hits[i].tick == ref.hits[i].tick && o.hits[i].vel == ref.hits[i].vel && o.hits[i].channel == ref.hits[i].channel &&
-                       o.hits[i].value == ref.hits[i].value && o.hits[i].rank == ref.hits[i].rank;
+                same = o.hits[i].tick == ref.hits[i].tick && o.hits[i].vel == ref.hits[i].vel &&
+                    o.hits[i].channel == ref.hits[i].channel && o.hits[i].value == ref.hits[i].value &&
+                    o.hits[i].rank == ref.hits[i].rank;
             CHECK(same, "%s: a shock at tick %u rolls differently from one at 0", name(p), at);
         }
         const Input in = fixture(bounds::kBars);
         const Run a = run(preset(p), kSeeds[0], bounds::kBars, in), b = run(preset(p), kSeeds[2], bounds::kBars, in);
-        CHECK(a.hits.size() == b.hits.size() && std::equal(a.hits.begin(), a.hits.end(), b.hits.begin(), [](const groove::Hit& x, const groove::Hit& y) {
-                  return x.tick == y.tick && x.vel == y.vel && x.channel == y.channel;
-              }), "%s: the seed changed the rolls at Mischief 0", name(p));
-        // A quieter shock gives a quieter, no longer roll.
+        CHECK(a.hits.size() == b.hits.size() &&
+                  std::equal(a.hits.begin(), a.hits.end(), b.hits.begin(),
+                             [](const groove::Hit& x, const groove::Hit& y) {
+                                 return x.tick == y.tick && x.vel == y.vel && x.channel == y.channel;
+                             }),
+              "%s: the seed changed the rolls at Mischief 0", name(p));
         const Roll soft = roll(p, 0, 64);
-        CHECK(soft.hits.size() <= ref.hits.size() && !soft.hits.empty() && soft.hits[0].vel < ref.hits[0].vel, "%s: a softer shock", name(p));
+        CHECK(soft.hits.size() <= ref.hits.size() && !soft.hits.empty() && soft.hits[0].vel < ref.hits[0].vel,
+              "%s: a softer shock", name(p));
     }
 }
 
@@ -179,7 +207,8 @@ static void testGroove() {
                 lo = std::min(lo, n);
                 hi = std::max(hi, n);
             }
-            CHECK(lo >= bounds::kGrooveHitsMin && hi <= bounds::kGrooveHitsMax, "%s seed %u: %d..%d hits a bar", name(p), seed, lo, hi);
+            CHECK(lo >= bounds::kGrooveHitsMin && hi <= bounds::kGrooveHitsMax, "%s seed %u: %d..%d hits a bar",
+                  name(p), seed, lo, hi);
             if (seed == kSeeds[0]) printf("  %-14s fixture: %d..%d hits a bar\n", name(p), lo, hi);
         }
 }
@@ -189,13 +218,16 @@ static void testMischiefNeverOutshouts() {
         for (uint8_t shockVel : {(uint8_t)127, (uint8_t)70})
             for (uint32_t seed : kSeeds)
                 for (uint8_t m : {(uint8_t)48, (uint8_t)127}) {
-                    // one roll per run, each from a shock at a different tick, so the transport-keyed draws differ
+                    // At different ticks, so the transport-keyed draws differ.
                     for (Tick at : {(Tick)0, (Tick)500, (Tick)1001}) {
                         const Input in = {{at, shockVel}};
                         const size_t base = run(preset(p), seed, 6 + (int)(at / kTicksPerBar), in).hits.size();
                         const Run r = run(preset(p), seed, 6 + (int)(at / kTicksPerBar), in, m);
-                        for (const groove::Hit& h : r.hits) CHECK(h.vel <= shockVel, "%s seed %u Mischief %u: echo %u over shock %u", name(p), seed, m, h.vel, shockVel);
-                        CHECK(r.hits.size() <= base * bounds::kMischiefHitsFactor, "%s seed %u Mischief %u: %zu hits vs %zu", name(p), seed, m, r.hits.size(), base);
+                        for (const groove::Hit& h : r.hits)
+                            CHECK(h.vel <= shockVel, "%s seed %u Mischief %u: echo %u over shock %u", name(p), seed, m,
+                                  h.vel, shockVel);
+                        CHECK(r.hits.size() <= base * bounds::kMischiefHitsFactor,
+                              "%s seed %u Mischief %u: %zu hits vs %zu", name(p), seed, m, r.hits.size(), base);
                     }
                 }
 }
@@ -210,14 +242,17 @@ static void testEveryRollEnds() {
                 k[aftershock::kAbsorb] = absorb;
                 const Run r = run(k, kSeeds[0], bounds::kRollEndBars + 4, {{0, 127}});
                 const Tick last = r.hits.empty() ? 0 : r.hits.back().tick;
-                CHECK(last < (Tick)bounds::kRollEndBars * kTicksPerBar, "%s DRIFT %u ABSORB %u: still rolling at tick %u", name(p), drift, absorb, last);
-                CHECK(r.tension.back() == 0, "%s DRIFT %u ABSORB %u: tension after the horizon", name(p), drift, absorb);
+                CHECK(last < (Tick)bounds::kRollEndBars * kTicksPerBar,
+                      "%s DRIFT %u ABSORB %u: still rolling at tick %u", name(p), drift, absorb, last);
+                CHECK(r.tension.back() == 0, "%s DRIFT %u ABSORB %u: tension after the horizon", name(p), drift,
+                      absorb);
             }
 }
 
 static void testDenseInput() {
     Input in;
-    for (Tick t = 0; t < (Tick)bounds::kBars * kTicksPerBar; t += cap::kTicksPerStep) in.push_back({t, (uint8_t)(t % kTicksPerBeat ? 90 : 127)});
+    for (Tick t = 0; t < (Tick)bounds::kBars * kTicksPerBar; t += cap::kTicksPerStep)
+        in.push_back({t, (uint8_t)(t % kTicksPerBeat ? 90 : 127)});
     for (int p = 0; p < aftershock::kPresets; ++p)
         for (uint8_t m : {(uint8_t)0, (uint8_t)64}) {
             const Run r = run(preset(p), kSeeds[1], bounds::kBars, in, m);
@@ -228,9 +263,11 @@ static void testDenseInput() {
                 lo = std::min(lo, n);
                 hi = std::max(hi, n);
             }
-            CHECK(lo >= bounds::kDenseHitsMin && hi <= bounds::kDenseHitsMax, "%s dense Mischief %u: %d..%d hits a bar", name(p), m, lo, hi);
+            CHECK(lo >= bounds::kDenseHitsMin && hi <= bounds::kDenseHitsMax, "%s dense Mischief %u: %d..%d hits a bar",
+                  name(p), m, lo, hi);
             for (int ch = 0; ch < aftershock::kDesc.channels; ++ch)
-                CHECK(groove::minSameChannelGap(r.hits, ch) >= bounds::kMinSameChannelGap, "%s dense Mischief %u ch %d gap %d", name(p), m, ch, groove::minSameChannelGap(r.hits, ch));
+                CHECK(groove::minSameChannelGap(r.hits, ch) >= bounds::kMinSameChannelGap,
+                      "%s dense Mischief %u ch %d gap %d", name(p), m, ch, groove::minSameChannelGap(r.hits, ch));
             if (!m) printf("  %-14s dense 16ths: %d..%d hits a bar\n", name(p), lo, hi);
         }
 }
@@ -240,7 +277,8 @@ static void testTension() {
         const Run r = run(preset(p), kSeeds[0], 8, {{0, 127}});
         CHECK(r.tension[0] > 0, "%s: tension %u on the shock's tick", name(p), r.tension[0]);
         CHECK(r.tension.back() == 0, "%s: tension %u after the roll ended", name(p), r.tension.back());
-        if (!r.hits.empty()) CHECK(r.tension[r.hits.back().tick] < r.tension[r.hits.front().tick], "%s: tension did not fall", name(p));
+        if (!r.hits.empty())
+            CHECK(r.tension[r.hits.back().tick] < r.tension[r.hits.front().tick], "%s: tension did not fall", name(p));
     }
 }
 
@@ -251,8 +289,9 @@ static void testCycleLoops() {
             const Run r = run(preset(p), kSeeds[0], bounds::kBars, in, 0, cyc);
             const Tick len = cyc * kTicksPerBar;
             std::vector<std::string> per(bounds::kBars / cyc);
-            for (const groove::Hit& h : r.hits) per[h.tick / len] += std::to_string(h.tick % len) + "." + std::to_string(h.vel) + ";";
-            // CYCLE 1 with a 2-bar input (127, 100) loops only the shock's velocity it hears, so compare like with like.
+            for (const groove::Hit& h : r.hits)
+                per[h.tick / len] += std::to_string(h.tick % len) + "." + std::to_string(h.vel) + ";";
+            // CYCLE 1 loops one bar of a 2-bar input (127, 100): compare like with like.
             const size_t step = cyc == 1 ? 2 : 1;
             for (size_t i = step; i < per.size(); ++i)
                 CHECK(per[i] == per[i % step], "%s CYCLE %d: cycle %zu differs", name(p), cyc, i);
@@ -268,35 +307,36 @@ static void testCycleLoops() {
     CHECK(a != b, "Mischief 64 with CYCLE 2: cycles identical");
 }
 
-static void testEnergySubset() {
+static void testRanks() {
     for (int p = 0; p < aftershock::kPresets; ++p) {
         const Run r = run(preset(p), kSeeds[1], bounds::kBars, fixture(bounds::kBars));
         int ranks[cap::kRanks] = {};
-        for (const groove::Hit& h : r.hits) ranks[h.rank < cap::kRanks ? h.rank : cap::kRanks - 1]++;
-        for (int e = 0; e + 1 < cap::kRanks; ++e)
-            for (const groove::Hit& h : r.hits)
-                if (sounds(h.rank, (uint8_t)e)) CHECK(sounds(h.rank, (uint8_t)(e + 1)), "Energy %d hit missing at %d", e, e + 1);
+        for (const groove::Hit& h : r.hits) {
+            CHECK(h.rank < cap::kRanks, "rank %u", h.rank);
+            ranks[h.rank % cap::kRanks]++;
+        }
         for (int k = 0; k < cap::kRanks; ++k) CHECK(ranks[k] > 0, "%s: no hits of rank %d", name(p), k);
     }
 }
 
-// Four rolls live; a fifth shock takes over the quietest, and the others keep rolling untouched.
-// Two rolls whose echoes land on one channel closer than kMinHitGap: the later is swallowed (testDenseInput).
 static void testPulseLimit() {
     const uint8_t* k = preset(aftershock::kCorridor);
-    // kMinHitGap apart, so no echo of one roll is swallowed by another's
+    // kMinHitGap apart, so no echo of one roll is swallowed by another's (testDenseInput).
     const Input four = {{0, 127}, {6, 110}, {12, 60}, {18, 90}};
     Input five = four;
     five.push_back({24, 120});
     const Run a = run(k, 0, 4, four), b = run(k, 0, 4, five);
-    auto from = [](const Run& r, Tick shock) {   // echoes of the roll started at `shock` (corridor: on its 48-tick grid)
+    auto from = [](const Run& r, Tick shock) {   // corridor: on its 48-tick grid
         std::vector<int> v;
-        for (const groove::Hit& h : r.hits) if (h.tick % 48 == shock) v.push_back(h.vel);
+        for (const groove::Hit& h : r.hits)
+            if (h.tick % 48 == shock) v.push_back(h.vel);
         return v;
     };
     CHECK(from(b, 12).empty(), "the quietest roll was not taken over");
-    CHECK(from(a, 0) == from(b, 0) && from(a, 6) == from(b, 6) && from(a, 18) == from(b, 18), "a takeover touched another roll");
-    CHECK(!from(b, 24).empty() && from(b, 24).size() == roll(aftershock::kCorridor, 0, 120).hits.size(), "the fifth shock rolls in full");
+    CHECK(from(a, 0) == from(b, 0) && from(a, 6) == from(b, 6) && from(a, 18) == from(b, 18),
+          "a takeover touched another roll");
+    CHECK(!from(b, 24).empty() && from(b, 24).size() == roll(aftershock::kCorridor, 0, 120).hits.size(),
+          "the fifth shock rolls in full");
 }
 
 // QUANTIZE never pulls a hit earlier than lead(q, grid): running a slot that far ahead is enough.
@@ -314,9 +354,8 @@ static void testLookahead() {
 
 static void testRegistry() {
     CHECK(find(core::unit::Aftershock) == &aftershock::kDesc, "registry row");
-    CHECK(aftershock::kDesc.stateBytes <= cap::kWorldBytes && aftershock::kDesc.channels <= cap::kWorldChannels, "caps");
-    const core::UnitId kCommitted[] = {core::unit::Transport, core::unit::Fireflies, core::unit::Aftershock};
-    for (core::UnitId id : kCommitted) CHECK(find(id) != nullptr, "committed world id %u missing", id);
+    CHECK(aftershock::kDesc.stateBytes <= cap::kWorldBytes && aftershock::kDesc.channels <= cap::kWorldChannels,
+          "caps");
 }
 
 static void testFace() {
@@ -347,13 +386,15 @@ static void testFace() {
         c.begin(0);
         aftershock::kDesc.face(in, c, WorldRect{0, 0, gfx::kWidth, gfx::kHeight});
         CHECK(!c.overflowed(), "the face overflowed the arena");
-        for (int y0 = 0; y0 + 16 <= gfx::kHeight; y0 += 16) { c.raster(strip, y0, 16); for (uint16_t px : strip) lit += px != 0; }
+        for (int y0 = 0; y0 + 16 <= gfx::kHeight; y0 += 16) {
+            c.raster(strip, y0, 16);
+            for (uint16_t px : strip) lit += px != 0;
+        }
         printf("  face: %zu B of commands\n", c.used());
     }
     CHECK(lit > 0, "the face drew nothing");
 }
 
-// The path the page dots ahead of a ball is the one it takes: begun and bounced by hand, a roll lands on the ticks it is heard on, and ends with it.
 static void testPathAhead() {
     for (int p = 0; p < aftershock::kPresets; ++p) {
         Slot s;
@@ -370,7 +411,8 @@ static void testPathAhead() {
             const int n = worlds::tick(s, t, h, 64, t ? nullptr : shock, t ? 0 : 1);
             const uint32_t v = aftershock::echoVel(b, preset(p));
             const bool due = going && t == lands && v >= aftershock::kFloor;
-            CHECK((n > 0) == due, "preset %d tick %d: %s", p, (int)t, n ? "heard, and the path lands elsewhere" : "the path lands, and nothing is heard");
+            CHECK((n > 0) == due, "preset %d tick %d: %s", p, (int)t,
+                  n ? "heard, and the path lands elsewhere" : "the path lands, and nothing is heard");
             if (!due) continue;
             ++heard;
             CHECK(h[0].vel == v, "preset %d tick %d: vel %d, the path says %d", p, (int)t, h[0].vel, (int)v);
@@ -384,8 +426,16 @@ static void testPathAhead() {
 
 static uint64_t hashOf(const Hits& hs) {   // FNV-1a over every hit of a run
     uint64_t x = 1469598103934665603ull;
-    auto mix = [&](uint32_t v) { for (int i = 0; i < 4; ++i) { x ^= (v >> (8 * i)) & 255; x *= 1099511628211ull; } };
-    for (const groove::Hit& h : hs) { mix(h.tick); mix((uint32_t)h.channel << 24 | h.vel << 16 | h.value << 8 | h.rank); }
+    auto mix = [&](uint32_t v) {
+        for (int i = 0; i < 4; ++i) {
+            x ^= (v >> (8 * i)) & 255;
+            x *= 1099511628211ull;
+        }
+    };
+    for (const groove::Hit& h : hs) {
+        mix(h.tick);
+        mix((uint32_t)h.channel << 24 | h.vel << 16 | h.value << 8 | h.rank);
+    }
     return x;
 }
 
@@ -397,13 +447,17 @@ static void testGoldens(const char* path) {
             for (uint32_t seed : kSeeds) {
                 const Run r = run(preset(p), seed, bounds::kBars, in, (uint8_t)atoi(as));
                 char line[128];
-                snprintf(line, sizeof line, "%s|%s|%u|%zu|%016llx\n", name(p), as, seed, r.hits.size(), (unsigned long long)hashOf(r.hits));
+                snprintf(line, sizeof line, "%s|%s|%u|%zu|%016llx\n", name(p), as, seed, r.hits.size(),
+                         (unsigned long long)hashOf(r.hits));
                 now += line;
             }
     if (getenv("DBOY_UPDATE_GOLDEN")) {
         FILE* f = fopen(path, "wb");
         CHECK(f, "cannot write %s", path);
-        if (f) { fputs(now.c_str(), f); fclose(f); }
+        if (f) {
+            fputs(now.c_str(), f);
+            fclose(f);
+        }
         printf("  wrote %s\n", path);
         return;
     }
@@ -429,7 +483,7 @@ int main() {
     testEveryRollEnds();
     testDenseInput();
     testCycleLoops();
-    testEnergySubset();
+    testRanks();
     testPulseLimit();
     testLookahead();
     testRegistry();

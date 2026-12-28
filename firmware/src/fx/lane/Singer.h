@@ -9,5 +9,5 @@ constexpr int kSingers = 4;
 // The MIDI note each voice sings, kSingers of them, over the notes the lane struck last (Place::notes, LaneRack::notes)
 void singerNotes(const int16_t* v, const Song& song, const uint8_t* played, uint8_t* notes);
 
-}  // namespace lane
-}  // namespace fx
+}   // namespace lane
+}   // namespace fx

@@ -1,10 +1,6 @@
-// The whole instrument, as a player would push it, for tools/gen_itcm.py: which code misses the instruction cache depends on what else is
-// playing, so the ITCM list is checked on songs, not on single kernels (tests/qemu/kernels.cpp has those).
-//
-// A scene is a song, a change to it, and what happens while it plays. `scenes` lists their names; `scenes N` plays the Nth, with every block
-// between sim_begin and sim_end (what the cache model counts). Engines, worlds and effect models come from their registries: a new one gets
-// its scenes by itself, except an engine's presets, which need a row in kPresets. A new way of playing (a page, a card, a MIDI switch) needs
-// a scene here, or gen_itcm.py cannot see its code.
+// The whole instrument for tools/gen_itcm.py: instruction cache misses depend on what else plays, so the ITCM list is
+// checked on songs too. `scenes` lists the names, `scenes N` plays the Nth. A new engine's presets need a row in
+// kPresets, and a new way of playing (a page, a card, a MIDI switch) a scene here, or gen_itcm.py cannot see its code.
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,13 +34,14 @@
 #include "app/Deck.h"
 
 extern "C" __attribute__((noinline, noclone)) void sim_begin() { __asm volatile("nop"); }
-extern "C" __attribute__((noinline, noclone)) void sim_end() { __asm volatile("nop\nnop"); }   // (two: one body would be folded into one symbol)
+// two: equal bodies would be folded into one symbol
+extern "C" __attribute__((noinline, noclone)) void sim_end() { __asm volatile("nop\nnop"); }
 
 namespace {
 #define IN_SDRAM __attribute__((section(".sdram")))
 constexpr int kBlock = I2S_BLOCK_SIZE;
 constexpr int kSynths = 6, kLanes = 10;
-constexpr int kStep = 149;                // blocks in a sixteenth at the stress song's tempo, about
+constexpr int kStep = 149;   // blocks in a sixteenth at the stress song's tempo, about
 constexpr int kShort = 2600, kLong = 5000;
 
 app::Transport tp;
@@ -63,18 +60,25 @@ bool oneIn(int n) { return random(0, n - 1) == 0; }
 // ---- songs
 void stress() { app::makeStressProject(pj); }
 void voices() { app::makeVoiceStressProject(pj); }
-void demoEveryLane() { app::makeDemo(pj); for (app::Sound& s : pj.sounds) s.mute = 0; }
+void demoEveryLane() {
+    app::makeDemo(pj);
+    for (app::Sound& s : pj.sounds) s.mute = 0;
+}
 void demoV0() { app::makeDemoV0(pj); }
-template <int N> void factory() { app::makeFactoryProject(N, pj); }
+template <int N>
+void factory() {
+    app::makeFactoryProject(N, pj);
+}
 void exact() { app::makeExactScene(pj); }
 
-// ---- engines: every preset, then random sounds, six at a time, new ones every step
+// ---- engines, six lanes at a time, new ones every step
 void playPresets(int engine, int block) {
     const engines::EngineDesc& d = *engines::at(engine);
     if (block % kStep || !d.presets.count) return;
     for (int i = 0; i < kSynths; ++i) {
         pj.sounds[i].engine = d.id;
-        memcpy(pj.sounds[i].params, d.presets.values((block / kStep * kSynths + i) % d.presets.count), d.nParams * sizeof(int16_t));
+        memcpy(pj.sounds[i].params, d.presets.values((block / kStep * kSynths + i) % d.presets.count),
+               d.nParams * sizeof(int16_t));
     }
 }
 void defaultSounds(int engine) {
@@ -88,7 +92,8 @@ void randomSounds(int engine, int block) {
     if (!block || block % kStep) return;
     const engines::EngineDesc& d = *engines::at(engine);
     for (int i = 0; i < kSynths; ++i)
-        for (int p = 0; p < d.nParams; ++p) if (oneIn(3)) pj.sounds[i].params[p] = (int16_t)random(d.params[p].lo, d.params[p].hi);
+        for (int p = 0; p < d.nParams; ++p)
+            if (oneIn(3)) pj.sounds[i].params[p] = (int16_t)random(d.params[p].lo, d.params[p].hi);
 }
 void randomSamplers(int, int block) {
     if (!block || block % kStep) return;
@@ -105,24 +110,28 @@ void randomColour(int, int block) {
     using namespace engines::colour;
     if (!block || block % kStep) return;
     for (int lane = 0; lane < kLanes; ++lane) {
-        for (int i = 0; i < kParams; ++i) if (oneIn(2)) pj.sounds[lane].colour[i] = (int16_t)random(kParamDefs[i].lo, kParamDefs[i].hi);
+        for (int i = 0; i < kParams; ++i)
+            if (oneIn(2)) pj.sounds[lane].colour[i] = (int16_t)random(kParamDefs[i].lo, kParamDefs[i].hi);
         pj.sounds[lane].colour[LEVEL] = 0;
     }
 }
 void neutralColour(int) {
     using namespace engines::colour;
-    for (int lane = 0; lane < kLanes; ++lane) for (int i = 0; i < kParams; ++i) pj.sounds[lane].colour[i] = kParamDefs[i].def;
-    pj.sounds[0].colour[RATE] = (int16_t)((kParamDefs[RATE].lo + kParamDefs[RATE].hi) / 2);   // (one part alone: chance rarely deals it)
+    for (int lane = 0; lane < kLanes; ++lane)
+        for (int i = 0; i < kParams; ++i) pj.sounds[lane].colour[i] = kParamDefs[i].def;
+    // alone: chance rarely deals it
+    pj.sounds[0].colour[RATE] = (int16_t)((kParamDefs[RATE].lo + kParamDefs[RATE].hi) / 2);
 }
 void loopedSamples(int grit) {
     constexpr int kLoop = 3, kGritPage = 4;
     for (int lane = kSynths; lane < kLanes; ++lane) {
         pj.sounds[lane].params[kLoop] = 2;
-        if (grit) for (int i = 0; i < 7; ++i) pj.sounds[lane].params[kGritPage * 8 + i] = 40;
+        if (grit)
+            for (int i = 0; i < 7; ++i) pj.sounds[lane].params[kGritPage * 8 + i] = 40;
     }
 }
 
-void slicedSamples(int mode) {   // STEP or SYNC, slices at random, some backwards
+void slicedSamples(int mode) {   // STEP or SYNC, some backwards
     for (int lane = kSynths; lane < kLanes; ++lane) {
         const auto param = [lane](int p) -> int16_t& {
             int page = 0;
@@ -142,8 +151,8 @@ void slicedSamples(int mode) {   // STEP or SYNC, slices at random, some backwar
     }
 }
 
-// PRISM on wavetables from the card: one bank, every frame the integral of a saw.
-audio::WaveBanks* playBanks = nullptr;   // the instrument plays these when set
+// PRISM on wavetables from the card: every frame the integral of a saw.
+audio::WaveBanks* playBanks = nullptr;
 struct MemPack : storage::NpkSource {
     uint8_t b[storage::kNpkHeader + storage::kNpkEntry + audio::WaveBanks::kSectionBytes];
     uint32_t size() override { return sizeof b; }
@@ -178,7 +187,8 @@ void cardBanks(int) {
     for (int f = 0; f < WaveBanks::kFrames; ++f)
         for (int k = 0; k < WaveBanks::kStride; ++k) {
             constexpr int half = WaveBanks::kLen / 2;
-            npkWr16(q + 2 * (f * WaveBanks::kStride + k), (uint32_t)(int16_t)(half * half / 2 - (k - half) * (k - half) / 2));
+            npkWr16(q + 2 * (f * WaveBanks::kStride + k),
+                    (uint32_t)(int16_t)(half * half / 2 - (k - half) * (k - half) / 2));
         }
     npkWr32(h + 12, ~npkCrcUpdate(0xFFFFFFFFu, q, WaveBanks::kSampleBytes));
     npkWr32(m.b + 12, ~npkCrcUpdate(0xFFFFFFFFu, m.b + 16, sizeof m.b - 16));
@@ -191,12 +201,15 @@ void cardBanks(int) {
         pj.sounds[i].engine = prism::kDesc.id;
         memcpy(p, presetValues(prism::kDesc, "GLASS"), sizeof prism::kPresets[0].v);
         p[prism::BANK] = 0;
-        if (i & 1) { p[prism::O2_LEVEL] = 790; p[prism::O2_SHAPE] = 800; p[prism::O2_BANK] = 0; }
+        if (i & 1) {
+            p[prism::O2_LEVEL] = 790;
+            p[prism::O2_SHAPE] = 800;
+            p[prism::O2_BANK] = 0;
+        }
     }
     playBanks = &banks;
 }
 
-// ---- lanes and worlds
 void world(int k) {
     const worlds::WorldDesc& d = *worlds::at(k);
     for (int s = 0; s < 2; ++s) {
@@ -218,7 +231,7 @@ void newWorlds(int, int block) {
     w.type = worlds::at(block / kStep % worlds::count())->id;
     w.seed += 1;
 }
-void laneSources(int) {   // FOLLOW, PHRASE, KEY and CHORD pitch, conditions, dice, ratchets, micro
+void laneSources(int) {
     app::Ground& g = ground();
     app::Phrase& ph = pj.phrases[0];
     ph.id = 1;
@@ -228,8 +241,14 @@ void laneSources(int) {   // FOLLOW, PHRASE, KEY and CHORD pitch, conditions, di
         app::setStepOn(ph.steps[k], true);
         app::setPhraseNotch(ph.steps[k], k % 7);
     }
-    for (int l : {1, 7}) { app::setSource(g.lanes[l], app::SRC_FOLLOW); g.lanes[l].follow = (uint8_t)(l - 1); }
-    for (int l : {2, 8}) { app::setSource(g.lanes[l], app::SRC_PHRASE); g.lanes[l].phrase = 1; }
+    for (int l : {1, 7}) {
+        app::setSource(g.lanes[l], app::SRC_FOLLOW);
+        g.lanes[l].follow = (uint8_t)(l - 1);
+    }
+    for (int l : {2, 8}) {
+        app::setSource(g.lanes[l], app::SRC_PHRASE);
+        g.lanes[l].phrase = 1;
+    }
     g.lanes[2].pitch = (uint8_t)app::Follow::Key;
     for (int l : {3, 4}) g.lanes[l].pitch = (uint8_t)app::Follow::Chord;
     g.lanes[3].stray = 60;
@@ -242,25 +261,36 @@ void laneSources(int) {   // FOLLOW, PHRASE, KEY and CHORD pitch, conditions, di
             c.energy = app::packEnergy(0, 3, 1 + k % 4);
         }
 }
-void inKey(int) {   // every lane in key, every step on, arpeggios of every kind
+void inKey(int) {
     for (int l = 0; l < kLanes; ++l) {
         app::LaneHead& h = ground().lanes[l];
         h.pitch = (uint8_t)(l & 1 ? app::Follow::Key : app::Follow::Chord);
         h.stray = 40;
-        if (l % 2 == 0) { h.arp.mode = (uint8_t)(1 + l / 2); h.arp.rate = 5; h.arp.oct = 2; h.arp.gate = 50; }
+        if (l % 2 == 0) {
+            h.arp.mode = (uint8_t)(1 + l / 2);
+            h.arp.rate = 5;
+            h.arp.oct = 2;
+            h.arp.gate = 50;
+        }
         for (int k = 0; k < 16; ++k) {
             app::StepCore& c = app::stepAt(ground(), l, k);
-            app::setStepNotch(pj, ground(), l, k, k % 5);   // (as the lane counts: a degree, a chord tone)
+            app::setStepNotch(pj, ground(), l, k, k % 5);   // as the lane counts: a degree, a chord tone
             app::setStepOn(c, true);
             c.energy = app::packEnergy(0, 3, 1 + k % 3);
         }
     }
 }
-void fullQueue(int) {   // wide strums of the biggest chord behind long gates, faster than they leave: starts are dropped, a world's first
+void fullQueue(int) {   // wide strums behind long gates, faster than they leave: starts are dropped, a world's first
     world(1);
     pj.bpm = 240;
     int big = 0, most = 0, v[app::kMaxChordNotes];
-    for (int c = 0; c < app::kChordCount; ++c) { const int n = app::chordNotes(48, c, 0, 0, v); if (n > most) { most = n; big = c; } }
+    for (int c = 0; c < app::kChordCount; ++c) {
+        const int n = app::chordNotes(48, c, 0, 0, v);
+        if (n > most) {
+            most = n;
+            big = c;
+        }
+    }
     for (int lane = 0; lane < kLanes; ++lane) {
         if (lane % 4) app::setSource(ground().lanes[lane], app::SRC_STEPS);
         ground().lanes[lane].arp.mode = 0;
@@ -274,7 +304,6 @@ void fullQueue(int) {   // wide strums of the biggest chord behind long gates, f
     }
 }
 
-// ---- effects
 void fullMix(int) {
     pj.fx.comp[0] = 1;
     pj.fx.slots[0] = app::SLOT_CHORUS;
@@ -283,16 +312,26 @@ void fullMix(int) {
     pj.fx.amp[0][1] = 50;
 }
 int models(int view) { return app::fxDef(view, view == app::FX_AMP ? 0 : app::kFxModel).nList; }
-void delayModel(int m) { app::setFxModel(pj.fx, app::FX_DELAY, m); if (m == 0) pj.fx.delay[app::kFxCharacter] = 64; }
+void delayModel(int m) {
+    app::setFxModel(pj.fx, app::FX_DELAY, m);
+    if (m == 0) pj.fx.delay[app::kFxCharacter] = 64;
+}
 void reverbModel(int m) { app::setFxModel(pj.fx, app::FX_REVERB, m); }
-void ampModel(int m) { pj.fx.amp[0][0] = pj.fx.amp[1][0] = (int16_t)(m + 1); pj.fx.amp[0][1] = 90; }   // (0 is OFF)
-void punch(int repeat) { pj.fx.punch[0] = (int16_t)repeat; pj.fx.punch[1] = 100; pj.fx.punch[2] = 60; }
+void ampModel(int m) {
+    pj.fx.amp[0][0] = pj.fx.amp[1][0] = (int16_t)(m + 1);
+    pj.fx.amp[0][1] = 90;
+}   // 0 is OFF
+void punch(int repeat) {
+    pj.fx.punch[0] = (int16_t)repeat;
+    pj.fx.punch[1] = 100;
+    pj.fx.punch[2] = 60;
+}
 void duckAndComp(int) {
     using namespace engines::colour;
     pj.fx.comp[0] = 1;
     for (int i = 0; i < kSynths; ++i) pj.sounds[i].colour[DUCK] = (int16_t)(kParamDefs[DUCK].hi / 2);
 }
-void turnEffects(int, int block) {   // every knob of every effect, and every model
+void turnEffects(int, int block) {
     if (block % 15) return;
     if (block % 450 == 0) {
         const int n = block / 450;
@@ -302,7 +341,10 @@ void turnEffects(int, int block) {   // every knob of every effect, and every mo
     }
     const int16_t v = (int16_t)(block / 15 * 37 % 128);
     const auto turn = [v](int view, int16_t* at, int from) {
-        for (int i = from; i < app::kFxParams; ++i) { const app::FxParamDef& d = app::fxDef(view, i); at[i] = (int16_t)(d.list ? v % (d.nList ? d.nList : 1) : v); }
+        for (int i = from; i < app::kFxParams; ++i) {
+            const app::FxParamDef& d = app::fxDef(view, i);
+            at[i] = (int16_t)(d.list ? v % (d.nList ? d.nList : 1) : v);
+        }
     };
     turn(app::FX_REVERB, pj.fx.reverb, 0);
     turn(app::FX_DELAY, pj.fx.delay, 0);
@@ -316,25 +358,37 @@ void turnEffects(int, int block) {   // every knob of every effect, and every mo
 audio::Instrument* in = nullptr;
 int now = 0;
 void sendAll(int first, int last, int v) {
-    for (int p = 0; p < app::kFxParts; ++p) for (int s = first; s <= last; ++s) app::setSend(pj, p, s, v);
+    for (int p = 0; p < app::kFxParts; ++p)
+        for (int s = first; s <= last; ++s) app::setSend(pj, p, s, v);
 }
-void post(core::LandKind kind, int a, int b, int c) { tp.landings.push({kind, core::LandGrid::Step, (uint8_t)a, (uint8_t)b, (uint16_t)c}); }
+void post(core::LandKind kind, int a, int b, int c) {
+    tp.landings.push({kind, core::LandGrid::Step, (uint8_t)a, (uint8_t)b, (uint16_t)c});
+}
 
 float loadClimbs() { return now < 250 ? 0.3f : 0.93f; }   // the governor's ladder, a rung at a time
-void governed(int, int block) { if (block == 0) in->setLoadSource(loadClimbs); }
+void governed(int, int block) {
+    if (block == 0) in->setLoadSource(loadClimbs);
+}
 
 void cards(int, int block) {   // one down each step, up two steps later: ramps and LIFE run meanwhile
     const int n = block / kStep;
     if (block % kStep == 20) post(core::LandKind::CardLand, n % kLanes, 0, app::kDeck[n % app::kDeckCards].id);
-    if (block % kStep == 60 && n >= 2) post(core::LandKind::CardLift, (int)app::kDeck[(n - 2) % app::kDeckCards].slot, 0, 0);
+    if (block % kStep == 60 && n >= 2)
+        post(core::LandKind::CardLift, (int)app::kDeck[(n - 2) % app::kDeckCards].slot, 0, 0);
 }
-void temp(int, int block) {   // held for two steps with two turns in it, let go, every six steps
+void temp(int, int block) {   // held for two steps with two turns in it, every six steps
     static app::EngineControl engine;
     static app::Temp& t = *new app::Temp(tp.temp, tp.cards, engine);
     const int at = block % (6 * kStep);
     core::Landing l;
     if (at == 60) t.press();
-    if (at == 90 || at == 200) t.edit(pj, 0, [] { for (int i = 0; i < 4; ++i) { pj.sounds[i].colour[engines::colour::FILTER] += 60; pj.sounds[i].movers[0].depth += 10; } });
+    if (at == 90 || at == 200)
+        t.edit(pj, 0, [] {
+            for (int i = 0; i < 4; ++i) {
+                pj.sounds[i].colour[engines::colour::FILTER] += 60;
+                pj.sounds[i].movers[0].depth += 10;
+            }
+        });
     if (at == 380 && t.release(pj, l)) tp.landings.push(l);
 }
 app::Kit kits[2] IN_SDRAM, stagedKit IN_SDRAM;
@@ -353,25 +407,38 @@ void swapKits(int, int block) {
     post(core::LandKind::KitSwap, 0, 0, tp.kit.posted);
 }
 void liveKeys(int, int block) {
-    if (block % 23 == 0) for (int l = 0; l < kLanes; l += 3) tp.live.push({(uint8_t)((l + block / 23) % kLanes), 100, 0, (uint32_t)block, 1});
+    if (block % 23 == 0)
+        for (int l = 0; l < kLanes; l += 3)
+            tp.live.push({(uint8_t)((l + block / 23) % kLanes), 100, 0, (uint32_t)block, 1});
 }
-void transport(int, int block) {   // stop and play, tempo, chords, sends to nothing and back, send slots swapped
+void transport(int, int block) {
     switch (block % 600) {
         case 100: pj.bpm = (uint16_t)(90 + block / 10); break;
         case 150: post(core::LandKind::Chord, 3, 0, 0); break;
         case 200: sendAll(0, 1, 0); break;
         case 300: tp.playing = 0; break;
-        case 380: tp.playing = 1; tp.playGen = tp.playGen + 1; break;
+        case 380:
+            tp.playing = 1;
+            tp.playGen = tp.playGen + 1;
+            break;
         case 400: sendAll(0, 1, 60); break;
-        case 450: for (int s = 0; s < 2; ++s) pj.fx.slots[s] = (int16_t)((block / 600 + s) % 3); break;
+        case 450:
+            for (int s = 0; s < 2; ++s) pj.fx.slots[s] = (int16_t)((block / 600 + s) % 3);
+            break;
         case 500: reverbModel(block / 600 % models(app::FX_REVERB)); break;
         default: break;
     }
 }
-void midiSwitches(int, int block) {   // a send slot and an insert off and on, the reverb asleep and awake
+void midiSwitches(int, int block) {
     const int at = block % 700;
-    if (at == 100 || at == 300) { in->slotOn(0, at == 300); in->insertOn(0, at == 300); }
-    if (at == 350) { sendAll(1, 1, 0); pj.fx.reverb[1] = 0; }
+    if (at == 100 || at == 300) {
+        in->slotOn(0, at == 300);
+        in->insertOn(0, at == 300);
+    }
+    if (at == 350) {
+        sendAll(1, 1, 0);
+        pj.fx.reverb[1] = 0;
+    }
     if (at == 650) sendAll(1, 1, 50);
 }
 
@@ -382,7 +449,7 @@ struct Scene {
     void (*setup)(int arg);
     void (*play)(int arg, int block);   // before each block
     int blocks;
-    int n = 1;                          // plays n scenes, arg 0..n-1
+    int n = 1;   // plays n scenes, arg 0..n-1
 };
 const Scene kScenes[] = {
     {"stress", stress, nullptr, nullptr, kShort},
@@ -444,15 +511,17 @@ void run(const Scene& s, int arg) {
         sim_end();
     }
 }
-}  // namespace
+}   // namespace
 
 int main(int argc, char** argv) {
     const int want = argc > 1 ? atoi(argv[argc - 1]) : -1;
     int i = 0;
     for (const Scene& s : kScenes)
         for (int arg = 0; arg < s.n; ++arg, ++i) {
-            if (want < 0) { if (s.n > 1) printf("scene %s %d\n", s.name, arg); else printf("scene %s\n", s.name); }
-            else if (i == want) run(s, arg);
+            if (want < 0) {
+                if (s.n > 1) printf("scene %s %d\n", s.name, arg);
+                else printf("scene %s\n", s.name);
+            } else if (i == want) run(s, arg);
         }
     return want < i ? 0 : 1;
 }

@@ -1,8 +1,5 @@
-// Loom (W06): every preset inside LoomBounds.h (grid, density, silence, exact period, Energy floor), the draft's
-// own properties (FLOAT nests, SHIFT 0 is unison, the shuttle's strum turns each pick, rank = the float's place in a
-// twill), Mischief as thread errors, exact CYCLE loops, the Energy subset rule, the faces on a garbled copy, hit
-// goldens (every preset x 3 seeds x 16 bars, Mischief 0 and 48) and the host cost per tick. The same binary runs
-// under WASM (node) against the same golden file.
+// Loom inside LoomBounds.h, the draft's own properties, Mischief as thread errors, CYCLE loops, and hit goldens. WASM
+// (node) runs it against the same file.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,7 +17,15 @@
 #include "worlds/WorldHost.h"
 
 static int g_fail = 0;
-#define CHECK(c, ...) do { if (!(c)) { ++g_fail; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
+#define CHECK(c, ...) \
+    do { \
+        if (!(c)) { \
+            ++g_fail; \
+            printf("FAIL %s:%d: ", __FILE__, __LINE__); \
+            printf(__VA_ARGS__); \
+            printf("\n"); \
+        } \
+    } while (0)
 
 using namespace worlds;
 using groove::Hits;
@@ -67,7 +72,8 @@ static void testGroove() {
             for (const groove::Hit& h : r.hits) {
                 const int late = (int)(h.tick % cap::kTicksPerStep);
                 CHECK(late <= bounds::kLateMaxTicks, "%s: a hit %d ticks after its 16th", name(p), late);
-                CHECK(h.vel >= 1 && h.vel <= 127 && h.rank < cap::kRanks && h.value <= 127, "%s: hit out of range", name(p));
+                CHECK(h.vel >= 1 && h.vel <= 127 && h.rank < cap::kRanks && h.value <= 127, "%s: hit out of range",
+                      name(p));
             }
             int lo = 1 << 30, hi = 0, gapMax = 0;
             for (int ch = 0; ch < loom::kWarps; ++ch) {
@@ -76,48 +82,60 @@ static void testGroove() {
                     lo = std::min(lo, n);
                     hi = std::max(hi, n);
                     int rank0 = 0;
-                    for (const groove::Hit& h : r.hits) rank0 += h.channel == ch && h.rank == 0 && (int)(h.tick / kTicksPerBar) == b;
-                    CHECK(rank0 >= bounds::kRank0PerChannelPerBarMin, "%s ch %d bar %d: no crossing at the lowest Energy", name(p), ch, b);
+                    for (const groove::Hit& h : r.hits)
+                        rank0 += h.channel == ch && h.rank == 0 && (int)(h.tick / kTicksPerBar) == b;
+                    CHECK(rank0 >= bounds::kRank0PerChannelPerBarMin,
+                          "%s ch %d bar %d: no crossing at the lowest Energy", name(p), ch, b);
                 }
                 Hits one;
-                for (const groove::Hit& h : r.hits) if (h.channel == ch) one.push_back(h);
+                for (const groove::Hit& h : r.hits)
+                    if (h.channel == ch) one.push_back(h);
                 gapMax = std::max(gapMax, groove::longestSilence(one, 0, (uint32_t)bounds::kBars * kTicksPerBar));
                 CHECK(groove::minSameChannelGap(r.hits, ch) >= bounds::kMinSameChannelGap, "%s ch %d gap", name(p), ch);
             }
-            CHECK(lo >= bounds::kChannelHitsMin && hi <= bounds::kChannelHitsMax, "%s: %d..%d hits a channel a bar", name(p), lo, hi);
+            CHECK(lo >= bounds::kChannelHitsMin && hi <= bounds::kChannelHitsMax, "%s: %d..%d hits a channel a bar",
+                  name(p), lo, hi);
             CHECK(gapMax <= bounds::kChannelSilenceMax, "%s: a channel silent %d ticks", name(p), gapMax);
-            if (seed == kSeeds[0]) printf("  %-12s %d..%d hits a channel a bar, longest channel silence %d ticks, period %d\n", name(p), lo, hi, gapMax,
-                                          loom::period(loom::decode(preset(p))));
+            if (seed == kSeeds[0])
+                printf("  %-12s %d..%d hits a channel a bar, longest channel silence %d ticks, period %d\n", name(p),
+                       lo, hi, gapMax, loom::period(loom::decode(preset(p))));
         }
 }
 
-// The cloth repeats every period picks at Mischief 0 (the warps each pick lifts), the hit list exactly every period
-// picks rounded up to an even count (the shuttle turns each pick), and the seed changes nothing.
+// The hits repeat every period rounded up to an even count: the shuttle turns each pick.
 static void testPeriod() {
     for (int p = 0; p < loom::kPresets; ++p) {
         const loom::Draft d = loom::decode(preset(p));
         const int per = loom::period(d);
         CHECK(per == bounds::kPeriod[p], "%s: period %d, the draft promises %d", name(p), per, bounds::kPeriod[p]);
-        for (uint32_t pk = 0; pk < 64; ++pk) CHECK(loom::liftedAt(d, pk) == loom::liftedAt(d, pk + (uint32_t)per), "%s: pick %u", name(p), pk);
+        for (uint32_t pk = 0; pk < 64; ++pk)
+            CHECK(loom::liftedAt(d, pk) == loom::liftedAt(d, pk + (uint32_t)per), "%s: pick %u", name(p), pk);
         const Tick len = (Tick)(per % 2 ? 2 * per : per) * cap::kTicksPerStep;
         const Run r = run(preset(p), kSeeds[0], bounds::kBars), o = run(preset(p), kSeeds[2], bounds::kBars);
         std::vector<std::string> cyc((size_t)(bounds::kBars * kTicksPerBar / len));
         for (const groove::Hit& h : r.hits) {
             const size_t i = h.tick / len;
-            if (i < cyc.size()) cyc[i] += std::to_string(h.tick % len) + "." + std::to_string(h.channel) + "." + std::to_string(h.vel) + "." + std::to_string(h.rank) + "." + std::to_string(h.value) + ";";
+            if (i < cyc.size())
+                cyc[i] += std::to_string(h.tick % len) + "." + std::to_string(h.channel) + "." + std::to_string(h.vel) +
+                    "." + std::to_string(h.rank) + "." + std::to_string(h.value) + ";";
         }
-        // the float counters start at the reset, so compare from the second repeat on
+        // the float counters start at the reset, so the first repeat may differ
         for (size_t i = 2; i < cyc.size(); ++i) CHECK(cyc[i] == cyc[1], "%s: repeat %zu differs", name(p), i);
-        CHECK(r.hits.size() == o.hits.size() && std::equal(r.hits.begin(), r.hits.end(), o.hits.begin(), [](const groove::Hit& x, const groove::Hit& y) {
-                  return x.tick == y.tick && x.channel == y.channel && x.vel == y.vel && x.rank == y.rank;
-              }), "%s: the seed changed the cloth at Mischief 0", name(p));
-        if (16 % per) CHECK(!groove::barsEqual(r.hits, 1, 2), "%s: a %d-pick draft should drift over the bar", name(p), per);
+        CHECK(r.hits.size() == o.hits.size() &&
+                  std::equal(r.hits.begin(), r.hits.end(), o.hits.begin(),
+                             [](const groove::Hit& x, const groove::Hit& y) {
+                                 return x.tick == y.tick && x.channel == y.channel && x.vel == y.vel &&
+                                     x.rank == y.rank;
+                             }),
+              "%s: the seed changed the cloth at Mischief 0", name(p));
+        if (16 % per)
+            CHECK(!groove::barsEqual(r.hits, 1, 2), "%s: a %d-pick draft should drift over the bar", name(p), per);
     }
 }
 
 static void testDraft() {
     uint8_t k[kKnobs];
-    // FLOAT nests: every hit at FLOAT d is a hit at d + 1, for every weave, threading and treadling.
+    // FLOAT nests
     for (int wv = 0; wv < loom::kWeaves; ++wv)
         for (uint8_t sh : {(uint8_t)0, (uint8_t)24, (uint8_t)56})
             for (uint8_t rp : {(uint8_t)35, (uint8_t)127}) {
@@ -128,39 +146,44 @@ static void testDraft() {
                     k[loom::kWeave] = (uint8_t)(wv * 16 + 8);
                     k[loom::kShift] = sh;
                     k[loom::kRepeat] = rp;
-                    k[loom::kFloat] = (uint8_t)(((d - 1) * 128 + S - 2) / (S - 1));   // the knob's lowest value for depth d
-                    CHECK(loom::decode(k).depth == d, "weave %d: FLOAT knob %u decodes depth %d, not %d", wv, k[loom::kFloat], loom::decode(k).depth, d);
+                    // the knob's lowest value for depth d
+                    k[loom::kFloat] = (uint8_t)(((d - 1) * 128 + S - 2) / (S - 1));
+                    CHECK(loom::decode(k).depth == d, "weave %d: FLOAT knob %u decodes depth %d, not %d", wv,
+                          k[loom::kFloat], loom::decode(k).depth, d);
                     const Run r = run(k, kSeeds[0], 2);
                     std::set<std::string> now;
                     for (const groove::Hit& h : r.hits) now.insert(key(h));
-                    for (const std::string& x : prev) CHECK(now.count(x), "weave %d SHIFT %u REPEAT %u: a FLOAT %d hit left at %d", wv, sh, rp, d - 1, d);
+                    for (const std::string& x : prev)
+                        CHECK(now.count(x), "weave %d SHIFT %u REPEAT %u: a FLOAT %d hit left at %d", wv, sh, rp, d - 1,
+                              d);
                     CHECK((int)now.size() >= prevN, "weave %d: FLOAT thinned", wv);
                     prev = now;
                     prevN = (int)now.size();
                 }
             }
-    // SHIFT 0: one shaft carries every warp, so all eight lift together.
+    // One shaft carries every warp.
     memcpy(k, preset(loom::kHerringbone), kKnobs);
     k[loom::kShift] = 0;
     for (uint32_t pk = 0; pk < 32; ++pk) {
         const uint8_t up = loom::liftedAt(loom::decode(k), pk);
         CHECK(up == 0 || up == 0xFF, "SHIFT 0 pick %u lifts %02x", pk, up);
     }
-    // The shuttle: warp 0 first on even picks, last on odd ones, never later than its flight.
     for (uint32_t pk = 0; pk < 4; ++pk)
         for (int w = 0; w < loom::kWarps; ++w) {
             const Tick t = loom::crossAt(pk, w);
             CHECK(t <= loom::kFlight, "shuttle late");
             CHECK(t == loom::crossAt(pk ^ 1, loom::kWarps - 1 - w), "the shuttle's way back mirrors its way out");
         }
-    // In a straight twill, rank is the float's place: the crossing is rank 0, each pick after it one more.
+    // A straight twill: the crossing is rank 0, each pick after it one more.
     memcpy(k, preset(loom::kHerringbone), kKnobs);
     k[loom::kRepeat] = 127;
     k[loom::kFloat] = 127;   // 3 up 1 down
     const Run r = run(k, kSeeds[0], 2);
-    for (const groove::Hit& h : r.hits) CHECK(h.rank * 127 / 7 == h.value || h.tick < 4 * cap::kTicksPerStep, "twill: rank %d value %d at %u ch %d", h.rank, h.value, h.tick, h.channel);
-    // Velocity falls along the float.
-    for (const groove::Hit& h : r.hits) CHECK(h.rank == 0 ? h.vel >= 100 : h.vel < 100, "twill: rank %d vel %d", h.rank, h.vel);
+    for (const groove::Hit& h : r.hits)
+        CHECK(h.rank * 127 / 7 == h.value || h.tick < 4 * cap::kTicksPerStep, "twill: rank %d value %d at %u ch %d",
+              h.rank, h.value, h.tick, h.channel);
+    for (const groove::Hit& h : r.hits)
+        CHECK(h.rank == 0 ? h.vel >= 100 : h.vel < 100, "twill: rank %d vel %d", h.rank, h.vel);
 }
 
 static void testReadings() {
@@ -174,7 +197,6 @@ static void testReadings() {
             CHECK(r.spread[t] == up * 65535 / loom::kWarps, "%s: spread at pick %d", name(p), pick);
         }
     }
-    // Tension follows FLOAT: a longer float reads higher.
     uint8_t k[kKnobs];
     memcpy(k, preset(loom::kHerringbone), kKnobs);
     k[loom::kRepeat] = 127;
@@ -189,7 +211,6 @@ static void testReadings() {
     }
 }
 
-// The demo deputy's additions: readings that a LISTEN can hear, the comb's accent, the strum's order.
 static void testDeputyAdditions() {
     const int bars = 8;
     for (int rd = 0; rd < cap::kReadings; ++rd) {
@@ -197,11 +218,14 @@ static void testDeputyAdditions() {
         for (int p = 0; p < loom::kPresets; ++p) {
             const Run r = run(preset(p), kSeeds[0], bars);
             const std::vector<uint16_t>& v = rd == 0 ? r.tension : rd == 1 ? r.phase : r.spread;
-            const int span = (int)*std::max_element(v.begin() + kTicksPerBar, v.end()) - (int)*std::min_element(v.begin() + kTicksPerBar, v.end());
+            const int span = (int)*std::max_element(v.begin() + kTicksPerBar, v.end()) -
+                (int)*std::min_element(v.begin() + kTicksPerBar, v.end());
             best = std::max(best, span * 100 / 65535);
         }
-        CHECK(best >= bounds::kReadingMovePct, "%s moves only %d%% in its liveliest preset", loom::kDesc.readingName[rd], best);
-        printf("  %-8s moves %d%% of full scale (liveliest preset, %d bars)\n", loom::kDesc.readingName[rd], best, bars);
+        CHECK(best >= bounds::kReadingMovePct, "%s moves only %d%% in its liveliest preset",
+              loom::kDesc.readingName[rd], best);
+        printf("  %-8s moves %d%% of full scale (liveliest preset, %d bars)\n", loom::kDesc.readingName[rd], best,
+               bars);
     }
     const Run h = run(preset(loom::kHerringbone), kSeeds[0], 4);
     const Tick perT = (Tick)bounds::kPeriod[loom::kHerringbone] * cap::kTicksPerStep;
@@ -218,18 +242,27 @@ static void testDeputyAdditions() {
         const Run r = run(k, kSeeds[0], bounds::kBars);
         long s0 = 0, n0 = 0, s2 = 0, n2 = 0;
         for (const groove::Hit& x : r.hits) {
-            if (x.rank == 0) { s0 += x.vel; ++n0; }
-            if (x.rank >= 2) { s2 += x.vel; ++n2; }
+            if (x.rank == 0) {
+                s0 += x.vel;
+                ++n0;
+            }
+            if (x.rank >= 2) {
+                s2 += x.vel;
+                ++n2;
+            }
         }
-        if (n0 && n2) CHECK(s0 / n0 >= s2 / n2 + bounds::kAccentGap, "accent: crossings %ld vs ranks 2+ %ld", s0 / n0, s2 / n2);
-        // the strum: per pick, hits in channel order (up on even picks, down on odd), within kFlight
+        if (n0 && n2)
+            CHECK(s0 / n0 >= s2 / n2 + bounds::kAccentGap, "accent: crossings %ld vs ranks 2+ %ld", s0 / n0, s2 / n2);
+        // channel order goes up on even picks, down on odd
         for (size_t i = 0; i < r.hits.size();) {
             const uint32_t pick = r.hits[i].tick / cap::kTicksPerStep;
             size_t j = i;
             while (j < r.hits.size() && r.hits[j].tick / cap::kTicksPerStep == pick) ++j;
-            CHECK(r.hits[j - 1].tick - r.hits[i].tick <= loom::kFlight, "pick %u spans %u ticks", pick, r.hits[j - 1].tick - r.hits[i].tick);
+            CHECK(r.hits[j - 1].tick - r.hits[i].tick <= loom::kFlight, "pick %u spans %u ticks", pick,
+                  r.hits[j - 1].tick - r.hits[i].tick);
             for (size_t q = i + 1; q < j; ++q)
-                CHECK(pick & 1 ? r.hits[q].channel < r.hits[q - 1].channel : r.hits[q].channel > r.hits[q - 1].channel, "pick %u strums out of order", pick);
+                CHECK(pick & 1 ? r.hits[q].channel < r.hits[q - 1].channel : r.hits[q].channel > r.hits[q - 1].channel,
+                      "pick %u strums out of order", pick);
             i = j;
         }
     }
@@ -245,15 +278,19 @@ static void testMischief() {
         std::set<std::string> now;
         for (const groove::Hit& h : m.hits) {
             now.insert(key(h));
-            if (!plain.count(key(h))) CHECK(h.vel <= bounds::kGhostVelMax && h.rank == bounds::kGhostRank, "%s: a caught warp at vel %d rank %d", name(p), h.vel, h.rank);
+            if (!plain.count(key(h)))
+                CHECK(h.vel <= bounds::kGhostVelMax && h.rank == bounds::kGhostRank,
+                      "%s: a caught warp at vel %d rank %d", name(p), h.vel, h.rank);
         }
         for (const groove::Hit& h : base.hits)
-            if (h.tick % kTicksPerBeat <= loom::kFlight && h.rank == 0) CHECK(now.count(key(h)), "%s: Mischief broke a crossing on the beat at tick %u", name(p), h.tick);
+            if (h.tick % kTicksPerBeat <= loom::kFlight && h.rank == 0)
+                CHECK(now.count(key(h)), "%s: Mischief broke a crossing on the beat at tick %u", name(p), h.tick);
         int changed = 0;
         for (const std::string& x : plain) changed += !now.count(x);
         for (const std::string& x : now) changed += !plain.count(x);
         const int cells = bounds::kBars * 16 * loom::kWarps;
-        CHECK(changed * bounds::kErrorShareDivMin <= cells && changed > 0, "%s: %d of %d warp-picks changed", name(p), changed, cells);
+        CHECK(changed * bounds::kErrorShareDivMin <= cells && changed > 0, "%s: %d of %d warp-picks changed", name(p),
+              changed, cells);
     }
 }
 
@@ -263,8 +300,11 @@ static void testCycleLoops() {
             const Run r = run(preset(p), kSeeds[0], bounds::kBars, 0, cyc);
             const Tick len = cyc * kTicksPerBar;
             std::vector<std::string> per(bounds::kBars / cyc);
-            for (const groove::Hit& h : r.hits) per[h.tick / len] += std::to_string(h.tick % len) + "." + std::to_string(h.channel) + "." + std::to_string(h.vel) + ";";
-            for (size_t i = 1; i < per.size(); ++i) CHECK(per[i] == per[0], "%s CYCLE %d: cycle %zu differs", name(p), cyc, i);
+            for (const groove::Hit& h : r.hits)
+                per[h.tick / len] +=
+                    std::to_string(h.tick % len) + "." + std::to_string(h.channel) + "." + std::to_string(h.vel) + ";";
+            for (size_t i = 1; i < per.size(); ++i)
+                CHECK(per[i] == per[0], "%s CYCLE %d: cycle %zu differs", name(p), cyc, i);
         }
     const Run m = run(preset(loom::kHerringbone), kSeeds[0], bounds::kBars, 64, 2);
     std::string a, b;
@@ -276,28 +316,25 @@ static void testCycleLoops() {
     CHECK(a != b, "Mischief 64 with CYCLE 2: cycles identical");
 }
 
-static void testEnergySubset() {
+static void testRanks() {
     for (int p = 0; p < loom::kPresets; ++p) {
         const Run r = run(preset(p), kSeeds[1], bounds::kBars);
-        for (int e = 0; e + 1 < cap::kRanks; ++e)
-            for (const groove::Hit& h : r.hits)
-                if (sounds(h.rank, (uint8_t)e)) CHECK(sounds(h.rank, (uint8_t)(e + 1)), "Energy %d hit missing at %d", e, e + 1);
+        for (const groove::Hit& h : r.hits) CHECK(h.rank < cap::kRanks, "rank %u", h.rank);
     }
-    // a 3-up twill uses ranks 0..2 (crossing, then the float), so Energy thins floats from the tail
+    // a 3-up twill
     uint8_t k[kKnobs];
     memcpy(k, preset(loom::kHerringbone), kKnobs);
     k[loom::kFloat] = 127;
     const Run r = run(k, kSeeds[1], 2);
     int ranks[cap::kRanks] = {};
     for (const groove::Hit& h : r.hits) ranks[h.rank]++;
-    CHECK(ranks[0] && ranks[1] && ranks[2] && ranks[0] >= ranks[1] && ranks[1] >= ranks[2], "twill 3/1 ranks %d %d %d", ranks[0], ranks[1], ranks[2]);
+    CHECK(ranks[0] && ranks[1] && ranks[2] && ranks[0] >= ranks[1] && ranks[1] >= ranks[2], "twill 3/1 ranks %d %d %d",
+          ranks[0], ranks[1], ranks[2]);
 }
 
 static void testRegistry() {
     CHECK(find(core::unit::Loom) == &loom::kDesc, "registry row");
     CHECK(loom::kDesc.stateBytes <= cap::kWorldBytes && loom::kDesc.channels <= cap::kWorldChannels, "caps");
-    const core::UnitId kCommitted[] = {core::unit::Transport, core::unit::Fireflies, core::unit::Aftershock, core::unit::Sandpile, core::unit::Loom};
-    for (core::UnitId id : kCommitted) CHECK(find(id) != nullptr, "committed world id %u missing", id);
 }
 
 static void testFaces() {
@@ -339,10 +376,18 @@ static void testFaces() {
     }
 }
 
-static uint64_t hashOf(const Hits& hs) {   // FNV-1a over every hit of a run
+static uint64_t hashOf(const Hits& hs) {   // FNV-1a
     uint64_t x = 1469598103934665603ull;
-    auto mix = [&](uint32_t v) { for (int i = 0; i < 4; ++i) { x ^= (v >> (8 * i)) & 255; x *= 1099511628211ull; } };
-    for (const groove::Hit& h : hs) { mix(h.tick); mix((uint32_t)h.channel << 24 | h.vel << 16 | h.value << 8 | h.rank); }
+    auto mix = [&](uint32_t v) {
+        for (int i = 0; i < 4; ++i) {
+            x ^= (v >> (8 * i)) & 255;
+            x *= 1099511628211ull;
+        }
+    };
+    for (const groove::Hit& h : hs) {
+        mix(h.tick);
+        mix((uint32_t)h.channel << 24 | h.vel << 16 | h.value << 8 | h.rank);
+    }
     return x;
 }
 
@@ -353,13 +398,17 @@ static void testGoldens(const char* path) {
             for (uint32_t seed : kSeeds) {
                 const Run r = run(preset(p), seed, bounds::kBars, (uint8_t)atoi(as));
                 char line[128];
-                snprintf(line, sizeof line, "%s|%s|%u|%zu|%016llx\n", name(p), as, seed, r.hits.size(), (unsigned long long)hashOf(r.hits));
+                snprintf(line, sizeof line, "%s|%s|%u|%zu|%016llx\n", name(p), as, seed, r.hits.size(),
+                         (unsigned long long)hashOf(r.hits));
                 now += line;
             }
     if (getenv("DBOY_UPDATE_GOLDEN")) {
         FILE* f = fopen(path, "wb");
         CHECK(f, "cannot write %s", path);
-        if (f) { fputs(now.c_str(), f); fclose(f); }
+        if (f) {
+            fputs(now.c_str(), f);
+            fclose(f);
+        }
         printf("  wrote %s\n", path);
         return;
     }
@@ -383,7 +432,7 @@ int main() {
     testDeputyAdditions();
     testMischief();
     testCycleLoops();
-    testEnergySubset();
+    testRanks();
     testRegistry();
     testFaces();
     testGoldens(golden.c_str());

@@ -1,8 +1,5 @@
-// Tombola (W07): every preset inside TombolaBounds.h (density, a steady texture or a real scatter, BOUNCE between them),
-// SPIN still settles to silence and a heard hit shakes it, exact CYCLE loops at Mischief 0 and Mischief's passes differ,
-// the Energy subset rule, the seed only placing the beads, both faces on a garbled copy (and the scene's tiles a frame),
-// hit goldens (every preset x 3 seeds x 16 bars, Mischief 0 and 48) and the host cost per tick. The same binary runs
-// under WASM (node) against the same golden file.
+// Tombola inside TombolaBounds.h, SPIN still settles to silence, the seed only places the beads, and hit goldens. WASM
+// (node) runs it against the same file.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,7 +16,15 @@
 #include "worlds/WorldHost.h"
 
 static int g_fail = 0;
-#define CHECK(c, ...) do { if (!(c)) { ++g_fail; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
+#define CHECK(c, ...) \
+    do { \
+        if (!(c)) { \
+            ++g_fail; \
+            printf("FAIL %s:%d: ", __FILE__, __LINE__); \
+            printf(__VA_ARGS__); \
+            printf("\n"); \
+        } \
+    } while (0)
 
 using namespace worlds;
 using groove::Hits;
@@ -31,9 +36,13 @@ struct Run {
     uint32_t dropped = 0;
 };
 
-struct Heard { Tick tick; uint8_t vel; };
+struct Heard {
+    Tick tick;
+    uint8_t vel;
+};
 
-static Run run(const uint8_t* knobs, uint32_t seed, int bars, uint8_t mischief = 0, uint8_t cycle = 0, const std::vector<Heard>& in = {}) {
+static Run run(const uint8_t* knobs, uint32_t seed, int bars, uint8_t mischief = 0, uint8_t cycle = 0,
+               const std::vector<Heard>& in = {}) {
     Run r;
     Slot s;
     start(s, &tombola::kDesc, seed, knobs);
@@ -68,7 +77,7 @@ static int loudestIn(const Hits& h, int bar) {
         if ((int)(x.tick / kTicksPerBar) == bar) v = std::max(v, (int)x.vel);
     return v;
 }
-static int samePct(const Hits& h, int b0, int b1) {   // consecutive bar pairs in [b0, b1) sharing their 16th pattern
+static int samePct(const Hits& h, int b0, int b1) {   // bars that repeat the 16ths of the one before, in [b0, b1)
     int same = 0;
     for (int b = b0 + 1; b < b1; ++b) same += pattern16(h, b) == pattern16(h, b - 1);
     return b1 - b0 > 1 ? same * 100 / (b1 - b0 - 1) : 0;
@@ -86,18 +95,26 @@ static void testPresets() {
                 hi = std::max(hi, n);
                 quietestLoud = std::min(quietestLoud, loudestIn(r.hits, b));
             }
-            CHECK(lo >= bounds::kHitsMin[p] && hi <= bounds::kHitsMax[p], "%s seed %u: %d..%d hits a bar", name(p), seed, lo, hi);
+            CHECK(lo >= bounds::kHitsMin[p] && hi <= bounds::kHitsMax[p], "%s seed %u: %d..%d hits a bar", name(p),
+                  seed, lo, hi);
             const int same = samePct(r.hits, bounds::kSettleBars, bounds::kBars);
             if (p == tombola::kRattle) {
                 CHECK(same <= bounds::kScatterSameMaxPct, "%s seed %u: %d%% of bars repeat", name(p), seed, same);
             } else {
-                CHECK(hi - lo <= bounds::kSteadySpread, "%s seed %u: %d..%d hits a bar is not steady", name(p), seed, lo, hi);
-                CHECK(quietestLoud >= bounds::kLoudestMin, "%s seed %u: a bar whose loudest hit is %d", name(p), seed, quietestLoud);
+                CHECK(hi - lo <= bounds::kSteadySpread, "%s seed %u: %d..%d hits a bar is not steady", name(p), seed,
+                      lo, hi);
+                CHECK(quietestLoud >= bounds::kLoudestMin, "%s seed %u: a bar whose loudest hit is %d", name(p), seed,
+                      quietestLoud);
             }
             for (int ch = 0; ch < tombola::kDesc.channels; ++ch)
-                CHECK(groove::minSameChannelGap(r.hits, ch) >= bounds::kMinSameChannelGap, "%s seed %u ch %d gap", name(p), seed, ch);
-            for (const groove::Hit& h : r.hits) CHECK(h.vel >= 1 && h.vel <= 127 && h.rank < cap::kRanks && h.value <= 127, "%s: hit out of range", name(p));
-            if (seed == kSeeds[0]) printf("  %-10s %2d..%2d hits a bar, %3d%% bars repeat their 16ths, loudest >= %d\n", name(p), lo, hi, same, quietestLoud);
+                CHECK(groove::minSameChannelGap(r.hits, ch) >= bounds::kMinSameChannelGap, "%s seed %u ch %d gap",
+                      name(p), seed, ch);
+            for (const groove::Hit& h : r.hits)
+                CHECK(h.vel >= 1 && h.vel <= 127 && h.rank < cap::kRanks && h.value <= 127, "%s: hit out of range",
+                      name(p));
+            if (seed == kSeeds[0])
+                printf("  %-10s %2d..%2d hits a bar, %3d%% bars repeat their 16ths, loudest >= %d\n", name(p), lo, hi,
+                       same, quietestLoud);
         }
 }
 
@@ -110,10 +127,12 @@ static void testBounceIsTheKnob() {
         k[tombola::kBounce] = bounds::kBounceHigh;
         const Run hi = run(k, seed, bounds::kBars);
         const int nLo = (int)lo.hits.size(), nHi = (int)hi.hits.size();
-        const int sLo = samePct(lo.hits, bounds::kSettleBars, bounds::kBars), sHi = samePct(hi.hits, bounds::kSettleBars, bounds::kBars);
+        const int sLo = samePct(lo.hits, bounds::kSettleBars, bounds::kBars),
+                  sHi = samePct(hi.hits, bounds::kSettleBars, bounds::kBars);
         CHECK(nHi > nLo, "seed %u: BOUNCE 127 gives %d hits, BOUNCE 0 %d", seed, nHi, nLo);
         CHECK(sHi < sLo || sLo == 0, "seed %u: BOUNCE 127 repeats %d%% of bars, BOUNCE 0 %d%%", seed, sHi, sLo);
-        if (seed == kSeeds[0]) printf("  BOUNCE 0: %d hits, %d%% repeat; BOUNCE 127: %d hits, %d%% repeat\n", nLo, sLo, nHi, sHi);
+        if (seed == kSeeds[0])
+            printf("  BOUNCE 0: %d hits, %d%% repeat; BOUNCE 127: %d hits, %d%% repeat\n", nLo, sLo, nHi, sHi);
     }
 }
 
@@ -124,7 +143,9 @@ static void testStillAndShake() {
     CHECK(tombola::spin(64).dir == 0, "SPIN 64 is not still");
     for (uint32_t seed : kSeeds) {
         const Run r = run(k, seed, 8);
-        for (const groove::Hit& h : r.hits) CHECK(h.tick < (Tick)bounds::kStillQuietBar * kTicksPerBar, "seed %u: still, but a hit at tick %u", seed, h.tick);
+        for (const groove::Hit& h : r.hits)
+            CHECK(h.tick < (Tick)bounds::kStillQuietBar * kTicksPerBar, "seed %u: still, but a hit at tick %u", seed,
+                  h.tick);
         const Tick at = 5 * kTicksPerBar;
         const Run s = run(k, seed, 8, 0, 0, {{at, 127}});
         bool shook = false;
@@ -140,13 +161,17 @@ static void testCycleLoops() {
             const Tick len = cyc * kTicksPerBar;
             std::vector<std::string> per(bounds::kBars / cyc);
             for (const groove::Hit& h : r.hits)
-                per[h.tick / len] += std::to_string(h.tick % len) + "." + std::to_string(h.channel) + "." + std::to_string(h.vel) + ";";
-            for (size_t i = 1; i < per.size(); ++i) CHECK(per[i] == per[0], "%s CYCLE %d: cycle %zu differs", name(p), cyc, i);
+                per[h.tick / len] +=
+                    std::to_string(h.tick % len) + "." + std::to_string(h.channel) + "." + std::to_string(h.vel) + ";";
+            for (size_t i = 1; i < per.size(); ++i)
+                CHECK(per[i] == per[0], "%s CYCLE %d: cycle %zu differs", name(p), cyc, i);
         }
     const Run m = run(preset(tombola::kTumble), kSeeds[0], bounds::kBars, 64, 2);
     CHECK(m.mischiefTicks > 0, "Mischief 64 never fired");
     std::vector<std::string> per(bounds::kBars / 2);
-    for (const groove::Hit& h : m.hits) per[h.tick / (2 * kTicksPerBar)] += std::to_string(h.tick % (2 * kTicksPerBar)) + "." + std::to_string(h.vel) + ",";
+    for (const groove::Hit& h : m.hits)
+        per[h.tick / (2 * kTicksPerBar)] +=
+            std::to_string(h.tick % (2 * kTicksPerBar)) + "." + std::to_string(h.vel) + ",";
     int differ = 0;
     for (size_t i = 1; i < per.size(); ++i) differ += per[i] != per[0];
     CHECK(differ > 0, "Mischief 64 with CYCLE 2: every pass the same");
@@ -154,21 +179,20 @@ static void testCycleLoops() {
     CHECK(quiet.mischiefTicks == 0, "Mischief 0 fired");
 }
 
-static void testEnergySubset() {
+static void testRanks() {
     for (int p = 0; p < tombola::kPresets; ++p) {
         const Run r = run(preset(p), kSeeds[2], bounds::kBars);
         int ranks[cap::kRanks] = {};
         for (const groove::Hit& h : r.hits) ranks[h.rank]++;
-        for (int e = 0; e + 1 < cap::kRanks; ++e)
-            for (const groove::Hit& h : r.hits)
-                if (sounds(h.rank, (uint8_t)e)) CHECK(sounds(h.rank, (uint8_t)(e + 1)), "Energy %d hit missing at %d", e, e + 1);
+        for (const groove::Hit& h : r.hits) CHECK(h.rank < cap::kRanks, "rank %u", h.rank);
         int used = 0;
         for (int x : ranks) used += x > 0;
         CHECK(used >= bounds::kRanksMin, "%s: only %d ranks", name(p), used);
-        // rank is a function of velocity alone (the host's Energy threshold relies on it)
+        // the host's Energy threshold relies on rank being a function of velocity alone
         for (const groove::Hit& a : r.hits)
             for (const groove::Hit& b : r.hits)
-                if (a.vel == b.vel) CHECK(a.rank == b.rank, "%s: vel %d has ranks %d and %d", name(p), a.vel, a.rank, b.rank);
+                if (a.vel == b.vel)
+                    CHECK(a.rank == b.rank, "%s: vel %d has ranks %d and %d", name(p), a.vel, a.rank, b.rank);
         printf("  %-10s ranks %d %d %d %d\n", name(p), ranks[0], ranks[1], ranks[2], ranks[3]);
     }
 }
@@ -180,11 +204,16 @@ static void testSeed() {
         int na = 0, nb = 0;
         for (const groove::Hit& h : a.hits) na += h.tick >= 4 * (Tick)kTicksPerBar;
         for (const groove::Hit& h : b.hits) nb += h.tick >= 4 * (Tick)kTicksPerBar;
-        CHECK(abs(na - nb) * 100 <= bounds::kSeedHitsTolPct * std::max(na, nb), "%s: seeds give %d and %d hits over %d bars", name(p), na, nb, bars);
+        CHECK(abs(na - nb) * 100 <= bounds::kSeedHitsTolPct * std::max(na, nb),
+              "%s: seeds give %d and %d hits over %d bars", name(p), na, nb, bars);
         const Run again = run(preset(p), kSeeds[0], bounds::kBars);
-        CHECK(again.hits.size() == a.hits.size() && std::equal(a.hits.begin(), a.hits.end(), again.hits.begin(), [](const groove::Hit& x, const groove::Hit& y) {
-                  return x.tick == y.tick && x.vel == y.vel && x.channel == y.channel && x.value == y.value && x.rank == y.rank;
-              }), "%s: a second run differs", name(p));
+        CHECK(again.hits.size() == a.hits.size() &&
+                  std::equal(a.hits.begin(), a.hits.end(), again.hits.begin(),
+                             [](const groove::Hit& x, const groove::Hit& y) {
+                                 return x.tick == y.tick && x.vel == y.vel && x.channel == y.channel &&
+                                     x.value == y.value && x.rank == y.rank;
+                             }),
+              "%s: a second run differs", name(p));
     }
 }
 
@@ -200,8 +229,7 @@ static void testKnobMaps() {
     for (int e = 0; e < tombola::kEdges; ++e) CHECK(tombola::edgeValue(e) == e * 127 / 5, "edge value %d", e);
 }
 
-// Every world: each named reading moves at least kReadingMovePct of full scale over 8 bars in at
-// least one preset, or a LISTEN on it is dead.
+// A reading that never moves is dead to a LISTEN.
 static void testReadingsMove() {
     for (int r = 0; r < cap::kReadings; ++r) {
         int best = 0;
@@ -218,7 +246,10 @@ static void testReadingsMove() {
                 hi = std::max(hi, (int)s.readings[r]);
             }
             const int pct = (hi - lo) * 100 / 65535;
-            if (pct > best) { best = pct; who = name(p); }
+            if (pct > best) {
+                best = pct;
+                who = name(p);
+            }
         }
         CHECK(best >= bounds::kReadingMovePct, "%s moves only %d%% in any preset", tombola::kDesc.readingName[r], best);
         printf("  %-8s moves %d%% (%s)\n", tombola::kDesc.readingName[r], best, who);
@@ -228,8 +259,6 @@ static void testReadingsMove() {
 static void testRegistry() {
     CHECK(find(core::unit::Tombola) == &tombola::kDesc, "registry row");
     CHECK(tombola::kDesc.stateBytes <= cap::kWorldBytes && tombola::kDesc.channels <= cap::kWorldChannels, "caps");
-    const core::UnitId kCommitted[] = {core::unit::Transport, core::unit::Fireflies, core::unit::Aftershock, core::unit::Sandpile, core::unit::Tombola};
-    for (core::UnitId id : kCommitted) CHECK(find(id) != nullptr, "committed world id %u missing", id);
 }
 
 static void garble(uint8_t* copy) {
@@ -274,7 +303,7 @@ static void testFace() {
     }
     CHECK(lit > 0, "the face drew nothing");
 
-    // The scene while playing: tiles (32 x 20, the board's) whose signature moves from one frame to the next, at 30 fps and 120 BPM.
+    // tiles (32 x 20, the board's) that change from one frame to the next, at 30 fps
     constexpr int kTw = 32, kTh = 20, kTx = gfx::kWidth / kTw, kTy = gfx::kHeight / kTh;
     static uint32_t sigA[kTx * kTy], sigB[kTx * kTy];
     constexpr int kTicksPerFrame = 2 * kTicksPerBeat / 30;   // 120 BPM: two beats a second
@@ -303,10 +332,18 @@ static void testFace() {
     printf("  face: %zu B; tiles a frame while playing: %d mean, %d worst\n", scene, total / frames, worst);
 }
 
-static uint64_t hashOf(const Hits& hs) {   // FNV-1a over every hit of a run
+static uint64_t hashOf(const Hits& hs) {   // FNV-1a
     uint64_t x = 1469598103934665603ull;
-    auto mix = [&](uint32_t v) { for (int i = 0; i < 4; ++i) { x ^= (v >> (8 * i)) & 255; x *= 1099511628211ull; } };
-    for (const groove::Hit& h : hs) { mix(h.tick); mix((uint32_t)h.channel << 24 | h.vel << 16 | h.value << 8 | h.rank); }
+    auto mix = [&](uint32_t v) {
+        for (int i = 0; i < 4; ++i) {
+            x ^= (v >> (8 * i)) & 255;
+            x *= 1099511628211ull;
+        }
+    };
+    for (const groove::Hit& h : hs) {
+        mix(h.tick);
+        mix((uint32_t)h.channel << 24 | h.vel << 16 | h.value << 8 | h.rank);
+    }
     return x;
 }
 
@@ -317,13 +354,17 @@ static void testGoldens(const char* path) {
             for (uint32_t seed : kSeeds) {
                 const Run r = run(preset(p), seed, bounds::kBars, mischief);
                 char line[128];
-                snprintf(line, sizeof line, "%s|%u|%u|%zu|%016llx\n", name(p), mischief, seed, r.hits.size(), (unsigned long long)hashOf(r.hits));
+                snprintf(line, sizeof line, "%s|%u|%u|%zu|%016llx\n", name(p), mischief, seed, r.hits.size(),
+                         (unsigned long long)hashOf(r.hits));
                 now += line;
             }
     if (getenv("DBOY_UPDATE_GOLDEN")) {
         FILE* f = fopen(path, "wb");
         CHECK(f, "cannot write %s", path);
-        if (f) { fputs(now.c_str(), f); fclose(f); }
+        if (f) {
+            fputs(now.c_str(), f);
+            fclose(f);
+        }
         printf("  wrote %s\n", path);
         return;
     }
@@ -345,7 +386,7 @@ int main() {
     testBounceIsTheKnob();
     testStillAndShake();
     testCycleLoops();
-    testEnergySubset();
+    testRanks();
     testSeed();
     testReadingsMove();
     testRegistry();

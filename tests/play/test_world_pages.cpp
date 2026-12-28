@@ -1,7 +1,5 @@
-// Every World's picture under the address and undefined-behaviour checks. A World in a song's slot, saved, loaded and seen on WORLD: every row
-// of the registry, world zero too, which a song from before #640 may name (#1845). And each World played for minutes and drawn at every tick, by its
-// presets and by knobs at random: what a picture works out from a state only now and then is met here (#1847).
-//   ctest --test-dir tests/build -R world_pages
+// Every World's picture under the sanitizers: in a song's slot (world zero too, which an old song may name), then
+// played for minutes and drawn at every tick, for what a state holds only now and then.
 #include <stdio.h>
 #include <string.h>
 
@@ -19,8 +17,13 @@ using namespace worlds;
 
 namespace {
 int fails = 0;
-std::string at_;   // what is on, for the checks' own report
-void ok(bool good, const char* what) { if (!good) { ++fails; printf("FAIL %s: %s\n", at_.c_str(), what); } }
+std::string at_;   // for the checks' own report
+void ok(bool good, const char* what) {
+    if (!good) {
+        ++fails;
+        printf("FAIL %s: %s\n", at_.c_str(), what);
+    }
+}
 
 constexpr int kLane = 2;
 
@@ -37,7 +40,8 @@ void pages(const WorldDesc& d) {
     MemSource in(file.bytes);
     const auto scratch = std::make_unique<app::Project>();
     ok(app::readProject(in, *scratch, *r.pj, r.lib), "it loads");
-    ok(r.pj->grounds[g].worlds[slot].type == (placeOf(d.id) ? d.id : core::kNoUnit), "a World comes back, and what no slot may hold is an empty slot");
+    ok(r.pj->grounds[g].worlds[slot].type == (placeOf(d.id) ? d.id : core::kNoUnit),
+       "a World comes back, and what no slot may hold is an empty slot");
     r.ui->layerDown(kLane, 0, 0);
     r.ui->layerUp(kLane);
     for (const app::Key k : {app::Key::Osc2, app::Key::Osc1}) {
@@ -50,7 +54,7 @@ void pages(const WorldDesc& d) {
 
 void minutes(const WorldDesc& d, std::mt19937& rng) {
     constexpr int kRuns = 8, kBars = 32;   // about a minute each
-    static uint8_t arena[192 * 1024];       // (tests/app/ScreenStates.h renderScreen)
+    static uint8_t arena[192 * 1024];   // tests/app/ScreenStates.h renderScreen
     static Slot s;
     static SlotView v;
     gfx::Canvas c(arena, sizeof arena);
@@ -59,9 +63,11 @@ void minutes(const WorldDesc& d, std::mt19937& rng) {
     for (int run = 0; run < kRuns; ++run) {
         uint8_t knobs[kKnobs];
         if (run % 2 == 0 && run / 2 < d.presets) memcpy(knobs, d.preset[run / 2].knobs, sizeof knobs);
-        else for (uint8_t& k : knobs) k = (uint8_t)(rng() % 128);
+        else
+            for (uint8_t& k : knobs) k = (uint8_t)(rng() % 128);
         at_ = std::string(d.name) + ", run " + std::to_string(run);
         s = Slot{};
+        int over = 0;
         start(s, &d, (uint32_t)run + 1, knobs);
         s.mischief = (uint8_t)(run % 3 * 60);
         for (Tick t = 0; t < kBars * kTicksPerBar; ++t) {
@@ -69,7 +75,8 @@ void minutes(const WorldDesc& d, std::mt19937& rng) {
             tick(s, t, out, sizeof out / sizeof out[0], hears ? &kick : nullptr, hears);
             view(s, t + 1, v);
             settle(v);
-            FaceIn in{v.state, v.knobs, {}, v.cycle, (uint8_t)(run % 2 ? 0 : kNoChannel), v.mischiefFired, 0xf0c060, {}, {}};
+            FaceIn in{v.state,         v.knobs,  {}, v.cycle, (uint8_t)(run % 2 ? 0 : kNoChannel),
+                      v.mischiefFired, 0xf0c060, {}, {}};
             for (uint32_t& l : in.lane) l = 0xc8602e;
             memcpy(in.part, in.lane, sizeof in.part);
             memcpy(in.readings, v.readings, sizeof in.readings);
@@ -78,8 +85,9 @@ void minutes(const WorldDesc& d, std::mt19937& rng) {
             in.hand = &v.hand;
             c.begin(0);
             d.face(in, c, WorldRect{0, 0, gfx::kWidth, gfx::kHeight});
+            over += c.overflowed();
         }
-        ok(!c.overflowed(), "the display list holds it");
+        ok(!over, "the display list holds every picture");
     }
 }
 }   // namespace

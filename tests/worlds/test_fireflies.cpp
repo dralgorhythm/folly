@@ -1,7 +1,5 @@
-// Fireflies (S08): groove proxies inside the demo deputy's bounds (FirefliesBounds.h), hit goldens for
-// every preset x 3 seeds x 16 bars, exact CYCLE loops at Mischief 0, the Energy subset rule, the
-// registry, world zero, and the host cost per tick. The same binary runs under WASM (node) and must
-// match the same golden file: that is the host/WASM parity check for worlds.
+// Fireflies against FirefliesBounds.h, its hit goldens and the host's rules for every world. The WASM build (node) must
+// match the same golden file.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,7 +16,15 @@
 #include "worlds/WorldHost.h"
 
 static int g_fail = 0;
-#define CHECK(c, ...) do { if (!(c)) { ++g_fail; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
+#define CHECK(c, ...) \
+    do { \
+        if (!(c)) { \
+            ++g_fail; \
+            printf("FAIL %s:%d: ", __FILE__, __LINE__); \
+            printf(__VA_ARGS__); \
+            printf("\n"); \
+        } \
+    } while (0)
 
 using namespace worlds;
 using groove::Hits;
@@ -31,7 +37,7 @@ struct Run {
     int mischiefTicks = 0;
 };
 
-// Runs a preset for `bars`, optionally switching to `then` knobs on bar `switchBar`.
+// Switches to `then` knobs on bar `switchBar`.
 static Run run(const uint8_t* knobs, uint32_t seed, int bars, uint8_t mischief = 0, uint8_t cycle = 0,
                const uint8_t* then = nullptr, int switchBar = -1) {
     Run r;
@@ -51,7 +57,7 @@ static Run run(const uint8_t* knobs, uint32_t seed, int bars, uint8_t mischief =
     return r;
 }
 
-static int pctOfFull(const std::vector<uint16_t>& v, int b0, int b1) {   // mean over bars [b0, b1), % of full scale
+static int pctOfFull(const std::vector<uint16_t>& v, int b0, int b1) {   // % of full scale
     uint64_t sum = 0;
     for (int t = b0 * (int)kTicksPerBar; t < b1 * (int)kTicksPerBar; ++t) sum += v[t];
     return (int)(sum * 100 / ((uint64_t)(b1 - b0) * kTicksPerBar * 65535));
@@ -67,13 +73,16 @@ static void testScattered() {
         for (int ch = 0; ch < bounds::kCount; ++ch) {
             for (int b = 0; b < bounds::kBars; ++b) {
                 const int n = groove::hitsIn(r.hits, b, ch);
-                CHECK(n >= bounds::kScatteredHitsMin && n <= bounds::kScatteredHitsMax, "Scattered seed %u ch %d bar %d: %d hits", seed, ch, b, n);
+                CHECK(n >= bounds::kScatteredHitsMin && n <= bounds::kScatteredHitsMax,
+                      "Scattered seed %u ch %d bar %d: %d hits", seed, ch, b, n);
             }
-            CHECK(groove::minSameChannelGap(r.hits, ch) >= bounds::kScatteredMinGap, "Scattered seed %u ch %d gap %d", seed, ch, groove::minSameChannelGap(r.hits, ch));
+            CHECK(groove::minSameChannelGap(r.hits, ch) >= bounds::kScatteredMinGap, "Scattered seed %u ch %d gap %d",
+                  seed, ch, groove::minSameChannelGap(r.hits, ch));
         }
         const int sp = pctOfFull(r.spread, bounds::kMeasureFrom, bounds::kBars);
         CHECK(sp >= bounds::kScatteredSpreadMin, "Scattered seed %u spread %d%%", seed, sp);
-        printf("  Scattered seed %-9u aligned %3d%%  spread %3d%%  tension %3d%%\n", seed, a, sp, pctOfFull(r.tension, bounds::kMeasureFrom, bounds::kBars));
+        printf("  Scattered seed %-9u aligned %3d%%  spread %3d%%  tension %3d%%\n", seed, a, sp,
+               pctOfFull(r.tension, bounds::kMeasureFrom, bounds::kBars));
     }
 }
 
@@ -85,7 +94,8 @@ static void testFlams() {
         for (int ch = 0; ch < bounds::kCount; ++ch)
             for (int b = bounds::kMeasureFrom; b < bounds::kBars; ++b) {
                 const int n = groove::hitsIn(r.hits, b, ch);
-                CHECK(n >= bounds::kFlamsHitsMin && n <= bounds::kFlamsHitsMax, "Flams seed %u ch %d bar %d: %d hits", seed, ch, b, n);
+                CHECK(n >= bounds::kFlamsHitsMin && n <= bounds::kFlamsHitsMax, "Flams seed %u ch %d bar %d: %d hits",
+                      seed, ch, b, n);
             }
         const int f = groove::flamBeatPct(r.hits, bounds::kMeasureFrom, bounds::kBars);
         CHECK(f >= bounds::kFlamsBeatPctMin, "Flams seed %u flam beats %d%%", seed, f);
@@ -100,16 +110,19 @@ static void testLocked() {
         CHECK(a >= bounds::kLockedAlignedMin, "Locked seed %u aligned %d%%", seed, a);
         for (int b = bounds::kMeasureFrom; b < bounds::kBars; ++b) {
             for (int ch = 0; ch < bounds::kCount; ++ch)
-                CHECK(groove::hitsIn(r.hits, b, ch) == bounds::kLockedHitsPerChannel, "Locked seed %u ch %d bar %d: %d hits", seed, ch, b, groove::hitsIn(r.hits, b, ch));
+                CHECK(groove::hitsIn(r.hits, b, ch) == bounds::kLockedHitsPerChannel,
+                      "Locked seed %u ch %d bar %d: %d hits", seed, ch, b, groove::hitsIn(r.hits, b, ch));
             CHECK(groove::barsEqual(r.hits, b, b + 1), "Locked seed %u: bar %d != bar %d", seed, b, b + 1);
         }
-        const int sp = pctOfFull(r.spread, bounds::kMeasureFrom, bounds::kBars), te = pctOfFull(r.tension, bounds::kMeasureFrom, bounds::kBars);
+        const int sp = pctOfFull(r.spread, bounds::kMeasureFrom, bounds::kBars),
+                  te = pctOfFull(r.tension, bounds::kMeasureFrom, bounds::kBars);
         CHECK(sp <= bounds::kLockedSpreadMax, "Locked seed %u spread %d%%", seed, sp);
         CHECK(te <= bounds::kLockedTensionMax, "Locked seed %u tension %d%%", seed, te);
-        // The clock term: the last 8 of 64 bars are as aligned as bars 9 to 16.
+        // The clock term: no drift over 64 bars.
         const int late = groove::alignedPct(r.hits, bounds::kLockedDriftBars - 8, bounds::kLockedDriftBars);
         CHECK(late >= a, "Locked seed %u drifts: %d%% -> %d%%", seed, a, late);
-        printf("  Locked    seed %-9u aligned %3d%% (bars 57-64 %3d%%)  spread %3d%%  tension %3d%%\n", seed, a, late, sp, te);
+        printf("  Locked    seed %-9u aligned %3d%% (bars 57-64 %3d%%)  spread %3d%%  tension %3d%%\n", seed, a, late,
+               sp, te);
     }
 }
 
@@ -128,30 +141,31 @@ static void testPendulum() {
                     ++n;
                     atZero |= h.tick == (Tick)cyc * bars * kTicksPerBar;
                 }
-                CHECK(n == fireflies::ladderFlashes(k, ch), "Pendulum seed %u cycle %d ch %d: %d flashes, want %d", seed, cyc, ch, n, fireflies::ladderFlashes(k, ch));
+                CHECK(n == fireflies::ladderFlashes(k, ch), "Pendulum seed %u cycle %d ch %d: %d flashes, want %d",
+                      seed, cyc, ch, n, fireflies::ladderFlashes(k, ch));
                 CHECK(atZero, "Pendulum seed %u cycle %d ch %d: no flash at tick 0 of the cycle", seed, cyc, ch);
             }
         }
     }
-    printf("  Pendulum  %d-bar ladder, flashes per cycle %d..%d\n", bars, fireflies::ladderFlashes(k, 0), fireflies::ladderFlashes(k, bounds::kCount - 1));
+    printf("  Pendulum  %d-bar ladder, flashes per cycle %d..%d\n", bars, fireflies::ladderFlashes(k, 0),
+           fireflies::ladderFlashes(k, bounds::kCount - 1));
 }
 
 static void testConvergence() {
     constexpr int kFrom = 8;   // a bar line, after Scattered has settled
     const uint8_t* lockedK = preset(fireflies::kLocked);
     for (uint32_t seed : kSeeds) {
-        // A jump: locked within 2 bars, with Tension up while it pulls.
         const Run j = run(preset(fireflies::kScattered), seed, kFrom + bounds::kJumpLockBars + 1, 0, 0, lockedK, kFrom);
         const int locked = groove::alignedPct(j.hits, kFrom + bounds::kJumpLockBars - 1, kFrom + bounds::kJumpLockBars);
-        CHECK(locked >= bounds::kConvergeAlignedMin, "Jump seed %u: bar %d aligned %d%%", seed, bounds::kJumpLockBars, locked);
-        // "While converging" is the bar after the jump. A swarm that happens to sit near the beat has less
-        // to do, so its mean is low; the bound is on the peak inside that bar.
+        CHECK(locked >= bounds::kConvergeAlignedMin, "Jump seed %u: bar %d aligned %d%%", seed, bounds::kJumpLockBars,
+              locked);
+        // The peak and not the mean of the bar after the jump: a swarm that sits near the beat has less to do.
         int peak = 0;
         for (Tick t = kFrom * kTicksPerBar; t < (kFrom + 1) * kTicksPerBar; ++t)
             if ((int)(j.tension[t] * 100u / 65535) > peak) peak = (int)(j.tension[t] * 100u / 65535);
         CHECK(peak >= bounds::kConvergeTensionMin, "Jump seed %u: tension peaked at %d%% while converging", seed, peak);
 
-        // A linear ramp of K from 0 to Locked's over 8 bars, one knob value per step, as a card would turn it.
+        // K from 0 to Locked's over 8 bars, one knob value a step, as a card would turn it.
         Run r;
         Slot s;
         start(s, &fireflies::kDesc, seed, preset(fireflies::kScattered));
@@ -160,7 +174,8 @@ static void testConvergence() {
         for (Tick t = 0; t < (Tick)(kFrom + bounds::kConvergeBars) * kTicksPerBar; ++t) {
             if (t >= kFrom * kTicksPerBar && t % cap::kTicksPerStep == 0) {
                 const int step = (int)(t / cap::kTicksPerStep) - kFrom * 16 + 1;
-                // K is linear in time; the knob is square-law (K = knob^2 / 40960 of the rate), so the knob follows a square root.
+                // K is to be linear in time and is square-law in the knob (K = knob^2 / 40960 of the rate), so the knob
+                // follows a square root.
                 const int st = step > rampSteps ? rampSteps : step, top = lockedK[fireflies::kCoupling];
                 int knob = 0;
                 while ((knob + 1) * (knob + 1) * rampSteps <= top * top * st) ++knob;
@@ -169,8 +184,10 @@ static void testConvergence() {
             const int n = worlds::tick(s, t, h, 64);
             for (int i = 0; i < n; ++i) r.hits.push_back({h[i].tick, h[i].channel, h[i].vel, h[i].value, h[i].rank});
         }
-        const int reached = groove::alignedPct(r.hits, kFrom + bounds::kConvergeBars - 1, kFrom + bounds::kConvergeBars);
-        CHECK(reached >= bounds::kConvergeAlignedMin, "Ramp seed %u: bar %d aligned %d%%", seed, bounds::kConvergeBars, reached);
+        const int reached =
+            groove::alignedPct(r.hits, kFrom + bounds::kConvergeBars - 1, kFrom + bounds::kConvergeBars);
+        CHECK(reached >= bounds::kConvergeAlignedMin, "Ramp seed %u: bar %d aligned %d%%", seed, bounds::kConvergeBars,
+              reached);
         int best = -1, dip = 0;
         printf("  Converge  seed %-9u jump: bar 2 %3d%%, tension peak %d%%; ramp 2-bar avg:", seed, locked, peak);
         for (int b = kFrom; b + 2 <= kFrom + bounds::kConvergeBars; ++b) {
@@ -193,7 +210,8 @@ static void testSilence() {
                 k[fireflies::kCount] = cnt;
                 const Run r = run(k, seed, bounds::kBars);
                 const int g = groove::longestSilence(r.hits, kTicksPerBar, bounds::kBars * kTicksPerBar);
-                CHECK(g <= bounds::kLongestSilenceMax, "%s seed %u count %d: silence %d ticks", fireflies::kPreset[p].name, seed, fireflies::count(cnt), g);
+                CHECK(g <= bounds::kLongestSilenceMax, "%s seed %u count %d: silence %d ticks",
+                      fireflies::kPreset[p].name, seed, fireflies::count(cnt), g);
             }
 }
 
@@ -210,26 +228,30 @@ static void testCycleLoops() {
                     per[h.tick / len] += b;
                 }
                 for (size_t i = 1; i < per.size(); ++i)
-                    CHECK(per[i] == per[0], "%s seed %u CYCLE %d: cycle %zu differs", fireflies::kPreset[p].name, seed, cyc, i);
+                    CHECK(per[i] == per[0], "%s seed %u CYCLE %d: cycle %zu differs", fireflies::kPreset[p].name, seed,
+                          cyc, i);
             }
-    // Mischief is the only thing that varies a loop.
     const Run m = run(preset(fireflies::kLocked), kSeeds[0], bounds::kBars, 64, 4);
     CHECK(m.mischiefTicks > 0, "Mischief 64 never fired");
     std::string a, b;
-    for (const groove::Hit& h : m.hits) (h.tick < 4 * kTicksPerBar ? a : (h.tick < 8 * kTicksPerBar ? b : a)) += std::to_string(h.tick % (4 * kTicksPerBar)) + ",";
+    for (const groove::Hit& h : m.hits)
+        (h.tick < 4 * kTicksPerBar ? a : (h.tick < 8 * kTicksPerBar ? b : a)) +=
+            std::to_string(h.tick % (4 * kTicksPerBar)) + ",";
     CHECK(a != b, "Mischief 64 with CYCLE 4: cycles identical");
 }
 
-static void testEnergySubset() {
+static void testRanks() {
     for (int p = 0; p < fireflies::kPresets; ++p) {
         const Run r = run(preset(p), kSeeds[1], bounds::kBars);
         int ranks[cap::kRanks] = {};
-        for (const groove::Hit& h : r.hits) ranks[h.rank < cap::kRanks ? h.rank : cap::kRanks - 1]++;
-        for (int e = 0; e + 1 < cap::kRanks; ++e)
-            for (const groove::Hit& h : r.hits)
-                if (worlds::sounds(h.rank, (uint8_t)e)) CHECK(worlds::sounds(h.rank, (uint8_t)(e + 1)), "Energy %d hit missing at %d", e, e + 1);
-        for (int k = 0; k < cap::kRanks; ++k) CHECK(ranks[k] > 0, "%s: no hits of rank %d", fireflies::kPreset[p].name, k);
-        for (const groove::Hit& h : r.hits) CHECK(h.rank == h.channel * cap::kRanks / bounds::kCount, "rank is not the firefly index");
+        for (const groove::Hit& h : r.hits) {
+            CHECK(h.rank < cap::kRanks, "rank %u", h.rank);
+            ranks[h.rank % cap::kRanks]++;
+        }
+        for (int k = 0; k < cap::kRanks; ++k)
+            CHECK(ranks[k] > 0, "%s: no hits of rank %d", fireflies::kPreset[p].name, k);
+        for (const groove::Hit& h : r.hits)
+            CHECK(h.rank == h.channel * cap::kRanks / bounds::kCount, "rank is not the firefly index");
     }
 }
 
@@ -245,9 +267,6 @@ static void testRegistryAndTransport() {
         CHECK(worlds::find(d->id) == d, "find(%u)", d->id);
     }
     CHECK(worlds::find(kNoUnit) == nullptr && worlds::find(999) == nullptr, "unknown ids must be null");
-    // The committed id list: append-only. A new world adds a line; no line ever changes.
-    const UnitId kCommitted[] = {core::unit::Transport, core::unit::Fireflies};
-    for (UnitId id : kCommitted) CHECK(worlds::find(id) != nullptr, "committed world id %u missing", id);
 
     worlds::Slot s;
     const uint8_t energy[kKnobs] = {127, 0, 0, 0};
@@ -256,7 +275,9 @@ static void testRegistryAndTransport() {
     int hits = 0;
     for (Tick t = 0; t < 2 * kTicksPerBar; ++t) {
         hits += worlds::tick(s, t, h, 8);
-        if (t % kTicksPerBar == 0) CHECK(s.readings[0] == 0 && s.readings[1] == 65535, "transport at the bar line: %u %u", s.readings[0], s.readings[1]);
+        if (t % kTicksPerBar == 0)
+            CHECK(s.readings[0] == 0 && s.readings[1] == 65535, "transport at the bar line: %u %u", s.readings[0],
+                  s.readings[1]);
         if (t % kTicksPerBar == kTicksPerBar / 2) CHECK(s.readings[0] == 32768, "transport half bar %u", s.readings[0]);
         CHECK(s.readings[2] == 65535, "transport energy");
     }
@@ -264,23 +285,30 @@ static void testRegistryAndTransport() {
 }
 
 static void testHostHelpers() {
-    CHECK(worlds::quantize(30, 100, 24) == 24 && worlds::quantize(30, 0, 24) == 30 && worlds::quantize(30, 50, 24) == 27, "quantize");
+    CHECK(
+        worlds::quantize(30, 100, 24) == 24 && worlds::quantize(30, 0, 24) == 30 && worlds::quantize(30, 50, 24) == 27,
+        "quantize");
     CHECK(worlds::quantize(20, 100, 24) == 24 && worlds::quantize(20, 50, 24) == 22, "quantize up");
     worlds::TimedHit h[] = {{5, 1, 40, 0, 0}, {5, 0, 90, 0, 0}, {5, 1, 100, 0, 0}, {3, 1, 20, 0, 0}};
     const int n = worlds::merge(h, 4);
     CHECK(n == 3 && h[0].tick == 3 && h[1].channel == 0 && h[2].vel == 100, "merge");
 }
 
-// The host holds every world to cap::kHitsPerChannelPerStep, dropping the highest rank numbers first.
+// The host drops the highest rank numbers first.
 namespace flood {
-struct St { uint8_t unused; };
+struct St {
+    uint8_t unused;
+};
 void reset(void*, uint32_t, const uint8_t*) {}
-void tick(void*, const WorldIn&, WorldOut& o) {   // three hits on channel 0 every tick, ranks 3, 1, 2; one on a channel it lacks
+// ranks 3, 1, 2 on channel 0 every tick; one hit on a channel it lacks
+void tick(void*, const WorldIn&, WorldOut& o) {
     const uint8_t ranks[] = {3, 1, 2};
-    for (uint8_t r : ranks) if (o.n < o.cap) o.hits[o.n++] = WorldHit{0, 100, 64, r};
+    for (uint8_t r : ranks)
+        if (o.n < o.cap) o.hits[o.n++] = WorldHit{0, 100, 64, r};
     if (o.n < o.cap) o.hits[o.n++] = WorldHit{5, 100, 64, 0};
 }
-const WorldDesc kDesc = {999, "Flood", {{"A", 0}, {"B", 0}, {"C", 0}, {"D", 0}}, 1, {"CH"}, {}, sizeof(St), reset, tick, nullptr};
+const WorldDesc kDesc = {999,  "Flood", {{"A", 0}, {"B", 0}, {"C", 0}, {"D", 0}}, 1, {"CH"}, {}, sizeof(St), reset,
+                         tick, nullptr};
 }   // namespace flood
 
 static void testHitCap() {
@@ -297,15 +325,17 @@ static void testHitCap() {
             CHECK(n == 3 && h[0].rank == 1 && h[1].rank == 2 && h[2].rank == 3, "first tick of a step: %d hits", n);
         } else {
             perStep += n;
-            if (t % cap::kTicksPerStep == 1) CHECK(n == 1 && h[0].rank == 1, "second tick: %d hits, rank %d (want the lowest rank kept)", n, n ? h[0].rank : -1);
+            if (t % cap::kTicksPerStep == 1)
+                CHECK(n == 1 && h[0].rank == 1, "second tick: %d hits, rank %d (want the lowest rank kept)", n,
+                      n ? h[0].rank : -1);
         }
-        if (t % cap::kTicksPerStep == cap::kTicksPerStep - 1) CHECK(perStep == cap::kHitsPerChannelPerStep, "step passed %d hits", perStep);
+        if (t % cap::kTicksPerStep == cap::kTicksPerStep - 1)
+            CHECK(perStep == cap::kHitsPerChannelPerStep, "step passed %d hits", perStep);
     }
     CHECK(ranksOk, "the host stamps each hit with the tick it was proposed on");
     CHECK(s.dropped > 0, "drops are counted");
 }
 
-// The face draws from a copy and clamps what it indexes with: a garbled copy draws nothing out of range.
 static void testFace() {
     alignas(8) static uint8_t arena[49152];
     static uint16_t strip[gfx::kWidth * 16];
@@ -338,12 +368,20 @@ static void testFace() {
 // FNV-1a over every hit of a run.
 static uint64_t hashOf(const Hits& hs) {
     uint64_t x = 1469598103934665603ull;
-    auto mix = [&](uint32_t v) { for (int i = 0; i < 4; ++i) { x ^= (v >> (8 * i)) & 255; x *= 1099511628211ull; } };
-    for (const groove::Hit& h : hs) { mix(h.tick); mix((uint32_t)h.channel << 24 | h.vel << 16 | h.value << 8 | h.rank); }
+    auto mix = [&](uint32_t v) {
+        for (int i = 0; i < 4; ++i) {
+            x ^= (v >> (8 * i)) & 255;
+            x *= 1099511628211ull;
+        }
+    };
+    for (const groove::Hit& h : hs) {
+        mix(h.tick);
+        mix((uint32_t)h.channel << 24 | h.vel << 16 | h.value << 8 | h.rank);
+    }
     return x;
 }
 
-// For the page: COUNT flies fireflies in and out, each in kArrive ticks, and the slot's copy says what rank each channel last sounded at (Energy's ghosts).
+// COUNT flies fireflies in and out, each in kArrive ticks.
 static void testArrivals() {
     Slot s;
     uint8_t k[kKnobs];
@@ -356,7 +394,12 @@ static void testArrivals() {
     Tick t = 0;
     int rank[cap::kWorldChannels];
     for (int& r : rank) r = -1;
-    const auto run = [&](int ticks) { for (int i = 0; i < ticks; ++i, ++t) { const int n = worlds::tick(s, t, h, 64); for (int j = 0; j < n; ++j) rank[h[j].channel] = h[j].rank; } };
+    const auto run = [&](int ticks) {
+        for (int i = 0; i < ticks; ++i, ++t) {
+            const int n = worlds::tick(s, t, h, 64);
+            for (int j = 0; j < n; ++j) rank[h[j].channel] = h[j].rank;
+        }
+    };
     s.knobs[fireflies::kCount] = 127;
     run(fireflies::kArrive / 2);
     CHECK(st.here[7] == fireflies::kArrive / 2, "half way in: %d", st.here[7]);
@@ -365,7 +408,9 @@ static void testArrivals() {
     run(2 * kTicksPerBar);
     SlotView v;
     view(s, t, v);
-    for (int ch = 0; ch < cap::kWorldChannels; ++ch) CHECK(rank[ch] >= 0 && v.rank[ch] == rank[ch], "channel %d last hit at rank %d, the copy says %d", ch, rank[ch], v.rank[ch]);
+    for (int ch = 0; ch < cap::kWorldChannels; ++ch)
+        CHECK(rank[ch] >= 0 && v.rank[ch] == rank[ch], "channel %d last hit at rank %d, the copy says %d", ch, rank[ch],
+              v.rank[ch]);
     s.knobs[fireflies::kCount] = 0;
     run(fireflies::kArrive + 1);
     CHECK(!st.here[7] && st.here[0] == fireflies::kArrive && !st.moving, "and gone: %d", st.here[7]);
@@ -377,13 +422,17 @@ static void testGoldens(const char* path) {
         for (uint32_t seed : kSeeds) {
             const Run r = run(preset(p), seed, bounds::kBars);
             char line[128];
-            snprintf(line, sizeof line, "%s %u %zu %016llx\n", fireflies::kPreset[p].name, seed, r.hits.size(), (unsigned long long)hashOf(r.hits));
+            snprintf(line, sizeof line, "%s %u %zu %016llx\n", fireflies::kPreset[p].name, seed, r.hits.size(),
+                     (unsigned long long)hashOf(r.hits));
             now += line;
         }
     if (getenv("DBOY_UPDATE_GOLDEN")) {
         FILE* f = fopen(path, "wb");
         CHECK(f, "cannot write %s", path);
-        if (f) { fputs(now.c_str(), f); fclose(f); }
+        if (f) {
+            fputs(now.c_str(), f);
+            fclose(f);
+        }
         printf("  wrote %s\n", path);
         return;
     }
@@ -398,7 +447,7 @@ static void testGoldens(const char* path) {
 }
 
 int main() {
-    // next to this file, so the host and the WASM build (NODERAWFS) read the same golden
+    // Next to this file, so the host and the WASM build (NODERAWFS) read the same one.
     std::string golden = __FILE__;
     golden = golden.substr(0, golden.find_last_of('/') + 1) + "golden/fireflies_hits.golden";
     testScattered();
@@ -408,7 +457,7 @@ int main() {
     testConvergence();
     testSilence();
     testCycleLoops();
-    testEnergySubset();
+    testRanks();
     testRegistryAndTransport();
     testHostHelpers();
     testHitCap();

@@ -1,6 +1,5 @@
-// The phrases a lane can scroll through (design section 15, F01): the factory's, packs' and the card's, held in SDRAM (cap::kPhraseBank,
-// 528 B each), filled at start-up and never while playing. A lane does not play from here: picking one copies it into the project
-// (app/Model.h keepPhrase), so a project plays without the card. Header only, no state of its own beyond the store it is given.
+// The phrases a lane can scroll through, in SDRAM, filled at start-up and never while playing. Picking one copies it
+// into the project (keepPhrase): a lane never plays from here, so a project plays without the card.
 #pragma once
 #include <string.h>
 
@@ -12,15 +11,18 @@ namespace app {
 
 class PhraseBank {
    public:
-    void init(Phrase* store, int capacity, PhraseChords* chords = nullptr) {   // chords: as many (none: the bank keeps no chords)
+    // as many as `store`; null: the bank keeps none
+    void init(Phrase* store, int capacity, PhraseChords* chords = nullptr) {
         store_ = store;
         chords_ = chords;
         cap_ = capacity;
         n_ = 0;
     }
     void clear() { n_ = 0; }
-    void cut(int n) { if (n < n_) n_ = n; }   // the first `n` stay
-    // Adds a copy, sanitized. False: the bank is full, the id is 0, or the bank holds that id already (the first one read wins).
+    void cut(int n) {
+        if (n < n_) n_ = n;
+    }
+    // Sanitized. False: full, the id is 0, or already held.
     bool add(const Phrase& ph, const PhraseChords* chords = nullptr) {
         if (n_ >= cap_ || !ph.id || find(ph.id) >= 0) return false;
         store_[n_] = ph;
@@ -31,7 +33,7 @@ class PhraseBank {
     }
     int count() const { return n_; }
     const Phrase& at(int i) const { return store_[i]; }
-    const PhraseChords* chordsOf(uint16_t id) const {   // the chords phrase `id`'s file had; null: none
+    const PhraseChords* chordsOf(uint16_t id) const {   // null: none
         const int i = chords_ ? find(id) : -1;
         return i >= 0 && chords_[i].length ? &chords_[i] : nullptr;
     }
@@ -40,7 +42,7 @@ class PhraseBank {
             if (store_[i].id == id) return i;
         return -1;
     }
-    // The next phrase of `kind` (Role; NONE: any) from place `from`, `dir` +1 or -1: the scroll. -1 at the end, or none of that kind.
+    // `kind` None: any. `dir` +1 or -1. -1: none.
     int next(int from, int dir, uint8_t kind) const {
         for (int i = from + dir; i >= 0 && i < n_; i += dir)
             if (kind == (uint8_t)Role::None || store_[i].kind == kind) return i;
@@ -53,7 +55,7 @@ class PhraseBank {
     int cap_ = 0, n_ = 0;
 };
 
-// What PHRASE scrolls: the bank's phrases, then the ones this project made from its own steps. The bank's calls, over both.
+// The bank's phrases, then the project's own.
 class PhraseShelf {
    public:
     PhraseShelf(const PhraseBank& bank, const Project& pj) : bank_(bank) {
@@ -79,4 +81,4 @@ class PhraseShelf {
     int n_ = 0;
 };
 
-}  // namespace app
+}   // namespace app

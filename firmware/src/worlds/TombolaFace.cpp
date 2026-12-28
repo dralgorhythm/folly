@@ -1,5 +1,6 @@
-// Tombola's face: an origami table with a folded-paper hexagon, clay beads and a crane on the rim. The hexagon never moves, so it costs no
-// tiles. The arrow swings to each click; a bead that strikes, and the wall it struck, light in the colour of the lane that plays it.
+// Tombola's face: an origami table with a folded-paper hexagon, clay beads and a crane on the rim. The hexagon never
+// moves, so it costs no tiles. The arrow swings to each click; a bead that strikes, and the wall it struck, light in
+// the colour of the lane that plays it.
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
 #include "gfx/Pets.h"
@@ -24,27 +25,34 @@ constexpr int kCx = 420, kCy = 261, kRh = 144;
 constexpr int kMaxCols = 2 * kRh + 2 * A::kPx;   // the widest shape a column fill draws
 constexpr uint32_t kPaper[3] = {0xf4ead4, 0xe2d4b6, 0xcbb994};   // lit, middle, shaded
 constexpr uint32_t kEdge = 0x6a5a44, kEdgeShade = 0x8a7a5e, kRust = 0xd8582e, kPin = 0xf4ead4;
-constexpr uint32_t kDeep = 0x0e1322, kGlint = 0xfff4e0, kCream = 0xf0e6cf, kArrowHead = 0xd8705a, kArrowFold = 0xa84a3a, kCoffee = 0x5a3820, kRing = 0x8a6444;
-constexpr uint32_t kBead[kMaxBalls] = {0xc4623e, 0x5a7aa4, 0xd4a03e, 0x6e9468, 0x8e5e86, 0xc87a8a, 0x66788e, 0xe0d2b0};   // the channel names
+constexpr uint32_t kDeep = 0x0e1322, kGlint = 0xfff4e0, kCream = 0xf0e6cf, kArrowHead = 0xd8705a, kArrowFold = 0xa84a3a,
+                   kCoffee = 0x5a3820, kRing = 0x8a6444;
+// the channel names
+constexpr uint32_t kBead[kMaxBalls] = {0xc4623e, 0x5a7aa4, 0xd4a03e, 0x6e9468, 0x8e5e86, 0xc87a8a, 0x66788e, 0xe0d2b0};
 constexpr uint8_t kFacetTone[kEdges] = {2, 2, 1, 0, 0, 1};   // by how each facet faces the window (top left)
 constexpr int kGlowTicks = kTicksPerBeat / 2;
 constexpr int kStruckTicks = cap::kTicksPerStep;
 constexpr int kSwingTicks = cap::kTicksPerStep / 2;
 constexpr int kHopTicks = kTicksPerBeat;
 constexpr int kCraneX = 591, kCraneY = 168;
-constexpr int kTri = 3;           // a triangle's corners
-constexpr int kHopMarks = 3;      // motion ticks under the hopping crane
-constexpr int kGlowWashes = 3;    // spark points along a struck wall
+constexpr int kTri = 3;   // a triangle's corners
+constexpr int kHopMarks = 3;   // motion ticks under the hopping crane
+constexpr int kGlowWashes = 3;   // spark points along a struck wall
 
 FACE_COLD uint32_t shade(uint32_t c, int k8) {
     return ((((c >> 16) & 255) * k8 >> 8) << 16) | ((((c >> 8) & 255) * k8 >> 8) << 8) | ((c & 255) * k8 >> 8);
 }
 FACE_COLD uint32_t lighten(uint32_t c, int k8) {
-    auto ch = [&](int s) { const uint32_t v = (c >> s) & 255; return (v + ((255 - v) * (uint32_t)k8 >> 8)) << s; };
+    auto ch = [&](int s) {
+        const uint32_t v = (c >> s) & 255;
+        return (v + ((255 - v) * (uint32_t)k8 >> 8)) << s;
+    };
     return ch(16) | ch(8) | ch(0);
 }
 
-struct Pt { int x, y; };
+struct Pt {
+    int x, y;
+};
 
 // The hexagon's corners at half-width r about (cx, cy): corner k at 60k degrees, y down
 FACE_COLD void corners(Pt* p, int cx, int cy, int r) {
@@ -57,7 +65,10 @@ FACE_COLD void corners(Pt* p, int cx, int cy, int r) {
 // A convex polygon as one column fill on the art grid: per art column, the rows between its edges
 FACE_COLD void poly(gfx::Canvas& c, const Pt* p, int n, uint32_t col) {
     int x0 = p[0].x, x1 = p[0].x;
-    for (int i = 1; i < n; ++i) { x0 = p[i].x < x0 ? p[i].x : x0; x1 = p[i].x > x1 ? p[i].x : x1; }
+    for (int i = 1; i < n; ++i) {
+        x0 = p[i].x < x0 ? p[i].x : x0;
+        x1 = p[i].x > x1 ? p[i].x : x1;
+    }
     x0 = A::snap(x0);
     const int w = A::snap(x1) - x0;
     if (w <= 0) return;
@@ -75,14 +86,21 @@ FACE_COLD void poly(gfx::Canvas& c, const Pt* p, int n, uint32_t col) {
             bot = y > bot ? y : bot;
         }
         if (bot < top) top = bot = 0;
-        for (int q = 0; q < A::kPx && i + q < cols; ++q) { lo[i + q] = (int16_t)A::snap(top); hi[i + q] = (int16_t)A::snap(bot); }
+        for (int q = 0; q < A::kPx && i + q < cols; ++q) {
+            lo[i + q] = (int16_t)A::snap(top);
+            hi[i + q] = (int16_t)A::snap(bot);
+        }
     }
     c.columns(x0, lo, hi, pick, cols, col, col);
 }
 
 // A straight stroke, art-pixel stepped: a fill when it is level, else one curve over its columns
 FACE_COLD void seg(gfx::Canvas& c, Pt a, Pt b, int t, uint32_t col) {
-    if (a.x > b.x) { const Pt s = a; a = b; b = s; }
+    if (a.x > b.x) {
+        const Pt s = a;
+        a = b;
+        b = s;
+    }
     const int xa = A::snap(a.x), xb = A::snap(b.x);
     if (xb - xa < A::kPx || a.y == b.y) {
         const int y0 = A::snap(a.y < b.y ? a.y : b.y), y1 = A::snap(a.y < b.y ? b.y : a.y);
@@ -114,10 +132,11 @@ FACE_COLD Pt along(uint32_t ph, int len) {
     return Pt{-(int)((int64_t)wmath::sinQ15(ph) * len >> 15), (int)((int64_t)wmath::cosQ15(ph) * len >> 15)};
 }
 
-// A bead, with speed lines behind a fast one. `ring`: the colour it has just struck in, or 0. `hoop`: the selected lane's colour on the
-// bead it hears, or 0
+// A bead, with speed lines behind a fast one. `ring`: the colour it has just struck in, or 0. `hoop`: the selected
+// lane's colour on the bead it hears, or 0
 FACE_COLD void bead(gfx::Canvas& c, Pt p, int r, uint32_t col, int speedLines, int dir, uint32_t ring, uint32_t hoop) {
-    for (int k = 1; k <= speedLines; ++k) c.fill(p.x - dir * (r + 3 + 9 * k) - 6, p.y - 6 + 3 * k, 12, 3, kEdgeShade, 200 - 40 * k);
+    for (int k = 1; k <= speedLines; ++k)
+        c.fill(p.x - dir * (r + 3 + 9 * k) - 6, p.y - 6 + 3 * k, 12, 3, kEdgeShade, 200 - 40 * k);
     A::disc(c, p.x + 6, p.y + 6, r, kDeep, 90, true);
     if (hoop) {
         A::disc(c, p.x, p.y, r + 4 * A::kPx, hoop, 255, true);
@@ -140,10 +159,14 @@ FACE_COLD void crane(gfx::Canvas& c, int x, int y, bool hop) {
         c.fill(A::snap(x - 24), A::snap(y + 15), 54, 6, kDeep, 90);
     }
     constexpr uint32_t kC = 0xe0705a, kCd = 0xa84a3a, kCl = 0xf4a088;
-    struct Facet { int8_t p[kTri][2]; uint32_t col; };
+    struct Facet {
+        int8_t p[kTri][2];
+        uint32_t col;
+    };
     static constexpr Facet kFacets[] = {
-        {{{-24, 4}, {20, 4}, {-2, 14}}, kCd}, {{{-14, 4}, {12, 4}, {-6, -30}}, kC}, {{{-6, -30}, {12, 4}, {2, 4}}, kCl},
-        {{{12, 4}, {20, 4}, {30, -24}}, kC},  {{{30, -24}, {27, -19}, {38, -16}}, kCd}, {{{-24, 4}, {-12, 4}, {-34, -20}}, kCd},
+        {{{-24, 4}, {20, 4}, {-2, 14}}, kCd},     {{{-14, 4}, {12, 4}, {-6, -30}}, kC},
+        {{{-6, -30}, {12, 4}, {2, 4}}, kCl},      {{{12, 4}, {20, 4}, {30, -24}}, kC},
+        {{{30, -24}, {27, -19}, {38, -16}}, kCd}, {{{-24, 4}, {-12, 4}, {-34, -20}}, kCd},
     };
     for (const Facet& f : kFacets) {
         Pt p[kTri];
@@ -156,9 +179,14 @@ FACE_COLD void crane(gfx::Canvas& c, int x, int y, bool hop) {
 FACE_COLD void arrow(gfx::Canvas& c, int cx, int cy, uint32_t a, int len, int t) {
     const Pt tip = along(a, len), back = along(a, len - 4 * t), side = along(a + kQuarter, 3 * t);
     const Pt wide = along(a + kQuarter, t);
-    const Pt shaft[] = {{cx - wide.x, cy - wide.y}, {cx + wide.x, cy + wide.y}, {cx + back.x + wide.x, cy + back.y + wide.y}, {cx + back.x - wide.x, cy + back.y - wide.y}};
+    const Pt shaft[] = {{cx - wide.x, cy - wide.y},
+                        {cx + wide.x, cy + wide.y},
+                        {cx + back.x + wide.x, cy + back.y + wide.y},
+                        {cx + back.x - wide.x, cy + back.y - wide.y}};
     poly(c, shaft, sizeof shaft / sizeof shaft[0], kArrowFold);
-    const Pt head[kTri] = {{cx + tip.x, cy + tip.y}, {cx + back.x + side.x, cy + back.y + side.y}, {cx + back.x - side.x, cy + back.y - side.y}};
+    const Pt head[kTri] = {{cx + tip.x, cy + tip.y},
+                           {cx + back.x + side.x, cy + back.y + side.y},
+                           {cx + back.x - side.x, cy + back.y - side.y}};
     poly(c, head, kTri, kArrowHead);
 }
 
@@ -178,7 +206,9 @@ FACE_COLD void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
         poly(c, tri, kTri, kPaper[kFacetTone[e]]);
     }
     for (int e = 0; e < kEdges; ++e)
-        if (kFacetTone[e] == 2) seg(c, Pt{p[e].x + 3, p[e].y + 3}, Pt{p[(e + 1) % kEdges].x + 3, p[(e + 1) % kEdges].y + 3}, A::kPx, kEdgeShade);
+        if (kFacetTone[e] == 2)
+            seg(c, Pt{p[e].x + 3, p[e].y + 3}, Pt{p[(e + 1) % kEdges].x + 3, p[(e + 1) % kEdges].y + 3}, A::kPx,
+                kEdgeShade);
     const bool glow = s.hitAge < kGlowTicks;
     const int hitEdge = s.hitEdge < kEdges ? s.hitEdge : 0;
     const int n = s.n < 1 ? 1 : s.n > kMaxBalls ? kMaxBalls : s.n;
@@ -190,8 +220,10 @@ FACE_COLD void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
         if (glow && e == hitEdge) {
             const int hard = s.hitVel >= 92;
             for (int q = 1; q <= kGlowWashes; ++q) {   // sparks thrown outward off the struck wall
-                const int mx = u.x + (v.x - u.x) * q / (kGlowWashes + 1), my = u.y + (v.y - u.y) * q / (kGlowWashes + 1);
-                const int ox = (mx - kCx) * (9 + 6 * hard) / kRh, oy = (my - kCy) * (9 + 6 * hard) / kRh;   // a step outward, longer when hard
+                const int mx = u.x + (v.x - u.x) * q / (kGlowWashes + 1),
+                          my = u.y + (v.y - u.y) * q / (kGlowWashes + 1);
+                // a step outward, longer when hard
+                const int ox = (mx - kCx) * (9 + 6 * hard) / kRh, oy = (my - kCy) * (9 + 6 * hard) / kRh;
                 c.fill(A::snap(mx + ox), A::snap(my + oy), A::kPx, A::kPx, wall);
                 c.fill(A::snap(mx + 2 * ox), A::snap(my + 2 * oy), A::kPx, A::kPx, kGlint, 200);
             }
@@ -207,10 +239,11 @@ FACE_COLD void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     arrow(c, kCx, kCy, heading(s), kRh / 2, 2 * A::kPx);
     for (int i = 0; i < n; ++i) {
         const Ball& b = s.b[i];
-        bead(c, toScreen(b, kCx, kCy, kRh), ballRadius(i) * kRh / kRadius, kBead[i], speedOf(b, s.vRef), b.vx < 0 ? -1 : 1,
-             b.quiet < kStruckTicks ? in.lane[i] : 0, i == in.channel ? mineIn(in) : 0);
+        bead(c, toScreen(b, kCx, kCy, kRh), ballRadius(i) * kRh / kRadius, kBead[i], speedOf(b, s.vRef),
+             b.vx < 0 ? -1 : 1, b.quiet < kStruckTicks ? in.lane[i] : 0, i == in.channel ? mineIn(in) : 0);
     }
-    if (in.channel >= n && in.channel < kMaxBalls) {   // the bead the lane hears is not in the drum (BALLS): it waits on the cloth
+    // the bead the lane hears is not in the drum (BALLS): it waits on the cloth
+    if (in.channel >= n && in.channel < kMaxBalls) {
         constexpr Pt kWaits{654, 402};
         bead(c, kWaits, ballRadius(in.channel) * kRh / kRadius, kBead[in.channel], 0, 1, 0, mineIn(in));
     }

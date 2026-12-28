@@ -5,7 +5,10 @@
 static int checks = 0, fails = 0;
 static void ok(bool c, const char* what) {
     ++checks;
-    if (!c) { ++fails; printf("FAIL %s\n", what); }
+    if (!c) {
+        ++fails;
+        printf("FAIL %s\n", what);
+    }
 }
 static int done() {
     printf("%d checks, %d failed\n", checks, fails);

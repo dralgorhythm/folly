@@ -12,38 +12,34 @@
 #include "app/roles/Clock.h"
 #include "app/roles/SamplePreview.h"
 
-// The sample knobs' folder -> sample 'pick' subsystem, split out of Ui (docs/SAMPLE_BROWSER.md): where each knob's folder is, the sample last
-// picked in each folder, the step lock whose folder knob has moved, the knob's cell, and the audition debounce (the first detent is heard at
-// once, a fast turn only where it stops) over the SamplePreview audition hooks. It decides what each turn does and what is to be said; the project
-// (the lane's sample, a step's lock, undo) and the toast stay with Ui, which describes the knob in a Pick, carries out a Turn::Put and says
-// each message. Main loop only. Header only.
+// The sample knobs' folder -> sample pick (docs/SAMPLE_BROWSER.md). It decides what a turn does and what to say; Ui
+// owns the project and the toast: it must fill in a Pick, carry out a Turn::Put and say each message. Main loop only.
 namespace app {
 
-
-
 class SampleBrowser {
-public:
-    static constexpr uint32_t kPreviewDelayMs = 140;   // a knob must rest this long before what it stopped on is heard
+   public:
+    static constexpr uint32_t kPreviewDelayMs = 140;   // ms a knob must rest before what it stopped on is heard
 
-    // What a knob picks for: a lane's own sample, or (step >= 0) a step's sample lock. Ui fills in what the project says.
+    // A lane's own sample, or (step >= 0) a step's sample lock.
     struct Pick {
         int lane = 0, step = -1;
-        int own = 0;          // the sample it has, in range; -1: a step with no lock of its own, it plays the lane's
-        int laneSample = 0;   // the sample the lane plays, in range
-        int place = 0;        // where the step is, across patterns, lanes and steps: one number for the locked step the folder knob has left
+        int own = 0;   // in range; -1: a step with no lock of its own
+        int laneSample = 0;   // in range
+        int place = 0;   // one number for the step across patterns, lanes and steps
     };
 
-    // What a turn of the sample knob comes to.
     struct Turn {
         enum Kind : uint8_t { None, Put, Say } kind = None;
-        int sample = -1;            // Put: the sample to pick (-1: a step goes back to the lane's)
-        ToastMsg msg;               // Say: what to say
+        int sample = -1;   // Put: -1: a step goes back to the lane's
+        ToastMsg msg;
     };
 
-    SampleBrowser(const SampleLib& lib, Clock& clock, SamplePreview& preview) : lib_(lib), clock_(clock), preview_(preview) { for (int16_t& s : catLast_) s = -1; }
+    SampleBrowser(const SampleLib& lib, Clock& clock, SamplePreview& preview)
+        : lib_(lib), clock_(clock), preview_(preview) {
+        for (int16_t& s : catLast_) s = -1;
+    }
 
-    // ---- where the knob is
-    int folder(const Pick& p) const {   // the folder the knob is in
+    int folder(const Pick& p) const {
         if (p.step < 0) return laneFolder_[p.lane] ? laneFolder_[p.lane] : lib_.items[p.own].cat;
         if (p.own >= 0 && stepMoved_ != p.place) return lib_.items[p.own].cat;
         return stepFolder_[p.lane] ? stepFolder_[p.lane] : lib_.items[p.laneSample].cat;
@@ -51,12 +47,14 @@ public:
     bool moved(const Pick& p) const {   // the folder knob has left the sample's folder: nothing is picked there yet
         return p.own >= 0 && lib_.items[p.own].cat != folder(p);
     }
-    int shown(const Pick& p) const {    // what the sample knob takes next if it has nothing to step from
+    int shown(const Pick& p) const {   // the next turn picks it when moved()
         const int own = p.own;
         if (own >= 0 && !moved(p)) return own;
         const int cat = folder(p);
-        int s = catLast_[cat] >= 0 && catLast_[cat] < lib_.count && lib_.items[catLast_[cat]].cat == cat ? catLast_[cat] : -1;   // where it was last, in this folder
-        if (own < 0) {   // a step with no lock of its own starts near the lane's sample, and a lock of the very same sample would change nothing
+        // where it was last
+        int s = catLast_[cat] >= 0 && catLast_[cat] < lib_.count && lib_.items[catLast_[cat]].cat == cat ? catLast_[cat]
+                                                                                                         : -1;
+        if (own < 0) {   // starts near the lane's sample, not on it: a lock of the same sample changes nothing
             const int ls = p.laneSample;
             if (s < 0 && lib_.items[ls].cat == cat) s = ls;
             if (s == ls) {
@@ -67,53 +65,64 @@ public:
         return s >= 0 ? s : lib_.catFirst(cat);
     }
 
-    // ---- the knobs
-    // The sample knob. What the screen shows is picked: after the folder knob has moved the first detent, either way, takes the sample on show; then
-    // each detent moves one sample, inside the folder. Until then the lane plays what it played.
+    // After the folder knob has moved, the first detent, either way, takes the sample on show; then each moves one
+    // sample inside the folder.
     Turn turn(const Pick& p, int dir);
 
-    // The folder knob moves the knob's place only: nothing is picked, the lane and the step play on. The sample on show is heard when the knob
-    // stops. Returns what to say (None: the knob is at the end of the folders, nothing changed).
+    // Picks nothing: the lane and the step play on, and the sample on show is heard when the knob stops. None: the end
+    // of the folders.
     ToastMsg folderTurn(const Pick& p, int dir);
 
-    // ---- what a pick leaves behind (Ui has put the sample on the lane or the step, and calls these)
-    // A lane's own sample has been set (a knob, FILE, a preset): the folder knob is back in its folder, and the folder remembers it.
+    // ---- Ui must call these once it has put the sample on the lane or the step
+    // A knob, FILE or a preset set it: the folder knob is back in its folder.
     void lanePicked(int lane, int sample) {
         laneFolder_[lane] = soundsFolder_[lane] = 0;
         remember(sample);
     }
-    // A step's lock has been set to `sample`, or taken off (< 0). Returns what to say.
+    // `sample` < 0: taken off.
     ToastMsg stepPicked(const Pick& p, int sample) {
         stepMoved_ = -1;
         if (sample >= 0) stepFolder_[p.lane] = lib_.items[sample].cat;
         return note(p, sample);
     }
-    // What to say about a pick that has been made (the lane's or the step's).
     ToastMsg note(const Pick& p, int sample);
-    void remember(int sample) { if (sample >= 0 && sample < lib_.count) catLast_[lib_.items[sample].cat] = (int16_t)sample; }
+    void remember(int sample) {
+        if (sample >= 0 && sample < lib_.count) catLast_[lib_.items[sample].cat] = (int16_t)sample;
+    }
 
-    void clearLaneFolder(int lane) { laneFolder_[lane] = soundsFolder_[lane] = 0; }   // an undone sample: back in its own folder
-    // SOUNDS' CATEGORY for a lane is a memory of its own: a look there that loads nothing leaves the sound page naming what the lane plays,
-    // and SOUNDS opens where it was left. `own`: the lane's sample. lastIn: where a folder was last looked at, or its first sample.
-    int soundsFolder(int lane, int own) const { return soundsFolder_[lane] ? soundsFolder_[lane] : lib_.items[own].cat; }
-    void setSoundsFolder(int lane, int cat, int own) { soundsFolder_[lane] = !cat || lib_.items[own].cat == cat ? 0 : (uint8_t)cat; }
-    int lastIn(int cat) const { return catLast_[cat] >= 0 && catLast_[cat] < lib_.count && lib_.items[catLast_[cat]].cat == cat ? catLast_[cat] : lib_.catFirst(cat); }
+    void clearLaneFolder(int lane) { laneFolder_[lane] = soundsFolder_[lane] = 0; }   // an undone sample
+    // SOUNDS' CATEGORY has a memory of its own: a look there that loads nothing leaves the sound page naming what the
+    // lane plays. `own`: the lane's sample.
+    int soundsFolder(int lane, int own) const {
+        return soundsFolder_[lane] ? soundsFolder_[lane] : lib_.items[own].cat;
+    }
+    void setSoundsFolder(int lane, int cat, int own) {
+        soundsFolder_[lane] = !cat || lib_.items[own].cat == cat ? 0 : (uint8_t)cat;
+    }
+    int lastIn(int cat) const {
+        return catLast_[cat] >= 0 && catLast_[cat] < lib_.count && lib_.items[catLast_[cat]].cat == cat
+            ? catLast_[cat]
+            : lib_.catFirst(cat);
+    }
     void clearStepMoved() { stepMoved_ = -1; }
-    void forget() {                  // a new project: every knob starts in the folder of its sample again
+    void forget() {   // a new project
         memset(laneFolder_, 0, sizeof(laneFolder_));
         memset(soundsFolder_, 0, sizeof(soundsFolder_));
         memset(stepFolder_, 0, sizeof(stepFolder_));
         stepMoved_ = -1;
     }
 
-    // A sample knob's cell: the folder over the name, the place in the folder in the corner, and the bar and the panel's knob at that place. An
-    // amber name is not picked yet.
+    // An amber name is not picked yet.
     void cell(const Pick& p, Cell& c) const {
         c.label.clear();
         c.value.clear();
-        if (!lib_.count) { c.label.add(p.step >= 0 ? "STEP SAMPLE" : "SAMPLE"); c.value.add(p.step >= 0 ? "LANE" : "?"); return; }
+        if (!lib_.count) {
+            c.label.add(p.step >= 0 ? "STEP SAMPLE" : "SAMPLE");
+            c.value.add(p.step >= 0 ? "LANE" : "?");
+            return;
+        }
         const int cat = folder(p), s = shown(p);
-        if (p.own < 0) {   // a step that plays the lane's sample: the knob's left stop, in this folder
+        if (p.own < 0) {   // plays the lane's sample: the knob's left stop
             c.label.add("STEP SAMPLE");
             c.value.add("LANE");
             c.tag.add(lib_.cats[cat]);
@@ -121,7 +130,7 @@ public:
             return;
         }
         const int n = lib_.catSize(cat), at = lib_.catPlace(s);
-        if (c.lock) c.label.add(lib_.cats[cat]).ch(' ').num(at + 1).ch('/').num(n);   // (the corner says LOCK)
+        if (c.lock) c.label.add(lib_.cats[cat]).ch(' ').num(at + 1).ch('/').num(n);
         else {
             c.label.add(p.step >= 0 ? "STEP " : "").add(lib_.cats[cat]);
             c.tag.num(at + 1).ch('/').num(n);
@@ -129,19 +138,19 @@ public:
         c.value.add(lib_.items[s].name);
         c.pend = moved(p);
         if (p.step < 0) c.bar = n > 1 ? (float)at / (float)(n - 1) : 0.0f;
-        else c.bar = (float)(at + 1) / (float)n;                          // (LANE is the place before the first)
+        else c.bar = (float)(at + 1) / (float)n;   // LANE is the place before the first
     }
 
-    // The bar a sample knob's cell carries, without building the whole cell (Ui::knobPlace, hit on every web knob-drag). Mirrors cell()'s bar. < 0: no samples.
+    // cell()'s bar alone: keep the two the same. < 0: no samples.
     float bar(const Pick& p) const {
         if (!lib_.count) return -1.0f;
-        if (p.own < 0) return 0.0f;   // a step that plays the lane's sample: the knob's left stop
+        if (p.own < 0) return 0.0f;
         const int n = lib_.catSize(folder(p)), at = lib_.catPlace(shown(p));
-        return p.step < 0 ? (n > 1 ? (float)at / (float)(n - 1) : 0.0f) : (float)(at + 1) / (float)n;   // (LANE is the place before the first)
+        return p.step < 0 ? (n > 1 ? (float)at / (float)(n - 1) : 0.0f) : (float)(at + 1) / (float)n;
     }
 
-    // ---- the audition debounce. A knob on the samples: the first detent is heard at once, a fast turn only where it stops. Each audition can
-    // read the card, and the main loop waits for that. Both return why the audition stayed silent (None: nothing to say).
+    // ---- the audition: the first detent is heard at once, a fast turn only where it stops, as each can read the card
+    // while the main loop waits. Both return why it stayed silent (None: nothing to say).
     ToastMsg auditionSoon(int sample) {
         const uint32_t now = clock_.nowMs();
         if (auditionWait_ < 0 && (int32_t)(now - auditionLast_) >= (int32_t)kPreviewDelayMs) return auditionGo(sample);
@@ -149,14 +158,14 @@ public:
         auditionAt_ = now + kPreviewDelayMs;
         return ToastMsg{};
     }
-    // From the main loop: a waiting audition whose time has come is heard.
+    // Main loop, every pass.
     ToastMsg pump(uint32_t now) {
         if (auditionWait_ >= 0 && (int32_t)(now - auditionAt_) >= 0) return auditionGo(auditionWait_);
         return ToastMsg{};
     }
-    int auditionWaiting() const { return auditionWait_; }   // the sample waiting to be heard, -1: none
+    int auditionWaiting() const { return auditionWait_; }   // -1: none
 
-private:
+   private:
     Turn put(int sample) {
         Turn t;
         t.kind = Turn::Put;
@@ -173,17 +182,16 @@ private:
     const SampleLib& lib_;
     Clock& clock_;
     SamplePreview& preview_;
-    int auditionWait_ = -1;                    // the sample to audition when the knob has stopped (each audition reads the card: tens of ms)
+    int auditionWait_ = -1;   // each reads the card: tens of ms
     uint32_t auditionAt_ = 0, auditionLast_ = 0;
-    uint8_t laneFolder_[kLanes] = {};          // where the folder knob of a lane's own sample has gone, 0: the sample's own folder
-    uint8_t soundsFolder_[kLanes] = {};        // where SOUNDS' CATEGORY stands for a lane, 0: its sample's own folder
-    uint8_t stepFolder_[kLanes] = {};          // the folder the lane's steps were last picked in, 0: none yet, they start in the lane's
-    int stepMoved_ = -1;                       // the locked step the folder knob has taken out of its lock's folder (Pick::place), -1: none
-    int16_t catLast_[kMaxSampleCats];          // the sample last picked in each folder, -1: none yet
-
+    uint8_t laneFolder_[kLanes] = {};   // 0: the sample's own folder
+    uint8_t soundsFolder_[kLanes] = {};   // SOUNDS' CATEGORY; 0: its sample's own folder
+    uint8_t stepFolder_[kLanes] = {};   // where the lane's steps were last picked; 0: they start in the lane's
+    // the locked step whose folder knob has left its lock's folder (Pick::place), -1: none
+    int stepMoved_ = -1;
+    int16_t catLast_[kMaxSampleCats];   // -1: none yet
 };
 
-
-}  // namespace app
+}   // namespace app
 
 #endif

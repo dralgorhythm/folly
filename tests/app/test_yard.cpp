@@ -1,5 +1,5 @@
-// SWITCHYARD on its page (#1612): the depot over the panel's own sequencer, lanes riding it. Its rules are tests/worlds/test_switchyard.cpp's.
-//   ctest --test-dir tests/build -R yard          yard_test DIR writes what it looked at there
+// SWITCHYARD on its page, with lanes riding it (its rules: tests/worlds/test_switchyard.cpp). An argument names a
+// folder for the shots.
 #include <stdarg.h>
 
 #include <memory>
@@ -25,7 +25,7 @@ __attribute__((format(printf, 2, 3))) void ok(bool is, const char* what, ...) {
     va_end(a);
 }
 
-// The demo with the depot in slot A and its drums aboard, on the WORLD page
+// The depot in slot A with the demo's drums aboard
 std::unique_ptr<Rig> opened(int preset) {
     auto r = std::make_unique<Rig>();
     views::setBackdrops(&testBackdrops());
@@ -36,7 +36,8 @@ std::unique_ptr<Rig> opened(int preset) {
     w.type = core::unit::Switchyard;
     w.quantize = 0;
     memcpy(w.knobs, yard::kPreset[preset].knobs, sizeof w.knobs);
-    for (LaneHead& h : g.lanes) if (heardFrom(h) == SRC_STEPS || heardFrom(h) == SRC_PHRASE) setRide(h, 1);
+    for (LaneHead& h : g.lanes)
+        if (heardFrom(h) == SRC_STEPS || heardFrom(h) == SRC_PHRASE) setRide(h, 1);
     r->key(Key::Osc1);
     return r;
 }
@@ -48,36 +49,45 @@ Shot shot(Rig& r, size_t* used = nullptr) {
     gfx::Canvas cv(arena, sizeof(arena));
     r.ui->settle();
     gfx::drawScreen(cv, *r.ui);
-    for (int y = 0; y < gfx::kHeight; y += board::Lcd::kStripRows) cv.raster(&px[(size_t)y * gfx::kWidth], y, board::Lcd::kStripRows);
+    for (int y = 0; y < gfx::kHeight; y += board::Lcd::kStripRows)
+        cv.raster(&px[(size_t)y * gfx::kWidth], y, board::Lcd::kStripRows);
     ok(!cv.overflowed(), "the page fits its list");
     if (used) *used = cv.used();
     return px;
 }
-std::string keep;   // a folder to write the shots to (the first argument)
+std::string keep;
 void write(const std::string& name, const Shot& px) {
     if (keep.empty()) return;
     std::ofstream f(keep + "/" + name + ".ppm", std::ios::binary);
     f << "P6\n" << gfx::kWidth << " " << gfx::kHeight << "\n255\n";
-    for (const uint16_t p : px) { f.put((char)((p >> 11) * 255 / 31)); f.put((char)((p >> 5 & 63) * 255 / 63)); f.put((char)((p & 31) * 255 / 31)); }
+    for (const uint16_t p : px) {
+        f.put((char)((p >> 11) * 255 / 31));
+        f.put((char)((p >> 5 & 63) * 255 / 63));
+        f.put((char)((p & 31) * 255 / 31));
+    }
 }
 constexpr int kTop = 96, kSceneFoot = 440;   // between the rows of knobs
-int differ(const Shot& a, const Shot& b) {   // art pixels of the scene
+int differ(const Shot& a, const Shot& b) {   // art pixels
     int n = 0;
-    for (int y = kTop + 1; y < kSceneFoot; y += 3) for (int x = 1; x < gfx::kWidth; x += 3) n += a[(size_t)y * gfx::kWidth + x] != b[(size_t)y * gfx::kWidth + x];
+    for (int y = kTop + 1; y < kSceneFoot; y += 3)
+        for (int x = 1; x < gfx::kWidth; x += 3) n += a[(size_t)y * gfx::kWidth + x] != b[(size_t)y * gfx::kWidth + x];
     return n;
 }
 int tiles(const Shot& a, const Shot& b) {
     constexpr int kW = 32, kH = 20;
     int n = 0;
-    for (int ty = 0; ty < gfx::kHeight / kH; ++ty) for (int tx = 0; tx < gfx::kWidth / kW; ++tx) {
-        bool is = false;
-        for (int y = 0; y < kH && !is; ++y) is = memcmp(&a[(size_t)(ty * kH + y) * gfx::kWidth + tx * kW], &b[(size_t)(ty * kH + y) * gfx::kWidth + tx * kW], kW * 2);
-        n += is;
-    }
+    for (int ty = 0; ty < gfx::kHeight / kH; ++ty)
+        for (int tx = 0; tx < gfx::kWidth / kW; ++tx) {
+            bool is = false;
+            for (int y = 0; y < kH && !is; ++y)
+                is = memcmp(&a[(size_t)(ty * kH + y) * gfx::kWidth + tx * kW],
+                            &b[(size_t)(ty * kH + y) * gfx::kWidth + tx * kW], kW * 2);
+            n += is;
+        }
     return n;
 }
 
-void stopped() {   // everyone home, whatever STOP left; TURNED and HOME are seen before PLAY
+void stopped() {   // TURNED and HOME are seen before PLAY
     const auto r = opened(yard::kLastTram);
     size_t used = 0;
     const Shot was = shot(*r, &used);
@@ -88,7 +98,8 @@ void stopped() {   // everyone home, whatever STOP left; TURNED and HOME are see
     ok(!r->tp.playing, "stopped");
     r->sv.now += 1000;
     r->ui->tick();
-    ok(differ(was, shot(*r)) < 100, "stopped again, everyone is home: %d art pixels are not as they were", differ(was, shot(*r)));
+    ok(differ(was, shot(*r)) < 100, "stopped again, everyone is home: %d art pixels are not as they were",
+       differ(was, shot(*r)));
     uint8_t* knobs = r->pj->grounds[0].worlds[0].knobs;
     for (const int knob : {(int)yard::kTurned, (int)yard::kHome}) {
         std::vector<Shot> seen;
@@ -97,7 +108,9 @@ void stopped() {   // everyone home, whatever STOP left; TURNED and HOME are see
             stop = yard::stopAt(knob, (uint8_t)v);
             knobs[knob] = (uint8_t)v;
             const Shot now = shot(*r);
-            for (const Shot& s : seen) ok(differ(s, now) >= 2, "%s, stop %d: %d art pixels", yard::kDesc.knob[knob].name, stop, differ(s, now));
+            for (const Shot& s : seen)
+                ok(differ(s, now) >= 2, "%s, stop %d: %d art pixels", yard::kDesc.knob[knob].name, stop,
+                   differ(s, now));
             write(std::string(yard::kDesc.knob[knob].name) + "-" + std::to_string(stop), now);
             seen.push_back(now);
         }
@@ -106,7 +119,7 @@ void stopped() {   // everyone home, whatever STOP left; TURNED and HOME are see
     printf("  %zu bytes of display list, stopped\n", used);
 }
 
-void playing() {   // two rounds of the busiest preset, a frame every 33 ms: how much of the screen changes, and that it never stands still
+void playing() {
     const auto r = opened(yard::kNightLine);
     r->play(400);   // past PLAY's own changes to the page
     Shot was = shot(*r);
@@ -126,22 +139,36 @@ void playing() {   // two rounds of the busiest preset, a frame every 33 ms: how
         if (f % 25 == 12) write("night-line-" + std::to_string(f / 25), now);
         was = now;
     }
-    printf("  NIGHT LINE, %d frames: %d tiles a frame, %d at most, %zu bytes of display list, %d frames with nothing new\n", n, sum / n, most, used, still);
+    printf(
+        "  NIGHT LINE, %d frames: %d tiles a frame, %d at most, %zu bytes of display list, %d frames with nothing new\n",
+        n, sum / n, most, used, still);
     ok(most <= 130 && sum / n <= 50, "the page stays within what the panel can take");
     ok(still <= n / 4, "it moves");
 }
 
-// ---- the lanes aboard: LANE IN, the wave held with the lane keys, UNDO
-Cell cellOf(Rig& r, int i) { Cell c[cap::kPageKnobs]; r.ui->cells(c); return c[i]; }
+// ---- the lanes aboard
+Cell cellOf(Rig& r, int i) {
+    Cell c[cap::kPageKnobs];
+    r.ui->cells(c);
+    return c[i];
+}
 uint32_t aboard(Rig& r, int slot = 0) {
     uint32_t on = 0;
     for (int li = 0; li < kLanes; ++li) on |= (uint32_t)(rideOf(r.pj->grounds[r.tp.pat].lanes[li]) == slot + 1) << li;
     return on;
 }
-constexpr int kInKnob = 0, kStepsKnob = 2, kCycleKnob = 4, kQuantizeKnob = 6;   // LANE IN and STEPS, then the level above's
-enum : uint32_t { kKick = 1u, kSnare = 2u, kHats = 4u, kBass = 8u, kLeft = 16u, kSlow = 32u, kDrums = kKick | kSnare | kHats | kLeft };
+constexpr int kInKnob = 0, kStepsKnob = 2, kCycleKnob = 4, kQuantizeKnob = 6;   // the last two are the level above's
+enum : uint32_t {
+    kKick = 1u,
+    kSnare = 2u,
+    kHats = 4u,
+    kBass = 8u,
+    kLeft = 16u,
+    kSlow = 32u,
+    kDrums = kKick | kSnare | kHats | kLeft
+};
 
-std::unique_ptr<Rig> chosen() {   // a Ground with drums, a bass and a drum lane at half SPEED, and the kick in the depot by its knob
+std::unique_ptr<Rig> chosen() {
     auto r = std::make_unique<Rig>();
     views::setBackdrops(&testBackdrops());
     Ground& g = r->pj->grounds[0];
@@ -161,9 +188,12 @@ std::unique_ptr<Rig> chosen() {   // a Ground with drums, a bass and a drum lane
     return r;
 }
 
-void tapIn(Rig& r, std::initializer_list<int> lanes) {   // the wave held, and the lane keys
+void tapIn(Rig& r, std::initializer_list<int> lanes) {
     r.ui->keyDown(Key::Osc1);
-    for (int li : lanes) { r.ui->layerDown(li); r.ui->layerUp(li); }
+    for (int li : lanes) {
+        r.ui->layerDown(li);
+        r.ui->layerUp(li);
+    }
     r.ui->keyUp(Key::Osc1);
 }
 
@@ -174,9 +204,10 @@ void getsOn() {
     write("chosen", shot(*r));
     r->sv.now += 3000;
     tapIn(*r, {1, 2, 4});
-    ok(aboard(*r) == kDrums && r->ui->mode() == Mode::World && r->ui->sel() == 0, "the wave held and the lane keys: the drums get on (%x)", (unsigned)aboard(*r));
+    ok(aboard(*r) == kDrums && r->ui->mode() == Mode::World && r->ui->sel() == 0,
+       "the wave held and the lane keys: the drums get on (%x)", (unsigned)aboard(*r));
     ok(std::string(r->ui->toast()).find("SWITCHYARD") != std::string::npos, "it says so: %s", r->ui->toast());
-    {   // kept and loaded again, they are still aboard
+    {
         MemSink file;
         static Project scratch, back;
         const bool kept = writeProject(*r->pj, file);
@@ -203,20 +234,24 @@ void whoMay() {
     tapIn(*r, {0});
     ok(aboard(*r) == kBass && std::string(cellOf(*r, kInKnob).value.c_str()) == "NO WORLD", "and the kick off");
     tapIn(*r, {5});
-    ok(!(aboard(*r) & kSlow) && std::string(r->ui->toast()) == kToastText[(int)Toast::NeedsNormalSpeed], "a lane at half SPEED can't, and it says why: %s", r->ui->toast());
+    ok(!(aboard(*r) & kSlow) && std::string(r->ui->toast()) == kToastText[(int)Toast::NeedsNormalSpeed],
+       "a lane at half SPEED can't, and it says why: %s", r->ui->toast());
     setSource(g.lanes[5], SRC_FOLLOW);
     tapIn(*r, {5});
     ok(!(aboard(*r) & kSlow), "nor can one without steps");
-    r->ui->layerDown(3); r->ui->layerUp(3);
-    ok(std::string(cellOf(*r, kStepsKnob).value.c_str()) == "SHUFFLED" && cellOf(*r, kStepsKnob).dis, "a lane aboard plays its own steps, shuffled");
+    r->ui->layerDown(3);
+    r->ui->layerUp(3);
+    ok(std::string(cellOf(*r, kStepsKnob).value.c_str()) == "SHUFFLED" && cellOf(*r, kStepsKnob).dis,
+       "a lane aboard plays its own steps, shuffled");
     r->key(Key::Spare);
-    ok(cellOf(*r, kQuantizeKnob).dis && cellOf(*r, kQuantizeKnob).why == Toast::LanesKeepTiming, "QUANTIZE has nothing to move, and says why");
+    ok(cellOf(*r, kQuantizeKnob).dis && cellOf(*r, kQuantizeKnob).why == Toast::LanesKeepTiming,
+       "QUANTIZE has nothing to move, and says why");
     std::string stops;
     for (int i = 0; i < 5; ++i, r->ui->turn(kCycleKnob, 1)) stops += std::to_string(g.worlds[0].cycle) + " ";
     ok(stops == "0 4 8 16 16 ", "CYCLE goes by whole rounds: %s", stops.c_str());
 }
 
-void bothWorlds() {   // the page is on the World of the lane picked
+void bothWorlds() {
     const auto r = chosen();
     Ground& g = r->pj->grounds[0];
     g.worlds[1] = g.worlds[0];
@@ -224,14 +259,19 @@ void bothWorlds() {   // the page is on the World of the lane picked
     ok(r->ui->worldPage().slot() == 1, "the arrow shows the Ground's other World");
     tapIn(*r, {1});
     ok(aboard(*r, 1) == kSnare && aboard(*r) == kKick, "a lane goes into the one on show");
-    const auto pick = [&](int li) { r->ui->layerDown(li); r->ui->layerUp(li); r->rests(); return r->ui->worldPage().slot(); };
+    const auto pick = [&](int li) {
+        r->ui->layerDown(li);
+        r->ui->layerUp(li);
+        r->rests();
+        return r->ui->worldPage().slot();
+    };
     ok(pick(3) == 1, "a lane in neither leaves it on show");
     ok(pick(0) == 0, "one in the other shows that");
     ok(pick(1) == 1, "and back");
 }
 
-// ---- on the other pages: the light is on the step that is heard; and a FILL's roll
-std::unique_ptr<Rig> riding(int len) {   // every lane has every step, half the lanes ride the busiest depot
+// ---- on the other pages
+std::unique_ptr<Rig> riding(int len) {   // half the lanes ride the busiest depot
     auto r = std::make_unique<Rig>();
     Ground& g = r->pj->grounds[0];
     for (int li = 0; li < kLanes; ++li) {
@@ -239,7 +279,11 @@ std::unique_ptr<Rig> riding(int len) {   // every lane has every step, half the 
         h = LaneHead{};
         h.len = (uint8_t)len;
         h.energy = ER_RATCHET;
-        for (int i = 0; i < len; ++i) { StepCore& s = stepAt(g, li, i); freshStep(s, 8); setStepOn(s, true); }
+        for (int i = 0; i < len; ++i) {
+            StepCore& s = stepAt(g, li, i);
+            freshStep(s, 8);
+            setStepOn(s, true);
+        }
         if (li % 2 == 0) setRide(h, 1);
     }
     g.worlds[0] = WorldSetup{};
@@ -248,7 +292,7 @@ std::unique_ptr<Rig> riding(int len) {   // every lane has every step, half the 
     return r;
 }
 
-const RingHit* heardAt(Rig& r, int li, int32_t line) {   // the hit of step line `line`, if it has been
+const RingHit* heardAt(Rig& r, int li, int32_t line) {
     for (int k = r.ring.count(li) - 1; k >= 0; --k)
         if ((int32_t)(ringTick(r.ring.at(li, k)) / cap::kTicksPerStep) == line) return &r.ring.at(li, k);
     return nullptr;
@@ -262,14 +306,15 @@ void shownIsHeard() {
             r->play(1);
             UiFrameState f;
             r->ui->frame(f);
-            for (int li = 0; li < 2; ++li) {   // one that rides and one that doesn't
+            for (int li = 0; li < 2; ++li) {   // one that rides, one that doesn't
                 const RingHit* h = heardAt(*r, li, f.tp.gstep);
                 if (!h) continue;
                 const LaneHead& ln = r->ui->pattern().lanes[li];
                 const int shown = (int)gfx::page::stepSounding(f.tp, ln), plain = f.tp.shownStep % len;
                 ++seen;
                 moved += shown != plain;
-                ok(shown == h->step, "%d steps, lane %d, line %d: the light is on step %d, step %d is heard", len, li, (int)f.tp.gstep, shown, h->step);
+                ok(shown == h->step, "%d steps, lane %d, line %d: the light is on step %d, step %d is heard", len, li,
+                   (int)f.tp.gstep, shown, h->step);
                 ok(!li || shown == plain, "a lane that doesn't ride reads on");
                 if (fails > 5) return;
             }
@@ -287,7 +332,7 @@ void fillRolls() {
     for (int b = 0; b < 3000; ++b) {
         r->play(1);
         if (r->tp.gstep == last) continue;
-        const int32_t line = last;   // the one that is over
+        const int32_t line = last;
         last = r->tp.gstep;
         for (int li = 0; li < 2 && line >= 0; ++li) {
             const RingHit* h = heardAt(*r, li, line);
@@ -297,11 +342,13 @@ void fillRolls() {
         }
     }
     r->ui->keyUp(Key::Fill);
-    ok(rolls[0] >= 2 && rolls[0] == rolls[1] && !others, "a FILL rolls the bar's last step, whichever it plays: %d riding, %d not, %d elsewhere", rolls[0], rolls[1], others);
+    ok(rolls[0] >= 2 && rolls[0] == rolls[1] && !others,
+       "a FILL rolls the bar's last step, whichever it plays: %d riding, %d not, %d elsewhere", rolls[0], rolls[1],
+       others);
 }
 
-// ---- your hands: the lane keys are the depot's while its page is on show and it plays
-int tramHeard(Rig& r, int li) {   // which beat of its two bars lane `li` played last
+// ---- the lane keys are the depot's while its page is on show and it plays
+int tramHeard(Rig& r, int li) {   // which beat of its two bars it played last
     return r.ring.count(li) ? r.ring.at(li, r.ring.count(li) - 1).step / cap::kStepsPerBeat : -1;
 }
 worlds::SlotView depot(Rig& r) {
@@ -311,14 +358,14 @@ worlds::SlotView depot(Rig& r) {
     ok(r.ui->worldView(v, slot, channel), "a depot runs");
     return v;
 }
-uint32_t held(Rig& r) {   // the doors held as the World has them, 0 none
+uint32_t held(Rig& r) {   // 0: none
     const worlds::Hand h = depot(r).hand;
     return h.let == worlds::Hand::kHeld ? h.keys : 0;
 }
 const char* asks(Rig& r) { return leds::laneQuestion(leds::ledView(*r.ui, r.sv.now)); }
 constexpr const char* kSays = "WHAT THE WORLD SAYS";
 
-std::unique_ptr<Rig> yours(uint8_t cut = 80) {   // every lane has every step, the even ones ride; nobody swaps by himself
+std::unique_ptr<Rig> yours(uint8_t cut = 80) {   // the even lanes ride; no tram swaps by itself
     auto r = riding(32);
     views::setBackdrops(&testBackdrops());
     const uint8_t knobs[] = {0, 0, cut, 127};   // CUT 1/16
@@ -329,7 +376,8 @@ std::unique_ptr<Rig> yours(uint8_t cut = 80) {   // every lane has every step, t
 
 void doorsHeld() {
     const auto r = yours();
-    r->ui->layerDown(4); r->ui->layerUp(4);
+    r->ui->layerDown(4);
+    r->ui->layerUp(4);
     ok(r->ui->sel() == 4 && std::string(asks(*r)) != kSays, "stopped, a lane key picks its lane");
     r->play(200);
     ok(std::string(asks(*r)) != kSays, "playing, they are lanes until they are turned");
@@ -340,7 +388,8 @@ void doorsHeld() {
     ok(std::string(cellOf(*r, kInKnob).label.c_str()) == GLYPH_SHIFT " LANE 5 IN", "and the knob says what picks one");
     for (int i = 0; i < 40; ++i) {
         r->play(3);
-        ok(i < 20 || (tramHeard(*r, 0) == 6 && held(*r) == 7), "door 7 is held: tram %c is heard", 'A' + tramHeard(*r, 0));
+        ok(i < 20 || (tramHeard(*r, 0) == 6 && held(*r) == 7), "door 7 is held: tram %c is heard",
+           'A' + tramHeard(*r, 0));
     }
     r->ui->keyDown(Key::Shift);
     ok(std::string(asks(*r)) != kSays, "nine dots held, they are lanes");
@@ -353,7 +402,7 @@ void doorsHeld() {
     r->play(100);
     ok(!held(*r) && tramHeard(*r, 0) == tramHeard(*r, 1), "let go, the tune is where it would have been");
 
-    r->ui->layerDown(3);   // the page left with a door held: it is let go. Back again, still down: it is held
+    r->ui->layerDown(3);   // leaving the page lets a held door go
     r->play(40);
     r->key(Key::Osc2);
     r->play(40);
@@ -363,8 +412,9 @@ void doorsHeld() {
     r->play(40);
     ok(held(*r) == 4, "back on it, the key that is still down holds its door");
     r->key(Key::Play);
-    r->play(40);   // (PLAY again)
-    ok(held(*r) == 4 && depot(*r).hand.from == 0, "down at PLAY, it is held from the first line (%x from %d)", (unsigned)held(*r), (int)depot(*r).hand.from);
+    r->play(40);
+    ok(held(*r) == 4 && depot(*r).hand.from == 0, "down at PLAY, it is held from the first line (%x from %d)",
+       (unsigned)held(*r), (int)depot(*r).hand.from);
     r->ui->layerUp(3);
     r->play(60);
     ok(!held(*r), "and let go");
@@ -374,18 +424,28 @@ void swapAndHome() {
     const auto r = yours();
     r->play(200);
     r->shiftKey(Key::Osc1);
-    const auto order = [&] { const worlds::SlotView v = depot(*r); return reinterpret_cast<const yard::State*>(v.state)->order; };
+    const auto order = [&] {
+        const worlds::SlotView v = depot(*r);
+        return reinterpret_cast<const yard::State*>(v.state)->order;
+    };
     const auto lit = [&](int key) { return leds::laneKeys(leds::ledView(*r->ui, r->sv.now)) >> key & 1; };
-    const auto tap = [&](int key) { r->ui->layerDown(key); r->ui->layerUp(key); r->play(2); };
-    ok(order() == yard::kHomeOrder && !lit(yard::kHomeKey) && lit(yard::kSwapKey), "everyone is home, and the lights say so");
+    const auto tap = [&](int key) {
+        r->ui->layerDown(key);
+        r->ui->layerUp(key);
+        r->play(2);
+    };
+    ok(order() == yard::kHomeOrder && !lit(yard::kHomeKey) && lit(yard::kSwapKey),
+       "everyone is home, and the lights say so");
     tap(yard::kSwapKey);
-    ok(yard::awayFrom(order()) == 2 && lit(yard::kHomeKey) && !lit(yard::kSwapKey), "SWAP: two have swapped, HOME would take them back");
+    ok(yard::awayFrom(order()) == 2 && lit(yard::kHomeKey) && !lit(yard::kSwapKey),
+       "SWAP: two have swapped, HOME would take them back");
     r->ui->layerDown(0);
     r->ui->layerDown(3);
     r->play(60);
     const uint32_t was = order();
     tap(yard::kSwapKey);
-    ok(yard::tramAt(order(), 0) == yard::tramAt(was, 3) && yard::tramAt(order(), 3) == yard::tramAt(was, 0), "two doors held: those two");
+    ok(yard::tramAt(order(), 0) == yard::tramAt(was, 3) && yard::tramAt(order(), 3) == yard::tramAt(was, 0),
+       "two doors held: those two");
     r->ui->layerUp(0);
     r->ui->layerUp(3);
     r->play(8);
@@ -395,8 +455,8 @@ void swapAndHome() {
     ok(r->ui->sel() == 0, "and no lane was picked");
 }
 
-void heldOnShow() {   // the page while doors are held: never still, and within what the panel takes
-    for (const uint8_t cut : {(uint8_t)16, (uint8_t)48, (uint8_t)80, (uint8_t)112}) {   // CUT's four
+void heldOnShow() {
+    for (const uint8_t cut : {(uint8_t)16, (uint8_t)48, (uint8_t)80, (uint8_t)112}) {
         const auto r = yours(cut);
         r->play(400);
         r->shiftKey(Key::Osc1);
@@ -415,12 +475,13 @@ void heldOnShow() {   // the page while doors are held: never still, and within 
             if (f % 20 < 4) write("held-" + std::to_string(cut) + "-" + std::to_string(f / 20 * 4 + f % 20), now);
             was = now;
         }
-        printf("  two doors held, CUT %d: %d tiles a frame, %d at most, %d of 60 frames with nothing new\n", yard::stopAt(yard::kCut, cut), sum / 60, most, still);
+        printf("  two doors held, CUT %d: %d tiles a frame, %d at most, %d of 60 frames with nothing new\n",
+               yard::stopAt(yard::kCut, cut), sum / 60, most, still);
         ok(most <= 130 && sum / 60 <= 60 && still <= 15, "it moves, within what the panel can take");
     }
 }
 
-// A loop on the song's clock, aboard: the ball on its SLICES page is where the loop is, and goes backwards through a step whose tram is turned round
+// The ball on a loop's SLICES page goes backwards through a step whose tram is turned round.
 void loopOnItsPage() {
     const auto r = std::make_unique<Rig>();
     setupSlice(*r);
@@ -438,11 +499,11 @@ void loopOnItsPage() {
     const int steps = kSliceBeats[pg[SLC_BEATS]] * 4;
     r->play(400);
     int away = 0, turned = 0, off = 0;
-    const uint16_t kBall = gfx::rgb565(0xf0b89c);   // kCut there (gfx/pages/Slices.cpp), as the panel has it
+    const uint16_t kBall = gfx::rgb565(0xf0b89c);   // kCut in gfx/pages/Slices.cpp, as the panel has it
     constexpr int kLeft = 30, kWide = gfx::kWidth - 2 * kLeft;
     for (int f = 0; f < 300; ++f) {
         r->play(12);
-        r->ui->tick();   // (it says when the step on show began)
+        r->ui->tick();   // it says when the step on show began
         const Shot now = shot(*r);
         UiFrameState u;
         r->ui->frame(u);
@@ -450,15 +511,22 @@ void loopOnItsPage() {
         int lo = gfx::kWidth, hi = -1;
         const int row = gfx::page::kMainTop + 81 + 207 - 6;   // the ball's middle (gfx/pages/Slices.cpp)
         const auto lit = [&](int x) { return now[(size_t)row * gfx::kWidth + x] == kBall; };
-        for (int x = 1; x < gfx::kWidth - 1; ++x) if (lit(x - 1) && lit(x) && lit(x + 1)) { lo = std::min(lo, x); hi = std::max(hi, x); }   // (a cut's line is thinner)
+        // a cut's line is thinner
+        for (int x = 1; x < gfx::kWidth - 1; ++x)
+            if (lit(x - 1) && lit(x) && lit(x + 1)) {
+                lo = std::min(lo, x);
+                hi = std::max(hi, x);
+            }
         const int g = u.tp.gstep, step = (g - g % 32 + (g % 32 + (int)(a & 31)) % 32) % steps;
-        const double part = u.tp.stepPart / 256.0, in = a & worlds::kRideTwice ? fmod(part, 0.5) : part, at = (step + (a & worlds::kRideBack ? 1.0 - in : in)) / steps;
+        const double part = u.tp.stepPart / 256.0, in = a & worlds::kRideTwice ? fmod(part, 0.5) : part,
+                     at = (step + (a & worlds::kRideBack ? 1.0 - in : in)) / steps;
         off = std::max(off, abs((lo + hi) / 2 - (int)(kLeft + at * kWide)));
         away += (a & worlds::kRideStep) != 0;
         turned += (a & worlds::kRideBack) != 0;
         if (f >= 60 && f < 72) write("loop-" + std::to_string(f), now);
     }
-    printf("  a loop aboard: %d of 300 frames away from home, %d turned round, the ball %d pixels off at most\n", away, turned, off);
+    printf("  a loop aboard: %d of 300 frames away from home, %d turned round, the ball %d pixels off at most\n", away,
+           turned, off);
     ok(away > 60 && turned > 5 && off <= 2, "the ball is where the loop is");
 }
 }   // namespace

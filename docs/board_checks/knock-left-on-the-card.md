@@ -1,7 +1,7 @@
-# A knock left on the card (#1159)
+# The knock on a new card (#1159)
 
 **Waits for:** #1206 (by hand; holds nothing)
 
-**Check:** By hand, 2 min: on the evening shore knock three times or more, press LANE, wait two seconds, power off and on. Press PLAY. Power off and on again. Then delete `MY FOLLY/KNOCK.TXT` on a computer, copy a kept one to `FOLLY/KNOCK.TXT`, start
+**Check:** By hand, 2 min: delete `MY FOLLY/KNOCK.TXT` on a computer, start, listen, knock back on the lane keys, press PLAY. Power off and on again
 
-**Pass:** `YOUR KNOCK STAYS HERE` on leaving. The next start opens on the shore, its far window blinks your rhythm, no sound; PLAY plays the song on HOME at once. The start after that is as ever. With the release's file only: the knock is heard, once. `boot_ms` in `NEMDIAG.TXT` as before
+**Pass:** The first start opens on the shore and the release's knock is heard; it answers yours; PLAY plays the song on HOME at once. The start after that opens on HOME. `boot_ms` in `NEMDIAG.TXT` as before

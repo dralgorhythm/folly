@@ -1,6 +1,5 @@
-// The amp's LITE voicing (perf audit W17) against the full model it stands in for: every model across its drive, with and without a cabinet,
-// lands within kTolDb of the full model's loudness (so the governor's step down is no level jump), stays bounded, and is silent on silence.
-// FxAmp switches between the two through its fade, and back. And the full model's filter (TapSvf) is TptSvf, also while its corner moves.
+// The amp's LITE voicing against the full model's loudness (the governor's step down must be no level jump), and the
+// full model's filter, TapSvf, against TptSvf.
 #include <cmath>
 #include <cstdio>
 
@@ -19,7 +18,7 @@ constexpr float kSr = 44100.0f;
 constexpr int kBlock = 32;
 constexpr float kTolDb = 2.0f;
 
-// plucked notes: a decaying saw an octave apart, a new note every 0.25 s, loud ones and quiet ones
+// a decaying saw, two pitches an octave apart, loud and quiet
 static float pluck(long n) {
     const long note = n / 11025, t = n % 11025;
     const float hz = (note & 1) ? 110.0f : 220.0f;
@@ -51,8 +50,9 @@ int main() {
                 amp.set(s);
                 fx::AmpLite lt;
                 lt.prepare(kSr);
-                static const int kCab[4] = {(int)nemesis::dsp::GampEffect::Cabinet::Direct, (int)nemesis::dsp::GampEffect::Cabinet::Single12,
-                                            (int)nemesis::dsp::GampEffect::Cabinet::Dual12, (int)nemesis::dsp::GampEffect::Cabinet::Quad12};
+                static const int kCab[4] = {
+                    (int)nemesis::dsp::GampEffect::Cabinet::Direct, (int)nemesis::dsp::GampEffect::Cabinet::Single12,
+                    (int)nemesis::dsp::GampEffect::Cabinet::Dual12, (int)nemesis::dsp::GampEffect::Cabinet::Quad12};
                 lt.set(model, drive, 0.0f, 0.0f, 0.0f, kCab[cab], 0.0f);
                 float peak = 0.0f;
                 for (long n = 0; n < kLen; n += kBlock) {
@@ -70,7 +70,7 @@ int main() {
                 std::snprintf(what, sizeof what, "%s cab %d drive %.1f: peak", kNames[model], cab, drive);
                 ok(std::isfinite(peak) && peak < 4.0f, what, peak);
             }
-    {   // silence in, silence out
+    {
         fx::AmpLite lt;
         lt.prepare(kSr);
         lt.set(3, 1.0f, 6.0f, -6.0f, 6.0f, 0, 6.0f);
@@ -83,7 +83,7 @@ int main() {
         }
         ok(pk == 0.0f, "silence in, silence out", pk);
     }
-    {   // FxAmp steps to LITE and back through its fade: no jump bigger than the signal's own
+    {
         static fx::FxAmp amp;
         amp.prepare(kSr);
         fx::AmpSettings s;
@@ -92,16 +92,25 @@ int main() {
         amp.set(s);
         float last = 0.0f, worst = 0.0f;
         for (long n = 0; n < (long)(2.0f * kSr); n += kBlock) {
-            if (n == (long)(0.5f * kSr)) { s.lite = true; amp.set(s); }
-            if (n == (long)(1.2f * kSr)) { s.lite = false; amp.set(s); }
+            if (n == (long)(0.5f * kSr)) {
+                s.lite = true;
+                amp.set(s);
+            }
+            if (n == (long)(1.2f * kSr)) {
+                s.lite = false;
+                amp.set(s);
+            }
             float l[kBlock], r[kBlock];
             for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.3f * std::sin(6.2831853f * 220.0f * (float)(n + i) / kSr);
             amp.process(l, r, kBlock);
-            for (int i = 0; i < kBlock; ++i) { worst = std::fmax(worst, std::fabs(l[i] - last)); last = l[i]; }
+            for (int i = 0; i < kBlock; ++i) {
+                worst = std::fmax(worst, std::fabs(l[i] - last));
+                last = l[i];
+            }
         }
         ok(worst < 0.5f, "FxAmp full -> LITE -> full: largest step between samples", worst);
     }
-    {   // TapSvf against TptSvf: any mix of the taps, corners from the core's flux to the cabinet's top, another corner every 50 samples
+    {   // any mix of the taps, a corner that moves every 50 samples
         using nemesis::dsp::Real;
         for (float hz : {15.0f, 250.0f, 5000.0f, 15000.0f}) {
             nemesis::dsp::TptSvf was;
@@ -110,7 +119,8 @@ int main() {
             double off = 0.0, all = 0.0;
             for (long n = 0; n < kLen; ++n) {
                 if (n % 50 == 0) {
-                    const float at = hz * (1.0f + 0.3f * std::sin((float)n * 0.001f)), q = 0.7f + 0.5f * std::cos((float)n * 0.0013f);
+                    const float at = hz * (1.0f + 0.3f * std::sin((float)n * 0.001f)),
+                                q = 0.7f + 0.5f * std::cos((float)n * 0.0013f);
                     was.setCutoff(at, q);
                     is.setCutoff(kSr, at, q);
                     is.mix(0.3f, 1.7f, -0.6f);

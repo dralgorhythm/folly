@@ -1,6 +1,5 @@
-// PRISM's card banks (audio/WaveBanks.h, storage/Npk.h; N-C5): the pack reader refuses damaged files, the store loads one bank a call into a
-// slot the project does not name, a Ref dies the moment its slot is rewritten or let go, and a bank that fails its CRC is never resident.
-//   wave_banks_test [BANKS.NPK WAVETABLE_DIR]   with a baked pack (tools/bake_banks.cpp): its banks read back as the source waves
+// PRISM's card banks (audio/WaveBanks.h, storage/Npk.h): damaged packs, banks and slots under change.
+// wave_banks_test [BANKS.NPK WAVETABLE_DIR] also holds a baked pack (tools/bake_banks.cpp) to its source waves.
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,7 +16,13 @@ using audio::WaveBanks;
 namespace {
 
 int failed = 0, checks = 0;
-void ok(bool c, const char* what) { ++checks; if (!c) { printf("FAIL %s\n", what); ++failed; } }
+void ok(bool c, const char* what) {
+    ++checks;
+    if (!c) {
+        printf("FAIL %s\n", what);
+        ++failed;
+    }
+}
 
 struct MemSource : storage::NpkSource {
     std::vector<uint8_t> b;
@@ -29,7 +34,7 @@ struct MemSource : storage::NpkSource {
     }
 };
 
-// A pack of banks with the given ids; bank id's samples are (id * 7 + k) & 0x7FFF.
+// Bank id's samples are (id * 7 + k) & 0x7FFF.
 std::vector<uint8_t> pack(const std::vector<int>& ids) {
     const uint32_t n = (uint32_t)ids.size(), table = storage::kNpkHeader + n * storage::kNpkEntry;
     std::vector<uint8_t> o(table + n * WaveBanks::kSectionBytes, 0);
@@ -52,7 +57,8 @@ std::vector<uint8_t> pack(const std::vector<int>& ids) {
         memcpy(&ub, &u, 4);
         storage::npkWr32(s + 8, ub);
         uint8_t* q = s + WaveBanks::kHeadBytes;
-        for (uint32_t k = 0; k < WaveBanks::kSampleBytes / 2; ++k) storage::npkWr16(q + 2 * k, (uint32_t)((ids[i] * 7 + (int)k) & 0x7FFF));
+        for (uint32_t k = 0; k < WaveBanks::kSampleBytes / 2; ++k)
+            storage::npkWr16(q + 2 * k, (uint32_t)((ids[i] * 7 + (int)k) & 0x7FFF));
         storage::npkWr32(s + 12, ~storage::npkCrcUpdate(0xFFFFFFFFu, q, WaveBanks::kSampleBytes));
     }
     storage::npkWr32(o.data() + 12, ~storage::npkCrcUpdate(0xFFFFFFFFu, o.data() + 16, o.size() - 16));
@@ -61,11 +67,14 @@ std::vector<uint8_t> pack(const std::vector<int>& ids) {
 
 bool holds(const WaveBanks::Ref& r, int id) {
     if (!r.frames) return false;
-    for (int k = 0; k < WaveBanks::kFrames * WaveBanks::kStride; ++k) if (r.frames[k] != (int16_t)((id * 7 + k) & 0x7FFF)) return false;
+    for (int k = 0; k < WaveBanks::kFrames * WaveBanks::kStride; ++k)
+        if (r.frames[k] != (int16_t)((id * 7 + k) & 0x7FFF)) return false;
     return true;
 }
 
-void drain(WaveBanks& w, const int16_t* ids, int n) { for (int i = 0; i < 64 && !w.want(ids, n); ++i) {} }
+void drain(WaveBanks& w, const int16_t* ids, int n) {
+    for (int i = 0; i < 64 && !w.want(ids, n); ++i) {}
+}
 
 void testPack() {
     WaveBanks& w = *new WaveBanks;
@@ -80,7 +89,8 @@ void testPack() {
     const uint32_t g = w.gen();
     drain(w, ids, 5);
     ok(w.gen() != g, "the store's gen moves as a bank lands");
-    ok(holds(w.find(3), 3) && holds(w.find(9), 9) && !w.find(200).frames && w.refused() == -1, "the listed banks are resident, as the pack holds them");
+    ok(holds(w.find(3), 3) && holds(w.find(9), 9) && !w.find(200).frames && w.refused() == -1,
+       "the listed banks are resident, as the pack holds them");
     const WaveBanks::Ref r3 = w.find(3), r9 = w.find(9);
     ok(w.live(r3) && w.live(r9) && !(r3.gen & 1u), "a Ref is live, with an even gen");
     ok(!w.live(WaveBanks::Ref{}), "an empty Ref is never live");
@@ -123,9 +133,10 @@ void testSlots() {
     drain(w, ids, WaveBanks::kSlots + 1);
     int res = 0;
     for (int i = 0; i <= WaveBanks::kSlots; ++i) res += w.resident(ids[i]);
-    ok(res == WaveBanks::kSlots && w.refused() == 10 + WaveBanks::kSlots, "a bank past the slots is refused; the others are resident");
+    ok(res == WaveBanks::kSlots && w.refused() == 10 + WaveBanks::kSlots,
+       "a bank past the slots is refused; the others are resident");
     const WaveBanks::Ref first = w.find(10), second = w.find(11);
-    ids[0] = (int16_t)(10 + WaveBanks::kSlots + 1);   // the project drops bank 10 and takes another
+    ids[0] = (int16_t)(10 + WaveBanks::kSlots + 1);
     drain(w, ids, WaveBanks::kSlots);
     ok(w.resident(ids[0]) && !w.resident(10), "a bank the project no longer names gives its slot to one it does");
     ok(!w.live(first) && w.live(second), "the evicted bank's Ref is dead; a named one's stays live");
@@ -133,8 +144,8 @@ void testSlots() {
     delete &w;
 }
 
-// The audio interrupt can come at any instruction of a load: here it "comes" inside every read the load makes. It must never be handed the
-// slot being written (find), and a Ref to what the slot held must be dead from the first byte written (live).
+// The audio interrupt can come at any instruction of a load: here it "comes" inside every read. It must never be handed
+// the slot being written (find), and a Ref to its old bank must be dead before the first byte (live).
 struct ProbeSource : MemSource {
     const WaveBanks* w = nullptr;
     WaveBanks::Ref old;
@@ -157,16 +168,17 @@ void testPreempt() {
     w.attach(&m);
     int16_t ids[WaveBanks::kSlots];
     for (int i = 0; i < WaveBanks::kSlots; ++i) ids[i] = (int16_t)i;
-    drain(w, ids, WaveBanks::kSlots);   // every slot full
+    drain(w, ids, WaveBanks::kSlots);
     m.w = &w;
     m.old = w.find(0);
-    ids[0] = (int16_t)WaveBanks::kSlots;   // bank 0 goes, the new one takes its slot
+    ids[0] = (int16_t)WaveBanks::kSlots;
     m.loading = WaveBanks::kSlots;
     drain(w, ids, WaveBanks::kSlots);
     ok(m.probes >= 2, "the load was interrupted (each of its reads)");
     ok(m.seen == 0, "the interrupt is never handed a slot that is still being written");
     ok(m.oldLive == 0, "a Ref to the slot's old bank is dead before its first byte is overwritten");
-    ok(holds(w.find(WaveBanks::kSlots), WaveBanks::kSlots) && !w.live(m.old), "after the load the new bank is there, the old Ref stays dead");
+    ok(holds(w.find(WaveBanks::kSlots), WaveBanks::kSlots) && !w.live(m.old),
+       "after the load the new bank is there, the old Ref stays dead");
     delete &w;
 }
 
@@ -185,10 +197,13 @@ void testNames() {
     delete &w;
 }
 
-void testWanted() {   // the main loop's list: each PRISM sound's BANK and O2 BANK once, never a built-in (-1) or another engine's value
+void testWanted() {
     static app::Project pj;
     memset(&pj, 0, sizeof pj);
-    for (int p = 0; p < app::kSounds; ++p) { pj.sounds[p].engine = core::unit::Prism; pj.sounds[p].params[engines::prism::BANK] = pj.sounds[p].params[engines::prism::O2_BANK] = -1; }
+    for (int p = 0; p < app::kSounds; ++p) {
+        pj.sounds[p].engine = core::unit::Prism;
+        pj.sounds[p].params[engines::prism::BANK] = pj.sounds[p].params[engines::prism::O2_BANK] = -1;
+    }
     pj.sounds[0].params[engines::prism::BANK] = 12;
     pj.sounds[1].params[engines::prism::BANK] = 40;
     pj.sounds[2].params[engines::prism::BANK] = 12;
@@ -198,21 +213,26 @@ void testWanted() {   // the main loop's list: each PRISM sound's BANK and O2 BA
     pj.sounds[3].params[engines::prism::BANK] = 77;
     int16_t ids[audio::kCardBanksWanted];
     const int n = audio::cardBanksOf(pj, ids);
-    ok(n == 3 && ids[0] == 12 && ids[1] == 40 && ids[2] == 7, "each PRISM sound's card bank once; built-ins and other engines' values are not banks");
+    ok(n == 3 && ids[0] == 12 && ids[1] == 40 && ids[2] == 7,
+       "each PRISM sound's card bank once; built-ins and other engines' values are not banks");
 }
 
-void testFuzz() {   // damaged packs: never a crash, never a resident bank that is not what the pack meant
+void testFuzz() {
     WaveBanks& w = *new WaveBanks;
     const std::vector<uint8_t> good = pack({1, 2});
     uint32_t seed = 12345;
-    auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return seed >> 8; };
+    auto rnd = [&]() {
+        seed = seed * 1664525u + 1013904223u;
+        return seed >> 8;
+    };
     int bad = 0;
     for (int it = 0; it < 400; ++it) {
         MemSource m;
         m.b = good;
         const int flips = 1 + (int)(rnd() % 4);
         for (int f = 0; f < flips; ++f) {
-            const uint32_t at = rnd() % (rnd() % 2 ? 64u : (uint32_t)m.b.size());   // the header and table half the time
+            // the header and table half the time
+            const uint32_t at = rnd() % (rnd() % 2 ? 64u : (uint32_t)m.b.size());
             m.b[at] ^= (uint8_t)(1u << (rnd() % 8));
         }
         if (rnd() % 8 == 0) m.b.resize(rnd() % m.b.size());
@@ -229,18 +249,23 @@ void testFuzz() {   // damaged packs: never a crash, never a resident bank that 
     delete &w;
 }
 
-// A baked pack (tools/bake_banks.cpp) against its sources: frame 0 and the last frame of each bank, differenced back to a wave, match the
-// source's harmonics 1..127 sampled at each step (the baker integrates by summing those samples): correlation >= 0.999 (int16 rounding only).
-// Printed too: the frames whose energy is mostly above harmonic 127 (noise-like banks), which 256 samples cannot hold. A frame whose energy is mostly above harmonic 127 (noise-like banks) cannot be held in 256 samples: counted and printed.
+// Two frames of each bank, differenced back to a wave, against the source's harmonics 1..127 sampled at each step, as
+// the baker sums them; 0.999 allows int16 rounding. A noise-like frame, mostly above harmonic 127, cannot be held in
+// 256 samples: only counted.
 void testBaked(const char* path, const char* srcDir) {
     struct FileSource : storage::NpkSource {
         FILE* f = nullptr;
         uint32_t n = 0;
         uint32_t size() override { return n; }
-        bool readAt(uint32_t at, void* dst, uint32_t k) override { return fseek(f, (long)at, SEEK_SET) == 0 && fread(dst, 1, k, f) == k; }
+        bool readAt(uint32_t at, void* dst, uint32_t k) override {
+            return fseek(f, (long)at, SEEK_SET) == 0 && fread(dst, 1, k, f) == k;
+        }
     } fs;
     fs.f = fopen(path, "rb");
-    if (!fs.f) { ok(false, "the baked pack opens"); return; }
+    if (!fs.f) {
+        ok(false, "the baked pack opens");
+        return;
+    }
     fseek(fs.f, 0, SEEK_END);
     fs.n = (uint32_t)ftell(fs.f);
     WaveBanks& w = *new WaveBanks;
@@ -260,7 +285,10 @@ void testBaked(const char* path, const char* srcDir) {
         FILE* f = fopen((std::string(srcDir) + p).c_str(), "rb");
         if (!f) continue;
         std::vector<uint8_t> b(64);
-        if (fread(b.data(), 1, 64, f) != 64) { fclose(f); continue; }
+        if (fread(b.data(), 1, 64, f) != 64) {
+            fclose(f);
+            continue;
+        }
         const int frames = b[8] | (b[9] << 8), L = b[10] | (b[11] << 8);
         std::vector<int16_t> src((size_t)frames * L);
         const bool got = fread(src.data(), 2, src.size(), f) == src.size();
@@ -270,7 +298,7 @@ void testBaked(const char* path, const char* srcDir) {
         for (int which = 0; which < 2; ++which) {
             const int16_t* q = r.frames + (which ? WaveBanks::kFrames - 1 : 0) * WaveBanks::kStride;
             const int16_t* s = src.data() + (size_t)(which ? frames - 1 : 0) * L;
-            // the source's harmonics 1..kLen/2-1, and the wave they make over each step (the difference of the integral)
+            // the source's harmonics 1..kLen/2-1
             constexpr int H = WaveBanks::kLen / 2 - 1, N = WaveBanks::kLen;
             double re[H + 1], im[H + 1], all = 0, kept = 0, mean = 0;
             for (int k = 0; k < L; ++k) mean += s[k];
@@ -278,28 +306,47 @@ void testBaked(const char* path, const char* srcDir) {
             for (int k = 0; k < L; ++k) all += ((s[k] - mean) / 32767.0) * ((s[k] - mean) / 32767.0) / L;
             for (int h = 1; h <= H; ++h) {
                 double a = 0, c = 0;
-                for (int k = 0; k < L; ++k) { const double t = 2.0 * M_PI * h * k / L; a += s[k] * cos(t); c += s[k] * sin(t); }
-                re[h] = 2.0 * a / L / 32767.0; im[h] = 2.0 * c / L / 32767.0;
+                for (int k = 0; k < L; ++k) {
+                    const double t = 2.0 * M_PI * h * k / L;
+                    a += s[k] * cos(t);
+                    c += s[k] * sin(t);
+                }
+                re[h] = 2.0 * a / L / 32767.0;
+                im[h] = 2.0 * c / L / 32767.0;
                 kept += 0.5 * (re[h] * re[h] + im[h] * im[h]);
             }
             double sxy = 0, sxx = 0, syy = 0;
             for (int i = 0; i < N; ++i) {
                 const double y = (double)(q[i + 1] - q[i]) * r.unscale * N;   // the wave, back from its integral
-                double x = 0;   // the band-limited source at the step (the baker sums the samples, as gen_prism_tables.py does)
-                for (int h = 1; h <= H; ++h) { const double t = 2.0 * M_PI * h * i / N; x += re[h] * cos(t) + im[h] * sin(t); }
-                sxy += x * y; sxx += x * x; syy += y * y;
+                double x = 0;
+                for (int h = 1; h <= H; ++h) {
+                    const double t = 2.0 * M_PI * h * i / N;
+                    x += re[h] * cos(t) + im[h] * sin(t);
+                }
+                sxy += x * y;
+                sxx += x * x;
+                syy += y * y;
             }
             const double db = 10.0 * log10((kept + 1e-30) / (all + 1e-30));
-            if (db < -1.0) { ++lossy; printf("bank %d frame %s: %+.1f dB kept (content above harmonic %d)\n", id, which ? "last" : "0", db, H); }
+            if (db < -1.0) {
+                ++lossy;
+                printf("bank %d frame %s: %+.1f dB kept (content above harmonic %d)\n", id, which ? "last" : "0", db,
+                       H);
+            }
             if (sxx < 1e-6) continue;   // a silent frame
-            if (db < -20.0) continue;   // next to nothing under harmonic 128: int16 at the bank's scale is all that is left
+            if (db < -20.0) continue;   // int16 at the bank's scale is all that is left
             const double corr = sxy / sqrt(sxx * syy + 1e-30);
-            if (corr < worstCorr) { worstCorr = corr; worst = id; }
+            if (corr < worstCorr) {
+                worstCorr = corr;
+                worst = id;
+            }
         }
         const int16_t none[] = {-1};
         w.want(none, 0);
     }
-    printf("baked pack: %d banks, %d compared; worst correlation %.5f (bank %d); %d frames lose more than 1 dB above harmonic 127\n", found, banks, worstCorr, worst, lossy);
+    printf(
+        "baked pack: %d banks, %d compared; worst correlation %.5f (bank %d); %d frames lose more than 1 dB above harmonic 127\n",
+        found, banks, worstCorr, worst, lossy);
     ok(banks > 0, "the sources are there to compare against");
     ok(worstCorr >= 0.999, "each baked frame is its source band-limited, back from its integral");
     w.attach(nullptr);
@@ -307,7 +354,7 @@ void testBaked(const char* path, const char* srcDir) {
     delete &w;
 }
 
-}  // namespace
+}   // namespace
 
 int main(int argc, char** argv) {
     testPack();

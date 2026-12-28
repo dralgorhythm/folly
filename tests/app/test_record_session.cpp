@@ -1,6 +1,4 @@
-// RecordSession on the host, against a fake Recorder + CardStore: arm / take / keep / discard, the REC-again-drops-it question, the full sample list,
-// walking off the screen, the 40 ms poll (meter and state-change messages), and the card-save note.
-// Run: ctest --test-dir tests/build
+// RecordSession against a fake Recorder and CardStore: what REC does in each state and what poll() says.
 #include <stdio.h>
 #include <string.h>
 
@@ -14,7 +12,10 @@ using namespace app;
 static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& m) {
     ++checks;
-    if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
+    if (!c) {
+        ++fails;
+        printf("FAIL %s\n", m.c_str());
+    }
 }
 
 struct FakeRec : Recorder, CardStore {
@@ -22,22 +23,42 @@ struct FakeRec : Recorder, CardStore {
     bool saveSlot(int, const Project&) override { return false; }
     const Project* peekSlot(int, int&) override { return nullptr; }
     void takePeek(Project&) override {}
-    Project& draft() override { static Project p; return p; }
+    Project& draft() override {
+        static Project p;
+        return p;
+    }
     bool deleteSlot(int) override { return false; }
     RecStatus st;
     bool room = true;
     int keepResult = 7, saveError = 0, starts = 0, stops = 0, keeps = 0, discards = 0, listens = 0;
     bool listening = false;
     Toast problem = Toast::None;
-    void recListen(const RecSettings&, bool on) override { ++listens; listening = on; }
-    bool recStart(const RecSettings&) override { ++starts; if (room) st.state = REC_TAKING; return room; }
+    void recListen(const RecSettings&, bool on) override {
+        ++listens;
+        listening = on;
+    }
+    bool recStart(const RecSettings&) override {
+        ++starts;
+        if (room) st.state = REC_TAKING;
+        return room;
+    }
     Toast recNoRoom() override { return Toast::NoRoomForTakes; }
-    void recStop() override { ++stops; st.state = st.state == REC_ARMED ? REC_IDLE : REC_DONE; }
+    void recStop() override {
+        ++stops;
+        st.state = st.state == REC_ARMED ? REC_IDLE : REC_DONE;
+    }
     void recStatus(RecStatus& out) override { out = st; }
-    int recKeep() override { ++keeps; st.state = REC_IDLE; return keepResult; }
+    int recKeep() override {
+        ++keeps;
+        st.state = REC_IDLE;
+        return keepResult;
+    }
     int recSaveError() override { return saveError; }
     Toast cardProblem() override { return problem; }
-    void recDiscard() override { ++discards; st.state = REC_IDLE; }
+    void recDiscard() override {
+        ++discards;
+        st.state = REC_IDLE;
+    }
 };
 
 static void keyTests() {
@@ -47,19 +68,17 @@ static void keyTests() {
     Toast m = r.key(0);   // manual: starts a take
     ok(sv.starts == 1 && m == Toast::Recording, "manual REC starts a take and says so");
     ok(sv.listens == 0, "key() does not touch the input");
-    m = r.key(0);                // taking: REC stops it, silently
+    m = r.key(0);
     ok(sv.stops == 1 && m == Toast::None, "REC on a take stops it, no toast");
     ok(sv.st.state == REC_DONE, "the stop left a finished take");
 
-    // a finished take: the first REC only asks, the second drops it and starts over
     m = r.key(0);
     ok(m == Toast::RecAgainDrops && sv.discards == 0 && sv.starts == 1, "first REC on a finished take asks");
     m = r.key(0);
     ok(sv.discards == 1 && sv.starts == 2 && m == Toast::Recording, "second REC drops it and starts over");
 
-    // AUTO arms, and REC gives up the wait
     r.settings().autoCapture = 1;
-    sv.st.state = REC_ARMED;   // (the fake's recStart goes straight to TAKING: the arm is set here)
+    sv.st.state = REC_ARMED;   // the fake's recStart goes straight to TAKING: the arm is set here
     m = r.key(0);
     ok(m == Toast::RecDisarmed && sv.st.state == REC_IDLE, "REC while armed gives up the wait");
 }
@@ -71,7 +90,7 @@ static void armedStartTests() {
     sv.room = true;
     Toast m = r.key(0);
     ok(m == Toast::WaitingForSound, "AUTO says it is waiting");
-    // the arm is told apart from a take by what poll sees next: the fake went straight to TAKING, so poll says SOUND: RECORDING
+    // poll tells the arm from a take by what it sees next, and the fake went straight to TAKING
     Toast msg = Toast::None;
     ok(r.poll(1000, msg), "poll runs");
     ok(msg == Toast::Recording, "armed then taking says the sound came");
@@ -96,7 +115,8 @@ static void keepTests() {
     ok(!r.keep(n) && sv.keeps == 0, "no finished take: nothing to keep");
     sv.st.state = REC_DONE;
     ok(r.keep(n) && n == 7 && sv.keeps == 1, "a finished take is kept, as the sample Services made of it");
-    ok(r.status().state == REC_IDLE, "and no take is open any more, with nobody polling: the song is kept again (#1870)");
+    ok(r.status().state == REC_IDLE,
+       "and no take is open any more, with nobody polling: the song is kept again (#1870)");
     sv.st.state = REC_DONE;
     sv.keepResult = -1;
     ok(r.keep(n) && n == -1, "a take that could not be kept says -1");
@@ -117,11 +137,11 @@ static void keepClearsDropAskTests() {
     FakeRec sv;
     RecordSession r(sv, sv);
     sv.st.state = REC_DONE;
-    r.key(0);                    // asks
+    r.key(0);   // asks
     int n;
     ok(r.keep(n), "keeps");
     sv.st.state = REC_DONE;
-    const Toast m = r.key(0);    // asks again: the keep cleared the earlier question
+    const Toast m = r.key(0);
     ok(m == Toast::RecAgainDrops && sv.discards == 0, "a keep puts the drop question back");
 }
 
@@ -135,7 +155,7 @@ static void discardTests() {
     ok(r.discard() && sv.discards == 1, "CLEAR drops a finished take");
     ok(r.status().state == REC_IDLE, "and no take is open any more");
     sv.st.state = REC_DONE;
-    r.key(0);                    // asks
+    r.key(0);   // asks
     ok(r.discard(), "drop");
     sv.st.state = REC_DONE;
     const Toast m = r.key(0);
@@ -179,7 +199,8 @@ static void pollTests() {
 
     // a take that ends by itself
     sv.st.state = REC_DONE;
-    ok(r.poll(160, msg) && msg == Toast::None, "a take that ended leaves it to the screen, whose line says what each key does");
+    ok(r.poll(160, msg) && msg == Toast::None,
+       "a take that ended leaves it to the screen, whose line says what each key does");
     ok(r.poll(200, msg) && msg == Toast::None, "said once");
     sv.st.state = REC_IDLE;
     r.poll(240, msg);

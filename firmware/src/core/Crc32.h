@@ -29,4 +29,4 @@ inline uint32_t crc32(const void* data, size_t len, uint32_t crc = 0) {
     return ~crc;
 }
 
-}  // namespace app
+}   // namespace app

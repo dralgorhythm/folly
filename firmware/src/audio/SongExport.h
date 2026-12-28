@@ -10,34 +10,35 @@
 #include "app/Transport.h"
 #include "audio/Instrument.h"
 
-// A song to files: one WAV, a WAV for each lane that plays, or a MIDI file. No HAL in here, and no card: the files go through ExportFiles. It runs in slices from the main
-// loop, so the screen stays alive and STOP works. The caller has taken the instrument off the audio interrupt, so nothing can be heard, and nothing can be dropped either:
-// the governor is off and a block takes as long as it takes.
-//
-// A stem is the whole song played once more with only one lane let through. The sequencer runs all of it each time from the same seed, so a step's PROB falls the same
-// way in every stem and in the mix. Each stem keeps its effects and pumps under the DUCK source as it does in the mix. The master compressor is left out of stems.
+// A song to files. No HAL, no card: they go through ExportFiles. Runs in slices from the main loop, so the screen stays
+// alive and STOP works. The caller must have taken the instrument off the audio interrupt; the governor is off and a
+// block takes as long as it takes. A stem is the whole song again with one lane let through, from the same seed, so a
+// step's PROB falls alike everywhere. It keeps its effects and DUCK; the master compressor is left out.
 namespace audio {
 
 class ExportFiles {
    public:
     virtual ~ExportFiles() {}
-    virtual bool open(const char* folder, const char* name) = 0;   // a new file, never one that is there
+    virtual bool open(const char* folder, const char* name) = 0;   // never an existing one
     virtual bool write(const void* data, size_t n) = 0;
-    virtual bool rewrite(uint32_t at, const void* data, size_t n) = 0;   // (the WAV header, once the length is known)
-    virtual bool close(bool keep) = 0;                             // keep: false means the file is taken away. Keeping checks what reached the file
+    virtual bool rewrite(uint32_t at, const void* data, size_t n) = 0;   // the WAV header, once the length is known
+    // false: delete the file. True: check what reached it
+    virtual bool close(bool keep) = 0;
 };
 
 class SongExport {
    public:
-    // `scratch` is a project this may write over (the MIDI file needs a copy)
-    SongExport(app::Project& pj, app::Transport& tp, Instrument& inst, const app::SampleLib& lib, app::Project& scratch, ExportFiles& files)
+    // `scratch`: a project this may overwrite (the MIDI file needs a copy)
+    SongExport(app::Project& pj, app::Transport& tp, Instrument& inst, const app::SampleLib& lib, app::Project& scratch,
+               ExportFiles& files)
         : pj_(pj), tp_(tp), inst_(inst), lib_(lib), scratch_(scratch), files_(files) {}
 
     bool start(int kind, int song);
-    int kind() const { return kind_; }           // app::EXPORT_SONG, ...
-    app::Toast why() const { return why_; }      // why it did not start, when that is not the card's doing (None: it is)
-    void setMissing(int samples) { missing_ = samples; }   // samples the project uses that could not be loaded: it renders without them, and says so at the end
-    bool step(app::ExportStatus& s, int blocks = 120);   // some more of it. False: it is over, and s.result says how
+    int kind() const { return kind_; }
+    app::Toast why() const { return why_; }   // why it did not start; None: the card's doing
+    // samples that could not be loaded: it renders without them and reports it
+    void setMissing(int samples) { missing_ = samples; }
+    bool step(app::ExportStatus& s, int blocks = 120);   // False: it is over, s.result says how
     void cancel() { cancel_ = true; }
     static bool lanePlays(const app::Project& pj, int song, int lane);
 
@@ -74,6 +75,6 @@ class SongExport {
     int16_t buffer_[2 * kBufferFrames];
 };
 
-}  // namespace audio
+}   // namespace audio
 
 #endif

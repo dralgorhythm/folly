@@ -1,13 +1,13 @@
-// The factory presets' bench (issue C08 #336, design 16.8 E1-E6): what tools/engine_presets.py needs from the C++, so the tool never parses it.
-//   preset_lab dump            every engine with presets as JSON: its params (name, lo, hi, def, list), its faces, its own presets' values; and COLOUR's
-//   preset_lab render [DIR]    one sound per stdin line, measured, one line out each; with DIR, also DIR/<tag>.wav (16-bit, the dry lane)
-// A render line: <tag> <unit id> <n> <n values> <m> <m COLOUR values> <note> <velocity> <ms>. The sound is one hit through the engine and the
-// lane's COLOUR stage (no DRIFT draw, no sends: the dry lane), as the host plays it (enginehost::Lane, segments of 16). Out:
-// Before them, a line `banks <BANKS.NPK>` gives PRISM its card banks, and a line `sample <n> <path>` puts a 16-bit mono WAV in the lane's library as sample n, from 12 on, in order (0..11 are the built-in ones): what a GRAIN preset
-// on a card sample plays.
-//   <tag> <peak dBFS> <loudness dB> <centroid Hz> <decay ms> <clean 0|1>
-// loudness: the RMS over the window where the sound is within 20 dB of its peak envelope (a short hit and a long one compare by what you hear);
-// centroid: power-weighted over the first 200 ms; decay: to -60 dB from the peak; clean: no NaN or Inf and the peak at most 0 dBFS.
+// The factory presets' bench: what tools/engine_presets.py needs from the C++.
+//   preset_lab dump            every engine with presets as JSON: its params (name, lo, hi, def, list), faces and
+//   presets' values; and COLOUR's preset_lab render [DIR]    one sound per stdin line, measured, one line out each;
+//   with DIR, also DIR/<tag>.wav (16-bit, the dry lane)
+// First, if needed: `banks <BANKS.NPK>` gives PRISM its card banks; `sample <n> <path>` puts a 16-bit mono WAV in the
+// library as sample n, from 12 on, in order (0..11 are built in). In:  <tag> <unit id> <n> <n values> <m> <m COLOUR
+// values> <note> <velocity> <ms>: one hit through the engine and the lane's COLOUR stage, no DRIFT draw, no sends. Out:
+// <tag> <peak dBFS> <loudness dB> <centroid Hz> <decay ms> <clean 0|1> loudness: the RMS of the samples within 20 dB of
+// the peak envelope, so that short and long hits compare; centroid: power-weighted over the first 200 ms; decay: to -60
+// dB from the peak; clean: no NaN or Inf and the peak at most 0 dBFS.
 #include <cmath>
 #include <cstring>
 #include <cstdio>
@@ -31,7 +31,7 @@ using namespace engines;
 
 namespace {
 
-// The RMS over the samples whose 10 ms envelope is within 20 dB of its peak.
+// Over the samples whose 10 ms envelope is within 20 dB of its peak
 double loudness(const std::vector<float>& x) {
     const int w = ms(10);
     std::vector<double> env;
@@ -42,12 +42,16 @@ double loudness(const std::vector<float>& x) {
         env.push_back(s / w);
         top = std::max(top, s / w);
     }
-    double sum = 0.0; int n = 0;
-    for (double e : env) if (e >= top * 0.01) { sum += e; ++n; }
+    double sum = 0.0;
+    int n = 0;
+    for (double e : env)
+        if (e >= top * 0.01) {
+            sum += e;
+            ++n;
+        }
     return n ? 10.0 * std::log10(std::max(sum / n, 1e-24)) : -240.0;
 }
 
-// The built-in samples, then the ones `sample` lines bring.
 app::SampleLib& library() {
     static app::SampleLib lib = *enginehost::samples();
     return lib;
@@ -59,8 +63,12 @@ bool addSample(std::istringstream& in) {
     static std::vector<std::vector<int16_t>> audio;
     uint32_t rate = 0;
     std::vector<int16_t> x;
-    if (FILE* f = std::fopen(path.c_str(), "rb")) {   // (the packs' own files: a 16-bit mono WAV, chunks in any order)
-        const auto rd = [&](int bytes) { uint32_t v = 0; for (int i = 0; i < bytes; ++i) v |= (uint32_t)(std::fgetc(f) & 0xFF) << (8 * i); return v; };
+    if (FILE* f = std::fopen(path.c_str(), "rb")) {   // 16-bit mono, chunks in any order
+        const auto rd = [&](int bytes) {
+            uint32_t v = 0;
+            for (int i = 0; i < bytes; ++i) v |= (uint32_t)(std::fgetc(f) & 0xFF) << (8 * i);
+            return v;
+        };
         std::fseek(f, 12, SEEK_SET);
         for (int guard = 0; guard < 32 && x.empty(); ++guard) {
             const uint32_t id = rd(4), size = rd(4);
@@ -89,7 +97,7 @@ bool addSample(std::istringstream& in) {
     return true;
 }
 
-// PRISM's card banks (a `banks` line names the pack): a preset that plays one is measured on it, not on the built-in bank it falls back to.
+// Without its bank a preset falls back to the built-in one, and would be measured on that.
 struct Pack : storage::NpkSource {
     std::vector<uint8_t> b;
     uint32_t size() override { return (uint32_t)b.size(); }
@@ -117,29 +125,47 @@ int render(const char* dir) {
         int unit = 0, n = 0, m = 0, note = 60, vel = 127, len = 1000;
         if (line.rfind("sample ", 0) == 0) {
             in >> tag;
-            if (!addSample(in)) { std::fprintf(stderr, "preset_lab: cannot take %s\n", line.c_str()); return 1; }
+            if (!addSample(in)) {
+                std::fprintf(stderr, "preset_lab: cannot take %s\n", line.c_str());
+                return 1;
+            }
             continue;
         }
         if (line.rfind("banks ", 0) == 0) {
-            if (!openBanks(line.substr(6))) { std::fprintf(stderr, "preset_lab: cannot take %s\n", line.c_str()); return 1; }
+            if (!openBanks(line.substr(6))) {
+                std::fprintf(stderr, "preset_lab: cannot take %s\n", line.c_str());
+                return 1;
+            }
             continue;
         }
-        if (!(in >> tag >> unit >> n) || n < 0 || n > cap::kSoundParams) { ++bad; continue; }
+        if (!(in >> tag >> unit >> n) || n < 0 || n > cap::kSoundParams) {
+            ++bad;
+            continue;
+        }
         std::vector<int16_t> v((size_t)cap::kSoundParams, 0), c((size_t)colour::kParams, 0);
         for (int i = 0; i < n; ++i) in >> v[(size_t)i];
         in >> m;
         for (int i = 0; i < colour::kParams; ++i) c[(size_t)i] = colour::kParamDefs[i].def;
-        for (int i = 0; i < m; ++i) { int x; in >> x; if (i < colour::kParams) c[(size_t)i] = (int16_t)x; }
+        for (int i = 0; i < m; ++i) {
+            int x;
+            in >> x;
+            if (i < colour::kParams) c[(size_t)i] = (int16_t)x;
+        }
         in >> note >> vel >> len;
         const EngineDesc* d = find((UnitId)unit);
-        if (!in || !d || n != d->nParams) { std::printf("%s ERROR\n", tag.c_str()); ++bad; continue; }
+        if (!in || !d || n != d->nParams) {
+            std::printf("%s ERROR\n", tag.c_str());
+            ++bad;
+            continue;
+        }
         if (banks && d->id == core::unit::Prism) {
             const int16_t ids[2] = {v[prism::BANK], v[prism::O2_BANK]};
             while (!banks->want(ids, 2)) {}
         }
         enginehost::Lane L(*d, v.data(), 0, &library(), banks);
         const int total = ms(len);
-        std::vector<float> l((size_t)total, 0.0f), r((size_t)total, 0.0f), dryL((size_t)total, 0.0f), dryR((size_t)total, 0.0f);
+        std::vector<float> l((size_t)total, 0.0f), r((size_t)total, 0.0f), dryL((size_t)total, 0.0f),
+            dryR((size_t)total, 0.0f);
         const bool mono = d->flags & kMono;
         L.strike((uint8_t)vel, (int8_t)note);
         void* vs[1] = {L.voice};
@@ -147,19 +173,23 @@ int render(const char* dir) {
             const int k = std::min(enginehost::kSeg, total - i);
             d->render(vs, 1, L.patch, L.mod, dryL.data() + i, mono ? nullptr : dryR.data() + i, k);
         }
-        colour::Patch cp; colour::State cs;
+        colour::Patch cp;
+        colour::State cs;
         colour::compile(c.data(), kSr, cp);
         colour::reset(cs);
         colour::hit(cs, cp, vel / 127.0f);
         for (int i = 0; i < total; i += enginehost::kSeg) {
             const int k = std::min(enginehost::kSeg, total - i);
-            colour::process(cs, cp, kSr, dryL.data() + i, mono ? nullptr : dryR.data() + i, l.data() + i, r.data() + i, k);
+            colour::process(cs, cp, kSr, dryL.data() + i, mono ? nullptr : dryR.data() + i, l.data() + i, r.data() + i,
+                            k);
         }
         std::vector<float> x((size_t)total);
-        for (int i = 0; i < total; ++i) x[(size_t)i] = std::fabs(l[(size_t)i]) >= std::fabs(r[(size_t)i]) ? l[(size_t)i] : r[(size_t)i];
+        for (int i = 0; i < total; ++i)
+            x[(size_t)i] = std::fabs(l[(size_t)i]) >= std::fabs(r[(size_t)i]) ? l[(size_t)i] : r[(size_t)i];
         const double pk = peakOf(x);
         const bool clean = allClean(l) && allClean(r) && pk <= 1.0;
-        std::printf("%s %.2f %.2f %.0f %.0f %d\n", tag.c_str(), dbfs(pk), loudness(x), centroid(x, std::min(total, ms(200))), decay60(x) * 1000.0, clean ? 1 : 0);
+        std::printf("%s %.2f %.2f %.0f %.0f %d\n", tag.c_str(), dbfs(pk), loudness(x),
+                    centroid(x, std::min(total, ms(200))), decay60(x) * 1000.0, clean ? 1 : 0);
         if (dir) {
             std::vector<float> mix((size_t)total);
             for (int i = 0; i < total; ++i) mix[(size_t)i] = 0.5f * (l[(size_t)i] + r[(size_t)i]);
@@ -169,7 +199,7 @@ int render(const char* dir) {
     return bad ? 1 : 0;
 }
 
-}  // namespace
+}   // namespace
 
 int main(int argc, char** argv) {
     if (argc >= 2 && std::string(argv[1]) == "dump") return enginedump::dump();

@@ -24,7 +24,8 @@ constexpr Row kScenes[] = {
     {core::unit::Fm, engines::fm::RATIO, engines::fm::TUNE, scenes::aquarium},
     {core::unit::Grain, engines::grain::SAMPLE, engines::grain::TUNE, scenes::rainField},
     {core::unit::Prism, engines::prism::MODEL, engines::prism::CUTOFF, nullptr},
-    {core::unit::Prism, engines::prism::ATTACK, engines::prism::ATTACK, nullptr},   // ... and AMP, the same night over the same ice
+    // ... and AMP, the same night over the same ice
+    {core::unit::Prism, engines::prism::ATTACK, engines::prism::ATTACK, nullptr},
     {core::unit::Bow, engines::bow::HAND, engines::bow::TUNE, scenes::nextDoor},
 };
 const Row* rowOf(core::UnitId engine, const engines::PageDef& page) {
@@ -32,13 +33,15 @@ const Row* rowOf(core::UnitId engine, const engines::PageDef& page) {
         if (r.engine == engine && (page.knob[0] == r.excite || page.knob[0] == r.body)) return &r;
     return nullptr;
 }
-}  // namespace
+}   // namespace
 
 SceneDraw sceneOf(core::UnitId engine, const engines::PageDef& page) {
     const Row* r = rowOf(engine, page);
     return r ? r->draw : nullptr;
 }
 bool hasScene(core::UnitId engine, const engines::PageDef& page) { return rowOf(engine, page) != nullptr; }
-SceneDraw samplerScene(int page) { return page == app::PG_SMP ? scenes::beach : page == app::PG_SFLT ? scenes::beachWave : nullptr; }
+SceneDraw samplerScene(int page) {
+    return page == app::PG_SMP ? scenes::beach : page == app::PG_SFLT ? scenes::beachWave : nullptr;
+}
 
-}  // namespace gfx
+}   // namespace gfx

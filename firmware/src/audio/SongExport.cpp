@@ -15,29 +15,45 @@ namespace {
 
 constexpr int kBlock = 32;
 constexpr uint32_t kRate = 44100;
-constexpr uint32_t kTailMost = 12 * kRate, kTailQuiet = 2 * kRate;   // effects ring on after the last step: until this long has been silent, as a delay's gap can be 1.5 s, or this long at most
-constexpr uint32_t kDrainMost = 6 * kRate;                          // what was sounding before a pass dies away: this long at most
+// effects ring on until this long is silent (a delay's gap can be 1.5 s), or for this long at most
+constexpr uint32_t kTailMost = 12 * kRate, kTailQuiet = 2 * kRate;
+constexpr uint32_t kDrainMost = 6 * kRate;   // the longest wait for older sound to die away
 constexpr float kSilence = 1.0f / 16384.0f;
 
-// What a project's name can be as a folder on a card
 void folderOf(const Project& pj, Str<48>& out) {
     out.add("Export/");
     const int at = out.size();
     for (const char* p = pj.name; *p; ++p) {
         const char c = *p;
-        const bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == ' ' || c == '-' || c == '_';
+        const bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == ' ' ||
+            c == '-' || c == '_';
         out.ch(ok ? c : '_');
     }
-    while (out.n > at && out.s[out.n - 1] == ' ') out.s[--out.n] = 0;   // (FAT will have no name that ends in a space)
+    while (out.n > at && out.s[out.n - 1] == ' ') out.s[--out.n] = 0;   // FAT allows no name that ends in a space
     if (out.size() == at) out.add("PROJECT");
 }
 
 void wavHeader(uint8_t* h, uint32_t frames) {
     const uint32_t bytes = frames * 4;
-    const auto put32 = [&](int o, uint32_t v) { for (int i = 0; i < 4; ++i) h[o + i] = (uint8_t)(v >> (8 * i)); };
-    const auto put16 = [&](int o, uint32_t v) { h[o] = (uint8_t)v; h[o + 1] = (uint8_t)(v >> 8); };
-    memcpy(h, "RIFF", 4); put32(4, 36 + bytes); memcpy(h + 8, "WAVEfmt ", 8); put32(16, 16); put16(20, 1); put16(22, 2);
-    put32(24, kRate); put32(28, kRate * 4); put16(32, 4); put16(34, 16); memcpy(h + 36, "data", 4); put32(40, bytes);
+    const auto put32 = [&](int o, uint32_t v) {
+        for (int i = 0; i < 4; ++i) h[o + i] = (uint8_t)(v >> (8 * i));
+    };
+    const auto put16 = [&](int o, uint32_t v) {
+        h[o] = (uint8_t)v;
+        h[o + 1] = (uint8_t)(v >> 8);
+    };
+    memcpy(h, "RIFF", 4);
+    put32(4, 36 + bytes);
+    memcpy(h + 8, "WAVEfmt ", 8);
+    put32(16, 16);
+    put16(20, 1);
+    put16(22, 2);
+    put32(24, kRate);
+    put32(28, kRate * 4);
+    put16(32, 4);
+    put16(34, 16);
+    memcpy(h + 36, "data", 4);
+    put32(40, bytes);
 }
 
 struct FileSink : ByteSink {
@@ -46,20 +62,22 @@ struct FileSink : ByteSink {
     bool write(const void* d, size_t n) override { return f.write(d, n); }
 };
 
-// The Ground once through, in frames: where its first step would come round again (`song` names it: songs went with the SONG key, L11),
-// or the song row once through (app::kRowSong)
+// The Ground once through, in frames, or the song row once through (app::kRowSong)
 double songLength(const Project& pj, int song) {
     if (song == app::kRowSong) return app::rowSamples(pj, kRate);
     return (pj.grounds[song].bars * cap::kStepsPerBar * 60.0 / app::bpmOf(pj, pj.grounds[song]) / 4.0 * kRate);
 }
 
-}  // namespace
+}   // namespace
 
-// The model says which lanes play on a Ground (app::lanePlaysOn); a loop in SYNC plays by itself, on any. The row's mutes count from where they
-// land: a lane muted in the project gets its file if the song opens it over a Ground it plays on.
+// A loop in SYNC plays on any Ground. The row's mutes count from where they land: a lane muted in the project gets a
+// file if the song opens it over a Ground it plays on.
 bool SongExport::lanePlays(const Project& pj, int song, int lane) {
     const Sound& so = pj.sounds[lane];
-    const auto on = [&](int ground) { return app::loopRuns(pj, pj.grounds[ground].lanes[lane], lane) || app::lanePlaysOn(pj, pj.grounds[ground], lane); };
+    const auto on = [&](int ground) {
+        return app::loopRuns(pj, pj.grounds[ground].lanes[lane], lane) ||
+            app::lanePlaysOn(pj, pj.grounds[ground], lane);
+    };
     if (song != app::kRowSong) return !so.mute && on(song);
     bool muted = so.mute != 0;
     for (int s = 0, e = 0; s < pj.rowLen; ++s) {
@@ -85,8 +103,12 @@ bool SongExport::start(int kind, int song) {
     open_ = false;
     result_ = EXPORT_RUNNING;
     why_ = app::Toast::None;
-    for (int l = 0; l < kLanes; ++l) if (lanePlays(pj_, song, l)) lanes_[stems_++] = (uint8_t)l;
-    if (stems_ == 0) { why_ = app::Toast::NothingPlaysHere; return false; }
+    for (int l = 0; l < kLanes; ++l)
+        if (lanePlays(pj_, song, l)) lanes_[stems_++] = (uint8_t)l;
+    if (stems_ == 0) {
+        why_ = app::Toast::NothingPlaysHere;
+        return false;
+    }
     if (kind != EXPORT_STEMS) stems_ = 1;
     if (kind != EXPORT_MIDI) {
         savedPat_ = tp_.pat;
@@ -94,13 +116,14 @@ bool SongExport::start(int kind, int song) {
         savedRow_ = tp_.playRow;
         savedRep_ = tp_.repLeft;
         savedFeeds_ = tp_.songKit.feeds;
-        tp_.songKit.feeds = false;   // (a render has what it can have: whoever starts it has read the samples of the kits its slots name, and nothing is read midway)
+        // (whoever starts a render has read the samples of the row's kits: nothing is read midway)
+        tp_.songKit.feeds = false;
         savedNext_ = tp_.nextPat;
         savedStart_ = tp_.startRow;
         savedDegrade_ = inst_.autoDegrade();
         tp_.fill = 0;
         tp_.rests = 0;
-        tp_.fillLanded = 0;   // (a file has no FILL in it)
+        tp_.fillLanded = 0;   // nor a FILL
         inst_.setAutoDegrade(false);
         inst_.setRendering(true);
     }
@@ -110,11 +133,11 @@ bool SongExport::start(int kind, int song) {
     return false;
 }
 
-// First what was sounding dies away, in step(): it must not ring into the file
+// What was sounding dies away first, in step(): it must not ring into the file
 void SongExport::beginPass() {
     tp_.playing = 0;
     inst_.stopAllSound();
-    inst_.setOnlyLane(lane_);   // (before the drain: COMP is out by the time the song starts)
+    inst_.setOnlyLane(lane_);   // before the drain: COMP is out by the time the song starts
     drain_ = true;
     drained_ = 0;
     tail_ = false;
@@ -128,7 +151,7 @@ void SongExport::startSong() {
     drain_ = false;
     inst_.clearFx();
     inst_.reseed();
-    if (song_ == app::kRowSong) {   // the sequencer follows the row from its first slot (Sequencer::rowStart sets the Ground)
+    if (song_ == app::kRowSong) {   // the sequencer follows the row from its first slot (Sequencer::rowStart)
         tp_.songPlaying = 1;
         tp_.startRow = 0;
         app::songKitStage(pj_, tp_, 0);
@@ -136,7 +159,8 @@ void SongExport::startSong() {
     } else {
         tp_.songPlaying = 0;
         tp_.pat = (uint8_t)song_;
-        tp_.nextPat = (int8_t)song_;   // (as if this Ground were queued again: a first step that plays ahead of its line is not read for the next time round)
+        // queued again, or a first step that plays ahead of its line is read for the next round
+        tp_.nextPat = (int8_t)song_;
     }
     tp_.jumpTo = -1;
     tp_.pstep = 0;
@@ -155,7 +179,7 @@ bool SongExport::nextFile() {
     Str<48> folder;
     folderOf(pj_, folder);
     Str<64> name;
-    if (song_ == app::kRowSong) name.add("Song");   // the row is the song; a Ground alone is numbered
+    if (song_ == app::kRowSong) name.add("Song");
     else name.add("Song ").num(song_ + 1);
     lane_ = -1;
     if (kind_ == EXPORT_MIDI) {
@@ -178,8 +202,9 @@ bool SongExport::nextFile() {
             name.ch(' ');
             for (const char* p = lib_.items[smp].name; *p; ++p) name.ch(strchr("/\\:?*\"<>|", *p) ? '_' : *p);
         } else {
-            name.ch(' ');   // (as HOME calls it)
-            for (const char* p = app::soundName(so.engine, so.preset, so.role); *p; ++p) name.ch(strchr("/\\:?*\"<>|", *p) ? '_' : *p);
+            name.ch(' ');
+            for (const char* p = app::soundName(so.engine, so.preset, so.role); *p; ++p)
+                name.ch(strchr("/\\:?*\"<>|", *p) ? '_' : *p);
         }
     }
     name.add(".wav");
@@ -203,10 +228,13 @@ bool SongExport::finishFile() {
 }
 
 void SongExport::finish(uint8_t result) {
-    if (open_) { files_.close(false); open_ = false; }
+    if (open_) {
+        files_.close(false);
+        open_ = false;
+    }
     if (kind_ != EXPORT_MIDI) {
         endPass();
-        app::songKitHome(pj_, tp_);   // (it would have rung out)
+        app::songKitHome(pj_, tp_);
         tp_.pat = savedPat_;
         tp_.songIdx = savedSong_;
         tp_.playRow = savedRow_;
@@ -220,7 +248,7 @@ void SongExport::finish(uint8_t result) {
         tp_.gstep = -1;
         tp_.shownStep = -1;
         inst_.stopAllSound();
-        inst_.clearFx();          // (what was left of a render given up must not be heard)
+        inst_.clearFx();   // the rest of a given-up render must not be heard
         inst_.setRendering(false);
         inst_.setAutoDegrade(savedDegrade_);
     }
@@ -233,14 +261,25 @@ bool SongExport::step(ExportStatus& s, int blocks) {
     s.stems = (uint8_t)stems_;
     s.percent = 100;
     s.missing = (uint16_t)missing_;
-    if (result_ != EXPORT_RUNNING) { s.result = result_; return false; }
-    if (kind_ == EXPORT_MIDI) { finish(EXPORT_DONE); s.result = result_; return false; }   // (the file was made in one go: it takes a moment)
-    if (cancel_) { finish(EXPORT_STOPPED); s.result = result_; return false; }
+    if (result_ != EXPORT_RUNNING) {
+        s.result = result_;
+        return false;
+    }
+    if (kind_ == EXPORT_MIDI) {
+        finish(EXPORT_DONE);
+        s.result = result_;
+        return false;
+    }   // (written in one go)
+    if (cancel_) {
+        finish(EXPORT_STOPPED);
+        s.result = result_;
+        return false;
+    }
 
     for (int b = 0; b < blocks; ++b) {
         float l[kBlock], r[kBlock];
         app::songKitStage(pj_, tp_);
-        inst_.watch();   // (these blocks come in the middle of the main loop's pass: what it has turned so far, and startSong's)
+        inst_.watch();   // these blocks run inside a main loop pass: hand over what it has turned so far
         inst_.beginBlock();
         inst_.render(l, r, kBlock);
         if (drain_) {
@@ -255,17 +294,26 @@ bool SongExport::step(ExportStatus& s, int blocks) {
             const float a = fabsf(l[i]), c = fabsf(r[i]);
             peak = a > peak ? a : peak;
             peak = c > peak ? c : peak;
-            const float x = l[i] < -1.0f ? -1.0f : l[i] > 1.0f ? 1.0f : l[i], y = r[i] < -1.0f ? -1.0f : r[i] > 1.0f ? 1.0f : r[i];
+            const float x = l[i] < -1.0f ? -1.0f
+                : l[i] > 1.0f            ? 1.0f
+                                         : l[i],
+                        y = r[i] < -1.0f ? -1.0f
+                : r[i] > 1.0f            ? 1.0f
+                                         : r[i];
             buffer_[2 * have_] = (int16_t)(x * 32767.0f);
             buffer_[2 * have_ + 1] = (int16_t)(y * 32767.0f);
             ++have_;
         }
         frames_ += kBlock;
         if (have_ + kBlock > kBufferFrames) {
-            if (!files_.write(buffer_, (size_t)have_ * 4)) { finish(EXPORT_FAILED); s.result = result_; return false; }
+            if (!files_.write(buffer_, (size_t)have_ * 4)) {
+                finish(EXPORT_FAILED);
+                s.result = result_;
+                return false;
+            }
             have_ = 0;
         }
-        // once through: a Ground loops for ever. Stopped before the block its first step comes round in, or that step would start in the file
+        // A Ground loops for ever: stop before the block its first step comes round in, or that step starts in the file
         if (tp_.playing && (double)(frames_ + kBlock) > songFrames_ - 0.5) tp_.playing = 0;
         if (!tp_.playing && !tail_) tail_ = true;
         if (tail_) {
@@ -273,9 +321,21 @@ bool SongExport::step(ExportStatus& s, int blocks) {
             quiet_ = peak < kSilence ? quiet_ + kBlock : 0;
             if (quiet_ >= kTailQuiet || tailFrames_ >= kTailMost) {
                 endPass();
-                if (!finishFile()) { finish(EXPORT_FAILED); s.result = result_; return false; }
-                if (++stem_ >= stems_) { finish(EXPORT_DONE); s.result = result_; return false; }
-                if (!nextFile()) { finish(EXPORT_FAILED); s.result = result_; return false; }
+                if (!finishFile()) {
+                    finish(EXPORT_FAILED);
+                    s.result = result_;
+                    return false;
+                }
+                if (++stem_ >= stems_) {
+                    finish(EXPORT_DONE);
+                    s.result = result_;
+                    return false;
+                }
+                if (!nextFile()) {
+                    finish(EXPORT_FAILED);
+                    s.result = result_;
+                    return false;
+                }
                 break;
             }
         }
@@ -288,4 +348,4 @@ bool SongExport::step(ExportStatus& s, int blocks) {
     return true;
 }
 
-}  // namespace audio
+}   // namespace audio

@@ -17,6 +17,7 @@ constexpr int kFaceCount = 4;
 constexpr size_t kPackedSize = 12914;
 extern const uint8_t kPacked[kPackedSize];
 constexpr size_t kBitsSize = 31730;
-constexpr uint32_t kBitsCrc = 0x4B510A6B, kGlyphsCrc = 0xD7B1A690;   // for the test: CRC-32 of the nibbles, and of the glyphs
+// for the test: CRC-32 of the nibbles, and of the glyphs
+constexpr uint32_t kBitsCrc = 0x4B510A6B, kGlyphsCrc = 0xD7B1A690;
 
 }  // namespace gfx::fonts

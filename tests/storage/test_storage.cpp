@@ -1,6 +1,6 @@
-// The storage stack on the host: the real sd_diskio.c, bsp_driver_sd.c and FatFs over a modelled card, DMA and cache (SdModel.h), judged by an independent
-// reader of the image (FatAudit.h). A model that could not catch the fault this was all written for would prove nothing, so each fault is also run against
-// a build with the protection taken away, and that run has to fail.
+// The real sd_diskio.c, bsp_driver_sd.c and FatFs over a modelled card, DMA and cache (SdModel.h), judged by an
+// independent reader of the image (FatAudit.h). Each cache fault is also run with the protection taken away, and that
+// run has to fail.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,23 +16,41 @@
 extern "C" Disk_drvTypeDef disk;
 
 int failures = 0;
-#define CHECK(c) do { if (!(c)) { printf("FAILED %s:%d: %s\n", __FILE__, __LINE__, #c); ++failures; } } while (0)
+#define CHECK(c) \
+    do { \
+        if (!(c)) { \
+            printf("FAILED %s:%d: %s\n", __FILE__, __LINE__, #c); \
+            ++failures; \
+        } \
+    } while (0)
 
 using Files = std::map<std::string, std::vector<uint8_t>>;
 
 static uint32_t gRng = 1;
-static uint32_t rnd() { gRng ^= gRng << 13; gRng ^= gRng >> 17; gRng ^= gRng << 5; return gRng; }
-static std::vector<uint8_t> bytes(size_t n) { std::vector<uint8_t> v(n); for (auto& b : v) b = (uint8_t)rnd(); return v; }
+static uint32_t rnd() {
+    gRng ^= gRng << 13;
+    gRng ^= gRng >> 17;
+    gRng ^= gRng << 5;
+    return gRng;
+}
+static std::vector<uint8_t> bytes(size_t n) {
+    std::vector<uint8_t> v(n);
+    for (auto& b : v) b = (uint8_t)rnd();
+    return v;
+}
 
 static bool mountCard() {
     static bool linked = false;
-    if (!linked) { MX_FATFS_Init(); linked = true; }
+    if (!linked) {
+        MX_FATFS_Init();
+        linked = true;
+    }
     disk.is_initialized[0] = 0;   // what a reset does to diskio.c
     return f_mount(&SDFatFS, SDPath, 1) == FR_OK;
 }
 static void powerCycle() { sd::powerCycle(); }
 
-// a buffer not on a line boundary, like most of what FatFs is given: down the slow path
+// off a line boundary, like most of what FatFs is given: the slow path
 static FRESULT put(const std::string& path, const std::vector<uint8_t>& v, BYTE mode = FA_CREATE_ALWAYS | FA_WRITE) {
     static FIL f;
     static uint8_t mem[70000];
@@ -54,7 +72,7 @@ static bool get(const std::string& path, std::vector<uint8_t>& v) {
     return r == FR_OK && n == v.size();
 }
 
-// many small saves with reads in between: the pattern of a preset library
+// as a preset library does
 static size_t workload(Files& want, int rounds) {
     size_t bad = 0;
     if (f_mkdir("CATHODE") != FR_OK) ++bad;
@@ -80,15 +98,19 @@ static size_t workload(Files& want, int rounds) {
 
 static size_t differences(const Files& want, const FatAudit& a, bool print) {
     size_t bad = a.problems.size();
-    if (print) for (size_t i = 0; i < a.problems.size() && i < 6; ++i) printf("    %s\n", a.problems[i].c_str());
+    if (print)
+        for (size_t i = 0; i < a.problems.size() && i < 6; ++i) printf("    %s\n", a.problems[i].c_str());
     for (const auto& kv : want) {
         auto it = a.files.find(kv.first);
-        if (it == a.files.end() || it->second != kv.second) { ++bad; if (print) printf("    %s: %s\n", kv.first.c_str(), it == a.files.end() ? "gone" : "wrong contents"); }
+        if (it == a.files.end() || it->second != kv.second) {
+            ++bad;
+            if (print) printf("    %s: %s\n", kv.first.c_str(), it == a.files.end() ? "gone" : "wrong contents");
+        }
     }
     return bad;
 }
 
-// whole sectors into a line-aligned buffer the core has just written: FatFs hands such a read straight to the DMA
+// whole sectors into a line-aligned buffer the core has just written go straight to the DMA
 static size_t directReads() {
     alignas(32) static uint8_t buf[4096];
     static FIL f;
@@ -98,7 +120,8 @@ static size_t directReads() {
     for (int i = 0; i < 40; ++i) {
         memset(buf, 0xA5 + i, sizeof buf);
         UINT n = 0;
-        if (f_open(&f, "DIRECT.BIN", FA_READ) != FR_OK || f_read(&f, buf, sizeof buf, &n) != FR_OK || n != sizeof buf) ++bad;
+        if (f_open(&f, "DIRECT.BIN", FA_READ) != FR_OK || f_read(&f, buf, sizeof buf, &n) != FR_OK || n != sizeof buf)
+            ++bad;
         f_close(&f);
         if (memcmp(buf, v.data(), sizeof buf)) ++bad;
     }
@@ -136,13 +159,16 @@ static void testCache() {
         CHECK(sd::stats.misaligned == 0);
     }
     printf("  cache: 8 runs clean, %ld sectors written in the last\n", sd::stats.sectorsWritten);
-    struct { const char* what; bool sd::Faults::*off; } broken[] = {{"no clean before a write", &sd::Faults::noClean},
-                                                                    {"no invalidate before a read", &sd::Faults::noInvalidateBefore},
-                                                                    {"no invalidate after a read", &sd::Faults::noInvalidateAfter}};
+    struct {
+        const char* what;
+        bool sd::Faults::*off;
+    } broken[] = {{"no clean before a write", &sd::Faults::noClean},
+                  {"no invalidate before a read", &sd::Faults::noInvalidateBefore},
+                  {"no invalidate after a read", &sd::Faults::noInvalidateAfter}};
     for (auto& b : broken) {
         size_t bad = 0;
         for (uint32_t seed : {1u, 2u, 3u, 4u}) {
-            if (bad) break;   // found: what this run is for
+            if (bad) break;
             sd::Faults f;
             f.seed = seed;
             f.evictPercent = 30;
@@ -156,7 +182,6 @@ static void testCache() {
     }
 }
 
-// a fresh card with one file on it, mounted
 static void freshCard(std::vector<uint8_t>& v) {
     sd::open(90000);
     sd::format(1);
@@ -167,7 +192,8 @@ static void freshCard(std::vector<uint8_t>& v) {
     f_mount(nullptr, SDPath, 0);
     CHECK(mountCard());
 }
-// FatFs cannot get past a dirty sector it cannot write, so after a fault the firmware mounts again; the driver stays blocked (the card is not reinitialised)
+// FatFs can't get past a dirty sector it can't write, so the firmware mounts again after a fault; the driver stays
+// blocked
 static void afterFault() {
     f_mount(nullptr, SDPath, 0);
     CHECK(f_mount(&SDFatFS, SDPath, 1) == FR_OK);
@@ -180,18 +206,18 @@ static bool canWrite() {
 static void testFaults() {
     std::vector<uint8_t> v, back;
 
-    // one bad read is read again, and costs nothing
+    // one bad read is read again
     freshCard(v);
     sd::faults.transferFails = 0;
     CHECK(get("KEEP.BIN", back) && back == v);
     CHECK(canWrite());
 
-    // a read that keeps failing is an error, not old data, and after it nothing is written; reading goes on
+    // after a read that keeps failing nothing is written, but reading goes on
     freshCard(v);
     sd::faults.transferFails = 0;
     sd::faults.statusStuck = -1;
     {
-        // two in a row: the retry fails as well
+        // the retry fails as well
         static FIL f;
         CHECK(f_open(&f, "KEEP.BIN", FA_READ) == FR_OK);
         UINT n;
@@ -207,7 +233,7 @@ static void testFaults() {
     CHECK(put("NEW.BIN", bytes(10)) == FR_WRITE_PROTECTED);
     CHECK(get("KEEP.BIN", back) && back == v);
 
-    // a transfer that hangs is stopped, and cannot complete into a later read
+    // a transfer that hangs is stopped, and can't complete into a later read
     freshCard(v);
     sd::faults.transferHangs = 0;
     CHECK(get("KEEP.BIN", back) && back == v);
@@ -215,7 +241,7 @@ static void testFaults() {
     CHECK(sd::stats.lateLandings == 0);
     CHECK(get("KEEP.BIN", back) && back == v);
 
-    // a write the card turns down is seen in R1 at the next status poll: the save fails, and nothing more goes to the card
+    // seen in R1 at the next status poll
     freshCard(v);
     sd::faults.writeRejected = 0;
     CHECK(put("NEW.BIN", bytes(3000)) != FR_OK);
@@ -227,19 +253,19 @@ static void testFaults() {
     CHECK(put("MORE.BIN", bytes(3000)) == FR_WRITE_PROTECTED);
     CHECK(sd::stats.sectorsWritten == written);
 
-    // the stop command fails after the data went: the same
+    // the stop command fails after the data went
     freshCard(v);
     sd::faults.stopFails = 0;
     CHECK(put("NEW.BIN", bytes(3000)) != FR_OK);
     CHECK(SD_WritesBlocked());
 
-    // a card that never finishes programming: an error within the timeout, not a hang
+    // programming never ends: an error within the timeout
     freshCard(v);
     sd::faults.statusStuck = 0;
     CHECK(put("NEW.BIN", bytes(3000)) != FR_OK);
     CHECK(SD_WritesBlocked());
 
-    // a card that is merely busy is not a dead volume
+    // merely busy
     freshCard(v);
     sd::faults.programmingPolls = 400;
     CHECK(canWrite());
@@ -247,7 +273,7 @@ static void testFaults() {
     CHECK(get("KEEP.BIN", back) && back == v);
     CHECK(sd::stats.busyViolations == 0);
 
-    // a failure on the last write of a save, which FatFs does not look at, still fails the save
+    // FatFs does not look at a failure on the last write of a save; the save must still fail
     freshCard(v);
     int bad = 0;
     for (long n = 0; n < 12; ++n) {
@@ -265,7 +291,10 @@ int main() {
     testCache();
     testFaults();
     testCard();
-    if (failures) { printf("%d failed\n", failures); return 1; }
+    if (failures) {
+        printf("%d failed\n", failures);
+        return 1;
+    }
     printf("storage: all passed\n");
     return 0;
 }

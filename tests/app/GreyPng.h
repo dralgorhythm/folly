@@ -1,5 +1,4 @@
-// A grey picture as a PNG file, for the screen references (test_screens_golden.cpp): 8 bits a pixel, no loss, a thirtieth of the raw bytes, and a
-// pull request on GitHub shows what changed in it. Host tests only; zlib does the packing.
+// An 8-bit grey PNG for test_screens_golden.cpp, so that a pull request shows what changed in it
 #pragma once
 #include <stdint.h>
 #include <stdio.h>
@@ -13,8 +12,12 @@
 
 namespace greypng {
 
-inline void put32(std::vector<uint8_t>& o, uint32_t v) { for (int s = 24; s >= 0; s -= 8) o.push_back((uint8_t)(v >> s)); }
-inline uint32_t get32(const uint8_t* p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
+inline void put32(std::vector<uint8_t>& o, uint32_t v) {
+    for (int s = 24; s >= 0; s -= 8) o.push_back((uint8_t)(v >> s));
+}
+inline uint32_t get32(const uint8_t* p) {
+    return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
+}
 inline void chunk(std::vector<uint8_t>& o, const char* type, const uint8_t* d, size_t n) {
     put32(o, (uint32_t)n);
     const size_t at = o.size();
@@ -26,7 +29,7 @@ static const uint8_t kSign[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
 
 inline bool write(const std::string& path, int w, int h, const uint8_t* grey) {
     std::vector<uint8_t> rows((size_t)h * (w + 1)), o(kSign, kSign + 8);
-    for (int y = 0; y < h; ++y) {   // each row as it is (filter 0): flat screens pack best that way
+    for (int y = 0; y < h; ++y) {   // filter 0: flat screens pack best that way
         rows[(size_t)y * (w + 1)] = 0;
         memcpy(&rows[(size_t)y * (w + 1) + 1], grey + (size_t)y * w, (size_t)w);
     }
@@ -36,7 +39,8 @@ inline bool write(const std::string& path, int w, int h, const uint8_t* grey) {
     std::vector<uint8_t> head;
     put32(head, (uint32_t)w);
     put32(head, (uint32_t)h);
-    for (const uint8_t b : {8, 0, 0, 0, 0}) head.push_back(b);   // 8 bits, grey, deflate, no filter choice, not interlaced
+    // 8 bits, grey, deflate, no filter choice, not interlaced
+    for (const uint8_t b : {8, 0, 0, 0, 0}) head.push_back(b);
     chunk(o, "IHDR", head.data(), head.size());
     chunk(o, "IDAT", z.data(), n);
     chunk(o, "IEND", nullptr, 0);
@@ -46,7 +50,7 @@ inline bool write(const std::string& path, int w, int h, const uint8_t* grey) {
     return fclose(f) == 0 && good;
 }
 
-// False: no file, not an 8-bit grey PNG of w by h, or damaged. Every row filter is read, so a picture saved again by another tool still opens
+// False: no file, not w by h, or damaged. Reads every row filter, so a picture another tool saved still opens
 inline bool read(const std::string& path, int w, int h, std::vector<uint8_t>& grey) {
     FILE* f = fopen(path.c_str(), "rb");
     if (!f) return false;
@@ -61,7 +65,9 @@ inline bool read(const std::string& path, int w, int h, std::vector<uint8_t>& gr
         const uint32_t n = get32(&b[at]);
         if (at + 12 + n > b.size()) return false;
         const uint8_t* d = &b[at + 8];
-        if (!memcmp(&b[at + 4], "IHDR", 4)) head = n == 13 && get32(d) == (uint32_t)w && get32(d + 4) == (uint32_t)h && d[8] == 8 && d[9] == 0 && d[12] == 0;
+        if (!memcmp(&b[at + 4], "IHDR", 4))
+            head = n == 13 && get32(d) == (uint32_t)w && get32(d + 4) == (uint32_t)h && d[8] == 8 && d[9] == 0 &&
+                d[12] == 0;
         if (!memcmp(&b[at + 4], "IDAT", 4)) z.insert(z.end(), d, d + n);
         at += 12 + n;
     }
@@ -80,12 +86,14 @@ inline bool read(const std::string& path, int w, int h, std::vector<uint8_t>& gr
             if (in[0] == 1) add = a;
             else if (in[0] == 2) add = c;
             else if (in[0] == 3) add = (a + c) / 2;
-            else if (in[0] == 4) { const int p = a + c - d, pa = abs(p - a), pb = abs(p - c), pc = abs(p - d); add = pa <= pb && pa <= pc ? a : pb <= pc ? c : d; }
-            else if (in[0] != 0) return false;
+            else if (in[0] == 4) {
+                const int p = a + c - d, pa = abs(p - a), pb = abs(p - c), pc = abs(p - d);
+                add = pa <= pb && pa <= pc ? a : pb <= pc ? c : d;
+            } else if (in[0] != 0) return false;
             out[x] = (uint8_t)(in[1 + x] + add);
         }
     }
     return true;
 }
 
-}  // namespace greypng
+}   // namespace greypng

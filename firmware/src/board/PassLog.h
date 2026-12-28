@@ -1,12 +1,17 @@
 #pragma once
 #include <stdint.h>
 
-// Which piece of the main loop makes a key wait. A board session's part line names the longest pass while the song played, and the piece that took most of it
-// (`pass_ms_max`, `pass_in`, docs/BOARD_TESTING.md). A player's build has none of it.
+// Which piece of the main loop makes a key wait. A board session's part line names the longest pass while the song
+// played, and the piece that took most of it (`pass_ms_max`, `pass_in`, docs/BOARD_TESTING.md). Session builds only.
 namespace board {
 
 struct PassLog {
-    struct Pass { uint32_t ms = 0, pieceMs = 0; const char* piece = "none"; int from = 0, to = 0, control = -1; };   // the pages it began and ended on (app::Place), the last key or knob before its end
+    // the pages it began and ended on (app::Place), the last key or knob before its end
+    struct Pass {
+        uint32_t ms = 0, pieceMs = 0;
+        const char* piece = "none";
+        int from = 0, to = 0, control = -1;
+    };
     Pass worst;
 
     void begins(uint32_t now, bool playing, int page, int control) {   // the one before is over
@@ -20,7 +25,10 @@ struct PassLog {
         counts_ = playing;
     }
     void did(const char* piece, uint32_t now) {   // `piece` ends here: it began where the last one ended
-        if (now - last_ > now_.pieceMs) { now_.pieceMs = now - last_; now_.piece = piece; }
+        if (now - last_ > now_.pieceMs) {
+            now_.pieceMs = now - last_;
+            now_.piece = piece;
+        }
         last_ = now;
     }
     void leaveOut() { counts_ = false; }   // the session's own work, nobody's wait
@@ -38,4 +46,4 @@ extern PassLog passLog;
 #define DBOY_PASS_DID(piece) ((void)0)
 #endif
 
-}  // namespace board
+}   // namespace board

@@ -1,8 +1,6 @@
-// Draws the firmware's screen on the host, in the same states as the mockup reference shots (scratchpad ref/mockref.py), through the
-// same strip rasteriser the board uses. Writes <out>/<state>.ppm.   render_screens <out dir> [state ...]
-// (the states are in ScreenStates.h; screens_golden_test holds them against committed reference images)
-// A state named splash-<phase>-<lit> draws the start-up picture at that moon phase (0..255) with that many stones lit, for the site's title
-// screen (web/tools/make_splash.py).
+// Draws the states of ScreenStates.h, as the board's strips do, to <out>/<state>.ppm.
+// splash-<phase>-<lit> is the start-up picture at that moon phase (0..255) with that many stones lit, for
+// web/tools/make_splash.py.
 #include "ScreenStates.h"
 #include <cstdlib>
 
@@ -11,15 +9,20 @@ static void write(const char* path, const std::vector<uint16_t>& fb) {
     if (!f) return;
     fprintf(f, "P6\n%d %d\n255\n", gfx::kWidth, gfx::kHeight);
     for (uint16_t p : fb) {
-        const uint8_t r = (uint8_t)(((p >> 11) & 31) * 255 / 31), g = (uint8_t)(((p >> 5) & 63) * 255 / 63), b = (uint8_t)((p & 31) * 255 / 31);
-        fputc(r, f); fputc(g, f); fputc(b, f);
+        const uint8_t r = (uint8_t)(((p >> 11) & 31) * 255 / 31), g = (uint8_t)(((p >> 5) & 63) * 255 / 63),
+                      b = (uint8_t)((p & 31) * 255 / 31);
+        fputc(r, f);
+        fputc(g, f);
+        fputc(b, f);
     }
     fclose(f);
 }
 
 static bool splashState(const char* name, std::vector<uint16_t>& fb) {
     int phase = 0, lit = 0;
-    if (sscanf(name, "splash-%d-%d", &phase, &lit) != 2 || phase < 0 || phase > 255 || lit < 0 || lit > gfx::splash::kStoneCount) return false;
+    if (sscanf(name, "splash-%d-%d", &phase, &lit) != 2 || phase < 0 || phase > 255 || lit < 0 ||
+        lit > gfx::splash::kStoneCount)
+        return false;
     static uint8_t arena[64 * 1024];
     static uint16_t strip[gfx::kWidth * 20];
     gfx::Canvas cv(arena, sizeof(arena));
@@ -36,13 +39,19 @@ static bool splashState(const char* name, std::vector<uint16_t>& fb) {
 }
 
 int main(int argc, char** argv) {
-    shippedPresets();   // the library, as the card would give it
-    if (argc < 2) { fprintf(stderr, "usage: render_screens <out dir> [state ...]\n"); return 2; }
+    shippedPresets();
+    if (argc < 2) {
+        fprintf(stderr, "usage: render_screens <out dir> [state ...]\n");
+        return 2;
+    }
     std::vector<uint16_t> fb;
     int done = 0;
     for (int i = 2; i < argc; ++i)
         if (strncmp(argv[i], "splash-", 7) == 0) {
-            if (!splashState(argv[i], fb)) { fprintf(stderr, "%s: not a splash state\n", argv[i]); return 1; }
+            if (!splashState(argv[i], fb)) {
+                fprintf(stderr, "%s: not a splash state\n", argv[i]);
+                return 1;
+            }
             write((std::string(argv[1]) + "/" + argv[i] + ".ppm").c_str(), fb);
             ++done;
         }

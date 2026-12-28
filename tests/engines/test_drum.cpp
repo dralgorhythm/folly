@@ -1,8 +1,5 @@
-// Host tests for the Drum engine and the COLOUR stage (firmware/src/engines). The sound bounds are the demo deputy's, committed before the
-// kernel (kBounds); the render goldens may only be pinned inside them.
-//   tests/build/engines/drum_test                          check
-//   DBOY_UPDATE_GOLDEN=1 tests/build/engines/drum_test     rewrite tests/engines/golden/*.wav (a change that MEANS to change the sound:
-//                                                          say why in the pull request)
+// The Drum engine and the COLOUR stage. Goldens may only be pinned inside kBounds.
+// DBOY_UPDATE_GOLDEN=1 tests/build/engines/drum_test rewrites tests/engines/golden/*.wav: say why in the pull request.
 #include <cmath>
 #include <complex>
 #include <cstdio>
@@ -22,23 +19,21 @@
 
 using namespace engines;
 
-// ---------------------------------------------------------------------------------------------------------------------------------
 struct Bound {
     const char* name;
-    double peakLo, peakHi;       // dBFS at velocity 127
-    double centLo, centHi;       // Hz, first 200 ms
-    double pitchLo, pitchHi;     // Hz (0: no pitch bound)
-    double pitchT0, pitchT1;     // seconds: the window the pitch is read in
-    bool toneOnly;               // read the pitch with layer B muted (the snare's tone layer)
-    double decayLo, decayHi;     // ms to -60 dB
-    double peakWithinMs;         // 0: none
+    double peakLo, peakHi;   // dBFS at velocity 127
+    double centLo, centHi;   // Hz, first 200 ms
+    double pitchLo, pitchHi;   // Hz (0: no pitch bound)
+    double pitchT0, pitchT1;   // seconds: where the pitch is read
+    bool toneOnly;   // read with layer B muted (the snare's tone layer)
+    double decayLo, decayHi;   // ms to -60 dB
+    double peakWithinMs;   // 0: none
 };
-// Kick "settles at" is read 150 to 300 ms in; the tom's pitch 100 to 250 ms in.
 static const Bound kBounds[] = {
-    {"KICK",  -6.0, -0.5,   80,  400,  40,  70, 0.150, 0.300, false, 150, 600, 5},
-    {"SNARE", -8.0, -0.5, 1500, 5000, 150, 250, 0.020, 0.100, true,  100, 350, 0},
-    {"CLAP",  -8.0, -0.5, 1000, 3500,   0,   0, 0,     0,     false, 150, 500, 0},
-    {"TOM",   -8.0, -0.5,  100,  600,  80, 250, 0.100, 0.250, false, 200, 800, 5},
+    {"KICK", -6.0, -0.5, 80, 400, 40, 70, 0.150, 0.300, false, 150, 600, 5},
+    {"SNARE", -8.0, -0.5, 1500, 5000, 150, 250, 0.020, 0.100, true, 100, 350, 0},
+    {"CLAP", -8.0, -0.5, 1000, 3500, 0, 0, 0, 0, false, 150, 500, 0},
+    {"TOM", -8.0, -0.5, 100, 600, 80, 250, 0.100, 0.250, false, 200, 800, 5},
 };
 
 static float tailOf(const int16_t* v) {
@@ -56,7 +51,7 @@ static void testRegistry() {
     }
     CHECK(engines::find(core::unit::Drum) == &drum::kDesc);
     CHECK(engines::find(core::kNoUnit) == nullptr);
-    CHECK(engines::find(core::unit::Colour) == nullptr);   // COLOUR is the shared stage, not an engine row
+    CHECK(engines::find(core::unit::Colour) == nullptr);   // the shared stage, not an engine row
 }
 
 static void testDescriptor() {
@@ -66,17 +61,21 @@ static void testDescriptor() {
     CHECK(d.flags & kOneObject);
     CHECK(d.flags & kMono);
     for (int i = 0; i < drum::kPresetCount; ++i)
-        for (int k = 0; k < d.nParams; ++k) CHECK(d.params[k].lo <= drum::kPresets[i].v[k] && drum::kPresets[i].v[k] <= d.params[k].hi);
-    CHECK_IN(drum::kDeclickMs, 1.0, 2.0, "declick ms");   // kernel bounds: the declick lasts 1 to 2 ms
-    for (int i = 0; i < colour::kParams; ++i) CHECK(colour::kParamDefs[i].lo <= colour::kParamDefs[i].def && colour::kParamDefs[i].def <= colour::kParamDefs[i].hi);
+        for (int k = 0; k < d.nParams; ++k)
+            CHECK(d.params[k].lo <= drum::kPresets[i].v[k] && drum::kPresets[i].v[k] <= d.params[k].hi);
+    CHECK_IN(drum::kDeclickMs, 1.0, 2.0, "declick ms");
+    for (int i = 0; i < colour::kParams; ++i)
+        CHECK(colour::kParamDefs[i].lo <= colour::kParamDefs[i].def &&
+              colour::kParamDefs[i].def <= colour::kParamDefs[i].hi);
     CHECK(colour::kPage.group == Group::Colour);
 }
 
-// The neutral COLOUR stage is exact: a lane through it is the voice sum, unchanged, on both sides.
+// Neutral COLOUR leaves the voice sum bit for bit, on both sides.
 static std::vector<float> throughNeutralColour(const std::vector<float>& x) {
     int16_t v[colour::kParams];
     for (int i = 0; i < colour::kParams; ++i) v[i] = colour::kParamDefs[i].def;
-    colour::Patch p; colour::State s;
+    colour::Patch p;
+    colour::State s;
     colour::compile(v, kSr, p);
     colour::reset(s);
     CHECK(colour::neutral(p));
@@ -98,7 +97,9 @@ static void testPreset(const Bound& b, bool update) {
 
     int at = 0;
     const double peak = lineDb(peakOf(x, &at)), cent = centroid(x, ms(200)), dec = decay60(x);
-    std::printf("  %-5s peak %6.2f dBFS at %5.2f ms  centroid %6.0f Hz (by magnitude %6.0f)  decay %5.0f ms (descriptor %5.0f)", b.name, peak, at * 1000.0 / kSr, cent, centroid(x, ms(200), true), dec * 1000, tail * 1000);
+    std::printf(
+        "  %-5s peak %6.2f dBFS at %5.2f ms  centroid %6.0f Hz (by magnitude %6.0f)  decay %5.0f ms (descriptor %5.0f)",
+        b.name, peak, at * 1000.0 / kSr, cent, centroid(x, ms(200), true), dec * 1000, tail * 1000);
     CHECK_IN(peak, b.peakLo, b.peakHi, "peak dBFS");
     CHECK_IN(cent, b.centLo, b.centHi, "centroid Hz");
     CHECK_IN(dec * 1000.0, b.decayLo, b.decayHi, "decay ms");
@@ -143,7 +144,6 @@ static void testPreset(const Bound& b, bool update) {
     }
 }
 
-// The listen points move what they name, and nothing breaks at the ends of their range.
 static void testListens() {
     const int16_t* v = presetValues(drum::kDesc, "TOM");
     const int n = ms(600);
@@ -160,17 +160,16 @@ static void testListens() {
         for (float& l : L.mod.listen) l = e;
         CHECK(allClean(enginehost::play(L, {{0, 127, 60}}, n)));
     }
-    // a lane key plays a pitch: note 72 is an octave above 60
     enginehost::Lane hi(drum::kDesc, v);
     const std::vector<float> c = enginehost::play(hi, {{0, 127, 72}}, n);
     CHECK_IN(pitchHz(c, 0.1, 0.25) / pitchHz(base, 0.1, 0.25), 1.9, 2.1, "note +12 ratio");
 }
 
-// Two lanes' noise differ (per-lane seed); shedding rung 0 drops the kick's click and keeps the body.
 static void testLanesAndShed() {
     const int16_t* v = presetValues(drum::kDesc, "SNARE");
     enginehost::Lane a(drum::kDesc, v, 0), b(drum::kDesc, v, 1);
-    const std::vector<float> x = enginehost::play(a, {{0, 127, 60}}, ms(100)), y = enginehost::play(b, {{0, 127, 60}}, ms(100));
+    const std::vector<float> x = enginehost::play(a, {{0, 127, 60}}, ms(100)),
+                             y = enginehost::play(b, {{0, 127, 60}}, ms(100));
     double d = 0;
     for (size_t i = 0; i < x.size(); ++i) d = std::fmax(d, std::fabs((double)x[i] - y[i]));
     CHECK(d > 0.05);
@@ -180,7 +179,8 @@ static void testLanesAndShed() {
     CHECK(drum::kDesc.cost(k.patch) < before);
     const std::vector<float> z = enginehost::play(k, {{0, 127, 60}}, ms(300));
     CHECK(allClean(z));
-    CHECK(centroid(z, ms(200)) < centroid(enginehost::hitOnce(drum::kDesc, presetValues(drum::kDesc, "KICK"), ms(300)), ms(200)));   // the click went
+    CHECK(centroid(z, ms(200)) <
+          centroid(enginehost::hitOnce(drum::kDesc, presetValues(drum::kDesc, "KICK"), ms(300)), ms(200)));
 }
 
 static void testColour() {
@@ -190,12 +190,16 @@ static void testColour() {
         int16_t v[colour::kParams];
         for (int i = 0; i < colour::kParams; ++i) v[i] = colour::kParamDefs[i].def;
         for (auto& kv : set) v[kv.first] = kv.second;
-        colour::Patch p; colour::State s;
+        colour::Patch p;
+        colour::State s;
         colour::compile(v, kSr, p);
         colour::reset(s);
         colour::hit(s, p, 1.0f);
-        l.assign(x.size(), 0.0f); r.assign(x.size(), 0.0f);
-        for (size_t i = 0; i < x.size(); i += 16) colour::process(s, p, kSr, x.data() + i, nullptr, l.data() + i, r.data() + i, (int)std::min<size_t>(16, x.size() - i));
+        l.assign(x.size(), 0.0f);
+        r.assign(x.size(), 0.0f);
+        for (size_t i = 0; i < x.size(); i += 16)
+            colour::process(s, p, kSr, x.data() + i, nullptr, l.data() + i, r.data() + i,
+                            (int)std::min<size_t>(16, x.size() - i));
         return p;
     };
     std::vector<float> l, r;
@@ -209,23 +213,32 @@ static void testColour() {
     CHECK(peakOf(l) < 4.0);
     const colour::Patch pd = run({{colour::DRIVE, 1000}}, l, r);
     CHECK(pd.parts == colour::kDrive && allClean(l) && peakOf(l) <= 1.0 + 1e-6);
-    // DRIVE keeps a sound's level when it knows it (LOUD): a steady tone from full scale to 40 dB under it, over the whole knob, within 2 dB (the
-    // presets, as the ear weighs them: tools/sound_places.py check). Without LOUD it is one curve, and a quiet tone gains far more than a loud one.
+    // with LOUD, DRIVE keeps a tone's level within 2 dB; without, a quiet tone gains far more than a loud one
     {
-        const auto rms = [](const std::vector<float>& y) { double s = 0; for (float f : y) s += (double)f * f; return 10.0 * std::log10(s / (double)y.size()); };
+        const auto rms = [](const std::vector<float>& y) {
+            double s = 0;
+            for (float f : y) s += (double)f * f;
+            return 10.0 * std::log10(s / (double)y.size());
+        };
         const auto moves = [&](int under, int drive, int loud) {
             std::vector<float> tone(4410), tl(tone.size()), tr(tone.size());
-            for (size_t i = 0; i < tone.size(); ++i) tone[i] = (float)(std::sqrt(2.0) * std::pow(10.0, -under / 20.0) * std::sin(2 * M_PI * 220.0 * (double)i / kSr));
+            for (size_t i = 0; i < tone.size(); ++i)
+                tone[i] = (float)(std::sqrt(2.0) * std::pow(10.0, -under / 20.0) *
+                                  std::sin(2 * M_PI * 220.0 * (double)i / kSr));
             int16_t v[colour::kParams] = {};
-            v[colour::DRIVE] = (int16_t)drive; v[colour::LOUD] = (int16_t)loud;
-            colour::Patch p; colour::State s;
+            v[colour::DRIVE] = (int16_t)drive;
+            v[colour::LOUD] = (int16_t)loud;
+            colour::Patch p;
+            colour::State s;
             colour::compile(v, kSr, p);
             colour::reset(s);
-            for (size_t i = 0; i + 16 <= tone.size(); i += 16) colour::process(s, p, kSr, tone.data() + i, nullptr, tl.data() + i, tr.data() + i, 16);
+            for (size_t i = 0; i + 16 <= tone.size(); i += 16)
+                colour::process(s, p, kSr, tone.data() + i, nullptr, tl.data() + i, tr.data() + i, 16);
             return rms(tl) - rms(tone);
         };
         for (const int under : {3, 10, 20, 30, 40})
-            for (int drive = 0; drive <= 1000; drive += 50) CHECK_IN(moves(under, drive, under), -2.0, 2.0, "DRIVE's level, matched");
+            for (int drive = 0; drive <= 1000; drive += 50)
+                CHECK_IN(moves(under, drive, under), -2.0, 2.0, "DRIVE's level, matched");
         CHECK(moves(40, 1000, 0) - moves(3, 1000, 0) > 12.0);
         CHECK(colour::driveCut(0, 20) == 1.0f && colour::driveCut(500, 0) == colour::driveCut(500));
     }
@@ -235,13 +248,23 @@ static void testColour() {
     CHECK(pm.gainL == 0.0f && peakOf(l) == 0.0);
     const colour::Patch ps = run({{colour::REVERB, 500}, {colour::DELAY, 250}}, l, r);
     CHECK(ps.sendReverb == 0.5f && ps.sendDelay == 0.25f && !ps.parts);
-    CHECK(colour::cost(ps) == 0.0f);   // neutral (sends are the bus's) costs nothing
-    // Each part bypasses on its own when neutral: setting one knob turns on exactly that part, and only it costs.
+    CHECK(colour::cost(ps) == 0.0f);
     {
-        struct One { int param; int16_t value; uint8_t part; };
-        const One ones[] = {{colour::FILTER, -300, colour::kFilter}, {colour::DRIVE, 500, colour::kDrive}, {colour::BITS, 500, colour::kBits},
-                            {colour::RATE, 500, colour::kRate}, {colour::RESO, 800, 0}, {colour::ENV, 800, 0}, {colour::LEVEL, -60, 0},
-                            {colour::PAN, 400, 0}, {colour::REVERB, 400, 0}, {colour::DELAY, 400, 0}};
+        struct One {
+            int param;
+            int16_t value;
+            uint8_t part;
+        };
+        const One ones[] = {{colour::FILTER, -300, colour::kFilter},
+                            {colour::DRIVE, 500, colour::kDrive},
+                            {colour::BITS, 500, colour::kBits},
+                            {colour::RATE, 500, colour::kRate},
+                            {colour::RESO, 800, 0},
+                            {colour::ENV, 800, 0},
+                            {colour::LEVEL, -60, 0},
+                            {colour::PAN, 400, 0},
+                            {colour::REVERB, 400, 0},
+                            {colour::DELAY, 400, 0}};
         for (const One& o : ones) {
             std::vector<float> ol, orr;
             const colour::Patch p = run({{o.param, o.value}}, ol, orr);
@@ -249,7 +272,6 @@ static void testColour() {
             CHECK((colour::cost(p) > 0.0f) == (o.part != 0));
             CHECK(allClean(ol) && allClean(orr));
         }
-        // a neutral part does nothing: with the others on, it changes no sample
         std::vector<float> a, b, ar, br;
         run({{colour::FILTER, -300}, {colour::DRIVE, 500}, {colour::RATE, 300}}, a, ar);
         run({{colour::FILTER, -300}, {colour::DRIVE, 500}, {colour::RATE, 300}, {colour::BITS, 0}}, b, br);
@@ -258,7 +280,12 @@ static void testColour() {
     // shed() takes bits, then rate, then filter quality; the filter itself, DRIVE and every note stay
     {
         std::vector<float> ol, orr;
-        colour::Patch p = run({{colour::FILTER, -300}, {colour::ENV, 600}, {colour::DRIVE, 500}, {colour::BITS, 500}, {colour::RATE, 500}}, ol, orr);
+        colour::Patch p = run({{colour::FILTER, -300},
+                               {colour::ENV, 600},
+                               {colour::DRIVE, 500},
+                               {colour::BITS, 500},
+                               {colour::RATE, 500}},
+                              ol, orr);
         const uint8_t order[] = {colour::kBits, colour::kRate, colour::kFilterEnv};
         uint16_t mask = 0;
         float prev = colour::cost(p);
@@ -267,80 +294,89 @@ static void testColour() {
             const uint8_t before = p.parts;
             mask |= (uint16_t)(1u << r);
             colour::shed(p, mask);
-            CHECK((uint8_t)(before & ~p.parts) == order[r]);   // exactly the next part in the order, nothing else
-            CHECK(colour::cost(p) < prev || order[r] == colour::kRate);   // (RATE works DRIVE out once a held sample: without it DRIVE costs more, and app/CostBridge.cpp keeps RATE)
+            CHECK((uint8_t)(before & ~p.parts) == order[r]);
+            // RATE works DRIVE out once a held sample: without it DRIVE costs more, and app/CostBridge.cpp keeps RATE
+            CHECK(colour::cost(p) < prev || order[r] == colour::kRate);
             prev = colour::cost(p);
         }
         CHECK(p.parts == (colour::kFilter | colour::kDrive));
         CHECK(p.gainL > 0.0f && p.gainR > 0.0f);
     }
-    // a dead filter's tail decays to zero, not to denormals
+    // to zero, not to denormals
     {
         int16_t v[colour::kParams];
         for (int i = 0; i < colour::kParams; ++i) v[i] = colour::kParamDefs[i].def;
-        v[colour::FILTER] = -300; v[colour::RESO] = 800;
-        colour::Patch p; colour::State s;
+        v[colour::FILTER] = -300;
+        v[colour::RESO] = 800;
+        colour::Patch p;
+        colour::State s;
         colour::compile(v, kSr, p);
         colour::reset(s);
         std::vector<float> in((size_t)ms(4000), 0.0f), ol(in.size(), 0.0f), orr(in.size(), 0.0f);
         in[0] = 1.0f;
-        for (size_t i = 0; i < in.size(); i += 16) colour::process(s, p, kSr, in.data() + i, nullptr, ol.data() + i, orr.data() + i, 16);
+        for (size_t i = 0; i < in.size(); i += 16)
+            colour::process(s, p, kSr, in.data() + i, nullptr, ol.data() + i, orr.data() + i, 16);
         CHECK(allClean(ol));
         CHECK(std::fpclassify(s.fl.ic1) != FP_SUBNORMAL && std::fpclassify(s.fl.ic2) != FP_SUBNORMAL);
     }
 }
 
-// The parameter tables held to their committed id lists (tests/core/ids/*.ids; check_ids.py holds the lists to main's).
+// Against the committed id lists (tests/core/ids/*.ids; check_ids.py holds the lists to main's).
 static void testIdLists() {
     auto rows = [](const char* unit, const ParamDef* p, int n) {
         std::vector<IdRow> r;
         for (int i = 0; i < n; ++i) {
             std::string name = p[i].name;
-            for (char& c : name) if (c == ' ') c = '_';
+            for (char& c : name)
+                if (c == ' ') c = '_';
             r.push_back({std::string(unit) + "." + std::to_string(i), name});
         }
         return r;
     };
-    const std::string a = checkIdList(here() + "/../core/ids/drum.ids", rows("drum", drum::kDesc.params, drum::kDesc.nParams));
-    const std::string b = checkIdList(here() + "/../core/ids/colour.ids", rows("colour", colour::kParamDefs, colour::kParams));
+    const std::string a =
+        checkIdList(here() + "/../core/ids/drum.ids", rows("drum", drum::kDesc.params, drum::kDesc.nParams));
+    const std::string b =
+        checkIdList(here() + "/../core/ids/colour.ids", rows("colour", colour::kParamDefs, colour::kParams));
     if (!a.empty()) std::printf("FAIL %s\n", a.c_str());
     if (!b.empty()) std::printf("FAIL %s\n", b.c_str());
     CHECK(a.empty());
     CHECK(b.empty());
-    checkPoints("sampler", engines::kSamplerPoints);   // (no engine of the registry: its test is nobody's, so its points are held here, beside COLOUR's knobs)
+    checkPoints("sampler", engines::kSamplerPoints);   // not in the engine registry, so its points are held here
 }
 
-// An idle lane's COLOUR: the tail rings out exactly as zeros would, then the stage settles and a call touches no sample at all.
 static void testColourIdle() {
     int16_t v[colour::kParams];
     for (int i = 0; i < colour::kParams; ++i) v[i] = colour::kParamDefs[i].def;
-    v[colour::FILTER] = -400; v[colour::RESO] = 900; v[colour::DRIVE] = 300; v[colour::RATE] = 200;
+    v[colour::FILTER] = -400;
+    v[colour::RESO] = 900;
+    v[colour::DRIVE] = 300;
+    v[colour::RATE] = 200;
     colour::Patch p;
     colour::compile(v, kSr, p);
     const std::vector<float> hit = enginehost::hitOnce(drum::kDesc, presetValues(drum::kDesc, "SNARE"), ms(300));
     const int tail = ms(2000), n = (int)hit.size() + tail;
-    // reference: zeros fed through the stage; idle: nullptr after the hit
     colour::State a, b;
-    colour::reset(a); colour::reset(b);
+    colour::reset(a);
+    colour::reset(b);
     std::vector<float> ra((size_t)n, 0.0f), la((size_t)n, 0.0f), rb((size_t)n, 0.0f), lb((size_t)n, 0.0f);
     std::vector<float> in((size_t)n, 0.0f);
     std::copy(hit.begin(), hit.end(), in.begin());
     for (int i = 0; i < n; i += 16) {
         const int m = std::min(16, n - i);
         colour::process(a, p, kSr, in.data() + i, nullptr, la.data() + i, ra.data() + i, m);
-        colour::process(b, p, kSr, i < (int)hit.size() ? in.data() + i : nullptr, nullptr, lb.data() + i, rb.data() + i, m);
+        colour::process(b, p, kSr, i < (int)hit.size() ? in.data() + i : nullptr, nullptr, lb.data() + i, rb.data() + i,
+                        m);
     }
     double d = 0;
     for (int i = 0; i < n; ++i) d = std::fmax(d, std::fabs((double)la[(size_t)i] - lb[(size_t)i]));
     CHECK_IN(d, 0, colour::kFade * 4.0, "idle lane against zeros fed through");
     CHECK(!colour::ringing(b));
-    // settled: a call writes nothing (a poisoned buffer stays poisoned, so no sample loop ran)
+    // a poisoned buffer stays poisoned, so no sample loop ran
     std::vector<float> pl(64, 7.0f), pr(64, 7.0f);
     colour::process(b, p, kSr, nullptr, nullptr, pl.data(), pr.data(), 64);
     bool untouched = true;
     for (int i = 0; i < 64; ++i) untouched = untouched && pl[(size_t)i] == 7.0f && pr[(size_t)i] == 7.0f;
     CHECK(untouched);
-    // and a fresh lane that never sounded is idle from the start
     colour::State c;
     colour::reset(c);
     CHECK(!colour::ringing(c));

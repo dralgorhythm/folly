@@ -24,20 +24,21 @@ static memory::FirstFast first{room, sizeof(EngineLanes), alignof(EngineLanes)};
 DBOY_COLD void* EngineLanes::operator new(size_t bytes) { return first.take(bytes); }
 DBOY_COLD void EngineLanes::operator delete(void* p) { first.give(p); }
 
-DBOY_COLD void EngineLanes::init(float sampleRate, VoicePool* pool, const SharedTables* tables, const app::SampleLib* samples, uint32_t arenaBytes) {
+DBOY_COLD void EngineLanes::init(float sampleRate, VoicePool* pool, const app::SampleLib* samples) {
     sr_ = sampleRate;
     pool_ = pool;
-    (void)lean::pdTables();   // built here: on the first note of PRISM's PD model it would be 2,049 sines in the audio interrupt
-    uint32_t arena = arenaBytes;   // SDRAM per lane (C3: taken in init only), the most any registered engine asks for
-    for (int i = 0; i < engines::count(); ++i) if (engines::at(i)->arenaBytes > arena) arena = engines::at(i)->arenaBytes;
+    (void)lean::pdTables();   // built here: the first PRISM PD note would compute 2,049 sines in the audio interrupt
+    uint32_t arena = 0;   // SDRAM per lane (C3: taken in init only), the most any registered engine asks for
+    for (int i = 0; i < engines::count(); ++i)
+        if (engines::at(i)->arenaBytes > arena) arena = engines::at(i)->arenaBytes;
     for (int i = 0; i < cap::kLanes; ++i) {
         Lane& L = lanes_[i];
         L.host = this;
         L.index = i;
-        delete[] static_cast<unsigned char*>(L.arena);   // a second init (a host test) replaces, not leaks
+        delete[] static_cast<unsigned char*>(L.arena);   // a second init (a host test) replaces it
         L.arena = arena ? new unsigned char[arena] : nullptr;
         arenaBytes_ = arena;
-        L.ctx = engines::HitCtx{sampleRate, tables, samples, L.arena, banks_};
+        L.ctx = engines::HitCtx{sampleRate, nullptr, samples, L.arena, banks_};
         colour::reset(L.cs);
         endFade(L);
         L.heard = false;
@@ -46,25 +47,49 @@ DBOY_COLD void EngineLanes::init(float sampleRate, VoicePool* pool, const Shared
     for (Locked& k : locked_) k.lane = -1;
 }
 
-void EngineLanes::bind(int lane, core::UnitId engine, const int16_t* values, const int16_t* colourValues, int voices, uint32_t gen) {
+void EngineLanes::bind(int lane, core::UnitId engine, const int16_t* values, const int16_t* colourValues, int voices,
+                       uint32_t gen) {
     Lane& L = lanes_[lane];
-    if (!L.d && L.id == engine && L.compiled && L.gen == gen) { L.values = values; L.colourValues = colourValues; return; }   // a silent or sampler lane as it was: no lookup
+    // as it was: no lookup
+    if (!L.d && L.id == engine && L.compiled && L.gen == gen) {
+        L.values = values;
+        L.colourValues = colourValues;
+        return;
+    }
     const EngineDesc* d = engines::find(engine);
-    if (!d) { bindSilent(lane, engine, values, colourValues, gen); return; }
+    if (!d) {
+        bindSilent(lane, engine, values, colourValues, gen);
+        return;
+    }
     bind(lane, d, values, colourValues, voices, gen);
 }
 
-void EngineLanes::bindSilent(int lane, core::UnitId engine, const int16_t* values, const int16_t* colourValues, uint32_t gen) {
-    Lane& L = lanes_[lane];   // the id is kept so a later bind of the same id changes nothing; COLOUR still compiles (a tail may ring)
-    if (L.id != engine || L.d) { stopAll(lane); L.id = engine; L.d = nullptr; L.compiled = false; }
+void EngineLanes::bindSilent(int lane, core::UnitId engine, const int16_t* values, const int16_t* colourValues,
+                             uint32_t gen) {
+    // the id is kept, so binding it again changes nothing; COLOUR still compiles (a tail may ring)
+    Lane& L = lanes_[lane];
+    if (L.id != engine || L.d) {
+        stopAll(lane);
+        L.id = engine;
+        L.d = nullptr;
+        L.compiled = false;
+    }
     L.values = values;
     L.colourValues = colourValues;
-    if (L.gen != gen || !L.compiled) { L.gen = gen; compile(L); }
+    if (L.gen != gen || !L.compiled) {
+        L.gen = gen;
+        compile(L);
+    }
 }
 
-void EngineLanes::bind(int lane, const EngineDesc* d, const int16_t* values, const int16_t* colourValues, int voices, uint32_t gen) {
+void EngineLanes::bind(int lane, const EngineDesc* d, const int16_t* values, const int16_t* colourValues, int voices,
+                       uint32_t gen) {
     Lane& L = lanes_[lane];
-    if (d->arenaBytes > arenaBytes_) { bindSilent(lane, d->id, values, colourValues, gen); return; }   // more arena than init took: never a write past it
+    // it would write past its arena
+    if (d->arenaBytes > arenaBytes_) {
+        bindSilent(lane, d->id, values, colourValues, gen);
+        return;
+    }
     const core::UnitId engine = d->id;
     if (engine != L.id || L.d != d || !L.compiled) {
         if (engine != L.id || L.d != d) stopAll(lane);
@@ -81,25 +106,33 @@ void EngineLanes::bind(int lane, const EngineDesc* d, const int16_t* values, con
     compile(L);
 }
 
-// COLOUR's patch is about to change: what plays now goes into a free fade, if the lane is heard and there is one (else the change steps).
+// Before a change of COLOUR's patch: a heard lane keeps the old one in a free fade (none free: the change steps).
 colour::Fade* EngineLanes::keepColour(Lane& L) {
     if (!L.heard || L.fade >= 0 || (L.d && !sounding(L.index))) return nullptr;
     for (colour::Fade& f : fade_)
-        if (!f.left) { f.was = L.cp; f.pan = L.pan(); return &f; }
+        if (!f.left) {
+            f.was = L.cp;
+            f.pan = L.pan();
+            return &f;
+        }
     return nullptr;
 }
 
-void EngineLanes::fadeColour(Lane& L, colour::Fade* f) {   // it has changed
+void EngineLanes::fadeColour(Lane& L, colour::Fade* f) {   // after the change
     if (!f || colour::same(f->was, f->pan, L.cp, L.pan())) return;
-    if (!L.d && !f->was.parts && !L.cp.parts) return;   // (a sampler lane's plain gain: its host glides it)
+    if (!L.d && !f->was.parts && !L.cp.parts) return;   // a sampler lane's plain gain: its host glides it
     L.fade = (int8_t)(f - fade_);
     colour::begin(*f, L.cs, L.cp);
 }
 
 void EngineLanes::fading(Lane& L, const float* inL, const float* inR, float* l, float* r, int n) {
     colour::Fade& f = fade_[L.fade];
-    if (inL) colour::processFade(f, L.cs, L.cp, !L.colourValues || faderOutside_ ? L.gain : 1.0f, sr_, inL, inR, l, r, n);
-    else { f.left = 0; colour::process(L.cs, L.cp, sr_, nullptr, nullptr, l, r, n); }
+    if (inL)
+        colour::processFade(f, L.cs, L.cp, !L.colourValues || faderOutside_ ? L.gain : 1.0f, sr_, inL, inR, l, r, n);
+    else {
+        f.left = 0;
+        colour::process(L.cs, L.cp, sr_, nullptr, nullptr, l, r, n);
+    }
     if (!f.left) L.fade = -1;
 }
 
@@ -109,11 +142,11 @@ void EngineLanes::compile(Lane& L) {
     L.stale = L.d && L.values;
     if (L.stale) {
         if (!(L.d->flags & engines::kDearCompile)) freshen(L);
-        else if (!L.compiled) memset(L.base.b, 0, L.d->patchBytes);   // (it may be asked its cost before its turn: not from another engine's patch)
+        else if (!L.compiled) memset(L.base.b, 0, L.d->patchBytes);   // cost() may be asked before its turn
     }
     if (L.colourValues) {
         layColour(L, ~0u);
-    } else {   // no COLOUR here (the instrument applies the sound's level and sends itself): a plain gain
+    } else {   // a plain gain: the instrument applies LEVEL and sends
         L.cp = colour::Patch{};
         L.cp.gainL = L.cp.gainR = L.gain;
     }
@@ -122,7 +155,7 @@ void EngineLanes::compile(Lane& L) {
 }
 
 void EngineLanes::layColour(Lane& L, uint32_t moved) {
-    if (faderOutside_) {   // COLOUR at 0 dB: the sound's LEVEL is the instrument's fader, after the amp
+    if (faderOutside_) {   // the sound's LEVEL is the instrument's fader, after the amp
         int16_t v[colour::kParams];
         for (int i = 0; i < colour::kParams; ++i) v[i] = L.colourValues[i];
         v[colour::LEVEL] = 0;
@@ -141,8 +174,9 @@ void EngineLanes::layColour(Lane& L, uint32_t moved) {
 
 DBOY_COLD void EngineLanes::moveTo(Lane& L, float filter, float level, float pan) {
     if (!L.compiled || !L.colourValues) return;
-    // FILTER: halfway there each block, by at most kSweepStep (a filter thrown further at once spits out what it held), and it lets go once home
-    const float to = filter * colour::kSweepOct, next = L.cs.sweep + lean::fclamp((to - L.cs.sweep) * 0.5f, -kSweepStep, kSweepStep);
+    // FILTER: halfway there each block, by at most kSweepStep (a filter thrown further spits out what it held)
+    const float to = filter * colour::kSweepOct,
+                next = L.cs.sweep + lean::fclamp((to - L.cs.sweep) * 0.5f, -kSweepStep, kSweepStep);
     L.cs.sweep = to == 0.0f && fabsf(next) < 0.01f ? 0.0f : next;
     const bool swept = to != 0.0f || L.cs.sweep != 0.0f;
     if (swept != L.swept) {
@@ -151,9 +185,10 @@ DBOY_COLD void EngineLanes::moveTo(Lane& L, float filter, float level, float pan
         layColour(L, 0);
         fadeColour(L, kept);
     }
-    // LEVEL and PAN: COLOUR gives its pan up to the gains here, and takes it back once they rest on the knob. Never during a cross-fade: its old
-    // patch has the pan as it was
-    const float knob = (float)L.colourValues[colour::PAN] * 0.001f, at = lean::fclamp(knob + pan, -1.0f, 1.0f), g = 1.0f + level;
+    // LEVEL and PAN: COLOUR hands its pan to these gains until they rest on the knob. Never during a cross-fade: its
+    // old patch has the pan as it was
+    const float knob = (float)L.colourValues[colour::PAN] * 0.001f, at = lean::fclamp(knob + pan, -1.0f, 1.0f),
+                g = 1.0f + level;
     const float toL = g * (at > 0.0f ? 1.0f - at : 1.0f), toR = g * (at < 0.0f ? 1.0f + at : 1.0f);
     const bool home = level == 0.0f && pan == 0.0f && !L.outside;
     if (!L.swayed) {
@@ -175,16 +210,21 @@ DBOY_COLD void EngineLanes::moveTo(Lane& L, float filter, float level, float pan
     }
 }
 
-// RESO: halfway there each block, as FILTER
+// RESO: halfway there each block
 DBOY_COLD void EngineLanes::ring(Lane& L, float reso) {
-    const float next = 0.5f * (L.cs.ring + lean::fastExp2(4.0f * reso));   // count-ok: the knob's four octaves of Q
+    const float next = 0.5f * (L.cs.ring + lean::fastExp2(4.0f * reso));   // four octaves of Q
     L.cs.ring = reso == 0.0f && fabsf(next - 1.0f) < 0.01f ? 1.0f : next;
 }
 
 bool EngineLanes::fader(int lane, int n, bool silent, fx::lane::Pan& p) {
     Lane& L = lanes_[lane];
     if (!L.outside || !L.swayed) return false;
-    if (silent) { L.swayL = L.swayToL; L.swayR = L.swayToR; L.swayLeft = 0; return false; }
+    if (silent) {
+        L.swayL = L.swayToL;
+        L.swayR = L.swayToR;
+        L.swayLeft = 0;
+        return false;
+    }
     p.l = L.swayL;
     p.r = L.swayR;
     const float k = n < L.swayLeft ? (float)n / (float)L.swayLeft : 1.0f;
@@ -196,8 +236,8 @@ bool EngineLanes::fader(int lane, int n, bool silent, fx::lane::Pan& p) {
 
 void EngineLanes::sway(Lane& L, const float* inL, const float* inR, float* l, float* r, int n) {
     if (L.outside) return plain(L, inL, inR, l, r, n);
-    const bool bare = inL && L.fade < 0 && colour::bare(L.cp);   // nothing in COLOUR but its gain: the input itself, no pass of its own
-    if (!inL && L.fade < 0 && !colour::ringing(L.cs)) {   // silent: the gains are there when it sounds again
+    const bool bare = inL && L.fade < 0 && colour::bare(L.cp);   // only gain in COLOUR
+    if (!inL && L.fade < 0 && !colour::ringing(L.cs)) {   // silent: jump to the goal
         L.swayL = L.swayToL;
         L.swayR = L.swayToR;
         L.swayLeft = 0;
@@ -219,15 +259,22 @@ void EngineLanes::sway(Lane& L, const float* inL, const float* inR, float* l, fl
         const int glide = L.swayLeft < m ? L.swayLeft : m;
         float gl = L.swayL * cut, gr = L.swayR * cut;
         if (glide) {
-            const float k = 1.0f / (float)L.swayLeft, dl = (L.swayToL - L.swayL) * k, dr = (L.swayToR - L.swayR) * k, cl = dl * cut, cr = dr * cut;
-            for (int i = 0; i < glide; ++i) { l[off + i] += xl[i] * (gl += cl); r[off + i] += xr[i] * (gr += cr); }
+            const float k = 1.0f / (float)L.swayLeft, dl = (L.swayToL - L.swayL) * k, dr = (L.swayToR - L.swayR) * k,
+                        cl = dl * cut, cr = dr * cut;
+            for (int i = 0; i < glide; ++i) {
+                l[off + i] += xl[i] * (gl += cl);
+                r[off + i] += xr[i] * (gr += cr);
+            }
             L.swayLeft -= glide;
             L.swayL = L.swayLeft ? L.swayL + dl * (float)glide : L.swayToL;
             L.swayR = L.swayLeft ? L.swayR + dr * (float)glide : L.swayToR;
             gl = L.swayL * cut;
             gr = L.swayR * cut;
         }
-        for (int i = glide; i < m; ++i) { l[off + i] += xl[i] * gl; r[off + i] += xr[i] * gr; }
+        for (int i = glide; i < m; ++i) {
+            l[off + i] += xl[i] * gl;
+            r[off + i] += xr[i] * gr;
+        }
     }
 }
 
@@ -240,10 +287,14 @@ void EngineLanes::freshen(Lane& L) {
 }
 
 float EngineLanes::settleChanges() {
-    paused_ = !paused_ && changes_ > 2.0f * kChangeUnits;   // several moved at once: that block has enough to do (never two in a row, or a steady movement would keep them waiting)
+    // several moved: enough for this block. Never two in a row, or a steady movement keeps them waiting
+    paused_ = !paused_ && changes_ > 2.0f * kChangeUnits;
     for (int i = 0; !paused_ && i < cap::kLanes; ++i) {
         turn_ = turn_ + 1 < cap::kLanes ? turn_ + 1 : 0;
-        if (lanes_[turn_].stale) { freshen(lanes_[turn_]); break; }
+        if (lanes_[turn_].stale) {
+            freshen(lanes_[turn_]);
+            break;
+        }
     }
     const float u = changes_;
     changes_ = 0.0f;
@@ -268,7 +319,8 @@ void EngineLanes::shed(int lane, uint16_t engineMask, uint16_t colourMask) {
 }
 
 int EngineLanes::freeLocked() const {
-    for (int k = 0; k < cap::kVoices; ++k) if (locked_[k].lane < 0) return k;
+    for (int k = 0; k < cap::kVoices; ++k)
+        if (locked_[k].lane < 0) return k;
     return -1;
 }
 
@@ -276,7 +328,8 @@ void EngineLanes::unlock(Lane& L, Slot& s) {
     const int8_t k = s.patch;
     if (k < 0) return;
     s.patch = -1;
-    for (const Slot& o : L.slots) if (o.v && o.patch == k) return;   // (a kept one its other notes still play)
+    for (const Slot& o : L.slots)
+        if (o.v && o.patch == k) return;   // another note still plays it
     locked_[k].lane = -1;
     if (L.shared == k) L.shared = -1;
 }
@@ -289,7 +342,7 @@ DBOY_COLD void EngineLanes::keepPatch(int lane) {
         if (!s.v || s.patch >= 0) continue;
         if (k < 0) {
             k = freeLocked();
-            if (k < 0) return;   // (never: a patch is held by a voice, and this one holds none)
+            if (k < 0) return;   // never: a patch is held by a voice, and this one holds none
             locked_[k].p = L.base;
             locked_[k].lane = (int8_t)lane;
             locked_[k].gen = L.gen;
@@ -308,23 +361,26 @@ void EngineLanes::drop(int lane, int slot, bool giveBack) {
     --lanes_[lane].voices;
 }
 
-void EngineLanes::stopAll(int lane) { for (int j = 0; j < cap::kLaneVoices; ++j) drop(lane, j, true); }
+void EngineLanes::stopAll(int lane) {
+    for (int j = 0; j < cap::kLaneVoices; ++j) drop(lane, j, true);
+}
 
 DBOY_COLD void EngineLanes::leave(int lane, float l, float r) {
     Lane& L = lanes_[lane];
     stopAll(lane);
     endFade(L);
-    colour::reset(L.cs);   // (its tail is in that last sample)
+    colour::reset(L.cs);   // its tail is in that last sample
     L.heard = false;
     L.restL = l;
     L.restR = r;
     L.rest = l != 0.0f || r != 0.0f ? kRest : 0;
 }
 
-// An engine's voice whose sound is no number, or 60 dB over full scale (a filter gone, not a level turned up), would ring so for good: some engines
-// keep what rings for the next note, and with the shared effects asleep nothing stands between a lane and the output. Where a filter is gone the
-// block's last sample is too, so render() looks at that one. The lane's voices go back to the pool, which zeroes the one the next note takes, and
-// the block is silent before COLOUR hears it.
+// An engine's voice whose sound is no number, or 60 dB over full scale (a filter gone, not a level turned up), would
+// ring so for good: some engines keep what rings for the next note, and with the shared effects asleep nothing stands
+// between a lane and the output. Where a filter is gone the block's last sample is too, so render() looks at that one.
+// The lane's voices go back to the pool, which zeroes the one the next note takes, and the block is silent before
+// COLOUR hears it.
 __attribute__((noinline)) void EngineLanes::endGone(Lane& L, float* l, float* r) {
     ++goneEnded_;
     stopAll(L.index);
@@ -333,8 +389,11 @@ __attribute__((noinline)) void EngineLanes::endGone(Lane& L, float* l, float* r)
 }
 
 __attribute__((noinline)) void EngineLanes::playRest(Lane& L, float* l, float* r, int n) {
-    if (L.after < kTailWorth) { L.rest = 0; return; }
-    const float k = 1.0f / ((float)kRest * L.after);   // (the new sound's fader is on already)
+    if (L.after < kTailWorth) {
+        L.rest = 0;
+        return;
+    }
+    const float k = 1.0f / ((float)kRest * L.after);   // the new sound's fader is on already
     for (int i = 0; i < n && L.rest > 0; ++i) {
         const float g = (float)--L.rest * k;
         l[i] += L.restL * g;
@@ -345,20 +404,19 @@ __attribute__((noinline)) void EngineLanes::playRest(Lane& L, float* l, float* r
 void EngineLanes::endAll(int lane) {
     for (int j = 0; j < cap::kLaneVoices; ++j) {
         void* v = lanes_[lane].slots[j].v;
-        if (v && !pool_->end(v)) drop(lane, j, true);   // (every fade busy: it stops dead)
+        if (v && !pool_->end(v)) drop(lane, j, true);   // every fade busy: it stops dead
     }
 }
 
 const engines::EngineDesc* EngineLanes::compileSpare(int lane, const int16_t* values) {
     Lane& L = lanes_[lane];
-    L.shared = -1;   // (what the last chord plays is no copy of the next one's)
-    const engines::EngineDesc* d = L.d;   // (read once: the interrupt may rebind the lane meanwhile)
+    L.shared = -1;   // the last chord's copy is not the next one's
+    const engines::EngineDesc* d = L.d;   // read once: the interrupt may rebind the lane meanwhile
     if (d) d->compile(values, L.ctx, spare_[lane].b);
     return d;
 }
 
-// The slot the lane gives up first, by StealRank (audio/VoicePool.h: the quietest falling voice, else the quietest held one), or -1 with nothing
-// sounding; n: how many sound.
+// By StealRank; -1 with nothing sounding; n: how many sound.
 int EngineLanes::firstToLose(const Lane& L, int& n) const {
     int pick = -1;
     n = 0;
@@ -368,17 +426,19 @@ int EngineLanes::firstToLose(const Lane& L, int& n) const {
         const Slot& s = L.slots[j];
         if (!s.v) continue;
         ++n;
-        if (L.d->flags & engines::kOneObject) return j;   // (one voice: nothing to rank)
+        if (L.d->flags & engines::kOneObject) return j;   // one voice: nothing to rank
         const StealRank k = StealRank::of(s.held, falls, L.d->level ? L.d->level(s.v) : 1.0f, s.order);
-        if (pick < 0 || k.before(best)) { pick = j; best = k; }
+        if (pick < 0 || k.before(best)) {
+            pick = j;
+            best = k;
+        }
     }
     return pick;
 }
 
-// A chord lane's released note rings out in a voice no lane needs, over the lane's VOICES (which count the notes played, and what the governor
-// leaves it): cut at the next chord, a pad's tail never lasted longer than the gap. A lane of one voice stays mono: its next note takes the
-// last one over. A tail under kTailWorth, or one chord more than VOICES, is not worth a voice; the last kSpareVoices stay free for new notes,
-// and the tails lent in a block cost no more than the room the host left (setTailRoom).
+// A chord lane's released note may ring on in a voice no lane needs, over VOICES. Not in a lane of one (it stays mono),
+// under kTailWorth, or more than a chord over. kSpareVoices stay free for new notes; a block's tails cost at most
+// setTailRoom's units.
 bool EngineLanes::lendTail(const Lane& L, int pick, int sounding) {
     const Slot& s = L.slots[pick];
     if (L.cap < 2 || (L.d->flags & engines::kOneObject) || s.held || L.voiceLevel(s.v) < kTailWorth) return false;
@@ -401,25 +461,25 @@ bool EngineLanes::trimOne() {
 int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* locked, bool spare) {
     Lane& L = lanes_[lane];
     if (!L.d) return kNoVoice;
-    // the slot: a kOneObject engine re-strikes the one it has; at the lane's VOICES the first to lose is taken in place
+    // a kOneObject engine re-strikes its one slot; at VOICES the first to lose is taken in place
     int n = 0, pick = firstToLose(L, n);
     bool restrike = pick >= 0 && ((L.d->flags & engines::kOneObject) || n >= L.cap);
     if (restrike && lendTail(L, pick, n)) restrike = false;   // the tail rings on, the note takes a spare voice
     if (!restrike) {
         pick = -1;
-        for (int j = 0; j < cap::kLaneVoices && pick < 0; ++j) if (!L.slots[j].v) pick = j;
+        for (int j = 0; j < cap::kLaneVoices && pick < 0; ++j)
+            if (!L.slots[j].v) pick = j;
         if (pick < 0) return kNoVoice;
-        bool foreign = false;
-        void* v = pool_->acquire(&L, pick, &foreign);
+        void* v = pool_->acquire(&L, pick);
         int own = -1;
         if (!v) {
             v = pool_->victim(&L, own);
             if (!v) return kNoVoice;
-            if (own >= 0) pick = own;   // one of this lane's: taken in place, as a re-strike
-            else pool_->give(v, &L, pick, &foreign);
+            if (own >= 0) pick = own;   // this lane's own: taken in place
+            else pool_->give(v, &L, pick);
         }
         if (own < 0) {
-            memset(v, 0, L.d->voiceBytes);   // C3: the pool zeroes a voice when it binds it to an engine; all-zero is idle for every engine
+            memset(v, 0, L.d->voiceBytes);   // C3: a voice is zeroed when bound to an engine
             L.slots[pick].v = v;
             L.taken |= 1u << pick;
             ++L.voices;
@@ -427,17 +487,17 @@ int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* l
     }
     Slot& s = L.slots[pick];
     unlock(L, s);
-    if (locked || spare) {   // the note's own patch; with every one taken (each voice holds one) it plays the lane's
-        const bool same = spare && L.shared >= 0 && L.sharedShed == L.shedEngine;   // the chord's note before this one brought it in
+    if (locked || spare) {   // with no patch free it plays the lane's
+        // an earlier note of the chord copied it
+        const bool same = spare && L.shared >= 0 && L.sharedShed == L.shedEngine;
         const int k = same ? L.shared : freeLocked();
         if (same) s.patch = (int8_t)k;
         else if (k >= 0) {
-            if (spare) {   // made a step ahead (P11)
+            if (spare) {   // made a step ahead
                 memcpy(locked_[k].p.b, spare_[lane].b, L.d->patchBytes);
                 L.shared = (int8_t)k;
                 L.sharedShed = L.shedEngine;
-            }
-            else L.d->compile(locked, L.ctx, locked_[k].p.b);
+            } else L.d->compile(locked, L.ctx, locked_[k].p.b);
             if (L.shedEngine && L.d->shed) L.d->shed(locked_[k].p.b, L.shedEngine);
             locked_[k].lane = (int8_t)lane;
             locked_[k].gen = L.gen;
@@ -451,19 +511,20 @@ int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* l
     memset(moves_[s.at].apart, 0, sizeof moves_[s.at].apart);
     slides_[s.at] = Slide();
     pool_->touch(s.v);
-    // DRIFT (design L22): the hit's own level, pitch and tone, drawn here around the engine, never inside it. At 0 no draw is made.
+    // DRIFT is drawn around the engine, never inside it. At 0 no draw is made.
     core::NoteEvent e = ev;
     colour::Drift dr;
     if (L.cp.drift > 0.0f) {
         const core::Tick t = ev.origin == core::Origin::Live ? (core::Tick)L.clock : ev.tick;
         const uint8_t ln = (uint8_t)lane;
         namespace pur = core::purpose;
-        dr = colour::drift(L.cp, core::rnd(seed_, ln, t, pur::DriftLevel), core::rnd(seed_, ln, t, pur::DriftPitch), core::rnd(seed_, ln, t, pur::DriftTone));
+        dr = colour::drift(L.cp, core::rnd(seed_, ln, t, pur::DriftLevel), core::rnd(seed_, ln, t, pur::DriftPitch),
+                           core::rnd(seed_, ln, t, pur::DriftTone));
         const int c = e.detune + dr.cents;
         e.detune = (int8_t)(c > 127 ? 127 : c < -128 ? -128 : c);
     }
     L.d->start(s.v, patchOf(L, s), e, L.ctx);
-    endFade(L);   // (a hit takes its step's values as they are)
+    endFade(L);   // a hit takes its step's values as they are
     colour::hit(L.cs, L.cp, (float)ev.vel / 127.0f, dr);
     return (int32_t)((uint32_t)pick << 24 | (s.order & 0xFFFFFFu));
 }
@@ -471,7 +532,8 @@ int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* l
 void EngineLanes::drift(int lane, core::Tick t, float amount, colour::Drift& d, uint32_t& rStart) const {
     namespace pur = core::purpose;
     const uint8_t ln = (uint8_t)lane;
-    d = colour::drift(amount, core::rnd(seed_, ln, t, pur::DriftLevel), core::rnd(seed_, ln, t, pur::DriftPitch), core::rnd(seed_, ln, t, pur::DriftTone));
+    d = colour::drift(amount, core::rnd(seed_, ln, t, pur::DriftLevel), core::rnd(seed_, ln, t, pur::DriftPitch),
+                      core::rnd(seed_, ln, t, pur::DriftTone));
     rStart = core::rnd(seed_, ln, t, pur::DriftStart);
 }
 
@@ -502,7 +564,7 @@ bool EngineLanes::slide(int lane, int32_t handle, int semis, float seconds) {
     return true;
 }
 
-// The lane's glides, a segment on. Even in pitch but for its two ends, which are rounded.
+// The ends are rounded.
 void EngineLanes::slideOn(Lane& L) {
     L.slides = false;
     for (const Slot& s : L.slots) {
@@ -530,7 +592,7 @@ engines::ModIn EngineLanes::modOf(const Lane& L, const Slot& s) const {
 }
 
 void EngineLanes::renderVoices(Lane& L, float* l, float* r, int n) {
-    // one engine call per distinct patch: the base first, then each locked patch the lane's voices hold; and one per note a mover moves by itself
+    // one engine call per set of notes that share a patch and move alike
     int calls = 0;
     void* vs[cap::kLaneVoices];
     int8_t at[cap::kLaneVoices];
@@ -539,27 +601,32 @@ void EngineLanes::renderVoices(Lane& L, float* l, float* r, int n) {
         int nv = 0;
         for (uint32_t t = left; t; t &= t - 1) {
             const int k = __builtin_ctz(t);
-            if (alike(L, L.slots[k], s)) { vs[nv] = L.slots[k].v; at[nv++] = (int8_t)k; left &= ~(1u << k); }
+            if (alike(L, L.slots[k], s)) {
+                vs[nv] = L.slots[k].v;
+                at[nv++] = (int8_t)k;
+                left &= ~(1u << k);
+            }
         }
-        const uint32_t alive = L.parted || L.slides ? L.d->render(vs, nv, patchOf(L, s), modOf(L, s), l, r, n) : L.d->render(vs, nv, patchOf(L, s), L.mod, l, r, n);
+        const uint32_t alive = L.parted || L.slides ? L.d->render(vs, nv, patchOf(L, s), modOf(L, s), l, r, n)
+                                                    : L.d->render(vs, nv, patchOf(L, s), L.mod, l, r, n);
         ++calls;
         for (int i = 0; i < nv; ++i)
-            if (!((alive >> i) & 1)) drop(L.index, at[i], true);   // its tail has ended: back to the pool
+            if (!((alive >> i) & 1)) drop(L.index, at[i], true);   // its tail has ended
     }
     L.calls = (uint8_t)calls;
 }
 
 void EngineLanes::render(int lane, float* l, float* r, int n) {
     Lane& L = lanes_[lane];
-    if (L.slides && n > kGlide) {   // a glide's pitch moves on this finer grid
+    if (L.slides && n > kGlide) {   // a glide's pitch moves on this grid
         render(lane, l, r, kGlide);
         return render(lane, l + kGlide, r + kGlide, n - kGlide);
     }
-    pool_->playFades(&L, l, r, n);   // a voice the pool took from this lane fades out first
+    pool_->playFades(&L, l, r, n);   // voices the pool took from this lane
     if (L.rest) playRest(L, l, r, n);
     if (!L.d || sounding(lane) == 0) {
         colour(L, nullptr, nullptr, l, r, n);   // only while its own tail rings
-        L.clock += (uint32_t)n;   // the lane's time moves on with nothing sounding (an engine's free-running state catches up from it)
+        L.clock += (uint32_t)n;   // in silence too: a free-running engine catches up from it
         return;
     }
     float bl[kSeg], br[kSeg];
@@ -570,7 +637,7 @@ void EngineLanes::render(int lane, float* l, float* r, int n) {
     if (L.slides) slideOn(L);
     renderVoices(L, bl, mono ? nullptr : br, n);
     if (!(fabsf(bl[n - 1]) < kGone && (mono || fabsf(br[n - 1]) < kGone))) endGone(L, bl, mono ? nullptr : br);
-    colour::level(L.cs, bl, mono ? nullptr : br, n);   // DRIFT's level (a test while it rests at 1)
+    colour::level(L.cs, bl, mono ? nullptr : br, n);   // DRIFT's level
     colour(L, bl, mono ? nullptr : br, l, r, n);
     L.clock += (uint32_t)n;
 }
@@ -588,7 +655,8 @@ float EngineLanes::cost(int lane) const {
 }
 
 bool EngineLanes::Lane::voiceHeld(const void* voice) const {
-    for (const Slot& s : slots) if (s.v == voice) return s.held;
+    for (const Slot& s : slots)
+        if (s.v == voice) return s.held;
     return false;
 }
 
@@ -598,7 +666,8 @@ float EngineLanes::Lane::voiceLevel(const void* voice) const {
 
 void EngineLanes::Lane::fadeVoice(void* voice, float* l, float* r, int frames) {
     const Slot* s = nullptr;
-    for (const Slot& x : slots) if (x.v == voice) s = &x;
+    for (const Slot& x : slots)
+        if (x.v == voice) s = &x;
     if (!s || !d) return;
     const bool mono = (d->flags & engines::kMono) != 0;
     void* vs[1] = {voice};
@@ -607,7 +676,9 @@ void EngineLanes::Lane::fadeVoice(void* voice, float* l, float* r, int frames) {
         const int m = frames - i < kSeg ? frames - i : kSeg;
         d->render(vs, 1, host->patchOf(*this, *s), m1, l + i, mono ? nullptr : r + i, m);
     }
-    if (mono) for (int i = 0; i < frames; ++i) r[i] += l[i];   // (the fade buffers start at zero: r is the mono voice again)
+    // (the fade buffers start at zero: r is the mono voice again)
+    if (mono)
+        for (int i = 0; i < frames; ++i) r[i] += l[i];
 }
 
-}  // namespace audio
+}   // namespace audio

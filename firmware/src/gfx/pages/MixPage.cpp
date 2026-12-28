@@ -13,43 +13,58 @@
 #include "gfx/scenes/Theatre.h"
 #include "views/WorldView.h"
 
-// The pages beside MIX (app/modes/MixPages.h): what is done to every lane, each as a place edge to edge under its title.
+// The pages beside MIX (app/modes/MixPages.h).
 namespace gfx::page {
 
 namespace {
 constexpr uint32_t kGold = MixPages::kEverything;
-constexpr uint32_t kEqKey = 0x4d45u << 8, kCompKey = 0x4d43u << 8, kPumpKey = 0x4d50u << 8;   // whose picture gfx::Heard keeps
+// whose picture gfx::Heard keeps
+constexpr uint32_t kEqKey = 0x4d45u << 8, kCompKey = 0x4d43u << 8, kPumpKey = 0x4d50u << 8;
 
 void easedPunch(const Ui& ui, int16_t v[kPunchValues]) {
     memcpy(v, ui.project().fx.punch, sizeof(int16_t) * kPunchValues);
     ui.easedFx(v, kPunchValues, FX_PUNCH);
 }
 
-// The mix's filter as that page's knobs say it: MODEL, CUTOFF, RESO, DRIVE (gfx/scenes/Beach.cpp)
+// The mix's filter as gfx/scenes/Beach.cpp's knobs: MODEL, CUTOFF, RESO, DRIVE.
 void beachOf(const int16_t mix[kPunchValues], int16_t v[cap::kSoundParams]) {
-    constexpr float kLeast = 0.5f, kMost = 14.0f, kTop = 127.0f;   // what its RESO goes through
-    const FilterShape s(fx::punchFilter(punchAmount(mix[kPunchAmount])), scenes::nearest((float)fxReal(fxDef(FX_PUNCH, kPunchReso), mix[kPunchReso]) * 10.0f));
-    v[0] = s.highPass ? 2 : 0;   // count-ok: its models, low pass and high pass
+    constexpr float kLeast = 0.5f, kMost = 14.0f, kTop = 127.0f;
+    const FilterShape s(fx::punchFilter(punchAmount(mix[kPunchAmount])),
+                        scenes::nearest((float)fxReal(fxDef(FX_PUNCH, kPunchReso), mix[kPunchReso]) * 10.0f));
+    v[0] = s.highPass ? 2 : 0;   // its models, low pass and high pass
     while (v[1] < (int)kTop && cutHz(v[1]) < s.hz) ++v[1];
-    v[2] = (int16_t)clampi(scenes::nearest((s.q - kLeast) * kTop / kMost), 0, (int)kTop);   // count-ok: RESO
-    v[3] = mix[kPunchDrive];   // count-ok: DRIVE, the fire
+    v[2] = (int16_t)clampi(scenes::nearest((s.q - kLeast) * kTop / kMost), 0, (int)kTop);
+    v[3] = mix[kPunchDrive];
 }
 
-// FILTER is the curve as a wave that comes in, the sampler's own FILTER scene on the mix's values
 void drawFilter(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     int16_t mix[kPunchValues], v[cap::kSoundParams] = {};
     easedPunch(ui, mix);
-    if (mix[kPunchModel]) { drawPunched(cv, f, mix, kGold, 0); return; }
+    if (mix[kPunchModel]) {
+        drawPunched(cv, f, mix, kGold, 0);
+        return;
+    }
     beachOf(mix, v);
-    const HitFaceIn in{core::unit::Sampler, v, f.plays, f.sounding, f.hitAgeMs, kGold, &ui.samples(), f.turnMs, f.turnWay, f.moves, views::backdropOf(core::unit::Sampler + kCast)};
-    scenes::beachMix(cv, in, kGold, (float)mix[kPunchBits] / 127.0f, (float)mix[kPunchRate] / 127.0f, lowHz(kPunchKeepLow, mix[kPunchKeepLow]), (float)mix[kPunchGritMix] / 127.0f);
+    const HitFaceIn in{core::unit::Sampler,
+                       v,
+                       f.plays,
+                       f.sounding,
+                       f.hitAgeMs,
+                       kGold,
+                       &ui.samples(),
+                       f.turnMs,
+                       f.turnWay,
+                       f.moves,
+                       views::backdropOf(core::unit::Sampler + kCast)};
+    scenes::beachMix(cv, in, kGold, (float)mix[kPunchBits] / 127.0f, (float)mix[kPunchRate] / 127.0f,
+                     lowHz(kPunchKeepLow, mix[kPunchKeepLow]), (float)mix[kPunchGritMix] / 127.0f);
 }
 
-// A lane as it sounds now, dB: from its meter (it stands after the fader)
+// dB, from its meter (it stands after the fader)
 constexpr float kUnheard = -90.0f;
 float laneDb(const UiFrameState& f, int lane) { return 20.0f * log10f(f.level[lane] + 1e-5f); }
 
-// EQ, the long pool: the picked lane's jets in front, in its colour, and everything's behind them
+// The picked lane's jets in front, everything's behind them.
 void drawEq(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     const int me = ui.sel();
     int16_t v[kPunchValues];
@@ -73,13 +88,17 @@ void drawEq(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     e.all[0] -= tilt, e.all[theatre::kTones - 1] += tilt, e.lane[0] -= leans, e.lane[theatre::kTones - 1] += leans;
     e.allCut = lowHz(kPunchLowCut, v[kPunchLowCut]);
     e.allMono = lowHz(kPunchMonoLow, v[kPunchMonoLow]);
-    e.laneCut = own[engines::colour::LOW_CUT] > 20 ? (float)own[engines::colour::LOW_CUT] : 0.0f;   // count-ok: the foot of the knob
+    // the foot of the knob
+    e.laneCut = own[engines::colour::LOW_CUT] > 20 ? (float)own[engines::colour::LOW_CUT] : 0.0f;
     e.laneWide = (float)own[engines::colour::WIDTH] * 0.01f;
     e.allMeet = meetOf(v);
     e.laneMeet = meetOf(ui.project().sounds[me]);
-    static constexpr int8_t kPart[] = {0, 1, 2, -1, 0, -1, 2, -1};   // count-ok: the part each of its knobs is about, a level's or the frequency's under it
-    if (f.active >= 0 && kPart[f.active] >= 0) e.turned = (ui.wholeMix() != ui.mixPages().over() ? theatre::kTones : 0) + kPart[f.active];
-    scenes::fountains(cv, Heard(kEqKey + (uint32_t)me, f.nowMs, heard ? in : nullptr, nullptr, f.tp.playing), ten, e, f.moves);
+    // the part each of its knobs is about, a level's or the frequency's under it
+    static constexpr int8_t kPart[] = {0, 1, 2, -1, 0, -1, 2, -1};
+    if (f.active >= 0 && kPart[f.active] >= 0)
+        e.turned = (ui.wholeMix() != ui.mixPages().over() ? theatre::kTones : 0) + kPart[f.active];
+    scenes::fountains(cv, Heard(kEqKey + (uint32_t)me, f.nowMs, heard ? in : nullptr, nullptr, f.tp.playing), ten, e,
+                      f.moves);
 }
 
 void easedComp(const Ui& ui, int16_t v[kCompValues]) {
@@ -88,9 +107,9 @@ void easedComp(const Ui& ui, int16_t v[kCompValues]) {
 }
 float compReal(const int16_t* v, int i) { return (float)fxReal(fxDef(FX_COMP, i), v[i]); }
 
-// COMP, the cider press. What it takes away is worked out here from the lanes' meters, as fx/FxComp.cpp would (its own number comes with #1241).
+// What it takes away is worked out here from the lanes' meters, as fx/FxComp.cpp would.
 void drawPress(Canvas& cv, const Ui& ui, const UiFrameState& f) {
-    enum { ACTIVE, THRESH, RATIO, ATTACK, RELEASE, MAKEUP, MIX, LOW_CUT };   // (app/FxParams.cpp)
+    enum { ACTIVE, THRESH, RATIO, ATTACK, RELEASE, MAKEUP, MIX, LOW_CUT };   // app/FxParams.cpp
     int16_t v[kCompValues];
     easedComp(ui, v);
     scenes::Comp c;
@@ -111,26 +130,31 @@ void drawPress(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     scenes::ciderPress(cv, views::backdropOf(core::unit::CiderPress + kCast), c, f.moves, clock.dtMs(), clock.opened());
 }
 
-// PUMP, the sunflowers: a flower a lane, and the lane that pushes them is the sun
-// What LENGTH, ATTACK and HOLD make of a kick, 0..1, played once when one of them turns and no kick comes: the two short ones three times as slow, and
-// with a short way back. A click meanwhile waits for the bow under way, and then there is one more, of the last value.
+// What LENGTH, ATTACK and HOLD make of a kick, 0..1, played once when one of them turns and no kick comes. A click
+// meanwhile waits for the bow under way, and then there is one more, of the last value.
 float shownBow(const UiFrameState& f, const int16_t* v) {
-    enum { AtLength = 1, AtAttack = 4, AtHold };   // their places on the page
+    enum { AtLength = 1, AtAttack = 4, AtHold };
     constexpr uint32_t kQuietMs = 2000;
-    constexpr float kSlower = 3.0f, kBackMs = 60.0f, kGone = 4.0f;   // (so many times its LENGTH, and it is up)
-    static struct { uint32_t at = 0, click = 0, kickAt = 0; float down = 0.0f, held = 0.0f, back = 0.0f; bool on = false, waits = false; } b;
+    constexpr float kSlower = 3.0f, kBackMs = 60.0f, kGone = 4.0f;
+    static struct {
+        uint32_t at = 0, click = 0, kickAt = 0;
+        float down = 0.0f, held = 0.0f, back = 0.0f;
+        bool on = false, waits = false;
+    } b;
     const uint32_t click = f.nowMs - f.turnMs;
     if (f.duck > 0.01f) b.kickAt = f.nowMs;
     if (f.nowMs - b.kickAt < kQuietMs && b.kickAt) return b.on = b.waits = false, 0.0f;
     const bool length = f.active == AtLength;
-    if ((length || f.active == AtAttack || f.active == AtHold) && (int32_t)(click - b.click) > 2) {   // (the clock may be read twice)
+    // the clock may be read twice
+    if ((length || f.active == AtAttack || f.active == AtHold) && (int32_t)(click - b.click) > 2) {
         b.click = click;
         b.waits = true;
     }
     if (!b.on && b.waits) {
         const float slow = length ? 1.0f : kSlower;
         b.on = true, b.waits = false, b.at = f.nowMs;
-        b.down = slow * compReal(v, kFxDuckAttack), b.held = b.down + slow * compReal(v, kFxDuckHold), b.back = length ? compReal(v, kFxDuckRelease) : kBackMs;
+        b.down = slow * compReal(v, kFxDuckAttack), b.held = b.down + slow * compReal(v, kFxDuckHold),
+        b.back = length ? compReal(v, kFxDuckRelease) : kBackMs;
     }
     const float gone = (float)(f.nowMs - b.at);
     if (gone > b.held + kGone * b.back) b.on = false;
@@ -149,10 +173,12 @@ void drawPump(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     scenes::Pump p;
     p.by = clampi(v[kFxDuckSource], 0, cap::kLanes - 1);
     p.shown = ui.sel();
-    if (p.shown == p.by) {   // the lane that pushes is the sun: the one it pushes most stands in front, so that every knob is seen on it
+    if (p.shown == p.by) {   // the one it pushes most stands in front, so that every knob is seen on it
         p.shown = p.by ? 0 : 1;
-        const auto pushed = [&](int l) { return ui.project().sounds[l].colour[engines::colour::DUCK]; };   // (its own amount: DEPTH at 0 doesn't change who it is)
-        for (int l = 0; l < cap::kLanes; ++l) if (l != p.by && pushed(l) > pushed(p.shown)) p.shown = l;
+        // its own amount: DEPTH at 0 doesn't change who it is
+        const auto pushed = [&](int l) { return ui.project().sounds[l].colour[engines::colour::DUCK]; };
+        for (int l = 0; l < cap::kLanes; ++l)
+            if (l != p.by && pushed(l) > pushed(p.shown)) p.shown = l;
     }
     p.lengthMs = compReal(v, kFxDuckRelease);
     p.follow = compReal(v, kFxFollow) * 0.01f;
@@ -160,23 +186,29 @@ void drawPump(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     p.lane = lane;
     p.colours = colours;
     p.dip = fmaxf(depth > 0.0f ? f.duck / depth : 0.0f, shownBow(f, v));
-    p.pushDb = depth > 0.0f ? laneDb(f, p.by) + 20.0f * log10f(depth) : kUnheard;   // (at DEPTH 0 its kick moves nobody: the sun stays small)
+    p.pushDb = depth > 0.0f ? laneDb(f, p.by) + 20.0f * log10f(depth) : kUnheard;   // at DEPTH 0 its kick moves nobody
     const Heard clock(kPumpKey, f.nowMs, nullptr);
     scenes::sunField(cv, views::backdropOf(core::unit::SunField + kCast), p, f.moves, clock.dtMs(), clock.opened());
 }
 
-}  // namespace
+}   // namespace
 
-// What belongs to MIX stands between the theatre's curtains, in gold
-static const Backdrop* onStage(core::UnitId place) { return theatre::inColour(views::backdropOf(place), theatre::kGold); }
+static const Backdrop* onStage(core::UnitId place) {
+    return theatre::inColour(views::backdropOf(place), theatre::kGold);
+}
 
 const Backdrop* mixBackdrop(const Ui& ui) {
-    static constexpr core::UnitId kUnits[SLOT_EFFECTS] = {core::unit::FxDelay, core::unit::FxReverb, core::unit::FxChorus};
+    static constexpr core::UnitId kUnits[SLOT_EFFECTS] = {core::unit::FxDelay, core::unit::FxReverb,
+                                                          core::unit::FxChorus};
     const MixPages& p = ui.mixPages();
     switch (p.page()) {
-        case MixPages::Theatre: case MixPages::Whole: return theatre::inColour(views::backdropOf(core::unit::Theatre), ui.knobShift() || ui.wholeMix() ? theatre::kGold : kPartHex[ui.sel()]);
+        case MixPages::Theatre:
+        case MixPages::Whole:
+            return theatre::inColour(views::backdropOf(core::unit::Theatre),
+                                     ui.wholeMix() ? theatre::kGold : kPartHex[ui.sel()]);
         case MixPages::Scope: return views::backdropOf(core::unit::OpenWater);
-        case MixPages::SendA: case MixPages::SendB: return views::backdropOf(kUnits[p.view()]);
+        case MixPages::SendA:
+        case MixPages::SendB: return views::backdropOf(kUnits[p.view()]);
         case MixPages::LaneEq: return theatre::inColour(views::backdropOf(core::unit::Fountains), kPartHex[ui.sel()]);
         case MixPages::Eq: return onStage(core::unit::Fountains);
         case MixPages::Comp: return onStage(core::unit::CiderPress);
@@ -189,7 +221,8 @@ void drawMixPage(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     const MixPages& p = ui.mixPages();
     switch (p.page()) {
         case MixPages::Filter: drawFilter(cv, ui, f); break;
-        case MixPages::LaneEq: case MixPages::Eq: drawEq(cv, ui, f); break;
+        case MixPages::LaneEq:
+        case MixPages::Eq: drawEq(cv, ui, f); break;
         case MixPages::Comp: drawPress(cv, ui, f); break;
         case MixPages::Pump: drawPump(cv, ui, f); break;
         default: drawFxScene(cv, ui, f, p.view()); break;
@@ -208,4 +241,4 @@ void drawMixPage(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     names::title(cv, t.c_str(), ink);
 }
 
-}  // namespace gfx::page
+}   // namespace gfx::page

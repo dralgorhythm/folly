@@ -1,13 +1,14 @@
 // Tombola kernel. TombolaFace.cpp draws it.
 //
-// The hexagon is fixed, flat side down. SPIN turns gravity on the grid: every `period` ticks, `clicks` clicks of 7.5 degrees. Low BOUNCE
-// makes each click a short phrase that repeats; high, the beads never settle and no bar repeats.
+// The hexagon is fixed, flat side down. SPIN turns gravity on the grid: every `period` ticks, `clicks` clicks of 7.5
+// degrees. Low BOUNCE makes each click a short phrase that repeats; high, the beads never settle and no bar repeats.
 //
-// Each tick, per bead: gravity, move, then the other beads, then the walls. Only the hardest wall of a corner sounds, at most once per
-// kMinHitGap. Loudness is the strike's speed against a fall across the hexagon at this GRAVITY, so GRAVITY moves time and not level; rank
-// is a band of it. Value is the wall, 0..127.
+// Each tick, per bead: gravity, move, then the other beads, then the walls. Only the hardest wall of a corner sounds,
+// at most once per kMinHitGap. Loudness is the strike's speed against a fall across the hexagon at this GRAVITY, so
+// GRAVITY moves time and not level; rank is a band of it. Value is the wall, 0..127.
 //
-// The seed only places the beads. MISCHIEF may knock a striking bead sideways. A heard hit throws every bead up against gravity.
+// The seed only places the beads. MISCHIEF may knock a striking bead sideways. A heard hit throws every bead up against
+// gravity.
 #include "worlds/Tombola.h"
 
 #include "core/Cold.h"
@@ -33,20 +34,22 @@ enum Purpose : uint8_t { kPurposePlace = 1, kPurposeMischief };
 constexpr int kClicksPerTurn = 48;   // 7.5 degrees
 constexpr int kClicksPerWall = kClicksPerTurn / kEdges;
 // Outward wall normals, Q15: wall e lies between corners e and e + 1, at 30 + 60e degrees (y down)
-constexpr int32_t kNormal[kEdges][2] = {{28378, 16384}, {0, 32767}, {-28378, 16384}, {-28378, -16384}, {0, -32767}, {28378, -16384}};
+constexpr int32_t kNormal[kEdges][2] = {{28378, 16384},   {0, 32767},  {-28378, 16384},
+                                        {-28378, -16384}, {0, -32767}, {28378, -16384}};
 constexpr int32_t kRadii[kMaxBalls] = {1500, 1250, 1700, 1350, 1600, 1150, 1800, 1420};   // world units
 constexpr int32_t kMaxSpeedQ4 = 30000;   // keeps every product in range
 // A strike sounds when its speed into the wall is over vRef / kFloorDiv; quieter is a bead settling.
 constexpr int32_t kFloorDiv = 14;
-constexpr int kVelFloor = 18;                          // the softest strike that sounds
-constexpr int kLoudMul = 3;                            // a strike at vRef / kLoudMul is 127
+constexpr int kVelFloor = 18;   // the softest strike that sounds
+constexpr int kLoudMul = 3;   // a strike at vRef / kLoudMul is 127
 constexpr uint8_t kRankVel[cap::kRanks - 1] = {100, 76, 56};   // rank 0 from 100, 1 from 76, 2 from 56, else 3
-constexpr int kDrag = 6;          // a bead on a wall loses 1/64 of its sliding speed a tick
-constexpr int32_t kStickQ4 = 24;  // slower than this along a wall it stops, so beads settle
+constexpr int kDrag = 6;   // a bead on a wall loses 1/64 of its sliding speed a tick
+constexpr int32_t kStickQ4 = 24;   // slower than this along a wall it stops, so beads settle
 constexpr uint32_t kTensionLeak = 4;
-// MISCHIEF: each strike has a chance of mischief * 129 / 65536 (25% at the top) of knocking the bead sideways by up to half vRef.
+// MISCHIEF: each strike has a chance of mischief * 129 / 65536 (25% at the top) of knocking the bead sideways by up to
+// half vRef.
 constexpr uint32_t kMischiefScale = 129;
-constexpr int kShakeDiv = 3;      // a heard hit at 127 throws the beads up at vRef / kShakeDiv
+constexpr int kShakeDiv = 3;   // a heard hit at 127 throws the beads up at vRef / kShakeDiv
 
 int32_t clampSpeed(int32_t v) { return v > kMaxSpeedQ4 ? kMaxSpeedQ4 : v < -kMaxSpeedQ4 ? -kMaxSpeedQ4 : v; }
 int32_t mulQ15(int32_t a, int32_t b) { return (int32_t)wmath::shrFloor((int64_t)a * b + (1 << 14), 15); }
@@ -55,7 +58,9 @@ int32_t moveQ4(int32_t v) { return (int32_t)wmath::shrFloor(v + (1 << (kVelShift
 uint32_t clickPhase(int clicks) { return (uint32_t)clicks * 89478485u + (uint32_t)clicks / 3; }
 static_assert(kClicksPerTurn == 48, "clickPhase is written for 48 clicks a turn");
 
-struct Gravity { int32_t x, y; };
+struct Gravity {
+    int32_t x, y;
+};
 Gravity gravity(int clicks, int32_t g) {
     const uint32_t ph = clickPhase(clicks);
     return Gravity{-mulQ15(g, wmath::sinQ15(ph)), mulQ15(g, wmath::cosQ15(ph))};
@@ -124,10 +129,13 @@ void collide(Ball& a, Ball& b, int32_t ra, int32_t rb, uint32_t e) {
     b.vy = (int16_t)clampSpeed(b.vy + mulQ15(j, ny));
 }
 
-struct Strike { int32_t vn; int edge; };
+struct Strike {
+    int32_t vn;
+    int edge;
+};
 
-// Keeps a bead inside the hexagon and returns its hardest strike this tick (vn 0 if none). Walls e and e + 3 face opposite ways, so three
-// products give all six distances.
+// Keeps a bead inside the hexagon and returns its hardest strike this tick (vn 0 if none). Walls e and e + 3 face
+// opposite ways, so three products give all six distances.
 Strike walls(Ball& b, int32_t r, uint32_t e) {
     Strike hard{0, -1};
     const int32_t lim = kApothem - r;
@@ -219,7 +227,8 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
                 const uint32_t r = core::rnd(in.seed, (uint8_t)i, in.tick, kPurposeMischief);
                 if ((r & 0xFFFF) < in.mischief * kMischiefScale) {
                     // along the wall it struck, either way
-                    const int32_t kick = (int32_t)((r >> 16 & 0x7FFF) * (uint32_t)(vRef / 2) >> 15) * ((r >> 31) ? 1 : -1);
+                    const int32_t kick =
+                        (int32_t)((r >> 16 & 0x7FFF) * (uint32_t)(vRef / 2) >> 15) * ((r >> 31) ? 1 : -1);
                     b.vx = (int16_t)clampSpeed(b.vx + mulQ15(kick, -kNormal[hit.edge][1]));
                     b.vy = (int16_t)clampSpeed(b.vy + mulQ15(kick, kNormal[hit.edge][0]));
                     out.mischiefFired = 1;
@@ -227,7 +236,8 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
                 }
             }
         }
-        const int32_t ux = b.vx / (1 << kVelShift), uy = b.vy / (1 << kVelShift);   // truncates: defined for either sign
+        // truncates: defined for either sign
+        const int32_t ux = b.vx / (1 << kVelShift), uy = b.vy / (1 << kVelShift);
         ke += (uint32_t)(ux * ux + uy * uy);
         if (b.x < x0) x0 = b.x;
         if (b.x > x1) x1 = b.x;
@@ -235,26 +245,32 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
         if (b.y > y1) y1 = b.y;
     }
 
-    // TENSION: the beads' kinetic energy against n beads at vRef / 2, leaky-averaged. PHASE: gravity's turn (the bar, when SPIN is still).
-    // SPREAD: the beads' bounding box against the hexagon's width.
+    // TENSION: the beads' kinetic energy against n beads at vRef / 2, leaky-averaged. PHASE: gravity's turn (the bar,
+    // when SPIN is still). SPREAD: the beads' bounding box against the hexagon's width.
     const uint32_t ref = (uint32_t)(vRef >> kVelShift) + 1;
-    const uint32_t full = (uint32_t)n * ref * ref / 4;   // ke * 64 / (full / 1024) reads ke / full in Q16, all in 32 bits
+    // ke * 64 / (full / 1024) reads ke / full in Q16, all in 32 bits
+    const uint32_t full = (uint32_t)n * ref * ref / 4;
     const uint32_t q = ke * 64 / ((full >> 10) + 1);
     const uint32_t now = q > 65535 ? 65535 : q;
     s.energy = s.energy + (now >> kTensionLeak) - (s.energy >> kTensionLeak);
     out.readings[0] = (uint16_t)(s.energy > 65535 ? 65535 : s.energy);
-    out.readings[1] = sp.dir ? (uint16_t)(clickPhase((int)s.angle) >> 16) : (uint16_t)(((uint64_t)(in.tick % kTicksPerBar) << 16) / kTicksPerBar);
+    out.readings[1] = sp.dir ? (uint16_t)(clickPhase((int)s.angle) >> 16)
+                             : (uint16_t)(((uint64_t)(in.tick % kTicksPerBar) << 16) / kTicksPerBar);
     const int32_t box = (x1 - x0 > y1 - y0 ? x1 - x0 : y1 - y0);
     out.readings[2] = (uint16_t)(n > 1 && box > 0 ? (box >= 2 * kRadius ? 65535 : box * 65535 / (2 * kRadius)) : 0);
 }
 
 }   // namespace
 
-// SPIN: still at the centre, then outward each way: a wall a bar, a wall every two bars, a wall a half bar, a half wall a beat, a wall a
-// beat, a click a step, two clicks a step. Left turns the other way.
+// SPIN: still at the centre, then outward each way: a wall a bar, a wall every two bars, a wall a half bar, a half wall
+// a beat, a wall a beat, a click a step, two clicks a step. Left turns the other way.
 constexpr Spin kSpinTable[] = {
-    {kTicksPerBar, kClicksPerWall, 1},       {2 * kTicksPerBar, kClicksPerWall, 1}, {kTicksPerBar / 2, kClicksPerWall, 1},
-    {kTicksPerBeat, kClicksPerWall / 2, 1},  {kTicksPerBeat, kClicksPerWall, 1},    {cap::kTicksPerStep, 1, 1},
+    {kTicksPerBar, kClicksPerWall, 1},
+    {2 * kTicksPerBar, kClicksPerWall, 1},
+    {kTicksPerBar / 2, kClicksPerWall, 1},
+    {kTicksPerBeat, kClicksPerWall / 2, 1},
+    {kTicksPerBeat, kClicksPerWall, 1},
+    {cap::kTicksPerStep, 1, 1},
     {cap::kTicksPerStep, 2, 1},
 };
 constexpr int kSpinRows = sizeof(kSpinTable) / sizeof(kSpinTable[0]);
@@ -272,8 +288,9 @@ Spin spin(uint8_t s) {
     r.dir = s < 64 ? -1 : 1;
     return r;
 }
-int32_t gravityQ4(uint8_t g) { return 12 + g * 140 / 127; }        // a fall from the centre to the floor: about 2 beats .. 1/2 beat
-uint32_t bounceQ8(uint8_t b) { return 40 + b * 210u / 127; }       // a strike keeps 16% .. 98% of its speed
+// a fall from the centre to the floor: about 2 beats .. 1/2 beat
+int32_t gravityQ4(uint8_t g) { return 12 + g * 140 / 127; }
+uint32_t bounceQ8(uint8_t b) { return 40 + b * 210u / 127; }   // a strike keeps 16% .. 98% of its speed
 int balls(uint8_t b) { return 1 + b * kMaxBalls / 128; }
 int32_t ballRadius(int i) { return kRadii[i & (kMaxBalls - 1)]; }
 uint8_t edgeValue(int e) { return (uint8_t)((e < 0 ? 0 : e >= kEdges ? kEdges - 1 : e) * 127 / (kEdges - 1)); }
@@ -302,21 +319,28 @@ DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
 }
 
 const WorldDesc kDesc = {
-    core::unit::Tombola, "Tombola",
+    core::unit::Tombola,
+    "Tombola",
     {{"SPIN", 72}, {"GRAVITY", 64}, {"BOUNCE", 48}, {"BALLS", 48}},
     kMaxBalls,
     {"TERRA", "WOAD", "OCHRE", "SAGE", "PLUM", "ROSE", "SLATE", "CREAM"},
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
-    reset, tick, face,
-    kPreset, kPresets, Ear::Listens, 0, stop,
+    reset,
+    tick,
+    face,
+    kPreset,
+    kPresets,
+    Ear::Listens,
+    0,
+    stop,
 };
 
 const WorldPreset kPreset[kPresets] = {
-    {"Tumble", {72, 64, 48, 48}},      // about 6 hits a bar
+    {"Tumble", {72, 64, 48, 48}},   // about 6 hits a bar
     {"Cartwheel", {88, 72, 40, 48}},   // about 10
     {"Drift", {120, 64, 60, 64}},
-    {"Rattle", {88, 64, 100, 24}},     // never settles
+    {"Rattle", {88, 64, 100, 24}},   // never settles
 };
 
 }   // namespace tombola

@@ -1,4 +1,4 @@
-// The factory kits (C09 #337): building one from its table. The data and its rules are app/FactoryKits.h and tools/starters.py.
+// Building a factory kit from its table (app/FactoryKits.h, tools/starters.py).
 #include "app/FactoryKits.h"
 #include "app/FxSettings.h"
 
@@ -13,16 +13,17 @@
 namespace app {
 namespace {
 
-// The built-in preset id the same preset has on the list (BROWSE, the role), or -1: PRISM's are not on it yet.
+// The id on the list of built-in presets, or -1: PRISM's are not on it.
 int16_t builtinId(core::UnitId engine, const char* name) {
-    for (int k = 0; k < kPresetBuiltins && presetExists(kPresetBuiltinFirst + k); ++k) {   // (one after another; the number after a full block is the player's)
+    // one after another; the number after a full block is the player's
+    for (int k = 0; k < kPresetBuiltins && presetExists(kPresetBuiltinFirst + k); ++k) {
         const int id = kPresetBuiltinFirst + k;
         if (presetEngine(id) == engine && strcmp(presetName(id), name) == 0) return (int16_t)id;
     }
     return -1;
 }
 
-}  // namespace
+}   // namespace
 
 bool enginePreset(Sound& s, core::UnitId engine, const char* name) {
     makeSound(s, engine, engines::paramsOf);
@@ -38,8 +39,8 @@ void vibratoMoves(Sound& s) {
     if (s.engine != core::unit::Prism || depth <= 0) return;
     for (Mover& m : s.movers) {
         if (m.source != MSRC_OFF) continue;
-        // (PITCH takes a mover's depth squared, an octave at the end; the row's 1000 is two semitones)
-        m = moverOn(moverWave(audio::Wave::Sine), MTGT_PITCH, (int16_t)(sqrtf((float)depth * (1000.0f / 6.0f)) + 0.5f));   // count-ok: thousandths
+        // PITCH takes a depth squared, an octave at the end; the row's 1000 is two semitones
+        m = moverOn(moverWave(audio::Wave::Sine), MTGT_PITCH, (int16_t)(sqrtf((float)depth * (1000.0f / 6.0f)) + 0.5f));
         m.start = (uint8_t)audio::WaveStart::EachNote;
         m.rate = (int16_t)-s.params[engines::prism::LFO_RATE];
         depth = 0;
@@ -74,7 +75,8 @@ bool factoryKitSound(const FactoryKitDef& k, int lane, Sound& s) {
     s.colour[engines::colour::LOUD] = d.loud;
     for (int i = 0; i < d.nSets; ++i) {
         const KitSet& set = kKitSets[d.set0 + i];
-        if (set.key == kSetColour + engines::colour::LEVEL) s.trim = set.value;   // (the kit's loudness match: the lane's LEVEL starts at 0 dB)
+        // the kit's loudness match: LEVEL starts at 0 dB
+        if (set.key == kSetColour + engines::colour::LEVEL) s.trim = set.value;
         else if (set.key >= kSetColour) s.colour[set.key - kSetColour] = set.value;
         else s.params[set.key] = set.value;
     }
@@ -102,4 +104,4 @@ bool factoryKitInto(int id, Kit& out) {
     return true;
 }
 
-}  // namespace app
+}   // namespace app

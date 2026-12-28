@@ -6,9 +6,9 @@
 
 namespace app {
 
-// The right block (design section 5): PROJECTS SOUNDS DECK (on F, D and M) over the 3x3 (WHEN: WORLD NOTES STEPS / WHAT: EXCITE BODY COLOUR / WHERE: MOD FX MIX),
-// then HOME INFO UNDO. REC is the left block's ring. What is printed on each key: app/KeyMap.h kCaps.
-// F and D hold what they held in the stock firmware (FILE: new, load, save; DRUMKIT), so the letters say it.
+// PROJECTS SOUNDS HAND over the 3x3 (WHEN: WORLD NOTES STEPS / WHAT: EXCITE BODY COLOUR / WHERE: MOD FX MIX), then HOME
+// HARMONY UNDO. F and D hold what they held in the stock firmware (FILE; DRUMKIT). What is printed on each key:
+// app/KeyMap.h kCaps.
 const ViewRow kViews[] = {
     {Place::Home, Key::Lane, "HOME", Mode::Play, true, true},
     {Place::World, Key::Osc1, "WORLD", Mode::World, true, true},
@@ -21,50 +21,53 @@ const ViewRow kViews[] = {
     {Place::Fx, Key::ModK, "FX", Mode::Fx, true, true},
     {Place::Mix, Key::Mixer, "MIX", Mode::Mixer, true, true},
     {Place::File, Key::PartK, "SOUNDS", Mode::Browse, false, true},
-    {Place::Deck, Key::Glob, "DECK", Mode::Song, true, true},   // HAND, then the song (design 13.1, 13.2)
+    {Place::Deck, Key::Glob, "HAND", Mode::Song, true, true},   // the table and the hand
     {Place::Memory, Key::File, "PROJECTS", Mode::ProjectM, false, true},
-    {Place::Info, Key::Info, "INFO", Mode::Info, true, true},   // face one HARMONY plays (T34)
+    {Place::Info, Key::Info, "HARMONY", Mode::Info, true, true},   // the harmony to play (T34)
     {Place::Rec, Key::Rec, "REC", Mode::Record, true, true},
+    // Behind another page's key: L holds the Grounds, one and all of them; M the cards and what is found; D one sound
+    // and all ten; F the songs and the sockets
+    {Place::Song, Key::Lane, "SONG", Mode::Song, true, true, true},
+    {Place::Finds, Key::Glob, "FINDS", Mode::Info, false, true, true},
+    {Place::Kits, Key::PartK, "KITS", Mode::Browse, false, true, true},
+    {Place::Wires, Key::File, "MIDI", Mode::Info, false, true, true},
 };
 const int kViewCount = (int)(sizeof(kViews) / sizeof(kViews[0]));
 static_assert(sizeof(kViews) / sizeof(kViews[0]) == (int)Place::Count, "one row per place, in Place order");
 
 namespace {
-// The faces of STEP, and the sampler's sound pages (it has no C3 row yet: X04 gives it one, and then it is built like the rest). The sampler's
-// GRIT stays reachable behind COLOUR until its tape character moves onto COLOUR's own knobs.
+// The sampler has no C3 row
 constexpr Face kSampleExcite[] = {{"SAMPLE", PG_SMP}, {"SLICE", PG_SLC}, {"LOOP", PG_LOOP}};
 constexpr Face kSampleBody[] = {{"FILTER", PG_SFLT}, {"AMP", PG_SAMP}};
 constexpr Face kSampleColour[] = {{"COLOUR", kFaceColour}, {"GRIT", PG_GRIT}};
 constexpr Face kWorld[] = {{"WORLD", -1}};
-constexpr Face kMod[] = {{"MOVERS", -1}, {"ONE MOVER", -1}};   // MOD (W100): the lane's four, then the one turned last
-constexpr Face kWholeMod[] = {{"MOVERS", -1}, {"ONE MOVER", -1}};   // ... and with nine dots the four that move the mix
-constexpr Face kFx[] = {{"FIRST", -1}, {"SECOND", -1}, {"THIRD", -1}};   // FX: the lane's effects, in the order it goes through them (app/modes/SlotPages.h)
-constexpr Face kMix[] = {{"MIX", -1}, {"SCOPE", -1}, {"EQ", -1}};   // MIX: the lane's (app/modes/MixPages.h). What is done to every lane stands behind nine dots:
-constexpr Face kWired[] = {{"CABLES", -1}, {"LANES", -1}, {"TAUGHT", -1}};   // INFO with nine dots: how the sockets are used, what each lane hears and sends, which controller turns what
-constexpr Face kWholeColour[] = {{"FILTER", -1}}, kWholeFx[] = {{"EFFECT A", -1}, {"EFFECT B", -1}}, kWholeMix[] = {{"MIX", -1}, {"EQ", -1}, {"COMP", -1}, {"PUMP", -1}};
-constexpr Face kDeck[] = {{"HAND", -1}, {"SONG", -1}, {"CHANGES", -1}};   // DECK (design 13.1, 13.2): the table and the hand, the song, the changes in one slot of it
-constexpr Face kInfo[] = {{"HARMONY", -1},   // INFO (H04a, T34): the harmony to play
-                          {"EVENING", -1},   // somebody across the water knocks (app/UiKnock.cpp)
-                          {"FINDS", -1},
-                          {"CREDITS", -1},
-};
+constexpr Face kMod[] = {{"MOVERS", -1}, {"ONE MOVER", -1}};   // the lane's four, then the one turned last
+constexpr Face kWholeMod[] = {{"MOVERS", -1}, {"ONE MOVER", -1}};
+constexpr Face kFx[] = {{"FIRST", -1}, {"SECOND", -1}, {"THIRD", -1}};
+// the lane's; every lane's stand behind nine dots (kWhole...)
+constexpr Face kMix[] = {{"MIX", -1}, {"SCOPE", -1}, {"EQ", -1}};
+// MIDI: how the sockets are used, what each lane hears and sends, which controller turns what
+constexpr Face kWires[] = {{"CABLES", -1}, {"LANES", -1}, {"TAUGHT", -1}};
+constexpr Face kWholeColour[] = {{"FILTER", -1}}, kWholeFx[] = {{"EFFECT A", -1}, {"EFFECT B", -1}},
+               kWholeMix[] = {{"MIX", -1}, {"EQ", -1}, {"COMP", -1}, {"PUMP", -1}};
+constexpr Face kFinds[] = {{"FINDS", -1}, {"CREDITS", -1}};
 
-constexpr int kFaceSlots = 7;   // room for a key's faces as built; the soft ceiling (kFacesPerKey) is what trims them, it sizes nothing
+constexpr int kFaceSlots = 7;   // as built; kFacesPerKey is what trims them
 static_assert(kFaceSlots >= kFacesPerKey, "the ceiling fits the list");
 struct Faces {
     Face f[kFaceSlots];
     int n;
 };
-template <int N> Faces table(const Face (&f)[N]) {
+template <int N>
+Faces table(const Face (&f)[N]) {
     static_assert(N <= kFaceSlots, "room for them");
     Faces o{};
     for (int i = 0; i < N; ++i) o.f[o.n++] = f[i];
     return o;
 }
 
-}  // namespace
+}   // namespace
 
-// The pages an engine's row lists (the kernel registry's).
 const engines::PageDef* enginePages(UnitId engine, int* count) {
     const engines::EngineDesc* d = engines::find(engine);
     *count = d ? d->nPages : 0;
@@ -72,11 +75,14 @@ const engines::PageDef* enginePages(UnitId engine, int* count) {
 }
 
 namespace {
-engines::Group groupOf(Place p) { return p == Place::Excite ? engines::Group::Excite : p == Place::Body ? engines::Group::Body : engines::Group::Colour; }
+engines::Group groupOf(Place p) {
+    return p == Place::Excite ? engines::Group::Excite
+        : p == Place::Body    ? engines::Group::Body
+                              : engines::Group::Colour;
+}
 
-// A sound place from the engine's row (design 11.2, L7): COLOUR opens on the host's shared page, then the row's pages of that group in list order.
-// A face past the ceiling is not shown (the engines test reports any such page).
-// An engine with no row has nothing to play: it shows the COLOUR page alone.
+// COLOUR opens on the host's shared page, then the row's pages of that group. A face past the ceiling is not shown (the
+// engines test reports it).
 Faces fromRow(Place p, UnitId engine) {
     Faces o{};
     const engines::Group g = groupOf(p);
@@ -84,11 +90,12 @@ Faces fromRow(Place p, UnitId engine) {
     int n = 0;
     const engines::PageDef* pages = enginePages(engine, &n);
     for (int i = 0; i < n && i < kFacePagesMax && o.n < kFacesPerKey; ++i) {
-            const engines::PageDef& pg = pages[i];
-            if (pg.group != g) continue;
-            o.f[o.n++] = Face{pg.name, (int16_t)engineFace((int)g, i)};
-        }
-    if (o.n == 0) o.f[o.n++] = Face{viewOf(p).name, (int16_t)(kFaceEmpty + (int)g)};   // (no page there: the place still opens, on nothing to turn)
+        const engines::PageDef& pg = pages[i];
+        if (pg.group != g) continue;
+        o.f[o.n++] = Face{pg.name, (int16_t)engineFace((int)g, i)};
+    }
+    // the place still opens, on nothing to turn
+    if (o.n == 0) o.f[o.n++] = Face{viewOf(p).name, (int16_t)(kFaceEmpty + (int)g)};
     return o;
 }
 
@@ -102,14 +109,20 @@ Faces facesFor(Place p, UnitId engine) {
         case Place::Fx: return table(kFx);
         case Place::Mix: return table(kMix);
         case Place::Movers: return table(kMod);
-        case Place::Info: return table(kInfo);
-        case Place::Deck: return table(kDeck);
+        case Place::Wires: return table(kWires);
+        case Place::Finds: return table(kFinds);
         default: return Faces{{{viewOf(p).name, -1}}, 1};
     }
 }
-}  // namespace
+}   // namespace
 
-static Faces wholeFor(Place p) { return p == Place::Colour ? table(kWholeColour) : p == Place::Fx ? table(kWholeFx) : p == Place::Mix ? table(kWholeMix) : p == Place::Movers ? table(kWholeMod) : p == Place::Info ? table(kWired) : Faces{}; }
+static Faces wholeFor(Place p) {
+    return p == Place::Colour ? table(kWholeColour)
+        : p == Place::Fx      ? table(kWholeFx)
+        : p == Place::Mix     ? table(kWholeMix)
+        : p == Place::Movers  ? table(kWholeMod)
+                              : Faces{};
+}
 int wholeFacesOf(Place p) { return wholeFor(p).n; }
 Face wholeFaceOf(Place p, int face) { return wholeFor(p).f[face]; }
 
@@ -123,7 +136,8 @@ int behindOf(Place p, UnitId engine, int page) {
     const int at = page >= kFaceEngine ? enginePageOf(page) : n;
     if (at >= n) return -1;
     int to = pages[at].behind;
-    for (int i = 0; to == engines::kNoPage && i < n; ++i) if (pages[i].behind == at) to = i;
+    for (int i = 0; to == engines::kNoPage && i < n; ++i)
+        if (pages[i].behind == at) to = i;
     return to < n ? engineFace((int)pages[at].group, to) : -1;
 }
 
@@ -136,7 +150,13 @@ Face faceOf(Place p, UnitId engine, int face) {
 
 const ViewRow* viewOfKey(Key k) {
     for (const ViewRow& v : kViews)
-        if (v.key == k) return &v;
+        if (v.key == k && !v.behind) return &v;
+    return nullptr;
+}
+
+const ViewRow* viewBehind(Key k) {
+    for (const ViewRow& v : kViews)
+        if (v.key == k && v.behind) return &v;
     return nullptr;
 }
 
@@ -152,13 +172,13 @@ Place placeOfSoundPage(int page, UnitId engine) {
     return Place::Count;
 }
 
-// A page on screen when the lane changes under it: which place it was, whatever engine it belonged to (the place stays, the face goes to one).
+// The place stays, the face goes to one.
 Place placeOfAnyPage(int page) {
     if (page == kFaceColour) return Place::Colour;
     static constexpr Place kByGroup[] = {Place::Excite, Place::Body, Place::Colour};   // engines::Group order
     if (page >= kFaceEngine) return kByGroup[((page - kFaceEngine) / kFacePagesMax) % 3];
     if (page >= kFaceEmpty) return kByGroup[(page - kFaceEmpty) % 3];
-    return placeOfSoundPage(page, core::unit::Sampler);   // the sampler's pages
+    return placeOfSoundPage(page, core::unit::Sampler);
 }
 
-}  // namespace app
+}   // namespace app

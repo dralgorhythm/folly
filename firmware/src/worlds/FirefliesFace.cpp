@@ -9,32 +9,39 @@
 namespace worlds {
 namespace fireflies {
 
-// The WORLD page's scene, over its backdrop. A cluster of lights a channel swells toward its flash, then bursts in the colour of the lane
-// that plays it, and the nearest pond catches it. The moon's phase is the cycle. Swell and moon move in a few steps, so a frame redraws
-// little.
+// The WORLD page's scene, over its backdrop. A cluster of lights a channel swells toward its flash, then bursts in the
+// colour of the lane that plays it, and the nearest pond catches it. The moon's phase is the cycle. Swell and moon move
+// in a few steps, so a frame redraws little.
 namespace {
 namespace A = gfx::art;
-struct Pond { int16_t x, y, rx, ry; };
-constexpr Pond kPonds[] = {{170, 384, 100, 24}, {420, 420, 76, 16}, {612, 360, 62, 13}, {800, 404, 112, 26}, {335, 350, 28, 10}};
-constexpr int16_t kHome[cap::kWorldChannels][2] = {{120, 300}, {213, 339}, {384, 318}, {330, 399}, {489, 378}, {606, 327}, {681, 372}, {834, 339}};
-constexpr int kLightsPer = 6;
-constexpr int8_t kLights[cap::kWorldChannels][kLightsPer][2] = {   // snapped to the art pixel
-    {{6, 6}, {-9, 3}, {-9, -3}, {0, -9}, {3, 9}, {12, 3}},    {{-6, 9}, {6, -3}, {-9, 6}, {-3, 3}, {3, -3}, {-3, 9}},
-    {{0, -6}, {0, 3}, {-6, 6}, {-6, -3}, {-9, 3}, {3, 0}},    {{0, -3}, {-12, -6}, {6, -6}, {0, 6}, {0, 6}, {-3, -9}},
-    {{6, 6}, {-3, 3}, {-6, -6}, {-9, -6}, {3, -3}, {-9, 6}},  {{-6, 3}, {12, 9}, {6, -9}, {3, 0}, {0, -3}, {-6, -6}},
-    {{0, 9}, {-3, -9}, {-6, -6}, {6, 0}, {-9, 9}, {-6, -6}},  {{-9, 3}, {9, 0}, {9, 0}, {-6, 3}, {0, 0}, {-3, -9}},
+struct Pond {
+    int16_t x, y, rx, ry;
 };
-constexpr uint8_t kPairs[][2] = {{0, 1}, {1, 2}, {2, 4}, {3, 4}, {4, 5}, {5, 6}, {6, 7}, {2, 3}};   // the threads COUPLING draws
+constexpr Pond kPonds[] = {
+    {170, 384, 100, 24}, {420, 420, 76, 16}, {612, 360, 62, 13}, {800, 404, 112, 26}, {335, 350, 28, 10}};
+constexpr int16_t kHome[cap::kWorldChannels][2] = {{120, 300}, {213, 339}, {384, 318}, {330, 399},
+                                                   {489, 378}, {606, 327}, {681, 372}, {834, 339}};
+constexpr int kLightsPer = 6;
+constexpr int8_t kLights[cap::kWorldChannels][kLightsPer][2] = {
+    // snapped to the art pixel
+    {{6, 6}, {-9, 3}, {-9, -3}, {0, -9}, {3, 9}, {12, 3}},   {{-6, 9}, {6, -3}, {-9, 6}, {-3, 3}, {3, -3}, {-3, 9}},
+    {{0, -6}, {0, 3}, {-6, 6}, {-6, -3}, {-9, 3}, {3, 0}},   {{0, -3}, {-12, -6}, {6, -6}, {0, 6}, {0, 6}, {-3, -9}},
+    {{6, 6}, {-3, 3}, {-6, -6}, {-9, -6}, {3, -3}, {-9, 6}}, {{-6, 3}, {12, 9}, {6, -9}, {3, 0}, {0, -3}, {-6, -6}},
+    {{0, 9}, {-3, -9}, {-6, -6}, {6, 0}, {-9, 9}, {-6, -6}}, {{-9, 3}, {9, 0}, {9, 0}, {-6, 3}, {0, 0}, {-3, -9}},
+};
+// the threads COUPLING draws
+constexpr uint8_t kPairs[][2] = {{0, 1}, {1, 2}, {2, 4}, {3, 4}, {4, 5}, {5, 6}, {6, 7}, {2, 3}};
 constexpr uint32_t kMid = 0xe8d838, kCore = 0xfff07a, kDot = 0xfffbe0, kDim = 0x6a6a38, kWarm = 0xe8d870;
-constexpr int kSwellSteps = 8;       // each redraws the cluster
-constexpr int kMoonSteps = 16;       // moon phases over a cycle
+constexpr int kSwellSteps = 8;   // each redraws the cluster
+constexpr int kMoonSteps = 16;   // moon phases over a cycle
 constexpr int kMoonX = 717, kMoonY = 123, kMoonR = 36;
 constexpr Tick kFlashTicks = kTicksPerBeat / 2;
-constexpr int kFlashSteps = 4;                   // the steps a flash dies down in
+constexpr int kFlashSteps = 4;   // the steps a flash dies down in
 
 int absi(int v) { return v < 0 ? -v : v; }
 
-// swell: 0..kSwellSteps-1; flash: kFlashSteps as it bursts, down to 1, 0 between flashes; lane: its colour (0: no lane plays it)
+// swell: 0..kSwellSteps-1; flash: kFlashSteps as it bursts, down to 1, 0 between flashes; lane: its colour (0: no lane
+// plays it)
 void cluster(gfx::Canvas& c, int i, int x, int y, int swell, int flash, uint32_t lane) {
     const int top = kSwellSteps - 1;
     const int g = flash ? 9 + A::kPx * flash : 9 + A::snap(7 * swell / top);
@@ -42,9 +49,11 @@ void cluster(gfx::Canvas& c, int i, int x, int y, int swell, int flash, uint32_t
     const uint32_t heart = flash && lane ? lane : kCore, glint = flash && lane ? lane : kMid;
     // A small warm heart and faint glints round it: a whole disc of glow reads as a bubble.
     A::disc(c, x, y, flash ? 9 + A::kPx * (flash == kFlashSteps) : 6, heart, (flash ? 240 : 110) * k >> 8, true);
-    static constexpr int8_t kGlint[8][2] = {{0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}};   // count-ok: eight compass points
+    // eight compass points
+    static constexpr int8_t kGlint[8][2] = {{0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}};
     const int gr = A::snap(g + 3), gd = A::snap((g + 3) * 7 / 10);
-    for (int j = flash ? 0 : (i + swell / 2) & 1; j < 8; j += flash ? 1 : 2) {   // count-ok: every other compass point, alternating as the glow swells; all on a flash
+    // every other compass point, alternating as the glow swells; all on a flash
+    for (int j = flash ? 0 : (i + swell / 2) & 1; j < 8; j += flash ? 1 : 2) {
         const int gx = kGlint[j][0] * (kGlint[j][1] ? gd : gr), gy = kGlint[j][1] * (kGlint[j][0] ? gd : gr);
         c.fill(x + gx, y + gy, A::kPx, A::kPx, glint, (flash ? 240 : 90) * k >> 8);
     }
@@ -63,8 +72,10 @@ void cluster(gfx::Canvas& c, int i, int x, int y, int swell, int flash, uint32_t
 
 // At home, or on an arc between there and the nearer edge's trees that slows as it lands
 void whereIs(const State& s, int i, int& x, int& y) {
-    x = kHome[i][0]; y = kHome[i][1];
-    const int here = s.here[i] < kArrive ? s.here[i] : kArrive, away = (kArrive - here) * 256 / kArrive;   // 256 gone .. 0 home
+    x = kHome[i][0];
+    y = kHome[i][1];
+    // 256 gone .. 0 home
+    const int here = s.here[i] < kArrive ? s.here[i] : kArrive, away = (kArrive - here) * 256 / kArrive;
     if (!away) return;
     const int go = away * away >> 8, from = x < gfx::kWidth / 2 ? -30 : gfx::kWidth + 30;
     x += (from - x) * go / 256;
@@ -76,24 +87,36 @@ void reflect(gfx::Canvas& c, int x, int y, int strength, uint32_t lane) {
     int best = 0;
     int32_t bestD = absi(kPonds[0].x - x) * 60 + absi(kPonds[0].y - y) * kPonds[0].rx;
     for (int p = 1; p < (int)(sizeof(kPonds) / sizeof(kPonds[0])); ++p) {
-        const int32_t d = absi(kPonds[p].x - x) * 60 + absi(kPonds[p].y - y) * kPonds[p].rx;   // |dx| / rx + |dy| / 60, over rx * 60
-        if ((int64_t)d * kPonds[best].rx < (int64_t)bestD * kPonds[p].rx) { best = p; bestD = d; }   // compared over rx_p * rx_best (64-bit)
+        // |dx| / rx + |dy| / 60, over rx * 60
+        const int32_t d = absi(kPonds[p].x - x) * 60 + absi(kPonds[p].y - y) * kPonds[p].rx;
+        // compared over rx_p * rx_best (64-bit)
+        if ((int64_t)d * kPonds[best].rx < (int64_t)bestD * kPonds[p].rx) {
+            best = p;
+            bestD = d;
+        }
     }
     const Pond& p = kPonds[best];
     if (absi(x - p.x) > p.rx + 30) return;
     const int lo = p.x - p.rx + 24, hi = p.x + p.rx - 24;
     const int rx = x < lo ? lo : x > hi ? hi : x;
-    static constexpr int8_t kBig[][2] = {{36, 0}, {24, -3}, {30, 3}, {15, 0}, {9, 3}}, kSmall[][2] = {{27, 0}, {15, -3}, {9, 3}};
+    static constexpr int8_t kBig[][2] = {{36, 0}, {24, -3}, {30, 3}, {15, 0}, {9, 3}},
+                            kSmall[][2] = {{27, 0}, {15, -3}, {9, 3}};
     const bool big = p.ry > 15;
     const int rows = big ? 5 : 3, top = p.y - p.ry + 9;
     for (int k = 0; k < rows; ++k) {
         const int w = big ? kBig[k][0] : kSmall[k][0], dx = big ? kBig[k][1] : kSmall[k][1];
-        c.fill(A::snap(rx - w / 2 + dx), A::snap(top) + k * 6, w, 3, lane ? lane : k < 2 ? kCore : kMid, (210 - 30 * k) * strength >> 8);
+        c.fill(A::snap(rx - w / 2 + dx), A::snap(top) + k * 6, w, 3,
+               lane        ? lane
+                   : k < 2 ? kCore
+                           : kMid,
+               (210 - 30 * k) * strength >> 8);
     }
 }
 
 // The painting's reeds that lie in tiles a glow already draws: a flash lights them.
-constexpr struct { uint8_t fly, x, y, h; } kReeds[] = {   // art px
+constexpr struct {
+    uint8_t fly, x, y, h;
+} kReeds[] = {   // art px
     {1, 71, 107, 5}, {1, 67, 107, 10}, {1, 69, 112, 5}, {3, 114, 135, 4}, {4, 162, 133, 4}, {4, 167, 130, 3}};
 
 // The moon: new at CYCLE's start, full half way
@@ -106,7 +129,8 @@ void moon(gfx::Canvas& c, uint16_t cycle) {
         const int limb = (int)wmath::isqrt64((uint64_t)(4 * R * R - v * v)), half = (limb + 1) / 2;
         const int lit = half - (((limb * cq >> 15) + 1) >> 1);   // art px from the terminator to the limb it lights
         c.fill(kMoonX - half * A::kPx, y, 2 * half * A::kPx, A::kPx, 0x485678);
-        c.fill(kMoonX + (ph <= 0x80000000u ? half - lit : -half) * A::kPx, y, lit * A::kPx, A::kPx, 0xf2ecd2);   // waxing on the right, waning on the left
+        // waxing on the right, waning on the left
+        c.fill(kMoonX + (ph <= 0x80000000u ? half - lit : -half) * A::kPx, y, lit * A::kPx, A::kPx, 0xf2ecd2);
     }
 }
 }   // namespace
@@ -120,7 +144,8 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     if (in.knobs[kCoupling] > 20) {   // the threads: bright while the swarm is far from the beat
         const uint32_t col = in.readings[0] >= 0x8000 ? 0xf0e078 : 0x8a8a48;
         for (const auto& p : kPairs)
-            if (p[0] < n && p[1] < n) A::dots(c, kHome[p[0]][0], kHome[p[0]][1], kHome[p[1]][0], kHome[p[1]][1], 12, col);
+            if (p[0] < n && p[1] < n)
+                A::dots(c, kHome[p[0]][0], kHome[p[0]][1], kHome[p[1]][0], kHome[p[1]][1], 12, col);
     }
     if (in.pets) in.pets->draw(c, gfx::pets::kFernLies, in.pets->moves.slow.ms < 1600, 513, 429, 0, 205);
     for (int i = n; i < cap::kWorldChannels; ++i) {   // leaving: a dim light on its way out
@@ -132,17 +157,25 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     if (in.channel < cap::kWorldChannels) {   // a dotted ring round the lane's cluster, or its empty home
         int x, y;
         whereIs(s, in.channel, x, y);
-        if (in.channel >= n) { x = kHome[in.channel][0]; y = kHome[in.channel][1]; }
-        static constexpr int8_t kRing[16][2] = {{42, 0}, {39, 16}, {30, 30}, {16, 39}, {0, 42}, {-16, 39}, {-30, 30}, {-39, 16}, {-42, 0}, {-39, -16}, {-30, -30}, {-16, -39}, {0, -42}, {16, -39}, {30, -30}, {39, -16}};
-        for (const auto& d : kRing) c.fill(A::snap(x + d[0]) - A::kPx, A::snap(y + d[1]), 3 * A::kPx, 2 * A::kPx, mineIn(in), 230);
+        if (in.channel >= n) {
+            x = kHome[in.channel][0];
+            y = kHome[in.channel][1];
+        }
+        static constexpr int8_t kRing[16][2] = {{42, 0},   {39, 16},  {30, 30},  {16, 39},   {0, 42},    {-16, 39},
+                                                {-30, 30}, {-39, 16}, {-42, 0},  {-39, -16}, {-30, -30}, {-16, -39},
+                                                {0, -42},  {16, -39}, {30, -30}, {39, -16}};
+        for (const auto& d : kRing)
+            c.fill(A::snap(x + d[0]) - A::kPx, A::snap(y + d[1]), 3 * A::kPx, 2 * A::kPx, mineIn(in), 230);
     }
     for (int i = 0; i < n; ++i) {
         int x, y;
         whereIs(s, i, x, y);
-        const int since = s.lastFlash[i] + in.rest, flash = since < (int)kFlashTicks ? kFlashSteps - since * kFlashSteps / (int)kFlashTicks : 0;
+        const int since = s.lastFlash[i] + in.rest,
+                  flash = since < (int)kFlashTicks ? kFlashSteps - since * kFlashSteps / (int)kFlashTicks : 0;
         const int swell = ((int)(s.phase[i] >> 24) * kSwellSteps >> 8) * awake / kRestTicks;
         for (const auto& r : kReeds)
-            if (r.fly == i && s.here[i] >= kArrive) c.fill(r.x * A::kPx, r.y * A::kPx, A::kPx, r.h * A::kPx, in.lane[i] ? in.lane[i] : kMid, 50 * flash);
+            if (r.fly == i && s.here[i] >= kArrive)
+                c.fill(r.x * A::kPx, r.y * A::kPx, A::kPx, r.h * A::kPx, in.lane[i] ? in.lane[i] : kMid, 50 * flash);
         cluster(c, i, x, y, swell, flash, in.lane[i]);
         if (flash) reflect(c, x, y, 256 * flash / kFlashSteps, in.lane[i]);
         else if (swell * 4 >= 3 * kSwellSteps) reflect(c, x, y, 64, 0);

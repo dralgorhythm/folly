@@ -7,22 +7,27 @@
 
 namespace fx {
 
-// A read lies `at` (0..1) past a line's sample and falls back by s a sample: how many samples, at most `most`, until it lies between two others
+// A read lies `at` (0..1) past a line's sample and falls back by s a sample: how many samples, at most `most`, until it
+// lies between two others
 inline int readRun(float at, float s, int most) {
     const float left = s > 0.0f ? at / s : s < 0.0f ? (at - 1.0f) / s : (float)most;
     const int k = left < (float)most ? (int)left + 1 : most;
     return k < most ? k : most;
 }
 
-// y[i] is what was written d + s * i samples before place w + i, interpolated. All of it must be written: d + s * i >= m. The ring is mask + 1
-// samples, a power of two.
-// On a slow wobble the read steps one sample at a time but for the odd one, so the runs between are plain copies with a sliding mix.
-inline __attribute__((noinline)) void readLine16(const int16_t* ring, int mask, int w, float d, float s, float* y, int m) {
+// y[i] is what was written d + s * i samples before place w + i, interpolated. All of it must be written: d + s * i >=
+// m. The ring is mask + 1 samples, a power of two. On a slow wobble the read steps one sample at a time but for the odd
+// one, so the runs between are plain copies with a sliding mix.
+inline __attribute__((noinline)) void readLine16(const int16_t* ring, int mask, int w, float d, float s, float* y,
+                                                 int m) {
     int whole = (int)d + 1;   // the read starts this far back, and `at` past there
     float at = (float)whole - d;
-    if (at >= 1.0f) { at -= 1.0f; --whole; }
+    if (at >= 1.0f) {
+        at -= 1.0f;
+        --whole;
+    }
     const int from = (w - whole) & mask;
-    if (fabsf(s) < 1.0f / 8.0f && from + m + 8 <= mask) {   // count-ok: a wobble; and the samples it can pass over in a block
+    if (fabsf(s) < 1.0f / 8.0f && from + m + 8 <= mask) {   // a wobble; and the samples it can pass over in a block
         const int16_t* p = ring + from;
         while (m > 0) {
             const int k = readRun(at, s, m);
@@ -39,8 +44,13 @@ inline __attribute__((noinline)) void readLine16(const int16_t* ring, int mask, 
             }
             if (k & 1) *y++ = a * unit + f * ((float)*++p - a);
             at -= s * (float)k;
-            if (at < 0.0f) { at += 1.0f; --p; }
-            else if (at >= 1.0f) { at -= 1.0f; ++p; }
+            if (at < 0.0f) {
+                at += 1.0f;
+                --p;
+            } else if (at >= 1.0f) {
+                at -= 1.0f;
+                ++p;
+            }
             m -= k;
         }
         return;
@@ -59,4 +69,4 @@ inline __attribute__((noinline)) void readLine16(const int16_t* ring, int mask, 
     }
 }
 
-}  // namespace fx
+}   // namespace fx

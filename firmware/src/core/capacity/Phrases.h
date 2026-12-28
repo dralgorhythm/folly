@@ -3,7 +3,8 @@
 
 namespace cap {
 
-constexpr int kPhraseBank     = 160;   // factory, packs' and the card's phrases in SDRAM (83 KB)
-constexpr int kPhraseFileBytes = 16384; // the largest .mid file read from the card's /PHRASES (whole, at start-up only)
+constexpr int kPhraseBank = 160;   // factory, packs' and the card's phrases in SDRAM (83 KB)
+constexpr int kPhraseFileBytes =
+    16384;   // the largest .mid file read from the card's /PHRASES (whole, at start-up only)
 
-}  // namespace cap
+}   // namespace cap

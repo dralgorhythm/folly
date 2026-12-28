@@ -131,7 +131,7 @@ for f in $(git ls-files tools web/tools tests | grep -E '\.(py|sh)$'); do
     IFS= read -r -n 2 head < "$f"; [ "$head" != '#!' ] || [ -x "$f" ] || { echo "FAILED: chmod +x $f"; fail=1; }
 done
 
-step "what comments point at (tools/doc_refs.py: a design rule has its row in docs/DESIGN.md, a named doc exists, nothing needs a file outside the repo)"
+step "what comments point at (tools/doc_refs.py: a named doc exists, nothing needs a file outside the repo)"
 runf "doc_refs:|FAILED" python3 tools/doc_refs.py
 
 step "the board's checks (tools/board_checks.py: an option that passed on a card is on, and nothing waits for a card that has been played)"
@@ -145,6 +145,9 @@ runf "step_doors:|FAIL" python3 tools/step_doors_lint.py
 
 step "lines that step (tools/stepped_lines_lint.py: a sound is drawn with Canvas::line; the files that call curve or columns say what for)"
 runf "stepped_lines:|FAIL" python3 tools/stepped_lines_lint.py
+
+step "layout (tools/format.py)"
+runf "format:" python3 tools/format.py --check
 
 step "memset over a class (the cast hides the compiler's class-memaccess warning, and the members' defaults are lost: write x = T())"
 if grep -rnE 'memset *\( *(\( *void *\*|static_cast *< *void)' firmware/src web/src --include=*.h --include=*.cpp; then echo "FAILED: memset through a void* cast"; fail=1; fi
@@ -175,6 +178,6 @@ if [ $quick = 0 ]; then
         else echo "FAILED: web/serve.py did not start: is port 8799 taken?"; fail=1; fi
     else skip "no web/www/drumboy.wasm (the web build: see web/CMakeLists.txt)"; fi
     step "firmware (ARM)"
-    if [ -d firmware/build ]; then runt 8 cmake --build firmware/build; else skip "no firmware/build (see docs/BRINGUP.md for the toolchain)"; fi
+    if [ -d firmware/build ]; then runt 8 cmake --build firmware/build; else skip "no firmware/build (see docs/BOARD_TESTING.md for the toolchain)"; fi
 fi
 finish

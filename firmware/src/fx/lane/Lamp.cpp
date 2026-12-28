@@ -3,8 +3,9 @@
 #include "fx/lane/Match.h"
 #include "lean/LeanDsp.h"
 
-// LAMP: a turning speaker. The high part comes from the lens: nearer it is louder, brighter and a little sharp, away it is softer, duller and
-// flat. The low part comes from the slower drum under it. The lens is heavy: a new SPEED takes WEIGHT to come.
+// LAMP: a turning speaker. The high part comes from the lens: nearer it is louder, brighter and a little sharp, away it
+// is softer, duller and flat. The low part comes from the slower drum under it. The lens is heavy: a new SPEED takes
+// WEIGHT to come.
 namespace fx {
 namespace lane {
 namespace {
@@ -23,9 +24,11 @@ const ParamDef kDefs[kParams] = {
 };
 const uint8_t kPages[1][cap::kPageKnobs] = {{SPEED, WEIGHT, BEND, NEAR, WIDTH, DRIVE, DRUM, WET}};
 constexpr int kRing = 1024, kMask = kRing - 1, kSides = 2;
-constexpr float kSlept = 128.0f;   // samples: process() takes 64 at most, so a longer way since the last one was a sleep
+// samples: process() takes 64 at most, so a longer way since the last one was a sleep
+constexpr float kSlept = 128.0f;
 struct State {
-    float sr, speed, speedTo, ease, bend, near, width, drive, drum, phase, under, underSpeed, split, low, low2, dull[kSides], back[kSides], amp[kSides], shut[kSides], lowAmp;
+    float sr, speed, speedTo, ease, bend, near, width, drive, drum, phase, under, underSpeed, split, low, low2,
+        dull[kSides], back[kSides], amp[kSides], shut[kSides], lowAmp;
     float driveTo, bendTo, nearTo, widthTo, drumTo, g;
     Match match;   // of what DRIVE makes: a loud lane driven hard would fall by 4 dB
     int32_t w;
@@ -33,7 +36,11 @@ struct State {
     bool set, placed, woke;
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "LAMP's state");
-DBOY_COLD void start(void* p, void*, float sr) { State& s = *(State*)p; s.sr = sr; s.match.start(); }
+DBOY_COLD void start(void* p, void*, float sr) {
+    State& s = *(State*)p;
+    s.sr = sr;
+    s.match.start();
+}
 DBOY_COLD Real real(const int16_t* v, int k) {
     if (k == SPEED) return {v[SPEED] == 0 ? 0.0f : expo(v[SPEED], 0.3f, 9.0f), In::Hz};
     if (k == WEIGHT) return {expo(v[WEIGHT], 0.05f, 6.0f), In::Sec};
@@ -51,11 +58,18 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
     if (s.set) return;
     s.set = true;
     s.g = s.drive = s.driveTo;
-    s.bend = s.bendTo; s.near = s.nearTo; s.width = s.widthTo; s.drum = s.drumTo;
+    s.bend = s.bendTo;
+    s.near = s.nearTo;
+    s.width = s.widthTo;
+    s.drum = s.drumTo;
     s.speed = s.underSpeed = s.speedTo;
     s.split = corner(420.0f, s.sr);
     s.lowAmp = 1.0f;
-    for (int k = 0; k < kSides; ++k) { s.back[k] = 0.0012f * s.sr; s.amp[k] = 1.0f; s.shut[k] = 0.5f; }
+    for (int k = 0; k < kSides; ++k) {
+        s.back[k] = 0.0012f * s.sr;
+        s.amp[k] = 1.0f;
+        s.shut[k] = 0.5f;
+    }
 }
 float process(void* p, void* line, const float* l, const float* r, float* ol, float* or_, int n) {
     State& s = *(State*)p;
@@ -65,7 +79,8 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     s.underSpeed += fminf(1.0f, 0.4f * s.ease * (float)n) * (0.83f * s.speedTo - s.underSpeed);
     s.phase += s.speed * (float)n;
     s.phase -= (float)(int)s.phase;
-    if (s.speedTo == 0.0f && s.speed * s.sr < 0.25f) s.phase += 0.0015f * ((s.phase > 0.5f ? 1.0f : 0.0f) - s.phase);   // it comes to rest facing you
+    // it comes to rest facing you
+    if (s.speedTo == 0.0f && s.speed * s.sr < 0.25f) s.phase += 0.0015f * ((s.phase > 0.5f ? 1.0f : 0.0f) - s.phase);
     s.under += s.underSpeed * (float)n;
     s.under -= (float)(int)s.under;
     constexpr float kEase = 0.02f;
@@ -83,11 +98,12 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     s.match.step(n, 0.1f);
     const float dTrim = (s.match.gain - trim) * inv;
     const int late = (int)(0.0012f * s.sr);
-    float under[64];   // count-ok: the longest process()
+    float under[64];   // the longest process()
     for (int i = 0; i < n; ++i) {
         g += dg;
         trim += dTrim;
-        const float in = 0.5f * (l[i] + r[i]), hot = lean::tanhFast(g * in) / (1.0f + 0.5f * (g - 1.0f)), x = hot * trim;
+        const float in = 0.5f * (l[i] + r[i]), hot = lean::tanhFast(g * in) / (1.0f + 0.5f * (g - 1.0f)),
+                    x = hot * trim;
         if ((i & 3) == 0) s.match.hear(in, hot);
         low += s.split * (x - low);
         low2 += s.split * (low - low2);
@@ -99,26 +115,41 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     const float lift = 0.35f * s.near * fminf(1.0f, s.speed * s.sr * 3.3f);   // what turning away takes, on average
     float pk = 0.0f;
     for (int k = 0; k < kSides; ++k) {
-        const float turn = s.phase + (k ? s.width : 0.0f), c = lean::fastSinCycles(turn + 0.25f), sn = lean::fastSinCycles(turn);
-        const float to = 0.0012f * s.sr + s.bend * sn, ampTo = 1.0f - 0.5f * s.near * (1.0f - c) + lift, shutTo = 0.97f - 0.38f * s.near * (1.0f - c);
-        if (s.woke) { s.back[k] = to; s.amp[k] = ampTo; s.shut[k] = shutTo; }   // a hit after a sleep finds the lens where it is now
+        const float turn = s.phase + (k ? s.width : 0.0f), c = lean::fastSinCycles(turn + 0.25f),
+                    sn = lean::fastSinCycles(turn);
+        const float to = 0.0012f * s.sr + s.bend * sn, ampTo = 1.0f - 0.5f * s.near * (1.0f - c) + lift,
+                    shutTo = 0.97f - 0.38f * s.near * (1.0f - c);
+        // a hit after a sleep finds the lens where it is now
+        if (s.woke) {
+            s.back[k] = to;
+            s.amp[k] = ampTo;
+            s.shut[k] = shutTo;
+        }
         float d = s.back[k], a = s.amp[k], z = s.dull[k], h = s.shut[k];
         const float dd = (to - d) * inv, da = (ampTo - a) * inv, dh = (shutTo - h) * inv;
         float* o = k ? or_ : ol;
         for (int i = 0; i < n; ++i) {
-            d += dd; a += da; h += dh;
+            d += dd;
+            a += da;
+            h += dh;
             const int whole = (int)d;
-            const float f = d - (float)whole, y0 = ring[(s.w + i - whole) & kMask], y1 = ring[(s.w + i - whole - 1) & kMask];
+            const float f = d - (float)whole, y0 = ring[(s.w + i - whole) & kMask],
+                        y1 = ring[(s.w + i - whole - 1) & kMask];
             z += h * (y0 + f * (y1 - y0) - z);
             const float y = 1.05f * (z * a + under[i]);
             pk = fmaxf(pk, fabsf(y));
             o[i] = y;
         }
-        s.back[k] = to; s.amp[k] = ampTo; s.shut[k] = shutTo; s.dull[k] = z;
+        s.back[k] = to;
+        s.amp[k] = ampTo;
+        s.shut[k] = shutTo;
+        s.dull[k] = z;
     }
     s.woke = false;
     s.w = (s.w + n) & kMask;
-    s.low = low; s.low2 = low2; s.lowAmp = lowAmp;
+    s.low = low;
+    s.low2 = low2;
+    s.lowAmp = lowAmp;
     return pk + 0.0f * (low + low2 + s.match.in + s.match.out);
 }
 float cost(const int16_t*) { return 1.23f; }   // measured on the board
@@ -145,10 +176,31 @@ const Preset kPresets[] = {
     {"FOG BANK", {800, 0, 120, 700, 350, 600, 1000, 350, 900}},
     {"MOTHS", {600, 0, 1000, 100, 250, 350, 900, 100, 0}},
 };
-}  // namespace
+}   // namespace
 extern const EffectDesc kLamp;
-constexpr EffectDesc kLamp = {core::unit::LaneLamp, "LAMP", kDefs, kParams, kPages, 1, Mix::Power, sizeof(State), 2 * kRing * sizeof(float), 0.1f,
-    {{SPEED, 1000}, {BEND, 1000}, {NEAR, 1000}, {DRIVE, 1000}}, start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
-    false, nullptr, nullptr, nullptr, sweep, real, place};
-}  // namespace lane
-}  // namespace fx
+constexpr EffectDesc kLamp = {core::unit::LaneLamp,
+                              "LAMP",
+                              kDefs,
+                              kParams,
+                              kPages,
+                              1,
+                              Mix::Power,
+                              sizeof(State),
+                              2 * kRing * sizeof(float),
+                              0.1f,
+                              {{SPEED, 1000}, {BEND, 1000}, {NEAR, 1000}, {DRIVE, 1000}},
+                              start,
+                              set,
+                              process,
+                              cost,
+                              kPresets,
+                              sizeof(kPresets) / sizeof(kPresets[0]),
+                              false,
+                              nullptr,
+                              nullptr,
+                              nullptr,
+                              sweep,
+                              real,
+                              place};
+}   // namespace lane
+}   // namespace fx

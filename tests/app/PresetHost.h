@@ -15,12 +15,11 @@
 #include "app/Params.h"
 #include "app/PresetFile.h"
 
-// The preset library on the host: a folder of *.PRS files (the repo's content/presets, DBOY_PRESET_DIR) behind the same app::PresetStorage the card
-// implements, with the index kept in a temporary folder (the repo's folder stays clean). Counts what is read, so the tests can see the laziness.
+// The preset library on the host: a folder of *.PRS files behind the card's app::PresetStorage.
 struct DirPresets : app::PresetStorage {
     std::string dir, indexPath;
     int listCalls = 0, fileReads = 0, indexWrites = 0;
-    bool failFiles = false;   // readFile fails (a card that cannot be read)
+    bool failFiles = false;   // a card that cannot be read
     explicit DirPresets(const std::string& d, const std::string& index) : dir(d), indexPath(index) {}
     bool list(void (*fn)(void*, const char*, uint32_t, uint32_t), void* ctx) override {
         const HeapOpen files;
@@ -29,7 +28,8 @@ struct DirPresets : app::PresetStorage {
         if (!d) return false;
         std::string names[2048];
         int n = 0;
-        while (dirent* e = readdir(d)) if (e->d_name[0] != '.' && n < 2048) names[n++] = e->d_name;
+        while (dirent* e = readdir(d))
+            if (e->d_name[0] != '.' && n < 2048) names[n++] = e->d_name;
         closedir(d);
         for (int i = 0; i < n; ++i) {
             struct stat st;
@@ -70,8 +70,11 @@ struct DirPresets : app::PresetStorage {
         struct stat st;
         return stat((dir + "/" + name).c_str(), &st) == 0;
     }
-    bool removeFile(const char* name) override { const HeapOpen files; return ::remove((dir + "/" + name).c_str()) == 0; }
-    bool failWrites = false;   // writeFile fails (a card that cannot be written)
+    bool removeFile(const char* name) override {
+        const HeapOpen files;
+        return ::remove((dir + "/" + name).c_str()) == 0;
+    }
+    bool failWrites = false;   // a card that cannot be written
     int fileWrites = 0;
     bool writeFile(const char* name, const uint8_t* buf, size_t n) override {
         const HeapOpen files;
@@ -95,19 +98,25 @@ struct DirPresets : app::PresetStorage {
     }
 };
 
-// The repo's library, opened once per process (the first call reads the files and writes the index in a temporary folder).
+// The first call reads the files and writes the index.
 inline DirPresets& shippedPresets() {
     static DirPresets* p = nullptr;
     if (!p) {
         char tmpl[] = "/tmp/dboy_prs_XXXXXX";
         const char* t = mkdtemp(tmpl);
-        static std::string tmpRoot;   // removed at exit (every run used to leave a /tmp/dboy_prs_XXXXXX behind)
-        if (t) { tmpRoot = t; atexit([] { const std::string c = "rm -rf '" + tmpRoot + "'"; if (system(c.c_str())) {} }); }
-        // a copy of the repo's folder: tests that save presets write there, never into the repo
+        static std::string tmpRoot;   // removed at exit
+        if (t) {
+            tmpRoot = t;
+            atexit([] {
+                const std::string c = "rm -rf '" + tmpRoot + "'";
+                if (system(c.c_str())) {}
+            });
+        }
+        // A copy: tests that save presets never write into the repo.
         const std::string root = t ? t : "/tmp", lib = root + "/lib";
         mkdir(lib.c_str(), 0755);
-        // DBOY_PRESET_SRC: another folder of .PRS files in place of the repo's. Otherwise the library
-        // is everything the card is given: content/presets and the folders in DBOY_PRESET_MORE (tests/CMakeLists.txt)
+        // DBOY_PRESET_SRC: another folder in place of everything the card is given (content/presets and
+        // DBOY_PRESET_MORE, tests/CMakeLists.txt).
         std::vector<std::string> srcs;
         if (getenv("DBOY_PRESET_SRC")) srcs.push_back(getenv("DBOY_PRESET_SRC"));
         else {

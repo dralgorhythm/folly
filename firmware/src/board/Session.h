@@ -4,12 +4,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-// A board session without a probe (docs/BOARD_TESTING.md, "K0"): a file NEMRUN.TXT at the card's root makes this build step through a
-// table of runs by itself. Each run sets the core clock and the NVIC layout (both need a restart, so they are kept in RTC backup
-// registers across NVIC_SystemReset), builds its scene, plays it for its time with no one at the keys, appends a block to NEMDIAG.TXT
-// and restarts into the next run. NEMRUN.TXT holds the next run's number, so a power cycle resumes where it was. No file, no session:
-// nothing here runs and the build is the build. Only a card build has it (-DDBOY_BOARD_SESSION=ON); in any other the calls return at once
-// and the linker leaves the runner out.
+// A board session without a probe (docs/BOARD_TESTING.md): with a file NEMRUN.TXT at the card's root this build steps
+// through a table of runs by itself. Each run sets the core clock (that needs a restart, so it is kept in RTC backup
+// registers across NVIC_SystemReset), builds its scene, plays it, appends a block to NEMDIAG.TXT and restarts into the
+// next. NEMRUN.TXT holds the next run's number, so a power cycle resumes there. Only a card build has it
+// (-DDBOY_BOARD_SESSION=ON); in any other the calls return at once and the linker leaves the runner out.
 #ifndef DBOY_BOARD_SESSION
 #define DBOY_BOARD_SESSION 0
 #endif
@@ -19,49 +18,78 @@
 
 namespace board {
 
-constexpr const char* kHandsHome = "_HANDS";   // (a song's path has room for ten letters)
+constexpr const char* kHandsHome = "_HANDS";   // a song's path has room for ten letters
 constexpr bool kBoardSessions = DBOY_BOARD_SESSION;
-constexpr const char* kCardBuild = DBOY_CARD_BUILD;   // "A" to "E": the builds after the first on a card that compares them. They wait in _next; the session before installs each
-constexpr int kPackedCode = 2;   // the log's packed=: the panel's code too, in every build since K13
+// "A" to "E": the builds after the first on a card that compares them. They wait in _next; the session before installs
+// each
+constexpr const char* kCardBuild = DBOY_CARD_BUILD;
+constexpr int kPackedCode = 2;   // the log's packed=
 
-// Stress: design §8.1; Demo: the demo set (D02); DemoFull: with every lane in; Kept: whatever a start loads, the player's own song, and it is kept as they play (every other
-// scene leaves that song alone): each start of such a run writes a line saying what came back. Views, Engines: what the view tours look at. AtOnce: the stress scene as
-// a song with every knob a song can hold gliding (board/SessionParts.h).
+// Demo: the demo set; DemoFull: with every lane in. Kept: the player's own song, kept as they play (every other scene
+// must leave it alone); each start then logs what came back. AtOnce: the stress scene as a song with every knob a song
+// can hold gliding.
 enum class SessionScene : uint8_t { Stress, Demo, DemoFull, Kept, Views, Engines, AtOnce };
-// What the runner does while it plays. (The numbers stay: a log's `load=`)
+// The numbers must stay: a log's `load=`.
 enum SessionLoad : uint16_t {
     LoadNone = 0,
     LoadBrowse = 1,
-    LoadByHand = 64,           // a person plays: the runner waits for their PLAY and presses nothing. STOP and PLAY are theirs as often as they like; the run ends when they
-                               // HOLD STOP for 3 s, and a power cut plays it again
-    LoadRecoveryDrill = 512,   // bus and audio faults (board/Recovery.h), only in a build with DBOY_RECOVERY_DRILL
-    LoadCrashDrill = 1024,     // the board crashes itself (board/CrashGuard.h), only in a build with DBOY_CRASH_DRILL: the run goes on over its restarts, and ends when no
-                               // crash is left
-    LoadViews = 2048,          // board/SessionViews.h: the pages that move most, still and with a knob turning; the run ends with it
-    LoadMemory = 32768,        // the SDRAM is tested on the way into this run (board/SdramTest.h), only in a build with DBOY_SDRAM_TEST
+    // a person plays: the runner waits for their PLAY and presses nothing; the run ends when they HOLD STOP for 3 s,
+    // and a power cut plays it again
+    LoadByHand = 64,
+    LoadRecoveryDrill = 512,   // board/Recovery.h, only with DBOY_RECOVERY_DRILL
+    // board/CrashGuard.h, only with DBOY_CRASH_DRILL: the run goes on over its restarts, until no crash is left
+    LoadCrashDrill = 1024,
+    LoadViews = 2048,   // board/SessionViews.h; the run ends with it
+    LoadMemory = 32768,   // board/SdramTest.h, on the way into this run, only with DBOY_SDRAM_TEST
 };
-// The stress scene's effects: as built, or with bus comp, chorus sends and an amp too. (The number stays: a log's `fx=`)
+// As built, or with bus comp, chorus sends and an amp too. The numbers must stay: a log's `fx=`.
 enum SessionFx : uint8_t { FxPlain = 0, FxFull = 4 };
 
-// The parts a run plays one after another (board/SessionParts.h); the run ends with the last
-enum class SessionParts : uint8_t { None, Songs, Moves, AtOnce, Vending, Mirror, Slots, Twelve, NewFx, NewWorld, NewEngine, Keys, Fills, Worlds, Lists, Cables, Unplugged, NewKnobs, Saves, Opens, Random };
+// Played one after another (SessionParts.h); the run ends with the last.
+enum class SessionParts : uint8_t {
+    None,
+    Songs,
+    Moves,
+    AtOnce,
+    Vending,
+    Mirror,
+    Slots,
+    Twelve,
+    NewFx,
+    NewWorld,
+    NewEngine,
+    Keys,
+    Fills,
+    Worlds,
+    Lists,
+    Cables,
+    Unplugged,
+    NewKnobs,
+    Saves,
+    Opens,
+    Random
+};
 
 struct SessionRun {
     const char* name;
-    uint16_t mhz;          // 520 or 550
+    uint16_t mhz;   // 520 or 550
     SessionScene scene;
-    uint8_t governor;      // 1: the degrade governor runs
-    uint16_t load;         // SessionLoad
-    uint16_t secs;         // how long, for a run without parts: one with parts is over when they are
-    uint16_t passUs = 0;   // the display's time per main-loop pass (gLcdPassUs; 0 = a frame in one pass)
-    uint8_t fx = FxPlain;  // SessionFx, the stress scenes only
+    uint8_t governor;   // 1: the degrade governor runs
+    uint16_t load;   // SessionLoad
+    uint16_t secs;   // for a run without parts
+    uint16_t passUs = 0;   // gLcdPassUs (0 = a frame in one pass)
+    uint8_t fx = FxPlain;   // the stress scenes only
     SessionParts parts = SessionParts::None;
-    uint16_t first = 0;    // Random only: the seed of its first part
+    uint16_t first = 0;   // Random only: the seed of its first part
 };
 
-// Where NEMRUN.TXT says the session stands. A run that is named as running did not finish: it is skipped (a hang comes back every time), but for a
-// person's run, which never is named so, and the crash drill, whose restarts are the run (drilling: board/CrashGuard.h, false after a power-on).
-struct RunPlan { int index = 0, skipped = -1; bool again = false; };   // index: the run to play, `count` or more when the session is over
+// Where NEMRUN.TXT says the session stands. A run named as running did not finish: skipped, as a hang comes back every
+// time. But a person's run is never named so, and the crash drill's restarts are the run (drilling: false after a
+// power-on). index: `count` or more when the session is over
+struct RunPlan {
+    int index = 0, skipped = -1;
+    bool again = false;
+};
 inline RunPlan planRun(const char* text, const SessionRun* runs, int count, bool drilling) {
     RunPlan p;
     if (const char* next = strstr(text, "next=")) p.index = atoi(next + 5);
@@ -69,29 +97,35 @@ inline RunPlan planRun(const char* text, const SessionRun* runs, int count, bool
     const char* at = strstr(text, "running=");
     const int was = at ? atoi(at + 8) : -1;
     if (was < 0 || was >= count) return p;
-    if (drilling && (runs[was].load & LoadCrashDrill)) { p.index = was; p.again = true; }
-    else p.skipped = was;
+    if (drilling && (runs[was].load & LoadCrashDrill)) {
+        p.index = was;
+        p.again = true;
+    } else p.skipped = was;
     return p;
 }
 
-// Before SystemClock_Config (no card yet): the clock the current run asked for, else the build's own.
+// Call before SystemClock_Config: the clock the current run asked for, else the build's own.
 int sessionClock(int buildMhz);
 
-// The session asked for the memory test at this start (LoadMemory). Before the heap; right after sessionClock.
+// LoadMemory at this start. Call right after sessionClock, before the heap.
 bool sessionMemoryTest();
 
-// After the card is mounted. Returns the run to play now, or nullptr (no session, or it is done: `done` says which). May not return:
-// a run that needs another clock restarts the board into it.
+// Call after the card is mounted. nullptr: no session, or it is done (`done`). May not return: a run that needs another
+// clock restarts the board into it.
 const SessionRun* sessionBegin(int& index, int& count, bool& done);
-void sessionHome();                        // once the card is mounted, before anything reads it: a run that plays at random has a folder of its own for its songs (kHandsHome)
-bool sessionActive();                      // NEMRUN.TXT names a session, going on or done (after sessionBegin)
-bool writeDiag(const char* text, size_t n);   // NEMDIAG.TXT, and nothing else writes it: in a session at the end, after its runs' blocks; without one it
-void diagKeeps();   // from here on writeDiag adds to the file, as in a session
-                                           // replaces what is there, and only if the card holds the file. False: nothing was written, or not all of it
-bool sessionAgain();                       // this start goes on with a run that a drilled crash broke off
-const char* sessionId();                   // "K21", "K21B": the table NEMRUN.TXT named (after sessionBegin)
-bool sessionPoweredOn();                   // this boot came from power-on (or brown-out), not a reset (RCC reset flags, read in sessionBegin)
-bool sessionAwaitingPower();               // the run needs a power-on and this boot was a reset: it waits, and NEMRUN.TXT still names it
-void sessionFinish(int index, const char* block, size_t n);   // appends the run's block to NEMDIAG.TXT and restarts into the next run
+// call once the card is mounted, before anything reads it: a run that plays at random has its own folder for songs
+// (kHandsHome)
+void sessionHome();
+bool sessionActive();   // going on or done (after sessionBegin)
+// the only writer of NEMDIAG.TXT: a session appends; without one it replaces what is there, if the card holds the file.
+// False: not all of it was written
+bool writeDiag(const char* text, size_t n);
+void diagKeeps();   // from here on writeDiag appends
+bool sessionAgain();   // a drilled crash broke this run off, and it goes on
+const char* sessionId();   // "K21" (after sessionBegin)
+bool sessionPoweredOn();   // power-on or brown-out, not a reset (after sessionBegin)
+// the run needs a power-on and this boot was a reset: NEMRUN.TXT still names it
+bool sessionAwaitingPower();
+void sessionFinish(int index, const char* block, size_t n);   // appends the block and restarts into the next run
 
-}  // namespace board
+}   // namespace board

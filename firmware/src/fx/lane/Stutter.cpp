@@ -3,11 +3,12 @@
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
-// STUTTER: the last LENGTH of every EVERY is caught: its first SIZE plays, then repeats. LUCK's dice fall the same way after every PLAY. A catch
-// that finds nothing repeats the lane's last hit. While the song stands still, a hit is caught at once.
+// STUTTER: the last LENGTH of every EVERY is caught: its first SIZE plays, then repeats. LUCK's dice fall the same way
+// after every PLAY. A catch that finds nothing repeats the lane's last hit. While the song stands still, a hit is
+// caught at once.
 //
-// The ring stands still while a slice repeats, so a long catch never writes over what it plays. Every seam is a crossfade that ends where the new
-// part begins, so a hit on the line keeps its attack.
+// The ring stands still while a slice repeats, so a long catch never writes over what it plays. Every seam is a
+// crossfade that ends where the new part begins, so a hit on the line keeps its attack.
 namespace fx {
 namespace lane {
 namespace {
@@ -23,12 +24,15 @@ const float kEveryBeats[] = {1, 2, 4, 8, 16};   // each goes into kPlaceBeats
 const char* const kLengths[] = {"1/2 BEAT", "1 BEAT", "2 BEATS", "3 BEATS", "1 BAR"};
 const float kLengthBeats[] = {0.5f, 1, 2, 3, 4};
 const char* const kSpeeds[] = {"1X", "HALF", "BACK", "FALL", "RISE"};
-template <class T, int N> constexpr int last(const T (&)[N]) { return N - 1; }
+template <class T, int N>
+constexpr int last(const T (&)[N]) {
+    return N - 1;
+}
 
 const ParamDef kDefs[kParams] = {
     {"WET", 0, 1000, 1000, core::Display::Permille, core::kLive, nullptr},
     {"MODEL", 0, 0, 0, core::Display::List, 0, kModelNames},
-    {"SIZE", 0, last(kSizes), 3, core::Display::List, core::kLive, kSizes},   // count-ok: rows of the lists, here and below
+    {"SIZE", 0, last(kSizes), 3, core::Display::List, core::kLive, kSizes},   // rows of the lists, here and below
     {"EVERY", 0, last(kEverys), 2, core::Display::List, 0, kEverys},
     {"LENGTH", 0, last(kLengths), 1, core::Display::List, core::kLive, kLengths},
     {"SPEED", 0, last(kSpeeds), AS_IT_IS, core::Display::List, 0, kSpeeds},
@@ -41,38 +45,53 @@ const uint8_t kPages[1][cap::kPageKnobs] = {{SIZE, EVERY, LENGTH, SPEED, FADE, T
 constexpr uint32_t kRing = 32768, kMask = kRing - 1;   // frames of two int16
 constexpr int kFade = 64;
 constexpr float kFaded = 0.65f;
-constexpr float kOnset = 3.0f, kLeast = 1e-3f, kNothing = 0.25f;   // a hit is this far over what was there, and no less than kNothing of the hits before it; a slice under that holds nothing
-constexpr float kHush = 0.01f;            // the ring takes nothing this far under the last hit, and so reaches further back
+// a hit is this far over what was there, and no less than kNothing of the hits before it; a slice under that holds
+// nothing
+constexpr float kOnset = 3.0f, kLeast = 1e-3f, kNothing = 0.25f;
+// the ring takes nothing this far under the last hit, and so reaches further back
+constexpr float kHush = 0.01f;
 constexpr int kNever = 1 << 30, kMostRun = 64;   // samples: no time soon; the longest process()
 
-struct Head { uint32_t from; float pos, rate, gain; };
+struct Head {
+    uint32_t from;
+    float pos, rate, gain;
+};
 enum Mode : uint8_t { OPEN, FIRST, LOOP };
 struct State {
-    float sr, beatsEach;                  // beats a sample
-    float size, every, length;            // beats
+    float sr, beatsEach;   // beats a sample
+    float size, every, length;   // beats
     float fade, tone, toneTo;
     int32_t speed;
-    uint32_t rec, mark, from;             // frames recorded; the last hit's first; the slice's first
+    uint32_t rec, mark, from;   // frames recorded; the last hit's first; the slice's first
     float markPeak, env, firstPeak;
     Head head, old;
-    float lp[2];   // count-ok: both sides
-    float next;                           // from the catch's start to the next repeat's
-    int32_t at, end, len;                 // since the catch's start, its whole length, the slice's
-    int32_t xf, tail;                     // samples left of the crossfade; of recording, once a slice is caught
-    float beat, expect;                   // where this block starts, and where the last one said it would
-    int8_t done;                          // the EVERY whose catch has been, -1: none
+    float lp[2];
+    float next;   // from the catch's start to the next repeat's
+    int32_t at, end, len;   // since the catch's start, its whole length, the slice's
+    int32_t xf, tail;   // samples left of the crossfade; of recording, once a slice is caught
+    float beat, expect;   // where this block starts, and where the last one said it would
+    int8_t done;   // the EVERY whose catch has been, -1: none
     Mode mode;
     bool oldDry, marked, hush, playing, set;
     int16_t luck;
-    uint16_t rolls;                       // the catches there might have been since PLAY
+    uint16_t rolls;   // the catches there might have been since PLAY
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "STUTTER's state");
 
-void start(void* p, void*, float sr) { State& s = *(State*)p; s.sr = sr; s.done = -1; }
+void start(void* p, void*, float sr) {
+    State& s = *(State*)p;
+    s.sr = sr;
+    s.done = -1;
+}
 
 DBOY_COLD Real real(const int16_t* v, int k) {
     if (k == TONE) return {expo(v[TONE], 300.0f, 20000.0f), In::Hz};
-    return {k == SIZE ? kSizeBeats[v[k]] : k == EVERY ? kEveryBeats[v[k]] : k == LENGTH ? kLengthBeats[v[k]] : 0.0f, In::None};   // in beats, for the page: a knob shows its list's word
+    // in beats, for the page: a knob shows its list's word
+    return {k == SIZE         ? kSizeBeats[v[k]]
+                : k == EVERY  ? kEveryBeats[v[k]]
+                : k == LENGTH ? kLengthBeats[v[k]]
+                              : 0.0f,
+            In::None};
 }
 
 DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
@@ -113,7 +132,11 @@ DBOY_COLD void again(State& s) {
     if (s.oldDry) {
         s.head.gain = s.fade;
         if (s.firstPeak < kNothing * s.markPeak) {
-            if (!s.marked || s.rec - s.mark > kRing - 8u * (uint32_t)kFade) { s.mode = OPEN; return; }   // nothing to repeat: what comes is let through
+            // nothing to repeat: what comes is let through
+            if (!s.marked || s.rec - s.mark > kRing - 8u * (uint32_t)kFade) {
+                s.mode = OPEN;
+                return;
+            }
             s.from = s.mark;
             s.head.gain = 1.0f;
         }
@@ -126,14 +149,22 @@ DBOY_COLD void again(State& s) {
     }
     const float slice = sliceOf(s), share = s.next / (float)s.end;
     s.head.from = s.from;
-    s.head.rate = s.speed == HALF ? 0.5f : s.speed == BACK ? -1.0f : s.speed == FALL ? 1.0f - 0.5f * share : s.speed == RISE ? 0.5f + 0.5f * share : 1.0f;
+    s.head.rate = s.speed == HALF ? 0.5f
+        : s.speed == BACK         ? -1.0f
+        : s.speed == FALL         ? 1.0f - 0.5f * share
+        : s.speed == RISE         ? 0.5f + 0.5f * share
+                                  : 1.0f;
     s.head.pos = s.speed == BACK ? (float)((int)slice - kFade - 1) : -s.head.rate * (float)kFade;
     s.next += slice;
     s.xf = kFade;
 }
 
 DBOY_COLD void letGo(State& s) {
-    if (s.mode == LOOP) { s.old = s.head; s.oldDry = false; s.xf = kFade; }
+    if (s.mode == LOOP) {
+        s.old = s.head;
+        s.oldDry = false;
+        s.xf = kFade;
+    }
     s.mode = OPEN;
 }
 
@@ -141,7 +172,8 @@ DBOY_COLD void place(void* p, const Place& at) {
     State& s = *(State*)p;
     float off = at.beat - s.expect;
     if (off < -0.5f * kPlaceBeats) off += kPlaceBeats;
-    if (at.playing != s.playing || (at.playing && fabsf(off) > 0.05f)) {   // PLAY, STOP, or it has slept: what it knows is old
+    // PLAY, STOP, or it has slept: what it knows is old
+    if (at.playing != s.playing || (at.playing && fabsf(off) > 0.05f)) {
         letGo(s);
         s.marked = false;
         s.done = -1;
@@ -165,7 +197,8 @@ void read(Head& h, const int16_t* ring, float* l, float* r, int n) {
         for (int i = 0; i < n; ++i, pos += h.rate) {
             const int k = lean::floorInt(pos);
             const float f = pos - (float)k;
-            const int16_t *a = ring + 2 * ((h.from + (uint32_t)k) & kMask), *b = ring + 2 * ((h.from + (uint32_t)k + 1u) & kMask);
+            const int16_t *a = ring + 2 * ((h.from + (uint32_t)k) & kMask),
+                          *b = ring + 2 * ((h.from + (uint32_t)k + 1u) & kMask);
             l[i] = h.gain * ((1.0f - f) * load16(a[0]) + f * load16(b[0]));
             r[i] = h.gain * ((1.0f - f) * load16(a[1]) + f * load16(b[1]));
         }
@@ -176,24 +209,29 @@ void read(Head& h, const int16_t* ring, float* l, float* r, int n) {
 // Fades in and out, so the ring's own seams are silent: `g` the gain, `by` its step a sample
 void record(State& s, int16_t* ring, const float* l, const float* r, int n, float g, float by) {
     if (g >= 1.0f && by > 0.0f) by = 0.0f;
-    if (by == 0.0f) for (int i = 0; i < n; ++i) {
-        int16_t* const at = ring + 2 * ((s.rec + (uint32_t)i) & kMask);
-        at[0] = store16(l[i]);
-        at[1] = store16(r[i]);
-    }
-    else for (int i = 0; i < n; ++i) {
-        int16_t* const at = ring + 2 * ((s.rec + (uint32_t)i) & kMask);
-        const float x = fminf(g += by, 1.0f);
-        at[0] = store16(x * l[i]);
-        at[1] = store16(x * r[i]);
-    }
+    if (by == 0.0f)
+        for (int i = 0; i < n; ++i) {
+            int16_t* const at = ring + 2 * ((s.rec + (uint32_t)i) & kMask);
+            at[0] = store16(l[i]);
+            at[1] = store16(r[i]);
+        }
+    else
+        for (int i = 0; i < n; ++i) {
+            int16_t* const at = ring + 2 * ((s.rec + (uint32_t)i) & kMask);
+            const float x = fminf(g += by, 1.0f);
+            at[0] = store16(x * l[i]);
+            at[1] = store16(x * r[i]);
+        }
     s.rec += (uint32_t)n;
 }
 
 constexpr float kStep = 1.0f / (float)kFade;
 // `x`: how far the new part has come. `out` may be either
 __attribute__((noinline)) void cross(const float* old, const float* next, float* out, int n, float x) {
-    for (int i = 0; i < n; ++i) { x += kStep; out[i] = old[i] + x * (next[i] - old[i]); }
+    for (int i = 0; i < n; ++i) {
+        x += kStep;
+        out[i] = old[i] + x * (next[i] - old[i]);
+    }
 }
 
 // n samples with no seam to start in them. True: the lane's own, as they came
@@ -204,7 +242,10 @@ bool stretch(State& s, int16_t* ring, const float* l, const float* r, float* ol,
     const float x0 = 1.0f - (float)s.xf * kStep;
     if (!loop && fading == 0) {
         if (s.mode != OPEN || !s.hush) record(s, ring, l, r, n, x0, kStep);
-        if (ol != l) { memcpy(ol, l, sizeof(float) * (size_t)n); memcpy(or_, r, sizeof(float) * (size_t)n); }
+        if (ol != l) {
+            memcpy(ol, l, sizeof(float) * (size_t)n);
+            memcpy(or_, r, sizeof(float) * (size_t)n);
+        }
         s.at += n;
         return true;
     }
@@ -219,18 +260,36 @@ bool stretch(State& s, int16_t* ring, const float* l, const float* r, float* ol,
     const int wet = loop ? n : fading;
     if (s.tone < 1.0f || s.toneTo < 1.0f) {
         float a = s.lp[0], b = s.lp[1];
-        for (int i = 0; i < wet; ++i) { a += s.tone * (wl[i] - a); wl[i] = a; b += s.tone * (wr[i] - b); wr[i] = b; }
+        for (int i = 0; i < wet; ++i) {
+            a += s.tone * (wl[i] - a);
+            wl[i] = a;
+            b += s.tone * (wr[i] - b);
+            wr[i] = b;
+        }
         s.lp[0] = a;
         s.lp[1] = b;
     }
     const int kept = loop ? (s.tail < n ? s.tail : n) : s.mode == OPEN && s.hush ? 0 : n;
-    if (kept > 0) record(s, ring, l, r, kept, loop ? (float)s.tail * kStep : x0, loop ? -kStep : kStep);   // before anything is written: the buffers may be the same
+    // before anything is written: the buffers may be the same
+    if (kept > 0) record(s, ring, l, r, kept, loop ? (float)s.tail * kStep : x0, loop ? -kStep : kStep);
     if (loop) s.tail -= kept;
-    if (!loop) { cross(wl, l, wl, fading, x0); cross(wr, r, wr, fading, x0); }
-    else if (s.oldDry) { cross(l, wl, wl, fading, x0); cross(r, wr, wr, fading, x0); }
+    if (!loop) {
+        cross(wl, l, wl, fading, x0);
+        cross(wr, r, wr, fading, x0);
+    } else if (s.oldDry) {
+        cross(l, wl, wl, fading, x0);
+        cross(r, wr, wr, fading, x0);
+    }
     s.xf -= fading;
-    if (!loop) for (int i = fading; i < n; ++i) { wl[i] = l[i]; wr[i] = r[i]; }
-    for (int i = 0; i < n; ++i) { ol[i] = wl[i]; or_[i] = wr[i]; }
+    if (!loop)
+        for (int i = fading; i < n; ++i) {
+            wl[i] = l[i];
+            wr[i] = r[i];
+        }
+    for (int i = 0; i < n; ++i) {
+        ol[i] = wl[i];
+        or_[i] = wr[i];
+    }
     s.at += n;
     return false;
 }
@@ -240,10 +299,19 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     s.tone += (float)n * (1.0f / 1024.0f) * (s.toneTo - s.tone);
     if (fabsf(s.toneTo - s.tone) < 1e-4f) s.tone = s.toneTo;
     float pk = 0.0f, all = 0.0f;
-    for (int i = 0; i < n; ++i) { pk = fmaxf(pk, fmaxf(fabsf(l[i]), fabsf(r[i]))); all += l[i] + r[i]; }
+    for (int i = 0; i < n; ++i) {
+        pk = fmaxf(pk, fmaxf(fabsf(l[i]), fabsf(r[i])));
+        all += l[i] + r[i];
+    }
     const bool hit = s.mode == OPEN && pk > kOnset * s.env + kLeast && pk > kNothing * s.markPeak;
-    if (hit) { s.mark = s.rec; s.markPeak = pk; s.marked = true; }
-    else if (s.mode == OPEN) s.markPeak = fmaxf(s.markPeak * (1.0f - (float)n * (1.0f / 262144.0f)), pk);   // forgotten in some 6 s: a lane may be turned down
+    if (hit) {
+        s.mark = s.rec;
+        s.markPeak = pk;
+        s.marked = true;
+    }
+    // forgotten in some 6 s: a lane may be turned down
+    else if (s.mode == OPEN)
+        s.markPeak = fmaxf(s.markPeak * (1.0f - (float)n * (1.0f / 262144.0f)), pk);
     s.hush = pk < kHush * s.markPeak;
     s.env = fmaxf(pk, s.env * (1.0f - (float)n * (1.0f / 4096.0f)));
     s.firstPeak = fmaxf(s.firstPeak, pk);
@@ -256,11 +324,18 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
         const int8_t now = (int8_t)(s.beat / s.every);
         if (turn < lead) s.done = -1;
         float to = lead - turn;
-        if (to <= 0.0f && now != s.done) { due = 0; beats += to; s.done = now; }
-        else {
+        if (to <= 0.0f && now != s.done) {
+            due = 0;
+            beats += to;
+            s.done = now;
+        } else {
             if (to <= 0.0f) to += s.every;
             const float at = to / s.beatsEach;
-            if (at < (float)n) { due = (int)at; s.done = (int8_t)((s.beat + to + 0.001f) / s.every); if ((float)s.done * s.every >= kPlaceBeats) s.done = 0; }
+            if (at < (float)n) {
+                due = (int)at;
+                s.done = (int8_t)((s.beat + to + 0.001f) / s.every);
+                if ((float)s.done * s.every >= kPlaceBeats) s.done = 0;
+            }
         }
     }
     s.expect = s.beat + (float)n * s.beatsEach;
@@ -268,13 +343,22 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
 
     bool own = true;
     for (int i = 0; i < n;) {
-        if (i >= due) { begin(s, beats); due = kNever; }
+        if (i >= due) {
+            begin(s, beats);
+            due = kNever;
+        }
         int to = s.mode == OPEN ? due - i : s.end - kFade - s.at;
         if (s.mode == LOOP || s.mode == FIRST) {
             const bool more = (int)s.next + 2 * kFade < s.end;
             const int again_ = (int)s.next - kFade - s.at;
-            if (more && again_ <= 0) { again(s); continue; }
-            if (to <= 0) { letGo(s); continue; }
+            if (more && again_ <= 0) {
+                again(s);
+                continue;
+            }
+            if (to <= 0) {
+                letGo(s);
+                continue;
+            }
             if (more && again_ < to) to = again_;
         }
         const int run = to < n - i ? to : n - i;
@@ -282,34 +366,63 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
         i += run;
     }
     float out = own ? pk : 0.0f;
-    if (!own) for (int i = 0; i < n; ++i) out = fmaxf(out, fmaxf(fabsf(ol[i]), fabsf(or_[i])));
+    if (!own)
+        for (int i = 0; i < n; ++i) out = fmaxf(out, fmaxf(fabsf(ol[i]), fabsf(or_[i])));
     return out + 0.0f * (all + s.lp[0] + s.lp[1]);   // lets NaN through
 }
 
-float sweep(const void* p) { const State& s = *(const State*)p; return s.mode == OPEN ? 0.0f : fminf((float)s.at / (float)s.end, 1.0f); }
+float sweep(const void* p) {
+    const State& s = *(const State*)p;
+    return s.mode == OPEN ? 0.0f : fminf((float)s.at / (float)s.end, 1.0f);
+}
 
-float level(const void* p, int k) { const State& s = *(const State*)p; return k == 0 && fails(s, (uint16_t)(s.rolls + 1)) ? 1.0f : 0.0f; }   // 1: the next catch will not come off, for the page
+// 1: the next catch will not come off, for the page
+float level(const void* p, int k) {
+    const State& s = *(const State*)p;
+    return k == 0 && fails(s, (uint16_t)(s.rolls + 1)) ? 1.0f : 0.0f;
+}
 
 float cost(const int16_t* v) { return v[SPEED] == FALL || v[SPEED] == RISE ? 0.79f : 0.66f; }   // counted
 
 const Preset kPresets[] = {
     // WET, MODEL, SIZE, EVERY, LENGTH, SPEED, FADE, TONE, LUCK
-    {"LAST BEAT", {1000, 0, 3, 2, 1, AS_IT_IS, 150, 1000, 1000}},   // count-ok: values
+    {"LAST BEAT", {1000, 0, 3, 2, 1, AS_IT_IS, 150, 1000, 1000}},
     {"GLITCH", {1000, 0, 5, 1, 0, AS_IT_IS, 0, 1000, 1000}},
     {"TAPE FALL", {1000, 0, 3, 3, 3, FALL, 100, 800, 1000}},
     {"BACKWARDS", {1000, 0, 1, 2, 2, BACK, 0, 1000, 1000}},
     {"SOMETIMES", {1000, 0, 5, 0, 0, AS_IT_IS, 250, 1000, 450}},
 };
 
-}  // namespace
+}   // namespace
 
 extern const EffectDesc kStutter;
 constexpr EffectDesc kStutter = {
-    core::unit::LaneStutter, "STUTTER", kDefs, kParams, kPages, 1, Mix::Blend, sizeof(State), kRing * 2 * sizeof(int16_t), 3.0f,
-    {{SIZE, last(kSizes)}, {LENGTH, last(kLengths)}, {FADE, 1000}, {TONE, 1000}, {LUCK, 1000}},   // count-ok: mover reach
-    start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
-    false, nullptr, nullptr, nullptr, sweep, real, place, level};
+    core::unit::LaneStutter,
+    "STUTTER",
+    kDefs,
+    kParams,
+    kPages,
+    1,
+    Mix::Blend,
+    sizeof(State),
+    kRing * 2 * sizeof(int16_t),
+    3.0f,
+    {{SIZE, last(kSizes)}, {LENGTH, last(kLengths)}, {FADE, 1000}, {TONE, 1000}, {LUCK, 1000}},
+    start,
+    set,
+    process,
+    cost,
+    kPresets,
+    sizeof(kPresets) / sizeof(kPresets[0]),
+    false,
+    nullptr,
+    nullptr,
+    nullptr,
+    sweep,
+    real,
+    place,
+    level};
 static_assert(fitsCaps(kStutter), "STUTTER fits its unit");
 
-}  // namespace lane
-}  // namespace fx
+}   // namespace lane
+}   // namespace fx

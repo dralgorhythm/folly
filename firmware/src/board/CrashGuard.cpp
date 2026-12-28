@@ -16,20 +16,20 @@ uint32_t resetFlags() {
     return flags;
 }
 
-}  // namespace board
+}   // namespace board
 
-// The audio transfer goes round by itself: left alone, a stopped board repeats its last 1.45 ms as a buzz until the power goes. The transfer runs on over
-// zeros, so the codec keeps its clocks and has nothing to click about. Interrupts are off, so nobody fills it again.
+// The audio transfer goes round by itself: left alone, a stopped board repeats its last 1.45 ms as a buzz until the
+// power goes. It runs on over zeros, so the codec keeps its clocks and doesn't click. Interrupts are off, so nobody
+// fills it again.
 extern "C" void crashSilence(void) {
     __disable_irq();
-    for (volatile uint32_t& s : dmaBuffers.tx) s = 0;   // (uncached: memory::mpuConfigure)
+    for (volatile uint32_t& s : dmaBuffers.tx) s = 0;   // uncached (memory::mpuConfigure)
     __DSB();
 }
 
-
 extern "C" {
-extern uint32_t _estack;   // (the linker script)
-volatile uint32_t gCrashAliveMs = 0;   // the last sign of progress: crashAlive()
+extern uint32_t _estack;   // from the linker script
+volatile uint32_t gCrashAliveMs = 0;   // the last sign of progress, by crashAlive()
 void crashAlive(void) { gCrashAliveMs = HAL_GetTick(); }
 }
 
@@ -38,16 +38,15 @@ namespace {
 
 volatile bool gGuarding = false;
 
-static_assert(CrashLog::kRegs <= 8, "BKP8R to BKP15R");   // count-ok: the drill keeps its step in BKP16R
-// the registers after the board session's (Session.cpp keeps BKP0R to BKP2R)
+static_assert(CrashLog::kRegs <= 8, "BKP8R to BKP15R");   // the drill has BKP16R
+// BKP0R to BKP2R are the board session's (Session.cpp).
 CrashLog crashLog() { return CrashLog(&RTC->BKP8R); }
 
 void openRegisters() {
     RCC->APB4ENR |= RCC_APB4ENR_RTCAPBEN;
     (void)RCC->APB4ENR;
     PWR->CR1 |= PWR_CR1_DBP;
-    while (!(PWR->CR1 & PWR_CR1_DBP)) {
-    }
+    while (!(PWR->CR1 & PWR_CR1_DBP)) {}
 }
 
 constexpr uint32_t kDogReload = 0xAAAAu, kDogAccess = 0x5555u, kDogStart = 0xCCCCu;
@@ -59,7 +58,7 @@ void startDog() {
     IWDG1->KR = kDogAccess;
     IWDG1->PR = kDogPrescaler;
     IWDG1->RLR = kDogMs * (LSI_VALUE / 1000u) / kDogDivider;
-    while (IWDG1->SR) {   // (a few cycles of the 32 kHz clock)
+    while (IWDG1->SR) {   // a few cycles of the 32 kHz clock
     }
     IWDG1->KR = kDogReload;
 }
@@ -74,11 +73,10 @@ void startDog() {
         while (true) IWDG1->KR = kDogReload;
     }
     NVIC_SystemReset();
-    while (true) {
-    }
+    while (true) {}
 }
 
-// the frame an exception leaves: r0-r3, r12, lr, pc, xpsr
+// The frame an exception leaves: r0-r3, r12, lr, pc, xpsr.
 constexpr int kFrameLr = 5, kFramePc = 6, kFrameWords = 8;
 bool readable(const uint32_t* f) {   // a stack overflow faults with its frame outside any memory
     const uintptr_t at = (uintptr_t)f, top = (uintptr_t)&_estack;
@@ -86,12 +84,13 @@ bool readable(const uint32_t* f) {   // a stack overflow faults with its frame o
     return (at & 3u) == 0 && at <= top - kFrameWords * sizeof(uint32_t) && at > top - kStackReach;
 }
 
-}  // namespace
+}   // namespace
 
 CrashRecord crashBegin() {
     openRegisters();
     const uint32_t why = resetFlags();
-    const CrashRecord c = crashLog().take((why & (RCC_RSR_PORRSTF | RCC_RSR_BORRSTF)) != 0, (why & RCC_RSR_SFTRSTF) != 0 && !(why & RCC_RSR_IWDG1RSTF));
+    const CrashRecord c = crashLog().take((why & (RCC_RSR_PORRSTF | RCC_RSR_BORRSTF)) != 0,
+                                          (why & RCC_RSR_SFTRSTF) != 0 && !(why & RCC_RSR_IWDG1RSTF));
     crashAlive();
     startDog();
     gGuarding = true;
@@ -104,10 +103,11 @@ constexpr uint32_t kDrillWays = 5;
 
 void crashDrillArm(bool fresh) {
     const uint32_t step = fresh ? 0u : RTC->BKP16R;
-    RTC->BKP16R = step >= kDrillWays ? kDrillWays + 1u : step;   // all done: a crash from here on is a real one, and ends the run
+    // all done: a crash from here on is a real one, and ends the run
+    RTC->BKP16R = step >= kDrillWays ? kDrillWays + 1u : step;
     gDrill = true;
 }
-bool crashDrilling() { return RTC->BKP16R > 0 && RTC->BKP16R <= kDrillWays; }   // (0 after a power-off)
+bool crashDrilling() { return RTC->BKP16R > 0 && RTC->BKP16R <= kDrillWays; }   // 0 after a power-off
 
 static void drill(uint32_t now) {
     constexpr uint32_t kDrillAfterMs = 12000;
@@ -118,11 +118,17 @@ static void drill(uint32_t now) {
     if (step >= kDrillWays) return;
     RTC->BKP16R = step + 1u;
     switch (step) {
-        case 0: *(volatile uint32_t*)0xFFFFFFF0u = 0; break;           // nothing there: a fault
+        case 0: *(volatile uint32_t*)0xFFFFFFF0u = 0; break;   // nothing there: a fault
         case 1: Error_Handler(); break;
-        case 2: while (true) { __NOP(); }                              // the main loop stuck, the sound still running
-        case 3: __disable_irq(); while (true) { __NOP(); }             // everything stopped
-        default: __set_MSP(0x1FFFFF00u); __asm volatile("push {r0-r7}"); break;   // a stack run out of its memory
+        case 2:
+            while (true) { __NOP(); }   // the main loop stuck, the sound still running
+        case 3:
+            __disable_irq();
+            while (true) { __NOP(); }   // everything stopped
+        default:
+            __set_MSP(0x1FFFFF00u);
+            __asm volatile("push {r0-r7}");
+            break;   // a stack run out of its memory
     }
 }
 #else
@@ -136,17 +142,20 @@ void crashService() {
     crashAlive();
     static Since up;
     static bool calm = false;
-    if (up(now) >= (gDrill ? kDrillCalmMs : kCalmMs) && !calm) { calm = true; crashLog().calm(); }
+    if (up(now) >= (gDrill ? kDrillCalmMs : kCalmMs) && !calm) {
+        calm = true;
+        crashLog().calm();
+    }
 #if DBOY_CRASH_DRILL
     drill(now);
 #endif
 }
 
-}  // namespace board
+}   // namespace board
 
 extern "C" {
 
-// Error_Handler (board.cpp): who called it
+// From Error_Handler (board.cpp): who called it.
 void crashHalt(uint32_t caller) {
     board::CrashRecord c;
     c.kind = board::Crash::Halt;
@@ -154,7 +163,7 @@ void crashHalt(uint32_t caller) {
     board::crashed(c);
 }
 
-// The 1 ms tick, with the frame of what it interrupted. It has the lowest priority, so that is the main loop.
+// The 1 ms tick, with the frame of what it interrupted: the main loop, as the tick has the lowest priority.
 __attribute__((used)) void crashTick(const uint32_t* frame) {
     HAL_IncTick();
     if (!board::gGuarding) return;
@@ -177,20 +186,19 @@ __attribute__((used)) void crashFault(const uint32_t* frame) {
         c.lr = frame[board::kFrameLr];
     }
     c.status = SCB->CFSR ? SCB->CFSR : SCB->HFSR;
-    c.address = (SCB->CFSR & SCB_CFSR_BFARVALID_Msk) ? SCB->BFAR : (SCB->CFSR & SCB_CFSR_MMARVALID_Msk) ? SCB->MMFAR : 0;
+    c.address = (SCB->CFSR & SCB_CFSR_BFARVALID_Msk) ? SCB->BFAR
+        : (SCB->CFSR & SCB_CFSR_MMARVALID_Msk)       ? SCB->MMFAR
+                                                     : 0;
     board::crashed(c);
 }
 
-__attribute__((naked)) void SysTick_Handler(void) {
-    __asm volatile("mrs r0, msp\n b crashTick\n");
-}
+__attribute__((naked)) void SysTick_Handler(void) { __asm volatile("mrs r0, msp\n b crashTick\n"); }
 
-}  // extern "C"
-
+}   // extern "C"
 
 extern "C" {
 
-// a fault takes the whole stack for itself: the one it came on may be what ran out
+// A fault takes the whole stack for itself: the one it came on may be what ran out.
 __attribute__((naked)) void HardFault_Handler(void) {
     __asm volatile("mrs r0, msp\n ldr r1, =_estack\n msr msp, r1\n isb\n b crashFault\n .ltorg\n");
 }
@@ -198,4 +206,4 @@ void MemManage_Handler(void) __attribute__((alias("HardFault_Handler"), nothrow)
 void BusFault_Handler(void) __attribute__((alias("HardFault_Handler"), nothrow));
 void UsageFault_Handler(void) __attribute__((alias("HardFault_Handler"), nothrow));
 
-}  // extern "C"
+}   // extern "C"

@@ -1,5 +1,5 @@
-// The engines as JSON, one line on stdout, for the tools that must not parse the C++: tests/engines/preset_lab.cpp `dump` on the host, and
-// tests/qemu/board.cpp `dump` in the ARM build, where there is no host build to ask.
+// The engines as JSON, one line on stdout, for the tools that must not parse the C++: tests/engines/preset_lab.cpp
+// `dump` on the host, and tests/qemu/board.cpp `dump` in the ARM build, where there is no host build to ask.
 #pragma once
 #include <cstdio>
 
@@ -10,7 +10,10 @@ namespace enginedump {
 
 inline void jsonStr(const char* s) {
     std::putchar('"');
-    for (; s && *s; ++s) { if (*s == '"' || *s == '\\') std::putchar('\\'); std::putchar(*s); }
+    for (; s && *s; ++s) {
+        if (*s == '"' || *s == '\\') std::putchar('\\');
+        std::putchar(*s);
+    }
     std::putchar('"');
 }
 inline void dumpParams(const engines::ParamDef* p, int n) {
@@ -21,7 +24,10 @@ inline void dumpParams(const engines::ParamDef* p, int n) {
         std::printf(",\"lo\":%d,\"hi\":%d,\"def\":%d", p[i].lo, p[i].hi, p[i].def);
         if (p[i].list) {
             std::printf(",\"list\":[");
-            for (int k = 0; k <= p[i].hi - p[i].lo; ++k) { if (k) std::putchar(','); jsonStr(p[i].list[k]); }
+            for (int k = 0; k <= p[i].hi - p[i].lo; ++k) {
+                if (k) std::putchar(',');
+                jsonStr(p[i].list[k]);
+            }
             std::printf("]");
         }
         if (p[i].show == core::Display::Sample) std::printf(",\"sample\":true");
@@ -46,7 +52,10 @@ inline int dump() {
             std::printf(",\"group\":\"%s\",\"knobs\":[", kGroups[(int)pg.group]);
             bool first = true;
             for (int k = 0; k < cap::kPageKnobs; ++k)
-                if (pg.knob[k] < d.nParams) { std::printf("%s%d", first ? "" : ",", pg.knob[k]); first = false; }
+                if (pg.knob[k] < d.nParams) {
+                    std::printf("%s%d", first ? "" : ",", pg.knob[k]);
+                    first = false;
+                }
             std::printf("]}");
         }
         std::printf("],\"presets\":[");
@@ -65,4 +74,4 @@ inline int dump() {
     return 0;
 }
 
-}  // namespace enginedump
+}   // namespace enginedump

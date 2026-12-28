@@ -1,5 +1,4 @@
-// A set's big moments as light (gfx/Moments.h): what stays eases, nothing blinks, FILL is full on its bar line, and only what landed on a line begins at once.
-//
+// A set's big moments as light (gfx/Moments.h).
 //   ctest --test-dir tests/build -R moments
 #include <math.h>
 #include <stdio.h>
@@ -13,7 +12,12 @@ namespace {
 using gfx::MomentClock;
 using gfx::Moments;
 int gFails = 0;
-void ok(bool good, const char* what) { if (!good) { printf("FAIL %s\n", what); ++gFails; } }
+void ok(bool good, const char* what) {
+    if (!good) {
+        printf("FAIL %s\n", what);
+        ++gFails;
+    }
+}
 
 constexpr uint32_t kFrameMs = 33, kBeatMs = 500, kBarMs = 4 * kBeatMs, kStepMs = kBeatMs / 4;
 constexpr uint8_t kBreak = 0, kGround = 1, kLift = 2, kPeak = 3;
@@ -23,25 +27,34 @@ struct Set {
     MomentClock::Now in;
     uint32_t now = 40000;   // on a bar line
     Moments m;
-    float most = 0.0f;      // the furthest a light that stays moved in one picture
+    float most = 0.0f;   // the furthest a light that stays moved in one picture
     int drops = 0, songs = 0, deals = 0;
     bool stillMoves = false;
-    Set() { in.playing = true; frame(); most = 0.0f; }
+    Set() {
+        in.playing = true;
+        frame();
+        most = 0.0f;
+    }
     void frame() {
         in.line = now % kBarMs < kStepMs;
         in.toLineMs = kBarMs - now % kBarMs;
         clock.tick(now, in);
         const Moments was = m;
         m = clock.at(now, (float)(now % kBeatMs) / (float)kBeatMs);
-        const bool swept = was.drop < Moments::kSweepMs && m.drop >= Moments::kSweepMs;   // the drop has gone up through FILL's light, and none of it is on the page
-        for (const float d : {swept ? 0.0f : m.climb - was.climb, m.shade - was.shade, m.frost * (1.0f - m.melt) - was.frost * (1.0f - was.melt), (m.heat - was.heat) / 3.0f}) most = fmaxf(most, fabsf(d));
+        // the drop has gone up through FILL's light, and none of it is on the page
+        const bool swept = was.drop < Moments::kSweepMs && m.drop >= Moments::kSweepMs;
+        for (const float d : {swept ? 0.0f : m.climb - was.climb, m.shade - was.shade,
+                              m.frost * (1.0f - m.melt) - was.frost * (1.0f - was.melt), (m.heat - was.heat) / 3.0f})
+            most = fmaxf(most, fabsf(d));
         drops += m.drop < was.drop;
         songs += m.song < was.song;
         deals += m.deal < was.deal;
         stillMoves = clock.moves(now);
         now += kFrameMs;
     }
-    void run(uint32_t ms) { for (const uint32_t end = now + ms; now < end;) frame(); }
+    void run(uint32_t ms) {
+        for (const uint32_t end = now + ms; now < end;) frame();
+    }
     void toLine() { run(kBarMs - now % kBarMs); }
 };
 constexpr float kSmooth = 0.13f;   // of the whole way, in one picture
@@ -65,16 +78,18 @@ void fill() {
     ok(s.drops == 1 && s.m.climb == 0.0f && !s.stillMoves, "once, and then there is rest");
     ok(s.most < kSmooth, "and no light has jumped");
 
-    Set held;   // on over the line
+    Set held;
     held.in.fill = true;
     held.run(kBarMs - 3 * kFrameMs);
     held.in.energy = kPeak;
     held.toLine();
-    held.in.energy = kGround;   // (a FILL comes home on its line, and one still held goes back up a step later: app/Energy.h)
+    // a FILL comes home on its line, and one still held goes back up a step later: app/Energy.h
+    held.in.energy = kGround;
     held.run(kStepMs);
     held.in.energy = kPeak;
     held.run(Moments::kSweepMs - kStepMs + 2 * kFrameMs);
-    ok(held.drops == 1 && held.m.climb < 0.2f, "FILL held over the line drops there, and its light starts again from the foot");
+    ok(held.drops == 1 && held.m.climb < 0.2f,
+       "FILL held over the line drops there, and its light starts again from the foot");
     held.toLine();
     ok(held.drops == 1 && held.m.climb > 0.9f, "to be full on the next one");
     held.in.fill = false;
@@ -97,7 +112,11 @@ void energy() {
     s.in.energy = kBreak;
     s.run(kBarMs * 2);
     ok(s.drops == 1, "from PEAK to BREAK the lights go down, no more");
-    for (const uint8_t e : {kGround, kLift, kPeak, kLift, kGround}) { s.in.energy = e; s.run(kFrameMs); }   // a hand turns past PEAK between two lines
+    // a hand turns past PEAK between two lines
+    for (const uint8_t e : {kGround, kLift, kPeak, kLift, kGround}) {
+        s.in.energy = e;
+        s.run(kFrameMs);
+    }
     s.run(kBarMs * 2);
     ok(s.drops == 1, "a hand that turns past PEAK is not a drop");
     ok(s.most < kSmooth, "every way between is smooth");
@@ -139,10 +158,12 @@ void rest() {
     n.songs = n.deals = 7;
     late.tick(5000, n);
     const Moments m = late.at(5000, 0.0f);
-    ok(m.shade == 1.0f && m.frost == 1.0f && m.song == gfx::kMovesLongAgo && m.deal == gfx::kMovesLongAgo && m.drop == gfx::kMovesLongAgo, "nothing has just happened at the first look");
+    ok(m.shade == 1.0f && m.frost == 1.0f && m.song == gfx::kMovesLongAgo && m.deal == gfx::kMovesLongAgo &&
+           m.drop == gfx::kMovesLongAgo,
+       "nothing has just happened at the first look");
 }
 
-}  // namespace
+}   // namespace
 
 int main() {
     fill();

@@ -4,7 +4,8 @@
 
 using namespace core;
 
-static_assert(gridSteps(LandGrid::Step) == 1 && gridSteps(LandGrid::Beat) == cap::kStepsPerBeat && gridSteps(LandGrid::Bar) == cap::kStepsPerBar,
+static_assert(gridSteps(LandGrid::Step) == 1 && gridSteps(LandGrid::Beat) == cap::kStepsPerBeat &&
+                  gridSteps(LandGrid::Bar) == cap::kStepsPerBar,
               "grids in steps");
 
 int main() {

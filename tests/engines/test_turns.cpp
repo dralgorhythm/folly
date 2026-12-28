@@ -1,6 +1,5 @@
-// Knobs turned under a sounding note, every engine: the host compiles a new patch while the voice goes on, so render() meets voice memory that
-// start() set up for another one (a stage that was off, another model). Each knob alone, from the engine's defaults and from end to end, then
-// whole patches at random (a preset, TEMP). The sound stays finite and in bounds, and render() comes back.
+// Knobs turned under a sounding note: render() meets voice memory that start() set up for another patch, and must stay
+// finite, in bounds, and come back.
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -14,11 +13,14 @@ using namespace enginehost;
 
 namespace {
 
-// One knob: how much louder than the louder of the two patches played alone. All of them at once: a level no patch comes near (a slow attack cut
-// short is at full level while neither patch alone is yet, and a loud resonance rings on through the other's level for a moment).
+// kLouder: one knob, over the louder of the two patches alone. kRunaway: all at once, where a cut-short attack or a
+// loud resonance passes both for a moment.
 constexpr float kFloor = 1.5f, kLouder = 3.0f, kRunaway = 16.0f;
 uint32_t gSeed = 1;
-int draw(int lo, int hi) { gSeed = gSeed * 1664525u + 1013904223u; return lo + (int)((gSeed >> 8) % (uint32_t)(hi - lo + 1)); }
+int draw(int lo, int hi) {
+    gSeed = gSeed * 1664525u + 1013904223u;
+    return lo + (int)((gSeed >> 8) % (uint32_t)(hi - lo + 1));
+}
 
 float peakAlone(const EngineDesc& d, const std::vector<int16_t>& v) {
     Lane L(d, v.data());
@@ -27,11 +29,15 @@ float peakAlone(const EngineDesc& d, const std::vector<int16_t>& v) {
     return pk;
 }
 
-// A note held on `a`, then the patch is `b`, `a` and `b` again, each from the middle of a control block on.
+// `a`, then `b`, `a` and `b` again, each from the middle of a control block on.
 bool under(const EngineDesc& d, const std::vector<int16_t>& a, const std::vector<int16_t>& b, float most) {
     Lane L(d, a.data());
     NoteEvent ev{};
-    ev.step = core::kNoStep; ev.note = 60; ev.vel = 127; ev.ratchet = 1; ev.gate = 96;
+    ev.step = core::kNoStep;
+    ev.note = 60;
+    ev.vel = 127;
+    ev.ratchet = 1;
+    ev.gate = 96;
     d.start(L.voice, L.patch, ev, L.ctx);
     std::vector<float> x(1600, 0.0f);
     L.render(x.data(), 328);
@@ -41,11 +47,15 @@ bool under(const EngineDesc& d, const std::vector<int16_t>& a, const std::vector
         L.render(x.data() + at, 424);
         at += 424;
     }
-    for (float v : x) if (!(std::fabs(v) <= most)) { std::printf("  %s: %g, over %g\n", d.name, (double)v, (double)most); return false; }
+    for (float v : x)
+        if (!(std::fabs(v) <= most)) {
+            std::printf("  %s: %g, over %g\n", d.name, (double)v, (double)most);
+            return false;
+        }
     return true;
 }
 
-}  // namespace
+}   // namespace
 
 int main() {
     for (int e = 0; e < count(); ++e) {
@@ -58,14 +68,19 @@ int main() {
                 std::vector<int16_t> from = base, to = base;
                 if (way >= 2) from[(size_t)p] = ends[way & 1];
                 to[(size_t)p] = ends[!(way & 1)];
-                const bool fine = under(*d, from, to, kFloor + kLouder * std::fmax(peakAlone(*d, from), peakAlone(*d, to)));
+                const bool fine =
+                    under(*d, from, to, kFloor + kLouder * std::fmax(peakAlone(*d, from), peakAlone(*d, to)));
                 CHECK(fine);
-                if (!fine) std::printf("  %s: %s from %d to %d under a note\n", d->name, d->params[p].name, from[(size_t)p], to[(size_t)p]);
+                if (!fine)
+                    std::printf("  %s: %s from %d to %d under a note\n", d->name, d->params[p].name, from[(size_t)p],
+                                to[(size_t)p]);
             }
         int bad = 0;
         for (int n = 0; n < 400; ++n) {
             std::vector<int16_t> v[2] = {base, base};
-            for (auto& w : v) for (int p = 0; p < d->nParams; ++p) if (draw(0, 2)) w[(size_t)p] = (int16_t)draw(d->params[p].lo, d->params[p].hi);
+            for (auto& w : v)
+                for (int p = 0; p < d->nParams; ++p)
+                    if (draw(0, 2)) w[(size_t)p] = (int16_t)draw(d->params[p].lo, d->params[p].hi);
             bad += !under(*d, v[0], v[1], kRunaway);
         }
         CHECK(bad == 0);

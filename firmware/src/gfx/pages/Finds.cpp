@@ -1,11 +1,9 @@
 #include "core/PictureId.h"
 #include "gfx/pages/FindsPlace.h"
 
-// FINDS, INFO's third face (app/Finds.h, app/modes/FindsMode.h): a place at dusk, and in it what the player has turned up. What has not turned up yet is
-// there as a shape a step darker than what is behind it; the one FIND has picked has an outline, and the plate beside the knobs says how to find it.
-//   PLACE   the shore, then the places
-//   FIND    the thing: its hint, or the song it was found in
-//   1 to 8  the things, in the order of the lamps: a press moves one. On the shore: 1 to 4 open a place
+// FINDS (app/Finds.h, app/modes/FindsMode.h). What has not turned up yet is a shape a step darker than what is behind
+// it; the one FIND has picked has an outline. Keys 1 to 8 are the things, in the order of the lamps: a press moves one.
+// On the shore 1 to 4 open a place.
 #include "gfx/KnockFace.h"
 #include "views/WorldView.h"
 
@@ -16,12 +14,13 @@ using scenes::nearest;
 
 namespace {
 
-constexpr const FindScene* kPlaces[] = {&kFindsBeach, &kFindsVillage, &kFindsWoods, &kFindsLake};   // in the order of app::FindPlace
+// in the order of app::FindPlace
+constexpr const FindScene* kPlaces[] = {&kFindsBeach, &kFindsVillage, &kFindsWoods, &kFindsLake};
 static_assert(sizeof(kPlaces) / sizeof(kPlaces[0]) == (size_t)FindPlace::Count, "a scene for each place");
 
 int placeOf(const Ui& ui) { return (int)kFindRows[ui.findsPage().picked()].place; }
 
-}  // namespace
+}   // namespace
 
 const Look& Thing::look() const { return in.looks[i]; }
 
@@ -43,10 +42,13 @@ void glow(Canvas& cv, float cx, float cy, float rx, float ry, uint32_t c, float 
     }
 }
 
-void put(const Thing& a, const Figure& f, int x, int y, uint32_t c, int alpha, int flip) { a.cv.figure(x, y, f.w, f.h, a.sheet, f.x, f.y, c, c, flip, alpha); }
+void put(const Thing& a, const Figure& f, int x, int y, uint32_t c, int alpha, int flip) {
+    a.cv.figure(x, y, f.w, f.h, a.sheet, f.x, f.y, c, c, flip, alpha);
+}
 
 void ink(const Thing& a, const Pose& p, Spot off) {
-    a.cv.figure(p.x * kPx + off.x, p.y * kPx + off.y, p.ink.w, p.ink.h, a.sheet, p.ink.x, p.ink.y, a.look().own, a.look().ownLit, a.s.flip, nearest(255.0f * a.g));
+    a.cv.figure(p.x * kPx + off.x, p.y * kPx + off.y, p.ink.w, p.ink.h, a.sheet, p.ink.x, p.ink.y, a.look().own,
+                a.look().ownLit, a.s.flip, nearest(255.0f * a.g));
 }
 
 void missing(const Thing& a, uint32_t poses) {
@@ -63,13 +65,18 @@ void missing(const Thing& a, uint32_t poses) {
 
 void shadow(const Thing& a) {
     const Part& p = a.look().shadow;
-    if (p.f.w) put(a, p.f, p.x * kPx + a.s.off.x, p.y * kPx + a.s.off.y, a.in.shade, nearest((float)a.in.shadeA * a.g), a.s.flip);
+    if (p.f.w)
+        put(a, p.f, p.x * kPx + a.s.off.x, p.y * kPx + a.s.off.y, a.in.shade, nearest((float)a.in.shadeA * a.g),
+            a.s.flip);
 }
 
 void stands(const Thing& a) {
     const int x = a.s.pose.x * kPx + a.s.off.x, y = a.s.pose.y * kPx + a.s.off.y;
     if (a.picked && a.g >= 1.0f)
-        for (const int d : {-kPx, kPx}) { put(a, a.s.pose.flat, x + d, y, kFindHalo, 255, a.s.flip); put(a, a.s.pose.flat, x, y + d, kFindHalo, 255, a.s.flip); }
+        for (const int d : {-kPx, kPx}) {
+            put(a, a.s.pose.flat, x + d, y, kFindHalo, 255, a.s.flip);
+            put(a, a.s.pose.flat, x, y + d, kFindHalo, 255, a.s.flip);
+        }
     ink(a, a.s.pose, a.s.off);
 }
 
@@ -77,13 +84,15 @@ void hangs(const Thing& a, const Pose& p, float swing, float far, float curl, bo
     constexpr int kRows = 2;
     if (!rim && a.picked && a.g >= 1.0f) hangs(a, p, swing, far, curl, true);
     for (int y = 0; y < p.ink.h; y += kRows) {
-        const int h = p.ink.h - y < 2 * kRows ? p.ink.h - y : kRows;   // (the last strip takes the odd row)
+        const int h = p.ink.h - y < 2 * kRows ? p.ink.h - y : kRows;   // the last strip takes the odd row
         const float u = (float)(y + h) / (float)p.ink.h;
         const int off = nearest(far * u * sinf(swing - curl * u));
-        if (!rim) ink(a, {{p.ink.x, (int16_t)(p.ink.y + y), p.ink.w, (int16_t)h}, {}, p.x, (int16_t)(p.y + y)}, {off, 0});
+        if (!rim)
+            ink(a, {{p.ink.x, (int16_t)(p.ink.y + y), p.ink.w, (int16_t)h}, {}, p.x, (int16_t)(p.y + y)}, {off, 0});
         else {
             const Figure strip{p.flat.x, (int16_t)(p.flat.y + y), p.flat.w, (int16_t)h};
-            for (const Spot d : {Spot{-kPx, 0}, {kPx, 0}, {0, kPx}}) put(a, strip, p.x * kPx + off + d.x, (p.y + y) * kPx + d.y, kFindHalo, 255);
+            for (const Spot d : {Spot{-kPx, 0}, {kPx, 0}, {0, kPx}})
+                put(a, strip, p.x * kPx + off + d.x, (p.y + y) * kPx + d.y, kFindHalo, 255);
         }
         if (h > kRows) break;
     }
@@ -139,14 +148,21 @@ void drawFinds(Canvas& cv, const Ui& ui, uint32_t acc) {
                 const int i = in.backToFront[k], row = first + i;
                 const bool found = there >> i & 1;
                 if (standing && !found) continue;
-                Thing a{cv, *sheet, in, i, there, row == picked, found ? page.clockOf(row, now) : 0.0f, found ? page.shown(row, now) : 1.0f, {in.looks[i].poses[0], {0, 0}, 0}};
+                Thing a{cv,
+                        *sheet,
+                        in,
+                        i,
+                        there,
+                        row == picked,
+                        found ? page.clockOf(row, now) : 0.0f,
+                        found ? page.shown(row, now) : 1.0f,
+                        {in.looks[i].poses[0], {0, 0}, 0}};
                 if (found) a.s = in.seen(a);
                 (standing ? in.stands : found ? in.around : in.missing)(a);
             }
     }
-    // the plate: how to find it, and where; or the song it turned up in
     const FindRow& row = kFindRows[picked];
-    const int x = capX(2), w = capX(3) + kCapW - x;   // count-ok: where the third and fourth knobs' capsules would be
+    const int x = capX(2), w = capX(3) + kCapW - x;   // where the third and fourth knobs' capsules would be
     capsule(cv, x, kCapTopY, w, kCapH);
     cv.text(F::kMono400_16, x + 12, kCapTopY + 6, row.hint, kCapInk);
     Text where;
@@ -154,8 +170,9 @@ void drawFinds(Canvas& cv, const Ui& ui, uint32_t acc) {
     if (got) where.add("FOUND IN ").add(ui.finds().song(picked));
     else if (row.page) where.add("ON ").add(row.page);
     else where.add("ANY PAGE");
-    cv.text(F::kDisplay600_16, x + 12, kCapTopY + 26, where.c_str(), got ? kFindHalo : kCapMute, Align::Left, kLs04, w - 24);
+    cv.text(F::kDisplay600_16, x + 12, kCapTopY + 26, where.c_str(), got ? kFindHalo : kCapMute, Align::Left, kLs04,
+            w - 24);
     (void)acc;
 }
 
-}  // namespace gfx::page
+}   // namespace gfx::page

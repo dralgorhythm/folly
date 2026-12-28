@@ -4,15 +4,13 @@
 #include "lean/LeanDsp.h"
 
 // CHORUS and FLANGER: one mono line read at two moving points, one a side.
-// COMB is the line at the length of a note, so it rings there and at every harmonic. FEEDBACK under the middle comes back turned over from a line
-// half as long: the same note with its odd harmonics alone.
+// COMB is the line at the length of a note, so it rings there and at every harmonic. FEEDBACK under the middle comes
+// back turned over from a line half as long: the same note with its odd harmonics alone.
 namespace fx {
 namespace lane {
 namespace {
 
-enum Param : uint8_t { RATE = kOwn, DEPTH, DELAY, FEEDBACK, WIDTH, TONE, LOW_CUT,
-    NOTE,
-    kParams };
+enum Param : uint8_t { RATE = kOwn, DEPTH, DELAY, FEEDBACK, WIDTH, TONE, LOW_CUT, NOTE, kParams };
 enum Model { CHORUS, FLANGER, COMB, kModels };
 const char* const kModelNames[] = {"CHORUS", "FLANGER", "COMB"};
 constexpr int kFeedbackLo = -1000;
@@ -27,7 +25,8 @@ const ParamDef kDefs[kParams] = {
     {"WIDTH", 0, 1000, 1000, core::Display::Permille, 0, nullptr},
     {"TONE", 0, 1000, 800, core::Display::Permille, 0, nullptr},
     {"LOW CUT", 0, 1000, 350, core::Display::Permille, 0, nullptr},
-    {"NOTE", -120, 240, 0, core::Display::Semis, core::kLive, nullptr},   // from the song's key, in the octave under the middle C
+    // from the song's key, in the octave under the middle C
+    {"NOTE", -120, 240, 0, core::Display::Semis, core::kLive, nullptr},
 };
 const uint8_t kPages[kModels][cap::kPageKnobs] = {
     {RATE, DEPTH, DELAY, FEEDBACK, WIDTH, TONE, LOW_CUT, WET},
@@ -41,22 +40,24 @@ constexpr int kSides = 2;
 struct State {
     int32_t w;
     float sr;
-    float base, baseTo, sweep, sweepTo, width, widthTo, fb, fbTo, tone, toneTo, cut, cutTo;   // samples; cycles for the width
+    // samples; cycles for the width
+    float base, baseTo, sweep, sweepTo, width, widthTo, fb, fbTo, tone, toneTo, cut, cutTo;
     float inc, phase;
     float back[kSides];
     float hp, lp[kSides];
     bool set;
     bool comb, combTo, turned;   // which loop plays; whether COMB's line comes back turned over
-    float len;                   // COMB's line, a step behind, so that a NOTE thrown over doesn't set out with a jerk
-    float in, out, loud;         // the level in and out, and the gain that evens them
+    float len;   // COMB's line, a step behind, so that a NOTE thrown over doesn't set out with a jerk
+    float in, out, loud;   // the level in and out, and the gain that evens them
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "CHORUS's state");
 
 void start(void* s, void*, float sr) { ((State*)s)->sr = sr; }
 
-constexpr float kNoteHz = 130.813f;      // C, the octave under the middle one: where NOTE is 0 in the key of C
-constexpr float kMostBack = 0.96f, kApart = 0.004f, kSwing = 0.65f;   // FEEDBACK at full; how much longer the right side's line is at full WIDTH; DEPTH's sweep, a share of the line
-constexpr float kLetGo = 1.0f / 256.0f;  // the evening gain's step a sample
+constexpr float kNoteHz = 130.813f;   // C, the octave under the middle one: where NOTE is 0 in the key of C
+// FEEDBACK at full; how much longer the right side's line is at full WIDTH; DEPTH's sweep, a share of the line
+constexpr float kMostBack = 0.96f, kApart = 0.004f, kSwing = 0.65f;
+constexpr float kLetGo = 1.0f / 256.0f;   // the evening gain's step a sample
 constexpr float kEar = 1.0f / 5000.0f, kMostLoud = 3.3f;   // the weighing's, a sample; the most it is raised by
 constexpr float kLess = 0.175f, kMade = 1.0f / (4.0f * kLess * kLess);   // into the loop: it needs room to ring
 constexpr int kMost = 64;
@@ -85,14 +86,23 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     s.combTo = v[MODEL] == COMB;
     if (s.combTo) {
         s.fbTo = (float)v[FEEDBACK] * 0.001f * kMostBack;
-        s.baseTo = expo(-v[NOTE] - 10 * song.key, s.sr / kNoteHz, s.sr / kNoteHz * 322.54f);   // a thousand steps of 120 to the octave
+        // a thousand steps of 120 to the octave
+        s.baseTo = expo(-v[NOTE] - 10 * song.key, s.sr / kNoteHz, s.sr / kNoteHz * 322.54f);
         s.sweepTo = (float)v[DEPTH] * 0.001f * kSwing * s.baseTo;
     }
     if (!s.set) {
         s.set = true;
-        s.base = s.baseTo; s.sweep = s.sweepTo; s.width = s.widthTo; s.fb = s.fbTo; s.tone = s.toneTo; s.cut = s.cutTo;
+        s.base = s.baseTo;
+        s.sweep = s.sweepTo;
+        s.width = s.widthTo;
+        s.fb = s.fbTo;
+        s.tone = s.toneTo;
+        s.cut = s.cutTo;
         s.back[0] = s.back[1] = s.base;
-        s.comb = s.combTo; s.turned = s.comb && s.fb < 0.0f; s.len = s.base; s.loud = 1.0f;
+        s.comb = s.combTo;
+        s.turned = s.comb && s.fb < 0.0f;
+        s.len = s.base;
+        s.loud = 1.0f;
     }
 }
 
@@ -116,8 +126,7 @@ float swept(State& s, int16_t* ring, const float* l, const float* r, float* ol, 
         toB = s.back[1] + lean::fclamp(toA * (1.0f + 2.0f * kApart * s.width) - s.back[1], -most, most);
         toA = s.back[0] + lean::fclamp(toA - s.back[0], -most, most);
         if (turns(s) && (fbTo < 0.0f) != s.turned) fbTo = 0.0f;   // past the middle only once the line has turned over
-    } else
-        toB = s.base + s.sweep * lean::fastSinCycles(s.phase + s.width);
+    } else toB = s.base + s.sweep * lean::fastSinCycles(s.phase + s.width);
     toA = fmaxf(toA, 2.0f);
     toB = fmaxf(toB, 2.0f);
     const float da = (toA - s.back[0]) * inv, db = (toB - s.back[1]) * inv;
@@ -133,8 +142,13 @@ float swept(State& s, int16_t* ring, const float* l, const float* r, float* ol, 
     ia = w - ia;
     ib = w - ib;
     const auto settle = [](float& f, int& at) {
-        if (f < 0.0f) { f += 1.0f; --at; }
-        else if (f >= 1.0f) { f -= 1.0f; ++at; }
+        if (f < 0.0f) {
+            f += 1.0f;
+            --at;
+        } else if (f >= 1.0f) {
+            f -= 1.0f;
+            ++at;
+        }
         at &= kMask;
         return at == kMask ? 1 : kMask - at;
     };
@@ -165,17 +179,26 @@ float swept(State& s, int16_t* ring, const float* l, const float* r, float* ol, 
         ia += run;
         ib += run;
     }
-    s.back[0] = toA; s.back[1] = toB;
-    s.fb = fbTo; s.hp = hp; s.lp[0] = la; s.lp[1] = lb;
+    s.back[0] = toA;
+    s.back[1] = toB;
+    s.fb = fbTo;
+    s.hp = hp;
+    s.lp[0] = la;
+    s.lp[1] = lb;
     s.w = (w + n) & kMask;
     return pk + 0.0f * (s.hp + s.lp[0] + s.lp[1]);   // lets NaN through
 }
 
-// COMB rings, so less goes in, and it is evened over an eighth of a second. A change of loop goes down, over and up again on the same gain.
-DBOY_COLD float evened(State& s, bool over, int16_t* ring, const float* l, const float* r, float* ol, float* or_, int n) {
+// COMB rings, so less goes in, and it is evened over an eighth of a second. A change of loop goes down, over and up
+// again on the same gain.
+DBOY_COLD float evened(State& s, bool over, int16_t* ring, const float* l, const float* r, float* ol, float* or_,
+                       int n) {
     float x[kMost] = {}, came = 0.0f, went = 0.0f;
     const float in = s.comb ? kLess : 0.5f, most = (float)n * kLetGo, was = s.loud;
-    for (int i = 0; i < n; ++i) { x[i] = in * (l[i] + r[i]); came += x[i] * x[i]; }
+    for (int i = 0; i < n; ++i) {
+        x[i] = in * (l[i] + r[i]);
+        came += x[i] * x[i];
+    }
     const float pk = swept(s, ring, x, x, ol, or_, n);
     const float to = over ? 0.0f : s.comb ? fminf(sqrtf((s.in + 1e-7f) / (s.out + 1e-7f)), kMostLoud) : 1.0f;
     s.loud += lean::fclamp(to - was, -most, most);
@@ -208,7 +231,7 @@ float cost(const int16_t* v) { return v[MODEL] == COMB ? 0.68f : 0.52f; }
 
 const Preset kPresets[] = {
     // WET, MODEL, RATE, DEPTH, DELAY, FEEDBACK, WIDTH, TONE, LOW CUT
-    {"TWO PLAYERS", {350, CHORUS, 400, 250, 550, 0, 700, 800, 500}},   // count-ok: values
+    {"TWO PLAYERS", {350, CHORUS, 400, 250, 550, 0, 700, 800, 500}},
     {"WIDE EYES", {600, CHORUS, 250, 700, 700, 100, 1000, 850, 400}},
     {"GLASS EDGE", {550, FLANGER, 720, 450, 300, 700, 800, 950, 500}},
     {"SEASICK", {800, CHORUS, 430, 1000, 900, 250, 600, 650, 300}},
@@ -216,17 +239,33 @@ const Preset kPresets[] = {
     {"HOLLOW TREE", {450, COMB, 420, 150, 400, -780, 500, 700, 300, 20}},
 };
 
-}  // namespace
+}   // namespace
 
 extern const EffectDesc kChorus;
-constexpr EffectDesc kChorus = {
-    core::unit::LaneChorus, "CHORUS", kDefs, kParams, kPages, kModels, Mix::Power, sizeof(State), kRing * sizeof(int16_t), 0.1f,
-    {{RATE, 1000}, {DEPTH, 1000}, {FEEDBACK, 1000}, {TONE, 1000}
-     , {NOTE, 240}
-    },   // count-ok: mover reach
-    start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
-    false, nullptr, nullptr, nullptr, nullptr, real};
+constexpr EffectDesc kChorus = {core::unit::LaneChorus,
+                                "CHORUS",
+                                kDefs,
+                                kParams,
+                                kPages,
+                                kModels,
+                                Mix::Power,
+                                sizeof(State),
+                                kRing * sizeof(int16_t),
+                                0.1f,
+                                {{RATE, 1000}, {DEPTH, 1000}, {FEEDBACK, 1000}, {TONE, 1000}, {NOTE, 240}},
+                                start,
+                                set,
+                                process,
+                                cost,
+                                kPresets,
+                                sizeof(kPresets) / sizeof(kPresets[0]),
+                                false,
+                                nullptr,
+                                nullptr,
+                                nullptr,
+                                nullptr,
+                                real};
 static_assert(fitsCaps(kChorus), "CHORUS fits its unit");
 
-}  // namespace lane
-}  // namespace fx
+}   // namespace lane
+}   // namespace fx

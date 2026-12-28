@@ -1,20 +1,20 @@
 #ifndef __FX_LOWCUT_H
 #define __FX_LOWCUT_H
 
-// LOW CUT: a second-order high pass (12 dB an octave, no peak) over a sound, or over its sides alone, which is MONO LOW. Its share and its corner
-// glide. Off, nothing runs.
+// LOW CUT: a second-order high pass (12 dB an octave, no peak) over a sound, or over its sides alone, which is MONO
+// LOW. Its share and its corner glide. Off, nothing runs.
 #include <math.h>
 
 namespace fx {
 
 class LowCut {
    public:
-    static constexpr float kOffHz = 20.0f;      // the foot of the knob: off
+    static constexpr float kOffHz = 20.0f;   // the foot of the knob: off
     static constexpr float kGlideMs = 20.0f;
     static float perSample(float sampleRate) { return 1.0f / (kGlideMs * 0.001f * sampleRate); }
-    void set(float hz, float sampleRate) {      // control rate
+    void set(float hz, float sampleRate) {   // control rate
         to_ = hz > kOffHz * 1.001f ? 1.0f : 0.0f;
-        if (to_ == 0.0f) return;                // it goes out at the corner it had
+        if (to_ == 0.0f) return;   // it goes out at the corner it had
         const float w = 3.1415927f * hz / sampleRate;
         toG_ = w + w * w * w * (1.0f / 3.0f);   // tan, for corners this low
         if (part_ == 0.0f) g_ = toG_;
@@ -22,8 +22,9 @@ class LowCut {
     bool running() const { return part_ != 0.0f || to_ != 0.0f; }
     void both(float* l, float* r, int n, float glide);   // in place
     void sides(float* l, float* r, int n, float glide);
-    void take(float* l, float* r, float* lowL, float* lowR, int n, float glide);   // splits off what is under the corner: the sum is the sound itself
-    void rest() {                               // in silence: the knob lands, nothing is held
+    // splits off what is under the corner: the sum is the sound itself
+    void take(float* l, float* r, float* lowL, float* lowR, int n, float glide);
+    void rest() {   // in silence: the knob lands, nothing is held
         for (float& v : z_) v = 0.0f;
         part_ = to_;
         g_ = toG_;
@@ -32,7 +33,8 @@ class LowCut {
    private:
     static constexpr int kStretch = 32;
     static constexpr float kWhole = 1.4142136f;   // of the band: all a high pass leaves out
-    template <class Use> void each(int n, float glide, const Use& use) {
+    template <class Use>
+    void each(int n, float glide, const Use& use) {
         for (int at = 0; at < n; at += kStretch) {
             const int m = n - at < kStretch ? n - at : kStretch;
             const float by = fminf((float)m * glide, 1.0f), was = part_;
@@ -54,7 +56,7 @@ class LowCut {
     };
     float held(float s) const { return !running() || fabsf(s) < 1e-15f ? 0.0f : s; }   // a tail lands on nothing
     void lows(const float* x, float* low, int n, int side, float band, float was);
-    float z_[4] = {};   // count-ok: two sides, a second-order filter
+    float z_[4] = {};   // two sides, a second-order filter
     float g_ = 0.0f, toG_ = 0.0f, part_ = 0.0f, to_ = 0.0f;
 };
 
@@ -102,6 +104,6 @@ __attribute__((noinline)) inline void LowCut::take(float* l, float* r, float* lo
     });
 }
 
-}  // namespace fx
+}   // namespace fx
 
 #endif

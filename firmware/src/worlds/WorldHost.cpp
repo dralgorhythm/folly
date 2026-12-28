@@ -13,9 +13,10 @@ void start(Slot& s, const WorldDesc* d, uint32_t seed, const uint8_t* knobs) {
 }
 
 namespace {
-// One body for both entry points. A world that hears nothing takes the four-argument call: on the M7 a fifth and sixth argument go on the
-// stack, about 6 instructions a tick.
-__attribute__((always_inline)) inline int run(Slot& s, Tick t, TimedHit* out, int cap, const WorldHit* heard, uint8_t nHeard) {
+// One body for both entry points. A world that hears nothing takes the four-argument call: on the M7 a fifth and sixth
+// argument go on the stack, about 6 instructions a tick.
+__attribute__((always_inline)) inline int run(Slot& s, Tick t, TimedHit* out, int cap, const WorldHit* heard,
+                                              uint8_t nHeard) {
     if (!s.desc) return 0;
     const uint32_t bytes = s.desc->stateBytes;
     if (s.cycleBars && t % kTicksPerBar == 0) {
@@ -30,7 +31,10 @@ __attribute__((always_inline)) inline int run(Slot& s, Tick t, TimedHit* out, in
     WorldHit hits[cap::kWorldChannels * cap::kHitsPerChannelPerStep];
     WorldOut o{hits, (uint8_t)(cap::kWorldChannels * cap::kHitsPerChannelPerStep), 0, 0, {}};
     const WorldIn in{t, s.knobs, s.mischief, s.seed, heard, nHeard, s.held(), s.pressed};
-    if (s.pressed) { s.pressed = 0; s.armed = false; }
+    if (s.pressed) {
+        s.pressed = 0;
+        s.armed = false;
+    }
     s.desc->tick(s.state, in, o);
     memcpy(s.readings, o.readings, sizeof(s.readings));
     s.mischiefFired = o.mischiefFired;
@@ -64,7 +68,9 @@ uint16_t ride(const Slot& s, Tick t) {
     return s.desc->ride(s.state, in);
 }
 int tick(Slot& s, Tick t, TimedHit* out, int cap) { return run(s, t, out, cap, nullptr, 0); }
-int tick(Slot& s, Tick t, TimedHit* out, int cap, const WorldHit* heard, uint8_t nHeard) { return run(s, t, out, cap, heard, heard ? nHeard : (uint8_t)0); }
+int tick(Slot& s, Tick t, TimedHit* out, int cap, const WorldHit* heard, uint8_t nHeard) {
+    return run(s, t, out, cap, heard, heard ? nHeard : (uint8_t)0);
+}
 
 void view(const Slot& s, Tick now, SlotView& out) {
     out.desc = s.desc;
@@ -98,7 +104,8 @@ int merge(TimedHit* h, int n) {
     for (int i = 1; i < n; ++i) {   // insertion sort: n is a step's worth
         const TimedHit v = h[i];
         int j = i;
-        for (; j > 0 && (h[j - 1].tick > v.tick || (h[j - 1].tick == v.tick && h[j - 1].channel > v.channel)); --j) h[j] = h[j - 1];
+        for (; j > 0 && (h[j - 1].tick > v.tick || (h[j - 1].tick == v.tick && h[j - 1].channel > v.channel)); --j)
+            h[j] = h[j - 1];
         h[j] = v;
     }
     int m = 0;

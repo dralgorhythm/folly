@@ -32,9 +32,11 @@ int snprintf(char* to, size_t cap, const char* f, ...) {
     return n;
 }
 
-void qsort(void* base, size_t count, size_t size, int (*cmp)(const void*, const void*)) { board::small::sort(base, count, size, cmp); }
+void qsort(void* base, size_t count, size_t size, int (*cmp)(const void*, const void*)) {
+    board::small::sort(base, count, size, cmp);
+}
 
-float fmodf(float x, float y) { return (float)board::small::mod(x, y); }   // (exact: the rest of two floats is a float)
+float fmodf(float x, float y) { return (float)board::small::mod(x, y); }   // exact: the rest of two floats is a float
 float asinf(float x) { return board::small::arcsine(x); }
 float acosf(float x) { return board::small::arccosine(x); }
 float tanf(float x) { return board::small::tangent(x); }
@@ -52,14 +54,18 @@ long lrint(double x) {
     return __builtin_bit_cast(int32_t, r);
 }
 
-// What the compiler calls to turn a 64-bit integer into a double: these two answer in core registers, whatever the float ABI.
-__attribute__((pcs("aapcs"))) double __aeabi_l2d(int64_t v) { return board::small::wide((int32_t)(v >> 32), (uint32_t)v); }
-__attribute__((pcs("aapcs"))) double __aeabi_ul2d(uint64_t v) { return board::small::wide((uint32_t)(v >> 32), (uint32_t)v); }
+// What the compiler calls to turn a 64-bit integer into a double: these two answer in core registers, whatever the
+// float ABI.
+__attribute__((pcs("aapcs"))) double __aeabi_l2d(int64_t v) {
+    return board::small::wide((int32_t)(v >> 32), (uint32_t)v);
+}
+__attribute__((pcs("aapcs"))) double __aeabi_ul2d(uint64_t v) {
+    return board::small::wide((uint32_t)(v >> 32), (uint32_t)v);
+}
 
 // The library's raises a signal that nothing handles, and then waits here just the same.
 [[noreturn]] void abort() {
-    for (;;) {
-    }
+    for (;;) {}
 }
 
 // main() never returns, so nothing is noted down for its end.
@@ -67,4 +73,4 @@ int atexit(void (*)()) { return 0; }
 int __aeabi_atexit(void*, void (*)(void*), void*) { return 0; }
 [[noreturn]] void exit(int) { abort(); }
 
-}  // extern "C"
+}   // extern "C"

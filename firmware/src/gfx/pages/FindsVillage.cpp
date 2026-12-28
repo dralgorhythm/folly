@@ -1,21 +1,34 @@
 #include "core/PictureId.h"
 #include "gfx/pages/FindsPlace.h"
 
-// The village of FINDS, on a rise, from the corner of a garden. Painted by tools/art/finds_village.py
+// The village of FINDS. Painted by tools/art/finds_village.py.
 namespace gfx::page {
 namespace {
 
 using namespace scenes;
 
-constexpr Pose kBells[] = {{{4, 0, 18, 54}, {23, 0, 18, 54}, 96, 46}, {{208, 90, 7, 7}, {0, 0, 0, 0}, 99, 69}, {{216, 90, 7, 7}, {0, 0, 0, 0}, 100, 69}, {{208, 98, 7, 7}, {0, 0, 0, 0}, 101, 69}, {{216, 98, 7, 7}, {0, 0, 0, 0}, 102, 69}, {{304, 99, 7, 7}, {0, 0, 0, 0}, 103, 69}};
+constexpr Pose kBells[] = {{{4, 0, 18, 54}, {23, 0, 18, 54}, 96, 46}, {{208, 90, 7, 7}, {0, 0, 0, 0}, 99, 69},
+                           {{216, 90, 7, 7}, {0, 0, 0, 0}, 100, 69},  {{208, 98, 7, 7}, {0, 0, 0, 0}, 101, 69},
+                           {{216, 98, 7, 7}, {0, 0, 0, 0}, 102, 69},  {{304, 99, 7, 7}, {0, 0, 0, 0}, 103, 69}};
 constexpr Pose kBridge[] = {{{109, 102, 31, 14}, {141, 110, 31, 14}, 155, 107}};
-constexpr Pose kWindmill[] = {{{179, 65, 22, 24}, {202, 65, 22, 24}, 273, 61}, {{90, 78, 20, 23}, {111, 78, 20, 23}, 274, 62}, {{300, 51, 18, 23}, {300, 75, 18, 23}, 275, 62}, {{132, 78, 20, 23}, {225, 78, 20, 23}, 274, 62}, {{299, 26, 20, 24}, {46, 78, 20, 24}, 274, 61}, {{251, 0, 22, 25}, {274, 0, 22, 25}, 273, 60}, {{297, 0, 22, 25}, {251, 26, 22, 25}, 273, 60}, {{274, 26, 24, 25}, {156, 39, 24, 25}, 272, 60}, {{181, 39, 24, 25}, {206, 39, 24, 25}, 272, 60}, {{231, 52, 22, 25}, {254, 52, 22, 25}, 273, 60}, {{277, 52, 22, 25}, {0, 55, 22, 25}, 273, 60}, {{23, 55, 22, 25}, {156, 65, 22, 25}, 273, 60}};
+constexpr Pose kWindmill[] = {
+    {{179, 65, 22, 24}, {202, 65, 22, 24}, 273, 61}, {{90, 78, 20, 23}, {111, 78, 20, 23}, 274, 62},
+    {{300, 51, 18, 23}, {300, 75, 18, 23}, 275, 62}, {{132, 78, 20, 23}, {225, 78, 20, 23}, 274, 62},
+    {{299, 26, 20, 24}, {46, 78, 20, 24}, 274, 61},  {{251, 0, 22, 25}, {274, 0, 22, 25}, 273, 60},
+    {{297, 0, 22, 25}, {251, 26, 22, 25}, 273, 60},  {{274, 26, 24, 25}, {156, 39, 24, 25}, 272, 60},
+    {{181, 39, 24, 25}, {206, 39, 24, 25}, 272, 60}, {{231, 52, 22, 25}, {254, 52, 22, 25}, 273, 60},
+    {{277, 52, 22, 25}, {0, 55, 22, 25}, 273, 60},   {{23, 55, 22, 25}, {156, 65, 22, 25}, 273, 60}};
 constexpr Pose kBus[] = {{{231, 39, 18, 10}, {67, 120, 18, 10}, 189, 109}};
-constexpr Pose kWheat[] = {{{42, 103, 66, 16}, {174, 109, 66, 16}, 253, 93}, {{241, 118, 66, 16}, {0, 0, 0, 0}, 253, 93}};
-constexpr Pose kWashing[] = {{{61, 0, 94, 38}, {156, 0, 94, 38}, 22, 107}, {{0, 81, 20, 18}, {21, 81, 20, 18}, 28, 112}, {{46, 55, 14, 20}, {246, 78, 14, 20}, 54, 113}, {{261, 78, 18, 20}, {280, 78, 18, 20}, 81, 113}};
+constexpr Pose kWheat[] = {{{42, 103, 66, 16}, {174, 109, 66, 16}, 253, 93},
+                           {{241, 118, 66, 16}, {0, 0, 0, 0}, 253, 93}};
+constexpr Pose kWashing[] = {{{61, 0, 94, 38}, {156, 0, 94, 38}, 22, 107},
+                             {{0, 81, 20, 18}, {21, 81, 20, 18}, 28, 112},
+                             {{46, 55, 14, 20}, {246, 78, 14, 20}, 54, 113},
+                             {{261, 78, 18, 20}, {280, 78, 18, 20}, 81, 113}};
 constexpr Pose kRug[] = {{{179, 90, 28, 18}, {246, 99, 28, 18}, 258, 128}};
 constexpr Pose kStall[] = {{{153, 91, 20, 18}, {0, 100, 20, 18}, 234, 100}};
-constexpr Look kLooks[] = {   // in the order of kFindRows
+constexpr Look kLooks[] = {
+    // in the order of kFindRows
     {kBells, {{42, 0, 18, 54}, 96, 46}, {{0, 0, 0, 0}, 0, 0}, 0x857078, 0xefb65a},
     {kBridge, {{109, 117, 31, 14}, 155, 107}, {{0, 0, 0, 0}, 0, 0}, 0x856b77, 0x645166},
     {kWindmill, {{67, 78, 22, 24}, 273, 61}, {{0, 0, 0, 0}, 0, 0}, 0x7b5c6f, 0x977883},
@@ -29,8 +42,9 @@ enum { BELLS, BRIDGE, WINDMILL, LAST_BUS, WHEAT, WASHING, RUG, LUCKY_DIP };
 constexpr uint8_t kBackToFront[kFindsAPlace] = {WHEAT, WINDMILL, BELLS, BRIDGE, LAST_BUS, LUCKY_DIP, WASHING, RUG};
 constexpr int kSails = sizeof(kWindmill) / sizeof(kWindmill[0]);   // its poses: a quarter turn
 
-// The road from the garden's side up to the first houses, as the bus drives it: how far it has come of kRoad, in screen pixels, and how high the road is there
-constexpr float kRoad = 212.0f, kBrook = 126.0f;   // ... and how far from the houses it still is, when the brook is in its way
+// How far the bus has come of kRoad, in screen pixels, and how high the road is there.
+// kBrook: how far from the houses it still is, when the brook is in its way
+constexpr float kRoad = 212.0f, kBrook = 126.0f;
 Spot onTheRoad(float to) {
     constexpr float kHump = 14.0f, kHumpAt = 91.0f, kHumpHalf = 45.0f;   // the bridge
     const float u = (to - kHumpAt) / kHumpHalf, up = fabsf(u) < 1.0f ? kHump * (0.5f + 0.5f * cosf(kPi * u)) : 0.0f;
@@ -50,7 +64,6 @@ Seen seen(const Thing& a) {
     return s;
 }
 
-// A light that goes across the wheat, down its rows
 void ripens(const Thing& a) {
     constexpr int kFar = 150, kBand[] = {17, 7};   // art pixels: from one light to the next; how wide, and its middle
     const Pose& lit = a.look().poses[1];
@@ -58,8 +71,11 @@ void ripens(const Thing& a) {
     const int x0 = (int)(at - floorf(at / kFar) * kFar) - 20;
     for (int y = 0; y < lit.ink.h; ++y)
         for (const int w : kBand) {
-            const int from = x0 - 2 * y - w / 2, l = from < 0 ? 0 : from, r = from + w > lit.ink.w ? lit.ink.w : from + w;
-            if (r > l) a.cv.figure((lit.x + l) * kPx, (lit.y + y) * kPx, r - l, 1, a.sheet, lit.ink.x + l, lit.ink.y + y, a.look().own, a.look().ownLit, 0, nearest(140.0f * a.g));
+            const int from = x0 - 2 * y - w / 2, l = from < 0 ? 0 : from,
+                      r = from + w > lit.ink.w ? lit.ink.w : from + w;
+            if (r > l)
+                a.cv.figure((lit.x + l) * kPx, (lit.y + y) * kPx, r - l, 1, a.sheet, lit.ink.x + l, lit.ink.y + y,
+                            a.look().own, a.look().ownLit, 0, nearest(140.0f * a.g));
         }
 }
 
@@ -69,23 +85,27 @@ void around(const Thing& a) {
     constexpr uint32_t kLamp = 0xffe0a0;
     shadow(a);
     const Look& l = a.look();
-    if (a.i == LAST_BUS) {   // its lights go before it
+    if (a.i == LAST_BUS) {
         const float x = (float)(l.poses[0].x + (a.s.flip ? l.poses[0].ink.w + 6 : -6)) + (float)a.s.off.x / kPx;
         glow(a.cv, x, 117.0f + (float)a.s.off.y / kPx, 8.0f, 2.4f, kLamp, 0.34f * a.g);
     }
     if (a.i == LUCKY_DIP) glow(a.cv, 244.0f, 119.0f, 15.0f, 3.4f, 0xffc070, 0.30f * a.g);
-    if (a.i == BRIDGE)   // the evening on the brook, on its way down
-        for (int k = 0; k < 6; ++k) {   // count-ok: as many as there is room for
+    if (a.i == BRIDGE)
+        for (int k = 0; k < 6; ++k) {
             const float at = a.t * 0.16f + (float)k * 0.167f, u = at - floorf(at), y = 121.0f + 27.0f * u;
             const float x = 176.0f - (y - 108.0f) * 0.9f + 3.0f * sinf(y * 0.35f);
-            a.cv.fill(nearest((x - 2.0f - 2.0f * u) * kPx), nearest(y * kPx), nearest((3.0f + 5.0f * u) * kPx), kPx, 0xc87870, nearest(200.0f * a.g * sinf(kPi * u)));
+            a.cv.fill(nearest((x - 2.0f - 2.0f * u) * kPx), nearest(y * kPx), nearest((3.0f + 5.0f * u) * kPx), kPx,
+                      0xc87870, nearest(200.0f * a.g * sinf(kPi * u)));
         }
 }
 
 void there(const Thing& a) {
-    constexpr float kCurl = 1.2f;   // cloth in the wind
+    constexpr float kCurl = 1.2f;
     const Look& l = a.look();
-    if (a.i == RUG) { hangs(a, l.poses[0], a.t * 1.7f, 4.0f, kCurl); return; }
+    if (a.i == RUG) {
+        hangs(a, l.poses[0], a.t * 1.7f, 4.0f, kCurl);
+        return;
+    }
     if (a.i == WASHING) {
         constexpr int kHung = 3;
         ink(a, l.poses[0]);
@@ -93,18 +113,36 @@ void there(const Thing& a) {
         return;
     }
     stands(a);
-    if (a.i == BELLS) ink(a, l.poses[3 + nearest(2.0f * sinf(a.t * 3.0f))]);   // count-ok: five places, straight down the middle one
+    // five places, straight down the middle one
+    if (a.i == BELLS) ink(a, l.poses[3 + nearest(2.0f * sinf(a.t * 3.0f))]);
     if (a.i == WHEAT) ripens(a);
     if (a.i == LUCKY_DIP) {
         constexpr uint32_t kBalls[] = {0xc85444, 0x3c8c84, 0xf4e4c4, 0x54344a};
         float turn = a.t * 1.6f;
-        for (const uint32_t c : kBalls) { a.cv.fill(nearest((242.5f + 4.0f * cosf(turn)) * kPx), nearest((108.0f + 1.2f * sinf(turn)) * kPx), 2 * kPx, 2 * kPx, c, nearest(255.0f * a.g)); turn += 0.5f * kPi; }
-        for (int k = 0; k < 3; ++k) glow(a.cv, 236.0f + 8.0f * (float)k, 107.0f + (float)(k == 1), 4.0f, 4.0f, 0xffc070, (0.22f + 0.16f * sinf(a.t * 2.0f - (float)k)) * a.g);   // count-ok: its lanterns
+        for (const uint32_t c : kBalls) {
+            a.cv.fill(nearest((242.5f + 4.0f * cosf(turn)) * kPx), nearest((108.0f + 1.2f * sinf(turn)) * kPx), 2 * kPx,
+                      2 * kPx, c, nearest(255.0f * a.g));
+            turn += 0.5f * kPi;
+        }
+        for (int k = 0; k < 3; ++k)
+            glow(a.cv, 236.0f + 8.0f * (float)k, 107.0f + (float)(k == 1), 4.0f, 4.0f, 0xffc070,
+                 (0.22f + 0.16f * sinf(a.t * 2.0f - (float)k)) * a.g);
     }
 }
 
-}  // namespace
+}   // namespace
 
-const FindScene kFindsVillage = {core::unit::FindsVillage, kLooks, kBackToFront, 0x181830, 0x141c30, 87, 92, seen, gone, around, there, {{170, 93, 6}, {195, 96, 8}, {222, 94, 5}, {205, 91, 6}, {180, 98, 5}}};
+const FindScene kFindsVillage = {core::unit::FindsVillage,
+                                 kLooks,
+                                 kBackToFront,
+                                 0x181830,
+                                 0x141c30,
+                                 87,
+                                 92,
+                                 seen,
+                                 gone,
+                                 around,
+                                 there,
+                                 {{170, 93, 6}, {195, 96, 8}, {222, 94, 5}, {205, 91, 6}, {180, 98, 5}}};
 
-}  // namespace gfx::page
+}   // namespace gfx::page

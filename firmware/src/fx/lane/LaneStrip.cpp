@@ -9,14 +9,14 @@
 namespace fx {
 namespace lane {
 
-static constexpr float kMostDb = 12.0f;      // LOW, MID and HIGH either way
+static constexpr float kMostDb = 12.0f;   // LOW, MID and HIGH either way
 static constexpr float kMostTilt = 6.0f;
 static constexpr float kCutOct = 5.6438562f, kMostCut = 1000.0f;   // LOW CUT: from 20 Hz to here
 static constexpr float kUnderDb = 18.0f, kKneeDb = 8.0f;
 static constexpr float kSlope = 0.7f;
 static constexpr float kAttackMs = 3.0f, kReleaseMs = 110.0f, kPeakMs = 12.0f, kGlideMs = 20.0f;
-static constexpr float kStartDb = 1.0f;       // over the sound itself, at most, once a hit is heard
-static constexpr float kLifted = 1.2f;       // the gain from which a stretch is looked at before it is played
+static constexpr float kStartDb = 1.0f;   // over the sound itself, at most, once a hit is heard
+static constexpr float kLifted = 1.2f;   // the gain from which a stretch is looked at before it is played
 static constexpr float kTopMs = 4000.0f, kLearnMs = 700.0f;   // of sound: a silent lane forgets nothing
 static constexpr float kDbToOct = 0.16609640f, kOctToDb = 6.0205999f;
 static constexpr float kThere = 1e-4f;
@@ -43,7 +43,10 @@ void LaneStrip::set(const int16_t v[kKnobs]) {
 DBOY_COLD void LaneStrip::corners(const Law& w, int lowHz, int highHz) {
     if (lowHz != lowHz_) toKl_ = lpCoef((float)(lowHz_ = (int16_t)lowHz), w.sr);
     if (highHz != highHz_) toKh_ = lpCoef((float)(highHz_ = (int16_t)highHz), w.sr);
-    if (!on_) { kl_ = toKl_; kh_ = toKh_; }
+    if (!on_) {
+        kl_ = toKl_;
+        kh_ = toKh_;
+    }
 }
 
 void LaneStrip::move(const float by[kKnobs]) {
@@ -54,7 +57,11 @@ void LaneStrip::move(const float by[kKnobs]) {
 
 DBOY_COLD void LaneStrip::aim() {
     for (int k = LOW; k <= HIGH; ++k) {
-        const float lean = k == LOW ? -tilt_ : k == HIGH ? tilt_ : 0.0f, db = flat_ ? 0.0f : lean::fclamp(0.1f * (float)seen_[k] + kMostDb * moved_[k], -kMostDb, kMostDb) + lean;
+        const float lean = k == LOW ? -tilt_
+            : k == HIGH             ? tilt_
+                                    : 0.0f,
+                    db = flat_ ? 0.0f
+                               : lean::fclamp(0.1f * (float)seen_[k] + kMostDb * moved_[k], -kMostDb, kMostDb) + lean;
         tgt_[k] = db == 0.0f ? 1.0f : lean::fastExp2(FxTone::partDb(db) * kDbToOct);
     }
     tgt_[COMP] = lean::fclamp(0.001f * (float)seen_[COMP] + moved_[COMP], 0.0f, 1.0f);
@@ -63,14 +70,21 @@ DBOY_COLD void LaneStrip::aim() {
 
 DBOY_COLD void LaneStrip::reshape(const Law& w) {
     const float hz = (float)shape_[LOW_CUT], up = turned_[LOW_CUT];
-    cut_.set(flat_ ? 0.0f : up == 0.0f ? hz : lean::fclamp(hz * lean::fastExp2(kCutOct * up), LowCut::kOffHz, kMostCut), w.sr);
-    toWide_ = flat_ ? 1.0f : lean::fclamp(0.01f * (float)shape_[WIDTH] + turned_[WIDTH], 0.0f, 2.0f);   // count-ok: twice as wide
+    cut_.set(flat_            ? 0.0f
+                 : up == 0.0f ? hz
+                              : lean::fclamp(hz * lean::fastExp2(kCutOct * up), LowCut::kOffHz, kMostCut),
+             w.sr);
+    toWide_ = flat_ ? 1.0f : lean::fclamp(0.01f * (float)shape_[WIDTH] + turned_[WIDTH], 0.0f, 2.0f);   // twice as wide
     const float tilt = lean::fclamp(0.1f * (float)shape_[TILT] + kMostTilt * turned_[TILT], -kMostTilt, kMostTilt);
-    if (tilt != tilt_) { tilt_ = tilt; aim(); }
+    if (tilt != tilt_) {
+        tilt_ = tilt;
+        aim();
+    }
 }
 
 bool LaneStrip::neutral() const {
-    for (int k = LOW; k <= HIGH; ++k) if (cur_[k] != 1.0f || tgt_[k] != 1.0f) return false;
+    for (int k = LOW; k <= HIGH; ++k)
+        if (cur_[k] != 1.0f || tgt_[k] != 1.0f) return false;
     return cur_[COMP] == 0.0f && tgt_[COMP] == 0.0f && down_ == 0.0f && gain_ == 1.0f;
 }
 
@@ -79,7 +93,8 @@ DBOY_COLD void LaneStrip::wake() {
     kl_ = toKl_;
     kh_ = toKh_;
     p_[0] = p_[1] = q_[0] = q_[1] = peak_ = env_ = 0.0f;
-    down_ = -cur_[COMP] * given_;   // held by what is given back: a hit starts as it was played, and a soft one comes up from there
+    // held by what is given back: a hit starts as it was played, and a soft one comes up from there
+    down_ = -cur_[COMP] * given_;
     gain_ = 1.0f;
     on_ = !neutral();
     cut_.rest();
@@ -87,16 +102,25 @@ DBOY_COLD void LaneStrip::wake() {
 }
 
 float LaneStrip::hear(const Law& w, float peak) {
-    if (cur_[COMP] == 0.0f && down_ == 0.0f) { env_ = 0.0f; return 1.0f; }
+    if (cur_[COMP] == 0.0f && down_ == 0.0f) {
+        env_ = 0.0f;
+        return 1.0f;
+    }
     env_ = fmaxf(peak, env_ * w.fall);
     top_ = fmaxf(env_, top_ * w.forget);
     const float amount = cur_[COMP], share = env_ / (top_ + 1e-9f);
     const float in = kOctToDb * lean::fastLog2(share + 1e-9f) + kUnderDb + 0.5f * kKneeDb;
-    const float held = in <= 0.0f ? 0.0f : in < kKneeDb ? kSlope * in * in * (0.5f / kKneeDb) : kSlope * (in - 0.5f * kKneeDb), want = -amount * held;
-    down_ = fminf(down_, fmaxf(want, kStartDb - amount * given_));   // a loud start: most of what lifted the hush before it goes at once
+    const float held = in <= 0.0f ? 0.0f
+        : in < kKneeDb            ? kSlope * in * in * (0.5f / kKneeDb)
+                                  : kSlope * (in - 0.5f * kKneeDb),
+                want = -amount * held;
+    // a loud start: most of what lifted the hush before it goes at once
+    down_ = fminf(down_, fmaxf(want, kStartDb - amount * given_));
     down_ += (want < down_ ? w.attack : w.release) * (want - down_);
     if (down_ > -kRestDb && amount == 0.0f) down_ = 0.0f;
-    if (amount > 0.01f) given_ += w.learn * share * share * (lean::fclamp(fmaxf(held, -down_ / amount), 0.0f, kSlope * kUnderDb) - given_);
+    if (amount > 0.01f)
+        given_ +=
+            w.learn * share * share * (lean::fclamp(fmaxf(held, -down_ / amount), 0.0f, kSlope * kUnderDb) - given_);
     return lean::fastExp2((down_ + amount * given_) * kDbToOct);
 }
 
@@ -106,17 +130,23 @@ void LaneStrip::tone(const Law& w, float* l, float* r, int n) {
     for (int left = n; left > 0;) {
         const int run = left < kStretch ? left : kStretch;
         left -= run;
-        float at[3], to[3];   // count-ok: parts()
+        float at[3], to[3];
         const float from[kKnobs] = {cur_[LOW], cur_[MID], cur_[HIGH]};
         for (int k = 0; k < kKnobs; ++k)
-            if (cur_[k] != tgt_[k]) { cur_[k] += w.glide * (tgt_[k] - cur_[k]); if (fabsf(tgt_[k] - cur_[k]) < kThere) cur_[k] = tgt_[k]; }
+            if (cur_[k] != tgt_[k]) {
+                cur_[k] += w.glide * (tgt_[k] - cur_[k]);
+                if (fabsf(tgt_[k] - cur_[k]) < kThere) cur_[k] = tgt_[k];
+            }
         if (kl_ != toKl_) kl_ = FxTone::nearer(kl_, toKl_, w.glide);
         if (kh_ != toKh_) kh_ = FxTone::nearer(kh_, toKh_, w.glide);
         const float kl = kl_, kh = kh_;
         float was = gain_, soon = peak_;
-        if (was > kLifted) for (int i = 0; i < run; ++i) soon = fmaxf(soon, fmaxf(fabsf(l[i]), fabsf(r[i])));   // meet a hit after a hush as it starts, not a stretch late
+        // meet a hit after a hush as it starts, not a stretch late
+        if (was > kLifted)
+            for (int i = 0; i < run; ++i) soon = fmaxf(soon, fmaxf(fabsf(l[i]), fabsf(r[i])));
         const float next = hear(w, soon);
-        if (soon > peak_ && next < was) {   // a hit over a hush: the output rises in a line from the old gain to the new
+        // a hit over a hush: the output rises in a line from the old gain to the new
+        if (soon > peak_ && next < was) {
             const float over = was / next, line = (soon - over * peak_) / (soon - peak_), from0 = (over - line) * peak_;
             float top = peak_ + 1e-20f;
             for (int i = 0; i < run; ++i) {
@@ -125,7 +155,10 @@ void LaneStrip::tone(const Law& w, float* l, float* r, int n) {
                 l[i] *= g;
                 r[i] *= g;
             }
-            p *= over; q *= over; p2 *= over; q2 *= over;   // what the tone holds was heard at the old gain
+            p *= over;
+            q *= over;
+            p2 *= over;
+            q2 *= over;   // what the tone holds was heard at the old gain
             was = next;
         }
         parts(was, at, from);
@@ -152,8 +185,12 @@ void LaneStrip::tone(const Law& w, float* l, float* r, int n) {
         peak_ = peak / (0.5f * (was + next));
         gain_ = next;
     }
-    const auto rest = [](float s) { return fabsf(s) < 1e-15f ? 0.0f : s; };   // a tail lands on nothing; NaN is dropped at the fader
-    p_[0] = rest(p); q_[0] = rest(q); p_[1] = rest(p2); q_[1] = rest(q2);
+    // a tail lands on nothing; NaN is dropped at the fader
+    const auto rest = [](float s) { return fabsf(s) < 1e-15f ? 0.0f : s; };
+    p_[0] = rest(p);
+    q_[0] = rest(q);
+    p_[1] = rest(p2);
+    q_[1] = rest(q2);
     on_ = !neutral();
 }
 
@@ -177,5 +214,5 @@ void LaneStrip::process(const Law& w, float* l, float* r, int n) {
     if (wide_ != 1.0f || toWide_ != 1.0f) spread(w, l, r, n);
 }
 
-}  // namespace lane
-}  // namespace fx
+}   // namespace lane
+}   // namespace fx

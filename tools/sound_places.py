@@ -17,7 +17,7 @@ import glob, json, os, re, struct, sys, zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import phrase_level, prs  # noqa: E402
+import phrase_level, prs, registry  # noqa: E402
 
 PLACES = os.path.join(REPO, "content", "data", "places.json")
 PARAMS = os.path.join(REPO, "firmware", "src", "app", "Params.cpp")
@@ -47,9 +47,9 @@ def loud_of(preset):
 
 def colour_defaults():
     """COLOUR's defaults from its own table, not from the bench: tools that only read files (check_all.sh --text) come through here."""
-    src = open(os.path.join(REPO, "firmware", "src", "engines", "Colour.cpp"), encoding="utf-8").read()
+    src = registry.flat(os.path.join(REPO, "firmware", "src", "engines", "Colour.cpp"))
     table = src[src.index("ParamDef kParamDefs"):]
-    return [int(d) for d in re.findall(r'\{"[^"]+", -?\d+, -?\d+, (-?\d+), Display::', table[:table.index("\n};")])]
+    return [int(d) for d in re.findall(r'\{"[^"]+", -?\d+, -?\d+, (-?\d+), Display::', table[:table.index("};")])]
 
 
 def card_files():

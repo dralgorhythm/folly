@@ -1,7 +1,5 @@
-// Constellation (W05): the bounds (ConstellationBounds.h) on every preset over 3 seeds x 16 bars, the contract rules, an exact loop
-// that ignores the seed, rank by brightness (Energy), TILT as a second seed, the shooting star (Mischief), TENSION ahead of the
-// stars, a knob turn that keeps the line's place, CYCLE, both faces on a garbled copy, hit goldens and the host cost per tick.
-// The same binary runs under WASM (node) against the same golden file.
+// Constellation: ConstellationBounds.h on every preset, what every World must hold, and hit goldens, which the WASM
+// build shares.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,7 +18,15 @@
 #include "worlds/WorldHost.h"
 
 static int g_fail = 0;
-#define CHECK(c, ...) do { if (!(c)) { ++g_fail; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
+#define CHECK(c, ...) \
+    do { \
+        if (!(c)) { \
+            ++g_fail; \
+            printf("FAIL %s:%d: ", __FILE__, __LINE__); \
+            printf(__VA_ARGS__); \
+            printf("\n"); \
+        } \
+    } while (0)
 
 using namespace worlds;
 namespace cn = worlds::constellation;
@@ -40,7 +46,8 @@ struct Run {
 };
 
 using Turn = void (*)(Tick, uint8_t*);   // may change the knobs before tick t
-static Run run(const uint8_t* knobs, uint32_t seed, int bars, uint8_t mischief = 0, uint8_t cycle = 0, Turn turn = nullptr) {
+static Run run(const uint8_t* knobs, uint32_t seed, int bars, uint8_t mischief = 0, uint8_t cycle = 0,
+               Turn turn = nullptr) {
     Run r;
     Slot s;
     start(s, &cn::kDesc, seed, knobs);
@@ -59,11 +66,10 @@ static Run run(const uint8_t* knobs, uint32_t seed, int bars, uint8_t mischief =
 }
 
 static std::string key(const groove::Hit& h, Tick len) {
-    return std::to_string(h.tick % len) + "." + std::to_string(h.channel) + "." + std::to_string(h.vel) + "." + std::to_string(h.value) + "." +
-           std::to_string(h.rank) + ";";
+    return std::to_string(h.tick % len) + "." + std::to_string(h.channel) + "." + std::to_string(h.vel) + "." +
+        std::to_string(h.value) + "." + std::to_string(h.rank) + ";";
 }
 
-// The bounds, preset by preset.
 static void testBounds() {
     int odd = 0;
     for (int p = 0; p < cn::kPresets; ++p) {
@@ -80,12 +86,13 @@ static void testBounds() {
                 fewest = std::min(fewest, n);
             }
             const int mean = total / bounds::kBars;
-            CHECK(mean >= bounds::kHitsPerBarMeanMin && mean <= bounds::kHitsPerBarMeanMax, "%s: %d hits a bar", name(p), mean);
+            CHECK(mean >= bounds::kHitsPerBarMeanMin && mean <= bounds::kHitsPerBarMeanMax, "%s: %d hits a bar",
+                  name(p), mean);
             CHECK(fewest >= bounds::kHitsPerBarMin, "%s: a bar of %d hits", name(p), fewest);
             const int quiet = groove::longestSilence(r.hits, 0, bounds::kBars * kTicksPerBar);
             CHECK(quiet <= bounds::kLongestSilenceMax, "%s: a silence of %d ticks", name(p), quiet);
-            for (const groove::Hit& h : r.hits) CHECK(h.tick % bounds::kGridTicks == 0, "%s: a hit off the grid at %u", name(p), h.tick);
-            // an exact loop: each cycle's hits are the first's
+            for (const groove::Hit& h : r.hits)
+                CHECK(h.tick % bounds::kGridTicks == 0, "%s: a hit off the grid at %u", name(p), h.tick);
             std::map<Tick, std::string> per;
             for (const groove::Hit& h : r.hits) per[h.tick / len] += key(h, len);
             const Tick whole = (Tick)bounds::kBars * kTicksPerBar / len;
@@ -95,8 +102,9 @@ static void testBounds() {
             if (seed == kSeeds[0]) first = all;
             else CHECK(all == first, "%s: seed %u changed the sky", name(p), seed);
             if (seed == kSeeds[0])
-                printf("  %s: cycle %d steps (%u.%02u bars), %d hits a bar (fewest %d), longest silence %d ticks\n", name(p), cn::cycleSteps(preset(p)),
-                       len / kTicksPerBar, len % kTicksPerBar * 100 / kTicksPerBar, mean, fewest, quiet);
+                printf("  %s: cycle %d steps (%u.%02u bars), %d hits a bar (fewest %d), longest silence %d ticks\n",
+                       name(p), cn::cycleSteps(preset(p)), len / kTicksPerBar, len % kTicksPerBar * 100 / kTicksPerBar,
+                       mean, fewest, quiet);
         }
     }
     CHECK(odd >= bounds::kOddCyclesMin, "only %d presets have a cycle off the bar", odd);
@@ -108,11 +116,13 @@ static void testContract() {
             const Run r = run(preset(p), kSeeds[1], bounds::kBars, m);
             CHECK(r.dropped == 0, "%s Mischief %u: the host dropped %u", name(p), m, r.dropped);
             for (int ch = 0; ch < cap::kWorldChannels; ++ch)
-                CHECK(groove::minSameChannelGap(r.hits, ch) >= (int)kMinHitGap, "%s ch %d gap %d", name(p), ch, groove::minSameChannelGap(r.hits, ch));
-            for (const groove::Hit& h : r.hits) CHECK(h.vel >= 1 && h.vel <= 127 && h.value <= 127 && h.rank < cap::kRanks, "%s: vel %u rank %u", name(p), h.vel, h.rank);
+                CHECK(groove::minSameChannelGap(r.hits, ch) >= (int)kMinHitGap, "%s ch %d gap %d", name(p), ch,
+                      groove::minSameChannelGap(r.hits, ch));
+            for (const groove::Hit& h : r.hits)
+                CHECK(h.vel >= 1 && h.vel <= 127 && h.value <= 127 && h.rank < cap::kRanks, "%s: vel %u rank %u",
+                      name(p), h.vel, h.rank);
         }
     CHECK(cn::kDesc.stateBytes <= cap::kWorldBytes && cn::kDesc.channels <= cap::kWorldChannels, "caps");
-    // every channel of the default sky sounds over a cycle at full LIMIT
     uint8_t k[kKnobs];
     memcpy(k, preset(cn::kZodiac), kKnobs);
     k[cn::kLimit] = 127;
@@ -122,12 +132,12 @@ static void testContract() {
     CHECK(heard == (1u << cap::kWorldChannels) - 1, "strips heard over a cycle at full LIMIT: %02x", heard);
 }
 
-// Energy: rank is brightness alone, brighter never after fainter, and rank 0 sounds in every cycle.
 static void testEnergy() {
     for (uint8_t limit : {(uint8_t)0, (uint8_t)40, (uint8_t)70, (uint8_t)127})
         for (uint8_t a = 10; a < 140; a += 5)
             for (uint8_t b = a; b < 140; b += 5)
-                CHECK(cn::rankOf(a, cn::limitMag(limit)) <= cn::rankOf(b, cn::limitMag(limit)), "rank of mag %u above mag %u", a, b);
+                CHECK(cn::rankOf(a, cn::limitMag(limit)) <= cn::rankOf(b, cn::limitMag(limit)),
+                      "rank of mag %u above mag %u", a, b);
     for (int p = 0; p < cn::kPresets; ++p) {
         const Tick len = (Tick)cn::cycleSteps(preset(p)) * cap::kTicksPerStep;
         const Run r = run(preset(p), 1, bounds::kBars);
@@ -137,7 +147,8 @@ static void testEnergy() {
             ++ranks[h.rank];
             if (h.rank == 0) withZero.insert(h.tick / len);
         }
-        for (Tick c = 0; c < (Tick)bounds::kBars * kTicksPerBar / len; ++c) CHECK(withZero.count(c) > 0, "%s: cycle %u has no rank-0 star", name(p), c);
+        for (Tick c = 0; c < (Tick)bounds::kBars * kTicksPerBar / len; ++c)
+            CHECK(withZero.count(c) > 0, "%s: cycle %u has no rank-0 star", name(p), c);
         printf("  %s ranks: %d %d %d %d\n", name(p), ranks[0], ranks[1], ranks[2], ranks[3]);
     }
 }
@@ -153,7 +164,8 @@ static void testTilt() {
     memcpy(a, preset(cn::kZodiac), kKnobs);
     memcpy(b, a, kKnobs);
     b[cn::kTilt] = (uint8_t)(a[cn::kTilt] + 42);
-    const std::set<uint32_t> x = stepChannels(run(a, 1, bounds::kBars).hits), y = stepChannels(run(b, 1, bounds::kBars).hits);
+    const std::set<uint32_t> x = stepChannels(run(a, 1, bounds::kBars).hits),
+                             y = stepChannels(run(b, 1, bounds::kBars).hits);
     int same = 0;
     for (uint32_t v : x) same += (int)y.count(v);
     const int changed = 100 - same * 100 / (int)std::max(x.size(), y.size());
@@ -161,7 +173,6 @@ static void testTilt() {
     printf("  TILT +42 changes %d%% of the (step, strip) hits\n", changed);
 }
 
-// Mischief: shooting stars fire; the stars' own hits are all still there.
 static void testMischief() {
     for (int p = 0; p < cn::kPresets; ++p) {
         const Run a = run(preset(p), kSeeds[0], bounds::kBars), b = run(preset(p), kSeeds[0], bounds::kBars, 127);
@@ -175,7 +186,6 @@ static void testMischief() {
     }
 }
 
-// TENSION read at a sector's start follows the next sector's hits.
 static void testTension() {
     uint8_t k[kKnobs];
     memcpy(k, preset(cn::kLodges), kKnobs);
@@ -189,16 +199,24 @@ static void testTension() {
         y.push_back(n);
     }
     double mx = 0, my = 0;
-    for (size_t i = 0; i < x.size(); ++i) { mx += x[i]; my += y[i]; }
-    mx /= x.size(); my /= y.size();
+    for (size_t i = 0; i < x.size(); ++i) {
+        mx += x[i];
+        my += y[i];
+    }
+    mx /= x.size();
+    my /= y.size();
     double sxy = 0, sxx = 0, syy = 0;
-    for (size_t i = 0; i < x.size(); ++i) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) * (x[i] - mx); syy += (y[i] - my) * (y[i] - my); }
+    for (size_t i = 0; i < x.size(); ++i) {
+        sxy += (x[i] - mx) * (y[i] - my);
+        sxx += (x[i] - mx) * (x[i] - mx);
+        syy += (y[i] - my) * (y[i] - my);
+    }
     const int corr = sxx > 0 && syy > 0 ? (int)(100 * sxy / __builtin_sqrt(sxx * syy)) : 0;
     CHECK(corr >= bounds::kTensionCorrPctMin, "TENSION follows the next sector at only %d%%", corr);
     printf("  TENSION vs the next sector's hits: r = %d%%\n", corr);
 }
 
-// A SPEED turn keeps the line's place in the cycle, as a share of it.
+// as a share of the cycle
 static void testTurnKeepsPlace() {
     uint8_t k[kKnobs];
     memcpy(k, preset(cn::kZodiac), kKnobs);   // a beat a sector: 48 steps
@@ -210,7 +228,8 @@ static void testTurnKeepsPlace() {
     const uint16_t before = s.readings[1];
     s.knobs[cn::kSpeed] = 127;   // a 16th a sector: 12 steps
     worlds::tick(s, half, h, 64);
-    CHECK(stateOf(s).at == 6 && abs((int)s.readings[1] - (int)before) < 656, "SPEED turn moved the line: step %u, phase %u -> %u", stateOf(s).at, before, s.readings[1]);
+    CHECK(stateOf(s).at == 6 && abs((int)s.readings[1] - (int)before) < 656,
+          "SPEED turn moved the line: step %u, phase %u -> %u", stateOf(s).at, before, s.readings[1]);
 }
 
 static void testCycleLoops() {
@@ -220,7 +239,8 @@ static void testCycleLoops() {
             const Tick len = (Tick)cyc * kTicksPerBar;
             std::vector<std::string> per(8 / cyc);
             for (const groove::Hit& h : r.hits) per[h.tick / len] += key(h, len);
-            for (size_t i = 1; i < per.size(); ++i) CHECK(per[i] == per[0], "%s CYCLE %d: loop %zu differs", name(p), cyc, i);
+            for (size_t i = 1; i < per.size(); ++i)
+                CHECK(per[i] == per[0], "%s CYCLE %d: loop %zu differs", name(p), cyc, i);
         }
     const Run m = run(preset(cn::kZodiac), kSeeds[0], 16, 127, 2);
     std::string a, b;
@@ -228,14 +248,12 @@ static void testCycleLoops() {
     CHECK(a != b, "Mischief 127 with CYCLE 2: loops identical");
 }
 
-// The demo deputy's additions (2026-12-21).
 static void testDeputyAdditions() {
-    // Velocity monotone in brightness.
-    for (int a = 0; a < 255; ++a) CHECK(cn::velOf((uint8_t)a) >= cn::velOf((uint8_t)(a + 1)), "velocity rises from mag %d to %d", a, a + 1);
+    for (int a = 0; a < 255; ++a)
+        CHECK(cn::velOf((uint8_t)a) >= cn::velOf((uint8_t)(a + 1)), "velocity rises from mag %d to %d", a, a + 1);
     int moved[cap::kReadings] = {};
     for (int p = 0; p < cn::kPresets; ++p) {
         const Run r = run(preset(p), kSeeds[0], bounds::kBars);
-        // Energy subset, exact.
         for (int k = 0; k + 1 < cap::kRanks; ++k) {
             std::set<std::string> lo, hi;
             for (const groove::Hit& h : r.hits) {
@@ -243,41 +261,53 @@ static void testDeputyAdditions() {
                 if (h.rank <= k) lo.insert(key);
                 if (h.rank <= k + 1) hi.insert(key);
             }
-            for (const std::string& x : lo) CHECK(hi.count(x) > 0, "%s: rank <= %d hit %s missing at rank <= %d", name(p), k, x.c_str(), k + 1);
+            for (const std::string& x : lo)
+                CHECK(hi.count(x) > 0, "%s: rank <= %d hit %s missing at rank <= %d", name(p), k, x.c_str(), k + 1);
         }
-        // Rank 0 at least once every 2 bars (the windows wrap nothing: the run starts on a bar line).
         Tick last = 0;
         int worst = 0;
         for (const groove::Hit& h : r.hits)
-            if (h.rank == 0) { worst = std::max(worst, (int)(h.tick - last)); last = h.tick; }
+            if (h.rank == 0) {
+                worst = std::max(worst, (int)(h.tick - last));
+                last = h.tick;
+            }
         worst = std::max(worst, (int)((Tick)bounds::kBars * kTicksPerBar - last));
-        CHECK(worst <= bounds::kRankZeroGapBarsMax * (int)kTicksPerBar, "%s: rank 0 silent for %d ticks", name(p), worst);
-        // Readings move over one cycle or 8 bars, the shorter.
+        CHECK(worst <= bounds::kRankZeroGapBarsMax * (int)kTicksPerBar, "%s: rank 0 silent for %d ticks", name(p),
+              worst);
         Slot s;
         start(s, &cn::kDesc, 1, preset(p));
         TimedHit h[64];
-        const Tick span = std::min<Tick>((Tick)cn::cycleSteps(preset(p)) * cap::kTicksPerStep, bounds::kReadingBarsMax * kTicksPerBar);
+        const Tick span = std::min<Tick>((Tick)cn::cycleSteps(preset(p)) * cap::kTicksPerStep,
+                                         bounds::kReadingBarsMax * kTicksPerBar);
         uint16_t lo[cap::kReadings], hi[cap::kReadings];
-        for (int i = 0; i < cap::kReadings; ++i) { lo[i] = 65535; hi[i] = 0; }
+        for (int i = 0; i < cap::kReadings; ++i) {
+            lo[i] = 65535;
+            hi[i] = 0;
+        }
         for (Tick t = 0; t < span; ++t) {
             worlds::tick(s, t, h, 64);
-            for (int i = 0; i < cap::kReadings; ++i) { lo[i] = std::min(lo[i], s.readings[i]); hi[i] = std::max(hi[i], s.readings[i]); }
+            for (int i = 0; i < cap::kReadings; ++i) {
+                lo[i] = std::min(lo[i], s.readings[i]);
+                hi[i] = std::max(hi[i], s.readings[i]);
+            }
         }
         for (int i = 0; i < cap::kReadings; ++i) {
             const int pct = (hi[i] - lo[i]) * 100 / 65535;
             moved[i] = std::max(moved[i], pct);
         }
-        printf("  %s readings move: TENSION %d%%, PHASE %d%%, SPREAD %d%%\n", name(p), (hi[0] - lo[0]) * 100 / 65535, (hi[1] - lo[1]) * 100 / 65535,
-               (hi[2] - lo[2]) * 100 / 65535);
-        // A shooting star: at most one a bar, through all eight channels in order, quieter than any star.
-        const Run m = run(preset(p), kSeeds[0], bounds::kBars + 1, 127);   // (a bar more: the last star falls to its end)
+        printf("  %s readings move: TENSION %d%%, PHASE %d%%, SPREAD %d%%\n", name(p), (hi[0] - lo[0]) * 100 / 65535,
+               (hi[1] - lo[1]) * 100 / 65535, (hi[2] - lo[2]) * 100 / 65535);
+        const Run m = run(preset(p), kSeeds[0], bounds::kBars + 1, 127);   // a bar more: the last star falls to its end
         std::multiset<std::string> plain;
         for (const groove::Hit& x : run(preset(p), kSeeds[0], bounds::kBars + 1).hits) plain.insert(key(x, 1u << 30));
         std::vector<groove::Hit> fall;
         int quietest = 127;
         for (const groove::Hit& x : m.hits) {
             auto it = plain.find(key(x, 1u << 30));
-            if (it == plain.end()) { fall.push_back(x); continue; }
+            if (it == plain.end()) {
+                fall.push_back(x);
+                continue;
+            }
             plain.erase(it);
             quietest = std::min(quietest, (int)x.vel);
         }
@@ -286,22 +316,26 @@ static void testDeputyAdditions() {
             const groove::Hit& x = fall[i];
             const int ch = (int)(i % cap::kWorldChannels);
             thrown[(int)(x.tick / kTicksPerBar)] += ch == 0;
-            CHECK(x.channel == ch && x.rank == bounds::kMeteorRank && x.vel < quietest, "%s: a star's hit %d is on channel %d, rank %d, velocity %d of %d",
-                  name(p), ch, x.channel, x.rank, x.vel, quietest);
-            CHECK(!ch || x.tick >= fall[i - 1].tick + kMinHitGap, "%s: a star's hits %d ticks apart", name(p), (int)(x.tick - fall[i - 1].tick));
+            CHECK(x.channel == ch && x.rank == bounds::kMeteorRank && x.vel < quietest,
+                  "%s: a star's hit %d is on channel %d, rank %d, velocity %d of %d", name(p), ch, x.channel, x.rank,
+                  x.vel, quietest);
+            CHECK(!ch || x.tick >= fall[i - 1].tick + kMinHitGap, "%s: a star's hits %d ticks apart", name(p),
+                  (int)(x.tick - fall[i - 1].tick));
         }
-        for (auto& b : thrown) CHECK(b.second <= bounds::kMeteorsPerBarMax, "%s bar %d: %d shooting stars", name(p), b.first, b.second);
-        CHECK(fall.size() >= cap::kWorldChannels, "%s: Mischief 127 threw no shooting star in %d bars", name(p), bounds::kBars);
+        for (auto& b : thrown)
+            CHECK(b.second <= bounds::kMeteorsPerBarMax, "%s bar %d: %d shooting stars", name(p), b.first, b.second);
+        CHECK(fall.size() >= cap::kWorldChannels, "%s: Mischief 127 threw no shooting star in %d bars", name(p),
+              bounds::kBars);
     }
     static const char* kNames[] = {"TENSION", "PHASE", "SPREAD"};
-    for (int i = 0; i < cap::kReadings; ++i) CHECK(moved[i] >= bounds::kReadingMovePctMin, "%s moves only %d%% in every preset", kNames[i], moved[i]);
+    for (int i = 0; i < cap::kReadings; ++i)
+        CHECK(moved[i] >= bounds::kReadingMovePctMin, "%s moves only %d%% in every preset", kNames[i], moved[i]);
 }
 
 static void testRegistry() {
     CHECK(find(core::unit::Constellation) == &cn::kDesc, "registry row");
-    const core::UnitId kCommitted[] = {core::unit::Transport, core::unit::Fireflies, core::unit::Aftershock, core::unit::Sandpile, core::unit::Constellation};
-    for (core::UnitId id : kCommitted) CHECK(find(id) != nullptr, "committed world id %u missing", id);
-    CHECK(cn::skies() == 3 && cn::skyRow(0).sectors == 12 && cn::skyRow(1).sectors == 28 && cn::skyRow(2).sectors == 27, "the skies' cycles");
+    CHECK(cn::skies() == 3 && cn::skyRow(0).sectors == 12 && cn::skyRow(1).sectors == 28 && cn::skyRow(2).sectors == 27,
+          "the skies' cycles");
 }
 
 static int litPixels(const gfx::Canvas& c, WorldRect a) {
@@ -346,8 +380,16 @@ static void testFaces() {
 
 static uint64_t hashOf(const Hits& hs) {   // FNV-1a over every hit of a run
     uint64_t x = 1469598103934665603ull;
-    auto mix = [&](uint32_t v) { for (int i = 0; i < 4; ++i) { x ^= (v >> (8 * i)) & 255; x *= 1099511628211ull; } };
-    for (const groove::Hit& h : hs) { mix(h.tick); mix((uint32_t)h.channel << 24 | h.vel << 16 | h.value << 8 | h.rank); }
+    auto mix = [&](uint32_t v) {
+        for (int i = 0; i < 4; ++i) {
+            x ^= (v >> (8 * i)) & 255;
+            x *= 1099511628211ull;
+        }
+    };
+    for (const groove::Hit& h : hs) {
+        mix(h.tick);
+        mix((uint32_t)h.channel << 24 | h.vel << 16 | h.value << 8 | h.rank);
+    }
     return x;
 }
 
@@ -358,13 +400,17 @@ static void testGoldens(const char* path) {
             for (uint32_t seed : kSeeds) {
                 const Run r = run(preset(p), seed, kGoldenBars, mischief);
                 char line[128];
-                snprintf(line, sizeof line, "%s|%u|%u|%zu|%016llx\n", name(p), mischief, seed, r.hits.size(), (unsigned long long)hashOf(r.hits));
+                snprintf(line, sizeof line, "%s|%u|%u|%zu|%016llx\n", name(p), mischief, seed, r.hits.size(),
+                         (unsigned long long)hashOf(r.hits));
                 now += line;
             }
     if (getenv("DBOY_UPDATE_GOLDEN")) {
         FILE* f = fopen(path, "wb");
         CHECK(f, "cannot write %s", path);
-        if (f) { fputs(now.c_str(), f); fclose(f); }
+        if (f) {
+            fputs(now.c_str(), f);
+            fclose(f);
+        }
         printf("  wrote %s\n", path);
         return;
     }

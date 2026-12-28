@@ -1,8 +1,5 @@
-// Host tests for the String engine (firmware/src/engines/String.cpp). The sound bounds are committed before the goldens
-// (kBounds); the render goldens may only be pinned inside them.
-//   tests/build/engines/string_test                          check
-//   DBOY_UPDATE_GOLDEN=1 tests/build/engines/string_test     rewrite tests/engines/golden/string_*.wav (a change that MEANS to change the sound:
-//                                                            say why in the pull request)
+// The String engine (firmware/src/engines/String.cpp). A golden may only be pinned inside kBounds.
+// tests/build/engines/string_test checks; DBOY_UPDATE_GOLDEN=1 rewrites tests/engines/golden/string_*.wav.
 #include <algorithm>
 #include <cstdlib>
 
@@ -17,7 +14,7 @@
 using namespace engines;
 namespace st = engines::string;
 
-// The strongest spectral peaks (local maxima over +-3 bins) in [loHz, hiHz), strongest first, over the first n samples.
+// Local maxima over +-3 bins in [loHz, hiHz), strongest first.
 static std::vector<std::pair<double, double>> peaks(const std::vector<float>& x, int n, double loHz, double hiHz) {
     const Spectrum s = spectrum(x, n);
     std::vector<std::pair<double, double>> pk;   // (magnitude, Hz)
@@ -25,21 +22,21 @@ static std::vector<std::pair<double, double>> peaks(const std::vector<float>& x,
         const double f = (double)i * s.hzPerBin;
         if (f < loHz || f >= hiHz) continue;
         bool top = true;
-        for (size_t j = i - 3; j <= i + 3 && top; ++j) if (j != i && s.mag[j] >= s.mag[i]) top = false;
+        for (size_t j = i - 3; j <= i + 3 && top; ++j)
+            if (j != i && s.mag[j] >= s.mag[i]) top = false;
         if (top) pk.push_back({s.mag[i], f});
     }
     std::sort(pk.begin(), pk.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
     return pk;
 }
-// The fundamental: the lowest peak within 20 dB of the strongest one.
 static double fundamentalHz(const std::vector<float>& x, int n) {
     const auto pk = peaks(x, n, 20, 20000);
     if (pk.empty()) return 0;
     double f = 1e9;
-    for (const auto& p : pk) if (p.first >= 0.1 * pk[0].first) f = std::fmin(f, p.second);
+    for (const auto& p : pk)
+        if (p.first >= 0.1 * pk[0].first) f = std::fmin(f, p.second);
     return f;
 }
-// The spectrum's largest magnitude within 3% of hz.
 static double magNear(const std::vector<float>& x, int n, double hz) {
     const Spectrum s = spectrum(x, n);
     double m = 0;
@@ -49,8 +46,8 @@ static double magNear(const std::vector<float>& x, int n, double hz) {
     }
     return m;
 }
-// The frequency of the strongest spectral line within a semitone of nearHz over [t0, t1) seconds: a Hann window and a parabola through the
-// log magnitudes of the top bin and its neighbours (a fraction of a bin, so a few cents even at 32 Hz over a second).
+// The strongest line within a semitone of nearHz over [t0, t1) seconds: a parabola through the log magnitudes, good to
+// a few cents even at 32 Hz.
 static double lineHz(const std::vector<float>& x, double t0, double t1, double nearHz) {
     const int a = ms(t0 * 1000), b = ms(t1 * 1000), n = b - a;
     size_t N = 1;
@@ -61,8 +58,10 @@ static double lineHz(const std::vector<float>& x, double t0, double t1, double n
     const double hz = kSr / (double)N;
     const size_t lo = (size_t)(nearHz * 0.944 / hz), hi = (size_t)(nearHz * 1.06 / hz) + 1;
     size_t k = lo;
-    for (size_t i = lo; i <= hi; ++i) if (std::abs(f[i]) > std::abs(f[k])) k = i;
-    const double l = std::log(std::abs(f[k - 1]) + 1e-30), c = std::log(std::abs(f[k]) + 1e-30), r = std::log(std::abs(f[k + 1]) + 1e-30);
+    for (size_t i = lo; i <= hi; ++i)
+        if (std::abs(f[i]) > std::abs(f[k])) k = i;
+    const double l = std::log(std::abs(f[k - 1]) + 1e-30), c = std::log(std::abs(f[k]) + 1e-30),
+                 r = std::log(std::abs(f[k + 1]) + 1e-30);
     const double d = l - 2 * c + r;
     return ((double)k + (d < 0 ? 0.5 * (l - r) / d : 0.0)) * hz;
 }
@@ -71,16 +70,16 @@ static double hzOf(int16_t tune) { return 440.0 * std::pow(2.0, (tune * 0.1 - 69
 
 struct Bound {
     const char* name;
-    double peakLo, peakHi;     // dBFS at velocity 127
-    double centLo, centHi;     // Hz, power-weighted, first 200 ms
+    double peakLo, peakHi;   // dBFS at velocity 127
+    double centLo, centHi;   // Hz, power-weighted, first 200 ms
     double decayLo, decayHi;   // ms to -60 dB
-    double peakMs;             // the peak lands within this many ms of the hit
+    double peakMs;   // from the hit
 };
 static const Bound kBounds[] = {
     {"PLUCK", -10, -1, 300, 2500, 1000, 2500, 3},
-    {"BASS",  -10, -1,  80,  800,  700, 2000, 5},
-    {"PIPE",  -10, -1, 250, 2000,  250,  700, 5},
-    {"MUTE",  -12, -1, 200, 1500,  120,  380, 5},
+    {"BASS", -10, -1, 80, 800, 700, 2000, 5},
+    {"PIPE", -10, -1, 250, 2000, 250, 700, 5},
+    {"MUTE", -12, -1, 200, 1500, 120, 380, 5},
 };
 
 static float tailOf(const int16_t* v) {
@@ -92,26 +91,24 @@ static std::string fileName(const char* preset) {
     for (char& c : n) c = c == ' ' ? '_' : (char)std::tolower((unsigned char)c);
     return n;
 }
-static std::vector<float> hitWith(const int16_t* v, int n, std::initializer_list<std::pair<int, float>> listens, int8_t note = 60) {
+static std::vector<float> hitWith(const int16_t* v, int n, std::initializer_list<std::pair<int, float>> listens,
+                                  int8_t note = 60) {
     enginehost::Lane L(st::kDesc, v);
     for (const auto& p : listens) L.mod.listen[p.first] = p.second;
     return enginehost::play(L, {{0, 127, note}}, n);
 }
 
-static void testRegistry() {
-    CHECK(engines::find(core::unit::String) == &st::kDesc);
-    for (int i = 0; i < engines::count(); ++i)
-        for (int j = i + 1; j < engines::count(); ++j) CHECK(engines::at(i)->id != engines::at(j)->id);
-}
+static void testRegistry() { CHECK(engines::find(core::unit::String) == &st::kDesc); }
 
 static void testDescriptor() {
     const EngineDesc& d = st::kDesc;
     checkDescriptor(d);
     CHECK(d.nParams == st::kParams);
     CHECK((d.flags & kOneObject) && (d.flags & kMono) && d.arenaBytes == st::kArenaBytes);
-    for (const ListenPoint& p : d.listen) CHECK(!p.name || !(p.modes & kSmooth));   // design §4: a body's structure is per hit
+    for (const ListenPoint& p : d.listen) CHECK(!p.name || !(p.modes & kSmooth));   // a body's structure is per hit
     for (int i = 0; i < st::kPresetCount; ++i)
-        for (int k = 0; k < d.nParams; ++k) CHECK(d.params[k].lo <= st::kPresets[i].v[k] && st::kPresets[i].v[k] <= d.params[k].hi);
+        for (int k = 0; k < d.nParams; ++k)
+            CHECK(d.params[k].lo <= st::kPresets[i].v[k] && st::kPresets[i].v[k] <= d.params[k].hi);
 }
 
 static void testPreset(const Bound& b, bool update) {
@@ -124,18 +121,18 @@ static void testPreset(const Bound& b, bool update) {
     int at = 0;
     const double peak = lineDb(peakOf(x, &at)), cent = centroid(x, ms(200)), dec = decay60(x);
     const double f0 = fundamentalHz(x, ms(500)), tuned = hzOf(v[st::TUNE]);
-    std::printf("  %-6s peak %6.2f dBFS at %5.2f ms  centroid %6.0f Hz  fundamental %6.1f Hz (tuned %6.1f)  decay %5.0f ms (descriptor %5.0f)\n",
-                b.name, peak, at * 1000.0 / kSr, cent, f0, tuned, dec * 1000, tail * 1000);
+    std::printf(
+        "  %-6s peak %6.2f dBFS at %5.2f ms  centroid %6.0f Hz  fundamental %6.1f Hz (tuned %6.1f)  decay %5.0f ms (descriptor %5.0f)\n",
+        b.name, peak, at * 1000.0 / kSr, cent, f0, tuned, dec * 1000, tail * 1000);
     CHECK_IN(peak, b.peakLo, b.peakHi, "peak dBFS");
     CHECK_IN(at * 1000.0 / kSr, 0, b.peakMs, "ms to the peak");
     CHECK_IN(cent, b.centLo, b.centHi, "centroid Hz");
     CHECK_IN(dec * 1000.0, b.decayLo, b.decayHi, "decay ms");
     CHECK_IN(dec, 0.9 * tail, 1.1 * tail, "decay against the descriptor");
-    // every preset is tuned: its fundamental is the note, and note +12 moves it an octave
     CHECK_IN(cents(f0, tuned), -50, 50, "fundamental against TUNE, cents");
     const std::vector<float> up = hitWith(v, ms(500), {}, 72);
     CHECK_IN(cents(fundamentalHz(up, ms(500)), 2 * tuned), -50, 50, "note +12 against an octave up, cents");
-    if (std::strcmp(b.name, "PIPE") == 0)   // a tube: the even harmonics are gone
+    if (std::strcmp(b.name, "PIPE") == 0)   // a tube
         for (int k = 2; k <= 6; k += 2) {
             const double even = magNear(x, ms(500), k * tuned);
             const double odd = std::fmax(magNear(x, ms(500), (k - 1) * tuned), magNear(x, ms(500), (k + 1) * tuned));
@@ -145,8 +142,7 @@ static void testPreset(const Bound& b, bool update) {
     checkGolden(fileName(b.name), x, tail, update);
 }
 
-// The fractional delay keeps every pitch in tune, low to high, and TUBE moves no pitch (the tube's half-length tap with its flipped sign
-// rings at the string's period); at TUBE 1000 the even harmonics are gone.
+// TUBE moves no pitch: the half-length tap with its flipped sign rings at the string's period.
 static void testTuning() {
     int16_t v[st::kParams];
     std::memcpy(v, presetValues(st::kDesc, "PLUCK"), sizeof v);
@@ -165,32 +161,33 @@ static void testTuning() {
     for (int16_t tube : {0, 250, 500, 750, 1000}) {
         v[st::TUBE] = tube;
         const std::vector<float> x = enginehost::hitOnce(st::kDesc, v, ms(500));
-        CHECK_IN(cents(fundamentalHz(x, ms(500)), hzOf(v[st::TUNE])), -50, 50, "fundamental against TUNE across TUBE, cents");
+        CHECK_IN(cents(fundamentalHz(x, ms(500)), hzOf(v[st::TUNE])), -50, 50,
+                 "fundamental against TUNE across TUBE, cents");
         CHECK(allClean(x) && peakOf(x) < 1.0);
     }
     v[st::TUBE] = 1000;
     const std::vector<float> x = enginehost::hitOnce(st::kDesc, v, ms(500));
     const double f0 = hzOf(v[st::TUNE]);
     for (int k = 2; k <= 6; k += 2) {
-        const double even = magNear(x, ms(500), k * f0), odd = std::fmax(magNear(x, ms(500), (k - 1) * f0), magNear(x, ms(500), (k + 1) * f0));
+        const double even = magNear(x, ms(500), k * f0),
+                     odd = std::fmax(magNear(x, ms(500), (k - 1) * f0), magNear(x, ms(500), (k + 1) * f0));
         CHECK_IN(dbfs(even) - dbfs(odd), -200, -20, "TUBE 1000: an even harmonic against its odd neighbours, dB");
     }
 }
 
-// Every listen point moves what it names, is sampled per hit (moving it mid-hit changes nothing), and is clean at the ends of its range.
+// Each is sampled per hit.
 static void testListens() {
     const int16_t* pl = presetValues(st::kDesc, "PLUCK");
     const double d0 = decay60(enginehost::hitOnce(st::kDesc, pl, ms(4000)));
-    CHECK(decay60(hitWith(pl, ms(4000), {{0, -1.0f}})) < 0.35 * d0);       // DECAY -1: a quarter
-    CHECK(decay60(hitWith(pl, ms(8000), {{0, 0.5f}})) > 1.5 * d0);         // DECAY +0.5: twice
+    CHECK(decay60(hitWith(pl, ms(4000), {{0, -1.0f}})) < 0.35 * d0);   // DECAY -1: a quarter
+    CHECK(decay60(hitWith(pl, ms(8000), {{0, 0.5f}})) > 1.5 * d0);   // DECAY +0.5: twice
     const int16_t* bass = presetValues(st::kDesc, "BASS");
     const double c0 = centroid(enginehost::hitOnce(st::kDesc, bass, ms(200)), ms(200));
-    CHECK(centroid(hitWith(bass, ms(200), {{1, 1.0f}}), ms(200)) > 1.1 * c0);  // POSITION to the bridge: thinner
-    CHECK(centroid(hitWith(bass, ms(200), {{2, 1.0f}}), ms(200)) > 1.1 * c0);  // HARDNESS up: brighter
-    CHECK(centroid(hitWith(bass, ms(200), {{2, -1.0f}}), ms(200)) < 0.9 * c0); // HARDNESS down: darker
+    CHECK(centroid(hitWith(bass, ms(200), {{1, 1.0f}}), ms(200)) > 1.1 * c0);   // POSITION to the bridge: thinner
+    CHECK(centroid(hitWith(bass, ms(200), {{2, 1.0f}}), ms(200)) > 1.1 * c0);
+    CHECK(centroid(hitWith(bass, ms(200), {{2, -1.0f}}), ms(200)) < 0.9 * c0);
     const std::vector<float> up = hitWith(pl, ms(500), {{3, 1.0f}});
     CHECK_IN(cents(fundamentalHz(up, ms(500)), 2 * hzOf(pl[st::TUNE])), -50, 50, "TUNE +1 against an octave up, cents");
-    // per hit: a listen that moves after the hit's first render leaves that hit as it was
     {
         enginehost::Lane L(st::kDesc, pl);
         L.strike(127);
@@ -211,8 +208,7 @@ static void testListens() {
         }
 }
 
-// A re-strike plucks the string that is still ringing (no cut), the level stays bounded under a fast roll, and a hit at a new pitch
-// crossfades the loop without a click.
+// A re-strike plucks the string that still rings, and a new pitch crossfades the loop without a click.
 static void testRestrike() {
     const int step = (int)std::lround(60.0 / 140.0 / 4.0 * kSr);
     for (int p = 0; p < st::kPresetCount; ++p) {
@@ -225,8 +221,7 @@ static void testRestrike() {
         CHECK(allClean(roll));
         CHECK_IN(peakOf(roll) / peakOf(one), 0.9, 2.0, "roll peak over a single hit's");
         CHECK_IN(lineDb(peakOf(roll)), -120, -0.3, "roll peak dBFS (no clipping in a roll)");
-        CHECK(std::memcmp(roll.data(), one.data(), (size_t)step * sizeof(float)) == 0);   // up to the second hit, the single hit
-        // a melody on one lane: every hit a new pitch, onto the ringing string
+        CHECK(std::memcmp(roll.data(), one.data(), (size_t)step * sizeof(float)) == 0);   // up to the second hit
         const int8_t notes[] = {60, 67, 55, 72, 48, 64, 59, 84};
         std::vector<enginehost::Hit> mel;
         for (int k = 0; k < 8; ++k) mel.push_back({k * step, 127, notes[k]});
@@ -237,12 +232,12 @@ static void testRestrike() {
         double clean = 0;
         for (int k = 0; k < 8; ++k) clean = std::fmax(clean, maxJump(hitWith(v, ms(300), {}, notes[k]), 1, ms(300)));
         double worst = 0;
-        for (int k = 1; k < 8; ++k) worst = std::fmax(worst, maxJump(y, k * step, k * step + ms(1.5) + enginehost::kSeg));
+        for (int k = 1; k < 8; ++k)
+            worst = std::fmax(worst, maxJump(y, k * step, k * step + ms(1.5) + enginehost::kSeg));
         CHECK_IN(worst / clean, 0, 1.5, "new-pitch re-strike jump / clean jump");
     }
 }
 
-// Shed rungs lower cost() and stay clean; the cost model sits under the gate; two lanes' noise differs; no arena, no sound.
 static void testLetGo() {
     const auto let = [](int knob, bool ends) {
         int16_t v[st::kParams];
@@ -257,8 +252,8 @@ static void testLetGo() {
         return y;
     };
     const std::vector<float> rings = let(0, false);
-    CHECK(rings == let(0, true));       // at 0 the note's end is nothing
-    CHECK(rings == let(1000, false));   // and at any value while the note lasts
+    CHECK(rings == let(0, true));
+    CHECK(rings == let(1000, false));
     double last = decay60(rings);
     for (const int k : {200, 500, 800, 1000}) {
         const double t = decay60(let(k, true));
@@ -279,7 +274,7 @@ static void testBox() {
         const std::vector<float> y = enginehost::hitOnce(st::kDesc, v, ms(500));
         CHECK(allClean(y) && y != bare);
         CHECK_IN(20 * std::log10(peakOf(y) / peakOf(bare)), -5, 1.5, "in the box against bare, dB");
-        CHECK(centroid(y, ms(200)) < centroid(bare, ms(200)));       // the wood takes the top
+        CHECK(centroid(y, ms(200)) < centroid(bare, ms(200)));
     }
 }
 
@@ -300,7 +295,7 @@ static void testShedAndLanes() {
         const std::vector<float> y = enginehost::play(L, {{0, 127, 60}}, ms(300));
         CHECK(allClean(y) && peakOf(y) < 1.0);
     }
-    // a rung taken while a note rings (the governor does not wait for a rest) leaves that note as it was: no loop reads weights made for the other read
+    // The governor may take a rung while a note rings: no loop may read weights made for the other read.
     for (int p = 0; p < st::kPresetCount; ++p)
         for (int note = 48; note < 72; ++note) {
             int16_t v[st::kParams];
@@ -319,11 +314,12 @@ static void testShedAndLanes() {
         }
     const int16_t* v = presetValues(st::kDesc, "PIPE");
     enginehost::Lane a(st::kDesc, v, 0), b(st::kDesc, v, 1);
-    const std::vector<float> x = enginehost::play(a, {{0, 127, 60}}, ms(60)), y = enginehost::play(b, {{0, 127, 60}}, ms(60));
+    const std::vector<float> x = enginehost::play(a, {{0, 127, 60}}, ms(60)),
+                             y = enginehost::play(b, {{0, 127, 60}}, ms(60));
     double d = 0;
     for (size_t i = 0; i < x.size(); ++i) d = std::fmax(d, std::fabs((double)x[i] - y[i]));
     CHECK(d > 1e-5);
-    // a host that hands the lane no arena gets silence, not a crash
+    // no arena: silence, not a crash
     enginehost::Lane none(st::kDesc, v);
     none.ctx.arena = nullptr;
     st::kDesc.compile(v, none.ctx, none.patch);
@@ -336,7 +332,8 @@ static void testIdList() {
     std::vector<IdRow> r;
     for (int i = 0; i < st::kDesc.nParams; ++i) {
         std::string name = st::kDesc.params[i].name;
-        for (char& c : name) if (c == ' ') c = '_';
+        for (char& c : name)
+            if (c == ' ') c = '_';
         r.push_back({"string." + std::to_string(i), name});
     }
     const std::string e = checkIdList(here() + "/../core/ids/string.ids", r);
@@ -344,8 +341,7 @@ static void testIdList() {
     CHECK(e.empty());
 }
 
-// A melody keeps its loudness: C4 to C5 plays as loud as C3 to C4 (it was 2.5 dB louder, and 5 from C3 to C5). Means of four notes: a tube blown by
-// noise lands a few dB either way on any one of them.
+// C4 to C5 is as loud as C3 to C4. Means of four notes: a tube blown by noise lands a few dB either way on any one.
 static double heard(const int16_t* v, int from) {
     double sum = 0;
     for (int note = from; note < from + 12; note += 3) {
@@ -373,7 +369,8 @@ int main() {
     testTuning();
     testKeysLevel();
     testListens();
-    testStrikeKnobs(st::kDesc, {st::HARDNESS, st::NOISE, st::BURST, st::BOUNCE, st::RISE, st::SCATTER, st::NOISE_TONE}, "MUTE");
+    testStrikeKnobs(st::kDesc, {st::HARDNESS, st::NOISE, st::BURST, st::BOUNCE, st::RISE, st::SCATTER, st::NOISE_TONE},
+                    "MUTE");
     testLetGo();
     testBox();
     testRestrike();

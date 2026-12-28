@@ -1,26 +1,22 @@
-# NEXT PART (issue #1483): on DECK's SONG page the entries before the Starters make a part of the picked slot's Ground, dealt with SHIFT + OK into
+# NEXT PART (issue #1483): on the song's page the entries before the Starters make a part of the picked slot's Ground, dealt with OK into
 # the next empty Ground, in a slot of its own. A chorus is dealt and taken back with one UNDO; then another chorus and a
 # breakdown, both of Ground 1, and PLAY runs the song through them (tests/app/test_song.cpp holds what UNDO gives back).
 project boot
 bars 10
-0.1.0 key Glob tap
-0.1.0 key Right tap
+0.1.0 key Shift down
+0.1.0 key Lane tap
+0.1.0 key Shift up
 0.1.24 turn 3 -1            # it rests on CHORUS: a click shows it
 0.1.48 shot would-be-a-chorus
-0.2.0 key Shift down
 0.2.0 key Ok tap
-0.2.0 key Shift up
 0.2.48 shot chorus
 0.3.0 key Song tap          # UNDO: the Ground and its slots go
 0.3.48 shot undone
-0.4.0 key Shift down
+0.3.72 turn 3 -1            # turned again: without it, OK copies the slot
 0.4.0 key Ok tap
-0.4.0 key Shift up
 0.4.24 turn 3 1
-0.4.48 key Shift down
 0.4.48 key Ok tap
-0.4.48 key Shift up
-0.4.72 key Up tap           # back to the first slot
-0.4.72 key Up tap
+0.4.72 key Left tap         # back to the first slot
+0.4.72 key Left tap
 1.1.0 key Play tap
 1.2.0 shot home

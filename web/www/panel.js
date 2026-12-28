@@ -40,11 +40,11 @@ const KEYS = [
   [6, 310, 470, glyph("left"), "LEFT"], [7, 413, 470, glyph("bars"), "OK"], [8, 516, 470, glyph("right"), "RIGHT"],
   [9, 310, 571, letter("C", true), "COPY"], [5, 413, 571, glyph("minus"), "DOWN"], [11, 516, 571, letter("P", true), "PASTE"],
   [12, 310, 732, letter("M"), "MUTE"], [13, 413, 732, letter("F"), "FILL"], [14, 516, 732, letter("S"), "TEMP"],
-  [15, 1420, 213, letter("F"), "PROJECTS"], [16, 1521, 213, letter("D"), "SOUNDS"], [26, 1623, 213, letter("M"), "DECK"],
+  [15, 1420, 213, letter("F"), "PROJECTS"], [16, 1521, 213, letter("D"), "SOUNDS"], [26, 1623, 213, letter("M"), "HAND"],
   [18, 1420, 369, glyph("sine"), "WORLD"], [19, 1521, 369, glyph("fork"), "NOTES"], [20, 1623, 369, glyph("sub"), "STEPS"],
   [21, 1420, 470, glyph("lp"), "EXCITE"], [22, 1521, 470, glyph("lp"), "BODY"], [23, 1623, 470, glyph("sliders"), "COLOUR"],
   [24, 1420, 571, glyph("tgt1"), "MOD"], [25, 1521, 571, glyph("tgt1"), "FX"], [17, 1623, 571, glyph("tgt2"), "MIX"],
-  [27, 1420, 732, letter("L"), "HOME"], [28, 1521, 732, letter("I"), "INFO"], [29, 1623, 732, letter("S"), "UNDO"],
+  [27, 1420, 732, letter("L"), "HOME"], [28, 1521, 732, letter("I"), "HARMONY"], [29, 1623, 732, letter("S"), "UNDO"],
   [30, 1624, 891, glyph("grid"), "SHIFT"],
 ];
 const LABELS = { ADD: "Print", LEFT: "Back", RIGHT: "On", OK: "OK", FX: "FX" };   // (where a key has its name under it: play.css)
@@ -52,28 +52,35 @@ const keyName = (key) => ({ UP: "Lane up", DOWN: "Lane down" })[key] || label(ke
 const label = (key) => LABELS[key] || key[0] + key.slice(1).toLowerCase();
 // What each key does (the hover line), after what is printed on it. The words are KeyMap.h's.
 const TIPS = {
-  STOP: "the square: stop", PLAY: "the triangle: play, or stop",
-  REC: "the large ring: records what you play into the steps. With SHIFT: the audio recorder, where a drum loop stands in for the line input",
-  ADD: "the dot: what the lane just played becomes its steps, on every page. With SHIFT: what all ten played becomes the next Ground",
-  UP: "+: the lane before, on every page. On DECK, up its list", DOWN: "\u2212: the lane after, on every page. On DECK, down its list",
+  STOP: "the square: stop",
+  PLAY: "the triangle: play, or stop. With SHIFT, the whole song",
+  REC: "the large ring: records what you play into the steps. With SHIFT, the sound recorder, where a drum loop stands in for the line input",
+  ADD: "the dot: what the lane just played becomes its steps. With SHIFT, what all ten played becomes the next Ground",
+  UP: "+: the lane before", DOWN: "\u2212: the lane after",
   CLEAR: "the small ring: asks, and again empties the lane. Hold it and press three bars: the thing the page marks. Hold it and turn a knob: back where it began",
   LEFT: "\u25c1: back along what the page has. On HOME, the Ground before", RIGHT: "\u25b7: on along what the page has. On HOME, the next Ground",
-  OK: "three bars: yes to what is lit",
-  COPY: "C: the lane. Held, with three bars: the one thing the page marks. With SHIFT, the Ground", PASTE: "P: onto the lane. Held, with three bars: where the page marks. With SHIFT, the Ground",
-  MUTE: "M on the left: mutes the lane. Hold it and tap lanes", FILL: "F on the left: a fill for as long as you hold it",
+  OK: "three bars: yes to what is marked. With SHIFT, saves the song",
+  COPY: "C: the lane. Hold it and press three bars: the thing the page marks. With SHIFT, the Ground",
+  PASTE: "P: onto the lane. Hold it and press three bars: where the page marks. With SHIFT, into the next empty Ground",
+  MUTE: "M on the left: mutes the lane. Hold it and tap lanes. With SHIFT, all ten",
+  FILL: "F on the left: hold it, and the band climbs. With SHIFT, it comes down",
   TEMP: "S on the left: hold it and turn knobs. Let go, and they go back",
-  KNOBS: "the ring with a line: hold it and turn for big steps. On WORLD and FX it opens the choice, on MIX the whole mix",
-  PROJECTS: "F on the right: the songs. OK loads, SHIFT + OK saves. With SHIFT, the MIDI and SYNC sockets", SOUNDS: "D: tries sounds in the song. OK keeps one",
+  KNOBS: "the ring with a line: hold it, or tap it, and each knob is the one behind it. On WORLD and FX it opens the choice",
+  PROJECTS: "F on the right: the songs. Three bars loads one. With SHIFT, the MIDI and SYNC sockets",
+  SOUNDS: "D: tries sounds in the song. Three bars keeps one. With SHIFT, whole kits",
+  HAND: "M on the right: your cards. Hold it and tap a lane key: that card. With SHIFT, things to find",
+  WORLD: "the sine wave: the world that plays this lane. Hold it and tap lanes: into the world, or out",
+  NOTES: "the tuning fork: which notes this lane plays. Hold it, and the lane keys are its notes. With SHIFT they stay so",
+  STEPS: "the ring between dots: when this lane plays. Hold it, and the lane keys are its steps. With SHIFT they stay so",
+  EXCITE: "the left curve: what strikes the sound", BODY: "the middle curve: what rings",
+  COLOUR: "two sliders: filter and grit. With SHIFT, on the whole mix",
+  MOD: "the left ring with a dot: four movers. Hold it and turn a knob, and that knob moves by itself. With SHIFT, on the whole mix",
+  FX: "the middle ring with a dot: the lane's own effects. Hold it and tap a lane: into the echo. With SHIFT, the two that all lanes share",
   MIX: "the double ring: where this lane sits in the mix. With SHIFT, the whole mix",
-  WORLD: "the sine wave: the world that plays this lane. Hold it and tap lanes: into the world, or out", NOTES: "the tuning fork: which notes this lane plays. Hold it, and the lane keys are its notes; with SHIFT they stay so",
-  STEPS: "the ring between dots: when this lane plays. Hold it, and the lane keys are its steps; with SHIFT they stay so",
-  EXCITE: "the left curve: what strikes the sound", BODY: "the middle curve: what rings", COLOUR: "two sliders: filter and grit. With SHIFT, on the whole mix",
-  MOD: "the left ring with a dot: four movers. Hold it and turn a knob, and that knob moves by itself",
-  FX: "the middle ring with a dot: the lane's own effects. With SHIFT, the two that all lanes share. Hold it and tap a lane: into the echo",
-  DECK: "M on the right: your cards and the order of the song. Hold it and tap a lane: that card",
-  HOME: "L: the ten lanes. Hold it and tap a lane: that Ground", INFO: "I: the key and the chords. Hold it, and the lane keys are chords; with SHIFT they stay so",
+  HOME: "L: the ten lanes. Hold it and tap a lane key: that Ground. With SHIFT, the song",
+  HARMONY: "I: the key and the chords. Hold it, and the lane keys are chords. With SHIFT they stay so",
   UNDO: "S on the right: takes back the last change. With SHIFT, brings it back",
-  SHIFT: "nine dots: click it, and the next key does its other job",
+  SHIFT: "nine dots: everybody. Click it, and the next key is for all ten lanes or the whole song",
 };
 const tipOf = (key) => `${keyName(key).toUpperCase()} (${TIPS[key].replace(": ", "): ")}`;
 const ENC_X = [728, 886, 1044, 1202];
@@ -191,7 +198,7 @@ function buildPlate(h) {
     const b = el("key step", '<i class="led"></i>', x, 888, 97, 100, "button");
     b.style.setProperty("--i", i); b.dataset.key = "LAYER " + (i + 1); b.title = "Lane " + (i + 1); b.setAttribute("aria-label", b.title);
     byName["LAYER " + (i + 1)] = { el: b, send: (d) => h.send({ cmd: "layer", i, down: d }) };
-    b.addEventListener("pointerenter", () => (hint.textContent = `LANE ${i + 1}: plays the lane and picks it. On STEPS and NOTES, ${i < 8 ? "a step or a note" : "a note"}`));
+    b.addEventListener("pointerenter", () => (hint.textContent = `LANE ${i + 1}: plays the lane and picks it. Hold STEPS, NOTES, HARMONY, HOME or HAND, and it is what that key has`));
     byName["LAYER " + (i + 1)].hold = holding(b, "lane " + (i + 1), byName["LAYER " + (i + 1)].send);
   });
   // the bottom-left key (the matrix's 16th left-keypad key, Key::Spare): KNOBS. The device's cap carries a ring with a line from its centre down
@@ -251,7 +258,7 @@ function buildPlate(h) {
 
 // On a phone the plate folds (play.css): the keys that are played stay out, and "All keys" brings the thirty. A page is chosen to be played, so choosing one
 // folds them again; PROJECTS and SOUNDS are lists, worked with the keys beside them, and stay.
-const FOLDS = new Set(["MIX", "WORLD", "NOTES", "STEPS", "EXCITE", "BODY", "COLOUR", "MOD", "FX", "DECK", "HOME", "INFO"]);
+const FOLDS = new Set(["MIX", "WORLD", "NOTES", "STEPS", "EXCITE", "BODY", "COLOUR", "MOD", "FX", "HAND", "HOME", "HARMONY"]);
 function foldPlate(plate) {
   const name = document.createElement("em"), all = document.createElement("button");
   name.id = "pageName"; all.id = "allKeys";
@@ -261,8 +268,6 @@ function foldPlate(plate) {
   plate.append(name, all);
   open(false);
 }
-const PAGE_NAMES = { Play: "Home", Mixer: "Mix", Browse: "Sounds", Project: "Projects", Fx: "FX", Record: "Rec" };   // (the rest are called what the firmware calls them)
-const pageName = (mode) => { const m = Object.keys(MODE).find((k) => MODE[k] === mode) || ""; return PAGE_NAMES[m] || m; };
 
 // What the LEDs show, as the firmware lights them (wb_layer_leds, app/LedRules.h): bits 0..9 the ten lane keys, bits 16..27 the right bar (the
 // bar clock). The left bar is the master peak (the louder side) with the board's thresholds, up fast and down slowly.
@@ -299,17 +304,17 @@ function plateBars(l, r) {
 // The computer keyboard on the Drumboy tab: the layer keys on 1 2 3 .. 9 0, the transport and the arrows where they are, a letter for each key that has one
 // on its cap. A held key is a held key: SHIFT, FILL and the lock's long press work.
 const KEYMAP = { " ": "PLAY", Escape: "STOP", Enter: "OK", ArrowUp: "UP", ArrowDown: "DOWN", ArrowLeft: "LEFT", ArrowRight: "RIGHT", Shift: "SHIFT", Backspace: "CLEAR",
-  r: "REC", m: "MUTE", f: "FILL", s: "STEPS", c: "COPY", p: "PASTE", l: "HOME", i: "INFO", o: "UNDO", x: "FX", b: "SOUNDS", n: "DECK", e: "PROJECTS",
+  r: "REC", m: "MUTE", f: "FILL", s: "STEPS", c: "COPY", p: "PASTE", l: "HOME", i: "HARMONY", o: "UNDO", x: "FX", b: "SOUNDS", n: "HAND", e: "PROJECTS",
   q: "WORLD", w: "NOTES", t: "TEMP", a: "EXCITE", d: "BODY", g: "COLOUR", h: "MOD", k: "MIX", v: "KNOBS",
   "+": "UP", "=": "UP", "-": "DOWN", "_": "DOWN", ".": "ADD", 1: "LAYER 1", 2: "LAYER 2", 3: "LAYER 3", 4: "LAYER 4", 5: "LAYER 5", 6: "LAYER 6", 7: "LAYER 7", 8: "LAYER 8", 9: "LAYER 9", 0: "LAYER 10" };
 const kbd = (k) => `<kbd>${k}</kbd>`;
 const KEYBOARD_HELP = `<b>Mouse</b>: the right button (two fingers on a trackpad) keeps a key down until you click it again, so you can use others with it. <b>Keyboard</b>: ${kbd(1)} to ${kbd(0)} lanes, ${kbd("Space")} play, ${kbd("Esc")} stop, ${kbd("Enter")} OK, ${kbd("Backspace")} clear, ${kbd(".")} print, ${kbd("+")} ${kbd("-")} lane up and down, arrows, ${kbd("Shift")}, ` +
   Object.entries(KEYMAP).filter(([k]) => /^[a-z]$/.test(k)).map(([k, name]) => `${kbd(k.toUpperCase())} ${keyName(name).toLowerCase()}`).join(" ");
 let plateNow = null;
-const plateState = (a) => {
-  const was = plateNow?.mode;
+const plateState = (a, page) => {
   plateNow = readState(a);
-  if (plateNow.mode !== was) document.getElementById("pageName").textContent = pageName(plateNow.mode);
+  const name = document.getElementById("pageName"), says = page && label(page);
+  if (name.textContent !== says) name.textContent = says;
 };   // (web-state.js, loaded before this: the values by name)
 function plateKeyboard(byName, h) {
   if (plateKeyboard.on) return;

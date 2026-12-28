@@ -1,5 +1,6 @@
-// A lane's three slots inside the effects section (fx/lane/LaneRack.h): they change their own lane and no other, stand before the fader and the
-// sends, ring on when the lane stops, follow the tempo, and are gone when the section is cleared.
+// A lane's three slots inside the effects section (fx/lane/LaneRack.h): they change their own lane and no other, stand
+// before the fader and the sends, ring on when the lane stops, follow the tempo, and are gone when the section is
+// cleared.
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -24,7 +25,7 @@ struct Rig {
     float l[P][kBlock], r[P][kBlock], gain[P];
     int at = 0, bpm = 120, side = -1;
     float poke = 0.0f;   // goes into the next block's lane 1, on `side`: once
-    double right = 0.0;   // the energy of the mix's right side, all of it
+    double right = 0.0;   // the energy of the mix's right side
     Rig() {
         app::defaultFx(f);
         s->setLaneLines(lines.data(), 4);
@@ -39,13 +40,14 @@ struct Rig {
         w.rec[0].v[fx::lane::WET] = (int16_t)wet;
         s->setLane(lane, w);
     }
-    // a block with the lanes of `mask` playing a tone each; the left of the mix goes on the end of `out`
+    // a block with a tone on each lane of `mask`; the left of the mix goes on the end of `out`
     void block(uint32_t mask, std::vector<float>& out) {
         float *pl[P], *pr[P], ol[kBlock] = {}, orr[kBlock] = {};
         for (int p = 0; p < P; ++p) {
             pl[p] = l[p];
             pr[p] = r[p];
-            for (int i = 0; i < kBlock; ++i) l[p][i] = r[p][i] = (mask >> p) & 1u ? 0.2f * std::sin(0.02f * (float)(p + 2) * (float)(at + i)) : 0.0f;
+            for (int i = 0; i < kBlock; ++i)
+                l[p][i] = r[p][i] = (mask >> p) & 1u ? 0.2f * std::sin(0.02f * (float)(p + 2) * (float)(at + i)) : 0.0f;
         }
         s->apply(f, bpm);
         s->setPlace(0.0f, true, kBlock);
@@ -67,7 +69,7 @@ float peak(const std::vector<float>& v, size_t from = 0) {
     for (size_t i = from; i < v.size(); ++i) p = std::fmax(p, std::fabs(v[i]));
     return p;
 }
-}  // namespace
+}   // namespace
 
 int main() {
     using namespace core;
@@ -79,7 +81,7 @@ int main() {
         a.put(3, unit::LaneDelay, 500);
         ok(a.s->active(), "an effect with some WET: it has");
     }
-    {   // MAIN's glide and the like are the same in both: lane 2 alone, with and without an effect on lane 0
+    {   // lane 2 alone, with and without an effect on lane 0: MAIN's glide is the same in both
         Rig a, b;
         a.f.send[2][0] = b.f.send[2][0] = 40;   // (both sections run)
         b.put(0, unit::LaneCrush, 1000);
@@ -99,14 +101,15 @@ int main() {
         ok(!a.s->ringing(), "and in the end it sleeps");
         const float asleep = a.s->asleepUnits();
         a.play(2, 1.0f);
-        ok(asleep > 0.3f && a.s->asleepUnits() == 0.0f, "the governor hears of it before the hit that wakes it, not after");
+        ok(asleep > 0.3f && a.s->asleepUnits() == 0.0f,
+           "the governor hears of it before the hit that wakes it, not after");
         a.s->clear();
         ok(!a.s->ringing() && peak(a.play(0, 0.5f)) == 0.0f, "cleared: no echo is left");
         a.s->setLane(1, fx::lane::Settings{});
         a.play(0, 0.1f);
         ok(!a.s->active(), "the slot emptied: the section has nothing to do again");
     }
-    {   // a song that used every line, then another: its effects are there from its first block, as in a fresh instrument
+    {   // a song that used every line, then another: its effects are there from its first block
         bool same = true;
         for (const UnitId next : {unit::LaneDelay, unit::LaneRoom, unit::LaneChorus, unit::LaneCrush}) {
             Rig used, fresh;
@@ -123,19 +126,30 @@ int main() {
         }
         ok(same, "after a song that used every line a new song's effects play from its first hit");
     }
-    {   // WET opened under a held tone that has played for a while with the section asleep: the effect hears it come up, not begin at full
+    // WET opened under a held tone while the section was asleep: the effect hears the tone come up, not begin at full
+    {
         Rig a, b;
-        const auto corner = [](const std::vector<float>& v) { float c = 0.0f; for (size_t i = 2; i < v.size(); ++i) c = std::fmax(c, std::fabs(v[i] - 2.0f * v[i - 1] + v[i - 2])); return c; };
-        const auto on = [](Rig& g, std::vector<float>& out, float seconds) { for (int k = (int)(seconds * kSr) / kBlock; k-- > 0;) { g.block(1, out); if (!g.s->active()) g.s->satOut(1); } };
+        const auto corner = [](const std::vector<float>& v) {
+            float c = 0.0f;
+            for (size_t i = 2; i < v.size(); ++i) c = std::fmax(c, std::fabs(v[i] - 2.0f * v[i - 1] + v[i - 2]));
+            return c;
+        };
+        const auto on = [](Rig& g, std::vector<float>& out, float seconds) {
+            for (int k = (int)(seconds * kSr) / kBlock; k-- > 0;) {
+                g.block(1, out);
+                if (!g.s->active()) g.s->satOut(1);
+            }
+        };
         std::vector<float> skip, got;
         a.put(0, unit::LaneChorus, 0);
         on(a, skip, 0.503f);
         a.put(0, unit::LaneChorus, 1000);
         on(a, got, 0.2f);
         printf("     sharpest corner %.5f\n", corner(got));
-        ok(peak(got) > 0.1f && corner(std::vector<float>(got.begin() + 8 * kBlock, got.end())) < 0.004f, "WET opened under a held tone: no edge in what comes out");
+        ok(peak(got) > 0.1f && corner(std::vector<float>(got.begin() + 8 * kBlock, got.end())) < 0.004f,
+           "WET opened under a held tone: no edge in what comes out");
     }
-    {   // there are cap::kAmpSlots amps, for the parts' own and the slots' together
+    {   // cap::kAmpSlots amps, for the parts' own and the slots' together
         Rig a;
         for (int p = 0; p < cap::kAmpSlots; ++p) a.f.amp[p][0] = 2;
         a.play(1, 0.1f);
@@ -145,7 +159,8 @@ int main() {
         const bool waits = a.s->lanes().cost(5) == 0.0f && a.s->ampHeld() == all;
         a.f.amp[0][0] = 0;   // a part lets go
         a.play(1 << 5, 0.3f);
-        ok(waits && a.s->lanes().cost(5) > 0.0f, "an AMP in a slot waits for one a part has, and takes it when the part lets go");
+        ok(waits && a.s->lanes().cost(5) > 0.0f,
+           "an AMP in a slot waits for one a part has, and takes it when the part lets go");
         a.f.amp[0][0] = 2;
         a.play(1, 0.3f);
         const bool dry = !(a.s->ampHeld() & 1);
@@ -153,7 +168,7 @@ int main() {
         a.play(1, 0.3f);
         ok(dry && (a.s->ampHeld() & 1), "... and the other way round");
     }
-    if (fx::lane::find(unit::LaneCrease)) {   // a note's start reaches the effects of the lane that struck it, and no other's
+    {   // a note's start reaches only the effects of its own lane
         Rig a;
         for (int p : {1, 2}) a.put(p, unit::LaneCrease, 1000);
         a.play(6, 4.0f);
@@ -162,9 +177,10 @@ int main() {
         a.play(6, 0.001f);
         a.s->struck(0);
         a.play(6, 0.02f);
-        ok(before < 0.15f && a.s->lanes().level(1, 0, 0) < 0.15f && a.s->lanes().level(2, 0, 0) > 0.3f, "a note that starts is heard by its own lane's effects");
+        ok(before < 0.15f && a.s->lanes().level(1, 0, 0) < 0.15f && a.s->lanes().level(2, 0, 0) > 0.3f,
+           "a note that starts is heard by its own lane's effects");
     }
-    {   // the shared REVERB hears the lane with its effect on it
+    {
         Rig a;
         a.f.send[1][1] = 127;
         a.put(1, unit::LaneDelay, 1000);
@@ -190,7 +206,7 @@ int main() {
             ok(std::fabs(ms - want) < 12.0f, "TIME follows the tempo");
         }
     }
-    {   // one bad number in a lane that goes on playing: what stands in the lane may start again, but not stay silent
+    {   // one bad number in a lane that goes on playing: it may start again, but not stay silent
         const auto after = [](int id, int side, float poke) {   // id < 0: LOW, MID and HIGH, and COMP
             Rig a;
             const int16_t tone[4] = {60, -30, 40, 0}, comp[4] = {0, 0, 0, 600};
@@ -213,8 +229,13 @@ int main() {
                 for (int side : {0, 1}) {
                     const double now = after(id, side, poke);
                     char what[128];
-                    snprintf(what, sizeof what, "%s after one %g on the %s: %.1f dB, %.1f without", d ? d->name : id == -1 ? "LOW, MID, HIGH" : "COMP", (double)poke, side ? "right" : "left", now, was);
-                    ok(now > was - 10.0 && now < was + (id < 0 ? 1.0 : 10.0), what);   // (a sweep that starts again is elsewhere; a lane that is gone is under -100)
+                    snprintf(what, sizeof what, "%s after one %g on the %s: %.1f dB, %.1f without",
+                             d              ? d->name
+                                 : id == -1 ? "LOW, MID, HIGH"
+                                            : "COMP",
+                             (double)poke, side ? "right" : "left", now, was);
+                    // a sweep that starts again is elsewhere, so 10 dB; a lane that is gone is under -100
+                    ok(now > was - 10.0 && now < was + (id < 0 ? 1.0 : 10.0), what);
                 }
         }
     }

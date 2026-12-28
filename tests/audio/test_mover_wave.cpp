@@ -1,5 +1,5 @@
-// A mover's waves (firmware/src/audio/MoverWave.h, W100). What a player would hear go wrong: a wave past its range, a click where a cycle joins
-// the next, two lanes at one rate drifting apart, a replay that differs, a run that restarts itself or never fades in.
+// A mover's waves (firmware/src/audio/MoverWave.h): out of range, a click where cycles join, two lanes at one rate
+// drifting apart, a replay that differs, a run that restarts itself or never fades in.
 #include <math.h>
 #include <stdio.h>
 #include <initializer_list>
@@ -11,13 +11,25 @@ using namespace audio;
 namespace {
 
 int failed = 0, checks = 0;
-void ok(bool c, const char* what) { ++checks; if (!c) { printf("FAIL %s\n", what); ++failed; } }
+void ok(bool c, const char* what) {
+    ++checks;
+    if (!c) {
+        printf("FAIL %s\n", what);
+        ++failed;
+    }
+}
 bool near(float a, float b, float by = 1e-3f) { return fabsf(a - b) <= by; }
 
 const char* const kNames[kWaves] = {"SINE", "TRIANGLE", "SAW", "SQUARE", "PLUCK", "RANDOM", "WANDER"};
 constexpr float kInv = 1.0f / 44100.0f;
 
-WaveSet set(Wave w, float skew = 0.5f) { WaveSet s; s.wave = w; s.skew = skew; s.cycleTicks = core::kTicksPerBar; return s; }
+WaveSet set(Wave w, float skew = 0.5f) {
+    WaveSet s;
+    s.wave = w;
+    s.skew = skew;
+    s.cycleTicks = core::kTicksPerBar;
+    return s;
+}
 
 void range() {
     for (int w = 0; w < kWaves; ++w)
@@ -33,12 +45,13 @@ void range() {
                         hi = v > hi ? v : hi;
                     }
                 char what[96];
-                snprintf(what, sizeof what, "%s, SKEW %.1f, %s: %.3f to %.3f", kNames[w], skew, one ? "one way" : "both ways", lo, hi);
+                snprintf(what, sizeof what, "%s, SKEW %.1f, %s: %.3f to %.3f", kNames[w], skew,
+                         one ? "one way" : "both ways", lo, hi);
                 ok(lo >= (one ? 0.0f : -1.0f) - 1e-4f && hi <= 1.0001f && hi - lo > (one ? 0.6f : 1.2f), what);
             }
 }
 
-// The waves with no edge of their own have none anywhere, the join of two cycles included.
+// No edge anywhere, the join of two cycles included.
 void joins() {
     for (Wave w : {Wave::Sine, Wave::Triangle, Wave::Wander, Wave::Random}) {
         const WaveSet s = set(w, w == Wave::Random ? 1.0f : 0.3f);
@@ -51,7 +64,7 @@ void joins() {
             }
         ok(most < 0.02f, kNames[(int)w]);
     }
-    // WANDER late in a long song: still smooth
+    // Late in a long song.
     const WaveSet s = set(Wave::Wander);
     float was = waveAt(s, {0.0f, 3000000000u}, 5), most = 0;
     for (int i = 0; i < 5000; ++i) {
@@ -63,13 +76,19 @@ void joins() {
 }
 
 void shapes() {
-    ok(near(waveAt(set(Wave::Sine), {0.25f, 0}, 0), 1) && near(waveAt(set(Wave::Sine), {0.75f, 0}, 0), -1), "SINE's top and bottom");
-    ok(near(waveAt(set(Wave::Sine, 0.2f), {0.1f, 0}, 0), 1) && near(waveAt(set(Wave::Sine, 0.2f), {0.6f, 0}, 0), -1), "SKEW leans SINE");
+    ok(near(waveAt(set(Wave::Sine), {0.25f, 0}, 0), 1) && near(waveAt(set(Wave::Sine), {0.75f, 0}, 0), -1),
+       "SINE's top and bottom");
+    ok(near(waveAt(set(Wave::Sine, 0.2f), {0.1f, 0}, 0), 1) && near(waveAt(set(Wave::Sine, 0.2f), {0.6f, 0}, 0), -1),
+       "SKEW leans SINE");
     ok(near(waveAt(set(Wave::Triangle, 0.8f), {0.8f, 0}, 0), 1), "SKEW moves TRIANGLE's top");
-    ok(near(waveAt(set(Wave::Saw), {0.0f, 0}, 0), 1) && near(waveAt(set(Wave::Saw), {0.5f, 0}, 0), 0), "SAW falls straight at SKEW's middle");
-    ok(waveAt(set(Wave::Square, 0.25f), {0.24f, 0}, 0) == 1 && waveAt(set(Wave::Square, 0.25f), {0.26f, 0}, 0) == -1, "SQUARE's WIDTH");
+    ok(near(waveAt(set(Wave::Saw), {0.0f, 0}, 0), 1) && near(waveAt(set(Wave::Saw), {0.5f, 0}, 0), 0),
+       "SAW falls straight at SKEW's middle");
+    ok(waveAt(set(Wave::Square, 0.25f), {0.24f, 0}, 0) == 1 && waveAt(set(Wave::Square, 0.25f), {0.26f, 0}, 0) == -1,
+       "SQUARE's WIDTH");
     const WaveSet hard = set(Wave::Random, 0.0f);
-    ok(waveAt(hard, {0.0f, 9}, 3) == waveAt(hard, {0.99f, 9}, 3) && waveAt(hard, {0.0f, 9}, 3) != waveAt(hard, {0.0f, 10}, 3), "RANDOM holds, then changes");
+    ok(waveAt(hard, {0.0f, 9}, 3) == waveAt(hard, {0.99f, 9}, 3) &&
+           waveAt(hard, {0.0f, 9}, 3) != waveAt(hard, {0.0f, 10}, 3),
+       "RANDOM holds, then changes");
     ok(waveAt(hard, {0.5f, 9}, 3) != waveAt(hard, {0.5f, 9}, 4), "two movers throw their own dice");
 }
 
@@ -117,10 +136,11 @@ void runs() {
     s.hz = 3000.0f;
     r.begin(s, 0);
     r.advance(s, 0.001f, 192.0f);
-    ok(r.place().cycle == 3 && r.place().p >= 0.0f && r.place().p < 1.0f, "a cycle shorter than a block stays in its range");
+    ok(r.place().cycle == 3 && r.place().p >= 0.0f && r.place().p < 1.0f,
+       "a cycle shorter than a block stays in its range");
 }
 
-}  // namespace
+}   // namespace
 
 int main() {
     range();

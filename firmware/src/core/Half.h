@@ -1,12 +1,15 @@
 #pragma once
 
-// Audio as 16-bit floats (IEEE half precision), two at a time. As small as int16 and cheaper on the M7: a pair loads in four instructions and
-// stores in three, against six and eight. The error is 66 dB or more under each sample, so quiet tails keep detail and nothing clips. NaN stays NaN.
+// Audio as 16-bit floats (IEEE half precision), two at a time. As small as int16 and cheaper on the M7: a pair loads in
+// four instructions and stores in three, against six and eight. The error is 66 dB or more under each sample, so quiet
+// tails keep detail and nothing clips. NaN stays NaN.
 #include <stdint.h>
 #include <string.h>
 
 using Half = uint16_t;
-struct Two { float a, b; };
+struct Two {
+    float a, b;
+};
 
 #ifdef __ARM_ARCH_7EM__
 inline Two load2(const Half* p) {
@@ -26,7 +29,8 @@ inline void store2(Half* p, Two t) {   // p: word aligned
     *(float*)__builtin_assume_aligned(p, 4) = w;
 }
 #else
-inline float fromHalf(Half h) {   // shifts the bits into a float's places and undoes the 2^-112 that leaves; right for subnormals too
+// shifts the bits into a float's places and undoes the 2^-112 that leaves; right for subnormals too
+inline float fromHalf(Half h) {
     const uint32_t i = (uint32_t)(h & 0x7FFFu) << 13, over = i >= 0x0F800000u ? 0x7F800000u | i : i;
     float f;
     memcpy(&f, &over, sizeof(f));
@@ -48,5 +52,8 @@ inline Half toHalf(float x) {   // rounds to nearest, ties to even, as the M7 do
     return (Half)(sign | (i - 0x3F000000u));
 }
 inline Two load2(const Half* p) { return {fromHalf(p[0]), fromHalf(p[1])}; }
-inline void store2(Half* p, Two t) { p[0] = toHalf(t.a); p[1] = toHalf(t.b); }
+inline void store2(Half* p, Two t) {
+    p[0] = toHalf(t.a);
+    p[1] = toHalf(t.b);
+}
 #endif

@@ -8,8 +8,10 @@ namespace app {
 uint16_t bringPhrase(Project& pj, const Phrase& ph, const uint16_t* spare, int nSpare) {
     const Phrase* here = phraseAt(pj, ph.id);
     if (here && !isOwnPhrase(ph.id)) return ph.id;
-    if (isOwnPhrase(ph.id))   // (by what it plays: the number is only this song's)
-        for (const Phrase& own : pj.phrases) if (isOwnPhrase(own.id) && own.len == ph.len && !memcmp(own.steps, ph.steps, sizeof(ph.steps))) return own.id;
+    if (isOwnPhrase(ph.id))   // by what it plays: the number is only this song's
+        for (const Phrase& own : pj.phrases)
+            if (isOwnPhrase(own.id) && own.len == ph.len && !memcmp(own.steps, ph.steps, sizeof(ph.steps)))
+                return own.id;
     Phrase in = ph;
     if (here) {
         in.id = nextOwnPhrase(pj);
@@ -25,7 +27,7 @@ uint16_t bringPhrase(Project& pj, const Phrase& ph, const uint16_t* spare, int n
 Pasted pasteGround(Project& pj, int to, const GroundClip& c, const uint16_t* spare, int nSpare) {
     Pasted r;
     Ground& g = pj.grounds[to];
-    g = c.ground;   // (first: the phrases it plays that are here already keep their places)
+    g = c.ground;   // first: the phrases it plays that are here already keep their places
     LockLoss lost = 0;
     for (int l = 0; l < cap::kLanes; ++l) {
         Sound& s = pj.sounds[l];
@@ -39,15 +41,17 @@ Pasted pasteGround(Project& pj, int to, const GroundClip& c, const uint16_t* spa
         const Phrase& ph = c.phrases[l];
         if (heardFrom(g.lanes[l]) != SRC_PHRASE || !ph.id) continue;
         int twin = 0;
-        while (c.phrases[twin].id != ph.id) ++twin;   // (two lanes on one phrase stay on one)
+        while (c.phrases[twin].id != ph.id) ++twin;   // two lanes on one phrase stay on one
         const uint16_t id = twin < l ? g.lanes[twin].phrase : bringPhrase(pj, ph, spare, nSpare);
         if (id) g.lanes[l].phrase = id;
         else r.phrases = false;
     }
-    clearEngineLocks(g, lost);   // (a lock names a value of the engine or the effect it was made on)
+    clearEngineLocks(g, lost);   // a lock names a value of the engine or the effect it was made on
     for (int l = 0; l < cap::kLanes; ++l)
-        r.other = r.other || (lanePlaysOn(pj, g, l) && (pj.sounds[l].engine != c.sounds[l].engine || pj.sounds[l].preset != c.sounds[l].preset));
+        r.other = r.other ||
+            (lanePlaysOn(pj, g, l) &&
+             (pj.sounds[l].engine != c.sounds[l].engine || pj.sounds[l].preset != c.sounds[l].preset));
     return r;
 }
 
-}  // namespace app
+}   // namespace app
