@@ -10,7 +10,7 @@ Worlds, engines, effects, Starters, cards, kits, presets and sample packs are op
 **You don't have to write C++.** Starters, kits, phrases and cards are data files: start with [SONGWRITING](docs/SONGWRITING.md). The places behind the sounds are painted by small Python scripts:
 [PLACES](docs/PLACES.md), [PEOPLE](docs/PEOPLE.md) and [the painting tools](tools/art/README.md).
 
-**Something large,** such as an engine? Open an issue first, and say what a player could do with it.
+**Something large,** such as an engine? [Open an issue](../../issues/new/choose) first, and say what a player could do with it.
 
 **Found a fault?** [Open an issue](../../issues/new/choose): the form asks for the version, what you pressed and what happened.
 
