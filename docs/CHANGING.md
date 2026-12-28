@@ -12,7 +12,7 @@ tools/check_all.sh --text                       # every check that needs no buil
 ```
 
 **For more than the host tests:** `tools/arm_check.py` fetches the ARM compiler CI uses (Linux x86-64 only, 600 MB, and `qemu-system-arm` from apt). To build the
-firmware yourself, the Arm GNU toolchain, with `ARM_GNU_ROOT` naming its folder (`/usr` with apt's `gcc-arm-none-eabi`). For the browser, Emscripten: `docs/ARCHITECTURE.md`.
+firmware yourself, the Arm GNU toolchain, with `ARM_GNU_ROOT` naming its folder (`/usr` with apt's `gcc-arm-none-eabi`). For the browser: the README's "Play it in your browser".
 
 **One test**, by the name in the table:
 

@@ -22,7 +22,7 @@ const chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Cont
 let ws, id = 0;
 const pending = new Map(), problems = [], dialogs = [];
 let leavePage = true;
-// CI builds the site without the release files (the install zip, the manual's PDF: tools/make_site_zip.sh makes them); every other check still runs
+// CI builds the site without the release files (the manual's PDF: tools/make_manual.sh makes it); every other check still runs
 const noDownloads = !!process.env.NEMESIS_NO_DOWNLOADS;   // what a page's "leave this page?" question is answered
 const call = (method, params = {}) => new Promise((res, rej) => { const i = ++id; pending.set(i, { res, rej }); ws.send(JSON.stringify({ id: i, method, params })); });
 async function ev(e) {
@@ -500,8 +500,9 @@ async function installPage() {
   const t = await ev("document.body.innerText");
   for (const w of ["first release", "no warranty", "Windows", "macOS", "backup", "Going back to the original firmware"]) ok(t.toLowerCase().includes(w.toLowerCase()), "install: mentions " + w);
   ok(t.indexOf("no warranty") < t.toLowerCase().indexOf("installing on windows"), "install: the disclaimer comes before the steps");
-  if (noDownloads) console.log("not checked: install's download (NEMESIS_NO_DOWNLOADS: a build without the release files)");
-  else ok(await ev(`fetch(document.querySelector("#download").href, { method: "HEAD" }).then((r) => r.status === 200)`), "install: the download is there");
+  const version = fs.readFileSync(path.join(root, "docs", "VERSION.txt"), "utf8").trim(), repo = "https://github.com/dralgorhythm/folly";
+  ok(await ev(`document.querySelector("#download").href`) === `${repo}/releases/download/v${version}/folly-${version}-install.zip`, "install: the download is this version's release");
+  ok(await ev(`document.querySelector("#source").href`) === `${repo}/tree/v${version}`, "install: the source is this version's");
   await common("install");
 }
 

@@ -2,7 +2,7 @@
 """The slice report: what a change does to the numbers the redesign is held to, as Markdown in the CI log and the run's
 summary page (no PR comment):
 
-    tools/slice_report.py memory BASE_LOG PR_LOG [FIRMWARE_BUILD]   T2: memory per region (mem_ratchet.py), memory per
+    tools/slice_report.py memory BASE_LOG PR_LOG [FIRMWARE_BUILD]   memory per region (mem_ratchet.py), memory per
                                                 owner folder (mem_owners.py; against BASE_LOG's .map twin when there is one)
                                                 and instructions per block per kernel under QEMU (qemu_kernels.py), the functions placed in ITCM (itcm_cover.py)
                                                 the start-up in an emulated core (boot_check.py), what is unpacked to SDRAM (pack_image.py) the stack's depth (stack_check.py)
@@ -32,7 +32,7 @@ def block(text):
 
 def memory(base_log, pr_log, build="firmware/build"):
     rc, m = tool("mem_ratchet.py", base_log, pr_log)
-    out = ["## Slice report: T2", ("Memory per region: LEDGER BROKEN\n" if rc else "Memory per region:\n") + block(m)]
+    out = ["## Slice report", ("Memory per region: LEDGER BROKEN\n" if rc else "Memory per region:\n") + block(m)]
     maps = glob.glob(os.path.join(build, "*.map"))
     if maps:   # reported, not gated (audit A1-F5): which folder spends each region, and what this change moved
         base_map = os.path.splitext(base_log)[0] + ".map"

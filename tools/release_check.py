@@ -6,13 +6,13 @@
 One commit, with nothing changed after it, in the image and in both LICENSES.txt; the firmware file as the stock bootloader wants it; the licences, the
 notices and every sample pack's credits in place; and the name Nemesis only where it says whose work Folly is built on.
 """
-import io, os, re, struct, sys, zipfile, zlib
+import os, re, struct, sys, zipfile, zlib
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 IMAGE = re.compile(r"Drumboy_Pro_Fw_[^/]*\.bin")   # any the stock bootloader would install, so that a stray one is counted
 NOTICES = ("Randomwaves", "Ulf Sandfrost", "tonal", "STMicroelectronics", "Apache License", "FatFs", "Chakra Petch", "IBM Plex Mono", "newlib", "HYG database", "ESC-10", "Speech Commands", "Versilian")
 WEB_NOTICES = ("Ulf Sandfrost", "tonal", "Emscripten", "musl", "Mansalva", "Rosario", "HYG database")
-CREDIT = re.compile(rb"(based on|modified version of|built on|came with) nemesis|drumboy-nemesis|window\.Nemesis|N7nemesis3dsp", re.I)   # the last three: the source's address, a name in the code, a C++ type
+CREDIT = re.compile(rb"(based on|modified version of|built on|came with|wrote) nemesis|which nemesis was|window\.Nemesis|N7nemesis3dsp", re.I)   # the last two: a name in the code, a C++ type; "wrote", "which": the thanks on CREDITS
 CREDIT_FILES = ("LICENSES.txt", "credits.html", "manual.html")   # whole texts about whose work it is
 SOURCE = re.compile(r"^  \w+: (.+?) \(https?://.*?\), by .*?, licence (\S+)", re.M)   # a pack's CREDITS.TXT, as tools/sample_pack.py and sample_make.py write it
 bad = []
@@ -80,10 +80,11 @@ def main():
         check(need in site.namelist(), f"site: no {need}")
     for src in re.findall(r'(?:data-src|data-a|poster)="([^"]*)"', text(site, "index.html")):
         check(src in site.namelist(), f"site: index.html plays {src}, which is not there")
-    offered = re.search(r'href="(downloads/[^"]*install\.zip)"', text(site, "install.html"))
-    check(offered and offered.group(1) in site.namelist(), "site: install.html offers a package that is not there")
-    if offered and offered.group(1) in site.namelist():
-        check(zipfile.ZipFile(io.BytesIO(site.read(offered.group(1)))).read(images[0]) == install.read(images[0]) if images else False, "site: it offers another firmware than INSTALL.zip")
+    version = open(os.path.join(ROOT, "docs/VERSION.txt"), encoding="utf-8").read().strip()
+    page, repo = text(site, "install.html"), "https://github.com/dralgorhythm/folly"
+    check(f'href="{repo}/releases/download/v{version}/{os.path.basename(sys.argv[1])}"' in page, f"site: install.html does not offer {os.path.basename(sys.argv[1])} of the release v{version}")
+    check(f'href="{repo}/tree/v{version}"' in page, f"site: install.html does not link the source of v{version}")
+    check(not any(n.endswith("install.zip") for n in site.namelist()), "site: it holds a copy of the install package")
 
     for b in dict.fromkeys(bad):
         print("FAIL", b)

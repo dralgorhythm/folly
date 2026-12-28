@@ -34,7 +34,7 @@ add_library(fw_dsp_config INTERFACE)
 target_include_directories(fw_dsp_config INTERFACE "${FORK_DSP}/include" ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)   # src: core/Cold.h
 
 # Under emcmake: only the kernel folders, the same sources and goldens as the host, run by ctest under node (the toolchain's emulator).
-# CI's WASM tier (T3) runs this: a world's hit list or an engine's render that differs from the host's goldens fails there.
+# CI's web job runs this: a world's hit list or an engine's render that differs from the host's goldens fails there.
 #   emcmake cmake -S tests -B build-kernels && cmake --build build-kernels && ctest --test-dir build-kernels --output-on-failure
 include(${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/sources.cmake)   # FW_MODEL_SRCS, FW_APP_SRCS, FW_GFX_SRCS, FW_LANE_FX_SRCS
 if(EMSCRIPTEN)
@@ -311,10 +311,8 @@ target_include_directories(screens_golden_test PRIVATE ${CMAKE_CURRENT_SOURCE_DI
 with_engines(screens_golden_test)
 target_compile_definitions(screens_golden_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/app/golden")
 target_compile_options(screens_golden_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
-if(NOT DEFINED ENV{COMPILE_ONLY})   # the references are PNG files (app/GreyPng.h). warm.yml links nothing, and CMake then knows no folder to look for a library in
-  find_package(ZLIB REQUIRED)
-  target_link_libraries(screens_golden_test PRIVATE ZLIB::ZLIB)
-endif()
+find_package(ZLIB REQUIRED)   # the references are PNG files (app/GreyPng.h)
+target_link_libraries(screens_golden_test PRIVATE ZLIB::ZLIB)
 add_test(NAME screens_golden COMMAND screens_golden_test)
 
 # The evening shore (app/UiKnock.cpp), the knock's page, a staged option (tests/app/test_knock_page.cpp). Every test of a staged page has all of them on,
@@ -694,19 +692,15 @@ target_compile_options(kit_card PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # whatever reads them. Outside this build, tools/card_files.py asks for them. The tools write .made, the list of what they made, last.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(_repo ${CMAKE_CURRENT_SOURCE_DIR}/..)
-set(_card_python ${Python3_EXECUTABLE})
-if(DEFINED ENV{COMPILE_ONLY})   # warm.yml links nothing, so there is no tool here to run
-  set(_card_python true)
-endif()
 file(GLOB _pack_tags CONFIGURE_DEPENDS ${_repo}/content/packs/*/Sample/*/TAGS.TXT)
 add_custom_command(OUTPUT ${_repo}/content/made/kits/.made
-    COMMAND ${CMAKE_COMMAND} -E env CARD_KIT=$<TARGET_FILE:kit_card> PRESET_LAB=$<TARGET_FILE:preset_lab> ${_card_python} ${_repo}/tools/card_kits.py gen
+    COMMAND ${CMAKE_COMMAND} -E env CARD_KIT=$<TARGET_FILE:kit_card> PRESET_LAB=$<TARGET_FILE:preset_lab> ${Python3_EXECUTABLE} ${_repo}/tools/card_kits.py gen
     DEPENDS kit_card preset_lab ${_repo}/content/kits/card.json ${_repo}/content/kits/factory.json ${_repo}/content/deck/cards.json ${_repo}/content/engines/presets.json
             ${_repo}/content/phrases/factory.json ${_pack_tags} ${_repo}/tools/card_kits.py ${_repo}/tools/starters.py ${_repo}/tools/engine_presets.py
             ${_repo}/tools/phrase_level.py ${_repo}/tools/kept.py ${_repo}/tools/prs.py ${_repo}/tools/sound_places.py ${_repo}/tools/movers.py
     VERBATIM)
 add_custom_command(OUTPUT ${_repo}/content/made/phrases/.made
-    COMMAND ${CMAKE_COMMAND} -E env PHRASE_CARD=$<TARGET_FILE:phrase_card> ${_card_python} ${_repo}/tools/phrases.py card
+    COMMAND ${CMAKE_COMMAND} -E env PHRASE_CARD=$<TARGET_FILE:phrase_card> ${Python3_EXECUTABLE} ${_repo}/tools/phrases.py card
     DEPENDS phrase_card ${_repo}/content/phrases/factory.json ${_repo}/content/deck/cards.json ${_repo}/tools/phrases.py
     VERBATIM)
 add_custom_target(card_kit_files DEPENDS ${_repo}/content/made/kits/.made)

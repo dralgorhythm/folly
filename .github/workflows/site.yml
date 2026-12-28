@@ -1,0 +1,75 @@
+# Builds the website and puts it on GitHub Pages (docs/RELEASE.md). Started by hand, and only from main.
+# While docs/VERSION.txt has no release with its install zip, no page offers the download (tools/make_site_zip.sh --before-release).
+name: publish the site
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: What to build, a tag or a commit. Empty, main as it is
+        default: ""
+permissions:
+  contents: read
+concurrency: { group: site, cancel-in-progress: false }
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      EM_COMPILER_WRAPPER: ccache
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_COMPILERCHECK: "%compiler% --version"   # as ci.yml's web job, whose cache this reads
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ inputs.ref || github.sha }}" }
+      - id: image   # the packages belong to one runner image (tools/ci_apt.sh)
+        run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        with: { path: .ci-debs, key: "debs-web-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_apt.sh') }}" }
+      - run: tools/ci_apt.sh web
+      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg poppler-utils   # the films, the manual's PDF
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - uses: actions/cache/restore@v6
+        with: { path: .emsdk, key: "emsdk-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_emsdk.sh') }}" }
+      - run: tools/ci_emsdk.sh
+      - uses: actions/cache/restore@v6
+        with: { path: .ccache, key: "ccache-web-${{ github.sha }}", restore-keys: ccache-web- }
+      - name: The engine and its data
+        run: |
+          emcmake cmake -S web -B build-web
+          cmake --build build-web -j"$(nproc)"
+          python3 web/tools/make_data.py
+      - name: The films
+        run: |
+          cmake -S tests -B tests/build
+          cmake --build tests/build -j"$(nproc)" --target film_lessons
+          python3 web/tools/film.py
+      - name: The manual as a PDF, and the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export CHROME="$(command -v google-chrome)"
+          tools/make_manual.sh
+          version=$(cat docs/VERSION.txt)
+          before=--before-release
+          if gh release view "v$version" --json assets --jq '.assets[].name' | grep -qx "folly-$version-install.zip"; then before=; fi
+          tools/make_site_zip.sh $before folly-website.zip
+          unzip -q folly-website.zip -d site
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: site }
+  deploy:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write   # Pages asks who deploys
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5

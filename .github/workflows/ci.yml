@@ -1,150 +1,67 @@
 name: CI
 
-# A light gate on pull requests, everything on main once an hour.
-#   T0 changes   every run, seconds: maps the diff to tiers (tools/ci_changes.py). A docs-only PR stops here.
-#   T1 gate      any change that is not docs-only: the host tests that share one build of the firmware, and the content's data (check_all --quick).
-#   T1 rest      main only: the tests that need a build of their own or are slow, every sound measured (check_all --part rest; tools/test_part.py says which and why).
-#   T2 arm       an input of the ARM binary changed: the link, its memory, the kernels under QEMU. Main also builds with every staged option on.
-#   T3 wasm      main, and a PR that edits the web build or its tests: the WASM build and its tests.
-#   T4 browser   the same, in headless Chrome.
-# Pull requests merge on their own green without rebasing onto a moved main (tools/merge_pr.py). Main runs every tier
-# whose exact inputs have no pass marker on this runner image yet (pass-<tier>-<inputs hash>-<image> in the Actions cache), so one main
-# run covers every merge since the last, and runs queue rather than cancel. A push to main starts nothing: tools/merge_pr.py starts a run when the last
-# began an hour ago, and at once after a --fix; the hourly cron (often late) covers the last merges before a quiet spell, for a minute when nothing changed. A red main reverts the PR that broke it when only one PR in
-# the range touched the failing tier (tools/main_red.py), else opens an issue; merge_pr.py refuses merges while main is red.
-# The nightly run is the same as a main run (markers skip what passed); Sunday's runs every tier regardless.
-# Every job names its image, never ubuntu-latest: a pass marker holds for one image, and the ARM job's compiler is the image's own.
-# New versions of the actions come as one pull request a month (.github/dependabot.yml).
+# On a pull request: the gate (check_all.sh --quick), the firmware when an input of it changed, and the web build when the change edits it.
+# On every push to main: the same, and what is too slow for a pull request (check_all.sh --part rest). Main's runs write the compile caches that
+# pull requests read. A red main opens an issue. The nightly run does everything and measures every sound afresh.
+# Every job names its image, never ubuntu-latest: the audio goldens hold for one compiler and one glibc.
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
   schedule:
-    - cron: "17 9 * * *"    # the nightly: the step "map" knows Sunday's by this line
-    - cron: "47 * * * *"
+    - cron: "17 9 * * *"
   workflow_dispatch:
-    inputs:
-      confirm:   # set by tools/main_red.py: the tiers a red main failed in, run again before anyone is reverted
-        type: string
-        default: ""
 
-concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}   # main: one runs, the newest waits; the waiting run covers the batch
+concurrency:   # a commit on main has a run of its own, so a red one names its culprit
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
-  actions: read   # tools/ci_proven.py reads past runs' markers
-
-# Compile caches: warm.yml writes what the gate and the ARM job build, at most every half hour; main's own run keeps what only it builds. A PR restores
-# main's newest, then its own last (ccache-pr-<job>-<N>-, holding only what its last build used).
 
 jobs:
   changes:
-    name: changes (T0)
-    runs-on: ubuntu-26.04   # the image is in every pass-marker key: the same pin as T1
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     outputs:
-      host_parts: ${{ steps.parts.outputs.list }}   # the parts of T1 still to run, as a matrix
-      green: ${{ steps.green.outputs.sha }}
-      markers: ${{ steps.map.outputs.markers }}
-      arm: ${{ steps.map.outputs.arm == 'true' && steps.arm-pass.outputs.cache-hit != 'true' }}
-      wasm: ${{ (github.event_name != 'pull_request' || steps.map.outputs.site_tests == 'true') && steps.map.outputs.wasm == 'true' && steps.wasm-pass.outputs.cache-hit != 'true' && steps.proven.outputs.wasm_proven != 'true' }}
-      browser: ${{ (github.event_name != 'pull_request' || steps.map.outputs.site_tests == 'true') && steps.map.outputs.browser == 'true' && steps.browser-pass.outputs.cache-hit != 'true' }}
-      host_key: ${{ steps.map.outputs.host_key }}
-      arm_key: ${{ steps.map.outputs.arm_key }}
-      wasm_key: ${{ steps.map.outputs.wasm_key }}
-      browser_key: ${{ steps.map.outputs.browser_key }}
+      parts: ${{ steps.map.outputs.parts }}
+      arm: ${{ steps.map.outputs.arm }}
+      web: ${{ steps.map.outputs.web }}
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 2   # a PR's HEAD is the merge commit and HEAD^1 the base's tip
-      # A PR maps its own diff. Main maps every tier and lets the markers skip what already passed, so a run that waited behind
-      # another (and so covers several merges) still tests all of them. Sunday's nightly ignores the markers.
-      - name: Map the diff to tiers
-        id: map
-        run: |
-          if [ "${{ github.event_name }}" = pull_request ]; then
-            python3 tools/ci_changes.py HEAD^1 >> "$GITHUB_OUTPUT"
-            # a PR runs the web tiers when it edits them, the page, its engine, how they are built, or the song the page opens on (#656, #1258)
-            git diff --quiet HEAD^1 HEAD -- web/test web/www web/src web/CMakeLists.txt tests/play/CMakeLists.txt tests/kernels.cmake firmware/src/sources.cmake firmware/src/app/DemoSet.cpp || echo "site_tests=true" >> "$GITHUB_OUTPUT"
-          else
-            python3 tools/ci_changes.py --all >> "$GITHUB_OUTPUT"
-          fi
-          echo "image=${ImageOS}-${ImageVersion}" >> "$GITHUB_OUTPUT"
-          if [ "${{ github.event.schedule }}" = "17 9 * * *" ] && [ "$(date -u +%u)" = 7 ]; then echo "markers=false"; else echo "markers=true"; fi >> "$GITHUB_OUTPUT"
-          cat "$GITHUB_OUTPUT"
-      - id: host-gate-pass
-        if: steps.map.outputs.host == 'true' && steps.map.outputs.markers == 'true'
-        uses: actions/cache/restore@v6
-        with: { path: .ci-pass, key: "pass-host_gate-${{ steps.map.outputs.host_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
-      - id: host-rest-pass
-        if: github.event_name != 'pull_request' && steps.map.outputs.markers == 'true'
-        uses: actions/cache/restore@v6
-        with: { path: .ci-pass, key: "pass-host_rest-${{ steps.map.outputs.host_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
-      - id: arm-pass
-        if: steps.map.outputs.arm == 'true' && steps.map.outputs.markers == 'true'
-        uses: actions/cache/restore@v6
-        with: { path: .ci-pass, key: "pass-arm-${{ steps.map.outputs.arm_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
-      - id: wasm-pass
-        if: steps.map.outputs.wasm == 'true' && steps.map.outputs.markers == 'true'
-        uses: actions/cache/restore@v6
-        with: { path: .ci-pass, key: "pass-wasm-${{ steps.map.outputs.wasm_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
-      - id: browser-pass
-        if: steps.map.outputs.browser == 'true' && steps.map.outputs.markers == 'true' && github.event_name != 'pull_request'
-        uses: actions/cache/restore@v6
-        with: { path: .ci-pass, key: "pass-browser-${{ steps.map.outputs.browser_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
-      # Main: the last commit it passed on, which the append-only id lists are held to (tests/core/check_ids.py).
-      - id: green
-        if: github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=50" --jq '[.workflow_runs[] | select(.event != "pull_request")][0].head_sha // "" | "sha=" + .' >> "$GITHUB_OUTPUT"
-      # Main: a tier a PR run already passed on these exact inputs is proven (its marker artifact; tools/ci_proven.py). T1 and T3 only.
-      - id: proven
-        if: github.event_name != 'pull_request' && steps.map.outputs.markers == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 tools/ci_proven.py "${{ steps.map.outputs.image }}" host_gate=${{ steps.map.outputs.host_key }} wasm=${{ steps.map.outputs.wasm_key }} >> "$GITHUB_OUTPUT"
-      - id: parts
-        env:
-          GATE: ${{ steps.map.outputs.host == 'true' && steps.host-gate-pass.outputs.cache-hit != 'true' && steps.proven.outputs.host_gate_proven != 'true' }}
-          REST: ${{ github.event_name != 'pull_request' && steps.host-rest-pass.outputs.cache-hit != 'true' }}
-        run: |
-          l=
-          [ $GATE = true ] && l+=',"gate"'
-          [ $REST = true ] && l+=',"rest"'
-          echo "list=[${l#,}]" | tee -a "$GITHUB_OUTPUT"
-      # A docs-only PR stops here, so what docs point at is checked here (the gate has both among its own)
+          fetch-depth: 2   # HEAD^1 is what the change is on top of: a pull request's HEAD is its merge commit, a push to main is one squash
+      - id: map
+        shell: bash   # with pipefail
+        run: python3 tools/ci_changes.py ${{ github.event_name }} | tee -a "$GITHUB_OUTPUT"
       - name: What docs point at, and what waits for the board
-        if: steps.map.outputs.docs_only == 'true'
+        if: steps.map.outputs.parts == '[]'
         run: python3 tools/doc_refs.py && python3 tools/board_checks.py
 
   quick:
-    # A new test binary goes in tests/CMakeLists.txt and is in the gate by itself. One that turns a staged option on goes to the rest by itself; tools/test_part.py's REST has the others.
-    name: check_all ${{ matrix.part }} (T1)   # tools/main_red.py knows the tier by "check_all"
+    name: check_all ${{ matrix.part }}
     needs: changes
-    if: needs.changes.outputs.host_parts != '[]'
+    if: needs.changes.outputs.parts != '[]'
     strategy:
       fail-fast: false   # one push shows everything that is wrong
-      matrix: { part: "${{ fromJSON(needs.changes.outputs.host_parts) }}" }
-    # Pinned, not ubuntu-latest: the exact audio goldens hold for one g++ and one glibc (tests/audio/test_audio_golden.cpp). Bumping the
-    # image is a regenerate of tests/audio/golden.
+      matrix: { part: "${{ fromJSON(needs.changes.outputs.parts) }}" }
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_MAXSIZE: 250M   # main's 200 and this PR's own
-      CMAKE_GENERATOR: Ninja   # half of Make's time when all is cached; warm.yml's too, or a third of its cache misses
+      CCACHE_MAXSIZE: 250M
+      CMAKE_GENERATOR: Ninja
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 2   # HEAD^1, main without the PR: what the count lint compares with
+          fetch-depth: 2   # HEAD^1, main without the PR: what a change is measured against
 
       - id: image   # the packages belong to one runner image (tools/ci_apt.sh)
         run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v6
+      - uses: actions/cache@v6
         with: { path: .ci-debs, key: "debs-host-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_apt.sh') }}" }
       - name: Install toolchain
         run: tools/ci_apt.sh host
@@ -155,14 +72,12 @@ jobs:
           c++ --version
           python3 --version
 
-      # main's: warm.yml keeps the gate's, main's last run the rest's
       - uses: actions/cache/restore@v6
         with: { path: .ccache, key: "ccache-gate-${{ github.sha }}", restore-keys: "ccache-gate-" }
       - uses: actions/cache/restore@v6
         if: matrix.part == 'rest'
         with: { path: .ccache, key: "ccache-rest-${{ github.sha }}", restore-keys: "ccache-rest-" }
-      # Then this PR's own last cache on top (ccache entries are content-addressed, so the two merge): a later push of the PR hits on
-      # the files its own change made every test rebuild. Scoped to the PR's ref, so PRs never read each other's.
+      # this pull request's own last cache on top (ccache names an entry by its content, so the two merge)
       - uses: actions/cache/restore@v6
         if: github.event_name == 'pull_request'
         with:
@@ -170,14 +85,12 @@ jobs:
           key: ccache-pr-${{ matrix.part }}-${{ github.event.pull_request.number }}-${{ github.sha }}
           restore-keys: ccache-pr-${{ matrix.part }}-${{ github.event.pull_request.number }}-
 
-      # What the sound benches answered for main's last run: the same question is not measured twice (tools/kept.py: any other program, line or file is
-      # another question). Sunday's run has no such folder and measures everything.
+      # what the sound benches answered for main's last run (tools/kept.py); the nightly run measures every sound
       - uses: actions/cache/restore@v6
-        if: matrix.part == 'rest' && needs.changes.outputs.markers == 'true'
+        if: matrix.part == 'rest' && github.event_name != 'schedule'
         with: { path: .kept, key: "kept-main-${{ steps.image.outputs.version }}-${{ github.sha }}", restore-keys: "kept-main-${{ steps.image.outputs.version }}-" }
       - name: Quick checks
         env:
-          MAIN_GREEN: ${{ needs.changes.outputs.green }}
           KEPT_ANSWERS: ${{ github.workspace }}/.kept
         run: |
           ccache -c   # counts what the restores put together
@@ -185,24 +98,20 @@ jobs:
           tools/check_all.sh --part ${{ matrix.part }}
           ccache -s
       - name: Keep what this build used
+        id: built
         if: always()
-        run: ccache --evict-older-than 2700s   # (the job's own limit is 30 minutes; a hit makes an entry new)
+        run: |
+          ccache --evict-older-than 2700s   # (the job's own limit is 30 minutes; a hit makes an entry new)
+          echo "missed=$(ccache --print-stats | awk '$1 == "cache_miss" { print $2 }')" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/save@v6
         if: always() && matrix.part == 'rest'
         with: { path: .kept, key: "kept-main-${{ steps.image.outputs.version }}-${{ github.sha }}" }
       - uses: actions/cache/save@v6
-        if: always() && (github.event_name == 'pull_request' || matrix.part == 'rest')
+        # nothing compiled: the cache that is there says it all. Main's is everybody's, so not one a failed build cut short
+        if: always() && steps.built.outputs.missed != '0' && (github.event_name == 'pull_request' || success())
         with:
           path: .ccache
-          key: ${{ github.event_name == 'pull_request' && format('ccache-pr-{0}-{1}', matrix.part, github.event.pull_request.number) || 'ccache-rest' }}-${{ github.sha }}
-
-      - name: Pass marker
-        run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/host_${{ matrix.part }}
-      - uses: actions/cache/save@v6
-        with: { path: .ci-pass, key: "pass-host_${{ matrix.part }}-${{ needs.changes.outputs.host_key }}-${{ env.IMAGE }}" }
-      - uses: actions/upload-artifact@v7   # main reads it (tools/ci_proven.py): this PR's tree may be main's next
-        if: github.event_name == 'pull_request'
-        with: { name: "pass-host_${{ matrix.part }}-${{ needs.changes.outputs.host_key }}-${{ env.IMAGE }}", path: .ci-pass, retention-days: 3, include-hidden-files: true }
+          key: ${{ github.event_name == 'pull_request' && format('ccache-pr-{0}-{1}', matrix.part, github.event.pull_request.number) || format('ccache-{0}', matrix.part) }}-${{ github.sha }}
 
       # When the audio goldens fail, the renders this runner makes, to take into the PR if the change is meant.
       - name: Regenerate the audio goldens on this toolchain
@@ -218,7 +127,7 @@ jobs:
   # The firmware for the board: the same sources with the Arm GNU toolchain (apt's arm-none-eabi). The link fails if
   # a memory region overflows, and the size table is printed so a PR can see its flash/ITCM/DTCM cost (AGENTS.md rule 5).
   arm:
-    name: firmware (ARM, T2)
+    name: firmware (ARM)
     needs: changes
     if: needs.changes.outputs.arm == 'true'
     runs-on: ubuntu-26.04
@@ -234,7 +143,7 @@ jobs:
           fetch-depth: 2   # HEAD^1: the base the memory ratchet compares with
       - id: image   # the packages belong to one runner image (tools/ci_apt.sh)
         run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v6
+      - uses: actions/cache@v6
         with: { path: .ci-debs, key: "debs-arm-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_apt.sh') }}" }
       - name: Install the Arm toolchain
         run: |
@@ -245,10 +154,8 @@ jobs:
           path: .ccache
           key: ccache-arm-${{ github.sha }}
           restore-keys: ccache-arm-
-      - uses: actions/cache/restore@v6
-        if: github.event_name != 'pull_request'
-        with: { path: .ccache, key: "ccache-staged-${{ github.sha }}", restore-keys: ccache-staged- }
       - name: Build
+        id: built
         shell: bash
         env:
           ARM_GNU_ROOT: /usr
@@ -257,19 +164,26 @@ jobs:
           cmake -S firmware -B firmware/build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON   # the compile commands: tools/qemu_kernels.py builds with them
           cmake --build firmware/build -j"$(nproc)" 2>&1 | tee pr-link.log
           ccache -s
+          ccache --evict-older-than 2700s
+          echo "missed=$(ccache --print-stats | awk '$1 == "cache_miss" { print $2 }')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/save@v6   # before the staged build, which pull requests don't make
+        if: github.event_name != 'pull_request' && steps.built.outputs.missed != '0'
+        with: { path: .ccache, key: "ccache-arm-${{ github.sha }}" }
+      - uses: actions/cache/restore@v6
+        if: github.event_name != 'pull_request'
+        with: { path: .ccache, key: "ccache-staged-${{ github.sha }}", restore-keys: ccache-staged- }
       - name: Build with every staged option on, and a card's build   # what waits for the board: 52 to 103 s each, and one PR failed on it in nine days
         if: github.event_name != 'pull_request'
         env:
           ARM_GNU_ROOT: /usr
         run: tools/staged_build.sh
-      # The memory ratchet (docs/LEDGER.md): the same build of the base, on this runner, then region by region. The base's link table and kernel counts
-      # are cached by their sources: main's warm.yml writes it, so a PR builds the base only when firmware landed since the last warm run. T2 runs whenever an ARM input or the ledger changed.
+      # The memory ratchet (docs/LEDGER.md): this link against the base's, region by region. Main's run leaves its link and kernel counts in the cache; a pull
+      # request that finds none there builds the base.
       - name: Base commit
-        if: github.event_name == 'pull_request'
         id: base
-        run: echo "tree=$(git rev-parse HEAD^1:firmware)-$(git rev-parse --short HEAD^1:tests/qemu)-gcc$(arm-none-eabi-gcc -dumpfullversion)" >> "$GITHUB_OUTPUT"
+        env: { AT: "${{ github.event_name == 'pull_request' && 'HEAD^1' || 'HEAD' }}" }
+        run: echo "tree=$(git rev-parse "$AT:firmware")-$(git rev-parse --short "$AT:tests/qemu")-gcc$(arm-none-eabi-gcc -dumpfullversion)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
-        if: github.event_name == 'pull_request'
         id: base-link
         with:
           path: |
@@ -288,8 +202,8 @@ jobs:
           cmake --build ../base/firmware/build -j"$(nproc)" 2>&1 | tee base-link.log
           cp ../base/firmware/build/*.map base-link.map   # memory per owner, against the base (tools/mem_owners.py)
           python3 ../base/tools/qemu_kernels.py ../base/firmware/build > base-counts.txt   # so a PR answers for its own step (tools/qemu_kernels.py refused())
-      # The memory ratchet and the kernels' instructions per block under QEMU (against docs/LEDGER.md), as the T2 slice report.
-      - name: Memory ratchet, kernel instructions, slice report (T2)
+      # The memory ratchet and the kernels' instructions per block under QEMU (against docs/LEDGER.md).
+      - name: Memory ratchet, kernel instructions, slice report
         if: github.event_name == 'pull_request'
         env:
           MAIN_COUNTS: base-counts.txt
@@ -300,9 +214,18 @@ jobs:
       - name: The dearest block of each card kit this changed   # about 25 seconds a kit; a preset counts with the kits that play it
         if: github.event_name == 'pull_request'
         run: git diff --quiet HEAD^1 -- content/kits/card.json content/engines/presets.json || python3 tools/board_cost.py --kits HEAD^1
-      - name: Kernel instructions (QEMU)
+      - name: Kernel instructions (QEMU), start-up, stack, room
         if: github.event_name != 'pull_request'
-        run: python3 tools/qemu_kernels.py firmware/build --check --lag-warns && python3 tools/itcm_cover.py firmware/build/dboy_cathode.elf && python3 tools/boot_check.py firmware/build/dboy_cathode.elf && python3 tools/pack_image.py firmware/build/dboy_cathode.elf --check && python3 tools/stack_check.py firmware/build/dboy_cathode.elf && python3 tools/sample_room.py firmware/build/dboy_cathode.elf
+        shell: bash
+        run: |
+          cp pr-link.log base-link.log && cp firmware/build/*.map base-link.map   # for pull requests to compare with
+          python3 tools/qemu_kernels.py firmware/build --check --lag-warns | tee base-counts.txt
+          elf=firmware/build/dboy_cathode.elf
+          python3 tools/itcm_cover.py $elf
+          python3 tools/boot_check.py $elf
+          python3 tools/pack_image.py $elf --check
+          python3 tools/stack_check.py $elf
+          python3 tools/sample_room.py $elf
       # What a whole song costs, with the time it waits for memory: no change may make it 2 points dearer unseen (#1538). A minute.
       - uses: actions/cache/restore@v6
         if: github.event_name != 'pull_request'
@@ -313,7 +236,7 @@ jobs:
       - uses: actions/cache/save@v6
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with: { path: songs-cost.json, key: "songs-cost-${{ github.sha }}" }
-      # Main's batch: the floors against the last main link that passed (growth is a per-PR rule: a batch may add up past it).
+      # the floors against the last main link that passed (growth is a rule for one pull request: several may add up past it)
       - uses: actions/cache/restore@v6
         if: github.event_name != 'pull_request'
         id: main-link
@@ -327,21 +250,19 @@ jobs:
       - uses: actions/cache/save@v6
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with: { path: main-link.log, key: "arm-main-link-${{ github.sha }}" }
-      - uses: actions/cache/save@v6   # warm.yml's, and what only the staged build compiles
-        if: always() && github.event_name != 'pull_request'
-        with: { path: .ccache, key: "ccache-staged-${{ github.sha }}" }
-      - name: Pass marker
-        run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/arm
+      - if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.built.outputs.missed != '0'
+        run: ccache --evict-older-than 3600s   # kept once a night: saved at every push it would crowd out the caches pull requests read
       - uses: actions/cache/save@v6
-        with: { path: .ci-pass, key: "pass-arm-${{ needs.changes.outputs.arm_key }}-${{ env.IMAGE }}" }
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.built.outputs.missed != '0'
+        with: { path: .ccache, key: "ccache-staged-${{ github.sha }}" }
 
   # The browser target: the same C++ compiled to WASM (what broke after #44 and needed #53), the kernels and play-through
-  # against the host's goldens (T3), then the site driven in the runner's headless Chrome (T4, CHROME= picks the binary). The release files (install zip, manual PDF) are not
-  # built here, so site.mjs leaves those two checks out (NEMESIS_NO_DOWNLOADS).
+  # against the host's goldens, then the site driven in the runner's headless Chrome (CHROME= picks the binary). The manual's PDF is not
+  # built here, so site.mjs leaves that check out (NEMESIS_NO_DOWNLOADS).
   web:
-    name: web (WASM T3, browser T4)
+    name: web (WASM, Chrome)
     needs: changes
-    if: needs.changes.outputs.wasm == 'true' || needs.changes.outputs.browser == 'true'
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     env:
@@ -355,7 +276,7 @@ jobs:
         run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with: { path: .ci-debs, key: "debs-web-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_apt.sh') }}" }
-      - run: tools/ci_apt.sh web keep
+      - run: tools/ci_apt.sh web
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -371,7 +292,6 @@ jobs:
       # The world and engine kernels in WASM (tests/kernels.cmake, under node): the host's own tests and goldens, so a world's hit list or an
       # engine's render that differs from the host fails here. A few seconds; first, so a divergence fails before the slow steps.
       - name: World and engine kernels in WASM against the host's goldens
-        if: needs.changes.outputs.wasm == 'true'
         run: |
           emcmake cmake -S tests -B build-kernels
           cmake --build build-kernels -j"$(nproc)"
@@ -383,7 +303,6 @@ jobs:
       # the play-through in WASM (tests/play/PlayRun.h): app core + sequencer + screen only, no DSP, so it builds in seconds. It must print the host's
       # hit-list goldens byte for byte (the quick job holds the host to the same files).
       - name: Play-through in WASM against the host's goldens
-        if: needs.changes.outputs.wasm == 'true'
         run: |
           emcmake cmake -S tests/play -B build-play
           cmake --build build-play --target play_run -j"$(nproc)"
@@ -400,22 +319,11 @@ jobs:
         if: always()
         with: { path: .ccache, key: "${{ github.event_name == 'pull_request' && format('ccache-pr-web-{0}', github.event.pull_request.number) || 'ccache-web' }}-${{ github.sha }}" }
       - name: A card-bank preset in WASM against the host's golden, and the card's samples
-        if: needs.changes.outputs.wasm == 'true'
         run: |
           python3 web/tools/make_data.py
           node web/test/banks.cjs
           node web/test/samples.cjs
-      - name: WASM pass marker
-        if: needs.changes.outputs.wasm == 'true'
-        run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/wasm
-      - uses: actions/cache/save@v6
-        if: needs.changes.outputs.wasm == 'true'
-        with: { path: .ci-pass, key: "pass-wasm-${{ needs.changes.outputs.wasm_key }}-${{ env.IMAGE }}" }
-      - uses: actions/upload-artifact@v7   # main reads it (tools/ci_proven.py)
-        if: needs.changes.outputs.wasm == 'true' && github.event_name == 'pull_request'
-        with: { name: "pass-wasm-${{ needs.changes.outputs.wasm_key }}-${{ env.IMAGE }}", path: .ci-pass, retention-days: 3, include-hidden-files: true }
       - name: Site in headless Chrome
-        if: needs.changes.outputs.browser == 'true'
         env:
           NEMESIS_NO_DOWNLOADS: "1"
         run: |
@@ -425,37 +333,46 @@ jobs:
           python3 web/serve.py 8799 >/dev/null 2>&1 &
           sleep 1
           node web/test/site.mjs http://localhost:8799/
-      - name: Browser pass marker
-        if: needs.changes.outputs.browser == 'true'
-        run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/browser
-      - uses: actions/cache/save@v6
-        if: needs.changes.outputs.browser == 'true'
-        with: { path: .ci-pass, key: "pass-browser-${{ needs.changes.outputs.browser_key }}-${{ env.IMAGE }}" }
 
-  # Main went red: revert the one PR in the range since the last green main that touched a failing tier, or open an issue naming them
-  # (tools/main_red.py), but only after a confirm run fails the same tier again. A runner that died is rerun instead of blamed.
-  main-red:
-    name: revert on red main
+  # What a merge waits for. A job skipped because the one before it failed counts as passed on GitHub, so this one looks for itself.
+  gate:
+    name: gate
     needs: [changes, quick, arm, web]
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+          GH_TOKEN: ${{ github.token }}
+          PULL: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key) \(.value.result)"'
+          echo "$NEEDS" | jq -e '.changes.result == "success" and all(.[].result; . == "success" or . == "skipped")' >/dev/null && exit
+          # cancelled by a newer push, which has a gate of its own: a red one here would only call somebody to look
+          [ -n "$PULL" ] && echo "$NEEDS" | jq -e 'all(.[].result; . != "failure")' >/dev/null &&
+            now=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PULL" --jq .head.sha) && [ "$now" != "$HEAD" ]
+
+  main-red:
+    name: say that main is red
+    concurrency: main-red   # two red runs, one issue
+    needs: gate
     if: failure() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 5
     permissions:
-      contents: write        # push the revert
-      pull-requests: write   # tell the reverted PR
-      issues: write          # or open the "main is red" issue
-      checks: read           # the failed job's annotations: did the runner die?
-      actions: write         # start CI on the revert (a push by this token starts no workflow)
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: Find the culprit, revert or report
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CONFIRM: ${{ inputs.confirm }}   # empty but for a confirm run: a first red only starts the confirm run
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          python3 tools/main_red.py ${{ github.run_id }} "$CONFIRM"
+      - run: |
+          body="CI failed on ${GITHUB_SHA:0:7}: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          open=$(gh issue list --label main-red --state open --limit 1 --json number --jq '.[].number')
+          if [ -n "$open" ]; then gh issue comment "$open" --body "$body"
+          else gh issue create --label main-red --title "main is red" --body "$body
 
+          The integrator's to put right, unless a comment here names another. Run the failed jobs again once. Failed twice: mend it, or revert that commit, in one pull request merged with \`tools/merge_pr.py N --fix\`. Close this once main is green."; fi

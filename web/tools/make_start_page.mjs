@@ -86,7 +86,7 @@ const world = (w) => {
 // ---- engines, echoes, rooms
 const engines = [...facts.engines, "SAMPLER"], models = (e) => facts.models[e].map((m) => m[0]);
 known("engine", engines, words.engines); known("echo", models("DELAY"), words.echoes); known("room", models("REVERB"), words.rooms); known("lane effect", facts.laneEffects, words.laneEffects);
-const HOW = "https://github.com/dralgorhythm/drumboy-nemesis/blob/main/docs/CHANGING.md";   // how to add one of anything
+const HOW = "https://github.com/dralgorhythm/folly/blob/main/docs/CHANGING.md";   // how to add one of anything
 const next = `<a class="tile next" href="${HOW}">${D["e-next"]()}<b>next</b><span>add one</span></a>`;
 const engine = (n) => {
   const inside = `${drawn(`e-${slug(n)}`, `the engine ${n}`, "e-next")}<b>${n}</b><span>${esc(words.engines[n] ?? manual[`engines/${n}`] ?? "")}</span>`, sound = `film/sound-${slug(n)}.mp3`;
@@ -150,8 +150,14 @@ const make = {
   left: () => keys(words.left, true), right: () => keys(words.right, false),
   lessons: () => [...new Set([...Object.keys(words.lessons), ...films])].filter((n) => films.includes(n)).map(lesson).join("\n"),
 };
-const page = read("web/guide/page.html").replace(/\{\{(\w+)(?::([^}]+))?\}\}/g, (all, k, a) => (make[k] ? make[k](a) : (wrong.push(`page.html: nothing makes ${all}`), "")));
+let page = read("web/guide/page.html").replace(/\{\{(\w+)(?::([^}]+))?\}\}/g, (all, k, a) => (make[k] ? make[k](a) : (wrong.push(`page.html: nothing makes ${all}`), "")));
 
+// while this version is not out (tools/make_site_zip.sh), the page offers no download
+if (process.argv.includes("--before-release")) {
+  const swap = (from, to) => { if (page.split(from).length !== 2) wrong.push(`page.html no longer says once: ${from}`); page = page.replace(from, to); };
+  swap(">Download and install<", ">How to install<");
+  swap("This is the first release, tried on one device", `Folly ${read("docs/VERSION.txt").trim()} is not out yet. It will be the first release, tried on one device`);
+}
 if (!checking && !wrong.length) fs.writeFileSync(path.join(WWW, "index.html"), page);
 for (const w of new Set(wrong)) console.log(`FAILED: start page: ${w}`);
 const missing = [...new Set(later)].filter((w) => !checking || !w.startsWith("no web/www/"));   // (a checkout has no films, and needs none)
