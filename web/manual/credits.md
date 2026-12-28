@@ -16,16 +16,21 @@ title: Credits
 - The drums, guitars and basses in PIT are **Karoryfer Samples**' too, its strings and brass are **Versilian Studios**', and its crowd is **Speech Commands** again.
 - Where a break in PIT, VAULT, BARN or HAZE plays like a person, it is one: the drummers of the **Groove MIDI Dataset**, from **Google Magenta**.
 
-### What inspired it
-- **Radiohead**, **Gorillaz**, **Justice**, **Gold Panda** and **Detektivbyrån** made the music we had in mind: old and organic, awkward in its beats, haunting, glitchy and whimsical.
-- **Teenage Engineering**'s OP-1 gives every sound a picture instead of numbers. Its EP-133 K.O. II has effects you hold down.
-- **Love Hultén** builds instruments you want to look at, with pictures driven by the notes.
-- **Elektron**'s Digitakt showed how much one step can hold. The **Torso** T-1 layers phrase and pitch on a Euclidean rhythm, and gives a change back when you let it go.
-- **XLN Audio**'s XO is where the idea for the Another Drummer card came from.
-- **ASM**'s Hydrasynth lays its keys out in the order of the signal.
-- **Line 6**'s HX Stomp, **Zoom**'s MS-70CDR and **Alexander Pedals**' Syntax Error showed how a few effects can share a few knobs.
-- **Korg**'s logue SDK, **Aodyo**'s Anyma Phi and **Phazerville** for Ornament & Crime taught us to plan what every engine and World may use of a small processor.
-- **Synthstrom Audible**'s Deluge showed that players can keep a groovebox's firmware going.
+### Devices and makers that inspired us
+- **OP-1**, by **Teenage Engineering**: a picture for each engine instead of numbers.
+- **EP-133 K.O. II**, by **Teenage Engineering**: effects you hold down.
+- **Digitakt II**, by **Elektron**: values and conditions locked to a step.
+- **T-1**, by **Torso Electronics**: phrases on Euclidean rhythms, and changes that go back when you let go.
+- **Hydrasynth**, by **ASM**: keys in the order of the signal.
+- **XO**, by **XLN Audio**: a new drummer while the sounds stay.
+- **Deluge**, by **Synthstrom Audible**: firmware its community builds.
+- **NTS-1 mkII**, by **Korg**: engines that declare the memory they need.
+- **Anyma Phi**, by **Aodyo**: a pool of modulators for any job.
+- **Ornament & Crime**, with the **Phazerville** firmware: sound and pictures side by side, each at its own rate.
+- **HX Stomp**, by **Line 6**: snapshots.
+- **MS-70CDR**, by **Zoom**: a few effects in any order.
+- **Syntax Error**, by **Alexander Pedals**: the same knobs in every mode.
+- **Doodlestation**, by **Love Hultén**: pictures driven by the notes.
 
 ### Licence
 Folly is a modified version of Nemesis, copyright © 2026 Ulf Sandfrost. Nemesis beta 2 was imported on 15 December 2026 and has been changed since.
@@ -36,4 +41,4 @@ The parts below keep their own licences. The full texts are in [LICENSES.txt](LI
 
 {{notices}}
 
-Drumboy and Randomwaves are names of their owners. Folly is an independent project, not made or supported by Randomwaves, by Mutable Instruments, by the author of Nemesis, or by anybody named under what inspired it.
+Drumboy and Randomwaves are names of their owners. Folly is an independent project, not made or supported by Randomwaves, by Mutable Instruments, by the author of Nemesis, or by the makers of the devices that inspired us.

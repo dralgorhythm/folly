@@ -14,7 +14,7 @@ struct Glyph {
     uint16_t adv16;   // advance, 1/16 px
 };
 
-constexpr int kAscii = 127 - 32, kSignCount = 26, kGlyphs = kAscii + kSignCount;
+constexpr int kAscii = 127 - 32, kSignCount = 25, kGlyphs = kAscii + kSignCount;
 namespace fonts { extern const uint16_t kSigns[kSignCount]; }
 
 extern const Glyph* fontGlyphs;

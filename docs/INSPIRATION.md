@@ -29,10 +29,6 @@ What we took from other instruments and firmwares, and what is still there to ta
 | **XLN Audio XO** ([guide](https://assets.xlnaudio.com/documents/xo-getting-started.pdf)) | A drummer swapped while the sounds stay (the Another Drummer card), and hits that lean early or late (LEAN) |
 | **Love Hultén** ([interview](https://www.designboom.com/design/love-hulten-woodworking-electronics-audiovisual-synths-interview-04-26-2024/), [Doodlestation](https://www.engadget.com/love-hulten-rainbow-puke-synth-doodlestation-155515977.html)) | The picture is driven by the notes, and the piece still has to work as an instrument (the Worlds) |
 
-## Music
-
-Radiohead, Gorillaz, Justice, Gold Panda and Detektivbyrån: old, organic, awkward beats beside smooth and haunting melodies and glitchy dance. How to play it: `docs/SONGWRITING.md`.
-
 The credits (`web/manual/credits.md`, `firmware/src/app/Thanks.h`) thank whoever taught us something on this page: a new row here goes there too.
 
 ## Rules for borrowing

@@ -760,17 +760,37 @@ void theCredits() {
     ok(r->ui->onCredits() && page.who() == -1, "CREDITS is the page after FINDS, and opens on the word");
     wait(*r, 500);
     write("credits_title", shot(*r));
+    const uint32_t began = r->sv.now;
+    int most = 0;
     for (int i = 0; i < kThankCount; ++i) {
         for (int k = 0; k < 500 && page.who() < i; ++k) wait(*r, 20);
         ok(page.who() == i && page.out(i) && (i == kThankCount - 1 || !page.out(i + 1)),
            std::string(kThanks[i].name) + " has a boat, in turn");
-        wait(*r, 1500);
-        write("credits_" + std::to_string(i), shot(*r));
         ok(gfx::Canvas::measure(gfx::fonts::kDisplay600_16, kThanks[i].knob, 0) < 132,
            std::string(kThanks[i].knob) + " fits its knob");
+        ok(gfx::Canvas::measure(gfx::fonts::kDisplay700_22, kThanks[i].name, 15) <= 384 &&
+               gfx::Canvas::measure(gfx::fonts::kMono400_16, kThanks[i].what) <= 384,
+           std::string(kThanks[i].name) + " fits its bubble, beside another");
+        int up = 0;
+        for (int b = 0; b < kThankPlaces; ++b) {
+            const auto& one = page.bubble(b);
+            up += one.who >= 0 && one.leftMs(r->sv.now) > 0;
+            ok(one.who <= i, "no bubble comes before its turn");
+            ok(one.who < 0 || one.leftMs(r->sv.now) == 0 || kThanks[one.who].part == kThanks[i].part,
+               "no bubble stands under another part's heading");
+        }
+        if (up > most) most = up;
+        if (i % 5 == 4 || i == kThankCount - 1) {
+            wait(*r, 420);
+            write("credits_" + std::to_string(i), shot(*r));
+        }
     }
+    ok(most == kThanksAtOnce, "as many bubbles as there is room for are up together");
+    ok(r->sv.now - began < 45000, "YOU comes within 45 seconds");
     ok(page.allOut(), "every boat is out");
     wait(*r, 12000);
+    for (int b = 0; b < kThanksAtOnce; ++b)
+        ok(page.bubble(b).leftMs(r->sv.now) == 0, "the others have made way for the last");
     size_t used = 0;
     write("credits_end", shot(*r, &used));
     ok(page.who() == kThankCount - 1, "and the last stays");
@@ -788,7 +808,7 @@ void theCredits() {
     r->ui->layerDown(9);
     r->ui->layerUp(9);
     ok(page.who() == 1 && r->ui->sel() == 9, "a lane key is its lane, as on every page");
-    for (int i = 0; i < 4; ++i) wait(*r, 6600);
+    wait(*r, 3000);
     ok(page.out(2) && page.out(3), "the ones after them still go, by themselves");
     r->key(Key::Lane);
     r->shiftKey(Key::Glob);
@@ -802,7 +822,7 @@ void theCredits() {
     ok(r->ui->onCredits() && page.who() == -1 && !page.out(0), "opened again, it starts over");
     for (int i = 0; i < kThankCount; ++i) r->ui->turn(0, 1);
     for (int i = 1; i < kThankCount; ++i)
-        ok(page.outMs(i - 1, r->sv.now + 9000) == page.outMs(i, r->sv.now + 9000) + 300,
+        ok(page.outMs(i - 1, r->sv.now + 30000) == page.outMs(i, r->sv.now + 30000) + 300,
            "and swept, the boats still go one behind the other");
     ok(r->sv.findsWrites == 0, "nothing of it goes to the card");
 }
