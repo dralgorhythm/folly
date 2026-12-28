@@ -34,11 +34,12 @@ def teach(tool, name):
 
 
 def film(tool, name):
+    # packed as a drawn screen that mostly stands still: a whole picture every 10 s is enough (nothing seeks in a film but to its start), and it is half the size
     with tempfile.TemporaryDirectory() as tmp:
         picture = f"{tmp}/picture.mp4"
         play = subprocess.Popen([tool, DATA, f"{SCRIPTS}/{name}.film", f"{tmp}/sound.wav", f"{OUT}/{name}.json"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=False)
         see = subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "960x540", "-r", "30", "-i", "-",
-                              "-c:v", "libx264", "-preset", "fast", "-crf", "26" if name.startswith("page-") else "20", "-pix_fmt", "yuv420p", "-g", "60", picture], stdin=play.stdout, capture_output=True, text=True)
+                              "-c:v", "libx264", "-preset", "slower", "-tune", "animation", "-crf", "27" if name.startswith("page-") else "21", "-pix_fmt", "yuv420p", "-g", "300", picture], stdin=play.stdout, capture_output=True, text=True)
         said = play.stderr.read().decode()
         if play.wait() or see.returncode:
             return (said + see.stderr).strip()
