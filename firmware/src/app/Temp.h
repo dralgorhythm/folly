@@ -554,38 +554,39 @@ class Temp {
     Edit edit(Project& pj, int gi, Fn&& change, bool pedal = false) {
         uint8_t* p = reinterpret_cast<uint8_t*>(&pj);
         bool held, mayMove;
-        uint32_t smp, g0;
+        uint32_t g0;
         for (;;) {
             replaced_ = log_.replaced;
             held = log_.held && (pedal || !log_.pedal);
-            smp = tempKinds(pj);   // (as the turn found them: a turn that changes an engine moves the guard, and stays)
+            // as the turn found them: a turn that changes an engine moves the guard, and stays
+            kinds_ = tempKinds(pj);
             mayMove = held && !pedal;   // (the pedal writes the values it holds and no other)
-            g0 = mayMove ? guardHash(pj, gi, smp) : 0;
+            g0 = mayMove ? guardHash(pj, gi, kinds_) : 0;
             const AudioHold hold(engine_);
             if (log_.replaced != replaced_) continue;   // (a kit landed while the guard was hashed: again, on that kit)
             cardsWere_ = cards_;
             size_t k = 0;
-            tempScope(gi, smp, [&](size_t off, size_t len, int, bool) {
+            tempScope(gi, kinds_, [&](size_t off, size_t len, int, bool) {
                 memcpy(before_ + k, p + off, len);
                 k += len;
             });
             break;
         }
         change();
-        const bool setup = mayMove && guardHash(pj, gi, smp) != g0;
+        const bool setup = mayMove && guardHash(pj, gi, kinds_) != g0;
         const AudioHold hold(engine_);
         // a kit, a lane's sound or a song landed inside the turn: `before_` is what went, so nothing here is the turn's
         // to keep or to undo
         if (log_.replaced != replaced_) return held ? Setup : Off;
         const bool came = cards_.moved != cardsWere_.moved;
-        if (came) cardsCame(pj, gi, smp, held);
+        if (came) cardsCame(pj, gi, kinds_, held);
         if (!held) return Off;
         if (setup && !came) return Setup;   // a card may have moved the guard: then it is not the turn's doing
         const size_t worlds = parts::worldsAt(gi);
         const uint8_t had = log_.n, shadowed = log_.worlds;
         bool full = false;
         size_t k = 0;
-        tempScope(gi, smp, [&](size_t off, size_t len, int wide, bool glide) {
+        tempScope(gi, kinds_, [&](size_t off, size_t len, int wide, bool glide) {
             eachChanged(before_ + k, p + off, len, wide, [&](size_t b) {
                 const uint32_t at = (uint32_t)(off + b);
                 if (full || logged(at)) return;
@@ -614,7 +615,7 @@ class Temp {
             log_.n = had;
             log_.worlds = shadowed;
             k = 0;
-            tempScope(gi, smp, [&](size_t off, size_t len, int, bool) {
+            tempScope(gi, kinds_, [&](size_t off, size_t len, int, bool) {
                 memcpy(p + off, before_ + k, len);
                 k += len;
             });
@@ -631,17 +632,14 @@ class Temp {
         if (log_.replaced != replaced_) return;
         const uint8_t* p = reinterpret_cast<const uint8_t*>(&pj);
         size_t k = 0;
-        tempRanges(
-            gi,
-            [&](size_t off, size_t len, int wide, bool) {
-                eachChanged(before_ + k, p + off, len, wide, [&](size_t b) {
-                    int16_t was = before_[k + b];
-                    if (wide == 2) memcpy(&was, before_ + k + b, 2);
-                    fn(TempEdit{(uint32_t)(off + b), was, (uint8_t)wide, 0});
-                });
-                k += len;
-            },
-            [](size_t, size_t) {}, tempKinds(pj));
+        tempScope(gi, kinds_, [&](size_t off, size_t len, int wide, bool) {
+            eachChanged(before_ + k, p + off, len, wide, [&](size_t b) {
+                int16_t was = before_[k + b];
+                if (wide == 2) memcpy(&was, before_ + k + b, 2);
+                fn(TempEdit{(uint32_t)(off + b), was, (uint8_t)wide, 0});
+            });
+            k += len;
+        });
     }
 
     // True: post `out`. False: nothing to land. Stopped, the caller must write home now with home().
@@ -777,6 +775,7 @@ class Temp {
     EngineControl& engine_;
     CardTable cardsWere_;
     uint8_t before_[kTempScopeBytes];   // the scope, and the cards, as a turn found them
+    uint32_t kinds_ = 0;   // tempKinds, then
     uint8_t replaced_ = 0;   // TempLog::replaced, then
 };
 
