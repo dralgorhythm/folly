@@ -218,16 +218,18 @@ inline float drive(float x, float g, float mix) {
 }
 inline float crush(float x, float scale, float inv) { return (float)lean::floorInt(x * scale + 0.5f) * inv; }
 
+DBOY_UNFUSED void filter(lean::Svf& svf, const lean::SvfCoef& c, int mode, const float* in, float* x, int m) {
+    lean::SvfRun f(svf, c);
+    for (int j = 0; j < m; ++j) x[j] = f.tick(in[j], mode);
+    f.keep(svf);
+}
+
 // One part at a time, one side at a time: a loop for every mix of parts was 9 KB. `x`: kCtl samples at most.
 float side(lean::Svf& svf, float& held, const State& s, const Patch& p, const float* in, float* x, int m) {
     const int parts = p.parts;
     const float g = p.driveG, mix = p.driveMix, scale = p.bitScale, inv = p.bitInv;
     if (parts & kFilter) {
-        lean::Svf f = svf;
-        const lean::SvfCoef c = s.c;
-        const int mode = p.mode;
-        for (int j = 0; j < m; ++j) x[j] = f.tick(in[j], c, mode);
-        svf = f;
+        filter(svf, s.c, p.mode, in, x, m);
         in = x;
     }
     float ph = s.ph;
