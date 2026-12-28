@@ -20,6 +20,7 @@
 #include "memory/SdramHeap.h"
 #include "sdmmc.h"
 #include "storage/CardCheck.h"
+#include "storage/Wav.h"
 
 #ifndef DBOY_SD_CLKDIV
 #define DBOY_SD_CLKDIV 5
@@ -188,10 +189,10 @@ void tellFreeSpace(const storage::CardReport& report) {
 // So FSInfo is stale from the first write: set to unknown, for a computer to work out.
 void forgetFsInfo(uint32_t sector) {
     if (sector == 0 || disk_read(0, gBuf, sector, 1) != RES_OK) return;
-    if (presetRd32(gBuf) != 0x41615252u || presetRd32(gBuf + 484) != 0x61417272u) return;
-    if (presetRd32(gBuf + 488) == 0xFFFFFFFFu && presetRd32(gBuf + 492) == 0xFFFFFFFFu) return;
-    presetWr32(gBuf + 488, 0xFFFFFFFFu);
-    presetWr32(gBuf + 492, 0xFFFFFFFFu);
+    if (core::rd32(gBuf) != 0x41615252u || core::rd32(gBuf + 484) != 0x61417272u) return;
+    if (core::rd32(gBuf + 488) == 0xFFFFFFFFu && core::rd32(gBuf + 492) == 0xFFFFFFFFu) return;
+    core::wr32(gBuf + 488, 0xFFFFFFFFu);
+    core::wr32(gBuf + 492, 0xFFFFFFFFu);
     disk_write(0, gBuf, sector, 1);
 }
 }   // namespace
@@ -651,29 +652,8 @@ bool Card::writeWav(const char* path, const int16_t* data, uint32_t frames, uint
         return false;
     }
     const uint32_t bytes = frames * 2;
-    uint8_t h[44];
-    auto put32 = [&](int o, uint32_t v) {
-        h[o] = (uint8_t)v;
-        h[o + 1] = (uint8_t)(v >> 8);
-        h[o + 2] = (uint8_t)(v >> 16);
-        h[o + 3] = (uint8_t)(v >> 24);
-    };
-    auto put16 = [&](int o, uint32_t v) {
-        h[o] = (uint8_t)v;
-        h[o + 1] = (uint8_t)(v >> 8);
-    };
-    memcpy(h, "RIFF", 4);
-    put32(4, 36 + bytes);
-    memcpy(h + 8, "WAVEfmt ", 8);
-    put32(16, 16);
-    put16(20, 1);
-    put16(22, 1);
-    put32(24, rate);
-    put32(28, rate * 2);
-    put16(32, 2);
-    put16(34, 16);
-    memcpy(h + 36, "data", 4);
-    put32(40, bytes);
+    uint8_t h[storage::kWavHeader];
+    storage::wavHeader(h, 1, rate, frames);
     UINT did = 0;
     r = writeAll(gFile, h, sizeof(h), did);
     bool ok = r == FR_OK && did == sizeof(h);
@@ -793,11 +773,6 @@ void Card::resetCache(SampleLib& lib) {
 }
 
 namespace {
-uint16_t rd16(const uint8_t* p) { return (uint16_t)(p[0] | (p[1] << 8)); }
-uint32_t rd32(const uint8_t* p) {
-    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
-}
-
 // Leaves the file at the first byte of the audio.
 bool readWavHeader(FIL& f, WavFormat& w) {
     uint8_t h[40];
@@ -806,17 +781,18 @@ bool readWavHeader(FIL& f, WavFormat& w) {
     bool haveFmt = false;
     for (int guard = 0; guard < 32; ++guard) {
         if (f_read(&f, h, 8, &got) != FR_OK || got != 8) return false;
-        const uint32_t size = rd32(h + 4);
+        const uint32_t size = core::rd32(h + 4);
         const FSIZE_t next = f_tell(&f) + size + (size & 1);
         if (next > f_size(&f) + 1 && memcmp(h, "data", 4)) return false;
         if (!memcmp(h, "fmt ", 4)) {
             const UINT n = size < sizeof(h) ? size : sizeof(h);
             if (n < 16 || f_read(&f, h, n, &got) != FR_OK || got != n) return false;
-            w.format = rd16(h);
-            w.channels = rd16(h + 2);
-            w.rate = rd32(h + 4);
-            w.bits = rd16(h + 14);
-            if (w.format == 0xFFFE && n >= 26) w.format = rd16(h + 24);   // WAVE_FORMAT_EXTENSIBLE: the sub-format
+            w.format = core::rd16(h);
+            w.channels = core::rd16(h + 2);
+            w.rate = core::rd32(h + 4);
+            w.bits = core::rd16(h + 14);
+            if (w.format == 0xFFFE && n >= 26)
+                w.format = core::rd16(h + 24);   // WAVE_FORMAT_EXTENSIBLE: the sub-format
             haveFmt = true;
             if (f_lseek(&f, next) != FR_OK) return false;
         } else if (!memcmp(h, "data", 4)) {
@@ -901,10 +877,10 @@ Card::Load Card::readMore() {
                     x = x > 1 ? 1 : x < -1 ? -1 : x;
                     v = (int32_t)(x * 32767.0f);
                 } else if (bytesPerSample == 1) v = ((int32_t)p[0] - 128) << 8;
-                else if (bytesPerSample == 2) v = (int16_t)rd16(p);
+                else if (bytesPerSample == 2) v = (int16_t)core::rd16(p);
                 else if (bytesPerSample == 3)
                     v = (int32_t)((uint32_t)p[0] << 8 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 24) >> 16;
-                else v = (int32_t)rd32(p) >> 16;
+                else v = (int32_t)core::rd32(p) >> 16;
                 sum += v;
             }
             gRead.out[gRead.done + f] = (int16_t)(sum / (int32_t)w.channels);
@@ -2538,7 +2514,7 @@ void dropOldName(uint32_t folder) {
             }
         }
         if (disk_read(0, gBuf, (uint32_t)SDFatFS.fatbase + c / 128, 1) != RES_OK) return;   // FAT32 entries in a sector
-        c = presetRd32(gBuf + c % 128 * 4) & 0x0FFFFFFFu;
+        c = core::rd32(gBuf + c % 128 * 4) & 0x0FFFFFFFu;
     }
 }
 }   // namespace
