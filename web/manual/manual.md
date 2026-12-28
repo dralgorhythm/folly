@@ -1047,6 +1047,8 @@ A message at the bottom of the screen that stays there is waiting for you. It go
 
 If {{key:PLAY}} is on, the screen says `WAITS ON MIDI` or `WAITS ON SYNC` and nothing sounds, Folly is waiting for another machine. Press {{key:SHIFT}} + {{key:PROJECTS}}, then turn {{knob:MIDI/CLOCK IN}} and {{knob:MIDI/PULSES IN}} to `IGNORE`.
 
+Where the right side is empty, the message says it all.
+
 {{messages}}
 
 # Look it up
