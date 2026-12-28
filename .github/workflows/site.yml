@@ -1,0 +1,39 @@
+# Puts a release's website online: the folly-website.zip that tools/make_release.sh made and checked, as it is, with no build here (docs/RELEASE.md).
+# Started by hand, and only from main. It fails while Pages is off or the release has no such file.
+name: publish the site
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release whose site goes online, such as v1.0
+        required: true
+permissions:
+  contents: read
+concurrency: { group: site, cancel-in-progress: false }
+jobs:
+  site:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read    # the release
+      pages: write
+      id-token: write   # Pages asks who deploys
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: The release's site, and nothing but this tag's
+        run: |
+          gh release download "$TAG" --pattern folly-website.zip
+          unzip -q folly-website.zip -d site
+          commit=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
+          grep -q "built from commit $commit of" site/LICENSES.txt || { echo "the site was not built from $TAG ($commit)"; exit 1; }
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: site }
+      - id: deploy
+        uses: actions/deploy-pages@v5

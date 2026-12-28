@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The package a user puts on their own card: a release build (no debug mailbox), every preset, the wavetable bank pack, the kits, the phrases, our own sample
 # packs (Sample/), the instructions and the licences. Two runs from one commit give the same zip. Not the stock samples: every Drumboy's card has them, and the install leaves them where they are.
-#   tools/make_install_zip.sh [out.zip]     default: web/www/downloads/folly-VERSION-install.zip, where the site offers it; the version in docs/VERSION.txt. Needs ARM_GNU_ROOT, as the firmware build does
+#   tools/make_install_zip.sh [out.zip]     default: web/www/downloads/folly-VERSION-install.zip; the version in docs/VERSION.txt. Needs ARM_GNU_ROOT, as the firmware build does
 set -eu
 cd "$(dirname "$0")/.."
 version=$(cat docs/VERSION.txt)

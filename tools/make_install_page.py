@@ -7,7 +7,9 @@ import glob, html, json, os, re, subprocess, sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 read = lambda name: open(os.path.join(ROOT, name), encoding="utf-8").read()
 VERSION = read("docs/VERSION.txt").strip()
-ZIP = f"downloads/folly-{VERSION}-install.zip"
+RELEASE = f"https://github.com/dralgorhythm/folly/releases/download/v{VERSION}"   # the tag docs/RELEASE.md makes; the site holds no copy of the zip
+ZIP = f"{RELEASE}/folly-{VERSION}-install.zip"
+SOURCE = f"https://github.com/dralgorhythm/folly/tree/v{VERSION}"   # the GPL: the source of this very version, beside its download
 text = read("docs/INSTALL.txt").replace("@VERSION@", VERSION).replace("@FILE@", VERSION.replace(".", "_"))
 blocks = [b.strip("\n") for b in re.split(r"\n\s*\n", text) if b.strip()]
 blocks.pop(0)   # the title: the page has its own
@@ -65,7 +67,8 @@ page = """<!doctype html>
 %s
   <section class="box">
     <p>The firmware, every preset and wavetable, and these instructions. Your samples are already on your Drumboy's card and are not changed. Read the steps below first.</p>
-    <p class="btns"><a class="btn go" id="download" href="%s" download>Download Folly %s</a></p>
+    <p class="btns"><a class="btn go" id="download" href="%s">Download Folly %s</a></p>
+    <p>Its <a id="source" href="%s">source code</a> is on GitHub.</p>
   </section>
 %s
   <section class="box"><h2 class="box-head">It is on. Now what?</h2><p><a href="index.html#play-it">The first minute</a>, as a film. Then <a href="manual.html#play">the manual</a>.</p></section>
@@ -73,7 +76,7 @@ page = """<!doctype html>
 <script src="site.js"></script>
 </body>
 </html>
-""" % (put, ZIP, VERSION, "\n".join(out))
+""" % (put, ZIP, VERSION, SOURCE, "\n".join(out))
 PAGE = "web/www/install.html"
 if "--check" not in sys.argv:
     open(os.path.join(ROOT, PAGE), "w", encoding="utf-8").write(page)

@@ -39,4 +39,13 @@ Then install the zip on a card by its own `INSTALL.txt`, on the board. `NEMDIAG.
 The packages may only go out together with their source (`docs/RELEASE_LICENSING.md` b): either the repository is public and the commit is tagged, or `folly-source.zip` is offered
 beside the downloads and LICENSES.txt, the manual and the credits page point there. They print the repository's address.
 
-Upload the site by its `HOSTING.txt`. Its download link is the repository's latest release, so make that in the same hour. Then register Folly on rackears.io.
+In this order, because the install page links to the release's zip and its source by the tag:
+
+1. Tag the commit the packages were made from: `v` and the version, such as `v1.0`.
+2. Make that tag's release on GitHub, with `folly-VERSION-install.zip`, `folly-website.zip` and `folly-source.zip` as its files. It is public from then on.
+3. Run the workflow "publish the site" (`.github/workflows/site.yml`) on `main` with the tag. It puts that release's `folly-website.zip` on GitHub Pages as it is. The first time, Settings, Pages,
+   Source has to say "GitHub Actions".
+4. Open the site, press the download, and play a note in Online Folly. The address without its last slash has to work too.
+5. Register Folly on rackears.io.
+
+An earlier site comes back by running the workflow with its tag.

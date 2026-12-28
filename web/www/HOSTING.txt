@@ -1,10 +1,11 @@
-Folly website: a static site. Upload every file in this folder, keeping the folders as they are.
-No server program, database or backend is needed.
+Folly website: a static site. Any host that serves files over https will do: a browser gives a page sound only then.
+No server program, database, backend or special header is needed. Keep the folders as they are.
+Folly's own is on GitHub Pages (docs/RELEASE.md, "Publish").
 
-The host must serve it over https: a browser gives a page sound only then.
+Links are relative, so it can lie in a folder; the folder's address must then end in a slash (/folly has to lead to /folly/).
 
 Serve .wasm as application/wasm. .htaccess does it on Apache; nginx's own mime.types has done it since version 1.15.
-Compress .wasm, .js, .css and .bin files too if the host can: Online Folly is then 0.7 MB to load, not 2.1 MB (on a slow phone line, 8 seconds in place of 16).
+Compress .wasm, .js, .css and .bin files too if the host can: Online Folly is then 1.7 MB to load, not 5.5 MB.
 The .htaccess file does it on Apache (mod_deflate must be on). nginx:
     gzip on;
     gzip_types application/wasm application/javascript text/css application/octet-stream;
