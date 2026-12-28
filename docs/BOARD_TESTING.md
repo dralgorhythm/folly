@@ -124,18 +124,13 @@ from the part's start: `at` in `tools/board_cost.py`'s table. A run's `input` li
 pressed and turned since power-on, a bit each. Minutes of random hands are named by their seed: `HANDS 23` plays the same on a host
 (`session_views_test`).
 
-### K21: built, not yet played
+### K21: played, its answers are in the log below
 
-What no card before it carried, then K20's runs, then ninety minutes of hands (seeds 240 to 329). `cables` comes first and alone: two stereo cables,
-MIDI OUT to MIDI IN and SYNC OUT to SYNC IN, in and out only with the power off (`docs/board_checks/cables.md`). `by hand` waits for PLAY, so the
-power can go once more and the cables with it. The person turns every knob both ways, presses REC, `+`, the dot, `−`, the small ring and the keys for
-SOUNDS and DECK, and takes the card out and puts it back while the song plays; STOP held for 3 s ends it. The rest needs nobody.
+What no card before it carried, then K20's runs, then ninety minutes of hands (seeds 240 to 329). No cable was in, so `cables` still waits for a card
+that has two (`docs/board_checks/cables.md`). `slots` ends an effect's line with its ninth knob at the far end: hold it against the same effect a few
+parts earlier.
 
-`new knobs gov` plays the dearest Starter as it is, then with each group of new knobs up, then all of them. `slots` ends an effect's line with its
-ninth knob at the far end: hold it against the same effect a few parts earlier. `K21B` is the same commit with `-DDBOY_MORE_SOUND_IN_D1=OFF`, and
-plays `songs`, `new effects gov`, `twelve effects gov` and `worlds` again (`docs/board_checks/more-sound-in-ram.md`).
-
-### K22: not yet cut
+### K22: cut from 488f093d7, not yet read
 
 `by hand` comes first: it waits for PLAY, goes on after a power cut, and ends when STOP is held for 3 s. Its steps are in `docs/board_checks/start-keys-screen-light.md`. `live pages` opens the pages that draw the sound (HOME, SCOPE, MIX, the mix's FILTER,
 an empty FX, COLOUR, PRISM's FILTER, STRING's BODY) in LEMON SODA, whose FM lane plays PRISM there, each still and then with a knob turning. Then K21's
@@ -147,14 +142,14 @@ and the views' text no longer waits in memory, so `sdram_free_kb` is 47 or 48.
 
 | Where | Pass |
 |---|---|
-| every run | none skipped, no crash; `late_blocks` 0 in the block and on each `part` and `view` line; `late_allocs` 0; `sdram_free_kb` 31 or 32 |
+| every run | none skipped, no crash; `late_blocks` 0 in the block and on each `part` and `view` line; `late_allocs` 0; `sdram_free_kb` 31 on K21, 47 or 48 on K22 |
 | every part | `behind_us_max` under 1,451: what it borrowed was paid back, so an `overruns` alone is not heard. `busy_us_max` at most 6,000. `seq_worst`'s `step` at most 125,000 cycles |
-| songs, demo full | `load_max` 80% or less, `governor=0`. Over it on K20 and not late: KITE SEASON, LEMON SODA, RUSH HOUR. Average no higher than on K17 (its row in the log; K20 was up to 3.2 points over) |
-| `songs`, `twelve effects gov` and `views` beside K20's | no average more than 0.5 points up, no peak more than 2, no page's picture more than 0.3 ms longer |
+| songs, demo full | `load_max` 80% or less, `governor=0`. Over it on K20 and not late: KITE SEASON, LEMON SODA, RUSH HOUR. Average no higher than on K17 (its row in the log; K21 was up to 5.8 points over) |
+| `songs`, `twelve effects gov` and `views` beside K21's | no average more than 0.5 points up, no peak more than 2, no page's picture more than 0.3 ms longer |
 | full mix, voices, presets, chords on six lanes, `CARDS` | `load_max` under 100% |
 | `new knobs gov` | nothing late in any part. `ALL OF THESE` is more than any song asks for: note what the governor takes there, it is no finding |
 | `views`, `engine views`, lists being scrolled, hands | `frame_us_max` under 33,000, with working the picture out (`list_us`) counted in; `pictures_lost=0` (one more had a display list over 49,152 B, `list_max`, and lost what is drawn last). A picture that takes longer goes out over several: `whole_us_max` is how long until all of it is there |
-| `live pages` (K22) | nothing late; `frame_us_max` under 42,000 and `pictures_lost=0` in every line. `pictures_cut` 0 on SCOPE and MIX, left alone and turning; note it on the others |
+| `live pages` (K22) | nothing late; `frame_us_max` under 42,000 and `pictures_lost=0` in every line. `pictures_cut` at most 5% of `frames` on SCOPE and MIX, left alone and turning (K22 is the first to read it: set the limit from what it says); note it on the others |
 | the main loop | every pass over 100 ms has a name: `pass_in`, `pass_page`, `pass_after`. A pass with a piece of a keep in it takes at most 30 ms playing, 40 stopped |
 | `boot_at` | `unpacked` at most 500 |
 | `by hand` | `keys=ffffffff lanes=3ff up=ff down=ff` (a missing bit is a control nobody touched, or a dead one: ask); `card_restarts=1`. With a MIDI cable still in, `midi_in` within 20 of `midi_out` and `midi_errors=0` |
@@ -239,3 +234,6 @@ percent of a block.
 | 2026-12-27 | K20, 0a06548f1 | Every load, part and page on new start-up code, drivers and C library; ninety minutes of random hands | **0 late in 257 parts and views. One crash, mended:** the audio interrupt emptied a pointer between two instructions of the main loop's look at it (`HANDS 153`). KITE SEASON 48.9 / 90.1, LEMON SODA 46.4 / 85.7, SUNDAY RADIO 39.9 / 66.1, RUSH HOUR 34.7 / 89.5, FAULT LINE 33.9 / 55.0, TWO WEATHERS 33.4 / 67.5, NIGHT MAP 31.5 / 53.7; with twelve effects KITE SEASON 70.5 / 95.7, MIRROR BALL 69.0 / 96.2. `step` 119,706 cycles at most, the longest hold 287 us, 5,180 B of stack free. Missed and not heard: two passes of the main loop of 99 and 164 ms in 221 keeps while playing (30); in 7 of 83 minutes of hands a picture over 33 ms (39.6) |
 | 2026-12-27 | K20, 0a06548f1 | The start; a lane's effects; pages and lists | `unpacked` 408 or 409, a picture 1.06 s after power-on, ten clean starts, 42,740 MIDI events out with no error. Units: LAMP 1.22, SINGER 1.38, CREASE 1.17, PHASER 1.45, RESONATOR 1.20, ROOM 0.98, BAD LINE 0.96, ICE 0.84. First look at PROJECTS 6 ms, a first save 97. No page over 27.4 ms, SOUNDS with 1,352 samples 26.6. Not tried: the card out and in while it plays, and seven keys |
 | 2026-12-27 | K20B, 0a06548f1 | Four Worlds a Ground | Pass, the only build: 0 late, 50.2 / 92.2, with TEMP 51.2 / 92.9. The peak is over its limit (KITE SEASON's) and accepted: the part is the two dearest Worlds twice at 240 BPM |
+| 2026-12-28 | K21, adb8ddc44 | Every load, part and page with eight knobs on every face; ninety minutes of random hands | **0 late in 331 parts and views, no crash.** About a point dearer than K20 on average, cause not known: KITE SEASON 50.1 / 92.0, LEMON SODA 47.2 / 87.2, SUNDAY RADIO 42.5 / 69.0, RUSH HOUR 35.9 / 80.4, FAULT LINE 34.6 / 56.1, TWO WEATHERS 34.2 / 67.1, NIGHT MAP 31.2 / 54.3; with twelve effects KITE SEASON 71.6 / 96.6, MIRROR BALL 67.2 / 92.5, VENDING MACHINE 60.7 / 84.5. `new knobs gov`: 67.3 / 96.4 with all of them up. 5,228 B of stack free. **Over a limit, not heard:** `step` 136,114 cycles (125,000); UNDO holds the audio for 397 us; opening the recorder stops the panel for 457 ms; landing a song for up to 222 (50), a keep for up to 99 (30) |
+| 2026-12-28 | K21, adb8ddc44 | The start; the screen | Ten clean starts, `unpacked` 416 to 433 ms, a picture 1.13 s after power-on. No page over 28.5 ms. In 16 of 90 minutes of hands a picture over 33 ms (77 at most). Played by hand, the wave pages were seen to tear and lag: mended after it (#2267), for K22 to show. `sync in, empty`: pass. No cable was in, and the card stayed in |
+| 2026-12-28 | K21B, adb8ddc44 with `DBOY_MORE_SOUND_IN_D1=OFF` | DRUM, eight effects and the movers in flash instead of RAM_D1 | **RAM_D1 passes, ON:** it costs nothing that can be read. Averages are within 0.2 points in songs and Worlds and 0.6 with twelve effects, peaks within 1 point in songs. It saves 18 KB of flash |
