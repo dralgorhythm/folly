@@ -89,6 +89,7 @@ table.ref td.rng{color:var(--soft)}
 table.ref td.def{color:var(--blue);white-space:nowrap}
 table.ref tr{break-inside:avoid}
 table.ref thead{display:table-header-group}
+#credits table.ref td.nm{white-space:normal;width:42%}
 .dim{color:var(--soft)}
 
 /* the eight knobs of a page as they sit: four above the screen, four below */
