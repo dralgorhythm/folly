@@ -142,6 +142,37 @@ Lost play(double pass, double held, double bounce, int taps, uint32_t seed) {
     }
     return lost;
 }
+
+// A hand that plays faster than it lets go, over all three pads: how many of 1,000 presses sound
+int roll(double pass) {
+    std::mt19937 rng(7);
+    const auto dice = [&](double from, double to) { return from + (to - from) * (double)(rng() >> 8) / (1u << 24); };
+    for (int i = 0; i < 3; ++i) {
+        pads[i] = Expander{};
+        pads[i].line(i);
+    }
+    changes.clear();
+    next = 0;
+    double free[3][16] = {}, at = now + 1000;
+    for (int n = 0; n < 1000;) {
+        const int pad = (int)(rng() % 3), bit = (int)(rng() % (pad ? 16 : 10));
+        if (free[pad][bit] > at) continue;   // (the finger is still on it)
+        const double off = at + dice(60, 140);
+        changes.push_back({at, pad, bit, true});
+        changes.push_back({off, pad, bit, false});
+        free[pad][bit] = off + 60;
+        at += dice(40, 110);
+        ++n;
+    }
+    std::sort(changes.begin(), changes.end(), [](const Change& a, const Change& b) { return a.at < b.at; });
+    app::Ui ui;
+    board::input.init();
+    for (const double end = at + 1000; now < end;) {
+        board::input.poll(ui);
+        until(now + pass);
+    }
+    return (int)std::count_if(ui.heard.begin(), ui.heard.end(), [](const auto& k) { return k.down; });
+}
 }   // namespace
 
 int main() {
@@ -157,6 +188,19 @@ int main() {
                     "FAIL: taps of %.0f ms (bounce %.0f) in passes of %.0f ms: of 200, %d are not a press and a release, %d are more than one tap\n",
                     held, bounce, pass, l.unheard, l.doubled);
             }
+    // Slow passes, as when a song loads: a pad is read at once, not a pass after its key spoke. At 80 ms a finger may
+    // be down and up between two reads.
+    struct Pace {
+        double pass;
+        int least;
+    };
+    for (const Pace p : {Pace{1, 1000}, Pace{12, 1000}, Pace{42, 1000}, Pace{80, 970}}) {
+        const int heard = roll(p.pass);
+        if (heard >= p.least) continue;
+        ++fails;
+        printf("FAIL: a fast roll in passes of %.0f ms: %d of 1,000 presses heard, %d wanted\n", p.pass, heard,
+               p.least);
+    }
     // An edge that got lost: the line itself says that a pad must be read, long before the sweep.
     deaf = true;
     for (const double pass : {1.0, 8.0}) {

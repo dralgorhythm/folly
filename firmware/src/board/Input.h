@@ -56,6 +56,7 @@ class PadStamp {
         uint32_t none = 0;
         return at_.compare_exchange_strong(none, now | 1u, std::memory_order_relaxed);
     }
+    uint32_t peek() const { return at_.load(std::memory_order_relaxed); }   // main loop: 0, or the edge that waits
     uint32_t take(uint32_t now) {   // main loop, just before the read; now, when no interrupt asked for it
         const uint32_t t = at_.exchange(0, std::memory_order_relaxed);
         return t ? t : now;
