@@ -380,6 +380,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         gS->views = ViewTour(gRun->scene == SessionScene::Engines    ? ViewTour::Engines
                                  : gRun->scene == SessionScene::Song ? ViewTour::Live
                                                                      : ViewTour::Views);
+        if (gRun->scene == SessionScene::Song) board::playLiveSong(*ui, *project, transport);
         if (gRun->parts != SessionParts::None)
             gS->parts.begin((PartTour::Kind)((int)gRun->parts - (int)SessionParts::Songs), gRun->first);
 #if DBOY_RECOVERY_DRILL
@@ -492,7 +493,7 @@ bool sessionScene() {
         case SessionScene::Views: makeViewsScene(*project); break;
         case SessionScene::Engines: makeEnginesScene(*project); break;
         case SessionScene::AtOnce: makeAtOnceScene(*project); break;
-        case SessionScene::Song: makeLiveScene(*project); break;
+        case SessionScene::Song: app::makeDemo(*project); break;   // playLiveSong once it runs
     }
     return true;
 }
