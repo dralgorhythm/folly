@@ -555,15 +555,14 @@ class Temp {
         uint8_t* p = reinterpret_cast<uint8_t*>(&pj);
         bool held, mayMove;
         uint32_t smp, g0;
-        uint8_t replaced;
         for (;;) {
-            replaced = log_.replaced;
+            replaced_ = log_.replaced;
             held = log_.held && (pedal || !log_.pedal);
             smp = tempKinds(pj);   // (as the turn found them: a turn that changes an engine moves the guard, and stays)
             mayMove = held && !pedal;   // (the pedal writes the values it holds and no other)
             g0 = mayMove ? guardHash(pj, gi, smp) : 0;
             const AudioHold hold(engine_);
-            if (log_.replaced != replaced) continue;   // (a kit landed while the guard was hashed: again, on that kit)
+            if (log_.replaced != replaced_) continue;   // (a kit landed while the guard was hashed: again, on that kit)
             cardsWere_ = cards_;
             size_t k = 0;
             tempScope(gi, smp, [&](size_t off, size_t len, int, bool) {
@@ -577,7 +576,7 @@ class Temp {
         const AudioHold hold(engine_);
         // a kit, a lane's sound or a song landed inside the turn: `before_` is what went, so nothing here is the turn's
         // to keep or to undo
-        if (log_.replaced != replaced) return held ? Setup : Off;
+        if (log_.replaced != replaced_) return held ? Setup : Off;
         const bool came = cards_.moved != cardsWere_.moved;
         if (came) cardsCame(pj, gi, smp, held);
         if (!held) return Off;
@@ -624,9 +623,12 @@ class Temp {
         return Taken;
     }
 
-    // The values in the scope the last turn moved (held or not): fn(edit), its `home` the value before the turn.
+    // The values in the scope the last turn moved (held or not): fn(edit), its `home` the value before the turn, with
+    // the audio held. None if a kit, a lane's sound or a song has landed since: what differs is the landing's.
     template <class Fn>
     DBOY_COLD void eachMoved(const Project& pj, int gi, Fn&& fn) const {
+        const AudioHold hold(engine_);
+        if (log_.replaced != replaced_) return;
         const uint8_t* p = reinterpret_cast<const uint8_t*>(&pj);
         size_t k = 0;
         tempRanges(
@@ -775,6 +777,7 @@ class Temp {
     EngineControl& engine_;
     CardTable cardsWere_;
     uint8_t before_[kTempScopeBytes];   // the scope, and the cards, as a turn found them
+    uint8_t replaced_ = 0;              // TempLog::replaced, then
 };
 
 }   // namespace app
