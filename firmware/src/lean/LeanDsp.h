@@ -77,7 +77,11 @@ inline float fastTanPi(float u) {
     return s / c;
 }
 
-// Coefficients are set per control block and ramped across it.
+// For a loop whose next sample waits for this one's sums, as a filter's: the M7 waits longer for a fused multiply-add
+// than for the two apart (PRISM's low pass, 16 samples on a card: 701 cycles fused, 524 apart).
+#define DBOY_UNFUSED __attribute__((optimize("O2", "fp-contract=off")))
+
+// Filters. Coefficients are set per control block and ramped across it.
 struct SvfCoef {
     float a1, a2, a3, k;
 };
@@ -92,19 +96,22 @@ inline SvfCoef svfCoef(float cutoffHz, float q, float sr) {
 
 struct Svf {
     float ic1 = 0.0f, ic2 = 0.0f;
-    // mode: 0 LP, 1 BP, 2 HP, 3 notch
-    inline float tick(float x, const SvfCoef& c, int mode) {
-        const float v3 = x - ic2;
-        const float v1 = c.a1 * ic1 + c.a2 * v3;
-        const float v2 = ic2 + c.a2 * ic1 + c.a3 * v3;
+};
+
+// The filter over a run of samples. mode: 0 low pass, 1 band pass (gain Q at the cutoff), 2 high pass
+struct SvfRun {
+    const float a1, a2, a3, k;
+    float ic1, ic2;
+    SvfRun(const Svf& f, const SvfCoef& c) : a1(c.a1), a2(c.a2), a3(c.a3), k(c.k), ic1(f.ic1), ic2(f.ic2) {}
+    inline float tick(float x, int mode) {
+        const float v3 = x - ic2, v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
         ic1 = 2.0f * v1 - ic1;
         ic2 = 2.0f * v2 - ic2;
-        switch (mode) {
-            case 0: return v2;
-            case 1: return v1;   // gain Q at the cutoff
-            case 2: return x - c.k * v1 - v2;
-            default: return x - c.k * v1;
-        }
+        return mode == 0 ? v2 : mode == 1 ? v1 : x - k * v1 - v2;
+    }
+    void keep(Svf& f) const {
+        f.ic1 = ic1;
+        f.ic2 = ic2;
     }
 };
 
