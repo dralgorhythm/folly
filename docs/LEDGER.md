@@ -152,7 +152,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.reverb.size | 6215 | the same, SIZE turning without a pause |
 | fx.duck | 765 | one ducked fader, a start in every block |
 | fx.pump | 1756 | PUMP with FOLLOW up, and one ducked fader |
-| fx.punch | 2475 | PUNCH: its filter in stereo, half way down |
+| fx.punch | 2265 | PUNCH: its filter in stereo, half way down |
 | fx.punch.rec | 1010 | PUNCH holding REPEAT at the centre: it records the mix |
 | fx.punch.repeat | 1493 | REPEAT looping a sixteenth |
 | fx.punch.stop | 3643 | TAPE stopping over a half note |
@@ -195,7 +195,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.strip | 1600 | a lane's LOW, MID, HIGH and COMP, all off their 0 |
 | fx.strip.cut | 1220 | a lane's LOW CUT alone, stereo |
 | fx.strip.wide | 598 | a lane's WIDTH alone |
-| fx.grit | 2296 | the mix's DRIVE, BITS and RATE, all up |
+| fx.grit | 2151 | the mix's DRIVE, BITS and RATE, all up |
 | fx.comp | 1902 | COMP, -18 dB, 4:1 |
 | fx.amp | 8503 | FxAmp, crunch, drive 0.5 |
 | fx.amp.first | 13998 | AMP's first block after a reset or a change of model |
@@ -204,8 +204,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | pool.tailrung | 24152 | 24 quiet voices ranked and two ended; worst block |
 | engine.drum.snare | 3486 | SNARE, one voice struck every 64 blocks |
 | engine.drum.kick | 2589 | KICK, as above |
-| colour.busy | 1981 | COLOUR on a mono lane: filter, envelope, drive |
-| colour.drift | 2383 | the same with DRIFT at full |
+| colour.busy | 1735 | COLOUR on a mono lane: filter, envelope, drive |
+| colour.drift | 2191 | the same with DRIFT at full |
 | colour.locks | 1896 | FILTER and PAN locks on ten lanes in one block |
 | world.fireflies | 5054 | Flams, 8 flies: one tick |
 | world.transport | 208 | the clock, ENERGY 64: one tick |
@@ -270,7 +270,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | mover.notes | 25421 | one PRISM lane, six notes, two movers on EACH NOTE |
 | mover.chord | 23479 | the same six struck at once |
 | lane.slide | 24875 | those six, each on a glide of its own |
-| mover.colour | 28923 | FILTER, LEVEL and PAN of ten lanes on movers |
+| mover.colour | 26883 | FILTER, LEVEL and PAN of ten lanes on movers |
 | song.land | 9867 | the interrupt's half of a plain song change |
 | song.land.most | 39732 | the same with every map, phrase, step and lock in use |
 | song.land.ground | 27635 | the same without a card on the first slot |

@@ -88,6 +88,7 @@
 *(.text._ZN4lean3addEPfS0_PKfffi)
 *(.text._ZN4lean5glideEPfS0_PKfS2_ffffi)
 *(.text._ZN4lean5scaleEPffi)
+*(.text._ZN4lean3svfERNS_3SvfERKNS_7SvfCoefEiPKfPfi)
 *(.text._ZN5audio10Instrument10countStartEmmb)
 *(.text._ZN5audio10Instrument10spentUnitsEifPf)
 *(.text._ZN5audio10Instrument10stampBlockEv)
