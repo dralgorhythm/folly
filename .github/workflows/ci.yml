@@ -95,7 +95,7 @@ jobs:
 
       # what the sound benches answered for main's last run (tools/kept.py); the nightly run measures every sound
       - uses: actions/cache/restore@v6
-        if: matrix.part != 'gate-2' && github.event_name != 'schedule'
+        if: (matrix.part == 'rest' || matrix.part == 'measure') && github.event_name != 'schedule'
         with: { path: .kept, key: "kept-main-${{ steps.image.outputs.version }}-${{ github.sha }}", restore-keys: "kept-main-${{ steps.image.outputs.version }}-" }
       - name: Quick checks
         env:

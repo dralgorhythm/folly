@@ -4,7 +4,7 @@
     {"id": 1, "key": "S01", "suit": "starter", "name": "Porch Light", "pack": "attic",
      "line": "Something blinks out in the yard.",
      "plain": "Fireflies blink on a thumb piano over a porch beat. 100 BPM.",
-     "brief": {"bpm": 100, "swing": "light", "world_a": "Fireflies", "world_b": null, "loud": -25.5, "energy": "mid", "poles": "Dust + Haunt", "kit": 1, "card_kit": "ATTIC TAPES", "key": "D", "scale": "DORIAN", "progression": {"chords": ["i", "IV"], "rate": 2, "stack": 1}, "bars": 4, "a": {"preset": "Scattered"},
+     "brief": {"bpm": 100, "swing": "light", "world_a": "Fireflies", "world_b": null, "loud": -25.25, "energy": "mid", "poles": "Dust + Haunt", "kit": 1, "card_kit": "ATTIC TAPES", "key": "D", "scale": "DORIAN", "progression": {"chords": ["i", "IV"], "rate": 2, "stack": 1}, "bars": 4, "a": {"preset": "Scattered"},
                "hand": ["M01", "D04", "M09", "M17", "D12"],
                "lanes": [
                  {"hits": "X.....x.X..xx.xx", "len": 16, "when": "......+.-..+!.!!", "level": -29, "bare": -8},
@@ -235,7 +235,7 @@
     {"id": 11, "key": "S11", "suit": "starter", "name": "Two Weathers", "pack": "weather",
      "line": "A storm on the left, still air on the right.",
      "plain": "Aftershock rolls the toms, Fireflies blink on the hats. 124 BPM.",
-     "brief": {"bpm": 124, "swing": "none", "world_a": "Aftershock", "world_b": "Fireflies", "loud": -23.5, "energy": "high", "poles": "Glitch + Haunt", "kit": 11, "card_kit": "TWO TENTS", "key": "A#", "scale": "MINOR", "progression": {"chords": ["i", "III", "iv", "VI"], "rate": 1, "stack": 1, "spread": 2, "wander": 20}, "bars": 4, "a": {"preset": "Seismic", "mischief": 45, "hear": 2}, "b": {"preset": "Locked"},
+     "brief": {"bpm": 124, "swing": "none", "world_a": "Aftershock", "world_b": "Fireflies", "loud": -23.25, "energy": "high", "poles": "Glitch + Haunt", "kit": 11, "card_kit": "TWO TENTS", "key": "A#", "scale": "MINOR", "progression": {"chords": ["i", "III", "iv", "VI"], "rate": 1, "stack": 1, "spread": 2, "wander": 20}, "bars": 4, "a": {"preset": "Seismic", "mischief": 45, "hear": 2}, "b": {"preset": "Locked"},
                "hand": ["D04", "M14", "M16", "D09", "M04"],
                "lanes": [
                  {"hits": "X..x..x.x.X..x..X..x..x.x.X..xyz", "len": 32, "when": "...+..-.!.-..+.....+..-.!.-..+--", "accent": -30, "level": -20, "bare": -10},
@@ -263,7 +263,7 @@
     {"id": 12, "key": "S12", "suit": "starter", "name": "Hall of Echoes", "pack": "weather",
      "line": "Every clap comes back a little smaller.",
      "plain": "Aftershock answers claps. THIN rests the break's hats. 96 BPM.",
-     "brief": {"bpm": 96, "swing": "medium", "world_a": "Aftershock", "world_b": null, "loud": -23.5, "energy": "mid", "poles": "Dust + Haunt", "kit": 12, "card_kit": "BRASS PARADE", "key": "C#", "scale": "MINOR", "progression": {"chords": ["i", "VII", "VI", "V*"], "rate": 1, "wander": 15}, "bars": 4, "a": {"preset": "Corridor", "mischief": 45, "hear": 2},
+     "brief": {"bpm": 96, "swing": "medium", "world_a": "Aftershock", "world_b": null, "loud": -23.25, "energy": "mid", "poles": "Dust + Haunt", "kit": 12, "card_kit": "BRASS PARADE", "key": "C#", "scale": "MINOR", "progression": {"chords": ["i", "VII", "VI", "V*"], "rate": 1, "wander": 15}, "bars": 4, "a": {"preset": "Corridor", "mischief": 45, "hear": 2},
                "hand": ["M05", "M10", "D10", "M17", "M03"],
                "lanes": [
                  {"hits": "X..x......x.x.", "len": 14, "when": "...-......-.-.", "level": -7, "bare": 0},
@@ -626,7 +626,7 @@
     {"id": 62, "key": "S19", "suit": "starter", "name": "Platform Two", "pack": "workbench",
      "line": "Mind the gap. It minds you back.",
      "plain": "Traffic plays the wood, Fireflies the hats. 130 BPM, swung.",
-     "brief": {"bpm": 130, "swing": "heavy", "world_a": "Traffic", "a": {"preset": "Market Day"}, "world_b": "Fireflies", "b": {"preset": "Pendulum"}, "loud": -25.5, "energy": "mid", "poles": "none", "kit": 4, "card_kit": "LATE TRAIN", "key": "G#", "scale": "MINOR", "progression": {"chords": ["i", "VI", "iv", "v"], "rate": 1}, "bars": 4,
+     "brief": {"bpm": 130, "swing": "heavy", "world_a": "Traffic", "a": {"preset": "Market Day"}, "world_b": "Fireflies", "b": {"preset": "Pendulum"}, "loud": -25.25, "energy": "mid", "poles": "none", "kit": 4, "card_kit": "LATE TRAIN", "key": "G#", "scale": "MINOR", "progression": {"chords": ["i", "VI", "iv", "v"], "rate": 1}, "bars": 4,
                "hand": ["M28", "M27", "D13", "M12", "D05"],
                "lanes": [
                  {"hits": "X.........x.....X.....x...x.....", "len": 32, "when": "..........-...........-...-.....", "level": -44, "bare": -6},
@@ -789,7 +789,7 @@
     {"id": 68, "key": "S25", "suit": "starter", "name": "Kite Season", "pack": "weather",
      "line": "Let out more string.",
      "plain": "Every lane drifts by itself. Constellation on mallets. 112 BPM.",
-     "brief": {"bpm": 112, "swing": "light", "world_a": "Constellation", "a": {"preset": "Lodges", "mischief": 25}, "world_b": null, "loud": -23.5, "energy": "mid", "poles": "Dust + Haunt", "kit": 1, "card_kit": "KITE SHED", "key": "D", "scale": "MINOR", "progression": {"chords": ["VI", "III", "VII", "i"], "rate": 1, "stack": 2}, "bars": 4, "hand": ["M06", "M23", "M16", "M18", "D13"],
+     "brief": {"bpm": 112, "swing": "light", "world_a": "Constellation", "a": {"preset": "Lodges", "mischief": 25}, "world_b": null, "loud": -23.25, "energy": "mid", "poles": "Dust + Haunt", "kit": 1, "card_kit": "KITE SHED", "key": "D", "scale": "MINOR", "progression": {"chords": ["VI", "III", "VII", "i"], "rate": 1, "stack": 2}, "bars": 4, "hand": ["M06", "M23", "M16", "M18", "D13"],
                "lanes": [
                  {"hits": "X...X.x.X...X.xxX...X.x.X.xxX.yx", "len": 32, "when": "-...-.+.-...-.!!-...-.+.-.!!-.-!", "level": -34, "bare": -32},
                  {"hits": "..o.X..o.oo.X.oo..o.X..o.oo.X.xx", "len": 32, "level": -16, "bare": -2, "when": "..!....+.!!....+..!....+.!!...!.", "lean": 2},
@@ -807,7 +807,7 @@
     {"id": 69, "key": "S26", "suit": "starter", "name": "Lemon Soda", "pack": "rink",
      "line": "Shake it first.",
      "plain": "Synth-pop that skips, in A major, with Tombola. 148 BPM.",
-     "brief": {"bpm": 148, "swing": "none", "world_a": "Tombola", "a": {"preset": "Rattle", "mischief": 30}, "world_b": null, "loud": -22.5, "energy": "mid", "poles": "Glitch + Dust", "kit": 5, "card_kit": "HEXAGON HEART", "key": "A", "scale": "MAJOR", "progression": {"chords": ["I", "V", "vi", "IV"], "rate": 1}, "bars": 4, "hand": ["M07", "M23", "M16", "M18", "D13"],
+     "brief": {"bpm": 148, "swing": "none", "world_a": "Tombola", "a": {"preset": "Rattle", "mischief": 30}, "world_b": null, "loud": -22.25, "energy": "mid", "poles": "Glitch + Dust", "kit": 5, "card_kit": "HEXAGON HEART", "key": "A", "scale": "MAJOR", "progression": {"chords": ["I", "V", "vi", "IV"], "rate": 1}, "bars": 4, "hand": ["M07", "M23", "M16", "M18", "D13"],
                "lanes": [
                  {"hits": "X...X...X...X.x.X...X...X..xX.z.", "len": 32, "when": "-...-...-...-.+.-...-...-..!-.-.", "bare": -43, "level": 5},
                  {"hits": "....X..o....X.o.....X..o.o..X.zz", "len": 32, "when": ".......+......+........-.!....--", "bare": -21, "level": -48, "lean": 2},
@@ -905,7 +905,7 @@
     {"id": 74, "key": "S31", "suit": "starter", "name": "Second Hand", "pack": "attic",
      "line": "Somebody's Sunday, cut to fit.",
      "plain": "Strings and piano records, cut up. 94 BPM.",
-     "brief": {"bpm": 94, "swing": "none", "world_a": null, "world_b": null, "loud": -22.5, "energy": "mid", "poles": "none", "kit": 1, "card_kit": "SPINNING HORN", "key": "F", "scale": "MAJOR", "progression": {"chords": ["I"], "rate": 1}, "bars": 4, "hand": ["M18", "M14", "M23", "M13", "D01"],
+     "brief": {"bpm": 94, "swing": "none", "world_a": null, "world_b": null, "loud": -22.25, "energy": "mid", "poles": "none", "kit": 1, "card_kit": "SPINNING HORN", "key": "F", "scale": "MAJOR", "progression": {"chords": ["I"], "rate": 1}, "bars": 4, "hand": ["M18", "M14", "M23", "M13", "D01"],
                "lanes": [
                  {"hits": "X.....x...x.....X.....x...x...z.", "len": 32, "when": "-.....+...!.....-.....+...!...!.", "lean": 0, "level": 43, "bare": 54},
                  {"hits": "....X.......X.......X.......X.yz", "len": 32, "when": "....-.......-.......-.......-.+!", "lean": 2, "level": 2, "bare": 17},
@@ -953,7 +953,7 @@
     {"id": 76, "key": "S33", "suit": "starter", "name": "Depot Cat", "pack": "rink",
      "line": "It knows every stop and pays for none.",
      "plain": "Switchyard swaps the beats of kick, snare and hat. 122 BPM.",
-     "brief": {"bpm": 122, "swing": "none", "world_a": "Switchyard", "a": {"preset": "Shift Change"}, "world_b": null, "loud": -23.5, "energy": "mid", "poles": "Haunt + Dust", "kit": 1, "card_kit": "TROLLEY BELL", "key": "G", "scale": "LYDIAN", "progression": {"chords": ["I", "II", "vii", "iii"], "rate": 1}, "bars": 4,
+     "brief": {"bpm": 122, "swing": "none", "world_a": "Switchyard", "a": {"preset": "Shift Change"}, "world_b": null, "loud": -23.25, "energy": "mid", "poles": "Haunt + Dust", "kit": 1, "card_kit": "TROLLEY BELL", "key": "G", "scale": "LYDIAN", "progression": {"chords": ["I", "II", "vii", "iii"], "rate": 1}, "bars": 4,
                "hand": ["D06", "M20", "M23", "M18", "M16"],
                "lanes": [
                  {"aboard": "A", "hits": "X...x.x.x..xx.xx", "len": 16, "when": "....-.+.-..+-.!!", "level": -3, "bare": 2},

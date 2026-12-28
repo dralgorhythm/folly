@@ -18,6 +18,7 @@ DOCS = re.compile(r"^(research/|\.claude/|docs/|LICENSE)|\.md$")
 GATED = ("docs/LEDGER.md", "docs/CONTROLS.md", "docs/KEYMAP.md", "docs/keymap.html", "docs/SCREENS.md", "docs/INSTALL.txt", "docs/VERSION.txt", "web/manual/manual.md")
 
 GATE = ["gate-1", "gate-2"]  # what a pull request waits for, on two machines
+SOUNDS = ["content/engines", "content/kits", "content/packs"]  # and every sound measured, on a third
 # every job runs again when CI itself changes
 CI = [".github/workflows/ci.yml", "tools/ci_changes.py", "tools/ci_apt.sh"]
 # What each costly job builds or reads. "!" drops a path under an earlier entry.
@@ -58,6 +59,8 @@ def needs(event, changed):
     out.update({job: any(touches(f, spec + CI) for f in changed) for job, spec in JOBS.items()})
     out["costs"] = [part for part, files in COSTS.items() if pr and any(under(f, files) for f in changed)]
     if pr:
+        if any(under(f, SOUNDS) for f in changed):
+            out["parts"] = GATE + ["measure"]
         out["web"] = any(under(f, WEB_EDITED) for f in changed)
     return out
 
@@ -67,6 +70,7 @@ def self_test():
     assert needs("push", ["docs/NOTES.md", "tools/README.md", "firmware/README.md"]) == none
     assert needs("pull_request", ["docs/LEDGER.md"]) == {"parts": GATE, "arm": True, "costs": [], "web": False}
     assert needs("pull_request", ["docs/INSTALL.txt"])["parts"] == GATE and needs("pull_request", ["content/engines/presets.json"])["costs"] == ["kits"]
+    assert needs("pull_request", ["content/kits/card.json"])["parts"] == GATE + ["measure"]
     assert needs("pull_request", ["content/deck/cards.json"])["costs"] == ["starters"] and needs("push", ["content/kits/card.json"])["arm"] and needs("push", ["content/kits/card.json"])["costs"] == []
     assert needs("pull_request", ["web/manual/manual.md"])["parts"] == GATE
     assert needs("pull_request", ["firmware/src/app/Ui.cpp"]) == {"parts": GATE, "arm": True, "costs": [], "web": False}
