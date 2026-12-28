@@ -8,7 +8,7 @@ Folly is a modified version of Nemesis.
 
 Copyright (C) 2026 Ulf Sandfrost
 
-Nemesis beta 2 was imported on 2026-12-15 and has been changed since. You can redistribute it and change it under the GNU General Public License, version 3 or any later version, published by the Free Software Foundation. The full text is in COPYING.txt. Without warranty: see the licence. The source code is at https://github.com/dralgorhythm/drumboy-nemesis, whose history records every change and its date.
+Nemesis beta 2 was imported on 2026-12-15 and has been changed since. You can redistribute it and change it under the GNU General Public License, version 3 or any later version, published by the Free Software Foundation. The full text is in COPYING.txt. Without warranty: see the licence. The source code is at https://github.com/dralgorhythm/folly, whose history records every change and its date.
 
 The parts below keep their own licences.
 

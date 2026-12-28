@@ -18,7 +18,7 @@ Nemesis beta 2 was imported into this project on 15 December 2026 and has been c
 - Where a break in PIT, VAULT, BARN or HAZE plays like a person, it is one: the drummers of the **Groove MIDI Dataset**, from **Google Magenta**.
 
 ### Licence
-Folly is free software: you can redistribute it and change it under the terms of the GNU General Public License, version 3 or any later version, published by the Free Software Foundation. It comes with no warranty of any kind. The source code is at [github.com/dralgorhythm/drumboy-nemesis](https://github.com/dralgorhythm/drumboy-nemesis).
+Folly is free software: you can redistribute it and change it under the terms of the GNU General Public License, version 3 or any later version, published by the Free Software Foundation. It comes with no warranty of any kind. The source code is at [github.com/dralgorhythm/folly](https://github.com/dralgorhythm/folly).
 
 The parts below keep their own licences. The full texts are in [LICENSES.txt](LICENSES.txt), which is also in the install package.
 

@@ -12,7 +12,7 @@ A fork's pull request runs its own copy of the workflow and may upload any name,
 """
 import json, os, subprocess, sys
 
-REPO = os.environ.get("GITHUB_REPOSITORY", "dralgorhythm/drumboy-nemesis")
+REPO = os.environ.get("GITHUB_REPOSITORY", "dralgorhythm/folly")
 
 
 def own(artifact):
