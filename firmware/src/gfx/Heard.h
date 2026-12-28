@@ -3,10 +3,19 @@
 
 #include "gfx/Spectrum.h"
 
-// A lane's spectrum now (up at once, down softly), the quiet shape that stays between its hits, and about a second of
-// its past. It lives in the pages' scratch (gWaves, gPictureVoice): another page, or another lane, starts it again.
 namespace gfx {
 
+// Whether a page has just opened, and the time since its last picture, ms: all a scene needs that draws its effect's
+// own levels and not the spectrum. It takes the pages' scratch, as Heard does: another page, or another lane, starts
+// again.
+struct Since {
+    bool opened;
+    float dtMs;
+};
+Since since(uint32_t key, uint32_t nowMs, bool arrives);
+
+// A lane's spectrum now (up at once, down softly), the quiet shape that stays between its hits, and about a second of
+// its past. It lives in the pages' scratch (gWaves, gPictureVoice): another page, or another lane, starts it again.
 class Heard {
    public:
     static constexpr int kSpan = 80, kEveryMs = 66, kKept = 16;   // the past: columns a row, a row's time, rows
