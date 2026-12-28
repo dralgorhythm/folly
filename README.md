@@ -2,13 +2,13 @@
 
 <h3 align="center">A drum machine that plays small worlds.</h3>
 
-<p align="center">Free, open source firmware for the <a href="https://github.com/Randomwaves/Drumboy-Pro">Drumboy Pro</a>.<br>Ten lanes, played by hand, by steps, or by worlds with rules of their own.</p>
+<p align="center">Free, open source firmware for the <a href="https://github.com/Randomwaves/Drumboy-Pro">Drumboy Pro</a>, a groovebox with ten lanes, eight knobs and a screen.<br>Play it by hand, by steps, or let a world play it for you.</p>
 
-<p align="center"><b><a href="#put-it-on-yours">Put it on yours</a></b> &nbsp;&nbsp;&nbsp; <b><a href="#add-one">Add a world</a></b></p>
+<p align="center"><b><a href="#play-it-in-your-browser">Play it</a></b> &nbsp;&nbsp;&nbsp; <b><a href="#put-it-on-a-drumboy">Put it on a Drumboy</a></b> &nbsp;&nbsp;&nbsp; <b><a href="#add-to-it">Add to it</a></b></p>
 
 ## Worlds
 
-A world is a neighbour with one habit. It runs by itself, and what happens there is your rhythm. When a grain topples, a bell swings or an owl answers, a lane plays. Switchyard has no notes of its own: it sends out the steps you wrote as trams, in another order.
+A world is a neighbour with one habit. It runs by itself, and what happens there is your rhythm: when a grain topples, a bell swings or an owl answers, a lane plays.
 
 <p align="center">
 <img src="docs/readme/world-owls.png" width="32%" alt="Owls: five owls in scarves on a barn beam">
@@ -29,7 +29,7 @@ Many of the rules are real ones: Kuramoto's oscillators, Omori's law of aftersho
 
 <p align="center"><img src="docs/readme/mix.gif" width="640" alt="The mix page as a paper theatre at sunset, watched by two cats. As its knobs turn, a green hill slides to one side, mist rolls in, and the hills move with the music."></p>
 
-This is the mix. The lane you picked is the hill in front, and the other nine are one far ridge. PAN leans your hill to one side, REVERB brings in the mist, and with PUMP it bows each time the kick comes.
+This is the mix. Your lane is the hill in front: PAN leans it to one side, REVERB brings in the mist, and with PUMP it bows each time the kick comes.
 
 ## What you can do with it
 
@@ -44,49 +44,44 @@ This is the mix. The lane you picked is the hill in front, and the other nine ar
 | **Change your mind** | Undo, up to 256 moves back. |
 | **Take it with you** | One WAV, a stem for each lane, or MIDI. |
 
-## Put it on yours
+## Play it in your browser
 
-Not yet: the first release isn't out. It will be a folder and a file for your SD card, with a manual and a version you can play in the browser. Until then this is where it gets made, and `main` changes every day.
-
-Songs and drumkits made with the original firmware won't open in Folly. They stay on the card, and your samples work in both.
-
-## Under the hood
-
-The same C++ runs on the board and, as WebAssembly, in the browser. The board makes sound 32 samples at a time, so everything you hear is worked out in 0.73 milliseconds or it is late.
-
-| Measured on the board | Before | Now |
-|---|---:|---:|
-| Late blocks in a minute, every song knob and the pedal turning at once | 1,925 | 0 |
-| The demo song's share of the processor, average | 31.8% | 24.8% |
-| The reverb's share of the processor | 11.6% | 4.7% |
-
-"Before" is mostly our own earlier work.
-
-You don't need a Drumboy to work on it. The tests play whole songs, turn the knobs and film the screens on your computer. With CMake, a C++17 compiler, zlib and Python 3 ([the rest of setting up](docs/CHANGING.md)):
+You don't need a Drumboy. The browser runs the same C++ as the instrument. On Linux or macOS, with git, CMake, a C++17 compiler, zlib, Node and Python 3:
 
 ```sh
-cmake -S tests -B tests/build && cmake --build tests/build -j4
-python3 tools/run_tests.py tests/build -j4
+tools/ci_emsdk.sh && . .emsdk/emsdk_env.sh      # the WebAssembly compiler, kept in .emsdk
+emcmake cmake -S web -B build-web && cmake --build build-web -j4
+python3 web/tools/make_data.py                  # the sounds
+python3 web/serve.py
 ```
 
-## Add one
+Then open <http://localhost:8765/online.html>. The manual is beside it, at <http://localhost:8765/manual.html>.
 
-Worlds, engines, effects, Starters, cards, kits and presets are all open collections. A new world is its rules, its drawing and one line in a list: the clock comes in, your rules run, hits go out.
+## Put it on a Drumboy
 
-**[How Folly is put together](docs/ARCHITECTURE.md)** shows the way round the code. **[How to add one](docs/CHANGING.md)** says what to edit for each kind, and which test tells you it is right. [CONTRIBUTING](CONTRIBUTING.md) says what we can take.
+The first release isn't out yet. It will be a zip to copy to your SD card, and the original firmware goes back on the same way.
 
-<details>
-<summary>More for builders</summary>
+To try it sooner, make that zip yourself with the [Arm GNU toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads), and follow the `INSTALL.txt` inside. Copy your whole card to a computer first.
 
-- `tools/check_all.sh` runs everything: the host tests, the ARM build, and the website in headless Chrome.
-- [How a change goes in](docs/WORKFLOW.md), and [how a release is made](docs/RELEASE.md).
-- [Flashing a board](docs/BOARD_TESTING.md), and [what to look at when a layer fails](docs/BRINGUP.md).
-- [What it may cost](docs/PERFORMANCE.md), in time and memory.
+```sh
+ARM_GNU_ROOT=/path/to/arm-gnu-toolchain tools/make_install_zip.sh folly.zip
+```
 
-</details>
+Your samples work in both. Songs and kits made with the original firmware stay on the card, but don't open in Folly.
 
-## Thanks, and the licence
+## Add to it
 
-Folly is based on Nemesis by Ulf Sandfrost, and is free software under the [GNU GPL, version 3 or later](LICENSE). Parts by other people keep [their own licences](THIRD_PARTY_NOTICES.md). It comes with no warranty of any kind, so keep a copy of your card.
+Worlds, engines, effects, Starters, cards, kits and presets are all open collections. A new world is its rules, its drawing and a line in a list. A Starter or a kit needs no C++ at all.
+
+- **[Contributing](CONTRIBUTING.md)**: what to bring, and what we can take.
+- **[How Folly is put together](docs/ARCHITECTURE.md)**: the way round the code.
+- **[Changing one thing](docs/CHANGING.md)**: what to edit, and which test says it is right.
+- **[All the docs](docs/README.md)**: the panel, the sound, the pictures, the board.
+
+Something broken? [Open an issue](../../issues/new/choose).
+
+## Licence
+
+Folly is free software under the [GNU GPL, version 3 or later](LICENSE), and comes with no warranty. It is based on Nemesis by Ulf Sandfrost, and [parts by other people](THIRD_PARTY_NOTICES.md) keep their own licences.
 
 It is an independent project, not made or supported by Randomwaves, who make the Drumboy Pro.
