@@ -108,9 +108,10 @@ constexpr uint32_t kDiagAfterMs = 4000;   // after a STOP, and after the work is
 // redraw (52-80 ms) would hold the keys and knobs. At 4 ms passes run 6-8 ms. A variable: a board session sets it per
 // run.
 uint32_t gLcdPassUs = 4000;
-// A longer picture goes as several of at most about this long (Lcd::pictureUs): under the 33 ms limit by one pass of
-// this loop.
-constexpr uint32_t kPictureUs = 29000;
+// A longer picture goes as several of at most about this long (Lcd::pictureUs). Longer than the 33 ms between two: a
+// moving wave made of strips of two pictures looks torn, one picture that comes 10 ms late doesn't. What is cut is
+// another World's whole scene.
+constexpr uint32_t kPictureUs = 42000;
 alignas(8) static uint8_t frameArena[gfx::kFrameArenaBytes];   // one frame's display list
 
 // The moon's phase comes from what RAM_D3 powered up with: not cleared at start, and stepped so a reset shows another

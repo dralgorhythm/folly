@@ -329,8 +329,10 @@ static void testStill() {
                 ring[i] = (int16_t)(9000.0 * (sin(w) + 0.4 * sin(2.0 * w)));
             }
             t.hear(ring, 0, 33.0f);
+            int16_t y[kWidth];
+            t.across(y, 10000.0f);
             for (int i = 0; i < Trace::kPoints; ++i) {
-                const float v = t.at(i * 5);
+                const float v = (float)y[i * 5] / 10000.0f;
                 if (p > 60) most = std::max(most, fabsf(v - was[i]));
                 was[i] = v;
             }
