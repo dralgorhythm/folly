@@ -16,9 +16,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let checks = 0, fails = 0;
 const ok = (c, m) => { ++checks; if (!c) { ++fails; console.log("FAIL", m); } };
 
-const port = 9800 + Math.floor(Math.random() * 150);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nemesis-site-"));
-const chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--disable-gpu", "--no-sandbox", `--remote-debugging-port=${port}`, `--user-data-dir=${tmp}/prof`, "--autoplay-policy=no-user-gesture-required", "--mute-audio", "--window-size=1400,950", "about:blank"], { stdio: "ignore" });
+let port, chrome;
+function start() {
+  port = 9800 + Math.floor(Math.random() * 150);
+  chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--disable-gpu", "--no-sandbox", `--remote-debugging-port=${port}`, `--user-data-dir=${tmp}/prof${port}`, "--autoplay-policy=no-user-gesture-required", "--mute-audio", "--window-size=1400,950", "about:blank"], { stdio: "ignore" });
+}
 let ws, id = 0;
 const pending = new Map(), problems = [], dialogs = [];
 let leavePage = true;
@@ -586,7 +589,7 @@ async function attach(id) {
   goto.was = null;   // (the script it runs first belongs to the tab before)
   tabId = id;
   ws = new WebSocket(`ws://127.0.0.1:${port}/devtools/page/${id}`);
-  await new Promise((r) => (ws.onopen = r));
+  await new Promise((r, no) => { ws.onopen = r; setTimeout(() => no(new Error("Chrome did not open its tab in 10 s")), 10000); });
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
     if (d.id && pending.has(d.id)) { const p = pending.get(d.id); pending.delete(d.id); d.error ? p.rej(new Error(JSON.stringify(d.error))) : p.res(d.result); }
@@ -604,15 +607,26 @@ async function freshTab() {
   await call("Target.closeTarget", { targetId: old });
 }
 
+// A cold Chrome on a CI runner can take well over 10 s to answer. One that has stood still at its start takes the connection and never answers: hence a
+// limit on each question.
+async function firstTab() {
+  const t0 = Date.now();
+  while (Date.now() - t0 < 30000 && chrome.exitCode === null) {
+    try {
+      const tab = (await (await fetch(`http://127.0.0.1:${port}/json`, { signal: AbortSignal.timeout(5000) })).json()).find((t) => t.type === "page");
+      if (tab) return attach(tab.id);
+    } catch {}
+    await sleep(200);
+  }
+  throw new Error(chrome.exitCode !== null ? `Chrome exited (${chrome.exitCode}) before its debug port opened` : `Chrome's debug port ${port} did not answer in 30 s`);
+}
+
 (async () => {
-  let targets;
-  // a cold Chrome on a fresh CI runner can take well over 10 s to open its debug port (PR #106): wait up to 30 s, and say which it was
-  for (let k = 0; k < 150 && chrome.exitCode === null; k++) { try { targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (targets.find((t) => t.type === "page")) break; } catch {} await sleep(200); }
-  const tab = targets?.find((t) => t.type === "page");
-  if (!tab) throw new Error(chrome.exitCode !== null ? `Chrome exited (${chrome.exitCode}) before its debug port opened` : `Chrome's debug port ${port} did not open in 30 s`);
-  await attach(tab.id);
+  start();
+  try { await firstTab(); } catch (e) { console.log(e.message + ": a fresh start"); chrome.kill("SIGKILL"); start(); await firstTab(); }
   for (const [name, fn] of [["start", startPage], ["online", onlinePage], ["lesson", lessonPage], ["kept", keptPage], ["hands", () => hands({ root, call, ev, ok, goto, viewport, freshTab })], ["export", exportPanel], ["install", installPage], ["manual", manualPage], ["credits", creditsPage]]) {
     if (only && only !== name) continue;
+    console.log("page: " + name);   // the last one named is where a run stood still
     try { await fn(); } catch (e) { ok(false, name + " page stopped: " + e.message); }
   }
   console.log(checks + " checks, " + fails + " failed");
