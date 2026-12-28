@@ -321,7 +321,7 @@ add_test(NAME screens_golden COMMAND screens_golden_test)
 add_executable(knock_page_test app/test_knock_page.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(knock_page_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(knock_page_test)
-target_compile_definitions(knock_page_test PRIVATE DBOY_ALL_PHRASES=1)
+target_compile_definitions(knock_page_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_KNOCK_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../content/KNOCK.TXT")
 target_compile_options(knock_page_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME knock_page COMMAND knock_page_test)
 

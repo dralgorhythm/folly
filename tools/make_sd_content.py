@@ -13,6 +13,7 @@
     FOLLY/KITS/*.KIT              the kits that play the sample packs
     FOLLY/PHRASES/*.PHR           the factory phrases not compiled in
     FOLLY/SAMPLES/<FOLDER>/*.wav  the sample packs' one-shots and their TAGS.TXT
+    FOLLY/KNOCK.TXT               the knock a new card's first start opens on (content/KNOCK.TXT; app/Knock.h)
     FOLLY/BD/SPLASH.NBD           the start-up picture's scenery (tools/art/splash.py)
     FOLLY/BD/bdNNNNN.nbd          a world's scenery, NNNNN its unit id in core/Id.h (tests/board/backdrops), or another
                                   picture's by its number in core/PictureId.h (content/art)
@@ -62,6 +63,7 @@ os.makedirs(f"{out}/FOLLY/PHRASES", exist_ok=True)
 for f in sorted(os.listdir(f"{ROOT}/content/made/phrases")):
     if f.upper().endswith(".PHR"):
         shutil.copy(f"{ROOT}/content/made/phrases/{f}", f"{out}/FOLLY/PHRASES/{f}")
+shutil.copy(f"{ROOT}/content/KNOCK.TXT", f"{out}/FOLLY/KNOCK.TXT")
 npacks = nsamples = 0
 banks = f"{ROOT}/content/data/banks/BANKS.NPK"
 baker = f"{ROOT}/tests/build/bake_banks"
