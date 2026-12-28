@@ -1,5 +1,7 @@
 // The evening shore (app/UiKnock.cpp), on the first start with a new card, which knocks and answers the lane keys.
 //   ctest --test-dir tests/build -R knock_page
+#include <fstream>
+#include <iterator>
 #include <set>
 
 #include "ScreenStates.h"
@@ -21,9 +23,14 @@ struct Heard {
     LiveHit hit;
 };
 
+// content/KNOCK.TXT, the one a release carries
+std::string shippedKnock() {
+    std::ifstream in(DBOY_KNOCK_FILE, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), {}};
+}
 void openPage(Rig& r) {
     r.sv.knock.clear();
-    r.sv.newKnock = "NEXT\n0 2 100\n450 2 100\n900 2 100\n";
+    r.sv.newKnock = shippedKnock();
     r.ui->readControllers();
 }
 std::vector<Heard> listen(Rig& r, uint32_t ms) {
@@ -206,6 +213,11 @@ void theFirstStart() {
         ok(r->sv.knock == "HEARD\n", "a new card has been started once");
         r->key(Key::Flt1);
         ok(!r->ui->onKnock(), "and the next key leaves");
+    }
+    {
+        auto r = start("", shippedKnock());
+        ok(r->ui->onKnock() && listen(*r, 2500).size() == 3, "the release's own is heard: three hits");
+        ok(!start("", "")->ui->onKnock(), "with none in the release, HOME");
     }
     for (const char* damaged :
          {"NEXT", "NEXT\n", "HELLO\n0 1 100\n", "HEARD\n0 1 100\n", "NEXT\n0 11 100\n", "NEXT\n0 0 100\n",

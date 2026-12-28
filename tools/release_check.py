@@ -81,6 +81,9 @@ def main():
     check(not beside, f"install: {', '.join(sorted(beside))} beside FOLLY")
     for need in ("FOLLY/PHRASES/", "FOLLY/PRESETS/", "FOLLY/KITS/", "FOLLY/BD/"):
         check(any(n.startswith(need) for n in names), f"install: no {need}")
+    # the files the firmware opens by name: without one it goes on and says nothing
+    for need in ("FOLLY/KNOCK.TXT", "FOLLY/KITS/ALTS.TXT", "FOLLY/PACKS/PRISM/BANKS.NPK", "FOLLY/BD/SPLASH.NBD"):
+        check(need in names, f"install: no {need}")
 
     for need in ("index.html", "credits.html", "manual.html", "drumboy.wasm", "fonts/OFL-Mansalva.txt", "fonts/OFL-Rosario.txt", "downloads/folly-manual.pdf", "downloads/folly-cheat-sheet.pdf", "downloads/folly-cheat-sheet-letter.pdf"):
         check(need in site.namelist(), f"site: no {need}")
