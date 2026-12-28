@@ -37,7 +37,8 @@ void open(Rig& r, int lane, Key page = Key::Sub) {
     r.key(Key::Lane);
     r.ui->layerDown(lane);
     r.ui->layerUp(lane);
-    r.shiftKey(page);
+    if (page == Key::Sub) r.stepNext();
+    else r.turnedOnPage(page, page == Key::Osc2 ? KeysAre::Notes : KeysAre::Chords);
     r.rests();
     r.sv.now += 2000;
     r.ui->tick();
