@@ -376,7 +376,7 @@ __attribute__((noinline)) float read(const float* __restrict s, uint32_t ph, uin
         const float* x = s + (ph >> kFracBits);
         const float x0 = x[0], x1 = x[1], x2 = x[2], x3 = x[3];
         const float c = x2 - x0, d = x1 - x2, h = x3 - x0;
-        const float f = (float)(int32_t)(ph & kFracMask) * kFracUnit;
+        const float f = core::scaled<kFracBits>(ph & kFracMask);
         const float e = h + 3.0f * d, w = c + 2.0f * d;
         const float hf = 0.5f * f;
         const float bend = e * f - w, much = hf * f - hf;
@@ -393,7 +393,7 @@ __attribute__((noinline)) float readLinear(const float* __restrict s, uint32_t p
                                            float pan, float* __restrict mid, float* __restrict side) {
     for (int j = 0; j < kCtl; ++j) {
         const float* x = s + (ph >> kFracBits);
-        const float y = (x[1] + (float)(int32_t)(ph & kFracMask) * kFracUnit * (x[2] - x[1])) * (a += dg);
+        const float y = (x[1] + core::scaled<kFracBits>(ph & kFracMask) * (x[2] - x[1])) * (a += dg);
         ph += step;
         mid[j] += y;
         side[j] += y * pan;
@@ -464,7 +464,7 @@ float level(const void* voice) {
 __attribute__((optimize("Os"))) float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const float want = lean::fastExp2(P.density), n = want < P.maxOverlap ? want : P.maxOverlap;
-    return 0.13f + n * ((P.linear ? 0.2f : 0.27f + 0.06f * P.bentStep) + 0.045f * P.usualStep);
+    return 0.13f + n * ((P.linear ? 0.175f : 0.27f + 0.06f * P.bentStep) + 0.045f * P.usualStep);
 }
 
 // Rung 0: 2-point reads and no low-pass. Rung 1: at most kShedOverlap grains. Every note still sounds.

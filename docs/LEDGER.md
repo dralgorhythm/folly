@@ -154,7 +154,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.pump | 1756 | PUMP with FOLLOW up, and one ducked fader |
 | fx.punch | 2355 | PUNCH: its filter in stereo, half way down |
 | fx.punch.rec | 1181 | PUNCH holding REPEAT at the centre: it records the mix |
-| fx.punch.repeat | 1559 | REPEAT looping a sixteenth |
+| fx.punch.repeat | 1493 | REPEAT looping a sixteenth |
 | fx.punch.stop | 3772 | TAPE stopping over a half note |
 | fx.punch.wobble | 3765 | TAPE wobbling, the knob at its end |
 | fx.limit | 697 | the master limiter on a mix under its knee |
@@ -237,7 +237,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.bow | 3724 | CELLO, one lane struck every 8 blocks |
 | engine.bow.start | 6345 | the same, every block a note from silence |
 | engine.grain | 20852 | eight grains an octave up, struck every 8 blocks |
-| engine.grain.shed | 11890 | the same after both shed steps |
+| engine.grain.shed | 11471 | the same after both shed steps |
 | engine.modal | 6047 | TOM, twelve modes, struck every 8 blocks |
 | engine.modal.bend | 5937 | BELL, its pitch moving every block |
 | seq.block | 393 | the sequencer alone on the stress scene: the mean |

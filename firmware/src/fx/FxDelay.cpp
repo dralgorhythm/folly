@@ -175,8 +175,8 @@ static inline void reverseRead(FxDelay::RevSide& s, const int16_t* ring, int mas
         const float to = reverseShare(s, i + k), step = (to - g) / (float)k;
         const int16_t *pa = ring + a, *pb = ring + b;
         for (float *o = y + i, *const end = o + k; o < end;) {
-            const float vB = (float)*pb--;
-            *o++ = (vB + g * ((float)*pa-- - vB)) * (1.0f / kStore16);
+            const float vB = load16(*pb--);
+            *o++ = vB + g * (load16(*pa--) - vB);
             g += step;
         }
         g = to;
