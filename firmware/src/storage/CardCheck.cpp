@@ -126,7 +126,6 @@ CardFault CardCheck::volume() {
     perCluster_ = spc;
     data_ = fat_ + nfats * fatSize;
     clusters_ = (total - reserved - nfats * fatSize) / spc + 2;
-    report_.clusters = clusters_;
     if (clusters_ <= 65525) return CardFault::NoVolume;
     if ((uint64_t)fatSize * (kSector / 4) < clusters_) return CardFault::NoVolume;
     if (root < 2 || root >= clusters_) return CardFault::NoVolume;

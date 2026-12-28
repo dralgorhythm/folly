@@ -15,7 +15,7 @@ constexpr int kFarLoud = 82;   // percent of the velocity, 3.5 dB down: for a sm
 constexpr uint8_t kFirstVel = 95;
 constexpr uint32_t kHandDownMs = 500;   // after their last hit
 constexpr uint32_t kWaveMs = 2600;   // from when the porch appears
-[[maybe_unused]] constexpr uint32_t kSayMs = 2900, kSaidMs = 9400;   // the words are up between these
+constexpr uint32_t kSayMs = 2900, kSaidMs = 9400;   // the words are up between these
 constexpr uint32_t kLampQuietMs = 12000;   // no sound and no touch
 // ms from a knock: soft in and out, or it looks like a picture fault
 constexpr struct {

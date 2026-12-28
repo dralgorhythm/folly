@@ -8,6 +8,7 @@
 
 #include "engines/EngineDsp.h"
 #include "lean/LeanDsp.h"
+#include "lean/Mix.h"
 
 namespace engines {
 namespace fm {
@@ -263,22 +264,31 @@ float pairBlock(Pair& p, float hold, float ie, float ik, float* buf, float* mods
     const uint32_t incC = p.incC, incM = p.incM;
     float y1 = p.y1, y2 = p.y2;
     const float idx = p.idx, fb = p.fbAmt;
-    for (int j = 0; j < m; ++j) {
-        float y;
-        if (kMods != kFollows) {
-            phM += incM;
-            y = sinFromCrest<kFeeds>(kFeeds ? cyclesOf(phM) + fb * (y1 + y2) : cyclesOf(phM));
-            y2 = y1;
-            y1 = y;
-            y *= hold + ie;
-            ie *= ik;
-            if (kMods == kLeads) mods[j] = y;
-        } else {
-            y = mods[j];
-        }
+    const auto modulator = [&](int j) __attribute__((always_inline)) {
+        phM += incM;
+        float y = sinFromCrest<kFeeds>(kFeeds ? cyclesOf(phM) + fb * (y1 + y2) : cyclesOf(phM));
+        y2 = y1;
+        y1 = y;
+        y *= hold + ie;
+        ie *= ik;
+        if (kMods == kLeads) mods[j] = y;
+        return y;
+    };
+    const auto carrier = [&](int j, float y) __attribute__((always_inline)) {
         phC += incC;
         const float c = sinFromCrest<true>(cyclesOf(phC) + idx * y);
         buf[j] = kAdd ? buf[j] + c : c;
+    };
+    if (kMods == kFollows) {
+        lean::fours(m, [&](int j) { carrier(j, mods[j]); });
+    } else {
+        float y = modulator(0);
+        for (int j = 1; j < m; ++j) {   // a carrier beside the next sample's modulator: one works while the other waits
+            const float next = modulator(j);
+            carrier(j - 1, y);
+            y = next;
+        }
+        carrier(m - 1, y);
     }
     p.phC = phC;
     p.phM = phM;

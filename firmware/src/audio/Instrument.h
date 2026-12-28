@@ -575,7 +575,6 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint32_t ladderSig_ = 0;
     cost::Governor governor_;
     int level_ = 0;
-    ActionMask actions_[app::kSounds] = {};
     uint8_t shedColour_[app::kSounds] = {}, shedEngine_[app::kSounds] = {};   // rungs taken
     uint8_t cap_[app::kSounds];
     Resolver res_;
