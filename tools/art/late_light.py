@@ -5,7 +5,7 @@ run. Nothing moves, as worlds/<World>Face.cpp's live marks stand on it. Only the
 from one side, long shadows, sky in level bands, flat steps in place of dots.
 """
 import os, struct, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pk import *
+from pk import *; import animals
 def load(path):  # as a Pic, its colours in their stored order
     d = open(path, 'rb').read(); b = np.frombuffer(d, np.uint8, offset=44)
     p = Pic([0] * d[5]); p.a = np.stack([b & 15, b >> 4], 1).reshape(H, W).copy()
@@ -53,7 +53,7 @@ def traffic(p):
     for x, y, r in ((263, 69, 7.5), (278, 75, 5.5)):
         crown = p.ell(x, y, r, r * .92); p.m(crown, DEEP); p.m(crown & p.ell(x - 1.2, y - 1.4, r - .8, r * .8), LEAF); p.m(crown & p.ell(x - 2.2, y - 2.8, r * .58, r * .5), GRASS); p.m(crown & p.ell(x - 2.8, y - 3.8, r * .3, r * .24), LAWN)
     p.m(box(204, 70, 232, 78) & np.isin(p.a, (CREAM, BLACK)), POND)  # the glints are drawn live
-    return p
+    return animals.settle(p, 'traffic')
 
 def sandpile(p):
     """The sky in level bands. The buttes, the sand and the hopper's wire stay."""
