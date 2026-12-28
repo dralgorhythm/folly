@@ -3,7 +3,7 @@
 python3 finds_village.py OUT.png CAST.png    writes both pictures and prints the page's tables
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from finds import *
+from finds import *; import birds
 
 DUSK = Light(170, 0xa88cb8, .45, 0xf0ac78, .45, .30, 0x905272)
 IRON, ROOF, ROOFS = 0x3c2840, 0x8c4048, 0x5c2c40
@@ -101,4 +101,4 @@ def stall(s, k):  # Tombola's, its lanterns lit
     for q in range(3): s.lamp.rect(x - 1 + q * 8, b - 11 + (q == 1), 2, 2, 0xffe0a0)
 
 THINGS = [Thing(bells, 1 + SWINGS, .12, over=range(1, 1 + SWINGS)), Thing(bridge), Thing(windmill, TURNS, .18), Thing(bus, foot=119), Thing(wheat, 2, .08, over=(1,)), Thing(washing, 4, shape=(0, 1, 2, 3)), Thing(rug), Thing(stall, foot=117)]
-if __name__ == '__main__': main(paint, THINGS, DUSK)
+if __name__ == '__main__': main(lambda: birds.settle(paint(), 'finds_village'), THINGS, DUSK)

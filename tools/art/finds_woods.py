@@ -3,7 +3,7 @@
 python3 finds_woods.py OUT.png CAST.png    writes both pictures and prints the page's tables
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from finds import *
+from finds import *; import birds
 from finds_village import bands
 import north_cast, pets
 
@@ -93,4 +93,4 @@ def fox(s, k):   # sitting, then looking up
     o[pale, :3] = hexc(0xd87038); o[mid, :3] = hexc(0x984c2c); o[tip, :3] = hexc(0xf0e0cc); s.put(o[ys.min():ys.max() + 1, xs.min():xs.max() + 1][:, ::-1], 284, 133)
 
 THINGS = [Thing(owl, 4), Thing(swing), Thing(fireflies), Thing(tent, 3, foot=137), Thing(campfire, 4), Thing(milo, 3, foot=147), Thing(frog, 3), Thing(fox, 2, foot=133)]
-if __name__ == '__main__': main(paint, THINGS, DUSK)
+if __name__ == '__main__': main(lambda: birds.settle(paint(), 'finds_woods'), THINGS, DUSK)

@@ -5,7 +5,7 @@ lights its windows. The cast: a row of lit windows, the telephone box, Fern from
 a lost house.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
-from pk import *; import cast as C, evening, pets
+from pk import *; import birds; import cast as C, evening, pets
 SK0, SK1, SK2, SK3, SN1, SNW, SEA, INK, RED, REDD, OCH, OCHD, GRY, TEAL, AMB, AMBD = range(16)
 PAL = [0x1c2848, 0x2a3a60, 0x3c4e78, 0x5a6c94, 0x98a8c6, 0xd4deec, 0x16203c, 0x0e1428, 0x883c3c, 0x5a2a3a, 0xa87c4c, 0x70503c, 0x808a9c, 0x4a6878, 0xf0c078, 0xa0785c]
 # where the wharf meets the water; the first house, one every so far; rows of windows
@@ -102,5 +102,5 @@ def sheet():
         s.a[y0:y0 + h, x0 + k * w:x0 + k * w + w] = z
     return s
 if __name__ == '__main__':
-    p = scenery(); p.clean(1); p.save(sys.argv[1]); print('orphans %.4f' % p.orphans())
+    p = scenery(); p.clean(1); birds.settle(p, 'wharf').save(sys.argv[1]); print('orphans %.4f' % p.orphans())
     if len(sys.argv) > 2: sheet().save(sys.argv[2])

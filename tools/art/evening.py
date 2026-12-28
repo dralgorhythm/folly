@@ -13,7 +13,7 @@ import sys, math; sys.path.insert(0, __import__('os').path.dirname(__file__))
 import numpy as np
 from PIL import Image
 import pets, people
-from pk import *
+from pk import *; import birds
 from cast import KEYS
 H0, VX = 88, 150   # the horizon, and the far light's column
 m_at = lambda y: (y - H0) / 1.5  # pixels a metre for a thing whose foot is at row y
@@ -163,4 +163,4 @@ def cast():
 def save(a, pal, path): Image.fromarray(np.repeat(np.repeat(np.array(pal, np.uint8)[a], 3, 0), 3, 1)).save(path)
 if __name__ == '__main__':
     if '--cast' in sys.argv: save(*cast(), sys.argv[1]); sys.exit()
-    save(ours().a, [snap((c >> 16, c >> 8 & 255, c & 255)) for c in PAL], sys.argv[1])
+    birds.settle(ours(), 'evening').save(sys.argv[1])

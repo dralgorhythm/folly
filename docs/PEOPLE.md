@@ -27,7 +27,8 @@ A person is a few round shapes in space, seen three-quarters on and lit by one l
 5. **The face is the only part set by hand**: low on the head, wide apart. An eye is one soft upright stroke in dark brown, or an arc when it is shut or glad; never round, never with a glint, or they stare.
 6. **Nothing passes before the face** but a pipe at the lips. The arm that swings is the far one. An arm on the far side of a thing goes behind it, and only the hand is drawn again on top.
 
-The animals stand in the same light (`pets.py`). SANDPILE's lizard has a painter of its own, `lizard.py`.
+The animals stand in the same light (`pets.py`). SANDPILE's lizard has a painter of its own, `lizard.py`. The birds that sit still are real ones of northern Minnesota,
+one kind to a place, small and at the side: `birds.py` has who is where.
 
 ## Small and large
 

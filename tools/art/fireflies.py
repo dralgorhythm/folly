@@ -3,7 +3,7 @@
 Ponds, cluster homes and the moon sit where worlds/FirefliesFace.cpp draws (kPonds, kHome, kMoon*), in art px.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from pk import *
+from pk import *; import birds
 INK, FG, GND, HMID, HFAR, MIST, GLOW, SKY0, SKY1, CREAM, MOSS, REED, REEDL, WAT, WATL, WARM = range(16)
 def paint(variant='a'):
     if variant == 'a':
@@ -156,4 +156,4 @@ def paint(variant='a'):
     p.clean(1, keep=(CREAM, WARM, GLOW))
     return p
 if __name__ == '__main__':
-    v = sys.argv[1]; p = paint(v); p.save(sys.argv[2] if len(sys.argv) > 2 else f'fireflies_{v}.png'); print('orphans', p.orphans())
+    v = sys.argv[1]; p = paint(v); (birds.settle(p, 'fireflies') if v == 'a' else p).save(sys.argv[2] if len(sys.argv) > 2 else f'fireflies_{v}.png'); print('orphans', p.orphans())
