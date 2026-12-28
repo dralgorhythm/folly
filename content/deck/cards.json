@@ -3,7 +3,7 @@
   "cards": [
     {"id": 1, "key": "S01", "suit": "starter", "name": "Porch Light", "pack": "attic",
      "line": "Something blinks out in the yard.",
-     "plain": "Fireflies blink on a thumb piano over a slow porch beat. 100 BPM.",
+     "plain": "Fireflies blink on a thumb piano over a porch beat. 100 BPM.",
      "brief": {"bpm": 100, "swing": "light", "world_a": "Fireflies", "world_b": null, "loud": -24.75, "energy": "mid", "poles": "Dust + Haunt", "kit": 1, "card_kit": "ATTIC TAPES", "key": "D", "scale": "DORIAN", "progression": {"chords": ["i", "IV"], "rate": 2, "stack": 1}, "bars": 4, "a": {"preset": "Scattered"},
                "hand": ["M01", "D04", "M09", "M17", "D12"],
                "lanes": [
@@ -67,7 +67,7 @@
                  {"hits": "X...............................", "len": 32, "gate": 127, "pitch": "auto", "level": 49, "bare": 51}]}},
     {"id": 4, "key": "S04", "suit": "starter", "name": "Hourglass", "pack": "weather",
      "line": "Grains pile up. Then they don't.",
-     "plain": "Sandpile drops grains on a darbuka. Every second bar some slide. 116 BPM.",
+     "plain": "Sandpile drops grains on a darbuka and some slide. 116 BPM.",
      "brief": {"bpm": 116, "swing": "light", "world_a": "Sandpile", "world_b": null, "loud": -23.25, "energy": "mid", "poles": "Dust + Glitch", "kit": 4, "card_kit": "CUT SAND", "key": "B", "scale": "HARM MIN", "progression": {"chords": ["i", "iv", "V", "i"], "rate": 1}, "bars": 4, "a": {"preset": "Scree", "mischief": 70},
                "hand": ["D04", "M05", "M15", "M17", "M19"],
                "lanes": [
@@ -121,7 +121,7 @@
                    "10": null}}]}},
     {"id": 6, "key": "S06", "suit": "starter", "name": "Night Map", "pack": "belfry",
      "line": "Join the dots. Keep the time.",
-     "plain": "Constellation picks the notes over soft drums and strings. 84 BPM.",
+     "plain": "Constellation plucks over soft drums and strings. 84 BPM.",
      "brief": {"bpm": 84, "swing": "light", "world_a": "Constellation", "world_b": null, "loud": -24.5, "energy": "mid", "poles": "Haunt + Dust", "kit": 6, "card_kit": "TAPE FOG", "key": "C", "scale": "MINOR", "progression": {"chords": ["i", "VI", "iv", "v"], "rate": 1}, "bars": 4, "a": {"preset": "Zodiac", "knobs": {"SPEED": 80}},
                "hand": ["D02", "D01", "D07", "M02", "M23"],
                "lanes": [
@@ -145,7 +145,7 @@
                    "8": {"hits": "x_______x_______", "len": 16, "root": 40, "notes": [0]}}}]}},
     {"id": 7, "key": "S07", "suit": "starter", "name": "Raffle", "pack": "arcade",
      "line": "Round and round it goes.",
-     "plain": "Tombola tumbles a cowbell; a voice follows the music box. 120 BPM.",
+     "plain": "Tombola tumbles a cowbell. A voice follows the bells. 120 BPM.",
      "brief": {"bpm": 120, "swing": "light", "world_a": "Tombola", "a": {"preset": "Cartwheel", "cycle": 2, "mischief": 15}, "world_b": null, "loud": -23.5, "energy": "mid", "poles": "Dust + Glitch", "kit": 7, "card_kit": "HELIUM FAIR", "key": "A", "scale": "LYDIAN", "progression": {"chords": ["I", "II", "vi", "II"], "rate": 1, "wander": 15}, "bars": 4,
                "hand": ["D05", "M04", "M15", "D03", "M06"],
                "lanes": [
@@ -826,7 +826,7 @@
                  {"energy": "low", "progression": {"chords": ["ii", "IV"], "rate": 2}, "lanes": {"1": null, "2": {"hits": "....o.......x...", "len": 16, "lean": 2}, "3": null, "5": {"hits": "x_______________", "len": 16, "root": 69, "gate": 127, "chord": "MAJ"}, "6": {"hits": "x_______________x_______x_______", "len": 32, "root": 45, "notes": [0, 0, 2]}, "8": {"hits": "x_______x___x___x_______________", "len": 32, "root": 69, "gate": 110, "notes": [4, 2, 1, 3], "lean": 2}}}]}},
     {"id": 70, "key": "S27", "suit": "starter", "name": "Long Cable", "pack": "workbench",
      "line": "Plug it into everything.",
-     "plain": "Dub with an effect on nearly every lane, and space for it. 76 BPM.",
+     "plain": "Dub with effects on most of its lanes, and space. 76 BPM.",
      "brief": {"bpm": 76, "swing": "light", "world_a": null, "world_b": null, "loud": -23.75, "energy": "mid", "poles": "Dust + Haunt", "kit": 10, "card_kit": "SPRING TANK", "key": "B", "scale": "MINOR", "progression": {"chords": ["i", "i", "iv", "v"], "rate": 1}, "bars": 4,
                "hand": ["M02", "M12", "M18", "M10", "D07"],
                "lanes": [
