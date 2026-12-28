@@ -66,10 +66,10 @@ struct StepEd {
         Ground& g;
         int pos;
         LockStep e;
-        operator int() const { return lockValue(g, pos, lockKeyOfStep(e), 0); }
+        operator int() const { return app::lockValue(g, pos, lockKeyOfStep(e), 0); }
         Extra& operator=(int v) {
-            if (v) setLock(g, pos, lockKeyOfStep(e), (int16_t)v);
-            else removeLock(g, pos, lockKeyOfStep(e));
+            if (v) app::setLock(g, pos, lockKeyOfStep(e), (int16_t)v);
+            else app::removeLock(g, pos, lockKeyOfStep(e));
             return *this;
         }
     };
@@ -79,16 +79,16 @@ struct StepEd {
         const int k = lockFromRuntime(key, sampler);
         if (k < 0) return false;
         const bool send = k == kLockColour + engines::colour::DELAY || k == kLockColour + engines::colour::REVERB;
-        return setLock(g, pos(), (uint8_t)k, send ? sendToColour(value) : value);
+        return app::setLock(g, pos(), (uint8_t)k, send ? sendToColour(value) : value);
     }
     void removeLock(uint8_t key) {
         const int k = lockFromRuntime(key, sampler);
-        if (k >= 0) removeLock(g, pos(), (uint8_t)k);
+        if (k >= 0) app::removeLock(g, pos(), (uint8_t)k);
     }
     int16_t lockValue(uint8_t key, int16_t otherwise) const {
         const int k = lockFromRuntime(key, sampler);
         if (k < 0) return otherwise;
-        int16_t v = lockValue(g, pos(), (uint8_t)k, (int16_t)0x7fff);
+        int16_t v = app::lockValue(g, pos(), (uint8_t)k, (int16_t)0x7fff);
         if (v == 0x7fff) return otherwise;
         return runtimeLock((uint8_t)k, sampler, &v) >= 0 ? v : otherwise;
     }
@@ -101,11 +101,11 @@ struct StepEd {
             return findLocks(g, pos, &first);
         }
         NLocks& operator=(int v) {
-            if (v == 0) clearLocks(g, pos);
+            if (v == 0) app::clearLocks(g, pos);
             return *this;
         }
     } nLocks{g, stepPos(lane, i)};
-    void clearLocks() { clearLocks(g, pos()); }
+    void clearLocks() { app::clearLocks(g, pos()); }
 };
 
 struct Steps {
