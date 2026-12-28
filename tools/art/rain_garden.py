@@ -68,9 +68,9 @@ def paint():
     p.clean(1, keep=(LAMP,)); p.a[p.a == MOSS0] = CAN1; p.pal[MOSS0] = hexc(0xd8789c); ink = dict(w=MIST, p=MOSS0, g=MOSS2, L=MOSS3)
     for x, foot, k in ((26, 89, 2), (31, 88, 2), (287, 87, 2), (292, 89, 2), (296, 87, 2), (19, 100, 1), (12, 103, 1), (1, 115, 0), (7, 121, 0), (0, 129, 0)): plants.rows(p, x, foot, plants.SLIPPER[k], ink, x % 2)
     return p
-GRN0, GRN1, GRN2, CREAM, EYE, PINK, PINK1, PAD0, PAD1, WHITE, FUR, LEAF0 = range(4, 16)
+GRN0, GRN1, GRN2, CREAM, EYE, PINK, THROAT, PAD0, PAD1, WHITE, FUR, LEAF0 = range(4, 16)
 def cast():
-    p = Sheet([0x2f6b3c, 0x58a04a, 0x9cd06a, 0xf0ecc8, 0x101a18, 0xf0a0b4, 0xc86484, 0x2c7848, 0x54a85c, 0xf8fcf8, 0x4a4858, 0x1c4434])
+    p = Sheet([0x2f6b3c, 0x58a04a, 0x9cd06a, 0xf0ecc8, 0x101a18, 0xf0a0b4, 0xf0d050, 0x2c7848, 0x54a85c, 0xf8fcf8, 0x4a4858, 0x1c4434])
     # the drop: 20 by 30; the bubble under the water: 20 by 20
     x, y = 14, 24; b = p.ell(x, y, 9.4, 8.6) | p.poly([(x - 8.6, y - 3), (x, y - 21), (x + 8.6, y - 3)]); p.m(b, SHADE); p.m(b & (p.ell(x - 1.6, y - 1.4, 8.6, 8) | (p.xx < x + 1) & (p.yy < y - 5)), LANE)
     p.m(p.ell(x - 4, y - 1, 2, 3), LIT); p.rect(x - 2, y + 4, x + 3, y + 5, LIT); p.m(b & p.edge(b, -1, 0) & (p.xx < x), LIT)
@@ -82,10 +82,10 @@ def cast():
     x = 114
     for dx, h in ((-16, 14), (-11, 21), (-4, 17), (3, 25), (9, 18), (15, 22), (-14, 5), (12, 8), (0, 9)): p.rect(x + dx, y - h, x + dx + 2, y - h + 3, LIT if h > 16 else LANE)
     p.m(p.ell(x, y, 15, 3.6) & ~p.ell(x, y, 11, 2) & (p.yy <= y + 3), LANE)
-    # the frog on its lily pad, and leaping
+    # the mink frog on its lily pad, and leaping: mottled, its lip bright, its throat yellow
     x, y = 22, 66; m = p.ell(x, y, 17, 6.4); p.m(m, PAD0); p.m(p.ell(x, y - 1, 16.4, 5.6), PAD1); p.m(p.poly([(x + 2, y), (x + 20, y - 3), (x + 20, y + 3)]), CLEAR)
     for a in range(0, 360, 40): p.rect(int(x - 3 + 9 * math.cos(math.radians(a))), int(y - 1 + 3 * math.sin(math.radians(a))), int(x - 3 + 9 * math.cos(math.radians(a))) + 2, int(y - 1 + 3 * math.sin(math.radians(a))) + 1, PAD0)
-    for dx, dy in ((-13, -3), (-10, -5), (-16, -5), (-13, -6)): p.rect(x + dx, y + dy, x + dx + 3, y + dy + 2, PINK if dy < -3 else PINK1)
+    for dx, dy in ((-13, -3), (-10, -5), (-16, -5), (-13, -6)): p.rect(x + dx, y + dy, x + dx + 3, y + dy + 2, PINK)
     p.rect(x - 12, y - 5, x - 11, y - 4, CREAM)
     def frog(x, y, up):
         if up:
@@ -93,12 +93,14 @@ def cast():
             p.m(p.poly([(x - 12, y - 6), (x - 5, y - 1), (x - 5, y + 2)]), GRN1); p.m(p.poly([(x + 12, y - 6), (x + 5, y - 1), (x + 5, y + 2)]), GRN1)
         else:
             p.m(p.ell(x - 8, y + 3, 4, 5), GRN0); p.m(p.ell(x + 8, y + 3, 4, 5), GRN0); p.rect(x - 12, y + 7, x - 5, y + 9, GRN1); p.rect(x + 6, y + 7, x + 13, y + 9, GRN1)
-        p.m(p.ell(x, y + 1, 8, 7.4), GRN1); p.m(p.ell(x, y + 4, 5.4, 4), CREAM)
+        p.m(p.ell(x, y + 1, 8, 7.4), GRN1); p.m(p.ell(x, y + 4, 5.4, 4), CREAM); p.m(p.ell(x, y + 4, 5.4, 4) & (p.yy < y + 5), THROAT)
         for s in (-5, 5): p.m(p.ell(x + s, y - 6, 3.4, 3.2), GRN2); p.rect(x + s - 1, y - 7, x + s + 1, y - 4, EYE); p.a[y - 7, x + s - 1] = WHITE
-        p.rect(x - 5, y - 1, x + 6, y, GRN0)
+        p.rect(x - 6, y - 1, x + 7, y + 1, GRN2)
+        for dx, dy in ((-10, 8), (-7, 5), (8, 5), (11, 8), (-9, 2), (9, 2), (-3, -4), (2, -4), (0, -3), (-6, -3), (6, -3)):
+            if p.a[y + dy, x + dx] in (GRN0, GRN1, GRN2): p.a[y + dy, x + dx] = LEAF0
     frog(58, 58, False); frog(92, 56, True); out = {}
     # calling, its throat full
-    frog(124, 58, False); p.m(p.ell(124, 63, 7, 5.4), CREAM); p.m(p.ell(122, 61, 3, 2), WHITE)
+    frog(124, 58, False); p.m(p.ell(124, 63, 7, 5.4), THROAT); p.m(p.ell(122, 61, 3, 2), WHITE)
     # its eyes shut
     frog(156, 58, False); [p.rect(156 + q - 3, 49, 156 + q + 3, 53, GRN1) or p.rect(156 + q - 3, 52, 156 + q + 3, 53, GRN0) for q in (-5, 5)]
     # a great leaf: its stalk at the left, its tip hanging at the right

@@ -81,10 +81,14 @@ def milo(s, k): s.put(posed(pets.cat_back('milo', 1, (0, .5, 1)[k]), {**pets.MIL
 def frog(s, k):   # sitting; croaking; eyes shut
     x, y = 180, 125; s.ell(x + 9, y, 11, 2.4, 0x3c7450); s.rect(x + 2, y - 1, 12, 1, 0x5c9464); s.rect(x + 17, y - 2, 3, 2, 0xe8a0b0); shut = k == 2
     rows(s, x + 2, y - 10, ['..gg....gg..', '.gggg..gggg.' if shut else '.gygg..gygg.', '.gggGGGGggg.' if shut else '.gkgGGGGgkg.', 'GGGGGGGGGGGG', 'GGddddddddGG', '.GGllllllGG.', 'dGGllllllGGd', 'dGGGllllGGGd', '.ddGG..GGdd.'], dict(g=0x84b86c, G=0x6ca05c, y=0xf0e898, k=0x101a28, d=0x3c6c48, l=0xf8f4cc if k == 1 else 0xc8dc9c))
+# the frog as seen: a mink frog, mottled, its lip bright, its throat yellow
+def mink_frog(s, k):
+    frog(s, 0); x, y = 180, 125; green, dark, lip, throat = 0x6ea84c, 0x2c5450, 0x9cc468, 0xf0d050; shut = k == 2; puff = k == 1
+    rows(s, x + 2, y - 10, ['..gg....gg..', '.gggg..gggg.' if shut else '.gygg..gygg.', '.dddGGGGddd.' if shut else '.gkgGGGGgkg.', 'GdGGdGGdGGdG', '.LLLLLLLLLL.', '.GyyyyyyyyG.' if puff else '.GGyyyyyyGG.', 'dGyyyyyyyyGd' if puff else 'dGGyyyyyyGGd', 'GdGyyyyyyGdG' if puff else 'GdGGyyyyGGdG', '.dGG....GGd.'], dict(g=lip, L=lip, G=green, d=dark, y=throat, k=0x101a28))
 def fox(s, k):   # sitting, then looking up
     p = north_cast.paint(); y0, y1, x0, x1 = ((28, 50, 6, 30), (30, 50, 34, 56))[k]; a = p.a[y0:y1, x0:x1]; full = np.array([(0, 0, 0)] + [hexc(0xf0e0cc)] * 3 + p.pal[4:], np.uint8); o = np.dstack([full[a], (a > 0) * 255]).astype(np.uint8)
     L = o[..., :3].astype(int).sum(-1); m = a > 0; pale = m & (L > 690); mid = m & (L >= 250) & ~pale; ys, xs = np.nonzero(m); tip = pale & (np.indices(a.shape)[1] < xs.min() + 4)
     o[pale, :3] = hexc(0xd87038); o[mid, :3] = hexc(0x984c2c); o[tip, :3] = hexc(0xf0e0cc); s.put(o[ys.min():ys.max() + 1, xs.min():xs.max() + 1][:, ::-1], 284, 133)
 
-THINGS = [Thing(owl, 4), Thing(swing), Thing(fireflies), Thing(tent, 3, foot=137), Thing(campfire, 4), Thing(milo, 3, foot=147), Thing(frog, 3), Thing(fox, 2, foot=133)]
+THINGS = [Thing(owl, 4), Thing(swing), Thing(fireflies), Thing(tent, 3, foot=137), Thing(campfire, 4), Thing(milo, 3, foot=147), Thing(frog, 3, redrawn=(mink_frog, (0x5c9444, 0xd8b84c))), Thing(fox, 2, foot=133)]
 if __name__ == '__main__': main(lambda: birds.settle(paint(), 'finds_woods'), THINGS, DUSK)
