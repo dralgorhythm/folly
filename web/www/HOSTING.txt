@@ -5,7 +5,7 @@ Folly's own is on GitHub Pages (docs/RELEASE.md, "Publish").
 Links are relative, so it can lie in a folder; the folder's address must then end in a slash (/folly has to lead to /folly/).
 
 Serve .wasm as application/wasm. .htaccess does it on Apache; nginx's own mime.types has done it since version 1.15.
-Compress .html, .js and .css if the host can: the start page is then 0.2 MB to load, not 0.6 MB. The engine and its data are packed already (.packed), and
-the page unpacks them itself, whatever the host does: Online Folly is 1.5 MB. The .htaccess file does it on Apache (mod_deflate must be on). nginx:
+Compress .html, .js, .css, .wasm and .bin if the host can: the start page is then 0.2 MB to load, not 0.6 MB, and Online Folly 1.5 MB, not 5.4 MB.
+GitHub Pages does it by itself. The .htaccess file does it on Apache (mod_deflate must be on). nginx:
     gzip on;
-    gzip_types application/javascript text/css;
+    gzip_types application/wasm application/javascript text/css application/octet-stream;

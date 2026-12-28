@@ -113,9 +113,13 @@ const eight = (name) => {
 // ---- cards, Starters, lessons
 for (const n of Object.keys(words.cards)) if (!cards.some((c) => c.name === n)) wrong.push(`no card is called ${n}`);
 const hand = () => Object.entries(words.cards).map(([n, [id, says]]) => `<div class="card">${D[`c-${id}`]()}<b>${n}</b><span>${says}</span></div>`).join("");
-const packs = Map.groupBy(starters, (s) => s.pack);
-const pack = ([id, songs]) => `<div class="pack"><h4>${id[0].toUpperCase() + id.slice(1)}</h4>${songs.map((s) => `<p><span>${esc(s.name)}</span><i>${s.brief.bpm}</i></p>`).join("")}</div>`;
-const films = fs.readdirSync(path.join(ROOT, "web/film")).filter((f) => f.endsWith(".film")).map((f) => f.slice(0, -5)).filter((f) => !/^(world|sound|page)-/.test(f));
+const song = ([name, why]) => {
+  const id = `song-${slug(name)}`;
+  if (!starters.some((s) => s.name === name)) wrong.push(`no Starter is called ${name}`);
+  else if (!fs.existsSync(path.join(ROOT, `web/film/${id}.film`))) wrong.push(`the Starter ${name} is on the page, and there is no web/film/${id}.film`);
+  return `<article id="${id}" class="les song">${film(id, `Hear ${name}`, "Hear it", "manual/screens/play_demo.png")}<div><h3>${name}</h3><p>${why}</p></div></article>`;
+};
+const films = fs.readdirSync(path.join(ROOT, "web/film")).filter((f) => f.endsWith(".film")).map((f) => f.slice(0, -5)).filter((f) => !/^(world|sound|page|song)-/.test(f));
 known("lesson", films, words.lessons);
 const steps = (t) => esc(t).replace(/\{(.+?)\}([.,:;]?)/g, (_, k, stop) => stop ? `<span class="keep">${chip(k)}${stop}</span>` : chip(k));   // a stop stays on its key's line
 const chapters = new Set([...read("web/manual/manual.md").matchAll(/^## (\S+) \|/gm)].map((m) => m[1]));
@@ -141,12 +145,11 @@ const make = {
   worlds: () => plays.map(world).join("\n"),
   engines: () => engines.map(engine).join("") + next,
   eight, how: () => HOW,
-  worldKnobs: () => facts.screens["WORLD RUNS"].slice(4).join(", ").replace(/, (?=[^,]*$)/, " and "),
   laneEffects: () => effects("l", facts.laneEffects, words.laneEffects, "FX") + next,
   echoes: () => effects("f", models("DELAY"), words.echoes, "DELAY"),
   rooms: () => effects("r", models("REVERB"), words.rooms, "REVERB") + next,
   cards: hand,
-  packs: () => [...packs].map(pack).join(""),
+  songs: () => Object.entries(words.songs).map(song).join("\n"),
   left: () => keys(words.left, true), right: () => keys(words.right, false),
   lessons: () => [...new Set([...Object.keys(words.lessons), ...films])].filter((n) => films.includes(n)).map(lesson).join("\n"),
 };
