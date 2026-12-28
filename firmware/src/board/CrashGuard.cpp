@@ -89,7 +89,7 @@ CrashRecord crashBegin() {
     openRegisters();
     const uint32_t why = resetFlags();
     const CrashRecord c = crashLog().take((why & (RCC_RSR_PORRSTF | RCC_RSR_BORRSTF)) != 0,
-                                          (why & RCC_RSR_SFTRSTF) != 0 && !(why & RCC_RSR_IWDG1RSTF));
+                                          CrashLog::asked(why, RCC_RSR_SFTRSTF, RCC_RSR_IWDG1RSTF));
     crashAlive();
     startDog();
     gGuarding = true;

@@ -49,6 +49,12 @@ class CrashLog {
         r_[Head] = kMagic | (uint32_t)c.kind;
     }
 
+    // Was the restart asked for? why: RCC_RSR; the others: its bits. Stock's bootloader V2.00 clears it first: 0 tells
+    // nothing, a power-on included, and only a record may then say crash.
+    static constexpr bool asked(uint32_t why, uint32_t software, uint32_t watchdog) {
+        return why == 0 || ((why & software) && !(why & watchdog));
+    }
+
     // Once, at start-up. powerOn: no crash. asked: a software restart, not the watchdog's; without a record, somebody
     // asked for it.
     CrashRecord take(bool powerOn, bool asked) {
