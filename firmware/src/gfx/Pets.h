@@ -6,8 +6,8 @@
 #include "gfx/Cast.h"
 #include "gfx/Moves.h"
 
-// Fern (a dog), Milo (a black and white cat) and Tiny (a ginger one) in the Worlds, off one cast sheet
-// (tools/art/world_pets.py). Without it they are away; nothing a World says may depend on them.
+// Fern (a dog), Milo (a black and white cat), Tiny (a ginger one) and Charlie (a gecko) in the Worlds, off one cast
+// sheet (tools/art/world_pets.py). Without it they are away; nothing a World says may depend on them.
 namespace gfx {
 
 constexpr core::UnitId kPetsSheet = core::unit::Pets + kCast;
@@ -45,9 +45,9 @@ constexpr Figure kFernFar{176, 40, 11, 9};   // sitting: tail down, up
 constexpr Figure kFernLies{206, 40, 16, 8};   // head level, looking up with the tail up
 constexpr Figure kPostie{6, 70, 11, 15};   // a person: standing, two strides, waving twice
 constexpr Figure kTinySuns{246, 40, 13, 7};   // tail down, up
-// in rows of kLizardRow: its head, far to near; up on its arms (half, all the way); its tail thrown up and back
-constexpr Figure kLizard{6, 88, 50, 31};
-constexpr int kLizardRow = 6, kLizardLooks = 5, kLizardUp = 5, kLizardTail = 7, kLizardTails = 5;
+// Charlie, in rows of kGeckoRow: its head, far to near; its tongue out (half, all the way); its tail thrown up and back
+constexpr Figure kGecko{6, 88, 50, 31};
+constexpr int kGeckoRow = 6, kGeckoLooks = 5, kGeckoLick = 5, kGeckoTail = 7, kGeckoTails = 5;
 }   // namespace pets
 
 }   // namespace gfx

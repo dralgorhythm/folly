@@ -1,9 +1,9 @@
-"""Fern, Milo and Tiny as the Worlds have them, and Sandpile's lizard, on one sheet (gfx/Pets.h names its windows), baked
+"""Fern, Milo and Tiny as the Worlds have them, and Sandpile's gecko, on one sheet (gfx/Pets.h names its windows), baked
 to pets_cast.nbd. Near ones are pets.py's poses; far ones are set pixel by pixel at their own size.
 """
 import sys
 from cast import *
-import lizard, pets
+import gecko, pets
 from pets import Pose, stamp, FERN, MILO, TINY, MILO_FACE, MILO_DOZE, TINY_FACE, TINY_DOZE, M, T
 NAMES = ['coat', 'deep', 'glow', 'pale', 'ink', 'white', 'nose', 'fur', 'rust', 'glow2', 'eye', 'vest']
 COL = {**MILO, **TINY, **FERN, 'eye': MILO['eye'], 'nose': MILO['nose']}
@@ -57,9 +57,9 @@ def cast():
     for i, e in enumerate(({7: 'P', 8: 'PP'}, {6: 'P', 7: 'PP', 8: '.P'})): text(f'fern far {i}', 176 + 13 * i, 40, [e.get(k, '') + r[len(e.get(k, '')):] for k, r in enumerate(SIT)])
     for i, r in enumerate(((LIE, {5: 'P', 6: 'PP'}), (LOOK, {4: 'P', 5: 'PP'}))): text(f'fern lie {i}', 206 + 18 * i, 40, [r[1].get(k, '') + q[len(r[1].get(k, '')):] for k, q in enumerate(r[0])])
     for i, e in enumerate(({5: 'L', 6: 'WW'}, {3: 'W', 4: 'LL'})): text(f'tiny sun {i}', 246 + 15 * i, 40, [e.get(k, '') + r[len(e.get(k, '')):] for k, r in enumerate(NAP)])
-    # its shaded and its lit green are the sheet's keys
-    of = lizard.tones((SHADE, LANE, OF['vest'], LIT), (OF['coat'], OF['pale'], OF['glow2'], OF['white']), OF['ink'], OF['white'])
-    for i, s in enumerate(lizard.frames()): x, y = 6 + i % 6 * (lizard.W + 2), 88 + i // 6 * (lizard.H + 2); lizard.lay(p, s, x, y, of); at[f'lizard {i}'] = (x, y, lizard.W, lizard.H)
+    # its plain and its lit yellow are the sheet's keys
+    of = gecko.tones((OF['rust'], OF['pale'], LANE, LIT), (OF['rust'], OF['fur'], OF['glow2'], OF['white']), OF['deep'], OF['ink'], OF['nose'])
+    for i, s in enumerate(gecko.frames()): x, y = 6 + i % 6 * (gecko.W + 2), 88 + i // 6 * (gecko.H + 2); gecko.lay(p, s, x, y, of); at[f'gecko {i}'] = (x, y, gecko.W, gecko.H)
     for i, r in enumerate(POSTIE): text(f'postie {i}', 6 + 13 * i, 70, [q.ljust(11, '.') for q in r])
     return p, at
 if __name__ == '__main__':
