@@ -455,7 +455,7 @@ void playStartKeys() {
     recordsATap(r);
     r.at("into steps");
     printKeeps(r);
-    r.at("hold, turn: reset");
+    r.at("empty, reset");
     clearsAKnob(r);
     r.at("part before");
     {
@@ -480,23 +480,26 @@ void playStartKeys() {
         r.is(r.tp.pat == g + 1, "on");
         r.press("FACE BACK");
     }
-    r.at("hold, tap lanes");
+    r.at("a lane rests");
+    r.press("MUTE");
+    r.is(r.muted(1), "it rests");
+    r.press("MUTE");
     r.hold("MUTE");
     r.lane(2);
     r.lane(3);
     r.letGo("MUTE");
     r.is(r.muted(2) && r.muted(3), "those two");
-    r.at("hold, let go");
+    r.at("the band climbs");
     bandClimbs(r);
-    r.at("hold: try it");
+    r.at("try, then let go");
     tempGoesHome(r);
-    r.at("hold: eight more");
+    r.at("eight more");
     r.hold("KNOBS");
     r.is(r.knob("SWING") && r.knob("PAN") && !r.knob("TEMPO"), "eight more");
     r.letGo("KNOBS");
-    r.at("hold: your cards");
+    r.at("your cards");
     cardAndBack(r);
-    r.at("hold, tap lanes");
+    r.at("what plays it");
     worldHeld(r);
     r.at("which notes");
     opens(r, "NOTES", "ARP");
@@ -510,7 +513,7 @@ void playStartKeys() {
     r.is(r.ui->place() == Place::Body, "BODY");
     r.at("filter, grit");
     opens(r, "COLOUR", "FILTER");
-    r.at("moving knobs");
+    r.at("LFOs");
     moverStarts(r);
     r.at("three a lane");
     r.press("FX");
@@ -542,26 +545,6 @@ void playStartKeys() {
 void playStartPage() {
     Reader r("the start page");
     makeDemo(*r.pj);
-    r.at("To send a lane there");
-    {
-        r.lane(4);
-        const LaneHead own = r.head();
-        r.press("WORLD");
-        r.turnTo("LANE IN", "NO WORLD", -1);
-        r.turn("LANE IN", 1);
-        r.wait(400);
-        r.is(r.head().over && r.head().under == own.under, "in, its own rhythm underneath");
-    }
-    r.at("the four that every world shares");
-    r.press("KNOBS");
-    for (const char* k : {"CYCLE", "MISCHIEF", "QUANTIZE", "GRID"}) r.is(r.knob(k), std::string("the four: ") + k);
-    r.press("KNOBS");
-    r.press("HOME");
-    r.at("Two keys with a curve");
-    r.press("EXCITE");
-    r.is(r.ui->place() == Place::Excite, "the first");
-    r.press("BODY");
-    r.is(r.ui->place() == Place::Body, "the second");
     r.at("Colour</h3>");
     opens(r, "COLOUR", "FILTER");
     r.at("Effects</h3>");
@@ -572,21 +555,6 @@ void playStartPage() {
     opens(r, "MIX", "PAN");
     r.at("The whole mix</h3>");
     golden(r, "MIX");
-    r.at("the eight knobs are for everything");
-    for (const char* k : {"MIX", "COLOUR", "FX"}) golden(r, k);
-    r.at("A card changes one rule");
-    cardAndBack(r);
-    r.at("<b>Yours</b>");
-    r.press("COLOUR");
-    r.hold("TEMP");
-    r.turn("FILTER", 30);
-    r.press("HAND");
-    r.press("OK");
-    r.is(has(toast(r), "CARD MADE"), "a card: " + toast(r));
-    r.letGo("TEMP");
-    r.press("HOME");
-    r.at("Hold Mix, Notes, Steps, Excite, Body or Colour");
-    for (const char* k : {"MIX", "NOTES", "STEPS", "EXCITE", "BODY", "COLOUR"}) borrowed(r, k);
 }
 
 void playReadme() {

@@ -23,14 +23,12 @@
 
 <section id="lane"><div class="in two"><div>
   <h2>How a lane works</h2>
-  <p class="txt">All ten lanes are this. Change one part while it plays, and the others carry on.</p>
+  <p class="txt">All ten lanes are like this. The three parts are separate: a new sound keeps its rhythm, and a new rhythm keeps its sound.</p>
 </div>{{d:how}}</div></section>
 
 <section id="worlds"><div class="in">
   <h2>Worlds</h2>
-  <p class="txt">A world is a neighbour with one habit. It runs by itself, and what happens there is your rhythm.</p>
-  <p class="txt">To send a lane there, tap it, press {{chip:WORLD}} and turn LANE IN. Its own rhythm waits underneath.</p>
-  <p class="txt">The underlined words are the world's own four knobs. {{chip:KNOBS}} has the four that every world shares: {{worldKnobs}}.</p>
+  <p class="txt">A world is a neighbour with one habit. What happens there plays your lanes, so you get rhythms you would never have written.</p>
 </div>
 {{worlds}}
 <article class="leaf open" id="next-world"><div class="in"><div class="draw"><h3>The next one</h3><p class="idea">Ours, or yours</p><div class="blank">{{d:blank}}</div></div>
@@ -39,45 +37,45 @@
 
 <section id="sounds" class="run one"><div class="in">
   <div class="stop"><h2>Engines</h2>
-  <p class="txt">Where a lane's sound begins. Tap one to hear it.</p>
-  <p class="txt">Two keys with a curve shape it: the first {{chip:EXCITE}} is what strikes it, the second {{chip:BODY}} what rings.</p>
+  <p class="txt">Where a lane's sound begins. From a struck skin to a drawn bow: tap one to hear it.</p>
   <div class="tiles">{{engines}}</div></div>
   <div class="stop"><h3>{{chip:COLOUR}} Colour</h3>
-  <p class="txt">First on the way out.</p>
+  <p class="txt">Makes the sound darker, brighter or dirtier.</p>
   {{eight:COLOUR}}</div>
   <div class="stop"><h3>{{chip:FX}} Effects</h3>
-  <p class="txt">Up to {{n:lane effects}} on a lane, {{n:running effects}} in a song.</p>
+  <p class="txt">Makes it echo, wobble or fall apart. Up to {{n:lane effects}} on a lane, {{n:running effects}} in a song.</p>
   <div class="tiles">{{laneEffects}}</div></div>
   <div class="stop"><h3>{{chip:MIX}} Its place in the mix</h3>
-  <p class="txt">Lanes are hills, and the one you picked stands in front.</p>
+  <p class="txt">How loud, how far to the side, how far back. Lanes are hills, and yours stands in front.</p>
   {{eight:MIX}}</div>
 </div></section>
 <div class="in joined">{{d:join}}</div>
 <section id="all" class="run ten"><div class="in">
   <div class="stop"><h3>Echoes</h3>
-  <p class="txt">One for all ten lanes. A lane's DELAY knob says how much goes in.</p>
+  <p class="txt">One echo that all ten lanes share. Each sends in as much as it likes.</p>
   <div class="tiles six">{{echoes}}</div></div>
   <div class="stop"><h3>Rooms</h3>
-  <p class="txt">One for all here too, by the REVERB knob.</p>
+  <p class="txt">One room for all of them too, so ten sounds become one band.</p>
   <div class="tiles six">{{rooms}}</div></div>
   <div class="stop"><h3>{{chip:SHIFT}}{{chip:MIX}} The whole mix</h3>
-  <p class="txt">Hold {{chip:SHIFT}} and press {{chip:MIX}}, and the eight knobs are for everything. COLOUR and FX do it too.</p>
+  <p class="txt">The last touches, on everything at once: darker, wider, tighter, louder.</p>
   {{eight:WHOLE MIX/MIX}}</div>
   <div class="stop last"><h3>Out</h3>
   <p class="txt">A limiter catches the peaks.</p></div>
 </div></section>
-<div class="in">{{d:sea}}</div>
+<div class="in">{{d:sea}}<p class="shore">Some evenings there is a light on the far shore. Try things, and there will be more.</p></div>
 
 <section id="cards"><div class="in">
   <h2>Cards</h2>
-  <p class="txt">A card changes one rule. Hold {{chip:HAND}} to see your hand, then press a lane key to play one, or to lift it.</p>
-  <div class="cards">{{cards}}<div class="card own">{{d:c-blank}}<div><b>Yours</b><span>Hold {{chip:TEMP}}, turn knobs, press {{chip:HAND}}, then {{chip:OK}}.</span></div></div></div>
+  <p class="txt">A card changes one rule of the song while it plays. Lift it, and everything is as it was. So a song can take a turn you never planned, and you risk nothing.</p>
+  <div class="cards">{{cards}}<div class="card own">{{d:c-blank}}<div><b>Yours</b><span>Any few knobs you turn can become a card.</span></div></div></div>
 </div></section>
 
 <section id="songs"><div class="in">
   <h2>Starters</h2>
-  <p class="txt">Unfinished songs, each with a kit, chords and cards. The number is the tempo.</p>
-  <div class="packs">{{packs}}<a class="pack open" href="{{how}}"><h4>The next pack</h4><span>add one</span></a></div>
+  <p class="txt">A Starter is a song left unfinished on purpose, with its kit, chords and cards. You begin with something that already moves, and make it yours. Here are six of the {{n:starters}}.</p>
+  <div class="less songs">{{songs}}</div>
+  <p class="txt more"><a href="manual.html#cards">All of them</a>, or <a href="{{how}}">add yours</a>.</p>
 </div></section>
 
 <section id="more"><div class="in">
@@ -86,11 +84,10 @@
     <div><b>Steps</b><span>A lane is a room, and its notes hang there as lanterns. The higher it hangs, the higher the note.</span></div>
     <div><b>Chords</b><span>Pick a key and a row of chords. Lanes that follow stay in key.</span></div>
     <div><b>Timing</b><span>Each lane has its own length and speed. Steps can roll, slide, or play now and then.</span></div>
-    <div><b>Movers</b><span>Four on a lane. A knob moves by itself, with the bar, each hit or a world.</span></div>
-    <div><b>Parts</b><span>Up to {{n:grounds}}. Turn one into a chorus, a breakdown, a drop or a bridge.</span></div>
+    <div><b>Movers</b><span>LFOs, four to a lane. Each one moves a knob by itself: in time, on every hit, or with a world.</span></div>
+    <div><b>Parts</b><span>The sections of a song: verse, chorus, drop. Up to {{n:grounds}}, with all ten lanes in each.</span></div>
     <div><b>Recording</b><span>The line input, or Folly itself.</span></div>
     <div><b>Export</b><span>One WAV, stems for each lane, or MIDI.</span></div>
-    <div><b>Things to find</b><span>Folly notices what you try, and puts a light on the shore for it. Nothing is locked.</span></div>
     <div><b>In sync</b><span>MIDI and the SYNC sockets, both ways.</span></div>
   </div>
   <a class="btn" href="manual.html">The manual</a>
@@ -98,7 +95,7 @@
 
 <section id="keys"><div class="in">
   <h2>Every key</h2>
-  <p class="txt">As they sit, with the ten lane keys between. Hold Mix, Notes, Steps, Excite, Body or Colour, turn a knob, let go, and you are back.</p>
+  <p class="txt">Where they sit, with the ten lane keys between the two sides.</p>
   <div class="sides">
     <div class="side"><h3 class="sub">Left of the screen</h3><div class="caps">{{left}}</div></div>
     <div class="side"><h3 class="sub">Right of the screen</h3><div class="caps">{{right}}</div></div>
@@ -129,7 +126,7 @@
   <div class="nums">
     <p>Lanes <b>{{n:lanes}}</b></p>
     <p>Steps in a lane <b>up to {{n:steps}}</b></p>
-    <p>Parts in a song <b>up to {{n:grounds}}</b></p>
+    <p>Parts in a song, such as a verse <b>up to {{n:grounds}}</b></p>
     <p>Worlds at once <b>{{n:worlds at once}}</b></p>
     <p>Effects on a lane <b>up to {{n:lane effects}}, {{n:running effects}} in a song</b></p>
     <p>Shared effects <b>{{n:shared effects}}</b></p>

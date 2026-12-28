@@ -56,6 +56,7 @@ class PadStamp {
         uint32_t none = 0;
         return at_.compare_exchange_strong(none, now | 1u, std::memory_order_relaxed);
     }
+    uint32_t peek() const { return at_.load(std::memory_order_relaxed); }   // main loop: 0, or the edge that waits
     uint32_t take(uint32_t now) {   // main loop, just before the read; now, when no interrupt asked for it
         const uint32_t t = at_.exchange(0, std::memory_order_relaxed);
         return t ? t : now;
@@ -66,18 +67,18 @@ class PadStamp {
 };
 
 // An expander holds its interrupt line low from a change until it is read, so a pass that sees it low owes a read,
-// whatever became of the edge. A read that found nothing new and left the line low means a stuck line: that one waits
-// for the sweep, or it would be read every pass.
+// whatever became of the edge. Two reads in a row that found nothing new and left the line low mean a stuck line (one
+// may be a key that moved during the read): that one waits for the sweep, or it would be read every pass.
 class PadLine {
    public:
     bool owes(bool low) {
-        if (!low) stuck_ = false;
-        return low && !stuck_;
+        if (!low) idle_ = 0;
+        return low && idle_ < 2;
     }
-    void read(bool changed, bool lowAfter) { stuck_ = lowAfter && !changed; }
+    void read(bool changed, bool lowAfter) { idle_ = !lowAfter || changed ? 0 : idle_ < 2 ? idle_ + 1 : 2; }
 
    private:
-    bool stuck_ = false;
+    uint8_t idle_ = 0;   // reads in a row that found nothing and left the line low
 };
 
 // The audio block a DWT cycle stamp lands in, and the sample inside it. Without one, block and frame stay 0.
