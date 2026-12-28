@@ -21,6 +21,7 @@ step() {   # step NAME COMMAND...: its output goes to a file, shown only when it
     if "$@" >"$logs/log" 2>&1; then printf '%5d s\n' $((SECONDS - since)); else echo "  FAILED"; grep -E 'FAIL|error:|rror [0-9]' "$logs/log" | tail -20; cp "$logs/log" release-failed.log; echo "all it said: release-failed.log"; exit 1; fi
 }
 
+step "the manual's pictures and its draft line" python3 web/tools/make_manual_page.py --release   # (the website step asks too, half an hour later)
 if [ -z "${ARM_GNU_ROOT:-}" ]; then
     step "the ARM compiler CI uses" python3 -c 'import sys; sys.path.insert(0, "tools"); import arm_check; arm_check.toolchain()'
     ARM_GNU_ROOT=$(python3 -c 'import sys; sys.path.insert(0, "tools"); import arm_check; print(arm_check.toolchain())')
