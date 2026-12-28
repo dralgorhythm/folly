@@ -2,7 +2,7 @@
 
 <h3 align="center">A drum machine that plays small worlds.</h3>
 
-<p align="center">Free, open source firmware for the <a href="https://github.com/Randomwaves/Drumboy-Pro">Drumboy Pro</a>, a groovebox with ten lanes, eight knobs and a screen.<br>Play it by hand, by steps, or let a world play it for you.</p>
+<p align="center">Free, open source firmware for the <a href="https://github.com/Randomwaves/Drumboy-Pro">Drumboy Pro</a> groovebox.<br>Ten lanes, played by hand, by steps, or by worlds with rules of their own.</p>
 
 <p align="center"><b><a href="#play-it-in-your-browser">Play it</a></b> &nbsp;&nbsp;&nbsp; <b><a href="#put-it-on-a-drumboy">Put it on a Drumboy</a></b> &nbsp;&nbsp;&nbsp; <b><a href="#add-to-it">Add to it</a></b></p>
 
