@@ -60,7 +60,7 @@ int turnOf(uint8_t set) { return kTurns[set & 3]; }
 
 // Where an answer to a hit at `p` falls in an owl's turn of `t` ticks, or -1
 int answerAt(int way, int p, int t) {
-    const int q = way == kBarn ? t - kStep - p : way == kLongEar ? 2 * p : p;
+    const int q = way == kGreatGray ? t - kStep - p : way == kLongEar ? 2 * p : p;
     return q < t ? q : -1;
 }
 
@@ -102,7 +102,7 @@ void answers(State& s, const WorldIn& in) {
             s.odd = (uint8_t)(s.odd | 1 << owl);
         }
         s.way |= (uint8_t)(way << 2 * owl);
-        uint32_t said = way == kLittle ? loudest : (1u << n) - 1;
+        uint32_t said = way == kSawWhet ? loudest : (1u << n) - 1;
         for (uint32_t more = said; more; more &= more - 1) {
             const int i = __builtin_ctz(more), q = answerAt(way, (hit[i] >> kVelBits) * 2, t);
             if (q < 0) said &= ~(1u << i);
@@ -197,9 +197,9 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
     if (s.phase == kAnswer && s.now >= 2 * turnOf(s.set[s.at ^ 1]) - (heard ? kGrace : 0)) s.phase = kIdle;
     if (heard) hear(s, in);
 
-    const bool second = s.twiceIn && !--s.twiceIn && kLittle < awake;
+    const bool second = s.twiceIn && !--s.twiceIn && kSawWhet < awake;
     int one = -1;
-    if (manners == kPolite && second) one = kLittle;
+    if (manners == kPolite && second) one = kSawWhet;
     if (!(s.since & 1) && s.grid >> s.since % kStep / 2 & 1 && (manners == kRowdy || !s.hush || s.heard >= kFree)) {
         for (int i = 0; i < kChannels && manners == kPolite && one < 0; ++i) {
             const int owl = s.order >> 2 * i & 3;
@@ -210,10 +210,10 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
             const Said it = due(s, owl, true);
             if (!it.vel || s.sung[owl] < kMinHitGap) continue;
             sing(s, owl, it, manners, out);
-            if (owl == kLittle && !second) s.twice = it.vel, s.twiceRank = it.rank, s.twiceIn = kStep / 2;
+            if (owl == kSawWhet && !second) s.twice = it.vel, s.twiceRank = it.rank, s.twiceIn = kStep / 2;
         }
     }
-    if (second) sing(s, kLittle, {s.twice, s.twiceRank}, manners, out);
+    if (second) sing(s, kSawWhet, {s.twice, s.twiceRank}, manners, out);
     for (int owl = awake; owl < kChannels; ++owl) memset(s.todo[owl], 0, sizeof s.todo[owl]);
 
     // TENSION rises through your turn and falls through theirs, PHASE runs over both, SPREAD is how many owls are
@@ -256,7 +256,7 @@ DBOY_COLD const char* why(const uint8_t* knobs, uint8_t channel, uint8_t cycle) 
     if (channel < kChannels && channel > stopAt(kAwake, knobs[kAwake])) return kAsleep[channel];
     const uint8_t set = (uint8_t)(stopAt(kTurn, knobs[kTurn]) | stopAt(kWait, knobs[kWait]) << 2);
     // CYCLE jumps back before this owl's turn
-    return cycle && cycle * (int)kTicksPerBar <= startOf(set, channel < kChannels ? channel : (int)kBarn)
+    return cycle && cycle * (int)kTicksPerBar <= startOf(set, channel < kChannels ? channel : (int)kGreatGray)
         ? "CYCLE CUTS THEM OFF"
         : nullptr;
 }
@@ -266,7 +266,7 @@ const WorldDesc kDesc = {
     "Owls",
     {{"TURN", 48}, {"WAIT", 16}, {"MANNERS", 64}, {"AWAKE", 48}},
     kChannels,
-    {"BARN", "LONG EAR", "TAWNY", "LITTLE"},
+    {"GREAT GRAY", "LONG EAR", "BARRED", "SAW-WHET"},
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
     reset,
@@ -275,7 +275,7 @@ const WorldDesc kDesc = {
     kPreset,
     kPresets,
     Ear::Needs,
-    kBarn,
+    kGreatGray,
     stop,
     1 << kTurn | 1 << kWait,
     why,

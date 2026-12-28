@@ -24,50 +24,50 @@ constexpr int kSits[] = {130, 146, 165, 186}, kApart[kChannels] = {0, 35, 69, 10
 constexpr int kFirstStop = 16, kStopWide = 32;   // the middles of a knob's settings
 
 struct Pose {
-    uint8_t x, y, w, h, fx, fy;
+    uint16_t x;
+    uint8_t y, w, h, fx, fy;
 };   // its window of the sheet, and its feet in it
 enum Look : uint8_t { kLeft, kHalf, kFront, kSing, kAsleep, kFlap, kSlim, kLooks };
 // Printed by tools/art/owls.py
 constexpr Pose kOwl[kChannels][kLooks] = {
-    {{0, 0, 0, 0, 0, 0},
-     {0, 54, 24, 49, 12, 42},
-     {24, 54, 24, 49, 12, 42},
-     {60, 1, 26, 51, 13, 44},
-     {0, 0, 0, 0, 0, 0},
-     {86, 1, 52, 51, 26, 44},
-     {18, 1, 18, 52, 9, 45}},
-    {{48, 54, 22, 49, 11, 42},
-     {70, 54, 22, 49, 11, 42},
-     {92, 54, 22, 49, 11, 42},
-     {36, 1, 24, 52, 12, 45},
-     {56, 103, 24, 41, 12, 34},
-     {138, 1, 50, 51, 25, 44},
-     {0, 1, 18, 53, 9, 46}},
-    {{142, 54, 28, 48, 14, 41},
-     {170, 54, 28, 48, 14, 41},
-     {198, 54, 28, 48, 14, 41},
-     {188, 1, 30, 51, 15, 44},
-     {0, 103, 30, 42, 15, 35},
-     {240, 1, 54, 50, 27, 43},
-     {218, 1, 22, 51, 11, 44}},
-    {{142, 103, 24, 39, 12, 32},
-     {166, 103, 24, 39, 12, 32},
-     {190, 103, 24, 39, 12, 32},
-     {30, 103, 26, 42, 13, 35},
-     {214, 103, 26, 34, 13, 27},
-     {80, 103, 44, 41, 22, 34},
-     {124, 103, 18, 41, 9, 34}},
+    {{266, 1, 28, 51, 14, 44},
+     {0, 57, 28, 51, 14, 44},
+     {28, 57, 28, 51, 14, 44},
+     {18, 1, 30, 54, 15, 47},
+     {0, 108, 30, 45, 15, 38},
+     {144, 1, 56, 53, 28, 46},
+     {48, 1, 22, 54, 11, 47}},
+    {{200, 1, 22, 52, 11, 45},
+     {222, 1, 22, 52, 11, 45},
+     {244, 1, 22, 52, 11, 45},
+     {70, 1, 24, 54, 12, 47},
+     {294, 57, 24, 43, 12, 36},
+     {94, 1, 50, 54, 25, 47},
+     {0, 1, 18, 56, 9, 49}},
+    {{164, 57, 26, 48, 13, 41},
+     {190, 57, 26, 48, 13, 41},
+     {216, 57, 26, 48, 13, 41},
+     {56, 57, 28, 51, 14, 44},
+     {30, 108, 28, 42, 14, 35},
+     {84, 57, 52, 50, 26, 43},
+     {294, 1, 20, 50, 10, 43}},
+    {{142, 108, 22, 37, 11, 30},
+     {164, 108, 22, 37, 11, 30},
+     {186, 108, 22, 37, 11, 30},
+     {58, 108, 24, 40, 12, 33},
+     {208, 108, 24, 32, 12, 25},
+     {82, 108, 42, 39, 21, 32},
+     {124, 108, 18, 39, 9, 32}},
 };
-constexpr int kBarnLeftX = 294, kBarnAsleepX = 278, kBarnAsleepY = 54;   // they don't fit a byte
 // looking out, at them, singing
-constexpr gfx::Figure kYou[] = {{226, 54, 26, 45}, {252, 54, 26, 45}, {114, 54, 28, 48}};
+constexpr gfx::Figure kYou[] = {{242, 57, 26, 45}, {268, 57, 26, 45}, {136, 57, 28, 48}};
 constexpr int kYouFeet[][2] = {{13, 38}, {13, 38}, {14, 41}};
 // its two strides, and sitting
-constexpr gfx::Figure kBreath[] = {{304, 54, 7, 5}, {240, 103, 10, 7}, {250, 103, 11, 5}}, kMoon = {305, 103, 13, 13},
-                      kMouse[] = {{261, 103, 16, 9}, {277, 103, 16, 9}, {293, 103, 12, 11}};
+constexpr gfx::Figure kBreath[] = {{232, 108, 7, 5}, {239, 108, 10, 7}, {249, 108, 11, 5}}, kMoon = {304, 108, 13, 13},
+                      kMouse[] = {{260, 108, 16, 9}, {276, 108, 16, 9}, {292, 108, 12, 11}};
 constexpr int kBreaths = sizeof kBreath / sizeof kBreath[0];
 // a scarf without a lane: its own feathers
-constexpr uint32_t kPlain[kChannels] = {0xb8a494, 0x5e3c2e, 0x5e3c2e, 0x56546c}, kYouPlain = 0x56546c;
+constexpr uint32_t kPlain[kChannels] = {0x56546c, 0x5e3c2e, 0x5e3c2e, 0x5e3c2e}, kYouPlain = 0x56546c;
 
 uint32_t part(uint32_t c, int of256) {
     return ((c >> 8 & 0xff00ff) * (uint32_t)of256 & 0xff00ff00) | ((c & 0xff00ff) * (uint32_t)of256 >> 8 & 0xff00ff);
@@ -187,17 +187,10 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
         for (int i = 0; i < kChannels; ++i) {
             if ((look[i] == kFlap) != !pass) continue;
             const Pose& p = kOwl[i][look[i]];
-            gfx::Figure f = {p.x, p.y, p.w, p.h};
-            int fx = p.fx, fy = p.fy;
-            if (!p.w) {
-                f = look[i] == kLeft ? gfx::Figure{kBarnLeftX, 1, 24, 49}
-                                     : gfx::Figure{kBarnAsleepX, kBarnAsleepY, 26, 43};
-                fx = f.w / 2;
-                fy = f.h - 7;
-            }
+            const gfx::Figure f = {(int16_t)p.x, p.y, p.w, p.h};
             const uint32_t on = look[i] == kSing ? in.lane[i] : in.part[i], own = on ? on : kPlain[i],
                            col = look[i] == kAsleep && on ? part(own, 128) : own;
-            c.figure(x0 + (kApart[i] - fx) * kPx, (kBeam - fy) * kPx, f.w, f.h, *in.cast, f.x, f.y, col, lit(col));
+            c.figure(x0 + (kApart[i] - p.fx) * kPx, (kBeam - p.fy) * kPx, f.w, f.h, *in.cast, f.x, f.y, col, lit(col));
         }
     // The mouse shows whose turn it is and how much is left.
     constexpr int kFrom = (kYouX + 20) * kPx, kStride = 5 * kPx, kStrides = 2;
@@ -214,7 +207,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
         breath(c, in, kYouX * kPx, kYouY, s.heard + in.rest, mine, true);
     for (int i = 0; i < awake; ++i)
         if (s.loud >> i & 1)
-            breath(c, in, x0 + kApart[i] * kPx, i == kLittle ? kLittleY : kBreathY, s.sung[i] + in.rest,
+            breath(c, in, x0 + kApart[i] * kPx, i == kSawWhet ? kLittleY : kBreathY, s.sung[i] + in.rest,
                    in.lane[i] ? in.lane[i] : kPlain[i], false);
 }
 

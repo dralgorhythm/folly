@@ -186,7 +186,7 @@
   {"name": "Ringing", "knobs": ["METHOD", "BELLS", "RATE", "TAP"], "channels": ["1", "2", "3", "4", "5", "6", "7", "8"]},
   {"name": "Tombola", "knobs": ["SPIN", "GRAVITY", "BOUNCE", "BALLS"], "channels": ["TERRA", "WOAD", "OCHRE", "SAGE", "PLUM", "ROSE", "SLATE", "CREAM"]},
   {"name": "Traffic", "knobs": ["CARS", "LIMIT", "ROAD", "SENSORS"], "channels": ["FLAG 1", "FLAG 2", "FLAG 3", "FLAG 4"]},
-  {"name": "Owls", "knobs": ["TURN", "WAIT", "MANNERS", "AWAKE"], "channels": ["BARN", "LONG EAR", "TAWNY", "LITTLE"]},
+  {"name": "Owls", "knobs": ["TURN", "WAIT", "MANNERS", "AWAKE"], "channels": ["GREAT GRAY", "LONG EAR", "BARRED", "SAW-WHET"]},
   {"name": "Switchyard", "knobs": ["SHUNT", "TURNED", "CUT", "HOME"], "channels": []}
 ],
 "engines": [
