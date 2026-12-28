@@ -2,6 +2,9 @@
 
 #include <math.h>
 #include <string.h>
+#ifdef __ARM_FEATURE_DSP
+#include <arm_acle.h>
+#endif
 
 #include "gfx/WaveScratch.h"
 
@@ -12,45 +15,26 @@ namespace {
 constexpr int kHalf = kSamples / 2, kQuarter = kSamples / 4;
 constexpr double kTurn = 6.283185307179586;
 
-// Half a turn of a sine in 16 bits, a whole turn being kSamples steps, out of two tables: the quarter turn written out
-// is a KB of flash.
-constexpr int kFine = 16, kCoarse = kQuarter / kFine;
+// A quarter turn of a sine in 16 bits, a whole turn being kSamples steps: a KB of flash, read 5000 times a picture.
 struct Sines {
-    // 32767 with 15 bits below the point; 1 with 30
-    int32_t coarse[kCoarse + 1] = {}, fine[kFine] = {}, fineCos[kFine] = {};
-    static constexpr double exact(int step) {
-        const double x = kTurn * step / kSamples;
-        double term = x, sum = x;
-        // the series, past 16 bits
-        for (int k = 1; k < 9; ++k) {
-            term *= -x * x / ((2 * k) * (2 * k + 1));
-            sum += term;
-        }
-        return sum;
-    }
+    int16_t at[kQuarter + 1] = {};
     constexpr Sines() {
-        for (int i = 0; i <= kCoarse; ++i) coarse[i] = (int32_t)(exact(i * kFine) * 32767.0 * (1 << 15) + 0.5);
-        for (int i = 0; i < kFine; ++i) {
-            fine[i] = (int32_t)(exact(i) * (1 << 30) + 0.5);
-            fineCos[i] = (int32_t)(exact(kQuarter - i) * (1 << 30) + 0.5);
+        for (int i = 0; i <= kQuarter; ++i) {
+            const double x = kTurn * i / kSamples;
+            double term = x, sum = x;
+            // the series, past 16 bits
+            for (int k = 1; k < 9; ++k) {
+                term *= -x * x / ((2 * k) * (2 * k + 1));
+                sum += term;
+            }
+            at[i] = (int16_t)(sum * 32767.0 + 0.5);
         }
-    }
-    constexpr int at(int i) const {   // i: 0..kQuarter
-        const int a = i / kFine, b = i % kFine;
-        return (int)(((int64_t)coarse[a] * fineCos[b] + (int64_t)coarse[kCoarse - a] * fine[b] + (int64_t(1) << 44)) >>
-                     45);
-    }
-    constexpr bool good() const {
-        for (int i = 0; i <= kQuarter; ++i)
-            if (at(i) != (int)(exact(i) * 32767.0 + 0.5)) return false;
-        return true;
     }
 };
 constexpr Sines kSines;
-static_assert(kSines.good(), "every step as the whole table had it");
 
-int sine(int i) { return kSines.at(i <= kQuarter ? i : kHalf - i); }   // i: 0..kHalf, half a turn
-int cosine(int i) { return i <= kQuarter ? kSines.at(kQuarter - i) : -kSines.at(i - kQuarter); }
+int sine(int i) { return kSines.at[i <= kQuarter ? i : kHalf - i]; }   // i: 0..kHalf, half a turn
+int cosine(int i) { return i <= kQuarter ? kSines.at[kQuarter - i] : -kSines.at[i - kQuarter]; }
 
 int size(int v) { return v < 0 ? -v : v; }
 
@@ -58,6 +42,51 @@ struct Pair {
     int16_t re, im;
 };
 static_assert(sizeof gColumns >= sizeof(Pair) * kHalf, "the transform fits the pages' scratch");
+
+// Every second group of `z`, from the k-th, turned by c + s i, added to and taken from the one `len` before it, halved
+// `down` times. Returns the bits of all it wrote, without their signs: never less than the largest, and at most twice
+// it.
+int turned(Pair* z, int k, int len, int c, int s, int down) {
+    int peak = 0;
+    for (int a = k; a < kHalf; a += 2 * len) {
+        Pair &p = z[a], &q = z[a + len];
+        const int re = (q.re * c - q.im * s) >> 15, im = (q.re * s + q.im * c) >> 15, pr = p.re, pi = p.im;
+        p.re = (int16_t)((pr + re) >> down);
+        p.im = (int16_t)((pi + im) >> down);
+        q.re = (int16_t)((pr - re) >> down);
+        q.im = (int16_t)((pi - im) >> down);
+        peak |= size(p.re) | size(p.im) | size(q.re) | size(q.im);
+    }
+    return peak;
+}
+constexpr int kFits = 23170;   // 32768 / sqrt(2)
+#ifdef __ARM_FEATURE_DSP
+// The same to the bit, a pair at a time, for what stays in 16 bits when turned: a largest under kFits.
+template <bool kHalved>
+int turnedPairs(Pair* z, int k, int len, int c, int s) {
+    const uint32_t cs = (uint32_t)(c & 0xffff) | (uint32_t)s << 16;
+    uint32_t peak = 0;
+    const auto sizes = [](uint32_t v) {
+        const uint32_t minus = (uint32_t)__ssub16(0, (int32_t)v);   // sets a flag a half: v is 0 or less
+        return (uint32_t)__sel(minus, v);
+    };
+    using Word = uint32_t __attribute__((may_alias));
+    Word *p = reinterpret_cast<Word*>(z + k), *const end = reinterpret_cast<Word*>(z + kHalf);
+    for (; p < end; p += 2 * len) {
+        const uint32_t at = *p, by = p[len];
+        const uint32_t re = (uint32_t)(__smusd((int32_t)by, (int32_t)cs) >> 15) & 0xffffu,
+                       im = (uint32_t)__smuadx((int32_t)by, (int32_t)cs) << 1 & 0xffff0000u, to = re | im;
+        const uint32_t up = kHalved ? (uint32_t)__shadd16((int32_t)at, (int32_t)to)
+                                    : (uint32_t)__sadd16((int32_t)at, (int32_t)to),
+                       off = kHalved ? (uint32_t)__shsub16((int32_t)at, (int32_t)to)
+                                     : (uint32_t)__ssub16((int32_t)at, (int32_t)to);
+        *p = up;
+        p[len] = off;
+        peak |= sizes(up) | sizes(off);
+    }
+    return (int)((peak | peak >> 16) & 0xffffu);
+}
+#endif
 
 // In place, scaled down only as far as each pass needs. Returns how many halvings it took.
 int transform(Pair* z, int peak) {
@@ -76,20 +105,20 @@ int transform(Pair* z, int peak) {
         constexpr int kGrows = 13500;   // a pass makes a value up to 2.42 times as large
         const int down = peak > 2 * kGrows ? 2 : peak > kGrows ? 1 : 0;
         halved += down;
+#ifdef __ARM_FEATURE_DSP
+        const bool fits = peak < kFits;
+#endif
         peak = 0;
         const int step = kHalf / len;
         for (int k = 0; k < len; ++k) {
             const int c = cosine(k * step), s = -sine(k * step);
-            for (int a = k; a < kHalf; a += 2 * len) {
-                Pair &p = z[a], &q = z[a + len];
-                const int re = (q.re * c - q.im * s) >> 15, im = (q.re * s + q.im * c) >> 15, pr = p.re, pi = p.im;
-                p.re = (int16_t)((pr + re) >> down);
-                p.im = (int16_t)((pi + im) >> down);
-                q.re = (int16_t)((pr - re) >> down);
-                q.im = (int16_t)((pi - im) >> down);
-                // never less than the largest, and at most twice it
-                peak |= size(p.re) | size(p.im) | size(q.re) | size(q.im);
+#ifdef __ARM_FEATURE_DSP
+            if (fits) {
+                peak |= down ? turnedPairs<true>(z, k, len, c, s) : turnedPairs<false>(z, k, len, c, s);
+                continue;
             }
+#endif
+            peak |= turned(z, k, len, c, s, down);
         }
     }
     return halved;

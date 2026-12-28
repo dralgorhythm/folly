@@ -134,8 +134,8 @@ void resonatorSill(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_
         // what is 36 dB down is dark
         s.level[k] = 1.0f + 20.0f * log10f(ui.slotLevel(lane, record, k) + 1e-4f) * (1.0f / 36.0f);
     }
-    const Heard heard = hear(ui, f, 0x4800u, lane);
-    scenes::windowSill(cv, views::backdropOf(core::unit::Sill + kCast), kPartHex[lane], heard.opened(), heard.dtMs(), s,
+    const Since last = since(0x4800u + (uint32_t)lane, f.nowMs, f.arrives);
+    scenes::windowSill(cv, views::backdropOf(core::unit::Sill + kCast), kPartHex[lane], last.opened, last.dtMs, s,
                        f.moves);
 }
 
@@ -180,9 +180,9 @@ void iceSea(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
     s.wet = part(fx::lane::WET);
     for (int k = kDistance; k <= kTone; ++k) (&s.far)[k - kDistance] = part(k);   // Ice has them in the same order
     s.shoreMs = d.real(v, kShore).x * 60000.0f / fmaxf((float)f.tp.bpm, 20.0f);
-    const Heard heard = hear(ui, f, 0x4a00u, ui.part());
-    scenes::iceShip(cv, views::backdropOf(core::unit::IceShip + kCast), kPartHex[ui.part()], heard.opened(),
-                    heard.dtMs(), s, f.moves);
+    const Since last = since(0x4a00u + (uint32_t)ui.part(), f.nowMs, f.arrives);
+    scenes::iceShip(cv, views::backdropOf(core::unit::IceShip + kCast), kPartHex[ui.part()], last.opened, last.dtMs, s,
+                    f.moves);
 }
 
 void lampRoom(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
@@ -199,8 +199,8 @@ void lampRoom(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v)
     s.sweep = ui.slotSweep(lane, ui.slotPages().recordAt());
     s.speed = fx::lane::find(core::unit::LaneLamp)->real(v, kSpeed).x;   // it goes round with the player stopped too
     s.lit = f.tp.playing || f.turnMs < kLookMs;
-    const Heard heard = hear(ui, f, 0x4b00u, lane);
-    scenes::lampRoom(cv, views::backdropOf(core::unit::Forge + kCast), heard.opened(), heard.dtMs(), s, f.moves);
+    const Since last = since(0x4b00u + (uint32_t)lane, f.nowMs, f.arrives);
+    scenes::lampRoom(cv, views::backdropOf(core::unit::Forge + kCast), last.opened, last.dtMs, s, f.moves);
 }
 
 void singerChapel(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
@@ -238,8 +238,8 @@ void singerChapel(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t
         // A to U is four of the five steps round; SAY moves it two at most
         s.vowel = ((float)v[kVowel] * 0.8f + (float)v[kSay] * 0.4f) * 0.001f;
     }
-    const Heard heard = hear(ui, f, 0x4c00u, lane);
-    scenes::chapel(cv, views::backdropOf(core::unit::Chapel + kCast), heard.opened(), heard.dtMs(), s, f.moves);
+    const Since last = since(0x4c00u + (uint32_t)lane, f.nowMs, f.arrives);
+    scenes::chapel(cv, views::backdropOf(core::unit::Chapel + kCast), last.opened, last.dtMs, s, f.moves);
 }
 
 void creaseCliff(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
@@ -261,8 +261,8 @@ void creaseCliff(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t*
         now = fold * (1.0f - much + much * (unfold >= 0.0f ? ride : 1.0f - ride));
     }
     s.now = fminf(now / fmaxf(fold, 0.125f), 1.0f);   // FOLD is how many folds there are; this is how far they are up
-    const Heard heard = hear(ui, f, 0x4d00u, lane);
-    scenes::foldCliff(cv, kPartHex[lane], heard.opened(), heard.dtMs(), s, f.moves);
+    const Since last = since(0x4d00u + (uint32_t)lane, f.nowMs, f.arrives);
+    scenes::foldCliff(cv, kPartHex[lane], last.opened, last.dtMs, s, f.moves);
 }
 
 void lake(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {

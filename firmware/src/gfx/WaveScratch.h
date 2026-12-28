@@ -25,7 +25,7 @@ extern Waves gWaves;
 // picture, as only one is worked out at a time. On the stack each cost 2 to 5 KB of 16, under an audio interrupt that
 // needs its own share (tools/stack_check.py).
 struct Columns {
-    int16_t a[kWidth + 1], b[kWidth + 1];
+    alignas(uint32_t) int16_t a[kWidth + 1], b[kWidth + 1];   // a spectrum's pairs are read by the word
     uint8_t pick[kWidth];
 };
 extern Columns gColumns;
