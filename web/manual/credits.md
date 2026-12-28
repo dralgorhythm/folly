@@ -1,12 +1,11 @@
 title: Credits
 ---
-<p class="lead">Folly is a modified version of Nemesis, copyright © 2026 Ulf Sandfrost. It is built on that work.</p>
-
-Nemesis beta 2 was imported into this project on 15 December 2026 and has been changed since. The worlds, the engines, the pages and the look of Folly are new; much of what is under them is not. Thank you, Ulf.
+<p class="lead">Folly builds on two firmwares that came before it: the original one for the Drumboy Pro, by Randomwaves, and Nemesis, by Ulf Sandfrost.</p>
 
 ### Standing on
-- **Randomwaves** made the Drumboy Pro, and published the code that starts the board, the screen and the sound. Folly uses those parts.
-- **Emilie Gillet** of Mutable Instruments wrote Plaits and stmlib. Nemesis was built on them. Folly's engines are new: Plaits was read for reference, and none of its code is left.
+- **Randomwaves** made the Drumboy Pro and published its original firmware. Folly uses its code to start the board and the screen, and to run the audio chip.
+- **Ulf Sandfrost** wrote Nemesis, the firmware Folly grew from. The heart of the AMP and HALL effects is still Ulf's, and so are some of the wavetables and presets, and parts of the sampler, MIDI and card code.
+- **Emilie Gillet** of Mutable Instruments wrote Plaits and stmlib. Folly's engines are new and hold none of that code, but Plaits was read for reference.
 - **danigb** wrote tonal.js, where the chord names come from.
 - **David Nash** keeps the HYG star catalogue, and the **Stellarium** team and its contributors keep the sky cultures. The Constellation world and the Bright Sky pack come from their work.
 - The **Versilian Community Sample Library** gave its recordings away. The ATTIC and PORCH samples come from there, and so does every drum in the SHED breaks.
@@ -18,6 +17,8 @@ Nemesis beta 2 was imported into this project on 15 December 2026 and has been c
 - Where a break in PIT, VAULT, BARN or HAZE plays like a person, it is one: the drummers of the **Groove MIDI Dataset**, from **Google Magenta**.
 
 ### Licence
+Folly is a modified version of Nemesis, copyright © 2026 Ulf Sandfrost. Nemesis beta 2 was imported on 15 December 2026 and has been changed since.
+
 Folly is free software: you can redistribute it and change it under the terms of the GNU General Public License, version 3 or any later version, published by the Free Software Foundation. It comes with no warranty of any kind. The source code is at [github.com/dralgorhythm/folly](https://github.com/dralgorhythm/folly).
 
 The parts below keep their own licences. The full texts are in [LICENSES.txt](LICENSES.txt), which is also in the install package.

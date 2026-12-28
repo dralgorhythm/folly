@@ -3541,7 +3541,7 @@ void readFinds() {
     r.at("goes on to `CREDITS`");
     r.press("FACE ON");
     r.is(r.ui->onCredits(), "one face on");
-    r.is(has(r.turn("THANKS", 1), "ULF"), "the first of them");
+    r.is(has(r.turn("THANKS", 1), "RANDOMWAVES"), "the first of them");
     r.press("OK");
     r.is(r.ui->credits().out(1) || r.ui->credits().out(0), "and OK sends the next");
 }
