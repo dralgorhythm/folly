@@ -1,5 +1,6 @@
 #include "board/CrashGuard.h"
 
+#include "board/PassLog.h"
 #include "main.h"
 #include "memory/DmaBuffers.h"
 
@@ -165,6 +166,9 @@ void crashHalt(uint32_t caller) {
 // With the frame of what it interrupted: the main loop, as the tick has the lowest priority.
 __attribute__((used)) void crashTick(const uint32_t* frame) {
     HAL_IncTick();
+#if DBOY_BOARD_SESSION
+    board::passLog.tick(frame[board::kFramePc], frame[board::kFrameLr]);
+#endif
     if (!board::gGuarding) return;
     if (HAL_GetTick() - gCrashAliveMs < board::kStuckMs) {
         IWDG1->KR = board::kDogReload;

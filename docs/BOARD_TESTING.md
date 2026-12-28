@@ -66,7 +66,8 @@ first. Delete it and nothing is written.
 A session's `part` lines add `hold_us_max` and `hold_from` (the longest the main loop held the sound, and the address: `addr2line` on the build's ELF
 names it), and the longest pass of the main loop, which is how long a key can wait: `pass_ms_max`, `pass_in` (its longest piece; `hands` is what the
 part itself presses), `pass_page` (the pages it began and ended on) and `pass_after` (the last control: a number of `app::Key`, or 100 and the
-encoder).
+encoder). A pass of 30 ms or more has `pass_at` too: 8 to 15 places evenly over it, each the address the main loop was at and its caller's, for
+`addr2line -fC` on the ELF.
 
 **`CRASH.TXT`** (in `/MY FOLLY`). Read a line with the ELF of the image that ran. This names the function and the load, and `address` is what it read:
 
