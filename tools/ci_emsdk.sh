@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CI's Emscripten, for T3 and the cache that warm.yml fills: tools/ci_emsdk.sh   (installs into .emsdk unless the job restored it, and puts it on the PATH)
+# CI's Emscripten: tools/ci_emsdk.sh   (installs into .emsdk unless the job restored it, and puts it on the PATH)
 # Always in the same folder. The compiler's own path is in every command ccache looks up, and the action used before unpacked the SDK into a new random
 # folder each run (and downloaded it each time, 40 to 50 s): nothing one run compiled was ever a hit in the next.
 set -eu

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CI's ARM job (T2) on this machine, before the push: the same compiler, so the same numbers.
+"""CI's ARM job on this machine, before the push: the same compiler, so the same numbers.
 
     tools/arm_check.py            build this tree and its base on main, then the memory ratchet, the kernels under QEMU, ITCM placement and the start-up
     tools/arm_check.py --seed     the same, and first write docs/LEDGER.md's lines that this tree moved (Kernels rows the gate refuses)

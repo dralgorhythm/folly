@@ -2,16 +2,13 @@
 """Squash-merge a PR on its own green: no rebase onto a moved main, no rerun.
 
     tools/merge_pr.py 123          merge #123 when every check on its head is green and main is not red
-    tools/merge_pr.py 123 --fix    the same while main is red (the PR fixes it)
+    tools/merge_pr.py 123 --fix    the same while main is red (the PR fixes it), then every check on main
     tools/merge_pr.py --self-test  who holds whom, on a small repository made for it
 
-The PR gate is a light one (ci.yml: the host tests that share one build, and the ARM build). It tested the PR against main as it was at the PR's last push;
-if main moved since, the PR still merges unless GitHub reports a conflict. Main then runs every tier whose inputs have not passed
-yet, once per batch of merges, and a red main reverts the PR that broke it (tools/main_red.py). So the only refusals are: a check
-not green, a conflict, a conflict it would cause for the head of a hot-file queue, or a red main (HOLDS: in what a PR runs too): from a failed main run until a later main run finishes green, so a revert or a fix shows
-green before anything else lands.
-A merge starts what is due on main (EVERY): its checks when the last began an hour ago, the compile caches when theirs did half an hour ago and
-something they hold has changed since. A push starts nothing, so a burst of merges is checked once. A --fix is checked at once. ci.yml's hourly run covers what lands last.
+The PR gate is a light one (ci.yml). It tested the PR against main as it was at the PR's last push; if main moved since, the PR still merges unless GitHub
+reports a conflict, and main's own run on that commit has the last word. So the only refusals are: a branch from a fork, a check not green, a conflict, a
+conflict it would cause for the head of a hot-file queue, or a red main (HOLDS: in what a PR runs too).
+A fork's branch is refused because the next step runs its code here, and its author can edit what the checks check: a maintainer reads it and merges it on GitHub.
 Two PRs that pass alone can still break main together. When main has moved past the PR, tools/merge_trial.py looks at the tree the merge would
 make: the checks that need no build (check_all.sh --text), and main's free memory less what this PR adds. About 10 seconds.
 Right of way (docs/WORKFLOW.md, hot files): an open PR labelled `right-of-way` is the head of a hot-file queue; the integrator sets
@@ -28,10 +25,6 @@ from merge_trial import REPO, api, git, trial
 
 GREEN = ("success", "skipped", "neutral")
 HOLD_LABEL = "right-of-way"
-EVERY = {   # workflow: (minutes from one start to the next, what must have changed since: None is anything)
-    "ci.yml": (60, None),   # the hourly cron too, but GitHub starts those late
-    "warm.yml": (30, ["firmware", "tests", "tools", ".github/workflows/warm.yml"]),
-}
 # The jobs whose failure on main stops merges: what a pull request runs too, so while they are red every new branch is. A fault that only main's longer checks
 # see (the tests the gate leaves out, the web build, Chrome) has its "main is red" issue and an owner, and work goes on beside it.
 HOLDS = ("changes", "check_all gate", "firmware")
@@ -78,50 +71,26 @@ def held_by(n, base):
     return None
 
 
-def main_red():
-    """The red run's URL when main's newest CI run with a verdict failed, else None. A run still going has one as soon as any of its jobs fails:
-    main merged twice more on 2026-12-22 while a failed job waited for the rest of its run. (Not a PR's run, not one cancelled in the queue.)"""
-    runs = api(f"repos/{REPO}/actions/workflows/ci.yml/runs?branch=main&per_page=30")["workflow_runs"]
+def red_run(runs, jobs_of):
+    """The first of main's runs, newest first, in which a job of HOLDS failed or was cut short that no newer run has passed, else None. A run that skipped a job says nothing of it."""
+    passed = set()
     for r in runs:
-        if r["event"] == "pull_request" or r["conclusion"] == "cancelled":
-            continue
-        done = r["status"] == "completed"
-        if r["conclusion"] == "failure" or r["status"] == "in_progress":
-            if any(j["conclusion"] == "failure" and j["name"].startswith(HOLDS) for j in api(f"repos/{REPO}/actions/runs/{r['id']}/jobs?per_page=50")["jobs"]):
-                return r["html_url"]
-        if done:
-            return None
+        for j in jobs_of(r):
+            hold = next((h for h in HOLDS if j["name"].startswith(h)), None)
+            if hold and hold not in passed and j["conclusion"] in ("failure", "cancelled", "timed_out"):
+                return r
+            if hold and j["conclusion"] == "success":
+                passed.add(hold)
+        if len(passed) == len(HOLDS):
+            break
     return None
 
 
-def last_start(runs):
-    """Main's newest run in this list, but for a PR's and those cancelled in the queue (a newer one took their place)."""
-    return next((r for r in runs if r["event"] != "pull_request" and r["conclusion"] != "cancelled"), None)
-
-
-def due(run, minutes, now):
-    return run is None or now - datetime.datetime.fromisoformat(run["created_at"].replace("Z", "+00:00")) >= datetime.timedelta(minutes=minutes)
-
-
-def changed_since(sha, paths):
-    """Has main changed one of these since that commit? Yes when this clone can't say (a shallow one may not have the commit)."""
-    git("fetch", "-q", "--no-write-fetch-head", "origin", "+main:refs/merge_pr/main")
-    return git("diff", "--quiet", sha, "refs/merge_pr/main", "--", *paths).returncode != 0
-
-
-def start_due(now_too=()):
-    """Start main's workflows that are due, and those named. The merge has landed: nothing here may fail it."""
-    for name, (minutes, paths) in EVERY.items():
-        try:
-            last = last_start(api(f"repos/{REPO}/actions/workflows/{name}/runs?branch=main&per_page=30")["workflow_runs"])
-            if name not in now_too and not (due(last, minutes, datetime.datetime.now(datetime.timezone.utc)) and
-                                            (paths is None or last is None or changed_since(last["head_sha"], paths))):
-                continue
-            subprocess.run(["gh", "api", "-X", "POST", f"repos/{REPO}/actions/workflows/{name}/dispatches", "-f", "ref=main"],
-                           check=True, capture_output=True, text=True)
-            print(f"started {name} on main")
-        except Exception as e:
-            print(f"could not start {name} on main ({getattr(e, 'stderr', '') or e}): the next merge tries again")
+def main_red():
+    """The red run's URL, else None. A run still going counts as soon as one of its jobs has failed."""
+    runs = [r for r in api(f"repos/{REPO}/actions/workflows/ci.yml/runs?branch=main&per_page=100")["workflow_runs"] if r["event"] != "pull_request"]
+    red = red_run(runs, lambda r: api(f"repos/{REPO}/actions/runs/{r['id']}/jobs?per_page=50")["jobs"])
+    return red and red["html_url"]
 
 
 def self_test():
@@ -129,10 +98,10 @@ def self_test():
     heads = [{"number": k, "updated_at": f"2026-12-23T0{t}:00Z"} for k, t in ((1191, "2:19"), (1180, "1:30"))]
     line = [[(h["number"], fresh) for h, fresh in ahead_of(n, heads, now)] for n in ("1230", "1191", "1180")]
     ok = line == [[(1180, False), (1191, True)], [(1180, False)], []]
-    runs = [{"event": e, "conclusion": c, "created_at": f"2026-12-23T0{t}:00Z"} for e, c, t in
-            (("pull_request", "success", "2:29"), ("workflow_dispatch", "cancelled", "2:20"), ("schedule", None, "1:45"), ("push", "success", "0:10"))]
-    ok &= last_start(runs) is runs[2] and last_start(runs[:2]) is None
-    ok &= [due(runs[2], m, now) for m in (30, 45, 60)] == [True, True, False] and due(None, 60, now)
+    ran = lambda **jobs: [{"name": {"gate": "check_all gate", "arm": "firmware (ARM)"}[k], "conclusion": v} for k, v in jobs.items()] + [{"name": "changes", "conclusion": "success"}]
+    for runs, red in (([ran(gate="skipped", arm="skipped"), ran(gate="failure", arm="success")], 1), ([ran(gate="success", arm="skipped"), ran(gate="failure", arm="success")], None),
+                      ([ran(gate="success", arm="success"), ran(gate="failure", arm="failure")], None), ([ran(gate=None, arm="failure")], 0), ([ran(gate="cancelled", arm="success")], 0)):
+        ok &= red_run(runs, lambda r: r) is (None if red is None else runs[red])
     here = os.getcwd()
     with tempfile.TemporaryDirectory() as tmp:
         os.chdir(tmp)
@@ -196,6 +165,8 @@ def main(argv):
         sys.exit(f"#{n}: CANCELLED, not red, on {head[:7]}: {', '.join(n_ for n_, _ in bad)}: a newer push superseded the run, or rerun "
                  f"just those jobs (gh api -X POST repos/{REPO}/actions/runs/RUN/rerun-failed-jobs). No merge of "
                  f"{base} needed.")
+    if not any(c["name"] == "gate" for c in checks):   # listed last, once the others have ended; a branch from before it has none
+        sys.exit(f"#{n}: no `gate` on {head[:7]}: retry when its run ends, or merge {base} in if the branch is older than that job")
     hold = held_by(n, base)
     if hold:
         h, shared = hold
@@ -203,9 +174,9 @@ def main(argv):
                  f"{' and more' if len(shared) > 4 else ''}. Retry after it lands; merge {base} in only if the retry reports a conflict (docs/WORKFLOW.md, hot files).")
     main_head = api(f"repos/{REPO}/git/ref/heads/{base}")["object"]["sha"]
     red = main_red() if base == "main" else None
+    issue = next((i["html_url"] for i in api(f"repos/{REPO}/issues?state=open&labels=main-red&per_page=1")), None) if base == "main" else None
     if red and not fix:
-        issues = api(f"repos/{REPO}/issues?state=open&labels=main-red&per_page=1")
-        sys.exit(f"main is red ({red}{', ' + issues[0]['html_url'] if issues else ''}): merges wait until a main run finishes "
+        sys.exit(f"main is red ({red}{', ' + issue if issue else ''}): merges wait until a main run finishes "
                  "green. One owner fixes it (the integrator, unless the issue names another), in one PR merged with --fix: "
                  "don't copy the fix into your PR, just retry after main is green.")
     if base == "main":
@@ -224,8 +195,11 @@ def main(argv):
             sys.exit(f"#{n} conflicts with {base}: merge {base} into the branch, push, and merge after its CI is green")
         sys.exit(f"#{n}: GitHub refused the merge: {why}")
     print(f"#{n} squash-merged onto {base} {main_head[:7]}")
-    if base == "main":
-        start_due(["ci.yml"] if fix else ())
+    if issue and not fix:   # red in what holds no merge: the longer checks
+        print(f"main is red in a check that holds no merge, the integrator's to put right unless it names another: {issue}")
+    if fix and base == "main":   # the push runs only what the fix touches, and the job that was red may not be among it
+        subprocess.run(["gh", "api", "-X", "POST", f"repos/{REPO}/actions/workflows/ci.yml/dispatches", "-f", "ref=main"], check=True)
+        print("started everything on main")
 
 
 if __name__ == "__main__":

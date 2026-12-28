@@ -4,7 +4,7 @@
     tools/qemu_kernels.py [FIRMWARE_BUILD]            print "kernel instructions" per row of tests/qemu/kernels.cpp
     tools/qemu_kernels.py [FIRMWARE_BUILD] --check    also hold them against docs/LEDGER.md "Kernels", as refused() says; a compiler other than the
                                                       ledger's Toolchain line fails once, before any row; a registered engine or
-                                                      world with no kernel row fails, and a cost() that is not what it costs. --lag-warns, main's batch run: a row only warns
+                                                      world with no kernel row fails, and a cost() that is not what it costs. --lag-warns, on main: a row only warns
     tools/qemu_kernels.py --self-test                 what refused() and wrong_costs() let through
 
 MAIN_COUNTS=FILE names what the first form printed for the base on main. With it a change answers for its own step, not for the small ones main took before it,
@@ -228,7 +228,7 @@ def main(argv):
     if argv == ["--self-test"]:
         return self_test()
     check = "--check" in argv
-    lag_warns = "--lag-warns" in argv   # main's batch: steps that each passed may add up here, which is no reason to revert one (the ceilings still fail)
+    lag_warns = "--lag-warns" in argv   # on main: steps that each passed may add up here, which is no reason to call main red (the ceilings still fail)
     args = [a for a in argv if a not in ("--check", "--lag-warns")]
     build = args[0] if args else os.path.join(ROOT, "firmware/build")
     counts, units = run(build)

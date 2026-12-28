@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The host checks in two parts: what a pull request waits for, and what main checks once an hour (check_all.sh --part, ci.yml's T1).
+"""The host checks in two parts: what a pull request waits for, and what main checks after it (check_all.sh --part).
 
     tools/test_part.py BUILD_DIR gate|rest|sounds programs   the programs that part has to build
     tools/test_part.py BUILD_DIR gate|rest ctest             the ctest arguments that run its tests

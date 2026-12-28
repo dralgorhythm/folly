@@ -155,7 +155,7 @@ plays `songs`, `new effects gov`, `twelve effects gov` and `worlds` again (`docs
 ### Staged changes (A/B builds)
 
 A change that only the board can judge lands behind one line `option(DBOY_... OFF)` in `firmware/CMakeLists.txt`, with a file in
-[board_checks/](board_checks/README.md) that says what decides it. `main` builds the firmware once an hour with all of them on
+[board_checks/](board_checks/README.md) that says what decides it. `main` builds the firmware after every merge that touches it with all of them on
 (`tools/staged_build.sh`), and a card's build, which must fit the flash floor.
 
 To test one, build it both ways from the same commit and install each in turn:
