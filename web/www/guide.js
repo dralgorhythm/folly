@@ -8,7 +8,11 @@
   const hush = () => { lit?.classList.remove("on"); lit = null; };
   sound.onpause = sound.onended = hush;
   const still = matchMedia("(prefers-reduced-motion: reduce)"), seen = new Set();
-  const load = (v) => { if (!v.src) v.src = v.dataset.src; };
+  const av1 = document.createElement("video").canPlayType('video/mp4; codecs="av01.0.04M.08"') !== "";
+  function load(v, aloud) {   // a moving screen has a smaller film without sound: the one with it comes when it is asked for
+    const from = !aloud && av1 && v.dataset.quiet || v.dataset.src;
+    if (!v.src || aloud && v.getAttribute("src") !== from) v.src = from;
+  }
   const roll = (v) => { load(v); v.play().catch(() => {}); };
   function quiet(v) {   // no sound from this one: a moving screen goes on without it
     if (!v.matches(".moves")) return v.pause();
@@ -31,7 +35,7 @@
     if (!video.paused && !video.muted) return video.pause();
     all("video").forEach((v) => v !== video && quiet(v));
     sound.pause();
-    load(video);
+    load(video, true);
     if (video.muted) { video.currentTime = 0; video.muted = video.loop = false; }   // from the start, once
     const lesson = video.closest(".les");   // a lesson opens to its whole width, with its steps
     if (lesson) {

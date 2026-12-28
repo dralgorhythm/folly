@@ -78,7 +78,7 @@ def main():
 
     for need in ("index.html", "credits.html", "manual.html", "drumboy.wasm", "fonts/OFL-Mansalva.txt", "fonts/OFL-Rosario.txt", "downloads/folly-manual.pdf"):
         check(need in site.namelist(), f"site: no {need}")
-    for src in re.findall(r'(?:data-src|data-a|poster)="([^"]*)"', text(site, "index.html")):
+    for src in re.findall(r'(?:data-src|data-quiet|data-a|poster)="([^"]*)"', text(site, "index.html")):
         check(src in site.namelist(), f"site: index.html plays {src}, which is not there")
     version = open(os.path.join(ROOT, "docs/VERSION.txt"), encoding="utf-8").read().strip()
     page, repo = text(site, "install.html"), "https://github.com/dralgorhythm/folly"
