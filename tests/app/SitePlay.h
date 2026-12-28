@@ -1,7 +1,7 @@
 #pragma once
-// What the site says about a key, played as the manual is (ManualPlay.h): the start page (web/guide: its keys), the line under
-// the panel of Online Folly (web/www/panel.js) and the README. A line that is new, moved or gone stops here, and so
-// does one the instrument no longer does.
+// What the site says about a key, played as the manual is (ManualPlay.h): the start page (web/guide: its keys), the
+// line under the panel of Online Folly (web/www/panel.js) and the README. A line that is new, moved or gone stops here,
+// and so does one the instrument no longer does.
 #include <regex>
 #include <sstream>
 
