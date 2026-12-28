@@ -195,8 +195,8 @@ def firmware():
         desc = block(text, "const WorldDesc kDesc")
         knobs = re.findall(r'\{"([A-Z ]+)",\s*\d+\}', desc)
         # string-only lists: the channels, then the readings
-        lists = re.findall(r'\{\s*("[A-Z0-9 ]+"(?:\s*,\s*"[A-Z0-9 ]+")*)\s*\}', desc)
-        chans = re.findall(r'"([A-Z0-9 ]+)"', lists[0])
+        lists = re.findall(r'\{\s*("[A-Z0-9 -]+"(?:\s*,\s*"[A-Z0-9 -]+")*)\s*\}', desc)
+        chans = re.findall(r'"([A-Z0-9 -]+)"', lists[0])
         presets = {m.group(1): [int(x) for x in m.group(2).split(",")]
                    for m in re.finditer(r'\{"([^"]+)",\s*\{([\d,\s]+)\}\}', block(text, "const WorldPreset kPreset"))}
         fw["worlds"][w] = {"knobs": knobs[:KNOBS], "channels": chans[:CHANNELS], "presets": presets, "rides": bool(re.search(r"\bride\b", desc))}
