@@ -34,6 +34,9 @@ class FxDelay {
     };
 
    private:
+    static constexpr int kPiece = 32;
+    template <class Write>
+    float round(const float (*ys)[kPiece], float* outL, float* outR, int n, float& gain, float gStep, Write write);
     float run(const float* inL, const float* inR, float* outL, float* outR, int n, float g0, float gStep);
     void targets(float& tl, float& tr) const;
     void voiceCharacter();

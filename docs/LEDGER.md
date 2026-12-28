@@ -159,7 +159,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.punch.wobble | 3636 | TAPE wobbling, the knob at its end |
 | fx.limit | 697 | the master limiter on a mix under its knee |
 | fx.limit.work | 2059 | the same turning a loud mix down |
-| fx.delay | 3125 | DELAY, 375 ms, feedback 0.45 |
+| fx.delay | 2944 | DELAY, 375 ms, feedback 0.45 |
 | fx.chorus | 2681 | CHORUS |
 | fx.tone | 1091 | the mix's LOW, MID and HIGH off their 0 |
 | fx.lane.none | 280 | the bench itself, and a chain with nothing in it |

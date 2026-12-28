@@ -225,6 +225,33 @@ static __attribute__((noinline)) void readSides(const int16_t* rl, const int16_t
 
 // One copy for all six models. A piece reads nothing it wrote, so the stages can follow each other. The outputs must
 // not be the inputs.
+// The filters, what the model writes, and what is heard (ys: left, right). Out of line: beside the rest of run()
+// there are too few registers, and the loop waits for its own sums. Returns the peak.
+template <class Write>
+__attribute__((noinline)) float FxDelay::round(const float (*ys)[kPiece], float* outL, float* outR, int n, float& gain,
+                                               float gStep, Write write) {
+    const float kLp = kLp_, kHp = kHp_;
+    float lpL = lpL_, lpR = lpR_, hpL = hpL_, hpR = hpR_, g = gain, peak = 0.0f;
+    for (int i = 0; i < n; ++i) {
+        const float yl = ys[0][i], yr = ys[1][i];
+        hpL += kHp * (yl - hpL);
+        hpR += kHp * (yr - hpR);
+        lpL += kLp * ((yl - hpL) - lpL);
+        lpR += kLp * ((yr - hpR) - lpR);
+        write(i, lpL, lpR);
+        outL[i] = yl * g;
+        outR[i] = yr * g;
+        g += gStep;
+        peak = fmaxf(peak, fmaxf(fabsf(yl), fabsf(yr)));
+    }
+    lpL_ = lpL;
+    lpR_ = lpR;
+    hpL_ = hpL;
+    hpR_ = hpR;
+    gain = g;
+    return peak;
+}
+
 __attribute__((noinline)) float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR, int n,
                                              float g0, float gStep) {
     const int M = model_;
@@ -244,8 +271,7 @@ __attribute__((noinline)) float FxDelay::run(const float* inL, const float* inR,
     int16_t* const rl = ringL_.data();
     int16_t* const rr = ringR_.data();
     const int mask = mask_;
-    const float fb = fbCur_, kLp = kLp_, kHp = kHp_;
-    float lpL = lpL_, lpR = lpR_, hpL = hpL_, hpR = hpR_;
+    const float fb = fbCur_;
     // Locals: the ring writes could alias the members.
     const float apG = apG_, cross = cross_, drive = drive_, invDrive = invDrive_, dL0 = aL, dR0 = aR;
     float* const apl = apL_.data();
@@ -273,7 +299,6 @@ __attribute__((noinline)) float FxDelay::run(const float* inL, const float* inR,
     int w = w_, apW = apW_;
     float peak = 0.0f, g = g0;
     // All a piece reads is written, no REVERSE head wraps in it, and it does not cross the ring's end
-    constexpr int kPiece = 32;
     const float nearest = fminf(fminf(aL, bL), fminf(aR, bR));
     const int most = M == REVERSE || nearest > (float)(kPiece + 1) ? kPiece : (int)nearest - 1;
     float ys[2][kPiece], vs[2][kPiece];   // left, right: what is read, what goes round again
@@ -314,20 +339,17 @@ __attribute__((noinline)) float FxDelay::run(const float* inL, const float* inR,
                 ys[0][i] = holdL;
                 ys[1][i] = holdR;
             }
-        for (int i = 0; i < m; ++i) {
-            const float yl = ys[0][i], yr = ys[1][i];
-            hpL += kHp * (yl - hpL);
-            hpR += kHp * (yr - hpR);
-            lpL += kLp * ((yl - hpL) - lpL);
-            lpR += kLp * ((yr - hpR) - lpR);
-            vs[0][i] = lpL;
-            vs[1][i] = lpR;
-            ol[i] = yl * g;
-            oR[i] = yr * g;
-            g += gStep;
-            peak = fmaxf(peak, fmaxf(fabsf(yl), fabsf(yr)));
-        }
+        const auto turn = [&](auto write) { peak = fmaxf(peak, round(ys, ol, oR, m, g, gStep, write)); };
+        const auto keep = [&vs](int i, float vl, float vr) {
+            vs[0][i] = vl;
+            vs[1][i] = vr;
+        };
+        const auto plain = [=](int i, float vl, float vr) {
+            tl16[i] = store16(xl[i] + fb * vl);
+            tr16[i] = store16(xr[i] + fb * vr);
+        };
         if (M == PITCH) {
+            turn(keep);
             for (int i = 0; i < m; ++i) {
                 float wl, wr;
                 psl[psW] = vs[0][i];
@@ -353,32 +375,29 @@ __attribute__((noinline)) float FxDelay::run(const float* inL, const float* inR,
                 }
             }
         } else if (M == PINGPONG) {
-            for (int i = 0; i < m; ++i) {
-                const float vl = vs[0][i], vr = vs[1][i], c = cross, mid = 0.5f * (xl[i] + xr[i]);
+            turn([=](int i, float vl, float vr) {
+                const float c = cross, mid = 0.5f * (xl[i] + xr[i]);
                 tl16[i] = store16(xl[i] + c * (mid - xl[i]) + fb * (vl + c * (vr - vl)));
                 tr16[i] = store16(xr[i] * (1.0f - c) + fb * (vr + c * (vl - vr)));
-            }
+            });
         } else if (M == TAPE) {
+            turn([=](int i, float vl, float vr) {
+                tl16[i] = store16(xl[i] + fb * sat(vl * drive) * invDrive);
+                tr16[i] = store16(xr[i] + fb * sat(vr * drive) * invDrive);
+            });
+        } else if (M == DIGITAL && apG > 0.0f) {
+            turn(keep);
             for (int i = 0; i < m; ++i) {
-                tl16[i] = store16(xl[i] + fb * sat(vs[0][i] * drive) * invDrive);
-                tr16[i] = store16(xr[i] + fb * sat(vs[1][i] * drive) * invDrive);
+                const int t = (apW - apLen) & apMask;
+                const float tl0 = apl[t], tr0 = apr[t];
+                const float ul = vs[0][i] + apG * tl0, ur = vs[1][i] + apG * tr0;
+                apl[apW] = ul;
+                apr[apW] = ur;
+                apW = (apW + 1) & apMask;
+                plain(i, tl0 - apG * ul, tr0 - apG * ur);
             }
         } else {
-            if (M == DIGITAL && apG > 0.0f)
-                for (int i = 0; i < m; ++i) {
-                    const int t = (apW - apLen) & apMask;
-                    const float tl0 = apl[t], tr0 = apr[t];
-                    const float ul = vs[0][i] + apG * tl0, ur = vs[1][i] + apG * tr0;
-                    apl[apW] = ul;
-                    apr[apW] = ur;
-                    apW = (apW + 1) & apMask;
-                    vs[0][i] = tl0 - apG * ul;
-                    vs[1][i] = tr0 - apG * ur;
-                }
-            for (int i = 0; i < m; ++i) {
-                tl16[i] = store16(xl[i] + fb * vs[0][i]);
-                tr16[i] = store16(xr[i] + fb * vs[1][i]);
-            }
+            turn(plain);
         }
         w = (w + m) & mask;
         i0 += m;
@@ -387,10 +406,6 @@ __attribute__((noinline)) float FxDelay::run(const float* inL, const float* inR,
     apW_ = apW;
     dL_ = nl;
     dR_ = nr;
-    lpL_ = lpL;
-    lpR_ = lpR;
-    hpL_ = hpL;
-    hpR_ = hpR;
     holdPh_ = holdPh;
     holdL_ = holdL;
     holdR_ = holdR;
