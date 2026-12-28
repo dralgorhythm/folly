@@ -8,7 +8,7 @@
    than all the settings below together. Without a recording, a phrase's `micro` gives each hit its own timing (`tools/phrases.py`).
 2. **A long way round.** Four bars of chords, not two. The bass and the lead are written out over the whole length (`len` 64), with a change in the last bar.
    Two lanes of different length keep a short beat from lining up the same way twice.
-3. **Hits that are not all there every time.** Ghost notes (`o`) before the snare, turnarounds (`y`, `z`), a little `prob` on what decorates. On a four-bar lane `y` comes back every eight bars.
+3. **Hits that come and go.** Ghost notes (`o`) before the snare, turnarounds (`y`, `z`), a little `prob` on what decorates. On a four-bar lane `y` comes back every eight bars.
 4. **Room.** The lead answers and then waits: whole only from LIFT up, a few notes at GROUND. Not every lane plays in every part: write a lift and a break (`parts`), and take things away in the break.
 5. **One thing with dirt on it.** A room, a tape, a hand, a voice, a driven bass. At least one lane is a recording, and one sound could belong to no other song.
 6. **Then the touch**, on every lane that is played:
@@ -33,12 +33,12 @@ A song for dancing keeps its kick on the line with little or no DRIFT; the lanes
 
 ## A Phrase
 
-Somebody plays it over anything, so it has to say something alone.
+People play it over anything, so it has to sound good alone.
 
 - Two or four bars unless the point is a short loop. The last bar turns: a pickup, a `y` every second time, a `z` every fourth.
 - The same offset at the same sixteenth in every bar (`micro`), then a tick or so of life. Leave a dance phrase on the line.
 - Leads leave at least a third of their steps empty. Chord Phrases are rhythm alone: the lane's own chord moves.
-- If its twin already exists, change what it says or drop it.
+- If its twin already exists, make it different or drop it.
 
 ## Chopped and played recordings
 
@@ -49,7 +49,7 @@ Somebody plays it over anything, so it has to say something alone.
 - **Trim the silence** at the front of every recording first: some libraries open on 20 to 30 ms, which plays as lateness.
 - **Leave gaps for each other.** Bass with the kick; chopped guitars answer where the riff rests.
 
-## Is it alive?
+## Check that it doesn't just repeat
 
 - `python3 tools/card_kits.py alike S09` says how much each two bars are the same sound as the others, 0 to 1. Over 0.9 the check warns and passes. Songs that play well measure 0.3 to 0.8. It reads the first Ground's first eight bars,
   so `parts` and a `y` that comes back every eight bars are outside it. Put the number in the pull request.

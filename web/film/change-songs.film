@@ -10,7 +10,7 @@ starter RAFFLE
 say The old song plays to the end of its bar, and the new one starts on that line.
 song RAFFLE
 bars 4
-say Not that one? Press {UNDO}, the S on the right. The song you left comes back on the bar, still playing.
+say To go back, press {UNDO}, the S on the right. The song you left comes back on the bar, still playing.
 press UNDO
 bars 1
 wait 0.3

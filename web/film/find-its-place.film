@@ -11,20 +11,20 @@ press HOME
 press PLAY
 bars 1
 roll
-say Lane 8 has an effect now, and it stands in the way of the rest. Press {MIX}, the double ring.
+say Lane 8 has an effect on it now, and it gets in the way of the other lanes. Press {MIX}, the double ring.
 press MIX
 on MIX
 bars 1
-say Your lanes are hills on a stage. The one you picked is in front. Turn PAN, and it leans to one side.
+say Your lanes are hills on a stage. The one you picked is in front. Turn PAN to move it to one side.
 turn PAN 8 by -20
 bars 1
-say Turn LOW down. Its low notes make room for the bass.
+say Turn LOW down to take out its low notes and make room for the bass.
 turn LOW 8 by -45
 bars 1
-say Turn REVERB up, and it goes back into the mist.
+say Turn REVERB up to move it further back, into the mist.
 turn REVERB 8 by 25
 bars 1
-say Now PUMP. The hill bows each time the kick comes, and the whole song breathes.
+say Turn PUMP up, and the lane ducks every time the kick hits.
 turn PUMP 8 by 70
 bars 4
 cut

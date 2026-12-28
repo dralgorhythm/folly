@@ -5,7 +5,7 @@ Why a lane's steps and notes behave as they do. Keys and knobs: `docs/KEYMAP.md`
 
 ## Two pages
 
-One house, two questions: **STEPS** is when the lane plays, **NOTES** is which notes. Lane keys 1 to 8 are eight steps on STEPS, not ten, because a bar is two
+**STEPS** is when the lane plays, **NOTES** is which notes. Lane keys 1 to 8 are eight steps on STEPS, not ten, because a bar is two
 halves of eight.
 
 The knobs are the whole lane's until one step is taken in hand; then they are that step's, and stay so after the hand is off it. The page's key, a tap or an

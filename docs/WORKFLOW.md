@@ -2,7 +2,7 @@
 
 `main` is what works. Changes reach it through a branch and a pull request, checked by CI (`.github/workflows/ci.yml`). The `verify-and-ship` skill says how to build, test and read a red check.
 
-**From outside the team?** Work in a fork and skip the steps that need write access: a maintainer answers in the pull request and merges it.
+**If you're outside the team**, work in a fork and skip the steps that need write access: a maintainer answers in the pull request and merges it.
 
 1. **Branch** from an up-to-date `main`: `git switch main && git pull && git switch -c <kind>/<short-name>`. Kinds: `feature/`, `fix/`, `docs/`, `workflow/`.
 2. **Commit** in steps that make sense on their own. The message says what changed and why.
@@ -20,7 +20,7 @@ Planned work is in GitHub Issues. A milestone is an outcome a player or a builde
 - **Take one** without the label `taken` or `blocked`, from the milestone nearest to done. Add `taken` and your name in its Owner line, or say in a comment that you have it.
 - **An issue says** what to change, what proves it (Done when), what it waits on, and who has it. It waits on another issue or a fact, never on a date.
 - **The pull request closes it:** `Closes #N`, or `Part of #N` when more follows. Progress and questions go in the issue as comments.
-- **Found something else?** Search the issues first, then open one with the same four parts. A fix that is smaller than its issue goes straight into a pull request.
+- **If you find something else**, search the issues first, then open one with the same four parts. A fix that is smaller than its issue goes straight into a pull request.
 - **Issues are public:** no private links or files, no personal remarks, no costs.
 
 ## When several changes are in flight

@@ -15,7 +15,7 @@ wait 0.6
 say Turn EFFECT until it says CRUSH. The reed starts to crumble.
 turn EFFECT to CRUSH
 bars 2
-say Press {KNOBS}, and the knobs are the crusher's own. Turn RATE up, and the crumbs get bigger.
+say Press {KNOBS} to get the crusher's own knobs. Turn RATE up to make it rougher.
 press KNOBS
 turn RATE by 25
 bars 2
@@ -25,7 +25,7 @@ turn RATE by 30
 shows TO CRUSH RATE +30%
 let MOD
 bars 4
-say Too much? WET, the last knob, is how much of it you hear.
+say WET, the last knob, sets how much of it you hear.
 turn WET by -40
 bars 2
 cut

@@ -23,14 +23,14 @@ press LANE 1
 wait 0.4
 press LANE 5
 wait 0.4
-say {FACE ON} goes to the next eight steps. The same again.
+say {FACE ON} goes to the next eight steps. Do the same there.
 press FACE ON
 wait 0.4
 press LANE 1
 wait 0.4
 press LANE 5
 bars 2
-say Now the hat. Hold {SHIFT} and tap {LANE 3}. Turn HITS, and it spreads them evenly.
+say Now the hat. Hold {SHIFT} and tap {LANE 3}. Turn HITS to add hits, spread evenly.
 hold SHIFT
 wait 0.6
 press LANE 3
@@ -39,7 +39,7 @@ let SHIFT
 wait 0.5
 turn HITS to 7
 bars 2
-say One more, {LANE 2}, the clap: two hits, and ROTATE until they answer the kick.
+say Last is the clap, {LANE 2}. Give it two hits, and turn ROTATE until they answer the kick.
 hold SHIFT
 wait 0.6
 press LANE 2
