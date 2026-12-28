@@ -74,7 +74,7 @@ if [ "$part" = measure ]; then step "the sounds, measured"; measure_sounds; fini
 # 180 s a test, twice what the slowest takes on CI: one that loops for ever is stopped and named (tests/CMakeLists.txt gives two slow ones longer)
 runf "tests passed|tests failed|Failed|FAIL|Timeout|^golden:|host (build|tests) cost" python3 tools/run_tests.py tests/build --timeout 180 -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $pick
 [ "$half" != gate-2 ] || finish
-if [ "$part" = gate ] && printf '%s\n' "${CHANGED:-}" | grep -qE '^content/(engines|kits|packs)/'; then
+if [ "$half" = gate ] && printf '%s\n' "${CHANGED:-}" | grep -qE '^content/(engines|kits|packs)/'; then
     step "every sound, because this changes a preset, a kit or a sample (its place, its LOUD and its level follow from it)"
     runf "error:|multiple definition|undefined reference|FAILED|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" --target $(python3 tools/test_part.py tests/build sounds programs)
     measure_sounds

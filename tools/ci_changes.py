@@ -7,6 +7,7 @@
 
 parts   the parts of tools/check_all.sh: [] when only docs changed. Never narrower: one file moves other areas' renders
 arm     an input of the firmware image, or of what is measured on it, changed
+costs   what tools/board_cost.py measures of a pull request, a machine each: "starters", "kits"
 web     an input of the WASM build or the site changed; on a pull request, only when it edits the web build itself
 """
 import json, re, subprocess, sys
@@ -17,12 +18,13 @@ DOCS = re.compile(r"^(research/|\.claude/|docs/|LICENSE)|\.md$")
 GATED = ("docs/LEDGER.md", "docs/CONTROLS.md", "docs/KEYMAP.md", "docs/keymap.html", "docs/SCREENS.md", "docs/INSTALL.txt", "docs/VERSION.txt", "web/manual/manual.md")
 
 GATE = ["gate-1", "gate-2"]  # what a pull request waits for, on two machines
+SOUNDS = ["content/engines", "content/kits", "content/packs"]  # and every sound measured, on a third
 # every job runs again when CI itself changes
 CI = [".github/workflows/ci.yml", "tools/ci_changes.py", "tools/ci_apt.sh"]
 # What each costly job builds or reads. "!" drops a path under an earlier entry.
 JOBS = {
     "arm": ["firmware", "docs/LEDGER.md", "tools/mem_ratchet.py", "tools/mem_owners.py", "tools/qemu_kernels.py", "tools/itcm_cover.py", "tools/boot_check.py", "tools/stack_check.py", "tools/sample_room.py", "tools/pack_image.py", "tools/squeeze.cpp", "tools/staged_build.sh", "tools/gen_itcm.py", "tools/slice_report.py", "tests/qemu",
-            # a Starter's and a card kit's cost is measured on the ARM build
+            # main watches what a song costs (tools/board_cost.py --watch)
             "tools/board_cost.py", "content/kits/card.json", "content/kits/factory.json", "content/deck/cards.json", "content/phrases/factory.json", "content/engines/presets.json"],
     "web": ["web", "firmware/src", "!firmware/src/board", "!firmware/src/codec",
              "!firmware/src/main.cpp", "!firmware/src/board.cpp", "firmware/dsp",
@@ -30,6 +32,9 @@ JOBS = {
              "tools/card_files.py", "tools/card_kits.py", "tools/starters.py", "tools/engine_presets.py", "tools/phrase_level.py", "tools/phrases.py",
              "tools/kept.py", "tools/sound_places.py", "tests/engines", "tests/kernels.cmake", "tests/core", "tests/worlds"],
 }
+# a preset counts with the kits that play it
+COSTS = {"starters": ["content/deck/cards.json", "content/kits/factory.json", "content/kits/card.json", "content/phrases/factory.json"],
+         "kits": ["content/kits/card.json", "content/engines/presets.json"]}
 # the page, its engine, how they are built, or the song the page opens on
 WEB_EDITED = [CI[0], "tools/ci_emsdk.sh", "web/test", "web/www", "web/src", "web/CMakeLists.txt", "tests/play/CMakeLists.txt", "tests/kernels.cmake", "firmware/src/sources.cmake", "firmware/src/app/DemoSet.cpp"]
 
@@ -48,25 +53,30 @@ def touches(path, spec):
 
 def needs(event, changed):
     if event not in ("pull_request", "push"):
-        return {"parts": GATE + ["rest"], "arm": True, "web": True}
+        return {"parts": GATE + ["rest"], "arm": True, "costs": [], "web": True}
     pr = event == "pull_request"
     out = {"parts": [] if all(map(docs_only, changed)) else GATE if pr else GATE + ["rest"]}
     out.update({job: any(touches(f, spec + CI) for f in changed) for job, spec in JOBS.items()})
+    out["costs"] = [part for part, files in COSTS.items() if pr and any(under(f, files) for f in changed)]
     if pr:
+        if any(under(f, SOUNDS) for f in changed):
+            out["parts"] = GATE + ["measure"]
         out["web"] = any(under(f, WEB_EDITED) for f in changed)
     return out
 
 
 def self_test():
-    none = {"parts": [], "arm": False, "web": False}
+    none = {"parts": [], "arm": False, "costs": [], "web": False}
     assert needs("push", ["docs/NOTES.md", "tools/README.md", "firmware/README.md"]) == none
-    assert needs("pull_request", ["docs/LEDGER.md"]) == {"parts": GATE, "arm": True, "web": False}
-    assert needs("pull_request", ["docs/INSTALL.txt"])["parts"] == GATE and needs("pull_request", ["content/engines/presets.json"])["arm"]
+    assert needs("pull_request", ["docs/LEDGER.md"]) == {"parts": GATE, "arm": True, "costs": [], "web": False}
+    assert needs("pull_request", ["docs/INSTALL.txt"])["parts"] == GATE and needs("pull_request", ["content/engines/presets.json"])["costs"] == ["kits"]
+    assert needs("pull_request", ["content/kits/card.json"])["parts"] == GATE + ["measure"]
+    assert needs("pull_request", ["content/deck/cards.json"])["costs"] == ["starters"] and needs("push", ["content/kits/card.json"])["arm"] and needs("push", ["content/kits/card.json"])["costs"] == []
     assert needs("pull_request", ["web/manual/manual.md"])["parts"] == GATE
-    assert needs("pull_request", ["firmware/src/app/Ui.cpp"]) == {"parts": GATE, "arm": True, "web": False}
-    assert needs("push", ["firmware/src/app/Ui.cpp"]) == {"parts": GATE + ["rest"], "arm": True, "web": True}
+    assert needs("pull_request", ["firmware/src/app/Ui.cpp"]) == {"parts": GATE, "arm": True, "costs": [], "web": False}
+    assert needs("push", ["firmware/src/app/Ui.cpp"]) == {"parts": GATE + ["rest"], "arm": True, "costs": [], "web": True}
     assert needs("push", ["firmware/src/board.cpp"])["web"] is False and needs("pull_request", ["web/www/index.html"])["web"]
-    assert needs("push", [CI[0]]) == needs("schedule", []) == {"parts": GATE + ["rest"], "arm": True, "web": True}
+    assert needs("push", [CI[0]]) == needs("schedule", []) == {"parts": GATE + ["rest"], "arm": True, "costs": [], "web": True}
     print("ci_changes self-test: ok")
 
 
