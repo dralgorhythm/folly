@@ -190,11 +190,23 @@ One that passed and is still OFF fails the check, and so does a check that waits
 **Probe:** an ST-Link V2 clone is enough. It has no SWO and no reliable RST, and nothing here needs them. Leave its firmware alone: an ST update can
 brick a clone.
 
-**Wiring:** header **J3** (3 pins, 2.54 mm): pin 1 **SWDIO** (PA13), pin 2 **GND**, pin 3 **SWCLK** (PA14). Power the board from USB-C and leave the
-probe's 3.3 V and 5 V pins unconnected, so that two supplies never fight. NRST and SWO reach no connector: they need a wire soldered to R30 and to the
-MCU's PB3.
+**Wiring:** header **J3** (3 pins, 2.54 mm, on the back edge between the jacks and USB-C, its names printed on the front): pin 1 **SWDIO** (PA13),
+pin 2 **GND**, pin 3 **SWCLK** (PA14). Wire by the names printed on the probe: clones differ in their pin order. Power the board from USB-C and leave
+the probe's 3.3 V and 5 V pins unconnected, so that two supplies never fight. NRST and SWO reach no connector: they need a wire soldered to R30 and to
+the MCU's PB3.
 
-1. Install STM32CubeProgrammer and OpenOCD (the copy in STM32CubeIDE is found).
+**The first time, and with any build on the board** (`brew install open-ocd` or `apt install openocd`; no toolchain needed):
+
+- `tools/board_probe.py look` attaches without a reset and prints the chip's protection. It stops at a locked chip: unlocking one erases it.
+- `tools/board_probe.py backup DIR --bin INSTALLED.bin` copies the whole flash, with the music stopped. Do it before anything writes over the wire:
+  no SD card brings the bootloader back. The copy stays out of this repository.
+- `tools/board_profile.py OUT.json --watch --seconds 60 --elf INSTALLED.elf` listens to a player's build while you play: the share of samples per
+  function. It first checks that the `.bin` beside the ELF is the one on the board.
+- Power-cycle afterwards. These three only read.
+
+**With a debug build:**
+
+1. Install OpenOCD, and STM32CubeProgrammer to flash.
 2. Build with `-DDBOY_DEBUG_HOOK=ON` and keep that build's ELF. PRISM, FM and COLOUR then run from flash, which a player's build does not do, so their
    cost is not a player's.
 3. Flash with STM32CubeProgrammer under a software reset (`mode=UR reset=SWrst`, or `mode=HOTPLUG` if that fails). If the probe can't attach, install
