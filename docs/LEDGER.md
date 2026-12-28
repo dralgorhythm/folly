@@ -93,7 +93,7 @@ Aim for about 60 tiles while playing and no idle animation. When a change beats 
 | FX singer | 183 | SINGER |
 | FX comb | 49 | CHORUS on COMB |
 | FX amp | 124 | AMP |
-| FX empty | 140 | an empty place: the lane's own sound |
+| FX empty | 69 | an empty place: the lane's own sound, struck twice a second |
 | PRISM osc | 79 | the lights and the fox while a note sounds |
 | PRISM osc 2 | 75 | the wave swells with each note and melts into the next |
 | PRISM voice | 30 | the strings swing while the note is loud |

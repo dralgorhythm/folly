@@ -19,7 +19,7 @@ ROWS = {
     "gfx/HitFace.cpp": (1, "DRUM's two hits, cut straight (kLeads)"),
     "gfx/PrismFace.cpp": (1, "the curtain of light under the wave, whose line is soft"),
     "gfx/Screen.cpp": (1, "the woods on the far shore"),
-    "gfx/pages/EmptyPlace.cpp": (3, "the hills behind, the shade at the foot of the sound's hill (kLeads), the grass"),
+    "gfx/pages/EmptyPlace.cpp": (1, "bars of light on the lake, by whole art columns"),
     "gfx/pages/FxScene.cpp": (2, "ROOM's rings on the water, CHORUS's sand"),
     "gfx/pages/Record.cpp": (2, "a sample's outline (kLeads) and its reflection"),
     "gfx/pages/Sleeve.cpp": (1, "a sample's outline on its sleeve (kLeads)"),

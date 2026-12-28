@@ -24,10 +24,10 @@ The shore itself is at dusk or later. Every other place keeps the hour and seaso
 | The village on the rise | RINGING, TRAFFIC, FINDS' village, LOOM, AFTERSHOCK's schoolroom, TOMBOLA's table, SINGER's chapel | the tower, cottages, the road |
 | Its hall | MIX, EQ, COMP, PUMP | one pair of curtains |
 | The farms behind | GRAIN, OWLS, PHASER, STUTTER, RESONATOR, CONSTELLATION, and CRUSH inside its cabin | hedges and field walls, the barn, low hills |
-| The woods | FIREFLIES, DRUM, MODAL, FINDS' woods, the start picture | pines, still ponds, the old ruin |
+| The woods | FIREFLIES, DRUM, MODAL, FINDS' woods, the start picture; the lake of an empty place, out in the open | pines, still water, the old ruin |
 | High up and far north | METAL, MOD, FINDS' high lake, PRISM and COLOUR, ICE | snow lit from one side, the same peaks |
 | Down the fjord | ROOM, REVERB | one water in mist |
-| Elsewhere | SANDPILE's desert, FM's tank, the hill of an empty place | nothing: they are not made to belong |
+| Elsewhere | SANDPILE's desert, FM's tank | nothing: they are not made to belong |
 
 ## What is seen from more than one place
 

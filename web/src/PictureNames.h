@@ -28,7 +28,7 @@ inline core::UnitId pictureNamed(std::string name) {
         {"finds_woods", core::unit::FindsWoods},
         {"finds_lake", core::unit::FindsLake},
         {"theatre", core::unit::Theatre},
-        {"ricehill", core::unit::RiceHill},
+        {"eveninglake", core::unit::EveningLake},
         {"forge", core::unit::Forge},
         {"ciderpress", core::unit::CiderPress},
         {"sunfield", core::unit::SunField},
