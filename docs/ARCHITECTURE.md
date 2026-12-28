@@ -41,7 +41,7 @@ A press or a turn goes the other way round:
 | `firmware/src/gfx`, `views` | drawing: `pages/` a file a page, `scenes/` the places behind the sounds and effects, `views/` the page a World is drawn on |
 | `firmware/src/lean`, `perf` | the fast maths the engines use, and the counter that times them |
 | `firmware/src/board`, `memory`, `codec`, `midi`, `storage` | the Drumboy itself: screen, keys, card, sockets |
-| `firmware/platform`, `firmware/dsp` | other people's code: ST's drivers and FatFs; the amp, compressor and reverb cores inherited from Nemesis |
+| `firmware/platform`, `firmware/dsp` | other people's code: ST's drivers and FatFs; the amp and reverb cores inherited from Nemesis |
 | `content` | what ships as data: presets, kits, cards, Starters, phrases, sample packs, pictures |
 | `tests` | by the same names as `firmware/src`. `play/` plays whole songs, `app/golden/` holds a picture of every screen, `qemu/` counts the board's instructions. |
 | `tools` | scripts: `tools/README.md`. `tools/art` paints the places |

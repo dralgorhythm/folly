@@ -1,0 +1,21 @@
+/* The cheat sheet, printed: one sheet of A4 or US Letter on its side (tools/make_manual.mjs sets --w and --h, and the paper). On top of manual.css. */
+@page{margin:0;@top-left{content:none}@bottom-left{content:none}@bottom-right{content:none}}
+.cheat{--w:297mm;--h:210mm}
+.cheat body{margin:0;background:#fff}
+.cheat .doc{padding:0;font:400 10pt/13pt var(--read);color:var(--ink)}
+.cheat section{position:relative;width:var(--w);height:calc(var(--h) - .5mm);padding:8mm 11mm 6mm;box-sizing:border-box;overflow:hidden;break-after:page}
+.cheat section:last-child{break-after:auto}
+.cheat h1{font:400 27pt/1.1 var(--hand);color:var(--red);margin:0}
+.cheat .side1{display:flex;flex-direction:column}
+.cheat .panel{display:flex;flex-direction:column;margin:0;max-width:none}
+.cheat .panel figcaption{order:-1;font:400 10.4pt/14pt var(--read);color:var(--ink);padding:0 0 2mm}
+.cheat .rules{display:grid;grid-template-columns:repeat(4,1fr);gap:6mm;margin-top:7mm}
+.cheat .rules p{margin:0;border-top:1.4pt solid var(--ink);padding-top:1.4mm;font-size:10pt;line-height:13pt}
+.cheat header{display:flex;align-items:baseline;gap:7mm;margin-bottom:1mm}
+.cheat header p{margin:0;font-size:10.4pt;max-width:none}
+.cheat .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:9mm}
+.cheat .cols h3{font-size:16pt;line-height:20pt;color:var(--blue);margin:2mm 0 .5mm}
+.cheat .cols ul{list-style:none;margin:0;padding:0}
+.cheat .cols li{margin:0;padding:.7mm 0;border-top:.5pt solid #bccad2;break-inside:avoid}
+.cheat kbd.k,.cheat kbd.kn{font-size:7.8pt;line-height:10.6pt}
+.cheat footer{position:absolute;left:11mm;right:11mm;bottom:5mm;display:flex;justify-content:space-between;font-size:8.6pt;color:var(--soft)}

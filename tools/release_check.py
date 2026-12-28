@@ -12,7 +12,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 IMAGE = re.compile(r"Drumboy_Pro_Fw_[^/]*\.bin")   # any the stock bootloader would install, so that a stray one is counted
 NOTICES = ("Randomwaves", "Ulf Sandfrost", "tonal", "STMicroelectronics", "Apache License", "FatFs", "Chakra Petch", "IBM Plex Mono", "newlib", "HYG database", "ESC-10", "Speech Commands", "Versilian")
 WEB_NOTICES = ("Ulf Sandfrost", "tonal", "Emscripten", "musl", "Mansalva", "Rosario", "HYG database")
-CREDIT = re.compile(rb"(based on|modified version of|built on|came with|wrote) nemesis|which nemesis was|window\.Nemesis|N7nemesis3dsp", re.I)   # the last two: a name in the code, a C++ type; "wrote", "which": the thanks on CREDITS
+CREDIT = re.compile(rb"(based on|modified version of|built on|came with|wrote) nemesis|and on nemesis by ulf|window\.Nemesis|N7nemesis3dsp", re.I)   # the last two: a name in the code, a C++ type; "wrote": the thanks on CREDITS
 CREDIT_FILES = ("LICENSES.txt", "credits.html", "manual.html")   # whole texts about whose work it is
 SOURCE = re.compile(r"^  \w+: (.+?) \(https?://.*?\), by .*?, licence (\S+)", re.M)   # a pack's CREDITS.TXT, as tools/sample_pack.py and sample_make.py write it
 bad = []
@@ -76,7 +76,7 @@ def main():
     for need in ("FOLLY/PHRASES/", "FOLLY/PRESETS/", "FOLLY/KITS/", "FOLLY/BD/"):
         check(any(n.startswith(need) for n in names), f"install: no {need}")
 
-    for need in ("index.html", "credits.html", "manual.html", "drumboy.wasm", "fonts/OFL-Mansalva.txt", "fonts/OFL-Rosario.txt", "downloads/folly-manual.pdf"):
+    for need in ("index.html", "credits.html", "manual.html", "drumboy.wasm", "fonts/OFL-Mansalva.txt", "fonts/OFL-Rosario.txt", "downloads/folly-manual.pdf", "downloads/folly-cheat-sheet.pdf", "downloads/folly-cheat-sheet-letter.pdf"):
         check(need in site.namelist(), f"site: no {need}")
     for src in re.findall(r'(?:data-src|data-quiet|data-a|poster)="([^"]*)"', text(site, "index.html")):
         check(src in site.namelist(), f"site: index.html plays {src}, which is not there")

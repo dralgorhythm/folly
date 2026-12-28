@@ -12,7 +12,7 @@ The neighbours are the **worlds**: a pond of fireflies, a pile of sand, a ring r
 
 Nothing needs a computer, and the music never stops while you work on it.
 
-Folly is based on Nemesis by Ulf Sandfrost. It is an independent project, not made or supported by Randomwaves. {{ref:credits}} says whose work is in it.
+Folly builds on the original Drumboy Pro firmware by Randomwaves and on Nemesis by Ulf Sandfrost. It is an independent project, not made or supported by Randomwaves. {{ref:credits}} says whose work is in it.
 
 > How this manual shows things: A key looks like {{key:PLAY}}: what is printed on it, then what Folly calls it. Where two keys carry the same mark, it says which one, as in {{key:PROJECTS}} and {{key:FILL}}. A knob looks like {{knob:HOME/TEMPO}}, by the name the screen gives it at that moment. `WORDS LIKE THIS` are on the screen.
 
@@ -95,6 +95,66 @@ Folly keeps what you are doing. When nothing plays and your hands are still, it 
 To put a song on the shelf, hold {{key:SHIFT}} and press {{key:OK}}, on any page. From `DEMO` or a new song it goes into the first empty slot. A song you saved before asks first, and {{key:OK}} once more saves over it. To name it, open {{key:PROJECTS}}, turn {{knob:PROJECTS/CURSOR}} and {{knob:PROJECTS/CHARACTER}} on its row, then save it again.
 
 {{ref:projects}} has the rest.
+
+## sheet | The cheat sheet
+
+:::web
+[Print it](downloads/folly-cheat-sheet.pdf) on one sheet, both sides, or [on US Letter](downloads/folly-cheat-sheet-letter.pdf).
+:::
+
+{{sheet}}
+
+A comma means "then". A plus means "at the same time": hold the first, press the second.
+
+### Start here
+- **Play, stop** {{key:PLAY}}, {{key:STOP}}
+- **Load a song** {{key:PROJECTS}}, turn {{knob:PROJECTS/ROW}}, {{key:OK}}
+- **Save it** {{key:SHIFT}} + {{key:OK}}
+- **Take back, bring back** {{key:UNDO}}, {{key:SHIFT}} + {{key:UNDO}}
+- **Get out of anything** {{key:HOME}}
+- **See this map on the screen** tap {{key:SHIFT}}
+
+### Make a beat
+- **Turn steps on and off** hold {{key:STEPS}} + lane keys 1 to 8, {{key:FACE ON}} for the next eight
+- **Change one step** hold {{key:STEPS}} + hold a lane key + turn a knob
+- **Spread hits evenly** {{key:STEPS}}, turn {{knob:STEPS/HITS}}
+- **Record what you tap** {{key:PLAY}}, {{key:REC}}, tap, {{key:REC}}
+- **Let a world play the lane** {{key:WORLD}}, turn {{knob:WORLD/LANE IN}}
+- **Keep what the lane played** {{key:PRINT}}
+- **Empty the lane** {{key:CLEAR}} twice
+
+### Notes and chords
+- **Play notes** hold {{key:NOTES}} + lane keys
+- **Play chords** hold {{key:HARMONY}} + lane keys 1 to 7
+- **Keep both hands free** {{key:SHIFT}} + {{key:NOTES}}, {{key:HARMONY}} or {{key:STEPS}}
+- **Key and scale** {{key:HARMONY}}, {{key:KNOBS}}, turn {{knob:HARMONY GROUND/KEY}} or {{knob:HARMONY GROUND/SCALE}}
+- **Teach a MIDI controller** hold {{key:HARMONY}} + turn a knob, move the controller
+
+### Shape the sound
+- **Another sound** {{key:SOUNDS}}, turn {{knob:SOUNDS/SCROLL}}, {{key:OK}}
+- **Ten new sounds** {{key:SHIFT}} + {{key:SOUNDS}}, {{key:FACE ON}}, {{key:OK}}
+- **Make a knob move by itself** hold {{key:MOD}} + turn it
+- **Add an effect** {{key:FX}}, {{key:KNOBS}}, turn {{knob:FX/EFFECT}}
+- **A knob back to plain** hold {{key:CLEAR}} + turn it
+- **The knob behind a knob** hold {{key:KNOBS}} + turn it, or tap {{key:KNOBS}} to stay
+- **Copy, paste or remove one thing** hold {{key:COPY}}, {{key:PASTE}} or {{key:CLEAR}} + {{key:OK}}
+
+### Play it live
+- **Mute this lane, or several** {{key:MUTE}}, or hold {{key:MUTE}} + lane keys
+- **Hear one lane alone** hold {{key:MUTE}} + hold a lane key
+- **Everybody out, and back** {{key:SHIFT}} + {{key:MUTE}}, {{key:MUTE}}
+- **Build up, or drain** hold {{key:FILL}}, or {{key:SHIFT}} + {{key:FILL}}
+- **Turn knobs that come home** hold {{key:TEMP}} + turn them, {{key:PRINT}} to keep them
+- **Throw a lane into the echo** hold {{key:FX}} + a lane key, twice to leave it there
+- **Play a card** hold {{key:HAND}} + a lane key
+
+### Build a song
+- **Go to a Ground** hold {{key:HOME}} + a lane key
+- **Copy it into the next empty one** {{key:SHIFT}} + {{key:COPY}}, {{key:SHIFT}} + {{key:PASTE}}
+- **Keep what all ten just played** {{key:SHIFT}} + {{key:PRINT}}
+- **Put Grounds in order** stopped, {{key:SHIFT}} + {{key:HOME}}, hold {{key:HOME}} + lane keys
+- **Play the whole song** {{key:SHIFT}} + {{key:PLAY}}
+- **Export it to the card** {{key:PROJECTS}}, turn {{knob:PROJECTS/ROW}} to `EXPORT`, {{key:OK}}
 
 ## panel | The panel
 
@@ -961,7 +1021,7 @@ Each is a new song on {{key:PROJECTS}}, with its own kit and cards.
 ## credits | Credits
 
 :::web
-Folly is based on Nemesis by Ulf Sandfrost, and stands on the work of many others. [The credits page](credits.html) names them all, with their licences.
+Folly builds on the original Drumboy Pro firmware by Randomwaves and on Nemesis by Ulf Sandfrost, and stands on the work of many others. [The credits page](credits.html) names them all, with their licences.
 :::
 
 :::paper

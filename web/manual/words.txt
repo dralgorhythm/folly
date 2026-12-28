@@ -2,6 +2,64 @@
 # [PAGE], [PAGE FACE], [ENGINE], [ENGINE FACE] or a world's name, then NAME: words. The narrowest section that has the name wins.
 # A name the firmware no longer has fails the check; a new name with no line here is listed, and fails only a release.
 
+[sheet]
+STOP: stop
+PLAY: play the Ground
+REC: record hits
+PRINT: keep as steps
+LANE UP: lane before
+CLEAR: empty lane, twice
+FACE BACK: back
+OK: yes
+FACE ON: next
+COPY: copy lane
+LANE DOWN: lane after
+PASTE: paste lane
+MUTE: mute lane
+FILL: hold: build up
+TEMP: hold: try it
+KNOBS: knobs behind
+PROJECTS: songs
+SOUNDS: sounds
+HAND: cards
+WORLD: worlds
+NOTES: which notes
+STEPS: when it plays
+EXCITE: start of sound
+BODY: body of sound
+COLOUR: filter, wear
+MOD: movers
+FX: lane effects
+MIX: lane mix
+HOME: home
+HARMONY: chords
+UNDO: undo
+SHIFT: everybody
+
+[sheet SHIFT]
+PLAY: whole song
+REC: record sound
+PRINT: keep all lanes
+CLEAR: empty Ground, twice
+OK: save song
+COPY: copy Ground
+PASTE: paste Ground
+MUTE: the break
+FILL: drain
+PROJECTS: MIDI
+SOUNDS: kits
+HAND: finds, credits
+WORLD: Switchyard doors
+NOTES: keys stay notes
+STEPS: keys stay steps
+COLOUR: whole mix
+MOD: whole mix
+FX: shared effects
+MIX: whole mix
+HOME: song page
+HARMONY: keys stay chords
+UNDO: redo
+
 [HOME]
 TEMPO: The song's speed in beats a minute.
 ALL FILTER: Closes the whole band down to its low end, or thins it to its top. Its name follows the gold effect's model: ALL FILTER, ALL ISOLATOR and so on.

@@ -82,6 +82,6 @@ Something broken? [Open an issue](../../issues/new/choose).
 
 ## Licence
 
-Folly is free software under the [GNU GPL, version 3 or later](LICENSE), and comes with no warranty. It is based on Nemesis by Ulf Sandfrost, and [parts by other people](THIRD_PARTY_NOTICES.md) keep their own licences.
+Folly is free software under the [GNU GPL, version 3 or later](LICENSE), and comes with no warranty. It builds on the original Drumboy Pro firmware by Randomwaves and on Nemesis by Ulf Sandfrost, and [parts by other people](THIRD_PARTY_NOTICES.md) keep their own licences.
 
 It is an independent project, not made or supported by Randomwaves, who make the Drumboy Pro.

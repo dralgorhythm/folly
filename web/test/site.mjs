@@ -167,7 +167,7 @@ async function startPage() {
   const ids = await ev(`[...document.querySelectorAll("[id]")].map((e) => e.id)`);
   ok(new Set(ids).size === ids.length, "start: no id is used twice");
   const body = await ev("document.body.innerText");
-  for (const w of ["ten lanes", "worlds", "starters", "stems", "manual", "first release", "no warranty", "based on Nemesis by Ulf Sandfrost", "open source"]) ok(body.toLowerCase().includes(w.toLowerCase()), "start: mentions " + w);
+  for (const w of ["ten lanes", "worlds", "starters", "stems", "manual", "first release", "no warranty", "firmware by Randomwaves and on Nemesis by Ulf Sandfrost", "open source"]) ok(body.toLowerCase().includes(w.toLowerCase()), "start: mentions " + w);
   ok(!/(cannot|can't|never|won't) (be )?(corrupt|damage|lose)/i.test(body), "start: makes no promise about cards");
   const facts = JSON.parse(fs.readFileSync(path.join(root, "web/manual/facts.json"), "utf8"));
   ok(await count("#worlds .leaf:not(.open)") === facts.worlds.filter((w) => w.knobs.every(Boolean)).length, "start: every world has its page");
