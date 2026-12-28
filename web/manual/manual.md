@@ -873,7 +873,7 @@ SYNC IN is made for pulses of 3.3 volts. Many small machines send 5 and modular 
 If the cable is gone, turn {{knob:MIDI/CLOCK IN}} or {{knob:MIDI/PULSES IN}} back to `IGNORE` and Folly plays on alone.
 
 ### What goes out
-MIDI OUT sends your notes, a clock, start and stop. For a drum machine that should keep your time but play its own beat, turn {{knob:MIDI/SENDS}} to `CLOCK+START`. {{knob:MIDI/THRU}} passes on what comes in at MIDI IN, so Folly can sit in the middle of a chain.
+MIDI OUT sends your notes, a clock, start and stop. For a drum machine that should keep your time but play its own beat, turn {{knob:MIDI/SENDS}} to `CLOCK+START`. {{knob:MIDI/THRU}} passes on what comes in at MIDI IN, so Folly can sit in the middle of a chain. If a key you hold on a keyboard repeats by itself, something is sending MIDI OUT back into MIDI IN, often a computer that echoes. Turn {{knob:MIDI/THRU}} off, or turn off the echo.
 
 SYNC OUT sends {{knob:MIDI/RATE OUT}} pulses to a beat while you play, or all the time if you turn {{knob:MIDI/PULSES OUT}} to `ALWAYS`. The pulses are 3.3 volts, on the tip of the plug.
 
