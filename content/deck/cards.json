@@ -91,7 +91,7 @@
                    "5": null,
                    "6": null,
                    "7": {"hits": "x...............", "len": 32, "root": 72, "gate": 110, "notes": [2, 4], "lean": 2},
-                   "9": {"hits": "x_______________________________", "len": 32, "root": 40, "notes": [0], "lean": 1}}}]}},
+                   "9": {"hits": "x...x...x...x...", "len": 16, "root": 40, "gate": 100, "notes": [0, 0, 2, 0], "lean": 1}}}]}},
     {"id": 5, "key": "S05", "suit": "starter", "name": "Warp and Weft", "pack": "attic",
      "line": "Over, under, over, under.",
      "plain": "Loom weaves two lanes over a waltz. 110 BPM.",
