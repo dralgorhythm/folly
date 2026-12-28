@@ -209,7 +209,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | colour.locks | 1896 | FILTER and PAN locks on ten lanes in one block |
 | world.fireflies | 5054 | Flams, 8 flies: one tick |
 | world.transport | 208 | the clock, ENERGY 64: one tick |
-| world.aftershock | 394 | Seismic, a shock every beat: one tick |
+| world.aftershock | 421 | Seismic, a shock every beat: one tick |
 | world.sandpile | 299 | Scree: one tick, the mean |
 | world.sandpile.release | 1538 | its worst tick: the avalanche and its nine hits |
 | world.owls | 419 | Parliament over a lane that hits every 16th: the mean |

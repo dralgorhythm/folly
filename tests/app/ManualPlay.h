@@ -2102,6 +2102,12 @@ void readWorlds() {
     if (w().hear == on) r.turn("HEARS", -1);
     r.is(w().hear != on, "and HEARS moves it to another");
     r.press("KNOBS");
+    r.turn("PART", -2);
+    r.is(r.says("PART") == "FIRST", "PART begins at the first answer");
+    r.turn("PART", 1);
+    r.is(r.says("PART") == "SECOND", "then the second");
+    r.turn("PART", 1);
+    r.is(r.says("PART") == "TAIL", "then every one after those");
     namespace yard = worlds::switchyard;
     worlds::SlotView v;
     const auto look = [&]() -> const yard::State& {
