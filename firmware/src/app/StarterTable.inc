@@ -121,7 +121,7 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Lead, 0, 0, 29, 15, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 72, 16, 1, 0, 0, 0, 0, 100, 0, "", "", 427, 0, 0, 0},   // FM/BELL
     {Role::Pad, 0, 0, 46, 46, 35, SRC_STEPS, 0, 0, COMB_WORLD, 16, 48, 16, 2, 0, 0, 0, 0, 100, 0, "x_______________", "", 427, 0, 0, 0},   // VOLT GARDEN's own
     {Role::Perc, 1, 0, -31, -31, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 3, 0, 0, 0, 0, 100, 0, "X...............................", "", 427, 0, 0, 0},   // VOLT GARDEN's own
-    {Role::Kick, 0, 0, -18, -5, 0, SRC_STEPS, 0, 0, COMB_WORLD, 16, 60, 16, 4, 0, 0, 0, 0, 100, 0, "X...x...x...x.xx", "....-...-...-.!!", 433, 0, 0, 0},   // Drum/KICK
+    {Role::Kick, 0, 0, -10, 3, 0, SRC_STEPS, 0, 0, COMB_WORLD, 16, 60, 16, 4, 0, 0, 0, 0, 100, 0, "X...x...x...x.xx", "....-...-...-.!!", 433, 0, 0, 0},   // Drum/KICK
     {Role::Snare, 0, 0, -91, -45, 0, SRC_STEPS, 0, 0, COMB_WORLD, 16, 60, 16, 4, 0, 0, 0, 0, 100, 0, "....X.....x.X..x", "..........!....!", 433, 0, 0, 0},   // Drum/CLAP
     {Role::Hat, 0, 0, 21, 5, -25, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 16, 4, 0, 0, 0, 0, 100, 0, "", "", 433, 0, 0, 0},   // Metal/CLOSED HAT
     {Role::Perc, 0, 0, 60, 60, 40, SRC_WORLD, 0, 1, COMB_WORLD, 32, 60, 16, 4, 0, 0, 0, 0, 100, 0, "..x.....x..x....", "", 433, 0, 0, 0},   // Metal/COWBELL on Tombola
