@@ -138,7 +138,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     const Progression& pg = ui.pattern().prog;
     const Transport& tp = ui.transport();
     const bool live = tp.playing, world = pg.advance == ADV_WORLD;
-    ChordLook looks[cap::kChordSlots];
+    ChordLook looks[cap::kChordSlots] = {};   // a song may land in mid-picture
     const int len = chordLooks(pj, pg, looks), cur = ui.harmonyCursor();
     const bool berth = len < cap::kChordSlots;
     const int total = looks[len - 1].at + looks[len - 1].steps, all = total + (berth ? kBar : 0);
