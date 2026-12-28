@@ -414,6 +414,7 @@ async function everyLesson() {
         }
         await must(`document.querySelector(${JSON.stringify(sel)}).classList.contains("wanted")`, 5000, `${name}: step ${i + 1}: ${sel} is lit`);
         if ("knob" in goal) {
+          await sleep(350);   // a hand rests before the next knob: without 300 ms (feel::kSpentMs) it is still the last lane's turn, and is dropped
           const up = "at" in goal ? null : !("to" in goal) || goal.to > goal.from;
           for (let n = 0; n < 60 && (n === 0 || await ev(`document.querySelector(${JSON.stringify(sel)}).classList.contains("wanted") && document.querySelector("#alongAt").textContent.startsWith("${i + 1} of")`)); ++n) {
             const way = up ?? (await ev(`window.__knobs[${goal.knob}]`)) < goal.at;
