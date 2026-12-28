@@ -2203,8 +2203,10 @@ DBOY_COLD void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
             if (nowProb >= 100 || chance(li, Probability, 0, nowProb, 100)) fire(now, 0, 0, turn, span);
             else probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Probability);
         }
+        double next = placeOf(0);
         for (int k = 0; k < m->count; ++k) {
-            const double place = placeOf(k), next = placeOf(k + 1);
+            const double place = next;
+            next = placeOf(k + 1);
             double at = (back ? from - next : place - from) + early;
             if (at < 0.0) at += steps;
             if (at >= steps) at -= steps;
