@@ -6,6 +6,7 @@ import fs from "node:fs";
 import zlib from "node:zlib";
 import os from "node:os";
 import path from "node:path";
+import { closeChrome } from "./close_chrome.mjs";
 import { hands } from "./hands.mjs";
 const args = process.argv.slice(2);
 const base = (args[0] && !args[0].startsWith("--") ? args[0] : "http://localhost:8765/").replace(/\/?$/, "/");
@@ -60,7 +61,7 @@ async function goto(page, kept = false, firstVisit = false) {
   problems.length = 0; await ev("window.__leaving = 1"); await call("Page.navigate", { url: new URL(page, base).href }); await until("!window.__leaving && document.readyState === 'complete'"); }   // (the mark goes with the old page: its readyState says nothing about the new one)
 // after a click that leaves the page: the new page is the one asked for and has loaded (its menu comes from site.js, at the end of the body: on a slow
 // host the address changes well before it is there, #62)
-const landed = (page) => until(`location.pathname.endsWith(${JSON.stringify(page)}) && document.readyState === "complete"`, 8000, "landing on " + (page || "the start page"));
+const landed = (page) => until(`location.pathname.endsWith(${JSON.stringify(page || "/")}) && document.readyState === "complete"`, 8000, "landing on " + (page || "the start page"));
 async function viewport(w, h, mobile = false) { await call("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: mobile ? 2 : 1, mobile }); }
 async function shot(name) { if (!shots) return; await sleep(200); const r = await call("Page.captureScreenshot", { format: "png" }); fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, name + ".png"), Buffer.from(r.data, "base64")); }
 async function centre(sel) {
@@ -641,8 +642,6 @@ async function firstTab() {
     try { await fn(); } catch (e) { ok(false, name + " page stopped: " + e.message); }
   }
   console.log(checks + " checks, " + fails + " failed");
-  chrome.kill();
-  await sleep(300);
-  fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  await closeChrome(chrome, tmp);
   process.exit(fails ? 1 : 0);
-})().catch((e) => { console.error("driver error", e); chrome.kill(); process.exit(1); });
+})().catch(async (e) => { console.error("driver error", e); await closeChrome(chrome, tmp); process.exit(1); });
