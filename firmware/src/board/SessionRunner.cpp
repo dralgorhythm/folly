@@ -41,7 +41,7 @@ static uint32_t cyclesToUs(uint64_t c, uint32_t n) { return n ? (uint32_t)(c / n
 // The runner's state lives in SDRAM: a build without a session spends no internal RAM on it.
 struct SessionState {
     uint32_t startAt = 0, lastSay = 0, lastBrowse = 0, lastTurn = 0;
-    int phase = 0, browse = 0, viewsLen = 0;
+    int phase = 0, browse = 0;
     audio::Instrument::SectionCycles sec0;
     fx::FxSection::Cycles fx0;
     board::Input::Stats in0;
@@ -65,7 +65,6 @@ struct SessionState {
     bool seen = false;
     char report[24576];
     char partLine[700];
-    char viewsText[16384];
 };
 static SessionState* gS = nullptr;
 
@@ -83,8 +82,8 @@ static void sessionFx(app::Project& pj, uint8_t fx) {
     pj.fx.amp[0][1] = kDrivePct;
 }
 static const char* sceneName(board::SessionScene s) {   // the names must stay: the board logs compare by them
-    static const char* const kNames[] = {"stress", "demoset", "demofull", "kept", "views", "engines", "atonce"};
-    static_assert(sizeof(kNames) / sizeof(kNames[0]) == (size_t)board::SessionScene::AtOnce + 1,
+    static const char* const kNames[] = {"stress", "demoset", "demofull", "kept", "views", "engines", "atonce", "song"};
+    static_assert(sizeof(kNames) / sizeof(kNames[0]) == (size_t)board::SessionScene::Song + 1,
                   "a name for every scene");
     return kNames[(int)s];
 }
@@ -92,14 +91,14 @@ static int splitLine(char* t, size_t cap, const char* what) {   // the display s
     const board::Lcd::Split& sp = lcd.split;
     return snprintf(
         t, cap,
-        "%s frames=%lu tiles=%lu list_us=%lu raster_us=%lu hash_us=%lu send_us=%lu frame_us_max=%lu pass_us_max=%lu whole_us_max=%lu list_max=%lu pictures_lost=%lu",
+        "%s frames=%lu tiles=%lu list_us=%lu raster_us=%lu hash_us=%lu send_us=%lu frame_us_max=%lu pass_us_max=%lu whole_us_max=%lu list_max=%lu pictures_lost=%lu pictures_cut=%lu",
         what, (unsigned long)sp.frames, (unsigned long)sp.tiles, (unsigned long)cyclesToUs(sp.list, sp.frames),
         (unsigned long)cyclesToUs(sp.raster, sp.frames), (unsigned long)cyclesToUs(sp.hash, sp.frames),
         (unsigned long)cyclesToUs(sp.send, sp.frames), (unsigned long)cyclesToUs(sp.maxFrame, 1),
         (unsigned long)cyclesToUs(sp.maxPass, 1), (unsigned long)cyclesToUs(sp.maxWhole, 1), (unsigned long)sp.mostList,
-        (unsigned long)sp.lost);
+        (unsigned long)sp.lost, (unsigned long)sp.cut);
 }
-// What a part's line says is counted from here.
+// What a part's or a view's line says is counted from here.
 static void partOpens(uint32_t now) {
     const perf::BlockStats& a = audioEngine.stats;
     if (a.max > gS->partMax) gS->partMax = a.max;
@@ -130,14 +129,14 @@ static const char* pageName(int place) {
 }
 #endif
 // Goes to the card at once, so a part that hangs leaves those before it.
-static void partLine(uint32_t now) {
+[[gnu::noinline]] static void partLine(uint32_t now, const char* kind, const char* name, const char* end) {
     const perf::BlockStats& a = audioEngine.stats;
     const uint32_t budget = audioEngine.budgetCycles(), blocks = a.count - gS->partBlocks;
     const uint32_t most = (uint32_t)((uint64_t)a.max * 1000u / budget),
                    avg = blocks ? (uint32_t)((a.sum - gS->partSum) * 1000u / blocks / budget) : 0;
     char what[40];
+    snprintf(what, sizeof(what), "%s %s%s", kind, name, end);
     char(&t)[sizeof(gS->partLine)] = gS->partLine;   // not on the stack: the parts press keys from the same function
-    snprintf(what, sizeof(what), "part %s:", gS->parts.name());
     int n = splitLine(t, sizeof(t), what);
     n += snprintf(
         t + n, sizeof(t) - n,
@@ -232,9 +231,6 @@ static void layPartSlots() {
     if (!(gRun->load & board::LoadViews)) {
         n += splitLine(t + n, kText - n, "lcd");
         n += snprintf(t + n, kText - n, "\r\n");
-    } else if (n + gS->viewsLen < (int)kText) {
-        memcpy(t + n, gS->viewsText, (size_t)gS->viewsLen);
-        n += gS->viewsLen;
     }
     if (sp.tiles && sp.send)   // what one changed tile costs to send
         n += snprintf(t + n, kText - n, "lcd_send_cycles_per_tile=%lu\r\n", (unsigned long)(sp.send / sp.tiles));
@@ -334,29 +330,11 @@ static void layPartSlots() {
     board::sessionFinish(gRunIndex, t, (size_t)n);   // restarts the board
 }
 
-// Apart from sessionService() for the same reason as runOver().
-[[gnu::noinline]] static void viewLine(uint32_t now) {
-    int& viewsLen = gS->viewsLen;
-    char* viewsText = gS->viewsText;
-    constexpr int kViewsText = (int)sizeof(SessionState::viewsText);
-    char what[40];
-    snprintf(what, sizeof(what), "view %s%s", gS->views.name(), gS->views.turning() ? " (knob)" : "");
-    viewsLen += splitLine(viewsText + viewsLen, kViewsText - viewsLen, what);
-    viewsLen +=
-        snprintf(viewsText + viewsLen, kViewsText - viewsLen, " ms=%lu overruns=%lu late_blocks=%lu\r\n",
-                 (unsigned long)(now - gS->viewFrom), (unsigned long)(audioEngine.stats.overruns - gS->viewOverruns),
-                 (unsigned long)(audioEngine.late.count - gS->viewLate));
-    gS->viewFrom = now;
-    gS->viewOverruns = audioEngine.stats.overruns;
-    gS->viewLate = audioEngine.late.count;
-}
-
 void sessionService(uint32_t now, uint32_t presentMaxUs) {
     if (!kBoardSessions) return;
     uint32_t &startAt = gS->startAt, &lastSay = gS->lastSay, &lastBrowse = gS->lastBrowse, &lastTurn = gS->lastTurn;
     int &phase = gS->phase, &browse = gS->browse;
     audio::Instrument::SectionCycles& sec0 = gS->sec0;
-    constexpr int kViewsText = (int)sizeof(SessionState::viewsText), kSplitText = 300;   // room for one line
     if (gRunDone) {
         // the run sheet: then the card to the computer
         if (now - lastSay >= 3000) {
@@ -400,12 +378,11 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         gLcdPassUs = gRun->passUs;
         lcd.resetSplit();
         phase = 1;
-        gS->views = ViewTour(gRun->scene == SessionScene::Engines ? ViewTour::Engines : ViewTour::Views);
+        gS->views = ViewTour(gRun->scene == SessionScene::Engines    ? ViewTour::Engines
+                                 : gRun->scene == SessionScene::Song ? ViewTour::Live
+                                                                     : ViewTour::Views);
         if (gRun->parts != SessionParts::None)
             gS->parts.begin((PartTour::Kind)((int)gRun->parts - (int)SessionParts::Songs), gRun->first);
-        gS->viewFrom = now;
-        gS->viewOverruns = audioEngine.stats.overruns;
-        gS->viewLate = audioEngine.late.count;
 #if DBOY_RECOVERY_DRILL
         if (gRun->load & board::LoadRecoveryDrill) board::recoveryDrillArm();
 #endif
@@ -445,6 +422,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         instrument.resetSequencerWorst();
         instrument.resetLevelTrace();
         audioEngine.stats.max = 0;
+        if (gRun->load & board::LoadViews) partOpens(now);
     }
     if (gS->settled) {
         uint32_t& most = gS->passMostMs[gS->passPlays];
@@ -463,16 +441,19 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         lastTurn = now;
         sessionKey(app::Key::Sub);
     }
-    if ((gRun->load & board::LoadViews) && gS->views.step(*ui, now) && gS->viewsLen < kViewsText - kSplitText) {
-        viewLine(now);
-        lcd.resetSplit();
+    bool viewsDone = false, partsDone = false;
+    if ((gRun->load & board::LoadViews) && gS->settled) {
+        if (gS->views.step(*ui, now)) {
+            partLine(now, "view", gS->views.name(), gS->views.turning() ? " (knob)" : "");
+            partOpens(now);
+        }
+        viewsDone = gS->views.done();
     }
-    bool partsDone = false;
     if (gRun->parts != SessionParts::None && gS->settled) {
         const bool cabled = gRun->parts == SessionParts::Cables || gRun->parts == SessionParts::Unplugged;
         if (cabled) gS->cables.look(*project, transport);
         const bool over = gS->parts.step(*ui, *project, transport, now);
-        if (over) partLine(now);
+        if (over) partLine(now, "part", gS->parts.name(), ":");
         if (over && cabled) cableLine();
         if (gS->parts.started()) {
             if (gRun->parts == SessionParts::Slots) layPartSlots();
@@ -487,10 +468,9 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
             }
         }
         partsDone = gS->parts.done();
-        // the run's block says the run's worst
-        if (partsDone && gS->partMax > audioEngine.stats.max) audioEngine.stats.max = gS->partMax;
     }
-    const bool viewsDone = (gRun->load & board::LoadViews) && gS->views.done();
+    // the run's block says the run's worst
+    if ((viewsDone || partsDone) && gS->partMax > audioEngine.stats.max) audioEngine.stats.max = gS->partMax;
     // parts end by their own clocks
     const bool timeUp = gRun->parts == SessionParts::None && now - startAt >= (uint32_t)gRun->secs * 1000u;
     if (!timeUp && !handDone && !viewsDone && !partsDone) return;
@@ -516,6 +496,7 @@ bool sessionScene() {
         case SessionScene::Views: makeViewsScene(*project); break;
         case SessionScene::Engines: makeEnginesScene(*project); break;
         case SessionScene::AtOnce: makeAtOnceScene(*project); break;
+        case SessionScene::Song: makeLiveScene(*project); break;
     }
     return true;
 }

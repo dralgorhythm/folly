@@ -1,5 +1,7 @@
 #include "board/SessionViews.h"
 
+#include <string.h>
+
 #include "app/FxKinds.h"
 #include "app/Model.h"
 #include "engines/Registry.h"
@@ -76,16 +78,24 @@ constexpr View kEngines[] = {
     {"CABLES, LANES", 6, app::Key::File, 1, 0, false, 0, 200, 4, true},
     {"CABLES, TAUGHT", 6, app::Key::File, 2, 0, false, 0, 200, 4, true},
 };
+constexpr int kPrismLane = 4, kStringLane = 5;
+constexpr View kLive[] = {
+    {"LIVE HOME", 0, app::Key::Lane, 0, 0, false, 5, 50, 40},
+    {"LIVE SCOPE", kStringLane, app::Key::Mixer, 1, 0, false, 0, 50, 40},
+    {"LIVE MIX", kStringLane, app::Key::Mixer, 0, 0, false, 0, 50, 40},
+    {"LIVE MIX'S FILTER", kStringLane, app::Key::Grit, 0, 0, false, 0, 50, 40, true},
+    {"LIVE FX, EMPTY", kStringLane, app::Key::ModK, 0, 0, false, 2, 50, 40},   // a knob with no name there
+    {"LIVE COLOUR", kStringLane, app::Key::Grit, 0, 0, false, 0, 50, 40},
+    {"LIVE PRISM FILTER", kPrismLane, app::Key::Flt2, 0, 0, false, 0, 50, 40},
+    {"LIVE STRING BODY", kStringLane, app::Key::Flt2, 0, 0, false, 0, 50, 40},
+};
 struct List {
     const View* view;
     int n;
 };
-constexpr List listOf(ViewTour::Kind k) {
-    return k == ViewTour::Engines ? List{kEngines, (int)(sizeof(kEngines) / sizeof(kEngines[0]))}
-                                  : List{kViews, (int)(sizeof(kViews) / sizeof(kViews[0]))};
-}
-
-constexpr int kStringLane = 5;
+#define DBOY_VIEWS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
+// by ViewTour::Kind
+constexpr List kLists[] = {DBOY_VIEWS(kViews), DBOY_VIEWS(kEngines), DBOY_VIEWS(kLive)};
 
 void tap(app::Ui& ui, app::Key k) {
     ui.keyDown(k);
@@ -120,16 +130,25 @@ void makeEnginesScene(app::Project& pj) {
     app::refreshIdle(pj);
 }
 
-int ViewTour::count(Kind k) { return listOf(k).n; }
+void makeLiveScene(app::Project& pj) {
+    int i = 0;
+    while (i < app::kFactoryProjects - 1 && strcmp(app::factoryProjectName(i), "LEMON SODA") != 0) ++i;
+    app::makeFactoryProject(i, pj);
+    for (app::Sound& s : pj.sounds) s.mute = 0;
+    app::makeSound(pj.sounds[kPrismLane], core::unit::Prism, engines::paramsOf);
+    app::refreshIdle(pj);
+}
+
+int ViewTour::count(Kind k) { return kLists[k].n; }
 
 const char* ViewTour::name() const {
     if (at_ < 0 || done()) return "";
-    return listOf(kind_).view[at_].name;
+    return kLists[kind_].view[at_].name;
 }
 
 void ViewTour::open(app::Ui& ui) {
-    const View& v = listOf(kind_).view[at_];
-    if (kind_ == Engines) tap(ui, app::Key::Lane);   // from HOME, so every page opens on its first face
+    const View& v = kLists[kind_].view[at_];
+    if (kind_ != Views) tap(ui, app::Key::Lane);   // from HOME, so every page opens on its first face
     select(ui, v.lane);
     ui.debugFirstPages();
     if (v.whole) ui.keyDown(app::Key::Shift);
@@ -157,7 +176,7 @@ bool ViewTour::step(app::Ui& ui, uint32_t now) {
         ended_ = false;
         turning_ = !next;
         if (next) {
-            if (at_ >= 0 && listOf(kind_).view[at_].held) ui.keyUp(app::Key::Spare);
+            if (at_ >= 0 && kLists[kind_].view[at_].held) ui.keyUp(app::Key::Spare);
             ++at_;
             if (done()) return false;
             open(ui);
@@ -167,7 +186,7 @@ bool ViewTour::step(app::Ui& ui, uint32_t now) {
         return false;
     }
     if (turning_) {
-        const View& v = listOf(kind_).view[at_];
+        const View& v = kLists[kind_].view[at_];
         if (now - turnedAt_ >= v.everyMs) {
             turnedAt_ = now;
             ui.turn(v.knob, (turns_++ / v.sweep) % 2 ? 1 : -1);

@@ -135,7 +135,15 @@ SOUNDS and DECK, and takes the card out and puts it back while the song plays; S
 ninth knob at the far end: hold it against the same effect a few parts earlier. `K21B` is the same commit with `-DDBOY_MORE_SOUND_IN_D1=OFF`, and
 plays `songs`, `new effects gov`, `twelve effects gov` and `worlds` again (`docs/board_checks/more-sound-in-ram.md`).
 
-**The limits table.** This is K21's whole list. The next card starts from it, and changes only the rows it has a reason for.
+### K22: not yet cut
+
+`by hand` comes first: it waits for PLAY, goes on after a power cut, and ends when STOP is held for 3 s. Its steps are in `docs/board_checks/start-keys-screen-light.md`. `live pages` opens the pages that draw the sound (HOME, SCOPE, MIX, the mix's FILTER,
+an empty FX, COLOUR, PRISM's FILTER, STRING's BODY) in LEMON SODA, whose FM lane plays PRISM there, each still and then with a knob turning. Then K21's
+loaded runs and half an hour of hands (seeds 330 to 359). A release follows; there is no second build.
+
+**The limits table.** This is K21's whole list. The next card starts from it, and changes only the rows it has a reason for. K22 changes these: a `view`
+line says its own load, as a `part` line does; `pictures_cut` counts the pictures that ended with a rest to come, so the panel showed parts of two;
+and the views' text no longer waits in memory, so `sdram_free_kb` is 47 or 48.
 
 | Where | Pass |
 |---|---|
@@ -146,6 +154,7 @@ plays `songs`, `new effects gov`, `twelve effects gov` and `worlds` again (`docs
 | full mix, voices, presets, chords on six lanes, `CARDS` | `load_max` under 100% |
 | `new knobs gov` | nothing late in any part. `ALL OF THESE` is more than any song asks for: note what the governor takes there, it is no finding |
 | `views`, `engine views`, lists being scrolled, hands | `frame_us_max` under 33,000, with working the picture out (`list_us`) counted in; `pictures_lost=0` (one more had a display list over 49,152 B, `list_max`, and lost what is drawn last). A picture that takes longer goes out over several: `whole_us_max` is how long until all of it is there |
+| `live pages` (K22) | nothing late; `frame_us_max` under 42,000 and `pictures_lost=0` in every line. `pictures_cut` 0 on SCOPE and MIX, left alone and turning; note it on the others |
 | the main loop | every pass over 100 ms has a name: `pass_in`, `pass_page`, `pass_after`. A pass with a piece of a keep in it takes at most 30 ms playing, 40 stopped |
 | `boot_at` | `unpacked` at most 500 |
 | `by hand` | `keys=ffffffff lanes=3ff up=ff down=ff` (a missing bit is a control nobody touched, or a dead one: ask); `card_restarts=1`. With a MIDI cable still in, `midi_in` within 20 of `midi_out` and `midi_errors=0` |

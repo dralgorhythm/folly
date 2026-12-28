@@ -4387,6 +4387,7 @@ void testCard() {
     testSessionLeavesARelease({"K21", "K21B", "PLAY"});
     testSessionLeavesARelease({"K21", "PLAY"});
     testSessionLeavesARelease({"K21B", "PLAY"});
+    testSessionLeavesARelease({"K22", "PLAY"});
     testHandsComeAfterTheCables();
     testHandsHaveTheirOwnFolder();
     testDamagedCard();

@@ -27,8 +27,8 @@ constexpr int kPackedCode = 2;   // the log's packed=
 
 // Demo: the demo set; DemoFull: with every lane in. Kept: the player's own song, kept as they play (every other scene
 // must leave it alone); each start then logs what came back. AtOnce: the stress scene as a song with every knob a song
-// can hold gliding.
-enum class SessionScene : uint8_t { Stress, Demo, DemoFull, Kept, Views, Engines, AtOnce };
+// can hold gliding. Song: a dear Starter, ViewTour::Live's.
+enum class SessionScene : uint8_t { Stress, Demo, DemoFull, Kept, Views, Engines, AtOnce, Song };
 // The numbers must stay: a log's `load=`.
 enum SessionLoad : uint16_t {
     LoadNone = 0,
