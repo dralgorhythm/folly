@@ -69,6 +69,8 @@ file(GLOB _cold CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/app/*.cpp ${CM
 foreach(_isr ${DBOY_ISR_APP})
     list(REMOVE_ITEM _cold ${CMAKE_CURRENT_SOURCE_DIR}/src/app/${_isr})
 endforeach()
+# Not what draws and sends every pixel, nor what listens for the wave pages: a picture has to be out before the next one is due.
+list(FILTER _cold EXCLUDE REGEX "src/gfx/(Canvas|Backdrop|Spectrum|Trace)\\.cpp|src/board/Lcd\\.cpp")
 set_property(SOURCE ${_cold} ${HAL_SRCS} ${PLAT_SRCS} ${FATFS_SRCS} APPEND PROPERTY COMPILE_OPTIONS -Os)
 # DBOY_TIGHT: what the audio interrupt never runs also drops passes that trade size for speed, and those that leave code the packer
 # (tools/pack_image.py) finds less alike. Pages are drawn as fast without them (0.5%: 27 Starters on 16 pages in QEMU, 2026-12-23).
