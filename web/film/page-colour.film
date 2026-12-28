@@ -1,4 +1,4 @@
-# The start page's Colour screen: a hand on the knobs while a song plays, and the ridge moves with each. Nothing is said, and the knobs end where they began, for it goes round.
+# The start page's Colour screen: a hand on the knobs while a song plays. FILTER closes first: RESO, ENV and ENV DECAY do nothing while it is open. Nothing is said, and the knobs end where they began, for it goes round.
 title Colour
 starter NIGHT SHIFT
 press HOME
@@ -9,17 +9,17 @@ on COLOUR
 turn RESO by 16
 bars 2
 roll
-turn FILTER by -30
+turn FILTER by -45
 wait 0.3
-turn RESO by 34
-wait 0.3
-turn FILTER by 30
-turn ENV by 40
+turn RESO by 24
+turn ENV by 60
+bars 2
+turn ENV DECAY by 20
 bars 1
-turn DRIVE by 40
 wait 0.6
-turn ENV by -40
-turn DRIVE by -40
-turn RESO by -34
+turn ENV DECAY by -20
+turn ENV by -60
+turn RESO by -24
+turn FILTER by 45
 wait 0.3
 cut
