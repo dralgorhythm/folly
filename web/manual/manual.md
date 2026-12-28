@@ -82,7 +82,7 @@ You can't break anything. To start again, load `DEMO` from {{key:PROJECTS}}, or 
 6. Pick a lane with nothing on it, press {{key:WORLD}} and turn {{knob:WORLD/LANE IN}} until you like the look of a world. It plays the lane now.
 7. When you hear something good, press {{key:PRINT}}. What the lane just played becomes steps you can edit.
 
-If you don't want to start from nothing, load a Starter. From `NEW 1` on, every song is one: a kit, an idea and a few cards. {{knob:PROJECTS/PACK}} goes through their six packs, {{key:OK}} loads one, and {{key:PLAY}} plays it. Bare Bones, in the pack `WORKBENCH`, is the plainest: a kick, a snare and a hat.
+To start from something, load a Starter. From `NEW 1` on, every song is one: a kit, an idea and a few cards. {{knob:PROJECTS/PACK}} goes through their six packs, {{key:OK}} loads one, and {{key:PLAY}} plays it. Bare Bones, in the pack `WORKBENCH`, is the plainest: a kick, a snare and a hat.
 
 :::web
 You can also do steps 1 to 4 as a lesson, in your browser: [Make a beat](online.html#make-a-beat).
@@ -349,7 +349,7 @@ To make a phrase of your own, open {{key:STEPS}} on a lane that plays steps, hol
 
 ### Shift the whole lane
 - {{knob:STEPS/LEAN}} plays it early or late. A snare a little late drags; a hat a little early pushes. The steps keep their own {{knob:STEPS HELD/NUDGE}}.
-- {{knob:STEPS/RATE}} plays your steps, or the phrase, at another speed while everything else goes on: `HALF` for a half-time kick and snare, `DOUBLE` for hats. {{key:HOME}} marks the lane `/2` or `x2`. The Starter FLASH FLOOD does both, in the Grounds after its first.
+- {{knob:STEPS/RATE}} plays your steps, or the phrase, at another speed while everything else goes on: `HALF` for a half-time kick and snare, `DOUBLE` for hats. {{key:HOME}} marks the lane `/2` or `x2`. The Starter FLASH FLOOD does both, after its first Ground.
 - {{knob:STEPS/LILT}} lifts some hits over others. To the right it is every third step, so the stress wanders and comes round every three bars. To the left it is the beats.
 
 ## worlds | The worlds
@@ -842,7 +842,7 @@ A small red dot before the page's name, in the line at the bottom, means the son
 - **Pick a part**: {{key:FACE BACK}} and {{key:FACE ON}}.
 - **Add one**: {{key:OK}} puts a copy of the picked part after it. On an empty song it starts with the Ground you were on.
 - **Move or remove one**: {{key:CLEAR}}, {{key:COPY}} or {{key:PASTE}} held with {{key:OK}}. {{key:PASTE}} puts it after the part you stand at.
-- **Let Folly write the next part**: turn {{knob:SONG/NEXT PART}} to `CHORUS`, `BREAKDOWN`, `DROP` or `BRIDGE` and press {{key:OK}}. It is made from the picked Ground's own lanes, chords and phrases, in the next empty Ground, and goes after this one. For another, turn to it again and press {{key:OK}}. {{key:UNDO}} takes the last one back. Past `BRIDGE` the knob is `STARTER`, which puts a Starter in place of what is on this part's Ground, unless that Ground is playing or comes next.
+- **Let Folly write the next part**: turn {{knob:SONG/NEXT PART}} to `CHORUS`, `BREAKDOWN`, `DROP` or `BRIDGE` and press {{key:OK}}. It is made from the picked Ground's own lanes, chords and phrases, in the next empty Ground, and goes after this one. For another, do the same again. {{key:UNDO}} takes the last one back. Past `BRIDGE` the knob is `STARTER`, which replaces what is on this part's Ground with a Starter, unless that Ground is playing or comes next.
 - **Another kit for a part**: {{knob:SONG/KIT}}. Your own sounds come back at a part that says `YOURS` and when the song stops. Knobs you turn on that kit are not kept. If the card doesn't have it, the part plays your own sounds.
 - **A tempo of its own for a Ground**: turn {{knob:SONG/TEMPO}} from `SONG` to `OWN`, then set the tempo while that Ground plays. At `OVER 4 BARS` the tempo slides there from the Ground before.
 
