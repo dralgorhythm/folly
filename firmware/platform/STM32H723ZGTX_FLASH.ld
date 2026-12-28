@@ -113,7 +113,7 @@ SECTIONS
   {
     . = ALIGN(4);
     _sd1code = .;
-    INCLUDE d1_code_choice.ld
+    INCLUDE d1_code.ld
     . = ALIGN(4);
     _ed1code = .;
   } >RAM_D1 AT> PACKED
