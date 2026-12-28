@@ -14,23 +14,22 @@ struct SampleLib;
 
 namespace gfx {
 
-// The play face behind DRUM's scene (its second EXCITE page): each layer played alone by the engine, with a head that
-// runs along it on every note. What a face and a scene (gfx/scenes) read:
+// What DRUM's second EXCITE page (each layer played alone by the engine) and the scenes (gfx/scenes) read.
 struct HitFaceIn {
     core::UnitId engine;
-    const int16_t* v;   // the engine's values as they play, an open step's locks over them
+    const int16_t* v;   // as they play, an open step's locks over them
     bool playing;
-    // a note of the lane sounds now: what lasts as long as the note does must go by this, not by its age
+    // a note of the lane sounds now: what lasts as long as the note must go by this, not by its age
     bool sounding;
-    uint32_t ageMs;   // since the lane last played a note; read only while playing
+    uint32_t ageMs;   // since the lane's last note; read only while playing
     uint32_t acc;
-    const app::SampleLib* samples;   // what GRAIN reads
+    const app::SampleLib* samples;
     uint32_t turnMs = 100000;   // since a knob last turned
     TurnWay turnWay;
     Moves moves{};
     const Backdrop* cast = nullptr;   // the scene's figures (gfx/Cast.h), or null
     Swap swap{};   // the list knob that changed the picture last
-    float loopIn = 0.0f;   // the sampler's LOOP IN: how much of START to END plays once, 0..1
+    float loopIn = 0.0f;   // the sampler's: how much of START to END plays once, 0..1
 };
 // False: this engine's page has no picture here.
 bool drawHitFace(Canvas& cv, const engines::PageDef& page, const HitFaceIn& in);

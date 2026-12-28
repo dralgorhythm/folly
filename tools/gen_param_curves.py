@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Write firmware/src/app/ParamCurves.inc: cutHz() and envMs() (app/Params.cpp) for every knob value 0..127, and the twelve
-semitones of an octave for semitones(): exact doubles, and cutHz() as the floats the sound takes them for.
+"""Writes firmware/src/app/ParamCurves.inc: cutHz() and envMs() (app/Params.cpp) for every knob value 0..127, and
+semitones() for the twelve of an octave, as exact doubles; cutHz() also as floats. They save the audio interrupt a libm
+pow() a call.
 
     gen_param_curves.py > firmware/src/app/ParamCurves.inc
 
-The curves were a libm pow() each, called on every sampler hit and every locked patch build in the audio interrupt (P11 #235). Python's
-math.pow is the C library's pow, and the arithmetic around it is the same IEEE double arithmetic, so the table holds the formulas' values as
-IEEE double arithmetic gives them, unfused (a build that contracts envMs's multiply-add into an FMA was an ulp off in a few entries;
-tests/app checks every entry). Re-run only if a formula in Params.cpp changes.
+Python's math.pow is the C library's, so the table holds the formulas' unfused IEEE double values (an FMA build is an
+ulp off in a few; tests/app checks every entry). Run it again only when a formula in Params.cpp changes.
 """
 import math
 import struct

@@ -1,4 +1,4 @@
-// A wooden body for BOW and STRING's box: one bump of the wood, and its top. Set at compile time only.
+// A wooden body for BOW and STRING's box: one bump and a top roll-off. Set at compile time only.
 #pragma once
 #include "core/Cold.h"
 #include "lean/LeanDsp.h"
@@ -11,10 +11,9 @@ struct Biquad {
 };
 struct Wood {
     Biquad bump;
-    float topK;   // the top: a one-pole
+    float topK;   // a one-pole
 };
 
-// A bump of db round hz.
 DBOY_COLD inline Biquad bumpAt(float hz, float q, float db, float invSr) {
     const float a = lean::fastExp2(db * (0.5f / 6.0206f)), p = hz * invSr;
     const float al = lean::fastSinCycles(p) / (2.0f * q), k = -2.0f * lean::fastSinCycles(p + 0.25f),

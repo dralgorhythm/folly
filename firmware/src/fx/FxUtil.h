@@ -13,7 +13,7 @@ namespace fx {
 
 inline float dbToLin(float db) { return powf(10.0f, db * 0.05f); }
 
-// One-pole smoother, per sample. `ms`: the time to cover 63% of a step.
+// One-pole smoother, per sample. `ms`: to cover 63% of a step.
 struct Smooth {
     float cur = 0.0f, tgt = 0.0f, coef = 0.01f;
     void setTime(float ms, float sr) { coef = 1.0f - expf(-1.0f / (ms * 0.001f * sr)); }
@@ -24,8 +24,7 @@ struct Smooth {
         return cur;
     }
     bool settled() const { return fabsf(tgt - cur) < 1e-5f; }
-    // next() would leave cur as it is, for good, so a loop may read cur once. Asks next() itself, to round the same
-    // way.
+    // next() would leave cur as it is for good, so a loop may read cur once. Asks next() itself, to round the same way.
     bool held() const {
         Smooth t = *this;
         return t.next() == cur;
@@ -47,7 +46,7 @@ struct Ramp {
         step = 0.0f;
     }
     void set(float v) { tgt = v; }
-    void jump(float v) {   // to v at once, the target kept
+    void jump(float v) {   // the target is kept
         cur = from = v;
         step = 0.0f;
     }
@@ -59,7 +58,7 @@ struct Ramp {
             step = 0.0f;
             return cur;
         }
-        if (n != lastN_) {   // the block size rarely changes
+        if (n != lastN_) {
             lastN_ = n;
             kN_ = 1.0f - expf(-(float)n * perSample_);
         }
@@ -96,7 +95,7 @@ inline float lpCoef(float hz, float sr) {
     0   // 1: the reverb and delay cores run at half the sample rate (set by the build; web/CMakeLists.txt)
 #endif
 
-// A 31-tap Kaiser halfband down and back up. At 44.1 kHz it is flat to 8 kHz, -6 dB at 11.025, -83 dB at 16. Latency 15
+// A 31-tap Kaiser halfband down and back up. At 44.1 kHz flat to 8 kHz, -6 dB at 11.025, -83 dB at 16. Latency 15
 // samples each way.
 constexpr int kHalfBandTaps = 8;   // odd taps each side; every even one but the centre is zero
 constexpr float kHalfBandOdd[kHalfBandTaps] = {0.31304553f, -0.09122481f, 0.04153670f, -0.01922764f,

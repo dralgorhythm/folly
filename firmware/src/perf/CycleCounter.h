@@ -3,8 +3,7 @@
 
 #include <stdint.h>
 
-// DWT cycle counter (Cortex-M7). One cycle = 1/550 MHz = 1.82 ns. Wraps after ~7.8 s; only ever used
-// for differences, which stay correct across a single wrap.
+// DWT cycle counter (Cortex-M7), a tick per core cycle. Wraps after ~7.8 s: use differences only.
 namespace perf {
 
 inline void cycleCounterEnable() {
@@ -16,8 +15,7 @@ inline void cycleCounterEnable() {
 
 inline uint32_t cycles() { return *(volatile uint32_t*)0xE0001004; }
 
-// Running min / max / average of cycles-per-block, reset on read. Written from the audio interrupt,
-// read from the main loop: single-writer 32-bit fields, so no lock is needed.
+// Cycles per block, written by the audio interrupt, read by the main loop: single-writer 32-bit fields, so no lock.
 struct BlockStats {
     volatile uint32_t last = 0;
     volatile uint32_t min = 0xFFFFFFFFu;
@@ -25,7 +23,7 @@ struct BlockStats {
     volatile uint32_t maxAt = 0;   // its place among those counted
     volatile uint64_t sum = 0;
     volatile uint32_t count = 0;
-    volatile uint32_t overruns = 0;   // blocks that took longer than the sample period allows
+    volatile uint32_t overruns = 0;   // over the budget
 
     void add(uint32_t c, uint32_t budgetCycles) {
         last = c;

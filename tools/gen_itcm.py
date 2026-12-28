@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""What the list of functions that run from ITCM (firmware/platform/itcm_functions.ld) does to each part of the instrument alone.
+"""What the list of functions that run from ITCM (itcm_functions.ld) does to each part of the instrument alone.
 
-    gen_itcm.py BUILD      BUILD: a firmware build made with the list before (tools/arm_check.py leaves one in firmware/build-ci/head)
+    gen_itcm.py BUILD      a firmware build made with the list before (tools/arm_check.py leaves one in
+                           firmware/build-ci/head)
 
-ITCM pays only for code that misses the instruction cache: a hot loop runs as fast from cached flash (board runs K0, K3B, K6C). So the
-list is picked from misses, not from what is hot: tools/board_cost.py --itcm picks it, from the dearest blocks of whole songs, ten lanes
-and their effects at once. This plays the parts no song may hold: tests/qemu/scenes.cpp runs the whole instrument under QEMU (every engine,
-world, effect model and governor rung), and tests/qemu/icache.c replays its fetches through a model of the M7's cache at the firmware's own
-addresses. It prints the tree's list against BUILD's own, in points of a block: do not commit one that costs a scene more than about 1.5
-points (moving code alone does 0.8%). The board decides: its run of 2026-12-22 (K7B, docs/BOARD_TESTING.md) found a list level with one
-twice its size. About three minutes. Needs qemu-system-arm, gcc, and BUILD configured with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON (Makefiles).
+tools/board_cost.py --itcm picks the list, from whole songs. This plays the parts no song may hold:
+tests/qemu/scenes.cpp runs every engine, world, effect model and governor rung under QEMU, and tests/qemu/icache.c
+replays its fetches through a model of the M7's cache at the firmware's own addresses. It prints the tree's list against
+BUILD's own, in points of a block: do not commit one that costs a scene more than about 1.5 (moving code alone does
+0.8). The board has the last word. About three minutes. Needs qemu-system-arm, gcc, and BUILD configured with
+-DCMAKE_EXPORT_COMPILE_COMMANDS=ON (Makefiles).
 """
 import argparse
 import os
@@ -23,7 +23,7 @@ import qemu_kernels
 
 ITCM_LD = os.path.join(qemu_kernels.ROOT, "firmware/platform/itcm_functions.ld")
 BLOCK = 32 * 520e6 / 44100   # cycles
-ALIGN = 8                 # bytes a function may lose to alignment; most lose fewer, which leaves the budget about 2 KB for merges to grow into
+ALIGN = 8  # bytes a function may lose to alignment; most lose fewer, which leaves about 2 KB for merges
 
 
 class Model:
@@ -72,15 +72,16 @@ class Model:
         return elf
 
     def play(self, firmware):
-        """Every scene with its functions where FIRMWARE has them: [((warm, flushed) cycles of its dearest block, {name: (misses a block,
-        in the dearest block, in the dearest block from an empty cache)})]."""
+        """Every scene with its functions where FIRMWARE has them: [((warm, flushed) cycles of its dearest block, {name:
+        (misses a block, in the dearest block, in the dearest block from an empty cache)})]."""
         board, lines, end = self.read_symbols(firmware), [], 0
         rows = sorted((a, size, name) for name, places in self.symbols.items() for a, size in places if name not in ("sim_begin", "sim_end"))
         for a, size, name in rows:
             if a < end:
                 continue   # another name for the same code
             end = a + size
-            there = [p for p in board.get(name, []) if p[1] == size] or board.get(name) or [(0, 0)]   # 0: not in the firmware (the scenes' own)
+            # 0: the scenes' own, not in the firmware
+            there = [p for p in board.get(name, []) if p[1] == size] or board.get(name) or [(0, 0)]
             lines.append(f"{a:x} {size} {there[0][0]:x} {name}")
         d = os.path.dirname(firmware) if firmware.startswith(self.tmp) else tempfile.mkdtemp(dir=self.tmp)
         with open(os.path.join(d, "map"), "w") as f:
@@ -104,7 +105,7 @@ def write_list(path, names, note="a trial"):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("build")
-    ap.add_argument("--budget", type=int, default=62 * 1024)   # bytes of the 64 KB ITCM region the firmware may use; tools/mem_ratchet.py gates it
+    ap.add_argument("--budget", type=int, default=62 * 1024)  # of the 64 KB region; tools/mem_ratchet.py gates it
     a = ap.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         model = Model(a.build, tmp)

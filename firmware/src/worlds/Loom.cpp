@@ -1,13 +1,13 @@
-// Loom kernel: a weaver's draft, one pick a 16th. LoomFace.cpp draws it.
+// Loom kernel: a weaver's draft, one pick a 16th.
 //
-//   threading  warp w -> shaft (w * SHIFT) mod S      SHIFT 1 is a straight draw, 0 puts every warp on one shaft
-//   treadling  pick p -> treadle                      straight, or up REPEAT treadles and back
+//   threading  warp w -> shaft (w * SHIFT) mod S     SHIFT 1 is a straight draw, 0 puts every warp on one shaft
+//   treadling  pick p -> treadle                     straight, or up REPEAT treadles and back
 //   tie-up     rank = (treadle * step - shaft) mod S; the warp is up when rank < FLOAT
-// Rank 0 is the crossing, the start of a float, so Energy thins floats from their tail and never to silence.
 //
-// The shuttle crosses the warps over kFlight ticks, left to right on even picks and back on odd ones. Velocity falls
-// along the float; value rises with it. At Mischief 0 the cloth repeats every period(d) picks exactly. Mischief breaks
-// a lifted warp for a pick (silent) or catches up a sunk one (a soft ghost).
+// Rank 0 is the crossing, the start of a float, so Energy thins floats from their tail and never to silence. The
+// shuttle crosses the warps over kFlight ticks, left to right on even picks and back on odd ones. Velocity falls along
+// the float; value rises with it. At Mischief 0 the cloth repeats every period(d) picks. Mischief breaks a lifted warp
+// for a pick (silent) or catches up a sunk one (a soft ghost).
 #include "worlds/Loom.h"
 
 #include "core/Cold.h"
@@ -37,9 +37,9 @@ constexpr WeaveRow kRow[kWeaves] = {
     {8, 3, 0},   // SATIN 8
 };
 constexpr int kShiftSteps = 8;
-constexpr int kRepeatSteps = kRepeatMax - kRepeatMin + 2;   // turn after kRepeatMin..kRepeatMax treadles, then straight
+constexpr int kRepeatSteps = kRepeatMax - kRepeatMin + 2;   // REPEAT's kRepeatMin..kRepeatMax, then straight
 
-// By rank: the crossing is loudest
+// by rank: the crossing is loudest
 constexpr uint8_t kVel[cap::kRanks] = {112, 90, 74, 62};
 constexpr uint8_t kGhostVel = 56;   // quieter than every crossing
 constexpr uint8_t kGhostRank = 1;
@@ -48,8 +48,8 @@ constexpr uint8_t kGhostRank = 1;
 // only ever caught up, never broken, so the beat stays.
 uint32_t errorQ16(const WorldIn& in) { return in.mischief * (254u - in.mischief) * 7 / 16; }
 
-constexpr int kValueRun = 7;   // a float this long (picks after its crossing) reads value 127
-constexpr int kTensionFull = cap::kStepsPerBeat;   // a float as long as a beat reads full TENSION
+constexpr int kValueRun = 7;   // picks after its crossing: a float this long reads value 127
+constexpr int kTensionFull = cap::kStepsPerBeat;   // a float this long reads full TENSION
 
 int treadle(const Draft& d, uint32_t p) {
     if (!d.repeat) return (int)(p % kRow[d.weave].shafts);
@@ -112,8 +112,7 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
             WorldHit{(uint8_t)w, ghost ? kGhostVel : kVel[rank], (uint8_t)(run * 127 / kValueRun), rank};
     }
 
-    // TENSION: the longest float now up, full at a beat. PHASE: the pick in the draft's repeat. SPREAD: the share of
-    // warps up.
+    // TENSION: the longest float now up. PHASE: the pick in the draft's repeat. SPREAD: the share of warps up.
     int longest = 0;
     for (int w = 0; w < kWarps; ++w)
         if ((s.lifted >> w & 1) && s.run[w] + 1 > longest) longest = s.run[w] + 1;
@@ -183,7 +182,6 @@ DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
     }
 }
 
-// Knob values sit mid-detent.
 const WorldDesc kDesc = {
     core::unit::Loom,
     "Loom",
@@ -203,9 +201,9 @@ const WorldDesc kDesc = {
 };
 
 const WorldPreset kPreset[kPresets] = {
-    {"Herringbone", {56, 24, 35, 64}},   // twill 4 that turns every 4 treadles: a 6-pick zigzag over the bar
+    {"Herringbone", {56, 24, 35, 64}},   // twill 4 turning every 4 treadles: a 6-pick zigzag over the bar
     {"Tabby", {8, 24, 127, 0}},   // odd and even warps trade 16ths
-    {"Satin", {72, 24, 127, 48}},   // each warp x..x. against 16
+    {"Satin", {72, 24, 127, 48}},
     {"Homespun", {40, 24, 127, 0}},   // a lone thread walks the kit in threes
 };
 

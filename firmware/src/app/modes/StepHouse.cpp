@@ -8,14 +8,13 @@
 #include "app/modes/Views.h"
 #include "engines/ColourParams.h"
 
-// The hands on STEPS and NOTES (gfx/pages/House.cpp draws them). While the song plays the page goes with it; the first
-// thing a hand does to a step stops it there, and the page's key takes it back to the music.
+// The keys on STEPS and NOTES (gfx/pages/House.cpp draws them). While the song plays the page follows it; the first
+// edit stops it there, and the page's key rejoins the music.
 namespace app {
 
 namespace {
-// a hand reaches for the note it heard this long ago, not the one that sounds as it lands; and for the bar it saw then
+// reaction time: a hand means the note, and the bar, of this long ago
 constexpr uint32_t kReachMs = 200;
-// the lane keys that are steps, and how many times they fill a bar
 constexpr int kHalf = 8, kHalves = cap::kStepsPerBar / kHalf;
 float inBar(float at) { return at - (float)((int)at / cap::kStepsPerBar * cap::kStepsPerBar); }
 // a key is still meant for the bar before
@@ -45,15 +44,13 @@ void StepMode::unpick() {
 bool StepMode::onMusic() const { return house() && p_.transport().playing && !away_; }
 void StepMode::fix() {
     keep();
-    // a step's lock is open on the pages of its sound; here the step is held or picked
+    // here the step is held or picked, not locked
     if (house()) p_.ps.closeLock();
 }
 void StepMode::touch(const Bind& bd) {
-    // a field knob says so in its row
     const bool edits = bd.id == B::Table
         ? (bindDesc(bd.bd).flags & BF_STEP_EDIT) != 0
         : bd.id == B::StepSample || bd.id == StepSlice || (bd.id >= StepNudge && bd.id <= StepPlays);
-    // a turn on an empty step is heard
     if (edits && !stepPlays(p_.pattern(), p_.ps.sel, p_.ps.cursor, false)) p_.flip(p_.ps.cursor);
 }
 bool StepMode::isDown(int idx) const {
@@ -83,7 +80,7 @@ float StepMode::soundsAt() const {
                         p_.pattern().bars * cap::kStepsPerBar);
 }
 
-// The lane's last step at least as old as a hand takes to get there. -1: it has none
+// The lane's last step at least kReachMs old. -1: none
 int StepMode::heard() const {
     const LaneHead& ln = p_.lane();
     const float at = soundsAt();
@@ -124,7 +121,7 @@ void StepMode::park() {
     if (onMusic()) away_ = true;
 }
 
-// While the page follows, a key that takes away or writes over only stops on the note just heard: the next press acts
+// While the page follows, a key that clears or overwrites only stops on the note just heard: the next press acts
 bool StepMode::caught() {
     if (!onMusic() || anyDown()) return false;
     follow();
@@ -139,7 +136,6 @@ void StepMode::starts() {
     before_ = -1;
     from_ = {p_.ps.stepPage, p_.ps.cursor, p_.ps.sel, p_.transport().pat, p_.undoing().opened()};
 }
-// Nothing touched since PLAY: back to the bar it was pressed on
 void StepMode::stops() {
     if (!onMusic() || from_.lane != p_.ps.sel || from_.pat != p_.transport().pat ||
         from_.opened != p_.undoing().opened())
@@ -180,7 +176,7 @@ void StepMode::press(int i) {
     p_.dirty();
 }
 
-// The step it switches, -1: none. A step held stays picked
+// Returns the step it switches, -1: none. A step held stays picked
 int StepMode::lift(int i) {
     const Down d = down_[i];
     down_[i].on = false;
@@ -213,7 +209,6 @@ bool StepMode::along(int to) {
     return true;
 }
 
-// One after another and round
 bool StepMode::hit(int dir) {
     if (!mine()) return true;
     const int n = p_.lane().len;
@@ -244,13 +239,13 @@ void StepMode::eachPicked(F&& f) {
     if (p_.ps.held.on) p_.ps.held.markEdited();
 }
 
-// On a sliced lane; a step's own slice goes down to AUTO, below the first
+// On a sliced lane; below the first slice a step goes to AUTO
 bool StepMode::fourSlices(int dir) {
     const int sel = p_.ps.sel;
     if (!p_.isSamplerPart(sel) || p_.soundValue(sel, PG_SLC, SLC_MODE) == SLICE_OFF) return false;
     const uint8_t key = (uint8_t)p_.lockKeyFor(PG_SLC, SLC_SLICE);
     const Ground& g = p_.pattern();
-    // n: the slices of the one it plays; returns where it goes, from 1 (0: AUTO, -1: nowhere)
+    // count: the slices of the sample it plays; returns the new one, from 1 (0: AUTO, -1: nowhere)
     const auto to = [&](int i, int& count) {
         const int pos = stepPos(sel, i);
         const SliceMap* m = findSlices(p_.project(), lockValue(g, pos, Panel::kSampleKey, (int16_t)p_.laneSample(sel)));
@@ -406,7 +401,7 @@ bool StepMode::houseKey(Key k) {
     const bool held = ps.held.on;
     const int dir = k == Key::Right || k == Key::Up ? 1 : -1;
     switch (k) {
-        // the page's own key: the whole lane's knobs again, and with the music (as it is already: false, it goes back)
+        // the page's own key: back to the whole lane's knobs and the music (already there: false, so Ui goes back)
         case Key::Sub:
         case Key::Osc2: {
             const bool stays = p_.transport().playing && away_;
@@ -447,7 +442,7 @@ void StepMode::letGo() {
     for (Down& d : down_) d.on = false;
     p_.ps.held.off();
 }
-// By the time a key goes up the page may be on another lane, and the step under it not the one that was held
+// The page may be on another lane by now, and its step not the one that was held
 void StepMode::keep() {
     const PanelState& ps = p_.ps;
     const int pat = p_.transport().pat;
@@ -466,7 +461,7 @@ void StepMode::keep() {
         }
 }
 
-// What a new step has there, or a new lane
+// The value of a new step, or of a new lane
 bool StepMode::knobHome(const Bind& b) {
     PanelState& ps = p_.ps;
     LaneHead& ln = p_.lane();

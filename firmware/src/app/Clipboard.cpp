@@ -8,7 +8,7 @@ namespace app {
 uint16_t bringPhrase(Project& pj, const Phrase& ph, const uint16_t* spare, int nSpare) {
     const Phrase* here = phraseAt(pj, ph.id);
     if (here && !isOwnPhrase(ph.id)) return ph.id;
-    if (isOwnPhrase(ph.id))   // by what it plays: the number is only this song's
+    if (isOwnPhrase(ph.id))   // by what it plays: an own phrase's number is only its song's
         for (const Phrase& own : pj.phrases)
             if (isOwnPhrase(own.id) && own.len == ph.len && !memcmp(own.steps, ph.steps, sizeof(ph.steps)))
                 return own.id;
@@ -27,7 +27,7 @@ uint16_t bringPhrase(Project& pj, const Phrase& ph, const uint16_t* spare, int n
 Pasted pasteGround(Project& pj, int to, const GroundClip& c, const uint16_t* spare, int nSpare) {
     Pasted r;
     Ground& g = pj.grounds[to];
-    g = c.ground;   // first: the phrases it plays that are here already keep their places
+    g = c.ground;   // first, so phrases it plays that are here already keep their places
     LockLoss lost = 0;
     for (int l = 0; l < cap::kLanes; ++l) {
         Sound& s = pj.sounds[l];
@@ -46,7 +46,7 @@ Pasted pasteGround(Project& pj, int to, const GroundClip& c, const uint16_t* spa
         if (id) g.lanes[l].phrase = id;
         else r.phrases = false;
     }
-    clearEngineLocks(g, lost);   // a lock names a value of the engine or the effect it was made on
+    clearEngineLocks(g, lost);   // a lock names a value of the engine or effect it was made on
     for (int l = 0; l < cap::kLanes; ++l)
         r.other = r.other ||
             (lanePlaysOn(pj, g, l) &&

@@ -8,33 +8,31 @@ namespace fx {
 
 // Samples at 44.1 kHz. 0-3: Dattorro's input allpasses (J. Audio Eng. Soc. 1997) x 1.48; 4-6 arm A (allpass, allpass,
 // delay); 7-9 arm B; 10, the pre-delay, is set apart. Keep the loop's allpasses short: one rings up to 4x its length at
-// its resonances, and one of 4,436 samples made the tail beat every 119 ms. tests/fx/fx_tails.cpp holds the result.
+// its resonances, and a long one makes the tail beat (tests/fx/fx_tails.cpp).
 static const float kLen[] = {210, 158, 561, 410, 841, 934, 7986, 1011, 1000, 8445};
 // PLATE spans 0.7..1.5 of the table; ROOM 0.25..0.5, times grow_
 static const float kSizeMax = 1.5f;
 static const float kPreMaxMs = 200.0f;
-// ROOM's early reflections, left and right
+// left and right
 static const float kEarlyMs[2][3] = {{7.1f, 17.3f, 31.9f}, {11.3f, 23.9f, 41.0f}};
 static const float kEarlyGain[3] = {0.9f, 0.6f, 0.4f};
-static const float kEarlyMax = 4.0f;   // EARLY at 100%, over the tail
+static const float kEarlyMax = 4.0f;   // at 100%, over the tail
 static const float kModMax = 40.0f;
 static const float kArmAp = 0.55f;
 // a soft floor of about 1.9 passes, so DECAY works to its bottom
 static const float kDecayScale = 1.33f, kDecayPasses = 1.9f;
 // ROOM grows by the root of DECAY from this many seconds, to twice the size at 5 s: few echoes left to ring for long
-// come round as a pattern
+// are heard as a pattern
 static const float kGrowFrom = 1.25f, kGrowMost = 2.0f, kGrowSteps = 32.0f;
-static constexpr int kInputAps = 4;   // Dattorro's input diffusers, lines 0-3
-static const float kInGain = 0.44f, kOutGain = 0.55f;   // level-matched to the HALL (tail RMS after a clap)
-static const float kCloudIn = 0.75f;   // CLOUD's input allpasses: Dattorro's most diffuse, fixed
+static constexpr int kInputAps = 4;
+static const float kInGain = 0.44f, kOutGain = 0.55f;   // level-matched to the HALL
+static const float kCloudIn = 0.75f;   // Dattorro's most diffuse
 static const float kCloudOut = 1.12f;
-static const float kShimmerMax = 0.7f;   // SHIMMER 100
+static const float kShimmerMax = 0.7f;   // at SHIMMER 100
 
-// kModMax either way, and flatScan's margins
-static constexpr int kSwing = 2 * 40 + 8;   // 2 * kModMax + 8
+static constexpr int kSwing = 2 * 40 + 8;   // 2 * kModMax and flatScan's margins
 static constexpr int kArmALine = 9;   // arm B's delay, which arm A reads
 // {line, thousandths of its length}, left then right. At most one tap a side per line.
-// two sides, four pairs
 static constexpr int kTapAt[2][4][2] = {{{6, 418}, {5, 500}, {7, 696}, {9, 569}},
                                         {{9, 702}, {8, 500}, {4, 600}, {6, 200}}};
 static int tapOf(int len, int thousandths) { return len * thousandths / 1000; }
@@ -61,7 +59,7 @@ DBOY_COLD void FxPlate::prepare(float sr) {
     shiftBase_ = at[0];
     at[0] += kShiftWindow + 4;
     for (int ring = 0; ring < kRings; ++ring)
-        for (int k = 0; k < kStandIns; ++k) {   // the moving line's stand-ins, each a block written ahead of its head
+        for (int k = 0; k < kStandIns; ++k) {   // the moving line's stand-ins, each written a block ahead of its head
             at[ring] += kGlideBlock;
             standIn_[ring][k] = at[ring];
             at[ring] += k == TAIL && ring == 0 ? kSwing + 4 : 4;
@@ -69,7 +67,7 @@ DBOY_COLD void FxPlate::prepare(float sr) {
     assert(at[1] <= kShort);   // holds at 44.1 kHz, the only rate there is
     ring_.assign((size_t)pow2Above(at[0] > kShort ? at[0] : kShort), 0.0f);
     mask_ = (int)ring_.size() - 1;
-    const float w = 6.2831853f * 0.5f * 32.0f / sr;   // a 0.5 Hz LFO stepped every 32 samples
+    const float w = 6.2831853f * 0.5f * 32.0f / sr;   // 0.5 Hz, stepped every 32 samples
     lfoC_ = cosf(w);
     lfoS_ = sinf(w);
     applySize();
@@ -112,7 +110,7 @@ void FxPlate::applySize() {
 void FxPlate::glideSize() {
     for (int i = 0; i < kLines - 1; ++i) tgt_[i] = lineAt(i, size01_);
     grown_ = grow_;
-    gliding_ = true;   // process finds the lines to move, and ends the glide
+    gliding_ = true;
     voice();
 }
 
@@ -124,7 +122,6 @@ void FxPlate::sources(int i, int* at) const {
             if (t[0] == i) at[TAP_L + side] = base_[i] + tapOf(len_[i], t[1]);
 }
 
-// the next line not at its length starts its fade
 void FxPlate::startLine() {
     moving_ = -1;
     for (int k = 0; k < kLines - 1; ++k) {
@@ -158,7 +155,7 @@ void FxPlate::glide(int n) {
         const int out = w1 + standIn_[sh][k], a = w1 + from_[k], b = w1 + to_[k];
         for (int s = 0; s < n; ++s) {
             const int pos = fadePos_ + s;
-            // not equal power: a straight fade can never add energy to the loop
+            // a straight fade, not equal power, can never add energy to the loop
             const float g = pos < kFade ? (float)pos * (1.0f / kFade) : 1.0f;
             const float x = r[(a - s) & mask];
             r[(out - s) & mask] = x + g * (r[(b - s) & mask] - x);
@@ -191,7 +188,7 @@ DBOY_COLD void FxPlate::offsets() {
         tail_[i] = base_[i] + len_[i] - 1;
     }
     head_[kLines - 1] = base_[kLines - 1];
-    // the centre keeps the read off both ends of its line
+    // keeps the read off both ends of its line
     modCentre_ = (float)(len_[9] - 2) - depth_ - 1.0f;
     if (modCentre_ < depth_ + 1.0f) modCentre_ = depth_ + 1.0f;
     modBase_ = base_[kArmALine];
@@ -241,7 +238,6 @@ int FxPlate::flatScan() const {
     for (int k = 0; k < nStreams_[0]; ++k) room(stream_[0][k], 0, mask_);
     for (int k = 0; k < nStreams_[1]; ++k) room(stream_[1][k], 0, kShortMask);
     for (int i = 0; i < kLines; ++i) room(head_[i], 0, isShort(i) ? kShortMask : mask_);
-    // two samples spare each side: the LFO may drift a hair past 1
     room(modLo_ - 2, modHi_ - modLo_ + 4, mask_);
     return left;
 }
@@ -253,7 +249,7 @@ int FxPlate::flat(int n) {
 }
 
 void FxPlate::process(const float* in, float* outL, float* outR, int n, float scale) {
-    while (gliding_ && n > 0) {   // SIZE is moving: the stand-ins are written ahead of each short block
+    while (gliding_ && n > 0) {   // SIZE is moving
         // arm A's swing is all new only then
         if (moving_ < 0 || fadePos_ >= kFade + (moving_ == kArmALine ? kSwing + 4 : 0)) startLine();
         if (!gliding_) break;
@@ -270,7 +266,7 @@ void FxPlate::process(const float* in, float* outL, float* outR, int n, float sc
 
 void FxPlate::block(const float* in, float* outL, float* outR, int n, float scale) {
     const bool stages = n <= kStageMax && n <= cross_;
-    while (n > 0) {   // cut where a stream reaches its ring's end
+    while (n > 0) {
         int m = stages ? flat(n) : 0;
         if (m > 0) {
             staged(in, outL, outR, m, kInGain * scale);
@@ -385,7 +381,7 @@ __attribute__((noinline)) void FxPlate::staged(const float* in, float* outL, flo
         lfoV_ = lfoV;
         lfoStep_ = step;
     }
-    {   // arm B: from arm A's end. CLOUD's shifter is masked: it may wrap
+    {   // arm B, from arm A's end. CLOUD's shifter is masked: it may wrap
         float lp2 = lp2_;
         const float shimmer = shimmer_;
         const int shiftBase = shiftBase_;
@@ -474,7 +470,7 @@ __attribute__((noinline)) void FxPlate::run(const float* in, float* outL, float*
     float* const r = ring_.data();
     const int mask = mask_;
     int wp = wp_;
-    // members in locals: every ring write could alias them
+    // locals: every ring write could alias the members
     const float kIn = kIn_, kIn2 = 0.833f * kIn_, kRt = kRt_, kLp = kLp_, kHp = kHp_, depth = depth_,
                 centre = modCentre_, early = early_;
     float lp1 = lp1_, lp2 = lp2_, hp = hp_, lfoU = lfoU_, lfoV = lfoV_;
@@ -563,10 +559,9 @@ __attribute__((noinline)) void FxPlate::run(const float* in, float* outL, float*
             a = t - kArmAp * v;
         }
         A(qh[6]) = a;
-        // arm B, as in staged()
         float fb = A(qt[6]);
         if (shift) {
-            // Two heads whose delay falls a sample per sample (an octave up), half a window apart; the triangles sum to
+            // Two heads whose delay falls a sample a sample (an octave up), half a window apart; the triangles sum to
             // one.
             at(shiftBase) = fb;
             ph = (ph + 1) & (kShiftWindow - 1);

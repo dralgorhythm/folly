@@ -8,19 +8,19 @@
 #include "app/PanelState.h"
 #include "app/modes/Views.h"
 
-// What every key does, as data. tests/build/keymap_test generates docs/KEYMAP.md and docs/keymap.html from this table
-// and the panel map (app/modes/Views.h); ctest key_answers holds the table to what the keys do. A key that opens a page
-// is in kViews; everything else is a row here (a press row replaces its "opens" line).
+// What every key does, as data. tests/build/keymap_test generates docs/KEYMAP.md and docs/keymap.html from this and the
+// panel map (app/modes/Views.h); ctest key_answers holds it to what the keys do. A key that opens a page is in kViews;
+// every other use is a row here (a press row replaces its "opens" line).
 namespace app::keymap {
 
-// `print` as the screen draws it, `panel` its name in web/www/panel.js (ctest keymap holds the two together), `words`
-// for a page without the glyphs. The top right key reads M on some units, R on others.
+// `print` as the screen draws it, `panel` its name in web/www/panel.js (ctest keymap checks it), `words` for a page
+// without the glyphs. The top right key reads M on some units, R on others.
 struct Cap {
     Key key;
     const char* print;
     const char* panel;
     const char* words;
-    const char* at = nullptr;   // which one, where two keys print the same
+    const char* at = nullptr;   // tells apart two keys that print the same
 };
 inline constexpr Cap kCaps[] = {
     {Key::Stop, "\xE2\x96\xA0", "stop", "square"},
@@ -73,9 +73,7 @@ constexpr bool leftBlock(Key k) { return k <= Key::StepK || k == Key::Spare; }
 constexpr Key kLaneKeys = Key::Count;   // a row for the ten lane keys
 
 enum class How : uint8_t { Tap, Shift, Hold, Twice, WithRec, WithTemp };
-// on every page; on HOME; on STEP; on FX; on HARMONY; on MIDI's pages; on the evening shore (staged: app/Knock.h); on
-// PROJECTS; on SOUNDS; on the pages that shape a sound or hear it; on EXCITE, BODY and COLOUR; on MIX; on a page beside
-// MIX; on WORLD; on DECK (the song); on DECK's TABLE face; on NOTES
+// Where a gesture works; whereOf() names the pages.
 enum class Where : uint8_t {
     Any,
     Home,
@@ -101,8 +99,8 @@ struct Gesture {
     How how;
     Where where;
     const char* does;   // a phrase, lower case, no full stop
-    bool built;   // false: the key says so on the device and does nothing yet
-    // at most 11 characters: a nine dots row on the panel map (gfx drawShiftMap), or what a key is on that page
+    bool built;   // false: the key says so and does nothing yet
+    // at most 11 characters: the key's name on that page, or with nine dots (gfx drawShiftMap)
     const char* brief = nullptr;
 };
 
@@ -318,7 +316,7 @@ inline constexpr Gesture kGestures[] = {
 };
 inline constexpr int kGestureCount = (int)(sizeof(kGestures) / sizeof(kGestures[0]));
 
-// What the device itself reads: without the sentences, which would be 4 KB of flash.
+// What the device reads: no sentences, which would be 4 KB of flash.
 struct Brief {
     Key key;
     How how;
@@ -342,7 +340,7 @@ constexpr Briefs briefs() {
 }
 inline constexpr Briefs kBriefs = briefs();
 
-// At most 10 characters. A key that opens a page shows its page's name (kViews).
+// At most 10 characters; null for a key that opens a page (kViews names it).
 constexpr const char* nameOf(Key k) {
     switch (k) {
         case Key::Stop: return "STOP";
@@ -368,7 +366,6 @@ constexpr const char* nameOf(Key k) {
     }
 }
 
-// The wider set a page belongs to: MIX's, and STEPS and NOTES
 constexpr Where wider(Where w) {
     switch (w) {
         case Where::MixPage: return Where::Mix;
@@ -377,7 +374,7 @@ constexpr Where wider(Where w) {
     }
 }
 
-// The page's row first, then the wider sets'; null when none has a brief
+// The page's row first, then the wider sets'; null: none has a brief
 inline const Brief* briefAt(Key k, bool shift, Where here) {
     for (Where w = here;; w = wider(w)) {
         for (const Brief& g : kBriefs.row)
@@ -390,7 +387,7 @@ inline const char* nameOn(Key k, Where here) {
     const Brief* g = briefAt(k, false, here);
     return g ? g->brief : nameOf(k);
 }
-// Null: nine dots change nothing about the key there
+// Null: nine dots do nothing there
 inline const Brief* shiftRow(Key k, Where here) { return briefAt(k, true, here); }
 
 inline Where whereAt(Place p, int face) {

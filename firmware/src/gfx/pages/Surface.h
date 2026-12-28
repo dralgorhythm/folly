@@ -5,11 +5,10 @@
 #include "gfx/pages/FxPicture.h"
 #include "gfx/scenes/Shapes.h"
 
-// The sound as a surface: its tone, low to high, that every hit rolls through: COLOUR, the sampler's GRIT
+// The sound as a surface: its tone, low to high, that every hit rolls through. For COLOUR, the sampler's GRIT
 // (ColourPicture.cpp) and PUNCH (FxPicture.cpp).
 namespace gfx::page {
 
-// no lift, and the furthest up and down
 constexpr int kFlat = kMainTop + 116, kHigh = kMainTop + 34, kLow = kMainTop + kMainH + 6;
 constexpr float kPerDb = 4.0f;
 constexpr int kFine = Canvas::kFine;

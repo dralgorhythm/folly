@@ -1,15 +1,14 @@
 #ifndef __AUDIO_MOVERWAVE_H
 #define __AUDIO_MOVERWAVE_H
 
-// A mover's waves, knowing no lane, engine or knob: a place in time into -1..1 (0..1 for ONE WAY). START says where the
-// phase comes from:
-// WITH SONG   a pure function of the transport (the sample clock when RATE is in Hz): lanes at one rate stay together;
-//             seek, replay and export agree
-// EACH NOTE   its own run from the note (WaveRun)
-// ONCE        the same, for one cycle
-// HOLD        WITH SONG, read at the lane's hit
-// The random waves draw dice on the cycle's number, so a song replays the same.
-// Header-only, to inline into the instrument's interrupt code: no allocation, no library call.
+// A mover's waves: a place in time into -1..1 (0..1 for ONE WAY). START says where the phase comes from:
+//   WITH SONG   a pure function of the transport (the sample clock when RATE is in Hz): lanes at one rate stay
+//               together; seek, replay and export agree
+//   EACH NOTE   its own run from the note (WaveRun)
+//   ONCE        the same, for one cycle
+//   HOLD        WITH SONG, read at the lane's hit
+// The random waves draw dice on the cycle's number, so a song replays the same. Header-only, to inline into the
+// interrupt's code: no allocation, no library call.
 #include <stdint.h>
 
 #include "app/Mover.h"
@@ -23,8 +22,8 @@ namespace audio {
 struct WaveSet {
     Wave wave = Wave::Sine;
     WaveStart start = WaveStart::WithSong;
-    bool oneWay = false;   // 0..1 in place of -1..1
-    uint32_t cycleTicks = 0;   // a cycle's length in ticks; 0: RATE is in Hz
+    bool oneWay = false;
+    uint32_t cycleTicks = 0;   // ticks; 0: RATE is in Hz
     float hz = 1.0f;
     float skew = 0.5f;   // 0..1: a TRIANGLE's top, SQUARE's WIDTH, RANDOM's SMOOTH, how slowly a PLUCK falls
     float phase = 0.0f;   // 0..1, added to WITH SONG's place; where a run begins
@@ -52,7 +51,7 @@ struct WavePlace {
 };
 
 namespace wave_detail {
-constexpr float kEdge = 0.02f;   // the shortest a side of the wave gets at SKEW's ends
+constexpr float kEdge = 0.02f;   // the shortest side of a wave, at SKEW's ends
 inline float die(uint32_t seed, uint32_t cycle) {
     return (float)(core::mix32(seed ^ cycle * 0x9e3779b9U) >> 16) * (2.0f / 65535.0f) - 1.0f;
 }
@@ -63,7 +62,7 @@ inline float glide(uint32_t seed, uint32_t cycle, float p) {
 }
 }   // namespace wave_detail
 
-// -1..1 (0..1 for ONE WAY). `seed`: the mover's own dice.
+// `seed`: the mover's own dice.
 inline float waveAt(const WaveSet& s, WavePlace at, uint32_t seed) {
     using namespace wave_detail;
     const float p = at.p, k = lean::fclamp(s.skew, kEdge, 1.0f - kEdge);
@@ -75,7 +74,7 @@ inline float waveAt(const WaveSet& s, WavePlace at, uint32_t seed) {
             break;
         }
         case Wave::Triangle: w = p < k ? 2.0f * p / k - 1.0f : 1.0f - 2.0f * (p - k) / (1.0f - k); break;
-        case Wave::Saw: {   // falls; SKEW bends the fall
+        case Wave::Saw: {
             const float d = 1.0f - p;
             w = 2.0f * (d + (2.0f * k - 1.0f) * d * p) - 1.0f;
             break;
@@ -104,7 +103,7 @@ inline float waveAt(const WaveSet& s, WavePlace at, uint32_t seed) {
     return s.oneWay ? 0.5f * w + 0.5f : w;
 }
 
-// WITH SONG. `part`: of a tick, after `tick`. A RATE in Hz goes by the sample clock.
+// WITH SONG. `part`: of a tick, after `tick`.
 inline WavePlace songPlace(const WaveSet& s, core::Tick tick, float part, uint32_t sample, float invRate) {
     if (s.cycleTicks) {
         const uint32_t n = tick / s.cycleTicks;
@@ -123,7 +122,7 @@ struct WaveRun {
     float at = 0.0f;
     float up = 0.0f;
     uint32_t cycle = 0;
-    bool done = false;   // ONCE has reached its end
+    bool done = false;
 
     void begin(const WaveSet& s, uint32_t firstCycle) {
         at = s.phase < 1.0f ? s.phase : 0.0f;
@@ -132,7 +131,7 @@ struct WaveRun {
         done = false;
     }
     WavePlace place() const { return {at, cycle}; }
-    // `seconds` later. `ticksPerSecond`: the tempo, for a RATE in beats.
+    // `ticksPerSecond`: the tempo, for a RATE in beats.
     void advance(const WaveSet& s, float seconds, float ticksPerSecond) {
         if (up < 1.0f) {
             up += seconds / s.fadeSec;

@@ -7,10 +7,10 @@
 #include "fx/lane/Steps.h"
 #include "lean/LeanDsp.h"
 
-// SINGER: the lane's own sound, driven till it buzzes, and four voices on harmony notes go through the same three
-// formants. VOICES goes from the one to the other. The voices follow the lane's notes in the song's scale; a drum gets
-// the harmony of the key's own note, a chord its notes again, moved. VOWEL is the mouth, SAY how far a note moves it
-// on, OPEN lets a bright sound open it.
+// SINGER: the lane's own sound, driven, and four voices on harmony notes go through the same three formants; VOICES
+// goes from one to the other. The voices follow the lane's notes in the song's scale; a drum gets the harmony of the
+// key's own note, a chord its notes again, moved. SAY: how far a note moves the VOWEL on. OPEN: a bright sound opens
+// it.
 namespace fx {
 namespace lane {
 namespace {
@@ -71,7 +71,7 @@ DBOY_COLD Real real(const int16_t* v, int k) {
     return k == HOLD ? Real{expo(v[HOLD], 30.0f, 3000.0f), In::Ms} : Real{};
 }
 int stepped(int note, int steps, const Song& song) {   // a note between two steps stays as far over the lower
-    // semitones, ten octaves
+    // ten octaves up, so % sees no negative
     const int row = scaleRow(song), pc = (note + 120 - song.key) % 12,
               by = chordStep(row, steps < 0 ? steps + 2 * kOct : steps);
     int at = 0;
@@ -83,12 +83,12 @@ int sung(int k, int harmony, const uint8_t* played, const Song& song) {
     while (n < Place::kNotes && played[n]) ++n;
     int note = n > 1 ? stepped(played[k % n], kMoved[harmony], song)
                      : stepped(n ? played[0] : kRootNote + 12 + song.key, kSteps[harmony][k], song);
-    while (note > 84) note -= 12;   // a soprano's C, an octave
+    while (note > 84) note -= 12;   // a soprano's C
     return note;
 }
 void tune(State& s) {
     for (int k = 0; k < kSingers; ++k)
-        // they sing at half the rate
+        // at half the rate
         s.incTo[k] = 440.0f * lean::fastExp2(((float)sung(k, s.harmony, s.notes, s.song) - 69.0f) * (1.0f / 12.0f)) *
             (1.0f + 0.0022f * (float)(k - 1)) * 2.0f / s.sr;
 }
@@ -108,7 +108,7 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     s.voices = s.voicesTo;
     for (int k = 0; k < kSingers; ++k) s.inc[k] = s.incTo[k];
 }
-// a saw, its corner rounded over the step after it
+// its corner rounded over the step after it
 inline __attribute__((always_inline)) float saw(float& phase, float inc, float inv, float before) {
     float t = phase + inc;
     if (t >= 1.0f) {

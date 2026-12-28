@@ -1,35 +1,32 @@
-// What the ten lane-key LEDs and the two 12-segment bars say, as pure rules over one snapshot, so the board
-// (board/Leds.cpp) and the web page (web_api.cpp wb_layer_leds) light the same bits.
-//
+// The ten lane-key LEDs and the two 12-segment bars, as pure rules over one snapshot, so the board (board/Leds.cpp) and
+// the web page (web_api.cpp wb_layer_leds) light the same bits.
 // Lane keys: off, on, slow or fast blink, or the short flip of a hit; never a dim level (the I2C writes block the main
-// loop). The rows of kLedRows (LedRules.cpp) ask in the order Ui::layerDown hands the keys out, so the lights say what
-// a press would do now; the first that asks wins:
+// loop). The rows of kLedRows (LedRules.cpp) go in the order Ui::layerDown hands the keys out, so the lights say what a
+// press would do now; the first that applies wins:
 //   - which lanes sound?    M held: on, not muted; slow, its mute flips on the bar line
 //   - which steps?          on, it plays; slow, the cursor; fast, an open lock
-//   - which step is locked? a lock open on a sound or FX page (keys 1-8 pick its step): steps on, the locked one fast
-//   - which cards?          HAND's key held: on, a card in that hand slot; slow, on the table; fast, waits for its line
+//   - which step is locked? a lock open on a sound or FX page (keys 1-8 pick its step): the locked one fast
+//   - which cards?          HAND's key held: on, a card in that slot; slow, on the table; fast, waits for its line
 //   - which lanes are thrown? FX held: on, thrown into a send
-//   - which chord?          on, the degree the band is on; fast, one that waits for the bar line
-//   - where is the key?     the key note and its octave (1 and 8) on; a key that sounds is turned over. Lit notes: on;
-//   slow, a semitone over it is lit
+//   - which chord?          on, the degree playing; fast, one that waits for the bar line
+//   - where is the key?     on, the key note and its octave (1 and 8), and lit notes; slow, a semitone over is lit;
+//     a sounding key is inverted
 //   - what does the World say?  its own lights (worlds/World.h HANDS)
 //   - which Grounds?        L held: on, something plays on it; slow, the one playing; fast, the next
 //   - which note?           NOTES: the note at the cursor; playing, of the step that sounds
 //   - which lanes move?     MOD: on, a mover at work; slow, the selected lane
-//   - which lane, and did it play?  everywhere else, and with nine dots: on, the selected lane; slow, still thrown; a
-//   lane that plays flips
-//
-// Bars. Left: the master peak (the louder side). Right: the bar clock, three segments a beat; Energy is how solid its
-// fill is:
+//   - which lane, and did it play?  everywhere else: on, the selected lane; slow, thrown; flips, it plays
+// Left bar: the master peak. Right bar: the bar clock, three segments a beat, dark when stopped. Its fill is the
+// Energy:
 //   Break  only the first segment of each beat (and the moving head)
 //   Ground two of each beat's three
 //   Lift   solid
-//   Peak   solid, and the first segment of each beat still to come is lit already
-// On the phrase line (the Ground's first beat) it blinks fast. Stopped, it is dark. Over that (rightBar):
+//   Peak   solid, and the first segment of each beat still to come
+// It blinks fast on the Ground's first beat. Over that (rightBar):
 //   something waits   the top segment blinks fast; slowly while a queued Ground has more than this bar to wait
 //   it lands          solid for a moment
-//   FILL held         Peak's look from the press (nine dots + FILL: Break's), while Energy itself climbs to the line
-//   REC on            turned inside out: it empties as the bar goes. Stopped, it blinks slowly: REC waits for PLAY
+//   FILL held         Peak's look from the press (nine dots + FILL: Break's)
+//   REC on            inverted. Stopped, it blinks slowly: REC waits for PLAY
 #pragma once
 #include <stdint.h>
 
@@ -55,27 +52,27 @@ constexpr int kBeatsPerBar = cap::kStepsPerBar / cap::kStepsPerBeat;
 constexpr int kSegsPerBeat = kBarSegs / kBeatsPerBar;
 static_assert(kSegsPerBeat * kBeatsPerBar == kBarSegs, "whole segments a beat");
 
-// One snapshot, taken on the main loop (ledView).
+// Taken on the main loop (ledView).
 struct LedView {
-    uint32_t ms = 0;   // also hitAtMs's
+    uint32_t ms = 0;
     bool playing = false;
     int sel = 0;
-    const volatile uint32_t* hitAtMs = nullptr;   // Transport::hitAtMs, cap::kLanes of them
+    const volatile uint32_t* hitAtMs = nullptr;   // cap::kLanes of them
     bool stepGrid = false;
     bool lockOnPage = false;
     const Ground* ground = nullptr;
     int stepPage = 0, len = 0, cursor = 0;   // of the selected lane
     int lockIdx = -1;   // the open lock's step on the selected lane, -1: none
-    bool all = false;   // nine dots held: the next key is for all ten lanes
-    uint16_t out = 0;   // the lanes the break has sent out, a bit each
+    bool all = false;   // nine dots held
+    uint16_t out = 0;   // a bit per lane sent out by the break
     bool fill = false;   // held: a Euclid lane shows its doubled hits
-    // sounding now, from the Ground's start (Transport::shownStep), -1: stopped
+    // step sounding, from the Ground's start (Transport::shownStep), -1: stopped
     int shownStep = -1;
     int laneStep = -1;   // the selected lane's own (stepSounding), -1: stopped
     uint8_t energy = 1;   // EnergyLevel
     uint8_t fillHold = 0;   // FillHold
     bool rec = false;
-    uint32_t landedAtMs = 0;   // Transport::landedAtMs, 0: none yet
+    uint32_t landedAtMs = 0;   // 0: none yet
     WaitingView wait;
     int nextPat = -1;   // the Ground queued, -1: none
     bool mute = false;   // M's key, as hand, fx, harmony and deck (L) below
@@ -86,10 +83,10 @@ struct LedView {
     const uint16_t* cards = nullptr;   // Project::hand, cap::kHandSlots card ids, 0: an empty slot
     uint16_t table[kTableSlots] = {};   // When, What, Where; 0: none
     bool fx = false;
-    uint16_t thrown = 0;   // a bit a lane, held or latched
+    uint16_t thrown = 0;
     bool harmony = false;
     bool chordFace = false;
-    int chord = 0;   // the degree the band is on
+    int chord = 0;
     bool deck = false;
     int pat = 0;
     uint16_t filled = 0;   // read only while L is held
@@ -98,9 +95,9 @@ struct LedView {
     bool keys = false;   // the lane keys play the lane
     bool latch = false;   // or light them
     uint16_t keysLit = 0, keysHalf = 0;   // lit, and lit a semitone over a key
-    uint16_t keysDown = 0;   // sounding
+    uint16_t keysDown = 0;
     bool movers = false;
-    uint16_t moved = 0;   // a bit a lane with a mover at work
+    uint16_t moved = 0;
 };
 
 LedView ledView(const Ui& ui, uint32_t ms);

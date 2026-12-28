@@ -1,5 +1,5 @@
 // The credits page. The whole list, with every licence, is web/manual/credits.md and THIRD_PARTY_NOTICES.md: what is
-// said here has to be true there too.
+// said here must be true there too.
 #pragma once
 
 namespace app {

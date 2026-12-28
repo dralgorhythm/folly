@@ -23,7 +23,7 @@ void noteWords(const Project& pj, const Ground& g, int lane, const LaneNote& n, 
     if (smp) {
         if (!degree) c.value.add(" st");
         return;
-    }   // a sample's root, tuned to the key: no note to name
+    }   // a sample's root: no note to name
     const int m = stepPitch(pj, g, lane, n);   // what plays: +24 can run out of notes
     if (m >= 0) noteName(c.dest, m, pj);
 }

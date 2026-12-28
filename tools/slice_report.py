@@ -1,16 +1,13 @@
 #!/usr/bin/env python3
-"""The slice report: what a change does to the numbers the redesign is held to, as Markdown in the CI log and the run's
-summary page (no PR comment):
+"""What a change does to the firmware's numbers, as Markdown in the CI log and the run's summary page.
 
-    tools/slice_report.py memory BASE_LOG PR_LOG [FIRMWARE_BUILD]   memory per region (mem_ratchet.py), memory per
-                                                owner folder (mem_owners.py; against BASE_LOG's .map twin when there is one)
-                                                and instructions per block per kernel under QEMU (qemu_kernels.py), the functions placed in ITCM (itcm_cover.py)
-                                                the start-up in an emulated core (boot_check.py), what is unpacked to SDRAM (pack_image.py) the stack's depth (stack_check.py)
-                                                and the SDRAM left for the samples (sample_room.py)
+    tools/slice_report.py memory BASE_LOG PR_LOG [FIRMWARE_BUILD]
+        memory per region (mem_ratchet.py) and per owner folder (mem_owners.py; against BASE_LOG's .map twin when there
+        is one), instructions per kernel (qemu_kernels.py), the functions in ITCM (itcm_cover.py), the start-up
+        (boot_check.py), what is unpacked to SDRAM (pack_image.py), the stack's depth (stack_check.py) and the samples'
+        SDRAM (sample_room.py)
 
-A no-op PR shows an empty delta. The gates
-live in their own tools (mem_ratchet.py, qemu_kernels.py and the rest);
-this gathers their output and exits non-zero when one of the gates it ran failed, so the CI step is gate and report at once.
+Exits non-zero when one of these gates failed.
 """
 import glob, os, subprocess, sys
 
@@ -34,7 +31,7 @@ def memory(base_log, pr_log, build="firmware/build"):
     rc, m = tool("mem_ratchet.py", base_log, pr_log)
     out = ["## Slice report", ("Memory per region: LEDGER BROKEN\n" if rc else "Memory per region:\n") + block(m)]
     maps = glob.glob(os.path.join(build, "*.map"))
-    if maps:   # reported, not gated (audit A1-F5): which folder spends each region, and what this change moved
+    if maps:  # reported, not gated: which folder spends each region
         base_map = os.path.splitext(base_log)[0] + ".map"
         _, o = tool("mem_owners.py", maps[0], *([base_map] if os.path.exists(base_map) else []))
         out.append("Memory per owner (run address, from the .map):\n" + block(o))

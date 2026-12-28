@@ -20,16 +20,16 @@ class Heard {
    public:
     static constexpr int kSpan = 80, kEveryMs = 66, kKept = 16;   // the past: columns a row, a row's time, rows
     static constexpr uint32_t kReachMs = (kKept - 2) * kEveryMs;
-    // `now`: the spectrum just taken, or null: the sound can't be read, it stands as it was. `key`: whose it is. `was`:
-    // the shape it opens with, kSpan of them in dB; null: a low range. `playing`: what has been quiet for some time
-    // sinks away; stopped, it stands. `arrives`: its place has just been uncovered: it glides to the sound of now.
+    // `now`: the spectrum just taken, or null: unreadable, so it stands. `key`: whose it is. `was`: the shape it opens
+    // with, kSpan of them in dB; null: a low range. `playing`: what has been quiet for some time sinks away; stopped,
+    // it stands. `arrives`: its place was just uncovered, so it glides to the sound of now.
     Heard(uint32_t key, uint32_t nowMs, const uint8_t* now, const float* was = nullptr, bool playing = false,
           bool arrives = false);
     bool opened() const { return opened_; }
-    bool loud() const { return loud_; }   // something sounds
+    bool loud() const { return loud_; }
     float dtMs() const { return dt_; }   // since the last picture
-    float now(int i) const;   // dB, i: 0..kPitches - 1
-    float rest(int i) const;   // the shape that stays
+    float now(int i) const;   // dB, i < kPitches
+    float rest(int i) const;   // the quiet shape
     void past(uint32_t agoMs, float out[kSpan]) const;   // dB, two pitches a column; as far back as kReachMs
 
    private:

@@ -2,11 +2,11 @@
 #include "app/Performers.h"
 #include "app/Ui.h"
 
-// Where a knob stands, and where its mark goes while a card or the song holds its value. Worked out for every frame a
-// page draws, with the audio held, so this file runs from flash; the rest of the panel runs from SDRAM.
+// Where a knob stands, and its mark while a card or the song holds its value. Worked out every frame with the audio
+// held, so this file runs from flash; the rest of the panel runs from SDRAM.
 namespace app {
 
-// The row in FOLLY_MODES (app/PanelState.h), but for the other faces of Mode::Info and Mode::Song.
+// The row in FOLLY_MODES (app/PanelState.h), except the other faces of Mode::Info and Mode::Song.
 ModeController& Ui::controller() {
     if (onWires()) return projectMode_;
     if (onKnock()) return knockMode_;
@@ -25,9 +25,8 @@ ModeController& Ui::controller() {
 
 const ModeController& Ui::controller() const { return const_cast<Ui*>(this)->controller(); }
 
-// What a field binding can reach (Binding.h). Const, as describe() reads through it while drawing; one context serves
-// apply() too, hence the cast. The step's extras are locks: loaded into ex_ here, and apply() must write them back
-// (putStepEx).
+// What a field binding can reach (Binding.h). Const because describe() draws through it; apply() uses it too, hence the
+// cast. The step's extras are locks, loaded into ex_: apply() must write them back (putStepEx).
 BindCtx Ui::bindCtx(const Bind& bd) const {
     Ground& g = pj_.grounds[tp_.pat];
     ex_ = stepEx(ps.sel, ps.cursor);
@@ -43,7 +42,7 @@ BindCtx Ui::bindCtx(const Bind& bd) const {
                    bd.arg};
 }
 
-// Must be what describe() would put on c.bar, without building the whole cell. < 0: no bar.
+// Must be what describe() would put on c.bar. < 0: no bar.
 float Ui::knobBar(const Bind& bd) const {
     if (bd.id == B::Table) return bindBar(bindDesc(bd.bd), bindCtx(bd));
     const float b = controller().bar(bd);
@@ -75,7 +74,6 @@ float Ui::placeOf(const Bind& b, float* stop) const {
         else if (!mc.gap(b, gap)) switch (b.id) {
                 case B::Hits: gap = ln.len ? 1.0f / (float)ln.len : 0.0f; break;
                 case B::Length: gap = 1.0f / (float)kLenMax; break;
-                // the next stop is the folder's next sample
                 case B::Folder: {
                     int at = 0;
                     const int folders = lib_.catsInUse(browser_.folder(pickFor(arg)), at);
@@ -104,12 +102,12 @@ float Ui::placeOf(const Bind& b, float* stop) const {
     if (mc.place(b, v, lo, hi)) {
         const float p = at(v, lo, hi);
         float g = 0.0f;
-        if (stop && mc.gap(b, g)) *stop = g;   // what the limits do not say: an octave is twelve of the 48
+        if (stop && mc.gap(b, g)) *stop = g;   // the limits do not say it: an octave is twelve of the 48
         return p;
     }
-    switch (b.id) {   // the limits are apply()'s
+    switch (b.id) {
         case B::Root: {
-            // a sample knob's place is its cell's bar: below 0 here means no samples
+            // a sample knob's place is its bar: none here means no samples
             if (isSamplerPart(ps.sel)) return -1.0f;
             const float p = at(ln.root, lim::kRoot.lo, lim::kRoot.hi);
             if (stop && noteLane()) *stop *= (float)kOctave;
@@ -120,14 +118,14 @@ float Ui::placeOf(const Bind& b, float* stop) const {
 }
 
 // songHomes and cardHomes hold the audio while they look, once a picture. Sample knobs and BROWSE are left out: no card
-// or song moves a sample, and its place walks the whole list, milliseconds with a full card.
+// or song moves a sample, and finding its place takes milliseconds with a full card.
 void Ui::songHomes(const Bind b[8], float home[8]) const {
     if (!tp_.knobs.n || ps.mode == Mode::Browse) return;
     float now[8];
     const AudioHold hold(engine_);   // the values are put back before the audio goes on
     const KnobLog& log = tp_.knobs;
     for (int i = 0; i < log.n; ++i) wasHeld_[i] = log.k[i].home;
-    for (int atHome = 0; atHome < 2; ++atHome) {   // as it is, then at home; after each the two change places
+    for (int atHome = 0; atHome < 2; ++atHome) {   // as it is, then at home; each pass swaps them
         for (int i = 0; i < 8; ++i) {
             const float at = sampleKnob(b[i]) < 0 ? knobBar(b[i]) : -1.0f;
             if (!atHome) now[i] = at;
@@ -142,7 +140,7 @@ void Ui::songHomes(const Bind b[8], float home[8]) const {
     }
 }
 
-// -1: no card moves it. An open lock shows the step's value, which no card moves.
+// -1: no card moves it, nor an open lock's step value.
 void Ui::cardHomes(const Bind* b, float* out) const {
     for (int i = 0; i < 8; ++i) out[i] = -1.0f;
     if (ps.lockOn || ps.mode == Mode::Browse || !tp_.cards.any()) return;

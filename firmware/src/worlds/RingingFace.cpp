@@ -1,7 +1,6 @@
-// Ringing's face: the lead now ringing, row under row, pinned to a parchment, with the treble's path in red, the
-// followed bell's in blue and the present row marked. A lead lasts 8 to 16 rows, so a frame redraws only the mark and
-// the striking bell. The bells hang in the belfry, the clock shows PHASE (rounds at twelve), and a called lead end says
-// so in a bubble.
+// Ringing's face: the lead now ringing, row under row, on a parchment: the treble's path in red, the followed bell's in
+// blue, the present row marked. A lead lasts 8 to 16 rows, so a frame redraws only the mark and the striking bell. The
+// clock shows PHASE (rounds at twelve); a bubble says a called lead end.
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
 #include "gfx/Pets.h"
@@ -13,7 +12,7 @@ namespace worlds {
 namespace ringing {
 namespace {
 
-constexpr int kMaxLead = 2 * kMaxBells;   // the longest lead (Plain Bob Major), in rows
+constexpr int kMaxLead = 2 * kMaxBells;   // Plain Bob Major's
 static_assert(kMaxLead >= 12, "Stedman's lead is twelve rows");
 const char* const kDigit[kMaxBells] = {"1", "2", "3", "4", "5", "6", "7", "8"};
 
@@ -39,7 +38,7 @@ void work(const State& s, Lead& d) {
         apply(d.rows[r], (uint8_t)d.w,
               placesMade(d.method, (uint8_t)d.w, (uint8_t)(r - 1), s.call <= kSingle ? s.call : (uint8_t)kPlain));
     }
-    const bool last = !s.place && d.now > 0;   // a lead's last strike has no row left to show it on
+    const bool last = !s.place && d.now > 0;   // no row is left to show it on
     d.struck = s.age >= cap::kTicksPerStep ? -1 : last ? d.n - 1 : s.place > 0 && s.place <= d.n ? s.place - 1 : -1;
     d.struckRow = last ? d.now - 1 : d.now;
 }
@@ -50,7 +49,7 @@ int placeOf(const Lead& d, int r, int bell) {
     return 0;
 }
 
-// The path of one bell down the lead, a dotted thread from row to row
+// A dotted thread from row to row
 void path(gfx::Canvas& c, const Lead& d, int bell, int x0, int px, int y0, int py, uint32_t col) {
     for (int r = 0; r + 1 < d.len; ++r)
         gfx::art::dots(c, x0 + placeOf(d, r, bell) * px, y0 + r * py, x0 + placeOf(d, r + 1, bell) * px,
@@ -61,12 +60,12 @@ void path(gfx::Canvas& c, const Lead& d, int bell, int x0, int px, int y0, int p
 
 namespace {
 namespace A = gfx::art;
-// Where the backdrop puts things, in page pixels
-constexpr int kSheetX = 660, kSheetW = 226, kSheetY = 132, kSheetH = 312;   // inside the pinned parchment
+// in page pixels
+constexpr int kSheetX = 660, kSheetW = 226, kSheetY = 132, kSheetH = 312;
 constexpr int kTitleY = 112;
-// the belfry opening: two tiers of the frame
+// two tiers of the frame
 constexpr int kBayX = 192, kBayW = 126, kBeamY = 210, kTierH = 48, kTiers = 2;
-constexpr int kClockX = 255, kClockY = 345, kHand = 18;   // the clock face
+constexpr int kClockX = 255, kClockY = 345, kHand = 18;
 constexpr int kBubbleX = 336, kBubbleY = 141;
 constexpr uint32_t kInk = 0x4a3a2a, kRed = 0xb83a32, kBlue = 0x3a5aa0, kMark = 0xe8d0a0, kRope = 0xd070a8;
 constexpr uint32_t kBronze = 0xb8863a, kBronzeLit = 0xe8b860, kBronzeDk = 0x6a4a22, kBeam = 0x5a3c22, kPaper = 0xf7ebce;
@@ -75,16 +74,15 @@ const char* const kStage[kMaxBells + 1] = {"", "", "", "SINGLES", "MINIMUS", "DO
 
 // A bell `wa` art px wide, hanging under the beam. `up`: it has just struck and is mouth up, then on its side, with
 // rings of sound in the colour of the lane that plays it (0: none).
-constexpr int kSideTicks = 14;   // ticks until it is on its side again
+constexpr int kSideTicks = 14;   // until it is on its side again
 void bell(gfx::Canvas& c, int cx, int beamY, int wa, bool up, int age, uint32_t sound) {
     const int x = A::snap(cx - wa * A::kPx / 2), y = beamY + A::kPx, h = (wa + 1) * A::kPx;
     const int crown = wa / 2 > 1 ? wa / 2 : 1, cxs = x + (wa - crown) / 2 * A::kPx;
     const bool side = up && age >= kSideTicks, over = up && !side;
     const int lipY = over ? y + A::kPx : y + h - A::kPx, crownY = over ? y + h - A::kPx : y + A::kPx;
     c.fill(x + A::kPx, y + 2 * A::kPx, (wa - 2) * A::kPx, h - 3 * A::kPx, up ? kBronzeLit : kBronze);
-    // the light falls from the right
     c.fill(x + (wa - 2) * A::kPx, y + 2 * A::kPx, A::kPx, h - 3 * A::kPx, kBronzeLit);
-    if (side) {   // its mouth to the right, on its way down
+    if (side) {
         c.fill(x, y + 3 * A::kPx, A::kPx, h - 5 * A::kPx, kBronzeDk);
         c.fill(x + (wa - 1) * A::kPx, y + A::kPx, A::kPx, h - A::kPx, kBronzeLit);
     } else {
@@ -98,7 +96,7 @@ void bell(gfx::Canvas& c, int cx, int beamY, int wa, bool up, int age, uint32_t 
         const int rings = 1 + age * kRings / cap::kTicksPerStep, mid = y + h / 2;
         for (int k = 0; sound && k < rings && k < kRings; ++k) {
             const int off = (3 + 2 * k) * A::kPx, alpha = 230 - 70 * k;
-            for (int way = -1; way <= 1; way += 2) {   // "(" on the left, ")" on the right
+            for (int way = -1; way <= 1; way += 2) {
                 const int edge = way < 0 ? x - off : x + wa * A::kPx + off - A::kPx;
                 c.fill(edge, mid - A::kPx, A::kPx, 3 * A::kPx, sound, alpha);
                 c.fill(edge - way * A::kPx, mid - 3 * A::kPx, A::kPx, 2 * A::kPx, sound, alpha);
@@ -153,7 +151,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
                    gfx::Align::Center);
         }
 
-    // Two tiers, as towers hang a ring: the lighter half above
+    // the lighter half above
     const int upper = (d.n + 1) / 2;
     for (int tier = 0; tier < kTiers; ++tier) {
         const int beamY = kBeamY + tier * kTierH, first = tier ? upper : 0, count = tier ? d.n - upper : upper;
@@ -174,7 +172,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
 
     if (in.pets) in.pets->draw(c, gfx::pets::kMiloFar, in.pets->wags(), 420, 348);
 
-    if (in.pets) {   // the postie walks the treble's path, and waves when it stands still
+    if (in.pets) {   // the postie walks the treble's path
         // kPlace: art px a place; kStride: art px a step
         constexpr int kGateX = 36, kPlace = 4, kFeetY = 432, kStride = 2;
         uint8_t next[kMaxBells];

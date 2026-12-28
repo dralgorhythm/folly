@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""How much SDRAM is left for the samples, read by running the real firmware's start-up in an emulated core (issue #1434).
+"""How much SDRAM is left for the samples, read by running the real firmware's start-up in an emulated core.
 
-    tools/sample_room.py ELF [--spends]      fails when it is under the ledger's "Samples' room" line; --spends lists who took what, largest first
+    tools/sample_room.py ELF [--spends]      exit 1 when it is under the ledger's "Samples' room" line; --spends lists
+                                             who took what, largest first
 
-The samples get what every other `new` of the start-up leaves (Card::allocate, board/Card.cpp), so a feature that takes a megabyte takes it from them, and
-nothing else in the build would show it (it was 7,973 KB on 2026-12-22 and 5,500 a day later). Here main() runs from the reset vector until the samples have their memory; whatever waits on hardware is passed over
-(PASSED). There is no card in the emulator: what one takes when it is found runs all the same (MOUNTED), and its PRISM banks and scenery are put on top. Against
-card K10's own log (`sample_cache_kb`) this is 1% off, once what a board session takes for itself is counted. About three seconds.
+The samples get what every other `new` of the start-up leaves (Card::allocate, board/Card.cpp). main() runs from the
+reset vector until they have their memory; what waits on hardware is passed over (PASSED). There is no card in the
+emulator: what one takes when found runs all the same (MOUNTED), and its PRISM banks and scenery are added.
 """
 import bisect, glob, importlib.util, os, re, struct, subprocess, sys
 
@@ -14,26 +14,28 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IMAGE, SDRAM, SDRAM_BYTES = 0x08020000, 0xC0000000, 16 << 20
 RAM = ((0, 0x10000), (0x08000000, 0x100000), (0x20000000, 0x20000), (0x24000000, 0x80000), (0x30000000, 0x8000), (0x38000000, 0x4000),
        (0x40000000, 0x20000000), (0xE0000000, 0x100000), (SDRAM, SDRAM_BYTES))
-# not run, answered with 0: the hardware's own, and what only draws or measures. None of them may take memory from the heap
+# Not run, answered with 0: the hardware, and what only draws or measures. None may take memory from the heap.
 PASSED = (r"^HAL_(?!GetTick$)\w+$", r"^(SystemClock_Config|PeriphCommonClock_Config|System_Initialize|Sdram_Initialize)\b",
           r"^memory::mpu\w+\(", r"^board::(paintStack|session\w+|crash\w+|debugHook\w+)\(", r"^board::(Input|Leds)::init\(", r"^board::Lcd::(?!init\()",
           r"^board::Card::openBanks\(", r"^gfx::draw(Screen|Splash)\(")
-CRASH = r"^board::crashBegin\("         # passed over too, but it answers with a record, by the pointer in R0: all zeros, no crash. (Else it is what the stack held)
-MOUNT, MOUNTED = r"^board::Card::mount\(", r"^board::Card::allocateOnce\("   # the first is answered by the second
-POOL = r"^board::Card::openPool\("      # main() calls it once everything else has its memory: the last thing taken in it is the samples'
-NEXT, END = r"^\(anonymous namespace\)::gNext$", r"^\(anonymous namespace\)::gEnd$"   # memory/SdramHeap.cpp: the first free byte, and where the heap ends
+CRASH = r"^board::crashBegin\("  # passed over too, but answered with a record of zeros by the pointer in R0: no crash
+MOUNT, MOUNTED = r"^board::Card::mount\(", r"^board::Card::allocateOnce\("  # the first is answered by the second
+POOL = r"^board::Card::openPool\("  # main() calls it last: the last thing taken in it is the samples'
+# memory/SdramHeap.cpp: the first free byte, and the heap's end
+NEXT, END = r"^\(anonymous namespace\)::gNext$", r"^\(anonymous namespace\)::gEnd$"
 NEW = r"^operator new(\[\])?\("
-CARD_BANKS = 794860          # sizeof(audio::WaveBanks), taken only with the card's pack: main.cpp holds it to this
+CARD_BANKS = 794860  # sizeof(audio::WaveBanks), taken only with the card's pack: main.cpp holds it to this
 
 
 def symbols(elf):
-    """[(address, name)] in order, demangled"""
+    """[(address, demangled name)] in order."""
     out = subprocess.run(["arm-none-eabi-nm", "-C", elf], check=True, capture_output=True, text=True).stdout
     return sorted((int(m[1], 16) & ~1, m[2]) for m in re.finditer(r"^([0-9a-f]{8}) \w (.+)$", out, re.M))
 
 
 def start_up(elf):
-    """(bytes the samples got, bytes of the heap, [(bytes, who)] with them last, where it stopped if that was elsewhere)"""
+    """(bytes the samples got, bytes of the heap, [(bytes, who)] with them last, where it stopped if that was
+    elsewhere)"""
     import unicorn as u
     from unicorn import arm_const as r
     syms = symbols(elf)
@@ -41,7 +43,7 @@ def start_up(elf):
     named = lambda at: syms[max(bisect.bisect_right(syms, (at, "~")) - 1, 0)][1]
     end, next_free, get_tick, ticks = first(POOL), first(NEXT), first(r"^HAL_GetTick$"), first(r"^uwTick$")
     mount, card_memory = first(MOUNT), first(MOUNTED)
-    # an A-class core: the emulator's M7 has no double unit, and won't run code from SDRAM without its MPU
+    # An A-class core: the emulator's M7 has no double unit, and won't run code from SDRAM without its MPU.
     mu = u.Uc(u.UC_ARCH_ARM, u.UC_MODE_THUMB)
     mu.ctl_set_cpu_model(r.UC_CPU_ARM_MAX)
     for at, size in RAM:
@@ -57,15 +59,16 @@ def start_up(elf):
         mu.reg_write(r.UC_ARM_REG_PC, mu.reg_read(r.UC_ARM_REG_LR) | 1)
 
     def no_crash(*_):
-        mu.mem_write(mu.reg_read(r.UC_ARM_REG_R0), bytes(28))   # (sizeof(board::CrashRecord): board/CrashGuard.h holds it to this)
+        # sizeof(board::CrashRecord): board/CrashGuard.h holds it to this
+        mu.mem_write(mu.reg_read(r.UC_ARM_REG_R0), bytes(28))
 
     def mounted(*_):
-        mu.reg_write(r.UC_ARM_REG_PC, card_memory | 1)   # (it returns to where mount() would)
+        mu.reg_write(r.UC_ARM_REG_PC, card_memory | 1)  # it returns to where mount() would
 
     def tick(*_):                            # time passes, so a wait ends
         mu.mem_write(ticks, struct.pack("<I", read(ticks) + 1))
 
-    def asked(*_):                           # who called `new`: one form of it may call another
+    def asked(*_):  # one form of `new` may call another
         lr = mu.reg_read(r.UC_ARM_REG_LR) & ~1
         if not re.match(NEW, named(lr)):
             asker[0] = lr
@@ -73,12 +76,13 @@ def start_up(elf):
     def taken(_uc, _access, _at, _size, value, _):
         value &= 0xFFFFFFFF
         if value > free[0]:
-            spends.append((value - free[0], named(asker[0] or mu.reg_read(r.UC_ARM_REG_LR) & ~1)))   # (0: the heap was asked without `new`)
+            # 0: the heap was asked without `new`
+            spends.append((value - free[0], named(asker[0] or mu.reg_read(r.UC_ARM_REG_LR) & ~1)))
             asker[0] = 0
             free[0] = value
 
     begun = first(CRASH)
-    mu.hook_add(u.UC_HOOK_CODE, no_crash, begin=begun, end=begun + 1)   # (before PASSED's, which returns)
+    mu.hook_add(u.UC_HOOK_CODE, no_crash, begin=begun, end=begun + 1)  # before PASSED's, which returns
     for at in {at for at, n in syms if any(re.search(p, n) for p in PASSED)}:
         mu.hook_add(u.UC_HOOK_CODE, passed, begin=at, end=at + 1)
     for at in {at for at, n in syms if re.match(NEW, n)}:
@@ -97,17 +101,18 @@ def start_up(elf):
         why = f" ({e})"
     pc = mu.reg_read(r.UC_ARM_REG_PC) & ~1
     heap = read(first(END))
-    if heap > first(r"^_spacked$") & -16384:   # (the memory protection unit opens whole steps)
+    if heap > first(r"^_spacked$") & -16384:  # the memory protection unit opens whole steps
         sys.exit(f"FAIL the heap ends at {heap:#x}, in what the main loop runs and reads from SDRAM (memory::packedGiven())")
     return spends[-1][0] if spends else 0, heap - SDRAM, spends, "" if pc == end else named(pc) + why
 
 
-# Pictures that only some builds load (make_sd_content.py's options), by the pages that ask for them. Every other picture counts in every build.
+# Pictures that only some builds load (make_sd_content.py's options), by the pages that ask for them.
 STAGED = {}
 
 
 def card(elf):
-    """What a card with everything on it adds: PRISM's banks and the scenery, every .nbd in the repo but those of a staged page this build has not got"""
+    """What a full card adds: PRISM's banks and every .nbd in the repo, except those of a staged page this build
+    lacks."""
     names = " ".join(n for _, n in symbols(elf))
     has = {page: re.search(rf"\b{page}\(", names) is not None for pages in STAGED.values() for page in pages}
     away = tuple(start for start, pages in STAGED.items() if not any(has[p] for p in pages))
@@ -116,7 +121,7 @@ def card(elf):
 
 
 def floor(ledger):
-    """The ledger's line, None without one."""
+    """The ledger's line, or None."""
     m = re.search(r"^Samples' room, at least: (\d+) KB", ledger, re.M)
     return int(m[1]) if m else None
 

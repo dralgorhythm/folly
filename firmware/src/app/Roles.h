@@ -1,6 +1,6 @@
-// The roles a sound plays in a kit and the phrase KINDs. A role is a tag on a sound, not a lane slot; it decides what
+// The roles a sound can have in a kit, and the phrase KINDs. A role belongs to a sound, not a lane; it decides what
 // PITCH AUTO means and which phrases a lane scrolls. Stored by value: append only (tests/core/check_ids.py,
-// tests/core/ids/roles.ids). A row that is a KIND but no role (ARP) is never a sound's role.
+// tests/core/ids/roles.ids). ARP is a KIND, never a sound's role.
 #pragma once
 #include <stdint.h>
 
@@ -18,12 +18,11 @@ struct RoleDesc {
     RoleGroup group;   // None: a phrase KIND only
     Follow autoFollow;   // what PITCH AUTO means
     Role phraseKind;   // None: no phrases
-    uint8_t home;   // the note its part sits around (app/Model.h homeRoot)
+    uint8_t home;   // the note its part sits around (homeRoot)
     uint8_t gate;   // a typed note's default length, in 32nds of a step
 };
 
 inline constexpr RoleDesc kRoles[] = {
-    // inline: one copy in the firmware
     {Role::None, "NONE", RoleGroup::None, Follow::Free, Role::None, 60, 16},
     {Role::Kick, "KICK", RoleGroup::Floor, Follow::Free, Role::Kick, 60, 16},
     {Role::Snare, "SNARE", RoleGroup::Floor, Follow::Free, Role::Snare, 60, 16},
@@ -52,7 +51,7 @@ constexpr const RoleDesc& roleDesc(uint8_t v) { return kRoles[v < kRoleCount ? v
 constexpr bool isSoundRole(uint8_t v) { return roleDesc(v).group != RoleGroup::None; }
 constexpr bool isPhraseKind(uint8_t v) { return v != 0 && v < kRoleCount && kRoles[v].phraseKind == kRoles[v].id; }
 
-// In table order: what BROWSE's and SAVE's ROLE knob walks.
+// The sound roles in table order, for the ROLE knobs.
 constexpr int soundRoleCount() {
     int n = 0;
     for (int i = 0; i < kRoleCount; ++i) n += isSoundRole((uint8_t)i);

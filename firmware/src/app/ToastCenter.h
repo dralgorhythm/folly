@@ -28,12 +28,12 @@ class ToastCenter {
     void pressed() {
         if (stays_) drop();
     }
-    // A question ends at `until`, with the time to answer it.
+    // A question ends at `until`.
     void hold(uint32_t until) {
         toastUntil_ = until;
         stays_ = false;
     }
-    bool holds(uint32_t until) const { return toastUntil_ == until; }   // its words still show
+    bool holds(uint32_t until) const { return toastUntil_ == until; }
     void drop() {
         toast_.clear();
         stays_ = false;
@@ -54,7 +54,6 @@ class ToastCenter {
         n.owed = owed;
         n.stays = toastStaysUp(m.id);
     }
-    // Null: none.
     const char* toast(uint32_t now) const {
         return toast_.empty() || (!stays_ && (int32_t)(now - toastUntil_) >= 0) ? nullptr : toast_.c_str();
     }

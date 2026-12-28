@@ -8,8 +8,7 @@
 
 namespace app::factory_prism {
 
-// A CATHODE lock (key: page * 8 + slot) on a lane that plays `sound`, as the PRISM lock(s) it becomes. One with no row
-// is dropped.
+// A CATHODE lock (key: page * 8 + slot) on a lane that plays `sound`, as PRISM lock(s). One with no row is dropped.
 struct LockMap {
     uint8_t sound, cathodeKey;
     int16_t cathodeValue;

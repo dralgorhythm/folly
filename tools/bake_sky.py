@@ -1,24 +1,21 @@
 #!/usr/bin/env python3
-"""Bakes the Constellation world's skies (W05 #150) into firmware/src/worlds/ConstellationSky.inc.
+"""Bakes the Constellation world's skies into firmware/src/worlds/ConstellationSky.inc.
 
     bake_sky.py gen     writes the table
-    bake_sky.py check   exit 1 if the table is not what the pack bakes to (check_all.sh)
+    bake_sky.py check   exit 1 if the table is not what the pack bakes to
 
-The stars are the Bright Sky pack's (content/packs/BRIGHTSKY/PACK.NPK, read by tools/bake_pack.py's reader): HYG v4.1,
-CC BY-SA 4.0, which GPL-3.0+ firmware may carry (credit: firmware/src/worlds/CONSTELLATION_CREDITS.txt). Every star to
-magnitude kMagLimit goes in, so the world plays with no card. The skies are cycles of plain numbers (audit 06): which
-slice of the sky each sector is. No figure data from the pack is compiled in; the figures stay in the pack.
+The stars are the Bright Sky pack's (content/packs/BRIGHTSKY/PACK.NPK): HYG v4.1, CC BY-SA 4.0, which GPL-3.0+ firmware
+may carry (credit: firmware/src/worlds/CONSTELLATION_CREDITS.txt). Every star to magnitude kMagLimit goes in, so the
+world plays with no card. A sky is a cycle of sectors:
 
-    zodiac      12 equal slices of ecliptic longitude from the March equinox (the signs, Aries first)
-    lodges      the 28 Chinese lunar mansions, equatorial: the classical widths in du (365 1/4 to the turn; Dou takes the
-                quarter), from Jiao's determinative star Spica (alpha Vir, RA 201.30 deg, J2000). The Bright Sky figures' own
-                westernmost stars give widths within a few degrees of these, but precession has swapped Zi and Shen since the
-                table was drawn, so the table is what ships
-    nakshatras  27 equal slices of sidereal ecliptic longitude (13 deg 20'), Ashvini first, at the Lahiri ayanamsa (J2000)
+    zodiac      12 equal slices of ecliptic longitude from the March equinox, Aries first
+    lodges      the 28 Chinese lunar mansions, equatorial: the classical widths in du (365 1/4 to the turn; Dou takes
+                the quarter), from Jiao's determinative star Spica (alpha Vir, RA 201.30 deg, J2000)
+    nakshatras  27 equal slices of sidereal ecliptic longitude (13 deg 20'), Ashvini first, at the J2000 Lahiri ayanamsa
 
 Per star (sorted by sector, then place): u8 place in its sector (0..255), i8 latitude in whole degrees (ecliptic for the
-two ecliptic skies, declination for the lodges), u8 magnitude (V + 2) x 20 as in the pack, u8 colour (B-V + 0.5) x 50
-(255 unknown). Positions are J2000, as HYG's. Needs only the Python standard library."""
+two ecliptic skies, declination for the lodges), u8 magnitude (V + 2) x 20, u8 colour (B-V + 0.5) x 50 (255 unknown).
+"""
 import math, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -27,11 +24,12 @@ import bake_pack   # noqa: E402
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PACK = os.path.join(REPO, "content", "packs", "BRIGHTSKY", "PACK.NPK")
 OUT = os.path.join(REPO, "firmware", "src", "worlds", "ConstellationSky.inc")
-MAG_LIMIT = 3.3          # the faintest star LIMIT can reach (Constellation.cpp kMagSpan)
+MAG_LIMIT = 3.3  # the faintest star LIMIT can reach (Constellation.cpp kMagSpan)
 OBLIQUITY = 23.4393      # J2000, degrees
 SPICA_RA = 201.30        # Jiao starts here
 LAHIRI = 23.853          # ayanamsa at J2000, degrees
-DU = [12, 9, 15, 5, 5, 18, 11, 26, 8, 12, 10, 17, 16, 9, 16, 12, 14, 11, 16, 2, 9, 33, 4, 15, 7, 18, 18, 17]   # Jiao .. Zhen
+# Jiao .. Zhen
+DU = [12, 9, 15, 5, 5, 18, 11, 26, 8, 12, 10, 17, 16, 9, 16, 12, 14, 11, 16, 2, 9, 33, 4, 15, 7, 18, 18, 17]
 assert sum(DU) == 365
 # name (the SKY knob's word), sectors, widths (any unit), start (deg), frame
 SKIES = [

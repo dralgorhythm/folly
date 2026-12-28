@@ -7,7 +7,7 @@
 namespace app {
 
 namespace {
-// Keep as Sequencer::phraseHits. null: nothing.
+// Must match Sequencer::phraseHits. null: no hit.
 const StepCore* phraseHit(const Phrase& ph, const LaneHead& h, int i, int s) {
     const uint8_t rate = phraseRate(h);
     if (rate == PR_HALF && (i & 1)) return nullptr;
@@ -24,7 +24,6 @@ DBOY_COLD ThinCut thinCut(const Ground& g, int lane, const Phrase* ph) {
         if ((c.cond == COND_ALWAYS || c.cond == COND_NOT_FILL) && !belowWindow(c, g.rest) && !aboveWindow(c, g.rest))
             score[n++] = (uint16_t)phraseScore(c, i, s);
     };
-    // DOUBLE
     const int all = g.bars * cap::kStepsPerBar, len = h.len < all ? h.len : all,
               twice = ph && phraseRate(h) == PR_DOUBLE ? 2 : 1;
     for (int i = 0; i < len; ++i) {   // only the steps the Ground gets to

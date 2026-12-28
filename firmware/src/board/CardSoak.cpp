@@ -22,7 +22,7 @@ struct SoakFile {
 };
 SoakFile gTable[kFiles];
 FIL gSoak;
-// a chunk starts anywhere in the first 32 bytes, so every alignment goes down the driver's paths
+// chunks start anywhere in the first 32 bytes, to try the driver at every alignment
 alignas(32) uint8_t gBuf[kChunk + 64];
 uint32_t gRandom = 1, gBytes = 0;
 

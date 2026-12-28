@@ -7,9 +7,8 @@
 
 #include "core/Bytes.h"
 
-// A data pack (NPK1; tools/bake_pack.py is the format's home) read in place: a section is read by offset when wanted,
-// so a big pack never sits in memory. Little endian; every length is checked against the file; a reader skips a tag it
-// does not know.
+// A data pack (NPK1; format: tools/bake_pack.py), read in place by offset. Little endian; every length is checked
+// against the file; a reader skips a tag it does not know.
 //   header 16 bytes: "NPK1", u16 format (1), u16 sections, u32 file size, u32 CRC-32 (zlib) of bytes 16..size
 //   table  sections x 12 bytes: 4-byte tag, u32 offset from the file start, u32 length
 // npkOpen does not check the file's CRC (a 3 MB pack would stall the main loop): a section that must be trusted carries
@@ -44,7 +43,6 @@ inline bool npkOpen(NpkSource& s, uint16_t& sections) {
     return true;
 }
 
-// false: section i lies outside the file or over the table.
 inline bool npkSection(NpkSource& s, uint16_t sections, int i, NpkSection& out) {
     if (i < 0 || i >= sections) return false;
     uint8_t e[kNpkEntry];

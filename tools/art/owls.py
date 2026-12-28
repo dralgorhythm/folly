@@ -1,10 +1,12 @@
-"""OWLS (#1485): an old hay barn at dusk, and the owls as a sheet of painted poses. By the design thread.
+"""OWLS: an old hay barn at dusk, and the owls as a sheet of painted poses.
 
-    owls.py PLACE.png CAST.png     then tools/bake_backdrop.py each into tests/board/backdrops/owls.nbd and owls_cast.nbd
+    owls.py PLACE.png CAST.png     then tools/bake_backdrop.py each into tests/board/backdrops/owls.nbd and
+                                   owls_cast.nbd
 
-It prints each pose's window of the sheet and where its feet stand in it, as worlds/OwlsFace.cpp holds them. The face draws the moon, the stars, the owls,
-the cat and WAIT's evening, which is the sky's seven colours (the last of P16) in other ones. Three colours of the sheet are a lane's own: itself, lit
-and in shade."""
+It prints each pose's window of the sheet and where its feet stand in it, as worlds/OwlsFace.cpp holds them. The face
+draws the moon, the stars, the owls, the cat and WAIT's evening, which recolours the sky's seven colours (the last of
+P16). Three colours of the sheet are a lane's own: itself, lit and in shade.
+"""
 import math
 import sys
 
@@ -14,7 +16,7 @@ from PIL import Image
 W, H, PX = 320, 180, 3
 yy, xx = np.mgrid[0:H, 0:W]
 def hexc(c): return (c >> 16 & 255, c >> 8 & 255, c & 255)
-def snap(a):   # each colour as the panel has it (gfx::rgb565)
+def snap(a):  # each colour as the panel has it (gfx::rgb565)
     n = np.array((31, 63, 31))
     return np.round(np.round(a / 255. * n) * 255. / n).astype(np.uint8)
 def save(a, path): Image.fromarray(snap(a)).resize((W * PX, H * PX), 0).save(path)
@@ -46,9 +48,10 @@ def barn():
         for y in range(h_):a[99-h_+y,max(D0,x-y//3):min(D1,x+y//3+1)]=C(P16[15])
     a[m&(yy>=104)]=C(P16[15])
     a[DT-6:BEAM,D0-6:D0]=WOOD[1];a[DT-6:BEAM,D1:D1+6]=WOOD[1];a[DT-6:DT,D0-6:D1+6]=WOOD[1];a[DT-6:BEAM,D0-6]=a[DT-6:BEAM,D1+5]=WALL[1];a[DT:BEAM,D0-1]=a[DT:BEAM,D1]=SKY[2];a[DT-1,D0:D1]=WALL[1]
-    lo=yy>=BEAM+10;a[lo]=tones(.21+.56*np.exp(-((xx-LX)**2/26000.))+j-.16*(yy<BEAM+16),WALL,1e-9)[lo];a[lo&(xx%11==0)]=WALL[0]   # the wall goes on under the beam, in its shade at the top
+    # the wall goes on under the beam, in shade at the top
+    lo=yy>=BEAM+10;a[lo]=tones(.21+.56*np.exp(-((xx-LX)**2/26000.))+j-.16*(yy<BEAM+16),WALL,1e-9)[lo];a[lo&(xx%11==0)]=WALL[0]
     for x in range(5,200,11):a[124,x]=WALL[0]
-    for k,x in enumerate((64,78)):   # a ladder up to the hay door, its side to the lamp lit
+    for k,x in enumerate((64,78)):  # a ladder to the hay door
         for y in range(BEAM+10,152):q=x-(y-BEAM)//9;a[y,q:q+3]=WOOD[1];a[y,q+2]=WOOD[2]
     for y in range(BEAM+15,150,8):q=64-(y-BEAM)//9;a[y,q+3:q+14]=WOOD[2];a[y+1,q+3:q+14]=WOOD[0]
     for x0,x1,y0 in((0,58,142),(50,112,150),(108,176,146),(182,246,121),(170,240,136),(232,322,128)):
@@ -61,7 +64,7 @@ def barn():
     a[BEAM+10:BEAM+13]=WALL[0];a[BEAM+12:146,118:127]=WOOD[1];a[BEAM+12:146,125:127]=WOOD[2];a[BEAM+12:146,118]=WALL[1]
     a[0:LY-14,LX]=WALL[0];a[LY-14:LY-10,LX-3:LX+4]=WALL[1];a[LY-10:LY-8,LX-6:LX+7]=WALL[2];a[LY+8:LY+11,LX-6:LX+7]=WALL[2];a[LY-8:LY+8,LX-5:LX+6]=C(P16[6]);a[LY-6:LY+7,LX-3:LX+4]=C(P16[7]);a[LY-4:LY+6,LX-1:LX+2]=C(P16[8]);a[LY-8:LY+8,[LX-5,LX+5]]=WALL[1]
     return near(a,P16).astype(np.uint8)
-# ---- the owls. Three colours of the sheet are the lane's own: itself, lit and in shade (keys)
+# The owls. Three colours of the sheet are the lane's own: itself, lit and in shade (keys).
 KL,KH,KS=(0,255,0),(0,255,255),(0,0,255)
 CAST=[0x1c1418,0x3e2a28,0x5e3c2e,0x8c5c3c,0xb88652,0xe4bc7c,0xf8ecd8,0x36344a,0x56546c,0x807888,0xf2b83c,0xb8a494]
 c_=[C(v) for v in CAST];INK_,BR0,BR1,BR2,BR3,BR4,PALE,CO0,CO1,CO2,YEL,GRY=c_
@@ -79,7 +82,7 @@ def owl(kind,pose):
     o=np.zeros((CH,CW,4));X,Y=Xc+.5,Yc+.5;x=X0;foot=FT;by=foot-ht*.42+1;ry=ht*.44;hr=rx;hy=foot-ht+ht*.27-(2 if sing or flap else 0)+(3 if zz else 0)
     def p(m,c):
         o[m,:3]=c;o[m,3]=255
-    if flap:                                                # wings thrown up and out, five long feathers each
+    if flap:  # wings thrown up and out, five long feathers each
         for sd in(-1,1):
             for i in range(5):
                 an=math.radians(-62+i*24);L=(17.5,18.5,18,16,13)[i]*(ht/42.)**.7;sx,sy_=x+sd*rx*.72,by-ry*.42;dx,dy=(X-sx)*sd,Y-sy_;al=dx*math.cos(an)+dy*math.sin(an);ac=-dx*math.sin(an)+dy*math.cos(an)
@@ -107,9 +110,9 @@ def owl(kind,pose):
     ex=round(4 if kind=='BARN' else fr*.46);put_=lambda y0,x0,c:(o.__setitem__((y0,x0,slice(0,3)),c),o.__setitem__((y0,x0,3),255))
     for s in(-1,1):
         cx=int(round(fx+s*ex-.5));cy=int(round(hy-.5))
-        if zz:                                              # shut: a lid hanging down
+        if zz:  # a lid hanging down
             for i,dy in((-2,0),(-1,1),(0,1),(1,1),(2,0)):put_(cy+dy+1,cx+i,INK_ if kind!='BARN' else BR1)
-        elif sing:                                          # singing: a smile the other way up
+        elif sing:  # a smile the other way up
             for i,dy in((-2,1),(-1,0),(0,-1),(1,0),(2,1)):put_(cy+dy,cx+i,INK_)
         elif ey is INK_:
             for j in range(-1,3):
@@ -133,7 +136,7 @@ def owl(kind,pose):
             for i in range(6):
                 xq=int(round(x+turn*2+s*(4.2+i*.5)-.5));yq=int(round(hy-hr*.60-i+(3 if zz else 0)))
                 for k in((0,-s) if i>3 else (0,-s,-2*s)):put_(max(0,yq),min(CW-1,max(0,xq+k)),ed if k==0 or i>4 else b)
-    # a scarf in the colour of the lane this owl is heard on
+    # a scarf in the owl's lane's colour
     if kind!='x':
         sy=hy+hr*.86;arc=sy+((X-x)/rx)**2*-2.2;sc=m&(Y>=arc-(1.6 if not sing else 2.4))&(Y<arc+(2.6 if not sing else 4.4))&(abs(u)<.93)
         p(sc,KL if not sing else KH);p(sc&(Y>=arc+(1.6 if not sing else 3.4)),KS if not sing else KL)
@@ -141,7 +144,7 @@ def owl(kind,pose):
         e=(X>=x+3)&(X<x+7)&(Y>=sy+1)&(Y<sy+9);p(e,KL if not sing else KH);p(e&(X<x+4),KS if not sing else KL);p(e&(Y>=sy+8)&(Xc%2==0),KS)
     mm=o[...,3]>0;ed_=np.zeros_like(m);ed_[:,:-1]=m[:,:-1]&~m[:,1:];ed_&=(X>x)&~np.isin(o[...,1],(255,));
     p(ed_,(BR4 if kind!='YOU' else CO2) if not zz else li)
-    if zz:                                                  # out of the light, a tone down
+    if zz:  # a tone down
         dn={tuple(k):v for k,v in zip([BR4,BR3,BR2,PALE,GRY,CO2],[BR3,BR2,BR1,GRY,CO2,CO1])}
         for yq in range(CH):
             for xq in range(CW):
@@ -151,7 +154,8 @@ def owl(kind,pose):
     return o.astype(np.uint8)
 FLOCK=('BARN','LONG','TAWNY','LITTLE');ORDER=('YOU',)+FLOCK
 BREATH=[['..HHH..','.HHHHH.','HHHHHHL','HHHHHLL','.HLLLL.'],['....HHH...','.HHHHHHH..','HHHHHHHHL.','HHHHHHHLL.','.HHLLLLL..','...L....HH','........LL'],['....HH.....','.HHHHHH....','HHHHLLL.HH.','.LLL...HHLL','........LL.']]
-# the mouse that runs from you to them while you play and back while they answer. b s its coat and its shade, e ear, i eye, n nose, t tail, p belly, C c K a scarf in your lane's colour
+# The mouse runs from you to them while you play and back while they answer. b s its coat and its shade, e ear, i eye, n
+# nose, t tail, p belly, C c K a scarf in your lane's colour.
 MOUSE=dict(
  run0=['............ss..','...........see..','.t...bbbbKcbbbb.','t...bbbbbKCbbibb','t..bbbbbbKcbbbbn','.ttbbbbbbbcKbb..','...sbppppppc....','..ss......bb....','.s..........b...'],
  run1=['............ss..','...........see..','.....bbbbKcbbbb.','.tt.bbbbbKCbbibb','t..bbbbbbKcbbbbn','.ttbbbbbbbcKbb..','...sbppppppc....','....ssb..bb.....','......s.b.......'],
@@ -181,7 +185,7 @@ if __name__=='__main__':
     for j,row in enumerate(MOON):
         for i,v in enumerate(row):
             if v:g[j,i]=(*(PALE if v==1 else BR4).astype(int),255)
-    items.append(('moon',g,6,6));sh=[]                      # shelves: tall things first, each where it still fits
+    items.append(('moon',g,6,6));sh=[]  # shelves: tall things first, each where it still fits
     for n,g,fx,fy in items:
         h_,w_=g.shape[:2]
         for S in sh:

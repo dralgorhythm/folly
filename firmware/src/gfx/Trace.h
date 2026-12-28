@@ -3,14 +3,14 @@
 
 #include <stdint.h>
 
-// A lane's waveform, a few of its cycles, held still: it begins each picture where the sound looks most like the last
-// one drawn. What never repeats is taken once a hit and then about once a beat, and crossed over. For the main loop; it
-// works in gColumns (gfx/WaveScratch.h).
+// A lane's waveform, a few of its cycles, held still: each picture begins where the sound looks most like the last one
+// drawn. What never repeats is taken once a hit and then about once a beat. Main loop only: it works in gColumns
+// (gfx/WaveScratch.h).
 namespace gfx {
 
 class Trace {
    public:
-    static constexpr int kPoints = 161;   // across the page, one every 6 px
+    static constexpr int kPoints = 161;
     void begin();
     void other();   // another lane: the last shape stands until the new sound has one
     // `ring`: spectrum::kSamples at spectrum::kRate, the oldest at `head`; `dtMs` since the last picture.
@@ -20,7 +20,7 @@ class Trace {
     float bright() const { return bright_; }   // 0..1: it sounds
 
    private:
-    static constexpr int kLook = 96;   // of the shape last drawn, to find it again
+    static constexpr int kLook = 96;
     // period_, window_: samples; way_: how far it goes to its goal in a thirtieth of a second
     float period_, window_, top_, tall_, bright_, way_, waitMs_, heldMs_;
     int16_t shape_[kPoints], goal_[kPoints], look_[kLook];

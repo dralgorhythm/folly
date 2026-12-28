@@ -56,7 +56,6 @@ DelayTime delayTimeTurned(DelayTime t, int detents, int bpm) {
     const auto length = [&](int i) { return delayMs(kByLength[i], 0, bpm); };
     if (!t.mode && past(length(first), now)) {
         const int to = clampi(t.time + detents, 0, kLast);
-        // however fast the turn
         return past(length(first), delayMs(0, to, bpm)) ? DelayTime{0, (int16_t)to}
                                                         : DelayTime{kByLength[first], t.time};
     }

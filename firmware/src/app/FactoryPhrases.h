@@ -1,8 +1,7 @@
 #pragma once
-// The factory phrases: content/phrases/factory.json, baked by tools/phrases.py. The firmware compiles in one of each
-// KIND and those a Starter names, so both work without a card; the rest are card files (/FOLLY/PHRASES/*.PHR).
-// DBOY_ALL_PHRASES (a host build) has every one. Kept packed (about 50 B, not 528 B) and unpacked into a PhraseBank at
-// start-up, never while playing.
+// The factory phrases: content/phrases/factory.json, baked by tools/phrases.py. The firmware has one of each KIND and
+// those a Starter names; the rest are card files (/FOLLY/PHRASES/*.PHR). DBOY_ALL_PHRASES (a host build) has every one.
+// Packed (about 50 B, not 528 B), and unpacked into a PhraseBank at start-up, never while playing.
 #include <stdint.h>
 
 #include "app/Model.h"

@@ -8,9 +8,9 @@ namespace engines {
 const EngineDesc* find(UnitId id);   // null for kNoUnit or an id this build lacks
 int count();
 const EngineDesc* at(int i);   // for listing and tests; never stored
-// The values of the engine's own preset `name` (its nParams), or null.
+// The engine's own preset `name` (nParams values), or null.
 const int16_t* presetValues(const EngineDesc& d, const char* name);
-// An engine's own table, COLOUR's or a lane effect's. Null for an id with no table, the sampler's too: the model keeps
-// such values as they are.
+// An engine's, COLOUR's or a lane effect's. Null for an id with no table, the sampler's too: the model keeps such
+// values as they are.
 const ParamDef* paramsOf(UnitId id, int* count);
 }   // namespace engines

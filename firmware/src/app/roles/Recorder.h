@@ -7,7 +7,7 @@
 
 namespace app {
 
-// The REC screen's settings and the recording's state (audio/Recorder.h does the work on the board).
+// The REC screen's settings and the recording's state (audio/Recorder.h records).
 struct RecSettings {
     uint8_t source = 0;   // 0 the line input, 1 the instrument's own output
     uint8_t channel = 0;
@@ -35,7 +35,7 @@ struct RecStatus {
     int playing = -1;   // the frame of a finished take that sounds now; -1 none
 };
 
-// A client without a recorder keeps the defaults.
+// The defaults: no recorder.
 class Recorder {
    public:
     virtual ~Recorder() {}

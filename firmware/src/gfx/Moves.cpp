@@ -10,8 +10,8 @@ constexpr uint32_t kFreshMs = 200, kGoesOnMs = 2500;
 constexpr int kFull = 3072, kUp = 6, kDown = 2, kHeard = 3000, kComes = 22, kGoes = 10;   // of `heard`: 140 ms, 300 ms
 }   // namespace
 
-// The swing is way * exp(-9 t) * cos(24 t), t in seconds, and what is seen follows it: y' = (swing - y) / 0.06 from y =
-// `from`. Solved here, so that no picture rate changes it.
+// The swing is way * exp(-9 t) * cos(24 t), t in seconds; what is seen follows it: y' = (swing - y) / 0.06 from y =
+// `from`. Solved, so the picture rate changes nothing.
 float tiltOf(uint32_t ms, const TurnWay& t) {
     if (ms >= 600) return 0.0f;
     constexpr float kEase = 1.0f / 0.06f, kDies = 9.0f, kTurns = 24.0f, kBelow = kEase - kDies,
@@ -48,8 +48,7 @@ void MoveClock::tick(uint32_t now, int lane, uint32_t hitAt, bool sounding, uint
     const int heard = heard_ + (int)gone * (sounding ? kComes : -kGoes);
     heard_ = (int16_t)(heard < 0 ? 0 : heard > kHeard ? kHeard : heard);
     constexpr float kLands = 30.0f;   // ms
-    // ms: a stroke turns round over three or four pictures, and has half of its way behind it after kStroke. Then it
-    // slows, down to kLeast a ms
+    // ms: a stroke turns round over kEases, has half its way behind it after kStroke, then slows down to kLeast a ms
     constexpr float kEases = 50.0f, kStroke = 220.0f, kLeast = 0.00038f;
     const float ms = (float)gone;
     place_ += (landed_ - place_) * ms / (ms + kLands);
@@ -57,7 +56,6 @@ void MoveClock::tick(uint32_t now, int lane, uint32_t hitAt, bool sounding, uint
                 slowing = room / (kStroke + (float)(now - hits_[0]));
     speed_ += ((float)(way_ * heard_) / (float)kHeard - speed_) * ms / (ms + kEases);
     stroke_ += speed_ * ms * (slowing > kLeast ? slowing : kLeast);
-    // a note longer than the bow: it turns by itself
     if (stroke_ * (float)way_ >= 1.0f) {
         stroke_ = (float)way_;
         way_ = (int8_t)-way_;

@@ -6,10 +6,10 @@ namespace fx {
 
 namespace col = engines::colour;
 
-// How loud a mix runs into DRIVE, dB under full scale (colour::driveCut). Measured: with it the Starters stay within
-// about 1.5 dB over the knob.
+// How loud a mix runs into DRIVE, dB under full scale (colour::driveCut). With it the Starters stay within about 1.5 dB
+// over the knob.
 static constexpr int16_t kMixLoud = 16;
-static constexpr float kGlideS = 0.03f;   // seconds for GRIT MIX's whole way
+static constexpr float kGlideS = 0.03f;
 
 void MixGrit::process(float* l, float* r, float* wetL, float* wetR, int n, float sr) {
     if (!running()) return;

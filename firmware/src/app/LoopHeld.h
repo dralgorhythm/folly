@@ -16,7 +16,7 @@ namespace app {
 inline bool movesLoop(uint32_t off, int lane) {
     constexpr uint32_t kSmp = 0, kLoop = 6 * kParamsPerPage;
     static_assert(kLanePageIds[0] == PG_SMP && kLanePageIds[6] == PG_LOOP, "the sampler's pages in a sound's values");
-    // one before the sound's wraps past them
+    // an offset before the sound's wraps past them
     const uint32_t i =
         (off - (uint32_t)(offsetof(Project, sounds) + (size_t)lane * sizeof(Sound) + offsetof(Sound, params))) / 2;
     return i == kSmp + 1 || i == kSmp + 2 || i == kLoop + LP_XFADE || i == kLoop + LP_UNIT || i == kLoop + LP_SFINE ||

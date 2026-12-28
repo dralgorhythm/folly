@@ -1,8 +1,6 @@
-// CC learn: a controller of the player's own turns a knob of the panel's. It can have what TEMP can take (app/Temp.h,
-// the scope), but for a sample or wave choice and the key.
-//
-// A knob is remembered by what it is. One whose lane now plays another engine does nothing until that engine is back.
-// The list is the instrument's, not a song's: a text file on the card (docs/MIDI.md).
+// CC learn: a player's own controller turns a knob of the panel's: any that TEMP can take (app/Temp.h), except a sample
+// or wave choice and the key. One whose lane now plays another engine does nothing until that engine is back. The list
+// is the instrument's, not a song's: a text file on the card (docs/MIDI.md).
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -47,7 +45,7 @@ struct KnobRef {
     }
 };
 
-// A shared effect's, or a gold mover's
+// Shared by all lanes
 constexpr bool ofAll(const KnobRef& r) {
     return r.kind == KnobRef::Listen ? r.at >= cap::kLanes
                                      : r.kind == KnobRef::Value && unitIsFx(r.unit) && r.unit != core::unit::FxAmp;
@@ -55,12 +53,12 @@ constexpr bool ofAll(const KnobRef& r) {
 
 namespace learned {
 
-// Not a knob to sweep
+// a choice, not a knob to sweep
 inline bool picks(const core::ParamDef& d) { return d.show == core::Display::Sample || d.show == core::Display::Bank; }
 
 }   // namespace learned
 
-// What the song's knob moves call it, Ground `g` playing. False: none of theirs (the master level, MORPH).
+// As the song's knob moves name it. False: they can't (the master level, MORPH).
 DBOY_COLD inline bool songKnob(const Project& pj, int g, const KnobRef& r, SongKnob& k) {
     k = SongKnob{r.unit, MoveKind::Sound, r.index, r.at};
     switch (r.kind) {
@@ -85,8 +83,7 @@ DBOY_COLD inline bool songKnob(const Project& pj, int g, const KnobRef& r, SongK
     return true;
 }
 
-// The value `r` names in `pj`, Ground `g` playing. False: there is no such value now.
-// `down`: a right turn takes it down (countsDown)
+// `down`: a right turn takes it down
 struct LearnedSpot : KnobSpot {
     const worlds::WorldDesc* world = nullptr;
     int knob = 0;
@@ -106,7 +103,7 @@ DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, LearnedSpot
         case MoveKind::Slot: d = knobDef(k, engines::paramsOf); break;
         case MoveKind::Sound:
         case MoveKind::Colour:
-            // 0: the sample; past the pages: a line of MIDI.TXT nobody's knob wrote
+            // 0: the sample; past the pages: a hand-written line of MIDI.TXT
             if (r.unit == core::unit::Sampler) {
                 if (!r.index || r.index >= kLanePages * kParamsPerPage) return false;
                 range = samplerRange(r.index);
@@ -125,7 +122,7 @@ DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, LearnedSpot
     return s.at && range.known;
 }
 
-// The knob whose value sits at byte `off` of the project; kind None: not one a controller can have.
+// The knob at byte `off` of the project; kind None: a controller can't have it.
 DBOY_COLD inline KnobRef knobAt(Project& pj, int g, uint32_t off) {
     KnobRef r;
     SongKnob k;
@@ -144,12 +141,12 @@ DBOY_COLD inline KnobRef knobAt(Project& pj, int g, uint32_t off) {
     return knobSpot(pj, g, r, s) ? r : KnobRef{};
 }
 
-// A knob with its rest in the middle rests at 64, a centred controller's notch.
+// A bipolar knob rests at 64, a centred controller's notch.
 constexpr int kCcTop = 127, kCcMid = 64;
 inline int ccValue(const LearnedSpot& s, int cc) {
     if (s.lo == -s.hi) return cc <= kCcMid ? s.lo * (kCcMid - cc) / kCcMid : s.hi * (cc - kCcMid) / (kCcTop - kCcMid);
     if (s.down) cc = kCcTop - cc;
-    if (s.world) {   // from setting to setting, as the hand (World.h KnobStop)
+    if (s.world) {   // from setting to setting, as the hand turns it
         const uint8_t* knobs = (const uint8_t*)s.at - s.knob;
         return worlds::valueAtStop(*s.world, knobs, s.knob,
                                    (worlds::lastStop(*s.world, knobs, s.knob) * cc + kCcTop / 2) / kCcTop);
@@ -181,29 +178,29 @@ DBOY_COLD inline int spotValue(const LearnedSpot& s) {
     return *(const uint8_t*)s.at;
 }
 
-// `want`: the last value it sent that the knob has not had yet (-1: none), so a sweep costs one turn a pass.
+// `want`: the last value sent that the knob has not had yet (-1: none), so a sweep costs one turn a pass.
 struct Learned {
     uint8_t cc = 0, channel = 0;   // channel 0..15
     int8_t want = -1;
-    int8_t last = -1;   // the last value it sent since power-on, for the page that lists them
+    int8_t last = -1;   // since power-on
     KnobRef knob;
 };
 
-// MORPH: a pedal between home (0) and what the last TEMP hold had turned (127), by TEMP's rules. The turned values are
-// kept by knob: on another Ground or after a preset the ones that still mean something move, the rest wait. A knob
-// turned by hand while the pedal is down stays the hand's until the pedal next leaves its rest.
+// MORPH: a pedal between home (0) and what the last TEMP hold had turned (127), by TEMP's rules. The values are kept by
+// knob: on another Ground or after a preset, those that still mean something move. A knob turned by hand while the
+// pedal is down stays the hand's until the pedal next leaves its rest.
 class MorphHold {
    public:
     static constexpr int kRest = 2;   // a worn pedal's bottom is not always 0
     int count() const { return n_; }
     void clear() { n_ = 0; }
     void starts() { dropped_ = 0; }   // the pedal leaves its rest: every knob is its own again
-    void drop(Project& pj, int g, uint32_t off) {   // the value at `off` is somebody else's now
+    void drop(Project& pj, int g, uint32_t off) {   // somebody else wrote the value at `off`
         const KnobRef r = knobAt(pj, g, off);
         for (int i = 0; i < n_; ++i)
             if (r.kind && e_[i].knob == r) dropped_ |= 1u << i;
     }
-    // What the hand's last turn moved is the hand's. Where the knobs stand is worked out before Temp holds the audio.
+    // The knobs' places are worked out before Temp holds the audio.
     template <class Temp>
     DBOY_COLD void handTurned(Project& pj, int g, const Temp& temp) {
         uint32_t at[cap::kTempEdits];
@@ -216,19 +213,18 @@ class MorphHold {
                 if (at[i] == m.off) dropped_ |= 1u << i;
         });
     }
-    // A hold that turned nothing leaves the one before.
     DBOY_COLD void take(Project& pj, int g, const TempLog& log) {
         if (!log.n) return;
         n_ = 0;
         for (int i = 0; i < log.n; ++i) {
             TempEdit e = log.e[i];
-            // (read once: a kit that lands in the interrupt makes the entry void)
+            // read once: a kit that lands in the interrupt makes the entry void
             e.off = *static_cast<const volatile uint32_t*>(&log.e[i].off);
             const KnobRef r = e.off == kTempVoid ? KnobRef{} : knobAt(pj, g, e.off);
             if (r.kind) e_[n_++] = {r, (int16_t)tempGet(pj, e)};
         }
     }
-    // Every knob `cc` of the way from home, home being TEMP's log's for a value it holds already.
+    // home: TEMP's log's, for a value it holds already
     DBOY_COLD void sweep(Project& pj, int g, TempLog& log, EngineControl& engine, int cc) const {
         for (int i = 0; i < n_; ++i) {
             LearnedSpot s;
@@ -274,7 +270,7 @@ class LearnedList {
             if (e_[i].knob == r) return i;
         return -1;
     }
-    // A knob has one controller and a controller one knob: the old one is forgotten. False: the list is full.
+    // One controller a knob, one knob a controller: the old one is forgotten. False: the list is full.
     bool learn(int cc, int channel, const KnobRef& r) {
         forget(find(cc, channel));
         forget(find(r));
@@ -286,7 +282,7 @@ class LearnedList {
         l.knob = r;
         return true;
     }
-    void lastTo(int i) {   // the one learned last takes place `i`
+    void lastTo(int i) {   // the newest takes place `i`
         const Learned l = e_[n_ - 1];
         for (int k = n_ - 1; k > i; --k) e_[k] = e_[k - 1];
         e_[i] = l;
@@ -296,7 +292,7 @@ class LearnedList {
         for (--n_; i < n_; ++i) e_[i] = e_[i + 1];
     }
 
-    // The file: CC, channel 1..16, the knob's letter, where, unit, index. A line that is not one is left out.
+    // The file, a line each: CC, channel 1..16, the knob's letter, where, unit, index. A malformed line is skipped.
     static constexpr int kLine = 24, kTextMax = cap::kLearned * kLine;   // the longest line is "119 16 V 9 65535 255\n"
     int print(char* out, int size) const {
         Str<kLine> line;
@@ -326,10 +322,10 @@ class LearnedList {
     }
     void parse(const char* t) {
         n_ = 0;
-        if (!strncmp(t, "\xEF\xBB\xBF", 3)) t += 3;   // the mark some editors put before a text
+        if (!strncmp(t, "\xEF\xBB\xBF", 3)) t += 3;   // a UTF-8 byte order mark
         while (*t) {
             KnobRef r;
-            const int cc = number(t, kCcTop), ch = number(t, 16);   // MIDI's channels
+            const int cc = number(t, kCcTop), ch = number(t, 16);
             while (*t == ' ') ++t;
             if (*t && *t != '\n') r.kind = *t++;
             const int at = number(t, 255), unit = number(t, 65535), index = number(t, 255);

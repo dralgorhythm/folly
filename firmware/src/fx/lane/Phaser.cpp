@@ -2,9 +2,9 @@
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
-// PHASER: STAGES all-passes in a row at one corner that a slow sine moves, added to what went into them; each pair
-// makes a notch. The bass gets less FEEDBACK, by as much as keeps the lane's bottom as loud as it was. The all-passes
-// are topology-preserving, so a moving corner makes them neither ring nor click.
+// PHASER: STAGES all-passes in a row at one corner that a slow sine moves; each pair makes a notch. The bass gets less
+// FEEDBACK, to keep the lane's bottom as loud. The all-passes are topology-preserving: a moving corner makes them
+// neither ring nor click.
 namespace fx {
 namespace lane {
 namespace {
@@ -21,7 +21,7 @@ const ParamDef kDefs[kParams] = {
     {"FEEDBACK", 0, 1000, 300, core::Display::Permille, core::kLive, nullptr},
     {"WIDTH", 0, 1000, 300, core::Display::Permille, 0, nullptr},
     {"TONE", 0, 1000, 1000, core::Display::Permille, 0, nullptr},
-    {"STAGES", 0, 2, 2, core::Display::List, 0, kStageNames},   // rows of the list
+    {"STAGES", 0, 2, 2, core::Display::List, 0, kStageNames},   // a row of the list
 };
 const uint8_t kPages[1][cap::kPageKnobs] = {{RATE, DEPTH, CENTRE, FEEDBACK, WIDTH, TONE, STAGES, WET}};
 
@@ -29,7 +29,7 @@ constexpr int kSides = 2, kStages = 6;
 constexpr float kOctaves = 1.6f;
 constexpr float kMost = 0.88f;
 constexpr int kPairs = 3;
-constexpr float kTurn = 1.0f / 1024.0f;   // STAGES: a pair more or less, in this many samples
+constexpr float kTurn = 1.0f / 1024.0f;   // a pair of STAGES more or less, in this many samples
 constexpr float kBassHz = 140.0f;
 
 struct Side {
@@ -79,7 +79,6 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
     s.tone = s.toneTo;
 }
 
-// the one-pole's gain
 float gainAt(const State& s, float phase) {
     const float hz = lean::fastExp2(s.centre + s.depth * lean::fastSinCycles(phase)),
                 g = lean::fastTanPi(fminf(hz / s.sr, 0.3f));
@@ -166,7 +165,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
 
 float sweep(const void* p) { return 0.5f + 0.5f * lean::fastSinCycles(((const State*)p)->phase); }
 
-float cost(const int16_t* v) { return v[STAGES] == 0 ? 1.2f : 1.45f; }   // measured on the board
+float cost(const int16_t* v) { return v[STAGES] == 0 ? 1.2f : 1.45f; }
 
 const Preset kPresets[] = {
     // WET, MODEL, RATE, DEPTH, CENTRE, FEEDBACK, WIDTH, TONE, STAGES

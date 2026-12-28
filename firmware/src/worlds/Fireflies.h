@@ -14,7 +14,7 @@ struct State {
     int16_t spread[cap::kWorldChannels];   // its place in the detune spread, Q15, from the seed
     uint32_t t;   // ticks since reset
     uint16_t lastFlash[cap::kWorldChannels];   // for the face: ticks since its last flash (saturates)
-    uint8_t n;   // fireflies alive (COUNT)
+    uint8_t n;   // alive (COUNT)
     uint8_t moving;   // for the face: some are on their way in or out,
     uint8_t here[cap::kWorldChannels];   // and how far each is: 0 gone .. kArrive home
 };
@@ -25,11 +25,11 @@ extern const WorldDesc kDesc;
 enum Preset : uint8_t { kScattered, kFlams, kLocked, kPendulum, kPresets };
 extern const WorldPreset kPreset[kPresets];
 
-// Knob maps, shared with tests and the face
-uint32_t periodTicks(uint8_t rateKnob);   // ticks per flash
+// shared with tests and the face
+uint32_t periodTicks(uint8_t rateKnob);
 int count(uint8_t countKnob);
-int ladderBars(uint8_t detuneKnob);   // bars per realignment; 0 = not a ladder
-int ladderFlashes(const uint8_t* knobs, int i);   // of firefly i per ladder cycle (ladder only)
+int ladderBars(uint8_t detuneKnob);   // 0 = not a ladder
+int ladderFlashes(const uint8_t* knobs, int i);   // per ladder cycle (ladder only)
 
 }   // namespace fireflies
 }   // namespace worlds

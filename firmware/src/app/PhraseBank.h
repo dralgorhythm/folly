@@ -1,4 +1,4 @@
-// The phrases a lane can scroll through, in SDRAM, filled at start-up and never while playing. Picking one copies it
+// The phrases a lane can scroll through, in SDRAM, filled at start-up and never while playing. A picked one is copied
 // into the project (keepPhrase): a lane never plays from here, so a project plays without the card.
 #pragma once
 #include <string.h>
@@ -55,7 +55,6 @@ class PhraseBank {
     int cap_ = 0, n_ = 0;
 };
 
-// The bank's phrases, then the project's own.
 class PhraseShelf {
    public:
     PhraseShelf(const PhraseBank& bank, const Project& pj) : bank_(bank) {

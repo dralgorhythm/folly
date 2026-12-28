@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""PRISM's backdrop painter: a frozen bay at night under a clear sky, for the northern lights. python3 north_ice.py OUT.png
-The sky stays dark and calm for the waves gfx/PrismFace.cpp hangs in it; the ice at kIce is where the filter's ridge and its lights stand."""
+"""PRISM's place: a frozen bay at night. python3 north_ice.py OUT.png
+The sky stays dark and calm for gfx/PrismFace.cpp's waves; the filter's ridge and lights stand on the ice at kIce.
+"""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
 from pk import *
 SKY0, SKY1, SKY2, SKY3, STAR, STAR2, MTN0, MTN1, SNOW, ICE0, ICE1, ICE2, ICE3, DARK, WARM = range(15)
@@ -13,7 +14,7 @@ def paint():
         p.m(p.yy >= y0 + 9, c)
     for _ in range(90):
         x, y = int(R.integers(0, W)), int(R.integers(20, 108)); p.a[y, x] = STAR if R.random() < .8 else STAR2
-    # the mountains across the bay, as evening.py has ours: snow on the side to the light, blue shade on the other, its lower edge down the gullies
+    # the mountains, as evening.py's: snow on the lit side, blue shade on the other
     def peak(x, top, a, b, deep):
         d = p.yy - top; k = p.xx - x; on = (d >= 0) & (k >= -d * a) & (k <= d * b) & (p.yy < ICE - 4); p.m(on, MTN0)
         low = deep + 2.4 * np.sin(p.xx * .9 + x) + 1.6 * np.sin(p.xx * .37); mid = np.round(1.2 * np.sin(p.yy * .8 + x)) + d * .12

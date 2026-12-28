@@ -5,10 +5,8 @@
 
 // STUTTER: the last LENGTH of every EVERY is caught: its first SIZE plays, then repeats. LUCK's dice fall the same way
 // after every PLAY. A catch that finds nothing repeats the lane's last hit. While the song stands still, a hit is
-// caught at once.
-//
-// The ring stands still while a slice repeats, so a long catch never writes over what it plays. Every seam is a
-// crossfade that ends where the new part begins, so a hit on the line keeps its attack.
+// caught at once. The ring stands still while a slice repeats, so it never writes over what it plays. A seam's
+// crossfade ends where the new part begins, so a hit on the line keeps its attack.
 namespace fx {
 namespace lane {
 namespace {
@@ -32,7 +30,7 @@ constexpr int last(const T (&)[N]) {
 const ParamDef kDefs[kParams] = {
     {"WET", 0, 1000, 1000, core::Display::Permille, core::kLive, nullptr},
     {"MODEL", 0, 0, 0, core::Display::List, 0, kModelNames},
-    {"SIZE", 0, last(kSizes), 3, core::Display::List, core::kLive, kSizes},   // rows of the lists, here and below
+    {"SIZE", 0, last(kSizes), 3, core::Display::List, core::kLive, kSizes},   // rows of the lists
     {"EVERY", 0, last(kEverys), 2, core::Display::List, 0, kEverys},
     {"LENGTH", 0, last(kLengths), 1, core::Display::List, core::kLive, kLengths},
     {"SPEED", 0, last(kSpeeds), AS_IT_IS, core::Display::List, 0, kSpeeds},
@@ -66,7 +64,7 @@ struct State {
     float markPeak, env, firstPeak;
     Head head, old;
     float lp[2];
-    float next;   // from the catch's start to the next repeat's
+    float next;   // from the catch's start
     int32_t at, end, len;   // since the catch's start, its whole length, the slice's
     int32_t xf, tail;   // samples left of the crossfade; of recording, once a slice is caught
     float beat, expect;   // where this block starts, and where the last one said it would
@@ -86,7 +84,7 @@ void start(void* p, void*, float sr) {
 
 DBOY_COLD Real real(const int16_t* v, int k) {
     if (k == TONE) return {expo(v[TONE], 300.0f, 20000.0f), In::Hz};
-    // in beats, for the page: a knob shows its list's word
+    // in beats, for the page
     return {k == SIZE         ? kSizeBeats[v[k]]
                 : k == EVERY  ? kEveryBeats[v[k]]
                 : k == LENGTH ? kLengthBeats[v[k]]
@@ -109,7 +107,7 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     s.set = true;
 }
 
-// as long as SIZE, or as much of it as was caught
+// SIZE, or as much of it as was caught
 float sliceOf(const State& s) { return fminf(s.size / s.beatsEach, (float)s.len); }
 
 bool fails(const State& s, uint16_t roll) { return (int)(core::mix32(roll * 0x9e3779b9u) % 1000u) >= s.luck; }
@@ -126,7 +124,7 @@ DBOY_COLD void begin(State& s, float beats) {
     s.next = (float)s.len;
 }
 
-// The next repeat, kFade samples ahead of its time
+// kFade samples ahead of its time
 DBOY_COLD void again(State& s) {
     s.oldDry = s.mode == FIRST;
     if (s.oldDry) {
@@ -382,7 +380,7 @@ float level(const void* p, int k) {
     return k == 0 && fails(s, (uint16_t)(s.rolls + 1)) ? 1.0f : 0.0f;
 }
 
-float cost(const int16_t* v) { return v[SPEED] == FALL || v[SPEED] == RISE ? 0.79f : 0.66f; }   // counted
+float cost(const int16_t* v) { return v[SPEED] == FALL || v[SPEED] == RISE ? 0.79f : 0.66f; }
 
 const Preset kPresets[] = {
     // WET, MODEL, SIZE, EVERY, LENGTH, SPEED, FADE, TONE, LUCK

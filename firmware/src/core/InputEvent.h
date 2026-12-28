@@ -14,12 +14,12 @@ enum class InputKind : uint8_t {
 };
 
 struct InputEvent {
-    uint32_t block;   // audio block count; the event applies at that block's start
-    uint16_t frame;   // sample inside the block, for lane keys that play
+    uint32_t block;   // the event applies at this audio block's start
+    uint16_t frame;   // for lane keys that play
     InputKind kind;
     uint8_t id;
     int8_t delta;
-    uint8_t pad[3] = {};   // explicit and zeroed: scripts are compared and hashed as bytes
+    uint8_t pad[3] = {};   // zeroed: scripts are compared and hashed as bytes
 };
 static_assert(sizeof(InputEvent) == 12, "a script is an array of these: keep the record small");
 

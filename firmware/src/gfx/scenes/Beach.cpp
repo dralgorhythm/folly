@@ -1,14 +1,9 @@
 // The sampler's scenes: a beach, and Fern on it (tools/art/beach.py).
-// SAMPLE: a hit lights the rocks where it reads, and Fern runs the stretch that plays.
-//   SAMPLE, GAIN   the rocks: how loud it is along its length, how tall they stand
-//   START, END   the two stakes
-//   PLAY      what lies at END: a ball (ONESHOT), a gate (GATED), a track of paws (LOOP)
-//   PITCH, FINE   the sun's height, its bars of cloud
-//   REVERSE   which way the light reads, and the pennants fly
-// FILTER:
-//   MODEL, CUTOFF, RESO, HPF   the wave, high where the sound comes through
-//   ENV AMT   the kite's height; the pale crest is where a hit throws the wave
-//   DRIVE     the campfire
+//   SAMPLE: a hit lights the rocks (SAMPLE, GAIN) where it reads, and Fern runs the stretch that plays, between two
+// stakes (START, END). At END lies PLAY: a ball (ONESHOT), a gate (GATED), a track of paws (LOOP). PITCH, FINE: the
+// sun's height, its bars of cloud. REVERSE: which way the light reads.
+//   FILTER: the wave is the curve (MODEL, CUTOFF, RESO, HPF), high where the sound comes through. ENV AMT: the kite's
+// height; the pale crest is where a hit throws the wave. DRIVE: the campfire.
 #include <string.h>
 
 #include "app/Params.h"
@@ -27,10 +22,10 @@ using app::cutHz;
 enum { SAMPLE, START, END, PLAY, PITCH, FINE, REVERSE, GAIN };   // PG_SMP's knobs (app/Params.cpp)
 enum { MODEL, CUTOFF, RESO, DRIVE, ENV, HPF, ENV2, WHEEL };   // PG_SFLT's (app::pageKnob)
 
-// As painted, in page pixels.
+// as painted, in page pixels
 constexpr int kHorizon = 222, kShallows = 300, kSand = 414;
 constexpr int kLeft = 80, kBar = 5, kRowW = kSampleBars * kBar;
-constexpr uint32_t kLazy = 100;   // ms: what moves less than two pixels in that long is drawn only that often
+constexpr uint32_t kLazy = 100;   // ms: what moves slowly is drawn only that often
 constexpr int kFine = Canvas::kFine;
 constexpr float kOctaves = 9.965784f;   // 20 Hz to 20 kHz, the page's width
 constexpr Figure kRuns[] = {{6, 2, 43, 21}, {52, 4, 43, 23}, {98, 3, 43, 23}, {144, 2, 43, 25}},
@@ -41,7 +36,7 @@ constexpr Figure kSunFig = {178, 33, 45, 45}, kKiteFig = {233, 34, 23, 33},
 constexpr Figure kLogs = {126, 97, 26, 7}, kTent = {160, 78, 41, 26}, kStake = {211, 81, 18, 43},
                  kBall = {234, 84, 8, 8}, kGate = {248, 82, 31, 22}, kPaw = {288, 87, 5, 5};
 constexpr Figure kHolds = {8, 137, 22, 39};
-constexpr int kHoldStep = 35, kWaits = 4, kUps = 3, kPulls = 2;   // the poses tools/art/beach.py paints
+constexpr int kHoldStep = 35, kWaits = 4, kUps = 3, kPulls = 2;
 // where each has the string: from its left, over its foot
 constexpr struct {
     int8_t x, up;
@@ -110,14 +105,12 @@ void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const float s = (float)v[START] / 127.0f, e0 = (float)v[END] / 127.0f, e = e0 > s + 0.004f ? e0 : s + 0.004f;
     const int xs = kLeft + nearest(s * (float)kRowW), xe = kLeft + nearest(e * (float)kRowW), from = left ? xe : xs,
               to = left ? xs : xe;
-    // LOOP. LOOP IN: that much is gone once, and the laps go back only to there
     const float once = v[PLAY] == 2 ? fminf(in.loopIn, 0.96f) : 0.0f;
     const int turnAt = from + nearest(once * (float)(to - from)), ls = left ? xs : turnAt, le = left ? turnAt : xe;
     const float ms =
         sampleMs(in.samples, v[SAMPLE]) * (e - s) / exp2f(((float)v[PITCH] + (float)v[FINE] * 0.01f) / 12.0f);
-    constexpr float kGlow = 460.0f;   // ms a place glows after it was read
+    constexpr float kGlow = 460.0f;
     const bool loops = v[PLAY] == 2 && in.sounding, reads = in.playing && ms > 0.0f;
-    // the rocks
     if (const int8_t* wave = sampleWave(in.samples, v[SAMPLE])) {
         int16_t *const up = gColumns.a, *const foot = gColumns.b;
         uint8_t* const pick = gColumns.pick;
@@ -183,7 +176,6 @@ void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     if (v[PLAY] == 0) stand(cv, cast, kBall, xe + 33, kSand, lane, kLit);
     else if (v[PLAY] == 1) stand(cv, cast, kGate, xe + 45, kSand, lane, kLit);
     else {
-        // as far apart on a short lap as on a long one
         const int span = 26 * (le - ls) / kRowW, paws = span > 4 ? span : 4;
         for (int k = 0; k <= paws; ++k) {
             const float a = kPi * (float)k / (float)paws;
@@ -197,7 +189,6 @@ void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
               kStake.y, 0x70c080, 0xc0f0b8, flip, 255, blows);
     cv.figure(left ? xe - kStake.w * kPx + 6 : xe - 6, kSand - kStake.h * kPx, kStake.w, kStake.h, cast, kStake.x,
               kStake.y, kRed, kGlint, flip, 255, blows);
-    // Fern: a hit sends her from stake to stake, whichever way the sample plays: REVERSE only turns her round
     const float far = (float)(le - ls), long_ = clampf(fabsf(far) * 3.0f, 500.0f, (float)Moves::kSlowMs - 100.0f),
                 gone = (float)in.moves.slow.ms / long_;
     const bool back = !(in.moves.slow.n & 1), runs = gone < 1.0f, faces = runs ? back : back != left;
@@ -232,10 +223,10 @@ void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float 
         const float cut = clampf(base * (1.0f + env * high * 6.0f), 20.0f, 18000.0f),
                     run = 2.0f * kPi * (float)(at % 3600u) / 3600.0f;
         const float block = rate > 0.0f ? 3.0f + 87.0f * rate : 0.0f;   // px: as wide as RATE holds a sample
-        // px: BITS' terraces, an edge where the wave rests, so that it always runs over one
+        // px: BITS' terraces, an edge where the wave rests
         const float tall = 6.0f + 40.0f * bits, edge = kRest - 0.5f * tall;
         int held = -1;
-        const int each = block > 0.0f ? 1 : kPx;   // px: straight between, too fine to be seen
+        const int each = block > 0.0f ? 1 : kPx;
         for (int s = 0; s <= kWidth; s += each) {
             const int b = block > 0.0f ? (int)((float)s / block) : s,
                       x = block > 0.0f ? nearest(((float)b + 0.5f) * block) : s;
@@ -267,12 +258,12 @@ void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float 
     auto shown = [&](float part) {
         for (int x = 0; x < kWidth; ++x) ys[x] = (int16_t)(kFoot * kFine - nearest((float)rise[x] * part));
     };
-    if (v[WHEEL] > 0) {   // where a keyboard's mod wheel, all the way up, opens it
+    if (v[WHEEL] > 0) {
         const float at = base;
         base *= exp2f(2.0f * (float)v[WHEEL] / 127.0f);
         wave(0.0f, 0.0f, 0);
         base = at;
-        shown(1.08f);   // clear of the crest: its first click shows
+        shown(1.08f);
         cv.line(0, ys, kWidth, kPx, mix(kFoam, kDeep, 110));
     }
     if (high > 0.0f) {
@@ -285,9 +276,8 @@ void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float 
     };
     comes(in.moves);
     shown(1.0f);
-    cv.line(0, ys, kWidth, 8, kFoam, kFoot, mix(lane, kShoal, 40), 255);   // the water in three tones
+    cv.line(0, ys, kWidth, 8, kFoam, kFoot, mix(lane, kShoal, 40), 255);
     wave(0.0f, 3.5f, slow.runMs);   // a hit throws only the crest
-    // in art pixels: still while the swell is small
     const auto step = [&](float part) {
         for (int x = 0; x < kWidth; ++x)
             ys[x] = (int16_t)(kFoot - nearest((float)rise[x] * part / (float)(kPx * kFine)) * kPx);
@@ -315,7 +305,6 @@ void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float 
                     nearest(255.0f * hit));
     }
     surf(cv, slow);
-    // the camp
     constexpr int kFireX = 330, kKiteFoot = 597;
     shade(cv, 40, 142, 40, 6);
     shade(cv, 154, 142, 28, 3);
@@ -329,7 +318,7 @@ void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float 
                 200 - 40 * i);
     stand(cv, cast, kFires[ms / 130 & 3], kFireX, kSand, lane, kLit, big);
     stand(cv, cast, kLogs, kFireX, kSand + 6, lane, kLit, 210);
-    for (int i = 0; i < 6; ++i) {   // sparks
+    for (int i = 0; i < 6; ++i) {
         const float up = (float)((ms + (uint32_t)i * 367u) % 2200u) / 2200.0f;
         if ((float)i < 6.0f * drive && ms)
             cv.fill(kFireX - 9 + nearest(18.0f * sinf(5.0f * up + (float)i * 2.0f)),
@@ -340,7 +329,6 @@ void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float 
     const bool doing = act.ms < 1800u, up = turn.live() || (doing && act.n % 3 == 1);
     const int wags = doing || turn.live() ? (int)((doing ? act.ms : in.turnMs) / 150u) & 1 : 0;
     stand(cv, cast, up ? kLooksUp[wags] : kLies[wags], 462, kSand + 9, lane, kLit);
-    // you fly the kite
     // 1 the string let all the way up, -1 hauled in
     const float does = act.n % 3 == 2 ? 1.0f
         : act.n % 6 == 3              ? -1.0f
@@ -358,7 +346,7 @@ void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float 
         nearest(108.0f * flies + (15.0f + 15.0f * flies) * swaying(ms, 2600, 1.2f) + 33.0f * hit +
                 24.0f * fabsf(turn.spring()));
     constexpr int kKnots = 20;
-    for (int i = 1; i <= kKnots; ++i) {   // the string
+    for (int i = 1; i <= kKnots; ++i) {
         const float u = (float)i / (float)kKnots;
         cv.fill(hx + nearest((float)(kx - hx) * u),
                 hy + nearest((float)(ky - hy) * u + 24.0f * (1.0f - hit) * sinf(kPi * u)), kPx, kPx, kFoam);

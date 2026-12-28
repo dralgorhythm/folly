@@ -1,8 +1,8 @@
 #ifndef __FX_MIXGRIT_H
 #define __FX_MIXGRIT_H
 
-// DRIVE, BITS and RATE on the whole mix: COLOUR's own, in stereo. A turn fades in over colour::kMove; one that comes
-// during a fade waits for it.
+// DRIVE, BITS and RATE on the whole mix: COLOUR's own, in stereo. A turn fades in over colour::kMove; one during a fade
+// waits for it.
 #include "engines/Colour.h"
 
 namespace fx {
@@ -18,9 +18,9 @@ class MixGrit {
         toMix_ = mix;
     }
     bool running() const { return drive_ | bits_ | rate_ | now_[0] | now_[1] | now_[2] || fade_.left; }
-    // in place; wetL, wetR: room for n samples
+    // wetL, wetR: room for n samples
     void process(float* l, float* r, float* wetL, float* wetR, int n, float sampleRate);
-    void reset();   // the next process() plays the knobs as they are, from silence
+    void reset();   // the next process() plays the knobs as they are
 
    private:
     int16_t drive_ = 0, bits_ = 0, rate_ = 0;

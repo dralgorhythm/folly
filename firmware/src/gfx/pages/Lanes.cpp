@@ -1,5 +1,5 @@
-// LANES: each lane is a window in the house's wall; a wire comes in from the left where MIDI IN plays it, and one goes
-// out to the right where it plays another machine. One that only plays the other machine has its shutters closed.
+// LANES: each lane is a window; a wire comes in from the left where MIDI IN plays it, one goes out to the right where
+// it plays another machine, and its shutters are closed if it only does that.
 #include "app/MidiMap.h"
 #include "app/Wires.h"
 #include "gfx/pages/Page.h"
@@ -30,7 +30,7 @@ void window(Canvas& cv, int y, uint32_t colour, int glow, bool shut) {
     cv.fill(kWindowX - 3, y + 1, kW + 6, kH + 6, kFrame);
     cv.fill(kWindowX, y + 4, kW, kH, kPane);
     if (glow) cv.fill(kWindowX, y + 4, kW, kH, colour, glow);
-    for (int leaf = 0; shut && leaf < 2; ++leaf) {   // a pair of shutters
+    for (int leaf = 0; shut && leaf < 2; ++leaf) {
         const int x = kWindowX + leaf * (kW - kLeaf);
         cv.fill(x, y + 4, kLeaf, kH, kShutter);
         for (int q = y + 8; q < y + kH; q += 6) cv.fill(x + 3, q, kLeaf - 6, 2, kSlat);

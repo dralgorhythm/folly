@@ -14,7 +14,7 @@ void Ui::findsTick() {
     finds_.tick(in, tp_, !quiet);
     const uint32_t now = clock_.nowMs();
     findsMode_.porch(finds_.across());
-    if (onFinds()) dirty();   // its water moves
+    if (onFinds()) dirty();
     if (onCredits()) {
         creditsMode_.tick(now);
         dirty();
@@ -33,7 +33,6 @@ void Ui::findsTick() {
         return;
     }
     if (const int r = finds_.tell(); r >= 0) {
-        // found in another place: the shore shows where
         if (onFinds() && findsMode_.inPlace() && kFindRows[r].place != kFindRows[findsMode_.picked()].place)
             findsMode_.entered(now);
         findsMode_.turnedUp(r, now, onFinds());

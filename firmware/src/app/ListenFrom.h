@@ -1,7 +1,7 @@
 #pragma once
-// The readings a mover can follow (app/Mover.h) as one list, for MOD's SOURCE knob. Save only the stored id, never the
-// place in this list: more slots or readings move the later entries. OFF; each world slot's; world zero's (bar
-// position, beat pulse, Energy); hit velocity, hit value; mod wheel and pressure; each lane's hits.
+// The readings a mover can follow (app/Mover.h) as one list, for MOD's SOURCE knob. Store only the id, never the place
+// here: more slots or readings move later entries. Order: OFF; each world slot's; world zero's (bar position, beat
+// pulse, Energy); hit velocity and value; mod wheel and pressure; each lane's hits.
 #include "app/Mover.h"
 #include "core/Capacity.h"
 #include "engines/Engine.h"

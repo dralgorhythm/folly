@@ -7,8 +7,8 @@
 
 namespace board {
 
-// In DTCM: zero-wait for the interrupts that stamp into it. .dtcm_bss is NOLOAD and zeroed at start-up, so the defaults
-// in Input.h are NOT loaded: init() must set every field whose default is not zero.
+// In DTCM: zero-wait for the interrupts. .dtcm_bss is zeroed at start-up, so the defaults in Input.h are NOT loaded:
+// init() must set every field whose default is not zero.
 __attribute__((section(".dtcm_bss"))) Input input;
 
 using app::Key;
@@ -51,7 +51,6 @@ static bool padWrite(int p, uint8_t reg, uint8_t* data, uint16_t n) {
     return HAL_I2C_Mem_Write(&hi2c3, kAddr[p], reg, I2C_MEMADD_SIZE_8BIT, data, n, 5) == HAL_OK;
 }
 
-// All inputs, pull-ups, interrupt on any change, INTA/INTB mirrored.
 bool Input::setupPad(int p) {
     uint8_t all[2] = {0xFF, 0xFF}, none[2] = {0, 0}, iocon = 0x40;   // ports A and B
     bool good = true;
@@ -70,22 +69,22 @@ void Input::init() {
     for (int p = 0; p < 3; ++p) {
         state_[p] = 0xFFFF;
         pending_[p] = 1;
-    }   // the Input.h defaults (see `input` above)
+    }   // not loaded: see `input` above
     for (int p = 0; p < 3; ++p) {
         const bool good = setupPad(p);
         ok_[p] = good;
         uint16_t s;
         if (good && readPad(p, s)) state_[p] = s;   // what is held at power-on is not a press
         pending_[p] = 0;
-        stamp_[p].take(0);   // an edge before init (MX_GPIO_Init unmasks the EXTI lines first) is not a wait to measure
+        stamp_[p].take(0);   // an edge before init: MX_GPIO_Init unmasks the EXTI lines first
     }
     const uint32_t at = knobLevels();
     for (int i = 0; i < kKnobs; ++i) {
         knobs_[i].start((uint8_t)(at >> (2 * i) & 3));
         detents_[i] = 0;
     }
-    // Twice APB1's clock (the prescaler is not 1). Its priority is below the audio render: the reader rides out the
-    // wait.
+    // Twice APB1's clock (the prescaler is not 1). Below the audio render in priority: the decoder tolerates late
+    // samples.
     TIM7->CR1 = 0;
     TIM7->PSC = 9;
     TIM7->ARR = 2u * HAL_RCC_GetPCLK1Freq() / (10u * 1000u * Knob::kHz) - 1u;
@@ -97,7 +96,8 @@ void Input::init() {
 
 bool Input::readPad(int pad, uint16_t& state, uint16_t* first) {
     if (!i2cReady(I2cBus::Keys)) return false;
-    uint8_t b[6];   // INTF, INTCAP and GPIO: the key that spoke first on each port, its port as it stood then, and now
+    // INTF, INTCAP and GPIO, ports A and B each: the key that changed first, the port as it stood then, and now
+    uint8_t b[6];
     // Reading INTCAP or GPIO also clears the expander's interrupt.
     if (HAL_I2C_Mem_Read(&hi2c3, kAddr[pad], MCP_INTFA, I2C_MEMADD_SIZE_8BIT, b, sizeof b, 3) != HAL_OK) return false;
     const auto pair = [&b](int i) { return (uint16_t)(b[i] | (b[i + 1] << 8)); };
@@ -106,15 +106,15 @@ bool Input::readPad(int pad, uint16_t& state, uint16_t* first) {
     return true;
 }
 
-// Tried again every kReviveMs: the pad must answer first, then it gets its whole set-up, as it may have lost it. state_
-// stays, so a key let go meanwhile is still released by the next read.
+// Once the pad answers it gets its whole set-up, as it may have lost it. state_ stays, so a key let go meanwhile is
+// still released by the next read.
 bool Input::revivePad(int p, uint32_t ms) {
     if (ms - lostAt_[p] < kReviveMs) return false;
     lostAt_[p] = ms;
     uint16_t s;
     if (!readPad(p, s) || !setupPad(p)) return false;
     ++recoveryStats.pads;
-    pending_[p] = 1;   // that read's keys were not taken, and it cleared the line: once more
+    pending_[p] = 1;   // that read cleared the line, and its keys were not taken: read again
     return ok_[p] = true;
 }
 
@@ -191,20 +191,19 @@ static bool lineLow(int pad) {   // by Input::Pad
     static const uint16_t kPin[] = {MX_X_INT_Pin, MX_A_INT_Pin, MX_B_INT_Pin};
     return !(kPort[pad]->IDR & kPin[pad]);
 }
-// the line says when a pad must be read: the sweep is only for a line that is stuck
+// only for a stuck line: else the line says when a pad must be read
 constexpr uint32_t kSweepMs = 250;
 
-// A press or a release for each key that differs from `s`.
 void Input::take(int p, uint16_t s, uint32_t at, uint32_t ms) {
     const uint16_t changed = (uint16_t)(s ^ state_[p]);
     if (!changed) return;
     state_[p] = s;
     activityMs_ = changedMs_[p] = ms;
-    constexpr int kPortPins = 16;   // both halves of an expander
+    constexpr int kPortPins = 16;   // both ports
     for (int b = 0; b < kPortPins; ++b) {
         if (!((changed >> b) & 1)) continue;
         const bool down = !((s >> b) & 1);   // active low
-        if (dark_) {   // this press wakes the screen and nothing else (nor does its release)
+        if (dark_) {   // this press only wakes the screen; its release does nothing either
             if (down) wakeAsked_ = true;
             continue;
         }
@@ -247,9 +246,8 @@ void Input::collect() {
             lostAt_[p] = ms;
             continue;
         }
-        // A key tapped during a long pass (a song loading) is up again by now: taken as the pad stood when it spoke,
-        // then as it stands. Only then: a read that comes soon finds the key still down, and an edge just after a
-        // change is that key's bounce.
+        // A key tapped during a long pass is up again by now: take the pad as it stood at the interrupt, then as it is.
+        // Not after a short wait: the key is then still down, and an edge soon after a change is its bounce.
         const uint32_t waited = (now - at) / (SystemCoreClock / 1000u);
         if (waited < kBounceMs || (int32_t)(ms - waited - changedMs_[p]) < (int32_t)kBounceMs) first = s;
         line_[p].read(first != state_[p] || s != first, lineLow(p));

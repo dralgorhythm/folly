@@ -24,11 +24,11 @@ at once (4.3 MB: the one that plays, the next slot's, the waiting song's).
 <!-- tools/mem_ratchet.py reads this table: region, floor (free bytes, or -), growth per PR (bytes). -->
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
-| FLASH | 20480 | 8192 | 20 KB are never spent, so that a card build links: `DBOY_BOARD_SESSION` with `DBOY_SEQ_CYCLES` needs 13.6 KB more than a player's build (counted 2026-12-26), and the other 6.4 KB are for a card's new runs: `tools/staged_build.sh` fails when 1 KB of them is left. A kernel is about 3 KB. While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off. |
-| RAM_D1 | 8192 | 30720 | 8 KB floor: above it lies code (`platform/d1_code.ld`): the sound's (MODAL, STRING, METAL and GRAIN, 29 KB, which give back 11 KB of flash; DRUM, TONE, SPRING, CRUSH, AMP, ICE and the master's drive, 23 KB, which give back 11 more, and ROOM, a lane's DELAY and the movers, 15 KB, which a dear block waited for longest, `platform/d1_more.ld`). UNDO, the knobs' marks and a knob's turn, which run with the sound held, left it for flash. (What the internal memories hold of the packed part is the heap's again in steps of 16 KB: taking more than 10 KB out of ITCM and these together costs the samples one.) When something needs the room more, take a file out of that list; `app::Sequencer` (29 KB, the note queue; 450 B of it are THIN's: the last sixteen hits of each lane a World plays, and a cut a lane, `app/Thin.h`) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM. So are the rows that name each knob and its limits and what an engine, an effect and a World is (`.tables`, 12 KB with every one of them on), which flash holds packed. What the pages remember from one picture to the next (27 KB: `gfx/`, and the panel's tiles) lies at the start of the SDRAM instead (`.sdram_bss`): a page pays at most 0.1 ms a picture for it (modelled, 47 pages), and the samples 27 KB |
-| DTCMRAM | 8192 | 4096 | 8 KB floor; `audio::EngineLanes` (21 KB, the patches every sounding voice reads), `fx::lane::LaneRack` (11.6 KB, what the lanes' effects remember) and the 16 KB stack are here |
+| FLASH | 20480 | 8192 | Keeps a card build linking: `DBOY_BOARD_SESSION` with `DBOY_SEQ_CYCLES` needs 13.6 KB more than a player's build (counted 2026-12-26), and the rest is for a card's new runs (`tools/staged_build.sh` fails under 1 KB). Within 10 KB of the floor, a PR that adds flash trims the same, unless the integrator signs off. |
+| RAM_D1 | 8192 | 30720 | Above the floor lies code of the sound's (`platform/d1_code.ld`, `d1_more.ld`), which flash then holds packed, at about half. When something needs the room more, take a file out of those lists; RAM_D3's row says what that costs the samples. `app::Sequencer` (29 KB) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM. So are the tables that name each knob, engine, effect and World (`.tables`, 12 KB), which flash holds packed. What pages remember between pictures (27 KB) lies in SDRAM instead (`.sdram_bss`): at most 0.1 ms a picture (modelled, 47 pages) |
+| DTCMRAM | 8192 | 4096 | `audio::EngineLanes` (21 KB, the patches every sounding voice reads), `fx::lane::LaneRack` (11.6 KB, what the lanes' effects remember) and the 16 KB stack |
 | RAM_D2 | - | - | PRISM's and FM's code (`platform/d2_code.ld`): what they grow by must fit in what is left. In a build with `DBOY_DEBUG_HOOK` the debug mailbox (19.3 KB) instead |
-| RAM_D3 | - | - | its first 2 KB are not cached, for transfers. The rest holds the code of COLOUR, TAPE and three Worlds (13.8 of 14 KB, `platform/d3_code.ld`). (What is copied on stands 0.7 KB over a step of 16 KB: more than that taken out of ITCM and RAM_D1 to D3 costs the samples 16 KB, and `tools/sample_room.py` fails.) Longer tails and more voices, which had an eye on both, stay in SDRAM |
+| RAM_D3 | - | - | its first 2 KB are not cached, for transfers. The rest: the code of COLOUR, TAPE and three Worlds (13.8 of 14 KB, `platform/d3_code.ld`). What is copied on stands 0.7 KB over a step of 16 KB, so taking more than that out of ITCM and RAM_D1 to D3 costs the samples 16 KB, and `tools/sample_room.py` fails |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
 
 What takes SDRAM, each once at start-up (the heap never frees and is sealed after it, `memory/SdramHeap.h`); the samples' room gates the sum:
@@ -312,31 +312,32 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 ## Kernel ceilings
 
 Absolute limits on peak rows, because a peak can creep inside the 3% a change may take. A kernel over its ceiling fails, whatever its row says.
+A ceiling is the count when it was set plus 3%, unless its row says otherwise.
 
 | Kernel | Ceiling | Why |
 |---|---|---|
-| seq.step | 17032 | The sequencer's worst block: count plus 3% |
-| seq.step.fill | 28381 | The FILL peak: count plus 3% |
-| seq.step.fill.chord | 30949 | The FILL peak with every lane following a chord that is not the one its notes were written over: count plus 3% |
-| seq.step.thin | 21455 | Ten lanes' cuts are worked out a lane a block, at PLAY and on a new Ground too (all in one block: 84,798): count plus 3% |
-| seq.step.fill.thin | 30899 | THIN's cuts at the FILL peak: count plus 3% |
-| stress.step | 170049 | The whole instrument at the step where ten notes start, prebuild on time: count plus 3% |
-| stress.movers | 177781 | Forty movers at work must fit in a block of their own (180,000): count plus 3% |
-| stress.step.late | 177664 | The bound the governor must assume (no prebuild): count plus 3% |
-| stress.voices | 168350 | The most a full voice pool may cost once the governor has taken every rung: count plus 3% |
-| stress.kit | 157638 | A kit change on the busiest step, so a landing stays near the step it lands on: count plus 3% |
-| stress.songkit | 177912 | A kit change written into a song lands on downbeats, so it stays near the downbeat it lands on: count plus 3% |
-| stress.song | 170014 | A song that comes in on a downbeat stays near the scene's own worst step: count plus 3% |
-| stress.card | 173919 | A card on every lane (a dealt song lands them on downbeats), so a landing stays near the downbeat it lands on: count plus 3% |
-| stress.knobs | 205130 | As many knobs as a song can hold, all moving, on the busiest step: count plus 3% |
-| stress.pedal | 266036 | A pedal's move is followed one lane a block and never on a step line: count plus 3% |
-| hold.longest | 15422 | What the longest hold adds to a block has to fit beside the block's own work (shipped songs peak at 72%): count plus 3% |
+| seq.step | 17032 | The sequencer's worst block |
+| seq.step.fill | 28381 | The FILL peak |
+| seq.step.fill.chord | 30949 | The FILL peak with every lane following a chord that is not the one its notes were written over |
+| seq.step.thin | 21455 | Ten lanes' cuts are worked out a lane a block, at PLAY and on a new Ground too (all in one block: 84,798) |
+| seq.step.fill.thin | 30899 | THIN's cuts at the FILL peak |
+| stress.step | 170049 | The whole instrument at the step where ten notes start, prebuild on time |
+| stress.movers | 177781 | Forty movers at work must fit in a block of their own (180,000) |
+| stress.step.late | 177664 | The bound the governor must assume (no prebuild) |
+| stress.voices | 168350 | The most a full voice pool may cost once the governor has taken every rung |
+| stress.kit | 157638 | A kit change on the busiest step, so a landing stays near the step it lands on |
+| stress.songkit | 177912 | A kit change written into a song lands on downbeats, so it stays near the downbeat it lands on |
+| stress.song | 170014 | A song that comes in on a downbeat stays near the scene's own worst step |
+| stress.card | 173919 | A card on every lane (a dealt song lands them on downbeats), so a landing stays near the downbeat it lands on |
+| stress.knobs | 205130 | As many knobs as a song can hold, all moving, on the busiest step |
+| stress.pedal | 266036 | A pedal's move is followed one lane a block and never on a step line |
+| hold.longest | 15422 | What the longest hold adds to a block has to fit beside the block's own work (shipped songs peak at 72%) |
 | hold.pedal | 22900 | It comes at every pass, so it must fit beside any block but the very dearest: count plus 1% (twelve more values in a lane's colour and the mix's settings) |
-| stress.retune | 205891 | Every lane's sound changing at once on the dearest engine: count plus 3% |
+| stress.retune | 205891 | Every lane's sound changing at once on the dearest engine |
 | engine.compile | 1933 | One per cent of a block: ten lanes can change in one. An engine that needs more takes `kDearCompile` |
 | engine.compile.dear | 13531 | Seven per cent of a block, one lane a block |
-| fx.chorus | 3944 | LFO and glides stay at control rate: count plus 3% |
-| fx.duck | 826 | The envelope stays in straight pieces of 16: count plus 3% |
+| fx.chorus | 3944 | LFO and glides stay at control rate |
+| fx.duck | 826 | The envelope stays in straight pieces of 16 |
 
 ## Not gated
 

@@ -3,11 +3,9 @@
 
 // The values each sound plays with.
 //   base  the project's sounds and effects, written by the main loop. A knob is one aligned int16 store, which is
-//   atomic; anything wider is
-//         written under an AudioHold.
+//         atomic; anything wider is written under an AudioHold.
 //   eff   base with the overlays laid on: a trial sound, a step's locks, effects the Ground switched off. Written only
-//   by the audio interrupt.
-//         The patch path reads eff, never base. What a listen adds comes last, over eff (`ModIn`).
+//         by the audio interrupt. The patch path reads eff, never base. What a listen adds comes last (`ModIn`).
 // recompose() copies what changed from base to eff once a block and sets a dirty bit per changed 32-bit word.
 // generation() moves whenever a sound's patch would differ, so a patch built in the main loop can be checked before
 // use. Header-only, to inline into the interrupt's code in ITCM.
@@ -26,10 +24,10 @@ namespace audio {
 class Resolver {
    public:
     static constexpr int kSounds = app::kSounds;
-    // a sound's table, in the words recompose compares
+    // the words recompose compares
     static constexpr int kWords = (int)(sizeof(sounds::Table) / 4);
     static_assert(sizeof(sounds::Table) % 4 == 0, "a sound is whole words");
-    // The words with dirty bits: head (engine, preset, voices), engine params, COLOUR
+    // with dirty bits: head (engine, preset, voices), engine params, COLOUR
     static constexpr int kWatched = (int)(offsetof(sounds::Table, movers) / 4);
     static_assert(kWatched <= 64, "a sound's dirty bits fit one uint64_t");
     static constexpr int kColourWord = (int)(offsetof(sounds::Table, colour) / 4);
@@ -37,9 +35,8 @@ class Resolver {
                       offsetof(sounds::Table, params) < offsetof(sounds::Table, colour) &&
                       offsetof(sounds::Table, colour) < offsetof(sounds::Table, movers),
                   "the watched words are the head, params and COLOUR");
-    // dirty bits of COLOUR's words
     static constexpr uint64_t kColourWords = (~0ull >> (64 - kWatched)) & ~(~0ull >> (64 - kColourWord));
-    static constexpr int kParamWord = (int)(offsetof(sounds::Table, params) / 4);   // the engine's params: up to COLOUR
+    static constexpr int kParamWord = (int)(offsetof(sounds::Table, params) / 4);   // up to COLOUR
 
     void bind(const app::Project& pj) {
         base_ = sounds::tables(pj);
@@ -114,10 +111,10 @@ class Resolver {
                 --patches;
                 turn_ = s + 1 < kSounds ? s + 1 : 0;
             }
-            // two 32-bit halves: 64-bit shifts are slow here
+            // 64-bit shifts are slow here
             const uint64_t d = take<0>(b, e) | (uint64_t)take<32>(b, e) << 32;
             dirty_[s] = d;
-            if (d & kColourWords) fxMoved_ = true;   // a send may have moved
+            if (d & kColourWords) fxMoved_ = true;
             if (d & ~kColourWords) gen_[s] = gen_[s] + 1;   // COLOUR is not in the patch
             changed |= 1u << s;
         }
@@ -127,7 +124,7 @@ class Resolver {
     void lookFx() { lookFx_ = true; }
     void still() {
         for (uint64_t& d : dirty_) d = 0;
-    }   // the last recompose's changes are handled
+    }
     void stand() { lookFx_ = false; }   // no recompose this block: fx() stays as it was
     // The sounds whose movers or lane effects changed
     uint32_t takeRest() {
@@ -149,12 +146,11 @@ class Resolver {
     uint64_t dirty(int sound) const { return dirty_[sound]; }
     uint32_t dirtyColour(int sound) const {
         uint32_t m = 0;
-        // two values a word
         for (uint64_t t = (dirty_[sound] & kColourWords) >> kColourWord; t; t &= t - 1)
             m |= 3u << (2 * __builtin_ctzll(t));
         return m;
     }
-    // ---- any thread: read it before and after reading what you build from
+    // ---- any thread: read it before and after what you build from
     uint32_t generation(int sound) const { return gen_[sound]; }
 
     // `out`: eff with a note's locks laid on. Keys that are not engine params are skipped.
@@ -200,7 +196,7 @@ class Resolver {
         fxHeld_ = 0;
         fxMoved_ = true;
     }
-    // ---- locks on the lane's own effects
+    // ---- the lane's own effects
     uint32_t takeSlotsTouched() {
         const uint32_t t = slotsTouched_;
         slotsTouched_ = 0;
@@ -222,7 +218,7 @@ class Resolver {
         colourTouched_ = 0;
         return t;
     }
-    // A sound's COLOUR with its locks laid on. `laid`: the locked parameters, a bit per colour::Param.
+    // `laid`: the locked parameters, a bit per colour::Param.
     const int16_t* colour(int sound, uint32_t* laid = nullptr) {
         uint32_t bits = 0;
         for (int l = 0; l < app::kLanes; ++l) {
@@ -246,7 +242,7 @@ class Resolver {
         fxOff_ = off;
         fxMoved_ = true;
     }
-    // The effects as they play this block, composed again only when something moved
+    // Composed again only when something moved
     const app::FxSettings& fx() {
         if (!fxMoved_ && (!lookFx_ || sameFx(fxSeen_, *fxBase_))) return fxEff_;
         fxMoved_ = false;
@@ -267,7 +263,7 @@ class Resolver {
         memcpy(&w, p, 4);
         return w;
     }
-    // nearly always equal, so no early exit: that costs a branch a word
+    // nearly always equal, so no early exit
     static bool sameFx(const app::FxSettings& a, const app::FxSettings& b) {
         // the last word is read from the end: the values are 2 bytes
         constexpr int kFxLast = (int)sizeof(app::FxSettings) - 4;
@@ -279,7 +275,7 @@ class Resolver {
         return !(any | (wordAt(x + kFxLast) ^ wordAt(y + kFxLast)));
     }
     void layFxLocks() {
-        // In lane order: where two lanes lock one parameter, the higher lane wins.
+        // Where two lanes lock one parameter, the higher lane wins.
         for (int l = 0; l < app::kLanes; ++l) {
             const FxSet& o = fxSet_[l];
             if (!o.on) continue;
@@ -313,7 +309,7 @@ class Resolver {
             }
         return d;
     }
-    static bool paramsMoved(const Word* b, const Word* e) {   // params changed and the head did not
+    static bool paramsMoved(const Word* b, const Word* e) {   // and the head did not
         uint32_t head = 0, params = 0;
         for (int w = 0; w < kParamWord; ++w) head |= b[w] ^ e[w];
         for (int w = kParamWord; w < kColourWord; ++w) params |= b[w] ^ e[w];
@@ -345,17 +341,17 @@ class Resolver {
     }
     static_assert(offsetof(app::Project, sounds) % 4 == 0, "the project's sounds start on a word");
     const sounds::Table* base_ = nullptr;
-    // Where each sound is read from: the project's table or a trial's. One pointer each, never null after bind(),
-    // because moved() reads it in the main loop while the interrupt may end a trial: read it once.
+    // Where each sound is read from: the project's table or a trial's. Never null after bind(). moved() reads it in the
+    // main loop while the interrupt may end a trial: read it once.
     const sounds::Table* from_[kSounds] = {};
     int over_ = kNoSound;   // the interrupt's own: the sound on trial
     alignas(4) sounds::Table eff_[kSounds];
     uint64_t dirty_[kSounds] = {};
     volatile uint32_t gen_[kSounds] = {};
-    int turn_ = 0;   // the sound recompose starts from
+    int turn_ = 0;
     bool waiting_ = false;
     uint32_t rest_ = 0;
-    int lookTurn_ = 0;   // the sound inTurn() names next
+    int lookTurn_ = 0;
     bool lookAll_ = true;
     bool lookFx_ = true;
     struct FxSet {
@@ -382,7 +378,7 @@ class Resolver {
     uint8_t fxOff_ = 0;
     uint32_t made_ = 0;
     bool fxMoved_ = true;
-    app::FxSettings fxSeen_;   // base when fx() last composed
+    app::FxSettings fxSeen_;
     app::FxSettings fxEff_;
 };
 

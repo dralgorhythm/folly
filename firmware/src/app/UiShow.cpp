@@ -2,9 +2,8 @@
 #include "app/Toasts.h"
 #include "app/Ui.h"
 
-// The show: the demo plays its own song round and round. The player's song waits in the card's draft with their cards,
-// page and throws beside it, UNDO looks at nothing, and nothing is kept on the card, so all of it is there again at the
-// first touch.
+// The show: the demo plays its own song round and round. The player's song waits in the card's draft, their cards, page
+// and throws in show_; UNDO is off and nothing is written to the card, so the first touch brings it all back.
 namespace app {
 
 void Ui::playShow() {
@@ -20,8 +19,7 @@ bool Ui::startShow() {
         say(Toast::LetGoOfTemp);
         return false;
     }
-    // (a key held now would be let go inside the show, a change still on its way would land in it: both are over in a
-    // moment)
+    // a held key would be let go inside the show, and a pending change would land in it: both pass in a moment
     const bool held = ps.shift || holds_.knobDown || recHeld_ || handDown_ || muteDown_ || fxDown_ || deckDown_ ||
         infoDown_ || groundsHeld() || ps.held.on;
     if (held || kitPending(tp_.kit) || tp_.songKit.on || take_.count() || tp_.draft.n || fillHold_ != FH_NONE) {
@@ -30,7 +28,7 @@ bool Ui::startShow() {
     }
 
     const uint32_t now = clock_.nowMs();
-    keepAt_ = now - kKeepMs;   // what the player has goes to the card first
+    keepAt_ = now - kKeepMs;   // first the player's work goes to the card
     keepWork(now);
     undo_.finish();
     engine_.quiet();
@@ -78,14 +76,14 @@ void Ui::showPlays() {
     tp_.playing = 1;   // last: the sequencer starts on this
 }
 
-// Every pass: the times round, and the page to look at, HOME and the Worlds that play in turn.
+// Every pass: counts the rounds and turns the page, between HOME and the Worlds.
 void Ui::showTick() {
     if (show_.waits) {   // its drums may be on the card (DemoSet.cpp)
         constexpr uint32_t kWaitMs = 4000;
         if (!card_.songReady() && clock_.nowMs() - show_.since < kWaitMs) return;
         showPlays();
     }
-    // PLAY counts one
+    // PLAY counts as one
     if (tp_.songRound != show_.round) {
         show_.round = tp_.songRound;
         ++show_.starts;
@@ -98,7 +96,7 @@ void Ui::showTick() {
     show_.page = page;
     int lane = -1;
     for (int l = 0; page % 2 && l < kLanes; ++l)   // every other page is a World's
-        // the two slots in turn
+        // slots 0 and 1 in turn
         if (heardFrom(pattern().lanes[l]) == SRC_WORLD && pattern().lanes[l].world == page / 2) {
             lane = l;
             break;
@@ -137,7 +135,7 @@ void Ui::endShow() {
     dirty();
 }
 
-// True: `input` is the show's, and the panel must do nothing with it.
+// True: the show took `input`, and the panel must ignore it.
 bool Ui::showTook(int input, bool down) {
     constexpr uint32_t kTurnRestMs = 300;   // a knob still turning is the turn that ended it
     const uint32_t now = clock_.nowMs();

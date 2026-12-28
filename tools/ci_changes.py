@@ -1,25 +1,27 @@
 #!/usr/bin/env python3
 """Which jobs of .github/workflows/ci.yml a change needs, as key=value lines for $GITHUB_OUTPUT.
 
-    tools/ci_changes.py EVENT           pull_request or push: what HEAD changes on top of HEAD^1. Any other event: everything
+    tools/ci_changes.py EVENT           pull_request or push: what HEAD changes on top of HEAD^1. Any other event:
+                                        everything
     tools/ci_changes.py --self-test     (a ctest)
 
-parts   the parts of tools/check_all.sh: [] when only docs changed. Never narrower: a change in one file moves other areas' float renders.
-arm     the firmware: an input of its image, or of what is measured on it, changed
-web     the WASM build and the site: an input changed; on a pull request, only when it edits the web build itself
+parts   the parts of tools/check_all.sh: [] when only docs changed. Never narrower: one file moves other areas' renders
+arm     an input of the firmware image, or of what is measured on it, changed
+web     an input of the WASM build or the site changed; on a pull request, only when it edits the web build itself
 """
 import json, re, subprocess, sys
 
-# Read by people and agents only: a change to nothing else stops at the doc checks.
+# Read by people and agents only: a change to nothing else stops at the doc checks,
 DOCS = re.compile(r"^(research/|\.claude/|docs/|LICENSE)|\.md$")
-# ...except the docs the checks read. first_time plays the manual's chapters.
+# except the docs the checks read. first_time plays the manual's chapters.
 GATED = ("docs/LEDGER.md", "docs/CONTROLS.md", "docs/KEYMAP.md", "docs/keymap.html", "docs/SCREENS.md", "docs/INSTALL.txt", "docs/VERSION.txt", "web/manual/manual.md")
 
-CI = [".github/workflows/ci.yml", "tools/ci_changes.py", "tools/ci_apt.sh"]   # every job runs again when CI itself changes
+# every job runs again when CI itself changes
+CI = [".github/workflows/ci.yml", "tools/ci_changes.py", "tools/ci_apt.sh"]
 # What each costly job builds or reads. "!" drops a path under an earlier entry.
 JOBS = {
     "arm": ["firmware", "docs/LEDGER.md", "tools/mem_ratchet.py", "tools/mem_owners.py", "tools/qemu_kernels.py", "tools/itcm_cover.py", "tools/boot_check.py", "tools/stack_check.py", "tools/sample_room.py", "tools/pack_image.py", "tools/squeeze.cpp", "tools/staged_build.sh", "tools/gen_itcm.py", "tools/slice_report.py", "tests/qemu",
-            # what a Starter and a card kit cost is measured on the ARM build
+            # a Starter's and a card kit's cost is measured on the ARM build
             "tools/board_cost.py", "content/kits/card.json", "content/kits/factory.json", "content/deck/cards.json", "content/phrases/factory.json", "content/engines/presets.json"],
     "web": ["web", "firmware/src", "!firmware/src/board", "!firmware/src/codec",
              "!firmware/src/main.cpp", "!firmware/src/board.cpp", "firmware/dsp",

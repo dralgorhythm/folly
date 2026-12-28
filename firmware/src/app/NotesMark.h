@@ -3,9 +3,9 @@
 
 #include "app/ProjectMark.h"
 
-// A fingerprint of what the player writes: steps, a changed phrase, the Ground's chords, the song's slots and what was
-// recorded over them. Left out: knobs, mutes, tempo, and which sound, phrase or World a lane plays. A firmware tape
-// whose mark has not moved is still that tape. Only this decides which side a thing is on.
+// A fingerprint of what the player writes: steps, changed phrases, chords, the song's slots and what was recorded over
+// them. Left out: knobs, mutes, tempo, and which sound, phrase or World a lane plays. A firmware tape whose mark has
+// not moved is still that tape. Only this decides which side a thing is on.
 namespace app {
 
 inline uint32_t notesMark(const v10::Project& pj) {

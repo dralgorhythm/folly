@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """preview.py WORLD CANDIDATE.png OUT_PREFIX [--render tests/build/render_screens]
 
-Bakes CANDIDATE.png through tools/bake_backdrop.py (its refusals are the format's rules), swaps it in for the WORLD's test backdrop
-(tests/board/backdrops/WORLD.nbd, restored after), and draws the WORLD page with the firmware's own raster (render_screens, state
-world_WORLD). Writes OUT_PREFIX.nbd and OUT_PREFIX_device.png: what the board shows, live marks and frame included."""
+Bakes CANDIDATE.png (tools/bake_backdrop.py), swaps it in for tests/board/backdrops/WORLD.nbd, restored after, and draws
+the WORLD page with the firmware's own raster (render_screens, state world_WORLD). Writes OUT_PREFIX.nbd and
+OUT_PREFIX_device.png: what the board shows.
+"""
 import argparse, os, shutil, subprocess, sys, tempfile
 from PIL import Image
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))

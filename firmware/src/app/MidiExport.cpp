@@ -15,7 +15,7 @@ namespace {
 
 constexpr double kRate = 44100.0;
 constexpr int kBlock = 512;
-constexpr uint32_t kMostSeconds = 4 * 3600;   // for a song that would not end
+constexpr uint32_t kMostSeconds = 4 * 3600;   // if a song would not end
 
 struct Counter : ByteSink {
     uint32_t bytes = 0;
@@ -61,8 +61,7 @@ void* gTransport = nullptr;
 void* gCollector = nullptr;
 bool gTooMany = false;
 
-// A stretch for each run at one tempo (a ramp makes one every second step), its start in samples and in the file's
-// ticks.
+// A run at one tempo (a ramp makes one every second step): its start in samples and in file ticks.
 struct Stretch {
     uint64_t sample;
     uint32_t tick;
@@ -87,7 +86,6 @@ struct TempoMap {
         return s[i].tick + (uint32_t)((double)(sample - s[i].sample) * (kMidiPpq * s[i].bpm / (60.0 * kRate)) + 0.5);
     }
 };
-// `song`: a Ground, or the row once through (kRowSong).
 TempoMap* gMap = nullptr;   // 33 KB, taken once
 const TempoMap& tempoMap(const Project& pj, int song) {
     TempoMap& m = *gMap;
@@ -115,7 +113,7 @@ class Collector : public NoteSink {
         int vel = (int)(n.vel01 * 127.0f + 0.5f);
         vel = vel < 1 ? 1 : vel > 127 ? 127 : vel;
         const uint64_t at = base + (uint64_t)offset;
-        for (int i = 0; i < kHeld; ++i)   // the same note again: it ends first
+        for (int i = 0; i < kHeld; ++i)   // the same note again: end it first
             if (heldLane_[i] == n.lane && heldNote_[i] == (uint8_t)note) end(i, at);
         const uint32_t tick = ticks(at);
         add(n.lane, 0x90, note, vel, tick);
@@ -162,7 +160,7 @@ class Collector : public NoteSink {
     uint32_t heldOn_[kHeld] = {}, heldGen_[kHeld] = {}, gen_ = 0;
 };
 
-// The same run each time: the sequencer starts from its own seed, on a transport of its own.
+// The same result each time: the sequencer has its own seed and a transport of its own.
 bool collect(Project& pj, int song, uint64_t len, Collector& c) {
     Transport& tp = *new (gTransport) Transport;   // some 4 KB: not on the main loop's stack
     if (song == kRowSong) {
@@ -187,15 +185,14 @@ bool collect(Project& pj, int song, uint64_t len, Collector& c) {
         seq->process(kBlock, 0);
         at += kBlock;
     }
-    seq->process(kBlock, 0);   // stopped: a song leaves the project as it found it
+    seq->process(kBlock, 0);   // stopping lets a song put the project back
     c.endAll(at);
     return !c.full;
 }
 
-// `end`: the track's last tick.
 bool laneEvents(const Project& pj, const Collector& c, int lane, uint32_t end, ByteSink& o) {
     const int out = channelOut(pj, lane);
-    const uint8_t ch = (uint8_t)(out ? out - 1 : lane);   // MIDI off: in the file all the same
+    const uint8_t ch = (uint8_t)(out ? out - 1 : lane);   // MIDI off: still in the file
     uint32_t last = 0;
     bool ok = true;
     for (int i = 0; i < c.count && ok; ++i) {
@@ -232,14 +229,14 @@ bool writeSongMidi(Project& pj, int song, const SampleLib* lib, ByteSink& out) {
         gTooMany = true;
         return false;
     }
-    const uint32_t end = map.ticks;   // rests and all: a track ends where the song does
+    const uint32_t end = map.ticks;   // rests and all, so every track ends with the song
     int tracks = 1;
     for (int l = 0; l < kLanes; ++l) tracks += c.notes[l] ? 1 : 0;
 
     bool ok =
         out.write("MThd", 4) && be32(out, 6) && be16(out, 1) && be16(out, (uint32_t)tracks) && be16(out, kMidiPpq);
     Counter head;
-    const auto tempoTrack = [&](ByteSink& o) {   // the name, 4/4, then a tempo a stretch
+    const auto tempoTrack = [&](ByteSink& o) {   // the name, 4/4, then each tempo
         static const uint8_t kFourFour[] = {0x00, 0xFF, 0x58, 0x04, 0x04, 0x02, 0x18, 0x08},
                              kEnd[] = {0x00, 0xFF, 0x2F, 0x00};
         bool good = text(o, 0x03, pj.name) && o.write(kFourFour, sizeof kFourFour);

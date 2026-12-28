@@ -22,7 +22,7 @@ class LaneScope {
     ~LaneScope() { delete[] ring_; }
 
     // ---- main loop
-    void ask();   // runs for kRest more. After a rest it starts from silence
+    void ask();   // runs for kRest more; after a rest it starts from silence
     // the lane's own trim, as many sounds run over full scale before it
     void level(int i, float gain) { gain_[i] = gain; }
     const int16_t* ring(int i, int& head) const {
@@ -34,7 +34,7 @@ class LaneScope {
     // ---- audio interrupt
     bool running(int n);   // once a block, before the rest
     void take(int i, const float* l, const float* r, int n);   // n: even
-    void close(int n);   // the rings not taken get silence; on to the next stretch
+    void close(int n);   // the rings not taken get silence
 
    private:
     static constexpr float kRest = 0.5f, kFall = 0.13f;   // seconds: from the last look; to 1/e (20 dB in 0.3 s)
@@ -44,7 +44,7 @@ class LaneScope {
     volatile int head_ = 0;
     int left_ = 0;
     float keep_ = 0.0f;
-    uint32_t taken_ = 0;   // a bit per ring written in this stretch
+    uint32_t taken_ = 0;   // a bit per ring
     uint16_t quiet_[kRings] = {};   // samples of silence at its end, up to kSamples: then nothing is left to write
     volatile float gain_[kRings];   // ask() starts them at 1
     volatile float loud_[kRings] = {};

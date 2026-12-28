@@ -27,7 +27,7 @@ class NearField {
             if (spot_[k].row == row) return k;
         return -1;
     }
-    int placeIn(int v) const { return (v * (n_ - 1) + kSpan / 2) / kSpan; }   // 0..count()-1
+    int placeIn(int v) const { return (v * (n_ - 1) + kSpan / 2) / kSpan; }
     // bright(row) and length(row): 1..255, 0 for no place
     template <class B, class L>
     void build(int n, B bright, L length) {
@@ -62,7 +62,7 @@ class NearField {
             const int32_t along = 2 * dir * (axis == Bright ? spot_[k].x - c.x : spot_[k].y - c.y);
             if (along <= 0) continue;
             const int32_t more = far(spot_[k], px_, py_) - far(c, px_, py_);   // never below 0: c is the nearest
-            // equally near: the first on the list
+            // a tie goes to the first on the list
             int32_t t = more / along + (k < held_ && more % along == 0 ? 0 : 1);
             if (t < 1) t = 1;
             if (t < best) best = t;
@@ -90,7 +90,6 @@ class NearField {
             if (far(spot_[k], x, y) < far(spot_[at], x, y)) at = k;
         return at;
     }
-    // values 1..255 become ranks over 0..kSpan
     void rank(int16_t NearSpot::*v) {
         uint16_t before[256] = {};
         for (int k = 0; k < n_; ++k) ++before[spot_[k].*v];
@@ -108,7 +107,7 @@ class NearField {
 
     NearSpot spot_[kCap];
     int n_ = 0;
-    int held_ = -1;   // the spot the walk ended on (-1: none), and its point
+    int held_ = -1;   // the spot the walk ended on, or -1; px_, py_: its point
     int16_t px_ = 0, py_ = 0;
 };
 

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""board_profile.py - where the CPU really spends its time while presets sound: PC samples from the Cortex-M7's DWT (no halting) over a spread of presets.
+"""Where the CPU spends its time while presets sound: program counter samples from the Cortex-M7's DWT, without halting.
 
     board_profile.py OUT.json [--ids 10,11,300-310 | --every N] [--seconds 4] [--note 57] [--elf PATH] [--play]
 
-For each preset: load it on part A, hold one note, read the program counter (DWT_PCSR) as fast as OpenOCD answers (~1,700 a second), and count the
-samples per function. OUT.json is {function: {size, samples}} summed over all presets, plus the run's settings. It shows where the time goes, not what
-belongs in ITCM (tools/gen_itcm.py picks that from cache misses). The ELF must be the build on the board. The degrade governor is off meanwhile.
---play samples the project as it is, playing from the sequencer (the drums, the sequencer, a full mix), instead of a note held on each preset."""
+For each preset: loads it on part A, holds one note and counts the samples (DWT_PCSR, about 1,700 a second) per
+function. OUT.json is {function: {size, samples}} over all presets, plus the run's settings. For what belongs in ITCM
+see tools/gen_itcm.py. The ELF must be the build on the board. The degrade governor is off meanwhile. --play samples the
+project as it plays instead.
+"""
 import collections, json, os, re, subprocess, sys, time, bisect
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)

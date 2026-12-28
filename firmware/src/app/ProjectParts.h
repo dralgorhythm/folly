@@ -39,7 +39,7 @@ static_assert(offsetof(Project, name) == 0 &&
                   offsetof(Project, loud) + sizeof(Project::loud) + alignof(Project) > sizeof(Project),
               "and nothing before or after them but padding");
 
-// What the device works out by itself (idle, ampHeld).
+// What the device works out by itself.
 constexpr size_t kOwnFrom = offsetof(Project, idle), kOwnTo = offsetof(Project, sounds);
 
 // They lie together: with the kit id, what a kit replaces.

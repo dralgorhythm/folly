@@ -8,7 +8,7 @@
 namespace audio {
 using namespace app;
 
-// What the movers read: gathered once a block, and only if a lane or the mix asks
+// Gathered once a block, only if a lane or the mix asks
 void Instrument::readForMovers(MoverHost::Block& b, int frames) {
     for (int s = 0; s < cap::kWorldSlots; ++s)
         for (int i = 0; i < cap::kReadings; ++i) b.world[s][i] = seq_->reading(s, i);
@@ -24,10 +24,10 @@ void Instrument::readForMovers(MoverHost::Block& b, int frames) {
 }
 
 void Instrument::updateMixMovers(MoverHost::Block& b) {
-    // Every second block, and not one with notes to start (the dearest): the next one takes its time and its hits too
+    // Every second block, and not one with notes to start: the next one takes its time and its hits too
     const bool dear = starts_ || nev_ > lateEnds_;
     if ((dear || !movers_.waits()) && movers_.wait(b)) return;
-    // (REPEAT and TAPE are held at a place, not swept)
+    // REPEAT and TAPE are held at a place, not swept
     const uint32_t mix = 1u << app::kMixLane, filter = 1u << (app::MIX_RESO - app::MIX_FILTER) | 1u;
     // gone quiet: one more block of zeros, as a lane
     moving_ = (moving_ & ~mix) | (movers_.quiet(app::kMixLane, pj_->mixMovers) ? 0u : mix);
@@ -56,7 +56,7 @@ void Instrument::updateMovers(int frames) {
             readForMovers(b, frames);
             have = true;
         }
-        moving_ = (moving_ & ~(1u << p)) | (uint32_t)!quiet << p;   // a lane gone quiet has one more block: zeros
+        moving_ = (moving_ & ~(1u << p)) | (uint32_t)!quiet << p;
         const engines::EngineDesc* d = lanes_->engine(p);
         MoverSum sum;
         movers_.block(p, m,
@@ -67,7 +67,7 @@ void Instrument::updateMovers(int frames) {
         lanes_->move(p, sum.lane[app::MTGT_FILTER - app::MTGT_PITCH], sum.lane[app::MTGT_LEVEL - app::MTGT_PITCH],
                      sum.lane[app::MTGT_PAN - app::MTGT_PITCH], sum.lane[app::MTGT_RESO - app::MTGT_PITCH]);
         for (int s = 0; s < cap::kSendSlots; ++s) fx_.moveSend(p, s, sum.lane[app::MTGT_SEND_A - app::MTGT_PITCH + s]);
-        // (one that had something goes back to its knob)
+        // one that had something goes back to its knob
         for (uint32_t t = sum.slots | slotMoved_[p]; t; t &= t - 1) {
             const int i = __builtin_ctz(t);
             fx_.moveLane(p, i / app::kSlotRoom, i % app::kSlotRoom, (sum.slots >> i) & 1 ? sum.slot[i] : 0.0f);
@@ -85,7 +85,7 @@ void Instrument::updateMovers(int frames) {
             sampler_[p].setCut(sum.point[0]);
         }
         const uint32_t bit = 1u << p;
-        if (sum.notes || (parted_ & bit)) {   // the notes still sounding from hits before the newest
+        if (sum.notes || (parted_ & bit)) {   // for older hits' notes still sounding
             bool apart = false;
             for (int j = 0; j < (d ? cap::kLaneVoices : Sampler::kVoices); ++j)
                 if (NoteMove* n = d ? lanes_->noteMove(p, j) : sampler_[p].noteMove(j))

@@ -31,15 +31,15 @@ void RandomHands::playLanes() {
         wait(roll(6));
     }
 }
-void RandomHands::holdLanes() {   // a chord, one key after the other
+void RandomHands::holdLanes() {
     const int first = roll(cap::kLanes), n = 2 + roll(3);
     for (int i = 0; i < n; ++i) add(Do::LaneDown, (first + 2 * i) % cap::kLanes);
     wait(5 + roll(40));
     for (int i = 0; i < n; ++i) add(Do::LaneUp, (first + 2 * i) % cap::kLanes);
 }
-void RandomHands::turnKnobs() {   // a lane, a page, one of its faces, and up to three knobs there
+void RandomHands::turnKnobs() {
     if (roll(2)) lane(roll(cap::kLanes), 1);
-    const bool whole = roll(3) == 0;   // with nine dots: everything's half, where the page has one
+    const bool whole = roll(3) == 0;   // the whole mix's half, where the page has one
     if (whole) down(Key::Shift);
     tap(page());
     if (whole) up(Key::Shift);
@@ -60,7 +60,7 @@ void RandomHands::fill() {
     if (roll(2)) lane(roll(cap::kLanes), 2);
     up(Key::Fill);
 }
-void RandomHands::withKey() {   // throws, mutes, Grounds, cards, steps, notes, chords
+void RandomHands::withKey() {
     static constexpr Key kWith[] = {Key::ModK, Key::ModK, Key::Mute,  Key::Mute, Key::Lane, Key::Glob, Key::Mixer,
                                     Key::Osc1, Key::Copy, Key::Paste, Key::Sub,  Key::Osc2, Key::Info};
     const Key k = kWith[roll((int)(sizeof(kWith) / sizeof(kWith[0])))];
@@ -90,7 +90,7 @@ void RandomHands::steps() {
 void RandomHands::doors() {
     tap(Key::Lane);
     tap(Key::Osc1);
-    if (roll(2)) shifted(Key::Osc1);   // its doors, where it has some
+    if (roll(2)) shifted(Key::Osc1);
     if (roll(3) == 0) turns(0, 1 + roll(3), 1);
     turns(1 + roll(kKnobs - 1), 3 + roll(15), roll(2) ? 2 : -2);
     const int a = roll(cap::kLanes), b = roll(cap::kLanes);
@@ -102,15 +102,14 @@ void RandomHands::doors() {
 void RandomHands::loadSong() {   // while the song plays
     tap(Key::Lane);
     tap(Key::File);
-    constexpr int kRow = 4, kPack = 5;   // its knobs
-    // PACK leaves EXPORT at the list's end, ROW alone stays there
+    constexpr int kRow = 4, kPack = 5;
     if (roll(4)) {
         turns(kPack, 1 + roll(5), roll(2) ? 1 : -1);
         turns(kRow, roll(7), roll(2) ? 1 : -1);
     } else {
         turns(kPack, 9, 1);
         turns(kRow, 8 + roll(8), 1);
-    }   // a song of their own, saved before
+    }   // a song saved before
     wait(roll(10));
     tap(Key::Ok);
     wait(8);
@@ -128,7 +127,7 @@ void RandomHands::saveSong() {
     wait(10);
     tap(Key::Lane);
 }
-void RandomHands::sounds() {   // SOUNDS: ENGINE or the kits, a preset heard and maybe taken
+void RandomHands::sounds() {
     lane(roll(cap::kLanes), 1);
     tap(Key::PartK);
     if (roll(3) == 0) turns(0, 1 + roll(12), roll(2) ? 1 : -1);
@@ -163,7 +162,7 @@ void RandomHands::take() {
     }
     tap(Key::Rec);
 }
-void RandomHands::theBreak() {   // everybody out, some back one by one, and the rest
+void RandomHands::theBreak() {
     add(Do::Play);
     shifted(Key::Mute);
     wait(30 + roll(60));
@@ -198,7 +197,6 @@ void RandomHands::stopAndGo() {
     wait(roll(80));
     add(Do::Play);
 }
-// notes held over each other, the semitone, an octave, a knob with them; with REC on, or lit
 void RandomHands::playKeys() {
     tap(Key::Lane);
     lane(roll(cap::kLanes), 1);
@@ -223,7 +221,7 @@ void RandomHands::playKeys() {
         if (two) add(Do::LaneUp, with);
     }
     if (rec) tap(Key::Rec);
-    if (roll(2)) tap(Key::Lane);   // or they stay on, and what comes next plays them
+    if (roll(2)) tap(Key::Lane);
 }
 void RandomHands::anyKeys() {
     if (roll(3) == 0) down(Key::Shift);
@@ -240,9 +238,9 @@ void RandomHands::act(app::Ui& ui, app::Transport& tp, const Act& a) {
     const auto key = [&](Key k, bool on) {
         const uint64_t bit = 1ull << (int)k;
         if (on == ((keys_ & bit) != 0)) return;
-        // EXPORT holds the sound for minutes
+        // EXPORT stops the sound for minutes
         if (on && ui.place() == app::Place::Memory && k == Key::Ok && ui.slot() >= app::kCardSlots) return;
-        // a take kept goes into /Sample/REC, the player's
+        // a kept take goes into /Sample/REC, the player's
         if (on && ui.place() == app::Place::Rec && (k == Key::Ok || k == Key::Rec)) return;
         keys_ ^= bit;
         if (on) ui.keyDown(k);

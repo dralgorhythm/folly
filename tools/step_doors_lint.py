@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""A step's note and flags have doors, and nothing walks round them (issue 1935): firmware/src/app/Model.h's stepOn, setStepOn, stepNote,
-setStepNote, stepMarks and setStepMarks are the only code that names StepCore's note_ and flags_, so what a step stores changes in one file.
-And a step stores a pitch over its lane's ROOT and the chord it was written over, so nearly nothing wants the stored number: a reader calls
-stepNotch or stepSounds, a writer setStepNotch, placeStep or spellStep (app/Spelling.h), and a Phrase's step, which holds a position, is read and
-written by phraseNotch and setPhraseNotch (app/Model.h).
+"""A step's note and flags are reached only through their doors: firmware/src/app/Model.h's stepOn, setStepOn, stepNote,
+setStepNote, stepMarks and setStepMarks alone name StepCore's note_ and flags_. A step stores a pitch over its lane's
+ROOT and the chord it was written over, so other code wants stepNotch or stepSounds to read, and setStepNotch, placeStep
+or spellStep (app/Spelling.h) to write; a Phrase's step holds a position: phraseNotch, setPhraseNotch (app/Model.h).
 
-    tools/step_doors_lint.py               every source git knows under firmware, tests, web and tools; exit 1 on a finding
+    tools/step_doors_lint.py               every source git knows under firmware, tests, web and tools; exit 1 on a
+                                           finding
     tools/step_doors_lint.py --self-test
 
-A finding is note_ or flags_ reached as a member (`s.note_`, `p->flags_`, `StepCore::note_`, `offsetof(StepCore, flags_)`) or named in a designated
-initialiser (`{.flags_ = 1}`), in any file but those KNOWS lists; or a raw door called (`stepNote(`, `setStepNote(`, `setStepMarks(`) in any file
-but those RAW_KNOWS lists, each with its reason. A whole StepCore copied, compared or cleared names neither and is not a finding. A class's own
-`note_` member, written bare, is not one either.
+A finding is note_ or flags_ reached as a member (`s.note_`, `p->flags_`, `StepCore::note_`, `offsetof(StepCore,
+flags_)`) or in a designated initialiser (`{.flags_ = 1}`), outside the files of KNOWS; or a raw door called
+(`stepNote(`, `setStepNote(`, `setStepMarks(`) outside those of RAW_KNOWS. A whole StepCore copied, compared or cleared
+is not one, nor is a class's own bare `note_`.
 """
 import os
 import re
@@ -19,10 +19,10 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# who may name the fields, and why: add a file only with its reason
+# Who may name the fields, and why.
 KNOWS = {"firmware/src/app/Model.h": "the struct and its doors",
          "tools/step_doors_lint.py": "this lint's own examples"}
-# who may call a raw door (the stored number, the marks), and why: add a file only with its reason
+# Who may call a raw door (the stored number, the marks), and why.
 RAW_KNOWS = {"firmware/src/app/Model.h": "the doors themselves, and a Phrase's, whose step is a position with no marks",
              "firmware/src/app/Spelling.h": "the position doors: where a position becomes a stored note and its marks, and back",
              "firmware/src/app/Model.cpp": "sanitizeStep keeps the marks a loaded step has",
@@ -68,7 +68,7 @@ def self_test():
 
 
 def sources():
-    """Every file git knows or would add (so a build folder is not read), under TOPS."""
+    """Every file git knows or would add, under TOPS."""
     out = subprocess.run(["git", "-C", ROOT, "ls-files", "-co", "--exclude-standard", "--", *TOPS], capture_output=True, text=True, check=True).stdout
     return sorted(f for f in out.splitlines() if f.endswith(KINDS))
 
@@ -82,7 +82,7 @@ def main():
             continue
         try:
             lines = open(os.path.join(ROOT, rel), encoding="utf-8", errors="replace")
-        except OSError:   # (listed and gone: a file deleted and not yet committed)
+        except OSError:  # deleted and not yet committed
             continue
         for n, line in enumerate(lines, 1):
             if (rel not in KNOWS and findings(line)) or (rel not in RAW_KNOWS and calls_raw(line)):

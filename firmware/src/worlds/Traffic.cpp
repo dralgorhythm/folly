@@ -1,13 +1,10 @@
-// Traffic kernel. TrafficFace.cpp draws it.
-//
+// Traffic kernel.
 // Once a step, on the model's own clock s.t (which CYCLE restores), for every car in parallel, the Nagel-Schreckenberg
 // rules:
 //   1. speed up by one, to LIMIT;
 //   2. slow to the cells free before the next car;
 //   3. with chance brakeQ16 lose one more, drawn by the transport tick so each pass of a loop differs;
-//   4. move.
-// A car that moves v cells passes the flag d cells ahead of it (d < v) at tick 24 d / v of the step.
-//
+//   4. move. A car that moves v cells passes the flag d cells ahead of it (d < v) at tick 24 d / v of the step.
 // Past the critical density, 1 / (LIMIT + 1), more CARS mean fewer hits. In free flow at Mischief 0 the road loops
 // every ROAD / gcd(ROAD, LIMIT) steps: 48 at 3 or 32 at 2 is a bar, 56 at 3 drifts against it. A pass's rank comes from
 // its car, so a lower Energy silences whole cars.
@@ -26,11 +23,11 @@ namespace traffic {
 namespace {
 
 enum Purpose : uint8_t { kPurposePlace = 1, kPurposeBrake };
-constexpr uint8_t kRankOf[cap::kRanks] = {0, 2, 1, 3};   // car i's rank is kRankOf[i % kRanks]
+constexpr uint8_t kRankOf[cap::kRanks] = {0, 2, 1, 3};   // car i's is kRankOf[i % kRanks]
 
 uint8_t speedOf(const State& s, int i) { return (uint8_t)(s.vel[i] & kSpeedMask); }
 
-// Cells free in front of car i
+// in front of car i
 int gapOf(const State& s, int i, int L) {
     if (s.n <= 1) return L - 1;
     const int ahead = s.pos[i + 1 < s.n ? i + 1 : 0];
@@ -55,7 +52,6 @@ void rescale(State& s, int L) {
     s.road = (uint8_t)L;
 }
 
-// A car joins in the middle of the widest gap.
 void addCar(State& s, int L) {
     int best = 0, bestGap = -1;
     for (int i = 0; i < s.n; ++i) {
@@ -66,7 +62,7 @@ void addCar(State& s, int L) {
         }
     }
     if (bestGap < 1) return;
-    const int at = best + 1;   // the new car's index: just ahead of `best`
+    const int at = best + 1;   // just ahead of `best`
     memmove(s.pos + at + 1, s.pos + at, (size_t)(s.n - at));
     memmove(s.vel + at + 1, s.vel + at, (size_t)(s.n - at));
     s.pos[at] = (uint8_t)((s.pos[best] + 1 + bestGap / 2) % L);
@@ -98,8 +94,7 @@ void readings(State& s) {
         sq += (uint64_t)g * g;
     }
     s.readings[0] = (uint16_t)(n ? stopped * 65535 / n : 0);
-    // The largest jam: the longest run of stopped cars, nose to tail; its tail is the rearmost. Kept while the road
-    // flows.
+    // The longest run of stopped cars, nose to tail; its tail is the rearmost. Kept while the road flows.
     if (stopped == n && n) {
         s.tail = (uint16_t)(s.pos[0] * 65536u / (uint32_t)L);
     } else if (stopped) {
@@ -159,7 +154,7 @@ __attribute__((noinline)) void sortBySub(Pass* p, int n) {
         }
 }
 
-// One model step: the four rules for every car at once, then the step's flag passes, in tick order
+// The four rules for every car at once, then the step's flag passes, in tick order
 void step(State& s, const WorldIn& in, WorldOut& out) {
     const uint8_t* k = in.knobs;
     applyKnobs(s, k);
@@ -206,7 +201,7 @@ void step(State& s, const WorldIn& in, WorldOut& out) {
             earliest = sub + kMinHitGap;
         }
     }
-    sortBySub(s.ev, s.nEv);   // by tick (stable: flag order within a tick)
+    sortBySub(s.ev, s.nEv);   // stable: flag order within a tick
     s.nextEv = 0;
 
     for (int i = 0; i < n; ++i) {

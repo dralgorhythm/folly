@@ -5,18 +5,18 @@
 #include "app/ProjectFile.h"
 #include "app/SampleLib.h"
 
-// Ground `song` as a Standard MIDI File, type 1: a tempo track, then one for each lane that plays. The real sequencer
-// runs on its own, faster than time, so the file holds what plays; PROB falls the same each time. The notes are what
-// MIDI out sends (MidiMap.h noteOut). What plays is not touched.
+// Exports Ground `song`, or the whole song (kRowSong), as a Standard MIDI File, type 1: a tempo track, then one for
+// each lane that plays. A second sequencer runs offline, so the file holds what plays, as MIDI out sends it (MidiMap.h
+// noteOut), and playback goes on; PROB falls the same each time.
 namespace app {
 
 constexpr int kMidiPpq = 480;   // fine enough for a short arpeggio
 constexpr int kMidiMostNotes = 24000;
 
-// `work`: a copy the export may change. False: no such Ground, or `out` refused.
+// `work`: a copy the export may change. False: nothing to export, too many notes, or `out` refused.
 bool writeSongMidi(Project& work, int song, const SampleLib* lib, ByteSink& out);
-bool midiTooManyNotes();   // why the last writeSongMidi failed: over kMidiMostNotes
-void midiExportInit();   // call at start-up: takes its memory, which can't be had later
+bool midiTooManyNotes();   // the last writeSongMidi failed on kMidiMostNotes
+void midiExportInit();   // call at start-up: it can't get its memory later
 
 }   // namespace app
 

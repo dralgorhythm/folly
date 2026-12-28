@@ -4,11 +4,9 @@
 #include "gfx/Canvas.h"
 
 // SCOPE, the page beside MIX, over core::unit::OpenWater: one lane's sound, twice. A boat crosses in two bars and
-// leaves land as high as the sound was; near by, the water is the wave itself (gfx/Trace.h).
-//   LEVEL      how high both stand     PAN     where the last light lies
-//   LOW, COMP  land and water, taken after them     HIGH    how deep the light lies on a hill
-//   PUMP       presses both where the kick falls      DELAY   the land again, paler
-//   REVERB     mist, as high as what still rings     CHORUS (in a send's place)   the land's image sways
+// leaves land as high as the sound was; near by, the water is the wave itself (gfx/Trace.h). LEVEL: how high both
+// stand; PAN: where the last light lies; HIGH: how deep it lies on a hill; PUMP presses both; DELAY: the land again,
+// paler; REVERB: mist, as high as what still rings; CHORUS (in a send's place): the land's image sways.
 namespace gfx {
 namespace scenes {
 

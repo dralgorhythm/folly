@@ -10,28 +10,26 @@
 // OWN NOTES      the pitch, whatever the key and the chords are
 // IN KEY         the nearest note of the scale now
 // TO CHORD       the nearest note of the chord sounding now
-// FOLLOWS KEY    it moves with the key, and keeps its degree when the scale changes
+// FOLLOWS KEY    moves with the key, and keeps its degree when the scale changes
 // FOLLOWS CHORD  the same job in the chord sounding now
-// Nothing here writes a step, so a lens can always be turned back. A note marked kept is moved by no lens but the key's
-// own shift.
-//
-// Integer maths on small constant tables: the sequencer calls it in the audio interrupt, the pages to draw.
+// Nothing here writes a step, so a lens can always be turned back. A kept note moves only with a following lane's
+// tonic. Integer maths on small constant tables, for the audio interrupt and the pages.
 namespace app::lens {
 
 // ---- a step's marks, as stored: bits 1..3 the degree + 1 of the chord it was written over, bit 4 that chord was
-// borrowed, bits 5..6 its shape, bit 7 kept. No chord and not kept means no hand wrote the step (a rhythm may hit it
-// all the same): it plays the lane's resting position (rests), and its note byte must be 0. So a note written while no
-// chord is known must be stored kept (spell, atNotch).
+// borrowed, bits 5..6 its shape, bit 7 kept. No chord and not kept: no hand wrote the step; it plays the resting
+// position (rests), and its note byte must be 0. So a note written while no chord is known must be stored kept (spell,
+// atNotch).
 constexpr uint8_t kKept = 0x80, kTagBits = 0x7e;
 enum Shape : uint8_t { Thirds, Sus2, Sus4, Fifth };
 constexpr uint8_t tagOf(int degree, bool borrow, int shape) {
     return (uint8_t)((((degree + 1) & 7) | (borrow ? 8 : 0) | (shape & 3) << 4) << 1);
 }
-constexpr uint8_t shapeOf(int kind) {   // `kind`: a ChordKind, or -1 for the Ground's stack of thirds
+constexpr uint8_t shapeOf(int kind) {   // a ChordKind, or -1 for the Ground's stack of thirds
     return kind == CK_SUS2 ? Sus2 : kind == CK_SUS4 ? Sus4 : kind == CK_FIFTH ? Fifth : Thirds;
 }
 constexpr bool tagged(uint8_t marks) { return (marks & 0x0e) != 0; }
-constexpr bool written(uint8_t marks) { return (marks & (0x0e | kKept)) != 0; }   // a hand wrote it
+constexpr bool written(uint8_t marks) { return (marks & (0x0e | kKept)) != 0; }   // by hand
 
 // ---- a lane's home (LaneHead::home): where its ROOT sat over the key note when its notes were written (bits 0..3; a
 // sampler: 0), and the scale then (bits 4..7).
@@ -47,8 +45,8 @@ static_assert(
     kScaleCount <= 1 << (8 - kHomeScaleAt),
     "a scale fits a home's four bits. A seventeenth scale: the home's scale takes a byte of its own, added at the end of the lane's record (app/LaneBytes.h), and homeScale reads that");
 
-// ---- from a pitch class above the key note, to the nearest note of the scale (the lower on a tie), up to the next
-// one, and the degree at or below it.
+// ---- per pitch class above the key note: to the nearest note of the scale (the lower on a tie), up to the next one,
+// and the degree at or below it.
 constexpr int kPitchClasses = 12;
 struct ScaleTab {
     int8_t pull[kPitchClasses];
@@ -63,7 +61,7 @@ constexpr ScaleTabs scaleTabs() {
     for (int sc = 0; sc < kScaleCount; ++sc) {
         const Scale& s = kScales[sc];
         for (int pc = 0; pc < kPitchClasses; ++pc) {
-            // OFF: every semitone is a degree
+            // SCALE OFF: every semitone is a degree
             if (!s.count) {
                 t.s[sc].pull[pc] = 0;
                 t.s[sc].up[pc] = 1;
@@ -92,7 +90,7 @@ inline const ScaleTab& tab(int scale) { return kTabs.s[scale > 0 && scale < kSca
 
 inline int pulled(int q, int scale) { return q + tab(scale).pull[(unsigned)(q + 1200) % 12u]; }
 
-// The degree at or below `y` (semitones above the tonic) in `scale`, and how far above it y is
+// The degree at or below `y` (semitones above the tonic), and how far above it y is
 inline int degreeOf(int y, int scale, int& above) {
     const int n = scaleSteps(scale), oct = floorDiv(y, 12), pc = y - 12 * oct;
     if (n == 12) {
@@ -104,8 +102,8 @@ inline int degreeOf(int y, int scale, int& above) {
     return oct * n + i;
 }
 
-// FOLLOWS KEY: y, written in scale `hs`, as scale `now` has it, `base` degrees up. Scales of one size: the note keeps
-// its degree and what it had above it. Else the nearest note.
+// y, written in scale `hs`, in scale `now`, `base` degrees up. Scales of one size: the note keeps its degree and what
+// it had above it. Else the nearest note.
 inline int inKey(int y, int hs, int now, int base) {
     if (hs == now && !base) return y;
     int above;
@@ -113,21 +111,21 @@ inline int inKey(int y, int hs, int now, int base) {
     if (scaleSteps(hs) == scaleSteps(now)) return degreeNote(0, now, d) + above;
     return pulled(degreeNote(0, hs, d) + above, now);
 }
-// The chord sounding now: semitones above the key note
+// The chord sounding now, in semitones above the key note
 struct Chord {
     int root, bass;
     const int* iv;
-    int tri;   // the tones a single note counts round
-    uint8_t tag;   // tagOf: what a note written over it is marked with
-    int all = 0;   // the notes it sounds with (a seventh, a ninth), which TO CHORD fits to. 0: tri
+    int tri;   // the tones a single note counts by
+    uint8_t tag;   // tagOf: the mark of a note written over it
+    int all = 0;   // all the notes it sounds (a seventh, a ninth), which TO CHORD fits to. 0: tri
 };
 
-// The chord a mark names, in the scale its lane was written in
+// The chord a mark names, in the lane's home scale
 struct Source {
     int root, tri;
     int iv[kTriad];
 };
-// SCALE OFF has MAJOR's. Tabled as the sums cost more than the rest of a note's reading.
+// SCALE OFF has MAJOR's. A table, as the sums cost more than the rest of a note's reading.
 constexpr int kDegrees = 7;
 struct TriadTab {
     int8_t root[kDegrees], iv[kDegrees][kTriad];
@@ -173,8 +171,7 @@ inline Source source(uint8_t marks, int hs) {
 }
 
 // What a note is to a chord: its tone `k`, counted through the octaves of a chord of `tri` tones, `steps` of the scale
-// above that, `above` semitones above those. (Always inlined: left to the compiler the step player may get a copy that
-// calls, and an image 700 B larger.)
+// above that, `above` semitones above those. Always inlined: else the image grows 700 B.
 struct Job {
     int k, tri, steps, above;
 };
@@ -188,12 +185,10 @@ __attribute__((always_inline)) inline Job jobOf(int y, int root, const int* iv, 
     for (int up; at + (up = t.up[(unsigned)(root + at + 1200) % 12u]) <= in; ++steps) at += up;
     return {k + tri * oct, tri, steps, in - at};
 }
-// `base` chord tones up. Between a chord of three tones and a bare fifth the fifth stays the fifth, and a third goes to
-// the fifth.
+// `base` chord tones up. Between a triad and a bare fifth, the fifth stays the fifth and a third goes to the fifth.
 inline int doJob(const Job& j, int base, int root, int bass, const int* iv, int tri, int scale, bool bassLane) {
     int k = j.k;
     if (j.tri != tri) {
-        // 0 the root, 1 the third, 2 the fifth
         const int oct = floorDiv(k, j.tri), tone = (k - oct * j.tri) * (j.tri == 2 ? 2 : 1);
         k = oct * tri + (tri == 2 ? (tone + 1) / 2 : tone);
     }
@@ -206,16 +201,15 @@ inline int doJob(const Job& j, int base, int root, int bass, const int* iv, int 
     return q + j.above;
 }
 
-// FOLLOWS CHORD: y, written in scale `hs` over the chord its marks name, under chord `c` in scale `now`, `base` chord
-// tones up. The first line is a short way to the same.
+// y, written in scale `hs` over the chord its marks name, under chord `c` in scale `now`, `base` chord tones up. The
+// first line is only a shortcut.
 inline int withChord(int y, uint8_t marks, int hs, int now, int base, const Chord& c, bool bassLane) {
     if ((marks & kTagBits) == c.tag && hs == now && !base && !(bassLane && c.bass != c.root)) return y;
     const Source s = source(marks, hs);
     return doJob(jobOf(y, s.root, s.iv, s.tri, hs), base, c.root, c.bass, c.iv, c.tri, now, bassLane);
 }
 
-// TO CHORD: the nearest note of chord `c` to q (the lower on a tie), of every note the chord sounds with. The ninth is
-// the one a chord lane plays (easeNinth).
+// The nearest note of chord `c` to q (the lower on a tie). The ninth is the one a chord lane plays (easeNinth).
 inline int toChord(int q, const Chord& c) {
     int best = 99;
     for (int k = 0, n = c.all > c.tri ? c.all : c.tri; k < n; ++k) {
@@ -227,19 +221,18 @@ inline int toChord(int q, const Chord& c) {
     return q + best;
 }
 
-// A lane's lens: its PITCH (AUTO resolved) and what moves its notes now
+// What moves a lane's notes now
 struct Lane {
     Follow lens;
     uint8_t home;
-    int8_t base;   // degrees (a chord lens: chord tones) every note is moved by
+    int8_t base;   // degrees (a chord lens: chord tones) added to every note
     uint8_t scale;
     bool bass;   // its sound's role is the bass
 };
 
-// The lane's resting position, which a step no hand wrote plays. BASE's degree is read as written notes are (from the
-// home scale), so an untouched hit and a written step beside it stay one note when SCALE changes size; with no home
-// scale BASE counts in the scale now. (Written out, and never inlined: else the compiler takes plays or doJob out of
-// line, and every chord-following note pays.)
+// The lane's resting position, which a step no hand wrote plays. BASE's degree is read from the home scale (none: the
+// scale now), as written notes are, so the two agree when SCALE changes size. Written out and never inlined: else the
+// compiler takes plays or doJob out of line, and every chord-following note pays.
 __attribute__((noinline)) inline int rests(const Lane& l, const Chord* c) {
     if (l.lens == Follow::Key) {
         const int hs = homeScale(l.home);
@@ -265,8 +258,8 @@ struct Spelt {
     uint8_t marks;   // never the on bit
 };
 
-// The pitch a stored note plays through any lens: a MIDI note. A sampler lane: semitones over the sample's own pitch,
-// and over its tonic when it follows (it is never IN KEY or TO CHORD). `c` may be null where no chord is read.
+// The MIDI note a stored note plays through any lens. A sampler lane: semitones over the sample's own pitch, and over
+// its tonic when it follows (it is never IN KEY or TO CHORD). `c` may be null where no chord is read.
 inline int pitch(int note, uint8_t marks, const Lane& l, int root, int key, bool sampler, const Chord* c) {
     switch (l.lens) {
         case Follow::Key:
@@ -277,14 +270,14 @@ inline int pitch(int note, uint8_t marks, const Lane& l, int root, int key, bool
     }
 }
 
-// On a synth lane, in one copy, for all but the step player. A sampler's note is this one less its root, or less its
-// tonic where it follows.
+// For a synth lane; one copy for all but the step player. A sampler's note is this less its root, or less its tonic
+// where it follows.
 __attribute__((noinline)) inline int pitchOf(Spelt sp, const Lane& l, int root, int key, const Chord* c) {
     return pitch(sp.note, sp.marks, l, root, key, false, c);
 }
 
-// A chord step on a lane that follows the key: its root goes where its single note goes (`q`), and the chord is stacked
-// in the scale now on the degree at or below that, `above` semitones up with it.
+// A chord step on a lane that follows the key: its root goes where a single note would (`q`), and the chord is stacked
+// on the degree at or below that, with `above` semitones added.
 struct Stacked {
     int degree, above;
 };
@@ -296,14 +289,14 @@ inline Stacked stackedOn(int q, int scale) {
 
 constexpr int8_t held8(int v) { return (int8_t)(v < -128 ? -128 : v > 127 ? 127 : v); }
 
-// The stored form of what was heard: pitch `p`, over chord `c` (null: none is known). Played back through the same lens
-// it is p again. Where no note of the lane's can be p, or no chord is known, it is stored kept.
+// The stored form of what was heard: pitch `p`, over chord `c` (null: unknown). Through the same lens it plays p again.
+// Stored kept if no note of the lane can be p, or no chord is known.
 __attribute__((noinline)) inline Spelt spell(int p, const Lane& l, int root, int key, bool sampler, const Chord* c) {
     const uint8_t tag = c ? c->tag : 0;
     const bool follows = l.lens == Follow::Key || l.lens == Follow::Chord;
     const int tonic = follows ? laneTonic(root, key) : root, over = follows ? homeOver(l.home) : 0,
               hs = homeScale(l.home);
-    if (sampler) p += tonic;   // as a synth lane's, from here
+    if (sampler) p += tonic;   // from here as on a synth lane
     const int own = p - tonic - over;
     int note = own;
     for (int i = 0; tag && i < 2 && note == held8(note); ++i) {
@@ -319,8 +312,8 @@ __attribute__((noinline)) inline Spelt spell(int p, const Lane& l, int root, int
     return {held8(own), (uint8_t)(tag | kKept)};
 }
 
-// ---- positions. `grid`: what the lane counts in (gridOf). BASE is the lens's: a position never holds it. A step no
-// hand wrote is on 0.
+// ---- positions. `grid`: what the lane counts in (gridOf). A position never includes BASE. A step no hand wrote is on
+// 0.
 inline int notchOf(int note, uint8_t marks, Follow grid, uint8_t home) {
     if (grid == Follow::Free) return note;
     if (!written(marks)) return 0;
