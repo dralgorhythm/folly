@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Writes web/www/install.html from docs/INSTALL.txt, so the page and the instructions in the download cannot say different things.
     make_install_page.py             write the page
+    make_install_page.py --before-release FILE   write FILE, the page for while this version is not out: it offers no download (tools/make_site_zip.sh)
     make_install_page.py --check     write nothing; fail if the page is not what the text makes, or if a page calls this release a beta (tools/check_all.sh)"""
 import glob, html, json, os, re, subprocess, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 read = lambda name: open(os.path.join(ROOT, name), encoding="utf-8").read()
 VERSION = read("docs/VERSION.txt").strip()
-RELEASE = f"https://github.com/dralgorhythm/folly/releases/download/v{VERSION}"   # the tag docs/RELEASE.md makes; the site holds no copy of the zip
+REPO = "https://github.com/dralgorhythm/folly"
+RELEASE = f"{REPO}/releases/download/v{VERSION}"   # the tag docs/RELEASE.md makes; the site holds no copy of the zip
 ZIP = f"{RELEASE}/folly-{VERSION}-install.zip"
-SOURCE = f"https://github.com/dralgorhythm/folly/tree/v{VERSION}"   # the GPL: the source of this very version, beside its download
+SOURCE = f"{REPO}/tree/v{VERSION}"   # the GPL: the source of this very version, beside its download
 text = read("docs/INSTALL.txt").replace("@VERSION@", VERSION).replace("@FILE@", VERSION.replace(".", "_"))
 blocks = [b.strip("\n") for b in re.split(r"\n\s*\n", text) if b.strip()]
 blocks.pop(0)   # the title: the page has its own
@@ -78,6 +80,16 @@ page = """<!doctype html>
 </html>
 """ % (put, ZIP, VERSION, SOURCE, "\n".join(out))
 PAGE = "web/www/install.html"
+if "--before-release" in sys.argv:
+    offer = page[page.index("    <p>The firmware, every preset"):page.index("  </section>", page.index('id="source"'))]
+    wait = f"""    <p id="wait">Folly {VERSION} is not out yet. These are the steps for when it is. Until then, <a href="online.html">play it in your browser</a>.</p>
+    <p>Its <a id="source" href="{REPO}">source code</a> is on GitHub.</p>
+"""
+    first = "This is the first release."
+    if page.count(first) != 1:
+        sys.exit(f"FAILED: install page: docs/INSTALL.txt no longer says: {first}")
+    open(sys.argv[sys.argv.index("--before-release") + 1], "w", encoding="utf-8").write(page.replace(offer, wait).replace(first, f"{VERSION} will be the first release."))
+    sys.exit()
 if "--check" not in sys.argv:
     open(os.path.join(ROOT, PAGE), "w", encoding="utf-8").write(page)
     sys.exit(print(PAGE))

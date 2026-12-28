@@ -42,10 +42,10 @@ beside the downloads and LICENSES.txt, the manual and the credits page point the
 In this order, because the install page links to the release's zip and its source by the tag:
 
 1. Tag the commit the packages were made from: `v` and the version, such as `v1.0`.
-2. Make that tag's release on GitHub, with `folly-VERSION-install.zip`, `folly-website.zip` and `folly-source.zip` as its files. It is public from then on.
-3. Run the workflow "publish the site" (`.github/workflows/site.yml`) on `main` with the tag. It puts that release's `folly-website.zip` on GitHub Pages as it is. The first time, Settings, Pages,
-   Source has to say "GitHub Actions".
+2. Make that tag's release on GitHub, with `folly-VERSION-install.zip` and `folly-source.zip` as its files. It is public from then on.
+3. Run the workflow "publish the site" (`.github/workflows/site.yml`) on `main`, with the tag as what to build. It finds the release, so the pages offer the download.
 4. Open the site, press the download, and play a note in Online Folly. The address without its last slash has to work too.
 5. Register Folly on rackears.io.
 
+The same workflow puts `main` online at any time, with nothing filled in. Until the version in `docs/VERSION.txt` has a release with its install zip, the site says so and offers no download.
 An earlier site comes back by running the workflow with its tag.
