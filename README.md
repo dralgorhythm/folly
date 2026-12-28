@@ -46,26 +46,15 @@ This is the mix. Your lane is the hill in front: PAN leans it to one side, REVER
 
 ## Play it in your browser
 
-You don't need a Drumboy. The browser runs the same C++ as the instrument. On Linux or macOS, with git, CMake, a C++17 compiler, zlib, Node and Python 3:
-
-```sh
-tools/ci_emsdk.sh && . .emsdk/emsdk_env.sh      # the WebAssembly compiler, kept in .emsdk
-emcmake cmake -S web -B build-web && cmake --build build-web -j4
-python3 web/tools/make_data.py                  # the sounds
-python3 web/serve.py
-```
-
-Then open <http://localhost:8765/online.html>. The manual is beside it, at <http://localhost:8765/manual.html>.
+You don't need a Drumboy. **[Online Folly](https://fouronthefjord.org/folly/online.html)** runs the same C++ as the instrument, and the **[manual](https://fouronthefjord.org/folly/manual.html)** says what every key does. To run it on your own computer, see [How Folly is put together](docs/ARCHITECTURE.md).
 
 ## Put it on a Drumboy
 
-The first release isn't out yet. It will be a zip to copy to your SD card, and the original firmware goes back on the same way.
+1. **Copy your whole SD card to a computer.** That copy is your way back.
+2. **Add two things** from the [latest release](../../releases/latest) to the top of the card: the `.bin` file and the `FOLLY` folder.
+3. **Switch on**, and wait for about 20 seconds.
 
-To try it sooner, make that zip yourself with the [Arm GNU toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads), and follow the `INSTALL.txt` inside. Copy your whole card to a computer first.
-
-```sh
-ARM_GNU_ROOT=/path/to/arm-gnu-toolchain tools/make_install_zip.sh folly.zip
-```
+Read [all the steps](https://fouronthefjord.org/folly/install.html) first; they are in the download too, and they also say how to go back.
 
 Your samples work in both. Songs and kits made with the original firmware stay on the card, but don't open in Folly.
 
