@@ -198,13 +198,6 @@ set_property(SOURCE ${_small} APPEND PROPERTY COMPILE_OPTIONS -finline-small-fun
 # The unpacking is 0.3 s of the start, in one loop: 0.4 KB for a third of its time.
 set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/memory/Packed.cpp APPEND PROPERTY COMPILE_OPTIONS -O2)
 
-# Staged for the board: the outputs open once the codec's reference is up (0.4 s after its set-up, no thump), and the line input settles
-# between passes of the main loop, not in a 150 to 450 ms stop of the panel (#73). See codec/Settle.h.
-option(DBOY_CODEC_SETTLE "Wait for the codec without stopping the main loop (staged: not yet verified on the board)" OFF)
-if(DBOY_CODEC_SETTLE)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_CODEC_SETTLE=1)
-endif()
-
 # The board gets itself back from a stuck I2C bus (#74) or a stopped I2S transfer (#73) instead of staying frozen or silent until the next power-on
 # (board/Recovery.h; always built since #1956, on since K9). The drill causes those faults on a timer, in a session's drill run (board/Session.h LoadRecoveryDrill): test builds only.
 option(DBOY_RECOVERY_DRILL "TEST BUILDS ONLY: a board session can cause a bus or audio fault every 10 s" OFF)
@@ -222,13 +215,6 @@ if(DBOY_SDRAM_TEST)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SDRAM_TEST=1)
 endif()
 
-# The keys are read when an expander's line says so, and no more on a 50 ms timer (#74). See board/Input.h PadLine.
-option(DBOY_KEY_LEVEL "Read a keypad while its interrupt line is low (staged: not yet verified on the board)" OFF)
-if(DBOY_KEY_LEVEL)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KEY_LEVEL=1)
-endif()
-
-
 # A block of sound is rendered one ahead, in an interrupt below the audio DMA's, so a heavy block borrows from the light one after it, for one block (0.73 ms) more
 # delay. See audio/BlockAhead.h.
 option(DBOY_AUDIO_AHEAD "Render the sound one block ahead" ON)
@@ -244,19 +230,6 @@ set(DBOY_FILL_PERCENT 75 CACHE STRING "DBOY_FILL_LOAD's share of a block, in per
 if(DBOY_FILL_LOAD)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FILL_LOAD=${DBOY_FILL_PERCENT})
 endif()
-
-# The screen's bus (#75, board/Lcd.cpp).
-option(DBOY_LCD_SOFT_EDGES "Slower edges on the screen's lines, for less noise near the codec (staged: not yet verified on the board)" OFF)
-if(DBOY_LCD_SOFT_EDGES)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_LCD_SOFT_EDGES=1)
-endif()
-
-# The screen's and the key lights' brightness, two knobs on INFO's SETUP (release list M25, board/Dimmer.h).
-option(DBOY_DIM "Dim the backlight with a timer and the key lights through their pull-ups (staged: not yet verified on the board)" OFF)
-if(DBOY_DIM)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_DIM=1)
-endif()
-
 
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts, rarely read tables and the code that is copied to ITCM, always.
 # Also the code that only the main loop runs, run from there (K10, K12 and K13 passed). The sound's own code is not for SDRAM: a third of it there raised the peaks of songs by 9 to 18 points (K13). PACKED_BYTES is in steps of

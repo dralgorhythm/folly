@@ -57,23 +57,19 @@ bool Leds::write(int dev, uint16_t bits) {
     return ok;
 }
 
-#if DBOY_DIM
 // All dark at the old level, then every light is written again at the new one.
 void Leds::dimTo(bool dim) {
     for (int d = 0; d < kLedChips; ++d) write(d, 0);
     dim_ = dim;
     layer_ = barL_ = barR_ = 0xFFFF;   // no pattern has all sixteen
 }
-#endif
 
 bool Leds::update(Ui& ui, float peakL, float peakR) {
     if (!ok_) return true;
     const uint32_t ms = HAL_GetTick();
     if (ms - last_ < 20) return false;
     last_ = ms;
-#if DBOY_DIM
     if (dimmer.now().dimKeys != dim_) dimTo(!dim_);
-#endif
     const leds::LedView v = leds::ledView(ui, ms);
     const uint16_t bits = leds::laneKeys(v);
     if (bits != layer_ && write(0, bits)) layer_ = bits;

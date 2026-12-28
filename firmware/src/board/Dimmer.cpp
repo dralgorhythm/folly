@@ -1,6 +1,5 @@
 #include "board/Dimmer.h"
 
-#if DBOY_DIM
 #include "board/Card.h"
 #include "main.h"
 
@@ -70,4 +69,3 @@ void Dimmer::keep(uint32_t now, bool busy) {
 }
 
 }   // namespace board
-#endif

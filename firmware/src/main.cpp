@@ -346,9 +346,7 @@ int main() {
         [] {
             cardOk = board::card.mount();
             if (cardOk) board::sessionHome();
-#if DBOY_DIM
             if (cardOk) board::dimmer.load();
-#endif
         },
         [] {
             static gfx::Backdrop scenery;
@@ -552,9 +550,7 @@ int main() {
         wasSoaking = board::soakStatus.running != 0;
 #endif
         recoveryService(now);
-#if DBOY_CODEC_SETTLE
         dac.tick(now);
-#endif
         DBOY_PASS_DID("input");
         if (board::card.poll()) cardStartedAgain();
         if (const app::Toast n = board::card.news(); n != app::Toast::None) {
@@ -577,9 +573,7 @@ int main() {
         DBOY_PASS_DID("keep");
         ui->tick();
         DBOY_PASS_DID("tick");
-#if DBOY_DIM
         board::dimmer.keep(now, transport.playing || rendering);
-#endif
         gHot.step(*project, gAlts);   // one preset file a pass
         instrument.setLivePart(ui->part());   // a MIDI channel no lane uses plays the part on screen
         instrument.watch();   // what the pass turned, told to the audio interrupt

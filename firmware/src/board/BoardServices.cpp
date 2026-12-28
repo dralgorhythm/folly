@@ -148,9 +148,7 @@ class BoardServices : public app::Services {
         recorder.setListening(on);
     }
     bool recStart(const app::RecSettings& s) override {
-#if DBOY_CODEC_SETTLE
         dac.finishLineIn();
-#endif
         size_t frames = 0;
         int16_t* at = board::card.lendPool(frames);
         if (frames < AUDIO_SAMPLE_RATE / 2 || frames < s.need) {
@@ -234,10 +232,8 @@ class BoardServices : public app::Services {
     bool writeText(app::CardText which, const char* text, size_t n) override {
         return ownSong() && board::card.writeText(board::ownPath(app::kCardTextFile[(int)which]), text, n);
     }
-#if DBOY_DIM
     const app::Brightness* brightness() override { return &dimmer.now(); }
     void setBrightness(const app::Brightness& b) override { dimmer.set(b); }
-#endif
     // Read one a pass after the start: whoever needs the bank or the scratch project first must have the rest read
     // (allKits).
     const app::KitBank* kits() const override {

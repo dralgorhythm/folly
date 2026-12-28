@@ -194,7 +194,6 @@ void Input::drain(app::Ui& ui) {
     }
 }
 
-#if DBOY_KEY_LEVEL
 static bool lineLow(int pad) {   // by Input::Pad
     static GPIO_TypeDef* const kPort[] = {MX_X_INT_GPIO_Port, MX_A_INT_GPIO_Port, MX_B_INT_GPIO_Port};
     static const uint16_t kPin[] = {MX_X_INT_Pin, MX_A_INT_Pin, MX_B_INT_Pin};
@@ -202,9 +201,6 @@ static bool lineLow(int pad) {   // by Input::Pad
 }
 // the line says when a pad must be read: the sweep is only for a line that is stuck
 constexpr uint32_t kSweepMs = 250;
-#else
-constexpr uint32_t kSweepMs = 50;
-#endif
 
 // A press or a release for each key that differs from `s`.
 void Input::take(int p, uint16_t s, uint32_t at, uint32_t ms) {
@@ -237,9 +233,7 @@ void Input::collect() {
     if (sweep) lastPoll_ = ms;
     for (int p = 0; p < 3; ++p) {
         if (!ok_[p] && !revivePad(p, ms)) continue;
-#if DBOY_KEY_LEVEL
         if (line_[p].owes(lineLow(p))) pending_[p] = 1;
-#endif
         // Settle 1 ms after an interrupt before reading.
         if (pending_[p] && !armed_[p]) {
             armed_[p] = true;
@@ -263,9 +257,7 @@ void Input::collect() {
         // change is that key's bounce.
         const uint32_t waited = (now - at) / (SystemCoreClock / 1000u);
         if (waited < kBounceMs || (int32_t)(ms - waited - changedMs_[p]) < (int32_t)kBounceMs) first = s;
-#if DBOY_KEY_LEVEL
         line_[p].read(first != state_[p] || s != first, lineLow(p));
-#endif
         take(p, first, at, ms);
         take(p, s, at, ms);
     }

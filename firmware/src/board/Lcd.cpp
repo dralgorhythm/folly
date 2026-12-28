@@ -51,9 +51,8 @@ void Lcd::data(uint16_t d) {
     strobe();
 }
 
-#if DBOY_LCD_SOFT_EDGES
-// At the port's fastest edge the data lines and strobes swing next to the codec's analogue side. One step up from the
-// slowest: does the noise floor drop, and does the picture stay whole?
+// At the port's fastest edge the data lines and strobes would swing next to the codec's analogue side. One step up from
+// the slowest is enough for this bus: K9, K12 and K13 ran with it.
 static void softEdges() {
     LCD_DATA_PORT->OSPEEDR = 0x55555555u;   // medium, all 16
     const uint32_t both = GPIO_OSPEEDR_OSPEED0, medium = GPIO_SPEED_FREQ_MEDIUM;
@@ -62,22 +61,12 @@ static void softEdges() {
         GPIOD->OSPEEDR = (GPIOD->OSPEEDR & ~(both << at)) | medium << at;
     }
 }
-#endif
 
-void Lcd::backlight(bool on) {
-#if DBOY_DIM
-    dimmer.backlight(on);
-    return;
-#endif
-    if (on) LCD_BL_GPIO_Port->BSRR = LCD_BL_Pin;
-    else LCD_BL_GPIO_Port->BSRR = (uint32_t)LCD_BL_Pin << 16U;
-}
+void Lcd::backlight(bool on) { dimmer.backlight(on); }
 
 void Lcd::begin() {
     backlight(false);
-#if DBOY_LCD_SOFT_EDGES
     softEdges();
-#endif
     LCD_RD_GPIO_Port->BSRR = LCD_RD_Pin;
     LCD_WR_GPIO_Port->BSRR = LCD_WR_Pin;
     csLow();
