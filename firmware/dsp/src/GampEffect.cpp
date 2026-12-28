@@ -20,7 +20,7 @@ constexpr float kShelfQ = 0.70710678118654752f;
 
 constexpr Real kMaxGainDb = 60.0;
 
-// S(u) at |u| = 1
+// S(u) at |u| = 1 (see the header)
 constexpr float kXfmrCeiling = 8.0f / 9.0f;
 // Under this step of u the crossover's divided difference would divide by nearly 0.
 constexpr Real kXoverEps = 1.0e-5;
@@ -347,7 +347,7 @@ DBOY_COLD void GampEffect::resolveNetwork(const float l, const float m, const fl
 }
 
 void GampEffect::cabinet(float* x, const int n, const Slope mix) noexcept {
-    // the cabinet's share: under 1 it is crossfading to or from `Direct`
+    // `mix` is the cabinet's share: under 1 it is crossfading to or from `Direct`
     float dry[kMaxRun];
     const bool part = mix.from != 1.0f || mix.by != 0.0f;
     if (part) std::copy_n(x, n, dry);
@@ -526,7 +526,7 @@ DBOY_COLD void GampEffect::applyModel() noexcept {
     ch_.xover1.setCutoff(sampleRate_, static_cast<float>(kBassXoverHz), kShelfQ);
     ch_.xoverLo2.setCutoff(sampleRate_, static_cast<float>(kBassXoverHz), kShelfQ);
     ch_.xoverHi2.setCutoff(sampleRate_, static_cast<float>(kBassXoverHz), kShelfQ);
-    // It puts out both halves.
+    // xover1 puts out both halves.
     ch_.xover1.mixHigh(0.0, 1.0);
     const TapSvf::Held top = ch_.xover1.hold();
     xoverTopIn_ = top.c0;
@@ -606,7 +606,7 @@ DBOY_COLD void GampEffect::refresh() noexcept {
         cornerLen_ = std::max(1, static_cast<int>(std::lround(kGlideMs * 0.001 * sampleRate_)));
         cornerLeft_ = cornerLen_;
     }
-    // at the target corners
+    // the bells' k at the target corners
     const auto kAt = [](const Corner& k) { return static_cast<float>(1.0 / static_cast<Real>(k.q)); };
     cabLfK_ = kAt(corners[0]);
     cabPresK_ = kAt(corners[1]);

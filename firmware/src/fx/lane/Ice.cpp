@@ -36,7 +36,7 @@ constexpr float kMostBack = 0.85f;
 constexpr float kCross = 1.0f / 512.0f;
 // the ears' difference loses its top, or its coarse samples would be heard
 constexpr float kSoft = 0.6f;
-constexpr float kLetGo = 1.0f / 256.0f;   // the echo's, round a change of SHORE
+constexpr float kLetGo = 1.0f / 256.0f;   // the echo down and up again round a change of SHORE
 
 struct Split {
     float a0, a1, b0, b1;

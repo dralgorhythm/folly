@@ -135,7 +135,7 @@ class ReverbCore {
     // maxSamples more; the one that finishes does the rest of reset() and returns true.
     bool resetSome(int maxSamples) noexcept;
 
-    // They take effect together at the next chunk.
+    // The setters take effect together at the next chunk.
 
     // A length becomes the nearest prime no other line has, so the lines' echoes don't line up.
     void setLineDelaySamples(int line, Real samples) noexcept;

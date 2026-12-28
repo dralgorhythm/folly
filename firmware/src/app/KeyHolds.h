@@ -28,7 +28,7 @@ struct KeyHolds {
     // L is held; HOME waits for its release; a Ground was chosen
     bool grounds = false, homeWaits = false, typed = false, shown = false;
     PageSpot back, from, fromBack;   // where a page key goes back to; what a held one covers
-    // the page key and the verb held; a verb used with nine dots and still down
+    // the page key and the verb (C, P, the small ring or the dot) held; a verb used with nine dots and still down
     Key borrow = Key::Count, verb = Key::Count, rests = Key::Count;
     // used in its hold; the verb now works on a lane key's lane
     bool borrowUsed = false, verbUsed = false, onLane = false;

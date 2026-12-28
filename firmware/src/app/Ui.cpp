@@ -982,7 +982,7 @@ int Ui::face() const {
 int Ui::faces() const {
     const Place p = place();
     if (p == Place::Mix) return mixPages().run().n;
-    if (p == Place::World) return 1;   // the arrows walk its Worlds
+    if (p == Place::World) return 1;   // the arrows walk the Ground's Worlds
     return p == Place::Count ? 1 : facesOf(p, sound().engine);
 }
 

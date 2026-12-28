@@ -50,8 +50,8 @@ inline Falls fallsOf(float bounce, float hard) {
 }
 
 struct Patch {
-    float hardness;
-    float velHard;
+    float hardness;   // 0..1
+    float velHard;   // 0..1
     float noise;   // the burst's peak: the knob squared
     float burstK;   // per sample
     float sr, invSr;

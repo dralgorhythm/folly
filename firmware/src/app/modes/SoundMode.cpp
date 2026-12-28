@@ -421,7 +421,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
                 const int before = v;
                 if (!p_.soundValueTo(v, (int16_t)stepClamp(v, turn, lo, hi, flags, 1), engine)) return true;
                 p_.sampleKnobTurned(p_.curLaneIndex(), page, arg);
-                // a search measures how alike the ends are: CURVE MATCH uses that
+                // a search measures how alike the ends are: CURVE MATCH is the fade made to use that
                 if (page == PG_LOOP && arg == LP_AUTO && v != before && v != AUTO_OFF)
                     p_.soundValueTo(p_.pageValue(PG_LOOP, LP_CURVE), CURVE_MATCH, engine);
                 if (page == PG_SLC && arg == SLC_MODE) {

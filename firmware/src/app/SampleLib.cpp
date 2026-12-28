@@ -415,7 +415,7 @@ static int8_t halfDbs(const char* s, size_t n) {
     int v = 0;
     for (; i < n && v < 100 && s[i] >= '0' && s[i] <= '9'; ++i) v = v * 10 + (s[i] - '0');
     v = v * 2 + (i + 1 < n && s[i] == '.' && s[i + 1] >= '5');
-    v = v > 48 ? 48 : v;
+    v = v > 48 ? 48 : v;   // 24 dB
     return (int8_t)(neg ? -v : v);
 }
 

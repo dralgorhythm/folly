@@ -55,7 +55,7 @@ struct WaitingView {
     int8_t ground = -1;
     uint8_t beats = 0;   // to the bar line: 4 to 1; 0 while nothing sounds
     uint8_t songBars = 0, groundBars = 0;   // until they come in; 0: at the bar line
-    // A song at the bar line clears what goes with it (Ui::waiting).
+    // What a song coming at the bar line takes with it never lands, so it is not here (Ui::waiting).
     bool atBar() const { return soon() || (song && !songBars) || (ground >= 0 && !groundBars); }
     bool any() const { return song || ground >= 0 || late || soon(); }
     bool soon() const {

@@ -34,13 +34,14 @@ constexpr int kMaxSteps = 240;
 constexpr int kDetails = 8;   // COLOUR's three, then an engine row's (PRISM's four are the most)
 constexpr int kLaneFx = 3;   // cap::kLaneFx
 
+// All an Action may change in a part: it is tried on this much and put back.
 struct PartState {
     uint8_t voices = 4;
     uint8_t amp = 0;   // 0 off, 1 clean .. 4 bass (per part, whatever its voices)
     bool ampLite = false;
     uint8_t fx = 0;   // fxBus only: FxBit mask
     uint8_t detail = 0;
-    uint8_t slots = 0;
+    uint8_t slots = 0;   // effects taken from the lane's slots
     bool slotsLite = false;   // those left run the cheaper way
 };
 struct PartDesc : PartState {
@@ -92,6 +93,7 @@ inline float partCost(const PartDesc& p) {
         p.slotsAt[p.slots] + (p.slotsLite ? 0.0f : p.slotsMore);
 }
 
+// False: nothing to bypass.
 inline bool apply(PartDesc& p, Action a) {
     switch (a) {
         case Action::StealVoice:
@@ -247,6 +249,7 @@ inline void setSlots(PartDesc& d, const float full[kLaneFx], const float lite[kL
             d.slotsLiteMask = static_cast<uint8_t>(d.slotsLiteMask | 1u << i);
         }
     }
+    // added up each time, so the last is 0 exactly
     const auto left = [&] {
         float c = 0.0f;
         for (int i = 0; i < kLaneFx; ++i) c += units[i];

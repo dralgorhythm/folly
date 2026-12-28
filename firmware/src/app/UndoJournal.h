@@ -48,9 +48,9 @@ class UndoJournal {
     // a gesture longer than the ring has no record: undoTag() is not its
     bool open() const { return open_ && !lost_; }
     size_t used() const { return used_; }
-    const Tag& undoTag() const { return rec(done_ - 1).tag; }
+    const Tag& undoTag() const { return rec(done_ - 1).tag; }   // needs undos() > 0
     Tag& undoTag() { return rec(done_ - 1).tag; }
-    const Tag& redoTag() const { return rec(done_).tag; }
+    const Tag& redoTag() const { return rec(done_).tag; }   // needs redos() > 0
     Tag& redoTag() { return rec(done_).tag; }
 
     // The next `take` joins the last gesture. Drops the redos. False: there is none.
@@ -68,7 +68,7 @@ class UndoJournal {
     void dropRedos() {
         while (n_ > done_) dropNewest();
     }
-    const Tag& undoTagAt(int i) const { return rec(i).tag; }
+    const Tag& undoTagAt(int i) const { return rec(i).tag; }   // 0: the oldest
     Tag& undoTagAt(int i) { return rec(i).tag; }
     // fn(from, to) holds for every run of gesture i.
     template <class Fn>
@@ -206,7 +206,7 @@ class UndoJournal {
     void keep() { swapRuns(false); }
 
    private:
-    bool takeIn(const uint8_t* b, size_t from, size_t to, const Tag& tag) {
+    bool takeIn(const uint8_t* b, size_t from, size_t to, const Tag& tag) {   // `b`: where offset 0 would be
         bool any = false;
         for (size_t i = from; i < to;) {
             i = differs(b, i, to);
@@ -222,6 +222,7 @@ class UndoJournal {
         }
         return any;
     }
+    // `n` is cut to what is left of its part.
     uint8_t* bytes(size_t at, size_t& n) const {
         int i = 0;
         for (; i < kPieces - 1 && at >= parts_[i].size; ++i) at -= parts_[i].size;
@@ -388,7 +389,7 @@ class UndoJournal {
     }
     void swapRun(size_t p, bool block) {
         const Head h = head(p);
-        const size_t kept = p + kRunHead;
+        const size_t kept = p + kRunHead;   // not wrapped: exchange does
         for (size_t a = h.at; a < h.at + h.n;) {
             bool in;
             const size_t to = stretch(a, h.at + h.n, in);
@@ -427,7 +428,7 @@ class UndoJournal {
     bool open_ = false, lost_ = false;
     size_t cellsAt_ = 0, cellSize_ = 1;
     int nCells_ = 0;
-    // the undo under way (forward: from next_)
+    // the undo under way: its record, the runs left (forward: from next_) and those picked
     int turning_ = 0, left_ = 0, picked_ = 0, newest_ = 0;
     size_t next_ = 0;
     uint32_t which_ = 0;

@@ -63,7 +63,7 @@ DBOY_COLD inline void knobsVoidLane(KnobLog& log, int lane) {
     }
 }
 
-// In `pj` (or a copy), with the cards. TEMP must be home already.
+// In `pj` (or a copy), with the cards. TEMP must be home already. A value someone else wrote stays.
 DBOY_COLD inline void knobsHome(Project& pj, const KnobLog& log, CardTable& cards) {
     for (int i = 0; i < log.n; ++i) {
         const HeldKnob& h = log.k[i];
@@ -134,6 +134,7 @@ class SongKnobs {
         }
     }
     bool gliding() const { return busy_; }
+    // No line comes for a while.
     void rests() {
         for (int i = 0; busy_ && i < log_.n; ++i) {
             HeldKnob& h = log_.k[i];
@@ -326,7 +327,7 @@ class SongKnobs {
         log_.n = (uint8_t)(log_.n - 1);
     }
 
-    static constexpr int kOnLine = 6;   // the rest are heard a step late
+    static constexpr int kOnLine = 6;   // set at once; the rest are heard a step late
     static bool readAtStep(const HeldKnob& h) { return h.knob.kind == MoveKind::Sound || ofGround(h.knob.kind); }
     // Gone: someone else wrote the value
     enum class Set : uint8_t { There, Moved, Gone };

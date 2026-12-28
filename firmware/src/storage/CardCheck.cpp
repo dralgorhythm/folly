@@ -149,6 +149,7 @@ void CardCheck::walk() {
     at_ = At::Folder;
 }
 
+// The second copy of the FAT isn't read: it may be behind the first, and nothing uses it.
 CardFault CardCheck::table() {
     const uint32_t s = sector_, n = fatSize_ - s < kBufferSectors ? fatSize_ - s : kBufferSectors;
     if (!read(fat_ + s, buffer_, n)) return fault(CardFault::ReadFailed, fat_ + s);

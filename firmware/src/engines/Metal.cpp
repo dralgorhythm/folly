@@ -82,7 +82,7 @@ struct Voice {
     lean::Svf hp;
     uint32_t rng;
     float vel, pitchMul;
-    float velTone;
+    float velTone;   // octaves
     float pitchNow, spreadNow, toneNow;   // what increments and coefficients were made for
     float off, offStep;
     int32_t offN;   // re-strike declick: the old voice's last value fades out
@@ -290,7 +290,7 @@ __attribute__((noinline)) void squares(Voice& v, float ring, float* buf, int m) 
     constexpr uint32_t kStates = (1u << N) - 1u, kPairs = 0x15u & kStates;   // the first of each pair
     constexpr int kCuts = 6;   // the first bit of `turns` for a softened edge
     uint8_t turns[kCtl];
-    float cut[kSoft ? N : 1][kCtl];
+    float cut[kSoft ? N : 1][kCtl];   // not set: read only where its bit is
     for (int j = 0; j < m; ++j) turns[j] = 0;
     uint32_t state = 0;
     for (int i = 0; i < N; ++i) {

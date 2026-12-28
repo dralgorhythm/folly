@@ -96,8 +96,8 @@ class LaneChain {
         float gainsAt = 0.0f;
         Mix gainsFor = Mix::Blend;
         float loud = 0.0f, held = 1.0f;   // the effect's peak, falling slowly, and what that takes off it
-        int32_t quiet = 0;   // in and out
-        bool asleep = true, stale = true;   // values to hand over
+        int32_t quiet = 0;   // samples of silence in and out
+        bool asleep = true, stale = true;   // stale: values to hand over
         bool heard = false;
         int32_t fadeIn = 0;
         float offset[1 + cap::kFxPoints] = {};

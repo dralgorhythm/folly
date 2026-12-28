@@ -218,10 +218,10 @@ const SessionRun* sessionBegin(int& index, int& count, bool& done) {
         RTC->BKP2R = want;
         NVIC_SystemReset();
     }
-    // so a power cycle does not hang here again
+    // NEMRUN.TXT already names the next run while this one plays, so a power cycle does not hang here again
     if (plan.skipped >= 0) saySkipped(plan.skipped);
     char w[40];
-    const int n = (r.load & LoadByHand)
+    const int n = (r.load & LoadByHand)   // a person's run is never skipped as a hang: it comes back until they end it
         ? snprintf(w, sizeof(w), "%s next=%d\r\n", gTable->id, index)
         : snprintf(w, sizeof(w), "%s next=%d running=%d\r\n", gTable->id, index + 1, index);
     card.rewriteIfPresent("NEMRUN.TXT", w, (size_t)n);

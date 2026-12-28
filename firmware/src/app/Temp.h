@@ -90,7 +90,8 @@ inline int tempGet(const Project& pj, const TempEdit& e) {
 }
 
 inline bool tempByHand(const TempLog& t) { return t.held && !t.pedal; }
-// They own a value only while it is what they last wrote (`put`); written since by anything else, it is the song's.
+// A pedal's hold and a waiting release own a value only while it equals `put`: written since by anything else, it is
+// the song's.
 inline bool tempLeaves(const TempLog& t) { return t.pedal || (!t.held && tempPending(t)); }
 inline bool tempMine(const Project& pj, const TempLog& t, const TempEdit& e) {
     return e.off != kTempVoid && (!tempLeaves(t) || tempGet(pj, e) == e.put);
@@ -387,7 +388,7 @@ inline void tempScope(int gi, uint32_t kinds, Fn&& fn) {
         [](void* c, size_t off, size_t len, int wide, bool glide) { (*(F*)c)(off, len, wide, glide); }, nullptr);
 }
 
-// fn(byte in the run). By the word: the audio waits meanwhile.
+// fn(byte in the run) for each value that differs. By the word: the audio waits meanwhile.
 template <class Fn>
 inline void eachChanged(const uint8_t* was, const uint8_t* now, size_t len, int wide, Fn&& fn) {
     const uint8_t* const from = now;
@@ -469,7 +470,7 @@ class Temp {
         theirs(pj, gi, gone);
         log_.pedal = 0;
     }
-    // Its values go home at once; only the worlds wait for the landing.
+    // The pedal is at rest: its values go home at once; only the worlds wait for the landing.
     template <class Fn>
     DBOY_COLD void pedalRests(Project& pj, int gi, Fn&& gone) {
         theirs(pj, gi, gone);
@@ -626,6 +627,7 @@ class Temp {
                             0, log_.posted};
         return true;
     }
+    // At once, without a landing: stopped, or the post was refused.
     void home(Project& pj) {
         for (int i = 0; i < log_.n; ++i) tempPut(pj, log_.e[i], log_.e[i].home);
         log_.n = 0;

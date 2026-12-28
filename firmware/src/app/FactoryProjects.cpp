@@ -1,4 +1,4 @@
-// The projects in the firmware, from the built-in samples only
+// The projects in the firmware, from the built-in samples only. COLOUR LEVEL is in 0.1 dB.
 #include <stdlib.h>
 #include <string.h>
 
@@ -73,7 +73,7 @@ void put(Project& pj, std::initializer_list<int> lanes, const Patch& p, int voic
     for (const int l : lanes) put(pj, l, p, voices, level);
 }
 
-// `choke`: choke group G1.
+// `level`: 0..127. `choke`: choke group G1.
 void sampled(Project& pj, int lane, int sample, int level, bool choke = false) {
     Page* pg = pages(pj.sounds[lane]);
     pg[lanePageIndex(PG_SMP)][0] = (int16_t)sample;

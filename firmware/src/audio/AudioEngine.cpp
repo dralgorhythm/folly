@@ -90,8 +90,8 @@ void AudioEngine::toCodec(uint32_t* out) const {
 
 #if DBOY_AUDIO_AHEAD
 void AudioEngine::startAhead() {
-    HAL_NVIC_SetPriority(USART1_IRQn, kUrgentLevel, 0);
-    HAL_NVIC_SetPriority(USART6_IRQn, kUrgentLevel, 0);
+    HAL_NVIC_SetPriority(USART1_IRQn, kUrgentLevel, 0);   // MIDI IN
+    HAL_NVIC_SetPriority(USART6_IRQn, kUrgentLevel, 0);   // MIDI OUT
     HAL_NVIC_SetPriority(kRenderIrq, kRenderLevel, 0);
     HAL_NVIC_EnableIRQ(kRenderIrq);
 }

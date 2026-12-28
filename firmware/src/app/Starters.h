@@ -11,6 +11,7 @@
 
 namespace app {
 
+// Lane i plays the kit's sound i (app/FactoryKits.h).
 struct __attribute__((packed)) StarterLane {
     Role role;   // tools/starters.py resolves PITCH from it into `pitch`
     uint8_t mute : 1;
@@ -19,9 +20,8 @@ struct __attribute__((packed)) StarterLane {
     int16_t bare;   // the same on its factory kit, when the card lacks cardKit
     int8_t pan;   // on the card's kit, -100..100: a kit leaves PAN to the player
     // Source, then by source: a World's slot, channel and Combine; EUCLID's hits and rotation; the lane FOLLOW follows;
-    // a phrase's ROTATE and (combine) RATE; else combine is the lane's ARP: mode
-    // rate << 3
-    // (octaves - 1) << 6
+    // a phrase's ROTATE and (combine) RATE; steps: a chord's STRUM. With an ARP, combine is its mode, rate << 3 and
+    // (octaves - 1) << 6.
     uint8_t source, world, channel, combine;
     uint8_t len, root, gate, pitch;   // steps, MIDI root, gate in 32nds of a step, app::Follow
     int8_t base;
@@ -31,7 +31,7 @@ struct __attribute__((packed)) StarterLane {
     uint8_t prob;
     uint8_t chord;   // a kChords index locked on every hit, 0 none
     // X accent, x hit, o ghost, 2 3 4 a ratchet, y every second pass, z every fourth, _ holds the hit before it a step
-    // more, . rest
+    // more, . rest; repeated over `len`
     const char* hits;
     const char* when;   // the ENERGY levels a hit plays at, one per step; "" every level
     uint16_t note0;   // in kStarterNotes: one per hit, repeated

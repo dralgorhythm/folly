@@ -30,7 +30,7 @@ constexpr int kPresetIndexVersion = 5;   // 5: lists the factory's second range
 constexpr int kPresetCap = 1024;   // what the firmware lists (64 KB of index)
 
 // A number never changes meaning. Only presetOwner knows the ranges (tools/preset_owner_lint.py).
-constexpr int kPresetIdMin = 10;
+constexpr int kPresetIdMin = 10;   // 0..9 stay unused
 constexpr int kPresetBuiltinFirst = 900;   // the engines' own (app/Params.cpp kEnginePresets); never a card file's
 constexpr int kPresetBuiltins = 100;
 constexpr int kPresetFirstUser = kPresetBuiltinFirst + kPresetBuiltins;   // a saved preset gets the next id from here
@@ -48,6 +48,7 @@ constexpr PresetOwner presetOwner(int id) {
 }
 // The player's newest is last.
 constexpr int32_t presetOrder(int id) { return (int32_t)presetOwner(id) * 65536 + id; }
+// 0 for any other number.
 constexpr int presetFactorySlot(int id) {
     return presetOwner(id) != PresetOwner::Factory ? 0
         : id < kPresetFactoryMore                  ? id
@@ -340,7 +341,8 @@ inline size_t presetFileOf(const PresetRecord& r, uint8_t out[kPresetMoving]) {
 
 // The index: a header ("DBPX", version, count, the folder's fingerprint), entries (id, role, voices, banks, name[22],
 // file[32], engine, place[2]), then the CRC-32 of it all. Read and written a piece at a time: its 64 KB is never in
-// memory. Another version is rebuilt.
+// memory. Another version is rebuilt: raise it when more files are listed or an
+// entry says more.
 inline size_t presetIndexSize(int count) { return (size_t)kPresetIndexHeader + (size_t)count * kPresetIndexEntry + 4; }
 
 inline void encodePresetIndexHeader(int count, uint32_t fingerprint, uint8_t out[kPresetIndexHeader]) {

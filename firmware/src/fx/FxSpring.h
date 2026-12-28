@@ -27,7 +27,7 @@ class FxSpring {
     static constexpr int kStages = 16;   // per spring: the chirp's length, and the cost
     static constexpr int kStretch = 6;   // K: the chirp lives below sr / 2K (3.7 kHz)
     static constexpr int kApLine = 8;   // a power of two above K
-    // 200 ms of pre-delay, a spring at its longest
+    // powers of two: 200 ms of pre-delay, a spring at its longest
     static constexpr int kPreLine = 16384, kSpringLine = 4096;
     std::vector<float> lines_;
     float* pre_ = nullptr;

@@ -105,6 +105,8 @@ class Undo {
         if (own_ && j_.open()) j_.undoTag() = tag_;
     }
     // The name in UNDONE: @. `wide`: it changes more than the sounds, the effects and the Ground on show.
+    // What the gesture is called, in UNDONE: @. `wide`: it changes more than the sounds, the effects and the Ground on
+    // show.
     void name(const char* what, bool wide = false, Kind kind = Kind::Edit, int slot = 0) {
         tag_.name.clear();
         tag_.name.add(what);
@@ -115,7 +117,7 @@ class Undo {
         more();
         if (own_ && j_.open()) j_.undoTag() = tag_;
     }
-    // Call before name(): what played.
+    // `was`, `at`: what played. Call before name().
     void songFrom(RowNext was, int at) {
         tag_.song = true;
         tag_.was = was;
@@ -138,6 +140,7 @@ class Undo {
         }
         posts();
     }
+    // One was called off or the song stopped: the next landing gets the plain name.
     void noneWait() {
         alike_ = posted_ = 0;
         many_ = nullptr;
@@ -200,7 +203,8 @@ class Undo {
         j_.close();
     }
 
-    // Call after that: restores what the journal has where the song that came back holds a late kit or touch.
+    // Call after that undo or redo: restores what the journal has where the song that came back holds a late kit or
+    // touch.
     template <class Held>
     DBOY_COLD void asKept(Held&& held) {
         for (int i = 0; i < kRanges; ++i) {
@@ -415,7 +419,7 @@ class Undo {
     bool landingWide_ = false;
     const char* many_ = nullptr;
     uint8_t alike_ = 0, posted_ = 0;
-    bool own_ = false;   // the open gesture is this look's; false: the last one is
+    bool own_ = false;   // what is found is the open gesture's; false: the last one's
     bool wide_ = false, restDue_ = false, lateLook_ = false;
     int postedAt_ = -1;
     uint32_t opens_ = 0, postedIn_ = 0;

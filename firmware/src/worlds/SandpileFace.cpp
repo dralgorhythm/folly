@@ -70,7 +70,7 @@ void mound(gfx::Canvas& c, int r, int col, int h8, uint32_t light, int lit, int 
     c.curve(x0 + from, ys + from, half - in, 1, top, y - (h > 1 ? A::kPx : 0), top, 255);
 }
 
-// in the sand
+// what a heap leaves in the sand
 void print(gfx::Canvas& c, int r, int col, uint32_t colour, int alpha) {
     static constexpr int8_t kIn[] = {4, 1};   // art px its first and last rows start in
     const int w = A::snap(kSpan16[r] / 16 - A::kPx), d = kDeep[r], x = A::snap(siteX(r, col)) - w / 2,

@@ -558,6 +558,7 @@ class Maker {
                 gateLen(t.s.gate) < kGatePerStep ? gateLen(t.s.gate) : kGatePerStep, EN_PEAK);
     }
     void drive(int l, const Line& x) {
+        // a bit per step of the bar, the first lowest
         static constexpr uint16_t kRuns[] = {0x5D5D, 0xEEEE, 0x5B6D, 0xD5D5};
         bool onFour = false;
         for (int k = 0; k < cap::kLanes; ++k)

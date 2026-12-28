@@ -12,7 +12,8 @@ void beginPhrases(const app::Project& pj);
 void phrasesFor(const app::Project& pj);
 bool nextPhrases();
 void allPhrases();   // the rest at once
-// Listed at start-up, then one kit a main-loop pass, as a full bank takes most of a second. True: there are more.
+// The kit bank: listed at start-up, then one kit a main-loop pass, as a full bank takes most of a second. True: there
+// are more.
 void beginKits();
 bool nextKit();
 void allKits();   // the rest at once

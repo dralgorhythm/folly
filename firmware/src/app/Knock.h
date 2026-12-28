@@ -44,7 +44,7 @@ class Knock {
         who_ = Who::Nobody;
     }
     void hit(uint32_t now, uint8_t lane, uint8_t vel);
-    const Rhythm::Hit* tick(uint32_t now);   // the next hit due, or nullptr: call until then
+    const Rhythm::Hit* tick(uint32_t now);   // the next hit due, or nullptr: call until that
     Who turn() const { return who_; }
     const Rhythm& heard() const { return yours_; }
 

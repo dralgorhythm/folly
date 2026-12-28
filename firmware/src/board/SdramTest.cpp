@@ -22,7 +22,7 @@ constexpr uint32_t kBytes = 16u * 1024u * 1024u, kLine = 32, kRow = 1024;   // a
 struct Setting {
     uint8_t burst, pipe;
 };
-constexpr Setting kSettings[] = {{2, 2}, {1, 2}, {1, 1}, {1, 0}, {2, 1}, {2, 0}};
+constexpr Setting kSettings[] = {{2, 2}, {1, 2}, {1, 1}, {1, 0}, {2, 1}, {2, 0}};   // the first is the stock firmware's
 constexpr int kCount = sizeof(kSettings) / sizeof(kSettings[0]);
 struct Outcome {
     memory::TestResult r;

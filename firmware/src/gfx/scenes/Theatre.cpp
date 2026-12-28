@@ -22,7 +22,7 @@ constexpr uint32_t kNight = 0x0e0816, kLit = 0xffe082;
 constexpr int kShade = 80;   // how much night is in shaded paper, of 255
 
 Backdrop gCurtain;
-uint16_t gFront;
+uint16_t gFront;   // its palette's entries that stand in front, a bit each
 
 float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 

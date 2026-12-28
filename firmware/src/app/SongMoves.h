@@ -77,7 +77,7 @@ inline KnobSpot knobSpot(Project& pj, const SongKnob& k, int ground) {
         default: return KnobSpot{};
     }
 }
-// The sampler knobs a song keeps: not the sample, nor what starts a search of it (LOOP's AUTO and SEARCH, SLICE's SENS
+// The sampler knobs a song keeps: not the sample, nor what a search of it follows (LOOP's AUTO and SEARCH, SLICE's SENS
 // and GRID)
 inline bool samplerKept(int index) {
     if (!index || index >= kLanePages * kParamsPerPage) return false;   // 0: the sample

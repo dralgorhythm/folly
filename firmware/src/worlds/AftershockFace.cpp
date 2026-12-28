@@ -27,7 +27,7 @@ struct Stage {
 
 int across(const Stage& g, int pxQ8, int age) { return g.x0 + (age * pxQ8 >> 8); }
 
-// never a needle
+// How high a flight of `gap` ticks goes, never a needle
 int height(const Stage& g, int pxQ8, int vel, int gap) {
     const int h = g.tall * vel / 127, most = (gap * pxQ8 >> 8) * 3 / 2 + g.r;
     return h < most ? h : most;

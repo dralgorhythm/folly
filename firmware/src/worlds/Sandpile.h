@@ -73,7 +73,7 @@ enum Preset : uint8_t { kFill, kScree, kLandslide, kDrip, kPresets };
 extern const WorldPreset kPreset[kPresets];
 
 // shared with tests and the face
-uint32_t pourQ8(uint8_t pourKnob);   // a step (at most one)
+uint32_t pourQ8(uint8_t pourKnob);   // grains a step, Q8 (at most one)
 int siteRadius(uint8_t siteKnob, int n);   // cells round the centre
 int side(uint8_t sizeKnob);
 int holdBars(uint8_t holdKnob);   // 0 = no dam

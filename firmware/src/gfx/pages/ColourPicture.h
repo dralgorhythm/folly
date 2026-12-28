@@ -8,7 +8,7 @@ namespace gfx::page {
 struct ColourRoom {
     float repeatMs;   // between the DELAY slot's repeats
     float deepest;   // the furthest DUCK's source pushes, 0..1 (UiFrameState::duck: now)
-    uint32_t ducker;   // the lane that pushes
+    uint32_t ducker;   // the colour of the lane that pushes
 };
 void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, const ColourRoom& room, uint32_t acc);
 // `loops`: PLAY is at LOOP

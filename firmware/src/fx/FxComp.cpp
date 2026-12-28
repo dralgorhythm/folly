@@ -5,7 +5,7 @@
 
 namespace fx {
 
-static constexpr float kPeakMs = 5.0f;   // rides over a bass note's cycles, short beside a hit
+static constexpr float kPeakMs = 5.0f;   // the detector's fall: rides over a bass note's cycles, short beside a hit
 static constexpr float kKneeDb = 7.5f;
 static constexpr float kRestDb = 1e-6f;
 static constexpr float kHpfOff = 20.0f;

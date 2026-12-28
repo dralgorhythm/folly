@@ -78,7 +78,7 @@ class MixPages final : public ModeController {
     const Knob* knobs(bool up) const;   // `up`: the level above; its lower row is the page's
     int slot() const { return page_ == SendB; }
     int presets() const;
-    int preset() const;
+    int preset() const;   // -1: none of them
     void turnModel(int d);
     void turnPreset(int d);
     void turnTime(int d);

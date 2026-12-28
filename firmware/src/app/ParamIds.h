@@ -342,6 +342,7 @@ inline int fxLockKey(int view, int param) {
     const int row = r ? fxLockRow(r->id) : -1;
     return row < 0 ? -1 : kRtFxLock + row;
 }
+// -1: not lockable.
 inline int paramKey(const ParamRow& r) {
     if (!unitIsFx(r.id.unit)) return lockKey(r.page, r.slot);
     return fxLockKey(r.page, r.slot);

@@ -171,7 +171,7 @@ class HitRing {
     }
     Hold hold_[cap::kLanes];
     RingHit hits_[cap::kLanes][cap::kHitRing];
-    uint32_t n_[cap::kLanes] = {};
+    uint32_t n_[cap::kLanes] = {};   // ever kept this run (the newest is n - 1)
     int32_t lastStep_ = -1;
     int32_t since_ = 0;
     uint16_t lastPos_ = 0;

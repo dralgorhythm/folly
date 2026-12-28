@@ -12,8 +12,7 @@
 //
 // Roles are resolved once, at the landing, among the lanes that play; ties go to the lower lane.
 //
-// Landing, lifting and stepping run in the audio interrupt: no allocation.
-// gen.
+// Landing, lifting and stepping run in the audio interrupt: no allocation. app/DeckTable.inc: tools/deck.py gen.
 #pragma once
 #include <stdint.h>
 #include <stdlib.h>
@@ -39,7 +38,7 @@ enum class CardDo : uint8_t {
     Mute,
     WorldKnob,   // index: the world's knob, kKnobMischief or kKnobQuantize
     Reseed,
-    Cycle,
+    Cycle,   // by: bars
     Rate,   // by: +1 double, -1 half
     Mask,   // arg: a bit per silent step of the bar (bit 0: the downbeat)
     Swap,
@@ -57,7 +56,7 @@ enum class CardDo : uint8_t {
     Pedal,   // stays on the first chord
     Turnaround,   // a held FILL's last bar plays the V
     Replay,   // by: bars (app/HitRing.h); arg: percent of beats out of place
-    NewDrums,   // on every drum lane but the selected; Ui::handKey must keep them in the project first
+    NewDrums,   // other phrases of their KIND on the drum lanes but the selected; Ui::handKey must keep them first
 };
 // Busiest, Quietest: by hits in the last bar, by COLOUR LEVEL. Lowest, Highest, AllButHighest: by root. World: the
 // slots whose type is `arg`. Lane: lane `arg`, for a minted card. Floor to Air: by the sound's role (app/Roles.h).
@@ -115,7 +114,7 @@ struct CardDef {
     CardFx fx(int i) const;
 };
 
-const CardDef* deckCard(uint16_t id);
+const CardDef* deckCard(uint16_t id);   // null: no such card in this build
 
 // A project never uses an id twice.
 constexpr uint16_t kMintBase = 0x4000;
@@ -210,7 +209,7 @@ struct CardCtx {
     uint8_t ground;
     uint8_t sel;
     const uint16_t* hits;   // each lane's in the last bar; null: none counted
-    Overlay* over = nullptr;
+    Overlay* over = nullptr;   // null: nothing lies over the song
     // songMutes, songMuted: as in Transport; cardMuted: by another card on the table (CardTable::put fills it)
     uint16_t songMutes = 0, songMuted = 0, cardMuted = 0;
 };
@@ -238,6 +237,7 @@ class CardTable {
     // Phrases the cards took off a lane, which must stay in the project for their lift (keepPhrase). Returns how many.
     int phrasesUnder(uint16_t* out, int room) const;
     bool any() const { return t_[0].id | t_[1].id | t_[2].id; }
+    // -1: no lane plays
     static int roleLane(const Project& pj, const Ground& g, CardTarget tg, const CardCtx& c);
 
     const CardOnTable& slot(CardSlot s) const { return t_[(int)s]; }
@@ -248,6 +248,7 @@ class CardTable {
     bool land(Project& pj, uint16_t id, const CardCtx& c);
     // The card it covered lands again, resolved afresh. False: the slot is empty.
     DBOY_COLD bool lift(Project& pj, CardSlot s, const CardCtx& c);
+    // Card `id`, covered on slot s, will not come back.
     DBOY_COLD bool uncover(CardSlot s, uint16_t id);
     uint16_t coveredAt(CardSlot s) const { return t_[(int)s].id ? t_[(int)s].covered : kNoCard; }
     DBOY_COLD void songForget(CardSlot s);
@@ -397,6 +398,7 @@ class CardTable {
     void push(CardOnTable& t, CardMove m) {
         if (t.n < cap::kCardMoves) t.moves[t.n++] = m;   // kCardMoves holds two effects on every lane
     }
+    // False: none of its moves can be heard here.
     DBOY_COLD bool put(Project& pj, CardOnTable& t, const CardDef& d, const CardCtx& ctx);
     // After undo: the card a refused one would have covered goes back as it was, not resolved afresh
     DBOY_COLD void redo(Project& pj, CardOnTable& t, Overlay* over);

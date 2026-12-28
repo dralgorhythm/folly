@@ -41,8 +41,8 @@ constexpr uint8_t DriftTone = 8;   // COLOUR's filter
 constexpr uint8_t Stray = 9;   // a note lands one notch off the harmony; nth(.., 1) picks up or down
 // a progression slot plays its close relative; drawn on lane cap::kLanes
 constexpr uint8_t Wander = 10;
-constexpr uint8_t DriftStart = 11;   // into its region, where a sampler hit begins
-constexpr uint8_t Scatter = 12;   // off POSITION, a struck or plucked hit
+constexpr uint8_t DriftStart = 11;   // how far into its region a sampler hit begins
+constexpr uint8_t Scatter = 12;   // how far off POSITION a struck or plucked hit lands
 }   // namespace purpose
 
 // r mapped onto 0..n-1 without division (Lemire). A probability: below(r, 100) < percent.

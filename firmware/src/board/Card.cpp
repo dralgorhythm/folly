@@ -34,7 +34,7 @@ using namespace app;
 
 // SDRAM left free: past it the board stops (memory/SdramHeap.h)
 constexpr size_t kReserveBytes = 32u * 1024u;
-// 3 s at 48 kHz, each of the two
+// each of the two audition buffers: 3 s at 48 kHz, all that a preview plays
 constexpr size_t kAuditionFrames = 3u * 48000u;
 constexpr size_t kPathPool = 160u * 1024u;
 // a sample's path below its folder on the card, with the 0: a song file's name for it holds 255
@@ -47,7 +47,7 @@ constexpr uint32_t kReadMs = 4;
 // the check maps the clusters 2 M at a time: 64 GB at 32 KB each. A bigger card is walked again for the next 2 M
 constexpr size_t kClusterMapBytes = 256u * 1024u;
 
-static FIL gFile;   // static, in AXI RAM: the SD DMA reaches it (the next too)
+static FIL gFile;   // all static, in AXI RAM: the SD DMA reaches them
 static FIL gSample;   // stays open over many passes
 static FIL gExport;
 static FIL gPack;   // open from boot
@@ -78,7 +78,7 @@ constexpr uint32_t kPinSettleMs = 50;
 // a card in the slot that does not start (half way in, dirty contacts) is tried again this often,
 constexpr uint32_t kReturnRetryMs = 1000;
 constexpr int kReturnTries = 5;   // this many times
-constexpr int kFaultTries = 3;   // in a row; then only taking it out helps
+constexpr int kFaultTries = 3;   // starts in a row on a card that gives faults; then only taking it out helps
 static struct {
     bool in = false, raw = false;
     uint32_t since = 0;
@@ -429,7 +429,7 @@ app::Toast Card::news() {
     return now;
 }
 
-// One fault may be a bad contact; more need a computer.
+// One failed read may be a bad contact; a damaged file system, or a card that fails every time, needs a computer.
 bool Card::canRetry() const {
     return (gFault == storage::CardFault::None || gFault == storage::CardFault::ReadFailed) &&
         gFaultStarts < kFaultTries;
@@ -1393,7 +1393,7 @@ struct CardPresets : PresetStorage {
         return card.mounted() && f_stat(path, &fi) == FR_OK && fi.fsize != 0;
     }
     // A new file is removed if it does not read back. A replace first puts the old bytes in the journal, then writes
-    // over them: a power cut leaves one of the two whole, and finishPresetReplace() sorts it out.
+    // over the file: a power cut leaves one of the two whole, and finishPresetReplace() sorts it out.
     bool writeFile(const char* name, const uint8_t* buf, size_t n) override {
         char path[64];
         pathOf(path, name);
@@ -2144,7 +2144,7 @@ bool readKeep(uint32_t upTo) {
 }   // namespace
 
 bool Card::beginKeep(const Project& pj, const WorkPlace& at, const SampleLib& lib, bool stays) {
-    if (leftGoes_) return false;
+    if (leftGoes_) return false;   // it has this memory, and may be the only copy
     const WorkMark w = workMark(at);
     if (!looked_ && !checked_) return false;
     if (!stays) return begin(pj, lib, kWorkSlot, &w);
@@ -2393,7 +2393,7 @@ bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const Wo
     if (current >= 0 && f[current].marked) {
         slotPath(path, slot, kSlotExt[current]);
         if (!fileHolds(path, f[current].projectBytes + sizeof(SlotMark), f[current].crc, f[current].projectBytes))
-            f[current].whole = false;
+            f[current].whole = false;   // about to be the only copy: if damaged, it is the one to overwrite
     }
     uint32_t latest = f[0].generation > f[1].generation ? f[0].generation : f[1].generation;
     current = newest(f);
@@ -2435,7 +2435,7 @@ Card::Work Card::loadWork(Project& pj, Project& scratch, const SampleLib& lib, W
     char path[32];
     for (const char* ext : kSlotExt) {
         slotPath(path, kWorkSlot, ext);
-        if (mounted() && f_stat(path, &fi) == FR_OK && fi.fsize != 0) return Work::Damaged;
+        if (mounted() && f_stat(path, &fi) == FR_OK && fi.fsize != 0) return Work::Damaged;   // 0: cut as it began
     }
     return Work::None;
 }
@@ -2472,7 +2472,7 @@ void dropOldName(uint32_t folder) {
                 if (memcmp(d, "CATHODE    ", 11) != 0 || !(d[11] & AM_DIR) || at != folder) continue;
                 d[0] = 0xE5;
                 disk_write(0, gBuf, lba, 1);
-                f_mount(nullptr, SDPath, 0);
+                f_mount(nullptr, SDPath, 0);   // FatFs may hold an old copy
                 return;
             }
         }
@@ -2645,6 +2645,7 @@ bool Card::deleteSlot(int slot) {
         if (!fileHolds(path, f[current].projectBytes + sizeof(SlotMark), f[current].crc, f[current].projectBytes))
             f[current].whole = false;
     }
+    // the one that loads goes last
     const int older = newest(f) == 0 ? 1 : 0;
     for (const int which : {older, 1 - older}) {
         slotPath(path, slot, kSlotExt[which]);

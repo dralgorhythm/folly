@@ -12,7 +12,7 @@ namespace fx {
 
 class FxPunch {
    public:
-    static constexpr float kGlideMs = 30.0f;   // per process() call
+    static constexpr float kGlideMs = 30.0f;   // a time constant, stepped once a process() call
     static constexpr int kMaxCall = 64;   // samples: at least the section's chunk
     enum Model { FILTER = 0, REPEAT = 1, TAPE = 2, MODELS };
 

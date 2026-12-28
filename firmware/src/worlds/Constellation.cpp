@@ -30,7 +30,7 @@ constexpr uint8_t kColourLo = 10, kColourSpan = 105;   // B-V -0.3 .. 1.8 is val
 constexpr uint8_t kNoColour = 255;
 constexpr int kTensionFull = 16;   // stars heard in the next sector
 constexpr uint8_t kMeteorVel = kVelFloor - 6;   // quieter than any star
-constexpr uint32_t kMeteorScale = 68;   // a step: mischief * 68 / 65536, about nine bars in ten at the top
+constexpr uint32_t kMeteorScale = 68;   // chance a step: mischief * 68 / 65536, about nine bars in ten at the top
 constexpr uint32_t kMeteorGap = cap::kTicksPerStep / 2;
 constexpr uint8_t kMeteorRank = 1;
 static_assert(kMeteorGap >= 2 * kMinHitGap,

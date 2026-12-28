@@ -28,7 +28,7 @@ constexpr int kRowCols = kWaveCols / 2;
 constexpr int kMs = 60, kSlowMs = 700, kHead = 6;
 
 struct Bars {
-    float lo[kRowCols], hi[kRowCols];
+    float lo[kRowCols], hi[kRowCols];   // must start at zero
 };
 void widen(Bars& b, int at, int n, float y) {   // sample `at` of the n on show
     const int c = (int)((int64_t)at * kRowCols / n);

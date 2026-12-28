@@ -43,6 +43,7 @@ enum : uint8_t {
     MCP_GPIOA = 0x12
 };
 
+// A of encoder n in bit 2n + 1, B in bit 2n.
 static uint32_t knobLevels() {
     const uint32_t a = GPIOA->IDR, c = GPIOC->IDR, e = GPIOE->IDR, f = GPIOF->IDR, g = GPIOG->IDR;
     const auto ab = [](uint32_t aPort, uint32_t aPin, uint32_t bPort, uint32_t bPin, int n) {
@@ -199,7 +200,7 @@ static bool lineLow(int pad) {   // by Input::Pad
     static const uint16_t kPin[] = {MX_X_INT_Pin, MX_A_INT_Pin, MX_B_INT_Pin};
     return !(kPort[pad]->IDR & kPin[pad]);
 }
-// only for a stuck line or a missed edge
+// only for a stuck line: else the line says when a pad must be read
 constexpr uint32_t kSweepMs = 250;
 
 void Input::take(int p, uint16_t s, uint32_t at, uint32_t ms) {

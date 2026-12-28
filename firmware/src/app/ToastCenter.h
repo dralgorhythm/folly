@@ -6,7 +6,8 @@
 #include "app/Fmt.h"
 #include "app/Toast.h"
 
-// One message at a time. Times are ms, wrap-safe. Main loop only.
+// One message at a time: a new one replaces it, a `then` waits, an `owed` one is never dropped by a say. Times are ms,
+// wrap-safe. Main loop only.
 namespace app {
 
 class ToastCenter {
@@ -97,8 +98,8 @@ class ToastCenter {
     } next_[kWaiting];
     int waiting_ = 0;
     uint32_t toastUntil_ = 0;
-    bool stays_ = false;
-    bool ofPage_ = false;
+    bool stays_ = false;   // an error
+    bool ofPage_ = false;   // a page's own word
     int flashLane_ = -1;
     uint32_t flashUntil_ = 0;
     bool toastShown_ = false, flashShown_ = false;

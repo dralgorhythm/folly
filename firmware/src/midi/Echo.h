@@ -13,7 +13,7 @@ class Echo {
    public:
     // in a row: a loop is sure / no longer one, as this many never came back
     static constexpr int kSure = 8, kGone = 8;
-    static constexpr uint32_t kTick = 256;   // samples
+    static constexpr uint32_t kTick = 256;   // samples in one unit of age
     static constexpr int kNear = 4;   // THRU's come back within this (23 to 29 ms)
     static constexpr int kWait = 64;   // after this (0.37 s: a full out ring) it won't come back
 

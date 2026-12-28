@@ -219,7 +219,7 @@ void turn(void* p, float* l, float* r, int n, float wet) {
     s.now = c;
 }
 
-float cab(const int16_t* v) { return v[CAB] ? 0.0f : 0.4f; }   // with no cabinet
+float cab(const int16_t* v) { return v[CAB] ? 0.0f : 0.4f; }   // voice units saved with no cabinet
 float cost(const int16_t* v) { return cost::ampCost((uint8_t)(v[MODEL] + 1)) - cab(v); }
 float liteCost(const int16_t* v) { return cost::ampCost((uint8_t)(v[MODEL] + 1), true) - cab(v); }
 

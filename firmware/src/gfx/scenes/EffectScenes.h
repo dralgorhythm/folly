@@ -154,8 +154,8 @@ void wharf(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& heard, 
 
 // ICE, core::unit::IceShip (tools/art/ice_ship.py): a hit cracks the ice from a ship to our side, white (the highs)
 // first, the lane's colour (the lows) after. DISTANCE: how far off she is, BEND: how sharply the crack turns, WIDTH:
-// how far it is two, ECHO: how far another gets back and how tall the wall is, SHORE: how far along that stands, KEEP
-// LOW: our side's ice, WET: how bright all is, TONE: the light along the crack.
+// how far it is two, one an ear, ECHO: how far another gets back and how tall the wall is, SHORE: how far along that
+// stands, KEEP LOW: our side's ice, WET: how bright all is, TONE: the light along the crack.
 struct Ice {
     // each 0..1 on its travel
     float far = 0.4f, bend = 0.5f, echo = 0.0f, shore = 0.3f, width = 0.5f, keepLow = 0.3f, tone = 1.0f, wet = 1.0f;

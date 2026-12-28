@@ -194,6 +194,7 @@ float level(const void* voice) {
     return v.active ? v.lv.rising(v.stage == kAttack, v.vel) : 0.0f;
 }
 
+// m <= kCtl.
 void envBlock(Voice& v, const Patch& P, float* e, int m) {
     int j = 0;
     while (j < m) {

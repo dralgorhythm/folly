@@ -29,7 +29,7 @@ constexpr int kTail = 6;
 constexpr int kFeet = 25;
 struct Cloth {
     Figure f;
-    int peg;
+    int peg;   // the first one's, from its left
 };
 constexpr Cloth kCloths[kWashing] = {{{1, 58, 37, 43}, 9},   {{42, 60, 27, 47}, 4}, {{78, 60, 14, 28}, 4},
                                      {{112, 60, 32, 50}, 3}, {{92, 60, 14, 28}, 4}, {{146, 60, 35, 45}, 12}};

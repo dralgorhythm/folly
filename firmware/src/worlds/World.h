@@ -173,7 +173,7 @@ struct KnobStop {
     const char* word = nullptr;   // or the name players use for it, a constant
 };
 
-// What it does with its input bus: nothing, something more, or nothing at all without one.
+// What a world does with its input bus: nothing, something more, or nothing at all without one.
 enum class Ear : uint8_t { Deaf, Listens, Needs };
 
 struct WorldDesc {

@@ -125,7 +125,7 @@ uint32_t heading(const State& s) {
     const int left = (kSwingTicks - s.turnAge) * 256 / kSwingTicks;
     return ph - (uint32_t)(int32_t)((int64_t)s.turned * kClick * (left * left >> 8) >> 8);
 }
-// a vector of len px (0 = straight down)
+// the direction `ph` (0 = straight down) as a vector of len px
 FACE_COLD Pt along(uint32_t ph, int len) {
     return Pt{-(int)((int64_t)wmath::sinQ15(ph) * len >> 15), (int)((int64_t)wmath::cosQ15(ph) * len >> 15)};
 }

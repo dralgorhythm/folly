@@ -59,8 +59,8 @@ struct Patch {
 
 struct Grain {
     const int16_t* data;   // a re-strike may play another sample while this one rings
-    int32_t len, pos;   // frames
-    uint32_t ph, step;   // 8.24 frames
+    int32_t len, pos;   // frames; pos: at ph 0
+    uint32_t ph, step;   // 8.24 frames past pos, and per sample
     float g, dg, amp;   // now, its slope, the grain's level
     float win, winInc;   // 0..1 at the end of this control block
     float pan;
@@ -183,7 +183,7 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx& ct
     v.next = 0.0f;
     v.scan = 0.0f;
     v.lv = dsp::Level{};
-    v.oneShot = P.sus <= 0.0f || ev.gate == 0;   // a one-shot
+    v.oneShot = P.sus <= 0.0f || ev.gate == 0;   // gate 0: the engine decides the length
     v.attackLeft = P.attackN;
     v.stage = kAttack;
     v.first = 1;

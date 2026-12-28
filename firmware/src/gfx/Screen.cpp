@@ -203,6 +203,7 @@ static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active
 static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, int& x0, int& x1);
 
 constexpr int kMoreW = 60;
+// the words start a tile in, so PLAY and STOP change two tiles and not three
 constexpr int kRowX = 16, kPillX = kRowX + kSideW + kSideGap, kHeadW = 288, kMoreGap = kSideGap / 2;
 // 30: a lane mark's pitch
 static_assert(kPillX + kHeadW + cap::kLanes * 30 + 8 + kSideGap + kSideW + 2 * (kMoreGap + kMoreW) + kSideGap <=
@@ -838,7 +839,8 @@ static const Backdrop* shoreByNight() {
     if (night.hash == hash) return &night;
     static constexpr uint32_t kNight[kBackdropColours] = {
         0x060818, 0x080a1a, 0x0a0c20, kNearShore, 0x0d1028, 0x0c1328, 0x131534, 0x11142e,
-        0x0f182f, 0x151632, 0x1a1836, 0x161734,   0x171c38, 0x1c1a38, 0x1e1b3a, page::kShoreLight};
+        // dark to light, in the file's order
+        0x0f182f, 0x151632, 0x1a1836, 0x161734, 0x171c38, 0x1c1a38, 0x1e1b3a, page::kShoreLight};
     night = *bd;
     night.hash = hash;
     for (int i = 0; i < kBackdropColours; ++i) night.pal[i] = rgb565(kNight[i]);

@@ -13,6 +13,7 @@ constexpr float kLoudDb = -48.0f, kLowDb = -60.0f;
 struct Lane {
     // its loudest pitch; and the level it keeps between hits
     int16_t now = (int16_t)(kLowDb * kFine), rest = (int16_t)(kLowDb * kFine);
+    // that pitch over the meter; the meter when it was taken
     int16_t over = 0, taken = (int16_t)(2.0f * kLowDb * kFine);
     uint16_t quietMs = 0;
     uint8_t age = 0;   // pictures since it was taken

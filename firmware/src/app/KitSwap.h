@@ -100,11 +100,13 @@ DBOY_COLD inline bool songKitHome(Project& pj, Transport& tp) {
 }
 
 // ---- the main loop
+// Null: the player's own, or one this build lacks.
 inline const char* slotKitName(const Project& pj, uint8_t kit) {
     if (kit >= kSlotKitNamed) return rowKitName(pj, kit);
     const FactoryKitDef* k = kit ? factoryKit(kit - 1) : nullptr;
     return k ? k->name : nullptr;
 }
+// Null: not a named one, or not on the card.
 inline const Kit* slotKitOnCard(const Project& pj, const KitBank* bank, uint8_t kit) {
     const char* name = rowKitName(pj, kit);
     const int i = name && bank ? bank->find(name) : -1;
@@ -185,8 +187,8 @@ inline void settleKitSwap(Project& pj, Transport& tp, EngineControl& engine) {
 enum class KitPost : uint8_t {
     Landed,   // stopped
     Posted,
-    Waiting,
-    Full,
+    Waiting,   // another swap has not landed yet
+    Full,   // the landing queue is
 };
 
 // On the next line of `grid` while playing, at once when stopped. The caller must take the UNDO snapshot first. `lane`:

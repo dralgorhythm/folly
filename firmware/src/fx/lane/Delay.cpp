@@ -157,6 +157,7 @@ DBOY_COLD void blurred(State& s, int16_t* ring, int n) {
     s.blurOn = on == 0.0f && to == 0.0f ? kUnheard : on;
 }
 
+// Call before the block is written
 DBOY_COLD void aside(State& s, const int16_t* ring, float to, float* out, int n) {
     const float from = s.at2, next = lean::fclamp(from + (float)n * kGlide * (to - from), kLeastBack, kMostBack),
                 dt = (next - from) / (float)n;

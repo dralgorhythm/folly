@@ -88,8 +88,8 @@ class FxSection {
     void duckSourceIsNew() { duck_.newSource(); }   // before the first start of another source or sound
     void noteHit(int offset) { punch_.hit(offset); }
     void setDuckAmount(int part, float a01) { duckAmt_[part] = a01; }
-    void setDuckSource(int part) { duckKey_ = (int8_t)part; }   // that FOLLOW listens to
-    float duckLevel() const { return duck_.level(); }   // 0..1
+    void setDuckSource(int part) { duckKey_ = (int8_t)part; }   // the part FOLLOW listens to
+    float duckLevel() const { return duck_.level(); }   // 0..1: a part keeps 1 - its amount x this
     // for a block the section did not run in
     void satOut(uint32_t sounding) {
         duck_.endCall();

@@ -49,11 +49,11 @@ void putKitSound(Sound& s, const Sound& in);
 // fit.
 LockLoss putKitPart(Project& pj, const Kit& k, const Kit* home = nullptr);
 LockLoss kitEngineLanes(const Project& pj, const Kit& k);
-void clearEngineLocks(Ground& g, LockLoss lanes);
+void clearEngineLocks(Ground& g, LockLoss lanes);   // and the effects' off marks
 
-// Each side writes only its own counter. While posted != landed the staged kit is the interrupt's to read: stage the
-// next only once they are equal. The main loop then clears the engine locks in the Grounds the landing did not, and
-// only then sets settled = landed.
+// A kit swap: the main loop stages and posts, the sequencer lands. Each writes only its own counter. While
+// posted != landed the staged kit is the interrupt's to read: stage the next only once they are equal. The main loop
+// then clears the engine locks in the Grounds the landing did not, and only then sets settled = landed.
 struct KitSwapLog {
     volatile uint8_t posted = 0;   // the main loop's
     volatile uint8_t landed = 0;   // the sequencer's

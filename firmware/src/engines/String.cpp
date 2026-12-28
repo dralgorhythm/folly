@@ -30,7 +30,7 @@ constexpr float kMaxPeriod = (float)(kLine - 4);
 constexpr int kFade = 64;   // samples (1.5 ms): taps crossfade to a new pitch
 constexpr float kFlush = 1e-18f;   // added and taken off, zeroes a pulse's smeared edges,
                                    // which would turn denormal long before the hit ends
-                                   // LET GO 1000: stops the string in 40 ms, its top first
+// LET GO 1000: stops the string in 40 ms, its top first
 constexpr float kPawS = 0.04f, kPawOct = 5.5f, kPawLoss = 0.12f;
 constexpr float kPawLands = 0.25f;   // share of the way each control block: 3 ms, no click
 constexpr int kTailHarmonics = 12;   // weighed one by one; the rest decay at the 13th's rate

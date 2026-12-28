@@ -74,7 +74,7 @@ class Lcd {
     static uint32_t ticks();   // the DWT cycle counter
     static uint32_t ticksToUs(uint32_t t);
     uint32_t hash_[kStrips][kTilesX];   // as last sent
-    // (bit tx) still to look at
+    // the tiles (bit tx) still to look at
     uint32_t dirty_[kStrips] = {};
     uint32_t begunMs_ = 0;
     uint32_t begun_ = 0;   // the frame in progress (ticks)
@@ -83,12 +83,12 @@ class Lcd {
     int strip_ = 0;   // strips done
     uint32_t drawingAt_ = 0;   // ticks
     bool drawing_ = false;
-    bool went_ = false;
-    int from_ = 0;
+    bool went_ = false;   // a strip past the first ones has gone out in it
+    int from_ = 0;   // the strip past the first ones it goes on with
     uint32_t base_ = 0;   // the last frame's
-    uint32_t open_ = ~0u;
+    uint32_t open_ = ~0u;   // the tiles of a strip that the frame shows
     uint32_t under_[kStrips] = {};   // the tiles the panel still shows over another base(): they go whole
-    uint32_t since_ = 0;   // (ticks)
+    uint32_t since_ = 0;   // when the first of the frames that owe each other started (ticks)
     // so far (time in ticks)
     uint32_t sent_ = 0, rastered_ = 0, px_ = 0, spent_ = 0, listT_ = 0, rasterT_ = 0, sendT_ = 0;
     bool cut_ = false;   // dirty_ has what it left

@@ -7,7 +7,7 @@ namespace engines {
 namespace dsp {
 
 constexpr float kLn1e3 = -6.907755f;   // ln(1e-3): -60 dB
-// A voice's tail ends when its envelope is -60 dB under its peak, as in tail(). That step is under the mix's own noise,
+// A voice's tail ends when its envelope is 60 dB under its peak, as in tail(). That step is under the mix's own noise,
 // so there is no end fade.
 constexpr float kTailEnd = 1e-3f;
 

@@ -91,7 +91,7 @@ class FxPlate {
     static constexpr int kStageMax = 64;   // at most what FxReverb hands in
     int cross_ = 0;
     int flat(int n);   // how many of the next n samples no stream wraps in
-    // 0: scan again
+    // samples until the first stream reaches its ring's end (0: scan again)
     int flatLeft_ = 0;
     int flatScan() const;
 

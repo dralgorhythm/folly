@@ -12,6 +12,7 @@
 
 namespace app {
 
+// `off`: a byte of the project
 inline bool movesLoop(uint32_t off, int lane) {
     constexpr uint32_t kSmp = 0, kLoop = 6 * kParamsPerPage;
     static_assert(kLanePageIds[0] == PG_SMP && kLanePageIds[6] == PG_LOOP, "the sampler's pages in a sound's values");

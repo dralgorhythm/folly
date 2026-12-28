@@ -28,10 +28,10 @@ namespace board {
 
 class Card {
    public:
-    bool mount();   // false: no card, or not readable
+    bool mount();   // at start-up, once. false: no card, or not readable
     // call every pass: takes back a card put in. true, once, when it was started again
     bool poll();
-    bool mounted();
+    bool mounted();   // also notices a card that was pulled, or that a write failed
     bool beginWrite();   // false: do not write; see writeProblem()
     // beginWrite() passes now, without a check
     bool writesCleared() const { return mounted_ && checked_ && !readOnly_; }
@@ -58,6 +58,7 @@ class Card {
     Load ensureLoaded(app::SampleLib& lib, int i);
     // A few ms at a time: More until it is whole. Asking for another sample, or moving the samples' memory, drops it.
     Load loadSome(app::SampleLib& lib, int i);
+    // As loadSome, into the audition buffer unless it is in the cache; the next one overwrites it.
     Load auditionSome(app::SampleLib& lib, int i);
     bool reading() const;   // ask again on the next pass
     // Every sample a project uses, in a fresh cache. Call with the sound stopped.
@@ -101,7 +102,7 @@ class Card {
     void beginKits(app::KitBank& bank);
     bool readKit(app::KitBank& bank, app::Project& scratch, const app::SampleLib& lib);
     int kitsSkipped() const;   // damaged, or past the bank
-    // A failed write or a power cut leaves the old one. false: see writeProblem().
+    // A failed write or a power cut leaves the old kit or the new one. false: see writeProblem().
     bool saveKit(const app::Kit& kit, const app::SampleLib& lib);
     bool deleteKit(const char* name);   // false: it is still there
     // Factory kits' role alternates (app/HotSet.h KitAlts), at start-up. `skipped`: unreadable lines. Returns the rows
@@ -162,10 +163,11 @@ class Card {
     // Writes the preset index if this start had to read every preset file. Call every pass while nobody plays or
     // touches anything: it waits for the check, and tries once a start. True: this pass wrote it.
     bool keepIndex();
-    // A new file too long for memory, written as it is made (audio/SongExport.h). Closing reads it all back. False: the
-    // file is removed, or part of it stays when the card takes no more writes.
+    // A new file too long for memory, written as it is made (audio/SongExport.h); a WAV's header is put right
+    // last, by exportRewrite. Closing reads it all back. False: the file is removed, or part of it stays when the card
+    // takes no more writes.
     bool exportOpen(const char* folder, const char* name);
-    const char* exportedTo(bool folder);
+    const char* exportedTo(bool folder);   // the last export's file, or the folder of its files
     bool exportWrite(const void* data, size_t n);
     bool exportRewrite(uint32_t at, const void* data, size_t n);
     bool exportClose(bool keep);
@@ -219,7 +221,7 @@ class Card {
     static_assert(app::kCardSlots <= 32, "a bit a slot");
     static void allocateOnce();
     bool mounted_ = false, readOnly_ = false, checked_ = false;
-    bool starting_ = false;   // a fault in it must not start the card again
+    bool starting_ = false;   // start() is finishing a preset replace: a fault in it must not start the card again
     bool away_ = false;
     bool restarted_ = false;   // for poll() to report
     bool noVolume_ = false;   // it answers, but we can't read its file system
@@ -239,7 +241,7 @@ class Card {
     bool readSlot(int slot, app::Project& pj, app::Project& scratch, const app::SampleLib& lib, int& missing,
                   app::WorkPlace* at);
     bool indexTried_ = false;   // once a start
-    bool looked_ = false, checking_ = false;
+    bool looked_ = false, checking_ = false;   // the check has run; it has begun
     // One SDRAM block, filled from the start, emptied as a whole.
     int16_t* cache_ = nullptr;
     size_t cacheFrames_ = 0, cacheUsed_ = 0;

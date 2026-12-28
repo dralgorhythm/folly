@@ -273,7 +273,7 @@ class BoardServices : public app::Services {
         lateTakes(true);
         gKeep.from = HAL_GetTick();
         gKeep.inPass = true;
-        gKeep.atStop = !gKeep.whole && board::card.beginKeep(pj, at, *samples);
+        gKeep.atStop = !gKeep.whole && board::card.beginKeep(pj, at, *samples);   // main.cpp's keepPiece does the rest
         if (gKeep.atStop) return true;
         gKeep.whole = !board::card.keepWork(pj, at, *samples);
         if (!gKeep.whole) workKept();
@@ -394,7 +394,8 @@ class BoardServices : public app::Services {
     void quiet() override { beforeLoad(); }
 
    private:
-    // Written before the song that names them, and before a load empties their memory.
+    // Takes made while the card was out or full: written before the song that names them, and before a load empties
+    // their memory.
     static void lateTakes(bool anew = false) {
         if (!board::card.hasLateTakes(*samples, anew) || recording()) return;
         showBusy(app::Toast::Saving);

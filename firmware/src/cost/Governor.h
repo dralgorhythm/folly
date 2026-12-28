@@ -13,6 +13,7 @@
 //   backoff    a panic within exitBlocks of a descent doubles the next wait (up to 2^maxBackoff); a descent
 //              that holds clears it
 //   A block is 32 samples = 0.73 ms: climb after ~47 ms, descend after ~1 s (~1/8 s with clear room).
+//   The thresholds are guesses until measured on the board.
 namespace cost {
 
 struct GovernorConfig {

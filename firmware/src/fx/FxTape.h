@@ -34,8 +34,8 @@ class FxTape {
     int size_ = 0, w_ = 0;   // frames
     float sr_ = 44100.0f;
     Mode mode_ = OFF, want_ = OFF;
-    int lag_ = 0;   // behind the write head, and the rest
-    float part_ = 0.0f, slope_ = 0.0f;   // how much further behind it falls each sample (1 - speed)
+    int lag_ = 0;   // whole samples behind the write head; part_: the rest
+    float part_ = 0.0f, slope_ = 0.0f;   // slope_: how much further behind it falls each sample (1 - speed)
     float speed_ = 1.0f, brake_ = 0.0f;   // the tape's, and STOP's loss a sample
     Ramp depth_;
     float wow_ = 0.0f, drift_ = 0.0f, flutter_ = 0.0f;   // phases, -1..1

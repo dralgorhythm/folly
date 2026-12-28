@@ -117,11 +117,11 @@ bool sessionActive();   // running or done (after sessionBegin)
 // was written
 bool writeDiag(const char* text, size_t n);
 void diagKeeps();   // from here on writeDiag appends
-bool sessionAgain();
+bool sessionAgain();   // a drilled crash broke this run off, and it goes on
 const char* sessionId();   // "K21" (after sessionBegin)
 bool sessionPoweredOn();   // not a reset (after sessionBegin)
 // the run needs a power-on and this boot was a reset: NEMRUN.TXT still names it
 bool sessionAwaitingPower();
-void sessionFinish(int index, const char* block, size_t n);
+void sessionFinish(int index, const char* block, size_t n);   // appends the block and restarts into the next run
 
 }   // namespace board

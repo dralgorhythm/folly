@@ -23,7 +23,7 @@ struct SampleHit {
     bool reverse = false;
     uint8_t mode = 0;   // 0 one-shot (ignores the gate), 1 gated, 2 loop
     float attack = 0, decayTau = 0, sustain = 1, releaseTau = 0;   // seconds; taus are time constants
-    float level = 1, pan = 0;   // -1..1
+    float level = 1, pan = 0;   // pan -1..1
     uint8_t choke = 0;   // 0 none, 1..4 a group: a new hit cuts the others in it
     uint8_t cutLane = 0;   // a slice: its lane + 1. The lane's next slice cuts it
     double loopIn = 0;   // the share of the region, 0..1, that plays once before the lap
@@ -38,7 +38,7 @@ struct SampleHit {
     uint8_t autoLoop = 0, search = 0, fadeKey = 0;
     // a slice: frames past its end that it plays and fades over, to crossfade with the next
     double sliceTail = 0;
-    uint8_t model = 0;
+    uint8_t model = 0;   // 0 LP, 1 BP, 2 HP
     float cutoff = 18000, peak = 18000, q = 0.7f;   // Hz: from `peak` to `cutoff` in 120 ms
     float drive = 0, hpf = 0;   // 0..1; Hz (0 off)
     float bits = 16, srHz = 0, gritMix = 1;   // srHz 0: no rate reduction
@@ -109,7 +109,7 @@ class Sampler {
         int stage = 0;
         float env = 0, fadeStep = 0;
         float sweepT = 0;   // seconds since the start
-        float sweepOct = 0;
+        float sweepOct = 0;   // octaves from the cutoff to its peak
         float g = 0, k = 0, a1 = 1, a2 = 0, a3 = 0, ic1 = 0, ic2 = 0;
         float attackStep = 1, decayK = 0, releaseK = 0, oneShotK = 0, levels = 0, holdInc = 1;
         double tail = 0;   // a one-shot's own release starts this many frames before its region ends

@@ -31,6 +31,7 @@ constexpr int kStoneCount = 10;
 constexpr int kEmblem = 11;   // a side, art px
 constexpr int kStone = 15;   // a side, art px
 
+// the water's left edge, and how far in from the right of the picture its other edge is
 struct Span {
     uint8_t l, in;
 };

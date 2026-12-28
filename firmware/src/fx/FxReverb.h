@@ -52,7 +52,7 @@ class FxReverb {
     void glideLines();   // under the sound
     static Engine engineOf(int m);
     void level() { ret_.set(return_ * kReverbModels[model_].level); }
-    bool live(Engine e) const;   // or the one a change is heading to
+    bool live(Engine e) const;   // running, or the one a change is heading to
     void voice(int m);
     float inputGain(int n);
     float lean(const float* in, float* outL, float* outR, int n, bool steady);

@@ -20,7 +20,7 @@ void keepLanesSounding();
 void songWaits(const app::Project* pj);
 bool songReady();   // in memory, or will not fit
 bool songLost();   // the card is out, and one is missing
-void feedNewSong();
+void feedNewSong();   // call when another project is in: nothing known of the last one's samples holds
 
 void loadNeededWaves();
 void wavesChangedAt(uint32_t now);   // a preset or the WAVE knob changed: read once the knob has settled

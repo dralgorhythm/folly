@@ -61,7 +61,8 @@ class EngineLanes {
     // Under load: fades one voice of the first lane over its VOICES. One a call: a fade renders 64 frames at once.
     // False: no lane is over.
     bool trimOne();
-    // Voice units for tails ringing past their lane's VOICES. The instrument sets it each block; no limit until then.
+    // Voice units a block for tails ringing past their lane's VOICES. The instrument sets it each block; no limit until
+    // then.
     void setTailRoom(float units) { tailRoom_ = units; }
     // Voice units: in a note's first block, and in every block while it sounds.
     struct StartCost {
@@ -185,7 +186,7 @@ class EngineLanes {
         const Slot& s = lanes_[lane].slots[j];
         return s.v ? &moves_[s.at] : nullptr;
     }
-    // On: an engine call per set of notes that move alike.
+    // Set while some note's `apart` is not zero: an engine call per set of notes that move alike.
     void partNotes(int lane, bool on) { lanes_[lane].parted = on; }
     static constexpr int slotOf(int32_t handle) { return (int)((uint32_t)handle >> 24); }
     int sounding(int lane) const { return lanes_[lane].voices; }
@@ -241,7 +242,7 @@ class EngineLanes {
         PatchBuf base;
         engines::colour::Patch cp{};
         engines::colour::State cs{};
-        int8_t fade = -1;
+        int8_t fade = -1;   // index in fade_; -1: none
         bool heard = false;   // COLOUR had input in its last segment
         bool swept = false;   // a mover has the filter (colour::open)
         // a mover has LEVEL or PAN: COLOUR runs at centre, and these gains follow it

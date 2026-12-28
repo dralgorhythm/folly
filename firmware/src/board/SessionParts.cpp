@@ -59,7 +59,7 @@ void page(Panel& p, app::Key k) {
     tap(p.ui, k);
 }
 
-// The bar twice, where it asks first.
+// Loads PROJECTS' row `row`: OK, and OK again where it asks first.
 void load(Panel& p, int row) {
     page(p, app::Key::File);
     for (int n = 0; n < app::kFactoryProjects + app::kCardSlots && p.ui.slot() != row; ++n)
@@ -327,6 +327,7 @@ constexpr int kTwelveLanes = cap::kLaneFxRunning / cap::kLaneFx;
 void twelve(Panel& p, const char* name) {
     constexpr core::UnitId kFx[cap::kLaneFx] = {core::unit::LaneAmp, core::unit::LaneRoom, core::unit::LaneRoom};
     song(p, name);
+    // the song's own effects would take the places of the twelve
     for (app::Sound& s : p.pj.sounds) s.slots = {};
     for (int l = 0; l < kTwelveLanes; ++l) {
         fx::lane::Settings s = {};
@@ -370,10 +371,11 @@ constexpr Part kNewFx[] = {DBOY_PLACE("CRUSH", LaneCrush, 0),
                            DBOY_PLACE("CREASE", LaneCrease, 0),
                            DBOY_PLACE("SINGER", LaneSinger, 0)};
 constexpr int kWorldRow = 4;   // a World's own knobs are the row under the screen
-// A slot no lane plays, every lane with steps riding it, its page open. A build without RIDE plays the song as it is.
 void turnDepot(Panel& p, int n) {
     p.ui.turn(kWorldRow + (n / kSweep) % cap::kWorldKnobs, (n / (cap::kWorldKnobs * kSweep)) % 2 ? -4 : 4);
 }
+// The depot in a slot no lane plays, every lane with steps riding it, its page open. A build without RIDE plays the
+// song as it is.
 void depot(Panel& p, const char* name) {
     song(p, name);
     int slot = 0;

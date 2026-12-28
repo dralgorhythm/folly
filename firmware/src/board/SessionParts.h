@@ -57,7 +57,7 @@ class PartTour {
 
     // True when a part has just ended: name() is its name until the next pass.
     bool step(app::Ui& ui, app::Project& pj, app::Transport& tp, uint32_t now);
-    bool started() const { return started_; }   // measuring starts here
+    bool started() const { return started_; }   // this pass opened a part: measuring starts here
     const char* name() const;
     int at() const { return at_; }
     uint32_t presses() const { return hands_.done(); }   // Random: the part's keys and turns

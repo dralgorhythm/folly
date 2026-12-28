@@ -72,7 +72,7 @@ class WaveBanks {
     bool load(int slot, int id);
     void bump(Slot& s);
     Slot slot_[kSlots];
-    uint32_t dir_[kIds] = {};
+    uint32_t dir_[kIds] = {};   // 0: not there
     char names_[kIds][kNameMax + 1] = {};
     uint8_t bad_[kIds / 8] = {};   // failed banks, not tried again until attach() or retry()
     volatile uint32_t gen_ = 0;

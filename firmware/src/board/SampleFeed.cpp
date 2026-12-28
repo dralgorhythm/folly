@@ -140,7 +140,7 @@ void loadNeededSamples() {
     if (ks.unread && needKit(*ks.staged)) ks.unread = false;
     if (waiting && !waitingReady && needGround(*waiting, waiting->grounds[app::songswap::startOf(*waiting).ground]))
         waitingReady = true;
-    // Only the main loop stages it, so it does not change during the read.
+    // The kit of the song's next slot: only the main loop stages it, so it does not change during the read.
     app::SongKitLog& sk = transport.songKit;
     if (sk.fed != sk.asks && transport.kit.staged && needKit(*transport.kit.staged)) sk.fed = sk.asks;
 }

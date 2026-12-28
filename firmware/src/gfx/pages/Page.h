@@ -48,7 +48,8 @@ constexpr uint32_t kFrost = 0xc8e4f4;   // the embers in TEMP's frost
 constexpr int kMainTop = 87, kMainH = 366;
 constexpr int kFootBase = kMainH - 19;   // a line along the foot: its baseline, clear of the side capsules
 
-// Each is centred over its encoder (27 mm pitch). Draw nothing else in this shape: a row of capsules is a row of knobs.
+// Each knob's capsule is centred over its encoder (27 mm pitch). Draw nothing else in its shape: a row of capsules is a
+// row of knobs.
 
 constexpr int kCapW = 156, kCapH = 50, kCapTopY = 6, kCapBotY = 484, kCapR = 12;
 constexpr int kPillY = 448, kPillH = 28;
@@ -119,6 +120,7 @@ inline Lift liftOf(const TransportView& tp, const LaneHead& ln, uint8_t rate) {
     const int gone = rate == PR_HALF ? 2 * at + ((tp.shownPass * tp.groundSteps + tp.shownStep) & 1)
         : rate == PR_DOUBLE          ? at / 2
                                      : at;
+    // + 24 n: never under 0, and the threes and the beats fall where they did
     return {ln.accent, (uint32_t)(tp.gstep + 24 * n - gone), rate};
 }
 inline Lift liftOf(const TransportView& tp, const LaneHead& ln) { return liftOf(tp, ln, ownRate(ln)); }
@@ -151,6 +153,7 @@ void harbour(Canvas& cv);
 // A sound over the water line `mid`, `n` columns an art pixel wide, from `lo` down to it and `hi` under it: the louder
 // side stands. `picked`: the colour of the columns `pick` marks. It writes the upper half of gColumns.a.
 void reflect(Canvas& cv, int x, int mid, int16_t* lo, int16_t* hi, uint8_t* pick, int n, uint32_t c, uint32_t picked);
+// The lowest and highest (0 at least) of a stretch of a sound, looked at in a dozen places.
 void stretch(const int16_t* data, uint32_t from, uint32_t to, uint32_t length, int& lo, int& hi);
 int textTopFromBaseline(const Font& f, int baseline);
 void caption(Canvas& cv, const char* s);

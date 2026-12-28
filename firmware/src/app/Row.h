@@ -100,7 +100,7 @@ inline core::Landing rowStored(core::Landing l) {
     if (l.kind == core::LandKind::MuteSet) l.v = l.v ? 1 : 0;
     return l;
 }
-// `b`, after `a` on the same step, undoes it.
+// `b`, after `a` on the same step, leaves nothing of it.
 inline bool rowReplaces(const core::Landing& a, const core::Landing& b) {
     return a.kind == b.kind && (b.kind == core::LandKind::Fill || (b.kind == core::LandKind::MuteSet && a.a == b.a));
 }

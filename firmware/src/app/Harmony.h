@@ -15,7 +15,6 @@
 
 // The harmony the band hears, and what a KEY or CHORD lane plays in it. The Sequencer calls it in the audio interrupt
 // (step block, world host); it must never queue an event, read the clock or touch the sink.
-// read the clock or touch the sink.
 namespace app {
 
 // beside Transport.h's ChordFlag bits: TURNAROUND plays this chord (the V under a held FILL, or the I it drops to)
@@ -28,11 +27,11 @@ struct HeardChord {
     uint16_t serial = 0;   // counts deals: a led voicing is good while its chord's serial holds
     uint8_t ground = 0, slot = 0, degree = 0, flags = 0;   // flags: ChordFlag
     bool stays = false;   // tapped: it sounds until its slot ends
-    uint8_t scale = 0;
+    uint8_t scale = 0;   // the one its quality comes from
     uint8_t pscale = 0xff;   // the project scale its tones were worked out under; 0xff: not yet
     int root = 0;   // semitones above the tonic
     int iv[kMaxChordNotes] = {};   // its tones above the root, stacked to a ninth
-    uint32_t pos = 0;
+    uint32_t pos = 0;   // steps into its Ground's progression
     uint8_t kind = 0;   // 0: the Ground's STACK; else a ChordKind + 1, and `n` is its notes
     // tri: the tones a single note counts round; all: the notes it sounds with
     uint8_t n = 0, tri = kTriad, all = kTriad;
@@ -55,7 +54,7 @@ class Harmony {
 
     // PLAY; `seed` is the run's
     void start(core::Tick at, uint32_t seed);
-    void begins(core::Tick at);
+    void begins(core::Tick at);   // another song starts, on the bar line at `at`
     // A step line. Call after its landings. Inline: most lines pay two or three compares in the step block.
     void step(core::Tick tick, int ps) {
         if ((ps % cap::kStepsPerBar == 0 && tick != chord_.at) || (ps + 1) % cap::kStepsPerBar == 0 ||
@@ -64,7 +63,7 @@ class Harmony {
             barStep(tick, ps);
     }
     void tap(core::Tick t, const core::Landing& l);
-    // stopped: sounds in the chord lane keys from now; `a` as a Chord landing's. `slot`: where it was written, or none
+    // stopped: the chord lane keys sound in from now; `a` as a Chord landing's. `slot`: where it was written, or none
     void hear(int a, int slot = cap::kChordSlots);
     // Slot `s` proposed a hit on `channel` at `at`: with ADV_WORLD the progression moves on the next bar line
     void worldHit(int gi, int s, int channel, core::Tick at) {
@@ -98,7 +97,7 @@ class Harmony {
         const int tonic = laneTonic(root, pj_.key);
         return f == Follow::Key ? degreeNote(tonic, pj_.scale, notch) : tonic + c.root + chordTone(c.iv, c.tri, notch);
     }
-    // but a bass plays the chord's BASS note in place of the root
+    // The same, but a bass plays the chord's BASS note in place of the root
     int laneNote(int li, int root, Follow f, int notch, const HeardChord& c) const {
         if (f == Follow::Chord && c.bass != c.root && pj_.sounds[li].role == (uint8_t)Role::Bass &&
             mod(notch, c.tri) == 0)

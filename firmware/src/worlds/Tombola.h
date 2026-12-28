@@ -19,7 +19,7 @@ struct Ball {
     int16_t x, y;   // centre (0, 0), y down
     int16_t vx, vy;   // units per tick, Q4
     uint8_t quiet;   // ticks since this bead last sounded (saturates), for kMinHitGap
-    uint8_t edge;   // for the face: last struck
+    uint8_t edge;   // for the face: the wall it last struck
 };
 
 struct State {
@@ -32,7 +32,7 @@ struct State {
     uint8_t hitEdge;   // for the face: the last struck wall
     uint8_t hitVel;
     uint8_t hitAge;
-    uint8_t hop;   // MISCHIEF's last kick, in ticks (saturates)
+    uint8_t hop;   // ticks since MISCHIEF's last kick (saturates)
     uint8_t turnAge;   // ticks since gravity last turned (saturates), and by how many clicks
     int8_t turned;
 };
@@ -50,8 +50,8 @@ struct Spin {
     int8_t dir;
 };
 Spin spin(uint8_t spinKnob);
-int32_t gravityQ4(uint8_t gravityKnob);   // a tick a tick
-uint32_t bounceQ8(uint8_t bounceKnob);   // restitution off a wall
+int32_t gravityQ4(uint8_t gravityKnob);   // units per tick per tick, Q4
+uint32_t bounceQ8(uint8_t bounceKnob);   // restitution off a wall, Q8
 int balls(uint8_t ballsKnob);
 int32_t ballRadius(int i);   // world units: all different, so they never fall as one
 uint8_t edgeValue(int edge);   // 0..127 round the hexagon

@@ -106,6 +106,7 @@ static inline int roundCover(int px, int py, int w, int h, int r) {
     return 256 - (d2 - in) * 256 / (out - in);   // linear over the pixel at the edge
 }
 
+// The first column of row `ry` a round corner reaches, or up to two before it.
 static int cornerFrom(int ry, int h, int r) {
     const int fy = 2 * ry + 1, rr = 2 * r, dy = fy < rr ? rr - fy : fy > 2 * h - rr ? fy - 2 * h + rr : 0;
     return imax(0, (rr - (int)sqrtf((float)((rr + 1) * (rr + 1) - dy * dy))) / 2 - 1);
@@ -169,7 +170,7 @@ void* Canvas::payload(Cmd* c, size_t n) {
         return nullptr;
     }
     const size_t padded = (n + 7) & ~(size_t)7;
-    memset(p, 0, padded);
+    memset(p, 0, padded);   // the padding too: signatures() hashes it
     c->size += (uint32_t)padded;
     return p;
 }

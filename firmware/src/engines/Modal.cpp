@@ -118,7 +118,7 @@ inline float posGain(int k, float pos) {
     return 0.3f + 0.7f * fabsf(lean::fastSinCycles(0.5f * (float)(k + 1) * x));
 }
 
-// 11 kHz at 44.1: a high note still sounds its lowest mode.
+// 11 kHz at 44.1: a high note still sounds its lowest mode, and the strike's pulse stays within its prediction.
 constexpr float kTopFundamental = 0.25f;
 inline float topped(float f0) { return f0 < kTopFundamental ? f0 : kTopFundamental; }
 

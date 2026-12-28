@@ -33,9 +33,9 @@ struct State {
     uint8_t byHand, unheard;   // a bit a door: the hand put this tram there; nobody has heard it yet
     uint16_t rest;   // HOME was pressed: this round and the next are played as written (kNever: it was not)
     uint8_t tryCut;   // the door whose beat is cut because CUT was turned, or kNone
-    uint8_t from;   // of the two bars, the first tick's, or kNone before it
-    // For the face: ticks into this round; the doors whose tram changed last; ticks since (saturates at kNone); what
-    // stood there
+    uint8_t from;   // the step of the two bars the first tick came on, or kNone before it
+    // For the face: ticks into this round; the doors whose tram changed last, a bit each; ticks since (saturates at
+    // kNone); what stood there
     uint16_t now;
     uint8_t moved, movedAgo, wasTails;
     uint32_t was;

@@ -24,7 +24,7 @@ static bool put(int d, uint8_t reg, uint8_t* pair, uint32_t timeoutMs) {
 bool Leds::setup(int d) {
     uint8_t out[2] = {0, 0}, pull[2] = {0xFF, 0xFF};
     bool ok = true;
-    ok &= put(d, kPins, out, 5);   // a chip that was away may still hold an old pattern
+    ok &= put(d, kPins, out, 5);   // first: a chip that was away may still hold an old pattern
     ok &= put(d, kDirection, out, 5);   // outputs
     ok &= put(d, 0x02, out, 5);   // IPOL
     ok &= put(d, 0x0C, pull, 5);   // GPPU

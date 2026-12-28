@@ -25,7 +25,7 @@ class SampleBrowser {
         int lane = 0, step = -1;
         int own = 0;   // in range; -1: a step with no lock of its own
         int laneSample = 0;   // in range
-        int place = 0;
+        int place = 0;   // one number for the step across patterns, lanes and steps
     };
 
     struct Turn {
@@ -44,7 +44,7 @@ class SampleBrowser {
         if (p.own >= 0 && stepMoved_ != p.place) return lib_.items[p.own].cat;
         return stepFolder_[p.lane] ? stepFolder_[p.lane] : lib_.items[p.laneSample].cat;
     }
-    bool moved(const Pick& p) const {   // nothing is picked there yet
+    bool moved(const Pick& p) const {   // the folder knob has left the sample's folder
         return p.own >= 0 && lib_.items[p.own].cat != folder(p);
     }
     int shown(const Pick& p) const {   // the next turn picks it when moved()
@@ -75,6 +75,7 @@ class SampleBrowser {
         laneFolder_[lane] = soundsFolder_[lane] = 0;
         remember(sample);
     }
+    // `sample` < 0: taken off.
     ToastMsg stepPicked(const Pick& p, int sample) {
         stepMoved_ = -1;
         if (sample >= 0) stepFolder_[p.lane] = lib_.items[sample].cat;
@@ -100,7 +101,7 @@ class SampleBrowser {
             : lib_.catFirst(cat);
     }
     void clearStepMoved() { stepMoved_ = -1; }
-    void forget() {
+    void forget() {   // a new project
         memset(laneFolder_, 0, sizeof(laneFolder_));
         memset(soundsFolder_, 0, sizeof(soundsFolder_));
         memset(stepFolder_, 0, sizeof(stepFolder_));

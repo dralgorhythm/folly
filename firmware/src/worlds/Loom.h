@@ -27,7 +27,7 @@ struct State {
     Draft d;   // as last ticked
     uint8_t begun;
     uint8_t lifted;   // warps up for this pick, a bit each, errors included
-    uint8_t sounded;   // the shuttle has crossed
+    uint8_t sounded;   // warps this pick's shuttle has crossed
     uint8_t slipped;   // for the face: this pick's errors
     uint8_t run[kWarps];   // picks each warp has been up in a row (saturates)
     uint8_t cloth[kRowsShown];   // this bar's rows as sounded
@@ -44,7 +44,7 @@ extern const WorldPreset kPreset[kPresets];
 // shared with tests and the face
 Draft decode(const uint8_t* knobs);
 int shafts(uint8_t weave);   // 2..8
-int period(const Draft& d);   // before the cloth repeats
+int period(const Draft& d);   // picks before the cloth repeats
 int rankAt(const Draft& d, uint32_t pick, int warp);   // the warp's place in the pick's tie-up: up when < d.depth
 uint8_t liftedAt(const Draft& d, uint32_t pick);   // without errors
 Tick crossAt(uint32_t pick, int warp);   // ticks from the pick's 16th

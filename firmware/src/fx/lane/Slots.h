@@ -35,7 +35,7 @@ constexpr bool keepsMono(UnitId e) {
 struct Settings {
     Record rec[cap::kLaneFx];
     uint8_t order;   // kOrders' row
-    uint8_t spare[3];   // up to a whole word
+    uint8_t spare[3];   // 0, up to a whole word
 
     // the record in each place
     const uint8_t* places() const { return kOrders[order < kOrderCount ? order : 0]; }

@@ -38,7 +38,8 @@ void sanitize(Project& pj);
 // ==== NMPJ: the project file
 // A fixed header, then sections: `tag[4] u16 version u16 flags u32 length` and the payload. Little-endian, written
 // field by field, never as a memory image.
-// - A section that is unknown or of a newer version is skipped.
+// - A section that is unknown or of a newer version is skipped. A version moves only when the payload changes meaning,
+//   not when fields are appended.
 // - Tables carry their count and record size, records their length. Missing fields take the model's defaults, newer
 // ones are skipped, values past a capacity are dropped.
 // - Ids, never positions: an engine is its UnitId; a lock a ParamId (or a LockStep), never StepLock::key; a step (lane,
@@ -92,8 +93,9 @@ class ProjectPack {
     uint32_t room_ = 0, n_ = 0, crc_ = 0, bytes_ = 0;
     int part_ = 0, sections_ = 0, grounds_ = 0;
 };
-// Writes `out` only when the whole file is good. `lib`: this card's samples, found by SMPL's names and renumbered;
-// `missing` counts those it lacks (their slices and loop points are dropped).
+// Writes `out` only when the whole file is good. Missing sections take makeProject's defaults. `lib`: this card's
+// samples, found by SMPL's names and renumbered; `missing` counts those it lacks (their slices and loop points are
+// dropped).
 bool readProject(ByteSource& in, Project& scratch, Project& out, ParamsOf paramsOf, const SampleLib* lib = nullptr,
                  int* missing = nullptr);
 // META (the name only), KIT, FX and SMPL, no Ground. Any project file reads as a kit.

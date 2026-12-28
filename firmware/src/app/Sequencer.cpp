@@ -353,7 +353,8 @@ DBOY_COLD const HeardChord& Sequencer::chordOver(int li, uint64_t at, bool rec) 
         core::tickOf((uint32_t)((tickPlayed(li, at) + cap::kTicksPerStep / 2) / cap::kTicksPerStep), 0));
 }
 
-// REC is on: where a key played at `at` fell, for the main loop to write. `pitch`: as heard (kLiveBase: a tap)
+// REC is on: where a key played at `at` fell, for the main loop to write. `pitch`: as heard, a MIDI note (kLiveBase: a
+// tap)
 DBOY_COLD __attribute__((noinline)) void Sequencer::keepHit(int li, int vel, int pitch, uint64_t at, uint8_t key,
                                                             bool exact) {
     if (!running_ || tp_.gstep < 0) return;
@@ -368,7 +369,7 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::keepHit(int li, int vel, int
     if (pitch != kLiveBase) spelt(n, li, pitch, chordOver(li, at, true));
     int64_t ps = (int64_t)tp_.pstep - 1 + (slot - (int64_t)g);   // pstep is one past the step played
     const bool wrapped = ps < 0;
-    if (wrapped && !groundPass_) return;   // to another Ground
+    if (wrapped && !groundPass_) return;   // round to another Ground: the tap was the last one's
     if (wrapped) ps += groundLen();
     // Played ahead of its line, it is the lane's next step and has sounded: the line must skip it, unless the step
     // isn't written there (a song, a World's lane, a Ground that waits).
@@ -668,7 +669,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     for (;;) {
         const uint32_t next = (uint32_t)(tp_.gstep + 1);
         if (!tp_.clockExt && (clockBpm_ != bpm() || clockSwing_ != swing()) && next >= ticks_.anchorStep()) {
-            // takes hold at the next step; what is queued from there on moves with it
+            // a tempo or swing edit takes hold at the next step; what is queued from there on moves with it
             ticks_.setTempoAt(next, stepSamples(), swing());
             lineKey_ = kNoLine;
             clockBpm_ = bpm();
@@ -1423,7 +1424,7 @@ DBOY_COLD __attribute__((noinline)) bool Sequencer::thinSilences(int li, int i, 
     return true;
 }
 
-// Its dice are step dice_'s.
+// Its conditions have passed; its dice are step dice_'s.
 void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro, uint32_t place, uint32_t nowMs) {
     play<false>(li, i, stepAt(*gr_, li, i), mode, line, micro, place, kPosPerStep, 0, nowMs);
 }
@@ -1753,7 +1754,7 @@ DBOY_COLD void Sequencer::rowGoTo() {
         tp_.patChanges = tp_.patChanges + 1;
     }
 }
-// On the bar line the next step is on
+// The song changes, starts or ends (tp_.rowNext) on the bar line the next step is on
 DBOY_COLD void Sequencer::rowTurns() {
     const bool song = tp_.rowNext == RowNext::Song && pj_.rowLen;
     const int at = tp_.rowNextAt;
@@ -1781,8 +1782,8 @@ bool Sequencer::tookIt(const core::Landing& l) const {
     const int s = landSubject(pj_, l);
     return s >= 0 && (took_ >> s & 1);
 }
-// Not in the block the next line falls in, nor the one before: what is set in a block is worked out at the start of the
-// next.
+// The knobs the song moves: not in the block the next line falls in, nor the one before: what is set in a block is
+// worked out at the start of the next.
 DBOY_COLD void Sequencer::knobsGlide(int frames) {
     const uint32_t step = (uint32_t)tp_.gstep;
     const double in = (double)clock_ - ticks_.sampleOfStep(step), left = ticks_.sampleOfStep(step + 1) - (double)clock_;
@@ -2036,7 +2037,7 @@ DBOY_COLD int Sequencer::locksAhead(int li, Lock* out) const {
 
 void Sequencer::pushFxLocks(int li, int part, const Lock* locks, int n, core::TickPos here, core::TickPos until) {
     if (n <= 0 || !q_.room(2)) return;   // the pair or neither: a set without its release would hold on
-    // to where the next step starts
+    // `here`: its step's line, or its note when that is earlier; `until`: where the next step starts
     Ev f{};
     f.fx = 1;
     f.pos = f.from = here;
@@ -2294,8 +2295,8 @@ DBOY_COLD void Sequencer::draftNext() {
     d.n = (uint8_t)(d.n + 1);   // the slot before its count: the panel draws them
 }
 
-// ---- Worlds (app/WorldSlots.h): a placed hit goes to every lane in that slot on its CHANNEL, through COMBINE and
-// THIN.
+// ---- Worlds (app/WorldSlots.h): a placed hit goes to every lane in that slot on its CHANNEL, through the
+// Energy threshold on its rank, COMBINE and THIN.
 
 void Sequencer::worldTap(void* ctx, int s, const WorldSlots::Placed& p, uint8_t side, uint32_t nowMs) {
     Sequencer& q = *static_cast<Sequencer*>(ctx);

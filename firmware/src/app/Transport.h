@@ -19,7 +19,7 @@ namespace app {
 
 // Stamped with the audio block and sample of the key press; the sequencer plays it in the audio interrupt at that
 // sample, however late the main loop reads it.
-constexpr int8_t kLiveBase = -128;   // BASE (a HOME tap)
+constexpr int8_t kLiveBase = -128;   // LiveHit::notch, RecHit::note: the lane's BASE (a HOME tap)
 constexpr int8_t kLiveLost = -127;   // RecHit::note: heard, but no step of the lane can hold it
 struct LiveHit {
     uint8_t lane, vel;
@@ -99,6 +99,7 @@ class TapRing {
         tail_.store(t + 1, std::memory_order_release);
         return true;
     }
+    // the consumer's
     bool waiting() const { return head_.load(std::memory_order_relaxed) != tail_.load(std::memory_order_relaxed); }
     uint32_t dropped() const { return dropped_.load(std::memory_order_relaxed); }
 
@@ -117,7 +118,7 @@ struct Transport {
     volatile uint8_t playing = 0;
     volatile uint8_t songPlaying = 0;
     volatile uint8_t pat = 0;
-    volatile int8_t nextPat = -1;   // at the end of the current pattern
+    volatile int8_t nextPat = -1;   // queued: starts at the end of the current pattern
     // the break: a bit per lane sent out by hand (app/UiBand.cpp). The main loop's
     volatile uint16_t breakWant = 0;
     volatile uint16_t breakOut = 0;   // who is out now. The audio interrupt's
@@ -135,15 +136,15 @@ struct Transport {
     volatile int8_t jumpTo = -1;
     // the main loop sets it, audio held, as it writes the row; the sequencer clears it
     volatile RowNext rowNext = RowNext::None;
-    volatile uint8_t rowNextAt = 0;
-    volatile uint16_t pstep = 0;
-    volatile int32_t gstep = -1;
+    volatile uint8_t rowNextAt = 0;   // from which slot, or on which Ground
+    volatile uint16_t pstep = 0;   // in the pattern
+    volatile int32_t gstep = -1;   // since PLAY
     volatile int16_t shownStep = -1;   // the playhead
     // 0 or 1 by turns (a lane at half time takes two, stepSounding)
     volatile uint8_t shownPass = 0;
     // rideAsked (Model.h) for the line shown, a byte a slot. The audio interrupt's
     volatile uint32_t rideAway = 0;
-    // runsWorld() of each slot. The audio interrupt's
+    // runsWorld() of each slot, 0: nothing yet. The audio interrupt's
     volatile uint32_t worldRuns[cap::kWorldSlots] = {};
     static constexpr uint32_t runsWorld(int ground, core::UnitId type) { return (uint32_t)(ground + 1) << 16 | type; }
     // Which World plays each lane now (seatOf), changed on a bar line; LaneHead::over is what was asked. The audio
@@ -166,7 +167,8 @@ struct Transport {
     // equal to hitAtMs: the last hit was by hand (NoteStart::hand)
     volatile uint32_t handAtMs[kLanes] = {};
     volatile uint8_t hitSlice[kLanes] = {};   // + 0x80: reversed. The audio interrupt's
-    // The chord now, written by the sequencer at the step line. WANDER may have swapped the degree.
+    // The chord now, written by the sequencer at the step line. WANDER may have swapped the degree. chordFlags:
+    // kChordBorrow | kChordWandered. chordBar: from where its Ground's progression began
     volatile uint8_t chordSlot = 0, chordDegree = 0, chordFlags = 0;
     volatile uint16_t chordBar = 0;
     // The main loop posts, the sequencer lands each on its step line. Each side writes only its own counter: muteFlips
@@ -214,14 +216,13 @@ struct Transport {
     volatile uint8_t midiLoops = 0;
     // followed or not (app/Arrivals.h)
     volatile uint32_t ticksIn = 0, pulsesIn = 0, ticksOut = 0, pulsesOut = 0;
-    // another machine's START that does nothing (CLOCK IN ignores it, or Folly leads)
+    // a count: another machine's START that does nothing (CLOCK IN ignores it, or Folly leads)
     volatile uint8_t startsIgnored = 0;
-    // From MIDI IN, in one word: channel (1..16) << 16
-    // lane + 1 (0: none) << 8
-    // note. notesHeard: for the same key again. The audio interrupt's
+    // The last from MIDI IN, in one word: channel (1..16) << 16 | lane + 1 (0: none) << 8 | note. notesHeard counts,
+    // for the same key again. The audio interrupt's
     volatile uint32_t heardNote = 0;
     volatile uint8_t notesHeard = 0;
-    volatile uint8_t hush = 0;   // STOP while nothing plays ends held keys. The main loop's
+    volatile uint8_t hush = 0;   // a count: STOP while nothing plays ends held keys. The main loop's
     // a lane's PATCH is being turned: it goes out once that rests. The main loop's
     volatile uint8_t patchWaits = 0;
     volatile uint8_t ranSong = 0;   // so a CONTINUE from outside is the song's too

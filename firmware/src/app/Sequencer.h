@@ -272,7 +272,7 @@ class Sequencer {
         worlds::Hand was;   // the hold before this line's, for two doors let go together
     };
     Fingers fingers_[cap::kWorldSlots];
-    uint8_t again_ = 0;
+    uint8_t again_ = 0;   // the slots whose riders play the line just gone again
     void askRide(core::Tick line);
     void handsAtPlay();
     void handKey(const LiveHit& h, uint64_t at);
@@ -400,7 +400,6 @@ class Sequencer {
     bool condPasses(int li, uint8_t cond, uint32_t place, core::TickPos line, int micro);
     // ---- FOLLOW LANE plays every hit its target sounds. followers_[t]: the lanes that follow t, a chain resolved to
     // its end (a loop plays nothing), as of the last step line.
-    // chain resolved to its end (a loop plays nothing), as of the last step line.
     void findFollowers(uint32_t lanes);   // a bit per FOLLOW lane
     // `raw`: the pitch before the scale
     void echoNote(const Ev& e, int target, int raw, core::TickPos at);
@@ -444,7 +443,7 @@ class Sequencer {
     }
     // Sounds or effects were written from inside a block: their players must look at all of them (KnobLog::touched).
     void moved() { tp_.knobs.touched = ~0u; }
-    void landDue(core::Tick t, uint32_t place, bool all);
+    void landDue(core::Tick t, uint32_t place, bool all);   // all: also those of later lines
     void songGone();
     // ---- Cards (app/Performers.h)
     void kitLand(core::Tick t, const core::Landing& l);   // app/KitSwap.h
@@ -479,6 +478,7 @@ class Sequencer {
     static void worldTap(void* ctx, int s, const WorldSlots::Placed& p, uint8_t side, uint32_t nowMs);
     void tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::Tick at, uint32_t nowMs, uint8_t side);
     void hearAhead(int li, int j, uint32_t place, core::TickPos pos, uint32_t dice, bool fill);
+    // side: a shadowed slot's sideTag, else 0
     __attribute__((always_inline)) void hear(int li, core::Tick t, int vel, int value, int rank, uint8_t from,
                                              uint8_t side = 0) {
         worlds_.hear(running_, li, t, vel, value, rank, from, side);
@@ -646,7 +646,7 @@ class Sequencer {
     int clockBpm_ = -1, clockSwing_ = -1;
     TempoSlide slide_;
     uint8_t slidePat_ = 0;
-    int heardBpm_ = 0;
+    int heardBpm_ = 0;   // the last step's, an outside clock aside
     void readTempo(bool step) {   // `step`: for the next one of a run, else for its first
         const Ground& g = ground();
         groundBpm_ = g.bpm;

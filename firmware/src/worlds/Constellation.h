@@ -35,7 +35,7 @@ struct State {
     uint8_t meteorAge;   // for the face: ticks since (saturates)
     uint8_t nFigure;
     uint16_t figure[kFigure];   // for the face: the last nFigure stars to sound, newest first
-    uint16_t meteorBar;   // +1: of the last shooting star
+    uint16_t meteorBar;   // the transport bar (+1) of the last shooting star
 };
 static_assert(sizeof(State) <= cap::kWorldBytes, "Constellation state over the world cap");
 

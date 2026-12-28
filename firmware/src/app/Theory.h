@@ -263,7 +263,7 @@ inline int bassBy(int root, int pc) {
     return root + (d > 6 ? d - 12 : d);
 }
 
-// past the top an octave up, below 0 an octave down.
+// `index`: 0 the root, 1 the third, 2 the fifth; past the top an octave up, below 0 an octave down.
 inline int chordTone(const int* iv, int n, int index) { return iv[mod(index, n)] + 12 * floorDiv(index, n); }
 
 // A lane's PITCH, the lens its stored notes are read through (app/Lens.h). Stored, append-only: a new lens is a new id,
@@ -322,6 +322,7 @@ inline int stray(int note, Follow f, int key, int scale, int chordDegree, int di
         if (scaleHas(scale, mod(m - key, 12))) return m;
 }
 
+// Bit i: i semitones above its root.
 inline uint16_t chordPcs(const int* iv, int n) {
     uint16_t m = 0;
     for (int i = 0; i < n; ++i) m |= (uint16_t)(1u << mod(iv[i], 12));

@@ -19,7 +19,7 @@ namespace audio {
 // Never called per sample.
 class VoiceClient {
    public:
-    virtual bool voiceHeld(const void* voice) const = 0;
+    virtual bool voiceHeld(const void* voice) const = 0;   // its key is still down
     // render its next `frames` into l/r (added), for the steal fade
     virtual void fadeVoice(void* voice, float* l, float* r, int frames) = 0;
     // the voice in `slot` is no longer the client's
@@ -89,7 +89,7 @@ class VoicePool {
         peak_ = 0;
     }
     int size() const { return n_; }
-    int index(const void* v) const {
+    int index(const void* v) const {   // -1: none
         for (int i = 0; i < n_; ++i)
             if (v_[i] == v) return i;
         return -1;
@@ -149,7 +149,7 @@ class VoicePool {
     }
     // The governor's first rung: ends falling voices quieter than `below` (linear, after their client's gain), quietest
     // first, until `units` voice units are given back; returns how many were. Each fade renders 64 frames now, so a
-    // call ends at most cap::kStealFades voices, never one dead stop.
+    // call ends at most cap::kStealFades voices and the rest wait, so none stops dead.
     float endQuiet(float below, float units) {
         int cand[cap::kVoices];
         StealRank rk[cap::kVoices];

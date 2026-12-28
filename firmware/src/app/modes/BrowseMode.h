@@ -67,7 +67,7 @@ class BrowseMode final : public ModeController {
     bool alts() const { return alts_; }
     int altRole() const;   // 0: none
     const HotSound* alt(int row) const;
-    int altOn() const { return altOn_; }
+    int altOn() const { return altOn_; }   // -1: none
     const char* kitName(int row) const;
     KitPlace kitPlace(int row) const { return placeIn(kitAt(row)); }
     int kitAt(int row) const;   // the factory's, then the bank's, then the KEEP row; -1: none
@@ -80,7 +80,7 @@ class BrowseMode final : public ModeController {
     void emptyLine(Text& why, Text& todo) const;   // and the knob that helps
     void show(int id);   // puts the cursor on this preset (ENGINE and ROLE at ALL if they would hide it)
     int count() const;
-    int item(int row) const;
+    int item(int row) const;   // -1: none
     bool sounds() const;   // the list is synth sounds, which BRIGHT and LENGTH walk
     template <class F>
     void eachSound(F f) const {
@@ -114,7 +114,7 @@ class BrowseMode final : public ModeController {
     void choosing();
     uint32_t typeStamp() const;   // changes with another song or kit
     static UnitId typeAt(int at) { return at <= 0 ? core::unit::Sampler : presetEngineAt(at - 1); }
-    static int typeOf(UnitId engine);
+    static int typeOf(UnitId engine);   // -1: no sound, or one this build lacks
     int typeNow() const;
     void catMove(int dir);
     void move(int dir);
@@ -136,11 +136,11 @@ class BrowseMode final : public ModeController {
     int rowOf(int kit) const;
     void groupStep(int dir);
     const KitBank* bank() const;
-    UnitId engineFilter() const;
+    UnitId engineFilter() const;   // kNoUnit: ALL
     bool any(int cat) const;
     // by place: presets of this ENGINE and ROLE, or samples of this folder and ROLE
     const SampleRows& rows() const;
-    int sampleRow(int i) const;
+    int sampleRow(int i) const;   // 0 also when it is not in the list
 
     Panel& p_;
     int16_t heard_[kHeard] = {};
@@ -160,7 +160,7 @@ class BrowseMode final : public ModeController {
     // crc of the knobs as rest() left them: if turned since, they are what TYPE goes back to
     uint32_t left_ = 0;
     int lost_ = 0;   // the steps' locks kept with it
-    int8_t typeLane_ = -1, lane_ = -1;
+    int8_t typeLane_ = -1, lane_ = -1;   // lane_: whose shelf it is
     Mode typeOn_ = Mode::Browse;   // each page's choice is its own
     UnitId typeIs_ = core::kNoUnit;   // what the choice left on the lane: anything else is UNDO's
     uint32_t typeIn_ = 0;

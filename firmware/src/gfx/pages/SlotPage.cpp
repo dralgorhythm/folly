@@ -125,7 +125,7 @@ void resonatorSill(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_
     const Project& pj = ui.project();
     fx::lane::stringNotes(plain, {(float)f.tp.bpm, (uint8_t)pj.key, (uint8_t)pj.scale}, notes);
     s.apart = (float)v[kDetune] * 0.001f;
-    // A above middle C
+    // A above middle C; the first two are fifteen cents apart at the top
     s.beatHz = 440.0f * exp2f((float)(notes[0] - 69) * (1.0f / 12.0f)) * 0.0087f * s.apart;
     int low = notes[0];
     for (const uint8_t n : notes) low = n < low ? n : low;

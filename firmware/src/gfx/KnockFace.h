@@ -33,7 +33,7 @@ struct KnockScene {
     int hits = 0;
     int lit = 0;
     bool farStays = false;
-    float words = 0.0f;   // 0..1: KNOCK BACK
+    float words = 0.0f;   // how plainly KNOCK BACK stands there, 0..1
 };
 void drawKnock(Canvas& cv, const KnockScene& s);
 

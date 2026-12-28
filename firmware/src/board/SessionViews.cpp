@@ -32,7 +32,7 @@ constexpr View kViews[] = {
     {"SCOPE", 6, app::Key::Mixer, 1, 0, false, 0, 50, 40},
     {"WORLD CHOOSER", 2, app::Key::Osc1, 0, 0, true, 0, 400, 6},
 };
-constexpr uint8_t kChorus = 1;
+constexpr uint8_t kChorus = 1;   // `rows`: send slot A is made the chorus first
 constexpr View kEngines[] = {
     {"DRUM EXCITE", 0, app::Key::Flt1, 0, 0, false, 2, 50, 40},
     {"DRUM BODY", 0, app::Key::Flt2, 0, 0, false, 2, 50, 40},
@@ -62,6 +62,7 @@ constexpr View kEngines[] = {
     {"PRISM GRIT", 6, app::Key::Grit, 1, 0, false, 4, 50, 40},
     {"DRUM MORE", 0, app::Key::Flt1, 1, 0, false, 1, 50, 40},
     {"SAMPLER SLICE", 7, app::Key::Flt1, 1, 0, false, 1, 100, 8},
+    // a sound it stops on plays in the song: the turns are quicker than that
     {"SOUNDS BRIGHT", 6, app::Key::PartK, 0, 0, false, 6, 200, 12},
     {"KNOBS HELD", 3, app::Key::Flt2, 0, 0, false, 2, 50, 40, false, true},
     {"SAMPLER LOOP", 7, app::Key::Flt1, 2, 0, false, 7, 50, 40},

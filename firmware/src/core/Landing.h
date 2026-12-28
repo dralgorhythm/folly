@@ -117,7 +117,7 @@ class Landings {
         }
         n_ = k;
     }
-    // Main loop, audio held.
+    // Takes out the newest change `want(landing)` picks. Main loop, audio held.
     template <class Want>
     DBOY_COLD bool takeNewest(Want&& want, Landing& out) {
         int i = n_ - 1;

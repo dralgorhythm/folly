@@ -45,7 +45,7 @@ const char* fxPage(int view, int i);   // "PUMP" of COMP's, "EQ", "FILTER" or "M
 void formatFxValue(Text& out, const FxSettings& fx, int view, int i, int v);
 // a choice or a stop at a time, up to what the model hears
 int fxTurned(const FxSettings& fx, int view, int i, int v, int detents);
-float fxPlace(const FxSettings& fx, int view, int i, int v);
+float fxPlace(const FxSettings& fx, int view, int i, int v);   // on the knob's travel, 0..1
 int fxStops(const FxSettings& fx, int view, int i);   // 0: it glides
 bool fxIgnored(const FxSettings& fx, int view, int i);
 // Also sets CHARACTER to the new model's default.
@@ -56,7 +56,7 @@ void setPunchModel(FxSettings& fx, int model);
 float fxCharacter01(int view, int model, int v);
 int fxCharacterDefault(int view, int model);
 
-double compRatio(int index);
+double compRatio(int index);   // "INF" is 100
 
 }   // namespace app
 

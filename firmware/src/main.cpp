@@ -121,7 +121,7 @@ static void splashBegin() {
     for (uint32_t w : gBootNoise) h = (h ^ w) * 16777619u;
     gBootNoise[0] += h | 1;
     gSplash.phase = gfx::splash::phaseFrom(h);
-    gSplash.lit = gfx::splash::kStoneCount - 6;
+    gSplash.lit = gfx::splash::kStoneCount - 6;   // one more at each splashStep below, six of them
     gfx::drawSplash(*canvas, gSplash);
     lcd.present(*canvas);
 }

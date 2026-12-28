@@ -20,7 +20,7 @@ namespace app {
 // defaults bring everything.
 struct SongNeed {
     uint32_t loops = ~0u;
-    uint16_t phrases = 0xFFFF, slices = 0xFFFF;
+    uint16_t phrases = 0xFFFF, slices = 0xFFFF;   // a bit each
     uint16_t locks = cap::kGroundLocks;
     uint8_t later[cap::kLanes] = {};   // steps of each lane past its length: left for rest()
 };
@@ -37,9 +37,9 @@ struct SongSwapLog {
     volatile uint8_t row = 0;   // main loop: the waiting song plays its row from the first slot, on `ground`
     SongNeed need;   // main loop, before `posted`; both halves go by it
     // In quarter dB, as Project::loud.
-    volatile bool back = false;   // main loop: UNDO or REDO
-    volatile int8_t match = 0;   // 0 after a load while stopped
-    volatile int8_t matchWas = 0;
+    volatile bool back = false;   // main loop: UNDO or REDO, so the song has the gain it had
+    volatile int8_t match = 0;   // the playing song's gain; 0 after a load while stopped
+    volatile int8_t matchWas = 0;   // of the one that left
     volatile uint8_t loud = 0;   // audio interrupt: the playing song's measured loudness; 0: not yet
     volatile uint8_t fresh = 0;   // main loop: songs loaded while stopped, each measured afresh
     uint8_t set = 0;   // the level every song is matched to: the first song's; 0: not known yet
@@ -181,6 +181,7 @@ static_assert(sizeof kFirstParts / sizeof kFirstParts[0] == FP_COUNT, "a row eac
 static_assert(sizeof(SliceMap) % 4 == 0 && sizeof(LoopFit) % 4 == 0 && sizeof(Phrase) % 4 == 0,
               "a list's own lie word by word");
 constexpr size_t kStepsTo = kStepsAt + sizeof(Ground::steps), kGap = offsetof(Ground, locks) - kStepsTo;
+// `line`, here and in lists: those the line needs, or the others.
 DBOY_COLD __attribute__((noinline, noclone)) inline size_t groundSteps(Ground& a, Ground& b, const SongNeed& need,
                                                                        bool line) {
     size_t n = 0;

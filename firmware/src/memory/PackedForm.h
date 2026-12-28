@@ -107,6 +107,7 @@ class Place {
 
 class Reader {
    public:
+    // the first byte is always 0
     Reader(Model& m, Second& second, const uint8_t* in) : m_(m), second_(second), start_{0xFFFFFFFFu, 0, in + 1} {
         clear(m);
         clear(second);

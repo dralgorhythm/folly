@@ -34,7 +34,7 @@ struct Smooth {
 struct Ramp {
     float cur = 0.0f, tgt = 0.0f;
     float from = 0.0f, step = 0.0f;   // the last advance()'s line
-    void setTime(float ms, float sr, float land = 1e-5f) {   // this near the target it snaps
+    void setTime(float ms, float sr, float land = 1e-5f) {   // land: this near the target it snaps
         perSample_ = 1.0f / (ms * 0.001f * sr);
         land_ = land;
         lastN_ = 0;

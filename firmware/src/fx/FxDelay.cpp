@@ -21,7 +21,7 @@ static const float kPitchSteps[] = {-12.0f, -7.0f, -5.0f, 0.0f, 5.0f, 7.0f, 12.0
 static const int kPitchStops = (int)(sizeof(kPitchSteps) / sizeof(kPitchSteps[0]));
 static_assert(sizeof(kPitchSteps) / sizeof(kPitchSteps[0]) == (size_t)kPitchStopCount,
               "INTERVAL's stops and their labels (fx/FxModels.h) must match");
-static constexpr float kMinRead = 2.0f;
+static constexpr float kMinRead = 2.0f;   // samples: the interpolation's upper neighbour must be written
 // PITCH: the shifter's mean delay. Input is written this far ahead and the ring read this much nearer, so every repeat
 // lands on TIME.
 static const int kPitchLag = 2 + 768;
@@ -257,6 +257,7 @@ __attribute__((noinline)) float FxDelay::run(const float* inL, const float* inR,
     float* const apl = apL_.data();
     float* const apr = apR_.data();
     const int apMask = apMask_, apLen = apLen_, fresh = fresh_;
+    // quant_ is 0 while the dip takes LORES out for another model
     const float holdInc = holdInc_, quant = fmaxf(quant_, kLoresFewest * kLoresQuiet);
     // CRUSH's step, never so coarse that a quiet echo rounds to nothing
     float crushLvl =

@@ -27,7 +27,7 @@ constexpr int8_t kLights[cap::kWorldChannels][kLightsPer][2] = {
     {{6, 6}, {-3, 3}, {-6, -6}, {-9, -6}, {3, -3}, {-9, 6}}, {{-6, 3}, {12, 9}, {6, -9}, {3, 0}, {0, -3}, {-6, -6}},
     {{0, 9}, {-3, -9}, {-6, -6}, {6, 0}, {-9, 9}, {-6, -6}}, {{-9, 3}, {9, 0}, {9, 0}, {-6, 3}, {0, 0}, {-3, -9}},
 };
-// that COUPLING draws
+// the threads COUPLING draws
 constexpr uint8_t kPairs[][2] = {{0, 1}, {1, 2}, {2, 4}, {3, 4}, {4, 5}, {5, 6}, {6, 7}, {2, 3}};
 constexpr uint32_t kMid = 0xe8d838, kCore = 0xfff07a, kDot = 0xfffbe0, kDim = 0x6a6a38, kWarm = 0xe8d870;
 constexpr int kSwellSteps = 8;   // each redraws the cluster
@@ -79,7 +79,7 @@ void whereIs(const State& s, int i, int& x, int& y) {
     y += -60 * go / 256 + (int)(wmath::sinQ15((uint32_t)away << 25) * 18 >> 15);
 }
 
-// warm or the lane's. strength: Q8
+// `lane`: the light's colour, 0: warm. `strength`: Q8
 void reflect(gfx::Canvas& c, int x, int y, int strength, uint32_t lane) {
     int best = 0;
     int32_t bestD = absi(kPonds[0].x - x) * 60 + absi(kPonds[0].y - y) * kPonds[0].rx;

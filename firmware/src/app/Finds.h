@@ -23,17 +23,17 @@ struct FindsIn {
     const Project& pj;
     const SampleLib& lib;
     int ground = 0;
-    LaneBits sparse = 0;   // a little, in the bar before
-    LaneBits played = 0;   // in this bar or the one before
+    LaneBits sparse = 0;   // played a little in the bar before
+    LaneBits played = 0;   // played in this bar or the one before
     LaneBits rewritten = 0;   // a World's printed steps, changed since
     uint32_t thrown[cap::kSendSlots] = {};   // Ui::thrown
     LaneBits kept = 0;   // saved as a preset since the song came in
-    LaneBits tapped = 0;   // on the step keys
+    LaneBits tapped = 0;   // a beat tapped in on the step keys
     bool redone = false;   // UNDO, and back
     bool borrowed = false;   // not when the song came in
     bool ownSong = false;   // loaded from the card, or its row changed
     bool ownCard = false;   // a card made here, not laid by the song
-    bool swapped = false;   // while playing
+    bool swapped = false;   // a whole kit landed while playing
     bool bent = false;   // TEMP holds at least two values
 };
 
@@ -93,7 +93,7 @@ class Finds {
     void crossed(const char* song) {
         if (keep(kAcross, song)) due_ = true;
     }
-    int tell();   // or -1
+    int tell();   // the next row to say, or -1
 
     void print(Str<kText>& o) const;
     void parse(const char* text);

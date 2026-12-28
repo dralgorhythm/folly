@@ -33,8 +33,8 @@ struct Range {
 namespace lim {
 constexpr Range kBpm{40, 240}, kSwing{0, 50}, kKey{0, 11}, kLevel{0, 127}, kPrio{0, 3};
 constexpr Range kTrim{-600, 240};   // 0.1 dB
-constexpr Range kRoot{12, 108};
-// as its lane counts it. A stored note is not clamped to it
+constexpr Range kRoot{12, 108};   // a MIDI note
+// the position a knob, a key or a Phrase gives a step's note, as its lane counts it. A stored note is not clamped
 constexpr Range kNote{-24, 24};
 constexpr Range kVel{1, 127}, kGate{1, 188}, kProb{0, 100}, kInv{0, 3}, kStrum{0, 120};
 constexpr Range kArpOct{1, 4}, kArpGate{5, 100};
@@ -85,7 +85,7 @@ enum : uint8_t { SLICE_REVERSE = 1, SLICE_MUTED = 2 };
 constexpr int kSliceSwing = 2;
 // NoteStart::sliceRev: reversed against its own setting; in a loop a World turned round
 enum : uint8_t { HIT_FLIPPED = 1, HIT_LOOP_BACK = 2 };
-constexpr int kLoopParts = 256;
+constexpr int kLoopParts = 256;   // a byte's (NoteStart::sliceAt)
 struct Slice {
     uint32_t start;   // frame
     int8_t pitch;   // semitones, -24..24
@@ -104,7 +104,7 @@ struct SliceMap {
 constexpr int kLoopFits = 32;
 struct LoopFit {
     int16_t sample;   // -1: free
-    int16_t wantS, wantE;
+    int16_t wantS, wantE;   // the START and END it was found from
     uint8_t algo, search;
     uint8_t fadeKey;
     uint8_t corr;   // 0..100: how alike the two ends are
@@ -122,13 +122,13 @@ inline int16_t loopInKey(const int16_t* sm, const int16_t* lp) { return sm[6] ==
 constexpr int kDrumChannel = 10, kDrumLane = 7;
 void defaultMidi(LaneMidi midi[kLanes]);
 
-constexpr int kSounds = cap::kSounds;
+constexpr int kSounds = cap::kSounds;   // lane i plays sound i
 static_assert(kSounds == kLanes, "a lane owns its sound");
 inline constexpr const char* kPartName[kSounds] = {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J"};
 inline constexpr uint32_t kPartHex[kSounds] = {0xd9773f, 0x5cb8b0, 0xd0607e, 0xd6e04a, 0x8db45a,
                                                0x9a87c8, 0x5f86bf, 0x6fc2a2, 0xc9564a, 0xdda3b4};
 using SoundId = uint8_t;
-constexpr int kVoiceBudget = cost::kVoiceBudget;
+constexpr int kVoiceBudget = cost::kVoiceBudget;   // in plain voices
 constexpr int kMaxSteps = cap::kMaxSteps;
 constexpr int kGrounds = cap::kGrounds;
 
@@ -184,7 +184,7 @@ constexpr uint8_t packEnergy(int lo, int hi, int ratchets) { return (uint8_t)(lo
 // cleared. The lint can't see a step copied between a Phrase and a lane, or lanes of two homes, which mixes up
 // positions and pitches: use phraseNotch and setStepNotch (app/Spelling.h). The flags byte is full: a new flag goes in
 // the free bit 7 of energy, vel or prob.
-constexpr uint8_t kStepKnown = 0xff;
+constexpr uint8_t kStepKnown = 0xff;   // the flag bits a load keeps
 constexpr bool stepOn(const StepCore& s) { return s.flags_ & kStepOn; }
 // a masked merge compiles to one exclusive or
 __attribute__((always_inline)) constexpr void setStepOn(StepCore& s, bool on) {
@@ -199,7 +199,7 @@ __attribute__((always_inline)) constexpr void setStepMarks(StepCore& s, uint8_t 
     s.flags_ = (uint8_t)((s.flags_ & kStepOn) | (marks & ~kStepOn));
 }
 // A Phrase's step holds a position, counted by the lane that plays it in degrees, chord tones or semitones; `above` is
-// one semitone over or under it. So does a printed hit (PrintPlan).
+// one semitone over or under it. A printed hit may hold a position too (PrintPlan).
 constexpr uint8_t kPhraseOver = 2, kPhraseUnder = 4;   // in stepMarks
 constexpr int phraseNotch(const StepCore& s) { return stepNote(s); }
 constexpr int phraseAbove(const StepCore& s) {
@@ -273,7 +273,7 @@ struct LaneHead {
     uint8_t len;
     uint8_t euK, euR;   // SRC_EUCLID: hits 0..len, rotation 0..len-1
     uint8_t root;
-    uint8_t gate;
+    uint8_t gate;   // the gate new steps get
     int8_t lean;   // every hit sounds this many ticks early (below 0) or late; its own tick does not change
     Arp arp;
     // harmony (all 0: FREE)
@@ -386,7 +386,7 @@ inline float stepSounding(const LaneHead& h, float place, uint32_t pass, int len
     return h.len ? (float)(whole % h.len) + (place - (float)whole) : 0.0f;
 }
 
-// ---- the running state is worlds/WorldHost.h's Slot
+// ---- a world slot's setup; the running state is worlds/WorldHost.h's Slot
 // Append-only: files store the enum, never ticks.
 enum QGrid : uint8_t { QG_16, QG_8, QG_4, QG_32, QG_16T, QG_8T, kQGrids };
 constexpr int qGridTicks(uint8_t g) {
@@ -572,13 +572,13 @@ inline bool stepPlays(const Ground& g, int lane, int i, bool fill) {
 
 // The hits HITS counts: a Euclid rhythm's, else the written ones.
 int laneHits(const Ground& g, int lane);
-void fitHits(LaneHead& h);   // into its length
+void fitHits(LaneHead& h);   // into its length (on a phrase: into kMaxSteps)
 // Turns a Euclid rhythm's hits into written steps; a world's, a phrase's and a followed lane's are not.
 void laneToSteps(Ground& g, int lane);
 // The written steps stay unheard; a hit takes the settings of the step under it. From written steps, it starts at the
 // first. The caller must hold the audio.
 void spreadHits(Ground& g, int lane, int k);
-int hitsSometimes(const Ground& g, int lane);
+int hitsSometimes(const Ground& g, int lane);   // hits on steps that don't play every time
 // a rhythm with no hits gets as many as the lane has written (none: four)
 void dealHits(Ground& g, int lane);
 // One step on (dir 1) or back (-1), with the locks. The caller must hold the audio.
@@ -595,7 +595,7 @@ constexpr uint8_t lockKeyOfStep(LockStep e) { return (uint8_t)(kLockStep + e); }
 // returns the count; *first: where they start
 int findLocks(const Ground& g, int pos, int* first);
 int16_t lockValue(const Ground& g, int pos, uint8_t key, int16_t otherwise);
-// false: the step or the pool is full
+// false: the step or the pool is full (nothing changes)
 bool setLock(Ground& g, int pos, uint8_t key, int16_t value);
 void removeLock(Ground& g, int pos, uint8_t key);
 void clearLocks(Ground& g, int pos);
@@ -786,7 +786,7 @@ inline int bpmOf(const Project& pj, const Ground& g) { return bpmOf(pj, g.bpm); 
 // step: SWING moves the one between.
 struct TempoSlide {
     int from = 0;   // the tempo it left; 0: no slide
-    uint32_t at = 0;
+    uint32_t at = 0;   // steps since the Ground landed
     void land(int heard) {
         from = heard;
         at = 0;

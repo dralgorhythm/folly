@@ -15,7 +15,7 @@ constexpr uint32_t kHandOpensMs = 150;   // three bars this soon after C, P or a
 // A slow click is one step, a quick one a twentieth of the knob; a list of twenty or fewer goes one a click.
 constexpr float kTurnSteps = 20.0f;
 constexpr float kMostStep = 12.0f;   // in a list of hundreds: more can't be read
-constexpr float kSlow = 12.0f, kFast = 28.0f;   // clicks a second
+constexpr float kSlow = 12.0f, kFast = 28.0f;   // clicks a second: up to kSlow one step each, from kFast the most
 constexpr float kPlayingTempo = 2.0f;   // BPM a click while the song plays
 constexpr float kGlide = 125.0f;   // about the values of a knob that glides
 

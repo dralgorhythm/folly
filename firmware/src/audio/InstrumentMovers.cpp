@@ -40,7 +40,7 @@ void Instrument::updateMovers(int frames) {
     MoverHost::Block b;
     bool have = false;
     for (int p = 0; p < kSounds; ++p) {
-        // goes on home
+        // what they moved goes on home
         if (!((movable_ | moving_) >> p & 1)) {
             lanes_->move(p, 0.0f, 0.0f, 0.0f);
             continue;

@@ -21,7 +21,7 @@ struct Back {
     enum Kind : uint8_t { None, Echo, Room, Swim };
     Kind kind = None;
     float amount = 0.0f;   // 0..1, how loud
-    float ms = 0.0f;
+    float ms = 0.0f;   // an echo's time, a room's decay, a chorus's turn
     float again = 0.0f;   // an echo's feedback, 0..1
 };
 
@@ -30,7 +30,7 @@ struct Play {
     uint32_t c = 0xffffff;
     Moves moves;
     float heat = 0.0f;   // DRIVE, 0..1
-    int step = 1, block = 1;
+    int step = 1, block = 1;   // BITS and RATE: steps of height, blocks of columns, art pixels
     float tone[kTones] = {};   // dB
     Corners meet;
     int turned = -1;   // the part being turned, its edge lit; -1: none

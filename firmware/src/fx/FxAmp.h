@@ -13,9 +13,9 @@ namespace fx {
 
 struct AmpSettings {
     int model = 0;   // 0 off, 1 clean, 2 crunch, 3 lead, 4 bass
-    float drive = 0.0f;
+    float drive = 0.0f;   // 0..1
     float bassDb = 0, midDb = 0, trebleDb = 0;
-    float presence = 0.4f;
+    float presence = 0.4f;   // 0..1
     int cab = 2;   // 0 off, 1 1x12, 2 2x12, 3 4x12
     float levelDb = 0;
     bool lite = false;   // set by the governor (AmpLite.h), not the project

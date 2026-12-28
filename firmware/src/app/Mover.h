@@ -15,7 +15,7 @@ enum MoverSource : uint8_t {
     MSRC_OFF = 0,
     MSRC_WAVE = 1,   // + audio::Wave: 1 SINE .. 7 WANDER; room up to 31
     MSRC_WORLD = 32,   // + slot * 8 + reading
-    MSRC_ZERO = 96,
+    MSRC_ZERO = 96,   // + reading: the bar, the beat, ENERGY
     MSRC_VEL = 104,   // the lane's last hit
     MSRC_VALUE = 105,
     MSRC_WHEEL = 106,
@@ -36,7 +36,7 @@ constexpr uint8_t moverWave(audio::Wave w) { return (uint8_t)(MSRC_WAVE + (int)w
 constexpr bool isWave(uint8_t source) { return source >= MSRC_WAVE && source < MSRC_WAVE + audio::kWaves; }
 
 enum MoverTarget : uint8_t {
-    MTGT_POINT = 0,
+    MTGT_POINT = 0,   // to cap::kListenPoints - 1: the engine's own points
     MTGT_PITCH = 64,
     MTGT_FILTER = 65,
     MTGT_LEVEL = 66,
@@ -66,7 +66,7 @@ constexpr bool isSlotTarget(uint8_t t) {
     return t >= MTGT_SLOT && t < MTGT_SLOT + kSlotTargets && (t - MTGT_SLOT) % kSlotRoom < kSlotReach;
 }
 constexpr int slotRecord(uint8_t t) { return (t - MTGT_SLOT) / kSlotRoom; }
-constexpr int slotPoint(uint8_t t) { return (t - MTGT_SLOT) % kSlotRoom; }
+constexpr int slotPoint(uint8_t t) { return (t - MTGT_SLOT) % kSlotRoom; }   // 0: its WET
 // From 160 the whole mix's: only Project::mixMovers reach these.
 enum MixTarget : uint8_t {
     MIX_FILTER = 160,
@@ -89,6 +89,7 @@ constexpr bool hasCentre(uint8_t target) {
         (target >= MIX_WIDTH && target <= MIX_HIGH);
 }
 
+// engines::ListenMode is 1 << this
 enum MoverFollow : uint8_t { MFOL_SMOOTH = 0, MFOL_PER_HIT = 1, MFOL_PER_BAR = 2, kMoverFollows };
 
 struct Mover {

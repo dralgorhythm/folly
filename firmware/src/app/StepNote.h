@@ -84,7 +84,7 @@ inline void condName(Str<N>& out, uint8_t cond) {
 
 // A World may still play over it.
 inline bool ownsSteps(const LaneHead& ln) { return ln.under <= SRC_EUCLID; }
-// and they are heard.
+// The same, and they are heard.
 inline bool playsOwnSteps(const LaneHead& ln) { return ownsSteps(ln) && (!ln.over || ln.combine != COMB_WORLD); }
 
 }   // namespace app

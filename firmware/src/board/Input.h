@@ -80,7 +80,7 @@ class PadLine {
     uint8_t idle_ = 0;   // reads in a row that found nothing and left the line low
 };
 
-// The audio block and the sample in it at a DWT cycle stamp.
+// The audio block and the sample in it at a DWT cycle stamp. Without one, block and frame stay 0.
 using BlockClock = uint32_t (*)(uint32_t cycles, uint16_t* frame);
 
 class Input {
@@ -88,10 +88,10 @@ class Input {
     void init();
     // collect() + drain(ui)
     void poll(app::Ui& ui);
-    // KeyDown/KeyUp id = app::Key, LaneDown/LaneUp id = layer key, Turn id = knob, each with the DWT cycle of its
-    // keypad interrupt.
+    // Queues KeyDown/KeyUp (id = app::Key), LaneDown/LaneUp (id = layer key) and Turn (id = knob), each with the DWT
+    // cycle of its keypad interrupt.
     void collect();
-    // In order, with its block and frame.
+    // Hands every queued event to the UI in order, with its block and frame.
     void drain(app::Ui& ui);
     void setBlockClock(BlockClock clock) { clock_ = clock; }
 

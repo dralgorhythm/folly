@@ -15,7 +15,7 @@ class ExportSession {
    public:
     enum class Pump : uint8_t {
         Idle,
-        Running,
+        Running,   // nothing to redraw
         Progress,   // the percentage has moved
         Finished,   // note() says how
     };

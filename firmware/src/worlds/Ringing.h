@@ -52,7 +52,7 @@ uint32_t strikeTicks(uint8_t rateKnob);
 uint32_t gapTicks(uint8_t rateKnob);   // the rest before every handstroke row; 0 unless RATE is OPEN
 uint8_t tapOf(uint8_t tapKnob);
 uint8_t leadLength(uint8_t method, uint8_t w);
-uint8_t callAt(uint8_t method, uint8_t w);   // whose call is drawn (and made) in a lead
+uint8_t callAt(uint8_t method, uint8_t w);   // the change whose call is drawn (and made) in a lead
 // The places made (bit p: place p stays) at change c of a lead, with this lead's call. The others swap with their
 // neighbour.
 uint8_t placesMade(uint8_t method, uint8_t w, uint8_t c, uint8_t call);

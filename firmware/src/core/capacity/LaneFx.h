@@ -4,10 +4,10 @@
 namespace cap {
 
 constexpr int kLaneFx = 3;
-constexpr int kFxValues = 11;   // WET, MODEL and its page's knobs
-constexpr int kFxPoints = 5;   // a mover can reach, besides WET
-// Over all the lanes of a song. Each has a line from the moment it is chosen until it is taken out. One more is refused
-// when chosen, or dropped as a file loads. More than a block has time for.
+constexpr int kFxValues = 11;   // an effect's: WET, MODEL and its page's knobs
+constexpr int kFxPoints = 5;   // values a mover can reach, besides WET
+// Effects over all the lanes of a song. Each has a line from the moment it is chosen until it is taken out. One more is
+// refused when chosen, or dropped as a file loads. More than a block has time for.
 constexpr int kLaneFxRunning = 12;
 constexpr int kFxStateBytes = 512;   // kept between blocks, beside its line
 constexpr int kFxLineBytes = 131072;   // SDRAM: 1.48 s of mono int16

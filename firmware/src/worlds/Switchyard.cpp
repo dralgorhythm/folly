@@ -148,7 +148,7 @@ DBOY_COLD void deal(State& s, const WorldIn& in, int beat, WorldOut& out) {
 // At the start of each beat but the first. Door `beat` plays now; `done` doors have played in the round that is ending
 // or has just ended.
 DBOY_COLD void yard(State& s, const WorldIn& in, int beat, WorldOut& out) {
-    // the round a swap made now is for
+    // `next`: the round a swap made now is for
     const int done = beat ? beat : kDoors, next = beat ? s.round + 1 : s.round;
     // a swap by hand stands until it was heard
     const uint32_t quiet = ~(1u << beat | heldDoors(in.hand) | (s.byHand & s.unheard));
@@ -290,7 +290,7 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
 // the page's copy may be torn: never out of the table
 int cutOf(const State& s) { return kCuts[s.knob[kCut] % sizeof kCuts]; }
 
-// whole turns (a piece, or the step it plays twice), at least one
+// the tick a hold is over on: whole turns (a piece, or the step it plays twice), at least one
 int turnOf(const State& s) { return cutOf(s) < kStep ? kStep : cutOf(s); }
 Tick overOn(const State& s, const Hand& h) {
     const int turn = turnOf(s), held = (int)(h.let - h.from);

@@ -11,7 +11,7 @@ namespace app {
 struct Arrivals {
     // ms. kGone: a little over a pulse a beat at 30 BPM, the slowest
     static constexpr uint32_t kGone = 2100, kFirst = 500, kWindow = 2000;
-    static constexpr uint32_t kFine = 4;   // a ms
+    static constexpr uint32_t kFine = 4;   // stamps a ms
 
     // `at`: in stamps. Count and stamp share one word, so the two are read together.
     static constexpr uint32_t more(uint32_t word, uint32_t at) { return at << 8 | ((word + 1) & 255); }

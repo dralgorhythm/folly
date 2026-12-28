@@ -35,7 +35,7 @@ extern gfx::Canvas* canvas;
 extern audio::SongExport* exporter;
 extern audio::WaveBanks* cardBanks;   // null without the pack
 extern gfx::BackdropShelf* gBackdrops;
-extern uint32_t gBackdropMs;   // of the boot
+extern uint32_t gBackdropMs;   // what reading them added to the boot
 extern app::KitBank gKits;
 extern app::HotSet gHot;
 extern app::PhraseBank gPhrases;

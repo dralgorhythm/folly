@@ -68,7 +68,7 @@ bool Ui::bandKeyDown(Key k) {
     return true;
 }
 
-// While playing, it comes when this one ends.
+// Goes to a Ground just made; while playing, it comes when this one ends. While the song plays: nothing.
 void Ui::goToMade(int ground) {
     if (songOn() || ground == tp_.pat) return;
     undo_.madeGround(ground, tp_.pat);
@@ -178,7 +178,7 @@ void Ui::playAll() {
     dirty();
 }
 
-// On PROJECTS to the row picked, elsewhere to its own slot or the first empty one.
+// Saves the song: on PROJECTS to the row picked, elsewhere to its own slot or the first empty one.
 void Ui::saveAll() {
     if (ps.mode != Mode::ProjectM || projectMode_.sub() != 0)
         slot_ = undo_.beside.slot >= 0 ? undo_.beside.slot : kNewRow;

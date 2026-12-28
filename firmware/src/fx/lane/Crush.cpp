@@ -31,7 +31,7 @@ constexpr float kWhole = 12582912.0f;   // 1.5 * 2^23: added and taken away agai
 struct State {
     // half: half the number of steps from -level to +level
     float sr, inc, incTo, half, halfTo, drive, driveTo, tone, toneTo, cut, cutTo;
-    float ph, hl, hr, tl, tr, bl, br, level;   // what LOW CUT takes away
+    float ph, hl, hr, tl, tr, bl, br, level;   // bl, br: what LOW CUT takes away
     float inE, outE, match;   // the energy in and out, and the gain that evens them
     float drift, driftTo, way, squash, squashTo;
     bool set;

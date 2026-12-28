@@ -54,8 +54,8 @@ class NearField {
             px_ = spot_[held_].x;
             py_ = spot_[held_].y;
         }
-        // the first whole step t at which another sound k is nearer:  k - p - t ^2 <  c - p - t ^2 is 2 t dir (k - c) >
-        // k - p ^2 -  c - p ^2
+        // the first whole step t at which another sound k is nearer: |k - p - t|^2 < |c - p - t|^2 is 2 t dir (k - c) >
+        // |k - p|^2 - |c - p|^2
         const NearSpot c = spot_[held_];
         int32_t best = kSpan + 1;
         for (int k = 0; k < n_; ++k) {

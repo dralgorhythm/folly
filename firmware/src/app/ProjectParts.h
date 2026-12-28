@@ -1,7 +1,7 @@
 // Where things lie in a Project: TEMP, the song's knobs, the cards, UNDO and a song change all name a value by its
-// offset. For a field added to Project decide: is it the device's own (kOwnFrom..kOwnTo: never stored, undone or
-// compared); can a step read it in a song's first bar (app/SongSwap.h first(), else rest()); when does UNDO look at it
-// (app/Undo.h range())?
+// offset. A field added to Project goes in the order list below. Then decide: is it the device's own (kOwnFrom..kOwnTo:
+// never stored, undone or compared); can a step read it in a song's first bar (app/SongSwap.h first(), else rest());
+// when does UNDO look at it (app/Undo.h range())?
 #pragma once
 #include <stddef.h>
 #include <stdint.h>

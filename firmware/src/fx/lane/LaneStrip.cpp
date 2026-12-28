@@ -9,9 +9,9 @@
 namespace fx {
 namespace lane {
 
-static constexpr float kMostDb = 12.0f;   // either way
+static constexpr float kMostDb = 12.0f;   // LOW, MID and HIGH either way
 static constexpr float kMostTilt = 6.0f;
-static constexpr float kCutOct = 5.6438562f, kMostCut = 1000.0f;   // from 20 Hz
+static constexpr float kCutOct = 5.6438562f, kMostCut = 1000.0f;   // LOW CUT: from 20 Hz to here
 static constexpr float kUnderDb = 18.0f, kKneeDb = 8.0f;
 static constexpr float kSlope = 0.7f;
 static constexpr float kAttackMs = 3.0f, kReleaseMs = 110.0f, kPeakMs = 12.0f, kGlideMs = 20.0f;

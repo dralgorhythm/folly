@@ -15,14 +15,14 @@ namespace {
 // columns; the sea's edge, screen px; the highest land, art px
 constexpr int kAcross = kWidth / kPx, kSea = 249, kUp = 46;
 constexpr int kPairs = kWidth / 64;
-constexpr float kFine = 64.0f;
+constexpr float kFine = 64.0f;   // heights are in this much of an art pixel
 constexpr uint32_t kKey = 0x53434f50u;
 constexpr uint32_t kDusk = 0x40305c, kFar = 0x7c5278;
 
 // Kept between pictures in the scratch all pages share (gfx/WaveScratch.h).
 struct Land {
     uint8_t up[kAcross];   // how loud it was at a column, its root, with PUMP
-    uint8_t highs[kAcross];
+    uint8_t highs[kAcross];   // its share of highs, 64: all of it
     uint8_t stood[kAcross];   // as drawn: it sinks when another lane is picked
 };
 struct Kept {
@@ -31,7 +31,7 @@ struct Kept {
     int lane, last;   // `last`: the boat's column, -1: nowhere yet
     float top, seenTop, level, pan, echo, room, sway, bob, high, lit, sinking;
     float run, swell;
-    float owed;
+    float owed;   // ms of sound in no column yet
     // over each two of the panel's tiles: how much its land is raised, and Ages::behind() then
     float raised[kPairs];
     uint8_t behind[kPairs];

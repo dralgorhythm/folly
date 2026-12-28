@@ -68,7 +68,6 @@ class RowMode final : public ModeController {
     void addPart(int ground, const Ground& made, const char* name);
     // the slot under the cursor plays `ground` (past the end: a new slot), and the cursor moves on. -1: the song is
     // full
-    // -1: the song is full
     int writeGround(int ground);
 
    private:
@@ -79,7 +78,7 @@ class RowMode final : public ModeController {
     void dealRound();
     bool onPart() const { return starter_ < kNextParts; }
     int partOf(const Project& pj) const;
-    int emptyGround() const;
+    int emptyGround() const;   // -1: none
     // the take, another than the last one dealt; -1: nothing plays there
     int makeNext(Project& pj, int from, int to) const;
     enum class Shows : uint8_t { Nothing, Starter, Part, Round };
@@ -91,7 +90,7 @@ class RowMode final : public ModeController {
     uint8_t cursor_ = 0;
     int8_t typed_ = -1;   // the first typed since one was picked by hand; -1: none
     bool changes_ = false;
-    bool held_ = false;
+    bool held_ = false;   // C has a slot
     RowSlot heldSlot_{};
     uint16_t pick_ = 0;   // from 1, in slot pickSlot_ only; 0: none
     uint8_t pickSlot_ = 0;

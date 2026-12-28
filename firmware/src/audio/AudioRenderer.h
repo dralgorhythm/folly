@@ -15,7 +15,7 @@ class AudioRenderer {
     // Called by the audio interrupt before every render(): queued control changes (MIDI) need no lock here.
     virtual void beginBlock() {}
     virtual void render(float* left, float* right, int frames) = 0;
-    virtual BarNow barNow(int frames) const { return {}; }
+    virtual BarNow barNow(int frames) const { return {}; }   // for the block just rendered
 };
 
 #endif

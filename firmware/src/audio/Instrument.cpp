@@ -34,12 +34,12 @@ namespace {
 constexpr float kLaneHeadroom = 2.0f;   // about 8 dB under the drums
 constexpr float kMasterScale = 0.7f;
 constexpr float kAuditionLevel = 0.6f;
-// -40 dB: a quieter falling voice is the first thing a heavy block gives up
+// -40 dB after its lane's gain: a quieter falling voice is the first thing a heavy block gives up
 constexpr float kTailRung = 0.01f;
 // tails ring past their lane's VOICES only under this recent peak
 constexpr float kTailPeak = 0.65f;
 constexpr float kStartLine = 0.88f;   // the load a block's note starts may reach
-// of that room: a start's cost is known to about a tenth
+// the share of that room given out: a start's cost is known to about a tenth
 constexpr float kStartTrust = 0.9f;
 constexpr int kStartWait = 16;   // blocks (12 ms): the longest a note waits for room
 constexpr int kStartsAlways = 1;   // a full block still starts this many once some wait
@@ -431,7 +431,7 @@ void Instrument::findMoved() {
     for (uint32_t m = res_.takeRest(); m; m &= m - 1) {
         const int p = __builtin_ctz(m);
         const bool moves = MoverHost::anyLive(sound(p).movers);
-        if (moves && !((movable_ >> p) & 1u)) movers_.skip(p);
+        if (moves && !((movable_ >> p) & 1u)) movers_.skip(p);   // a hit from before it had a mover does not count
         movable_ = (movable_ & ~(1u << p)) | (uint32_t)moves << p;
         slotsDue_ |= 1u << p;
     }
@@ -572,7 +572,7 @@ void Instrument::syncParts() {
                 // what the governor left of VOICES
                 lanes_->bind(i, row, res_.eff(i).params, res_.colour(i), cap_[i], laneGen_[i]);
                 if (!patch) lanes_->recolour(i, res_.colour(i), res_.dirtyColour(i));
-            } else lanes_->bind(i, kind, nullptr, nullptr, 1, laneGen_[i]);
+            } else lanes_->bind(i, kind, nullptr, nullptr, 1, laneGen_[i]);   // an id this build lacks: silent
             if (redo) trimNotes(i, cap_[i]);   // held notes too
             lanes_->shed(i, shedEngine_[i], shedColour_[i]);
         }
@@ -772,8 +772,8 @@ DBOY_COLD Instrument::MidiHeld* Instrument::heldPlace(int ch, int note) {
     return nullptr;
 }
 
-// Unless the key came back or THRU has sent it there. It goes as passed: the same key struck again proves no loop
-// (midi/Echo.h).
+// To the machine that plays the lane, unless the key came back or THRU has sent it there. It goes as passed: the same
+// key struck again proves no loop (midi/Echo.h).
 DBOY_COLD void Instrument::keyOut(int lane, int ch, int note, int vel, int pitch) {
     if (backIn_ || (tp_->wires.get(app::Wire::Thru) && channelOut(*pj_, lane) == ch)) return;
     MidiHeld* const m = heldPlace(ch, note);
@@ -822,7 +822,7 @@ DBOY_COLD void Instrument::tellPatch(int l) {
     if (sendOwn(m, sizeof(m))) patches_[ch - 1] = (uint8_t)patch;
 }
 
-// Its length is written when it is let go
+// REC writes the key now, its length when it is let go
 DBOY_COLD void Instrument::keepKey(MidiHeld& m, int vel, int pitch) {
     if (!tp_->recKeys || !seq_) return;
     const bool trigger = !keysOnScreen(m.ch) && lanesOnChannel(*pj_, m.ch) > 1;
@@ -891,7 +891,7 @@ void Instrument::sendByte(uint8_t b, bool passed) {
     else if (midiOut_) midiOut_(&b, 1);
 }
 
-// For tick `n` of the run, `frames` long (0: not known), at RATE OUT
+// The SYNC edge for tick `n` of the run, `frames` long (0: not known), at RATE OUT
 void Instrument::pulseTick(uint32_t n, uint32_t frames) {
     const int rate = tp_->wires.rateOut();
     if (tp_->wires.get(app::Wire::PulsesOut) == app::wires::Never ||
@@ -900,7 +900,7 @@ void Instrument::pulseTick(uint32_t n, uint32_t frames) {
     // up for at most half its time, or the next has no edge
     const uint32_t half = frames * kTicksABeat / (uint32_t)rate / 2;
     pulseWide_ = half && half < kPulseFrames ? half : kPulseFrames;
-    pulsesDue_ += halfOut_ > 0 ? 2 : 1;   // a second one that had no time to fall
+    pulsesDue_ += halfOut_ > 0 ? 2 : 1;   // a second one that had no time to fall goes out too
     halfOut_ = rate > kTicksABeat ? (int32_t)(frames / 2) : 0;
 }
 
@@ -1036,7 +1036,7 @@ DBOY_COLD void Instrument::hearPulses() {
     }
     sincePulse_ += (int)blockFrames_;
     const bool high = syncIn_();
-    // ignore bounces; at 24 a beat and more they come from gates, which have none
+    // ignore bounces; at 24 a beat and more pulses come from gates, which have none
     if (high && !syncHigh_ && sincePulse_ > (rate < kTicksABeat ? 256u : 64u)) {
         // SYNC has no START: pulses back after three or more left out are a leader that begins again
         const bool silence = pulsePeriod_ && sincePulse_ > pulsePeriod_ * 7 / 2 && sincePulse_ > (uint32_t)(sr_ / 5);
@@ -1567,7 +1567,7 @@ void Instrument::beginBlock() {
     const int was = level_;
 #endif
     if (autoDegrade_ && loadFn_) {
-        // of a block: it descends only if the recent peak has room
+        // giveBack: a share of a block. It descends only if the recent peak has room
         const int at = governor_.level();
         const float giveBack = at > 0 && at <= ladder_.count ? ladder_.steps[at - 1].saved() * onceLoad_ : 0.0f;
         float load = loadFn_();
@@ -1615,7 +1615,7 @@ void Instrument::beginBlock() {
 void Instrument::laySlots() {
     if (fxHoldReq_) return;   // clearFx, in the main loop, has them
     uint32_t off = pj_->grounds[tp_->pat < app::kGrounds ? tp_->pat : 0].laneFxOff;
-    // the song's kit has another effect there: ignore the switch, as its locks
+    // the song's kit has another effect there: ignore the switch, as its locks are
     if (tp_->songKit.on) off &= ~app::v10::marksLost(tp_->songKit.lanes);
     for (uint32_t m = insertOffOn_ & ((1u << kSounds) - 1); m; m &= m - 1) {
         const int l = __builtin_ctz(m);
@@ -2134,7 +2134,7 @@ DBOY_COLD void Instrument::keepLast(int frames) {
     if (!useFx_) {
         leaving_ = 0;
         return;
-    }   // the lanes share one buffer
+    }   // the effects are held: the lanes share one buffer
     for (int p = 0; p < kSounds; ++p) {
         last_[p][0] = outL_[p][frames - 1] * partGain_[p];
         last_[p][1] = outR_[p][frames - 1] * partGain_[p];

@@ -33,7 +33,7 @@ constexpr int kStops[kKnobs] = {sizeof kTurns / sizeof kTurns[0], sizeof kWaits 
                                 kChannels};
 constexpr int kMaxTurn = 2 * (int)kTicksPerBar, kVel = (1 << kVelBits) - 1;
 static_assert(kMaxTurn / 2 <= 1 << (16 - kVelBits), "a place and a strength are one word");
-// an answered call grows no older: whole 16ths come off
+// an answered call grows no older than this: whole 16ths come off
 constexpr int kLate = 1 << 14, kLateBack = 256 * kStep;
 static_assert(kLate - kLateBack > 5 * kMaxTurn, "and all of it stays due");
 

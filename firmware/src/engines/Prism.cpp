@@ -1555,7 +1555,7 @@ __attribute__((noinline, optimize("O2", "fp-contract=off"))) float lowPassLoop(V
 }
 template <int kType>
 inline void bodyBlock(Voice& v, const Patch& P, int mode, const float* in, float* out) {
-    // the two most voices play skip the knee while they stay under it
+    // the two filters most voices play: a loop without the knee while they stay under it
     if (kType == kLp || kType == kLadder) {
         if (!v.loud) {
             if ((kType == kLp ? lowPassLoop(v, P, in, out) : bodyLoop<kType, false>(v, P, mode, in, out)) <= 2.0f)

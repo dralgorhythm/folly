@@ -207,7 +207,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     }
     void lookEverywhere(bool on) { everywhere_ = on; }   // tests
     struct AheadCounts {
-        uint32_t used = 0, late = 0;
+        uint32_t used = 0, late = 0;   // prebuilt; built in the interrupt
     };
     const AheadCounts& aheadCounts() const { return ahead_; }
 
@@ -280,7 +280,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     static constexpr int kNotes = 24;
     static constexpr int32_t kLaneTag = 1 << 30;   // set in an engine-lane note's handle, clear in a sampler hit's
     struct EvHead {
-        uint8_t on = 0, part = 0, note = 0;
+        uint8_t on = 0, part = 0, note = 0;   // note: index into notes_[part]
         uint8_t live = 0;   // a key, MIDI or a preview: it has no tick, so DRIFT draws from the lane's clock
         uint16_t gen = 0;
         int16_t offset = 0;
@@ -312,7 +312,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         int32_t handle = -1;   // a sampler hit's, an engine-lane note's slot, or sendOn()'s (sent)
         uint16_t gen = 0;
         bool sustained = false;   // key up, held by the pedal
-        bool kept = false;   // its length is to come
+        bool kept = false;   // REC wrote it; its length is to come
         bool sent = false;   // only passed on to another machine
         int8_t pitch = 0;
     };
@@ -502,7 +502,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int lateEnds_ = 0;   // ends kTouch carried over
     int nev_ = 0;   // between blocks: the starts that wait
     float startRoom_ = 1e9f;   // voice units this block's starts may cost; no limit without a load source
-    float startsCost_ = 0.0f;   // the last block's, once
+    float startsCost_ = 0.0f;   // what the last block's starts took, once
     float waitUnits_ = 0.0f;   // what the waiting notes will add
     // units: effects asleep, and the section's cost in the last two blocks
     float fxAsleep_ = 0.0f, fxUnits_ = 0.0f, fxWas_ = 0.0f;
@@ -569,7 +569,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void tellHit(int p, const SampleHit& hit, uint32_t at, uint32_t within);
     uint32_t starts_ = 0;   // for the lanes' effects, told once each (struck_ may stand for two blocks)
     uint32_t sounding_ = 0;
-    uint32_t wrote_ = ~0u;   // may hold more than zeros
+    uint32_t wrote_ = ~0u;   // lanes whose buffers may hold more than zeros
 
     app::Ladder ladder_;
     uint32_t ladderSig_ = 0;
@@ -671,7 +671,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // stopReading's: written before its request, read when that is taken
     const int16_t *readLo_ = nullptr, *readHi_ = nullptr;
     volatile uint32_t stopsAsked_ = 0, stopsTaken_ = 0;
-    // By the lane's DRIFT, with the dice an engine lane's hit draws. DRIFT 0: no draw.
+    // A hit's own level, pitch, tone and start, by the lane's DRIFT and the dice an engine lane's hit draws. DRIFT 0:
+    // no draw.
     void driftHit(int part, SampleHit& h, core::Tick t);
     void loopHit(int lane, const sounds::Pages* smp, SampleHit& h);
     // moved: the clock until which a turned loop gets a short join
@@ -702,7 +703,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     static constexpr float kLevelMs = 10.0f;
     float main_ = 0.0f;
     void glideLevels(int frames, float main);
-    // older projects
+    // GLOB.MASTER: older projects
     float samplerFader(int p) const { return partGain_[p] * (sounds::synthPages(*pj_, p)[app::PG_GLOB][0] / 127.0f); }
     float samplerGain_[app::kSounds][2] = {};
     fx::FxLimit limit_;   // after MAIN. Stays down here, so that render()'s offsets stay

@@ -35,10 +35,10 @@ constexpr int kRangTicks = 14;   // a line and its flag stay lit after a pass
 constexpr int kWornTicks = 36;   // a car stays lit
 constexpr int kGlow = 3;   // art px at first
 constexpr int kChimeArcs = 2;
-// no lane hears it
+// kNoLane: a flag no lane hears
 constexpr uint32_t kCream = 0xf2e6ca, kInk = 0x1c1816, kGlass = 0x2a3040, kNoLane = 0x9a9484;
 
-// Flag j's: spread over the four, in ring order
+// The pole of flag j: spread over the four, in ring order
 int poleOf(int j, int flags) { return j * kChannels / flags; }
 
 // Screen-ring position (0..kRing) of road position p (Q8 cells): linear between the flags in use, so each flag's cell

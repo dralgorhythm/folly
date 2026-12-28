@@ -395,7 +395,7 @@ bool makeDemo(Project& pj) {
                   "the demo's cards are in the deck");
     for (int i = 0; i < (int)(sizeof kHand / sizeof kHand[0]); ++i) pj.hand[i] = kHand[i];
     refreshIdle(pj);
-    constexpr uint8_t kLoud = 91;
+    constexpr uint8_t kLoud = 91;   // over its four Grounds (tests/app/golden/starter_levels.txt)
     pj.loud = kLoud;
     return found;
 }

@@ -46,15 +46,15 @@ struct SessionState {
     fx::FxSection::Cycles fx0;
     board::Input::Stats in0;
     audio::Instrument::AheadCounts ahead0;
-    bool settled = false;
+    bool settled = false;   // the first second after PLAY is reported apart, then the worst rows restart
     uint32_t firstWorst = 0, firstMax = 0, firstOverruns = 0, firstLate = 0;
-    // by hand (0: neither)
+    // by hand: when STOP went down, when the playing last stopped (0: neither)
     uint32_t stopDownAt = 0, stoppedAt = 0;
     int voicesMax = 0;   // over the run, all lanes
     ViewTour views{ViewTour::Views};
     PartTour parts{PartTour::Songs};
     CableCount cables;
-    uint32_t partMax = 0, partBlocks = 0;
+    uint32_t partMax = 0, partBlocks = 0;   // the run's worst block so far; the count when this part began
     uint64_t partSum = 0, partSlots = 0;   // partSlots: cycles of the lanes' own effects
     int partVoices = 0;
     // the longest pass, stopped and playing (passFrom 0: the next one is not counted)
@@ -197,7 +197,7 @@ static void layPartSlots() {
 // Apart from sessionService(), whose frame lies under every key and knob a part turns.
 [[gnu::noinline]] static void runOver(uint32_t now, uint32_t presentMaxUs) {
     gS->phase = 2;
-    const audio::Instrument::SectionCycles sec = instrument.sectionCycles();
+    const audio::Instrument::SectionCycles sec = instrument.sectionCycles();   // before STOP: the playing part only
     sessionKey(app::Key::Stop);
     constexpr int kText = (int)sizeof(SessionState::report);
     char* t = gS->report;
@@ -232,7 +232,7 @@ static void layPartSlots() {
     }
     if (sp.tiles && sp.send)
         n += snprintf(t + n, kText - n, "lcd_send_cycles_per_tile=%lu\r\n", (unsigned long)(sp.send / sp.tiles));
-    // faders and dry sum, amps, each shared effect with its send bus, the bus comp
+    // units x100: faders and dry sum, amps, each shared effect with its send bus, the bus comp
     const fx::FxSection::Cycles& fc = instrument.effects().cycles();
     const fx::FxSection::Cycles& f0 = gS->fx0;
     n += snprintf(t + n, kText - n, "fx_units_x100 mix=%lu amp=%lu delay=%lu reverb=%lu chorus=%lu comp=%lu\r\n",
@@ -240,7 +240,7 @@ static void layPartSlots() {
                   cu(fc.eff[2], f0.eff[2]), cu(fc.comp, f0.comp));
     // The costliest block, by section.
     const audio::Instrument::WorstBlock& wb = instrument.worstBlock();
-    {
+    {   // worst_block and load_max above are from 1 s on, overruns counts since boot
         const uint32_t budget = audioEngine.budgetCycles();
         const uint32_t fm = (uint32_t)((uint64_t)gS->firstMax * 1000u / budget);
         n +=

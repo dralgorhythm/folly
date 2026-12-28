@@ -56,9 +56,9 @@ struct SampleLib {
     // A category's samples need not sit together. Main loop only.
     int catSize(int c) const;
     int catPlace(int i) const;   // from 0
-    int catFirst(int c) const;
-    int catNext(int i, int dir) const;
-    // c at the end. `all`: ALL counts
+    int catFirst(int c) const;   // -1: none
+    int catNext(int i, int dir) const;   // -1 at its end
+    // the nearest category with samples, or c at the end. `all`: ALL counts
     int catStep(int c, int dir, bool all) const;
     int catsInUse(int c, int& place) const;   // categories with samples; `place`: c's among them, from 0
     // A folder's TAGS.TXT (tools/sample_pack.py) on its samples first..end-1; returns how many. A line a file,
@@ -105,8 +105,8 @@ class SampleRows {
         }
     }
     int count() const { return n_; }
-    int at(int row) const;
-    int rowOf(int i) const;
+    int at(int row) const;   // -1: none
+    int rowOf(int i) const;   // -1: not in the list
 
    private:
     static constexpr int kWords = kMaxSamples / 32;

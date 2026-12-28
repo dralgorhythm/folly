@@ -861,7 +861,7 @@ void getRow(Cur& c, Project& pj) {
         q.skip();
     }
 }
-// A slot names one by place.
+// The names of the kits slots play on; a slot names its kit by place.
 void putRowKits(Out& o, const Project& pj) {
     o.u8(cap::kRowKits);
     o.u8((int)sizeof(pj.rowKits[0]));
@@ -1080,7 +1080,7 @@ void getLoops(Cur& c, Project& pj) {
     }
 }
 
-// Their lasting names (SampleLib::keyOf) are saved: another card numbers samples differently.
+// Marks every sample in use: its lasting name (SampleLib::keyOf) is saved, as another card numbers samples differently.
 void markSamples(const Project& pj, int count) {
     samplesUsed(pj, sampleTable().used, count);
     for (const SliceMap& m : pj.slices)

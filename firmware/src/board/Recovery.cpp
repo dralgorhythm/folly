@@ -127,7 +127,7 @@ bool restartAudio() {
 
 #if DBOY_RECOVERY_DRILL
 constexpr int kDrills = 4;
-static uint32_t gDrilled[kDrills] = {};   // faults caused, by turn
+static uint32_t gDrilled[kDrills] = {};   // faults caused: keys bus, LED bus, audio out, audio in
 static uint32_t gDrillPassMaxMs = 0;   // in the second after a fault
 
 // Stops reading an MCP23017's register of zeros mid-byte. True: the chip now holds SDA low until it is clocked.

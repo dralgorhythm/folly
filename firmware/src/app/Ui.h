@@ -117,14 +117,14 @@ class Ui : public Panel, public ViewSource, private SongHost {
     // a lane held to turn its knob with others must not strike
     bool keysOnlyPick() const { return ps.mode == Mode::Mixer || wholeMix(); }
     bool keysOn() const { return keysHere() && !keysLentOut(); }
-    int keyNote(int i) const;
+    int keyNote(int i) const;   // -1: none
     int keyHeard(int i) const;   // keyNote as an IN KEY lane plays it
     bool keysLatch() const { return keys_.latch; }
     int litLane() const { return keys_.lit.n ? keys_.lit.lane : -1; }   // -1: none
     uint16_t keysLit(bool other = false) const;   // `other`: in the octave nine dots would give
     int keysOctave() const { return keys_.octave[ps.sel]; }
     uint16_t keysDown() const { return keys_.down; }
-    bool noteLane() const;   // its lane follows KEY or CHORD, so on STEP the lane keys are notes
+    bool noteLane() const;   // the lane follows KEY or CHORD, so on STEP the lane keys are notes
     bool deckHeld() const { return groundsHeld(); }
     bool harmonyHeld() const { return infoDown_; }
     bool muted(int lane) const { return laneOut(pj_, tp_, lane); }
@@ -174,7 +174,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void porchScene(gfx::PorchScene& s) const;
     bool hushed() const;   // just cut to, and nothing plays: the frame waits
     bool knocking() const { return onKnock() || lastEvening() || onPorch(); }
-    // each pass, before midiControl
+    // each pass, before midiControl. `down`: the notes held on the keyboard that sets the chord
     void chordKeys(const NoteSet& down);
     void tick();
 
@@ -355,7 +355,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     const ExportStatus& exportStatus() const { return exportSess_.status(); }
     int exportSongIndex() const { return projectMode_.exportSong(); }
     int exportKind() const { return exportSess_.kind(); }
-    int deleteAsked() const { return deleteAsked_; }
+    int deleteAsked() const { return deleteAsked_; }   // -1: none
     int browseCat() const override { return browseMode_.cat(); }
     void browseReselect(int id) override { browseMode_.show(id); }
     void soundKept(int part) override { finds_.soundKept(part); }
@@ -363,7 +363,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void groundCame(int ground) override { finds_.groundCame(pj_, lib_, ground); }
     const BrowseMode& browse() const { return browseMode_; }
     uint32_t heardAgeMs() const { return clock_.nowMs() - browseMode_.heardAt(); }
-    int trying() const { return trying_; }
+    int trying() const { return trying_; }   // -1: none
     int browseIdx() const { return browseMode_.idx(); }
     int browseLoaded(int part) const { return undo_.beside.loaded[part]; }
     bool browseOn(int part, int id) const {   // a kit may have changed it
@@ -372,14 +372,14 @@ class Ui : public Panel, public ViewSource, private SongHost {
     }
     bool browseKits() const { return browseMode_.kits(); }
     const char* browseKitName(int row) const { return browseMode_.kitName(row); }
-    int browseKitOn() const { return browseMode_.kitOn(); }
+    int browseKitOn() const { return browseMode_.kitOn(); }   // -1: none
     bool browseKitWaiting() const { return browseMode_.kitWaiting(); }
     bool browseAlts() const { return browseMode_.alts(); }
     int browseAltRole() const { return browseMode_.altRole(); }
     const HotSound* browseAlt(int row) const { return browseMode_.alt(row); }
-    int browseAltOn() const { return browseMode_.altOn(); }
+    int browseAltOn() const { return browseMode_.altOn(); }   // -1: none
     bool autoDegrade() const { return autoDegrade_; }
-    const char* toast() const { return toasts_.toast(clock_.nowMs()); }
+    const char* toast() const { return toasts_.toast(clock_.nowMs()); }   // null: none
     bool laneFlashing(int lane) const { return toasts_.laneFlashing(lane, clock_.nowMs()); }
     int flashLeftMs(int lane) const { return toasts_.flashLeftMs(lane, clock_.nowMs()); }
     uint32_t revision() const { return rev_; }   // changes when the screen may need redrawing
@@ -408,7 +408,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     // A take (app/Take.h): with REC on while the song plays, landings go out marked and the sequencer reports where
     // each landed. The song gets them as one gesture: once REC is off and the last has landed, at STOP, at a save, and
     // before the song comes round. Only writeTake and songLeaves may empty it.
-    bool post(core::Landing l) { return post(l, taking()); }
+    bool post(core::Landing l) { return post(l, taking()); }   // false: the queue is full
     bool post(core::Landing l, bool rec);
     void fitGround();
     void takeTick();
@@ -568,7 +568,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool groundsHeld() const;
 
    public:
-    const char* verbName() const;
+    const char* verbName() const;   // null: none
     const char* verbMarks() const;   // what three bars would mark here; null: nothing
    private:
     // A controller answers for its own knobs, the switch in Ui.cpp for shared ones, a row of app/Binding.h for plain
@@ -721,7 +721,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     static constexpr int kOctave = 12;   // a click of ROOT on a lane that follows the key
     float placeOf(const Bind& b, float* stop) const;   // 0..1, and the distance to its next stop; < 0: none
     void cardHomes(const Bind* b, float* out) const;
-    float homeBar(const Bind& b) const;
+    float homeBar(const Bind& b) const;   // < 0: it is home
     void gestures(UiFrameState& f) const;
     void kitSettles();
     bool callOff();   // UNDO drops the newest waiting change; false: none waits
@@ -810,7 +810,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     Finds finds_;
     FindsMode findsMode_{*this};
     CreditsMode creditsMode_{*this};
-    // loaded, landed, or by UNDO
+    // call when another song is in memory: loaded, landed or brought back by UNDO
     void songCame() { finds_.songCame(pj_, lib_); }
     void findsTick();
     bool lastTold_ = false;
@@ -878,7 +878,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
         tp_.live.push(h);
     }
     uint16_t pageKeys_ = 0;   // went down on a page of steps or lanes, still down
-    int8_t handSlot_ = -1;
+    int8_t handSlot_ = -1;   // the World slot that has the lane keys; -1: none
     void keyPlays(int key, LiveHit h);   // on a lane that follows the key or the chord
     // lane keys whose recorded note still needs its length; none after an UNDO or a load took it
     uint32_t keysRec_ = 0;
@@ -887,7 +887,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void keysEnds();
     PlayKeys keys_;
     KeysAre turned_ = KeysAre::Lanes;   // until the same nine dots + key again, L, or a page they don't fit
-    bool turnSpent_ = false;   // the held nine dots did that: once up, back to the lane keys
+    bool turnSpent_ = false;   // the nine dots still down did that: the lane keys act as if they were up
     bool keysFit(KeysAre k) const;
     void turnKeys(KeysAre to);
     void keysBack(bool lightsToo);

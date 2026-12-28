@@ -18,7 +18,7 @@ namespace board {
 // the card driver and the start-up count as progress at every step
 constexpr uint32_t kStuckMs = 8000;
 constexpr uint32_t kDogMs = 2000;
-constexpr uint32_t kCalmMs = 60000;
+constexpr uint32_t kCalmMs = 60000;   // this long without a crash, and the next one is the first again
 constexpr uint32_t kDrillCalmMs = 5000;
 
 enum class Crash : uint8_t { None, Fault, Halt, Stuck, Watchdog, Count };   // Halt: Error_Handler
@@ -84,7 +84,7 @@ class CrashLog {
 // After two crashes in a row the kept song may be the cause: it is set aside, and the demo set starts.
 constexpr uint32_t kSongTries = 2;
 constexpr bool crashSparesSong(const CrashRecord& c) { return c.streak < kSongTries; }
-constexpr uint32_t kGiveUp = 5;
+constexpr uint32_t kGiveUp = 5;   // crashes in a row: then a fault stops the board until the next power-on
 
 // Milliseconds since it was first asked. The flag is on purpose: marking the start in from_ (`now | 1`) puts it after
 // an even `now`, and the wait is over at once.

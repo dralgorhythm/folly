@@ -11,7 +11,7 @@ const WorldDesc* at(int i);   // for listing and tests; never store the position
 
 // The worlds a slot may hold, by place on a knob: 0 is none, then 1 .. places(). Not the transport, which is always on.
 int places();
-const WorldDesc* atPlace(int place);
+const WorldDesc* atPlace(int place);   // null for 0
 int placeOf(UnitId id);   // 0 for kNoUnit or an unknown id
 // the preset these knob values play as, or -1: so two presets of a world must differ
 int presetOf(const WorldDesc& d, const uint8_t* knobs);

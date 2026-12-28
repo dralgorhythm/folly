@@ -17,7 +17,7 @@ enum Ink : uint8_t { GLOW = 5, OLD = 8, CORE = 11 };
 constexpr int kKnees = 12, kRuns = 4;   // the bends of the new one; how many hits are on their way at once
 struct Knee {
     uint8_t at;
-    int8_t lean;
+    int8_t lean;   // to the side; before it, how far on its way, of 200
 };
 constexpr Knee kBends[kKnees + 1] = {{0, 0},    {12, 7},   {30, -6},   {38, 2},  {62, -11}, {76, 8}, {90, 3},
                                      {118, 12}, {128, -4}, {152, -12}, {166, 6}, {188, -5}, {200, 0}};

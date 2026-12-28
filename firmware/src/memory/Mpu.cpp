@@ -84,7 +84,8 @@ void mpuConfigure() {
     // 3. No access: nothing is there past the 16 MB.
     setRegion(3, 0xC0000000, 256u * 1024u * 1024u, MPU_REGION_NO_ACCESS, MPU_TEX_LEVEL0, false, false, false, true);
 
-    // 4. The SDRAM: TEX=1, C=1, B=1 = Normal, write-back write-allocate.
+    // 4. The SDRAM: TEX=1, C=1, B=1 = Normal, write-back write-allocate. As Device memory, the default
+    // here, an unaligned store (a packed struct member) is a UsageFault.
     setRegion(4, 0xC0000000, 16u * 1024u * 1024u, MPU_REGION_FULL_ACCESS, MPU_TEX_LEVEL1, true, true, false, true);
 
     // 5. ITCM starts at 0: a write through a null pointer would patch the hottest audio code. The linker starts ITCMRAM

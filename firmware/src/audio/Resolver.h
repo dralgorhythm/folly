@@ -120,12 +120,13 @@ class Resolver {
         }
         return changed;
     }
-    bool laid() const { return lookAll_; }
+    bool laid() const { return lookAll_; }   // the next recompose compares everything
     void lookFx() { lookFx_ = true; }
     void still() {
         for (uint64_t& d : dirty_) d = 0;
     }
     void stand() { lookFx_ = false; }   // no recompose this block: fx() stays as it was
+    // The sounds whose movers or lane effects changed
     uint32_t takeRest() {
         const uint32_t t = rest_;
         rest_ = 0;

@@ -19,7 +19,7 @@ void WorldSlots::start(core::Tick at) {
     setLeads(gi);
     nextStep();
     memset(heard_, 0, sizeof(heard_));
-    // its order settles two hits on one tick: a song must replay the same each PLAY
+    // the ring's order settles two hits on one tick: a song must replay the same each PLAY
     heardAt_ = 0;
 }
 
@@ -137,9 +137,9 @@ void WorldSlots::run(uint64_t end, int frames, bool stepped, bool running, Tap t
     nextStep();
 }
 
-// Starts once the main loop has marked the slot, before it latches the moved knobs: the copy is the world as it stood.
-// Ends once the release has landed and the tweaked copy has proposed all before it, or when TEMP + PRINT kept the
-// tweak.
+// The shadow starts once the main loop has marked slot s, before it latches the moved knobs: the copy is the world as
+// it stood. Ends once the release has landed and the tweaked copy has proposed all before it, or when TEMP + PRINT kept
+// the tweak.
 void WorldSlots::shadows(int s, bool running) {
     Shadow& sh = shadow_[s];
     const TempLog& lg = tp_.temp;
