@@ -1,5 +1,6 @@
 #include "audio/AudioEngine.h"
 
+#include "core/Scaled.h"
 #include "i2s.h"
 #include "main.h"
 #include "memory/DmaBuffers.h"
@@ -10,12 +11,6 @@ AudioEngine audioEngine;
 
 uint32_t AudioEngine::budgetCycles() const {
     return (uint32_t)((double)SystemCoreClock * I2S_BLOCK_SIZE / AUDIO_SAMPLE_RATE);
-}
-
-static inline int32_t toInt32(float v) {
-    if (v > 1.0f) v = 1.0f;
-    if (v < -1.0f) v = -1.0f;
-    return (int32_t)(v * 2147483520.0f);   // under 2^31, so +1.0 can't overflow
 }
 
 #if DBOY_AUDIO_AHEAD
@@ -83,8 +78,8 @@ void AudioEngine::renderBlock(const uint32_t* rx) {
 
 void AudioEngine::toCodec(uint32_t* out) const {
     for (int i = 0; i < I2S_BLOCK_SIZE; ++i) {
-        out[2 * i] = (uint32_t)toInt32(left_[i]);
-        out[2 * i + 1] = (uint32_t)toInt32(right_[i]);
+        out[2 * i] = (uint32_t)core::fixed<31>(left_[i]);
+        out[2 * i + 1] = (uint32_t)core::fixed<31>(right_[i]);
     }
 }
 

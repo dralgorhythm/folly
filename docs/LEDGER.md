@@ -153,18 +153,18 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.duck | 765 | one ducked fader, a start in every block |
 | fx.pump | 1756 | PUMP with FOLLOW up, and one ducked fader |
 | fx.punch | 2475 | PUNCH: its filter in stereo, half way down |
-| fx.punch.rec | 1181 | PUNCH holding REPEAT at the centre: it records the mix |
+| fx.punch.rec | 1010 | PUNCH holding REPEAT at the centre: it records the mix |
 | fx.punch.repeat | 1493 | REPEAT looping a sixteenth |
-| fx.punch.stop | 3772 | TAPE stopping over a half note |
-| fx.punch.wobble | 3765 | TAPE wobbling, the knob at its end |
+| fx.punch.stop | 3643 | TAPE stopping over a half note |
+| fx.punch.wobble | 3636 | TAPE wobbling, the knob at its end |
 | fx.limit | 697 | the master limiter on a mix under its knee |
 | fx.limit.work | 2059 | the same turning a loud mix down |
-| fx.delay | 3317 | DELAY, 375 ms, feedback 0.45 |
+| fx.delay | 3125 | DELAY, 375 ms, feedback 0.45 |
 | fx.chorus | 2681 | CHORUS |
 | fx.tone | 1091 | the mix's LOW, MID and HIGH off their 0 |
 | fx.lane.none | 280 | the bench itself, and a chain with nothing in it |
 | fx.lane.delay | 2993 | DELAY, DIGITAL, an eighth dotted, WET at a half |
-| fx.lane.delay.tape | 3508 | the same on TAPE |
+| fx.lane.delay.tape | 3279 | the same on TAPE |
 | fx.lane.delay.lores | 3476 | the same on LORES |
 | fx.lane.room | 4122 | ROOM, at half the rate |
 | fx.lane.chorus | 2758 | CHORUS with FEEDBACK and TONE |
@@ -183,7 +183,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.resonator.pipes | 5031 | the same, PIPES |
 | fx.lane.clear | 461 | a line being cleared, 2 KB a block |
 | fx.lane.asleep | 553 | AMP, DELAY and ROOM on a silent lane, asleep |
-| fx.lane.listens | 2933 | STUTTER between two catches |
+| fx.lane.listens | 2384 | STUTTER between two catches |
 | fx.lane.amp | 8808 | AMP on CLEAN, WET at a half |
 | fx.lane.amp.lite | 5935 | the same as the load control steps it down |
 | fx.lane.amp.crunch | 10787 | the same on CRUNCH |
@@ -263,7 +263,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.songkit | 154640 | the same, changed by the song itself |
 | stress.song | 138530 | another song comes in on a downbeat |
 | rec.round | 2702 | a take in bars going round on the REC page |
-| mover.waves | 3930 | forty movers' waves, half WITH SONG |
+| mover.waves | 3723 | forty movers' waves, half WITH SONG |
 | mover.lanes | 11576 | forty movers as a song plays them |
 | mover.hits | 11260 | the same, all on other lanes' hits, with GLIDE |
 | mover.glide | 14007 | the same with every RATE clicked every block |
@@ -294,8 +294,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | sampler.bend | 4003 | sampler.voice bent a semitone |
 | sampler.noteon | 6611 | four sampled lanes' notes starting in one block |
 | engine.string | 4231 | PIPE, one lane struck every 8 blocks |
-| engine.prism.va | 5170 | VA: SAW BASS, one lane struck every 8 blocks |
-| engine.prism.va.hicut | 6224 | the same with HI CUT 9500 Hz |
+| engine.prism.va | 4868 | VA: SAW BASS, one lane struck every 8 blocks |
+| engine.prism.va.hicut | 5922 | the same with HI CUT 9500 Hz |
 | engine.prism.va.grit | 10113 | the same through GRIT |
 | engine.prism.pwm | 5779 | PWM PAD, as above |
 | engine.prism.supersaw | 3038 | HYPER, as above |

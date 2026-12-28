@@ -186,7 +186,7 @@ void LaneChain::move(int record, int k, float offset) {
     s.stale = true;
 }
 
-float LaneChain::wetTarget(int k) const {
+__attribute__((always_inline)) inline float LaneChain::wetTarget(int k) const {
     if (!d_[k] || ((shed_ >> k) & 1u)) return 0.0f;
     return lean::fclamp((float)want_.rec[k].v[WET] * 0.001f + slot_[k].offset[0], 0.0f, 1.0f);
 }
