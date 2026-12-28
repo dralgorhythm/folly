@@ -506,16 +506,16 @@ const std::vector<View>& budgetViews() {
          },
          nullptr},
         // each from the Starter that plays it, with the lane on its first channel selected
-        {"WORLD aftershock", [](Rig& r) { r.starter("S02", 1, 0); }, nullptr},
+        {"WORLD aftershock", [](Rig& r) { r.starter("S02", 3, 0); }, nullptr},
         {"WORLD ringing", [](Rig& r) { r.starter("S03", 2, 0); }, nullptr},
-        {"WORLD loom", [](Rig& r) { r.starter("S05", 2, 0); }, nullptr},
+        {"WORLD loom", [](Rig& r) { r.starter("S05", 3, 0); }, nullptr},
         {"WORLD constellation",
          [](Rig& r) {
              r.starter("S06", 3, 0);
              r.ui->tick();
          },
          nullptr},
-        {"WORLD tombola", [](Rig& r) { r.starter("S07", 2, 0); }, nullptr},
+        {"WORLD tombola", [](Rig& r) { r.starter("S07", 3, 0); }, nullptr},
         {"WORLD traffic", [](Rig& r) { r.starter("S08", 1, 0); }, nullptr},
         {"WORLD owls", [](Rig& r) { r.starter("S28", 6, 0); }, nullptr},
         {"WORLD switchyard", [](Rig& r) { r.starter("S33", 0, 0); }, nullptr},

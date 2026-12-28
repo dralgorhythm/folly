@@ -37,7 +37,8 @@ A Starter is the `brief` of its card in content/deck/cards.json (name, line, pla
                        (0 root)
     hand               3 to 5 cards by deck key ("M01"), dealt onto lane keys 1, 2 ..; each must change a hit or a sound
                        of this Starter
-    lanes              in lane order, at most the kit's sounds; the rest play nothing. Each:
+    lanes              in lane order, at most the kit's sounds; the rest play nothing. {"hits": ""} is an open lane: its
+                       sound, root and level are there and it waits for the player. Each:
         pitch          free|key|chord|auto|tochord|own, when not the role's. auto: by whatever sound the lane holds.
                        tochord: semitones over the root, each on the nearest chord note. own: semitones, whatever the
                        key
@@ -512,7 +513,7 @@ def check_lane(lt, ln, bars, slots, fw, errs):
     if check_way(lt, ln, n, errs):
         return
     if w is None:
-        if not hits.strip("."):
+        if ln.get("hits") != "" and not hits.strip("."):
             errs.append("%s: a steps lane with no hits plays nothing" % lt)
         for k in ("channel", "combine"):
             if k in ln:
@@ -861,7 +862,7 @@ def self_test(deck, kits, fw):
         "an unknown speed": lambda d, k: lane(d, "S09", 0).__setitem__("speed", "quarter"),
         "a speed on a world's lane": lambda d, k: next(l for l in brief(d, "S01")["lanes"] if l.get("world")).__setitem__("speed", "half"),
         "aboard a world without an order": lambda d, k: lane(d, "S01", 0).__setitem__("aboard", "A"),
-        "a lane longer than its Ground": lambda d, k: brief(d, "S01").__setitem__("bars", 2),
+        "a lane longer than its Ground": lambda d, k: brief(d, "S01").__setitem__("bars", 1),
         "long lane": lambda d, k: lane(d, "S01", 0).__setitem__("len", 65),
         "note out of range": lambda d, k: lane(d, "S01", 0).__setitem__("notes", [40]),
         "a note with a mark that is none": lambda d, k: lane(d, "S01", 0).__setitem__("notes", ["3x"]),
@@ -883,7 +884,7 @@ def self_test(deck, kits, fw):
         "no hand": lambda d, k: brief(d, "S01").pop("hand"),
         "unknown phrase": lambda d, k: brief(d, "S09")["lanes"].__setitem__(0, {"phrase": "NOPE"}),
         "hits beside a phrase": lambda d, k: lane(d, "S09", 0).__setitem__("phrase", "FOUR FLOOR"),
-        "a part's level": lambda d, k: brief(d, "S01")["parts"][0]["lanes"]["1"].__setitem__("level", 5),
+        "a part's level": lambda d, k: brief(d, "S01")["parts"][0]["lanes"]["6"].__setitem__("level", 5),
         "a part's lane past the kit": lambda d, k: brief(d, "S01")["parts"][0]["lanes"].__setitem__("11", None),
         "a part with no energy": lambda d, k: brief(d, "S01")["parts"][0].pop("energy"),
         "three parts": lambda d, k: brief(d, "S01").__setitem__("parts", brief(d, "S01")["parts"][:1] * 3),

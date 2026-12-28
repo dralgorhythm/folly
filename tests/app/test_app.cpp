@@ -12812,7 +12812,7 @@ static void testSecondEvening() {
     };
     {
         Rig r;
-        starter(r, "PORCH LIGHT");
+        starter(r, "VENDING MACHINE");
         const Ground there = r.pj->grounds[0];
         int phrases = 0;
         for (const LaneHead& h : there.lanes) phrases += heardFrom(h) == SRC_PHRASE;

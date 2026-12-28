@@ -31,6 +31,16 @@ A song for dancing keeps its kick on the line with little or no DRIFT; the lanes
 - **Pick the scale for a reason**, not MINOR because it is there: DORIAN for warmth with an edge, MIXOLYD for a porch, LYDIAN for wonder, PHRYGIAN and HARM MIN for threat, the pentatonics when a player should not be able to miss.
 - **Take a way of playing few songs use**, and a preset outside PRISM first.
 
+## A simple Starter, and a World's example
+
+Every pack has at least one Starter that is a skeleton to build on. The steps above are for the full ones.
+
+- **Three to six lanes play**, 10 to 30 hits a bar at rest, one idea and at most one World. The other lanes are open (`"hits": ""`): sound, root and level are there, and they wait for the player.
+- The kick is on the one, the swing is light at most, and a lane or two leans 1 or 2; a machine beat may stay straight. Name in `plain` what the song shows, and the lane if it isn't plain to hear.
+- It still grows with ENERGY and has a lift and a break: a hand card must change it like any other.
+- **In a World's example the World's lane is the lead.** Give it a sound of its own range and let the rest nest under it. At its hits it is no more than about 5 dB under everything
+  else together (A-weighted), and stands 6 dB clear in its own third of an octave on nine hits of ten. Night Owls is the model.
+
 ## A Phrase
 
 People play it over anything, so it has to sound good alone.
