@@ -139,7 +139,7 @@ void reset(void* p, uint32_t seed, const uint8_t* knobs) {
         const int g = gapOf(s, i, L);
         s.vel[i] = (uint8_t)(g < vmax ? g : vmax);
     }
-    s.sheepAge = 0xFF;
+    s.cowAge = 0xFF;
     memset(s.wave, 0xFF, sizeof s.wave);
     readings(s);
 }
@@ -170,15 +170,15 @@ void step(State& s, const WorldIn& in, WorldOut& out) {
         if (brake && nv > 0 && (core::rnd(in.seed, (uint8_t)i, in.tick, kPurposeBrake) & 0xFFFF) < brake) {
             --nv;
             mark = kDawdled;
-            if (s.sheepAge >= kSheepSteps) {
-                s.sheepAt = (uint8_t)((s.pos[i] + nv + 2) % L);
-                s.sheepAge = 0;
+            if (s.cowAge >= kCowSteps) {
+                s.cowAt = (uint8_t)((s.pos[i] + nv + 2) % L);
+                s.cowAge = 0;
             }
             out.mischiefFired = 1;
         }
         next[i] = (uint8_t)(nv | mark | (nv < v ? kBraked : 0));
     }
-    if (s.sheepAge < 0xFF) ++s.sheepAge;
+    if (s.cowAge < 0xFF) ++s.cowAge;
 
     // Car i crosses the flag d cells ahead at tick 24 d / nv. One flag's passes are kept kMinHitGap apart, counting
     // from its last wave: a pass too close is held back, and one held past the step is not sounded.

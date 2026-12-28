@@ -29,7 +29,7 @@ constexpr uint32_t kCarCol[] = {0xd8604a, 0x4a7ab0, 0xe0b040, 0x5aa08a, 0xe08a3a
                                 0xece0c8, 0x8a5aaa, 0x6a8a4a, 0xc84a6a};
 constexpr int kCarCols = sizeof(kCarCol) / sizeof(kCarCol[0]);
 constexpr int kCarW = 42, kCarH = 27;
-constexpr int kMouth = 54;   // the tunnel's arch: no sheep there
+constexpr int kMouth = 54;   // the tunnel's arch: no cow there
 constexpr int kAbreast = 14;   // from the stitches to each file
 constexpr int kRangTicks = 14;   // a line and its flag stay lit after a pass
 constexpr int kWornTicks = 36;   // a car stays lit
@@ -172,23 +172,22 @@ void stitches(gfx::Canvas& c, int L, int flags) {
     }
 }
 
-constexpr int kSheepW = 39, kSheepH = 27;
-constexpr Part kSheep[] = {
-    {4, 9, 33, 21, 0, 90, 0, 1},  {0, 3, 30, 18, 1, 255, 6, 0}, {3, 3, 24, 15, 2, 255, 5, 0},
-    {6, 15, 21, 6, 3, 255, 0, 0}, {27, 6, 12, 9, 4, 255, 3, 0}, {6, 21, 3, 6, 4, 255, 0, 0},
-    {21, 21, 3, 6, 4, 255, 0, 0},
-};
-constexpr uint32_t kSheepPal[] = {0x1a1a14, kCream, 0xf6f0e2, 0xd8ccb4, 0x2a2420};
+constexpr int kCowW = 39, kCowH = 27;
+constexpr Part kCow[] = {{4, 9, 33, 21, 0, 90, 0, 1}, {0, 6, 30, 12, 1, 255, 3, 0}, {3, 15, 24, 3, 3, 255, 0, 0},
+                         {3, 18, 3, 9, 3, 255, 0, 0}, {21, 18, 3, 9, 1, 255, 0, 0}, {3, 6, 9, 6, 4, 255, 0, 0},
+                         {6, 12, 3, 3, 4, 255, 0, 0}, {15, 6, 9, 3, 4, 255, 0, 0},  {18, 9, 6, 6, 4, 255, 0, 0},
+                         {27, 0, 3, 3, 1, 255, 0, 0}, {27, 3, 9, 9, 4, 255, 0, 0},  {30, 3, 3, 6, 1, 255, 0, 0},
+                         {33, 9, 6, 3, 2, 255, 0, 0}};
+constexpr uint32_t kCowPal[] = {0x1a1a14, kCream, 0xd09480, 0xd8ccb4, 0x2a2420};
 // `age`: ticks since it stepped out
-void sheep(gfx::Canvas& c, int x, int y, int dir, int age) {
+void cow(gfx::Canvas& c, int x, int y, int dir, int age) {
     constexpr int kVerge = kRoadHalf + 12, kIn = cap::kTicksPerStep / 2, kStay = cap::kTicksPerStep,
-                  kEnd = (kSheepSteps - 1) * cap::kTicksPerStep;
+                  kEnd = (kCowSteps - 1) * cap::kTicksPerStep;
     if (age >= kEnd) return;
     const bool still = age >= kIn && age < kStay;
     const int off = age < kIn ? kVerge * (kIn - age) / kIn : still ? 0 : -kVerge * (age - kStay) / (kEnd - kStay);
     const int hop = still ? 0 : 9 * wmath::sinQ15((uint32_t)(age % kIn) * (0x80000000u / kIn)) >> 15;
-    sprite(c, x - kSheepW / 2, y - off - hop - kSheepH / 2, dir, kSheepW, kSheep, sizeof kSheep / sizeof kSheep[0],
-           kSheepPal);
+    sprite(c, x - kCowW / 2, y - off - hop - kCowH / 2, dir, kCowW, kCow, sizeof kCow / sizeof kCow[0], kCowPal);
 }
 
 constexpr Part kGlints[] = {{3, 3, 36, 3, 0, 255, 0, 0},
@@ -196,7 +195,7 @@ constexpr Part kGlints[] = {{3, 3, 36, 3, 0, 255, 0, 0},
                             {54, 12, 24, 3, 0, 255, 0, 0},
                             {51, 9, 24, 3, 1, 255, 0, 0}};
 void pond(gfx::Canvas& c, uint32_t ms) {
-    sprite(c, 615 + (wmath::sinQ15(ms << 20) >> 12), 216, 1, 0, kGlints, 4, kSheepPal);
+    sprite(c, 615 + (wmath::sinQ15(ms << 20) >> 12), 216, 1, 0, kGlints, 4, kCowPal);
 }
 
 void herd(gfx::Canvas& c, const gfx::Pets& p) {
@@ -286,11 +285,11 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
             car(c, x + dir * (past + 1), y + file, dir, kCarCol[i % kCarCols], stopped(s.vel[i]), rang[i], glows[i]);
         }
     }
-    if (s.sheepAge >= 1 && s.sheepAge < kSheepSteps) {
+    if (s.cowAge >= 1 && s.cowAge < kCowSteps) {
         int x, y, dir;
-        spot(ringOf((s.sheepAt % L) << 8, L, flags), x, y, dir);
+        spot(ringOf((s.cowAt % L) << 8, L, flags), x, y, dir);
         if (x > kRx0 + kMouth && x < kRx1 - kMouth)
-            sheep(c, x + dir * kSheepW / 2, y, dir, (s.sheepAge - 1) * cap::kTicksPerStep + on);
+            cow(c, x + dir * kCowW / 2, y, dir, (s.cowAge - 1) * cap::kTicksPerStep + on);
     }
     c.popClip();
 }
