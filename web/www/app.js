@@ -65,7 +65,6 @@ function noEngineNote() {   // nothing can run here, and the visitor should hear
   const m = document.createElement("div");
   m.id = "noEngine";
   m.className = "wide-note";
-  m.style.display = "block";
   m.textContent = isSecureContext ? "This browser lacks what Folly's sound engine needs. A current Chrome, Edge, Firefox or Safari runs it."
     : "Folly needs an https address to run. The start page still works.";
   document.querySelector("main").before(m);
