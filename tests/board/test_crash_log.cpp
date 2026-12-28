@@ -72,6 +72,19 @@ int main() {
     c = log.take(true, false);
     check(c.kind == Crash::None && log.streak() == 0, "and power-on starts over");
 
+    constexpr uint32_t kSoft = 1u << 24, kDog = 1u << 26, kCore = 1u << 17;
+    check(CrashLog::asked(kCore | kSoft, kSoft, kDog) && !CrashLog::asked(kCore | kSoft | kDog, kSoft, kDog) &&
+              !CrashLog::asked(kCore | kDog, kSoft, kDog) && !CrashLog::asked(kCore, kSoft, kDog),
+          "a software restart is asked for, the watchdog's is not");
+    // a bootloader that clears the flags, and registers that outlive a short power-off
+    for (int i = 0; i < 3; ++i) {
+        c = log.take(false, CrashLog::asked(0, kSoft, kDog));
+        check(c.kind == Crash::None && crashSparesSong(c), "no flags and no record: no crash, however often");
+    }
+    log.write(f);
+    c = log.take(false, CrashLog::asked(0, kSoft, kDog));
+    check(c.kind == Crash::Fault && c.streak == 1, "a recorded crash still counts without the flags");
+
     // (even and odd: K9's fault was every even start)
     for (uint32_t start : {0u, 1u, 5000u, 5001u, 0xFFFFFFFEu, 0xFFFFFFFFu}) {
         Since up;

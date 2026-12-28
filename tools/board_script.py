@@ -4,8 +4,8 @@
     board_script.py SCRIPT.txt                      run a script file
     board_script.py -c "key PLAY; wait 2; status"   run commands separated by ;
 
-Needs firmware built with -DDBOY_DEBUG_HOOK=ON (src/board/DebugHook.h), an ST-Link on the SWD header, and OpenOCD (the
-copy inside STM32CubeIDE is found; DBOY_OPENOCD and DBOY_OPENOCD_SCRIPTS override). It uses an OpenOCD on port 4444, or
+Needs firmware built with -DDBOY_DEBUG_HOOK=ON (src/board/DebugHook.h), an ST-Link on the SWD header, and OpenOCD (on the
+PATH or inside STM32CubeIDE; DBOY_OPENOCD and DBOY_OPENOCD_SCRIPTS override). It uses an OpenOCD on port 4444, or
 starts one without resetting the board and stops it at the end. The ELF (default firmware/build/dboy_cathode.elf) must
 be the build on the board: it gives the mailbox's address.
 
@@ -38,7 +38,7 @@ Fields: voices partLoad samplerLoad fxLoad seqLoad (lists, for status/profile on
 playing songPlaying pattern step degrade load(%) loadAvg(%) loadMax(%) overruns sdramFreeKb tilesSent presentUs toastOn
 toast
 """
-import glob, os, re, socket, struct, subprocess, sys, tempfile, time, zlib
+import glob, os, re, shutil, socket, struct, subprocess, sys, tempfile, time, zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
@@ -47,6 +47,7 @@ MODES = "Play Step Sound Mixer Browse ProjectM Song Fx Save Record".split()
 KNOBS = {"T1": 0, "T2": 1, "T3": 2, "T4": 3, "B1": 4, "B2": 5, "B3": 6, "B4": 7}
 MAGIC, VERSION, N_EV, STRIP_ROWS, W, H = 0x4442474D, 6, 32, 10, 960, 540
 PARTS = "ABCDEFG"
+PORT = 4444
 EV = {"keydown": 1, "keyup": 2, "layerdown": 3, "layerup": 4, "turn": 5, "mute": 6, "solo": 7, "governor": 8, "preset": 9, "note": 10, "voices": 11, "lanepart": 13, "soak": 14}
 STATUS = ["loops", "revision", "nowMs", "mode", "part", "playing", "songPlaying", "pattern", "step", "degrade", "loadLast10", "loadAvg10", "loadMax10",
           "overruns", "sdramFreeKb", "tilesSent", "presentUs", "toastOn"]   # words 36..53
@@ -61,13 +62,31 @@ def find_openocd():
     scripts = os.environ.get("DBOY_OPENOCD_SCRIPTS")
     if not exe:
         c = glob.glob("/Applications/STM32CubeIDE.app/Contents/Eclipse/plugins/*externaltools.openocd*/tools/bin/openocd")
-        exe = c[0] if c else None
-    if not scripts:
+        exe = shutil.which("openocd") or (c[0] if c else None)
+    if not scripts and "STM32CubeIDE" in (exe or ""):   # another copy knows its own
         c = glob.glob("/Applications/STM32CubeIDE.app/Contents/Eclipse/plugins/*debug.openocd*/resources/openocd/st_scripts")
         scripts = c[0] if c else None
-    if not exe or not scripts:
-        raise Fail("OpenOCD not found: install STM32CubeIDE or set DBOY_OPENOCD and DBOY_OPENOCD_SCRIPTS")
+    if not exe:
+        raise Fail("OpenOCD not found: brew install open-ocd (or apt), or set DBOY_OPENOCD and DBOY_OPENOCD_SCRIPTS")
     return exe, scripts
+
+
+def elf_symbols(elf):
+    """[(address, size, mangled name, is it a function)] of a 32-bit little-endian ELF: no toolchain needed."""
+    d = open(elf, "rb").read()
+    if d[:6] != b"\x7fELF\x01\x01":
+        raise Fail("%s is not a 32-bit ELF" % elf)
+    at, size, count = struct.unpack_from("<I", d, 32)[0], *struct.unpack_from("<HH", d, 46)
+    sections = [struct.unpack_from("<10I", d, at + i * size) for i in range(count)]
+    out = []
+    for s in sections:
+        if s[1] != 2:   # SHT_SYMTAB
+            continue
+        names = sections[s[6]][4]
+        for name, value, length, info, _, shndx in struct.iter_unpack("<IIIBBH", d[s[4]:s[4] + s[5]]):
+            if shndx and name:
+                out.append((value & ~1 if info & 15 == 2 else value, length, d[names + name:d.index(b"\0", names + name)].decode(), info & 15 == 2))
+    return out
 
 
 class Ocd:
@@ -75,15 +94,15 @@ class Ocd:
     def __init__(self):
         self.proc = None
         try:
-            self.sock = socket.create_connection(("127.0.0.1", 4444), timeout=2)
+            self.sock = socket.create_connection(("127.0.0.1", PORT), timeout=2)
         except OSError:
             exe, scripts = find_openocd()
             self.log = tempfile.NamedTemporaryFile("w+", suffix=".log", prefix="openocd_")
-            self.proc = subprocess.Popen([exe, "-s", scripts, "-f", os.path.join(HERE, "board", "openocd.cfg")], stdout=self.log, stderr=subprocess.STDOUT)
+            self.proc = subprocess.Popen([exe, *(["-s", scripts] if scripts else []), "-f", os.path.join(HERE, "board", "openocd.cfg")], stdout=self.log, stderr=subprocess.STDOUT)
             for _ in range(60):
                 time.sleep(0.25)
                 try:
-                    self.sock = socket.create_connection(("127.0.0.1", 4444), timeout=2)
+                    self.sock = socket.create_connection(("127.0.0.1", PORT), timeout=2)
                     break
                 except OSError:
                     if self.proc.poll() is not None:
@@ -153,10 +172,9 @@ class Ocd:
 
 
 def mailbox_address(elf):
-    nm = subprocess.run(["arm-none-eabi-nm", "-C", elf], capture_output=True, text=True)
-    for line in nm.stdout.splitlines():
-        if line.endswith(" board::debugMail"):
-            return int(line.split()[0], 16)
+    for addr, _, name, _ in elf_symbols(elf):
+        if name == "_ZN5board9debugMailE":
+            return addr
     raise Fail("%s has no board::debugMail: build with DBOY_DEBUG_HOOK=ON" % elf)
 
 

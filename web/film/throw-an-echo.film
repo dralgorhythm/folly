@@ -14,7 +14,7 @@ bars 1
 let LANE 2
 let FX
 bars 1
-say For the big moment, hold {SHIFT}, press {COLOUR} and turn FILTER. Gold is the whole mix.
+say To filter the whole mix, hold {SHIFT}, press {COLOUR} and turn FILTER. Gold means it works on everything.
 hold SHIFT
 wait 0.4
 press COLOUR
@@ -22,7 +22,7 @@ let SHIFT
 wait 0.6
 turn FILTER by -40
 bars 1
-say Bring it back to the middle, and the song is there, still in time.
+say Turn it back to the middle and the song is still there, in time.
 turn FILTER by 40
 knob FILTER at OFF
 bars 2

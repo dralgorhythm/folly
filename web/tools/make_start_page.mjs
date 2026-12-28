@@ -10,6 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import D from "../guide/draw.mjs";
+import { flow } from "../guide/flow.mjs";
 import * as words from "../guide/words.mjs";
 
 const ROOT = path.join(import.meta.dirname, "..", ".."), WWW = path.join(ROOT, "web/www");
@@ -148,7 +149,7 @@ const make = {
   laneEffects: () => effects("l", facts.laneEffects, words.laneEffects, "FX") + next,
   echoes: () => effects("f", models("DELAY"), words.echoes, "DELAY"),
   rooms: () => effects("r", models("REVERB"), words.rooms, "REVERB") + next,
-  cards: hand,
+  cards: hand, flow,
   songs: () => Object.entries(words.songs).map(song).join("\n"),
   left: () => keys(words.left, true), right: () => keys(words.right, false),
   lessons: () => [...new Set([...Object.keys(words.lessons), ...films])].filter((n) => films.includes(n)).map(lesson).join("\n"),

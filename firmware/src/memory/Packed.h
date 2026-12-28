@@ -7,7 +7,7 @@
 // What is packed in flash and used from SDRAM: texts, tables read when something is chosen or loaded, the pages and
 // scenes (.packed in platform/STM32H723ZGTX_FLASH.ld), linked for the place where they are used. Packed with it, and
 // copied on: ITCM's code, and to RAM_D1 the audio interrupt's tables (.tables) and more of its code
-// (platform/d1_code.ld, d1_more.ld).
+// (platform/d1_code.ld).
 namespace memory {
 
 constexpr uint32_t kPackedBytes = DBOY_PACKED_BYTES;   // at the end of the SDRAM (firmware/CMakeLists.txt)

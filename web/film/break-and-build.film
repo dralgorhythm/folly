@@ -12,15 +12,15 @@ roll
 say Turn ENERGY down to BREAK. The kick and snare nearly stop, and the rest plays on.
 turn ENERGY to BREAK
 bars 2
-say Hold {FILL}, the F on the left. It climbs to the bar line. Let go, and it comes home.
+say Hold {FILL}, the F on the left. The band builds up to the bar line. Let go and it drops back.
 hold FILL
 bars 1
 let FILL
 bars 1
-say Turn ENERGY to PEAK, and everything plays.
+say Turn ENERGY to PEAK to hear everything play.
 turn ENERGY to PEAK
 bars 2
-say Hold {SHIFT} and then {FILL} for the opposite: it drains.
+say Hold {SHIFT} and then {FILL} for the opposite. The band thins out.
 hold SHIFT
 hold FILL
 bars 1

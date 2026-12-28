@@ -382,8 +382,8 @@ ENGINE: One engine's sounds, or ALL. Left past ALL are KITS and ALTERNATES.
 ROLE: One kind of sound: kicks, basses, pads and so on. On a sampler lane it also reaches KITS and ALTERNATES.
 CATEGORY: One folder of samples.
 LANE: The lane that gets the sound.
-TYPE: Hold KNOBS and turn, and the lane changes to samples, or to another engine.
-SCROLL: Moves through the list. Stop, and you hear the sound.
+TYPE: Hold KNOBS and turn it to change the lane to samples, or to another engine.
+SCROLL: Moves through the list. Stop to hear the sound.
 SCROLL x3: The same, three at a time.
 OK: A reminder: the three bars load the sound.
 LANE ROLE: The job a sampler lane does in the song: a bass follows the chords, a snare does not.
@@ -405,8 +405,8 @@ ENERGY: How much of every rhythm you hear: BREAK, GROUND, LIFT or PEAK.
 MAIN: The volume of everything.
 CARD: Which card sits in the place you picked.
 SWING: Pushes every second step late, in the whole song.
-TEMP RELEASE: How {{key:TEMP}} lets go: at once, or a glide home.
-TEMP LAND: The line {{key:TEMP}} waits for before it goes home.
+TEMP RELEASE: How {{key:TEMP}} lets go: at once, or in a glide.
+TEMP LAND: The line {{key:TEMP}} waits for before the knobs go back.
 
 [SONG]
 GROUND: Which Ground this part plays.
@@ -432,7 +432,7 @@ SCALE: The notes that belong to the song.
 RATE: How many bars a chord lasts when it has no length of its own.
 WANDER: The chance that a near relative plays instead.
 ADVANCE: What moves the chords on: the BAR, or one voice of a World.
-TURNAROUND: The last bar of a held FILL plays the fifth chord, and the bar line comes home.
+TURNAROUND: The last bar of a held FILL plays the fifth chord, and the bar line brings back the home chord.
 
 [MIDI]
 CLOCK IN: `FOLLOW`: another machine's clock and start at MIDI IN can lead Folly. `IGNORE`: they never do.
@@ -758,11 +758,11 @@ Aftershock: Waits for a hit from the band, then answers with a run that dies awa
 Sandpile: Grains drop one by one until the pile slides. Quiet for a while, then a fill that ends on the one.
 Loom: A cloth being woven, a row to a step. Eight threads make patterns that cross and come back.
 Constellation: A line sweeps the night sky, and every star it meets is a hit. Bright ones are loud. The sky has its own length, so it moves against the bar.
-Ringing: Church bells rung in order. After each round two bells trade places, until the whole tune has come home.
-Tombola: Beads in a hexagon. Down keeps moving, so they fall again, and each knock is a hit.
-Traffic: Cars on a ring road. Each one that passes a flag is a hit. Add cars until it jams, and the jam has a rhythm too.
+Ringing: Church bells rung in order. After each round two bells trade places, until they're all back in the order they started in.
+Tombola: Beads in a hexagon. Gravity keeps turning, so they keep falling, and each knock is a hit.
+Traffic: Cars on a ring road. Each one that passes a flag is a hit. Add enough cars and it jams, which has a rhythm of its own.
 Owls: Takes turns with a lane. You play, then up to four owls answer, each its own way: backwards, at half speed, as you said it, or only the loud parts. Leave them room.
-Switchyard: A tram depot, with two bars of your own beat in every tram. Two trams swap doors, and two beats swap places. It has no hits of its own. The lanes you send there ride it, and the rest stay in time.
+Switchyard: A tram depot. Two bars of your own beat are split over the trams, one beat in each. When two trams swap doors, those two beats swap places. It has no hits of its own. The lanes you send there ride it, and the rest stay in time.
 
 [Fireflies]
 RATE: How often they blink.

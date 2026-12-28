@@ -7,13 +7,13 @@ press HOME
 press PLAY
 bars 2
 roll
-say Hold {HAND}, the M at the top right. The cards you hold are laid out, one to a lane key.
+say Hold {HAND}, the M at the top right. Each lane key has one of your cards.
 hold HAND
 wait 2
 say Press {LANE 2}. The card is played on the next bar.
 press LANE 2
 bars 3
-say Press it again and it lifts. Everything is as it was.
+say Press it again to lift the card, and the song goes back to how it was.
 press LANE 2
 bars 2
 let HAND
