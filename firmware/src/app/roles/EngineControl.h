@@ -7,16 +7,16 @@ class EngineControl {
    public:
     virtual ~EngineControl() {}
     virtual void setAutoDegrade(bool on) {}
-    // a part may play other wavetable banks: load them without waiting for the sweep
+    // a part may play other wavetable banks: load them now, not at the sweep
     virtual void wavesChanged() {}
     virtual void stopAllSound() {}
-    // the same, and returns once it has faded: before another song comes in
+    // the same, but returns once it has faded: before another song comes in
     virtual void quiet() { stopAllSound(); }
     // The audio interrupt does not run meanwhile: for an edit the sequencer must see whole. A few microseconds, nothing
-    // slow inside, and only through AudioHold. An implementation must allow nesting.
+    // slow inside, and only through AudioHold. Must allow nesting.
     virtual void holdAudio(bool hold) {}
-    // THROW: while on, the lane's send on `slot` (0 A, 1 B) is full whatever its knob; off, it glides back. Any thread;
-    // applied at the next block.
+    // THROW: while on, the lane's send on `slot` (0 A, 1 B) is full; off, it glides back. Any thread; applied at the
+    // next block.
     virtual void throwSend(int lane, int slot, bool on) {}
     // MIDI's switches, the device's and not the project's. A slot that is off hears nothing and its tail rings out;
     // `insertOn`: the lane's amp. Any thread; applied at the next block.
@@ -27,8 +27,8 @@ class EngineControl {
 #if DBOY_BOARD_SESSION   // the longest hold's caller, for the log
 inline const void* gHeldFrom = nullptr;
 #endif
-// Holds the audio for the scope, and is the only way to: an early return can't leave it held. Never inlined:
-// tools/pack_image.py finds what runs in a hold by these two calls.
+// The only way to hold the audio: an early return can't leave it held. Never inlined: tools/pack_image.py finds what
+// runs in a hold by these two calls.
 class AudioHold {
    public:
     __attribute__((noinline)) explicit AudioHold(EngineControl& e) : e_(e) {

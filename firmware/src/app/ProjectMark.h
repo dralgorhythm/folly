@@ -8,9 +8,9 @@
 #include "app/Model.h"
 #include "app/ProjectParts.h"
 
-// A 32-bit fingerprint of what the player made in a project (Ui::edited), without what the device works out itself
-// (idle, ampHeld, the loop fits) and library phrases no lane plays. Reads some 150 KB of SDRAM: on a key press, never
-// every tick. Main loop only.
+// A 32-bit fingerprint of the player's work in a project (Ui::edited), without what the device works out itself (idle,
+// ampHeld, the loop fits) or library phrases no lane plays. Reads some 150 KB of SDRAM: on a key press, never every
+// tick. Main loop only.
 namespace app {
 
 inline uint32_t markBytes(uint32_t h, const void* from, size_t n) {

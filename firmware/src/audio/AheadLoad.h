@@ -5,19 +5,16 @@
 
 namespace audio {
 
-// The load control's two inputs (cost/Governor.h), on its scale, when blocks are rendered one ahead
-// (audio/BlockAhead.h):
-//   block    how near the last block came to being late, of the two blocks' time it has. What earlier blocks left over
-//   counts twice: the spare absorbs
-//            one dear block, but three or four in a row use it up
-//   steady   the processor's share over a fifth of a second: the screen lives on the rest. Gives something up at 75%,
-//   takes it back at 65%
+// The load control's two inputs (cost/Governor.h) when blocks are rendered one ahead (audio/BlockAhead.h):
+//   block    how near the last block came to being late, of the two blocks' time it has. Earlier blocks' overrun counts
+//            twice: the spare absorbs one dear block, but three or four in a row use it up
+//   steady   the processor's share over a fifth of a second: the screen lives on the rest
 class AheadLoad {
    public:
     static constexpr float kOnce = 0.5f;   // `block` per unit of a cost in one block
     static constexpr float kKept = 0.25f / 0.10f;   // `steady` per unit of a cost in every block
 
-    // A finished block, in cycles: its render's time, and how long after its turn it was done.
+    // A finished block, in cycles: `took` its render, `behind` from its turn to its end.
     void add(uint32_t took, uint32_t behind, uint32_t budget) {
         const uint32_t before = behind > took ? behind - took : 0;
         block_ = kOnce * (float)(behind + before) / (float)budget;

@@ -1,7 +1,6 @@
-// Aftershock's face: a chalkboard. A heard hit throws a ball in at the left, and each landing is an echo. The newest
-// roll's path is dotted ahead of its ball; with no roll live, it is the path a hit would take. A ball has the colour of
-// the lane its next landing plays. The first landing is ringed, the second underlined, the tail ticked. Mischief: Milo
-// bats at the ball. He and the board are in the backdrop (tools/art/chalk_milo.py).
+// Aftershock's face: a chalkboard. A heard hit throws a ball in at the left, and each landing is an echo, in the colour
+// of the lane it plays. The newest roll's path is dotted ahead of its ball; with no roll live, it is the path a hit
+// would take. Mischief: Milo bats at the ball (backdrop: tools/art/chalk_milo.py).
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
 #include "worlds/Aftershock.h"
@@ -15,8 +14,8 @@ namespace A = gfx::art;
 constexpr uint32_t kChalk = 0xe4e6da, kFaint = 0x8a8f7a, kGlint = 0xfffef4;
 constexpr int kBurstTicks = 20;
 constexpr int kMaxPxQ8 = 4 << 8;   // the widest a tick is drawn
-constexpr int kMaxLandings = 64;   // more than any roll has
-constexpr int kDabs = 360;   // the most dabs a path gets: the frame's arena is shared
+constexpr int kMaxLandings = 64;
+constexpr int kDabs = 360;   // a path's: the frame's arena is shared
 constexpr int kIdleShock = 100;   // the hit the idle path is for
 
 // px. Rolls are drawn from x0 for `span`, no higher than `tall`; r: a ball's radius; gap: between dabs; marks: landings
@@ -28,7 +27,7 @@ struct Stage {
 
 int across(const Stage& g, int pxQ8, int age) { return g.x0 + (age * pxQ8 >> 8); }
 
-// How high a flight of `gap` ticks goes: by the last landing's velocity, and never a needle
+// never a needle
 int height(const Stage& g, int pxQ8, int vel, int gap) {
     const int h = g.tall * vel / 127, most = (gap * pxQ8 >> 8) * 3 / 2 + g.r;
     return h < most ? h : most;
@@ -77,7 +76,6 @@ void arc(gfx::Canvas& c, const Stage& g, int xa, int xb, int h, int upTo, int& d
     }
 }
 
-// In the colour of the lane that plays it
 void landing(gfx::Canvas& c, const Stage& g, int x, int ch, uint32_t col, int alpha) {
     x = A::snap(x);
     if (!g.marks) {
@@ -96,16 +94,16 @@ void burst(gfx::Canvas& c, const Stage& g, int x, int vel, int since, uint32_t c
     const int reach = g.r + (vel * g.r >> 5), out = reach * (since + 6) / (kBurstTicks + 6),
               alpha = 255 - 200 * since / kBurstTicks;
     for (const auto& d : kRay)
-        for (int k = 0; k < 4; ++k) {   // a stroke's four dabs
+        for (int k = 0; k < 4; ++k) {
             const int at = g.r / 2 + out * (k + 2) / 5;
             c.fill(x + d[0] * at / 10 - A::kPx, g.floor + d[1] * at / 10, 2 * A::kPx, 2 * A::kPx, col, alpha);
         }
 }
 
 void ball(gfx::Canvas& c, const Stage& g, int x, int y, uint32_t col, int alpha) {
-    y -= g.r;   // it stands on the floor
+    y -= g.r;
     const int r = g.r - A::kPx;
-    A::disc(c, x + 2, y + 2, r, 0x101814, alpha / 2, true);   // its shade: the window is up on the left
+    A::disc(c, x + 2, y + 2, r, 0x101814, alpha / 2, true);   // the window is up on the left
     x -= A::kPx;
     y -= 2;
     A::disc(c, x, y, r, gfx::mix(0x101814, col, 110), alpha, true);
@@ -113,7 +111,7 @@ void ball(gfx::Canvas& c, const Stage& g, int x, int y, uint32_t col, int alpha)
     c.fill(x - r / 2, y - r / 2 - 1, A::kPx, A::kPx, kGlint, alpha);
 }
 
-// `lanes`: a colour a channel (0: no lane plays it), or none: all accent
+// `lanes`: a colour a channel (0: no lane plays it), or null: all accent
 void rolls(const State& s, gfx::Canvas& c, const Stage& g, uint32_t accent, const uint32_t* lanes,
            int mine = kNoChannel, uint32_t lane = 0, int rest = 0) {
     uint8_t k[kKnobs];
@@ -123,7 +121,7 @@ void rolls(const State& s, gfx::Canvas& c, const Stage& g, uint32_t accent, cons
     for (int i = 0; i < kPulses; ++i)
         if (s.p[i].wQ8 && (newest < 0 || s.p[i].age < s.p[newest].age)) newest = i;
 
-    // The newest roll's path: from its shock up to the ball with these knobs, then on from where the ball is
+    // The newest roll's path: up to the ball with these knobs, then on from where the ball is
     const bool live = newest >= 0;
     Pulse at = live ? s.p[newest] : Pulse{};
     if (at.gap == 0 || at.wait > at.gap) at.wait = at.gap = at.gap ? at.gap : 1;
@@ -159,7 +157,6 @@ void rolls(const State& s, gfx::Canvas& c, const Stage& g, uint32_t accent, cons
                   last = across(g, px, b.age - since);
         if (x < g.x0 || x > g.x0 + g.span + g.r) continue;
         const int ch = channelOf(b.bounce ? b.bounce - 1 : 0);
-        // the shock in plain chalk, then each echo that sounded
         if (since < kBurstTicks && (!b.bounce || s.quiet[ch] == since))
             burst(c, g, last, b.vel & 127, since, b.bounce ? chalkOf(lanes, ch, accent) : kChalk);
         ball(c, g, x, g.floor - lift(height(g, px, b.vel & 127, b.gap), since * 1024 / b.gap),
@@ -167,14 +164,14 @@ void rolls(const State& s, gfx::Canvas& c, const Stage& g, uint32_t accent, cons
     }
 }
 
-// Milo's bat. The backdrop has the foreleg on the board, so it is covered with slate and drawn here from the shoulder:
-// up, out over the last landing, and down. Art pixels from kShoulder.
+// Milo's bat. The backdrop has the foreleg on the board, so it is covered with slate and drawn here. Art pixels from
+// kShoulder.
 struct Leg {
     int ex, ey, px, py;
 };   // elbow and paw
 constexpr int kShoulderX = 277, kShoulderY = 108, kLegTop = 116, kFoot = 132;
 constexpr Leg kSat{-3, 11, -3, 22}, kUp{-6, 7, -9, -1}, kOut{-9, 4, -15, 10};
-// the backdrop's colours
+// the backdrop's
 constexpr uint32_t kSide = 0xd6d6c6, kSlant = 0x8c8e7b, kSeam = 0x181008, kSlate = 0x212421, kSlateLit = 0x293129;
 
 Leg between(const Leg& a, const Leg& b, int t, int of) {   // in sixteenths, eased at both ends
@@ -188,7 +185,7 @@ void bone(gfx::Canvas& c, int xa, int ya, int xb, int yb, int r, uint32_t col, b
     const int top = ((ya < yb ? ya : yb) - r) / 16, bottom = ((ya > yb ? ya : yb) + r) / 16;
     for (int y = top; y <= bottom; ++y) {
         int from = kShoulderX * 2, to = 0;
-        for (int i = 0; i <= 16; ++i) {   // places along the bone
+        for (int i = 0; i <= 16; ++i) {
             const int cx = xa + (xb - xa) * i / 16, dy = y * 16 + 8 - (ya + (yb - ya) * i / 16);
             for (int x = (cx - r) / 16; x <= (cx + r) / 16; ++x) {
                 const int dx = x * 16 + 8 - cx;
@@ -211,7 +208,7 @@ void bat(gfx::Canvas& c, int since) {
         : since < kStays          ? between(kOut, kOut, 0, 1)
         : since < kBack           ? between(kOut, kUp, since - kStays, kBack - kStays)
                                   : between(kUp, kSat, since - kBack, kBatTicks - kBack);
-    for (int y = kLegTop; y < kFoot; ++y) {   // the slate over where it stood
+    for (int y = kLegTop; y < kFoot; ++y) {
         const int from = 272, to = y < kLegTop + 8 ? 273 + (y - kLegTop) / 2 : 277;
         c.fill(from * A::kPx, y * A::kPx, (to - from + 1) * A::kPx, A::kPx, kSlate);
         for (int x = from; x <= to; ++x)
@@ -219,7 +216,7 @@ void bat(gfx::Canvas& c, int since) {
     }
     const int sx = kShoulderX * 16, sy = kShoulderY * 16, ex = sx + l.ex, ey = sy + l.ey, px = sx + l.px,
               py = sy + l.py;
-    bone(c, sx + l.ex / 2, sy + l.ey / 2, ex, ey, 58, kSeam, false);   // the shoulder has no outline
+    bone(c, sx + l.ex / 2, sy + l.ey / 2, ex, ey, 58, kSeam, false);
     bone(c, ex, ey, px, py, 50, kSeam, false);
     bone(c, sx, sy, ex, ey, 46, kSide, true);
     bone(c, ex, ey, px, py, 34, kSide, true);

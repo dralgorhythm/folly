@@ -5,13 +5,13 @@
 
 namespace fx {
 
-static constexpr float kPeakMs = 5.0f;   // the detector's fall: rides over a bass note's cycles, short beside a hit
+static constexpr float kPeakMs = 5.0f;   // rides over a bass note's cycles, short beside a hit
 static constexpr float kKneeDb = 7.5f;
 static constexpr float kRestDb = 1e-6f;
 static constexpr float kHpfOff = 20.0f;
 static constexpr float kSilent = 1e-12f;
 static constexpr float kGlideMs = 10.0f;
-static constexpr float kSongDb = -12.5f;   // what the detector reads of a whole song (the Starters measure -12 to -14)
+static constexpr float kSongDb = -12.5f;   // what the detector reads of a whole song
 
 DBOY_COLD void FxComp::prepare(float sr) {
     sr_ = sr;
@@ -86,7 +86,7 @@ void FxComp::process(float* l, float* r, int n) {
         const float a = fmaxf(fabsf(hx), fabsf(hy));
         env = a > env ? a : a + fall * (env - a);
         if (left == 0) {
-            if (env < kSilent) env = z0 = z1 = y0 = y1 = 0.0f;   // a tail lands on nothing: numbers near zero are slow
+            if (env < kSilent) env = z0 = z1 = y0 = y1 = 0.0f;   // numbers near zero are slow
             const float to = next(env);
             step = (to - now) * (1.0f / (float)kStep);
             left = kStep;

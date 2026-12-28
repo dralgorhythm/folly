@@ -10,7 +10,7 @@ namespace colour {
 using lean::kCtl;
 
 using core::Display;
-constexpr uint8_t kLv = core::kLive;   // a performance knob
+constexpr uint8_t kLv = core::kLive;
 const ParamDef kParamDefs[kParams] = {
     {"FILTER", -1000, 1000, 0, Display::Bipolar, kLv, nullptr},
     {"RESO", 0, 1000, 0, Display::Permille, kLv, nullptr},
@@ -44,8 +44,8 @@ inline float flush(float x) { return fabsf(x) < 1e-20f ? 0.0f : x; }
 }   // namespace
 
 namespace {
-constexpr float kBitsTop = 10.0f, kBitsSpan = 8.0f;   // the bits BITS starts at, and what its whole way takes off
-// The gain that undoes the median loudness DRIVE adds over the Starters' 82 lanes (K-weighted).
+constexpr float kBitsTop = 10.0f, kBitsSpan = 8.0f;   // the bits BITS starts at, and how many its full travel removes
+// Undoes the median loudness DRIVE adds over the Starters' 82 lanes (K-weighted).
 constexpr struct {
     int16_t at;
     float cut;
@@ -53,14 +53,14 @@ constexpr struct {
                   {250, 0.245f}, {350, 0.209f}, {500, 0.178f}, {700, 0.155f}, {1000, 0.140f}};
 constexpr float kClipGain = 1.5f;
 constexpr float driveGain(int drive) { return 1.0f + 9.0f * ((float)drive * 0.001f); }
-// fades the clipper in over the first quarter: no jump off zero
+// fades in over the first quarter, so leaving zero doesn't jump
 constexpr float driveMix(int drive) { return drive >= 250 ? 1.0f : (float)drive * 0.001f * 4.0f; }
 }   // namespace
 
-__attribute__((optimize("Os"))) float driveCut(int drive, int loud) {   // (a turn or a lock, never a sample)
+__attribute__((optimize("Os"))) float driveCut(int drive, int loud) {   // on a turn or a lock, never per sample
     if (drive <= 0) return 1.0f;
     if (loud > 0) {
-        // The clipped level is a soft knee: 1.5 g under it, a ceiling over it. kKnee is fitted to 552 sounds.
+        // The clipped level is a soft knee, 1.5 g under it, a ceiling over it; kKnee fitted to 552 sounds.
         constexpr float kKnee = 0.8f, kLog2TenOver10 = 0.33219281f;
         const float g = driveGain(drive), mix = driveMix(drive),
                     x2 = g * g * lean::fastExp2(-kLog2TenOver10 * (float)loud) * (1.0f / (kKnee * kKnee));
@@ -73,12 +73,12 @@ __attribute__((optimize("Os"))) float driveCut(int drive, int loud) {   // (a tu
     return kDriveCuts[sizeof kDriveCuts / sizeof kDriveCuts[0] - 1].cut;
 }
 
-// The patch in groups: compile() runs them all, lay() only those whose values moved.
+// compile() runs every group, lay() those whose values moved.
 namespace {
 constexpr uint32_t bit(Param q) { return 1u << q; }
-// DRIVE brings its cut, taken after BITS so the crusher hears the driven level
+// DRIVE's cut comes after BITS, so the crusher hears the driven level
 constexpr uint32_t kFilterGroup = bit(FILTER) | bit(ENV), kGainGroup = bit(LEVEL) | bit(PAN) | bit(DRIVE) | bit(LOUD);
-constexpr float kLeastQ = 0.7071f;   // RESO goes four octaves up from it
+constexpr float kLeastQ = 0.7071f;
 bool filterRuns(const int16_t* v) { return filterOpen(v[FILTER]); }
 uint8_t partsOf(const int16_t* v) {   // all that a lane's cost depends on
     const bool filterOn = filterRuns(v);
@@ -89,7 +89,7 @@ __attribute__((optimize("Os"))) void groups(const int16_t* v, float sr, uint32_t
     const int f = v[FILTER];
     if (moved & kFilterGroup) {
         p.mode = f < 0 ? 0 : 2;
-        // no libm: a sweep asks on every block
+        // no libm: a sweep runs this every block
         if (moved & bit(FILTER)) p.cutoffHz = (f < 0 ? 20000.0f : 20.0f) * lean::fastExp2(10.0f * (float)f * 0.001f);
         p.envOct = filterRuns(v) ? 5.0f * (float)v[ENV] * 0.001f : 0.0f;
     }
@@ -134,7 +134,7 @@ uint8_t partsLeft(uint8_t parts, uint16_t mask) {
                      ~((mask & kShedBits ? kBits : 0) | (mask & kShedRate ? kRate : 0) |
                        (mask & kShedFilterQuality ? kFilterEnv : 0)));
 }
-float costOf(uint8_t parts) {   // the M7's (tests/qemu/costs.cpp); under RATE, drive and bits run once a held sample
+float costOf(uint8_t parts) {   // M7 (tests/qemu/costs.cpp); under RATE, drive and bits run once a held sample
     const bool rate = parts & kRate;
     return (parts & kFilter ? 0.16f : 0.0f) + (parts & kFilterEnv ? 0.02f : 0.0f) +
         (parts & kDrive ? (rate ? 0.01f : 0.12f) : 0.0f) + (rate ? 0.06f : 0.0f) +
@@ -142,7 +142,7 @@ float costOf(uint8_t parts) {   // the M7's (tests/qemu/costs.cpp); under RATE, 
 }
 }   // namespace
 
-// no patch made: a card can have the governor ask for every rung of every lane
+// makes no patch: the governor may ask for every rung of every lane
 DBOY_COLD float costOf(const int16_t* v, uint16_t mask) { return costOf(partsLeft(partsOf(v), mask)); }
 float cost(const Patch& p) { return costOf(p.parts); }
 void shed(Patch& p, uint16_t mask) { p.parts = partsLeft(p.parts, mask); }
@@ -163,7 +163,7 @@ void hit(State& s, const Patch& p, float vel) {
 }
 
 namespace {
-// -1..1, triangular: the sum of the draw's two halves.
+// -1..1, triangular.
 inline float tri(uint32_t r) {
     return (float)((int32_t)(r & 0xFFFFu) + (int32_t)(r >> 16) - 65535) * (1.0f / 65535.0f);
 }
@@ -172,7 +172,7 @@ inline float tri(uint32_t r) {
 DBOY_COLD Drift drift(float amount, uint32_t rLevel, uint32_t rPitch, uint32_t rTone) {
     Drift d;
     if (amount <= 0.0f) return d;
-    // dB to gain: 2^(dB log2(10) / 20)
+    // dB to gain
     d.gain = lean::fastExp2(amount * kDriftDb * tri(rLevel) * (3.3219281f / 20.0f));
     d.cents = (int8_t)lean::floorInt(amount * (float)kDriftCents * tri(rPitch) + 0.5f);
     d.oct = amount * kDriftOct * tri(rTone);
@@ -184,7 +184,7 @@ Drift drift(const Patch& p, uint32_t rLevel, uint32_t rPitch, uint32_t rTone) {
 
 void hit(State& s, const Patch& p, float vel, const Drift& d) {
     hit(s, p, vel);
-    if (d.gain != s.gTo || s.gLeft) {   // at rest the stage is exactly as without DRIFT
+    if (d.gain != s.gTo || s.gLeft) {   // at rest exactly as without DRIFT
         s.gTo = d.gain;
         s.gStep = (d.gain - s.g) * (1.0f / (float)kDriftRamp);
         s.gLeft = kDriftRamp;
@@ -200,7 +200,7 @@ void level(State& s, float* inL, float* inR, int n) {
     int i = 0;
     for (; i < n && s.gLeft; ++i, --s.gLeft) {
         s.g += s.gStep;
-        if (s.gLeft == 1) s.g = s.gTo;   // lands exactly: back at 1, the test above stops it costing
+        if (s.gLeft == 1) s.g = s.gTo;   // exact, so the test above can skip it at 1
         inL[i] *= s.g;
         if (inR) inR[i] *= s.g;
     }
@@ -218,7 +218,7 @@ inline float drive(float x, float g, float mix) {
 }
 inline float crush(float x, float scale, float inv) { return (float)lean::floorInt(x * scale + 0.5f) * inv; }
 
-// One part at a time, one side at a time: a loop for every mix of parts was 9 KB. `x`: kCtl samples at most.
+// One part and one side at a time: a loop for every mix was 9 KB. At most kCtl samples.
 float side(lean::Svf& svf, float& held, const State& s, const Patch& p, const float* in, float* x, int m) {
     const int parts = p.parts;
     const float g = p.driveG, mix = p.driveMix, scale = p.bitScale, inv = p.bitInv;
@@ -279,7 +279,7 @@ bool ringing(const State& s) {
 }
 
 void process(State& s, const Patch& p, float sr, const float* inL, const float* inR, float* outL, float* outR, int n) {
-    if (!inL) {   // a silent lane: the tail, then nothing
+    if (!inL) {   // a silent lane: only the tail
         static const float kZero[kCtl] = {};
         for (int i = 0; i < n && ringing(s); i += kCtl) {
             const int m = n - i < kCtl ? n - i : kCtl;
@@ -312,7 +312,7 @@ void process(State& s, const Patch& p, float sr, const float* inL, const float* 
             if (parts & kFilter) {
                 const bool env = (p.parts & kFilterEnv) != 0;
                 float hz = env ? p.cutoffHz * lean::fastExp2(p.envOct * s.env) : p.cutoffHz;
-                const float off = s.tone + s.sweep;   // 0: bit for bit as without
+                const float off = s.tone + s.sweep;   // 0 changes no bit
                 if (off != 0.0f) hz = p.cutoffHz * lean::fastExp2((env ? p.envOct * s.env : 0.0f) + off);
                 s.c =
                     lean::svfCoef(hz, s.ring == 1.0f ? p.q : lean::fclamp(p.q * s.ring, kLeastQ, kLeastQ * 16.0f), sr);
@@ -334,7 +334,7 @@ void process(State& s, const Patch& p, float sr, const float* inL, const float* 
 
 bool same(const Patch& a, const Pan& pa, const Patch& b, const Pan& pb) {
     if (pa.l != pb.l || pa.r != pb.r || a.parts != b.parts) return false;
-    if (!a.parts) return true;   // the sends and DRIFT are not the stage's
+    if (!a.parts) return true;
     return a.mode == b.mode && a.cutoffHz == b.cutoffHz && a.q == b.q && a.envOct == b.envOct && a.driveG == b.driveG &&
         a.bitScale == b.bitScale && a.rate == b.rate;
 }
@@ -342,7 +342,7 @@ bool same(const Patch& a, const Pan& pa, const Patch& b, const Pan& pb) {
 void begin(Fade& f, State& s, const Patch& now) {
     f.old = s;
     f.left = kMove;
-    // the other filter's state is no start for this one
+    // don't start from another filter's state
     if (now.parts & kFilter && (!(f.was.parts & kFilter) || f.was.mode != now.mode)) {
         s.fl = s.fr = lean::Svf{};
         s.ctl = 0;

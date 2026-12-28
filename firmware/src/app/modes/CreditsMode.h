@@ -7,8 +7,8 @@
 
 namespace app {
 
-// CREDITS (app/Thanks.h, gfx::drawThanks): the word folly, then a paper boat for each thank-you, by themselves or sent
-// by THANKS or three bars. One that is out stays out until the page is opened again.
+// CREDITS (app/Thanks.h, gfx::drawThanks): the word folly, then a paper boat per thank-you, by themselves or sent by
+// THANKS or three bars. A boat stays out until the page is opened again.
 class CreditsMode final : public ModeController {
    public:
     enum Tag : int16_t { Who = B::Mode };
@@ -53,7 +53,7 @@ class CreditsMode final : public ModeController {
         out_ = 0;
         since_ = lastAt_ = now;
     }
-    void tick(uint32_t now) {   // the first still ashore
+    void tick(uint32_t now) {
         if (whoMs(now) < kStaysMs) return;
         for (int i = 0; i < kThankCount; ++i)
             if (!out(i)) {
@@ -66,7 +66,7 @@ class CreditsMode final : public ModeController {
         who_ = (int8_t)boat;
         since_ = now;
         if (boat < 0 || out(boat)) return;
-        const uint32_t next = lastAt_ + kApartMs;   // one behind the other, however fast THANKS is turned
+        const uint32_t next = lastAt_ + kApartMs;   // apart, however fast THANKS is turned
         wentAt_[boat] = lastAt_ = out_ && (int32_t)(next - now) > 0 ? next : now;
         out_ |= (uint8_t)(1u << boat);
     }
@@ -83,7 +83,7 @@ class CreditsMode final : public ModeController {
     static constexpr uint32_t kApartMs = 300;
     Panel& p_;
     int8_t who_ = -1;
-    uint8_t out_ = 0;   // a bit a boat: its wentAt_ is set
+    uint8_t out_ = 0;   // a bit per boat whose wentAt_ is set
     uint32_t since_ = 0, lastAt_ = 0, wentAt_[kThankCount] = {};
 };
 

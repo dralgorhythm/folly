@@ -3,8 +3,7 @@
 #include "lean/LeanDsp.h"
 
 // CRUSH: a cheap converter. The steps follow the lane's own level, so a quiet lane or a fading tail is crushed as hard
-// as a loud hit and never falls into silence between two steps. DRIFT: its clock slows and hurries by itself. COMPAND:
-// the steps are closer where it is quiet, as an early sampler's.
+// as a loud hit. DRIFT: its clock slows and hurries by itself. COMPAND: closer steps where it is quiet.
 namespace fx {
 namespace lane {
 namespace {
@@ -32,8 +31,8 @@ constexpr float kWhole = 12582912.0f;   // 1.5 * 2^23: added and taken away agai
 struct State {
     // half: half the number of steps from -level to +level
     float sr, inc, incTo, half, halfTo, drive, driveTo, tone, toneTo, cut, cutTo;
-    float ph, hl, hr, tl, tr, bl, br, level;   // bl, br: what LOW CUT takes away
-    float inE, outE, match;   // the energy in and out, and the gain that makes them equal
+    float ph, hl, hr, tl, tr, bl, br, level;   // what LOW CUT takes away
+    float inE, outE, match;   // the energy in and out, and the gain that evens them
     float drift, driftTo, way, squash, squashTo;
     bool set;
 };
@@ -51,7 +50,7 @@ DBOY_COLD Real real(const int16_t* v, int k) {
 
 DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
     State& s = *(State*)p;
-    const float b = 0.001f * (float)v[BITS];   // quick at first, as the first bits to go are not heard
+    const float b = 0.001f * (float)v[BITS];   // quick at first: the first bits to go are not heard
     s.halfTo = lean::fastExp2(kMostBits - 1.0f - (kMostBits - kLeastBits) * b * (1.6f - 0.6f * b));
     s.incTo = expo(1000 - v[RATE], kSlowest, 1.0f);
     s.driveTo = expo(v[DRIVE], 1.0f, 16.0f);
@@ -72,7 +71,7 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
     }
 }
 
-// Where the clock is on its slow way, -1 to 1: two rounds that never meet
+// Where the clock is, -1 to 1: two rounds that never meet
 float wander(const State& s) {
     return 0.65f * lean::fastSinCycles(s.way) + 0.35f * lean::fastSinCycles(3.0f * s.way + 0.2f);
 }

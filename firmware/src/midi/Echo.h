@@ -1,8 +1,7 @@
-// Knows Folly's own messages when MIDI OUT is cabled back into MIDI IN, by their order: on a cable they return as they
-// went. The audio interrupt's. A loop is believed after kSure in a row. Then each message sent takes away one that
-// comes in, never more, so a key struck on the same note at the same moment is still heard. Clock ticks prove nothing.
-// Until a loop is sure, what THRU or an OUT ONLY lane passed on counts as back only within kNear: later, the same key
-// is a new one.
+// Knows Folly's own messages when MIDI OUT is cabled back into MIDI IN, by their order. The audio interrupt's. A loop
+// is believed after kSure in a row. Then each message sent takes away one that comes in, never more, so a key struck on
+// the same note at the same moment is still heard. Clock ticks prove nothing. Until a loop is sure, what THRU or an OUT
+// ONLY lane passed on counts as back only within kNear: later, the same key is a new one.
 #pragma once
 #include <stdint.h>
 
@@ -14,7 +13,7 @@ class Echo {
    public:
     // in a row: a loop is sure / no longer one, as this many never came back
     static constexpr int kSure = 8, kGone = 8;
-    static constexpr uint32_t kTick = 256;   // samples in one unit of age
+    static constexpr uint32_t kTick = 256;   // samples
     static constexpr int kNear = 4;   // THRU's come back within this (23 to 29 ms)
     static constexpr int kWait = 64;   // after this (0.37 s: a full out ring) it won't come back
 
@@ -30,7 +29,7 @@ class Echo {
             sent(b[0], n > 1 ? b[1] : (uint8_t)0, 0, now, passed);
             return;
         }
-        for (; n >= 3; b += 3, n -= 3) sent(b[0], b[1], b[2], now, passed);   // a MIDI message
+        for (; n >= 3; b += 3, n -= 3) sent(b[0], b[1], b[2], now, passed);
     }
     bool came(const Event& e, uint32_t now) {
         const uint8_t t = (uint8_t)(now / kTick), s = statusOf(e);
@@ -74,7 +73,7 @@ class Echo {
    private:
     struct Sent {
         uint8_t status, d1, d2, at;
-    };   // status 0: it is back
+    };   // 0: it is back
     static constexpr int kRoom = 128;   // what a full out ring holds
     static constexpr uint8_t kPassed = 0x80;   // marks THRU's, on the second byte's unused top bit
     void drop() {

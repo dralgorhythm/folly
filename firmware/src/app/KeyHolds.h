@@ -15,43 +15,42 @@ struct PageSpot {
 };
 struct KeyHolds {
     uint32_t knobAt = 0, groundsAt = 0, deckAt = 0;
-    uint32_t infoAt = 0, muteAt = 0, modAt = 0, fxAt = 0;   // when each went down
-    int page = 0, soundPage = 0;   // where the knob key went down; the page L left
-    int knobPage = 0;   // the page the knobs behind were tapped to stay on (Ui::spotShown)
-    bool knobDown = false, stayed = false;   // the knob key is down; the knobs behind were on show before it went down
+    uint32_t infoAt = 0, muteAt = 0, modAt = 0, fxAt = 0;   // when each key went down
+    int page = 0, soundPage = 0;   // the page the knob key went down on; the page L left
+    int knobPage = 0;   // the page whose knobs behind were tapped to stay (Ui::spotShown)
+    bool knobDown = false, stayed = false;   // stayed: the knobs behind were on show already
     static constexpr uint16_t kLeaps = 1u << 8;
-    // the knobs it changes on the page on show, a bit each; kLeaps: one goes farther with it
+    // a bit for each knob the knob key changes on this page; kLeaps: one goes farther with it
     uint16_t others = 0;
     Mode mode = Mode::Play;
-    // something else was touched while the knob key was down; it opened the level above
+    // something else was touched in the hold; it opened the level above
     bool used = false, opened = false;
-    // L is held; HOME comes when it is let go; a Ground was chosen
+    // L is held; HOME waits for its release; a Ground was chosen
     bool grounds = false, homeWaits = false, typed = false, shown = false;
-    PageSpot back, from, fromBack;   // where a page key goes back to; what a held page key covers
-    // a page key held that opened its page; C, P, the small ring or the dot held; one of them that did its job with
-    // nine dots, and is still down
+    PageSpot back, from, fromBack;   // where a page key goes back to; what a held one covers
+    // the page key and the verb held; a verb used with nine dots and still down
     Key borrow = Key::Count, verb = Key::Count, rests = Key::Count;
-    // something was used meanwhile; the verb works on a lane key's lane now
+    // used in its hold; the verb now works on a lane key's lane
     bool borrowUsed = false, verbUsed = false, onLane = false;
-    // a page key went down on its own page: acts once it is known whether it is held
+    // a page key went down on its own page: it acts once we know if it is held
     bool ownPage = false;
-    uint16_t worldTaps = 0;   // sent in or out of the World while it is held, a bit each
-    uint32_t worldHolds = 0;   // all of one hold is one step of UNDO
-    LaneHead worldHad[cap::kLanes];   // as each lane was before
+    uint16_t worldTaps = 0;   // lanes sent in or out of the World in this hold, a bit each
+    uint32_t worldHolds = 0;   // one hold is one step of UNDO
+    LaneHead worldHad[cap::kLanes];   // before the hold
     uint32_t borrowAt = 0;
-    int lent = 0;   // the page it opened (Ui::spotShown)
+    int lent = 0;   // the page `borrow` opened (Ui::spotShown)
     int front = -1;   // the sound page the knob key turned over; -1: none
-    bool seen = false;   // one of those knobs has turned: their scene shows until the key is let go
-    int8_t rolled = -1;   // a lane key that went down right after L or a verb
+    bool seen = false;   // one of those knobs turned: their scene shows until the key is let go
+    int8_t rolled = -1;   // a lane key pressed right after L or a verb
     uint32_t verbAt = 0, verbUp = 0, okAt = 0;
-    bool okWaits = false;   // three bars is down: acts when it comes up or no verb followed
-    bool verbDid = false, marked = false;   // the held verb has worked on a lane; on what the page marks
-    uint32_t pickAt = 0;   // when + or - last went down; picking: which are down, a bit each
+    bool okWaits = false;   // three bars is down: acts on release, or when no verb followed
+    bool verbDid = false, marked = false;   // the verb worked on a lane; on what the page marks
+    uint32_t pickAt = 0;   // pickAt: when + or - last went down; picking: which are down, a bit each
     uint8_t picking = 0;
     uint32_t madeAt = 0;   // when nine dots with P or the dot last made a Ground
-    int32_t heardTo = -1;   // the step just read as the dot went down: PRINT keeps what was heard then
-    int8_t copied = -1;   // copied by C, not said yet
-    uint8_t homed = 0;   // knobs put back to their start in this hold, a bit each
+    int32_t heardTo = -1;   // the last step read as the dot went down: PRINT keeps what was heard up to it
+    int8_t copied = -1;   // lane C copied, not said yet
+    uint8_t homed = 0;   // knobs reset in this hold, a bit each
 };
 
 }   // namespace app

@@ -1,12 +1,9 @@
-// Tombola kernel. TombolaFace.cpp draws it.
-//
+// Tombola kernel.
 // The hexagon is fixed, flat side down. SPIN turns gravity on the grid: every `period` ticks, `clicks` clicks of 7.5
-// degrees. Low BOUNCE makes each click a short phrase that repeats; high, the beads never settle and no bar repeats.
-//
+// degrees. Low BOUNCE makes each click a short phrase that repeats; high, no bar repeats.
 // Each tick, per bead: gravity, move, then the other beads, then the walls. Only the hardest wall of a corner sounds,
-// at most once per kMinHitGap. Loudness is the strike's speed against a fall across the hexagon at this GRAVITY, so
-// GRAVITY moves time and not level; rank is a band of it. Value is the wall, 0..127.
-//
+// at most once per kMinHitGap. Loudness is the strike's speed against a fall across the hexagon at this GRAVITY; rank
+// is a band of it. Value is the wall, 0..127.
 // The seed only places the beads. MISCHIEF may knock a striking bead sideways. A heard hit throws every bead up against
 // gravity.
 #include "worlds/Tombola.h"
@@ -18,7 +15,7 @@
 
 #pragma GCC poison float double
 
-// Code that runs on a bar line or a knob turn, not every tick: compiled for size.
+// Runs on a bar line or a knob turn, not every tick: compiled for size.
 #if defined(__GNUC__) && !defined(__clang__)
 #define TOMBOLA_COLD __attribute__((noinline, optimize("Os")))
 #else
@@ -33,7 +30,7 @@ enum Purpose : uint8_t { kPurposePlace = 1, kPurposeMischief };
 
 constexpr int kClicksPerTurn = 48;   // 7.5 degrees
 constexpr int kClicksPerWall = kClicksPerTurn / kEdges;
-// Outward wall normals, Q15: wall e lies between corners e and e + 1, at 30 + 60e degrees (y down)
+// Outward, Q15: wall e lies between corners e and e + 1, at 30 + 60e degrees (y down)
 constexpr int32_t kNormal[kEdges][2] = {{28378, 16384},   {0, 32767},  {-28378, 16384},
                                         {-28378, -16384}, {0, -32767}, {28378, -16384}};
 constexpr int32_t kRadii[kMaxBalls] = {1500, 1250, 1700, 1350, 1600, 1150, 1800, 1420};   // world units
@@ -42,9 +39,10 @@ constexpr int32_t kMaxSpeedQ4 = 30000;   // keeps every product in range
 constexpr int32_t kFloorDiv = 14;
 constexpr int kVelFloor = 18;   // the softest strike that sounds
 constexpr int kLoudMul = 3;   // a strike at vRef / kLoudMul is 127
-constexpr uint8_t kRankVel[cap::kRanks - 1] = {100, 76, 56};   // rank 0 from 100, 1 from 76, 2 from 56, else 3
+// from 100 rank 0, from 76 rank 1, from 56 rank 2, else 3
+constexpr uint8_t kRankVel[cap::kRanks - 1] = {100, 76, 56};
 constexpr int kDrag = 6;   // a bead on a wall loses 1/64 of its sliding speed a tick
-constexpr int32_t kStickQ4 = 24;   // slower than this along a wall it stops, so beads settle
+constexpr int32_t kStickQ4 = 24;   // slower than this along a wall it stops
 constexpr uint32_t kTensionLeak = 4;
 // MISCHIEF: each strike has a chance of mischief * 129 / 65536 (25% at the top) of knocking the bead sideways by up to
 // half vRef.
@@ -101,7 +99,7 @@ TOMBOLA_COLD void reset(void* p, uint32_t seed, const uint8_t* k) {
     s.hitAge = s.hop = 255;
 }
 
-// Two beads that overlap part along the line between them, half each, and trade the speed they close at (with BOUNCE).
+// Two beads that overlap part half each, and trade the speed they close at (with BOUNCE).
 void collide(Ball& a, Ball& b, int32_t ra, int32_t rb, uint32_t e) {
     const int32_t dx = b.x - a.x, dy = b.y - a.y, reach = ra + rb;
     if (dx >= reach || dx <= -reach || dy >= reach || dy <= -reach) return;
@@ -155,7 +153,7 @@ Strike walls(Ball& b, int32_t r, uint32_t e) {
             vy -= mulQ15(j, ny);
             if (vn > hard.vn) hard = Strike{vn, w};
         }
-        // Along the wall (tangent (-ny, nx)): a little drag, and a slow bead stops
+        // Along the wall: a little drag, and a slow bead stops
         const int32_t vt = mulQ15(vx, -ny) + mulQ15(vy, nx);
         const int32_t cut = vt > -kStickQ4 && vt < kStickQ4 ? vt : (int32_t)wmath::shrFloor(vt, kDrag);
         vx -= mulQ15(cut, -ny);
@@ -209,7 +207,7 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
     for (int i = 0; i < n; ++i)
         for (int j = i + 1; j < n; ++j) collide(s.b[i], s.b[j], ballRadius(i), ballRadius(j), e);
 
-    uint32_t ke = 0;   // in units per tick (Q0), so eight beads at full speed fit 32 bits
+    uint32_t ke = 0;   // units per tick (Q0), so eight beads at full speed fit 32 bits
     int32_t x0 = kRadius, x1 = -kRadius, y0 = kRadius, y1 = -kRadius;
     for (int i = 0; i < n; ++i) {
         Ball& b = s.b[i];
@@ -226,7 +224,7 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
             if (in.mischief) {
                 const uint32_t r = core::rnd(in.seed, (uint8_t)i, in.tick, kPurposeMischief);
                 if ((r & 0xFFFF) < in.mischief * kMischiefScale) {
-                    // along the wall it struck, either way
+                    // along the wall, either way
                     const int32_t kick =
                         (int32_t)((r >> 16 & 0x7FFF) * (uint32_t)(vRef / 2) >> 15) * ((r >> 31) ? 1 : -1);
                     b.vx = (int16_t)clampSpeed(b.vx + mulQ15(kick, -kNormal[hit.edge][1]));
@@ -262,8 +260,7 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
 
 }   // namespace
 
-// SPIN: still at the centre, then outward each way: a wall a bar, a wall every two bars, a wall a half bar, a half wall
-// a beat, a wall a beat, a click a step, two clicks a step. Left turns the other way.
+// SPIN: still at the centre, then a row further each way. Left turns the other way.
 constexpr Spin kSpinTable[] = {
     {kTicksPerBar, kClicksPerWall, 1},
     {2 * kTicksPerBar, kClicksPerWall, 1},
@@ -288,16 +285,16 @@ Spin spin(uint8_t s) {
     r.dir = s < 64 ? -1 : 1;
     return r;
 }
-// a fall from the centre to the floor: about 2 beats .. 1/2 beat
+// a fall from the centre to the floor: 2 beats .. 1/2 beat
 int32_t gravityQ4(uint8_t g) { return 12 + g * 140 / 127; }
-uint32_t bounceQ8(uint8_t b) { return 40 + b * 210u / 127; }   // a strike keeps 16% .. 98% of its speed
+uint32_t bounceQ8(uint8_t b) { return 40 + b * 210u / 127; }   // 16% .. 98% of its speed
 int balls(uint8_t b) { return 1 + b * kMaxBalls / 128; }
 int32_t ballRadius(int i) { return kRadii[i & (kMaxBalls - 1)]; }
 uint8_t edgeValue(int e) { return (uint8_t)((e < 0 ? 0 : e >= kEdges ? kEdges - 1 : e) * 127 / (kEdges - 1)); }
 
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);
 
-// BOUNCE goes four a click, then two, then one: its low values hardly change a hit, its high ones make the pattern.
+// Four a click, then two, then one: BOUNCE's low values hardly change a hit, its high ones make the pattern.
 constexpr int kBounceTwos = 44, kBounceOnes = 80;
 int bounceStop(int v) {
     if (v < kBounceTwos) return v / 4;
@@ -337,10 +334,10 @@ const WorldDesc kDesc = {
 };
 
 const WorldPreset kPreset[kPresets] = {
-    {"Tumble", {72, 64, 48, 48}},   // about 6 hits a bar
-    {"Cartwheel", {88, 72, 40, 48}},   // about 10
+    {"Tumble", {72, 64, 48, 48}},
+    {"Cartwheel", {88, 72, 40, 48}},
     {"Drift", {120, 64, 60, 64}},
-    {"Rattle", {88, 64, 100, 24}},   // never settles
+    {"Rattle", {88, 64, 100, 24}},
 };
 
 }   // namespace tombola

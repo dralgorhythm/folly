@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""make_data.py - the data the page loads, written to web/www/data:
+"""The data the page loads, written to web/www/data (what every visit loads also packed: web/tools/pack.py):
      prs.bin    the preset library: for each file  u8 name length, name, u16 size, bytes  (little endian)
-     kits.bin   the card's kits (content/made/kits, made here: tools/card_files.py) and ALTS.TXT, packed the same way
-     banks/     PRISM's card banks (the card's BANKS.NPK, tools/bake_banks.cpp), cut so the page fetches only what a sound plays: index.bin is the pack's
-                header, section table and every section's 48-byte head; NNN.bin is bank NNN's section
-     samples/   the card's sample packs (content/packs/*/Sample): index.bin lists every folder's files and holds its TAGS.TXT, NNN.bin is file NNN's audio
-                (16-bit frames), fetched when a sound plays it; and each pack's credits
-The four every visit loads (prs.bin, kits.bin and the two lists) are also there packed: web/tools/pack.py
+     kits.bin   the card's kits (content/made/kits, made here) and ALTS.TXT, packed the same way
+     banks/     PRISM's card banks (BANKS.NPK): index.bin is the pack's header, section table and every section's
+                48-byte head; NNN.bin is bank NNN's section, fetched when a sound plays it
+     samples/   the card's sample packs: index.bin lists every folder's files and holds its TAGS.TXT; NNN.bin is file
+                NNN's audio (16-bit frames), fetched when a sound plays it; and each pack's credits
 """
 import glob, os, shutil, struct, subprocess, sys, tempfile, wave
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -35,7 +34,8 @@ open(os.path.join(OUT, "kits.bin"), "wb").write(blob)
 print("kits.bin:", len(names) - 1, "kits,", len(blob), "bytes")
 
 def bank_pack():
-    """The pack's bytes: check_all.sh's bake when it is there and newer than what it is made from, else a fresh one (a few seconds)."""
+    """The pack's bytes: check_all.sh's bake when it is newer than what it is made from, else a fresh one (a few
+    seconds)."""
     pack, baker = os.path.join(ROOT, "content/data/banks/BANKS.NPK"), os.path.join(ROOT, "tools/bake_banks.cpp")
     waves = os.path.join(ROOT, "content/data/wavetables")
     made_from = [baker, os.path.join(ROOT, "firmware/src/audio/WaveBanks.h"), os.path.join(ROOT, "firmware/src/storage/Npk.h"), *glob.glob(waves + "/*.wt")]
@@ -47,7 +47,7 @@ def bank_pack():
         subprocess.run([exe, waves, out], check=True, stdout=subprocess.DEVNULL)
         return open(out, "rb").read()
 
-HEAD = 48   # a "BANK" section's head (audio/WaveBanks.h)
+HEAD = 48  # a "BANK" section's head (audio/WaveBanks.h)
 pack = bank_pack()
 magic, fmt, count = struct.unpack_from("<4sHH", pack)
 assert magic == b"NPK1" and fmt == 1, "not a data pack"
@@ -63,7 +63,7 @@ for i in range(count):
 open(os.path.join(bank_dir, "index.bin"), "wb").write(index)
 print("banks:", count, "of", size, "bytes each, index.bin", len(index), "bytes")
 
-# the samples, in the order of their paths, as the board sorts its card's (Card::indexSamples; web_api.cpp WebSamples reads this)
+# In the order of their paths, as the board sorts its card's (Card::indexSamples; web_api.cpp WebSamples reads this).
 sample_dir = os.path.join(OUT, "samples")
 shutil.rmtree(sample_dir, ignore_errors=True)
 os.makedirs(sample_dir)

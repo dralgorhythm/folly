@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""board_bench.py - what each library preset costs on the board: load it into part A, hold a chord of the voices it is configured for, read the part's share of the audio block budget.
+"""What each library preset costs on the board, in % of an audio block. About 5 seconds a preset.
 
     board_bench.py OUT.json [--ids 10,11,300-310] [--note 57] [--hold 3.0] [--voices N]
 
-For every preset (default: all in content/*/*.PRS) it loads the preset into part A (the firmware sets the part's VOICES from
-the preset, trimmed to its CPU budget), plays that many notes at once (a chord from --note up), adds them one at a time (each held --hold seconds: the numbers are averages over the last second, so hold longer than one; a note is not added once the part passes 85% of the budget, which keeps the board from being overloaded with the governor off), and records the part's load and the effects' load as percentages of one audio block's cycle budget.
-`perVoicePct` = (part load - the part's fixed share) / voices sounding; `stepPct` = the median rise per added note (from four notes up it is steadier than the slope: the first reading can
-carry a bank being loaded). --voices N sets the part to N voices whatever the preset says, so a mono preset gets a step too. The degrade governor is off while it
-runs. tools/board_script.py explains the board connection. About 5 seconds a preset."""
+Loads each preset (default: all in content/*/*.PRS) into part A and adds the notes of a chord one at a time, from --note
+up to the preset's voices or --voices N. Each is held --hold seconds: longer than one, as the numbers are averages over
+the last second. No note is added past ABORT_PCT. Records the part's and the effects' load; `perVoicePct` = (part load -
+the part's fixed share) / voices sounding; `stepPct` = the median rise per added note, steadier from four notes up. The
+degrade governor is off while it runs. The board connection: tools/board_script.py.
+"""
 import glob, json, os, statistics, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -15,7 +16,7 @@ import board_script as bs
 import prs
 
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
-PART_FIXED_PCT = 5.8   # the part's share with no voice sounding but one configured (measured: tools/board_script.py profile)
+PART_FIXED_PCT = 5.8  # the part's share with no voice sounding
 
 
 def library():
@@ -34,12 +35,12 @@ def ids_arg(text, lib):
     return [i for i in ids if i in lib]
 
 
-ABORT_PCT = 85.0   # stop adding notes when the part (plus effects) reaches this share of the block budget: the governor is off, so more would starve the main loop
+ABORT_PCT = 85.0  # of the block, part plus effects: with the governor off, more would starve the main loop
 
 
 def measure(bd, pid, name, voices, note, hold, silent=12.0, force=0):
-    """Load the preset, then add one note at a time (up to the voices it is configured for) and read the part's load after each."""
-    for attempt in range(3):   # a load reads the file from the card: check that the part really holds the preset, else ask again
+    """Loads the preset, then adds one note at a time and reads the part's load after each."""
+    for attempt in range(3):  # the load reads the card: check that the part holds the preset, else ask again
         bd.send(bs.EV["preset"], 0, pid)
         time.sleep(1.0)
         s0 = bd.status()
@@ -52,7 +53,7 @@ def measure(bd, pid, name, voices, note, hold, silent=12.0, force=0):
         time.sleep(0.4)
         s0 = bd.status()
     cfg = max(1, s0["cfgVoices"][0])
-    chord = [note + k * 3 + (k // 2) for k in range(cfg)]   # a stack of minor and major thirds, one note per configured voice
+    chord = [note + k * 3 + (k // 2) for k in range(cfg)]  # a stack of minor and major thirds
     loads, fx, sounding, on = [], 0.0, 0, 0.0
     held = []
     try:
@@ -62,7 +63,7 @@ def measure(bd, pid, name, voices, note, hold, silent=12.0, force=0):
             held.append(n)
             time.sleep(hold)
             s = bd.status()
-            # a preset whose wavetable bank is still being read from the card plays silence: wait for it, note by note (up to ~10 s for the first note)
+            # A preset whose wavetable bank is still loading plays silence: wait for it, up to ~10 s.
             for _ in range(7 if not loads else 0):
                 if s["partLoad"][0] >= silent:
                     break
@@ -82,7 +83,7 @@ def measure(bd, pid, name, voices, note, hold, silent=12.0, force=0):
         for n in held:
             bd.send(bs.EV["note"], n, 0)
         time.sleep(0.5)
-        # let the release tails and the effects' tails die away, or the next preset starts on a loaded board and its numbers (and its load) are wrong
+        # Let the tails die away, or the next preset starts on a loaded board.
         for _ in range(12):
             try:
                 if bd.status()["loadAvg"] < 8.0 and bd.status()["load"] < 12.0:
@@ -90,7 +91,7 @@ def measure(bd, pid, name, voices, note, hold, silent=12.0, force=0):
             except bs.Fail:
                 break
             time.sleep(0.7)
-    # a voice: the slope between the first and the last measured count when there are two or more, else the single voice less the part's fixed share
+    # The slope between the first and the last count, or a single voice less the part's fixed share.
     per = (loads[-1] - loads[0]) / (len(loads) - 1) if len(loads) > 1 else loads[0] - PART_FIXED_PCT
     step = statistics.median(loads[k + 1] - loads[k] for k in range(len(loads) - 1)) if len(loads) > 1 else None
     return dict(id=pid, name=name, recommendedVoices=voices, configuredVoices=cfg, notesPlayed=len(loads), soundingVoices=sounding, loadByVoices=loads,
@@ -123,9 +124,10 @@ def main(argv):
             r = None
             for attempt in (1, 2):
                 try:
-                    r = measure(bd, pid, name, voices, note, hold, 1.2, force)   # the share that says a part really is sounding
+                    # 1.2: the share that says a part is sounding
+                    r = measure(bd, pid, name, voices, note, hold, 1.2, force)
                     break
-                except bs.Fail as e:   # the board stalled (an overload with the governor off): reset it and try this preset once more, then give up on it
+                except bs.Fail as e:  # the board stalled: reset it and try this preset once more
                     print("   %d: %s -> resetting" % (pid, e), flush=True)
                     bd.reset()
                     for n in setup:
@@ -145,7 +147,7 @@ def main(argv):
         print("board_bench: " + str(e), file=sys.stderr)
         return 1
     finally:
-        try:   # leave the board as a player would have it
+        try:  # leave the board as a player would have it
             bd.problem = None
             bd.send(bs.EV["governor"], 0, 1)
             bd.send(bs.EV["solo"], 255)

@@ -4,7 +4,7 @@
     tools/format.py [FILE...]     lay out these files, or all of them
     tools/format.py --check       exit 1 if a file this branch changed is laid out another way (all of them on main)
 
-Another version of clang-format lays out differently, so only this one will do.
+Only this version of clang-format will do: others lay out differently.
 """
 import os, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -18,7 +18,7 @@ def git(*args):
 
 
 def clang_format(files, *args):
-    """What clang-format says of the files, asked in parallel."""
+    """clang-format's output for the files, in parallel."""
     ask = lambda some: subprocess.run(["clang-format", *args, *some], cwd=REPO, capture_output=True, text=True).stderr
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         return "".join(pool.map(ask, [files[i:i + 20] for i in range(0, len(files), 20)]))
@@ -48,7 +48,7 @@ def main():
         print("format: %d files, %s" % (len(files), "FAILED: run tools/format.py " + " ".join(bad) if bad else "ok"))
         return bool(bad)
     left = [os.path.relpath(os.path.abspath(f), REPO) for f in args] or files
-    for _ in range(4):   # a moved comment can move the next line: the second pass settles it
+    for _ in range(4):  # a moved comment can move the next line: a second pass settles it
         clang_format(left, "-i")
         left = wrong(left)
         if not left:

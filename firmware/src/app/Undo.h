@@ -17,47 +17,44 @@
 #include "app/UndoJournal.h"
 #include "app/roles/EngineControl.h"
 
-// UNDO and REDO. Each press or turn opens a gesture (`begin`); what is then found changed in the project is that
-// gesture's. A panel edit's part is compared kSlice bytes a main-loop pass, so the audio interrupt keeps its cache; the
-// rest when the hands have rested, or at once for `wide`. The audio interrupt writes the project too: Transport::landed
-// (a gesture of its own) and CardTable::moved (goes back with what came before). One that comes in the middle of a look
-// joins the gesture looked at. A TEMP hold is one gesture, compared once its values are home. A pedal's is compared
-// with its values at home, under AudioHold. A song's kit (app/KitSwap.h) replacing the sounds is no gesture; a gesture
-// made on the player's own sounds is undone on those. Never touches a file on the card: a deleted song goes back only
-// to a slot still empty. Main loop only. In SDRAM with the Ui; the deleted song's buffer is taken at start-up, before
-// the heap is sealed.
+// UNDO and REDO. Main loop only; in SDRAM with the Ui. Each press or turn opens a gesture (`begin`); what is then found
+// changed in the project is that gesture's. A panel edit is compared kSlice bytes a main-loop pass, so the audio
+// interrupt keeps its cache; the rest once the hands have rested, or at once for `wide`.
+// The interrupt writes the project too: Transport::landed is a gesture of its own, CardTable::moved goes back with what
+// came before.
+// A TEMP hold is one gesture, compared once its values are home; a pedal's, with its values at home, under AudioHold. A
+// song's kit replacing the sounds is no gesture. No file on the card is touched: a deleted song goes back only to a
+// slot still empty.
 namespace app {
 
-// What the panel keeps beside the project and an undo takes back too.
 struct Beside {
     int16_t loaded[kSounds] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};   // the preset each last loaded in BROWSE
     uint32_t mark = 0;   // projectMark as last loaded, dealt or saved
-    uint32_t notes = 0;   // notesMark of the firmware's tape it came from; 0: not looked up yet
-    int32_t ground = 0;   // the Ground the song was left on
+    uint32_t notes = 0;   // notesMark of the firmware's tape it came from; 0: not looked up
+    int32_t ground = 0;
     // Where the song came from; below 0: the firmware's own (kDemoRow, kNewRow and on). Must stay one byte: the journal
     // keeps only changed bytes, so REDO would bring back part of a longer number.
     int8_t slot = kNoSlot;
     uint8_t tape = 0;   // CardSlots::tape of it then
-    bool apart = false;   // the tape has another song it was left as: never written over that one
+    bool apart = false;   // the tape now has another song: never written over
     static_assert(kNoSlot >= INT8_MIN && kNoSlot < kDemoRow, "the firmware's rows fit, and none of them is kNoSlot");
 };
 
 class Undo {
    public:
-    // Edit: all in the journal. Song: another project came in. Delete: `gone` has slot `slot`'s file. Spent: a delete
-    // that can't be taken back; goes with the gesture before it.
+    // Song: another project came in. Delete: `gone` has slot `slot`'s file. Spent: a delete that can't be taken back.
     enum class Kind : uint8_t { Edit, Song, Delete, Spent };
     struct Tag {
         Kind kind = Kind::Edit;
         uint8_t slot = 0;
-        int8_t made = -1, madeFrom = -1;   // it made this Ground and took the hand there from that one
+        int8_t made = -1, madeFrom = -1;   // it made this Ground, from that one
         uint32_t at = 0;   // last added to, ms
-        uint32_t opened = 0;   // counted from the start
+        uint32_t opened = 0;   // a count, not a time
         uint32_t from = 0, landed = 0;   // Transport::landed: its own are after `from`, up to `landed`
-        RowNext was = RowNext::None;   // with `song`: what played before
-        uint8_t wasAt = 0;   // ... its slot, or its Ground
+        RowNext was = RowNext::None;   // with `song`: what played before; its slot or Ground
+        uint8_t wasAt = 0;
         bool song = false;
-        uint32_t kit = 0;   // SongKitLog::epoch it was made on; 0: the player's own sounds
+        uint32_t kit = 0;   // SongKitLog::epoch; 0: the player's own sounds
         Str<cap::kUndoName> name;
     };
 
@@ -84,7 +81,7 @@ class Undo {
     }
 
     // ---- record
-    // Call before an input acts. The same `run` (not 0) within `window` ms: the same gesture goes on.
+    // Call before an input acts. The same `run` (not 0) within `window` ms goes on with the same gesture.
     static constexpr uint32_t kRunMs = 1000, kNoEnd = 0xffffffffu;
     // callers may use the bits above 8
     enum Run : uint32_t { kRunNone, kRunClear, kRunTake, kRunMidi, kRunPick, kRunHold, kRunKnob = 1u << 31 };
@@ -102,8 +99,6 @@ class Undo {
         }
         at_ = 0;
     }
-    // What the gesture is called, in UNDONE: @. `wide`: it changes more than the sounds, the effects and the Ground on
-    // show.
     void madeGround(int to, int from) {
         tag_.made = (int8_t)to;
         tag_.madeFrom = (int8_t)from;
@@ -120,18 +115,17 @@ class Undo {
         more();
         if (own_ && j_.open()) j_.undoTag() = tag_;
     }
-    // The gesture changes the whole song; `was`, `at`: what played. Call before name().
+    // Call before name(): what played.
     void songFrom(RowNext was, int at) {
         tag_.song = true;
         tag_.was = was;
         tag_.wasAt = (uint8_t)at;
     }
     void wide() { wide_ = true; }
-    // Look again for what the gesture has changed (a hold that has lasted).
     void more() {
         if (own_ && !away()) at_ = 0;
     }
-    // Names a posted change's gesture for when it lands. `many`: the name for several of its kind on one line (MUTES).
+    // Names a posted change's gesture for when it lands. `many`: the name for several of its kind on one line.
     void lands(const char* what, bool wide = false, const char* many = nullptr) {
         landing_.clear();
         landing_.add(what);
@@ -144,7 +138,6 @@ class Undo {
         }
         posts();
     }
-    // One was called off or the song stopped: the next landing gets the plain name.
     void noneWait() {
         alike_ = posted_ = 0;
         many_ = nullptr;
@@ -154,15 +147,15 @@ class Undo {
         tag_.name.clear();
         tag_.name.num((int)n).ch(' ').add(many_);
     }
-    // call when something waits for its line from this press on, a Ground too
+    // call when something waits for its line from this press on
     void posts() {
         postedAt_ = j_.undos();
         postedIn_ = opens_;
     }
-    // After ready(): the last gesture is the rest of the press that posted the newest change.
+    // After ready(): is the last gesture the rest of the press that posted the newest change?
     bool besidePost() const { return j_.undos() && j_.undos() == postedAt_ + 1 && j_.undoTag().opened == postedIn_; }
     uint32_t opened() const { return opens_; }
-    // Call before the main loop changes something that only follows from what is there (a cut made again): no gesture.
+    // Call before the main loop changes what only follows from what is there (a cut made again): no gesture.
     void follows() {
         if (away()) {
             restDue_ = true;
@@ -170,32 +163,32 @@ class Undo {
         }
         landIf();   // the landing it follows from is a gesture first
         wide_ = true;
-        if (own_ && j_.redos()) finish();   // what was just done first, or it would end the redo workedOut goes by
+        if (own_ && j_.redos()) finish();
         wide_ = true;
         at_ = 0;
     }
 
-    // Call after follows(), once the main loop has written `what`, worked out from what is there (a sample's cut). With
-    // a redo waiting it joins no gesture: that would end the redo. `over`: it replaced another sample's, which a redo
-    // may play: an ordinary change, unless the redo is a song, which brings its own cuts.
+    // Call after follows(), once the main loop has written `what`. With a redo waiting it joins no gesture, which would
+    // end the redo. `over`: it replaced another sample's, which a redo may play: an ordinary change, unless the redo is
+    // a song (it brings its own cuts).
     template <class T>
     void workedOut(const T& what, bool over = false) {
         const size_t at = (size_t)((const uint8_t*)&what - (const uint8_t*)&pj_);
         if (!j_.redos() || (over && j_.redoTag().kind != Kind::Song)) return;
         j_.absorb(at, at + sizeof(T));
-        settled();   // a song as saved still is
+        settled();
     }
 
     void tick(uint32_t now);   // call every pass
     void finish();
-    // The project as the last gesture left it (after begin(): before this one).
+    // As the last gesture left it (after begin(): before this one).
     const Project& before() const { return *reinterpret_cast<const Project*>(shadow_); }
 
     // The TEMP key is held, or what it moved is not home yet.
     bool away() const { return songTurns_ || tempByHand(tp_.temp) || tempPending(tp_.temp) || tp_.temp.gliding; }
 
     // A song change undone or redone on a bar line (app/SongSwap.h), after ready(): nothing is compared until the songs
-    // have changed places. Then swapped(), and the caller must call undo() or redo() next, with no hold.
+    // have changed places. The caller must then call swapped(), and undo() or redo() next, with no hold.
     void songTurns(bool on) { songTurns_ = on; }
     void swapped() {
         songTurns_ = false;
@@ -207,8 +200,7 @@ class Undo {
         j_.close();
     }
 
-    // Call after that undo or redo: restores what the journal has where the song that came back holds a late kit or
-    // touch. held(fn): as rest's.
+    // Call after that: restores what the journal has where the song that came back holds a late kit or touch.
     template <class Held>
     DBOY_COLD void asKept(Held&& held) {
         for (int i = 0; i < kRanges; ++i) {
@@ -222,33 +214,32 @@ class Undo {
         seen();
     }
 
-    // ---- the card's half
-    // The song was saved to a slot. No gesture: its name and loudness survive any undo, and a song deleted from that
-    // slot can't come back over it.
+    // No gesture: the song's name and loudness survive any undo, and a song deleted from that slot can't come back over
+    // it.
     void saved(int slot) {
         spend(slot);
         j_.absorb(offsetof(Project, name), offsetof(Project, name) + sizeof(Project::name));
         j_.absorb(offsetof(Project, loud), offsetof(Project, loud) + sizeof(Project::loud));
         settled();
     }
-    // `song` has just left on a bar line, not compared since: the name it got as it went comes back with it.
+    // `song` has just left on a bar line: the name it got as it went comes back with it.
     void left(const Project& song) {   // call before `beside` is the next song's
         memcpy(shadow_ + offsetof(Project, name), song.name, sizeof(song.name));
         settled();
     }
-    // `copy` null: it could not be read, and there is no way back
+    // `copy` null: it could not be read, so there is no way back
     void deleted(const char* what, int slot, const Project* copy) {
         if (!copy) {
             settled();
             return;
         }
-        spend(-1);   // only one song is kept
+        spend(-1);
         *gone_ = *copy;
         name(what, false, Kind::Delete, slot);
         j_.mark(tag_);
     }
     const Project& gone() const { return *gone_; }
-    void spend(int slot) {   // deletes from `slot` (-1: all) can't be taken back
+    void spend(int slot) {   // -1: all
         for (int i = 0; i < j_.undos(); ++i) {
             Tag& t = j_.undoTagAt(i);
             if (t.kind == Kind::Delete && (slot < 0 || t.slot == slot)) t.kind = Kind::Spent;
@@ -270,7 +261,7 @@ class Undo {
     // Call ready() first (may read all of the project), then hold the audio, and call undo or redo only if still().
     bool still() const { return tp_.landed == seenLanded_ && tp_.cards.moved == seenMoved_; }
     void ready();
-    const Tag* top() const {   // what undo would take back (null: nothing)
+    const Tag* top() const {   // null: none
         for (int i = j_.undos() - 1; i >= 0; --i)
             if (j_.undoTagAt(i).kind != Kind::Spent) return &j_.undoTagAt(i);
         return nullptr;
@@ -279,8 +270,7 @@ class Undo {
     int undos() const { return j_.undos(); }
     int redos() const { return j_.redos(); }
     size_t used() const { return j_.used(); }
-    // `later`: Grounds nothing reads now, a bit each, left for `rest`. The caller must call rest() straight after; it
-    // also levels the journal.
+    // `later`: Grounds nothing reads now, a bit each, left for `rest`, which the caller must call straight after.
     void undo() {
         undo(0);
         rest([](auto&& back) { back(); });
@@ -291,7 +281,7 @@ class Undo {
     }
     void redone(uint32_t now) {
         if (j_.undos()) j_.undoTag().at = now;
-    }   // counts as made when REDO brought it back
+    }
     void undo(uint32_t later);
     void redo(uint32_t later);
     template <class Held>
@@ -309,7 +299,7 @@ class Undo {
     // What the panel writes to `beside` straight after an undo is no gesture.
     void settled() { j_.absorb(kBeside, kAllBytes); }
 
-    // Tests: changes the look after their gesture missed, whose action must say `wide`.
+    // For tests: changes found late; their action must say `wide`.
     int late() const { return late_; }
 
    private:
@@ -368,13 +358,11 @@ class Undo {
         fn();
     }
     void lookAt(size_t budget);
-    // The song's kit came or went: takes the sounds and effects as they are, in no gesture.
+    // The song's kit came or went: absorbs the sounds and effects, in no gesture.
     DBOY_COLD void songKit();
     // The song that came plays on its first slot's kit: its own sounds, waiting at home, go in the gesture.
     DBOY_COLD void songOnOwn();
-    // The song that left goes back on the player's own sounds, with what the table's cards add.
     void leftAsOwn(Project& left);
-    // What the table's cards do, for a gesture made on the player's own sounds.
     DBOY_COLD void cardsOnOwn();
     template <class Fn>
     void cardTable(Fn&& part) const {
@@ -416,7 +404,7 @@ class Undo {
     // the new cut's.
     bool takes(size_t from, size_t to, const uint8_t* as);
     static constexpr size_t kCuts = offsetof(Project, slices), kCutsTo = kCuts + sizeof(Project::slices);
-    void joins(size_t from, size_t to, const uint8_t* as);   // into the last gesture
+    void joins(size_t from, size_t to, const uint8_t* as);
 
     Project& pj_;
     Transport& tp_;
@@ -425,17 +413,17 @@ class Undo {
     Tag tag_;
     Str<cap::kUndoName> landing_, with_;   // with_: what landed inside the open gesture
     bool landingWide_ = false;
-    const char* many_ = nullptr;   // alike_: how many of the last kind posted wait for the line
+    const char* many_ = nullptr;
     uint8_t alike_ = 0, posted_ = 0;
-    bool own_ = false;   // what is found is the open gesture's; false: the last one's
+    bool own_ = false;   // the open gesture is this look's; false: the last one is
     bool wide_ = false, restDue_ = false, lateLook_ = false;
-    int postedAt_ = -1;   // the undos when a change was last posted
+    int postedAt_ = -1;
     uint32_t opens_ = 0, postedIn_ = 0;
     uint32_t pickRun_ = 0, pickIn_ = 0;   // the last kRunPick choice, and its gesture
-    uint32_t covered_ = 0;   // the last song brought in whose name and slot are in its gesture
+    uint32_t covered_ = 0;   // the last song whose name and slot are in its gesture
     uint32_t run_ = 0, lastAt_ = 0, seenLanded_ = 0, seenAt_ = 0;
     uint8_t seenMoved_ = 0, seenSong_ = 0;
-    static constexpr uint32_t kNoKit = ~0u;   // Tag::kit: the journal has not the gesture's change of the sounds
+    static constexpr uint32_t kNoKit = ~0u;   // Tag::kit: the journal lacks the gesture's change of the sounds
     uint32_t seenKit_ = 0;
     bool landsBare_ = false;
     bool onKit_ = false;   // a song came on a slot's kit: the look does songOnOwn() first
@@ -443,12 +431,12 @@ class Undo {
     int ground_ = 0, late_ = 0;
     // Grounds, a bit each: what this look has besides ground_, and where the cards were at the last one
     uint32_t far_ = 0, cardsOn_ = 0;
-    bool levelled_ = false;   // `rest` has levelled the journal
-    bool turned_ = false;   // a gesture went back and `rest` has not levelled the journal yet
-    uint32_t later_ = 0;   // the Grounds `rest` has still to bring back
+    bool levelled_ = false;
+    bool turned_ = false;   // a gesture went back and the journal is not levelled yet
+    uint32_t later_ = 0;   // still to bring back
     bool songTurns_ = false;
     size_t at_ = kDone;
-    const std::unique_ptr<Project> gone_;
+    const std::unique_ptr<Project> gone_;   // taken at start-up, before the heap is sealed
     const std::unique_ptr<Kit> aside_;   // what sounds, while a gesture made on other sounds is undone
     alignas(8) uint8_t shadow_[kAllBytes];
     uint8_t ring_[cap::kUndoRing];

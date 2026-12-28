@@ -34,7 +34,7 @@ void formatDisplay(Text& out, const core::ParamDef& d, int v) {
         case Display::List: out.add(d.list && v >= d.lo && v <= d.hi ? d.list[v - d.lo] : "?"); break;
         case Display::Permille: out.num((v < 0 ? v - 5 : v + 5) / 10).ch('%'); break;
         case Display::Bipolar: out.sgn(v / 10).ch('%'); break;
-        case Display::Pitch: {   // tenths of a MIDI semitone
+        case Display::Pitch: {
             const int semi = (v + 5) / 10;
             const double hz = 440.0 * exp2f((v / 10.0f - 69.0f) / 12.0f);
             out.add(kNoteNames[mod(semi, 12)]).num(semi / 12 - 1).ch(' ');
@@ -111,7 +111,7 @@ bool SoundMode::descKnob(int page, int arg, DescKnob& k) const {
     }
     if (page < kFaceEngine) return false;
     int np = 0, nd = 0;
-    const UnitId engine = so.engine;   // (read once: a landing may change it under this)
+    const UnitId engine = so.engine;   // read once: a landing may change it
     const engines::PageDef* pages = enginePages(engine, &np);
     const core::ParamDef* defs = engines::paramsOf(engine, &nd);
     if (!pages || !defs || enginePageOf(page) >= np) return false;
@@ -127,7 +127,7 @@ int SoundMode::descShown(const DescKnob& k) const {
     return pos >= 0 ? lockValue(p_.pattern(), pos, (uint8_t)k.key, *k.value) : *k.value;
 }
 
-// No per-engine rule here. Lock keys: an engine's value under its index, COLOUR's under kLockColour + index.
+// Lock keys: an engine's value under its index, COLOUR's under kLockColour + index.
 bool SoundMode::describeDesc(int arg, Cell& c) const {
     DescKnob k;
     if (!descKnob(p_.ps.page, arg, k)) {
@@ -141,8 +141,8 @@ bool SoundMode::describeDesc(int arg, Cell& c) const {
         d && k.key < d->nParams && (d->needs || d->nameNow)) {
         int16_t eff[cap::kSoundParams];
         shownParams(p_.pattern(), p_.lockPos(), p_.sound(), eff, d->nParams);
-        c.idle = d->needs && d->needs(eff, k.key);   // a knob that waits for another is dim
-        if (const char* name = d->nameNow ? d->nameNow(eff, k.key) : nullptr) {   // a macro reads as what it does
+        c.idle = d->needs && d->needs(eff, k.key);   // waits for another knob
+        if (const char* name = d->nameNow ? d->nameNow(eff, k.key) : nullptr) {
             c.label.clear();
             c.label.add(name);
         }
@@ -170,7 +170,7 @@ bool SoundMode::applyDesc(int arg, int d) {
     const int pos = p_.lockPos();
     if (pos < 0) {
         const int16_t to = (int16_t)descTurn(*k.def, *k.value, d);
-        if (k.key >= kLockColour) *k.value = to;   // (COLOUR's ranges are every lane's)
+        if (k.key >= kLockColour) *k.value = to;   // COLOUR's ranges are every lane's
         else p_.soundValueTo(*k.value, to, k.engine);
         return true;
     }
@@ -216,7 +216,7 @@ void SoundMode::fixSel(int count) { sel_ = clampi(sel_, 0, count > 0 ? count - 1
 bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
     const SampleLib& lib = p_.samples();
     const int arg = bd.arg;
-    // SAMPLE's shows its place in the folder instead
+    // SAMPLE shows its place in the folder instead
     if (arg == 0 && bd.id == B::Param && !p_.ps.knobKey && !p_.ps.lockOn && p_.ps.page != PG_SMP && onExcite(p_)) {
         c.tag.add(GLYPH_KNOB " TYPE");
         c.costTag = true;
@@ -306,7 +306,6 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
                         c.value.fixed(fade * 1000.0 / lib.items[ss].rate, 1).add(" ms");
                     else c.value.fixed(kLoopFadeMaxMs * (val / 127.0) * (val / 127.0), 1).add(" ms");
                 }
-                // only a looping sample has a loop
                 if (p_.soundValue(li, PG_SMP, 3) != 2 || p_.soundValue(li, PG_SLC, SLC_MODE) == SLICE_SYNC)
                     c.idle = true;
                 if ((arg == LP_SFINE || arg == LP_EFINE) && p_.soundValue(li, PG_LOOP, LP_AUTO) != AUTO_OFF)
@@ -386,8 +385,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
         case B::Param: {
             if (isDescFace(p_.ps.page)) return applyDesc(arg, d);
             Project& pj = p_.project();
-            // the sampler, as the page was drawn for: a landing may put an engine here under this, and each write asks
-            // again
+            // as the page was drawn for: a landing may change the engine, and each write checks it again
             const UnitId engine = p_.sound().engine;
             const auto [page, arg] = pageKnob(p_.ps.page, bd.arg);
             const ParamDef& p = pageDef(page).p[arg];
@@ -423,12 +421,11 @@ bool SoundMode::apply(const Bind& bd, int d) {
                 const int before = v;
                 if (!p_.soundValueTo(v, (int16_t)stepClamp(v, turn, lo, hi, flags, 1), engine)) return true;
                 p_.sampleKnobTurned(p_.curLaneIndex(), page, arg);
-                // a search measures how alike the ends are: the fade made to use that
+                // a search measures how alike the ends are: CURVE MATCH uses that
                 if (page == PG_LOOP && arg == LP_AUTO && v != before && v != AUTO_OFF)
                     p_.soundValueTo(p_.pageValue(PG_LOOP, LP_CURVE), CURVE_MATCH, engine);
                 if (page == PG_SLC && arg == SLC_MODE) {
                     const int si = p_.laneSample(p_.curLaneIndex());
-                    // turned on: how long is this loop?
                     if (si >= 0 && si < p_.samples().count && v != SLICE_OFF && before == SLICE_OFF)
                         p_.soundValueTo(
                             p_.pageValue(PG_SLC, SLC_BEATS),
@@ -485,7 +482,7 @@ const void* SoundMode::value(const Bind& bd) const {
     return pageDef(page).p[arg].unit == Unit::Sample ? nullptr : &p_.pageValue(page, arg);
 }
 
-// An open step lock's knob shows the step's value, which no listen has reached yet: no mark.
+// An open lock shows the step's value, which no listen has reached yet: no mark.
 float SoundMode::live(const Bind& bd) const {
     if (bd.id == B::Param && isSamplerCutoff(p_.ps.page, bd.arg)) {
         if (p_.lockPos() >= 0 || !app::moved(p_.sound().movers, cap::kMovers, 0)) return -1.0f;
@@ -538,7 +535,7 @@ float SoundMode::bar(const Bind& bd) const {
             }
             const ParamDef& p = pageDef(page).p[arg];
             if (p.unit == Unit::Sample) return p_.browser().bar(p_.pickFor(Panel::PickPage));
-            // as describe(), which every bar here must track
+            // must match describe(), as every bar here
             if (p.unit == Unit::MidiCh) return 0.0f;
             const int val = p_.shownValue(page, arg);
             const int lo = p_.paramMin(page, arg), hi = p_.paramMax(page, arg);

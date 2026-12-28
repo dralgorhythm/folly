@@ -6,14 +6,13 @@
 #include "app/KeyFeel.h"
 #include "app/Params.h"
 
-// The panel state the modes share: the page on screen, the selected lane, the cursor, SHIFT, the open lock, the held
-// layer key. Change the lock and the hold only through their transitions (openLock, moveLock, closeLock, Hold::start,
-// off).
+// The panel state the modes share. Change the lock and the hold only through their transitions (openLock, moveLock,
+// closeLock, Hold::start, off).
 namespace app {
 
-// A page is one row: its Mode (append-only: the web state names modes by number), the name in the pill, its Place on
-// the panel map (app/modes/Views.h; Count: no key opens it), its controller (a member of Ui; second faces and a sound
-// page's Place are chosen in Ui::controller and Ui::place), its drawing (gfx/pages) and its accent.
+// A page is one row: its Mode (append-only: the web state stores the number), the name in the pill, its Place
+// (app/modes/Views.h; Count: no key opens it), its controller, its drawing (gfx/pages) and its accent. Second faces and
+// a sound page's Place are chosen in Ui::controller and Ui::place.
 #define FOLLY_MODES(X) \
     X(Play, "PLAY", Home, playMode_, drawPlay, 0x5cb8b0) \
     X(Step, "STEPS", Step, stepMode_, drawStepMode, 0xf0b89c) \
@@ -38,8 +37,7 @@ enum class Mode : uint8_t { FOLLY_MODES(X) Count };
 static_assert((int)Mode::Play == 0 && (int)Mode::Song == 6 && (int)Mode::Save == 8 && (int)Mode::Notes == 13,
               "a Mode's number is in saved web states: append only");
 
-// Whose the ten lane keys are: the lanes', until a held key borrows them or nine dots with one of four keys turns them
-// (Ui::keysAre). Doors: the things of the World on show (worlds/World.h HANDS)
+// What the ten lane keys are now (Ui::keysAre). Doors: the things of the World on show (worlds/World.h HANDS)
 enum class KeysAre : uint8_t { Lanes, Steps, Notes, Chords, Doors };
 
 enum class Key : uint8_t {
@@ -92,9 +90,8 @@ struct PanelState {
     int backPage = PG_OSC1;
     int sel = 0, stepPage = 0, cursor = 0;   // sel: the selected lane, whose sound every sound page edits
     bool shift = false;
-    bool knobKey = false;   // the knobs behind are on show: held, or tapped (Ui::knobKeyUp)
+    bool knobKey = false;
 
-    // the open step lock
     bool lockOn = false, lockEdited = false;
     int lockPat = 0, lockLane = 0, lockIdx = 0;
 
@@ -104,9 +101,9 @@ struct PanelState {
         int i = 0, idx = 0;
         bool latch = false, edited = false, lng = false;
         uint32_t at = 0;
-        // the key wrote a note there: let go, the cursor stays on it and the next key writes past it (Wrote)
+        // the key wrote a note there: the next key writes past it (Wrote)
         bool note = false;
-        uint8_t steps = 1;   // how many steps the arrows made it, while held
+        uint8_t steps = 1;   // the length the arrows gave it, while held
         void start(int key, int step, uint32_t now) {
             *this = Hold{};
             on = true;
@@ -116,7 +113,7 @@ struct PanelState {
         }
         void off() { on = false; }
         void markEdited() { edited = true; }   // the release must not tap it
-        void markLong() { lng = true; }   // held past the long-press time
+        void markLong() { lng = true; }
     } held;
 
     // The note a key of a KEY or CHORD lane wrote last, stopped. While the cursor is on it the knobs are its own.
@@ -126,20 +123,16 @@ struct PanelState {
     } wrote;
 
     // ---- the subsets of modes. They differ on purpose.
-    // The lock stays open on these, so it survives hopping between the step pages and SOUND, FX to set its locks; any
-    // other mode closes it.
+    // The lock stays open on these; any other mode closes it.
     static bool modeHoldsLock(Mode m) { return modeIsHouse(m) || modeLocksOnPages(m); }
-    // The two pages of a lane's steps (app/modes/StepMode.h). Not in modeLocksOnPages: they edit the step itself, and
-    // there the lane keys are steps.
+    // The two pages of a lane's steps. Not in modeLocksOnPages: they edit the step itself.
     static bool modeIsHouse(Mode m) { return m == Mode::Step || m == Mode::Notes; }
-    // With NOTES, the pages of one lane: its notes come along from one to the next (app/PlayKeys.h).
+    // With NOTES, the pages of one lane: its key notes stay from one to the next (app/PlayKeys.h).
     static bool modeHasKeys(Mode m) {
         return m == Mode::Sound || m == Mode::Movers || m == Mode::Fx || m == Mode::Browse;
     }
-    // The open lock is edited through the page's knobs, and the lane keys pick the locked step.
     static bool modeLocksOnPages(Mode m) { return m == Mode::Sound || m == Mode::Fx || m == Mode::Mixer; }
 
-    // ---- the lock
     void openLock(int pat, int lane, int idx) {
         lockOn = true;
         lockPat = pat;
@@ -155,9 +148,7 @@ struct PanelState {
     void closeLock() { lockOn = false; }
     void markLockEdited() { lockEdited = true; }
 
-    // ---- the mode and its BACK target
-    // pg < 0 keeps the page. BACK goes to where it came from, except within SOUND (one place) and on PLAY (nothing
-    // behind it).
+    // pg < 0 keeps the page. BACK goes to where it came from, except within SOUND and on PLAY.
     void enterMode(Mode m, int pg) {
         if (!modeHoldsLock(m)) closeLock();
         const bool same = m == mode && (pg < 0 || pg == page);

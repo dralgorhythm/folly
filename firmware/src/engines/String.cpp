@@ -1,6 +1,6 @@
-// The String engine (engines/String.h). Written natively from public techniques: the Karplus-Strong loop as a waveguide
-// with Jaffe and Smith's extensions, a tube as an inverting reflection at half the length, Catmull-Rom reads. Rings'
-// string model (MIT) was read for reference only.
+// Written natively from public techniques: the Karplus-Strong loop as a waveguide with Jaffe and Smith's extensions, a
+// tube as an inverting reflection at half the length, Catmull-Rom reads. Rings' string model (MIT) was read for
+// reference only.
 #include "core/Cold.h"
 #include "engines/String.h"
 
@@ -16,30 +16,30 @@ namespace engines {
 namespace string {
 namespace {
 
-using lean::kCtl;   // samples between idle checks and choices of loop
+using lean::kCtl;   // idle checks and choices of loop move on this grid
 constexpr uint32_t kMask = kLine - 1;
 static_assert((kLine & kMask) == 0, "the line wraps with a mask");
-constexpr float kLevel = 0.5f;   // the pulse's peak at velocity 127: room for a pluck onto a ringing string
-constexpr float kNoiseLevel = 0.25f;   // NOISE 1000: the burst's RMS into the loop
+constexpr float kLevel = 0.5f;   // the peak at velocity 127: room for a pluck onto a ringing string
+constexpr float kNoiseLevel = 0.25f;   // the burst's RMS into the loop at NOISE 1000
 constexpr float kNoiseYield = 0.3f;   // NOISE 1000 takes this off both (3 dB): pulse and burst peak together
-constexpr float kIdle = dsp::kTailEnd * kLevel;   // -60 dB: a whole period under it ends the hit
-constexpr float kGMax = 0.99995f;   // gain a pass: over it a high note at DECAY's top self-oscillates
+constexpr float kIdle = dsp::kTailEnd * kLevel;   // a whole period under it ends the hit
+constexpr float kGMax = 0.99995f;   // gain a pass: over it a high note self-oscillates
 constexpr float kLog2Of1e3 = -9.96578428f;
 constexpr float kMinPeriod = 8.0f;   // samples: the tube's tap still has four points behind it
 constexpr float kMaxPeriod = (float)(kLine - 4);
 constexpr int kFade = 64;   // samples (1.5 ms): taps crossfade to a new pitch
 constexpr float kFlush = 1e-18f;   // added and taken off, zeroes a pulse's smeared edges,
-                                   // which would reach denormals long before the hit ends
-// LET GO 1000: stops the string in 40 ms, its top first
+                                   // which would turn denormal long before the hit ends
+                                   // LET GO 1000: stops the string in 40 ms, its top first
 constexpr float kPawS = 0.04f, kPawOct = 5.5f, kPawLoss = 0.12f;
 constexpr float kPawLands = 0.25f;   // share of the way each control block: 3 ms, no click
-constexpr int kTailHarmonics = 12;   // harmonics weighed one by one; the rest decay at the 13th's rate
+constexpr int kTailHarmonics = 12;   // weighed one by one; the rest decay at the 13th's rate
 
 // One read: ages d+1, d, d-1, d-2 samples, oldest first. The weights carry the fractional delay and the tap's share of
 // the loop (1 - TUBE for the string's, -TUBE for the tube's).
 constexpr int kPoints = 4;
 constexpr int kMaxTaps = 2;   // the string's and the tube's
-constexpr int kBisect = 40;   // tail(): 30 s to under a sample
+constexpr int kBisect = 40;   // 30 s to under a sample
 struct Tap {
     int32_t d;
     float c[kPoints];
@@ -47,9 +47,9 @@ struct Tap {
 
 struct Patch {
     float* line;   // the lane's arena: kLine floats
-    // loss: the filter's outer weight, 0..0.25; tube 0..1; pos 0..1 (middle to bridge)
+    // loss: the filter's outer weight, 0..0.25; pos: middle to bridge
     float baseHz, decayS, loss, tube, pos;
-    float sr, invSr, burstN;   // burstN: samples to -60 dB
+    float sr, invSr, burstN;   // samples to -60 dB
     // LET GO: seconds to -60 dB once the note ends (0: it rings on), and the loss it adds
     float letGoS, letGoLoss;
     wood::Wood box;   // WOOD and BOX
@@ -57,20 +57,20 @@ struct Patch {
     exciter::Patch ex;
 };
 
-// All-zero bytes are an idle voice (the pool zeroes it). With w = hist = 0 no sample is read before this voice wrote
-// it, so the arena never needs clearing.
+// All-zero bytes are idle. With w = hist = 0 no sample is read before this voice wrote it, so the arena never needs
+// clearing.
 struct Voice {
     exciter::State a, b;   // the strike, and its copy a pick delay late, subtracted (the comb)
     Tap tap[kMaxTaps], old[kMaxTaps];   // the loop's reads, and those it crossfades from
-    float gp, gn;   // pulse and burst, velocity included
+    float gp, gn;   // pulse and burst, with velocity
     float vel, hard, pitchMul, place;
     float let0, let1;   // k0 and k1 under LET GO, found at the hit: release() has no patch
     float s1, s2, top;   // the box
     float k0, k1;   // the loss filter's outer and centre weights times the loop gain
     float r1, r2;   // its history
-    uint32_t w, hist;   // the next sample's index; samples written in this voice's life (held at kLine)
+    uint32_t w, hist;   // the next sample's index; samples written in this voice's life (at most kLine)
     int32_t pickWait, period, quiet, fade, ctl;
-    float blockPeak;   // of this control block so far
+    float blockPeak;
     dsp::Level lv;
     uint8_t nt, ont, lane, active, fresh, exciting, slow, let;
     uint8_t points;   // this hit's: Hermite weights read as linear ones, after a shed, make the loop grow
@@ -78,11 +78,10 @@ struct Voice {
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "String patch over the cap");
 static_assert(sizeof(Voice) <= (size_t)cap::kVoiceBytes, "String voice over the cap");
 
-// The loss filter's gain at f cycles a sample: weights p, 1 - 2p, p, so one sample of delay at every f and gain 1 at
-// DC.
+// At f cycles a sample: weights p, 1 - 2p, p, so one sample of delay at every f and gain 1 at DC.
 inline float lossGain(float p, float f) { return 1.0f - 2.0f * p + 2.0f * p * lean::fastSinCycles(f + 0.25f); }
 
-// Samples; f0 in cycles a sample; held where the line and the reads allow.
+// Samples, held where the line and the reads allow; f0 in cycles a sample.
 inline float periodOf(float f0) {
     const float L = f0 > 1e-9f ? 1.0f / f0 : kMaxPeriod;
     return lean::fclamp(L, kMinPeriod, kMaxPeriod);
@@ -133,8 +132,8 @@ inline float combPeak(float w, int32_t P) {
     return (float)P * 2.0f >= w ? 1.0f : lean::fastSinCycles(0.5f * (float)P / w);
 }
 
-// What the loop piles a pulse longer than the period up to, per unit of its area: at most sin(pi P / 2w) / L. The
-// tube's inverted return takes that away: the loop's DC gain is 1 - 2 TUBE.
+// How high the loop piles a pulse longer than the period, per unit of its area: at most sin(pi P / 2w) / L. The tube's
+// inverted return takes that away: the loop's DC gain is 1 - 2 TUBE.
 inline float pileUp(float w, float L, int32_t pick, float tube) {
     const float keep = 1.0f - 2.0f * tube;
     if (keep <= 0.0f) return 0.0f;
@@ -142,8 +141,8 @@ inline float pileUp(float w, float L, int32_t pick, float tube) {
     return keep * lean::fastSinCycles(0.25f * p / w) / L;
 }
 
-// Per unit of velocity: the larger of the comb peak (plus TUBE's return, where it overlaps the comb's copy) and what
-// the loop piles up, so no pluck starts hotter than another. Out of line: flash.
+// Per unit of velocity: the larger of the comb peak (plus TUBE's return, where it overlaps the comb's copy) and the
+// pile-up, so no pluck starts hotter than another. Out of line to save flash.
 __attribute__((noinline)) float pulsePeak(float height, float w, float L, int32_t pick, float tube) {
     const float apart = fabsf((float)pick - 0.5f * L) / w;
     const float unit = height * combPeak(w, pick) * (1.0f + tube * (apart < 1.0f ? 1.0f - apart : 0.0f));
@@ -151,11 +150,11 @@ __attribute__((noinline)) float pulsePeak(float height, float w, float L, int32_
     return piled > unit ? piled : unit;
 }
 
-// D >= 2 samples back.
+// D >= 2 samples.
 Tap tapAt(float D, float mix, int points) {
     Tap t;
     t.d = (int32_t)D;
-    if ((float)t.d < D) ++t.d;   // ceil
+    if ((float)t.d < D) ++t.d;
     const float f = (float)t.d - D;   // from the point of age d toward the newer one
     if (points == 2) {
         t.c[0] = 0.0f;
@@ -187,7 +186,7 @@ int tapsFor(const Patch& P, float L, Tap* out) {
 // compile().
 DBOY_COLD float tailFor(const Patch& P, float L, float w, int32_t pick, const Loop& lp) {
     const float f0 = 1.0f / L;
-    const float unit = 1.57079633f / w * combPeak(w, pick);   // for the exciter's unit-area pulse
+    const float unit = 1.57079633f / w * combPeak(w, pick);
     const float gain = kLevel / unit;
     float amp[kTailHarmonics + 1], rate[kTailHarmonics + 1];
     float sum = 0.0f;
@@ -195,7 +194,7 @@ DBOY_COLD float tailFor(const Patch& P, float L, float w, int32_t pick, const Lo
     for (int k = 1; k <= kTailHarmonics + 1; ++k) {
         const float fk = f0 * (float)k;
         if (fk >= 0.5f) break;
-        rate[n] = harmonicRate(P, lp, L, k);   // log2 per sample
+        rate[n] = harmonicRate(P, lp, L, k);   // log2 a sample
         if (rate[n] == 0.0f) {
             amp[n++] = 0.0f;
             continue;
@@ -222,7 +221,7 @@ DBOY_COLD float tailFor(const Patch& P, float L, float w, int32_t pick, const Lo
     return lo * P.invSr;
 }
 
-int16_t asKnob(const int16_t* v, int i);   // v[i] held to its knob's range
+int16_t asKnob(const int16_t* v, int i);
 
 void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     Patch& P = *static_cast<Patch*>(out);
@@ -245,7 +244,7 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.letGoLoss = kPawLoss * paw;
     P.boxed = v[WOOD] > 0;
     if (P.boxed) {
-        // 3 dB: the bump makes a note under it louder
+        // the bump makes a note under it louder
         const float much = (float)asKnob(v, WOOD) * 0.001f, trim = lean::fastExp2(-0.5f * much);
         // held: out of range its filters never settle
         P.box = wood::of(much, (float)asKnob(v, BOX) * 0.001f, P.invSr);
@@ -261,7 +260,6 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     if (!v.active) memset(&v, 0, sizeof v);   // a re-strike adds to the ringing string
     v.vel = dsp::velGain(ev.vel);
     v.hard = dsp::hardOf(ev.vel);
-    // detune: cents
     v.pitchMul = ev.note >= 0 || ev.detune
         ? lean::fastExp2(((float)(ev.note >= 0 ? ev.note - 60 : 0) + (float)ev.detune * 0.01f) * (1.0f / 12.0f))
         : 1.0f;
@@ -270,7 +268,7 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     v.let = 0;
     v.lv = dsp::Level{};   // reads at least the velocity until measured
     v.active = 1;
-    v.fresh = 1;   // render() sets the loop: only it has the listens
+    v.fresh = 1;   // only render() has the listens
 }
 
 void release(void* voice) { static_cast<Voice*>(voice)->let = 1; }   // LET GO; without it DECAY ends the hit
@@ -289,11 +287,10 @@ inline bool sameTaps(const Tap* a, int na, const Tap* b, int nb) {
 
 // Reads the listens, once a hit.
 void strike(Voice& v, const Patch& P, const ModIn& mod) {
-    const float decayS = P.decayS * lean::fastExp2(2.0f * mod.listen[0]);   // x4 to /4
-    // +-the whole range
+    const float decayS = P.decayS * lean::fastExp2(2.0f * mod.listen[0]);
     const float pos = lean::fclamp(P.pos + mod.listen[1] + P.ex.scatter * v.place, 0.0f, 1.0f);
-    const float L = periodOf(P.baseHz * v.pitchMul * lean::fastExp2(mod.listen[3]) * P.invSr);   // +-1 octave
-    exciter::strike(v.a, P.ex, v.hard, mod.listen[2], mod.listen[4], v.lane);   // +-the whole range
+    const float L = periodOf(P.baseHz * v.pitchMul * lean::fastExp2(mod.listen[3]) * P.invSr);
+    exciter::strike(v.a, P.ex, v.hard, mod.listen[2], mod.listen[4], v.lane);
     if (P.ex.rise > 0.0f) exciter::rub(v.a, P.ex, L, decayS);
     v.b = v.a;
     v.pickWait = pickOf(pos, L);
@@ -303,12 +300,11 @@ void strike(Voice& v, const Patch& P, const ModIn& mod) {
     const float even = sqrtf(exciter::strikeWidth(P.ex, dsp::hardOf(100.0f), mod.listen[2], P.sr) * v.a.invW);
     const float key = lean::fastExp2(keyGain(lean::fastLog2(v.pitchMul) + mod.listen[3]));
     v.gp = v.vel * even * key * kLevel * yield / pulsePeak(v.a.height, v.a.w, L, v.pickWait, P.tube);
-    // White noise in [-1, 1) has a variance of 1/3. A burst longer than a period builds up in the loop, so it is turned
-    // down.
+    // White noise has a variance of 1/3. A burst longer than a period builds up in the loop, so it is turned down.
     const float lpA = v.a.lpA > 1e-6f ? v.a.lpA : 1e-6f;
     const float rms = exciter::kNoiseGain *
         sqrtf(lpA / (3.0f * (2.0f - lpA)) * (P.ex.thin > 0.0f ? exciter::thinned(P.ex.thin, lpA) : 1.0f));
-    const float burstLen = P.burstN * (1.0f / 13.8f);   // energy length: a power time constant of burstN/13.8
+    const float burstLen = P.burstN * (1.0f / 13.8f);   // its energy's length
     v.gn = v.vel * key * yield * kNoiseLevel / rms * (burstLen > L ? sqrtf(L / burstLen) : 1.0f);
     v.exciting = 1;
     Tap t[kMaxTaps];
@@ -368,7 +364,7 @@ inline float readChecked(const float* line, const Tap& t, uint32_t w, uint32_t h
     return r;
 }
 
-// The settled loop, excited by x (or null), added into y.
+// x null: no excitation. Adds into y.
 template <int kTaps, int kPoints>
 void loop(Voice& v, float* line, const float* x, float* y, int m, float& peak) {
     const float k0 = v.k0, k1 = v.k1;
@@ -401,7 +397,7 @@ void loop(Voice& v, float* line, const float* x, float* y, int m, float& peak) {
     peak = pk;
 }
 
-// The same with readChecked and the crossfade: a hit's first period, and 1.5 ms after a new pitch.
+// With readChecked and the crossfade: a hit's first period, and 1.5 ms after a new pitch.
 void loopSlow(Voice& v, float* line, const float* x, float* y, int m, float& peak) {
     float r1 = v.r1, r2 = v.r2, pk = peak;
     uint32_t w = v.w, hist = v.hist;
@@ -431,7 +427,7 @@ void loopSlow(Voice& v, float* line, const float* x, float* y, int m, float& pea
     peak = pk;
 }
 
-// WOOD and BOX, in place. Returns the loudest.
+// In place. Returns the loudest.
 float box(Voice& v, const wood::Wood& b, float* y, int m) {
     const wood::Biquad q = b.bump;
     float s1 = v.s1, s2 = v.s2, top = v.top, pk = 0.0f;
@@ -458,7 +454,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
         if (!P.line) {
             memset(&v, 0, sizeof v);
             continue;
-        }   // no arena: silent
+        }
         if (v.fresh) {
             v.fresh = 0;
             strike(v, P, mod);
@@ -467,7 +463,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
         while (i < n) {
             if (v.ctl == 0) {   // on this grid, so segment sizes never move a sample
                 if (v.exciting && !exciter::active(v.a) && v.pickWait == 0 && !exciter::active(v.b)) v.exciting = 0;
-                // a whole period under kIdle: the line holds nothing louder
+                // the line holds nothing louder
                 v.quiet = v.blockPeak < kIdle && !v.exciting ? v.quiet + kCtl : 0;
                 v.blockPeak = 0.0f;
                 if (v.quiet > v.period && v.fade == 0) {
@@ -517,7 +513,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             v.lv.add(pk, m);
             for (int j = 0; j < m; ++j) l[i + j] += y[j];
             if (r)
-                for (int j = 0; j < m; ++j) r[i + j] += y[j];   // kMono, for a stereo caller
+                for (int j = 0; j < m; ++j) r[i + j] += y[j];
             v.ctl -= m;
             i += m;
         }
@@ -527,18 +523,16 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
     return alive;
 }
 
-// Voice units (1 u = one plain lean voice), fitted to the M7's instructions (tests/qemu/costs.cpp), re-struck every
-// 16th.
+// Voice units (1 u = one plain lean voice), re-struck every 16th (tests/qemu/costs.cpp).
 DBOY_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const bool two = P.taps > 1 && P.tube > 0.0f && P.tube < 1.0f;
-    // 40 ms lasts a 16th with its tail
     const float burst = P.ex.noise > 0.0f ? lean::fclamp(P.burstN * P.invSr * 25.0f, 0.0f, 1.0f) : 0.0f;
     return 0.32f + (two ? 0.15f : 0.0f) + (P.points == 4 ? 0.06f : 0.0f) + (P.ex.rise > 0.0f ? 0.2f : 0.375f * burst) +
         (P.ex.bounce > 0.0f ? 0.1f : 0.0f) + (P.boxed ? 0.11f : 0.0f);
 }
 
-// Rung 0: one tap (TUBE snaps to its nearer end). Rung 1: linear reads. Both take hold at the next hit.
+// Rung 0: one tap. Rung 1: linear reads. Both from the next hit on.
 void shed(void* patch, uint16_t mask) {
     Patch& P = *static_cast<Patch*>(patch);
     if (mask & 1u) P.taps = 1;
@@ -588,7 +582,7 @@ const char* needs(const int16_t* v, int p) {
 
 }   // namespace
 
-// The presets the kernel bounds pin (tests/engines/test_string.cpp).
+// The kernel tests use these presets (tests/engines/test_string.cpp).
 //              HARD NOISE BURST VELH | TUNE DECAY DAMP  POS  TUBE
 const Preset kPresets[] = {
     {"PLUCK", {700, 80, 4, 300, 570, 1800, 450, 650, 0}},

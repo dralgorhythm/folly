@@ -12,8 +12,7 @@ namespace {
 constexpr int kHalf = kSamples / 2, kQuarter = kSamples / 4;
 constexpr double kTurn = 6.283185307179586;
 
-// Half a turn of a sine in 16 bits, a whole turn being kSamples steps, out of two tables: the quarter turn written out
-// is a KB of flash.
+// Half a turn of a sine in 16 bits (a whole turn: kSamples steps) out of two small tables.
 constexpr int kFine = 16, kCoarse = kQuarter / kFine;
 struct Sines {
     // 32767 with 15 bits below the point; 1 with 30
@@ -73,7 +72,7 @@ int transform(Pair* z, int peak) {
     }
     int halved = 0;
     for (int len = 1; len < kHalf; len <<= 1) {
-        constexpr int kGrows = 13500;   // a pass makes a value up to 2.42 times as large
+        constexpr int kGrows = 13500;
         const int down = peak > 2 * kGrows ? 2 : peak > kGrows ? 1 : 0;
         halved += down;
         peak = 0;
@@ -131,8 +130,8 @@ void of(const int16_t* ring, int head, uint8_t out[kPitches]) {
     while (peak << up < 8192) ++up;   // quiet sounds keep their bits
     Pair* const z = reinterpret_cast<Pair*>(&gColumns);
     int most = 0;
-    for (int i = 0; i < kSamples; i += 2) {   // one step of the window for two samples
-        // in softly over the first half, out at once: what just sounded counts most
+    for (int i = 0; i < kSamples; i += 2) {
+        // fades in over the first half, out at once: what just sounded counts most
         const int w = sine(i / 2), square = (w * w) >> 15;
         const auto heard = [&](int at) {
             const int ramp = at < kHalf ? 6554 + 26213 * at / kHalf : 32767;
@@ -144,7 +143,7 @@ void of(const int16_t* ring, int head, uint8_t out[kPitches]) {
         z[i / 2] = {heard(i), heard(i + 1)};
     }
     const int halved = transform(z, most);
-    // full scale: a sine of 32768 comes out as kSamples / 4 times it, by the window
+    // a full-scale sine comes out as kSamples / 4 times it, by the window
     const float scale = 2.0f * (float)(1 << halved) / ((float)(1 << up) * 32768.0f * (float)(kSamples / 4)),
                 power = scale * scale;
     constexpr float kStep = kRate / (float)kSamples;
@@ -155,7 +154,7 @@ void of(const int16_t* ring, int head, uint8_t out[kPitches]) {
         int lo = (int)ceilf(edge), hi = (int)ceilf(next);
         hi = hi < kHalf ? hi : kHalf;
         float p = 0.0f;
-        if (hi - lo > 1) {   // several steps under one pitch: the loudest
+        if (hi - lo > 1) {
             for (int k = lo; k < hi; ++k)
                 if (const float q = powerAt(z, k); q > p) p = q;
         } else {   // the lows: between two steps

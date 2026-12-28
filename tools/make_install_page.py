@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
-"""Writes web/www/install.html from docs/INSTALL.txt, so the page and the instructions in the download cannot say different things.
+"""Writes web/www/install.html from docs/INSTALL.txt.
     make_install_page.py             write the page
-    make_install_page.py --before-release FILE   write FILE, the page for while this version is not out: it offers no download (tools/make_site_zip.sh)
-    make_install_page.py --check     write nothing; fail if the page is not what the text makes, or if a page calls this release a beta (tools/check_all.sh)"""
+    make_install_page.py --before-release FILE   write FILE, the page without a download, for before this version is out
+                                                 (tools/make_site_zip.sh)
+    make_install_page.py --check     exit 1 if the page is stale, or if a page calls this release a beta
+"""
 import glob, html, json, os, re, subprocess, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 read = lambda name: open(os.path.join(ROOT, name), encoding="utf-8").read()
 VERSION = read("docs/VERSION.txt").strip()
 REPO = "https://github.com/dralgorhythm/folly"
-RELEASE = f"{REPO}/releases/download/v{VERSION}"   # the tag docs/RELEASE.md makes; the site holds no copy of the zip
+RELEASE = f"{REPO}/releases/download/v{VERSION}"  # the tag docs/RELEASE.md makes
 ZIP = f"{RELEASE}/folly-{VERSION}-install.zip"
-SOURCE = f"{REPO}/tree/v{VERSION}"   # the GPL: the source of this very version, beside its download
+SOURCE = f"{REPO}/tree/v{VERSION}"  # the GPL: this very version's source, beside its download
 text = read("docs/INSTALL.txt").replace("@VERSION@", VERSION).replace("@FILE@", VERSION.replace(".", "_"))
 blocks = [b.strip("\n") for b in re.split(r"\n\s*\n", text) if b.strip()]
-blocks.pop(0)   # the title: the page has its own
+blocks.pop(0)  # the title: the page has its own
 
 out, opened = [], False
 
@@ -44,7 +46,7 @@ for b in blocks:
         out.append("    <p>%s</p>" % html.escape(" ".join(lines)))
 close()
 
-# the start page's three drawings of the job (web/guide/draw.mjs)
+# the start page's three drawings of the job
 SHOWN = {"i-copy": "Copy the card", "i-put": "Add two things", "i-on": "Switch on"}
 drawn = subprocess.run(["node", "--input-type=module", "-e", f'import D from "./web/guide/draw.mjs"; console.log(JSON.stringify({json.dumps(list(SHOWN))}.map((n) => D[n]())))'],
                        cwd=ROOT, capture_output=True, text=True)
@@ -95,7 +97,7 @@ if "--check" not in sys.argv:
     sys.exit(print(PAGE))
 wrong = [] if read(PAGE) == page else [f"{PAGE} is not what docs/INSTALL.txt makes: tools/make_install_page.py"]
 said = ["README.md", "docs/INSTALL.txt", "docs/RELEASE.md"] + [os.path.relpath(f, ROOT) for d in ("web/guide/*", "web/manual/*.*", "web/www/install.html", "web/www/online.html", "web/www/*.js") for f in glob.glob(os.path.join(ROOT, d))]
-for name in said:   # (the pages that are made are left to what makes them; Nemesis had betas, and the lines that credit it say so)
+for name in said:  # not the generated pages; Nemesis had betas, and the lines that credit it say so
     wrong += [f"{name}:{n}: calls this release a beta" for n, line in enumerate(read(name).split("\n"), 1) if re.search(r"\bbeta", line, re.I) and "Nemesis" not in line]
 for w in wrong:
     print(f"FAILED: install page: {w}")

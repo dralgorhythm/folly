@@ -23,7 +23,6 @@ constexpr int kCatW = 32, kCatH = 36, kCatsAt = 106, kCatEach = 34, kCatDown = 3
 enum Ink : uint8_t { CLEAR, SK0, SK1, SK2, SUN, M0, M1, G0, G1, G2, F0, F1, F2, F3, VEST, INK, kInks };
 static_assert(kInks == kBackdropColours, "the game has a colour for each");
 
-// BITS: by hand, so that Fern stands off the sky and the ground in each
 constexpr uint32_t kColours[kSteps][kInks] = {
     {0, 0x3c3c78, 0x7c5c9c, 0xe89c88, 0xffe0a0, 0x504880, 0x6c5c98, 0x1c4048, 0x2c6450, 0x6c9c58, 0xb04c1c, 0xe07c30,
      0xf8bc6c, 0x702c1c, 0x38b0a4, 0x18101c},
@@ -108,7 +107,7 @@ void game(const Sheet& to, const Backdrop& cast, const int8_t* tops, uint32_t sc
 void fern(const Sheet& to, const Backdrop& cast, int pose, int foot, int x0, int x1, int size) {
     const Figure& f = kFern[pose];
     for (int by = 0; by < f.h; by += size)
-        for (int bx = 0; bx < f.w; bx += size) {   // from her feet up, each the colour most of it has
+        for (int bx = 0; bx < f.w; bx += size) {
             if (kFernX + bx >= x1 || kFernX + bx + size <= x0) continue;
             uint8_t n[kInks] = {};
             int on = 0;
@@ -148,8 +147,7 @@ void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& he
     go(s.lean, to.lean);
     go(s.grain, to.grain);
 
-    // the ground: the lane's loudness comes in at the right, and rises under what has just come in, so a hit is a hill
-    // and not a wall
+    // the lane's loudness comes in at the right, and the ground rises under what has just come in: a hit is a hill
     float db = -90.0f;
     for (int i = 0; i < 2 * Heard::kSpan; ++i) db = fmaxf(db, heard.now(i));
     s.whole = opened ? -30.0f : fmaxf(fmaxf(db, s.whole - 0.02f * frames), -44.0f);
@@ -183,7 +181,6 @@ void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& he
         const float top = 88.0f - 34.0f * (float)sum * (1.0f / (255.0f * (2 * kReach + 1)));
         tops[x] = (int8_t)nearest(top + (float)(kSH - 5 - top) * s.cut);
     }
-    // Fern: she jumps on a hit once she is down
     if (s.jump <= 0.0f && moves.past[0] < 90u && moves.running) s.rises = 3.1f;
     s.jump += s.rises * frames;
     s.rises -= 0.72f * frames;
@@ -193,7 +190,6 @@ void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& he
     const int ground = nearest((float)under * (1.0f / 30.0f)) + 3, foot = ground - nearest(s.jump),
               pose = (int)(moves.runMs / 100u % 4u);
 
-    // the crushed part from the left, the next size of block over it from the left again, then the clean part
     const Sheet sheet{px};
     const int wet = nearest((float)kSW * s.wet);
     if (cast) {
@@ -213,7 +209,6 @@ void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& he
     const float step = s.coarse * (float)(kSteps - 1) * 0.9999f;
     const int k = (int)step;
     for (int i = 0; i < kInks; ++i) {
-        // while there are colours enough, her vest is the lane's
         const auto own = [&](int row) { return i == VEST && row < 4 ? lane : kColours[row][i]; };
         uint32_t c = mix(own(k + 1), own(k), nearest(255.0f * (step - (float)k)));
         c = mix(0x54486c, c, nearest(100.0f * s.dull));   // TONE
@@ -230,8 +225,8 @@ void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& he
     gCrushed.h = kSH + 1;
     gCrushed.art = kPx;
     gCrushed.live = true;
-    ++gCrushed.hash;   // another picture
-    // DRIVE: light runs to the right out of the sun, the clouds and the flowers
+    ++gCrushed.hash;
+    // DRIVE: light runs to the right out of whatever is bright
     if (const int runs = nearest(26.0f * s.drive)) {
         constexpr int kRows = 5, kMid = 2;   // the row at hand and two on each side, as they were
         uint8_t* const was = gColumns.pick;
@@ -271,7 +266,6 @@ void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& he
             }
         }
     }
-    // COMPAND: a hit brings snow into the dark parts
     if (const uint32_t many = (uint32_t)nearest(76.0f * s.grain * (0.2f + 0.8f * s.loud))) {
         uint32_t dice = moves.runMs / 90u * 2654435761u + 1u;   // Knuth's
         for (int y = 0; y < kSH; ++y)
@@ -299,7 +293,7 @@ void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& he
         for (int x = 0; x < c.in; ++x)
             for (int y = c.down; y < kSH; y += kSH - 1 - 2 * c.down)
                 sheet.put(x, y, CLEAR), sheet.put(kSW - 1 - x, y, CLEAR);
-    // the sheet's keys (gfx/Cast.h): see-through, and the two a figure is given: they get their own colours again
+    // the sheet's keys (gfx/Cast.h): see-through, and the two a figure is given
     px[0] = CLEAR | VEST << 4;
     px[1] = SUN | CLEAR << 4;
     uint16_t was[kInks];
@@ -319,7 +313,7 @@ void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& he
             cv.figure((kSX + wet) * kPx, kSY * kPx, kSW - wet, kSH, gClean, wet, 1, full(gClean.pal[VEST]),
                       full(gClean.pal[SUN]));
     }
-    if (wet > 0 && wet < kSW)   // where the two meet, a soft bar
+    if (wet > 0 && wet < kSW)
         for (int i = 3; i > 0; --i) {
             const int x0 = wet - 2 * i > 0 ? wet - 2 * i : 0, x1 = wet + 2 * i < kSW ? wet + 2 * i : kSW;
             cv.fill((kSX + x0) * kPx, (kSY + 3) * kPx, (x1 - x0) * kPx, (kSH - 6) * kPx, 0xe6d6dc, 60);
@@ -345,7 +339,7 @@ void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& he
     for (const auto& knob : kKnobs) {
         const float turn = (-225.0f + 270.0f * (&knob == kKnobs ? s.coarse : s.rate)) * (kPi / 180.0f), cx = cosf(turn),
                     sy = sinf(turn);
-        for (int i = 0; i < 6; ++i)   // its mark
+        for (int i = 0; i < 6; ++i)
             cv.fill(nearest(((float)knob.x + (1.2f + 0.8f * (float)i) * cx) * kPx) - kPx,
                     nearest(((float)knob.y + (1.2f + 0.8f * (float)i) * sy) * kPx) - kPx, 2 * kPx, 2 * kPx, 0x1a1216);
     }

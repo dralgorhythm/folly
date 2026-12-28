@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""PUMP's place: a field of sunflowers in the last hour of the day, on MIX's stage. python3 sun_field.py OUT.png CAST.png, then tools/bake_backdrop.py
-each of them to tests/board/backdrops/sunfield.nbd and sunfield_cast.nbd. What stands still is here: sky, hills, the field and the theatre's
-curtain. The sun, the stems and the shadows move, so firmware/src/gfx/scenes/SunField.cpp draws them; the faces of the flowers come from the cast's
-sheet, turned by TURN a picture, and Milo sits among them. The sun is at the right, and all is lit from there."""
+"""PUMP's place: a field of sunflowers in the last hour of the day, on MIX's stage. python3 sun_field.py OUT.png
+CAST.png, then tools/bake_backdrop.py each to tests/board/backdrops/sunfield.nbd and sunfield_cast.nbd.
+firmware/src/gfx/scenes/SunField.cpp draws the sun, the stems and the shadows; the flowers' faces are the cast's, turned
+by TURN a picture, and Milo sits among them. The sun is at the right.
+"""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
 from cast import *; import pets
 from paper_theatre import curtain
 PAL = [0x34506c, 0x64748c, 0xb4887c, 0xf0b478, 0x7c6c84, 0x54506c, 0xe8b040, 0xa8742c, 0x586c38, 0x3c5434, 0x243828, 0x182420, 0x5a5a5a, 0x7a7a7a, 0x3a3a3a, 0xf4c868]
 SKY0, SKY1, SKY2, SKY3, FAR, HILL, GOLD, GOLD2, GRASS, LOW, DEEP, DARK, CLOTH, LITC, SHADEC, HEM = range(16)
 BIG, SMALL = 50, 26                      # the two faces' windows
-BIGS, TURN = 17, 2.3                     # how many of the big one, and how far the last has bowed
-FACES = [0x3c2028, 0x74402c, 0xa8683c]   # a face's middle: its seeds, its brown, the side that looks at the sun
+BIGS, TURN = 17, 2.3  # how many of the big one, and how far the last has bowed
+FACES = [0x3c2028, 0x74402c, 0xa8683c]  # a face's middle: its seeds, its brown, its sunny side
 def paint():
     p = Pic(PAL); R = np.random.RandomState(4); x = np.arange(W); p.a[:] = SKY0
     for y0, c in ((38, SKY1), (58, SKY2), (78, SKY3)):
@@ -18,13 +19,14 @@ def paint():
         p.m(p.yy >= y0 + 6, c)
     for y, x0, n, c in ((52, 40, 66, SKY2), (54, 70, 30, SKY2), (73, 20, 74, SKY3), (75, 58, 60, SKY3), (71, 262, 40, SKY3)): p.rect(x0, y, x0 + n, y + 1, c)
     p.m(p.ridge(np.round(99 - 6 * np.sin(x / 46.) - 3 * np.sin(x / 17.))), FAR); y = np.round(106 - 3 * np.sin(x / 30. + 2) - 1.5 * np.sin(x / 12.)); p.m(p.ridge(y), HILL)
-    # the field behind them: rows of heads to the hills, a thin line far away and heads one by one near by
+    # the field behind them: rows of heads to the hills
     p.rect(0, 110, W, 126, LOW); p.rect(0, 110, W, 111, GOLD2)
-    for y, n, wide, h in ((112, 26, 4, 1), (115, 17, 7, 1), (118, 12, 11, 2), (122, 8, 15, 2)):   # in clumps, smaller toward the hills
+    # in clumps, smaller toward the hills
+    for y, n, wide, h in ((112, 26, 4, 1), (115, 17, 7, 1), (118, 12, 11, 2), (122, 8, 15, 2)):
         for k in range(n):
             u = int((k + R.rand() * .7) * W / n)
             for q in range(max(2, wide // 3)): a, b = u + int(R.randint(0, wide)), y + int(R.randint(0, h + 1)); p.rect(a, b, a + h + 1, b + h, GOLD2); p.rect(a + h, b, a + h + 1, b + 1, GOLD)
-    # the ground they stand on, plain, so that their shadows read; and the dark before it
+    # the ground, plain, so that their shadows read; and the dark before it
     p.rect(0, 125, W, 150, GRASS)
     for k in range(3): p.dither((p.yy >= 125 + k) & (p.yy < 126 + k), LOW, 3 - k)
     for _ in range(46): u, y = R.randint(12, 306), R.randint(129, 145); p.rect(u, y, u + R.randint(3, 8), y + 1, LOW)
@@ -35,8 +37,8 @@ def paint():
     curtain(p, CLOTH, LITC, SHADEC, HEM)
     return p
 def face(s, x0, y0, n, R, turn, big):
-    """a face whose stem points `turn` radians from upright to the left. The further it has bowed, the flatter it is seen. Two rows of petals, the
-    back one in the shade; the front one lit where it looks at the sun; a dark line round all of it"""
+    """A face whose stem points `turn` radians from upright to the left; the further it has bowed, the flatter it is
+    seen. Two rows of petals, the back one in shade, the front one lit toward the sun, in a dark outline."""
     ux, uy = -np.sin(turn), -np.cos(turn); sq = 1 - .42 * min(1, turn / 2.1); gx, gy = s.xx + .5 - x0 - n / 2, s.yy + .5 - y0 - n / 2
     a, b = (gx * ux + gy * uy) / sq, -gx * uy + gy * ux; rr = np.hypot(a, b); aa = np.arctan2(a, b); k = 13 if big else 9; inside = (s.xx >= x0) & (s.xx < x0 + n) & (s.yy >= y0) & (s.yy < y0 + n)
     petal = lambda off, out: inside & (rr < R * (.62 + (out - .62) * np.abs(np.cos(aa * k / 2. + off * np.pi / 2)) ** .55))

@@ -41,7 +41,7 @@ static const char* const kLoopCurves[] = {"LINEAR", "EQ POWER", "LOG", "MATCH"};
 #define P(n, v, lo, hi, u) {n, lo, hi, v, nullptr, Unit::u}
 #define L(n, v, lo, hi, l) {n, lo, hi, v, l, Unit::Plain}
 #define NONE {"-", 0, 0, 0, nullptr, Unit::Plain}
-// gone from the panel, its slot is in the files: the range keeps older files valid
+// gone from the panel, but files have its slot: the range keeps old ones valid
 #define RETIRED {"-", 0, 127, 0, nullptr, Unit::Plain}
 
 static constexpr PageDef kPages[PG_COUNT] = {
@@ -138,7 +138,6 @@ const SamplerKnob& samplerKnob(int index) { return kSamplerKnobs.at[index]; }
 
 const char* pageKey(int page) { return kPageKeys[page]; }
 
-// 128 values from a table (tools/gen_param_curves.py), the rest from the formula.
 #include "app/ParamCurves.inc"
 // out of range only: float keeps double libm out of the link
 double cutHz(int v) { return (unsigned)v < 128u ? kCutHz[v] : 30.0f * powf(16000.0f / 30.0f, v / 127.0f); }
@@ -202,14 +201,14 @@ void formatParam(Text& out, int page, int param, int v, const SampleLib* lib) {
     else out.num(v);
 }
 
-// The engines' own presets: id kPresetBuiltinFirst + the row. Append only: a project stores the id.
+// The engines' own presets: id kPresetBuiltinFirst + the row. Append only: projects store the id.
 namespace {
 struct EnginePreset {
     UnitId engine;
     Role role;
     uint8_t loud;   // COLOUR LOUD, measured with its trim
     const char* const* name;   // pointers, so this table is constant data
-    const int16_t* v;   // nParams of them
+    const int16_t* v;
     int16_t trim;   // 0.1 dB (tools/card_levels.py)
     uint8_t place[2];   // tools/sound_places.py
 };
@@ -231,7 +230,6 @@ const EnginePreset kEnginePresets[] = {
     ROW(metal, Metal, 2, Ride, -250, 207, 188, 23),
     ROW(metal, Metal, 3, Perc, -205, 126, 130, 17),
     ROW(metal, Metal, 4, Perc, -190, 150, 192, 23),   // BELL
-    // BELL BASS PLUCK CHORD
     ROW(fm, Fm, 0, Lead, -245, 178, 197, 15),
     ROW(fm, Fm, 1, Bass, -35, 52, 95, 14),
     ROW(fm, Fm, 2, Lead, -185, 155, 127, 14),
@@ -262,7 +260,7 @@ const EnginePreset kEnginePresets[] = {
 constexpr int kEngineRows = (int)(sizeof kEnginePresets / sizeof kEnginePresets[0]);
 static_assert(kEngineRows <= kPresetBuiltins, "the built-in block is full");
 
-// For each engine, by role, its nearest own preset and the trim on the role's phrase, 0.1 dB (tools/card_levels.py).
+// For each engine, by role, its nearest own preset and the trim on the role's phrase, 0.1 dB (tools/card_levels.py)
 struct Starts {
     static constexpr int kTrim = 5;   // the tool's step, so a trim fits a byte
     UnitId engine;
@@ -298,13 +296,13 @@ bool builtin(int id) { return builtinRow(id) != nullptr; }
 
 static PresetInfo* gList = nullptr;
 static int gListN = 0, gListCap = 0;
-static int gSplit = 0;   // where the player's begin on it
+static int gSplit = 0;   // the first of the player's
 static uint32_t gStamp = 0;
 static void listChanged();
 static PresetStorage* gStorage = nullptr;
 
-// Presets read from their files. Only the main loop fills this. The audio interrupt reads one presetLoad has just made
-// the most recently used: replacing it takes kPresetCache other loads, none of which can come in between.
+// Presets read from their files; only the main loop fills this. The audio interrupt reads the one presetLoad has just
+// used: replacing it takes kPresetCache other loads, and none can come in between.
 constexpr int kPresetCache = 16;
 static struct CacheSlot {
     PresetRecord rec;
@@ -336,8 +334,8 @@ static void cacheClear() {
     gCacheTick = 0;
 }
 
-// The least recently used slot, or the preset's own. It is emptied before it is rewritten, so the audio interrupt never
-// reads a half-written one.
+// The preset's own slot, or the least recently used. Emptied before it is rewritten, so the audio interrupt never reads
+// a half-written one.
 static void cacheStore(const PresetRecord& rec) {
     CacheSlot* victim = cacheFind(rec.id);
     if (!victim) {
@@ -378,7 +376,6 @@ void presetsForget() {
     cacheClear();
 }
 
-// The list: the factory's, the engines' own, the player's.
 static int listSplit() {
     int lo = 0, hi = gListN;
     while (lo < hi) {
@@ -467,7 +464,7 @@ bool engineStart(UnitId engine, uint8_t role, int16_t params[cap::kSoundParams],
     for (const Starts& s : kStarts)
         if (s.engine == engine) from = &s;
     if (!d || !from) return false;
-    // no role: one note, as a lead's middle
+    // no role: one note, in a lead's middle
     const int at = soundRoleIndex(isSoundRole(role) ? role : (int)Role::Lead);
     const int row = from->row[at];
     const int16_t* v = engines::prism::kPresets[row].v;
@@ -503,7 +500,7 @@ const char* soundName(UnitId engine, int preset, int role) {
 
 bool presetReady(int id) { return builtin(id) || (id >= 0 && cacheFind(id) != nullptr); }
 
-// At each load: a card put back moves the numbers.
+// At each load: a card put back moves the numbers
 static void findSample(PresetRecord& rec) {
     const SampleLib* lib = rec.sample[0] ? sampleLib() : nullptr;
     rec.sampleAt = (int16_t)(lib ? lib->find(rec.sample) : -1);
@@ -540,15 +537,14 @@ bool presetLoad(int id) {
 
 static bool isPrsName(const char* name) {
     const size_t n = strlen(name);
-    // not ._hidden
     return n >= 4 && name[0] != '.' && name[n - 4] == '.' && (name[n - 3] | 32) == 'p' && (name[n - 2] | 32) == 'r' &&
         (name[n - 1] | 32) == 's';
 }
 struct OpenCtx {
     PresetStorage* st;
     uint32_t fp;
-    int files;   // .PRS files the first listing saw
-    int seen;   // and the second (reading) pass
+    int files;
+    int seen;   // by the second, which reads them
     int ignored;   // damaged, invalid, a duplicate id, no room
     int ioErrors;   // the index is then not written
 };
@@ -558,8 +554,8 @@ static void stampFile(void* p, const char* name, uint32_t size, uint32_t stamp) 
     ++c.files;
     c.fp += presetFileStamp(name, size, stamp);
 }
-// In presetOrder. A taken id stays with the file of the smaller name (`force`: the new one replaces it); on a full list
-// the last goes: so the same files are kept whatever order the folder lists them in. 0 not added, 1 added, 2 added and
+// In presetOrder. A taken id stays with the file of the smaller name (`force`: the new one replaces it), and a full
+// list drops its last, so the folder's order never decides which files are kept. 0 not added, 1 added, 2 added and
 // another left out.
 static int listAdd(const PresetRecord& r, const char* file, bool force) {
     PresetInfo x;
@@ -616,7 +612,7 @@ static void readOneFile(void* p, const char* name, uint32_t size, uint32_t) {
     else if (r == 2) ++c.ignored;
 }
 
-// 8 entries a piece, one open for all: an open searches the folder.
+// 8 entries a piece, one buffer for all: opening a file searches the folder
 constexpr size_t kIndexChunk = 8 * kPresetIndexEntry;
 struct IndexReader {
     PresetStorage& st;
@@ -679,7 +675,7 @@ static bool writeIndexFile(PresetStorage& st, uint32_t fp) {
     const bool ended = st.endIndex();
     return w.ok && ended;
 }
-// The list's size is in it: a smaller list's index is no good for a larger one.
+// Holds the list's capacity: a smaller list's index is no good for a larger one.
 static uint32_t folderFingerprint(PresetStorage& st, bool& ok, int* files) {
     OpenCtx c = {&st, 0, 0, 0, 0, 0};
     ok = st.list(stampFile, &c);
@@ -697,7 +693,7 @@ PresetOpen presetsOpen(PresetStorage& st) {
     bool listed = false;
     int files = 0;
     const uint32_t fp = folderFingerprint(st, listed, &files);
-    if (!listed) return res;   // no answer: the built-in ones only
+    if (!listed) return res;
     gStorage = &st;
     bool good = false;
     size_t total = 0;
@@ -736,8 +732,7 @@ PresetOpen presetsOpen(PresetStorage& st) {
     res.ignored = c.ignored;
     res.count = gListN;
     res.readErrors = c.ioErrors + (listedAgain && c.seen == c.files ? 0 : 1);
-    // Not when files failed or the folder changed under the pass: the index would match the folder and lack those
-    // presets.
+    // Not when files failed or the folder changed meanwhile: the index would match the folder and lack those presets.
     res.wrote = res.readErrors == 0 && writeIndexFile(st, fp);
     gIndexWanted = res.readErrors == 0 && !res.wrote;
     gIndexPrint = fp;
@@ -749,7 +744,7 @@ void presetsWriteIndex() {
     if (gIndexWanted && gStorage && writeIndexFile(*gStorage, gIndexPrint)) gIndexWanted = false;
 }
 
-// After the player's largest, so a deleted preset's is not handed out again; at the top, the first free one.
+// One past the player's largest, so a deleted id is not reused; at the top, the first free one.
 int presetNextId() {
     if (!gStorage || !gList || gListN >= gListCap) return -1;
     int id = gListN && presetOwner(gList[gListN - 1].id) == PresetOwner::Player ? gList[gListN - 1].id + 1
@@ -772,7 +767,6 @@ PresetSave presetSave(PresetRecord& rec, int overwriteId, int& idOut) {
     int id;
     char oldFile[kPresetFileMax + 1] = {0};
     if (overwriteId >= 0) {
-        // an update replaces the library's
         const int k = presetOwner(overwriteId) != PresetOwner::Player ? -1 : listFind(overwriteId);
         if (k < 0) return PresetSave::Missing;
         id = overwriteId;
@@ -797,7 +791,7 @@ PresetSave presetSave(PresetRecord& rec, int overwriteId, int& idOut) {
     if (k0 >= 0) before = gList[k0];
     listAdd(rec, file, true);
     cacheDrop(id);
-    // No new index when nothing listed changed: the fingerprint is the same, unless the size moved.
+    // Nothing listed changed: the fingerprint is the same, unless the size moved.
     if (k0 < 0 || resized || memcmp(&before, &gList[listFind(id)], sizeof(PresetInfo)) != 0) { indexFollows(); }
     idOut = id;
     return PresetSave::Ok;
@@ -808,7 +802,6 @@ bool applyPresetFx(FxSettings& fx, int part, int id, int16_t sends[kSends], uint
     const CacheSlot* s = builtin(id) ? nullptr : cacheFind(id);
     if (!builtin(id) && !s) return false;   // not read yet: nothing changes
     for (int k = 0; k < kSends; ++k) sends[k] = 0;
-    // an amp OFF, its knobs at their defaults
     for (int k = 0; k < kFxParams; ++k) fx.amp[part][k] = (int16_t)fxDefault(FX_AMP, k);
     if (!s) return true;
     const PresetRecord& r = s->rec;
@@ -834,14 +827,14 @@ bool applyPresetSound(UnitId engine, int16_t params[cap::kSoundParams], int16_t 
         const core::ParamDef* d = engines::paramsOf(engine, &n);
         if (!d || n > cap::kSoundParams) return false;
         for (int i = 0; i < cap::kSoundParams; ++i) params[i] = i < n ? r->v[i] : 0;
-        // its TUNE goes on a C, or every note is off the key by the rest
+        // TUNE goes on a C, or every note is off the key
         if (roleDesc((uint8_t)r->role).autoFollow != Follow::Free) tuneToC(d, n, params);
     } else {
         if (!s || s->rec.engine != engine) return false;
         memcpy(params, s->rec.v, sizeof(s->rec.v));
         if (s->rec.sampleAt >= 0) params[0] = s->rec.sampleAt;
     }
-    // The preset's, but for what is the mix's (colour::ofMix).
+    // All but what is the mix's (colour::ofMix)
     int16_t was[cap::kColourParams];
     memcpy(was, colour, sizeof was);
     if (trim) *trim = !s ? builtinRow(id)->trim : s->rec.mask & PM_LEVEL ? s->rec.colour[engines::colour::LEVEL] : 0;
@@ -873,7 +866,7 @@ bool soundIsPreset(UnitId engine, const int16_t params[cap::kSoundParams], const
     c[engines::colour::DELAY] = colour[engines::colour::DELAY];   // LEVEL and PAN are kept
     c[engines::colour::REVERB] = colour[engines::colour::REVERB];
     c[engines::colour::LOUD] = colour[engines::colour::LOUD];
-    // Its movers go round the song's.
+    // The song's movers don't count.
     const CacheSlot* r = builtin(id) ? nullptr : cacheFind(id);
     int more = 0;
     for (int i = 0; r && i < cap::kMovers; ++i) more += ofSound(r->rec.movers[i]);

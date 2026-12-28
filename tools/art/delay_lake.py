@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""DELAY's place: a lake at dusk that hands every hit back. python3 delay_lake.py OUT.png [CAST.png]
-The boats that are its echoes sail in the open water right of the lighthouse (gfx/pages/FxScene.cpp); the page's list floats over the left."""
+"""DELAY's place: a lake at dusk. python3 delay_lake.py OUT.png [CAST.png]
+The boats that are its echoes sail in the open water right of the lighthouse (gfx/pages/FxScene.cpp); the page's list is
+at the left.
+"""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
 from cast import *; import people
 S0, S1, S2, S3, S4, MOON, H0, H1, H2, W0, W1, W2, W3, REED, REED1, FOAM = range(16)
@@ -16,11 +18,11 @@ def paint():
     p.m(p.ell(262, 60, 15, 15), MOON)
     for x0, y, n in ((226, 57, 34), (252, 66, 44), (150, 48, 40), (176, 51, 30), (286, 44, 30), (120, 70, 26)): p.rect(x0, y, x0 + n, y + 2, S3); p.rect(x0 + 5, y - 1, x0 + n - 9, y, S3)
     p.m(p.ridge(82 + wobble(W, 8, 5, 3)) & (p.yy < SHORE), H0); p.m(p.ridge(89 + wobble(W, 5, 9, 5)) & (p.yy < SHORE), H1)
-    for x in range(0, W, 3):   # a line of firs on the far shore
+    for x in range(0, W, 3):  # firs on the far shore
         t = 4 + int(R.integers(0, 6)) if not 120 < x < 316 or R.random() < .25 else 2
         for k in range(t): p.rect(x - k // 3, SHORE - t + k, x + k // 3 + 1, SHORE - t + k + 1, H2)
     p.rect(0, SHORE - 1, W, SHORE, H2)
-    # the water: the sky the other way up, darker, and the moon's road
+    # the water: the sky upside down, darker, and the moon's road
     for y0, c in ((SHORE, W0), (SHORE + 9, W1), (SHORE + 30, W2), (SHORE + 58, W3)):
         if y0 > SHORE:
             for k, lv in enumerate((1, 2, 3)): p.dither((p.yy >= y0 + 2 * k) & (p.yy < y0 + 2 * k + 2), c, lv)
@@ -46,10 +48,12 @@ def paint():
 
 STONE, BRICK, LAMP, IRON, BARK, CREAM, COATD, COAT, COATL, SKIN, GREY, CAP = range(4, 16)
 CAST = [0xe8dccc, 0xb8503c, 0xffe2a0, 0x202640, 0x3a3048, 0xb4a8a4, 0x3c5454, 0x68805c, 0xa8b878, 0xc88468, 0x8c84a8, 0x50588c]
-HELD = (-.8, -.5, -.2, .1, .4, .7, 1)   # how high the keeper holds the lantern
+HELD = (-.8, -.5, -.2, .1, .4, .7, 1)  # how high the keeper holds the lantern
 def cast():
     p = Sheet(CAST); R = rng(2)
-    def boat(x, y, s, old):    # `s` of 52 rows tall: two sails full of the wind from the left, a flag, a red hull. The old one's are ribbed and patched, and it has a cabin
+    # `s` of 52 rows tall: two full sails, a flag, a red hull. The old one's sails are ribbed and patched, and it has a
+    # cabin
+    def boat(x, y, s, old):
         n = lambda v: int(round(v * s)); mast, foot = x + n(20), y + n(44); tall = foot - y - n(3)
         for k in range(tall):
             u = (k + .5) / tall; q = y + n(3) + k; w = 18 * s * u ** .9 + 1.6 * s * math.sin(math.pi * u); a = int(round(mast - w)); rib = old and k % max(3, n(8)) == max(2, n(8)) - 1
@@ -64,7 +68,7 @@ def cast():
         for k in range(d):
             u = k / d; p.rect(x + n(1 + 7 * u * u), foot + k, x + w - n(9 * u), foot + k + 1, STONE if k == 0 else BRICK if k < d - 1 else IRON)
         if old and s > .5: p.rect(x + n(30), foot - n(5), x + n(38), foot, BARK); p.rect(x + n(32), foot - n(4), x + n(35), foot - n(2), LAMP)
-    for old in range(2):   # each in three sizes, so that a far one has its hull and its flag
+    for old in range(2):  # each in three sizes, so that a far one keeps its hull and flag
         x = 4 + 50 * old
         for y, s in ((4, 1), (60, .62), (96, .36)): boat(x, y, s, old)
     # PITCH: balloons, four sizes
@@ -79,7 +83,7 @@ def cast():
         half = 3.5 + k * .055; c = BRICK if (k // 9) % 2 else STONE
         for i in range(-8, 9):
             if abs(i) <= half: p.a[14 + k, x0 + 9 + i] = c if i < half * .5 else (0x0 + IRON if c == IRON else (CREAM if c == STONE else BARK))
-    # its lamp house: a gallery with a rail, the glass between its bars, a red dome with a ball on it
+    # its lamp house: a gallery with a rail, glass between bars, a red dome
     p.rect(x0 + 2, 13, x0 + 17, 15, IRON); p.rect(x0 + 2, 13, x0 + 17, 14, CREAM); p.rect(x0 + 2, 9, x0 + 17, 10, IRON); [p.rect(x0 + q, 10, x0 + q + 1, 13, IRON) for q in (2, 16)]
     p.rect(x0 + 5, 6, x0 + 14, 13, LAMP); [p.rect(x0 + q, 6, x0 + q + 1, 13, IRON) for q in (5, 13)]; p.rect(x0 + 6, 11, x0 + 13, 13, CREAM)
     p.rect(x0 + 4, 5, x0 + 15, 6, IRON); p.rect(x0 + 5, 4, x0 + 14, 5, BRICK); p.rect(x0 + 6, 3, x0 + 13, 4, BRICK); p.rect(x0 + 8, 2, x0 + 11, 3, BRICK); p.rect(x0 + 9, 1, x0 + 10, 2, STONE); p.rect(x0 + 12, 4, x0 + 14, 5, BARK); p.rect(x0 + 11, 3, x0 + 13, 4, BARK)
@@ -87,7 +91,7 @@ def cast():
     for k in range(6): p.rect(x0 - 2 - k * 2, 60 + k, x0 + 20 + k * 2, 61 + k, IRON if k > 2 else BARK)
     # the air round the lamp when it lights
     e = p.ell(251.5, 9.5, 5.6, 5.6); p.m(e, LANE); p.m(p.ell(251.5, 9.5, 8, 8) & ~e & ((p.xx + p.yy) % 2 == 0), LANE)
-    # the keeper on our side of the lake, the lantern toward the boats: drawn facing left and turned round
+    # the keeper on our side, the lantern toward the boats: drawn facing left and turned round
     to = people.own({c: i + 4 for i, c in enumerate(CAST)}, dict(moss0=BARK, moss1=COATD, moss2=COAT, moss3=COATL, silver0=GREY, silver1=GREY, silver2=STONE, silver3=STONE, black2=IRON, black3=BARK, skin20=BARK, skin21=SKIN, skin22=SKIN, skin23=SKIN, denim2=CAP, denim3=GREY))
     seen = [people.view(people.keeper(q), 50, 56, (25, 52), .5, -.45)[:, ::-1] for q in HELD]; on = np.logical_or.reduce([a != '' for a in seen]); ys, xs = np.nonzero(on); print('kKeeper', 104, 72, int(xs.max() - xs.min()) + 1, int(ys.max() - ys.min()) + 1)
     for k, a in enumerate(seen): a = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]; people.lay(p, a, 104 + (a.shape[1] + 1) * k, 72, to); print('lantern', [round(float(v.mean()), 1) for v in np.nonzero(np.isin(a, ['glow0', 'glow1', 'glow2', 'glow3']))[::-1]])

@@ -17,12 +17,11 @@ struct Corners {
 };   // where the three parts meet, Hz
 float lift(const float db[kTones], float hz, const Corners& at);   // dB at a pitch
 
-// What a delay, a reverb or a chorus brings back
 struct Back {
     enum Kind : uint8_t { None, Echo, Room, Swim };
     Kind kind = None;
     float amount = 0.0f;   // 0..1, how loud
-    float ms = 0.0f;   // an echo's time, a room's decay, a chorus's turn
+    float ms = 0.0f;
     float again = 0.0f;   // an echo's feedback, 0..1
 };
 
@@ -31,7 +30,7 @@ struct Play {
     uint32_t c = 0xffffff;
     Moves moves;
     float heat = 0.0f;   // DRIVE, 0..1
-    int step = 1, block = 1;   // BITS and RATE: steps of height, blocks of columns, art pixels
+    int step = 1, block = 1;
     float tone[kTones] = {};   // dB
     Corners meet;
     int turned = -1;   // the part being turned, its edge lit; -1: none
@@ -39,7 +38,7 @@ struct Play {
     float pump = 0.0f;   // 0..1; `dip`: how far it presses the lane down now
     float dip = 0.0f;
     uint32_t pumps = 0xffffff;
-    int echoes = 3;   // rows of an echo there is room for, to six
+    int echoes = 3;
     Back back[kBacks];
 };
 
@@ -57,11 +56,11 @@ struct Whole {
     const Player* lanes = nullptr;   // cap::kLanes of them
     int picked = 0;
     bool playing = false;
-    bool all = false;   // the knob key held: everything, in gold. Else the picked lane stands in front
+    bool all = false;   // the knob key held: everything, in gold
     Play play;   // the picked lane's knobs, and both layers' moves and `pumps` (not its `dip`)
     float duck = 0.0f;   // PUMP's press now, 0..1
-    // the mix's own, shown in both layers
-    // -1..1: under 0 the highs go, over 0 the lows. FILTER's slot holds one of three (fx/FxPunch.h), the others are 0:
+    // The mix's own, in both layers. FILTER's slot holds one of three (fx/FxPunch.h), the others are 0. -1..1: under 0
+    // the highs go, over 0 the lows
     float filter = 0.0f;
     float repeat = 0.0f;   // -1..1: twice as many slices at each stop; under 0 triplets
     float tape = 0.0f;   // -1..1: under 0 it stops, over 0 it wobbles

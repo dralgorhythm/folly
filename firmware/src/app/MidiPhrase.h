@@ -1,12 +1,10 @@
 #pragma once
 // A phrase from a Standard MIDI File, read into the PhraseBank at start-up, never while playing:
-// - the first track with notes; its first four bars, on a 4/4 sixteenth grid;
+// - the first track with notes; its first four bars, on a 4/4 sixteenth grid, in whole bars;
 // - one note a step: the highest, or a bass's lowest; off the grid it keeps its timing as micro;
-// - whole bars to the last note's end; the gate from the note's length (at most lim::kGate);
-// - a lead's pitches as degrees of the project's key and scale, a bass's, chord's or arp's as chord tones of the key's
-// I triad, from the tonic at or below the first note;
-// - a chord part (KIND CHORD, or no KIND and most hits are three notes or more) gives its rhythm and one chord a bar
-// (app/ChordKeys.h chordOf);
+// - a lead's pitches as degrees of the project's key, a bass's, chord's or arp's as chord tones of its I triad, from
+// the tonic at or below the first note;
+// - a chord part (KIND CHORD, or no KIND and mostly hits of three notes or more) gives its rhythm and one chord a bar;
 // - a drum file (channel 10, or KIND a drum) splits by General MIDI note into kick, snare, hat and perc.
 // No file system: the fuzzer runs it.
 #include <stddef.h>
@@ -18,11 +16,11 @@
 
 namespace app {
 
-constexpr int kMidiPhrasesMax = 4;   // a drum file's
+constexpr int kMidiPhrasesMax = 4;
 
 struct MidiPhraseOpts {
     Role kind = Role::None;   // None: a drum split if the notes are on channel 10, else a lead or a chord part
-    int key = 0, scale = 0;   // the project's
+    int key = 0, scale = 0;
     uint16_t id = 0;   // a split's next ones count up from it
     const char* name = "";   // cut to kPhraseName - 1; a split adds " K", " S", " H" or " P"
 };

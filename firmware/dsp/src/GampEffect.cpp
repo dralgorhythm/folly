@@ -20,19 +20,15 @@ constexpr float kShelfQ = 0.70710678118654752f;
 
 constexpr Real kMaxGainDb = 60.0;
 
-// S(u) at |u| = 1 (see the header).
+// S(u) at |u| = 1
 constexpr float kXfmrCeiling = 8.0f / 9.0f;
-// Under this step of u the crossover's divided difference is not taken: it would divide by nearly 0.
+// Under this step of u the crossover's divided difference would divide by nearly 0.
 constexpr Real kXoverEps = 1.0e-5;
 
 // The models. Units are in the field names.
-//   sag      Attacks are tens of ms on purpose: one of 2 to 10 ms is over before it is heard (0.01 dB of movement), and
-//   that is only a
-//            quieter amp.
-//   makeup   Measured on a 110 Hz band-limited saw at a gain of 15.31 dB, tone at noon, 4×12 and Dynamic mic: the
-//   models then sit within a
-//            dB of each other and of dry. Cabinets keep their own loudness. Measure again when another column moves.
-//   xfmr     The bass amp's saturates most.
+//   sag     Attacks are tens of ms on purpose: one of 2 to 10 ms is over before it is heard, and is only a quieter amp.
+//   makeup  Measured on a 110 Hz band-limited saw at a gain of 15.31 dB, tone at noon, 4×12 and Dynamic mic: the
+//           models then sit within a dB of each other and of dry. Measure again when another column moves.
 constexpr GampEffect::Voicing kVoicing[GampEffect::kNumModels] = {
     // stages, gainOff, stgGain, bias, interHp, stageLp, makeup, pwrDrive, sag, atk, rel, xfmr, xover
     {1, -14.0, 0.0, 0.03, 12.0, 12000.0, -3.15, 1.5, 0.12, 30.0, 60.0, 1.0, 0.20},   // Clean
@@ -44,10 +40,10 @@ constexpr GampEffect::Voicing kVoicing[GampEffect::kNumModels] = {
 // midOffsetDb is each amp's own colour at noon: a scoop below 0, a hump above.
 constexpr GampEffect::Tone kTone[GampEffect::kNumModels] = {
     // midHz, midQ, presenceHz, rangeDb, midOffsetDb
-    {400.0, 0.70, 4500.0, 10.0, -3.0},   // Clean: Fender, scooped
+    {400.0, 0.70, 4500.0, 10.0, -3.0},   // Clean: Fender
     {650.0, 0.80, 3800.0, 12.0, 0.0},   // Crunch: Marshall/Vox
-    {800.0, 0.90, 4000.0, 12.0, 2.0},   // Lead: the hump
-    {500.0, 0.70, 3000.0, 12.0, -2.0},   // Bass: contour
+    {800.0, 0.90, 4000.0, 12.0, 2.0},   // Lead
+    {500.0, 0.70, 3000.0, 12.0, -2.0},   // Bass
 };
 
 // The published circuits' parts: C1 C2 C3 (treble, bass, mid caps), R1 R2 R3 R4 (treble, bass, mid pots, slope
@@ -111,7 +107,7 @@ CubicSplit splitCubic(const Real (&a)[4]) noexcept {
 }
 
 // The cone's dip must stay well under the presence peak, 0.9 of an octave here: inside the peak's skirt it makes no dip
-// at all (1800 Hz against 2400 Hz came out as a 1.4× boost).
+// at all.
 constexpr GampEffect::Cab kCab[GampEffect::kNumCabs] = {
     // lfHz, lfDb, lfQ,  presHz, presDb, presQ,  lpHz,  notchHz, notchDb, notchQ
     {95.0, 4.0, 1.10, 2400.0, 5.0, 0.90, 5000.0, 1300.0, -5.0, 1.60},   // 4×12
@@ -120,7 +116,7 @@ constexpr GampEffect::Cab kCab[GampEffect::kNumCabs] = {
     {0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0},   // Direct: never read
 };
 
-// The mic, a dynamic one: a presence bell, and the low end it gains up close.
+// A dynamic mic: a presence bell, and the low end it gains up close.
 constexpr Real kMicBellHz = 4500.0, kMicBellDb = 4.0, kMicBellQ = 1.20;
 constexpr Real kMicShelfHz = 150.0, kMicShelfDb = 1.5;
 }
@@ -163,14 +159,14 @@ float GampEffect::stageGainFor(const Model m) noexcept {
 }
 
 float GampEffect::gainForDb(const Real db) noexcept {
-    // Written so that −∞ and NaN both come out as silence.
+    // −∞ and NaN both come out as silence.
     if (!(db > kSilenceDb)) return 0.0f;
     return static_cast<float>(std::pow(10.0, clampD(db, kSilenceDb, kMaxGainDb) / 20.0));
 }
 
 float GampEffect::bandGainForPercent(const Real percent, const Real rangeDb, const Real offsetDb) noexcept {
     const Real p = clampD(percent, 0.0, kTonePercentMax);
-    // At noon with no offset this is pow(10, 0): exactly 1.
+    // At noon with no offset this is exactly 1.
     const Real db = (p / kToneNoonPercent - 1.0) * rangeDb + offsetDb;
     return static_cast<float>(std::pow(10.0, db / 20.0));
 }
@@ -197,7 +193,7 @@ void GampEffect::reset() noexcept {
     for (TapSvf* f : filters()) f->reset();
     ch_.netLp = 0.0;
     ch_.xoverU1 = 0.0;
-    ch_.xoverT1 = 1.0;   // at rest it stands in the middle of the band
+    ch_.xoverT1 = 1.0;
     sagEnv_ = 0.0;
     lastOut_ = 0.0f;
     rail_ = 1.0f;
@@ -218,16 +214,14 @@ void GampEffect::reset() noexcept {
 
 void GampEffect::primeClips() noexcept {
     // An ADAA clip answers with the mean of its curve since the last sample. From a memory of 0 the first idle input,
-    // the bias, would read half of shape(bias), and stage() taking all of it off leaves a spike of 0.1. One sample at
-    // the bias, thrown away, sets the memory.
+    // the bias, would read half of shape(bias), and stage() taking all of it off leaves a spike. One sample at the
+    // bias, thrown away, sets the memory.
     for (AdaaSoftClip& clip : ch_.clip) (void)clip.processSample(static_cast<float>(bias_));
 }
 
-// Each stage takes the whole run, so its state stays in registers: sample by sample through them all, a quarter of the
-// instructions were calls and state fetched and put back.
+// Each stage takes the whole run, so its state stays in registers.
 
 void GampEffect::stage(const int s, float* x, const int n, const Slope gain) noexcept {
-    // Bias, clip, and the bias's own share off again, between the coupling HP and the plate LP.
     AdaaSoftClip clip = ch_.clip[s];
     const Real coupleA = ch_.couple[s].a_, plateA = ch_.plate[s].a_;
     Real couple = ch_.couple[s].z_, plate = ch_.plate[s].z_;
@@ -353,7 +347,7 @@ DBOY_COLD void GampEffect::resolveNetwork(const float l, const float m, const fl
 }
 
 void GampEffect::cabinet(float* x, const int n, const Slope mix) noexcept {
-    // `mix` is the cabinet's share: under 1 it is crossfading to or from `Direct`.
+    // the cabinet's share: under 1 it is crossfading to or from `Direct`
     float dry[kMaxRun];
     const bool part = mix.from != 1.0f || mix.by != 0.0f;
     if (part) std::copy_n(x, n, dry);
@@ -376,11 +370,11 @@ void GampEffect::cabinet(float* x, const int n, const Slope mix) noexcept {
         ch_.cabPres.keep(pr);
         ch_.cabNotch.keep(nt);
     }
-    // Then the mic, and last the top limit, after every peak that could add fizz.
+    // The mic, then the top limit, after every peak that could add fizz.
     {
         TapSvf::Held b = ch_.micBell.hold(), w = ch_.micShelf.hold(), t = ch_.cabLp1.hold();
         const TapSvf::Held t2 = ch_.cabLp2.hold();
-        Real u1 = t2.s1, u2 = t2.s2;   // the first's twin: one set of coefficients
+        Real u1 = t2.s1, u2 = t2.s2;   // one set of coefficients for both
         for (int i = 0; i < n; ++i) {
             const Real v = t.step(w.step(b.step(x[i])));
             x[i] = static_cast<float>(t.c0 * v + t.c1 * u1 + t.c2 * u2);
@@ -403,7 +397,7 @@ void GampEffect::cabinet(float* x, const int n, const Slope mix) noexcept {
 void GampEffect::process(float* x, const int numSamples) noexcept {
     if (x == nullptr || !prepared_) return;
     for (int at = 0; at < numSamples;) {
-        // In a glide the run is short: levels are drawn as lines and the filters stand still for it.
+        // In a glide the run is short: the filters stand still for it.
         const int n = std::min(numSamples - at, gliding_ ? kResolveEvery : kMaxRun);
         const float in0 = gPre_.cur, out0 = gOut_.cur, mix0 = gCabMix_.cur;
         if (gliding_) advanceGlides(n);
@@ -412,14 +406,14 @@ void GampEffect::process(float* x, const int numSamples) noexcept {
         run(x + at, n, line(in0, gPre_), line(out0, gOut_), line(mix0, gCabMix_));
         at += n;
     }
-    fresh_ = false;   // a note may be sounding from here on: knobs glide
+    fresh_ = false;   // a note may be sounding from here on
 }
 
 void GampEffect::run(float* x, const int n, const Slope pre, const Slope out, const Slope mix) noexcept {
     const int stages = voicingFor(model_).stages;
     const Slope inter{stageGain_, 0.0f};
     if (model_ == Model::Bass) {
-        // Only the high band is driven, gain knob and all: driven low notes would reach the power amp's knee.
+        // Only the high band is driven: driven low notes would reach the power amp's knee.
         float low[kMaxRun];
         split(x, low, n);
         for (int s = 0; s < stages; ++s) stage(s, x, n, s == 0 ? pre : inter);
@@ -428,11 +422,10 @@ void GampEffect::run(float* x, const int n, const Slope pre, const Slope out, co
     } else
         for (int s = 0; s < stages; ++s) {
             stage(s, x, n, s == 0 ? pre : inter);
-            if (s == 0) tone(x, n);   // here, as in a real amp: it shapes what the later stages distort
+            if (s == 0) tone(x, n);   // as in a real amp: it shapes what the later stages distort
         }
     powerAmp(x, n);
     {
-        // The DC blocker, presence and the level.
         TapSvf::Held p = ch_.presenceSvf.hold();
         const Real dcA = ch_.dcBlock.a_;
         Real dc = ch_.dcBlock.z_;
@@ -467,7 +460,7 @@ DBOY_COLD void GampEffect::advanceGlides(const int n) noexcept {
     const bool pots = move({&gNetBass_, &gNetMid_, &gNetTreble_});
     if (tone) mixTone();
     if (cab) mixCab();
-    if (pots) resolveNetwork(gNetBass_.cur, gNetMid_.cur, gNetTreble_.cur);   // the targets themselves on the last step
+    if (pots) resolveNetwork(gNetBass_.cur, gNetMid_.cur, gNetTreble_.cur);
     gliding_ = any || tone || cab || pots;
 }
 
@@ -529,11 +522,11 @@ DBOY_COLD void GampEffect::applyModel() noexcept {
     ch_.micBell.mix(1.0, static_cast<float>(ch_.micBell.dampingK()) * (gainForDb(kMicBellDb) - 1.0f), 0.0);
     ch_.micShelf.setCutoff(sampleRate_, static_cast<float>(kMicShelfHz), kShelfQ);
     ch_.micShelf.mix(1.0, 0.0, gainForDb(kMicShelfDb) - 1.0f);
-    // The LR4 crossover: Butterworth sections, two a half.
+    // LR4: Butterworth sections, two a half.
     ch_.xover1.setCutoff(sampleRate_, static_cast<float>(kBassXoverHz), kShelfQ);
     ch_.xoverLo2.setCutoff(sampleRate_, static_cast<float>(kBassXoverHz), kShelfQ);
     ch_.xoverHi2.setCutoff(sampleRate_, static_cast<float>(kBassXoverHz), kShelfQ);
-    // The first filter puts out both halves.
+    // It puts out both halves.
     ch_.xover1.mixHigh(0.0, 1.0);
     const TapSvf::Held top = ch_.xover1.hold();
     xoverTopIn_ = top.c0;
@@ -574,7 +567,7 @@ DBOY_COLD void GampEffect::refresh() noexcept {
 
     if (sampleRate_ != preparedRate_ || model_ != cornerModel_) applyModel();
     const Tone& tn = toneFor(model_);
-    // The bell keeps the model's own midOffsetDb; the three knobs go to the network.
+    // The three knobs go to the network.
     midGain_ = bandGainForPercent(kToneNoonPercent, tn.rangeDb, tn.midOffsetDb);
     presenceGain_ = bandGainForPercent(presencePercent_, tn.rangeDb);
 
@@ -613,7 +606,7 @@ DBOY_COLD void GampEffect::refresh() noexcept {
         cornerLen_ = std::max(1, static_cast<int>(std::lround(kGlideMs * 0.001 * sampleRate_)));
         cornerLeft_ = cornerLen_;
     }
-    // The bells' k at the target corners.
+    // at the target corners
     const auto kAt = [](const Corner& k) { return static_cast<float>(1.0 / static_cast<Real>(k.q)); };
     cabLfK_ = kAt(corners[0]);
     cabPresK_ = kAt(corners[1]);

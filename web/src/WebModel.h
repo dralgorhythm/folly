@@ -14,7 +14,6 @@
 
 namespace web {
 
-// The sound lane `lane` owns.
 struct SoundView {
     int preset, level, voices, cutoff, amp;   // level: COLOUR LEVEL, 0.1 dB
     bool sampler;
@@ -32,7 +31,6 @@ inline SoundView soundView(const app::Project& pj, const app::Panel& ui, int lan
                 smp,
                 smp ? ui.laneSample(lane) : 0,
                 {}};
-    // DELAY and REVERB: the sound's COLOUR
     for (int i = 0; i < app::kSendsUsed; ++i) v.send[i] = app::sendOf(pj, lane, i);
     return v;
 }
@@ -50,7 +48,6 @@ inline HeadView headView(const app::Ground& g, int lane) {
     return {ln.len, ln.under == app::SRC_EUCLID, ln.euK, ln.root, steps};
 }
 
-// The chord and slice are from the Ground's lock pool.
 struct StepView {
     int note, vel, gate, prob, chord, locks, slice;
 };
@@ -63,7 +60,7 @@ inline StepView stepView(const app::Panel& ui, const app::Ground& g, int lane, i
             app::findLocks(g, pos, nullptr),           slice};
 }
 
-// How many cuts, and whether LOOP's search has landed (with no better points too: the screen says which).
+// loopFound: whether LOOP's search has landed (with no better points too: the screen says which).
 inline int sliceCount(const app::Project& pj, const SoundView& s) {
     const app::SliceMap* cut = s.sampler ? app::findSlices(pj, s.sample) : nullptr;
     return cut ? cut->count : 0;

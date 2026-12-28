@@ -38,7 +38,7 @@ static void sessionKey(app::Key k) {
 }
 static uint32_t cyclesToUs(uint64_t c, uint32_t n) { return n ? (uint32_t)(c / n * 1000000u / SystemCoreClock) : 0; }
 
-// The runner's state lives in SDRAM: a build without a session spends no internal RAM on it.
+// In SDRAM: a build without a session spends no internal RAM on it.
 struct SessionState {
     uint32_t startAt = 0, lastSay = 0, lastBrowse = 0, lastTurn = 0;
     int phase = 0, browse = 0;
@@ -46,21 +46,21 @@ struct SessionState {
     fx::FxSection::Cycles fx0;
     board::Input::Stats in0;
     audio::Instrument::AheadCounts ahead0;
-    bool settled = false;   // the first second after PLAY is reported apart, then the worst rows restart
+    bool settled = false;
     uint32_t firstWorst = 0, firstMax = 0, firstOverruns = 0, firstLate = 0;
-    // by hand: when STOP went down, and when the playing last stopped (0: neither)
+    // by hand (0: neither)
     uint32_t stopDownAt = 0, stoppedAt = 0;
-    int voicesMax = 0;   // over the run, all lanes (main-loop samples)
+    int voicesMax = 0;   // over the run, all lanes
     ViewTour views{ViewTour::Views};
     PartTour parts{PartTour::Songs};
     CableCount cables;
-    uint32_t partMax = 0, partBlocks = 0;   // the run's worst block so far, and the counts when this part began
-    uint64_t partSum = 0, partSlots = 0;   // partSlots: the lanes' own effects' cycles then
+    uint32_t partMax = 0, partBlocks = 0;
+    uint64_t partSum = 0, partSlots = 0;   // partSlots: cycles of the lanes' own effects
     int partVoices = 0;
-    // the longest pass, stopped and playing: a key waits that long at worst (0: the next one is not counted)
+    // the longest pass, stopped and playing (passFrom 0: the next one is not counted)
     uint32_t passFrom = 0, passMostMs[2] = {};
     bool passPlays = false;
-    uint32_t rungSum = 0, rungSeen = 0;   // the governor's rung, once a pass
+    uint32_t rungSum = 0, rungSeen = 0;   // the governor's, once a pass
     uint32_t viewFrom = 0, viewOverruns = 0, viewLate = 0;
     bool seen = false;
     char report[24576];
@@ -74,20 +74,20 @@ static uint32_t projectCrc(const app::Project& pj, uint32_t* bytes = nullptr) {
 static void sessionFx(app::Project& pj, uint8_t fx) {
     if (fx != board::FxFull) return;
     pj.fx.comp[0] = 1;
-    // The chorus takes slot A, so the dearer pair, chorus + reverb, stays.
+    // The costlier pair, chorus + reverb, stays.
     pj.fx.slots[0] = app::SLOT_CHORUS;
     for (int p = 0; p < app::kFxParts; ++p) app::setSend(pj, p, 0, 40);
     constexpr int kCrunch = 2, kDrivePct = 50;   // FxParams.cpp kAmpModel, DRIVE
     pj.fx.amp[0][0] = kCrunch;
     pj.fx.amp[0][1] = kDrivePct;
 }
-static const char* sceneName(board::SessionScene s) {   // the names must stay: the board logs compare by them
+static const char* sceneName(board::SessionScene s) {   // the names must stay: board logs are compared by them
     static const char* const kNames[] = {"stress", "demoset", "demofull", "kept", "views", "engines", "atonce", "song"};
     static_assert(sizeof(kNames) / sizeof(kNames[0]) == (size_t)board::SessionScene::Song + 1,
                   "a name for every scene");
     return kNames[(int)s];
 }
-static int splitLine(char* t, size_t cap, const char* what) {   // the display since the last resetSplit
+static int splitLine(char* t, size_t cap, const char* what) {   // since the last resetSplit
     const board::Lcd::Split& sp = lcd.split;
     return snprintf(
         t, cap,
@@ -98,7 +98,6 @@ static int splitLine(char* t, size_t cap, const char* what) {   // the display s
         (unsigned long)cyclesToUs(sp.maxPass, 1), (unsigned long)cyclesToUs(sp.maxWhole, 1), (unsigned long)sp.mostList,
         (unsigned long)sp.lost, (unsigned long)sp.cut);
 }
-// What a part's or a view's line says is counted from here.
 static void partOpens(uint32_t now) {
     const perf::BlockStats& a = audioEngine.stats;
     if (a.max > gS->partMax) gS->partMax = a.max;
@@ -128,7 +127,7 @@ static const char* pageName(int place) {
     return place < (int)app::Place::Count ? app::viewOf((app::Place)place).name : "SAVE";
 }
 #endif
-// Goes to the card at once, so a part that hangs leaves those before it.
+// Written at once, so a part that hangs leaves those before it.
 [[gnu::noinline]] static void partLine(uint32_t now, const char* kind, const char* name, const char* end) {
     const perf::BlockStats& a = audioEngine.stats;
     const uint32_t budget = audioEngine.budgetCycles(), blocks = a.count - gS->partBlocks;
@@ -146,15 +145,15 @@ static const char* pageName(int place) {
         (unsigned long)(a.overruns - gS->viewOverruns), (unsigned long)(audioEngine.late.count - gS->viewLate),
         (unsigned long)(audioEngine.late.gapMax / (SystemCoreClock / 1000000u)), gS->partVoices,
         instrument.levelTrace().deepest, (unsigned long)(gS->rungSeen ? gS->rungSum * 10u / gS->rungSeen : 0u));
-#if DBOY_AUDIO_AHEAD   // how long after its turn a block was done: over 726 us it borrowed, over 1,451 it was late.
-                       // busy: how long renders ran without a pause
+// behind: how long after its turn a block was done: over 726 us it borrowed, over 1,451 it was late. busy: the longest
+// rendering without a pause
+#if DBOY_AUDIO_AHEAD
     if ((size_t)n < sizeof(t))
         n += snprintf(t + n, sizeof(t) - n, " behind_us_max=%lu busy_us_max=%lu",
                       (unsigned long)(audioEngine.behindMax / (SystemCoreClock / 1000000u)),
                       (unsigned long)(audioEngine.busy.max / (SystemCoreClock / 1000000u)));
 #endif
-#if DBOY_BOARD_SESSION   // hold_from: the code after the call that held the audio longest, for addr2line on the build's
-                         // ELF
+#if DBOY_BOARD_SESSION   // hold_from: the code after the longest hold's call, for addr2line on the build's ELF
     if ((size_t)n < sizeof(t))
         n += snprintf(t + n, sizeof(t) - n, " hold_us_max=%lu hold_from=%08lx",
                       (unsigned long)(board::longestHold.cycles / (SystemCoreClock / 1000000u)),
@@ -165,26 +164,26 @@ static const char* pageName(int place) {
                       (unsigned long)board::passLog.worst.pieceMs, pageName(board::passLog.worst.from),
                       pageName(board::passLog.worst.to), board::passLog.worst.control);
 #endif
-    // the cost model's unit x100, any amp of the scene's with it: the first part says how much that is
+    // the cost model's unit x100, with any amp of the scene's
     if ((gRun->parts == SessionParts::Slots || gRun->parts == SessionParts::Twelve) && blocks && (size_t)n < sizeof(t))
         n += snprintf(t + n, sizeof(t) - n, " slots_units_x100=%lu",
                       (unsigned long)((instrument.effects().cycles().amp - gS->partSlots) * 100u / blocks /
                                       ((uint64_t)cost::kPlainCycles * I2S_BLOCK_SIZE)));
     if ((size_t)n < sizeof(t)) n += snprintf(t + n, sizeof(t) - n, "\r\n");
     writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);
-    gS->passFrom = 0;   // this line's own write is nobody's wait
+    gS->passFrom = 0;
 #if DBOY_BOARD_SESSION
     board::passLog.leaveOut();
 #endif
 }
 
-static CableCount::Bytes midiBytes() {   // of one moment: again if a byte went out between the two reads
+static CableCount::Bytes midiBytes() {   // of one moment: read again if a byte went out in between
     CableCount::Bytes b;
     do b = {midi::stats.bytes, midi::outStats.bytes, midi::stats.errors};
     while (b.in != midi::stats.bytes || b.out != midi::outStats.bytes);
     return b;
 }
-[[gnu::noinline]] static void cableLine() {   // takes the place of its part's line in the buffer: call after it
+[[gnu::noinline]] static void cableLine() {   // overwrites its part's line in the buffer: call after it
     const int n = gRun->parts == SessionParts::Unplugged
         ? gS->cables.emptyLine(gS->partLine, sizeof(gS->partLine), transport)
         : gS->cables.line(gS->partLine, sizeof(gS->partLine), transport, midiBytes());
@@ -195,11 +194,10 @@ static void layPartSlots() {
     for (int l = 0; l < cap::kLanes; ++l) project->sounds[l].slots = slotLoad(gS->parts.at(), l);
 }
 
-// Its block goes to the card and the board restarts. Apart from sessionService(), whose frame lies under every key and
-// knob a part turns.
+// Apart from sessionService(), whose frame lies under every key and knob a part turns.
 [[gnu::noinline]] static void runOver(uint32_t now, uint32_t presentMaxUs) {
     gS->phase = 2;
-    const audio::Instrument::SectionCycles sec = instrument.sectionCycles();   // before STOP: the playing part only
+    const audio::Instrument::SectionCycles sec = instrument.sectionCycles();
     sessionKey(app::Key::Stop);
     constexpr int kText = (int)sizeof(SessionState::report);
     char* t = gS->report;
@@ -232,17 +230,17 @@ static void layPartSlots() {
         n += splitLine(t + n, kText - n, "lcd");
         n += snprintf(t + n, kText - n, "\r\n");
     }
-    if (sp.tiles && sp.send)   // what one changed tile costs to send
+    if (sp.tiles && sp.send)
         n += snprintf(t + n, kText - n, "lcd_send_cycles_per_tile=%lu\r\n", (unsigned long)(sp.send / sp.tiles));
-    // units x100: faders and dry sum, amps, each shared effect with its send bus, the bus comp.
+    // faders and dry sum, amps, each shared effect with its send bus, the bus comp
     const fx::FxSection::Cycles& fc = instrument.effects().cycles();
     const fx::FxSection::Cycles& f0 = gS->fx0;
     n += snprintf(t + n, kText - n, "fx_units_x100 mix=%lu amp=%lu delay=%lu reverb=%lu chorus=%lu comp=%lu\r\n",
                   cu(fc.mix, f0.mix), cu(fc.amp, f0.amp), cu(fc.eff[0], f0.eff[0]), cu(fc.eff[1], f0.eff[1]),
                   cu(fc.eff[2], f0.eff[2]), cu(fc.comp, f0.comp));
-    // The one block whose sections cost the most.
+    // The costliest block, by section.
     const audio::Instrument::WorstBlock& wb = instrument.worstBlock();
-    {   // worst_block and load_max above are from 1 s on, overruns counts since boot
+    {
         const uint32_t budget = audioEngine.budgetCycles();
         const uint32_t fm = (uint32_t)((uint64_t)gS->firstMax * 1000u / budget);
         n +=
@@ -263,7 +261,7 @@ static void layPartSlots() {
         cb(wb.sec.sampler), cb(wb.sec.fx), cb(wb.sec.seq), (unsigned long)wb.sec.starts, cb(wb.sec.noteOnSum),
         cb(wb.sec.patchSum), cb(wb.fx.mix), cb(wb.fx.amp), cb(wb.fx.eff[0]), cb(wb.fx.eff[1]), cb(wb.fx.eff[2]),
         cb(wb.fx.comp));
-    // In cycles. builds: the starts that made their own patch, from locks.
+    // In cycles. builds: starts that made their own patch, from locks.
     const uint32_t starts = sec.starts - gS->sec0.starts;
     n += snprintf(
         t + n, kText - n,
@@ -272,7 +270,7 @@ static void layPartSlots() {
         starts ? (unsigned long)((sec.noteOnSum - gS->sec0.noteOnSum) / starts) : 0ul,
         starts ? (unsigned long)((sec.patchSum - gS->sec0.patchSum) / starts) : 0ul, (unsigned long)sec.patchMax,
         (unsigned long)wb.sec.starts, (unsigned long)wb.sec.builds);
-    // the costliest block, split: cycles, and calls in brackets
+    // the costliest block: cycles, and calls in brackets
     if (const app::Sequencer* sq = instrument.sequencer()) {
         const app::Sequencer::Cycles& c = sq->worstCycles();
         n += snprintf(
@@ -292,7 +290,7 @@ static void layPartSlots() {
                           (unsigned long)lt.blocks[i]);
         n += snprintf(t + n, kText - n, "\r\n");
     }
-    {   // Card::IoStats: board-session builds
+    {
         const board::Card::IoStats& io = board::Card::io();
         n += snprintf(
             t + n, kText - n,
@@ -301,7 +299,7 @@ static void layPartSlots() {
             (unsigned long)io.checkMsMax, (unsigned long)io.wavs, (unsigned long)(io.wavFrames * 2u / 1024u),
             (unsigned long)io.wavMs, (int)DBOY_SD_CLKDIV);
     }
-    // locked starts that took a patch the main loop built ahead, and those that had to build in the interrupt (late)
+    // locked starts whose patch the main loop built ahead, and those the interrupt had to build (late)
     {
         const audio::Instrument::AheadCounts& a = instrument.aheadCounts();
         n += snprintf(t + n, kText - n, "ahead used=%lu late=%lu\r\n", (unsigned long)(a.used - gS->ahead0.used),
@@ -318,7 +316,7 @@ static void layPartSlots() {
         (unsigned long)(is.keys - gS->in0.keys), (unsigned long)(is.turns - gS->in0.turns),
         (unsigned long)(is.dropped - gS->in0.dropped), (unsigned long)cyclesToUs(is.maxWaitCycles, 1),
         (unsigned long)gS->passMostMs[1], (unsigned long)gS->passMostMs[0]);
-#if DBOY_BOARD_SESSION   // since power-on. A cable from MIDI OUT to MIDI IN: as many bytes in as out, and no error
+#if DBOY_BOARD_SESSION   // since power-on. With MIDI OUT cabled to MIDI IN: as many bytes in as out, and no error
     n += snprintf(t + n, kText - n,
                   "seen keys=%08lx lanes=%03lx up=%02lx down=%02lx midi_in=%lu midi_errors=%lu midi_out=%lu\r\n",
                   (unsigned long)is.keysSeen, (unsigned long)is.lanesSeen, (unsigned long)is.upSeen,
@@ -336,7 +334,6 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     int &phase = gS->phase, &browse = gS->browse;
     audio::Instrument::SectionCycles& sec0 = gS->sec0;
     if (gRunDone) {
-        // the run sheet: then the card to the computer
         if (now - lastSay >= 3000) {
             lastSay = now;
             ui->say(app::Toast::RunDone, board::sessionId());
@@ -345,7 +342,6 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     }
     // the next build is installed at a power cycle; after 3 min this one plays it anyway
     if (board::sessionAwaitingPower() && now < 180000) {
-        // the run sheet: off, count to 5, on
         if (now - lastSay >= 3000) {
             lastSay = now;
             ui->say(app::Toast::RunPowerCycle, board::sessionId());
@@ -356,16 +352,15 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     if (!gS->seen) {
         gS->seen = true;
         if (byHand) lastSay = now;
-    }   // what the start-up has to say is read first
-    if (now - lastSay >= 4000 && !(byHand && phase == 1)) {   // by hand, the screen is the player's once PLAY is down
+    }
+    if (now - lastSay >= 4000 && !(byHand && phase == 1)) {
         lastSay = now;
-        // STOP ends it
         if (byHand) ui->say(app::ToastMsg{app::Toast::RunByHand, gRunIndex + 1, gRunCount, board::sessionId()});
         else ui->say(app::ToastMsg{app::Toast::RunNamed, gRunIndex + 1, gRunCount, gRun->name});
     }
     if (phase == 0) {   // the boot has settled
         if (now < 5000) return;
-        if (byHand && !transport.playing) return;   // the run starts at the person's PLAY
+        if (byHand && !transport.playing) return;   // at the person's PLAY
         instrument.setAutoDegrade(gRun->governor != 0);
         if (!byHand) sessionKey(app::Key::Play);
         startAt = lastBrowse = lastTurn = now;
@@ -391,7 +386,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     }
     if (phase != 1) return;
     bool handDone = false;
-    if (byHand) {   // STOP held 3 s ends it; nothing covers the player's screen while they play
+    if (byHand) {   // no message covers the screen while they play
         constexpr uint32_t kHoldMs = 3000, kQuietMs = 8000;
         if (!board::input.stopHeld()) gS->stopDownAt = 0;
         else if (!gS->stopDownAt) gS->stopDownAt = now;
@@ -411,7 +406,6 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         gS->rungSum += (uint32_t)instrument.degradeLevel();
         ++gS->rungSeen;
     }
-    // a first note's one-off work stays out of the steady worst block and load_max
     if (!gS->settled && now - startAt >= 1000) {
         gS->settled = true;
         gS->firstWorst = (uint32_t)instrument.worstBlock().total;
@@ -431,7 +425,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         gS->passPlays = transport.playing != 0;
     }
     if ((gRun->load & board::LoadBrowse) && samples->count > firstCardSample) {
-        if (now - lastBrowse >= 2000) {   // reads from the card while the audio plays
+        if (now - lastBrowse >= 2000) {
             lastBrowse = now;
             auditionStart(firstCardSample + browse++ % (samples->count - firstCardSample), false);
         }
@@ -459,7 +453,6 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
             if (gRun->parts == SessionParts::Slots) layPartSlots();
             partOpens(now);
             if (cabled) gS->cables.begin(transport, midiBytes());
-            // the run's split is that song's, without its loading
             if (gRun->parts == SessionParts::Vending || gRun->parts == SessionParts::Mirror) {
                 sec0 = instrument.sectionCycles();
                 gS->fx0 = instrument.effects().cycles();
@@ -469,7 +462,6 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         }
         partsDone = gS->parts.done();
     }
-    // the run's block says the run's worst
     if ((viewsDone || partsDone) && gS->partMax > audioEngine.stats.max) audioEngine.stats.max = gS->partMax;
     // parts end by their own clocks
     const bool timeUp = gRun->parts == SessionParts::None && now - startAt >= (uint32_t)gRun->secs * 1000u;
@@ -488,7 +480,7 @@ bool sessionScene() {
             sessionFx(*project, gRun->fx);
             break;
         case SessionScene::Demo: app::makeDemo(*project); break;
-        case SessionScene::DemoFull:   // its heaviest moment
+        case SessionScene::DemoFull:
             app::makeDemo(*project);
             for (app::Sound& s : project->sounds) s.mute = 0;
             break;
@@ -516,8 +508,8 @@ void sessionLoaded(const CrashRecord& crash, Card::Work work) {
         n += snprintf(t + n, sizeof(t) - n, "%d ", (int)s.colour[engines::colour::LEVEL]);
     n += snprintf(t + n, sizeof(t) - n, "\r\n");
     writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);
-    // Which of a card's builds plays, whatever NEMRUN.TXT says; and the chip's option bytes: rdp aa is level 0, cc
-    // level 2, any other level 1; a 0 bit in wpsn is a sector that can't be written.
+    // The chip's option bytes: rdp aa is level 0, cc level 2, any other level 1; a 0 bit in wpsn is a write-protected
+    // sector.
     n = snprintf(t, sizeof(t), "build card=\"%s\" staged=%s optsr=0x%08lx rdp=%02lx wpsn=0x%08lx\r\n",
                  board::kCardBuild, DBOY_STAGED, (unsigned long)FLASH->OPTSR_CUR,
                  (unsigned long)((FLASH->OPTSR_CUR & FLASH_OPTSR_RDP_Msk) >> FLASH_OPTSR_RDP_Pos),

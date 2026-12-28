@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Is every function firmware/platform/itcm_functions.ld places at an ITCM address in this build?
+"""Checks that every function firmware/platform/itcm_functions.ld names is in ITCM in this build.
 
-    tools/itcm_cover.py ELF      fails, and names the line, when one is not
+    tools/itcm_cover.py ELF      exit 1, naming the line, when one is not
 
-A renamed function silently leaves ITCM: neither the instruction counts nor the memory ratchet see it. The linker matches the section's exact name,
-.text.NAME, so asking whether NAME is linked is not enough: a library function lies in its archive's .text, and a clone's suffix can move.
+The linker matches the section's exact name, .text.NAME, so a renamed function silently leaves ITCM. That NAME is linked
+is not enough: a library function lies in its archive's .text, and a clone's suffix can move.
 """
 import re, subprocess, sys
 
@@ -14,7 +14,7 @@ ITCM = range(0x100, 0x10000)
 
 
 def unplaced(symbols, text):
-    """(the list's names, those not in ITCM with their address or None), from nm's lines and the list's text."""
+    """(the list's names, [those not in ITCM with their address or None]), from nm's lines and the list's text."""
     at = {}
     for line in symbols.splitlines():
         p = line.split()

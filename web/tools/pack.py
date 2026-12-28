@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Packs files the page loads (gzip), each beside itself as NAME.packed: web/www/engine-worker.js unpacks them, so what a visit costs does not hang on what
-the host compresses. Not called .gz: some hosts then say so in a header, and the browser would unpack it before the page does.
+"""Packs files the page loads (gzip), each beside itself as NAME.packed, for web/www/engine-worker.js to unpack. Not
+called .gz: some hosts say so in a header, and the browser would unpack it first.
 
-    python3 web/tools/pack.py FILE ..."""
+    python3 web/tools/pack.py FILE ...
+"""
 import gzip, sys
 
 

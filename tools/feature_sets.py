@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
-"""Every feature ships with sounds that show it (docs/PRESET_STRATEGY.md): the part a machine can check.
+"""Checks that every feature ships with a sound that shows it (docs/PRESET_STRATEGY.md).
 
-    tools/feature_sets.py check        exit 1 when a feature has no example and is not on the owed list, an owed line names nothing, or the
-                                       firmware's worlds or effect models were not all read (a paid line is only a note)
-    tools/feature_sets.py check --no-build   the same without tests/build/preset_lab: the effects, the worlds and the deck, not the engines' knobs
+    tools/feature_sets.py check        exit 1 when a feature has no example and is not on the owed list, an owed line
+                                       names nothing, or the firmware's worlds or effect models were not all read
+    tools/feature_sets.py check --no-build   without tests/build/preset_lab: effects, worlds and deck, not the engines'
+                                             knobs
     tools/feature_sets.py list         what is owed, what has a single example, and the world presets nobody plays
-    tools/feature_sets.py pay          drop the paid lines from the owed list (it never adds one)
+    tools/feature_sets.py pay          drop the paid lines from the owed list
     tools/feature_sets.py --self-test  planted faults are each reported
 
-The features come from the firmware, so a new row is covered with nothing to edit here: the engines and their knobs and COLOUR's
-(tests/build/preset_lab dump), the effects and their models (app/FxParams.cpp, fx/FxModels.h), the world registry and each world's presets, and the deck. An example is:
+The features are read from the firmware and the deck, so a new row needs no edit here. An example is:
     engine E LIST VALUE   a card preset or built-in sound that uses the value
     engine E KNOB         one that sets the knob clearly off its default (CLEAR of its range)
     colour KNOB           the same, for COLOUR
     effect E [MODEL]      a kit that lands with it
-    world W               a Starter or the demo plays it (a world preset is an example itself: `list` names those nobody plays, and none is owed)
+    world W               a Starter or the demo plays it
     card KEY              a Starter or the demo has it in its hand
-A setting counts only where it can be heard (NEEDS: a filter 2 knob on a sound whose filter 2 is off shows nothing).
-content/data/owed_sets.txt holds what today's features still owe, one a line, sorted. It only shrinks: a line added to it needs its
-reason in the pull request. That an example is good is for ears."""
+A setting counts only where it can be heard (NEEDS). content/data/owed_sets.txt lists what is still owed, one a line,
+sorted. It only shrinks: a line added needs its reason in the pull request.
+"""
 import glob, json, os, re, sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -28,30 +28,32 @@ import engine_presets, prs, registry, sound_places, starters  # noqa: E402
 OWED = os.path.join(REPO, "content", "data", "owed_sets.txt")
 CARD_KITS = os.path.join(REPO, "content", "kits", "card.json")
 DEMO = os.path.join(REPO, "firmware", "src", "app", "DemoSet.cpp")
-CLEAR = 0.05   # of the knob's range: less than that is a trim, not a setting anyone hears
-WITH_MODELS = {"DELAY", "REVERB", "PUNCH"}   # the effects that come in models: one read without any is a fault of the reader here
-NO_PAGE = ("SENDS", "SLOTS", "AMP SIM")   # no effect of their own; and the amp, which has no page: a sound translated from the old engine carries it
-NOT_A_CHOICE = {"colour LEVEL", "colour PAN", "engine GRAIN SAMPLE"}   # the loudness trim, the lane's place, and a sample's number
-NO_KNOB = {"PRISM": "LFO "}   # an engine's values that no page has a knob for, by the start of their names: the lane's movers do it
-# a knob -> the knob that has to be off its default for it to be heard, by the start of its name
+CLEAR = 0.05  # of the knob's range: less is a trim
+WITH_MODELS = {"DELAY", "REVERB", "PUNCH"}  # one read without any is a fault of the reader here
+NO_PAGE = ("SENDS", "SLOTS", "AMP SIM")  # no effect of their own, or no page
+# the loudness trim, the lane's place, a sample's number
+NOT_A_CHOICE = {"colour LEVEL", "colour PAN", "engine GRAIN SAMPLE"}
+NO_KNOB = {"PRISM": "LFO "}  # values with no knob on a page, by the start of their names
+# a knob, by the start of its name -> the knob that must be off its default for it to be heard
 NEEDS = {"PRISM": {"F2 TYPE": None, "F2 ": "F2 TYPE", "STACK ": "STACK", "O2 LEVEL": None, "O2 ": "O2 LEVEL", "RING": "O2 LEVEL"},
          "COLOUR": {"ENV DECAY": "ENV"}}
 
 
 def clear_of(v, d):
-    """v is a setting someone hears, not a trim of the default: a time or a frequency (a wide range over zero) by its ratio, the rest by CLEAR."""
+    """v is a setting, not a trim of the default: a wide range over zero (a time, a frequency) by its ratio, the rest
+    by CLEAR."""
     if d["lo"] > 0 and d["hi"] >= 50 * d["lo"]:
         return max(v, d["def"]) >= 1.5 * min(v, d["def"])
     return abs(v - d["def"]) >= CLEAR * (d["hi"] - d["lo"])
 
 
 def heard_at(table, name):
-    """The knob `name` waits for, or None."""
+    """The knob that `name` needs, or None."""
     return next((need for start, need in NEEDS.get(table, {}).items() if name.startswith(start)), None)
 
 
 def knob_sets(tag, table, defs, rows):
-    """{feature: examples} over the value rows, for one table of knobs."""
+    """{feature: examples} over the value rows of one table of knobs."""
     out, at = {}, {d["name"]: i for i, d in enumerate(defs)}
     for i, d in enumerate(defs):
         if d["name"].startswith(NO_KNOB.get(table, "\0")):
@@ -71,7 +73,8 @@ def engine_sets(engs, colour, presets, kits):
     for name, e in engs.items():
         out.update(knob_sets(f"engine {name}", name, e["params"], [p["v"] for p in presets if p["engine"] == e["id"]] + [r["v"] for r in e["presets"]]))
     out.update(knob_sets("colour", "COLOUR", colour, [p["colour"] for p in presets if p.get("colour")] +
-                         [[s["colour"].get(d["name"], d["def"]) for d in colour] for k in kits for s in k["sounds"] if s.get("colour")]))   # (LOW, MID, HIGH and COMP are the lane's: only a kit holds them)
+                         # LOW, MID, HIGH and COMP are the lane's: only a kit holds them
+                         [[s["colour"].get(d["name"], d["def"]) for d in colour] for k in kits for s in k["sounds"] if s.get("colour")]))
     return {f: n for f, n in out.items() if f not in NOT_A_CHOICE}
 
 
@@ -88,7 +91,8 @@ def effects(fw):
 def effect_sets(effs, kits):
     out, fxs = {}, [k["fx"] for k in kits if k.get("fx")]
     for effect, models in effs.items():
-        default = "PLATE" if effect == "REVERB" else (models or [None])[0]   # a kit that names the effect and no model lands on it (fx/FxModels.h)
+        # what an effect named without a model lands on (fx/FxModels.h)
+        default = "PLATE" if effect == "REVERB" else (models or [None])[0]
         landed = [fx[effect].get("MODEL", default) for fx in fxs if effect in fx] + [None for fx in fxs if effect in fx.get("SLOTS", {}).values()]
         for m in models or [None]:
             out[f"effect {effect}" + (f" {m}" if m else "")] = sum(x == m for x in landed)
@@ -96,7 +100,8 @@ def effect_sets(effs, kits):
 
 
 def worlds():
-    """{world: [preset names]} for every row of the world registry but the transport; a world whose presets can't be read has none (misread)."""
+    """{world: [preset names]} for every registry row but the transport; none where the presets can't be read
+    (misread)."""
     out = {}
     for w in registry.worlds():
         with open(w.file, encoding="utf-8") as f:
@@ -106,7 +111,7 @@ def worlds():
 
 
 def misread(world, effs):
-    """What the firmware has and the readers above did not find: else a new world or a renamed table would pass by being missed."""
+    """What the firmware has and the readers above did not find."""
     return [f"world {w}: its presets were not read (worlds() looks for WorldPreset kPreset[] in its file)" for w, names in world.items() if not names] \
         + [f"effect {e}: its models were not read (effects())" for e in sorted(WITH_MODELS) if not effs.get(e)]
 
@@ -119,7 +124,7 @@ def world_plays(world, cards, demo):
 
 
 def deck_sets(world, cards, demo):
-    """demo: the text of the demo project's source, which names the world presets and cards it uses."""
+    """demo: the demo project's source text, which names its world presets and cards."""
     briefs = [c["brief"] for c in cards if c.get("brief")]
     plays = world_plays(world, cards, demo)
     dealt = [k for b in briefs for k in b.get("hand", [])] + sorted(set(re.findall(r'cardId\("(\w+)"\)', demo)))
@@ -129,11 +134,12 @@ def deck_sets(world, cards, demo):
     return out
 
 
-WAYS = ("arp", "euclid", "follow", "phrase", "rotate", "speed", "strum", "world")   # a brief's lane fields that are a way of playing (tools/starters.py)
+# a brief's lane fields that are a way of playing (tools/starters.py)
+WAYS = ("arp", "euclid", "follow", "phrase", "rotate", "speed", "strum", "world")
 
 
 def ways(briefs):
-    """{way of playing: how many lanes of a Starter play it}, its later parts included."""
+    """{way of playing: how many Starter lanes play it}, later parts included."""
     lanes = [ln for b in briefs for ln in b.get("lanes", []) + [x for p in b.get("parts", []) for x in p["lanes"].values()] if ln]
     return {w: sum(w in ln for ln in lanes) for w in WAYS}
 
@@ -165,7 +171,7 @@ def errors(have, owed):
 
 
 def paid(have, owed):
-    """A note, not a finding: two pull requests, each right by itself, may pay one line between them, and main must not fail for that."""
+    """A note, not a finding: two pull requests may each pay the same line, and main must not fail for that."""
     return [f for f in owed if have.get(f)]
 
 

@@ -8,7 +8,7 @@
 // the note-off of every note that can be out, so no note is left hanging.
 namespace midi {
 
-constexpr int kMaxNotesOut = 63;   // notes the instrument can have out at once
+constexpr int kMaxNotesOut = 63;   // that the instrument can have out at once
 constexpr uint32_t kNoteOffReserve = 3 * (kMaxNotesOut + 1);
 
 template <uint32_t N>
@@ -18,7 +18,7 @@ class OutRing {
    public:
     explicit OutRing(uint32_t reserve) : reserve_(reserve) {}
 
-    // All or none. False: nothing was queued.
+    // All or none. False: nothing queued.
     bool put(const uint8_t* bytes, uint32_t n) {
         const uint32_t h = head_;
         const uint32_t room = N - (h - tail_);

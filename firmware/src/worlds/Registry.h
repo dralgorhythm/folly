@@ -9,15 +9,15 @@ const WorldDesc* find(UnitId id);   // null for kNoUnit or an unknown id
 int count();
 const WorldDesc* at(int i);   // for listing and tests; never store the position
 
-// The worlds a slot may hold, by place on a knob: 0 is none, then 1 .. places(). Transport is not one: it is always on.
+// The worlds a slot may hold, by place on a knob: 0 is none, then 1 .. places(). Not the transport, which is always on.
 int places();
-const WorldDesc* atPlace(int place);   // null for 0
+const WorldDesc* atPlace(int place);
 int placeOf(UnitId id);   // 0 for kNoUnit or an unknown id
 // the preset these knob values play as, or -1: so two presets of a world must differ
 int presetOf(const WorldDesc& d, const uint8_t* knobs);
 KnobStop stopOf(const WorldDesc& d, const uint8_t* knobs, int knob);
 // the knob's last KnobStop::at with the others as they are; 0: it has one setting
 int lastStop(const WorldDesc& d, const uint8_t* knobs, int knob);
-// the middle of the values that are stop `at` (clamped)
+// the middle of stop `at` (clamped)
 uint8_t valueAtStop(const WorldDesc& d, const uint8_t* knobs, int knob, int at);
 }

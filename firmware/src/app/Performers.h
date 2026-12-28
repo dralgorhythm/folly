@@ -1,7 +1,6 @@
-// Cards on the table and a held TEMP write into the song itself, and only the song alone is kept. copyClean (a save,
-// the work file, the edit mark) brings TEMP, the cards and the song row's mutes and kit home in a copy: what plays does
-// not move. performersHome (a load, a new song, the undo of a load) does it in memory, clears the table, and no change
-// waits for a bar line. TEMP must go home first, then the cards: home is the song's value plus the cards.
+// Cards on the table and a held TEMP write into the song itself, but only the song alone is kept: copyClean (a save,
+// the work file, the edit mark) brings all home in a copy, performersHome (a load, a new song) in memory. TEMP must go
+// home first, then the cards: home is the song's value plus the cards.
 #pragma once
 #include <string.h>
 
@@ -16,14 +15,13 @@
 
 namespace app {
 
-// Something on the song is not the player's own: copyClean first.
-// a slot's kit rings on after STOP
+// Something on the song is not the player's own: copyClean first. (A slot's kit rings on after STOP.)
 inline bool performing(const Transport& tp) {
     return tp.cards.any() || tp.knobs.n || tempAway(tp.temp) || tp.temp.gliding || tp.songKit.on;
 }
 
 // What a performer may move in a Ground: a card or TEMP that writes another field must add it here (test_performers.cpp
-// checks). What lies before the Grounds in a Project is read again whole.
+// checks).
 inline void copyPerformed(Ground& to, const Ground& from) {
     memcpy(to.lanes, from.lanes, sizeof(Ground::lanes));
     memcpy(to.worlds, from.worlds, sizeof(Ground::worlds));
@@ -44,7 +42,7 @@ DBOY_COLD inline void copyClean(const Project& pj, const Transport& tp, EngineCo
     uint32_t moved = grounds();
     out = pj;
     {
-        // some 4 KB, read again with the logs: a ramp or a landing may have come since the big copy began
+        // some 4 KB, read again: a ramp or a landing may have come since the big copy began
         const AudioHold hold(engine);
         moved |= grounds();
         memcpy((void*)&out, &pj, parts::kSoundsTo);
@@ -58,7 +56,7 @@ DBOY_COLD inline void copyClean(const Project& pj, const Transport& tp, EngineCo
         knobsHome(out, tp.knobs, t);
         if (tp.songKit.on) putKitHome(out, *tp.songKit.home);
     }
-    // what a card or TEMP kept from it; Ui::fitGround does the song's own once they are gone
+    // what a card or TEMP kept from it
     for (int g = 0; g < kGrounds; ++g) fitBars(out, g, barsToFit(out, g));
 }
 
@@ -71,14 +69,14 @@ inline void tempOver(TempLog& t) {
     t.landed = t.posted;
 }
 
-// A TEMP hold ends now, all at home. Stopped only.
+// Stopped only.
 DBOY_COLD inline void tempEnds(Project& pj, Transport& tp, EngineControl& engine) {
     const AudioHold hold(engine);
     tempHome(pj, tp.temp);
     tempOver(tp.temp);
 }
 
-// Another song is or will be in memory: no change waits for its bar line. Call with the audio held.
+// No change waits for its bar line. Call with the audio held.
 DBOY_COLD inline void landingsGone(Transport& tp) {
     tempOver(tp.temp);
     tp.kit.engineLanes = 0;
@@ -88,8 +86,7 @@ DBOY_COLD inline void landingsGone(Transport& tp) {
     tp.drops = (uint8_t)(tp.drops + 1);
 }
 
-// Stopped only: nothing may be posted until the sequencer's next block, which lets go of what it holds
-// (Transport::drops).
+// Stopped only: nothing may be posted until the sequencer's next block, which drops what it holds (Transport::drops).
 DBOY_COLD inline void performersHome(Project& pj, Transport& tp, EngineControl& engine) {
     settleKitSwap(pj, tp, engine);
     const AudioHold hold(engine);
@@ -120,9 +117,8 @@ class Performers final : public TempOverlay {
         probeCtx_ = ctx;
     }
 
-    // Call at each step line, a card's ramp and a spent LIFE before that line's landings: a card's steps count from the
-    // line after it landed. `hits`: each lane's in the last bar. `song`: the row's card, no gesture for UNDO. False:
-    // nothing changed.
+    // Call at each step line, after a card's ramp and a spent LIFE: a card's steps count from the line after it landed.
+    // `hits`: each lane's in the last bar. `song`: the row's card, no gesture for UNDO. False: nothing changed.
     DBOY_COLD bool cardLand(core::Tick t, const core::Landing& l, const uint16_t* hits, bool song) {
         CardTable& c = tp_.cards;
         if (l.kind == core::LandKind::CardLand) {
@@ -134,7 +130,7 @@ class Performers final : public TempOverlay {
                 probe(core::ProbeKind::CardLand, t, (int)d->slot, l.v >> 8, l.v & 0xff);
                 return true;
             }
-            // nothing to change here: the table is as it was, and the card stays in the hand
+            // nothing to change here: the card stays in the hand
             if (song) return false;
             tp_.cardRefused = l.v;
             tp_.cardRefusals = tp_.cardRefusals + 1;
@@ -146,7 +142,7 @@ class Performers final : public TempOverlay {
             return false;
         }
         const uint16_t id = l.v ? l.v : c.idAt((CardSlot)l.a);
-        if (id != c.idAt((CardSlot)l.a)) {   // no longer on top: under another it goes from there, gone it is nobody's
+        if (id != c.idAt((CardSlot)l.a)) {   // no longer on top: under another it goes from there
             if (!c.uncover((CardSlot)l.a, id)) return false;
         } else if (!c.lift(pj_, (CardSlot)l.a, ctx(c.slot((CardSlot)l.a).coveredSel, hits))) return false;
         if (!song) tp_.landed = tp_.landed + 1;
@@ -154,7 +150,7 @@ class Performers final : public TempOverlay {
         return true;
     }
     SongKnobs& knobs() { return knobs_; }
-    // The song stops: its cards, mutes and knobs go home.
+    // its cards, mutes and knobs go home
     DBOY_COLD void songGoes(core::Tick t, const uint16_t* hits) {
         tp_.cards.songGoes(pj_, ctx(0, hits),
                            [&](int s, uint16_t id) { probe(core::ProbeKind::CardLift, t, s, id >> 8, id & 0xff); });
@@ -171,9 +167,9 @@ class Performers final : public TempOverlay {
         }
     }
 
-    // A TEMP release lands on tick t: the log's values home. GLIDE (l.a): the listen points take `beat` samples from
-    // `clock` (0: not running, all jump). False: TEMP was pressed again first. The caller hands the shadowed worlds
-    // back, then calls tempLanded.
+    // A TEMP release: the log's values go home. GLIDE (l.a): the listen points take `beat` samples from `clock` (0: not
+    // running, all jump). False: TEMP was pressed again first. The caller hands the shadowed worlds back, then must
+    // call tempLanded.
     DBOY_COLD bool tempLand(core::Tick t, const core::Landing& l, uint64_t clock, double beat) {
         TempLog& lg = tp_.temp;
         if (l.v == lg.cancelled) return false;
@@ -202,7 +198,7 @@ class Performers final : public TempOverlay {
     }
 
     bool gliding() const { return nGlide_ != 0; }
-    DBOY_COLD void glide(uint64_t clock) {   // one more block of their way home
+    DBOY_COLD void glide(uint64_t clock) {   // call once a block
         if (tp_.temp.held) {
             glidesEnd();
             return;
@@ -212,7 +208,7 @@ class Performers final : public TempOverlay {
         for (int i = 0; i < nGlide_; ++i) {
             Glide& g = glides_[i];
             const TempEdit e{g.off, 0, 2, 0};
-            if (tempGet(pj_, e) != g.last) continue;   // the player turned it on the way: theirs now
+            if (tempGet(pj_, e) != g.last) continue;   // the player turned it on the way
             const int v = p >= 1.0 ? g.to : g.from + (int)((g.to - g.from) * p);
             tempPut(pj_, e, v);
             g.last = (int16_t)v;
@@ -221,7 +217,7 @@ class Performers final : public TempOverlay {
         nGlide_ = k;
         tp_.temp.gliding = k > 0;
     }
-    DBOY_COLD void glidesEnd() {   // all home now (STOP, a new TEMP)
+    DBOY_COLD void glidesEnd() {
         for (int i = 0; i < nGlide_; ++i) {
             const TempEdit e{glides_[i].off, 0, 2, 0};
             if (tempGet(pj_, e) == glides_[i].last) tempPut(pj_, e, glides_[i].to);
@@ -246,7 +242,7 @@ class Performers final : public TempOverlay {
     SongKnobs knobs_;
     core::ProbeSink probe_ = nullptr;
     void* probeCtx_ = nullptr;
-    // GLIDE: the listen points on their way home.
+    // listen points on their way home
     struct Glide {
         uint32_t off;
         int16_t from, to, last;

@@ -1,52 +1,47 @@
 #!/usr/bin/env python3
-"""The factory engine presets as data: content/engines/presets.json is the one home,
-content/engines/*.PRS what it bakes to (version 2 card files, app/PresetFile.h: they go to /FOLLY/PRESETS with the rest, no flash).
+"""The factory engine presets: content/engines/presets.json, baked to content/engines/*.PRS (app/PresetFile.h).
 
-    tools/engine_presets.py check          exit 1 on a finding: the data, the baked files, and the lints below
-    tools/engine_presets.py gen            rewrite content/engines/*.PRS from the data, and content/kits/ALTS.TXT from the kits' alternates
-    tools/engine_presets.py render DIR     one WAV per preset into DIR (the listening set), and a table of what each measures
-    tools/engine_presets.py kits trim      move each kit sound's COLOUR LEVEL onto its role's target (then tools/starters.py gen)
-    tools/engine_presets.py kits loud      measure each kit sound's COLOUR LOUD, what DRIVE's level match goes by (then tools/starters.py gen)
-    tools/engine_presets.py kits           the kit lints E3 E4 E5 below, every finding listed (check counts them against "kit_bar")
-    tools/engine_presets.py kits alts      propose each kit's alternates (E2) into content/kits/factory.json "alts": a starting point to listen to
-    tools/engine_presets.py trim           rewrite each preset's COLOUR LEVEL in the data so its loudness sits on its role's target (E4)
-    tools/engine_presets.py --self-test    planted faults are each reported (check --self-test: both, a third of the time)
+    tools/engine_presets.py check          exit 1 on a finding: the data, the baked files and the lints below
+    tools/engine_presets.py gen            rewrite content/engines/*.PRS, and content/kits/ALTS.TXT
+    tools/engine_presets.py render DIR     one WAV per preset into DIR, and a table of what each measures
+    tools/engine_presets.py trim           move each preset's COLOUR LEVEL onto its role's target (E4)
+    tools/engine_presets.py kits           list every kit lint finding (check counts them against "kit_bar")
+    tools/engine_presets.py kits trim      the same as trim, for each kit sound (then tools/starters.py gen)
+    tools/engine_presets.py kits loud      measure each kit sound's COLOUR LOUD, for DRIVE's level match, then gen
+    tools/engine_presets.py kits alts      propose each kit's alternates (E2) into content/kits/factory.json
+    tools/engine_presets.py --self-test    planted faults are each reported (check --self-test: both, sooner)
 
-The engines are read through tests/build/preset_lab (tests/engines/preset_lab.cpp: `cmake --build tests/build --target preset_lab`), so the
-tool never parses C++. A preset (each a dict in "presets"):
-    id      stable, in a factory engine block: 720..799 (the first 80), 141..199 and 207..249 (the per-engine counts), 704..719 (GRAIN, #155), 420..455 and 464..484 (never
-            used before 2026-12-22), 880..899 (888 and under: PRISM sounds that move). 10..140 and the scattered 200..703 are CATHODE's card files, 800..879 PRISM's (content/prism); card ids stop at 899;
-            900..999 are the built-in rows, 1000+ the player's saves
-    name    1..20 printable ASCII, unique among all the card's presets (prs.py check over the card set catches a clash)
-    role    a sound role (app/Roles.h); pole: Dust, Haunt, Glitch or none (what the PRISM translation and the kits judge it by)
-    sound   "ENGINE/PRESET": the engine's own preset it starts from; `set` its values by ParamDef name, `colour` COLOUR's; voices 1..5 (default 1)
-            COLOUR LEVEL is the preset's trim to its role's loudness: the file carries PM_LEVEL, so loading takes it (app/PresetFile.h). No PAN:
-            that stays the lane's. `trim` writes each LEVEL so the preset sits on its target.
-    sample  an engine that plays a sample (GRAIN): the card sample, "FOLDER/File.wav" of a pack under content/packs. The file carries that name
-            (app/PresetFile.h); SAMPLE in `set` is the built-in sample that plays where a card lacks it (one with no pack)
-    pitch   with `sample`, on a role that follows the key or chord: the note the sample sounds at, in tenths of a MIDI semitone, or "none" for
-            one with no note to follow (a cymbal, chimes). It must come to a C with TUNE and key_shift, within half a semitone
-    movers  what moves by itself, four at most, as a card kit writes them (tools/card_kits.py): waves, and what a hand does (VEL, VALUE, WHEEL, TOUCH). A
-            World, the bar and ENERGY belong to the song, so a preset has none (app/Mover.h ofSound). LEVEL and LOUD are measured with them
-            off, and card_kits.py checks that each is heard. A kit that names the preset writes its own
-The lints, each over every preset:
-    E1 role coverage   every role in "bar" has at least that many presets, from at least two engines (the launch bar of 12 is the full C08)
-    E4 level           loudness at rest within +-3 dB of the role's target ("targets", LUFS of its role's phrase, tools/phrase_level.py)
-    E6 range           (the sweep at "sweep_targets", the louder level the rule was set at, so a quieter trim hides no fault) at rest: sound, no NaN, no peak over 0 dBFS. Each knob on the EXCITE and BODY faces, alone at positions 0 32 64 96
-                       127: sound (peak over -60 dBFS), no NaN, and no peak over +3 dBFS (the lane's headroom into the mix); a level knob is
-                       exempt (mute at 0, louder up top, by meaning). "waivers" names an engine's own dead or hot spot ("MODAL TUNE 127": why), found here and
-                       owed to the engine; a waiver that waives nothing fails, so the list only shrinks
-The kit lints, over the factory kits (content/kits/factory.json), each sound rendered at the root its Starter's lane plays:
-    E3 separation      each sound's spectral centroid in its role's band (ROLE_BANDS), and no two lanes outside Air (pad) in the same band
-                       (BANDS, about an octave each) with the same envelope class (ENVELOPES, by decay)
-    E4 level           each sound within +-3 dB of its role's target, measured from the kit's own offset (the median of its sounds' distance
-                       from their targets: a kit may sit lower as a whole, never lopsided)
-    E2 alternates      each kit's "alts" names 3 to 4 factory presets for every role its lanes play, none the kit's own sound
-    E5 swap            each kit's alternates dropped into each lane of their role, loaded as a preset loads (its own LEVEL, PM_LEVEL): one
-                       passes when it sits in its role's band, collides with no other lane outside Air, and its level is within E4 of the
-                       kit. Over all pairs: at least 80%. Every preset into every kit is reported beside it, not barred
-    "kit_bar" holds the counts as they stand (E3, E4 findings at most; E5 passing pairs in % at least): a ratchet, so they only get better.
-Values are in ParamDef units, as the firmware stores them. A key- or chord-following role (tom) needs its TUNE on a C (multiple of 120)."""
+It needs preset_lab: `cmake --build tests/build --target preset_lab` (tests/engines/preset_lab.cpp).
+
+A preset (each a dict in "presets"), values in ParamDef units, as the firmware stores them:
+    id      stable, in a factory engine block (ID_BLOCKS; app/PresetFile.h presetOwner); a number never changes meaning
+    name    1..20 printable ASCII, unique among all the card's presets
+    role    a sound role (app/Roles.h); pole: Dust, Haunt, Glitch or none
+    sound   "ENGINE/PRESET", the engine's own preset it starts from; `set` changes values by ParamDef name, `colour`
+            COLOUR's; voices 1..5 (default 1). COLOUR LEVEL is its trim to its role's loudness. No PAN: it is
+            the lane's
+    sample  for an engine that plays one (GRAIN): "FOLDER/File.wav" of a pack under content/packs. SAMPLE in `set` is
+            the built-in sample that plays where a card lacks it
+    pitch   with `sample`, on a role that follows the key or chord: the note the sample sounds at, in tenths of a MIDI
+            semitone, or "none". With TUNE and key_shift it must come to a C, within half a semitone
+    movers  four at most, as in tools/card_kits.py: waves and VEL, VALUE, WHEEL, TOUCH; the rest belong to the song
+            (app/Mover.h ofSound). LEVEL and LOUD are measured with them off
+A tom, bass, chord, lead or pad has its TUNE on a C (a multiple of 120).
+Lints over every preset:
+    E1 role coverage   every role in "bar" has at least that many presets, from at least two engines
+    E4 level           loudness at rest within +-3 dB of its role's target ("targets", LUFS, tools/phrase_level.py)
+    E6 range           at rest: sound, no NaN, no peak over 0 dBFS. Each knob on the EXCITE and BODY faces, alone at 0
+                       32 64 96 127: peak over -60 dBFS (a level knob is exempt) and at most +3 dBFS, no NaN. Swept at
+                       "sweep_targets", a fixed louder level, so a trim hides no fault. "waivers" names an engine's own
+                       bad spot ("MODAL TUNE 127": why); one that waives nothing fails
+Lints over the factory kits, each sound at the root its Starter's lane plays:
+    E2 alternates      "alts" names 3 to 4 factory presets for every role the kit's lanes play, none the kit's own sound
+    E3 separation      each spectral centroid in its role's band (ROLE_BANDS), and no two lanes outside Air (pad) share
+                       both a centroid band (BANDS) and an envelope class (ENVELOPES)
+    E4 level           within +-3 dB of its role's target, after the kit's median distance from its targets
+    E5 swap            at least 80% of the alternates, loaded into each lane of their role, pass E3 and E4 there
+    "kit_bar" is a ratchet: E3 and E4 findings at most, E5 passing pairs in % at least
+"""
 import glob, json, math, os, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
@@ -57,33 +52,37 @@ import id_ranges, kept, movers, phrase_level, prs, registry, sound_places  # noq
 
 DATA = os.path.join(REPO, "content", "engines", "presets.json")
 KITS = os.path.join(REPO, "content", "kits", "factory.json")
-ALTS_TXT = os.path.join(REPO, "content", "kits", "ALTS.TXT")   # the kits' alternates as the card reads them (gen writes it)
+ALTS_TXT = os.path.join(REPO, "content", "kits", "ALTS.TXT")  # gen writes it
 DECK = os.path.join(REPO, "content", "deck", "cards.json")
 OUT = os.path.join(REPO, "content", "engines")
 PACKS = os.path.join(REPO, "content", "packs")
 BUILT_IN = 12   # app/SampleLib.cpp buildFactorySamples: preset_lab numbers a preset's card samples from here
 LAB = os.environ.get("PRESET_LAB", os.path.join(REPO, "tests", "build", "preset_lab"))
-ID_BLOCKS = ((141, 199), (207, 249), (420, 455), (464, 484), (880, 899), (32001, 32048), (32073, 32090), (704, 799))   # the factory engine blocks (the integrator's; 207..249: once CATHODE files; 704..719 GRAIN's; 880..899: to 888, PRISM sounds that move); 800..879 PRISM's (content/prism)
+# the factory engine blocks: 704.. GRAIN's, 880..888 PRISM sounds that move; 800..879 are PRISM's own (content/prism)
+ID_BLOCKS = ((141, 199), (207, 249), (420, 455), (464, 484), (880, 899), (32001, 32048), (32073, 32090), (704, 799))
 ID_HI = ID_BLOCKS[-1][1]
-ID_KEPT = id_ranges.PRESETS_KEPT   # for a build that is not main's: never in ID_BLOCKS, and refused in a tree headed for main (docs/PRESETS_AND_WAVETABLES.md)
+# for a build that is not main's: refused in a tree headed for main (docs/PRESETS_AND_WAVETABLES.md)
+ID_KEPT = id_ranges.PRESETS_KEPT
 POLES = ("Dust", "Haunt", "Glitch", "none")
-ROOTED = ("BASS", "CHORD", "LEAD", "PAD")   # the TAGS.TXT roles whose root the firmware follows (app/Roles.h: groups Harmony and Air)
+# TAGS.TXT roles whose root the firmware follows (app/Roles.h: groups Harmony and Air)
+ROOTED = ("BASS", "CHORD", "LEAD", "PAD")
 FOLLOW = {"kick": "free", "snare": "free", "hat": "free", "ride": "free", "perc": "free", "tom": "key", "bass": "chord", "chord": "chord",
-          "lead": "key", "pad": "chord"}   # = app/Roles.h kRoles' Follow (a role's AUTO)
+          "lead": "key", "pad": "chord"}  # = app/Roles.h kRoles' Follow
 KEYS = {"id", "name", "role", "pole", "sound", "set", "colour", "voices", "about", "sample", "pitch", "movers"}
-# (the lab's hits are at velocity 113, where dsp::velGain is 1: a preset is measured at its own level, no accent on it)
+# The lab's hits are at velocity 113, where dsp::velGain is 1.
 POSITIONS = (0, 32, 64, 96, 127)
 SILENT_DB, SWEEP_PEAK_DB, LEVEL_TOL = -60.0, 3.0, 3.0
 RENDER_MS, SWEEP_MS = 1500, 600
 PM_LEVEL = 16   # app/PresetFile.h: the file carries its LEVEL
-BANDS = (120, 250, 500, 1000, 2000, 5000)   # Hz: the centroid bands E3 separates by (about an octave each, the top one open)
+BANDS = (120, 250, 500, 1000, 2000, 5000)  # Hz: E3's centroid bands, the top one open
 ENVELOPES = (150, 700)                      # ms of decay: short, mid, long
 ROLE_BANDS = {"kick": (0, 250), "snare": (500, 6000), "hat": (3000, 20000), "ride": (3000, 20000), "perc": (250, 20000), "tom": (0, 1000),
-              "bass": (0, 1000), "chord": (200, 2000), "lead": (250, 5000), "pad": (0, 20000)}   # Hz: where a role's centroid may sit
-AIR = {"pad"}                               # Air lanes may share a band
-ALTS = (3, 4)                               # 3 to 4 alternates per role in a kit (E2)
-DEFAULT_ROOT = 60                           # a Starter lane's root when its brief names none (tools/starters.py)
-BASS_ROOT = 36                              # a bass no Starter lane plays: the C its role plays from (app/Roles.h)
+              # Hz: where a role's centroid may sit
+              "bass": (0, 1000), "chord": (200, 2000), "lead": (250, 5000), "pad": (0, 20000)}
+AIR = {"pad"}  # lanes that may share a band
+ALTS = (3, 4)  # alternates per role in a kit (E2)
+DEFAULT_ROOT = 60  # when a brief names none (tools/starters.py)
+BASS_ROOT = 36  # a bass no Starter lane plays (app/Roles.h)
 
 
 def lab(args, stdin=None):
@@ -101,7 +100,7 @@ def engines():
 
 
 def values_of(spec, eng):
-    """The preset's full value list (its base preset's, with `set` applied), or None."""
+    """The preset's full value list, or None."""
     _, _, base = spec["sound"].partition("/")
     row = next((p for p in eng["presets"] if p["name"] == base), None)
     if row is None:
@@ -114,13 +113,14 @@ def values_of(spec, eng):
 
 
 def tuned_by(spec, eng):
-    """How far a sound's own TUNE moves its notes, in whole octaves of semitones (app/Model.cpp tunedBy; GRAIN's signed TUNE is another thing)."""
+    """How far a sound's own TUNE moves its notes, in whole octaves of semitones (app/Model.cpp tunedBy); GRAIN's TUNE
+    is signed and does not count."""
     v = values_of(spec, eng)
     return next((12 * math.floor((x - 600) / 120 + 0.5) for p, x in zip(eng["params"], v) if p["name"] == "TUNE" and p["lo"] >= 0), 0)
 
 
 def sample_param(eng):
-    """The index of the engine's sample value (core::Display::Sample), or None."""
+    """The index of the engine's sample value, or None."""
     return next((i for i, p in enumerate(eng["params"]) if p.get("sample")), None)
 
 
@@ -133,11 +133,11 @@ def sample_path(key):
     return None
 
 
-LAB_SAMPLES = {}   # the card samples of this run, "FOLDER/File.wav" -> their number in preset_lab's library (heard_values fills it)
+LAB_SAMPLES = {}  # "FOLDER/File.wav" -> its number in preset_lab's library (heard_values fills it)
 
 
 def heard_values(spec, eng):
-    """values_of, with the card sample's number in preset_lab's library in the place of the built-in one that stands in for it."""
+    """values_of, with the card sample's number in preset_lab's library in place of the built-in one."""
     v = values_of(spec, eng)
     if spec.get("sample"):
         v[sample_param(eng)] = LAB_SAMPLES.setdefault(spec["sample"], BUILT_IN + len(LAB_SAMPLES))
@@ -145,11 +145,11 @@ def heard_values(spec, eng):
 
 
 def lab_render(lines, wav_dir=None):
-    """preset_lab's output over these render lines, with the card samples they play. Every line is a sound of its own, so the cores share them."""
+    """preset_lab's output over these render lines, shared out over the cores."""
     head = ["sample %d %s" % (n, sample_path(k)) for k, n in LAB_SAMPLES.items()] + [l for l in lines if l.startswith("banks ")]
     lines = [l for l in lines if not l.startswith("banks ")]
     cores = os.cpu_count() or 1
-    size = max(100, -(-len(lines) // (2 * cores)))   # two shares a core: some engines take longer than others
+    size = max(100, -(-len(lines) // (2 * cores)))  # two shares a core: some engines take longer
     shares = [lines[i:i + size] for i in range(0, len(lines), size)]
     with ThreadPoolExecutor(cores) as pool:
         return "".join(pool.map(lambda some: lab(["render"] + ([wav_dir] if wav_dir else []), "\n".join(head + some) + "\n"), shares))
@@ -174,7 +174,7 @@ def check_vals(tag, what, sets, params, errs):
 
 
 def key_shift(sample):
-    """What GRAIN adds by itself, in tenths of a semitone (app/SampleLib.cpp keyShift): a sample tagged with a root and a note's role is brought to C."""
+    """What GRAIN adds by itself, in tenths of a semitone (app/SampleLib.cpp keyShift): it brings a tagged root to C."""
     folder, name = sample.split("/")
     for tags in glob.glob(os.path.join(PACKS, "*", "Sample", folder, "TAGS.TXT")):
         for line in open(tags):
@@ -265,8 +265,9 @@ def record(s, engs, colour):
     eng = engs[s["sound"].split("/")[0].upper()]
     c = colour_of(s, colour)
     cn = [p["name"] for p in colour]
-    c[cn.index("LOUD")] = c[cn.index("LOUD")] or sound_places.loud_of(s["id"])   # (a kit's sound has its own)
-    send = lambda k: (c[cn.index(k)] * 127 + 500) // 1000   # COLOUR's 0..1000 as the file's 0..127 send (Model.cpp sendToColour's inverse)
+    c[cn.index("LOUD")] = c[cn.index("LOUD")] or sound_places.loud_of(s["id"])  # a kit's sound has its own
+    # 0..1000 to the file's 0..127 (Model.cpp sendToColour's inverse)
+    send = lambda k: (c[cn.index(k)] * 127 + 500) // 1000
     roles = prs.ROLES
     points = movers.points() if s.get("movers") else {}
     return dict(movers=[dict(zip(prs.MOVER, movers.mover_of(m, s["sound"].split("/")[0].upper(), points))) for m in s.get("movers", ())], id=s["id"], name=s["name"], engine=eng["id"], role=roles.index(s["role"].upper()), voices=s.get("voices", 1),
@@ -279,7 +280,7 @@ def file_of(s):
 
 
 def render_lines(items, ms):
-    """items: (tag, unit, values, colour). preset_lab's measures by tag: (peak, loudness, centroid, decay, clean)."""
+    """preset_lab's (peak, loudness, centroid, decay, clean) by tag, for (tag, unit, values, colour) items."""
     lines = ["%s %d %d %s %d %s 60 113 %d" % (t, u, len(v), " ".join(map(str, v)), len(c), " ".join(map(str, c)), ms) for t, u, v, c in items]
     return lines
 
@@ -294,17 +295,17 @@ def measure(items, ms, wav_dir=None):
     return res
 
 
-SONG_LEVELS = {}   # what song_levels has measured in this run: E4, the kits' lints and the self-test ask for the same presets
+SONG_LEVELS = {}  # measured in this run
 
 
 def bench_sound(r):
-    """A record as tools/phrase_level.py takes a sound, but its tag."""
+    """A record as tools/phrase_level.py takes a sound, without its tag."""
     return dict(unit=r["engine"], role=r["role"], voices=r["voices"], values=r["v"], colour=r["colour"],
                 files=[(r["sample"], sample_path(r["sample"]))] if r["sample"] else [])
 
 
 def song_levels(recs):
-    """{tag: LUFS} of records, each on its role's phrase through the whole instrument (tools/phrase_level.py): what E4, the kits' level and `trim` go by."""
+    """{tag: LUFS}, each record on its role's phrase through the whole instrument (tools/phrase_level.py)."""
     sounds = {t: bench_sound(r) for t, r in recs.items()}
     new = {repr(s): dict(s, tag=repr(s)) for s in sounds.values() if repr(s) not in SONG_LEVELS}
     SONG_LEVELS.update(phrase_level.level(list(new.values())) if new else {})
@@ -312,13 +313,12 @@ def song_levels(recs):
 
 
 def sweep_colour(s, r, data, colour, loud):
-    """The COLOUR an E6 sweep renders with: the preset's, its LEVEL raised from `loud` (preset_lab's, at rest) to its role's "sweep_targets" (the
-    louder level the headroom rule was set at: the engines are judged as if turned up, so a trim never hides an engine's hot spot)."""
+    """The COLOUR an E6 sweep renders with: the preset's, its LEVEL raised from `loud` to its role's "sweep_targets"."""
     c = list(r["colour"])
     up = (data.get("sweep_targets") or {}).get(s["role"])
     if up is not None:
         i = next(i for i, p in enumerate(colour) if p["name"] == "LEVEL")
-        c[i] = min(colour[i]["hi"], c[i] + int(round((up - loud) * 10)))   # tenths of a dB, inside COLOUR's range
+        c[i] = min(colour[i]["hi"], c[i] + int(round((up - loud) * 10)))  # tenths of a dB
     return c
 
 
@@ -367,7 +367,8 @@ def lint(data, engs, colour, errs, notes):
     for t, m in sorted(sweep.items()):
         pid, knob, pos = t.split(":")
         knob = knob.replace("_", " ")
-        level = knob.startswith("LEVEL") or knob.endswith(" LEVEL") or knob == "GAIN"   # a level knob: mute at 0 and louder up top, by meaning
+        # mute at 0 and louder up top, by meaning
+        level = knob.startswith("LEVEL") or knob.endswith(" LEVEL") or knob == "GAIN"
         if m[0] != m[0] or m[1] != m[1]:
             errs.append("E6 %s: %s at %s gives NaN" % (pid, knob, pos)); continue
         bad = ("silent" if m[0] < SILENT_DB and not (level and pos == "0") else
@@ -392,10 +393,10 @@ def envelope(ms):
 
 
 def kit_lints(data, engs, colour):
-    """(findings by lint, E5 passing pairs, E5 pairs): the kits against E3 E4 E5, each sound at its Starter lane's root."""
+    """(findings by lint, E5 passing pairs, E5 pairs), each sound at its Starter lane's root."""
     kits = json.load(open(KITS))["kits"]
     own = {}
-    for c in json.load(open(DECK))["cards"]:   # a kit follows its own Starter: the first that names it. The others borrow it, to play without the card
+    for c in json.load(open(DECK))["cards"]:  # the first Starter that names a kit owns it
         if (c.get("brief") or {}).get("kit"):
             own.setdefault(c["brief"]["kit"], c["brief"])
     targets = data["targets"]
@@ -408,11 +409,12 @@ def kit_lints(data, engs, colour):
         b = own.get(k["id"], {"lanes": []})
         for i, snd in enumerate(k["sounds"]):
             note = b["lanes"][i].get("root", DEFAULT_ROOT) if i < len(b["lanes"]) else BASS_ROOT if snd["role"] == "bass" else DEFAULT_ROOT
-            if b.get("card_kit") and snd["role"].upper() in ROOTED + ("TOM",):   # its roots are written as heard (tools/starters.py)
+            # its roots are written as heard (tools/starters.py)
+            if b.get("card_kit") and snd["role"].upper() in ROOTED + ("TOM",):
                 note -= tuned_by(snd, engs[snd["sound"].split("/")[0].upper()])
             want[(k["id"], i)] = note
             add("k%d_%d" % (k["id"], i), snd, note)
-    for p in data["presets"]:   # each preset at every root a lane of its role plays
+    for p in data["presets"]:  # at every root a lane of its role plays
         for note in sorted({want[(k["id"], i)] for k in kits for i, snd in enumerate(k["sounds"]) if snd["role"] == p["role"]}):
             add("p%d_%d" % (p["id"], note), p, note)
     out = lab_render(lines)
@@ -423,7 +425,7 @@ def kit_lints(data, engs, colour):
     def in_band(role, hz):
         lo, hi = ROLE_BANDS[role]
         return lo <= hz < hi
-    swaps = {}   # (kit id, preset id) -> each lane of the preset's role in the kit: does the preset pass there (E5)
+    swaps = {}  # (kit id, preset id) -> does it pass E5, per lane of its role
     for k in kits:
         snds = k["sounds"]
         meas = [m["k%d_%d" % (k["id"], i)] for i in range(len(snds))]
@@ -452,19 +454,19 @@ def kit_lints(data, engs, colour):
 
 
 def own_sound(kit, p):
-    """A preset that is one of the kit's own lane sounds (a preset made from the kit): no alternate to it."""
+    """True when the preset is one of the kit's own lane sounds."""
     return any(s["sound"] == p["sound"] and s.get("set", {}) == p.get("set", {}) for s in kit["sounds"])
 
 
 def e5(kits, swaps):
-    """(passing, pairs) over each kit's alternates (E2: "alts", role -> preset ids) in each lane of their role, and the same over every preset."""
+    """(passing, pairs) over each kit's alternates in each lane of their role, and the same over every preset."""
     alt = [ok for k in kits for ids in (k.get("alts") or {}).values() for pid in ids for ok in swaps.get((k["id"], pid), [])]
     every = [ok for oks in swaps.values() for ok in oks]
     return sum(alt), len(alt), sum(every), len(every)
 
 
 def alt_errs(kits, presets):
-    """E2: each kit names 3 to 4 alternates for every role its lanes play, each a factory preset of that role, none the kit's own sound."""
+    """E2's findings."""
     errs, by_id = [], {p["id"]: p for p in presets}
     for k in kits:
         alts, roles = k.get("alts") or {}, {s["role"] for s in k["sounds"]}
@@ -485,7 +487,8 @@ def alt_errs(kits, presets):
 
 
 def pick_alts(kits, presets, swaps):
-    """A proposal per kit and role: presets that pass in every lane of the role first, then the kit's poles, then a spread of engines."""
+    """Proposed alternates per kit and role: those that pass in every lane, then the kit's poles, then a spread of
+    engines."""
     poles = lambda k: set(k.get("poles", "").replace(" ", "").split("+"))
     picks = {}
     for k in kits:
@@ -493,10 +496,10 @@ def pick_alts(kits, presets, swaps):
         for r in sorted({s["role"] for s in k["sounds"]}):
             cands = [p for p in presets if p["role"] == r and not own_sound(k, p)]
             score = lambda p: (sum(swaps.get((k["id"], p["id"]), [])) / max(1, len(swaps.get((k["id"], p["id"]), []))), p["pole"] in poles(k))
-            cands.sort(key=lambda p: (score(p), -p["id"]), reverse=True)   # the best first, then the lower id (stable)
+            cands.sort(key=lambda p: (score(p), -p["id"]), reverse=True)  # the best first, then the lower id
             chosen, used = [], set()
             eng = lambda p: p["sound"].split("/")[0].upper()
-            for need_pole, new_engine in ((True, True), (True, False), (False, True), (False, False)):   # the kit's poles, then a spread
+            for need_pole, new_engine in ((True, True), (True, False), (False, True), (False, False)):
                 for p in cands:
                     sc = score(p)
                     if (len(chosen) < ALTS[1] and p not in chosen and sc[0] == 1 and (sc[1] or not need_pole)
@@ -514,7 +517,7 @@ def kit_errs(data, engs, colour, notes):
     kits = json.load(open(KITS))["kits"]
     passing, pairs, every_ok, every = e5(kits, swaps)
     bar, errs = data.get("kit_bar") or {}, alt_errs(kits, data["presets"])
-    pct = 100 * passing // max(1, pairs)   # whole %, rounded down: the bar compares like with like
+    pct = 100 * passing // max(1, pairs)  # rounded down, as the bar is
     for e in ("E3", "E4"):
         if len(found[e]) > bar.get(e, 0):
             errs.append("%s kits: %d findings, the bar is %d (tools/engine_presets.py kits lists them)" % (e, len(found[e]), bar.get(e, 0)))
@@ -530,7 +533,8 @@ def kit_errs(data, engs, colour, notes):
 
 
 def kit_trim(data, engs, colour):
-    """Each kit sound's COLOUR LEVEL moved onto its role's target (E4 with no kit offset), as `trim` does for presets. Rewrites the kits file."""
+    """Moves each kit sound's COLOUR LEVEL onto its role's target (E4 without the kit offset) and rewrites the kits
+    file."""
     kits = json.load(open(KITS))
     m = song_levels({(k["id"], i): record(dict(snd, id=0, name=""), engs, colour) for k in kits["kits"] for i, snd in enumerate(k["sounds"])})
     lo, hi = next((p["lo"], p["hi"]) for p in colour if p["name"] == "LEVEL")
@@ -548,7 +552,8 @@ def kit_trim(data, engs, colour):
 
 
 def kit_loud(engs, colour):
-    """Each kit sound's COLOUR LOUD as measured, on what its Starter plays on it (tests/app/card_kit.cpp). Rewrites the kits file."""
+    """Measures each kit sound's COLOUR LOUD on what its Starter plays on it (tests/app/card_kit.cpp) and rewrites the
+    kits file."""
     kits = json.load(open(KITS))
     recs = {(k["id"], i): record(dict(snd, id=0, name=""), engs, colour) for k in kits["kits"] for i, snd in enumerate(k["sounds"])}
     cards, m = {c["brief"]["kit"]: c["id"] for c in json.load(open(DECK))["cards"] if "brief" in c}, {}
@@ -563,7 +568,7 @@ def kit_loud(engs, colour):
 
 
 def write_alts(kits):
-    """Each kit's "alts" line (after its first line, before "sounds") rewritten or added, the hand layout kept."""
+    """Rewrites or adds each kit's "alts" line (after its first line, before "sounds"), keeping the hand layout."""
     lines, it = open(KITS).read().split("\n"), iter(kits["kits"])
     out = []
     for line in lines:
@@ -577,7 +582,7 @@ def write_alts(kits):
 
 
 def write_kits(kits):
-    """The kits file, its hand layout kept: each sound's line (one sound a line, in order) rewritten in place."""
+    """Rewrites each sound's line in place, keeping the hand layout: one sound a line, in order."""
     sounds = iter([snd for k in kits["kits"] for snd in k["sounds"]])
     lines = open(KITS).read().split("\n")
     for n, line in enumerate(lines):
@@ -671,7 +676,7 @@ def cmd_gen():
 
 
 def alts_text():
-    """content/kits/ALTS.TXT, the card's /FOLLY/KITS/ALTS.TXT (app/HotSet.h KitAlts::parse): a line a kit and role, "<kit> <role> <ids>"."""
+    """The card's /FOLLY/KITS/ALTS.TXT (app/HotSet.h KitAlts::parse): "<kit> <role> <ids>" a line."""
     out = ["# Each factory kit's alternates per role, for role scroll: kit id, role (app/Roles.h), preset ids.",
            "# Made by tools/engine_presets.py gen from content/kits/factory.json \"alts\"; never edited by hand."]
     for k in json.load(open(KITS))["kits"]:
@@ -681,7 +686,7 @@ def alts_text():
 
 
 def write_data(data):
-    """The data file as people read it: one preset to a line."""
+    """One preset to a line."""
     head = {k: v for k, v in data.items() if k != "presets"}
     lines = ["{"] + ["  %s: %s," % (json.dumps(k), json.dumps(v)) for k, v in head.items()] + ['  "presets": [']
     lines += ["    %s%s" % (json.dumps(s), "," if i + 1 < len(data["presets"]) else "") for i, s in enumerate(data["presets"])]
@@ -689,7 +694,7 @@ def write_data(data):
 
 
 def cmd_trim():
-    """Each preset's LEVEL moved by its distance from its role's target, to the nearest 0.5 dB (COLOUR's LEVEL is linear after DRIVE)."""
+    """Moves each preset's LEVEL by its distance from its role's target, to the nearest 0.5 dB."""
     data = json.load(open(DATA))
     engs, colour = engines()
     errs = check_data(data, engs, colour)
@@ -755,7 +760,7 @@ def self_test():
         errs = check_data({"presets": [good, p]}, engs, colour)
         if not errs:
             print("engine_presets self-test: NOT reported:", what); missed += 1
-    own = dict(good, id=ID_KEPT[0], name="Plant K")   # a number of a build that is not main's: fine there, refused on the way to main
+    own = dict(good, id=ID_KEPT[0], name="Plant K")  # refused only on the way to main
     if check_data({"presets": [good, own]}, engs, colour, main=False) or not check_data({"presets": [good, own]}, engs, colour, main=True):
         print("engine_presets self-test: NOT reported: a kept number headed for main (or one refused in a build of its own)"); missed += 1
     errs, notes = [], []
@@ -778,7 +783,7 @@ def self_test():
 
 
 def main(argv):
-    if argv == ["check", "--self-test"]:   # both, measuring each sound once
+    if argv == ["check", "--self-test"]:  # measuring each sound once
         return cmd_check() | self_test()
     if argv[:1] == ["check"]:
         return cmd_check()

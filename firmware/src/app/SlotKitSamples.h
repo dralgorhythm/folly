@@ -1,5 +1,5 @@
 #pragma once
-// on its own: app/KitSwap.h need not see the row
+// apart, so app/KitSwap.h need not see the row
 #include "app/KitSwap.h"
 #include "app/Row.h"
 #include "core/Id.h"
@@ -7,7 +7,7 @@
 namespace app {
 
 // Loads the samples of the song's card kits; returns how many are missing. An export reads nothing midway
-// (audio/SongExport.h), so its starter calls this first. `load(sample)`: is it there now?
+// (audio/SongExport.h), so its starter must call this first. `load(sample)`: is it there now?
 template <typename Lib, typename Load>
 inline int slotKitSamples(const Project& pj, const KitBank* bank, const Lib& lib, Load load) {
     int missing = 0;

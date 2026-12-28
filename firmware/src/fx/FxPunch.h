@@ -1,8 +1,8 @@
 #ifndef __FX_PUNCH_H
 #define __FX_PUNCH_H
 
-// PUNCH: one knob on the whole mix, after the returns and before COMP, off at the centre and free there. FILTER is
-// COLOUR's filter in stereo; REPEAT and TAPE have files of their own. A change of model is setup.
+// PUNCH: one knob on the whole mix, after the returns and before COMP; off and free at the centre. FILTER is COLOUR's
+// filter in stereo; REPEAT and TAPE have files of their own. A change of model is setup.
 #include "engines/Colour.h"
 #include "fx/FxRepeat.h"
 #include "fx/FxTape.h"
@@ -12,8 +12,8 @@ namespace fx {
 
 class FxPunch {
    public:
-    static constexpr float kGlideMs = 30.0f;   // one-pole time constant, per process() call
-    static constexpr int kMaxCall = 64;   // samples per pass (the section's chunk is at most this)
+    static constexpr float kGlideMs = 30.0f;   // per process() call
+    static constexpr int kMaxCall = 64;   // samples: at least the section's chunk
     enum Model { FILTER = 0, REPEAT = 1, TAPE = 2, MODELS };
 
     void prepare(float sampleRate);   // allocates the ring REPEAT and TAPE share: boot only
@@ -30,7 +30,6 @@ class FxPunch {
     // In the next process() a sweep keeps the last cutoff, never twice running: a block in which notes start has much
     // else to do
     void hold() { hold_ = !held_; }
-    // in place
     void process(float* l, float* r, int n);
     void reset();
     const FxRepeat& repeat() const { return repeat_; }   // for tests
@@ -49,10 +48,10 @@ class FxPunch {
     Ramp amt_;
     int reso_ = 0, compiled_ = 0x7fffffff, compiledReso_ = -1;
     bool on_ = false, hold_ = false, held_ = false;
-    engines::colour::Patch p_{}, last_{};   // the knob's patch; the last one that filtered, which runs the fade out
+    engines::colour::Patch p_{}, last_{};   // the knob's; the last one that filtered, which runs the fade out
     engines::colour::State s_{};
     FxRepeat repeat_;
-    int model_ = FILTER, bpm_ = 120, raw_ = 0;   // raw_: the knob as set (REPEAT and TAPE take it unglided)
+    int model_ = FILTER, bpm_ = 120, raw_ = 0;   // raw_: the knob as set, for REPEAT and TAPE
     FxTape tape_;
 };
 

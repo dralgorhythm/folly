@@ -1,4 +1,4 @@
-// The projects in the firmware, from the built-in samples only. COLOUR LEVEL is in 0.1 dB.
+// The projects in the firmware, from the built-in samples only
 #include <stdlib.h>
 #include <string.h>
 
@@ -21,19 +21,18 @@ namespace {
 namespace col = engines::colour;
 using Page = int16_t[kParamsPerPage];
 namespace fp = factory_prism;
-// Seven lane pages, then GLOBAL (as audio::sounds reads them).
+// seven lane pages, then GLOBAL (as audio::sounds reads them)
 Page* pages(Sound& s) { return reinterpret_cast<Page*>(s.params); }
 
 enum Sample { KICK_808, KICK_PUNCH, SNARE, CLAP, RIM, HAT_CLOSED, HAT_OPEN, CRASH, CONGA, TOM, BASS_STAB, SWEEP };
-constexpr int kChordMin = 2;   // the minor triad (Theory.h kChords)
+constexpr int kChordMin = 2;   // minor (Theory.h kChords)
 enum Send { DELAY, REVERB, CHORUS };
 
-// ---- sounds
 struct Patch {
     Sound s;
     int16_t send[kSends];
     int16_t amp[kFxParams];
-    int8_t prism = -1;   // a synth's fp::Id, whose locks lock() maps; -1: a sampler
+    int8_t prism = -1;   // a synth's fp::Id, whose locks synthLock() maps; -1: a sampler
 };
 
 Patch patch(UnitId engine, int priority) {
@@ -53,7 +52,7 @@ Patch synth(fp::Id id, int priority) {
 }
 Patch drums() { return patch(core::unit::Sampler, 3); }
 
-// the fp::Id each lane was last put (-1: a sampler): a builder must put before it locks
+// the fp::Id last put on each lane (-1: a sampler): a builder must put before it locks
 int8_t gLaneSound[cap::kLanes];
 
 // `voices` from the pool; `level`: COLOUR LEVEL, 0.1 dB, plus a synth's trim. The lane keeps its MIDI channel and note.
@@ -74,7 +73,7 @@ void put(Project& pj, std::initializer_list<int> lanes, const Patch& p, int voic
     for (const int l : lanes) put(pj, l, p, voices, level);
 }
 
-// `level`: 0..127. `choke`: choke group G1.
+// `choke`: choke group G1.
 void sampled(Project& pj, int lane, int sample, int level, bool choke = false) {
     Page* pg = pages(pj.sounds[lane]);
     pg[lanePageIndex(PG_SMP)][0] = (int16_t)sample;
@@ -84,7 +83,6 @@ void sampled(Project& pj, int lane, int sample, int level, bool choke = false) {
         for (Ground& g : pj.grounds) g.lanes[lane].energy = defaultResponse(Role::Kick);
 }
 
-// ---- rhythms
 void gate(Ground& g, int lane, int gate) {
     g.lanes[lane].gate = (uint8_t)gate;
     for (int j = 0; j < cap::kMaxSteps; ++j) stepAt(g, lane, j).gate = (uint8_t)gate;
@@ -92,7 +90,7 @@ void gate(Ground& g, int lane, int gate) {
 void drumLane(Ground& g, int lane) { gate(g, lane, 127); }
 
 // x a hit, X an accent, o a quiet one, . nothing; the string's length is the lane's. `notes`: one per hit, semitones
-// over ROOT, which must be set before; none: the lane's resting position.
+// over ROOT, which must be set before; none: the resting position.
 void rhythm(const Project& pj, Ground& g, int lane, const char* hits, const int8_t* notes = nullptr) {
     LaneHead& h = g.lanes[lane];
     h.len = (uint8_t)strlen(hits);
@@ -119,8 +117,8 @@ void fitBars(Ground& g) {
     g.bars = (uint8_t)((len + cap::kStepsPerBar - 1) / cap::kStepsPerBar);
 }
 
-// Locks by the value's key: a sampler's by page and slot, a send (0..127) as COLOUR's, a step's chord; a synth's as the
-// CATHODE value, which synthLock() maps to PRISM's.
+// Lock keys: a sampler's by page and slot (smp), a synth's as the CATHODE value (cat), which synthLock() maps to
+// PRISM's
 int cat(int page, int slot) { return page * kParamsPerPage + slot; }
 int smp(int page, int slot) { return lanePageIndex(page) * kParamsPerPage + slot; }
 void lock(Ground& g, int lane, int step, int key, int value) {
@@ -133,13 +131,13 @@ void synthLock(Ground& g, int lane, int step, int key, int value) {
         return;
     }
     bool found = false;
-    for (const fp::LockMap& m : fp::kLocks)   // a value with no row has no counterpart on PRISM: the lock goes
+    for (const fp::LockMap& m : fp::kLocks)   // no row, no counterpart on PRISM: the lock goes
         if (m.sound == gLaneSound[lane] && m.cathodeKey == key && m.cathodeValue == value) {
             lock(g, lane, step, m.prismKey, m.prismValue);
             found = true;
         }
     if (found) return;
-    // The stress scene has no rows: the nearest of any sound, as its locks are for cost.
+    // the stress scene's locks are only for cost: the nearest of any sound will do
     const fp::LockMap* near = nullptr;
     for (const fp::LockMap& m : fp::kLocks)
         if (m.cathodeKey == key && (!near || abs(m.cathodeValue - value) < abs(near->cathodeValue - value))) near = &m;
@@ -150,13 +148,13 @@ void send(Ground& g, int lane, int step, Send to, int amount) {
 }
 void chord(Ground& g, int lane, int step, int type) { lock(g, lane, step, lockKeyOfStep(LS_CHORD), type); }
 
-// ---- the default kit and four seed rhythms (DEMO; NEW empties them)
+// ---- the default kit and four seed rhythms (NEW empties them)
 // Lanes 1-3 play sound A, 4-7 sound B, 8-10 the drums. Grounds 5-16 have the first one's heads and no hits.
 struct Seed {
     uint8_t root, len, hits, rot, gate;
 };
 constexpr int kOldSteps = 32;
-// Of the drum lanes' rows only the root is read.
+// Only the root is read of the drum lanes' rows
 const Seed kSeeds[4][cap::kLanes] = {
     {{36, 16, 4, 0, 18},
      {43, 16, 3, 2, 14},
@@ -202,7 +200,7 @@ const Seed kSeeds[4][cap::kLanes] = {
 constexpr int kFirstDrum = 7, kDrumLanes = cap::kLanes - kFirstDrum;
 const int kDrumSample[kDrumLanes] = {KICK_808, SNARE, HAT_CLOSED}, kDrumRot[kDrumLanes] = {0, 4, 0};
 const int kDrumHits[kDrumLanes][4] = {{4, 5, 3, 8}, {2, 2, 2, 3}, {7, 9, 6, 11}};
-constexpr int kDb100 = -42;   // 100 of 127: -4.2 dB
+constexpr int kDb100 = -42;   // 100 of 127
 
 void defaultKit(Project& pj) {
     put(pj, {0, 1, 2}, synth(fp::NEW_L1, 2), 1, kDb100);
@@ -246,7 +244,7 @@ void bootProject(Project& pj, bool hits) {
     refreshIdle(pj);
 }
 
-// ---- DEMO V0: the input of the scripted play-through (tests/demo/test_demo_v0.cpp, demo_v0.script)
+// ---- DEMO V0, for the scripted play-through (tests/demo/test_demo_v0.cpp, demo_v0.script)
 // The hats and percussion are Euclid lanes, so FILL has something to lift. DemoSet.cpp starts from its sounds.
 enum { OPEN, BUILD, PEAK, BREAK };
 
@@ -341,8 +339,7 @@ void makeNewProject(Project& pj) {
     strcpy(pj.name, "NEW PROJECT");
 }
 
-// The CPU stress scene (board/Session.h): every 16th at 140 BPM, half the steps locked, delay and reverb on every
-// sound.
+// The CPU stress scene (board/Session.h): every 16th at 140 BPM, half the steps locked, delay and reverb on every sound
 constexpr int kStressSynths = 6, kStressDrums = cap::kLanes - kStressSynths;
 void makeStressProject(Project& pj) {
     makeNewProject(pj);
@@ -382,8 +379,7 @@ void makeStressProject(Project& pj) {
     refreshIdle(pj);
 }
 
-// The voice-count stress: the scene above asking for every voice of the pool (cap::kVoices); triads on every step steal
-// sounding voices.
+// The scene above asking for every voice of the pool (cap::kVoices); triads on every step steal sounding voices
 constexpr int kVoiceStressVoices = 4, kVoiceStressChordLanes = 3, kHoldGate = 127;
 void makeVoiceStressProject(Project& pj) {
     makeStressProject(pj);
@@ -412,12 +408,12 @@ void makeFactoryProject(int i, Project& pj, const KitBank* kits) {
     if (kDemoRow + i == kEmptyRow) emptySong(pj);
     else dealStarter(pj, kStarters[kDemoRow + i - kNewRow].card, 0, true, kits);
     memset(pj.name, 0, sizeof pj.name);
-    strcpy(pj.name, factoryProjectName(i));   // the song keeps its Starter's name until renamed
+    strcpy(pj.name, factoryProjectName(i));   // until renamed
 }
 
 void makeDemoV0(Project& pj) { demoV0(pj); }
 
-// The audio golden's scene: DEMO's sounds and rhythms on lanes 1 to 7, every level at 0 dB (tests/audio, exact-v10).
+// The audio golden's scene: DEMO's sounds and rhythms on lanes 1 to 7, every level at 0 dB (tests/audio, exact-v10)
 void makeExactScene(Project& pj) {
     makeDefaultProject(pj);
     Patch a = synth(fp::NEW_L1, 2), b = synth(fp::NEW_L4, 1), d = drums();

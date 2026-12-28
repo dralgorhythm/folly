@@ -6,8 +6,7 @@
 #include "app/Fmt.h"
 #include "app/Toast.h"
 
-// One message at a time: a new one replaces it, a `then` waits, an `owed` one is never dropped by a say. Times are ms,
-// wrap-safe. Main loop only.
+// One message at a time. Times are ms, wrap-safe. Main loop only.
 namespace app {
 
 class ToastCenter {
@@ -28,12 +27,12 @@ class ToastCenter {
     void pressed() {
         if (stays_) drop();
     }
-    // A question ends at `until`, with the time to answer it.
+    // A question ends at `until`.
     void hold(uint32_t until) {
         toastUntil_ = until;
         stays_ = false;
     }
-    bool holds(uint32_t until) const { return toastUntil_ == until; }   // its words still show
+    bool holds(uint32_t until) const { return toastUntil_ == until; }
     void drop() {
         toast_.clear();
         stays_ = false;
@@ -54,7 +53,6 @@ class ToastCenter {
         n.owed = owed;
         n.stays = toastStaysUp(m.id);
     }
-    // Null: none.
     const char* toast(uint32_t now) const {
         return toast_.empty() || (!stays_ && (int32_t)(now - toastUntil_) >= 0) ? nullptr : toast_.c_str();
     }
@@ -99,8 +97,8 @@ class ToastCenter {
     } next_[kWaiting];
     int waiting_ = 0;
     uint32_t toastUntil_ = 0;
-    bool stays_ = false;   // an error
-    bool ofPage_ = false;   // a page's own word
+    bool stays_ = false;
+    bool ofPage_ = false;
     int flashLane_ = -1;
     uint32_t flashUntil_ = 0;
     bool toastShown_ = false, flashShown_ = false;

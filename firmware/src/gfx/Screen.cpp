@@ -55,7 +55,6 @@ static void drawWeave(Canvas& cv, const Ui& ui) {
     }
 }
 
-// Whose the World on show is, and how several lanes go in at once.
 static void drawWorldLanes(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     const int slot = ui.worldPage().slot();
     if (emptySlot(ui)) {
@@ -133,7 +132,7 @@ static void sideCap(Canvas& cv, int x, const char* top, uint32_t topC, const cha
     cv.text(F::kMono400_16, x + kSideW / 2, kSideY + 16, val, valC, Align::Center, 0, kSideW - 20);
 }
 
-static bool plainTag(const Cell& c) {   // T1..B4: the capsule's place already says it
+static bool plainTag(const Cell& c) {
     return !c.ro && !c.lock && !c.costTag && c.tag.n == 2 && (c.tag.s[0] == 'T' || c.tag.s[0] == 'B') &&
         c.tag.s[1] >= '1' && c.tag.s[1] <= '4';
 }
@@ -143,7 +142,7 @@ static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active
     const int x = capX(i), y = i < 4 ? kCapTopY : kCapBotY;
     const uint32_t col = c.col ? c.col : acc;
     capsule(cv, x, y, kCapW, kCapH, active && !c.ro && !c.dis ? col : 0);
-    // #ffffff07 is below one RGB565 step; 12 is the faintest that shows
+    // 7 is below one RGB565 step; 12 is the faintest that shows
     if (c.ro) cv.hatch(x + 6, y + 4, kCapW - 12, kCapH - 8, kWhite, 12);
     const int a = c.dis || c.idle ? kOpacityOff : 255;
     if (c.bar >= 0) {
@@ -155,12 +154,11 @@ static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active
             cv.fill(x + 14 + (gw < mid ? gw : mid), y + 4, gw < mid ? mid - gw : gw - mid, 3, col, a, 1);
             cv.fill(x + 14 + mid - 1, y + 2, 2, 7, col, a);
         } else cv.fill(x + 14, y + 4, gw > 2 ? gw : 2, 3, col, a, 1);
-        if (live >= 0.0f) {   // a mover: from the knob's own place to where it sounds now
+        if (live >= 0.0f) {
             const int at = jr(live * (kGw - 4)), from = at < gw ? at : gw, to = at < gw ? gw : at;
             if (!c.middle) cv.fill(x + 14 + from, y + 4, to - from, 3, kCapInk, kOpacity62, 1);
             cv.fill(x + 14 + at, y + 1, 4, 9, kCapInk, 255, 1);
         }
-        // TEMP: where it goes when let go
         if (home >= 0.0f) cv.fill(x + 14 + jr(home * (kGw - 4)), y + 1, 4, 9, kAmber, 255, 1);
     }
     Str<20> lab = c.label;
@@ -171,7 +169,6 @@ static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active
     const char* tag = c.tag.c_str();
     if (c.costTag && name + wide(tag) > room) tag = GLYPH_KNOB;
     const int tw = plainTag(c) ? 0 : wide(tag);
-    // No room for both: the tag goes.
     if (tw && name + tw <= room) {
         cv.text(F::kDisplay600_16, x + kCapW - kTagPad, y + 7, tag,
                 c.lock          ? kLock
@@ -206,7 +203,6 @@ static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active
 static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, int& x0, int& x1);
 
 constexpr int kMoreW = 60;
-// the words start a tile in, so PLAY and STOP change two tiles and not three
 constexpr int kRowX = 16, kPillX = kRowX + kSideW + kSideGap, kHeadW = 288, kMoreGap = kSideGap / 2;
 // 30: a lane mark's pitch
 static_assert(kPillX + kHeadW + cap::kLanes * 30 + 8 + kSideGap + kSideW + 2 * (kMoreGap + kMoreW) + kSideGap <=
@@ -247,8 +243,8 @@ static bool drawEmberCap(Canvas& cv, const UiFrameState& f, int x) {
     return true;
 }
 
-// NEXT: a token for each thing that has not come in (coming on filled, going off hollow). What does not fit in `room`
-// is counted, but never the song.
+// NEXT: a token for each thing that waits to come in (filled) or go off (hollow). What does not fit in `room` is
+// counted, but never the song.
 static void drawNext(Canvas& cv, const Ui& ui, const UiFrameState& f, int x, int room) {
     const WaitingView& w = f.wait;
     if (!w.any()) return;
@@ -261,7 +257,6 @@ static void drawNext(Canvas& cv, const Ui& ui, const UiFrameState& f, int x, int
         Leaves leaves;
         bool off, bare, on;
     };
-    // the song, the Ground, the chord, the count, then the rest
     constexpr int kMax = 4 + 2 * cap::kLanes + 2 * kTableSlots + cap::kWorldSlots, kTokenH = 18, kPadX = 14, kGap = 4,
                   kApart = 6;
     constexpr int kBeats = cap::kStepsPerBar / cap::kStepsPerBeat, kBeatsW = kBeats * 14 - 3,
@@ -310,7 +305,7 @@ static void drawNext(Canvas& cv, const Ui& ui, const UiFrameState& f, int x, int
     tk[count].on = false;
     seats(w.late, 2);
     if (w.ground >= 0 && w.groundBars) ground();
-    bool brief = false;   // the bars as a number alone
+    bool brief = false;
     const auto wide = [&](int i) {
         if (!tk[i].t.n) return 12;
         const int m = Canvas::measure(F::kDisplay600_16, tk[i].t.c_str()) + (tk[i].bare ? 0 : 8);
@@ -322,7 +317,7 @@ static void drawNext(Canvas& cv, const Ui& ui, const UiFrameState& f, int x, int
         if (!brief) t.add(" BARS");
         return t;
     };
-    // The tokens from `i` that come at one time: where the next ones start, and their width.
+    // The tokens from `i` that come at one time.
     struct Group {
         int end, w;
     };
@@ -351,7 +346,6 @@ static void drawNext(Canvas& cv, const Ui& ui, const UiFrameState& f, int x, int
         }
         return all;
     };
-    // a last letter may stand a little into the round end
     const int word = Canvas::measure(F::kDisplay600_16, "NEXT", kLs02) + 8, in = room - 2 * kPadX + 4;
     if (w.song && row() > in) {
         tk[0].t.clear();
@@ -412,7 +406,6 @@ static void drawNext(Canvas& cv, const Ui& ui, const UiFrameState& f, int x, int
     }
 }
 
-// As long as what is left of the bar a song or a Round waits for.
 static void drawFuse(Canvas& cv, const UiFrameState& f) {
     if (f.moments.fuse < 0.0f) return;
     constexpr int kThick = 4;
@@ -422,7 +415,6 @@ static void drawFuse(Canvas& cv, const UiFrameState& f) {
     cv.fill(left + 6, 1, 12, 2, kAmber, 110);
 }
 
-// A bit per knob that has a capsule here.
 constexpr int kCells = (int)(sizeof(UiFrameState::cells) / sizeof(UiFrameState::cells[0]));
 static uint8_t capsulesOf(const Ui& ui, const UiFrameState& f) {
     static_assert(kCells <= 8, "a bit each");
@@ -476,8 +468,7 @@ static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     }
 }
 
-// Shape is the source (square steps, disc Euclid, bar a World, post follow), lit is sounding, hollow is muted: the lane
-// keys have one-colour LEDs.
+// Shape is the source (square: steps, disc: Euclid, bar: a World, post: follow), lit: sounding, hollow: muted.
 static void laneMark(Canvas& cv, int cx, int cy, uint8_t source, uint32_t c, bool lit, bool muted) {
     int w = 12, h = 12, r = 2;
     if (source == SRC_EUCLID) r = 6;
@@ -511,8 +502,8 @@ static Mark recMark(const Ui& ui) {
 static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, int& x0, int& x1) {
     const Ground& pat = ui.pattern();
     const Place pl = ui.place();
-    // Rank 0 is always there, the others come in by rank while there is room.
-    // `glue`: no dot after it; `with`: only beside this one
+    // Rank 0 is always there, the others by rank while there is room. `glue`: no dot after it; `with`: only beside this
+    // one.
     struct Part {
         const char* t;
         uint8_t rank;
@@ -581,7 +572,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         const char* const face = ui.onChords() ? row.name
             : whole                            ? wholeFaceOf(kp, ui.face()).name
                                                : faceOf(kp, ui.project().sounds[ui.sel()].engine, ui.face()).name;
-        if (strcmp(name.c_str(), face)) add(name.c_str(), who, true);   // DECK · SONG, not SONG · DECK · SONG
+        if (strcmp(name.c_str(), face)) add(name.c_str(), who, true);
         if (lanes && !whole) {
             const Project& pj = ui.project();
             Text sn;
@@ -600,7 +591,6 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         const bool counts = f.tp.playing && f.tp.songPlaying && !strcmp(face, "SONG");
         if (strcmp(face, row.name) && !counts)
             add(!strncmp(face, row.name, keyLen) && face[keyLen] == ' ' ? face + keyLen + 1 : face, Face);
-        // (the knob key held, or tapped to stay: these are not the page's own eight)
         if (ui.knobsBehind()) add("KNOBS", First);
         const KeysAre now = ui.keysAre();
         const char* const are = now == KeysAre::Chords                    ? "CHORDS"
@@ -634,8 +624,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         lit.add("LIT L").num(ui.litLane() + 1);
         add(lit.c_str(), First);
     }
-    // What the arrows move, between them, closes the seat: a key's pages as dots, or how far along a line the mark is.
-    // With neither, no arrows
+    // What the arrows move: a key's pages as dots, or how far along a line the mark is. With neither, no arrows.
     const int faces = ui.faces() > 1 ? ui.faces() : 0, face = ui.face();
     constexpr int kPitch = 30, kPad = 14, kDot = 12, kArrowW = 14;
     const Ui::Line line = faces ? Ui::Line{} : ui.line();
@@ -651,11 +640,11 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     }
     const int moves = faces ? faces * kDot : along.empty() ? 0 : Canvas::measure(F::kMono400_16, along.c_str());
     int movesW = (moves || walks) && !ui.verbName() ? moves + 2 * kArrowW : 0;
-    // before the words, a mark for what is on whatever the page: REC, and TEMP and FILL while held
+    // before the words, on every page
     const Mark on[] = {recMark(ui), ui.breaking() ? Mark{"BREAK", kCapInk, false} : Mark{},
                        ui.tempHeld() ? Mark{"TEMP", kCapInk, false} : Mark{}, Mark{ui.swellHeld(), kCapInk, false},
                        plays && (ui.thrown(0) | ui.thrown(1)) ? Mark{"THROWN", kCapInk, false} : Mark{},
-                       // (the lanes' own lamps say which, where they stand)
+                       // (the lanes' own lamps say which)
                        ui.lands() == core::LandGrid::Bar
                            ? Mark{}
                            : Mark{ui.lands() == core::LandGrid::Beat ? "LANDS BEAT" : "LANDS 16TH", kCapInk, false}};
@@ -703,7 +692,6 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         cv.text(F::kDisplay600_16, x + w / 2, y0 + 5, m.word, m.filled ? kScreenBg : m.c, Align::Center, 0);
         x += w + 6;
     }
-    // at one x for a page's count
     const int moves0 = x0 + kHeadW - 8 - movesW, dots0 = moves0 + kArrowW, textEnd = moves0 - (movesW ? 6 : 0);
     for (int i = 0; i < 2; ++i) {
         if (!words[i].n || x >= textEnd) continue;
@@ -759,7 +747,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         laneMark(cv, cx, cy, heardFrom(pat.lanes[li]), kPartHex[li], f.voices[li] > 0, !ui.laneHeard(li));
         if (ui.onChords() && app::Harmony::followOf(pat.lanes[li], ui.project().sounds[li].role) == app::Follow::Chord)
             cv.fill(cx - 7, y0 + kPillH - 5, 14, 2, kCapInk);
-        for (int s = 0; s < cap::kSendSlots; ++s) {   // its echoes: slot A over the mark, slot B under it
+        for (int s = 0; s < cap::kSendSlots; ++s) {
             if (!(f.thrown[s] >> li & 1)) continue;
             constexpr int kSize[] = {5, 4, 3, 2};
             int tx = cx - 11;
@@ -813,7 +801,7 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc, int parts) {
         }
 }
 
-// The scene's picture by night, for the pages behind its first: the same pixels, darker.
+// For the pages behind a scene's first.
 const Backdrop* page::byNight(const Backdrop* bd) {
     static Backdrop night;
     if (!bd) return nullptr;
@@ -821,7 +809,7 @@ const Backdrop* page::byNight(const Backdrop* bd) {
     if (night.hash == hash) return &night;
     night = *bd;
     night.hash = hash;
-    constexpr int kEvery = 61;   // bytes; enough to tell a snow field from a night
+    constexpr int kEvery = 61;
     int sum = 0, n = 0;
     for (int i = 0; i < bd->w * bd->h / 2; i += kEvery, ++n) {
         const uint16_t c = bd->pal[bd->px[i] & 15];
@@ -830,7 +818,7 @@ const Backdrop* page::byNight(const Backdrop* bd) {
     constexpr float kLeft = 165.0f, kDark = 45.0f;
     const float light = (float)sum / (float)(n ? n : 1);
     const int left = jr(light > kDark ? kLeft * sqrtf(kDark / light) : kLeft);
-    for (uint16_t& c : night.pal) {   // green gives way only where it would be the strongest
+    for (uint16_t& c : night.pal) {
         int r = ((c >> 11) * left + 128) >> 8, g = ((c >> 5 & 63) * left + 128) >> 8, b = ((c & 31) * left + 128) >> 8;
         const int top = 2 * (r > b ? r : b);
         const bool leaves = (c >> 5 & 63) > 2 * ((c & 31) > (c >> 11) ? (c & 31) : (c >> 11)) + 2;
@@ -840,7 +828,7 @@ const Backdrop* page::byNight(const Backdrop* bd) {
     return &night;
 }
 
-// Our own shore by night, under the pages that are no scene's (tools/art/evening.py).
+// Our own shore by night, under the pages without a scene (tools/art/evening.py).
 constexpr uint32_t kNearShore = 0x0a0c20;
 static const Backdrop* shoreByNight() {
     static Backdrop night;
@@ -850,8 +838,7 @@ static const Backdrop* shoreByNight() {
     if (night.hash == hash) return &night;
     static constexpr uint32_t kNight[kBackdropColours] = {
         0x060818, 0x080a1a, 0x0a0c20, kNearShore, 0x0d1028, 0x0c1328, 0x131534, 0x11142e,
-        // dark to light, as the file has them
-        0x0f182f, 0x151632, 0x1a1836, 0x161734, 0x171c38, 0x1c1a38, 0x1e1b3a, page::kShoreLight};
+        0x0f182f, 0x151632, 0x1a1836, 0x161734,   0x171c38, 0x1c1a38, 0x1e1b3a, page::kShoreLight};
     night = *bd;
     night.hash = hash;
     for (int i = 0; i < kBackdropColours; ++i) night.pal[i] = rgb565(kNight[i]);
@@ -945,7 +932,7 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     }
     const uint32_t acc = accent(ui);
     const Backdrop* const scene = sceneBackdrop(ui);
-    if (ui.mode() == Mode::World) {   // a C4 view (views/View.h)
+    if (ui.mode() == Mode::World) {
         alignas(8) static uint8_t st[cap::kViewStateBytes];
         const views::ViewDesc& v = views::kWorld;
         v.frame(ui, st);
@@ -967,7 +954,7 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     } else {
         cv.begin(kScreenBg);
     }
-    // HOME's embers burn between the knobs and the rows; HARMONY writes its top line there with its picture or without
+    // HARMONY writes its top line between the knobs and the rows, picture or not
     const int top = ui.mode() == Mode::Play                                                  ? kCapTopY + kCapH + 2
         : scene || ui.mode() == Mode::World || ui.onKnock() || ui.onChords() || ui.onWires() ? 0
                                                                                              : kMainTop;

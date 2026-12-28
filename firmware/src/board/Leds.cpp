@@ -14,7 +14,7 @@ using namespace app;
 // layer keys, bar L, bar R
 static const uint16_t kAddr[3] = {(0x20 | 0x22) << 1, (0x20 | 0x23) << 1, (0x20 | 0x24) << 1};
 
-constexpr uint8_t kDirection = 0x00, kPins = 0x12;   // IODIRA/B (1: an input, so its pull-up lights it), GPIOA/B
+constexpr uint8_t kDirection = 0x00, kPins = 0x12;   // IODIRA/B (1: an input, lit by its pull-up), GPIOA/B
 
 static bool put(int d, uint8_t reg, uint8_t* pair, uint32_t timeoutMs) {
     if (!i2cReady(I2cBus::Leds)) return false;
@@ -24,7 +24,7 @@ static bool put(int d, uint8_t reg, uint8_t* pair, uint32_t timeoutMs) {
 bool Leds::setup(int d) {
     uint8_t out[2] = {0, 0}, pull[2] = {0xFF, 0xFF};
     bool ok = true;
-    ok &= put(d, kPins, out, 5);   // first: a chip that was away may still hold an old pattern
+    ok &= put(d, kPins, out, 5);   // a chip that was away may still hold an old pattern
     ok &= put(d, kDirection, out, 5);   // outputs
     ok &= put(d, 0x02, out, 5);   // IPOL
     ok &= put(d, 0x0C, pull, 5);   // GPPU
@@ -47,10 +47,10 @@ bool Leds::write(int dev, uint16_t bits) {
     const uint32_t ms = HAL_GetTick();
     if (!up_[dev] && ms - lostAt_[dev] < kReviveMs) return false;
     const uint8_t reg = dim_ ? kDirection : kPins;
-    // On a chip that was lost this write is the probe too, and the outputs then come up showing the right lights.
+    // For a lost chip this write is also the probe, so its outputs come up with the right lights.
     bool ok = put(dev, reg, b, 3);
     if (ok && !up_[dev]) {
-        ok = setup(dev) && put(dev, reg, b, 3);   // its set-up leaves every light dark
+        ok = setup(dev) && put(dev, reg, b, 3);
         if (ok) ++recoveryStats.leds;
     }
     up_[dev] = ok;
@@ -58,7 +58,7 @@ bool Leds::write(int dev, uint16_t bits) {
     return ok;
 }
 
-// All dark at the old level, then every light is written again at the new one.
+// All dark at the old level; update() then writes every light at the new one.
 void Leds::dimTo(bool dim) {
     for (int d = 0; d < kLedChips; ++d) write(d, 0);
     dim_ = dim;
@@ -74,7 +74,6 @@ bool Leds::update(Ui& ui, float peakL, float peakR) {
     const leds::LedView v = leds::ledView(ui, ms);
     const uint16_t bits = leds::laneKeys(v);
     if (bits != layer_ && write(0, bits)) layer_ = bits;
-    // Left: the master peak, quick up, slower down. Right: the bar clock.
     const float peak = peakL > peakR ? peakL : peakR;
     level_ = peak > level_ ? peak : level_ * 0.85f;
     const uint16_t l = leds::peakBar(level_), r = leds::rightBar(v);

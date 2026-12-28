@@ -1,8 +1,6 @@
-// Aftershock kernel: every heard hit starts a decaying roll. AftershockFace.cpp draws it.
-//
-// A hit of velocity v starts a pulse at x in a corridor W ticks wide (WIDTH, labelled GAP). It echoes off each wall in
-// turn, alternately 2x and 2(W - x) ticks apart, keeping ABSORB of its velocity, until it falls under a floor. DRIFT
-// scales W at each bounce: the roll speeds up or slows down. Echo k is on channel min(k, 2) at rank min(k, kRanks - 1).
+// Aftershock kernel. A hit of velocity v starts a pulse at x in a corridor W ticks wide (WIDTH, labelled GAP). It
+// echoes off each wall in turn, alternately 2x and 2(W - x) ticks apart, keeping ABSORB of its velocity, until it falls
+// under a floor. DRIFT scales W at each bounce. Echo k is on channel min(k, 2) at rank min(k, kRanks - 1).
 #include "worlds/Aftershock.h"
 
 #include <string.h>
@@ -19,7 +17,7 @@ namespace {
 
 enum Purpose : uint8_t { kPurposeMischief = 1 };
 
-// WIDTH: the echo period, a 32nd to a quarter
+// the echo period, a 32nd to a quarter
 constexpr uint32_t kWidths[] = {cap::kTicksPerStep / 2, kTicksPerBeat / 6,     cap::kTicksPerStep,    kTicksPerBeat / 3,
                                 kTicksPerBeat / 2,      kTicksPerBeat * 2 / 3, kTicksPerBeat * 3 / 4, kTicksPerBeat};
 constexpr int kWidthCount = sizeof(kWidths) / sizeof(kWidths[0]);
@@ -38,7 +36,7 @@ constexpr uint32_t kMischiefScale = 258;
 constexpr uint32_t kFlareSizes = 8, kFlareLeast = 3;   // a flare of size s: (s + 1 + least) of (sizes + least)
 constexpr int kDragShare = 8, kDragLeast = 3;
 
-constexpr int kDriftRest = 64, kDriftDead = 2;   // DRIFT's dead band, so the corridor is easy to hold still
+constexpr int kDriftRest = 64, kDriftDead = 2;   // DRIFT's dead band
 
 uint32_t flightQ8(const Pulse& p, const uint8_t* k) {
     const uint32_t q = positionQ(k[kPosition]);
@@ -110,11 +108,11 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
         }
         const uint8_t echo = p.bounce;
         const uint8_t ch = echo < kTail ? echo : (uint8_t)kTail;
-        // Where two rolls meet on a channel the later echo is swallowed: the host caps hits per step.
+        // Where two rolls meet on a channel the later echo is swallowed.
         if (s.quiet[ch] >= kMinHitGap && out.n < out.cap) {
             s.quiet[ch] = 0;
             out.hits[out.n++] = WorldHit{ch, (uint8_t)heardVel,
-                                         (uint8_t)(p.side ? 127 : 0),   // which wall, so that a LISTEN can pan it
+                                         (uint8_t)(p.side ? 127 : 0),   // which wall, so a LISTEN can pan it
                                          (uint8_t)(echo < cap::kRanks ? echo : cap::kRanks - 1)};
         }
         if (!bounce(p, k, v, nudge)) p = Pulse{};
@@ -136,7 +134,7 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
         return;
     }
     const Pulse& p = s.p[l];
-    const uint32_t f = (uint32_t)(p.gap - p.wait) * 65536 / p.gap;   // 0..65535 through the flight
+    const uint32_t f = (uint32_t)(p.gap - p.wait) * 65536 / p.gap;
     out.readings[1] = (uint16_t)(f < 32768 ? f * 2 : (65536 - f) * 2 - 1);
     const uint32_t spread = (uint32_t)((uint64_t)p.wQ8 * 65535 / ((2 * kTicksPerBeat) << 8));
     out.readings[2] = (uint16_t)(spread > 65535 ? 65535 : spread);
@@ -211,10 +209,10 @@ const WorldDesc kDesc = {
 };
 
 const WorldPreset kPreset[kPresets] = {
-    {"Corridor", {72, 64, 64, 64}},   // even 8ths
+    {"Corridor", {72, 64, 64, 64}},
     {"Shuffle", {40, 92, 72, 64}},   // a 16th entered off centre: long-short
-    {"Dropped ball", {120, 64, 24, 30}},   // speeds up to its end
-    {"Seismic", {40, 64, 40, 100}},   // slows as it thins
+    {"Dropped ball", {120, 64, 24, 30}},
+    {"Seismic", {40, 64, 40, 100}},
 };
 
 }   // namespace aftershock

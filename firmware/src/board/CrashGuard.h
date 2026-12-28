@@ -6,28 +6,27 @@
 #include <stdio.h>
 
 #ifndef DBOY_CRASH_DRILL
-#define DBOY_CRASH_DRILL 0   // test builds only: a board session can crash the board, once in each way
+#define DBOY_CRASH_DRILL 0   // test builds only: a board session crashes the board, once in each way
 #endif
 
-// A board that crashed comes back by itself. A processor fault or Error_Handler is written down and restarts at once. A
-// main loop with no progress for kStuckMs is found by the 1 ms tick, which knows where it was. Interrupts off, or one
-// that never returns, stops the tick, the only thing that feeds the hardware watchdog: that restarts the board within
-// kDogMs, and records nothing more. The record lives in the RTC's backup registers: they outlive a restart but not a
-// power-off, and no cache stands between them and a crash. CrashLog is plain code over them, for the host too.
+// A board that crashed comes back by itself. A processor fault or Error_Handler is recorded and restarts at once. A
+// main loop with no progress for kStuckMs is found by the 1 ms tick. If interrupts are off, or one never returns, the
+// hardware watchdog restarts the board within kDogMs and records nothing. The record is in the RTC's backup registers:
+// kept over a restart but not a power-off, and never in a cache.
 namespace board {
 
-// longer than any pass of a healthy loop: the card driver and the start-up count as progress at every step
+// the card driver and the start-up count as progress at every step
 constexpr uint32_t kStuckMs = 8000;
 constexpr uint32_t kDogMs = 2000;
-constexpr uint32_t kCalmMs = 60000;   // this long without a crash, and the next one is the first again
-constexpr uint32_t kDrillCalmMs = 5000;   // the drill's crashes come close together
+constexpr uint32_t kCalmMs = 60000;
+constexpr uint32_t kDrillCalmMs = 5000;
 
 enum class Crash : uint8_t { None, Fault, Halt, Stuck, Watchdog, Count };   // Halt: Error_Handler
 constexpr const char* kCrashName[(int)Crash::Count] = {"none", "fault", "error handler", "main loop stuck", "watchdog"};
 
 struct CrashRecord {
     Crash kind = Crash::None;
-    // status: the fault status register, address: what it was about (a fault only)
+    // status: the fault status register, address: the faulting address (a fault only)
     uint32_t pc = 0, lr = 0, status = 0, address = 0;
     uint32_t upMs = 0;   // since that start
     uint32_t streak = 0;   // in a row, this one included
@@ -50,8 +49,8 @@ class CrashLog {
         r_[Head] = kMagic | (uint32_t)c.kind;
     }
 
-    // Once, at start-up: what ended the last run. powerOn: the supply came up, so no crash. asked: a software restart
-    // and no watchdog; without a record, somebody asked for it.
+    // Once, at start-up. powerOn: no crash. asked: a software restart, not the watchdog's; without a record, somebody
+    // asked for it.
     CrashRecord take(bool powerOn, bool asked) {
         CrashRecord c;
         const uint32_t head = r_[Head], kind = head & 0xFFu;
@@ -82,11 +81,9 @@ class CrashLog {
     volatile uint32_t* r_;
 };
 
-// Not after two crashes in a row: the kept song may be what crashes. Then the demo set starts, and the song is set
-// aside.
+// After two crashes in a row the kept song may be the cause: it is set aside, and the demo set starts.
 constexpr uint32_t kSongTries = 2;
 constexpr bool crashSparesSong(const CrashRecord& c) { return c.streak < kSongTries; }
-// Then restarting does not help: a fault stops the board until the next power-on.
 constexpr uint32_t kGiveUp = 5;
 
 // Milliseconds since it was first asked. The flag is on purpose: marking the start in from_ (`now | 1`) puts it after
@@ -115,14 +112,14 @@ inline size_t crashLine(const CrashRecord& c, const char* build, char* t, size_t
     return n < 0 ? 0 : (size_t)n < cap ? (size_t)n : cap - 1;
 }
 
-uint32_t resetFlags();   // RCC_RSR, read once and cleared, so the next start sees only its own cause
+uint32_t resetFlags();   // RCC_RSR, read once and cleared
 CrashRecord crashBegin();   // call early in main; the watchdog is on from here
-void crashService();   // call once a pass of the main loop
+void crashService();   // call once a main-loop pass
 
-// DBOY_CRASH_DRILL: the board crashes 12 s after each start this is called in, each time in another way. fresh: from
-// the first way again. Its place outlives the restarts, not a power-off. In any other build these do nothing.
+// DBOY_CRASH_DRILL (elsewhere they do nothing): the board crashes 12 s after each start this is called in, each time in
+// another way. fresh: from the first way again.
 void crashDrillArm(bool fresh);
-bool crashDrilling();   // its last restart was the drill's
+bool crashDrilling();
 
 }   // namespace board
 

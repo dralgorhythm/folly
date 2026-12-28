@@ -15,13 +15,12 @@ uint32_t AudioEngine::budgetCycles() const {
 static inline int32_t toInt32(float v) {
     if (v > 1.0f) v = 1.0f;
     if (v < -1.0f) v = -1.0f;
-    return (int32_t)(v * 2147483520.0f);   // just under 2^31, so +1.0 can't overflow
+    return (int32_t)(v * 2147483520.0f);   // under 2^31, so +1.0 can't overflow
 }
 
 #if DBOY_AUDIO_AHEAD
-// SWPMI1 is unused on this board: its line is the render's, two levels under the audio DMA. The level between is for
-// short work that can't wait while late blocks catch up: the knobs, the keys' lines, and both ends of MIDI, whose
-// receiver holds 5 ms.
+// SWPMI1 is unused on this board: its line is the render's. The level between it and the audio DMA is for short work
+// that can't wait while late blocks catch up: the knobs, the keys' lines, and MIDI, whose receiver holds 5 ms.
 static constexpr IRQn_Type kRenderIrq = SWPMI1_IRQn;
 static constexpr uint32_t kUrgentLevel = 1, kRenderLevel = 2;
 #endif
@@ -29,8 +28,7 @@ static constexpr uint32_t kUrgentLevel = 1, kRenderLevel = 2;
 void AudioEngine::onBlock(int half) {
     const uint32_t t0 = perf::cycles();
 
-    // The HAL leaves the I2S error interrupts off, so poll. An rx overrun can shift word alignment for good: it must be
-    // counted.
+    // The HAL leaves the I2S error interrupts off, so poll: an rx overrun can shift word alignment for good.
     const uint32_t sr = SPI3->SR;
     if (sr & SPI_SR_OVR) {
         ++i2sOverruns;
@@ -54,11 +52,11 @@ void AudioEngine::onBlock(int half) {
 #endif
 
     const uint32_t budget = budgetCycles();
-    // what the DMA has left of its round: which half plays
+    // which half plays, by what the DMA has left of its round
     const bool second = __HAL_DMA_GET_COUNTER(hi2s3.hdmatx) <= I2S_TOTAL_BUFFER_SIZE / 2;
     late.add(t0, half, second ? 1 : 0, budget);
 #if DBOY_AUDIO_AHEAD
-    late.count = late.count + (ahead_.missed - missed);   // the DMA went round in time, but a block was not ready
+    late.count = late.count + (ahead_.missed - missed);   // the DMA was in time, but a block was not ready
 #else
     stats.add(perf::cycles() - t0, budget);
 #endif
@@ -70,7 +68,7 @@ void AudioEngine::onBlock(int half) {
 static_assert(I2S_BLOCK_SIZE % 32 == 0 && I2S_BLOCK_SIZE <= 64,
               "what an effect a lane holds is promised (fx/lane/LaneFx.h, process)");
 
-// The instrument's block into left_ and right_, then the recorder's look at it. `rx`: the line input.
+// `rx`: the line input.
 void AudioEngine::renderBlock(const uint32_t* rx) {
     if (renderer_) {
         renderer_->beginBlock();
@@ -92,8 +90,8 @@ void AudioEngine::toCodec(uint32_t* out) const {
 
 #if DBOY_AUDIO_AHEAD
 void AudioEngine::startAhead() {
-    HAL_NVIC_SetPriority(USART1_IRQn, kUrgentLevel, 0);   // MIDI IN
-    HAL_NVIC_SetPriority(USART6_IRQn, kUrgentLevel, 0);   // MIDI OUT
+    HAL_NVIC_SetPriority(USART1_IRQn, kUrgentLevel, 0);
+    HAL_NVIC_SetPriority(USART6_IRQn, kUrgentLevel, 0);
     HAL_NVIC_SetPriority(kRenderIrq, kRenderLevel, 0);
     HAL_NVIC_EnableIRQ(kRenderIrq);
 }
@@ -106,7 +104,7 @@ void AudioEngine::renderAhead() {
         const uint32_t t0 = perf::cycles();
         const auto* turn = ahead_.turn();
         const uint32_t due = turn ? turn->at : t0;
-        turnAt_ = due + budget;   // the spare delays the sound by a block: input stamps count from when it is heard
+        turnAt_ = due + budget;   // the spare delays the sound by a block: stamps count from when it is heard
         renderBlock(turn && turn->heard ? turn->rx : silence);
         toCodec(words_);
         const Sends sends = mark_ ? mark_() : Sends{};

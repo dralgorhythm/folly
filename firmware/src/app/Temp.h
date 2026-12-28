@@ -1,26 +1,14 @@
-// TEMP: hold, twist, let go, and everything the twists moved goes home together on one landing.
-//
-// A turn under TEMP writes the project as any does; the value it moved from goes into an edit log, once per value.
-// Letting go posts a landing (LandKind::TempRelease): the audio interrupt writes the logged values back when it lands,
-// or the main loop itself when stopped. PUNCH writes all at once; GLIDE glides the LISTEN depths home over a beat.
-//
-// Scope: tempRanges, below. A turn that also moves the guard is a setup move: it stays, and TEMP keeps nothing of it.
-//
-// Shadow worlds: a world knob moved under TEMP sets the slot's bit; the sequencer keeps a silent copy of that world
-// running on the home knobs and hands the lanes back to it on the landing.
-//
-// Cards (app/Cards.h): `home` is the song's own value plus what the cards on the table add; a card that moves under a
-// hold moves both by the same step (TempOverlay).
-//
-// A pedal's hold (TempLog::pedal) can last an hour, so nothing waits for it: a save, the work file, a take and UNDO
-// must see the song with its values at home (tempHome on a copy; PedalHome). It holds a value only while that is what
-// it wrote last (`put`): one written since by anything else is the song's (Temp::theirs). So too for a release that
-// waits.
-//
+// TEMP: hold, twist, let go, and everything the twists moved goes home on one landing.
+// A turn under TEMP writes the project as usual and logs the old value. Letting go posts a landing
+// (LandKind::TempRelease): the audio interrupt writes the logged values back when it lands, or the main loop does when
+// stopped. For a world knob the sequencer also runs a silent copy of that world on the home knobs, and hands the lanes
+// back to it.
+// A pedal's hold (TempLog::pedal) can last an hour: a save, the work file, a take and UNDO must not wait for it but see
+// the values at home (tempHome on a copy; PedalHome).
 // Threads: only the main loop appends, with the audio held, and the count publishes the entry. The interrupt writes an
 // entry's `home` when a card moves it, its `off` when two worlds trade places or a kit voids it, and a marked slot's
-// home knobs. Once a release is posted the log must stay as it is until that release has landed (posted == landed), or
-// the UI takes it back by pressing TEMP again first (cancelled): the hold goes on with the same log.
+// home knobs. A posted release's log must not change until it has landed (posted == landed), unless pressing TEMP again
+// takes it back first (cancelled).
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -41,32 +29,30 @@
 
 namespace app {
 
-// One value TEMP moved: its byte offset in the Project, and the value it goes back to.
+// A byte offset in the Project, and the value it goes back to (cards' offsets included).
 struct TempEdit {
     uint32_t off;
     int16_t home;
     uint8_t wide;   // 1: a byte (uint8); 2: an int16
     uint8_t glide;   // a LISTEN column's DEPTH: GLIDE glides it home
-    int16_t put = 0;   // a pedal's hold: the value it wrote last; a release that waits: the value it found
+    int16_t put = 0;   // a pedal's hold: the value it wrote last; a waiting release: the value it found
 };
 
-// What the main loop and the interrupt share (Transport::temp).
 struct TempLog {
     volatile uint8_t held = 0;   // UI
-    volatile uint8_t pedal = 0;   // a pedal holds it, not the key (UI)
-    // the pedal has moved knobs that lanes may not have followed yet (set with the values, the audio held; the
-    // interrupt clears it when all have)
+    volatile uint8_t pedal = 0;   // held by a pedal, not the key (UI)
+    // the pedal moved knobs that lanes may not follow yet (set with the values, the audio held; the interrupt clears
+    // it)
     volatile uint8_t spread = 0;
     volatile uint8_t posted = 0;   // UI; a landing's `v`
     volatile uint8_t landed = 0;   // landed or skipped (interrupt)
-    volatile uint16_t cancelled = 0xffff;   // the release the UI took back before it landed: skipped when it comes
-    // a bit per world slot of the playing Ground TEMP moved (UI): the sequencer shadows it
+    volatile uint16_t cancelled = 0xffff;   // a release taken back before it landed: skipped when it comes (UI)
+    // a bit per world slot of the playing Ground TEMP moved (UI)
     volatile uint8_t worlds = 0;
     volatile uint8_t n = 0;   // edits in use
-    volatile uint8_t voided = 0;   // counted when a kit made entries void, for the main loop to say so
-    volatile uint8_t gliding = 0;   // a landed GLIDE is still on its way (interrupt)
-    // counted each time a kit, one lane's sound or another song is put under the hold (interrupt): a turn in flight has
-    // a copy of what went
+    volatile uint8_t voided = 0;   // counted when a kit voids entries: the main loop says so
+    volatile uint8_t gliding = 0;   // a landed GLIDE has not arrived yet (interrupt)
+    // counted when a kit, one lane's sound or another song lands under the hold (interrupt)
     volatile uint8_t replaced = 0;
     TempEdit e[cap::kTempEdits];
     // a shadowed slot's home knobs, then MISCHIEF. Written before its bit
@@ -104,13 +90,13 @@ inline int tempGet(const Project& pj, const TempEdit& e) {
 }
 
 inline bool tempByHand(const TempLog& t) { return t.held && !t.pedal; }
-// A pedal's hold and a waiting release lose a value that anybody else has written.
+// They own a value only while it is what they last wrote (`put`); written since by anything else, it is the song's.
 inline bool tempLeaves(const TempLog& t) { return t.pedal || (!t.held && tempPending(t)); }
 inline bool tempMine(const Project& pj, const TempLog& t, const TempEdit& e) {
     return e.off != kTempVoid && (!tempLeaves(t) || tempGet(pj, e) == e.put);
 }
 
-// What the values are now is TEMP's, what is written after is not. The audio must be held.
+// Values written after this are not TEMP's. The audio must be held.
 inline void tempLetGo(const Project& pj, TempLog& t) {
     for (int i = 0; i < t.n; ++i)
         if (t.e[i].off != kTempVoid) t.e[i].put = (int16_t)tempGet(pj, t.e[i]);
@@ -118,7 +104,7 @@ inline void tempLetGo(const Project& pj, TempLog& t) {
     t.posted = (uint8_t)(t.posted + 1);
 }
 
-// What is away goes home in `pj`: all of it, or once a GLIDE has landed what still glides. The log stays as it is.
+// Puts home in `pj` all that is away, or once a GLIDE has landed what still glides. The log does not change.
 DBOY_COLD inline void tempHome(Project& pj, const TempLog& t) {
     const bool all = tempAway(t);
     if (!all && !t.gliding) return;
@@ -126,8 +112,8 @@ DBOY_COLD inline void tempHome(Project& pj, const TempLog& t) {
         if ((all || t.e[i].glide) && tempMine(pj, t, t.e[i])) tempPut(pj, t.e[i], t.e[i].home);
 }
 
-// A kit landed: the edits on what it replaced are void. `home`: they go home in the old kit, which is kept, first.
-// `lane`: that sound alone.
+// Voids the edits on what a kit replaced. `home`: the old kit, which gets its home values first. `lane`: only that
+// sound.
 DBOY_COLD inline void tempVoid(TempLog& t, Project* home = nullptr, int lane = -1) {
     t.replaced = (uint8_t)(t.replaced + 1);
     if (!tempAway(t) && !t.gliding) return;
@@ -143,7 +129,7 @@ DBOY_COLD inline void tempVoid(TempLog& t, Project* home = nullptr, int lane = -
     if (any && t.held) t.voided = (uint8_t)(t.voided + 1);
 }
 
-// The world slot, and which knob (then MISCHIEF), that byte `off` of the project is in Ground g. -1: none.
+// The world slot of Ground g that byte `off` is in, and which knob (then MISCHIEF). -1: none.
 inline int worldKnobAt(uint32_t off, int g, int& knob) {
     const uint32_t w0 = (uint32_t)parts::worldsAt(g);
     if (off < w0 || off >= w0 + sizeof(Ground::worlds)) return -1;
@@ -151,15 +137,14 @@ inline int worldKnobAt(uint32_t off, int g, int& knob) {
     return knob >= 0 && knob <= cap::kWorldKnobs ? (int)((off - w0) / sizeof(WorldSetup)) : -1;
 }
 
-// A world's home copy plays the moved home too.
 inline void tempWorldHome(TempLog& t, int gi, uint32_t off, int home) {
     int knob = 0;
     const int s = t.worlds ? worldKnobAt(off, gi, knob) : -1;
     if (s >= 0) t.worldHome[s][knob] = (uint8_t)home;
 }
 
-// The song with a pedal's values at home, for as long as this lives. A value written meanwhile (an UNDO) is its new
-// home, and stays until the pedal moves. The audio must be held all the while. `gi`: the Ground playing.
+// A pedal's values are home for this object's lifetime. A value written meanwhile (an UNDO) becomes its new home and
+// stays until the pedal moves. The audio must be held throughout.
 class PedalHome {
    public:
     DBOY_COLD PedalHome(Project& pj, TempLog& log, int gi) : pj_(pj), log_(log), gi_(gi) {
@@ -196,7 +181,6 @@ class PedalHome {
 // The interrupt's, or the main loop's with the audio held.
 class TempOverlay : public Overlay {
    public:
-    // pat: the Ground playing (Transport)
     TempOverlay(Project& pj, TempLog& log, const volatile uint8_t& pat) : pj_(pj), log_(log), pat_(pat) {}
     DBOY_COLD int add(void* at, int wide, int d, int lo, int hi) override {
         const uint32_t off = (uint32_t)((uint8_t*)at - (uint8_t*)&pj_);
@@ -207,7 +191,6 @@ class TempOverlay : public Overlay {
             home = clampTo(e->home + d, lo, hi);
             did = home - e->home;
             e->home = (int16_t)home;
-            // what plays is TEMP's: nobody needs to know how much of the step it had room for
             e->put = (int16_t)(e->put + addTo(at, wide, did, lo, hi));
         } else {
             did = addTo(at, wide, d, lo, hi);
@@ -231,7 +214,6 @@ class TempOverlay : public Overlay {
                     log_.e[i].off += s ? (uint32_t) - (int32_t)sizeof(WorldSetup) : (uint32_t)sizeof(WorldSetup);
             }
             if (log_.worlds && gi == ground()) {
-                // the two that trade
                 for (int s = 0; s < 2; ++s)
                     if (!(log_.worlds >> s & 1))
                         memcpy(log_.worldHome[s], g.worlds[s].knobs, sizeof(log_.worldHome[s]));
@@ -246,11 +228,9 @@ class TempOverlay : public Overlay {
         app::swapWorlds(g);
         if (sieved_) sieve();
     }
-    // Many values are about to be looked up here (a row's line, some eighty times), and nothing may go into the log
-    // meanwhile.
+    // Speeds up many lookups. Nothing may go into the log meanwhile.
     class ManyLooks {
        public:
-        // a log this short is looked through as fast
         explicit ManyLooks(TempOverlay& o) : o_(o) {
             if (tempAway(o.log_) && o.log_.n > 2) o.sieve();
         }
@@ -285,15 +265,13 @@ class TempOverlay : public Overlay {
     TempLog& log_;
     const volatile uint8_t& pat_;
     static constexpr int kSieve = 16;   // words
-    uint32_t sieve_[kSieve] = {};   // a bit for every value the log holds, some of them shared
+    uint32_t sieve_[kSieve] = {};   // a bit per logged value; values may share one
     bool sieved_ = false;
 };
 
-// The scope and the guard, as byte ranges of the Project. `gi`: the playing Ground (its world knobs and THIN are in
-// scope, the rest is guarded). scope(off, len, wide, glide): a run of values TEMP may take; guard(off, len): bytes a
-// TEMP move never changes. `kinds` (tempKinds): bit i, sound i is a sampler, whose GLOBAL page is part-wide settings
-// and guarded (an engine's values there are in scope); bit 16 + i, lane i has effects of its own; bit 16 + kMixLane,
-// the mix has a mover.
+// Byte ranges of the Project. scope(off, len, wide, glide): a run of values TEMP may take; guard(off, len): bytes a
+// TEMP move never changes. `gi`: the playing Ground. `kinds` (tempKinds): bit i, sound i is a sampler, whose GLOBAL
+// page is guarded; bit 16 + i, lane i has effects of its own; bit 16 + kMixLane, the mix has a mover.
 constexpr uint32_t kTempEffects = 0xFFFF0000u;
 static_assert(kMixLane < 16, "tempKinds has two bits a lane, and one for the mix");
 template <class Scope, class Guard>
@@ -306,7 +284,7 @@ constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t kinds =
     guard(offsetof(Project, bpm), sizeof(uint16_t));
     guard(offsetof(Project, swing), 1);
     guard(offsetof(Project, scale), 1);
-    guard(offsetof(Project, tempRelease), 2);   // tempRelease and tempLand
+    guard(offsetof(Project, tempRelease), 2);
     for (int i = 0; i < cap::kLanes; ++i) {
         const size_t s = kSounds + (size_t)i * sizeof(Sound);
         if ((kinds >> i) & 1) {
@@ -321,7 +299,7 @@ constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t kinds =
                       "a lane without effects: its slots go with the last mover's setup");
         static_assert(offsetof(Sound, out) == offsetof(Sound, slots) + sizeof(Sound::slots),
                       "what it sends is setup, and goes with the range before it");
-        for (int k = 0; k < cap::kMovers; ++k) {   // a mover's source, target and shape are setup; its DEPTH is played
+        for (int k = 0; k < cap::kMovers; ++k) {   // only a mover's DEPTH is played
             const size_t c = s + offsetof(Sound, movers) + (size_t)k * sizeof(Mover);
             guard(c, offsetof(Mover, depth));
             scope(c + offsetof(Mover, depth), 2, 2, true);
@@ -329,10 +307,9 @@ constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t kinds =
                   sizeof(Mover) - offsetof(Mover, rate) +
                       (k + 1 == cap::kMovers && !effects ? sizeof(Sound::slots) + sizeof(Sound::out) : 0));
         }
-        if (effects) {   // which effect it is and its MODEL are setup, WET and the rest are played
+        if (effects) {   // which effect it is and its MODEL are setup
             const size_t own = s + offsetof(Sound, slots);
             for (int k = 0; k < cap::kLaneFx; ++k) {
-                // WET, MODEL: fx/lane/LaneFx.h
                 constexpr size_t kValues = offsetof(fx::lane::Record, v), kModelEnd = kValues + 4;
                 const size_t r = own + (size_t)k * sizeof(fx::lane::Record);
                 guard(r, kValues);
@@ -343,7 +320,7 @@ constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t kinds =
             guard(own + offsetof(fx::lane::Settings, order),
                   sizeof(fx::lane::Settings) - offsetof(fx::lane::Settings, order) + sizeof(Sound::out));
         }
-        // engine, preset, VOICES, PRIORITY (mute: a landing's)
+        // mute is a landing's
         guard(s + offsetof(Sound, engine), offsetof(Sound, mute) - offsetof(Sound, engine));
         guard(s + offsetof(Sound, midiCh), 2);
     }
@@ -380,7 +357,7 @@ constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t kinds =
     const size_t g = parts::groundAt(gi);
     const size_t w0 = g + offsetof(Ground, worlds);
     size_t from = g;
-    for (int l = 0; l < cap::kLanes; ++l) {   // of a lane's head only its THIN
+    for (int l = 0; l < cap::kLanes; ++l) {
         const size_t t = g + offsetof(Ground, lanes) + (size_t)l * sizeof(LaneHead) + offsetof(LaneHead, rests);
         guard(from, t - from);
         scope(t, 1, 1, false);
@@ -399,19 +376,18 @@ constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t kinds =
     guard(wEnd, g + sizeof(Ground) - wEnd);
 }
 
-// For the panel: one copy of the walk, and a call for each run of bytes.
 using TempScopeFn = void (*)(void*, size_t off, size_t len, int wide, bool glide);
 using TempGuardFn = void (*)(void*, size_t off, size_t len);
 void tempWalk(int gi, uint32_t kinds, void* c, TempScopeFn scope, TempGuardFn guard);
 template <class Fn>
-inline void tempScope(int gi, uint32_t kinds, Fn&& fn) {   // fn(off, len, wide, glide)
+inline void tempScope(int gi, uint32_t kinds, Fn&& fn) {
     using F = std::remove_reference_t<Fn>;
     tempWalk(
         gi, kinds, (void*)&fn,
         [](void* c, size_t off, size_t len, int wide, bool glide) { (*(F*)c)(off, len, wide, glide); }, nullptr);
 }
 
-// The values of a run that differ between two copies: fn(byte in the run). By the word, as the audio waits meanwhile.
+// fn(byte in the run). By the word: the audio waits meanwhile.
 template <class Fn>
 inline void eachChanged(const uint8_t* was, const uint8_t* now, size_t len, int wide, Fn&& fn) {
     const uint8_t* const from = now;
@@ -428,7 +404,7 @@ inline void eachChanged(const uint8_t* was, const uint8_t* now, size_t len, int 
             }
         }
         for (const uint8_t* const stop = end - now > 4 ? now + 4 : end; now < stop; was += wide, now += wide)
-            // no call: most runs are one value
+            // no call to compare: most runs are one value
             if (was[0] != now[0] || (wide == 2 && was[1] != now[1])) fn((size_t)(now - from));
     }
 }
@@ -444,7 +420,6 @@ inline uint32_t tempKinds(const Project& pj) {
     return m;
 }
 
-// The sounds whose engine values a release takes home (a bit each).
 inline uint32_t tempSoundsMoved(const Project& pj, const TempLog& log) {
     uint32_t m = 0;
     for (int i = 0; i < log.n; ++i) {
@@ -458,7 +433,6 @@ inline uint32_t tempSoundsMoved(const Project& pj, const TempLog& log) {
     return m;
 }
 
-// No sampler, effects on every lane.
 constexpr size_t tempScopeBytes() {
     size_t n = 0;
     tempRanges(0, [&](size_t, size_t len, int, bool) { n += len; }, [](size_t, size_t) {});
@@ -466,7 +440,7 @@ constexpr size_t tempScopeBytes() {
 }
 constexpr size_t kTempScopeBytes = tempScopeBytes();
 
-// The main loop's side.
+// Main loop.
 class Temp {
    public:
     enum Edit : uint8_t { Off, Taken, Setup, Full };
@@ -477,7 +451,6 @@ class Temp {
     bool byHand() const { return tempByHand(log_); }
     bool byPedal() const { return log_.held && log_.pedal; }
 
-    // The pedal takes the hold (what a waiting release still has away is its own from here).
     DBOY_COLD void pedalPress(const Project& pj) {
         press();
         const AudioHold hold(engine_);
@@ -496,7 +469,7 @@ class Temp {
         theirs(pj, gi, gone);
         log_.pedal = 0;
     }
-    // The pedal is at its rest: what it holds goes home at once, and only the worlds are left for the landing.
+    // Its values go home at once; only the worlds wait for the landing.
     template <class Fn>
     DBOY_COLD void pedalRests(Project& pj, int gi, Fn&& gone) {
         theirs(pj, gi, gone);
@@ -506,12 +479,11 @@ class Temp {
         for (int i = 0; i < log_.n; ++i) log_.e[i].off = kTempVoid;
         log_.pedal = 0;
     }
-    // The values somebody else has written since the pedal did, or since TEMP was let go, are the song's: gone(off) for
-    // each, and the log lets go of them.
+    // Drops the values something else has written since; gone(off) for each.
     template <class Fn>
     DBOY_COLD void theirs(const Project& pj, int gi, Fn&& gone) {
         if (!tempLeaves(log_)) return;
-        const AudioHold hold(engine_);   // a release that lands before it: nothing in the log matters any more
+        const AudioHold hold(engine_);   // a release may have landed first: the log no longer matters
         for (int i = 0; i < log_.n; ++i) {
             TempEdit& e = log_.e[i];
             if (e.off == kTempVoid || tempMine(pj, log_, e)) continue;
@@ -525,12 +497,12 @@ class Temp {
         log_.n = (uint8_t)(k || !log_.worlds ? k : 1);
     }
 
-    // While a release waits for its line. Call each pass of the main loop and before a new hold.
+    // Call each pass of the main loop and before a new hold.
     DBOY_COLD __attribute__((noinline)) void lateWrites(const Project& pj, int gi) {
         if (!log_.held && tempPending(log_)) theirs(pj, gi, [](uint32_t) {});
     }
 
-    // Call after lateWrites(). A release still waiting is taken back (the hold goes on with its log); else a fresh log.
+    // Call after lateWrites(). Takes back a release still waiting; else starts a fresh log.
     void press() {
         if (tempPending(log_)) log_.cancelled = log_.posted;
         else {
@@ -541,15 +513,12 @@ class Temp {
         log_.held = 1;
     }
 
-    // A knob turn: `change()` makes it. Held, what it moved inside the scope is logged (the first time each value
-    // moves) unless the turn moved the guard too (a setup move: it stays and TEMP keeps nothing of it). Full: the log
-    // had no room, the turn is undone.
-    //
-    // A card may land or ramp in the interrupt meanwhile, between the turn's read of a value and its write. The turn
-    // runs without a hold (it takes a while); what the cards did since is worked out after it, with the audio held for
-    // one look over the scope (some 2.5 KB). A kit, a lane's sound or a song may land there too (TempLog::replaced):
-    // then the turn stays as a setup move does, on what landed. `pedal`: it is the pedal's move. While a pedal holds
-    // TEMP a hand's turn is not TEMP's: it stays.
+    // A knob turn: `change()` makes it. Taken: each scope value it moved is logged. Setup: it moved the guard too, so
+    // it stays unlogged. Full: the log had no room, the turn is undone. `pedal`: the pedal's move; while a pedal holds
+    // TEMP, a hand's turn is not logged.
+    // The turn runs without an AudioHold, so a card may land in the interrupt between its read of a value and its
+    // write: corrected after it, with the audio held for one look over the scope (some 2.5 KB). If a kit, a lane's
+    // sound or a song lands there (TempLog::replaced), the turn counts as Setup.
     template <class Fn>
     Edit edit(Project& pj, int gi, Fn&& change, bool pedal = false) {
         uint8_t* p = reinterpret_cast<uint8_t*>(&pj);
@@ -558,12 +527,11 @@ class Temp {
         for (;;) {
             replaced_ = log_.replaced;
             held = log_.held && (pedal || !log_.pedal);
-            // as the turn found them: a turn that changes an engine moves the guard, and stays
             kinds_ = tempKinds(pj);
-            mayMove = held && !pedal;   // (the pedal writes the values it holds and no other)
+            mayMove = held && !pedal;
             g0 = mayMove ? guardHash(pj, gi, kinds_) : 0;
             const AudioHold hold(engine_);
-            if (log_.replaced != replaced_) continue;   // (a kit landed while the guard was hashed: again, on that kit)
+            if (log_.replaced != replaced_) continue;   // a kit landed while the guard was hashed
             cardsWere_ = cards_;
             size_t k = 0;
             tempScope(gi, kinds_, [&](size_t off, size_t len, int, bool) {
@@ -575,13 +543,12 @@ class Temp {
         change();
         const bool setup = mayMove && guardHash(pj, gi, kinds_) != g0;
         const AudioHold hold(engine_);
-        // a kit, a lane's sound or a song landed inside the turn: `before_` is what went, so nothing here is the turn's
-        // to keep or to undo
+        // what `before_` holds is gone: nothing to log or undo
         if (log_.replaced != replaced_) return held ? Setup : Off;
         const bool came = cards_.moved != cardsWere_.moved;
         if (came) cardsCame(pj, gi, kinds_, held);
         if (!held) return Off;
-        if (setup && !came) return Setup;   // a card may have moved the guard: then it is not the turn's doing
+        if (setup && !came) return Setup;   // a card may have moved the guard, not the turn
         const size_t worlds = parts::worldsAt(gi);
         const uint8_t had = log_.n, shadowed = log_.worlds;
         bool full = false;
@@ -624,8 +591,8 @@ class Temp {
         return Taken;
     }
 
-    // The values in the scope the last turn moved (held or not): fn(edit), its `home` the value before the turn, with
-    // the audio held. None if a kit, a lane's sound or a song has landed since: what differs is the landing's.
+    // The scope values the last turn moved (held or not): fn(edit), its `home` the value before, with the audio held.
+    // None if a landing replaced them.
     template <class Fn>
     DBOY_COLD void eachMoved(const Project& pj, int gi, Fn&& fn) const {
         const AudioHold hold(engine_);
@@ -659,7 +626,6 @@ class Temp {
                             0, log_.posted};
         return true;
     }
-    // Here and now (stopped, a refused post). The log is spent.
     void home(Project& pj) {
         for (int i = 0; i < log_.n; ++i) tempPut(pj, log_.e[i], log_.e[i].home);
         log_.n = 0;
@@ -669,18 +635,17 @@ class Temp {
     bool keep() {
         if (!log_.n) return false;
         log_.n = 0;
-        // a shadow already running finishes at its next look: the home copy is dropped, the tweaked one plays on
+        // a running shadow stops at its next look: its home copy is dropped and the tweaked one plays on
         log_.worlds = 0;
         return true;
     }
 
    private:
     // Cards moved the song during the turn (the audio is held now): `before_` becomes what the turn would have found
-    // after them. A turn that wrote over a card's step, with nobody holding the value, gets the step back: the card has
-    // counted it.
+    // after them. A turn with no hold that wrote over a card's step gets the step added back: the card has counted it.
     DBOY_COLD void cardsCame(Project& pj, int gi, uint32_t smp, bool held) {
         uint8_t* p = reinterpret_cast<uint8_t*>(&pj);
-        if ((cards_.swapped ^ cardsWere_.swapped) & 1) {   // the worlds traded places: so do the knobs as they were
+        if ((cards_.swapped ^ cardsWere_.swapped) & 1) {   // the worlds traded places
             const WorldSetup* w = pj.grounds[gi].worlds;
             uint8_t *a = before(pj, gi, smp, w[0].knobs), *b = before(pj, gi, smp, w[1].knobs);
             for (int i = 0; i <= cap::kWorldKnobs; ++i) {
@@ -697,7 +662,6 @@ class Temp {
             int16_t v = *was;
             if (wide == 2) memcpy(&v, was, 2);
             const int now = tempGet(pj, e), off = now - v;
-            // nearer to where it was than to where the card put it
             if (!held && now != v + d && (off < 0 ? -off : off) < (off < d ? d - off : off - d))
                 tempPut(pj, e, now + d);
             const int16_t found = (int16_t)(v + d);
@@ -710,7 +674,6 @@ class Temp {
             if (!cards_.added(pj, at)) step(at, wide);
         });
     }
-    // where `before_` keeps it; null: outside the scope
     uint8_t* before(const Project& pj, int gi, uint32_t smp, const void* at) {
         const size_t want = (size_t)((const uint8_t*)at - reinterpret_cast<const uint8_t*>(&pj));
         uint8_t* found = nullptr;
@@ -731,7 +694,7 @@ class Temp {
     static uint32_t guardHash(const Project& pj, int gi, uint32_t kinds) {
         const uint8_t* p = reinterpret_cast<const uint8_t*>(&pj);
         uint32_t h = 2166136261u;
-        // a word at a time, the high bits folded back down: most of a Ground, twice in every turn
+        // by the word, the high bits folded down: most of a Ground is hashed twice in every turn
         const auto hash = [&](size_t off, size_t len) {
             const uint8_t* at = p + off;
             for (; len >= sizeof(uint32_t); at += sizeof(uint32_t), len -= sizeof(uint32_t)) {
@@ -748,8 +711,8 @@ class Temp {
     }
 
    private:
-    // A world knob of slot `s` moved: its home copy plays the knobs as they were. A slot that hears a lane of `s`, or
-    // of one that does, is shadowed too, so what it hears is the home copy's (only a later slot hears an earlier one).
+    // Knob `at` of slot `s` moved: its home copy plays the old one. A slot that hears a lane of `s`, directly or not,
+    // is shadowed too (only a later slot hears an earlier one).
     void shadow(const Project& pj, int gi, int s, uint32_t at, int home) {
         const Ground& g = pj.grounds[gi];
         auto mark = [&](int slot) {
@@ -759,7 +722,7 @@ class Temp {
             return true;
         };
         mark(s);
-        {   // this turn moved the knob: its home is the value before it
+        {
             const size_t w = parts::worldsAt(gi) + (size_t)s * sizeof(WorldSetup) + offsetof(WorldSetup, knobs);
             log_.worldHome[s][at - w] = (uint8_t)home;
         }
@@ -777,7 +740,7 @@ class Temp {
     const CardTable& cards_;
     EngineControl& engine_;
     CardTable cardsWere_;
-    uint8_t before_[kTempScopeBytes];   // the scope, and the cards, as a turn found them
+    uint8_t before_[kTempScopeBytes];   // the scope as a turn found it
     uint32_t kinds_ = 0;   // tempKinds, then
     uint8_t replaced_ = 0;   // TempLog::replaced, then
 };

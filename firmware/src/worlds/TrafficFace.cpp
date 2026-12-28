@@ -1,4 +1,3 @@
-// Traffic's face: the ring road from above, with its flags, its cars and the sheep.
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
 #include "gfx/Pets.h"
@@ -17,30 +16,29 @@ int clampCars(int n) { return n < 0 ? 0 : n > kMaxCars ? kMaxCars : n; }
 bool stopped(uint8_t v) { return (v & kSpeedMask) == 0 || (v & kBraked); }
 }   // namespace
 
-// The WORLD page's scene, over its backdrop. The ring road is two straights joined by tunnels. A line crosses it at
-// each baked pole, in the colour of the lane its flag plays; the road between poles is stretched so that a car's nose
-// is on the line on the tick it sounds. The model moves cars once a step; the face glides them, two files abreast so
-// every car in a queue shows.
+// Traffic's face, over its backdrop. A line crosses the road at each baked pole, in the colour of the lane its flag
+// plays; the road between poles is stretched so that a car's nose is on the line on the tick it sounds. The model moves
+// cars once a step; the face glides them, two files abreast.
 namespace {
-constexpr int kTopY = 146, kBotY = 384, kRx0 = 96, kRx1 = 868;   // render.py TOP_Y, BOT_Y, RX0, RX1
-constexpr int kStraight = kRx1 - kRx0, kRing = 2 * kStraight;   // the ring's length on screen
+constexpr int kTopY = 146, kBotY = 384, kRx0 = 96, kRx1 = 868;   // the road in the backdrop
+constexpr int kStraight = kRx1 - kRx0, kRing = 2 * kStraight;   // on screen
 constexpr int kRoadHalf = 34;
-// In the order a car meets them, as screen-ring positions
+// In the order a car meets them
 constexpr int kPoleS[kChannels] = {250 - kRx0, 640 - kRx0, kStraight + (kRx1 - 740), kStraight + (kRx1 - 420)};
 constexpr uint32_t kCarCol[] = {0xd8604a, 0x4a7ab0, 0xe0b040, 0x5aa08a, 0xe08a3a,
                                 0xece0c8, 0x8a5aaa, 0x6a8a4a, 0xc84a6a};
 constexpr int kCarCols = sizeof(kCarCol) / sizeof(kCarCol[0]);
 constexpr int kCarW = 42, kCarH = 27;
-constexpr int kMouth = 54;   // the tunnel's arch at either end: no sheep there
+constexpr int kMouth = 54;   // the tunnel's arch: no sheep there
 constexpr int kAbreast = 14;   // from the stitches to each file
-constexpr int kRangTicks = 14;   // ticks a line and its flag stay lit after a pass
-constexpr int kWornTicks = 36;   // ticks the car does
-constexpr int kGlow = 3;   // art px; it draws in to one before it ends
-constexpr int kChimeArcs = 2;   // dotted arcs round a waving flag
-// kNoLane: a flag no lane hears
+constexpr int kRangTicks = 14;   // a line and its flag stay lit after a pass
+constexpr int kWornTicks = 36;   // a car stays lit
+constexpr int kGlow = 3;   // art px at first
+constexpr int kChimeArcs = 2;
+// no lane hears it
 constexpr uint32_t kCream = 0xf2e6ca, kInk = 0x1c1816, kGlass = 0x2a3040, kNoLane = 0x9a9484;
 
-// The pole of flag j: spread over the four, in ring order
+// Flag j's: spread over the four, in ring order
 int poleOf(int j, int flags) { return j * kChannels / flags; }
 
 // Screen-ring position (0..kRing) of road position p (Q8 cells): linear between the flags in use, so each flag's cell
@@ -78,8 +76,8 @@ __attribute__((noinline)) void disc(gfx::Canvas& c, int x, int y, int r, uint32_
     A::disc(c, x, y, r, col, alpha);
 }
 
-// A sprite as a table of rects in screen px, drawn facing right and mirrored across its width facing left: a table walk
-// takes less flash than a call per rect. still: not mirrored (the shadow falls down-right either way)
+// A sprite as a table of rects in screen px, drawn facing right, mirrored facing left: a table walk takes less flash
+// than a call per rect. still: not mirrored (the shadow falls down-right either way)
 struct Part {
     int8_t x, y, w, h;
     uint8_t colour, alpha, radius, still;
@@ -107,10 +105,10 @@ void car(gfx::Canvas& c, int x, int y, int dir, uint32_t col, bool braking, uint
     const uint32_t pal[] = {0x1a1a14, kInk,     rang ? 0xffffffu : kCream,      col, 0xffffff, 0x000000,
                             kGlass,   0xfff0c0, braking ? 0xff4030u : 0x7a2a22u};
     sprite(c, left, top, dir, kCarW, kCar, sizeof kCar / sizeof kCar[0], pal);
-    if (braking) c.fill(dir > 0 ? left - 6 : left + kCarW, top + 6, 6, kCarH - 12, 0xff3020, 130);   // their glow
+    if (braking) c.fill(dir > 0 ? left - 6 : left + kCarW, top + 6, 6, kCarH - 12, 0xff3020, 130);
 }
 
-// The line at pole p, solid as a car crosses it and sounds
+// solid as a car crosses it and sounds
 void line(gfx::Canvas& c, int p, uint32_t col, bool rang) {
     int x, y, dir;
     spot(kPoleS[p], x, y, dir);
@@ -127,19 +125,19 @@ void crossing(gfx::Canvas& c, int p, uint32_t col, bool hung) {
     c.fill(A::snap(x) - kWide / 2, y - kRoadHalf + 2, kWide, 2 * kRoadHalf - 4, col, hung ? 150 : 70);
 }
 
-// Flat at rest; rippled, with dotted chime arcs, after a car passes
+// Rippled, with dotted chime arcs, after a car passes
 void flag(gfx::Canvas& c, int p, uint32_t col, bool wave) {
     int x, y, dir;
     spot(kPoleS[p], x, y, dir);
     const int fy = dir > 0 ? A::snap(kTopY - kRoadHalf - 42) : A::snap(kBotY + kRoadHalf + 6), fx = A::snap(x) + 3;
     c.fill(fx + 3, fy + 3, 27, 12, 0x1a1a14, 70);
     if (wave) {
-        static constexpr uint8_t kRow[] = {3, 6, 9, 8, 6};   // render.py's rippled rows, art px wide
+        static constexpr uint8_t kRow[] = {3, 6, 9, 8, 6};   // the backdrop's rippled rows, art px wide
         for (int r = 0; r < (int)sizeof kRow; ++r) c.fill(fx, fy + r * A::kPx, kRow[r] * A::kPx, A::kPx, col);
         c.fill(fx, fy, 9, 3, 0xffffff, 80);
         for (int k = 0; k < kChimeArcs; ++k) {
             const int rr = 15 + 9 * k;
-            // cos, sin of -0.7..0.7 rad, Q3 of the radius: (cos ~ 1)
+            // Q3 of the radius
             static constexpr int8_t kArc[][2] = {{-7, -5}, {-4, -3}, {0, 0}, {4, 3}, {7, 5}};
             for (const auto& q : kArc)
                 c.fill(A::snap(x + 30 + rr - (q[0] < 0 ? -q[0] : q[0]) / 3), A::snap(fy + 6 + rr * q[1] / 8), 3, 3,
@@ -181,7 +179,7 @@ constexpr Part kSheep[] = {
     {21, 21, 3, 6, 4, 255, 0, 0},
 };
 constexpr uint32_t kSheepPal[] = {0x1a1a14, kCream, 0xf6f0e2, 0xd8ccb4, 0x2a2420};
-// It hops in from the far verge, stands, and hops off to the near one: `age` in ticks since it stepped out
+// `age`: ticks since it stepped out
 void sheep(gfx::Canvas& c, int x, int y, int dir, int age) {
     constexpr int kVerge = kRoadHalf + 12, kIn = cap::kTicksPerStep / 2, kStay = cap::kTicksPerStep,
                   kEnd = (kSheepSteps - 1) * cap::kTicksPerStep;
@@ -193,17 +191,14 @@ void sheep(gfx::Canvas& c, int x, int y, int dir, int age) {
            kSheepPal);
 }
 
-// They drift with the wind.
 constexpr Part kGlints[] = {{3, 3, 36, 3, 0, 255, 0, 0},
                             {0, 0, 36, 3, 1, 255, 0, 0},
                             {54, 12, 24, 3, 0, 255, 0, 0},
                             {51, 9, 24, 3, 1, 255, 0, 0}};
-// kGlints. There and back in about four seconds
 void pond(gfx::Canvas& c, uint32_t ms) {
     sprite(c, 615 + (wmath::sinQ15(ms << 20) >> 12), 216, 1, 0, kGlints, 4, kSheepPal);
 }
 
-// Fern runs from end to end of the field, then sits.
 void herd(gfx::Canvas& c, const gfx::Pets& p) {
     constexpr int kFrom = 573, kTo = 756, kGrassY = 345, kStride = 15;
     constexpr uint32_t kRunMs = 4200, kLapMs = 9000;
@@ -274,7 +269,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
             glows[who] = (uint8_t)glow;
         }
     }
-    c.pushClip(kRx0 - 6, 0, kStraight + 12, gfx::kHeight);   // into the tunnel mouths
+    c.pushClip(kRx0 - 6, 0, kStraight + 12, gfx::kHeight);
     for (int i = 0; i < n; ++i) {
         const int at = ringOf(noseOf(s, i, L, u), L, flags),
                   file = i == n - 1 && (n & 1) ? 0
@@ -283,9 +278,9 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
         int x, y, dir;
         spot(at, x, y, dir);
         const int len = (at - ringOf(noseOf(s, i, L, by(on - A::kSmearTicks)), L, flags) + kRing) % kRing;
-        A::smear(c, x - dir * (kCarW - 3), y + file, dir, len, 15, kCarCol[i % kCarCols]);   // LIMIT's speed, seen
+        A::smear(c, x - dir * (kCarW - 3), y + file, dir, len, 15, kCarCol[i % kCarCols]);
         car(c, x, y + file, dir, kCarCol[i % kCarCols], stopped(s.vel[i]), rang[i], glows[i]);
-        const int past = at % kStraight;   // its nose is out of one tunnel and its tail still going into the other
+        const int past = at % kStraight;   // its nose is out of one tunnel and its tail still in the other
         if (past < kCarW + 12) {
             spot((at - past + kRing - 1) % kRing, x, y, dir);
             car(c, x + dir * (past + 1), y + file, dir, kCarCol[i % kCarCols], stopped(s.vel[i]), rang[i], glows[i]);

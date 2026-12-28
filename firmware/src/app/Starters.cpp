@@ -1,4 +1,3 @@
-// Dealing a Starter (app/Starters.h, tools/starters.py).
 #include "app/Starters.h"
 
 #include <string.h>
@@ -23,10 +22,10 @@ constexpr Window kWindows[] = {{'-', EN_GROUND, EN_PEAK},
                                {'b', EN_BREAK, EN_BREAK},
                                {'g', EN_BREAK, EN_GROUND}};
 
-constexpr uint8_t kPhraseChord = 1;   // MAJ: the triad of the chord that sounds (Sequencer phraseHits)
+constexpr uint8_t kPhraseChord = 1;   // MAJ: the triad of the chord that sounds
 
-// Lane `lane` plays factory phrase `id`, kept in the project's table. With windows of its own (`when`) or no room
-// there, the lane holds the same steps itself.
+// Lane `lane` plays factory phrase `id`, kept in the project's table. With `when` windows, or no room there, the lane
+// holds the steps itself.
 void dealPhrase(Project& pj, Ground& g, int lane, uint16_t id, const char* when) {
     Phrase ph;
     if (!factoryPhraseById(id, ph)) return;
@@ -105,7 +104,7 @@ void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
             const int v = kStarterNotes[d.note0 + hit++ % d.nNotes];
             setStepNotch(pj, g, lane, i, starterNotch(v), starterAbove(v));
         }
-        placeStep(pj, g, lane, i);   // no note of its own: the resting position
+        placeStep(pj, g, lane, i);   // the resting position
         st.vel = c == 'X' ? 124 : c == 'o' ? 56 : 100;
         st.gate = d.gate;
         st.prob = d.prob;
@@ -118,7 +117,7 @@ void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
     dealWindows(g, lane, d.len, d.when);
 }
 
-// The Ground that `s` makes, or its part `part`, on the sounds there. `kit`: it starts a song.
+// The Ground of `s`, or of its part `part`, on the sounds there. `kit`: it starts a song.
 void layGround(Project& pj, const StarterDef& s, const StarterPart* part, int ground, bool kit) {
     Ground& g = pj.grounds[ground];
     makeGround(g);
@@ -160,7 +159,7 @@ void layGround(Project& pj, const StarterDef& s, const StarterPart* part, int gr
                 h.root = (uint8_t)(h.root - tunedBy(pj.sounds[l].engine, pj.sounds[l].params, engines::paramsOf));
         }
     }
-    g.fitted = groundFit(pj, g) == g.bars ? g.bars : 0;   // but for a Starter that cuts its lanes on purpose
+    g.fitted = groundFit(pj, g) == g.bars ? g.bars : 0;   // 0 for a Starter that cuts its lanes on purpose
 }
 
 // `plays`: lanes a Starter has a line on. One past the sounds it was written for stays silent.
@@ -180,7 +179,7 @@ bool putFactoryKit(Project& pj, int id, int plays) {
 
 }   // namespace
 
-// Ticks a new song's lanes play late: the kick and hats hold the beat.
+// Ticks a new song's lanes play late; the kick and hats hold the beat.
 int8_t looseLean(Role r) {
     switch (r) {
         case Role::Snare:
@@ -237,11 +236,11 @@ bool dealStarter(Project& pj, uint16_t card, int ground, bool kit, const KitBank
             if (!putFactoryKit(pj, s->kit, s->nLanes)) return false;
         }
         for (int l = 0; l < cap::kLanes; ++l) {
-            // a sound's trim is its role's, so another one keeps the mix
+            // the trim is the role's, so another sound keeps the mix
             if (l < s->nLanes)
                 pj.sounds[l].colour[engines::colour::LEVEL] =
                     onCard >= 0 ? kStarterLanes[s->lane0 + l].level : kStarterLanes[s->lane0 + l].bare;
-            // 0.1 %; none said: the kit's
+            // 0.1 %; 0: the kit's
             if (l < s->nLanes && onCard >= 0 && kStarterLanes[s->lane0 + l].pan)
                 pj.sounds[l].colour[engines::colour::PAN] = (int16_t)(10 * kStarterLanes[s->lane0 + l].pan);
             pj.sounds[l].mute = l < s->nLanes ? kStarterLanes[s->lane0 + l].mute : 0;

@@ -22,7 +22,6 @@ static uint32_t seedHash(uint32_t s) {
     return h;
 }
 
-// In art pixels of `p`, centred on (cx, cy), about 12 p across.
 static void roleGlyph(Canvas& cv, int cx, int cy, int p, int role, uint32_t c, uint32_t bg) {
     namespace A = art;
     switch ((Role)role) {
@@ -53,7 +52,7 @@ static void roleGlyph(Canvas& cv, int cx, int cy, int p, int role, uint32_t c, u
             break;
         case Role::Bass:
         case Role::Lead:
-        case Role::Arp: {   // bass slow and thick, lead a saw, arp a stair
+        case Role::Arp: {
             int prev = (Role)role == Role::Bass ? 0 : (Role)role == Role::Lead ? 3 : 2;
             for (int x = -6; x < 6; ++x) {
                 int y = 0;
@@ -81,18 +80,17 @@ static void roleGlyph(Canvas& cv, int cx, int cy, int p, int role, uint32_t c, u
     }
 }
 
-// A sample's: a waveform. A kit's: its ten lanes' colours.
 static void sleeveArt(Canvas& cv, const Sleeve& s, int cx, int cy, int p, uint32_t ink, uint32_t bg) {
     if (s.kind == 0) {
         roleGlyph(cv, cx, cy, p, s.role, ink, bg);
         return;
     }
     uint32_t h = seedHash(s.seed);
-    if (s.kind == 1) {   // each column's peak, from a few dozen frames of its stretch (cheap at any length)
+    if (s.kind == 1) {
         constexpr int kTaps = 32;
         const int cols = p >= 6 ? 24 : 12, cw = 12 * p / cols;   // a big sleeve: finer columns
         for (int c = 0; c < cols; ++c, h = seedHash(h)) {
-            int amp;   // px each way, square-root scaled so a tail still shows
+            int amp;
             if (s.data && s.len) {
                 const uint32_t a = (uint32_t)((uint64_t)s.len * c / cols),
                                b = (uint32_t)((uint64_t)s.len * (c + 1) / cols);
@@ -161,7 +159,7 @@ void drawDisc(Canvas& cv, int cx, int cy, int r, uint32_t col, float turn) {
     }
     art::disc(cv, cx, cy, r / 3, col);
     const float dx = sinf(6.2831853f * turn), dy = cosf(6.2831853f * turn);
-    for (int k = 9; k < r / 3 - 3; k += 3)   // two bars, so that one is always clear of the sleeve
+    for (int k = 9; k < r / 3 - 3; k += 3)
         for (int s = -1; s <= 1; s += 2)
             cv.fill(cx + s * scenes::nearest((float)k * dx) - 3, cy - s * scenes::nearest((float)k * dy) - 3, 6, 6,
                     kCardInk);

@@ -14,7 +14,7 @@ namespace audio {
 using namespace app;
 
 static inline float u01(int v) { return (float)v / 127.0f; }
-// Rough log2 and 2^x: these run in the audio interrupt, per sample
+// Rough, for the audio interrupt
 static inline float fastLog2(float x) {
     union {
         float f;
@@ -35,31 +35,30 @@ static inline float fastExp2(float x) {
     return u.f * (1.0f + f * (0.69606564f + f * (0.22449433f + f * 0.079440236f)));
 }
 
-static inline float softClip(float x) {   // tanh-like: x (27 + x^2) / (27 + 9 x^2), held at +-1
+static inline float softClip(float x) {   // tanh-like, held at +-1
     if (x > 3.0f) return 1.0f;
     if (x < -3.0f) return -1.0f;
     const float x2 = x * x;
     return x * (27.0f + x2) / (27.0f + 9.0f * x2);
 }
 
-// sin(x pi / 2) for x in 0..1, near enough for a gain. A square root would turn a corner at a fade's ends
+// sin(x pi / 2) for x in 0..1. A square root would turn a corner at a fade's ends
 static inline float quarterSine(float x) {
     const float z = x * x;
     return x * (1.5707963f + z * (-0.6459641f + z * (0.0796926f - z * 0.0046f)));
 }
 
 enum : uint8_t { kGrit = 1, kFine = 2, kMove = 4 };   // the converter or clip; read twice a sample; MOD/GRIT moving it
-// Above this many frames a sample a hit is read twice and low-passed, or it folds back as false tones (heard from 5
-// semitones up). Under it, a 48 kHz sample at its own pitch included, little folds and only over 16 kHz.
+// Above this many frames a sample a hit is read twice and low-passed, or it aliases (heard from 5 semitones up). Under
+// it, a 48 kHz sample at its own pitch included, little folds and only over 16 kHz.
 constexpr double kFineFrom = 1.2;
 static uint8_t kindOf(const SampleHit& h, float levels, bool moving) {
     return (uint8_t)((levels > 0.0f || h.srHz > 0.0f || h.clip > 0.0f ? kGrit : 0) | (h.step > kFineFrom ? kFine : 0) |
                      (moving ? kMove : 0));
 }
 
-// The loop as it plays. What fades in comes from before the point the end goes back to, so the lap stays end - start
-// (from LOOP IN, if any). With too little sample before START for the fade, the turn moves in and the lap is that much
-// shorter.
+// The fade-in comes from before the point the end goes back to, so the lap stays end - start (from LOOP IN, if any).
+// With too little sample before START, the turn moves in and the lap is that much shorter.
 static void settleLoop(SampleHit& h) {
     const double once = h.loopIn * (h.end - h.start), span = h.end - h.start - once;
     if (h.loopPct > 0.0) h.loopFade = h.loopPct * span;
@@ -79,7 +78,7 @@ float fileGain(const SampleItem& it) { return it.level ? exp2f(it.level * (0.5f 
 
 bool makeHit(const sounds::Pages* smp, const Lock* locks, int nLocks, int semis, float vel, const SampleLib& lib,
              double sr, SampleHit& h, int key) {
-    // the lane's pages, and a copy of each page a p-lock changes
+    // the lane's pages; a copy of each page a p-lock changes
     const int16_t* pg[kLanePages];
     for (int g = 0; g < kLanePages; ++g) pg[g] = smp[g];
     int16_t locked[kLanePages][kParamsPerPage];
@@ -99,7 +98,7 @@ bool makeHit(const sounds::Pages* smp, const Lock* locks, int nLocks, int semis,
     const int16_t* md = pg[3];
     if (lib.count <= 0) return false;
     const SampleItem& picked = lib.items[sm[0] < 0 ? 0 : sm[0] >= lib.count ? lib.count - 1 : sm[0]];
-    // a sample just picked is read from the card in pieces: the lane keeps the one it had until then
+    // a sample just picked is read from the card in pieces: until then the lane keeps the one it had
     const int other = picked.standIn;
     const SampleItem& it = !picked.data && other > 0 && other <= lib.count ? lib.items[other - 1] : picked;
     if (it.length < 2 || !it.data) return false;
@@ -127,7 +126,7 @@ bool makeHit(const sounds::Pages* smp, const Lock* locks, int nLocks, int semis,
     h.step = semitones(sm[4] + semis) * (sm[5] == 0 ? 1.0 : (double)exp2f(sm[5] / 1200.0f)) * it.rate / sr;
     h.mode = (uint8_t)(sm[3] < 0 ? 0 : sm[3] > 2 ? 2 : sm[3]);
     h.reverse = sm[6] == 1;
-    // decay and release are time constants (time / 3)
+    // time constants (time / 3)
     h.attack = (float)(envMs(am[0]) / 1000.0);
     h.decayTau = (float)(envMs(am[1]) / 1000.0 / 3.0 + 0.001);
     h.sustain = u01(am[2]);
@@ -276,7 +275,7 @@ SamplerPool::Voice* SamplerPool::victim(const Sampler* asking, int& ownSlot) {
             continue;
         }
         const bool bFading = b->stage == 4;
-        // each sampler counts age for itself: it orders the asking one's own hits best
+        // each sampler counts age for itself, so it only orders its own hits
         if (fading != bFading ? fading : (fading ? v.env < b->env : v.age < b->age)) pick = i;
     }
     if (pick < 0) return nullptr;
@@ -376,7 +375,7 @@ DBOY_COLD int32_t Sampler::start(const SampleHit& h, int maxVoices, int offset) 
     int slot = -1;
     for (int i = 0; i < kVoices && slot < 0; ++i)
         if (!v_[i]) slot = i;
-    if (slot >= 0) {   // from the pool, or the one the pool gives up
+    if (slot >= 0) {
         Voice* got = pool_->acquire(this, slot);
         if (!got) {
             int own = -1;
@@ -387,7 +386,7 @@ DBOY_COLD int32_t Sampler::start(const SampleHit& h, int maxVoices, int offset) 
         }
         held_ += !v_[slot];
         v_[slot] = got;
-    } else {   // all busy: take the quietest fading one
+    } else {   // take the quietest fading one
         for (int i = 0; i < kVoices; ++i)
             if (v_[i]->stage == 4 && (slot < 0 || v_[i]->env < v_[slot]->env)) slot = i;
         if (slot < 0) slot = 0;
@@ -400,9 +399,9 @@ DBOY_COLD int32_t Sampler::start(const SampleHit& h, int maxVoices, int offset) 
     v.age = age_++;
     v.startIn = offset < 0 ? 0 : offset;
     v.pos = h.reverse ? h.end : h.start;
-    // the constants, once per hit: libm's are kept from the lane's last hit while their inputs hold
+    // once per hit: libm's are kept from the lane's last hit while their inputs hold
     const float sr = (float)sr_, dt = 1.0f / sr;
-    // equal-power pan (the Web Audio StereoPanner law)
+    // equal power (the Web Audio StereoPanner law)
     if (h.pan != k_.pan) {
         k_.pan = h.pan;
         const float th = (h.pan + 1.0f) * 0.785398163f;
@@ -459,7 +458,7 @@ void Sampler::release(int32_t handle, int offset) {
 void Sampler::updateFilter(Voice& v) {
     // exponentially from the peak down to the cutoff over 120 ms
     float fc = v.h.cutoff * v.cutMul;
-    // polynomials: libm's powf and tanf are ~200 instructions a call, twice a block
+    // libm's powf and tanf are ~200 instructions a call, twice a block
     if (v.sweepT < 0.12f && v.h.peak > v.h.cutoff) fc *= fastExp2(v.sweepOct * (1.0f - v.sweepT / 0.12f));
     else v.swept = true;
     const float nyq = (float)sr_ * 0.45f;
@@ -495,7 +494,7 @@ DBOY_COLD void Sampler::modulate(Voice& v) {
     }
 }
 
-// -1..1, the same run for each hit, so a render is repeatable
+// The same run for each hit, so a render is repeatable
 float Sampler::jitter(Voice& v) {
     v.rng ^= v.rng << 13;
     v.rng ^= v.rng >> 17;
@@ -503,15 +502,15 @@ float Sampler::jitter(Voice& v) {
     return (float)(int32_t)v.rng / 2147483648.0f;
 }
 
-// The voice loop. A hit changes only at known samples (its start, its gate's end, a cut, a loop's turn, MOD every 32nd,
-// the filter's sweep every 16th): renderSpans runs up to the next of them in passes that don't ask about them.
+// A hit changes only at known samples (its start, its gate's end, a cut, a loop's turn, MOD every 32nd, the filter's
+// sweep every 16th): renderSpans runs up to the next of them in passes that don't ask about them.
 
-// The sample at a position: 4-point Hermite (Catmull-Rom in de Soras' factoring, 9 adds and multiplies)
+// 4-point Hermite
 static inline float between(float x0, float x1, float x2, float x3, float f) {
     const float c = (x2 - x0) * 0.5f, v = x1 - x2, w = c + v, a = w + v + (x3 - x1) * 0.5f, b = w + a;
     return (((a * f - b) * f + c) * f + x1) * (1.0f / 32768.0f);
 }
-static inline float inside(const int16_t* d, double at) {   // its four frames all lie in the sample
+static inline float inside(const int16_t* d, double at) {
     const uint32_t i = (uint32_t)at;
     const int16_t* const q = d + i - 1;
     return between(q[0], q[1], q[2], q[3], (float)(at - i));
@@ -522,7 +521,7 @@ static float anywhere(const int16_t* d, uint32_t n, double at) {   // the edge f
                    (float)(at - i));
 }
 
-// A half-band low-pass over the last seven reads (its other taps are 0). `w`: the last five of before, oldest first
+// A half-band low-pass over the last seven reads. `w`: the last five of before, oldest first
 static inline float halfBand(float* w, float before, float now) {
     const float x = 0.5f * w[3] + (9.0f / 32.0f) * (w[2] + w[4]) - (1.0f / 32.0f) * (w[0] + now);
     w[0] = w[2];
@@ -533,13 +532,13 @@ static inline float halfBand(float* w, float before, float now) {
     return x;
 }
 
-// One read with all that can happen at it: a loop's fade and turn, the region's end.
+// Handles a loop's fade and turn, and the region's end.
 float Sampler::readOne(Voice& v, double hop) {
     const SampleHit& h = v.h;
     const bool loops = h.mode == 2;
     float x = anywhere(h.data, h.length, v.pos);
     const double left = h.reverse ? v.pos - h.start : h.end - v.pos;
-    if (loops && left < h.loopFade) {   // the end fades out as what leads up to the turn fades in
+    if (loops && left < h.loopFade) {
         const float t = 1.0f - (float)(left / h.loopFade);
         const float y = anywhere(h.data, h.length, h.reverse ? v.pos + h.loopLen : v.pos - h.loopLen);
         // LINEAR, for sounds in step: the level stays
@@ -574,14 +573,14 @@ float Sampler::readOne(Voice& v, double hop) {
     return x;
 }
 
-// Up to `m` samples into `x`; returns how many. Straight reads while nothing can happen, else read by read.
+// Up to `m` samples into `x`; returns how many. Straight reads while nothing can happen, else one by one.
 int Sampler::read(Voice& v, float* x, int m) {
     const SampleHit& h = v.h;
     const bool fine = (v.kind & kFine) != 0;
     const double stride = h.step * v.stepMul, hop = fine ? stride * 0.5 : stride;
     // the four frames round a place, and one to spare
     const double lo = 1.0, hi = (double)h.length - 3.0, fade = h.mode == 2 ? h.loopFade : 0.0;
-    const auto clearFor = [&]() -> double {   // frames until something can happen
+    const auto clearFor = [&]() -> double {
         if (h.reverse ? v.pos > hi : v.pos < lo) return 0.0;
         return h.reverse ? fmin(v.pos - h.start - fade, v.pos - lo) : fmin(h.end - fade - v.pos, hi - v.pos);
     };
@@ -631,8 +630,7 @@ int Sampler::read(Voice& v, float* x, int m) {
     return m;
 }
 
-// multiplies and adds kept apart: the M7 waits for a fused chain, 701 cycles against 524 for 16 samples of PRISM's same
-// low-pass
+// multiplies and adds kept apart: the M7 waits for a fused chain (16 samples: 701 cycles against 524)
 __attribute__((optimize("fp-contract=off"))) void Sampler::filter(Voice& v, float* x, int m) {
     const float k = v.k, a1 = v.a1, a2 = v.a2, a3 = v.a3;
     float ic1 = v.ic1, ic2 = v.ic2;
@@ -668,7 +666,7 @@ void Sampler::grit(Voice& v, float* x, int m) {
     const auto quantise = [&](float in) {
         if (levels <= 0.0f) return in;
         if (mu <= 0.0f) return floorf(in * levels + 0.5f) / levels;
-        const float a = fabsf(in) > 1.0f ? 1.0f : fabsf(in);   // mu-law: the steps are fine where the sound is quiet
+        const float a = fabsf(in) > 1.0f ? 1.0f : fabsf(in);   // mu-law
         const float c = floorf(fastLog2(1.0f + mu * a) * lmuInv * levels + 0.5f) / levels;
         return copysignf((fastExp2(c / lmuInv) - 1.0f) / mu, in);
     };
@@ -698,7 +696,7 @@ void Sampler::renderSpans(Voice& v, float* left, float* right, int frames) {
         int m = frames < kSpan ? frames : kSpan;
         const auto until = [&m](int n) {
             if (n < m) m = n;
-        };   // something happens `n` samples from here
+        };
         if (v.cutIn == 0) {
             fade(v, v.cutSecs);
             v.cutIn = -1;
@@ -750,7 +748,7 @@ void Sampler::renderSpans(Voice& v, float* left, float* right, int frames) {
                 sliceFades = true;
                 m = 1;
             } else untilLeft(h.sliceTail);
-        } else if (oneShot && v.stage < 3) {   // the one-shot's own release, after its attack
+        } else if (oneShot && v.stage < 3) {   // its own release, after its attack
             if (last > v.tail) untilLeft(v.tail);
             else if (v.stage == 2) {
                 v.env += (to - v.env) * by;
@@ -814,8 +812,8 @@ void Sampler::renderSpans(Voice& v, float* left, float* right, int frames) {
     }
 }
 
-// A slice whose end comes in this block with no next one to cut it: past its end is the next one's attack, so the voice
-// turns back and fades over what it has just played. Returns the frames rendered on the way (0: render them all).
+// A slice that ends in this block with no next one to cut it: past its end is the next one's attack, so the voice turns
+// back and fades over what it has just played. Returns the frames rendered (0: render them all).
 __attribute__((noinline)) int Sampler::sliceEnd(Voice& v, float* left, float* right, int frames) {
     // the last slice has nothing after it
     if (v.h.mode == 2 || v.h.reverse || v.cutIn >= 0 || v.h.end >= (double)v.h.length - 1.0) return 0;

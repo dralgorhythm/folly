@@ -38,7 +38,7 @@ int SampleLib::addCategory(const char* name) {
         if (!inMore_++) {
             strcpy(cats[more], "MORE");
             inMore_ = 2;
-        }   // the folder there shares it
+        }
         return more;
     }
     if (n > kLen && taken(cut)) {   // DRUM M~909
@@ -65,7 +65,7 @@ int SampleLib::addCategory(const char* name) {
 }
 
 void SampleLib::sortCategories(int from) {
-    uint8_t now[kMaxSampleCats];   // where each has gone
+    uint8_t now[kMaxSampleCats];
     for (int i = 0; i < kMaxSampleCats; ++i) now[i] = (uint8_t)i;
     int end = catCount;
     for (int i = from; inMore_ && i < end; ++i)
@@ -115,7 +115,7 @@ void SampleLib::keyWithin(int i, char* out, int size) const {
 
 int SampleLib::find(const char* key) const {
     if (!key || !*key) return -1;
-    if (key[0] == '*') {   // keyWithin's
+    if (key[0] == '*') {
         const size_t k = strlen(++key);
         for (int i = 0; i < count; ++i) {
             const char* p = items[i].path;
@@ -124,13 +124,13 @@ int SampleLib::find(const char* key) const {
         }
         return -1;
     }
-    if (key[0] == '@') {   // built in, by name
+    if (key[0] == '@') {
         for (int i = 0; i < count; ++i)
             if (!items[i].path && strcmp(items[i].name, key + 1) == 0) return i;
         return -1;
     }
     if (const int i = whole(key); i >= 0) return i;
-    // FAT does not tell Rec/ from REC/: capitals may differ
+    // FAT does not tell Rec/ from REC/
     const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? (char)(c + 32) : c; };
     for (int i = 0; i < count; ++i) {
         const char* a = items[i].path;
@@ -178,7 +178,6 @@ int SampleLib::whole(const char* key) const {
         if (c < 0) lo = mid + 1;
         else hi = mid - 1;
     }
-    // added since the start
     for (int i = run; i < count; ++i)
         if (items[i].path && strcmp(items[i].path, key) == 0) return i;
     return -1;
@@ -318,7 +317,6 @@ struct Gen {
 
 void buildFactorySamples(SampleLib& lib, int16_t* storage, size_t capacity) {
     Gen g{lib, storage, capacity};
-    // BROWSE's order
     static const char* const kCats[] = {"KICK", "SNARE", "HAT", "PERC", "BASS", "FX"};
     for (const char* c : kCats) lib.addCategory(c);
     const double SR = kFactoryRate;
@@ -373,7 +371,7 @@ void buildFactorySamples(SampleLib& lib, int16_t* storage, size_t capacity) {
     });
 }
 
-static bool sameWord(const char* a, size_t na, const char* b) {   // capitals not counted
+static bool sameWord(const char* a, size_t na, const char* b) {
     size_t i = 0;
     for (; i < na && b[i]; ++i)
         if (upc(a[i]) != upc(b[i])) return false;
@@ -417,7 +415,7 @@ static int8_t halfDbs(const char* s, size_t n) {
     int v = 0;
     for (; i < n && v < 100 && s[i] >= '0' && s[i] <= '9'; ++i) v = v * 10 + (s[i] - '0');
     v = v * 2 + (i + 1 < n && s[i] == '.' && s[i + 1] >= '5');
-    v = v > 48 ? 48 : v;   // 24 dB
+    v = v > 48 ? 48 : v;
     return (int8_t)(neg ? -v : v);
 }
 
@@ -451,7 +449,7 @@ int SampleLib::applyTags(int first, int end, const char* text, size_t n, size_t*
             if (sameWord(f[0], len[0], slash ? slash + 1 : p)) hit = i;
         }
         if (hit < 0) continue;
-        items[hit].role = roleOfWord(f[1], len[1]);   // BREAK, VOX: none
+        items[hit].role = roleOfWord(f[1], len[1]);
         int root = 0;
         for (size_t i = 0; i < len[kTagRoot] && root < 128 && f[kTagRoot][i] >= '0' && f[kTagRoot][i] <= '9'; ++i)
             root = root * 10 + (f[kTagRoot][i] - '0');

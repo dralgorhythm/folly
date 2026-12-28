@@ -3,8 +3,8 @@
 
 #include "fx/FxUtil.h"
 
-// LOW, MID and HIGH: a sound split at two corners by one-pole filters. The parts add up to the sound itself, so three
-// knobs at 0 are bit for bit the sound, and nothing runs.
+// LOW, MID and HIGH: a sound split at two corners by one-pole filters. The parts add up to the sound itself, so at 0 it
+// passes bit for bit and nothing runs.
 namespace fx {
 
 class FxTone {
@@ -13,15 +13,15 @@ class FxTone {
     static constexpr float kGlideMs = 20.0f;
     static constexpr int kKnobs = 3, kSides = 2;   // LOW, MID, HIGH; left and right
     void prepare(float sampleRate);
-    // a corner's coefficient on its way: a new one at once would click
+    // a corner's coefficient on its way: at once it would click
     static float nearer(float k, float to, float by) {
         k += by * (to - k);
         return fabsf(to - k) < 1e-5f ? to : k;
     }
-    void set(float lowDb, float midDb, float highDb);   // control rate
-    void corners(float lowHz, float highHz);   // control rate
+    void set(float lowDb, float midDb, float highDb);
+    void corners(float lowHz, float highHz);
     bool running() const { return !(flat(low_) && flat(mid_) && flat(high_)); }
-    void process(float* l, float* r, int n);   // in place, stereo
+    void process(float* l, float* r, int n);
     void reset();   // the knobs land at once
     // The parts overlap and a neighbour fills a cut up again: a cut goes deeper (20 dB for 12) to be heard as deep as
     // it says.

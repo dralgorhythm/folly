@@ -4,12 +4,10 @@
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/EffectScenes.h"
 
-// ICE's place. The ship, the seal and the old cracks (to be lit) are of its cast; the new crack and the snow we stand
-// on are drawn.
+// ICE's place. The ship, the seal and the old cracks (to be lit) are of its cast; the new crack and the snow are drawn.
 namespace gfx::scenes {
 namespace {
 
-// the ice's first row, the row where the crack gets to us, and its column
 constexpr int kAcross = kWidth / kPx, kIce = 80, kOurs = 150, kBow = 98;
 constexpr Figure kHull = {0, 1, 128, 84}, kSeal[] = {{200, 1, 56, 30}, {200, 33, 56, 30}};
 // the row the old cracks are kept from; the sheet's first row on the page, and its size
@@ -20,7 +18,7 @@ constexpr int kKnees = 12, kRuns = 4;   // the bends of the new one; how many hi
 struct Knee {
     uint8_t at;
     int8_t lean;
-};   // of 200 on its way; and how far to the side
+};
 constexpr Knee kBends[kKnees + 1] = {{0, 0},    {12, 7},   {30, -6},   {38, 2},  {62, -11}, {76, 8}, {90, 3},
                                      {118, 12}, {128, -4}, {152, -12}, {166, 6}, {188, -5}, {200, 0}};
 struct Yard {
@@ -58,7 +56,7 @@ void iceShip(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float
     if (!cast) return;
     State& s = gState;
     const float way = opened ? 1.0f : 1.0f - powf(0.62f, dtMs * 0.03f);
-    for (int i = 0; i < 8; ++i) (&s.far)[i] += ((&to.far)[i] - (&s.far)[i]) * way;   // the knobs
+    for (int i = 0; i < 8; ++i) (&s.far)[i] += ((&to.far)[i] - (&s.far)[i]) * way;
 
     const float size = 0.84f * powf(0.286f, s.far), hit = ringing(moves, 20.0f, 100.0f);
     const float hullX = 118.0f - 6.0f * s.far, hullY = (float)kIce + 2.0f + 25.8f * size, y0 = hullY + 3.0f * size,
@@ -68,7 +66,7 @@ void iceShip(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float
     // The ice, a sheet worked out for each picture. First the shock: every old crack lights as it passes.
     uint8_t* const px = gSheet.px();
     memset(px, 0, (size_t)kHalf * (kRows + 1));
-    const auto run = [&](int x0_, int x1_, int y, uint8_t c) {   // over what is no brighter than it
+    const auto run = [&](int x0_, int x1_, int y, uint8_t c) {
         if (y < kFrom || y >= kFrom + kRows) return;
         uint8_t* const row = px + (size_t)(y - kFrom + 1) * kHalf;
         for (int x = x0_ > 0 ? x0_ : 0; x < x1_ && x < kAcross; ++x) {
@@ -90,7 +88,6 @@ void iceShip(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float
                             behind = kReach * ran - sqrtf(dx * dx + dy * dy);
                 const int lit =
                     nearest(3.0f * stays * (behind < 0.0f ? 1.0f + behind * 0.09f : 1.0f - behind * 0.016f));
-                // two to a byte
                 if (lit > 0)
                     for (int k = 0; k < 2; ++k)
                         if ((b >> (4 * k) & 15) == line) run(2 * x + k, 2 * x + k + 1, y, (uint8_t)(OLD - 1 + lit));
@@ -106,7 +103,6 @@ void iceShip(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float
         // ECHO: how far back it gets
         for (int y = nearest(back ? between((float)kOurs, y0, s.echo * (1.75f - 0.75f * s.echo)) : y0);
              y < (back ? kOurs : end); ++y) {
-            // how far along: v by time, `at` by its bends
             const float v = sqrtf(fmaxf((float)y - y0, 0.0f) / ((float)kOurs - y0)), at = 200.0f * powf(v, 1.333f);
             const auto bend = [&](int k) { return kBends[back ? kKnees - k : k]; };
             const auto when = [&](int k) { return (float)(back ? 200 - bend(k).at : bend(k).at); };
@@ -146,7 +142,6 @@ void iceShip(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float
     if (s.width > 0.02f) crack(x0 + 6.0f * s.width, right, false, s.wet);
     crack(x0 + 34.0f * size, landing, true, s.wet * unit(16.0f * s.echo));
 
-    // with WET its colours stand off the ice
     px[0] = 0 | 1 << 4;   // the sheet's keys (gfx/Cast.h): nothing here has them
     px[1] = 2 | 3 << 4;
     const auto ink = [&](int i, uint32_t c, float on) {
@@ -162,10 +157,10 @@ void iceShip(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float
     gIce.h = kRows + 1;
     gIce.art = kPx;
     gIce.live = true;
-    ++gIce.hash;   // another picture
+    ++gIce.hash;
     cv.figure(0, kFrom * kPx, kAcross, kRows, gIce, 0, 1, 0, 0);
 
-    // the ship. Her masts and yards are drawn, so that none is lost as she gets smaller
+    // her masts and yards are drawn, or some would be lost as she gets smaller
     const float k = size * (1.0f / 0.88f), keel = hullY - 3.0f * hit * size;
     const auto bar = [&](float x, float up_, float w, float h, uint32_t c) {
         cv.fill(nearest((hullX + (x - 0.5f * w) * size) * kPx), nearest((keel - up_ * size) * kPx),

@@ -1,21 +1,16 @@
-// Ringing kernel. RingingFace.cpp draws it.
-//
+// Ringing kernel.
 // row[p] is the bell in place p. Bells strike in place order, one every RATE; after each row the method swaps every
 // pair of neighbours it does not hold in place (place notation: "x" swaps every pair, "14" keeps places 1 and 4). A
 // lead of changes repeats until the row comes home to rounds: the plain course.
-//
 // The methods, for w working bells:
-//   Plain Hunt   even w: x.1w repeated     odd w: w.1 repeated            lead 2w rows (the course is one lead)
-//   Plain Bob    Plain Hunt with the lead end 12 (even) or 12w (odd)      Minimus 24, Doubles 40, Minor 60, Major 112
-//   Grandsire    3.1.w.1.w.1 ... (odd w)                                  Doubles 30, Triples 70
-//   Stedman      3.1.w.3.1.3.1.3.w.1.3.1 (odd w)                          Doubles 60, Triples 84
+//   Plain Hunt  even w: x.1w repeated; odd w: w.1 repeated; lead 2w rows, which is the course
+//   Plain Bob   Plain Hunt with the lead end 12 (even) or 12w (odd): Minimus 24, Doubles 40, Minor 60, Major 112
+//   Grandsire   3.1.w.1.w.1 ... (odd w): Doubles 30, Triples 70
+//   Stedman     3.1.w.3.1.3.1.3.w.1.3.1 (odd w): Doubles 60, Triples 84
 // Grandsire and Stedman need an odd number: on an even BELLS the back bell covers, ringing last in every row.
-//
 // A heard hit calls a bob at the next call; MISCHIEF calls at random, and clips a strike by up to three ticks, given
-// back on the next.
-//
-// Rank is where a hit falls in the bar (beat 0, 8th 1, 16th 2, else 3). Velocity is the bell's weight, plus an accent
-// on the handstroke's lead.
+// back on the next. Rank is where a hit falls in the bar (beat 0, 8th 1, 16th 2, else 3). Velocity is the bell's
+// weight, plus an accent on the handstroke's lead.
 #include "worlds/Ringing.h"
 
 #include <string.h>
@@ -43,11 +38,10 @@ constexpr Rate kRates[] = {{kTicksPerBeat, 0},     {kTicksPerBeat / 2, 1},  {kTi
 constexpr int kRateCount = sizeof(kRates) / sizeof(kRates[0]);
 constexpr int kTaps = 2;
 constexpr int kBellsCount = kMaxBells - kMinBells + 1;
-constexpr int kClipMax = 3;   // ticks a clipped strike moves
-// strikes stay the host's gap apart
+constexpr int kClipMax = 3;   // ticks
 static_assert(kTicksPerBeat / 6 - 2 * kClipMax >= (int)kMinHitGap,
               "a clip never brings two strikes closer than the host's gap");
-// MISCHIEF chances, of 65536 per decision, times the knob: at the top a call at 1 lead end in 2, a clip 1 in 8
+// MISCHIEF's chances per decision, of 65536, times the knob: at the top a call at 1 lead end in 2, a clip 1 in 8
 constexpr uint32_t kCallScale = 258, kClipScale = 64;
 constexpr uint8_t kFloor = 6;   // a heard hit quieter than this calls nothing
 constexpr uint8_t kVelBase = 84, kVelWeight = 4, kVelHand = 12;
@@ -58,7 +52,7 @@ bool isRounds(const State& s) {
     return true;
 }
 
-void measure(State& s) {   // TENSION: inversions over their most. SPREAD: the bells' distance from home over its most
+void measure(State& s) {   // TENSION: inversions. SPREAD: the bells' distance from home. Each over its most
     const int w = s.w;
     uint32_t inv = 0, disp = 0;
     for (int i = 0; i < w; ++i) {
@@ -70,7 +64,7 @@ void measure(State& s) {   // TENSION: inversions over their most. SPREAD: the b
     s.spread = (uint16_t)(maxDisp ? (disp > maxDisp ? maxDisp : disp) * 65535 / maxDisp : 0);
 }
 
-void rounds(State& s, uint8_t n, uint8_t m) {   // start again from rounds
+void rounds(State& s, uint8_t n, uint8_t m) {
     for (int p = 0; p < kMaxBells; ++p) s.row[p] = s.leadHead[p] = (uint8_t)p;
     s.n = n;
     s.method = m;
@@ -104,7 +98,7 @@ void endRow(State& s, const WorldIn& in, WorldOut& out) {
         if (in.mischief) {
             const uint32_t r = core::rnd(in.seed, 0, in.tick, kPurposeCall);
             if ((r & 0xFFFF) < in.mischief * kCallScale) {
-                c = (r >> 16) & 3 ? kBobCall : kSingle;   // bobs three times as often as singles
+                c = (r >> 16) & 3 ? kBobCall : kSingle;   // three bobs to a single
                 out.mischiefFired = 1;
             }
         }

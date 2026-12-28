@@ -77,7 +77,7 @@ void SourceMode::take(int bi) {
         p_.say(Toast::PhraseTableFull);
         return;
     }
-    // the next step line (core/Landing.h), else the bar line (the sequencer's own latch)
+    // the next step line (core/Landing.h), else the bar line
     Transport& tp = p_.transport();
     const bool now = p_.ps.knobKey && tp.playing;
     if (now &&
@@ -86,7 +86,7 @@ void SourceMode::take(int bi) {
         return;
     }
     if (!now) waitFor(p_.ps.sel);
-    else waits_ &= (uint16_t) ~(1u << p_.ps.sel);   // heard at the next step
+    else waits_ &= (uint16_t) ~(1u << p_.ps.sel);
     p_.say(now ? Toast::NameNow : Toast::NameAtBar, ph.name);
 }
 
@@ -106,7 +106,6 @@ void SourceMode::landOn(int to) {
             if (const int n = hitsSometimes(p_.pattern(), p_.ps.sel)) p_.say(Toast::HitsSometimes, n);
             break;
         case P_FOLLOW:
-            // never itself
             if (h.follow >= kLanes || h.follow == p_.ps.sel) h.follow = (uint8_t)(p_.ps.sel ? p_.ps.sel - 1 : 1);
             lanePlays(h, SRC_FOLLOW);
             break;
@@ -114,7 +113,7 @@ void SourceMode::landOn(int to) {
             const bool known = h.lenAway != 0;
             const Phrase* const had = phraseAt(p_.project(), h.phrase);
             lanePlays(h, SRC_PHRASE);
-            // new to phrases: the first of its sound's kind (a PAD has none: a chord's; no role: the bank's first)
+            // the first of its sound's kind (a PAD: a chord's; no role: the bank's first)
             if (!had) {
                 const uint8_t role = p_.sound().role;
                 const Role kind = role == (uint8_t)Role::Pad ? Role::Chord : roleDesc(role).phraseKind;
@@ -122,21 +121,21 @@ void SourceMode::landOn(int to) {
                 take(first < 0 ? 0 : first);
             } else {
                 if (!known) h.len = (uint8_t)clampi(had->len, 1, cap::kMaxSteps);
-                waitFor(p_.ps.sel);   // it starts on the bar line too
+                waitFor(p_.ps.sel);
             }
             break;
         }
         default: lanePlays(h, SRC_STEPS); break;
     }
     if (h.combine > lastMeanwhile(h)) h.combine = COMB_WORLD;   // ON HITS and IN GAPS ask the steps it has just left
-    fitHits(h);   // a phrase may have been shorter
+    fitHits(h);
 }
 
-// One the choice has been on before comes back whole: STEPS has the length it had before a phrase cut it.
+// One the choice has been on before comes back whole, its length too.
 void SourceMode::rest() {
     if (!pick_.turning()) return;
     LaneHead& h = p_.lane();
-    // another song, UNDO or a load came first: the click was for a lane that is gone
+    // UNDO, a load or another song came first
     if (memcmp(&h, &last_, sizeof last_)) {
         pick_.end();
         return;
@@ -160,7 +159,7 @@ void SourceMode::rest() {
 
 void SourceMode::settle() {
     const Transport& tp = p_.transport();
-    if (waits_) {   // until the playhead is in another bar, or has gone round
+    if (waits_) {
         const int16_t at = tp.shownStep;
         if (!tp.playing || at / cap::kStepsPerBar != waitStep_ / cap::kStepsPerBar || at < waitStep_) waits_ = 0;
         else waitStep_ = at;
@@ -170,7 +169,7 @@ void SourceMode::settle() {
         const bool same = pickLane_ == p_.ps.sel && pickGround_ == tp.pat;
         // a page key let go at once still gets what the knob was turned to
         if (same && pick_.turning() && (!here || pick_.due(p_.clock().nowMs()))) rest();
-        // Somebody else has written the lane: what the choice kept is of a lane that is no more
+        // somebody else wrote the lane
         if (!same || !here || memcmp(&p_.lane(), &last_, sizeof last_)) pick_.end();
     }
     if (here && !pick_.on()) open();   // before the first click, which is part of the choice (one UNDO)
@@ -184,8 +183,7 @@ void SourceMode::open() {
     last_ = h;
 }
 
-// Before the bindings are read for the turn: a knob that is not PATTERN's finds the page of the source PATTERN was left
-// on.
+// Before the turn's bindings are read: they must be the page of the source PATTERN was left on.
 void SourceMode::before(int enc) {
     settle();
     if (!pick_.turning()) return;
@@ -195,7 +193,6 @@ void SourceMode::before(int enc) {
     if (b[enc].id != Src) rest();
 }
 
-// The lane plays on as it was.
 void SourceMode::keepSteps() {
     LaneHead& h = p_.lane();
     if (h.under != SRC_STEPS && h.under != SRC_EUCLID) {
@@ -246,7 +243,7 @@ void SourceMode::bindings(Bind b[8]) const {
     setBind(b, 0, Src);
     setBind(b, 5, B::Length);
     switch (h.under) {
-        case SRC_PHRASE:   // ROTATE is FILL's knob with the knob key held
+        case SRC_PHRASE:   // with the knob key held
             setBind(b, 1, Kind);
             setBind(b, 2, Pick);
             setBind(b, 3, p_.ps.knobKey ? Rotate : OnFill);
@@ -386,7 +383,7 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
             c.bar = (l - lim::kLean.lo) / (float)(lim::kLean.hi - lim::kLean.lo);
             return true;
         }
-        case Lilt: {   // right of the middle every third step, left of it the beats
+        case Lilt: {   // every third step, or the beats
             c.label.add("LILT");
             if (!h.accent) {
                 c.value.add("OFF");
@@ -451,7 +448,7 @@ bool SourceMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
 
 bool SourceMode::apply(const Bind& bd, int d) {
     if (!pick_.on()) open();
-    if (bd.id != Src) rest();   // KIND and PHRASE turn the phrase of the source the knob was left on
+    if (bd.id != Src) rest();
     const bool chooses = visit(bd) != 0;
     const bool took = turned(bd, d);
     // one UNDO takes the pattern back too
@@ -504,7 +501,7 @@ bool SourceMode::turned(const Bind& bd, int d) {
                 const AudioHold hold(p_.engine());   // the lock pool shifts under the sequencer
                 turnSteps(p_.pattern(), p_.ps.sel, sg);
             }
-            h.euR = (uint8_t)((h.euR + sg + h.len) % h.len);   // how far written steps have been turned
+            h.euR = (uint8_t)((h.euR + sg + h.len) % h.len);
             return true;
         case Target: {
             int t = h.follow;
@@ -513,13 +510,11 @@ bool SourceMode::turned(const Bind& bd, int d) {
             h.follow = (uint8_t)t;
             return true;
         }
-        // no note is rewritten, so it turns back
         case Pitch: h.pitch = (uint8_t)kPitchStops[clampi(pitchStop(h.pitch) + sg, 0, kFollows - 1)]; return true;
         case Base:
             if (Harmony::followOf(h, p_.sound().role) != Follow::Free)
                 h.base = (int8_t)clampi(h.base + d, lim::kBase.lo, lim::kBase.hi);
             return true;
-        // a FREE lane's notes have no harmony to leave
         case Stray:
             if (Harmony::followOf(h, p_.sound().role) != Follow::Free)
                 h.stray = (uint8_t)clampi(h.stray + d, 0, lim::kStray.hi);

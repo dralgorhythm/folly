@@ -9,9 +9,9 @@
 namespace fx {
 namespace lane {
 
-static constexpr float kMostDb = 12.0f;   // LOW, MID and HIGH either way
+static constexpr float kMostDb = 12.0f;   // either way
 static constexpr float kMostTilt = 6.0f;
-static constexpr float kCutOct = 5.6438562f, kMostCut = 1000.0f;   // LOW CUT: from 20 Hz to here
+static constexpr float kCutOct = 5.6438562f, kMostCut = 1000.0f;   // from 20 Hz
 static constexpr float kUnderDb = 18.0f, kKneeDb = 8.0f;
 static constexpr float kSlope = 0.7f;
 static constexpr float kAttackMs = 3.0f, kReleaseMs = 110.0f, kPeakMs = 12.0f, kGlideMs = 20.0f;
@@ -74,7 +74,7 @@ DBOY_COLD void LaneStrip::reshape(const Law& w) {
                  : up == 0.0f ? hz
                               : lean::fclamp(hz * lean::fastExp2(kCutOct * up), LowCut::kOffHz, kMostCut),
              w.sr);
-    toWide_ = flat_ ? 1.0f : lean::fclamp(0.01f * (float)shape_[WIDTH] + turned_[WIDTH], 0.0f, 2.0f);   // twice as wide
+    toWide_ = flat_ ? 1.0f : lean::fclamp(0.01f * (float)shape_[WIDTH] + turned_[WIDTH], 0.0f, 2.0f);
     const float tilt = lean::fclamp(0.1f * (float)shape_[TILT] + kMostTilt * turned_[TILT], -kMostTilt, kMostTilt);
     if (tilt != tilt_) {
         tilt_ = tilt;
@@ -185,7 +185,7 @@ void LaneStrip::tone(const Law& w, float* l, float* r, int n) {
         peak_ = peak / (0.5f * (was + next));
         gain_ = next;
     }
-    // a tail lands on nothing; NaN is dropped at the fader
+    // NaN is dropped at the fader
     const auto rest = [](float s) { return fabsf(s) < 1e-15f ? 0.0f : s; };
     p_[0] = rest(p);
     q_[0] = rest(q);

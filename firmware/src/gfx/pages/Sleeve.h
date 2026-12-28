@@ -6,7 +6,6 @@
 // A sound as a record sleeve, for SOUNDS and SAVE PRESET.
 namespace gfx::page {
 
-// The one under the cursor stands in the middle. Under them the whole crate as a row of tabs.
 struct Sleeve {
     const char* name = "";
     Text sub, tag;   // sub: role and engine (or category and length, or where a kit lives); tag: where it is on

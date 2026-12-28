@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""How much of what we ship is still Nemesis's: the table of docs/RELEASE_LICENSING.md (d), counted on the files as they are now.
+"""How much of what we ship is still Nemesis's: the table of docs/RELEASE_LICENSING.md (d), counted on these files.
 
     tools/nemesis_share.py
 
-A line of 12 characters or more, without its spaces, counts as Nemesis's when it also stands somewhere in the import. Fonts.cpp is generated and left out.
-Needs the history back to the import (not a shallow clone).
+A line of 12 characters or more, without its spaces, counts as Nemesis's when it also stands somewhere in the import.
+Fonts.cpp is generated and left out. Needs the history back to the import (not a shallow clone).
 """
 import os, re, subprocess, sys
 

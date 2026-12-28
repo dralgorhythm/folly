@@ -1,6 +1,5 @@
 #pragma once
-// The factory kits, one per Starter: content/kits/factory.json, baked by tools/starters.py into KitTable.inc. Built
-// from flash, no RAM.
+// The factory kits, one per Starter: content/kits/factory.json, baked into flash by tools/starters.py (KitTable.inc).
 #include <stdint.h>
 
 #include "app/FxSettings.h"
@@ -12,7 +11,7 @@
 
 namespace app {
 
-// Set after the sound's preset: `key` below kSetColour is the engine's ParamDef index, above it COLOUR's.
+// A change on top of the sound's preset: below kSetColour `key` is the engine's ParamDef index, above it COLOUR's.
 constexpr uint8_t kSetColour = 0x80;
 static_assert(cap::kSoundParams <= kSetColour && cap::kColourParams <= 0x100 - kSetColour,
               "a set's key holds either index");
@@ -33,7 +32,7 @@ struct __attribute__((packed)) KitSoundDef {
     uint8_t loud;
 };
 
-// Over the defaults, as the project stores it.
+// Laid over the defaults, as the project stores it.
 struct __attribute__((packed)) KitFx {
     uint8_t view, index, value;
 };
@@ -41,11 +40,11 @@ struct __attribute__((packed)) KitFx {
 struct FactoryKitDef {
     uint8_t id;   // append-only
     const char* name;
-    // in kKitSounds, lane 1 first; the lanes after them are silent in a new song, and keep their own in a swap
+    // in kKitSounds, lane 1 first; later lanes are silent in a new song, and keep their sounds in a swap
     uint16_t sound0;
     uint16_t fx0;   // in kKitFx
     uint8_t nSounds;
-    uint8_t nStarter;   // those the Starters were written for: a lane a Starter plays past them is silent
+    uint8_t nStarter;   // how many the Starters were written for: a lane a Starter plays past them is silent
     uint8_t nFx;
     uint8_t group;
 };
@@ -54,19 +53,19 @@ struct FactoryKitDef {
 
 constexpr int kFactoryKitCount = (int)(sizeof(kFactoryKits) / sizeof(kFactoryKits[0]));
 
-// False: no such preset, and the sound is the engine's plain one. A new engine needs its line in presetValues
+// False: no such preset; the sound is the engine's plain one. A new engine needs a line in presetValues
 // (FactoryKits.cpp).
 bool enginePreset(Sound& s, core::UnitId engine, const char* name);
-// PRISM has no LFO: its rows' LFO RATE and DEPTH become a mover on PITCH. Whoever makes a sound from such data must
-// call this once.
+// PRISM has no LFO: turns its rows' LFO RATE and DEPTH into a mover on PITCH. Call once on any sound made from such
+// data.
 void vibratoMoves(Sound& s);
 void defaultSampler(int16_t* params);   // Sound::params: the lane pages and GLOBAL
 const FactoryKitDef* factoryKit(int id);   // or nullptr
-// Silent past the kit's sounds. MIDI channel and note are a new sound's. False: its preset is not found, and the sound
-// is the engine's plain one.
+// Silent past the kit's sounds; MIDI channel and note are a new sound's. False: preset not found, the engine's plain
+// sound.
 bool factoryKitSound(const FactoryKitDef& k, int lane, Sound& out);
 void factoryKitFx(const FactoryKitDef& k, FxSettings& out);
-// False: there is no kit `id`.
+// False: no kit `id`.
 bool factoryKitInto(int id, Kit& out);
 
 }   // namespace app

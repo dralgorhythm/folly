@@ -1,6 +1,5 @@
-// The FM engine (engines/Fm.h). Written natively from public techniques: Chowning's two-operator FM, the DX7's averaged
-// one-sample feedback, Carson's rule. Plaits' fm/operator.h and fm_engine (MIT) were read for reference only. Not
-// oversampled: the index is held under the band.
+// Written natively from public techniques: Chowning's two-operator FM, the DX7's averaged one-sample feedback, Carson's
+// rule. Plaits' fm/operator.h and fm_engine (MIT) were read for reference only.
 #include "engines/Fm.h"
 
 #include <math.h>
@@ -17,16 +16,16 @@ namespace {
 using lean::kCtl;   // the grid of index, feedback and idle test, so segment sizes never move a sample
 using dsp::cyclesOf;
 using dsp::kLn1e3;
-constexpr float kIdle = dsp::kTailEnd;   // -60 dB: an envelope under it is over
-constexpr float kMaxIndex = 8.0f / (2.0f * lean::kPi);   // 8 radians of carrier phase, in cycles
+constexpr float kIdle = dsp::kTailEnd;
+constexpr float kMaxIndex = 8.0f / (2.0f * lean::kPi);   // 8 radians, in cycles
 constexpr float kBendOctaves = 2.0f;   // a mover's most on BEND
 constexpr float kBent = 0.002f;   // octaves (2 cents): a nearer BEND has arrived
-constexpr float kMaxFb = 0.2f;   // cycles: past this the modulator is noise
-constexpr float kTopCarrier = 0.2f;   // of the sample rate (8.8 kHz): the top of TUNE stays within a lane's FILTER
+constexpr float kMaxFb = 0.2f;   // cycles: more is noise
+constexpr float kTopCarrier = 0.2f;   // of the sample rate: TUNE's top stays within a lane's FILTER
 constexpr float kBand = 0.45f;   // of the sample rate: the highest sideband
-constexpr float kFbBand = 0.05f;   // of the sample rate: feedback is full up to a modulator here, then falls as 1/f
+constexpr float kFbBand = 0.05f;   // of the sample rate: full feedback up to a modulator here, then falling as 1/f
 constexpr float kMostHold = 0.999f;   // under 1: 1 minus it is a divisor
-constexpr float kLevel = 0.5f;   // one pair at full velocity: -6 dBFS, room for COLOUR's drive
+constexpr float kLevel = 0.5f;   // one pair: -6 dBFS, room for COLOUR's drive
 
 // Modulator : carrier.
 constexpr float kRatios[] = {0.5f, 1.0f, 1.41421356f, 1.5f, 2.0f, 2.5f, 3.0f,  3.5f,
@@ -51,42 +50,42 @@ constexpr int kChordCount = sizeof kChordDefs / sizeof kChordDefs[0];
 static_assert(kChordCount == fm::kChordTypes && sizeof kChordNames / sizeof kChordNames[0] == kStack + 1,
               "a row per Chord, a name per one the knob has");
 
-enum Stage : uint8_t { kIdleStage, kAttack, kDecay, kRelease };   // 0: the all-zero voice is idle
+enum Stage : uint8_t { kIdleStage, kAttack, kDecay, kRelease };   // 0: a zeroed voice is idle
 
 struct Patch {
-    uint8_t ratio, n, shared;   // shared: shed rung 0, all on the root's modulator
+    uint8_t ratio, n, shared;   // shared: shed rung 0
     int8_t semis[kMaxNotes];
     float baseHz, fineMul;
-    float index, fb;   // 0..1, before the listens
+    float index, fb;
     float idxK;   // per sample
     float velIdx;
     int32_t attackN;
     float attackStep;
     float decayK, sus, relK;
-    float gain;   // per pair: kLevel / n^0.75
+    float gain;
     float sr, invSr;
     float tail;
     int32_t declickN;
-    float hold, keyIdx;   // share of the index that stays; octaves it falls per octave over middle C
+    float hold, keyIdx;   // the index's share that stays; octaves it falls per octave over middle C
     float bend, bendK;   // octaves; share left after a control block
 };
 
 struct Pair {
-    uint32_t phC, phM, incC, incM;   // phases from the crest
-    float y1, y2;   // the modulator's last two outputs
-    float iLim, fbLim;   // band limits, cycles
+    uint32_t phC, phM, incC, incM;   // from the crest
+    float y1, y2;
+    float iLim, fbLim;   // cycles
     float idx, fbAmt;   // this control block's
 };
-// All-zero bytes are an idle voice (the pool zeroes it).
+// All-zero bytes are idle.
 struct Voice {
     Pair p[kMaxNotes];
     float env, idxEnv, idxK, decayK, relK;
     int32_t attackN;
     float vel, idxVel, pitchMul, bent;   // bent: ModIn::bend the increments were made for
     float off, offStep;
-    int32_t offN;   // re-strike declick: the old voice's last value, faded to 0
+    int32_t offN;   // re-strike declick: the old voice's last value fades out
     float last;
-    float hold, bendNow;   // the hold idxEnv was scaled for (0: it falls from 1 to 0); octaves of BEND left
+    float hold, bendNow;   // the hold idxEnv was scaled for; octaves of BEND left
     int32_t ctl;
     dsp::Level lv;
     uint8_t stage, ratio, active, fresh, oneShot;
@@ -99,7 +98,7 @@ float kOf(float ms, float sr) {   // per sample: 60 dB over ms
     return expf(kLn1e3 / (n > 1.0f ? n : 1.0f));
 }
 
-int16_t asKnob(const int16_t* v, int i);   // v[i] held to its knob's range
+int16_t asKnob(const int16_t* v, int i);
 
 __attribute__((noinline, optimize("Os"))) void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     Patch& P = *static_cast<Patch*>(out);
@@ -110,7 +109,7 @@ __attribute__((noinline, optimize("Os"))) void compile(const int16_t* v, const H
     const ChordDef& c = kChordDefs[v[CHORD] >= 0 && v[CHORD] < kChordCount ? v[CHORD] : 0];
     P.n = (uint8_t)c.n;
     for (int i = 0; i < kMaxNotes; ++i) P.semis[i] = c.semis[i];
-    P.baseHz = dsp::hzOfTune(asKnob(v, TUNE));   // both held: far out of range their product is not a number
+    P.baseHz = dsp::hzOfTune(asKnob(v, TUNE));   // held: far out of range their product is not a number
     P.fineMul = powf(2.0f, (float)asKnob(v, FINE) * (1.0f / 120.0f));
     P.index = (float)v[INDEX] * 0.001f;
     P.fb = (float)v[FEEDBACK] * 0.001f;
@@ -131,7 +130,6 @@ __attribute__((noinline, optimize("Os"))) void compile(const int16_t* v, const H
     P.declickN = (int32_t)(kDeclickMs * 0.001f * P.sr + 0.5f);
 }
 
-// Bent by v.bent and v.bendNow octaves.
 void setPitch(Voice& v, const Patch& P) {
     const float oct = v.bent + v.bendNow, mr = kRatios[v.ratio] * P.fineMul,
                 hz = P.baseHz * v.pitchMul * (oct != 0.0f ? lean::fastExp2(oct) : 1.0f);
@@ -153,9 +151,9 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const bool restrike = v.active;
     const float last = v.last;
-    new (&v) Voice();   // in place: v = Voice{} would be built on the stack and copied
+    new (&v) Voice();   // in place: v = Voice{} would copy from the stack
     const float semis = ev.note >= 0 ? (float)(ev.note - 60) : 0.0f;
-    v.pitchMul = lean::fastExp2((semis + (float)ev.detune * 0.01f) * (1.0f / 12.0f));   // detune: cents
+    v.pitchMul = lean::fastExp2((semis + (float)ev.detune * 0.01f) * (1.0f / 12.0f));
     v.ratio = P.ratio;
     v.bendNow = P.bend;
     for (Pair& p : v.p) p.phC = p.phM = 0xC0000000u;   // a quarter turn before the crest: both sines rise from zero
@@ -180,7 +178,7 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     v.offN = restrike && P.declickN > 0 ? P.declickN : 0;
     v.offStep = v.offN ? v.off / (float)v.offN : 0.0f;
     v.last = last;
-    v.ctl = 0;   // the first render sets index and feedback
+    v.ctl = 0;
     v.active = 1;
     v.fresh = 1;
     v.lv = dsp::Level{};
@@ -196,7 +194,6 @@ float level(const void* voice) {
     return v.active ? v.lv.rising(v.stage == kAttack, v.vel) : 0.0f;
 }
 
-// m <= kCtl.
 void envBlock(Voice& v, const Patch& P, float* e, int m) {
     int j = 0;
     while (j < m) {
@@ -243,11 +240,11 @@ void envBlock(Voice& v, const Patch& P, float* e, int m) {
     }
 }
 
-// sin(2 pi p), p from the crest (p - 1/4): 1/4 - |p| needs no sign and no branch. Worst error -124 dB of full scale.
+// sin(2 pi p), p from the crest: no sign, no branch. Worst error -124 dB of full scale.
 // kWraps: p may be outside [-0.5, 0.5].
 template <bool kWraps>
 inline float sinFromCrest(float p) {
-    constexpr float kRound = 12582912.0f;   // rounds to a whole cycle, as dsp::sinCycles
+    constexpr float kRound = 12582912.0f;   // as dsp::sinCycles
     const float b = 0.25f - fabsf(kWraps ? p - ((p + kRound) - kRound) : p);
     const float b2 = b * b;
     return b * (6.28316402f + b2 * (-41.3371429f + b2 * (81.3407669f + b2 * -70.9934311f)));
@@ -304,16 +301,16 @@ void pairs(Voice& v, int n, bool shared, float* buf, int m) {
 
 uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float* r, int n) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    const float ki = lean::fclamp(P.index + mod.listen[0], 0.0f, 1.0f);   // +-1000 of the knob
-    const float kf = lean::fclamp(P.fb + mod.listen[2], 0.0f, 1.0f);   // +-1000 of the knob
-    const float index = kMaxIndex * ki * ki, fbk = kf * kf;   // squared: the low halves stay subtle
-    const float hold = lean::fclamp(P.hold + mod.listen[4], 0.0f, kMostHold);   // +-1000 of the knob
+    const float ki = lean::fclamp(P.index + mod.listen[0], 0.0f, 1.0f);
+    const float kf = lean::fclamp(P.fb + mod.listen[2], 0.0f, 1.0f);
+    const float index = kMaxIndex * ki * ki, fbk = kf * kf;   // the low halves stay subtle
+    const float hold = lean::fclamp(P.hold + mod.listen[4], 0.0f, kMostHold);
     const bool shared = P.shared && P.n > 1;
     uint32_t alive = 0;
     for (int vi = 0; vi < nv; ++vi) {
         Voice& v = *static_cast<Voice*>(voices[vi]);
         if (!v.active) continue;
-        if (v.fresh) {   // per-hit listens, latched
+        if (v.fresh) {
             v.fresh = 0;
             const int step = lean::floorInt(mod.listen[1] * 4.0f + 0.5f);   // +-4 steps
             if (step != 0) {
@@ -321,8 +318,8 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 v.ratio = (uint8_t)(rt < 0 ? 0 : (rt >= kRatioCount ? kRatioCount - 1 : rt));
                 setPitch(v, P);
             }
-            v.bendNow += mod.listen[5] * kBendOctaves;   // +-2 octaves
-            const float d = mod.listen[3];   // times x 2^(3 listen)
+            v.bendNow += mod.listen[5] * kBendOctaves;
+            const float d = mod.listen[3];
             if (d != 0.0f) {
                 const float s = lean::fastExp2(-3.0f * d);
                 v.decayK = lean::fastExp2(lean::fastLog2(v.decayK) * s);
@@ -341,7 +338,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                     v.bendNow = fabsf(v.bendNow) < kBent ? 0.0f : v.bendNow * P.bendK;
                     setPitch(v, P);
                 }
-                // the index's top stays where INDEX has it
+                // INDEX stays the envelope's top
                 if (hold != v.hold) {
                     v.idxEnv *= (1.0f - hold) / (1.0f - v.hold);
                     v.hold = hold;
@@ -349,7 +346,6 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 for (int k = 0; k < P.n; ++k) {
                     Pair& p = v.p[k];
                     p.idx = fminf(index * v.idxVel, p.iLim);
-                    // half: the mean of two samples
                     p.fbAmt = 0.5f * kMaxFb * fbk < p.fbLim ? 0.5f * kMaxFb * fbk : 0.5f * p.fbLim;
                 }
                 v.ctl = kCtl;
@@ -391,7 +387,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 v.offN = offN;
             }
             if (r)
-                for (int j = 0; j < m; ++j) r[i + j] += buf[j];   // kMono, for a stereo caller
+                for (int j = 0; j < m; ++j) r[i + j] += buf[j];
             v.last = y;
             v.ctl -= m;
             v.lv.add(pk, m);
@@ -406,17 +402,16 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
     return alive;
 }
 
-// Voice units (1 u = one plain lean voice), fitted to the M7's instructions, not cycles, over the shipped presets. A
-// BEND moves every pitch each control block.
+// Voice units (1 u = one plain lean voice), fitted to the M7's instructions over the shipped presets. A BEND moves
+// every pitch each control block.
 float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    const bool shared = P.shared && P.n > 1;   // shared carriers skip the index envelope
+    const bool shared = P.shared && P.n > 1;
     return 0.15f + (shared ? 0.155f : 0.165f) * (float)P.n + 0.125f * (float)(shared ? 1 : P.n) -
         (P.n == 1 && P.fb == 0.0f ? 0.035f : 0.0f) + (P.bend != 0.0f ? 0.03f + 0.035f * (float)P.n : 0.0f);
 }
 
-// Rung 0: a chord's carriers share the root's modulator: pitches stay, sidebands take the root's spacing. A four-note
-// chord: 1.31 to 0.9 u.
+// Rung 0: a chord's carriers share the root's modulator: sidebands take the root's spacing.
 void shed(void* patch, uint16_t mask) {
     Patch& P = *static_cast<Patch*>(patch);
     if (mask & 1u) P.shared = 1;
@@ -459,7 +454,7 @@ const char* needs(const int16_t* v, int p) {
 
 }   // namespace
 
-// The presets the kernel bounds pin (tests/engines/test_fm.cpp).
+// The kernel tests use these presets (tests/engines/test_fm.cpp).
 //              RATIO FINE INDEX IDXDEC  FB VELIDX | TUNE ATK DECAY SUS  REL  CHORD | HOLD KEYIDX BEND TIME
 const Preset kPresets[] = {
     {"BELL", {2, 0, 450, 1200, 0, 400, 840, 0, 1600, 0, 300, kOff, 0, 0, 0, 60}},
@@ -498,7 +493,7 @@ const EngineDesc kDesc = {
     presetRows(kPresets),
     needs,
     nullptr,
-    {CHORD, (1u << kChordTypes) - (1u << kSus4), chordForStep},   // with OCT or FIFTH a voice is still one note
+    {CHORD, (1u << kChordTypes) - (1u << kSus4), chordForStep},   // OCT or FIFTH: still one note
 };
 
 const int8_t* chordNotes(int chord, int* n) {

@@ -5,10 +5,10 @@
 
 namespace wmath {
 
-// x >> s rounded toward minus infinity, without relying on how the compiler shifts a negative number
+// rounded toward minus infinity, without relying on how the compiler shifts a negative number
 inline int64_t shrFloor(int64_t x, int s) { return x >= 0 ? x >> s : -((-x + ((int64_t)1 << s) - 1) >> s); }
 
-// sin(2*pi*i/256) in Q15, i = 0..256 (the extra entry closes the interpolation)
+// Q15, one turn (the extra entry closes the interpolation)
 inline constexpr int16_t kSine[257] = {
     // inline: one copy in the image, not one per file
     0,      804,    1608,   2410,   3212,   4011,   4808,   5602,   6393,   7179,   7962,   8739,   9512,   10278,
@@ -32,7 +32,7 @@ inline constexpr int16_t kSine[257] = {
     -3212,  -2410,  -1608,  -804,   0,
 };
 
-// sin of a full-scale phase (2^32 = one turn), Q15, linear between table entries
+// of a full-scale phase (2^32 = one turn), linear between table entries
 inline int32_t sinQ15(uint32_t ph) {
     const uint32_t i = ph >> 24, f = (ph >> 8) & 0xFFFF;
     const int32_t a = kSine[i], b = kSine[i + 1];

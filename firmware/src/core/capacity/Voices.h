@@ -9,6 +9,6 @@ constexpr int kSamplerVoices = 16;   // shared by the samplers and the audition
 constexpr int kStealFades = 2;
 // lanes whose COLOUR fades to moved values at once (2.9 ms each); more than that step
 constexpr int kColourFades = 2;
-constexpr int kAmpSlots = 2;   // a part with its amp on takes one while it plays
+constexpr int kAmpSlots = 2;   // a part with its amp on takes one
 
 }   // namespace cap

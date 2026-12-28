@@ -17,7 +17,7 @@ bool Backdrop::parse(const uint8_t* f, size_t n, Backdrop& out) {
     const size_t stored = (size_t)w * (size_t)(h - left) / 2;
     if (n != kBackdropHeader + stored) return false;
     const uint8_t* px = f + kBackdropHeader;
-    // every index names a colour the file says it uses
+    // every index must be a colour in use
     for (size_t i = 0; i < stored; ++i)
         if ((px[i] & 15) >= colours || (px[i] >> 4) >= colours) return false;
     for (int i = 0; i < kBackdropColours; ++i) out.pal[i] = le16(f + 12 + 2 * i);
@@ -26,7 +26,7 @@ bool Backdrop::parse(const uint8_t* f, size_t n, Backdrop& out) {
     out.h = (int16_t)h;
     out.left = (int16_t)left;
     out.art = (uint8_t)art;
-    uint32_t hs = 2166136261u;   // FNV-1a over everything after the magic
+    uint32_t hs = 2166136261u;   // FNV-1a
     for (size_t i = 4; i < n; ++i) hs = (hs ^ f[i]) * 16777619u;
     out.hash = hs;
     return true;

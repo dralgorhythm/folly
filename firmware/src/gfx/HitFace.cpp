@@ -20,22 +20,22 @@ using art::kPx;
 
 constexpr uint32_t kDim = 0xc8bca8, kRule = 0x241e19, kHot = 0xfff6e6, kTwo = 0x5cb8b0;
 constexpr int kTop = 87, kH = 366, kFoot = kTop + kH - 30;
-constexpr float kRate = 48000.0f;   // the picture's own: at the board's 44.1 kHz the shapes look the same
+constexpr float kRate = 48000.0f;
 constexpr int kSeg = 16;   // the most render() takes
-// a drawn hit is a bar two art pixels wide: its low and high ends fill one Wave
+// bars two art pixels wide: their low and high ends fill one Wave
 constexpr int kRowCols = kWaveCols / 2;
-// near enough to see the pitch fall; the head runs over it in slow motion
+// kMs: what is shown; the head runs over it in slow motion
 constexpr int kMs = 60, kSlowMs = 700, kHead = 6;
 
 struct Bars {
     float lo[kRowCols], hi[kRowCols];
-};   // must start at zero
+};
 void widen(Bars& b, int at, int n, float y) {   // sample `at` of the n on show
     const int c = (int)((int64_t)at * kRowCols / n);
     if (y < b.lo[c]) b.lo[c] = y;
     if (y > b.hi[c]) b.hi[c] = y;
 }
-// The low ends, then the high, against `peak`; the 0.7 power lifts quiet parts, or a tail would be a flat line.
+// The low ends, then the high, against `peak`; the 0.7 power lifts quiet parts.
 void keep(const Bars& b, float peak, Wave& out) {
     const float k = 1.0f / peak;
     for (int i = 0; i < kRowCols; ++i) {
@@ -74,7 +74,6 @@ void play(const engines::EngineDesc& d, const int16_t* v, const app::SampleLib* 
     }
 }
 
-// Bars two art pixels wide about the centre line, lit under the head.
 void bars(Canvas& cv, const Wave& w, int mid, int amp, int head, uint32_t c) {
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     uint8_t* const pick = gColumns.pick;
@@ -101,7 +100,6 @@ bool drawHitFace(Canvas& cv, const engines::PageDef& page, const HitFaceIn& in) 
         memset(&b, 0, sizeof b);
         play(*d, in.v, in.samples, dr::B_LEVEL, a);
         play(*d, in.v, in.samples, dr::A_LEVEL, b);
-        // the quieter one is drawn nearer the louder than it is, or its knobs would move a flat line
         const float pa = peakOf(a), pb = peakOf(b), peak = fmaxf(pa, pb);
         keep(a, sqrtf(pa * peak), gWaves.a);
         keep(b, sqrtf(pb * peak), gWaves.b);

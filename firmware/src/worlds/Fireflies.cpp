@@ -1,13 +1,11 @@
 // Fireflies kernel: up to eight oscillators pulled toward each other and the beat (Kuramoto with a clock term).
-// FirefliesFace.cpp draws them.
-//
 // Per tick, for each firefly i (phases in turns of 2^32, sines in Q15):
-//   mf_i = r sin(psi - theta_i) = sy cos theta_i - sx sin theta_i   (the swarm's pull)
-//   ck_i = sin(clock - theta_i)   (the beat's; without it the swarm drifts against the bar)
-//   theta_i += w_i + K (mf_i + ck_i)   (a wrap past one turn is a hit on channel i)
-// w_i advances by exact fractions over a fixed window, so rates realign exactly on whole bars.
-// The dynamics run on s.t, which CYCLE restores. The clock and Mischief read the transport tick, so the beat holds and
-// each pass of a loop draws anew.
+//   mf_i = r sin(psi - theta_i) = sy cos theta_i - sx sin theta_i   the swarm's pull
+//   ck_i = sin(clock - theta_i)                                     the beat's: without it the swarm drifts
+//   theta_i += w_i + K (mf_i + ck_i)                                a wrap past one turn is a hit on channel i
+// w_i advances by exact fractions over a fixed window, so rates realign exactly on whole bars. The dynamics run on s.t,
+// which CYCLE restores. The clock and Mischief read the transport tick, so the beat holds and each pass of a loop draws
+// anew.
 #include "worlds/Fireflies.h"
 
 #include "core/Cold.h"
@@ -43,7 +41,7 @@ constexpr int32_t kDetuneStepQ16 = 3 * 64;   // 3/1024 in Q16
 constexpr int kLadderBars[] = {16, 8, 4, 2, 1};
 constexpr int kLadders = sizeof(kLadderBars) / sizeof(kLadderBars[0]);
 
-// COUPLING: K = knob^2 / 40960 of the base rate. Squared, so most of the travel is in the loose-to-locking zone. 2K
+// COUPLING: K = knob^2 / 40960 of the base rate: squared, so most of the travel is in the loose-to-locking zone. 2K
 // plus the widest detune stays under one base rate, so a firefly never runs backwards.
 constexpr uint32_t kCouplingDiv = 40960;
 static_assert(2 * 127 * 127 * 1024 / kCouplingDiv + 64 * 3 < 1024, "coupling + detune must stay under the base rate");
@@ -107,7 +105,7 @@ void tick(void* p, const WorldIn& in, WorldOut& out) {
     State& s = *static_cast<State*>(p);
     const uint8_t* k = in.knobs;
     const int n = count(k[kCount]);
-    if (n > s.n)   // a firefly that joins starts a half turn from the first
+    if (n > s.n)   // a firefly that joins
         for (int i = s.n; i < n; ++i) s.phase[i] = s.phase[0] + 0x80000000u;
     if (n != s.n) s.moving = 1;
     s.n = (uint8_t)n;
@@ -135,7 +133,7 @@ void tick(void* p, const WorldIn& in, WorldOut& out) {
         cs[i] = cosQ15(s.phase[i]);
         sx += cs[i];
         sy += sn[i];
-        const uint32_t rel = s.phase[i] - clock;   // against the beat
+        const uint32_t rel = s.phase[i] - clock;
         cx += cosQ15(rel);
         cy += sinQ15(rel);
     }
@@ -143,7 +141,7 @@ void tick(void* p, const WorldIn& in, WorldOut& out) {
     sy /= n;
     cx /= n;
     cy /= n;
-    const uint32_t swarmR = wmath::isqrt64((uint64_t)(sx * sx + sy * sy));   // Q15 coherence, 0..32767
+    const uint32_t swarmR = wmath::isqrt64((uint64_t)(sx * sx + sy * sy));   // coherence, Q15
     const uint32_t clockR = wmath::isqrt64((uint64_t)(cx * cx + cy * cy));   // with the beat
 
     uint32_t next[cap::kWorldChannels];
@@ -168,7 +166,7 @@ void tick(void* p, const WorldIn& in, WorldOut& out) {
         if (in.mischief) {
             const uint32_t r = core::rnd(in.seed, (uint8_t)i, in.tick, kPurposeMischief);
             if ((r & 0xFFFF) < in.mischief * kMischiefScale) {
-                const uint32_t kick = 0x20000000u + (((r >> 16) & 0x7FFF) << 15);   // 1/8 .. 3/8 turn
+                const uint32_t kick = 0x20000000u + (((r >> 16) & 0x7FFF) << 15);
                 s.phase[i] += (r >> 31) ? kick : 0u - kick;
                 out.mischiefFired = 1;
             }
@@ -208,8 +206,7 @@ int ladderFlashes(const uint8_t* knobs, int i) {
 
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);
 
-// COUPLING goes four a click at both ends: below kPullsFrom it is too weak to pull, and past kAllLocked nothing more
-// locks.
+// Four a click at both ends: below kPullsFrom COUPLING is too weak to pull, past kAllLocked nothing more locks.
 constexpr int kPullsFrom = 16, kAllLocked = 88;
 int couplingStop(int v) {
     if (v < kPullsFrom) return v / 4;

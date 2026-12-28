@@ -8,13 +8,12 @@
 #include "gfx/Canvas.h"
 #include "gfx/Moves.h"
 
-// The knock's scene (tools/art/evening.py): a light on our shore for each of your hits, the far window for each of
-// theirs.
+// The knock's scene (tools/art/evening.py): each hit of yours lights our shore, each of theirs the far window.
 namespace gfx {
 
 constexpr int kKnockRings = 8;
-constexpr int kShoreLights = 32;   // each hit of yours lights one, and they stay on
-constexpr int kEveningSteps = 4;   // a step sends the whole picture again, so there are few
+constexpr int kShoreLights = 32;   // one a hit; they stay on
+constexpr int kEveningSteps = 4;   // few: each step sends the whole picture again
 
 // Art pixels: `far` over row `split`, `near` from there on.
 struct Glint {
@@ -24,21 +23,22 @@ struct Glint {
 void glints(Canvas& cv, const Glint* g, int n, float t, int split, uint32_t far, uint32_t near);
 
 struct KnockScene {
-    const Backdrop* cast = nullptr;   // none on the card: only the lights show
+    const Backdrop* cast = nullptr;   // null: only the lights show
     uint32_t ms = 0;
     uint32_t farMs = kMovesLongAgo;   // since the far window's last hit
-    bool farLong = false;   // a hit of their own: the window stays lit longer
-    // since each of yours, the last one first
+    bool farLong = false;   // the window stays lit longer
+    // since each of yours, the newest first
     uint32_t ringMs[kKnockRings] = {kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo,
                                     kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo};
     int hits = 0;
     int lit = 0;
     bool farStays = false;
-    float words = 0.0f;   // how plainly KNOCK BACK stands there, 0..1
+    float words = 0.0f;   // 0..1: KNOCK BACK
 };
 void drawKnock(Canvas& cv, const KnockScene& s);
 
-// Brighter by `lit` (app::Ui::farLamp). Call it straight after the backdrop, so all that moves passes before it.
+// The far lamp at `lit` (app::Ui::farLamp). Call it straight after the backdrop, so that everything else passes before
+// it.
 constexpr int kLampFull = 2;
 void drawFarLamp(Canvas& cv, const Backdrop* scene, int lit);
 
@@ -48,7 +48,7 @@ struct ShoreScene {
     uint32_t ms = 0;
     uint32_t found = 0;   // a bit per row of app::kFindRows
     float fresh[app::kFinds] = {};   // 1 as it comes on, 0 a second later
-    int picked = 0;   // has a line round it
+    int picked = 0;
 };
 static_assert(app::kFinds == kShoreLights, "a light for each find");
 void drawShore(Canvas& cv, const ShoreScene& s);
@@ -56,17 +56,17 @@ void drawShore(Canvas& cv, const ShoreScene& s);
 struct PorchScene {
     const Backdrop* cast = nullptr;
     uint32_t ms = 0;
-    uint32_t yoursMs = kMovesLongAgo, theirsMs = kMovesLongAgo;   // since your last hit, and theirs
+    uint32_t yoursMs = kMovesLongAgo, theirsMs = kMovesLongAgo;
     uint32_t waveMs = kMovesLongAgo;   // since they began to wave
     float words = 0.0f;
 };
 void drawPorch(Canvas& cv, const PorchScene& s);
 // The credits (app/Thanks.h): a paper boat goes out for each thank-you.
 struct ThanksScene {
-    static constexpr uint32_t kAshore = ~0u;   // a boat that has not gone
+    static constexpr uint32_t kAshore = ~0u;
     const Backdrop* cast = nullptr;
     uint32_t ms = 0;
-    int who = -1;   // whose name is up, of app::kThanks; -1: the title
+    int who = -1;   // of app::kThanks; -1: the title
     uint32_t whoMs = 0;
     uint32_t boatMs[app::kThankCount] = {};
 };

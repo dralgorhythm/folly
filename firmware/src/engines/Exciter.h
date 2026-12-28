@@ -1,7 +1,6 @@
-// The shared exciter: what strikes a body (MODAL, STRING). A mallet pulse whose width is the HARDNESS, plus a burst of
-// filtered noise (brushes, a rim's scrape, a stick's rattle); BOUNCE and RISE are more pulses. Its output goes into a
-// resonator, never straight out, so its offset never reaches the mix. Inline only, so each engine keeps its own .cpp
-// and its own inlining. The noise is seeded per lane: every hit of a lane is the same.
+// What strikes a body (MODAL, STRING): a mallet pulse whose width is the HARDNESS, plus a burst of filtered noise;
+// BOUNCE and RISE are more pulses. It must go into a resonator, never straight out: it has an offset. Inline only, so
+// each engine keeps its own inlining. The noise is seeded per lane: a lane's hits are identical.
 #pragma once
 #include <math.h>
 #include <stdint.h>
@@ -13,16 +12,16 @@
 namespace engines {
 namespace exciter {
 
-// The exciter's knobs as an engine stores them, 0..1000 unless said (each engine has its own parameter indices and
-// hands the values over). HARDNESS soft felt to hard stick. BURST in ms, the noise's -60 dB time. VEL HARD: how much
-// softer the mallet of a soft hit is. BOUNCE: how lively the stick falls again, each time lower and sooner. RISE in ms:
-// how long it leans in before the hit is all there. SCATTER: how far round POSITION the hits land. NOISE TONE
-// -1000..1000, dark to bright; at 0 the noise follows the stick.
+// 0..1000 unless said; an engine hands its own parameters over.
+// HARDNESS: soft felt to hard stick. BURST: ms, the noise's -60 dB time. VEL HARD: how much softer the mallet of a soft
+// hit is. BOUNCE: how lively the stick falls again, each time lower and sooner. RISE: ms the hit takes to swell to
+// full. SCATTER: how far round POSITION the hits land. NOISE TONE: -1000..1000, dark to bright; at 0 the noise follows
+// the stick.
 struct Knobs {
     int16_t hardness, noise, burst, velHard, bounce, rise, scatter, noiseTone;
 };
 
-// For what runs at compile and strike time only, never per sample: for size, flash is the scarcer resource.
+// For compile and strike time, never per sample: compiled for size.
 #if defined(__GNUC__) && !defined(__clang__)
 #define EXCITER_COLD __attribute__((optimize("Os")))
 #else
@@ -30,19 +29,19 @@ struct Knobs {
 #endif
 
 constexpr float kWidestMs = 5.0f;   // HARDNESS 0: a felt mallet's contact time
-constexpr float kWidthOct = 6.6f;   // HARDNESS 1000 is 2^-6.6 of that: 0.05 ms, about two samples at 44.1 kHz
-// NOISE 1000 drives a body about as hard as the pulse does (measured on MODAL's presets)
+constexpr float kWidthOct = 6.6f;   // HARDNESS 1000: 2^-6.6 of that, 0.05 ms
+// NOISE 1000 drives a body about as hard as the pulse does
 constexpr float kNoiseGain = 0.12f;
 
-// BOUNCE 1000: what each fall keeps of the one before, in force and in time
+// BOUNCE 1000: the force and time a fall keeps of the last
 constexpr float kHopMost = 0.75f;
-constexpr float kGapMs = 50.0f, kGapMoreMs = 150.0f;   // the first gap at BOUNCE 0, and what 1000 adds
+constexpr float kGapMs = 50.0f, kGapMoreMs = 150.0f;   // the first gap at BOUNCE 0; what 1000 adds
 constexpr float kHopLeast = 0.04f, kGapLeastMs = 10.0f;   // under either the stick lies still
-constexpr float kTopOct = 4.0f;   // NOISE TONE +-1000: octaves the noise's top moves
-// NOISE TONE 1000 takes away what this one-pole lets through (up to 4.8 kHz)
+constexpr float kTopOct = 4.0f;   // octaves the noise's low-pass moves at NOISE TONE +-1000
+// the one-pole whose low part NOISE TONE 1000 takes away (up to 4.8 kHz)
 constexpr float kLowA = 0.5f;
 
-// A hit of `hard` 0..1. A stick thrown harder is longer in the air.
+// A stick thrown harder is longer in the air. `hard` 0..1.
 struct Falls {
     float keeps, gapMs;
 };
@@ -51,15 +50,15 @@ inline Falls fallsOf(float bounce, float hard) {
 }
 
 struct Patch {
-    float hardness;   // 0..1
-    float velHard;   // 0..1
-    float noise;   // the burst's peak level (the knob squared: the low half stays a tint)
-    float burstK;   // the burst's envelope, per sample
+    float hardness;
+    float velHard;
+    float noise;   // the burst's peak: the knob squared
+    float burstK;   // per sample
     float sr, invSr;
-    float bounce;   // 0..1 (0: the stick stays down)
-    float rise;   // samples the stick leans in (0: it snaps)
+    float bounce;   // 0..1 (0: no bounce)
+    float rise;   // samples (0: none)
     float scatter;   // the most a hit lands off POSITION
-    float top, thin;   // NOISE TONE: a factor on the noise's top (1: unmoved); the share of its low part taken away
+    float top, thin;   // NOISE TONE: a factor on the noise's low-pass; the share of its low part taken away
 };
 
 inline void compile(const Knobs& k, float sr, Patch& p) {
@@ -68,70 +67,69 @@ inline void compile(const Knobs& k, float sr, Patch& p) {
     const float nz = lean::fclamp((float)k.noise * 0.001f, 0.0f, 1.0f);
     p.noise = kNoiseGain * nz * nz;
     const float n = (float)(k.burst > 1 ? k.burst : 1) * 0.001f * sr;
-    p.burstK = lean::fastExp2(dsp::kLn1e3 * 1.44269504f / n);   // -60 dB over BURST
+    p.burstK = lean::fastExp2(dsp::kLn1e3 * 1.44269504f / n);
     p.sr = sr;
     p.invSr = 1.0f / sr;
     p.bounce = lean::fclamp((float)k.bounce * 0.001f, 0.0f, 1.0f);
     const float tone = lean::fclamp((float)k.noiseTone * 0.001f, -1.0f, 1.0f);
-    // (held: a longer one is more rubs than their count holds)
+    // held: a longer rise has more rubs than their count holds
     p.rise = lean::fclamp((float)k.rise * 0.001f, 0.0f, 1.0f) * sr;
     p.scatter = lean::fclamp((float)k.scatter * 0.0005f, 0.0f, 0.5f);
     p.top = tone != 0.0f ? lean::fastExp2(kTopOct * tone) : 1.0f;
     p.thin = tone > 0.0f ? tone : 0.0f;
-    if (p.rise > 0.0f) {   // the noise leans in with the stick: longer, so softer, at the same loudness in the body
+    if (p.rise > 0.0f) {   // the noise swells too: longer, so softer, at the same loudness in the body
         const float e = 1.0f / (1.0f - p.burstK * p.burstK);
         p.noise *= sqrtf(e / (e + p.rise * (1.0f / 3.0f)));
     }
 }
 
-constexpr core::Tick kTicksTold = (1u << 25) - 1;   // what the ring of hits keeps of a tick (app/HitRing.h)
-// Where in SCATTER's width a hit lands, -1..1: the same for the same hit of a song. The scene asks too.
+constexpr core::Tick kTicksTold = (1u << 25) - 1;   // how much of a tick app/HitRing.h keeps
+// Where in SCATTER's width a hit lands, -1..1: the same for the same hit of a song. The scene calls it too.
 constexpr float landing(uint8_t lane, core::Tick tick) {
     return (float)(int32_t)core::rnd(0, lane, tick & kTicksTold, core::purpose::Scatter) * (1.0f / 2147483648.0f);
 }
 
-// Seconds a hit lasts from its start, for a body that rings `body` seconds after one strike: the longest of the falls,
-// after RISE.
+// Seconds a hit lasts, for a body that rings `body` seconds after one strike: the longest of the falls, after RISE.
 EXCITER_COLD inline float lasts(const Patch& p, float body) {
     const Falls f = fallsOf(p.bounce, 1.0f);
     float longest = body, at = 0.0f, force = f.keeps, gap = f.gapMs;
     while (force > kHopLeast && gap > kGapLeastMs) {
         at += gap * 0.001f;
         gap *= f.keeps;
-        const float t = at + body * (1.0f + lean::fastLog2(force) * 0.1003433f);   // (over log2 of 1000)
+        const float t = at + body * (1.0f + lean::fastLog2(force) * 0.1003433f);   // over log2 of 1000
         if (t > longest) longest = t;
         force *= f.keeps;
     }
     return longest + p.rise * p.invSr;
 }
 
-// In samples, for a hardness 0..1.
+// In samples; hardness 0..1.
 inline float widthOf(float hardness, float sr) {
     return kWidestMs * 0.001f * sr * lean::fastExp2(-kWidthOct * hardness);
 }
 
-// The magnitude of the pulse's spectrum at f cycles per sample, relative to its value at 0, for a continuous half-sine
-// of width w. Only for a body to predict its modes' amplitudes: the pulse itself does the filtering.
+// The magnitude of a continuous half-sine pulse's spectrum at f cycles a sample, relative to f = 0. Only to predict a
+// body's modes.
 inline float pulseGain(float w, float f) {
     const float x = 2.0f * f * w;
-    const float d = 1.0f - x * x;   // |cos(pi f w) / (1 - x^2)|, with the removable point at x = 1 (value pi/4)
+    const float d = 1.0f - x * x;   // the removable point at x = 1 is pi/4
     if (d < 1e-3f && d > -1e-3f) return 0.78539816f;
     const float g = lean::fastSinCycles(0.5f * f * w + 0.25f) / d;
     return g < 0.0f ? -g : g;
 }
 
-// The same, exact, for the pulse as fill() writes it: whole samples t = 0, 1, .. while t < w. Its nulls are not where
-// pulseGain has them, so at a high f and few samples a body that weighs its modes by pulseGain predicts a near-null and
-// is normalised far over its real level. |sum sin(a t) e^-ibt| = |G(a - b) - G(-a - b)| / 2, G the geometric sum, whose
-// two phases differ by a (n - 1) at every b. A mode costs four sines: a knob turn asks for twelve modes in one block.
+// The same, exact, for the pulse as fill() writes it: samples t = 0, 1, .. while t < w. At a high f and few samples
+// pulseGain predicts a near-null that isn't there, and the body comes out far too loud. |sum sin(a t) e^-ibt| = |G(a -
+// b) - G(-a - b)| / 2, G the geometric sum, whose two phases differ by a (n - 1) at every b. Four sines a mode: a knob
+// turn asks for twelve modes in one block.
 struct SampledPulse {
     float n, scale;   // the samples the pulse spans; half its height
-    // sine and cosine of a / 2 and of n a / 2; the cosine of the angle between the two sums
+    // sine and cosine of a / 2 and of n a / 2; cosine of the angle between the sums
     float s, c, sn, cn, between;
     explicit SampledPulse(float w) {
-        const float half = 0.5f / w;   // the half-sine's frequency, cycles per sample
+        const float half = 0.5f / w;   // cycles a sample
         n = (float)((int)w + ((float)(int)w < w ? 1 : 0));
-        scale = 0.78539816f / w;   // the height is pi / (2 w)
+        scale = 0.78539816f / w;
         s = lean::fastSinCycles(0.5f * half);
         c = lean::fastSinCycles(0.5f * half + 0.25f);
         sn = lean::fastSinCycles(0.5f * n * half);
@@ -139,11 +137,11 @@ struct SampledPulse {
         between = lean::fastSinCycles(half * (n - 1.0f) + 0.25f);
     }
     float gain(float f) const {
-        if (n < 2.0f) return 0.0f;   // t = 0 only: sin(0), no pulse at all
+        if (n < 2.0f) return 0.0f;   // only t = 0: no pulse at all
         const float x = 0.5f * f, y = n * x;
         const float fs = lean::fastSinCycles(x), fc = lean::fastSinCycles(x + 0.25f), gs = lean::fastSinCycles(y),
                     gc = lean::fastSinCycles(y + 0.25f);
-        // G(a - b); G(-a - b), its sign in num and den alike
+        // G(a - b) and G(-a - b)
         const float d1 = sum(sn * gc - cn * gs, s * fc - c * fs), d2 = sum(sn * gc + cn * gs, s * fc + c * fs);
         const float p = d1 * d1 + d2 * d2 - 2.0f * d1 * d2 * between;
         return p > 0.0f ? scale * sqrtf(p) : 0.0f;
@@ -151,9 +149,9 @@ struct SampledPulse {
     float sum(float num, float den) const { return den < 1e-6f && den > -1e-6f ? n : num / den; }
 };
 
-// What a mode at f swings to WHILE the pulse is on it, relative to the pulse's area: past f w = 1/2 the pulse pushes
-// the mode, then pulls it back, so a soft mallet on a high body peaks during the strike far above what it leaves
-// ringing. A bound, 0-15% over the measured one.
+// A mode's peak WHILE the pulse is on it, relative to the pulse's area: past f w = 1/2 the pulse pushes the mode, then
+// pulls it back, so a soft mallet on a high body peaks during the strike far above what it leaves ringing. A bound,
+// 0-15% over.
 inline float pulsePeakGain(float w, float f, float ringing) {
     const float q = f * w;
     if (q <= 0.5f) return ringing;
@@ -162,18 +160,15 @@ inline float pulsePeakGain(float w, float f, float ringing) {
     return b > ringing ? b : ringing;
 }
 
-// The noise burst's expected power in a body's mode whose radius per sample is r: white noise in [-1, 1) (variance 1/3)
-// through the burst's low-pass for a pulse of width w, under its envelope. A body that normalises its modes by the
-// pulse alone boosts the burst where the pulse is weak (a soft mallet, a high body), so it must weigh this in too. In
-// two parts: what the radius gives (`in`), and the low-pass's gain at a frequency, by versine(f) = 1 - cos(2 pi f),
-// which an octave up is 2 v (2 - v).
+// The noise burst's expected power in a mode of radius r a sample. A body must weigh this in too: normalised by the
+// pulse alone, it boosts the burst where the pulse is weak (a soft mallet, a high body). In two parts: what the radius
+// gives (`in`), and the low-pass's gain by versine(f) = 1 - cos(2 pi f), which an octave up is 2 v (2 - v).
 inline float versine(float f) {
     const float h = lean::fastSinCycles(0.5f * f);
     return 2.0f * h * h;
 }
 struct BurstPower {
-    // the peak's power through the low-pass's gain; its coefficient squared; twice its pole; the envelope; what NOISE
-    // TONE thins
+    // peak power through the low-pass; its coefficient squared; twice its pole; the envelope; what NOISE TONE thins
     float peak, a2, b2, k, c, d;
     BurstPower(const Patch& p, float w) {
         const float a = lean::fclamp(4.0f * p.top / w, 1e-6f, 1.0f), left = 1.0f - p.thin;
@@ -194,49 +189,47 @@ struct BurstPower {
     }
 };
 
-// What NOISE TONE's thinning leaves of the noise's power, for a low-pass of coefficient a: exact, from the two impulse
-// responses.
+// The share of the noise's power NOISE TONE's thinning leaves, for a low-pass of coefficient a: exact.
 EXCITER_COLD inline float thinned(float thin, float a) {
     const float q = 1.0f - kLowA, pq = (1.0f - a) * q;
     return 1.0f + thin * (thin * kLowA * kLowA * (1.0f + pq) / (1.0f - q * q) - 2.0f * kLowA) / (1.0f - pq);
 }
 
-// All-zero bytes are an idle exciter.
+// All-zero bytes are idle.
 struct State {
-    float t, w;   // samples since the strike; the pulse's width (0: no pulse)
-    float invW, height;   // 1/w; the pulse's height (unit area)
+    float t, w;   // samples since the strike; the pulse's width (0: none)
+    float invW, height;   // height: for unit area
     float env, burstK;
-    float lp, lpA;   // the noise's one-pole low-pass
-    float low, thin;   // NOISE TONE: the noise's low part, and the share of it taken away
+    float lp, lpA;
+    float low, thin;   // NOISE TONE: the low part, the share of it taken away
     float force;   // this pulse's share of the hit
-    float next, gap;   // samples until the next pulse (0: none to come); the gap after it, for BOUNCE
+    float next, gap;   // samples until the next pulse (0: none); the gap after it
     float fall, keeps;   // BOUNCE: the last fall's force, and what the next keeps of it
-    // RISE: from one rub to the next (a body whose pitch moves keeps it at `turns` of its own); the last one's force
+    // RISE: samples between rubs (`turns` turns of the body); the last one's force
     float step, push;
     float turns;
-    float up, upLeft;   // RISE: what the noise's envelope gains a sample, and for how many more
-    float hard, shift;   // the hit's velocity and its hardness listen, for the pulses to come
+    float up, upLeft;   // RISE: what the noise's envelope gains a sample, for how many more
+    float hard, shift;   // the hit's velocity and hardness listen
     uint32_t rng;
-    uint16_t rubs, rubsAll;   // RISE: the pulses to come before the hit is all there, and how many it has
+    uint16_t rubs, rubsAll;   // RISE: the pulses still to come, and in all
 };
 
-// In samples, for a strike at velocity 0..1, the hardness moved by `hardShift` (a listen, -1..1).
+// In samples. vel 0..1; hardShift a listen, -1..1.
 inline float strikeWidth(const Patch& p, float vel, float hardShift, float sr) {
     const float w = widthOf(lean::fclamp(p.hardness + hardShift - p.velHard * (1.0f - vel), 0.0f, 1.0f), sr);
     return w < 1.0f ? 1.0f : w;
 }
 
-// The pulse to come, for a stick that lands at velocity 0..1.
 inline void aim(State& s, const Patch& p, float vel) {
     s.w = strikeWidth(p, vel, s.shift, p.sr);
     s.invW = 1.0f / s.w;
-    s.height = 1.57079633f * s.invW;   // pi / (2 w): the half-sine's area is 1
+    s.height = 1.57079633f * s.invW;   // unit area
     // two octaves over the pulse's corner
     s.lpA = lean::fclamp(4.0f * p.top * s.invW, 0.0f, 1.0f);
 }
 
-// Strike at velocity 0..1, the hardness and BOUNCE moved by listens, -1..1. s.w is then the width the body weighs its
-// modes with. A body asks for rub() after it when the patch has a rise.
+// vel 0..1, the listens -1..1. s.w is then the width the body weighs its modes with. When the patch has a rise the body
+// must call rub() after it.
 inline void strike(State& s, const Patch& p, float vel, float hardShift, float bounceShift, uint8_t lane) {
     s.hard = vel;
     s.shift = hardShift;
@@ -258,24 +251,23 @@ inline void strike(State& s, const Patch& p, float vel, float hardShift, float b
     }
 }
 
-// RISE: a pulse for every turn of the body (`period` samples), each a little stronger, so the ring swells and the hit
-// is all there after the rise. ringS: how long the body rings (-60 dB); what it loses meanwhile is made up, as far as
-// one pulse goes. more: how much stronger the rubs are, for a body whose other modes don't fall in with them.
+// RISE: a pulse for every turn of the body (`period` samples), each a little stronger, up to the full hit.
+// ringS: how long the body rings (-60 dB); its loss meanwhile is made up, as far as one pulse goes.
+// more: how much stronger the rubs are, for a body whose other modes don't fall in with them.
 EXCITER_COLD inline void rub(State& s, const Patch& p, float period, float ringS, float more = 1.0f) {
-    // In samples; no body turns faster. A smaller `period`, or none, comes of a value from outside its knob's range,
-    // and the search below would never end (a float stops counting at 2^24): the rubs then come a pulse's width apart.
+    // In samples; no body turns faster. A smaller `period` comes of an out-of-range knob, and the search below would
+    // never end (a float stops counting at 2^24): the rubs then come a pulse's width apart.
     constexpr float kLeastTurn = 1.0f / 1024.0f;
     if (!(period >= kLeastTurn)) period = s.w > (float)lean::kCtl ? s.w : (float)lean::kCtl;
     float turns = 1.0f;
-    // (no pulse starts inside another)
+    // no pulse starts inside another
     while (turns * period < s.w || turns * period < (float)lean::kCtl) turns += 1.0f;
     s.turns = turns;
     s.step = turns * period;
     s.rubsAll = s.rubs = (uint16_t)(p.rise / s.step);
     s.upLeft = p.rise;
-    const float x = 6.907755f * p.rise * p.invSr / ringS;   // what the body loses over the rise, in nepers
-    // A swell as high as the hit holds 1 + 2x/3 times its power: two fifths of those dB are taken back, so the peak
-    // eases down.
+    const float x = 6.907755f * p.rise * p.invSr / ringS;   // the body's loss over the rise, in nepers
+    // A swell as high as the hit holds 1 + 2x/3 times its power: two fifths of those dB are taken back.
     const float ease = lean::fastExp2(-0.2f * lean::fastLog2(1.0f + x * (2.0f / 3.0f)));
     s.env *= ease;
     s.up = s.env / p.rise;
@@ -291,7 +283,7 @@ EXCITER_COLD inline void rub(State& s, const Patch& p, float period, float ringS
 
 inline bool active(const State& s) { return s.t < s.w || s.env > 1e-6f || s.next > 0.0f || s.upLeft > 0.0f; }
 
-// The next pulse: a rub, or the stick falls again. late: how far past its time the sample is that it starts on.
+// A rub, or the stick falls again. late: samples past its time.
 __attribute__((noinline)) inline void again(State& s, const Patch& p, float late) {
     if (s.rubs > 0) {
         --s.rubs;
@@ -311,14 +303,12 @@ __attribute__((noinline)) inline void again(State& s, const Patch& p, float late
     if (s.gap > kGapLeastMs * 0.001f * p.sr) s.next = s.gap - late;
 }
 
-// the samples until a time that falls between two
 inline int whole(float x) {
     const int n = (int)x;
     return (float)n < x ? n + 1 : n;
 }
 
-// n samples of the noise into x (overwritten): low-passed, under its envelope. The first loop is NOISE TONE's and
-// RISE's.
+// n samples of low-passed noise into x (overwritten). The first loop is for NOISE TONE and RISE.
 inline void burst(State& s, float nv, float* x, int n) {
     float env = s.env, lp = s.lp;
     const float a = s.lpA;
@@ -348,9 +338,9 @@ inline void burst(State& s, float nv, float* x, int n) {
     s.rng = rng;
 }
 
-// Writes m samples of excitation into x (overwritten), the pulse scaled by vel and the burst by noiseVel (STRING sets
-// the two apart: its loop does not weigh the pulse by its area). Returns false (and writes zeros) while the stick is
-// off the body: active() says whether it comes back.
+// Writes m samples into x (overwritten), the pulse scaled by vel and the burst by noiseVel (STRING's loop does not
+// weigh the pulse by its area). Returns false (and writes zeros) while the stick is off the body: active() says whether
+// it comes back.
 inline bool fill(State& s, const Patch& p, float vel, float* x, int m, float noiseVel) {
     bool wrote = false;
     for (int j = 0; j < m;) {
@@ -365,7 +355,7 @@ inline bool fill(State& s, const Patch& p, float vel, float* x, int m, float noi
             float t = s.t;
             const float w = s.w, invW = s.invW, hgt = s.height * vel * s.force;
             for (int i = j; i < stop && t < w; ++i, t += 1.0f) x[i] += hgt * lean::fastSinCycles(0.5f * t * invW);
-            s.t = t;   // (past the width it says only that the pulse is over)
+            s.t = t;   // past the width only: the pulse is over
             j = stop;
         } else {
             for (; j < stop; ++j) x[j] = 0.0f;

@@ -1,5 +1,5 @@
-// The paper roll on the page SONG (gfx/pages/Row.cpp). It stands at the slot picked, and glides to the song's when that
-// one's sheet isn't whole on the screen.
+// SONG's paper roll (gfx/pages/Row.cpp). It stands at the slot picked, and glides to the playing one when that sheet
+// isn't whole on the screen.
 #pragma once
 #include <stdint.h>
 
@@ -11,7 +11,7 @@ class SongRoll {
     static constexpr int kSheetW = 288, kWide = 896, kMiddle = 304;
     static constexpr uint32_t kGlideMs = 450;
 
-    // px wound on, to keep `slot` in the middle with no gap at either end.
+    // px wound on to keep `slot` in the middle, with no gap at either end.
     static int woundTo(int slot, int n) {
         const int most = n * kSheetW - kWide, at = slot * kSheetW - kMiddle;
         return most <= 0 || at < 0 ? 0 : at < most ? at : most;
@@ -42,7 +42,7 @@ class SongRoll {
         return at_;
     }
     bool gliding() const { return at_ != to_; }
-    void close() { *this = SongRoll(); }   // the next time it stands where it should at once
+    void close() { *this = SongRoll(); }   // opened again, it does not glide
 
    private:
     int n_ = -1, picked_ = 0, playing_ = -1, sight_ = 0;

@@ -1,8 +1,7 @@
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/EffectScenes.h"
 
-// SINGER's place. The singers are figures of the cast, each in its own colours; mouths and breath are drawn. Fern is
-// the lane's own voice.
+// SINGER's place. The singers are figures of the cast; mouths and breath are drawn.
 namespace gfx::scenes {
 namespace {
 
@@ -48,7 +47,7 @@ void chapel(Canvas& cv, const Backdrop* cast, bool opened, float dtMs, const Sin
     State& s = gState;
     const float way = opened ? 1.0f : 1.0f - powf(0.62f, dtMs * 0.03f);
     for (int i = 0; i < kSingers + 4; ++i) (&s.high[0])[i] += ((&to.high[0])[i] - (&s.high[0])[i]) * way;
-    float turn = to.vowel - s.vowel;   // the shorter way round, from U to A as well
+    float turn = to.vowel - s.vowel;
     turn -= floorf(turn + 0.5f);
     s.vowel += turn * way;
     s.vowel -= floorf(s.vowel);
@@ -60,11 +59,10 @@ void chapel(Canvas& cv, const Backdrop* cast, bool opened, float dtMs, const Sin
     part = part * part * (3.0f - 2.0f * part);
 
     const auto inkAt = [&](int i) { return cast->px[2 + (i >> 1)] >> ((i & 1) * 4) & 15; };   // a nibble
-    // as bright as its voice beside the loudest of the last seconds, so a quiet lane's hits show too
+    // beside the loudest of the last seconds, so a quiet lane's hits show too
     s.top *= opened ? 0.0f : expf(-dtMs * (1.0f / 4000.0f));
     s.top = fmaxf(s.top, fmaxf(to.loud, 0.01f));
     const float sung = powf(unit(to.loud / s.top), 1.6f);
-    // at once there, and goes as the sound does
     const auto glide = [&](float& v, float now) {
         v += (now - v) * (opened ? 1.0f : now > v ? unit(dtMs * 0.009f) : unit(dtMs * 0.02f));
     };
@@ -73,7 +71,6 @@ void chapel(Canvas& cv, const Backdrop* cast, bool opened, float dtMs, const Sin
     glide(s.howls, alone * sung);
     const float v = s.sings, there = 0.32f * s.wet * (0.5f + 0.5f * s.voices);   // the glass's light while nobody sings
     for (int k = 0; k < kSingers; ++k) {
-        // its colours, brighter as it sings
         const float lit = v * s.wet, ring = fmaxf(lit, 0.8f * s.howls * s.wet);
         const auto shone = [&](uint32_t c, float by) {
             const float light = 0.40f + there + 0.36f * by, cool = light * (0.88f + 0.12f * by),
@@ -136,7 +133,6 @@ void chapel(Canvas& cv, const Backdrop* cast, bool opened, float dtMs, const Sin
                                 0xecd6de, lit_ * 3 / 4);
             }
     }
-    // the lead across the glass, and the arch before what of a halo stands out of it
     const auto lead = [&](int y, int in) {
         cv.fill((kGlassX + in) * kPx, y * kPx, (kSingers * kPane - 2 * in) * kPx, kPx, 0x100e18, 107);
     };
@@ -152,10 +148,8 @@ void chapel(Canvas& cv, const Backdrop* cast, bool opened, float dtMs, const Sin
     her.pal[inkAt(kTongue)] = rgb565(0xc05868);
     s.sits = s.voices < (s.sits ? 0.70f : 0.62f);
     s.up = opened ? (float)s.sits : unit(s.up + (s.sits ? dtMs : -dtMs) * (1.0f / 600.0f));
-    // open for as long as she sounds
     const int rise = nearest(s.up * s.up * (3.0f - 2.0f * s.up) * (float)kRises),
               howl = s.howls > 0.04f ? 1 + nearest(3.0f * s.howls * (0.5f + 0.7f * s.open)) : 0;
-    // the first three
     const int head = rise < 3 ? 0 : rise < kRises ? 1 : 2 + (howl < kHeads - 3 ? howl : kHeads - 3);
     const int hx = kFernX + 23 - 2 * rise,
               hy = nearest(((float)kFernY + 9.3f - 8.3f * (float)rise / (float)kRises) * kPx) -

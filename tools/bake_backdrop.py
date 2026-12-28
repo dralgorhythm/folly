@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Bakes a world backdrop PNG from the visual package into the card's stored format (gfx/Backdrop.h: "NBD1", 4 bits a pixel, raw).
-A sheet of figures (OUT_cast.nbd, gfx/Cast.h) is stored without the rows at its end that are the same as the one before them.
+"""Bakes a world backdrop PNG into the card's stored format (gfx/Backdrop.h: "NBD1", 4 bits a pixel, raw).
 
     bake_backdrop.py SRC.png OUT.nbd        writes OUT.nbd; prints its size, art pixel and the frame hash
     bake_backdrop.py SRC.png --hash         only the frame hash
-    bake_backdrop.py --self-test            the refusals, on made-up colours (no Pillow needed: ctest bake_backdrop_rules)
+    bake_backdrop.py --self-test            the refusals, on made-up colours (no Pillow needed)
 
-Refuses a picture that is not 960 x 540, has more than 16 colours, has a colour that is not an exact RGB565 value, or would store over 40 KB. The art pixel is the largest of 3, 2, 1 that the picture
-is drawn in exactly. The frame hash is FNV-1a (32-bit) over the 960 x 540 RGB565 pixels, little-endian, row-major, worked out from the PNG
-itself and not from the stored file: tests/board/test_backdrop.cpp holds the firmware's raster to it (the bit-identical golden).
-On the card the file goes to /FOLLY/BD/bdNNNNN.nbd, NNNNN the world's unit id or the picture's number (five digits) (firmware/src/core/Id.h, PictureId.h). Needs Pillow and numpy."""
+Refuses a picture that is not 960 x 540, has more than 16 colours or one that is not an exact RGB565 value, or would
+store over 40 KB. The art pixel is the largest of 3, 2, 1 that the picture is drawn in exactly. A sheet of figures
+(OUT_cast.nbd, gfx/Cast.h) is stored without the repeated rows at its end. The frame hash is FNV-1a (32-bit) over the
+960 x 540 RGB565 pixels, little-endian, row-major, from the PNG itself: tests/board/test_backdrop.cpp holds the
+firmware's raster to it. On the card the file is /FOLLY/BD/bdNNNNN.nbd, NNNNN the world's unit id or the picture's
+number (core/Id.h, PictureId.h). Needs Pillow and numpy.
+"""
 import argparse, struct, sys
 
 W, H, MAX_COLOURS, MAX_BYTES, HEADER = 960, 540, 16, 40 * 1024, 44
@@ -20,7 +22,7 @@ def rgb565(c):
     return (((r * 31 + 127) // 255) << 11) | (((g * 63 + 127) // 255) << 5) | ((b * 31 + 127) // 255)
 
 def exact(c):
-    """The colour is one RGB565 value as the kit shows it (nemkit._snap_arr)."""
+    """Whether the colour is one RGB565 value."""
     return all(int(v) == round(round(int(v) * bits / 255) * 255 / bits) for v, bits in zip(c, (31, 63, 31)))
 
 def colour_problem(cols):
@@ -66,7 +68,7 @@ def bake(a, cols):
     import numpy as np
     s = art_pixel(a)
     small = a[::s, ::s]
-    pal = sorted(rgb565(c) for c in cols)   # a fixed order: the same picture always bakes to the same bytes
+    pal = sorted(rgb565(c) for c in cols)  # in a fixed order, so the same picture always bakes to the same bytes
     order = {v: i for i, v in enumerate(pal)}
     idx = np.array([order[rgb565(c)] for c in small.reshape(-1, 3)], dtype=np.uint8)
     packed = (idx[0::2] | (idx[1::2] << 4)).astype(np.uint8)
@@ -76,7 +78,7 @@ def bake(a, cols):
     return head + packed.tobytes(), s
 
 def trim(data):
-    """The same picture without the rows at its end that repeat the last one stored, and their number in its header."""
+    """The picture without the rows at its end that repeat the last one stored; the header says how many are left."""
     w, h = struct.unpack_from("<HH", data, 8)
     half = w // 2
     rows = [data[HEADER + y * half:HEADER + (y + 1) * half] for y in range(h)]
@@ -86,7 +88,7 @@ def trim(data):
     return data[:6] + struct.pack("<H", h - n) + data[8:HEADER + n * half]
 
 def self_test():
-    shown = lambda v, bits: round(round(v * bits / 255) * 255 / bits)   # every exact value of one channel
+    shown = lambda v, bits: round(round(v * bits / 255) * 255 / bits)  # every exact value of one channel
     ok = [(shown(i * 8, 31), shown(i * 4, 63), shown(255 - i * 8, 31)) for i in range(16)]
     assert len(set(ok)) == 16 and colour_problem(ok) is None, "16 exact colours pass"
     assert "limit is 16" in (colour_problem(ok + [(shown(200, 31), 0, 0)]) or ""), "a 17th colour is refused"
@@ -94,7 +96,8 @@ def self_test():
     assert "not exact" in (colour_problem([(0, 2, 0)]) or ""), "a green between two steps is refused"
     assert all(exact((v, v, v)) for v in (0, 255)), "black and white are exact"
     assert rgb565((255, 255, 255)) == 0xFFFF and rgb565((0, 0, 0)) == 0, "gfx::rgb565"
-    sheet = b"NBD1" + struct.pack("<BBHHH", 1, 2, 0, 4, 5) + bytes(32) + bytes([1, 0, 0, 1, 0, 0, 0, 0, 0, 0])   # 4 x 5, blank from its third row on
+    # 4 x 5, blank from its third row on
+    sheet = b"NBD1" + struct.pack("<BBHHH", 1, 2, 0, 4, 5) + bytes(32) + bytes([1, 0, 0, 1, 0, 0, 0, 0, 0, 0])
     assert trim(sheet) == sheet[:6] + b"\x02\x00" + sheet[8:-4], "the blank rows go, but for the first of them"
     full = sheet[:-1] + b"\x01"
     assert trim(full) == full, "a sheet used down to its last row stays whole"

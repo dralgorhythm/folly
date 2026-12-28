@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Memory per owner per region, from the firmware's GNU ld map (audit A1-F5).
+"""Memory per owner per region, from the firmware's GNU ld map. Reported, not gated.
 
-    tools/mem_owners.py MAP [BASE_MAP]     a table of bytes per owner (folder) per region; with BASE_MAP, the change per owner too
+    tools/mem_owners.py MAP [BASE_MAP]     a table of bytes per owner per region; with BASE_MAP, the change too
 
-An owner is the folder an input section came from: firmware/src/<folder> (app, board, engines, worlds, ...), main (src/main.cpp),
-dsp (firmware/dsp), platform (HAL, FatFs, CMSIS), heap+stack (the linker script's reserve), or toolchain (libc, libm, libstdc++). Bytes are counted at the run address (VMA), so .data counts in its RAM region, not
-again in FLASH for its load copy. Reported, not gated: per-owner budgets are rows the build-order deputy sets in docs/LEDGER.md.
+An owner is the folder an input section came from: firmware/src/<folder>, main (src/main.cpp), dsp (firmware/dsp),
+platform (HAL, FatFs, CMSIS), heap+stack (the linker script's reserve), or toolchain (libc, libm, libstdc++). Bytes
+count at the run address, so .data counts in its RAM region and not again in FLASH.
 """
 import re, sys
 from collections import defaultdict
 
-SECTION = re.compile(r"^ (\S+)?\s+0x([0-9a-f]{8,16})\s+0x([0-9a-f]+)\s+(\S.*)$")   # " .text.f 0xADDR 0xSIZE file", or the name alone above
+# " .text.f 0xADDR 0xSIZE file", or the name alone above
+SECTION = re.compile(r"^ (\S+)?\s+0x([0-9a-f]{8,16})\s+0x([0-9a-f]+)\s+(\S.*)$")
 NAME = re.compile(r"^ (\S+)$")
 NOT_LOADED = (".debug", ".comment", ".ARM.attributes", ".stab")
 REGION = re.compile(r"^(\w+)\s+0x([0-9a-f]+)\s+0x([0-9a-f]+)\s+\w+\s*$")
@@ -19,7 +20,7 @@ REGION = re.compile(r"^(\w+)\s+0x([0-9a-f]+)\s+0x([0-9a-f]+)\s+\w+\s*$")
 def owner(path):
     p = path.replace("\\", "/")
     if p.startswith("load address"):
-        return "heap+stack"   # the linker script's reserved block, not an object
+        return "heap+stack"  # the linker script's reserve
     if re.search(r"\.dir/src/[^/]+\.\w+$", p):
         return "main"
     if "/platform/" in p or p.startswith("platform/"):

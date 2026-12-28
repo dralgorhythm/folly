@@ -7,7 +7,7 @@
 #include "lean/LeanDsp.h"
 
 // ROOM: a small reverb at half the rate: a pre-delay, three diffusers and four damped lines that feed each other
-// through a Hadamard, two of them by way of one more diffuser.
+// through a Hadamard, two by way of one more diffuser.
 namespace fx {
 namespace lane {
 namespace {
@@ -27,29 +27,28 @@ const ParamDef kDefs[kParams] = {
 };
 const uint8_t kPages[1][cap::kPageKnobs] = {{SIZE, DECAY, DIFFUSION, PRE_DELAY, EARLY, DAMP, LOW_CUT, WET}};
 
-// the network's shape
 constexpr int kLines = 4, kDiff = 3, kLoop = 2, kTaps = 4, kSides = 2, kRings = kLines + kDiff + kLoop;
 // kStep: a ring to the next. Back to back the rings land on the same lines of the cache and push each other out: 98
-// lines read a block, 36 with this gap (counted on a model of the board)
+// lines read a block, 36 with this gap
 constexpr int kStep = 2048 + 400, kRing = 2048, kMask = kRing - 1, kPre = 4096, kPreMask = kPre - 1;
 // steps, two samples each: fewer than the shortest delay, so a stage can do a whole block before the next one starts
 constexpr int kMost = 32;
 // each ring's first steps stand again behind it: a run of kMost reads straight on
 constexpr int kPreStep = kPre + kMost;
-constexpr int kLong[kLines] = {1187, 1361, 1559, 1831};   // samples at half the rate, at full SIZE: 54 to 83 ms
+constexpr int kLong[kLines] = {1187, 1361, 1559, 1831};   // samples at half the rate, at full SIZE
 constexpr int kDiffLen[kDiff] = {83, 151, 277};
 constexpr int kLoopLen[kLoop] = {347, 521};
 static_assert(kDiffLen[0] > kMost && kStep >= kRing + kMost, "a block fits in the shortest delay, and behind a ring");
-constexpr int kRow = 16;   // values in one line of the cache
+constexpr int kRow = 16;
 constexpr float kDiffG = 0.62f, kLoopG = 0.6f;   // DIFFUSION at full; at 0 every wall answers with a slap of its own
 constexpr int kEarly[kTaps] = {173, 311, 467, 691};
 constexpr float kEarlyG[kTaps] = {0.84f, 0.74f, 0.6f, 0.5f};
 constexpr int kWhole = 32000, kWashes = 20;   // DIFFUSION's own units, and its step a sample: 36 ms for all of it
 constexpr float kNear = 0.6f;   // the diffused sound before the lines: no hole between a hit and its room
-constexpr float kLate = 1.37f;   // the network's level against what goes in (tests/fx/lane_fx.cpp holds the loudness)
+constexpr float kLate = 1.37f;   // the network's level against what goes in (tests/fx/lane_fx.cpp)
 
-// Half the rate and back: two all-passes that cancel over the half rate's end. What folds is 24 dB down from 13 kHz, 30
-// from 13.5; an average of neighbours leaves it 9 and 10 down, and a bright lead gets a second set of notes on top.
+// Half the rate and back: two all-passes that cancel over the half rate's end. What folds is 24 dB down from 13 kHz (an
+// average of neighbours: 9, and a bright lead gets false notes).
 // kSoft: an average of two steps on the way in, for a mellow top
 constexpr float kHalfA = 0.18f, kHalfB = 0.6738f, kSoft = 0.3f;
 struct Up {
@@ -69,7 +68,7 @@ struct State {
     Up upL, upR;
     int16_t wash, washTo;
     bool set, held, moves;   // held: `row` is the last block's. moves: a gain of the network has a way to go yet
-    alignas(8) Half row[kRings][kRow];   // the last row each ring's reader fetched
+    alignas(8) Half row[kRings][kRow];   // the last each ring's reader fetched
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "ROOM's state");
 
@@ -182,7 +181,7 @@ struct Glide {
 };
 
 // Each stage does the block by itself: few enough values at once that none waits in memory.
-// the step down to half the rate, LOW CUT, the pre-delay's line
+// This one: down to half the rate, LOW CUT, the pre-delay's line
 void hear(State& s, Half* pre, const float* l, const float* r, int n) {
     Half* to = pre + s.w;
     float in1 = s.in1, hp = s.hp, xa = s.xa, xb = s.xb, ya = s.ya, yb = s.yb;
@@ -352,7 +351,6 @@ float finish(State& s, const Half* pre, const Pair* t, const Pair* end, float* o
     return pk;
 }
 
-// a gain a hair from its place is put there
 bool moving(State& s) {
     float off = fabsf(s.lateTo - s.late);
     for (int i = 0; i < kLines; ++i) off = fmaxf(off, fabsf(s.gTo[i] - s.g[i]));

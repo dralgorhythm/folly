@@ -5,7 +5,7 @@
 
 namespace fx {
 
-static const float kLenMs[] = {37.2f, 43.8f};   // the springs' transit at SIZE 50: unequal, so the sides decorrelate
+static const float kLenMs[] = {37.2f, 43.8f};   // at SIZE 50: unequal, so the sides decorrelate
 static const float kPreMaxMs = 200.0f;
 static const float kDampMaxHz = 4000.0f;   // under the chain's first mirror image: DAMP above it changes nothing
 static const float kInGain = 0.5f, kOutGain = 1.76f;   // level-matched to the HALL
@@ -29,7 +29,7 @@ DBOY_COLD void FxSpring::set(float size01, float decaySec, float dampHz, float p
                              float character01) {
     size01_ = size01;
     freeze_ = decaySec <= 0.0f;
-    decay_ = decaySec < 0.1f ? 0.1f : decaySec;   // 0 would divide by zero in voice()
+    decay_ = decaySec < 0.1f ? 0.1f : decaySec;   // voice() divides by it
     const float pm = preMs < 0.0f ? 0.0f : preMs > kPreMaxMs ? kPreMaxMs : preMs;
     preLen_ = (int)(pm * 0.001f * sr_) + 1;
     kLp_ = freeze_ ? 1.0f : onePole(dampHz < kDampMaxHz ? dampHz : kDampMaxHz, sr_);
@@ -40,7 +40,7 @@ DBOY_COLD void FxSpring::set(float size01, float decaySec, float dampHz, float p
 }
 
 int FxSpring::lenAt(int k, float size01) const {
-    const int l = (int)(kLenMs[k] * 0.001f * sr_ * (0.6f + 0.8f * size01));   // 0.6..1.4 of the springs' length
+    const int l = (int)(kLenMs[k] * 0.001f * sr_ * (0.6f + 0.8f * size01));
     return l < 2 ? 2 : l > kSpringLine - 2 ? kSpringLine - 2 : l;
 }
 
@@ -63,7 +63,7 @@ void FxSpring::glide(int n) {
         const float* const line = spring_[k];
         for (int i = 0; i < n; ++i) {
             const int pos = fadePos_ + i;
-            // not equal power: a straight fade can never add energy to the loop
+            // a straight fade, not equal power, can never add energy to the loop
             const float g = pos < kFade ? (float)pos * (1.0f / kFade) : 1.0f;
             const float x = line[(wSpring_ + i - from_[k]) & sMask];
             far_[k][(wSpring_ + i) & farMask] = x + g * (line[(wSpring_ + i - len_[k]) & sMask] - x);

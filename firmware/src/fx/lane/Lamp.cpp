@@ -3,9 +3,8 @@
 #include "fx/lane/Match.h"
 #include "lean/LeanDsp.h"
 
-// LAMP: a turning speaker. The high part comes from the lens: nearer it is louder, brighter and a little sharp, away it
-// is softer, duller and flat. The low part comes from the slower drum under it. The lens is heavy: a new SPEED takes
-// WEIGHT to come.
+// LAMP: a turning speaker. The lens gives the high part, louder, brighter and a little sharp when nearer; the slower
+// drum under it the low part. A new SPEED takes WEIGHT to come.
 namespace fx {
 namespace lane {
 namespace {
@@ -98,7 +97,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     s.match.step(n, 0.1f);
     const float dTrim = (s.match.gain - trim) * inv;
     const int late = (int)(0.0012f * s.sr);
-    float under[64];   // the longest process()
+    float under[64];
     for (int i = 0; i < n; ++i) {
         g += dg;
         trim += dTrim;
@@ -152,7 +151,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     s.lowAmp = lowAmp;
     return pk + 0.0f * (low + low2 + s.match.in + s.match.out);
 }
-float cost(const int16_t*) { return 1.23f; }   // measured on the board
+float cost(const int16_t*) { return 1.23f; }
 void place(void* p, const Place& at) {   // the lens goes on turning while the effect sleeps
     State& s = *(State*)p;
     const float gone = (float)(at.now - s.now);

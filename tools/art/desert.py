@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""desert.py SRC OUT.png : Sandpile's desert as it lies under its page. SRC is the picture as lift_bed.py leaves it (a PNG, or the stored .nbd of before 2026-12-24).
-Its painted fence goes: the page strings HOLD's rope on stakes of its own, wherever SIZE has the pile, and the painted posts stood beside them. The bed's ruled
-front edge goes with it, the right-hand cactus moves off, and the lizard gets its warm rock (worlds/SandpileFace.cpp lays it there, kX and kY; lizard.py)."""
+"""desert.py SRC OUT.png : Sandpile's desert as it lies under its page. SRC is lift_bed.py's picture (a PNG or an .nbd).
+Takes away the painted fence (the page strings HOLD's rope on stakes of its own) and the bed's ruled front edge, moves
+the right-hand cactus, and adds the lizard's warm rock (worlds/SandpileFace.cpp lays it there, kX and kY; lizard.py).
+"""
 import os, struct, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from PIL import Image, ImageDraw
@@ -22,7 +23,7 @@ ROCK = [(265, 139), (267, 135), (272, 133), (275, 130), (283, 130), (289, 128), 
 def main(src, dst):
     a, pal = load(src); a = a.copy(); C = {'%02x%02x%02x' % c: i for i, c in enumerate(pal)}; yy, xx = np.mgrid[0:H, 0:W]
     SAND = [C[n] for n in ('ad794a', 'bd8652', 'ce965a', 'd6a26b', 'e6aa73')]; sand = np.isin(a, SAND)
-    # the posts: the ground of the same row beside them goes on
+    # over the posts, the ground of the same row beside them goes on
     box = np.zeros((H, W), bool); post = box.copy()
     for x0, y0, x1, y1 in POSTS: box[y0:y1, x0:x1] = True
     post = box & ~sand; gone = post.copy()
@@ -36,7 +37,7 @@ def main(src, dst):
             if 0 <= q < W: near.append((abs(q - x), q, d))
         near.sort(); _, q, d = near[0] if len(near) < 2 or R.random() < near[1][0] / (near[0][0] + near[1][0]) else near[1]
         k = min(max(q + d * int(R.integers(0, 4)), 0), W - 1); out[y, x] = a[y, q if gone[y, k] else k]
-    # the cactus: up and away from where the lizard's back is now
+    # the cactus: up and away from the lizard's back
     cactus = [(y - 15, x + 13, a[y, x]) for y in range(109, 129) for x in range(289, 304) if not sand[y, x] and a[y, x] != C['9c654a']]
     for y in range(108, 131):
         for x in range(286, W):
@@ -45,7 +46,7 @@ def main(src, dst):
     # the bed's front edge
     edge = (yy >= 147) & (yy < 151) & ((out == C['632d31']) | (~np.isin(out, SAND) & ((xx < 88) | (xx > 112))))
     for y, x in zip(*np.nonzero(edge)): out[y, x] = C['bd8652'] if y < 149 and 47 <= x <= 254 and (x * 7 + y) % 11 > 3 else out[y + 3, x] if out[y + 3, x] in SAND else C['ce965a']
-    # the rock: its top toward the sun on the left, its side, its shadow to the right
+    # the rock: lit from the left, its shadow to the right
     def drawn(f): im = Image.new('1', (W, H), 0); f(ImageDraw.Draw(im)); return np.array(im, bool)
     down = lambda m, k: np.vstack([np.zeros((k, W), bool), m[:-k]]); right = lambda m, k: np.hstack([np.zeros((H, k), bool), m[:, :-k]])
     top = drawn(lambda d: d.polygon(ROCK, fill=1)); deep = 5.5 + wobble(W, 1.8, 12, 14) + (np.arange(W) < 282) * 1.2

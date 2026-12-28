@@ -11,7 +11,7 @@ namespace colour = engines::colour;
 
 void FxPunch::prepare(float sampleRate) {
     sr_ = sampleRate;
-    amt_.setTime(kGlideMs, sampleRate, 1.0f);   // it lands within one unit of the knob (-1000..1000)
+    amt_.setTime(kGlideMs, sampleRate, 1.0f);   // lands within one unit of the knob (-1000..1000)
     repeat_.prepare(sampleRate);
     tape_.prepare(sampleRate, repeat_.ring(), repeat_.frames());
     reset();
@@ -51,7 +51,7 @@ void FxPunch::compile() {
     v[colour::FILTER] = (int16_t)punchFilter(compiled_);
     v[colour::RESO] = (int16_t)reso_;
     v[colour::ENV_DECAY] = 200;   // no envelope: a decay keeps the coefficient finite
-    // LEVEL 0 dB and PAN centre: only the filter runs. After the first time, only what moved.
+    // Only the filter runs. After the first time, only what moved is compiled.
     if (compiledReso_ < 0) colour::compile(v, sr_, p_);
     else colour::lay(v, 1u << colour::FILTER | (reso_ != compiledReso_ ? 1u << colour::RESO : 0u), sr_, p_);
     compiledReso_ = reso_;
@@ -82,7 +82,7 @@ void FxPunch::filter(float* l, float* r, int n) {
     }
     const bool filter = (p_.parts & colour::kFilter) != 0;
     if (!filter && !on_) return;
-    // one call's crossfade: a filter starting from rest or let go mid-swing would step
+    // one call's crossfade: a filter that starts or is let go mid-swing would step
     const bool fade = filter != on_;
     float inL[kMaxCall], inR[kMaxCall];
     for (int i = 0; i < n; i += kMaxCall) {

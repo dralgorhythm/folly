@@ -1,5 +1,5 @@
-// "FIRE FLY 1" is FIREFLIES' first channel. The screen never shows which place (A to D) a World sits in. One World in
-// the Ground needs no word.
+// A World's short name: "FIRE FLY 1" is FIREFLIES' first channel. The screen never shows its place (A to D), and names
+// no World that is alone in its Ground.
 #pragma once
 #include <string.h>
 
@@ -13,7 +13,7 @@ inline const char* worldNameAt(const Ground& g, int slot) {
     const worlds::WorldDesc* w = slot >= 0 && slot < cap::kWorldSlots ? worlds::find(g.worlds[slot].type) : nullptr;
     return w ? w->name : "";
 }
-// Four letters; three and a number for the same World twice; "" for an empty slot
+// Four letters; three and a number if the World is there twice; "" for an empty slot
 inline Str<8> worldWord(const Ground& g, int slot) {
     constexpr int kLetters = 4;
     Str<8> out;

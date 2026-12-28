@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""ctest over a build directory, watched: a test that eats the machine is stopped by name before it takes the runner with it.
+"""Runs ctest over a build directory and kills any test process over LIMIT_MB, so that the test fails by name instead of
+taking the machine.
 
     tools/run_tests.py BUILD_DIR [ctest arguments]
 
-A leaking test killed CI's host job twice in three days (audio_test 10 GB on 2026-12-20, undo_sweep 9.7 GB on 12-22; the runners have 8 GB).
-A dead runner leaves no test name and reads as bad luck, and on main it stops every merge. Any test process over LIMIT_MB is killed here, so its
-test fails with the reason. Watching reads /proc (Linux; elsewhere the tests just run).
-When a picture, a hit list or a generated page no longer matches its committed copy, it ends by saying what to do about that.
-Says first what the build before it spent its time on, if Ninja built it (it keeps each step's time). Ends with the tests' processor time and the slowest five, the host tier's running cost. Reported, not gated: runners vary by 10 to 30%.
+Watching reads /proc (Linux; elsewhere the tests just run). It first says what the build spent its time on, if Ninja
+built it. It ends with what to do about a picture, a hit list or a generated page that no longer matches its committed
+copy, and with the tests' processor time and the slowest five (not gated).
 """
 import os, re, resource, signal, subprocess, sys, threading
 
-LIMIT_MB = 2048   # the largest honest test holds about 300 MB
+LIMIT_MB = 2048  # the largest honest test holds about 300 MB
 EVERY = 0.25      # seconds between looks
-GOLDEN = re.compile(r"differs? from (its reference|golden|\S*golden/)|DBOY_UPDATE_GOLDEN=1")   # how the tests say a committed copy is out of date
+# how the tests say a committed copy is out of date
+GOLDEN = re.compile(r"differs? from (its reference|golden|\S*golden/)|DBOY_UPDATE_GOLDEN=1")
 HINT = """
 golden: something the tests compare with a committed copy has changed (the FAIL lines above say what).
 golden: not meant? The change reached further than you thought: fix the code, not the copy.
@@ -47,9 +47,11 @@ def watch(root, done, killed):
 
 
 def build_cost(build):
-    """One line: how long the steps of a Ninja build took, by kind, and the longest five: every build since the folder was made, in CI one. None for another build."""
+    """One line: the time of a Ninja build's steps by kind, and the longest five, over every build since the folder was
+    made. None for another build."""
     try:
-        steps = [s for l in open(os.path.join(build, ".ninja_log")) if len(s := l.split("\t")) == 5]   # (not its first line, nor one cut short)
+        # not its first line, nor one cut short
+        steps = [s for l in open(os.path.join(build, ".ninja_log")) if len(s := l.split("\t")) == 5]
     except OSError:
         return None
     took = sorted(((int(end) - int(start)) / 1000, os.path.basename(out)) for start, end, _, out, _ in steps)[::-1]

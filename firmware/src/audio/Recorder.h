@@ -6,31 +6,31 @@
 #include "audio/AudioRenderer.h"
 
 // Takes sound into memory: the line input, or what the Drumboy plays. The audio interrupt calls block(); the main loop
-// does the rest. Only start() needs the audio held. A take in bars begins on the next bar line, ends on another, then
-// goes round with the song until kept or dropped: in place of what Folly plays when that is its source, else over it.
+// does the rest. Only start() needs the audio held. A take in bars runs from bar line to bar line, then goes round with
+// the song until kept or dropped: in place of what Folly plays when that is its source, else over it.
 namespace audio {
 
 class Recorder {
    public:
-    enum State : uint8_t { Idle, Armed, Capturing, Done };   // Armed: waiting for the threshold, or for the bar line
+    enum State : uint8_t { Idle, Armed, Capturing, Done };   // Armed: waiting for the threshold or the bar line
     enum Source : uint8_t { Line, Output };
     enum Channel : uint8_t { Both, Left, Right };
 
-    static constexpr int kPreRoll = 2205;   // 50 ms before the trigger stay in the take, for the start of the sound
+    static constexpr int kPreRoll = 2205;   // 50 ms, for the start of the sound
 
     struct Config {
         uint8_t source = Line, channel = Both;
         bool autoCapture = false;
-        float threshold = 0.05f;   // 0..1 of full scale
+        float threshold = 0.05f;   // of full scale
         // stop after this long below the threshold, and leave that silence out. 0: only REC or a full memory
         float stopSeconds = 0.0f;
-        uint8_t bars = 0;   // bars of the playing song (the three above don't apply). 0: not in bars
-        // samples from a bar line to its sound coming back in: out through the DAC and in again
+        uint8_t bars = 0;   // of the playing song (the three above don't apply). 0: not in bars
+        // samples from a bar line to its sound coming back in, through the DAC and the ADC
         uint8_t late = 0;
         uint32_t rate = 44100;
     };
 
-    // Main loop, with the audio held. `capacity`: frames of mono.
+    // Main loop, with the audio held. `capacity`: frames.
     void start(int16_t* buffer, uint32_t capacity, const Config& c);
     void stop();   // Armed: back to Idle. Capturing: Done with what there is
     void clear();
@@ -38,9 +38,9 @@ class Recorder {
     // audio is not held: during the turn the song is heard alone.
     void fromTheTop();
 
-    void setMonitor(float gain) { monitor_ = gain; }   // the line input to the outputs (0: not at all)
-    void setListening(bool on) { listening_ = on; }   // the meter runs
-    void setSource(uint8_t s) { source_ = s; }   // what the meter shows while nothing is taken
+    void setMonitor(float gain) { monitor_ = gain; }   // the line input to the outputs (0: off)
+    void setListening(bool on) { listening_ = on; }
+    void setSource(uint8_t s) { source_ = s; }   // for the meter while nothing is taken
 
     // Audio interrupt, after the block is rendered. `rx`: the codec's words, left then right. `left`, `right`: the
     // block going out.
@@ -59,7 +59,7 @@ class Recorder {
         const float p = peak_;
         peak_ = 0.0f;
         return p;
-    }   // the highest level since the last call
+    }   // the highest since the last call
     bool clipped() const { return clipped_; }
 
    private:

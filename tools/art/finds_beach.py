@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""FINDS' beach (gfx/pages/FindsBeach.cpp): the sampler's beach on another evening, with nothing on it, and the eight things that turn up there.
+"""FINDS' beach (gfx/pages/FindsBeach.cpp): the sampler's beach, empty, on another evening, and the eight things that
+turn up there.
 python3 finds_beach.py OUT.png CAST.png    writes both pictures and prints the page's tables
-
-The empty beach has to be a whole picture by itself. The things are lit by the sun's place in it (finds.py): a warm edge toward it, haze
-with the distance."""
+"""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
 from finds import *; import beach, chorus_sea
 
@@ -13,19 +12,19 @@ WOOD, RED, PALE = 0x54382c, 0xc85444, 0xe4d8d0
 def paint():
     p = beach.paint(whole=False); a = p.a; X = np.arange(W)
     SKY3, SKY4, FOAM, WET, SAND0, SAND1, SAND2, FAR, NEAR = 3, 4, 9, 10, 11, 12, 13, 14, 15
-    # the sun, half down, and its road over the water
+    # the sun, half down, and its road
     r = np.hypot(p.xx - 118, p.yy - 74); p.m((r < 16) & (p.yy < 74), SKY4); p.m((r < 11) & (p.yy < 74), FOAM)
     for k, w in enumerate((13, 9, 15, 8, 12, 7, 10, 5, 8, 4, 6, 3, 4)): p.rect(118 - w + (k * 5) % 4, 75 + k * 3, 118 + w - (k * 3) % 5, 76 + k * 3, SKY4 if k < 5 else SKY3)
-    # across the water, small and white, its window lit: the house that is in every place
+    # the small white house that is in every place, its window lit
     x = 46; p.rect(x - 14, 73, x + 20, 74, FAR); p.rect(x - 8, 72, x + 13, 73, FAR); p.rect(x, 66, x + 9, 73, FOAM); p.rect(x + 7, 66, x + 9, 73, 5); p.rect(x + 3, 68, x + 5, 71, SKY4)
     p.rect(x - 1, 65, x + 10, 66, 2); p.rect(x, 64, x + 9, 65, 2); p.rect(x + 1, 63, x + 8, 64, 2); p.rect(x + 6, 61, x + 8, 64, 2); p.rect(x + 1, 75, x + 8, 76, SKY4); p.rect(x + 3, 77, x + 7, 78, SKY3)
-    # a jetty from the dunes at the right, out over the shallows
+    # a jetty from the dunes at the right
     for x in (232, 250, 270, 292, 314):
         d = (x - 226) / 94; p.rect(x, 112, x + 2 + int(d * 2), 124 + int(d * 10), NEAR); p.rect(x - 1, 126 + int(d * 9), x + 4 + int(d * 2), 127 + int(d * 9), FOAM if x < 300 else SAND0)
     p.m(p.poly([(226, 108), (320, 112), (320, 121), (226, 112)]), SAND2); p.m(p.poly([(226, 112), (320, 121), (320, 123), (226, 113)]), NEAR)
     for x in range(230, 320, 7): p.rect(x, 109 + int((x - 226) * .04), x + 1, 113 + int((x - 226) * .085), NEAR)
     p.m(p.poly([(226, 108), (320, 112), (320, 113), (226, 109)]), SKY4)
-    # long shadows of the wind on the sand, a few
+    # long shadows of the wind on the sand
     p.m((p.yy >= 142) & ((a == SAND2) | ((a == SAND0) & (p.yy > 150))), SAND1)
     for x0, n, y in ((18, 40, 151), (120, 52, 154), (210, 38, 150), (262, 44, 157)): p.rect(x0, y, x0 + n, y + 1, SAND0)
     # dune grass, near and large, at both sides
@@ -39,14 +38,14 @@ def paint():
                 if 0 <= u < W and b - q >= 0: a[min(H - 1, b - q), u] = NEAR if i % 3 else FAR
     return p
 
-# ---- the things, each drawn in its place on the art grid
+# the things, each drawn in its place
 def lighthouse(s, k):
     x, b = 292, 67
     s.poly([(x - 2, b - 24), (x + 3, b - 24), (x + 4, b), (x - 3, b)], PALE); s.poly([(x + 2, b - 24), (x + 3, b - 24), (x + 4, b), (x + 2, b)], 0xb08c90); s.rect(x - 3, b - 18, 7, 4, 0xb84c40); s.rect(x - 3, b - 9, 7, 4, 0xb84c40)
     s.rect(x - 4, b - 26, 9, 2, 0x282440); s.poly([(x - 3, b - 30), (x + .5, b - 34), (x + 4, b - 30)], 0xb84c40); s.rect(x - 10, b - 5, 8, 6, 0x282440); s.poly([(x - 12, b - 5), (x - 6, b - 9), (x - 1, b - 5)], 0x4c3a66)
     s.lamp.rect(291, 37, 3, 4, 0xfff0c0); s.lamp.rect(285, 64, 2, 2, 0xf8cc80)
 def sailboat(s, k): s.put(half(grab(chorus_sea, (178, 5, 216, 37), 0xe8a878, 0xece0d8, 0xb84c40)), 62, 88)
-def jellyfish(s, k):   # one of the three; seen from the shore, a light under the surface
+def jellyfish(s, k):  # one of three: a light under the surface
     s = s.lamp; s.d.ellipse((46, 109, 58, 114), fill=s.c(0x80c8c0)); s.rect(48, 110, 7, 2, 0xd8f4e4)
     for j in (-1, 0, 1): s.rect(41 - j % 2, 111 + j * 2, 4, 1, 0x4c94a4)
 def buoy(s, k):

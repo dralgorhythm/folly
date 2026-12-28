@@ -1,7 +1,7 @@
-"""How loud a sound is in a song: the loudness (K-weighted, LUFS) of its role's phrase, alone on a lane, dry, through the whole instrument
-(tests/app/card_kit.cpp `level`, whose kPhrases are what each role plays). The one measure behind every preset's trim (card_levels.py,
-engine_presets.py), the card kits' levels (card_kits.py) and the pack samples' offsets (sample_pack.py). One hit's level, the measure before it, left presets of a role 7 to 15 dB apart
-in a song (audio review 2026-12-22, finding 3): it knew nothing of how long a sound lasts, its register or the ear."""
+"""How loud a sound is in a song: the loudness (K-weighted, LUFS) of its role's phrase, alone on a lane, dry, through
+the whole instrument (tests/app/card_kit.cpp `level`, kPhrases). Every preset's trim, the card kits' levels and the pack
+samples' offsets go by it.
+"""
 import os, statistics, sys
 from concurrent.futures import ThreadPoolExecutor
 
@@ -10,8 +10,8 @@ import kept, prs
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BENCH = os.environ.get("CARD_KIT", os.path.join(REPO, "tests", "build", "card_kit"))
 BANKS = os.path.join(REPO, "content", "data", "banks", "BANKS.NPK")
-LANES = 10   # core/Capacity.h: sounds the bench takes at a time
-SAME = 0.1   # dB between lanes: over it, the sound has chance in it
+LANES = 10  # core/Capacity.h: sounds the bench takes at a time
+SAME = 0.1  # dB between lanes: over it, the sound has chance in it
 
 
 def bench(lines):
@@ -23,8 +23,8 @@ def bench(lines):
 
 
 def level(sounds):
-    """{tag: LUFS} of sounds, the same whatever list they come in. The dice are a lane's, so a sound with chance in it is up to 5 dB louder on one
-    lane than on another: three lanes tell which those are, and the level of one is the middle of all ten. The rest play alike everywhere."""
+    """{tag: LUFS} of sounds, whatever list they come in. Three lanes tell which sounds have chance in them (each
+    lane has its own dice), and those take the middle of all ten."""
     first = [measure(sounds, shift) for shift in range(3)]
     seen = {s["tag"]: [m[s["tag"]] for m in first] for s in sounds}
     dicey = [s for s in sounds if max(seen[s["tag"]]) - min(seen[s["tag"]]) > SAME]
@@ -35,8 +35,8 @@ def level(sounds):
 
 
 def places(sounds, takes=9):
-    """{tag: (bright, length)} of sounds, 1 to 255 (tests/app/Place.h), the same whatever list they come in: each alone on the first lane, and one
-    that plays a sample in grains, whose dice move it, the middle of `takes` lanes."""
+    """{tag: (bright, length)} of sounds, 1 to 255 (tests/app/Place.h): each alone on the first lane, and one that plays
+    in grains the middle of `takes` lanes."""
     seen = {}
     for shift in range(takes):
         for t, v in measure([s for s in sounds if shift == 0 or s["unit"] in prs.SAMPLE_ENGINES], shift, {s["tag"]: 0 for s in sounds}, "place").items():
@@ -45,8 +45,8 @@ def places(sounds, takes=9):
 
 
 def loud(sounds, takes=9):
-    """{tag: (LOUD, dB)} of sounds: COLOUR's LOUD (engines/ColourParams.h), how loud each runs into DRIVE, and how far off DRIVE's level match still is
-    with it at its worst. As places(): one that plays in grains is the middle of `takes` lanes."""
+    """{tag: (LOUD, dB)} of sounds: COLOUR's LOUD (engines/ColourParams.h), and how far off DRIVE's level match is with
+    it at its worst. Grains as in places()."""
     seen = {}
     for shift in range(takes):
         for t, v in measure([s for s in sounds if shift == 0 or s["unit"] in prs.SAMPLE_ENGINES], shift, {s["tag"]: 0 for s in sounds}, "loud").items():
@@ -55,9 +55,10 @@ def loud(sounds, takes=9):
 
 
 def measure(sounds, shift=0, place=None, what="level", starter=0):
-    """{tag: LUFS} (or with "place": (bright, length); with "loud": (LOUD, dB off), on what each lane plays in the Starter of card number `starter`; with "note": (tune dB, low %), tools/sound_notes.py) of sounds, each on one lane, `shift` lanes on from its place in the list (or from place[tag]): dicts of tag, unit, role (a number
-    of app/Roles.h), voices, trim (0.1 dB), values, colour, and files (what it plays: [(lasting name, path)], the first one its sample) with
-    set (its sampler pages' knobs: {"PAGE\\tKNOB": word})."""
+    """{tag: LUFS} of sounds, each on one lane, `shift` lanes on from its place in the list (or from place[tag]). A
+    sound is a dict of tag, unit, role (a number of app/Roles.h), voices, trim (0.1 dB), values, colour, and optional
+    files ([(lasting name, path)], the first one its sample) with set (its sampler pages' knobs: {"PAGE\\tKNOB": word}).
+    `what`: "place" gives (bright, length); "loud" (LOUD, dB off), on what each lane of card `starter`'s song plays; "note" (tune dB, low %), for tools/sound_notes.py."""
     kits = []   # {lane: sound}
     for i, s in enumerate(sounds):
         lane = ((place[s["tag"]] if place else i) + shift) % LANES
@@ -65,7 +66,7 @@ def measure(sounds, shift=0, place=None, what="level", starter=0):
         if k is None:
             kits.append(k := {})
         k[lane] = s
-    kits = [dict(sorted(k.items())) for k in kits]   # (the bench says each lane's level in order)
+    kits = [dict(sorted(k.items())) for k in kits]  # the bench says each lane's level in order
 
     def kit(part):
         files = sorted({f for s in part.values() for f in s.get("files", [])})

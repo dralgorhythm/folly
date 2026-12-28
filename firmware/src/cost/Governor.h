@@ -2,22 +2,17 @@
 #define __COST_GOVERNOR_H
 
 // Decides when to climb or descend the degrade ladder, from each audio block's load (cycles used / available).
-//
-//   panic      a block this heavy, or one the caller sees coming, climbs at once, even while settling; then it waits
-//   `panicHoldBlocks`.
-//              Without a block made ahead, one is late from about 93%: the interrupt can start 50 us late
+//   panic      a block this heavy, or one the caller sees coming, climbs at once, even while settling; then it
+//              waits `panicHoldBlocks`. Without a block made ahead, one is late from about 93%
 //   enter      smoothed load at or above this for `enterBlocks` -> climb a step
 //   exit       smoothed load at or below this for `exitBlocks` -> descend a step
 //   steady     a second reading for enter and exit alone (audio/AheadLoad.h)
 //   settle     blocks to ignore after a change, so the smoothed load shows the new level
-//   peakExit   a descent must also fit under this at the recent peak plus what the step gives back: onset blocks can
-//   peak near panic while the
-//              smoothed load sits under exit
-//   roomy      under this too, descend after `roomyBlocks` instead, or one heavy bar thins a song for 40 s and more
-//   backoff    a panic within exitBlocks of a descent doubles the wait before the next (up to 2^maxBackoff); a descent
-//   that holds clears it
-// A block is 32 samples = 0.73 ms: climb after ~47 ms, descend after ~1 s (~1/8 s with clear room).
-// The thresholds are guesses until measured on the board.
+//   peakExit   a descent must also fit under this at the recent peak plus what the step gives back
+//   roomy      under this, descend after `roomyBlocks`, so one heavy bar doesn't thin a song for long
+//   backoff    a panic within exitBlocks of a descent doubles the next wait (up to 2^maxBackoff); a descent
+//              that holds clears it
+//   A block is 32 samples = 0.73 ms: climb after ~47 ms, descend after ~1 s (~1/8 s with clear room).
 namespace cost {
 
 struct GovernorConfig {
@@ -33,7 +28,7 @@ struct GovernorConfig {
     float peakExit = 0.85f;
     float roomy = 0.70f;
     int roomyBlocks = 175;
-    float peakDecay = 1.0f / 32768.0f;   // per block: 0.1 in ~2.4 s, so a bar's worst onset is still remembered
+    float peakDecay = 1.0f / 32768.0f;   // per block: 0.1 in ~2.4 s, so a bar's worst onset is remembered
     int maxBackoff = 4;   // up to 16 x exitBlocks (~16 s)
 };
 
@@ -41,10 +36,10 @@ class Governor {
    public:
     explicit Governor(const GovernorConfig& c = GovernorConfig()) : c_(c) {}
 
-    // Once per audio block. `giveBack`: the load share one descent adds back (0 if unknown). `ahead`: the load the
-    // caller sees coming. `panicSteps`: rungs a panic climbs at once, at most panicHoldBlocks of them voice rungs: one
-    // lands a block (audio/EngineLanes.h trimOne), so all show in the load before the next panic is judged. panicMost
-    // bounds what one outlier block costs: that many descents, a second each.
+    // Once per audio block. `giveBack`: the load one descent adds back (0 if unknown). `ahead`: the load the caller
+    // sees coming. `panicSteps`: rungs a panic climbs at once, at most panicHoldBlocks of them voice rungs: one lands a
+    // block (audio/EngineLanes.h trimOne), so all show in the load before the next panic. panicMost bounds what one
+    // outlier block costs.
     int update(float load, int maxLevel, float giveBack = 0.0f, int panicSteps = 1, float ahead = 0.0f,
                float steady = 0.0f) {
         ema_ += ((steady > load ? steady : load) - ema_) * c_.smoothing;
@@ -54,7 +49,7 @@ class Governor {
         if (level_ > maxLevel) level_ = maxLevel;
         if (panicHold_ > 0) --panicHold_;
         else if (load >= c_.panic || ahead >= c_.panic) {
-            // the descent just taken did not fit
+            // the last descent did not fit
             if (sinceDescend_ < c_.exitBlocks && backoff_ < c_.maxBackoff) ++backoff_;
             sinceDescend_ = c_.exitBlocks;
             climb(maxLevel, panicSteps < c_.panicMost ? panicSteps : c_.panicMost);

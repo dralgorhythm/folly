@@ -8,7 +8,7 @@
 
 namespace core {
 
-// lowbias32 (C. Wellons' hash-prospector): a full-avalanche 32-bit integer mixer
+// lowbias32 (C. Wellons' hash-prospector)
 constexpr uint32_t mix32(uint32_t x) {
     x ^= x >> 16;
     x *= 0x7feb352dU;
@@ -24,25 +24,25 @@ constexpr uint32_t rnd(uint32_t seed, uint8_t lane, Tick tick, uint8_t purpose) 
     return mix32(h ^ (static_cast<uint32_t>(lane) << 8 | purpose));
 }
 
-// The k-th draw of one decision point that draws more than once. nth(r, 0) is r.
+// The k-th draw of a decision point that draws more than once. nth(r, 0) is r.
 constexpr uint32_t nth(uint32_t r, uint32_t k) { return k ? mix32(r ^ k * 0x9e3779b9U) : r; }
 
 // One name per use, so two decisions on the same lane and tick never share dice. Append only, never reused: `constexpr
 // uint8_t Name = N;`, N above every value before it (tests/core/check_ids.py). 0 is for tests.
 namespace purpose {
 constexpr uint8_t Probability = 1;   // a step's PROB
-constexpr uint8_t Arp = 2;   // an arpeggio's RANDOM order; the k-th note's draw is nth(.., k)
-constexpr uint8_t SliceRandom = 3;   // a sampler step plays another slice (SLC RANDOM)
+constexpr uint8_t Arp = 2;   // RANDOM order; the k-th note's draw is nth(.., k)
+constexpr uint8_t SliceRandom = 3;   // a step plays another slice (SLC RANDOM)
 constexpr uint8_t SliceChoice = 4;   // which slice
 constexpr uint8_t SliceRev = 5;   // it plays backwards (SLC RND REV)
-constexpr uint8_t DriftLevel = 6;   // a hit's DRIFT level offset
-constexpr uint8_t DriftPitch = 7;   // its pitch offset (NoteEvent::detune)
-constexpr uint8_t DriftTone = 8;   // its tone offset (COLOUR's filter)
+constexpr uint8_t DriftLevel = 6;   // level offset
+constexpr uint8_t DriftPitch = 7;   // NoteEvent::detune
+constexpr uint8_t DriftTone = 8;   // COLOUR's filter
 constexpr uint8_t Stray = 9;   // a note lands one notch off the harmony; nth(.., 1) picks up or down
-// a progression slot plays its close relative (Ground WANDER); drawn on lane cap::kLanes
+// a progression slot plays its close relative; drawn on lane cap::kLanes
 constexpr uint8_t Wander = 10;
-constexpr uint8_t DriftStart = 11;   // how far into its region a sampler hit begins
-constexpr uint8_t Scatter = 12;   // how far off POSITION a struck or plucked hit lands
+constexpr uint8_t DriftStart = 11;   // into its region, where a sampler hit begins
+constexpr uint8_t Scatter = 12;   // off POSITION, a struck or plucked hit
 }   // namespace purpose
 
 // r mapped onto 0..n-1 without division (Lemire). A probability: below(r, 100) < percent.

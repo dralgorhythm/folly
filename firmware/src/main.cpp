@@ -73,9 +73,9 @@ board::Lcd lcd;
 gfx::Canvas* canvas = nullptr;
 audio::WaveBanks* cardBanks = nullptr;
 audio::Recorder recorder;
-// In SDRAM, so a kit swap never reads the card.
+// In SDRAM: a kit swap never reads the card.
 app::KitBank gKits;
-// The sounds the project's lanes can scroll to: refilled in the main loop when its kit or its lanes' roles change.
+// The sounds the project's lanes can scroll to, refilled in the main loop.
 app::HotSet gHot;
 // The factory's phrases, then the card's in the project's key and scale, in SDRAM.
 app::PhraseBank gPhrases;
@@ -105,18 +105,15 @@ static board::CrashRecord gCrash;
 static app::KitAlts gAlts;   // what gHot is filled from
 constexpr uint32_t kDiagAfterMs = 4000;   // after a STOP, and after the work is kept (Ui::kKeepMs), never in its way
 // The most time one main-loop pass gives the display, in us (at least one 20-row strip; 0: a whole frame), as a full
-// redraw (52-80 ms) would hold the keys and knobs. At 4 ms passes run 6-8 ms. A variable: a board session sets it per
-// run.
+// redraw (52-80 ms) would hold the keys and knobs. A board session sets it per run.
 uint32_t gLcdPassUs = 4000;
-// A longer picture goes as several of at most about this long (Lcd::pictureUs). Longer than the 33 ms between two: a
-// moving wave made of strips of two pictures looks torn, one picture that comes 10 ms late doesn't. What is cut is
-// another World's whole scene.
+// A longer picture goes as several of at most about this long (Lcd::pictureUs). Longer than the 33 ms between two, as
+// strips of two pictures make a moving wave look torn.
 constexpr uint32_t kPictureUs = 42000;
 alignas(8) static uint8_t frameArena[gfx::kFrameArenaBytes];   // one frame's display list
 
-// The moon's phase comes from what RAM_D3 powered up with: not cleared at start, and stepped so a reset shows another
-// moon. A stone lights at each step of the start-up.
-constexpr int kBootNoiseWords = 4;   // 16 bytes of power-up noise are plenty for a phase byte
+// The moon's phase comes from what RAM_D3 powered up with: never cleared, and stepped so a reset shows another moon.
+constexpr int kBootNoiseWords = 4;
 __attribute__((section(".RAM_D3"))) static uint32_t gBootNoise[kBootNoiseWords];
 static gfx::SplashState gSplash;
 static void splashBegin() {
@@ -124,7 +121,7 @@ static void splashBegin() {
     for (uint32_t w : gBootNoise) h = (h ^ w) * 16777619u;
     gBootNoise[0] += h | 1;
     gSplash.phase = gfx::splash::phaseFrom(h);
-    gSplash.lit = gfx::splash::kStoneCount - 6;   // one more at each splashStep below, six of them
+    gSplash.lit = gfx::splash::kStoneCount - 6;
     gfx::drawSplash(*canvas, gSplash);
     lcd.present(*canvas);
 }
@@ -133,7 +130,7 @@ static void splashStep() {
     if (gSplash.lit >= gfx::splash::kStoneCount) return;
     ++gSplash.lit;
     gfx::drawSplash(*canvas, gSplash);
-    lcd.present(*canvas);   // only the lit stone's tiles go
+    lcd.present(*canvas);
 }
 
 // What a load or a render wants later must be taken here: the samples' cache takes all that is left of the SDRAM.
@@ -152,7 +149,7 @@ static void takeMemory() {
 
 // A piece of the check the first write needs, from the first picture on.
 static void checkCardPiece() {
-    if (gRun || board::card.reading()) return;   // a session's run measures; a sample somebody waits for goes first
+    if (gRun || board::card.reading()) return;
     static bool going = false;
     const uint32_t t0 = perf::cycles();
     const bool more = board::card.checkSome();
@@ -161,7 +158,6 @@ static void checkCardPiece() {
     going = more;
 }
 
-// Timed by itself (NEMDIAG's preset_index_ms), so that keep_pass_ms_max is the song's.
 static void indexWritten(uint32_t from) {
     gKeep.indexInPass = HAL_GetTick() - from;
     if (gKeep.indexInPass > gKeep.indexMs) gKeep.indexMs = gKeep.indexInPass;
@@ -212,7 +208,7 @@ static void samplesLeftOut(int told) {
         if (m.a > 0) ui->toasts().then(m, true);
 }
 
-// Once nothing plays or is read or taken: it takes a start's time, on a full card some 0.1 s.
+// Once nothing plays or is read or taken: on a full card it takes some 0.1 s.
 static void newSamples() {
     if (!gNewSamples || transport.playing || rendering || recording() || board::card.reading()) return;
     gNewSamples = false;
@@ -235,8 +231,8 @@ void device::workKept() {
 // One piece a pass while it plays; at a stop as many as start within 10 ms: the player may pull the plug.
 static void keepPiece() {
     using Keep = board::Card::Keep;
-    if (board::card.reading()) return;   // a sample somebody waits for goes first
-    const bool left = board::card.leftGoes();   // not the work: how it goes is leftEnds'
+    if (board::card.reading()) return;
+    const bool left = board::card.leftGoes();
     const uint32_t t0 = HAL_GetTick();
     Keep k;
     const uint8_t step = board::card.keepStep();
@@ -255,13 +251,13 @@ static void keepPiece() {
 }
 
 // Faults that would last until power-on (board/Recovery.h): call every pass. The keys and LEDs look after their own
-// chips when used; the codec and the audio transfer have no such moment.
+// chips when used.
 static void recoveryService(uint32_t now) {
 #if DBOY_RECOVERY_DRILL
     board::recoveryDrill(now);
 #endif
     static uint32_t codecAt = 0;
-    if (dac.initReadbackMismatch == 0xFFFF && now - codecAt >= 1000) {   // its set-up did not get through
+    if (dac.initReadbackMismatch == 0xFFFF && now - codecAt >= 1000) {
         codecAt = now;
         dac.initialize();
         if (dac.initReadbackMismatch != 0xFFFF) ++board::recoveryStats.codec;
@@ -272,9 +268,8 @@ static void recoveryService(uint32_t now) {
         board::restartAudio();
 }
 
-// The bootloader jumps here with its interrupts enabled, the encoders' and keypads' EXTI lines among them. One without
-// a handler ends in Default_Handler: the first knob turn would freeze the board. What we use is enabled again by its
-// own set-up.
+// The bootloader jumps here with its interrupts enabled, the encoders' and keypads' EXTI lines among them; one without
+// a handler would freeze the board. What we use is enabled again by its own set-up.
 static void dropBootloaderIrqs() {
     for (volatile uint32_t& r : NVIC->ICER) r = 0xFFFFFFFFu;
     // lines 0 to 15, the pins: HAL_GPIO_Init leaves a line alone when its pin is a plain input
@@ -302,11 +297,11 @@ int main() {
 
     SCB->CPACR |= ((3UL << 10 * 2) | (3UL << 11 * 2));   // FPU on
     __set_FPSCR(__get_FPSCR() | (1 << 24) | (1 << 25));   // flush-to-zero + default NaN
-    // a handler's FP context starts from FPDSCR, not main's FPSCR: without this the audio render runs with denormals on
+    // a handler's FP context starts from FPDSCR: without this the audio render runs with denormals on
     FPU->FPDSCR |= FPU_FPDSCR_FZ_Msk | FPU_FPDSCR_DN_Msk;
     __enable_irq();
 
-    SystemClock_Config();   // a board session may ask for another clock
+    SystemClock_Config();
     PeriphCommonClock_Config();
 
     gCrash = board::crashBegin();   // the watchdog is on from here
@@ -316,7 +311,7 @@ int main() {
 #if DBOY_SDRAM_TEST
     if (!board::kBoardSessions || board::sessionMemoryTest()) board::sdramTest();   // a session says when
 #endif
-    lcd.begin();   // its first wait, 250 ms, goes by while this unpacks (0.47 ms a KB)
+    lcd.begin();   // its first wait, 250 ms, goes by while this unpacks
     memory::unpack();   // nothing before here may use a text, a page or a scene
     startAndLoop();
 }
@@ -335,7 +330,7 @@ int main() {
         [] {
             board::input.init();
             board::leds.init();
-        },   // in what the unpacking left of the first one
+        },
         [] {
             samples = new app::SampleLib;
             takeMemory();
@@ -358,7 +353,7 @@ int main() {
     static gfx::Canvas frame(frameArena, sizeof(frameArena));
     canvas = &frame;
     lcd.pictureUs = kPictureUs;
-    splashBegin();   // until the first frame: the rest of the start-up runs on behind it
+    splashBegin();
     bootAt("picture");
     board::card.indexSamples(*samples);
     bootAt("samples");
@@ -381,10 +376,9 @@ int main() {
     transport.kit.staged = new app::Kit;   // waits for its bar line (app/KitSwap.h)
     transport.song.other = new app::Project;   // waits for its bar line, then the one that left (app/SongSwap.h)
     transport.songKit.feeds = true;   // board/SampleFeed.cpp reads a slot kit's samples before it lands
-    transport.songKit.home = new app::Kit;   // the player's own sounds while the song plays on another kit
+    transport.songKit.home = new app::Kit;
     if (cardOk) board::beginKits();
 
-    // 64 bytes a preset, in SDRAM; its file is read when it is previewed or loaded.
     app::presetsInit(new app::PresetInfo[app::kPresetCap], app::kPresetCap);
     app::PresetOpen presets;
     if (cardOk) { presets = app::presetsOpen(board::card.presets()); }
@@ -459,7 +453,7 @@ int main() {
     instrument.setControlOut(&midiControlQueue);
     instrument.setClockInput(true);
 #if DBOY_AUDIO_AHEAD
-    // A block's messages and sync leave when it begins to play: when it is rendered moves with the load.
+    // A block's messages and sync leave when it begins to play, not when it is rendered.
     midi::holdOut();
     instrument.setSyncPins([] { return (SYNC_IN_PULSE_GPIO_Port->IDR & SYNC_IN_PULSE_Pin) != 0; },
                            [](bool pulse) { gSync = pulse; });
@@ -526,7 +520,7 @@ int main() {
         const uint32_t now = HAL_GetTick();
         const uint32_t keepMs = now - passFrom - gKeep.indexInPass;
         if (gKeep.inPass && keepMs > gKeep.maxPassMs) gKeep.maxPassMs = keepMs;
-        if (gKeep.inPlayPass || gKeep.songInPass) {   // a load's own time is not the keep's
+        if (gKeep.inPlayPass || gKeep.songInPass) {
             uint32_t& most = gKeep.songInPass ? gKeep.songPassMaxMs : gKeep.playPassMaxMs;
             if (now - passFrom > most) most = now - passFrom;
         }
@@ -546,7 +540,6 @@ int main() {
         // it reads its slot through the scratch project: not under a song being kept
         if (!board::card.packing()) board::soakStep(*project, *scratchProject, *samples);
         memcpy(board::debugMail.soak, &board::soakStatus, sizeof(board::soakStatus));
-        // the card test ended (a session's block has its result already)
         if (wasSoaking && !board::soakStatus.running && !gRun) board::writeDiagFile(now, presentMaxUs);
         wasSoaking = board::soakStatus.running != 0;
 #endif
@@ -555,11 +548,10 @@ int main() {
         DBOY_PASS_DID("input");
         if (board::card.poll()) cardStartedAgain();
         if (const app::Toast n = board::card.news(); n != app::Toast::None) {
-            if (n == app::Toast::WorkSetAside) ui->refreshCard();   // a slot has a song it did not have
+            if (n == app::Toast::WorkSetAside) ui->refreshCard();
             ui->cardNews(n);
         }
         newSamples();
-        // pulled: nothing to offer any more
         if (app::presetLibraryOpen() && !board::card.mounted()) app::presetsForget();
         {   // HARMONY held: the keyboard's notes are chords on every channel (app/ChordKeys.h)
             app::NoteSet down;
@@ -577,7 +569,7 @@ int main() {
         board::dimmer.keep(now, transport.playing || rendering);
         gHot.step(*project, gAlts);   // one preset file a pass
         instrument.setLivePart(ui->part());   // a MIDI channel no lane uses plays the part on screen
-        instrument.watch();   // what the pass turned, told to the audio interrupt
+        instrument.watch();
         instrument.prebuild();   // the next step's locked patches, out of the audio interrupt
         if (instrument.fxFault()) instrument.clearFx();   // an effect went non-finite: empty its lines
         DBOY_PASS_DID("sounds");
@@ -609,7 +601,6 @@ int main() {
             }
             // a long render ends with a message; a show is there to be seen
             if (ui->exporting() || ui->showing()) activity = now;
-            // its frames are what it counts
             if (board::kBoardSessions && gRun && !(gRun->load & board::LoadByHand)) activity = now;
             const uint32_t last = board::input.activityMs() > activity ? board::input.activityMs() : activity;
             if (!dark && now - last >= (uint32_t)SCREENSAVER_MS) {
@@ -638,14 +629,13 @@ int main() {
             ui->settle();   // drawing never settles: the pattern may have switched since the last input
             lcd.drawing();
             gfx::drawScreen(*canvas, *ui);
-            lcd.start(*canvas);   // its first strips go on the next pass: a key waits for the one or the other
+            lcd.start(*canvas);
         }
         DBOY_PASS_DID("screen");
         if (frameOut && lcd.lastPresentUs > presentMaxUs) presentMaxUs = lcd.lastPresentUs;
         if (board::sessionActive()) board::sessionService(now, presentMaxUs);   // it writes its own blocks
         else if (transport.playing) diagAt = 0;
         else if (wasPlaying) diagAt = (now + kDiagAfterMs) | 1u;
-        // after a STOP
         else if (diagAt && (int32_t)(now - diagAt) >= 0) {
             diagAt = 0;
             board::writeDiagFile(now, presentMaxUs);
@@ -670,7 +660,7 @@ int main() {
 
 /* I2S DMA interrupts: half transfer renders the first block, complete transfer the second. */
 #if DBOY_DEBUG_HOOK
-// In the audio interrupt, after every block, so a script reads the true load even when overloaded audio starves the
+// In the audio interrupt, after every block: a script then reads the true load even when overloaded audio starves the
 // main loop (board/DebugHook.h).
 static inline void publishIsrCounters() {
     board::DebugMailbox& m = board::debugMail;
@@ -688,12 +678,11 @@ static inline void publishIsrCounters() {
 #define PUBLISH_ISR_COUNTERS() ((void)0)
 #endif
 
-// The cumulative FP exception flags (IDC bit 7, IXC UFC OFC DZC IOC bits 4:0) are sticky: cleared before the render,
-// isr_fpscr reports only what one block raised (UFC/IXC expected, IOC/OFC/DZC a finding).
+// The FP exception flags (IDC bit 7, IXC UFC OFC DZC IOC bits 4:0) are sticky: cleared before the render, isr_fpscr
+// reports only what one block raised (UFC/IXC expected, IOC/OFC/DZC a finding).
 static inline void clearFpFlags() { __set_FPSCR(__get_FPSCR() & ~0x9Fu); }
 
 #if DBOY_AUDIO_AHEAD   // the DMA's interrupt only hands a block over; the render has one of its own
-                       // (AudioEngine::startAhead)
 void HAL_I2SEx_TxRxHalfCpltCallback(I2S_HandleTypeDef* hi2s) {
     if (hi2s->Instance == SPI3) audioEngine.onBlock(0);
 }

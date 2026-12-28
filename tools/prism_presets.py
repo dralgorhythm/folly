@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""PRISM's own card presets (N-C4 #367): content/prism/*.PRS, version 2 files, made from the table below.
+"""PRISM's own card presets: content/prism/*.PRS, version 2 files, made from the tables below.
 
   prism_presets.py            write content/prism/ (its .PRS files are replaced)
-  prism_presets.py --check    fail when content/prism/ is not what the table makes (tools/check_all.sh)
+  prism_presets.py --check    fail when content/prism/ is not what the tables make
 
-The sound brief is the palette in instrument-design.md 16.11 (Dust / Haunt / Glitch): PRISM takes the Glitch basses, supersaws and stabs, the Haunt
-leads, pads and breath, and the whimsy (CHIP, toy additive). Ids 800-879, in the order of the tables: only append. Values are PRISM's own units (engines/Prism.h), by ParamDef index; a
-value the firmware finds out of range is brought into it on load. A row of LATER names the knobs it sets (the rest rest at their defaults, read from
-engines/Prism.cpp), so it reaches the second filter, the grit and the rest that PRESETS' 24 columns stop short of. The four LFO values are the sound's own
-movement: the file holds it as a mover (lfo_mover), for PRISM has no LFO of its own. Sends are DELAY, REVERB, CHORUS (COLOUR takes DELAY and REVERB from them).
+Ids are 800-879 in the order of the tables: only append. Values are in PRISM's own units (engines/Prism.h). A row of
+LATER names the knobs it sets, the rest at their defaults (engines/Prism.cpp), so it reaches the knobs PRESETS' 24
+columns lack. PRISM has no LFO of its own: the file holds the four LFO values as a mover (lfo_mover). Sends are DELAY,
+REVERB, CHORUS (COLOUR takes DELAY and REVERB from them).
 """
 import os, re, sys
 
@@ -30,7 +29,6 @@ BASS, CHORD, LEAD, PAD = (prs.ROLES.index(r) for r in ("BASS", "CHORD", "LEAD", 
 # name, role, voices, sends (delay, reverb, chorus), then the 24 values in Prism.h's order:
 #   MODEL SHAPE TIMB MORPH SUB NOISE TUNE VELT | CUT RESO FTYPE FENV FDEC KEYT DRIVE VELC | ATK DEC SUS REL | RATE DEP DEST SHAPE
 PRESETS = [
-    # ---- BASS: Glitch pressure and Dust weight
     ("Blown Saw Bass",  BASS, 1, (0, 0, 0),   (VA,        333,  300,    0, 500,   0, 360,   0,  420, 450, LADDER, 550,  260, 300, 700, 200,    0,  600,  700,  120,  500,   0, PITCH,  SINE)),
     ("Sync Growl",      BASS, 1, (0, 0, 0),   (VA,        333,  150,  450, 300,   0, 360,   0,  500, 400, LP,     300,  300, 300, 500, 200,    0,  500,  600,  100,   50, 300, MORPH,  TRI)),
     ("Pump Square",     BASS, 1, (0, 0, 0),   (VA,        667,    0,    0, 400,   0, 360,   0,  380, 600, LADDER, 450,  180, 400, 400, 300,    0,  300,  500,   90,  500,   0, PITCH,  SINE)),
@@ -41,7 +39,6 @@ PRESETS = [
     ("Acid Hollow",     BASS, 1, (25, 0, 0),  (PWM,       600,  200,    0,   0,   0, 480,   0,  380, 800, LADDER, 650,  220, 400, 300, 500,    0,  300,  300,   80,  500,   0, PITCH,  SINE)),
     ("Toy Box Bass",    BASS, 1, (0, 15, 0),  (ADDITIVE,  100,  300,  200,   0,   0, 480,   0,  700,   0, LP,       0,  400, 300,   0, 300,    1,  450,    0,  150,  500,   0, PITCH,  SINE)),
     ("Throat Bass",     BASS, 1, (0, 10, 0),  (FORMANT,   750,  300,  100, 500,   0, 360,   0,  600, 200, LP,     200,  300, 300, 300, 300,    2,  600,  700,  150,  500,   0, PITCH,  SINE)),
-    # ---- LEAD: the one haunting line, and the glitch hooks
     ("Ondes Line",      LEAD, 1, (30, 45, 0), (FOLD,        0,   80,    0,   0,   0, 600,   0,  750,   0, LP,       0,  400, 500,   0,   0,   40,  800,  900,  500,  520, 120, PITCH,  SINE)),
     ("Lonely Sine",     LEAD, 1, (35, 55, 0), (FOLD,        0,    0,    0,   0,   0, 720,   0,  900,   0, LP,       0,  400, 500,   0,   0,   15, 1000,  850,  700,  480,  80, PITCH,  SINE)),
     ("Hyper Hook",      LEAD, 2, (25, 30, 0), (SUPERSAW,  500,  700,  400,   0,   0, 600, 200,  720, 250, LP,     300,  300, 400, 250, 300,    2,  500,  700,  220,  500,   0, PITCH,  SINE)),
@@ -51,7 +48,6 @@ PRESETS = [
     ("Folded Siren",    LEAD, 1, (25, 30, 0), (FOLD,      500,  650,  300,   0,   0, 600, 300,  820, 150, LP,     200,  300, 500, 200, 300,    2,  600,  700,  200,   25, 500, TIMBRE, TRI)),
     ("Vowel Lead",      LEAD, 1, (20, 50, 0), (FORMANT,   200,  650,   50,   0,   0, 720,   0,  900,   0, LP,       0,  400, 500,   0, 300,   20,  800,  800,  400,   30, 600, TIMBRE, SINE)),
     ("Pulse Melodica",  LEAD, 1, (30, 35, 0), (PWM,       300,  150,    0,   0,  60, 600,   0,  680, 100, LP,     150,  300, 600,   0, 200,   25,  600,  800,  180,  500,  60, PITCH,  SINE)),
-    # ---- PAD: breath, fog and glass behind the plate
     ("Breath Choir",    PAD,  4, (0, 70, 0),  (FORMANT,   100,  500,  400,   0,   0, 600,   0,  780, 100, LP,       0,  400, 300,   0,   0,  600, 2000,  800, 1500,   30, 300, MORPH,  SINE)),
     ("Fog Glass",       PAD,  4, (0, 75, 0),  (WAVETABLE, 150,  400,  500,   0,   0, 600,   0,  760,   0, LP,       0,  400, 300,   0,   0,  900, 3000,  700, 2500,   15, 500, TIMBRE, SINE)),
     ("Warm Strings",    PAD,  4, (0, 60, 40), (PWM,       200,  300,  900,   0,   0, 600,   0,  620, 100, LP,     100, 1500, 400,   0, 100,  400, 2000,  850, 1400,  500,   0, PITCH,  SINE)),
@@ -61,7 +57,6 @@ PRESETS = [
     ("Tape Drone",      PAD,  4, (20, 50, 0), (VA,        150,  600,    0,   0,  80, 480,   0,  520, 200, LP,       0,  400, 300,   0, 100, 1200, 4000,  900, 3000,    8, 400, CUTOFF, SINE)),
     ("Frost Fold",      PAD,  4, (0, 70, 0),  (FOLD,      100,  300,  200,   0,   0, 600,   0,  700, 200, LP,       0,  400, 400,   0,   0, 1000, 3000,  700, 2000,   12, 500, TIMBRE, TRI)),
     ("Low Hum Pad",     PAD,  3, (0, 55, 20), (ADDITIVE,  200,  200,  500, 300,   0, 480,   0,  600,   0, LP,       0,  400, 300,   0,   0,  700, 2500,  900, 2200,  500,   0, PITCH,  SINE)),
-    # ---- CHORD: stabs, skanks and arps
     ("Filter Stab",     CHORD, 4, (20, 25, 0), (VA,       333,  500,    0,   0,   0, 600,   0,  480, 400, LP,     500,  180, 400, 300, 400,    0,  350,    0,  150,  500,   0, PITCH,  SINE)),
     ("Offbeat Skank",   CHORD, 4, (45, 20, 0), (PWM,      500,    0,  600,   0,   0, 600,   0,  600, 250, BP,     300,  120, 300,   0, 200,    0,  180,    0,  100,  500,   0, PITCH,  SINE)),
     ("Warehouse Organ Stab", CHORD, 3, (25, 25, 0), (ADDITIVE, 550,  900,  300,   0,   0, 600,   0,  850,   0, LP,       0,  400, 300,   0,   0,    0,  400,    0,  150,  500,   0, PITCH,  SINE)),
@@ -72,7 +67,7 @@ PRESETS = [
     ("Digital Shard",   CHORD, 4, (35, 25, 0), (WAVETABLE, 850, 300,  700,   0,   0, 600,   0,  800, 300, LP,     300,  150, 400, 200, 450,    0,  300,    0,  120,  500,   0, PITCH,  SINE)),
 ]
 
-# name, role, voices, sends, {knob: value, a list's by its word}: what the pages past the first ones do, one thing each
+# name, role, voices, sends, {knob: value, a list's by its word}
 LATER = [
     ("Two Throats",      LEAD,  1, (25, 35, 0),  {"MODEL": "VA", "SHAPE": 333, "TIMBRE": 250, "TUNE": 600, "CUTOFF": 380, "RESO": 750, "FTYPE": "BP", "F ENV": 0, "SUSTAIN": 800, "ATTACK": 30,
                                                   "F2 TYPE": "BP", "F2 CUT": 230, "F2 RESO": 750, "F2 ROUTE": "PARALLEL", "F2 BAL": 350, "LFO RATE": 60, "LFO DEPTH": 350, "LFO DEST": "CUTOFF"}),
@@ -132,7 +127,8 @@ LATER = [
 
 
 def knobs():
-    """[(name, default, {word: value})] of PRISM's knobs, from the firmware's own table (a default given by name is its list's first word)."""
+    """[(name, default, {word: value})] of PRISM's knobs, from the firmware's table (a default given by name is its
+    list's first word)."""
     text = registry.flat(os.path.join(ROOT, "firmware/src/engines/Prism.cpp"))
     lists = {n: re.findall(r'"([^"]+)"', body) for n, body in re.findall(r"const char\* const (k\w+)\[\w*\] =\{([^}]*)\}", text)}
     table = text[text.index("constexpr ParamDef kParamDefs"):]
@@ -150,15 +146,17 @@ def values(name, sets):
 
 
 def lfo_mover(v):
-    """The mover (prs.MOVER's names) that does what the LFO values of `v` ask for, from each note's start; None: no depth."""
+    """The mover (prs.MOVER's names) for the LFO values of `v`, from each note's start; None: no depth."""
     rate, depth, dest, shape = v[20:24]
     if not depth:
         return None
-    # at full: two semitones (PITCH takes its depth squared, an octave at the end), half of TIMBRE or MORPH, 3 of CUTOFF's 5 octaves
+    # Full depth: two semitones (PITCH takes its depth squared, an octave at the end), half of TIMBRE or MORPH, 3 of
+    # CUTOFF's 5 octaves.
     target, much = [(64, (depth * 1000 / 6) ** 0.5), (0, depth * 0.5), (2, depth * 0.6), (1, depth * 0.5)][dest]
     wave = [1, 2, 3, 6][shape]   # app/Mover.h: SINE, TRIANGLE, SAW, RANDOM
-    return dict(source=wave, target=target, start=1, depth=max(1, int(much + 0.5)) * (-1 if shape == SAW else 1),   # (a mover's saw falls)
-                rate=-rate, phase=250 if shape == TRI else 0)   # (the triangle begins in the middle, rising)
+    # a mover's saw falls
+    return dict(source=wave, target=target, start=1, depth=max(1, int(much + 0.5)) * (-1 if shape == SAW else 1),
+                rate=-rate, phase=250 if shape == TRI else 0)  # the triangle begins in the middle, rising
 
 
 def files():

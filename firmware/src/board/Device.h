@@ -17,9 +17,8 @@
 #include "gfx/Backdrop.h"
 #include "gfx/Canvas.h"
 
-// The one of each thing the instrument is made of. main.cpp makes them (MadeLate.cpp the two largest) and runs the
-// loop; what the loop calls reads them here: BoardServices, SampleFeed, Diag, SessionRunner. Only those files may
-// include this: the app and the drivers are handed what they use.
+// The one of each thing the instrument is made of, made by main.cpp (MadeLate.cpp the two largest). For BoardServices,
+// SampleFeed, Diag and SessionRunner only: the app and the drivers are handed what they use.
 namespace device {
 
 extern Dac dac;
@@ -27,7 +26,6 @@ extern audio::Instrument instrument;
 extern app::Transport transport;
 extern audio::Recorder recorder;
 extern board::Lcd lcd;
-// Made at start-up, in SDRAM.
 extern app::Project* project;
 extern app::Project* scratchProject;
 extern app::SampleLib* samples;
@@ -35,18 +33,18 @@ extern int firstCardSample;
 extern app::Ui* ui;
 extern gfx::Canvas* canvas;
 extern audio::SongExport* exporter;
-extern audio::WaveBanks* cardBanks;   // PRISM's card banks (/FOLLY/PACKS/PRISM/BANKS.NPK): null without the pack
+extern audio::WaveBanks* cardBanks;   // null without the pack
 extern gfx::BackdropShelf* gBackdrops;
-extern uint32_t gBackdropMs;   // what reading them added to the boot
+extern uint32_t gBackdropMs;   // of the boot
 extern app::KitBank gKits;
 extern app::HotSet gHot;
 extern app::PhraseBank gPhrases;
 
 extern bool gCardOk;
 extern bool rendering;   // an export has the instrument
-extern const board::SessionRun* gRun;   // nullptr: the board is the player's, no board session
+extern const board::SessionRun* gRun;   // nullptr: no board session
 extern uint32_t gReadyMs;   // HAL_GetTick when the main loop started
-// When each step of the start-up was done (HAL_GetTick), for NEMDIAG.TXT.
+// When each start-up step was done (HAL_GetTick).
 struct BootSteps {
     static constexpr int kMax = 12;
     struct Step {
@@ -58,10 +56,9 @@ struct BootSteps {
 extern BootSteps gBoot;
 void bootAt(const char* step);
 extern volatile uint32_t gIsrFpscr;   // the FP mode the audio render ran in
-// Keeping the work at a stop, for NEMDIAG.TXT: how long it took, and the longest main-loop pass with a piece of it.
-// pieceStep: Card::keepStep of the longest piece while playing. songPassMaxMs: the longest pass in which a song was
-// read or landed while another played. atStop: the job under way is a stop's. whole: the last one failed in pieces, so
-// the next goes in one, which can set earlier work aside and say why not.
+// Keeping the work, for NEMDIAG.TXT. pieceStep: Card::keepStep of the longest piece while playing. songPassMaxMs: the
+// longest pass in which a song was read or landed while another played. atStop: this job is a stop's. whole: the last
+// one failed in pieces, so the next goes at once.
 struct KeepStats {
     uint32_t checkUs = 0, checkedAtMs = 0, kept = 0, lastMs = 0, maxMs = 0, maxPassMs = 0, playing = 0,
              playingFailed = 0, playPassMaxMs = 0, songPassMaxMs = 0, pieceMaxMs = 0;
@@ -70,11 +67,11 @@ struct KeepStats {
     uint32_t from = 0, indexMs = 0, indexInPass = 0;
 };
 extern KeepStats gKeep;
-void workKept();   // a stop's work is on the card
+void workKept();
 
 void showBusy(app::Toast msg);
 inline bool recording() { return recorder.state() != audio::Recorder::Idle; }
 
 }   // namespace device
 
-extern uint32_t gLcdPassUs;   // the most time one main-loop pass gives the display (main.cpp)
+extern uint32_t gLcdPassUs;   // the most display time a main-loop pass, us (main.cpp)

@@ -8,8 +8,9 @@
 #include "cost/FxCost.h"
 
 // What to give up, and in what order, when the CPU is about to run out. A step only bypasses an option; a patch keeps
-// its settings. A rung of kShedOrder is walked part by part from the LOWEST priority up, taking the action that saves
-// the most until none applies. The delay (its echoes are rhythm) and the compressor (a level jump) are in no rung.
+// its settings. Each rung of kShedOrder is walked part by part, LOWEST priority first, taking the action that saves the
+// most until none applies. The delay and the compressor are in no rung: echoes are rhythm, and a compressor gone is a
+// jump in level.
 namespace cost {
 
 enum class Action : uint8_t {
@@ -19,50 +20,46 @@ enum class Action : uint8_t {
     ReverbOff,
     ChorusOff,
     CompOff,
-    // the lane's next detail rung: COLOUR's (bits, rate, filter quality), then its engine
-    // row's own
+    // the lane's next detail rung: COLOUR's (bits, rate, filter quality), then its engine row's
     Detail,
-    LaneFxLite,   // the lane's effects take their cheaper way
-    LaneFx,   // the dearest effect left in the lane's slots, an amp last
+    LaneFxLite,   // the cheaper way of the lane's effects
+    LaneFx,
     Count
 };
 static_assert(static_cast<int>(Action::Count) <= 16, "an action mask is 16 bits");
 
-constexpr int kMaxRows = 11;   // one per sound (app::kSounds) and one for the shared effects
-// ten sounds at most 8 voices, kDetails and the rest each, and the effects' (a full ladder stops here)
+constexpr int kMaxRows = 11;   // one per sound (app::kSounds), one for the shared effects
+// ten sounds of at most 8 voices, kDetails and the rest each, and the effects' (a full ladder stops here)
 constexpr int kMaxSteps = 240;
-constexpr int kDetails = 8;   // COLOUR's three, then an engine row's own (PRISM's four are the most)
+constexpr int kDetails = 8;   // COLOUR's three, then an engine row's (PRISM's four are the most)
 constexpr int kLaneFx = 3;   // cap::kLaneFx
 
-// All an Action may change in a part: it is tried on this much and put back.
 struct PartState {
     uint8_t voices = 4;
-    uint8_t amp = 0;   // 0 off, 1 clean .. 4 bass (a cost per part, whatever its voices)
-    bool ampLite = false;   // its LITE voicing (fx/AmpLite.h)
-    uint8_t fx = 0;   // the shared effects (fxBus): FxBit mask
+    uint8_t amp = 0;   // 0 off, 1 clean .. 4 bass (per part, whatever its voices)
+    bool ampLite = false;
+    uint8_t fx = 0;   // fxBus only: FxBit mask
     uint8_t detail = 0;
-    uint8_t slots = 0;   // effects taken from the lane's slots
-    bool slotsLite = false;   // those left run in their cheaper way
+    uint8_t slots = 0;
+    bool slotsLite = false;   // those left run the cheaper way
 };
 struct PartDesc : PartState {
-    uint8_t priority = 0;   // higher = kept longer. Equal priorities degrade the later part first.
-    bool sampler = false;   // no costly options, only voices
-    // the shared effects as one more "part": no voices
+    uint8_t priority = 0;   // higher = kept longer; of equals the later part degrades first
+    bool sampler = false;   // only voices to give up
+    // the shared effects as one more part, without voices
     bool fxBus = false;
     // Cumulative per detail rung: COLOUR's units for the lane, and each voice's from its engine row's cost() after its
-    // shed(). colourMask and engineMask: the shed masks the host applies at that count. Only rungs that save something
-    // are listed.
+    // shed(). The masks are what the host sheds at that count. Only rungs that save something are listed.
     uint8_t details = 0;
     float voiceAt[kDetails + 1] = {};
     float laneAt[kDetails + 1] = {};
     uint8_t colourMask[kDetails + 1] = {};
     uint8_t engineMask[kDetails + 1] = {};
-    // Cumulative, the dearest going first and an amp last: what is left to pay, and the records out by then
-    // (LaneChain::shed)
+    // Cumulative, the costliest first and an amp last: the cost left, and the records out by then (LaneChain::shed)
     uint8_t slotsHeld = 0;
     float slotsAt[kLaneFx + 1] = {};
     uint8_t slotsMask[kLaneFx + 1] = {};
-    float slotsMore = 0.0f;   // what they cost more until slotsLite (slotsAt is the cost after it)
+    float slotsMore = 0.0f;   // on top of slotsAt until slotsLite
     uint8_t slotsLiteMask = 0;   // the records that have a cheaper way
 };
 
@@ -73,12 +70,11 @@ constexpr uint16_t bit(Action a) { return static_cast<uint16_t>(1u << static_cas
 // A new rung is a row here and an Action, nothing else.
 constexpr Rung kShedOrder[] = {
     {bit(Action::Detail)},
-    // the same amp and effects in a cheaper way
     {static_cast<uint16_t>(bit(Action::AmpLite) | bit(Action::LaneFxLite))},
-    {bit(Action::AmpOff)},   // the amp, faded out
+    {bit(Action::AmpOff)},   // faded out
     {bit(Action::LaneFx)},   // one by one, an amp last: it is the sound the lane was given
     {static_cast<uint16_t>(bit(Action::ChorusOff) | bit(Action::ReverbOff))},
-    {bit(Action::StealVoice)},   // voices last: down to one per part, lowest priority first
+    {bit(Action::StealVoice)},
 };
 constexpr int kShedRungs = static_cast<int>(sizeof(kShedOrder) / sizeof(kShedOrder[0]));
 
@@ -96,7 +92,6 @@ inline float partCost(const PartDesc& p) {
         p.slotsAt[p.slots] + (p.slotsLite ? 0.0f : p.slotsMore);
 }
 
-// False: nothing to bypass, never counted as a step.
 inline bool apply(PartDesc& p, Action a) {
     switch (a) {
         case Action::StealVoice:
@@ -141,8 +136,8 @@ inline bool apply(PartDesc& p, Action a) {
     }
 }
 
-// What the ladder is built from: build it again when this changes. The panel and the instrument both use it, so MIX
-// names the governor's steps.
+// Build the ladder again when this changes. The panel and the instrument both use it, so MIX names the governor's
+// steps.
 constexpr uint32_t kSignatureSeed = 2166136261u;
 constexpr uint32_t signature(uint32_t v, uint32_t h) { return (h ^ v) * 16777619u; }
 inline uint32_t signature(const PartDesc& p, uint32_t h) {
@@ -171,11 +166,11 @@ inline uint32_t signature(const PartDesc& p, uint32_t h) {
     return h;
 }
 
-// Returns the number of steps (<= cap). `work` is the caller's copy of the parts and ends as on the last rung: the
-// audio interrupt runs this, and a second copy was 1.6 KB of its stack.
+// Returns the number of steps (<= cap). Changes `work`, the caller's copy of the parts: the audio interrupt runs this,
+// and a second copy would take 1.6 KB of its stack.
 inline int buildLadderIn(PartDesc* work, int n, Step* out, int cap) {
     if (n > kMaxRows) n = kMaxRows;
-    uint8_t order[kMaxRows];   // lowest priority first; equal: the later part first
+    uint8_t order[kMaxRows];
     for (int i = 0; i < n; ++i) order[i] = static_cast<uint8_t>(i);
     for (int i = 1; i < n; ++i)
         for (int j = i; j > 0; --j) {
@@ -203,7 +198,7 @@ inline int buildLadderIn(PartDesc* work, int n, Step* out, int cap) {
         for (int k = 0; k < n; ++k) {
             const int q = order[k];
             PartDesc& p = work[q];
-            for (;;) {   // the action that saves the most, again until none applies
+            for (;;) {
                 Action best = Action::Count;
                 float bestSaved = 0.001f, now = -1.0f;
                 const PartState was = p;
@@ -234,11 +229,11 @@ inline int buildLadder(const PartDesc* parts, int n, Step* out, int cap) {
     return buildLadderIn(work, n, out, cap);
 }
 
-// The lane's slots into `d`: each record's cost, full and in its cheaper way (the same, if none); 0 for one that gives
-// nothing back. `last` (a bit each): records that go after the others.
+// Fills `d` for the lane's slots from each record's cost, full and the cheaper way (equal if none; 0: gives nothing
+// back). `last` (a bit each): records that go after the others.
 inline void setSlots(PartDesc& d, const float full[kLaneFx], const float lite[kLaneFx], uint8_t last) {
     float units[kLaneFx];
-    const auto sooner = [&](int a, int b) {   // does record a go before b
+    const auto sooner = [&](int a, int b) {   // record a goes before b
         if ((units[a] > 0.0f) != (units[b] > 0.0f)) return units[a] > 0.0f;
         if (((last >> a) ^ (last >> b)) & 1u) return ((last >> b) & 1u) != 0;
         return units[a] > units[b];
@@ -252,7 +247,6 @@ inline void setSlots(PartDesc& d, const float full[kLaneFx], const float lite[kL
             d.slotsLiteMask = static_cast<uint8_t>(d.slotsLiteMask | 1u << i);
         }
     }
-    // added up each time, so the last is 0 exactly
     const auto left = [&] {
         float c = 0.0f;
         for (int i = 0; i < kLaneFx; ++i) c += units[i];

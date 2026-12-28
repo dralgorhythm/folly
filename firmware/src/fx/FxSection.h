@@ -20,9 +20,9 @@
 #include "fx/lane/LaneStrip.h"
 
 // The effects section. A pair of buffers per part:
-// part -> [AMP, if it holds an amp slot] -> [its three slots, fx/lane] -> dry bus
-// part -> x send -> DELAY, REVERB, CHORUS (100% wet) -> x return -> bus
-// bus -> [PUNCH] -> [LOW MID HIGH] -> [COMP] -> [WIDTH] -> out
+//   part -> [AMP, if it holds an amp slot] -> [its three slots, fx/lane] -> dry bus
+//   part x send -> DELAY, REVERB, CHORUS (100% wet) -> x return -> bus
+//   bus -> [PUNCH] -> [LOW MID HIGH] -> [COMP] -> [WIDTH] -> out
 // An effect with no input and no tail left sleeps. While active() is false the instrument sums the parts itself.
 namespace fx {
 
@@ -55,14 +55,12 @@ class FxSection {
     // What the CPU governor has shed (bit n = cost::Action n): shared effects in `fxMask`, each part's amp in
     // `ampMask[p]`. They fade out and stop.
     void setDegrade(uint16_t fxMask, const uint16_t ampMask[kSounds]);
-    float asleepUnits() const;   // voice units: what is on but asleep, once something sounds
+    float asleepUnits() const;   // voice units: what is on but asleep
     bool active() const;
-    // Adds to `out`.
-    // `gain`: each part's fader, after the amp and before the sends
-    // `sounding`: a bit per part whose buffers hold anything
+    // Adds to `out`. `gain`: each part's fader, after the amp and before the sends. `sounding`: a bit per part whose
+    // buffers hold anything.
     void process(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding,
                  float* outL, float* outR, int n);
-    // control rate
     void setLane(int part, const lane::Settings& s) { rack_->set(part, s); }
     void moveLane(int part, int record, int k, float by) { rack_->move(part, record, k, by); }
     const lane::LaneRack& lanes() const { return *rack_; }
@@ -75,8 +73,8 @@ class FxSection {
     void setStrip(int part, const int16_t v[lane::LaneStrip::kKnobs], int lowHz = (int)FxTone::kLowHz,
                   int highHz = (int)FxTone::kHighHz);
     void moveMix(const app::FxSettings& fx, uint8_t off, const float by[app::kMixTargets]);
-    void shapeStrip(int part, const int16_t v[lane::LaneStrip::kTurns]);   // its LOW CUT, TILT and WIDTH
-    // its movers, -1..1 of each knob's travel
+    void shapeStrip(int part, const int16_t v[lane::LaneStrip::kTurns]);
+    // its movers', -1..1 of each knob's travel
     void moveStrip(int part, const float by[lane::LaneStrip::kKnobs],
                    const float turned[lane::LaneStrip::kTurns] = nullptr);
     void flatStrips(bool on);   // LOW, MID and HIGH off; COMP stays
@@ -89,9 +87,9 @@ class FxSection {
     void duckHit(int offset) { duck_.hit(offset); }
     void duckSourceIsNew() { duck_.newSource(); }   // before the first start of another source or sound
     void noteHit(int offset) { punch_.hit(offset); }
-    void setDuckAmount(int part, float a01) { duckAmt_[part] = a01; }   // COLOUR DUCK, 0..1
-    void setDuckSource(int part) { duckKey_ = (int8_t)part; }   // the part FOLLOW listens to
-    float duckLevel() const { return duck_.level(); }   // 0..1: a part keeps 1 - its amount x this
+    void setDuckAmount(int part, float a01) { duckAmt_[part] = a01; }
+    void setDuckSource(int part) { duckKey_ = (int8_t)part; }   // that FOLLOW listens to
+    float duckLevel() const { return duck_.level(); }   // 0..1
     // for a block the section did not run in
     void satOut(uint32_t sounding) {
         duck_.endCall();
@@ -109,7 +107,7 @@ class FxSection {
     }
     bool unheard() const { return only_ >= 0 && only_ != duckKey_ && duck_.follows(); }
     // For the browser and tests: the next apply() overwrites it
-    void setPunchModel(int model) { punch_.setModel(model); }   // FxPunch::Model
+    void setPunchModel(int model) { punch_.setModel(model); }
     float compHeld() const { return comp_.held(); }
     // Straight to the engines, for the browser's A/B and tests. apply() sets them only when the project's own values
     // move.
@@ -119,14 +117,14 @@ class FxSection {
     void setReverbModel(int model) { reverb_.setModel(model); }
     int reverbModel() const { return reverb_.model(); }
     FxReverb& reverb() { return reverb_; }
-    // Slots A and B each hold one of DELAY, REVERB and CHORUS. There is one instance of each, so asking for the other
-    // slot's effect swaps them. A part's send column s feeds slot s. An effect taken out rings out.
+    // Slots A and B each hold one of DELAY, REVERB and CHORUS. There is one of each, so asking for the other slot's
+    // effect swaps them. A part's send column s feeds slot s. An effect taken out rings out.
     void setSlot(int slot, int eff);
     int slotEffect(int slot) const { return slotEff_[slot]; }
     // THROW: while on, the part's send on the slot is full whatever its knob says
     void setThrow(int part, int slot, bool on);
     bool thrown(int part, int slot) const { return (throw_[slot] >> part) & 1u; }
-    // -1..1 of the knob's travel, once a block
+    // -1..1, once a block
     void moveSend(int part, int slot, float by);
     // MIDI's switches (midi/ControlMap.h), not the project's; on at boot. A slot off hears no throw either. An insert
     // off keeps its amp slot.
@@ -138,19 +136,18 @@ class FxSection {
 
     float tailPeak(int e) const { return peak_[e]; }
     bool asleep(int e) const { return sleeping_[e]; }
-    // an echo or a tail still sounds
     bool ringing() const {
         return !(sleeping_[DELAY] && sleeping_[REVERB] && sleeping_[CHORUS]) || (inited_ && rack_->ringing());
     }
     bool ampResting(int part) const { return slotOf_[part] < 0 || amp_[slotOf_[part]].resting(); }
-    uint32_t heard() const { return heard_; }   // a bit per part in the last block's mix
+    uint32_t heard() const { return heard_; }   // in the last block's mix
     float sendLevel(int part, int e) const { return send_[part][e].tgt; }
     bool ampRunning(int p) const { return slotOf_[p] >= 0 && amp_[slotOf_[p]].running(); }
     // A part whose amp is on takes a free amp slot, the lowest parts first, and keeps it until its amp is off and faded
     // out. With none free (-1) it plays dry.
     int ampSlot(int part) const { return slotOf_[part]; }
     uint8_t ampHeld() const;
-    // Running sums of cycles, written by the audio interrupt; 0 without a counter
+    // Running sums, written by the audio interrupt
     struct Cycles {
         uint64_t mix = 0, amp = 0, eff[EFFECTS] = {}, comp = 0, punch = 0;
     };
@@ -166,7 +163,7 @@ class FxSection {
     // A return went non-finite or ran away: only clear() (main loop) mends it.
     bool fault() const { return fault_; }
 
-    // Lifts the reverb's return to about -5 dB of a 100% send of noise (delay -1 dB, chorus -4 dB); test_audio.cpp
+    // Lifts the reverb's return to about -5 dB of a 100% send of noise (delay -1 dB, chorus -4 dB)
     static constexpr float kReverbTrim = 1.4f;
 
    private:
@@ -179,16 +176,16 @@ class FxSection {
     FxComp comp_;
     void bindAmps();   // frees faded slots, hands out free ones
     AmpSettings ampSet_[kSounds];
-    bool wantsAmp_[kSounds] = {};   // on in the project, whatever the governor bypassed
+    bool wantsAmp_[kSounds] = {};   // whatever the governor bypassed
     FxAmp amp_[cap::kAmpSlots];
-    int8_t slotOf_[kSounds] = {};   // -1: no slot, set by init()
+    int8_t slotOf_[kSounds] = {};   // -1: no slot
     int8_t partOf_[cap::kAmpSlots] = {};   // -1: free, -2: lent to a lane's AMP (lane::LaneFxPool)
     int8_t lastOf_[cap::kAmpSlots] = {};   // a slot that changes hands starts clean
-    bool ampWaiting_ = false;   // apply() must bind again
+    bool ampWaiting_ = false;
     void pushSends(const app::FxSettings& fx);
     int8_t slotEff_[cap::kSendSlots] = {DELAY, REVERB};
     float moved_[kSounds][cap::kSendSlots] = {};
-    uint32_t throw_[cap::kSendSlots] = {};   // a bit per part
+    uint32_t throw_[cap::kSendSlots] = {};
     uint32_t slotOff_ = 0, insertOff_ = 0;
     Smooth send_[kSounds][EFFECTS];
     bool sleeping_[EFFECTS] = {true, true, true};
@@ -197,14 +194,14 @@ class FxSection {
     float peak_[EFFECTS] = {};
     bool inited_ = false;
     app::FxSettings applied_;
-    uint32_t made_ = 0;   // the composition applied (Resolver::made)
+    uint32_t made_ = 0;
     int bpm_ = 0;
     bool haveApplied_ = false;
     uint16_t degFx_ = 0, degAmp_[kSounds] = {};
     bool degDirty_ = false;
     bool compOut_ = false;   // setOnly. Keep it here: a longer section moves render()'s offsets, and ITCM is full.
-    Smooth byp_[EFFECTS];   // 1: in use, 0: bypassed by the governor
-    Smooth width_;   // 1 runs nothing
+    Smooth byp_[EFFECTS];   // 0: bypassed by the governor
+    Smooth width_;   // 1: nothing runs
     bool wasByp_[EFFECTS] = {};
     float busL_[kChunk], busR_[kChunk], retL_[kChunk], retR_[kChunk];
     bool ducking() const;
@@ -226,7 +223,7 @@ class FxSection {
     void playPan(int p, float* l, float* r, int n);
     lane::LaneStrip::Law stripLaw_ = {};
     bool flat_ = false;
-    uint32_t strips_ = 0;   // a bit per lane whose strip has something to do
+    uint32_t strips_ = 0;   // lanes whose strip has something to do
     lane::LaneRack* rack_ = nullptr;   // made in init()
     lane::LaneScope* scope_ = nullptr;
     bool scoped_ = false;

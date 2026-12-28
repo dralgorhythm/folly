@@ -5,11 +5,9 @@
 #include <stdint.h>
 #include <string.h>
 
-// What changed in a block of bytes, gesture by gesture. It keeps a shadow of the block as the last gesture left it;
-// `take` adds what differs to the open gesture as runs of the bytes before. `undo` swaps them with the block's, so the
-// same record is then the redo. A new gesture drops the redos; a full ring drops the oldest. An undo can come in parts,
-// so the audio is held off for one part at a time (`turn`, `aim`, `pick`, `place`). The block may be several objects
-// end to end (`Part`). Main loop only. Never allocates: the caller gives the memory.
+// What changed in a block of bytes, gesture by gesture. `take` adds what differs from a shadow copy as runs of the old
+// bytes. `undo` swaps them with the block's, so the record is then the redo. A new gesture drops the redos; a full ring
+// drops the oldest. Main loop only. Never allocates.
 namespace app {
 
 template <class Tag, int kRecords>
@@ -50,9 +48,9 @@ class UndoJournal {
     // a gesture longer than the ring has no record: undoTag() is not its
     bool open() const { return open_ && !lost_; }
     size_t used() const { return used_; }
-    const Tag& undoTag() const { return rec(done_ - 1).tag; }   // needs undos() > 0
+    const Tag& undoTag() const { return rec(done_ - 1).tag; }
     Tag& undoTag() { return rec(done_ - 1).tag; }
-    const Tag& redoTag() const { return rec(done_).tag; }   // needs redos() > 0
+    const Tag& redoTag() const { return rec(done_).tag; }
     Tag& redoTag() { return rec(done_).tag; }
 
     // The next `take` joins the last gesture. Drops the redos. False: there is none.
@@ -63,16 +61,16 @@ class UndoJournal {
         old_ = 0;
         return open_;
     }
-    // A gesture even if no byte changes (it acted on the card).
+    // Opens a gesture even if no byte changes (it acted on the card).
     void mark(const Tag& tag) {
         if (!open_) begin(tag);
     }
     void dropRedos() {
         while (n_ > done_) dropNewest();
     }
-    const Tag& undoTagAt(int i) const { return rec(i).tag; }   // 0: the oldest
+    const Tag& undoTagAt(int i) const { return rec(i).tag; }
     Tag& undoTagAt(int i) { return rec(i).tag; }
-    // Gesture i changed only runs for which fn(from, to).
+    // fn(from, to) holds for every run of gesture i.
     template <class Fn>
     bool within(int i, Fn&& fn) const {
         const Rec& r = rec(i);
@@ -85,7 +83,7 @@ class UndoJournal {
         return r.runs > 0;
     }
     // `as` (same, absorb, take): stands in for the bytes [from, to), all of one part, when a value is held away from
-    // where it belongs.
+    // its place.
     bool same(size_t from, size_t to, const uint8_t* as = nullptr) const {
         while (from < to) {
             size_t n = to - from;
@@ -95,7 +93,7 @@ class UndoJournal {
         }
         return true;
     }
-    // Takes [from, to) as if it had always been so: no gesture has it.
+    // Into the shadow: no gesture has it.
     void absorb(size_t from, size_t to, const uint8_t* as = nullptr) {
         for (size_t i = from; i < to;) {
             size_t n = to - i;
@@ -104,25 +102,25 @@ class UndoJournal {
             i += n;
         }
     }
-    void restore(size_t from, size_t to) {   // the shadow's bytes into the block
+    void restore(size_t from, size_t to) {
         for (size_t i = from; i < to;) {
             size_t n = to - i;
             memcpy(const_cast<uint8_t*>(bytes(i, n)), shadow_ + i, n);
             i += n;
         }
     }
-    // What differs in [from, to) joins the open gesture (`tag` names it if this opens one). True: some did.
+    // What differs in [from, to) joins the open gesture, or opens one named `tag`. True: some did.
     bool take(size_t from, size_t to, const Tag& tag, const uint8_t* as = nullptr) {
         bool any = false;
         while (from < to) {
             size_t n = to - from;
-            const uint8_t* b = as ? as : bytes(from, n);   // may shorten n to the end of its part
+            const uint8_t* b = as ? as : bytes(from, n);
             any = takeIn(b - from, from, from + n, tag) || any;
             from += n;
         }
         return any;
     }
-    // For what is one thing, all of one part: one byte differs, all of it goes in.
+    // All of one part: if a byte differs, all of it goes in.
     bool takeWhole(size_t from, size_t to, const Tag& tag) {
         if (same(from, to)) return false;
         if (!open_) begin(tag);
@@ -130,8 +128,8 @@ class UndoJournal {
         absorb(from, to);
         return true;
     }
-    // [from, to), all of one part, joins the open gesture changed or not, so what is absorbed there on one side of it
-    // does not come through to the other.
+    // [from, to), all of one part, joins the open gesture changed or not, so that an absorb there on one side of it
+    // does not show on the other.
     void cover(size_t from, size_t to) {
         if (open_ && !lost_) add(from, to - from);
     }
@@ -141,8 +139,8 @@ class UndoJournal {
     void goesOn() {
         if (open()) old_ = rec(n_ - 1).runs;
     }
-    // Drops the open gesture if it ended where it began. Call before close, with everything taken. More than kIdleRuns
-    // runs: not looked at.
+    // Drops the open gesture if it ended where it began (up to kIdleRuns runs). Call before close, with everything
+    // taken.
     void dropIdle() {
         if (!open_ || lost_ || !idle(rec(n_ - 1))) return;
         dropNewest();
@@ -150,14 +148,16 @@ class UndoJournal {
         open_ = false;
     }
 
-    // The caller must have taken everything first, so block and shadow are the same.
+    // The caller must have taken everything first.
     bool undo() { return all(true); }
     bool redo() { return all(false); }
 
-    // The same in parts: a part is some of the block's `cells` (up to 32 equal ones), and all or none of the rest.
-    // turn(back); then for each part: aim(which, others); while (pick()) place();   and the same walk again with keep()
-    // for place() Only `place` writes the block, so only it needs AudioHold. Every byte must be in one part, and
-    // nothing else may be asked of the journal until the last is kept.
+    // The same in parts, so the audio is held off for one part at a time. A part is some of the block's `cells` (up to
+    // 32 equal ones), and all or none of the rest.
+    // turn(back); then for each part: aim(which, others); while (pick()) place();   then the same walk with keep() for
+    // place()
+    // Only `place` writes the block, so only it needs AudioHold. Every byte must be in one part, and nothing else may
+    // be asked of the journal until the last is kept.
     void cells(size_t from, size_t size, int n) {
         cellsAt_ = from;
         cellSize_ = size;
@@ -188,8 +188,8 @@ class UndoJournal {
             }
             return picked_ != 0;
         }
-        // A gesture may hold a byte twice, so undo must swap its runs last first; they can only be walked forward, so
-        // walk up to the last pick, keeping the last kWalk.
+        // Undo must swap runs last first, as a gesture may hold a byte twice. They can only be walked forward: up to
+        // the last pick, keeping the last kWalk.
         size_t p = rec(turning_).at;
         int n = 0;
         for (int i = 0; i < left_; ++i) {
@@ -206,7 +206,7 @@ class UndoJournal {
     void keep() { swapRuns(false); }
 
    private:
-    bool takeIn(const uint8_t* b, size_t from, size_t to, const Tag& tag) {   // `b`: where offset 0 would be
+    bool takeIn(const uint8_t* b, size_t from, size_t to, const Tag& tag) {
         bool any = false;
         for (size_t i = from; i < to;) {
             i = differs(b, i, to);
@@ -222,7 +222,6 @@ class UndoJournal {
         }
         return any;
     }
-    // `n` is cut to what is left of its part.
     uint8_t* bytes(size_t at, size_t& n) const {
         int i = 0;
         for (; i < kPieces - 1 && at >= parts_[i].size; ++i) at -= parts_[i].size;
@@ -230,12 +229,12 @@ class UndoJournal {
         return (uint8_t*)parts_[i].at + at;
     }
     struct Rec {
-        size_t at = 0, bytes = 0;   // in the ring
+        size_t at = 0, bytes = 0;
         int runs = 0;
         Tag tag{};
     };
 
-    // The first byte from `i` on that differs, or `to`. By words: nearly all is equal.
+    // By words: nearly all is equal.
     size_t differs(const uint8_t* b, size_t i, size_t to) const {
         for (; i < to && (i & 3); ++i)
             if (b[i] != shadow_[i]) return i;
@@ -275,12 +274,12 @@ class UndoJournal {
         --done_;
     }
     void add(size_t at, size_t n) {
-        if (kept(rec(n_ - 1), at, n)) return;   // a knob still turning
+        if (kept(rec(n_ - 1), at, n)) return;
         while (used_ + kRunHead + n > room_ && n_ > 1) dropOldest();
         if (used_ + kRunHead + n > room_) {   // neither it nor anything before it can be undone
             first_ = n_ = done_ = 0;
             head_ = used_ = 0;
-            lost_ = true;   // until it closes
+            lost_ = true;
             return;
         }
         uint8_t h[kRunHead];
@@ -319,7 +318,7 @@ class UndoJournal {
     struct Run {
         size_t at;
         int i;
-    };   // where in the ring, and which of the gesture's
+    };
     size_t wrap(size_t p) const { return p < room_ ? p : p - room_; }
     Head head(size_t p) const {
         uint8_t h[kRunHead];
@@ -346,7 +345,7 @@ class UndoJournal {
         }
         return true;
     }
-    // An earlier run has the byte at `at`: that one says how it was when the gesture began.
+    // An earlier run has the byte: its value is the one from before the gesture.
     bool before(const Rec& r, int i, size_t at) const {
         size_t p = r.at;
         for (int k = 0; k < i; ++k) {
@@ -389,7 +388,7 @@ class UndoJournal {
     }
     void swapRun(size_t p, bool block) {
         const Head h = head(p);
-        const size_t kept = p + kRunHead;   // not wrapped: exchange does
+        const size_t kept = p + kRunHead;
         for (size_t a = h.at; a < h.at + h.n;) {
             bool in;
             const size_t to = stretch(a, h.at + h.n, in);
@@ -398,7 +397,6 @@ class UndoJournal {
             a = to;
         }
     }
-    // The ring's into the block.
     void copy(size_t at, size_t n, size_t p) {
         size_t whole = n;
         uint8_t* block = bytes(at, whole);   // a run never crosses parts: takeIn sees one at a time
@@ -406,7 +404,6 @@ class UndoJournal {
         memcpy(block, ring_ + p, a);
         memcpy(block + a, ring_, n - a);
     }
-    // The shadow's and the ring's change places.
     void exchange(size_t at, size_t n, size_t p) {
         uint8_t was[64];
         while (n) {
@@ -430,7 +427,7 @@ class UndoJournal {
     bool open_ = false, lost_ = false;
     size_t cellsAt_ = 0, cellSize_ = 1;
     int nCells_ = 0;
-    // the undo under way: its record, the runs left (forward: from next_) and those picked
+    // the undo under way (forward: from next_)
     int turning_ = 0, left_ = 0, picked_ = 0, newest_ = 0;
     size_t next_ = 0;
     uint32_t which_ = 0;

@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// MIDI types and the queue, free of hardware: only MidiIn.cpp, MidiOut.cpp and MidiPort.cpp touch the HAL.
+// Free of hardware: only MidiIn.cpp, MidiOut.cpp and MidiPort.cpp touch the HAL.
 namespace midi {
 
 enum class Type : uint8_t {
@@ -15,12 +15,12 @@ enum class Type : uint8_t {
     ControlChange,
     ProgramChange,
     ChannelPressure,
-    PitchBend,   // data1 = LSB, data2 = MSB (14-bit, centre 8192)
+    PitchBend,   // LSB, MSB (14-bit, centre 8192)
     Clock,
     Start,
     Continue,
     Stop,   // no channel
-    SongPosition,   // sixteenths from the song's start: data1 = LSB, data2 = MSB. No channel
+    SongPosition,   // sixteenths from the song's start: LSB, MSB. No channel
 };
 
 struct Event {
@@ -69,8 +69,8 @@ class SpscQueue {
 #endif
     }
     Event buf_[N];
-    volatile uint32_t head_ = 0;   // written only by the producer
-    volatile uint32_t tail_ = 0;   // written only by the consumer
+    volatile uint32_t head_ = 0;   // the producer's
+    volatile uint32_t tail_ = 0;   // the consumer's
     volatile uint32_t dropped_ = 0;
 };
 

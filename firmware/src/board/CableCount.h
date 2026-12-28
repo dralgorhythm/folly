@@ -1,6 +1,4 @@
-// What a cable run counts (SessionParts.h Cables; docs/board_checks/cables.md): MIDI OUT cabled into MIDI IN and SYNC
-// OUT into SYNC IN on one board, what comes in held against what went out. And what an empty SYNC IN hears (Unplugged).
-// Main loop.
+// What a cable run counts (docs/board_checks/cables.md): what came in against what went out. Main loop.
 #pragma once
 #include <stdint.h>
 #include <stdio.h>
@@ -23,7 +21,7 @@ class CableCount {
         pulse_ = tp.pulsesIn;
         heard_ = tp.notesHeard;
     }
-    // Call every pass: the transport's counts are a byte each and come round.
+    // Call every pass: the transport's counts are a byte each and wrap.
     void look(const app::Project& pj, const app::Transport& tp) {
         pulses_ += (uint8_t)(tp.pulsesIn - pulse_);
         back_ += (uint8_t)(tp.notesHeard - heard_);
@@ -38,10 +36,9 @@ class CableCount {
             for (int l = 0; l < cap::kLanes; ++l) written_ += app::stepOn(app::stepAt(g, l, step_ % g.lanes[l].len));
         }
     }
-    // notes_back: notes that came back and were played, a few until the loop is sure (midi/Echo.h kSure), then none.
-    // NONE: nothing came in, so no cable.
+    // notes_back: a few until the loop is detected (midi/Echo.h kSure), then none. NONE: nothing came in, so no cable.
     int line(char* t, size_t cap, const app::Transport& tp, const Bytes& b) const {
-        // a byte on the wire and one behind it; the notes there may be before it is sure
+        // a byte on the wire and one behind it; the notes allowed before the loop is detected
         constexpr uint32_t kUnderway = 2, kUnsure = 16;
         const uint32_t in = b.in - from_.in, out = b.out - from_.out, errors = b.errors - from_.errors;
         const uint32_t rate = (uint32_t)tp.wires.rateOut(), due = steps_ * rate / cap::kStepsPerBeat,
@@ -57,7 +54,7 @@ class CableCount {
             (unsigned long)errors, (unsigned long)found_, (unsigned long)written_, (unsigned long)back_);
     }
 
-    // Nothing in SYNC IN while Folly follows it: no pulse, so no step. NONE: it didn't listen, so this says nothing.
+    // With SYNC IN empty there must be no pulse and no step. NONE: it was not followed.
     int emptyLine(char* t, size_t cap, const app::Transport& tp) const {
         const bool listens = tp.playing && tp.clockExt == 2, started = tp.gstep >= 0 || steps_;
         return snprintf(t, cap, "unplugged sync=%s listens=%d pulses_in=%lu started=%d steps=%lu\r\n",

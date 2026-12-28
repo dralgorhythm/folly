@@ -1,5 +1,4 @@
-// Owls kernel. OwlsFace.cpp draws it.
-//
+// Owls kernel.
 // A turn opens on the beat of the first hit heard while nobody speaks; half a 16th early still counts. TURN and WAIT
 // are read then, AWAKE and MANNERS every tick. When the turn is over, the call becomes a bit per owl, hit and time
 // round, cleared as it is sung. An answer is due at startOf() + answerAt() and can be held to a later 16th:
@@ -25,16 +24,16 @@ enum Purpose : uint8_t { kPurposeWay = 1 };
 
 constexpr int kStep = cap::kTicksPerStep, kBeat = (int)kTicksPerBeat;
 constexpr int kGrace = kStep / 2;
-constexpr int kStrong = 100;   // velocity that leaves as breath in the cold
+constexpr int kStrong = 100;   // for the face: such a hit leaves as breath
 constexpr int kFree = kStep;   // you are speaking until this long after a hit
 constexpr int16_t kTurns[] = {(int16_t)kBeat, (int16_t)(2 * kBeat), (int16_t)kTicksPerBar, (int16_t)(2 * kTicksPerBar)};
 constexpr int16_t kWaits[] = {0, (int16_t)kStep, (int16_t)(3 * kStep), (int16_t)(6 * kStep)};
-constexpr uint8_t kLoud[kMannersCount] = {5, 4, 2};   // quarters of the strength you played
+constexpr uint8_t kLoud[kMannersCount] = {5, 4, 2};   // quarters of your strength
 constexpr int kStops[kKnobs] = {sizeof kTurns / sizeof kTurns[0], sizeof kWaits / sizeof kWaits[0], kMannersCount,
                                 kChannels};
 constexpr int kMaxTurn = 2 * (int)kTicksPerBar, kVel = (1 << kVelBits) - 1;
 static_assert(kMaxTurn / 2 <= 1 << (16 - kVelBits), "a place and a strength are one word");
-// an answered call grows no older than this: whole 16ths come off
+// an answered call grows no older: whole 16ths come off
 constexpr int kLate = 1 << 14, kLateBack = 256 * kStep;
 static_assert(kLate - kLateBack > 5 * kMaxTurn, "and all of it stays due");
 
@@ -45,7 +44,6 @@ struct List {
 constexpr uint32_t kAll = (1u << kMost) - 1;
 List listOf(const uint8_t* b) {
     const uint32_t low = b[0] | b[1] << 8 | b[2] << 16;
-    // bits in three bytes, in four
     return {{low & kAll, low >> kMost | (uint32_t)b[3] << (24 - kMost) | (uint32_t)b[4] << (32 - kMost)}};
 }
 void keep(uint8_t* b, const List& l) {
@@ -60,7 +58,7 @@ static_assert(kTimes == 2 && kMost == 20 && kSaidBytes == 5, "List is written fo
 uint8_t older(uint8_t ticks) { return ticks < kQuiet ? (uint8_t)(ticks + 1) : ticks; }
 int turnOf(uint8_t set) { return kTurns[set & 3]; }
 
-// Where an answer to a hit at `p` falls in an owl's turn of `t` ticks, or -1 for none
+// Where an answer to a hit at `p` falls in an owl's turn of `t` ticks, or -1
 int answerAt(int way, int p, int t) {
     const int q = way == kBarn ? t - kStep - p : way == kLongEar ? 2 * p : p;
     return q < t ? q : -1;
@@ -79,7 +77,7 @@ uint32_t strongest(const uint16_t* hit, int n) {
     return all;
 }
 
-// Your turn is over: what every owl will say, asleep or not
+// What every owl will say, asleep or not
 void answers(State& s, const WorldIn& in) {
     const int c = s.at, n = s.n[c], t = turnOf(s.set[c]);
     const uint16_t* const hit = s.hit[c];
@@ -199,7 +197,6 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
     if (s.phase == kAnswer && s.now >= 2 * turnOf(s.set[s.at ^ 1]) - (heard ? kGrace : 0)) s.phase = kIdle;
     if (heard) hear(s, in);
 
-    // LITTLE's second hit waits for nobody.
     const bool second = s.twiceIn && !--s.twiceIn && kLittle < awake;
     int one = -1;
     if (manners == kPolite && second) one = kLittle;
@@ -217,7 +214,6 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
         }
     }
     if (second) sing(s, kLittle, {s.twice, s.twiceRank}, manners, out);
-    // who falls asleep forgets
     for (int owl = awake; owl < kChannels; ++owl) memset(s.todo[owl], 0, sizeof s.todo[owl]);
 
     // TENSION rises through your turn and falls through theirs, PHASE runs over both, SPREAD is how many owls are
@@ -247,7 +243,6 @@ int startOf(uint8_t set, int owl) {
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);
 
 DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
-    // the longest list
     static constexpr const char* kWord[][4] = {{"1 BEAT", "2 BEATS", "1 BAR", "2 BARS"},
                                                {"NONE", "1/16", "3/16", "3/8"},
                                                {"ROWDY", "FAIR", "POLITE", nullptr}};

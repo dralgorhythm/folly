@@ -18,20 +18,20 @@ struct SlotInfo {
     uint8_t usedPatterns;
     uint8_t songs;   // always 0; keeps the PROJECT list's layout
     uint16_t bpm;
-    uint32_t save = 0;   // differs for every save, of any song
-    bool left = false;   // (keepLeft)
+    uint32_t save = 0;   // differs for every save
+    bool left = false;
     bool other = false;   // empty but not free: another firmware's files
     bool unread = false;   // the card did not answer: what the slot holds is not known
 };
 
 constexpr int kCardSlots = 30;
 
-// Where the work in memory stands, kept over a power-off (keepWork).
+// Where the work in memory belongs, kept over a power-off (keepWork).
 struct WorkPlace {
-    int16_t slot = 0;   // Ui::loadedSlot
+    int16_t slot = 0;
     bool edited = false;
-    bool apart = false;   // Beside::apart
-    // work of another's tape (SongLoads::ofAnother) with no note of the player's in it (app/NotesMark.h): not worth a
+    bool apart = false;
+    // another player's song without a note added (app/NotesMark.h): not worth a slot
     // slot
     bool nudged = false;
     // in a file: append-only
@@ -41,7 +41,6 @@ struct WorkPlace {
     }
 };
 
-// Same: the card had just that already.
 enum class Left : uint8_t { OnItsWay, Kept, Same, Failed };
 
 // Taken: a kit from the release or a computer has the name.
@@ -56,51 +55,49 @@ class CardStore {
     virtual ~CardStore() {}
     virtual bool slotInfo(int slot, SlotInfo& out) = 0;   // false: empty, or `out.unread`
     virtual bool saveSlot(int slot, const Project& pj) = 0;
-    // Kept for the next start in a file of its own, never a slot. While stopped only. False: it was not kept.
+    // Keeps the work for the next start in a file of its own, never a slot. While stopped only. False: it was not kept.
     virtual bool keepWork(const Project& pj, const WorkPlace& at) { return false; }
-    // The same while playing, where the card can without holding up the panel. True: it is on its way. Nobody hears how
-    // it ended, so the next STOP must keep the work all the same.
+    // The same while playing, if the card can without holding up the panel. Its end is not reported, so the next STOP
+    // must keep the work all the same.
     virtual bool keepsPlaying() { return false; }
     virtual bool keepPlaying(const Project& pj, const WorkPlace& at) { return false; }
-    // A replaced song of `slot` with unsaved changes, kept beside the slot's files, never over them, until the slot is
-    // saved to. Stopped or playing; leftEnds says how it went (`now`: finishes it first). `pj` is copied before this
-    // returns, except the song that has just left on its bar line (Transport::song.other): that is read a part a pass
-    // until leftCopied(), which reads the rest, or another load. `fresh`: to the slot itself, which is empty.
+    // Keeps a replaced song's unsaved changes beside the slot's files, never over them, until the slot is saved to.
+    // leftEnds says how it went (`now`: finishes it first). `pj` is copied before this returns, except the song that
+    // has just left on its bar line (Transport::song.other): that is read a part a pass until leftCopied(), which reads
+    // the rest, or another load. `fresh`: to the slot itself, which is empty.
     virtual void keepLeft(int slot, const Project& pj, bool fresh) {}
     virtual void leftCopied() {}
     virtual Left leftEnds(bool now) { return Left::Failed; }
-    virtual bool hasLeft(int slot, uint32_t save) { return false; }   // of SlotInfo::save
+    virtual bool hasLeft(int slot, uint32_t save) { return false; }
     virtual const Project* peekLeft(int slot, int& missing) { return nullptr; }
     virtual bool slotHas(int slot, const Project& pj) { return false; }
-    virtual Toast cardProblem() { return kNoToast; }   // why the card is not being written to (kNoToast: it is)
+    virtual Toast cardProblem() { return kNoToast; }
     // the last load's newest save was damaged: this is the one before it
     virtual bool loadFellBack() { return false; }
     virtual void loadFactory(int i, Project& pj) { makeFactoryProject(i, pj, kits()); }
-    // nothing that plays is touched; good until the next read. nullptr: cannot be read. missing: samples this card
+    // does not touch what plays; good until the next read. nullptr: cannot be read. missing: samples this card lacks
     // lacks
     virtual const Project* peekSlot(int slot, int& missing) = 0;
-    // a whole song's room to work in: a read's own, good until the next read
+    // room for a whole song: a read's own, good until the next read
     virtual Project& draft() = 0;
-    virtual void takePeek(Project& pj) = 0;   // it becomes `pj`: what plays stops, its samples are loaded
-    // A song changed while another plays (app/SongSwap.h). songWaits: `pj` will land on a bar line (nullptr: it has, or
-    // will not), and its first Ground's samples are read. songReady: they are in memory, or will not be meanwhile.
-    // songLanded: the project is the other song now; the samples it lacks come as any chosen while playing.
+    virtual void takePeek(Project& pj) = 0;   // what plays stops
+    // For app/SongSwap.h. songWaits: `pj` will land on a bar line, so its first Ground's samples are read (nullptr: it
+    // has, or will not). songReady: they are in memory, or can't be meanwhile. songLanded: the project is the other
+    // song now; samples it lacks load as any chosen while playing.
     virtual void songWaits(const Project* pj) {}
     virtual bool songReady() { return true; }
     virtual bool songLost() { return false; }   // the card went before they were read: the change is called off
     virtual void songLanded() {}
-    virtual bool deleteSlot(int slot) = 0;   // false: still there
+    virtual bool deleteSlot(int slot) = 0;
     virtual const KitBank* kits() const { return nullptr; }
-    // To the card and into the bank, over the player's own kit of that name. Main loop, stopped or playing. `at`: where
-    // in the bank it is.
+    // To the card and into the bank, over the player's own kit of that name. Main loop, stopped or playing.
     virtual KitKept keepKit(const Kit& k, int& at) { return KitKept::Failed; }
-    virtual bool dropKit(int at) { return false; }   // off the card and out of the bank. false: still there
-    virtual const HotSet* hotSet() const { return nullptr; }   // the kit's alternates, built (app/HotSet.h)
-    // factory, then the card's, read at each load; none: the factory's only
+    virtual bool dropKit(int at) { return false; }   // false: still there
+    virtual const HotSet* hotSet() const { return nullptr; }   // the kit's alternates (app/HotSet.h)
+    // none: the factory's only
     virtual const PhraseBank* phrases() const { return nullptr; }
-    // The player's own small texts (app/Learned.h, Finds.h, Knock.h, Wires.h). Write while stopped only. False: there
-    // is none, or it was not written. `shipped`: the one a new card comes with. A new text needs a name in CardText and
-    // in kCardTextFile.
+    // The player's own small texts (app/Learned.h, Finds.h, Knock.h, Wires.h). Write while stopped only. `shipped`: the
+    // one a new card comes with.
     virtual bool readText(CardText which, char* text, size_t cap, bool shipped) { return false; }
     virtual bool writeText(CardText which, const char* text, size_t n) { return false; }
     virtual void busy(Toast msg) {}   // call before a slow card operation: nothing is drawn while it runs

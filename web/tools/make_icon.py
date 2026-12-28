@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""The website's icon, web/www/img/icon.png: the stone "f" of the start-up picture's word (tools/art/splash.py WORD and its colours, the one
-source), lit from the top left with its cast shadow, on the night sky. Hard pixels, so the browser's scaling keeps it crisp. Committed, so
-nothing here runs in a normal build:
-    python3 -m venv /tmp/v && /tmp/v/bin/pip install pillow numpy && /tmp/v/bin/python web/tools/make_icon.py"""
+"""The website's icon, web/www/img/icon.png: the stone "f" of the start-up picture (tools/art/splash.py WORD and its
+colours), lit from the top left, on the night sky. Committed: no normal build runs this.
+    python3 -m venv /tmp/v && /tmp/v/bin/pip install pillow numpy && /tmp/v/bin/python web/tools/make_icon.py
+"""
 import os, sys
 from PIL import Image
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -21,7 +21,7 @@ def cell(cx, cy, c, sub=None):
     for dy in range(CELL):
         for dx in range(CELL):
             if sub is None or sub(dx, dy): im.putpixel((x + dx, y + dy), rgb(c))
-for r in range(h):   # the cast shadow: the glyph again, CAST px down and right, under it
+for r in range(h):  # the cast shadow: the glyph again, CAST px down and right
     for k in range(w):
         if on(r, k): im.paste(rgb(P["CAST"]), ((x0 + k) * CELL + CAST, (y0 + r) * CELL + CAST, (x0 + k + 1) * CELL + CAST, (y0 + r + 1) * CELL + CAST))
 for r in range(h):

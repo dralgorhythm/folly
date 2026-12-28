@@ -22,8 +22,7 @@ static void waitUs(uint32_t us) {
 
 // ---- I2C
 
-// A bus's two pins, taken from the peripheral and driven by hand while this object lives. They stay open drain with
-// pull-ups (i2c.c).
+// A bus's two pins, driven by hand while this object lives. They stay open drain with pull-ups (i2c.c).
 class BusPins {
    public:
     explicit BusPins(I2cBus bus) : l_(kLines[(int)bus]) {
@@ -44,7 +43,7 @@ class BusPins {
     bool sdaHigh() const { return (l_.sdaPort->IDR >> l_.sdaPin) & 1u; }
     void wait() const { waitUs(5); }
 
-    static bool idle(I2cBus bus) {   // both lines up, and the peripheral agrees
+    static bool idle(I2cBus bus) {
         const Lines& l = kLines[(int)bus];
         return !(l.i2c->Instance->ISR & I2C_ISR_BUSY) && ((l.sclPort->IDR >> l.sclPin) & 1u) &&
             ((l.sdaPort->IDR >> l.sdaPin) & 1u);
@@ -58,7 +57,7 @@ class BusPins {
         uint8_t sclPin, sdaPin;
     };
     static const Lines kLines[kI2cBuses];
-    // 1 output, 2 peripheral
+    // m: 1 output, 2 peripheral
     static void mode(GPIO_TypeDef* port, int pin, uint32_t m) {
         port->MODER = (port->MODER & ~(3u << (2 * pin))) | (m << (2 * pin));
     }
@@ -83,7 +82,7 @@ bool i2cReady(I2cBus bus) {
     if (tried[b] && ms - triedAt[b] < kReviveMs) return false;
     tried[b] = true;
     triedAt[b] = ms;
-    // PE off clears the peripheral's state machine and keeps its set-up. No HAL re-init: its failure path is
+    // PE off clears the peripheral's state machine but keeps its set-up. No HAL re-init: its failure path is
     // Error_Handler.
     I2C_HandleTypeDef& h = BusPins::handle(bus);
     __HAL_I2C_DISABLE(&h);
@@ -106,8 +105,8 @@ bool i2cReady(I2cBus bus) {
 bool audioOutputRuns() { return (((DMA_Stream_TypeDef*)hi2s3.hdmatx->Instance)->CR & DMA_SxCR_EN) != 0; }
 
 bool restartAudio() {
-    HAL_I2S_DMAStop(&hi2s3);   // an error is expected: the stream that failed is no longer busy
-    // Both streams from scratch: after a failed abort the HAL leaves one in a state it will not start from.
+    HAL_I2S_DMAStop(&hi2s3);   // an error is expected
+    // After a failed abort the HAL may leave a stream in a state it will not start from.
     bool ok = true;
     DMA_HandleTypeDef* const streams[] = {hi2s3.hdmatx, hi2s3.hdmarx};
     for (DMA_HandleTypeDef* d : streams) {
@@ -128,11 +127,10 @@ bool restartAudio() {
 
 #if DBOY_RECOVERY_DRILL
 constexpr int kDrills = 4;
-static uint32_t gDrilled[kDrills] = {};   // faults caused: keys bus, LED bus, audio out, audio in
-static uint32_t gDrillPassMaxMs = 0;   // the longest main-loop pass in the second after a fault
+static uint32_t gDrilled[kDrills] = {};   // faults caused, by turn
+static uint32_t gDrillPassMaxMs = 0;   // in the second after a fault
 
-// The real fault: reads a register that holds zeros from an MCP23017 and walks away mid-byte. The chip holds SDA low
-// until it is clocked; true when it does.
+// Stops reading an MCP23017's register of zeros mid-byte. True: the chip now holds SDA low until it is clocked.
 static bool abandonRead(I2cBus bus, uint8_t address) {
     BusPins p(bus);
     const auto bit = [&p](bool v) {
@@ -143,7 +141,7 @@ static bool abandonRead(I2cBus bus, uint8_t address) {
         p.scl(false);
         p.wait();
     };
-    // the ninth: the chip's acknowledge
+    // the ninth is the chip's acknowledge
     const auto byte = [&bit](uint8_t v) {
         for (int i = 7; i >= 0; --i) bit((v >> i) & 1);
         bit(true);
@@ -158,7 +156,7 @@ static bool abandonRead(I2cBus bus, uint8_t address) {
         p.scl(false);
         p.wait();
     };
-    constexpr uint8_t kIpol = 0x02;   // both set-ups write zeros there
+    constexpr uint8_t kIpol = 0x02;
     start();
     byte((uint8_t)(address << 1));
     byte(kIpol);
@@ -171,7 +169,7 @@ static bool abandonRead(I2cBus bus, uint8_t address) {
     return !p.sdaHigh();
 }
 
-static void stopStream(DMA_HandleTypeDef* d) {   // as the hardware does on a transfer error
+static void stopStream(DMA_HandleTypeDef* d) {
     DMA_Stream_TypeDef* s = (DMA_Stream_TypeDef*)d->Instance;
     s->CR &= ~(DMA_IT_TC | DMA_IT_HT | DMA_IT_TE | DMA_IT_DME);
     s->CR &= ~DMA_SxCR_EN;

@@ -19,8 +19,7 @@ constexpr uint32_t kIron = 0x141a34, kEdge = 0x4a3862, kCream = 0xffecc8, kWarm 
                    kWhite = 0xfffbe4;
 constexpr Figure kTiny = {284, 153, 27, 20};
 
-// the glass's seven, dark to light; the first five of it hot; brass dark to light; the governor's iron, where the lens
-// has glass
+// the glass's seven, dark to light; the first five of it hot; brass; the governor's iron, where the lens has glass
 enum Ink : uint8_t { CLEAR, GLASS, LIGHT = GLASS + 5, WHITE, HOT, BRASS = HOT + 5, IRON = GLASS, kInks = BRASS + 3 };
 constexpr uint32_t kColours[kInks] = {0,        0x1a2448, 0x24406a, 0x2f6680, 0x58989a, 0xa8c8a0, 0xffe0a0, 0xfffbe4,
                                       0x2c1c40, 0x5c2848, 0xa03c48, 0xe06840, 0xffa050, 0x83503c, 0xc5803c, 0xf0b45c};
@@ -35,8 +34,7 @@ struct State {
 };
 State gState;
 constexpr float kResting = 0.33f;
-// a beam's half of the page for each of the four
-// a beam's first column from the middle; the rows it can lie in
+// a beam's half of the page for each of the four: its first column from the middle; the rows it can lie in
 constexpr int kBeamX = 27, kBeamW = kAcross / 2 - kBeamX + 1, kBeamY = 31, kBeamH = 95;
 static_assert(kBeamW % 2 == 0, "two pixels to a byte");
 SheetRoom gAirRoom((size_t)kBeamW * (2 * kBeamH + 1));
@@ -48,7 +46,7 @@ int alphaOf(float v) { return 16 * nearest(16.0f * unit(v)) * 255 / 256; }
 float curveAt(int x) {
     const float d = (float)(x - kX) * (1.0f / 60.0f);
     return d * d;
-}   // the room is round
+}
 
 struct Sheet {
     uint8_t* px;
@@ -73,13 +71,13 @@ struct Sheet {
         as.h = h + 1;
         as.art = kPx;
         as.live = true;
-        ++as.hash;   // another picture
+        ++as.hash;
         cv.figure(x * kPx, y * kPx, w, h, as, 0, 1, 0, 0);
     }
     void clear() const { memset(px, 0, (size_t)(w / 2) * (size_t)(h + 1)); }
 };
 
-// The governor: the lens's speed throws its balls out, WEIGHT is how big all of it is
+// The governor: the lens's speed throws its balls out, WEIGHT is its size
 void governor(const Sheet& to, float rate, float turn, float weight) {
     const float out = unit(log2f(fmaxf(rate, 0.3f) * (1.0f / 0.3f)) * (1.0f / 4.54f)), lean = 0.22f + 1.05f * out,
                 r = 3.0f + 5.5f * weight, reach = 25.0f * sinf(lean), hang = 7.0f + 25.0f * cosf(lean);
@@ -90,7 +88,6 @@ void governor(const Sheet& to, float rate, float turn, float weight) {
                    nearest(between(y0, y1, (float)i * (1.0f / 26.0f))), c);
     };
     for (int y = 5; y < kGovH; ++y) to.put(kPin, y, BRASS), to.put(kPin - 1, y, BRASS);
-    // the flywheel
     const int wide = nearest(5.0f + 28.0f * weight), thick = nearest(3.0f + 11.0f * weight);
     for (int x = -wide; x <= wide; ++x) {
         const int mark = (int)(asinf((float)x / (float)wide) * 2.0f + turn + 8.0f) & 1;
@@ -102,7 +99,7 @@ void governor(const Sheet& to, float rate, float turn, float weight) {
         line((float)kPin, 5.0f, x, hang, BRASS + i);
         line(between((float)kPin, x, 0.45f), between(5.0f, hang, 0.45f), (float)kPin, (float)collar, BRASS);
         for (int dy = -8; dy <= 8; ++dy)   // the largest
-            for (int dx = -8; dx <= 8; ++dx) {   // the largest
+            for (int dx = -8; dx <= 8; ++dx) {
                 const float d = sqrtf((float)(dx * dx + dy * dy)), lit = (float)(dx + dy);
                 if (d < r)
                     to.put(nearest(x) + dx, nearest(hang) + dy,
@@ -119,9 +116,9 @@ void governor(const Sheet& to, float rate, float turn, float weight) {
 void lampRoom(Canvas& cv, const Backdrop* smithy, bool opened, float dtMs, const Lamp& to, const Moves& moves) {
     State& s = gState;
     const float way = opened ? 1.0f : 1.0f - powf(0.62f, dtMs * 0.03f);
-    for (int i = 0; i < 7; ++i) (&s.weight)[i] += ((&to.weight)[i] - (&s.weight)[i]) * way;   // the knobs
-    // The sound's sweep is a quarter of a turn. While the lane is quiet the effect sleeps and says nothing new, so the
-    // lens goes on at SPEED and closes on the sound's place over a fifth of a second: it never stands or goes back.
+    for (int i = 0; i < 7; ++i) (&s.weight)[i] += ((&to.weight)[i] - (&s.weight)[i]) * way;
+    // The sound's sweep is a quarter of a turn. While the lane is quiet the effect sleeps, so the lens goes on at SPEED
+    // and closes on the sound's place over a fifth of a second: it never stands or goes back.
     if (opened)
         s.turn = 0.25f * to.sweep, s.rate = to.speed, s.drum = s.arms = 0.0f, s.sweep = to.sweep, s.awake = false,
         s.light = to.lit ? 1.0f : kResting;
@@ -171,10 +168,8 @@ void lampRoom(Canvas& cv, const Backdrop* smithy, bool opened, float dtMs, const
     }
     flash *= glows * (0.10f + 0.90f * s.depth) * fminf(fmaxf(2.2f - s.rate * (1.0f / 2.2f), 0.25f), 1.0f);
 
-    // The beams: a core, a middle and a rim of ever fewer dots
     const Sheet air{gAirRoom.px(), 2 * kBeamW, 2 * kBeamH};
     memset(air.px + kBeamW, 0, (size_t)kBeamW * 2 * kBeamH);
-    // low, it is rose, or it lies on the sky like mist
     const uint32_t clear = mix(kCream, 0xf08c7c, nearest(255.0f * (s.light - kResting) / (1.0f - kResting)));
     gAir.pal[1] = rgb565(mix(0xff965a, clear, nearest(230.0f * s.drive)));
     gAir.px = air.px;
@@ -182,9 +177,9 @@ void lampRoom(Canvas& cv, const Backdrop* smithy, bool opened, float dtMs, const
     gAir.h = air.h + 1;
     gAir.art = kPx;
     gAir.live = true;
-    ++gAir.hash;   // another picture
+    ++gAir.hash;
     float boat = 0.0f;
-    for (int n = 0; n < 4; ++n) {   // the beams
+    for (int n = 0; n < 4; ++n) {
         const Eye& e = eyes[n];
         const float far = fabsf(e.side),
                     strong = (0.60f + 0.40f * level) * s.light * s.wet * fminf(1.6f * far, 1.0f) *
@@ -204,7 +199,7 @@ void lampRoom(Canvas& cv, const Backdrop* smithy, bool opened, float dtMs, const
             static constexpr struct {
                 float half, far;
             } kSteps[] = {{1.05f, 0.80f}, {0.80f, 0.90f}, {0.52f, 1.0f}};
-            for (int j = 0; j < 3; ++j) {   // the steps
+            for (int j = 0; j < 3; ++j) {
                 // each comes to a point
                 const float w = kSteps[j].half * half * unit((ends * kSteps[j].far - (float)d) * (1.0f / 60.0f));
                 int y0 = row(mid - w);
@@ -251,7 +246,6 @@ void lampRoom(Canvas& cv, const Backdrop* smithy, bool opened, float dtMs, const
                         nearest(255.0f * (0.55f + 0.45f * level))));
     }
 
-    // the lens: prisms over the bull's eyes; DRIVE heats it from the middle of each
     const Sheet lens{gLensRoom.px(), kLensW, kLensH};
     lens.clear();
     const Eye* facing[4];
@@ -301,7 +295,7 @@ void lampRoom(Canvas& cv, const Backdrop* smithy, bool opened, float dtMs, const
                       ink = tone < 5 && heated ? HOT + tone : GLASS + (tone < 6 ? tone : 6);
             lens.put(x - kX + kLensW / 2, y, dx == -wide ? BRASS + 2 : dx == wide ? BRASS : ink);
         }
-        for (int k = 0; k < 4; ++k) {   // the brass between two of them
+        for (int k = 0; k < 4; ++k) {
             const float at = 2.0f * kPi * (s.turn + 0.125f + 0.25f * (float)k);
             if (cosf(at) <= 0.0f) continue;
             const float side = sinf(at);
@@ -328,7 +322,6 @@ void lampRoom(Canvas& cv, const Backdrop* smithy, bool opened, float dtMs, const
         cv.figure(214 * kPx, 126 * kPx, kTiny.w, kTiny.h, *smithy, kTiny.x, kTiny.y, 0, 0, 0,
                   150 + nearest(100.0f * unit(1.5f * flash)));
 
-    // DRIVE: sparks
     const int sparks = nearest(26.0f * s.drive * (0.4f + 0.6f * level));
     for (int k = 0; k < sparks; ++k) {
         const float at = (float)(moves.runMs % 3600000u) * (0.0004f + 0.00004f * (float)(k * 7 % 11)) +

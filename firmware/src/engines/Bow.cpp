@@ -1,6 +1,6 @@
-// The Bow engine (engines/Bow.h). Written natively from public techniques: the waveguide driven at a junction (Smith),
-// bow friction as a table (McIntyre, Schumacher and Woodhouse), the reed as a pressure-controlled reflection, the
-// flute's jet as a saturating cubic.
+// Written natively from public techniques: the waveguide driven at a junction (Smith), bow friction as a table
+// (McIntyre, Schumacher and Woodhouse), the reed as a pressure-controlled reflection, the flute's jet as a saturating
+// cubic.
 #include "engines/Bow.h"
 
 #include <math.h>
@@ -15,36 +15,36 @@ namespace engines {
 namespace bow {
 namespace {
 
-constexpr int kCtl = 32;   // samples: coefficients move once a block; reads, stroke and gain slide between
+constexpr int kCtl = 32;   // samples: coefficients move once in it; reads, stroke and gain slide between
 constexpr uint32_t kMask = kNeck - 1, kBridgeMask = kBridge - 1;
 static_assert((kNeck & kMask) == 0 && (kBridge & kBridgeMask) == 0 && kBridge % kCtl == 0 && kGuard == 2 * kCtl,
               "a control block never wraps, and the guard is the last two");
 // samples: a read stays clear of the block being written
 constexpr float kLongest = 0.96f * (float)(kNeck - kCtl - 4), kLongestBridge = 0.96f * (float)(kBridge - kCtl - 4);
-constexpr float kShortest = 2.0f;   // samples: the newest of a read's four points is written by then
-constexpr float kStill = 0.05f;   // samples a block: a line that changes by less is read as standing still
-constexpr int kPuff = 4;   // samples between two values of the breath's noise
-constexpr int kFracBits = 16;   // 16.16 samples
+constexpr float kShortest = 2.0f;   // samples: a read's newest point is already written
+constexpr float kStill = 0.05f;   // samples a block: a line changing by less counts as still
+constexpr int kPuff = 4;   // samples between values of the breath's noise
+constexpr int kFracBits = 16;
 constexpr float kFrac = 65536.0f;
 constexpr float kLog2Of1e3 = -9.96578428f;
 constexpr float kTau = 6.28318531f;
 constexpr float kIdle = dsp::kTailEnd;
-constexpr float kLeast[kHands] = {0.25f, 0.7f, 0.9f};   // the least drive: under it a note only fades,
+constexpr float kLeast[kHands] = {0.25f, 0.7f, 0.9f};   // the least drive: below it a note only fades,
                                                         // so pitch and tone hold to the end
-constexpr float kAgain = 0.3f;   // a new note on a moving string starts its stroke at most here
+constexpr float kAgain = 0.3f;   // the most a new note's stroke starts at on a moving string
 constexpr float kSlowMs = 150.0f;   // from this ATTACK up the string starts from rest
-constexpr float kBrightOct = 4.2f;   // octaves of BRIGHT
-constexpr float kReedAir = 1.5f, kFluteAir = 4.0f;   // breath heard past the pipe
+constexpr float kBrightOct = 4.2f;
+constexpr float kReedAir = 1.5f, kFluteAir = 4.0f;   // breath noise added to the output
 constexpr float kPipePrime = 0.6f;
-constexpr float kSlideMs = 3.0f;   // under this a jump of the reading places would click
-constexpr int kLeave = 4;   // control blocks (3 ms): HAND turned under a note fades the old hand out first
+constexpr float kSlideMs = 3.0f;   // a shorter slide of the delay lengths would click
+constexpr int kLeave = 4;   // control blocks (3 ms) in which HAND's old hand fades out under a note
 constexpr float kTurned = 0.7f;   // share of a pipe's motion the bow takes over: all of it would click
 constexpr float kVibAfter = 0.25f, kVibIn = 0.5f;   // seconds: delay, rise
-constexpr float kVibOct = 0.6f / 12.0f;   // octaves either way
-constexpr float kGrabBow = 5.0f, kGrabPipe = 12.0f;   // periods a new note is helped to speak
+constexpr float kVibOct = 0.6f / 12.0f;   // octaves
+constexpr float kGrabBow = 5.0f, kGrabPipe = 12.0f;   // periods in which a new note is helped to speak
 
 struct Patch {
-    // in the lane's arena, past its guard; the bridge's line starts at kNeck + kGuard
+    // past the arena's guard; the bridge's line starts at kNeck + kGuard
     float* line;
     float sr, invSr, tune;   // tune: octaves from the note
     float press, velPress, place, air, vib, vibInc, glide, bright, brightUp;
@@ -54,19 +54,19 @@ struct Patch {
     uint8_t hand;
 };
 
-struct Laid {   // the motion a new note finds in a line, written only as far as it is read
+struct Laid {   // the motion written into a line for a new note
     int32_t lo, hi;   // places before the note's first, written so far; hi 0: none
     float off, amp;   // turns; height
 };
 struct Voice {   // all-zero is idle
     float pitch, to;   // octaves from A4: now, and the slide's goal
     float vel, velNow, hard, env, attackLeft, age, vibPh;
-    float lp, hiss, dcX, dcY;   // string's end, breath's low-pass, flute's DC blocker
+    float lp, hiss, dcX, dcY;   // the string's end, the breath's low-pass, the flute's DC blocker
     float dA, dB, drive, gain;   // at the end of the last control block
     float hx, hy, w1, w2, top;   // high-pass, wood
     float turn;   // cycles a sample at the note's start
     Laid laid[2];   // bridge, neck
-    uint32_t w, born, rng;   // places: the next sample's, the first one's
+    uint32_t w, born, rng;   // write places: the next sample's, the first one's
     int32_t age32;   // samples since born, held at the line's length
     int32_t ctl;   // samples of v.out left
     float out[kCtl];
@@ -85,15 +85,14 @@ inline float atanSmall(float x) {   // for |x| <= 1, to 1e-5
     return x * (0.9998660f + x2 * (-0.3302995f + x2 * (0.1801410f + x2 * (-0.0851330f + x2 * 0.0208351f))));
 }
 
-// Out of line: flash.
+// Out of line to save flash.
 __attribute__((noinline)) float exp2(float x) { return lean::fastExp2(x); }
 
 float perBlock(float ms, float sr) { return exp2(kLog2Of1e3 * (float)kCtl / ((ms > 1.0f ? ms : 1.0f) * 0.001f * sr)); }
 
-// To one level.
 constexpr float kHandGain[kHands] = {0.09f, 0.36f, 0.4f};
 
-int16_t asKnob(const int16_t* v, int i);   // v[i] held to its knob's range
+int16_t asKnob(const int16_t* v, int i);
 
 void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     Patch& P = *static_cast<Patch*>(out);
@@ -106,7 +105,7 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.press = unit(v[PRESS]);
     P.velPress = unit(v[VEL_PRESS]);
     P.place = unit(v[PLACE]);
-    P.air = unit(asKnob(v, AIR));   // (held: the breath is noise through a filter, as loud as this says)
+    P.air = unit(asKnob(v, AIR));   // held: the breath's filter would not settle out of range
     P.vib = kVibOct * unit(v[VIBRATO]);
     P.vibInc = (float)v[SPEED] * 0.01f * (float)kCtl * P.invSr;
     P.glide = 1.0f - perBlock((float)v[GLIDE] > 4.0f * kSlideMs ? (float)v[GLIDE] : 4.0f * kSlideMs, sr);
@@ -127,13 +126,13 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
 float shareAt(uint8_t hand, float place) {
     return hand == kBow ? 0.1f + 0.13f * place : hand == kReed ? 0.37f + 0.12f * place : 0.0f;
 }
-// Cycles a sample: the lowest both lines have room for.
+// Cycles a sample: the lowest note both lines have room for.
 float lowest(float share) {
     const float a = (1.0f - share) * (1.0f / kLongest), b = share * (1.0f / kLongestBridge);
     return a > b ? a : b;
 }
 
-// An octave up for a note too low for `hand`, in the slide's goal, so a slide stays one line.
+// Brings a note too low for `hand` up by octaves, in the slide's goal, so a slide stays one line.
 void fold(Voice& v, const Patch& P) {
     const float least = lowest(shareAt(P.hand, P.place));
     for (float cyc = 440.0f * exp2(v.to + P.tune) * P.invSr; cyc < least; cyc *= 2.0f) v.to += 1.0f;
@@ -169,7 +168,7 @@ void release(void* voice) {
     if (v.active && !v.oneShot && v.stage != kDone) v.stage = kRelease;
 }
 
-// The stroke at the end of the coming block; false: over.
+// The stroke at the end of the coming block; false: the note is over.
 bool stroke(Voice& v, const Patch& P) {
     if (v.stage == kAttack) {
         if (P.attackN <= 0.0f) v.attackLeft = 0.0f;
@@ -187,18 +186,18 @@ bool stroke(Voice& v, const Patch& P) {
     return s > 0.0f || v.env >= kIdle;
 }
 
-// `back` places behind the writing one, as plain memory: in the guard, or a turn on.
+// `back` places behind the write place, as plain memory: the guard repeats the line's end.
 inline const float* behind(const float* line, uint32_t mask, uint32_t at, int32_t back) {
     const int32_t i = (int32_t)(at & mask) - back;
     return line + (i < -kGuard ? i + (int32_t)mask + 1 : i);
 }
 
-// Reads at a fixed distance: one new point a sample.
+// At a fixed distance: one new point a sample.
 struct Still {
     const float* p;
     float c0, c1, c2, c3, x0, x1, x2;
     Still(const float* line, uint32_t mask, uint32_t at, float, float to) {
-        const int32_t whole = (int32_t)to + 1;   // the second of the four points
+        const int32_t whole = (int32_t)to + 1;
         const float f = (float)whole - to, half = 0.5f * f, f2 = f * f;
         c0 = half * (2.0f * f - f2 - 1.0f);
         c3 = half * (f2 - f);
@@ -219,7 +218,7 @@ struct Still {
     }
 };
 
-// Reads while the length slides, by up to half the line: each read finds its own place.
+// While the length slides, by up to half the line: each read finds its own place.
 struct Moving {
     const float* line;
     uint32_t mask, at, inc;   // at: the newest of the four points, 16.16
@@ -233,12 +232,12 @@ struct Moving {
         const float f = (float)(int32_t)(at & 0xFFFFu) * (1.0f / kFrac);
         at += inc;
         const float x0 = q[-3], x1 = q[-2], x2 = q[-1], x3 = q[0];   // the guard makes these safe
-        const float c = x2 - x0, d = x1 - x2, h = x3 - x0, half = 0.5f * f;   // Catmull-Rom: a line plus its bend
+        const float c = x2 - x0, d = x1 - x2, h = x3 - x0, half = 0.5f * f;   // Catmull-Rom
         return (x1 - d * f) + (half * f - half) * ((h + 3.0f * d) * f - (c + 2.0f * d));
     }
 };
 
-// from and d: the lines' lengths before and after.
+// from, d: a line's length before the block, and its change.
 struct Run {
     float *bridge, *neck;
     uint32_t at;
@@ -246,7 +245,6 @@ struct Run {
     float e, de, c, slope, air, press, bias, hold, r;
 };
 
-// Interpolated between values kPuff samples apart.
 struct Hiss {
     Voice& v;
     float air, now, step;
@@ -287,7 +285,7 @@ void bowed(Voice& v, const Run& u, float* y) {
     v.lp = lp;
 }
 
-// The reed shuts as the breath outruns what comes back.
+// The reed shuts as the breath's pressure exceeds what comes back.
 template <class R>
 void reed(Voice& v, const Run& u, float* y) {
     R a(u.bridge, kBridgeMask, u.at, u.fromA, u.dA), b(u.neck, kMask, u.at, u.fromB, u.dB);
@@ -311,7 +309,6 @@ void reed(Voice& v, const Run& u, float* y) {
     v.lp = lp;
 }
 
-// A cubic that saturates, its DC taken out.
 template <class R>
 void flute(Voice& v, const Run& u, float* y) {
     R b(u.neck, kMask, u.at, u.fromB, u.dB);
@@ -344,11 +341,11 @@ void play(Voice& v, const Run& u, uint8_t hand, float* y) {
     else flute<R>(v, u, y);
 }
 
-// Writes the motion a new note finds (bow: a saw; pipe: near a sine): from rest a low note takes ten periods to speak.
-// Only the next 32 places a block: a whole low string at once costs an eighth of an audio block, per lane.
+// Writes the motion a new note starts with (bow: a saw; pipe: near a sine): from rest a low note takes ten periods to
+// speak. 32 places a block: a whole low string at once costs an eighth of an audio block, per lane.
 void lay(Voice& v, float* line, int32_t size, Laid& q, float from, float to, bool saw) {
     const int32_t hi = (int32_t)(from > to ? from : to) + 4 - v.age32;
-    if (hi < 1) return;   // the note's own samples from here on
+    if (hi < 1) return;
     int32_t lo = (int32_t)(from < to ? from : to) - 4 - kCtl - v.age32;
     if (lo < 1) lo = 1;
     const auto put = [&](int32_t back, float x) {
@@ -377,7 +374,7 @@ bool control(Voice& v, const Patch& P, const ModIn& mod) {
     bool turned = false;
     if (v.hand == P.hand) v.leave = 0;
     else if (v.leave < kLeave) ++v.leave;
-    // on a fresh string: what the old hand left would throw a pipe out of bounds
+    // a fresh string: what the old hand left would throw a pipe out of bounds
     else {
         fold(v, P);
         v.hand = P.hand;
@@ -410,7 +407,7 @@ bool control(Voice& v, const Patch& P, const ModIn& mod) {
     Run u;
     const float wc = kTau * (cut < 0.4f ? cut : 0.4f), w2 = wn * wn;
     u.c = wc / (1.0f + wc * (0.5f + wc * (1.0f / 12.0f)));   // 1 - e^-wc, to a hundredth
-    // wn is under a half
+    // good for wn under a half
     const float keep = 1.0f - u.c, sn = wn * (1.0f - w2 * (1.0f / 6.0f)),
                 cs = 1.0f - 0.5f * w2 * (1.0f - w2 * (1.0f / 12.0f));
     const float late = atanSmall(keep * sn / (1.0f - keep * cs)) / wn;
@@ -434,14 +431,13 @@ bool control(Voice& v, const Patch& P, const ModIn& mod) {
             break;
         default: {
             const float bias = 0.55f * place;
-            // gives back what the one-pole takes at the note
+            // gives back what the one-pole takes
             const float open = sqrtf(1.0f - 2.0f * keep * cs + keep * keep) / u.c;
             u.bias = bias;
             u.press = (1.2f + 0.8f * press) * (1.0f + 1.5f * grab) * open / (1.0f - bias * bias);
             u.air = 0.35f * P.air;
             u.r = 1.0f - 0.2f * wn;
-            // the DC blocker's lead (0.1974: atan 0.2) and the jet's saturation: fitted over PRESS, PLACE, BRIGHT, to
-            // 14 cents
+            // the DC blocker's lead and the jet's saturation, fitted over PRESS, PLACE, BRIGHT to 14 cents
             const float soft = exp2(-4.33f * press);
             T += (1.13f - 0.805f * bright + 0.1f * press - 0.07f * place + soft * (0.38f * bright - 0.085f)) * 0.1974f /
                 wn;
@@ -450,7 +446,6 @@ bool control(Voice& v, const Patch& P, const ModIn& mod) {
     float dA = T * share, dB = T - dA;
     if (dA < kShortest) dA = kShortest;
     if (dB < kShortest) dB = kShortest;
-    // at the hand's least drive the gain fades the note
     float drive = v.env > kLeast[hand] ? v.env : kLeast[hand];
     if (v.stage == kAttack && drive < P.ready) drive = P.ready;
     const float gain = v.velNow * kHandGain[hand] * v.env / drive * (1.0f - (float)v.leave * (1.0f / (float)kLeave));
@@ -459,16 +454,16 @@ bool control(Voice& v, const Patch& P, const ModIn& mod) {
         v.dA = dA;
         v.dB = dB;
         v.drive = drive;
-        const float ready = turned ? 1.0f : P.ready;   // a sounding note waits for no ATTACK
+        const float ready = turned ? 1.0f : P.ready;   // a sounding note ignores ATTACK
         const bool saw = hand == kBow;
-        // the saw's 2, the parabola's 8
+        // a saw spans 2, the parabola 8
         const float amp = ready <= 0.0f ? 0.0f
             : saw                       ? drive * (turned ? kTurned : 1.0f) / share
                                         : 8.0f * kPipePrime * ready;
         v.turn = 1.0f / (dA + dB);
         v.born = v.w;
         v.age32 = 0;
-        // one line is behind the other by the length between
+        // one line lags the other by the length between
         v.laid[0] = {0, 0, saw ? 0.5f : 0.5f - v.turn * dB, saw ? amp : -amp};
         v.laid[1] = {0, 0, saw ? 0.5f - v.turn * dA : 0.5f, saw ? -amp : amp};
     }
@@ -497,7 +492,7 @@ bool control(Voice& v, const Patch& P, const ModIn& mod) {
     v.dA = dA;
     v.dB = dB;
     v.drive = drive;
-    // a high-pass for the rumble under the note, then the wood
+    // rumble high-pass, then the wood
     const float h = 1.0f - 0.35f * wn, dg = (gain - v.gain) * (1.0f / (float)kCtl);
     const wood::Biquad q = P.wood.bump;
     float x1 = v.hx, hp = v.hy, g = v.gain, s1 = v.w1, s2 = v.w2, top = v.top;
@@ -530,7 +525,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
         if (!P.line) {
             memset(&v, 0, sizeof v);
             continue;
-        }   // no arena: silent
+        }
         for (int i = 0; i < n;) {
             if (v.ctl == 0) {
                 if (!control(v, P, mod)) {
@@ -547,7 +542,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 l[i + j] += y[j];
             }
             if (r)
-                for (int j = 0; j < m; ++j) r[i + j] += y[j];   // kMono, for a stereo caller
+                for (int j = 0; j < m; ++j) r[i + j] += y[j];
             v.lv.add(pk, m);
             v.ctl -= m;
             i += m;
@@ -568,7 +563,7 @@ DBOY_COLD float cost(const void* patch) {
     return P.hand == kFlute ? 0.58f : 0.68f;
 }
 
-void shed(void*, uint16_t) {}   // nothing can go without changing the note
+void shed(void*, uint16_t) {}   // every part is the note
 
 DBOY_COLD float tail(const void* patch) { return static_cast<const Patch*>(patch)->tail; }
 
@@ -603,7 +598,7 @@ constexpr PageDef kPages[] = {
 
 }   // namespace
 
-// The presets the kernel bounds pin (tests/engines/test_bow.cpp).
+// The kernel tests use these presets (tests/engines/test_bow.cpp).
 //              HAND PRES PLAC AIR  VIB  SPD  GLID VELP | TUNE BRI  BODY SIZE ATK  DEC  SUS  REL
 const Preset kPresets[] = {
     {"CELLO", {0, 450, 400, 150, 350, 520, 60, 300, -120, 600, 700, 700, 70, 1500, 850, 260}},

@@ -8,10 +8,10 @@ namespace app {
 struct LearnedSpot;
 struct TempEdit;
 
-// PROJECTS (Mode::ProjectM), and MIDI's pages CABLES, LANES and TAUGHT. PROJECTS' shelf: DEMO, an empty song, the
-// Starters, the card's slots, then EXPORT. It opens on the song in memory; with none, on the first new song. Saving
-// from one of the firmware's own rows goes to the first empty slot. A press that would lose work asks first
-// (Ui::confirmed). The slot on the card (Panel::slot_) is Ui's: the rest of the panel loads, saves and deletes too.
+// PROJECTS, and MIDI's pages CABLES, LANES and TAUGHT. PROJECTS' rows: DEMO, an empty song, the Starters, the card's
+// slots, EXPORT. It opens on the song in memory, else on the first new song. Saving from a firmware row goes to the
+// first empty slot. A press that would lose work asks first (Ui::confirmed). The slot (Panel::slot_) is Ui's: other
+// pages load, save and delete too.
 class ProjectMode final : public ModeController {
    public:
     // past the shared tags (Binding.h)
@@ -29,7 +29,7 @@ class ProjectMode final : public ModeController {
         TaughtKnob
     };
     static constexpr int kNameLen = (int)sizeof(Project::name) - 1;
-    int exportSong() const;   // kRowSong (the song), or a Ground
+    int exportSong() const;   // kRowSong, or a Ground
 
     explicit ProjectMode(Panel& p) : p_(p) {}
 
@@ -42,8 +42,8 @@ class ProjectMode final : public ModeController {
 
     int taughtRow() const;   // -1: nothing is taught
     void setTaughtRow(int i);
-    void taughtMoved(int i);   // a controller moved: to its row, unless a hand has just picked one
-    int sub() const;   // 0 PROJECTS' slots, 1 MIDI, 2 PROJECTS' EXPORT row
+    void taughtMoved(int i);   // a controller moved: show its row, unless one was just picked by hand
+    int sub() const;   // 0 PROJECTS' slots, 1 MIDI, 2 EXPORT
     // the row is the song in memory, so its name can be typed
     bool names() const;
     int nameCursor() const { return cur_; }
@@ -51,11 +51,11 @@ class ProjectMode final : public ModeController {
    private:
     int taught_ = 0;
     int ground() const;
-    bool spot(LearnedSpot& s) const;   // false: the knob is nowhere in this song
+    bool spot(LearnedSpot& s) const;   // false: this song lacks the knob
     TempEdit at(const LearnedSpot& s) const;
-    // a worn knob chatters by itself: the row picked by hand is still there for the next key
+    // a worn controller chatters by itself, so a row picked by hand stays this long
     static constexpr uint32_t kHandStaysMs = 2000;
-    uint32_t taughtAt_ = 0u - kHandStaysMs;   // when a hand picked it
+    uint32_t taughtAt_ = 0u - kHandStaysMs;   // when it was picked
     int starter() const;
     bool info() const;
     bool exportRow() const;
