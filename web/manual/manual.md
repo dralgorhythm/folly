@@ -6,9 +6,9 @@ draft: This is the new manual, written while the last features land.
 
 <p class="lead">Folly is free firmware for the Randomwaves Drumboy Pro: ten lanes of drums and synths, played by hand, by steps, or by small worlds that run on their own.</p>
 
-Neighbours live along the water. Invite two at a time onto your Ground, and play whatever is in your Hand.
+Neighbours live along the water. Invite a few onto your Ground, and play whatever is in your Hand.
 
-The neighbours are the **worlds**: a pond of fireflies, a pile of sand, a ring road full of cars. Each runs by its own rules, and its hits become your rhythm. When one plays something you like, one key keeps it. A **Ground** is one part of a song, with room for two of them. Your **hand** is ten cards, each a change you can play and take back. And a lane needs none of these: play it like a drum pad, or write its steps.
+The neighbours are the **worlds**: a pond of fireflies, a pile of sand, a ring road full of cars. Each runs by its own rules, and its hits become your rhythm. When one plays something you like, one key keeps it. A **Ground** is one part of a song, with room for {{word:worlds at once}} of them. Your **hand** is ten cards, each a change you can play and take back. And a lane needs none of these: play it like a drum pad, or write its steps.
 
 Nothing needs a computer, and the music never stops while you work on it.
 
@@ -58,7 +58,7 @@ It takes about ten minutes and a computer. [The install page](install.html) has 
 
 {{shot:play_demo|Home. Ten lanes, the hits they play, and eight knobs.}}
 
-1. Switch on and wait for the word to light up. The first time, a demo is loaded: it is the song `DEMO`, the first on the shelf.
+1. Switch on and wait for the word to light up. The first time it is evening, and somebody knocks ({{ref:shore}}). Any key but a lane key goes on from there. A demo is loaded: it is the song `DEMO`, the first on the shelf.
 2. Press {{key:PLAY}}.
 3. Tap the lane keys. Each one plays its sound and picks its lane.
 4. Hold {{key:FILL}} for a bar and let go. The band lifts, and lands on the one.

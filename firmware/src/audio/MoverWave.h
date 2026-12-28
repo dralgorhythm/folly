@@ -2,11 +2,14 @@
 #define __AUDIO_MOVERWAVE_H
 
 // A mover's waves, knowing no lane, engine or knob: a place in time into -1..1 (0..1 for ONE WAY). START says where the
-// phase comes from: WITH SONG   a pure function of the transport (the sample clock when RATE is in Hz): lanes at one
-// rate stay together; seek, replay and export agree EACH NOTE   its own run from the note (WaveRun) ONCE        the
-// same, for one cycle HOLD        WITH SONG, read at the lane's hit The random waves draw dice on the cycle's number,
-// so a song replays the same. Header-only, to inline into the instrument's interrupt code: no allocation, no library
-// call.
+// phase comes from:
+// WITH SONG   a pure function of the transport (the sample clock when RATE is in Hz): lanes at one rate stay together;
+//             seek, replay and export agree
+// EACH NOTE   its own run from the note (WaveRun)
+// ONCE        the same, for one cycle
+// HOLD        WITH SONG, read at the lane's hit
+// The random waves draw dice on the cycle's number, so a song replays the same.
+// Header-only, to inline into the instrument's interrupt code: no allocation, no library call.
 #include <stdint.h>
 
 #include "app/Mover.h"

@@ -13,8 +13,9 @@ namespace gfx::page {
 // MOD: the lane's four movers as balloons over a frozen lake, each under its DEPTH knob and over its RATE.
 //   on the ice, or up     DEPTH off, or something is moved
 //   how it moves          light (a tone), height (PITCH), side to side (PAN), swell (LEVEL), wide (WIDTH), pushed down
-//   (PUMP), a ring a hit (a send) the picked streamer   what it gave out, newest at the top by it on the ice      who
-//   drives it when no wave does: glints a World, a post of lamps VEL or a lane's hits
+//                         (PUMP), a ring a hit (a send)
+//   the picked streamer   what it gave out, newest at the top
+//   by it on the ice      who drives it when no wave does: glints a World, a post of lamps VEL or a lane's hits
 // The painting and the cast sheet are tools/art/frozen_lake.py's; what the page remembers is app/MoverTrail.h's.
 namespace {
 

@@ -221,9 +221,11 @@ class Sequencer {
     // The queue stores musical positions (C1 rule 7): `at` is derived from `pos` through the tick clock, and again when
     // the tempo or swing changes. How: OnStep: the step's sample (from = the step's start, rounded down) plus the
     // rounded distance to pos, plus lag After:  base (its start's sample) plus the distance from `from` (its start's
-    // pos) to pos, rounded down, at least a sample Near:   pos's sample, rounded to nearest Fixed:  `at` as it is: an
-    // end left over from a run that has stopped (its positions are that run's) Live:   a lane key's start, `at` as it
-    // is; its end `gate` samples after it
+    // pos) to pos, rounded down, at least
+    //         a sample
+    // Near:   pos's sample, rounded to nearest
+    // Fixed:  `at` as it is: an end left over from a run that has stopped (its positions are that run's)
+    // Live:   a lane key's start, `at` as it is; its end `gate` samples after it
     enum Rule : uint8_t { OnStep, After, Near, Fixed, Live };
     struct Ev {
         uint64_t at;   // absolute sample time: the heap's order

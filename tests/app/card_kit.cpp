@@ -4,22 +4,24 @@
 //     what KitSpec.h lists       the kit, and `write`
 //     banks <BANKS.NPK>          PRISM's card banks, kept from then on
 //     level                      `level <lane> <loudness LUFS> <peak dBFS>`: the lane alone, dry, on its role's phrase
-//     (kPhrases) place                      `place <lane> <bright> <length>`, the bytes of Place.h, on the same phrase
+//                                (kPhrases)
+//     place                      `place <lane> <bright> <length>`, the bytes of Place.h, on the same phrase
 //     note                       `note <lane> <tune dB> <low %>`: see hear() (tools/sound_notes.py)
 //     loud [<Starter card>]      `loud <lane> <LOUD> <error dB>`: the COLOUR LOUD that keeps the loudness nearest its
-//     own over all of
+//                                own over all of
 //                                DRIVE; with a Starter, on what its lane plays there (its phrase where that is nothing)
 //     song <Starter card> <seconds> <lane, 0 all> <out.wav or ->   the Starter as PROJECTS starts it on this kit
 //     (`bare`: on its factory
 //                                kit): `song <card> <loudness LUFS> <peak dBFS>`, its ten lanes on MIX's meter, dB, and
-//                                Project::loud; then `alike <card> <0..1>`: how much its two-bar stretches are the same
-//                                sound (1: copies; `-`: under four bars)
+//                                Project::loud;
+//                                then `alike <card> <0..1>`: how much its two-bar stretches are the same sound (1:
+//                                copies; `-`: under four bars)
 //     over <Starter card> <seconds>   see over()
 //     play <Starter card> <seconds> <break lane> <out.wav or ->   the Starter's Ground on this kit; the break lane, hit
 //     once a pass, joins
 //                                half-way: `play <out> <loudness LUFS>: ...`
 //     heard <Starter card> <seconds>  `heard <lane> mover|slot <n> <dB> <dB>`: how much of the lane, alone in that
-//     song, is another sound
+//                                     song, is another sound
 //                                without it (0: as loud as the lane itself; `-`: silent there), then how much louder it
 //                                is with it
 #include <math.h>

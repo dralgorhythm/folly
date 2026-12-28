@@ -1,5 +1,5 @@
 // A song is never lost to a slip: no single press on any page may replace unsaved work or a saved song. Also plays
-// every chapter of the manual (ManualPlay.h).
+// every chapter of the manual (ManualPlay.h) and what the site says of the keys (SitePlay.h).
 #include <memory>
 
 #define HEAP_SEAL_COUNTS   // the board has no memory to give after start-up
@@ -66,6 +66,7 @@ void knob(Rig& r) {   // the first knob here that changes the song
 }   // namespace
 
 #include "ManualPlay.h"
+#include "SitePlay.h"
 
 namespace {
 
@@ -625,6 +626,7 @@ int main() {
     projectFileInit();   // as main() does at start-up
     slicerInit();
     playTheManual();
+    playTheSite();
     undoAndSave();
     undoLeavesTheCard();
     powerOff();

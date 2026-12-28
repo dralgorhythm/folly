@@ -6,11 +6,14 @@
 #include "app/Theory.h"
 
 // A step holds the pitch as written, in semitones over its lane's ROOT, and in its marks the chord it was written over.
-// The lane's PITCH is a lens, read as a note starts: OWN NOTES      the pitch, whatever the key and the chords are IN
-// KEY         the nearest note of the scale now TO CHORD       the nearest note of the chord sounding now FOLLOWS KEY
-// it moves with the key, and keeps its degree when the scale changes FOLLOWS CHORD  the same job in the chord sounding
-// now Nothing here writes a step, so a lens can always be turned back. A note marked kept is moved by no lens but the
-// key's own shift.
+// The lane's PITCH is a lens, read as a note starts:
+// OWN NOTES      the pitch, whatever the key and the chords are
+// IN KEY         the nearest note of the scale now
+// TO CHORD       the nearest note of the chord sounding now
+// FOLLOWS KEY    it moves with the key, and keeps its degree when the scale changes
+// FOLLOWS CHORD  the same job in the chord sounding now
+// Nothing here writes a step, so a lens can always be turned back. A note marked kept is moved by no lens but the key's
+// own shift.
 //
 // Integer maths on small constant tables: the sequencer calls it in the audio interrupt, the pages to draw.
 namespace app::lens {

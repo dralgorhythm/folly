@@ -2,13 +2,17 @@
 // plays it, so the tools never write the file format.
 //     kit <NAME>                                     a new kit, its effects the defaults
 //     file <n> <folder>/<file.wav> <path>            a pack file, sorted by name; `tags <folder> <TAGS.TXT>` once per
-//     folder fx <view> <index> <value>                      one stored effect value sound <lane> <unit> <role> <voices>
-//     <trim> [<preset id>]   lane 0 first; then its values: p <index> <value> | c <index> <value>          the engine's
-//     (a sampler's: see s) and COLOUR's, as stored s <PAGE> <knob> <value>                        a sampler page's knob
-//     by its names, a list's value by its word m <source> <target> <start> <follow> <depth> <rate> <skew> <phase>
-//     <fade>   its next mover, as stored (app/Mover.h) e <EFFECT>\t<PRESET>[\t<KNOB> <value>[, ...]]    its lane's next
-//     effect (fx/lane): a preset, and the values that are not its sample <folder>/<file.wav>                     what a
-//     sampler or GRAIN sound plays write <file.KIT>
+//                                                    folder
+//     fx <view> <index> <value>                      one stored effect value
+//     sound <lane> <unit> <role> <voices> <trim> [<preset id>]   lane 0 first; then its values:
+//     p <index> <value> | c <index> <value>          the engine's (a sampler's: see s) and COLOUR's, as stored
+//     s <PAGE> <knob> <value>                        a sampler page's knob by its names, a list's value by its word
+//     m <source> <target> <start> <follow> <depth> <rate> <skew> <phase> <fade>   its next mover, as stored
+//     (app/Mover.h)
+//     e <EFFECT>\t<PRESET>[\t<KNOB> <value>[, ...]]    its lane's next effect (fx/lane): a preset, and the values that
+//                                                      are not its
+//     sample <folder>/<file.wav>                     what a sampler or GRAIN sound plays
+//     write <file.KIT>
 // `level` and `loud` leave out `m` (a wave swings round the knob, which is what they measure) and `e` (which is handed
 // the lane's own loudness).
 #pragma once

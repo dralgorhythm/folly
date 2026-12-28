@@ -4,23 +4,31 @@
 //
 //   film <web/www/data> <script> <out.wav> <out.json>  > frames.rgb      960 x 540, rgb24, kFps a second
 //   film <web/www/data> <script>                                          play it and film nothing: does the script
-//   still work? film <web/www/data> <script> --lesson  > lesson.json                  the same, and write what a
-//   visitor has to do at each step (struct Lesson)
+//                                                                         still work?
+//   film <web/www/data> <script> --lesson  > lesson.json                  the same, and write what a visitor has to do
+//                                          at each step (struct Lesson)
 //
 // One order a line, # starts a comment:
 //   title WORDS        what the film is called
 //   say WORDS          a new step of the lesson, and its words; {PLAY} in them is that key's picture. The hands wait
-//   while they are read.
+//                      while they are read.
+//                      Before the next step the hands must have pressed every key it names, and its WORDS IN CAPITALS
+//                      must have been on the screen
 //                      [Words in square brackets] say where a key is: a page that lights the key leaves them out
 //   roll / cut         film from here / stop filming (the setting up is not filmed)
 //   starter NAME       open PROJECTS, go to the Starter of that name, load it: a Starter's row changes when the packs
-//   do, its name stays sound NAME         on SOUNDS, turn SCROLL to the sound of that name: the shelf grows, a name
-//   stays press KEY          keys by the names the panel map gives them: PLAY, WORLD, FACE ON; LANE 1 to LANE 10 hold
-//   KEY / let KEY turn KNOB by N     N clicks of the knob the screen calls that now turn KNOB to TEXT  until it says
-//   TEXT, up first and then down on PAGE            stop unless this page is open (HOME, WORLD ...) world NAME stop
-//   unless this world plays the selected lane, or the lane rides it song NAME          stop unless this is the song
-//   that plays shows WORDS        stop unless the message on the screen has these words knob KNOB at TEXT  stop unless
-//   that knob is here and says this wait SECONDS       bars N: to the Nth bar line from here
+//                      do, its name stays
+//   sound NAME         on SOUNDS, turn SCROLL to the sound of that name: the shelf grows, a name stays
+//   press KEY          keys by the names the panel map gives them: PLAY, WORLD, FACE ON; LANE 1 to LANE 10
+//   hold KEY / let KEY
+//   turn KNOB by N     N clicks of the knob the screen calls that now
+//   turn KNOB to TEXT  until it says TEXT, up first and then down
+//   on PAGE            stop unless this page is open (HOME, WORLD ...)
+//   world NAME         stop unless this world plays the selected lane, or the lane rides it
+//   song NAME          stop unless this is the song that plays
+//   shows WORDS        stop unless the message on the screen has these words
+//   knob KNOB at TEXT  stop unless that knob is here and says this
+//   wait SECONDS       bars N: to the Nth bar line from here
 // The events (out.json) are what a drawing of the panel needs to follow the picture: keys, clicks of a knob, the lane
 // keys' lights and the two bars.
 #include "web_api.cpp"
@@ -30,6 +38,7 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <regex>
 #include <set>
 #include <sstream>
 
@@ -209,6 +218,41 @@ void run(double seconds) {
     for (long n = lrint(seconds * kSr / kRenderFrames); n > 0; --n) block();
 }
 
+// What a step's words promise: the keys they name, and the words in capitals, which are the screen's
+struct Promise {
+    std::set<std::string> keys, words, pressed;
+    std::string seen;
+
+    void look() {
+        if (words.empty()) return;
+        Cell c[8];
+        W->ui->settle();
+        W->ui->cells(c);
+        for (const Cell& x : c) seen += std::string(" ") + x.label.c_str() + " " + x.value.c_str() + " ";
+        if (const char* t = W->ui->toast()) seen += t;
+        if (W->ui->waiting().ground) seen += " NEXT ";
+    }
+    void kept() {
+        for (const std::string& k : keys)
+            if (!pressed.count(k)) wrong("the step before this names {" + k + "}, and the hands never pressed it");
+        for (const std::string& w : words)
+            if (seen.find(w) == std::string::npos)
+                wrong("the step before this says " + w + ", and the screen never did");
+    }
+    void hear(std::string say) {
+        *this = {};
+        for (size_t a; (a = say.find('{')) != std::string::npos;) {
+            const size_t b = say.find('}', a);
+            keys.insert(say.substr(a + 1, b - a - 1));
+            say.replace(a, b - a + 1, " ");
+        }
+        static const std::regex capitals("[A-Z][A-Z0-9]+( [A-Z0-9]+)*");
+        for (std::sregex_iterator m(say.begin(), say.end(), capitals), end; m != end; ++m) words.insert(m->str());
+        look();
+    }
+};
+Promise gPromise;
+
 // ---- the hands
 int laneOf(const std::string& key) {
     if (key.rfind("LANE ", 0) || !isdigit((unsigned char)key[5])) return -1;
@@ -229,6 +273,7 @@ std::set<std::string> gHeld;
 void key(const std::string& name, bool down) {
     if (down) gHeld.insert(name);
     else gHeld.erase(name);
+    gPromise.pressed.insert(name);
     const int lane = laneOf(name);
     const int k = lane < 0 ? (int)keyOf(name) : 0;
     if (lane >= 0) wb_layer(lane, down);
@@ -259,6 +304,7 @@ void click(int knob, int way) {
     W->ui->turn(knob, way);   // (a script counts values: a quick hand on MIX would go further, app/QuickTurn.h)
     gFilm.event("\"n\"," + std::to_string(knob) + "," + std::to_string(way));
     run(kClickS);
+    gPromise.look();
 }
 void turnTo(int knob, const std::string& want) {   // up to the end of its travel, then down
     for (int way : {1, -1}) {
@@ -330,6 +376,7 @@ void obey(const std::string& line) {
     std::getline(in >> std::ws, rest);
     if (verb == "title") gFilm.title = rest;
     else if (verb == "say") {
+        gPromise.kept();
         // a key in the words is a key there is
         for (size_t a = rest.find('{'), b; a != std::string::npos; a = rest.find('{', b)) {
             b = rest.find('}', a);
@@ -347,14 +394,17 @@ void obey(const std::string& line) {
                           lane >= 0 ? "lane " + std::to_string(lane + 1) : "key " + std::to_string((int)keyOf(name)));
         }
         gLesson.step(light);
+        gPromise.hear(rest);
         rest.erase(std::remove_if(rest.begin(), rest.end(), [](char c) { return c == '[' || c == ']'; }), rest.end());
         gFilm.step(rest);
         run(kReadWordS * (1 + std::count(rest.begin(), rest.end(), ' ')));
     } else if (verb == "roll") {
         gFilm.rolling = true;
         gLesson.song = W->pj->name;
-    } else if (verb == "cut") gFilm.rolling = false;
-    else if (verb == "press") {
+    } else if (verb == "cut") {
+        gPromise.kept();
+        gFilm.rolling = false;
+    } else if (verb == "press") {
         teach(rest);
         press(rest);
     } else if (verb == "starter") starter(rest);
@@ -414,6 +464,7 @@ void obey(const std::string& line) {
         }
         run(kReachS);
     } else wrong("no order is called " + verb);
+    gPromise.look();
 }
 
 void wav(const std::string& path) {

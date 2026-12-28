@@ -1979,9 +1979,11 @@ PRISM_COLD float cost(const void* patch) {
 // the render has no shed path of its own; every note still sounds, at its pitch. FILTER 2 stays: without it a voice can
 // jump in level or brightness.
 //   0  fewer copies: three saws, one pulse, a STACK of two (as far apart as its neighbours were), eight partials, PD's
-//   short half-band 1  the ladders run as the SVF low-pass 2  HI CUT keeps one of its three stages; GRIT's converter
-//   and LOOP ERR off (DRIFT and WOW, the pitch, stay) 3  one oscillator: OSC 2 (with RING), VA's twin and WAVETABLE's
-//   STACK off; not into a BP or HP, which may pass little else
+//   short half-band
+//   1  the ladders run as the SVF low-pass
+//   2  HI CUT keeps one of its three stages; GRIT's converter and LOOP ERR off (DRIFT and WOW, the pitch, stay)
+//   3  one oscillator: OSC 2 (with RING), VA's twin and WAVETABLE's STACK off; not into a BP or HP, which may pass
+//   little else
 PRISM_COLD void shed(void* patch, uint16_t mask) {
     Patch& P = *static_cast<Patch*>(patch);
     P.shed = (uint8_t)(mask & kAllShed);
@@ -2191,7 +2193,7 @@ PRISM_COLD const char* nameNow(const int16_t* v, int p) {
 // One per model, pinned by the kernel bounds (tests/engines/test_prism.cpp). RATE and DEP are a vibrato for whoever
 // takes the row to give its lane as a mover (app/FactoryKits.h vibratoMoves).
 //                MODEL       SHAPE TIMB MORPH SUB NOISE TUNE VELT | CUT  RESO FTYPE    FENV FDEC KEYT DRIVE VELC | ATK
-//                DEC  SUS  REL | RATE DEP DEST       SHAPE
+//                            DEC  SUS  REL | RATE DEP DEST       SHAPE
 const Preset kPresets[] = {
     {"SAW BASS", {kVa, 500, 250, 0,   400, 0,   360, 0,   430, 550, kLadder,  500,
                   220, 300, 250, 200, 0,   420, 0,   120, 500, 0,   kToPitch, kSine}},

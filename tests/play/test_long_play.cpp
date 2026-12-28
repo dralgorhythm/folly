@@ -3,9 +3,11 @@
 // and REDO go there and back.
 //   ctest --test-dir tests/build -R long_play     a few short sessions
 //   tools/long_play.sh [minutes] [first seed]     long ones on every core; prints the seed of each that fails, and its
-//   shortest list of actions long_play_test <seed> [sessions] [actions]    those sessions long_play_test both <seed>
-//   [sessions] [actions]   those sessions, each played twice for the sound to be the same (hearing) long_play_test
-//   shrink <seed> [actions]        that one, cut down to the actions it takes to fail
+//                                                 shortest list of actions
+//   long_play_test <seed> [sessions] [actions]    those sessions
+//   long_play_test both <seed> [sessions] [actions]   those sessions, each played twice for the sound to be the same
+//                                                     (hearing)
+//   long_play_test shrink <seed> [actions]        that one, cut down to the actions it takes to fail
 #include <fcntl.h>
 #include <math.h>
 #include <stdio.h>

@@ -1,6 +1,7 @@
 // The golden-image gate: every state of ScreenStates.h, held against tests/app/golden/.
 //   DBOY_UPDATE_GOLDEN=1 tests/build/screens_golden_test    rewrites the references, for a change that means to change
-//   the screen tests/build/render_screens <dir> [state ...]    the same states as colour PPM files
+//   the screen
+//   tests/build/render_screens <dir> [state ...]    the same states as colour PPM files
 // <state>.png is the picture in grey; <state>.hash, the FNV-1a of the RGB565 frame, catches a change of colour alone. A
 // file each, so two pull requests never conflict. A failure leaves golden_actual/<state>.png in the working directory.
 // The goldens hold on Apple clang and g++: a pixel that moves on another compiler is a bug to find, not a reason to
