@@ -103,21 +103,21 @@ struct WebBankPack : storage::NpkSource {
     // False: not an index. The file's own numbers must be checked before any is used.
     bool open(const uint8_t* d, size_t n) {
         if (n < storage::kNpkHeader) return false;
-        const uint32_t k = storage::npkRd16(d + 6), t = storage::kNpkHeader + k * storage::kNpkEntry;
+        const uint32_t k = core::rd16(d + 6), t = storage::kNpkHeader + k * storage::kNpkEntry;
         if (n != (size_t)t + (size_t)k * kHead) return false;
         index.assign(d, d + n);
         table = t;
         sections = k;
         arrived.clear();
         at.clear();
-        for (uint32_t i = 0; i < k; ++i) at.emplace((int)storage::npkRd16(head(i)), offsetOf(i));
+        for (uint32_t i = 0; i < k; ++i) at.emplace((int)core::rd16(head(i)), offsetOf(i));
         return true;
     }
     const uint8_t* head(uint32_t i) const { return index.data() + table + i * kHead; }
     uint32_t offsetOf(uint32_t i) const {
-        return storage::npkRd32(index.data() + storage::kNpkHeader + i * storage::kNpkEntry + 4);
+        return core::rd32(index.data() + storage::kNpkHeader + i * storage::kNpkEntry + 4);
     }
-    uint32_t size() override { return index.size() < storage::kNpkHeader ? 0u : storage::npkRd32(index.data() + 8); }
+    uint32_t size() override { return index.size() < storage::kNpkHeader ? 0u : core::rd32(index.data() + 8); }
     bool readAt(uint32_t offset, void* dst, uint32_t bytes) override {
         if (offset <= table && bytes <= table - offset) {
             memcpy(dst, index.data() + offset, bytes);
@@ -143,7 +143,7 @@ struct WebBankPack : storage::NpkSource {
     }
     bool add(int id, const uint8_t* d, size_t n) {
         const auto it = at.find(id);
-        if (it == at.end() || n != kSection || (int)storage::npkRd16(d) != id) return false;
+        if (it == at.end() || n != kSection || (int)core::rd16(d) != id) return false;
         arrived[it->second].assign(d, d + n);
         return true;
     }

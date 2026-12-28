@@ -9,7 +9,9 @@
 #include "app/Model.h"
 #include "app/Params.h"
 #include "app/Roles.h"
+#include "core/Bytes.h"
 #include "core/Capacity.h"
+#include "core/Crc32.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
 
@@ -109,31 +111,6 @@ enum : uint8_t {
 // PM_MATCHED is the file's alone, never in a record: its DRIVE and BITS are on the present scale. A file that uses
 // either without it is older and is refused. Written only where it matters, so every other file keeps its bytes.
 enum class PresetParse : uint8_t { Ok, Size, Magic, Version, Crc, Field };
-
-// CRC-32 (zlib's) in steps: start from 0xFFFFFFFF; the CRC is the complement.
-inline uint32_t presetCrcUpdate(uint32_t c, const uint8_t* d, size_t n) {
-    for (size_t i = 0; i < n; ++i) {
-        c ^= d[i];
-        for (int k = 0; k < 8; ++k) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
-    }
-    return c;
-}
-inline uint32_t presetCrc(const uint8_t* d, size_t n) { return ~presetCrcUpdate(0xFFFFFFFFu, d, n); }
-
-inline uint16_t presetRd16(const uint8_t* p) { return (uint16_t)(p[0] | (p[1] << 8)); }
-inline uint32_t presetRd32(const uint8_t* p) {
-    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
-}
-inline void presetWr16(uint8_t* p, uint32_t v) {
-    p[0] = (uint8_t)v;
-    p[1] = (uint8_t)(v >> 8);
-}
-inline void presetWr32(uint8_t* p, uint32_t v) {
-    p[0] = (uint8_t)v;
-    p[1] = (uint8_t)(v >> 8);
-    p[2] = (uint8_t)(v >> 16);
-    p[3] = (uint8_t)(v >> 24);
-}
 
 // 1..20 printable ASCII, then zeros.
 inline bool presetNameOk(const char* f, int cap) {
@@ -248,7 +225,7 @@ inline void presetMoversIn(const uint8_t* d, PresetRecord& r) {
     if (each < kPresetMoverBytes || 2 + n * each > kPresetMoving - kPresetSize) return;
     for (int i = 0; i < n && i < cap::kMovers; ++i) {
         const uint8_t* p = d + 2 + i * each;
-        const auto at = [&](int k) { return (int16_t)presetRd16(p + k); };
+        const auto at = [&](int k) { return (int16_t)core::rd16(p + k); };
         Mover m = {p[0], p[1], p[2], p[3], at(4), at(6), at(8), (uint16_t)at(10), (uint16_t)at(12)};
         sanitize(m);
         if (ofSound(m)) r.movers[i] = m;
@@ -257,11 +234,11 @@ inline void presetMoversIn(const uint8_t* d, PresetRecord& r) {
 
 inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) {
     if (!presetSizeOk((uint32_t)n)) return PresetParse::Size;
-    if (presetCrc(d, n - 4) != presetRd32(d + n - 4)) return PresetParse::Crc;
+    if (crc32(d, n - 4) != core::rd32(d + n - 4)) return PresetParse::Crc;
     PresetRecord r;
     memset(&r, 0, sizeof(r));
-    r.id = presetRd16(d + 6);
-    r.engine = presetRd16(d + 8);
+    r.id = core::rd16(d + 6);
+    r.engine = core::rd16(d + 8);
     r.role = d[10];
     r.voices = d[11];
     r.sampleAt = -1;
@@ -277,7 +254,7 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     if (nv > cap::kSoundParams || nc > kPresetColours || !cd) return PresetParse::Field;
     auto clampDef = [](int v, const core::ParamDef& p) { return (int16_t)(v < p.lo ? p.lo : v > p.hi ? p.hi : v); };
     for (int i = 0; i < count; ++i)
-        r.v[i] = i < nv ? clampDef((int16_t)presetRd16(d + kPresetOffValues + 2 * i), defs[i]) : defs[i].def;
+        r.v[i] = i < nv ? clampDef((int16_t)core::rd16(d + kPresetOffValues + 2 * i), defs[i]) : defs[i].def;
     if (core::playsSample(r.engine)) {
         const int room =
             2 * (cap::kSoundParams - nv) < kPresetSampleMax ? 2 * (cap::kSoundParams - nv) : kPresetSampleMax;
@@ -290,7 +267,7 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     trim.hi = (int16_t)lim::kTrim.hi;
     for (int i = 0; i < colours && i < cap::kColourParams; ++i)
         r.colour[i] = i < nc && i < engines::colour::kOfSound
-            ? clampDef((int16_t)presetRd16(d + kPresetOffColour + 2 * i), i == engines::colour::LEVEL ? trim : cd[i])
+            ? clampDef((int16_t)core::rd16(d + kPresetOffColour + 2 * i), i == engines::colour::LEVEL ? trim : cd[i])
             : cd[i].def;
     for (int i = 0; i < kPresetSends; ++i) r.send[i] = d[kPresetOffSends + i] > 127 ? 127 : d[kPresetOffSends + i];
     r.mask = d[kPresetOffSends + kPresetSends];
@@ -321,8 +298,8 @@ inline void encodePresetFile(const PresetRecord& r, uint8_t out[kPresetSize]) {
     out[4] = 2;
     int count = 0;
     presetDefs(r.engine, count);
-    presetWr16(out + 6, r.id);
-    presetWr16(out + 8, r.engine);
+    core::wr16(out + 6, r.id);
+    core::wr16(out + 8, r.engine);
     out[10] = r.role;
     out[11] = r.voices;
     out[12] = (uint8_t)count;
@@ -336,13 +313,13 @@ inline void encodePresetFile(const PresetRecord& r, uint8_t out[kPresetSize]) {
     memcpy(out + kPresetOffFx + kFxParams, r.delay, kFxParams);
     memcpy(out + kPresetOffFx + 2 * kFxParams, r.reverb, kFxParams);
     memcpy(out + kPresetOffFx + 3 * kFxParams, r.chorus, kFxParams);
-    for (int i = 0; i < out[13]; ++i) presetWr16(out + kPresetOffColour + 2 * i, (uint16_t)r.colour[i]);
-    for (int i = 0; i < count; ++i) presetWr16(out + kPresetOffValues + 2 * i, (uint16_t)r.v[i]);
+    for (int i = 0; i < out[13]; ++i) core::wr16(out + kPresetOffColour + 2 * i, (uint16_t)r.colour[i]);
+    for (int i = 0; i < count; ++i) core::wr16(out + kPresetOffValues + 2 * i, (uint16_t)r.v[i]);
     if (core::playsSample(r.engine) && r.sample[0]) {
         memcpy(out + kPresetOffValues + 2 * count, r.sample, sizeof r.sample);
         static_assert(2 * (cap::kSoundParams - 40) >= kPresetSampleMax + 1, "the name fits after 40 values");
     }
-    presetWr32(out + kPresetSize - 4, presetCrc(out, kPresetSize - 4));
+    core::wr32(out + kPresetSize - 4, crc32(out, kPresetSize - 4));
 }
 
 inline size_t presetFileOf(const PresetRecord& r, uint8_t out[kPresetMoving]) {
@@ -358,12 +335,12 @@ inline size_t presetFileOf(const PresetRecord& r, uint8_t out[kPresetMoving]) {
         uint8_t* at = p + sizeof head;
         const int rest[] = {m.depth, m.rate, m.skew, m.phase, m.fade};
         for (const int v : rest) {
-            presetWr16(at, (uint16_t)v);
+            core::wr16(at, (uint16_t)v);
             at += sizeof(uint16_t);
         }
         p += kPresetMoverBytes;
     }
-    presetWr32(out + kPresetMoving - 4, presetCrc(out, kPresetMoving - 4));
+    core::wr32(out + kPresetMoving - 4, crc32(out, kPresetMoving - 4));
     return kPresetMoving;
 }
 
@@ -377,37 +354,37 @@ inline void encodePresetIndexHeader(int count, uint32_t fingerprint, uint8_t out
     memset(out, 0, kPresetIndexHeader);
     memcpy(out, "DBPX", 4);
     out[4] = kPresetIndexVersion;
-    presetWr16(out + 6, (uint32_t)count);
-    presetWr32(out + 8, fingerprint);
+    core::wr16(out + 6, (uint32_t)count);
+    core::wr32(out + 8, fingerprint);
 }
 // False: not an index this firmware reads.
 inline bool decodePresetIndexHeader(const uint8_t* d, int& count, uint32_t& fingerprint) {
     if (memcmp(d, "DBPX", 4) != 0 || d[4] != kPresetIndexVersion || d[5] != 0) return false;
-    const int c = presetRd16(d + 6);
+    const int c = core::rd16(d + 6);
     if (c > kPresetCap) return false;
     count = c;
-    fingerprint = presetRd32(d + 8);
+    fingerprint = core::rd32(d + 8);
     return true;
 }
 inline void encodePresetIndexEntry(const PresetInfo& e, uint8_t out[kPresetIndexEntry]) {
     memset(out, 0, kPresetIndexEntry);
-    presetWr16(out, e.id);
+    core::wr16(out, e.id);
     out[2] = e.role;
     out[3] = e.voices;
     memcpy(out + 6, e.name, kPresetNameMax + 2);
     memcpy(out + 28, e.file, kPresetFileMax + 1);
-    presetWr16(out + 60, e.engine);
+    core::wr16(out + 60, e.engine);
     memcpy(out + 62, e.place, kPresetPlace);
 }
 inline bool decodePresetIndexEntry(const uint8_t* p, PresetInfo& x) {
     memset(&x, 0, sizeof(x));
-    x.id = presetRd16(p);
+    x.id = core::rd16(p);
     x.role = p[2];
     x.voices = p[3];
     memcpy(x.name, p + 6, kPresetNameMax + 2);
     memcpy(x.file, p + 28, kPresetFileMax + 1);
     x.file[kPresetFileMax] = 0;
-    x.engine = presetRd16(p + 60);
+    x.engine = core::rd16(p + 60);
     memcpy(x.place, p + 62, kPresetPlace);
     return presetHeadOk(x.id, x.engine, x.role, x.voices, x.name) && presetFileNameOk(x.file);
 }

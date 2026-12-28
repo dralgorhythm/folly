@@ -89,7 +89,7 @@ void sound() {
        "a player's sound of that synth stays out");
     file[6] = 100;
     file[7] = 0;   // a library number
-    presetWr32(file + kPresetSize - 4, presetCrc(file, kPresetSize - 4));
+    core::wr32(file + kPresetSize - 4, crc32(file, kPresetSize - 4));
     ok(parsePresetFile(file, sizeof file, r) == PresetParse::Field, name, "and so does a library sound of it");
 }
 }   // namespace
