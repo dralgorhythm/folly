@@ -168,10 +168,8 @@ class Reader : public Rig {
         const KeysAre to = keyCalled(key) == Key::Sub ? KeysAre::Steps
             : keyCalled(key) == Key::Osc2             ? KeysAre::Notes
                                                       : KeysAre::Chords;
-        if (ui->keysAre() != to || (to == KeysAre::Notes && ui->mode() != Mode::Notes)) {
-            if (to == KeysAre::Notes) open(key);
-            if (ui->keysAre() != to) with("SHIFT", key);
-        }
+        if (to != KeysAre::Chords && ui->mode() != (to == KeysAre::Steps ? Mode::Step : Mode::Notes)) open(key);
+        if (ui->keysAre() != to) with("SHIFT", key);
         is(ui->keysAre() == to, std::string("SHIFT and ") + key + ": the lane keys are its");
     }
     // lane key 1 to 10
@@ -2292,6 +2290,7 @@ void readHarmony() {
     r.bars(1);
     r.is(r.tp.chordDegree == 5, "8 is the last one again");
     r.at("keeps the lane keys as chords");
+    r.open("HARMONY");
     r.with("SHIFT", "HARMONY");
     r.is(r.ui->onChords() && r.ui->keysAre() == KeysAre::Chords, "HARMONY, and its chords");
     r.bars(1);
