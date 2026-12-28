@@ -51,7 +51,7 @@ You don't need a Drumboy. **[Online Folly](https://fouronthefjord.org/folly/onli
 ## Put it on a Drumboy
 
 1. **Copy your whole SD card to a computer.** That copy is your way back.
-2. **Add two things** from the [latest release](../../releases/latest) to the top of the card: the `.bin` file and the `FOLLY` folder.
+2. **Add two things** from the newest release on the [releases page](../../releases) to the top of the card: the `.bin` file and the `FOLLY` folder.
 3. **Switch on**, and wait for about 20 seconds.
 
 Read [all the steps](https://fouronthefjord.org/folly/install.html) first; they are in the download too, and they also say how to go back.
