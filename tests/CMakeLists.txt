@@ -82,6 +82,7 @@ target_compile_definitions(storage_test PRIVATE DBOY_BOARD_SESSION=1 DBOY_STORAG
 set_source_files_properties(${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c
     ${FF}/src/ffunicode.c PROPERTIES COMPILE_OPTIONS -w)
 add_test(NAME storage COMMAND storage_test)
+add_test(NAME storage_saves COMMAND storage_test saves)
 
 add_executable(cost_test cost/test_cost.cpp)
 target_include_directories(cost_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)

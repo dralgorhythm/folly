@@ -278,11 +278,15 @@ static void testFaults() {
 }
 
 void testCard();   // test_card.cpp
+void testCardSaveFaults();
 
-int main() {
-    testCache();
-    testFaults();
-    testCard();
+int main(int argc, char**) {
+    if (argc > 1) testCardSaveFaults();   // storage_saves
+    else {
+        testCache();
+        testFaults();
+        testCard();
+    }
     if (fails) {
         printf("%d failed\n", fails);
         return 1;

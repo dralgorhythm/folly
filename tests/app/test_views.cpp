@@ -63,7 +63,7 @@ static std::string screensDoc() {
           << (v.performs ? "yes" : "no") << " | " << (v.built ? "yes" : "not yet") << " |\n";
     }
     o << "\n## The whole mix: SHIFT and the page's key, in gold\n\n"
-         "The key alone is the lane's. EXCITE and BODY have no such half: with SHIFT they open as they do alone. SHIFT and STEPS, NOTES, WORLD or HARMONY turn the lane keys to steps, notes, doors or chords.\n\n| SHIFT + | Pages |\n|---|---|\n";
+         "The key alone is the lane's. EXCITE and BODY have no such half: with SHIFT they open as they do alone. SHIFT and STEPS, NOTES, WORLD or HARMONY turn the lane keys to steps, notes, doors or chords, and the page stays.\n\n| SHIFT + | Pages |\n|---|---|\n";
     for (int i = 0; i < kViewCount; ++i) {
         const ViewRow& v = kViews[i];
         const int n = wholeFacesOf(v.place);

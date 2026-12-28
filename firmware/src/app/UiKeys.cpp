@@ -340,7 +340,7 @@ bool Ui::borrowKeyDown(Key k) {
     // On its own page the key borrows the lane keys, so its press waits for the release. So does the fork on a page of
     // the lane's sound.
     holds_.ownPage = (ps.mode == v->mode && (ps.mode == Mode::World || stepMode_.house())) ||
-        (k == Key::Osc2 && !ps.lockOn && keysFit(KeysAre::Notes));
+        (k == Key::Osc2 && !ps.lockOn && (ps.mode == Mode::Notes || forkStays()));
     if (holds_.ownPage) {
         holds_.borrow = k;
         holds_.borrowUsed = false;

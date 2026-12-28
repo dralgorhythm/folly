@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """The host checks in parts: what a pull request waits for, and what main checks after it (check_all.sh --part).
 
-    tools/test_part.py BUILD_DIR gate|rest|sounds programs   the programs that part has to build
-    tools/test_part.py BUILD_DIR gate|rest ctest             the ctest arguments that run its tests
+    tools/test_part.py BUILD_DIR PART programs   the programs that part has to build
+    tools/test_part.py BUILD_DIR PART ctest      the ctest arguments that run its tests
 
 gate     every test but the rest's. One of the rest's joins when CHANGED, the paths a change touches, has its source.
          The rest's own files are compiled too, not linked or run
+gate-1   and gate-2: the gate in two halves, each on a machine of its own in CI. The first has what is no test besides
 rest     the tests in REST, those that turn a staged option on (tests/CMakeLists.txt marks them), the programs no test
          runs (they must compile), and the measuring of every sound
 sounds   no test: what the measuring builds (check_all.sh --part measure)
@@ -71,10 +72,17 @@ def split(tests, programs, rest, also=frozenset()):
     return {"gate": gate, "sounds": programs & set(MEASURING), "rest": {p for t in rest for p in tests.get(t, set()) & programs} | programs - gate | programs & set(MEASURING)}, gone
 
 
+def half(tests, programs, n):
+    """Every second of these tests, by program: two tests of one program stay together, and it is built once."""
+    by = sorted({min(ps & programs, default=t) for t, ps in tests.items()})[n - 1 :: 2]
+    return {t: ps for t, ps in tests.items() if min(ps & programs, default=t) in by}
+
+
 def main(argv):
-    if len(argv) != 3 or argv[1] not in ("gate", "rest", "sounds") or argv[2] not in ("programs", "ctest"):
+    if len(argv) != 3 or argv[1] not in ("gate", "gate-1", "gate-2", "rest", "sounds") or argv[2] not in ("programs", "ctest"):
         sys.exit(__doc__)
     build, part, what = argv
+    part, _, n = part.partition("-")
     lines = [l.split() for l in open(os.path.join(build, "programs.txt"))]
     programs, tests = {l[0] for l in lines}, tests_of(build)
     rest = rest_of(tests, {l[0] for l in lines if l[1:]})
@@ -82,8 +90,14 @@ def main(argv):
     used, gone = split(tests, programs, rest, also)
     if gone:
         sys.exit(f"FAILED: tools/test_part.py names what the host build no longer has: {', '.join(gone)}")
+    others = programs - used[part]
+    if n:
+        mine = half({t: ps for t, ps in tests.items() if t not in rest - also}, programs, int(n))
+        used["gate"] = {p for ps in mine.values() for p in ps & programs} | (set(STEPS) if n == "1" else {"bake_banks"})
     if what == "programs":
-        print(" ".join(sorted(used[part] | (own_files(build, programs - used[part]) if part == "gate" else set()))))
+        print(" ".join(sorted(used[part] | (own_files(build, others) if part == "gate" and n != "2" else set()))))
+    elif n:
+        print(f"-R ^({'|'.join(sorted(mine))})$")
     else:
         print(("-R" if part == "rest" else "-E") + f" ^({'|'.join(sorted(rest - also))})$")
 
