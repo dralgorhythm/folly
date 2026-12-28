@@ -24,7 +24,6 @@ struct State {
 };
 State gState;
 
-float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 // in eight steps: what hardly changes is not sent again
 int alphaOf(float v) { return 32 * nearest(8.0f * unit(v)) * 255 / 256; }
 

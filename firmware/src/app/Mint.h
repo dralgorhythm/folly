@@ -189,14 +189,20 @@ inline int mintMoves(const Project& pj, const TempLog& log, const CardCtx& c, Mi
     return n;
 }
 
+// Null: no room for another card.
+inline MintedCard* freeCard(Project& pj) {
+    if (pj.mints >= 0xffff - kMintBase) return nullptr;
+    for (MintedCard& x : pj.minted)
+        if (!x.id) return &x;
+    return nullptr;
+}
+
 inline Minted mintCard(Project& pj, const TempLog& log, const CardCtx& c, uint16_t& id) {
     MintedCard m{};
     m.nFx = (uint8_t)mintMoves(pj, log, c, m.fx);
     if (!m.nFx) return Minted::Nothing;
-    MintedCard* at = nullptr;
-    for (MintedCard& x : pj.minted)
-        if (!x.id && !at) at = &x;
-    if (!at || pj.mints >= 0xffff - kMintBase) return Minted::Full;
+    MintedCard* at = freeCard(pj);
+    if (!at) return Minted::Full;
     pj.mints = (uint16_t)(pj.mints + 1);
     m.id = id = (uint16_t)(kMintBase + pj.mints);
     m.slot = (uint8_t)mint::slotOf(m.fx[0]);
@@ -212,10 +218,8 @@ inline Minted mintCard(Project& pj, const TempLog& log, const CardCtx& c, uint16
 // Copies `from` (any project's) as `pj`'s own, with this project's next number at the end of its name.
 inline Minted mintCopy(Project& pj, const MintedCard& from, uint16_t& id) {
     if (!from.id || !from.nFx) return Minted::Nothing;
-    MintedCard* at = nullptr;
-    for (MintedCard& x : pj.minted)
-        if (!x.id && !at) at = &x;
-    if (!at || pj.mints >= 0xffff - kMintBase) return Minted::Full;
+    MintedCard* at = freeCard(pj);
+    if (!at) return Minted::Full;
     MintedCard m = from;
     pj.mints = (uint16_t)(pj.mints + 1);
     m.id = id = (uint16_t)(kMintBase + pj.mints);

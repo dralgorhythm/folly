@@ -189,12 +189,15 @@ bool Ui::leaps(const Bind& b) const {
         (is(Mode::Browse, BrowseMode::Instrument) && !browseMode_.kits());
 }
 
+Bind Ui::bindOf(int enc) const {
+    Bind all[8];
+    bindings(all);
+    return all[enc];
+}
 // 0: always one a click; kGlide: no stops.
 float Ui::valuesOf(int enc) const {
     if (modDown_ && !temp_.byHand()) return feel::kMover;
-    Bind all[8];
-    bindings(all);
-    const Bind& b = all[enc];
+    const Bind b = bindOf(enc);
     const auto is = [&](Mode m, int id) { return ps.mode == m && b.id == id; };
     if (ps.knobKey && ((leaps(b) && !is(Mode::Browse, BrowseMode::Instrument)) || standsIn(b))) return 0.0f;
     if (is(Mode::Browse, BrowseMode::Bright) || is(Mode::Browse, BrowseMode::Length)) return 0.0f;
@@ -218,9 +221,7 @@ float Ui::valuesOf(int enc) const {
 }
 // Knobs that only take a direction: a click worth several must be sent that many times.
 bool Ui::stepped(int enc) const {
-    Bind all[8];
-    bindings(all);
-    const Bind& b = all[enc];
+    const Bind b = bindOf(enc);
     switch (b.id) {
         case B::Length:
         case B::Hits: return true;
@@ -242,9 +243,8 @@ float Ui::bigStep(int enc) const {
 float Ui::quickStep(int enc) const {
     const float w = bigStep(enc);
     if (!tp_.playing || modDown_ || w <= feel::kPlayingTempo) return w;
-    Bind all[8];
-    bindings(all);
-    return all[enc].id == B::Table && all[enc].bd == BD::Tempo ? feel::kPlayingTempo : w;
+    const Bind b = bindOf(enc);
+    return b.id == B::Table && b.bd == BD::Tempo ? feel::kPlayingTempo : w;
 }
 
 void Ui::keysTick() {
@@ -416,9 +416,7 @@ void Ui::worldTap(int i) {
 }
 // The rest of a turn is dropped if another knob takes the place of the one it began on.
 Ui::KnobHere Ui::knobHere(int enc) const {
-    Bind all[8];
-    bindings(all);
-    const Bind& b = all[enc];
+    const Bind b = bindOf(enc);
     constexpr uint32_t kLane = 15u << 14, kStep = 1u << 18;   // whichKnob's lane, and a bit it leaves free
     // MIX and FX have the lane in the Bind; TEMPO, a World and a chord belong to no lane
     const bool lanes = ps.mode == Mode::Sound || ps.mode == Mode::Step || ps.mode == Mode::Notes ||

@@ -141,7 +141,6 @@ class Maker {
             s.params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] != SLICE_OFF;
     }
 
-    int distinct(uint32_t m) const { return __builtin_popcount(m); }
     bool dim(int degree) const {
         int iv[kMaxChordNotes];
         diatonicChord(pj_.scale, degree, kTriad, iv);
@@ -186,7 +185,7 @@ class Maker {
         constexpr int kChoruses = sizeof(kChorusDark) / sizeof(Turn), kBridges = sizeof(kBridgeDark) / sizeof(Turn);
         static_assert(sizeof(kChorusBright) == sizeof(kChorusDark) && sizeof(kBridgeBright) == sizeof(kBridgeDark),
                       "as many bright as dark");
-        const int n = distinct(home) > 2 ? kPartBars : 2;
+        const int n = __builtin_popcount(home) > 2 ? kPartBars : 2;
         const Turn* best = nullptr;
         int bestAt = -1000;
         for (const Turn* c = t; c < t + (chorus ? kChoruses : kBridges); ++c) {
@@ -203,7 +202,7 @@ class Maker {
             if (out || same) continue;
             if (c->of(0, n, chorus) == p.slots[0].degree) at -= 3;
             if (c->of(n - 1, n, chorus) == p.slots[0].degree) at -= 3;   // the way home is a move
-            if (chorus && distinct(has & home) * 2 < distinct(home)) at -= 8;
+            if (chorus && __builtin_popcount(has & home) * 2 < __builtin_popcount(home)) at -= 8;
             if (!chorus && !(has & ~home)) at -= 8;
             if (at > bestAt) {
                 bestAt = at;

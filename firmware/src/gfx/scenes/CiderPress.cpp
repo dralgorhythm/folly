@@ -27,11 +27,6 @@ struct Glide {
 };
 Glide gGlide;
 
-float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
-float soft(float v) {
-    v = unit(v);
-    return v * v * (3.0f - 2.0f * v);
-}
 void span(Canvas& cv, float x, float y, float w, float to, uint32_t c) {
     if (to > y) block(cv, x, y, w, to - y, c);
 }

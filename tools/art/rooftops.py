@@ -63,7 +63,7 @@ def cast():
     x = 60; p.m(p.poly([(x - 3, y - 3), (x + 2, y - 17), (x + 16, y - 16), (x + 9, y - 1)]), SHADE); body(x, y); p.m(p.poly([(x - 5, y), (x - 7, y - 16), (x + 5, y - 17), (x + 7, y)]), LANE); p.m(p.poly([(x - 5, y - 6), (x - 7, y - 16), (x - 1, y - 17), (x, y - 6)]), LIT)
     x = 100; body(x, y); p.m(p.poly([(x - 5, y - 3), (x + 7, y - 3), (x + 13, y + 12), (x + 1, y + 11)]), SHADE); p.m(p.poly([(x - 4, y - 2), (x + 4, y - 2), (x + 7, y + 7), (x, y + 7)]), LANE)
     # the washing, its pegs at the top of a 34 by 48 window each
-    def cloth(m, c, c1, lit): p.m(m, c); p.m(m & ~np.roll(m, 4, 1) & False, c1); p.m(p.edge(m, 0, 1) | p.edge(m, 0, 2) | p.edge(m, 0, 3), c1); p.m(p.edge(m, 0, -1), lit)
+    def cloth(m, c, c1, lit): p.m(m, c); p.m(p.edge(m, 0, 1) | p.edge(m, 0, 2) | p.edge(m, 0, 3), c1); p.m(p.edge(m, 0, -1), lit)
     def pegs(*xs):
         for q in xs: p.rect(q, 60, q + 2, 65, PEG)
     # a shirt

@@ -29,8 +29,6 @@ void Panel::say(const ToastMsg& m) {
     dirty();
 }
 
-int Panel::curLaneIndex() const { return ps.sel; }
-
 bool Panel::laneHasContent(int ln) const {
     if (lanePlaysOn(pj_, pattern(), ln)) return true;
     // taken though silent: this build may lack the sound
@@ -167,11 +165,6 @@ void Panel::emptyLane(Ground& g, int ln) {
 // (audio/Sounds.h).
 int16_t& Panel::pageValue(int page, int param) {
     audio::sounds::Pages* pg = audio::sounds::pagesOf(sound());
-    return isSamplerPart(curSound()) && page != PG_GLOB ? pg[lanePageIndex(page)][param] : pg[page][param];
-}
-
-int Panel::pageValue(int page, int param) const {
-    const audio::sounds::Pages* pg = audio::sounds::pagesOf(sound());
     return isSamplerPart(curSound()) && page != PG_GLOB ? pg[lanePageIndex(page)][param] : pg[page][param];
 }
 

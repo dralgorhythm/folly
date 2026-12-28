@@ -12,6 +12,7 @@ namespace theatre {
 namespace {
 
 using scenes::nearest;
+using scenes::unit;
 // As tools/art/paper_theatre.py paints them: the cloth's three tones, to be painted over, and what else stands before
 // the ridges
 constexpr uint32_t kRim = 0xd69654;
@@ -23,8 +24,6 @@ constexpr int kShade = 80;   // how much night is in shaded paper, of 255
 
 Backdrop gCurtain;
 uint16_t gFront;   // its palette's entries that stand in front, a bit each
-
-float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 
 constexpr int rows(int v) { return v * kPx; }
 constexpr int kGround = rows(kBase);

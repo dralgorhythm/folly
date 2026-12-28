@@ -40,7 +40,6 @@ constexpr Face kSampleBody[] = {{"FILTER", PG_SFLT}, {"AMP", PG_SAMP}};
 constexpr Face kSampleColour[] = {{"COLOUR", kFaceColour}, {"GRIT", PG_GRIT}};
 constexpr Face kWorld[] = {{"WORLD", -1}};
 constexpr Face kMod[] = {{"MOVERS", -1}, {"ONE MOVER", -1}};
-constexpr Face kWholeMod[] = {{"MOVERS", -1}, {"ONE MOVER", -1}};
 constexpr Face kFx[] = {{"FIRST", -1}, {"SECOND", -1}, {"THIRD", -1}};
 // the lane's; everybody's are kWholeMix
 constexpr Face kMix[] = {{"MIX", -1}, {"SCOPE", -1}, {"EQ", -1}};
@@ -117,7 +116,7 @@ static Faces wholeFor(Place p) {
     return p == Place::Colour ? table(kWholeColour)
         : p == Place::Fx      ? table(kWholeFx)
         : p == Place::Mix     ? table(kWholeMix)
-        : p == Place::Movers  ? table(kWholeMod)
+        : p == Place::Movers  ? table(kMod)
                               : Faces{};
 }
 int wholeFacesOf(Place p) { return wholeFor(p).n; }

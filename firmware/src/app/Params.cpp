@@ -607,9 +607,7 @@ static void readOneFile(void* p, const char* name, uint32_t size, uint32_t) {
         ++c.ignored;
         return;
     }
-    const int r = listAdd(rec, name, false);
-    if (r == 0) ++c.ignored;
-    else if (r == 2) ++c.ignored;
+    if (listAdd(rec, name, false) != 1) ++c.ignored;
 }
 
 // 8 entries a piece, one buffer for all: opening a file searches the folder

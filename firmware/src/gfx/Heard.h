@@ -1,9 +1,14 @@
 #ifndef __GFX_HEARD_H
 #define __GFX_HEARD_H
 
+#include <math.h>
+
 #include "gfx/Spectrum.h"
 
 namespace gfx {
+
+// How far a glide goes in `ms`, if it goes `part` of the way in 1/30 s.
+inline float share(float part, float ms) { return 1.0f - powf(1.0f - part, ms * 0.03f); }
 
 // Whether a page has just opened, and the time since its last picture, ms: all a scene needs that draws its effect's
 // own levels and not the spectrum. It takes the pages' scratch, as Heard does: another page, or another lane, starts

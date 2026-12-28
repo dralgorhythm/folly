@@ -53,8 +53,6 @@ struct State {
 State gState;
 Backdrop gCrushed, gClean, gCats;
 
-float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
-
 struct Sheet {
     uint8_t* px;
     static constexpr int kHalf = kSW / 2;

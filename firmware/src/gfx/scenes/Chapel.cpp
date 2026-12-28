@@ -38,7 +38,6 @@ struct State {
 State gState;
 Backdrop gPane[kSingers + 1];   // the last is Fern's
 
-float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 int alphaOf(float v) { return 8 * nearest(31.0f * unit(v)); }
 }   // namespace
 

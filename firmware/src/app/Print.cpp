@@ -5,8 +5,6 @@
 #include "app/Roles.h"
 #include "app/Spelling.h"
 
-#include <string.h>
-
 namespace app {
 
 static constexpr int kHalfStep = cap::kTicksPerStep / 2;   // -12..+11 ticks round the step (lim::kMicro)
