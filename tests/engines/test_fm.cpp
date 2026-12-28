@@ -366,6 +366,5 @@ int main() {
     testNewKnobs();
     testGateAndDetune();
     testCostAndShed();
-    std::printf("fm: %d checks, %d failed\n", gChecks, gFail);
-    return gFail ? 1 : 0;
+    return done();
 }

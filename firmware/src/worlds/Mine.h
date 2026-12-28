@@ -1,5 +1,5 @@
-// The colour a scene marks the selected lane's CHANNEL in: the lane's own, or cream while the lane is muted. Every
-// scene shows that part (tests/app/test_units.cpp holds it).
+// The colour a scene marks the selected lane's CHANNEL in: the lane's own, or cream while it is muted. Every scene
+// shows that part (tests/app/test_units.cpp).
 #pragma once
 #include "worlds/World.h"
 

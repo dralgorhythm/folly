@@ -1,7 +1,7 @@
 // Knob moves in the song: a value placed at a step of a song slot. Between two of the same knob in one slot the value
-// glides (a choice, or a move marked `jump`, jumps); after the last it stays; before the first it is what the slots
-// before left, or the project's own. A knob is named by what it belongs to (SongKnob), never by where it sits in
-// memory: moves for a thing that is gone stay in the list and play nothing. The sequencer plays them. Never allocates.
+// glides (a choice, or a move marked `jump`, jumps); after the last it stays; before the first it is what earlier slots
+// left, or the project's own. A knob is named by what it belongs to (SongKnob), never by its place in memory: moves for
+// a thing that is gone stay in the list and play nothing. Never allocates.
 #pragma once
 #include <stddef.h>
 #include <algorithm>
@@ -41,7 +41,7 @@ struct KnobSpot {
     int wide = 2, lo = 0, hi = 0;
     const core::ParamDef* def = nullptr;
 };
-// `ground`: the one playing (a world's knobs, ENERGY and THIN are a Ground's).
+// `ground`: the one playing (a world's knobs, ENERGY and THIN are a Ground's)
 inline KnobSpot knobSpot(Project& pj, const SongKnob& k, int ground) {
     const bool lane = k.at < cap::kLanes;
     switch (k.kind) {
@@ -78,15 +78,15 @@ inline KnobSpot knobSpot(Project& pj, const SongKnob& k, int ground) {
     }
 }
 // The sampler knobs a song keeps: not the sample, nor what a search of it follows (LOOP's AUTO and SEARCH, SLICE's SENS
-// and GRID).
+// and GRID)
 inline bool samplerKept(int index) {
     if (!index || index >= kLanePages * kParamsPerPage) return false;   // 0: the sample
     const int page = kLanePageIds[index / kParamsPerPage], i = index % kParamsPerPage;
     return !(page == PG_LOOP && (i == LP_AUTO || i == LP_SEARCH)) &&
         !(page == PG_SLC && (i == SLC_SENS || i == SLC_GRID));
 }
-// The knob whose value is byte `off`, Ground `ground` playing. False: not one a song keeps (what TEMP takes,
-// app/Temp.h, but the master level, the key and a lane's sample).
+// The knob whose value is byte `off`, with Ground `ground` playing. False: a song doesn't keep it (it keeps what TEMP
+// takes, app/Temp.h, but the master level, the key and a lane's sample).
 DBOY_COLD inline bool knobAt(const Project& pj, int ground, size_t off, SongKnob& k) {
     constexpr size_t kSounds = parts::kSounds, kFxAt = parts::kFx, kAmp = offsetof(FxSettings, amp);
     const size_t g = parts::groundAt(ground), w = parts::worldsAt(ground);
@@ -119,7 +119,6 @@ DBOY_COLD inline bool knobAt(const Project& pj, int ground, size_t off, SongKnob
             const size_t in = at - offsetof(Sound, slots), record = in / sizeof(fx::lane::Record),
                          value = in % sizeof(fx::lane::Record);
             const UnitId effect = s.slots.rec[record].effect;
-            // choosing another effect is no knob turn
             if (effect == core::kNoUnit || value < offsetof(fx::lane::Record, v)) return false;
             k = SongKnob{effect, MoveKind::Slot,
                          (uint8_t)(record * kSlotStride + (value - offsetof(fx::lane::Record, v)) / 2), (uint8_t)l};
@@ -173,13 +172,12 @@ struct KnobRange {
     int16_t lo = 0, hi = 0;
     bool jumps = false, known = false, offEnd = false;
 };
-// Its values are in app/Params.h, not in the engine registry.
+// the engine registry has none
 DBOY_COLD inline KnobRange samplerRange(int index) {
     if (index >= kLanePages * kParamsPerPage) return KnobRange{};
     const SamplerKnob& p = samplerKnob(index);
     return KnobRange{p.min, p.max, p.jumps, p.min < p.max};
 }
-// null: this build has none.
 DBOY_COLD inline const core::ParamDef* knobDef(const SongKnob& k, ParamsOf paramsOf) {
     int n = 0;
     const core::ParamDef* d =
@@ -222,7 +220,7 @@ __attribute__((noinline)) inline int moveFirst(const MoveList& l, uint64_t key) 
     }
     return lo;
 }
-inline void movesCut(MoveList& l, int from, int to) {   // from..to-1
+inline void movesCut(MoveList& l, int from, int to) {
     if (to <= from) return;
     memmove((void*)&l.v[from], &l.v[to], sizeof(SongMove) * (size_t)(l.n - to));
     l.n = (uint16_t)(l.n - (to - from));
@@ -242,7 +240,7 @@ inline bool moveSet(MoveList& l, const SongMove& m) {
     ++l.n;
     return true;
 }
-// Of two on one step the lower value first, so file order never decides.
+// Of two on one step the lower value first, so file order never decides
 DBOY_COLD inline void movesSort(SongMove* v, int n) {
     int gap = 1;
     while (gap < n) gap = gap * 3 + 1;
@@ -287,7 +285,7 @@ DBOY_COLD inline void sanitizeMoves(Project& pj, ParamsOf paramsOf) {
         if (k && moveKey(l.v[k - 1]) >= moveKey(m)) sorted = false;
         l.v[k++] = m;
     }
-    if (!sorted) {   // only from a damaged file
+    if (!sorted) {
         movesSort(l.v, k);
         int n = 0;
         for (int i = 0; i < k; ++i) {
@@ -300,9 +298,8 @@ DBOY_COLD inline void sanitizeMoves(Project& pj, ParamsOf paramsOf) {
     l.n = (uint16_t)k;
 }
 
-// ---- what a knob is at a step
 // `from` on `step`, `to` on the next. `moved`: the slot has set it by now. `leaps`: stays at `from` until the next
-// line's first sample; `leapt`: it did so on this one.
+// step's first sample; `leapt`: it did so on this one.
 struct KnobNow {
     int16_t from = 0, to = 0;
     bool moved = false, leaps = false, leapt = false;
@@ -332,7 +329,7 @@ inline KnobNow knobNow(const MoveList& l, int slot, const SongKnob& k, uint32_t 
     r.to = at(step + 1);
     return r;
 }
-// What the slots before `slot` leave the knob at. False: none moves it.
+// False: none moves it.
 inline bool knobBefore(const MoveList& l, int slot, const SongKnob& k, int16_t& value) {
     for (int s = slot - 1; s >= 0; --s) {
         const int i = moveFirst(l, moveKey(s, k, 0xffff));
@@ -344,8 +341,8 @@ inline bool knobBefore(const MoveList& l, int slot, const SongKnob& k, int16_t& 
     return false;
 }
 
-// ---- a take's knob turns, thinned and written into the song together. From the first turn in a slot to its end the
-// knob is the hand's: the song's moves there go.
+// ---- a take's knob turns, thinned and written into the song together. From the first turn in a slot to its end, they
+// replace the song's moves of that knob.
 class MoveTake {
    public:
     int count() const { return n_ + lost_; }
@@ -359,7 +356,7 @@ class MoveTake {
     int runs() const { return runs_; }   // after write(): turned knobs, counted once per slot
     void clear() { n_ = lost_ = gone_ = 0; }
     void forget() { gone_ = 0; }
-    // UNDO during the take: the last gesture's turns leave it; `again` brings them back, until a knob is turned.
+    // UNDO during the take: the last gesture's turns leave it; `again` brings them back, until a knob is turned
     int gone() const { return gone_; }
     uint32_t lastWhen() const { return when_[n_ - 1]; }   // needs some()
     uint32_t nextWhen() const { return when_[n_]; }   // needs gone()
@@ -370,7 +367,6 @@ class MoveTake {
     void eachMoved(Fn&& fn) const {
         for (int i = at_; i < at_ + moved_; ++i) fn(s_[i]);
     }
-    // False: none.
     bool now(const SongKnob& k, SongMove& m) const {
         for (int i = n_ - 1; i >= 0; --i)
             if (knobOf(s_[i]) == k) {
@@ -379,7 +375,7 @@ class MoveTake {
             }
         return false;
     }
-    // In gesture `when` (Undo::opened). Full: not kept, and write() counts it.
+    // `when`: its gesture (Undo::opened). Full: not kept, and write() counts it.
     void turned(int slot, uint32_t step, const SongKnob& k, int value, uint32_t when = 0, bool jump = false) {
         const SongMove m = moveOf(slot, step, k, value, jump);
         gone_ = 0;
@@ -415,7 +411,7 @@ class MoveTake {
     }
 
    private:
-    // One knob's turns in one slot, kept as the ends of lines within half a stop of every turn.
+    // One knob's turns in one slot, kept as the ends of lines within half a stop of every turn
     DBOY_COLD int run(MoveList& l, int from, int to, const KnobRange& r) {
         // less a card's offset it can lie outside the knob
         if (r.known)
@@ -425,7 +421,7 @@ class MoveTake {
         // the song's, on the step before
         const KnobNow own = first.step ? knobNow(l, first.slot, k, first.step - 1u, r.jumps) : KnobNow{};
         movesCut(l, moveFirst(l, moveKey(first)), moveFirst(l, moveKey(first.slot, k, 0xffff)));
-        // To or from OFF it jumps: a line would run from the other end of the knob.
+        // To or from OFF it jumps: a line would run from the knob's other end.
         const auto offs = [&](int was, SongMove& m) {
             if (r.offEnd && (was <= r.lo) != (m.value <= r.lo)) m.jump = 1;
         };
@@ -477,7 +473,7 @@ class MoveTake {
     SongMove s_[cap::kSongMoves];
     uint32_t when_[cap::kSongMoves];   // each one's gesture
     int n_ = 0, lost_ = 0, runs_ = 0;
-    int gone_ = 0;   // what UNDO took: they follow the kept ones, the latest first
+    int gone_ = 0;   // taken by UNDO: they follow the kept ones, the latest first
     int at_ = 0, moved_ = 0;   // what went or came last
 };
 

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""How much of everything Folly comes with, counted from what the card and the firmware are made of.
+"""Counts how much of everything Folly comes with, from what the card and the firmware are made of.
 
     tools/card_counts.py            print the counts
     tools/card_counts.py write      put them where the docs say them (SAID)
     tools/card_counts.py check      exit 1 where a doc says another number
 
-Run `write` before a release (docs/RELEASE.md). It is no pull request's check: two that each add a sound would be right alone and wrong together.
+Run `write` before a release (docs/RELEASE.md). No pull request checks it: two that each add a sound would clash.
 """
 import glob
 import json

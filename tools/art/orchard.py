@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""STUTTER's place: a gramophone on a table in an orchard, at night. python3 orchard.py OUT.png CAST.png, then tools/bake_backdrop.py each of them to
-tests/board/backdrops/orchard.nbd and orchard_cast.nbd. What stands still is here, the box and the unlit lanterns too; the record is worked out a picture at a time, and the
-horn, the arm, the lanterns' light and Tiny's paw are figures (firmware/src/gfx/scenes/Orchard.cpp has RECORD and LAMPS too)."""
+"""STUTTER's place: a gramophone on a table in an orchard, at night. python3 orchard.py OUT.png CAST.png, then
+tools/bake_backdrop.py each to tests/board/backdrops/orchard.nbd and orchard_cast.nbd. Painted here: the still parts,
+the box and the unlit lanterns. The horn, the arm, the lanterns' light and Tiny's paw are figures;
+firmware/src/gfx/scenes/Orchard.cpp works out the record, and has RECORD and LAMPS too.
+"""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from cast import *; import pets
 NIGHT, SK1, SK2, SK3, TREE, TREE2, LEAF, WARM, LAMP, T0, T1, T2, B0, B1, B2, FRUIT = range(16)
 PAL = [0x141c38, 0x1c2a50, 0x2a4068, 0x446080, 0x0c1424, 0x16243a, 0x24405a, 0x6c4830, 0xffd890, 0x2a1c20, 0x44302c, 0x5c4038, 0x3a2018, 0x6c3c22, 0xa8683a, 0x7c3440]
-RECORD = (146, 110, 84, 31)   # its middle, and half its width and its height
+RECORD = (146, 110, 84, 31)  # its middle, and half its width and its height
 TOP = 92                      # the table's far edge
 LAMPS = [(14, 43), (42, 51), (70, 56), (98, 59), (126, 59), (154, 57), (181, 52), (207, 44)]   # where each hangs
 def tree(p, x, foot, r, seed, near):
@@ -15,7 +17,7 @@ def tree(p, x, foot, r, seed, near):
     m = np.zeros((H, W), bool)
     for cx, cy, s in blobs: m |= p.ell(cx, cy, s * 1.15, s * .9)
     p.m(m, TREE if near else TREE2)
-    if near:   # each clump of leaves has the moon on its upper left, in small strokes
+    if near:  # the moon on each clump's upper left
         for cx, cy, s in blobs:
             for _ in range(int(s * 1.5)):
                 a = math.pi * (1.0 + .55 * q.random()); d = s * (.45 + .5 * q.random()); u, v = int(cx + 1.1 * d * math.cos(a)), int(cy + .85 * d * math.sin(a))
@@ -31,10 +33,11 @@ def paint():
     for _ in range(34):
         x, y = int(R.integers(0, W)), int(R.integers(22, 50)); p.a[y, x] = SK3
     p.dither(p.ridge(np.round(74 + wobble(W, 5, 11, 2))), LEAF, 2); p.m(p.ridge(np.round(80 + wobble(W, 3, 3, 3))), LEAF); p.m(p.ridge(np.round(86 + wobble(W, 2, 8, 6))), TREE2)
-    p.rect(70, 75, 82, 86, TREE); p.m(p.poly([(68, 75), (76, 69), (84, 75)]), TREE); p.rect(74, 78, 76, 81, LAMP)     # a house far off, up late
+    # a house far off
+    p.rect(70, 75, 82, 86, TREE); p.m(p.poly([(68, 75), (76, 69), (84, 75)]), TREE); p.rect(74, 78, 76, 81, LAMP)
     for x, foot, r, seed in ((112, 88, 7, 4), (134, 88, 9, 9), (204, 88, 10, 6)): tree(p, x, foot, r, seed, False)
     for x, foot, r, seed in ((0, 98, 29, 1), (308, 100, 33, 2)): tree(p, x, foot, r, seed, True)
-    # the cord, and the lanterns as they are unlit
+    # the cord, and the lanterns unlit
     ends = [(-4, 34)] + LAMPS + [(262, 24)]
     for (x0, y0), (x1, y1) in zip(ends, ends[1:]):
         for x in range(max(0, x0), min(W, x1)): q = (x - x0) / (x1 - x0); p.a[int(y0 + (y1 - y0) * q + 3 * q * (1 - q)), x] = TREE
@@ -47,14 +50,14 @@ def paint():
             if c != T0 and ((x * 3 + y * 13 + k * 7) // 29) % 11 == 0 and (y + k) % 6 == 0: c = T0
             p.a[y, x] = c
     p.rect(0, TOP, W, TOP + 1, T2)
-    # the box: what is under the record, its front, and its shade on the table to the right
+    # the box: under the record, its front, and its shade to the right
     lid = p.poly([(66, 90), (232, 90), (250, 137), (44, 137)])
     shade = p.poly([(232, 94), (250, 98), (272, 150), (268, 160), (44, 160), (44, 138)]); p.m(shade & (p.yy >= TOP), T0)
     p.m(lid, B1); p.m(lid & ((p.yy - 92) % 5 == 0) & (((p.xx + p.yy * 7) // 23) % 5 > 0), B0)
     p.m(p.edge(lid, -1, 0) | p.edge(lid, 0, -1), B2)
     p.rect(44, 138, 251, 156, B1); p.rect(44, 138, 251, 139, B2); p.rect(44, 152, 251, 156, B0); p.rect(44, 138, 45, 156, B2); p.rect(249, 139, 251, 156, B0)
     for x in (52, 238): p.rect(x, 142, x + 5, 147, B2); p.rect(x + 1, 143, x + 5, 147, B0)
-    cx, cy, rx, ry = RECORD; p.m(p.ell(cx + 4, cy + 7, rx + 2, ry + 2) & lid, B0)      # the record's shade on it
+    cx, cy, rx, ry = RECORD; p.m(p.ell(cx + 4, cy + 7, rx + 2, ry + 2) & lid, B0)  # the record's shade
     p.m(p.ell(238, 112, 9, 5) & (lid | shade), B0)
     return p
 def lantern(p, x, y): return (((p.xx - x) / 5.7) ** 2 + ((p.yy - y) / 6.3) ** 2 <= 1) & (abs(p.xx - x) <= 5)
@@ -62,7 +65,8 @@ def lantern(p, x, y): return (((p.xx - x) / 5.7) ** 2 + ((p.yy - y) / 6.3) ** 2 
 H0, H1, H2, H3, H4, FUR, FURL, RUST, CREAM, PAD, STEEL, STEELL = range(4, 16)
 CAST = [0x4a281e, 0x84522c, 0xc48238, 0xf0c46e, 0xffecb4, 0xc08a58, 0xdcae7c, 0x8a5632, 0xe8dcc8, 0x7c5850, 0x8c8490, 0xf0ecdc]
 FIG = {}
-def horn(p, cx, cy):   # its mouth looks at us; ten petals of brass, lit from the upper left; the neck goes down to the arm's foot
+# its mouth looks at us; ten petals of brass, lit from the upper left; the neck goes down to the arm's foot
+def horn(p, cx, cy):
     q = np.linspace(0, 1, 90); foot = (cx - 24, cy + 46)
     for i in q:
         x, y, r = foot[0] + 34 * i + 10 * math.sin(i * 3.1), foot[1] - 36 * i, 2.6 + 9 * i * i; p.m(p.ell(x, y, r, r), H1); p.m(p.ell(x + r * .5, y + r * .2, r * .5, r * .7), H0)
@@ -75,7 +79,7 @@ def horn(p, cx, cy):   # its mouth looks at us; ten petals of brass, lit from th
     t[(d > edge - 2.2)] = H3; t[(d > edge - 2.2) & (light > .3)] = H4; t[(d > edge - 1.6) & (light < -.45)] = H2
     t[d < R * .44] = H1; t[(d < R * .44) & (light < -.1)] = H2; t[d < R * .33] = H0
     p.m(m, 0); p.a[m] = t[m]
-def paw(s, down):   # Tiny's, from the right: the leg, a round paw, four toes that spread when it presses
+def paw(s, down):  # Tiny's, from the right: the leg, a round paw, four toes that spread when it presses
     sx, sy = 13, 13
     s.limb([(sx + 104, sy + 27, 17), (sx + 60, sy + 15, 14.5), (sx + 22, sy + 4, 11), (sx + 6, sy, 9.6)], 'fur')
     s.limb([(sx + 104, sy + 38, 7), (sx + 60, sy + 26, 5), (sx + 24, sy + 12, 3)], 'rust')
@@ -88,13 +92,13 @@ def paw(s, down):   # Tiny's, from the right: the leg, a round paw, four toes th
 def cast():
     p = Sheet(CAST); C = dict(fur=FUR, furl=FURL, rust=RUST, cream=CREAM, pad=PAD)
     horn(p, 40, 34); ys, xs = np.nonzero(p.a[1:80, :90]); FIG['horn'] = (int(xs.min()), int(ys.min()) + 1, int(xs.max() - xs.min() + 1), int(ys.max() - ys.min() + 1))
-    m = (((p.xx - 40) ** 2 + ((p.yy - 34) * 1.05) ** 2) < 12.8 ** 2)                                  # what lights up in its mouth: three rounds, one in the other
+    m = (((p.xx - 40) ** 2 + ((p.yy - 34) * 1.05) ** 2) < 12.8 ** 2)  # what lights up in its mouth: three rounds
     for k, r in enumerate((21, 15, 9)):
         x = 110 + k * 46; p.m(p.ell(x, 26, r, r * .95), LANE); FIG['light%d' % k] = (x - r, int(26 - r * .95), 2 * r + 1, 2 * int(r * .95) + 1)
-    # a lantern alight: paper, a rib every fourth row, the flame behind it; and its light on the air
+    # a lantern alight: paper, a rib every fourth row, the flame behind; and its light on the air
     x, y = 250, 20; m = lantern(p, x, y); p.m(m, LANE); p.m(m & ((p.yy - y + 7) % 4 == 1), SHADE); p.m(p.ell(x, y + 1, 2.6, 3.4), LIT); FIG['lamp'] = (x - 5, y - 6, 11, 13)
     x = 285; r = np.hypot(p.xx - x, p.yy - 20); p.m((r < 10) | (r < 13.2) & ((p.xx + p.yy) % 2 == 0), LANE); FIG['halo'] = (x - 13, 7, 27, 27)
-    # the arm: from its foot at the back over to the needle
+    # the arm: from its foot at the back to the needle
     x, y = 4, 84; foot, pts = (x + 38, y + 14), [(x + 38, y + 13), (x + 32, y + 3), (x + 17, y + 3), (x + 6, y + 12)]
     p.m(p.ell(foot[0], foot[1] + 2, 6, 4), H0); p.m(p.ell(foot[0], foot[1], 5, 4), STEEL); p.m(p.ell(foot[0] - 1, foot[1] - 1, 3, 2), STEELL)
     for w, c, o in ((1.5, STEEL, 0), (.6, STEELL, -.9)):
@@ -104,7 +108,8 @@ def cast():
     a = p.a[80:110, :52]; ys, xs = np.nonzero(a); FIG['arm'] = (int(xs.min()), int(ys.min()) + 80, int(xs.max() - xs.min() + 1), int(ys.max() - ys.min() + 1))
     for k in range(2):
         s = pets.Pose(96, 44); paw(s, k == 1); s.lit = False; FIG['paw%d' % k] = tuple(int(v) for v in pets.stamp(p, s, 60 + 100 * k, 90, C))
-    s = pets.Pose(96, 44); s.limb([(117, 40, 17), (73, 28, 14.5), (35, 17, 11), (14, 13, 11)], 'k'); s.lit = False      # the shade under it
+    # the shade under it
+    s = pets.Pose(96, 44); s.limb([(117, 40, 17), (73, 28, 14.5), (35, 17, 11), (14, 13, 11)], 'k'); s.lit = False
     FIG['shade'] = tuple(int(v) for v in pets.stamp(p, s, 60, 136, dict(k=LANE)))
     return p
 if __name__ == '__main__':

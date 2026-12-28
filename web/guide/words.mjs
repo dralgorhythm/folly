@@ -49,6 +49,16 @@ export const cards = {
   Trapdoor: ["trap", "Kick and snare fall out for one bar."],
 };
 
+// Six Starters to hear on the page (web/film/song-NAME.film), and why each is there. Not those the Worlds already play
+export const songs = {
+  "Mirror Ball": "For dancing. Four on the floor, a slapped bass and a tune on top.",
+  "Last Carousel": "For a tune. A music box that nobody remembered to switch off.",
+  "Long Cable": "For space. Slow dub, with effects on most of its lanes.",
+  "Second Hand": "For cutting up. Strings and piano records, already in pieces.",
+  "Loud Mouth": "For a voice. A garage band that leaves the middle to you.",
+  "Market Day": "For getting lost. Four worlds play it at once.",
+};
+
 // Films (web/film): the line under each lesson's title and its chapter in the manual, in the order to watch them
 export const lessons = {
   "play-it": ["The first minute", "Play, tap along, fill.", "play"],
@@ -68,17 +78,17 @@ export const lessons = {
 const play = "#d2603a", page = "#3f7ea6", move = "#8b6aa5", sound = "#4d8a68", hold = "#c24d6b", plain = "#9fb0bb";
 export const left = {
   STOP: ["Stop", "", play], PLAY: ["Play", "", play], REC: ["Record", "what you tap", play],
-  PRINT: ["Print", "into steps", move], "LANE UP": ["Lane up", "", move], CLEAR: ["Clear", "hold, turn: reset", move],
+  PRINT: ["Print", "into steps", move], "LANE UP": ["Lane up", "", move], CLEAR: ["Clear", "empty, reset", move],
   "FACE BACK": ["Back", "part before", move], OK: ["OK", "yes", move], "FACE ON": ["On", "next part", move],
   COPY: ["Copy", "", move], "LANE DOWN": ["Lane down", "", move], PASTE: ["Paste", "", move],
-  MUTE: ["Mute", "hold, tap lanes", hold], FILL: ["Fill", "hold, let go", hold], TEMP: ["Temp", "hold: try it", hold],
-  KNOBS: ["Knobs", "hold: eight more", plain],
+  MUTE: ["Mute", "a lane rests", hold], FILL: ["Fill", "the band climbs", hold], TEMP: ["Temp", "try, then let go", hold],
+  KNOBS: ["Knobs", "eight more", plain],
 };
 export const right = {
-  PROJECTS: ["Songs", "", page], SOUNDS: ["Sounds", "", page], HAND: ["Hand", "hold: your cards", page],
-  WORLD: ["World", "hold, tap lanes", sound], NOTES: ["Notes", "which notes", sound], STEPS: ["Steps", "when it plays", sound],
+  PROJECTS: ["Songs", "", page], SOUNDS: ["Sounds", "", page], HAND: ["Hand", "your cards", page],
+  WORLD: ["World", "what plays it", sound], NOTES: ["Notes", "which notes", sound], STEPS: ["Steps", "when it plays", sound],
   EXCITE: ["Excite", "what strikes it", sound], BODY: ["Body", "what rings", sound], COLOUR: ["Colour", "filter, grit", sound],
-  MOD: ["Movers", "moving knobs", sound], FX: ["Effects", "three a lane", sound], MIX: ["Mix", "its place", sound],
+  MOD: ["Movers", "LFOs", sound], FX: ["Effects", "three a lane", sound], MIX: ["Mix", "its place", sound],
   HOME: ["Home", "the ten lanes", plain], HARMONY: ["Harmony", "key, chords", plain], UNDO: ["Undo", "256 back", plain],
   SHIFT: ["Shift", "all ten lanes", plain],
 };

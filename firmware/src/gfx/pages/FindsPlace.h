@@ -1,5 +1,5 @@
-// A place of FINDS (gfx/pages/Finds.cpp): one file each (FindsBeach.cpp and its like), and a line in kPlaces. Its
-// tables are printed by its painter (tools/art/finds_<place>.py).
+// A place of FINDS (gfx/pages/Finds.cpp): one file each, and a line in kPlaces. Its painter prints its tables
+// (tools/art/finds_<place>.py).
 #pragma once
 
 #include "gfx/pages/Page.h"
@@ -11,7 +11,7 @@ namespace gfx::page {
 
 constexpr uint32_t kFindHalo = 0x8fd0c0;
 
-// as painted, and its bare shape; its place in the picture. In art pixels
+// As painted, and its bare shape; its place in the picture. In art pixels.
 struct Pose {
     Figure ink, flat;
     int16_t x, y;
@@ -27,7 +27,7 @@ struct Look {
 };
 struct Spot {
     int x, y;
-};   // how far a thing is from where it was painted, in screen pixels
+};
 struct Seen {
     Pose pose;
     Spot off;
@@ -58,7 +58,7 @@ struct FindScene {
     void (*missing)(const Thing&);
     void (*around)(const Thing&);
     void (*stands)(const Thing&);
-    Glint glint[kGlints];   // where its water shimmers, whatever has been found
+    Glint glint[kGlints];   // where its water shimmers
 };
 extern const FindScene kFindsBeach, kFindsVillage, kFindsWoods, kFindsLake;
 
@@ -70,7 +70,7 @@ void stands(const Thing&);
 void put(const Thing&, const Figure& f, int x, int y, uint32_t c, int alpha, int flip = 0);
 void ink(const Thing&, const Pose& p, Spot off = {0, 0});
 // Hung by its upper edge and swinging, up to `far` screen pixels; `curl`: how far its foot is behind. `rim`: only the
-// line round the picked one, which is drawn first.
+// picked one's line, which is drawn first.
 void hangs(const Thing&, const Pose& p, float swing, float far, float curl, bool rim = false);
 void glow(Canvas& cv, float cx, float cy, float rx, float ry, uint32_t c, float strong);   // in art pixels
 int wanders(float at, float far, bool& back);   // there and back again at one pace: 0..far..0; `back`: on its way back

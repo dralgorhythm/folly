@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "../core/Check.h"
 #include "HostServices.h"
 #include "PlayRun.h"
 #include "app/FactoryKits.h"
@@ -20,17 +21,6 @@
 #include "engines/Registry.h"
 
 namespace {
-
-int fails = 0;
-#define CHECK(c, ...) \
-    do { \
-        if (!(c)) { \
-            ++fails; \
-            printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); \
-            printf(__VA_ARGS__); \
-            printf("\n"); \
-        } \
-    } while (0)
 
 namespace colour = engines::colour;
 constexpr int kFarGround = 5;   // a Ground that never plays in the script
@@ -564,6 +554,5 @@ int main() {
           "it landed on the next bar line (tick %u, posted for %u)", a.landTick, a.postTick);
     CHECK(same(a.hits, u.hits), "the hits are the untouched run's: a kit is sounds, never rhythm (%zu vs %zu)",
           a.hits.size(), u.hits.size());
-    printf("kit swap %s\n", fails ? "fail" : "pass");
-    return fails ? 1 : 0;
+    return done();
 }

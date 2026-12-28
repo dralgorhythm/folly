@@ -4,30 +4,28 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// Is this card safe to write to? FatFs believes the FAT, so writing to a damaged card damages it more. Before the first
-// write after a start the whole file system is read, sharing no code with FatFs. A card that fails is still read, but
-// never written or repaired.
-//
-// Refused: what makes allocation dangerous. Passed, or one power cut would end saving for good: clusters allocated to
-// nothing, a chain longer than its file, a second FAT behind the first (it isn't read). Old data after a folder's end
-// mark is handed back (the report's tails) and the caller must clear it before the first write: a new file overwrites
-// the mark, and what lay behind would come to life as entries.
+// Is this card safe to write to? FatFs trusts the FAT, so writing to a damaged card damages it more. Before the first
+// write after a start this reads the whole file system, sharing no code with FatFs. A card that fails is still read,
+// but never written or repaired.
+//   Refused: what makes allocation dangerous. Passed, as one power cut can cause them: lost clusters, a chain longer
+// than its file, a second FAT that differs from the first (it isn't read).
+//   Old data after a folder's end mark is reported (the tails). The caller must clear it before the first write, or it
+// comes to life when a new file overwrites the mark.
 namespace storage {
 
 enum class CardFault : uint8_t {
     None,
     ReadFailed,
-    // no FAT32 volume where FatFs found one (FAT12/16, on cards of 2 GB and less, is not checked and so not written),
-    // or a bad boot sector
+    // no FAT32 volume where FatFs found one (FAT12/16 is not checked and so not written), or a bad boot sector
     NoVolume,
-    VolumeTooBig,   // more sectors than the card has
+    VolumeTooBig,
     BootCopyDiffers,
-    HardError,   // the FAT's flag says a disk error was seen and not fixed
-    BadFatEntry,   // a FAT entry points outside the volume
-    BadFolder,   // a start cluster outside the volume, or more folder tails than the report has room for
-    FreeInChain,   // a file runs through a cluster marked free: the next write would land on it
+    HardError,   // the FAT's flag for a disk error seen and not fixed
+    BadFatEntry,
+    BadFolder,   // a start cluster outside the volume, or too many folder tails for the report
+    FreeInChain,   // a file's cluster is marked free: the next write would land on it
     CrossLink,   // two files share a cluster
-    ChainTooShort,   // a file's chain ends before its size says
+    ChainTooShort,   // before the file's size
     TooManyFolders,
 };
 
@@ -48,7 +46,7 @@ struct FolderTail {   // sectors of one cluster to clear, from byte `offset` of 
 
 struct CardReport {
     uint32_t clusters = 0, files = 0, folders = 0, lost = 0;
-    bool dirty = false;   // the FAT's clean-shutdown flag is off: a computer lost the card while it was mounted
+    bool dirty = false;   // the FAT's clean-shutdown flag is off
     uint32_t where = 0;   // the cluster or sector of the fault
     uint32_t fsInfoSector = 0;   // 0: the volume has none
     FolderTail tails[kCardCheckTails];
@@ -58,20 +56,20 @@ struct CardReport {
 };
 
 constexpr size_t kCardCheckBuffer = 4096;   // whole sectors, 32-byte aligned for the SD driver
-constexpr uint32_t kCardCheckFolders = 4096;   // held at once
+constexpr uint32_t kCardCheckFolders = 4096;   // waiting to be read at once
 constexpr uint32_t kCardCheckFoldersAll = 65536;   // on the whole card; more is a ring of them
 
 // In pieces, so the main loop can run it while someone plays. Write nothing to the card between begin() and the end.
-// `volume`: where FatFs mounted. `buffer`: kCardCheckBuffer bytes, free for others between two steps. `map`: one bit
-// per cluster; a card using more is walked once per mapful. `folders`: kCardCheckFolders entries. Both are the check's
+// `volume`: the sector FatFs mounted. `buffer`: kCardCheckBuffer bytes, free for others between two steps. `map`: one
+// bit per cluster; a bigger card is walked once per mapful. `folders`: kCardCheckFolders entries. Both are the check's
 // until it is done.
 class CardCheck {
    public:
     void begin(SectorReader& disk, uint32_t cardSectors, uint32_t volume, uint8_t* buffer, uint8_t* map,
                size_t mapBytes, uint32_t* folders);
-    // goes on for about `reads` card reads (of kCardCheckBuffer at most). True: there is more
+    // about `reads` card reads (of kCardCheckBuffer at most). True: there is more
     bool step(uint32_t reads);
-    CardFault fault() const { return fault_; }   // once step() was false
+    CardFault fault() const { return fault_; }   // valid once step() was false
     const CardReport& report() const { return report_; }
 
    private:
@@ -92,19 +90,19 @@ class CardCheck {
         return f;
     }
 
-    // Every start value is zero: one that isn't puts the whole object, sectorBuf_ too, into flash.
-    alignas(32) uint8_t sectorBuf_[kSector] = {};   // a folder's sector: the buffer has the FAT meanwhile
+    // Every start value is zero: any other puts the whole object, sectorBuf_ too, into flash.
+    alignas(32) uint8_t sectorBuf_[kSector] = {};
     SectorReader* disk_ = nullptr;
     uint8_t *buffer_ = nullptr, *map_ = nullptr;
     uint32_t* folders_ = nullptr;
     size_t mapBytes_ = 0;
     uint32_t cardSectors_ = 0, part_ = 0;
     uint32_t fat_ = 0, fatSize_ = 0, data_ = 0, clusters_ = 0, perCluster_ = 0;   // the volume's shape
-    uint32_t root_ = 0, highest_ = 0;   // highest_: the last cluster in use
+    uint32_t root_ = 0, highest_ = 0;
     uint32_t mapBase_ = 0;   // the first cluster of this walk's map
-    uint32_t window_ = 0, reads_ = 0;   // window_: set by every step()
+    uint32_t window_ = 0, reads_ = 0;   // window_: the first FAT sector in the buffer
     uint32_t head_ = 0, tail_ = 0;
-    uint32_t cluster_ = 0, sector_ = 0, byte_ = 0;   // the place in a folder; sector_ also in the FAT
+    uint32_t cluster_ = 0, sector_ = 0, byte_ = 0;
     CardReport report_;
     At at_ = At::Done;
     CardFault fault_ = CardFault::None;

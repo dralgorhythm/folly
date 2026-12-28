@@ -1,19 +1,10 @@
 // Every edit of a step by the hands on STEPS and NOTES, and one UNDO takes each back.
+#include "../core/Check.h"
 #include "ScreenStates.h"
 
 using namespace app;
 
 namespace {
-int fails = 0;
-#define CHECK(ok, ...) \
-    do { \
-        if (!(ok)) { \
-            printf("FAIL %d: ", __LINE__); \
-            printf(__VA_ARGS__); \
-            printf("\n"); \
-            ++fails; \
-        } \
-    } while (0)
 
 enum Lane { SYNTH = 0, SAMPLES = 8 };
 
@@ -268,6 +259,5 @@ void theRest() {
 int main() {
     everyEdit();
     theRest();
-    if (!fails) printf("house edits: ok\n");
-    return fails != 0;
+    return done();
 }

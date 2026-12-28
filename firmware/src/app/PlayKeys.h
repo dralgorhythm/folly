@@ -1,7 +1,7 @@
 #pragma once
-// The lane keys as a keyboard for the picked lane. Keys 1 to 8 are the song's scale from the key note to its octave,
-// nine dots a semitone above, 9 and 10 an octave down and up. Notes are semitones from the key note, whatever the
-// lane's PITCH says.
+// The lane keys as a keyboard for the picked lane: 1 to 8 the song's scale from the key note to its octave, nine dots a
+// semitone above, 9 and 10 an octave down and up. Notes are semitones from the key note, whatever the lane's PITCH
+// says.
 #include <stdint.h>
 
 #include "app/Harmony.h"
@@ -9,11 +9,11 @@
 
 namespace app {
 
-// The notes left on (the dot). One alone is struck every half bar; more take turns in eighths, in the order lit. The
+// The notes left on (the dot): one alone is struck every half bar, more take turns in eighths, in the order lit. The
 // panel and the sequencer each have one, told by the same LiveHits.
 struct Lit {
     static constexpr int kMost = 8;
-    static constexpr int kTurn = cap::kStepsPerBeat / 2;   // an eighth
+    static constexpr int kTurn = cap::kStepsPerBeat / 2;
     uint8_t n = 0, lane = 0;
     int8_t note[kMost] = {};
     int find(int v) const {
@@ -35,7 +35,7 @@ struct PlayKeys {
     Lit lit;
     // a note was played with nine dots held: until it is let go, the other keys are themselves
     bool sharp = false;
-    uint32_t plain = 0;   // a bit a key that went down as itself, though nine dots was held
+    uint32_t plain = 0;   // a bit a key that went down as itself, with nine dots held
     uint16_t down = 0;   // the keys that sound
     int8_t lane[kNotes] = {};   // whose note each is
     // when a key of the lane was last down: its own steps wait (Transport::rests) until a bar after it
@@ -48,8 +48,8 @@ struct PlayKeys {
         const Scale& s = kScales[scale > 0 && scale < kScaleCount ? scale : kScaleMajor];
         return key == kNotes - 1 ? 12 : key < s.count ? s.deg[key] : -1;
     }
-    // Its ROOT's, moved by BASE's octaves.
-    static int tonic(const LaneHead& h, uint8_t role, int key, int scale);   // app/Harmony.cpp
+    // The lane's ROOT, moved by BASE's octaves.
+    static int tonic(const LaneHead& h, uint8_t role, int key, int scale);
 };
 
 }   // namespace app

@@ -1,6 +1,6 @@
-// What the player does over a playing song, kept in the song row. The sequencer says what a change was and where it
-// landed (TakeHit); the take writes them into the row together, one gesture to UNDO. A value it is the first to move is
-// also set, as it was, at the start. Main loop only. Nothing here allocates.
+// What the player does over a playing song, kept in the song row. The sequencer reports each change and where it landed
+// (TakeHit); the take writes them all as one UNDO gesture. A value it is the first to move is also set, as it was, at
+// the start. Main loop only. Nothing here allocates.
 #pragma once
 #include <stdint.h>
 
@@ -15,7 +15,7 @@
 
 namespace app {
 
-// Changes that share this number: the later one decides alone. -1: nothing lasts (a chord, a phrase).
+// Of changes with the same number the later wins. -1: nothing lasts (a chord, a phrase).
 constexpr int kSubjectCards = cap::kLanes, kSubjectFill = kSubjectCards + kTableSlots;
 inline int landSubject(const Project& pj, const core::Landing& l) {
     if (l.kind == core::LandKind::MuteSet) return l.a;
@@ -28,7 +28,7 @@ inline int landSubject(const Project& pj, const core::Landing& l) {
     return -1;
 }
 
-// Taken out of the song by hand: a FILL or a card goes with what lets it go.
+// Removed by hand: a FILL or a card goes with what ends it.
 DBOY_COLD inline void rowEventTakeOut(Project& pj, int i) {
     const core::Landing was = pj.rowEvents[i].what;
     const int s = landSubject(pj, was);
@@ -46,7 +46,7 @@ DBOY_COLD inline void rowEventTakeOut(Project& pj, int i) {
 
 class Take {
    public:
-    // `when`: Undo::opened(). False: full, and this one is not kept.
+    // `when`: Undo::opened(). False: full, not kept.
     bool add(const TakeHit& h, uint32_t when = 0) {
         gone_ = 0;
         if (n_ >= cap::kRowEvents) return false;
@@ -54,8 +54,8 @@ class Take {
         when_[n_++] = when;
         return true;
     }
-    // UNDO during the take: its last change leaves it (a FILL's release takes its press along); `again` brings it back,
-    // until another is added.
+    // UNDO during the take removes its last change (a FILL's release with its press); `again` brings it back, until
+    // another is added.
     const TakeHit* last() const { return n_ ? &hits_[n_ - 1] : nullptr; }
     const TakeHit* next() const { return gone_ ? &hits_[n_] : nullptr; }
     uint32_t lastWhen() const { return when_[n_ - 1]; }   // last() must be there
@@ -64,7 +64,7 @@ class Take {
         if (isFill(n_ - 1, false))
             for (int i = n_ - 2; i >= 0; --i) {
                 if (!isFill(i, true)) continue;
-                std::rotate(hits_ + i, hits_ + i + 1, hits_ + n_ - 1);   // beside its release: they come back together
+                std::rotate(hits_ + i, hits_ + i + 1, hits_ + n_ - 1);
                 std::rotate(when_ + i, when_ + i + 1, when_ + n_ - 1);
                 step(-1);
                 break;
@@ -76,7 +76,7 @@ class Take {
         step(1);
         if (both) step(1);
     }
-    // One of them (`taken`: those UNDO took) landed after `from`, up to `to`.
+    // One landed after `from`, up to `to`. `taken`: among those UNDO took.
     bool has(uint32_t from, uint32_t to, bool taken = false) const {
         for (int i = taken ? n_ : 0; i < (taken ? n_ + gone_ : n_); ++i)
             if (hits_[i].landed > from && hits_[i].landed <= to) return true;
@@ -86,11 +86,11 @@ class Take {
     const RowEvent& at(int i) const { return hits_[i].e; }
     uint8_t round() const { return n_ ? hits_[n_ - 1].round : 0; }
     void clear() { n_ = gone_ = 0; }
-    void forget() { gone_ = 0; }   // what UNDO took does not come back
+    void forget() { gone_ = 0; }
 
-    // A song played into an empty row (SongDraft); call before write(). `moved`: steps into its last slot a knob was
-    // last turned at, or 0. A STOP under half a bar after the Ground came round, with nothing landed since, counts as
-    // on the line.
+    // A song played into an empty row (SongDraft). Call before write(). `moved`: steps into its last slot of the last
+    // knob turn, or 0. A STOP within half a bar of the Ground coming round, with nothing landed since, counts as on the
+    // line.
     DBOY_COLD void slots(Project& pj, SongDraft& d, uint32_t moved) const {
         int n = d.n;
         RowSlot& last = d.slots[n - 1];
@@ -101,7 +101,6 @@ class Take {
         for (int s = 0; s < n; ++s)
             if (rowSlotInsert(pj, s, d.slots[s].ground)) pj.row[s].times = d.slots[s].times;
     }
-    // At PLAY for a song that is made, else at the end of a take.
     DBOY_COLD static void lay(SongDraft& d, const CardTable& t) {
         for (int s = 0; s < kTableSlots; ++s) {
             const CardOnTable& c = t.slot((CardSlot)s);
@@ -112,11 +111,11 @@ class Take {
             d.cardSel[s][1] = c.coveredSel;
         }
     }
-    // Into the song from its first step, but for places the song has a change for (a bit each in `places`). Returns how
+    // Into the song from its first step, except places the song has a change for (a bit each in `places`). Returns how
     // many had no room.
     static int table(Project& pj, const SongDraft& d, uint32_t& places);
-    // Into the row, and the take is empty. The caller holds the audio and names the gesture. Returns how many had no
-    // room (or whose slot is gone). `places`: a bit for each place the song has a change for now
+    // Writes the take into the row and empties it. The caller must hold the audio and name the gesture. Returns how
+    // many had no room (or whose slot is gone). `places`: a bit for each place the song has a change for now
     // (CardTable::songTakes).
     int write(Project& pj, uint32_t* places = nullptr);
 
@@ -131,7 +130,7 @@ class Take {
         n_ += by;
         gone_ -= by;
     }
-    // Nothing in the row sets it before the take does.
+    // Only if nothing in the row sets it before.
     static void seed(Project& pj, const TakeHit& h) {
         const int s = landSubject(pj, h.e.what);
         if (s < 0 || s == kSubjectFill) return;
@@ -141,7 +140,7 @@ class Take {
         if (h.e.what.kind == core::LandKind::MuteSet) atStart(pj, core::LandKind::MuteSet, h.e.what.a, h.was);
         else if (h.was != kNoCard) atStart(pj, core::LandKind::CardLand, h.wasSel, h.was);
     }
-    // Removes a card the row lands or lifts here: the hand's came instead (Sequencer::rowStep).
+    // Removes the row's own card change here: the hand's came instead (Sequencer::rowStep).
     static void clearOf(Project& pj, const TakeHit& h) {
         const int s = landSubject(pj, h.e.what);
         if (s < kSubjectCards || s == kSubjectFill) return;
@@ -150,7 +149,7 @@ class Take {
             if (landSubject(pj, pj.rowEvents[i].what) == s) rowEventRemove(pj, i);
             else ++i;
     }
-    // The take ended with FILL down: let go on the bar line after the press, or the song would keep it down.
+    // The take ended with FILL down: release it on the next bar line, or the song would keep it.
     static void letGo(Project& pj, const RowEvent& e) {
         const core::Landing up{core::LandKind::Fill, core::LandGrid::Step, 0, 0, 0};
         const uint32_t bar = ((uint32_t)e.step / cap::kStepsPerBar + 1) * cap::kStepsPerBar;

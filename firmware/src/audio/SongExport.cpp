@@ -6,6 +6,7 @@
 #include "app/KitSwap.h"
 #include "app/MidiExport.h"
 #include "app/Toasts.h"
+#include "storage/Wav.h"
 
 namespace audio {
 
@@ -17,7 +18,7 @@ constexpr int kBlock = 32;
 constexpr uint32_t kRate = 44100;
 // effects ring on until this long is silent (a delay's gap can be 1.5 s), or for this long at most
 constexpr uint32_t kTailMost = 12 * kRate, kTailQuiet = 2 * kRate;
-constexpr uint32_t kDrainMost = 6 * kRate;   // the longest wait for older sound to die away
+constexpr uint32_t kDrainMost = 6 * kRate;   // for older sound to die away
 constexpr float kSilence = 1.0f / 16384.0f;
 
 void folderOf(const Project& pj, Str<48>& out) {
@@ -33,36 +34,13 @@ void folderOf(const Project& pj, Str<48>& out) {
     if (out.size() == at) out.add("PROJECT");
 }
 
-void wavHeader(uint8_t* h, uint32_t frames) {
-    const uint32_t bytes = frames * 4;
-    const auto put32 = [&](int o, uint32_t v) {
-        for (int i = 0; i < 4; ++i) h[o + i] = (uint8_t)(v >> (8 * i));
-    };
-    const auto put16 = [&](int o, uint32_t v) {
-        h[o] = (uint8_t)v;
-        h[o + 1] = (uint8_t)(v >> 8);
-    };
-    memcpy(h, "RIFF", 4);
-    put32(4, 36 + bytes);
-    memcpy(h + 8, "WAVEfmt ", 8);
-    put32(16, 16);
-    put16(20, 1);
-    put16(22, 2);
-    put32(24, kRate);
-    put32(28, kRate * 4);
-    put16(32, 4);
-    put16(34, 16);
-    memcpy(h + 36, "data", 4);
-    put32(40, bytes);
-}
-
 struct FileSink : ByteSink {
     ExportFiles& f;
     explicit FileSink(ExportFiles& x) : f(x) {}
     bool write(const void* d, size_t n) override { return f.write(d, n); }
 };
 
-// The Ground once through, in frames, or the song row once through (app::kRowSong)
+// In frames: the Ground once through, or the song row (app::kRowSong)
 double songLength(const Project& pj, int song) {
     if (song == app::kRowSong) return app::rowSamples(pj, kRate);
     return (pj.grounds[song].bars * cap::kStepsPerBar * 60.0 / app::bpmOf(pj, pj.grounds[song]) / 4.0 * kRate);
@@ -116,14 +94,14 @@ bool SongExport::start(int kind, int song) {
         savedRow_ = tp_.playRow;
         savedRep_ = tp_.repLeft;
         savedFeeds_ = tp_.songKit.feeds;
-        // (whoever starts a render has read the samples of the row's kits: nothing is read midway)
+        // whoever starts a render has read the samples of the row's kits: nothing is read midway
         tp_.songKit.feeds = false;
         savedNext_ = tp_.nextPat;
         savedStart_ = tp_.startRow;
         savedDegrade_ = inst_.autoDegrade();
         tp_.fill = 0;
         tp_.rests = 0;
-        tp_.fillLanded = 0;   // nor a FILL
+        tp_.fillLanded = 0;
         inst_.setAutoDegrade(false);
         inst_.setRendering(true);
     }
@@ -210,8 +188,8 @@ bool SongExport::nextFile() {
     name.add(".wav");
     if (!files_.open(folder.c_str(), name.c_str())) return false;
     open_ = true;
-    uint8_t h[44];
-    wavHeader(h, 0);
+    uint8_t h[storage::kWavHeader];
+    storage::wavHeader(h, 2, kRate, 0);
     if (!files_.write(h, sizeof h)) return false;
     beginPass();
     return true;
@@ -220,8 +198,8 @@ bool SongExport::nextFile() {
 bool SongExport::finishFile() {
     if (have_ && !files_.write(buffer_, (size_t)have_ * 4)) return false;
     have_ = 0;
-    uint8_t h[44];
-    wavHeader(h, frames_);
+    uint8_t h[storage::kWavHeader];
+    storage::wavHeader(h, 2, kRate, frames_);
     if (!files_.rewrite(0, h, sizeof h)) return false;
     open_ = false;
     return files_.close(true);
@@ -269,7 +247,7 @@ bool SongExport::step(ExportStatus& s, int blocks) {
         finish(EXPORT_DONE);
         s.result = result_;
         return false;
-    }   // (written in one go)
+    }
     if (cancel_) {
         finish(EXPORT_STOPPED);
         s.result = result_;

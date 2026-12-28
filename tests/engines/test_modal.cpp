@@ -315,6 +315,5 @@ int main() {
     testNoiseTone();
     testRestrike();
     testShedAndLanes();
-    std::printf("modal: %d checks, %d failed\n", gChecks, gFail);
-    return gFail ? 1 : 0;
+    return done();
 }

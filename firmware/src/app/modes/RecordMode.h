@@ -5,8 +5,7 @@
 
 namespace app {
 
-// REC's knobs and keys. The session (Panel::recSess_) is the panel's: the REC key, the screen and the main loop's poll
-// all reach it.
+// REC's knobs and keys. The panel owns the session (Panel::recSess_).
 class RecordMode final : public ModeController {
    public:
     // past the shared tags (Binding.h)
@@ -20,9 +19,9 @@ class RecordMode final : public ModeController {
     bool key(Key k) override;
 
     void keepTake(bool toLane);   // false: to the file only
-    // each pass of the main loop: how long BARS is now, at the tempo heard. True: something to say
+    // each main-loop pass: how long BARS is at the tempo heard. True: something to say
     bool pace(Toast& say);
-    void leave();   // off the REC screen: a take is kept, a wait given up, the input off
+    void leave();   // a take is kept, a wait given up, the input off
 
    private:
     bool takesLane(int li, int n, int bars, SliceMap* m, uint32_t landed, int& muted, int& last);

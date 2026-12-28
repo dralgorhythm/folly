@@ -19,8 +19,7 @@ constexpr uint32_t kHush = 0x545070;
 
 static uint32_t pale(uint32_t c, int glow) { return mix(kWhite, c, glow * 3 / 5); }
 
-// The step whose hit still lights the lane's lamp (-1: none), from when the lane last played, so a step that stays
-// silent stays dark.
+// The step whose hit still lights the lane's lamp (-1: none), from when the lane last played.
 static int struckStep(const Ui& ui, const UiFrameState& f, int li, const LaneHead& ln, float at) {
     if (at < 0.0f || !f.glow[li] || !ln.len) return -1;
     constexpr float kEarly = 0.15f;   // of a step: the picture's clock is a block or two behind the sound's
@@ -49,7 +48,7 @@ struct Grid {
     }
 };
 
-// A lane's hits: as tall as its LEVEL and MAIN; what FILTER takes away stays only as a shadow.
+// A lane's hits: as tall as its LEVEL and MAIN; what FILTER takes away is only a shadow.
 struct Block {
     int high;   // the tallest a hit is, of kBlockH
     int top, foot;   // the shares FILTER takes, 0..kWhole
@@ -132,18 +131,17 @@ struct Echoes {
     }
 };
 
-// A lane that plays by itself: what it just played, over the pass before. Returns where the words start (the track's
-// end when there are none).
+// A lane that plays by itself: what it just played, over the pass before. Returns where the words start.
 static int drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, const LaneTrack& tr, int top, uint32_t c,
                      uint32_t bg, int alpha, bool muted, Lift lift, const Grid& grid, const Block& look, int glow,
                      const Tail& tail, const Echoes& echoes) {
     const LaneHead& ln = g.lanes[li];
-    constexpr int kWide = 8;   // a mark
+    constexpr int kWide = 8;
     const int mid = top + 18;
     cv.fill(kTrackX, mid - 1, kTrackW, 2, mix(c, bg, 90), alpha);
     const int lean = leanPx(pj, ln, li, kTrackW / (ln.len ? ln.len : 1));
     bool any = false;
-    int newest = glow ? LaneTrack::kPlaces - 1 : -1;   // the hit that lights the lane's lamp
+    int newest = glow ? LaneTrack::kPlaces - 1 : -1;
     while (newest >= 0 && (!tr.at[newest] || tr.at[newest] & LaneTrack::kBefore)) --newest;
     for (int k = 0; k < LaneTrack::kPlaces; ++k) {
         const uint8_t v = tr.at[k];
@@ -189,7 +187,6 @@ static void drawEmbers(Canvas& cv, const UiFrameState& f, const Grid& grid, uint
     constexpr float kTail = 14.0f;
     constexpr int kEmbers = cap::kStepsPerBar * 4, kFloor = 84;
     static constexpr uint8_t kHigh[cap::kRanks] = {4, 9, 15, 23};
-    // Between two levels while it climbs or sinks; frost whitens it.
     const float heat = f.moments.heat < 0.0f ? 0.0f
         : f.moments.heat > cap::kRanks - 1   ? (float)(cap::kRanks - 1)
                                              : f.moments.heat;
@@ -199,7 +196,7 @@ static void drawEmbers(Canvas& cv, const UiFrameState& f, const Grid& grid, uint
         mix(kFrost, mix(kHeat[over], kHeat[e], up), (int)(f.moments.frost * (1.0f - f.moments.melt) * 150.0f));
     const bool runs = f.tp.playing && f.tp.shownStep >= 0;
     const float at = (float)(f.tp.shownStep % cap::kStepsPerBar * 4) + (float)f.tp.stepPart / 64.0f;
-    const float draught = (float)main / (kMainUsual * 2550.0f);   // 255 of the climb, ten of the bed
+    const float draught = (float)main / (kMainUsual * 2550.0f);
     const float glow = 0.25f + 0.75f * (float)main / kMainUsual;
     for (int k = 0; k < kEmbers; ++k) {
         float behind = at - (float)k;
@@ -260,7 +257,7 @@ static void drawWhoPlays(Canvas& cv, const Ground& g, const Project& pj, int li)
     cv.text(F::kDisplay600_16, 12, kMainTop - 21, t.c_str(), kRoVal);
 }
 
-// Loses its middle, as SampleLib::nameOf cuts it: what tells two takes apart is at the end.
+// Cuts the middle, as SampleLib::nameOf: two takes differ at the end.
 static void drawName(Canvas& cv, int y, const char* name, uint32_t c, int alpha) {
     constexpr int kWide = kTrackX - 8 - kNameX;
     Text t;
@@ -348,7 +345,6 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         else if (ln.arp.mode) cv.text(F::kMono600_18, kMarkX, ty, "A", acc, Align::Center);
         else if (const uint8_t rate = heardFrom(ln) == SRC_PHRASE ? phraseRate(ln) : ownRate(ln);
                  rate != PR_NORMAL && !loopRuns(pj, ln, li))
-            // its steps do not line up with the other lanes'
             cv.text(F::kMono600_18, kMarkX, ty, rate == PR_HALF ? "/2" : "x2", acc, Align::Center);
         Text nt;
         if (samplerOf(pj, li)) sampleName(nt, ui, li);
@@ -364,7 +360,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int n = ln.len;
         const float phAt = stepSounding(tp, ln);
         const int ph = (int)phAt, struck = mute ? -1 : struckStep(ui, f, li, ln, phAt);
-        const int rowA = sel ? 255 : kOpacity62;   // unselected lanes at .62, but for the hit that sounds
+        const int rowA = sel ? 255 : kOpacity62;   // but for the hit that sounds
         const bool smp = samplerOf(pj, li), loop = loopRuns(pj, ln, li), itself = loop || playsByItself(ln),
                    heard = !loop && playsOwnSteps(ln);
         const Lift lift = liftOf(f.tp, ln);
@@ -378,18 +374,17 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
                                               ui.muted(li), lift, grid, look, mute ? 0 : f.glow[li], tail, echoes);
         const ThinCut cut = ln.rests ? thinCut(pat, li) : ThinCut();
         for (int k = 0; k < n; ++k) {
-            const int i = lean > 0 ? n - 1 - k : k;   // a late hit lies over the cell after it
+            const int i = lean > 0 ? n - 1 - k : k;
             const int x = grid.at(i), next = grid.at(i + 1) - 3, w = next - x > 2 ? next - x : 2;
             const int y = top + 8, sh = 20;
             const StepView sv = stepView(pat, li, i, tp.fill, smp);
             const bool b4 = i % 4 == 0, on = sv.on;
             const uint32_t idle = sel ? mix(kScreenBg, rowBg, b4 ? 80 : 140) : (b4 ? kCellB4 : kCell);
-            // ENERGY or THIN leaves it out now
             const bool out = on && (belowWindow(sv.c, f.energy) || aboveWindow(sv.c, f.energy) || cut.rests(sv.c, i));
             const bool lit = i == struck && on && heard && !out;
             const uint32_t hc = mute ? kHush : out ? mix(lc, idle, 90) : lit ? pale(lc, f.glow[li]) : lc;
             const int ga = lit ? 255 : rowA;
-            if (on && !heard) {   // a step of its own on a lane that plays something else: hollow, it will not sound
+            if (on && !heard) {   // a step of its own on a lane that plays something else: hollow
                 if (x + w <= words) cv.stroke(x, y + 4, w, sh - 8, 2, mix(hc, rowBg, 130), false, ga, 2);
                 continue;
             }
@@ -400,7 +395,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             if (on && !itself) cv.fill(x, y, w, sh, idle, ga, 2);
             if (on) {
                 look.draw(cv, hx, y + sh, w, high, hc, mix(hc, idle, 90), ga);
-                if (sv.wrote && !out) cv.fill(hx, y + sh - 3, w, 3, kWhite, ga);   // a white underline: a hand wrote it
+                if (sv.wrote && !out) cv.fill(hx, y + sh - 3, w, 3, kWhite, ga);   // a hand wrote it
             } else if (!itself) {
                 cv.fill(x, y, w, sh, idle, ga, 2);
             }

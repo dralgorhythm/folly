@@ -25,8 +25,8 @@ class KnobHand {
     // The next step line. False: the song is not what plays (a Ground cut in by hand).
     bool place(int& slot, uint32_t& step) const;
 
-    // Around a turn call before(), turned(), then after() under AudioHold: until then the song moves no knob.
-    // `when`: the gesture (Undo::opened). `pedal`: MORPH's own move: only knobs, so the guard is not checked.
+    // Around a turn call before(), turned(), then after() under AudioHold: until then the song moves no knob. `when`:
+    // the gesture (Undo::opened). `pedal`: MORPH's own move, only knobs, so the guard is not checked.
     DBOY_COLD void before(uint32_t when, bool pedal) {
         when_ = when;
         tp_.knobs.turning = 1;
@@ -53,23 +53,20 @@ class KnobHand {
         looked_ = tp_.cards.moved;
         setup_ = !pedal_ && (!temp || rec) && Temp::guardHash(pj_, ground_, kinds_) != guard_;
     }
-    // Call under AudioHold.
     What after();
     // Takes the take's last gesture away, or brings it back (`again`): each knob goes where the take has it now, else
     // to the song's value or home. Call under AudioHold. Returns the knob it was of.
     SongKnob turnBack(bool again, Overlay& over);
-    // Call every pass: a TEMP hold's turns, once it has landed, go home in the song too, at once or, a gliding DEPTH,
-    // over a beat.
+    // Call every pass: once a TEMP hold has landed, its turns go home in the song too, a gliding DEPTH over a beat.
     DBOY_COLD void tempWatch() {
         if (tp_.temp.landed == landed_) return;
         landed_ = tp_.temp.landed;
-        homes(true, 1);   // the line it landed on has been read
+        homes(true, 1);
     }
-    // Call before a pedal lets go of what it holds.
     DBOY_COLD void pedalRests(bool rec) { homes(rec, 0); }
 
    private:
-    void homes(bool rec, uint32_t read) {   // what TEMP holds goes home in the take
+    void homes(bool rec, uint32_t read) {
         if (!tempKept_) return;
         tempKept_ = false;
         if (!rec) return;

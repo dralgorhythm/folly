@@ -4,7 +4,7 @@
 // The synth voices every lane shares: cap::kVoices of cap::kVoiceBytes opaque bytes. The pool knows who holds a voice
 // and since when, never what is in it. A client must zero a voice new to it, from acquire or give (C3: all-zero bytes
 // are an idle voice of every engine), hold it only while it sounds, and give it back when its release has faded. Audio
-// interrupt only, but for init() at boot. Header-only, so no build list changes.
+// interrupt only, but for init() at boot.
 #include <new>
 #include <stdint.h>
 #include <string.h>
@@ -16,7 +16,7 @@
 
 namespace audio {
 
-// What the pool needs from whoever holds a voice. Never called per sample.
+// Never called per sample.
 class VoiceClient {
    public:
     virtual bool voiceHeld(const void* voice) const = 0;   // its key is still down
@@ -71,7 +71,7 @@ class VoicePool {
    public:
     static constexpr int kBytes = cap::kVoiceBytes;
 
-    // the host's: the board never ends one
+    // host only: the board never ends one
     ~VoicePool() {
         if (!fast_)
             for (int i = 0; i < n_; ++i) delete reinterpret_cast<Slot*>(v_[i]);
@@ -99,11 +99,11 @@ class VoicePool {
         for (int i = 0; i < n_; ++i) k += own_[i].client != nullptr;
         return k;
     }
-    bool fast() const { return fast_; }   // in DTCM
+    bool fast() const { return fast_; }
     int peak() const { return peak_; }   // most in use at once since init
-    uint32_t steals() const { return steals_; }   // since init
+    uint32_t steals() const { return steals_; }
 
-    // The lowest free voice for `client`'s `slot`, or nullptr when every voice sounds.
+    // The lowest free voice for `client`'s `slot`, or null when every voice sounds.
     void* acquire(VoiceClient* client, int slot) {
         for (int i = 0; i < n_; ++i)
             if (!own_[i].client) {
@@ -149,7 +149,7 @@ class VoicePool {
     }
     // The governor's first rung: ends falling voices quieter than `below` (linear, after their client's gain), quietest
     // first, until `units` voice units are given back; returns how many were. Each fade renders 64 frames now, so a
-    // call ends at most cap::kStealFades voices and the rest wait, never a dead stop.
+    // call ends at most cap::kStealFades voices and the rest wait, so none stops dead.
     float endQuiet(float below, float units) {
         int cand[cap::kVoices];
         StealRank rk[cap::kVoices];
@@ -185,7 +185,7 @@ class VoicePool {
         const int i = index(v);
         return i >= 0 && own_[i].client && fadeOut(i);
     }
-    uint32_t tailsEnded() const { return tailsEnded_; }   // by endQuiet, since init
+    uint32_t tailsEnded() const { return tailsEnded_; }
     // The fades of voices taken from `client`, which must play them (added) at the start of its render.
     void playFades(const VoiceClient* client, float* l, float* r, int frames) { fades_.play(client, l, r, frames); }
     int fadesPlaying(const VoiceClient* client) const { return fades_.playing(client); }

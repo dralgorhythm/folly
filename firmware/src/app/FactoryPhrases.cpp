@@ -1,4 +1,3 @@
-// Unpacking a factory phrase (app/FactoryPhrases.h, tools/phrases.py).
 #include "app/FactoryPhrases.h"
 
 #include <string.h>
@@ -11,12 +10,12 @@ namespace {
 #ifdef DBOY_ALL_PHRASES
 #include "app/PhraseTableAll.inc"   // the host's (tests/app/phrase_card.cpp bakes the card files)
 #else
-#include "app/PhraseTable.inc"   // the builtin few and the Starters'; the rest are card files (/FOLLY/PHRASES)
+#include "app/PhraseTable.inc"   // the rest are card files (/FOLLY/PHRASES)
 #endif
 
 constexpr int kPhraseCount = (int)(sizeof(kFactoryPhrases) / sizeof(kFactoryPhrases[0]));
 constexpr uint8_t kVelAccent = 124, kVelHit = 100, kVelGhost = 56;   // X, x, o: as in app/Starters.cpp
-constexpr int kNewGate = 20;   // as freshLane
+constexpr int kNewGate = 20;
 constexpr int kHoldTrim = 8;   // a quarter step before the next
 
 }   // namespace
@@ -33,8 +32,8 @@ bool factoryPhrase(int i, Phrase& out) {
     const int len = (int)strlen(d.hits);
     out.len = (uint8_t)(len < cap::kPhraseSteps ? len : cap::kPhraseSteps);
     const int gate = d.gate ? d.gate : kNewGate;
-    StepCore* held = nullptr;   // what a '_' holds
-    int steps = 0;   // it covers
+    StepCore* held = nullptr;
+    int steps = 0;
     for (int s = 0, hit = 0; s < out.len; ++s) {
         StepCore& st = out.steps[s];
         freshStep(st, gate);

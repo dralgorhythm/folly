@@ -20,24 +20,24 @@ namespace {
 const gfx::BackdropShelf* gShelf = nullptr;
 
 struct State {
-    worlds::SlotView v;   // copied whole
-    const gfx::Backdrop* bd;   // its world's, or null
-    uint8_t channel;   // the selected lane's channel on it, or worlds::kNoChannel
+    worlds::SlotView v;
+    const gfx::Backdrop* bd;
+    uint8_t channel;   // the selected lane's, or worlds::kNoChannel
     bool choosing;   // the top knobs pick the world
-    uint32_t lane[cap::kWorldChannels], part[cap::kWorldChannels];   // FaceIn::lane and ::part
-    int8_t preset;   // the preset its setup is, or -1
+    uint32_t lane[cap::kWorldChannels], part[cap::kWorldChannels];   // FaceIn's, as are hears, rest and loud
+    int8_t preset;   // that its setup equals, or -1
     int8_t slot;   // A or B
-    const char* up;   // the key that chooses, as it is printed
+    const char* up;   // the printed name of the key that chooses
     gfx::Pets pets;   // sheet null: not on the card
-    uint32_t hears;   // FaceIn::hears
+    uint32_t hears;
     const char* why;   // WorldDesc::why, or null
-    uint16_t rest;   // FaceIn::rest
-    uint8_t loud;   // FaceIn::loud
+    uint16_t rest;
+    uint8_t loud;
     bool plays;
 };
 static_assert(sizeof(State) <= cap::kViewStateBytes, "the WORLD view's state over C4's cap");
 
-// `d` as PLAY starts it: reset, and its first tick run (what it draws from is worked out there).
+// `d` as PLAY starts it: reset, and its first tick run, which works out what it draws from.
 void startView(worlds::SlotView& v, const worlds::WorldDesc& d, const uint8_t* knobs, uint32_t seed) {
     v.desc = &d;
     memcpy(v.knobs, knobs, sizeof(v.knobs));
@@ -53,7 +53,7 @@ void startView(worlds::SlotView& v, const worlds::WorldDesc& d, const uint8_t* k
     for (int i = 0; i < cap::kReadings; ++i) v.readings[i] = out.readings[i];
 }
 
-// Energy's ghosts: a channel whose hits rank over the Energy playing still flashes in its scene, but greyed.
+// A channel whose hits rank over the Energy playing still flashes in its scene, but greyed.
 uint32_t ghost(uint32_t c) {
     constexpr uint32_t kGrey = 0x6c6c70, kLow7 = 0x7f7f7f, kLow6 = 0x3f3f3f;
     return (c >> 2 & kLow6) + (kGrey >> 1 & kLow7) + (kGrey >> 2 & kLow6);   // a quarter of the lane's colour
@@ -83,8 +83,8 @@ void frame(const app::ViewSource& ui, void* st) {
                                       : nullptr;
     s.loud = ui.worldLoud(slot);
     s.plays = ui.plays();
-    // stopped no tick reads them, and the yard shows them. Another world's picture is its state: it would jump to knobs
-    // it has not played yet
+    // stopped, no tick reads the knobs, so the yard may show the new ones. Another world's picture is its state, and
+    // would jump
     if (!s.plays && s.v.desc && s.v.desc->ride) memcpy(s.v.knobs, ui.worldSetup(slot).knobs, sizeof s.v.knobs);
     s.bd = s.v.desc && gShelf ? gShelf->find(s.v.desc->id) : nullptr;
 }
@@ -93,8 +93,7 @@ const gfx::Backdrop* backdrop(const void* st) { return static_cast<const State*>
 
 constexpr uint32_t kAccent = 0xf0c060;
 
-// What world and preset it is, or why it is silent, and the key that changes it (choosing, the names are the page's:
-// gfx/Screen.cpp).
+// What world and preset it is, or why it is silent. While choosing, gfx/Screen.cpp draws the names.
 void drawTitle(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d) {
     Str<64> t;
     t.add(s.up).add("  ").add(d->name);
@@ -125,7 +124,7 @@ void drawScene(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d, Rect 
 void draw(gfx::Canvas& c, const void* st, Rect a) {
     const State& s = *static_cast<const State*>(st);
     const worlds::WorldDesc* d = s.v.desc;
-    if (!d) return;   // an empty slot's place is the page's
+    if (!d) return;
     drawScene(c, s, d, a);
     if (!s.choosing) drawTitle(c, s, d);
 }

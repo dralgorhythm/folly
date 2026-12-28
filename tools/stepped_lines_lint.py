@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""A line that is a sound (a wave, a spectrum, a sample's outline, a filter's curve) is drawn without steps: Canvas::line, or columns with
-Canvas::kLeads. Canvas::curve and plain columns step in whole pixels, which is right for painted things only. Twice a waveform was missed because it
-looked like a painting in the code, so every file that calls those two has its row here: how many calls, and what they draw.
+"""A line that is a sound (a wave, a spectrum, a filter's curve) is drawn without steps: Canvas::line, or columns with
+Canvas::kLeads. Canvas::curve and plain columns step in whole pixels, for painted things only, so every file that calls
+those two has a row here: how many calls, and what they draw.
 
     tools/stepped_lines_lint.py               firmware/src; exit 1 on a finding
     tools/stepped_lines_lint.py --self-test
 
-A finding is a call more, or fewer, than the row says. More: if it draws a sound, use Canvas::line; else raise the row and say what it is. A shape made
-of Canvas::fill in a loop is not seen here: look at the page's picture in tests/app/golden/.
+A finding is a call more, or fewer, than the row says. If a new one draws a sound, use Canvas::line; else raise the row
+and say what it is. A shape made of Canvas::fill in a loop is not seen here.
 """
 import os
 import re

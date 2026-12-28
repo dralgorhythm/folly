@@ -1,13 +1,15 @@
 // The instrument in a Web Worker: runs the WebAssembly module, makes sound ahead of the sound card (sound-worklet.js),
 // fetches the preset library and the wavetable banks it needs, and answers the page's messages.
-importScripts("drumboy.js");
-importScripts("keep.js");         // Keep: what the player makes, in the browser's storage
-importScripts("web-state.js");   // STATE: how many values wb_state gives (made from web/src/WebState.def)
+const VERSION = self.location.search;   // the published site's (web/tools/stamp.py): all of one publish, never a script of one with the engine of another
+importScripts("drumboy.js" + VERSION);
+importScripts("keep.js" + VERSION);         // Keep: what the player makes, in the browser's storage
+importScripts("web-state.js" + VERSION);   // STATE: how many values wb_state gives (made from web/src/WebState.def)
 
 const BLOCK = 128, BLOCKS = 12;   // frames per render call; how many calls ahead of the sound card it is (35 ms)
 let M = null, sound = null;   // sound: the port to the audio worklet
 let pL = 0, pR = 0;
 let drawnRev = null;   // the picture the page has
+let blank = null;      // 2 MB to draw in: one buffer goes round, as fresh ones cost more than filling them
 const haveBank = new Set();
 const loading = new Map();         // bank -> promise
 
@@ -17,19 +19,11 @@ const badBank = new Set();   // a bank that could not be fetched: asked for once
 let bankIndex = null;        // promise: the list of PRISM's card banks (a few KB) is with the module; the banks come one by one, when a sound names them
 
 async function fetched(url) {
-  const r = await fetch(url);
+  const r = await fetch(url + VERSION);
   if (!r.ok) throw new Error(url + ": " + r.status);
   return r;
 }
 const fetchBytes = async (url) => new Uint8Array(await (await fetched(url)).arrayBuffer());
-
-// A file that is there packed as well (web/tools/pack.py), as it was before: the plain one is for a browser that cannot unpack. `through` sees it as it comes.
-const UNPACKS = typeof DecompressionStream === "function";
-async function fetchPacked(url, type, through = (r) => r.body) {
-  const r = await fetched(UNPACKS ? url + ".packed" : url), body = through(r);
-  return new Response(UNPACKS ? body.pipeThrough(new DecompressionStream("gzip")) : body, { headers: { "content-type": type } });
-}
-const unpackedBytes = async (url) => new Uint8Array(await (await fetchPacked(url, "application/octet-stream")).arrayBuffer());
 
 // bytes into the module for the length of one call
 function withBytes(bytes, fn) {
@@ -39,7 +33,7 @@ function withBytes(bytes, fn) {
 }
 
 function loadBankIndex() {
-  return bankIndex ??= unpackedBytes("data/banks/index.bin").then((b) => { if (!withBytes(b, M._wb_banks_index)) throw new Error("the bank index does not read"); });
+  return bankIndex ??= fetchBytes("data/banks/index.bin").then((b) => { if (!withBytes(b, M._wb_banks_index)) throw new Error("the bank index does not read"); });
 }
 
 async function fetchBank(b) {
@@ -96,11 +90,10 @@ function cstr(s) {
 // The module, compiled as it comes, and how much has come, so the page can say so: on a slow line this is most of the wait. `total` is 0 when the server
 // packs the file on its way (it says only that size).
 async function fetchModule(url) {
-  return WebAssembly.compileStreaming(fetchPacked(url, "application/wasm", (r) => {
-    const total = r.headers.get("content-encoding") ? 0 : +r.headers.get("content-length") || 0;
-    let got = 0;
-    return r.body.pipeThrough(new TransformStream({ transform(part, out) { got += part.length; postMessage({ ev: "loading", got, total }); out.enqueue(part); } }));
-  }));
+  const r = await fetched(url), total = r.headers.get("content-encoding") ? 0 : +r.headers.get("content-length") || 0;
+  let got = 0;
+  const counted = r.body.pipeThrough(new TransformStream({ transform(part, out) { got += part.length; postMessage({ ev: "loading", got, total }); out.enqueue(part); } }));
+  return WebAssembly.compileStreaming(new Response(counted, { headers: { "content-type": "application/wasm" } }));
 }
 
 // each file of a pack (web/tools/make_data.py): u8 name length, name, u16 size, bytes
@@ -167,11 +160,11 @@ onmessage = async (e) => {
   try {
     switch (m.cmd) {
       case "init": {
-        const library = unpackedBytes("data/prs.bin");   // (asked for with the module, not after it)
+        const library = fetchBytes("data/prs.bin");   // (asked for with the module, not after it)
         library.catch(() => {});                      // (loadLibrary says what went wrong)
-        const samples = unpackedBytes("data/samples/index.bin");
+        const samples = fetchBytes("data/samples/index.bin");
         samples.catch(() => {});
-        const kits = unpackedBytes("data/kits.bin");
+        const kits = fetchBytes("data/kits.bin");
         kits.catch(() => {});
         const kept = Keep.open();
         const code = await fetchModule("drumboy.wasm");
@@ -200,8 +193,9 @@ onmessage = async (e) => {
       case "copyIn":
         try { await Keep.copyIn(m.bytes); postMessage({ ev: "copied" }); } catch (e) { postMessage({ ev: "copied", why: e.message }); }
         break;
-      case "stats": postMessage({ ev: "stats", peakL: M._wb_peak(0), peakR: M._wb_peak(1), voices: M._wb_voices() }); M._wb_clear_peaks(); break;
       case "frame": {
+        const began = performance.now();
+        blank = m.px ?? blank;
         if (M._wb_export_count() > 0) {
           const files = [];
           for (let i = 0, n = M._wb_export_count(); i < n; ++i) files.push({ name: M.UTF8ToString(M._wb_export_name(i)), bytes: new Uint8Array(mem(), M._wb_export_data(i), M._wb_export_size(i)).slice() });
@@ -209,12 +203,12 @@ onmessage = async (e) => {
           postMessage({ ev: "export", files }, files.map((f) => f.bytes.buffer));
         }
         const rev = M._wb_revision(), out = { ev: "frame" };
-        if (rev !== drawnRev) {   // 2 MB: only a picture that changed
+        if (rev !== drawnRev) {   // only a picture that changed
           drawnRev = rev;
-          const p = M._malloc(960 * 540 * 4);
-          M._wb_frame(p);
-          out.px = new Uint8ClampedArray(mem(), p, 960 * 540 * 4).slice().buffer;
-          M._free(p);
+          const drawn = new Uint8ClampedArray(mem(), M._wb_frame(), 960 * 540 * 4);
+          out.px = blank ?? new Uint8ClampedArray(drawn.length);
+          out.px.set(drawn);
+          blank = null;
         }
         const state = ints(STATE, (p) => { M._wb_state(p); });
         const kb = M._malloc(32);
@@ -222,7 +216,9 @@ onmessage = async (e) => {
         const knobs = Array.from(new Float32Array(mem(), kb, 8));
         M._free(kb);
         fetchMissing();
-        postMessage({ ...out, leds: M._wb_layer_leds(Date.now() >>> 0), knobs, state, song: M.UTF8ToString(M._wb_song_name()), page: M.UTF8ToString(M._wb_page_name()) }, out.px ? [out.px] : []);
+        const peak = Math.max(M._wb_peak(0), M._wb_peak(1));
+        M._wb_clear_peaks();
+        postMessage({ ...out, peak, leds: M._wb_layer_leds(), knobs, state, song: M.UTF8ToString(M._wb_song_name()), page: M.UTF8ToString(M._wb_page_name()), took: performance.now() - began }, out.px ? [out.px.buffer] : []);
         break;
       }
     }

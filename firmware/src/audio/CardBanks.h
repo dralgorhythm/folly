@@ -8,14 +8,14 @@
 #include "app/Model.h"
 #include "engines/Prism.h"
 
-// The card banks a project's PRISM sounds name, once each. The main loop hands these, and a previewed preset's, to
-// WaveBanks::want(): a slot that holds one of them is never reused.
+// The card banks a project's PRISM sounds name. The main loop hands them to WaveBanks::want(), with a previewed
+// preset's: a slot that holds one is never reused.
 namespace audio {
 
 constexpr int kBanksPerSound = 2;
-constexpr int kCardBanksWanted = (app::kSounds + 1) * kBanksPerSound;   // every sound's, and a preview's
+constexpr int kCardBanksWanted = (app::kSounds + 1) * kBanksPerSound;
 
-// Adds one PRISM sound's banks to the n ids listed (-1, no card bank, is skipped); returns the new count.
+// Adds one PRISM sound's banks to the n ids listed; returns the new count.
 inline int addCardBanks(const int16_t* params, int16_t* ids, int n) {
     for (const int16_t b : {params[engines::prism::BANK], params[engines::prism::O2_BANK]}) {
         bool seen = b < 0;

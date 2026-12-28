@@ -21,6 +21,6 @@ One to copy: `worlds/Fireflies.cpp`; for `why`, `worlds/Owls.cpp`. The start-up 
 
 - **Bounds:** for each preset, hits a bar, share on the 16th grid, repetition across bars, longest silence. Each named reading moves 15% of full scale within 8 bars in some preset, or
   movers have nothing to follow.
-- **Goldens:** the hits `(tick, channel, vel, value, rank)` of each preset, 3 seeds, 16 bars, exact.
+- **Goldens:** `groove::testGolden` (`tests/worlds/HitGolden.h`) holds every hit of each preset exactly, 3 seeds, MISCHIEF off and at 48.
 - **Two suites walk every World:** `test_world_knobs.cpp` (each detent another setting) and `test_mischief_heard.cpp`; where MISCHIEF leaves the beat in place, add the World to its `keepsBeat`.
 - **Properties:** Mischief 0 with CYCLE loops exactly; rank and value depend on the inputs alone, which Energy relies on.

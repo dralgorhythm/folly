@@ -13,7 +13,7 @@ namespace gfx {
 namespace {
 struct Row {
     core::UnitId engine;
-    uint8_t excite, body;   // the first knob of each of the two pages it is on
+    uint8_t excite, body;   // the first knob of each of its two pages
     SceneDraw draw;
 };
 constexpr Row kScenes[] = {
@@ -24,7 +24,7 @@ constexpr Row kScenes[] = {
     {core::unit::Fm, engines::fm::RATIO, engines::fm::TUNE, scenes::aquarium},
     {core::unit::Grain, engines::grain::SAMPLE, engines::grain::TUNE, scenes::rainField},
     {core::unit::Prism, engines::prism::MODEL, engines::prism::CUTOFF, nullptr},
-    // ... and AMP, the same night over the same ice
+    // AMP: the same scene
     {core::unit::Prism, engines::prism::ATTACK, engines::prism::ATTACK, nullptr},
     {core::unit::Bow, engines::bow::HAND, engines::bow::TUNE, scenes::nextDoor},
 };

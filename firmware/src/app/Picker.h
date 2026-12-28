@@ -1,5 +1,5 @@
-// How a page chooses what stands in a place (a World's slot). The names move with each click; the thing starts only
-// once the hand rests. It remembers what each thing it passed was set to, so going back loses nothing.
+// Chooses what stands in a place (a World's slot). Names move with each click; the thing itself starts only once the
+// hand rests. It remembers how each thing it passed was set, so going back loses nothing.
 #pragma once
 #include <stdint.h>
 
@@ -14,7 +14,7 @@ class Picker {
     static constexpr uint32_t kLandsMs = 150;   // after the last click
 
     bool on() const { return on_; }
-    uint32_t visit() const { return on_ ? visits_ : 0; }   // all of one is one step of UNDO
+    uint32_t visit() const { return on_ ? visits_ : 0; }   // one visit is one step of UNDO
     uint32_t visitNow() const { return visits_ + !on_; }   // the visit a turn now belongs to, asked before begin()
     void begin(int place, const Held& h) {
         on_ = true;
@@ -30,7 +30,7 @@ class Picker {
         want_ = -1;
     }
 
-    // As it was then.
+    // What stood there at the start.
     const Held* first() const { return on_ ? &first_ : nullptr; }
     int cameTo() const { return came_; }
     bool came(int place) const { return on_ && place == came_; }
@@ -40,7 +40,7 @@ class Picker {
         has_ |= 1u << place;
     }
 
-    // The caller lands it kLandsMs later (due), or when something else is about to happen.
+    // The caller lands it once due(), or when something else is about to happen.
     void turn(int place, uint32_t now) {
         want_ = (int8_t)place;
         turnedAt_ = now;
@@ -62,7 +62,7 @@ class Picker {
     bool on_ = false;
 };
 
-// For gfx/Names.h pick: how many, which is on, and which the player came with (-1: none).
+// For gfx/Names.h pick: how many, the current one, and the one the player came with (-1: none).
 struct Choices {
     int n = 0, on = -1, came = -1;
 };

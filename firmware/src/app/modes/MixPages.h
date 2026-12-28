@@ -9,22 +9,21 @@ namespace app {
 
 class FxMode;
 
-// MIX's pages (MixerMode owns them): the lane's stage, SCOPE and EQ, then, behind nine dots and the key of the lane's
-// own, a page for each thing done to every lane. The last knob is how much: of the lane on show where it has a share
-// (its PUMP, its send), else of all. A page shows only the knobs its model hears.
+// MIX's pages (MixerMode owns them): the lane's MIX, SCOPE and EQ, then, with nine dots, those for every lane. The last
+// knob is the amount: the shown lane's where it has a share (PUMP, a send), else everybody's. Only knobs the model
+// hears are shown.
 class MixPages final : public ModeController {
    public:
-    // The lane's half first, then everything's, by key: COLOUR, FX, MIX (Views.cpp)
+    // The lane's pages, then everybody's by key: COLOUR, FX, MIX (Views.cpp)
     enum Page : uint8_t { Theatre, Scope, LaneEq, Filter, SendA, SendB, Whole, Eq, Comp, Pump, PAGES };
     struct Run {
         Page first;
         uint8_t n;
         Place key;
-    };   // behind one key: the arrows go round in them
+    };   // the pages behind one key: the arrows go round in them
     static Run runOf(int page);
-    static int wholeOf(Place key);   // the first page of everything's half; -1: none
-    // Model: arg the send slot; its effect and that one's model (app/FxKinds.h). Time: DELAY's MODE and TIME. Preset:
-    // app/FxPresets.h
+    static int wholeOf(Place key);   // everybody's first page; -1: none
+    // Model: arg is the send slot; its effect and that one's model (app/FxKinds.h). Time: DELAY's MODE and TIME.
     enum Tag : int16_t { Model = B::Mode + 3, Time, Preset };
     static constexpr uint32_t kEverything = 0xf4c868;   // gold: a value every lane shares
 
@@ -45,16 +44,16 @@ class MixPages final : public ModeController {
         up_ = on;
         presets_ = false;
     }
-    int view() const;   // an FxView: a send slot's is what it holds
+    int view() const;   // an FxView: for a send slot, its effect's
     int off() const;   // an FxOff
     const char* name() const;
     void title(Text& t) const;   // "DELAY · TAPE · EVERY LANE"
     int models() const;
-    // a level above to choose on (FILTER has MODEL among its eight)
+    // has a level above for MODEL and PRESET
     bool level() const { return page_ == SendA || page_ == SendB; }
-    // the lane's EQ and everything's lie behind each other
+    // the lane's EQ and everybody's lie behind each other
     bool behind() const { return page_ == LaneEq || page_ == Eq; }
-    void turnOver(bool on) { over_ = on; }   // that one's knobs are here (Ui::turnOver)
+    void turnOver(bool on) { over_ = on; }   // show the other one's knobs (Ui::turnOver)
     bool over() const { return over_; }
     int model() const;
     const char* modelName(int i) const;
@@ -70,13 +69,13 @@ class MixPages final : public ModeController {
     float bar(const Bind& b) const override;
     const void* value(const Bind& b) const override;
     bool key(Key k) override;
-    // the knob just turned is not heard while another stands at rest: names that one
+    // says which other knob must be turned up before this one is heard
     void whyNot(const Bind& b) const;
 
    private:
     void open(int page, int way);
     struct Knob;
-    const Knob* knobs(bool up) const;   // `up`: the level above, whose lower row is the page's
+    const Knob* knobs(bool up) const;   // `up`: the level above; its lower row is the page's
     int slot() const { return page_ == SendB; }
     int presets() const;
     int preset() const;   // -1: none of them

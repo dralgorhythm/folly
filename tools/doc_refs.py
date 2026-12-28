@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""What a comment points at is in the repo: a reader with only a clone can follow every pointer.
+"""Checks that what a comment or a doc points at is in the repo.
 
     tools/doc_refs.py              exit 1 on a finding, each with its file, line and what to do
     tools/doc_refs.py --self-test  planted faults are each reported
 
-Over the code, tests, tools and docs that git tracks: docs/NAME.md exists, and nothing sends the reader to research/, board/NAME.md or /mnt/project-files.
+Over all git tracks: docs/NAME.md exists, and nothing points to research/, board/NAME.md or /mnt/project-files.
 """
 import os, re, subprocess, sys
 

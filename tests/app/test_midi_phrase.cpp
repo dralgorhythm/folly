@@ -6,10 +6,6 @@
 #include "../core/Check.h"
 #include "../storage/Smf.h"
 
-#define CHECK(c) ok((c), #c " (line " DBOY_STR(__LINE__) ")")
-#define DBOY_STR2(x) #x
-#define DBOY_STR(x) DBOY_STR2(x)
-
 using namespace app;
 
 namespace {

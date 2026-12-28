@@ -4,8 +4,7 @@
 
 namespace gfx::page {
 
-// SAVE PRESET: the sleeve it is about to press, and its label. The print follows the name as it is typed; the picture
-// is its role's.
+// SAVE PRESET: the sleeve it is about to press, and its label.
 void drawSave(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project& pj = ui.project();
     const int part = ui.part();

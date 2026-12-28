@@ -66,10 +66,10 @@ constexpr ModelNames<N> namesOf(const fx::ModelDef (&rows)[N]) {
 static constexpr auto kDelayNames = namesOf(fx::kDelayModels);
 static constexpr auto kReverbNames = namesOf(fx::kReverbModels);
 static constexpr int kReverbDefault = fx::kReverbDefaultModel;   // PLATE
-static const FxParamDef kDelayModel[2] = {   // MODEL, CHARACTER
+static const FxParamDef kDelayModel[2] = {
     {"MODEL", FxUnit::List, false, (int8_t)fx::kDelayModelCount, 0, 0, 0, kDelayNames.v},
     LIN("CHARACTER", Pct, 0, 100, 100.0 * fx::kDelayModels[0].characterDef)};
-static const FxParamDef kReverbModel[2] = {   // MODEL, CHARACTER
+static const FxParamDef kReverbModel[2] = {
     {"MODEL", FxUnit::List, false, (int8_t)fx::kReverbModelCount, 0, 0, kReverbDefault, kReverbNames.v},
     LIN("CHARACTER", Pct, 0, 100, 100.0 * fx::kReverbModels[kReverbDefault].characterDef)};
 static const FxParamDef kPunch[kPunchValues] = {LST("MODEL", kPunchModelNames, 0),
@@ -131,7 +131,7 @@ float compMost(int stored) { return stored >= 127 ? 1e9f : (float)fxReal(kCompDu
 float toneHz(int i, int stored) {
     return stored == fxDefault(FX_PUNCH, i) ? kPunch[i].defReal : (float)fxReal(kPunch[i], stored);
 }
-// 63 and 64 (-8 and +8) are exactly off: an idle PUNCH costs nothing (fx::FxPunch::running)
+// 63 and 64 (-8 and +8) are exactly off: an idle PUNCH costs nothing
 int punchAmount(int stored) {
     constexpr int kCentre = 10;   // under one stored step (15.7)
     const int v = (int)floor(fxReal(kPunch[kPunchAmount], stored) * 10.0 + 0.5);
@@ -143,7 +143,7 @@ int fxValueCount(int view) {
 
 static double farReal(const FxParamDef& d, int v) {
     const float from = (float)fxReal(d, kFarFrom);
-    // the top stop is past `far`: it holds
+    // past `far` the top stop holds
     return from * powf(d.far / from, (float)(v - kFarFrom) / (float)(126 - kFarFrom));
 }
 
@@ -209,7 +209,7 @@ void formatFx(Text& out, const FxParamDef& d, int v) {
     if (d.unit == FxUnit::Db && d.a == -d.b) {
         out.fixed(toneDb(v), 1).add(" dB");
         return;
-    }   // in tenths
+    }
     // MOST: no sign
     if (d.unit == FxUnit::Db && d.a > 0) {
         out.num((int)floor(fxReal(d, v) + 0.5)).add(" dB");
@@ -222,7 +222,6 @@ void formatFx(Text& out, const FxParamDef& d, int v) {
 
 double delayMs(int mode, int timeValue, int bpm) {
     if (mode <= 0 || mode >= kDelayModes) return fxReal(kDelay[1], timeValue);
-    // 1/4, dotted 1/8, 1/8, dotted 1/16, 1/16, 1/8 triplet, 1/16 triplet
     static const double kQuarters[kDelayModes] = {0, 1.0, 0.75, 0.5, 0.375, 0.25, 1.0 / 3.0, 1.0 / 6.0};
     const double q = 60000.0 / (bpm < 20 ? 20 : bpm);
     return q * kQuarters[mode];
@@ -290,7 +289,6 @@ void sanitizeFx(FxSettings& fx) {
         // Sends are the sound's COLOUR (app::sendOf).
         for (int i = 0; i < kSends; ++i) fx.send[p][i] = 0;
     }
-    // one instance per effect
     if (fx.slots[0] == fx.slots[1]) fx.slots[1] = (int16_t)(fx.slots[0] == SLOT_REVERB ? SLOT_DELAY : SLOT_REVERB);
 }
 
@@ -329,7 +327,7 @@ float fxCharacter01(int view, int model, int v) {
     const fx::ModelDef* rows = modelRows(view, n);
     if (!rows || model < 0 || model >= n) return 0.0f;
     const fx::ModelDef& m = rows[model];
-    // the row's exactly: the default sound is the engine's default
+    // exactly the row's: the default sound is the engine's
     if (v == fxCharacterDefault(view, model)) return m.characterDef;
     if (m.nStops > 1) return (float)stopOf(m, v) / (float)(m.nStops - 1);
     return (float)(v < 0 ? 0 : v > 127 ? 127 : v) / 127.0f;
@@ -382,9 +380,8 @@ const char* fxPage(int view, int i) {
     }
 }
 
-// The last value the running model hears.
 static int topOf(const FxSettings& fx, int view, int i) {
-    constexpr int kDamp = 2, kSpring = 3;   // the reverb's DAMP knob; the model's row
+    constexpr int kDamp = 2, kSpring = 3;
     return view == FX_REVERB && i == kDamp && fx.reverb[kFxModel] == kSpring ? kSpringDampTop : fxMax(fxDef(view, i));
 }
 
@@ -398,7 +395,7 @@ void formatFxValue(Text& out, const FxSettings& fx, int view, int i, int v) {
     if (view == FX_PUNCH && i == kPunchAmount && punchAmount(v) == 0) {
         out.add("OFF");
         return;
-    }   // 63 and 64 read 0
+    }
     if (view == FX_PUNCH && i == kPunchWidth && mixWidth(v) == 1.0f) {
         out.add("100%");
         return;

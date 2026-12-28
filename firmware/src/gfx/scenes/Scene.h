@@ -3,10 +3,10 @@
 
 #include "gfx/HitFace.h"
 
-// An engine's scene, on the first page of EXCITE and of BODY. Rule: every knob of those pages moves one thing in it,
+// An engine's scene, on the first page of EXCITE and of BODY. Every knob of those pages must move one thing in it,
 // stopped or playing, and a hit plays out in it once, in the lane's colour. Its values are the sound's now
 // (app::Ui::heardNow, scenes::swung). A scene is a file here and a row in Scenes.cpp; its still picture is a backdrop
-// on the card under the engine's id (no file: plain ground).
+// on the card under the engine's id.
 namespace gfx {
 
 using SceneDraw = void (*)(Canvas& cv, const HitFaceIn& in, uint32_t lane);
@@ -24,12 +24,12 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // MODAL
 void aquarium(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // FM
 void nextDoor(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // BOW
 void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // GRAIN
-void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // the sampler's SAMPLE; `in.v`: the page's knobs
+void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // the sampler's SAMPLE
 void beachWave(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // its FILTER
-// ... and the mix's: BITS cuts terraces, RATE blocks (0..1); it stays up under KEEP LOW; GRIT MIX is the fire's light
+// the mix's: BITS cuts terraces, RATE blocks (0..1); KEEP LOW holds it up; GRIT MIX is the fire's light
 void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float rate, float keepHz = 0.0f,
               float grit = 1.0f);
-// Fern, paws at (x, y): she looks up when a knob turns
+// Fern, paws at (x, y); she looks up when a knob turns
 void fernSits(Canvas& cv, const Backdrop& beachCast, int x, int y, uint32_t turnMs, bool right);
 }
 

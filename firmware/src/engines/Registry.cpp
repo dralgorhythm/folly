@@ -41,7 +41,7 @@ const ParamDef* paramsOf(UnitId id, int* count) {
         *count = colour::kParams;
         return colour::kParamDefs;
     }
-    // a lane's effect is a unit with values too
+    // a lane's effect has values too
     if (const fx::lane::EffectDesc* e = fx::lane::find(id)) {
         *count = e->nParams;
         return e->params;

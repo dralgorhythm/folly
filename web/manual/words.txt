@@ -62,76 +62,76 @@ UNDO: redo
 
 [HOME]
 TEMPO: The song's speed in beats a minute.
-ALL FILTER: Closes the whole band down to its low end, or thins it to its top. Its name follows the gold effect's model: ALL FILTER, ALL ISOLATOR and so on.
-ENERGY: How much of every rhythm is heard when nobody touches it: BREAK, GROUND, LIFT or PEAK.
+ALL FILTER: Left closes the whole band down to its low end, right thins it to its top. With another gold model it is ALL REPEAT or ALL TAPE.
+ENERGY: How much of every rhythm you hear: BREAK, GROUND, LIFT or PEAK.
 MAIN: The volume of everything.
 DELAY: How much of the lane goes to the delay.
 LEVEL: The lane's own volume.
-THIN: Rests the lane's weakest hits, one more with each click. The strongest always play, and nothing you wrote changes.
-FILTER: Left closes the lane down to its low end, right thins it to its top. The middle leaves it alone.
+THIN: Rests the weakest hits, one more with each click. Nothing you wrote changes.
+FILTER: Left closes the lane down to its low end, right thins it to its top.
 
 [WORLD]
-CYCLE: Makes the world repeat after this many bars. OFF lets it run on.
-MISCHIEF: The only randomness. At 0 the world does the same thing every time.
+CYCLE: The world repeats after this many bars. OFF lets it run on.
+MISCHIEF: The only randomness. At 0 the world plays the same every time.
 QUANTIZE: Pulls the world's hits onto the grid.
-GRID: The grid QUANTIZE pulls to, from quarter notes to thirty-seconds. T is a triplet.
-LANE IN: Which world plays the lane you picked. NO WORLD, and it plays its own rhythm.
-PART: What the lane does in the world: which of its voices plays it.
+GRID: The grid QUANTIZE pulls to. T is a triplet.
+LANE IN: Which world plays the lane you picked, or NO WORLD.
+PART: Which of the world's voices the lane plays.
 STEPS: What the lane's own rhythm does meanwhile: REST, PLAY TOO, ON HITS or IN GAPS.
-RANGE: How far the world's hits spread either side of BASE. At 0 they all play it.
+RANGE: How far the hits spread either side of BASE. At 0 they all play it.
 PRESET: One of the world's four starting points.
 SEED: Another roll of the same dice.
 HEARS: The lane the world listens to.
 
 [STEPS]
-PATTERN: What plays the lane: the steps you write, hits spread by EUCLID, a phrase, or another lane's hits.
-HITS: How many hits, spread as evenly as they go. On steps you wrote it starts from how many there are, and spreads them anew.
-ROTATE: Turns the rhythm, or the steps you wrote, round by a step at a time.
+PATTERN: What plays the lane: your steps, hits spread by EUCLID, a phrase, or another lane's hits.
+HITS: How many hits, spread evenly. On your steps it starts from how many there are.
+ROTATE: Turns the rhythm round, a step at a time.
 LENGTH: How many steps before the lane repeats.
 LANE: The lane to follow.
 KIND: Which kind of phrase to look through.
-PHRASE: The phrase. It lands on the bar; with KNOBS held, at the next step.
-RATE: The lane's steps, or its phrase, at NORMAL, HALF or DOUBLE speed.
-FILL: What the lane does while FILL is held: OFF, hits harder (ACCENT), rolls into the bar (ROLL), or BOTH.
-LEAN: How far the whole lane plays early or late, up to half a step each way. The steps keep their own NUDGE.
-LILT: Which of a lane's hits are lifted and how far: every third step to the right, the beats to the left, off in the middle.
+PHRASE: The phrase. It changes on the bar; with KNOBS held, at the next step.
+RATE: NORMAL, HALF or DOUBLE speed.
+FILL: What the lane does while FILL is held: OFF, harder hits (ACCENT), a roll into the bar (ROLL), or BOTH.
+LEAN: The whole lane early or late, up to half a step. Each step keeps its own NUDGE.
+LILT: Lifts every third step to the right, the beats to the left. The middle is off.
 
 [STEPS HELD]
 NUDGE: Plays the step early or late, up to half a step.
 RATCHET: Splits the step into this many even hits.
-ENERGY: The levels of the song's ENERGY this step plays at. GROUND UP leaves it out in a BREAK; PEAK keeps it for the top.
-PLAYS: When the step plays: ALWAYS, only in a FILL, never in one, only the FIRST time round, or one time in several (1 OF 4).
+ENERGY: The levels of ENERGY this step plays at. GROUND UP leaves it out in a BREAK; PEAK keeps it for the top.
+PLAYS: ALWAYS, only in a FILL, never in one, only the FIRST time round, or one time in several (1 OF 4).
 NOTE: This step's note, counted from the root.
-VELOCITY: How hard the step is hit.
-GATE: How long the step holds, in steps.
-PROB: The chance that the step plays.
+VELOCITY: How hard it is hit.
+GATE: How long it holds, in steps.
+PROB: The chance that it plays.
 
 [NOTES]
-PITCH: What the lane's notes follow: nothing, the key, or the chord of the moment.
-ROOT: The lane's own note. On a lane that follows the key or the chords it is OCTAVE, and the song's KEY has the note itself.
-BASE: Where the lane sits: so many steps of the scale, or tones of the chord, over its ROOT.
-STRAY: How often a note lands one step away from where the key or chord would put it.
-ARP: Plays the chord one note at a time, for the whole lane.
+PITCH: What the notes follow: nothing, the key, or the chord of the moment.
+ROOT: The lane's own note. On a lane that follows the key or the chords it is OCTAVE.
+BASE: Where the lane sits: so many scale steps, or chord tones, over its ROOT.
+STRAY: How often a note lands one step off.
+ARP: Plays the chord one note at a time.
 ARP RATE: Notes to a step.
 ARP OCT: How many octaves the arpeggio climbs.
-SLIDE: How long a note held into the next one takes to bend to it, on the whole lane. With ARP on it is ARP GATE: how long each of its notes holds.
+SLIDE: How long a note takes to bend to the next one it's held into. With ARP on it is ARP GATE: how long each note holds.
 KICK: The lane's sample, by the name of its folder.
 
 [NOTES HELD]
-CHORD: Plays a chord on this step, and says which kind you hear. On a lane that stays in the key, the key decides that.
+CHORD: Plays a chord here, and says which. On a lane that stays in the key, the key decides the kind.
 INVERSION: Which note of the chord is lowest.
 VOICING: The chord CLOSE together or OPEN.
 NOTE: This hit's note, counted from the root.
-VELOCITY: How hard the step is hit.
-GATE: How long the step holds, in steps.
-PROB: The chance that the step plays.
-STRUM: Spreads the chord's notes in time, from the low one up or from the high one down.
+VELOCITY: How hard it is hit.
+GATE: How long it holds, in steps.
+PROB: The chance that it plays.
+STRUM: Spreads the notes in time, from the low one up or the high one down.
 
 [COLOUR]
-FILTER: Left of the middle closes a low-pass, right opens a high-pass. The middle is off.
+FILTER: Left cuts the top, right cuts the bottom. The middle is off.
 RESO: Rings at the filter's edge.
 ENV: How far each hit pushes the filter.
-DRIVE: Warm at first, then dirty, about as loud as before.
+DRIVE: Warm, then dirty, about as loud as before.
 ENV DECAY: How long the filter's push lasts.
 BITS: Fewer bits: grainy, then broken.
 RATE: A lower sample rate: hollow, then ringing.
@@ -139,167 +139,167 @@ DRIFT: Makes each hit a little different.
 
 [MOD]
 TO: What it moves: FILTER, PITCH, PAN, LEVEL, a send, one of the engine's own four, or a sample's CUTOFF.
-DEPTH: How far it goes, in either direction. The middle is off.
-RATE: How long one round takes, from eight bars to a thirty-second, then on in Hz.
-SOURCE: What drives it: seven waves, a world's reading, the place in the bar, or how hard the hit was.
+DEPTH: How far, in either direction. The middle is off.
+RATE: How long one round takes, from eight bars to a thirty-second, then in Hz.
+SOURCE: What drives it: seven waves, a world, the place in the bar, or how hard the hit was.
 SKEW: Leans the wave to one side. On SQUARE it is WIDTH, on RANDOM it is SMOOTH.
 PHASE: Where in its round the wave begins.
-FADE: How slowly it comes in after a hit, when it starts with one.
+FADE: How slowly it comes in after a hit.
 START: When the wave begins: WITH SONG, again on EACH NOTE, ONCE, or HOLD for one value a hit.
 
 [FX DELAY]
-WET: How much of it you hear, against the sound as it came in.
-TIME: The time between echoes, from a slap to lengths that follow the tempo.
+WET: How much of it you hear.
+TIME: The time between echoes, free or in time with the song.
 FEEDBACK: How many times the echo comes back.
 TONE: How bright the echoes are.
 LOW CUT: Keeps low notes out of the echoes.
 MOD: A slow wobble in the echoes.
-AGE: TAPE's own: how worn the tape is.
-SPREAD: Sends the right ear's echoes later than the left's: a little is wide, all the way they answer each other.
+AGE: How worn the TAPE is.
+SPREAD: The right ear's echoes come later than the left's.
 
 [FX ROOM]
-WET: How much of it you hear, against the sound as it came in.
+WET: How much of it you hear.
 SIZE: How big the room is.
 DECAY: How long it lasts, up to 4 seconds.
 DAMP: How soon it loses its treble.
 PRE-DLY: A gap before it starts.
-EARLY: How much you hear of the walls themselves.
+EARLY: How much you hear of the walls.
 LOW CUT: Keeps low notes out of it.
 DIFFUSION: Right, one smooth wash. Left, every wall slaps back on its own.
 
 [FX CHORUS]
-WET: How much of it you hear, against the sound as it came in.
+WET: How much of it you hear.
 RATE: How fast the copies drift.
-DEPTH: How far they drift. The further, the more they go out of tune.
+DEPTH: How far they drift, and how far out of tune.
 DELAY: How far behind the sound they are.
-FEEDBACK: Sends them round again: to the right bright, like a jet passing, to the left hollow. The middle is none.
-WIDTH: How far apart the left and the right copy move.
+FEEDBACK: Sends them round again: bright to the right, hollow to the left.
+WIDTH: How far apart left and right move.
 TONE: How bright the copies are.
-LOW CUT: Keeps low notes out of them, so a bass stays firm.
+LOW CUT: Keeps low notes out of them.
 
 [FX CRUSH]
-WET: How much of it you hear, against the sound as it came in.
-BITS: Fewer and fewer steps to draw the sound with.
-RATE: Holds each moment longer, until it rings and buzzes.
+WET: How much of it you hear.
+BITS: Fewer bits: grainy, then broken.
+RATE: A lower sample rate: hollow, then ringing.
 DRIVE: Pushes the sound into it.
 TONE: How bright what comes out is.
 LOW CUT: Leaves the low notes as they were.
-DRIFT: Its clock slows and hurries by itself, like an old machine on a tired battery.
-COMPAND: Grain that follows the hit: clean when it is quiet, rough when it is loud.
+DRIFT: Its clock wanders, like a machine on a tired battery.
+COMPAND: Rough when the hit is loud, clean when it is quiet.
 
 [FX AMP]
-WET: How much of it you hear, against the sound as it came in.
-DRIVE: How hard you push it: warm at first, then it breaks up. It stays about as loud.
-BASS: More or less of the low end.
-MID: More or less of the middle, where a guitar lives.
-TREBLE: More or less of the bright end.
+WET: How much of it you hear.
+DRIVE: Warm at first, then it breaks up, about as loud as before.
+BASS: The low end, up or down.
+MID: The middle, up or down.
+TREBLE: The bright end, up or down.
 PRESENCE: The bite at the very top.
-CAB: The speaker box it plays through, or none.
+CAB: The speaker box, or none.
 LEVEL: How loud it comes out.
 
 [FX PHASER]
-WET: How much of it you hear, against the sound as it came in.
+WET: How much of it you hear.
 RATE: How fast it sweeps, from twenty seconds a round to a flutter.
 DEPTH: How far it sweeps.
-CENTRE: Where in the sound it sweeps, from low to high.
-FEEDBACK: Makes it ring, from a soft swirl to a whistle.
-WIDTH: How far apart the left and the right sweep.
+CENTRE: Where it sweeps, from low to high.
+FEEDBACK: From a soft swirl to a whistle.
+WIDTH: How far apart left and right sweep.
 TONE: How bright what comes out is.
-STAGES: How many dips it cuts, one, two or three. Fewer is gentler.
+STAGES: How many dips it cuts, one to three.
 
 [FX STUTTER]
-WET: How much of it you hear, against the sound as it came in.
-SIZE: How long the bit is that comes again, from a beat to a 64th.
+WET: How much of it you hear.
+SIZE: How long the repeated bit is, from a beat to a 64th.
 EVERY: How often it catches.
 LENGTH: How long it goes on, always up to the end.
-SPEED: As it was, at half speed, backwards, slowing down or picking up.
+SPEED: As it was, half speed, backwards, slowing down or speeding up.
 FADE: How much softer each time.
-TONE: How bright what comes again is.
-LUCK: How often a catch comes off. PLAY deals the same luck every time.
+TONE: How bright the repeats are.
+LUCK: How often a catch comes off. It is the same from every PLAY.
 
 [FX RESONATOR]
-WET: How much of it you hear, against the sound as it came in.
-NOTE: How high its strings are tuned. They stay in the song's key.
-CHORD: The notes the four strings make together, from one note to a wide chord.
-RING: How long the strings go on after a hit.
+WET: How much of it you hear.
+NOTE: How high its strings are tuned, in the song's key.
+CHORD: The notes its four strings make, from one note to a wide chord.
+RING: How long they ring after a hit.
 TONE: How bright they ring.
-WIDTH: How far the strings spread from left to right.
-LOW CUT: Takes the low end out of the ringing, so a kick stays clear.
-DETUNE: Pulls the strings apart, until they beat against each other like an old piano.
+WIDTH: How far they spread from left to right.
+LOW CUT: Keeps the low end out of the ringing.
+DETUNE: Pulls the strings apart, like an old piano.
 
 [FX BAD LINE]
-WET: How much of it you hear, against the sound as it came in.
-LOSS: How many pieces of the sound go missing.
-REPEAT: How many of them hang and say themselves again.
+WET: How much of it you hear.
+LOSS: How many pieces go missing.
+REPEAT: How many hang and repeat.
 PIECE: How long a piece is, from a 64th to a beat.
 TOGETHER: Left, low and high notes drop out each on their own. Right, all at once.
-SWIRL: Makes what is left swim, like a call from under water.
+SWIRL: Makes the rest swim, as if under water.
 TONE: How bright it is.
-LUCK: Sixteen ways for the line to fail. Each breaks the same four bars the same way every time.
+LUCK: Sixteen ways to fail. Each breaks the same four bars the same way.
 
 [FX ICE]
-WET: How much of it you hear, against the sound as it came in.
-DISTANCE: How far off the ice cracks. The further, the longer the sound falls.
-BEND: The pitch the fall lands on, from low to high.
+WET: How much of it you hear.
+DISTANCE: How far off the ice cracks, and how long the sound falls.
+BEND: The pitch the fall lands on.
 ECHO: How much comes back from the shore.
 SHORE: How long that takes, in time with the song.
-WIDTH: How far the left and the right are apart.
-KEEP LOW: Keeps the low end where it was, so a kick stays on the beat.
+WIDTH: How far apart left and right are.
+KEEP LOW: Leaves the low end as it was.
 TONE: How bright the crack is.
 
 [FX LAMP]
-WET: How much of it you hear, against the sound as it came in.
+WET: How much of it you hear.
 SPEED: How fast the lamp turns. All the way left it stands still.
-WEIGHT: How long it takes to reach a new SPEED. Heavy to the right.
-BEND: How far the pitch rises as the beam comes and falls as it goes.
+WEIGHT: How long it takes to reach a new SPEED.
+BEND: How far the pitch rises and falls as the beam goes by.
 DEPTH: How much louder and brighter it is when it points at you.
-WIDTH: How far the left and the right ear stand apart.
+WIDTH: How far apart left and right are.
 DRIVE: How hot the lamp runs, from clean to growling.
-LOW TURN: How much the low end turns with it. Left, a bass stands still.
+LOW TURN: How much the low end turns with it.
 
 [FX CREASE]
-WET: How much of it you hear, against the sound as it came in.
+WET: How much of it you hear.
 FOLD: How many times the sound is folded over.
-UNFOLD: Right, every note lands folded and smooths out. Left, it starts smooth and folds up. In the middle the folds stand.
-TIME: How long a note takes to do it.
-LEAN: Folds one side more than the other, so it sounds hollow or full.
+UNFOLD: Right, each note starts folded and smooths out. Left, it folds up. The middle holds still.
+TIME: How long that takes.
+LEAN: Folds one side more, for a hollower or fuller sound.
 EDGE: How sharp the creases are.
-KEEP LOW: Keeps the low end unfolded, so a bass stays firm.
+KEEP LOW: Leaves the low end unfolded.
 TONE: How bright the folds are.
 
 [FX SINGER]
-WET: How much of it you hear, against the sound as it came in.
-VOICES: Left, the lane itself talks. Right, four voices sing instead of it.
-HARMONY: Which notes the voices sing over the one you play, always in the song's scale.
+WET: How much of it you hear.
+VOICES: Left, the lane itself talks. Right, four voices sing instead.
+HARMONY: Which notes they sing over yours, in the song's scale.
 VOWEL: The shape of the mouth, from A round to U.
-SAY: How far round the vowels every note moves the mouth. All the way left it holds still.
-OPEN: How far the mouth opens on a loud, bright sound.
-HOLD: How long the voices sing on after a note.
+SAY: How far each note moves the mouth. All the way left it holds still.
+OPEN: How far it opens on a loud, bright sound.
+HOLD: How long they sing on after a note.
 BREATH: Air in the voices.
 
 [MIX CHORUS]
 CHORUS: How much of the lane goes into it.
-RATE: How fast the copies drift, from one slow sweep in ten seconds to a flutter.
-DEPTH: How far they drift. The further, the more they go out of tune.
+RATE: How fast the copies drift.
+DEPTH: How far they drift, and how far out of tune.
 DELAY: How far behind the sound they are.
 FEEDBACK: Sends them round again: hollow, then like a jet passing.
-WIDTH: How far apart the left and the right copy move.
+WIDTH: How far apart left and right move.
 TONE: How bright the copies are.
-LOW CUT: Keeps low notes out of them, so a bass stays firm.
+LOW CUT: Keeps low notes out of them.
 
 [MIX]
 LEVEL: The lane's volume.
 PAN: Left or right.
-LOW: The lane's low notes, more or less.
-HIGH: The lane's high notes, more or less.
-COMP: Evens out the lane's hits.
-PUMP: How far the lane steps back when the kick lands.
-DELAY: How much goes to the first shared effect, a delay unless you change it.
-REVERB: How much goes to the second shared effect, a reverb unless you change it.
+LOW: Its low notes, more or less.
+HIGH: Its high notes, more or less.
+COMP: Evens out its hits.
+PUMP: How far it steps back when the kick lands.
+DELAY: How much goes to the first shared effect.
+REVERB: How much goes to the second shared effect.
 
 [WHOLE MIX MIX]
-ALL FILTER: Left of the middle closes the whole mix down, right thins it out. The middle is off. Its page can make it REPEAT or TAPE.
-WIDTH: The whole mix, from mono to extra wide.
+ALL FILTER: Left closes the whole mix down, right thins it out. The middle is off. Its page can make it REPEAT or TAPE.
+WIDTH: From mono to extra wide.
 LOW: The low notes of everything.
 HIGH: The high notes of everything.
 COMP: The compressor on the whole mix.
@@ -308,34 +308,34 @@ INTO REVERB: How much of the delay goes on into the reverb.
 MAIN: The volume of everything.
 
 [WHOLE MIX FILTER]
-FILTER: Left of the middle closes the whole mix down, right thins it out. The middle is off.
+FILTER: Left closes the whole mix down, right thins it out. The middle is off.
 RESO: Rings at the filter's edge.
-DRIVE: Warm at first, then dirty, about as loud as before.
+DRIVE: Warm, then dirty, about as loud as before.
 MODEL: Which filter the whole mix goes through.
 BITS: Fewer bits: grainy, then broken.
 RATE: A lower sample rate: hollow, then ringing.
-KEEP LOW: Everything under it goes round the filter, so the kick stays while the rest opens and closes.
+KEEP LOW: Everything under it goes round the filter, so the kick stays.
 GRIT MIX: How much of `DRIVE`, `BITS` and `RATE` you hear beside the clean mix.
 
 [MIX EQ]
-LOW: The lane's bass, up or down.
-MID: The same for its middle.
-HIGH: The same for its top.
-LOW FREQ: Where its bass ends. Turn it down and `LOW` moves only the deepest notes.
-HIGH FREQ: Where its top begins. Turn it up and `HIGH` moves only the air.
-TILT: Leans the whole lane, darker to the left and brighter to the right.
-LOW CUT: Takes out everything under it. It makes room for the kick.
-WIDTH: How far the lane spreads between the speakers. All the way down it is mono. A mono lane has nothing to spread: give it `PAN`, or an effect such as `CHORUS` or `ROOM`, first.
-
-[WHOLE MIX EQ]
-LOW: The bass of everything, up or down.
-MID: The same for the middle.
-HIGH: The same for the top.
+LOW: The bass, up or down.
+MID: The middle, up or down.
+HIGH: The top, up or down.
 LOW FREQ: Where the bass ends.
 HIGH FREQ: Where the top begins.
-TILT: Leans the whole mix, darker to the left and brighter to the right.
+TILT: Darker to the left, brighter to the right.
+LOW CUT: Takes out everything under it, to make room for the kick.
+WIDTH: All the way down is mono. A mono lane has nothing to widen: give it `PAN`, `CHORUS` or `ROOM` first.
+
+[WHOLE MIX EQ]
+LOW: The bass, up or down.
+MID: The middle, up or down.
+HIGH: The top, up or down.
+LOW FREQ: Where the bass ends.
+HIGH FREQ: Where the top begins.
+TILT: Darker to the left, brighter to the right.
 LOW CUT: Takes out everything under it.
-MONO LOW: Everything under it comes from the middle, so the bass stays firm on any speakers.
+MONO LOW: Everything under it is mono, so the bass stays firm.
 
 [WHOLE MIX COMP]
 THRESH: How loud the mix gets before it's held down.
@@ -348,24 +348,24 @@ MOST: The most it may ever turn down.
 COMP: How much of it you hear. All the way down is off.
 
 [WHOLE MIX PUMP]
-PUSHED BY: The lane that pushes the others down each time it plays.
+PUSHED BY: The lane that pushes the others down.
 LENGTH: How long the others take to come back up.
 FOLLOW: Softer hits push less.
 DEPTH: Scales every lane's PUMP at once.
-ATTACK: How long the others take to go down. Slower lets the front of their notes through.
-HOLD: How long they stay down before they come back.
-TAILS: How far the echoes and the room go down with them.
+ATTACK: How long they take to go down. Slower lets the front of their notes through.
+HOLD: How long they stay down.
+TAILS: How far the echoes and the room go down too.
 PUMP: How far the lane you picked goes down.
 
 [WHOLE MIX EFFECT A]
 DELAY: How much of the lane you picked goes in.
-TIME: The time between echoes, short to long. The lengths that follow the tempo stand between the shortest free times and the longest.
+TIME: The time between echoes: free, in time with the song, then free again.
 FEEDBACK: How many times the echo comes back.
 TONE: How bright the echoes are.
 SPREAD: How wide the echoes sit.
 MOD: A slow wobble in the echoes.
 LOW CUT: Keeps low notes out of the echoes.
-SMEAR: The model's own knob, under its own name: PINGPONG's is CROSS, TAPE's is AGE.
+SMEAR: The model's own knob, under its own name: CROSS on PINGPONG, AGE on TAPE.
 
 [WHOLE MIX EFFECT B]
 REVERB: How much of the lane you picked goes in.
@@ -375,33 +375,33 @@ DAMP: How soon it loses its treble.
 PRE-DLY: A gap before it starts.
 MOD: A slow movement in the tail.
 LOW CUT: Keeps low notes out of it.
-DIFFUSION: The model's own knob, under its own name: ROOM's is EARLY, CLOUD's is SHIMMER.
+DIFFUSION: The model's own knob, under its own name: EARLY on ROOM, SHIMMER on CLOUD.
 
 [SOUNDS]
-ENGINE: Shows one engine's sounds, or ALL. If it has none for your ROLE, you see everything it has. Turned left past ALL it shows KITS and ALTERNATES.
-ROLE: Shows one kind of sound: kicks, basses, pads and so on. On a sampler lane it also reaches KITS and ALTERNATES.
-CATEGORY: Shows one folder of samples.
+ENGINE: One engine's sounds, or ALL. Left past ALL are KITS and ALTERNATES.
+ROLE: One kind of sound: kicks, basses, pads and so on. On a sampler lane it also reaches KITS and ALTERNATES.
+CATEGORY: One folder of samples.
 LANE: The lane that gets the sound.
-TYPE: Hold KNOBS and turn, and the lane goes over to samples, or to another engine.
+TYPE: Hold KNOBS and turn, and the lane changes to samples, or to another engine.
 SCROLL: Moves through the list. Stop, and you hear the sound.
 SCROLL x3: The same, three at a time.
 OK: A reminder: the three bars load the sound.
-LANE ROLE: On a sampler lane, the job the lane does in the song: a bass follows the chords, a snare does not. ROLE only narrows the list.
-BRIGHT: The next darker sound to the left, the next brighter one to the right.
-LENGTH: The next shorter sound to the left, the next longer one to the right.
+LANE ROLE: The job a sampler lane does in the song: a bass follows the chords, a snare does not.
+BRIGHT: The next darker sound to the left, brighter to the right.
+LENGTH: The next shorter sound to the left, longer to the right.
 
 [PROJECTS]
-CURSOR: Which letter of the song's name to change. It works on the song you are in, once that is saved.
-CHARACTER: Changes that letter. Save the song to keep its new name.
-ROW: Moves along the shelf: DEMO, the empty song, the Starters, your songs, then EXPORT. With KNOBS held it jumps from one of these to the next.
-PACK: Goes from one Starter Pack to the next, on its first song.
+CURSOR: Which letter of the song's name to change. Save a new song first.
+CHARACTER: Changes that letter. Save to keep the new name.
+ROW: Moves along the shelf: DEMO, the empty song, the Starters, your songs, EXPORT. With KNOBS held it jumps from one of these to the next.
+PACK: Jumps to the next Starter Pack.
 EXPORTS: What to export: the song, once its SONG page has a part, or one Ground.
-EXPORT: What to make: a WAV, stems, or a MIDI file.
+EXPORT: A WAV, stems, or a MIDI file.
 
 [HAND]
 TEMPO: The song's speed in beats a minute.
-ALL FILTER: Closes the whole band down to its low end, or thins it to its top. Its name follows the gold effect's model: ALL FILTER, ALL ISOLATOR and so on.
-ENERGY: How much of every rhythm is heard when nobody touches it: BREAK, GROUND, LIFT or PEAK.
+ALL FILTER: Left closes the whole band down to its low end, right thins it to its top. With another gold model it is ALL REPEAT or ALL TAPE.
+ENERGY: How much of every rhythm you hear: BREAK, GROUND, LIFT or PEAK.
 MAIN: The volume of everything.
 CARD: Which card sits in the place you picked.
 SWING: Pushes every second step late, in the whole song.
@@ -409,23 +409,23 @@ TEMP RELEASE: How {{key:TEMP}} lets go: at once, or a glide home.
 TEMP LAND: The line {{key:TEMP}} waits for before it goes home.
 
 [SONG]
-GROUND: Which Ground the picked part plays.
-TIMES: How many times it plays before the song moves on.
-BARS: How many bars that Ground is long. Until you turn it, it is as long as its longest lane or its chords. In a song it grows with them and never gets shorter by itself. Making it shorter erases nothing.
-TEMPO: SONG, or OWN to give that Ground a tempo and a swing of its own. {{key:HOME}}'s TEMPO and SWING then turn only that Ground.
+GROUND: Which Ground this part plays.
+TIMES: How many times it plays.
+BARS: How long that Ground is. Until you turn it, it grows with its longest lane and its chords, and never gets shorter by itself. Shorter erases nothing.
+TEMPO: SONG, or OWN: {{key:HOME}}'s TEMPO and SWING then turn only this Ground.
 LOOP: At the end, start again or stop.
-NEXT PART: What {{key:OK}} makes from this part's Ground: a CHORUS, BREAKDOWN, DROP or BRIDGE. Turned on past them, the knob is STARTER, and {{key:OK}} deals that Starter onto this part's Ground.
+NEXT PART: What {{key:OK}} makes from this part's Ground: a CHORUS, BREAKDOWN, DROP or BRIDGE. Past them it is STARTER: {{key:OK}} deals that Starter onto the Ground.
 ROUND: The number of the Round that {{key:OK}} deals.
-KIT: The sounds the picked part plays on: YOURS, a factory kit, or a kit on the card.
+KIT: The sounds this part plays on: YOURS, a factory kit, or one from the card.
 
 [HARMONY]
-CHORD: Which chord of the key this one is. Past the seventh come the same seven borrowed from the parallel key.
-STACK: How tall the chord is. For one chord: GROUND'S, or its own FIFTH, SUS2, SUS4, TRIAD, SEVENTH, NINTH, SIXTH or ADD9. For the whole Ground: TRIAD, SEVENTH or NINTH. On a minor chord whose ninth would clash, NINTH plays the eleventh; NINTH b9 keeps the clash.
-BARS: How long this chord lasts, from a beat to four bars. Its first stop is the Ground's RATE.
-PUSH: Where its change lands: on its line, a sixteenth or an eighth early, or a sixteenth late.
-BASS: The note a bass plays under it: its root, another of its notes, or HOLD for the note under the chord before.
-VOICING: Which of its notes is lowest. NEAR picks the turn closest to the chord before, and says which.
-SPREAD: How far apart the notes sit: for one chord, or GROUND'S for what the whole Ground has.
+CHORD: Which chord of the key. Past the seventh come the same seven from the parallel key.
+STACK: How tall it is: FIFTH, SUS2, SUS4, TRIAD, SEVENTH, NINTH, SIXTH, ADD9, or GROUND'S. The whole Ground's is TRIAD, SEVENTH or NINTH. Where a minor chord's ninth would clash, NINTH plays the eleventh; NINTH b9 keeps the clash.
+BARS: How long it lasts, from a beat to four bars. The first stop is the Ground's RATE.
+PUSH: Where it lands: on the line, a sixteenth or an eighth early, or a sixteenth late.
+BASS: The note a bass plays under it: the root, another of its notes, or HOLD for the one before.
+VOICING: Which note is lowest. NEAR picks the turn closest to the chord before.
+SPREAD: How far apart the notes sit. GROUND'S is what the whole Ground has.
 OCTAVE: This chord an octave down or up.
 KEY: The song's home note.
 SCALE: The notes that belong to the song.
@@ -435,27 +435,27 @@ ADVANCE: What moves the chords on: the BAR, or one voice of a World.
 TURNAROUND: The last bar of a held FILL plays the fifth chord, and the bar line comes home.
 
 [MIDI]
-CLOCK IN: `FOLLOW`: another machine's clock and start at MIDI IN may lead Folly. `IGNORE`: they never do.
+CLOCK IN: `FOLLOW`: another machine's clock and start at MIDI IN can lead Folly. `IGNORE`: they never do.
 PULSES IN: The same for the pulses at SYNC IN.
-RATE IN: How many of those pulses make a beat. Two for most small machines, 24 for old drum machines with DIN sync.
+RATE IN: How many pulses make a beat. Two for most small machines, 24 for old ones with DIN sync.
 RATE OUT: How many pulses SYNC OUT sends to a beat.
 PULSES OUT: When SYNC OUT sends them: `WITH PLAY`, `ALWAYS` or never.
-SENDS: What MIDI OUT sends of Folly's own: the notes, the clock, start and stop. `CLOCK+START` keeps a drum machine in time and leaves its sounds alone.
-KEYS PLAY: What a keyboard at MIDI IN plays: the lane on screen, or the lane that is on its channel.
-THRU: Sends on what comes in at MIDI IN, notes and controllers but no clock.
-HEARS: The channel this lane is played on: for a keyboard when KEYS PLAY is `BY CHANNEL`, and for pads on 10 always.
-TRIG NOTE: The note that plays the lane when lanes share a channel.
+SENDS: What MIDI OUT sends of Folly's own. `CLOCK+START` keeps a drum machine in time and leaves its sounds alone.
+KEYS PLAY: What a keyboard plays: the lane on screen, or the lane on its channel.
+THRU: Sends on the notes and controllers that come in, but no clock.
+HEARS: The channel this lane is played on: for a keyboard with KEYS PLAY `BY CHANNEL`, and always for pads on 10.
+TRIG NOTE: The note that plays it when lanes share a channel.
 SENDS TO: The channel its notes go out on. `SAME` is the one it hears, or a free one for a tune on lanes 8 to 10.
-AS NOTE: Send every hit as this one note, for a drum machine that has the sound there.
+AS NOTE: Sends every hit as this one note, for another drum machine.
 PLAYS: Where the lane sounds: here and on the other machine, only there, or only here.
-PATCH: The program the other machine is set to on this channel, sent as you play. `LEAVE` sends none.
+PATCH: The program the other machine plays on this channel. `LEAVE` sends none.
 VOICES: How many notes the lane can hold at once.
 PRIO: Who keeps its notes when the box runs out.
 ROW: Which taught controller {{key:CLEAR}} held with {{key:OK}} would forget.
 
 [FINDS]
-PLACE: Where you look: the whole shore, or one of its four places.
-FIND: Which of the things to find you look at. Its hint and its page stand beside it.
+PLACE: The whole shore, or one of its four places.
+FIND: Which find you look at, with its hint and its page.
 
 [REC]
 HEARS: What a take is of: LINE IN, or FOLLY, all that it plays.
@@ -478,7 +478,7 @@ SPLIT: Turn right to cut it in two.
 MERGE: Turn right to join it to the one before.
 
 [SAMPLER SAMPLE]
-KICK: The sample, named for its folder. Hold KNOBS and turn to pick another folder.
+KICK: The sample, named for its folder. With KNOBS held, another folder.
 START: Where in the sample it starts.
 END: Where it stops.
 PLAY: ONESHOT plays to the end, GATED stops with the step, LOOP goes round.
@@ -505,7 +505,7 @@ CURVE: The shape of that fade.
 S FINE: Nudges the loop's start.
 E FINE: Nudges its end.
 SEARCH: How far AUTO may look.
-LOOP IN: What comes before it plays once, and only the rest goes round. A real attack can lead into an endless note.
+LOOP IN: What comes before it plays once, and only the rest goes round.
 
 [SAMPLER FILTER]
 MODEL: Low, band or high-pass.
@@ -525,7 +525,7 @@ RELEASE: How long it lasts after the step.
 VEL SENS: How much a harder hit is louder.
 AMP LEVEL: How loud the envelope gets.
 PAN: Left or right.
-CHOKE: Lanes in the same group cut each other, like an open and a closed hat.
+CHOKE: Lanes in one group cut each other, like an open and a closed hat.
 
 [SAMPLER GRIT]
 GRIT BITS: Fewer bits, grainier.
@@ -747,26 +747,26 @@ METAL: A cluster of clashing tones. Hats, cymbals, cowbells and bells.
 FM: One tone shaking another. Bells, basses, plucks, and chords from a single voice.
 MODAL: Something struck: skin, wood, a marimba, a bell.
 STRING: Something plucked, or blown. Strings, muted strings and pipes.
-PRISM: The big synth, with many kinds of oscillator. Basses, leads, pads and keys.
-BOW: Something bowed or blown, for as long as you hold it. Fiddles, basses, reeds and flutes.
+PRISM: The big synth, with many oscillators. Basses, leads, pads and keys.
+BOW: Something bowed or blown, for as long as you hold it. Fiddles, reeds and flutes.
 GRAIN: A cloud made of tiny pieces of a sample. Stutters, haze and pads.
 SAMPLER: Plays a sample from the card, whole, looped or in slices.
 
 [worlds]
-Fireflies: A pond full of blinking lights. Each has its own pace, and they listen to each other. Pull them together and they blink as one; let go and they drift apart.
-Aftershock: It waits for a hit from the band, then answers with a run of its own that dies away. Give it a kick to listen to.
-Sandpile: Grains drop, one by one, until the pile slides. Quiet for a while, then a fill, and the fill ends on the one.
+Fireflies: Blinking lights over a pond, each at its own pace. Pull them together and they blink as one; let go and they drift apart.
+Aftershock: Waits for a hit from the band, then answers with a run that dies away. Give it a kick to hear.
+Sandpile: Grains drop one by one until the pile slides. Quiet for a while, then a fill that ends on the one.
 Loom: A cloth being woven, a row to a step. Eight threads make patterns that cross and come back.
-Constellation: A line sweeps the night sky, and every star it meets is a hit. The bright ones are loud. The sky has its own length, so it moves against the bar.
+Constellation: A line sweeps the night sky, and every star it meets is a hit. Bright ones are loud. The sky has its own length, so it moves against the bar.
 Ringing: Church bells rung in order. After each round two bells trade places, until the whole tune has come home.
-Tombola: Beads in a hexagon. The box stays still and down moves, so they fall again, and each knock is a hit.
+Tombola: Beads in a hexagon. Down keeps moving, so they fall again, and each knock is a hit.
 Traffic: Cars on a ring road. Each one that passes a flag is a hit. Add cars until it jams, and the jam has a rhythm too.
-Owls: It listens to a lane, and takes turns with it. You play, then four owls answer, each in its own way: backwards, at half speed, just as you said it, or only the loud parts. Leave them room.
-Switchyard: A tram depot, with a beat of your own two bars in every tram. Two trams swap doors, and two beats swap places: what you see is what plays. It has no hits of its own. The lanes you send there ride it, and the rest stay in time.
+Owls: Takes turns with a lane. You play, then up to four owls answer, each its own way: backwards, at half speed, as you said it, or only the loud parts. Leave them room.
+Switchyard: A tram depot, with two bars of your own beat in every tram. Two trams swap doors, and two beats swap places. It has no hits of its own. The lanes you send there ride it, and the rest stay in time.
 
 [Fireflies]
 RATE: How often they blink.
-DETUNE: How far apart their paces are. Past the middle they fan out and meet again.
+DETUNE: Left, their paces drift apart. The middle is unison. Right, they fan out and meet again.
 COUPLING: How strongly they pull each other into time.
 COUNT: How many there are.
 
@@ -814,15 +814,15 @@ SENSORS: How many flags.
 
 [Owls]
 TURN: How long you talk, and then how long they do.
-WAIT: Whether they start together, or one after another like a round.
-MANNERS: Rowdy owls are loud and say it all twice. Polite ones speak softly, one at a time.
-AWAKE: How many are up. Each one more answers in its own way.
+WAIT: They start together, or one after another like a round.
+MANNERS: Rowdy owls are loud and say it twice. Polite ones speak softly, one at a time.
+AWAKE: How many answer.
 
 [Switchyard]
 SHUNT: How many pairs of trams swap doors in two bars.
-TURNED: How many trams stand the other way round. Their steps play in reverse, and a whole break plays backwards.
-CUT: The piece of a beat that repeats, under a door you hold and just before everyone goes home.
-HOME: How often all of them go back to their own doors, and you hear the beat as you wrote it.
+TURNED: How many trams stand the other way round and play in reverse.
+CUT: The piece of a beat that repeats, under a door you hold and just before all go home.
+HOME: How often all go back to their own doors, and you hear the beat as you wrote it.
 
 [DELAY]
 DIGITAL: Clean echoes.
@@ -840,102 +840,102 @@ SPRING: The twang of an old amp.
 CLOUD: A wash with an octave shimmering above it.
 
 [messages]
-DotKeeps: Something else plays this lane: a world, a phrase or another lane. Press {{key:PRINT}} while it plays, and what you hear becomes steps you can change.
-BarsChordSets: This lane plays the chord of the bar. Change it on {{key:HARMONY}}, or turn {{knob:NOTES/PITCH}}, and the lane goes its own way.
-EightAreSteps: Lane keys 9 and 10 do nothing on `STEPS`. {{key:FACE BACK}} and {{key:FACE ON}} go eight steps back and on.
+DotKeeps: A phrase or another lane plays this one. {{key:PRINT}} turns what you hear into steps you can change.
+BarsChordSets: Change it on {{key:HARMONY}}, or turn {{knob:NOTES/PITCH}} and the lane goes its own way.
+EightAreSteps: {{key:FACE BACK}} and {{key:FACE ON}} go eight steps back and on.
 NoStepCopied: Hold a step on {{key:STEPS}} and press {{key:COPY}} first.
-LaneIsCopied: What you copied is a whole lane. Hold {{key:PASTE}} and tap the lane key it goes to.
-StepIsCopied: What you copied is one step. Go to {{key:STEPS}} and paste it there.
-NoteNotKept: You heard the note, but this lane's sample is cut in slices, and its steps play slices, not notes. The lane keys in {{ref:sounds}} say more.
-RecOnNotes: The lane keys switch steps now, so there is nothing to record. Hold {{key:SHIFT}} and press {{key:STEPS}}, and they are the lanes again.
-OnePage: {{key:FACE BACK}} and {{key:FACE ON}} go round the pages of one key, and this key has one. {{key:LANE UP}} and {{key:LANE DOWN}} change the lane.
-StepNoWholeMix: A held step opens the page for that step of its lane. Let go of it first.
-NothingBehind: This page's knobs have none behind them. {{key:KNOBS}} changes nothing here.
-EffectsAllTaken: A song runs this many effects on its lanes at a time. Take one out on a lane it names: {{key:FX}}, {{key:KNOBS}}, {{knob:FX/EFFECT}} to `EMPTY`.
-AmpsTaken: A song has two amps. Take one out on a lane it names, and this one is free.
-ShowAgain: Press {{key:OK}} again and the demo plays by itself until you touch something. Your song waits, as it is.
-AgainReplaces: There is another song in that slot. Press the same keys again to replace it.
-AgainSavesOver: You have changed this song since you saved it. Press the same keys again to save over the older one: {{key:UNDO}} cannot bring that back.
-SongNoSlot: The new song you just left found every slot taken. {{key:UNDO}}, the right S, brings it back until you switch off. Then save it over a song you can lose.
-WorkNoSlot: You started with another song, and the card still had one that you never saved. Every slot was taken, so it is gone.
-NoEmptySlot: All your slots are full. Turn {{knob:PROJECTS/ROW}} to one you can lose, and save there.
-NothingToPlay: The song is empty. Open {{key:PROJECTS}} and load one, or put in some steps.
-MusicElsewhere: This Ground has no steps yet. {{key:FACE BACK}} and {{key:FACE ON}} on HOME go to the Ground it names.
-NoPatternCopied: Copy a Ground first: {{key:SHIFT}} with {{key:COPY}}.
-NothingMarked: {{key:COPY}}, {{key:PASTE}} or {{key:CLEAR}} held with {{key:OK}} is for the one thing a page marks, and this page marks none.
-KnobsWait: {{key:COPY}}, {{key:PASTE}} and {{key:PRINT}} held are for lane keys and {{key:OK}}. Let go and the knob turns.
-KnobRests: Another knob took this place while you were turning. Let the knob rest for a moment, and the next turn is the new one's.
-NoChordHere: This berth is empty. {{key:FACE BACK}} goes to the last chord. To tie one up here, turn {{key:REC}} on, hold {{key:HARMONY}} and press a lane key.
-ChordCopied: Hold {{key:PASTE}} and press {{key:OK}} at another berth, and it ties up after that one.
-NoChordCopied: Copy a chord first: stand at it, hold {{key:COPY}} and press {{key:OK}}.
-SlotCopied: Hold {{key:PASTE}} and press {{key:OK}} on another part, and it goes in after that one.
-NoSlotCopied: Copy a part of the song first: pick it, hold {{key:COPY}} and press {{key:OK}}.
-PickAStep: While the music plays, no step is picked until you pick one: hold its key for a moment.
-PickAHit: While the music plays, no hit is picked until you pick one: {{key:FACE BACK}} or {{key:FACE ON}}.
-NoMusicPast: The Grounds on that side are empty, and an arrow never brings silence. To go to one anyway, hold {{key:HOME}} and press its lane key.
-NothingCopied: Copy a lane first: {{key:COPY}}.
-NoSongCopied: Turn {{knob:PROJECTS/ROW}} to one of your songs, hold {{key:COPY}} and press {{key:OK}} first.
-StepLocksFull: One step holds {{n:locks per step}} locks. {{key:CLEAR}} held with {{key:OK}} empties it.
-PatternLocksFull: The Ground can hold no more locks. Clear some you do not need.
-NothingToUndo: You are back as far as UNDO goes.
-NothingToRedo: There is nothing to bring back: UNDO has not been used, or you have changed something since.
-LaneIsMuted: A muted lane plays nothing that could be kept. Unmute it, let the Ground go round once, and press {{key:PRINT}} again.
-NotOnSteps: Something other than its own steps plays this lane, so a step you write there is not heard. Press {{key:STEPS}} and turn {{knob:STEPS/PATTERN}} to `YOUR STEPS`.
-NotUndone: UNDO could not take that back. Nothing has changed.
-SlotEmpty: No song there. Turn {{knob:PROJECTS/ROW}} left to a new song to start one.
-SamplesIgnored: The list is full, or the way to a file is over 255 letters long. The files are still on the card: put fewer in `Sample`, or shorten the names.
-FoldersIgnored: The list of samples is full, the names of a folder and the ones around it are too long together, or the card has a fault. The files are still on the card.
-FoldersInMore: There are more folders than places, so the last ones share one called `MORE`. Put some folders together to give each its own.
-WorkUnreadable: The song you were on could not be read, so the demo is playing. Your saved songs are still on {{key:PROJECTS}}.
-CrashSongBack: Folly ran into a fault and restarted by itself. This is your song as it was last kept. Save it.
-CrashDemo: Folly restarted twice in a row, and the song may be the reason. A copy is on the card as MY FOLLY/CRASH.DBP, and your saved songs are still on {{key:PROJECTS}}.
+LaneIsCopied:
+StepIsCopied: Paste it on {{key:STEPS}}.
+NoteNotKept: This lane's sample is cut in slices, and its steps play slices, not notes. {{ref:sounds}} says more.
+RecOnNotes: {{key:SHIFT}} with {{key:STEPS}} makes them lanes again.
+OnePage: This key has one page. {{key:LANE UP}} and {{key:LANE DOWN}} change the lane.
+StepNoWholeMix: Let go of the step first.
+NothingBehind: This page's knobs have no others behind them.
+EffectsAllTaken: Take one out on a lane it names: {{key:FX}}, {{key:KNOBS}}, {{knob:FX/EFFECT}} to `EMPTY`.
+AmpsTaken: Take one out on a lane it names.
+ShowAgain: It plays by itself until you touch something. Your song waits.
+AgainReplaces: Another song is in that slot. The same keys again replace it.
+AgainSavesOver: The same keys again save over the older one. {{key:UNDO}} cannot bring that back.
+SongNoSlot: The new song you left had no slot to go to. {{key:UNDO}} brings it back until you switch off. Then save it over one you can lose.
+WorkNoSlot: The card had a song you never saved, and every slot was taken, so it is gone.
+NoEmptySlot: Turn {{knob:PROJECTS/ROW}} to a song you can lose, and save there.
+NothingToPlay: Load a song on {{key:PROJECTS}}, or put in some steps.
+MusicElsewhere: On {{key:HOME}}, {{key:FACE BACK}} and {{key:FACE ON}} go there.
+NoPatternCopied:
+NothingMarked: {{key:COPY}}, {{key:PASTE}} or {{key:CLEAR}} with {{key:OK}} is for the one thing a page marks, and this page marks none.
+KnobsWait: {{key:COPY}}, {{key:PASTE}} and {{key:PRINT}} held are for lane keys and {{key:OK}}.
+KnobRests: Another knob took this place while you turned. Rest a moment, and the next turn is the new one's.
+NoChordHere: {{key:FACE BACK}} goes to the last chord. To add one here, turn {{key:REC}} on, hold {{key:HARMONY}} and press a lane key.
+ChordCopied: Hold {{key:PASTE}} and press {{key:OK}} at the chord it should come after.
+NoChordCopied:
+SlotCopied: Hold {{key:PASTE}} and press {{key:OK}} on the part it should come after.
+NoSlotCopied:
+PickAStep:
+PickAHit:
+NoMusicPast: The Grounds on that side are empty. The lane key takes you to one anyway.
+NothingCopied:
+NoSongCopied: Turn {{knob:PROJECTS/ROW}} to one of your songs first.
+StepLocksFull: One step holds {{n:locks per step}}. {{key:CLEAR}} held with {{key:OK}} empties it.
+PatternLocksFull: Clear some you do not need.
+NothingToUndo:
+NothingToRedo: UNDO has not been used, or you have changed something since.
+LaneIsMuted: Unmute it, let the Ground go round once, and press {{key:PRINT}} again.
+NotOnSteps: A step you write there is not heard. Turn {{knob:STEPS/PATTERN}} to `YOUR STEPS`.
+NotUndone: Nothing has changed.
+SlotEmpty:
+SamplesIgnored: The list is full, or a file's path is over 255 letters. Put fewer in `Sample`, or shorten the names. The files are still on the card.
+FoldersIgnored: The list is full, a folder's path is too long, or the card has a fault. The files are still on the card.
+FoldersInMore: There are more folders than places, so the last ones share `MORE`. Put some together to give each its own.
+WorkUnreadable: Your saved songs are still on {{key:PROJECTS}}.
+CrashSongBack: This is your song as it was last kept. Save it.
+CrashDemo: The song may be the reason. A copy is on the card as MY FOLLY/CRASH.DBP, and your saved songs are on {{key:PROJECTS}}.
 WorkNotKept: Save the song yourself, then check the card in a computer.
-WorkSetAside: You started with another song, and the card still had one that you never saved. It is on {{key:PROJECTS}} now: a new song in the first free place, changes to one of yours on its own tape.
-SlotUnreadable: The file is damaged. Look for the song in your backup of the card.
+WorkSetAside: The card still had a song you never saved. A new one is in the first free slot, changes to one of yours are on its own tape.
+SlotUnreadable: The file is damaged. Look for the song in your backup.
 SlotNotDeleted: The card refused. Check it in a computer.
-PickASlotFirst: Turn {{knob:PROJECTS/ROW}} to one of your own songs, then clear it. The demo and the new songs live in the firmware and always stay.
-CardError: Switch off, take the card out and check it on a computer.
-CardRetry: That save did not reach the card. Push the card in and save again.
-CardErrorNum: The same, with a number to quote when you ask for help.
-CardWriteFailed: Your song is still in memory. Do not switch off: try again, or try another slot.
-SongFirst: Another song comes in on the next bar line. What you asked for was this song's, so it goes with it.
-SongStays: The card went before the next song's samples were read, so the change is called off. Put it back and load the song again.
-NoCard: Put the card in. You need not switch off: songs save to it a second later, and new samples in `Sample` are listed once nothing plays.
-CardFormat: Folly cannot use a card in this format, and a card of 64 GB or more is sold in it. {{ref:card}} says how to format it. That erases the card, so copy your files off first.
-CardNoAnswer: The card is in the slot and does not start. If it still does not after you put it back, try it in a computer.
-CardLocked: The card itself refuses to be written. Folly plays from it, but use another card for your songs.
-SlotNotOurs: The file there is not a song this Folly can read, so it is left alone. Turn {{knob:PROJECTS/ROW}} to another slot and save again.
+PickASlotFirst: The demo and the new songs always stay.
+CardError:
+CardRetry: Push the card in and save again.
+CardErrorNum: Check the card on a computer. Quote the number when you ask for help.
+CardWriteFailed: Your song is still in memory. Do not switch off: try again, or another slot.
+SongFirst: What you asked for was this song's, so it goes when the next one comes in on the bar.
+SongStays: Put the card back and load the next song again.
+NoCard: Put it in, also while Folly is on: songs save a second later, and new samples are listed once nothing plays.
+CardFormat: {{ref:card}} says how. That erases the card, so copy your files off first. Cards of 64 GB or more are sold in a format Folly cannot use.
+CardNoAnswer: If that does not help, try it in a computer.
+CardLocked: Folly plays from it, but use another card for your songs.
+SlotNotOurs: Folly cannot read that file, so it leaves it alone.
 PresetNotSaved: The card refused. Check that it is not full.
-NoPresetsHere: Nothing fits. Turn {{knob:SOUNDS/ROLE}} or {{knob:SOUNDS/ENGINE}} to ALL.
-NotTheLoadedSong: You can only name the song you are in. Load or save it first.
-CloseLockFirst: A step's lock is open. Tap that step to close it.
-NameNeedsALetter: Give the sound a name with at least one letter in it.
+NoPresetsHere: Turn {{knob:SOUNDS/ROLE}} or {{knob:SOUNDS/ENGINE}} to ALL.
+NotTheLoadedSong:
+CloseLockFirst:
+NameNeedsALetter:
 PresetGone: The sound you were replacing is not on the card now. Save it as a new one.
-NoPresetFolder: Folly could not open its list of sounds. Switch off, check that the card is in, and switch on again.
-PresetListFull: The list can hold no more. Delete some sounds on a computer.
+NoPresetFolder: Switch off, check that the card is in, and switch on again.
+PresetListFull: Delete some sounds on a computer.
 NameTaken: Another sound has that name. Change a letter.
-CannotSaveThat: There is nothing on this lane that can be saved as a sound.
-PresetUnreadable: That file is damaged. Copy it again from the install package.
-ShiftChangesInstrument: Changing a lane between synth and sampler loses its sound, so hold {{key:KNOBS}} while you turn.
-LetGoOfTemp: Let go of {{key:TEMP}}, then press {{key:UNDO}} again.
-TakeIsOpen: Another machine asked for a song while the recorder waits for a sound, records or holds a recording. Keep the recording or drop it, then ask for the song again.
-KitTookTweak: You were holding {{key:TEMP}} when a new kit or sound came in. Its own values stand.
+CannotSaveThat: Nothing on this lane can be saved as a sound.
+PresetUnreadable: Copy it again from the install package.
+ShiftChangesInstrument: Changing between synth and sampler loses the lane's sound, so hold {{key:KNOBS}} while you turn.
+LetGoOfTemp: Then press {{key:UNDO}} again.
+TakeIsOpen: Another machine asked for a song while the recorder was open. Keep the take or drop it, then ask again.
+KitTookTweak: A new kit or sound came in while you held {{key:TEMP}}. Its own values stand.
 NotExported: Nothing was written. Try again.
-ExportFailed: The files were not finished. Check that the card has room.
-CardFull: Nothing was written. {{key:PROJECTS}} opens your songs, and {{key:CLEAR}} held with {{key:OK}}, twice, deletes the one you are on. Samples and exports take far more room, and you delete those on a computer.
-NoCardOnKey: That lane key holds no card.
+ExportFailed: Check that the card has room.
+CardFull: On {{key:PROJECTS}}, turn {{knob:PROJECTS/ROW}} to a song you can lose. {{key:CLEAR}} held with {{key:OK}}, twice, deletes it. Samples and exports take far more room: delete those on a computer.
+NoCardOnKey:
 TempHoldsNothing: To make a card, hold {{key:TEMP}}, turn a knob a card can carry, and press again before you let go. The engines' own knobs and the effects cannot go on a card.
-MoversBusy: The lane has four movers and all of them are moving something. On {{key:MOD}} turn one back to `OFF`, then try again.
-KitStays: That kit came with Folly, or with the card. You can delete only the ones you kept yourself.
-KitNameTaken: A kit that came with Folly has that name. The third knob changes the letter that the second one picks.
-KitNeedsName: The second knob picks a place and the third a letter. Then keep the kit again.
-KitsFull: The card holds as many kits as it can. Go to one of your own, hold {{key:CLEAR}} and press {{key:OK}}, twice.
-NoCardCopied: On {{key:HAND}}, pick a card you made, hold {{key:COPY}} and press {{key:OK}} first.
-CopiesOwnCards: Cards that come with Folly are in every song already. Only the ones you make need copying.
-PrintWantsAPass: Let the Ground play from its start to its end once. Then {{key:PRINT}} has all of it to keep.
-PrintAfterTheBar: The phrase you just chose starts on the next bar line. Let it play, then {{key:PRINT}} keeps what you heard.
-UndoAgainStops: The next thing to go back is a whole song, and the music is playing. Press {{key:UNDO}} again to stop and have it back.
-UndoOlder: The next thing to go back is more than half a minute old, and the music is playing. Press {{key:UNDO}} again if you mean it.
-UndoNotThat: What you just did on CABLES or TAUGHT is the instrument's, not the song's, and UNDO keeps no record of it: turn the knob back, or teach the controller again. Press {{key:UNDO}} again if you mean the change to the song that it names.
-RedoAgainStops: The same, the other way: {{key:SHIFT}} with {{key:UNDO}} once more stops the music and brings the later song back.
+MoversBusy: On {{key:MOD}}, turn one back to `OFF`.
+KitStays: You can delete only the kits you kept yourself.
+KitNameTaken: A kit that came with Folly has that name. The third knob changes the letter the second one picks.
+KitNeedsName: The second knob picks a place and the third a letter.
+KitsFull: Go to one of your own, hold {{key:CLEAR}} and press {{key:OK}}, twice.
+NoCardCopied: On {{key:HAND}}, pick a card you made first.
+CopiesOwnCards: Only the ones you make need copying.
+PrintWantsAPass: Then {{key:PRINT}} has all of it to keep.
+PrintAfterTheBar: The phrase you chose starts on the next bar line. Let it play first.
+UndoAgainStops: The next thing to go back is a whole song, and the music is playing.
+UndoOlder: The next thing to go back is more than half a minute old. Again, if you mean it.
+UndoNotThat: CABLES and TAUGHT belong to the instrument, not the song: turn the knob back, or teach the controller again. {{key:UNDO}} again takes back the change it names.
+RedoAgainStops: {{key:SHIFT}} with {{key:UNDO}} once more stops the music and brings the later song back.
 ShiftForSynth: This lane plays samples, and there are none of this kind. Hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}} for a synth lane.

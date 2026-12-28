@@ -6,15 +6,10 @@
 #include "gfx/scenes/Shapes.h"
 
 // The paper theatre: one lane's effects (FX), the whole mix's (MIX) or one effect alone. A ridge is a row of heights,
-// low pitches at the left.
-//   front ridge   the sound now
-//   hazier ones, aside   DELAY
-//   thin banks   REVERB
-//   a bar on two ropes   COMP
-//   the sun       the lane that presses this one (PUMP)
-//   curtain, sign   whose sound: a lane's colour, or gold for everything
-// In art pixels but for the ridges' height (High), and solid colours: what stands still sends nothing to the display.
-// Backdrop: tools/art/paper_theatre.py.
+// low pitches at the left: in front the sound now, hazier and aside DELAY. Thin banks are REVERB, a bar on two ropes
+// COMP, the sun the lane that presses this one (PUMP). The curtain and the sign have the lane's colour, or gold for
+// everything.
+//   In art pixels but for the ridges' height (High), and in solid colours. Backdrop: tools/art/paper_theatre.py.
 namespace gfx {
 namespace theatre {
 
@@ -28,7 +23,7 @@ constexpr uint32_t kGold = 0xd8a040, kHem = 0xf4c868, kPaper = 0xfff0d6, kDark =
 // `bd` with its curtain in colour `c`. null: not on the card.
 const Backdrop* inColour(const Backdrop* bd, uint32_t c);
 
-// Draw from front to back: a sheet goes only where nothing before it stands, so no pixel is drawn twice.
+// Draw from front to back: a sheet goes only where nothing before it stands.
 class Stage {
    public:
     explicit Stage(Canvas& cv);
@@ -57,7 +52,7 @@ class Stage {
     static void leads();
     void seen(uint32_t c, uint32_t lit);
     Canvas& cv_;
-    int peak(int x, int h) const;   // the tallest a ridge may be there, clear of the curtain
+    int peak(int x, int h) const;
     // the curtain's columns; strips; columns a value of near_
     static constexpr int kSides = 20, kBanks = 3, kStep = 2;
     static constexpr int kLand = 7;   // the least rows of land between two banks
@@ -72,14 +67,14 @@ struct Stand {
     int aside = 0;
 };
 void cut(const float* a, int n, const Stand& s, High* h);
-void under(float* a, int n);   // scales a range over kTallest down as a whole
+void under(float* a, int n);
 int columnOf(float hz, float wide = 1.0f);
 
-// Before the ridges: the sun, `up` 0..1 on its way, `warm` 0..1 in `c`.
+// the sun must be drawn before the ridges, `up` 0..1 on its way, `warm` 0..1 in `c`
 inline uint32_t mist(int k) { return mix(0xe4b4a4, 0xf0cdb8, 80 * (k - 1)); }   // the paper of strip `k`, from 1
 void sun(Canvas& cv, float up, float warm, uint32_t c);
-// After the ridges: COMP's bar, its lower side at row `y`, lit where `h` (may be null) pushes against it.
-// its row: `top` is the height it holds at `comp` 1; at 0 it is behind the curtain
+// COMP's bar. barAt: its row; `top` is the height it holds at `comp` 1, and at 0 it is behind the curtain. bar: after
+// the ridges, its lower side at row `y`, lit where `h` (may be null) pushes against it.
 int barAt(float comp, float top);
 void bar(Canvas& cv, int y, uint32_t c, const High* h);
 void sparks(Canvas& cv, const High* h, float heat, uint32_t runMs);   // DRIVE

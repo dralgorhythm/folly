@@ -14,8 +14,8 @@ const char* const kActionNames[] = {"release oldest voice", "amp to lite",     "
                                     "less detail",          "effects to lite", "an effect off"};
 static_assert(sizeof(kActionNames) / sizeof(kActionNames[0]) == (size_t)cost::Action::Count, "a name for every action");
 
-// Half of a lane's detail rungs (cost::Action::Detail), cumulative: what is left to pay after each, and its shed mask.
-// A rung that saves under kWorth is folded into the next.
+// Half of a lane's detail rungs (cost::Action::Detail): what is left to pay after each, and its shed mask. A rung that
+// saves under kWorth is folded into the next.
 constexpr float kWorth = 0.03f;   // voice units
 struct Rungs {
     int n = 0;
@@ -50,7 +50,6 @@ static float stripUnits(const Sound& so) {
     if (turned(c[engines::colour::WIDTH] == 100, MTGT_WIDTH)) u += cost::kStripWidth;
     return u;
 }
-// Bits, rate, drive, filter quality, with the lane's movers and strip.
 static Rungs colourRungs(const Sound& so) {
     namespace col = engines::colour;
     Rungs r;
@@ -62,7 +61,7 @@ static Rungs colourRungs(const Sound& so) {
 }
 // For one voice. nullptr: the sampler.
 static Rungs engineRungs(const Sound& so, const engines::EngineDesc* row) {
-    constexpr int kEngineRungs = 8;   // the most an engine's shed() is asked for
+    constexpr int kEngineRungs = 8;
     constexpr float kSr = 44100.0f;   // the cost does not depend on it
     Rungs r;
     if (!row || !row->compile || !row->cost) return r;
@@ -71,7 +70,7 @@ static Rungs engineRungs(const Sound& so, const engines::EngineDesc* row) {
     row->compile(so.params, ctx, b);
     r.cost[0] = row->cost(b);
     for (int k = 1; row->shed && k <= kEngineRungs && r.n < cost::kDetails - engines::colour::kShedRungs; ++k) {
-        row->shed(b, (uint8_t)((1u << k) - 1));   // on top of the rung before: a mask holds the ones below it
+        row->shed(b, (uint8_t)((1u << k) - 1));   // a mask holds the rungs below it
         r.add(row->cost(b), k);
     }
     bool turned = moved(so.movers, cap::kMovers, MTGT_PITCH);
@@ -79,7 +78,6 @@ static Rungs engineRungs(const Sound& so, const engines::EngineDesc* row) {
     for (int k = 0; k <= r.n && turned; ++k) r.cost[k] += cost::kMoverVoice;
     return r;
 }
-// COLOUR's first, then the row's.
 static void setDetails(cost::PartDesc& d, const Rungs& colour, const Rungs& engine) {
     d.details = (uint8_t)(colour.n + engine.n);
     for (int i = 0; i <= d.details; ++i) {
@@ -92,8 +90,8 @@ static void setDetails(cost::PartDesc& d, const Rungs& colour, const Rungs& engi
 }
 static_assert(engines::colour::kShedRungs < cost::kDetails, "a lane has room for COLOUR's rungs and its engine's");
 
-// Amps run in cap::kAmpSlots shared slots: only a part holding one is costed; one waiting plays dry. One turned off
-// keeps its slot while it fades, costed as CLEAN, the lightest model.
+// Amps run in cap::kAmpSlots shared slots: only a part holding one is costed. One turned off keeps its slot while it
+// fades, costed as CLEAN, the lightest model.
 static uint8_t ampOf(const Project& pj, int part) {
     return (snd::ampHeld(pj) >> part) & 1 ? (uint8_t)clampi(snd::ampModel(pj, part), 1, 4) : 0;
 }
@@ -136,7 +134,7 @@ __attribute__((noinline)) static bool intoReverb(const Project& pj) {
 }
 
 // The shared effects as one more part of the ladder: those some part sends to, and the compressor. Lowest priority:
-// given up before any part's own.
+// given up first.
 uint8_t fxMaskOf(const Project& pj, uint32_t idleParts) {
     static constexpr uint8_t kSlotBit[SLOT_EFFECTS] = {cost::kFxDelay, cost::kFxReverb, cost::kFxChorus};
     uint8_t m = 0;

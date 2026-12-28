@@ -59,7 +59,7 @@ void page(Panel& p, app::Key k) {
     tap(p.ui, k);
 }
 
-// PROJECTS, ROW to one of the firmware's songs, the three bars, and again where that would lose an edit.
+// Loads PROJECTS' row `row`: OK, and OK again where it asks first.
 void load(Panel& p, int row) {
     page(p, app::Key::File);
     for (int n = 0; n < app::kFactoryProjects + app::kCardSlots && p.ui.slot() != row; ++n)
@@ -74,7 +74,7 @@ int starterRow(const char* name) {
         if (strcmp(app::factoryProjectName(i), name) == 0) return app::kDemoRow + i;
     return app::kDemoRow;
 }
-// stopped first: over a song that plays it would come at the next bar, on top of what the part sets up now
+// stopped first, or the song would land at the next bar, over what the part sets up now
 void song(Panel& p, const char* name) {
     stop(p);
     load(p, starterRow(name));
@@ -91,7 +91,7 @@ void fillHalf(Panel& p, int n) {   // every second
 constexpr int kSweep = 60;   // detents one way
 void sweep(Panel& p, int knob, int n) { p.ui.turn(knob, (n / kSweep) % 2 ? -1 : 1); }
 template <int Model>
-void reverbSize(Panel& p) {   // EFFECT B's page: SIZE is its first knob
+void reverbSize(Panel& p) {
     app::setFxModel(p.pj.fx, app::FX_REVERB, Model);
     tap(p.ui, app::Key::Lane);
     p.ui.debugFirstPages();
@@ -105,19 +105,18 @@ void tape(Panel& p) {
     page(p, app::Key::Mixer);
     play(p);
 }
-void tapePunch(Panel& p, int n) {   // TEMP held, PUNCH far one way, let go; then the other way
+void tapePunch(Panel& p, int n) {
     constexpr int kPunchKnob = 6, kPeriod = 40, kTurned = 30;
     const int at = n % kPeriod;
     if (at == 0) p.ui.keyDown(app::Key::StepK);
     if (at > 0 && at < kTurned) p.ui.turn(kPunchKnob, (n / kPeriod) % 2 ? 3 : -3);
     if (at == kTurned) p.ui.keyUp(app::Key::StepK);
 }
-void table(Panel& p) {   // the dearest cards on their bar: every filter closed, every lane replayed
+void table(Panel& p) {
     for (int k = 0; k < kDearCards; ++k) p.pj.hand[k] = kDearCard[k];
     page(p, app::Key::Glob);
     play(p);
 }
-// each down, and up the next time round
 void land(Panel& p, int n) {
     p.ui.keyDown(app::Key::Glob);
     laneTap(p.ui, n % kDearCards);
@@ -139,7 +138,7 @@ void presetsAll(Panel& p) {
 void scroll(Panel& p, int) { p.ui.turn(4, 1); }
 void kits(Panel& p) {
     sounds(p);
-    for (int i = 0; i < 40 && !p.ui.browseKits(); ++i) p.ui.turn(0, -1);   // more than the engines there are
+    for (int i = 0; i < 40 && !p.ui.browseKits(); ++i) p.ui.turn(0, -1);   // past every engine
 }
 void nextKit(Panel& p, int n) {
     if (n) p.ui.turn(4, 1);
@@ -150,10 +149,10 @@ void demoAgain(Panel& p) {
     play(p);
 }
 constexpr int kLoadSecs = 58;
-// each second: a load, which waits for the bar; two later UNDO, which asks; then its second press
+// a load, which waits for the bar; two later UNDO; then its second press, if it asks
 void loadAndUndo(Panel& p, int n) {
     constexpr int kPeriod = 5;
-    // nothing may still wait when the next part sets its song up: STOP brings it at once
+    // the last load must not wait into the next part: STOP brings it at once
     if (n == kLoadSecs - 2) {
         stop(p);
         return;
@@ -176,7 +175,7 @@ void round(Panel& p) {
     tap(p.ui, app::Key::Ok);
     tap(p.ui, app::Key::Play);
 }
-void record(Panel& p) {   // the dealt Round is a song: six of COLOUR's knobs go into it
+void record(Panel& p) {
     stop(p);
     songPage(p);
     p.ui.keyDown(app::Key::Rec);
@@ -198,7 +197,7 @@ void songKnobs(Panel& p) {
     stop(p);
     playBack(p);
 }
-void throwKnobs(Panel& p) {   // as many knobs turned under TEMP as it can hold, over the synth lanes
+void throwKnobs(Panel& p) {
     constexpr int kSynths = 6, kAway = 12;
     page(p, app::Key::Flt2);
     p.ui.keyDown(app::Key::StepK);
@@ -208,19 +207,18 @@ void throwKnobs(Panel& p) {   // as many knobs turned under TEMP as it can hold,
             for (int n = 0; n < kAway; ++n) p.ui.turn(k, k % 2 ? 1 : -1);
         }
 }
-void withPedal(Panel& p) {   // the pedal has them from then on
+void withPedal(Panel& p) {
     throwKnobs(p);
     p.ui.keyUp(app::Key::StepK);
 }
-// down in a third of a second, and up again; never all the way home, which would let the hold go
+// never all the way home, which would let the hold go
 void pedalSweep(Panel& p, int n) {
     constexpr int kFrom = 4, kTo = 127, kBy = 3, kWay = (kTo - kFrom) / kBy;
     const int at = n % (2 * kWay);
     p.ui.pedalTo(kFrom + kBy * (at < kWay ? at : 2 * kWay - at));
 }
 
-// open: at the part's start; step: every `everyMs`, n = 0 the first time.
-// toEnd: over when the song is
+// open: at the part's start; step: every `everyMs`, n from 0; toEnd: the part ends with the song
 struct Part {
     const char* name;
     uint16_t secs;
@@ -258,7 +256,7 @@ constexpr Part kAtOnce[] = {
 };
 constexpr Part kVending[] = {{"VENDING MACHINE", 20, [](Panel& p) { song(p, "VENDING MACHINE"); }}};
 constexpr Part kMirror[] = {{"MIRROR BALL", 20, [](Panel& p) { song(p, "MIRROR BALL"); }}};
-// WET at a half; `last`: that many of its last knobs at their far end.
+// WET at a half; its `last` last knobs at their far end.
 void put(fx::lane::Record& r, core::UnitId id, int model, int last = 0) {
     const fx::lane::EffectDesc* d = fx::lane::find(id);
     if (!d) return;
@@ -269,7 +267,7 @@ void put(fx::lane::Record& r, core::UnitId id, int model, int last = 0) {
     for (int k = d->nParams - last; k < d->nParams; ++k)
         r.v[k] = 2 * r.v[k] > d->params[k].lo + d->params[k].hi ? d->params[k].lo : d->params[k].hi;
 }
-// From the first lane on.
+// On the first `lanes` lanes.
 struct SlotLoad {
     const char* name;
     uint8_t lanes;
@@ -295,7 +293,7 @@ constexpr SlotLoad kSlotLoads[] = {
     {"CREASE", 1, 0, {core::unit::LaneCrease}},
     {"LAMP CREASE SINGER", 1, 0, {core::unit::LaneLamp, core::unit::LaneCrease, core::unit::LaneSinger}},
     {"CHORUS COMB", 1, 2, {core::unit::LaneChorus}},
-    {"CRUSH, COMPAND", 1, 0, {core::unit::LaneCrush}, 1},   // the ninth knob, at its far end
+    {"CRUSH, COMPAND", 1, 0, {core::unit::LaneCrush}, 1},
     {"DELAY, SPREAD AND SMEAR", 1, 0, {core::unit::LaneDelay}, 2},
     {"ICE, TONE", 1, 0, {core::unit::LaneIce}, 1},
     {"PHASER, STAGES", 1, 0, {core::unit::LanePhaser}, 1},
@@ -309,7 +307,7 @@ constexpr SlotLoad kSlotLoads[] = {
     {"DELAY, 5 LANES", 5, 0, {core::unit::LaneDelay}},
     {"DELAY, 10 LANES", cap::kLanes, 0, {core::unit::LaneDelay}},
     {"ROOM, 5 LANES", 5, 0, {core::unit::LaneRoom}},
-    {"NO SLOTS AGAIN", 0, 0, {}},   // the lines the parts before it left full are cleared, 2 KB a block
+    {"NO SLOTS AGAIN", 0, 0, {}},   // clears the delay lines the parts before left full, 2 KB a block
 };
 constexpr int kSlotParts = (int)(sizeof(kSlotLoads) / sizeof(kSlotLoads[0])), kSlotSecs = 12;
 struct SlotPartList {
@@ -329,7 +327,7 @@ constexpr int kTwelveLanes = cap::kLaneFxRunning / cap::kLaneFx;
 void twelve(Panel& p, const char* name) {
     constexpr core::UnitId kFx[cap::kLaneFx] = {core::unit::LaneAmp, core::unit::LaneRoom, core::unit::LaneRoom};
     song(p, name);
-    // its own would keep their places, and as many of the twelve would never start
+    // the song's own effects would take the places of the twelve
     for (app::Sound& s : p.pj.sounds) s.slots = {};
     for (int l = 0; l < kTwelveLanes; ++l) {
         fx::lane::Settings s = {};
@@ -345,7 +343,7 @@ constexpr Part kTwelve[] = {
 void turnTwo(Panel& p, int n) {
     for (int k = 0; k < 2; ++k) p.ui.turn(k, (n / kSweep) % 2 ? -3 : 3);
 }
-// On the first lane of the heaviest Starter. A build without the effect leaves the slot free.
+// On the first lane. A build without the effect leaves the slot free.
 template <int Model>
 void placeOf(Panel& p, core::UnitId id) {
     song(p, "VENDING MACHINE");
@@ -373,11 +371,11 @@ constexpr Part kNewFx[] = {DBOY_PLACE("CRUSH", LaneCrush, 0),
                            DBOY_PLACE("CREASE", LaneCrease, 0),
                            DBOY_PLACE("SINGER", LaneSinger, 0)};
 constexpr int kWorldRow = 4;   // a World's own knobs are the row under the screen
-// The depot in the slot no lane plays, every lane that has steps riding it, its page open. A build without RIDE plays
-// the song as it is. each knob through its travel, and back the next time round
 void turnDepot(Panel& p, int n) {
     p.ui.turn(kWorldRow + (n / kSweep) % cap::kWorldKnobs, (n / (cap::kWorldKnobs * kSweep)) % 2 ? -4 : 4);
 }
+// The depot in a slot no lane plays, every lane with steps riding it, its page open. A build without RIDE plays the
+// song as it is.
 void depot(Panel& p, const char* name) {
     song(p, name);
     int slot = 0;
@@ -395,13 +393,13 @@ void depot(Panel& p, const char* name) {
             if (app::heardFrom(h) == app::SRC_STEPS || app::heardFrom(h) == app::SRC_PHRASE) app::setRide(h, slot + 1);
     }
     page(p, app::Key::Osc1);
-    if (p.ui.worldPage().slot() != slot) tap(p.ui, app::Key::Right);   // it opens on the World the lane is in
+    if (p.ui.worldPage().slot() != slot) tap(p.ui, app::Key::Right);
 }
-// CUT at 1/32, two doors held and a third in and out, FILL over the last third: the most lines a World can ask for.
-constexpr int kDoorSecs = 30, kDoorA = 0, kDoorB = 1, kDoorC = 4, kCutKnob = kWorldRow + 2;   // CUT's place on the page
+// The most lines a World can ask for.
+constexpr int kDoorSecs = 30, kDoorA = 0, kDoorB = 1, kDoorC = 4, kCutKnob = kWorldRow + 2;
 void doorsDown(Panel& p) {
     play(p);
-    shiftTap(p.ui, app::Key::Osc1);   // the lane keys, its doors
+    shiftTap(p.ui, app::Key::Osc1);   // the lane keys are its doors
     for (int i = 0; i < kSweep; ++i) p.ui.turn(kCutKnob, 1);
     p.ui.layerDown(kDoorA);
     p.ui.layerDown(kDoorB);
@@ -420,9 +418,8 @@ void doors(Panel& p, int n) {   // every second
     {name ", DEPOT", 24, [](Panel& p) { depot(p, name); }}, {name ", DEPOT TURNED", 24, play, turnDepot, 50}, { \
         name ", DOORS HELD", kDoorSecs, doorsDown, doors, 1000 \
     }
-// with a whole break aboard (a build without it plays the demo)
 constexpr Part kNewWorld[] = {DBOY_DEPOT("VENDING MACHINE"), DBOY_DEPOT("RUSH HOUR"), DBOY_DEPOT("DEPOT CAT")};
-// Every synth lane of the full mix on one preset. A build without the engine leaves them as they were.
+// A build without the engine changes nothing.
 void allOn(Panel& p, core::UnitId id, const char* preset) {
     if (const engines::EngineDesc* d = engines::find(id)) {
         const int16_t* v = engines::presetValues(*d, preset);
@@ -446,13 +443,12 @@ void excitePage(Panel& p) {
 void drive(Panel& p, int n) {
     for (int k = 1; k <= 2; ++k) p.ui.turn(k, (n / kSweep) % 2 ? -3 : 3);
 }
-// CELLO let go at once, so every note starts from silence: a BOW note's dearest block, on seven lanes together
+// every note starts from silence, a BOW note's costliest block
 void fromSilence(Panel& p) {
     allOn(p, core::unit::Bow, "CELLO");
     for (app::Sound& s : p.pj.sounds)
         if (s.engine == core::unit::Bow) s.params[engines::bow::RELEASE] = 5;
 }
-// A build or a card without them leaves CELLO there.
 void cardBasses(Panel& p) {
     constexpr int kFirst = 32009, kBasses = 6;   // ids-ok: content/engines, Arco Night to Reed Buzz Bass
     allOn(p, core::unit::Bow, "CELLO");
@@ -467,7 +463,6 @@ void cardBasses(Panel& p) {
     }
     app::refreshIdle(p.pj);
 }
-// KNOBS held and TYPE turned: each engine long enough to start, and back.
 constexpr int kTypeKnob = 3, kTypeSecs = 24, kTypeMs = 500;
 void typeHeld(Panel& p) {
     song(p, "KITE SEASON");
@@ -486,11 +481,9 @@ constexpr Part kNewEngine[] = {DBOY_ALL_ON("PIPE", core::unit::String),
                                DBOY_ALL_ON("REED", core::unit::Bow),
                                DBOY_ALL_ON("FLUTE", core::unit::Bow),
                                {"CELLO FROM SILENCE", 15, fromSilence},
-                               // a build without it plays the demo
                                {"FERRY REEL", kSongSecs, [](Panel& p) { song(p, "FERRY REEL"); }, fillHalf, 1000},
                                {"THE CARD'S BOWED BASSES", 15, cardBasses},
                                {"TYPE, EVERY ENGINE", kTypeSecs, typeHeld, everyType, kTypeMs}};
-// ---- KEYS: a synth lane of the dearest Starter played from the lane keys
 constexpr int kKeysLane = 4, kHeld = 5;   // one hand
 void keysOn(Panel& p) {
     song(p, "KITE SEASON");
@@ -498,7 +491,7 @@ void keysOn(Panel& p) {
     page(p, app::Key::Flt1);
     shiftTap(p.ui, app::Key::Osc2);
 }
-void holdNotes(Panel& p, int n) {   // one down, and the oldest up: kHeld stay down
+void holdNotes(Panel& p, int n) {
     if (n % 2) {
         turnTwo(p, n);
         return;
@@ -525,12 +518,11 @@ constexpr Part kKeys[] = {
     {"KEYS, EIGHT LIT", 30, lightAll, turnTwo, 20},
     {"KEYS, RECORDED", 24, takeNotes, playNotes, 170},
 };
-// ---- FILL over the full mix. The scene locks every other step; the bar's last step gets the locks of the one before
-// it, as a player can
+// FILL over the full mix, whose scene locks every other step. The bar's last step gets the locks of the one before it
 void everyFill(Panel& p, int key, int scale) {
     stop(p);
     app::Ground& g = p.pj.grounds[0];
-    for (int i = 0; i < g.nLocks; ++i) {   // those it adds may move the rest up
+    for (int i = 0; i < g.nLocks; ++i) {   // adding one may move the rest up
         const app::StepLock l = g.locks[i];
         if (l.pos % cap::kMaxSteps == cap::kStepsPerBar - 2) app::setLock(g, l.pos + 1, l.key, l.value);
     }
@@ -543,8 +535,7 @@ constexpr int kFillSecs = 20;
 void fillUp(Panel& p, int n) {
     if (n == kFillSecs - 1) p.ui.keyUp(app::Key::Fill);
 }
-// Every lane on FOLLOWS CHORD, each note written under one chord and played under another: the dearest a note is to
-// read.
+// Each note written under one chord and played under another: the costliest note to read.
 void everyFillAway(Panel& p) {
     stop(p);
     p.pj.key = 4;   // E
@@ -564,7 +555,7 @@ constexpr Part kFills[] = {
     {"EVERY FILL, E MINOR", kFillSecs, [](Panel& p) { everyFill(p, 4, app::kScaleMinor); }, fillUp, 1000},   // E
     {"EVERY FILL, CHORDS AWAY", kFillSecs, everyFillAway, fillUp, 1000},
 };
-// In the slot that lanes play already: the knob that picks a World would put its list over the page.
+// In the slot the lanes play: the knob that picks a World would put its list over the page.
 void eachWorld(Panel& p, int n) {
     const worlds::WorldDesc* d = worlds::atPlace(1 + n % worlds::places());
     app::WorldSetup& w = p.pj.grounds[p.tp.pat].worlds[p.ui.face()];
@@ -572,8 +563,8 @@ void eachWorld(Panel& p, int n) {
     for (int k = 0; k < cap::kWorldKnobs; ++k) w.knobs[k] = d->presets ? d->preset[0].knobs[k] : 64;
     w.type = d->id;
 }
-// The two dearest Worlds, two lanes each over the song's own steps, at the fastest tempo; each hears the one before it,
-// so under TEMP one turn gives all of them a home copy.
+// The two costliest Worlds, twice, at the fastest tempo; each hears the one before it, so under TEMP one turn gives all
+// of them a home copy.
 void fourWorlds(Panel& p) {
     song(p, "RUSH HOUR");
     app::Ground& g = p.pj.grounds[p.tp.pat];
@@ -592,7 +583,7 @@ void fourWorlds(Panel& p) {
     page(p, app::Key::Osc1);
     play(p);
 }
-void tempOverFour(Panel& p, int n) {   // held for seven seconds of eight, a knob of A turning
+void tempOverFour(Panel& p, int n) {
     if (n % 32 == 0) p.ui.keyDown(app::Key::StepK);
     if (n % 32 < 28) p.ui.turn(kWorldRow, n % 8 < 4 ? 3 : -3);
     if (n % 32 == 28) p.ui.keyUp(app::Key::StepK);
@@ -607,21 +598,18 @@ constexpr Part kWorlds[] = {
     {"FOUR WORLDS", 32, fourWorlds},
     {"FOUR WORLDS, TEMP", 32, fourWorlds, tempOverFour, 250},
 };
-// Over the fastest Starter: the rows are the card's whole library, some thousands.
 void sampleSounds(Panel& p) {
     song(p, "RUSH HOUR");
     int lane = 0;
     while (lane < cap::kLanes && p.pj.sounds[lane].engine != core::unit::Sampler) ++lane;
-    // without the card's kit no lane may play one
+    // without the card's kit no lane may play a sample
     if (lane == cap::kLanes) app::makeSound(p.pj.sounds[lane = 0], core::unit::Sampler, engines::paramsOf);
     laneTap(p.ui, lane);
     page(p, app::Key::PartK);
 }
 constexpr int kBankKnob = 0, kCategoryKnob = 1, kScrollKnob = 4;
 void scrollList(Panel& p, int n) { sweep(p, kScrollKnob, n); }
-// from one end of the folders to the other, and back
 void turnCategory(Panel& p, int n) { sweep(p, kCategoryKnob, n); }
-// CATEGORY at ALL, so every sample is asked for its role
 void oneRole(Panel& p) {
     sampleSounds(p);
     for (int i = 0; i < kSweep; ++i) p.ui.turn(kCategoryKnob, -1);
@@ -636,13 +624,12 @@ constexpr Part kSampleLists[] = {
     {"SOUNDS, CATEGORIES", 36, sampleSounds, turnCategory, 300},
     {"SOUNDS, ONE ROLE", 36, oneRole, roles, 100},
 };
-// ---- the sockets cabled into each other. The settings are this run's alone: a timed run writes no CABLES.TXT, and the
-// board restarts after it
+// The sockets cabled into each other. The settings last this run only: it writes no CABLES.TXT.
 void pulsesOut(Panel& p, uint8_t rate) {   // a place in wires::kRate
     p.tp.wires.set(app::Wire::RateIn, rate);
     p.tp.wires.set(app::Wire::RateOut, rate);
 }
-void tenLanes(Panel& p) {   // a hit a beat each, one after another, on a channel of its own
+void tenLanes(Panel& p) {
     stop(p);
     load(p, app::kEmptyRow);
     everyLane(p);
@@ -676,17 +663,16 @@ constexpr Part kUnplugged[] = {
          play(p);
      }},
 };
-// ---- the eighth knobs, each kind over the dearest Starter, then together
 constexpr int kNewSecs = 15;
 void strips(Panel& p, bool cutOnly) {
     for (app::Sound& s : p.pj.sounds) {
-        s.colour[engines::colour::LOW_CUT] = 120;   // Hz, then tenths of a dB and percent
+        s.colour[engines::colour::LOW_CUT] = 120;   // Hz; below: tenths of a dB, percent
         if (cutOnly) continue;
         s.colour[engines::colour::TILT] = 20;
         s.colour[engines::colour::WIDTH] = 150;
     }
 }
-void mixOwn(Panel& p) {   // a stage each: EQ, FILTER, COMP and PUMP
+void mixOwn(Panel& p) {
     int16_t(&v)[app::kPunchValues] = p.pj.fx.punch;
     v[app::kPunchModel] = 0;   // FILTER
     // 64 is their middle
@@ -712,7 +698,7 @@ void goldMovers(Panel& p) {
     }
 }
 void kite(Panel& p) { song(p, "KITE SEASON"); }
-void loopIn(Panel& p) {   // the samples every firmware has: which kit is on the card doesn't matter
+void loopIn(Panel& p) {   // the built-in samples, so the card's kit doesn't matter
     stop(p);
     for (int l = 0; l < cap::kLanes; ++l) {
         app::Sound& s = p.pj.sounds[l];
@@ -726,7 +712,7 @@ void loopIn(Panel& p) {   // the samples every firmware has: which kit is on the
     app::refreshIdle(p.pj);
     play(p);
 }
-void struck(Panel& p, core::UnitId id, int from) {   // its knobs from `from` on at three quarters
+void struck(Panel& p, core::UnitId id, int from) {
     stop(p);
     const engines::EngineDesc* d = engines::find(id);
     for (app::Sound& s : p.pj.sounds) {
@@ -755,7 +741,7 @@ constexpr Part kNewKnobs[] = {
      [](Panel& p) {
          strips(p, false);
          mixOwn(p);
-     }},   // the movers are on
+     }},   // the movers are still on
     {"LOOP IN, EVERY LANE", kNewSecs,
      [](Panel& p) {
          kite(p);
@@ -769,22 +755,22 @@ constexpr Part kNewKnobs[] = {
     {"STRING, STRUCK AGAIN, BOXED", kNewSecs, [](Panel& p) { struck(p, core::unit::String, engines::string::BOUNCE); }},
     {"FM, HELD AND BENT", kNewSecs, [](Panel& p) { struck(p, core::unit::Fm, engines::fm::IDX_HOLD); }},
 };
-// ---- songs saved and loaded while one plays. A press has its pass to itself: the row is found in the steps before it
+// Songs saved and loaded while one plays. A press has a pass to itself: the row is found in an earlier step
 constexpr int kRowKnob = 4;
-constexpr int kSaveEvery = 6;   // seconds: the page and the row in the first, the press in the fourth
+constexpr int kSaveEvery = 6;
 void toRow(Panel& p, int row) {
     page(p, app::Key::File);
     for (int n = 0; n < app::kFactoryProjects + app::kCardSlots && p.ui.slot() != row; ++n)
         p.ui.turn(kRowKnob, p.ui.slot() < row ? 1 : -1);
 }
-// in step `at`, and once more in the next where the panel asks: at once is a bounce to it
+// in step `at`, and again in the next if the panel asks: sooner counts as a bounce
 void press(Panel& p, int n, int at, bool save) {
     if (n % kSaveEvery != at && !(n % kSaveEvery == at + 1 && p.ui.asking())) return;
     if (save) shiftTap(p.ui, app::Key::Ok);
     else tap(p.ui, app::Key::Ok);
     play(p);
 }
-// the list ends at the first empty slot, and EXPORT is after it: never past that one
+// never past the first empty slot: EXPORT is after it
 void saveInto(Panel& p, int n, int slot) {
     if (n % kSaveEvery == 0) toRow(p, slot);
     press(p, n, kSaveEvery / 2, true);
@@ -793,7 +779,6 @@ void loadTwo(Panel& p, int n, int a, int b) {
     if (n % kSaveEvery == 0) toRow(p, n / kSaveEvery % 2 ? b : a);
     press(p, n, kSaveEvery / 2, false);
 }
-// A knob turned, then the other song loaded: the changes are kept beside the first one's slot, and come back with it.
 void leaveChanged(Panel& p, int n) {
     if (n % kSaveEvery == 0) {
         page(p, app::Key::Flt1);
@@ -802,7 +787,7 @@ void leaveChanged(Panel& p, int n) {
     if (n % kSaveEvery == 1) toRow(p, n / kSaveEvery % 2);
     press(p, n, kSaveEvery - 2, false);
 }
-// A Starter gets a note on STEP, then a slot's song is loaded: the Starter takes the first free slot.
+// The Starter takes the first free slot.
 void leaveWritten(Panel& p, int n) {
     const int at = n % (2 * kSaveEvery);
     if (at < kSaveEvery) loadTwo(p, at, starterRow("KITE SEASON"), 0);

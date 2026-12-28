@@ -6,10 +6,9 @@
 #include "app/Binding.h"
 #include "app/Cell.h"
 
-// One mode's behaviour on the panel; a new mode is a controller and a line in Ui::controller(). It owns only its own
-// view state and reaches everything else through the Panel& it is built over (app/Panel.h), never Ui. False from a call
-// means "not mine": Ui then goes on to its shared switch, for what more than one mode uses. A knob that only turns a
-// number is a field row (Binding.h).
+// One mode's behaviour on the panel; a new one is a controller and a row in FOLLY_MODES (app/PanelState.h). It reaches
+// everything through Panel (app/Panel.h), never Ui. False from a call means "not mine": Ui's shared switch goes on. A
+// knob that only turns a number is a field row (Binding.h).
 namespace app {
 
 class Panel;
@@ -19,10 +18,10 @@ class ModeController {
    public:
     virtual ~ModeController() {}
 
-    // `out` arrives with every knob B::None: set the ones this mode has now. Ui remaps the sample knobs on top.
+    // Every knob arrives as B::None: set those this mode has now.
     virtual void bindings(Bind out[8]) const = 0;
 
-    // True: `c` is filled; Ui adds the corner tag after.
+    // True: `c` is filled; Ui adds the corner tag.
     virtual bool describe(const Bind& b, int i, Cell& c) const {
         (void)b;
         (void)i;
@@ -30,14 +29,14 @@ class ModeController {
         return false;
     }
 
-    // A turn of `d` detents. True: done.
+    // `d` detents. True: done.
     virtual bool apply(const Bind& b, int d) {
         (void)b;
         (void)d;
         return false;
     }
 
-    // Where a knob's value sits between its limits (Ui::knobPlace). False also when it has no place now.
+    // Its value and limits (Ui::knobPlace). False also when it has no place now.
     virtual bool place(const Bind& b, int& value, int& lo, int& hi) const {
         (void)b;
         (void)value;
@@ -46,9 +45,9 @@ class ModeController {
         return false;
     }
 
-    // clicks: a knob that takes only which way it is turned: a click worth several is that many of them (Ui::stepped).
-    // gap: how far apart its values sit on its travel, 0..1 (Ui::knobPlace's `stop`), where its cell has a bar or
-    // `place` does not say it.
+    // clicks: the knob only takes a direction, so a click worth several is sent that many times (Ui::stepped). gap: how
+    // far apart its values sit on its travel, 0..1 (Ui::knobPlace's `stop`), for a cell with a bar or where `place`
+    // does not say it.
     virtual bool clicks(const Bind& b) const {
         (void)b;
         return false;
@@ -59,32 +58,32 @@ class ModeController {
         return false;
     }
 
-    // The value bar 0..1 without building the cell. It must return what describe() puts on c.bar. < 0: no bar, or not
-    // this controller's knob.
+    // The value bar 0..1 without building the cell: must be what describe() puts on c.bar. < 0: no bar, or not this
+    // controller's knob.
     virtual float bar(const Bind& b) const {
         (void)b;
         return -1.0f;
     }
-    // Where on that bar a moved knob sounds now, 0..1. < 0: nothing moves it.
+    // Where on that bar a moved knob sounds now. < 0: nothing moves it.
     virtual float live(const Bind& b) const {
         (void)b;
         return -1.0f;
     }
 
-    // Asked before Ui's own handling. True: done. False: Ui does what the key does everywhere.
+    // Asked before Ui's own handling. True: done.
     virtual bool key(Key k) {
         (void)k;
         return false;
     }
 
-    // The number of the project this knob turns (Ui::knobOf: CLEAR, a controller, a mover). Null: none. A MODEL or a
-    // setup value app/SongMoves.h's knobAt names.
+    // The number of the project this knob turns (Ui::knobOf: CLEAR, a controller, a mover). Null: none. Which of them a
+    // song or a controller may have, app/SongMoves.h knobAt says.
     virtual const void* value(const Bind& b) const {
         (void)b;
         return nullptr;
     }
 
-    // All turns of the knobs with the same number are one step of UNDO, however long between them. 0: not so.
+    // Turns of knobs with the same number are one step of UNDO, however long between them. 0: not so.
     virtual uint32_t visit(const Bind& b) const {
         (void)b;
         return 0;

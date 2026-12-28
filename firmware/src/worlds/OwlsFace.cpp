@@ -1,8 +1,8 @@
 // The Owls' face: a hay barn at dusk. The owl in the door has the colour of the lane the World hears, the four on the
 // beam those of the lanes they play on. A mouse sits with whoever plays next.
-//   TURN     how far along the beam they sit      WAIT   the evening in the door
-//   MANNERS  wings out, at ease, or tall and thin   AWAKE  whose eyes are open
-//   MISCHIEF wings up: it answers in another's way
+//   TURN      how far along the beam they sit        WAIT   the evening in the door
+//   MANNERS   wings out, at ease, or tall and thin   AWAKE  whose eyes are open
+//   MISCHIEF  wings up: it answers in another's way
 // The barn is the backdrop, the owls its cast sheet (tools/art/owls.py).
 #include <string.h>
 
@@ -18,7 +18,7 @@ namespace {
 
 constexpr int kPx = gfx::Canvas::kPageArt;
 constexpr uint32_t kBreathWhite = 0xfff6de, kPale = 0xf8ecd8, kStarBlue = 0x807888;
-constexpr int kBeam = 106;   // art pixels, as in tools/art/owls.py
+constexpr int kBeam = 106;   // art pixels (tools/art/owls.py)
 constexpr int kDoorX = 29, kDoorY = 36, kDoorW = 80, kDoorH = kBeam - kDoorY, kYouX = 72;
 constexpr int kSits[] = {130, 146, 165, 186}, kApart[kChannels] = {0, 35, 69, 103};
 constexpr int kFirstStop = 16, kStopWide = 32;   // the middles of a knob's settings
@@ -58,8 +58,8 @@ constexpr Pose kOwl[kChannels][kLooks] = {
      {80, 103, 44, 41, 22, 34},
      {124, 103, 18, 41, 9, 34}},
 };
-constexpr int kBarnLeftX = 294, kBarnAsleepX = 278, kBarnAsleepY = 54;   // BARN's two windows that don't fit a byte
-// looking out, looking at them, singing
+constexpr int kBarnLeftX = 294, kBarnAsleepX = 278, kBarnAsleepY = 54;   // they don't fit a byte
+// looking out, at them, singing
 constexpr gfx::Figure kYou[] = {{226, 54, 26, 45}, {252, 54, 26, 45}, {114, 54, 28, 48}};
 constexpr int kYouFeet[][2] = {{13, 38}, {13, 38}, {14, 41}};
 // its two strides, and sitting
@@ -98,7 +98,7 @@ uint32_t skyAt(int i, int q) {
     return q % kStopWide ? gfx::mix(kHour[h][i], kHour[h + 1][i], q % kStopWide * 256 / kStopWide) : kHour[h][i];
 }
 void evening(gfx::Canvas& c, const FaceIn& in, int q) {
-    q -= q % kEighth;   // eight pictures from one hour to the next
+    q -= q % kEighth;
     if (in.still && q) {
         gEvening = *in.still;
         for (uint16_t& p : gEvening.pal)
@@ -107,7 +107,7 @@ void evening(gfx::Canvas& c, const FaceIn& in, int q) {
                     p = gfx::rgb565(skyAt(i, q));
                     break;
                 }
-        gEvening.hash ^= (uint32_t)q * 0x01000193u;   // a new hash, so it is seen as another picture
+        gEvening.hash ^= (uint32_t)q * 0x01000193u;   // so it is seen as another picture
         c.picture(kDoorX * kPx, kDoorY * kPx, kDoorW, kDoorH, gEvening, kDoorX, kDoorY, kPx);
     }
     constexpr int kFirstStar = kStopWide * 14 / 10, kNextStar = kStopWide / 8;
@@ -117,8 +117,8 @@ void evening(gfx::Canvas& c, const FaceIn& in, int q) {
     if (!in.cast) return;
     const int y = between(kMoonY, q) / kPx, h = kHill - y < kMoon.h ? kHill - y : kMoon.h;
     c.figure(kMoonX * kPx, y * kPx, kMoon.w, h, *in.cast, kMoon.x, kMoon.y, 0, 0);
-    for (int r = kTreesFrom; r < y + h; ++r) {   // the tree in front of it
-        const int wide = (r - kTreesFrom + 1) / 3;   // how a tree widens
+    for (int r = kTreesFrom; r < y + h; ++r) {
+        const int wide = (r - kTreesFrom + 1) / 3;
         c.fill(kMoonX * kPx, r * kPx, (wide + 1) * kPx, kPx, skyAt(kSkies - 1, q));
     }
 }
@@ -133,14 +133,13 @@ void breath(gfx::Canvas& c, const FaceIn& in, int x, int y, int age, uint32_t co
              f.y, gfx::mix(col, kBreathWhite, 64), gfx::mix(col, kBreathWhite, 176), right ? gfx::Canvas::kMirror : 0);
 }
 
-// The hits an owl has still to sing
 int toSay(const State& s, int owl) {
     int n = 0;
     for (const uint8_t b : s.todo[owl]) n += __builtin_popcount(b);
     return n;
 }
 
-}   // namespace
+}
 
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     const State& s = *static_cast<const State*>(in.st);
@@ -190,7 +189,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
             const Pose& p = kOwl[i][look[i]];
             gfx::Figure f = {p.x, p.y, p.w, p.h};
             int fx = p.fx, fy = p.fy;
-            if (!p.w) {   // BARN's two past a byte
+            if (!p.w) {
                 f = look[i] == kLeft ? gfx::Figure{kBarnLeftX, 1, 24, 49}
                                      : gfx::Figure{kBarnAsleepX, kBarnAsleepY, 26, 43};
                 fx = f.w / 2;
@@ -200,18 +199,16 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
                            col = look[i] == kAsleep && on ? part(own, 128) : own;
             c.figure(x0 + (kApart[i] - fx) * kPx, (kBeam - fy) * kPx, f.w, f.h, *in.cast, f.x, f.y, col, lit(col));
         }
-    // The mouse shows whose turn it is and how much is left; it sits with you until you play.
+    // The mouse shows whose turn it is and how much is left.
     constexpr int kFrom = (kYouX + 20) * kPx, kStride = 5 * kPx, kStrides = 2;
     const int far = x0 - 20 * kPx - kFrom, home = in.rest < kRestTicks ? kRestTicks - in.rest : 0,
-              // stopped, it comes home
-        gone = (answers     ? 2 * turn - at
-                    : yours ? at
-                            : 0) *
+              gone = (answers     ? 2 * turn - at
+                          : yours ? at
+                                  : 0) *
         far / turn * home / kRestTicks;
     const gfx::Figure& m = kMouse[gone || (yours && !in.rest) ? gone / kStride % kStrides : kStrides];
     c.figure(kFrom + gone - m.w * kPx / 2, (kBeam + 1 - m.h) * kPx, m.w, m.h, *in.cast, m.x, m.y, mine, lit(mine),
              answers || in.rest ? gfx::Canvas::kMirror : 0);
-    // A strong hit leaves as breath, toward the one it is for.
     constexpr int kBreathY = 48, kLittleY = 60, kYouY = 56, kLoudHit = 100;
     if (yours && s.n[s.at] && s.n[s.at] <= kMost && (s.hit[s.at][s.n[s.at] - 1] & 127) >= kLoudHit)
         breath(c, in, kYouX * kPx, kYouY, s.heard + in.rest, mine, true);

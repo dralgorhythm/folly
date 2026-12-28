@@ -23,7 +23,6 @@ constexpr int kCatW = 32, kCatH = 36, kCatsAt = 106, kCatEach = 34, kCatDown = 3
 enum Ink : uint8_t { CLEAR, SK0, SK1, SK2, SUN, M0, M1, G0, G1, G2, F0, F1, F2, F3, VEST, INK, kInks };
 static_assert(kInks == kBackdropColours, "the game has a colour for each");
 
-// BITS: by hand, so that Fern stands off the sky and the ground in each
 constexpr uint32_t kColours[kSteps][kInks] = {
     {0, 0x3c3c78, 0x7c5c9c, 0xe89c88, 0xffe0a0, 0x504880, 0x6c5c98, 0x1c4048, 0x2c6450, 0x6c9c58, 0xb04c1c, 0xe07c30,
      0xf8bc6c, 0x702c1c, 0x38b0a4, 0x18101c},
@@ -63,6 +62,13 @@ struct Sheet {
         uint8_t& b = px[(y + 1) * kHalf + (x >> 1)];
         b = (uint8_t)(x & 1 ? (b & 15) | c << 4 : (b & 240) | c);
     }
+    // rows [from, to) of a column: `ink(y)`
+    template <class Ink>
+    void column(int x, int from, int to, Ink ink) const {
+        uint8_t* b = px + (from + 1) * kHalf + (x >> 1);
+        const int up = (x & 1) * 4, keep = 240 >> up;
+        for (int y = from; y < to; ++y, b += kHalf) *b = (uint8_t)((*b & keep) | ink(y) << up);
+    }
 };
 SheetRoom gSheet((size_t)Sheet::kHalf*(kSH + 1));
 // a nibble
@@ -74,41 +80,46 @@ void game(const Sheet& to, const Backdrop& cast, const int8_t* tops, uint32_t sc
           bool plain) {
     // petals across, or one block
     const int off = (int)(scroll % (uint32_t)size), petal = size > 2 ? size : 2, petals = size < 4 ? 3 : 1;
-    const int mid = petals / 2 * petal;
+    const int mid = petals / 2 * petal, grass = size > 3 ? size : 3, deep = 2 * size > 14 ? 2 * size : 14;
+    const uint8_t* skies[kSH];   // the sky's row for each
+    for (int y = 0; y < kSH; ++y) {
+        int sy = y / size * size + size / 2;
+        for (const int seam : kSeams)
+            if (plain && sy > seam - 3 && sy <= seam) sy = seam - 3;
+        skies[y] = cast.stored(1 + (sy < kSH ? sy : kSH - 1));
+    }
+    const auto topAt = [&](int at) {
+        return nearest((float)tops[at < 0 ? 0 : at < kSW ? at : kSW - 1] / (float)size) * size;
+    };
     for (int x = x0; x < x1; ++x) {
-        const int bx = (x + off) / size * size - off, in = bx + size / 2;
-        const auto topAt = [&](int at) {
-            return nearest((float)tops[at < 0 ? 0 : at < kSW ? at : kSW - 1] / (float)size) * size;
-        };
-        const int top = topAt(in);
-        const int sx = x / size * size + size / 2, sky = 1, c = (int)(((uint32_t)x + scroll) % (uint32_t)kEach),
+        const int bx = (x + off) / size * size - off, all = topAt(bx + size / 2), top = all < kSH ? all : kSH;
+        const int block = x / size * size + size / 2, sx = block < kSW ? block : kSW - 1,
+                  c = (int)(((uint32_t)x + scroll) % (uint32_t)kEach),
                   tuft = (int)(((uint32_t)(bx + size) + scroll) % 46u);
-        const int stands = c < petals * petal ? topAt(x - c + petals * petal / 2) : top;
-        for (int y = 0; y < kSH; ++y) {
-            uint8_t ink;
-            if (y >= top) {
-                ink = y < top + (size > 3 ? size : 3) ? G2 : y >= top + (2 * size > 14 ? 2 * size : 14) ? G0 : G1;
-                if (ink == G1 && size < 4 && tuft > 3 && tuft < 20 && y >= top + 4 && (y - top) % 4 < 2) ink = G0;
-            } else {
-                const int up = stands - y;
-                if (up > petal && up <= petal * (1 + petals) && c < petals * petal)
-                    ink = petals > 1 && c >= mid && c < mid + petal && up > 2 * petal && up <= 3 * petal ? F1 : SUN;
-                else if (up <= petal && c >= mid && c < mid + petal) ink = G2;
-                else {
-                    int sy = y / size * size + size / 2;
-                    for (const int seam : kSeams)
-                        if (plain && sy > seam - 3 && sy <= seam) sy = seam - 3;
-                    ink = inkAt(cast, sx < kSW ? sx : kSW - 1, sky + (sy < kSH ? sy : kSH - 1));
-                }
-            }
-            to.put(x, y, ink);
+        const int byte = sx >> 1, nibble = (sx & 1) * 4;
+        to.column(x, 0, top, [&](int y) { return skies[y][byte] >> nibble & 15; });
+        if (c < petals * petal) {   // a flower stands before it
+            const int stands = topAt(x - c + petals * petal / 2);
+            const auto part = [&](int over, int up, int ink) {   // petals over the ground
+                const int from = stands - up * petal, below = over ? stands - over * petal : top;
+                to.column(x, from > 0 ? from : 0, below < top ? below : top, [&](int) { return ink; });
+            };
+            const bool inside = c >= mid && c < mid + petal;
+            if (inside) part(0, 1, G2);
+            part(1, 1 + petals, SUN);
+            if (petals > 1 && inside) part(2, 3, F1);
         }
+        const int green = top + grass < kSH ? top + grass : kSH, dark = top + deep < kSH ? top + deep : kSH;
+        const bool tufts = size < 4 && tuft > 3 && tuft < 20;
+        to.column(x, top, green, [&](int) { return G2; });
+        to.column(x, green, dark, [&](int y) { return tufts && y >= top + 4 && (y - top) % 4 < 2 ? G0 : G1; });
+        to.column(x, green > dark ? green : dark, kSH, [&](int) { return G0; });
     }
 }
 void fern(const Sheet& to, const Backdrop& cast, int pose, int foot, int x0, int x1, int size) {
     const Figure& f = kFern[pose];
     for (int by = 0; by < f.h; by += size)
-        for (int bx = 0; bx < f.w; bx += size) {   // from her feet up, each the colour most of it has
+        for (int bx = 0; bx < f.w; bx += size) {
             if (kFernX + bx >= x1 || kFernX + bx + size <= x0) continue;
             uint8_t n[kInks] = {};
             int on = 0;
@@ -148,8 +159,7 @@ void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& he
     go(s.lean, to.lean);
     go(s.grain, to.grain);
 
-    // the ground: the lane's loudness comes in at the right, and rises under what has just come in, so a hit is a hill
-    // and not a wall
+    // the lane's loudness comes in at the right, and the ground rises under what has just come in: a hit is a hill
     float db = -90.0f;
     for (int i = 0; i < 2 * Heard::kSpan; ++i) db = fmaxf(db, heard.now(i));
     s.whole = opened ? -30.0f : fmaxf(fmaxf(db, s.whole - 0.02f * frames), -44.0f);
@@ -183,7 +193,6 @@ void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& he
         const float top = 88.0f - 34.0f * (float)sum * (1.0f / (255.0f * (2 * kReach + 1)));
         tops[x] = (int8_t)nearest(top + (float)(kSH - 5 - top) * s.cut);
     }
-    // Fern: she jumps on a hit once she is down
     if (s.jump <= 0.0f && moves.past[0] < 90u && moves.running) s.rises = 3.1f;
     s.jump += s.rises * frames;
     s.rises -= 0.72f * frames;
@@ -193,7 +202,6 @@ void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& he
     const int ground = nearest((float)under * (1.0f / 30.0f)) + 3, foot = ground - nearest(s.jump),
               pose = (int)(moves.runMs / 100u % 4u);
 
-    // the crushed part from the left, the next size of block over it from the left again, then the clean part
     const Sheet sheet{px};
     const int wet = nearest((float)kSW * s.wet);
     if (cast) {
@@ -213,7 +221,6 @@ void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& he
     const float step = s.coarse * (float)(kSteps - 1) * 0.9999f;
     const int k = (int)step;
     for (int i = 0; i < kInks; ++i) {
-        // while there are colours enough, her vest is the lane's
         const auto own = [&](int row) { return i == VEST && row < 4 ? lane : kColours[row][i]; };
         uint32_t c = mix(own(k + 1), own(k), nearest(255.0f * (step - (float)k)));
         c = mix(0x54486c, c, nearest(100.0f * s.dull));   // TONE
@@ -230,34 +237,36 @@ void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& he
     gCrushed.h = kSH + 1;
     gCrushed.art = kPx;
     gCrushed.live = true;
-    ++gCrushed.hash;   // another picture
-    // DRIVE: light runs to the right out of the sun, the clouds and the flowers
+    ++gCrushed.hash;
+    // DRIVE: light runs to the right out of whatever is bright
     if (const int runs = nearest(26.0f * s.drive)) {
         constexpr int kRows = 5, kMid = 2;   // the row at hand and two on each side, as they were
         uint8_t* const was = gColumns.pick;
         const auto rowOf = [&](int y) { return was + (y + kRows) % kRows * kSW; };
         const auto keep = [&](int y) {
-            for (int x = 0; x < kSW; ++x) rowOf(y)[x] = y < kSH && x < wet ? inkAt(gCrushed, x, y + 1) : (uint8_t)CLEAR;
+            uint8_t* const row = rowOf(y);
+            memset(row, CLEAR, kSW);
+            if (y >= kSH) return;
+            const uint8_t* const from = px + (y + 1) * Sheet::kHalf;
+            for (int x = 0; x < wet; ++x) row[x] = (uint8_t)(from[x >> 1] >> ((x & 1) * 4) & 15);
         };
         memset(was, CLEAR, (size_t)kRows * kSW);
         for (int y = 0; y < kMid; ++y) keep(y);
         for (int y = 0; y < kSH; ++y) {
             keep(y + kMid);
             const uint8_t* const row = rowOf(y);
-            const auto burns = [&](int at, int x) {
-                const uint8_t c = rowOf(at)[x];
-                return c == SUN || (c == SK2 && y < kSeams[0]);
-            };
+            const uint8_t cloud = y < kSeams[0] ? SK2 : SUN;
+            const auto burns = [cloud](uint8_t c) { return c == SUN || c == cloud; };
             int wide = 0, tail = 0, left = 0;
             for (int x = 0; x < wet; ++x) {
-                if (burns(y, x)) {
+                if (burns(row[x])) {
                     ++wide;
                     continue;
                 }
                 if (wide) {
                     int in = 0;
                     const int from = x - 1 - wide / 2;
-                    while (in < kMid && burns(y - in - 1, from) && burns(y + in + 1, from)) ++in;
+                    while (in < kMid && burns(rowOf(y - in - 1)[from]) && burns(rowOf(y + in + 1)[from])) ++in;
                     tail = left = (runs < wide ? runs : wide) * (in + 1) / (kMid + 1);
                     wide = 0;
                 }
@@ -271,7 +280,6 @@ void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& he
             }
         }
     }
-    // COMPAND: a hit brings snow into the dark parts
     if (const uint32_t many = (uint32_t)nearest(76.0f * s.grain * (0.2f + 0.8f * s.loud))) {
         uint32_t dice = moves.runMs / 90u * 2654435761u + 1u;   // Knuth's
         for (int y = 0; y < kSH; ++y)
@@ -289,7 +297,7 @@ void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& he
             const int by = nearest(kTips * s.lean * ((float)x * (2.0f / (float)(kSW - 1)) - 1.0f));
             if (!by) continue;
             for (int y = 0; y < kSH; ++y) was[y] = inkAt(gCrushed, x, y + 1);
-            for (int y = 0; y < kSH; ++y) sheet.put(x, y, was[y - by < 0 ? 0 : y - by < kSH ? y - by : kSH - 1]);
+            sheet.column(x, 0, kSH, [&](int y) { return was[y - by < 0 ? 0 : y - by < kSH ? y - by : kSH - 1]; });
         }
     }
     static constexpr struct {
@@ -299,7 +307,7 @@ void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& he
         for (int x = 0; x < c.in; ++x)
             for (int y = c.down; y < kSH; y += kSH - 1 - 2 * c.down)
                 sheet.put(x, y, CLEAR), sheet.put(kSW - 1 - x, y, CLEAR);
-    // the sheet's keys (gfx/Cast.h): see-through, and the two a figure is given: they get their own colours again
+    // the sheet's keys (gfx/Cast.h): see-through, and the two a figure is given
     px[0] = CLEAR | VEST << 4;
     px[1] = SUN | CLEAR << 4;
     uint16_t was[kInks];
@@ -319,7 +327,7 @@ void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& he
             cv.figure((kSX + wet) * kPx, kSY * kPx, kSW - wet, kSH, gClean, wet, 1, full(gClean.pal[VEST]),
                       full(gClean.pal[SUN]));
     }
-    if (wet > 0 && wet < kSW)   // where the two meet, a soft bar
+    if (wet > 0 && wet < kSW)
         for (int i = 3; i > 0; --i) {
             const int x0 = wet - 2 * i > 0 ? wet - 2 * i : 0, x1 = wet + 2 * i < kSW ? wet + 2 * i : kSW;
             cv.fill((kSX + x0) * kPx, (kSY + 3) * kPx, (x1 - x0) * kPx, (kSH - 6) * kPx, 0xe6d6dc, 60);
@@ -345,7 +353,7 @@ void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& he
     for (const auto& knob : kKnobs) {
         const float turn = (-225.0f + 270.0f * (&knob == kKnobs ? s.coarse : s.rate)) * (kPi / 180.0f), cx = cosf(turn),
                     sy = sinf(turn);
-        for (int i = 0; i < 6; ++i)   // its mark
+        for (int i = 0; i < 6; ++i)
             cv.fill(nearest(((float)knob.x + (1.2f + 0.8f * (float)i) * cx) * kPx) - kPx,
                     nearest(((float)knob.y + (1.2f + 0.8f * (float)i) * sy) * kPx) - kPx, 2 * kPx, 2 * kPx, 0x1a1216);
     }

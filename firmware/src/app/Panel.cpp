@@ -19,8 +19,8 @@
 namespace app {
 
 void Panel::flip(int i) {
-    const AudioHold hold(engine_);   // up to a lane of steps at once
-    if (lane().under == SRC_EUCLID) say(Toast::LaneOnSteps, ps.sel + 1);   // what it dealt is steps now
+    const AudioHold hold(engine_);
+    if (lane().under == SRC_EUCLID) say(Toast::LaneOnSteps, ps.sel + 1);
     flipStep(pj_, pattern(), ps.sel, i);
 }
 
@@ -33,15 +33,14 @@ int Panel::curLaneIndex() const { return ps.sel; }
 
 bool Panel::laneHasContent(int ln) const {
     if (lanePlaysOn(pj_, pattern(), ln)) return true;
-    // steps under a sound this build lacks are there to take, though silent
+    // taken though silent: this build may lack the sound
     for (int i = 0; i < pattern().lanes[ln].len; ++i)
         if (stepOn(step(ln, i))) return true;
     return false;
 }
 
-// Where a lane starts after a change of instrument: at its role's loudness in the mix.
 constexpr int kSamplerStartLoud = 18;   // COLOUR LOUD: the middle of the sample packs' (content/kits/card.json)
-// 0.1 dB, from the packs' level of a role (tools/sample_pack.py LEVELS) to the role's level in a song
+// 0.1 dB, from the packs' level of a role (tools/sample_pack.py LEVELS) to its level in a song
 // (content/engines/presets.json "targets").
 static int samplerStartTrim(uint8_t role) {
     switch ((Role)role) {
@@ -59,7 +58,6 @@ static int samplerStartTrim(uint8_t role) {
     }
 }
 
-// The card's first sample made for `role`, else its first.
 static int startSample(const SampleLib& lib, uint8_t role) {
     for (int i = 0; role && i < lib.count; ++i)
         if (lib.items[i].role == role && !lib.items[i].bad) return i;
@@ -77,7 +75,7 @@ void Panel::startOf(Sound& s, UnitId engine) const {
         const uint8_t own = sample < samples().count ? samples().items[sample].role : 0;
         if (isSoundRole(own)) s.role = own;
         else if (roleDesc(s.role).autoFollow != Follow::Free) s.role = 0;   // a card with no sample for the lane's role
-        s.trim = (int16_t)samplerStartTrim(s.role);   // the old one matched the old sound
+        s.trim = (int16_t)samplerStartTrim(s.role);
         s.colour[engines::colour::LOUD] = kSamplerStartLoud;
     } else engineStart(engine, s.role, s.params, s.trim, s.colour[engines::colour::LOUD]);
     s.voices = (uint8_t)clampi(s.voices, 1, lim::voicesMax(sampler));
@@ -142,7 +140,6 @@ bool Panel::takePhrase(int ln, const Phrase& ph) {
         return false;
     LaneHead& h = pattern().lanes[ln];
     h.phrase = ph.id;
-    // a lane on its own steps keeps their length
     (heardFrom(h) == SRC_PHRASE ? h.len : h.lenAway) = (uint8_t)clampi(ph.len, 1, kLenMax);
     h.rotate = (uint8_t)(ph.len ? h.rotate % ph.len : 0);
     return true;
@@ -161,7 +158,7 @@ void Panel::emptyLane(Ground& g, int ln) {
         s.vel = 100;
         s.gate = h.gate;
         s.prob = 100;
-        s.energy = packEnergy(0, cap::kRanks - 1, 1);   // plays at every Energy, one hit; as makeGround's
+        s.energy = packEnergy(0, cap::kRanks - 1, 1);   // every Energy, one hit; as makeGround's
     }
     clearLaneLocks(g, ln);
 }
@@ -184,7 +181,7 @@ int Panel::lockKeyFor(int page, int param) const {
             : param == 1  ? kLockColour + engines::colour::REVERB
                           : -1;
     const int rk = page * kParamsPerPage + param;
-    if (app::rtFxLock((uint8_t)rk)) return kLockFx + (rk - app::kRtFxLock);   // an effect parameter (app::kFxLocks)
+    if (app::rtFxLock((uint8_t)rk)) return kLockFx + (rk - app::kRtFxLock);
     if (page >= PG_COUNT) return -1;
     if (isSamplerPart(curSound())) {
         const int li = lanePageIndex(page);
@@ -228,7 +225,7 @@ bool Panel::putStepEx(int ln, int i, const StepEx& e) {
     bool ok = true;
     for (int k = 0; k < kLockSteps; ++k) {
         const uint8_t key = lockKeyOfStep((LockStep)k);
-        if (!v[k]) removeLock(g, pos, key);   // 0 is no extra: not held in the pool
+        if (!v[k]) removeLock(g, pos, key);   // 0 is not held in the pool
         else if (lockValue(g, pos, key, -1) != v[k] && !setLock(g, pos, key, v[k])) ok = false;
     }
     return ok;
@@ -255,8 +252,6 @@ void Panel::sampleKnobTurned(int lane, int page, int param) {
 }
 int Panel::paramMin(int page, int param) const { return pageDef(page).p[param].min; }
 
-// ---- the sample knobs
-
 Panel::Pick Panel::pickAt(int lane, int step) const {
     Pick p;
     p.lane = lane;
@@ -274,7 +269,7 @@ Panel::Pick Panel::pickAt(int lane, int step) const {
 Panel::Pick Panel::pickFor(int knob) const {
     if (knob == PickStep) return pickAt(ps.sel, ps.cursor);
     if (knob == PickLane) return pickAt(ps.sel, -1);
-    if (lockOpen()) return pickAt(ps.lockLane, ps.lockIdx);   // the SAMPLE page, with a step's lock open
+    if (lockOpen()) return pickAt(ps.lockLane, ps.lockIdx);
     return pickAt(curLaneIndex(), -1);
 }
 
@@ -298,7 +293,7 @@ bool Panel::setLaneSample(int li, int sample) {
     const auto oneShot = [this](int i) { return i >= 0 && i < lib_.count && lib_.items[i].role != 0; };
     {
         const AudioHold hold(engine_);
-        if (!isSamplerPart(li)) return false;   // (a landing put another engine here: these are not its values)
+        if (!isSamplerPart(li)) return false;   // a landing put another engine here
         audio::sounds::Pages* pg = audio::sounds::pagesOf(pj_.sounds[li]);
         int16_t &v = pg[lanePageIndex(PG_SMP)][0], &mode = pg[lanePageIndex(PG_SLC)][SLC_MODE];
         // a hit or a note where a loop ran: the lane's steps play it
@@ -326,10 +321,10 @@ void Panel::giveRole(int li, uint8_t role) {
 void Panel::sampleGivesRole(int li, int was) {
     const auto roleOf = [this](int i) { return i >= 0 && i < lib_.count ? lib_.items[i].role : (uint8_t)0; };
     const AudioHold hold(engine_);
-    if (!isSamplerPart(li)) return;   // (as in setLaneSample)
+    if (!isSamplerPart(li)) return;
     const uint8_t has = pj_.sounds[li].role, own = roleOf(laneSample(li));
     if (isSoundRole(own)) giveRole(li, own);
-    // after another with none, the role is one a hand gave
+    // with no sample before, the role is one a hand gave
     else if (roleDesc(has).autoFollow != Follow::Free && (was < 0 || roleOf(was))) giveRole(li, 0);
 }
 

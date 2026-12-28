@@ -1,12 +1,12 @@
 #pragma once
 #include <stdint.h>
 
-// Which piece of the main loop makes a key wait. A board session's part line names the longest pass while the song
-// played, and the piece that took most of it (`pass_ms_max`, `pass_in`, docs/BOARD_TESTING.md). Session builds only.
+// Which piece of the main loop makes a key wait: the longest pass while the song played, and the piece that took most
+// of it (docs/BOARD_TESTING.md). Session builds only.
 namespace board {
 
 struct PassLog {
-    // the pages it began and ended on (app::Place), the last key or knob before its end
+    // the pages it began and ended on (app::Place), the last key or knob
     struct Pass {
         uint32_t ms = 0, pieceMs = 0;
         const char* piece = "none";
@@ -14,7 +14,7 @@ struct PassLog {
     };
     Pass worst;
 
-    void begins(uint32_t now, bool playing, int page, int control) {   // the one before is over
+    void begins(uint32_t now, bool playing, int page, int control) {   // ends the pass before
         now_.ms = now - from_;
         now_.to = page;
         now_.control = control;
@@ -24,14 +24,14 @@ struct PassLog {
         from_ = last_ = now;
         counts_ = playing;
     }
-    void did(const char* piece, uint32_t now) {   // `piece` ends here: it began where the last one ended
+    void did(const char* piece, uint32_t now) {   // it began where the last one ended
         if (now - last_ > now_.pieceMs) {
             now_.pieceMs = now - last_;
             now_.piece = piece;
         }
         last_ = now;
     }
-    void leaveOut() { counts_ = false; }   // the session's own work, nobody's wait
+    void leaveOut() { counts_ = false; }   // the session's own work
 
    private:
     Pass now_;

@@ -7,7 +7,7 @@
 
 namespace gfx::page {
 
-// EXPORT: a Ground, or the song, to files. The picture is what they will hold, a column per step (or per few).
+// EXPORT: a Ground, or the song, to files, drawn as they will hold it, a column per step (or per few).
 namespace {
 
 struct ExportCols {
@@ -55,7 +55,7 @@ ExportCols exportCols(const Project& pj, int song) {
 
 constexpr int kExX = 32, kExW = 896, kExY = 140, kExH = 220;
 
-// `done`: how far the export is, in thousandths of the whole (all of it when none runs).
+// `done`: thousandths of the whole (all of it when no export runs).
 void drawExportCols(Canvas& cv, const ExportCols& c, int kind, int done) {
     constexpr uint32_t kBand = kStepOff;
     constexpr int kWait = 70, kGap = 2;   // kWait: the alpha of what waits to be written
@@ -91,7 +91,7 @@ void drawExportCols(Canvas& cv, const ExportCols& c, int kind, int done) {
     for (int li = 0; li < cap::kLanes; ++li) {
         if (!(c.lanes >> li & 1)) continue;
         const int y = top + r * rowH, my = y + rowH / 2;
-        const int mine = stems ? done * lanes - r * 1000 : done;   // the stems are written one after the other
+        const int mine = stems ? done * lanes - r * 1000 : done;
         ++r;
         if (stems) cv.fill(kExX, y, kExW, rowH - 3, kBand, 255, 3);
         if (c.itself >> li & 1)
@@ -220,7 +220,6 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
                                        " deletes"};
     static const char* const kOver[] = {"", GLYPH_SHIFT " + " GLYPH_OK,
                                         " saves over it" GLYPH_DOT "on an empty row it keeps both"};
-    // a save here is the end of the one on the card
     const bool over = ui.unsaved() && ui.slot() >= 0 && ui.rowLoaded(ui.slot());
     const int nRuns = over ? 3 : ui.slot() < 0 ? 7 : 9;
     Run runs[9];
@@ -258,7 +257,7 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
             p.left = p.has && si.left;
             p.kind.add("SLOT ").num(i + 1);
             if (p.has) {
-                p.name.add(ui.rowLoaded(i) ? ui.project().name : si.name);   // the loaded song's as it is being typed
+                p.name.add(ui.rowLoaded(i) ? ui.project().name : si.name);
                 p.line.num(si.usedPatterns)
                     .add(si.usedPatterns == 1 ? " Ground" : " Grounds")
                     .add(GLYPH_DOT)
@@ -281,11 +280,11 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
     const bool loaded = ui.rowLoaded(sel);
     constexpr int kTurnSteps = 8;
     constexpr int kTapeW = 460, kTapeH = 192, kTapeX = (kWidth - kTapeW) / 2, kTapeY = 134;
-    const float back = f.tp.playing && f.tp.shownPass ? 1.0f : 0.0f;   // every second pass of the Ground winds it back
+    const float back = f.tp.playing && f.tp.shownPass ? 1.0f : 0.0f;
     drawTape(cv, kTapeX, kTapeY, kTapeW, kTapeH, cur.col, cur.kind.c_str(), cur.name.c_str(), cur.line.c_str(),
              cur.lineC, !cur.has, loaded ? fabsf(back - f.tp.through(kTurnSteps)) : 0.0f,
              loaded ? scenes::nearest((float)kGoesOver * fabsf(back - f.tp.through(f.tp.groundSteps))) : 0);
-    if (ui.nameCursor() >= 0 && cur.has) {   // the place CHARACTER turns, past the name's end too
+    if (ui.nameCursor() >= 0 && cur.has) {
         Str<24> upTo;
         for (int k = 0; k < ui.nameCursor(); ++k) upTo.ch(k < cur.name.size() ? cur.name.c_str()[k] : ' ');
         const char at[2] = {ui.nameCursor() < cur.name.size() ? cur.name.c_str()[ui.nameCursor()] : 'M', 0};

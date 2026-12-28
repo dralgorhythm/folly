@@ -1,7 +1,7 @@
 #ifndef __AUDIO_SOUNDS_H
 #define __AUDIO_SOUNDS_H
 
-// What the instrument side (audio/, app/CostBridge, fx/ wiring) reads of a project's sounds.
+// What audio/, app/CostBridge and the fx/ wiring read of a project's sounds.
 #include <stdint.h>
 
 #include <math.h>
@@ -14,9 +14,8 @@ namespace sounds {
 
 using app::Project;
 using app::SoundId;
-using Pages = int16_t[app::kParamsPerPage];   // eight values
+using Pages = int16_t[app::kParamsPerPage];
 
-// A sound's values, as the resolver compares and the patch maker reads them.
 using Table = app::Sound;
 inline const Table* tables(const Project& pj) { return pj.sounds; }
 inline const Pages* pagesOf(const Table& t) { return reinterpret_cast<const Pages*>(t.params); }
@@ -32,8 +31,7 @@ inline Pages* synthPages(Project& pj, SoundId s) { return pagesOf(pj.sounds[s]);
 inline int voices(const Project& pj, SoundId s) { return pj.sounds[s].voices; }
 inline void setVoices(Project& pj, SoundId s, int n) { pj.sounds[s].voices = (uint8_t)n; }
 inline int priority(const Project& pj, SoundId s) { return pj.sounds[s].priority; }
-// LEVEL in 0.1 dB to a gain: 0 dB is exactly 1, so a sound at rest is unchanged.
-// the floor is off, as in COLOUR
+// LEVEL in 0.1 dB to a gain: 0 dB is exactly 1, the floor is off, as in COLOUR
 inline float levelOf(int db10) { return db10 == 0 ? 1.0f : db10 <= -600 ? 0.0f : powf(10.0f, (float)db10 / 200.0f); }
 // with the sound's trim (Sound::trim), which never turns it off
 inline float levelOf(int db10, int trim) {

@@ -12,7 +12,7 @@ html:root{
   --bg:var(--paper); --panel:#fff; --panel2:var(--tint); --fg:var(--ink); --muted:var(--soft); --accent:var(--red); --a:#3c7d5b; --b:#a97a1c; --c:var(--red);
   color-scheme:light;
 }
-*{box-sizing:border-box;font-variant-numeric:lining-nums!important}   /* (Rosario's own numerals hang, and a 1 reads as an i. Every `font:` would bring them back) */
+*,::before,::after,::marker{box-sizing:border-box;font-variant-numeric:lining-nums!important}   /* (Rosario's own numerals hang, and a 1 reads as an i. Every `font:` would bring them back) */
 [hidden]{display:none!important}
 html{height:auto;-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:12px}
 html:has(body.tool){height:100%}
@@ -22,12 +22,12 @@ a{color:var(--blue);text-underline-offset:3px} a:hover{color:var(--ink)}
 a:focus-visible,button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:3px;border-radius:6px}
 h1,h2,h3,h4{font-family:var(--hand);font-weight:400;margin:0;line-height:1.08}
 h1{font-size:52px} h2{font-size:38px} h3{font-size:27px} h4{font-size:22px}
-p{margin:0 0 12px} p:last-child{margin-bottom:0}
+p,li{text-wrap:pretty} p{margin:0 0 12px} p:last-child{margin-bottom:0}
 kbd{font:inherit}
 .skip{position:absolute;left:-999px;top:0;z-index:40;background:var(--ink);color:var(--paper);padding:4px 10px} .skip:focus{left:0}
 
 /* the top of every page */
-.menubar{display:flex;align-items:center;gap:0 22px;background:none;border:0;max-width:1080px;margin:0 auto;padding:8px 20px 0;font:400 19px/1 var(--hand)}
+.menubar{display:flex;align-items:center;gap:0 22px;background:none;border:0;max-width:1080px;margin:0 auto;padding:8px 20px 0 28px;font:400 19px/1 var(--hand)}
 body.site .menubar{width:100%}
 .menubar a{display:grid;align-items:center;min-height:44px;color:var(--ink);text-decoration:none}
 .menubar .logo{font-size:30px}
@@ -35,7 +35,7 @@ body.site .menubar{width:100%}
 .menubar nav a:hover{text-decoration:underline}
 .menubar nav a[aria-current=page]{text-decoration:underline;text-decoration-color:var(--red);text-decoration-thickness:2.5px;text-underline-offset:5px}
 
-.in,.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+.in,.wrap{max-width:1080px;margin:0 auto;padding:0 20px 0 28px}   /* (the start page draws a line in the margin: every page has its left edge) */
 .wrap{padding-bottom:56px}
 .heading{margin:26px 0 18px}
 
@@ -45,14 +45,14 @@ a.btn:hover,button.btn:hover{background:var(--tint);color:var(--ink);border-colo
 .btn.go,a.btn.go,button.btn.go{background:var(--ink);color:var(--paper)}
 a.btn.go:hover,button.btn.go:hover{background:var(--blue);border-color:var(--blue);color:#fff}
 .btn:disabled{opacity:.5;cursor:default}
-.btns{display:flex;flex-wrap:wrap;gap:0 4px;margin:0}
+.btns{display:flex;flex-wrap:wrap;gap:0 4px;margin:0 0 18px}
 
 /* a part of the install page */
 .box{max-width:42em;margin:0 0 34px}
 .box-head{font-size:27px;margin:0 0 8px}
-.box.warn{background:var(--sun);max-width:none;margin-left:-20px;margin-right:-20px;padding:20px}
+.box.warn{background:var(--sun);max-width:none;margin-left:-28px;margin-right:-20px;padding:20px 20px 20px 28px}
 .box.warn>*{max-width:42em}
-.put{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 18px;max-width:640px;margin:20px 0 8px} .put figure{margin:0} .put svg{display:block;width:100%;height:auto} .put text{font-family:var(--hand);fill:currentColor} .put figcaption{font:400 18px/1.15 var(--hand);text-align:center;padding-top:6px}
+.put{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 18px;max-width:640px;margin:20px 0 24px} .put figure{margin:0} .put svg{display:block;width:100%;height:auto} .put text{font-family:var(--hand);fill:currentColor} .put figcaption{font:400 18px/1.15 var(--hand);text-align:center;padding-top:6px}
 .steps{margin:0 0 12px;padding-left:26px}
 .steps li{margin:0 0 8px;padding-left:4px;overflow-wrap:anywhere}
 .steps li::marker{font-weight:600;color:var(--red)}
@@ -64,10 +64,7 @@ body.tool .menubar{flex:none;max-width:none}
 body.tool main{flex:1;min-height:0;display:flex}
 body.tool #panelKeysHelp,body.tool #panelHint{font:400 16px/24px var(--read);color:var(--ink);flex:none}
 body.tool #toast{background:var(--ink);color:var(--paper);border:0;border-radius:var(--edge);font:400 17px/24px var(--read)}
-body.tool .strip .kept{display:flex;flex-wrap:wrap;gap:4px 14px;margin-left:auto}
-.kept button{font:inherit;color:inherit;background:none;border:0;padding:4px 0;min-height:32px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.kept button:disabled{display:none}
-.wide-note{display:none;background:var(--sun);padding:10px 20px}
+.wide-note{background:var(--sun);padding:10px 20px}
 /* the panel fits the height it has, or the ten keys under it are off the screen on a short laptop or a phone on its side */
 @media (min-width:1001px),(orientation:landscape){
   body.tool #panelWrap{container-type:size}
@@ -75,7 +72,7 @@ body.tool .strip .kept{display:flex;flex-wrap:wrap;gap:4px 14px;margin-left:auto
 }
 @media (max-width:640px){
   h1{font-size:44px}
-  .menubar{padding:6px 20px 0;gap:0;font-size:calc(18px*var(--k,1))}
+  .menubar{padding:6px 20px 0 28px;gap:0;font-size:calc(18px*var(--k,1))}
   .menubar .logo{display:none}
   .menubar nav{flex:1;justify-content:space-between;gap:0}
 }
@@ -83,4 +80,4 @@ body.tool .strip .kept{display:flex;flex-wrap:wrap;gap:4px 14px;margin-left:auto
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
 }
-@media (max-width:350px){ body.site .menubar,.guide .menubar{font-size:calc(15px*var(--k,1));padding-left:16px;padding-right:16px} }
+@media (max-width:350px){ body.site .menubar,.guide .menubar{font-size:calc(15px*var(--k,1));padding-right:16px} }

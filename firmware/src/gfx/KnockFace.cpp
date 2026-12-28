@@ -30,7 +30,7 @@ struct Spot {
 struct Pane {
     int16_t x, y, w, h;
 };
-// In the picture's own pixels: a new painting changes this and the lights, no more. The light's road, the rings and the
+// In the picture's own pixels: a new painting changes only this and kLights. The light's road, the rings and the
 // jetty's boards run to column `far.x`.
 struct Shore {
     int16_t horizon = 88, boards = 142;   // the water's far row, and the jetty's first
@@ -47,7 +47,6 @@ struct Shore {
     Stand boathouse{207, 84, kBoathouse}, drum{134, 137, kDrum}, you{106, 107, kYou}, fern{164, 110, kFern};
 };
 constexpr Shore kShore;
-// Our shore's lights in the order they come on.
 enum class Lit : uint8_t { Lamp, Window, Fire, Firefly, Star };
 struct ShoreLight {
     int16_t x, y;
@@ -75,7 +74,7 @@ struct Beat {
 constexpr Beat kKnock[] = {{80, Struck},    {120, Rising},  {200, Lifted},
                            {260, Lowering}, {330, Lifting}, {400, Settling}};
 
-// noinline: each is called from many places, and the scene must stay small.
+// noinline: called from many places
 __attribute__((noinline)) int nearest(float v) { return scenes::nearest(v); }
 __attribute__((noinline)) float clamp1(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 
@@ -103,7 +102,6 @@ void road(Canvas& cv, float a, float t) {
             kRoad, a * (0.95f - d * 0.006f));
     }
 }
-// Smaller and slower with the distance, and there when the answer comes.
 void ring(Canvas& cv, uint32_t ageMs) {
     // from 50 rows off the horizon to 3: e^-2.8134 of it
     constexpr float kCrossMs = 2400.0f, kNear = 50.0f, kShrink = 2.8134f;
@@ -116,7 +114,7 @@ void ring(Canvas& cv, uint32_t ageMs) {
         const float t = (float)r / ((float)h + 0.5f);
         return t * t < 1.0f ? w * sqrtf(1.0f - t * t) : 0.0f;
     };
-    for (int row = -h; row <= h; ++row) {   // each edge reaches in to where the row beyond it ends
+    for (int row = -h; row <= h; ++row) {
         const float y = (float)kShore.horizon + d + (float)row, out = half(row), in = half(row + (row < 0 ? -1 : 1)),
                     e = out - in > 1.0f ? out - in : 1.0f;
         if (y >= (float)kShore.boards) return;
@@ -135,7 +133,7 @@ void quiet(Canvas& cv, float t) {
         }
     glints(cv, kShore.glint, Shore::kShimmers, t, 104, 0xc47888, 0x4c68a0);
 }
-// `fresh`: 1 as it comes on, 0 a second later; only a new one has a wide halo.
+// `fresh`: 1 as it comes on, 0 a second later.
 void light(Canvas& cv, const ShoreLight& l, float fresh, float t, float i) {
     // rest: the small halo it keeps
     static constexpr struct {
@@ -164,12 +162,11 @@ void light(Canvas& cv, const ShoreLight& l, float fresh, float t, float i) {
     if (l.kind == Lit::Fire)
         box(cv, x + 0.5f + 0.7f * sinf(t * 7.0f), y - 1.5f + 0.5f * sinf(t * 9.0f), 1.5f, 2.0f, 0xffe898);
 }
-// Its light on the boards ends where the boards do.
 void lantern(Canvas& cv, float us, float lamp) {
     glow(cv, kShore.lamp.x, kShore.lamp.y, 17.0f + 5.0f * us, 0.5f * lamp);
     pane(cv, kShore.lampPane, 1.8f * lamp);
     constexpr int kRows = 11, kReach = 34;
-    constexpr float kEdge = 58.0f / 54.0f;   // columns the jetty's left side goes out for each row it comes nearer
+    constexpr float kEdge = 58.0f / 54.0f;
     for (int row = 0; row < kRows; ++row) {
         const float y = (float)(kShore.boards + row), v = (y - 150.0f) / ((float)kReach * 0.3f),
                     half = (float)kReach * sqrtf(clamp1(1.0f - v * v)),
@@ -229,7 +226,7 @@ void drawKnock(Canvas& cv, const KnockScene& s) {
           {kShore.you.x, kShore.you.y, {kYou.x, (int16_t)(kYou.y + (k < Between ? 0 : kYouBetween)), kYou.w, kYou.h}},
           (k < Between ? k : k - Between) * kYouStep);
     stand(cv, s.cast, kShore.drum, ago < 130 ? kDrumStep : 0);
-    const uint32_t heard = ago < s.farMs ? ago : s.farMs;   // Fern wags for either of you
+    const uint32_t heard = ago < s.farMs ? ago : s.farMs;
     const float wag =
         heard < 2600 ? (1.0f - (float)heard / 2600.0f) * (0.5f - 0.5f * cosf((float)heard * 0.0132f)) : 0.0f;
     stand(cv, s.cast, kShore.fern,
@@ -237,7 +234,7 @@ void drawKnock(Canvas& cv, const KnockScene& s) {
     say(cv, "KNOCK BACK", s.words);
 }
 
-// Which light is whose, in the order of app::kFindRows.
+// In the order of app::kFindRows.
 constexpr uint8_t kLightOf[kShoreLights] = {7,  0,  1,  2,  3,  4,  5,  6,  11, 10, 15, 8,  9,  12, 13, 14,
                                             17, 18, 19, 20, 16, 21, 22, 23, 27, 28, 29, 24, 30, 25, 31, 26};
 constexpr bool eachOnce() {
@@ -259,7 +256,7 @@ void drawShore(Canvas& cv, const ShoreScene& s) {
         if (i != s.picked) continue;
         glow(cv, (float)l.x + 0.5f * (float)(l.w - 1), (float)l.y + 0.5f * (float)(l.h - 1), 7.0f,
              0.3f + 0.1f * sinf(t * 2.0f), kPicked);
-        for (const int edge : {-2, 1}) {   // a pixel clear of it all round
+        for (const int edge : {-2, 1}) {
             box(cv, (float)l.x - 1.0f, (float)(l.y + (edge < 0 ? edge : l.h + edge)), (float)l.w + 2.0f, 1.0f, kPicked);
             box(cv, (float)(l.x + (edge < 0 ? edge : l.w + edge)), (float)l.y - 1.0f, 1.0f, (float)l.h + 2.0f, kPicked);
         }
@@ -274,7 +271,7 @@ namespace {
 constexpr Stand kThem{104, 107, {4, 4, 44, 42}}, kArm{96, 107, {4, 50, 24, 42}}, kBox{134, 137, {190, 8, 14, 9}},
     kMilo{162, 117, {4, 140, 24, 27}}, kTiny{190, 117, {108, 140, 24, 27}};
 constexpr Stand kPanes{287, 65, {287, 4, 22, 46}}, kThrown{196, 144, {196, 144, 116, 36}};
-// on its way up, then from side to side
+// up, then from side to side
 constexpr int kArmStep = 24, kArmRow = 44, kArmsARow = 13, kRaises = 8, kSwings = 17, kCatStep = 26, kTurned = 1;
 constexpr Pane kYouTwo[] = {{148, 88, 1, 1}, {152, 88, 1, 1}};
 constexpr struct {
@@ -289,7 +286,6 @@ constexpr struct {
                {21, 58, Lit::Window},  {23, 58, Lit::Window},  {25, 58, Lit::Window},  {112, 30, Lit::Star},
                {72, 40, Lit::Star},    {84, 24, Lit::Star},    {230, 22, Lit::Star},   {12, 40, Lit::Star}};
 static_assert(sizeof(kAcross) / sizeof(kAcross[0]) == kShoreLights, "every light of the shore, from here too");
-// the sheet's keys, in these
 void lay(Canvas& cv, const Backdrop* cast, const Stand& s, uint32_t c, uint32_t lit, float a) {
     if (cast)
         cv.figure(s.x * P, s.y * P, s.at.w, s.at.h, *cast, s.at.x, s.at.y, c, lit, 0, nearest(255.0f * clamp1(a)));
@@ -314,10 +310,9 @@ void drawPorch(Canvas& cv, const PorchScene& s) {
             box(cv, l.x, l.y - 1, 1, 3, 0xb4c0e0, a);
         } else if (l.y > 81 && turn > -0.4f) box(cv, l.x, kShore.horizon + 2 + i % 3, 1, 1, kRoad, 0.6f);
     }
-    // never out, and as bright as you play
     const float you = scenes::struckFor((float)s.yoursMs * 0.7f), on = 0.32f + 0.68f * you;
     road(cv, on, t);
-    for (int y = kShore.horizon + 3; y < kShore.boards; ++y)   // also while nobody plays
+    for (int y = kShore.horizon + 3; y < kShore.boards; ++y)
         if (const float g = sinf((float)y * 2.4f - t * 1.7f) - 0.4f; g > 0.0f)
             box(cv, (float)kShore.far.x - 1.0f - (float)(y - kShore.horizon) * 0.03f, (float)y,
                 3.0f + (float)(y - kShore.horizon) * 0.06f, 1.0f, 0xffe8b0, g * 0.55f);
@@ -329,7 +324,6 @@ void drawPorch(Canvas& cv, const PorchScene& s) {
     const int raise = nearest(up * (float)kRaises),
               side = nearest((float)(kSwings - 1) * (0.5f - 0.5f * cosf(clamp1((w - kUpMs) / kWaveMs) * 6.0f * kPi)));
     const int arm = raise < kRaises ? raise : kRaises + side;
-    // for each of their hits; warm while they wave
     const float them = scenes::struckFor((float)s.theirsMs * 0.7f), warm = them > 0.5f * up ? them : 0.5f * up;
     lay(cv, s.cast, kPanes, 0xffd890, 0xffd890, warm);
     lay(cv, s.cast, kThrown, 0xffb868, 0xffc880, 0.16f + 0.3f * warm);
@@ -359,11 +353,9 @@ constexpr uint32_t kSailMs = 9000;
 constexpr Spot kMoored[] = {{131, 97}, {171, 95}, {116, 102}, {186, 100}, {142, 93}, {161, 101}, {141, 105}, {151, 96}};
 static_assert(sizeof(kMoored) / sizeof(kMoored[0]) == app::kThankCount, "a place for each boat");
 
-// The same shape at every size.
 void boat(Canvas& cv, uint32_t ageMs, const Spot& to, float t, float i) {
     constexpr uint32_t kPaper = 0xf4e8d0, kFold = 0xb0a0b4, kKeel = 0x7c7498;
     constexpr float kFromX = 155.0f, kFromRows = 51.0f, kEase = 3.2f;
-    // 1 at the jetty, 0 at rest
     const float u = ageMs < kSailMs ? (float)ageMs / (float)kSailMs : 1.0f, e = expf(-kEase),
                 left = (expf(-kEase * u) - e) / (1.0f - e);
     const float end = (float)(to.y - kShore.horizon), d = end + (kFromRows - end) * left,
@@ -397,7 +389,6 @@ void boat(Canvas& cv, uint32_t ageMs, const Spot& to, float t, float i) {
     }
 }
 
-// for Folly itself
 void thanks(Canvas& cv, const app::Thank& k, float a01) {
     constexpr int kLs = 15, kPad = 18, kTop = 70, kPlate = 62, kCentre = kWidth / 2;
     const int a = nearest(255.0f * clamp1(a01));
@@ -426,7 +417,7 @@ void drawThanks(Canvas& cv, const ThanksScene& s) {
         all &= ms != ThanksScene::kAshore;
         if (ms < went) went = ms;
     }
-    if (all && went > kSailMs) {   // every one is there, and they have seen them
+    if (all && went > kSailMs) {
         const float on = clamp1((float)(went - kSailMs) / 900.0f);
         glow(cv, kShore.far.x, kShore.far.y, 13.0f, 0.5f * on);
         pane(cv, kShore.farPane, on);
@@ -461,7 +452,7 @@ void drawFarLamp(Canvas& cv, const Backdrop* scene, int lit) {
         if (l.halo < kNear)
             art::disc(cv, nearest(x * (float)P), nearest(y * (float)P), nearest(l.halo * (float)P), kGlow,
                       nearest(72.0f * a));
-        else glow(cv, x - 0.5f, y - 0.5f, l.halo, 0.6f * a);   // it takes a pixel, and lights from its middle
+        else glow(cv, x - 0.5f, y - 0.5f, l.halo, 0.6f * a);
         pane(cv, l.window, a);
         for (const Pane& b : l.before)
             if (b.w) pane(cv, b, 0.7f * a);

@@ -8,7 +8,7 @@ namespace board {
 Dimmer dimmer;
 
 static const char* const kFile = "LIGHT.TXT";
-// low in the driver's range: what the light puts on the supply is then hardest to hear
+// low in the driver's range, where its noise on the supply is hardest to hear
 constexpr uint32_t kWaveHz = 250, kTicks = 1000;
 constexpr uint32_t kRestMs = 800;   // as Ui::kKeepMs
 
@@ -31,7 +31,7 @@ void Dimmer::backlight(bool on) {
         TIM23->CR1 &= ~TIM_CR1_CEN;
         return;
     }
-    TIM23->CCR3 = (uint32_t)permille;   // preloaded: a turn of the knob takes at the next wave
+    TIM23->CCR3 = (uint32_t)permille;   // preloaded: taken at the next wave
     if (TIM23->CR1 & TIM_CR1_CEN) return;
     // APB1's timers run at twice its clock (its prescaler is not 1). System_Initialize clocks the timer.
     TIM23->PSC = HAL_RCC_GetPCLK1Freq() * 2u / (kWaveHz * kTicks) - 1u;
@@ -62,7 +62,7 @@ void Dimmer::load() {
 void Dimmer::keep(uint32_t now, bool busy) {
     // signed: a knob turned in this pass is later than `now`
     if (!due_ || busy || (int32_t)(now - setAt_) < (int32_t)kRestMs) return;
-    // one try: a card that takes no writes says so at the next save, and the setting holds until the power goes
+    // one try: a card that takes no writes says so at the next save
     due_ = false;
     app::Str<app::Brightness::kText> t;
     now_.print(t);

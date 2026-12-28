@@ -8,6 +8,7 @@
 #include <memory>
 #include <vector>
 
+#include "../core/Check.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
@@ -15,17 +16,6 @@
 #include "worlds/World.h"
 
 using namespace app;
-static int checks = 0, fails = 0;
-#define CHECK(c, ...) \
-    do { \
-        ++checks; \
-        if (!(c)) { \
-            ++fails; \
-            printf("FAIL "); \
-            printf(__VA_ARGS__); \
-            printf("\n"); \
-        } \
-    } while (0)
 
 namespace {
 // in steps; 6.98 and 15.96 are a little before a beat, as at a zero crossing
@@ -288,6 +278,5 @@ int main() {
     ownStarts();
     wholeBreaks();
     atHome();
-    printf("ride_break: %d checks, %d failed\n", checks, fails);
-    return fails ? 1 : 0;
+    return done();
 }

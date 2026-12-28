@@ -1,6 +1,6 @@
 // A voice stolen from a shared pool must not stop dead: that clicks. At the steal the pool renders its next kFrames,
-// ramped to silence, and the part that lost it plays them from its next render on. Each pool keeps cap::kStealFades of
-// these; with all playing, a further steal does stop dead.
+// ramped to silence, and the part that lost it plays them from its next render on. With all of a pool's
+// cap::kStealFades playing, a further steal does stop dead.
 #pragma once
 
 #include "core/capacity/Voices.h"
@@ -16,7 +16,7 @@ class StealFades {
     void clear() {
         for (Fade& f : f_) f.owner = nullptr;
     }
-    // A zeroed fade for `owner`: add the voice's next kFrames into l/r, then call ramp(). nullptr: all busy.
+    // A zeroed fade for `owner`: add the voice's next kFrames into l/r, then call ramp(). Null: all busy.
     float* take(const Owner* owner, float*& r) {
         for (Fade& f : f_) {
             if (f.owner) continue;

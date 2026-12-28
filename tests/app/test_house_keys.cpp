@@ -1,20 +1,11 @@
 // What every key does on STEPS and NOTES (app/modes/StepHouse.cpp): stopped, following the music and away from it
+#include "../core/Check.h"
 #include "app/Slides.h"
 #include "ScreenStates.h"
 
 using namespace app;
 
 namespace {
-int fails = 0;
-#define CHECK(ok, ...) \
-    do { \
-        if (!(ok)) { \
-            printf("FAIL %d: ", __LINE__); \
-            printf(__VA_ARGS__); \
-            printf("\n"); \
-            ++fails; \
-        } \
-    } while (0)
 
 struct Hands : Rig {
     explicit Hands(int l = 0, int len = 64) {   // with every fourth step on, on STEPS
@@ -543,6 +534,5 @@ int main() {
     faces();
     lettingGo();
     corners();
-    if (!fails) printf("house keys: ok\n");
-    return fails != 0;
+    return done();
 }

@@ -36,7 +36,7 @@ float Surface::raw(float x, float off, float own) const {
         float d = x + kHitWide * 1.6f - (float)ago * kHitPace;
         if (ago > 4000) break;
         const float in = slice > 0.0f && ago < 180 ? (float)ago / 180.0f : 1.0f;
-        if (slice > 0.0f) d -= slice * floorf(d / slice + 0.5f);   // where it comes up and is not just there
+        if (slice > 0.0f) d -= slice * floorf(d / slice + 0.5f);   // at the slice's seam it fades in
         d /= kHitWide;
         if (d > -2.6f && d < 2.6f) up += in * kHitTall * expf(-d * d - (float)ago * 0.0011f);
     }
@@ -74,7 +74,6 @@ void Surface::shape(float off, float own) const {
         if (b != block) {
             block = b;
             float at = blocks > 0.0f ? mid + b * blocks : x;
-            // LOOP ERR: what meets at a seam does not fit
             at += 8.0f * sway + 70.0f * w.seam * (float)(((int)x / 240 & 1) * 2 - 1);
             held = worn(raw(at, off, own));
         }
@@ -88,8 +87,8 @@ void Surface::shape(float off, float own) const {
 
 void Surface::line(Canvas& cv, int thick, uint32_t ink, uint32_t fill, int alpha) const {
     int16_t* const ys = gColumns.a + left;
-    if (alpha) {   // in the lane's colour alone, for the ground under it may be any place's
-        // the feet hang from the tone at rest, a rung at a time, so that a hit sends few tiles again
+    if (alpha) {
+        // the feet hang from the tone at rest, a rung at a time: a hit sends few tiles again
         constexpr int kFalls[] = {4, 8, 12}, kRung = 3 * kStep;
         static constexpr int8_t kRays[] = {0, 1, 3, 2, 4, 2, 1, 0, 2, 3, 4, 3, 1, 2, 0, 2};
         int16_t *from = ys + kWidth / kStep, *foot = from + kWidth / kStep;   // a surface has a third of the columns
@@ -124,7 +123,7 @@ void Surface::strand(Canvas& cv, const FilterShape& s, float oct, float stray, u
     shape(34.0f * stray, 1.9f * stray);
     const int n = cols() * kStep;
     for (int i = 0; i < n; ++i) gColumns.a[i] = i % kStep ? gColumns.a[i - 1] : (int16_t)rowOf(gColumns.a[i]);
-    cv.curve(left, gColumns.a, n, kStep, ink);   // only the sound itself is soft: that costs
+    cv.curve(left, gColumns.a, n, kStep, ink);
 }
 
 void Surface::frayed(Canvas& cv, const FilterShape& s, float drift, uint32_t ink) const {

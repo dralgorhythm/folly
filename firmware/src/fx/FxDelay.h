@@ -6,8 +6,8 @@
 #include "fx/FxModels.h"
 #include "fx/FxUtil.h"
 
-// The delay slot: one MODEL at a time on one stereo ring at full rate, 100% wet out. SPREAD reads the right line
-// earlier by up to a quarter; MOD wobbles by up to 4 ms; TONE and HPF filter the loop.
+// The delay slot: one MODEL at a time on one stereo ring, 100% wet. SPREAD reads the right line earlier by up to a
+// quarter.
 namespace fx {
 
 class FxDelay {
@@ -18,7 +18,7 @@ class FxDelay {
     void prepare(float sampleRate);   // allocates: boot only
     // control rate. feedback 0..0.95, spread and mod 0..1
     void set(float timeMs, float feedback, float toneHz, float spread, float mod, float hpfHz, float returnLin);
-    // Control rate: the return dips, the new model starts on an empty line and CHARACTER goes to its default.
+    // Control rate: the return dips, the new model starts on an empty line, CHARACTER goes to its default.
     void setModel(int model);
     void setCharacter(float c01);
     int model() const { return model_; }
@@ -27,9 +27,9 @@ class FxDelay {
     void reset();   // main loop only: it writes the whole ring
     void wake();   // after idling: the read pointers go straight to the set time
 
-    // REVERSE: one side's two heads, in whole samples. How they stay apart: reverseStep in FxDelay.cpp.
+    // REVERSE: one side's two heads, in samples (reverseStep in FxDelay.cpp)
     struct RevSide {
-        int posA = 0, lenA = 0, posB = 0, lenB = 0;   // lenA 0: not started
+        int posA = 0, lenA = 0, posB = 0, lenB = 0;   // 0: not started
         float invA = 0.0f, invB = 0.0f;   // 1 / (len x fade)
     };
 
@@ -38,7 +38,7 @@ class FxDelay {
     void targets(float& tl, float& tr) const;
     void voiceCharacter();
     std::vector<int16_t> ringL_, ringR_;   // int16 (fx::store16): 2 s stereo in 512 KB of SDRAM
-    std::vector<float> apL_, apR_, psL_, psR_;   // psL_/psR_: PITCH's shifter lines
+    std::vector<float> apL_, apR_, psL_, psR_;   // psL_, psR_: PITCH's shifter lines
     int mask_ = 0, w_ = 0, apMask_ = 0, apW_ = 0, apLen_ = 0;
     float sr_ = 44100.0f, timeMs_ = 300.0f, spread_ = 0.0f, mod_ = 0.0f, fb_ = 0.4f, fbCur_ = 0.4f, phase_ = 0.0f,
           glideK_ = 0.0f;
@@ -52,12 +52,12 @@ class FxDelay {
     // LORES: the sample-and-hold, and the level its bits follow
     float holdPh_ = 0.0f, holdL_ = 0.0f, holdR_ = 0.0f, crushLvl_ = 0.0f;
     float fade_ = 0.5f;
-    float psStep_ = 0.0f, psPh_ = 0.0f;   // PITCH: the heads' move per sample, and where they are
+    float psStep_ = 0.0f, psPh_ = 0.0f;   // PITCH: the heads' move a sample, and where they are
     float psLast_ = 0.0f;
     int psW_ = 0;
     RevSide revL_, revR_;
     int model_ = DIGITAL, pending_ = DIGITAL;
-    int duck_ = 0;   // samples left of the dip around a model change
+    int duck_ = 0;   // samples left of a model change's dip
     // samples since the model changed, 0 once the ring is all its own: older ones read as silence
     int fresh_ = 0;
     void level() { ret_.set(return_ * kDelayModels[model_].level); }

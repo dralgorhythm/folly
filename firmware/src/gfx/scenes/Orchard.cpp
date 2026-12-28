@@ -5,7 +5,7 @@
 #include "gfx/scenes/EffectScenes.h"
 
 // STUTTER's place. The record is a sheet worked out for each picture: it remembers which beat was under the needle at
-// each of its kPlaces, and how loud each sixteenth of the last four bars was; the rest follows from the knobs now.
+// each of its kPlaces, and how loud each sixteenth of the last four bars was.
 namespace gfx::scenes {
 namespace {
 
@@ -51,7 +51,7 @@ static_assert(kInks == kBackdropColours, "the record's sheet has a colour for ea
 
 struct State {
     uint16_t beat[kPlaces];   // which beat lies here, 1/256 of one
-    uint8_t held[kPlaces];   // 0..255: how much of it is a catch's
+    uint8_t held[kPlaces];
     uint8_t loud[kSteps];   // 0..255, a sixteenth each
     float lamp[kLamps];
     float turned, nudge, perTurn, pace;   // turns, turns still to go by hand, beats a turn, turns a ms
@@ -74,7 +74,7 @@ float turnOf(float x, float y) {
     const float r = ay > ax ? 0.25f - a : a, h = x < 0.0f ? 0.5f - r : r;
     return y < 0.0f ? 1.0f - h : h;
 }
-// A petal, `u` 0..1 across it: opens quickly, closes slowly
+// `u` 0..1 across it: opens quickly, closes slowly
 float petal(float u, bool back) {
     const float p = back ? 1.0f - u : u;
     return sqrtf(fmaxf(sinf(kPi * p * (1.6f - 0.6f * p)), 0.0f));
@@ -89,11 +89,11 @@ float rateOf(int speed, float share) {
     }
 }
 
-// `tops`: how long the petals are at each place; `which`: whose place it is (1..). Played, a petal an eighth; in a
-// catch, one a slice. `sunk`: steps of colour FADE has taken, 0..2.
+// `tops`: how long the petals are at each place; `which`: whose place it is (1..). A petal is an eighth, in a catch a
+// slice. `sunk`: steps of colour FADE has taken, 0..2.
 void petals(const State& s, const Stutter& to, float tops[kPlaces + 1], uint8_t which[kPlaces], uint8_t sunk[kPlaces]) {
     uint8_t most[kBeats] = {};
-    int loudest = 110;   // a quiet lane's petals are as long as a loud one's
+    int loudest = 110;
     for (const uint8_t l : s.loud) loudest = l > loudest ? l : loudest;
     const float whole = 1.0f / (float)loudest;
     const int rounds = (int)((float)kBeats / to.every);
@@ -102,7 +102,6 @@ void petals(const State& s, const Stutter& to, float tops[kPlaces + 1], uint8_t 
         uint8_t& m = most[(int)(b / to.every) % rounds];
         if (in >= -0.01f && s.loud[i] > m) m = s.loud[i];
     }
-    // quicker than four pictures would be a comb
     const float slice = s.size * 60000.0f / to.bpm, deep = 0.22f + 0.78f * unit((slice - 90.0f) * (1.0f / 45.0f));
     for (int i = 0; i < kPlaces; ++i) {
         const float b = (float)s.beat[i] * (1.0f / 256.0f), two = 2.0f * b;
@@ -168,11 +167,10 @@ void press(const State& s, const Stutter& to, uint8_t* px) {
                     : now                                             ? NOW
                     : held                                            ? HELD
                                                                       : OPEN;
-            // a strip of tape round the edge where a catch is
             else if (d > 0.955f) ink = held ? (now ? NOW : HELD) : RIM;
             else ink = shine < 0.010f ? SHEEN : shine < 0.020f || (int)(d * 22.0f) % 3 == 0 ? GROOVE : DISC;
         }
-    // Each petal one solid shape: gaps and splinters of a pixel go.
+    // Gaps and splinters of a pixel go: each petal is one solid shape.
     const int cells = kSheetW * (kHigh - 1);
     for (int i = kSheetW; i < cells; ++i)
         if (!own[i] && inks[i] >= DISC && inks[i] <= SHEEN && inks[i] != RIM && own[i - kSheetW] && own[i + kSheetW])
@@ -191,7 +189,7 @@ void orchard(Canvas& cv, const Backdrop* cast, uint32_t key, uint32_t lane, uint
     State& s = gState;
     uint8_t* const sheet = gSheet.px();
     const bool opened = gWaves.key != key;
-    const float slow = to.bpm > 112.0f ? 16.0f : 8.0f;   // beats a turn: no more than the eye follows
+    const float slow = to.bpm > 112.0f ? 16.0f : 8.0f;
     if (opened) {
         gWaves.key = key;
         memset(&s, 0, sizeof s);
@@ -218,13 +216,12 @@ void orchard(Canvas& cv, const Backdrop* cast, uint32_t key, uint32_t lane, uint
     go(s.wet, to.wet, 0.6f);
     go(s.luck, to.luck, 0.6f);
 
-    // stopped, a catch goes on by itself
     const bool down = to.share > 0.0f;
     float gone = to.playing ? wrapped(to.beat - s.at, (float)kBeats) : 0.0f;
     if (gone > 2.0f) {
         s.at = to.beat;
         gone = 0.0f;
-    }   // PLAY, or another place in the song
+    }
     if (!to.playing && down && to.share > s.share) gone = (to.share - s.share) * to.length;
     const float was = s.at;
     s.at = wrapped(s.at + gone, (float)kBeats);
@@ -235,8 +232,7 @@ void orchard(Canvas& cv, const Backdrop* cast, uint32_t key, uint32_t lane, uint
     }
     const float most = 0.0085f * frames, hand = fmaxf(-most, fminf(most, s.nudge));
     s.nudge -= hand;
-    // the needle writes the beats where it has been, the hand's turn too, or what it skipped would stand there like a
-    // comb
+    // the needle writes the beats where it has been, the hand's turn too, or what it skipped would look like a comb
     const float turn = hand + gone / s.perTurn * (down ? rateOf(to.speed, to.share) : 1.0f);
     const int over = (int)(fabsf(turn) * (float)kPlaces) + 1;
     for (int i = 0; i <= over && gone > 0.0f; ++i) {
@@ -246,7 +242,6 @@ void orchard(Canvas& cv, const Backdrop* cast, uint32_t key, uint32_t lane, uint
     }
     s.turned += turn;
     if (to.playing) s.pace = turn / ms;
-    // a second and a half from its quickest
     else s.pace = fmaxf(fabsf(s.pace) - 1.6e-7f * ms, 0.0f) * (s.pace < 0.0f ? -1.0f : 1.0f), s.turned += s.pace * ms;
     if (gone > 0.0f || to.peakDb > -60.0f) {
         const int step = (int)(4.0f * s.at) % kSteps;
@@ -262,7 +257,7 @@ void orchard(Canvas& cv, const Backdrop* cast, uint32_t key, uint32_t lane, uint
     s.share = to.share;
     s.glow = down ? 1.0f : fmaxf(s.glow - ms * (1.0f / 500.0f), 0.0f);
     s.lit = to.turning ? 1.0f : fmaxf(s.lit - ms * (1.0f / 700.0f), 0.0f);
-    for (int i = 0; i < kPlaces; ++i) {   // a catch is where the knobs put it now
+    for (int i = 0; i < kPlaces; ++i) {
         const float b = (float)s.beat[i] * (1.0f / 256.0f), in = b - to.every * floorf(b / to.every);
         const int want = in >= to.every - s.length - 0.01f ? 255 : 0, step = opened ? 255 : nearest(70.0f * frames);
         s.held[i] = (uint8_t)(want > s.held[i] ? (s.held[i] + step < 255 ? s.held[i] + step : 255)
@@ -288,7 +283,7 @@ void orchard(Canvas& cv, const Backdrop* cast, uint32_t key, uint32_t lane, uint
     const float loud = unit((to.peakDb + 40.0f) * (1.0f / 30.0f));
     s.mouth += (loud - s.mouth) * part(loud > s.mouth ? 0.2f : 0.75f);
     for (int i = 0; i < 3; ++i) {
-        const int bright = nearest(6.0f * unit(1.6f * s.mouth - 0.3f * (float)(2 - i))) * 16;   // in sixths
+        const int bright = nearest(6.0f * unit(1.6f * s.mouth - 0.3f * (float)(2 - i))) * 16;
         if (bright)
             stands(kLight[i], (float)kMouthX - 0.5f * (float)kLight[i].w, (float)kMouthY - 0.5f * (float)kLight[i].h,
                    light, light, bright);
@@ -302,7 +297,6 @@ void orchard(Canvas& cv, const Backdrop* cast, uint32_t key, uint32_t lane, uint
     r.art = kPx;
     const uint32_t plain = mix(lane, 0x1e2234, 128), edge = mix(lane, 0x5c5c6c, 128);
     const float now = fmaxf(s.glow, s.lit) * s.wet, held = s.lit * s.wet;
-    // in eighths
     const auto bright = [](uint32_t to_, uint32_t from, float q) {
         return mix(to_, from, nearest(8.0f * q) * 255 / 8);
     };
@@ -325,15 +319,13 @@ void orchard(Canvas& cv, const Backdrop* cast, uint32_t key, uint32_t lane, uint
                                   bright(shine, edge, held),
                                   mix(plain, 0x1a1a24, 150)};
     r.live = true;
-    ++r.hash;   // another picture
+    ++r.hash;
     for (int i = 0; i < kInks; ++i) r.pal[i] = rgb565(inks[i]);
     cv.figure(kLeft * kPx, kTop * kPx, kSheetW, kHigh, r, 0, 1, bright(lane, plain, now), bright(shine, edge, now));
     stands(kArm, 198.0f, 94.0f, 0, 0);
 
-    // Tiny's paw is there in time for the next catch
     const float until = to.playing ? wrapped(to.every - to.length - s.at, to.every) * 60000.0f / to.bpm : 1e6f;
     const float rests = kAway + kDoubts * (1.0f - s.luck), reach = fminf(kFollowed * frames, kAway);
-    // a catch that will not come off: it gets half way
     const bool comes = down || until < 1.1f * rests / kFollowed * 33.4f, doubts = comes && !down && to.fails;
     s.away = comes       ? fmaxf(s.away - reach, fminf(doubts ? 0.5f * rests : 0.0f, s.away))
         : s.away > rests ? fmaxf(s.away - reach, rests)

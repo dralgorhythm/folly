@@ -5,12 +5,14 @@
 export const canRun = () => typeof WebAssembly === "object" && typeof AudioWorkletNode === "function";
 
 export function createEngine({ handlers }) {
-  let worker = null, port = null, ready = false, frameBusy = false;
+  let worker = null, port = null, ready = false, frameBusy = false, shown;
 
   function onMessage(m) {
     if (m.ev === "ready") ready = true;
-    if (m.ev === "frame") frameBusy = false;
     handlers[m.ev]?.(m);
+    if (m.ev !== "frame") return;
+    shown = m.px;   // (drawn by now: the worker gets it back to fill)
+    setTimeout(() => { frameBusy = false; }, 3 * m.took);   // the sound comes first: on a slow machine pictures get a quarter of the worker at most
   }
   // false when nothing can run here (see canRun), so the caller should say why rather than leave a dead panel
   function start() {
@@ -27,7 +29,7 @@ export function createEngine({ handlers }) {
     start,
     send: (m) => worker?.postMessage(m),
     // one frame of the panel at a time: a request waits for the answer to the one before
-    requestFrame() { if (!frameBusy) { frameBusy = true; worker.postMessage({ cmd: "frame" }); } },
+    requestFrame() { if (!frameBusy) { frameBusy = true; worker.postMessage({ cmd: "frame", px: shown }, shown ? [shown.buffer] : []); } },
     get ready() { return ready; },
     // the audio thread's end of the sound: taken once the audio runs
     takePort: () => port,

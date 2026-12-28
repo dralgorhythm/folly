@@ -13,12 +13,12 @@ struct Match {
         took += x * x;
         made += y * y;
     }
-    void step(int n, float least = 0.0f) {   // `least`: under this part of `in` (a tail) the gain stands
+    void step(int n, float least = 0.0f) {   // under `least` of `in` (a tail) the gain stands
         const float k = (float)n * 6.5e-5f, now = took * 4.0f / (float)n;
         in += k * (now - in);
         out += k * (made * 4.0f / (float)n - out);
         took = made = 0.0f;
-        if (in < 1e-6f || now < least * in) return;   // quiet: the next hit gets the last one's gain
+        if (in < 1e-6f || now < least * in) return;   // the next hit gets the last one's gain
         const float to = sqrtf(in / (out + 1e-7f));
         gain += k * (fmaxf(0.3f, fminf(to, 2.5f)) - gain);   // -10 to +8 dB
     }

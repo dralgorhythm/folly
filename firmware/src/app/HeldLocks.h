@@ -1,4 +1,4 @@
-// The steps' locks a choice takes away as it goes on (an effect, a lane's TYPE), so going back gives them back. The
+// The step locks a choice (an effect, a lane's TYPE) removes while the player scrolls, so going back restores them. The
 // panel has one: a page must be left before another chooses.
 #pragma once
 #include "app/Model.h"
@@ -9,7 +9,7 @@ namespace app {
 class HeldLocks {
    public:
     void clear() { n_ = 0; }
-    // Every lock that `lost` names, as `of`'s, replacing what was `of`'s. Returns how many.
+    // Stores every lock `lost` names as `of`'s, replacing `of`'s earlier ones. Returns how many.
     int keep(const Project& pj, LockLoss lost, int8_t of) {
         int n = 0;
         for (int i = 0; i < n_; ++i)
@@ -30,7 +30,7 @@ class HeldLocks {
         for (int i = 0; i < n_; ++i) {
             const Held& k = locks_[i];
             if (k.of != of) continue;
-            const AudioHold hold(engine);   // one at a time: a pattern full would hold it too long
+            const AudioHold hold(engine);   // one at a time: holding for a full pattern is too long
             all = setLock(pj.grounds[k.ground], k.lock.pos, k.lock.key, k.lock.value) && all;
         }
         return all;

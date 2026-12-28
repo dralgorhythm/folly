@@ -394,6 +394,5 @@ int main() {
     testLanesAndShed();
     testColour();
     testColourIdle();
-    std::printf("drum: %d checks, %d failed\n", gChecks, gFail);
-    return gFail ? 1 : 0;
+    return done();
 }

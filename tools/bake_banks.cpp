@@ -22,12 +22,13 @@
 #include <vector>
 
 #include "audio/WaveBanks.h"
+#include "core/Crc32.h"
 
 using audio::WaveBanks;
-using storage::npkRd16;
-using storage::npkRd32;
-using storage::npkWr16;
-using storage::npkWr32;
+using core::rd16;
+using core::rd32;
+using core::wr16;
+using core::wr32;
 
 namespace {
 
@@ -87,17 +88,17 @@ struct Bank {
 
 bool bake(const std::string& path, Bank& out) {
     std::vector<uint8_t> b;
-    if (!readFile(path, b) || b.size() < 64 || memcmp(b.data(), "DBWT", 4) != 0 || npkRd16(b.data() + 4) != 1 ||
-        npkRd16(b.data() + 6) != 1) {
+    if (!readFile(path, b) || b.size() < 64 || memcmp(b.data(), "DBWT", 4) != 0 || rd16(b.data() + 4) != 1 ||
+        rd16(b.data() + 6) != 1) {
         fprintf(stderr, "%s: not a DBWT v1 file\n", path.c_str());
         return false;
     }
-    const int frames = (int)npkRd16(b.data() + 8), L = (int)npkRd16(b.data() + 10);
+    const int frames = (int)rd16(b.data() + 8), L = (int)rd16(b.data() + 10);
     if (L != kSrcLen || frames < 2 || (size_t)frames * L * 2 + 64 != b.size()) {
         fprintf(stderr, "%s: size or frame length\n", path.c_str());
         return false;
     }
-    out.id = (int)npkRd16(b.data() + 14);
+    out.id = (int)rd16(b.data() + 14);
     if (out.id >= WaveBanks::kIds) {
         fprintf(stderr, "%s: catalogue index %d past %d\n", path.c_str(), out.id, WaveBanks::kIds);
         return false;
@@ -172,30 +173,29 @@ int main(int argc, char** argv) {
     const uint32_t n = (uint32_t)banks.size(), table = storage::kNpkHeader + n * storage::kNpkEntry;
     std::vector<uint8_t> o(table + n * WaveBanks::kSectionBytes, 0);
     memcpy(o.data(), "NPK1", 4);
-    npkWr16(o.data() + 4, storage::kNpkFormat);
-    npkWr16(o.data() + 6, n);
-    npkWr32(o.data() + 8, (uint32_t)o.size());
+    wr16(o.data() + 4, storage::kNpkFormat);
+    wr16(o.data() + 6, n);
+    wr32(o.data() + 8, (uint32_t)o.size());
     for (uint32_t i = 0; i < n; ++i) {
         const Bank& b = banks[i];
         const uint32_t at = table + i * WaveBanks::kSectionBytes;
         uint8_t* e = o.data() + storage::kNpkHeader + i * storage::kNpkEntry;
         memcpy(e, "BANK", 4);
-        npkWr32(e + 4, at);
-        npkWr32(e + 8, WaveBanks::kSectionBytes);
+        wr32(e + 4, at);
+        wr32(e + 8, WaveBanks::kSectionBytes);
         uint8_t* s = o.data() + at;
-        npkWr16(s, (uint32_t)b.id);
+        wr16(s, (uint32_t)b.id);
         s[2] = WaveBanks::kFrames;
-        npkWr16(s + 4, WaveBanks::kLen);
+        wr16(s + 4, WaveBanks::kLen);
         uint32_t u;
         memcpy(&u, &b.unscale, 4);
-        npkWr32(s + 8, u);
+        wr32(s + 8, u);
         uint8_t* q = s + WaveBanks::kHeadBytes;
-        for (size_t k = 0; k < b.q.size(); ++k) npkWr16(q + 2 * k, (uint16_t)b.q[k]);
-        npkWr32(s + 12, ~storage::npkCrcUpdate(0xFFFFFFFFu, q, WaveBanks::kSampleBytes));
+        for (size_t k = 0; k < b.q.size(); ++k) wr16(q + 2 * k, (uint16_t)b.q[k]);
+        wr32(s + 12, app::crc32(q, WaveBanks::kSampleBytes));
         memcpy(s + 16, b.name, 32);
     }
-    npkWr32(o.data() + 12,
-            ~storage::npkCrcUpdate(0xFFFFFFFFu, o.data() + storage::kNpkHeader, o.size() - storage::kNpkHeader));
+    wr32(o.data() + 12, app::crc32(o.data() + storage::kNpkHeader, o.size() - storage::kNpkHeader));
     FILE* f = fopen(argv[2], "wb");
     if (!f || fwrite(o.data(), 1, o.size(), f) != o.size()) {
         fprintf(stderr, "can't write %s\n", argv[2]);

@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "../core/Check.h"
 #include "core/capacity/Kits.h"
 #include "PresetHost.h"
 #include "app/FactoryKits.h"
@@ -21,17 +22,6 @@
 using namespace app;
 
 namespace {
-
-int fails = 0;
-#define CHECK(c, ...) \
-    do { \
-        if (!(c)) { \
-            ++fails; \
-            printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); \
-            printf(__VA_ARGS__); \
-            printf("\n"); \
-        } \
-    } while (0)
 
 std::string readAll(const char* path) {
     std::string s;
@@ -135,6 +125,5 @@ void filling() {
 int main() {
     parsing();
     filling();
-    printf("hot set %s\n", fails ? "fail" : "pass");
-    return fails ? 1 : 0;
+    return done();
 }

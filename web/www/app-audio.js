@@ -19,7 +19,6 @@ export function createAudio({ engine, onStart, onUnderruns, onFail }) {
     node.port.postMessage(port, [port]);
     started = true;
     onStart(ctx);
-    setInterval(() => { if (started) engine.send({ cmd: "stats" }); }, 100);
   }
   function fail(e) {
     ctx?.close().catch(() => {});

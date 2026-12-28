@@ -14,11 +14,11 @@ StepView stepView(const Ground& g, int lane, int i, bool fill, bool smp) {
     v.on = stepPlays(g, lane, i, fill);
     v.wrote = v.on && h.under != SRC_EUCLID;
     v.smpOwn = -1;
-    if (!(g.locked[lane] >> i & 1)) return v;   // most steps have no lock, and to look for one is seven searches
+    if (!(g.locked[lane] >> i & 1)) return v;
     int first = 0;
     const int n = findLocks(g, pos, &first);
     const int slice = lanePageIndex(PG_SLC) * kParamsPerPage + SLC_SLICE;
-    // one walk: a search for each was a third of HOME in a song full of locks
+    // one walk: HOME draws a song full of locks
     for (const StepLock *l = g.locks + first, *end = l + n; l < end; ++l) {
         if (l->key < kLockStep) ++v.nLocks;
         if (l->key == lockKeyOfStep(LS_CHORD)) v.chord = clampi(l->value, 0, kChordCount - 1);
@@ -123,7 +123,6 @@ int wrapText(Canvas& cv, const Font& f, int x, int y, int w, int lineH, int maxL
         const char* const next = lineOf(f, w, s, line);
         if (line.empty()) break;
         const bool last = lines == maxLines - 1 && *next;
-        // a single word can be wider than the line
         cv.text(f, a == Align::Center ? x + w / 2 : x, y + lines * lineH, last ? s : line.c_str(), c, a, 0, w);
         ++lines;
         s = next;
@@ -150,7 +149,7 @@ void capsule(Canvas& cv, int x, int y, int w, int h, uint32_t lit, int r) {
 
 int textTopFromBaseline(const Font& f, int baseline) { return baseline - f.ascent; }
 
-void caption(Canvas& cv, const char* s) {   // top right: the top left is the PART label
+void caption(Canvas& cv, const char* s) {   // top right: the top left is note()'s
     cv.text(F::kDisplay600_16, kWidth - 24, kMainTop + textTopFromBaseline(F::kDisplay600_16, 28), s, kDim,
             Align::Right);
 }
@@ -189,7 +188,7 @@ static void drawDeal(Canvas& cv, uint32_t ms) {
     }
 }
 
-// Filled in whole rows of the screen's tiles, so a picture sends only the few rows that changed.
+// In whole rows of the screen's tiles: a picture sends only the few rows that changed.
 void drawMoments(Canvas& cv, const UiFrameState& f, bool scene) {
     constexpr int kRow = 20, kRows = kHeight / kRow, kBands = 5;   // board/Lcd.h's tiles
     const Moments& m = f.moments;
@@ -211,10 +210,8 @@ void drawMoments(Canvas& cv, const UiFrameState& f, bool scene) {
         head = kHeight - 2 * kEach - jr(t * (1.6f - 0.6f * t) * (float)(kHeight + kTail - 2 * kEach));
         foot = head + kTail < kHeight ? head + kTail : kHeight;
     }
-    // Each row on its own and the higher the less, down to the least the screen can show, so the light has no edge.
-    // kStep: what Canvas tells apart, a smaller change would only send the row again.
+    // The higher the row the less, down to the least the screen can show. kStep: what Canvas tells apart.
     constexpr int kStep = 8, kLeast = 2 * kStep, kSwell = 9;   // kSwell: the rows PEAK's beat reaches
-    // limelight this thin looks green on HOME's black: the panel has more greens than reds
     constexpr uint32_t kFaint = 0xffb060;
     const auto lit = [](float in, int up, int rows, int most) {   // `up`: rows from the foot
         constexpr float kAfter = 1.2f;

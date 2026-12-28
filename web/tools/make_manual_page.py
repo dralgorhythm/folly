@@ -28,6 +28,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 SRC, WWW = f"{ROOT}/web/manual", f"{ROOT}/web/www"
 SHOTS = "manual/screens"   # under web/www, one PNG per render_screens state
 NUMBERS = "no one two three four five six seven eight nine ten eleven twelve".split()
+MOST_WORDS = 27800   # on the page and in the PDF, tables and all: what keeps the manual short enough to read
 NAMELESS = ("LANE UP", "LANE DOWN", "FACE BACK", "FACE ON")   # + - and the arrows do what the page says, so only the cap is shown
 POSITION = {"LEFT": "left", "TOP": "top", "MIDDLE": "middle", "RIGHT": "right"}
 esc = html.escape
@@ -66,6 +67,8 @@ class Words:
                 section = line.strip("[]")
                 continue
             name, colon, words = line.partition(": ")
+            if section == "messages" and not colon and line.endswith(":"):   # the screen's own words say it all
+                name, colon = line[:-1], ":"
             if not colon or section is None or (section, name) in self.lines:
                 raise Wrong(f"words.txt:{n}: wants a new `NAME: words` under a [section]: {line}")
             self.lines[section, name] = words
@@ -263,7 +266,7 @@ class Manual:
             shot = self.shot(f"world_{w['name'].lower()}|")
             knobs = "".join(f"<li><b>{esc(k)}</b><span>{self.inline(self.words.get(k, w['name']))}</span></li>" for k in w["knobs"])
             out.append(f'<div class="side world">{shot}<div class="say"><h3 id="world-{w["name"].lower()}">{esc(w["name"])}</h3><p>{self.inline(self.words.get(w["name"], "worlds"))}</p>'
-                       f'<ul class="kl">{knobs}</ul>' + (f'<p class="dim">Channels: {esc(ends)}</p>' if chans else "") + '</div></div>')
+                       f'<ul class="kl">{knobs}</ul>' + (f'<p class="dim">Parts: {esc(ends)}</p>' if chans else "") + '</div></div>')
         return "".join(out)
 
     def named(self, section, names):
@@ -597,8 +600,14 @@ def self_test():
     ok = caught == len(bad) and all(w in good for w in ("top <b>PROJECTS", ">TEMPO<", 'href="#here"')) and Words("[a]\nX: y").unused() == ["[a] X"]
     ok = ok and not_on_screen("`TEMPO` `ZZGONE 4` `INSTALL.txt`") == ["ZZGONE"]
     ok = ok and split_head("draft: x\n---\n# A\n") == ({"draft": "x"}, [(3, "# A")]) and split_head("---\n# A\n") == ({}, [(2, "# A")]) and split_head("# A\n---\n") == ({}, [(1, "# A"), (2, "---")])
+    ok = ok and word_count("<title>A</title><svg><text>B</text></svg><p>One <b>two</b>") == 2
     print(f"make_manual_page self-test: {caught} of {len(bad)} wrong names reported" + ("" if ok else ": FAILED"))
     return 0 if ok else 1
+
+
+def word_count(page):
+    """The words somebody reads on a page: no markup, nothing inside a drawing."""
+    return len(re.sub(r"<(svg|style|script|title)\b.*?</\1>|<!--.*?-->|<[^>]+>", " ", page, flags=re.S).split())
 
 
 def main(args):
@@ -613,6 +622,8 @@ def main(args):
     if "--shots" in args:
         draw_shots(m)
     _, _, stale = m.stale()
+    if (n := word_count(pages["manual.html"])) > MOST_WORDS:
+        raise Wrong(f"the manual has {n} words, over the {MOST_WORDS} of MOST_WORDS: say it shorter, or raise that and say why in the pull request")
     if m.words.missing:   # (whoever adds a knob or a message knows best what it is for, and knows it now)
         raise Wrong("web/manual/words.txt has no line for: " + "; ".join(dict.fromkeys(m.words.missing)))
     later = [f"the picture of {s} is not the screen as it is now (--shots)" for s in stale]
@@ -630,7 +641,7 @@ def main(args):
         fails |= bool(later)
     for w in later:
         print(f"{'FAILED' if '--release' in args else 'before a release'}: {w}")
-    print(f"manual: {len(m.chapters)} chapters, {len(m.words.lines)} described controls and messages, {len(set(m.shot_used))} pictures" + ("" if fails else ", ok"))
+    print(f"manual: {len(m.chapters)} chapters, {len(m.words.lines)} described controls and messages, {len(set(m.shot_used))} pictures, {n} words" + ("" if fails else ", ok"))
     return fails
 
 

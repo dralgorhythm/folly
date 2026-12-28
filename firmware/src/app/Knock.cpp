@@ -36,7 +36,7 @@ bool Rhythm::parse(const char* t) {
         t += l;
         return true;
     };
-    const auto number = [&](int from, int to) {   // -1: none, or out of range
+    const auto number = [&](int from, int to) {
         int v = -1;
         for (; *t >= '0' && *t <= '9' && v <= to; ++t) v = (v < 0 ? 0 : v * 10) + (*t - '0');
         return v >= from && v <= to ? v : -1;
@@ -90,7 +90,7 @@ Rhythm answerTo(const Rhythm& r) {
             a.add(at - (uint32_t)r.gap(gaps - 1) / 2, r.hit[i - 1].lane, r.hit[i - 1].vel, true);
         a.add(r.hit[i].at - start, r.hit[i].lane, r.hit[i].vel);
     }
-    if (end == More) a.add(at + (uint32_t)p, last.lane, last.vel, true);   // and an ending of its own
+    if (end == More) a.add(at + (uint32_t)p, last.lane, last.vel, true);
     if (end == Two) {
         const uint32_t q = (uint32_t)(p >= 2 * kFlam ? p / 2 : p);
         a.add(at + (uint32_t)p, last.lane, last.vel, true);
@@ -121,7 +121,7 @@ void Knock::hit(uint32_t now, uint8_t lane, uint8_t vel) {
     yours_.add(now - yoursFrom_, lane, vel);
     if (full) yoursFrom_ += second;
     last_ = now;
-    // Once you have clearly stopped, on a pulse of yours.
+    // On a pulse of yours, once you have clearly stopped.
     uint32_t wait = 0;
     for (int i = 0; i + 1 < yours_.n; ++i)
         if ((uint32_t)yours_.gap(i) > wait) wait = (uint32_t)yours_.gap(i);

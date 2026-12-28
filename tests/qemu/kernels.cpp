@@ -31,6 +31,7 @@
 #include "audio/Resolver.h"
 #include "audio/Sampler.h"
 #include "audio/WaveBanks.h"
+#include "core/Crc32.h"
 #include "engines/Bow.h"
 #include "engines/Colour.h"
 #include "engines/Drum.h"
@@ -419,29 +420,29 @@ void prismCardSetup(bool two) {
     const uint32_t table = kNpkHeader + kNpkEntry;
     memset(cardPack, 0, sizeof cardPack);
     memcpy(cardPack, "NPK1", 4);
-    npkWr16(cardPack + 4, 1);
-    npkWr16(cardPack + 6, 1);
-    npkWr32(cardPack + 8, sizeof cardPack);
+    core::wr16(cardPack + 4, 1);
+    core::wr16(cardPack + 6, 1);
+    core::wr32(cardPack + 8, sizeof cardPack);
     memcpy(cardPack + kNpkHeader, "BANK", 4);
-    npkWr32(cardPack + kNpkHeader + 4, table);
-    npkWr32(cardPack + kNpkHeader + 8, WaveBanks::kSectionBytes);
+    core::wr32(cardPack + kNpkHeader + 4, table);
+    core::wr32(cardPack + kNpkHeader + 8, WaveBanks::kSectionBytes);
     uint8_t* h = cardPack + table;
-    npkWr16(h, 0);
+    core::wr16(h, 0);
     h[2] = WaveBanks::kFrames;
-    npkWr16(h + 4, WaveBanks::kLen);
+    core::wr16(h + 4, WaveBanks::kLen);
     const float un = 1.0f / 8192.0f;
     uint32_t ub;
     memcpy(&ub, &un, 4);
-    npkWr32(h + 8, ub);
+    core::wr32(h + 8, ub);
     uint8_t* q = h + WaveBanks::kHeadBytes;
     for (int f = 0; f < WaveBanks::kFrames; ++f)
         for (int k = 0; k < WaveBanks::kStride; ++k) {   // the integral of a saw: a parabola, 0 at both ends
             const int x = k - WaveBanks::kLen / 2;
-            npkWr16(q + 2 * (f * WaveBanks::kStride + k),
-                    (uint32_t)(int16_t)((WaveBanks::kLen / 2) * (WaveBanks::kLen / 2) / 2 - x * x / 2));
+            core::wr16(q + 2 * (f * WaveBanks::kStride + k),
+                       (uint32_t)(int16_t)((WaveBanks::kLen / 2) * (WaveBanks::kLen / 2) / 2 - x * x / 2));
         }
-    npkWr32(h + 12, ~npkCrcUpdate(0xFFFFFFFFu, q, WaveBanks::kSampleBytes));
-    npkWr32(cardPack + 12, ~npkCrcUpdate(0xFFFFFFFFu, cardPack + 16, sizeof cardPack - 16));
+    core::wr32(h + 12, app::crc32(q, WaveBanks::kSampleBytes));
+    core::wr32(cardPack + 12, app::crc32(cardPack + 16, sizeof cardPack - 16));
     m.b = cardPack;
     m.n = sizeof cardPack;
     cardBanks.attach(&m);

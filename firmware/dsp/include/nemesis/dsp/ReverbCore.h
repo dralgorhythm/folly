@@ -12,10 +12,9 @@ namespace nemesis::dsp {
 //   in → HP → LP → pre-delay → Schroeder allpasses → 8 delay lines (Jot's network) → tonal correction → L, R
 //   each line: read → tap → damping → DC block → gain → the mix over all lines → written back with the input
 //
-// The mix is unitary, so the decay is set by the lines' gains and damping alone.
-// prepare() allocates: never from the interrupt, nor while it may run this. Setters only store.
-// resolveControls() does the libm work, from the sample loop at a chunk's boundary and only after a setter; the rest of
-// the loop calls no libm and allocates nothing.
+// The mix is unitary, so the decay is set by the lines' gains and damping alone. prepare() allocates: never from the
+// interrupt, nor while it may run this. Setters only store. resolveControls() does the libm work, from the sample loop
+// at a chunk's boundary and only after a setter; the rest of the loop calls no libm and allocates nothing.
 class ReverbCore {
    public:
     struct Stereo {
@@ -29,7 +28,7 @@ class ReverbCore {
     // A linear read's nearer neighbour must be written already, and the write comes after the read.
     static constexpr Real kMinLineDelaySamples = 2.0;
 
-    // Room kept in the rings, so modulation can go up without another prepare().
+    // Room in the rings, so modulation can go up without another prepare().
     static constexpr Real kMaxModDepthSamples = 32.0;
 
     static constexpr Real kMaxDiffuserMs = 60.0;
@@ -43,7 +42,7 @@ class ReverbCore {
     // Samples between looks at the setters; a chunk is one more, as the countdown passes 0.
     static constexpr int kControlChunk = 16;
 
-    // A Schroeder allpass, one stage of the diffuser: echoes with a flat spectrum.
+    // One stage of the diffuser.
     //   v[n] = x[n] − g·v[n−D],  y[n] = g·v[n] + v[n−D],  H(z) = (g + z^−D) / (1 + g·z^−D)
     class Allpass {
        public:
@@ -76,7 +75,7 @@ class ReverbCore {
     // g = 10^(−3·D/RT60), D in seconds. rt60 <= 0 is FREEZE: exactly 1, nothing is lost.
     [[nodiscard]] static Real decayGainFor(Real delaySamples, Real rt60Seconds, Real fs) noexcept;
 
-    // The 8 × 8 Hadamard mix, unitary, in place.
+    // The 8 × 8 Hadamard mix, unitary.
     static void mixInPlace(Real* v) noexcept {
         Real a0 = v[0], a1 = v[1], a2 = v[2], a3 = v[3], a4 = v[4], a5 = v[5], a6 = v[6], a7 = v[7], t;
         t = a0;
@@ -129,15 +128,14 @@ class ReverbCore {
     // Allocates and clears. Not from the interrupt.
     void prepare(Real sampleRate, Real maxLineDelayMs = 200.0, Real maxPreDelayMs = 150.0);
 
-    // Silences everything and starts the LFOs' phases again, so a render repeats bit for bit. Writes every line: see
-    // resetSome().
+    // Also starts the LFOs' phases again, so a render repeats bit for bit. Writes every line: see resetSome().
     void reset() noexcept;
 
     // reset() in parts, for the audio interrupt, which can't write every line at once. Each call silences up to
     // maxSamples more; the one that finishes does the rest of reset() and returns true.
     bool resetSome(int maxSamples) noexcept;
 
-    // The setters only store: they take effect together at the next chunk.
+    // The setters take effect together at the next chunk.
 
     // A length becomes the nearest prime no other line has, so the lines' echoes don't line up.
     void setLineDelaySamples(int line, Real samples) noexcept;
@@ -155,13 +153,13 @@ class ReverbCore {
         dirty_ = true;
     }
 
-    // The lows' RT60 in seconds: damping shortens the top. <= 0 freezes the network (gain 1).
+    // The lows' RT60: damping shortens the top. <= 0 freezes the network (gain 1).
     void setRt60Seconds(Real seconds) noexcept {
         rt60_ = seconds;
         dirty_ = true;
     }
 
-    // A one-pole LP in each line. <= 0, or near Nyquist: off, and not run at all.
+    // <= 0, or near Nyquist: off, and not run at all.
     void setDampingHz(Real hz) noexcept {
         dampingHz_ = hz;
         dirty_ = true;
@@ -185,7 +183,7 @@ class ReverbCore {
         dirty_ = true;
     }
 
-    // Depth 0 or rate 0: the LFOs stand still and the delays are fixed.
+    // Depth 0 or rate 0: the delays are fixed.
     void setModRateHz(Real hz) noexcept {
         modRateHz_ = hz;
         dirty_ = true;
@@ -195,7 +193,7 @@ class ReverbCore {
         dirty_ = true;
     }
 
-    // On by default. Turn it off with a frozen network: its gain near Nyquist is over 1, and the held tail would grow.
+    // Turn it off with a frozen network: its gain near Nyquist is over 1, and the held tail would grow.
     void setDcBlockEnabled(bool on) noexcept { dcBlockOn_ = on; }
 
     Stereo processSample(float x) noexcept {
@@ -229,7 +227,7 @@ class ReverbCore {
 
         for (int k = 0; k < kDiffusers; ++k) in = diffusers_[static_cast<std::size_t>(k)].process(in, diffusion_);
 
-        Real v[kLines];   // every one is written before it is read
+        Real v[kLines];   // all written before they are read
         Real l = 0.0;
         Real r = 0.0;
 
@@ -239,7 +237,6 @@ class ReverbCore {
         for (int i = 0; i < kLines; ++i) {
             Real d = lineDelay_[static_cast<std::size_t>(i)];
             if (modActive_) {
-                // A rotation: two MACs, no libm.
                 const Real u = lfoU_[static_cast<std::size_t>(i)];
                 const Real w = lfoV_[static_cast<std::size_t>(i)];
                 lfoU_[static_cast<std::size_t>(i)] = lfoCos * u - lfoSin * w;
@@ -285,8 +282,7 @@ class ReverbCore {
         l *= tapGain_;
         r *= tapGain_;
 
-        // Jot's tonal correction: a high shelf that gives back the average top the damping took. 1 at DC, and nothing
-        // with the damping off.
+        // Jot's tonal correction: a high shelf that gives back the average top the damping took. 1 at DC.
         if (tcActive_) {
             const Real ol = tcGain_ * (l - tcB_ * tcPrevL_);
             const Real orr = tcGain_ * (r - tcB_ * tcPrevR_);
@@ -329,8 +325,8 @@ class ReverbCore {
 
     Real sampleRate_ = 48000.0;
 
-    int lineSize_ = 0;   // a line's ring, a power of two
-    int lineStride_ = 0;   // the distance between the lines in lineBuf_
+    int lineSize_ = 0;   // a power of two
+    int lineStride_ = 0;   // between the lines in lineBuf_
     int lineMask_ = 0;
     int writePos_ = 0;
     Real maxLineDelay_ = 0.0;
@@ -338,12 +334,12 @@ class ReverbCore {
     // A moving line is read from a stand-in, in the part of its own ring older than any line reaches: glideChunk()
     // writes the two faded reads there a chunk ahead, and lineDelay_ points there, so the per-sample loop runs as it
     // is.
-    static constexpr int kFade = 256;   // samples a line's fade takes
+    static constexpr int kFade = 256;   // samples
     // what a modulated read can reach over
     static constexpr int kSwing = 2 * static_cast<int>(kMaxModDepthSamples) + 4;
     static constexpr int kStandIn = kSwing + 4;   // its room at the old end of the ring
-    std::array<Real, kLines> target_{};   // the lengths a glide is heading to
-    std::array<Real, kLines> gainTo_{};   // and their loop gains, eased to
+    std::array<Real, kLines> target_{};   // where a glide is heading
+    std::array<Real, kLines> gainTo_{};   // their loop gains, eased to
     Real readMax_ = 0.0;   // the longest delay readLine may be asked for
     int moving_ = -1, next_ = 0, fadePos_ = 0, from_ = 0, to_ = 0;
     bool glide_ = false, canGlide_ = false;
@@ -364,7 +360,7 @@ class ReverbCore {
     Real diffusion_ = 0.7;
 
     std::vector<Real> preBuf_;
-    std::size_t clearPos_ = 0;   // how far resetSome() has got
+    std::size_t clearPos_ = 0;   // resetSome()'s
     void resetState() noexcept;   // reset() after the buffers
     int preSize_ = 0;
     int preMask_ = 0;
@@ -373,7 +369,6 @@ class ReverbCore {
     Real preDelayMs_ = 0.0;
     Real maxPreDelaySamples_ = 0.0;
 
-    // As set.
     Real rt60_ = 2.0;
     Real dampingHz_ = 0.0;
     Real inLpHz_ = 0.0;

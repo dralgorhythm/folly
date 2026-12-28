@@ -1,38 +1,36 @@
 #!/usr/bin/env python3
-"""The samples a pack makes rather than cuts (M26): breaks played from one-shots, foley cut out of a field recording, and sung or chopped
-voices made from spoken words. tools/sample_pack.py build calls make() for each sample whose data has "make"; its `check` needs none of this.
+"""Makes a pack's breaks, foley, voices, hits and takes: tools/sample_pack.py build calls make() for data with a "make".
 Needs numpy and scipy, and pyworld for the voices (pip install numpy scipy pyworld).
 
-Every recipe names its sources ("from", aliases of the pack's "sources"), and everything random is seeded by the sample's name, so a rebuild
-gives the same sound. Times are seconds, unless a name says ms.
+A recipe plays the sources named in "from" (aliases of the pack's "sources"). Randomness is seeded by the sample's name,
+so a rebuild gives the same sound. Times are seconds unless said.
 
 "make": {"kind": "foley", "at": start, "len": seconds, ...}
-    a stretch of the one source; "at" absent: the recording's loudest attack
-"make": {"kind": "break", "bpm", "bars", "swing": 0..0.4 (how late the off 16ths fall, of a step), "loose": ms of jitter, "lanes": [...]}
-    each lane: {"hits": 16 characters a bar (X accent, x hit, o ghost, . rest), "from": {"X": [...], "x": [...], "o": [...]} (aliases, in
-    turn), "late": ms (minus: early), "gain": dB, "cut": seconds}. A tail past the end runs on at the start, so the loop has no seam
+    a stretch of the one source; without "at", from its loudest attack
+"make": {"kind": "break", "bpm", "bars", "swing": 0..0.4 (of a step), "loose": ms of jitter, "lanes": [...]}
+    a lane: {"hits": 16 characters a bar (X accent, x hit, o ghost, . rest),
+    "from": {"X": [...], "x": [...], "o": [...]} (aliases, in turn), "late": ms (minus: early), "gain": dB, "cut":
+    seconds}. A tail past the end runs on at the start
 "make": {"kind": "vox", "take": [a, b], "note": MIDI, "len": seconds, "formant": ratio, "flat": 0..1, ...}
-    the word (or its stretch a..b) sung on `note`: `flat` 1 holds the pitch still, less keeps that much of how it was spoken; `formant` over
-    1 is a smaller mouth; "hold": true loops the stretch to and fro to fill `len` (a sung vowel), else it is stretched to it.
-    "voices": [[cents, formant ratio], ...] sings it that many times over; "vibrato": cents; "breath": 0..1; "stutter": [times, seconds];
+    the word (or its stretch a..b) sung on `note`. "flat": 1 holds the pitch still; "formant": over 1 is a smaller
+    mouth; "hold": true loops the stretch to and fro to fill `len`, else it is stretched; "voices": [[cents, formant
+    ratio], ...] sings it that many times over; "vibrato": cents; "breath": 0..1; "stutter": [times, seconds];
     "reverse": true; "attack", "release"
 "make": {"kind": "hit", "layers": [{"from": alias, ...}, ...], "len": seconds, "note": MIDI, ...}
-    recordings laid over each other, each at full scale before its gain (LOFT, BARN, VAULT). A layer: "st": semitones it is moved (by speed, as a
-    sampler does), "gain": dB, "at": ms it starts late, "skip": seconds left out of its start, "cut": seconds kept, "decay": seconds to fall
-    60 dB, "low", "high" (Hz), "reverse": true. "note" is the root it is tagged with; none for a drum. "attack", "release"
-"make": {"kind": "take", "bpm", "beats", "buses": [{"hits": [[alias, at, gain, {...}], ...], "gain": dB, ...}, ...], ...}
-    a part played through, as a loop: every hit of a performance written down, in seconds, and what it hit (PIT). A hit may say "cents" (it is
-    moved by speed), "end" (when it is choked) and "fade" (seconds that takes), "skip" (seconds left out of its start), "fall" (it dies by this time
-    constant: a palm on the strings), "low", "high" (Hz), and "needle": [[seconds after `at`, seconds into the recording], ...], a hand moving a
-    record under the needle. A bus has its own treatment (any below), so a whole guitar part goes through one amp and its notes push on each
-    other; "hum": dB, what that amp hears besides the strings. What comes before 0 or rings past the end is heard on the way round
-Then, for any kind: "sampler": [bits, Hz] (an old sampler's converter: fewer steps, held samples), "low" and "high" (Hz: cuts below, cuts above), "drive" (1: none), "room": [level, seconds], "wow": cents, "dust": level. Before those:
-"amp": {"gain": dB into it, "tight": Hz cut before it (palm mutes stay firm), "eq": as below, on the speaker's side, "box": Hz where the
-    speaker begins, "cab": Hz where it ends, "clean": how much of its lows, under 160 Hz, comes round the amp untouched (a bass keeps its floor)},
-    a guitar or a bass played straight into the desk put through a valve amp turned right up and a closed cabinet. Strings summed before it growl
-    against each other as a power chord does: one amp for the whole chord
-and after them: "eq": [[Hz, dB, width in octaves], ...]; "squash": [dB, ms], a hard compressor that brings what rings after a hit up by that much, and how
-    long it takes to let go (a drum room, slammed). "tape": as "drive", last of all: it rounds the peaks the squash let through.
+    recordings laid over each other, each at full scale before its gain. A layer: "st": semitones (by speed), "gain":
+    dB, "at": ms it starts late, "skip": seconds left out of its start, "cut": seconds kept, "decay": seconds to fall 60
+    dB, "low", "high": Hz, "reverse": true. "note": the root it is tagged with, none for a drum. "attack", "release"
+"make": {"kind": "take", "bpm", "beats", "buses": [{"hits": [[alias, at, gain, {...}], ...], "gain": dB, ...}, ...]}
+    a part played through, as a loop: what comes before 0 or rings past the end is heard on the way round. A hit's own:
+    "cents" (by speed), "end" (when it is choked), "fade" (seconds that takes), "skip", "fall" (a time constant), "low",
+    "high", and "needle": [[seconds after `at`, seconds into the recording], ...], a record moved by hand. A bus has any
+    treatment below, so a whole part goes through one amp; "hum": dB, what that amp hears besides
+Treatment, for any kind, played in the order low, amp, sampler, drive, high, room, eq, squash, wow, dust, tape:
+    "amp": {"gain": dB into it, "tight": Hz cut before it, "eq": as below, "box", "cab": Hz where the speaker begins and
+           ends, "clean": how much under 160 Hz comes round it untouched}: a valve amp and a cabinet
+    "sampler": [bits, Hz]; "low", "high": Hz, cuts below, above; "drive" (1: none); "room": [level, seconds];
+    "eq": [[Hz, dB, width in octaves], ...]; "squash": [dB, ms], how far it brings up what rings after a hit, and how
+    long it takes to let go; "wow": cents; "dust": level; "tape": as "drive"
 """
 import zlib
 
@@ -54,7 +52,7 @@ def resample(x, rate, to=RATE):
 
 
 def attack_of(x, rate=RATE):
-    """Where the loudest attack of a recording starts (seconds)."""
+    """Where the loudest attack of a recording starts, seconds."""
     h = rate // 200
     e = np.sqrt((x[: len(x) // h * h].reshape(-1, h) ** 2).mean(1)) + 1e-7
     rise = np.log(e[4:] / np.minimum.reduce([e[k: len(e) - 4 + k] for k in range(4)])) + np.log(e[4:] / e.max())
@@ -71,7 +69,7 @@ def peaking(y, bands, rate=RATE):
 
 
 def amp(x, a):
-    """Two valve stages and a power stage at eight times the rate (what clipping adds past 24 kHz would fold back as whistles), then the cabinet."""
+    """Two valve stages and a power stage at eight times the rate, against aliasing, then the cabinet."""
     over, rate = 8, 8 * RATE
     cut = lambda y, hz, kind, order=1: signal.sosfilt(signal.butter(order, hz, kind, fs=rate, output="sos"), y)
     y = signal.resample_poly(x / max(1e-9, np.max(np.abs(x))), over, 1)
@@ -90,12 +88,12 @@ def amp(x, a):
 
 
 def squash(y, db, ms):
-    """Peaks held to a level `db` under full scale, then all of it brought up: an envelope that jumps up and lets go over `ms`."""
+    """Holds peaks `db` under full scale, then brings all of it up; lets go over `ms`."""
     y = y / max(1e-9, np.max(np.abs(y)))
     e, fall = np.abs(y), np.exp(-1000.0 / (ms * RATE))
     for i in range(1, len(e)):
         e[i] = max(e[i], e[i - 1] * fall)
-    soft = signal.lfilter([0.02], [1, -0.98], e)   # (1 ms: the hit's front goes through)
+    soft = signal.lfilter([0.02], [1, -0.98], e)  # 1 ms: the hit's front goes through
     return y * np.maximum(1.0, soft / 10 ** (-db / 20)) ** -0.8
 
 
@@ -132,7 +130,7 @@ def after(x, m, rng, loop):
         y = squash(y, *m["squash"])
     y = y[pad:]
     n = len(y)
-    if m.get("wow"):   # whole turns over a loop, so it still closes
+    if m.get("wow"):  # whole turns over a loop, so it closes
         turns = max(1, round(0.7 * n / RATE))
         w = 2 * np.pi * turns / n
         depth = (2 ** (m["wow"] / 1200) - 1) / w
@@ -208,7 +206,7 @@ def make_vox(name, m, src):
     for v, (cents, mouth) in enumerate(voices):
         f0, sp, ap = parts[v % len(parts)]
         n = len(f0)
-        if m.get("hold"):   # to and fro over the stretch, each voice from its own place, so they never move together
+        if m.get("hold"):  # each voice to and fro from its own place, so they never move together
             ramp = np.arange(want) * 0.6 + (rng.uniform(0, 2 * n) if v else 0)
             at = np.abs((ramp + n - 1) % (2 * (n - 1)) - (n - 1))
         else:
@@ -284,7 +282,7 @@ def make_hit(name, m, src):
 
 
 def play(hit, src, y, late):
-    """One hit of a take, mixed into y `late` seconds on."""
+    """Mixes one hit of a take into y, `late` seconds on."""
     alias, at, gain, o = (hit + [{}])[:4]
     x = src[alias][int(o.get("skip", 0) * RATE):]
     i = int(round((at + late) * RATE))
@@ -294,7 +292,8 @@ def play(hit, src, y, late):
     if "needle" in o:
         t, where = np.array(o["needle"], float).T
         t = np.interp(np.arange(int(t[-1] * RATE)), t * RATE, where) * RATE
-        x = np.interp(t, np.arange(len(x)), x) * np.clip(1.6 * np.abs(np.gradient(t)), 0, 1)   # (a needle standing still makes no sound)
+        # a needle standing still makes no sound
+        x = np.interp(t, np.arange(len(x)), x) * np.clip(1.6 * np.abs(np.gradient(t)), 0, 1)
     elif o.get("cents"):
         x = np.interp(np.arange(min(n, int(len(x) / 2 ** (o["cents"] / 1200)))) * 2 ** (o["cents"] / 1200), np.arange(len(x)), x)
     x = x[: min(n, len(y) - i)] * gain
@@ -317,7 +316,7 @@ def make_take(name, m, src):
     out = np.zeros(n)
     for bus in m["buses"]:
         y = np.zeros(2 * n)
-        for r in range(3):   # the round before rings into this one, and the next one's early hits land at its end
+        for r in range(3):  # the round before rings into this one, and the next one's early hits land at its end
             for hit in bus["hits"]:
                 play(hit, src, y, r * secs)
         y = y[n:]

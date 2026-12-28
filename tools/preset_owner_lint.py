@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Whose a preset is, is asked and never worked out: app/PresetFile.h presetOwner and tools/prs.py owner() are the only places that know the
-numbers (docs/PRESETS_AND_WAVETABLES.md). The factory has two ranges, one on each side of the player's, so "is it 1000 or more?" is wrong.
+"""Only app/PresetFile.h presetOwner and tools/prs.py owner() may work out whose a preset is from its number: the
+factory has a range on each side of the player's (docs/PRESETS_AND_WAVETABLES.md).
 
     tools/preset_owner_lint.py               every firmware, web and tool source; exit 1 on a finding
-    tools/preset_owner_lint.py --against PRESET_TEST   prs.owner says of every number what presetOwner does (the program prints it: preset_test --owners)
+    tools/preset_owner_lint.py --against PRESET_TEST   prs.owner agrees with presetOwner on every number (preset_test
+                                                       --owners prints it)
     tools/preset_owner_lint.py --self-test
 
-A finding is a comparison with one of the ranges' constants, or of something called an id or a preset with one of their numbers.
+A finding is a comparison with a range's constant, or of something called an id or a preset with one of their numbers.
 """
 import os
 import re

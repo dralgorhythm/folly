@@ -4,9 +4,9 @@
 #include <string.h>
 
 // A lane's LOW, MID, HIGH and COMP: after its slots, before its fader. COMP is one knob: it holds what is less than
-// kUnderDb under the lane's own loudest, up to 3.3:1, and gives back what that takes on average. A stretch's level sets
-// the gain at the end of the next, a third of a millisecond late. LOW CUT runs first, so COMP doesn't work on a rumble
-// nobody hears, and WIDTH last. TILT leans on LOW and HIGH.
+// kUnderDb under the lane's own loudest, up to 3.3:1, and gives back what that takes on average; its gain comes a
+// stretch (a third of a millisecond) late. LOW CUT runs first, so COMP doesn't work on an unheard rumble, and WIDTH
+// last. TILT leans on LOW and HIGH.
 #include "fx/FxUtil.h"
 #include "fx/LowCut.h"
 
@@ -15,7 +15,7 @@ namespace lane {
 
 class LaneStrip {
    public:
-    static constexpr int kStretch = 16;   // samples from one gain to the next
+    static constexpr int kStretch = 16;   // samples
     // what a sample rate makes, the same for every lane
     struct Law {
         float sr, glide, attack, release, fall, forget, learn, turn;
@@ -54,10 +54,10 @@ class LaneStrip {
         wake();
         top_ = 0.0f;
         given_ = kGiven;
-    }   // another song: what COMP has learnt of the lane goes too
+    }   // another song: what COMP has learnt goes too
     void wake();   // the lane is silent: the knobs land, nothing is held
-    void process(const Law& w, float* l, float* r, int n);   // in place
-    float held() const { return gain_; }   // COMP's gain now, its make-up in it
+    void process(const Law& w, float* l, float* r, int n);
+    float held() const { return gain_; }   // with its make-up
 
    private:
     void aim();
@@ -74,7 +74,7 @@ class LaneStrip {
     }
     float tgt_[kKnobs] = {1.0f, 1.0f, 1.0f, 0.0f}, cur_[kKnobs] = {1.0f, 1.0f, 1.0f, 0.0f};
     float kl_ = 0.0f, kh_ = 0.0f, toKl_ = 0.0f, toKh_ = 0.0f;
-    float p_[2] = {}, q_[2] = {};   // the two filters of each side
+    float p_[2] = {}, q_[2] = {};
     static constexpr float kGiven = 10.0f;   // dB: what the top of COMP takes off most sounds
     float top_ = 0.0f, given_ = kGiven;   // the lane's loudest of late; what the top of COMP would take of it
     float peak_ = 0.0f, env_ = 0.0f, down_ = 0.0f, gain_ = 1.0f;

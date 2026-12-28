@@ -7,9 +7,9 @@
 
 namespace app {
 
-// SAVE PRESET: the lane's sound goes to the card as a new preset or over the one it was loaded from. key() swallows
-// every key but PLAY and STOP, so nothing else reaches the project. nameChar: `d` steps on from `c` among those a name
-// can have (one not among them counts as the first, a space).
+// SAVE PRESET: the lane's sound goes to the card as a new preset or over the one it was loaded from. key() takes every
+// key but PLAY and STOP, so nothing else reaches the project.
+// nameChar: the character `d` steps after `c`; one that can't be in a name counts as a space.
 char nameChar(char c, int d);
 
 class SaveMode final : public ModeController {

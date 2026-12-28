@@ -5,12 +5,10 @@
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
-// BAD LINE: the song is cut into PIECEs and the sound into eight bands, and by luck a band's piece goes missing (LOSS)
-// or the last one that came through is stuck in its place (REPEAT). TOGETHER: how often all bands share one fate. SWIRL
-// lets the upper bands swim, as a bad mp3 does.
-//
-// A band is found by a band pass and taken away from the sound, so an open band costs nothing and nothing is late. The
-// luck is a draw for each piece of four bars, so a loop breaks the same way each time round.
+// BAD LINE: the song is cut into PIECEs and the sound into eight bands; by luck a band's piece goes missing (LOSS) or
+// its last one is stuck in its place (REPEAT). TOGETHER: how often all bands share one fate. SWIRL lets the upper bands
+// swim. A band is found by a band pass and taken away from the sound, so an open band costs nothing. The luck is drawn
+// per piece of four bars, so a loop breaks the same way each time.
 namespace fx {
 namespace lane {
 namespace {
@@ -40,12 +38,12 @@ constexpr float kLowest = 175.0f, kApart = 1.78f, kWide = 0.8f;
 constexpr uint32_t kRing = 65536, kMask = kRing - 1;   // samples of the lane's middle
 // samples a band takes to go or come. A piece starts so much early, so a hit on its line is whole
 constexpr int kFade = 256;
-constexpr int kStep = 4;   // samples the way out takes at a time
+constexpr int kStep = 4;
 constexpr int kMostRun = 64;
-constexpr int kHeld = 8;   // pieces: the longest one is stuck
+constexpr int kHeld = 8;   // pieces a stuck one lasts at most
 constexpr float kMostLost = 0.85f, kMostStuck = 0.9f;
 constexpr float kSwim = 0.03f;
-// while the song stands still, a hit after so much silence starts the count again: it breaks the same way each time
+// while the song stands still, a hit after so much silence starts the count again
 constexpr float kQuiet = 1e-4f, kNewSec = 0.25f;
 
 using badline::OPEN;
@@ -95,14 +93,14 @@ DBOY_COLD void start(void* p, void*, float sr) {
 
 DBOY_COLD Real real(const int16_t* v, int k) {
     if (k == TONE) return {expo(v[TONE], 700.0f, 20000.0f), In::Hz};
-    return {k == PIECE ? kPieceBeats[v[PIECE]] : 0.0f, In::None};   // in beats, for the page
+    return {k == PIECE ? kPieceBeats[v[PIECE]] : 0.0f, In::None};
 }
 
 DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     State& s = *(State*)p;
     s.beatsEach = fmaxf(song.bpm, 20.0f) / (60.0f * s.sr);
     s.pieceTo = kPieceBeats[v[PIECE]];
-    // a quarter under 84 BPM: an eighth, which is still in time
+    // a quarter under 84 BPM: an eighth
     while (s.pieceTo / s.beatsEach > (float)(kRing / 2 - 1024)) s.pieceTo *= 0.5f;
     s.odds = badline::odds(v);
     s.swirl = (float)v[SWIRL] * 0.001f;
@@ -165,8 +163,7 @@ DBOY_COLD void swim(State& s) {
     }
 }
 
-// Two bands at once: half the work of one after the other. `h` of each goes; where `q` is 1 the kept sound's band takes
-// its place
+// Two bands at once: half the work. `h` of each goes; where `q` is 1 the kept sound's band takes its place
 struct Take {
     Band* b;
     float h, dh, q;
@@ -333,7 +330,7 @@ DBOY_COLD float level(const void* p, int k) {
     return k < kBands && !stuck ? 1.0f - s.band[k].out : stuck ? 1.0f : 0.0f;
 }
 
-float cost(const int16_t* v) { return v[REPEAT] == 0 ? 0.9f : 1.15f; }   // counted
+float cost(const int16_t* v) { return v[REPEAT] == 0 ? 0.9f : 1.15f; }
 
 const Preset kPresets[] = {
     // WET, MODEL, LOSS, REPEAT, PIECE, TOGETHER, SWIRL, TONE, LUCK

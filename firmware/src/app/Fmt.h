@@ -4,22 +4,22 @@
 #include <stdint.h>
 #include <string.h>
 
-// The screen's glyphs, as UTF-8 bytes: macros, so they join string literals.
+// The screen's glyphs as UTF-8 macros, so they join string literals.
 #define GLYPH_DOT " \xC2\xB7 "
 #define GLYPH_MIDDOT "\xC2\xB7"
 #define GLYPH_RING "\xE2\x97\x8B"   // the CLEAR key
-// The keys' other printed symbols (private codepoints, tools/gen_fonts.py). A screen names a key by its symbol, never
-// OK or SHIFT.
+// The keys' printed symbols (private codepoints, tools/gen_fonts.py). A screen names a key by its symbol, never OK or
+// SHIFT.
 #define GLYPH_OK "\xEE\x80\x80"   // three vertical bars
 #define GLYPH_SHIFT "\xEE\x80\x88"   // nine dots
 #define GLYPH_KNOB "\xEE\x80\x89"   // the ring with a line
 #define GLYPH_RIGHT "\xE2\x96\xB7"
 #define GLYPH_LEFT "\xE2\x97\x81"
 #define GLYPH_SINE "\xEE\x80\x81"
-#define GLYPH_FORK "\xEE\x80\x82"   // the tuning fork
+#define GLYPH_FORK "\xEE\x80\x82"
 #define GLYPH_KEEP "\xE2\x97\x8F"   // the key that keeps
-#define GLYPH_STEP "\xEE\x80\x83"   // the ring between two dots
-#define GLYPH_REC "\xEE\x80\x8A"   // the large ring
+#define GLYPH_STEP "\xEE\x80\x83"   // a ring between two dots
+#define GLYPH_REC "\xEE\x80\x8A"   // a large ring
 #define GLYPH_ENDASH "\xE2\x80\x93"   // no value
 #define GLYPH_ELLIPSIS "\xE2\x80\xA6"
 #define GLYPH_PLUSMINUS "\xC2\xB1"
@@ -30,7 +30,7 @@
 // Screen text of fixed capacity: no heap, no printf (newlib-nano's has no floats). What passes the end is cut off.
 namespace app {
 
-// noipa: else GCC clones a trimmed add and num into every file that calls them, and the linker cannot merge those.
+// noipa: else GCC clones add and num into every file that calls them, and the linker cannot merge those.
 #if defined(__GNUC__) && !defined(__clang__)
 #define DBOY_STR_SHARED __attribute__((noipa))
 #else

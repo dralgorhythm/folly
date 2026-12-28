@@ -29,7 +29,7 @@ void MixerMode::bindings(Bind b[8]) const {
                 {BD::LaneLowCut, engines::colour::LOW_CUT},
                 {BD::LaneTilt, engines::colour::TILT},
                 {BD::LaneWidth, engines::colour::WIDTH}};
-    for (int i = 0; i < FxMode::kKnobs; ++i)   // the knobs are the open step's
+    for (int i = 0; i < FxMode::kKnobs; ++i)   // with a step open, the knobs are the step's
         for (const auto& o : kOwn)
             if (b[i].id == B::Table && b[i].bd == o.bd) {
                 b[i] = Bind();
@@ -84,7 +84,7 @@ float MixerMode::bar(const Bind& b) const {
     return pages_.beside() ? pages_.bar(b) : fx_.bar(b);
 }
 
-const void* MixerMode::value(const Bind& b) const {   // COMP's first turn moves two numbers
+const void* MixerMode::value(const Bind& b) const {   // null while off: COMP's first turn moves two numbers
     const FxSettings& fx = p_.project().fx;
     if (b.id == MixComp) return fx.comp[kCompActive] ? &fx.comp[kCompMix] : nullptr;
     return pages_.beside() ? pages_.value(b) : fx_.value(b);

@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""The factory deck's lint.
+"""Checks the factory deck and bakes it into the firmware.
 
-    tools/deck.py check [content/deck/cards.json]   exit 1 on a finding (and when firmware/src/app/DeckTable.inc is stale)
-    tools/deck.py gen                               writes firmware/src/app/DeckTable.inc, the deck the firmware plays (app/Cards.h)
+    tools/deck.py check [content/deck/cards.json]   exit 1 on a finding, or when firmware/src/app/DeckTable.inc is stale
+    tools/deck.py gen                               writes firmware/src/app/DeckTable.inc (app/Cards.h)
     tools/deck.py --self-test                       planted faults are each reported
 
-Checks: ids 1..N (then, in a build that is not main's, its own from the kept range: tools/id_ranges.py), stable keys (a suit's run S01, S02 ... with no gap); text fits the card face; Starters carry a brief for C03 and no effects;
-Dares and Moves sit in one table slot (when, what, where) that matches what they do; every effect is a kind the firmware knows
-whose names exist in the firmware (COLOUR's ParamDefs, the world's own knobs); and the plain line names each
-effect's target role and its action, so the words predict the change. Only a Dare may act by words alone,
-and its plain line then starts "No effect.".
+Checks: ids 1..N (then a build's own from the kept range: tools/id_ranges.py) and keys that run S01, S02 ... in each
+suit; text that fits the card; Starters with a brief and no effects; Dares and Moves in one table slot (when, what,
+where) that matches what they do; effects of a known kind, naming what the firmware has; a plain line that names each
+effect's target role and action. Only a Dare may act by words alone, and its plain line then starts "No effect.".
 """
 import copy, json, os, re, sys
 
@@ -21,15 +20,15 @@ DEFAULT = os.path.join(REPO, "content", "deck", "cards.json")
 
 LIMITS = {"name": 20, "line": 44, "plain": 64}
 PREFIX = {"starter": "S", "dare": "D", "move": "M"}
-WORLDS = {w.name: w for w in registry.worlds() if not w.staged}   # (a staged one waits for its switch)
-HOST_KNOBS = ("CYCLE", "MISCHIEF", "QUANTIZE")   # the host's world knobs (core/Capacity.h kWorldKnobs)
+WORLDS = {w.name: w for w in registry.worlds() if not w.staged}  # a staged one waits for its switch
+HOST_KNOBS = ("CYCLE", "MISCHIEF", "QUANTIZE")  # the host's world knobs (core/Capacity.h kWorldKnobs)
 LANE_ROLES = ("selected", "busiest", "quietest", "lowest", "highest", "world A", "world B", "all", "all but highest",
               "floor", "motion", "harmony", "air")   # the roles, and groups of them
-OLD_PLACE = re.compile(r"\b([Oo]n|[Ww]orlds?|WORLDS?) [AB]\b(?! (major|minor)\b)")   # a text that says such a place sends a player looking for it
-PLACES = {"world A": "World", "world B": "World"}   # what a card says for a slot: which place a World sits in is nowhere on the screen
+OLD_PLACE = re.compile(r"\b([Oo]n|[Ww]orlds?|WORLDS?) [AB]\b(?! (major|minor)\b)")  # the screen shows no such place
+PLACES = {"world A": "World", "world B": "World"}  # what a card says for a slot
 WORLD_TARGETS = ("world A", "world B", "all")
-SHOWN = {"DUCK": "PUMP"}   # a parameter whose knob shows another name: a card says what the player sees
-WHERE_PARAMS = ("LEVEL", "PAN", "REVERB", "DELAY")   # MIX and FX; the rest of COLOUR is a What
+SHOWN = {"DUCK": "PUMP"}  # a knob that shows another name: a card says what the player sees
+WHERE_PARAMS = ("LEVEL", "PAN", "REVERB", "DELAY")  # MIX and FX; the rest of COLOUR is a What
 # kind -> (fields it needs, its slot, the verbs its plain line may use)
 KINDS = {
     "offset":         (("target", "param", "by"), None, ("raises", "lowers", "adds", "closes", "opens", "crushes", "drops", "pushes", "pulls")),
@@ -61,7 +60,7 @@ TABLE = os.path.join(REPO, "firmware", "src", "app", "DeckTable.inc")
 
 
 def firmware_names():
-    """COLOUR's parameter names and each built world's own knobs, read from the C++ tables."""
+    """COLOUR's parameter names and each built world's knobs, from the C++ tables."""
     src = os.path.join(REPO, "firmware", "src")
     names = set()
     with open(os.path.join(src, "engines", "Colour.cpp")) as f:
@@ -96,7 +95,7 @@ def check(deck, params, knobs, main=None):
     if "suits" in deck:
         errs.append("`suits` is no longer written: a suit holds the cards that name it, and nobody counts them by hand")
     ids = [c.get("id") for c in cards]
-    run = 0   # main's cards, each on the place of its number; a build that is not main's adds its own after them (tools/id_ranges.py)
+    run = 0  # main's cards, each at its number; a build's own come after them (tools/id_ranges.py)
     while run < len(ids) and ids[run] == run + 1:
         run += 1
     own = ids[run:]
@@ -239,13 +238,13 @@ def check(deck, params, knobs, main=None):
             r = e.get("ramp_bars", 0)
             if not isinstance(r, int) or r < 0:
                 errs.append("%s: ramp_bars is a whole number of bars" % tag)
-            if kslot and slot != kslot and e is effects[0]:   # a card is filed by its first effect; the rest ride along (Music Box)
+            if kslot and slot != kslot and e is effects[0]:  # a card is filed by its first effect
                 errs.append("%s: %s belongs on the %s slot, card is %s" % (tag, kind, kslot, slot))
     return errs
 
 
 def scales():
-    """The scales' names in kScales order, from app/Theory.h."""
+    """The scales' names in app/Theory.h kScales order."""
     text = open(os.path.join(REPO, "firmware", "src", "app", "Theory.h")).read()
     return re.findall(r'\{"([A-Z ]+)",\s*\d+,', text[text.index("Scale kScales[]"):text.index("};", text.index("Scale kScales[]"))])
 
@@ -358,7 +357,7 @@ def self_test(deck, params, knobs):
             print("reported: %s" % name)
         else:
             print("FAILED: not reported: %s" % name); bad += 1
-    # A card of a build that is not main's: after main's, numbered from the kept range. Fine there, refused on the way to main.
+    # A card of a build that is not main's: fine there, refused on the way to main.
     def own(d, at=None, n=id_ranges.CARDS_KEPT[0] + 417):
         c = dict(copy.deepcopy(by_key(d, "D01")), id=n, key="D%02d" % (dares(d) + 1), name="Plant %d" % len(d["cards"]))
         d["cards"].insert(len(d["cards"]) if at is None else at, c)

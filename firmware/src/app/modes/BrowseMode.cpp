@@ -59,7 +59,7 @@ void BrowseMode::emptyLine(Text& why, Text& todo) const {
         todo.add("PUT WAV FILES ON IT");
         return;
     }
-    why.add("NO ").add(roleDesc((uint8_t)role()).name).add(" SAMPLES");   // a role the card has none of
+    why.add("NO ").add(roleDesc((uint8_t)role()).name).add(" SAMPLES");
     todo.add(GLYPH_KNOB).add(" + TYPE MAKES IT A SYNTH LANE");
 }
 
@@ -111,7 +111,7 @@ int BrowseMode::kitsIn(int group) const {
     for (int k = 0, all = allKits(); k < all; ++k) n += groupOf(k) == group;
     return n;
 }
-// The named ones, then YOURS (0), which the KEEP row ends.
+// the named ones, then YOURS (0), which the KEEP row ends
 static int groupAt(int place) { return (place + 1) % kKitGroupCount; }
 static int placeOf(int group) { return (group + kKitGroupCount - 1) % kKitGroupCount; }
 int BrowseMode::firstOf(int group) const {
@@ -143,7 +143,7 @@ int BrowseMode::rowOf(int kit) const {
     const KitPlace at = placeIn(kit);
     return firstOf(at.group) + at.at - 1;
 }
-// The next group that has any (YOURS always has its KEEP row); past the ends it stays.
+// To the next group that has any; stays at the ends.
 void BrowseMode::groupStep(int dir) {
     int p = placeOf(kitPlace(idx_).group);
     do p += dir;
@@ -166,7 +166,7 @@ void BrowseMode::keepNamed() {
     keepCur_ = 0;
 }
 
-// A song's kit on: the lanes hold its sounds.
+// Refused under a song's kit: the lanes hold its sounds.
 void BrowseMode::keepKit() {
     const uint32_t now = p_.clock().nowMs();
     if (!keepName_[0]) {
@@ -183,7 +183,7 @@ void BrowseMode::keepKit() {
         p_.say(Toast::KitNameTaken, keepName_);
         return;
     }
-    if (has >= 0 && (ask_ != idx_ || (int32_t)(now - askUntil_) >= 0)) {   // asks for the press again
+    if (has >= 0 && (ask_ != idx_ || (int32_t)(now - askUntil_) >= 0)) {
         ask_ = idx_;
         askUntil_ = now + kAskMs;
         p_.say(Toast::ReplaceAgain, keepName_);
@@ -191,7 +191,7 @@ void BrowseMode::keepKit() {
         return;
     }
     ask_ = -1;
-    kitOf(p_.clean(), keepName_, kit_);   // without what the cards add, as a kit that lands is laid under them
+    kitOf(p_.clean(), keepName_, kit_);   // without what the cards add: a kit that lands goes under them
     p_.card().busy(Toast::Saving);
     int at = -1;
     switch (p_.card().keepKit(kit_, at)) {
@@ -208,7 +208,6 @@ void BrowseMode::keepKit() {
     p_.dirty();
 }
 
-// The small ring on KITS never reaches the lane (Ui::clearKey).
 void BrowseMode::clearKit() {
     const uint32_t now = p_.clock().nowMs();
     const char* name = kitName(idx_);
@@ -247,7 +246,7 @@ void BrowseMode::clearKit() {
 bool BrowseMode::kitBack() {
     if (!hasGone_) return false;
     hasGone_ = false;
-    // something was done since: UNDO is that thing's
+    // something was done since, and UNDO is for that
     if (goneAt_ != p_.undoing().undos() || goneIn_ != p_.undoing().opened()) return false;
     int at = -1;
     p_.card().busy(Toast::Saving);
@@ -267,7 +266,7 @@ void BrowseMode::kitCalledOff() {
 }
 bool BrowseMode::kitWaiting() const { return (kitOn_ >= 0 || altOn_ >= 0) && kitPending(p_.transport().kit); }
 
-// OK: the kit on the bar, one undo. Refused, saying why: a swap still waiting, a full landing queue.
+// The kit on the bar, one undo. Refused, saying why: a swap still waiting, a full landing queue.
 void BrowseMode::loadKit() {
     const int row = idx_;
     if (keepRow(row)) {
@@ -294,7 +293,6 @@ void BrowseMode::loadKit() {
     lab.add("KIT ").add(name);
     p_.undoing().name(lab.c_str(), true);   // stopped, it is on at once, and takes locks in every Ground
     p_.undoing().lands(lab.c_str(), true);
-    // a song just begun: its lanes play where the kit's sounds do
     if (!tp.playing)
         for (int i = 0; i < kSounds; ++i)
             if (kitHas(kit_, i)) p_.rootFollows(i, kit_.sounds[i], true);
@@ -322,21 +320,20 @@ const HotSound* BrowseMode::alt(int row) const {
     return h && altRole() ? h->at(altRole(), row) : nullptr;
 }
 
-// The alternate `to` in the place of `s`. noinline: a whole Sound must not lie on the stack under what loadAlt goes on
-// to (tools/stack_check.py).
+// Puts `to` in the place of `s`. noinline: no whole Sound on the stack under what loadAlt calls (tools/stack_check.py).
 __attribute__((noinline)) static void altOnto(Sound& s, const Sound& to) {
-    const Sound was = s;   // the mix's stays, but for LEVEL, which is the kit's
+    const Sound was = s;   // the mix's values stay, but for LEVEL, which is the kit's
     s = to;
-    s.slots = was.slots;   // a preset has no effects of the lane's own
+    s.slots = was.slots;   // a preset has no lane effects
     memcpy(s.movers, was.movers, sizeof s.movers);
     bringMovers(s.movers, to.movers);
     for (int i = 0; i < cap::kColourParams; ++i)
         if (engines::colour::ofMix(i) && i != engines::colour::LEVEL) s.colour[i] = was.colour[i];
 }
 
-// OK: the alternate on the lane on the bar, one undo; refused as a kit swap is. The landing is a kit swap whose kit is
-// the project's own with this lane's sound replaced, and the landing names the lane: it changes on its line with no
-// card read, and what the hand turns on the other lanes and the effects while it waits stays turned.
+// The alternate on the lane on the bar, one undo; refused as a kit swap is. It lands as a kit swap that names the lane,
+// with the project's own kit but for this lane's sound: no card read on its line, and other lanes' knobs turned while
+// it waits stay turned.
 void BrowseMode::loadAlt() {
     const HotSound* h = alt(idx_);
     if (!h) return;
@@ -344,7 +341,7 @@ void BrowseMode::loadAlt() {
     if (tp.songKit.on) {
         p_.say(Toast::SongHasKit);
         return;
-    }   // as loadKit
+    }
     if (kitPending(tp.kit)) {
         p_.say(Toast::KitLanding);
         return;
@@ -357,7 +354,7 @@ void BrowseMode::loadAlt() {
     const char* name = presetName(h->id);
     Str<40> lab;
     lab.add("SOUND ON LANE ").num(pi + 1);
-    p_.undoing().name(lab.c_str(), true);   // as loadKit
+    p_.undoing().name(lab.c_str(), true);
     p_.undoing().lands(lab.c_str(), true);
     const KitPost r = postKitSwap(pj, tp, p_.engine(), kit_, core::LandGrid::Bar, pi);
     if (r != KitPost::Posted && r != KitPost::Landed) {
@@ -406,7 +403,7 @@ const NearField& BrowseMode::field() const {
         p = presetRowAt(rows_.at(r));
         return (int)p.bright;
     };
-    field_.build(sounds() ? count() : 0, bright, [&](int) { return (int)p.length; });   // right after its BRIGHT
+    field_.build(sounds() ? count() : 0, bright, [&](int) { return (int)p.length; });
     return field_;
 }
 
@@ -482,7 +479,7 @@ DBOY_COLD void BrowseMode::rest() {
     }
     const bool back = to == own_.sound.engine;
     Sound next = so;
-    engineOf(next, own_.sound);   // from the lane's own each time: what it passed leaves no trace
+    engineOf(next, own_.sound);   // from the lane's own each time: the stops passed leave no trace
     if (!back) p_.startOf(next, to);
     p_.soundTurns(ln, to);
     {
@@ -523,7 +520,7 @@ DBOY_COLD void BrowseMode::rest() {
 
 void BrowseMode::fix() {
     choosing();
-    if (p_.ps.mode == Mode::Browse && lane_ != p_.curSound()) {   // its own shelf
+    if (p_.ps.mode == Mode::Browse && lane_ != p_.curSound()) {
         lane_ = (int8_t)p_.curSound();
         const int was = heard(0), on = p_.trying_;
         if (was >= 0 && on >= 0 && p_.project().sounds[on].preset != was) p_.say(Toast::NameNotKept, presetName(was));
@@ -532,9 +529,8 @@ void BrowseMode::fix() {
             idx_ = 0;
         } else if (!kits_) open();
     }
-    // KITS and ALTERNATES are every lane's
     const bool smp = p_.isSamplerPart(p_.curSound()), other = smp != smp_ && !kits_ && !alts_;
-    // every pass of the main loop asks, and to count is to read the whole library
+    // counting reads the whole library, and every pass of the main loop comes here
     if (!other && p_.ps.mode != Mode::Browse) return;
     if (other) open();
     if (!kits_ && !alts_) cat_ = clampi(cat_, 0, catCount() - 1);
@@ -546,9 +542,8 @@ void BrowseMode::fix() {
     idx_ = clampi(idx_, 0, n > 0 ? n - 1 : 0);
 }
 
-// FILE opens where the sample knobs are: the folder of the lane's sample (or the one its folder knob went to), on that
-// sample. A synth lane's list opens on every engine's sounds for the job the lane does (its ROLE), on the one it plays
-// when that is among them and the lane has not changed it since, else on the first.
+// FILE opens on the folder of the lane's sample (or the one its folder knob went to), on that sample. A synth lane's
+// list opens on every engine's sounds for the lane's ROLE, at the one it plays if unchanged, else at the first.
 void BrowseMode::open(bool kits) {
     if (kits) {
         open();
@@ -573,19 +568,18 @@ void BrowseMode::open(bool kits) {
         for (int c = 1; c < catCount(); ++c)
             if ((uint8_t)soundRoleAt(c - 1) == does && any(c)) cat_ = asked_ = c;
         const Sound& so = p_.project().sounds[pi];
-        // a card preset is read to compare
         const bool plays = on >= 0 && presetLoad(on) && soundIsPreset(so.engine, so.params, so.colour, so.movers, on);
         if (const int row = plays ? rows().rowOf(presetPlaceOf(on)) : -1; row >= 0) idx_ = row;
         return;
     }
     if (!p_.samples().count) return;
     const Panel::Pick p = p_.pickAt(p_.curLaneIndex(), -1);
-    cat_ = asked_ = p_.browser().soundsFolder(p.lane, p.own);   // the sound page's folder knob is another memory
+    cat_ = asked_ = p_.browser().soundsFolder(p.lane, p.own);   // kept apart from the sound page's folder knob
     idx_ = sampleRow(p_.samples().items[p.own].cat != cat_ ? p_.browser().lastIn(cat_) : p.own);
 }
 
 void BrowseMode::catMove(int dir) {
-    int to = cat_ + dir;   // an empty category is passed over; ALL stays
+    int to = cat_ + dir;   // passes over an empty category; ALL stays
     while (to > 0 && to < catCount() && !any(to)) to += dir;
     if (to < 0 || to >= catCount()) return;
     cat_ = asked_ = to;
@@ -594,7 +588,7 @@ void BrowseMode::catMove(int dir) {
     if (!p_.samples().count) return;
     Panel::Pick p = p_.pickAt(p_.curLaneIndex(), -1);
     const int now = p.own;
-    p_.browser().setSoundsFolder(p.lane, cat_, now);   // not the sound page's, which goes on naming what the lane plays
+    p_.browser().setSoundsFolder(p.lane, cat_, now);   // not the sound page's, which names what the lane plays
     idx_ = sampleRow(cat_ && p_.samples().items[now].cat != cat_ ? p_.browser().lastIn(cat_) : now);
 }
 
@@ -610,7 +604,7 @@ void BrowseMode::move(int dir) {
 }
 
 void BrowseMode::preview() {
-    if (kits_ || alts_) return;   // heard by putting it on
+    if (kits_ || alts_) return;
     const int it = item(idx_);
     if (it < 0) return;
     if (p_.isSamplerPart(p_.curSound())) {
@@ -618,19 +612,19 @@ void BrowseMode::preview() {
         if (const ToastMsg why = p_.browser().auditionSoon(it)) p_.say(why);
         return;
     }
-    // once the knob settles the lane plays it, in the song too; the project is not changed until OK (Ui::tick)
+    // once the knob settles the lane plays it, in the song too; the project changes only on OK (Ui::tick)
     p_.previewPending_ = it;
     p_.previewAt_ = p_.clock().nowMs() + SampleBrowser::kPreviewDelayMs;
 }
 
-// `other`: of another engine than the lane's. False: it can't be read, and nothing has changed.
-// noinline: a Sound and the effects must not lie on the stack under what load goes on to (tools/stack_check.py).
+// `other`: of another engine than the lane's. False: it can't be read, and nothing has changed. noinline: a Sound and
+// the effects must not lie on the stack under what load calls (tools/stack_check.py).
 __attribute__((noinline)) static bool presetToLane(Panel& p, int it, int pi, bool other) {
     Project& pj = p.project();
     Sound& so = pj.sounds[pi];
     Sound ns;
     FxSettings nf;
-    // worked out outside the hold: the audio is held only for the copy
+    // outside the hold: the audio is held only for the copy
     if (!presetSound(pj, pi, it, ns, nf)) return false;
     bool swaps = false;   // an amp goes or comes: the steps' locks of that slot go along, in every Ground
     for (int k = 0; k < cap::kLaneFx; ++k) swaps = swaps || so.slots.rec[k].effect != ns.slots.rec[k].effect;
@@ -641,7 +635,7 @@ __attribute__((noinline)) static bool presetToLane(Panel& p, int it, int pi, boo
     const AudioHold hold(p.engine());
     laneSoundGoes(p.transport(), pi);
     p.rootFollows(pi, ns, false);
-    // the lane's locks of the old engine's values go
+    // drops the lane's locks of the old engine's values
     if (other) v10::setEngine(pj, pi, presetEngine(it), engines::paramsOf);
     for (int k = 0; k < cap::kLaneFx; ++k) putLaneEffect(pj, pi, k, ns.slots.rec[k]);
     so = ns;
@@ -680,10 +674,9 @@ void BrowseMode::load() {
             p_.say(Toast::PresetUnreadable);
             return;
         }
-        // as many as fit in the CPU budget
         const bool trimmed = presetVoices(it) > 0 && fitVoicesToBudget(pj, pi) < presetVoices(it);
         p_.undoing().beside.loaded[pi] = (int16_t)it;
-        p_.engine().wavesChanged();   // a bank it plays is loaded now, not at the next sweep
+        p_.engine().wavesChanged();   // loads a bank it plays now, not at the next sweep
         if (other) p_.ensurePage();
         if (trimmed) p_.say(Toast::VoicesCut, so.voices);
         else p_.say(Toast::ToLane, presetName(it), pi + 1);
@@ -695,7 +688,6 @@ void BrowseMode::setBank(int to) {
     const bool smp = p_.isSamplerPart(p_.curSound());
     kits_ = to == -2;
     alts_ = to == -1;
-    // no kit, no role, or a kit that names none
     if (alts_) {
         altOn_ = -1;
         idx_ = 0;
@@ -829,7 +821,7 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
             return true;
         case Instrument:
             typeCell(c);
-            if (kits_ || alts_) c.ro = true;   // (not chosen here)
+            if (kits_ || alts_) c.ro = true;
             else {
                 c.tag.add(GLYPH_KNOB);
                 c.costTag = true;
@@ -848,7 +840,6 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
             c.value.add("LOADS IT");
             c.ro = true;
             return true;
-        // what the lane does in the song, whatever is on it
         case LaneRole:
             c.label.add("LANE ROLE");
             c.value.add(roleDesc(p_.sound().role).name);
@@ -892,7 +883,7 @@ bool BrowseMode::typeTurn(int way) {
 bool BrowseMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d);
     switch (bd.id) {
-        case Bank: {   // KITS, ALTERNATES, ALL, then each engine or role
+        case Bank: {
             const bool smp = p_.isSamplerPart(p_.curSound());
             const int was = kits_ ? -2 : alts_ ? -1 : smp ? srole_ : eng_;
             const int to = clampi(was + sg, -2, smp ? soundRoleCount() : presetEngineCount());
@@ -905,7 +896,7 @@ bool BrowseMode::apply(const Bind& bd, int d) {
             else if (!alts_) catMove(sg);
             return true;
         case BrowseLane:
-            if (kits_ && keepRow(idx_)) {   // as ProjectMode's NameChar
+            if (kits_ && keepRow(idx_)) {
                 int n = (int)strnlen(keepName_, sizeof(keepName_) - 1);
                 while (n <= keepCur_) keepName_[n++] = ' ';
                 keepName_[keepCur_] = nameChar(keepName_[keepCur_], d);
@@ -929,7 +920,7 @@ bool BrowseMode::apply(const Bind& bd, int d) {
             return true;
         case LaneRole: {
             const int to = clampi(soundRoleIndex(p_.sound().role) + sg, -1, soundRoleCount() - 1);
-            type_.end();   // the lane is the player's as it is now
+            type_.end();
             away_ = false;
             p_.giveRole(p_.curSound(), to < 0 ? 0 : (uint8_t)soundRoleAt(to));
             return true;

@@ -5,15 +5,15 @@
 #include "app/Transport.h"
 #include "app/Ui.h"
 
-// A player's hands, at random. The seed alone says what they do, whatever the panel answers, so what a board did in a
-// part of its log can be played again on a host (tests/board/test_session_views.cpp).
+// A player's hands, at random. The seed alone says what they do, so a board's log can be played again on a host
+// (tests/board/test_session_views.cpp).
 namespace board {
 
 class RandomHands {
    public:
-    static constexpr uint32_t kEveryMs = 40;   // a press, a turn or a wait each
+    static constexpr uint32_t kEveryMs = 40;
 
-    void begin(uint32_t seed) {   // in place: a copy of the plan is 300 B of the main loop's stack
+    void begin(uint32_t seed) {   // in place: a copy is 300 B of the main loop's stack
         rng_ = seed * 2654435761u + 1u;   // Knuth's multiplier
         done_ = 0;
         keys_ = 0;
@@ -21,8 +21,8 @@ class RandomHands {
         at_ = count_ = waits_ = 0;
     }
     void step(app::Ui& ui, app::Transport& tp);   // call every kEveryMs
-    void letGo(app::Ui& ui);   // every key that is down goes up
-    uint32_t done() const { return done_; }   // presses and turns so far
+    void letGo(app::Ui& ui);
+    uint32_t done() const { return done_; }   // presses and turns
 
    private:
     // Again: OK once more, if the panel asks. Play, Stop: only if it isn't

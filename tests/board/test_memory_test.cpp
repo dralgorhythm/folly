@@ -3,16 +3,8 @@
 #include <cstdio>
 #include <vector>
 
+#include "../core/Check.h"
 #include "memory/MemoryTest.h"
-
-static int failures = 0;
-#define CHECK(c) \
-    do { \
-        if (!(c)) { \
-            std::printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); \
-            ++failures; \
-        } \
-    } while (0)
 
 int main() {
     using namespace memory;
@@ -58,6 +50,5 @@ int main() {
     march(big.data(), (uint32_t)big.size(), Pattern::Noise, r, [&](uint32_t n) { ++(n ? chunks : passes); });
     CHECK(r.errors == 0 && passes == 4 && chunks == 4 * 3);
 
-    if (!failures) std::printf("memory test: ok\n");
-    return failures != 0;
+    return done();
 }

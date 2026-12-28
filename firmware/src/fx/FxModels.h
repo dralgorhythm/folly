@@ -3,19 +3,18 @@
 
 #include <stdint.h>
 
-// The shared effects' models as data without DSP, read alike by the parameter tables (app/FxParams.cpp), the faces and
-// the engines.
+// The shared effects' models as data, without DSP: the parameter tables (app/FxParams.cpp), the faces and the engines
+// read them.
 namespace fx {
 
 struct ModelDef {
     const char* name;
     const char* character;   // the CHARACTER knob's label
-    float characterDef;   // CHARACTER when the model is picked, 0..1
-    const char* const* stops = nullptr;   // CHARACTER as named stops, low to high; null: a 0..100% knob
+    float characterDef;   // at the model's pick, 0..1
+    const char* const* stops = nullptr;   // CHARACTER as named stops, low to high; null: 0..100%
     int8_t nStops = 0;
     uint8_t ignores = 0;   // a bit per shared knob (0..7) this model does not use: the face dims it
-    // the return's gain: keeps the mix's level across models, the median over the Starters' lanes
-    // (tests/fx/fx_models.cpp)
+    // the return's gain, which keeps the mix's level across models (tests/fx/fx_models.cpp)
     float level = 1.0f;
 };
 
@@ -31,34 +30,33 @@ constexpr int punchFilter(int amount) { return amount * 3 / 4; }
 // semitones (kPitchSteps in FxDelay.cpp)
 inline constexpr const char* kPitchStopNames[] = {"-12", "-7", "-5", "0", "+5", "+7", "+12"};
 inline constexpr int kPitchStopCount = (int)(sizeof(kPitchStopNames) / sizeof(kPitchStopNames[0]));
-inline constexpr int kModKnob = 5;   // the reverb's MOD, knob 5 of its eight (kReverb in app/FxParams.cpp)
+inline constexpr int kModKnob = 5;   // the reverb's MOD (kReverb in app/FxParams.cpp)
 
-// Projects store the row's number: append only. tests/core/ids/delay_models.ids holds the list.
+// Projects store the row's number: append only (tests/core/ids/delay_models.ids).
 inline constexpr ModelDef kDelayModels[] = {
-    {"DIGITAL", "SMEAR", 0.0f},   // SMEAR is a short allpass in the loop
-    // CROSS 0 is two straight lines, 1 bounces every repeat to the other side
+    {"DIGITAL", "SMEAR", 0.0f},   // a short allpass in the loop
+    // CROSS 0: two straight lines; 1: every repeat goes to the other side
     {"PINGPONG", "CROSS", 1.0f, nullptr, 0, 0, 1.41f},
-    {"TAPE", "AGE", 0.4f},   // wow, flutter, saturation and darkening grow with AGE
-    {"LORES", "CRUSH", 0.5f},   // sample rate and bit depth fall, more with every repeat
+    {"TAPE", "AGE", 0.4f},   // wow, flutter, saturation and darkening
+    {"LORES", "CRUSH", 0.5f},   // sample rate and bit depth, on every repeat
     {"REVERSE", "SWELL", 0.5f, nullptr, 0, 0, 1.32f},   // TIME-long slices backwards; SWELL 0 cuts, 1 is long fades
-    {"PITCH", "INTERVAL", 1.0f, kPitchStopNames, kPitchStopCount},   // every repeat moves by INTERVAL
+    {"PITCH", "INTERVAL", 1.0f, kPitchStopNames, kPitchStopCount},   // every repeat moves by it
 };
 inline constexpr int kDelayModelCount = (int)(sizeof(kDelayModels) / sizeof(kDelayModels[0]));
 
-// Append only too: tests/core/ids/reverb_models.ids. One runs at a time; the eight shared knobs mean the same in every
+// Append only: tests/core/ids/reverb_models.ids. One runs at a time; the eight shared knobs mean the same in every
 // model.
 inline constexpr ModelDef kReverbModels[] = {
-    {"HALL", "DIFFUSE", 0.6f},   // an 8-line network; DIFFUSE: its diffusers, 0.4..0.9
-    {"PLATE", "DIFFUSION", 0.7f},   // Dattorro's plate; DIFFUSION: the input allpasses
-    // the plate at a third of the size; EARLY: the early reflections' level
+    {"HALL", "DIFFUSE", 0.6f},   // an 8-line network; its diffusers, 0.4..0.9
+    {"PLATE", "DIFFUSION", 0.7f},   // Dattorro's plate; the input allpasses
+    // the plate at a third of the size; the early reflections' level
     {"ROOM", "EARLY", 0.25f, nullptr, 0, 0, 0.77f},
-    // two loops through dispersing allpasses; TENSION: how tight the chirp is
+    // two loops through dispersing allpasses; how tight the chirp is
     {"SPRING", "TENSION", 0.5f, nullptr, 0, 1u << kModKnob, 0.43f},
-    {"CLOUD", "SHIMMER", 0.5f},   // a larger plate with an octave-up shifter in its loop
+    {"CLOUD", "SHIMMER", 0.5f},   // a larger plate, an octave-up shifter in its loop
 };
 inline constexpr int kReverbModelCount = (int)(sizeof(kReverbModels) / sizeof(kReverbModels[0]));
-// PLATE, because HALL measured 4.5 u on the board against the 2.5 u slot. A new project and the engine at boot both
-// start here.
+// PLATE: HALL costs 4.5 u on the board, the slot is 2.5 u. A new project and the engine at boot both start here.
 inline constexpr int kReverbDefaultModel = 1;
 static_assert(detail::sameName(kReverbModels[kReverbDefaultModel].name, "PLATE"), "the default reverb is PLATE");
 

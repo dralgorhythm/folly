@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-"""What would main be with this PR in it? Nothing merged; seconds, or about a minute when both sides changed what the host tests build.
+"""What would main be with this PR in it? Nothing is merged. Seconds, or about a minute when the tests must build.
 
-    tools/merge_trial.py 123          says what is wrong with main plus #123, or that nothing is; tools/merge_pr.py asks the same before it merges
-    tools/merge_trial.py --self-test  the memory ratchet's own print is read back, and a sum under a floor is reported
+    tools/merge_trial.py 123          print what is wrong with main plus #123 (tools/merge_pr.py asks it before a merge)
+    tools/merge_trial.py --self-test  the memory ratchet's print is read back, and a sum under a floor is reported
 
-Two PRs can each be green and be red together. Three looks at the tree a merge would make:
-  text    check_all.sh --text on that tree (a check one PR added against content another added; a generated file neither made)
-  memory  main's free bytes less what the PR adds, against docs/LEDGER.md's floors. Nothing is linked: the ARM jobs' own tables are added up,
-          from the last commit on main that was linked, plus each PR merged since, plus this one.
-  tests   the few host tests that pairs have broken (TESTS), built and run here, when the PR and main's merges since both changed code or content.
-          Its worktree stays in .git/merge-trial, so the next trial builds only what changed.
-A level, an audio golden and the rest of the tests are still main's own run to find.
-No look blames a PR for what main already has wrong, told apart by the exact line: a line both share hides a second fault behind it. But a test main
-already fails stops the merge all the same: main is red, whether or not its run has said so. What can't be compared is said and not guessed: it never stops a merge.
+It looks at the tree a merge would make:
+  text    check_all.sh --text on that tree
+  memory  main's free bytes less what the PR adds, against docs/LEDGER.md's floors. Nothing is linked: it adds up the
+          ARM jobs' tables, from the last linked commit on main, plus each PR merged since, plus this one
+  tests   TESTS, built and run here when both the PR and main's merges since changed code or content. The worktree stays
+          in .git/merge-trial for the next trial
+Audio goldens and the other tests are left to main's own run. A fault main already has, by its exact line, is not held
+against the PR, but a test that main fails stops the merge. What can't be compared is said, and never stops a merge.
 """
 import json, os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -20,16 +19,16 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mem_ratchet  # noqa: E402  (its ledger reader is the one home of the table's format)
 
-# owner/name of this clone's origin, so a renamed repository needs only `git remote set-url`
+# owner/name of this clone's origin
 REPO = "/".join(re.split("[/:]", re.sub(r"(\.git)?/?$", "", subprocess.run(["git", "-C", os.path.dirname(os.path.abspath(__file__)), "remote", "get-url", "origin"],
                                                                           capture_output=True, text=True).stdout.strip()))[-2:])
-ARM_JOB = "firmware (ARM"   # ci.yml's ARM job, by the start of its name
-# The host tests that failed on main and on neither PR (2026-12-20 to 22: a saved field against a stored song, a word against its frame, pictures,
-# a control's list, a changed signature). A new kind of pair adds its test here, if it builds from what these build already.
+ARM_JOB = "firmware (ARM"  # the start of the ARM job's name in ci.yml
+# The host tests that pairs of green PRs have broken. Add one for a new kind of pair, if it builds from what these build
+# already.
 TESTS = ["project_file_v10", "text_fit", "screens_golden", "controls", "app"]
-LIMIT_S = 150   # for building them, and again for running them: a cold build is about a minute; a build cut short goes on from there next time
+LIMIT_S = 150  # for building, and again for running; a build cut short goes on from there next time
 BUILT = re.compile(r"^(firmware/(src|dsp)|content|tests)/")
-FAR = 30   # commits of main to look back over for one that was linked
+FAR = 30  # commits of main to look back over for a linked one
 
 
 def api(*args):
@@ -40,7 +39,8 @@ FORK = "comes from a fork: read the change, then squash-merge it on GitHub. Noth
 
 
 def from_fork(pr):
-    """A trial runs the scripts and tests a branch carries, on this machine: only this repository's own. (A deleted fork has no repo.)"""
+    """A trial runs the branch's scripts and tests on this machine, so only this repository's. (A deleted fork has no
+    repo.)"""
     return (pr["head"]["repo"] or {}).get("full_name") != pr["base"]["repo"]["full_name"]
 
 
@@ -75,13 +75,14 @@ def text_errors(commit):
 
 
 def both_built(tip, head):
-    """Did main's merges since the branch point and the PR each change something the host tests are built from or read?"""
+    """Whether main's merges since the branch point and the PR each changed something the host tests build from or
+    read."""
     base = git("merge-base", tip, head).stdout.strip()
     return all(any(BUILT.match(f) for f in git("diff", "--name-only", base, side).stdout.splitlines()) for side in (tip, head))
 
 
 def test_errors(commit):
-    """What TESTS say of a commit: the failing ones or the compiler's errors, [] for nothing; None: they can't be built here."""
+    """The failing TESTS or the compiler's errors for a commit, [] for none; None: they can't be built here."""
     at = os.path.join(os.path.abspath(git("rev-parse", "--git-common-dir").stdout.strip()), "merge-trial")
     r = git("-C", at, "checkout", "-q", "--force", "--detach", commit) if os.path.exists(os.path.join(at, ".git")) else \
         git("worktree", "add", "-q", "--force", "--detach", at, commit)
@@ -89,7 +90,7 @@ def test_errors(commit):
         print(f"tests: not compared, no worktree: {r.stderr.strip()}")
         return None
 
-    def run(*args):   # timeout ends make's children too
+    def run(*args):  # timeout ends make's children too
         return subprocess.run(["timeout", "-k", "5", str(LIMIT_S), *args], cwd=at, capture_output=True, text=True)
 
     def stopped(what, r):
@@ -109,7 +110,7 @@ def test_errors(commit):
 
 
 def failed_tests(out):
-    """ctest's closing list of what failed, a line each."""
+    """ctest's closing list of failures."""
     return [f"host test {x} fails" for x in re.findall(r"^\s+\d+ - (\S+) \(", out, re.M)]
 
 
@@ -119,7 +120,8 @@ def table(log):
 
 
 def linked(sha):
-    """The memory table of a commit's ARM job. None: no job, one that made no table, or GitHub gave no answer. {}: the job was skipped, so the commit adds nothing."""
+    """The memory table of a commit's ARM job. None: no job, no table or no answer. {}: the job was skipped, so the
+    commit adds nothing."""
     skipped = False
     try:
         runs = api(f"repos/{REPO}/commits/{sha}/check-runs?per_page=100")["check_runs"]
@@ -143,7 +145,7 @@ def pr_linked(n):
 
 
 def main_memory(tip):
-    """({region: (used, free)} of main at tip, a note on where it comes from), or (None, why not)."""
+    """({region: (used, free)} of main at tip, a note on its source), or (None, why not)."""
     log = [x.split(" ", 1) for x in git("log", "--first-parent", f"-{FAR}", "--format=%H %s", tip).stdout.splitlines()]
     since = []
     with ThreadPoolExecutor(8) as ex:
@@ -177,7 +179,7 @@ def memory_errors(have, adds, floors, itcm_budget):
 
 
 def findings(n):
-    """What is wrong with main plus #n, as text, or "" for nothing."""
+    """What is wrong with main plus #n, as text, or ""."""
     r = git("fetch", "-q", "--no-write-fetch-head", "origin", "+refs/heads/main:refs/remotes/origin/main", f"+refs/pull/{n}/head:refs/merge_pr/{n}")
     if r.returncode:
         sys.exit(f"the trial merge needs the branches: {r.stderr.strip()}")
@@ -244,10 +246,12 @@ def self_test():
         log = subprocess.run([sys.executable, mem_ratchet.__file__, f"{tmp}/base", f"{tmp}/pr", "--ledger", f"{tmp}/ledger"], cwd=os.path.join(
             os.path.dirname(os.path.abspath(__file__)), ".."), capture_output=True, text=True).stdout
         floors = mem_ratchet.ledger(f"{tmp}/ledger")
-    adds = table("2026-12-22T00:00:00.0000000Z " + log.replace("\n", "\n2026-12-22T00:00:00.0000000Z "))   # as a job's log has it
+    # as a job's log has it
+    adds = table("2026-12-22T00:00:00.0000000Z " + log.replace("\n", "\n2026-12-22T00:00:00.0000000Z "))
     ok = adds == {"FLASH": (5300, 300, 3700), "ITCMRAM": (100, 0, 100)}
     ok &= not memory_errors({"FLASH": (5700, 3300)}, adds, floors, 200) and len(memory_errors({"FLASH": (5701, 3299)}, adds, floors, 200)) == 1
-    ok &= not memory_errors({"FLASH": (8000, 1000)}, {"FLASH": (0, -5, 0)}, floors, 200)   # under the floor, and this PR gives some back
+    # under the floor, but this PR gives some back
+    ok &= not memory_errors({"FLASH": (8000, 1000)}, {"FLASH": (0, -5, 0)}, floors, 200)
     ok &= failed_tests("50% tests passed, 1 tests failed out of 4\n\nThe following tests FAILED:\n\t 24 - project_file_v10 (Failed)\nErrors while running CTest\n") == ["host test project_file_v10 fails"]
     ours = {"full_name": "a/b"}
     ok &= [from_fork({"head": {"repo": h}, "base": {"repo": ours}}) for h in (ours, {"full_name": "c/b"}, None)] == [False, True, True]

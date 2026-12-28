@@ -9,10 +9,10 @@ namespace fx {
 
 class LowCut {
    public:
-    static constexpr float kOffHz = 20.0f;   // the foot of the knob: off
+    static constexpr float kOffHz = 20.0f;   // off
     static constexpr float kGlideMs = 20.0f;
     static float perSample(float sampleRate) { return 1.0f / (kGlideMs * 0.001f * sampleRate); }
-    void set(float hz, float sampleRate) {   // control rate
+    void set(float hz, float sampleRate) {
         to_ = hz > kOffHz * 1.001f ? 1.0f : 0.0f;
         if (to_ == 0.0f) return;   // it goes out at the corner it had
         const float w = 3.1415927f * hz / sampleRate;
@@ -20,11 +20,11 @@ class LowCut {
         if (part_ == 0.0f) g_ = toG_;
     }
     bool running() const { return part_ != 0.0f || to_ != 0.0f; }
-    void both(float* l, float* r, int n, float glide);   // in place
+    void both(float* l, float* r, int n, float glide);
     void sides(float* l, float* r, int n, float glide);
     // splits off what is under the corner: the sum is the sound itself
     void take(float* l, float* r, float* lowL, float* lowR, int n, float glide);
-    void rest() {   // in silence: the knob lands, nothing is held
+    void rest() {   // in silence: the knob lands
         for (float& v : z_) v = 0.0f;
         part_ = to_;
         g_ = toG_;
@@ -56,7 +56,7 @@ class LowCut {
     };
     float held(float s) const { return !running() || fabsf(s) < 1e-15f ? 0.0f : s; }   // a tail lands on nothing
     void lows(const float* x, float* low, int n, int side, float band, float was);
-    float z_[4] = {};   // two sides, a second-order filter
+    float z_[4] = {};
     float g_ = 0.0f, toG_ = 0.0f, part_ = 0.0f, to_ = 0.0f;
 };
 

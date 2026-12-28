@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "../core/Check.h"
 #include "gfx/Heard.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/TheatrePlay.h"
@@ -21,17 +22,6 @@ PictureVoice gPictureVoice;
 }   // namespace gfx
 
 using namespace gfx;
-
-static int fails = 0;
-#define CHECK(ok, ...) \
-    do { \
-        if (!(ok)) { \
-            printf("FAIL %d: ", __LINE__); \
-            printf(__VA_ARGS__); \
-            printf("\n"); \
-            ++fails; \
-        } \
-    } while (0)
 
 static int16_t ring[spectrum::kSamples];
 static void sine(float hz, float loud, int head = 0) {

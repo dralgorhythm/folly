@@ -1,4 +1,3 @@
-// Role scroll's sounds, held ready (app/HotSet.h).
 #include "core/capacity/Kits.h"
 #include "app/HotSet.h"
 
@@ -25,7 +24,7 @@ int KitAlts::parse(const char* text, size_t n, int* skipped) {
             const char c = text[i];
             if (c >= '0' && c <= '9') {
                 long x = 0;
-                // clamp, not a count (a longer number is no preset's)
+                // stops a long number overflowing; no preset's id is that long
                 while (i < end && text[i] >= '0' && text[i] <= '9' && x < 100000) x = x * 10 + (text[i++] - '0');
                 if (nv < 2 + cap::kKitAlts) v[nv++] = x;
                 else bad = true;

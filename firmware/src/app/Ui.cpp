@@ -33,11 +33,11 @@
 namespace app {
 
 constexpr uint32_t kPictureMs = 140;
-constexpr uint32_t kSpringMs = 500;   // a scene swings from it this long (gfx/scenes/Shapes.h Turn)
+constexpr uint32_t kSpringMs = 500;
 constexpr uint32_t kTurnLitMs = 600;
 constexpr uint32_t kMapPartMs = 34;
 constexpr uint32_t kPeekMs = 3000;
-constexpr uint32_t kShiftMapMs = 350;   // so a quick nine dots + gesture never flashes the map
+constexpr uint32_t kShiftMapMs = 350;
 constexpr uint32_t kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 150, kForgetBounceMs = 400, kBusyHoldMs = 10000;
 
 const Ladder& Ui::ladder() const {
@@ -51,8 +51,8 @@ const Ladder& Ui::ladder() const {
     return ladder_;
 }
 
-// Call before every input and every frame: the engine, the Ground or a LENGTH may have changed, and nothing may read
-// past what exists.
+// Call before every input and frame: the engine, the Ground or a LENGTH may have changed, and nothing may read past
+// what exists.
 void Ui::settle() {
     if (!saveMarked_) startedOn({(int16_t)undo_.beside.slot, false});
     browseMode_.fix();
@@ -71,7 +71,7 @@ void Ui::bindings(Bind b[8]) const {
     controller().bindings(b);
     knobPlaces(b);
     if (!ps.knobKey) return;
-    for (int i = 0; i < cap::kPageKnobs; ++i) {   // on a sample knob it is the folder
+    for (int i = 0; i < cap::kPageKnobs; ++i) {
         const int knob = sampleKnob(b[i]);
         if (knob >= 0) {
             b[i].id = B::Folder;
@@ -90,7 +90,6 @@ int Ui::sampleKnob(const Bind& b) const {
     }
 }
 
-// A step's extras go back into the Ground's locks
 static bool stepExRow(BD bd) { return bd == BD::Chord || bd == BD::Inversion || bd == BD::Voicing || bd == BD::Strum; }
 
 void Ui::describe(const Bind& bd, int i, Cell& c) const {
@@ -146,7 +145,7 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
             c.label.add("LENGTH");
             c.value.num(ln.len);
             c.bar = ln.len / (float)kLenMax;
-            c.dis = ln.under == SRC_FOLLOW;   // it plays none of its own steps
+            c.dis = ln.under == SRC_FOLLOW;
             if (c.dis) c.why = Toast::OwnStepsOnly;
             break;
         case B::Hits:
@@ -181,7 +180,7 @@ void Ui::finishCell(int i, Cell& c) const {
     }
 }
 
-void Ui::cells(Cell out[8]) const {   // the caller must settle() first
+void Ui::cells(Cell out[8]) const {   // settle() first
     Bind b[8];
     bindings(b);
     for (int i = 0; i < 8; ++i) describe(b[i], i, out[i]);
@@ -189,11 +188,11 @@ void Ui::cells(Cell out[8]) const {   // the caller must settle() first
 
 bool Ui::worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const {
     const LaneHead& l = lane();
-    slot = ps.mode == Mode::World ? worldMode_.slot() : l.world;   // another page's: the lane's own
+    slot = ps.mode == Mode::World ? worldMode_.slot() : l.world;
     channel = heardFrom(l) == SRC_WORLD && l.world == slot ? l.channel : worlds::kNoChannel;
     bool ok;
     {
-        const AudioHold hold(engine_);   // the slot is the audio interrupt's: 128 bytes copied, nothing more
+        const AudioHold hold(engine_);   // the audio interrupt writes the slot: copy its 128 bytes, nothing more
         ok = status_.worldView(slot, out);
     }
     if (ok) worlds::settle(out);
@@ -219,7 +218,7 @@ WaitingView Ui::waiting() const {
     if (!tp_.playing) return w;
     for (int i = 0; i < kLanes; ++i)
         if (mutePending(tp_, i)) w.mutes |= (uint16_t)(1u << i);
-    if (breaking()) w.mutes = tp_.breakWant ^ tp_.breakOut;   // (a mute that waits lands under it)
+    if (breaking()) w.mutes = tp_.breakWant ^ tp_.breakOut;   // a waiting mute lands under it
     for (int i = 0; i < kLanes; ++i)
         if (seatWaits(pj_, tp_, i)) {
             (pattern().lanes[i].over ? w.into : w.outOf) |= (uint16_t)(1u << i);
@@ -236,21 +235,21 @@ WaitingView Ui::waiting() const {
     }
     if (waits(chordWait_)) w.chord = (int8_t)(chordWait_.what - 1);
     w.beat = tp_.shownStep % cap::kStepsPerBeat < cap::kStepsPerBeat / 2;
-    const bool deals = tp_.rowNext == RowNext::Song;   // the row itself was changed: a Round, or UNDO of one
+    const bool deals = tp_.rowNext == RowNext::Song;   // a Round, or UNDO of one, changed the row itself
     w.song = deals || songs_.coming();
     if (songs_.coming()) w.name = tp_.song.other->name;
     if (deals && !songs_.coming()) w.round = (uint8_t)rowMode_.round();
     const int at = tp_.shownStep < 0 ? 0 : tp_.shownStep;
     if (tp_.shownStep >= 0)
         w.beats = (uint8_t)(cap::kStepsPerBar / cap::kStepsPerBeat - at % cap::kStepsPerBar / cap::kStepsPerBeat);
-    // the last bar: its line
+    // 0: the last bar, whose line is next
     const auto barsIn = [](int steps) {
         const int b = (steps + cap::kStepsPerBar - 1) / cap::kStepsPerBar;
         return (uint8_t)clampi(b > 1 ? b : 0, 0, 255);
     };
     // Must agree with the sequencer (Sequencer::rowTurns, patternEnd, songLand). A Ground comes at the end of the one
     // playing or, after a turn of the song on the bar line, of the turn's first. A song comes on the bar line or,
-    // picked in the last slot, at the end of the one playing; a Ground by hand that comes sooner sets it aside until
+    // picked in the last slot, at the end of the one playing; a Ground picked by hand that comes sooner delays it to
     // the bar line after.
     w.ground = tp_.nextPat;
     int groundIn = pj_.grounds[tp_.pat].bars * cap::kStepsPerBar - at;
@@ -267,7 +266,7 @@ WaitingView Ui::waiting() const {
         w.songBars = barsIn(cut ? groundIn + cap::kStepsPerBar : left);
         if (!cut) w.ground = -1;
     }
-    if (songs_.coming() && !w.songBars) {   // what waits for that line, or a later one, goes with the song that leaves
+    if (songs_.coming() && !w.songBars) {   // what waits for that line, or later, goes with the leaving song
         w.mutes = w.into = w.outOf = w.late = 0;
         for (uint16_t& c : w.card) c = 0;
         w.lifts = w.worlds = 0;
@@ -294,13 +293,11 @@ void Ui::gestures(UiFrameState& f) const {
     for (int l = 0; l < kLanes; ++l) more += f.group >> l & 1;
     for (int i = 0; f.group && i < cap::kPageKnobs; ++i)
         if (laneKnob(i)) f.cells[i].label.add(" +").num(more);
-    // from the press on, while it climbs or drains to the bar line
     const bool held = fillHold_ != FH_NONE || energy != rest;
     for (int i = 0; i < 8; ++i) {
         f.home[i] = homeBar(b[i]);
         if (tp_.playing) f.live[i] = controller().live(b[i]);
         if (f.home[i] < 0.0f && f.cells[i].bar >= 0.0f) f.home[i] = under[i];
-        // the ENERGY knob, turned, shows the rest level
         if (b[i].id != B::Table || b[i].bd != BD::Energy || i == f.active || !held) continue;
         f.cells[i].value.clear();
         f.cells[i].value.add(energyName(energy));
@@ -336,8 +333,7 @@ void Ui::easedPage(int16_t* v, int page) const {
     ease_.to(v, kParamsPerPage, 3u << 30 | (uint32_t)page << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(),
              [&](int i) { return pageDef(page).p[i].list || pageDef(page).p[i].unit == Unit::Sample; });
 }
-// As much as the time says, but at most a sixth a picture, so slow drawing still shows the steps. The first shows some
-// of it.
+// By time, but at most a sixth a picture, so slow drawing still shows the steps
 float Ui::uncovered() const {
     constexpr uint32_t kPictures = 6;
     if (!uncoverWay_) return 1.0f;
@@ -370,7 +366,7 @@ void Ui::easedSlot(int16_t* v) const {
 }
 
 void Ui::chase(UiFrameState& f) const {
-    // bars a second; kGather: seconds to get to its pace
+    // bars a second; kGather: seconds to reach its pace
     constexpr float kFastest = 1.1f, kSlowest = 0.12f, kPull = 7.0f, kGather = 0.09f;
     const float to = ps.mode == Mode::Sound ? f.cells[0].bar : -1.0f;
     const int32_t page = to < 0.0f ? -1 : (int32_t)ps.page << 8 | ps.sel;
@@ -403,7 +399,7 @@ void Ui::frame(UiFrameState& f) const {
     if (!onSong()) roll_.close();
     f.tp.playing = tp_.playing;
     const SongDraft* d = draft();
-    // the song on show is not the one playing until the bar
+    // the song on show plays only from the bar
     f.tp.songPlaying = songOn() && tp_.rowNext == RowNext::None;
     f.tp.pat = tp_.pat;
     f.tp.nextPat = tp_.nextPat;
@@ -428,11 +424,11 @@ void Ui::frame(UiFrameState& f) const {
     cells(f.cells);
     for (int i = 0; i < kSounds; ++i) f.voices[i] = activeVoices(i);
     const bool colour = ps.mode == Mode::Sound && page() == kFaceColour;
-    // fx/Duck.h's way down, HOLD and fall since its source last struck
+    // fx/Duck.h's attack, HOLD and release since its source last struck
     if ((ps.mode == Mode::Mixer || colour) && tp_.playing) {
         const uint32_t at = tp_.hitAtMs[clampi(pj_.fx.comp[kFxDuckSource], 0, kLanes - 1)];
         const auto real = [&](int i) { return (float)fxReal(fxDef(FX_COMP, i), pj_.fx.comp[i]); };
-        // at their feet both are shorter than a picture
+        // at their shortest both are under a picture
         const float gone = (float)(clock_.nowMs() - at), down = real(kFxDuckAttack) - fx::Duck::kAttackMs,
                     held = down + real(kFxDuckHold) - fx::Duck::kHoldMs;
         if (at)
@@ -440,7 +436,6 @@ void Ui::frame(UiFrameState& f) const {
                 (gone < down        ? gone / down
                      : gone <= held ? 1.0f
                                     : expf((held - gone) / real(kFxDuckRelease)));
-        // a whole surface goes under, and is not just there
         if (constexpr uint32_t kDownMs = 120; colour && clock_.nowMs() - at < kDownMs)
             f.duck *= (float)(clock_.nowMs() - at) / (float)kDownMs;
     }
@@ -456,7 +451,7 @@ void Ui::frame(UiFrameState& f) const {
     f.active = turnEnc_ >= 0 && clock_.nowMs() - turnAt_ < kTurnLitMs ? turnEnc_ : -1;
     gestures(f);
     f.shiftMap = mapParts_;
-    const uint8_t* const order = knobOrder();   // scenes go by the page's own knobs
+    const uint8_t* const order = knobOrder();   // scenes count the page's own knobs
     const auto own = [&](int at) { return at >= 0 && order ? order[at] : at; };
     f.late = own(pictureIsLate() ? late_ : -1);
     f.lateValue = lateValue_;
@@ -499,13 +494,13 @@ void Ui::frame(UiFrameState& f) const {
     for (int li = 0; ring && !wired && li < kLanes; ++li) {
         const LaneHead& l = pattern().lanes[li];
         if (home ? !playsByItself(l) : li != ps.sel && li != lane().follow) continue;
-        const AudioHold hold(engine_);   // the ring is the audio interrupt's; a lane at a time, so no hold is long
+        const AudioHold hold(engine_);   // the audio interrupt writes the ring; one lane at a time, so no hold is long
         trackOf(*ring, pj_, pattern(), li, !home, f.track[li]);
     }
 }
 
 int Ui::lastVel(int lane, core::Tick* tick) const {
-    constexpr int kPress = 100;   // the ring has no hit yet
+    constexpr int kPress = 100;
     const HitRing* const ring = status_.hitRing();
     if (!ring) return kPress;
     const AudioHold hold(engine_);
@@ -534,7 +529,7 @@ bool Ui::handLights(uint16_t& keys) const {
 void Ui::handKeys() {
     const int8_t s = (int8_t)handsOn();
     if (s == handSlot_) return;
-    for (int up = 1; up >= 0; --up) {   // let go of the old one's, then held on the new one's
+    for (int up = 1; up >= 0; --up) {   // release on the old World, then press on the new
         for (int i = 0; handSlot_ >= 0 && i < worlds::Hand::kKeys; ++i)
             if (pageKeys_ >> i & 1) handPush(i, up);
         handSlot_ = s;
@@ -616,19 +611,18 @@ void Ui::apply(const Bind& bd, int d) {
         const BindDesc& e = bindDesc(bd.bd);
         const BindCtx x = bindCtx(bd);
         const int8_t note = ex_.note;
-        // from the channel or drum shown, not from the far end
+        // start from the channel or drum shown, not from 0
         if (sg > 0 && (bd.bd == BD::SendsTo || bd.bd == BD::AsNote)) {
             uint8_t& to = bd.bd == BD::SendsTo ? pj_.sounds[x.midiLane].out.ch : pj_.sounds[x.midiLane].out.note;
             if (!to)
                 to = (uint8_t)(bd.bd == BD::SendsTo ? channelOut(pj_, x.midiLane) : drumOf(pj_.sounds[x.midiLane]) - 1);
         }
         bindApply(e, x, d);
-        // the position they turned (app/Spelling.h), spelt into the step
         if (ex_.note != note) setStepNotch(pj_, x.g, ps.sel, ps.cursor, ex_.note);
         if (stepExRow(bd.bd)) {
             bool fits;
             {
-                const AudioHold hold(engine());   // the lock pool shifts, and a song that lands has another pool
+                const AudioHold hold(engine());   // the lock pool shifts, and a landing song swaps it
                 fits = putStepEx(ps.sel, ps.cursor, ex_);
             }
             if (!fits) say(lockRefusal(pattern(), stepPos(ps.sel, ps.cursor)));
@@ -645,7 +639,7 @@ void Ui::apply(const Bind& bd, int d) {
     switch (bd.id) {
         case B::Root:
             if (isSamplerPart(ps.sel)) pickTurn(pickFor(PickLane), sg);
-            else if (noteLane()) {   // the key picks the note and ROOT its octave (app/Theory.h laneTonic)
+            else if (noteLane()) {   // the key picks the note, ROOT its octave (app/Theory.h laneTonic)
                 const int to = ln.root + sg * kOctave;
                 if (to >= lim::kRoot.lo && to <= lim::kRoot.hi) ln.root = (uint8_t)to;
             } else ln.root = (uint8_t)clampi(ln.root + d, lim::kRoot.lo, lim::kRoot.hi);
@@ -659,7 +653,7 @@ void Ui::apply(const Bind& bd, int d) {
             fixPage();
         } break;
         case B::Hits: {
-            const AudioHold hold(engine_);   // steps and the rhythm that takes their place must change together
+            const AudioHold hold(engine_);   // steps and the rhythm that replaces them must change together
             const bool written = ln.under == SRC_STEPS;
             spreadHits(pattern(), ps.sel, laneHits(pattern(), ps.sel) + sg);
             if (const int n = written ? hitsSometimes(pattern(), ps.sel) : 0) say(Toast::HitsSometimes, n);
@@ -679,16 +673,15 @@ void Ui::kitHome() {
 }
 
 void Ui::handTurn(int enc, int clicks) {
-    songs_.whole();   // (turnStrays asks what stands here now)
+    songs_.whole();   // before turnStrays asks what stands here
     const bool known = clicks && enc >= 0 && enc < 8;
     if (known && turnStrays(enc)) return;
-    // (one feel on every page: app/KeyFeel.h)
     if (clicks) clicks = quick_.values(enc, clicks, clock_.nowMs(), quickStep(enc), feel::kSlow, feel::kFast);
     turn(enc, clicks);
-    if (known) turns_[enc].on = knobHere(enc);   // (after it: a knob may change what stands in its own place)
+    if (known) turns_[enc].on = knobHere(enc);   // last: a knob may change what stands in its own place
 }
 
-// MOD or I held and a knob that can't be reached: that uses the hold, so letting go opens nothing
+// A knob MOD or HARMONY can't use still uses the hold, so its release opens nothing
 void Ui::heldForKnob(const char* name) {
     if (modDown_ && aimed_.at == ~0u) aimed_.at = ~1u;
     if (infoDown_) {
@@ -716,7 +709,7 @@ void Ui::turn(int enc, int detents) {
     turnEnc_ = (int8_t)enc;
     turnWay_ = {detents < 0 ? -1 : 1, gfx::tiltOf(clock_.nowMs() - turnAt_, turnWay_)};
     turnAt_ = clock_.nowMs();
-    // this knob is the shown engine's, which must come in first
+    // the knob belongs to the shown engine, which must come in first
     if (enc && ps.mode == Mode::Sound) browseMode_.rest();
     settle();
     if (TheatreKnobs* const t = theatre()) t->turned(enc);
@@ -731,7 +724,6 @@ void Ui::turn(int enc, int detents) {
     Cell c;
     describe(b[enc], enc, c);
     const uint32_t visit = controller().visit(b[enc]);
-    // one that waits for another moves nothing there
     if (holds_.front >= 0 && !c.dis && !c.idle && !visit) holds_.seen = true;
     if (c.dis) {
         if (c.why != Toast::None) say(c.why, (c.why == Toast::LaneFollows ? lane().follow : ps.sel) + 1);
@@ -749,7 +741,7 @@ void Ui::turn(int enc, int detents) {
         knobHome(enc, b[enc], c.label.c_str());
         return;
     }
-    // the dot tapped in the middle of a turn: the turn goes on
+    // a dot tapped in the middle of a turn lets the turn go on
     if (holds_.verb == Key::Copy || holds_.verb == Key::Paste ||
         (holds_.verb == Key::Add && clock_.nowMs() - holds_.verbAt >= feel::kTapMs)) {
         holds_.verbUsed = true;
@@ -769,14 +761,13 @@ void Ui::turn(int enc, int detents) {
         undo_.begin(clock_.nowMs(), Undo::kRunPick | (visit & 0xffff) << 8 | (uint32_t)ps.mode << 24, Undo::kNoEnd);
     else
         undo_.begin(clock_.nowMs(), Undo::kRunKnob | whichKnob(enc) | (uint32_t)(ps.lockOn ? 1 + ps.lockIdx : 0) << 18);
-    // Only for the band's knobs: other pages' own knobs start at the same number (Binding.h).
+    // only the band's knobs: other pages' own ids start at the same number (Binding.h)
     const bool band = ps.mode == Mode::Play || ps.mode == Mode::Mixer || onTable();
     const bool every = (band && (b[enc].id == FxMode::FxParam || b[enc].id == MixerMode::MixComp)) ||
         (ps.mode == Mode::Movers && wholeMix());
     Str<40> lab;
     if (every && strncmp(c.label.c_str(), "ALL ", 4)) lab.add("ALL ");
     lab.add(c.label.c_str());
-    // the label already says the lane's number
     if (laneKnob(enc) || (ps.mode == Mode::Play && enc >= PlayMode::kBand)) {
         const char* const name = c.label.c_str();
         if (const char* const end = strrchr(name, ' '); end && end[1] >= '0' && end[1] <= '9') {
@@ -799,12 +790,10 @@ void Ui::turn(int enc, int detents) {
     const bool lists = ps.mode == Mode::Sound && isDescFace(ps.page) &&
         soundMode_.descKnob(ps.page, b[enc].arg, list) && list.def->show == core::Display::List;
     const int was = lists ? soundMode_.descShown(list) : 0;
-    // held TEMP keeps what the turn moved, to put it back on release (a setup move, tempo or a MODEL, is not TEMP's: it
-    // stays)
+    // held TEMP takes the turn back on release; a setup move (tempo, a MODEL) stays
     const Temp::Edit took = tempTurn(&b[enc], detents, nullptr, laneKnob(enc) ? heldTogether() : 0);
     if (temp_.byHand()) {   // the hold is one gesture: UNDO names it by the knob that stayed
         if (took == Temp::Setup) {
-            // (once a knob: it is no news while it turns)
             if (!visit && strcmp(tempStays_.c_str(), lab.c_str())) say(Toast::KnobStays, lab.c_str());
             tempStays_ = lab;
         } else if (took == Temp::Taken && !tempStays_.empty()) undo_.name(tempStays_.c_str());
@@ -827,8 +816,6 @@ void Ui::pictureLater(int enc, int was) {
     latePage_ = ps.page;
     lateLane_ = (int8_t)ps.sel;
 }
-
-// ---- navigation
 
 template <class F>
 void StepMode::eachOther(F&& f) {
@@ -867,9 +854,10 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
     const bool song = songOn(), pedal = !bd && !to;
     if (song) hand_.before(undo_.opened(), pedal);
     if (bd && temp_.byHand() && ps.mode == Mode::Movers) moversMode_.wake(*bd);
-    const Temp::Edit took = temp_.edit(pj_, groundNow(), change, pedal);
+    const int ground = groundNow();   // once: it may change on a bar line meanwhile
+    const Temp::Edit took = temp_.edit(pj_, ground, change, pedal);
     if (song) {
-        if (taking() && recHeld_) recUsed_ = true;   // held for this: letting go must not latch it
+        if (taking() && recHeld_) recUsed_ = true;
         hand_.turned(took == Temp::Taken, taking());
         const AudioHold hold(engine_);
         KnobHand::What w = hand_.after();
@@ -878,7 +866,7 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
             w = KnobHand::NotKept;
         if (w != KnobHand::Fine) say(w == KnobHand::Full ? Toast::SongKnobsFull : Toast::KnobNotKept);
     }
-    if (temp_.byPedal() && (bd || to)) morph_.handTurned(pj_, groundNow(), temp_);
+    if (temp_.byPedal() && (bd || to)) morph_.handTurned(pj_, ground, temp_);
     if (took == Temp::Full) say(Toast::TempFull);
     return took;
 }
@@ -890,11 +878,10 @@ int Ui::pageNow() const {
         default: return face();
     }
 }
-// Call before the page goes: its key opens on it again. If the held knob key turned over to it, turnBack must come
-// first. FX keeps its own.
+// Call before the page goes, and after turnBack: its key opens on it again. FX keeps its own.
 void Ui::keepPage() {
     const Place p = keyPlace();
-    // the page kept waits for a lane that has it
+    // keep the old one until a lane has it
     if (p >= Place::Count || (ps.mode == Mode::Sound && keptPage(p, false, 0) >= faces())) return;
     leftOn_[(int)p][behind()] = (uint8_t)(pageNow() + 1);
 }
@@ -934,7 +921,7 @@ void Ui::selectLane(int i) {
     if (ps.lockOn && ps.lockLane != i) ps.closeLock();
     const Place on = ps.mode == Mode::Sound && ps.sel != i ? place() : Place::Count;
     if (on != Place::Count) keepPage();
-    if (ps.sel != i && !stepMode_.house()) ps.cursor = ps.stepPage = 0;   // from lane to lane on STEPS the place stays
+    if (ps.sel != i && !stepMode_.house()) ps.cursor = ps.stepPage = 0;   // on STEPS the place stays
     ps.sel = i;
     if (on != Place::Count) ps.page = faceOf(on, sound().engine, keptPage(on, false, 0)).page;
     fixPage();
@@ -962,7 +949,7 @@ Place Ui::place() const {
     if (onSong()) return Place::Song;
     if (onWires()) return Place::Wires;
     if (onFinds() || onCredits()) return Place::Finds;
-    if (onKnock()) return Place::Home;   // (the first start: where its first key goes)
+    if (onKnock()) return Place::Home;
     if (ps.mode == Mode::Browse && browseMode_.kits()) return Place::Kits;
     if (ps.mode == Mode::Sound) {
         const Place p = placeOfSoundPage(ps.page, sound().engine);
@@ -982,7 +969,7 @@ int Ui::face() const {
     const Place p = place();
     if (p == Place::Fx) return slotPages_.place();
     if (p == Place::Mix) return mixerMode_.face();
-    if (ps.mode == Mode::Info) return harmonyMode_.face();   // FINDS, CREDITS; CABLES, LANES, TAUGHT
+    if (ps.mode == Mode::Info) return harmonyMode_.face();
     if (p == Place::Movers) return moversMode_.face();
     if (p == Place::Excite || p == Place::Body || p == Place::Colour) {
         const UnitId e = sound().engine;
@@ -995,11 +982,11 @@ int Ui::face() const {
 int Ui::faces() const {
     const Place p = place();
     if (p == Place::Mix) return mixPages().run().n;
-    if (p == Place::World) return 1;   // the arrows show the Ground's Worlds
+    if (p == Place::World) return 1;   // the arrows walk the Ground's Worlds
     return p == Place::Count ? 1 : facesOf(p, sound().engine);
 }
 
-// What the arrows walk where a key has no pages (never both); they stop at the ends.
+// What the arrows walk where a key has no pages; they stop at the ends.
 Ui::Line Ui::line() const {
     if (onChords()) return {harmonyMode_.cursor() + 1, progLength(pattern().prog)};   // past the last: the NEXT berth
     if (stepMode_.house() && !stepMode_.sub()) return {ps.stepPage + 1, (lane().len + 7) / 8};
@@ -1038,7 +1025,7 @@ const char* Ui::laneName(int lane) const {
     return soundName(s.engine, s.preset, s.role);
 }
 
-// Round the pages of the key on show. False: it has one.
+// False: the key on show has one page.
 bool Ui::stepFace(int dir) {
     const int n = faces();
     if (n < 2) return false;
@@ -1069,11 +1056,10 @@ bool Ui::stepFace(int dir) {
     return true;
 }
 
-// Nine dots and a page's key: everything's half of that place.
 int Ui::spotOf(Place p, bool whole) const { return (int)p | (whole ? 1 << 8 : 0); }
 int Ui::spotShown() const { return spotOf(keyPlace(), behind()); }
 
-// When the page is already on screen: back to the page before, with its open step lock.
+// If the page is already on show: back to the one before, with its open step lock
 void Ui::openPlace(const ViewRow& v, bool whole) {
     if (!v.built) {
         say(Toast::NotBuilt, v.name);
@@ -1090,7 +1076,7 @@ void Ui::openPlace(const ViewRow& v, bool whole) {
         holds_.back = Spot{};
         return;
     }
-    // from the lane's half to everything's and round, the way back stays
+    // between the lane's half and the mix's the way back stays
     if (keyPlace() != v.place || ps.mode == Mode::Play) holds_.back = spot();
     if (v.mode == Mode::Step) holds_.back.lock = false;   // these pages close a step's lock
     if (all >= 0 && v.place != Place::Movers) {
@@ -1117,7 +1103,7 @@ void Ui::openPlace(const ViewRow& v, bool whole) {
             browseMode_.open(v.behind);
             setMode(Mode::Browse);
             break;
-        case Place::Memory:   // the song in memory; a new one with work in it: the new songs; none: the first saved one
+        case Place::Memory:   // the song in memory; else the new songs if there is work; else the first saved
             slot_ = undo_.beside.slot != kNoSlot ? undo_.beside.slot : edited() ? kNewRow : cardSlots_.first();
             setMode(Mode::ProjectM);
             break;
@@ -1127,7 +1113,7 @@ void Ui::openPlace(const ViewRow& v, bool whole) {
             break;
         case Place::Info:
         case Place::Finds:
-        case Place::Wires:   // (FINDS on its first page: CREDITS is a visit)
+        case Place::Wires:
             harmonyMode_.open(v.place == Place::Info        ? HarmonyMode::HARMONY
                                   : v.place == Place::Finds ? HarmonyMode::FINDS
                                                             : HarmonyMode::CABLES + keptPage(v.place, false, 0));
@@ -1154,7 +1140,7 @@ bool Ui::groundSounds(int at) const {
     return false;
 }
 
-// Ground `at` is empty: names the nearest one that has something, the one before first. False: nothing said.
+// If Ground `at` is empty, names the nearest that is not. False: nothing said.
 bool Ui::sayEmpty(int at) {
     if (!groundEmpty(pj_, pj_.grounds[at])) return false;
     for (int by = 1; by < kGrounds; ++by)
@@ -1180,7 +1166,7 @@ void Ui::selectPattern(int p) {
         undo_.posts();
         if (tp_.nextPat < 0) say(Toast::StayingOn, tp_.pat + 1);
         else asked();
-        // a song that waits for the end of this one may come before it too
+        // a song that waits for the end of this Ground may come first
         if (tp_.nextPat >= 0 && waiting().ground < 0) say(Toast::SongFirst);
     } else {
         if (p == tp_.pat) say(Toast::StayingOn, p + 1);
@@ -1194,18 +1180,15 @@ void Ui::selectPattern(int p) {
 
 void Ui::openSaveMode() { saveMode_.open(); }
 
-// ---------------------------------------------------------------------------------------------------------------------------------
-// transport
-
 void Ui::start(bool all) {
     if (tp_.playing) return;
     writeTake();
-    undo_.finish();   // the song's own cards land from here on, and are no step of UNDO
+    undo_.finish();   // the song's own cards land from here on, outside UNDO
     if (tp_.clockExt == 2) say(Toast::WaitingSync);
     tp_.patchWaits = 0;   // a PATCH just turned must go before the first note
     tp_.pstep = 0;
-    // PLAY on SONG plays the song from the slot under the cursor; anywhere else it loops the Ground on show. `all`: the
-    // song, from its top
+    // PLAY on SONG plays from the slot under the cursor, elsewhere it loops the Ground on show. `all`: the song from
+    // its top
     const bool song = (all || onSong()) && pj_.rowLen > 0;
     if (all) rowMode_.songLoaded();
     tp_.startRow = (int8_t)(song ? rowMode_.playFrom() : -1);
@@ -1214,7 +1197,7 @@ void Ui::start(bool all) {
     if (song) songKits();
     if (song) songKitStage(pj_, tp_, rowMode_.cursor());
     if (song && !tp_.clockExt) say(Toast::SongFromSlot, rowMode_.cursor() + 1);
-    // no song yet and REC on: what is played is the song (SongDraft)
+    // no song yet and REC on: what is played becomes the song (SongDraft)
     if (onSong() && !pj_.rowLen && recOn() && !tp_.clockExt) {
         takeFrom_ = undo_.opened();
         tp_.draft.slots[0] = RowSlot{tp_.pat, 1, 0, 0};
@@ -1261,9 +1244,6 @@ void Ui::stop() {
     dirty();
 }
 
-// ---------------------------------------------------------------------------------------------------------------------------------
-// keys
-
 void Ui::plainDown(Key k) {
     keys_.plain |= 1u << (int)k;
     ps.shift = false;
@@ -1275,7 +1255,7 @@ void Ui::keyDown(Key k) {
 #if DBOY_BOARD_SESSION
     gLastControl = (int)k;
 #endif
-    // KEYS: nine dots is the sharp being played, and the other keys are themselves
+    // nine dots is the sharp being played: the other keys act as if alone
     if (ps.shift && k != Key::Shift && k != Key::Osc2 && k != Key::SongK && (keys_.sharp || (keysOn() && keys_.down))) {
         plainDown(k);
         return;
@@ -1284,9 +1264,9 @@ void Ui::keyDown(Key k) {
         shiftUse();
         plainDown(k);
         return;
-    }   // (nothing for everybody: what it does alone)
+    }   // no meaning with nine dots: the key alone
     if (showTook((int)k, true)) return;
-    // three bars came first by a finger's width: one gesture
+    // three bars came just before: one gesture
     const bool both = holds_.okWaits && !ps.shift && (k == Key::Copy || k == Key::Paste || k == Key::Clear);
     if (both) holds_.okWaits = false;
     okNow();
@@ -1303,11 +1283,11 @@ void Ui::keyDown(Key k) {
     const Key peeked = peek_;
     endPeek();
     if (learnKey(k)) return;
-    const bool takes = k == Key::Ok && holds_.verb == Key::Clear;   // the same two again answer what they asked
+    const bool takes = k == Key::Ok && holds_.verb == Key::Clear;   // the same two again answer the question they asked
     if (k != Key::Clear && !takes) deleteAsked_ = -1;
-    if (!askOpen()) ask_ = Ask::None;   // (its words have gone: the key is only itself)
+    if (!askOpen()) ask_ = Ask::None;
     if (k != Key::Shift) toasts_.pressed();
-    // (the small ring alone is the lane's)
+    // the small ring alone answers only for a lane
     if (k != Key::Shift && !(takes && (ask_ == Ask::Forget || ask_ == Ask::Sockets)) &&
         (k !=
              (ask_ == Ask::Song ? Key::SongK
@@ -1316,17 +1296,17 @@ void Ui::keyDown(Key k) {
                   : Key::Ok) ||
          (ask_ == Ask::Lane && ps.shift)))
         letAskGo();
-    if (k != Key::Ok) holds_.verbUp = 0;   // three bars after another key is that key's, not rolled off C, P or a dot
+    if (k != Key::Ok) holds_.verbUp = 0;
     if (k == Key::Up || k == Key::Down) {
         holds_.pickAt = clock_.nowMs();
         holds_.picking |= k == Key::Up ? 1 : 2;
         if (holds_.verb == Key::Add) holds_.verbUsed = true;
     }
-    if (k != Key::Shift) stepMode_.usedDown();   // what is held is held for this key: let go, it is not tapped
+    if (k != Key::Shift) stepMode_.usedDown();   // held for this key: its release is no tap
     if (k != Key::Shift && k != Key::SongK) press();
     if (k != Key::Shift) shiftUse();
-    // the take goes in first: UNDO takes it (while recording, only its last change: undoNow), and a slot takes its own
-    // along
+    // the take goes in first: UNDO takes it back whole (while recording, only its last change: undoNow), and a slot
+    // carries its own
     if ((k == Key::SongK && !(tp_.playing && songOn())) || (onSong() && (k == Key::Ok || k == Key::Clear))) {
         const bool gesture = takeHas() || tp_.draft.n;
         writeTake();
@@ -1334,7 +1314,6 @@ void Ui::keyDown(Key k) {
     }
     if (ps.shift && k != Key::Shift && (lockHeldStep(k) || bandKeyDown(k))) return;
     switch (k) {
-        // (tapped again: its map goes)
         case Key::Shift:
             ps.shift = true;
             turnSpent_ = false;
@@ -1361,7 +1340,7 @@ void Ui::keyDown(Key k) {
             temp_.press();
             say(Toast::Temp);
             dirty();
-            return;   // held, the knobs' turns go home when it is let go
+            return;   // the knobs go home on release
         case Key::Rec:
             if (ps.mode == Mode::Record) {
                 recordMode_.key(k);
@@ -1425,7 +1404,7 @@ void Ui::keyDown(Key k) {
         case Key::Add:
             if (k == Key::Add && (holds_.picking || (holds_.pickAt && clock_.nowMs() - holds_.pickAt < feel::kSlipMs)))
                 return;
-            // KEYS: the dot is lit notes', and wherever one still plays it puts them out
+            // KEYS: the dot latches lit notes; where one still plays it puts them out
             if (k == Key::Add && !temp_.byHand() && (keys_.lit.n || keysLent())) latchKey();
             else if (verbHere(k)) {
                 verbKeyDown(k);
@@ -1548,7 +1527,7 @@ void Ui::keyUp(Key k) {
         muteDown_ = false;
         onlyKey_ = -1;
         dirty();
-        // a tap across the bar line lands on the next step: the player pressed in time
+        // a tap across the bar line lands on the next step: it was pressed in time
         const bool crossed =
             tp_.playing && muteStep_ >= 0 && tp_.gstep / cap::kStepsPerBar != muteStep_ / cap::kStepsPerBar;
         if (!muteUsed_ && quick(holds_.muteAt)) {
@@ -1569,9 +1548,9 @@ void Ui::keyUp(Key k) {
     }
 }
 
-// The lane's send on the slot goes full while held (fx::FxSection::setThrow).
+// Held, the lane's send on the slot is full (fx::FxSection::setThrow).
 void Ui::throwKey(int lane) {
-    constexpr int s = 0;   // (the first of the two they share)
+    constexpr int s = 0;
     const uint32_t bit = 1u << lane;
     fxThrew_ = true;
     if (throws_.latch[s] & bit) {
@@ -1591,8 +1570,8 @@ void Ui::throwKey(int lane) {
     }
 }
 
-// Puts the bank's next phrase of lane `ln`'s KIND in the project: the card lands in the interrupt, which has no bank to
-// read.
+// Puts the next phrase of lane `ln`'s KIND in the project before the card lands in the interrupt, which can't read the
+// bank.
 void Ui::keepNextPhrase(int ln) {
     const LaneHead& h = pattern().lanes[ln];
     const Phrase* own = heardFrom(h) == SRC_PHRASE ? phraseAt(pj_, h.phrase) : nullptr;
@@ -1607,7 +1586,7 @@ void Ui::keepNextPhrase(int ln) {
     keepPhrase(pj_, bank.at(at), under, tp_.cards.phrasesUnder(under, (int)(sizeof(under) / sizeof(under[0]))));
 }
 
-// The same for NewDrums: for each drum lane, the phrase this roll scores highest, which the card will then find.
+// The same for NewDrums: each drum lane's phrase that scores highest in this roll, which the card will look for.
 void Ui::keepNewDrums(uint8_t sel) {
     uint16_t spare[kTableSlots * cap::kCardMoves + kLanes];
     int n = tp_.cards.phrasesUnder(spare, kTableSlots * cap::kCardMoves);
@@ -1648,7 +1627,7 @@ void Ui::handKey(int slot) {
     for (int i = 0; !lift && i < d->nFx; ++i) {
         if (d->fx(i).what == CardDo::NextPhrase) keepNextPhrase(ps.sel);
         if (d->fx(i).what != CardDo::NewDrums) continue;
-        // never the last one again, and not the same after each power-on
+        // never the last roll again, nor the same after each power-on
         drumRoll_ = (uint8_t)((drumRoll_ + 1 + clock_.nowMs() % (kRolls - 1)) % kRolls);
         sel = (uint8_t)(sel | drumRoll_ << kRollShift);
         keepNewDrums(sel);
@@ -1689,8 +1668,8 @@ void Ui::setDeckFace(int f) {
     dirty();
 }
 
-// Stopped: the Ground goes into the song at the cursor. Playing a Ground: that one is next. Playing the song: nothing,
-// so a slip never rewrites it under the sequencer.
+// Stopped: writes the Ground into the song at the cursor. Playing a Ground: that one is next. Playing the song:
+// nothing, so a slip never rewrites it under the sequencer.
 void Ui::rowKey(int key) {
     deckUsed_ = true;
     if (tp_.playing && !tp_.songPlaying) {
@@ -1722,8 +1701,8 @@ static const char* chordName(int degree) {
     static const char* const kNumerals[lim::kChordDegree.hi + 1] = {"I", "II", "III", "IV", "V", "VI", "VII"};
     return kNumerals[clampi(degree, 0, lim::kChordDegree.hi)];
 }
-// Playing, it lands on the line LANDS says in place of the progression's, and with REC is written into that slot.
-// Stopped it is heard; with REC, on HARMONY, it is written at the cursor.
+// Playing, the chord lands on LANDS' line in place of the progression's, and with REC is written into that slot.
+// Stopped it is only heard; with REC on HARMONY it is written at the cursor.
 void Ui::playChord(int degree, bool borrow, bool again, bool stays, int key) {
     Str<40> lab, name;
     name.add(chordName(degree));
@@ -1746,7 +1725,8 @@ void Ui::playChord(int degree, bool borrow, bool again, bool stays, int key) {
         else say(hearChord(degree, borrow, key, slot) ? Toast::NameWritten : Toast::NameWrittenUnheard, name.c_str());
         return;
     }
-    const bool rec = recOn(), slot = rec && !taking();   // over the song the chord is the song's: the progression stays
+    // over the song the chord goes into the take, not the progression
+    const bool rec = recOn(), slot = rec && !taking();
     if (recHeld_) recUsed_ = true;
     const core::LandGrid grid = again ? core::LandGrid::Bar : lands();
     const uint8_t a = (uint8_t)(degree | (borrow ? core::kChordTapBorrow : 0));
@@ -1763,8 +1743,8 @@ void Ui::playChord(int degree, bool borrow, bool again, bool stays, int key) {
     else asked();
 }
 
-// Stopped: the lanes that play chords sound their BASE in it, the first that can hold three notes the triad
-// (app/ChordSound.h). Five lanes, as the ring holds sixteen taps.
+// Stopped: the lanes that play chords sound their BASE, and the first that can hold three notes the triad
+// (app/ChordSound.h). Five lanes at most, as the ring holds sixteen taps.
 int Ui::hearChord(int degree, bool borrow, int key, int slot) {
     constexpr int kHeardLanes = 5, kTriad = 3;
     LiveHit c{LiveHit::kChord, (uint8_t)kLiveVel, keyFrame_, keyBlock_, 0};
@@ -1789,7 +1769,7 @@ int Ui::hearChord(int degree, bool borrow, int key, int slot) {
     return lanes;
 }
 
-// HARMONY, stopped: the slot moved to or changed is heard (TURNAROUND is the Ground's, not a slot's).
+// HARMONY, stopped: sounds the slot moved to or changed.
 bool Ui::pageKey(Key k) {
     if (!controller().key(k)) return false;
     if (onChords() && !tp_.playing) hearSlot();
@@ -1814,8 +1794,8 @@ void Ui::throwSet(int lane, int slot, bool on) {
     dirty();
 }
 
-// TEMP's moves go home on the TEMP LAND line, in the audio interrupt (app/Temp.h). Stopped, or with the landing queue
-// full, here and now.
+// TEMP's moves go home on the TEMP LAND line, in the audio interrupt (app/Temp.h); stopped, or with the landing queue
+// full, here.
 void Ui::tempUp() {
     core::Landing l;
     if (!temp_.release(pj_, l)) {
@@ -1833,7 +1813,7 @@ void Ui::tempUp() {
 void Ui::okNow() {
     if (!holds_.okWaits) return;
     holds_.okWaits = false;
-    songs_.whole();   // (every caller comes here ahead of its own)
+    songs_.whole();   // callers run this before their own
     pressKey(Key::Ok);
 }
 
@@ -1842,19 +1822,18 @@ void Ui::pressKey(Key k) {
         verbMarked();
         return;
     }
-    // (rolled off C, P or a dot, or bounced as the hand opens: it would load a song that was to be deleted)
+    // rolled off C, P or a dot: it would load a song meant to be deleted
     if (k == Key::Ok && !ps.shift && holds_.verbUp && holds_.okAt - holds_.verbUp < feel::kHandOpensMs) return;
     if (k == Key::Ok && ask_ == Ask::Save) {
         saveSlot();
         return;
-    }   // (it was asked about, and this is the answer)
-    // (the knob key goes up)
+    }
     if (k == Key::Ok && !ps.shift && levelAbove() && !levelOpen() && ps.mode == Mode::World) {
         say(Toast::NothingToPick);
         return;
     }
-    // The mode's own keys first, but C and P alone are the lane in hand on every page, as is the small ring on HARMONY;
-    // what a page marks is theirs with three bars (verbMarked), and with a step held they are that step's.
+    // The mode's own keys first, except those that always mean the lane: C, P, and the small ring on HARMONY. What a
+    // page marks takes three bars too (verbMarked).
     const bool lanes = !ps.shift && ps.mode != Mode::Save && ps.mode != Mode::Record &&
         (((k == Key::Copy || k == Key::Paste) && !(stepMode_.house() && stepMode_.anyDown())) ||
          (k == Key::Clear && onChords()));
@@ -1914,7 +1893,7 @@ void Ui::pressKey(Key k) {
 
 void Ui::debugSetVoices(int part, int n) {
     if (part < 0 || part >= kSounds || isSamplerPart(part)) return;
-    // past lim::voicesMax(false) on purpose: a bench loads the engine beyond what a player can
+    // past lim::voicesMax(false) on purpose: a bench loads more than a player can
     pj_.sounds[part].voices = (uint8_t)clampi(n, 1, 8);
     dirty();
 }
@@ -1928,19 +1907,19 @@ bool Ui::debugLoadPreset(int part, int id) {
     if (browseMode_.item(browseMode_.idx()) != id) return false;
     browseMode_.key(Key::Ok);
     goBack();
-    previewPending_ = -1;   // a row picked in BROWSE goes on trial: not wanted from a script
+    previewPending_ = -1;
     return true;
 }
 
-// Through the landing queue, so a tap shorter than a step still counts. A full queue: posted again each tick, as a lost
-// release would hold a fill for ever.
+// Through the landing queue, so a tap shorter than a step still counts. A full queue is tried again each tick, as a
+// lost release would hold the fill for ever.
 void Ui::postFill(uint8_t hold) {
     if (hold != FH_NONE && !fillRepost_) fillTaken_ = taking();
     fillHold_ = hold;
     fillRepost_ = !post(core::Landing{core::LandKind::Fill, core::LandGrid::Step, hold, 0, 0}, fillTaken_ && songOn());
 }
 
-// On the bar line, or `now` at the next step: the audio interrupt flips it (core/Landing.h). Stopped, here and now.
+// On the bar line, or `now` at the next step, the audio interrupt flips it (core/Landing.h). Stopped, here.
 void Ui::muteLane(int l, bool now) {
     Sound& so = pj_.sounds[l];
     Str<40> lab;
@@ -1954,7 +1933,7 @@ void Ui::muteLane(int l, bool now) {
     }
     const uint8_t n = (uint8_t)(tp_.muteFlips[l] + 1);
     const core::LandGrid grid = now ? core::LandGrid::Step : lands();
-    tp_.muteFlips[l] = n;   // counted first, so the flip is never landed and not yet counted
+    tp_.muteFlips[l] = n;   // counted first, so the flip never lands uncounted
     if (!post(core::Landing{core::LandKind::MuteFlip, grid, (uint8_t)l, 0, n})) {
         tp_.muteFlips[l] = (uint8_t)(n - 1);
         say(Toast::TooManyWaiting);
@@ -1962,18 +1941,18 @@ void Ui::muteLane(int l, bool now) {
     }
     bool muted, pending;
     {
-        const AudioHold hold(engine_);   // the mute and the count of landed flips must be from the same moment
+        const AudioHold hold(engine_);   // the mute and the count of landed flips must be from one moment
         muted = laneMuted(pj_, tp_, l);
         pending = mutePending(tp_, l);
     }
-    const bool will = muted != pending;   // once what waits has landed
+    const bool will = muted != pending;
     if (!pending) say(muted ? Toast::LaneStaysMuted : Toast::LaneStaysOn, l + 1);
     else if (grid != core::LandGrid::Bar) say(will ? Toast::LaneMuted : Toast::LaneOn, l + 1);
     else asked();
 }
 
-// The press has already flipped the lane's own mute, so that goes back. The same again while it plays alone: the lanes
-// this muted come back.
+// The press already flipped the lane's own mute, so that goes back. Again while it plays alone: the lanes this muted
+// come back.
 void Ui::onlyLane(int l) {
     uint16_t will = 0;
     {
@@ -2009,7 +1988,7 @@ void Ui::onlyLane(int l) {
 }
 
 void Ui::addKey() {
-    if (temp_.byHand()) {   // TEMP + PRINT: what TEMP moved stays when it is let go
+    if (temp_.byHand()) {   // TEMP + PRINT: what TEMP moved stays on release
         homeCount_ = 0;
         const bool kept = temp_.keep();
         if (kept && !tempStays_.empty()) {   // UNDO takes both, so it names the hold
@@ -2021,7 +2000,7 @@ void Ui::addKey() {
     }
     const HitRing* ring = status_.hitRing();
     const int gi = tp_.pat < kGrounds ? tp_.pat : 0, li = ps.sel;
-    // its new phrase or World has not played: PRINT would keep what nobody heard
+    // its new phrase or World has not played yet: nobody has heard it
     if (sourceMode_.waitsForBar(li) || seatWaits(pj_, tp_, li)) {
         say(Toast::PrintAfterTheBar);
         return;
@@ -2031,13 +2010,13 @@ void Ui::addKey() {
     const bool again = tp_.cards.replays >> li & 1;
     const Phrase* ph = !again && heardFrom(g.lanes[li]) == SRC_PHRASE ? phraseAt(pj_, g.lanes[li].phrase) : nullptr;
     bool part = false;
-    // every hit of the phrase but what THIN rests
+    // all its hits but those THIN rests
     if (ph) planPhrasePrint(*ph, g.lanes[li], plan, thinCut(g, li, ph));
     else {
-        const AudioHold hold(engine_);   // the ring is the audio interrupt's: read it whole
+        const AudioHold hold(engine_);   // the audio interrupt writes the ring: read it whole
         const int32_t now = ring ? ring->lastStep() : -1;
         const int32_t last = holds_.heardTo >= 0 && holds_.heardTo < now ? holds_.heardTo : now;
-        // the hits of the step just read are not decided yet: up to the one before
+        // the last step read has hits not decided yet: stop at the one before
         const bool toCome = !again && (heardFrom(g.lanes[li]) == SRC_WORLD || heardFrom(g.lanes[li]) == SRC_FOLLOW);
         if (last >= 0) planPrint(*ring, gi, li, g.bars * cap::kStepsPerBar, g.lanes[li].gate, plan, last - toCome);
         else plan.hits = 0;
@@ -2071,7 +2050,7 @@ void Ui::addKey() {
         const AudioHold hold(engine_);   // the sequencer reads the steps and locks: it must see all of it, or none
         const bool chords = ph && ph->kind == (uint8_t)Role::Chord;
         lost = applyPrint(pj_, g, li, plan, printed_, nOld);
-        for (int j = 0; chords && j < plan.len; ++j)   // a chord phrase's hits are chords
+        for (int j = 0; chords && j < plan.len; ++j)
             if (stepOn(plan.steps[j]) && !setLock(g, stepPos(li, j), (uint8_t)(kLockStep + LS_CHORD), 1)) ++lost;
         tp_.reseat = (uint16_t)(tp_.reseat | 1u << li);
         tp_.reread = (uint16_t)(tp_.reread | 1u << li);   // the step before read its next step as it was
@@ -2088,7 +2067,7 @@ void Ui::addKey() {
 
 void Ui::copyKey() {
     clip_.putLane(clean(), tp_.pat, ps.sel);
-    holds_.copied = (int8_t)ps.sel;   // said when C is let go: held, the footer says what the lane keys do
+    holds_.copied = (int8_t)ps.sel;   // said when C is let go: until then the footer names the lane keys
     if (holds_.verb != Key::Copy || holds_.onLane) sayCopied();
 }
 
@@ -2134,7 +2113,7 @@ void Ui::clearKey() {
     Str<40> label;
     label.add("LANE ").num(ps.sel + 1).add(" EMPTIED");
     for (int i = 0; i < kMaxSteps; ++i) setStepOn(step(ps.sel, i), false);
-    // the steps first, so none that waited under a rhythm is heard on the way
+    // the steps first, so none that waited under a rhythm sounds
     std::atomic_signal_fence(std::memory_order_seq_cst);
     lanePlays(ln, SRC_STEPS);
     ln.over = 0;
@@ -2149,7 +2128,7 @@ void Ui::clearStepLocks() {
     if (pos < 0) {
         ps.closeLock();
         return;
-    }   // the sequencer switched pattern since settle(): the lock went with it
+    }   // the sequencer changed Ground since settle(): the lock went with it
     int first = 0;
     const int n = findLocks(pattern(), pos, &first);
     {
@@ -2164,7 +2143,7 @@ void Ui::emptyPattern() {
     Ground& p = pattern();
     bool any = false;
     for (int l = 0; l < kLanes; ++l) any = any || p.lanes[l].euK || laneHasContent(l);
-    if (!any) {   // the undo stays: a second hold must not lose what the first one took
+    if (!any) {   // the undo stays: a second hold must not lose what the first took
         say(Toast::PatternEmpty, tp_.pat + 1);
         return;
     }
@@ -2172,7 +2151,7 @@ void Ui::emptyPattern() {
     lab.add("GROUND ").num(tp_.pat + 1).add(" EMPTIED");
     undo_.name(lab.c_str());
     {
-        const AudioHold hold(engine_);   // the lock pool shifts under the sequencer
+        const AudioHold hold(engine_);
         for (int l = 0; l < kLanes; ++l) emptyLane(l);
     }
     say(Toast::PatternEmptied, tp_.pat + 1);
@@ -2185,15 +2164,15 @@ void Ui::letAskGo() {
     dirty();
 }
 
-// True on the second press; the first says `question` and waits.
-// (another message took its place, a controller's say: it is asked again)
+// False too when another message took the question's place.
 bool Ui::askOpen() const {
     return ask_ != Ask::None && clock_.nowMs() - askAt_ < kAskMs && toasts_.holds(askAt_ + kAskMs);
 }
+// true on the second press; the first says `question` and waits
 bool Ui::confirmed(Ask what, int on, Toast question, const char* name, uint32_t bounceMs) {
     const uint32_t now = clock_.nowMs();
     const bool open = askOpen() && ask_ == what && askOn_ == on;
-    // a bounce of the press that asked (longer where UNDO does not reach: two quick taps are no answer)
+    // the bounce of the press that asked (longer where UNDO can't help)
     if (open && now - askAt_ < (bounceMs ? bounceMs : what == Ask::Forget ? kForgetBounceMs : kBounceMs)) return false;
     if (open) {
         ask_ = Ask::None;
@@ -2238,9 +2217,8 @@ void Ui::songTurnedBack() {
     songCame();
 }
 
-// The work goes on in tick(), a slice at a time.
 void Ui::exportSong() {
-    if (tp_.playing && exportSess_.kind() != EXPORT_MIDI) stop();   // a MIDI file is worked out to the side
+    if (tp_.playing && exportSess_.kind() != EXPORT_MIDI) stop();   // a MIDI file needs no stop
     lightsOut();
     exportSess_.setSong(projectMode_.exportSong());
     if (!exportSess_.start()) {
@@ -2250,8 +2228,7 @@ void Ui::exportSong() {
     dirty();
 }
 
-// The cards and TEMP leave the song first, so none of it reaches the next. UNDO brings it back as it is, with its
-// Ground.
+// Cards and TEMP leave the song first, so none of it reaches the next; UNDO brings it back with its Ground.
 void Ui::songLeaves() {
     morph_.clear();
     settleKitSwap(pj_, tp_, engine_);
@@ -2260,7 +2237,7 @@ void Ui::songLeaves() {
     if (takeHas() || tp_.draft.n) keepTake();
     takeKept_ = takeLost_ = takeSlots_ = 0;
     {
-        // UNDO must bring back the project's own knobs, with the cards as they sit on those, and its own sounds
+        // UNDO must bring back the project's own knobs, with the cards on them, and its own sounds
         const AudioHold hold(engine_);
         TempOverlay at(pj_, tp_.temp, tp_.pat);
         hand_.knobs().leave(at);
@@ -2289,9 +2266,9 @@ void Ui::cardNews(Toast why) {
         say(why);
         return;
     }
-    songs_.onTape();   // it may be another card, with another song in the slot this one came from
+    songs_.onTape();   // maybe another card, with another song in this one's slot
     undo_.settled();
-    keepDue_ = true;   // the card is back: it gets what it missed
+    keepDue_ = true;   // the card gets what it missed
     keepAt_ = clock_.nowMs();
     if (!listsRead_) readLate();
 }
@@ -2326,7 +2303,7 @@ void Ui::keepPlaying(uint32_t now) {
     if (mark == playMark_) return;
     if (card_.keepPlaying(song, place(song, mark))) {
         playMark_ = mark;
-        // the files are changing under what the last stop kept: the next stop must write, whatever became of this
+        // the files change under what the last stop kept: the next stop must write, however this ends
         keptMark_ = ~mark;
     }
 }
@@ -2340,7 +2317,7 @@ void Ui::lookUnsaved(uint32_t now) {
 }
 
 void Ui::keepWork(uint32_t now) {
-    // not a recorder that waits for a sound or the hand: it may do so all evening
+    // a recorder waiting for a sound does not count: it may wait all evening
     const bool open =
         temp_.byHand() || tempPending(tp_.temp) || kitPending(tp_.kit) || recSess_.status().state == REC_TAKING;
     if (tp_.playing || open) {
@@ -2366,7 +2343,7 @@ void Ui::keepWork(uint32_t now) {
     }
 }
 
-// `of`, if no slot has that name; else with the first free number from 2 (PORCH LIGHT 2).
+// `of`, with the first free number from 2 if a slot has that name.
 void Ui::copyName(const char* of, Str<16>& out) const {
     const auto taken = [&](const char* name) {
         SlotInfo si;
@@ -2401,7 +2378,6 @@ void Ui::saveSlot() {
         }
         slot_ = to;
     }
-    // (EXPORT's row: past the slots lies the kept work)
     if (slot_ >= kCardSlots) {
         say(Toast::PickASlotFirst);
         return;
@@ -2410,7 +2386,6 @@ void Ui::saveSlot() {
     SlotInfo there;
     songs_.leftEnds(true);   // it may be on its way to this slot
     cardSlots_.look(i);   // it may not have answered when the card came back
-    // another song is in that slot; else this one, as it was
     const bool other = i != undo_.beside.slot || !onItsTape();
     if (cardSlots_.info(i, there) && (other || edited()) &&
         !confirmed(Ask::Save, i, other ? Toast::AgainReplaces : Toast::AgainSavesOver, there.name,
@@ -2422,7 +2397,6 @@ void Ui::saveSlot() {
     char was[sizeof(pj_.name)];
     memcpy(was, pj_.name, sizeof(was));
     Str<16> name;
-    // a copy beside a song of its name gets a number
     if (pj_.name[0] && strcmp(pj_.name, "PROJECT")) {
         if (had) name.add(pj_.name);
         else copyName(pj_.name, name);
@@ -2485,7 +2459,7 @@ void Ui::pasteSlot() {
     }
     card_.busy(Toast::Loading);
     int missing = 0;
-    Project& copy = card_.draft();   // must come before the read, which is in the same place
+    Project& copy = card_.draft();   // before the read, which uses the same memory
     const Project* read = card_.peekSlot(tape_, missing);
     if (!read) {
         songs_.saysUnread(tape_);
@@ -2508,9 +2482,8 @@ void Ui::pasteSlot() {
     dirty();
 }
 
-// Asks, and again deletes. The copy for undo is in memory only: on the card it would take a rename, the two directory
-// writes the saves avoid. It takes the undo's place only once the slot has gone, so a refused delete leaves the undo
-// that was waiting.
+// Asks; again deletes. UNDO's copy is in memory only, as on the card it would take a rename and two directory writes.
+// It replaces the waiting undo only once the slot has gone, so a refused delete loses nothing.
 void Ui::deleteSlot() {
     if (projectMode_.sub() != 0) {
         say(Toast::PickASlotFirst);
@@ -2557,7 +2530,7 @@ void Ui::deleteSlot() {
         return;
     }
     cardSlots_.refresh(i);
-    if (undo_.beside.slot == i) undo_.beside.slot = kNoSlot;   // what is in memory stays
+    if (undo_.beside.slot == i) undo_.beside.slot = kNoSlot;
     if (copy) {
         Str<40> lab;
         lab.add("DELETE OF SLOT ").num(i + 1);
@@ -2590,7 +2563,7 @@ void Ui::undo(bool again) {
     undoNow(again);
 }
 
-// Playing, one press too many and something set minutes ago would jump in front of everybody: true, it has asked.
+// Playing, an UNDO of something minutes old would jump out at everybody. True: it has asked.
 bool Ui::oldAsks(const Undo::Tag& t) {
     const uint32_t now = clock_.nowMs();
     oldGoesOn_ = oldGoesOn_ && now - oldAt_ < kOldGoesOnMs;
@@ -2608,7 +2581,7 @@ bool Ui::callOff() {
     int8_t ground = -1;
     bool found;
     {
-        const AudioHold hold(engine_);   // nothing may land while it is looked for
+        const AudioHold hold(engine_);   // nothing may land during the search
         found = app::callOff(tp_, l);
         if (!found && tp_.nextPat >= 0) {
             ground = tp_.nextPat;
@@ -2684,8 +2657,8 @@ void Ui::songSays(const TakeHit& h, bool again) {
     }
 }
 
-// A chord, a FILL and a mute that only took the song's place change no byte of the project, so the journal has none of
-// them. UNDO takes the later of such a change and the journal's last gesture; REDO the earlier.
+// A chord, a FILL and a mute over the song change no byte of the project, so the journal has none of them. UNDO takes
+// the later of such a change and the journal's last gesture; REDO the earlier.
 bool Ui::takeAlone(const Undo::Tag* top, bool again) {
     const TakeHit* h = again ? take_.next() : take_.last();
     const MoveTake& turns = hand_.moves;
@@ -2707,7 +2680,7 @@ bool Ui::takeAlone(const Undo::Tag* top, bool again) {
     if (top && h->landed > top->from && h->landed <= top->landed) return false;   // it goes with its gesture: takeTurn
     if (top && (again ? top->opened < take_.nextWhen() : top->opened > take_.lastWhen())) return false;
     const TakeHit one = *h;
-    // its gesture cannot come again
+    // its gesture can't come again
     if (again && one.landed && !(one.e.what.kind == core::LandKind::MuteSet && one.wasSel)) return false;
     if (again) take_.again();
     else take_.back();
@@ -2728,7 +2701,7 @@ void Ui::takeTurn(const Undo::Tag& t, bool again) {
     }
 }
 
-// The Grounds the sequencer can't read before its next change of Ground but one.
+// The Grounds the sequencer can't read before the Ground changes twice.
 uint32_t Ui::idleGrounds() const {
     uint32_t busy = 1u << (tp_.pat < kGrounds ? tp_.pat : 0);
     if (const int next = tp_.nextPat; next >= 0 && next < kGrounds) busy |= 1u << next;
@@ -2742,7 +2715,7 @@ void Ui::undoNow(bool again) {
     if (undoDevice(again)) return;
     undo_.ready();
     const Undo::Tag* top = again ? undo_.next() : undo_.top();
-    if (tp_.playing && songOn()) {   // recording: the take is not in the song yet, and goes on
+    if (tp_.playing && songOn()) {   // recording: the take is not in the song yet
         takeHits();
         if (takeAlone(top, again)) return;
         if (top &&
@@ -2758,15 +2731,15 @@ void Ui::undoNow(bool again) {
     const Undo::Tag t = *top;
     if (!again && leavesMade(t)) return;
     const bool song = t.kind == Undo::Kind::Song;
-    // the device's pages: a whole song, not theirs, is asked about
+    // on the device's pages, a whole song's change is asked about
     if (!again && song && (onCables() || onTaught())) {
         if (!confirmed(Ask::Song, undo_.undos() * 2,
                        (onCables() ? wiresBack_ : goneBack_) ? Toast::UndoOlder : Toast::UndoNotThat, t.name.c_str()))
             return;
     }
-    // the other song is still beside this one: playing, they change places on the bar line
+    // the other song is still in memory: playing, they swap on the bar line
     if (song && songs_.turnsBack(t, again)) return;
-    if (song && tp_.playing) {   // the music would stop: on the second press
+    if (song && tp_.playing) {   // the music would stop: ask first
         if (!confirmed(Ask::Song, undo_.undos() * 2 + again, again ? Toast::RedoAgainStops : Toast::UndoAgainStops,
                        t.name.c_str()))
             return;
@@ -2808,7 +2781,7 @@ void Ui::undoNow(bool again) {
         }
         {
             const PedalHome home(pj_, tp_.temp, groundNow());
-            hand_.knobs().aside();   // what goes back is the project's own, not what the song has set it to
+            hand_.knobs().aside();   // UNDO puts back the project's own, not what the song has set
             if (again) {
                 undo_.redo(later);
                 undo_.redone(clock_.nowMs());
@@ -2820,7 +2793,7 @@ void Ui::undoNow(bool again) {
             if (t.song && tp_.playing) songTurns(t, again);
         }
         tp_.reread = (1u << kLanes) - 1;   // the step before read each lane's next step as it was
-        // in or out of a World goes with it at once
+        // a lane that went into or out of a World moves at once
         for (int i = 0; i < kLanes; ++i)
             if (seatOf(pattern().lanes[i]) != seat[i]) tp_.reseat = (uint16_t)(tp_.reseat | 1u << i);
     }
@@ -2841,7 +2814,8 @@ void Ui::undoNow(bool again) {
         ps.closeLock();
         songCame();
     } else if (tp_.playing) {
-        for (int i = 0; i < kLanes; ++i)   // a phrase is taken on the bar line: this lane would be silent until then
+        // a phrase is taken on the bar line: without this the lane is silent until then
+        for (int i = 0; i < kLanes; ++i)
             if (pattern().lanes[i].phrase != phrase[i])
                 tp_.landings.push(core::Landing{core::LandKind::PhraseNow, core::LandGrid::Step, (uint8_t)i, 0, 0});
     }
@@ -2858,8 +2832,8 @@ void Ui::undoNow(bool again) {
     dirty();
 }
 
-// The whole song went back or came again while playing: from the next bar line plays what played before, or the song
-// that came again; if nothing did, the song that is back, from its start. Call with audio held.
+// A whole song's gesture went back or came again while playing: from the next bar line plays what played before, or the
+// song that came again; if neither, the song that is back, from its start. Call with audio held.
 void Ui::songTurns(const Undo::Tag& t, bool again) {
     const bool on = tp_.songPlaying || tp_.rowNext == RowNext::Song;
     if (!on && (!again || t.was == RowNext::None)) return;   // a Ground loops, and does not read the song
@@ -2870,7 +2844,7 @@ void Ui::songTurns(const Undo::Tag& t, bool again) {
     }
     tp_.rowNextAt = to == RowNext::Loop ? t.wasAt : again || t.was == RowNext::None ? 0 : t.wasAt;
     tp_.jumpTo = -1;
-    // the Ground that looped is the one to go back to, not the Round's
+    // back to the Ground that looped, not the Round's
     if (!pj_.rowLen && to != RowNext::Loop) tp_.rowNextAt = tp_.pat;
     tp_.rowNext = pj_.rowLen ? to : RowNext::Loop;
 }
@@ -2908,7 +2882,6 @@ void Ui::pressLayer(int i) {
         selectLane(i);
         return;
     }
-    // another key on top: the effect on show is the one they turn together
     const bool joins = ps.mode == Mode::Fx && !slotPages_.choosing() && !ps.lockOn && lanesHeld_ >> ps.sel & 1;
     if (ps.mode == Mode::Mixer || ps.mode == Mode::Fx) lanesHeld_ |= (uint16_t)(1u << i);
     if (!ps.shift && !keysOnlyPick()) playLane(i);
@@ -2938,19 +2911,19 @@ void Ui::stepWritten(const StepCore& st) {
 void Ui::ownSteps(Ground& g, int l) {
     {
         const AudioHold hold(engine_);
-        laneToSteps(g, l);   // a hit no hand wrote becomes a step on the resting position: the lens reads it so
+        laneToSteps(g, l);   // a hit no hand wrote becomes a step on the resting position, as the lens expects
     }
     say(Toast::LaneOnSteps, l + 1);
 }
 
-// Must follow layerDown: true where a lane key goes to what writes under REC.
+// Keep in step with layerDown: true where a lane key writes under REC.
 bool Ui::recWritesHere() const {
-    if (keysHere()) return !keys_.latch;   // a key that lights a note writes nothing
+    if (keysHere()) return !keys_.latch;
     switch (keysAre()) {
         case KeysAre::Chords: return true;
         case KeysAre::Steps:
         case KeysAre::Doors: return false;
-        case KeysAre::Notes: return ownsSteps(lane());   // its slices
+        case KeysAre::Notes: return ownsSteps(lane());
         case KeysAre::Lanes: break;
     }
     return !keysOnlyPick() && !(ps.lockOn && PanelState::modeLocksOnPages(ps.mode));
@@ -2970,7 +2943,7 @@ void Ui::noteKey(int i) {
     keyWrites(i, [&](int at) { setStepNotch(pj_, pattern(), ps.sel, at, i); });
 }
 
-// Gives the picked hit its note; stopped with REC on it writes one step after another; else it only plays.
+// Gives the picked hit its note; stopped with REC on, writes one step after another; else writes nothing.
 template <class F>
 void Ui::keyWrites(int i, F&& spell) {
     const bool picked = stepMode_.picked(), steps = !picked && recOn() && !tp_.playing;
@@ -3026,7 +2999,7 @@ void Ui::playLane(int i) {
                      (uint8_t)(rec ? 1 : 0)});
 }
 
-// When the ring is full, at the next look.
+// A full ring: tried again at the next call.
 void Ui::keysEnds() {
     for (int i = 0; keysUp_ >> i; ++i) {
         LiveHit h{(uint8_t)ps.sel, 0, 0, 0, 0};
@@ -3038,7 +3011,7 @@ void Ui::keysEnds() {
 
 void Ui::keyPlays(int key, LiveHit h) {
     keysEnds();
-    // a drum's hit is a step long, however the key is held
+    // a drum's hit is a step long, however long the key is held
     if (h.notch != kLiveBase || Harmony::followOf(pattern().lanes[h.lane], pj_.sounds[h.lane].role) != Follow::Free) {
         h.key = (uint8_t)key;
         keysPlay_ |= (uint16_t)(1u << key);
@@ -3138,7 +3111,7 @@ void Ui::keysBack(bool lightsToo) {
 }
 
 void Ui::keysFollow() {
-    // a page borrowed, or HOME under L held: they come back to theirs
+    // a page borrowed, or HOME under L held: the player comes back to the page that fits
     if (keysFit(turned_) || holds_.borrow != Key::Count || holds_.grounds) return;
     if (turned_ == KeysAre::Doors && ps.mode == Mode::World) say(Toast::NoDoors);
     turned_ = KeysAre::Lanes;
@@ -3233,7 +3206,7 @@ void Ui::keysPress(int i) {
     keysRest();
 }
 
-// A lane's own notes wait while it is played, and come back a bar after the last key is up. With REC on they sound: the
+// A lane's own notes rest while it is played, and come back a bar after the last key is up. With REC on they sound: the
 // take joins them.
 void Ui::keysRest() {
     keysEnds();
@@ -3294,7 +3267,7 @@ void Ui::takeTick() {
         if (taking()) say(Toast::KitNotKept);   // a kit has no id a song could keep (app/Row.h rowStores)
     }
     if (undo_.away()) return;   // TEMP's hold is one gesture: the take waits for its values to be home
-    // Half a bar before the song comes round, so that what lands on its first steps is there
+    // Half a bar before the song comes round, so its first steps have what landed on them
     const bool turns = pj_.rowLoop && !over && tp_.playRow + 1 == pj_.rowLen && tp_.repLeft <= 1 &&
         tp_.pstep + cap::kStepsPerBar / 2 >= pattern().bars * cap::kStepsPerBar;
     const bool done = over || (!recOn() && !takeWaits_);
@@ -3370,8 +3343,8 @@ int Ui::putRow() {
         takeLost_ = (uint16_t)(takeLost_ + Take::table(pj_, tp_.draft, places));
         takeKept_ = (uint16_t)(takeKept_ + pj_.nRowEvents - was);
     }
-    // The take's cards are the song's now, and must go home with it: left on the table they would be down from its
-    // first step next time.
+    // The take's cards are the song's now and go home with it, or they would be on the table from its first step next
+    // time.
     tp_.cards.songTakes(places);
     if (!tp_.playing) {
         const uint16_t none[kLanes] = {};
@@ -3387,7 +3360,7 @@ void Ui::writeRecorded() {
     RecHit h;
     bool any = false;
     int other = -1;
-    const auto take = [&] {   // call before the first write: one take is one gesture
+    const auto take = [&] {   // before the first write: one take is one gesture
         if (any) return;
         undo_.begin(clock_.nowMs(), Undo::kRunTake, Undo::kNoEnd);
         undo_.name("REC TAKE");
@@ -3409,7 +3382,7 @@ void Ui::writeRecorded() {
             continue;
         }
         Ground& g = pj_.grounds[h.ground];   // the one it was played over: the next may be on show
-        if (h.gate) {   // the key is up: its note is as long as it was held
+        if (h.gate) {   // the key is up: the note is as long as it was held
             if (!(keysRec_ & key)) continue;
             keysRec_ &= ~key;
             const int len = g.lanes[h.lane].len;
@@ -3427,7 +3400,7 @@ void Ui::writeRecorded() {
             continue;
         }
         if (!writesOwn(ln)) {
-            // a tap on HOME picks lanes too: it must not take one off its World
+            // a tap on HOME also picks lanes: it must not take one off its World
             if (!h.marks) {
                 other = h.lane;
                 continue;
@@ -3438,14 +3411,14 @@ void Ui::writeRecorded() {
         take();
         keysRec_ |= key;
         StepCore& st = stepAt(g, h.lane, h.place % ln.len);
-        if (!stepOn(st) || h.marks) st.gate = ln.gate;   // a new note: not the length of the one there before
+        if (!stepOn(st) || h.marks) st.gate = ln.gate;
         if (h.marks) {
             const int at = h.place % ln.len;
             keepNote(g, h.lane, at, {h.note, h.marks}, h.home);
             for (int k = 0; k < kLockSteps; ++k)
                 removeLock(g, h.lane * cap::kMaxSteps + at, lockKeyOfStep((LockStep)k));
         } else placeStep(pj_, g, h.lane, h.place % ln.len);   // a step never written rests on the lane's own note
-        st.prob = lim::kProb.hi;   // the step's chance, Energy and roll were another note's
+        st.prob = lim::kProb.hi;
         st.energy = packEnergy(0, EN_PEAK, 1);
         st.cond = COND_ALWAYS;
         st.vel = h.vel;
@@ -3467,13 +3440,14 @@ void Ui::layerDown(int i) {
     if (holds_.borrow == Key::Sub ? keysAre() == KeysAre::Steps
                                   : holds_.borrow == Key::Osc2 && keysAre() == KeysAre::Notes)
         holds_.borrowUsed = true;
-    if (ps.shift && turnSpent_) {   // nine dots turned the keys and is still down: the first lane key counts at once
+    if (ps.shift && turnSpent_) {   // nine dots turned the keys and is still down: the lane key counts as without it
         ps.shift = turnSpent_ = false;
         layerDown(i);
         ps.shift = turnSpent_ = true;
         return;
     }
-    if (ps.shift && keys_.sharp && !keysOn()) {   // another key held has the lane keys: nine dots is still the sharp's
+    // the lane keys belong to another held key: nine dots is still the sharp's
+    if (ps.shift && keys_.sharp && !keysOn()) {
         ps.shift = false;
         layerDown(i);
         ps.shift = true;
@@ -3487,7 +3461,7 @@ void Ui::layerDown(int i) {
     ownSounds();
     touched();
     settle();
-    const bool plays = keysOn();   // a note uses nothing that is held, and ends no turn
+    const bool plays = keysOn();   // a note uses up no held key, and ends no turn
     if (!plays) {
         controller().rest();
         shiftUse();
@@ -3507,7 +3481,7 @@ void Ui::layerDown(int i) {
         if (tp_.breakWant | tp_.breakOut) {
             breakLane(i);
             return;
-        }   // (in the break: that lane in, or out again)
+        }
         onlyKey_ = i;
         onlyAt_ = clock_.nowMs();
         muteLane(i);
@@ -3576,7 +3550,6 @@ void Ui::layerDown(int i) {
     }
     const int idx = ps.stepPage * 8 + i;
     if (idx >= lane().len) return;
-    // a tap still toggles it
     ps.held.start(i, idx, clock_.nowMs());
     if (!ps.lockOn) {
         ps.cursor = idx;
@@ -3619,7 +3592,7 @@ void Ui::layerUp(int i) {
         if (!(throws_.latch[s] & bit)) throwSet(i, s, false);
         return;
     }
-    settle();   // lets go of a held step past the end of a lane that got shorter
+    settle();   // drops a held step past the end of a lane that got shorter
     if (ps.held.on && ps.held.note) {
         if (ps.held.i == i) noteDone();
         return;
@@ -3671,7 +3644,7 @@ void Ui::tapStep(int idx) {
     dirty();
 }
 
-constexpr uint32_t kRestMs = 2000;   // a World comes to rest this long after STOP
+constexpr uint32_t kRestMs = 2000;
 static_assert(kRestMs * lim::kBpm.lo * core::kTicksPerBeat / 60000 >= (uint32_t)worlds::kRestTicks,
               "the slowest song still comes to rest");
 uint16_t Ui::rest() const {
@@ -3681,11 +3654,11 @@ uint16_t Ui::rest() const {
                       core::kTicksPerBeat / 60000);
 }
 
-// The pages drawn at the display's own pace while playing, not once a 16th. One may join only when its frame while
-// playing fits that pace (docs/LEDGER.md, Screens). EXCITE's, BODY's and an engine's own COLOUR pages move while the
-// lane's last hit plays out.
+// The pages drawn at the display's own pace while playing, not once a 16th. One may join only if its frame while
+// playing fits that pace (docs/LEDGER.md, Screens). EXCITE, BODY and an engine's COLOUR pages move while the lane's
+// last hit plays out.
 bool Ui::movesBetweenSteps() const {
-    constexpr uint32_t kPlaysOutMs = 4000;   // about the longest DECAY
+    constexpr uint32_t kPlaysOutMs = 4000;
     const Mode m = mode();
     const Place p = place();
     if (m == Mode::Play || m == Mode::World || m == Mode::Movers || m == Mode::Mixer || m == Mode::Fx ||
@@ -3699,8 +3672,8 @@ bool Ui::movesBetweenSteps() const {
     return clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs || activeVoices(sel()) > 0 || ran_;
 }
 
-// Whose hits the page moves by: the lane on show; on PUMP the lane that pushes; on FILTER, EQ, COMP and everything's
-// movers all of them.
+// Whose hits move the page: the lane on show; on PUMP the lane that pushes; on FILTER, EQ, COMP and the mix's movers
+// every lane.
 void Ui::movesTick(uint32_t now) {
     const MixPages::Page beside = ps.mode == Mode::Mixer ? mixerMode_.pages().page() : MixPages::Theatre;
     const bool pump = beside == MixPages::Pump;
@@ -3713,12 +3686,12 @@ void Ui::movesTick(uint32_t now) {
         if (at == tp_.handAtMs[ps.sel]) tick = at;   // played by hand: not in the ring
         return moves_.tick(now, ps.sel, at, sounding(), (uint8_t)vel, engines::exciter::landing((uint8_t)ps.sel, tick));
     }
-    const uint32_t apart = pump ? 1 : 160;   // ms: of all the lanes' hits, those the eye can tell apart
+    const uint32_t apart = pump ? 1 : 160;   // ms: hits closer than this look like one
     bool any = false;
     for (int l = 0; l < kLanes; ++l) {
         if (pump && l != pj_.fx.comp[kFxDuckSource]) continue;
         const uint32_t at = tp_.hitAtMs[l];
-        // PUSHED BY another: the hits of the last one are still on their way
+        // after a change of PUSHED BY the last one's hits are still on their way
         if (at >= mixHitAt_ + apart && at <= now) mixHitAt_ = at;
         any = any || activeVoices(l) > 0;
     }
@@ -3746,7 +3719,7 @@ bool Ui::sounding() const {
 }
 
 bool Ui::playsByHand() const {
-    constexpr uint32_t kGestureMs = 800;   // the longest a scene moves for a hit
+    constexpr uint32_t kGestureMs = 800;
     const uint32_t at = tp_.hitAtMs[sel()];
     if (mode() == Mode::Browse)
         return !tp_.playing && trying_ >= 0 && clock_.nowMs() - browseMode_.heardAt() < kGestureMs;
@@ -3754,7 +3727,7 @@ bool Ui::playsByHand() const {
         ((at && clock_.nowMs() - at < kGestureMs) || activeVoices(sel()) > 0);
 }
 
-// Only when a song names a kit: the board reads the rest of its kits then.
+// Only when a song names a kit: the board then reads the rest of its kits.
 void Ui::songKits() {
     if (tp_.songKit.bank) return;
     if (rowNamesKit(pj_) || (tp_.song.other && tp_.song.waits() && rowNamesKit(*tp_.song.other)))
@@ -3781,7 +3754,7 @@ void Ui::momentsTick(uint32_t now) {
                        in = now - shownAt_;
         n.toLineMs = whole > in ? whole - in : 0;
     }
-    // let go, it lasts until what TEMP moved is home; a pedal's hold is none
+    // after release it lasts until what TEMP moved is home; a pedal's hold does not count
     n.temp = frozen_ = temp_.byHand() || (frozen_ && tempPending(tp_.temp));
     n.songs = tp_.song.landed;
     n.deals = deals_;
@@ -3790,8 +3763,8 @@ void Ui::momentsTick(uint32_t now) {
     if (fuse || moments_.frosts() || (mode() == Mode::Play && moments_.moves(now))) dirty();
 }
 
-// The Ground on show is as long as what is in it, until BARS says otherwise (Model.h barsToFit). Not under a card, TEMP
-// or a take, which hold lengths and count bars, nor while there is a REDO, which it would end.
+// The Ground on show is as long as its content, until BARS says otherwise (Model.h barsToFit). Not under a card, TEMP
+// or a take, which hold lengths and count bars, nor with a REDO waiting, which it would end.
 DBOY_COLD void Ui::fitGround() {
     if (tp_.draft.on || tp_.cards.any() || tp_.temp.held || recLatched_ || show_.on || exportSess_.running() ||
         undo_.away() || undo_.redos())
@@ -3808,7 +3781,7 @@ DBOY_COLD void Ui::fitGround() {
 
 void Ui::tick() {
     keysFollow();
-    // a pedal sweeps the new one
+    // a kit landed on what TEMP held: a pedal sweeps the new one
     if (voided_ != tp_.temp.voided) {
         voided_ = tp_.temp.voided;
         homeCount_ = 0;
@@ -3849,7 +3822,7 @@ void Ui::tick() {
         throwsOver();
         say(Toast::EndOfSong);
     }
-    takeTick();   // must come after END OF SONG: the player needs to know what the take kept
+    takeTick();   // after END OF SONG, so what the take kept is said last
     if (tp_.knobs.moved != seenKnobs_) {
         seenKnobs_ = tp_.knobs.moved;
         dirty();
@@ -3904,9 +3877,9 @@ void Ui::tick() {
         deleteAsked_ = -1;
         dirty();
     }
-    if (tp_.patChanges != seenPatChanges_) {   // a lock on the old one closes
+    if (tp_.patChanges != seenPatChanges_) {
         seenPatChanges_ = tp_.patChanges;
-        // say why the music stops. In a song an empty Ground is a rest
+        // say why the music stops; in a song an empty Ground is a rest
         if (tp_.playing && !tp_.songPlaying && !groundSounds(tp_.pat)) sayEmpty(tp_.pat);
         ps.closeLock();
         fixPage();
@@ -3919,7 +3892,7 @@ void Ui::tick() {
     }
     const bool shelf = ps.mode == Mode::Browse && !browseMode_.kits() && !browseMode_.alts();
     if (!shelf) previewPending_ = -1;
-    // the shelf is left, or another lane is on it: the lane has its own sound back
+    // the shelf is left, or another lane is on it: the lane gets its own sound back
     if (trying_ >= 0 && (!shelf || trying_ != curSound() || browseMode_.heard(0) < 0)) {
         preview_.previewOver();
         if (const int was = browseMode_.heard(0); was >= 0 && pj_.sounds[trying_].preset != was)
@@ -4024,8 +3997,8 @@ void Ui::tick() {
     const bool resting = ps.mode == Mode::World && played_ && now - playedAt_ < kRestMs;
     const bool runs = resting || moves_.at(now).running;
     if ((tp_.playing || byHand || runs || ran_) && movesBetweenSteps()) dirty();   // main.cpp's frame limit paces it
-    ran_ = runs;   // once more when it ends, with all of it at rest
-    // a frame more, for the last of it
+    ran_ = runs;
+    // +50: a frame more, for the last of it
     if (stepMode_.house() && now - stepMode_.openedAt() < StepMode::kOpenMs + 50) dirty();
     if (roll_.gliding() && onSong()) dirty();
     for (int s = 0; s < kTableSlots; ++s) {
@@ -4054,7 +4027,7 @@ void Ui::tick() {
     if (now - lastIdle_ >= 50) {   // it reads every lane of every Ground, in SDRAM: not on every pass
         lastIdle_ = now;
         uint32_t busy = 0;
-        // for a while, or each live note would change the ladder under every other part
+        // for a while, or each live note would change the ladder for every part
         for (int i = 0; i < kSounds; ++i) {
             if (status_.activeVoices(i) > 0) busyUntil_[i] = now + kBusyHoldMs;
             if ((int32_t)(busyUntil_[i] - now) > 0) busy |= 1u << i;
@@ -4066,8 +4039,8 @@ void Ui::tick() {
     }
 }
 
-// Only for the project's own knobs. What the song, a take or a pedal moves plays from where the knobs stand: a search
-// takes tens of ms, so a sweep would never end one, and the song would play another loop the second time round.
+// Only for the project's own knobs. What the song, a take or a pedal moves plays on the points it has: a search takes
+// tens of ms, so a sweep would never end one, and the song would play another loop the second time round.
 void Ui::refreshLoops() {
     if ((int32_t)(clock_.nowMs() - loopKnobAt_) < 150) return;
     for (int l = 0; l < kLanes; ++l) {
@@ -4089,7 +4062,7 @@ void Ui::refreshLoops() {
             findLoopFit(pj_, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp), loopInKey(sm, lp));
         if (had && had->frames == it.length) continue;
         LoopFit* to = had ? const_cast<LoopFit*>(had) : loopFitFor(pj_);
-        if (!to) continue;   // every entry is in use: this lane stays on its knobs' points
+        if (!to) continue;   // every entry is in use: the lane stays on its knobs' points
         LoopRegion r;
         loopRegion(sm, lp, it.length, it.rate, r);
         const double in = r.in * (r.end - r.start);   // the lap's two ends are what has to match
@@ -4145,7 +4118,7 @@ void Ui::refreshSlices() {
 bool Ui::cutSlices(int l, int smp, bool asked) {
     const SampleItem& it = lib_.items[smp];
     const int16_t* slc = audio::sounds::pagesOf(pj_.sounds[l])[lanePageIndex(PG_SLC)];
-    static SliceMap fresh;   // not on the stack; and the audio is held only for the copy
+    static SliceMap fresh;   // too big for the stack; and audio is held only for the copy
     fresh.sample = (int16_t)smp;
     if (sliceCutFor_ == smp) sliceCutFor_ = -1;
     SliceMap* to = sliceMapFor(pj_, smp);

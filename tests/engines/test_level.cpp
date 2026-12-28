@@ -132,6 +132,5 @@ int main() {
             d.name, over, readings, w.db, w.what, w.at * 1000.0 / kSr);
         CHECK(over == 0);
     }
-    std::printf("level: %d checks, %d failed\n", gChecks, gFail);
-    return gFail ? 1 : 0;
+    return done();
 }

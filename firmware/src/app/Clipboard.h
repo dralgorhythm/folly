@@ -6,9 +6,9 @@
 #include "app/Model.h"
 #include "app/Spelling.h"
 
-// One lane or step, one Ground and one minted card held at a time. They outlive a load. A lane's sound does not travel,
-// but its phrase does, as do a Ground's sounds, for a lane that has none there. What is pasted over what, undo and
-// toasts are Ui's. Big: the Ui, and this with it, must be allocated in SDRAM. Main loop only.
+// Holds one lane or step, one Ground and one minted card; they outlive a load. A copied lane brings its phrase but not
+// its sound; a Ground brings both, the sounds only to lanes that have none. Undo and toasts are Ui's. Big: the Ui that
+// holds it must be allocated in SDRAM. Main loop only.
 namespace app {
 
 struct LaneClip {
@@ -18,13 +18,13 @@ struct LaneClip {
     int nLocks = 0;
     UnitId engine = core::kNoUnit;   // an engine lock means nothing to another engine
     UnitId effect[cap::kLaneFx] = {};   // as for the engine
-    Phrase phrase{};   // the one it plays (id 0: none)
+    Phrase phrase{};   // the one it plays; id 0: none
 };
 
 struct StepClip {
     StepCore core;
-    int8_t notch = 0;   // the position it sat on (app/Spelling.h stepNotch), and lands on
-    uint8_t home = 0;   // LaneHead::home: a lane of that home takes it as stored
+    int8_t notch = 0;   // the position it sat on, and lands on (stepNotch)
+    uint8_t home = 0;   // LaneHead::home: a lane with the same home takes the step as stored
     StepLock locks[kLocksPerStep];
     int nLocks = 0;
     UnitId engine = core::kNoUnit;
@@ -33,15 +33,15 @@ struct StepClip {
 
 struct GroundClip {
     Ground ground;
-    Phrase phrases[cap::kLanes];   // each lane's (id 0: none)
+    Phrase phrases[cap::kLanes];   // each lane's; id 0: none
     Sound sounds[cap::kLanes];
 };
 
 struct Pasted {
-    bool phrases = true;   // false: the table was full, and a lane is silent
-    bool effects = true;   // false: a sound that came along left some behind
-    uint16_t took = 0;   // lanes that had no sound here and took the copied one
-    bool other = false;   // a lane that plays has another sound here than there
+    bool phrases = true;   // false: the table was full, so a lane is silent
+    bool effects = true;   // false: a sound that came along lost some effects
+    uint16_t took = 0;   // lanes that had no sound and took the copied one
+    bool other = false;   // a lane that plays has another sound here
 };
 
 class Clipboard {
@@ -80,7 +80,7 @@ class Clipboard {
         return n == lane_.nLocks;
     }
 
-    // One clip: the last C counts.
+    // A step and a lane share one clip: the last copy counts.
     bool hasStep() const { return hasStep_; }
     void putStep(const Project& pj, int ground, int lane, int idx) {
         const Ground& g = pj.grounds[ground];
@@ -111,7 +111,7 @@ class Clipboard {
         return !memcmp(&pattern_.ground, &pj.grounds[ground], sizeof(Ground));
     }
 
-    // Whole, so it can be made again in another song.
+    // Kept whole, so it can be made again in another song.
     bool hasCard() const { return card_.id != 0; }
     void putCard(const MintedCard& m) { card_ = m; }
     const MintedCard& card() const { return card_; }
@@ -131,15 +131,15 @@ class Clipboard {
     bool hasStep_ = false;
 };
 
-// Whether a lock from a sound with this engine and these effects means the same to `to`.
+// Whether a lock from a sound with this engine and these effects means the same on `to`.
 inline bool lockTravels(int key, const Sound& to, UnitId engine, const UnitId* effect) {
     return key < kLockColour ? to.engine == engine
                              : key < kLockSlot ||
             to.slots.rec[(key - kLockSlot) / cap::kFxValues].effect == effect[(key - kLockSlot) / cap::kFxValues];
 }
 
-// Over `lane` of `g`, its old locks gone; an engine's or effect's locks come only when `to`, the lane's sound, has the
-// same one. False: the lock pool ran out (the steps and head are in).
+// Replaces `lane` and its locks. Engine and effect locks come only if `to`, the lane's sound, has the same one. False:
+// the lock pool ran out (the steps and head are in).
 inline bool pasteLane(Ground& g, int lane, const LaneClip& c, const Sound& to) {
     const uint8_t follow = g.lanes[lane].follow;
     g.lanes[lane] = c.head;
@@ -154,12 +154,12 @@ inline bool pasteLane(Ground& g, int lane, const LaneClip& c, const Sound& to) {
     return all;
 }
 
-// At pool position `pos`, which must hold no locks. False: not all of its locks found room. On a lane of the same home
-// it is the step as written, else the same position.
+// At pool position `pos`, which must hold no locks. A lane of the same home takes the step as written, others at the
+// same position. False: not all its locks fitted.
 inline bool pasteStep(const Project& pj, Ground& g, int pos, const StepClip& c, const Sound& to) {
     const int lane = pos / cap::kMaxSteps, i = pos % cap::kMaxSteps;
     g.steps[pos] = c.core;
-    if (lens::written(stepMarks(c.core))) {   // a step no hand wrote stays one: it rests wherever it lands
+    if (lens::written(stepMarks(c.core))) {   // a step nobody wrote stays that way: it rests wherever it lands
         if (!laneHasNotes(g, lane, i)) homeLane(pj, g, lane);   // the lane's first note
         if (g.lanes[lane].home != c.home || stepNotch(pj, g, lane, g.steps[pos]) != c.notch)
             setStepNotch(pj, g, lane, i, c.notch);
@@ -171,10 +171,10 @@ inline bool pasteStep(const Project& pj, Ground& g, int pos, const StepClip& c, 
     return all;
 }
 
-// Returns the id in `pj`'s table, 0 when every place is played. One of the player's own gets a free number when this
-// song's is another. `spare`: ids that keep their places though no lane plays them.
+// Returns the id in `pj`'s table, 0 when every place is played. A player's own phrase gets a free number if this song
+// has another there. `spare`: ids that keep their places though no lane plays them.
 uint16_t bringPhrase(Project& pj, const Phrase& ph, const uint16_t* spare = nullptr, int nSpare = 0);
-// With its phrases, and its sounds on lanes that have none here. The caller holds the audio.
+// Brings its phrases, and its sounds for lanes that have none. The caller holds the audio.
 Pasted pasteGround(Project& pj, int to, const GroundClip& c, const uint16_t* spare = nullptr, int nSpare = 0);
 
 }   // namespace app
