@@ -5,7 +5,7 @@ python3 finds_woods.py OUT.png CAST.png    writes both pictures and prints the p
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
 from finds import *; import birds
 from finds_village import bands
-import north_cast, pets
+import north_cast, pets, plants
 
 DUSK = Light(150, 0x9c90bc, .42, 0xf0a878, .40, .22, 0x6c4c74)
 
@@ -41,15 +41,9 @@ def paint():
     for _ in range(44):
         x, y = int(R.integers(0, W)), int(R.integers(112, 146))
         if p.a[y, x] in (G1, G0) and not pond[y, x]: p.rect(x, y - 1, x + 1, y + 1, G2)
-    # the old tree: one long arm over the water
+    # the old white pine: one long arm over the water
     t = p.poly([(262, 60), (276, 60), (277, 112), (285, 132), (253, 132), (261, 114)]) | p.poly([(264, 74), (228, 63), (208, 63), (208, 67), (228, 67), (264, 83)]); p.m(t, TREE); p.m(p.edge(t, 0, -1) & (p.yy > 74), 3); p.m(p.edge(t, 0, -1) & (p.yy > 120), MIST)
-    c = np.zeros((H, W), bool)
-    for cx, cy, rx, ry in ((268, 46, 36, 17), (240, 52, 20, 10), (296, 54, 22, 12), (256, 34, 22, 12), (284, 32, 24, 12), (222, 56, 12, 7)): c |= p.ell(cx, cy, rx, ry)
-    p.m(c, LEAF)
-    for cx, cy, rx, ry in ((250, 38, 24, 9), (286, 40, 18, 7), (234, 50, 13, 5), (300, 52, 10, 4)): p.m(p.ell(cx, cy, rx, ry) & c, LEAF2)
-    for k in range(70):   # leaves at its edge
-        a = R.random() * 6.28; cx, cy, rx, ry = ((268, 46, 37, 18), (240, 52, 21, 11), (296, 54, 23, 13), (222, 56, 13, 8))[k % 4]; x, y = int(cx + rx * math.cos(a)), int(cy + ry * math.sin(a))
-        if 0 < x < W - 2 and y > 18: p.rect(x, y, x + 2, y + 1, LEAF)
+    plants.white_pine(p, 268, ((246, 292, 22, 5), (232, 284, 31, 5), (258, 312, 37, 6), (214, 272, 45, 6), (262, 319, 52, 7), (206, 268, 58, 8), (276, 312, 65, 5)), TREE, LEAF, LEAF2)
     # ferns close to us
     for x0, x1, n, s in ((-4, 24, 24, 1), (298, 324, 24, -1)):
         for i in range(n):
