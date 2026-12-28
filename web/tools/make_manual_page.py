@@ -19,7 +19,7 @@ has stops the build with the line to change. So after a change to the controls:
 
 Tokens: {{key:NAME}} {{knob:PAGE/LABEL}} (PAGE: a page, a page and face "BODY FILTER", an engine, a world, or a facts.json screen)
 {{n:lanes}} {{word:lanes}} (the number, as a word) {{list:PRISM/MODEL}} {{toast:NoCard}} {{ref:chapter}} {{shot:state|caption}}
-Tables: {{panel}} {{keys}} {{knobs:PAGE}} {{knobs:PAGE/FACE|title}} {{screen:NAME|title|words section}} {{engine:PRISM}} {{worlds}} {{engines}} {{points}} {{models:DELAY}} {{cards:Starter}} {{messages}}
+Tables: {{panel}} {{sheet}} {{keys}} {{knobs:PAGE}} {{knobs:PAGE/FACE|title}} {{screen:NAME|title|words section}} {{engine:PRISM}} {{worlds}} {{engines}} {{points}} {{models:DELAY}} {{cards:Starter}} {{messages}}
 {{install:HEADING}} {{notices}} {{mdtable:docs/MIDI.md}} {{include:credits.md}}
 A line `:::web` or `:::paper` opens a part that is only on the page or only in the PDF, for what has a page of its own on the site; `:::` closes it."""
 import html, json, os, re, subprocess, sys, tempfile
@@ -335,6 +335,54 @@ class Manual:
         return (f'<figure class="fig panel"><svg viewBox="{x0 - 6} {y0 - 6} {w + 12} {h + 12}" role="img" aria-label="The front panel, with the name of every key">{"".join(out)}</svg>'
                 "<figcaption>The front panel. The large mark is what is printed on the key; the small word is what Folly calls it.</figcaption></figure>")
 
+    # ---- the cheat sheet
+    def sheet(self):
+        """Every key with its two jobs: the panel, and on a phone the same as a table."""
+        with_shift = {g["key"] for g in self.facts["gestures"] if g["how"] == "SHIFT +" and g["where"] == "anywhere" and g["key"] >= 0}
+        jobs = [(k, self.words.get(k["name"], "sheet"), self.words.get(k["name"], "sheet SHIFT") if k["key"] in with_shift else "") for k in self.facts["keys"]]
+        # the two blocks of keys stand further apart than on the device, so that three lines of words fit under a cap
+        near = lambda at, v: min(range(len(at)), key=lambda i: abs(at[i] - v))
+        cols, rows = (310, 413, 516, 1420, 1521, 1623), (210, 369, 470, 571, 732, 890)
+        place = {k: ((112, 262, 412, 1388, 1538, 1688)[near(cols, x)], (70, 226, 372, 518, 678, 834)[near(rows, y)]) for k, x, y in self.places}
+        out = ['<rect x="500" y="150" width="800" height="452" rx="10"/>', f'<image href="{SHOTS}/play_demo.png" x="508" y="158" width="784" height="436"/>']
+        self.shot_used.append("play_demo")
+        for y in (80, 672):
+            out += [f'<circle cx="{x}" cy="{y}" r="34" class="en"/><path d="M{x} {y - 12}V{y - 30}" class="gl"/>' for x in (598, 799, 1001, 1202)]
+        for i in range(10):
+            out.append(f'<rect x="{487 + i * 83.5}" y="790" width="74" height="74" rx="10" class="ky ln"/><text x="{524 + i * 83.5}" y="839" class="lt">{i + 1}</text>')
+        out.append('<text x="900" y="900">the ten lanes: tap to hear one and pick it (on MIX, only pick), with SHIFT to pick in silence</text>')
+        for k, tap, shift in jobs:
+            x, y = place[k["key"]]
+            cap = f'<text x="{x}" y="{y + 14}" class="lt">{k["panel"]}</text>' if len(k["panel"]) == 1 else f'<use href="#g-{k["panel"]}" x="{x - 24}" y="{y - 24}" width="48" height="48" class="gl"/>'
+            out.append(f'<rect x="{x - 36}" y="{y - 36}" width="72" height="72" rx="10" class="ky"/>{cap}')
+            lines = ([] if k["name"] in NAMELESS else [("nm", esc(k["name"]))]) + [("", esc(tap))] + ([("sh", esc(shift))] if shift else [])
+            for i, (css, words) in enumerate(lines):
+                dots = f'<use href="#g-grid" x="{x - 7.6 * len(shift) / 2 - 15}" y="{y + 41 + i * 17}" width="15" height="15" class="sh"/>' if css == "sh" else ""
+                out.append(f'<text x="{x + (6 if dots else 0)}" y="{y + 53 + i * 17}"{f" class={css}" if css else ""}>{words}</text>{dots}')
+        key = "Red is the key's name, and under it what a tap does. Blue, with the nine dots, is what the key does while you hold SHIFT."
+        table = self.table(("Key", "Tap", "With SHIFT"), [(self.key(k["name"]), esc(tap), esc(shift)) for k, tap, shift in jobs])
+        return (f'<figure class="fig panel sheet"><svg viewBox="20 10 1760 910" role="img" aria-label="The front panel, with what every key does">{"".join(out)}</svg>'
+                f'<figcaption>{key}</figcaption></figure><div class="sheet-keys">{table}</div>')
+
+    def sheet_page(self):
+        """The cheat sheet to print: the panel, and on its back the chapter's lists. tools/make_manual.sh makes the PDFs of it."""
+        self.file = "web/manual/manual.md"
+        lines = self.chapter_lines["sheet"]
+        start = next(i for i, (_, line) in enumerate(lines) if line.startswith("### "))
+        how = next(line for _, line in lines if line.startswith("A comma"))
+        groups = re.split(r"(?=<h3>)", self.blocks(lines[start:]))[1:]
+        half = [groups[i:i + 2] for i in range(0, len(groups), 2)]
+        rules = [("Tap", "a page key to open its page, for the lane you picked. Tap it again to go back."),
+                 ("Hold", "STEPS, NOTES, WORLD, MIX, EXCITE, BODY or COLOUR, turn a knob, let go, and you are back where you were."),
+                 ("SHIFT first", "and the key works on everybody: all ten lanes, or the whole song."),
+                 ("Eight knobs", "have their names on the screen: four along the top, four along the bottom.")]
+        side = "".join(f"<p><b>{a}</b> {b}</p>" for a, b in rules)
+        body = (f'{self.symbols()}<main class="doc"><section class="side1"><h1>Folly on one sheet</h1>{self.sheet()}<div class="rules">{side}</div></section>'
+                f'<section class="side2"><header><h1>How do I...?</h1><p>{self.inline(how)}</p></header><div class="cols">{"".join("<div>" + "".join(h) + "</div>" for h in half)}</div>'
+                f'<footer><span>Folly {esc(VERSION)}, for the Drumboy Pro</span><span>The manual: fouronthefjord.org/folly</span></footer></section></main>')
+        return ('<!doctype html>\n<html lang="en" class="cheat">\n<head>\n<!-- Made by web/tools/make_manual_page.py from web/manual: edit that, not this. -->\n<meta charset="utf-8">\n<title>Folly cheat sheet</title>\n'
+                f'<link rel="stylesheet" href="site.css">\n<link rel="stylesheet" href="manual.css">\n<link rel="stylesheet" href="cheat-sheet.css">\n</head>\n<body>\n{body}\n</body>\n</html>\n')
+
     # ---- the text
     TOKEN = re.compile(r"\{\{(\w+)(?::([^{}]+(?:\{\{[^{}]+\}\}[^{}]*)*))?\}\}")
 
@@ -345,7 +393,7 @@ class Manual:
         make = {"key": self.key, "knob": self.knob, "n": lambda a: str(self.number(a)), "word": lambda a: NUMBERS[self.number(a)] if self.number(a) < len(NUMBERS) else str(self.number(a)),
                 "list": self.choices, "toast": self.toast, "ref": self.ref, "shot": self.shot, "knobs": self.knobs, "screen": self.screen, "engine": self.engine, "models": self.models,
                 "cards": self.cards, "mdtable": self.mdtable, "install": self.install, "include": lambda a: self.blocks(self.source(a)[1])}
-        whole = {"panel": self.panel, "keys": self.key_table, "worlds": self.world_table, "points": self.points, "messages": self.messages, "notices": self.notices,
+        whole = {"panel": self.panel, "sheet": self.sheet, "keys": self.key_table, "worlds": self.world_table, "points": self.points, "messages": self.messages, "notices": self.notices,
                  "engines": lambda: self.named("engines", self.facts["engines"] + ["SAMPLER"])}
         if arg is None and kind in whole:
             return whole[kind]()
@@ -457,6 +505,7 @@ class Manual:
                 parts[-1][1][-1][2].append((n, line))
             elif line.strip():
                 raise Wrong(f"{self.file}:{n}: text before the first chapter")
+        self.chapter_lines = {ident: text for _, chapters in parts for ident, _, text in chapters}
         no, toc, body = 0, [], []
         for p, (part, chapters) in enumerate(parts):
             toc.append(f"<h4>{esc(part)}</h4><ol class=\"toc\">")
@@ -483,7 +532,7 @@ class Manual:
   <p class="sub">Version {esc(VERSION)}, for the Drumboy Pro</p>
   <img src="img/folly.png" width="960" height="540" alt="The screen as Folly starts: its name in stone letters by a moonlit pond, under an arch of eight lit stones">
 </section>
-{note}<section class="pdf-get"><p class="btns"><a class="btn go" id="pdf" href="downloads/folly-manual.pdf" download>Download the PDF</a></p></section>
+{note}<section class="pdf-get"><p class="btns"><a class="btn go" id="pdf" href="downloads/folly-manual.pdf" download>Download the PDF</a> <a class="btn" href="downloads/folly-cheat-sheet.pdf" download>Cheat sheet</a></p></section>
 <section id="contents" class="front">
 <div class="ch-head"><h2>Contents</h2></div>
 {"".join(toc)}
@@ -556,7 +605,7 @@ def main(args):
     if "--self-test" in args:
         return self_test()
     m = Manual()
-    pages = {"manual.html": m.manual(), "credits.html": m.credits()}
+    pages = {"manual.html": m.manual(), "credits.html": m.credits(), "cheat-sheet.html": m.sheet_page()}
     if m.words.unused():
         raise Wrong("words.txt describes what no page shows now: " + "; ".join(m.words.unused()))
     if gone := [f"{name}: {w}" for name in ("manual.md", "words.txt") for w in not_on_screen(read(f"web/manual/{name}"))]:

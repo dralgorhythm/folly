@@ -76,7 +76,7 @@ def main():
     for need in ("FOLLY/PHRASES/", "FOLLY/PRESETS/", "FOLLY/KITS/", "FOLLY/BD/"):
         check(any(n.startswith(need) for n in names), f"install: no {need}")
 
-    for need in ("index.html", "credits.html", "manual.html", "drumboy.wasm", "fonts/OFL-Mansalva.txt", "fonts/OFL-Rosario.txt", "downloads/folly-manual.pdf"):
+    for need in ("index.html", "credits.html", "manual.html", "drumboy.wasm", "fonts/OFL-Mansalva.txt", "fonts/OFL-Rosario.txt", "downloads/folly-manual.pdf", "downloads/folly-cheat-sheet.pdf", "downloads/folly-cheat-sheet-letter.pdf"):
         check(need in site.namelist(), f"site: no {need}")
     for src in re.findall(r'(?:data-src|data-quiet|data-a|poster)="([^"]*)"', text(site, "index.html")):
         check(src in site.namelist(), f"site: index.html plays {src}, which is not there")
