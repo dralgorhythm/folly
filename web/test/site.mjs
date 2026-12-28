@@ -157,6 +157,11 @@ async function startPage() {
   await viewport(1400, 900);
   await goto("index.html");
   await common("start");
+  // what a first visit loads (the host packs the page; the films' pictures wait until they are near)
+  const size = zlib.gzipSync(fs.readFileSync(path.join(root, "web/www/index.html"))).length;
+  ok(size < 140e3, `start: the page is light, ${Math.round(size / 1e3)} KB packed`);
+  const early = await ev(`performance.getEntriesByType("resource").map((r) => r.name).filter((n) => n.includes("/film/"))`);
+  ok(early.length <= 2 && early.every((n) => n.endsWith(".jpg")), "start: a film and its picture wait until they are near: " + early.join(" "));
   const lost = await ev(`[...document.querySelectorAll('a[href^="#"]')].map((a) => a.getAttribute("href")).filter((h) => !document.getElementById(h.slice(1)))`);
   ok(lost.length === 0, "start: every link in the page has a target: " + lost.join(" "));
   const ids = await ev(`[...document.querySelectorAll("[id]")].map((e) => e.id)`);
@@ -166,7 +171,7 @@ async function startPage() {
   ok(!/(cannot|can't|never|won't) (be )?(corrupt|damage|lose)/i.test(body), "start: makes no promise about cards");
   const facts = JSON.parse(fs.readFileSync(path.join(root, "web/manual/facts.json"), "utf8"));
   ok(await count("#worlds .leaf:not(.open)") === facts.worlds.filter((w) => w.knobs.every(Boolean)).length, "start: every world has its page");
-  const broken = await ev(`Promise.all([...document.querySelectorAll("img"), ...[...document.querySelectorAll("video[poster]")].map((v) => Object.assign(new Image(), { src: v.poster }))].map((i) => { i.loading = "eager"; return i.decode().then(() => null, () => i.src); })).then((r) => r.filter(Boolean))`);
+  const broken = await ev(`Promise.all([...document.querySelectorAll("img"), ...[...document.querySelectorAll("video[data-poster]")].map((v) => Object.assign(new Image(), { src: v.dataset.poster }))].map((i) => { i.loading = "eager"; return i.decode().then(() => null, () => i.src); })).then((r) => r.filter(Boolean))`);
   ok(broken.length === 0, "start: every picture loads: " + broken.join(" "));
   ok(await ev(`[...document.querySelectorAll("video")].every((v) => (v.paused || v.muted) && !v.autoplay)`), "start: nothing sounds until it is asked to");
   await shot("start_laptop");
@@ -218,6 +223,8 @@ async function onlinePage() {
   await viewport(1400, 950);
   await goto("online.html");
   await common("online");
+  const first = ["drumboy.wasm", "data/prs.bin", "data/kits.bin", "data/banks/index.bin", "data/samples/index.bin"].reduce((n, f) => n + fs.statSync(path.join(root, "web/www", f + ".packed")).size, 0);
+  ok(first < 1.3e6, `online: the engine and its lists are light, ${(first / 1e6).toFixed(2)} MB packed`);
   ok(await count("#demo, #sky") === 0 && await ev(`getComputedStyle(document.querySelector("body")).animationName`) === "none", "online: nothing moves behind the panel");
   await frames();
   await shot("online_laptop");

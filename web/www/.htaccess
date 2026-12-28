@@ -1,5 +1,5 @@
 AddType application/wasm .wasm
-# Packed on the way out, Online Folly is a third of the size (needs mod_deflate)
+# The pages, packed on the way out (needs mod_deflate). The engine is packed already: web/tools/pack.py
 <IfModule mod_deflate.c>
-  AddOutputFilterByType DEFLATE application/wasm application/javascript text/javascript text/css text/html application/octet-stream
+  AddOutputFilterByType DEFLATE application/javascript text/javascript text/css text/html
 </IfModule>

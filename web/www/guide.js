@@ -48,6 +48,10 @@
     if (tile) engine(tile);
     if (hear) film(hear.parentElement.querySelector("video"));
   });
+  const near = new IntersectionObserver((list) => {   // a film's picture comes when it is a screen away, as the page's other pictures do
+    for (const { target: v, isIntersecting } of list) if (isIntersecting) { v.poster = v.dataset.poster; near.unobserve(v); }
+  }, { rootMargin: "100% 0px" });
+  for (const v of all("video[data-poster]")) near.observe(v);
   const eyes = new IntersectionObserver((list) => {
     for (const { target: v, isIntersecting } of list) {
       if (isIntersecting) { seen.add(v); if (v.muted && !still.matches) roll(v); }
