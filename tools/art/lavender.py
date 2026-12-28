@@ -1,19 +1,15 @@
 #!/usr/bin/env python3
-"""PHASER's place: a field of lavender in the last sun, under big clouds. python3 lavender.py OUT.png [CAST.png], then
+"""PHASER's place: a field of blazing star in the last sun, under big clouds. python3 lavender.py OUT.png [CAST.png], then
 tools/bake_backdrop.py each to tests/board/backdrops/lavender.nbd and lavender_cast.nbd. The shade that crosses the
 field is this same picture with other palette colours, so nothing flickers (firmware/src/gfx/scenes/Lavender.cpp, which
 has BLOOM and HORIZON too). The cast: the clouds, each with a tower that rises from behind it, and Fern. The sun is low
 at the left.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from cast import *; import animals; import pets
+from cast import *; import animals; import pets, plants
 SKY0, SKY1, SKY2, SKY3, SKY4, SUN, FAR, HILL, ROOF, DEEP, P1, P2, P3, TIP, LEAF, SOIL = range(16)
 PAL = [0x3c3464, 0x5c4680, 0x94608c, 0xd08888, 0xf4bc90, 0xffecc0, 0x785c90, 0x4c4070, 0x7c3c4c, 0x34286c, 0x4c3c8c, 0x7054b0, 0xa47cd4, 0xf0b8d8, 0x28384c, 0x1c1838]
 HORIZON, MIDDLE = 98, 150
-def cypress(p, x, foot, tall, wide):
-    for j in range(tall):
-        q = (j + 1) / tall; w = wide * min(1, 1.9 * q) ** .8 * (1 if q < .86 else .8) + .4 * math.sin(j * 1.7); a, b = round(x - w), round(x + w) + 1
-        p.rect(a, foot - tall + j, b, foot - tall + j + 1, SOIL); p.rect(a, foot - tall + j, a + 1 + (j % 3 == 0), foot - tall + j + 1, LEAF)
 def paint():
     p = Pic(PAL); p.a[:] = SKY0; X = np.arange(W)
     for y0, c in ((26, SKY1), (46, SKY2), (64, SKY3), (78, SKY4)):
@@ -24,7 +20,7 @@ def paint():
     p.m(p.ridge(np.round(88 + wobble(W, 5, 5, 3) - 5 * np.clip((X - 150) / 170., 0, 1))), FAR)
     y = np.round(94 + wobble(W, 3, 11, 4)); p.m(p.ridge(y), HILL)
     # the house, low enough for every cloud to pass over it
-    for x, tall, wide in ((188, 21, 2.4), (194, 26, 2.8), (236, 24, 2.6), (242, 17, 2.2), (64, 17, 2.2), (70, 12, 2), (118, 9, 1.6), (283, 12, 1.8)): cypress(p, x, 99, tall, wide)
+    for x, tall, wide in ((183, 17, 5), (192, 27, 6.6), (238, 24, 6), (247, 16, 4.6), (63, 18, 5), (72, 12, 3.6), (118, 9, 2.6), (283, 13, 3.6), (290, 9, 2.6)): plants.spruce(p, x, 98, tall, wide, SOIL, LEAF, -1)
     p.rect(215, 74, 219, 82, ROOF); p.rect(215, 74, 216, 82, SKY3); p.rect(201, 86, 229, 99, SKY2); p.rect(201, 86, 203, 99, SKY4); p.rect(226, 86, 229, 99, FAR); p.rect(203, 86, 226, 87, HILL)
     for j in range(7): p.rect(198 + j, 86 - j, 232 - j, 87 - j, ROOF); p.rect(198 + j, 86 - j, 200 + j, 87 - j, SKY3)
     p.rect(207, 90, 211, 95, SUN); p.rect(217, 90, 222, 99, HILL)
