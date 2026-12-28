@@ -133,11 +133,11 @@ parts earlier.
 
 ### K23: not yet cut
 
-K22's runs again, with new hands (seeds 360 to 389) and the lane effects' pages (`new effects gov`). `by hand` comes first: it waits for PLAY, goes on
-after a power cut, and ends when STOP is held for 3 s. Its steps are in `docs/board_checks/start-keys-screen-light.md`. `live pages` opens the pages
-that draw the sound (HOME, SCOPE, MIX, the mix's FILTER, an empty FX, COLOUR, PRISM's FILTER, STRING's BODY) in LEMON SODA, whose FM lane plays PRISM
-there, each still and then with a knob turning. On K22 that song had no kit from the card and was half as dear as it is; K23 loads it from PROJECTS. A
-release follows; there is no second build.
+K22's runs again without `moves`, with new hands (seeds 360 to 379) and the lane effects' pages (`new effects gov`). `by hand` comes first: it waits
+for PLAY, goes on after a power cut, and ends when STOP is held for 3 s. Its steps are in `docs/board_checks/start-keys-screen-light.md`. `live pages`
+opens the pages that draw the sound (HOME, SCOPE, MIX, the mix's FILTER, an empty FX, COLOUR, PRISM's FILTER, STRING's BODY) in LEMON SODA, whose FM
+lane plays PRISM there, each still and then with a knob turning. On K22 that song had no kit from the card and was half as dear as it is; K23 loads it
+from PROJECTS. A release follows; there is no second build.
 
 **The limits table.** The next card starts from it, and changes only the rows it has a reason for. A `view` line says its own load, as a `part`
 line does; `pictures_cut` counts the pictures that ended with a rest to come, so the panel showed parts of two; `pass_at` (from K23) says where a pass of

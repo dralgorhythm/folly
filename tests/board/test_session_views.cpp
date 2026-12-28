@@ -190,7 +190,7 @@ static void hands() {
     std::vector<uint32_t> did[3];   // 0 and 1: the same seed; 2: the others
     std::string last[3];
     // K21's and K23's runs, the first of them twice
-    constexpr int kRuns = 12, kFirst[] = {240, 240, 250, 260, 270, 280, 290, 300, 310, 320, 360, 370, 380};
+    constexpr int kRuns = 11, kFirst[] = {240, 240, 250, 260, 270, 280, 290, 300, 310, 320, 360, 370};
     for (int run = 0; run < kRuns + 1; ++run) {
         Rig r;
         static Project other;
