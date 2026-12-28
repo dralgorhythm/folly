@@ -59,21 +59,6 @@ export const songs = {
   "Market Day": "Four worlds playing one song at the same time.",
 };
 
-// Films (web/film): the line under each lesson's title and its chapter in the manual, in the order to watch them
-export const lessons = {
-  "play-it": ["The first minute", "Play, tap along, fill.", "play"],
-  "make-a-beat": ["Make a beat", "Kick, hat and clap.", "first"],
-  "find-a-sound": ["Find a sound", "Try them in the song.", "sounds"],
-  "give-a-lane-to-a-world": ["Add a world", "Keep the parts you like.", "worlds"],
-  "play-the-band": ["Play the band", "All ten, or one.", "home"],
-  "break-and-build": ["Break and build", "ENERGY down, then up.", "energy"],
-  "an-effect-that-moves": ["Add an effect", "Then make its knob move.", "fx"],
-  "find-its-place": ["Place it in the mix", "Left or right, near or far.", "mix"],
-  "throw-an-echo": ["Throw an echo", "For as long as you hold a key.", "fx"],
-  "play-a-card": ["Play a card", "Change one rule, then undo it.", "perform"],
-  "change-songs": ["Change songs", "Without stopping.", "projects"],
-};
-
 // The keys in the order they sit, three to a row: name on the page, a few words, and the colour of their part in the first drawing
 const play = "#d2603a", page = "#3f7ea6", move = "#8b6aa5", sound = "#4d8a68", hold = "#c24d6b", plain = "#9fb0bb";
 export const left = {

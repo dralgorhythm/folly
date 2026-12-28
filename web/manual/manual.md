@@ -69,7 +69,7 @@ It takes about ten minutes and a computer. [The install page](install.html) has 
 You can't break anything. To start again, load `DEMO` from {{key:PROJECTS}}, or hold {{key:SHIFT}} while you switch on.
 
 :::web
-[The first lesson](index.html#play-it) shows the same thing in a minute. If you don't have a Drumboy yet, you can [play online](online.html).
+[The first lesson](online.html#play-it) goes through the same thing in a minute. If you don't have a Drumboy yet, you can [play online](online.html).
 :::
 
 ## first | Make a first beat
@@ -85,7 +85,7 @@ You can't break anything. To start again, load `DEMO` from {{key:PROJECTS}}, or 
 If you don't want to start from nothing, load a Starter. From `NEW 1` on, every song is one: a kit, an idea and a few cards. {{knob:PROJECTS/PACK}} goes through their six packs, {{key:OK}} loads one, and {{key:PLAY}} plays it. Bare Bones, in the pack `WORKBENCH`, is the plainest: a kick, a snare and a hat.
 
 :::web
-There's a film of steps 1 to 4: [Make a beat](index.html#make-a-beat).
+You can also do steps 1 to 4 as a lesson, in your browser: [Make a beat](online.html#make-a-beat).
 :::
 
 ## keep | Keep it

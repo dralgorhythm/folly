@@ -1,11 +1,12 @@
 # "Effects": the throw, and the big moment.
 title Throw an echo
+about For as long as you hold a key.
 starter NIGHT SHIFT
 press HOME
 press PLAY
 bars 1
 roll
-say Hold {FX}, the middle ring with a dot, and press a lane key. That lane goes into the echo until you let go.
+say Hold {FX}[, the middle ring with a dot,] and press a lane key. That lane goes into the echo until you let go.
 hold FX
 wait 0.3
 hold LANE 2
@@ -14,7 +15,7 @@ bars 1
 let LANE 2
 let FX
 bars 1
-say To filter the whole mix, hold {SHIFT}, press {COLOUR} and turn FILTER. Gold means it works on everything.
+say To filter the whole mix, hold {SHIFT}, press {COLOUR} and turn FILTER down.
 hold SHIFT
 wait 0.4
 press COLOUR

@@ -6,7 +6,7 @@ the right-hand cactus, and adds the gecko's warm rock (worlds/SandpileFace.cpp l
 import os, struct, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from PIL import Image, ImageDraw
-from pk import Pic, wobble; import animals
+from pk import Pic, wobble; import animals, plants
 W, H = 320, 180
 def load(path):
     if path.endswith('.nbd'):
@@ -58,5 +58,5 @@ def main(src, dst):
     for crack in ([(284, 131), (287, 134), (286, 138), (290, 141)], [(290, 141), (297, 142), (301, 144)], [(303, 132), (306, 135)]): out[drawn(lambda d: d.line(crack, fill=1)) & top] = C['944d3a']
     out[side] = C['7b3d31']; out[side & (xx < 276)] = C['944d3a']; out[side & (xx > 298)] = C['632d31']; out[side & ~np.vstack([rock[1:], np.zeros((1, W), bool)])] = C['5a2419']
     for x in (279, 292, 305): out[(xx == x) & side] = C['5a2419']
-    p = Pic([0] * 16); p.a, p.pal = out, list(pal); animals.settle(p, 'sandpile').save(dst)
+    p = Pic([0] * 16); p.a, p.pal = out, list(pal); plants.prickly_pears(animals.settle(p, 'sandpile')).save(dst)
 if __name__ == '__main__': main(*sys.argv[1:3])

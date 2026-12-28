@@ -329,8 +329,8 @@ static void testFace() {
             st->n = 200;
             st->road = 3;
             st->flags = 99;
-            st->sheepAt = 0xFF;
-            st->sheepAge = 1;
+            st->cowAt = 0xFF;
+            st->cowAge = 1;
             memset(st->pos, 0xFF, sizeof st->pos);
             memset(st->vel, 0xFF, sizeof st->vel);
         }
@@ -346,7 +346,7 @@ static void testFace() {
         }
         CHECK(lit > 0, "the face drew nothing");
     }
-    // cars move inside a step: a quarter of the way through, with no flag, sheep or step in between
+    // cars move inside a step: a quarter of the way through, with no flag, cow or step in between
     uint32_t sig[2][gfx::kHeight / 20 * (gfx::kWidth / 32)];
     k[traffic::kCars] = 0;   // one car
     start(s, &traffic::kDesc, 3, k);
@@ -358,7 +358,7 @@ static void testFace() {
         for (Tick t = 0; t < cap::kTicksPerStep / 4; ++t) worlds::tick(s, cap::kTicksPerStep + 1 + t, h, 64);
     }
     CHECK(memcmp(sig[0], sig[1], sizeof sig[0]) != 0, "a car stands still inside its step");
-    printf("  face: %zu B of commands a frame (24 cars, the sheep)\n", worstFace);
+    printf("  face: %zu B of commands a frame (24 cars, the cow)\n", worstFace);
 }
 
 int main() {

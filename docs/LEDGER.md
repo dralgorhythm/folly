@@ -89,7 +89,7 @@ Aim for about 60 tiles while playing and no idle animation. When a change beats 
 | FX bad line, TEMP | 246 | the same, TEMP held and let go |
 | FX ice | 129 | ICE |
 | FX lamp | 210 | LAMP turning once a second |
-| FX crease | 193 | CREASE folding with every hit |
+| FX crease | 195 | CREASE folding with every hit |
 | FX singer | 183 | SINGER |
 | FX comb | 49 | CHORUS on COMB |
 | FX amp | 124 | AMP |

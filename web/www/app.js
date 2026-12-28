@@ -1,6 +1,6 @@
 // Online Folly's page: builds the parts of its script and joins them. The sound is made in engine-worker.js.
 //   app-engine.js   the engine worker and its port          app-audio.js    the audio graph
-//   app-panel.js    the meter, the screen and the plate     app-lesson.js   the lesson to play along with
+//   app-panel.js    the meter, the screen and the plate     app-lesson.js   the lessons to play along with
 //   app-keep.js     the songs kept in this browser          app-export.js   EXPORT's files to the computer
 // Each part owns its state and is told what it needs. (A module script: it runs once the page is parsed, after the classic scripts.)
 import { $, toast } from "./app-dom.js";
@@ -23,7 +23,7 @@ function showSong(name) {   // the song's name as a title: the firmware's letter
 // ---- the parts
 const exporter = createExporter();
 const keeper = createKeeper({ send: (m) => engine.send(m), toast });
-const lesson = createLesson({ toast });
+const lesson = createLesson({ send: (m) => engine.send(m), startAudio: () => audio.start() });
 const engine = createEngine({
   handlers: {
     kept: keeper.state,

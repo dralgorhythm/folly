@@ -112,7 +112,7 @@ const eight = (name) => {
   return `<div class="eight">${four(names.slice(0, 4))}${screen ? moving(`page-${slug(name)}`, `manual/screens/${screen}.png`) : ""}${four(names.slice(4))}${screen && there(`film/page-${slug(name)}.mp4`) ? `<button class="btn hear" aria-pressed="false" aria-label="Hear ${name}">${arrow}Hear it</button>` : ""}</div>`;
 };
 
-// ---- cards, Starters, lessons
+// ---- cards, Starters
 for (const n of Object.keys(words.cards)) if (!cards.some((c) => c.name === n)) wrong.push(`no card is called ${n}`);
 const hand = () => Object.entries(words.cards).map(([n, [id, says]]) => `<div class="card">${D[`c-${id}`]()}<b>${n}</b><span>${says}</span></div>`).join("");
 const song = ([name, why]) => {
@@ -120,17 +120,6 @@ const song = ([name, why]) => {
   if (!starters.some((s) => s.name === name)) wrong.push(`no Starter is called ${name}`);
   else if (!fs.existsSync(path.join(ROOT, `web/film/${id}.film`))) wrong.push(`the Starter ${name} is on the page, and there is no web/film/${id}.film`);
   return `<article id="${id}" class="les song">${film(id, `Hear ${name}`, "Hear it", "manual/screens/play_demo.png")}<div><h3>${name}</h3><p>${why}</p></div></article>`;
-};
-const films = fs.readdirSync(path.join(ROOT, "web/film")).filter((f) => f.endsWith(".film")).map((f) => f.slice(0, -5)).filter((f) => !/^(world|sound|page|song)-/.test(f));
-known("lesson", films, words.lessons);
-const steps = (t) => esc(t).replace(/\{(.+?)\}([.,:;]?)/g, (_, k, stop) => stop ? `<span class="keep">${chip(k)}${stop}</span>` : chip(k));   // a stop stays on its key's line
-const chapters = new Set([...read("web/manual/manual.md").matchAll(/^## (\S+) \|/gm)].map((m) => m[1]));
-for (const [n, [, , c]] of Object.entries(words.lessons)) if (c && !chapters.has(c)) wrong.push(`the lesson ${n} points at a chapter ${c}, and the manual has none`);
-const lesson = (n) => {
-  const script = read(`web/film/${n}.film`), [title, says, chapter] = words.lessons[n] ?? [script.match(/^title (.+)$/m)[1], ""];
-  const shot = there(`film/${n}.json`) && there(`film/${n}.mp4`) ? JSON.parse(fs.readFileSync(path.join(WWW, `film/${n}.json`), "utf8")) : null;
-  const list = shot ? shot.steps : [...script.matchAll(/^say (.+)$/gm)].map((m) => [0, m[1].replace(/[[\]]/g, "")]), pic = film(n, `Watch: ${title}`, shot ? clock(shot.seconds) : "");
-  return `<article id="${n}" class="les${shot ? "" : " open"}">${pic}<div><h3>${title}</h3><p>${says}</p></div><ol>${list.map(([t, s]) => `<li data-t="${t}">${steps(s)}</li>`).join("")}</ol>${chapter ? `<p class="far"><a href="manual.html#${chapter}">In the manual</a></p>` : ""}</article>`;
 };
 
 const count = { worlds: plays.length, engines: engines.length, effects: facts.laneEffects.length + models("DELAY").length + models("REVERB").length, starters: starters.length, cards: cards.length - starters.length };
@@ -153,7 +142,6 @@ const make = {
   cards: hand, flow,
   songs: () => Object.entries(words.songs).map(song).join("\n"),
   left: () => keys(words.left, true), right: () => keys(words.right, false),
-  lessons: () => [...new Set([...Object.keys(words.lessons), ...films])].filter((n) => films.includes(n)).map(lesson).join("\n"),
 };
 let page = read("web/guide/page.html").replace(/\{\{(\w+)(?::([^}]+))?\}\}/g, (all, k, a) => (make[k] ? make[k](a) : (wrong.push(`page.html: nothing makes ${all}`), "")));
 
@@ -167,5 +155,5 @@ if (!checking && !wrong.length) fs.writeFileSync(path.join(WWW, "index.html"), p
 for (const w of new Set(wrong)) console.log(`FAILED: start page: ${w}`);
 const missing = [...new Set(later)].filter((w) => !checking || !w.startsWith("no web/www/"));   // (a checkout has no films, and needs none)
 for (const w of missing) console.log(`${release ? "FAILED" : "before a release"}: start page: ${w}`);
-if (!wrong.length) console.log(`start page: ${["worlds", "engines", "effects", "starters", "cards"].map((k) => `${count[k]} ${k}`).join(", ")}, ${films.length} lessons${missing.length ? "" : ", ok"}`);
+if (!wrong.length) console.log(`start page: ${["worlds", "engines", "effects", "starters", "cards"].map((k) => `${count[k]} ${k}`).join(", ")}${missing.length ? "" : ", ok"}`);
 process.exit(wrong.length || (release && missing.length) ? 1 : 0);
