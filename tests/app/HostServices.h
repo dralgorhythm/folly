@@ -257,7 +257,7 @@ class HostServices : public app::Services {
     std::vector<uint8_t> left[app::kCardSlots];
     bool leftLate = false;
     int leftWrites = 0;
-    uint32_t saveOf(int slot) const { return app::crc32(card[slot].data(), card[slot].size()) | 1; }
+    uint32_t saveOf(int slot) const { return core::crc32(card[slot].data(), card[slot].size()) | 1; }
     bool slotHas(int slot, const app::Project& pj) override {
         const HeapOpen own;
         MemSink sink;
@@ -278,7 +278,7 @@ class HostServices : public app::Services {
         leftHow = app::Left::OnItsWay;
         if (&pj == leftFrom && leftEvery) {
             leftRoom.assign(sink.bytes.size() + 4096, 0);
-            leftPack = app::v10::ProjectPack(leftRoom.data(), (uint32_t)leftRoom.size());
+            leftPack = app::ProjectPack(leftRoom.data(), (uint32_t)leftRoom.size());
             leftMoment = sink.bytes;
             leftPacking = true;
         } else if (!leftLate) storeLeft();
@@ -288,7 +288,7 @@ class HostServices : public app::Services {
     const app::Project* leftFrom = nullptr;
     int leftEvery = 0, leftPass = 0, leftPacked = 0, leftTorn = 0;
     bool leftPacking = false;
-    app::v10::ProjectPack leftPack;
+    app::ProjectPack leftPack;
     std::vector<uint8_t> leftRoom, leftMoment;
     bool leftSome() {
         if (!leftPacking || app::packMore(leftPack, *leftFrom, lib)) return leftPacking;
@@ -368,7 +368,7 @@ class HostServices : public app::Services {
     // moment
     int packEvery = 0, packPass = 0, packed = 0, packTorn = 0;
     bool packing = false;
-    app::v10::ProjectPack pack;
+    app::ProjectPack pack;
     app::WorkPlace packAt;
     std::vector<uint8_t> packRoom, packMoment;
     bool packSome() {
@@ -397,7 +397,7 @@ class HostServices : public app::Services {
             if (!app::writeProject(pj, sink, lib)) return false;
             packMoment = sink.bytes;
             packRoom.assign(packMoment.size() + 4096, 0);
-            pack = app::v10::ProjectPack(packRoom.data(), (uint32_t)packRoom.size());
+            pack = app::ProjectPack(packRoom.data(), (uint32_t)packRoom.size());
             packAt = at;
             ++playKeeps;
             return packing = true;

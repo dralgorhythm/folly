@@ -25,12 +25,12 @@ inline uint32_t markBytes(uint32_t h, const void* from, size_t n) {
     return h;
 }
 
-inline uint32_t projectMark(const v10::Project& pj) {
-    using P = v10::Project;
+inline uint32_t projectMark(const Project& pj) {
+    using P = Project;
     const uint8_t* b = (const uint8_t*)&pj;
     uint32_t h = markBytes(0x811c9dc5u, b, parts::kOwnFrom);
     h = markBytes(h, b + parts::kOwnTo, offsetof(P, loops) - parts::kOwnTo);
-    for (const v10::Phrase& p : pj.phrases)
+    for (const Phrase& p : pj.phrases)
         if (isOwnPhrase(p.id) || (p.id && phraseInUse(pj, p.id))) h = markBytes(h, &p, sizeof(p));
     constexpr size_t kAfter = offsetof(P, phrases) + sizeof(P::phrases);
     return markBytes(h, b + kAfter, sizeof(P) - kAfter);

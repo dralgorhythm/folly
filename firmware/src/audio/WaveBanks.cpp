@@ -68,7 +68,7 @@ DBOY_COLD bool WaveBanks::load(int i, int id) {
     uint8_t h[kHeadBytes];
     bool ok = src_->readAt(dir_[id], h, kHeadBytes) && src_->readAt(dir_[id] + kHeadBytes, s.data, kSampleBytes);
     if (ok) {
-        ok = app::crc32(s.data, kSampleBytes) == core::rd32(h + 12);
+        ok = core::crc32(s.data, kSampleBytes) == core::rd32(h + 12);
         uint32_t u = core::rd32(h + 8);
         float f;
         memcpy(&f, &u, sizeof f);

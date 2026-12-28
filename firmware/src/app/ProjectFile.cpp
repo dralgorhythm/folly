@@ -47,21 +47,21 @@ static void sanitizeTodaysPages(Project& pj) {
 }
 
 bool readProject(ByteSource& in, Project& scratch, Project& out, const SampleLib* lib, int* missing) {
-    const bool ok = v10::readProject(in, scratch, out, engines::paramsOf, lib, missing);
+    const bool ok = readProject(in, scratch, out, engines::paramsOf, lib, missing);
     if (ok) sanitizeTodaysPages(out);
     return ok;
 }
 uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, const SampleLib* lib) {
-    return v10::encodeProject(pj, out, room, engines::paramsOf, lib);
+    return encodeProject(pj, out, room, engines::paramsOf, lib);
 }
-bool packMore(v10::ProjectPack& pack, const Project& pj, const SampleLib* lib) {
+bool packMore(ProjectPack& pack, const Project& pj, const SampleLib* lib) {
     return pack.more(pj, engines::paramsOf, lib);
 }
 uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, const SampleLib* lib) {
-    return v10::encodeKit(k, out, room, engines::paramsOf, lib);
+    return encodeKit(k, out, room, engines::paramsOf, lib);
 }
 bool readKit(ByteSource& in, Project& scratch, Kit& out, const SampleLib* lib, int* missing) {
-    if (!v10::readKit(in, scratch, out, engines::paramsOf, lib, missing)) return false;
+    if (!readKit(in, scratch, out, engines::paramsOf, lib, missing)) return false;
     const uint8_t group = out.group;
     sanitizeTodaysPages(scratch);
     kitOf(scratch, scratch.name, out);
@@ -69,11 +69,10 @@ bool readKit(ByteSource& in, Project& scratch, Kit& out, const SampleLib* lib, i
     return true;
 }
 void sanitize(Project& pj) {
-    v10::sanitize(pj, engines::paramsOf);
+    sanitize(pj, engines::paramsOf);
     sanitizeTodaysPages(pj);
 }
 
-namespace v10 {
 namespace {
 
 static_assert(cap::kLanes <= 255 && cap::kMaxSteps <= 256 && cap::kWorldSlots <= 255 && cap::kGrounds <= 255,
@@ -149,7 +148,7 @@ struct In {
     int steps = 0;   // META's kStepsNow; 0: it does not say
     bool raw(void* p, size_t n) {
         if (ok && !src->read(p, n)) ok = false;
-        if (ok) crc = crc32(p, n, crc);
+        if (ok) crc = core::crc32(p, n, crc);
         return ok;
     }
 };
@@ -1264,7 +1263,7 @@ static uint32_t encodeFile(uint8_t* out, uint32_t room, const char* nameIn, int 
     int sections = 0, grounds = 0;
     Out b(out + kFileHeaderBytes, room - (uint32_t)kFileHeaderBytes);
     body(b, &sections, &grounds);
-    return b.ok ? putHead(out, b.n, crc32(b.mem, b.n), nameIn, bpm, group, sections, grounds) : 0;
+    return b.ok ? putHead(out, b.n, core::crc32(b.mem, b.n), nameIn, bpm, group, sections, grounds) : 0;
 }
 
 uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, ParamsOf paramsOf, const SampleLib* lib) {
@@ -1279,7 +1278,7 @@ bool ProjectPack::more(const Project& pj, ParamsOf paramsOf, const SampleLib* li
     o.n = n_;
     const bool more = putPart(o, pj, paramsOf, lib, &sections_, &grounds_, part_++);
     if (!o.ok) return false;
-    crc_ = crc32(body + n_, o.n - n_, crc_);
+    crc_ = core::crc32(body + n_, o.n - n_, crc_);
     n_ = o.n;
     if (!more) bytes_ = putHead(out_, n_, crc_, pj.name, pj.bpm, 0, sections_, grounds_);
     return more;
@@ -1401,8 +1400,6 @@ void headerInfo(const FileHeader& h, SlotInfo& out) {
     out.songs = 0;
     out.bpm = h.bpm;
 }
-
-}   // namespace v10
 
 void projectFileInit() {
     blank();

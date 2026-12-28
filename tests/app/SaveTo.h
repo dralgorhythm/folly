@@ -12,7 +12,7 @@ namespace app {
 template <class Encode>
 bool saveTo(ByteSink& out, Encode&& encode) {
     // (kept: clearing a megabyte for each save was a tenth of the panel tests' time)
-    static std::vector<uint8_t> file(v10::kMaxFileBytes);
+    static std::vector<uint8_t> file(kMaxFileBytes);
     const uint32_t n = encode(file.data(), (uint32_t)file.size());
     return n && out.write(file.data(), n);
 }

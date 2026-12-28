@@ -58,7 +58,7 @@ static std::vector<uint8_t> bytesOf(const PresetRecord& r) {
     encodePresetFile(r, b.data());
     return b;
 }
-static void refix(std::vector<uint8_t>& b) { core::wr32(&b[b.size() - 4], crc32(b.data(), b.size() - 4)); }
+static void refix(std::vector<uint8_t>& b) { core::wr32(&b[b.size() - 4], core::crc32(b.data(), b.size() - 4)); }
 static PresetParse parseBytes(const std::vector<uint8_t>& b, PresetRecord* out = nullptr) {
     PresetRecord tmp;
     return parsePresetFile(b.data(), b.size(), out ? *out : tmp);
@@ -477,7 +477,7 @@ static void testLibrary() {
         memcpy(tmp, &ix[kPresetIndexHeader], kPresetIndexEntry);
         memcpy(&ix[kPresetIndexHeader], &ix[kPresetIndexHeader + kPresetIndexEntry], kPresetIndexEntry);
         memcpy(&ix[kPresetIndexHeader + kPresetIndexEntry], tmp, kPresetIndexEntry);
-        core::wr32(&ix[ix.size() - 4], crc32(ix.data(), ix.size() - 4));
+        core::wr32(&ix[ix.size() - 4], core::crc32(ix.data(), ix.size() - 4));
         st.index = ix;
         r = reopen(st);
         ok(r.rebuilt && presetIdAt(0) == 10 && presetIdAt(1) == 20,
@@ -899,7 +899,7 @@ static void testOwners() {
        "the index keeps that order");
     // index version 4: a build before the second range writes one over the same files
     st.index[4] = 4;
-    core::wr32(&st.index[st.index.size() - 4], crc32(st.index.data(), st.index.size() - 4));
+    core::wr32(&st.index[st.index.size() - 4], core::crc32(st.index.data(), st.index.size() - 4));
     freshLibrary();
     ok(presetsOpen(st).rebuilt && presetExists(32001), "an older build's index is read again from the files");
     MemStore only;

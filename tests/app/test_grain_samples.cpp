@@ -115,7 +115,7 @@ static void testFiles() {
         fewer({kGong});
     std::unique_ptr<Project> pj(new Project), out(new Project), scratch(new Project);
     makeDefaultProject(*pj);
-    v10::setEngine(*pj, 2, core::unit::Grain, engines::paramsOf);
+    setEngine(*pj, 2, core::unit::Grain, engines::paramsOf);
     pj->sounds[2].params[grain::SAMPLE] = (int16_t)a.at(kBell);
     ok(setLock(pj->grounds[0], 2 * cap::kMaxSteps + 5, grain::SAMPLE, (int16_t)a.at(kGong)),
        "a step can lock its own sample");
@@ -189,7 +189,7 @@ static void testPresets() {
         encodePresetFile(l, b);
     }
     b[kPresetOffValues + 2 * grain::kParams + 3] = 0x07;
-    core::wr32(b + kPresetSize - 4, crc32(b, kPresetSize - 4));
+    core::wr32(b + kPresetSize - 4, core::crc32(b, kPresetSize - 4));
     ok(parsePresetFile(b, sizeof b, got) == PresetParse::Field, "a name with a control character is refused");
     PresetRecord drum = r;   // an engine with no sample writes nothing past its values
     drum.engine = core::unit::Drum;
@@ -232,7 +232,7 @@ static void testMove(bool all) {
     CardLib card({kBell, kGong});
     std::unique_ptr<Project> pj(new Project);
     makeDefaultProject(*pj);
-    v10::setEngine(*pj, 0, core::unit::Grain, engines::paramsOf);
+    setEngine(*pj, 0, core::unit::Grain, engines::paramsOf);
     Sound& so = pj->sounds[0];
     memcpy(so.params, grain::kPresets[0].v, sizeof grain::kPresets[0].v);
     so.params[grain::SAMPLE] = (int16_t)card.at(kBell);

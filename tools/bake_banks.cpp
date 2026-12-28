@@ -192,10 +192,10 @@ int main(int argc, char** argv) {
         wr32(s + 8, u);
         uint8_t* q = s + WaveBanks::kHeadBytes;
         for (size_t k = 0; k < b.q.size(); ++k) wr16(q + 2 * k, (uint16_t)b.q[k]);
-        wr32(s + 12, app::crc32(q, WaveBanks::kSampleBytes));
+        wr32(s + 12, core::crc32(q, WaveBanks::kSampleBytes));
         memcpy(s + 16, b.name, 32);
     }
-    wr32(o.data() + 12, app::crc32(o.data() + storage::kNpkHeader, o.size() - storage::kNpkHeader));
+    wr32(o.data() + 12, core::crc32(o.data() + storage::kNpkHeader, o.size() - storage::kNpkHeader));
     FILE* f = fopen(argv[2], "wb");
     if (!f || fwrite(o.data(), 1, o.size(), f) != o.size()) {
         fprintf(stderr, "can't write %s\n", argv[2]);

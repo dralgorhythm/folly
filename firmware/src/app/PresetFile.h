@@ -229,7 +229,7 @@ inline void presetMoversIn(const uint8_t* d, PresetRecord& r) {
 
 inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) {
     if (!presetSizeOk((uint32_t)n)) return PresetParse::Size;
-    if (crc32(d, n - 4) != core::rd32(d + n - 4)) return PresetParse::Crc;
+    if (core::crc32(d, n - 4) != core::rd32(d + n - 4)) return PresetParse::Crc;
     PresetRecord r;
     memset(&r, 0, sizeof(r));
     r.id = core::rd16(d + 6);
@@ -314,7 +314,7 @@ inline void encodePresetFile(const PresetRecord& r, uint8_t out[kPresetSize]) {
         memcpy(out + kPresetOffValues + 2 * count, r.sample, sizeof r.sample);
         static_assert(2 * (cap::kSoundParams - 40) >= kPresetSampleMax + 1, "the name fits after 40 values");
     }
-    core::wr32(out + kPresetSize - 4, crc32(out, kPresetSize - 4));
+    core::wr32(out + kPresetSize - 4, core::crc32(out, kPresetSize - 4));
 }
 
 inline size_t presetFileOf(const PresetRecord& r, uint8_t out[kPresetMoving]) {
@@ -335,7 +335,7 @@ inline size_t presetFileOf(const PresetRecord& r, uint8_t out[kPresetMoving]) {
         }
         p += kPresetMoverBytes;
     }
-    core::wr32(out + kPresetMoving - 4, crc32(out, kPresetMoving - 4));
+    core::wr32(out + kPresetMoving - 4, core::crc32(out, kPresetMoving - 4));
     return kPresetMoving;
 }
 

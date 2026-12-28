@@ -29,11 +29,6 @@ void defaultMidi(LaneMidi midi[kLanes]) {
     }
 }
 
-}   // namespace app
-
-namespace app {
-namespace v10 {
-
 uint32_t rideAsked(const LaneHead& h, uint32_t away) {
     const int s = rideOf(h);
     return s && canRide(h) ? away >> 8 * (s - 1) & 0xff : 0;
@@ -947,8 +942,6 @@ void refreshIdle(Project& pj, uint32_t busy) {
     }
     pj.idle = (uint16_t)(idle & ~busy);
 }
-
-}   // namespace v10
 
 void kitOf(const Project& pj, const char* name, Kit& out) {
     memset(out.name, 0, sizeof(out.name));

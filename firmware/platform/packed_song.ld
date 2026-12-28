@@ -5,10 +5,10 @@
     */src/app/Toasts.cpp.*(.text .text.*)
     */src/app/SampleCache.cpp.*(.text .text.*)
     */src/app/Params.cpp.*(.text._ZN3app[^15]* .text._ZN3app1[^16]* .text._ZNK3app* .text._ZN3app11[^s]*)
-    */src/app/Model.cpp.*(.text._ZN3app3v107setLock* .text._ZN3app3v1010makeGround* .text._ZN3app3v1010keepPhrase* .text._ZN3app3v109lockKeyOf*
-                          .text._ZN3app3v109setEngine* .text._ZZN3app13rowGroundBars* .text._ZN3app11rowKitsFree* .text._ZN3app3v1010removeLock*
-                          .text._ZN3app3v1013nextOwnPhrase*)
-    */src/app/CostBridge.cpp.*(.text._ZN3app8partDescERKNS_3v107ProjectEih .text._ZN3app3StrILi24EE3num* .text._ZN3app3StrILi96EE3num*)
+    */src/app/Model.cpp.*(.text._ZN3app7setLock* .text._ZN3app10makeGround* .text._ZN3app10keepPhrase* .text._ZN3app9lockKeyOf*
+                          .text._ZN3app9setEngine* .text._ZZN3app13rowGroundBars* .text._ZN3app11rowKitsFree* .text._ZN3app10removeLock*
+                          .text._ZN3app13nextOwnPhrase*)
+    */src/app/CostBridge.cpp.*(.text._ZN3app8partDescERKNS_7ProjectEih .text._ZN3app3StrILi24EE3num* .text._ZN3app3StrILi96EE3num*)
     */src/worlds/*(.text._ZN6worlds*4stopEPKhi .text._ZN6worlds*3whyEPKhhh .rodata._ZZN6worlds*4stopEPKhiE*)
     */src/worlds/WorldHost.cpp.*(.text._ZN6worlds4viewE* .text._ZN6worlds6settleE*)
     */src/worlds/Switchyard.cpp.*(.text._ZN6worlds10switchyard5heardE* .text._ZN6worlds10switchyard6tramInE*)

@@ -176,7 +176,7 @@ bool soundIsPreset(core::UnitId engine, const int16_t params[cap::kSoundParams],
                    const int16_t colour[cap::kColourParams], const Mover movers[cap::kMovers], int id);
 // These change nothing while the preset is not ready. The preset's movers replace the sound's, but not those on a
 // World's or the bar's readings, which are the song's; with no free slot its last are dropped. applyPresetSound: the
-// caller must first give the sound the preset's engine (v10::setEngine). COLOUR's PAN and LEVEL stay; `trim` gets the
+// caller must first give the sound the preset's engine (setEngine). COLOUR's PAN and LEVEL stay; `trim` gets the
 // loudness match.
 void applyPresetMovers(Mover movers[cap::kMovers], int id);
 bool applyPresetSound(core::UnitId engine, int16_t params[cap::kSoundParams], int16_t colour[cap::kColourParams],

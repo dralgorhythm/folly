@@ -442,8 +442,8 @@ void prismCardSetup(bool two) {
             core::wr16(q + 2 * (f * WaveBanks::kStride + k),
                        (uint32_t)(int16_t)((WaveBanks::kLen / 2) * (WaveBanks::kLen / 2) / 2 - x * x / 2));
         }
-    core::wr32(h + 12, app::crc32(q, WaveBanks::kSampleBytes));
-    core::wr32(cardPack + 12, app::crc32(cardPack + 16, sizeof cardPack - 16));
+    core::wr32(h + 12, core::crc32(q, WaveBanks::kSampleBytes));
+    core::wr32(cardPack + 12, core::crc32(cardPack + 16, sizeof cardPack - 16));
     m.b = cardPack;
     m.n = sizeof cardPack;
     cardBanks.attach(&m);
@@ -1707,7 +1707,7 @@ void passKeepRun() {
     const uint32_t mark = app::projectMark(song);
     uint32_t longest = (from - HoldClock::ticks()) & 0xFFFFFF;
     // its rows have run: the emulated board has no room for one more
-    app::v10::ProjectPack pack((uint8_t*)&songKitPj, sizeof(songKitPj));
+    app::ProjectPack pack((uint8_t*)&songKitPj, sizeof(songKitPj));
     for (bool more = true; more;) {
         const uint32_t part = HoldClock::ticks();
         more = app::packMore(pack, song, &stressLib);

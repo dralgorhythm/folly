@@ -8,9 +8,7 @@
 
 namespace app {
 
-namespace v10 {
-struct WorldSetup;
-}   // app/Model.h
+struct WorldSetup;   // app/Model.h
 
 // What a C4 view (views/View.h) may copy in its frame step. A view must never include app/Ui.h; one that needs more
 // adds a narrow read here. Main loop only.
@@ -21,7 +19,7 @@ class ViewSource {
     // worlds::kNoChannel. False: this build has no world view.
     virtual bool worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const = 0;
     // In the Ground on show.
-    virtual const v10::WorldSetup& worldSetup(int slot) const = 0;
+    virtual const WorldSetup& worldSetup(int slot) const = 0;
     // The first lane heard on that channel, or -1.
     virtual int worldLane(int slot, int channel) const = 0;
     // How lately a lane that rides the slot's world was struck: 255 now, 0 a quarter of a second later.

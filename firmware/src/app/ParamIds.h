@@ -297,7 +297,7 @@ constexpr bool paramIsSetup(ParamId id) {
     return false;
 }
 
-// In RAM an effect lock's byte key is a row of kFxLocks: kRtFxLock + row at run time, v10::kLockFx + row in a StepLock.
+// In RAM an effect lock's byte key is a row of kFxLocks: kRtFxLock + row at run time, kLockFx + row in a StepLock.
 // The file names the ParamId, so the table's order may change.
 constexpr bool fxRowLockable(const ParamRow& r) {
     if (!unitIsFx(r.id.unit) || paramIsSetup(r.id)) return false;
