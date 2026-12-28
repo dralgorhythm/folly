@@ -16,6 +16,7 @@ DOCS = re.compile(r"^(research/|\.claude/|docs/|LICENSE)|\.md$")
 # except the docs the checks read. first_time plays the manual's chapters.
 GATED = ("docs/LEDGER.md", "docs/CONTROLS.md", "docs/KEYMAP.md", "docs/keymap.html", "docs/SCREENS.md", "docs/INSTALL.txt", "docs/VERSION.txt", "web/manual/manual.md")
 
+GATE = ["gate-1", "gate-2"]  # what a pull request waits for, on two machines
 # every job runs again when CI itself changes
 CI = [".github/workflows/ci.yml", "tools/ci_changes.py", "tools/ci_apt.sh"]
 # What each costly job builds or reads. "!" drops a path under an earlier entry.
@@ -47,9 +48,9 @@ def touches(path, spec):
 
 def needs(event, changed):
     if event not in ("pull_request", "push"):
-        return {"parts": ["gate", "rest"], "arm": True, "web": True}
+        return {"parts": GATE + ["rest"], "arm": True, "web": True}
     pr = event == "pull_request"
-    out = {"parts": [] if all(map(docs_only, changed)) else ["gate"] if pr else ["gate", "rest"]}
+    out = {"parts": [] if all(map(docs_only, changed)) else GATE if pr else GATE + ["rest"]}
     out.update({job: any(touches(f, spec + CI) for f in changed) for job, spec in JOBS.items()})
     if pr:
         out["web"] = any(under(f, WEB_EDITED) for f in changed)
@@ -59,13 +60,13 @@ def needs(event, changed):
 def self_test():
     none = {"parts": [], "arm": False, "web": False}
     assert needs("push", ["docs/NOTES.md", "tools/README.md", "firmware/README.md"]) == none
-    assert needs("pull_request", ["docs/LEDGER.md"]) == {"parts": ["gate"], "arm": True, "web": False}
-    assert needs("pull_request", ["docs/INSTALL.txt"])["parts"] == ["gate"] and needs("pull_request", ["content/engines/presets.json"])["arm"]
-    assert needs("pull_request", ["web/manual/manual.md"])["parts"] == ["gate"]
-    assert needs("pull_request", ["firmware/src/app/Ui.cpp"]) == {"parts": ["gate"], "arm": True, "web": False}
-    assert needs("push", ["firmware/src/app/Ui.cpp"]) == {"parts": ["gate", "rest"], "arm": True, "web": True}
+    assert needs("pull_request", ["docs/LEDGER.md"]) == {"parts": GATE, "arm": True, "web": False}
+    assert needs("pull_request", ["docs/INSTALL.txt"])["parts"] == GATE and needs("pull_request", ["content/engines/presets.json"])["arm"]
+    assert needs("pull_request", ["web/manual/manual.md"])["parts"] == GATE
+    assert needs("pull_request", ["firmware/src/app/Ui.cpp"]) == {"parts": GATE, "arm": True, "web": False}
+    assert needs("push", ["firmware/src/app/Ui.cpp"]) == {"parts": GATE + ["rest"], "arm": True, "web": True}
     assert needs("push", ["firmware/src/board.cpp"])["web"] is False and needs("pull_request", ["web/www/index.html"])["web"]
-    assert needs("push", [CI[0]]) == needs("schedule", []) == {"parts": ["gate", "rest"], "arm": True, "web": True}
+    assert needs("push", [CI[0]]) == needs("schedule", []) == {"parts": GATE + ["rest"], "arm": True, "web": True}
     print("ci_changes self-test: ok")
 
 
