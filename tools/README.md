@@ -22,7 +22,7 @@ The first lines of every other tool say what it does and how to call it. By name
 | `gen_*` | tables the firmware compiles, written again from their source |
 | `board_cost.py`, `resources.py`, `qemu_kernels.py`, `stack_check.py`, `sample_room.py`, `mem_*.py`, `itcm_cover.py`, `fp_profile.py` | what the processor and memory have left: `docs/PERFORMANCE.md` |
 | `art/`, `fonts/` | painting the places (`tools/art/README.md`) and cutting the screen's fonts |
-| `board_script.py`, `board_bench.py`, `board_profile.py` | a real board with a debug probe: `docs/BOARD_TESTING.md` |
+| `board_probe.py`, `board_script.py`, `board_bench.py`, `board_profile.py` | a real board with a debug probe: `docs/BOARD_TESTING.md` |
 | `staged_build.sh`, `boot_check.py` | what waits behind an option that is off; the image started in an emulated core |
 | `prs.py` | one preset file: show, check, make |
 | `long_play.sh` | random play under the sanitizers |
