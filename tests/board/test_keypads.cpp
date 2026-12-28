@@ -144,7 +144,7 @@ Lost play(double pass, double held, double bounce, int taps, uint32_t seed) {
 }
 
 // A hand that plays faster than it lets go, over all three pads: how many of 1,000 presses sound
-int roll(double pass) {
+int roll(double pass, double bounce = 0) {
     std::mt19937 rng(7);
     const auto dice = [&](double from, double to) { return from + (to - from) * (double)(rng() >> 8) / (1u << 24); };
     for (int i = 0; i < 3; ++i) {
@@ -158,8 +158,13 @@ int roll(double pass) {
         const int pad = (int)(rng() % 3), bit = (int)(rng() % (pad ? 16 : 10));
         if (free[pad][bit] > at) continue;   // (the finger is still on it)
         const double off = at + dice(60, 140);
-        changes.push_back({at, pad, bit, true});
-        changes.push_back({off, pad, bit, false});
+        for (const auto [t, down] : {std::pair{at, true}, std::pair{off, false}}) {
+            changes.push_back({t, pad, bit, down});
+            if (bounce <= 0) continue;
+            const double b = dice(0.2, bounce);
+            changes.push_back({t + b / 2, pad, bit, !down});
+            changes.push_back({t + b, pad, bit, down});
+        }
         free[pad][bit] = off + 60;
         at += dice(40, 110);
         ++n;
@@ -200,6 +205,14 @@ int main() {
         ++fails;
         printf("FAIL: a fast roll in passes of %.0f ms: %d of 1,000 presses heard, %d wanted\n", p.pass, heard,
                p.least);
+    }
+    // ... and reading at once must not catch the contacts still bouncing in quick passes.
+    for (const double pass : {2.0, 3.0, 5.0, 8.0}) {
+        const int heard = roll(pass, 5);
+        if (heard >= 1000 && heard <= 1005) continue;   // (at 2 ms now and then one bounces through)
+        ++fails;
+        printf("FAIL: a fast roll that bounces for 5 ms, in passes of %.0f ms: 1,000 presses heard as %d\n", pass,
+               heard);
     }
     // An edge that got lost: the line itself says that a pad must be read, long before the sweep.
     deaf = true;

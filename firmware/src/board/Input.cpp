@@ -235,10 +235,10 @@ void Input::collect() {
     for (int p = 0; p < 3; ++p) {
         if (!ok_[p] && !revivePad(p, ms)) continue;
         if (line_[p].owes(lineLow(p))) pending_[p] = 1;
-        // Settle 1 ms after an interrupt before reading. After a long pass that is over already: another pass of
-        // waiting would lose keys.
+        // Settle 1 ms from the pass that sees an interrupt before reading. After a long pass the contacts are still
+        // already (5 ms): another pass of waiting would lose keys.
         const uint32_t spoke = stamp_[p].peek();
-        const bool settled = spoke && (int32_t)(perf::cycles() - spoke) >= (int32_t)(SystemCoreClock / 1000u);
+        const bool settled = spoke && (int32_t)(perf::cycles() - spoke) >= (int32_t)(SystemCoreClock / 200u);
         if (pending_[p] && !armed_[p]) {
             armed_[p] = true;
             pendingSince_[p] = ms;
