@@ -44,14 +44,13 @@ uint8_t condAt(int stop) {
     return condAofB(a + 1, b);
 }
 
-constexpr int kSlideKey = kLockColour + engines::colour::SLIDE;
 const core::ParamDef& slideDef() { return engines::colour::kParamDefs[engines::colour::SLIDE]; }
 }   // namespace
 
 int StepMode::slidePos() const { return stepKnobs() ? stepPos(p_.ps.sel, p_.ps.cursor) : -1; }   // -1: the whole lane's
 int StepMode::slideMs() const {
     const int pos = slidePos(), own = p_.project().sounds[p_.ps.sel].colour[engines::colour::SLIDE];
-    return pos < 0 ? own : lockValue(p_.pattern(), pos, (uint8_t)kSlideKey, (int16_t)own);
+    return pos < 0 ? own : lockValue(p_.pattern(), pos, kSlideKey, (int16_t)own);
 }
 
 void StepMode::bindings(Bind b[8]) const {
@@ -197,7 +196,7 @@ bool StepMode::apply(const Bind& bd, int d) {
             bool ok;
             {
                 const AudioHold hold(p_.engine());
-                ok = setLock(g, at, (uint8_t)kSlideKey, (int16_t)v);
+                ok = setLock(g, at, kSlideKey, (int16_t)v);
             }
             if (!ok) p_.say(Panel::lockRefusal(g, at));
             p_.ps.markLockEdited();

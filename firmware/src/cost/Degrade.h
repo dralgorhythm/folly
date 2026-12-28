@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "core/capacity/LaneFx.h"
 #include "cost/CostTable.h"
 #include "cost/FxCost.h"
 
@@ -32,7 +33,7 @@ constexpr int kMaxRows = 11;   // one per sound (app::kSounds) and one for the s
 // ten sounds at most 8 voices, kDetails and the rest each, and the effects' (a full ladder stops here)
 constexpr int kMaxSteps = 240;
 constexpr int kDetails = 8;   // COLOUR's three, then an engine row's own (PRISM's four are the most)
-constexpr int kLaneFx = 3;   // cap::kLaneFx
+using cap::kLaneFx;
 
 // All an Action may change in a part: it is tried on this much and put back.
 struct PartState {

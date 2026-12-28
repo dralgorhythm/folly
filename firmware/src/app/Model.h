@@ -181,6 +181,7 @@ static_assert(sizeof(StepCore) == 8, "a step core is 8 bytes");
 static_assert(cap::kRanks <= 4 && cap::kRatchets <= 8, "the energy byte holds two 2-bit levels and a 3-bit ratchet");
 // How long a note lasts, in 32nds of a step: a gate up to 127 is that many; from 128 each is a whole step, 4 to 64.
 constexpr int kGatePerStep = 32, kGateWhole = 128, kGateBias = kGateWhole - kGateWhole / kGatePerStep;
+constexpr int kNewGate = 20;   // a new lane's GATE, and a new step's
 constexpr int gateLen(int gate) { return gate < kGateWhole ? gate : (gate - kGateBias) * kGatePerStep; }
 constexpr uint8_t gateOf(int len) {   // the gate nearest to a length
     return (uint8_t)(len < lim::kGate.lo    ? lim::kGate.lo

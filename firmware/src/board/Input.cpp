@@ -18,17 +18,8 @@ using core::InputKind;
 const uint8_t Input::kKnobOfEncoder[kKnobs] = {0, 1, 2, 3, 4, 5, 6, 7};
 const int8_t Input::kDirection[kKnobs] = {1, 1, 1, 1, 1, 1, 1, 1};
 
-// 7-bit 0x20 | n, shifted for the HAL; the key on each bit is the stock firmware's (Global.h).
+// 7-bit 0x20 | n, shifted for the HAL; app::kLeftKeys and kRightKeys say which key a bit is.
 static const uint16_t kAddr[3] = {(0x20 | 0x25) << 1, (0x20 | 0x20) << 1, (0x20 | 0x21) << 1};
-static const Key kLeftKeys[16] = {Key::Stop, Key::Play, Key::Rec,   Key::Add,  Key::Up,   Key::Clear,
-                                  Key::Left, Key::Ok,   Key::Right, Key::Copy, Key::Down, Key::Paste,
-                                  Key::Mute, Key::Fill, Key::StepK, Key::Spare};
-// Stock: RESET PLAYSTOP REC ADD UP CLEAR LEFT CENTER RIGHT COPY DOWN PASTE MUTE FILL STYLE SONG (bottom left)
-static const Key kRightKeys[16] = {Key::File, Key::PartK, Key::Glob,  Key::Osc1, Key::Osc2, Key::Sub,
-                                   Key::Flt1, Key::Flt2,  Key::Grit,  Key::Amp,  Key::ModK, Key::Mixer,
-                                   Key::Lane, Key::Info,  Key::SongK, Key::Shift};
-// Stock: FILE DRUMKIT MIXER RHYTHM METRONOME IO FILTER_0 FILTER_1 EQ EFFECT_0 EFFECT_1 REVERB LFO LAYER_INST LAYER_SONG
-// KNOB
 
 // MCP23017 registers (IOCON.BANK = 0).
 enum : uint8_t {
@@ -221,7 +212,7 @@ void Input::take(int p, uint16_t s, uint32_t at, uint32_t ms) {
             if (b >= 10) continue;
             queue(down ? InputKind::LaneDown : InputKind::LaneUp, (uint8_t)b, 0, at);
         } else {
-            const Key k = p == Left ? kLeftKeys[b] : kRightKeys[b];
+            const Key k = p == Left ? app::kLeftKeys[b] : app::kRightKeys[b];
             queue(down ? InputKind::KeyDown : InputKind::KeyUp, (uint8_t)k, 0, at);
         }
     }

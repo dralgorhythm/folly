@@ -79,7 +79,7 @@ void freshLane(LaneHead& h, int lane) {
     h.energy = ER_BOTH;
     h.len = cap::kStepsPerBar;
     h.root = 60;
-    h.gate = 20;
+    h.gate = kNewGate;
     h.arp = {0, 1, 1, 60};
     h.pitch = (uint8_t)Follow::Auto;
 }
@@ -587,7 +587,6 @@ void sanitize(Phrase& ph) {
         // its marks say a semitone beside the position, and nothing else
         setPhraseNotch(ph.steps[i], phraseNotch(ph.steps[i]), phraseAbove(ph.steps[i]));
     }
-    constexpr int kNewGate = 20;
     for (int i = ph.len; i < cap::kPhraseSteps; ++i) freshStep(ph.steps[i], kNewGate);
 }
 

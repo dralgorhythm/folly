@@ -6,12 +6,9 @@
 #include "app/Energy.h"
 #include "app/Harmony.h"
 #include "app/StepNote.h"
-#include "engines/ColourParams.h"
 #include "engines/Registry.h"
 
 namespace app {
-
-static constexpr uint8_t kSlideKey = (uint8_t)(kLockColour + engines::colour::SLIDE);
 
 int slideOn(const Ground& g, const Project& pj, int lane, int i) {
     return lockValue(g, stepPos(lane, i), kSlideKey, pj.sounds[lane].colour[engines::colour::SLIDE]);

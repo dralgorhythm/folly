@@ -17,7 +17,6 @@ namespace {
 constexpr uint32_t kReachMs = 200;
 // the lane keys that are steps, and how many times they fill a bar
 constexpr int kHalf = 8, kHalves = cap::kStepsPerBar / kHalf;
-constexpr int kSlideKey = kLockColour + engines::colour::SLIDE;
 float inBar(float at) { return at - (float)((int)at / cap::kStepsPerBar * cap::kStepsPerBar); }
 // a key is still meant for the bar before
 bool barIsNew(float at, float ms) { return inBar(at) * ms < (float)kReachMs; }

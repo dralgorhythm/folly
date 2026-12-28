@@ -10,7 +10,7 @@ namespace {
 constexpr Key kPages[] = {Key::Lane, Key::Osc1, Key::Osc2,  Key::Sub,   Key::Flt1, Key::Flt2, Key::Grit,
                           Key::Amp,  Key::ModK, Key::Mixer, Key::PartK, Key::Glob, Key::Info};
 constexpr int kPageKeys = (int)(sizeof(kPages) / sizeof(kPages[0]));
-constexpr int kKnobs = 8;
+constexpr int kKnobs = cap::kPageKnobs;
 }   // namespace
 
 const RandomHands::Gesture RandomHands::kGestures[] = {

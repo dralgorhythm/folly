@@ -13,7 +13,7 @@ class FxMode final {
     // past the shared tags (Binding.h); + 1 is MixerMode's MixComp, bound beside FxParam
     // LaneColour: the lane's own COLOUR value (Bind::arg)
     enum Tag : int16_t { FxParam = B::Mode, LaneColour = B::Mode + 2 };
-    static constexpr int kKnobs = 8;
+    static constexpr int kKnobs = cap::kPageKnobs;
     // An effect value's FxView and index, packed into Bind::arg. The byte is full: one value more in PUNCH, or one
     // view, and Bind::arg has to grow
     static constexpr int kArgStride = kPunchValues;

@@ -4,6 +4,7 @@
 #include "app/LaneNotes.h"
 #include "app/Model.h"
 #include "app/Theory.h"
+#include "engines/ColourParams.h"
 
 namespace app {
 struct SampleLib;
@@ -20,6 +21,7 @@ struct NoteSlide {
 // a step: every NUDGE and every GATE is a whole number of these
 constexpr int kSlideUnits = cap::kTicksPerStep * kGatePerStep;
 
+constexpr uint8_t kSlideKey = kLockColour + engines::colour::SLIDE;   // a step's own SLIDE among its locks
 // SLIDE on step i, ms: its lock, or the lane's value
 int slideOn(const Ground& g, const Project& pj, int lane, int i);
 // How long a step of the lane is, its RATE and all

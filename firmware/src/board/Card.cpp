@@ -2405,6 +2405,16 @@ Card::Keep Card::leftIs(app::Left how) {
     return Keep::Done;
 }
 
+// newest(), with the file it names read to the end first: one whose CRC is wrong is no longer `whole`.
+static int newestRead(int slot, SlotFile f[2]) {
+    const int i = newest(f);
+    if (i < 0 || !f[i].marked) return i;
+    char path[32];
+    slotPath(path, slot, kSlotExt[i]);
+    f[i].whole = fileHolds(path, f[i].projectBytes + sizeof(SlotMark), f[i].crc, f[i].projectBytes);
+    return newest(f);
+}
+
 bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const WorkPlace* at) {
     if (slot == kWorkSlot || (leftGoes_ && gKeep.slot == slot)) dropKeep();
     if (!beginWrite() || !gCheckMap) return false;
@@ -2422,16 +2432,9 @@ bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const Wo
         gWhy = Toast::SlotNotOurs;
         return false;
     }
-    int current = newest(f);
-    char path[32];
-    // The file about to be the only copy has to be good all through; if not, it is the one to overwrite.
-    if (current >= 0 && f[current].marked) {
-        slotPath(path, slot, kSlotExt[current]);
-        if (!fileHolds(path, f[current].projectBytes + sizeof(SlotMark), f[current].crc, f[current].projectBytes))
-            f[current].whole = false;
-    }
+    // the file about to be the only copy; one that is bad is the one to overwrite
+    const int current = newestRead(slot, f);
     uint32_t latest = f[0].generation > f[1].generation ? f[0].generation : f[1].generation;
-    current = newest(f);
     const uint32_t crc = crc32(gCheckMap, bytes);
     // UNDO of a delete gets the very save it was, so what it was left with is its own again
     if (current < 0 && slot < kCardSlots) {
@@ -2444,6 +2447,7 @@ bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const Wo
     if (at && current >= 0 && !(f[current].marked && workSeen_.is(f[current].generation, f[current].crc)) &&
         !keepEarlierWork(current))
         return false;
+    char path[32];
     slotPath(path, slot, kSlotExt[current == 0 ? 1 : 0]);
     if (openWrite(gFile, path, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
     const SlotMark m = markFor(latest + 1, bytes, crc);
@@ -2676,15 +2680,8 @@ bool Card::deleteSlot(int slot) {
     if (!beginWrite()) return false;
     SlotFile f[2];
     if (!lookBoth(slot, f)) return false;
-    const int current = newest(f);
+    const int older = newestRead(slot, f) == 0 ? 1 : 0;   // what stays longest has to be the one that loads
     char path[32];
-    // The file that stays longest has to be the one that loads: only a read to the end can say which.
-    if (current >= 0 && f[current].marked) {
-        slotPath(path, slot, kSlotExt[current]);
-        if (!fileHolds(path, f[current].projectBytes + sizeof(SlotMark), f[current].crc, f[current].projectBytes))
-            f[current].whole = false;
-    }
-    const int older = newest(f) == 0 ? 1 : 0;
     for (const int which : {older, 1 - older}) {
         slotPath(path, slot, kSlotExt[which]);
         const FRESULT r = f_unlink(path);

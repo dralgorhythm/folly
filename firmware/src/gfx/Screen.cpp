@@ -777,27 +777,19 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
 // thirds are up.
 static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc, int parts) {
     using namespace app::keymap;
-    static constexpr Key kLeft[] = {Key::Stop, Key::Play, Key::Rec,   Key::Add,  Key::Up,   Key::Clear,
-                                    Key::Left, Key::Ok,   Key::Right, Key::Copy, Key::Down, Key::Paste,
-                                    Key::Mute, Key::Fill, Key::StepK, Key::Spare};
-    static constexpr Key kRight[] = {Key::File, Key::PartK, Key::Glob,  Key::Osc1, Key::Osc2, Key::Sub,
-                                     Key::Flt1, Key::Flt2,  Key::Grit,  Key::Amp,  Key::ModK, Key::Mixer,
-                                     Key::Lane, Key::Info,  Key::SongK, Key::Shift};
-    static_assert(sizeof(kLeft) == sizeof(kRight), "two blocks of the same shape");
     constexpr int kCols = 3, kCellW = 124, kCellH = 58, kPitchX = 132, kPitchY = 63, kTop = 62;
     const Place pl = ui.place();
     const Where here = whereAt(pl, ui.mapFace());
-    const Key* const blocks[] = {kLeft, kRight};
+    const Key* const blocks[] = {app::kLeftKeys, app::kRightKeys};
     const int x0s[] = {48, kWidth - 48 - (kCols - 1) * kPitchX - kCellW};
     const int kEdge[app::kShiftMapParts + 1] = {0, x0s[0] + 2 * kPitchX - 4, x0s[1] + kPitchX - 4, kWidth};
     const int right = kEdge[parts];
     for (int i = 0; i < parts; ++i) cv.fill(kEdge[i], kTop - 4, kEdge[i + 1] - kEdge[i], kPillY - kTop, kScreenBg, 235);
-    const int perBlock = int(sizeof(kLeft) / sizeof(kLeft[0]));
     constexpr int kBlocks = int(sizeof(blocks) / sizeof(blocks[0]));
     for (int b = 0; b < kBlocks; ++b)
-        for (int i = 0; i < perBlock; ++i) {
+        for (int i = 0; i < app::kKeysABlock; ++i) {
             const Key k = blocks[b][i];
-            const int col = i < perBlock - 1 ? i % kCols : b == 0 ? 0 : kCols - 1, row = i / kCols;
+            const int col = i < app::kKeysABlock - 1 ? i % kCols : b == 0 ? 0 : kCols - 1, row = i / kCols;
             const int x = x0s[b] + col * kPitchX, y = kTop + row * kPitchY;
             if (x >= right) continue;
             const ViewRow* v = viewOfKey(k);
