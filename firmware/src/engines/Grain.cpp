@@ -368,20 +368,28 @@ inline void halfBand(float* s, int n, float amount) {
 // Adds a control block to mid and side. Returns the last gain.
 __attribute__((noinline)) float read(const float* __restrict s, uint32_t ph, uint32_t step, float a, float dg,
                                      float pan, float* __restrict mid, float* __restrict side) {
-    // The cubic as a line plus its bend: Horner's chain stalls the M7 four cycles in ten.
-    for (int j = 0; j < kCtl; ++j) {
-        const float* x = s + (ph >> kFracBits);
-        const float x0 = x[0], x1 = x[1], x2 = x[2], x3 = x[3];
-        const float c = x2 - x0, d = x1 - x2, h = x3 - x0;
-        const float f = core::scaled<kFracBits>(ph & kFracMask);
-        const float e = h + 3.0f * d, w = c + 2.0f * d;
-        const float hf = 0.5f * f;
-        const float bend = e * f - w, much = hf * f - hf;
-        ph += step;
-        a += dg;
-        const float y = ((x1 - d * f) + much * bend) * a;
-        mid[j] += y;
-        side[j] += y * pan;
+    // The cubic as a line plus its bend: Horner's chain stalls the M7 four cycles in ten. Two samples a pass, so that
+    // one works while the other waits.
+    for (int j = 0; j < kCtl; j += 2) {
+        float y[2];
+#pragma GCC unroll 2
+        for (int i = 0; i < 2; ++i) {
+            const float* x = s + (ph >> kFracBits);
+            const float x0 = x[0], x1 = x[1], x2 = x[2], x3 = x[3];
+            const float c = x2 - x0, d = x1 - x2, h = x3 - x0;
+            const float f = core::scaled<kFracBits>(ph & kFracMask);
+            const float e = h + 3.0f * d, w = c + 2.0f * d;
+            const float hf = 0.5f * f;
+            const float bend = e * f - w, much = hf * f - hf;
+            ph += step;
+            a += dg;
+            y[i] = ((x1 - d * f) + much * bend) * a;
+        }
+#pragma GCC unroll 2
+        for (int i = 0; i < 2; ++i) {
+            mid[j + i] += y[i];
+            side[j + i] += y[i] * pan;
+        }
     }
     return a;
 }
