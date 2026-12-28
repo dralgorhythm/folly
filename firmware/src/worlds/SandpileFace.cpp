@@ -10,7 +10,7 @@ namespace sandpile {
 
 // Sandpile's face, over its backdrop: each cell a heap a step taller a grain, white-hot when dammed. The hopper lets
 // each grain go in time to land on its sound. An avalanche's path lights in the colour of the lane it started on.
-// HOLD's rope tightens with every grain the dam holds. Mischief is the lizard's.
+// HOLD's rope tightens with every grain the dam holds. Mischief is the gecko's.
 namespace {
 namespace A = gfx::art;
 // the backdrop's rows and their widths (Q4), and its field's centre
@@ -172,19 +172,19 @@ void fence(gfx::Canvas& c, int lo, int n, int slack, bool front) {
 
 // Its head follows the hopper, `row8` (Q8) from the far heaps to the near ones. `flung`: ticks since Mischief threw a
 // grain, when it lashes its tail.
-void lizard(gfx::Canvas& c, const gfx::Pets& pets, int row8, int flung) {
+void gecko(gfx::Canvas& c, const gfx::Pets& pets, int row8, int flung) {
     using namespace gfx::pets;
     static constexpr int kX = 269, kY = 121, kLashTicks = 9;   // art px; ticks a tail picture
-    // ms a press-up picture; pictures to a press-up; press-ups
-    static constexpr int kUpMs = 90, kOne = 6, kUps = 2;
-    constexpr uint32_t kShadedGreen = 0x1c5e64, kLitGreen = 0x74c4b4;
-    int f = (row8 * (kLizardLooks - 1) / (kSide - 1) + 128) >> 8;
-    const int up = (int)pets.turn(1, 2) / kUpMs, at = up % kOne;
-    if (up < kUps * kOne && at < 4) f = kLizardUp + (at == 1 || at == 2);
-    if (flung < kLizardTails * kLashTicks) f = kLizardTail + flung / kLashTicks;
-    const gfx::Figure& s = kLizard;
-    c.figure(kX * A::kPx, kY * A::kPx, s.w, s.h, *pets.sheet, s.x + f % kLizardRow * (s.w + gfx::Pets::kGap),
-             s.y + f / kLizardRow * (s.h + gfx::Pets::kGap), kShadedGreen, kLitGreen);
+    // ms a picture of its tongue; pictures to a lick; licks
+    static constexpr int kLickMs = 90, kOne = 6, kLicks = 2;
+    constexpr uint32_t kYellow = 0xf4c848, kLitYellow = 0xffec9c;
+    int f = (row8 * (kGeckoLooks - 1) / (kSide - 1) + 128) >> 8;
+    const int lick = (int)pets.turn(1, 2) / kLickMs, at = lick % kOne;
+    if (lick < kLicks * kOne && at < 4) f = kGeckoLick + (at == 1 || at == 2);
+    if (flung < kGeckoTails * kLashTicks) f = kGeckoTail + flung / kLashTicks;
+    const gfx::Figure& s = kGecko;
+    c.figure(kX * A::kPx, kY * A::kPx, s.w, s.h, *pets.sheet, s.x + f % kGeckoRow * (s.w + gfx::Pets::kGap),
+             s.y + f / kGeckoRow * (s.h + gfx::Pets::kGap), kYellow, kLitYellow);
 }
 
 // `fall` (Q8): how far the grain has fallen toward y (0: not let go)
@@ -343,7 +343,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     }
     if (!in.pets) return;
     in.pets->draw(c, gfx::pets::kTinySuns, in.pets->wags(), 84, 285);
-    lizard(c, *in.pets, row8, s.flung);
+    gecko(c, *in.pets, row8, s.flung);
 }
 
 }   // namespace sandpile
