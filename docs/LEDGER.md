@@ -104,7 +104,7 @@ Aim for about 60 tiles while playing and no idle animation. When a change beats 
 | DRUM excite | 112 | the rain garden: drops, rings and frogs |
 | DRUM body | 112 | as DRUM excite |
 | DRUM more | 75 | the two layers' waves swell with each hit |
-| MODAL body | 132 | the pond: six rings and the koi |
+| MODAL body | 132 | the pond: six rings and the trout |
 | FM excite | 57 | the tank: jellyfish, fish and cats |
 | METAL body | 149 | the porch: chimes, lanterns and mist |
 | GRAIN cloud | 61 | the field: rain, gusts and crows |

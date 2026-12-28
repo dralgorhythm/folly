@@ -3,7 +3,7 @@
 gfx/scenes/Aquarium.cpp draws the jellyfish. Rows 22 to 134 are behind the glass, the bench under them.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from cast import *; import pets
+from cast import *; import animals; import pets
 ROOM, ROOM1, FRAME, FRAME1, W0, W1, W2, W3, W4, RAY, SAND0, SAND1, WEED0, WEED1, ROCK, BENCH = range(16)
 PAL = [0x0c0e18, 0x141828, 0x20263a, 0x38425e, 0x0c1c38, 0x10284c, 0x143660, 0x1a4676, 0x245a8c, 0x3c7aa8, 0x2c3a58, 0x425274, 0x123c48, 0x1c5858, 0x16243e, 0x2a2230]
 X0, X1, Y0, Y1 = 8, 312, 22, 134
@@ -40,12 +40,11 @@ def paint():
     p.rect(0, Y1 + 4, W, H, ROOM1); p.rect(36, Y1 + 4, 284, Y1 + 5, W2); p.dither((p.yy >= Y1 + 5) & (p.yy < Y1 + 8) & (np.abs(p.xx - 160) < 118), FRAME, 2); p.rect(0, Y1 + 9, W, Y1 + 13, BENCH); p.rect(0, Y1 + 9, W, Y1 + 10, FRAME1); p.dither((p.yy >= Y1 + 13) & (p.yy < Y1 + 19), ROOM, 2); p.m(p.yy >= Y1 + 19, ROOM)
     p.clean(1); return p
 def cast():
-    names = ['ink', 'sheen', 'white', 'fur', 'rust', 'fish', 'fish1', 'eye', 'nose', 'cream', 'glow2', 'grey']
-    p = Sheet([0x04050a, 0x1c2438, 0xc8d4e0, 0xb07440, 0x7c4c30, 0xf0a850, 0xc86838, 0x0c101c, 0xa86c74, 0xd8c8b0, 0xd09858, 0x7888a0]); C = pets.colours(p, names); out = {}
+    names = ['ink', 'sheen', 'white', 'fur', 'rust', 'eye', 'nose', 'cream', 'glow2', 'grey']
+    p = Sheet([0x04050a, 0x1c2438, 0xc8d4e0, 0xb07440, 0x7c4c30, 0x0c101c, 0xa86c74, 0xd8c8b0, 0xd09858, 0x7888a0]); C = pets.colours(p, names); out = {}
     for i, who in enumerate(('milo', 'tiny')):
         for k in range(4): out[f'{who}{k}'] = pets.stamp(p, pets.cat_back(who, k >> 1, k & 1), 4 + 34 * k, 2 + 38 * i, C)
-    # a small fish looking right
-    p.m(p.ell(150, 12, 5.4, 3), C['fish']); p.m(p.poly([(145, 12), (140, 8), (140, 16)]), C['fish1']); p.rect(149, 9, 151, 16, C['white']); p.a[11, 153] = C['eye']; out['fish'] = (140, 8, 16, 8)
+    animals.stand(p, animals.PUMPKINSEED, 141, 16); out['fish'] = (140, 8, 16, 8)
     print({n: tuple(map(int, f)) for n, f in out.items()}); return p
 if __name__ == '__main__':
     pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))

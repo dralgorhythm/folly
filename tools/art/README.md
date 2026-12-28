@@ -18,7 +18,7 @@ Each round goes **source → bake → firmware preview → checks → review.**
    | busyness | mean neighbour step < 0.06 | calm ground for moving marks |
 5. **Review** side by side with today's, on the device render. What a place shares with its neighbours, its light, its motion and the checks before it goes in: `docs/PLACES.md`.
 
-People and animals come from `people.py`, `pets.py`, `gecko.py`, `ball_python.py` and `birds.py`, never from a painter's own shapes: `docs/PEOPLE.md`.
+People and animals come from `people.py`, `pets.py`, `gecko.py`, `ball_python.py`, `birds.py` and `animals.py`, never from a painter's own shapes: `docs/PEOPLE.md`.
 
 The frame floats, so compose all 540 rows, with the interesting parts between and below the capsules. The live layer's colours are fixed in the face code: a palette that moves far from them needs the face's colours retuned in the same change.
 

@@ -5,7 +5,7 @@ firmware/src/gfx/scenes/SunField.cpp draws the sun, the stems and the shadows; t
 by TURN a picture, and Milo sits among them. The sun is at the right.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from cast import *; import birds; import pets
+from cast import *; import animals; import birds; import pets
 from paper_theatre import curtain
 PAL = [0x34506c, 0x64748c, 0xb4887c, 0xf0b478, 0x7c6c84, 0x54506c, 0xe8b040, 0xa8742c, 0x586c38, 0x3c5434, 0x243828, 0x182420, 0x5a5a5a, 0x7a7a7a, 0x3a3a3a, 0xf4c868]
 SKY0, SKY1, SKY2, SKY3, FAR, HILL, GOLD, GOLD2, GRASS, LOW, DEEP, DARK, CLOTH, LITC, SHADEC, HEM = range(16)
@@ -54,6 +54,9 @@ def cast():
     s = Sheet(FACES + [pets.MILO[n] for n in MILO]); at = []
     for i in range(BIGS): face(s, 6 + i % 6 * BIG, i // 6 * BIG, BIG, 19, i * TURN / (BIGS - 1), True)
     for i in range(12): face(s, 4 + i * SMALL, 3 * BIG, SMALL, 9, i * 1.95 / 11, False)
+    # a bumble bee on the big one: she holds on as it bows
+    for i in range(BIGS):
+        t = i * TURN / (BIGS - 1); animals.stand(s, animals.BUMBLE_BEE, int(6 + i % 6 * BIG + BIG / 2 - 12 * np.sin(t)) - 5, int(i // 6 * BIG + BIG / 2 - 12 * np.cos(t)) + 3)
     of = {n: 7 + i for i, n in enumerate(MILO)}
     for i in range(2): at.append(pets.stamp(s, pets.milo_sit(i, 0, True), 257 + 25 * i, 102, of))
     s.a[0, :4] = range(4)
