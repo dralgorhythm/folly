@@ -475,7 +475,7 @@ const std::vector<View>& budgetViews() {
              r.key(Key::ModK);
          },
          nullptr},
-        {"FX empty", [](Rig& r) { r.key(Key::ModK); }, nullptr},
+        {"FX empty", [](Rig& r) { r.key(Key::ModK); }, loudThenQuiet},
         // a bar line moves the panel, the pad and the keys at once
         {"HARMONY keys",
          [](Rig& r) {

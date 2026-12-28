@@ -646,6 +646,7 @@ PLACES = dict(
     finds_lake=Place(1, 0xf4b490, [At(SWAN, [(128, 111, 0), (146, 108, 0)], wet=2)]),
     finds_woods=Place(1, 0xf0a878, [At(HERON, [(108, 122, 1)])], trade=[(0xf6ca83, 0xf6b683, 0x6c84a0)]),
     finds_village=Place(-1, 0xf0ac78, [At(BLUEBIRD, [(296, 130, 0), (281, 130, 1)])], trade=[(None, None, 0x4a80d0)]),
+    eveninglake=Place(0, 0xf6cf98, [At(LOON, [(246, 139, 1)], wet=3)], trade=[(None, None, 0x141830), (None, None, 0xe8e0e4)]),
     fxdelay=Place(1, 0xf8e0b8, [At(LOON, [(58, 122, 1), (84, 113, 0)], wet=3)]),
     modal=Place(-1, 0xfcecb4, [At(GOOSE, [(229, 112, 0)], wet=3), At(GOOSE_FAR, [(258, 97, 0), (277, 93, 0), (264, 87, 0)], wet=2)]),
     fireflies=Place(1, 0x8496aa, [At(WOOD_DUCK, [(256, 138, 0)], dict(g=0x183029, v=0x101829, w=0x627d9c, k=0x101829, r=0x92774a, R=0x101829, e=0xeee6c5, b=0x395073), 2), At(WOOD_HEN, [(274, 143, 0)], dict(k=0x101829), 2)], .6, [(0x8395ac, 0x627d9c, 0x92774a)]),

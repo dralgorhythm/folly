@@ -131,13 +131,20 @@ What no card before it carried, then K20's runs, then ninety minutes of hands (s
 that has two (`docs/board_checks/cables.md`). `slots` ends an effect's line with its ninth knob at the far end: hold it against the same effect a few
 parts earlier.
 
-### K23: not yet cut
+### K23: cut from 9ec4b1b42, not yet read
 
-K22's runs again without `moves`, with new hands (seeds 360 to 379) and the lane effects' pages (`new effects gov`). `by hand` comes first: it waits
-for PLAY, goes on after a power cut, and ends when STOP is held for 3 s. Its steps are in `docs/board_checks/start-keys-screen-light.md`. `live pages`
-opens the pages that draw the sound (HOME, SCOPE, MIX, the mix's FILTER, an empty FX, COLOUR, PRISM's FILTER, STRING's BODY) in LEMON SODA, whose FM
-lane plays PRISM there, each still and then with a knob turning. On K22 that song had no kit from the card and was half as dear as it is; K23 loads it
-from PROJECTS. A release follows; there is no second build.
+K22's runs again without `moves`, with new hands (seeds 360 to 379), the lane effects' pages (`new effects gov`), and `new knobs gov` with three new
+parts: COLOUR's DRIVE, its FILTER and the sampler's low pass on every lane. `by hand` comes first: it waits for PLAY, goes on after a power cut, and
+ends when STOP is held for 3 s. Its steps are in `docs/board_checks/start-keys-screen-light.md`. `live pages` opens the pages that draw the sound
+(HOME, SCOPE, MIX, the mix's FILTER, an empty FX, COLOUR, PRISM's FILTER, STRING's BODY) in LEMON SODA, whose FM lane plays PRISM there, each still
+and then with a knob turning. On K22 that song had no kit from the card and was half as dear as it is; K23 loads it from PROJECTS. A release follows;
+there is no second build.
+
+### K24: ten minutes, only if a late mend needs the board
+
+`projects first` (a clean start), `live pages` (SCOPE under a full song; LIVE FX, EMPTY draws the evening lake, as the empty WORLD page does),
+`songs` and `worlds`, all from K23 and none by hand: held against K23's own lines. A Starter whose notes changed since can't be compared;
+KITE SEASON, the dearest, is the one to read.
 
 **The limits table.** The next card starts from it, and changes only the rows it has a reason for. A `view` line says its own load, as a `part`
 line does; `pictures_cut` counts the pictures that ended with a rest to come, so the panel showed parts of two; `pass_at` (from K23) says where a pass of

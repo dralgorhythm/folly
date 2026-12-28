@@ -67,6 +67,7 @@ const SessionRun kK23[] = {
     {"by hand", 520, SessionScene::Demo, 1, LoadByHand, 3600, 4000},
     {"projects first", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Opens},
     {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
+    {"new knobs gov", 520, SessionScene::Demo, 1, LoadNone, 160, 4000, FxPlain, SessionParts::NewKnobs},
     {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
     {"live pages", 520, SessionScene::Song, 1, LoadViews, 600, 4000},
     {"engine views", 520, SessionScene::Engines, 1, LoadViews, 900, 4000},
@@ -79,9 +80,16 @@ const SessionRun kK23[] = {
     {"hands 360 to 369", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 360},
     {"hands 370 to 379", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 370},
 };
+// Ten minutes alone, for a build that differs from K23's in a few lines
+const SessionRun kK24[] = {
+    {"projects first", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Opens},
+    {"live pages", 520, SessionScene::Song, 1, LoadViews, 600, 4000},
+    {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
+    {"worlds", 520, SessionScene::Demo, 1, LoadNone, kWorldsSecs, 4000, FxPlain, SessionParts::Worlds},
+};
 // K21B must come before K21: a name is matched by its start
 const Table kTables[] = {DBOY_TABLE("K21B", kK21B, "PLAY"), DBOY_TABLE("K21", kK21, "K21B"),
-                         DBOY_TABLE("K23", kK23, "PLAY")};
+                         DBOY_TABLE("K23", kK23, "PLAY"), DBOY_TABLE("K24", kK24, "PLAY")};
 const Table* gTable = kBoardSessions ? &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1] : nullptr;
 bool gPoweredOn = false, gAwaitPower = false, gAgain = false, gActive = false;
 
