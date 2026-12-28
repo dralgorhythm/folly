@@ -924,7 +924,7 @@ void readFirstBeat() {
     r.bars(3);
     r.press("PRINT");
     r.is(heardFrom(r.head()) == SRC_STEPS && r.hits(4) > 0, "what it played is the lane's steps");
-    r.at("If you don't want to start from nothing");
+    r.at("To start from something");
     r.press("STOP");
     r.press("PROJECTS");
     while (r.ui->slot() < kNewRow) r.turn("ROW", 1);
