@@ -427,6 +427,10 @@ int main() {
                 lanes += !s.mute;
                 on[name + " cut"] += s.colour[engines::colour::LOW_CUT] > 20;   // Hz, where it is off
                 on[name + " width"] += s.colour[engines::colour::WIDTH] != 100;
+                on[name + " drive"] += s.colour[engines::colour::DRIVE] == 500;
+                on[name + " filter"] += s.colour[engines::colour::FILTER] == -300;
+                on[name + " cutoff"] +=
+                    s.engine == core::unit::Sampler && s.params[lanePageIndex(PG_SFLT) * kParamsPerPage + 1] == 60;
                 // PLAY at LOOP
                 on[name + " loop"] += s.engine == core::unit::Sampler &&
                     s.params[lanePageIndex(PG_LOOP) * kParamsPerPage + LP_IN] > 0 &&
@@ -454,6 +458,10 @@ int main() {
               "then all of them");
         check(on["LOOP IN, EVERY LANE loop"] == kLanes,
               std::to_string(on["LOOP IN, EVERY LANE loop"]) + " lanes loop from the middle");
+        check(on["DRIVE, EVERY LANE drive"] == kLanes && !on["AS IT IS drive"] &&
+                  on["FILTER, EVERY LANE filter"] == kLanes && !on["FILTER, EVERY LANE drive"] &&
+                  on["LOOP IN, CUTOFF AT 60 cutoff"] == kLanes && !on["LOOP IN, EVERY LANE cutoff"],
+              "COLOUR's DRIVE, its FILTER and the sampler's, each by itself");
         // KITE SEASON's synth lanes
         for (const char* n :
              {"MODAL, STRUCK AGAIN struck", "STRING, STRUCK AGAIN, BOXED struck", "FM, HELD AND BENT struck"})

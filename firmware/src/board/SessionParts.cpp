@@ -758,6 +758,22 @@ constexpr Part kNewKnobs[] = {
      }},
     {"STRING, STRUCK AGAIN, BOXED", kNewSecs, [](Panel& p) { struck(p, core::unit::String, engines::string::BOUNCE); }},
     {"FM, HELD AND BENT", kNewSecs, [](Panel& p) { struck(p, core::unit::Fm, engines::fm::IDX_HOLD); }},
+    {"DRIVE, EVERY LANE", kNewSecs,
+     [](Panel& p) {
+         kite(p);
+         for (app::Sound& s : p.pj.sounds) s.colour[engines::colour::DRIVE] = 500;
+     }},
+    {"FILTER, EVERY LANE", kNewSecs,
+     [](Panel& p) {
+         kite(p);
+         for (app::Sound& s : p.pj.sounds) s.colour[engines::colour::FILTER] = -300;
+     }},
+    {"LOOP IN, CUTOFF AT 60", kNewSecs,   // beside LOOP IN, EVERY LANE
+     [](Panel& p) {
+         kite(p);
+         loopIn(p);
+         for (app::Sound& s : p.pj.sounds) s.params[app::lanePageIndex(app::PG_SFLT) * app::kParamsPerPage + 1] = 60;
+     }},
 };
 // Songs saved and loaded while one plays. A press has a pass to itself: the row is found in an earlier step
 constexpr int kSaveEvery = 6;
