@@ -148,7 +148,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 <!-- tools/qemu_kernels.py reads the Toolchain line above and this table: kernel, instructions per block. -->
 | Kernel | Instructions per block | What runs |
 |---|---:|---|
-| fx.reverb | 4614 | PLATE, SIZE 0.7, 2.5 s, from a mono bus |
+| fx.reverb | 4767 | PLATE, SIZE 0.7, 2.5 s, from a mono bus |
 | fx.reverb.size | 6215 | the same, SIZE turning without a pause |
 | fx.duck | 765 | one ducked fader, a start in every block |
 | fx.pump | 1756 | PUMP with FOLLOW up, and one ducked fader |

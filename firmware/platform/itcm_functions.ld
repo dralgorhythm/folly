@@ -1,4 +1,4 @@
-/* tools/board_cost.py --itcm, evened by hand (#1176): 179 functions; in are the small ones a dear block fetched for a few bytes; out are those that hardly ran and the main loop's, in its ITCM_KEPT */
+/* tools/board_cost.py --itcm, evened by hand (#1176): 181 functions; in are the small ones a dear block fetched for a few bytes; out are those that hardly ran and the main loop's, in its ITCM_KEPT */
 *(.text._ZN2fx10readLine16EPKsiiffPfi)
 *(.text._ZN2fx4Duck3hitEi)
 *(.text._ZN2fx4Duck6struckEPfii)
@@ -16,6 +16,8 @@
 *(.text._ZN2fx6FxTone7processEPfS1_i)
 *(.text._ZN2fx7FxDelay7processEPKfS2_PfS3_i)
 *(.text._ZN2fx7FxLimit7processEPfS1_ifRfS2_)
+*(.text._ZN2fxL4tapsEPfPKfS2_S2_S2_fi)
+*(.text._ZN2fxL9allpassesEPfPKffS0_S2_fS2_S0_i)
 *(.text._ZN2fx7FxPlate5blockEPKfPfS3_if)
 *(.text._ZN2fx7FxPlate6stagedEPKfPfS3_if)
 *(.text._ZN2fx7FxPlate7processEPKfPfS3_if)
