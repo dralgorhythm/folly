@@ -2888,7 +2888,16 @@ void readMix() {
     r.sounded();
     r.lane(2);
     r.is(r.ui->sel() == 1 && !r.sounded(), "a lane key picks its lane, in silence");
-    r.at("the stage turns gold");
+    r.at("**One lane**");
+    r.press("FACE ON");
+    r.is(r.ui->mixPages().page() == MixPages::Scope && r.knob("PAN"), "SCOPE, with MIX's knobs");
+    r.press("FACE ON");
+    r.is(r.ui->mixPages().page() == MixPages::LaneEq && r.knob("MID"), "the lane's EQ");
+    r.press("FACE ON");
+    r.press("HOME");
+    r.press("MIX");
+    r.is(r.knob("PAN"), "one lane");
+    r.at("**Everything**");
     r.press("FACE ON");
     r.is(r.ui->mixPages().page() == MixPages::Scope && r.knob("PAN"), "SCOPE, with MIX's knobs");
     r.press("FACE ON");
@@ -2903,7 +2912,7 @@ void readMix() {
     r.is(r.knob("WIDTH") && r.knob("LOW FREQ") && r.knob("HIGH FREQ") && !r.ui->wholeMix(), "the lane's, behind them");
     r.letGo("KNOBS");
     r.is(r.knob("PAN"), "and the first again");
-    r.at("hold their lane keys and turn a knob");
+    r.at("**Several lanes**");
     const Sound a = r.sound(0), b = r.sound(2);
     r.laneDown(1);
     r.laneDown(3);
@@ -2932,7 +2941,7 @@ void readMix() {
     r.press("MIX");
     r.wait(400);
     r.is(slowly == 4 && quickly > 2 * slowly, "four clicks of MAIN, slow and quick");
-    r.at("to hear that lane alone");
+    r.at("**Hear one alone**");
     const auto alone = [&] {
         r.hold("MUTE");
         r.laneDown(3);
@@ -2954,7 +2963,7 @@ void readMix() {
     r.press("MIX");
     r.wait(400);
     r.is(r.pj->master < main, "MAIN down");
-    r.at("then {{key:FACE ON}} goes round its pages");
+    r.at("goes round its pages");
     r.with("SHIFT", "MIX");
     for (const int page : {MixPages::Whole, MixPages::Eq, MixPages::Comp, MixPages::Pump}) {
         r.is(r.ui->mixPages().page() == page, "page " + std::to_string(page));
@@ -2964,7 +2973,7 @@ void readMix() {
     r.at("the filter.");
     r.with("SHIFT", "COLOUR");
     r.is(r.ui->mixPages().page() == MixPages::Filter, "its page");
-    r.at("four movers for the mix itself");
+    r.at("four movers (");
     r.with("SHIFT", "MOD");
     r.is(r.ui->place() == Place::Movers && r.ui->wholeMix(), "gold movers");
     r.at("the two that every lane shares");
@@ -2981,21 +2990,21 @@ void readMix() {
     r.laneUp(1);
     r.laneUp(3);
     r.is(send(0) > one && send(2) > three, "the last knob turns the lanes held");
-    r.at("the stage in gold");
+    r.at("the stage, `EQ`");
     r.with("SHIFT", "MIX");
     r.is(r.ui->mixPages().page() == MixPages::Whole, "the stage");
     r.with("SHIFT", "FX");
-    r.at("takes you a level up");
+    r.at("**Choose a shared effect's model or preset**");
     r.press("KNOBS");
     r.turn("MODEL", 1);
     r.is(r.pj->fx.delay[kFxModel] == 1, "another model");
     r.press("OK");
-    r.at("switches it off while this Ground plays");
+    r.at("**Switch an effect off**");
     r.press("OK");
     r.is(r.ui->pattern().fxOff == 1u << OFF_DELAY, "off here");
     r.press("OK");
     r.is(!r.ui->pattern().fxOff, "and back");
-    r.at("puts the page back as it was in a new song");
+    r.at("**Start a page afresh**");
     r.turn("FEEDBACK", 9);
     r.marked("CLEAR");
     r.is(r.pj->fx.delay[2] == fxDefault(FX_DELAY, 2) && r.pj->fx.delay[kFxModel] == 1 && send(0) > one,
@@ -3019,13 +3028,13 @@ void readMix() {
 
 void readFx() {
     Reader r("fx");
-    r.at("is the two that all the lanes share, in gold");
+    r.at("All the lanes share two more, in gold");
     r.with("SHIFT", "FX");
     r.is(r.ui->wholeMix(), "everything");
     r.press("FX");
     r.is(r.ui->mode() == Mode::Fx, "one lane");
     r.press("FX");
-    r.at("opens them, a page for each place");
+    r.at("The names at the top are the places");
     r.press("FX");
     r.is(r.ui->mode() == Mode::Fx && r.ui->face() == 0, "the first place");
     r.press("FACE ON");
@@ -3039,7 +3048,7 @@ void readFx() {
         const fx::lane::Settings& s = r.sound(r.ui->sel()).slots;
         return s.rec[s.places()[r.ui->face()]];
     };
-    r.at("lets you choose, and takes you back when you're done");
+    r.at("**Choose an effect**");
     r.turnTo("EFFECT", "DELAY");
     r.wait(500);
     r.is(here().effect == core::unit::LaneDelay, "a delay in the first place");
@@ -3078,29 +3087,29 @@ void readFx() {
     r.is(here().effect == core::kNoUnit, "out");
     r.turnTo("EFFECT", "DELAY");
     r.wait(500);
-    r.at("moves it along the chain");
-    r.turn("PLACE", 1);
-    r.is(r.ui->face() == 1 && here().effect == core::unit::LaneDelay, "second, and the page goes with it");
-    r.press("KNOBS");
-    r.at("is how much of it you hear");
+    r.at("**How much**");
     const int16_t wet = here().v[fx::lane::WET];
     r.turn("WET", 5);
     r.is(here().v[fx::lane::WET] > wet, "more");
-    r.at("to take the effect on show along");
+    r.at("**Its place in the chain**");
+    r.turn("PLACE", 1);
+    r.is(r.ui->face() == 1 && here().effect == core::unit::LaneDelay, "second, and the page goes with it");
+    r.press("KNOBS");
+    r.at("**Copy it**");
     r.marked("COPY");
     r.lane(3);
     r.marked("PASTE");
     r.is(here().effect == core::unit::LaneDelay && r.ui->sel() == 2, "on lane 3");
-    r.at("puts it back on its first preset");
+    r.at("**Back to its first preset**");
     r.marked("CLEAR");
     r.is(here().v[fx::lane::WET] != r.sound(0).slots.rec[r.sound(0).slots.places()[1]].v[fx::lane::WET],
          "as it is when you pick it");
-    r.at("switches it off while this Ground plays");
+    r.at("**Off, while this Ground plays**");
     r.press("OK");
     r.is(r.ground().laneFxOff && !r.pj->grounds[1].laneFxOff, "off in this Ground alone");
     r.press("OK");
     r.is(!r.ground().laneFxOff, "and back");
-    r.at("to **throw** that lane into the shared delay");
+    r.at("and that lane goes into the shared delay");
     r.hold("FX");
     r.laneDown(3);
     r.is(r.ui->thrown(0) == 4, "lane 3 into A");
@@ -3126,15 +3135,13 @@ void readFx() {
     r.is(r.says("FILTER") != "OFF", "to the right");
     r.turnTo("FILTER", "OFF", -1);
     r.wait(1000);
-    r.press("KNOBS");
     for (const char* s : {"REPEAT", "TAPE", "FILTER"}) r.turnTo("MODEL", s, s[0] == 'F' ? -1 : 1);
-    r.press("KNOBS");
     r.at("the kick stays while the rest goes");
     {
         const std::string was = r.says("KEEP LOW");
         r.is(r.turn("KEEP LOW", 9) != was, "KEEP LOW, " + r.says("KEEP LOW"));
     }
-    r.at("With {{key:TEMP}} held, letting go does that for you");
+    r.at("letting go does that for you");
     r.hold("TEMP");
     r.turn("FILTER", 20);
     r.is(r.says("FILTER") != "OFF", "away");
@@ -3142,7 +3149,7 @@ void readFx() {
     r.wait(200);
     r.is(r.says("FILTER") == "OFF", "and home");
     r.wait(1000);
-    r.at("there picks what each one is");
+    r.at("picks what each one is");
     r.with("SHIFT", "FX");
     r.press("KNOBS");
     r.turnTo("MODEL", "CHORUS");
@@ -3164,15 +3171,17 @@ void readPerform() {
     r.letGo("TEMP");
     r.bars(1);
     r.is(filter() == home, "and home, on the beat");
+    r.at("**Keep it after all**");
     r.hold("TEMP");
     r.turn("FILTER", -20);
     r.press("PRINT");
     r.letGo("TEMP");
     r.bars(1);
     r.is(filter() != home, "PRINT, and it stays");
+    r.at("**How it comes home**");
     r.press("HAND");
     r.is(r.knob("TEMP RELEASE") && r.knob("TEMP LAND"), "how it comes home is on HAND");
-    r.at("holds what shapes the sound");
+    r.at("It works on what shapes the sound");
     r.press("MIX");
     r.press("FX");
     r.press("NOTES");
@@ -3193,7 +3202,7 @@ void readPerform() {
     r.is(r.pj->bpm != bpm && r.ground().rest != rest, "and so do TEMPO and ENERGY");
     r.turn("TEMPO", -3);
     r.turn("ENERGY", -1);
-    r.at("and you see its cards");
+    r.at("and each lane key has one");
     const auto down = [&] { return r.tp.cards.any(); };
     r.hold("HAND");
     r.lane(1);
@@ -3216,11 +3225,11 @@ void readPerform() {
     r.is(!down(), "and off again");
     r.letGo("HAND");
     r.lands("BAR");
-    r.at("is where you choose your own {{word:hand}}");
+    r.at("for its page, with your {{word:hand}}");
     r.press("STOP");
     r.press("HAND");
     r.is(r.ui->onTable(), "the table");
-    r.at("pick a place in the hand");
+    r.at("pick a place, and");
     r.press("FACE ON");
     r.is(r.ui->handCursor() == 1, "the next place");
     r.press("FACE BACK");
@@ -3229,7 +3238,7 @@ void readPerform() {
     r.turn("CARD", 1);
     r.is(r.pj->hand[0] != card, "another card sits there");
     r.turn("CARD", -1);
-    r.at("With {{key:HAND}} held, a lane key plays its card");
+    r.at("plays the card you picked");
     r.press("PLAY");
     r.bars(1);
     r.hold("HAND");
@@ -3251,7 +3260,7 @@ void readPerform() {
     r.press("OK");
     r.bars(1);
     r.is(!down(), "and again lifts it");
-    r.at("takes the picked card out of the hand");
+    r.at("takes it out of the hand");
     r.press("FACE ON");
     const int gone = r.pj->hand[1];
     r.marked("CLEAR");
@@ -3288,7 +3297,7 @@ void readPerform() {
     r.marked("CLEAR");
     r.marked("CLEAR");
     r.is(!r.pj->minted[0].id, "thrown away");
-    r.at("To take a card of yours to another song");
+    r.at("To take one to another song");
     r.press("UNDO");
     r.press("UNDO");
     r.is(r.pj->minted[0].id, "(it is there again)");
@@ -3320,6 +3329,7 @@ void readPerform() {
     r.is(filter() == a, "and the one before");
     r.with("SHIFT", "UNDO");
     r.is(filter() == b, "SHIFT brings them back one by one");
+    r.at("If something still waits for the bar line");
     r.press("PROJECTS");
     r.turn("ROW", 2);
     r.press("OK");

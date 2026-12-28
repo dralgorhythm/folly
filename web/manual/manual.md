@@ -648,45 +648,43 @@ They belong to the song, and a kit brings its own: try `CONCRETE ROOM`, `VELVET 
 
 {{shot:mix_demo|Your lanes, on stage.}}
 
-{{key:MIX}} is a paper theatre, and the hills on its stage are what you hear: low notes at the left, high ones at the right. The lane you picked stands in front, in its own colour, and the other nine are one ridge far behind it. `PAN` makes its hill lean, `DELAY` puts echoes behind it, `REVERB` brings mist, and at `PUMP` the sun comes up with each kick and the hill bows.
+{{key:MIX}} is a paper theatre, and the hills on its stage are what you hear, low notes at the left and high ones at the right. The lane you picked stands in front in its own colour. The other nine are one ridge far behind it. `PAN` makes its hill lean, `DELAY` puts echoes behind it, `REVERB` brings mist, and at `PUMP` the sun comes up with each kick and the hill bows.
 
-The eight knobs are for that lane, and {{key:FACE ON}} goes on to its `SCOPE` and its `EQ`. Hold {{key:SHIFT}} and press {{key:MIX}}, and the stage turns gold: now the knobs are for everything you hear. {{key:MIX}} alone brings you back to the lane. {{key:KNOBS}} never leaves the lane: it brings `WIDTH`, `LOW FREQ` and `HIGH FREQ`.
-
-`SCOPE` shows the same lane as an oscilloscope would. A boat crosses in two bars and leaves land behind it, high where the lane was loud, measured against its own loudest hit. So each hit has its outline: a kick is a cliff, a bell a long slope. The light on the hills is how bright the sound is. The water in front is its wave, held still. The knobs are the lane's, as on `MIX`, and each one changes the picture.
-
-{{shot:mix_scope|SCOPE: the last two bars as land, and the wave in front.}}
-
-{{shot:mix_whole|SHIFT and MIX: the eight knobs are for everything.}}
-
-To move several lanes together, hold their lane keys and turn a knob. Each lane moves from where it is, and one {{key:UNDO}} takes them all back.
-
-Hold {{key:MUTE}}, and hold a lane key with it, to hear that lane alone. The same again brings the others back. It works on every page. While a song plays it lands on the bar line.
+- **One lane**: {{key:MIX}}. {{key:FACE ON}} goes on to its `SCOPE` and its `EQ`.
+- **Everything**: {{key:SHIFT}} + {{key:MIX}}, and the stage turns gold. {{key:MIX}} alone brings the lane back.
+- **Several lanes**: hold their lane keys and turn a knob. Each moves from where it is, and one {{key:UNDO}} takes them all back.
+- **Hear one alone**: hold {{key:MUTE}}, and hold the lane key too (a tap only mutes it), on any page. The same again brings the others back. While a song plays it lands on the bar line.
 
 {{knobs:MIX/MIX|The lane}}
 {{knobs:MIX/EQ|The lane's EQ}}
+{{shot:mix_whole|SHIFT and MIX: the eight knobs are for everything.}}
 {{knobs:WHOLE MIX/MIX|Everything, in gold}}
 
-Folly plays up to {{n:voices}} synth voices and {{n:sampler voices}} sampler voices. If a song asks for more than the box can do, Folly thins the least important things first and says so.
+### Scope
+{{shot:mix_scope|SCOPE: the last two bars as land, and the wave in front.}}
 
+A boat crosses in two bars and leaves land behind it, high where the lane was loud, so each hit has its outline: a kick is a cliff, a bell a long slope. The height is measured against the lane's own loudest hit, and the light on the hills is how bright the sound is. The water in front is its wave, held still. The knobs are the same as on `MIX`, and each one changes the picture.
+
+### When it gets too much
 The last thing before the sockets is a limiter. When loud hits push everything else away, turn the gold {{knob:WHOLE MIX/MAIN}} down, or turn the loudest lanes down.
 
+Folly plays up to {{n:voices}} synth voices and {{n:sampler voices}} sampler voices. If a song asks for more, it thins the least important things first and says so.
+
 ### The gold pages
-Everything that is done to the whole mix stands behind the key that does the same to a lane. Hold {{key:SHIFT}} and press the key, then {{key:FACE ON}} goes round its pages:
+{{key:SHIFT}} with a key opens what that key does, for the whole mix. {{key:FACE ON}} goes round its pages:
 
 - {{key:COLOUR}}: the filter.
-- {{key:MOD}}: four movers for the mix itself ({{ref:movers}}).
+- {{key:MOD}}: four movers ({{ref:movers}}).
 - {{key:FX}}: `EFFECT A` and `EFFECT B`, the two that every lane shares.
-- {{key:MIX}}: the stage in gold, `EQ`, `COMP` and `PUMP`.
+- {{key:MIX}}: the stage, `EQ`, `COMP` and `PUMP`.
 
-Gold knobs are for every lane. On `PUMP` and the two effects the last knob is in the colour of the lane you picked: how much of that lane goes in.
+On `PUMP` and the two effects, the last knob is in the colour of the lane you picked: how much of that lane goes in.
 
-- {{key:KNOBS}} takes you a level up, where you choose the effect's model or one of its presets, and how loud it comes back, and down again. While you are up there, {{key:OK}} says done as well.
-- {{key:OK}} on an effect's page switches it off while this Ground plays. Press again to bring it back.
-- {{key:CLEAR}} held with {{key:OK}} puts the page back as it was in a new song. The model stays, and so does what your lanes send.
+- **Choose a shared effect's model or preset**, and how loud it comes back: {{key:KNOBS}} on `EFFECT A` or `EFFECT B`. {{key:KNOBS}} again, or {{key:OK}}, when you're done.
+- **Switch an effect off** while this Ground plays: {{key:OK}} on its page. Press again to bring it back.
+- **Start a page afresh**: hold {{key:CLEAR}} and press {{key:OK}}. The model stays, and so does what your lanes send.
 
-`EQ` shows what the whole mix is made of, the lowest notes at the left and the highest at the right.
-
-`COMP` holds the loudest moments down, so the whole mix sits closer together. `PUMP` makes room for the kick: each time it plays, the other lanes go down and come back up. Tap a lane key to pick a lane, then turn {{knob:MIX/PUMP}}. {{knob:WHOLE MIX/PUSHED BY}} picks another lane to do the pushing.
+`EQ` shows what the whole mix is made of, low notes at the left and high ones at the right. `COMP` holds the loudest moments down, so the whole mix sits closer together. `PUMP` makes room for the kick: each time it plays, the other lanes go down and come back up. Pick a lane and turn {{knob:MIX/PUMP}} to say how far, and {{knob:WHOLE MIX/PUSHED BY}} to let another lane do the pushing.
 
 {{knobs:WHOLE MIX/FILTER}}
 {{knobs:WHOLE MIX/EQ}}
@@ -699,24 +697,22 @@ Gold knobs are for every lane. On `PUMP` and the two effects the last knob is in
 
 {{shot:fx_delay|A delay on one lane, and where it stands in the chain.}}
 
-{{key:FX}} is the effects of the lane you picked. {{key:SHIFT}} + {{key:FX}} is the two that all the lanes share, in gold.
-
-Every lane has {{word:lane effects}} places for effects of its own. The two they share are a delay and a reverb, until you change them.
+Every lane has {{word:lane effects}} places for effects of its own, on {{key:FX}}. All the lanes share two more, in gold, on {{key:SHIFT}} + {{key:FX}}: a delay and a reverb, until you change them.
 
 ### A lane's own effects
-{{key:FX}} opens them, a page for each place. The names at the top are the places, in the order the sound goes through them. {{key:FACE ON}} goes to the next one, and a lane key to that lane's.
+The names at the top are the places, in the order the sound goes through them. {{key:FACE ON}} goes to the next one.
 
-- {{key:KNOBS}} lets you choose, and takes you back when you're done, as {{key:OK}} does. {{knob:FX/EFFECT}} picks the effect, `EMPTY` for none, {{knob:FX/MODEL}} the kind of it and {{knob:FX/PRESET}} a sound to start from. The dot marks what was there when you came, and one {{key:UNDO}} takes back all of it.
-- A place that stays dark says why. A song has two amps, so with both in use `AMP` has to wait, and what was there when you came plays on.
-- {{knob:FX/PLACE}} moves it along the chain. A delay before a crusher gives you echoes that crumble. After it, the crumbled sound echoes cleanly.
-- {{knob:FX DELAY/WET}} is how much of it you hear. All the way up, the lane plays only through the effect.
-- Hold {{key:COPY}} and press {{key:OK}} to take the effect on show along. {{key:PASTE}} held with {{key:OK}} puts it in any place of any lane.
-- {{key:CLEAR}} held with {{key:OK}} puts it back on its first preset.
-- {{key:OK}} switches it off while this Ground plays. Press again to bring it back.
+- **Choose an effect**: press {{key:KNOBS}}. {{knob:FX/EFFECT}} picks it, `EMPTY` for none, {{knob:FX/MODEL}} the kind of it, and {{knob:FX/PRESET}} a sound to start from. {{key:KNOBS}} again, or {{key:OK}}, goes back. The dot marks what was there when you came, and one {{key:UNDO}} brings it back.
+- **How much**: {{knob:FX DELAY/WET}}. All the way up, you hear only the effect.
+- **Its place in the chain**: {{key:KNOBS}}, then {{knob:FX/PLACE}}. A delay before a crusher gives you echoes that crumble. After it, the crumbled sound echoes cleanly.
+- **Copy it**: hold {{key:COPY}} and press {{key:OK}}, then hold {{key:PASTE}} and press {{key:OK}} on any place of any lane.
+- **Back to its first preset**: hold {{key:CLEAR}} and press {{key:OK}}.
+- **Off, while this Ground plays**: {{key:OK}}. Press again to bring it back.
+- **On several lanes**: hold their lane keys and turn a knob. The same knob moves on every lane that has this effect.
 
-A song can have up to {{word:running effects}} of these effects. When a full song asks for more than Folly can play at once, an effect goes quiet for a while and comes back by itself. Its page says `RESTING`.
+A place that stays dark says why. A song has two amps, for instance, so a third `AMP` has to wait, and what was there plays on.
 
-To turn a knob for several lanes together, hold their lane keys: the same effect turns on each lane that has it.
+A song can have up to {{word:running effects}} of these effects. When it asks for more than Folly can play at once, one goes quiet for a while and comes back by itself. Its page says `RESTING`.
 
 {{knobs:FX/DELAY}}
 {{knobs:FX/ROOM}}
@@ -750,27 +746,32 @@ To turn a knob for several lanes together, hold their lane keys: the same effect
 
 {{knobs:FX/SINGER}}
 
-`SINGER` gives the lane a mouth and up to four voices beside it. They sing with the notes the lane plays, in the song's scale. Turn `VOICES` left and the lane itself talks; turn `SAY` and each note says a word.
+`SINGER` gives the lane a mouth, and up to four voices beside it that sing its notes in the song's scale. Turn `VOICES` left and the lane itself talks. Turn `SAY` and each note says a word.
 
 ### Make an effect move
-An effect's knobs go wherever a sound's knobs go. Set a delay's `WET` to nothing, lock it higher on one step, and one snare gets the echo while the rest stay dry ({{ref:step}}). Turn one while you record the song, and the turn is kept ({{ref:song}}). Teach it to a controller ({{ref:midi}}). Movers reach them too ({{ref:movers}}): try a slow one on `WET` of a `CRUSH`, or let the bar open a `PHASER`.
+An effect's knobs do what a sound's knobs do:
 
-The effects are the lane's own sound, so they move with its `PAN` and its `LEVEL`, and what it sends to the two shared effects has gone through them first.
+- **On one step** ({{ref:step}}): turn a delay's `WET` to nothing, lock it higher on one snare, and only that snare echoes.
+- **As you record the song** ({{ref:song}}): your turns are kept.
+- **By itself** ({{ref:movers}}): try a slow mover on the `WET` of a `CRUSH`, or let the bar open a `PHASER`.
+- **From a MIDI controller** ({{ref:midi}}).
+
+The lane's own effects come first. Its `PAN`, its `LEVEL` and what it sends to the shared effects come after them.
 
 ### Throw a lane into the echo
-**Hold** {{key:FX}} and press a lane key to **throw** that lane into the shared delay while you hold it. Press the lane key again in the same hold and it stays. For the reverb, turn the lane's {{knob:MIX/REVERB}} with {{key:TEMP}} held.
+Hold {{key:FX}} and press a lane key, and that lane goes into the shared delay for as long as you hold it. Tap the key again in the same hold and it stays. For the reverb, hold {{key:TEMP}} and turn the lane's {{knob:MIX/REVERB}}.
 
 ### The big moment
-Hold {{key:SHIFT}}, press {{key:COLOUR}} and turn {{knob:WHOLE MIX/FILTER}}. In the middle it does nothing, and it pulls the whole mix to the left or to the right of that. What it does is up to the `MODEL`, two knobs along:
+Press {{key:SHIFT}} + {{key:COLOUR}} and turn {{knob:WHOLE MIX/FILTER}}. In the middle it does nothing. What it does on either side is up to `MODEL`, two knobs along:
 
 - `FILTER` closes the mix down to the left, and thins it out to the right. Turn {{knob:WHOLE MIX/KEEP LOW}} up and the kick stays while the rest goes.
 - `REPEAT` loops what just played, shorter and shorter. To the left it loops in triplets.
-- `TAPE` stops the song like a hand on the reel to the left, and the further you turn, the sooner it stops. To the right the pitch wobbles, like a tired cassette.
+- `TAPE` stops the song like a hand on the reel to the left, sooner the further you turn. To the right the pitch wobbles, like a tired cassette.
 
-Bring it back to the middle and the song is there, still in time. With {{key:TEMP}} held, letting go does that for you.
+Bring it back to the middle and the song is there, still in time. Hold {{key:TEMP}} as you turn, and letting go does that for you.
 
 ### The two shared effects
-Hold {{key:SHIFT}} and press {{key:FX}}. {{key:KNOBS}} there picks what each one is: any of the delays and reverbs below, or `CHORUS`, two copies of the sound, one drifting to the left and one to the right. It makes a thin pad wide.
+{{key:SHIFT}} + {{key:FX}} opens them, and {{key:KNOBS}} picks what each one is: any of the delays and reverbs below, or `CHORUS`, two copies of the sound, one drifting to the left and one to the right. It makes a thin pad wide.
 
 {{screen:MIX CHORUS|The shared chorus|MIX CHORUS}}
 
@@ -785,42 +786,44 @@ Hold {{key:SHIFT}} and press {{key:FX}}. {{key:KNOBS}} there picks what each one
 These keys are for when somebody is listening.
 
 ### TEMP: try it, and it comes home
-Hold {{key:TEMP}} and turn a few knobs. When you let go, they go home, on the beat. Frost grows in from the corners of the screen while you hold, as if time had frozen, and melts when they are home. So you can wreck the filter for a bar and be back on the one. If you like where you ended up, press {{key:PRINT}} before you let go, and it stays. How it comes home is set on {{key:HAND}}: `TEMP RELEASE` lets go at once or glides, and `TEMP LAND` is the line it waits for.
+Hold {{key:TEMP}} and turn a few knobs. Let go, and they go home, on the beat. So you can wreck the filter for a bar and be back on the one. While you hold, frost grows in from the corners of the screen.
 
-TEMP holds what shapes the sound: the knobs of the sound pages, {{key:MIX}} and {{key:FX}}, a world's own, and on HOME `ALL FILTER`, `MAIN` and the four of the lane. `TEMPO`, `SWING` and `ENERGY` on HOME stay where you turn them, and so does everything on {{key:STEPS}} and {{key:NOTES}}.
+- **Keep it after all**: press {{key:PRINT}} before you let go.
+- **How it comes home**: on {{key:HAND}}, `TEMP RELEASE` lets go at once or glides, and `TEMP LAND` is the line it waits for.
+
+It works on what shapes the sound: the sound pages, {{key:MIX}}, {{key:FX}}, a world's own knobs, and on HOME `ALL FILTER`, `MAIN` and the lane's four. `TEMPO`, `SWING`, `ENERGY` and everything on {{key:STEPS}} and {{key:NOTES}} stay where you turn them.
 
 ### HAND: cards
 {{shot:hand_table|Two cards on the table.}}
 
-Your hand is what you brought with you. Hold {{key:HAND}}, and you see its cards, one to a lane key. Press that key and the card is played on the next bar. Press it again and it lifts, and everything is as it was. {{ref:cards}} lists them all.
+A card is a change you can play and take back. Hold {{key:HAND}}, and each lane key has one. Press it, and the card is played on the next bar. Press it again and it lifts, and everything is as it was. {{ref:cards}} lists them all.
 
-### Sooner than the bar
 Mutes, chords and cards wait for the bar line, so nothing lands wrong. To have them sooner, hold {{key:KNOBS}} on {{key:HAND}} and turn {{knob:HAND KNOBS/LANDS}} to `BEAT` or `16TH`. It stays so until you turn it back or switch off, and HOME says it while it is on.
 
 ### Fill your own hand
-Tap {{key:HAND}}, and its page is where you choose your own {{word:hand}}:
+Tap {{key:HAND}} for its page, with your {{word:hand}}:
 
-- {{key:FACE BACK}} and {{key:FACE ON}} pick a place in the hand, and {{knob:HAND/CARD}} chooses the card that sits there.
-- {{key:OK}} plays the card you picked. With {{key:HAND}} held, a lane key plays its card, here as on every page.
-- {{key:CLEAR}} held with {{key:OK}} takes the picked card out of the hand.
+- {{key:FACE BACK}} and {{key:FACE ON}} pick a place, and {{knob:HAND/CARD}} chooses the card that sits there.
+- {{key:OK}} plays the card you picked.
+- {{key:CLEAR}} held with {{key:OK}} takes it out of the hand.
 
 {{knobs:HAND}}
 
 ### Make a card
-A move you like can become a card of your own.
-
 1. Hold {{key:TEMP}} and turn knobs until it sounds right.
 2. Keep holding it, press {{key:HAND}}, and then {{key:OK}}.
 3. Let go of {{key:TEMP}}. The sound goes home, and your card is in the hand, ready to do it again.
 
-A card can carry the knobs of {{key:COLOUR}}, a lane's knobs on {{key:MIX}}, a world's own knobs and `DEPTH` on the page of `PUMP`. It keeps the {{word:card moves}} biggest moves. The engines' own knobs and the effects cannot go on a card. Where it can, a card remembers the job and not the lane: made on the lowest lane, it moves the lowest lane of any Ground.
+A card can carry the knobs of {{key:COLOUR}}, a lane's knobs on {{key:MIX}}, a world's own knobs and `DEPTH` on the page of `PUMP`, but not the engines' own knobs or the effects. It keeps the {{word:card moves}} biggest moves. Where it can, it remembers the job and not the lane: made on the lowest lane, it moves the lowest lane of any Ground.
 
-A song holds up to {{word:own cards}} of them, and they are saved with it. When the hand is full, a new card waits on {{knob:HAND/CARD}}, after all the others. To throw one away, hold {{key:CLEAR}} and press {{key:OK}} on it, twice.
+A song holds up to {{word:own cards}} of your own, saved with it. When the hand is full, a new one waits on {{knob:HAND/CARD}}, after all the others. To throw one away, hold {{key:CLEAR}} and press {{key:OK}} on it, twice.
 
-To take a card of yours to another song, pick it on `HAND`, hold {{key:COPY}} and press {{key:OK}}. Load the other song, go to `HAND` there, hold {{key:PASTE}} and press {{key:OK}}.
+To take one to another song, pick it on {{key:HAND}}, hold {{key:COPY}} and press {{key:OK}}. Load the other song, and on {{key:HAND}} there hold {{key:PASTE}} and press {{key:OK}}.
 
 ### Going back
-{{key:UNDO}} takes back the last thing you did: a turn of a knob, a step, a mute, a card, a kit, a whole song you loaded. Press it again for the one before, up to {{word:undos}} back. {{key:SHIFT}} with {{key:UNDO}} brings them back one by one. While something still waits for the bar line, {{key:UNDO}} calls that off first. If the next thing to go back is a whole song and the music is playing, it asks, and a second press stops and goes back. {{key:UNDO}} never touches a song you have saved.
+{{key:UNDO}} takes back the last thing you did: a turn of a knob, a step, a mute, a card, a kit, a whole song you loaded. Press it again for the one before, up to {{word:undos}} back. {{key:SHIFT}} + {{key:UNDO}} brings them back one by one.
+
+If something still waits for the bar line, {{key:UNDO}} calls that off first. If the next thing to go back is a whole song and the music is playing, it asks, and a second press stops and goes back. It never touches a song you have saved.
 
 # Songs and the world outside
 

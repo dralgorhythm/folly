@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The data the page loads, written to web/www/data (what every visit loads also packed: web/tools/pack.py):
+"""The data the page loads, written to web/www/data:
      prs.bin    the preset library: for each file  u8 name length, name, u16 size, bytes  (little endian)
      kits.bin   the card's kits (content/made/kits, made here) and ALTS.TXT, packed the same way
      banks/     PRISM's card banks (BANKS.NPK): index.bin is the pack's header, section table and every section's
@@ -11,8 +11,6 @@ import glob, os, shutil, struct, subprocess, sys, tempfile, wave
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 OUT = os.path.join(ROOT, "web", "www", "data")
-sys.path.insert(0, HERE)
-from pack import pack as gz  # noqa: E402
 os.makedirs(OUT, exist_ok=True)
 blob = bytearray(); n = 0
 for path in sorted(glob.glob(os.path.join(ROOT, "content", "*", "*.PRS"))):
@@ -92,5 +90,3 @@ for c in glob.glob(os.path.join(ROOT, "content", "packs", "*", "Sample")):
     pack_dir = os.path.dirname(c)
     shutil.copy(os.path.join(pack_dir, "CREDITS.TXT"), os.path.join(sample_dir, os.path.basename(pack_dir) + "-CREDITS.TXT"))
 print("samples:", n, "files,", size, "bytes, index.bin", len(listing), "bytes")
-first = sum(gz(os.path.join(OUT, f)) for f in ("prs.bin", "kits.bin", "banks/index.bin", "samples/index.bin"))
-print("what every visit loads of it, packed:", first, "bytes")
