@@ -70,9 +70,9 @@ def posed(p, colours):   # a pet, in its own colours
     for i, n in enumerate(p.names):
         if i: o[a == i] = hexc(pets.named(colours, n)) + (255,)
     ys, xs = np.nonzero(o[..., 3]); return o[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-def owl(s, k):  # ahead, to one side, to the other, eyes shut
-    rows(s, 233, 49, ['.bb....bb.', '.bBBBBBBb.', 'bBBBBBBBBb', 'bBBBBBBBBb', 'bBBBooBBBb', 'bBBBooBBBb', 'bBcBccBcBb', 'bBBcBBcBBb', 'bBcBccBcBb', '.bBBccBBb.', '..bBBBBb..', '...o..o...'], dict(b=0x5c4038, B=0x94684c, o=0xe89850, c=0xe0bc98))
-    for x in (234, 239): s.lamp.rect(x, 51, 3, 3, 0xf8cc80 if k < 3 else 0x94684c); s.lamp.rect(*((x + 1, 52, 1, 2), (x, 52, 1, 2), (x + 2, 52, 1, 2), (x, 53, 3, 1))[k], 0x181420)
+def owl(s, k):  # a barred owl: ahead, to one side, to the other, eyes shut
+    rows(s, 233, 49, ['..bbbbbb..', '.bBBBBBBb.', 'bBBBBBBBBb', 'bBBBBBBBBb', 'bBBBooBBBb', '.bBBooBBb.', 'bBccccccBb', 'bBcBcBccBb', 'bBcBcBccBb', '.bcBcBcBb.', '..bccccb..', '...o..o...'], dict(b=0x5c4038, B=0x94684c, o=0xe89850, c=0xe0ccb4))
+    for x in (234, 239): s.lamp.rect(x, 51, 3, 3, 0xc4b8ac if k < 3 else 0x9c8c84); s.lamp.rect(*((x + 1, 52, 1, 2), (x, 52, 1, 2), (x + 2, 52, 1, 2), (x, 53, 3, 1))[k], 0x181420)
 def swing(s, k): x, y = 219, 66; s.rect(x - 5, y, 1, 48, 0xb8a488); s.rect(x + 5, y, 1, 48, 0xb8a488); s.rect(x - 8, y + 48, 17, 2, 0xc85c50); s.rect(x - 8, y + 50, 17, 1, 0x7c3840)
 def fireflies(s, k): s.lamp.rect(150, 90, 2, 2, 0xf0f4a0)  # one of them; the page flies them
 def tent(s, k):  # its flap, a little wider each time

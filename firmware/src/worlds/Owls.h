@@ -1,6 +1,6 @@
 // Owls: your turn, then theirs. The slot hears one lane; the first hit opens your turn, and after TURN the owls answer
-// for as long. Each is a channel: BARN says it backwards, LONG EAR at half speed, TAWNY as you did, LITTLE only your
-// strongest hits, each twice.
+// for as long. Each is a channel: GREAT GRAY says it backwards, LONG EAR at half speed, BARRED as you did, SAW-WHET
+// only your strongest hits, each twice.
 #pragma once
 #include "worlds/World.h"
 
@@ -8,7 +8,7 @@ namespace worlds {
 namespace owls {
 
 enum Knob : uint8_t { kTurn, kWait, kManners, kAwake };
-enum Channel : uint8_t { kBarn, kLongEar, kTawny, kLittle, kChannels };   // also the ways to answer
+enum Channel : uint8_t { kGreatGray, kLongEar, kBarred, kSawWhet, kChannels };   // also the ways to answer
 enum Manners : uint8_t { kRowdy, kFair, kPolite, kMannersCount };
 enum Phase : uint8_t { kIdle, kCall, kAnswer };
 
@@ -35,7 +35,7 @@ struct State {
     // a bit an owl. odd: MISCHIEF gave it another's way; loud: its last note was strong
     uint8_t odd : 4, loud : 4;
     uint8_t top;   // the answered call's strongest hit
-    uint8_t twice, twiceIn;   // LITTLE's second hit: how strong, and the ticks to it (0: none)
+    uint8_t twice, twiceIn;   // SAW-WHET's second hit: how strong, and the ticks to it (0: none)
     // at: the call being written; hush: there are gaps to wait for
     uint8_t twiceRank : 2, phase : 2, at : 1, hush : 1;
 };
