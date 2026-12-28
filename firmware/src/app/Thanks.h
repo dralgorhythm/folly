@@ -10,9 +10,9 @@ struct Thank {
     const char* what;
 };
 inline constexpr Thank kThanks[] = {
-    {"ULF", "ULF SANDFROST", "wrote Nemesis, which Folly is built on"},
-    {"RANDOMWAVES", "RANDOMWAVES", "made the Drumboy Pro"},
-    {"EMILIE", "EMILIE GILLET", "wrote Plaits, which Nemesis was built on"},
+    {"RANDOMWAVES", "RANDOMWAVES", "made the Drumboy Pro and its original firmware"},
+    {"ULF", "ULF SANDFROST", "wrote Nemesis, the firmware Folly grew from"},
+    {"EMILIE", "EMILIE GILLET", "wrote Plaits, which our engines learned from"},
     {"DANIGB", "DANIGB", "wrote tonal.js, which names the chords"},
     {"STARGAZERS", "DAVID NASH AND STELLARIUM", "kept the stars and their stories"},
     {"SOUNDS", "VERSILIAN, KARORYFER AND MORE", "gave their recordings away"},

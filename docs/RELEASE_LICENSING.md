@@ -11,7 +11,7 @@ repository for the source, so no binary goes out before its commit is there with
 | Part | Licence | A release must |
 |---|---|---|
 | Nemesis beta 2 (Ulf Sandfrost), imported as `0920a03` on 2026-12-15 | GPL-3.0+ | stay GPL-3.0+; keep his copyright line; ship the GPL text; offer our full source (b) |
-| CATHODE DSP, which came inside Nemesis: the amp, compressor and reverb cores in `firmware/dsp` | GPL-3.0+, as part of Nemesis | as Nemesis |
+| CATHODE DSP, which came inside Nemesis: the amp and reverb cores in `firmware/dsp` | GPL-3.0+, as part of Nemesis | as Nemesis |
 | Randomwaves stock firmware parts (board start-up, panel init, SGTL5000 codec driver) | MIT | keep the copyright and permission text: `firmware/LICENSE.stock-mit`, LICENSES.txt |
 | STM32 HAL, CubeMX output, device headers, CMSIS | BSD-3 / Apache-2.0 | keep `LICENSE.txt` files and headers; ship the Apache text (`make_install_zip.sh` does) |
 | newlib (the C library in the firmware), Emscripten's runtime and musl (in the `.wasm`) | BSD-style; MIT | keep the notices in the release's texts: `firmware/LICENSE.newlib`, LICENSES.txt |
@@ -51,7 +51,8 @@ a binary without its source, added terms such as "non-commercial only", and a mo
    app of that name. Not checked: EUIPO.
 2. **"Nemesis" is on nothing a user sees** except the credit and the repository's address; `tools/release_check.py` holds the packages to it. Names inside
    the code (`nemesis::`, `NEMDIAG.TXT`, the project file's magic) carry no legal weight.
-3. **Allowed**, in plain text and without logos: "firmware for the Randomwaves Drumboy Pro", "based on Nemesis by Ulf Sandfrost". Keep the "not made
+3. **Allowed**, in plain text and without logos: "firmware for the Randomwaves Drumboy Pro", "builds on the original Drumboy Pro firmware by Randomwaves and on Nemesis by Ulf Sandfrost". The two stand level wherever we thank people;
+   "a modified version of Nemesis", with his copyright line, goes where the licence is stated. Keep the "not made
    or supported by Randomwaves" line.
 4. **Not allowed**: "official"; a name that contains or echoes Drumboy, Randomwaves, Nemesis, Plaits or Mutable; CATHODE as a product name (the old
    engine's). The file prefix `Drumboy_Pro_Fw_` stays, because the stock bootloader needs it.
@@ -60,18 +61,18 @@ a binary without its source, added terms such as "non-commercial only", and a mo
 
 ## (d) How much is still inherited
 
-Counted on 2026-12-26 at `721e1dff1` by `tools/nemesis_share.py`: whether a line of today's file also stands somewhere in the import `0920a03` (lines of 12 characters or more without
+Counted on 2026-12-28 at `69e13f7fa` by `tools/nemesis_share.py`: whether a line of today's file also stands somewhere in the import `0920a03` (lines of 12 characters or more without
 their spaces; no generated `Fonts.cpp`). Count again before a release (`docs/RELEASE.md`).
 
 | Area | Lines | From Nemesis |
 |---|---|---|
-| Firmware we ship (`firmware/src` + `firmware/dsp`) | 83,740 | 16% |
-| `firmware/dsp` (amp, compressor and reverb cores) | 3,929 | 85% |
-| `firmware/src` | 79,811 | 13% |
-| ...of which `codec/` 90%, `midi/` 74%, `audio/` and `board/` 27%, `fx/` 11%, `app/` 10%, `gfx/` 6%, `engines/` 3%, `worlds/` 2% | | |
-| Website (`web/www`) | 2,131 | 28% |
+| Firmware we ship (`firmware/src` + `firmware/dsp`) | 94,508 | 10% |
+| `firmware/dsp` (amp and reverb cores) | 1,422 | 37% |
+| `firmware/src` | 93,086 | 10% |
+| ...of which `codec/` 84%, `midi/` 41%, `audio/` and `board/` 19%, `fx/` 9%, `app/` 8%, `gfx/` 5%, `engines/` 3%, `worlds/` 2% | | |
+| Website (`web/www`) | 1,684 | 23% |
 
-So "a modified version of Nemesis" and "based on Nemesis" stay the true credit, and so does "much of what is under them is not [new]" on the credits page.
+So "a modified version of Nemesis" stays true, and the credit says which parts are left. Don't write that Nemesis is gone.
 
 ## Open
 

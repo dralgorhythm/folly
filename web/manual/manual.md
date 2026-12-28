@@ -12,7 +12,7 @@ The neighbours are the **worlds**: a pond of fireflies, a pile of sand, a ring r
 
 Nothing needs a computer, and the music never stops while you work on it.
 
-Folly is based on Nemesis by Ulf Sandfrost. It is an independent project, not made or supported by Randomwaves. {{ref:credits}} says whose work is in it.
+Folly builds on the original Drumboy Pro firmware by Randomwaves and on Nemesis by Ulf Sandfrost. It is an independent project, not made or supported by Randomwaves. {{ref:credits}} says whose work is in it.
 
 > How this manual shows things: A key looks like {{key:PLAY}}: what is printed on it, then what Folly calls it. Where two keys carry the same mark, it says which one, as in {{key:PROJECTS}} and {{key:FILL}}. A knob looks like {{knob:HOME/TEMPO}}, by the name the screen gives it at that moment. `WORDS LIKE THIS` are on the screen.
 
@@ -961,7 +961,7 @@ Each is a new song on {{key:PROJECTS}}, with its own kit and cards.
 ## credits | Credits
 
 :::web
-Folly is based on Nemesis by Ulf Sandfrost, and stands on the work of many others. [The credits page](credits.html) names them all, with their licences.
+Folly builds on the original Drumboy Pro firmware by Randomwaves and on Nemesis by Ulf Sandfrost, and stands on the work of many others. [The credits page](credits.html) names them all, with their licences.
 :::
 
 :::paper
