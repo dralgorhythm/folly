@@ -385,7 +385,7 @@ With a little {{knob:WORLD RUNS/MISCHIEF}}, no two bars are quite alike.
 
 {{worlds}}
 
-> About Aftershock: It makes no sound without a lane to listen to. It starts on the first lane that plays; {{knob:WORLD RUNS/HEARS}} moves it to another.
+> About Aftershock: It makes no sound without a lane to listen to. It starts on the first lane that plays; {{knob:WORLD RUNS/HEARS}} moves it to another. Each hit it hears comes back as a run of answers, and {{knob:WORLD/PART}} picks which ones your lane plays: the `FIRST`, the `SECOND`, or the `TAIL`, every one after those.
 
 > About Switchyard: It has no hits of its own. A lane that goes in plays its own steps, in the order the trams stand. Hold {{key:WORLD}} and tap the drums, and they all get on at once, without waiting for the bar line.
 

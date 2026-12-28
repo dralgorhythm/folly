@@ -95,7 +95,7 @@ static void checkCommon(int p) {
         CHECK(o.vel[i] < prev, "%s: echo %zu vel %d not under %d", name(p), i, o.vel[i], prev);
         prev = o.vel[i];
         const groove::Hit& h = o.hits[i];
-        CHECK(h.channel == (i < 2 ? i : 2) && h.rank == (i < cap::kRanks ? i : cap::kRanks - 1),
+        CHECK(h.channel == (i < 2 ? i : 2) && (i == 0 || h.rank >= o.hits[i - 1].rank) && (i > 2 || h.rank == (i > 0)),
               "%s: echo %zu on ch %d rank %d", name(p), i, h.channel, h.rank);
         CHECK(h.value == (i & 1 ? 127 : 0), "%s: echo %zu value %d (walls alternate)", name(p), i, h.value);
     }
@@ -310,6 +310,60 @@ static void testRanks() {
     }
 }
 
+// At GROUND, where a new song rests, a lane on any part sounds, whatever the heard lane plays and ABSORB is.
+static void testEveryPartAtGround() {
+    constexpr uint8_t kGround = 1;
+    for (int p = 0; p < aftershock::kPresets; ++p)
+        for (Tick every : {kTicksPerBeat, 2 * kTicksPerBeat, kTicksPerBar})
+            for (uint8_t absorb : {(uint8_t)0, preset(p)[aftershock::kAbsorb], (uint8_t)127}) {
+                uint8_t k[kKnobs];
+                memcpy(k, preset(p), kKnobs);
+                k[aftershock::kAbsorb] = absorb;
+                Input in;
+                for (Tick t = 0; t < (Tick)bounds::kBars * kTicksPerBar; t += every) in.push_back({t, 100});
+                const Run r = run(k, kSeeds[0], bounds::kBars, in);
+                int heard[aftershock::kChannels] = {};
+                for (const groove::Hit& h : r.hits) heard[h.channel] += sounds((uint8_t)h.rank, kGround);
+                for (int ch = 0; ch < aftershock::kChannels; ++ch)
+                    CHECK(heard[ch] >= bounds::kBars - 1, "%s ABSORB %u, a shock every %u ticks: %s sounds %d times",
+                          name(p), absorb, every, aftershock::kDesc.channelName[ch], heard[ch]);
+            }
+}
+
+// Each Energy above BREAK gives TAIL more hits, until the heard lane's rolls leave no gap to fill.
+static void testEnergyFillsTheTail() {
+    for (int p = 0; p < aftershock::kPresets; ++p)
+        for (Tick every : {kTicksPerBeat, 2 * kTicksPerBeat, kTicksPerBar}) {
+            Input in;
+            for (Tick t = 0; t < (Tick)bounds::kBars * kTicksPerBar; t += every) in.push_back({t, 100});
+            const Run r = run(preset(p), kSeeds[0], bounds::kBars, in);
+            int at[cap::kRanks] = {};
+            for (const groove::Hit& h : r.hits)
+                for (int e = 0; e < cap::kRanks; ++e)
+                    at[e] += h.channel == aftershock::kTail && sounds((uint8_t)h.rank, (uint8_t)e);
+            const bool full = every == kTicksPerBeat;
+            CHECK(!at[0] && at[1] && at[2] * 4 >= at[1] * 5 && (full || at[3] * 5 >= at[2] * 6),
+                  "%s, a shock every %u ticks: TAIL has %d, %d, %d, %d hits from BREAK to PEAK", name(p), every, at[0],
+                  at[1], at[2], at[3]);
+        }
+}
+
+// Where two rolls meet on TAIL the louder echo plays, also when it is the one a little later.
+static void testLouderEchoPlays() {
+    const uint8_t* k = preset(aftershock::kCorridor);
+    const int gap = bounds::kCorridorGap;
+    for (int late : {-3, 0, 3}) {
+        // the first roll's sixth echo meets the second's third
+        const Run r = run(k, 0, 4, {{0, 127}, {(Tick)(3 * gap + late), 127}});
+        const int fresh = roll(aftershock::kCorridor).vel[2];
+        const Tick at = (Tick)(6 * gap + late);
+        const bool plays = std::any_of(r.hits.begin(), r.hits.end(), [&](const groove::Hit& h) {
+            return h.tick == at && h.channel == aftershock::kTail && h.vel == fresh;
+        });
+        CHECK(plays, "a roll %d ticks off another's grid: its third echo is swallowed by a fainter one", late);
+    }
+}
+
 static void testPulseLimit() {
     const uint8_t* k = preset(aftershock::kCorridor);
     // kMinHitGap apart, so no echo of one roll is swallowed by another's (testDenseInput).
@@ -426,6 +480,9 @@ int main() {
     testDenseInput();
     testCycleLoops();
     testRanks();
+    testEveryPartAtGround();
+    testEnergyFillsTheTail();
+    testLouderEchoPlays();
     testPulseLimit();
     testLookahead();
     testRegistry();

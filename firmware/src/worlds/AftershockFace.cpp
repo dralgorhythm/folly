@@ -57,7 +57,6 @@ int scaleOf(const Stage& g, const uint8_t* k) {
 uint32_t chalkOf(const uint32_t* lanes, int ch, uint32_t accent) {
     return !lanes ? accent : lanes[ch] ? lanes[ch] : kFaint;
 }
-int channelOf(int echo) { return echo < kTail ? echo : (int)kTail; }
 
 // One flight's dotted arc, fainter up to `upTo` (of 1024). `mine`: the lane's colour, on a flight whose landing it
 // hears
