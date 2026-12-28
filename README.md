@@ -50,13 +50,11 @@ You don't need a Drumboy. **[Online Folly](https://fouronthefjord.org/folly/onli
 
 ## Put it on a Drumboy
 
-The first release isn't out yet. It will be a zip to copy to your SD card, and the original firmware goes back on the same way.
+1. **Copy your whole SD card to a computer.** That copy is your way back.
+2. **Add two things** from the newest release on the [releases page](../../releases) to the top of the card: the `.bin` file and the `FOLLY` folder.
+3. **Switch on**, and wait for about 20 seconds.
 
-To try it sooner, make that zip yourself with the [Arm GNU toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads), and follow the `INSTALL.txt` inside. Copy your whole card to a computer first.
-
-```sh
-ARM_GNU_ROOT=/path/to/arm-gnu-toolchain tools/make_install_zip.sh folly.zip
-```
+Read [all the steps](https://fouronthefjord.org/folly/install.html) first; they are in the download too, and they also say how to go back.
 
 Your samples work in both. Songs and kits you made with the original firmware stay on the card, but they won't open in Folly.
 

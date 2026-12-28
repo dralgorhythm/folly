@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Makes README.md's pictures in docs/readme/. They are in git: make them again when a screen in them changes.
+"""Makes the pictures of README.md and of a release's notes in docs/readme/. They are in git: make them again when a
+screen in them changes.
 
-    python3 web/tools/make_readme_pictures.py [folly] [mix] [worlds]     all, or these
+    python3 web/tools/make_readme_pictures.py [folly] [mix] [worlds] [rules] [songs]     all, or these
 
 Needs node, Pillow and Chrome (CHROME= picks the binary).
 
 folly.gif is the drawn instrument with its real screen running, mix.gif the mix under a hand, world-NAME.png a card for
-each World. The screens are played from web/film's scripts by tests/build/film_lessons; the drawing is
+each World. The release notes have rules.gif, four Worlds that folly.gif leaves out, and song-NAME.png, a card for each
+Starter the start page plays. The screens are played from web/film's scripts by tests/build/film_lessons; the drawing is
 web/guide/draw.mjs.
 """
 import json, os, re, subprocess, sys, tempfile
@@ -18,6 +20,7 @@ CHROME = os.environ.get("CHROME") or "/Applications/Google Chrome.app/Contents/M
 W, H = 480, 270  # the panel's own dots; the film has four pixels for each
 SCALE = 3.8  # pixels a unit of the drawing: its screen is just larger than W x H
 SHOWN = ("owls", "tombola", "fireflies", "traffic")  # who comes by in the front picture
+RULES = ("sandpile", "ringing", "switchyard", "aftershock")
 SECONDS, FPS = 3, 20
 
 
@@ -113,7 +116,25 @@ def worlds():
     print(f"docs/readme/world-*.png: {len(said)}")
 
 
+def rules():
+    gif("rules.gif", [f for who in RULES for f in play(f"world-{who}", 4, SECONDS, FPS)[0]], FPS)
+
+
+def songs():
+    with open(f"{ROOT}/web/guide/words.mjs", encoding="utf-8") as f:
+        names = re.findall(r'^  "([^"]+)":', f.read().split("export const songs")[1].split("\n};")[0], re.M)
+    for name in names:
+        file = "song-" + name.lower().replace(" ", "-")
+        screen = play(file, 7, 0.05, 30)[0][0]
+        card = page('<style>p{position:absolute;margin:0;left:0;right:0;top:552px;text-align:center;font:400 104px/1.1 Mansalva}'
+                    'i{display:inline-block;border:solid transparent;border-width:32px 0 32px 52px;border-left-color:#e8a04c;margin-right:32px}</style>'
+                    f'<body style="background:#1b2450;color:#f1ead8"><p><i></i>{name}</p>', 2 * W, 700)
+        card.paste(screen, (0, 0))
+        card.quantize(128, Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(f"{OUT}/{file}.png")
+    print(f"docs/readme/song-*.png: {len(names)}")
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for what in sys.argv[1:] or ("folly", "mix", "worlds"):
-        {"folly": folly, "mix": mix, "worlds": worlds}[what]()
+    for what in sys.argv[1:] or ("folly", "mix", "worlds", "rules", "songs"):
+        {"folly": folly, "mix": mix, "worlds": worlds, "rules": rules, "songs": songs}[what]()

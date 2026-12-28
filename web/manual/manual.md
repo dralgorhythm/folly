@@ -1,4 +1,3 @@
-draft: This is the new manual, written while the last features land.
 ---
 # Getting started
 
