@@ -196,7 +196,8 @@ bool HarmonyMode::describe(const Bind& bd, int, Cell& c) const {
     const Stop at = stopOf(pj, pg, s, bd.id);
     c.label.add(kLabels[bd.id - Chord]);
     c.bar = (float)(at.v - at.lo) / (float)(at.hi - at.lo);
-    ChordLook looks[cap::kChordSlots];
+    ChordLook looks[cap::kChordSlots] = {};   // a song may land in mid-picture
+    // those that name a note or a turn
     if (bd.id == Chord || bd.id == Bass || bd.id == Voicing) chordLooks(pj, pg, looks);
     const ChordLook& look = looks[s];
     switch (bd.id) {

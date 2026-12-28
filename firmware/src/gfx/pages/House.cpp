@@ -175,7 +175,8 @@ struct House {
     int heard(int lane, int i, int* note = nullptr) const {
         const LaneTrack& t = f.track[lane];
         const int n = g.lanes[lane].len ? g.lanes[lane].len : 1;
-        for (int k = i * LaneTrack::kPlaces / n; k < (i + 1) * LaneTrack::kPlaces / n; ++k)
+        const int to = i < n ? (i + 1) * LaneTrack::kPlaces / n : 0;   // a song may land in mid-picture
+        for (int k = i * LaneTrack::kPlaces / n; k < to; ++k)
             if (t.at[k]) {
                 if (note) *note = t.note[k];
                 return t.at[k] & 0x7f;
