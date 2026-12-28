@@ -36,6 +36,7 @@ body.online .top .menubar{flex:none;width:auto;margin:0 auto 0 0;padding:0}
 .soft{color:var(--soft)} #menu #panelKeysHelp{font-size:16px;line-height:27px;text-align:left}
 @media (pointer:coarse){ #keysHelp{display:none} }
 
+.top :is(h1,#more),.online #plate :is(.key .ch,.key .nm,#allKeys,#pageName){zoom:var(--k,1)}   /* (words with a place to fit in, on a phone set to larger text: site.js) */
 /* ---- a phone, either way up */
 @media (max-width:700px) and (orientation:portrait),(max-height:500px) and (orientation:landscape){
   body.online{background:#1a1b1e;color:#e4e6ea;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
@@ -92,7 +93,7 @@ body.online .top .menubar{flex:none;width:auto;margin:0 auto 0 0;padding:0}
   .online #plate #allKeys{grid-area:4/45/auto/-1;margin:4px}
   .online #plate [data-key=KNOBS]{grid-area:5/1/auto/span 15} .online #plate [data-key=FILL]{grid-area:5/16/auto/span 15} .online #plate [data-key=TEMP]{grid-area:5/31/auto/span 15} .online #plate [data-key=MUTE]{grid-area:5/46/auto/span 15}
   .online #plate [data-key=SHIFT]{grid-area:6/1/auto/span 15} .online #plate [data-key=PLAY]{grid-area:6/16/auto/span 30} .online #plate [data-key=UNDO]{grid-area:6/46/auto/span 15}
-  .online #plate:not(.open) [data-key=PLAY] svg{width:42px;height:42px}
+  .online #plate:not(.open) [data-key=PLAY] svg{width:34px;height:34px}
   .online #plate .step{grid-row:7;grid-column:span 6;margin-top:6px}
   /* opened, the knobs stay: a page's key is held while a knob is turned. "Close" stands between Knobs and Shift */
   .online #plate.open{--knob:44px;grid-template-rows:50px auto 50px repeat(6,minmax(36px,1fr)) minmax(56px,104px)}
@@ -104,7 +105,7 @@ body.online .top .menubar{flex:none;width:auto;margin:0 auto 0 0;padding:0}
 
 @media (max-width:700px) and (orientation:portrait){
   #along{min-height:96px;font-size:17px;line-height:22px} #alongAt,#alongSkip{line-height:22px}
-  .along #plate.open{--knob:36px;row-gap:1px;grid-template-rows:40px auto 40px repeat(6,minmax(34px,1fr)) minmax(46px,84px)}
+  .along #plate.open{--knob:36px;row-gap:1px;grid-template-rows:40px auto 40px repeat(6,minmax(34px,1fr)) minmax(46px,56px)}
   .along #plate.open .key svg{width:19px;height:19px} .along #plate.open .key .ch{line-height:19px}
 }
 @media (max-width:700px) and (max-height:700px) and (orientation:portrait){   /* a short phone, opened */
@@ -115,14 +116,14 @@ body.online .top .menubar{flex:none;width:auto;margin:0 auto 0 0;padding:0}
 }
 
 @media (max-width:700px) and (max-height:700px) and (orientation:portrait){   /* a short one: the picture gives way, so that the ten lanes are in sight */
-  .online #plate:not(.open){--knob:36px;row-gap:1px;grid-template-rows:40px auto 40px 36px repeat(2,minmax(38px,1fr)) minmax(48px,1fr)} .online #plate:not(.open) .key:not(.step){margin:2px 4px;gap:0} .online #plate:not(.open) .key svg,.online #plate:not(.open) [data-key=PLAY] svg{width:22px;height:22px} .online #plate:not(.open) .key .ch{font-size:18px;line-height:20px} .online #plate:not(.open) .key .nm,.online #plate:not(.open) .key.first .nm::after{font-size:12px;line-height:13px}
-  .online #plate.open{--knob:33px;row-gap:1px;grid-template-rows:35px auto 35px repeat(6,minmax(32px,1fr)) minmax(42px,1fr)} .online #plate.open .key svg{width:17px;height:17px} .online #plate.open .key .ch{line-height:17px} .online #plate.open .key:not(.step) .nm{line-height:13px}
-  .online #plate .bezel{justify-self:center;width:min(100% + 10px,(100dvh - var(--rest,304px)) * 1.7778)} .along #plate{--rest:424px} .online #plate.open{--rest:370px} .along #plate.open{--rest:474px}
+  .online #plate:not(.open){--knob:36px;row-gap:1px;grid-template-rows:40px auto 40px 38px repeat(2,minmax(40px,1fr)) minmax(48px,1fr)} .online #plate:not(.open) .key:not(.step){margin:2px 4px;gap:0} .online #plate:not(.open) :is([data-key=LEFT],[data-key=RIGHT],[data-key=UP],[data-key=DOWN],#allKeys){margin:0} .online #plate:not(.open) .key svg,.online #plate:not(.open) [data-key=PLAY] svg{width:22px;height:22px} .online #plate:not(.open) .key .ch{font-size:18px;line-height:20px} .online #plate:not(.open) .key .nm,.online #plate:not(.open) .key.first .nm::after{font-size:12px;line-height:13px}
+  .online #plate.open{--knob:36px;row-gap:1px;grid-template-rows:38px auto 38px repeat(6,minmax(38px,1fr)) minmax(42px,1fr)} .online #plate.open .key svg{width:17px;height:17px} .online #plate.open .key .ch{line-height:17px} .online #plate.open .key:not(.step) .nm{line-height:13px}
+  .online #plate .bezel{justify-self:center;width:min(100% + 10px,(100dvh - var(--rest,310px)) * 1.7778)} .along #plate{--rest:424px} .online #plate.open{--rest:412px} .along #plate.open{--rest:484px;grid-template-rows:38px auto 38px repeat(6,minmax(34px,1fr)) minmax(42px,1fr)}
 }
 
 /* ---- on its side: a thumb each end. Opened, the keys stand where the instrument has them */
 @media (max-height:500px) and (orientation:landscape){
-  .online #plate{--in:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));--lanes:clamp(56px,20dvh,76px);--tall:calc(100dvh - 16px - var(--lanes) - var(--strip,0px));--shot:calc((var(--tall) - 92px) * 1.7778);--knob:38px;--k:min(48px,calc((100vw - 2 * var(--in) - var(--shot) - 100px) / 6));display:block}
+  .online #plate{--in:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));--lanes:clamp(56px,20dvh,76px);--tall:calc(100dvh - 16px - var(--lanes) - var(--strip,0px));--shot:calc((var(--tall) - 92px) * 1.7778);--knob:38px;--key:min(48px,calc((100vw - 2 * var(--in) - var(--shot) - 100px) / 6));display:block}
   .top{position:fixed;z-index:2;top:4px;right:max(152px,calc(140px + env(safe-area-inset-right)));width:auto;height:44px;padding:0} .top :is(h1,.menubar){display:none} #more{margin:0;width:44px;padding:0;font-size:17px}
   .along .top{display:none} #menu .menubar{display:flex} #menu .menubar+section{border-top:1.5px solid var(--line);margin-top:10px;padding-top:12px}
   .top #notKept{position:fixed;left:max(168px,calc(156px + env(safe-area-inset-left)));top:10px;width:84px;font-size:12px;line-height:15px}
@@ -136,9 +137,9 @@ body.online .top .menubar{flex:none;width:auto;margin:0 auto 0 0;padding:0}
   .online #plate:not(.open) :is([data-key=PLAY],[data-key=SHIFT],[id=allKeys]){right:var(--in);width:108px;height:calc(var(--tall) * .28 - 6px);top:calc(7px + var(--tall) * var(--at))}
   .online #plate:not(.open) [data-key=PLAY]{--at:0;height:calc(var(--tall) * .44 - 6px)} .online #plate:not(.open) [data-key=SHIFT]{--at:.44} .online #plate:not(.open) #allKeys{--at:.72}
   .online #plate .step{margin:0;bottom:8px;height:calc(var(--lanes) - 4px);--wide:calc((100% - 2 * var(--in) - 2 * var(--ends,0px)) / 10);width:calc(var(--wide) - 5px);left:calc(var(--in) + var(--ends,0px) + var(--i) * var(--wide) + 2.5px)}
-  .online #plate.open .key:not(.step){margin:0;right:auto;width:calc(var(--k) - 4px);height:calc(var(--tall) / 5 - 4px);top:calc(7px + var(--r) * var(--tall) / 5);left:calc(var(--in) + var(--c) * var(--k))}
-  .online #plate.open .key:is([data-key=PROJECTS],[data-key=WORLD],[data-key=EXCITE],[data-key=MOD],[data-key=HOME],[data-key=SOUNDS],[data-key=NOTES],[data-key=BODY],[data-key=FX],[data-key=HARMONY],[data-key=MIX],[data-key=STEPS],[data-key=COLOUR],[data-key=HAND],[data-key=UNDO]){left:auto;right:calc(var(--in) + (5 - var(--c)) * var(--k))}
+  .online #plate.open .key:not(.step){margin:0;right:auto;width:calc(var(--key) - 4px);height:calc(var(--tall) / 5 - 4px);top:calc(7px + var(--r) * var(--tall) / 5);left:calc(var(--in) + var(--c) * var(--key))}
+  .online #plate.open .key:is([data-key=PROJECTS],[data-key=WORLD],[data-key=EXCITE],[data-key=MOD],[data-key=HOME],[data-key=SOUNDS],[data-key=NOTES],[data-key=BODY],[data-key=FX],[data-key=HARMONY],[data-key=MIX],[data-key=STEPS],[data-key=COLOUR],[data-key=HAND],[data-key=UNDO]){left:auto;right:calc(var(--in) + (5 - var(--c)) * var(--key))}
   .online #plate.open{--ends:62px} .online #plate.open [data-key=KNOBS]:not(.step),.online #plate.open [data-key=SHIFT]:not(.step){top:auto;bottom:8px;height:calc(var(--lanes) - 4px);width:56px}
   .online #plate.open [data-key=KNOBS]:not(.step){left:var(--in)} .online #plate.open [data-key=SHIFT]:not(.step){left:auto;right:var(--in)}
-  .online #plate.open #allKeys{padding:0;width:52px;height:40px;top:calc(var(--tall) - 35px);right:calc(var(--in) + 3 * var(--k))}
+  .online #plate.open #allKeys{padding:0;width:52px;height:40px;top:calc(var(--tall) - 35px);right:calc(var(--in) + 3 * var(--key))}
 }

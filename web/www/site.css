@@ -22,7 +22,7 @@ a{color:var(--blue);text-underline-offset:3px} a:hover{color:var(--ink)}
 a:focus-visible,button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:3px;border-radius:6px}
 h1,h2,h3,h4{font-family:var(--hand);font-weight:400;margin:0;line-height:1.08}
 h1{font-size:52px} h2{font-size:38px} h3{font-size:27px} h4{font-size:22px}
-p{margin:0 0 12px} p:last-child{margin-bottom:0}
+p,li{text-wrap:pretty} p{margin:0 0 12px} p:last-child{margin-bottom:0}
 kbd{font:inherit}
 .skip{position:absolute;left:-999px;top:0;z-index:40;background:var(--ink);color:var(--paper);padding:4px 10px} .skip:focus{left:0}
 
