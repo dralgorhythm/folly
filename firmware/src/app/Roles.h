@@ -1,5 +1,6 @@
-// The roles a sound plays in a kit and the phrase KINDs. A role is a tag on a sound, not a lane slot; it decides what PITCH AUTO means and which phrases a lane scrolls.
-// Stored by value: append only (tests/core/check_ids.py, tests/core/ids/roles.ids). A row that is a KIND but no role (ARP) is never a sound's role.
+// The roles a sound plays in a kit and the phrase KINDs. A role is a tag on a sound, not a lane slot; it decides what
+// PITCH AUTO means and which phrases a lane scrolls. Stored by value: append only (tests/core/check_ids.py,
+// tests/core/ids/roles.ids). A row that is a KIND but no role (ARP) is never a sound's role.
 #pragma once
 #include <stdint.h>
 
@@ -13,15 +14,16 @@ enum class RoleGroup : uint8_t { None, Floor, Motion, Harmony, Air };
 
 struct RoleDesc {
     Role id;
-    const char* name;        // capitals, at most 8 characters
-    RoleGroup group;         // None: a phrase KIND only
+    const char* name;   // capitals, at most 8 characters
+    RoleGroup group;   // None: a phrase KIND only
     Follow autoFollow;   // what PITCH AUTO means
-    Role phraseKind;         // None: no phrases
-    uint8_t home;            // the note its part sits around (app/Model.h homeRoot)
-    uint8_t gate;            // a typed note's default length, in 32nds of a step
+    Role phraseKind;   // None: no phrases
+    uint8_t home;   // the note its part sits around (app/Model.h homeRoot)
+    uint8_t gate;   // a typed note's default length, in 32nds of a step
 };
 
-inline constexpr RoleDesc kRoles[] = {   // inline: one copy in the firmware
+inline constexpr RoleDesc kRoles[] = {
+    // inline: one copy in the firmware
     {Role::None, "NONE", RoleGroup::None, Follow::Free, Role::None, 60, 16},
     {Role::Kick, "KICK", RoleGroup::Floor, Follow::Free, Role::Kick, 60, 16},
     {Role::Snare, "SNARE", RoleGroup::Floor, Follow::Free, Role::Snare, 60, 16},
@@ -69,9 +71,9 @@ constexpr int soundRoleIndex(int role) {   // -1: not a sound role
 
 // By a CATHODE preset's category (tools/prs.py CATS).
 constexpr Role roleOfPresetCat(int cat) {
-    constexpr Role kByCat[] = {Role::None, Role::Bass, Role::Lead, Role::Pad, Role::Lead, Role::Chord, Role::Chord,
-                               Role::Chord, Role::Perc, Role::Lead, Role::Pad, Role::Lead};
+    constexpr Role kByCat[] = {Role::None,  Role::Bass,  Role::Lead, Role::Pad,  Role::Lead, Role::Chord,
+                               Role::Chord, Role::Chord, Role::Perc, Role::Lead, Role::Pad,  Role::Lead};
     return cat >= 0 && cat < (int)(sizeof(kByCat) / sizeof(kByCat[0])) ? kByCat[cat] : Role::None;
 }
 
-}  // namespace app
+}   // namespace app

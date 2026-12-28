@@ -32,4 +32,4 @@ bool Backdrop::parse(const uint8_t* f, size_t n, Backdrop& out) {
     return true;
 }
 
-}  // namespace gfx
+}   // namespace gfx

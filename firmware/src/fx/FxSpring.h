@@ -3,9 +3,9 @@
 
 #include <vector>
 
-// SPRING: two springs, each a loop of a delay and a chain of stretched allpasses, (a + z^-K) / (1 + a z^-K). Below sr / 2K the lows take longer
-// round than the highs, a spring's falling chirp; two low-passes take away the mirror images above. After Valimaki, Parker and Abel (JAES 2010).
-// Mono in, one spring per side out, wet.
+// SPRING: two springs, each a loop of a delay and a chain of stretched allpasses, (a + z^-K) / (1 + a z^-K). Below sr /
+// 2K the lows take longer round than the highs, a spring's falling chirp; two low-passes take away the mirror images
+// above. After Valimaki, Parker and Abel (JAES 2010). Mono in, one spring per side out, wet.
 namespace fx {
 
 class FxSpring {
@@ -26,8 +26,9 @@ class FxSpring {
     static constexpr int kSprings = 2;
     static constexpr int kStages = 16;   // allpasses per spring: the chirp's length, and the cost
     static constexpr int kStretch = 6;   // K: the chirp lives below sr / 2K (3.7 kHz at 44.1 kHz)
-    static constexpr int kApLine = 8;    // each allpass's own line, a power of two above K
-    static constexpr int kPreLine = 16384, kSpringLine = 4096;   // powers of two: 200 ms of pre-delay, a spring at its longest
+    static constexpr int kApLine = 8;   // each allpass's own line, a power of two above K
+    // powers of two: 200 ms of pre-delay, a spring at its longest
+    static constexpr int kPreLine = 16384, kSpringLine = 4096;
     std::vector<float> lines_;   // the pre-delay, a line per spring, the allpasses' lines, the glide's
     float* pre_ = nullptr;
     float* spring_[kSprings] = {};
@@ -38,16 +39,17 @@ class FxSpring {
     float lp_[kSprings] = {}, lp2_[kSprings] = {}, hp_ = 0.0f;
     // glideSize: a moving spring's far end is read from a short line that glide() writes ahead with the two reads faded
     static constexpr int kFade = 256;   // samples (6 ms)
-    static constexpr int kFarLine = 32;  // a power of two, under a spring at its shortest
+    static constexpr int kFarLine = 32;   // a power of two, under a spring at its shortest
     float* far_[kSprings] = {};
     int from_[kSprings] = {}, tgt_[kSprings] = {}, fadePos_ = 0;
     bool gliding_ = false, fading_ = false;
     int lenAt(int k, float size01) const;
     void glide(int n);
-    void run(const float* in, float* outL, float* outR, int n, float inGain, const float* e0, const float* e1, int l0, int l1, int eMask);
+    void run(const float* in, float* outL, float* outR, int n, float inGain, const float* e0, const float* e1, int l0,
+             int l1, int eMask);
     void voice();   // the loop gains, for the lengths a glide heads to
 };
 
-}  // namespace fx
+}   // namespace fx
 
 #endif

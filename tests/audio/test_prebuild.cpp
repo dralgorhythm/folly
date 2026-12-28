@@ -1,5 +1,5 @@
-// Patches built ahead in the main loop (Instrument::prebuild) play exactly what the audio interrupt would have built, and a stale one is
-// never used. Every 8 blocks (~6 ms) is a slow main-loop pass.
+// Patches built ahead in the main loop (Instrument::prebuild) play exactly what the audio interrupt would have built,
+// and a stale one is never used. Every 8 blocks (~6 ms) is a slow main-loop pass.
 #include <stdio.h>
 #include <string.h>
 
@@ -16,19 +16,32 @@ namespace {
 constexpr double kRate = 44100.0;
 constexpr int kBlock = 32;
 int failed = 0, checks = 0;
-void ok(bool c, const char* what) { ++checks; if (!c) { printf("FAIL %s\n", what); ++failed; } }
+void ok(bool c, const char* what) {
+    ++checks;
+    if (!c) {
+        printf("FAIL %s\n", what);
+        ++failed;
+    }
+}
 
 SampleLib& lib() {
     static SampleLib* l = nullptr;
     static std::vector<int16_t> store;
-    if (!l) { l = new SampleLib; store.assign(kFactoryFrames, 0); buildFactorySamples(*l, store.data(), store.size()); }
+    if (!l) {
+        l = new SampleLib;
+        store.assign(kFactoryFrames, 0);
+        buildFactorySamples(*l, store.data(), store.size());
+    }
     return *l;
 }
 
-struct Run { std::vector<float> out; audio::Instrument::AheadCounts n; };
+struct Run {
+    std::vector<float> out;
+    audio::Instrument::AheadCounts n;
+};
 
-// `every`: blocks between prebuilds (0: never). At block editAt, after a prebuild, `edit` moves a knob and the next locked step's lock,
-// `rebind` changes lane 1's engine.
+// `every`: blocks between prebuilds (0: never). At block editAt, after a prebuild, `edit` moves a knob and the next
+// locked step's lock, `rebind` changes lane 1's engine.
 Run play(int every, bool edit, bool rebind = false) {
     static Project pj;
     makeStressProject(pj);
@@ -53,7 +66,8 @@ Run play(int every, bool edit, bool rebind = false) {
             Ground& g = pj.grounds[tp.pat];
             for (int li = 1; li < 6; ++li)   // on the step that plays next
                 for (int k = 0; k < g.nLocks; ++k)
-                    if (g.locks[k].pos == stepPos(li, tp.pstep % g.lanes[li].len)) g.locks[k].value = (int16_t)(g.locks[k].value + 7);
+                    if (g.locks[k].pos == stepPos(li, tp.pstep % g.lanes[li].len))
+                        g.locks[k].value = (int16_t)(g.locks[k].value + 7);
         }
         inst->beginBlock();
         inst->render(l, rr, kBlock);
@@ -65,21 +79,25 @@ Run play(int every, bool edit, bool rebind = false) {
     return r;
 }
 
-}  // namespace
+}   // namespace
 
 int main() {
     const Run ref = play(0, false), ahead = play(8, false);
     ok(ref.out == ahead.out, "prebuilt patches render the same samples as patches built in the interrupt");
     ok(ref.n.used == 0 && ref.n.late > 0, "with no prebuild every locked start builds in the interrupt");
-    ok(ahead.n.late == 0 && ahead.n.used == ref.n.late, "a main loop every 8 blocks leaves no locked start to build late");
-    printf("locked starts: %u; prebuilt %u, late %u\n", (unsigned)ref.n.late, (unsigned)ahead.n.used, (unsigned)ahead.n.late);
+    ok(ahead.n.late == 0 && ahead.n.used == ref.n.late,
+       "a main loop every 8 blocks leaves no locked start to build late");
+    printf("locked starts: %u; prebuilt %u, late %u\n", (unsigned)ref.n.late, (unsigned)ahead.n.used,
+           (unsigned)ahead.n.late);
     const Run refEdit = play(0, true), aheadEdit = play(8, true);
     ok(refEdit.out == aheadEdit.out, "an edit between a prebuild and its step: the stale patch is not used");
     ok(refEdit.out != ref.out, "(the edit is heard)");
     ok(aheadEdit.n.late > 0, "the edited steps built in the interrupt");
     const Run refBind = play(0, false, true), aheadBind = play(8, false, true);
-    ok(refBind.out == aheadBind.out, "a lane rebound to another engine after a prebuild: the spare is not copied into it");
-    ok(aheadBind.n.late > 0 || aheadBind.n.used < ahead.n.used, "the rebound lane's locked starts did not take the spare");
+    ok(refBind.out == aheadBind.out,
+       "a lane rebound to another engine after a prebuild: the spare is not copied into it");
+    ok(aheadBind.n.late > 0 || aheadBind.n.used < ahead.n.used,
+       "the rebound lane's locked starts did not take the spare");
     printf("prebuild: %d checks, %d failed\n", checks, failed);
     return failed ? 1 : 0;
 }

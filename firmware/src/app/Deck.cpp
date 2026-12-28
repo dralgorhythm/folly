@@ -10,7 +10,8 @@ CardFx CardDef::fx(int i) const {
 }
 const CardDef* deckCard(uint16_t id) {
     // main's cards run 1..kDeckRun (deck.py checks), a build's own are searched
-    return id >= 1 && id <= kDeckRun && kDeck[id - 1].id == id ? &kDeck[id - 1] : ownCard(kDeck + kDeckRun, kDeckCards - kDeckRun, id);
+    return id >= 1 && id <= kDeckRun && kDeck[id - 1].id == id ? &kDeck[id - 1]
+                                                               : ownCard(kDeck + kDeckRun, kDeckCards - kDeckRun, id);
 }
 
-}  // namespace app
+}   // namespace app

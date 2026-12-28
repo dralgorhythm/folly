@@ -1,4 +1,5 @@
-// Each preset x 3 seeds x 16 bars, MISCHIEF 0 unless stated. A preset that breaks a bound is a design question, never a wider number here.
+// Each preset x 3 seeds x 16 bars, MISCHIEF 0 unless stated. A preset that breaks a bound is a design question, never a
+// wider number here.
 #pragma once
 
 namespace bounds {

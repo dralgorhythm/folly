@@ -13,8 +13,15 @@ static char upc(char c) { return c >= 'a' && c <= 'z' ? (char)(c - 32) : c; }
 
 int SampleLib::addCategory(const char* name) {
     constexpr int kLen = sizeof(cats[0]) - 1, kHead = 6;
-    const auto taken = [&](const char* n) { for (int i = 0; i < catCount; ++i) if (!strcmp(cats[i], n)) return true; return false; };
-    if (catCount == 0) { strcpy(cats[0], "ALL"); catCount = 1; }
+    const auto taken = [&](const char* n) {
+        for (int i = 0; i < catCount; ++i)
+            if (!strcmp(cats[i], n)) return true;
+        return false;
+    };
+    if (catCount == 0) {
+        strcpy(cats[0], "ALL");
+        catCount = 1;
+    }
     char cut[kLen + 1] = "";
     uint32_t whole = 2166136261u;
     int n = 0;
@@ -23,11 +30,15 @@ int SampleLib::addCategory(const char* name) {
         whole = (whole ^ (uint8_t)c) * 16777619u;
         if (n < kLen) cut[n] = c;
     }
-    for (int i = 1; i < catCount; ++i) if (whole_[i] == whole) return i;
+    for (int i = 1; i < catCount; ++i)
+        if (whole_[i] == whole) return i;
     if (strcmp(cut, "REC") != 0 && catCount >= kMaxSampleCats - 1) {   // the last place is the takes'
         int more = kMaxSampleCats - 2;
         if (!strcmp(cats[more], "REC")) --more;
-        if (!inMore_++) { strcpy(cats[more], "MORE"); inMore_ = 2; }   // the folder there shares it
+        if (!inMore_++) {
+            strcpy(cats[more], "MORE");
+            inMore_ = 2;
+        }   // the folder there shares it
         return more;
     }
     if (n > kLen && taken(cut)) {   // DRUM M~909
@@ -39,7 +50,10 @@ int SampleLib::addCategory(const char* name) {
     }
     for (int k = 2; k < 100 && taken(cut); ++k) {   // DRUM MAC~2
         char* p = cut;
-        while (p - cut < kLen - 3 && name[p - cut]) { *p = upc(name[p - cut]); ++p; }
+        while (p - cut < kLen - 3 && name[p - cut]) {
+            *p = upc(name[p - cut]);
+            ++p;
+        }
         *p++ = '~';
         if (k > 9) *p++ = (char)('0' + k / 10);
         *p++ = (char)('0' + k % 10);
@@ -54,15 +68,18 @@ void SampleLib::sortCategories(int from) {
     uint8_t now[kMaxSampleCats];   // where each has gone
     for (int i = 0; i < kMaxSampleCats; ++i) now[i] = (uint8_t)i;
     int end = catCount;
-    for (int i = from; inMore_ && i < end; ++i) if (!strcmp(cats[i], "MORE")) end = i;
+    for (int i = from; inMore_ && i < end; ++i)
+        if (!strcmp(cats[i], "MORE")) end = i;
     if (from < 1) from = 1;
     for (int i = from; i < end; ++i) {
         int least = i;
-        for (int k = i + 1; k < end; ++k) if (strcmp(cats[k], cats[least]) < 0) least = k;
+        for (int k = i + 1; k < end; ++k)
+            if (strcmp(cats[k], cats[least]) < 0) least = k;
         if (least == i) continue;
         std::swap(cats[i], cats[least]);
         std::swap(whole_[i], whole_[least]);
-        for (int k = 0; k < kMaxSampleCats; ++k) now[k] = now[k] == i ? (uint8_t)least : now[k] == least ? (uint8_t)i : now[k];
+        for (int k = 0; k < kMaxSampleCats; ++k)
+            now[k] = now[k] == i ? (uint8_t)least : now[k] == least ? (uint8_t)i : now[k];
     }
     for (int i = 0; i < count; ++i) items[i].cat = now[items[i].cat];
     foundOf_ = -1;
@@ -77,7 +94,11 @@ void SampleLib::keyOf(int i, char* out, int size) const {
     out[0] = 0;
     if (i < 0 || i >= count) return;
     const SampleItem& it = items[i];
-    if (it.path) { strncpy(out, it.path, (size_t)size - 1); out[size - 1] = 0; return; }
+    if (it.path) {
+        strncpy(out, it.path, (size_t)size - 1);
+        out[size - 1] = 0;
+        return;
+    }
     out[0] = '@';
     strncpy(out + 1, it.name, (size_t)size - 2);
     out[size - 1] = 0;
@@ -104,7 +125,8 @@ int SampleLib::find(const char* key) const {
         return -1;
     }
     if (key[0] == '@') {   // built in, by name
-        for (int i = 0; i < count; ++i) if (!items[i].path && strcmp(items[i].name, key + 1) == 0) return i;
+        for (int i = 0; i < count; ++i)
+            if (!items[i].path && strcmp(items[i].name, key + 1) == 0) return i;
         return -1;
     }
     if (const int i = whole(key); i >= 0) return i;
@@ -114,7 +136,10 @@ int SampleLib::find(const char* key) const {
         const char* a = items[i].path;
         if (!a) continue;
         const char* b = key;
-        while (*a && lower(*a) == lower(*b)) { ++a; ++b; }
+        while (*a && lower(*a) == lower(*b)) {
+            ++a;
+            ++b;
+        }
         if (!*a && !*b) return i;
     }
     return -1;
@@ -123,12 +148,19 @@ int SampleLib::find(const char* key) const {
 void SampleLib::nameOf(const char* file, char (&out)[kSampleNameLen]) {
     constexpr int kHead = 8, kTail = 8;   // together what a knob's cell shows
     const int n = (int)strlen(file) - 4;
-    if (n < kSampleNameLen) { memcpy(out, file, (size_t)n); out[n] = 0; return; }
+    if (n < kSampleNameLen) {
+        memcpy(out, file, (size_t)n);
+        out[n] = 0;
+        return;
+    }
     memcpy(out, file, kHead);
     out[kHead] = '~';
     const char* end = file + n - kTail;
     int k = kTail;
-    while (*end == ' ' && k > 1) { ++end; --k; }
+    while (*end == ' ' && k > 1) {
+        ++end;
+        --k;
+    }
     memcpy(out + kHead + 1, end, (size_t)k);
     out[kHead + 1 + k] = 0;
 }
@@ -146,7 +178,9 @@ int SampleLib::whole(const char* key) const {
         if (c < 0) lo = mid + 1;
         else hi = mid - 1;
     }
-    for (int i = run; i < count; ++i) if (items[i].path && strcmp(items[i].path, key) == 0) return i;   // added since the start
+    // added since the start
+    for (int i = run; i < count; ++i)
+        if (items[i].path && strcmp(items[i].path, key) == 0) return i;
     return -1;
 }
 
@@ -182,12 +216,14 @@ int SampleLib::catFirst(int c) const { return c == 0 ? (count ? 0 : -1) : cat(c)
 int SampleLib::catNext(int i, int dir) const {
     const int c = items[i].cat;
     if (i == (dir > 0 ? cat(c).last : cat(c).first)) return -1;
-    for (int k = i + dir; k >= 0 && k < count; k += dir) if (items[k].cat == c) return k;
+    for (int k = i + dir; k >= 0 && k < count; k += dir)
+        if (items[k].cat == c) return k;
     return -1;
 }
 
 int SampleLib::catStep(int c, int dir, bool all) const {
-    for (int k = c + dir; k >= (all ? 0 : 1) && k < catCount; k += dir) if (k == 0 || catFirst(k) >= 0) return k;
+    for (int k = c + dir; k >= (all ? 0 : 1) && k < catCount; k += dir)
+        if (k == 0 || catFirst(k) >= 0) return k;
     return c;
 }
 
@@ -235,15 +271,21 @@ struct Gen {
         return (seed / 4294967296.0) * 2.0 - 1.0;
     }
 
-    struct St { double p = 0, l = 0, y = 0; };
+    struct St {
+        double p = 0, l = 0, y = 0;
+    };
     // float: no double libm in the link; the wrap keeps the argument small
     static double sine(double cycles) { return sinf((float)(6.283185307179586 * (cycles - floor(cycles)))); }
-    static double hp(St& st, double x, double a) { st.l = st.l * a + x * (1 - a); return x - st.l; }
+    static double hp(St& st, double x, double a) {
+        st.l = st.l * a + x * (1 - a);
+        return x - st.l;
+    }
 
     // `peak`: the loudest the formula gets. After a change testFactoryLevels (test_app.cpp) says the new one.
     template <class Fn>
     void add(const char* name, const char* cat, double len, float peak, Fn fn) {
-        make(name, cat, len, peak, &fn, [](void* f, double t, St& st) -> double { return (*static_cast<Fn*>(f))(t, st); });
+        make(name, cat, len, peak, &fn,
+             [](void* f, double t, St& st) -> double { return (*static_cast<Fn*>(f))(t, st); });
     }
     // one loop a sample costs 2 KB of flash
     void make(const char* name, const char* cat, double len, float peak, void* of, double (*at)(void*, double, St&)) {
@@ -272,7 +314,7 @@ struct Gen {
     }
 };
 
-}  // namespace
+}   // namespace
 
 void buildFactorySamples(SampleLib& lib, int16_t* storage, size_t capacity) {
     Gen g{lib, storage, capacity};
@@ -281,22 +323,44 @@ void buildFactorySamples(SampleLib& lib, int16_t* storage, size_t capacity) {
     for (const char* c : kCats) lib.addCategory(c);
     const double SR = kFactoryRate;
     using St = Gen::St;
-    g.add("Kick 808", "KICK", 0.7, 1.10539234f, [&](double t, St& s) { s.p += (45 + 120 * expf(-t * 28)) / SR; return Gen::sine(s.p) * expf(-t * 4.5) + g.rnd() * expf(-t * 500) * 0.25; });
-    g.add("Kick Punch", "KICK", 0.35, 0.912103415f, [&](double t, St& s) { s.p += (60 + 200 * expf(-t * 45)) / SR; return (1.0f - 2.0f / (expf(3.2 * Gen::sine(s.p)) + 1.0f)) * expf(-t * 11); });   // tanh(1.6 x): the library's is 0.9 KB
-    g.add("Snare Crack", "SNARE", 0.4, 1.42671251f, [&](double t, St& s) { s.p += (185 + 60 * expf(-t * 40)) / SR; return Gen::sine(s.p) * expf(-t * 22) * 0.7 + Gen::hp(s, g.rnd(), 0.6) * expf(-t * 16); });
+    g.add("Kick 808", "KICK", 0.7, 1.10539234f, [&](double t, St& s) {
+        s.p += (45 + 120 * expf(-t * 28)) / SR;
+        return Gen::sine(s.p) * expf(-t * 4.5) + g.rnd() * expf(-t * 500) * 0.25;
+    });
+    // tanh(1.6 x): the library's is 0.9 KB
+    g.add("Kick Punch", "KICK", 0.35, 0.912103415f, [&](double t, St& s) {
+        s.p += (60 + 200 * expf(-t * 45)) / SR;
+        return (1.0f - 2.0f / (expf(3.2 * Gen::sine(s.p)) + 1.0f)) * expf(-t * 11);
+    });
+    g.add("Snare Crack", "SNARE", 0.4, 1.42671251f, [&](double t, St& s) {
+        s.p += (185 + 60 * expf(-t * 40)) / SR;
+        return Gen::sine(s.p) * expf(-t * 22) * 0.7 + Gen::hp(s, g.rnd(), 0.6) * expf(-t * 16);
+    });
     g.add("Clap Wide", "SNARE", 0.4, 0.862300217f, [&](double t, St& s) {
         double e = 0;
         constexpr int kSlaps = 3;
-        for (int k = 0; k < kSlaps; ++k) { const double u = t - k * 0.011; if (u > 0) e += expf(-u * 160); }
+        for (int k = 0; k < kSlaps; ++k) {
+            const double u = t - k * 0.011;
+            if (u > 0) e += expf(-u * 160);
+        }
         const double tail = t - 0.033 > 0 ? t - 0.033 : 0;
         return Gen::hp(s, g.rnd(), 0.55) * (e * 0.6 + expf(-tail * 22) * (t > 0.033 ? 1 : 0));
     });
-    g.add("Rim Shot", "PERC", 0.12, 0.9545753f, [&](double t, St&) { return Gen::sine(1750 * t) * expf(-t * 180) * 0.6 + g.rnd() * expf(-t * 300) * 0.5; });
-    g.add("Hat Closed", "HAT", 0.1, 0.917208254f, [&](double t, St& s) { return Gen::hp(s, g.rnd(), 0.9) * expf(-t * 70); });
-    g.add("Hat Open", "HAT", 0.4, 1.0900954f, [&](double t, St& s) { return Gen::hp(s, g.rnd(), 0.9) * expf(-t * 10); });
+    g.add("Rim Shot", "PERC", 0.12, 0.9545753f,
+          [&](double t, St&) { return Gen::sine(1750 * t) * expf(-t * 180) * 0.6 + g.rnd() * expf(-t * 300) * 0.5; });
+    g.add("Hat Closed", "HAT", 0.1, 0.917208254f,
+          [&](double t, St& s) { return Gen::hp(s, g.rnd(), 0.9) * expf(-t * 70); });
+    g.add("Hat Open", "HAT", 0.4, 1.0900954f,
+          [&](double t, St& s) { return Gen::hp(s, g.rnd(), 0.9) * expf(-t * 10); });
     g.add("Crash", "HAT", 1.4, 1.09956169f, [&](double t, St& s) { return Gen::hp(s, g.rnd(), 0.85) * expf(-t * 3); });
-    g.add("Conga", "PERC", 0.3, 0.991776109f, [&](double t, St& s) { s.p += (330 + 80 * expf(-t * 40)) / SR; return Gen::sine(s.p) * expf(-t * 14); });
-    g.add("Tom Low", "PERC", 0.5, 0.990834057f, [&](double t, St& s) { s.p += (118 + 70 * expf(-t * 30)) / SR; return Gen::sine(s.p) * expf(-t * 7); });
+    g.add("Conga", "PERC", 0.3, 0.991776109f, [&](double t, St& s) {
+        s.p += (330 + 80 * expf(-t * 40)) / SR;
+        return Gen::sine(s.p) * expf(-t * 14);
+    });
+    g.add("Tom Low", "PERC", 0.5, 0.990834057f, [&](double t, St& s) {
+        s.p += (118 + 70 * expf(-t * 30)) / SR;
+        return Gen::sine(s.p) * expf(-t * 7);
+    });
     g.add("Bass Stab", "BASS", 0.7, 0.967715323f, [&](double t, St& s) {
         const double ph = fmod(55 * t, 1.0), x = 2 * ph - 1;
         s.y += (x - s.y) * (0.02 + 0.3 * expf(-t * 9));
@@ -309,11 +373,10 @@ void buildFactorySamples(SampleLib& lib, int16_t* storage, size_t capacity) {
     });
 }
 
-
-
 static bool sameWord(const char* a, size_t na, const char* b) {   // capitals not counted
     size_t i = 0;
-    for (; i < na && b[i]; ++i) if (upc(a[i]) != upc(b[i])) return false;
+    for (; i < na && b[i]; ++i)
+        if (upc(a[i]) != upc(b[i])) return false;
     return i == na && !b[i];
 }
 
@@ -321,10 +384,14 @@ static uint8_t roleOfWord(const char* w, size_t n) {
     for (int i = 1; i < kRoleCount; ++i)
         if (isSoundRole((uint8_t)i) && sameWord(w, n, kRoles[i].name)) return (uint8_t)i;
     // as sample_prep.py files them
-    static const struct { const char* word; Role role; } kAlias[] = {
-        {"HIHAT", Role::Hat}, {"HH", Role::Hat}, {"CLAP", Role::Snare}, {"RIM", Role::Snare}, {"CYMBAL", Role::Ride},
-        {"CRASH", Role::Ride}, {"SUB", Role::Bass}, {"KEYS", Role::Chord}, {"STAB", Role::Chord}};
-    for (const auto& a : kAlias) if (sameWord(w, n, a.word)) return (uint8_t)a.role;
+    static const struct {
+        const char* word;
+        Role role;
+    } kAlias[] = {{"HIHAT", Role::Hat}, {"HH", Role::Hat},      {"CLAP", Role::Snare},
+                  {"RIM", Role::Snare}, {"CYMBAL", Role::Ride}, {"CRASH", Role::Ride},
+                  {"SUB", Role::Bass},  {"KEYS", Role::Chord},  {"STAB", Role::Chord}};
+    for (const auto& a : kAlias)
+        if (sameWord(w, n, a.word)) return (uint8_t)a.role;
     return 0;
 }
 
@@ -339,7 +406,8 @@ uint8_t SampleLib::roleOfFolder(const char* folder) {
     return n > 1 && upc(w[n - 1]) == 'S' ? roleOfWord(w, n - 1) : 0;   // KICKS, Hats
 }
 
-constexpr int kTagFields = 8, kTagRoot = 2, kTagLevel = 6, kTagWhole = 7;   // name, role, root, (rms, bpm, seconds: not read), level, WHOLE
+// name, role, root, (rms, bpm, seconds: not read), level, WHOLE
+constexpr int kTagFields = 8, kTagRoot = 2, kTagLevel = 6, kTagWhole = 7;
 
 // "-3.5" as half dBs
 static int8_t halfDbs(const char* s, size_t n) {
@@ -366,7 +434,10 @@ int SampleLib::applyTags(int first, int end, const char* text, size_t n, size_t*
         for (size_t i = at; i <= eol && k < kTagFields; ++i) {
             if (i == eol || text[i] == '\t' || text[i] == '\r') {
                 len[k] = (size_t)(text + i - f[k]);
-                if (i == eol || text[i] == '\r') { ++k; break; }
+                if (i == eol || text[i] == '\r') {
+                    ++k;
+                    break;
+                }
                 if (++k < kTagFields) f[k] = text + i + 1;
             }
         }
@@ -382,7 +453,8 @@ int SampleLib::applyTags(int first, int end, const char* text, size_t n, size_t*
         if (hit < 0) continue;
         items[hit].role = roleOfWord(f[1], len[1]);   // BREAK, VOX: none
         int root = 0;
-        for (size_t i = 0; i < len[kTagRoot] && root < 128 && f[kTagRoot][i] >= '0' && f[kTagRoot][i] <= '9'; ++i) root = root * 10 + (f[kTagRoot][i] - '0');
+        for (size_t i = 0; i < len[kTagRoot] && root < 128 && f[kTagRoot][i] >= '0' && f[kTagRoot][i] <= '9'; ++i)
+            root = root * 10 + (f[kTagRoot][i] - '0');
         items[hit].root = (uint8_t)(root > 0 && root < 128 ? root : 0);
         items[hit].level = halfDbs(f[kTagLevel], len[kTagLevel]);
         items[hit].chord = k > kTagWhole && sameWord(f[kTagWhole], len[kTagWhole], "WHOLE");
@@ -392,4 +464,4 @@ int SampleLib::applyTags(int first, int end, const char* text, size_t n, size_t*
     return tagged;
 }
 
-}  // namespace app
+}   // namespace app

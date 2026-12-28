@@ -8,19 +8,14 @@ constexpr int kReturn = kFxParams - 1, kModes = 0, kTime = 1;   // DELAY's MODE 
 // From mild to wild; rows may move: a song stores the values, never a preset's place.
 // MODE TIME FEEDBACK TONE SPREAD MOD HPF - MODEL CHARACTER
 constexpr FxPreset kDelays[] = {
-    {"SHADOW", {3, 88, 33, 64, 51, 13, 75, 127, 0, 51}},
-    {"SEESAW", {2, 88, 60, 92, 127, 6, 82, 127, 1, 127}},
-    {"REEL", {1, 88, 74, 72, 64, 32, 65, 127, 2, 83}},
-    {"REWIND", {1, 88, 40, 96, 102, 13, 75, 127, 4, 89}},
-    {"TIN", {4, 88, 80, 99, 76, 0, 104, 127, 3, 95}},
-    {"STAIRS", {3, 88, 87, 102, 102, 6, 88, 127, 5, 127}},
+    {"SHADOW", {3, 88, 33, 64, 51, 13, 75, 127, 0, 51}}, {"SEESAW", {2, 88, 60, 92, 127, 6, 82, 127, 1, 127}},
+    {"REEL", {1, 88, 74, 72, 64, 32, 65, 127, 2, 83}},   {"REWIND", {1, 88, 40, 96, 102, 13, 75, 127, 4, 89}},
+    {"TIN", {4, 88, 80, 99, 76, 0, 104, 127, 3, 95}},    {"STAIRS", {3, 88, 87, 102, 102, 6, 88, 127, 5, 127}},
 };
 // SIZE DECAY DAMP PRE-DLY WIDTH MOD LOW-CUT - MODEL CHARACTER
 constexpr FxPreset kReverbs[] = {
-    {"NOOK", {38, 28, 89, 0, 89, 13, 75, 127, 2, 76}},
-    {"COILS", {76, 77, 64, 6, 102, 0, 67, 127, 3, 76}},
-    {"STAGE", {76, 80, 95, 19, 127, 32, 82, 127, 1, 89}},
-    {"CHURCH", {114, 103, 69, 29, 127, 44, 75, 127, 0, 95}},
+    {"NOOK", {38, 28, 89, 0, 89, 13, 75, 127, 2, 76}},        {"COILS", {76, 77, 64, 6, 102, 0, 67, 127, 3, 76}},
+    {"STAGE", {76, 80, 95, 19, 127, 32, 82, 127, 1, 89}},     {"CHURCH", {114, 103, 69, 29, 127, 44, 75, 127, 0, 95}},
     {"AURORA", {108, 114, 101, 19, 127, 64, 94, 127, 4, 89}},
 };
 // RATE DEPTH DELAY FEEDBACK WIDTH TONE HPF
@@ -39,8 +34,10 @@ const FxPreset* rows(int view, int& n) {
     }
 }
 // A DELAY on a note length has no use for its free TIME.
-bool sets(int view, const FxPreset& p, int i) { return i != kReturn && !(view == FX_DELAY && i == kTime && p.v[kModes]); }
-}  // namespace
+bool sets(int view, const FxPreset& p, int i) {
+    return i != kReturn && !(view == FX_DELAY && i == kTime && p.v[kModes]);
+}
+}   // namespace
 
 int fxPresets(int view) {
     int n;
@@ -72,7 +69,8 @@ void setFxPreset(FxSettings& fx, int view, int i) {
     const FxPreset* const r = rows(view, n);
     if (i < 0 || i >= n) return;
     int16_t* const now = fxValues(fx, view, 0);
-    for (int k = 0; k < fxValueCount(view); ++k) if (sets(view, r[i], k)) now[k] = r[i].v[k];
+    for (int k = 0; k < fxValueCount(view); ++k)
+        if (sets(view, r[i], k)) now[k] = r[i].v[k];
 }
 
-}  // namespace app
+}   // namespace app

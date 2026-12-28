@@ -9,9 +9,9 @@ namespace app {
 class Random {
    public:
     virtual ~Random() {}
-    virtual uint32_t random() = 0;                       // uniform 32 bits
+    virtual uint32_t random() = 0;   // uniform 32 bits
 };
 
-}  // namespace app
+}   // namespace app
 
 #endif

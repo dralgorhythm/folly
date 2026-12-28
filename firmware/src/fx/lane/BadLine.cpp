@@ -5,11 +5,12 @@
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
-// BAD LINE: the song is cut into PIECEs and the sound into eight bands, and by luck a band's piece goes missing (LOSS) or the last one that came
-// through is stuck in its place (REPEAT). TOGETHER: how often all bands share one fate. SWIRL lets the upper bands swim, as a bad mp3 does.
+// BAD LINE: the song is cut into PIECEs and the sound into eight bands, and by luck a band's piece goes missing (LOSS)
+// or the last one that came through is stuck in its place (REPEAT). TOGETHER: how often all bands share one fate. SWIRL
+// lets the upper bands swim, as a bad mp3 does.
 //
-// A band is found by a band pass and taken away from the sound, so an open band costs nothing and nothing is late. The luck is a draw for each
-// piece of four bars, so a loop breaks the same way each time round.
+// A band is found by a band pass and taken away from the sound, so an open band costs nothing and nothing is late. The
+// luck is a draw for each piece of four bars, so a loop breaks the same way each time round.
 namespace fx {
 namespace lane {
 namespace {
@@ -34,34 +35,47 @@ const uint8_t kPages[1][cap::kPageKnobs] = {{LOSS, REPEAT, PIECE, TOGETHER, SWIR
 
 using badline::kBands;
 constexpr int kSteady = 4;
-constexpr float kLowest = 175.0f, kApart = 1.78f, kWide = 0.8f;   // Hz, the first band's middle; from one middle to the next; 1 / Q
+// Hz, the first band's middle; from one middle to the next; 1 / Q
+constexpr float kLowest = 175.0f, kApart = 1.78f, kWide = 0.8f;
 constexpr uint32_t kRing = 65536, kMask = kRing - 1;   // samples of the lane's middle
-constexpr int kFade = 256;                // samples a band takes to go or come. A piece starts so much early, so a hit on its line is whole
-constexpr int kStep = 4;                  // samples the way out takes at a time
+// samples a band takes to go or come. A piece starts so much early, so a hit on its line is whole
+constexpr int kFade = 256;
+constexpr int kStep = 4;   // samples the way out takes at a time
 constexpr int kMostRun = 64;
-constexpr int kHeld = 8;                  // pieces: the longest one is stuck
+constexpr int kHeld = 8;   // pieces: the longest one is stuck
 constexpr float kMostLost = 0.85f, kMostStuck = 0.9f;
 constexpr float kSwim = 0.03f;
-constexpr float kQuiet = 1e-4f, kNewSec = 0.25f;   // while the song stands still, a hit after so much silence starts the count again: it breaks the same way each time
+// while the song stands still, a hit after so much silence starts the count again: it breaks the same way each time
+constexpr float kQuiet = 1e-4f, kNewSec = 0.25f;
 
-using badline::OPEN; using badline::STUCK; using badline::LOST;
-struct Band { float a1, a2, g2, s1, s2, way, out, swim, swimTo; };   // the band pass (lean::Svf's); its way out, and how much of it that takes, 0 to 1
+using badline::OPEN;
+using badline::STUCK;
+using badline::LOST;
+// the band pass (lean::Svf's); its way out, and how much of it that takes, 0 to 1
+struct Band {
+    float a1, a2, g2, s1, s2, way, out, swim, swimTo;
+};
 struct State {
     Band band[kBands];
-    float sr, beatsEach, piece, pieceTo;  // beats a sample; beats
+    float sr, beatsEach, piece, pieceTo;   // beats a sample; beats
     float beat, free, expect;
     badline::Odds odds;
-    float swirl, tone, toneTo, level, levelTo, side, lp[3];   // two one-poles on the middle, one on what the sides differ by
-    uint32_t rec, mark, from;             // samples recorded; where this piece started; the stuck one
-    int32_t at, since, len, index, held, silent;   // samples into this piece, and since it was dealt; the stuck one's length; the piece's number; how many pieces it is stuck; samples of silence
+    // two one-poles on the middle, one on what the sides differ by
+    float swirl, tone, toneTo, level, levelTo, side, lp[3];
+    uint32_t rec, mark, from;   // samples recorded; where this piece started; the stuck one
+    // samples into this piece, and since it was dealt; the stuck one's length; the piece's number; how many pieces it
+    // is stuck; samples of silence
+    int32_t at, since, len, index, held, silent;
     int32_t swimIn;
     uint32_t swims;
     uint8_t fate[kBands];
-    bool playing, known, kept, set;       // known: `mark` holds; kept: there is a piece to be stuck on
+    bool playing, known, kept, set;   // known: `mark` holds; kept: there is a piece to be stuck on
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "BAD LINE's state");
 
-uint32_t draw(uint32_t luck, uint32_t piece, uint32_t what) { return core::mix32(core::mix32(luck * 0x9e3779b9u ^ piece) ^ what); }
+uint32_t draw(uint32_t luck, uint32_t piece, uint32_t what) {
+    return core::mix32(core::mix32(luck * 0x9e3779b9u ^ piece) ^ what);
+}
 float smooth(float x) { return x * x * (3.0f - 2.0f * x); }
 float unit(uint32_t r) { return (float)(r >> 8) * (1.0f / 16777216.0f); }
 
@@ -88,7 +102,8 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     State& s = *(State*)p;
     s.beatsEach = fmaxf(song.bpm, 20.0f) / (60.0f * s.sr);
     s.pieceTo = kPieceBeats[v[PIECE]];
-    while (s.pieceTo / s.beatsEach > (float)(kRing / 2 - 1024)) s.pieceTo *= 0.5f;   // a quarter under 84 BPM: an eighth, which is still in time
+    // a quarter under 84 BPM: an eighth, which is still in time
+    while (s.pieceTo / s.beatsEach > (float)(kRing / 2 - 1024)) s.pieceTo *= 0.5f;
     s.odds = badline::odds(v);
     s.swirl = (float)v[SWIRL] * 0.001f;
     s.toneTo = corner(real(v, TONE).x, s.sr);
@@ -107,17 +122,24 @@ DBOY_COLD void place(void* p, const Place& at) {
         if (off < -0.5f * kPlaceBeats) off += kPlaceBeats;
         if (!s.playing || fabsf(off) > 0.05f) s.known = s.kept = false;   // PLAY, or it has slept: what it knows is old
         s.beat = at.beat;
-    } else if (s.playing) { s.free = 0.0f; s.known = s.kept = false; }
+    } else if (s.playing) {
+        s.free = 0.0f;
+        s.known = s.kept = false;
+    }
     s.playing = at.playing;
 }
 
 DBOY_COLD void deal(State& s, int index, int into) {
-    if (!s.known) { s.swims = 0; s.swimIn = 0; }
+    if (!s.known) {
+        s.swims = 0;
+        s.swimIn = 0;
+    }
     bool any = false;
     for (const uint8_t f : s.fate) any = any || f == STUCK;
     const uint32_t start = s.rec - (uint32_t)into;
     const int length = (int)(start - s.mark);
-    if (!any || ++s.held >= kHeld || start - s.from + 2u * (uint32_t)length + kMostRun > kRing) {   // the piece that just ended is the next to be stuck on
+    // the piece that just ended is the next to be stuck on
+    if (!any || ++s.held >= kHeld || start - s.from + 2u * (uint32_t)length + kMostRun > kRing) {
         s.kept = s.known && length <= (int)(kRing / 2);
         s.from = s.mark;
         s.len = length;
@@ -143,11 +165,16 @@ DBOY_COLD void swim(State& s) {
     }
 }
 
-// Two bands at once: half the work of one after the other. `h` of each goes; where `q` is 1 the kept sound's band takes its place
-struct Take { Band* b; float h, dh, q; };
+// Two bands at once: half the work of one after the other. `h` of each goes; where `q` is 1 the kept sound's band takes
+// its place
+struct Take {
+    Band* b;
+    float h, dh, q;
+};
 template <bool kStuck>
 void take(const Take& a, const Take& b, float* y, const float* kept, int n) {
-    const float a1 = a.b->a1, a2 = a.b->a2, ga = a.b->g2, b1 = b.b->a1, b2 = b.b->a2, gb = b.b->g2, da = a.dh, db = b.dh, qa = a.q, qb = b.q;
+    const float a1 = a.b->a1, a2 = a.b->a2, ga = a.b->g2, b1 = b.b->a1, b2 = b.b->a2, gb = b.b->g2, da = a.dh,
+                db = b.dh, qa = a.q, qb = b.q;
     float s1 = a.b->s1, s2 = a.b->s2, t1 = b.b->s1, t2 = b.b->s2, ha = a.h, hb = b.h;
     const auto of = [](float in, float c1, float c2, float g2, float& z1, float& z2) {
         const float v = c1 * z1 + c2 * (in - z2);
@@ -167,8 +194,10 @@ void take(const Take& a, const Take& b, float* y, const float* kept, int n) {
             y[j] = x;
         }
     }
-    a.b->s1 = s1; a.b->s2 = s2;
-    b.b->s1 = t1; b.b->s2 = t2;
+    a.b->s1 = s1;
+    a.b->s2 = s2;
+    b.b->s1 = t1;
+    b.b->s2 = t2;
 }
 
 float process(void* p, void* line, const float* l, const float* r, float* ol, float* or_, int n) {
@@ -178,15 +207,20 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     float pk = 0.0f;
     for (int i = 0; i < n; i += 2) {
         const float a = 0.5f * (l[i] + r[i]), b = 0.5f * (l[i + 1] + r[i + 1]);
-        mid[i] = a; side[i] = a - r[i];
-        mid[i + 1] = b; side[i + 1] = b - r[i + 1];
+        mid[i] = a;
+        side[i] = a - r[i];
+        mid[i + 1] = b;
+        side[i + 1] = b - r[i + 1];
         if (!s.playing) pk += a * a + b * b;
         store2(ring + ((s.rec + (uint32_t)i) & kMask), {a, b});
     }
     pk *= 1.0f / (float)n;
     if (!s.playing) {
         s.silent = pk < kQuiet * kQuiet ? s.silent + n : 0;
-        if (pk >= kQuiet * kQuiet && s.free > 1e8f) { s.free = 0.0f; s.known = s.kept = false; }
+        if (pk >= kQuiet * kQuiet && s.free > 1e8f) {
+            s.free = 0.0f;
+            s.known = s.kept = false;
+        }
         if ((float)s.silent > kNewSec * s.sr) s.free = 2e8f;
         s.beat = s.free > 1e8f ? 0.0f : s.free;
         s.free += (float)n * s.beatsEach;
@@ -195,8 +229,13 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     float now = s.beat + (float)kFade * s.beatsEach;
     if (now >= kPlaceBeats) now -= kPlaceBeats;
     int index = (int)(now / s.piece);
-    if (index != s.index && s.piece != s.pieceTo) { s.piece = s.pieceTo; index = (int)(now / s.piece); s.index = -1; }
-    if (index != s.index || !s.known) deal(s, index, s.known ? (int)((now - (float)index * s.piece) / s.beatsEach) & ~1 : 0);
+    if (index != s.index && s.piece != s.pieceTo) {
+        s.piece = s.pieceTo;
+        index = (int)(now / s.piece);
+        s.index = -1;
+    }
+    if (index != s.index || !s.known)
+        deal(s, index, s.known ? (int)((now - (float)index * s.piece) / s.beatsEach) & ~1 : 0);
     s.expect = s.beat + (float)n * s.beatsEach;
     if (s.expect >= kPlaceBeats) s.expect -= kPlaceBeats;
     if ((s.swimIn -= n) <= 0) swim(s);
@@ -205,15 +244,24 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     for (const uint8_t f : s.fate) any = any || f == STUCK;
     if (any) {
         const uint32_t from = s.from + (uint32_t)s.at;
-        for (int i = 0; i < n; i += 2) { const Two t = load2(ring + ((from + (uint32_t)i) & kMask)); kept[i] = t.a; kept[i + 1] = t.b; }
-        const int left = (int)(((float)(index + 1) * s.piece - now) / s.beatsEach), ends = left < s.len - s.at ? left : s.len - s.at;
+        for (int i = 0; i < n; i += 2) {
+            const Two t = load2(ring + ((from + (uint32_t)i) & kMask));
+            kept[i] = t.a;
+            kept[i + 1] = t.b;
+        }
+        const int left = (int)(((float)(index + 1) * s.piece - now) / s.beatsEach),
+                  ends = left < s.len - s.at ? left : s.len - s.at;
         if (s.since < kFade || ends < n + kFade)
-            for (int i = 0; i < n; ++i) { const int in = s.since + i, to = ends - i; kept[i] *= smooth(lean::fclamp((float)(in < to ? in : to) * (1.0f / (float)kFade), 0.0f, 1.0f)); }
+            for (int i = 0; i < n; ++i) {
+                const int in = s.since + i, to = ends - i;
+                kept[i] *= smooth(lean::fclamp((float)(in < to ? in : to) * (1.0f / (float)kFade), 0.0f, 1.0f));
+            }
     }
     s.at += n;
     s.since += n;
 
-    const float most = (float)n * (1.0f / (float)kFade), swims = 0.25f * most, inv = 1.0f / (float)n, ease = (float)n * (1.0f / 512.0f);
+    const float most = (float)n * (1.0f / (float)kFade), swims = 0.25f * most, inv = 1.0f / (float)n,
+                ease = (float)n * (1.0f / 512.0f);
     float open = 0.0f;
     Band none = {};
     Take two[2];
@@ -233,11 +281,17 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
             b.out = b.swim + smooth(b.way) * (1.0f - b.swim);
         }
         open += 1.0f - b.out;
-        if (was == 0.0f && b.out == 0.0f) { b.s1 = b.s2 = 0.0f; continue; }
+        if (was == 0.0f && b.out == 0.0f) {
+            b.s1 = b.s2 = 0.0f;
+            continue;
+        }
         two[have++] = {&b, kWide * was, kWide * (b.out - was) * inv, f == STUCK ? 1.0f : 0.0f};
         if (have == 2) both();
     }
-    if (have) { two[1] = {&none, 0.0f, 0.0f, 0.0f}; both(); }
+    if (have) {
+        two[1] = {&none, 0.0f, 0.0f, 0.0f};
+        both();
+    }
 
     const float width0 = s.side, level0 = s.level;
     s.side = open * (1.0f / (float)kBands);
@@ -250,7 +304,9 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     float w = width0, g = level0, t = tone0, out = 0.0f;
     float a = s.lp[0], b = s.lp[1], c = s.lp[2];
     for (int i = 0; i < n; i += kStep) {
-        w += (float)kStep * dw; g += (float)kStep * dg; t += (float)kStep * dt;
+        w += (float)kStep * dw;
+        g += (float)kStep * dg;
+        t += (float)kStep * dt;
         const float gw = g * w;
 #pragma GCC unroll 8
         for (int k = i; k < i + kStep; ++k) {
@@ -262,7 +318,9 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
         }
         out = fmaxf(out, fabsf(b) + fabsf(c));
     }
-    s.lp[0] = a; s.lp[1] = b; s.lp[2] = c;
+    s.lp[0] = a;
+    s.lp[1] = b;
+    s.lp[2] = c;
     s.rec += (uint32_t)n;
     return out + 0.0f * (mid[0] + mid[n - 1] + s.lp[1]);   // lets NaN through
 }
@@ -285,26 +343,48 @@ const Preset kPresets[] = {
     {"BREAKING UP", {1000, 0, 700, 600, 1, 500, 600, 780, 13}},
 };
 
-}  // namespace
+}   // namespace
 
 DBOY_COLD badline::Odds badline::odds(const int16_t* v) {
-    return {(float)v[LOSS] * 0.001f * kMostLost, (float)v[REPEAT] * 0.001f * kMostStuck, (float)v[TOGETHER] * 0.001f, (uint32_t)v[LUCK]};
+    return {(float)v[LOSS] * 0.001f * kMostLost, (float)v[REPEAT] * 0.001f * kMostStuck, (float)v[TOGETHER] * 0.001f,
+            (uint32_t)v[LUCK]};
 }
 
 DBOY_COLD badline::Fate badline::dealt(const Odds& o, int piece, int band) {
     const uint32_t own = draw(o.luck, (uint32_t)piece, (uint32_t)band);
-    const uint32_t r = unit(core::nth(own, 3)) < o.together ? draw(o.luck, (uint32_t)piece, 99u) : own;   // the draw's own numbers, and no band's
+    // the draw's own numbers, and no band's
+    const uint32_t r = unit(core::nth(own, 3)) < o.together ? draw(o.luck, (uint32_t)piece, 99u) : own;
     if (unit(core::nth(r, 1)) < o.loss) return LOST;
     return unit(core::nth(r, 2)) < o.stuck ? STUCK : OPEN;
 }
 
 extern const EffectDesc kBadLine;
-constexpr EffectDesc kBadLine = {
-    core::unit::LaneBadLine, "BAD LINE", kDefs, kParams, kPages, 1, Mix::Blend, sizeof(State), kRing * sizeof(Half), 1.6f,
-    {{LOSS, 1000}, {REPEAT, 1000}, {SWIRL, 1000}, {TONE, 1000}},
-    start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
-    false, nullptr, nullptr, nullptr, nullptr, real, place, level};
+constexpr EffectDesc kBadLine = {core::unit::LaneBadLine,
+                                 "BAD LINE",
+                                 kDefs,
+                                 kParams,
+                                 kPages,
+                                 1,
+                                 Mix::Blend,
+                                 sizeof(State),
+                                 kRing * sizeof(Half),
+                                 1.6f,
+                                 {{LOSS, 1000}, {REPEAT, 1000}, {SWIRL, 1000}, {TONE, 1000}},
+                                 start,
+                                 set,
+                                 process,
+                                 cost,
+                                 kPresets,
+                                 sizeof(kPresets) / sizeof(kPresets[0]),
+                                 false,
+                                 nullptr,
+                                 nullptr,
+                                 nullptr,
+                                 nullptr,
+                                 real,
+                                 place,
+                                 level};
 static_assert(fitsCaps(kBadLine), "BAD LINE fits its unit");
 
-}  // namespace lane
-}  // namespace fx
+}   // namespace lane
+}   // namespace fx

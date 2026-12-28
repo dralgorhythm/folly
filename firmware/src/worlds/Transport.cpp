@@ -8,7 +8,9 @@ namespace worlds {
 namespace transport {
 namespace {
 
-struct State { uint8_t unused; };
+struct State {
+    uint8_t unused;
+};
 
 void reset(void*, uint32_t, const uint8_t*) {}
 
@@ -21,12 +23,17 @@ void tick(void*, const WorldIn& in, WorldOut& out) {
 }   // namespace
 
 const WorldDesc kDesc = {
-    core::unit::Transport, "Transport",
+    core::unit::Transport,
+    "Transport",
     {{"ENERGY", 0}, {nullptr, 0}, {nullptr, 0}, {nullptr, 0}},
-    0, {},
+    0,
+    {},
     {"BAR", "BEAT", "ENERGY"},
     sizeof(State),
-    reset, tick, nullptr, nullptr,
+    reset,
+    tick,
+    nullptr,
+    nullptr,
 };
 
 }   // namespace transport

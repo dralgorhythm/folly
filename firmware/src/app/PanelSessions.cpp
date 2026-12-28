@@ -10,14 +10,16 @@ namespace app {
 
 static_assert(kSampleNameLen - 1 <= kToastNameMax, "a sample's toast shows all of its name (docs/SAMPLE_BROWSER.md)");
 
-
 Toast RecordSession::pace(uint32_t need, float give) {
     if (rec_.state == REC_TAKING) {
         set_.bars = waits_;   // it has its bars
         if (set_.need && need && fabsf((float)need - (float)set_.need) > give * (float)set_.need) recorder_.recStop();
         return Toast::None;
     }
-    if (rec_.state != REC_ARMED) { set_.need = need; return Toast::None; }
+    if (rec_.state != REC_ARMED) {
+        set_.need = need;
+        return Toast::None;
+    }
     if (need || waits_ != set_.bars) set_.need = set_.bars ? need : 0;   // stopped, it waits for PLAY
     if (waits_ == set_.bars) return Toast::None;
     refresh();
@@ -29,14 +31,25 @@ Toast RecordSession::pace(uint32_t need, float give) {
 
 Toast RecordSession::key(int sampleCount) {
     recorder_.recStatus(rec_);
-    if (rec_.state == REC_ARMED) { recorder_.recStop(); return Toast::RecDisarmed; }
-    if (rec_.state == REC_TAKING) { recorder_.recStop(); return Toast::None; }
-    if (rec_.state == REC_DONE) {   // AUTO STOP may have ended it unnoticed: the press meant to stop it must not lose it
-        if (!dropAsked_) { dropAsked_ = true; return Toast::RecAgainDrops; }
+    if (rec_.state == REC_ARMED) {
+        recorder_.recStop();
+        return Toast::RecDisarmed;
+    }
+    if (rec_.state == REC_TAKING) {
+        recorder_.recStop();
+        return Toast::None;
+    }
+    // AUTO STOP may have ended it unnoticed: the press meant to stop it must not lose it
+    if (rec_.state == REC_DONE) {
+        if (!dropAsked_) {
+            dropAsked_ = true;
+            return Toast::RecAgainDrops;
+        }
         recorder_.recDiscard();
     }
     dropAsked_ = false;
-    if (sampleCount >= kMaxSamples) return Toast::SampleListFull;   // at REC, not at OK: a take that can't be kept is not recorded at all
+    // at REC, not at OK: a take that can't be kept is not recorded at all
+    if (sampleCount >= kMaxSamples) return Toast::SampleListFull;
     waits_ = set_.bars;
     if (!recorder_.recStart(set_)) {
         if (set_.need && kRecBars[set_.bars] > 1) return Toast::NoRoomForBars;
@@ -65,7 +78,9 @@ bool RecordSession::poll(uint32_t now, Toast& msg) {
     level_ = rec_.peak > level_ ? rec_.peak : level_ * 0.8f;
     if (rec_.state != seen_) {
         if (rec_.state == REC_TAKING && seen_ == REC_ARMED) msg = Toast::Recording;
-        if (rec_.state == REC_DONE) msg = rec_.clipped ? Toast::TakeClipped : set_.need && !rec_.bars ? Toast::TakeOffBars : Toast::None;   // the screen says TAKE DONE
+        // the screen says TAKE DONE
+        if (rec_.state == REC_DONE)
+            msg = rec_.clipped ? Toast::TakeClipped : set_.need && !rec_.bars ? Toast::TakeOffBars : Toast::None;
         seen_ = rec_.state;
     }
     return true;
@@ -75,11 +90,12 @@ SampleBrowser::Turn SampleBrowser::turn(const Pick& p, int dir) {
     Turn t;
     if (!lib_.count) return t;
     const int now = p.own;
-    if (now < 0 && dir < 0) return t;                                  // LANE is the step knob's left stop
+    if (now < 0 && dir < 0) return t;   // LANE is the step knob's left stop
     if (now < 0 || moved(p)) return put(shown(p));
     const int to = lib_.catNext(now, dir);
     if (to >= 0) return put(to);
-    if (p.step >= 0 && dir < 0) return put(-1);                        // past the folder's first: the step goes back to the lane's sample
+    // past the folder's first: the step goes back to the lane's sample
+    if (p.step >= 0 && dir < 0) return put(-1);
     t.kind = Turn::Say;
     t.msg = ToastMsg{dir > 0 ? Toast::LastIn : Toast::FirstIn, 0, 0, lib_.cats[lib_.items[now].cat]};
     return t;
@@ -127,7 +143,9 @@ ExportSession::Pump ExportSession::pump() {
     running_ = false;
     if (status_.result == EXPORT_DONE && status_.missing) setNote(ToastMsg{Toast::ExportMissing, status_.missing});
     else if (status_.result == EXPORT_DONE) {
-        const Toast saved = status_.kind == EXPORT_MIDI ? Toast::MidiSaved : status_.kind == EXPORT_STEMS ? Toast::StemsSaved : Toast::SongSaved;
+        const Toast saved = status_.kind == EXPORT_MIDI ? Toast::MidiSaved
+            : status_.kind == EXPORT_STEMS              ? Toast::StemsSaved
+                                                        : Toast::SongSaved;
         setNote(ToastMsg{saved, 0, 0, exporter_.exportWhere()});
     } else if (status_.result == EXPORT_STOPPED) {
         setNote(ToastMsg{Toast::ExportStopped});
@@ -138,5 +156,4 @@ ExportSession::Pump ExportSession::pump() {
     return Pump::Finished;
 }
 
-
-}  // namespace app
+}   // namespace app

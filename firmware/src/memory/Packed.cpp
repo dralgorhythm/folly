@@ -6,9 +6,11 @@
 #include "memory/PackedForm.h"
 #include "memory/SdramHeap.h"
 
-// The linker's: where it is unpacked to (the code for ITCM first, then the tables for RAM_D1), where those two go, and the end of the image, where tools/pack_image.py puts the packed form.
+// The linker's: where it is unpacked to (the code for ITCM first, then the tables for RAM_D1), where those two go, and
+// the end of the image, where tools/pack_image.py puts the packed form.
 extern "C" uint8_t _siitcm[], _epacked[], _copied_on[], _packed_code[], _sdata[], _edata[];
-extern "C" uint32_t _sitcm[], _eitcm[], _stables[], _etables[], _sd1code[], _ed1code[], _sd2code[], _ed2code[], _sd3code[], _ed3code[];
+extern "C" uint32_t _sitcm[], _eitcm[], _stables[], _etables[], _sd1code[], _ed1code[], _sd2code[], _ed2code[],
+    _sd3code[], _ed3code[];
 extern "C" const uint8_t _sidata[];
 extern "C" void (*_slate[])(), (*_elate[])();
 
@@ -18,7 +20,8 @@ void unpack() {
     const uint8_t* const form = _sidata + (_edata - _sdata);
     const uint32_t bytes = (uint32_t)(_epacked - _siitcm);
     const uint32_t code = (uint32_t)(uintptr_t)_packed_code;
-    // What it learns, 57 KB, lies in ITCM: nothing runs there yet, and the D-cache could not hold it beside what is copied. 96 KB more lie in RAM_D1, where the instrument is made only when this is done.
+    // What it learns, 57 KB, lies in ITCM: nothing runs there yet, and the D-cache could not hold it beside what is
+    // copied. 96 KB more lie in RAM_D1, where the instrument is made only when this is done.
     static_assert(sizeof(packed::Model) <= 64 * 1024 - 0x100, "ITCMRAM in the linker script");
     packed::Second& second = *(packed::Second*)lent();
     void* const first = _sitcm;
@@ -41,4 +44,4 @@ void makeLate() {
 
 size_t packedGiven() { return (size_t)_copied_on / kGivenStep * kGivenStep; }
 
-}  // namespace memory
+}   // namespace memory

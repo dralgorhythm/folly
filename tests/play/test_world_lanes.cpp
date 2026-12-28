@@ -1,4 +1,5 @@
-// Worlds driving lanes: the sequencer's side of worlds/World.h, held to properties; the hits byte for byte are scripts/worlds-*.play's.
+// Worlds driving lanes: the sequencer's side of worlds/World.h, held to properties; the hits byte for byte are
+// scripts/worlds-*.play's.
 #include <stdio.h>
 #include <string.h>
 
@@ -17,7 +18,15 @@
 namespace {
 
 int fails = 0;
-#define CHECK(c, ...) do { if (!(c)) { ++fails; printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); printf(__VA_ARGS__); printf("\n"); } } while (0)
+#define CHECK(c, ...) \
+    do { \
+        if (!(c)) { \
+            ++fails; \
+            printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); \
+            printf(__VA_ARGS__); \
+            printf("\n"); \
+        } \
+    } while (0)
 
 constexpr uint32_t kRate = 44100;
 constexpr int kBar = core::kTicksPerBar;
@@ -26,7 +35,9 @@ struct Hit {
     uint32_t tick;
     int lane, vel, rank;
     bool operator==(const Hit& o) const { return tick == o.tick && lane == o.lane && vel == o.vel && rank == o.rank; }
-    bool operator<(const Hit& o) const { return std::tie(tick, lane, vel, rank) < std::tie(o.tick, o.lane, o.vel, o.rank); }
+    bool operator<(const Hit& o) const {
+        return std::tie(tick, lane, vel, rank) < std::tie(o.tick, o.lane, o.vel, o.rank);
+    }
 };
 
 struct Sink : app::NoteSink {
@@ -59,23 +70,34 @@ struct Run {
         seq->setSampleRate(kRate);
         seq->setProbe(Sink::probe, &sink);
     }
-    ~Run() { delete seq; delete pj; }
-    template <class F> void play(int bars, int block, F each) {
+    ~Run() {
+        delete seq;
+        delete pj;
+    }
+    template <class F>
+    void play(int bars, int block, F each) {
         tp.playing = 1;
         tp.playGen = tp.playGen + 1;
         const uint64_t frames = (uint64_t)bars * 16 * kRate * 60 / pj->bpm / 4;
-        for (uint64_t f = 0; f < frames; f += block) { each(*this); seq->process(block, (uint32_t)(f * 1000 / kRate)); }
+        for (uint64_t f = 0; f < frames; f += block) {
+            each(*this);
+            seq->process(block, (uint32_t)(f * 1000 / kRate));
+        }
         for (int l = 0; l < app::kLanes; ++l) ghostAtEnd.push_back(seq->ghostSteps(l));
     }
-    void play(int bars, int block = 32) { play(bars, block, [](Run&) {}); }
+    void play(int bars, int block = 32) {
+        play(bars, block, [](Run&) {});
+    }
     std::vector<int> pitches(int l) const {
         std::vector<int> v;
-        for (size_t k = 0; k < sink.hits.size(); ++k) if (sink.hits[k].lane == l) v.push_back(sink.pitch[k]);
+        for (size_t k = 0; k < sink.hits.size(); ++k)
+            if (sink.hits[k].lane == l) v.push_back(sink.pitch[k]);
         return v;
     }
     std::vector<Hit> lane(int l) const {
         std::vector<Hit> v;
-        for (const Hit& h : sink.hits) if (h.lane == l) v.push_back(h);
+        for (const Hit& h : sink.hits)
+            if (h.lane == l) v.push_back(h);
         return v;
     }
 };
@@ -89,7 +111,8 @@ std::vector<worlds::TimedHit> worldHits(const app::WorldSetup& ws, int ch, uint3
     worlds::TimedHit h[cap::kWorldChannels * cap::kHitsPerChannelPerStep];
     for (uint32_t t = 0; t < ticks; ++t) {
         const int n = worlds::merge(h, worlds::tick(s, t, h, (int)(sizeof h / sizeof h[0])));
-        for (int k = 0; k < n; ++k) if (h[k].channel == ch) v.push_back(h[k]);
+        for (int k = 0; k < n; ++k)
+            if (h[k].channel == ch) v.push_back(h[k]);
     }
     return v;
 }
@@ -107,29 +130,46 @@ void testTapsAndCombine() {
     r.play(bars);
     const app::Ground& g = r.pj->grounds[0];
     const uint32_t played = r.sink.hits.empty() ? 0 : r.sink.hits.back().tick + 1;
-    auto inRun = [&](const std::vector<worlds::TimedHit>& w) { std::vector<worlds::TimedHit> v; for (auto& h : w) if (h.tick < played) v.push_back(h); return v; };
+    auto inRun = [&](const std::vector<worlds::TimedHit>& w) {
+        std::vector<worlds::TimedHit> v;
+        for (auto& h : w)
+            if (h.tick < played) v.push_back(h);
+        return v;
+    };
     for (int l = 0; l < 4; ++l) {
         const auto want = inRun(worldHits(g.worlds[0], l, bars * kBar));
         const auto have = r.lane(l);
-        CHECK(have.size() == want.size() && !want.empty(), "lane %d: %zu hits, the world's channel has %zu", l, have.size(), want.size());
+        CHECK(have.size() == want.size() && !want.empty(), "lane %d: %zu hits, the world's channel has %zu", l,
+              have.size(), want.size());
         for (size_t k = 0; k < have.size() && k < want.size(); ++k)
-            CHECK(have[k].tick == want[k].tick && have[k].vel == want[k].vel && have[k].rank == want[k].rank, "lane %d hit %zu: tick %u vs %u", l, k, have[k].tick, want[k].tick);
+            CHECK(have[k].tick == want[k].tick && have[k].vel == want[k].vel && have[k].rank == want[k].rank,
+                  "lane %d hit %zu: tick %u vs %u", l, k, have[k].tick, want[k].tick);
     }
     // Ground 0 is the only Ground here, so its step is tick / step % lane length
-    auto stepOn = [&](int l, uint32_t t) { const int ps = (int)(t / cap::kTicksPerStep) % (g.bars * cap::kStepsPerBar); return app::stepPlays(g, l, ps % g.lanes[l].len, false); };
+    auto stepOn = [&](int l, uint32_t t) {
+        const int ps = (int)(t / cap::kTicksPerStep) % (g.bars * cap::kStepsPerBar);
+        return app::stepPlays(g, l, ps % g.lanes[l].len, false);
+    };
     for (int l = 5; l <= 7; ++l) {
         const auto world = inRun(worldHits(g.worlds[0], g.lanes[l].channel, bars * kBar));
         std::vector<uint32_t> want, have;
         for (auto& h : world) {
             const bool on = stepOn(l, h.tick);
-            if (g.lanes[l].combine == app::COMB_AGREE ? on : g.lanes[l].combine == app::COMB_STEPS_SILENCE ? !on : true) want.push_back(h.tick);
+            if (g.lanes[l].combine == app::COMB_AGREE ? on : g.lanes[l].combine == app::COMB_STEPS_SILENCE ? !on : true)
+                want.push_back(h.tick);
         }
         for (const core::ProbeEvent& e : r.sink.probes)   // as the trace names them; BOTH also plays steps, origin Step
-            if (e.kind == core::ProbeKind::Hit && e.a == l && e.b == (uint8_t)core::Origin::World) have.push_back(e.tick);
-        if (g.lanes[l].combine == app::COMB_BOTH) CHECK(r.lane(l).size() > have.size(), "lane %d (BOTH) plays its own steps too", l);
-        CHECK(have == want && !want.empty(), "lane %d (combine %d): %zu world hits through COMBINE, %zu expected", l, g.lanes[l].combine, have.size(), want.size());
-        CHECK(count(r.sink, core::ProbeKind::Hit, l) + count(r.sink, core::ProbeKind::Silenced, l, (int)core::Why::Combine) == (int)world.size(),
-              "lane %d: %d hits + %d silenced for %zu candidates", l, count(r.sink, core::ProbeKind::Hit, l), count(r.sink, core::ProbeKind::Silenced, l), world.size());
+            if (e.kind == core::ProbeKind::Hit && e.a == l && e.b == (uint8_t)core::Origin::World)
+                have.push_back(e.tick);
+        if (g.lanes[l].combine == app::COMB_BOTH)
+            CHECK(r.lane(l).size() > have.size(), "lane %d (BOTH) plays its own steps too", l);
+        CHECK(have == want && !want.empty(), "lane %d (combine %d): %zu world hits through COMBINE, %zu expected", l,
+              g.lanes[l].combine, have.size(), want.size());
+        CHECK(count(r.sink, core::ProbeKind::Hit, l) +
+                      count(r.sink, core::ProbeKind::Silenced, l, (int)core::Why::Combine) ==
+                  (int)world.size(),
+              "lane %d: %d hits + %d silenced for %zu candidates", l, count(r.sink, core::ProbeKind::Hit, l),
+              count(r.sink, core::ProbeKind::Silenced, l), world.size());
     }
     CHECK(count(r.sink, core::ProbeKind::Hit, 4) == 0 && !r.lane(4).empty(), "the step lane plays its own steps only");
 }
@@ -144,12 +184,17 @@ void testOwnPatternUnderneath() {
             app::LaneHead& h = r.pj->grounds[0].lanes[l];
             h.len = 16;
             if (kind == 0) app::setStepRate(h, app::PR_HALF);
-            else if (kind == 1) { h.under = app::SRC_EUCLID; h.euK = 5; }
-            else {
+            else if (kind == 1) {
+                h.under = app::SRC_EUCLID;
+                h.euK = 5;
+            } else {
                 app::Phrase& p = r.pj->phrases[0];
                 p.id = app::kOwnPhraseId0;
                 p.len = 16;
-                for (int i = 0; i < 16; ++i) { app::freshStep(p.steps[i], 60); app::setStepOn(p.steps[i], i % 5 == 1); }
+                for (int i = 0; i < 16; ++i) {
+                    app::freshStep(p.steps[i], 60);
+                    app::setStepOn(p.steps[i], i % 5 == 1);
+                }
                 h.under = app::SRC_PHRASE;
                 h.phrase = p.id;
             }
@@ -158,20 +203,27 @@ void testOwnPatternUnderneath() {
             r.play(4);
             int world = 0;
             for (const core::ProbeEvent& e : r.sink.probes)
-                if (e.kind == core::ProbeKind::Hit && e.a == l) { if (e.b == (uint8_t)core::Origin::World) ++world; else own[over].push_back(e.tick); }
+                if (e.kind == core::ProbeKind::Hit && e.a == l) {
+                    if (e.b == (uint8_t)core::Origin::World) ++world;
+                    else own[over].push_back(e.tick);
+                }
             CHECK((world > 0) == (over > 0), "%s: %d World hits, over %d", kinds[kind], world, over);
         }
-        CHECK(own[0].size() > 5 && own[0] == own[1], "%s: %zu hits alone, %zu beside a World", kinds[kind], own[0].size(), own[1].size());
+        CHECK(own[0].size() > 5 && own[0] == own[1], "%s: %zu hits alone, %zu beside a World", kinds[kind],
+              own[0].size(), own[1].size());
     }
 }
 
 void testBlockSizeInvariance() {
-    void (*const builds[])(app::Project&) = {play::makeWorldsFireflies, play::makeWorldsSandpile, play::makeWorldsCoupled};
+    void (*const builds[])(app::Project&) = {play::makeWorldsFireflies, play::makeWorldsSandpile,
+                                             play::makeWorldsCoupled};
     for (auto build : builds) {
         std::vector<Hit> ref;
         for (int block : {32, 7, 256}) {
             Run r(build);
-            r.tp.nextPat = 1;   // the coupled project lands Ground 1 after Ground 0's first pass; the others would play Ground 1's empty bar
+            // the coupled project lands Ground 1 after Ground 0's first pass; the others would play Ground 1's empty
+            // bar
+            r.tp.nextPat = 1;
             if (build != play::makeWorldsCoupled) r.tp.nextPat = -1;
             r.play(8, block);
             std::vector<Hit> h = r.sink.hits;
@@ -191,14 +243,17 @@ void testQuantizeAndCoupling() {
     CHECK(!a.empty(), "fly 1 plays");
     for (const Hit& h : a) CHECK(h.tick % (2 * cap::kTicksPerStep) == 0, "QUANTIZE 100 to 8ths: tick %u", h.tick);
     std::vector<Hit> b;
-    for (int l = 2; l <= 4; ++l) for (const Hit& h : r.lane(l)) b.push_back(h);
+    for (int l = 2; l <= 4; ++l)
+        for (const Hit& h : r.lane(l)) b.push_back(h);
     std::sort(b.begin(), b.end());
-    CHECK(!b.empty() && b.front().tick >= a.front().tick, "B's first hit %u, A's first flash %u", b.empty() ? 0 : b.front().tick, a.front().tick);
+    CHECK(!b.empty() && b.front().tick >= a.front().tick, "B's first hit %u, A's first flash %u",
+          b.empty() ? 0 : b.front().tick, a.front().tick);
     Run q(play::makeWorldsCoupled);
     q.pj->grounds[0].worlds[1].hear = app::kHearNone;
     q.play(2);
     std::vector<Hit> bq;
-    for (int l = 2; l <= 4; ++l) for (const Hit& h : q.lane(l)) bq.push_back(h);
+    for (int l = 2; l <= 4; ++l)
+        for (const Hit& h : q.lane(l)) bq.push_back(h);
     std::sort(bq.begin(), bq.end());
     CHECK(bq != b, "B hearing lane 1 plays otherwise than B hearing nothing");
 }
@@ -206,13 +261,14 @@ void testQuantizeAndCoupling() {
 std::vector<std::pair<uint32_t, int>> worldHitsOf(const Run& r, int from, int to) {
     std::vector<std::pair<uint32_t, int>> v;
     for (const core::ProbeEvent& e : r.sink.probes)
-        if (e.kind == core::ProbeKind::Hit && e.b == (uint8_t)core::Origin::World && e.a >= from && e.a <= to) v.push_back({e.tick, e.a});
+        if (e.kind == core::ProbeKind::Hit && e.b == (uint8_t)core::Origin::World && e.a >= from && e.a <= to)
+            v.push_back({e.tick, e.a});
     return v;
 }
 
 void testNeverHearsItself() {
-    // sanitize keeps `hear` off a lane that plays the slot; the host must hold without it. Aftershock on B hears lane 3, which taps B and
-    // plays a step a beat; in the other run those steps sit on lane 10.
+    // sanitize keeps `hear` off a lane that plays the slot; the host must hold without it. Aftershock on B hears lane
+    // 3, which taps B and plays a step a beat; in the other run those steps sit on lane 10.
     auto setup = [](app::Project& pj, bool own) {
         app::Ground& g = pj.grounds[0];
         g.worlds[0].type = core::kNoUnit;   // A off: B hears steps only
@@ -231,33 +287,41 @@ void testNeverHearsItself() {
     own.play(2);
     apart.play(2);
     const auto a = worldHitsOf(own, 2, 4), b = worldHitsOf(apart, 2, 4);
-    CHECK(a == b && !b.empty(), "B hearing a lane it plays hears only that lane's steps (%zu vs %zu world hits)", a.size(), b.size());
+    CHECK(a == b && !b.empty(), "B hearing a lane it plays hears only that lane's steps (%zu vs %zu world hits)",
+          a.size(), b.size());
 }
 
 void testCycle() {
     Run r(play::makeWorldsSandpile);   // CYCLE 4 bars
     r.play(13);
     std::map<uint32_t, std::vector<Hit>> byCycle;
-    for (const Hit& h : r.sink.hits) if (h.lane < 4 && h.tick < 12u * kBar) byCycle[h.tick / (4 * kBar)].push_back({h.tick % (4 * kBar), h.lane, h.vel, h.rank});
+    for (const Hit& h : r.sink.hits)
+        if (h.lane < 4 && h.tick < 12u * kBar)
+            byCycle[h.tick / (4 * kBar)].push_back({h.tick % (4 * kBar), h.lane, h.vel, h.rank});
     CHECK(byCycle.size() == 3 && !byCycle[0].empty(), "three cycles with hits (%zu)", byCycle.size());
-    for (auto& c : byCycle) CHECK(c.second == byCycle[0], "cycle %u repeats the first (%zu vs %zu hits)", c.first, c.second.size(), byCycle[0].size());
+    for (auto& c : byCycle)
+        CHECK(c.second == byCycle[0], "cycle %u repeats the first (%zu vs %zu hits)", c.first, c.second.size(),
+              byCycle[0].size());
 }
 
 void testMuteAndEnergy() {
     Run r(play::makeWorldsFireflies);
     r.pj->sounds[0].mute = 1;
     r.play(2);
-    CHECK(r.lane(0).empty() && count(r.sink, core::ProbeKind::Silenced, 0, (int)core::Why::Muted) > 0, "a muted lane's world candidates end as Silenced (Muted)");
+    CHECK(r.lane(0).empty() && count(r.sink, core::ProbeKind::Silenced, 0, (int)core::Why::Muted) > 0,
+          "a muted lane's world candidates end as Silenced (Muted)");
     CHECK(!r.lane(1).empty(), "the other lanes play on");
     // the world builders rest at Peak, so no rank is cut
     int peak = 0;
-    for (int l = 0; l < app::kLanes; ++l) peak += count(r.sink, core::ProbeKind::Silenced, l, (int)core::Why::BelowEnergy);
+    for (int l = 0; l < app::kLanes; ++l)
+        peak += count(r.sink, core::ProbeKind::Silenced, l, (int)core::Why::BelowEnergy);
     CHECK(r.seq->energyLevel() == app::EN_PEAK && peak == 0, "resting at Peak every rank sounds (%d cut)", peak);
     Run p(play::makeWorldsFireflies);
     for (app::Ground& g : p.pj->grounds) g.rest = app::EN_GROUND;
     p.play(2);
     int below = 0;
-    for (int l = 0; l < app::kLanes; ++l) below += count(p.sink, core::ProbeKind::Silenced, l, (int)core::Why::BelowEnergy);
+    for (int l = 0; l < app::kLanes; ++l)
+        below += count(p.sink, core::ProbeKind::Silenced, l, (int)core::Why::BelowEnergy);
     CHECK(p.seq->energyLevel() == app::EN_GROUND && below > 0, "at rest (Ground) the higher ranks are cut (%d)", below);
 }
 
@@ -270,10 +334,12 @@ void testGhostSteps() {
         const int len = g.lanes[l].len;
         uint64_t want = 0;
         for (const Hit& h : r.lane(l))   // the world hits of the lane's latest pass (its last `len` steps)
-            if (h.tick / cap::kTicksPerStep + len > lastStep && (l != 7 || h.rank || h.tick % cap::kTicksPerStep)) want |= 1ull << ((h.tick / cap::kTicksPerStep) % (g.bars * cap::kStepsPerBar) % len);
+            if (h.tick / cap::kTicksPerStep + len > lastStep && (l != 7 || h.rank || h.tick % cap::kTicksPerStep))
+                want |= 1ull << ((h.tick / cap::kTicksPerStep) % (g.bars * cap::kStepsPerBar) % len);
         if (l == 4) want = 0;   // steps are never ghosts
         if (l == 7) continue;   // BOTH: a world hit on its own step is a ghost too, which the filter above cannot tell
-        CHECK(r.ghostAtEnd[l] == want, "lane %d ghost row %llx, want %llx", l, (unsigned long long)r.ghostAtEnd[l], (unsigned long long)want);
+        CHECK(r.ghostAtEnd[l] == want, "lane %d ghost row %llx, want %llx", l, (unsigned long long)r.ghostAtEnd[l],
+              (unsigned long long)want);
     }
 }
 
@@ -288,35 +354,52 @@ void testWorldZero() {
     CHECK(r.seq->reading(0, 0) != 0 || r.seq->reading(0, 1) != 0, "slot A publishes Fireflies' readings");
 }
 
-// How run() shares the blocks out (app/WorldSlots.h): no World in a step's block, no more than a share of ticks in any other, twice that to
-// catch up. Scene 1: both Worlds two steps ahead at once (1/4: 49 ticks a slot at PLAY); scene 2: Worlds wake in empty slots on a line.
+// How run() shares the blocks out (app/WorldSlots.h): no World in a step's block, no more than a share of ticks in any
+// other, twice that to catch up. Scene 1: both Worlds two steps ahead at once (1/4: 49 ticks a slot at PLAY); scene 2:
+// Worlds wake in empty slots on a line.
 void testABlocksShare() {
     for (const int what : {0, 1, 2}) {
         Run r(play::makeWorldsCoupled);
         app::Ground& g0 = r.pj->grounds[0];
         r.pj->swing = 0;   // so a tick's sample is plain to work out
-        if (what == 1) for (app::WorldSetup& w : g0.worlds) { w.type = core::unit::Traffic; w.quantize = 100; w.grid = app::QG_4; }
+        if (what == 1)
+            for (app::WorldSetup& w : g0.worlds) {
+                w.type = core::unit::Traffic;
+                w.quantize = 100;
+                w.grid = app::QG_4;
+            }
         const core::UnitId a = g0.worlds[0].type, b = g0.worlds[1].type;
-        if (what == 2) { g0.worlds[0].type = g0.worlds[1].type = core::kNoUnit; g0.worlds[0].quantize = 0; }
+        if (what == 2) {
+            g0.worlds[0].type = g0.worlds[1].type = core::kNoUnit;
+            g0.worlds[0].quantize = 0;
+        }
         int most = 0, steady = 0, withStep = 0;
         uint32_t had = 0;
         int32_t g = -1;
         const auto look = [&](Run& x) {
-            if (what == 2 && x.tp.gstep == 8) { g0.worlds[0].type = a; g0.worlds[1].type = b; }
+            if (what == 2 && x.tp.gstep == 8) {
+                g0.worlds[0].type = a;
+                g0.worlds[1].type = b;
+            }
             uint32_t n = 0;
             for (int s = 0; s < cap::kWorldSlots; ++s) n += x.seq->worldTicks(s);
             const int ran = (int)(n - had);
             most = std::max(most, ran);
             if (x.tp.gstep > 24) steady = std::max(steady, ran);
             withStep += ran > 0 && x.tp.gstep != g;
-            had = n; g = x.tp.gstep;
+            had = n;
+            g = x.tp.gstep;
         };
         r.play(4, 32, look);
         using W = app::WorldSlots;
         CHECK(had > 1000 && most <= W::kShareTicks * W::kCatchUp && steady <= W::kShareTicks && withStep == 0,
-              "scene %d: %d ticks in a block at most, %d once it runs, %d blocks of a step with a World (%u ticks)", what, most, steady, withStep, had);
+              "scene %d: %d ticks in a block at most, %d once it runs, %d blocks of a step with a World (%u ticks)",
+              what, most, steady, withStep, had);
         double late = 0;
-        for (size_t k = 0; k < r.sink.hits.size(); ++k) late = std::max(late, (double)r.sink.at[k] - (double)r.sink.hits[k].tick * kRate * 60 / r.pj->bpm / (4 * cap::kTicksPerStep));
+        for (size_t k = 0; k < r.sink.hits.size(); ++k)
+            late = std::max(
+                late,
+                (double)r.sink.at[k] - (double)r.sink.hits[k].tick * kRate * 60 / r.pj->bpm / (4 * cap::kTicksPerStep));
         CHECK(late <= (what == 1 ? 176 * cap::kWorldSlots : 64), "scene %d: a hit is %.0f frames late", what, late);
     }
 }
@@ -355,11 +438,14 @@ void testInOrderAndOnTime() {
             for (size_t k = 0; k < r.sink.hits.size(); ++k) {
                 const Hit& h = r.sink.hits[k];
                 if (h.tick < 8u * kBar) v.push_back(h);
-                if (!swing) late = std::max(late, (double)r.sink.at[k] - (double)h.tick * kRate * 60 / bpm / (4 * cap::kTicksPerStep));
+                if (!swing)
+                    late = std::max(
+                        late, (double)r.sink.at[k] - (double)h.tick * kRate * 60 / bpm / (4 * cap::kTicksPerStep));
             }
             std::sort(v.begin(), v.end());
             if (slow.empty()) slow = v;
-            CHECK(v == slow && v.size() > 100, "QUANTIZE %d, %d BPM, SWING %d plays the notes of 60 BPM (%zu, %zu)", quantize, bpm, swing, v.size(), slow.size());
+            CHECK(v == slow && v.size() > 100, "QUANTIZE %d, %d BPM, SWING %d plays the notes of 60 BPM (%zu, %zu)",
+                  quantize, bpm, swing, v.size(), slow.size());
             CHECK(late <= 64, "QUANTIZE %d, %d BPM: a hit is %.0f frames late", quantize, bpm, late);
         }
     }
@@ -436,7 +522,9 @@ void makePitched(app::Project& pj) {
         if (g_sampler) pj.sounds[l].engine = core::unit::Sampler;
     }
 }
-bool inSet(int note, const std::vector<int>& allowed) { return std::find(allowed.begin(), allowed.end(), note) != allowed.end(); }
+bool inSet(int note, const std::vector<int>& allowed) {
+    return std::find(allowed.begin(), allowed.end(), note) != allowed.end();
+}
 std::vector<int> keyNotes(int lo, int hi) {
     std::vector<int> v;
     for (int d = lo; d <= hi; ++d) v.push_back(app::degreeNote(kRootA3, kMinor, d));
@@ -449,27 +537,35 @@ std::vector<int> chordNotes(int lo, int hi, int scale) {   // the iv chord of `s
     for (int t = lo; t <= hi; ++t) v.push_back(app::degreeNote(kRootA3, kMinor, 3) + app::chordTone(iv, n, t));
     return v;
 }
-int distinct(std::vector<int> v) { std::sort(v.begin(), v.end()); return (int)(std::unique(v.begin(), v.end()) - v.begin()); }
+int distinct(std::vector<int> v) {
+    std::sort(v.begin(), v.end());
+    return (int)(std::unique(v.begin(), v.end()) - v.begin());
+}
 
 void testWorldPitch() {
-    CHECK(app::hitNotch(0, 2, 3) == -1 && app::hitNotch(127, 2, 3) == 5 && app::hitNotch(64, 2, 3) == 2 && app::hitNotch(99, 5, 0) == 5,
+    CHECK(app::hitNotch(0, 2, 3) == -1 && app::hitNotch(127, 2, 3) == 5 && app::hitNotch(64, 2, 3) == 2 &&
+              app::hitNotch(99, 5, 0) == 5,
           "hitNotch ends and middle");
-    CHECK(app::laneTonic(57, 9) == 57 && app::laneTonic(60, 9) == 57 && app::laneTonic(56, 9) == 45, "laneTonic: the key at or below the root");
+    CHECK(app::laneTonic(57, 9) == 57 && app::laneTonic(60, 9) == 57 && app::laneTonic(56, 9) == 45,
+          "laneTonic: the key at or below the root");
     g_stray = g_borrow = 0;
     Run r(makePitched);
     r.play(8, 32);
     const std::vector<int> key = r.pitches(0), chord = r.pitches(1), free = r.pitches(2), pinned = r.pitches(3);
-    CHECK(key.size() > 20 && chord.size() == key.size() && !free.empty() && !pinned.empty(), "lanes play (%zu %zu %zu %zu)", key.size(), chord.size(),
-          free.size(), pinned.size());
+    CHECK(key.size() > 20 && chord.size() == key.size() && !free.empty() && !pinned.empty(),
+          "lanes play (%zu %zu %zu %zu)", key.size(), chord.size(), free.size(), pinned.size());
     const std::vector<int> keyOk = keyNotes(-4, 4), chordOk = chordNotes(-3, 3, kMinor);
     int bad = 0;
     for (int n : key) bad += !inSet(n, keyOk);
-    CHECK(bad == 0 && distinct(key) >= 3, "KEY lane: %d notes off A minor within 4 degrees of A3, %d distinct", bad, distinct(key));
+    CHECK(bad == 0 && distinct(key) >= 3, "KEY lane: %d notes off A minor within 4 degrees of A3, %d distinct", bad,
+          distinct(key));
     bad = 0;
     for (int n : chord) bad += !inSet(n, chordOk);
-    CHECK(bad == 0 && distinct(chord) >= 3, "CHORD lane: %d notes off Dm's tones within 3 of D4, %d distinct", bad, distinct(chord));
+    CHECK(bad == 0 && distinct(chord) >= 3, "CHORD lane: %d notes off Dm's tones within 3 of D4, %d distinct", bad,
+          distinct(chord));
     CHECK(distinct(free) == 1 && free[0] == kRootA3, "FREE lane plays its root (%d)", free[0]);
-    CHECK(distinct(pinned) == 1 && pinned[0] == app::degreeNote(kRootA3, kMinor, 2), "RANGE 0 plays BASE (%d)", pinned[0]);
+    CHECK(distinct(pinned) == 1 && pinned[0] == app::degreeNote(kRootA3, kMinor, 2), "RANGE 0 plays BASE (%d)",
+          pinned[0]);
 
     Run b(makePitched);
     b.play(8, 128);
@@ -482,7 +578,8 @@ void testWorldPitch() {
     for (int& n : keyS) n -= kRootA3;
     for (int& n : chordS) n -= kRootA3;
     CHECK(smp.pitches(0) == keyS && smp.pitches(1) == chordS && distinct(smp.pitches(2)) == 1 && smp.pitches(2)[0] == 0,
-          "sampler lanes: KEY %zu, CHORD %zu notes not the synth's less the tonic, or FREE not 0", smp.pitches(0).size(), smp.pitches(1).size());
+          "sampler lanes: KEY %zu, CHORD %zu notes not the synth's less the tonic, or FREE not 0",
+          smp.pitches(0).size(), smp.pitches(1).size());
     g_sampler = 0;
 
     g_borrow = 1;   // a borrowed iv in A minor is D major: F# where F was
@@ -491,7 +588,10 @@ void testWorldPitch() {
     const std::vector<int> majOk = chordNotes(-3, 3, app::parallelScale(kMinor));
     bad = 0;
     int sharp = 0;
-    for (int n : m.pitches(1)) { bad += !inSet(n, majOk); sharp += app::mod(n, 12) == 6; }
+    for (int n : m.pitches(1)) {
+        bad += !inSet(n, majOk);
+        sharp += app::mod(n, 12) == 6;
+    }
     CHECK(bad == 0 && sharp > 0, "borrowed: %d notes off D major's tones, %d F#", bad, sharp);
     g_borrow = 0;
 
@@ -499,9 +599,13 @@ void testWorldPitch() {
     Run s(makePitched);
     s.play(8, 32);
     int far = 0, off = 0;
-    for (int n : s.pitches(0)) { far += !inSet(n - 1, keyOk) && !inSet(n + 1, keyOk); off += !app::scaleHas(kMinor, app::mod(n - kKeyA, 12)); }
+    for (int n : s.pitches(0)) {
+        far += !inSet(n - 1, keyOk) && !inSet(n + 1, keyOk);
+        off += !app::scaleHas(kMinor, app::mod(n - kKeyA, 12));
+    }
     CHECK(far == 0 && off > 0, "KEY strays a semitone: %d further, %d out of key", far, off);
-    const std::vector<int> wide = chordNotes(-4, 4, kMinor);   // a CHORD stray is the next scale note, between two chord tones
+    // a CHORD stray is the next scale note, between two chord tones
+    const std::vector<int> wide = chordNotes(-4, 4, kMinor);
     far = 0;
     for (int n : s.pitches(1)) {
         const bool scaleNote = app::scaleHas(kMinor, app::mod(n - kKeyA, 12));
@@ -516,7 +620,9 @@ void testWorldPitch() {
         ++marks;
         const int moved = (int8_t)e.b;
         wrong += e.a == 1 ? !(moved != 0 && std::abs(moved) <= 2 && inSet(e.c, chordOk))
-               : e.a == 0 || e.a == 3 ? !(std::abs(moved) == 1 && inSet(e.c, e.a ? keyNotes(2, 2) : keyOk)) : 1;   // FREE lane 2 never strays
+            // FREE lane 2 never strays
+            : e.a == 0 || e.a == 3 ? !(std::abs(moved) == 1 && inSet(e.c, e.a ? keyNotes(2, 2) : keyOk))
+                                   : 1;
     }
     const size_t strayed = s.pitches(0).size() + s.pitches(1).size() + s.pitches(3).size();
     CHECK(marks == (int)strayed && wrong == 0, "stray marks: %d for %zu notes, %d wrong", marks, strayed, wrong);
@@ -548,7 +654,8 @@ void testHeardStepsOnTime() {
             }
         }
         r.play(4);
-        CHECK(r.seq->heardLate() == 0, "quantize %d: every heard step arrives on its own tick (%u late)", q, r.seq->heardLate());
+        CHECK(r.seq->heardLate() == 0, "quantize %d: every heard step arrives on its own tick (%u late)", q,
+              r.seq->heardLate());
     }
 }
 
@@ -563,7 +670,12 @@ void testHandHeard() {
     };
     const auto played = [&](Run& r, int lane, int at) {   // `at`: a step, -1 for no tap
         bool done = false;
-        r.play(2, 32, [&](Run& x) { if (!done && at >= 0 && x.tp.gstep == at) { done = true; x.tp.live.push(app::LiveHit{(uint8_t)lane, 100}); } });
+        r.play(2, 32, [&](Run& x) {
+            if (!done && at >= 0 && x.tp.gstep == at) {
+                done = true;
+                x.tp.live.push(app::LiveHit{(uint8_t)lane, 100});
+            }
+        });
         return worldHitsOf(r, 2, 4);
     };
     for (uint8_t q : {0, 100}) {
@@ -571,8 +683,10 @@ void testHandHeard() {
         for (Run* r : {&none, &hand, &other}) setup(*r->pj, q);
         const auto a = played(none, 9, -1), b = played(hand, 9, 5), c = played(other, 8, 5);
         CHECK(a.empty() && c.empty(), "nobody plays the lane it hears: silence (%zu, %zu)", a.size(), c.size());
-        CHECK(!b.empty() && b.front().first >= 5u * cap::kTicksPerStep, "QUANTIZE %d: a key on that lane is answered (%zu hits)", q, b.size());
-        if (q) for (const auto& h : b) CHECK(h.first % (2 * cap::kTicksPerStep) == 0, "on its grid: tick %u", h.first);
+        CHECK(!b.empty() && b.front().first >= 5u * cap::kTicksPerStep,
+              "QUANTIZE %d: a key on that lane is answered (%zu hits)", q, b.size());
+        if (q)
+            for (const auto& h : b) CHECK(h.first % (2 * cap::kTicksPerStep) == 0, "on its grid: tick %u", h.first);
     }
 }
 
@@ -594,42 +708,71 @@ void testLaneTurnsOnTheBar() {
         if (source == app::SRC_EUCLID) h.euK = 5;
         if (source == app::SRC_PHRASE) {
             app::Phrase& ph = pj.phrases[0];
-            ph.id = app::kOwnPhraseId0; ph.len = 12;
-            for (int i = 0; i < 12; i += 5) { app::freshStep(ph.steps[i], app::kGatePerStep); app::setStepOn(ph.steps[i], true); }
-            h.phrase = ph.id; h.len = ph.len;
+            ph.id = app::kOwnPhraseId0;
+            ph.len = 12;
+            for (int i = 0; i < 12; i += 5) {
+                app::freshStep(ph.steps[i], app::kGatePerStep);
+                app::setStepOn(ph.steps[i], true);
+            }
+            h.phrase = ph.id;
+            h.len = ph.len;
         }
-        if (source == app::SRC_FOLLOW) { h.follow = 2; app::setSource(g.lanes[2], app::SRC_STEPS); g.lanes[2].len = 16; for (int i = 0; i < 16; ++i) app::setStepOn(app::stepAt(g, 2, i), i % 3 == 0); }
+        if (source == app::SRC_FOLLOW) {
+            h.follow = 2;
+            app::setSource(g.lanes[2], app::SRC_STEPS);
+            g.lanes[2].len = 16;
+            for (int i = 0; i < 16; ++i) app::setStepOn(app::stepAt(g, 2, i), i % 3 == 0);
+        }
         h.lean = (int8_t)lean;
         h.over = !asSteps;
     };
-    for (const int src : {app::SRC_STEPS, app::SRC_EUCLID, app::SRC_PHRASE, app::SRC_FOLLOW}) for (lean = 0; lean >= -20; lean -= 20) for (quantize = 0; quantize <= 100; quantize += 50) {
-        source = src;
-        std::vector<Hit> whole[2];
-        for (asSteps = 0; asSteps < 2; ++asSteps) { Run r(build); r.play(5); whole[asSteps] = r.lane(kLane); std::sort(whole[asSteps].begin(), whole[asSteps].end()); }
-        CHECK(whole[0] != whole[1] && !whole[0].empty() && !whole[1].empty(), "source %d: the World plays otherwise than the lane's own", source);
-        for (asSteps = 0; asSteps < 2; ++asSteps)
-            for (int at = 0; at < kBar; at += 13) {
-                Run r(build);
-                const uint64_t frame = (uint64_t)(kBar + at) * kRate * 60 / (uint64_t)(r.pj->bpm * 4 * cap::kTicksPerStep);
-                uint64_t f = 0;
-                bool asked = false, waited = false;
-                r.play(5, 32, [&](Run& now) {
-                    if (!asked && f >= frame) { now.pj->grounds[0].lanes[kLane].over = asSteps != 0; asked = true; waited = app::seatWaits(*now.pj, now.tp, kLane); }
-                    f += 32;
-                });
-                CHECK(waited && !app::seatWaits(*r.pj, r.tp, kLane), "asked at tick %d of the bar: it waits, then it is there", at);
-                std::vector<Hit> have = r.lane(kLane);
-                std::sort(have.begin(), have.end());
-                bool one = false;
-                for (int line = 2; line <= 3 && !one; ++line) {
-                    std::vector<Hit> want;
-                    for (const Hit& h : whole[asSteps]) if (h.tick < (uint32_t)(line * kBar)) want.push_back(h);
-                    for (const Hit& h : whole[!asSteps]) if (h.tick >= (uint32_t)(line * kBar)) want.push_back(h);
-                    one = have == want;
+    for (const int src : {app::SRC_STEPS, app::SRC_EUCLID, app::SRC_PHRASE, app::SRC_FOLLOW})
+        for (lean = 0; lean >= -20; lean -= 20)
+            for (quantize = 0; quantize <= 100; quantize += 50) {
+                source = src;
+                std::vector<Hit> whole[2];
+                for (asSteps = 0; asSteps < 2; ++asSteps) {
+                    Run r(build);
+                    r.play(5);
+                    whole[asSteps] = r.lane(kLane);
+                    std::sort(whole[asSteps].begin(), whole[asSteps].end());
                 }
-                CHECK(one, "source %d, LEAN %d, QUANTIZE %d, %s, asked at tick %d of the bar: the change is on no one bar line", source, lean, quantize, asSteps ? "into the World" : "out of it", at);
+                CHECK(whole[0] != whole[1] && !whole[0].empty() && !whole[1].empty(),
+                      "source %d: the World plays otherwise than the lane's own", source);
+                for (asSteps = 0; asSteps < 2; ++asSteps)
+                    for (int at = 0; at < kBar; at += 13) {
+                        Run r(build);
+                        const uint64_t frame =
+                            (uint64_t)(kBar + at) * kRate * 60 / (uint64_t)(r.pj->bpm * 4 * cap::kTicksPerStep);
+                        uint64_t f = 0;
+                        bool asked = false, waited = false;
+                        r.play(5, 32, [&](Run& now) {
+                            if (!asked && f >= frame) {
+                                now.pj->grounds[0].lanes[kLane].over = asSteps != 0;
+                                asked = true;
+                                waited = app::seatWaits(*now.pj, now.tp, kLane);
+                            }
+                            f += 32;
+                        });
+                        CHECK(waited && !app::seatWaits(*r.pj, r.tp, kLane),
+                              "asked at tick %d of the bar: it waits, then it is there", at);
+                        std::vector<Hit> have = r.lane(kLane);
+                        std::sort(have.begin(), have.end());
+                        bool one = false;
+                        for (int line = 2; line <= 3 && !one; ++line) {
+                            std::vector<Hit> want;
+                            for (const Hit& h : whole[asSteps])
+                                if (h.tick < (uint32_t)(line * kBar)) want.push_back(h);
+                            for (const Hit& h : whole[!asSteps])
+                                if (h.tick >= (uint32_t)(line * kBar)) want.push_back(h);
+                            one = have == want;
+                        }
+                        CHECK(
+                            one,
+                            "source %d, LEAN %d, QUANTIZE %d, %s, asked at tick %d of the bar: the change is on no one bar line",
+                            source, lean, quantize, asSteps ? "into the World" : "out of it", at);
+                    }
             }
-    }
 }
 
 // They wait for the sine key to be let go, over bar lines too.
@@ -641,42 +784,51 @@ void testHeldLanesTurnTogether() {
     int firstOut[2] = {-1, -1};
     r.play(7, 32, [&](Run& now) {
         const auto at = [&](int bar) { return f >= bars(bar) && f < bars(bar) + 32; };
-        if (at(1)) { now.tp.seatsHeld = 1; g.lanes[1].over = 0; g.lanes[3].over = 0; }
+        if (at(1)) {
+            now.tp.seatsHeld = 1;
+            g.lanes[1].over = 0;
+            g.lanes[3].over = 0;
+        }
         if (at(2)) g.lanes[2].over = 0;
         if (at(3)) g.lanes[3].over = 1;
         if (at(4)) now.tp.seatsHeld = 0;
-        for (int l = 1; l <= 2; ++l) if (firstOut[l - 1] < 0 && !now.tp.seat[l]) firstOut[l - 1] = now.tp.gstep;
+        for (int l = 1; l <= 2; ++l)
+            if (firstOut[l - 1] < 0 && !now.tp.seat[l]) firstOut[l - 1] = now.tp.gstep;
         CHECK(now.tp.gstep < 0 || now.tp.seat[3], "the lane put back never leaves its World");
         f += 32;
     });
-    CHECK(firstOut[0] == 5 * cap::kStepsPerBar && firstOut[1] == firstOut[0], "held over bars 2 to 5: out on steps %d and %d", firstOut[0], firstOut[1]);
+    CHECK(firstOut[0] == 5 * cap::kStepsPerBar && firstOut[1] == firstOut[0],
+          "held over bars 2 to 5: out on steps %d and %d", firstOut[0], firstOut[1]);
 }
 
 // Three Worlds hear three lanes of the first, whose hits are made far ahead: the most the ring has to hold
 void testHeardRing() {
     int most = 0;
-    for (const core::UnitId heard : {core::unit::Fireflies, core::unit::Sandpile, core::unit::Tombola}) for (const int quantize : {50, 100}) for (const bool temp : {false, true}) for (uint32_t seed = 1; seed <= 4; ++seed) {
-        Run r(makeFullHouse);
-        app::Ground& g = r.pj->grounds[0];
-        g.rest = app::EN_PEAK;
-        r.pj->bpm = 240;
-        play::setWorld(g, 0, heard, (uint8_t)quantize, app::QG_4);
-        g.worlds[0].seed = seed;
-        for (uint8_t& k : g.worlds[0].knobs) k = 127;
-        for (int c = 0; c < 3; ++c) play::tap(g, c, 0, c);
-        for (int s = 1; s < cap::kWorldSlots; ++s) {
-            play::setWorld(g, s, core::unit::Aftershock);
-            g.worlds[s].hear = (uint8_t)(s - 1);
-            play::tap(g, 2 + s * 2, s, 0);
-        }
-        if (temp) {
-            memcpy(r.tp.temp.worldHome[0], g.worlds[0].knobs, sizeof(g.worlds[0].knobs));
-            r.tp.temp.worldHome[0][cap::kWorldKnobs] = g.worlds[0].mischief;
-            r.tp.temp.held = 1;
-            r.tp.temp.worlds = 1;
-        }
-        r.play(8, 32, [&](Run& x) { most = std::max(most, x.seq->heardWaiting()); });
-    }
+    for (const core::UnitId heard : {core::unit::Fireflies, core::unit::Sandpile, core::unit::Tombola})
+        for (const int quantize : {50, 100})
+            for (const bool temp : {false, true})
+                for (uint32_t seed = 1; seed <= 4; ++seed) {
+                    Run r(makeFullHouse);
+                    app::Ground& g = r.pj->grounds[0];
+                    g.rest = app::EN_PEAK;
+                    r.pj->bpm = 240;
+                    play::setWorld(g, 0, heard, (uint8_t)quantize, app::QG_4);
+                    g.worlds[0].seed = seed;
+                    for (uint8_t& k : g.worlds[0].knobs) k = 127;
+                    for (int c = 0; c < 3; ++c) play::tap(g, c, 0, c);
+                    for (int s = 1; s < cap::kWorldSlots; ++s) {
+                        play::setWorld(g, s, core::unit::Aftershock);
+                        g.worlds[s].hear = (uint8_t)(s - 1);
+                        play::tap(g, 2 + s * 2, s, 0);
+                    }
+                    if (temp) {
+                        memcpy(r.tp.temp.worldHome[0], g.worlds[0].knobs, sizeof(g.worlds[0].knobs));
+                        r.tp.temp.worldHome[0][cap::kWorldKnobs] = g.worlds[0].mischief;
+                        r.tp.temp.held = 1;
+                        r.tp.temp.worlds = 1;
+                    }
+                    r.play(8, 32, [&](Run& x) { most = std::max(most, x.seq->heardWaiting()); });
+                }
     CHECK(most > 4 && most <= 28, "%d hits wait to be heard at once, in a ring of 32", most);
     printf("world lanes: %d hits wait to be heard at most\n", most);
 }

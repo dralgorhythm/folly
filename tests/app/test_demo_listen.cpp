@@ -1,12 +1,12 @@
-// In the demo set, STAB's brightness tracks Sandpile's TENSION: Ground 1b, STAB alone, with its CUTOFF listen and without. The ratio of the two
-// centroids by bar (the chord's own pitch divides out) must follow the bar's mean TENSION and open the stab where the pile is most loaded.
+// In the demo set, STAB's brightness tracks Sandpile's TENSION: Ground 1b, STAB alone, with its CUTOFF listen and
+// without. The ratio of the two centroids by bar (the chord's own pitch divides out) must follow the bar's mean TENSION
+// and open the stab where the pile is most loaded.
 #include <math.h>
 #include <stdio.h>
 
 #include <algorithm>
 #include <complex>
 #include <vector>
-
 
 #include "PresetHost.h"
 #include "app/Model.h"
@@ -20,16 +20,22 @@ int audibleFailures();   // test_audible.cpp
 
 namespace {
 constexpr double kRate = 44100.0;
-constexpr int kBlock = 32, kBars = 16, kStab = 7, kSandpile = 1, kTension = 0;   // DemoSet.cpp: lane 8, world slot B, reading 0
+// DemoSet.cpp: lane 8, world slot B, reading 0
+constexpr int kBlock = 32, kBars = 16, kStab = 7, kSandpile = 1, kTension = 0;
 
-struct Take { std::vector<float> mono; std::vector<double> tension; int bpm = 0; };
+struct Take {
+    std::vector<float> mono;
+    std::vector<double> tension;
+    int bpm = 0;
+};
 
 Take render(bool listen) {
     static Project pj;
     makeDemo(pj);
     pj.grounds[0] = pj.grounds[1];   // Ground 1b, where STAB comes in
     for (int l = 0; l < kLanes; ++l) pj.sounds[l].mute = l != kStab;
-    if (!listen) for (Mover& c : pj.sounds[kStab].movers) c.depth = 0;
+    if (!listen)
+        for (Mover& c : pj.sounds[kStab].movers) c.depth = 0;
     Transport tp;
     static SampleLib lib;
     static std::vector<int16_t> store(kFactoryFrames);
@@ -81,7 +87,7 @@ double centroid(const float* x, size_t n) {   // over the bar, zero-padded
     }
     return e > 1e-18 ? fe / e : 0;
 }
-}  // namespace
+}   // namespace
 
 int main() {
     shippedPresets();
@@ -101,11 +107,18 @@ int main() {
     }
     const size_t n = ratio.size();
     double mr = 0, mt = 0;
-    for (size_t i = 0; i < n; ++i) { mr += ratio[i]; mt += tension[i]; }
+    for (size_t i = 0; i < n; ++i) {
+        mr += ratio[i];
+        mt += tension[i];
+    }
     mr /= n ? n : 1;
     mt /= n ? n : 1;
     double sxy = 0, sxx = 0, syy = 0;
-    for (size_t i = 0; i < n; ++i) { sxy += (ratio[i] - mr) * (tension[i] - mt); sxx += (ratio[i] - mr) * (ratio[i] - mr); syy += (tension[i] - mt) * (tension[i] - mt); }
+    for (size_t i = 0; i < n; ++i) {
+        sxy += (ratio[i] - mr) * (tension[i] - mt);
+        sxx += (ratio[i] - mr) * (ratio[i] - mr);
+        syy += (tension[i] - mt) * (tension[i] - mt);
+    }
     const double corr = sxx > 0 && syy > 0 ? sxy / sqrt(sxx * syy) : 0;
     std::vector<size_t> order(n);
     for (size_t i = 0; i < n; ++i) order[i] = i;
@@ -116,7 +129,8 @@ int main() {
     top /= q;
     printf("STAB brightness with the listen over without, per bar:");
     for (double r : ratio) printf(" %.2f", r);
-    printf("\ncorrelation with TENSION %.2f (>= 0.70), the most loaded quarter %.2fx (>= 1.10), %zu bars\n", corr, top, n);
+    printf("\ncorrelation with TENSION %.2f (>= 0.70), the most loaded quarter %.2fx (>= 1.10), %zu bars\n", corr, top,
+           n);
     const bool pass = n >= (size_t)kBars / 2 && corr >= 0.7 && top >= 1.10;
     printf("feel 10 %s\n", pass ? "pass" : "fail");
     return audibleFailures() == 0 && pass ? 0 : 1;

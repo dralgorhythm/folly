@@ -6,11 +6,12 @@
 #include "app/Fmt.h"
 #include "app/Toast.h"
 
-// One message at a time: a new one replaces it, a `then` waits, an `owed` one is never dropped by a say. Times are ms, wrap-safe. Main loop only.
+// One message at a time: a new one replaces it, a `then` waits, an `owed` one is never dropped by a say. Times are ms,
+// wrap-safe. Main loop only.
 namespace app {
 
 class ToastCenter {
-public:
+   public:
     static constexpr uint32_t kToastMs = 1100, kFlashMs = 900;
 
     void say(const ToastMsg& m, uint32_t now) {
@@ -19,18 +20,33 @@ public:
         stays_ = toastStaysUp(m.id);
         ofPage_ = toastOfPage(m.id);
         int kept = 0;
-        for (int i = 0; i < waiting_; ++i) if (next_[i].owed) next_[kept++] = next_[i];
+        for (int i = 0; i < waiting_; ++i)
+            if (next_[i].owed) next_[kept++] = next_[i];
         waiting_ = kept;
     }
     // Call on a key press or a knob turn: an error has been read.
-    void pressed() { if (stays_) drop(); }
+    void pressed() {
+        if (stays_) drop();
+    }
     // A question ends at `until`, with the time to answer it.
-    void hold(uint32_t until) { toastUntil_ = until; stays_ = false; }
+    void hold(uint32_t until) {
+        toastUntil_ = until;
+        stays_ = false;
+    }
     bool holds(uint32_t until) const { return toastUntil_ == until; }   // its words still show
-    void drop() { toast_.clear(); stays_ = false; }
+    void drop() {
+        toast_.clear();
+        stays_ = false;
+    }
     // Call when another page opens: a name goes with its page.
-    void turned() { if (ofPage_) { drop(); ofPage_ = false; } }
-    // `m` after the toast showing. A later say() drops it unless it is `owed`. With no room left the one that waited longest goes.
+    void turned() {
+        if (ofPage_) {
+            drop();
+            ofPage_ = false;
+        }
+    }
+    // `m` after the toast showing. A later say() drops it unless it is `owed`. With no room left the one that waited
+    // longest goes.
     void then(const ToastMsg& m, bool owed = false) {
         if (waiting_ == kWaiting) shift();
         auto& n = next_[waiting_++];
@@ -39,7 +55,9 @@ public:
         n.stays = toastStaysUp(m.id);
     }
     // Null: none.
-    const char* toast(uint32_t now) const { return toast_.empty() || (!stays_ && (int32_t)(now - toastUntil_) >= 0) ? nullptr : toast_.c_str(); }
+    const char* toast(uint32_t now) const {
+        return toast_.empty() || (!stays_ && (int32_t)(now - toastUntil_) >= 0) ? nullptr : toast_.c_str();
+    }
 
     void flash(int lane, uint32_t now) {
         flashLane_ = lane;
@@ -68,23 +86,26 @@ public:
         return true;
     }
 
-private:
+   private:
     static constexpr int kWaiting = 4;
     void shift() {
         --waiting_;
         for (int i = 0; i < waiting_; ++i) next_[i] = next_[i + 1];
     }
     Str<96> toast_;
-    struct { Str<96> text; bool owed = false, stays = false; } next_[kWaiting];
+    struct {
+        Str<96> text;
+        bool owed = false, stays = false;
+    } next_[kWaiting];
     int waiting_ = 0;
     uint32_t toastUntil_ = 0;
     bool stays_ = false;   // an error
-    bool ofPage_ = false;  // a page's own word
+    bool ofPage_ = false;   // a page's own word
     int flashLane_ = -1;
     uint32_t flashUntil_ = 0;
     bool toastShown_ = false, flashShown_ = false;
 };
 
-}  // namespace app
+}   // namespace app
 
 #endif

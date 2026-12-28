@@ -26,11 +26,15 @@ static_assert(sizeof(kOnFillNames) / sizeof(kOnFillNames[0]) == kEnergyResponses
 // By setting id (Theory.h Follow: a file's, never renumbered); the tags are for AUTO. kPitchStops: the knob's order.
 const char* const kFollowNames[] = {"OWN NOTES", "FOLLOWS KEY", "FOLLOWS CHORD", "AUTO", "IN KEY", "TO CHORD"};
 const char* const kFollowTags[] = {"OWN", "KEY", "CHORD", "AUTO", "IN KEY", "TO CHORD"};
-static_assert(sizeof(kFollowNames) / sizeof(kFollowNames[0]) == kFollows && sizeof(kFollowTags) / sizeof(kFollowTags[0]) == kFollows, "a name per PITCH setting");
-constexpr Follow kPitchStops[] = {Follow::Free, Follow::InKey, Follow::ToChord, Follow::Key, Follow::Chord, Follow::Auto};
+static_assert(sizeof(kFollowNames) / sizeof(kFollowNames[0]) == kFollows &&
+                  sizeof(kFollowTags) / sizeof(kFollowTags[0]) == kFollows,
+              "a name per PITCH setting");
+constexpr Follow kPitchStops[] = {Follow::Free, Follow::InKey, Follow::ToChord,
+                                  Follow::Key,  Follow::Chord, Follow::Auto};
 static_assert(sizeof(kPitchStops) / sizeof(kPitchStops[0]) == kFollows, "a stop per PITCH setting");
 int pitchStop(uint8_t pitch) {
-    for (int k = 0; k < kFollows; ++k) if ((uint8_t)kPitchStops[k] == pitch) return k;
+    for (int k = 0; k < kFollows; ++k)
+        if ((uint8_t)kPitchStops[k] == pitch) return k;
     return 0;
 }
 
@@ -43,7 +47,7 @@ uint8_t nextKind(const PhraseShelf& bank, uint8_t k, int dir) {
 }
 
 uint8_t rateOf(const LaneHead& h) { return h.under == SRC_PHRASE ? phraseRate(h) : stepRate(h); }
-}  // namespace
+}   // namespace
 
 int SourceMode::sourcePlace(const LaneHead& h) {
     switch (h.under) {
@@ -69,16 +73,20 @@ void SourceMode::take(int bi) {
     const PhraseShelf bank(p_.phrases(), p_.project());
     if (bi < 0 || bi >= bank.count()) return;
     const Phrase& ph = bank.at(bi);
-    if (!p_.takePhrase(p_.ps.sel, ph)) { p_.say(Toast::PhraseTableFull); return; }
+    if (!p_.takePhrase(p_.ps.sel, ph)) {
+        p_.say(Toast::PhraseTableFull);
+        return;
+    }
     // the next step line (core/Landing.h), else the bar line (the sequencer's own latch)
     Transport& tp = p_.transport();
     const bool now = p_.ps.knobKey && tp.playing;
-    if (now && !tp.landings.push(core::Landing{core::LandKind::PhraseNow, core::LandGrid::Step, (uint8_t)p_.ps.sel, 0, 0})) {
+    if (now &&
+        !tp.landings.push(core::Landing{core::LandKind::PhraseNow, core::LandGrid::Step, (uint8_t)p_.ps.sel, 0, 0})) {
         p_.say(Toast::TooManyWaiting);
         return;
     }
     if (!now) waitFor(p_.ps.sel);
-    else waits_ &= (uint16_t)~(1u << p_.ps.sel);   // heard at the next step
+    else waits_ &= (uint16_t) ~(1u << p_.ps.sel);   // heard at the next step
     p_.say(now ? Toast::NameNow : Toast::NameAtBar, ph.name);
 }
 
@@ -92,19 +100,22 @@ void SourceMode::waitFor(int lane) {
 void SourceMode::landOn(int to) {
     LaneHead& h = p_.lane();
     switch (to) {
-        case P_EUCLID: lanePlays(h, SRC_EUCLID); 
+        case P_EUCLID:
+            lanePlays(h, SRC_EUCLID);
             dealHits(p_.pattern(), p_.ps.sel);
             if (const int n = hitsSometimes(p_.pattern(), p_.ps.sel)) p_.say(Toast::HitsSometimes, n);
             break;
         case P_FOLLOW:
-            if (h.follow >= kLanes || h.follow == p_.ps.sel) h.follow = (uint8_t)(p_.ps.sel ? p_.ps.sel - 1 : 1);   // never itself
+            // never itself
+            if (h.follow >= kLanes || h.follow == p_.ps.sel) h.follow = (uint8_t)(p_.ps.sel ? p_.ps.sel - 1 : 1);
             lanePlays(h, SRC_FOLLOW);
             break;
         case P_PHRASE: {
             const bool known = h.lenAway != 0;
             const Phrase* const had = phraseAt(p_.project(), h.phrase);
             lanePlays(h, SRC_PHRASE);
-            if (!had) {   // new to phrases: the first of its sound's kind (a PAD has none: a chord's; no role: the bank's first)
+            // new to phrases: the first of its sound's kind (a PAD has none: a chord's; no role: the bank's first)
+            if (!had) {
                 const uint8_t role = p_.sound().role;
                 const Role kind = role == (uint8_t)Role::Pad ? Role::Chord : roleDesc(role).phraseKind;
                 const int first = PhraseShelf(p_.phrases(), p_.project()).next(-1, 1, (uint8_t)kind);
@@ -125,13 +136,18 @@ void SourceMode::landOn(int to) {
 void SourceMode::rest() {
     if (!pick_.turning()) return;
     LaneHead& h = p_.lane();
-    if (memcmp(&h, &last_, sizeof last_)) { pick_.end(); return; }   // another song, UNDO or a load came first: the click was for a lane that is gone
+    // another song, UNDO or a load came first: the click was for a lane that is gone
+    if (memcmp(&h, &last_, sizeof last_)) {
+        pick_.end();
+        return;
+    }
     const int from = sourcePlace(h), to = pick_.land();
     p_.dirty();
     if (to == from) return;
     pick_.keep(from, h);
     const LaneHead* const was = pick_.kept(to);
-    if (was && (was->under != SRC_PHRASE || phraseAt(p_.project(), was->phrase))) {   // a phrase the project has let go since is taken afresh
+    // a phrase the project has let go since is taken afresh
+    if (was && (was->under != SRC_PHRASE || phraseAt(p_.project(), was->phrase))) {
         const AudioHold hold(p_.engine());   // the sequencer reads the head: all of it, or none
         h = *was;
         if (h.under == SRC_PHRASE) waitFor(p_.ps.sel);
@@ -152,7 +168,8 @@ void SourceMode::settle() {
     const bool here = p_.ps.mode == Mode::Step;
     if (pick_.on()) {
         const bool same = pickLane_ == p_.ps.sel && pickGround_ == tp.pat;
-        if (same && pick_.turning() && (!here || pick_.due(p_.clock().nowMs()))) rest();   // a page key let go at once still gets what the knob was turned to
+        // a page key let go at once still gets what the knob was turned to
+        if (same && pick_.turning() && (!here || pick_.due(p_.clock().nowMs()))) rest();
         // Somebody else has written the lane: what the choice kept is of a lane that is no more
         if (!same || !here || memcmp(&p_.lane(), &last_, sizeof last_)) pick_.end();
     }
@@ -167,7 +184,8 @@ void SourceMode::open() {
     last_ = h;
 }
 
-// Before the bindings are read for the turn: a knob that is not PATTERN's finds the page of the source PATTERN was left on.
+// Before the bindings are read for the turn: a knob that is not PATTERN's finds the page of the source PATTERN was left
+// on.
 void SourceMode::before(int enc) {
     settle();
     if (!pick_.turning()) return;
@@ -180,38 +198,67 @@ void SourceMode::before(int enc) {
 // The lane plays on as it was.
 void SourceMode::keepSteps() {
     LaneHead& h = p_.lane();
-    if (h.under != SRC_STEPS && h.under != SRC_EUCLID) { p_.say(Toast::OwnStepsOnly); return; }
+    if (h.under != SRC_STEPS && h.under != SRC_EUCLID) {
+        p_.say(Toast::OwnStepsOnly);
+        return;
+    }
     Phrase ph;
     int lost = 0;
-    if (!stepsToPhrase(p_.project(), p_.pattern(), p_.ps.sel, (uint8_t)p_.sound().role, p_.isSamplerPart(p_.ps.sel), ph, lost)) { p_.say(Toast::LaneEmpty, p_.ps.sel + 1); return; }
+    if (!stepsToPhrase(p_.project(), p_.pattern(), p_.ps.sel, (uint8_t)p_.sound().role, p_.isSamplerPart(p_.ps.sel), ph,
+                       lost)) {
+        p_.say(Toast::LaneEmpty, p_.ps.sel + 1);
+        return;
+    }
     ph.id = nextOwnPhrase(p_.project());
-    if (!ph.id) { p_.say(Toast::PhraseTableFull); return; }
+    if (!ph.id) {
+        p_.say(Toast::PhraseTableFull);
+        return;
+    }
     const bool replaces = findPhrase(p_.project(), ph.id) >= 0;
     Str<kPhraseName> name;
     name.add("MINE ").num(ph.id - kOwnPhraseId0 + 1);
     memcpy(ph.name, name.c_str(), (size_t)name.n + 1);
     p_.undoing().name("KEEP PHRASE");
-    if (!p_.takePhrase(p_.ps.sel, ph)) { p_.say(Toast::PhraseTableFull); return; }
+    if (!p_.takePhrase(p_.ps.sel, ph)) {
+        p_.say(Toast::PhraseTableFull);
+        return;
+    }
     h.rotate = 0;
     setPhraseRate(h, stepRate(h));
-    if (lost) p_.say(Toast::KeptLocksLost, lost); else p_.say(replaces ? Toast::NameReplaced : Toast::NameKept, ph.name);
+    if (lost) p_.say(Toast::KeptLocksLost, lost);
+    else p_.say(replaces ? Toast::NameReplaced : Toast::NameKept, ph.name);
     p_.dirty();
 }
 
 void SourceMode::bindings(Bind b[8]) const {
     const LaneHead& h = p_.lane();
     if (p_.ps.mode == Mode::Notes) {
-        setBind(b, 0, Pitch); setBind(b, 1, B::Root, p_.isSamplerPart(p_.ps.sel)); setBind(b, 2, Base); setBind(b, 3, Stray);
-        setBind(b, 4, BD::ArpMode); setBind(b, 5, BD::ArpRate); setBind(b, 6, BD::ArpOct); setBind(b, 7, BD::ArpGate);
+        setBind(b, 0, Pitch);
+        setBind(b, 1, B::Root, p_.isSamplerPart(p_.ps.sel));
+        setBind(b, 2, Base);
+        setBind(b, 3, Stray);
+        setBind(b, 4, BD::ArpMode);
+        setBind(b, 5, BD::ArpRate);
+        setBind(b, 6, BD::ArpOct);
+        setBind(b, 7, BD::ArpGate);
         return;
     }
     setBind(b, 0, Src);
     setBind(b, 5, B::Length);
     switch (h.under) {
         case SRC_PHRASE:   // ROTATE is FILL's knob with the knob key held
-            setBind(b, 1, Kind); setBind(b, 2, Pick); setBind(b, 3, p_.ps.knobKey ? Rotate : OnFill); setBind(b, 4, Rate); break;
+            setBind(b, 1, Kind);
+            setBind(b, 2, Pick);
+            setBind(b, 3, p_.ps.knobKey ? Rotate : OnFill);
+            setBind(b, 4, Rate);
+            break;
         case SRC_FOLLOW: setBind(b, 1, Target); break;
-        default: setBind(b, 1, B::Hits); setBind(b, 2, EuRotate); setBind(b, 3, OnFill); setBind(b, 4, Rate); break;
+        default:
+            setBind(b, 1, B::Hits);
+            setBind(b, 2, EuRotate);
+            setBind(b, 3, OnFill);
+            setBind(b, 4, Rate);
+            break;
     }
     setBind(b, 6, Lilt);
     setBind(b, 7, Lean);
@@ -222,12 +269,12 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
     switch (bd.id) {
         case Src:
             c.label.add("PATTERN");
-        {
-            const int at = shown(h);
-            c.value.add(sourceName(at));
-            c.pend = at != sourcePlace(h);
-            c.bar = at / (float)(kPlaces - 1);
-        }
+            {
+                const int at = shown(h);
+                c.value.add(sourceName(at));
+                c.pend = at != sourcePlace(h);
+                c.bar = at / (float)(kPlaces - 1);
+            }
             return true;
         case Kind: {
             const Phrase* ph = phraseAt(p_.project(), h.phrase);
@@ -239,14 +286,20 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
         case Pick: {
             c.label.add("PHRASE");
             const Phrase* ph = phraseAt(p_.project(), h.phrase);
-            if (!ph) { c.value.add("NONE"); return true; }
+            if (!ph) {
+                c.value.add("NONE");
+                return true;
+            }
             c.value.add(ph->name);
             const PhraseShelf bank(p_.phrases(), p_.project());
             const int at = bank.find(h.phrase);
             if (at >= 0) {
                 int nth = 0, of = 0;
                 for (int i = 0; i < bank.count(); ++i)
-                    if (bank.at(i).kind == ph->kind) { ++of; if (i <= at) ++nth; }
+                    if (bank.at(i).kind == ph->kind) {
+                        ++of;
+                        if (i <= at) ++nth;
+                    }
                 c.tag.num(nth).ch('/').num(of);
                 c.bar = of > 1 ? (nth - 1) / (float)(of - 1) : 0.0f;
             }
@@ -261,7 +314,12 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
         }
         case Rate:
             c.label.add("RATE");
-            if (loopRuns(p_.project(), h, p_.ps.sel)) { c.value.add("-"); c.dis = true; c.why = Toast::LoopHasItsTime; return true; }
+            if (loopRuns(p_.project(), h, p_.ps.sel)) {
+                c.value.add("-");
+                c.dis = true;
+                c.why = Toast::LoopHasItsTime;
+                return true;
+            }
             c.value.add(kRateNames[rateOf(h)]);
             c.bar = rateOf(h) / (float)(kPhraseRates - 1);
             return true;
@@ -290,19 +348,34 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
         }
         case Base:
             c.label.add("BASE");
-            if (Harmony::followOf(h, p_.sound().role) == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::NeedsPitchOnKey; return true; }
+            if (Harmony::followOf(h, p_.sound().role) == Follow::Free) {
+                c.value.add("-");
+                c.dis = true;
+                c.why = Toast::NeedsPitchOnKey;
+                return true;
+            }
             c.value.sgn(h.base);
             c.bar = (h.base - lim::kBase.lo) / (float)(lim::kBase.hi - lim::kBase.lo);
             return true;
         case Stray:
             c.label.add("STRAY");
-            if (Harmony::followOf(h, p_.sound().role) == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::NeedsPitchOnKey; return true; }
+            if (Harmony::followOf(h, p_.sound().role) == Follow::Free) {
+                c.value.add("-");
+                c.dis = true;
+                c.why = Toast::NeedsPitchOnKey;
+                return true;
+            }
             c.value.num(h.stray).ch('%');
             c.bar = h.stray / (float)lim::kStray.hi;
             return true;
         case OnFill:
             c.label.add("FILL");
-            if (!hasFill(h)) { c.value.add("-"); c.dis = true; c.why = Toast::OwnStepsOnly; return true; }
+            if (!hasFill(h)) {
+                c.value.add("-");
+                c.dis = true;
+                c.why = Toast::OwnStepsOnly;
+                return true;
+            }
             c.value.add(kOnFillNames[h.energy < kEnergyResponses ? h.energy : 0]);
             c.bar = h.energy / (float)(kEnergyResponses - 1);
             return true;
@@ -315,7 +388,11 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
         }
         case Lilt: {   // right of the middle every third step, left of it the beats
             c.label.add("LILT");
-            if (!h.accent) { c.value.add("OFF"); c.bar = 0.5f; return true; }
+            if (!h.accent) {
+                c.value.add("OFF");
+                c.bar = 0.5f;
+                return true;
+            }
             c.value.num(h.accent < 0 ? -h.accent : h.accent).ch('%');
             c.dest.add(h.accent < 0 ? "BEATS" : "THREES");
             c.bar = (h.accent - lim::kAccent.lo) / (float)(lim::kAccent.hi - lim::kAccent.lo);
@@ -329,15 +406,45 @@ bool SourceMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     const LaneHead& h = p_.lane();
     lo = 0;
     switch (bd.id) {
-        case Src: value = shown(h); hi = kPlaces - 1; return true;
-        case Rate: value = rateOf(h); hi = kPhraseRates - 1; return true;
-        case Target: value = h.follow; hi = kLanes - 1; return true;
-        case Pitch: value = pitchStop(h.pitch); hi = kFollows - 1; return true;
-        case Base: value = h.base; lo = lim::kBase.lo; hi = lim::kBase.hi; return true;
-        case Stray: value = h.stray; hi = lim::kStray.hi; return true;
-        case OnFill: value = h.energy; hi = kEnergyResponses - 1; return true;
-        case Lilt: value = h.accent / kLiltStep; lo = lim::kAccent.lo / kLiltStep; hi = lim::kAccent.hi / kLiltStep; return true;
-        case Lean: value = leanOf(p_.project(), h, p_.ps.sel); lo = leanFloor(p_.project(), h, p_.ps.sel); hi = lim::kLean.hi; return true;
+        case Src:
+            value = shown(h);
+            hi = kPlaces - 1;
+            return true;
+        case Rate:
+            value = rateOf(h);
+            hi = kPhraseRates - 1;
+            return true;
+        case Target:
+            value = h.follow;
+            hi = kLanes - 1;
+            return true;
+        case Pitch:
+            value = pitchStop(h.pitch);
+            hi = kFollows - 1;
+            return true;
+        case Base:
+            value = h.base;
+            lo = lim::kBase.lo;
+            hi = lim::kBase.hi;
+            return true;
+        case Stray:
+            value = h.stray;
+            hi = lim::kStray.hi;
+            return true;
+        case OnFill:
+            value = h.energy;
+            hi = kEnergyResponses - 1;
+            return true;
+        case Lilt:
+            value = h.accent / kLiltStep;
+            lo = lim::kAccent.lo / kLiltStep;
+            hi = lim::kAccent.hi / kLiltStep;
+            return true;
+        case Lean:
+            value = leanOf(p_.project(), h, p_.ps.sel);
+            lo = leanFloor(p_.project(), h, p_.ps.sel);
+            hi = lim::kLean.hi;
+            return true;
         default: return false;
     }
 }
@@ -347,9 +454,13 @@ bool SourceMode::apply(const Bind& bd, int d) {
     if (bd.id != Src) rest();   // KIND and PHRASE turn the phrase of the source the knob was left on
     const bool chooses = visit(bd) != 0;
     const bool took = turned(bd, d);
-    if (chooses && bd.id != Src && pick_.cameTo() != sourcePlace(p_.lane())) p_.undoing().name("PATTERN");   // one UNDO takes the pattern back too
-    if (chooses) { if (!pick_.turning()) last_ = p_.lane(); }   // KIND, PHRASE: the choice's own writing
-    else pick_.end();
+    // one UNDO takes the pattern back too
+    if (chooses && bd.id != Src && pick_.cameTo() != sourcePlace(p_.lane())) p_.undoing().name("PATTERN");
+    if (chooses) {
+        if (!pick_.turning()) last_ = p_.lane();
+    }   // KIND, PHRASE: the choice's own writing
+    else
+        pick_.end();
     return took;
 }
 
@@ -383,7 +494,8 @@ bool SourceMode::turned(const Bind& bd, int d) {
         case Rate: {
             if (loopRuns(p_.project(), h, p_.ps.sel)) return true;
             const int to = clampi(rateOf(h) + sg, 0, kPhraseRates - 1);
-            if (h.under == SRC_PHRASE) setPhraseRate(h, to); else setStepRate(h, to);
+            if (h.under == SRC_PHRASE) setPhraseRate(h, to);
+            else setStepRate(h, to);
             return true;
         }
         case EuRotate:
@@ -396,15 +508,25 @@ bool SourceMode::turned(const Bind& bd, int d) {
             return true;
         case Target: {
             int t = h.follow;
-            do t = (t + sg + kLanes) % kLanes; while (t == p_.ps.sel);
+            do t = (t + sg + kLanes) % kLanes;
+            while (t == p_.ps.sel);
             h.follow = (uint8_t)t;
             return true;
         }
-        case Pitch: h.pitch = (uint8_t)kPitchStops[clampi(pitchStop(h.pitch) + sg, 0, kFollows - 1)]; return true;   // no note is rewritten, so it turns back
-        case Base: if (Harmony::followOf(h, p_.sound().role) != Follow::Free) h.base = (int8_t)clampi(h.base + d, lim::kBase.lo, lim::kBase.hi); return true;
-        case Stray: if (Harmony::followOf(h, p_.sound().role) != Follow::Free) h.stray = (uint8_t)clampi(h.stray + d, 0, lim::kStray.hi); return true;   // a FREE lane's notes have no harmony to leave
+        // no note is rewritten, so it turns back
+        case Pitch: h.pitch = (uint8_t)kPitchStops[clampi(pitchStop(h.pitch) + sg, 0, kFollows - 1)]; return true;
+        case Base:
+            if (Harmony::followOf(h, p_.sound().role) != Follow::Free)
+                h.base = (int8_t)clampi(h.base + d, lim::kBase.lo, lim::kBase.hi);
+            return true;
+        // a FREE lane's notes have no harmony to leave
+        case Stray:
+            if (Harmony::followOf(h, p_.sound().role) != Follow::Free)
+                h.stray = (uint8_t)clampi(h.stray + d, 0, lim::kStray.hi);
+            return true;
         case Lean: {
-            const int was = leanOf(p_.project(), h, p_.ps.sel), to = clampi(was + d, leanFloor(p_.project(), h, p_.ps.sel), lim::kLean.hi);
+            const int was = leanOf(p_.project(), h, p_.ps.sel),
+                      to = clampi(was + d, leanFloor(p_.project(), h, p_.ps.sel), lim::kLean.hi);
             h.lean = (int8_t)(was * to < 0 ? 0 : to);   // a fast turn stops on the grid
             return true;
         }
@@ -413,7 +535,9 @@ bool SourceMode::turned(const Bind& bd, int d) {
             h.accent = (int8_t)(was * to < 0 ? 0 : to);
             return true;
         }
-        case OnFill: if (hasFill(h)) h.energy = (uint8_t)clampi(h.energy + sg, 0, kEnergyResponses - 1); return true;
+        case OnFill:
+            if (hasFill(h)) h.energy = (uint8_t)clampi(h.energy + sg, 0, kEnergyResponses - 1);
+            return true;
         default: return false;
     }
 }
@@ -437,4 +561,4 @@ bool SourceMode::key(Key k) {
     return true;
 }
 
-}  // namespace app
+}   // namespace app

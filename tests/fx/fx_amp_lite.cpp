@@ -1,5 +1,5 @@
-// The amp's LITE voicing against the full model's loudness (the governor's step down must be no level jump), and the full model's filter,
-// TapSvf, against TptSvf.
+// The amp's LITE voicing against the full model's loudness (the governor's step down must be no level jump), and the
+// full model's filter, TapSvf, against TptSvf.
 #include <cmath>
 #include <cstdio>
 
@@ -50,8 +50,9 @@ int main() {
                 amp.set(s);
                 fx::AmpLite lt;
                 lt.prepare(kSr);
-                static const int kCab[4] = {(int)nemesis::dsp::GampEffect::Cabinet::Direct, (int)nemesis::dsp::GampEffect::Cabinet::Single12,
-                                            (int)nemesis::dsp::GampEffect::Cabinet::Dual12, (int)nemesis::dsp::GampEffect::Cabinet::Quad12};
+                static const int kCab[4] = {
+                    (int)nemesis::dsp::GampEffect::Cabinet::Direct, (int)nemesis::dsp::GampEffect::Cabinet::Single12,
+                    (int)nemesis::dsp::GampEffect::Cabinet::Dual12, (int)nemesis::dsp::GampEffect::Cabinet::Quad12};
                 lt.set(model, drive, 0.0f, 0.0f, 0.0f, kCab[cab], 0.0f);
                 float peak = 0.0f;
                 for (long n = 0; n < kLen; n += kBlock) {
@@ -91,12 +92,21 @@ int main() {
         amp.set(s);
         float last = 0.0f, worst = 0.0f;
         for (long n = 0; n < (long)(2.0f * kSr); n += kBlock) {
-            if (n == (long)(0.5f * kSr)) { s.lite = true; amp.set(s); }
-            if (n == (long)(1.2f * kSr)) { s.lite = false; amp.set(s); }
+            if (n == (long)(0.5f * kSr)) {
+                s.lite = true;
+                amp.set(s);
+            }
+            if (n == (long)(1.2f * kSr)) {
+                s.lite = false;
+                amp.set(s);
+            }
             float l[kBlock], r[kBlock];
             for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.3f * std::sin(6.2831853f * 220.0f * (float)(n + i) / kSr);
             amp.process(l, r, kBlock);
-            for (int i = 0; i < kBlock; ++i) { worst = std::fmax(worst, std::fabs(l[i] - last)); last = l[i]; }
+            for (int i = 0; i < kBlock; ++i) {
+                worst = std::fmax(worst, std::fabs(l[i] - last));
+                last = l[i];
+            }
         }
         ok(worst < 0.5f, "FxAmp full -> LITE -> full: largest step between samples", worst);
     }
@@ -109,7 +119,8 @@ int main() {
             double off = 0.0, all = 0.0;
             for (long n = 0; n < kLen; ++n) {
                 if (n % 50 == 0) {
-                    const float at = hz * (1.0f + 0.3f * std::sin((float)n * 0.001f)), q = 0.7f + 0.5f * std::cos((float)n * 0.0013f);
+                    const float at = hz * (1.0f + 0.3f * std::sin((float)n * 0.001f)),
+                                q = 0.7f + 0.5f * std::cos((float)n * 0.0013f);
                     was.setCutoff(at, q);
                     is.setCutoff(kSr, at, q);
                     is.mix(0.3f, 1.7f, -0.6f);

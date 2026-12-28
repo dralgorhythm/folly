@@ -9,8 +9,8 @@
 namespace app {
 
 namespace {
-enum Gold : int { Filter, Width, Low, High, Comp, Length, Into, Main };   // everything's places
-}  // namespace
+enum Gold : int { Filter, Width, Low, High, Comp, Length, Into, Main };   // the knobs' places
+}   // namespace
 
 bool TheatreKnobs::gold() const { return pages_.whole(); }
 
@@ -19,7 +19,8 @@ void TheatreKnobs::turned(int i) {
     if (gold() && i == Length) whyNoDepth();   // (no lane with PUMP: FxMode says that)
     if (gold() && i == Into) {
         const auto& on = p_.project().fx.slots;
-        if ((on[0] != FX_DELAY && on[1] != FX_DELAY) || (on[0] != FX_REVERB && on[1] != FX_REVERB)) p_.say(Toast::IntoNeedsBoth);
+        if ((on[0] != FX_DELAY && on[1] != FX_DELAY) || (on[0] != FX_REVERB && on[1] != FX_REVERB))
+            p_.say(Toast::IntoNeedsBoth);
     }
 }
 
@@ -30,7 +31,8 @@ void TheatreKnobs::whyNoPump() const {
 }
 
 void TheatreKnobs::whyNoDepth() const {
-    if (!p_.project().fx.comp[kFxDuckDepth] && !fx_.stepsBring(fx_.lockKey(FxMode::pack(FX_COMP, kFxDuckDepth)))) p_.say(Toast::PumpDepthOff);
+    if (!p_.project().fx.comp[kFxDuckDepth] && !fx_.stepsBring(fx_.lockKey(FxMode::pack(FX_COMP, kFxDuckDepth))))
+        p_.say(Toast::PumpDepthOff);
 }
 
 void TheatreKnobs::bindings(Bind b[8]) const {
@@ -61,10 +63,13 @@ void TheatreKnobs::bindings(Bind b[8]) const {
 bool TheatreKnobs::describe(const Bind& b, int i, Cell& c) const {
     if (b.id == FxMode::FxParam && i == Filter) return fx_.describeBand(b, c);   // as on HOME
     if (!fx_.describe(b, c)) return false;
-    if (b.id == FxMode::FxParam && i == Length) { c.label.clear(); c.label.add("PUMP LENGTH"); }
+    if (b.id == FxMode::FxParam && i == Length) {
+        c.label.clear();
+        c.label.add("PUMP LENGTH");
+    }
     return true;
 }
 
 bool TheatreKnobs::key(Key) { return false; }
 
-}  // namespace app
+}   // namespace app

@@ -1,5 +1,5 @@
-// PITCH (fx/FxDelay.h, model 5): repeats stay on the TIME grid, and INTERVAL turned to 0 while it plays leaves one tap in the loop, not two half a
-// window apart (a comb, and a flam on every repeat).
+// PITCH (fx/FxDelay.h, model 5): repeats stay on the TIME grid, and INTERVAL turned to 0 while it plays leaves one tap
+// in the loop, not two half a window apart (a comb, and a flam on every repeat).
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -34,16 +34,22 @@ int checkRepeats(const std::vector<float>& y, int at, const char* what) {
         const int c = at + k * T;
         int arg = c;
         float pk = 0.0f;
-        for (int i = c - 1000; i <= c + 1000; ++i) if (fabsf(y[(size_t)i]) > pk) { pk = fabsf(y[(size_t)i]); arg = i; }
+        for (int i = c - 1000; i <= c + 1000; ++i)
+            if (fabsf(y[(size_t)i]) > pk) {
+                pk = fabsf(y[(size_t)i]);
+                arg = i;
+            }
         float other = 0.0f;
-        for (int i = c - 1000; i <= c + 1000; ++i) if (std::abs(i - arg) > 64) other = fmaxf(other, fabsf(y[(size_t)i]));
+        for (int i = c - 1000; i <= c + 1000; ++i)
+            if (std::abs(i - arg) > 64) other = fmaxf(other, fabsf(y[(size_t)i]));
         const bool ok = std::abs(arg - c) <= 4 && other < 0.15f * pk;
-        std::printf("%s repeat %d: %+d samples off TIME, second tap %.0f%% %s\n", what, k, arg - c, 100.0f * other / pk, ok ? "ok" : "FAIL");
+        std::printf("%s repeat %d: %+d samples off TIME, second tap %.0f%% %s\n", what, k, arg - c, 100.0f * other / pk,
+                    ok ? "ok" : "FAIL");
         fails += ok ? 0 : 1;
     }
     return fails;
 }
-}  // namespace
+}   // namespace
 
 int main() {
     int fails = 0;

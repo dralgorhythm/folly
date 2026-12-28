@@ -1,5 +1,5 @@
-// Old presets and kits: a lane's amp insert becomes the AMP effect (app/OldAmp.h) and sounds as it did; a sound of CATHODE, the engine that is gone,
-// stays out. Old songs are refused: tests/storage.
+// Old presets and kits: a lane's amp insert becomes the AMP effect (app/OldAmp.h) and sounds as it did; a sound of
+// CATHODE, the engine that is gone, stays out. Old songs are refused: tests/storage.
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -32,7 +32,10 @@ constexpr int kBlock = 32;
 int gChecks = 0, gFailed = 0;
 void ok(bool good, const char* song, const char* what) {
     ++gChecks;
-    if (!good) { ++gFailed; printf("FAIL  %s: %s\n", song, what); }
+    if (!good) {
+        ++gFailed;
+        printf("FAIL  %s: %s\n", song, what);
+    }
 }
 
 struct FileSource : ByteSource {
@@ -45,8 +48,8 @@ struct Rig {
     SampleLib lib;
     std::vector<int16_t> store = std::vector<int16_t>(kFactoryFrames);
     Rig() { buildFactorySamples(lib, store.data(), store.size()); }
-    double level(const Project& song, int only, std::vector<float>* heard = nullptr, float rest = 0.0f) {   // RMS dBFS; `only` -1: all lanes; `rest`:
-                                                                                                            // seconds stopped before it
+    // RMS dBFS; `only` -1: all lanes; `rest`: seconds stopped before it
+    double level(const Project& song, int only, std::vector<float>* heard = nullptr, float rest = 0.0f) {
         auto pj = std::make_unique<Project>(song);
         if (only >= 0) {
             for (int l = 0; l < kLanes; ++l) pj->sounds[l].mute = l != only;
@@ -56,7 +59,10 @@ struct Rig {
         auto inst = std::make_unique<audio::Instrument>();
         inst->init(kRate, *pj, tp, lib);
         float l[kBlock], r[kBlock];
-        for (int b = 0; b < (int)(rest * kRate / kBlock); ++b) { inst->beginBlock(); inst->render(l, r, kBlock); }
+        for (int b = 0; b < (int)(rest * kRate / kBlock); ++b) {
+            inst->beginBlock();
+            inst->render(l, r, kBlock);
+        }
         tp.playing = 1;
         tp.playGen = 1;
         double sum = 0;
@@ -79,32 +85,42 @@ void sound() {
     const bool there = f && fread(file, 1, sizeof file, f) == sizeof file;
     if (f) fclose(f);
     PresetRecord r;
-    ok(there && parsePresetFile(file, sizeof file, r) == PresetParse::Field, name, "a player's sound of that synth stays out");
-    file[6] = 100; file[7] = 0;   // a library number
+    ok(there && parsePresetFile(file, sizeof file, r) == PresetParse::Field, name,
+       "a player's sound of that synth stays out");
+    file[6] = 100;
+    file[7] = 0;   // a library number
     presetWr32(file + kPresetSize - 4, presetCrc(file, kPresetSize - 4));
     ok(parsePresetFile(file, sizeof file, r) == PresetParse::Field, name, "and so does a library sound of it");
 }
-}  // namespace
+}   // namespace
 
 void oldAmp(Rig& rig) {
     const char* name = "old amp";
     for (int i = 0; i < kFxParams; ++i)
-        for (int v = i == 0 ? 1 : 0; v <= fxMax(fxDef(FX_AMP, i)); ++v) ok(old_amp::fromSlot(i, old_amp::toSlot(i, v)) == v, name, "a preset saved again holds the same amp");
+        for (int v = i == 0 ? 1 : 0; v <= fxMax(fxDef(FX_AMP, i)); ++v)
+            ok(old_amp::fromSlot(i, old_amp::toSlot(i, v)) == v, name, "a preset saved again holds the same amp");
     constexpr int kLane = 2, kOther = 5;
     constexpr int16_t kSet[kFxParams] = {2, 90, 70, 50, 80, 64, 3, 90};
     fx::lane::Settings alone = {};
     int16_t amp[kFxParams], saved[kFxParams];
     memcpy(amp, kSet, sizeof amp);
-    ok(!ampFromSlot(alone, saved) && ampToSlot(alone, amp) == 0 && ampFromSlot(alone, saved) && !memcmp(saved, kSet, sizeof saved), name, "SAVE finds the sound's amp in its slot");
+    ok(!ampFromSlot(alone, saved) && ampToSlot(alone, amp) == 0 && ampFromSlot(alone, saved) &&
+           !memcmp(saved, kSet, sizeof saved),
+       name, "SAVE finds the sound's amp in its slot");
     const auto lockOf = [](int value) { return (uint8_t)(kLockFx + fxLockRow({core::unit::FxAmp, (uint8_t)value})); };
-    auto was = std::make_unique<Project>(), now = std::make_unique<Project>(), back = std::make_unique<Project>(), scratch = std::make_unique<Project>();
+    auto was = std::make_unique<Project>(), now = std::make_unique<Project>(), back = std::make_unique<Project>(),
+         scratch = std::make_unique<Project>();
     makeNewProject(*was);
     Sound& so = was->sounds[kLane];
     makeSound(so, core::unit::Prism, engines::paramsOf);
-    so.colour[engines::colour::PAN] = 0;   // off centre it differs on purpose: the insert summed a panned lane to the middle, a slot is panned after
-                                           // it
+    // off centre it differs on purpose: the insert summed a panned lane to the middle, a slot is panned after it
+    so.colour[engines::colour::PAN] = 0;
     Ground& g = was->grounds[0];
-    for (int i = 0; i < kMaxSteps; i += 4) { StepCore& s = stepAt(g, kLane, i); setStepOn(s, true); s.gate = 60; }
+    for (int i = 0; i < kMaxSteps; i += 4) {
+        StepCore& s = stepAt(g, kLane, i);
+        setStepOn(s, true);
+        s.gate = 60;
+    }
     g.lanes[kLane].euK = 0;
     memcpy(was->fx.amp[kLane], kSet, sizeof kSet);
     *now = *was;
@@ -112,9 +128,14 @@ void oldAmp(Rig& rig) {
     std::vector<float> a, b;
     const double loud = rig.level(*was, kLane, &a), loudNow = rig.level(*now, kLane, &b);
     double err = 0, sum = 0;
-    for (size_t i = 0; i < a.size(); ++i) { sum += a[i] * a[i]; err += (a[i] - b[i]) * (a[i] - b[i]); }
-    printf("  an old amp in a slot: %.2f dB, was %.2f; %.1f dB apart\n", loudNow, loud, 10 * log10(sum / (err + 1e-20)));
-    ok(loud > -60 && fabs(loud - loudNow) < 0.1 && sum > 300 * err, name, "it sounds as it did, 25 dB over what differs");
+    for (size_t i = 0; i < a.size(); ++i) {
+        sum += a[i] * a[i];
+        err += (a[i] - b[i]) * (a[i] - b[i]);
+    }
+    printf("  an old amp in a slot: %.2f dB, was %.2f; %.1f dB apart\n", loudNow, loud,
+           10 * log10(sum / (err + 1e-20)));
+    ok(loud > -60 && fabs(loud - loudNow) < 0.1 && sum > 300 * err, name,
+       "it sounds as it did, 25 dB over what differs");
 
     // the first note after silence: the amp is in from its start
     was->fx.amp[kLane][7] = 10;   // LEVEL
@@ -128,7 +149,8 @@ void oldAmp(Rig& rig) {
         size_t from = 0;
         while (from < x.size() && fabsf(x[from]) < 1e-5f) ++from;
         float top = 0.0f;
-        for (size_t i = from; i < x.size() && i < from + 8820; ++i) top = std::max(top, fabsf(x[i]));   // 100 ms, both sides
+        // 100 ms, both sides
+        for (size_t i = from; i < x.size() && i < from + 8820; ++i) top = std::max(top, fabsf(x[i]));
         return 20.0 * log10(top + 1e-9);
     };
     printf("  its first note's peak: %.2f dB, was %.2f\n", first(b), first(a));
@@ -140,7 +162,10 @@ void oldAmp(Rig& rig) {
     so.slots.rec[2].effect = core::unit::LaneCrush;
     so.slots.order = 5;   // 3 2 1
     const int pos = stepPos(kLane, 4), far = stepPos(kOther, 4);
-    ok(setLock(g, pos, lockOf(7), 20) && setLock(g, pos, lockOf(1), 127) && setLock(g, pos, (uint8_t)(kLockFx + fxLockRow({core::unit::FxReverb, 1})), 9) && setLock(g, pos, slotLockKey(0, 0), 300) && setLock(g, far, lockOf(1), 5), name, "(locks)");
+    ok(setLock(g, pos, lockOf(7), 20) && setLock(g, pos, lockOf(1), 127) &&
+           setLock(g, pos, (uint8_t)(kLockFx + fxLockRow({core::unit::FxReverb, 1})), 9) &&
+           setLock(g, pos, slotLockKey(0, 0), 300) && setLock(g, far, lockOf(1), 5),
+       name, "(locks)");
     const auto load = [&]() {
         std::vector<uint8_t> f(v10::kMaxFileBytes);
         f.resize(encodeProject(*was, f.data(), (uint32_t)f.size()));
@@ -152,29 +177,42 @@ void oldAmp(Rig& rig) {
     };
     ok(load(), name, "it opens");
     const fx::lane::Settings& s = back->sounds[kLane].slots;
-    ok(soundsAmp(s) == 1 && s.places()[0] == 1 && s.places()[1] == 2 && s.places()[2] == 0, name, "the amp is first and the others keep their order");
-    ok(back->fx.amp[kLane][0] == 0 && back->fx.amp[kLane][1] == fxDefault(FX_AMP, 1), name, "and is no insert any more");
+    ok(soundsAmp(s) == 1 && s.places()[0] == 1 && s.places()[1] == 2 && s.places()[2] == 0, name,
+       "the amp is first and the others keep their order");
+    ok(back->fx.amp[kLane][0] == 0 && back->fx.amp[kLane][1] == fxDefault(FX_AMP, 1), name,
+       "and is no insert any more");
     const Ground& h = back->grounds[0];
-    ok(h.nLocks == 5 && lockValue(h, pos, slotLockKey(1, 2), -1) == 1000 && lockValue(h, pos, slotLockKey(1, 8), -999) == old_amp::toSlot(7, 20) && lockValue(h, pos, slotLockKey(0, 0), -1) == 300 && lockValue(h, far, lockOf(1), -1) == 5,
+    ok(h.nLocks == 5 && lockValue(h, pos, slotLockKey(1, 2), -1) == 1000 &&
+           lockValue(h, pos, slotLockKey(1, 8), -999) == old_amp::toSlot(7, 20) &&
+           lockValue(h, pos, slotLockKey(0, 0), -1) == 300 && lockValue(h, far, lockOf(1), -1) == 5,
        name, "its locks went along, and nobody else's");
     bool sorted = true;
-    for (int i = 1; i < h.nLocks; ++i) sorted = sorted && (h.locks[i - 1].pos < h.locks[i].pos || (h.locks[i - 1].pos == h.locks[i].pos && h.locks[i - 1].key < h.locks[i].key));
+    for (int i = 1; i < h.nLocks; ++i)
+        sorted = sorted &&
+            (h.locks[i - 1].pos < h.locks[i].pos ||
+             (h.locks[i - 1].pos == h.locks[i].pos && h.locks[i - 1].key < h.locks[i].key));
     ok(sorted, name, "in the pool's order");
     *was = *back;
-    ok(load() && !memcmp(&back->sounds[kLane], &was->sounds[kLane], sizeof(Sound)), name, "saved again, it is the same");
+    ok(load() && !memcmp(&back->sounds[kLane], &was->sounds[kLane], sizeof(Sound)), name,
+       "saved again, it is the same");
 
     memcpy(was->fx.amp[kLane], kSet, sizeof kSet);
     was->sounds[kLane].slots.rec[1].effect = core::unit::LaneChorus;
     was->sounds[kLane].slots.rec[1].v[old_amp::kGain] = 0;
-    ok(load() && back->fx.amp[kLane][0] == 2 && back->sounds[kLane].slots.rec[1].effect == core::unit::LaneChorus, name, "three slots taken: it plays on as it was");
+    ok(load() && back->fx.amp[kLane][0] == 2 && back->sounds[kLane].slots.rec[1].effect == core::unit::LaneChorus, name,
+       "three slots taken: it plays on as it was");
     was->sounds[kLane].slots = {};
     was->rowLen = 1;
     was->moves.v[was->moves.n++] = SongMove{core::unit::FxAmp, 0, 0, 40, MoveKind::Fx, 1, kLane, 0};
     was->moves.v[was->moves.n++] = SongMove{core::unit::FxAmp, 8, 1, 127, MoveKind::Fx, 1, kLane, 0};
     was->moves.v[was->moves.n++] = SongMove{core::unit::FxAmp, 8, 1, 127, MoveKind::Fx, 1, kOther, 0};
-    ok(load() && soundsAmp(back->sounds[kLane].slots) == 0 && back->moves.n == 3 && back->moves.v[0].at == kOther && back->moves.v[0].kind == MoveKind::Fx, name, "one whose DRIVE the song turns goes too");
+    ok(load() && soundsAmp(back->sounds[kLane].slots) == 0 && back->moves.n == 3 && back->moves.v[0].at == kOther &&
+           back->moves.v[0].kind == MoveKind::Fx,
+       name, "one whose DRIVE the song turns goes too");
     const SongKnob drive{core::unit::LaneAmp, MoveKind::Slot, 2, kLane};
-    ok(knobOf(back->moves.v[1]) == drive && back->moves.v[1].value == old_amp::toSlot(1, 40) && back->moves.v[2].step == 8 && back->moves.v[2].jump && back->moves.v[2].value == 1000, name, "with the song's turns of it");
+    ok(knobOf(back->moves.v[1]) == drive && back->moves.v[1].value == old_amp::toSlot(1, 40) &&
+           back->moves.v[2].step == 8 && back->moves.v[2].jump && back->moves.v[2].value == 1000,
+       name, "with the song's turns of it");
     *was = *back;
     ok(load() && !memcmp(&back->moves, &was->moves, sizeof(MoveList)), name, "which are saved and load again");
 }

@@ -7,7 +7,7 @@ namespace fx {
 
 namespace {
 constexpr int kBpmLo = 40, kBpmHi = 240;   // lim::kBpm (app/Model.h): fx does not include app
-}  // namespace
+}   // namespace
 
 DBOY_COLD void FxRepeat::prepare(float sampleRate) {
     sr_ = sampleRate;
@@ -89,32 +89,48 @@ bool FxRepeat::ready() const {
 void FxRepeat::pick(int len, bool keep) {
     const uint32_t most = (uint32_t)longest(), held = rec_ < most ? rec_ : most;   // frames there are to loop
     const int beat = sliceFor(QUARTER, false);
-    const float mix = level(rec_ - ((uint32_t)beat < held ? (uint32_t)beat : held), beat), enough = mix * kUnder * kUnder;
+    const float mix = level(rec_ - ((uint32_t)beat < held ? (uint32_t)beat : held), beat),
+                enough = mix * kUnder * kUnder;
     uint32_t best = rec_ - (uint32_t)len;
     float loud = -1.0f;
-    if (keep && rec_ - from_ >= (uint32_t)len) { best = from_; loud = level(from_, len); }
+    if (keep && rec_ - from_ >= (uint32_t)len) {
+        best = from_;
+        loud = level(from_, len);
+    }
     const int marks = nMarks_ < (uint32_t)kMarks ? (int)nMarks_ : kMarks;
     for (int k = 1; k <= marks && loud < enough; ++k) {
         const uint32_t m = mark_[(nMarks_ - (uint32_t)k) % kMarks], ago = rec_ - m;
         if (ago > held) break;
         if (ago < (uint32_t)len) continue;
         const float v = level(m, len);
-        if (v > loud) { loud = v; best = m; }
+        if (v > loud) {
+            loud = v;
+            best = m;
+        }
     }
     if (loud < 0.0f) loud = level(best, len);
     from_ = best;
     len_ = len;
     g_ = at(w_ - (int)(rec_ - best));
-    p_ = (int)((rec_ - best + run_) % (uint32_t)len);   // in time: what plays is what played a whole number of slices ago
-    if (p_ >= len - 2 * kFade) p_ -= len;               // too near the seam for its own fade: start from the lead-in
+    // in time: what plays is what played a whole number of slices ago
+    p_ = (int)((rec_ - best + run_) % (uint32_t)len);
+    if (p_ >= len - 2 * kFade) p_ -= len;   // too near the seam for its own fade: start from the lead-in
     if (p_ < -kFade) p_ = -kFade;
     const float over = mix * kOver * kOver;
-    gain_ = loud <= 0.0f || mix <= 0.0f ? 1.0f : loud > over ? sqrtf(over / loud) : loud < enough ? sqrtf(enough / loud) : 1.0f;
+    gain_ = loud <= 0.0f || mix <= 0.0f ? 1.0f
+        : loud > over                   ? sqrtf(over / loud)
+        : loud < enough                 ? sqrtf(enough / loud)
+                                        : 1.0f;
     if (gain_ > kMostLift) gain_ = kMostLift;
 }
 
 void FxRepeat::process(float* l, float* r, int n) {
-    const auto seam = [&] { oldPos_ = at(g_ + p_); oldGain_ = gain_; xf_ = kFade; oldDry_ = false; };
+    const auto seam = [&] {
+        oldPos_ = at(g_ + p_);
+        oldGain_ = gain_;
+        xf_ = kFade;
+        oldDry_ = false;
+    };
     // not enough recorded yet: the mix plays on
     const int want = stop_ == OFF && want_ != OFF && !ready() ? (int)OFF : want_;
     if (stop_ == OFF && want != OFF) {
@@ -166,4 +182,4 @@ void FxRepeat::process(float* l, float* r, int n) {
     }
 }
 
-}  // namespace fx
+}   // namespace fx

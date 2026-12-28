@@ -11,12 +11,20 @@
 namespace app {
 
 SongLoads::SongLoads(Panel& panel, SongHost& host)
-    : p(panel), host_(host), pj_(panel.project()), tp_(panel.transport()), card_(panel.card()), engine_(panel.engine()),
+    : p(panel),
+      host_(host),
+      pj_(panel.project()),
+      tp_(panel.transport()),
+      card_(panel.card()),
+      engine_(panel.engine()),
       undo_(panel.undoing()) {}
 
 void SongLoads::load(bool wire) {
     const int i = p.slot_;
-    if (!besides() && takeOpen()) { p.say(Toast::TakeIsOpen); return; }
+    if (!besides() && takeOpen()) {
+        p.say(Toast::TakeIsOpen);
+        return;
+    }
     otherGoes();
     leftEnds(true);
     SlotInfo si;
@@ -24,13 +32,19 @@ void SongLoads::load(bool wire) {
         p.say(Toast::SlotEmpty, i + 1);
         return;
     }
-    if (wire && i >= 0 && i == goesTo() && host_.songEdited()) { stays(); return; }
-    if (besides()) { loadBeside(i, wire); return; }
+    if (wire && i >= 0 && i == goesTo() && host_.songEdited()) {
+        stays();
+        return;
+    }
+    if (besides()) {
+        loadBeside(i, wire);
+        return;
+    }
     if (tp_.playing) host_.songStops();
     int missing = 0;
     Face face = faceOf(i, wire);
     goes();   // before the read: both use the card's room
-    if (i < 0) {                              // the firmware's own
+    if (i < 0) {   // the firmware's own
         host_.songLeaves();
         names(i, factoryProjectName(i + kFactoryProjects));
         card_.loadFactory(i + kFactoryProjects, pj_);
@@ -52,8 +66,8 @@ void SongLoads::load(bool wire) {
     host_.songLoaded(face == Face::AsLeft);
     says(face, card_.loadFellBack(), missing);
 }
-// An unkept take lies in the free end of the samples' memory, which a load while stopped empties. The panel leaves the REC screen first, which keeps it; a Program
-// Change does not, nor a song whose bar never came.
+// An unkept take lies in the free end of the samples' memory, which a load while stopped empties. The panel leaves the
+// REC screen first, which keeps it; a Program Change does not, nor a song whose bar never came.
 bool SongLoads::takeOpen() {
     p.recSession().refresh();
     return p.recSession().status().state != REC_IDLE;
@@ -148,8 +162,8 @@ static bool nameOf(const char* of, const char* name) {
     while (n && of[n - 1] >= '0' && of[n - 1] <= '9') --n;
     return n > 1 && n < all && of[n - 1] == ' ' && !strncmp(of, name, n - 1);
 }
-// The power went after a song got its slot and before the kept work said so: finds that slot, so it takes no second one. The song the device started with may have a
-// number after its name.
+// The power went after a song got its slot and before the kept work said so: finds that slot, so it takes no second
+// one. The song the device started with may have a number after its name.
 void SongLoads::foundAgain() {
     const bool began = began_;
     began_ = false;
@@ -225,7 +239,10 @@ void SongLoads::leftEnds(bool now) {
         if (how == Left::Same) left_.clear();
         if (fresh && !kept) {
             lost_ = fresh_;
-            if (undo_.beside.slot == to) { onTape(); undo_.settled(); }   // UNDO has brought it back meanwhile
+            if (undo_.beside.slot == to) {
+                onTape();
+                undo_.settled();
+            }   // UNDO has brought it back meanwhile
         }
         fresh_.row = kNoSlot;
         p.dirty();
@@ -252,7 +269,11 @@ void SongLoads::names(int slot, const char* name) {
 void SongLoads::says(Face face, bool fellBack, int missing) {
     if (fellBack) p.say(Toast::OlderSaveLoaded);
     else if (missing) p.say(Toast::SamplesMissing, missing);
-    else p.say(face == Face::AsLeft ? Toast::LoadedLeft : face == Face::AsSaved ? Toast::LoadedSaved : Toast::Loaded, pj_.name);
+    else
+        p.say(face == Face::AsLeft        ? Toast::LoadedLeft
+                  : face == Face::AsSaved ? Toast::LoadedSaved
+                                          : Toast::Loaded,
+              pj_.name);
     if (const char* kit = kitMissing()) p.toasts().then({Toast::SlotKitMissing, 0, 0, kit});
 }
 
@@ -262,7 +283,9 @@ bool SongLoads::besides() const {
 }
 // In the song's last slot; -1 before that, or while anything but its row plays.
 int SongLoads::stepsLeft() const {
-    if (!tp_.playing || !tp_.songPlaying || tp_.songAside || tp_.rowNext != RowNext::None || tp_.playRow + 1 != pj_.rowLen) return -1;
+    if (!tp_.playing || !tp_.songPlaying || tp_.songAside || tp_.rowNext != RowNext::None ||
+        tp_.playRow + 1 != pj_.rowLen)
+        return -1;
     return tp_.repLeft * pj_.grounds[pj_.row[tp_.playRow].ground].bars * cap::kStepsPerBar - tp_.pstep;
 }
 void SongLoads::loadBeside(int i, bool wire) {
@@ -308,8 +331,8 @@ void SongLoads::loadBeside(int i, bool wire) {
     card_.songWaits(&next);
     waits();
 }
-// The song that waits gives up its line; one that has landed comes in whole first. It is still the next one (tick posts it again) until something else is written where
-// it waits. An UNDO called off is not made.
+// The song that waits gives up its line; one that has landed comes in whole first. It is still the next one (tick posts
+// it again) until something else is written where it waits. An UNDO called off is not made.
 void SongLoads::callsOff() {
     SongSwapLog& s = tp_.song;
     if (s.waits()) {
@@ -368,7 +391,8 @@ void SongLoads::tick() {
     }
     const int left = stepsLeft();
     if (n.end && left > cap::kStepsPerBar) return;   // posted in the last bar, it lands where the song ends
-    if (!card_.songReady() && tp_.gstep / cap::kStepsPerBar <= n.bar && (left < 0 || pj_.rowLoop)) return;   // its samples have until the first bar line, or the music would stop
+    // its samples have until the first bar line, or the music would stop
+    if (!card_.songReady() && tp_.gstep / cap::kStepsPerBar <= n.bar && (left < 0 || pj_.rowLoop)) return;
     Str<40> lab;
     undo_.lands(loadLabel(lab, n.slot, s.other->name), true);
     const songswap::SongStart start = songswap::startOf(*s.other);
@@ -407,8 +431,8 @@ void SongLoads::landed() {
 
 // UNDO or REDO of a song change while playing, when the second project still holds the other song.
 bool SongLoads::canTurnBack(const Undo::Tag& t, bool again) const {
-    return besides() && t.kind == Undo::Kind::Song && gesture_ && t.opened == gesture_ && otherIsOld_ == !again && !next_.on &&
-           !tp_.song.waits() && tp_.song.settled == tp_.song.landed && !tp_.songKit.on;
+    return besides() && t.kind == Undo::Kind::Song && gesture_ && t.opened == gesture_ && otherIsOld_ == !again &&
+        !next_.on && !tp_.song.waits() && tp_.song.settled == tp_.song.landed && !tp_.songKit.on;
 }
 bool SongLoads::turnsBack(const Undo::Tag& t, bool again) {
     if (!canTurnBack(t, again)) return false;
@@ -442,7 +466,10 @@ void SongLoads::cameBack(const Next& n) {
     const Undo::Tag t = top ? *top : Undo::Tag();
     if (again) undo_.redo();
     else undo_.undo();
-    undo_.asKept([this](auto&& back) { const AudioHold hold(engine_); back(); });
+    undo_.asKept([this](auto&& back) {
+        const AudioHold hold(engine_);
+        back();
+    });
     otherIsOld_ = again;
     host_.songTurnedBack();
     engine_.wavesChanged();
@@ -454,11 +481,13 @@ void SongLoads::cameBack(const Next& n) {
     p.dirty();
 }
 
-// The coming song's phrases the bar line brings: its first Ground's, or all where a card the first slot lands could give a lane another. The old song's cards go home on
-// the line, so only the row counts.
+// The coming song's phrases the bar line brings: its first Ground's, or all where a card the first slot lands could
+// give a lane another. The old song's cards go home on the line, so only the row counts.
 SongNeed SongLoads::needs(const Project& next, int ground, bool row) const {
     bool card = false;
-    if (row) for (int i = 0; i < next.nRowEvents && next.rowEvents[i].slot == 0; ++i) card |= next.rowEvents[i].what.kind == core::LandKind::CardLand;
+    if (row)
+        for (int i = 0; i < next.nRowEvents && next.rowEvents[i].slot == 0; ++i)
+            card |= next.rowEvents[i].what.kind == core::LandKind::CardLand;
     return songswap::needs(pj_, next, ground, card);
 }
 // Set `ground` and `row` first, and call before it is posted: until then nothing else reads this.
@@ -477,4 +506,4 @@ const char* SongLoads::kitMissing() {
     return nullptr;
 }
 
-}  // namespace app
+}   // namespace app

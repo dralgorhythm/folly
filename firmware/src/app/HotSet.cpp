@@ -25,15 +25,22 @@ int KitAlts::parse(const char* text, size_t n, int* skipped) {
             const char c = text[i];
             if (c >= '0' && c <= '9') {
                 long x = 0;
-                while (i < end && text[i] >= '0' && text[i] <= '9' && x < 100000) x = x * 10 + (text[i++] - '0');  // clamp, not a count (a longer number is no preset's)
+                // clamp, not a count (a longer number is no preset's)
+                while (i < end && text[i] >= '0' && text[i] <= '9' && x < 100000) x = x * 10 + (text[i++] - '0');
                 if (nv < 2 + cap::kKitAlts) v[nv++] = x;
                 else bad = true;
             } else if (c == ' ' || c == '\t' || c == '\r') ++i;
-            else { bad = true; break; }
+            else {
+                bad = true;
+                break;
+            }
         }
         at = end + 1;
         if (nv == 0 && !bad) continue;   // a blank line or a comment
-        if (bad || nv < 3 || v[0] < 1 || v[0] > 255 || !isSoundRole((uint8_t)(v[1] < 256 ? v[1] : 0)) || n_ == cap_) { ++skip; continue; }
+        if (bad || nv < 3 || v[0] < 1 || v[0] > 255 || !isSoundRole((uint8_t)(v[1] < 256 ? v[1] : 0)) || n_ == cap_) {
+            ++skip;
+            continue;
+        }
         KitAltRow& r = rows_[n_];
         memset(&r, 0, sizeof r);
         r.kit = (uint8_t)v[0];
@@ -41,7 +48,10 @@ int KitAlts::parse(const char* text, size_t n, int* skipped) {
         int k = 0;
         for (int i = 2; i < nv; ++i)
             if (presetOwner((int)v[i]) != PresetOwner::None) r.ids[k++] = (uint16_t)v[i];
-        if (k == 0) { ++skip; continue; }
+        if (k == 0) {
+            ++skip;
+            continue;
+        }
         ++n_;
     }
     if (skipped) *skipped = skip;
@@ -52,7 +62,10 @@ int KitAlts::alternates(int kit, int role, uint16_t* out) const {
     for (int i = 0; i < n_; ++i) {
         if (rows_[i].kit != kit || rows_[i].role != role) continue;
         int k = 0;
-        while (k < cap::kKitAlts && rows_[i].ids[k]) { out[k] = rows_[i].ids[k]; ++k; }
+        while (k < cap::kKitAlts && rows_[i].ids[k]) {
+            out[k] = rows_[i].ids[k];
+            ++k;
+        }
         return k;
     }
     return 0;
@@ -83,7 +96,10 @@ bool HotSet::step(const Project& pj, const KitAlts& alts) {
         const core::UnitId engine = presetEngine(id);
         int np = 0;
         HotSound& h = slots_[n_];
-        if (engine == core::kNoUnit || !engines::paramsOf(engine, &np) || !presetLoad(id)) { missed_ = true; return true; }
+        if (engine == core::kNoUnit || !engines::paramsOf(engine, &np) || !presetLoad(id)) {
+            missed_ = true;
+            return true;
+        }
         makeSound(h.sound, engine, engines::paramsOf);
         if (!applyPresetSound(engine, h.sound.params, h.sound.colour, id, &h.sound.trim)) return true;
         applyPresetMovers(h.sound.movers, id);
@@ -99,4 +115,4 @@ bool HotSet::step(const Project& pj, const KitAlts& alts) {
     return false;
 }
 
-}  // namespace app
+}   // namespace app

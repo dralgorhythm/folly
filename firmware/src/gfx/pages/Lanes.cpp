@@ -1,4 +1,5 @@
-// LANES: each lane is a window in the house's wall; a wire comes in from the left where MIDI IN plays it, and one goes out to the right where it plays another machine. One that only plays the other machine has its shutters closed.
+// LANES: each lane is a window in the house's wall; a wire comes in from the left where MIDI IN plays it, and one goes
+// out to the right where it plays another machine. One that only plays the other machine has its shutters closed.
 #include "app/MidiMap.h"
 #include "app/Wires.h"
 #include "gfx/pages/Page.h"
@@ -8,8 +9,10 @@ namespace {
 
 constexpr int kRowTop = 96, kRowH = 34, kWallX = 336, kWallW = 288, kWindowX = 354, kEdge = 104;
 constexpr int kLowRow = 7;   // the first of the lanes in front of the horizon
-constexpr int kWireLen = 70, kInX = kEdge + 60, kOutX = kWallX + kWallW + kWireLen + 10, kOutAs = kOutX + 60, kInWire = kWallX - kWireLen, kOutWire = kWallX + kWallW;
-constexpr uint32_t kIdleWire = 0xb8b2cc, kQuiet = 0xb8a890, kWallColour = 0x3a2844, kCourse = 0x2c2038, kMoonEdge = 0x6a6290, kFrame = 0x0e1028, kPane = 0x1c1830, kChosen = 0x4a4078;
+constexpr int kWireLen = 70, kInX = kEdge + 60, kOutX = kWallX + kWallW + kWireLen + 10, kOutAs = kOutX + 60,
+              kInWire = kWallX - kWireLen, kOutWire = kWallX + kWallW;
+constexpr uint32_t kIdleWire = 0xb8b2cc, kQuiet = 0xb8a890, kWallColour = 0x3a2844, kCourse = 0x2c2038,
+                   kMoonEdge = 0x6a6290, kFrame = 0x0e1028, kPane = 0x1c1830, kChosen = 0x4a4078;
 
 void wire(Canvas& cv, int x, int cy, uint32_t colour, bool runs, bool out) {   // `runs`: a note is on it now
     const uint32_t c = runs ? colour : kIdleWire;
@@ -36,7 +39,7 @@ void window(Canvas& cv, int y, uint32_t colour, int glow, bool shut) {
     cv.fill(kWindowX - 6, y + kH + 6, kW + 12, 3, colour);
 }
 
-}  // namespace
+}   // namespace
 
 void drawLanes(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     const Project& pj = ui.project();
@@ -77,10 +80,13 @@ void drawLanes(Canvas& cv, const Ui& ui, const UiFrameState& f) {
 
         const uint32_t quiet = l < kLowRow ? kQuiet : kCellText;
         // its channel always, dim while the keyboard goes to the lane on screen
-        const bool pads = s.midiCh && (!toScreen || s.midiCh == app::kDrumChannel), keys = me && (toScreen || !s.midiCh);
+        const bool pads = s.midiCh && (!toScreen || s.midiCh == app::kDrumChannel),
+                   keys = me && (toScreen || !s.midiCh);
         Text from, which;
-        if (s.midiCh) from.add("CH ").num(s.midiCh); else from.ch('-');
-        if (pads && shared) noteName(which, s.midiNote, pj); else if (pads && !keys) which.add("every note");
+        if (s.midiCh) from.add("CH ").num(s.midiCh);
+        else from.ch('-');
+        if (pads && shared) noteName(which, s.midiNote, pj);
+        else if (pads && !keys) which.add("every note");
         if (keys) which.add(which.n ? " + keys" : "keys play");
         cv.text(font, kEdge, ty, from.c_str(), pads ? kInk : quiet);
         cv.text(font, kInX, ty, which.c_str(), keys ? kInk : quiet);
@@ -107,10 +113,11 @@ void drawLanes(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         window(cv, y, colour, f.glow[l], s.out.plays == app::PLAYS_OUT);
         Text name;
         name.num(l + 1).ch(' ');
-        if (samplerOf(pj, l)) sampleName(name, ui, l); else name.add(soundName(s.engine, s.preset, s.role));
+        if (samplerOf(pj, l)) sampleName(name, ui, l);
+        else name.add(soundName(s.engine, s.preset, s.role));
         upper(name);
         cv.text(font, kWindowX + 72, ty, name.c_str(), kInk, Align::Left, 0, kWallX + kWallW - 10 - (kWindowX + 72));
     }
 }
 
-}  // namespace gfx::page
+}   // namespace gfx::page

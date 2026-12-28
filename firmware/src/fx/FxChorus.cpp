@@ -27,12 +27,13 @@ void FxChorus::reset() {
     ret_.jump(0.0f);
 }
 
-void FxChorus::set(float rateHz, float depth, float delayMs, float feedback, float width, float toneHz, float hpfHz, float returnLin) {
+void FxChorus::set(float rateHz, float depth, float delayMs, float feedback, float width, float toneHz, float hpfHz,
+                   float returnLin) {
     inc_ = rateHz / sr_;
     const float topMs = kTopSamples * 1000.0f / sr_;   // 30.7 ms at 44.1 kHz, over the knob's top
     if (delayMs > topMs) delayMs = topMs;
     delayS_.set(delayMs);
-    depthS_.set(depth * delayMs * 0.5f);     // up to half the base delay either way
+    depthS_.set(depth * delayMs * 0.5f);   // up to half the base delay either way
     fb_ = feedback;
     width_ = width;
     toneS_.set(lpCoef(toneHz, sr_));
@@ -81,14 +82,22 @@ float FxChorus::process(const float* inL, const float* inR, float* outL, float* 
             float* r = ring[c];
             float h = hp[c], l = lp[c];
             int wc = w;
-            // Runs between the odd sample passed twice or passed over, and up to the ring's end. `at`: how far past sample `k` the read is.
+            // Runs between the odd sample passed twice or passed over, and up to the ring's end. `at`: how far past
+            // sample `k` the read is.
             const float d = d0 + dStep;
             int k = (int)d + 1;
             float at = (float)k - d, g = g0 + gStep;
             k = wc - k;
             for (int j = 0; j < m;) {
-                while (at < 0.0f) { at += 1.0f; --k; }   // while: DELAY turned from stop to stop moves the read by more than a sample a sample
-                while (at >= 1.0f) { at -= 1.0f; ++k; }
+                // while: DELAY turned from stop to stop moves the read by more than a sample a sample
+                while (at < 0.0f) {
+                    at += 1.0f;
+                    --k;
+                }
+                while (at >= 1.0f) {
+                    at -= 1.0f;
+                    ++k;
+                }
                 k &= kRing - 1;
                 int run = readRun(at, dStep, m - j);
                 run = run < kRing - wc ? run : kRing - wc;
@@ -121,4 +130,4 @@ float FxChorus::process(const float* inL, const float* inR, float* outL, float* 
     return peak;
 }
 
-}  // namespace fx
+}   // namespace fx

@@ -14,23 +14,35 @@
 
 namespace gfx::page {
 
-
 // SAMPLE and FILTER are a scene: gfx/scenes/Beach.cpp.
 static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, const int16_t* pg) {
     const SampleLib& lib = ui.samples();
     if (!lib.count) return;
     const SampleItem& smp = lib.items[clampi(pg[0], 0, lib.count - 1)];
-    if (!smp.data || !smp.length) { footer(cv, (Text().add(smp.name).add("   (not loaded)")).c_str()); return; }
-    constexpr int kStep = scenes::kPx, W = kWidth, x0 = 30, w = W - 60, mid = (kMainH / 2 + 8 + kMainTop) / kStep * kStep;
-    const float amp = 112.0f / 32767.0f * (1.0f + 0.12f * scenes::ringing(f.moves, 60.0f, 260.0f) + 0.03f * f.moves.heard * scenes::swaying(f.moves.runMs, 1300));
+    if (!smp.data || !smp.length) {
+        footer(cv, (Text().add(smp.name).add("   (not loaded)")).c_str());
+        return;
+    }
+    constexpr int kStep = scenes::kPx, W = kWidth, x0 = 30, w = W - 60,
+                  mid = (kMainH / 2 + 8 + kMainTop) / kStep * kStep;
+    const float amp = 112.0f / 32767.0f *
+        (1.0f + 0.12f * scenes::ringing(f.moves, 60.0f, 260.0f) +
+         0.03f * f.moves.heard * scenes::swaying(f.moves.runMs, 1300));
     float s0 = (float)pg[1] / 127.0f, s1 = (float)pg[2] / 127.0f;
     if (s1 < s0 + 0.004f) s1 = s0 + 0.004f;
     uint32_t loopS = 0, loopE = 0;
     double loopX = 0, loopLap = 0, loopOnce = 0;
-    const bool haveLoop = pg[3] == 2 && ui.shownLoop(loopS, loopE, loopX, loopLap, ui.shownValue(PG_LOOP, LP_XFADE), pg[0], &loopOnce) && loopE > loopS && smp.length;
-    if (haveLoop) { s0 = (float)loopS / (float)smp.length; s1 = (float)loopE / (float)smp.length; }
+    const bool haveLoop = pg[3] == 2 &&
+        ui.shownLoop(loopS, loopE, loopX, loopLap, ui.shownValue(PG_LOOP, LP_XFADE), pg[0], &loopOnce) &&
+        loopE > loopS && smp.length;
+    if (haveLoop) {
+        s0 = (float)loopS / (float)smp.length;
+        s1 = (float)loopE / (float)smp.length;
+    }
     const bool rev = pg[6] == 1;
-    const float once = haveLoop ? (float)loopOnce * (s1 - s0) : 0.0f, lap0 = rev ? s0 : s0 + once, lap1 = rev ? s1 - once : s1;   // LOOP IN: the lap lies from here to there
+    // LOOP IN: the lap lies from here to there
+    const float once = haveLoop ? (float)loopOnce * (s1 - s0) : 0.0f, lap0 = rev ? s0 : s0 + once,
+                lap1 = rev ? s1 - once : s1;
     const int T = kMainTop;
     harbour(cv);
     constexpr int kMarkY = 81, kMarkH = 207;
@@ -39,7 +51,9 @@ static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
     int16_t *const lo16 = gColumns.a, *const hi16 = gColumns.b;
     uint8_t* const pick = gColumns.pick;
     for (int x = 0; x < w / kStep; ++x) {
-        const uint32_t a = (uint32_t)((uint64_t)n * (uint32_t)x * kStep / (uint32_t)w), b0 = (uint32_t)((uint64_t)n * (uint32_t)(x + 1) * kStep / (uint32_t)w), b = b0 > a + 1 ? b0 : a + 1;
+        const uint32_t a = (uint32_t)((uint64_t)n * (uint32_t)x * kStep / (uint32_t)w),
+                       b0 = (uint32_t)((uint64_t)n * (uint32_t)(x + 1) * kStep / (uint32_t)w),
+                       b = b0 > a + 1 ? b0 : a + 1;
         int lo, hi;
         stretch(smp.data, a, b, n, lo, hi);
         const float at = (float)(x * kStep) / (float)w;
@@ -49,18 +63,27 @@ static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
     }
     reflect(cv, x0, mid, lo16, hi16, pick, w / kStep, acc, 0x6a6058);
     if (haveLoop && loopX > 0) {   // where the end melts into the start, by CURVE (audio/Sampler.cpp)
-        const int fw = scenes::nearest((float)loopX / (float)smp.length * (float)w), curve = ui.shownValue(PG_LOOP, LP_CURVE), foot = T + kMarkY + kMarkH;
+        const int fw = scenes::nearest((float)loopX / (float)smp.length * (float)w),
+                  curve = ui.shownValue(PG_LOOP, LP_CURVE), foot = T + kMarkY + kMarkH;
         for (const bool comes : {false, true}) {
             for (int x = 0; x < fw; ++x) {
-                const float t = ((float)(comes ? x : fw - 1 - x) + 0.5f) / (float)fw, tall = curve == CURVE_LINEAR ? t : curve == CURVE_LOG ? t * (2.0f - t) : sinf(0.5f * scenes::kPi * t);
+                const float t = ((float)(comes ? x : fw - 1 - x) + 0.5f) / (float)fw,
+                            tall = curve == CURVE_LINEAR ? t
+                    : curve == CURVE_LOG                 ? t * (2.0f - t)
+                                                         : sinf(0.5f * scenes::kPi * t);
                 lo16[x] = (int16_t)scenes::nearest((float)Canvas::kFine * ((float)foot - (float)kMarkH * tall));
             }
             cv.line(comes ? xAt(lap0) : xAt(lap1) - fw, lo16, fw, 3, 0x7fb8c8, foot, 0x7fb8c8, 0x38);
         }
     }
-    if (const float gone = (float)f.hitAgeMs * 0.001f * (float)(smp.rate ? smp.rate : 44100) / (float)n; f.moves.heard > 0.0f && s1 > s0) {
-        const float lap = lap1 - lap0, way = haveLoop && gone > s1 - s0 ? once + (gone - once) - lap * floorf((gone - once) / lap) : gone;   // all of it once, and then the lap
-        if (way < s1 - s0) cv.fill(xAt(rev ? s1 - way : s0 + way) - 4, mid - 130, 8, 260, kWhite, scenes::nearest(150.0f * f.moves.heard), 4);
+    if (const float gone = (float)f.hitAgeMs * 0.001f * (float)(smp.rate ? smp.rate : 44100) / (float)n;
+        f.moves.heard > 0.0f && s1 > s0) {
+        // all of it once, and then the lap
+        const float lap = lap1 - lap0,
+                    way = haveLoop && gone > s1 - s0 ? once + (gone - once) - lap * floorf((gone - once) / lap) : gone;
+        if (way < s1 - s0)
+            cv.fill(xAt(rev ? s1 - way : s0 + way) - 4, mid - 130, 8, 260, kWhite,
+                    scenes::nearest(150.0f * f.moves.heard), 4);
     }
     // START is named at the top of its line and END at the foot: they stay apart however close the lines are
     constexpr int kNameH = 24;
@@ -70,12 +93,17 @@ static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
         const bool left = x + 8 + Canvas::measure(F::kDisplay600_16, name) > W - 16;
         cv.text(F::kDisplay600_16, left ? x - 8 : x + 8, nameY, name, kCellText, left ? Align::Right : Align::Left);
     };
-    if (once > 0.0f) mark(rev ? lap1 : lap0, T + kMarkY + kNameH, "LOOP IN", T + kMarkY - kNameH - 4, 2 * kNameH);   // clear of the wave
+    // clear of the wave
+    if (once > 0.0f) mark(rev ? lap1 : lap0, T + kMarkY + kNameH, "LOOP IN", T + kMarkY - kNameH - 4, 2 * kNameH);
     mark(s0, T + kMarkY, "START", T + kMarkY - 4);
     mark(s1, T + kMarkY + kNameH, "END", T + kMarkY + kMarkH - 17);
     Text t;
     static const char* const kModes[] = {"ONE-SHOT", "GATED", "LOOP"};
-    t.add(smp.name).add("   ").fixed(lib.seconds(clampi(pg[0], 0, lib.count - 1)), 2).add(" s   ").add(kModes[clampi(pg[3], 0, 2)]);
+    t.add(smp.name)
+        .add("   ")
+        .fixed(lib.seconds(clampi(pg[0], 0, lib.count - 1)), 2)
+        .add(" s   ")
+        .add(kModes[clampi(pg[3], 0, 2)]);
     if (rev) t.add("   REVERSE (plays END to START)");
     if (haveLoop) t.add("   LOOP ").fixed(loopLap / (smp.rate ? smp.rate : 44100), 3).add(" s");
     if (pg[3] != 2) t.add("   SET PLAY TO LOOP");
@@ -103,7 +131,9 @@ static Swap swapOf(const UiFrameState& f, const engines::PageDef& pg, UnitId eng
     int nd = 0;
     const core::ParamDef* defs = engines::paramsOf(engine, &nd);
     const int k = pg.knob[f.swap];
-    return k < nd && f.lateValue >= defs[k].lo && f.lateValue <= defs[k].hi ? Swap{pg.knob[f.swap], f.lateValue, f.swapMs} : Swap{};
+    return k < nd && f.lateValue >= defs[k].lo && f.lateValue <= defs[k].hi
+        ? Swap{pg.knob[f.swap], f.lateValue, f.swapMs}
+        : Swap{};
 }
 static const char* waitsFor(UnitId engine, const engines::PageDef& pg, const int16_t* v, int turning) {
     const engines::EngineDesc* const d = engines::find(engine);
@@ -111,7 +141,8 @@ static const char* waitsFor(UnitId engine, const engines::PageDef& pg, const int
     return d && d->needs && p < d->nParams ? d->needs(v, p) : nullptr;
 }
 // While the knob key holds the page behind, the picture stays and the knob turned is one of that page's.
-static const engines::PageDef& inHand(const Ui& ui, const engines::PageDef* pages, int np, const engines::PageDef& shown) {
+static const engines::PageDef& inHand(const Ui& ui, const engines::PageDef* pages, int np,
+                                      const engines::PageDef& shown) {
     const int at = enginePageOf(ui.knobsPage());
     return at >= 0 && at < np ? pages[at] : shown;
 }
@@ -135,7 +166,10 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         const int cutoff = v[engines::prism::CUTOFF];
         if (scene && pos < 0) ui.heardNow(v, engines::prism::kParams);
         inRange(so.engine, v, engines::prism::kParams);
-        drawPrismFace(cv, pg, PrismFaceIn{v, cutoff, f.banks, f.plays, f.sounding, f.hitAgeMs, scene ? kPartHex[ui.part()] : acc, f.turnMs, f.turnWay, f.moves, f.chase, f.chaseWay, views::backdropOf(so.engine + kCast), swapOf(f, pg, so.engine)});
+        drawPrismFace(cv, pg,
+                      PrismFaceIn{v, cutoff, f.banks, f.plays, f.sounding, f.hitAgeMs,
+                                  scene ? kPartHex[ui.part()] : acc, f.turnMs, f.turnWay, f.moves, f.chase, f.chaseWay,
+                                  views::backdropOf(so.engine + kCast), swapOf(f, pg, so.engine)});
         drawNeeds(cv, waitsFor(so.engine, inHand(ui, pages, np, pg), v, f.active), scene ? kPartHex[ui.part()] : acc);
         return;
     }
@@ -150,11 +184,23 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
             showLate(f, pages[enginePageOf(page)], v, nd);
             inRange(so.engine, v, nd);
             waits = waitsFor(so.engine, inHand(ui, pages, np, pages[enginePageOf(page)]), v, f.active);
-            const HitFaceIn in{so.engine, v, f.plays, f.sounding, f.hitAgeMs, acc, &ui.samples(), f.turnMs, f.turnWay, f.moves, views::backdropOf(so.engine + kCast), swapOf(f, pages[enginePageOf(page)], so.engine)};
+            const HitFaceIn in{so.engine,
+                               v,
+                               f.plays,
+                               f.sounding,
+                               f.hitAgeMs,
+                               acc,
+                               &ui.samples(),
+                               f.turnMs,
+                               f.turnWay,
+                               f.moves,
+                               views::backdropOf(so.engine + kCast),
+                               swapOf(f, pages[enginePageOf(page)], so.engine)};
             if (const SceneDraw scene = sceneOf(so.engine, pages[enginePageOf(page)])) {
                 if (pos < 0) ui.heardNow(v, nd);
                 inRange(so.engine, v, nd);
-                for (int i = 0; i < nd; ++i) v[i] = (int16_t)travelSeen(defs[i], v[i]);   // a scene shows the turn; a wave face plays the values
+                // a scene shows the turn; a wave face plays the values
+                for (int i = 0; i < nd; ++i) v[i] = (int16_t)travelSeen(defs[i], v[i]);
                 scene(cv, in, kPartHex[ui.part()]);
                 drawNeeds(cv, waits, kPartHex[ui.part()]);
                 return;
@@ -166,19 +212,27 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         }
     }
     constexpr int kGridRows = 6;
-    if (!views::backdropOf(so.engine)) for (int i = 1; i < kGridRows; ++i) cv.fill(0, T + H * i / kGridRows, W, 1, 0x241e19);
+    if (!views::backdropOf(so.engine))
+        for (int i = 1; i < kGridRows; ++i) cv.fill(0, T + H * i / kGridRows, W, 1, 0x241e19);
     Text t;
     if (page == kFaceColour) {
         int16_t v[engines::colour::kParams];
-        for (int i = 0; i < engines::colour::kParams; ++i) v[i] = (int16_t)(pos >= 0 ? lockValue(ui.pattern(), pos, (uint8_t)(kLockColour + i), so.colour[i]) : so.colour[i]);
+        for (int i = 0; i < engines::colour::kParams; ++i)
+            v[i] = (int16_t)(pos >= 0 ? lockValue(ui.pattern(), pos, (uint8_t)(kLockColour + i), so.colour[i])
+                                      : so.colour[i]);
         namespace col = engines::colour;
         if (ui.part() == pj.fx.comp[kFxDuckSource]) v[col::DUCK] = 0;   // the source never ducks itself
         if (pos < 0) ui.easedColour(v);
-        drawColour(cv, f, v, {(float)delayMs(pj.fx.delay[0], pj.fx.delay[1], bpmOf(pj, ui.pattern())), (float)pj.fx.comp[kFxDuckDepth] * 0.01f, kPartHex[clampi(pj.fx.comp[kFxDuckSource], 0, cap::kSounds - 1)]}, kPartHex[ui.part()]);
+        drawColour(
+            cv, f, v,
+            {(float)delayMs(pj.fx.delay[0], pj.fx.delay[1], bpmOf(pj, ui.pattern())),
+             (float)pj.fx.comp[kFxDuckDepth] * 0.01f, kPartHex[clampi(pj.fx.comp[kFxDuckSource], 0, cap::kSounds - 1)]},
+            kPartHex[ui.part()]);
         int nd = 0, np = 0;
         engines::paramsOf(so.engine, &nd);
         const engines::PageDef* const pages = enginePages(so.engine, &np);
-        if (const int hand = ui.knobsPage(); hand >= kFaceEngine && enginePageOf(hand) < np) {   // the knobs behind COLOUR are the engine's own
+        // the knobs behind COLOUR are the engine's own
+        if (const int hand = ui.knobsPage(); hand >= kFaceEngine && enginePageOf(hand) < np) {
             int16_t own[cap::kSoundParams];
             shownParams(ui.pattern(), pos, so, own, nd);
             drawNeeds(cv, waitsFor(so.engine, pages[enginePageOf(hand)], own, f.active), kPartHex[ui.part()]);
@@ -190,7 +244,8 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         const core::ParamDef* defs = engines::paramsOf(so.engine, &nd);
         int np = 0;
         const engines::PageDef* pages = enginePages(so.engine, &np);
-        const engines::PageDef* pg = page >= kFaceEngine && enginePageOf(page) < np ? &pages[enginePageOf(page)] : nullptr;
+        const engines::PageDef* pg =
+            page >= kFaceEngine && enginePageOf(page) < np ? &pages[enginePageOf(page)] : nullptr;
         for (int i = 0; i < cap::kPageKnobs && pg && defs; ++i) {
             const uint8_t idx = pg->knob[i];
             if (idx == engines::kNoParam || idx >= nd) continue;
@@ -201,7 +256,9 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
             cv.fill(i * cw + 14, T + H - 40 - h, cw - 28, h > 2 ? h : 2, acc);
         }
         drawNeeds(cv, waits, acc);
-        const char* name = so.engine == core::unit::Cathode ? "CATHODE" : engines::find(so.engine) ? engines::find(so.engine)->name : "NO ENGINE";
+        const char* name = so.engine == core::unit::Cathode ? "CATHODE"
+            : engines::find(so.engine)                      ? engines::find(so.engine)->name
+                                                            : "NO ENGINE";
         t.add(name);
     }
     footer(cv, t.c_str());
@@ -210,21 +267,40 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
 void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const int W = kWidth, H = kMainH, T = kMainTop;
     const int page = ui.page();
-    if (isDescFace(page)) { drawDescFace(cv, ui, f, acc); drawSoundLabel(cv, ui, f); return; }
+    if (isDescFace(page)) {
+        drawDescFace(cv, ui, f, acc);
+        drawSoundLabel(cv, ui, f);
+        return;
+    }
     int16_t pg[cap::kPageKnobs];
-    for (int i = 0; i < cap::kPageKnobs; ++i) { const PageKnob k = pageKnob(page, i); pg[i] = (int16_t)ui.shownValue(k.page, k.param); }   // an open step lock shows in the picture too
+    // an open step lock shows in the picture too
+    for (int i = 0; i < cap::kPageKnobs; ++i) {
+        const PageKnob k = pageKnob(page, i);
+        pg[i] = (int16_t)ui.shownValue(k.page, k.param);
+    }
     if (const SceneDraw scene = samplerOf(ui.project(), ui.part()) ? samplerScene(page) : nullptr) {
         const SampleLib& lib = ui.samples();
         const SampleItem* smp = page == PG_SMP && pg[0] >= 0 && pg[0] < lib.count ? &lib.items[pg[0]] : nullptr;
         if (ui.lockPos() < 0) ui.easedPage(pg, page);
-        HitFaceIn in{core::unit::Sampler, pg, f.plays, f.sounding, f.hitAgeMs, acc, &lib, f.turnMs, f.turnWay, f.moves, views::backdropOf(core::unit::Sampler + kCast)};
+        HitFaceIn in{core::unit::Sampler,
+                     pg,
+                     f.plays,
+                     f.sounding,
+                     f.hitAgeMs,
+                     acc,
+                     &lib,
+                     f.turnMs,
+                     f.turnWay,
+                     f.moves,
+                     views::backdropOf(core::unit::Sampler + kCast)};
         in.loopIn = (float)ui.shownValue(PG_LOOP, LP_IN) * (1.0f / 127.0f);
         scene(cv, in, kPartHex[ui.part()]);
         if (smp && (!smp->data || !smp->length)) footer(cv, (Text().add(smp->name).add("   (not loaded)")).c_str());
         drawSoundLabel(cv, ui, f);
         return;
     }
-    if (!views::backdropOf(ui.project().sounds[ui.part()].engine)) for (int i = 1; i < 6; ++i) cv.fill(0, T + H * i / 6, W, 1, 0x241e19);
+    if (!views::backdropOf(ui.project().sounds[ui.part()].engine))
+        for (int i = 1; i < 6; ++i) cv.fill(0, T + H * i / 6, W, 1, 0x241e19);
     Text t;
     if (page == PG_LOOP) {
         int16_t sp[cap::kPageKnobs];
@@ -235,11 +311,16 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         for (int i = 0; i < cap::kPageKnobs; ++i) sp[i] = (int16_t)ui.shownValue(PG_SMP, i);
         const SliceMap* sl = ui.shownSlices();
         if (sl && sl->sample != sp[0]) sl = nullptr;   // a step lock shows another sample, not this one's cuts
-        const SampleItem* smp = sl && sl->count && sl->frames && sp[0] >= 0 && sp[0] < ui.samples().count ? &ui.samples().items[sp[0]] : nullptr;
+        const SampleItem* smp = sl && sl->count && sl->frames && sp[0] >= 0 && sp[0] < ui.samples().count
+            ? &ui.samples().items[sp[0]]
+            : nullptr;
         if (ui.lockPos() < 0) ui.easedPage(pg, page);
-        if (smp && smp->data && smp->length) drawSlices(cv, ui, f, acc, *smp, *sl, pg, (float)bpmOf(ui.project(), ui.pattern()));
-        else if (pg[SLC_MODE] == SLICE_OFF) { drawSample(cv, ui, f, 0x6a6058, sp); caption(cv, "SLICING IS OFF: TURN MODE TO STEP OR SYNC"); }
-        else footer(cv, "CUTTING THE SAMPLE");
+        if (smp && smp->data && smp->length)
+            drawSlices(cv, ui, f, acc, *smp, *sl, pg, (float)bpmOf(ui.project(), ui.pattern()));
+        else if (pg[SLC_MODE] == SLICE_OFF) {
+            drawSample(cv, ui, f, 0x6a6058, sp);
+            caption(cv, "SLICING IS OFF: TURN MODE TO STEP OR SYNC");
+        } else footer(cv, "CUTTING THE SAMPLE");
     } else if (page == PG_SAMP) {
         if (ui.lockPos() < 0) ui.easedPage(pg, page);
         drawSampAmp(cv, ui, f, pg, acc);
@@ -250,4 +331,4 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     drawSoundLabel(cv, ui, f);
 }
 
-}  // namespace gfx::page
+}   // namespace gfx::page

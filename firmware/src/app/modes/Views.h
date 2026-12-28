@@ -6,17 +6,40 @@
 #include "app/PanelState.h"
 #include "core/Id.h"
 
-namespace engines { struct PageDef; }
+namespace engines {
+struct PageDef;
+}
 
-// The panel map (U01 #156, design section 11.3): every key that opens a page is one row here, and a quiet page that stands behind it one more (`behind`:
-// nine dots and the key). A page's extra faces move with the arrows and show as marks in the header; pressing the key again goes back.
-// docs/SCREENS.md is generated from this table (tests/app/screens_doc), and a host test checks it: one row per key, every page reachable.
+// The panel map: a row for every key that opens a page, and one for each page behind it (nine dots + the key).
+// docs/SCREENS.md is generated from it (tests/app/screens_doc), and a host test checks one row per key, every page
+// reachable.
 namespace app {
 
 using core::UnitId;
 
 // Places, append-only (the web state and docs/SCREENS.md name them by position).
-enum class Place : uint8_t { Home, World, Notes, Step, Excite, Body, Colour, Movers, Fx, Mix, File, Deck, Memory, Info, Rec, Song, Finds, Kits, Wires, Count };
+enum class Place : uint8_t {
+    Home,
+    World,
+    Notes,
+    Step,
+    Excite,
+    Body,
+    Colour,
+    Movers,
+    Fx,
+    Mix,
+    File,
+    Deck,
+    Memory,
+    Info,
+    Rec,
+    Song,
+    Finds,
+    Kits,
+    Wires,
+    Count
+};
 
 constexpr int kFacesPerKey = 3;   // a soft ceiling: the slice report lists a key over it
 
@@ -24,9 +47,9 @@ struct ViewRow {
     Place place;
     Key key;
     const char* name;
-    Mode mode;          // its controller
-    bool performs;      // face one is played, not set
-    bool built;         // false: the key says so and stays put
+    Mode mode;   // its controller
+    bool performs;   // face one is played, not set
+    bool built;   // false: the key says so and stays put
     bool behind = false;   // the key opens it with nine dots; alone it opens another row
 };
 
@@ -35,29 +58,32 @@ struct Face {
     const char* name;
     int16_t page;   // the sampler's PG_*, or a descriptor face below; -1: no sound page
 };
-constexpr int16_t kFaceColour = 64;       // the host's shared COLOUR page (engines::colour::kPage)
-constexpr int16_t kFaceEmpty = 70;        // + group: EXCITE or BODY on an engine with no page there: no knobs
-constexpr int16_t kFaceEngine = 80;       // + group * 16 + i: the engine row's pages[i] (EngineDesc::pages)
-constexpr int kFacePagesMax = 16;         // pages a row may list for its faces to be numbered
+constexpr int16_t kFaceColour = 64;   // the host's shared COLOUR page (engines::colour::kPage)
+constexpr int16_t kFaceEmpty = 70;   // + group: EXCITE or BODY on an engine with no page there: no knobs
+constexpr int16_t kFaceEngine = 80;   // + group * 16 + i: the engine row's pages[i] (EngineDesc::pages)
+constexpr int kFacePagesMax = 16;   // pages a row may list for its faces to be numbered
 inline bool isDescFace(int page) { return page >= kFaceColour; }
 inline int engineFace(int group, int i) { return kFaceEngine + group * kFacePagesMax + i; }
 inline int enginePageOf(int page) { return (page - kFaceEngine) % kFacePagesMax; }   // index in pages[]
 
 const engines::PageDef* enginePages(UnitId engine, int* count);   // null, 0: none
-int behindOf(Place p, UnitId engine, int page);      // the page whose knobs lie behind this one's, or it behind theirs (engines::PageDef::behind; COLOUR: GRIT); -1: none
-int facesOf(Place p, UnitId engine);                  // 1: no extra faces
+// the page whose knobs lie behind this one's, or it behind theirs (engines::PageDef::behind; COLOUR: GRIT); -1: none
+int behindOf(Place p, UnitId engine, int page);
+int facesOf(Place p, UnitId engine);   // 1: no extra faces
 Face faceOf(Place p, UnitId engine, int face);
-int wholeFacesOf(Place p);                            // behind nine dots and its key; 0 where only a lane has one
+int wholeFacesOf(Place p);   // behind nine dots and its key; 0 where only a lane has one
 Face wholeFaceOf(Place p, int face);
 
 extern const ViewRow kViews[];
 extern const int kViewCount;
-const ViewRow* viewOfKey(Key k);       // nullptr: it opens no page
-const ViewRow* viewBehind(Key k);      // the page it opens with nine dots, or nullptr (the mix's half of a key: wholeFacesOf)
+const ViewRow* viewOfKey(Key k);   // nullptr: it opens no page
+// the page it opens with nine dots, or nullptr (the mix's half of a key: wholeFacesOf)
+const ViewRow* viewBehind(Key k);
 const ViewRow& viewOf(Place p);
 Place placeOfSoundPage(int page, UnitId engine);
-Place placeOfAnyPage(int page);                     // the sound place of a page, Count if none; placeOfAnyPage: of whichever engine (a lane changed under it)
+// the sound place of a page, Count if none; placeOfAnyPage: of whichever engine (a lane changed under it)
+Place placeOfAnyPage(int page);
 
-}  // namespace app
+}   // namespace app
 
 #endif

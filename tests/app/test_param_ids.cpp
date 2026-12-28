@@ -1,8 +1,7 @@
-// The parameter-id registry (app/ParamIds.h): every row is in the committed list (tests/core/ids/params.ids), every knob on every page has exactly one id in
-// its unit,
-// and a row's lock key is page * 8 + slot, which the step lock list and the files store.
-// New parameter: add its row at the end of kParamRows with the unit's next index and append its line to params.ids (DBOY_PARAM_IDS_PRINT=1 param_ids_test
-// prints them).
+// The parameter-id registry (app/ParamIds.h): every row is in the committed list (tests/core/ids/params.ids), every
+// knob on every page has exactly one id in its unit, and a row's lock key is page * 8 + slot, which the step lock list
+// and the files store. New parameter: add its row at the end of kParamRows with the unit's next index and append its
+// line to params.ids (DBOY_PARAM_IDS_PRINT=1 param_ids_test prints them).
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,19 +19,25 @@ using namespace app;
 static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& m) {
     ++checks;
-    if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
+    if (!c) {
+        ++fails;
+        printf("FAIL %s\n", m.c_str());
+    }
 }
 
 static std::string line(const ParamRow& r) {
     ParamDesc d;
     paramDesc(r.id, d);
     char b[96];
-    snprintf(b, sizeof b, "%u %u %u %u %s", (unsigned)r.id.unit, (unsigned)r.id.index, (unsigned)r.page, (unsigned)r.slot, d.name);
+    snprintf(b, sizeof b, "%u %u %u %u %s", (unsigned)r.id.unit, (unsigned)r.id.index, (unsigned)r.page,
+             (unsigned)r.slot, d.name);
     return b;
 }
 
 // `<Unit>.<index> <name>`. Page and slot are not part of the id: a knob may move.
-static IdRow idRow(const ParamRow& r) { return IdRow{std::string(paramUnit(r.id.unit)->name) + "." + std::to_string(r.id.index), r.name}; }
+static IdRow idRow(const ParamRow& r) {
+    return IdRow{std::string(paramUnit(r.id.unit)->name) + "." + std::to_string(r.id.index), r.name};
+}
 
 // check_ids.py holds the list to main's, so lines are only ever appended.
 static void appendOnly() {
@@ -49,29 +54,47 @@ static void denseIndices() {
         const UnitId u = pu.id;
         int n = 0, top = -1;
         for (const ParamRow& r : kParamRows)
-            if (r.id.unit == u) { ++n; if (r.id.index > top) top = r.id.index; }
+            if (r.id.unit == u) {
+                ++n;
+                if (r.id.index > top) top = r.id.index;
+            }
         ok(n > 0 && top == n - 1, "unit " + std::to_string(u) + "'s indices run 0.." + std::to_string(n - 1));
     }
 }
 
 // Every knob that holds a value (its name is not "-") has exactly one row in its unit; no row points at an empty slot.
 static void coverage() {
-    struct Owner { UnitId u; std::vector<int> pages; };
-    std::vector<Owner> owners = {
-        {unit::Cathode, {PG_OSC1, PG_OSC2, PG_SUB, PG_FLT1, PG_FLT2, PG_GRIT, PG_AMP, PG_MOD}},
-        {unit::SoundGlobal, {PG_GLOB}},
-        {unit::Sampler, std::vector<int>(kLanePageIds, kLanePageIds + kLanePages)},
-        {unit::FxDelay, {FX_DELAY}}, {unit::FxReverb, {FX_REVERB}}, {unit::FxChorus, {FX_CHORUS}},
-        {unit::FxComp, {FX_COMP}}, {unit::FxAmp, {FX_AMP}}, {unit::FxSend, {FX_SENDS}}, {unit::FxPunch, {FX_PUNCH}}, {unit::FxSlot, {FX_SLOTS}}};
+    struct Owner {
+        UnitId u;
+        std::vector<int> pages;
+    };
+    std::vector<Owner> owners = {{unit::Cathode, {PG_OSC1, PG_OSC2, PG_SUB, PG_FLT1, PG_FLT2, PG_GRIT, PG_AMP, PG_MOD}},
+                                 {unit::SoundGlobal, {PG_GLOB}},
+                                 {unit::Sampler, std::vector<int>(kLanePageIds, kLanePageIds + kLanePages)},
+                                 {unit::FxDelay, {FX_DELAY}},
+                                 {unit::FxReverb, {FX_REVERB}},
+                                 {unit::FxChorus, {FX_CHORUS}},
+                                 {unit::FxComp, {FX_COMP}},
+                                 {unit::FxAmp, {FX_AMP}},
+                                 {unit::FxSend, {FX_SENDS}},
+                                 {unit::FxPunch, {FX_PUNCH}},
+                                 {unit::FxSlot, {FX_SLOTS}}};
     int owned = 0;
     for (const Owner& o : owners)
         for (int pg : o.pages) {
-            const int slots = unitIsFx(o.u) ? fxValueCount(pg) : kParamsPerPage;   // DELAY and REVERB have MODEL and CHARACTER on top
+            // DELAY and REVERB have MODEL and CHARACTER on top
+            const int slots = unitIsFx(o.u) ? fxValueCount(pg) : kParamsPerPage;
             for (int s = 0; s < (slots > kParamsPerPage ? slots : kParamsPerPage); ++s) {
-                const bool live = s < slots && strcmp(unitIsFx(o.u) ? fxDef(pg, s).name : pageDef(pg).p[s].name, "-") != 0;
+                const bool live =
+                    s < slots && strcmp(unitIsFx(o.u) ? fxDef(pg, s).name : pageDef(pg).p[s].name, "-") != 0;
                 const ParamRow* r = findParamAt(o.u, pg, s);
-                const std::string at = "unit " + std::to_string(o.u) + " page " + std::to_string(pg) + " slot " + std::to_string(s);
-                if (!unitIsFx(o.u) && pg == PG_MOD && s == 4) { ok(!live && r != nullptr, at + " (ENV>PD, retired) keeps its id"); owned += r != nullptr; continue; }
+                const std::string at =
+                    "unit " + std::to_string(o.u) + " page " + std::to_string(pg) + " slot " + std::to_string(s);
+                if (!unitIsFx(o.u) && pg == PG_MOD && s == 4) {
+                    ok(!live && r != nullptr, at + " (ENV>PD, retired) keeps its id");
+                    owned += r != nullptr;
+                    continue;
+                }
                 ok(live == (r != nullptr), at + (live ? " has an id" : " (empty) has no id"));
                 owned += r != nullptr;
             }
@@ -84,16 +107,28 @@ static void keys() {
     int rows = 0;
     for (const ParamRow& r : kParamRows) {
         const int k = paramKey(r);
-        if (!unitIsFx(r.id.unit)) { ok(k == r.page * 8 + r.slot && k == lockKey(r.page, r.slot), "sound key " + line(r)); continue; }
-        if (r.id.unit == unit::FxSend && r.id.index < 2) { ok(k == PG_FXSEND * 8 + r.slot, "a COLOUR send keeps its page key " + line(r)); continue; }
+        if (!unitIsFx(r.id.unit)) {
+            ok(k == r.page * 8 + r.slot && k == lockKey(r.page, r.slot), "sound key " + line(r));
+            continue;
+        }
+        if (r.id.unit == unit::FxSend && r.id.index < 2) {
+            ok(k == PG_FXSEND * 8 + r.slot, "a COLOUR send keeps its page key " + line(r));
+            continue;
+        }
         const int row = fxLockRow(r.id);
         ok((row < 0) == !fxRowLockable(r), "lockable rows are in the table " + line(r));
-        ok(row < 0 ? k == -1 : (k == kRtFxLock + row && rtFxLock((uint8_t)k) && lockIsFx((uint8_t)k)), "fx key " + line(r));
-        if (row >= 0) { ++rows; ok(kFxLocks.view[row] == r.page && kFxLocks.index[row] == r.slot, "the table writes where the row lives " + line(r)); }
+        ok(row < 0 ? k == -1 : (k == kRtFxLock + row && rtFxLock((uint8_t)k) && lockIsFx((uint8_t)k)),
+           "fx key " + line(r));
+        if (row >= 0) {
+            ++rows;
+            ok(kFxLocks.view[row] == r.page && kFxLocks.index[row] == r.slot,
+               "the table writes where the row lives " + line(r));
+        }
         ok(!(paramIsSetup(r.id) && row >= 0), "setup never locks " + line(r));
     }
     ok(rows == kFxLockRows, "every table row is a registry row");
-    ok(fxLockRow(ParamId{unit::FxReverb, 0}) >= 0 && fxLockRow(ParamId{unit::FxComp, kFxDuckDepth}) >= 0, "REVERB SIZE and DUCK DEPTH lock");
+    ok(fxLockRow(ParamId{unit::FxReverb, 0}) >= 0 && fxLockRow(ParamId{unit::FxComp, kFxDuckDepth}) >= 0,
+       "REVERB SIZE and DUCK DEPTH lock");
     ok(lockKey(PG_SMP, 0) == 72 && lockKey(PG_SLC, SLC_SLICE) == 97, "legacy keys pinned");
 }
 
@@ -104,13 +139,17 @@ static void descriptors() {
         ok(d.lo <= d.def && d.def <= d.hi, "default in range " + line(r));
     }
     ParamDesc d;
-    ok(!paramDesc(ParamId{core::kNoUnit, 0}, d) && !findParam(ParamId{unit::Cathode, 255}), "an unknown id has no descriptor");
-    ok(paramDesc(ParamId{unit::Cathode, 0}, d) && !strcmp(d.name, "WAVE") && d.page == PG_OSC1, "Cathode 0 is OSC1 WAVE");
+    ok(!paramDesc(ParamId{core::kNoUnit, 0}, d) && !findParam(ParamId{unit::Cathode, 255}),
+       "an unknown id has no descriptor");
+    ok(paramDesc(ParamId{unit::Cathode, 0}, d) && !strcmp(d.name, "WAVE") && d.page == PG_OSC1,
+       "Cathode 0 is OSC1 WAVE");
 }
 
-// Each slot's MODEL and CHARACTER: CHARACTER's label is the model's, and its default reaches the engine as the row's own number; MODEL is setup only.
+// Each slot's MODEL and CHARACTER: CHARACTER's label is the model's, and its default reaches the engine as the row's
+// own number; MODEL is setup only.
 static int rowNamed(const fx::ModelDef* rows, int n, const char* name) {
-    for (int i = 0; i < n; ++i) if (!strcmp(rows[i].name, name)) return i;
+    for (int i = 0; i < n; ++i)
+        if (!strcmp(rows[i].name, name)) return i;
     return -1;
 }
 static void models() {
@@ -120,11 +159,14 @@ static void models() {
     defaultFx(fx);
     const int plate = rowNamed(fx::kReverbModels, fx::kReverbModelCount, "PLATE");
     ok(fx.delay[kFxModel] == 0 && fx.reverb[kFxModel] == plate, "the default models are DIGITAL and PLATE");
-    ok(!strcmp(fxLabel(fx, FX_DELAY, kFxCharacter), "SMEAR") && !strcmp(fxLabel(fx, FX_REVERB, kFxCharacter), "DIFFUSION"), "CHARACTER is labelled by the model");
+    ok(!strcmp(fxLabel(fx, FX_DELAY, kFxCharacter), "SMEAR") &&
+           !strcmp(fxLabel(fx, FX_REVERB, kFxCharacter), "DIFFUSION"),
+       "CHARACTER is labelled by the model");
     ok(!strcmp(fxLabel(fx, FX_DELAY, 1), "TIME"), "a shared knob keeps its own label");
     for (int view : {(int)FX_DELAY, (int)FX_REVERB}) {
         const int n = fxMax(fxDef(view, kFxModel)) + 1;
-        ok(n == (view == FX_DELAY ? fx::kDelayModelCount : fx::kReverbModelCount), "MODEL lists every row of the registry");
+        ok(n == (view == FX_DELAY ? fx::kDelayModelCount : fx::kReverbModelCount),
+           "MODEL lists every row of the registry");
         for (int m = 0; m < n; ++m) {
             const fx::ModelDef& row = view == FX_DELAY ? fx::kDelayModels[m] : fx::kReverbModels[m];
             setFxModel(fx, view, m);
@@ -132,7 +174,8 @@ static void models() {
             Text t;
             formatFx(t, fxDef(view, kFxModel), v[kFxModel]);
             ok(t == row.name, std::string("MODEL ") + std::to_string(m) + " reads " + row.name);
-            ok(v[kFxCharacter] == fxCharacterDefault(view, m) && fxCharacter01(view, m, v[kFxCharacter]) == row.characterDef,
+            ok(v[kFxCharacter] == fxCharacterDefault(view, m) &&
+                   fxCharacter01(view, m, v[kFxCharacter]) == row.characterDef,
                std::string(row.name) + ": a model change puts CHARACTER at the row's default, exactly");
         }
     }
@@ -143,13 +186,17 @@ static void models() {
     formatFxValue(b, fx, FX_DELAY, kFxCharacter, fx.delay[kFxCharacter]);
     fx.delay[kFxCharacter] = 64;
     formatFxValue(c, fx, FX_DELAY, kFxCharacter, fx.delay[kFxCharacter]);
-    ok(a == "+12" && b == "-12" && c == "0", std::string("PITCH's INTERVAL shows its stops: ") + a.c_str() + " " + b.c_str() + " " + c.c_str());
+    ok(a == "+12" && b == "-12" && c == "0",
+       std::string("PITCH's INTERVAL shows its stops: ") + a.c_str() + " " + b.c_str() + " " + c.c_str());
     ok(fxCharacter01(FX_DELAY, pitch, 64) == 0.5f, "a stop reaches the engine as its place among the stops");
     setFxModel(fx, FX_REVERB, spring);
-    ok(fxIgnored(fx, FX_REVERB, fx::kModKnob) && !fxIgnored(fx, FX_REVERB, 1) && !strcmp(fxDef(FX_REVERB, fx::kModKnob).name, "MOD"), "SPRING dims MOD, and only MOD");
+    ok(fxIgnored(fx, FX_REVERB, fx::kModKnob) && !fxIgnored(fx, FX_REVERB, 1) &&
+           !strcmp(fxDef(FX_REVERB, fx::kModKnob).name, "MOD"),
+       "SPRING dims MOD, and only MOD");
     setFxModel(fx, FX_REVERB, 0);
     ok(!fxIgnored(fx, FX_REVERB, fx::kModKnob), "HALL uses MOD");
-    ok(paramIsSetup(ParamId{unit::FxDelay, kFxModel}) && paramIsSetup(ParamId{unit::FxReverb, kFxModel}) && !paramIsSetup(ParamId{unit::FxDelay, kFxCharacter}),
+    ok(paramIsSetup(ParamId{unit::FxDelay, kFxModel}) && paramIsSetup(ParamId{unit::FxReverb, kFxModel}) &&
+           !paramIsSetup(ParamId{unit::FxDelay, kFxCharacter}),
        "MODEL is setup; CHARACTER is played");
     for (const ParamRow& r : kParamRows)
         if (paramIsSetup(r.id)) ok(paramKey(r) == -1, "a setup parameter has no lock key " + line(r));

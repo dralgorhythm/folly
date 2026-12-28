@@ -7,24 +7,25 @@
 // The screen's glyphs, as UTF-8 bytes: macros, so they join string literals.
 #define GLYPH_DOT " \xC2\xB7 "
 #define GLYPH_MIDDOT "\xC2\xB7"
-#define GLYPH_RING "\xE2\x97\x8B"      // the CLEAR key
-// The keys' other printed symbols (private codepoints, tools/gen_fonts.py). A screen names a key by its symbol, never OK or SHIFT.
-#define GLYPH_OK "\xEE\x80\x80"        // three vertical bars
-#define GLYPH_SHIFT "\xEE\x80\x88"     // nine dots
-#define GLYPH_KNOB "\xEE\x80\x89"      // the ring with a line
+#define GLYPH_RING "\xE2\x97\x8B"   // the CLEAR key
+// The keys' other printed symbols (private codepoints, tools/gen_fonts.py). A screen names a key by its symbol, never
+// OK or SHIFT.
+#define GLYPH_OK "\xEE\x80\x80"   // three vertical bars
+#define GLYPH_SHIFT "\xEE\x80\x88"   // nine dots
+#define GLYPH_KNOB "\xEE\x80\x89"   // the ring with a line
 #define GLYPH_RIGHT "\xE2\x96\xB7"
 #define GLYPH_LEFT "\xE2\x97\x81"
 #define GLYPH_SINE "\xEE\x80\x81"
-#define GLYPH_FORK "\xEE\x80\x82"      // the tuning fork
-#define GLYPH_KEEP "\xE2\x97\x8F"        // the key that keeps
-#define GLYPH_STEP "\xEE\x80\x83"      // the ring between two dots
-#define GLYPH_REC "\xEE\x80\x8A"       // the large ring
-#define GLYPH_ENDASH "\xE2\x80\x93"    // no value
+#define GLYPH_FORK "\xEE\x80\x82"   // the tuning fork
+#define GLYPH_KEEP "\xE2\x97\x8F"   // the key that keeps
+#define GLYPH_STEP "\xEE\x80\x83"   // the ring between two dots
+#define GLYPH_REC "\xEE\x80\x8A"   // the large ring
+#define GLYPH_ENDASH "\xE2\x80\x93"   // no value
 #define GLYPH_ELLIPSIS "\xE2\x80\xA6"
 #define GLYPH_PLUSMINUS "\xC2\xB1"
 #define GLYPH_PLAY "\xE2\x96\xB6"
 #define GLYPH_STOP "\xE2\x96\xA0"
-#define GLYPH_NEXT "\xE2\x96\xB8"      // queued next
+#define GLYPH_NEXT "\xE2\x96\xB8"   // queued next
 
 // Screen text of fixed capacity: no heap, no printf (newlib-nano's has no floats). What passes the end is cut off.
 namespace app {
@@ -41,11 +42,17 @@ struct Str {
     int n = 0;
 
     Str() { s[0] = 0; }
-    Str(const char* t) { s[0] = 0; add(t); }
+    Str(const char* t) {
+        s[0] = 0;
+        add(t);
+    }
     const char* c_str() const { return s; }
     int size() const { return n; }
     bool empty() const { return n == 0; }
-    void clear() { n = 0; s[0] = 0; }
+    void clear() {
+        n = 0;
+        s[0] = 0;
+    }
 
     DBOY_STR_SHARED Str& add(const char* t) {
         while (t && *t && n < N - 1) s[n++] = *t++;
@@ -65,7 +72,10 @@ struct Str {
         char b[24];
         int k = 0;
         unsigned long u = v < 0 ? (unsigned long)(-(v + 1)) + 1u : (unsigned long)v;
-        do { b[k++] = (char)('0' + u % 10u); u /= 10u; } while (u);
+        do {
+            b[k++] = (char)('0' + u % 10u);
+            u /= 10u;
+        } while (u);
         if (v < 0) ch('-');
         while (k) ch(b[--k]);
         return *this;
@@ -108,6 +118,6 @@ inline long jsRound(double v) {
     return (long)(v - f >= 0.5 ? f + 1.0 : f);
 }
 
-}  // namespace app
+}   // namespace app
 
 #endif

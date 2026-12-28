@@ -10,11 +10,16 @@
 static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& m) {
     ++checks;
-    if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
+    if (!c) {
+        ++fails;
+        printf("FAIL %s\n", m.c_str());
+    }
 }
 
 using Bytes = std::vector<uint8_t>;
-struct Tag { int id = 0; };
+struct Tag {
+    int id = 0;
+};
 
 // `most` bytes one edit changes; `takes`: how often a gesture is looked at while it goes on
 static void against(size_t size, size_t room, size_t most, int takes, uint32_t seed) {
@@ -42,7 +47,8 @@ static void against(size_t size, size_t room, size_t most, int takes, uint32_t s
             for (j.aim(which, others); j.pick();) j.keep();
         };
         part(~some, true);
-        for (int c = 0; c < cells; ++c) if (some >> c & 1) part(1u << c, false);
+        for (int c = 0; c < cells; ++c)
+            if (some >> c & 1) part(1u << c, false);
         return true;
     };
     bool good = true, named = true;
@@ -70,18 +76,24 @@ static void against(size_t size, size_t room, size_t most, int takes, uint32_t s
             if (could) named = named && j.undoTag().id == tags[at - 1];
             const bool did = turn(true);
             good = good && did == could;
-            if (did) { --at; ++undone; }
-            else forgotten += at > 0;
+            if (did) {
+                --at;
+                ++undone;
+            } else forgotten += at > 0;
         } else {
             const bool could = at + 1 < past.size();
             if (j.redos()) named = named && j.redoTag().id == tags[at];
             const bool did = turn(false);
             good = good && did == could;
-            if (did) { ++at; ++redone; }
+            if (did) {
+                ++at;
+                ++redone;
+            }
         }
         good = good && block == past[at] && shadow == block && j.used() <= room;
     }
-    const std::string name = std::to_string(size) + " bytes, ring " + std::to_string(room) + ", edits to " + std::to_string(most) + ", " + std::to_string(takes) + " takes";
+    const std::string name = std::to_string(size) + " bytes, ring " + std::to_string(room) + ", edits to " +
+        std::to_string(most) + ", " + std::to_string(takes) + " takes";
     ok(good, name + ": every undo and redo is byte for byte");
     ok(named, name + ": and names its own gesture");
     ok(undone > 100 && redone > 100, name + ": both happened");
@@ -111,7 +123,8 @@ int main() {
     ok(j.redos() == 0 && j.undos() == 1, "a new gesture drops the redo");
     j.close();
     b[50] = 7;
-    ok(j.reopen() && j.take(0, 64, Tag{4}) && j.undos() == 1 && j.undoTag().id == 3, "what follows by itself joins the last gesture");
+    ok(j.reopen() && j.take(0, 64, Tag{4}) && j.undos() == 1 && j.undoTag().id == 3,
+       "what follows by itself joins the last gesture");
     j.close();
     b[60] = 5;
     j.absorb(0, 64);
@@ -126,11 +139,15 @@ int main() {
         const P vp{v, sizeof v};
         k.init(&vp, 1, sh, rg, sizeof rg);
         for (int turn = 0; turn < 9; ++turn) {
-            v[8] = 1; k.take(0, 64, Tag{1});
-            v[8] = 2; v[10] = 3; k.take(0, 64, Tag{1});
+            v[8] = 1;
+            k.take(0, 64, Tag{1});
+            v[8] = 2;
+            v[10] = 3;
+            k.take(0, 64, Tag{1});
             k.dropIdle();
             ok(k.undos() == 1 && k.open(), "one that changed something stays");
-            v[8] = v[10] = 0; k.take(0, 64, Tag{1});
+            v[8] = v[10] = 0;
+            k.take(0, 64, Tag{1});
             k.dropIdle();
             ok(k.undos() == 0 && !k.open() && k.used() == 0, "and one that is back where it began goes");
             k.close();
@@ -144,9 +161,17 @@ int main() {
         static app::UndoJournal<Tag, 8> k;
         const app::UndoJournal<Tag, 8>::Part vp{v, sizeof v};
         k.init(&vp, 1, sh, rg, sizeof rg);
-        v[599] = 1; k.take(0, sizeof v, Tag{1}); k.close();
-        for (int i = 0; i < 500; i += 20) { v[i] = 1; k.take(0, sizeof v, Tag{2}); }
-        for (int i = 0; i < 40; ++i) { v[(i % 25) * 20 + 3] ^= 1; k.take(0, sizeof v, Tag{2}); }
+        v[599] = 1;
+        k.take(0, sizeof v, Tag{1});
+        k.close();
+        for (int i = 0; i < 500; i += 20) {
+            v[i] = 1;
+            k.take(0, sizeof v, Tag{2});
+        }
+        for (int i = 0; i < 40; ++i) {
+            v[(i % 25) * 20 + 3] ^= 1;
+            k.take(0, sizeof v, Tag{2});
+        }
         ok(!k.undos() && !k.open(), "longer than the ring: nothing to undo, and it does not say it is open");
         k.goesOn();
         k.dropIdle();
@@ -154,7 +179,8 @@ int main() {
         ok(!k.undos() && k.used() == 0, "what else is asked of it meanwhile does nothing");
         k.close();
         v[7] = 5;
-        ok(k.take(0, sizeof v, Tag{3}) && k.open() && k.undoTag().id == 3 && k.undo() && v[7] == 0, "the next gesture is kept");
+        ok(k.take(0, sizeof v, Tag{3}) && k.open() && k.undoTag().id == 3 && k.undo() && v[7] == 0,
+           "the next gesture is kept");
     }
     {
         static uint8_t v[600], sh[600], rg[2048];
@@ -169,7 +195,9 @@ int main() {
             k.take(0, sizeof v, Tag{1});
             if (i == 499) used = k.used();
         }
-        ok(k.undos() == 1 && k.used() == used, "a take of 5000 changes takes the room of its places: " + std::to_string(k.used()) + " for " + std::to_string(used));
+        ok(k.undos() == 1 && k.used() == used,
+           "a take of 5000 changes takes the room of its places: " + std::to_string(k.used()) + " for " +
+               std::to_string(used));
         k.undo();
         bool all = true;
         for (const uint8_t b : v) all = all && !b;
@@ -180,13 +208,18 @@ int main() {
         static app::UndoJournal<Tag, 4> k;
         const P vp{v, sizeof v};
         k.init(&vp, 1, sh, rg, sizeof rg);
-        for (int i = 1; i <= 200; ++i) { v[8] = (uint8_t)i; k.take(0, 64, Tag{1}); }
+        for (int i = 1; i <= 200; ++i) {
+            v[8] = (uint8_t)i;
+            k.take(0, 64, Tag{1});
+        }
         ok(k.undos() == 1 && k.used() < 16, "a long turn does not fill the ring");
         k.undo();
         ok(v[8] == 0, "and goes back to where it began");
         k.redo();
         ok(v[8] == 200, "and forward to where it ended");
-        for (int i = 0; i < 64; ++i) if (i != 50) v[i] = (uint8_t)(v[i] + 1);   // two runs or one: neither may come back alone
+        // two runs or one: neither may come back alone
+        for (int i = 0; i < 64; ++i)
+            if (i != 50) v[i] = (uint8_t)(v[i] + 1);
         for (int i = 20; i < 40; ++i) v[i] = 0;
         k.close();
         uint8_t tiny[20];
@@ -197,33 +230,41 @@ int main() {
         k.take(0, 64, Tag{2});
         memcpy(v, now.data(), 64);
         k.take(0, 64, Tag{2});
-        ok(k.undos() == 0 && !k.undo() && v[8] == 201 && !memcmp(sh, v, 64), "a gesture longer than the ring is not undone, and says so");
+        ok(k.undos() == 0 && !k.undo() && v[8] == 201 && !memcmp(sh, v, 64),
+           "a gesture longer than the ring is not undone, and says so");
     }
-    for (const bool first : {false, true}) for (const bool same : {false, true}) {   // what is absorbed on one side of a covered gesture stays on that side
-        uint8_t v[64], sh[64], rg[400];
-        memcpy(v, "DEMO 1\0\0", 8); memset(v + 8, 0, 56);
-        static app::UndoJournal<Tag, 4> k;
-        const app::UndoJournal<Tag, 4>::Part vp{v, sizeof v};
-        k.init(&vp, 1, sh, rg, sizeof rg);
-        if (!same) v[5] = '7';
-        v[30] = 1;
-        if (first) k.take(20, 64, Tag{1}), k.cover(0, 8), k.take(0, 20, Tag{1});
-        else k.take(0, 64, Tag{1}), k.cover(0, 8);
-        k.close();
-        Bytes there(v, v + 64), here(64);
-        k.undo();
-        ok(!memcmp(v, "DEMO 1", 7) && !v[30], "a covered gesture goes back");
-        memcpy(v, "LAMP 22", 8);
-        k.absorb(0, 8);
-        here.assign(v, v + 64);
-        for (int i = 0; i < 3; ++i) {
-            k.redo();
-            ok(Bytes(v, v + 64) == there, "the other side has its own name");
-            if (i == 1) { v[3] = 'X'; k.absorb(0, 8); there.assign(v, v + 64); }
+    // what is absorbed on one side of a covered gesture stays on that side
+    for (const bool first : {false, true})
+        for (const bool same : {false, true}) {
+            uint8_t v[64], sh[64], rg[400];
+            memcpy(v, "DEMO 1\0\0", 8);
+            memset(v + 8, 0, 56);
+            static app::UndoJournal<Tag, 4> k;
+            const app::UndoJournal<Tag, 4>::Part vp{v, sizeof v};
+            k.init(&vp, 1, sh, rg, sizeof rg);
+            if (!same) v[5] = '7';
+            v[30] = 1;
+            if (first) k.take(20, 64, Tag{1}), k.cover(0, 8), k.take(0, 20, Tag{1});
+            else k.take(0, 64, Tag{1}), k.cover(0, 8);
+            k.close();
+            Bytes there(v, v + 64), here(64);
             k.undo();
-            ok(Bytes(v, v + 64) == here, "and this one the name it got meanwhile");
+            ok(!memcmp(v, "DEMO 1", 7) && !v[30], "a covered gesture goes back");
+            memcpy(v, "LAMP 22", 8);
+            k.absorb(0, 8);
+            here.assign(v, v + 64);
+            for (int i = 0; i < 3; ++i) {
+                k.redo();
+                ok(Bytes(v, v + 64) == there, "the other side has its own name");
+                if (i == 1) {
+                    v[3] = 'X';
+                    k.absorb(0, 8);
+                    there.assign(v, v + 64);
+                }
+                k.undo();
+                ok(Bytes(v, v + 64) == here, "and this one the name it got meanwhile");
+            }
         }
-    }
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

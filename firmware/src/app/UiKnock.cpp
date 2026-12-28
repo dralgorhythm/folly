@@ -2,24 +2,28 @@
 #include "app/Toasts.h"
 #include "app/Ui.h"
 
-// The evening shore, on the first start alone, and FINDS' last evening (app/Knock.h listens and answers, gfx/KnockFace.cpp draws): the far window plays the lanes' own sounds, softer, only
-// while this page is open and the song is stopped. Nothing it plays is written anywhere.
+// The evening shore, on the first start and FINDS' last evening (app/Knock.h, gfx/KnockFace.cpp). The far window plays
+// the lanes' own sounds, only while this page is open and the song is stopped; nothing it plays is written anywhere.
 namespace app {
 
 namespace {
-constexpr uint32_t kSettleMs = 900;    // from the page's opening to the first knock
-constexpr uint32_t kQuietMs = 600;     // the hour moves on in a silence
+constexpr uint32_t kSettleMs = 900;   // from the page's opening to the first knock
+constexpr uint32_t kQuietMs = 600;   // the hour moves on in a silence
 constexpr uint32_t kWordsMs = 400;
-constexpr uint32_t kHits = 3;          // what it knocks: a dotted eighth apart
-constexpr int kFarLoud = 82;           // of 100, 3.5 dB: for a small speaker
+constexpr uint32_t kHits = 3;   // what it knocks: a dotted eighth apart
+constexpr int kFarLoud = 82;   // of 100, 3.5 dB: for a small speaker
 constexpr uint8_t kFirstVel = 95;
-constexpr uint32_t kHandDownMs = 500;  // after their last hit
-constexpr uint32_t kWaveMs = 2600;     // from the porch's coming on screen
+constexpr uint32_t kHandDownMs = 500;   // after their last hit
+constexpr uint32_t kWaveMs = 2600;   // from the porch's coming on screen
 [[maybe_unused]] constexpr uint32_t kSayMs = 2900, kSaidMs = 9400;   // from then to then
 constexpr uint32_t kLampQuietMs = 12000;   // no sound and no touch
-constexpr struct { uint16_t until; uint8_t lit; } kLampSwell[] = {{70, 1}, {220, gfx::kLampFull}, {300, 1}};   // ms from a knock: soft in and out, or it looks like a fault in the picture
+// ms from a knock: soft in and out, or it looks like a fault in the picture
+constexpr struct {
+    uint16_t until;
+    uint8_t lit;
+} kLampSwell[] = {{70, 1}, {220, gfx::kLampFull}, {300, 1}};
 constexpr int kHigherNotch = 2, kHigherDrum = 4;   // notches up the key or the chord; semitones on a drum
-}  // namespace
+}   // namespace
 
 // The snare first: a small speaker always gives it (tests/app/test_knock_level.cpp).
 int Ui::knockLane() const {
@@ -65,17 +69,29 @@ void Ui::lampTick(uint32_t now) {
     FarLamp& l = lamp_;
     bool sounds = tp_.playing || exportSess_.running() || show_.on;
     for (int i = 0; i < kSounds && !sounds; ++i) sounds = status_.activeVoices(i) > 0;
-    if (sounds) { l.due = true; l.since = now; }
+    if (sounds) {
+        l.due = true;
+        l.since = now;
+    }
     int lit = 0;
     if (l.due) {
-        const uint32_t quiet = (int32_t)(touchedAt_ - l.since) > 0 ? now - touchedAt_ : now - l.since, each = dottedMs();
+        const uint32_t quiet = (int32_t)(touchedAt_ - l.since) > 0 ? now - touchedAt_ : now - l.since,
+                       each = dottedMs();
         if (quiet >= kLampQuietMs) {
             const uint32_t at = quiet - kLampQuietMs;
             if (at >= kHits * each) l.due = false;
-            else for (const auto& s : kLampSwell) if (at % each < s.until) { lit = s.lit; break; }
+            else
+                for (const auto& s : kLampSwell)
+                    if (at % each < s.until) {
+                        lit = s.lit;
+                        break;
+                    }
         }
     }
-    if (lit != l.lit) { l.lit = (uint8_t)lit; dirty(); }
+    if (lit != l.lit) {
+        l.lit = (uint8_t)lit;
+        dirty();
+    }
 }
 
 void Ui::knockTick(uint32_t now) {
@@ -100,19 +116,33 @@ void Ui::knockTick(uint32_t now) {
     const Knock::Who was = knock_.turn();
     while (const Rhythm::Hit* h = knock_.tick(now)) {
         const bool answer = e.hits > 0;
-        LiveHit far{h->lane, (uint8_t)(answer ? h->vel * kFarLoud / 100 : left_.calls ? h->vel * kFirstVel / kLiveVel : h->vel), 0, 0, 0};
+        LiveHit far{h->lane,
+                    (uint8_t)(answer            ? h->vel * kFarLoud / 100
+                                  : left_.calls ? h->vel * kFirstVel / kLiveVel
+                                                : h->vel),
+                    0, 0, 0};
         if (h->added)
-            far.notch = Harmony::followOf(pattern().lanes[h->lane], pj_.sounds[h->lane].role) == Follow::Free ? kHigherDrum : kHigherNotch;
+            far.notch = Harmony::followOf(pattern().lanes[h->lane], pj_.sounds[h->lane].role) == Follow::Free
+                ? kHigherDrum
+                : kHigherNotch;
         tp_.live.push(far);
         e.farAt = now;
         e.farHit = true;
         e.heldLong = h->added;
     }
     if (was == Knock::Who::Far && knock_.turn() == Knock::Who::Nobody) {
-        if (!e.hits && !e.words && !onPorch()) { e.words = true; e.wordsAt = now; }
+        if (!e.hits && !e.words && !onPorch()) {
+            e.words = true;
+            e.wordsAt = now;
+        }
     }
-    if (onPorch() && !e.waved && knock_.turn() == Knock::Who::Nobody && now - e.openedAt >= kWaveMs && (!e.farHit || now - e.farAt >= kHandDownMs)) { e.waved = true; e.waveAt = now; }
-    if (knock_.turn() == Knock::Who::Nobody && now - e.farAt >= kQuietMs) e.hour = (uint8_t)(clampi(e.hits, 0, gfx::kShoreLights) * gfx::kEveningSteps / gfx::kShoreLights);
+    if (onPorch() && !e.waved && knock_.turn() == Knock::Who::Nobody && now - e.openedAt >= kWaveMs &&
+        (!e.farHit || now - e.farAt >= kHandDownMs)) {
+        e.waved = true;
+        e.waveAt = now;
+    }
+    if (knock_.turn() == Knock::Who::Nobody && now - e.farAt >= kQuietMs)
+        e.hour = (uint8_t)(clampi(e.hits, 0, gfx::kShoreLights) * gfx::kEveningSteps / gfx::kShoreLights);
 }
 
 void Ui::knockScene(gfx::KnockScene& s) const {
@@ -123,7 +153,11 @@ void Ui::knockScene(gfx::KnockScene& s) const {
     if (e.farHit) s.farMs = now - e.farAt;
     for (int i = 0; i < e.hits && i < gfx::kKnockRings; ++i) s.ringMs[i] = now - e.ringAt[i];
     s.hits = e.hits;
-    if (lastEvening()) { s.lit = gfx::kShoreLights; s.farStays = e.words || e.hits; }   // their light is on before the cut, and on through it
+    // their light is on before the cut, and on through it
+    if (lastEvening()) {
+        s.lit = gfx::kShoreLights;
+        s.farStays = e.words || e.hits;
+    }
     if (e.words) {
         const uint32_t ms = now - e.wordsAt;
         const float up = ms < kWordsMs ? (float)ms / (float)kWordsMs : 1.0f;
@@ -131,10 +165,12 @@ void Ui::knockScene(gfx::KnockScene& s) const {
     }
 }
 
-// At the first start with a card: the knock that is on it, on the evening shore, once. The player's own folder then says that it was heard.
+// A knock nobody has heard yet is knocked at the start. It sounds on a new card only, so that no start is loud.
 void Ui::readKnock() {
     char text[Rhythm::kText + 1];
-    if (card_.readText(CardText::Knock, text, sizeof(text), false) || !card_.readText(CardText::Knock, text, sizeof(text), true)) return;
+    if (card_.readText(CardText::Knock, text, sizeof(text), false) ||
+        !card_.readText(CardText::Knock, text, sizeof(text), true))
+        return;
     if (!left_.knock.parse(text)) return;
     left_.calls = true;
     setMode(Mode::Info);
@@ -144,10 +180,13 @@ void Ui::readKnock() {
 void Ui::writeKnock() {
     left_.due = false;   // one try: a card that takes no writes says so
     static constexpr char kHeard[] = "HEARD\n";
-    if (!card_.writeText(CardText::Knock, kHeard, sizeof kHeard - 1) && card_.cardProblem() != Toast::None) say(card_.cardProblem());
+    if (!card_.writeText(CardText::Knock, kHeard, sizeof kHeard - 1) && card_.cardProblem() != Toast::None)
+        say(card_.cardProblem());
 }
 
-bool Ui::hushed() const { return onPorch() && evening_.cut && !tp_.playing && clock_.nowMs() - evening_.openedAt < kSaidMs; }
+bool Ui::hushed() const {
+    return onPorch() && evening_.cut && !tp_.playing && clock_.nowMs() - evening_.openedAt < kSaidMs;
+}
 void Ui::porchScene(gfx::PorchScene& s) const {
     const Evening& e = evening_;
     s.ms = clock_.nowMs();
@@ -160,4 +199,4 @@ void Ui::porchScene(gfx::PorchScene& s) const {
         s.words = edge < kWordsMs ? (float)edge / (float)kWordsMs : 1.0f;
     }
 }
-}  // namespace app
+}   // namespace app

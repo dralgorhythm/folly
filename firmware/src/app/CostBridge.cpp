@@ -9,21 +9,30 @@ namespace app {
 namespace snd = audio::sounds;
 static_assert(kSounds + 1 <= cost::kMaxRows, "the degrade ladder has a row per sound and one for the shared effects");
 
-const char* const kActionNames[] = {"release oldest voice", "amp to lite", "amp off",
-                                    "reverb off", "chorus off", "compressor off", "less detail", "effects to lite", "an effect off"};
+const char* const kActionNames[] = {"release oldest voice", "amp to lite",     "amp off",
+                                    "reverb off",           "chorus off",      "compressor off",
+                                    "less detail",          "effects to lite", "an effect off"};
 static_assert(sizeof(kActionNames) / sizeof(kActionNames[0]) == (size_t)cost::Action::Count, "a name for every action");
 
-// Half of a lane's detail rungs (cost::Action::Detail), cumulative: what is left to pay after each, and its shed mask. A rung that saves under kWorth is folded into the next.
+// Half of a lane's detail rungs (cost::Action::Detail), cumulative: what is left to pay after each, and its shed mask.
+// A rung that saves under kWorth is folded into the next.
 constexpr float kWorth = 0.03f;   // voice units
 struct Rungs {
     int n = 0;
     float cost[cost::kDetails + 1] = {};
     uint8_t mask[cost::kDetails + 1] = {};
-    void add(float c, int k) { if (c < cost[n] - kWorth) { ++n; cost[n] = c; mask[n] = (uint8_t)((1u << k) - 1); } }
+    void add(float c, int k) {
+        if (c < cost[n] - kWorth) {
+            ++n;
+            cost[n] = c;
+            mask[n] = (uint8_t)((1u << k) - 1);
+        }
+    }
 };
 static float moverUnits(const Sound& so) {
     float u = 0.0f;
-    for (const Mover& m : so.movers) if (m.source != MSRC_OFF && m.depth) u += cost::kMover;
+    for (const Mover& m : so.movers)
+        if (m.source != MSRC_OFF && m.depth) u += cost::kMover;
     if (u == 0.0f) return u;
     if (moved(so.movers, cap::kMovers, MTGT_FILTER)) u += cost::kMoverFilter;
     if (moved(so.movers, cap::kMovers, MTGT_LEVEL) || moved(so.movers, cap::kMovers, MTGT_PAN)) u += cost::kMoverGain;
@@ -32,7 +41,8 @@ static float moverUnits(const Sound& so) {
 // LOW, MID, HIGH and COMP: never given up.
 static float stripUnits(const Sound& so) {
     bool on = false;
-    for (int i = 0; i <= MTGT_COMP - MTGT_LOW; ++i) on = on || so.colour[engines::colour::LOW + i] || moved(so.movers, cap::kMovers, (uint8_t)(MTGT_LOW + i));
+    for (int i = 0; i <= MTGT_COMP - MTGT_LOW; ++i)
+        on = on || so.colour[engines::colour::LOW + i] || moved(so.movers, cap::kMovers, (uint8_t)(MTGT_LOW + i));
     const int16_t* const c = so.colour;
     const auto turned = [&](bool off, uint8_t target) { return !off || moved(so.movers, cap::kMovers, target); };
     float u = on || turned(c[engines::colour::TILT] == 0, MTGT_TILT) ? cost::kStrip : 0.0f;
@@ -82,8 +92,11 @@ static void setDetails(cost::PartDesc& d, const Rungs& colour, const Rungs& engi
 }
 static_assert(engines::colour::kShedRungs < cost::kDetails, "a lane has room for COLOUR's rungs and its engine's");
 
-// Amps run in cap::kAmpSlots shared slots: only a part holding one is costed; one waiting plays dry. One turned off keeps its slot while it fades, costed as CLEAN, the lightest model.
-static uint8_t ampOf(const Project& pj, int part) { return (snd::ampHeld(pj) >> part) & 1 ? (uint8_t)clampi(snd::ampModel(pj, part), 1, 4) : 0; }
+// Amps run in cap::kAmpSlots shared slots: only a part holding one is costed; one waiting plays dry. One turned off
+// keeps its slot while it fades, costed as CLEAN, the lightest model.
+static uint8_t ampOf(const Project& pj, int part) {
+    return (snd::ampHeld(pj) >> part) & 1 ? (uint8_t)clampi(snd::ampModel(pj, part), 1, 4) : 0;
+}
 
 cost::PartDesc partDesc(const Project& pj, int part, uint8_t priorityOverride) {
     cost::PartDesc d = partDesc(pj, part, pj.sounds[part]);
@@ -105,26 +118,33 @@ cost::PartDesc partDesc(const Project& pj, int part, const Sound& so) {
 }
 
 void recolourDesc(const Project& pj, int part, const Sound& so, cost::PartDesc& d) {
-    int at = d.details;                              // the engine's rungs start where its mask is still empty
+    int at = d.details;   // the engine's rungs start where its mask is still empty
     while (at > 0 && d.engineMask[at]) --at;
     Rungs engine;
     engine.n = d.details - at;
-    for (int i = 0; i <= engine.n; ++i) { engine.cost[i] = d.voiceAt[at + i]; engine.mask[i] = d.engineMask[at + i]; }
+    for (int i = 0; i <= engine.n; ++i) {
+        engine.cost[i] = d.voiceAt[at + i];
+        engine.mask[i] = d.engineMask[at + i];
+    }
     setDetails(d, colourRungs(so), engine);
     d.amp = ampOf(pj, part);
 }
 
 // INTO REVERB is up, or a mover may turn it up. Kept out of line: fxMaskOf lies in ITCM.
-__attribute__((noinline)) static bool intoReverb(const Project& pj) { return pj.fx.punch[kPunchInto] > 0 || moved(pj.mixMovers, cap::kMovers, MIX_INTO); }
+__attribute__((noinline)) static bool intoReverb(const Project& pj) {
+    return pj.fx.punch[kPunchInto] > 0 || moved(pj.mixMovers, cap::kMovers, MIX_INTO);
+}
 
-// The shared effects as one more part of the ladder: those some part sends to, and the compressor. Lowest priority: given up before any part's own.
+// The shared effects as one more part of the ladder: those some part sends to, and the compressor. Lowest priority:
+// given up before any part's own.
 uint8_t fxMaskOf(const Project& pj, uint32_t idleParts) {
     static constexpr uint8_t kSlotBit[SLOT_EFFECTS] = {cost::kFxDelay, cost::kFxReverb, cost::kFxChorus};
     uint8_t m = 0;
     for (int p = 0; p < kSounds; ++p) {
         if ((idleParts >> p) & 1) continue;
         for (int s = 0; s < cap::kSendSlots; ++s)   // send s feeds the effect in slot s
-            if (sendOf(pj, p, s) > 0 || moved(pj.sounds[p].movers, cap::kMovers, (uint8_t)(MTGT_SEND_A + s))) m |= kSlotBit[clampi(pj.fx.slots[s], 0, SLOT_EFFECTS - 1)];
+            if (sendOf(pj, p, s) > 0 || moved(pj.sounds[p].movers, cap::kMovers, (uint8_t)(MTGT_SEND_A + s)))
+                m |= kSlotBit[clampi(pj.fx.slots[s], 0, SLOT_EFFECTS - 1)];
     }
     if ((m & cost::kFxDelay) && intoReverb(pj)) m |= cost::kFxReverb;   // what DELAY gives back wakes it
     if (pj.fx.comp[0] != 0) m |= cost::kFxComp;
@@ -143,7 +163,8 @@ cost::PartDesc fxDesc(const Project& pj) {
 float partCost(const Project& pj, int part) { return cost::partCost(partDesc(pj, part)); }
 
 int fitVoicesToBudget(Project& pj, int part) {
-    while (snd::voices(pj, part) > 1 && partCost(pj, part) + fxCostOf(pj) > (float)kVoiceBudget) snd::setVoices(pj, part, snd::voices(pj, part) - 1);
+    while (snd::voices(pj, part) > 1 && partCost(pj, part) + fxCostOf(pj) > (float)kVoiceBudget)
+        snd::setVoices(pj, part, snd::voices(pj, part) - 1);
     return snd::voices(pj, part);
 }
 
@@ -151,7 +172,8 @@ float fxCostOf(const Project& pj) { return cost::partCost(fxDesc(pj)); }
 
 float voiceTotal(const Project& pj) {
     float t = fxCostOf(pj);
-    for (int i = 0; i < kSounds; ++i) if (!snd::idleSound(pj, i)) t += partCost(pj, i);
+    for (int i = 0; i < kSounds; ++i)
+        if (!snd::idleSound(pj, i)) t += partCost(pj, i);
     return t;
 }
 
@@ -165,7 +187,13 @@ void buildLadder(const Project& pj, const cost::PartDesc* sounds, Ladder& out) {
     cost::PartDesc parts[kSounds + 1];
     for (int i = 0; i < kSounds; ++i) {
         parts[i] = sounds[i];
-        if (snd::idleSound(pj, i)) { parts[i].voices = 1; parts[i].sampler = true; parts[i].amp = 0; parts[i].slotsHeld = 0; parts[i].slotsAt[0] = parts[i].slotsMore = 0.0f; }
+        if (snd::idleSound(pj, i)) {
+            parts[i].voices = 1;
+            parts[i].sampler = true;
+            parts[i].amp = 0;
+            parts[i].slotsHeld = 0;
+            parts[i].slotsAt[0] = parts[i].slotsMore = 0.0f;
+        }
     }
     parts[kSounds] = fxDesc(pj);
     out.count = cost::buildLadderIn(parts, kSounds + 1, out.steps, cost::kMaxSteps);
@@ -177,12 +205,18 @@ cost::PartDesc degradedPart(const Project& pj, int part, const Ladder& l, int le
 
 float effTotal(const Project& pj, const Ladder& l, int level) {
     float t = 0;
-    for (int i = 0; i <= kSounds; ++i) if (i == kSounds || !snd::idleSound(pj, i)) t += cost::partCost(degradedPart(pj, i, l, level));
+    for (int i = 0; i <= kSounds; ++i)
+        if (i == kSounds || !snd::idleSound(pj, i)) t += cost::partCost(degradedPart(pj, i, l, level));
     return t;
 }
 
 void describeStep(Text& out, const cost::Step& s) {
-    out.add(s.part >= kSounds ? "FX" : kPartName[s.part]).add(": ").add(kActionNames[(int)s.action]).add(" (-").fixed(s.saved(), 2).ch(')');
+    out.add(s.part >= kSounds ? "FX" : kPartName[s.part])
+        .add(": ")
+        .add(kActionNames[(int)s.action])
+        .add(" (-")
+        .fixed(s.saved(), 2)
+        .ch(')');
 }
 
-}  // namespace app
+}   // namespace app

@@ -10,11 +10,18 @@ FakeLcdBus gLcdBus;
 namespace board {
 
 uint32_t Lcd::ticks() {
-    return (uint32_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    return (uint32_t)std::chrono::duration_cast<std::chrono::nanoseconds>(
+               std::chrono::steady_clock::now().time_since_epoch())
+        .count();
 }
 uint32_t Lcd::ticksToUs(uint32_t t) { return t / 1000u; }
 
-void Lcd::init(const Meanwhile*, int) { gLcdBus.writes.clear(); gLcdBus.on = true; first_ = true; frame_ = nullptr; }
+void Lcd::init(const Meanwhile*, int) {
+    gLcdBus.writes.clear();
+    gLcdBus.on = true;
+    first_ = true;
+    frame_ = nullptr;
+}
 void Lcd::backlight(bool on) { gLcdBus.on = on; }
 void Lcd::power(bool on) { gLcdBus.on = on; }
 
@@ -32,4 +39,4 @@ void Lcd::sendTile(const uint16_t* strip, int x0, int x1, int r0, int r1) {
     }
 }
 
-}  // namespace board
+}   // namespace board

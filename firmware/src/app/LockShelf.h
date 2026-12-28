@@ -5,8 +5,8 @@
 
 #include "app/Model.h"
 
-// A step's locks, kept while queued events name them by a byte. The same lane and locks share a slot, counted; the last release frees it. Interrupt only, no
-// allocation.
+// A step's locks, kept while queued events name them by a byte. The same lane and locks share a slot, counted; the last
+// release frees it. Interrupt only, no allocation.
 namespace app {
 
 template <int N>
@@ -21,8 +21,14 @@ class LockShelf {
         int free = -1;
         for (int i = 0; i < N; ++i) {
             Set& s = sets_[i];
-            if (!s.refs) { if (free < 0) free = i; continue; }
-            if (s.lane == lane && s.n == n && s.refs < 0xFF && same(s.locks, locks, n)) { ++s.refs; return (uint8_t)i; }
+            if (!s.refs) {
+                if (free < 0) free = i;
+                continue;
+            }
+            if (s.lane == lane && s.n == n && s.refs < 0xFF && same(s.locks, locks, n)) {
+                ++s.refs;
+                return (uint8_t)i;
+            }
         }
         if (free < 0) return kNone;
         Set& s = sets_[free];
@@ -32,7 +38,9 @@ class LockShelf {
         for (int i = 0; i < n; ++i) s.locks[i] = locks[i];
         return (uint8_t)free;
     }
-    void release(uint8_t h) { if (h < N && sets_[h].refs) --sets_[h].refs; }
+    void release(uint8_t h) {
+        if (h < N && sets_[h].refs) --sets_[h].refs;
+    }
     // 0 for a handle never kept or let go: unlocked rather than stale
     int count(uint8_t h) const { return h < N && sets_[h].refs ? sets_[h].n : 0; }
     const Lock* locks(uint8_t h) const { return h < N ? sets_[h].locks : sets_[0].locks; }
@@ -43,18 +51,28 @@ class LockShelf {
         release(h);
         return n;
     }
-    int held() const { int k = 0; for (const Set& s : sets_) k += s.refs ? 1 : 0; return k; }
-    void clear() { for (Set& s : sets_) s.refs = 0; }
+    int held() const {
+        int k = 0;
+        for (const Set& s : sets_) k += s.refs ? 1 : 0;
+        return k;
+    }
+    void clear() {
+        for (Set& s : sets_) s.refs = 0;
+    }
 
    private:
-    struct Set { uint8_t refs = 0, lane = 0, n = 0; Lock locks[kLocksPerStep]; };
+    struct Set {
+        uint8_t refs = 0, lane = 0, n = 0;
+        Lock locks[kLocksPerStep];
+    };
     static bool same(const Lock* a, const Lock* b, int n) {
-        for (int i = 0; i < n; ++i) if (a[i].key != b[i].key || a[i].value != b[i].value) return false;
+        for (int i = 0; i < n; ++i)
+            if (a[i].key != b[i].key || a[i].value != b[i].value) return false;
         return true;
     }
     Set sets_[N];
 };
 
-}  // namespace app
+}   // namespace app
 
 #endif

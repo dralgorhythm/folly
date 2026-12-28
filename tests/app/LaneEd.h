@@ -1,5 +1,5 @@
-// Short names for a lane's, a step's and a sound's edits: `auto a = laneEd(pj, 0, 0); a.n = 2; for (auto s : a.st) s.ov = 1;`. Lane = sound; steps
-// and locks are the Ground's. Locks take app::lockKey(page, slot).
+// Short names for a lane's, a step's and a sound's edits: `auto a = laneEd(pj, 0, 0); a.n = 2; for (auto s : a.st) s.ov
+// = 1;`. Lane = sound; steps and locks are the Ground's. Locks take app::lockKey(page, slot).
 #pragma once
 #include "app/Model.h"
 #include "app/Spelling.h"
@@ -15,9 +15,15 @@ struct Prop {
     Get get;
     Set set;
     operator int() const { return get(); }
-    Prop& operator=(int v) { set(v); return *this; }
+    Prop& operator=(int v) {
+        set(v);
+        return *this;
+    }
 };
-template <class G, class S> Prop<G, S> prop(G g, S s) { return Prop<G, S>{g, s}; }
+template <class G, class S>
+Prop<G, S> prop(G g, S s) {
+    return Prop<G, S>{g, s};
+}
 
 struct StepEd {
     const Project& pj;
@@ -28,16 +34,22 @@ struct StepEd {
     uint8_t& vel;
     uint8_t& gate;
     uint8_t& prob;
-    StepEd(const Project& p, Ground& g_, int l, int i_, bool smp) : pj(p), g(g_), lane(l), i(i_), sampler(smp), c(stepAt(g_, l, i_)), vel(c.vel), gate(c.gate), prob(c.prob) {}
+    StepEd(const Project& p, Ground& g_, int l, int i_, bool smp)
+        : pj(p), g(g_), lane(l), i(i_), sampler(smp), c(stepAt(g_, l, i_)), vel(c.vel), gate(c.gate), prob(c.prob) {}
     int pos() const { return stepPos(lane, i); }
-    // The step's POSITION as its lane counts, never the stored number: set the lane's ROOT, PITCH and BASE, and the sound's role, first.
+    // The step's POSITION as its lane counts, never the stored number: set the lane's ROOT, PITCH and BASE, and the
+    // sound's role, first.
     struct Note {
         const Project& pj;
         Ground& g;
         int lane, i;
-        Note(const Note&) = delete;   // a number is read from it at once: no `auto was = s.note`, no %d given the Note itself
+        // a number is read from it at once: no `auto was = s.note`, no %d given the Note itself
+        Note(const Note&) = delete;
         operator int() const { return stepNotch(pj, g, lane, stepAt(g, lane, i)); }
-        Note& operator=(int v) { setStepNotch(pj, g, lane, i, v); return *this; }
+        Note& operator=(int v) {
+            setStepNotch(pj, g, lane, i, v);
+            return *this;
+        }
     } note{pj, g, lane, i};
     struct Ov {   // 1: on as a hand does it (placeStep: a step never written rests on position 0)
         const Project& pj;
@@ -61,7 +73,8 @@ struct StepEd {
             return *this;
         }
     };
-    Extra chord{g, stepPos(lane, i), LS_CHORD}, inv{g, stepPos(lane, i), LS_INV}, spread{g, stepPos(lane, i), LS_SPREAD}, strum{g, stepPos(lane, i), LS_STRUM};
+    Extra chord{g, stepPos(lane, i), LS_CHORD}, inv{g, stepPos(lane, i), LS_INV},
+        spread{g, stepPos(lane, i), LS_SPREAD}, strum{g, stepPos(lane, i), LS_STRUM};
     bool setLock(uint8_t key, int16_t value) {
         const int k = lockFromRuntime(key, sampler);
         if (k < 0) return false;
@@ -83,8 +96,14 @@ struct StepEd {
     struct NLocks {   // = 0 clears them
         Ground& g;
         int pos;
-        operator int() const { int first; return findLocks(g, pos, &first); }
-        NLocks& operator=(int v) { if (v == 0) v10::clearLocks(g, pos); return *this; }
+        operator int() const {
+            int first;
+            return findLocks(g, pos, &first);
+        }
+        NLocks& operator=(int v) {
+            if (v == 0) v10::clearLocks(g, pos);
+            return *this;
+        }
     } nLocks{g, stepPos(lane, i)};
     void clearLocks() { v10::clearLocks(g, pos()); }
 };
@@ -99,7 +118,10 @@ struct Steps {
         const Steps* s;
         int i;
         StepEd operator*() const { return (*s)[i]; }
-        It& operator++() { ++i; return *this; }
+        It& operator++() {
+            ++i;
+            return *this;
+        }
         bool operator!=(const It& o) const { return i != o.i; }
     };
     It begin() const { return It{this, 0}; }
@@ -121,22 +143,42 @@ struct LaneEd {
     Arp& arp;
     Steps st;
     LaneEd(Project& p, int ground, int l)
-        : pj(p), g(p.grounds[ground]), lane(l), so(p.sounds[l]), h(g.lanes[l]), mute(so.mute), n(h.len), k(h.euK), r(h.euR), root(h.root),
-          gate(h.gate), arp(h.arp), st{p, g, l, so.engine == core::unit::Sampler} {}
+        : pj(p),
+          g(p.grounds[ground]),
+          lane(l),
+          so(p.sounds[l]),
+          h(g.lanes[l]),
+          mute(so.mute),
+          n(h.len),
+          k(h.euK),
+          r(h.euR),
+          root(h.root),
+          gate(h.gate),
+          arp(h.arp),
+          st{p, g, l, so.engine == core::unit::Sampler} {}
     struct Eu {
         LaneHead& h;
         operator int() const { return heardFrom(h) == SRC_EUCLID; }
-        Eu& operator=(int v) { setSource(h, v ? SRC_EUCLID : SRC_STEPS); return *this; }
+        Eu& operator=(int v) {
+            setSource(h, v ? SRC_EUCLID : SRC_STEPS);
+            return *this;
+        }
     } eu{h};
     struct Level {   // 0..127, stored as COLOUR LEVEL
         Sound& so;
-        Level& operator=(int v) { so.colour[engines::colour::LEVEL] = levelToColour(127, v); return *this; }
+        Level& operator=(int v) {
+            so.colour[engines::colour::LEVEL] = levelToColour(127, v);
+            return *this;
+        }
     } level{so};
     struct Part {   // "plays part p" copies sound p into this lane
         Project& pj;
         int lane;
         operator int() const { return lane; }
-        Part& operator=(int v) { if (v != lane) pj.sounds[lane] = pj.sounds[v]; return *this; }
+        Part& operator=(int v) {
+            if (v != lane) pj.sounds[lane] = pj.sounds[v];
+            return *this;
+        }
     } part{pj, lane};
     audio::sounds::Pages* smp = audio::sounds::pagesOf(so);
     int16_t& smpParam(int page, int i) { return so.params[lanePageIndex(page) * kParamsPerPage + i]; }
@@ -150,18 +192,25 @@ struct PartEd {
     uint8_t& voices;
     uint8_t& priority;
     int16_t& preset;
-    explicit PartEd(Sound& s) : so(s), pages(audio::sounds::pagesOf(s)), voices(s.voices), priority(s.priority), preset(s.preset) {}
+    explicit PartEd(Sound& s)
+        : so(s), pages(audio::sounds::pagesOf(s)), voices(s.voices), priority(s.priority), preset(s.preset) {}
     struct Level {
         Sound& so;
-        Level& operator=(int v) { so.colour[engines::colour::LEVEL] = levelToColour(v, 127); return *this; }
+        Level& operator=(int v) {
+            so.colour[engines::colour::LEVEL] = levelToColour(v, 127);
+            return *this;
+        }
     } level{so};
     struct Type {   // 0 CATHODE, 1 the sampler
         Sound& so;
         operator int() const { return so.engine == core::unit::Sampler; }
-        Type& operator=(int v) { so.engine = v ? core::unit::Sampler : core::unit::Cathode; return *this; }
+        Type& operator=(int v) {
+            so.engine = v ? core::unit::Sampler : core::unit::Cathode;
+            return *this;
+        }
     } type{so};
 };
 inline PartEd partEd(Project& pj, int sound) { return PartEd(pj.sounds[sound]); }
 constexpr int PT_CATHODE = 0, PT_SAMPLER = 1;
 
-}  // namespace laneed
+}   // namespace laneed

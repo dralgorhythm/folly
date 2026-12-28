@@ -1,9 +1,11 @@
-// Films a page while it plays, as the board shows it: redrawn only when Ui asks, at most every kFrameMs, each frame up for as long as the panel
-// takes to get it. Shows rough motion that stills can't.
-//   film <starter, "demo", or "demo2".. for its other Grounds> <lane 1..> <seconds> [skip seconds] [mischief 0..127] [us a tile] [step | excite |
+// Films a page while it plays, as the board shows it: redrawn only when Ui asks, at most every kFrameMs, each frame up
+// for as long as the panel takes to get it. Shows rough motion that stills can't.
+//   film <starter, "demo", or "demo2".. for its other Grounds> <lane 1..> <seconds> [skip seconds] [mischief 0..127]
+//   [us a tile] [step | excite |
 // body | colour: the lane's sound page, not its world; excite2: the second face] > out.rgb
 //   ffmpeg -f rawvideo -pix_fmt rgb565le -s 960x540 -r 60 -i out.rgb out.mp4
-// Prints to stderr the frames a second, a frame's changed tiles and time, and how many quarter seconds the lane sounded in moved nothing.
+// Prints to stderr the frames a second, a frame's changed tiles and time, and how many quarter seconds the lane sounded
+// in moved nothing.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,14 +20,17 @@
 namespace {
 constexpr int kRate = 48000, kFrameMs = 33;   // main.cpp's limit
 constexpr int kVideoFps = 60, kMs = 1000;
-constexpr int kTileUs = 150;                   // measured with the demo playing: raster + send, 0.12 ms a changed tile; a fuller mix 0.24
-constexpr int kFixedUs = 1000;                // and the signatures
+// measured with the demo playing: raster + send, 0.12 ms a changed tile; a fuller mix 0.24
+constexpr int kTileUs = 150;
+constexpr int kFixedUs = 1000;   // and the signatures
 
 void raster(const gfx::Canvas& cv, std::vector<uint16_t>& fb) {
-    for (int y = 0; y < gfx::kHeight; y += board::Lcd::kStripRows) cv.raster(&fb[(size_t)y * gfx::kWidth], y, board::Lcd::kStripRows, cv.openFrom(), cv.openTo());
+    for (int y = 0; y < gfx::kHeight; y += board::Lcd::kStripRows)
+        cv.raster(&fb[(size_t)y * gfx::kWidth], y, board::Lcd::kStripRows, cv.openFrom(), cv.openTo());
 }
 
-constexpr int kPictureTop = 112, kPictureFoot = 432, kQuarterMs = 250, kStillPx = 100;   // between the knobs and the lane pill, pixels
+// between the knobs and the lane pill, pixels
+constexpr int kPictureTop = 112, kPictureFoot = 432, kQuarterMs = 250, kStillPx = 100;
 int moved(const std::vector<uint16_t>& a, const std::vector<uint16_t>& b) {
     int n = 0;
     for (size_t i = (size_t)kPictureTop * gfx::kWidth; i < (size_t)kPictureFoot * gfx::kWidth; ++i) n += a[i] != b[i];
@@ -42,14 +47,15 @@ int noteMs(const Rig& r, int lane) {
     const core::ParamDef* d = engines::paramsOf(so.engine, &defs);
     for (int i = 0; i < defs; ++i) {
         if (!strcmp(d[i].name, "RELEASE")) release = so.params[i];
-        else if (strstr(d[i].name, "DECAY") && d[i].show == core::Display::Ms) decay = std::max(decay, (int)so.params[i]);
+        else if (strstr(d[i].name, "DECAY") && d[i].show == core::Display::Ms)
+            decay = std::max(decay, (int)so.params[i]);
     }
     if (release < 0) return decay;
     const int bpm = app::tempoHeard(*r.pj, r.tp, r.pj->grounds[r.tp.pat].bpm);
     return r.ring.at(lane, n - 1).gate * (kStepsPerMinute / 16 / std::max(1, bpm)) / kGateParts + release;
 }
-// What a hand does meanwhile, "ms:what ms:what": 1..10 a lane key down, -1..-10 up, k5+3 and k5-3 knob 5 (1..8), and + - < > s d r p (STEP, nine
-// dots, the small ring, PLAY) pressed.
+// What a hand does meanwhile, "ms:what ms:what": 1..10 a lane key down, -1..-10 up, k5+3 and k5-3 knob 5 (1..8), and +
+// - < > s d r p (STEP, nine dots, the small ring, PLAY) pressed.
 void hands(Rig& r, const char* script, int ms) {
     for (const char* p = script; *p; p += strcspn(p, " "), p += strspn(p, " ")) {
         const char* what = strchr(p, ':');
@@ -71,16 +77,27 @@ void hands(Rig& r, const char* script, int ms) {
 }   // namespace
 
 int main(int argc, char** argv) {
-    if (argc < 4) { fprintf(stderr, "usage: film <starter | demo> <lane> <seconds> [skip] [mischief] [us a tile] [excite | body | colour, and a face's number]\n"); return 2; }
+    if (argc < 4) {
+        fprintf(
+            stderr,
+            "usage: film <starter | demo> <lane> <seconds> [skip] [mischief] [us a tile] [excite | body | colour, and a face's number]\n");
+        return 2;
+    }
     shippedPresets();
     const int lane = atoi(argv[2]) - 1, skip = argc > 4 ? atoi(argv[4]) : 0;
     const int length = (int)(atof(argv[3]) * kMs), from = skip * kMs;
     const int tileUs = argc > 6 ? atoi(argv[6]) : kTileUs;
     Rig r;
-    if (!strncmp(argv[1], "demo", 4)) { makeDemo(*r.pj); if (argv[1][4]) r.tp.pat = (uint8_t)(atoi(argv[1] + 4) - 1); r.ui->layerDown(lane); r.ui->layerUp(lane); r.key(Key::Osc1); }
-    else r.starter(argv[1], lane, 0);
+    if (!strncmp(argv[1], "demo", 4)) {
+        makeDemo(*r.pj);
+        if (argv[1][4]) r.tp.pat = (uint8_t)(atoi(argv[1] + 4) - 1);
+        r.ui->layerDown(lane);
+        r.ui->layerUp(lane);
+        r.key(Key::Osc1);
+    } else r.starter(argv[1], lane, 0);
     if (argc > 5 && atoi(argv[5]) >= 0)
-        for (auto& g : r.pj->grounds) for (auto& w : g.worlds) w.mischief = (uint8_t)atoi(argv[5]);
+        for (auto& g : r.pj->grounds)
+            for (auto& w : g.worlds) w.mischief = (uint8_t)atoi(argv[5]);
     if (argc > 7 && argv[7][0] == 's') r.key(Key::Sub);
     else if (argc > 7) {
         r.key(argv[7][0] == 'b' ? Key::Flt2 : argv[7][0] == 'c' ? Key::Grit : Key::Flt1);
@@ -98,7 +115,7 @@ int main(int argc, char** argv) {
     lcd.init();
     std::vector<uint16_t> next((size_t)gfx::kWidth * gfx::kHeight), shown = next, was = next;
     uint32_t drawn = r.ui->revision() - 1;
-    int last = -kFrameMs, out = 0;       // when the last frame started, and when the one going out is all on the glass
+    int last = -kFrameMs, out = 0;   // when the last frame started, and when the one going out is all on the glass
     long frames = 0, tiles = 0, us = 0;
     int maxTiles = 0, late = 0, v = 0, sounded = 0, changed = 0, quarters = 0, still = 0;
     for (int ms = 0; ms < from + length; ++ms) {
@@ -132,15 +149,25 @@ int main(int argc, char** argv) {
         }
         sounded += r.sv.active[lane];
         if (ms % kQuarterMs == kQuarterMs - 1) {
-            if (ms >= from && sounded > kQuarterMs / 2) { ++quarters; still += changed < kStillPx; }
+            if (ms >= from && sounded > kQuarterMs / 2) {
+                ++quarters;
+                still += changed < kStillPx;
+            }
             sounded = changed = 0;
         }
-        while (ms >= from && (long)v * kMs <= (long)(ms - from) * kVideoFps) { fwrite(shown.data(), sizeof(uint16_t), shown.size(), stdout); ++v; }
+        while (ms >= from && (long)v * kMs <= (long)(ms - from) * kVideoFps) {
+            fwrite(shown.data(), sizeof(uint16_t), shown.size(), stdout);
+            ++v;
+        }
     }
     if (frames)
-        fprintf(stderr, "%.1f frames a second; changed tiles a frame: mean %.0f, most %d; %.1f ms a frame, %d of %ld over %d ms\n", frames * (double)kMs / length,
-                (double)tiles / frames, maxTiles, us / (double)frames / kMs, late, frames, kFrameMs);
+        fprintf(
+            stderr,
+            "%.1f frames a second; changed tiles a frame: mean %.0f, most %d; %.1f ms a frame, %d of %ld over %d ms\n",
+            frames * (double)kMs / length, (double)tiles / frames, maxTiles, us / (double)frames / kMs, late, frames,
+            kFrameMs);
     const engines::EngineDesc* e = engines::find(r.pj->sounds[lane].engine);
-    fprintf(stderr, "%s: still for %d of the %d quarter seconds it sounded in\n", e ? e->name : "SAMPLER", still, quarters);
+    fprintf(stderr, "%s: still for %d of the %d quarter seconds it sounded in\n", e ? e->name : "SAMPLER", still,
+            quarters);
     return 0;
 }

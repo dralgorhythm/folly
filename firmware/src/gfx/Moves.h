@@ -15,17 +15,20 @@ struct Moves {
     static constexpr int kPast = 8, kQuickMs = 900, kSlowMs = 2600;
     struct Act {
         uint32_t ms = kMovesLongAgo;   // since it began; over by kQuickMs, kSlowMs
-        uint32_t n = 0;                // how many before it
+        uint32_t n = 0;   // how many before it
     };
     uint32_t runMs = 0;
     bool running = false;
     float heard = 0.0f;
-    float force = 1.0f;     // 0..1: how hard the last hit was
-    uint32_t past[kPast] = {kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo};   // ms since the lane's last hits, the newest first
-    float place = 0.0f;     // -1..1: where in SCATTER's width the last hit landed (engines/Exciter.h landing), eased
+    float force = 1.0f;   // 0..1: how hard the last hit was
+    // ms since the lane's last hits, the newest first
+    uint32_t past[kPast] = {kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo,
+                            kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo};
+    float place = 0.0f;   // -1..1: where in SCATTER's width the last hit landed (engines/Exciter.h landing), eased
     Act quick, slow;
-    float stroke = 0.0f;    // -1..1: a bow's way over the string. Each note turns it round; it lies still in a rest
-    // The clocks as they were when runMs last passed a multiple of `ms`: what is wide and slow is drawn again only that often.
+    float stroke = 0.0f;   // -1..1: a bow's way over the string. Each note turns it round; it lies still in a rest
+    // The clocks as they were when runMs last passed a multiple of `ms`: what is wide and slow is drawn again only that
+    // often.
     Moves every(uint32_t ms) const {
         Moves m = *this;
         const uint32_t since = runMs % ms;
@@ -37,14 +40,17 @@ struct Moves {
 
 // `way`: which way a knob last turned; `from`: how far the scene still leaned then (tiltOf).
 struct TurnWay {
-    int way = 0;         // 1 up, -1 down
+    int way = 0;   // 1 up, -1 down
     float from = 0.0f;
     operator int() const { return way; }
 };
-// What a turn does to a scene, -1..1 (scenes::Turn::spring): it leans the way the knob went, and is still again in half a second.
+// What a turn does to a scene, -1..1 (scenes::Turn::spring): it leans the way the knob went, and is still again in half
+// a second.
 float tiltOf(uint32_t ms, const TurnWay& t);
 
-// A list knob (an engine's MATERIAL, a filter's TYPE) has no values in between: for a moment after the click a scene is on its way from one to the other. Most of the way is behind it when a fast turn's next picture is due (Ui::pictureLater).
+// A list knob (an engine's MATERIAL, a filter's TYPE) has no values in between: for a moment after the click a scene is
+// on its way from one to the other. Most of the way is behind it when a fast turn's next picture is due
+// (Ui::pictureLater).
 struct Swap {
     int param = -1, was = 0;   // as the engine numbers it, and its value before
     uint32_t ms = kMovesLongAgo;
@@ -58,14 +64,17 @@ struct Swap {
 };
 
 class MoveClock {
-public:
-    void tick(uint32_t now, int lane, uint32_t hitAt, bool sounding, uint8_t vel = kFullVel, float place = 0.0f);   // `vel`, `place`: of the hit at `hitAt`
+   public:
+    // `vel`, `place`: of the hit at `hitAt`
+    void tick(uint32_t now, int lane, uint32_t hitAt, bool sounding, uint8_t vel = kFullVel, float place = 0.0f);
     bool knows(int lane, uint32_t hitAt) const { return lane == lane_ && hitAt == hits_[0]; }
     Moves at(uint32_t now) const;
 
-private:
+   private:
     static constexpr uint8_t kFullVel = 127;
-    struct Began { uint32_t at = 0, n = 0; } quick_, slow_;
+    struct Began {
+        uint32_t at = 0, n = 0;
+    } quick_, slow_;
     uint32_t hits_[Moves::kPast] = {}, runMs_ = 0, part_ = 0, seen_ = 0, soundedAt_ = 0;
     float landed_ = 0.0f, place_ = 0.0f;
     float stroke_ = 0.0f, speed_ = 0.0f;   // where the bow is, and how fast and which way it goes, -1..1
@@ -74,6 +83,6 @@ private:
     int8_t lane_ = -1, way_ = 1;
 };
 
-}  // namespace gfx
+}   // namespace gfx
 
 #endif

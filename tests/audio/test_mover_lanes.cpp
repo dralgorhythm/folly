@@ -1,6 +1,7 @@
-// The movers on the instrument's lanes (W100): four bars of the demo set with one lane's movers set, heard. A reading reaches the engine's points as
-// LISTEN's columns did, a wave reaches PITCH, FILTER, LEVEL, PAN and both sends on an engine and on a sampler, a run replays exactly, and a mover with DEPTH 0
-// changes nothing. Also the readings FROM walks. (What each mover gives out is tests/audio/test_movers.cpp's.)
+// The movers on the instrument's lanes (W100): four bars of the demo set with one lane's movers set, heard. A reading
+// reaches the engine's points as LISTEN's columns did, a wave reaches PITCH, FILTER, LEVEL, PAN and both sends on an
+// engine and on a sampler, a run replays exactly, and a mover with DEPTH 0 changes nothing. Also the readings FROM
+// walks. (What each mover gives out is tests/audio/test_movers.cpp's.)
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -22,18 +23,29 @@ namespace {
 constexpr double kRate = 44100.0;
 constexpr int kBlock = 32;
 int failed = 0, checks = 0;
-void ok(bool c, const char* what) { ++checks; if (!c) { printf("FAIL %s\n", what); ++failed; } }
+void ok(bool c, const char* what) {
+    ++checks;
+    if (!c) {
+        printf("FAIL %s\n", what);
+        ++failed;
+    }
+}
 
 void fromList() {
     for (int f = 0; f < kListenFroms; ++f) ok(listenFrom(listenSource(f)) == f, "a FROM entry round trips");
     ok(listenSource(kListenWorldFrom + cap::kReadings + 1) == moverWorld(1, 1), "slot B's second reading");
-    ok(listenSource(999) == MSRC_LANE + cap::kLanes - 1 && listenFrom(moverWave(audio::Wave::Sine)) == 0, "past the end is the last entry; a wave is not on the list");
+    ok(listenSource(999) == MSRC_LANE + cap::kLanes - 1 && listenFrom(moverWave(audio::Wave::Sine)) == 0,
+       "past the end is the last entry; a wave is not on the list");
 }
 
 SampleLib& lib() {
     static SampleLib* l = nullptr;
     static std::vector<int16_t> store;
-    if (!l) { l = new SampleLib; store.assign(kFactoryFrames, 0); buildFactorySamples(*l, store.data(), store.size()); }
+    if (!l) {
+        l = new SampleLib;
+        store.assign(kFactoryFrames, 0);
+        buildFactorySamples(*l, store.data(), store.size());
+    }
     return *l;
 }
 
@@ -43,9 +55,10 @@ int laneOf(const Project& pj, core::UnitId e) {
     return -1;
 }
 
-// Four bars of the demo set with mover `m` on its kick lane, that lane's sound changed to engine `e` at its defaults if not DRUM (the kick plays every
-// beat). `own`: on the demo's own first lane on `e` instead, as it is.
-std::vector<float> play(const Mover& m, core::UnitId e = core::unit::Drum, bool own = false, void (*set)(int16_t* colour) = nullptr) {
+// Four bars of the demo set with mover `m` on its kick lane, that lane's sound changed to engine `e` at its defaults if
+// not DRUM (the kick plays every beat). `own`: on the demo's own first lane on `e` instead, as it is.
+std::vector<float> play(const Mover& m, core::UnitId e = core::unit::Drum, bool own = false,
+                        void (*set)(int16_t* colour) = nullptr) {
     static Project pj;
     makeDemo(pj);
     const int lane = laneOf(pj, own ? e : core::unit::Drum);
@@ -94,13 +107,19 @@ void instrument() {
     ok(a == b, "and replays the same samples");
     ok(play(moverOn(MSRC_ZERO, 0, 0)) == plain, "a mover with DEPTH 0 changes nothing");
     ok(play(moverOn(MSRC_ZERO, 40, 1000)) == plain, "nor one on a point the engine lacks");
-    ok(play(moverOn(200, 0, 1000)) == plain && play(moverOn(MSRC_VEL, 200, 1000)) == plain, "nor one with a source or a target from a later build");
+    ok(play(moverOn(200, 0, 1000)) == plain && play(moverOn(MSRC_VEL, 200, 1000)) == plain,
+       "nor one with a source or a target from a later build");
     ok(play(moverOn(MSRC_VEL, 1, -1000, MFOL_PER_HIT)) != plain, "DRUM DECAY per hit from velocity is heard");
-    ok(play(moverOn(MSRC_VALUE, 0, 1000, MFOL_PER_HIT), core::unit::Metal, true) != play(Mover{}, core::unit::Metal, true), "METAL DECAY from a world hit's value is heard");   // (the demo's hat is played by Fireflies too)
-    ok(play(moverOn(MSRC_VEL, 0, 800), core::unit::Modal) != play(Mover{}, core::unit::Modal), "MODAL DECAY (per hit only) set to SMOOTH still plays, per hit");
+    // (the demo's hat is played by Fireflies too)
+    ok(play(moverOn(MSRC_VALUE, 0, 1000, MFOL_PER_HIT), core::unit::Metal, true) !=
+           play(Mover{}, core::unit::Metal, true),
+       "METAL DECAY from a world hit's value is heard");
+    ok(play(moverOn(MSRC_VEL, 0, 800), core::unit::Modal) != play(Mover{}, core::unit::Modal),
+       "MODAL DECAY (per hit only) set to SMOOTH still plays, per hit");
     for (core::UnitId e : {core::unit::Drum, core::unit::Prism, core::unit::Sampler}) {
         const std::vector<float> still = play(Mover{}, e);
-        for (uint8_t t : {(uint8_t)MTGT_PITCH, (uint8_t)MTGT_FILTER, (uint8_t)MTGT_LEVEL, (uint8_t)MTGT_PAN, (uint8_t)MTGT_SEND_A, (uint8_t)MTGT_SEND_B})
+        for (uint8_t t : {(uint8_t)MTGT_PITCH, (uint8_t)MTGT_FILTER, (uint8_t)MTGT_LEVEL, (uint8_t)MTGT_PAN,
+                          (uint8_t)MTGT_SEND_A, (uint8_t)MTGT_SEND_B})
             for (int rate : {96, -550}) {
                 const std::vector<float> w = play(wave(t, 700, rate), e);
                 if (w == still) printf("  engine %d target %d rate %d\n", (int)e, (int)t, rate);
@@ -108,10 +127,14 @@ void instrument() {
                 ok(w == play(wave(t, 700, rate), e), "the same each time");
             }
     }
-    // the lane's EQ and its RESO. RESO is the edge of FILTER, so it is heard where FILTER is turned; WIDTH where the lane's two sides differ
+    // the lane's EQ and its RESO. RESO is the edge of FILTER, so it is heard where FILTER is turned; WIDTH where the
+    // lane's two sides differ
     using engines::colour::FILTER;
     using engines::colour::PAN;
-    const auto turned = [](int16_t* c) { c[FILTER] = -300; c[PAN] = 500; };
+    const auto turned = [](int16_t* c) {
+        c[FILTER] = -300;
+        c[PAN] = 500;
+    };
     for (core::UnitId e : {core::unit::Drum, core::unit::Prism, core::unit::Sampler}) {
         const std::vector<float> still = play(Mover{}, e, false, turned);
         for (uint8_t t : {(uint8_t)MTGT_LOW_CUT, (uint8_t)MTGT_TILT, (uint8_t)MTGT_WIDTH, (uint8_t)MTGT_RESO}) {
@@ -125,7 +148,8 @@ void instrument() {
     ok(play(wave(MTGT_PITCH, 700), core::unit::String) == string, "STRING does not bend");
 }
 
-// The lane's own effects (#1240): a mover reaches the WET and every point of each, and follows its effect to another place.
+// The lane's own effects (#1240): a mover reaches the WET and every point of each, and follows its effect to another
+// place.
 std::vector<float> withSlots(const Mover& m, const fx::lane::Settings& slots) {
     static Project pj;
     makeDemo(pj);
@@ -157,7 +181,9 @@ fx::lane::Settings holding(core::UnitId effect, int record, int wet) {
 }
 // The first MODEL that has the value on its page: a value of COMB's alone does nothing in CHORUS
 int modelWith(const fx::lane::EffectDesc& d, int value) {
-    for (int m = 0; m < d.nModels; ++m) for (const uint8_t v : d.pages[m]) if (v == value) return m;
+    for (int m = 0; m < d.nModels; ++m)
+        for (const uint8_t v : d.pages[m])
+            if (v == value) return m;
     return 0;
 }
 void slots() {
@@ -170,21 +196,33 @@ void slots() {
             fx::lane::Settings as = on;
             const int model = k ? modelWith(d, d.points[k - 1].value) : 0;
             if (model) as.rec[record].v[fx::lane::MODEL] = (int16_t)model;
-            const bool dice = k && d.points[k - 1].value != fx::lane::kNoValue && !strcmp(d.params[d.points[k - 1].value].name, "LUCK");
-            if (dice) { as.rec[record].v[fx::lane::kOwn + 1] = 0; as.rec[record].v[d.points[k - 1].value] = 500; }   // a catch a beat and even odds, so that two seconds hold a throw the wave turns
-            const std::vector<float> alone = model || dice ? withSlots(Mover{}, as) : still, w = withSlots(wave(slotTarget(record, k), 700, dice ? 144 : 96), as);
-            if (k && d.points[k - 1].value == fx::lane::kNoValue) { ok(w == alone, "a point the effect lacks moves nothing"); continue; }
+            const bool dice = k && d.points[k - 1].value != fx::lane::kNoValue &&
+                !strcmp(d.params[d.points[k - 1].value].name, "LUCK");
+            // a catch a beat and even odds, so that two seconds hold a throw the wave turns
+            if (dice) {
+                as.rec[record].v[fx::lane::kOwn + 1] = 0;
+                as.rec[record].v[d.points[k - 1].value] = 500;
+            }
+            const std::vector<float> alone = model || dice ? withSlots(Mover{}, as) : still,
+                                     w = withSlots(wave(slotTarget(record, k), 700, dice ? 144 : 96), as);
+            if (k && d.points[k - 1].value == fx::lane::kNoValue) {
+                ok(w == alone, "a point the effect lacks moves nothing");
+                continue;
+            }
             if (w == alone) printf("  %s point %d\n", d.name, k);
             ok(w != alone, "a wave reaches a lane effect");
         }
         ok(withSlots(wave(slotTarget(record, 0), 700), shut) != dry, "a wave opens a WET that stands at 0");
-        ok(withSlots(wave(slotTarget((record + 1) % cap::kLaneFx, 0), 700), on) == still, "one on an empty place moves nothing");
+        ok(withSlots(wave(slotTarget((record + 1) % cap::kLaneFx, 0), 700), on) == still,
+           "one on an empty place moves nothing");
         fx::lane::Settings other = on;
         other.swap(0, 2);
-        ok(withSlots(wave(slotTarget(record, 0), 700), other) != withSlots(Mover{}, other), "in another place the effect keeps its mover");
+        ok(withSlots(wave(slotTarget(record, 0), 700), other) != withSlots(Mover{}, other),
+           "in another place the effect keeps its mover");
     }
     const core::UnitId later = 60000;
-    ok(withSlots(wave(slotTarget(0, 0), 700), holding(later, 0, 500)) == withSlots(Mover{}, holding(later, 0, 500)), "an effect this build lacks: still, and kept");
+    ok(withSlots(wave(slotTarget(0, 0), 700), holding(later, 0, 500)) == withSlots(Mover{}, holding(later, 0, 500)),
+       "an effect this build lacks: still, and kept");
 
     static Project pj;
     makeProject(pj, engines::paramsOf);
@@ -196,7 +234,8 @@ void slots() {
     putLaneEffect(pj, 2, 1, holding(core::unit::LaneChorus, 1, 900).rec[1]);
     ok(m[0].source != MSRC_OFF, "another value of the same effect keeps its mover");
     putLaneEffect(pj, 2, 1, holding(core::unit::LaneDelay, 1, 500).rec[1]);
-    ok(m[0].source == MSRC_OFF && m[1].source != MSRC_OFF && m[2].source != MSRC_OFF, "another effect takes its movers away, and no others");
+    ok(m[0].source == MSRC_OFF && m[1].source != MSRC_OFF && m[2].source != MSRC_OFF,
+       "another effect takes its movers away, and no others");
     ok(opensSlots(m) == 1, "the first record's WET is opened");
     ok(!ofSound(m[1]) && ofSound(m[2]), "a mover on the lane's effect stays with the lane when its sound changes");
 }
@@ -211,7 +250,8 @@ void counted() {
     ok(!(none & cost::kFxReverb) && (fxMaskOf(pj, 0) & cost::kFxReverb), "a send that a mover alone moves is counted");
 }
 
-// Two held notes struck apart under a mover that runs from each note: together they sound as each does with the lane to itself.
+// Two held notes struck apart under a mover that runs from each note: together they sound as each does with the lane to
+// itself.
 struct Pad {
     audio::VoicePool pool;
     audio::EngineLanes lanes;
@@ -229,7 +269,8 @@ struct Pad {
         lanes.bind(0, core::unit::Prism, params, colour, 4, 1);
         lanes.setGain(0, 1.0f);
         for (int i = 0; i < 2; ++i) {   // a vibrato, and the engine's first point
-            m[i] = moverOn(moverWave(i ? audio::Wave::Triangle : audio::Wave::Sine), i ? (uint8_t)0 : (uint8_t)MTGT_PITCH, 600);
+            m[i] = moverOn(moverWave(i ? audio::Wave::Triangle : audio::Wave::Sine),
+                           i ? (uint8_t)0 : (uint8_t)MTGT_PITCH, 600);
             m[i].start = (uint8_t)audio::WaveStart::EachNote;
             m[i].rate = -300;
         }
@@ -259,7 +300,9 @@ struct Pad {
             host.begin(0, *lanes.noteMove(0, audio::EngineLanes::slotOf(lanes.start(0, ev))));
         }
         for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.0f;
-        for (int i = 0; i < kBlock; i += audio::EngineLanes::kSeg) lanes.render(0, l + i, r + i, audio::EngineLanes::kSeg);   // (the longest it takes)
+        // (the longest it takes)
+        for (int i = 0; i < kBlock; i += audio::EngineLanes::kSeg)
+            lanes.render(0, l + i, r + i, audio::EngineLanes::kSeg);
     }
 };
 void eachNote() {
@@ -272,14 +315,18 @@ void eachNote() {
         one.block(k == 0 ? 48 : -1, l[1], r[1]);
         two.block(k == 130 ? 55 : -1, l[2], r[2]);
         parted |= both.parted;
-        for (int i = 0; i < kBlock; ++i) { const double w = l[1][i] + l[2][i]; off += (l[0][i] - w) * (l[0][i] - w); all += w * w; }
+        for (int i = 0; i < kBlock; ++i) {
+            const double w = l[1][i] + l[2][i];
+            off += (l[0][i] - w) * (l[0][i] - w);
+            all += w * w;
+        }
     }
     ok(parted && !one.parted, "two notes struck apart are rendered apart, one alone is not");
     printf("  each note: %.1f dB off the two alone\n", 10.0 * log10(off / all + 1e-12));
     ok(all > 0 && off < all * 1e-5, "and each sounds as it does alone");
 }
 
-}  // namespace
+}   // namespace
 
 int main() {
     counted();

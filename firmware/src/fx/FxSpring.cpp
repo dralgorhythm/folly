@@ -7,7 +7,7 @@ namespace fx {
 
 static const float kLenMs[] = {37.2f, 43.8f};   // the springs' transit at SIZE 50: unequal, so the sides decorrelate
 static const float kPreMaxMs = 200.0f;
-static const float kDampMaxHz = 4000.0f;        // under the chain's first mirror image: DAMP above it changes nothing
+static const float kDampMaxHz = 4000.0f;   // under the chain's first mirror image: DAMP above it changes nothing
 static const float kInGain = 0.5f, kOutGain = 1.76f;   // level-matched to the HALL
 
 static float onePole(float hz, float sr) { return 1.0f - expf(-6.2831853f * hz / sr); }
@@ -25,7 +25,8 @@ DBOY_COLD void FxSpring::prepare(float sr) {
     reset();
 }
 
-DBOY_COLD void FxSpring::set(float size01, float decaySec, float dampHz, float preMs, float, float lowCutHz, float character01) {
+DBOY_COLD void FxSpring::set(float size01, float decaySec, float dampHz, float preMs, float, float lowCutHz,
+                             float character01) {
     size01_ = size01;
     freeze_ = decaySec <= 0.0f;
     decay_ = decaySec < 0.1f ? 0.1f : decaySec;   // 0 would divide by zero in voice()
@@ -33,7 +34,8 @@ DBOY_COLD void FxSpring::set(float size01, float decaySec, float dampHz, float p
     preLen_ = (int)(pm * 0.001f * sr_) + 1;
     kLp_ = freeze_ ? 1.0f : onePole(dampHz < kDampMaxHz ? dampHz : kDampMaxHz, sr_);
     kHp_ = onePole(lowCutHz, sr_);
-    a_ = -(0.45f + 0.3f * character01);   // TENSION: negative, so the lows are held back (a falling chirp); 0.45 loose, 0.75 tight
+    // TENSION: negative, so the lows are held back (a falling chirp); 0.45 loose, 0.75 tight
+    a_ = -(0.45f + 0.3f * character01);
     voice();
 }
 
@@ -61,7 +63,8 @@ void FxSpring::glide(int n) {
         const float* const line = spring_[k];
         for (int i = 0; i < n; ++i) {
             const int pos = fadePos_ + i;
-            const float g = pos < kFade ? (float)pos * (1.0f / kFade) : 1.0f;   // not equal power: a straight fade can never add energy to the loop
+            // not equal power: a straight fade can never add energy to the loop
+            const float g = pos < kFade ? (float)pos * (1.0f / kFade) : 1.0f;
             const float x = line[(wSpring_ + i - from_[k]) & sMask];
             far_[k][(wSpring_ + i) & farMask] = x + g * (line[(wSpring_ + i - len_[k]) & sMask] - x);
         }
@@ -80,7 +83,10 @@ void FxSpring::process(const float* in, float* outL, float* outR, int n, float s
         if (!fading_ || fadePos_ >= kFade) {
             fading_ = gliding_ = len_[0] != tgt_[0] || len_[1] != tgt_[1];
             if (!gliding_) break;
-            for (int k = 0; k < kSprings; ++k) { from_[k] = len_[k]; len_[k] = tgt_[k]; }
+            for (int k = 0; k < kSprings; ++k) {
+                from_[k] = len_[k];
+                len_[k] = tgt_[k];
+            }
             fadePos_ = 0;
         }
         const int m = n < kFarLine ? n : kFarLine;   // all of it is in the line: a spring is never this short
@@ -95,7 +101,8 @@ void FxSpring::process(const float* in, float* outL, float* outR, int n, float s
 }
 
 // e0, e1: where each far end is read, l0 and l1 back from the write head
-void FxSpring::run(const float* in, float* outL, float* outR, int n, float inGain, const float* e0, const float* e1, int l0, int l1, int eMask) {
+void FxSpring::run(const float* in, float* outL, float* outR, int n, float inGain, const float* e0, const float* e1,
+                   int l0, int l1, int eMask) {
     constexpr int preMask = kPreLine - 1, sMask = kSpringLine - 1, apMask = kApLine - 1;
     float* const pre = pre_;
     float* const s0 = spring_[0];
@@ -167,4 +174,4 @@ void FxSpring::reset() {
     clearSome((int)lines_.size());
 }
 
-}  // namespace fx
+}   // namespace fx

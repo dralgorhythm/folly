@@ -1,4 +1,5 @@
-// The role table (app/Roles.h) against the committed list (tests/core/ids/roles.ids): the phrase KINDs, AUTO, and a role for every preset category
+// The role table (app/Roles.h) against the committed list (tests/core/ids/roles.ids): the phrase KINDs, AUTO, and a
+// role for every preset category
 #include <stdio.h>
 #include <string.h>
 
@@ -14,7 +15,10 @@ using namespace app;
 static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& m) {
     ++checks;
-    if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
+    if (!c) {
+        ++fails;
+        printf("FAIL %s\n", m.c_str());
+    }
 }
 
 int main() {
@@ -25,12 +29,14 @@ int main() {
 
     for (int i = 0; i < kRoleCount; ++i) {
         ok(strlen(kRoles[i].name) <= 8, std::string(kRoles[i].name) + ": name over 8 characters");
-        for (int j = i + 1; j < kRoleCount; ++j) ok(strcmp(kRoles[i].name, kRoles[j].name) != 0, std::string("two rows named ") + kRoles[i].name);
+        for (int j = i + 1; j < kRoleCount; ++j)
+            ok(strcmp(kRoles[i].name, kRoles[j].name) != 0, std::string("two rows named ") + kRoles[i].name);
         const Role k = kRoles[i].phraseKind;
         ok(k == Role::None || isPhraseKind((uint8_t)k), std::string(kRoles[i].name) + ": phraseKind is not a KIND");
     }
 
-    const Role kinds[] = {Role::Kick, Role::Snare, Role::Hat, Role::Perc, Role::Bass, Role::Arp, Role::Lead, Role::Chord};
+    const Role kinds[] = {Role::Kick, Role::Snare, Role::Hat,  Role::Perc,
+                          Role::Bass, Role::Arp,   Role::Lead, Role::Chord};
     int nKinds = 0;
     for (int i = 0; i < kRoleCount; ++i) nKinds += isPhraseKind((uint8_t)i);
     ok(nKinds == (int)(sizeof(kinds) / sizeof(kinds[0])), "eight phrase KINDs");
@@ -44,10 +50,13 @@ int main() {
     ok(roleDesc(200).id == Role::None, "an unknown stored value reads as NONE");
 
     // category 0 is ALL
-    ok(roleOfPresetCat(0) == Role::None && roleOfPresetCat(kPresetCatCount) == Role::None && roleOfPresetCat(-1) == Role::None, "ALL / unknown -> NONE");
+    ok(roleOfPresetCat(0) == Role::None && roleOfPresetCat(kPresetCatCount) == Role::None &&
+           roleOfPresetCat(-1) == Role::None,
+       "ALL / unknown -> NONE");
     for (int c = 1; c < kPresetCatCount; ++c)
         ok(isSoundRole((uint8_t)roleOfPresetCat(c)), "preset category " + std::to_string(c) + " has no sound role");
-    ok(roleOfPresetCat(1) == Role::Bass && roleOfPresetCat(8) == Role::Perc && roleOfPresetCat(10) == Role::Pad, "BASS, FX, TEXTURE map");
+    ok(roleOfPresetCat(1) == Role::Bass && roleOfPresetCat(8) == Role::Perc && roleOfPresetCat(10) == Role::Pad,
+       "BASS, FX, TEXTURE map");
 
     printf("roles: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

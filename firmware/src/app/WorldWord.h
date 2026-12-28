@@ -1,4 +1,5 @@
-// "FIRE FLY 1" is FIREFLIES' first channel. The screen never shows which place (A to D) a World sits in. One World in the Ground needs no word.
+// "FIRE FLY 1" is FIREFLIES' first channel. The screen never shows which place (A to D) a World sits in. One World in
+// the Ground needs no word.
 #pragma once
 #include <string.h>
 
@@ -18,7 +19,8 @@ inline Str<8> worldWord(const Ground& g, int slot) {
     Str<8> out;
     const char* const name = worldNameAt(g, slot);
     bool twice = false;
-    for (int s = 0; s < cap::kWorldSlots; ++s) twice = twice || (s != slot && *name && !strcmp(worldNameAt(g, s), name));
+    for (int s = 0; s < cap::kWorldSlots; ++s)
+        twice = twice || (s != slot && *name && !strcmp(worldNameAt(g, s), name));
     char letters[kLetters + 1] = {};
     strncpy(letters, name, (size_t)(kLetters - twice));
     out.upper(letters);
@@ -31,4 +33,4 @@ inline bool manyWorlds(const Ground& g) {
     return n > 1;
 }
 
-}  // namespace app
+}   // namespace app

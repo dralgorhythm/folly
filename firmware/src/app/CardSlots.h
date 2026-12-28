@@ -3,12 +3,14 @@
 
 #include "app/roles/CardStore.h"
 
-// The SD card's project slots as last read; the PROJECT screen draws from this, never from the card. All at once held the keys up to half a second, so the main loop reads one a pass (readOne()); an earlier query reads what it needs.
-// Ui must call refresh(i) after a save, an undo or a delete, and readAgain() when the card may have changed outside it. Main loop only.
+// The SD card's project slots as last read; the PROJECT screen draws from this, never from the card. All at once held
+// the keys up to half a second, so the main loop reads one a pass (readOne()); an earlier query reads what it needs. Ui
+// must call refresh(i) after a save, an undo or a delete, and readAgain() when the card may have changed outside it.
+// Main loop only.
 namespace app {
 
 class CardSlots {
-public:
+   public:
     explicit CardSlots(CardStore& card) : card_(card) {}
 
     // After a change to slot i.
@@ -38,7 +40,8 @@ public:
         while (i < kCardSlots && (has_[i] || info_[i].other)) ++i;
         return i;
     }
-    // `song` is on its way to that empty slot (CardStore::keepLeft) and is of that tape from now on; refresh(i) says whether it got there.
+    // `song` is on its way to that empty slot (CardStore::keepLeft) and is of that tape from now on; refresh(i) says
+    // whether it got there.
     void takes(int i, const Project& song) {
         coming_ = (int8_t)i;
         ++other_[i];
@@ -83,16 +86,20 @@ public:
         return true;
     }
 
-    void ensureRead() { while (readOne()) {} }
+    void ensureRead() {
+        while (readOne()) {}
+    }
 
     // The player's first song, or the first new song when none is saved.
     int first() {
         ensureRead();
-        for (int i = 0; i < kCardSlots; ++i) if (has_[i]) return i;
+        for (int i = 0; i < kCardSlots; ++i)
+            if (has_[i]) return i;
         return kNewRow;
     }
 
-    // Reads only that slot. If the card does not answer, the slot stays as it was, or the song in memory would lose its slot; the caller's readAgain() follows when the card returns.
+    // Reads only that slot. If the card does not answer, the slot stays as it was, or the song in memory would lose its
+    // slot; the caller's readAgain() follows when the card returns.
     bool has(int i) {
         if (toLook_ >> i & 1) {
             SlotInfo now = info_[i];
@@ -103,12 +110,15 @@ public:
         return has_[i];
     }
 
-private:
+   private:
     bool ask(int i, SlotInfo& out) {
         out.unread = false;
         return card_.slotInfo(i, out);
     }
-    void dumb(int i) { info_[i].unread = true; toLook_ &= ~(1u << i); }
+    void dumb(int i) {
+        info_[i].unread = true;
+        toLook_ &= ~(1u << i);
+    }
     void holds(int i, bool has, const SlotInfo& now) {
         if (has && info_[i].save && now.save != info_[i].save) ++other_[i];
         has_[i] = has;
@@ -127,7 +137,8 @@ private:
     bool has_[kCardSlots] = {};
     uint8_t other_[kCardSlots] = {};
     int8_t coming_ = -1;   // takes(); -1: none
-    uint32_t toLook_ = kAll, toRead_ = kAll;   // a bit a slot: not looked at yet; whether it was left with changes not known yet
+    // a bit a slot: not looked at yet; whether it was left with changes not known yet
+    uint32_t toLook_ = kAll, toRead_ = kAll;
 };
 
 }   // namespace app

@@ -9,7 +9,8 @@ namespace {
 using namespace splash;
 
 constexpr uint32_t kPondC = 0x0F1724;   // the scenery's water (tools/art/splash.py P["POND"])
-constexpr uint32_t kMoonLit = 0xE8DEC6, kMoonDark = 0x242B40, kMoonRim = 0x343C56, kCrater = 0xCFC5AD, kGlade = 0xC9C0A8;
+constexpr uint32_t kMoonLit = 0xE8DEC6, kMoonDark = 0x242B40, kMoonRim = 0x343C56, kCrater = 0xCFC5AD,
+                   kGlade = 0xC9C0A8;
 constexpr uint32_t kShadow = 0x0B0D11, kRim = 0x6E675C, kRimLit = 0xB7AE9A, kFace = 0x1E1C1F, kUnlit = 0x37343A;
 constexpr int kMoonX = 282, kMoonY = 24, kMoonR = 9;
 
@@ -41,8 +42,13 @@ void disc(Canvas& cv, int cx, int cy, int r, uint32_t c, int alpha) {
 }
 
 // The water on art row y, [l, r); none: they are equal.
-struct Water { int l, r; };
-Water waterAt(int y) { const Span& s = kPond[y - kWaterY]; return {s.l, kWidth / kArt - s.in}; }
+struct Water {
+    int l, r;
+};
+Water waterAt(int y) {
+    const Span& s = kPond[y - kWaterY];
+    return {s.l, kWidth / kArt - s.in};
+}
 
 // Returns the lit fraction, 0..256.
 int drawMoon(Canvas& cv, uint8_t phase) {
@@ -98,23 +104,36 @@ void runs(EmblemRow row, F f) {
     }
 }
 
-// For the reflection: r = -1..kStone (the cast shadow rings it), at art row y shifted by dx, kept inside [l, rgt), each colour passed through `tint`.
+// For the reflection: r = -1..kStone (the cast shadow rings it), at art row y shifted by dx, kept inside [l, rgt), each
+// colour passed through `tint`.
 template <typename Tint>
 void stoneRow(Canvas& cv, const Stone& st, bool on, int r, int y, int dx, int l, int rgt, Tint tint) {
     auto put = [&](int x, int w, uint32_t c) {
         x += dx;
-        if (x < l) { w -= l - x; x = l; }
+        if (x < l) {
+            w -= l - x;
+            x = l;
+        }
         if (x + w > rgt) w = rgt - x;
         cell(cv, x, y, w, 1, tint(c));
     };
     const int x0 = st.x;
-    if (r < 0 || r >= kStone) { put(x0 - 1, kStone + 2, kShadow); return; }
+    if (r < 0 || r >= kStone) {
+        put(x0 - 1, kStone + 2, kShadow);
+        return;
+    }
     put(x0 - 1, 1, kShadow);
     put(x0 + kStone, 1, kShadow);
-    if (r == 0) { put(x0, kStone, kRimLit); return; }
+    if (r == 0) {
+        put(x0, kStone, kRimLit);
+        return;
+    }
     put(x0, 1, kRim);
     put(x0 + kStone - 1, 1, kRimLit);
-    if (r == kStone - 1) { put(x0 + 1, kStone - 2, kRim); return; }
+    if (r == kStone - 1) {
+        put(x0 + 1, kStone - 2, kRim);
+        return;
+    }
     put(x0 + 1, kStone - 2, kFace);
     const int er = r - 2;
     if (er < 0 || er >= kEmblem) return;
@@ -130,7 +149,8 @@ void drawStone(Canvas& cv, const Stone& st, bool on) {
     cell(cv, x0 + kStone - 1, y0, 1, kStone, kRimLit);
     cell(cv, x0 + 1, y0 + 1, kStone - 2, kStone - 2, kFace);
     for (int er = 0; er < kEmblem; ++er)
-        runs(st.rows[er], [&](int k, int n, int kind) { cell(cv, x0 + 2 + k, y0 + 2 + er, n, 1, emblemColour(st, on, kind)); });
+        runs(st.rows[er],
+             [&](int k, int n, int kind) { cell(cv, x0 + 2 + k, y0 + 2 + er, n, 1, emblemColour(st, on, kind)); });
 }
 
 void drawReflection(Canvas& cv, const Stone& st, bool on) {
@@ -139,7 +159,8 @@ void drawReflection(Canvas& cv, const Stone& st, bool on) {
         if (ry <= kWaterY || ry >= kRows || (ry - kWaterY) % 2) continue;
         const Water sp = waterAt(ry);
         if (sp.r <= sp.l) continue;
-        stoneRow(cv, st, on, r, ry, scenes::nearest(1.5f * sinf((float)ry / 2.6f)), sp.l, sp.r, [](uint32_t c) { return mix(c, kPondC, 128); });
+        stoneRow(cv, st, on, r, ry, scenes::nearest(1.5f * sinf((float)ry / 2.6f)), sp.l, sp.r,
+                 [](uint32_t c) { return mix(c, kPondC, 128); });
     }
 }
 
@@ -152,13 +173,14 @@ bool wordCell(int r, int k) { return r >= 0 && r < kWordRows && k >= 0 && k < kW
 
 void drawPlainGround(Canvas& cv) {
     cv.begin(kSky[0]);
-    for (int i = 1; i < (int)(sizeof kSky / sizeof kSky[0]); ++i) cell(cv, 0, kSkyTop + i * kSkyBand, kWidth / kArt, kBankY - kSkyTop - i * kSkyBand, kSky[i]);
+    for (int i = 1; i < (int)(sizeof kSky / sizeof kSky[0]); ++i)
+        cell(cv, 0, kSkyTop + i * kSkyBand, kWidth / kArt, kBankY - kSkyTop - i * kSkyBand, kSky[i]);
     cell(cv, 0, kBankY, kWidth / kArt, kRows - kBankY, kBank);
 }
 
 const Backdrop* gScenery = nullptr;
 
-}  // namespace
+}   // namespace
 
 namespace splash {
 // Lit as the scenery lights it, from above and the moon's side.
@@ -166,7 +188,10 @@ void drawWord(Canvas& cv, int left, int top, int s) {
     for (int pass = 0; pass < 2; ++pass)
         for (int r = 0; r < kWordRows; ++r)
             for (int k = 0; k < kWord.cols;) {
-                if (!wordCell(r, k)) { ++k; continue; }
+                if (!wordCell(r, k)) {
+                    ++k;
+                    continue;
+                }
                 int n = 1;
                 while (wordCell(r, k + n)) ++n;
                 const int x = left + k * s, y = top + r * s;
@@ -183,7 +208,7 @@ void drawWord(Canvas& cv, int left, int top, int s) {
             if (!wordCell(r - 1, k)) cell(cv, x, y, s, 1, kStoneLit);
         }
 }
-}  // namespace splash
+}   // namespace splash
 
 void setSplashScenery(const Backdrop* scenery) { gScenery = scenery; }
 
@@ -194,10 +219,11 @@ void drawSplash(Canvas& cv, const SplashState& s) {
     if (gScenery) drawGlade(cv, frac);
     else drawWord(cv, kWord.x, kWord.y, kWord.scale);
     bool on[kStoneCount] = {};
-    for (int i = 0; i < s.lit && i < kStoneCount; ++i) on[i & 1 ? kStoneCount - 1 - i / 2 : i / 2] = true;   // from both feet: the top two close the arch
+    // from both feet: the top two close the arch
+    for (int i = 0; i < s.lit && i < kStoneCount; ++i) on[i & 1 ? kStoneCount - 1 - i / 2 : i / 2] = true;
     if (gScenery)
         for (int i = 0; i < kStoneCount; ++i) drawReflection(cv, kStones[i], on[i]);
     for (int i = 0; i < kStoneCount; ++i) drawStone(cv, kStones[i], on[i]);
 }
 
-}  // namespace gfx
+}   // namespace gfx

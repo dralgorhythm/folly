@@ -53,7 +53,8 @@ Patch synth(fp::Id id, int priority) {
 }
 Patch drums() { return patch(core::unit::Sampler, 3); }
 
-int8_t gLaneSound[cap::kLanes];   // the fp::Id each lane was last put (-1: a sampler): a builder must put before it locks
+// the fp::Id each lane was last put (-1: a sampler): a builder must put before it locks
+int8_t gLaneSound[cap::kLanes];
 
 // `voices` from the pool; `level`: COLOUR LEVEL, 0.1 dB, plus a synth's trim. The lane keeps its MIDI channel and note.
 void put(Project& pj, int lane, const Patch& p, int voices, int level) {
@@ -65,7 +66,8 @@ void put(Project& pj, int lane, const Patch& p, int voices, int level) {
     wire(so, as);
     so.voices = (uint8_t)voices;
     so.colour[col::LEVEL] = (int16_t)level;
-    for (int e = 0; e < kSendsUsed; ++e) setSend(pj, lane, e, p.send[e]);   // DELAY and REVERB into COLOUR, the chorus its own column
+    // DELAY and REVERB into COLOUR, the chorus its own column
+    for (int e = 0; e < kSendsUsed; ++e) setSend(pj, lane, e, p.send[e]);
     memcpy(pj.fx.amp[lane], p.amp, sizeof p.amp);
 }
 void put(Project& pj, std::initializer_list<int> lanes, const Patch& p, int voices, int level) {
@@ -89,7 +91,8 @@ void gate(Ground& g, int lane, int gate) {
 }
 void drumLane(Ground& g, int lane) { gate(g, lane, 127); }
 
-// x a hit, X an accent, o a quiet one, . nothing; the string's length is the lane's. `notes`: one per hit, semitones over ROOT, which must be set before; none: the lane's resting position.
+// x a hit, X an accent, o a quiet one, . nothing; the string's length is the lane's. `notes`: one per hit, semitones
+// over ROOT, which must be set before; none: the lane's resting position.
 void rhythm(const Project& pj, Ground& g, int lane, const char* hits, const int8_t* notes = nullptr) {
     LaneHead& h = g.lanes[lane];
     h.len = (uint8_t)strlen(hits);
@@ -116,10 +119,13 @@ void fitBars(Ground& g) {
     g.bars = (uint8_t)((len + cap::kStepsPerBar - 1) / cap::kStepsPerBar);
 }
 
-// Locks by the value's key: a sampler's by page and slot, a send (0..127) as COLOUR's, a step's chord; a synth's as the CATHODE value, which synthLock() maps to PRISM's.
+// Locks by the value's key: a sampler's by page and slot, a send (0..127) as COLOUR's, a step's chord; a synth's as the
+// CATHODE value, which synthLock() maps to PRISM's.
 int cat(int page, int slot) { return page * kParamsPerPage + slot; }
 int smp(int page, int slot) { return lanePageIndex(page) * kParamsPerPage + slot; }
-void lock(Ground& g, int lane, int step, int key, int value) { setLock(g, stepPos(lane, step), (uint8_t)key, (int16_t)value); }
+void lock(Ground& g, int lane, int step, int key, int value) {
+    setLock(g, stepPos(lane, step), (uint8_t)key, (int16_t)value);
+}
 void synthLock(Ground& g, int lane, int step, int key, int value) {
     if (key == cat(PG_AMP, 6)) {   // CATHODE's AMP PAN (0..127, 64 the middle)
         const int pan = (value - 64) * 1000 / 63;
@@ -128,7 +134,10 @@ void synthLock(Ground& g, int lane, int step, int key, int value) {
     }
     bool found = false;
     for (const fp::LockMap& m : fp::kLocks)   // a value with no row has no counterpart on PRISM: the lock goes
-        if (m.sound == gLaneSound[lane] && m.cathodeKey == key && m.cathodeValue == value) { lock(g, lane, step, m.prismKey, m.prismValue); found = true; }
+        if (m.sound == gLaneSound[lane] && m.cathodeKey == key && m.cathodeValue == value) {
+            lock(g, lane, step, m.prismKey, m.prismValue);
+            found = true;
+        }
     if (found) return;
     // The stress scene has no rows: the nearest of any sound, as its locks are for cost.
     const fp::LockMap* near = nullptr;
@@ -143,14 +152,52 @@ void chord(Ground& g, int lane, int step, int type) { lock(g, lane, step, lockKe
 
 // ---- the default kit and four seed rhythms (DEMO; NEW empties them)
 // Lanes 1-3 play sound A, 4-7 sound B, 8-10 the drums. Grounds 5-16 have the first one's heads and no hits.
-struct Seed { uint8_t root, len, hits, rot, gate; };
+struct Seed {
+    uint8_t root, len, hits, rot, gate;
+};
 constexpr int kOldSteps = 32;
 // Of the drum lanes' rows only the root is read.
 const Seed kSeeds[4][cap::kLanes] = {
-    {{36, 16, 4, 0, 18}, {43, 16, 3, 2, 14}, {39, 16, 5, 1, 12}, {72, 16, 7, 0, 10}, {75, 12, 5, 0, 10}, {79, 16, 3, 5, 14}, {82, 11, 4, 0, 10}, {60, 0, 0, 0, 0}, {67, 0, 0, 0, 0}, {63, 0, 0, 0, 0}},
-    {{36, 16, 5, 0, 16}, {34, 16, 2, 0, 20}, {41, 14, 3, 1, 12}, {70, 16, 9, 0, 8}, {74, 16, 5, 3, 8}, {77, 12, 4, 0, 10}, {81, 16, 2, 0, 12}, {58, 0, 0, 0, 0}, {65, 0, 0, 0, 0}, {62, 0, 0, 0, 0}},
-    {{38, 16, 3, 0, 16}, {45, 8, 3, 0, 12}, {41, 16, 7, 0, 10}, {69, 16, 6, 2, 10}, {72, 16, 4, 0, 12}, {76, 9, 3, 0, 10}, {79, 16, 5, 1, 8}, {57, 0, 0, 0, 0}, {64, 0, 0, 0, 0}, {60, 0, 0, 0, 0}},
-    {{36, 16, 8, 0, 8}, {36, 16, 3, 4, 8}, {48, 16, 5, 0, 8}, {84, 16, 11, 0, 4}, {79, 16, 6, 2, 4}, {91, 16, 4, 0, 4}, {72, 16, 8, 3, 6}, {60, 0, 0, 0, 0}, {60, 0, 0, 0, 0}, {60, 0, 0, 0, 0}},
+    {{36, 16, 4, 0, 18},
+     {43, 16, 3, 2, 14},
+     {39, 16, 5, 1, 12},
+     {72, 16, 7, 0, 10},
+     {75, 12, 5, 0, 10},
+     {79, 16, 3, 5, 14},
+     {82, 11, 4, 0, 10},
+     {60, 0, 0, 0, 0},
+     {67, 0, 0, 0, 0},
+     {63, 0, 0, 0, 0}},
+    {{36, 16, 5, 0, 16},
+     {34, 16, 2, 0, 20},
+     {41, 14, 3, 1, 12},
+     {70, 16, 9, 0, 8},
+     {74, 16, 5, 3, 8},
+     {77, 12, 4, 0, 10},
+     {81, 16, 2, 0, 12},
+     {58, 0, 0, 0, 0},
+     {65, 0, 0, 0, 0},
+     {62, 0, 0, 0, 0}},
+    {{38, 16, 3, 0, 16},
+     {45, 8, 3, 0, 12},
+     {41, 16, 7, 0, 10},
+     {69, 16, 6, 2, 10},
+     {72, 16, 4, 0, 12},
+     {76, 9, 3, 0, 10},
+     {79, 16, 5, 1, 8},
+     {57, 0, 0, 0, 0},
+     {64, 0, 0, 0, 0},
+     {60, 0, 0, 0, 0}},
+    {{36, 16, 8, 0, 8},
+     {36, 16, 3, 4, 8},
+     {48, 16, 5, 0, 8},
+     {84, 16, 11, 0, 4},
+     {79, 16, 6, 2, 4},
+     {91, 16, 4, 0, 4},
+     {72, 16, 8, 3, 6},
+     {60, 0, 0, 0, 0},
+     {60, 0, 0, 0, 0},
+     {60, 0, 0, 0, 0}},
 };
 constexpr int kFirstDrum = 7, kDrumLanes = cap::kLanes - kFirstDrum;
 const int kDrumSample[kDrumLanes] = {KICK_808, SNARE, HAT_CLOSED}, kDrumRot[kDrumLanes] = {0, 4, 0};
@@ -162,7 +209,8 @@ void defaultKit(Project& pj) {
     put(pj, {3, 4, 5, 6}, synth(fp::NEW_L4, 1), 1, kDb100);
     Patch d = drums();
     put(pj, {7, 8, 9}, d, 2, kDb100);
-    for (int j = 0; j < kDrumLanes; ++j) sampled(pj, 7 + j, kDrumSample[j], pages(d.s)[lanePageIndex(PG_SMP)][7], kDrumSample[j] == HAT_CLOSED);
+    for (int j = 0; j < kDrumLanes; ++j)
+        sampled(pj, 7 + j, kDrumSample[j], pages(d.s)[lanePageIndex(PG_SMP)][7], kDrumSample[j] == HAT_CLOSED);
 }
 
 void defaultGrounds(Project& pj, bool hits) {
@@ -202,23 +250,29 @@ void bootProject(Project& pj, bool hits) {
 // The hats and percussion are Euclid lanes, so FILL has something to lift. DemoSet.cpp starts from its sounds.
 enum { OPEN, BUILD, PEAK, BREAK };
 
-void demoBass(const Project& pj, Ground& g, int lane, bool open) {      // i, i, VI, VII over two bars
+void demoBass(const Project& pj, Ground& g, int lane, bool open) {   // i, i, VI, VII over two bars
     static const int8_t kNotes[] = {0, 0, 12, 0, 0, 12, -4, -4, 8, -2, -2, 10};
     g.lanes[lane].root = 33;
     gate(g, lane, 12);
     rhythm(pj, g, lane, "x..x..x.x..x..x.x..x..x.x..x..x.");
     int k = 0;
-    for (int i = 0; i < g.lanes[lane].len; ++i) if (stepOn(stepAt(g, lane, i))) setStepNotch(pj, g, lane, i, kNotes[(k++) % 12]);
-    for (int i = 0; i < g.lanes[lane].len; i += 4) synthLock(g, lane, i, cat(PG_FLT1, 1), (open ? 60 : 40) + (i % 16) * (open ? 3 : 1));
+    for (int i = 0; i < g.lanes[lane].len; ++i)
+        if (stepOn(stepAt(g, lane, i))) setStepNotch(pj, g, lane, i, kNotes[(k++) % 12]);
+    for (int i = 0; i < g.lanes[lane].len; i += 4)
+        synthLock(g, lane, i, cat(PG_FLT1, 1), (open ? 60 : 40) + (i % 16) * (open ? 3 : 1));
 }
 
 void demoStab(const Project& pj, Ground& g, int lane, bool longTail) {
     g.lanes[lane].root = 57;
     gate(g, lane, longTail ? 90 : 10);
     rhythm(pj, g, lane, longTail ? "x..............................." : "......x.........x.....x.........");
-    for (int i = 0; i < g.lanes[lane].len; ++i) if (stepOn(stepAt(g, lane, i))) chord(g, lane, i, kChordMin);
-    if (longTail) { send(g, lane, 0, REVERB, 100); return; }
-    setStepNotch(pj, g, lane, 16, -4);                   // the second bar's chord moves with the bass
+    for (int i = 0; i < g.lanes[lane].len; ++i)
+        if (stepOn(stepAt(g, lane, i))) chord(g, lane, i, kChordMin);
+    if (longTail) {
+        send(g, lane, 0, REVERB, 100);
+        return;
+    }
+    setStepNotch(pj, g, lane, 16, -4);   // the second bar's chord moves with the bass
     setStepNotch(pj, g, lane, 22, -2);
     send(g, lane, 22, DELAY, 90);
 }
@@ -234,7 +288,7 @@ void demoV0(Project& pj) {
         Patch stab = synth(fp::DEMO_V0_L4, 1);
         stab.send[DELAY] = 30;
         stab.send[REVERB] = 40;
-        put(pj, {3, 5, 6}, stab, 1, -105);     // lane 4 plays it; 6 and 7 hold silent copies
+        put(pj, {3, 5, 6}, stab, 1, -105);   // lane 4 plays it; 6 and 7 hold silent copies
     }
     {
         Patch kit = drums();
@@ -247,7 +301,7 @@ void demoV0(Project& pj) {
     sampled(pj, 7, KICK_PUNCH, 120);
     sampled(pj, 8, CLAP, 96);
     sampled(pj, 9, HAT_CLOSED, 86, true);
-    pj.fx.delay[1] = 92;             // a dotted eighth
+    pj.fx.delay[1] = 92;   // a dotted eighth
     pj.fx.delay[2] = 58;
 
     for (int i = OPEN; i <= BREAK; ++i) {
@@ -258,7 +312,11 @@ void demoV0(Project& pj) {
         send(g, 8, 12, REVERB, 60);
 
         euclid(g, 9, 16, i == BREAK ? 3 : i == OPEN ? 4 : 6, 2);
-        if (i == PEAK) for (const int k : {6, 14}) { lock(g, 9, k, smp(PG_SMP, 0), HAT_OPEN); lock(g, 9, k, smp(PG_SMP, 7), 84); }
+        if (i == PEAK)
+            for (const int k : {6, 14}) {
+                lock(g, 9, k, smp(PG_SMP, 0), HAT_OPEN);
+                lock(g, 9, k, smp(PG_SMP, 7), 84);
+            }
 
         euclid(g, 1, 16, i == OPEN ? 0 : 5, 3);
         euclid(g, 2, 16, i == PEAK ? 7 : 0, 1);
@@ -267,14 +325,14 @@ void demoV0(Project& pj) {
         if (i == BREAK) rhythm(pj, g, 4, "x...............");
 
         if (i != BREAK) demoBass(pj, g, 0, i == PEAK);
-        else g.lanes[0].len = 32;    // the Ground keeps its two bars with the bass out
+        else g.lanes[0].len = 32;   // the Ground keeps its two bars with the bass out
         if (i != OPEN) demoStab(pj, g, 3, i == BREAK);
         fitBars(g);
     }
     refreshIdle(pj);
 }
 
-}  // namespace
+}   // namespace
 
 void makeDefaultProject(Project& pj) { bootProject(pj, true); }
 
@@ -283,7 +341,8 @@ void makeNewProject(Project& pj) {
     strcpy(pj.name, "NEW PROJECT");
 }
 
-// The CPU stress scene (board/Session.h): every 16th at 140 BPM, half the steps locked, delay and reverb on every sound.
+// The CPU stress scene (board/Session.h): every 16th at 140 BPM, half the steps locked, delay and reverb on every
+// sound.
 constexpr int kStressSynths = 6, kStressDrums = cap::kLanes - kStressSynths;
 void makeStressProject(Project& pj) {
     makeNewProject(pj);
@@ -302,15 +361,18 @@ void makeStressProject(Project& pj) {
     kit.send[REVERB] = 40;
     put(pj, {6, 7, 8, 9}, kit, 1, kDb100);
     static const int kDrums[kStressDrums] = {KICK_808, SNARE, HAT_CLOSED, CONGA};
-    for (int j = 0; j < kStressDrums; ++j) sampled(pj, 6 + j, kDrums[j], 100, j == 3);   // lane 10 keeps the boot kit's choke group
+    // lane 10 keeps the boot kit's choke group
+    for (int j = 0; j < kStressDrums; ++j) sampled(pj, 6 + j, kDrums[j], 100, j == 3);
     for (Ground& g : pj.grounds)
-        for (LaneHead& h : g.lanes) h.energy = ER_BOTH;   // the worst case: under FILL every lane rolls (Kernels seq.step.fill)
+        // the worst case: under FILL every lane rolls (Kernels seq.step.fill)
+        for (LaneHead& h : g.lanes) h.energy = ER_BOTH;
     Ground& g = pj.grounds[0];
     for (int i = 0; i < kStressSynths; ++i) {
         g.lanes[i].root = (uint8_t)(36 + i * 7);
         gate(g, i, 12);
         rhythm(pj, g, i, "xxxxxxxxxxxxxxxx", kNotes);
-        for (int k = 0; k < cap::kStepsPerBar; k += 2) synthLock(g, i, k, cat(PG_FLT1, 1), 40 + k * 5);   // each such note-on builds its own patch
+        // each such note-on builds its own patch
+        for (int k = 0; k < cap::kStepsPerBar; k += 2) synthLock(g, i, k, cat(PG_FLT1, 1), 40 + k * 5);
     }
     for (int j = 0; j < kStressDrums; ++j) {
         drumLane(g, 6 + j);
@@ -320,7 +382,8 @@ void makeStressProject(Project& pj) {
     refreshIdle(pj);
 }
 
-// The voice-count stress: the scene above asking for every voice of the pool (cap::kVoices); triads on every step steal sounding voices.
+// The voice-count stress: the scene above asking for every voice of the pool (cap::kVoices); triads on every step steal
+// sounding voices.
 constexpr int kVoiceStressVoices = 4, kVoiceStressChordLanes = 3, kHoldGate = 127;
 void makeVoiceStressProject(Project& pj) {
     makeStressProject(pj);
@@ -336,10 +399,15 @@ void makeVoiceStressProject(Project& pj) {
 }
 
 static_assert(kStarterCount == cap::kStarters, "a row on PROJECTS for every Starter");
-const char* factoryProjectName(int i) { return i == 0 ? "DEMO" : kDemoRow + i == kEmptyRow ? "NEW SONG" : kStarters[kDemoRow + i - kNewRow].name; }
+const char* factoryProjectName(int i) {
+    return i == 0 ? "DEMO" : kDemoRow + i == kEmptyRow ? "NEW SONG" : kStarters[kDemoRow + i - kNewRow].name;
+}
 
 void makeFactoryProject(int i, Project& pj, const KitBank* kits) {
-    if (i == 0) { makeDemo(pj); return; }
+    if (i == 0) {
+        makeDemo(pj);
+        return;
+    }
     makeNewProject(pj);
     if (kDemoRow + i == kEmptyRow) emptySong(pj);
     else dealStarter(pj, kStarters[kDemoRow + i - kNewRow].card, 0, true, kits);
@@ -386,7 +454,11 @@ void makeExactScene(Project& pj) {
         g.lanes[i] = demo.lanes[from];
         g.lanes[i].follow = follow;
         for (int j = 0; j < cap::kMaxSteps; ++j) stepAt(g, i, j) = stepAt(demo, from, j);
-        if (kFrom[i] < 0) { lanePlays(g.lanes[i], SRC_STEPS); g.lanes[i].over = 0; g.lanes[i].euK = 0; }
+        if (kFrom[i] < 0) {
+            lanePlays(g.lanes[i], SRC_STEPS);
+            g.lanes[i].over = 0;
+            g.lanes[i].euK = 0;
+        }
     }
     chord(g, 0, 0, 3);
     lock(g, 0, 0, lockKeyOfStep(LS_INV), 1);
@@ -404,4 +476,4 @@ void makeExactScene(Project& pj) {
     refreshIdle(pj);
 }
 
-}  // namespace app
+}   // namespace app

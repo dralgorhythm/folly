@@ -11,7 +11,7 @@ namespace gfx::page {
 constexpr int kRowsH = kPillY - 4 - kMainTop;   // HOME's rows end above the lane pill
 constexpr float kRowH = kRowsH / float(kLanes);
 
-constexpr int kTrackX = 232, kTrackW = 714;     // a row's steps
+constexpr int kTrackX = 232, kTrackW = 714;   // a row's steps
 constexpr int kMarkX = 92, kNameX = 108;
 
 constexpr uint32_t kCell = 0x20234a, kCellB4 = 0x2e3264;
@@ -19,35 +19,45 @@ constexpr uint32_t kHush = 0x545070;
 
 static uint32_t pale(uint32_t c, int glow) { return mix(kWhite, c, glow * 3 / 5); }
 
-// The step whose hit still lights the lane's lamp (-1: none), from when the lane last played, so a step that stays silent stays dark.
+// The step whose hit still lights the lane's lamp (-1: none), from when the lane last played, so a step that stays
+// silent stays dark.
 static int struckStep(const Ui& ui, const UiFrameState& f, int li, const LaneHead& ln, float at) {
     if (at < 0.0f || !f.glow[li] || !ln.len) return -1;
     constexpr float kEarly = 0.15f;   // of a step: the picture's clock is a block or two behind the sound's
     const uint8_t rate = ownRate(ln);
-    const float stepMs = 60000.0f / (float)(cap::kStepsPerBeat * (f.tp.bpm ? f.tp.bpm : 120)) * (rate == PR_HALF ? 2.0f : rate == PR_DOUBLE ? 0.5f : 1.0f);
+    const float stepMs = 60000.0f / (float)(cap::kStepsPerBeat * (f.tp.bpm ? f.tp.bpm : 120)) *
+        (rate == PR_HALF         ? 2.0f
+             : rate == PR_DOUBLE ? 0.5f
+                                 : 1.0f);
     const float struck = at - (float)(f.nowMs - ui.transport().hitAtMs[li]) / stepMs + kEarly;
     return struck < -(float)ln.len ? -1 : (int)(struck < 0.0f ? struck + (float)ln.len : struck) % ln.len;
 }
 
 constexpr float kMainUsual = 100.0f;
 // COLOUR's LEVEL as a share of its fader, -60 dB (off) to +6.
-static float levelShare(const Sound& s) { return clampi(s.colour[engines::colour::LEVEL] + 600, 0, 660) * (1.0f / 660.0f); }
+static float levelShare(const Sound& s) {
+    return clampi(s.colour[engines::colour::LEVEL] + 600, 0, 660) * (1.0f / 660.0f);
+}
 
 struct Grid {
     int n;
     float pitch, late;
     uint32_t first;   // the pass's first step, counted from PLAY: with an odd length the late ones change places
-    __attribute__((noinline)) int at(int i) const { return i >= n ? kTrackX + kTrackW + 3 : kTrackX + jr((float)i * pitch + (((first + (uint32_t)i) & 1u) ? late : 0.0f)); }
+    __attribute__((noinline)) int at(int i) const {
+        return i >= n ? kTrackX + kTrackW + 3
+                      : kTrackX + jr((float)i * pitch + (((first + (uint32_t)i) & 1u) ? late : 0.0f));
+    }
 };
 
 // A lane's hits: as tall as its LEVEL and MAIN; what FILTER takes away stays only as a shadow.
 struct Block {
-    int high;            // the tallest a hit is, of kBlockH
-    int top, foot;       // the shares FILTER takes, 0..kWhole
-    int ring;            // RESO: how bright the cut edge is, 0..255
+    int high;   // the tallest a hit is, of kBlockH
+    int top, foot;   // the shares FILTER takes, 0..kWhole
+    int ring;   // RESO: how bright the cut edge is, 0..255
     bool hushed;
     static constexpr int kBlockH = 20, kWhole = 1000;
-    Block(const Sound& s, uint8_t main, int all, int allRing, bool mute) : hushed(mute) {   // `all`, `allRing`: the FILTER everything goes through and its RESO, in thousandths
+    // `all`, `allRing`: the FILTER everything goes through and its RESO, in thousandths
+    Block(const Sound& s, uint8_t main, int all, int allRing, bool mute) : hushed(mute) {
         constexpr int kLeast = 3;
         const int f = s.colour[engines::colour::FILTER];
         high = clampi(kLeast + jr((kBlockH - kLeast) * levelShare(s) * (float)main / kMainUsual), kLeast, kBlockH);
@@ -74,17 +84,22 @@ struct Block {
 struct Tail {
     int parts = 0, wide = 0;
     uint32_t colour = 0;
-    static constexpr int kRow = 256, kFalls = 8, kLine = 3;   // the steps it falls in; a hand's white line, which stays whole
+    // the steps it falls in; a hand's white line, which stays whole
+    static constexpr int kRow = 256, kFalls = 8, kLine = 3;
     Tail() = default;
     Tail(const Project& pj, int li, uint32_t c) : colour(c) {
-        constexpr int kSends = 1000, kHigh = 8, kLeast = 16, kMost = 136, kLong = 4000;   // thousandths; px; ms of DECAY that make it as long as it gets
-        if (pj.fx.slots[1] == SLOT_REVERB) parts = pj.sounds[li].colour[engines::colour::REVERB] * kHigh * kRow / kSends;
-        wide = kLeast + clampi(jr(fxReal(fxDef(FX_REVERB, 1), pj.fx.reverb[1]) * 1000.0), 0, kLong) * (kMost - kLeast) / kLong;
+        // thousandths; px; ms of DECAY that make it as long as it gets
+        constexpr int kSends = 1000, kHigh = 8, kLeast = 16, kMost = 136, kLong = 4000;
+        if (pj.fx.slots[1] == SLOT_REVERB)
+            parts = pj.sounds[li].colour[engines::colour::REVERB] * kHigh * kRow / kSends;
+        wide = kLeast +
+            clampi(jr(fxReal(fxDef(FX_REVERB, 1), pj.fx.reverb[1]) * 1000.0), 0, kLong) * (kMost - kLeast) / kLong;
     }
     int high(int past) const { return past < 0 || past >= wide ? 0 : parts * (kFalls - past * kFalls / wide) / kFalls; }
     void draw(Canvas& cv, int x, int end, int foot) const {
         for (int k = 0; k < kFalls && parts > 0; ++k) {
-            const int from = x + k * wide / kFalls, to = x + (k + 1) * wide / kFalls, w = (to < end ? to : end) - from, p = high(from - x), h = p / kRow;
+            const int from = x + k * wide / kFalls, to = x + (k + 1) * wide / kFalls, w = (to < end ? to : end) - from,
+                      p = high(from - x), h = p / kRow;
             if (w <= 0) return;
             if (h) cv.fill(from, foot - kLine - h, w, h, colour);
             cv.fill(from, foot - kLine - h - 1, w, 1, colour, p % kRow);
@@ -96,9 +111,11 @@ struct Echoes {
     float apart = 0.0f;   // px
     int sent = 0, wide = 0, high = 0;
     uint32_t colour = 0;
-    static constexpr int kSends = 1000, kWidest = 8, kSeen = 3, kRow = 256;   // thousandths; a mark's pixels; how many are seen; a row in parts, so each click shows
+    // thousandths; a mark's pixels; how many are seen; a row in parts, so each click shows
+    static constexpr int kSends = 1000, kWidest = 8, kSeen = 3, kRow = 256;
     Echoes() = default;
-    Echoes(const Project& pj, const Ground& g, int li, const Grid& grid, const Block& look, uint32_t c) : high(look.high), colour(c) {
+    Echoes(const Project& pj, const Ground& g, int li, const Grid& grid, const Block& look, uint32_t c)
+        : high(look.high), colour(c) {
         if (pj.fx.slots[0] == SLOT_DELAY) sent = pj.sounds[li].colour[engines::colour::DELAY];
         apart = (float)delayMs(pj.fx.delay[0], pj.fx.delay[1], bpmOf(pj, g)) / stepMs(pj, g, li) * grid.pitch;
         wide = clampi(jr(grid.pitch) - 3, 2, kWidest);
@@ -115,8 +132,11 @@ struct Echoes {
     }
 };
 
-// A lane that plays by itself: what it just played, over the pass before. Returns where the words start (the track's end when there are none).
-static int drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, const LaneTrack& tr, int top, uint32_t c, uint32_t bg, int alpha, bool muted, Lift lift, const Grid& grid, const Block& look, int glow, const Tail& tail, const Echoes& echoes) {
+// A lane that plays by itself: what it just played, over the pass before. Returns where the words start (the track's
+// end when there are none).
+static int drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, const LaneTrack& tr, int top, uint32_t c,
+                     uint32_t bg, int alpha, bool muted, Lift lift, const Grid& grid, const Block& look, int glow,
+                     const Tail& tail, const Echoes& echoes) {
     const LaneHead& ln = g.lanes[li];
     constexpr int kWide = 8;   // a mark
     const int mid = top + 18;
@@ -129,14 +149,19 @@ static int drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, con
         const uint8_t v = tr.at[k];
         if (!v) continue;
         any = true;
-        const int h = 3 + lift.of(k * ln.len / LaneTrack::kPlaces, v & 0x7f) * (look.high - 3) / 127, step = k * ln.len / LaneTrack::kPlaces, from = grid.at(step), at = from + (k * ln.len % LaneTrack::kPlaces) * (grid.at(step + 1) - from) / LaneTrack::kPlaces + lean, x = at < kTrackX ? kTrackX : at;
+        const int h = 3 + lift.of(k * ln.len / LaneTrack::kPlaces, v & 0x7f) * (look.high - 3) / 127,
+                  step = k * ln.len / LaneTrack::kPlaces, from = grid.at(step),
+                  at =
+                      from + (k * ln.len % LaneTrack::kPlaces) * (grid.at(step + 1) - from) / LaneTrack::kPlaces + lean,
+                  x = at < kTrackX ? kTrackX : at;
         const uint32_t hc = v & LaneTrack::kBefore ? mix(c, bg, 110) : k == newest ? pale(c, glow) : c;
         tail.draw(cv, x + kWide, kTrackX + kTrackW, top + 28);
         look.draw(cv, x, mid + h / 2, kWide, h, hc, mix(hc, bg, 90), k == newest ? 255 : alpha);
         echoes.draw(cv, x, kWide, top + 28, tail);
     }
     const bool loop = loopRuns(pj, ln, li);
-    if (!loop && playsOwnSteps(ln)) for (int i = ln.len / 2; i < ln.len; ++i) any = any || stepOn(stepAt(g, li, i));
+    if (!loop && playsOwnSteps(ln))
+        for (int i = ln.len / 2; i < ln.len; ++i) any = any || stepOn(stepAt(g, li, i));
     if (any) return kTrackX + kTrackW;
     Text t;
     if (loop) {
@@ -144,7 +169,8 @@ static int drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, con
     } else if (heardFrom(ln) == SRC_WORLD) {
         const worlds::WorldDesc* w = ln.world < cap::kWorldSlots ? worlds::find(g.worlds[ln.world].type) : nullptr;
         t.add(w ? w->name : "NO WORLD YET");
-        if (w && ln.channel < w->channels && w->channelName[ln.channel]) t.add(GLYPH_DOT).add(w->channelName[ln.channel]);
+        if (w && ln.channel < w->channels && w->channelName[ln.channel])
+            t.add(GLYPH_DOT).add(w->channelName[ln.channel]);
     } else if (heardFrom(ln) == SRC_FOLLOW) {
         t.add("FOLLOWS LANE ").num(ln.follow + 1);
     } else {
@@ -164,10 +190,13 @@ static void drawEmbers(Canvas& cv, const UiFrameState& f, const Grid& grid, uint
     constexpr int kEmbers = cap::kStepsPerBar * 4, kFloor = 84;
     static constexpr uint8_t kHigh[cap::kRanks] = {4, 9, 15, 23};
     // Between two levels while it climbs or sinks; frost whitens it.
-    const float heat = f.moments.heat < 0.0f ? 0.0f : f.moments.heat > cap::kRanks - 1 ? (float)(cap::kRanks - 1) : f.moments.heat;
+    const float heat = f.moments.heat < 0.0f ? 0.0f
+        : f.moments.heat > cap::kRanks - 1   ? (float)(cap::kRanks - 1)
+                                             : f.moments.heat;
     const int e = (int)heat, up = (int)((heat - (float)e) * 255.0f), over = e + 1 < cap::kRanks ? e + 1 : e;
     const int tall = kHigh[e] * 255 + (kHigh[over] - kHigh[e]) * up;
-    const uint32_t c = mix(kFrost, mix(kHeat[over], kHeat[e], up), (int)(f.moments.frost * (1.0f - f.moments.melt) * 150.0f));
+    const uint32_t c =
+        mix(kFrost, mix(kHeat[over], kHeat[e], up), (int)(f.moments.frost * (1.0f - f.moments.melt) * 150.0f));
     const bool runs = f.tp.playing && f.tp.shownStep >= 0;
     const float at = (float)(f.tp.shownStep % cap::kStepsPerBar * 4) + (float)f.tp.stepPart / 64.0f;
     const float draught = (float)main / (kMainUsual * 2550.0f);   // 255 of the climb, ten of the bed
@@ -175,10 +204,16 @@ static void drawEmbers(Canvas& cv, const UiFrameState& f, const Grid& grid, uint
     for (int k = 0; k < kEmbers; ++k) {
         float behind = at - (float)k;
         if (behind < -2.0f) behind += (float)kEmbers;
-        const float lit = !runs ? 0.0f : behind < 0.0f ? 1.0f + behind * 0.5f : behind < kTail ? 1.0f - behind / kTail : 0.0f;
-        const int h = 2 + (int)((float)(tall * (5 + (k * 7 + k / 3 * 5) % 6)) * draught * (1.0f + 0.6f * lit) + (float)(k * 5 % 16) * 0.0625f);
+        const float lit = !runs ? 0.0f
+            : behind < 0.0f     ? 1.0f + behind * 0.5f
+            : behind < kTail    ? 1.0f - behind / kTail
+                                : 0.0f;
+        const int h = 2 +
+            (int)((float)(tall * (5 + (k * 7 + k / 3 * 5) % 6)) * draught * (1.0f + 0.6f * lit) +
+                  (float)(k * 5 % 16) * 0.0625f);
         const int x = grid.at(k / 4), wide = grid.at(k / 4 + 1) - x;
-        cv.fill(x + (k & 3) * wide / 4, kFloor - h, wide / 4 - 3, h, c, clampi(jr((130.0f + 125.0f * lit) * glow), 0, 255), 2);
+        cv.fill(x + (k & 3) * wide / 4, kFloor - h, wide / 4 - 3, h, c,
+                clampi(jr((130.0f + 125.0f * lit) * glow), 0, 255), 2);
     }
 }
 
@@ -191,7 +226,8 @@ static void drawWhoPlays(Canvas& cv, const Ground& g, const Project& pj, int li)
     } else {
         switch (heardFrom(ln)) {
             case SRC_WORLD: {
-                const worlds::WorldDesc* w = ln.world < cap::kWorldSlots ? worlds::find(g.worlds[ln.world].type) : nullptr;
+                const worlds::WorldDesc* w =
+                    ln.world < cap::kWorldSlots ? worlds::find(g.worlds[ln.world].type) : nullptr;
                 t.add(w ? w->name : "NO WORLD YET");
                 noWorld = !w;
                 upper(t);
@@ -207,12 +243,19 @@ static void drawWhoPlays(Canvas& cv, const Ground& g, const Project& pj, int li)
             default: t.add("YOUR STEPS"); break;
         }
         const int room = kTrackX - 22 - Canvas::measure(F::kDisplay600_16, t.c_str());
-        const char* const keys[] = {playsByItself(ln) ? GLYPH_DOT GLYPH_KEEP " KEEPS IT" : GLYPH_DOT GLYPH_STEP " CHANGES", playsByItself(ln) ? GLYPH_DOT GLYPH_KEEP " KEEPS" : ""};
+        const char* const keys[] = {
+            playsByItself(ln) ? GLYPH_DOT GLYPH_KEEP " KEEPS IT" : GLYPH_DOT GLYPH_STEP " CHANGES",
+            playsByItself(ln) ? GLYPH_DOT GLYPH_KEEP " KEEPS" : ""};
         Text choose;
         choose.add(GLYPH_DOT).add(keymap::capOf(Key::Osc1)).add(" CHOOSES ONE");
-        if (noWorld) { if (Canvas::measure(F::kDisplay600_16, choose.c_str()) <= room) t.add(choose.c_str()); }
-        else for (const char* const k : keys)
-            if (Canvas::measure(F::kDisplay600_16, k) <= room) { t.add(k); break; }
+        if (noWorld) {
+            if (Canvas::measure(F::kDisplay600_16, choose.c_str()) <= room) t.add(choose.c_str());
+        } else
+            for (const char* const k : keys)
+                if (Canvas::measure(F::kDisplay600_16, k) <= room) {
+                    t.add(k);
+                    break;
+                }
     }
     cv.text(F::kDisplay600_16, 12, kMainTop - 21, t.c_str(), kRoVal);
 }
@@ -227,8 +270,10 @@ static void drawName(Canvas& cv, int y, const char* name, uint32_t c, int alpha)
     while (head < n && name[head] != '~') ++head;
     int tail = head < n ? n - head - 1 : n - n / 2;
     if (head == n) head = n / 2;
-    while (Canvas::measure(F::kDisplay600_16, t.c_str()) > kWide && Canvas::measure(F::kMono400_16, t.c_str()) > kWide && head > 1 && tail > 1) {
-        if (head > tail) --head; else --tail;
+    while (Canvas::measure(F::kDisplay600_16, t.c_str()) > kWide &&
+           Canvas::measure(F::kMono400_16, t.c_str()) > kWide && head > 1 && tail > 1) {
+        if (head > tail) --head;
+        else --tail;
         t.clear();
         for (int k = 0; k < head; ++k) t.ch(name[k]);
         t.ch('~').add(name + n - tail);
@@ -241,7 +286,10 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project& pj = ui.project();
     const TransportView& tp = f.tp;
     const float swing = (float)swingOf(pj, pat) * 0.01f;
-    const auto gridOf = [&](int n, uint32_t first) { const float pitch = (float)(kTrackW + 3) / (float)n; return Grid{n, pitch, swing * pitch, first}; };
+    const auto gridOf = [&](int n, uint32_t first) {
+        const float pitch = (float)(kTrackW + 3) / (float)n;
+        return Grid{n, pitch, swing * pitch, first};
+    };
     const int allFilter = pj.fx.punch[kPunchModel] ? 0 : punchAmount(pj.fx.punch[kPunchAmount]);
     const int allReso = jr(fxReal(fxDef(FX_PUNCH, kPunchReso), pj.fx.punch[kPunchReso]) * 10.0);
     drawEmbers(cv, f, gridOf(cap::kStepsPerBar, 0), pj.master);
@@ -262,7 +310,8 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         if (sel) {
             const int cut = (look.top + look.foot) * h, rows = cut / Block::kWhole;
             for (int soft = 0; soft < 2; ++soft)
-                cv.fill(0, look.top ? top + soft * rows : bot - rows - soft, kWidth, soft ? 1 : rows, mix(kScreenBg, rowBg, 200), soft ? cut % Block::kWhole / 4 : 255);
+                cv.fill(0, look.top ? top + soft * rows : bot - rows - soft, kWidth, soft ? 1 : rows,
+                        mix(kScreenBg, rowBg, 200), soft ? cut % Block::kWhole / 4 : 255);
             cv.fill(0, top, 5, h, lc);
             cv.fill(5, top, kWidth - 5, 1, lc, 179);
             cv.fill(5, bot - 1, jr((float)(kWidth - 5) * levelShare(pj.sounds[li])), 1, lc, 179);
@@ -282,7 +331,8 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
                 cv.fill(x, top + 6, kLeaf, kLampH, kShutter);
                 for (int y = top + 9; y < top + kLampH + 4; y += 5) cv.fill(x + 2, y, kLeaf - 4, 2, kSlat);
             }
-        } else if (!samplerOf(pj, li) && ln.root < 128) {   // ROOT, a needle on the lamp: the note from left to right, longer the higher its octave
+        } else if (!samplerOf(pj, li) && ln.root < 128) {
+            // ROOT, a needle on the lamp: the note from left to right, longer the higher its octave
             constexpr int kNotes = 12, kNoteW = 3, kLowC = 43, kAcross = 30, kOctH = 2, kLampH = 23;
             const int tall = (ln.root / kNotes + 1) * kOctH;
             cv.fill(kLowC + ln.root % kNotes * kAcross / kNotes, top + 6 + kLampH - tall, kNoteW, tall, kDark, 200);
@@ -293,31 +343,39 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             const bool card = !flips && ui.transport().cards.mutes(li) && !laneMuteSet(pj, ui.transport(), li);
             if (card) cv.fill(kMarkX - 10, top + 6, 20, 23, kCardStock, 255, 4);
             cv.text(F::kMono600_18, kMarkX, ty, "M", flips ? kAmber : card ? kCardInk : kWarn, Align::Center);
-        }
-        else if ((f.wait.into | f.wait.outOf) >> li & 1) cv.text(F::kMono600_18, kMarkX, ty, "W", kAmber, Align::Center);
+        } else if ((f.wait.into | f.wait.outOf) >> li & 1)
+            cv.text(F::kMono600_18, kMarkX, ty, "W", kAmber, Align::Center);
         else if (ln.arp.mode) cv.text(F::kMono600_18, kMarkX, ty, "A", acc, Align::Center);
-        else if (const uint8_t rate = heardFrom(ln) == SRC_PHRASE ? phraseRate(ln) : ownRate(ln); rate != PR_NORMAL && !loopRuns(pj, ln, li))
-            cv.text(F::kMono600_18, kMarkX, ty, rate == PR_HALF ? "/2" : "x2", acc, Align::Center);   // its steps do not line up with the other lanes'
+        else if (const uint8_t rate = heardFrom(ln) == SRC_PHRASE ? phraseRate(ln) : ownRate(ln);
+                 rate != PR_NORMAL && !loopRuns(pj, ln, li))
+            // its steps do not line up with the other lanes'
+            cv.text(F::kMono600_18, kMarkX, ty, rate == PR_HALF ? "/2" : "x2", acc, Align::Center);
         Text nt;
         if (samplerOf(pj, li)) sampleName(nt, ui, li);
         else {
             const Sound& snd = pj.sounds[li];
             nt.add(soundName(snd.engine, snd.preset, snd.role));
-            if (snd.engine != core::kNoUnit && !*presetName(snd.preset) && snd.role == (uint8_t)Role::None) { nt.ch(' '); noteName(nt, ln.root, pj); }
+            if (snd.engine != core::kNoUnit && !*presetName(snd.preset) && snd.role == (uint8_t)Role::None) {
+                nt.ch(' ');
+                noteName(nt, ln.root, pj);
+            }
         }
         drawName(cv, ty, nt.c_str(), sel ? kWhite : kRoVal, sel ? 255 : kHomeName);
         const int n = ln.len;
         const float phAt = stepSounding(tp, ln);
         const int ph = (int)phAt, struck = mute ? -1 : struckStep(ui, f, li, ln, phAt);
         const int rowA = sel ? 255 : kOpacity62;   // unselected lanes at .62, but for the hit that sounds
-        const bool smp = samplerOf(pj, li), loop = loopRuns(pj, ln, li), itself = loop || playsByItself(ln), heard = !loop && playsOwnSteps(ln);
+        const bool smp = samplerOf(pj, li), loop = loopRuns(pj, ln, li), itself = loop || playsByItself(ln),
+                   heard = !loop && playsOwnSteps(ln);
         const Lift lift = liftOf(f.tp, ln);
         Grid grid = gridOf(n, lift.first);
         if (lift.rate != PR_NORMAL) grid.late = 0.0f;
         const int lean = leanPx(pj, ln, li, (int)grid.pitch);   // its hits stand off their cells, which stay
         const Tail tail = sel ? Tail(pj, li, mix(mute ? kHush : lc, rowBg, 90)) : Tail();
         const Echoes echoes = sel ? Echoes(pj, pat, li, grid, look, mix(mute ? kHush : lc, rowBg, 150)) : Echoes();
-        const int words = !itself ? kTrackX + kTrackW : drawTrack(cv, pat, pj, li, f.track[li], top, mute ? kHush : lc, rowBg, rowA, ui.muted(li), lift, grid, look, mute ? 0 : f.glow[li], tail, echoes);
+        const int words = !itself ? kTrackX + kTrackW
+                                  : drawTrack(cv, pat, pj, li, f.track[li], top, mute ? kHush : lc, rowBg, rowA,
+                                              ui.muted(li), lift, grid, look, mute ? 0 : f.glow[li], tail, echoes);
         const ThinCut cut = ln.rests ? thinCut(pat, li) : ThinCut();
         for (int k = 0; k < n; ++k) {
             const int i = lean > 0 ? n - 1 - k : k;   // a late hit lies over the cell after it
@@ -326,7 +384,8 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             const StepView sv = stepView(pat, li, i, tp.fill, smp);
             const bool b4 = i % 4 == 0, on = sv.on;
             const uint32_t idle = sel ? mix(kScreenBg, rowBg, b4 ? 80 : 140) : (b4 ? kCellB4 : kCell);
-            const bool out = on && (belowWindow(sv.c, f.energy) || aboveWindow(sv.c, f.energy) || cut.rests(sv.c, i));   // ENERGY or THIN leaves it out now
+            // ENERGY or THIN leaves it out now
+            const bool out = on && (belowWindow(sv.c, f.energy) || aboveWindow(sv.c, f.energy) || cut.rests(sv.c, i));
             const bool lit = i == struck && on && heard && !out;
             const uint32_t hc = mute ? kHush : out ? mix(lc, idle, 90) : lit ? pale(lc, f.glow[li]) : lc;
             const int ga = lit ? 255 : rowA;
@@ -335,7 +394,9 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
                 continue;
             }
             const int hx = i || lean > 0 ? x + lean : x;   // the first, early: on the edge
-            const int own = sv.c.vel ? sv.c.vel : 1, full = lift.amount ? clampi(look.high * lift.of(i, own) / own, 3, Block::kBlockH) : look.high, high = out ? (full + 1) / 2 : full;
+            const int own = sv.c.vel ? sv.c.vel : 1,
+                      full = lift.amount ? clampi(look.high * lift.of(i, own) / own, 3, Block::kBlockH) : look.high,
+                      high = out ? (full + 1) / 2 : full;
             if (on && !itself) cv.fill(x, y, w, sh, idle, ga, 2);
             if (on) {
                 look.draw(cv, hx, y + sh, w, high, hc, mix(hc, idle, 90), ga);
@@ -359,4 +420,4 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     }
 }
 
-}  // namespace gfx::page
+}   // namespace gfx::page

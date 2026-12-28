@@ -1,5 +1,6 @@
-// The Modal engine (engines/Modal.cpp) and the shared exciter (engines/Exciter.h): sound bounds, and render goldens pinned inside them.
-// DBOY_UPDATE_GOLDEN=1 tests/build/engines/modal_test rewrites tests/engines/golden/modal_*.wav; the reason goes in the pull request.
+// The Modal engine (engines/Modal.cpp) and the shared exciter (engines/Exciter.h): sound bounds, and render goldens
+// pinned inside them. DBOY_UPDATE_GOLDEN=1 tests/build/engines/modal_test rewrites tests/engines/golden/modal_*.wav;
+// the reason goes in the pull request.
 #include <algorithm>
 #include <cstdlib>
 #include <tuple>
@@ -23,7 +24,8 @@ static std::vector<double> peaksHz(const std::vector<float>& x, int n, double lo
         const double f = (double)i * s.hzPerBin;
         if (f < loHz || f >= hiHz) continue;
         bool top = true;
-        for (size_t j = i - 3; j <= i + 3 && top; ++j) if (j != i && s.mag[j] >= s.mag[i]) top = false;
+        for (size_t j = i - 3; j <= i + 3 && top; ++j)
+            if (j != i && s.mag[j] >= s.mag[i]) top = false;
         if (top) pk.push_back({s.mag[i], f});
     }
     std::sort(pk.begin(), pk.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
@@ -43,11 +45,9 @@ struct Bound {
     double peakMs;   // within this many ms of the hit
 };
 static const Bound kBounds[] = {
-    {"TOM",     -8,   -0.5, 100,  600,  80,  250,  200,  800, 5},
-    {"CONGA",   -8,   -0.5, 150, 1200, 150,  450,  150,  600, 5},
-    {"WOOD",    -10,  -0.5, 600, 3000,   0,    0,   40,  250, 3},
-    {"MARIMBA", -10,  -0.5, 200, 1500,   0,    0,  500, 1500, 5},
-    {"BELL",    -12,  -1,   300, 3000,   0,    0, 1000, 1900, 5},
+    {"TOM", -8, -0.5, 100, 600, 80, 250, 200, 800, 5}, {"CONGA", -8, -0.5, 150, 1200, 150, 450, 150, 600, 5},
+    {"WOOD", -10, -0.5, 600, 3000, 0, 0, 40, 250, 3},  {"MARIMBA", -10, -0.5, 200, 1500, 0, 0, 500, 1500, 5},
+    {"BELL", -12, -1, 300, 3000, 0, 0, 1000, 1900, 5},
 };
 
 static float tailOf(const int16_t* v) {
@@ -61,15 +61,14 @@ static std::string fileName(const char* preset) {
     for (char& c : n) c = c == ' ' ? '_' : (char)std::tolower((unsigned char)c);
     return n;
 }
-static std::vector<float> hitWith(const int16_t* v, int n, std::initializer_list<std::pair<int, float>> listens, int8_t note = 60) {
+static std::vector<float> hitWith(const int16_t* v, int n, std::initializer_list<std::pair<int, float>> listens,
+                                  int8_t note = 60) {
     enginehost::Lane L(modal::kDesc, v);
     for (const auto& p : listens) L.mod.listen[p.first] = p.second;
     return enginehost::play(L, {{0, 127, note}}, n);
 }
 
-static void testRegistry() {
-    CHECK(engines::find(core::unit::Modal) == &modal::kDesc);
-}
+static void testRegistry() { CHECK(engines::find(core::unit::Modal) == &modal::kDesc); }
 
 static void testDescriptor() {
     const EngineDesc& d = modal::kDesc;
@@ -79,7 +78,8 @@ static void testDescriptor() {
     // a body's structure is sampled per hit, never smooth
     for (const ListenPoint& p : d.listen) CHECK(!p.name || !(p.modes & kSmooth));
     for (int i = 0; i < modal::kPresetCount; ++i)
-        for (int k = 0; k < d.nParams; ++k) CHECK(d.params[k].lo <= modal::kPresets[i].v[k] && modal::kPresets[i].v[k] <= d.params[k].hi);
+        for (int k = 0; k < d.nParams; ++k)
+            CHECK(d.params[k].lo <= modal::kPresets[i].v[k] && modal::kPresets[i].v[k] <= d.params[k].hi);
 }
 
 static void testPreset(const Bound& b, bool update) {
@@ -92,8 +92,9 @@ static void testPreset(const Bound& b, bool update) {
     int at = 0;
     const double peak = lineDb(peakOf(x, &at)), cent = centroid(x, ms(200)), dec = decay60(x);
     const std::vector<double> pk = peaksHz(x, ms(500), 30, 20000, 1);
-    std::printf("  %-8s peak %6.2f dBFS at %5.2f ms  centroid %6.0f Hz  strongest %6.0f Hz  decay %5.0f ms (descriptor %5.0f)\n", b.name, peak,
-                at * 1000.0 / kSr, cent, pk.empty() ? 0.0 : pk[0], dec * 1000, tail * 1000);
+    std::printf(
+        "  %-8s peak %6.2f dBFS at %5.2f ms  centroid %6.0f Hz  strongest %6.0f Hz  decay %5.0f ms (descriptor %5.0f)\n",
+        b.name, peak, at * 1000.0 / kSr, cent, pk.empty() ? 0.0 : pk[0], dec * 1000, tail * 1000);
     CHECK_IN(peak, b.peakLo, b.peakHi, "peak dBFS");
     CHECK_IN(at * 1000.0 / kSr, 0, b.peakMs, "ms to the peak");
     CHECK_IN(cent, b.centLo, b.centHi, "centroid Hz");
@@ -127,8 +128,8 @@ static void testBend() {
     CHECK(std::fabs(cents(pitchHz(y, 0.002, 0.030), pitchHz(y, 0.150, 0.300))) < 25);
 }
 
-// A write torn by a kit landing can leave a value outside its knob's range; BEND far over made the body turn faster than RISE's search can count, and
-// these three never returned. The alarm ends such a hit.
+// A write torn by a kit landing can leave a value outside its knob's range; BEND far over made the body turn faster
+// than RISE's search can count, and these three never returned. The alarm ends such a hit.
 static void testRiseEnds() {
     static const int16_t kNeverEnded[][modal::kParams] = {
         {850, -52, 4, 144, 2, 500, 500, 110, 0, 36, 3050, 1000, 0, 193, 677, 168},
@@ -190,7 +191,8 @@ static void testListens() {
     for (float e : {-1.0f, 1.0f})
         for (int p = 0; p < modal::kPresetCount; ++p) {
             enginehost::Lane L(modal::kDesc, modal::kPresets[p].v);
-            for (int i = 0; i < 4; ++i) L.mod.listen[i] = e;   // BOUNCE brings more hits, each on the last one's ring: StrikeKnobs.h bounds those
+            // BOUNCE brings more hits, each on the last one's ring: StrikeKnobs.h bounds those
+            for (int i = 0; i < 4; ++i) L.mod.listen[i] = e;
             const std::vector<float> y = enginehost::play(L, {{0, 127, 60}, {ms(100), 127, 96}}, ms(600));
             CHECK(allClean(y));
             CHECK_IN(peakOf(y), 0, 1.0, "peak with every other listen at an end");
@@ -245,7 +247,8 @@ static void testShedAndLanes() {
     CHECK(modal::kDesc.cost(full.patch) < c);
     const int16_t* v = presetValues(modal::kDesc, "TOM");
     enginehost::Lane a(modal::kDesc, v, 0), b(modal::kDesc, v, 1);
-    const std::vector<float> x = enginehost::play(a, {{0, 127, 60}}, ms(60)), y = enginehost::play(b, {{0, 127, 60}}, ms(60));
+    const std::vector<float> x = enginehost::play(a, {{0, 127, 60}}, ms(60)),
+                             y = enginehost::play(b, {{0, 127, 60}}, ms(60));
     double d = 0;
     for (size_t i = 0; i < x.size(); ++i) d = std::fmax(d, std::fabs((double)x[i] - y[i]));
     CHECK(d > 1e-5);
@@ -260,7 +263,8 @@ static void testIdList() {
     std::vector<IdRow> r;
     for (int i = 0; i < modal::kDesc.nParams; ++i) {
         std::string name = modal::kDesc.params[i].name;
-        for (char& c : name) if (c == ' ') c = '_';
+        for (char& c : name)
+            if (c == ' ') c = '_';
         r.push_back({"modal." + std::to_string(i), name});
     }
     const std::string e = checkIdList(here() + "/../core/ids/modal.ids", r);
@@ -270,22 +274,27 @@ static void testIdList() {
 
 // NOISE at half; each end is heard against the other
 static void testNoiseTone() {
-    const auto tilt = [](const char* preset, int tone, double split, double top) {   // dB: what is over `split` Hz against what is under it
-        std::vector<int16_t> v(engines::presetValues(modal::kDesc, preset), engines::presetValues(modal::kDesc, preset) + modal::kDesc.nParams);
+    // dB: what is over `split` Hz against what is under it
+    const auto tilt = [](const char* preset, int tone, double split, double top) {
+        std::vector<int16_t> v(engines::presetValues(modal::kDesc, preset),
+                               engines::presetValues(modal::kDesc, preset) + modal::kDesc.nParams);
         v[modal::NOISE] = 500;
         v[modal::NOISE_TONE] = (int16_t)tone;
         const Spectrum s = spectrum(enginehost::hitOnce(modal::kDesc, v.data(), 8192), 8192);
         double low = 0, high = 0;
-        for (size_t k = 1; k < s.mag.size() && (double)k * s.hzPerBin < top; ++k) ((double)k * s.hzPerBin < split ? low : high) += s.mag[k] * s.mag[k];
+        for (size_t k = 1; k < s.mag.size() && (double)k * s.hzPerBin < top; ++k)
+            ((double)k * s.hzPerBin < split ? low : high) += s.mag[k] * s.mag[k];
         return 10 * std::log10(high / low);
     };
-    for (const auto& [name, split, top] : {std::tuple<const char*, double, double>{"TOM", 270, 1500}, {"BELL", 300, 2000}}) {
+    for (const auto& [name, split, top] :
+         {std::tuple<const char*, double, double>{"TOM", 270, 1500}, {"BELL", 300, 2000}}) {
         const double rest = tilt(name, 0, split, top);
         CHECK_IN(tilt(name, -1000, split, top) - rest, -12, -2, "NOISE TONE down, the modes' tilt, dB");
         CHECK_IN(tilt(name, 1000, split, top) - rest, 0.5, 12, "NOISE TONE up, the modes' tilt, dB");
     }
     CHECK_IN(tilt("TOM", 1000, 2000, 20000) - tilt("TOM", 0, 2000, 20000), 10, 40, "and its hiss over the modes, dB");
-    CHECK_IN(tilt("TOM", -1000, 2000, 20000) - tilt("TOM", 0, 2000, 20000), -20, 1, "which is not there going down, dB");
+    CHECK_IN(tilt("TOM", -1000, 2000, 20000) - tilt("TOM", 0, 2000, 20000), -20, 1,
+             "which is not there going down, dB");
 }
 
 int main() {
@@ -299,7 +308,10 @@ int main() {
     testBend();
     testRiseEnds();
     testListens();
-    testStrikeKnobs(modal::kDesc, {modal::HARDNESS, modal::NOISE, modal::BURST, modal::BOUNCE, modal::RISE, modal::SCATTER, modal::NOISE_TONE}, "WOOD");
+    testStrikeKnobs(
+        modal::kDesc,
+        {modal::HARDNESS, modal::NOISE, modal::BURST, modal::BOUNCE, modal::RISE, modal::SCATTER, modal::NOISE_TONE},
+        "WOOD");
     testNoiseTone();
     testRestrike();
     testShedAndLanes();

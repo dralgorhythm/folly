@@ -23,40 +23,74 @@ bool ProjectMode::info() const { return p_.ps.mode == Mode::Info; }
 bool ProjectMode::exportRow() const { return !info() && p_.slot_ >= kCardSlots; }
 int ProjectMode::sub() const { return info() ? 1 : exportRow() ? 2 : 0; }
 
-int ProjectMode::taughtRow() const { const int n = p_.taughtCount(); return n ? clampi(taught_, 0, n - 1) : -1; }
-void ProjectMode::setTaughtRow(int i) { taught_ = i; taughtAt_ = p_.clock().nowMs(); }
+int ProjectMode::taughtRow() const {
+    const int n = p_.taughtCount();
+    return n ? clampi(taught_, 0, n - 1) : -1;
+}
+void ProjectMode::setTaughtRow(int i) {
+    taught_ = i;
+    taughtAt_ = p_.clock().nowMs();
+}
 void ProjectMode::taughtMoved(int i) {
     if (p_.clock().nowMs() - taughtAt_ >= kHandStaysMs) taught_ = i;
 }
 int ProjectMode::starter() const { return p_.slot_ >= kNewRow && p_.slot_ < 0 ? p_.slot_ - kNewRow : -1; }
 
-int ProjectMode::ground() const { const int g = p_.transport().pat; return g < kGrounds ? g : 0; }
+int ProjectMode::ground() const {
+    const int g = p_.transport().pat;
+    return g < kGrounds ? g : 0;
+}
 bool ProjectMode::spot(LearnedSpot& s) const {
     const int i = taughtRow();
     return i >= 0 && knobSpot(p_.project(), ground(), p_.controllers().at(i).knob, s);
 }
-TempEdit ProjectMode::at(const LearnedSpot& s) const { return {(uint32_t)((uint8_t*)s.at - (uint8_t*)&p_.project()), 0, (uint8_t)s.wide, 0}; }
+TempEdit ProjectMode::at(const LearnedSpot& s) const {
+    return {(uint32_t)((uint8_t*)s.at - (uint8_t*)&p_.project()), 0, (uint8_t)s.wide, 0};
+}
 
 void ProjectMode::bindings(Bind b[8]) const {
     if (info()) {
         if (p_.onCables()) {
-            static constexpr Wire kFront[] = {Wire::ClockIn, Wire::KeysPlay, Wire::Thru, Wire::Sends, Wire::PulsesIn, Wire::RateIn, Wire::RateOut, Wire::PulsesOut};   // MIDI over SYNC, in over out
-            if (!p_.ps.knobKey) { for (int i = 0; i < 8; ++i) setBind(b, i, Cable, (int)kFront[i]); return; }
+            // MIDI over SYNC, in over out
+            static constexpr Wire kFront[] = {Wire::ClockIn,  Wire::KeysPlay, Wire::Thru,    Wire::Sends,
+                                              Wire::PulsesIn, Wire::RateIn,   Wire::RateOut, Wire::PulsesOut};
+            if (!p_.ps.knobKey) {
+                for (int i = 0; i < 8; ++i) setBind(b, i, Cable, (int)kFront[i]);
+                return;
+            }
             setBind(b, 0, Cable, (int)Wire::SongChange);
             setBind(b, 1, Cable, (int)Wire::ChordsOn);
-            if (p_.lights().brightness()) { setBind(b, 2, ScreenLight); setBind(b, 3, KeyLights); }
+            if (p_.lights().brightness()) {
+                setBind(b, 2, ScreenLight);
+                setBind(b, 3, KeyLights);
+            }
             return;
         }
-        if (p_.onTaught()) { setBind(b, 4, TaughtAt); if (p_.taughtCount()) setBind(b, 5, TaughtKnob); return; }
-        setBind(b, 0, BD::SendsTo); setBind(b, 1, BD::Plays); setBind(b, 2, BD::AsNote); setBind(b, 3, BD::Patch);   // out, over in
-        setBind(b, 4, BD::MidiCh); setBind(b, 5, BD::MidiNote);
-        setBind(b, 6, BD::PartVoices, p_.ps.sel); setBind(b, 7, BD::PartPrio, p_.ps.sel);
+        if (p_.onTaught()) {
+            setBind(b, 4, TaughtAt);
+            if (p_.taughtCount()) setBind(b, 5, TaughtKnob);
+            return;
+        }
+        // out, over in
+        setBind(b, 0, BD::SendsTo);
+        setBind(b, 1, BD::Plays);
+        setBind(b, 2, BD::AsNote);
+        setBind(b, 3, BD::Patch);
+        setBind(b, 4, BD::MidiCh);
+        setBind(b, 5, BD::MidiNote);
+        setBind(b, 6, BD::PartVoices, p_.ps.sel);
+        setBind(b, 7, BD::PartPrio, p_.ps.sel);
         return;
     }
-    if (!exportRow()) { setBind(b, 0, NameAt); setBind(b, 1, NameChar); }
+    if (!exportRow()) {
+        setBind(b, 0, NameAt);
+        setBind(b, 1, NameChar);
+    }
     setBind(b, 4, CardSlot);
-    if (exportRow()) { setBind(b, 5, ExportSong); setBind(b, 6, ExportKindB); }
-    else setBind(b, 5, PackAt);
+    if (exportRow()) {
+        setBind(b, 5, ExportSong);
+        setBind(b, 6, ExportKindB);
+    } else setBind(b, 5, PackAt);
 }
 
 // The session's choice, or Ground 1 when it is the song and the row has gone.
@@ -75,8 +109,14 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
             else c.value.ch('G').num(s + 1);
             return true;
         }
-        case ExportKindB: { static const char* const kKinds[kExportKinds] = {"WAV", "STEMS", "MIDI FILE"}; c.label.add("EXPORT"); c.value.add(kKinds[p_.exportSession().kind()]); return true; }
-        case NameAt: case NameChar:
+        case ExportKindB: {
+            static const char* const kKinds[kExportKinds] = {"WAV", "STEMS", "MIDI FILE"};
+            c.label.add("EXPORT");
+            c.value.add(kKinds[p_.exportSession().kind()]);
+            return true;
+        }
+        case NameAt:
+        case NameChar:
             c.label.add(bd.id == NameAt ? "CURSOR" : "CHARACTER");
             if (!names()) {   // a turn says it in full
                 SlotInfo si;
@@ -95,28 +135,42 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
         case TaughtAt:
             c.label.add("ROW");
             c.dis = !p_.taughtCount();
-            if (c.dis) { c.value.ch('-'); c.why = Toast::NothingTaught; }
-            else c.value.num(taughtRow() + 1).ch('/').num(p_.taughtCount());
+            if (c.dis) {
+                c.value.ch('-');
+                c.why = Toast::NothingTaught;
+            } else c.value.num(taughtRow() + 1).ch('/').num(p_.taughtCount());
             return true;
         case TaughtKnob: {
             const KnobRef& r = p_.controllers().at(taughtRow()).knob;
             LearnedSpot s;
             c.label.add(ofAll(r) ? "ALL " : "").add(knobWords(pj, ground(), r).knob.c_str());
-            if (!spot(s)) { c.value.ch('-'); c.dis = true; c.why = Toast::NotInThisSong; return true; }
+            if (!spot(s)) {
+                c.value.ch('-');
+                c.dis = true;
+                c.why = Toast::NotInThisSong;
+                return true;
+            }
             const int v = tempGet(pj, at(s));
             const int row = r.kind == KnobRef::Value && unitIsFx(r.unit) ? fxLockRow(ParamId{r.unit, r.index}) : -1;
-            const worlds::KnobStop stop = s.world ? worlds::stopOf(*s.world, (const uint8_t*)s.at - s.knob, s.knob) : worlds::KnobStop{0, (int16_t)v};
+            const worlds::KnobStop stop = s.world ? worlds::stopOf(*s.world, (const uint8_t*)s.at - s.knob, s.knob)
+                                                  : worlds::KnobStop{0, (int16_t)v};
             if (s.def) formatDisplay(c.value, *s.def, v);
             else if (row >= 0) formatFxValue(c.value, pj.fx, kFxLocks.view[row], kFxLocks.index[row], v);
-            else if (r.kind == KnobRef::Value && r.unit == core::unit::Sampler) formatParam(c.value, kLanePageIds[r.index / kParamsPerPage], r.index % kParamsPerPage, v, nullptr);
+            else if (r.kind == KnobRef::Value && r.unit == core::unit::Sampler)
+                formatParam(c.value, kLanePageIds[r.index / kParamsPerPage], r.index % kParamsPerPage, v, nullptr);
             else if (stop.word) c.value.add(stop.word);
             else c.value.num(stop.shows);
-            if (!ofAll(r) && r.at < kLanes && r.kind != KnobRef::World && r.kind != KnobRef::Master) c.col = kPartHex[r.at];
+            if (!ofAll(r) && r.at < kLanes && r.kind != KnobRef::World && r.kind != KnobRef::Master)
+                c.col = kPartHex[r.at];
             return true;
         }
         case CardSlot: {
             SlotInfo si;
-            if (p_.slot_ >= kCardSlots) { c.label.add("ROW"); c.value.add("EXPORT"); return true; }
+            if (p_.slot_ >= kCardSlots) {
+                c.label.add("ROW");
+                c.value.add("EXPORT");
+                return true;
+            }
             if (p_.slot_ < 0) {
                 c.label.add("ROW");
                 if (p_.slot_ == kDemoRow) c.value.add("DEMO");
@@ -131,7 +185,8 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
         }
         case PackAt:
             c.label.add("PACK");
-            if (starter() >= 0) c.value.add(kStarterPacks[packOf(starter()).pack].name); else c.value.ch('-');
+            if (starter() >= 0) c.value.add(kStarterPacks[packOf(starter()).pack].name);
+            else c.value.ch('-');
             return true;
         case Cable: {
             const WireDef& d = kWires[bd.arg];
@@ -142,7 +197,8 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
             else c.value.add("OFF");
             return true;
         }
-        case ScreenLight: case KeyLights: {
+        case ScreenLight:
+        case KeyLights: {
             const Brightness* l = p_.lights().brightness();
             if (!l) return false;
             c.label.add(bd.id == ScreenLight ? "SCREEN" : "KEY LIGHTS");
@@ -161,12 +217,16 @@ int ProjectMode::firstFree() const {
     return n;
 }
 
-bool ProjectMode::names() const { return !info() && !exportRow() && p_.slot_ >= 0 && p_.undoing().beside.slot == p_.slot_; }
+bool ProjectMode::names() const {
+    return !info() && !exportRow() && p_.slot_ >= 0 && p_.undoing().beside.slot == p_.slot_;
+}
 
 bool ProjectMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d);
     switch (bd.id) {
-        case NameAt: if (names()) cur_ = clampi(cur_ + sg, 0, kNameLen - 1); return true;
+        case NameAt:
+            if (names()) cur_ = clampi(cur_ + sg, 0, kNameLen - 1);
+            return true;
         case NameChar: {
             if (!names()) return true;
             char* s = p_.project().name;
@@ -177,30 +237,37 @@ bool ProjectMode::apply(const Bind& bd, int d) {
             memset(s + n, 0, (size_t)(kNameLen + 1 - n));
             return true;
         }
-        case TaughtAt: if (p_.taughtCount()) setTaughtRow(clampi(taughtRow() + sg, 0, p_.taughtCount() - 1)); return true;
+        case TaughtAt:
+            if (p_.taughtCount()) setTaughtRow(clampi(taughtRow() + sg, 0, p_.taughtCount() - 1));
+            return true;
         case TaughtKnob: {
             LearnedSpot s;
             taughtAt_ = p_.clock().nowMs();
             if (!spot(s)) return true;
-            const int from = tempGet(p_.project(), at(s)), start = ccOf(s, from), was = s.world ? ccValue(s, start) : from;   // a World's setting is a run of values: from the one a controller gives it
+            // a World's setting is a run of values: from the one a controller gives it
+            const int from = tempGet(p_.project(), at(s)), start = ccOf(s, from),
+                      was = s.world ? ccValue(s, start) : from;
             int cc = start + (s.down ? -d : d), to = was;
             for (; to == was && cc >= 0 && cc <= kCcTop; cc += s.down ? -sg : sg) to = ccValue(s, cc);
             if (to == was) to = ccValue(s, clampi(cc, 0, kCcTop));
             if (to == was) return true;
             tempPut(p_.project(), at(s), to);
-            if (const KnobRef& r = p_.controllers().at(taughtRow()).knob; r.unit == core::unit::Sampler) p_.sampleKnobTurned(r.at, kLanePageIds[r.index / kParamsPerPage], r.index % kParamsPerPage);
+            if (const KnobRef& r = p_.controllers().at(taughtRow()).knob; r.unit == core::unit::Sampler)
+                p_.sampleKnobTurned(r.at, kLanePageIds[r.index / kParamsPerPage], r.index % kParamsPerPage);
             return true;
         }
         case CardSlot:
             if (p_.ps.knobKey) {   // from part to part of the shelf
                 static constexpr int kShelfStops[] = {kDemoRow, kEmptyRow, 0, kCardSlots};
                 int to = p_.slot_;
-                for (int at : kShelfStops) if (sg > 0 ? at > p_.slot_ && to == p_.slot_ : at < p_.slot_) to = at;
+                for (int at : kShelfStops)
+                    if (sg > 0 ? at > p_.slot_ && to == p_.slot_ : at < p_.slot_) to = at;
                 p_.slot_ = to;
                 return true;
             }
             // The knob passes the empty slots after the first; the arrows go through them.
-            if (sg > 0 ? p_.slot_ >= firstFree() : p_.slot_ >= kCardSlots) p_.slot_ = sg > 0 ? kCardSlots : clampi(firstFree(), 0, kCardSlots - 1);
+            if (sg > 0 ? p_.slot_ >= firstFree() : p_.slot_ >= kCardSlots)
+                p_.slot_ = sg > 0 ? kCardSlots : clampi(firstFree(), 0, kCardSlots - 1);
             else p_.slot_ = clampi(p_.slot_ + sg, kDemoRow, kCardSlots);
             return true;
         case PackAt: {   // from above them the first pack's, from below them the last one's
@@ -209,10 +276,19 @@ bool ProjectMode::apply(const Bind& bd, int d) {
             if (to >= 0 && to < kStarterPackCount) p_.slot_ = kNewRow + packFirst(to);
             return true;
         }
-        case ExportSong: p_.exportSession().setSong(clampi(exportSong() + sg, p_.project().rowLen ? kRowSong : 0, kGrounds - 1)); return true;
-        case ExportKindB: p_.exportSession().setKind(clampi(p_.exportSession().kind() + sg, 0, kExportKinds - 1)); return true;
-        case Cable: { Wires& w = p_.transport().wires; w.set((Wire)bd.arg, w.get((Wire)bd.arg) + sg); return true; }
-        case ScreenLight: case KeyLights: {
+        case ExportSong:
+            p_.exportSession().setSong(clampi(exportSong() + sg, p_.project().rowLen ? kRowSong : 0, kGrounds - 1));
+            return true;
+        case ExportKindB:
+            p_.exportSession().setKind(clampi(p_.exportSession().kind() + sg, 0, kExportKinds - 1));
+            return true;
+        case Cable: {
+            Wires& w = p_.transport().wires;
+            w.set((Wire)bd.arg, w.get((Wire)bd.arg) + sg);
+            return true;
+        }
+        case ScreenLight:
+        case KeyLights: {
             const Brightness* l = p_.lights().brightness();
             if (!l) return true;
             Brightness b = *l;
@@ -227,52 +303,114 @@ bool ProjectMode::apply(const Bind& bd, int d) {
 
 bool ProjectMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
-        case NameAt: if (!names()) return false; value = cur_; lo = 0; hi = kNameLen - 1; return true;
-        case ExportSong: value = exportSong(); lo = p_.project().rowLen ? kRowSong : 0; hi = kGrounds - 1; return true;
-        case PackAt: if (starter() < 0) return false; value = packOf(starter()).pack; lo = 0; hi = kStarterPackCount - 1; return true;
-        case ExportKindB: value = p_.exportSession().kind(); lo = 0; hi = kExportKinds - 1; return true;
-        case TaughtAt: if (!p_.taughtCount()) return false; value = taughtRow(); lo = 0; hi = p_.taughtCount() - 1; return true;
-        case TaughtKnob: { LearnedSpot s; if (!spot(s)) return false; value = ccOf(s, tempGet(p_.project(), at(s))); lo = 0; hi = kCcTop; return true; }
-        case CardSlot: value = p_.slot_; lo = kDemoRow; hi = kCardSlots; return true;
-        case ScreenLight: case KeyLights: {
+        case NameAt:
+            if (!names()) return false;
+            value = cur_;
+            lo = 0;
+            hi = kNameLen - 1;
+            return true;
+        case ExportSong:
+            value = exportSong();
+            lo = p_.project().rowLen ? kRowSong : 0;
+            hi = kGrounds - 1;
+            return true;
+        case PackAt:
+            if (starter() < 0) return false;
+            value = packOf(starter()).pack;
+            lo = 0;
+            hi = kStarterPackCount - 1;
+            return true;
+        case ExportKindB:
+            value = p_.exportSession().kind();
+            lo = 0;
+            hi = kExportKinds - 1;
+            return true;
+        case TaughtAt:
+            if (!p_.taughtCount()) return false;
+            value = taughtRow();
+            lo = 0;
+            hi = p_.taughtCount() - 1;
+            return true;
+        case TaughtKnob: {
+            LearnedSpot s;
+            if (!spot(s)) return false;
+            value = ccOf(s, tempGet(p_.project(), at(s)));
+            lo = 0;
+            hi = kCcTop;
+            return true;
+        }
+        case CardSlot:
+            value = p_.slot_;
+            lo = kDemoRow;
+            hi = kCardSlots;
+            return true;
+        case ScreenLight:
+        case KeyLights: {
             const Brightness* l = p_.lights().brightness();
             if (!l) return false;
             const bool screen = bd.id == ScreenLight;
-            value = screen ? l->screen : !l->dimKeys; lo = screen ? 1 : 0; hi = screen ? Brightness::kSteps : 1;
+            value = screen ? l->screen : !l->dimKeys;
+            lo = screen ? 1 : 0;
+            hi = screen ? Brightness::kSteps : 1;
             return true;
         }
-        case Cable: value = p_.transport().wires.get((Wire)bd.arg); lo = 0; hi = kWires[bd.arg].top; return true;
+        case Cable:
+            value = p_.transport().wires.get((Wire)bd.arg);
+            lo = 0;
+            hi = kWires[bd.arg].top;
+            return true;
         default: return false;
     }
 }
 
 bool ProjectMode::key(Key k) {
     switch (k) {
-        case Key::Left: case Key::Right: {
+        case Key::Left:
+        case Key::Right: {
             if (info()) return false;
             const int to = p_.slot_ + (k == Key::Left ? -1 : 1);
-            if (to < kDemoRow || to > kCardSlots) { p_.say(to < kDemoRow ? Toast::LineStart : Toast::LineEnd); return true; }
+            if (to < kDemoRow || to > kCardSlots) {
+                p_.say(to < kDemoRow ? Toast::LineStart : Toast::LineEnd);
+                return true;
+            }
             p_.slot_ = to;
             p_.dirty();
             return true;
         }
         case Key::Ok:
-            if (info()) { p_.playShow(); return true; }
-            if (exportRow()) { p_.exportSong(); return true; }
+            if (info()) {
+                p_.playShow();
+                return true;
+            }
+            if (exportRow()) {
+                p_.exportSong();
+                return true;
+            }
             p_.loadSlot();
             p_.dirty();
             return true;
-        case Key::Copy: case Key::Paste:   // the song on the row
+        case Key::Copy:
+        case Key::Paste:
             if (info()) return false;
-            if (k == Key::Copy) p_.copySlot(); else p_.pasteSlot();
+            if (k == Key::Copy) p_.copySlot();
+            else p_.pasteSlot();
             return true;
         case Key::Clear:
-            if (p_.onTaught() && p_.taughtCount()) { p_.forgetTaught(taughtRow()); p_.dirty(); return true; }
-            if (p_.onCables()) { p_.clearCables(); p_.dirty(); return true; }
-            if (info() || exportRow()) p_.say(Toast::NothingToClear); else p_.deleteSlot();
+            if (p_.onTaught() && p_.taughtCount()) {
+                p_.forgetTaught(taughtRow());
+                p_.dirty();
+                return true;
+            }
+            if (p_.onCables()) {
+                p_.clearCables();
+                p_.dirty();
+                return true;
+            }
+            if (info() || exportRow()) p_.say(Toast::NothingToClear);
+            else p_.deleteSlot();
             return true;
         default: return false;
     }
 }
 
-}  // namespace app
+}   // namespace app

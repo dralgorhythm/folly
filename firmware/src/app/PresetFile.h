@@ -13,28 +13,31 @@
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
 
-// The preset library on the card (docs/PRESETS_AND_WAVETABLES.md): a *.PRS a preset, the library's in /FOLLY/PRESETS, the player's in /MY FOLLY/PRESETS. Only
-// the index (INDEX.PIX) stays in memory. It is a cache with a fingerprint of the folder's listing: when that no longer matches, the files are read and it is
-// rewritten. Little endian. Everything read is checked, and a file that fails is skipped. tools/prs.py reads the same format.
+// The preset library on the card (docs/PRESETS_AND_WAVETABLES.md): a *.PRS a preset, the library's in /FOLLY/PRESETS,
+// the player's in /MY FOLLY/PRESETS. Only the index (INDEX.PIX) stays in memory. It is a cache with a fingerprint of
+// the folder's listing: when that no longer matches, the files are read and it is rewritten. Little endian. Everything
+// read is checked, and a file that fails is skipped. tools/prs.py reads the same format.
 namespace app {
 
-constexpr int kPresetSize = 256;           // version 2, with no movers of its own
-constexpr int kPresetMoving = 320;         // with movers, before the CRC
+constexpr int kPresetSize = 256;   // version 2, with no movers of its own
+constexpr int kPresetMoving = 320;   // with movers, before the CRC
 constexpr int kPresetMaxBytes = kPresetMoving;
 constexpr bool presetSizeOk(uint32_t n) { return n == (uint32_t)kPresetSize || n == (uint32_t)kPresetMoving; }
 constexpr int kPresetIndexHeader = 16;
 constexpr int kPresetIndexEntry = 64;
-constexpr int kPresetIndexVersion = 5;      // 5: the factory's second range, which an older build leaves out
-constexpr int kPresetCap = 1024;           // what the firmware lists (64 KB of index)
+constexpr int kPresetIndexVersion = 5;   // 5: the factory's second range, which an older build leaves out
+constexpr int kPresetCap = 1024;   // what the firmware lists (64 KB of index)
 
-// Whose a preset is, by its number. Only presetOwner knows the ranges (tools/preset_owner_lint.py). A number never changes meaning.
-constexpr int kPresetIdMin = 10;           // 0..9 stay unused
+// Whose a preset is, by its number. Only presetOwner knows the ranges (tools/preset_owner_lint.py). A number never
+// changes meaning.
+constexpr int kPresetIdMin = 10;   // 0..9 stay unused
 constexpr int kPresetBuiltinFirst = 900;   // the engines' own (app/Params.cpp kEnginePresets); never a card file's
 constexpr int kPresetBuiltins = 100;
 constexpr int kPresetFirstUser = kPresetBuiltinFirst + kPresetBuiltins;   // a saved preset gets the next id from here
 constexpr int kPresetUserMax = 32000;
-constexpr int kPresetFactoryMore = 32001;  // the factory's second range: an older build refuses these files
-constexpr int kPresetFactoryMoreMax = 32767;   // past it a project's int16 is below 0, which is none; 32768..65534 is kept for a third range
+constexpr int kPresetFactoryMore = 32001;   // the factory's second range: an older build refuses these files
+// past it a project's int16 is below 0, which is none; 32768..65534 is kept for a third range
+constexpr int kPresetFactoryMoreMax = 32767;
 enum class PresetOwner : uint8_t { None, Factory, BuiltIn, Player };
 constexpr PresetOwner presetOwner(int id) {
     if (id < kPresetIdMin) return PresetOwner::None;
@@ -47,21 +50,23 @@ constexpr PresetOwner presetOwner(int id) {
 constexpr int32_t presetOrder(int id) { return (int32_t)presetOwner(id) * 65536 + id; }
 // A factory number's place among them all; 0 for any other.
 constexpr int presetFactorySlot(int id) {
-    return presetOwner(id) != PresetOwner::Factory ? 0 : id < kPresetFactoryMore ? id : id - kPresetFactoryMore + kPresetBuiltinFirst;
+    return presetOwner(id) != PresetOwner::Factory ? 0
+        : id < kPresetFactoryMore                  ? id
+                                                   : id - kPresetFactoryMore + kPresetBuiltinFirst;
 }
 constexpr int kPresetFactorySlots = presetFactorySlot(kPresetFactoryMoreMax) + 1;
 
 constexpr int kPresetNameMax = 20;
-constexpr int kPresetFileMax = 31;         // with .PRS
-constexpr int kPresetSampleMax = 63;       // a card sample's lasting name
+constexpr int kPresetFileMax = 31;   // with .PRS
+constexpr int kPresetSampleMax = 63;   // a card sample's lasting name
 constexpr int kPresetVoicesMax = 5;
-constexpr int kPresetSends = 3;            // DELAY, REVERB, CHORUS
-constexpr int kPresetPlace = 2;            // on the shelf: bright (1 dark..255), length (1 short..255); 0: no place
+constexpr int kPresetSends = 3;   // DELAY, REVERB, CHORUS
+constexpr int kPresetPlace = 2;   // on the shelf: bright (1 dark..255), length (1 short..255); 0: no place
 
 struct PresetInfo {
     uint16_t id;
     UnitId engine;
-    uint8_t role, voices;                  // app::Role
+    uint8_t role, voices;   // app::Role
     char name[kPresetNameMax + 2];
     char file[kPresetFileMax + 1];
     uint8_t place[kPresetPlace];
@@ -71,24 +76,38 @@ struct PresetRecord {
     uint16_t id;
     UnitId engine;
     uint8_t role, voices;
-    uint8_t place[kPresetPlace];           // as measured (tools/sound_places.py); a saved sound has its origin's
+    uint8_t place[kPresetPlace];   // as measured (tools/sound_places.py); a saved sound has its origin's
     char name[kPresetNameMax + 2];
-    int16_t v[cap::kSoundParams];          // by ParamDef index
-    char sample[kPresetSampleMax + 1];     // if playsSample: a card sample's lasting name (SampleLib::keyWithin); "": v[0] is a built-in one's number
-    int16_t sampleAt;                      // its number on this card (presetLoad finds it), -1 none: v[0] plays. Not in the file
-    int16_t colour[cap::kColourParams];    // by ParamDef index. Loading keeps the lane's PAN and LEVEL; with PM_LEVEL this LEVEL is the sound's trim
-    uint8_t send[kPresetSends];            // loading sets COLOUR's DELAY and REVERB from these
-    uint8_t mask;                          // PM_*: what it carries
+    int16_t v[cap::kSoundParams];   // by ParamDef index
+    // if playsSample: a card sample's lasting name (SampleLib::keyWithin); "": v[0] is a built-in one's number
+    char sample[kPresetSampleMax + 1];
+    // its number on this card (presetLoad finds it), -1 none: v[0] plays. Not in the file
+    int16_t sampleAt;
+    // by ParamDef index. Loading keeps the lane's PAN and LEVEL; with PM_LEVEL this LEVEL is the sound's trim
+    int16_t colour[cap::kColourParams];
+    uint8_t send[kPresetSends];   // loading sets COLOUR's DELAY and REVERB from these
+    uint8_t mask;   // PM_*: what it carries
     uint8_t amp[kFxParams], delay[kFxParams], reverb[kFxParams], chorus[kFxParams];
-    Mover movers[cap::kMovers];            // the sound's own (ofSound)
-    bool moves() const { for (const Mover& m : movers) if (ofSound(m)) return true; return false; }
+    Mover movers[cap::kMovers];   // the sound's own (ofSound)
+    bool moves() const {
+        for (const Mover& m : movers)
+            if (ofSound(m)) return true;
+        return false;
+    }
 };
-enum : uint8_t { PM_DELAY = 1, PM_REVERB = 2, PM_CHORUS = 4, PM_AMP = 8, PM_ALL = 15,
-                 PM_LEVEL = 16,
-                 PM_MATCHED = 32 };   // version 2 only: COLOUR LEVEL is the preset's loudness match, which loading makes the sound's trim
+enum : uint8_t {
+    PM_DELAY = 1,
+    PM_REVERB = 2,
+    PM_CHORUS = 4,
+    PM_AMP = 8,
+    PM_ALL = 15,
+    PM_LEVEL = 16,
+    // version 2 only: COLOUR LEVEL is the preset's loudness match, which loading makes the sound's trim
+    PM_MATCHED = 32
+};
 
-// PM_MATCHED is the file's alone, never in a record: its DRIVE and BITS are on the present scale. A file that uses either without it is older and is refused.
-// Written only where it matters, so every other file keeps its bytes.
+// PM_MATCHED is the file's alone, never in a record: its DRIVE and BITS are on the present scale. A file that uses
+// either without it is older and is refused. Written only where it matters, so every other file keeps its bytes.
 enum class PresetParse : uint8_t { Ok, Size, Magic, Version, Crc, Field };
 
 // CRC-32 (zlib's) in steps: start from 0xFFFFFFFF; the CRC is the complement.
@@ -102,9 +121,19 @@ inline uint32_t presetCrcUpdate(uint32_t c, const uint8_t* d, size_t n) {
 inline uint32_t presetCrc(const uint8_t* d, size_t n) { return ~presetCrcUpdate(0xFFFFFFFFu, d, n); }
 
 inline uint16_t presetRd16(const uint8_t* p) { return (uint16_t)(p[0] | (p[1] << 8)); }
-inline uint32_t presetRd32(const uint8_t* p) { return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24); }
-inline void presetWr16(uint8_t* p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
-inline void presetWr32(uint8_t* p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24); }
+inline uint32_t presetRd32(const uint8_t* p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+inline void presetWr16(uint8_t* p, uint32_t v) {
+    p[0] = (uint8_t)v;
+    p[1] = (uint8_t)(v >> 8);
+}
+inline void presetWr32(uint8_t* p, uint32_t v) {
+    p[0] = (uint8_t)v;
+    p[1] = (uint8_t)(v >> 8);
+    p[2] = (uint8_t)(v >> 16);
+    p[3] = (uint8_t)(v >> 24);
+}
 
 // 1..20 printable ASCII, then zeros.
 inline bool presetNameOk(const char* f, int cap) {
@@ -114,7 +143,8 @@ inline bool presetNameOk(const char* f, int cap) {
         ++n;
     }
     if (n < 1 || n > kPresetNameMax || f[0] == ' ') return false;
-    for (int i = n; i < cap; ++i) if (f[i]) return false;
+    for (int i = n; i < cap; ++i)
+        if (f[i]) return false;
     return true;
 }
 
@@ -126,7 +156,8 @@ inline bool presetFileNameOk(const char* f) {
     if (e[0] != '.' || (e[1] | 32) != 'p' || (e[2] | 32) != 'r' || (e[3] | 32) != 's') return false;
     for (const char* c = f; c < e; ++c) {
         const char ch = *c;
-        const bool ok = (ch >= '0' && ch <= '9') || (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || ch == ' ' || ch == '_' || ch == '-' || ch == '.' || ch == '(' || ch == ')';
+        const bool ok = (ch >= '0' && ch <= '9') || (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || ch == ' ' ||
+            ch == '_' || ch == '-' || ch == '.' || ch == '(' || ch == ')';
         if (!ok) return false;
     }
     return f[0] != '.';
@@ -143,7 +174,8 @@ inline void presetFileNameFor(int id, const char* name, char out[kPresetFileMax 
     out[n++] = ' ';
     for (int i = 0; name[i] && i < kPresetNameMax && n < kPresetFileMax - 4; ++i) {
         const char ch = name[i];
-        const bool ok = (ch >= '0' && ch <= '9') || (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || ch == ' ' || ch == '_' || ch == '-' || ch == '.' || ch == '(' || ch == ')';
+        const bool ok = (ch >= '0' && ch <= '9') || (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || ch == ' ' ||
+            ch == '_' || ch == '-' || ch == '.' || ch == '(' || ch == ')';
         out[n++] = ok ? ch : '_';
     }
     memcpy(out + n, ".PRS", 5);
@@ -154,16 +186,22 @@ inline const core::ParamDef* presetDefs(UnitId engine, int& n) {
     n = 0;
     if (engine == core::kNoUnit || engine == core::unit::Colour) return nullptr;
     const core::ParamDef* d = engines::paramsOf(engine, &n);
-    if (!d || n > cap::kSoundParams) { n = 0; return nullptr; }
+    if (!d || n > cap::kSoundParams) {
+        n = 0;
+        return nullptr;
+    }
     return d;
 }
-inline bool presetIdOk(int id) { return presetOwner(id) == PresetOwner::Factory || presetOwner(id) == PresetOwner::Player; }   // a card file's
+// a card file's
+inline bool presetIdOk(int id) {
+    return presetOwner(id) == PresetOwner::Factory || presetOwner(id) == PresetOwner::Player;
+}
 inline bool presetRoleOk(int role) { return role == (int)Role::None || isSoundRole((uint8_t)role); }
 
 inline bool presetHeadOk(int id, UnitId engine, int role, int voices, const char* name) {
     int n = 0;
     return presetIdOk(id) && presetDefs(engine, n) && presetRoleOk(role) && voices >= 1 && voices <= kPresetVoicesMax &&
-           presetNameOk(name, kPresetNameMax + 2);
+        presetNameOk(name, kPresetNameMax + 2);
 }
 
 // amp, delay, reverb, chorus (8 each), brought into range.
@@ -191,11 +229,12 @@ inline void presetColourDefaults(PresetRecord& r) {
     for (int i = 0; i < cap::kColourParams; ++i) r.colour[i] = cd && i < n ? cd[i].def : 0;
 }
 
-
-// Version 2: magic "DBPR", 2, id, engine, role, voices, value count, COLOUR count, place[2], name[24], sends[3], mask, amp[8], delay[8], reverb[8],
-// chorus[8], COLOUR int16[16], values int16[72], CRC-32. A value past its count takes its default; every value is brought into range. An engine that plays a
-// sample has the card sample's lasting name after its values, zero-ended; value 0 is the built-in one that plays where the card lacks it. With movers, 64 bytes
-// more: at 252 their count and record size, then each (source, target, start, follow, depth, rate, skew, phase, fade), zeros to the CRC-32 in the last four.
+// Version 2: magic "DBPR", 2, id, engine, role, voices, value count, COLOUR count, place[2], name[24], sends[3], mask,
+// amp[8], delay[8], reverb[8], chorus[8], COLOUR int16[16], values int16[72], CRC-32. A value past its count takes its
+// default; every value is brought into range. An engine that plays a sample has the card sample's lasting name after
+// its values, zero-ended; value 0 is the built-in one that plays where the card lacks it. With movers, 64 bytes more:
+// at 252 their count and record size, then each (source, target, start, follow, depth, rate, skew, phase, fade), zeros
+// to the CRC-32 in the last four.
 constexpr int kPresetOffPlace = 14, kPresetOffName = 16, kPresetOffSends = 40, kPresetOffFx = 44, kPresetOffColour = 76;
 constexpr int kPresetColours = 16;   // COLOUR's room in the file
 static_assert(engines::colour::kOfSound <= kPresetColours, "a preset file holds the sound's own of COLOUR");
@@ -230,7 +269,8 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     memcpy(r.name, d + kPresetOffName, kPresetNameMax + 2);
     memcpy(r.place, d + kPresetOffPlace, kPresetPlace);
     if (!presetHeadOk(r.id, r.engine, r.role, r.voices, r.name)) return PresetParse::Field;
-    if (d[kPresetOffName + kPresetNameMax + 2] != 0 || d[kPresetOffName + kPresetNameMax + 3] != 0) return PresetParse::Field;
+    if (d[kPresetOffName + kPresetNameMax + 2] != 0 || d[kPresetOffName + kPresetNameMax + 3] != 0)
+        return PresetParse::Field;
     int count = 0, colours = 0;
     const core::ParamDef* defs = presetDefs(r.engine, count);
     const core::ParamDef* cd = engines::paramsOf(core::unit::Colour, &colours);
@@ -239,19 +279,26 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     for (int i = 0; i < count; ++i)
         r.v[i] = i < nv ? clampDef((int16_t)presetRd16(d + kPresetOffValues + 2 * i), defs[i]) : defs[i].def;
     if (core::playsSample(r.engine)) {
-        const int room = 2 * (cap::kSoundParams - nv) < kPresetSampleMax ? 2 * (cap::kSoundParams - nv) : kPresetSampleMax;
+        const int room =
+            2 * (cap::kSoundParams - nv) < kPresetSampleMax ? 2 * (cap::kSoundParams - nv) : kPresetSampleMax;
         memcpy(r.sample, d + kPresetOffValues + 2 * nv, (size_t)room);   // r is zeroed and one longer: it ends
-        for (const char* c = r.sample; *c; ++c) if ((uint8_t)*c < 0x20) return PresetParse::Field;   // past ASCII is a letter in the card's code page
+        // past ASCII is a letter in the card's code page
+        for (const char* c = r.sample; *c; ++c)
+            if ((uint8_t)*c < 0x20) return PresetParse::Field;
     }
     core::ParamDef trim = cd[engines::colour::LEVEL];   // a trim (PM_LEVEL) goes higher than the fader
     trim.hi = (int16_t)lim::kTrim.hi;
     for (int i = 0; i < colours && i < cap::kColourParams; ++i)
-        r.colour[i] = i < nc && i < engines::colour::kOfSound ? clampDef((int16_t)presetRd16(d + kPresetOffColour + 2 * i), i == engines::colour::LEVEL ? trim : cd[i]) : cd[i].def;
+        r.colour[i] = i < nc && i < engines::colour::kOfSound
+            ? clampDef((int16_t)presetRd16(d + kPresetOffColour + 2 * i), i == engines::colour::LEVEL ? trim : cd[i])
+            : cd[i].def;
     for (int i = 0; i < kPresetSends; ++i) r.send[i] = d[kPresetOffSends + i] > 127 ? 127 : d[kPresetOffSends + i];
     r.mask = d[kPresetOffSends + kPresetSends];
     if (r.mask & ~(PM_ALL | PM_LEVEL | PM_MATCHED)) return PresetParse::Field;
-    if (!(r.mask & PM_LEVEL)) r.colour[engines::colour::LEVEL] = clampDef(r.colour[engines::colour::LEVEL], cd[engines::colour::LEVEL]);
-    if (!(r.mask & PM_MATCHED) && (r.colour[engines::colour::DRIVE] > 0 || r.colour[engines::colour::BITS] > 0)) return PresetParse::Field;
+    if (!(r.mask & PM_LEVEL))
+        r.colour[engines::colour::LEVEL] = clampDef(r.colour[engines::colour::LEVEL], cd[engines::colour::LEVEL]);
+    if (!(r.mask & PM_MATCHED) && (r.colour[engines::colour::DRIVE] > 0 || r.colour[engines::colour::BITS] > 0))
+        return PresetParse::Field;
     r.mask &= (uint8_t)~PM_MATCHED;
     presetFxIn(d + kPresetOffFx, r);
     if (n == (size_t)kPresetMoving) presetMoversIn(d + kPresetOffMovers, r);
@@ -310,16 +357,20 @@ inline size_t presetFileOf(const PresetRecord& r, uint8_t out[kPresetMoving]) {
         memcpy(p, head, sizeof head);
         uint8_t* at = p + sizeof head;
         const int rest[] = {m.depth, m.rate, m.skew, m.phase, m.fade};
-        for (const int v : rest) { presetWr16(at, (uint16_t)v); at += sizeof(uint16_t); }
+        for (const int v : rest) {
+            presetWr16(at, (uint16_t)v);
+            at += sizeof(uint16_t);
+        }
         p += kPresetMoverBytes;
     }
     presetWr32(out + kPresetMoving - 4, presetCrc(out, kPresetMoving - 4));
     return kPresetMoving;
 }
 
-// The index: a header ("DBPX", version, count, the folder's fingerprint), entries (id, role, voices, banks, name[22], file[32], engine, place[2]), then the
-// CRC-32 of it all. Read and written a piece at a time: its 64 KB is never in memory. Another version is written again.
-// written again; the version moves when files that were left out are listed, or an entry says more.
+// The index: a header ("DBPX", version, count, the folder's fingerprint), entries (id, role, voices, banks, name[22],
+// file[32], engine, place[2]), then the CRC-32 of it all. Read and written a piece at a time: its 64 KB is never in
+// memory. Another version is written again. written again; the version moves when files that were left out are listed,
+// or an entry says more.
 inline size_t presetIndexSize(int count) { return (size_t)kPresetIndexHeader + (size_t)count * kPresetIndexEntry + 4; }
 
 inline void encodePresetIndexHeader(int count, uint32_t fingerprint, uint8_t out[kPresetIndexHeader]) {
@@ -364,13 +415,19 @@ inline bool decodePresetIndexEntry(const uint8_t* p, PresetInfo& x) {
 // FNV-1a over name, size, date. Shares are added, so the listing's order does not matter.
 inline uint32_t presetFileStamp(const char* name, uint32_t size, uint32_t stamp) {
     uint32_t h = 2166136261u;
-    for (const char* c = name; *c; ++c) { h ^= (uint8_t)*c; h *= 16777619u; }
+    for (const char* c = name; *c; ++c) {
+        h ^= (uint8_t)*c;
+        h *= 16777619u;
+    }
     const uint32_t w[2] = {size, stamp};
     for (int i = 0; i < 2; ++i)
-        for (int k = 0; k < 4; ++k) { h ^= (w[i] >> (8 * k)) & 0xFF; h *= 16777619u; }
+        for (int k = 0; k < 4; ++k) {
+            h ^= (w[i] >> (8 * k)) & 0xFF;
+            h *= 16777619u;
+        }
     return h;
 }
 
-}  // namespace app
+}   // namespace app
 
 #endif

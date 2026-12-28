@@ -1,4 +1,5 @@
-// One change of the song, picked, moved, taken out and named. A knob's moves in a slot are one change, a run. Main loop only, under AudioHold.
+// One change of the song, picked, moved, taken out and named. A knob's moves in a slot are one change, a run. Main loop
+// only, under AudioHold.
 #pragma once
 #include <stdint.h>
 
@@ -12,7 +13,9 @@ namespace app {
 
 inline int rowSlotEvents(const Project& pj, int slot) { return rowFirst(pj, slot + 1) - rowFirst(pj, slot); }
 
-// To `step` of its slot, or as near as it can; returns its new index. Never lands where one of two would go (rowReplaces): it stops beyond that step, or short of it, so a knob running a change past others deletes none. On a shared step it lands last.
+// To `step` of its slot, or as near as it can; returns its new index. Never lands where one of two would go
+// (rowReplaces): it stops beyond that step, or short of it, so a knob running a change past others deletes none. On a
+// shared step it lands last.
 inline int rowEventMove(Project& pj, int i, int step) {
     if (i < 0 || i >= pj.nRowEvents) return i;
     const RowEvent e = pj.rowEvents[i];
@@ -21,7 +24,8 @@ inline int rowEventMove(Project& pj, int i, int step) {
     const int to = step < 0 ? 0 : step > last ? last : step;
     if (to == from) return i;
     const auto taken = [&](int s) {
-        for (int k = rowFirst(pj, e.slot, (uint32_t)s); k < pj.nRowEvents && pj.rowEvents[k].slot == e.slot && pj.rowEvents[k].step == s; ++k)
+        for (int k = rowFirst(pj, e.slot, (uint32_t)s);
+             k < pj.nRowEvents && pj.rowEvents[k].slot == e.slot && pj.rowEvents[k].step == s; ++k)
             if (k != i && rowReplaces(pj.rowEvents[k].what, e.what)) return true;
         return false;
     };
@@ -32,8 +36,10 @@ inline int rowEventMove(Project& pj, int i, int step) {
         for (at = to; at != from && taken(at);) at -= dir;
     if (at == from || at > last) return i;
     int k = i;
-    for (; k + 1 < pj.nRowEvents && pj.rowEvents[k + 1].slot == e.slot && pj.rowEvents[k + 1].step <= at; ++k) pj.rowEvents[k] = pj.rowEvents[k + 1];
-    for (; k > 0 && pj.rowEvents[k - 1].slot == e.slot && pj.rowEvents[k - 1].step > at; --k) pj.rowEvents[k] = pj.rowEvents[k - 1];
+    for (; k + 1 < pj.nRowEvents && pj.rowEvents[k + 1].slot == e.slot && pj.rowEvents[k + 1].step <= at; ++k)
+        pj.rowEvents[k] = pj.rowEvents[k + 1];
+    for (; k > 0 && pj.rowEvents[k - 1].slot == e.slot && pj.rowEvents[k - 1].step > at; --k)
+        pj.rowEvents[k] = pj.rowEvents[k - 1];
     pj.rowEvents[k] = e;
     pj.rowEvents[k].step = (uint16_t)at;
     return k;
@@ -48,7 +54,8 @@ inline int rowRunEnd(const MoveList& l, int from) {
 }
 template <class Fn>   // it returns false to stop
 inline void rowEachRun(const MoveList& l, int slot, Fn&& fn) {
-    for (int i = movesFrom(l, slot); i < l.n && l.v[i].slot == slot; i = rowRunEnd(l, i)) if (!fn(i)) return;
+    for (int i = movesFrom(l, slot); i < l.n && l.v[i].slot == slot; i = rowRunEnd(l, i))
+        if (!fn(i)) return;
 }
 // Moves whole, and stops where its first or last move meets the slot's ends.
 DBOY_COLD inline void rowRunMove(Project& pj, int from, int step) {
@@ -61,16 +68,24 @@ DBOY_COLD inline void rowRunMove(Project& pj, int from, int step) {
 }
 
 // ---- a slot's changes and runs as one list: on one step the changes first.
-struct RowItem { int at = -1; bool run = false; };   // an index of rowEvents, or of moves.v where the run begins; -1 none
+// an index of rowEvents, or of moves.v where the run begins; -1 none
+struct RowItem {
+    int at = -1;
+    bool run = false;
+};
 DBOY_COLD inline int rowItemsBefore(const Project& pj, int slot, uint32_t step) {
     int n = rowFirst(pj, slot, step) - rowFirst(pj, slot);
-    rowEachRun(pj.moves, slot, [&](int i) { n += pj.moves.v[i].step < step; return true; });
+    rowEachRun(pj.moves, slot, [&](int i) {
+        n += pj.moves.v[i].step < step;
+        return true;
+    });
     return n;
 }
 inline int rowItems(const Project& pj, int slot) { return rowItemsBefore(pj, slot, 0x10000); }
 DBOY_COLD inline RowItem rowItem(const Project& pj, int slot, int k) {   // from 0
     if (k < 0 || k >= rowItems(pj, slot)) return RowItem{};
-    uint32_t lo = 0, hi = 0x10000;   // the last step with no more than k before it; halved, as a slot can hold very many
+    // the last step with no more than k before it; halved, as a slot can hold very many
+    uint32_t lo = 0, hi = 0x10000;
     while (hi - lo > 1) {
         const uint32_t mid = (lo + hi) / 2;
         if (rowItemsBefore(pj, slot, mid) <= k) lo = mid;
@@ -81,7 +96,11 @@ DBOY_COLD inline RowItem rowItem(const Project& pj, int slot, int k) {   // from
     if (k < here) return RowItem{e + k, false};
     k -= here;
     RowItem r;
-    rowEachRun(pj.moves, slot, [&](int i) { if (pj.moves.v[i].step != lo || k--) return true; r = RowItem{i, true}; return false; });
+    rowEachRun(pj.moves, slot, [&](int i) {
+        if (pj.moves.v[i].step != lo || k--) return true;
+        r = RowItem{i, true};
+        return false;
+    });
     return r;
 }
 DBOY_COLD inline int rowItemPlace(const Project& pj, int slot, const RowItem& it) {
@@ -89,7 +108,10 @@ DBOY_COLD inline int rowItemPlace(const Project& pj, int slot, const RowItem& it
     const int n = rowItemsBefore(pj, slot, step), e = rowFirst(pj, slot, step);
     if (!it.run) return n + it.at - e;
     int runs = 0;
-    rowEachRun(pj.moves, slot, [&](int i) { runs += i < it.at && pj.moves.v[i].step == step; return i < it.at; });
+    rowEachRun(pj.moves, slot, [&](int i) {
+        runs += i < it.at && pj.moves.v[i].step == step;
+        return i < it.at;
+    });
     return n + rowFirst(pj, slot, step + 1) - e + runs;
 }
 
@@ -107,11 +129,15 @@ inline void rowEventName(Str<N>& out, const Project& pj, const RowEvent& e) {
             out.add(d ? d->name : "CARD ?");   // a card this build lacks
             return;
         }
-        case core::LandKind::CardLift: out.add("LIFT ").add(l.a < (int)(sizeof(kTable) / sizeof(kTable[0])) ? kTable[l.a] : "?"); return;
+        case core::LandKind::CardLift:
+            out.add("LIFT ").add(l.a < (int)(sizeof(kTable) / sizeof(kTable[0])) ? kTable[l.a] : "?");
+            return;
         case core::LandKind::Chord: {
-            const int scale = l.a & core::kChordTapBorrow ? parallelScale(pj.scale) : pj.scale, degree = l.a & (core::kChordTapBorrow - 1);
+            const int scale = l.a & core::kChordTapBorrow ? parallelScale(pj.scale) : pj.scale,
+                      degree = l.a & (core::kChordTapBorrow - 1);
             int iv[kMaxChordNotes];
-            romanName(out, degree, chordType(iv, stackedChord(scale, degree, pj.grounds[pj.row[e.slot].ground].prog.stack, iv)));
+            romanName(out, degree,
+                      chordType(iv, stackedChord(scale, degree, pj.grounds[pj.row[e.slot].ground].prog.stack, iv)));
             return;
         }
         case core::LandKind::PhraseNow: out.add("PHRASE ").num(l.a + 1); return;
@@ -122,7 +148,11 @@ inline void rowEventName(Str<N>& out, const Project& pj, const RowEvent& e) {
 // bar.beat.step, from 1.
 template <int N>
 inline void rowStepName(Str<N>& out, int step) {
-    out.num(step / cap::kStepsPerBar + 1).ch('.').num(step % cap::kStepsPerBar / cap::kStepsPerBeat + 1).ch('.').num(step % cap::kStepsPerBeat + 1);
+    out.num(step / cap::kStepsPerBar + 1)
+        .ch('.')
+        .num(step % cap::kStepsPerBar / cap::kStepsPerBeat + 1)
+        .ch('.')
+        .num(step % cap::kStepsPerBeat + 1);
 }
 
-}  // namespace app
+}   // namespace app

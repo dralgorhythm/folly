@@ -14,18 +14,27 @@
 
 static int bad = 0;
 static void check(bool good, const std::string& what) {
-    if (!good) { ++bad; printf("FAILED: %s\n", what.c_str()); }
+    if (!good) {
+        ++bad;
+        printf("FAILED: %s\n", what.c_str());
+    }
 }
 
 static void finds() {
     const char* const texts[] = {"", "A", "LANE", "MUTE OF LANE 3", "LALANE", "LAN", "K7 next=3 running=2"};
     const char* const words[] = {"", "LANE", "next=", "running=", "3", "ANEX"};
     for (const char* t : texts)
-        for (const char* w : words) check(board::small::find(t, w) == strstr(t, w), std::string("find ") + w + " in \"" + t + "\"");
+        for (const char* w : words)
+            check(board::small::find(t, w) == strstr(t, w), std::string("find ") + w + " in \"" + t + "\"");
 }
 
-struct Row { char name[13]; int was; };
-static int byName(const void* a, const void* b) { return strcmp(static_cast<const Row*>(a)->name, static_cast<const Row*>(b)->name); }
+struct Row {
+    char name[13];
+    int was;
+};
+static int byName(const void* a, const void* b) {
+    return strcmp(static_cast<const Row*>(a)->name, static_cast<const Row*>(b)->name);
+}
 
 static void sorts() {
     for (int n : {0, 1, 2, 3, 4, 5, 13, 40, 41, 500, 3000})
@@ -40,7 +49,8 @@ static void sorts() {
             std::sort(want.begin(), want.end(), [](const Row& a, const Row& b) { return byName(&a, &b) < 0; });
             board::small::sort(rows.data(), rows.size(), sizeof(Row), byName);
             bool same = true;
-            for (size_t i = 0; i < rows.size(); ++i) same = same && byName(&rows[i], &want[i]) == 0 && rows[i].was == want[i].was;
+            for (size_t i = 0; i < rows.size(); ++i)
+                same = same && byName(&rows[i], &want[i]) == 0 && rows[i].was == want[i].was;
             check(same, "sort " + std::to_string(n) + " rows, order " + std::to_string(order));
         }
 }
@@ -66,13 +76,19 @@ static void curves() {
     for (float x = 1e-30f; x < 1e30f; x *= 1.00003f)
         if (fabsf(x - 1.0f) > 1e-3f) log = std::max(log, places(board::small::decimal(x), log10((double)x)));
     check(arc < 1.0 && cosArc < 1.0 && tan < 2.0 && log < 2.0,
-          "last places: asin " + std::to_string(arc) + " acos " + std::to_string(cosArc) + " tan " + std::to_string(tan) + " log10 " + std::to_string(log));
-    check(std::isnan(board::small::arcsine(1.01f)) && std::isnan(board::small::arccosine(-1.01f)) && std::isnan(board::small::tangent(NAN)), "no answer is not a number");
-    check(board::small::decimal(1.0f) == 0.0f && std::isinf(board::small::decimal(0.0f)) && board::small::arccosine(1.0f) == 0.0f, "the ends");
+          "last places: asin " + std::to_string(arc) + " acos " + std::to_string(cosArc) + " tan " +
+              std::to_string(tan) + " log10 " + std::to_string(log));
+    check(std::isnan(board::small::arcsine(1.01f)) && std::isnan(board::small::arccosine(-1.01f)) &&
+              std::isnan(board::small::tangent(NAN)),
+          "no answer is not a number");
+    check(board::small::decimal(1.0f) == 0.0f && std::isinf(board::small::decimal(0.0f)) &&
+              board::small::arccosine(1.0f) == 0.0f,
+          "the ends");
 }
 
 static void texts() {
-    const char* const all[] = {"", "A", "a", "Kick 01.wav", "KICK 01.WAV", "kick 02.wav", "MY FOLLY/SONGS", "\x80z", "\xFFZ", "a\0b"};
+    const char* const all[] = {"",      "A",     "a",   "Kick 01.wav", "KICK 01.WAV", "kick 02.wav", "MY FOLLY/SONGS",
+                               "\x80z", "\xFFZ", "a\0b"};
     const auto sign = [](int v) { return (v > 0) - (v < 0); };
     for (const char* a : all) {
         check(board::small::length(a) == strlen(a), std::string("length of ") + a);
@@ -81,14 +97,18 @@ static void texts() {
             check(board::small::last(a, (char)c) == strrchr(a, c), std::string("last in ") + a);
         }
         for (const char* b : all) {
-            check(sign(board::small::compareAnyCase(a, b)) == sign(strcasecmp(a, b)), std::string("any case: ") + a + " and " + b);
+            check(sign(board::small::compareAnyCase(a, b)) == sign(strcasecmp(a, b)),
+                  std::string("any case: ") + a + " and " + b);
             for (size_t n : {size_t{0}, size_t{1}, size_t{4}, size_t{20}}) {
-                check(sign(board::small::compare(a, b, n)) == sign(strncmp(a, b, n)), std::string("compare: ") + a + " and " + b);
+                check(sign(board::small::compare(a, b, n)) == sign(strncmp(a, b, n)),
+                      std::string("compare: ") + a + " and " + b);
                 char got[64], want[64];
                 memset(got, '#', sizeof got);
                 memset(want, '#', sizeof want);
-                board::small::copy(got, a); strcpy(want, a);
-                board::small::append(got, b, n); strncat(want, b, n);
+                board::small::copy(got, a);
+                strcpy(want, a);
+                board::small::append(got, b, n);
+                strncat(want, b, n);
                 board::small::copy(got + 40, b, n);
                 memset(want + 40, 0, n);
                 memcpy(want + 40, b, std::min(n, strlen(b)));
@@ -102,7 +122,9 @@ static void compares() {
     const char* const texts[] = {"", "A", "a", "LANE", "LANE 3", "LAN", "\x80", "\xFF", "LAN\xC4"};
     const auto sign = [](int v) { return (v > 0) - (v < 0); };
     for (const char* a : texts)
-        for (const char* b : texts) check(sign(board::small::compare(a, b)) == sign(strcmp(a, b)), std::string("compare \"") + a + "\" with \"" + b + "\"");
+        for (const char* b : texts)
+            check(sign(board::small::compare(a, b)) == sign(strcmp(a, b)),
+                  std::string("compare \"") + a + "\" with \"" + b + "\"");
 }
 
 static void numbers() {
@@ -117,14 +139,20 @@ static void mods() {
         const double got = board::small::mod(x, y), want = fmod(x, y);
         return (std::isnan(got) && std::isnan(want)) || memcmp(&got, &want, sizeof got) == 0;
     };
-    const auto of = [&](uint64_t bits) { double d; memcpy(&d, &bits, sizeof d); return d; };
+    const auto of = [&](uint64_t bits) {
+        double d;
+        memcpy(&d, &bits, sizeof d);
+        return d;
+    };
     int off = 0;
     for (int i = 0; i < 200000; ++i) {
         const double x = (double)(int64_t)draw() / 4294967296.0, y = (double)(int64_t)draw() / 1099511627776.0;
         off += !same(x, y) + !same(y, x) + !same(floor(x), floor(y));
         if (i < 2000) off += !same(of(draw()), of(draw()));   // any bits at all
     }
-    const double ends[] = {0.0, -0.0, 1.0, -1.0, 5e-324, 1e-310, 2.2250738585072014e-308, 1.7976931348623157e308, HUGE_VAL, -HUGE_VAL, NAN, 3.0, 0.1};
+    const double ends[] = {
+        0.0,      -0.0,      1.0, -1.0, 5e-324, 1e-310, 2.2250738585072014e-308, 1.7976931348623157e308,
+        HUGE_VAL, -HUGE_VAL, NAN, 3.0,  0.1};
     for (double x : ends)
         for (double y : ends) off += !same(x, y);
     check(off == 0, "mod is not fmod in " + std::to_string(off) + " cases");
@@ -139,7 +167,8 @@ __attribute__((format(printf, 1, 2))) static void prints(const char* f, ...) {
         const int n = board::small::format(&got[0], cap, f, a), m = vsnprintf(&want[0], cap, f, b);
         va_end(a);
         va_end(b);
-        got.resize(cap); want.resize(cap);
+        got.resize(cap);
+        want.resize(cap);
         check(n == m && std::string(got.c_str()) == want.c_str(), std::string("format ") + f + " gives " + got.c_str());
     }
 }
@@ -160,10 +189,14 @@ static void widens() {
             v = v * 6364136223846793005u + 1442695040888963407u;
             const uint64_t u = v >> shift;
             const int64_t s = (int64_t)v >> shift;
-            same = same && board::small::wide((uint32_t)(u >> 32), (uint32_t)u) == (double)u && board::small::wide((int32_t)(s >> 32), (uint32_t)s) == (double)s;
+            same = same && board::small::wide((uint32_t)(u >> 32), (uint32_t)u) == (double)u &&
+                board::small::wide((int32_t)(s >> 32), (uint32_t)s) == (double)s;
         }
-    for (uint64_t u : {uint64_t{0}, uint64_t{1}, ~uint64_t{0}, uint64_t{1} << 63, (uint64_t{1} << 53) + 1, (uint64_t{1} << 54) + 2, (uint64_t{1} << 54) + 6})   // the ends, and ties
-        same = same && board::small::wide((uint32_t)(u >> 32), (uint32_t)u) == (double)u && board::small::wide((int32_t)(u >> 32), (uint32_t)u) == (double)(int64_t)u;
+    // the ends, and ties
+    for (uint64_t u : {uint64_t{0}, uint64_t{1}, ~uint64_t{0}, uint64_t{1} << 63, (uint64_t{1} << 53) + 1,
+                       (uint64_t{1} << 54) + 2, (uint64_t{1} << 54) + 6})
+        same = same && board::small::wide((uint32_t)(u >> 32), (uint32_t)u) == (double)u &&
+            board::small::wide((int32_t)(u >> 32), (uint32_t)u) == (double)(int64_t)u;
     check(same, "a 64-bit integer as a double differs from the compiler's");
 }
 

@@ -9,29 +9,30 @@ namespace app {
 
 // The REC screen's settings and the recording's state (audio/Recorder.h does the work on the board).
 struct RecSettings {
-    uint8_t source = 0;       // 0 the line input, 1 the instrument's own output
+    uint8_t source = 0;   // 0 the line input, 1 the instrument's own output
     uint8_t channel = 0;
-    uint8_t autoCapture = 1;  // 1: a take starts when the input passes the threshold
-    uint8_t gain = 0;         // the line input's: 0..15, 1.5 dB each
-    uint8_t monitor = 0;      // 0..127: the line input's share in the outputs
+    uint8_t autoCapture = 1;   // 1: a take starts when the input passes the threshold
+    uint8_t gain = 0;   // the line input's: 0..15, 1.5 dB each
+    uint8_t monitor = 0;   // 0..127: the line input's share in the outputs
     uint8_t stop = 0;
     int8_t thresholdDb = -30;
     uint8_t bars = 2;
-    uint32_t need = 0;        // frames those bars take at the song's tempo; 0: BARS is FREE or the song is stopped
+    uint32_t need = 0;   // frames those bars take at the song's tempo; 0: BARS is FREE or the song is stopped
 };
 constexpr int kRecStopChoices = 5;
-static const float kRecStops[kRecStopChoices] = {0.0f, 0.5f, 1.0f, 2.0f, 4.0f};   // seconds below the threshold that end a take (0: off)
+// seconds below the threshold that end a take (0: off)
+static const float kRecStops[kRecStopChoices] = {0.0f, 0.5f, 1.0f, 2.0f, 4.0f};
 constexpr int kRecBarChoices = 5;
 static const uint8_t kRecBars[kRecBarChoices] = {0, 1, 2, 4, 8};   // 0: FREE
 enum RecState : uint8_t { REC_IDLE, REC_ARMED, REC_TAKING, REC_DONE };
 struct RecStatus {
     uint8_t state = REC_IDLE;
     bool clipped = false;
-    float peak = 0.0f;        // 0..1, since the last look
+    float peak = 0.0f;   // 0..1, since the last look
     uint32_t frames = 0, capacity = 0, rate = 44100;
     const int16_t* data = nullptr;
-    uint8_t bars = 0;         // from a line to a line; 0: not in bars
-    int playing = -1;         // the frame of a finished take that sounds now; -1 none
+    uint8_t bars = 0;   // from a line to a line; 0: not in bars
+    int playing = -1;   // the frame of a finished take that sounds now; -1 none
 };
 
 // A client without a recorder keeps the defaults.
@@ -39,16 +40,19 @@ class Recorder {
    public:
     virtual ~Recorder() {}
     virtual bool recAvailable() { return false; }
-    virtual void recListen(const RecSettings& s, bool on) {}   // on while the screen is open: the meter and the line input run
+    // on while the screen is open: the meter and the line input run
+    virtual void recListen(const RecSettings& s, bool on) {}
     virtual bool recStart(const RecSettings& s) { return false; }   // false: no memory, or not enough for `need`
     virtual Toast recNoRoom() { return kNoToast; }   // why recStart was refused (none: NO ROOM FOR TAKES)
-    virtual void recStop() {}                            // waiting: gives up; taking: the take ends
+    virtual void recStop() {}   // waiting: gives up; taking: the take ends
     virtual void recStatus(RecStatus& out) {}
-    virtual int recKeep() { return -1; }                 // the take becomes a sample, on the card if there is one: its number, or -1
+    // the take becomes a sample, on the card if there is one: its number, or -1
+    virtual int recKeep() { return -1; }
     virtual void recDiscard() {}
-    virtual int recSaveError() { return 0; }             // the last kept take: 0 on the card, -1 no card, else a card error
+    // the last kept take: 0 on the card, -1 no card, else a card error
+    virtual int recSaveError() { return 0; }
 };
 
-}  // namespace app
+}   // namespace app
 
 #endif

@@ -38,29 +38,38 @@ void auditionStart(int s, bool heard) {
 app::Toast auditionProblem() {
     switch (auditionLoad) {
         case board::Card::Load::Ok: return app::Toast::None;
-        case board::Card::Load::Full: return app::Toast::TooLongToPreview;   // the audition buffers got no memory: a long sample is cut, not refused
+        // the audition buffers got no memory: a long sample is cut, not refused
+        case board::Card::Load::Full: return app::Toast::TooLongToPreview;
         case board::Card::Load::NoCard: return app::Toast::NoCard;
         default: return app::Toast::FileUnreadable;
     }
 }
 
-// With no room for both, the lane gives up the sample it had: silent until the new one is whole. True: there was one, so try again.
+// With no room for both, the lane gives up the sample it had: silent until the new one is whole. True: there was one,
+// so try again.
 static bool letGoStandIn(int i) {
     const int had = samples->items[i].standIn;
     if (!had) return false;
     samples->items[i].standIn = 0;
-    for (int16_t& heard : laneHeard) if (heard == had) heard = 0;
+    for (int16_t& heard : laneHeard)
+        if (heard == had) heard = 0;
     return true;
 }
 
-// If the cache is full, samples the project no longer uses make way; what plays from the others plays on, but a GRAIN lane's notes end. False: no card, no room at all, or still being read.
+// If the cache is full, samples the project no longer uses make way; what plays from the others plays on, but a GRAIN
+// lane's notes end. False: no card, no room at all, or still being read.
 bool need(int i) {
-    // Memory comes back without notice (a wavetable's slot retires a while after its last note), so it is tried again; only the first time says so.
+    // Memory comes back without notice (a wavetable's slot retires a while after its last note), so it is tried again;
+    // only the first time says so.
     static uint32_t triedAt = 0;
     const bool again = i == notFitting;
     if (again && HAL_GetTick() - triedAt < 2000) return true;
     triedAt = HAL_GetTick();
-    const auto noRoom = [&] { notFitting = i; if (!again) ui->say(app::Toast::SampleMemoryFull); return false; };
+    const auto noRoom = [&] {
+        notFitting = i;
+        if (!again) ui->say(app::Toast::SampleMemoryFull);
+        return false;
+    };
     board::Card::Load r = board::card.loadSome(*samples, i);
     if (r == board::Card::Load::Full) {
         if (!board::card.canEvict(*samples, *project)) return letGoStandIn(i) ? false : noRoom();
@@ -83,7 +92,8 @@ bool need(int i) {
         if (r == board::Card::Load::Full) return letGoStandIn(i) ? false : noRoom();
     }
     if (again) notFitting = -1;
-    return r != board::Card::Load::NoCard && r != board::Card::Load::More;   // a bad file is marked and skipped, the rest still load
+    // a bad file is marked and skipped, the rest still load
+    return r != board::Card::Load::NoCard && r != board::Card::Load::More;
 }
 
 void keepLanesSounding() { app::keepLanesSounding(*project, *samples, laneHeard); }
@@ -117,7 +127,8 @@ static bool needKit(const app::Kit& k) {
 
 constexpr uint32_t kKitWaitMs = 4000;
 
-// The pattern on screen's, and a queued one's, before they are played. Then those of the song that waits: Card::makeHole keeps the project's.
+// The pattern on screen's, and a queued one's, before they are played. Then those of the song that waits:
+// Card::makeHole keeps the project's.
 void loadNeededSamples() {
     app::KitSwapLog& ks = transport.kit;
     static uint32_t kitSince = 0;   // when the kit a hand picked was first seen waiting
@@ -132,8 +143,10 @@ void loadNeededSamples() {
     for (int pi : pats)
         if (pi >= 0 && !needGround(*project, project->grounds[pi])) return;
     if (ks.unread && needKit(*ks.staged)) ks.unread = false;
-    if (waiting && !waitingReady && needGround(*waiting, waiting->grounds[app::songswap::startOf(*waiting).ground])) waitingReady = true;
-    // The kit of the song's next slot (app/KitSwap.h): only the main loop stages it, so it does not change under the read.
+    if (waiting && !waitingReady && needGround(*waiting, waiting->grounds[app::songswap::startOf(*waiting).ground]))
+        waitingReady = true;
+    // The kit of the song's next slot (app/KitSwap.h): only the main loop stages it, so it does not change under the
+    // read.
     app::SongKitLog& sk = transport.songKit;
     if (sk.fed != sk.asks && transport.kit.staged && needKit(*transport.kit.staged)) sk.fed = sk.asks;
 }
@@ -144,7 +157,10 @@ void songWaits(const app::Project* pj) {
     if (pj) notFitting = -1;
 }
 bool songReady() { return !waiting || waitingReady; }
-bool songLost() { return waiting && !waitingReady && !board::card.mounted() && !recording() && !needGround(*waiting, waiting->grounds[app::songswap::startOf(*waiting).ground]); }
+bool songLost() {
+    return waiting && !waitingReady && !board::card.mounted() && !recording() &&
+        !needGround(*waiting, waiting->grounds[app::songswap::startOf(*waiting).ground]);
+}
 
 void feedNewSong() {
     memset(laneHeard, 0, sizeof(laneHeard));
@@ -152,7 +168,7 @@ void feedNewSong() {
 }
 
 // ---- PRISM's card banks: the project's and a preview's, a few a pass (32 KB each)
-static uint32_t wavesDirtyAt = 0;                            // 0: nothing pending
+static uint32_t wavesDirtyAt = 0;   // 0: nothing pending
 static int16_t previewCardBanks[audio::kBanksPerSound];   // kept until the preset is left
 static int previewCardBankCount = 0;
 constexpr int kCardBanksPerPass = 4;
@@ -166,12 +182,18 @@ static void loadCardBanks() {
 
 void loadNeededWaves() { loadCardBanks(); }
 
-void wavesChangedAt(uint32_t now) { wavesDirtyAt = now + 120; if (wavesDirtyAt == 0) wavesDirtyAt = 1; }
+void wavesChangedAt(uint32_t now) {
+    wavesDirtyAt = now + 120;
+    if (wavesDirtyAt == 0) wavesDirtyAt = 1;
+}
 void wavesSettled(uint32_t now) {
-    if (wavesDirtyAt && (int32_t)(now - wavesDirtyAt) >= 0) { wavesDirtyAt = 0; loadNeededWaves(); }
+    if (wavesDirtyAt && (int32_t)(now - wavesDirtyAt) >= 0) {
+        wavesDirtyAt = 0;
+        loadNeededWaves();
+    }
 }
 void previewBanks(const int16_t* params) {
     previewCardBankCount = params ? audio::addCardBanks(params, previewCardBanks, 0) : 0;
 }
 
-}  // namespace board
+}   // namespace board

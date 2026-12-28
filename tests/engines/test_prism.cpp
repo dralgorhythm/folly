@@ -1,5 +1,6 @@
 // PRISM: pitch, aliasing, clicks and levels of every model and option. A golden may only be pinned inside kBounds.
-//   DBOY_UPDATE_GOLDEN=1 tests/build/engines/prism_test     rewrites tests/engines/golden/prism_*.wav; say why in the pull request
+//   DBOY_UPDATE_GOLDEN=1 tests/build/engines/prism_test     rewrites tests/engines/golden/prism_*.wav; say why in the
+//   pull request
 #include <algorithm>
 #include <cstdlib>
 
@@ -17,7 +18,9 @@ using namespace engines;
 using prism::Param;
 
 static double cents(double a, double b) { return 1200.0 * std::log2(a / b); }
-static double tunedHz(const int16_t* v, int note = 60) { return 440.0 * std::pow(2.0, (v[prism::TUNE] * 0.1 + (note - 60) - 69.0) / 12.0); }
+static double tunedHz(const int16_t* v, int note = 60) {
+    return 440.0 * std::pow(2.0, (v[prism::TUNE] * 0.1 + (note - 60) - 69.0) / 12.0);
+}
 
 // A local maximum over +-3 bins, in the first n samples.
 static double strongestHz(const std::vector<float>& x, int n, double loHz, double hiHz) {
@@ -27,8 +30,12 @@ static double strongestHz(const std::vector<float>& x, int n, double loHz, doubl
         const double f = (double)i * s.hzPerBin;
         if (f < loHz || f >= hiHz || s.mag[i] <= best) continue;
         bool top = true;
-        for (size_t j = i - 3; j <= i + 3 && top; ++j) if (j != i && s.mag[j] > s.mag[i]) top = false;
-        if (top) { best = s.mag[i]; at = f; }
+        for (size_t j = i - 3; j <= i + 3 && top; ++j)
+            if (j != i && s.mag[j] > s.mag[i]) top = false;
+        if (top) {
+            best = s.mag[i];
+            at = f;
+        }
     }
     return at;
 }
@@ -50,18 +57,14 @@ struct Bound {
     const char* name;
     double peakLo, peakHi;   // dBFS at velocity 127
     double centLo, centHi;   // Hz, power-weighted, first 100 ms
-    double decayLo, decayHi; // ms to -60 dB
+    double decayLo, decayHi;   // ms to -60 dB
 };
 static const Bound kBounds[] = {
-    {"SAW BASS", -12, -1,   80,  900, 300,  700},
-    {"PWM PAD",  -14, -1,  300, 2500, 1400, 2800},
-    {"HYPER",    -12, -1,  500, 5000, 450,  900},
-    {"GLASS",    -12, -1,  600, 5000, 250,  600},
-    {"FOLD PLUCK", -12, -1, 300, 4000, 400,  900},
-    {"CHIP ARP", -12, -1,  400, 6000, 450, 1000},
-    {"DRAWBAR",  -12, -1,  200, 4000, 600, 1300},
-    {"CHOIR",    -16, -1,  200, 3000, 1300, 2400},
-    {"PD KEYS",  -12, -1,  150, 3000, 400, 1200},
+    {"SAW BASS", -12, -1, 80, 900, 300, 700},     {"PWM PAD", -14, -1, 300, 2500, 1400, 2800},
+    {"HYPER", -12, -1, 500, 5000, 450, 900},      {"GLASS", -12, -1, 600, 5000, 250, 600},
+    {"FOLD PLUCK", -12, -1, 300, 4000, 400, 900}, {"CHIP ARP", -12, -1, 400, 6000, 450, 1000},
+    {"DRAWBAR", -12, -1, 200, 4000, 600, 1300},   {"CHOIR", -16, -1, 200, 3000, 1300, 2400},
+    {"PD KEYS", -12, -1, 150, 3000, 400, 1200},
 };
 // Nine models share kGoldenBytesPerEngine; exact_engines.cpp hashes each whole hit.
 constexpr double kGoldenSec = 0.2;
@@ -79,7 +82,13 @@ static std::string fileName(const char* preset) {
 }
 static void strikeEv(enginehost::Lane& L, uint8_t vel, int8_t note, uint16_t gate, int8_t detune = 0) {
     NoteEvent ev{};
-    ev.lane = L.lane; ev.step = core::kNoStep; ev.note = note; ev.vel = vel; ev.ratchet = 1; ev.gate = gate; ev.detune = detune;
+    ev.lane = L.lane;
+    ev.step = core::kNoStep;
+    ev.note = note;
+    ev.vel = vel;
+    ev.ratchet = 1;
+    ev.gate = gate;
+    ev.detune = detune;
     L.d.start(L.voice, L.patch, ev, L.ctx);
 }
 static std::vector<int16_t> preset(const char* name) {
@@ -91,9 +100,17 @@ static std::vector<int16_t> preset(const char* name) {
 static std::vector<int16_t> plain(int model) {
     std::vector<int16_t> v(prism::kParams);
     for (int i = 0; i < prism::kParams; ++i) v[(size_t)i] = prism::kDesc.params[i].def;
-    v[prism::MODEL] = (int16_t)model; v[prism::SUB] = 0; v[prism::NOISE] = 0;
-    v[prism::CUTOFF] = 1000; v[prism::RESO] = 0; v[prism::FTYPE] = prism::kLp; v[prism::FENV] = 0; v[prism::KEYTRK] = 0; v[prism::VEL_CUT] = 0;
-    v[prism::ATTACK] = 0; v[prism::DECAY] = 8000;
+    v[prism::MODEL] = (int16_t)model;
+    v[prism::SUB] = 0;
+    v[prism::NOISE] = 0;
+    v[prism::CUTOFF] = 1000;
+    v[prism::RESO] = 0;
+    v[prism::FTYPE] = prism::kLp;
+    v[prism::FENV] = 0;
+    v[prism::KEYTRK] = 0;
+    v[prism::VEL_CUT] = 0;
+    v[prism::ATTACK] = 0;
+    v[prism::DECAY] = 8000;
     return v;
 }
 
@@ -108,7 +125,8 @@ static void testDescriptor() {
     CHECK(d.nParams == prism::kParams);
     CHECK((d.flags & kChords) && (d.flags & kMono) && !(d.flags & kOneObject) && d.arenaBytes == 0);
     for (int i = 0; i < prism::kPresetCount; ++i)
-        for (int k = 0; k < d.nParams; ++k) CHECK(d.params[k].lo <= prism::kPresets[i].v[k] && prism::kPresets[i].v[k] <= d.params[k].hi);
+        for (int k = 0; k < d.nParams; ++k)
+            CHECK(d.params[k].lo <= prism::kPresets[i].v[k] && prism::kPresets[i].v[k] <= d.params[k].hi);
     CHECK_IN(prism::kDeclickMs, 1.0, 2.0, "declick ms");
     bool models[prism::kModelCount] = {};
     for (int i = 0; i < prism::kPresetCount; ++i) models[prism::kPresets[i].v[prism::MODEL]] = true;
@@ -122,8 +140,12 @@ static void testPreset(const Bound& b, bool update) {
     const double tail = tailOf(v);
     int at = 0;
     const double peak = lineDb(peakOf(x, &at)), cent = centroid(x, ms(100)), dec = decay60(x);
-    std::printf("  %-8s peak %6.2f dBFS at %6.2f ms  centroid %6.0f Hz  decay %5.0f ms (descriptor %5.0f)  cost %.2f u\n", b.name, peak,
-                at * 1000.0 / kSr, cent, dec * 1000, tail * 1000, [&] { enginehost::Lane L(prism::kDesc, v); return prism::kDesc.cost(L.patch); }());
+    std::printf(
+        "  %-8s peak %6.2f dBFS at %6.2f ms  centroid %6.0f Hz  decay %5.0f ms (descriptor %5.0f)  cost %.2f u\n",
+        b.name, peak, at * 1000.0 / kSr, cent, dec * 1000, tail * 1000, [&] {
+            enginehost::Lane L(prism::kDesc, v);
+            return prism::kDesc.cost(L.patch);
+        }());
     CHECK_IN(peak, b.peakLo, b.peakHi, "peak dBFS");
     CHECK_IN(cent, b.centLo, b.centHi, "centroid Hz");
     CHECK_IN(dec * 1000.0, b.decayLo, b.decayHi, "decay ms");
@@ -140,7 +162,9 @@ static double offPitch(int model, double f, double f0) {
 static void testTuning() {
     for (int m = 0; m < prism::kModelCount; ++m) {
         std::vector<int16_t> v = plain(m);
-        v[prism::SHAPE] = m == prism::kWavetable ? 0 : 400; v[prism::TIMBRE] = 0; v[prism::MORPH] = 0;
+        v[prism::SHAPE] = m == prism::kWavetable ? 0 : 400;
+        v[prism::TIMBRE] = 0;
+        v[prism::MORPH] = 0;
         for (int note : {48, 60, 72}) {
             enginehost::Lane L(prism::kDesc, v.data());
             const double f = strongestHz(enginehost::play(L, {{0, 127, (int8_t)note}}, ms(500)), ms(500), 30, 20000);
@@ -152,23 +176,37 @@ static void testTuning() {
         strikeEv(up, 127, 60, 0, 50);
         std::vector<float> ux((size_t)ms(500), 0.0f);
         up.render(ux.data(), (int)ux.size());
-        CHECK_IN(std::fabs(offPitch(m, strongestHz(ux, ms(500), 30, 20000), tunedHz(v.data())) - 50), 0, 15, "detune +50 cents");
+        CHECK_IN(std::fabs(offPitch(m, strongestHz(ux, ms(500), 30, 20000), tunedHz(v.data())) - 50), 0, 15,
+                 "detune +50 cents");
     }
 }
 
 // Fold-back lands between the harmonics.
 static void testBandLimit() {
-    struct Case { int model; int16_t shape, timbre, morph; double min; const char* what; };
+    struct Case {
+        int model;
+        int16_t shape, timbre, morph;
+        double min;
+        const char* what;
+    };
     const Case cases[] = {
-        {prism::kVa, 500, 0, 0, 0.995, "VA saw"},     {prism::kVa, 1000, 0, 0, 0.99, "VA narrow pulse"}, {prism::kVa, 500, 0, 700, 0.97, "VA hard sync"},
-        {prism::kPwm, 600, 0, 0, 0.99, "PWM pulse"}, {prism::kWavetable, 900, 1000, 0, 0.97, "WAVETABLE DIGI"},
-        {prism::kFold, 0, 1000, 0, 0.97, "FOLD sine folded"}, {prism::kFold, 1000, 1000, 500, 0.97, "FOLD triangle"},
-        {prism::kChip, 100, 0, 0, 0.99, "CHIP 12.5% pulse"}, {prism::kChip, 1000, 0, 0, 0.97, "CHIP 4-bit tri"},
-        {prism::kAdditive, 1000, 1000, 500, 0.99, "ADDITIVE all partials"}, {prism::kFormant, 500, 1000, 0, 0.97, "FORMANT I, shifted up"},
+        {prism::kVa, 500, 0, 0, 0.995, "VA saw"},
+        {prism::kVa, 1000, 0, 0, 0.99, "VA narrow pulse"},
+        {prism::kVa, 500, 0, 700, 0.97, "VA hard sync"},
+        {prism::kPwm, 600, 0, 0, 0.99, "PWM pulse"},
+        {prism::kWavetable, 900, 1000, 0, 0.97, "WAVETABLE DIGI"},
+        {prism::kFold, 0, 1000, 0, 0.97, "FOLD sine folded"},
+        {prism::kFold, 1000, 1000, 500, 0.97, "FOLD triangle"},
+        {prism::kChip, 100, 0, 0, 0.99, "CHIP 12.5% pulse"},
+        {prism::kChip, 1000, 0, 0, 0.97, "CHIP 4-bit tri"},
+        {prism::kAdditive, 1000, 1000, 500, 0.99, "ADDITIVE all partials"},
+        {prism::kFormant, 500, 1000, 0, 0.97, "FORMANT I, shifted up"},
     };
     for (const Case& c : cases) {
         std::vector<int16_t> v = plain(c.model);
-        v[prism::SHAPE] = c.shape; v[prism::TIMBRE] = c.timbre; v[prism::MORPH] = c.morph;
+        v[prism::SHAPE] = c.shape;
+        v[prism::TIMBRE] = c.timbre;
+        v[prism::MORPH] = c.morph;
         v[prism::TUNE] = 960;   // MIDI 96, 2.1 kHz: harmonics past the 10th fold back without band-limiting
         const std::vector<float> x = enginehost::hitOnce(prism::kDesc, v.data(), ms(400));
         CHECK(allClean(x));
@@ -184,19 +222,36 @@ static void testMacros() {
             for (int16_t t : {0, 1000})
                 for (int16_t mo : {0, 1000}) {
                     std::vector<int16_t> v = plain(m);
-                    v[prism::SHAPE] = s; v[prism::TIMBRE] = t; v[prism::MORPH] = mo; v[prism::SUB] = 1000; v[prism::NOISE] = 300;
-                    v[prism::RESO] = 1000; v[prism::DRIVE] = 1000; v[prism::FTYPE] = (int16_t)((s / 500 + t / 1000) % prism::kFilterTypes);
-                    v[prism::CUTOFF] = 500; v[prism::FENV] = 1000; v[prism::DECAY] = 600;
+                    v[prism::SHAPE] = s;
+                    v[prism::TIMBRE] = t;
+                    v[prism::MORPH] = mo;
+                    v[prism::SUB] = 1000;
+                    v[prism::NOISE] = 300;
+                    v[prism::RESO] = 1000;
+                    v[prism::DRIVE] = 1000;
+                    v[prism::FTYPE] = (int16_t)((s / 500 + t / 1000) % prism::kFilterTypes);
+                    v[prism::CUTOFF] = 500;
+                    v[prism::FENV] = 1000;
+                    v[prism::DECAY] = 600;
                     const std::vector<float> x = enginehost::hitOnce(prism::kDesc, v.data(), ms(700));
                     CHECK(allClean(x));
                     CHECK_IN(lineDb(peakOf(x)), -60, 0, "peak at the macros' ends");
                 }
-    struct Move { int model; Param p; int16_t lo, hi; const char* what; };
+    struct Move {
+        int model;
+        Param p;
+        int16_t lo, hi;
+        const char* what;
+    };
     const Move moves[] = {
-        {prism::kVa, prism::SHAPE, 0, 600, "VA triangle to square brightens"},   {prism::kVa, prism::MORPH, 0, 800, "VA sync brightens"},
-        {prism::kPwm, prism::SHAPE, 0, 900, "PWM narrowing brightens"},          {prism::kSupersaw, prism::SHAPE, 0, 1000, "SUPERSAW spread"},
-        {prism::kWavetable, prism::TIMBRE, 0, 1000, "WAVETABLE position brightens"}, {prism::kFold, prism::TIMBRE, 0, 800, "FOLD folding brightens"},
-        {prism::kChip, prism::SHAPE, 600, 100, "CHIP narrowing brightens"},       {prism::kAdditive, prism::TIMBRE, 0, 1000, "ADDITIVE tilt brightens"},
+        {prism::kVa, prism::SHAPE, 0, 600, "VA triangle to square brightens"},
+        {prism::kVa, prism::MORPH, 0, 800, "VA sync brightens"},
+        {prism::kPwm, prism::SHAPE, 0, 900, "PWM narrowing brightens"},
+        {prism::kSupersaw, prism::SHAPE, 0, 1000, "SUPERSAW spread"},
+        {prism::kWavetable, prism::TIMBRE, 0, 1000, "WAVETABLE position brightens"},
+        {prism::kFold, prism::TIMBRE, 0, 800, "FOLD folding brightens"},
+        {prism::kChip, prism::SHAPE, 600, 100, "CHIP narrowing brightens"},
+        {prism::kAdditive, prism::TIMBRE, 0, 1000, "ADDITIVE tilt brightens"},
         {prism::kFormant, prism::TIMBRE, 0, 1000, "FORMANT shift brightens"},
     };
     for (const Move& mv : moves) {
@@ -234,7 +289,8 @@ static void testListens() {
     CHECK(centroid(enginehost::play(hi, {{0, 127, 60}}, ms(200)), ms(150)) > 1.1 * c0);
     enginehost::Lane shortD(prism::kDesc, g);
     shortD.mod.listen[3] = -1.0f;
-    CHECK(decay60(enginehost::play(shortD, {{0, 127, 60}}, ms(2000))) < 0.3 * decay60(enginehost::hitOnce(prism::kDesc, g, ms(2000))));
+    CHECK(decay60(enginehost::play(shortD, {{0, 127, 60}}, ms(2000))) <
+          0.3 * decay60(enginehost::hitOnce(prism::kDesc, g, ms(2000))));
     for (float e : {-1.0f, 1.0f})
         for (int p = 0; p < prism::kPresetCount; ++p) {
             enginehost::Lane L(prism::kDesc, prism::kPresets[p].v);
@@ -261,7 +317,9 @@ static void testListens() {
 
 static void testGate() {
     std::vector<int16_t> v = preset("PWM PAD");
-    v[prism::SUSTAIN] = 600; v[prism::RELEASE] = 300; v[prism::DECAY] = 400;
+    v[prism::SUSTAIN] = 600;
+    v[prism::RELEASE] = 300;
+    v[prism::DECAY] = 400;
     enginehost::Lane L(prism::kDesc, v.data());
     strikeEv(L, 127, 60, 96);
     std::vector<float> held((size_t)ms(1500), 0.0f);
@@ -273,7 +331,10 @@ static void testGate() {
     std::vector<float> rel((size_t)ms(800), 0.0f);
     int idleAt = -1;
     for (int i = 0; i < (int)rel.size(); i += enginehost::kSeg)
-        if (!L.render(rel.data() + i, enginehost::kSeg)) { idleAt = i; break; }
+        if (!L.render(rel.data() + i, enginehost::kSeg)) {
+            idleAt = i;
+            break;
+        }
     CHECK(idleAt > 0);
     CHECK_IN(idleAt * 1000.0 / kSr, 220, 500, "release to idle, ms (RELEASE 300)");
     CHECK(allClean(rel));
@@ -284,7 +345,10 @@ static void testGate() {
     // RING ignores the gate-off, GATE releases there
     for (int g = 0; g < 2; ++g) {
         std::vector<int16_t> p = v;
-        p[prism::SUSTAIN] = 0; p[prism::DECAY] = 3000; p[prism::RELEASE] = 20; p[prism::GATE] = (int16_t)g;
+        p[prism::SUSTAIN] = 0;
+        p[prism::DECAY] = 3000;
+        p[prism::RELEASE] = 20;
+        p[prism::GATE] = (int16_t)g;
         enginehost::Lane G(prism::kDesc, p.data());
         strikeEv(G, 127, 60, 96);
         std::vector<float> a((size_t)ms(400), 0.0f), b((size_t)ms(300), 0.0f);
@@ -299,14 +363,19 @@ static void testGate() {
 // SUPERSAW's own saws would add even harmonics.
 static void testStack() {
     std::vector<int16_t> v = plain(prism::kSupersaw);
-    v[prism::STACK] = 3; v[prism::TIMBRE] = 667; v[prism::MORPH] = 1000; v[prism::SHAPE] = 0; v[prism::SUSTAIN] = 1000;
+    v[prism::STACK] = 3;
+    v[prism::TIMBRE] = 667;
+    v[prism::MORPH] = 1000;
+    v[prism::SHAPE] = 0;
+    v[prism::SUSTAIN] = 1000;
     v[prism::CUTOFF] = 1000;
     auto swing = [&](const std::vector<int16_t>& p) {   // between neighbouring 20 ms levels
         enginehost::Lane L(prism::kDesc, p.data());
         const std::vector<float> x = enginehost::play(L, {{0, 127, 60}}, ms(1000));
         double prev = 0, most = 0;
         for (int at = ms(200); at + ms(20) <= ms(1000); at += ms(20)) {
-            double a = 0; for (int i = at; i < at + ms(20); ++i) a += (double)x[(size_t)i] * x[(size_t)i];
+            double a = 0;
+            for (int i = at; i < at + ms(20); ++i) a += (double)x[(size_t)i] * x[(size_t)i];
             const double db = 10.0 * std::log10(a);
             if (at > ms(200)) most = std::fmax(most, std::fabs(db - prev));
             prev = db;
@@ -317,20 +386,26 @@ static void testStack() {
     const double f0 = tunedHz(v.data());
     const Spectrum sp = spectrum(still.second, ms(1000));
     auto at = [&](double hz) { return sp.mag[(size_t)std::lround(hz / sp.hzPerBin)]; };
-    CHECK_IN(20.0 * std::log10(at(2 * f0) / at(f0)), -200.0, -30.0, "STACK of squares: the second harmonic under the first, dB");
+    CHECK_IN(20.0 * std::log10(at(2 * f0) / at(f0)), -200.0, -30.0,
+             "STACK of squares: the second harmonic under the first, dB");
     CHECK_IN(still.first, 0.0, 0.5, "STACK undetuned: the level holds, dB per 20 ms");
     v[prism::SHAPE] = 300;   // cents
     CHECK_IN(swing(v).first, 1.5, 100.0, "STACK detuned: the members beat, dB per 20 ms");
 }
 static void testTableStack() {
     std::vector<int16_t> v = plain(prism::kWavetable);
-    v[prism::STACK] = 4; v[prism::STACK_MIX] = 1000; v[prism::STACK_DET] = 0; v[prism::SUSTAIN] = 1000; v[prism::CUTOFF] = 1000;
+    v[prism::STACK] = 4;
+    v[prism::STACK_MIX] = 1000;
+    v[prism::STACK_DET] = 0;
+    v[prism::SUSTAIN] = 1000;
+    v[prism::CUTOFF] = 1000;
     auto swing = [&](const std::vector<int16_t>& p) {
         enginehost::Lane L(prism::kDesc, p.data());
         const std::vector<float> x = enginehost::play(L, {{0, 127, 60}}, ms(1000));
         double prev = 0, most = 0;
         for (int at = ms(200); at + ms(20) <= ms(1000); at += ms(20)) {
-            double a = 0; for (int i = at; i < at + ms(20); ++i) a += (double)x[(size_t)i] * x[(size_t)i];
+            double a = 0;
+            for (int i = at; i < at + ms(20); ++i) a += (double)x[(size_t)i] * x[(size_t)i];
             const double db = 10.0 * std::log10(a + 1e-20);
             if (at > ms(200)) most = std::fmax(most, std::fabs(db - prev));
             prev = db;
@@ -358,13 +433,18 @@ static void testGain() {
 static void testO2Fine() {
     auto run = [](int tune, int fine) {
         std::vector<int16_t> v = plain(prism::kVa);
-        v[prism::O2_LEVEL] = 1000; v[prism::O2_TUNE] = (int16_t)tune; v[prism::O2_FINE] = (int16_t)fine;
+        v[prism::O2_LEVEL] = 1000;
+        v[prism::O2_TUNE] = (int16_t)tune;
+        v[prism::O2_FINE] = (int16_t)fine;
         enginehost::Lane L(prism::kDesc, v.data());
         return enginehost::play(L, {{0, 127, 60}}, ms(200));
     };
     const std::vector<float> a = run(71, 0), b = run(70, 10), c = run(70, 0), d = run(70, 6);
     double ab = 0, cd = 0;
-    for (size_t i = 0; i < a.size(); ++i) { ab = std::fmax(ab, std::fabs((double)a[i] - b[i])); cd = std::fmax(cd, std::fabs((double)c[i] - d[i])); }
+    for (size_t i = 0; i < a.size(); ++i) {
+        ab = std::fmax(ab, std::fabs((double)a[i] - b[i]));
+        cd = std::fmax(cd, std::fabs((double)c[i] - d[i]));
+    }
     CHECK_IN(ab, 0.0, 1e-3, "O2 FINE 10 cents = one O2 TUNE step");
     CHECK(cd > 1e-3);
 }
@@ -373,13 +453,18 @@ static void testO2Fine() {
 static void testOscLevel() {
     auto run = [](int lvl, int noise) {
         std::vector<int16_t> v = plain(prism::kVa);
-        v[prism::OSC_LEVEL] = (int16_t)lvl; v[prism::NOISE] = (int16_t)noise;
+        v[prism::OSC_LEVEL] = (int16_t)lvl;
+        v[prism::NOISE] = (int16_t)noise;
         enginehost::Lane L(prism::kDesc, v.data());
         return enginehost::play(L, {{0, 127, 60}}, ms(200));
     };
     const std::vector<float> full = run(0, 0), half = run(-60, 0), off = run(-600, 0), noise = run(-600, 1000);
     double hd = 0, pk = 0, nz = 0;
-    for (size_t i = 0; i < full.size(); ++i) { hd = std::fmax(hd, std::fabs((double)half[i] - 0.5 * full[i])); pk = std::fmax(pk, std::fabs((double)off[i])); nz = std::fmax(nz, std::fabs((double)noise[i])); }
+    for (size_t i = 0; i < full.size(); ++i) {
+        hd = std::fmax(hd, std::fabs((double)half[i] - 0.5 * full[i]));
+        pk = std::fmax(pk, std::fabs((double)off[i]));
+        nz = std::fmax(nz, std::fabs((double)noise[i]));
+    }
     CHECK_IN(hd, 0.0, 0.02, "OSC LEVEL -6 dB: the oscillator at half (the filter is linear at DRIVE 0)");
     CHECK_IN(pk, 0.0, 1e-6, "OSC LEVEL off, NOISE 0: silence");
     CHECK_IN(nz, 0.01, 2.0, "OSC LEVEL off, NOISE 1000: the noise alone");
@@ -389,7 +474,11 @@ static void testOscLevel() {
 static void testRing() {
     auto run = [](int ring) {
         std::vector<int16_t> v = plain(prism::kAdditive);
-        v[prism::SHAPE] = 0; v[prism::O2_LEVEL] = 1000; v[prism::O2_SHAPE] = -1000; v[prism::O2_TUNE] = 70; v[prism::RING] = (int16_t)ring;
+        v[prism::SHAPE] = 0;
+        v[prism::O2_LEVEL] = 1000;
+        v[prism::O2_SHAPE] = -1000;
+        v[prism::O2_TUNE] = 70;
+        v[prism::RING] = (int16_t)ring;
         v[prism::CUTOFF] = 1000;
         enginehost::Lane L(prism::kDesc, v.data());
         return spectrum(enginehost::play(L, {{0, 127, 60}}, ms(300)), ms(300));
@@ -398,8 +487,10 @@ static void testRing() {
     const double f0 = tunedHz(t.data()), f2 = f0 * std::pow(2.0, 7.0 / 12.0);
     auto at = [&](const Spectrum& s, double hz) { return s.mag[(size_t)std::lround(hz / s.hzPerBin)]; };
     const Spectrum r0 = run(0), r1 = run(1000);
-    CHECK_IN(20.0 * std::log10(at(r0, f0) / (at(r0, f2 + f0) + 1e-12)), 30.0, 400.0, "RING 0: no sum tone, dB under the fundamental");
-    CHECK_IN(20.0 * std::log10(at(r1, f2 + f0) / at(r1, f0)), 10.0, 400.0, "RING 1000: the sum tone over osc 1's fundamental, dB");
+    CHECK_IN(20.0 * std::log10(at(r0, f0) / (at(r0, f2 + f0) + 1e-12)), 30.0, 400.0,
+             "RING 0: no sum tone, dB under the fundamental");
+    CHECK_IN(20.0 * std::log10(at(r1, f2 + f0) / at(r1, f0)), 10.0, 400.0,
+             "RING 1000: the sum tone over osc 1's fundamental, dB");
     CHECK_IN(20.0 * std::log10(at(r1, f2) / at(r0, f2)), -1.0, 1.0, "RING: OSC 2 plays on beside the product, dB");
 }
 
@@ -407,13 +498,18 @@ static void testRing() {
 static void testSubTune() {
     auto run = [](int oct, int tune) {
         std::vector<int16_t> v = plain(prism::kVa);
-        v[prism::SUB] = 1000; v[prism::SUB_OCT] = (int16_t)oct; v[prism::SUB_TUNE] = (int16_t)tune;
+        v[prism::SUB] = 1000;
+        v[prism::SUB_OCT] = (int16_t)oct;
+        v[prism::SUB_TUNE] = (int16_t)tune;
         enginehost::Lane L(prism::kDesc, v.data());
         return enginehost::play(L, {{0, 127, 60}}, ms(200));
     };
     const std::vector<float> a = run(0, 0), b = run(1, 120), c = run(0, 70);
     double ab = 0, ac = 0;
-    for (size_t i = 0; i < a.size(); ++i) { ab = std::fmax(ab, std::fabs((double)a[i] - b[i])); ac = std::fmax(ac, std::fabs((double)a[i] - c[i])); }
+    for (size_t i = 0; i < a.size(); ++i) {
+        ab = std::fmax(ab, std::fabs((double)a[i] - b[i]));
+        ac = std::fmax(ac, std::fabs((double)a[i] - c[i]));
+    }
     CHECK_IN(ab, 0.0, 1e-3, "SUB TUNE +12 st under SUB OCT 1 = SUB OCT 0");
     CHECK(ac > 1e-2);
 }
@@ -421,13 +517,18 @@ static void testSubTune() {
 static void testSubInv() {
     auto run = [](int inv) {
         std::vector<int16_t> v = plain(prism::kVa);
-        v[prism::OSC_LEVEL] = -600; v[prism::SUB] = 1000; v[prism::SUB_INV] = (int16_t)inv;
+        v[prism::OSC_LEVEL] = -600;
+        v[prism::SUB] = 1000;
+        v[prism::SUB_INV] = (int16_t)inv;
         enginehost::Lane L(prism::kDesc, v.data());
         return enginehost::play(L, {{0, 127, 60}}, ms(200));
     };
     const std::vector<float> a = run(0), b = run(1);
     double sum = 0, top = 0;
-    for (size_t i = 0; i < a.size(); ++i) { sum = std::fmax(sum, std::fabs((double)a[i] + b[i])); top = std::fmax(top, std::fabs((double)a[i])); }
+    for (size_t i = 0; i < a.size(); ++i) {
+        sum = std::fmax(sum, std::fabs((double)a[i] + b[i]));
+        top = std::fmax(top, std::fabs((double)a[i]));
+    }
     CHECK(top > 1e-2);
     CHECK_IN(sum / top, 0.0, 1e-3, "SUB INV: the sub upside down, share left when added to itself");
 }
@@ -436,7 +537,10 @@ static void testFilter2() {
     auto run = [](int type, int cut, int route, int bal, int cutoff) {
         std::vector<int16_t> v = plain(prism::kVa);
         v[prism::CUTOFF] = (int16_t)cutoff;
-        v[prism::F2_TYPE] = (int16_t)type; v[prism::F2_CUT] = (int16_t)cut; v[prism::F2_ROUTE] = (int16_t)route; v[prism::F2_BAL] = (int16_t)bal;
+        v[prism::F2_TYPE] = (int16_t)type;
+        v[prism::F2_CUT] = (int16_t)cut;
+        v[prism::F2_ROUTE] = (int16_t)route;
+        v[prism::F2_BAL] = (int16_t)bal;
         enginehost::Lane L(prism::kDesc, v.data());
         return enginehost::play(L, {{0, 127, 60}}, ms(200));
     };
@@ -457,14 +561,18 @@ static void testChord() {
     void* vs[3];
     for (int k = 0; k < 3; ++k) {
         NoteEvent ev{};
-        ev.step = core::kNoStep; ev.note = notes[k]; ev.vel = 110; ev.ratchet = 1;
+        ev.step = core::kNoStep;
+        ev.note = notes[k];
+        ev.vel = 110;
+        ev.ratchet = 1;
         prism::kDesc.start(voice[k], patch, ev, ctx);
         vs[k] = voice[k];
     }
     ModIn mod{};
     std::vector<float> out((size_t)(ms(300) / enginehost::kSeg * enginehost::kSeg), 0.0f);
     uint32_t alive = 0;
-    for (int i = 0; i < (int)out.size(); i += enginehost::kSeg) alive = prism::kDesc.render(vs, 3, patch, mod, out.data() + i, nullptr, enginehost::kSeg);
+    for (int i = 0; i < (int)out.size(); i += enginehost::kSeg)
+        alive = prism::kDesc.render(vs, 3, patch, mod, out.data() + i, nullptr, enginehost::kSeg);
     CHECK(alive == 7u);
     CHECK(allClean(out));
     CHECK_IN(dbfs(peakOf(out)), -12, -0.3, "a three-note chord's peak");
@@ -499,19 +607,39 @@ static void testShedUnderANote() {
     for (int model = 0; model < prism::kModelCount; ++model)
         for (int ftype = 0; ftype < prism::kFilterTypes; ++ftype) {
             std::vector<int16_t> v = plain(model);
-            v[prism::SHAPE] = 300; v[prism::TIMBRE] = 400; v[prism::MORPH] = 300; v[prism::STACK] = 4; v[prism::STACK_DET] = 200; v[prism::STACK_MIX] = 700;
-            v[prism::O2_LEVEL] = 500; v[prism::O2_TUNE] = 120; v[prism::SUB] = 300; v[prism::HI_CUT] = 9500;
-            v[prism::BITS] = 10; v[prism::RATE] = 250; v[prism::LOOP_ERR] = 300; v[prism::COMPAND] = 500;
-            v[prism::FTYPE] = (int16_t)ftype; v[prism::CUTOFF] = 750; v[prism::RESO] = 600; v[prism::FENV] = 0; v[prism::DRIVE] = 200;
+            v[prism::SHAPE] = 300;
+            v[prism::TIMBRE] = 400;
+            v[prism::MORPH] = 300;
+            v[prism::STACK] = 4;
+            v[prism::STACK_DET] = 200;
+            v[prism::STACK_MIX] = 700;
+            v[prism::O2_LEVEL] = 500;
+            v[prism::O2_TUNE] = 120;
+            v[prism::SUB] = 300;
+            v[prism::HI_CUT] = 9500;
+            v[prism::BITS] = 10;
+            v[prism::RATE] = 250;
+            v[prism::LOOP_ERR] = 300;
+            v[prism::COMPAND] = 500;
+            v[prism::FTYPE] = (int16_t)ftype;
+            v[prism::CUTOFF] = 750;
+            v[prism::RESO] = 600;
+            v[prism::FENV] = 0;
+            v[prism::DRIVE] = 200;
             v[prism::SUSTAIN] = 1000;
             for (int k = 0; k < 4; ++k)
                 for (int back = 0; back < 2; ++back) {
-                    enginehost::Lane more(prism::kDesc, v.data()), fewer(prism::kDesc, v.data()), L(prism::kDesc, v.data());
+                    enginehost::Lane more(prism::kDesc, v.data()), fewer(prism::kDesc, v.data()),
+                        L(prism::kDesc, v.data());
                     prism::kDesc.shed(more.patch, (uint16_t)((1 << k) - 1));
                     prism::kDesc.shed(fewer.patch, (uint16_t)((2 << k) - 1));
                     CHECK(prism::kDesc.cost(fewer.patch) <= prism::kDesc.cost(more.patch) + 1e-4f);
                     engines::NoteEvent ev{};
-                    ev.note = 48; ev.vel = 110; ev.gate = 0xFFFF; ev.ratchet = 1; ev.step = core::kNoStep;
+                    ev.note = 48;
+                    ev.vel = 110;
+                    ev.gate = 0xFFFF;
+                    ev.ratchet = 1;
+                    ev.step = core::kNoStep;
                     std::vector<float> x((size_t)(2 * half), 0.0f);
                     if (back) {   // the full patch first, so the parts taken have old state to come back to
                         std::memcpy(L.patch, more.patch, sizeof L.patch);
@@ -527,11 +655,19 @@ static void testShedUnderANote() {
                     CHECK(allClean(x));
                     double a = 0.0, b = 0.0;
                     float peak = 0.0f, at = 0.0f;
-                    for (int i = half / 2; i < half - 8; ++i) { a += x[i] * x[i]; peak = std::fmax(peak, std::fabs(x[i])); }
+                    for (int i = half / 2; i < half - 8; ++i) {
+                        a += x[i] * x[i];
+                        peak = std::fmax(peak, std::fabs(x[i]));
+                    }
                     for (int i = half - 8; i < half + 64; ++i) at = std::fmax(at, std::fabs(x[i]));
-                    for (int i = half + half / 2; i < 2 * half; ++i) { b += x[i] * x[i]; peak = std::fmax(peak, std::fabs(x[i])); }
-                    a /= half / 2 - 8; b /= half / 2;
-                    const std::string what = std::string(back ? "rung given back " : "rung taken ") + std::to_string(k) + ", model " + std::to_string(model) + ", filter " + std::to_string(ftype);
+                    for (int i = half + half / 2; i < 2 * half; ++i) {
+                        b += x[i] * x[i];
+                        peak = std::fmax(peak, std::fabs(x[i]));
+                    }
+                    a /= half / 2 - 8;
+                    b /= half / 2;
+                    const std::string what = std::string(back ? "rung given back " : "rung taken ") +
+                        std::to_string(k) + ", model " + std::to_string(model) + ", filter " + std::to_string(ftype);
                     CHECK_IN(10.0 * std::log10(b / a), -9.0, 9.0, (what + ": level change, dB").c_str());
                     CHECK_IN(at / peak, 0.0, 1.6, (what + ": peak at the change over the note's").c_str());
                 }
@@ -542,7 +678,8 @@ static void testIdList() {
     std::vector<IdRow> r;
     for (int i = 0; i < prism::kDesc.nParams; ++i) {
         std::string name = prism::kDesc.params[i].name;
-        for (char& ch : name) if (ch == ' ') ch = '_';
+        for (char& ch : name)
+            if (ch == ' ') ch = '_';
         r.push_back({"prism." + std::to_string(i), name});
     }
     const std::string e = checkIdList(here() + "/../core/ids/prism.ids", r);
@@ -552,26 +689,45 @@ static void testIdList() {
 
 static void testOsc2() {
     std::vector<int16_t> v = plain(prism::kVa);
-    v[prism::SHAPE] = 0; v[prism::TIMBRE] = 0; v[prism::MORPH] = 0;           // a triangle: its own peak is the fundamental
-    v[prism::O2_LEVEL] = 1000; v[prism::O2_SHAPE] = 0; v[prism::O2_TUNE] = 70; // a fifth up
+    // a triangle: its own peak is the fundamental
+    v[prism::SHAPE] = 0;
+    v[prism::TIMBRE] = 0;
+    v[prism::MORPH] = 0;
+    v[prism::O2_LEVEL] = 1000;
+    v[prism::O2_SHAPE] = 0;
+    v[prism::O2_TUNE] = 70;   // a fifth up
     const double f0 = tunedHz(v.data());
     enginehost::Lane L(prism::kDesc, v.data());
     const std::vector<float> x = enginehost::play(L, {{0, 127, 60}}, ms(500));
-    CHECK_IN(std::fabs(cents(strongestHz(x, ms(500), f0 * 1.3, f0 * 1.7), f0 * 1.4983)), 0, 15, "O2 TUNE +7: a fifth up");
+    CHECK_IN(std::fabs(cents(strongestHz(x, ms(500), f0 * 1.3, f0 * 1.7), f0 * 1.4983)), 0, 15,
+             "O2 TUNE +7: a fifth up");
     CHECK_IN(std::fabs(cents(strongestHz(x, ms(500), f0 * 0.8, f0 * 1.2), f0)), 0, 15, "the first oscillator stays");
     std::vector<int16_t> fv = plain(prism::kFold);
-    fv[prism::SHAPE] = 0; fv[prism::TIMBRE] = 0; fv[prism::MORPH] = 0;
-    fv[prism::O2_LEVEL] = 1000; fv[prism::O2_SHAPE] = 0; fv[prism::O2_TUNE] = 70;
+    fv[prism::SHAPE] = 0;
+    fv[prism::TIMBRE] = 0;
+    fv[prism::MORPH] = 0;
+    fv[prism::O2_LEVEL] = 1000;
+    fv[prism::O2_SHAPE] = 0;
+    fv[prism::O2_TUNE] = 70;
     enginehost::Lane F(prism::kDesc, fv.data());
-    CHECK_IN(std::fabs(cents(strongestHz(enginehost::play(F, {{0, 127, 60}}, ms(500)), ms(500), f0 * 1.3, f0 * 1.7), f0 * 1.4983)), 0, 15,
-             "O2 beside FOLD: a fifth up");
+    CHECK_IN(std::fabs(cents(strongestHz(enginehost::play(F, {{0, 127, 60}}, ms(500)), ms(500), f0 * 1.3, f0 * 1.7),
+                             f0 * 1.4983)),
+             0, 15, "O2 beside FOLD: a fifth up");
     std::vector<int16_t> s = plain(prism::kVa);
-    s[prism::SHAPE] = 0; s[prism::TIMBRE] = 0; s[prism::MORPH] = 0; s[prism::SUB] = 1000; s[prism::SUB_OCT] = 1;
+    s[prism::SHAPE] = 0;
+    s[prism::TIMBRE] = 0;
+    s[prism::MORPH] = 0;
+    s[prism::SUB] = 1000;
+    s[prism::SUB_OCT] = 1;
     enginehost::Lane S(prism::kDesc, s.data());
-    CHECK_IN(std::fabs(cents(strongestHz(enginehost::play(S, {{0, 127, 60}}, ms(500)), ms(500), f0 * 0.15, f0 * 0.35), f0 * 0.25)), 0, 15,
-             "SUB OCT 1: two octaves under");
+    CHECK_IN(std::fabs(cents(strongestHz(enginehost::play(S, {{0, 127, 60}}, ms(500)), ms(500), f0 * 0.15, f0 * 0.35),
+                             f0 * 0.25)),
+             0, 15, "SUB OCT 1: two octaves under");
     std::vector<int16_t> o = plain(prism::kAdditive);
-    o[prism::SHAPE] = 0; o[prism::O2_LEVEL] = 500; o[prism::O2_SHAPE] = -1000; o[prism::O2_TUNE] = 120;
+    o[prism::SHAPE] = 0;
+    o[prism::O2_LEVEL] = 500;
+    o[prism::O2_SHAPE] = -1000;
+    o[prism::O2_TUNE] = 120;
     enginehost::Lane O(prism::kDesc, o.data());
     const std::vector<float> xo = enginehost::play(O, {{0, 127, 60}}, ms(500));
     const Spectrum spo = spectrum(xo, ms(500));
@@ -581,17 +737,26 @@ static void testOsc2() {
     // OSC 2 at full level is 0.8 beside ADDITIVE, 1 beside WAVETABLE
     auto fifth = [&](int model) {   // the O2 sine, and the lead's fundamental, dB
         std::vector<int16_t> p = plain(model);
-        p[prism::SHAPE] = 0; p[prism::O2_LEVEL] = 1000; p[prism::O2_SHAPE] = -1000; p[prism::O2_TUNE] = 70;
+        p[prism::SHAPE] = 0;
+        p[prism::O2_LEVEL] = 1000;
+        p[prism::O2_SHAPE] = -1000;
+        p[prism::O2_TUNE] = 70;
         enginehost::Lane L(prism::kDesc, p.data());
         const Spectrum sp = spectrum(enginehost::play(L, {{0, 127, 60}}, ms(500)), ms(500));
-        auto near = [&](double hz) { const size_t k = (size_t)std::lround(hz / sp.hzPerBin); return 20.0 * std::log10(std::max({sp.mag[k - 1], sp.mag[k], sp.mag[k + 1]})); };
+        auto near = [&](double hz) {
+            const size_t k = (size_t)std::lround(hz / sp.hzPerBin);
+            return 20.0 * std::log10(std::max({sp.mag[k - 1], sp.mag[k], sp.mag[k + 1]}));
+        };
         return std::make_pair(near(f0 * std::pow(2.0, 7.0 / 12.0)), near(f0));
     };
     const auto add = fifth(prism::kAdditive), tab = fifth(prism::kWavetable);
     CHECK_IN(add.first - add.second, -0.7, 0.7, "O2 LEVEL 1000 beside ADDITIVE: level with its partial, dB");
     CHECK_IN(tab.first - add.first, 1.4, 2.5, "O2 LEVEL 1000 beside WAVETABLE: at 1, against 0.8 beside ADDITIVE, dB");
     std::vector<int16_t> c = plain(prism::kVa);
-    c[prism::TUNE] = 360; c[prism::SHAPE] = 333; c[prism::TIMBRE] = 0; c[prism::MORPH] = 0;
+    c[prism::TUNE] = 360;
+    c[prism::SHAPE] = 333;
+    c[prism::TIMBRE] = 0;
+    c[prism::MORPH] = 0;
     enginehost::Lane A(prism::kDesc, c.data());
     const std::vector<float> open = enginehost::play(A, {{0, 127, 60}}, ms(500));
     c[prism::LOW_CUT] = 1000;
@@ -600,21 +765,26 @@ static void testOsc2() {
     const double fl = tunedHz(c.data());
     const Spectrum so = spectrum(open, ms(500)), sc = spectrum(cut, ms(500));
     auto at = [](const Spectrum& sp, double hz) { return sp.mag[(size_t)std::lround(hz / sp.hzPerBin)]; };
-    const double dropLow = 20.0 * std::log10(at(sc, fl) / at(so, fl)), dropHigh = 20.0 * std::log10(at(sc, 20 * fl) / at(so, 20 * fl));
+    const double dropLow = 20.0 * std::log10(at(sc, fl) / at(so, fl)),
+                 dropHigh = 20.0 * std::log10(at(sc, 20 * fl) / at(so, 20 * fl));
     CHECK_IN(dropLow, -80.0, -20.0, "LOW CUT: the fundamental of a 65 Hz saw, dB");
     CHECK_IN(dropHigh, -3.0, 1.0, "LOW CUT: its twentieth harmonic, dB");
     // LOW CUT takes the oscillators and the sub, not the noise
     std::vector<int16_t> n = plain(prism::kVa);
-    n[prism::OSC_LEVEL] = -600; n[prism::NOISE] = 1000; n[prism::SUB] = 0;
+    n[prism::OSC_LEVEL] = -600;
+    n[prism::NOISE] = 1000;
+    n[prism::SUB] = 0;
     enginehost::Lane N0(prism::kDesc, n.data());
     const std::vector<float> hiss = enginehost::play(N0, {{0, 127, 60}}, ms(200));
     n[prism::LOW_CUT] = 1000;
     enginehost::Lane N1(prism::kDesc, n.data());
     CHECK(hiss == enginehost::play(N1, {{0, 127, 60}}, ms(200)));
-    double heard = 0; for (float q : hiss) heard += (double)q * q;
+    double heard = 0;
+    for (float q : hiss) heard += (double)q * q;
     CHECK(heard > 1e-4);
     std::vector<int16_t> hc = plain(prism::kVa);
-    hc[prism::CUTOFF] = 1000; hc[prism::TUNE] = 750;   // 622 Hz
+    hc[prism::CUTOFF] = 1000;
+    hc[prism::TUNE] = 750;   // 622 Hz
     enginehost::Lane H0(prism::kDesc, hc.data());
     const Spectrum h0 = spectrum(enginehost::play(H0, {{0, 127, 60}}, ms(300)), ms(300));
     hc[prism::HI_CUT] = 10000;
@@ -628,7 +798,8 @@ static void testOsc2() {
 
 static void testCharacter() {
     auto rmsAt = [](const std::vector<float>& x, int at, int n) {
-        double a = 0; for (int i = at; i < at + n; ++i) a += (double)x[(size_t)i] * x[(size_t)i];
+        double a = 0;
+        for (int i = at; i < at + n; ++i) a += (double)x[(size_t)i] * x[(size_t)i];
         return std::sqrt(a / n);
     };
     // a quarter into a 400 ms attack
@@ -639,12 +810,15 @@ static void testCharacter() {
     v[prism::ATK_CURVE] = 1;
     enginehost::Lane rc(prism::kDesc, v.data());
     const std::vector<float> xr = enginehost::play(rc, {{0, 127, 60}}, ms(600));
-    const double ql = rmsAt(xl, ms(95), ms(10)), qr = rmsAt(xr, ms(95), ms(10)), el = rmsAt(xl, ms(450), ms(50)), er = rmsAt(xr, ms(450), ms(50));
+    const double ql = rmsAt(xl, ms(95), ms(10)), qr = rmsAt(xr, ms(95), ms(10)), el = rmsAt(xl, ms(450), ms(50)),
+                 er = rmsAt(xr, ms(450), ms(50));
     CHECK_IN(qr / ql, 1.4, 2.0, "ATK CURVE RC: level a quarter into the attack over the line's");
     CHECK_IN(er / el, 0.97, 1.03, "ATK CURVE RC: the same level once the attack is done");
     // RATE 20 is 2 kHz; BITS 1 squares the sine into odd harmonics
     std::vector<int16_t> g = plain(prism::kFold);
-    g[prism::SHAPE] = 0; g[prism::TIMBRE] = 0; g[prism::MORPH] = 0;
+    g[prism::SHAPE] = 0;
+    g[prism::TIMBRE] = 0;
+    g[prism::MORPH] = 0;
     const double f0 = tunedHz(g.data());
     enginehost::Lane G0(prism::kDesc, g.data());
     const Spectrum s0 = spectrum(enginehost::play(G0, {{0, 127, 60}}, ms(500)), ms(500));
@@ -653,30 +827,44 @@ static void testCharacter() {
     const std::vector<float> held = enginehost::play(G1, {{0, 127, 60}}, ms(500));
     const Spectrum s1 = spectrum(held, ms(500));
     auto at = [](const Spectrum& sp, double hz) { return sp.mag[(size_t)std::lround(hz / sp.hzPerBin)]; };
-    CHECK_IN(20.0 * std::log10(at(s1, 2000.0 - f0) / at(s0, 2000.0 - f0)), 20.0, 200.0, "RATE 2 kHz: the image at 2000 - f0 rises, dB");
+    CHECK_IN(20.0 * std::log10(at(s1, 2000.0 - f0) / at(s0, 2000.0 - f0)), 20.0, 200.0,
+             "RATE 2 kHz: the image at 2000 - f0 rises, dB");
     CHECK_IN(std::fabs(cents(strongestHz(held, ms(500), f0 * 0.8, f0 * 1.2), f0)), 0, 15, "RATE 2 kHz: the note stays");
-    g[prism::RATE] = 441; g[prism::BITS] = 1;
+    g[prism::RATE] = 441;
+    g[prism::BITS] = 1;
     enginehost::Lane G2(prism::kDesc, g.data());
     const Spectrum s2 = spectrum(enginehost::play(G2, {{0, 127, 60}}, ms(500)), ms(500));
-    auto upper = [&](const Spectrum& sp) { double a = 0; for (int h = 5; h < 16; h += 2) a += at(sp, h * f0) * at(sp, h * f0); return a; };
-    CHECK_IN(10.0 * std::log10(upper(s2) / upper(s0)), 10.0, 200.0, "BITS 1: the odd harmonics from the fifth up rise, dB");
+    auto upper = [&](const Spectrum& sp) {
+        double a = 0;
+        for (int h = 5; h < 16; h += 2) a += at(sp, h * f0) * at(sp, h * f0);
+        return a;
+    };
+    CHECK_IN(10.0 * std::log10(upper(s2) / upper(s0)), 10.0, 200.0,
+             "BITS 1: the odd harmonics from the fifth up rise, dB");
     g[prism::GRIT_MIX] = 0;
     enginehost::Lane G3(prism::kDesc, g.data());
     const Spectrum s3 = spectrum(enginehost::play(G3, {{0, 127, 60}}, ms(500)), ms(500));
     CHECK_IN(std::fabs(10.0 * std::log10(upper(s3) / upper(s0))), 0.0, 0.5, "GRIT MIX 0: the converter is off, dB");
     // on a loud saw
     std::vector<int16_t> a = plain(prism::kVa);
-    a[prism::FTYPE] = prism::kAcid; a[prism::RESO] = 1000; a[prism::CUTOFF] = 500; a[prism::TUNE] = 360;
+    a[prism::FTYPE] = prism::kAcid;
+    a[prism::RESO] = 1000;
+    a[prism::CUTOFF] = 500;
+    a[prism::TUNE] = 360;
     enginehost::Lane AC(prism::kDesc, a.data());
     const std::vector<float> xa = enginehost::play(AC, {{0, 127, 60}}, ms(500));
-    double pk = 0; for (float y : xa) pk = std::fmax(pk, std::fabs((double)y));
+    double pk = 0;
+    for (float y : xa) pk = std::fmax(pk, std::fabs((double)y));
     CHECK_IN(pk, 0.05, 1.0, "ACID at full resonance: peak");
-    std::vector<int16_t> cl = a; cl[prism::FTYPE] = prism::kClassic;
+    std::vector<int16_t> cl = a;
+    cl[prism::FTYPE] = prism::kClassic;
     enginehost::Lane CL(prism::kDesc, cl.data());
-    double pc = 0; for (float y : enginehost::play(CL, {{0, 127, 60}}, ms(500))) pc = std::fmax(pc, std::fabs((double)y));
+    double pc = 0;
+    for (float y : enginehost::play(CL, {{0, 127, 60}}, ms(500))) pc = std::fmax(pc, std::fabs((double)y));
     CHECK_IN(pc, 0.05, 1.0, "CLASSIC at full resonance: peak");
     const double fcHz = std::pow(2.0, 4.321928 + 9.965784 * 0.5) * 0.57735;
-    CHECK_IN(std::fabs(cents(strongestHz(xa, ms(500), fcHz * 0.7, fcHz * 1.4), fcHz)), 0, 400, "ACID rings within a third of its cutoff");
+    CHECK_IN(std::fabs(cents(strongestHz(xa, ms(500), fcHz * 0.7, fcHz * 1.4), fcHz)), 0, 400,
+             "ACID rings within a third of its cutoff");
 }
 
 // A card bank of pure third harmonics shows whose table is read.
@@ -697,18 +885,27 @@ static void testBank() {
     MemNpk m;
     m.b.assign(table + WaveBanks::kSectionBytes, 0);
     std::memcpy(m.b.data(), "NPK1", 4);
-    npkWr16(m.b.data() + 4, 1); npkWr16(m.b.data() + 6, 1); npkWr32(m.b.data() + 8, (uint32_t)m.b.size());
+    npkWr16(m.b.data() + 4, 1);
+    npkWr16(m.b.data() + 6, 1);
+    npkWr32(m.b.data() + 8, (uint32_t)m.b.size());
     uint8_t* e = m.b.data() + kNpkHeader;
-    std::memcpy(e, "BANK", 4); npkWr32(e + 4, table); npkWr32(e + 8, WaveBanks::kSectionBytes);
+    std::memcpy(e, "BANK", 4);
+    npkWr32(e + 4, table);
+    npkWr32(e + 8, WaveBanks::kSectionBytes);
     uint8_t* h = m.b.data() + table;
-    npkWr16(h, id); h[2] = WaveBanks::kFrames; npkWr16(h + 4, WaveBanks::kLen);
+    npkWr16(h, id);
+    h[2] = WaveBanks::kFrames;
+    npkWr16(h + 4, WaveBanks::kLen);
     const double A = 16000.0, kPi = 3.14159265358979;
     const float un = (float)(1.0 / (6.0 * kPi * A));   // the integral of sin(2 pi 3 x) is (1 - cos) / (6 pi)
-    uint32_t ub; std::memcpy(&ub, &un, 4); npkWr32(h + 8, ub);
+    uint32_t ub;
+    std::memcpy(&ub, &un, 4);
+    npkWr32(h + 8, ub);
     uint8_t* q = h + WaveBanks::kHeadBytes;
     for (int f = 0; f < WaveBanks::kFrames; ++f)
         for (int k = 0; k < WaveBanks::kStride; ++k)
-            npkWr16(q + 2 * (f * WaveBanks::kStride + k), (uint32_t)(int16_t)std::lround(A * (1.0 - std::cos(2.0 * kPi * 3.0 * k / WaveBanks::kLen))));
+            npkWr16(q + 2 * (f * WaveBanks::kStride + k),
+                    (uint32_t)(int16_t)std::lround(A * (1.0 - std::cos(2.0 * kPi * 3.0 * k / WaveBanks::kLen))));
     npkWr32(h + 12, ~npkCrcUpdate(0xFFFFFFFFu, q, WaveBanks::kSampleBytes));
     npkWr32(m.b.data() + 12, ~npkCrcUpdate(0xFFFFFFFFu, m.b.data() + 16, m.b.size() - 16));
     WaveBanks& w = *new WaveBanks;
@@ -718,7 +915,9 @@ static void testBank() {
     CHECK(w.resident(id));
 
     std::vector<int16_t> v = plain(prism::kWavetable);
-    v[prism::SHAPE] = 0; v[prism::TIMBRE] = 0; v[prism::MORPH] = 0;   // the built-in GLASS bank's sine
+    v[prism::SHAPE] = 0;
+    v[prism::TIMBRE] = 0;
+    v[prism::MORPH] = 0;   // the built-in GLASS bank's sine
     v[prism::BANK] = id;
     const double f0 = tunedHz(v.data());
     enginehost::Lane L(prism::kDesc, v.data());
@@ -727,29 +926,39 @@ static void testBank() {
     const std::vector<float> x = enginehost::play(L, {{0, 127, 60}}, ms(300));
     const Spectrum sp = spectrum(x, ms(300));
     auto at = [&](const Spectrum& s, double hz) { return s.mag[(size_t)std::lround(hz / s.hzPerBin)]; };
-    CHECK_IN(20.0 * std::log10(at(sp, 3 * f0) / at(sp, f0)), 30.0, 300.0, "BANK: the card's third-harmonic bank over the fundamental, dB");
-    double pk = 0; for (float y : x) pk = std::fmax(pk, std::fabs((double)y));
+    CHECK_IN(20.0 * std::log10(at(sp, 3 * f0) / at(sp, f0)), 30.0, 300.0,
+             "BANK: the card's third-harmonic bank over the fundamental, dB");
+    double pk = 0;
+    for (float y : x) pk = std::fmax(pk, std::fabs((double)y));
     CHECK_IN(pk, 0.05, 1.5, "BANK: the card bank's level");
     {
         std::vector<int16_t> o = v;
-        o[prism::BANK] = -1; o[prism::O2_LEVEL] = 1000; o[prism::O2_TUNE] = 120; o[prism::O2_SHAPE] = 0; o[prism::O2_BANK] = id;
+        o[prism::BANK] = -1;
+        o[prism::O2_LEVEL] = 1000;
+        o[prism::O2_TUNE] = 120;
+        o[prism::O2_SHAPE] = 0;
+        o[prism::O2_BANK] = id;
         enginehost::Lane O(prism::kDesc, o.data());
         O.ctx.banks = &w;
         O.d.compile(o.data(), O.ctx, O.patch);
         const Spectrum so = spectrum(enginehost::play(O, {{0, 127, 60}}, ms(300)), ms(300));
-        CHECK_IN(20.0 * std::log10(at(so, 6 * f0) / at(so, 2 * f0)), 20.0, 300.0, "O2 BANK: OSC 2 plays the card bank (its third harmonic over its fundamental), dB");
-        CHECK_IN(20.0 * std::log10(at(so, 6 * f0) / at(so, f0)), -12.0, 12.0, "O2 BANK: OSC 2 at full level beside the main frame, dB");
+        CHECK_IN(20.0 * std::log10(at(so, 6 * f0) / at(so, 2 * f0)), 20.0, 300.0,
+                 "O2 BANK: OSC 2 plays the card bank (its third harmonic over its fundamental), dB");
+        CHECK_IN(20.0 * std::log10(at(so, 6 * f0) / at(so, f0)), -12.0, 12.0,
+                 "O2 BANK: OSC 2 at full level beside the main frame, dB");
     }
     w.attach(nullptr);   // the main loop lets every slot go: the Ref is dead
     std::vector<float> y((size_t)ms(300), 0.0f);
     L.render(y.data(), ms(300));
     const Spectrum sb = spectrum(y, ms(300));
-    CHECK_IN(20.0 * std::log10(at(sb, f0) / at(sb, 3 * f0)), 0.0, 300.0, "BANK let go: the built-in frame's fundamental leads again, dB");
+    CHECK_IN(20.0 * std::log10(at(sb, f0) / at(sb, 3 * f0)), 0.0, 300.0,
+             "BANK let go: the built-in frame's fundamental leads again, dB");
     // no store: the built-in tables, bit for bit
     std::vector<int16_t> b = v;
     b[prism::BANK] = -1;
     enginehost::Lane B0(prism::kDesc, b.data()), B1(prism::kDesc, v.data());
-    const std::vector<float> x0 = enginehost::play(B0, {{0, 127, 60}}, ms(100)), x1 = enginehost::play(B1, {{0, 127, 60}}, ms(100));
+    const std::vector<float> x0 = enginehost::play(B0, {{0, 127, 60}}, ms(100)),
+                             x1 = enginehost::play(B1, {{0, 127, 60}}, ms(100));
     CHECK(x0 == x1);
     delete &w;
 }
@@ -759,10 +968,13 @@ static void testGrit() {
     const float sr = 48000.0f;
     // against libm's mu-law, at full rate
     for (int bits : {8, 16}) {
-        Coef c; compile(c, bits == 16 ? 0 : bits, 0, 1.0f, 1.0f, 0, 0, 0, sr);
-        State st; start(st, 1, sr);
+        Coef c;
+        compile(c, bits == 16 ? 0 : bits, 0, 1.0f, 1.0f, 0, 0, 0, sr);
+        State st;
+        start(st, 1, sr);
         const float mu = 255.0f, lmu = logf(1.0f + mu), lh = std::pow(2.0f, (float)bits - 1.0f);
-        double err = 0, sig = 0; int flips = 0;
+        double err = 0, sig = 0;
+        int flips = 0;
         for (int blk = 0; blk < 300; ++blk) {
             float buf[16], ref[16];
             for (int j = 0; j < 16; ++j) {
@@ -774,45 +986,68 @@ static void testGrit() {
                 sig += (double)ref[j] * ref[j];
             }
             block(st, c, buf, 16);
-            for (int j = 0; j < 16; ++j) { const double d = buf[j] - ref[j]; err += d * d; if (fabs(d) > 1e-6) ++flips; }
+            for (int j = 0; j < 16; ++j) {
+                const double d = buf[j] - ref[j];
+                err += d * d;
+                if (fabs(d) > 1e-6) ++flips;
+            }
         }
-        CHECK_IN(10.0 * std::log10(sig / (err + 1e-30)), bits == 8 ? 40.0 : 90.0, 400.0, "COMPAND vs lean's libm mu-law, dB signal over the difference");
+        CHECK_IN(10.0 * std::log10(sig / (err + 1e-30)), bits == 8 ? 40.0 : 90.0, 400.0,
+                 "COMPAND vs lean's libm mu-law, dB signal over the difference");
         CHECK_IN((double)flips / 4800.0, 0.0, 0.02, "COMPAND: share of samples a quantiser step off lean's");
     }
     // seeded per hit
     {
-        Coef c; compile(c, 0, 0, 1.0f, 0, 1.0f, 0, 1.0f, sr);
-        State a, b, o; start(a, 7, sr); start(b, 7, sr); start(o, 8, sr);
+        Coef c;
+        compile(c, 0, 0, 1.0f, 0, 1.0f, 0, 1.0f, sr);
+        State a, b, o;
+        start(a, 7, sr);
+        start(b, 7, sr);
+        start(o, 8, sr);
         lean::SlowNoise w, f, l;
         const uint32_t sd = 0x13579BDFu + 7u * 2654435761u;
-        w.seed(sd, (int)(sr / 2.7f)); f.seed(sd ^ 0x9E3779B9u, (int)(sr / 11.0f)); l.seed(sd + 0x6D2B79F5u, (int)(sr / 1.3f));
+        w.seed(sd, (int)(sr / 2.7f));
+        f.seed(sd ^ 0x9E3779B9u, (int)(sr / 11.0f));
+        l.seed(sd + 0x6D2B79F5u, (int)(sr / 1.3f));
         float prev = 0.7f * w.at() + 0.3f * f.at(), worst = 0, lo = 1e9f, hi = -1e9f, apart = 0;
         for (int k = 0; k < 3000; ++k) {   // one second
             const float st = control(a, c, 16, sr);
             const float wn = w.advance(16), mp = 0.7f * wn + 0.3f * f.advance(16);
             const float ref = 0.8f * wn + 17.312340f * (-(0.0012f * sr) * (mp - prev) / 16.0f);
-            prev = mp; l.advance(16);
+            prev = mp;
+            l.advance(16);
             worst = fmaxf(worst, fabsf(st - ref));
-            lo = fminf(lo, st); hi = fmaxf(hi, st);
+            lo = fminf(lo, st);
+            hi = fmaxf(hi, st);
             CHECK(control(b, c, 16, sr) == st);
             apart = fmaxf(apart, fabsf(control(o, c, 16, sr) - st));
         }
         CHECK_IN(worst, 0.0, 1e-5, "DRIFT and WOW: semitones off lean's");
         CHECK_IN(hi - lo, 0.2, 3.0, "DRIFT and WOW at 1000: the pitch's swing over a second, semitones");
         CHECK_IN(apart, 0.05, 10.0, "another hit wanders another way, semitones apart at most");
-        Coef none; compile(none, 0, 0, 1.0f, 0, 0, 0, 0, sr);
+        Coef none;
+        compile(none, 0, 0, 1.0f, 0, 0, 0, 0, sr);
         CHECK(!none.on && control(a, none, 16, sr) == 0.0f);
     }
     // a sine at the note, one cycle in 48 samples
     {
-        Coef c; compile(c, 0, 0, 1.0f, 0, 0, 1.0f, 0, sr);
-        State st; start(st, 1, sr); st.cyc = 1.0f / 48.0f;
+        Coef c;
+        compile(c, 0, 0, 1.0f, 0, 0, 1.0f, 0, sr);
+        State st;
+        start(st, 1, sr);
+        st.cyc = 1.0f / 48.0f;
         float seam = 0, prev = 0, worst = 0;
         for (int blk = 0; blk < 100; ++blk) {
             float buf[16];
             for (int j = 0; j < 16; ++j) buf[j] = std::sin(6.2831853f * (float)(blk * 16 + j) / 48.0f);
             float ref[16];
-            for (int j = 0; j < 16; ++j) { const float x = buf[j]; ref[j] = x + seam * (prev - x); prev = x; seam += 1.0f / 48.0f; if (seam >= 1.0f) seam -= 1.0f; }
+            for (int j = 0; j < 16; ++j) {
+                const float x = buf[j];
+                ref[j] = x + seam * (prev - x);
+                prev = x;
+                seam += 1.0f / 48.0f;
+                if (seam >= 1.0f) seam -= 1.0f;
+            }
             block(st, c, buf, 16);
             for (int j = 0; j < 16; ++j) worst = fmaxf(worst, fabsf(buf[j] - ref[j]));
         }
@@ -820,7 +1055,8 @@ static void testGrit() {
     }
     auto run = [](int param, int value, int mix) {
         std::vector<int16_t> v = plain(prism::kVa);
-        v[prism::GRIT_MIX] = (int16_t)mix; v[(size_t)param] = (int16_t)value;
+        v[prism::GRIT_MIX] = (int16_t)mix;
+        v[(size_t)param] = (int16_t)value;
         enginehost::Lane L(prism::kDesc, v.data());
         return enginehost::play(L, {{0, 127, 60}}, ms(400));
     };
@@ -829,13 +1065,19 @@ static void testGrit() {
         CHECK(run(p, 1000, 0) == dry);
         const std::vector<float> wet = run(p, 1000, 1000);
         double d = 0, e = 0;
-        for (size_t i = 0; i < dry.size(); ++i) { d += (wet[i] - dry[i]) * (wet[i] - dry[i]); e += dry[i] * dry[i]; }
-        CHECK_IN(10.0 * std::log10(e / (d + 1e-30)), -10.0, p == prism::COMPAND ? 100.0 : 60.0, prism::kDesc.params[p].name);   // COMPAND alone is near transparent
+        for (size_t i = 0; i < dry.size(); ++i) {
+            d += (wet[i] - dry[i]) * (wet[i] - dry[i]);
+            e += dry[i] * dry[i];
+        }
+        // COMPAND alone is near transparent
+        CHECK_IN(10.0 * std::log10(e / (d + 1e-30)), -10.0, p == prism::COMPAND ? 100.0 : 60.0,
+                 prism::kDesc.params[p].name);
     }
     const double f0 = tunedHz(plain(prism::kVa).data());
     const std::vector<float> wow = run(prism::WOW, 1000, 1000);
     std::vector<float> late(wow.begin() + ms(200), wow.end());
-    CHECK_IN(std::fabs(cents(strongestHz(late, (int)late.size(), f0 * 0.8, f0 * 1.25), f0)), 0.0, 100.0, "WOW: cents off the note");
+    CHECK_IN(std::fabs(cents(strongestHz(late, (int)late.size(), f0 * 0.8, f0 * 1.25), f0)), 0.0, 100.0,
+             "WOW: cents off the note");
 
     // The wanders need a clock that ran from the start.
     std::vector<int16_t> v = plain(prism::kVa);
@@ -873,7 +1115,14 @@ static void testCuts() {
         for (int rich = 0; rich < 2; ++rich) {
             std::vector<int16_t> v = plain(model);
             v[prism::MORPH] = 400;
-            if (rich) { v[prism::SUB] = 400; v[prism::NOISE] = 200; v[prism::DRIVE] = 300; v[prism::O2_LEVEL] = 500; v[prism::RING] = 500; }   // not CLIP: its slope over a tiny step magnifies the envelope's last bit
+            // not CLIP: its slope over a tiny step magnifies the envelope's last bit
+            if (rich) {
+                v[prism::SUB] = 400;
+                v[prism::NOISE] = 200;
+                v[prism::DRIVE] = 300;
+                v[prism::O2_LEVEL] = 500;
+                v[prism::RING] = 500;
+            }
             const auto play = [&](bool cut) {
                 enginehost::Lane L(prism::kDesc, v.data());
                 strikeEv(L, 110, 52, 0xffff);
@@ -897,7 +1146,9 @@ static void testCuts() {
 // ADDITIVE works a low note out a few samples ahead, so a jump could click.
 static void testAdditiveJump() {
     std::vector<int16_t> v = plain(prism::kAdditive);
-    v[prism::SHAPE] = 300; v[prism::TIMBRE] = 700; v[prism::CUTOFF] = 1000;
+    v[prism::SHAPE] = 300;
+    v[prism::TIMBRE] = 700;
+    v[prism::CUTOFF] = 1000;
     enginehost::Lane L(prism::kDesc, v.data());
     strikeEv(L, 110, 60, 0xffff);
     std::vector<float> x(32000, 0.0f);

@@ -1,5 +1,6 @@
 // Tombola's groove. A preset or golden that breaks a bound is wrong, not the bound.
-// Every run: 3 seeds x 16 bars, Mischief 0, CYCLE off, nothing heard, unless stated. Ticks: 24 a step, 96 a beat, 384 a bar.
+// Every run: 3 seeds x 16 bars, Mischief 0, CYCLE off, nothing heard, unless stated. Ticks: 24 a step, 96 a beat, 384 a
+// bar.
 #pragma once
 
 namespace bounds {
@@ -34,8 +35,8 @@ constexpr int kReadingMovePct = 15, kReadingBars = 8;
 // Ticks: at this gap the host drops nothing.
 constexpr int kMinSameChannelGap = 6;
 
-// Board tiles (32 x 20) of the WORLD page's scene that move between frames, worst frame, Cartwheel at 120 BPM and 30 fps (measured 34). Two seeds'
-// density from bar 4 on agrees within kSeedHitsTolPct of the larger count.
+// Board tiles (32 x 20) of the WORLD page's scene that move between frames, worst frame, Cartwheel at 120 BPM and 30
+// fps (measured 34). Two seeds' density from bar 4 on agrees within kSeedHitsTolPct of the larger count.
 constexpr int kSceneTilesMax = 48;
 constexpr int kSeedHitsTolPct = 20;
 

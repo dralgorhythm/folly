@@ -13,12 +13,20 @@ namespace app {
 namespace {
 
 // A `when` mark (StarterLane) as the levels its hit plays at.
-struct Window { char mark; uint8_t lo, hi; };
-constexpr Window kWindows[] = {{'-', EN_GROUND, EN_PEAK}, {'+', EN_LIFT, EN_PEAK}, {'!', EN_PEAK, EN_PEAK}, {'b', EN_BREAK, EN_BREAK}, {'g', EN_BREAK, EN_GROUND}};
+struct Window {
+    char mark;
+    uint8_t lo, hi;
+};
+constexpr Window kWindows[] = {{'-', EN_GROUND, EN_PEAK},
+                               {'+', EN_LIFT, EN_PEAK},
+                               {'!', EN_PEAK, EN_PEAK},
+                               {'b', EN_BREAK, EN_BREAK},
+                               {'g', EN_BREAK, EN_GROUND}};
 
 constexpr uint8_t kPhraseChord = 1;   // MAJ: the triad of the chord that sounds (Sequencer phraseHits)
 
-// Lane `lane` plays factory phrase `id`, kept in the project's table. With windows of its own (`when`) or no room there, the lane holds the same steps itself.
+// Lane `lane` plays factory phrase `id`, kept in the project's table. With windows of its own (`when`) or no room
+// there, the lane holds the same steps itself.
 void dealPhrase(Project& pj, Ground& g, int lane, uint16_t id, const char* when) {
     Phrase ph;
     if (!factoryPhraseById(id, ph)) return;
@@ -31,8 +39,10 @@ void dealPhrase(Project& pj, Ground& g, int lane, uint16_t id, const char* when)
     }
     for (int i = 0; i < ph.len; ++i) {
         stepAt(g, lane, i) = ph.steps[i];
-        setStepNotch(pj, g, lane, i, phraseNotch(ph.steps[i]), phraseAbove(ph.steps[i]));   // a position: set the lane's ROOT and PITCH first
-        if (ph.kind == (uint8_t)Role::Chord && stepOn(ph.steps[i])) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), kPhraseChord);
+        // a position: set the lane's ROOT and PITCH first
+        setStepNotch(pj, g, lane, i, phraseNotch(ph.steps[i]), phraseAbove(ph.steps[i]));
+        if (ph.kind == (uint8_t)Role::Chord && stepOn(ph.steps[i]))
+            setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), kPhraseChord);
     }
     dealWindows(g, lane, ph.len, when);
 }
@@ -52,7 +62,10 @@ void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
         h.arp.rate = d.combine >> 3 & 7;
         h.arp.oct = (uint8_t)((d.combine >> 6) + 1);
     }
-    if (d.source == SRC_EUCLID) { h.euK = d.world; h.euR = d.channel; }
+    if (d.source == SRC_EUCLID) {
+        h.euK = d.world;
+        h.euR = d.channel;
+    }
     h.len = d.len;
     h.root = d.root;
     h.gate = d.gate;
@@ -64,13 +77,17 @@ void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
     h.rests = d.thin;
     setStepRate(h, d.rate);
     h.energy = defaultResponse(d.role);
-    if (d.phrase) { dealPhrase(pj, g, lane, d.phrase, d.when); return; }
+    if (d.phrase) {
+        dealPhrase(pj, g, lane, d.phrase, d.when);
+        return;
+    }
     for (int i = 0; d.source == SRC_EUCLID && i < d.len; ++i) {
         StepCore& st = stepAt(g, lane, i);
         st.gate = d.gate;
         st.prob = d.prob;
         const int v = d.nNotes ? kStarterNotes[d.note0 + i % d.nNotes] : 0;
-        setStepNotch(pj, g, lane, i, starterNotch(v), starterAbove(v));   // a position: ROOT, PITCH and BASE must be set above
+        // a position: ROOT, PITCH and BASE must be set above
+        setStepNotch(pj, g, lane, i, starterNotch(v), starterAbove(v));
     }
     const int n = (int)strlen(d.hits);
     StepCore* held = nullptr;   // the hit a '_' holds, for `steps` so far
@@ -106,7 +123,10 @@ void layGround(Project& pj, const StarterDef& s, const StarterPart* part, int gr
     Ground& g = pj.grounds[ground];
     makeGround(g);
     g.bars = s.bars;
-    if (!kit) { g.bpm = s.bpm; g.swing = s.swing; }   // a new song's Grounds follow the project's
+    if (!kit) {
+        g.bpm = s.bpm;
+        g.swing = s.swing;
+    }   // a new song's Grounds follow the project's
     g.rest = part ? part->rest : s.rest;
     const StarterChords& c = part ? part->chords : s.chords;
     for (int i = 0; i < c.n; ++i) g.prog.slots[i] = c.prog[i];
@@ -129,13 +149,15 @@ void layGround(Project& pj, const StarterDef& s, const StarterPart* part, int gr
     }
     for (int l = 0; l < s.nLanes; ++l) {
         const StarterLane* plays = &kStarterLanes[s.lane0 + l];
-        for (int i = 0; part && i < part->nChanges; ++i) if (kStarterChanges[part->change0 + i].lane == l) plays = &kStarterChanges[part->change0 + i].plays;
+        for (int i = 0; part && i < part->nChanges; ++i)
+            if (kStarterChanges[part->change0 + i].lane == l) plays = &kStarterChanges[part->change0 + i].plays;
         dealLane(pj, g, l, *plays);
     }
     if (kit && s.cardKit) {   // undo a sound's TUNE
         for (int l = 0; l < s.nLanes; ++l) {
             LaneHead& h = g.lanes[l];
-            if (!saysOwnNotes((Follow)h.pitch)) h.root = (uint8_t)(h.root - tunedBy(pj.sounds[l].engine, pj.sounds[l].params, engines::paramsOf));
+            if (!saysOwnNotes((Follow)h.pitch))
+                h.root = (uint8_t)(h.root - tunedBy(pj.sounds[l].engine, pj.sounds[l].params, engines::paramsOf));
         }
     }
     g.fitted = groundFit(pj, g) == g.bars ? g.bars : 0;   // but for a Starter that cuts its lanes on purpose
@@ -156,13 +178,17 @@ bool putFactoryKit(Project& pj, int id, int plays) {
     return true;
 }
 
-}  // namespace
+}   // namespace
 
 // Ticks a new song's lanes play late: the kick and hats hold the beat.
 int8_t looseLean(Role r) {
     switch (r) {
-        case Role::Snare: case Role::Chord: case Role::Lead: return 2;
-        case Role::Perc: case Role::Tom: case Role::Bass: return 1;
+        case Role::Snare:
+        case Role::Chord:
+        case Role::Lead: return 2;
+        case Role::Perc:
+        case Role::Tom:
+        case Role::Bass: return 1;
         default: return 0;
     }
 }
@@ -211,8 +237,13 @@ bool dealStarter(Project& pj, uint16_t card, int ground, bool kit, const KitBank
             if (!putFactoryKit(pj, s->kit, s->nLanes)) return false;
         }
         for (int l = 0; l < cap::kLanes; ++l) {
-            if (l < s->nLanes) pj.sounds[l].colour[engines::colour::LEVEL] = onCard >= 0 ? kStarterLanes[s->lane0 + l].level : kStarterLanes[s->lane0 + l].bare;   // a sound's trim is its role's, so another one keeps the mix
-            if (l < s->nLanes && onCard >= 0 && kStarterLanes[s->lane0 + l].pan) pj.sounds[l].colour[engines::colour::PAN] = (int16_t)(10 * kStarterLanes[s->lane0 + l].pan);   // 0.1 %; none said: the kit's
+            // a sound's trim is its role's, so another one keeps the mix
+            if (l < s->nLanes)
+                pj.sounds[l].colour[engines::colour::LEVEL] =
+                    onCard >= 0 ? kStarterLanes[s->lane0 + l].level : kStarterLanes[s->lane0 + l].bare;
+            // 0.1 %; none said: the kit's
+            if (l < s->nLanes && onCard >= 0 && kStarterLanes[s->lane0 + l].pan)
+                pj.sounds[l].colour[engines::colour::PAN] = (int16_t)(10 * kStarterLanes[s->lane0 + l].pan);
             pj.sounds[l].mute = l < s->nLanes ? kStarterLanes[s->lane0 + l].mute : 0;
         }
         pj.key = s->key;
@@ -224,9 +255,10 @@ bool dealStarter(Project& pj, uint16_t card, int ground, bool kit, const KitBank
         memcpy(pj.hand, s->hand, sizeof pj.hand);
     }
     layGround(pj, *s, nullptr, ground, kit);
-    for (int i = 0; kit && i < s->nParts && ground + 1 + i < cap::kGrounds; ++i) layGround(pj, *s, &kStarterParts[s->part0 + i], ground + 1 + i, kit);
+    for (int i = 0; kit && i < s->nParts && ground + 1 + i < cap::kGrounds; ++i)
+        layGround(pj, *s, &kStarterParts[s->part0 + i], ground + 1 + i, kit);
     refreshIdle(pj);
     return true;
 }
 
-}  // namespace app
+}   // namespace app

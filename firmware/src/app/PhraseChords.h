@@ -1,4 +1,5 @@
-// The chords of a card's MIDI file, beside its phrase: a Ground's progression without the player's settings (WANDER, STACK, SPREAD).
+// The chords of a card's MIDI file, beside its phrase: a Ground's progression without the player's settings (WANDER,
+// STACK, SPREAD).
 #pragma once
 #include <stdint.h>
 
@@ -9,7 +10,7 @@ namespace app {
 struct PhraseChords {
     ChordSlot slots[cap::kPhraseChords];
     uint8_t length;   // 0: the file has none
-    uint8_t rate;     // bars per chord
+    uint8_t rate;   // bars per chord
 };
 
 inline void takeChords(Progression& pg, const PhraseChords& c) {
@@ -20,4 +21,4 @@ inline void takeChords(Progression& pg, const PhraseChords& c) {
     pg.advance = ADV_BAR;   // the file says when they change
 }
 
-}  // namespace app
+}   // namespace app

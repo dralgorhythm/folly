@@ -5,16 +5,18 @@
 #include <stdint.h>
 #include <string.h>
 
-// What changed in a block of bytes, gesture by gesture. It keeps a shadow of the block as the last gesture left it; `take` adds what differs to the open gesture as runs of the bytes before. `undo` swaps them with the block's, so the same record is then the redo. A new gesture drops the redos; a full ring drops the oldest.
-// An undo can come in parts, so the audio is held off for one part at a time (`turn`, `aim`, `pick`, `place`). The block may be several objects end to end (`Part`).
-// Main loop only. Never allocates: the caller gives the memory.
+// What changed in a block of bytes, gesture by gesture. It keeps a shadow of the block as the last gesture left it;
+// `take` adds what differs to the open gesture as runs of the bytes before. `undo` swaps them with the block's, so the
+// same record is then the redo. A new gesture drops the redos; a full ring drops the oldest. An undo can come in parts,
+// so the audio is held off for one part at a time (`turn`, `aim`, `pick`, `place`). The block may be several objects
+// end to end (`Part`). Main loop only. Never allocates: the caller gives the memory.
 namespace app {
 
 template <class Tag, int kRecords>
 class UndoJournal {
-public:
-    static constexpr size_t kRunHead = 6;    // a run: where (4 bytes), how long (2 bytes), then its bytes
-    static constexpr size_t kGap = 12;       // equal bytes that end a run: fewer cost less than a new head
+   public:
+    static constexpr size_t kRunHead = 6;   // a run: where (4 bytes), how long (2 bytes), then its bytes
+    static constexpr size_t kGap = 12;   // equal bytes that end a run: fewer cost less than a new head
     static constexpr size_t kRunMax = 0xFFFF;
 
     struct Part {
@@ -23,7 +25,8 @@ public:
     };
     static constexpr int kPieces = 3;
 
-    // `shadow`: as many bytes as all parts. `ring`: `room` bytes, enough for a gesture that changes everything (size + size / 4). Offsets run through the parts in order.
+    // `shadow`: as many bytes as all parts. `ring`: `room` bytes, enough for a gesture that changes everything (size +
+    // size / 4). Offsets run through the parts in order.
     void init(const Part* parts, int n, void* shadow, uint8_t* ring, size_t room) {
         shadow_ = (uint8_t*)shadow;
         ring_ = ring;
@@ -44,11 +47,12 @@ public:
 
     int undos() const { return done_; }
     int redos() const { return n_ - done_; }
-    bool open() const { return open_ && !lost_; }   // a gesture longer than the ring has no record: undoTag() is not its
+    // a gesture longer than the ring has no record: undoTag() is not its
+    bool open() const { return open_ && !lost_; }
     size_t used() const { return used_; }
     const Tag& undoTag() const { return rec(done_ - 1).tag; }   // needs undos() > 0
     Tag& undoTag() { return rec(done_ - 1).tag; }
-    const Tag& redoTag() const { return rec(done_).tag; }       // needs redos() > 0
+    const Tag& redoTag() const { return rec(done_).tag; }   // needs redos() > 0
     Tag& redoTag() { return rec(done_).tag; }
 
     // The next `take` joins the last gesture. Drops the redos. False: there is none.
@@ -60,8 +64,12 @@ public:
         return open_;
     }
     // A gesture even if no byte changes (it acted on the card).
-    void mark(const Tag& tag) { if (!open_) begin(tag); }
-    void dropRedos() { while (n_ > done_) dropNewest(); }
+    void mark(const Tag& tag) {
+        if (!open_) begin(tag);
+    }
+    void dropRedos() {
+        while (n_ > done_) dropNewest();
+    }
     const Tag& undoTagAt(int i) const { return rec(i).tag; }   // 0: the oldest
     Tag& undoTagAt(int i) { return rec(i).tag; }
     // Gesture i changed only runs for which fn(from, to).
@@ -76,7 +84,8 @@ public:
         }
         return r.runs > 0;
     }
-    // `as` (same, absorb, take): stands in for the bytes [from, to), all of one part, when a value is held away from where it belongs.
+    // `as` (same, absorb, take): stands in for the bytes [from, to), all of one part, when a value is held away from
+    // where it belongs.
     bool same(size_t from, size_t to, const uint8_t* as = nullptr) const {
         while (from < to) {
             size_t n = to - from;
@@ -121,12 +130,19 @@ public:
         absorb(from, to);
         return true;
     }
-    // [from, to), all of one part, joins the open gesture changed or not, so what is absorbed there on one side of it does not come through to the other.
-    void cover(size_t from, size_t to) { if (open_ && !lost_) add(from, to - from); }
+    // [from, to), all of one part, joins the open gesture changed or not, so what is absorbed there on one side of it
+    // does not come through to the other.
+    void cover(size_t from, size_t to) {
+        if (open_ && !lost_) add(from, to - from);
+    }
     void close() { open_ = lost_ = false; }
-    // Call before another look at an open gesture without an end (a take): bytes it has are not added again. Not for one look: each run would be checked against all before it.
-    void goesOn() { if (open()) old_ = rec(n_ - 1).runs; }
-    // Drops the open gesture if it ended where it began. Call before close, with everything taken. More than kIdleRuns runs: not looked at.
+    // Call before another look at an open gesture without an end (a take): bytes it has are not added again. Not for
+    // one look: each run would be checked against all before it.
+    void goesOn() {
+        if (open()) old_ = rec(n_ - 1).runs;
+    }
+    // Drops the open gesture if it ended where it began. Call before close, with everything taken. More than kIdleRuns
+    // runs: not looked at.
     void dropIdle() {
         if (!open_ || lost_ || !idle(rec(n_ - 1))) return;
         dropNewest();
@@ -139,8 +155,9 @@ public:
     bool redo() { return all(false); }
 
     // The same in parts: a part is some of the block's `cells` (up to 32 equal ones), and all or none of the rest.
-    // turn(back); then for each part: aim(which, others); while (pick()) place();   and the same walk again with keep() for place()
-    // Only `place` writes the block, so only it needs AudioHold. Every byte must be in one part, and nothing else may be asked of the journal until the last is kept.
+    // turn(back); then for each part: aim(which, others); while (pick()) place();   and the same walk again with keep()
+    // for place() Only `place` writes the block, so only it needs AudioHold. Every byte must be in one part, and
+    // nothing else may be asked of the journal until the last is kept.
     void cells(size_t from, size_t size, int n) {
         cellsAt_ = from;
         cellSize_ = size;
@@ -171,7 +188,8 @@ public:
             }
             return picked_ != 0;
         }
-        // A gesture may hold a byte twice, so undo must swap its runs last first; they can only be walked forward, so walk up to the last pick, keeping the last kWalk.
+        // A gesture may hold a byte twice, so undo must swap its runs last first; they can only be walked forward, so
+        // walk up to the last pick, keeping the last kWalk.
         size_t p = rec(turning_).at;
         int n = 0;
         for (int i = 0; i < left_; ++i) {
@@ -187,7 +205,7 @@ public:
     void place() { swapRuns(true); }
     void keep() { swapRuns(false); }
 
-private:
+   private:
     bool takeIn(const uint8_t* b, size_t from, size_t to, const Tag& tag) {   // `b`: where offset 0 would be
         bool any = false;
         for (size_t i = from; i < to;) {
@@ -219,14 +237,16 @@ private:
 
     // The first byte from `i` on that differs, or `to`. By words: nearly all is equal.
     size_t differs(const uint8_t* b, size_t i, size_t to) const {
-        for (; i < to && (i & 3); ++i) if (b[i] != shadow_[i]) return i;
+        for (; i < to && (i & 3); ++i)
+            if (b[i] != shadow_[i]) return i;
         for (; i + 4 <= to; i += 4) {
             uint32_t x, y;
             memcpy(&x, b + i, 4);
             memcpy(&y, shadow_ + i, 4);
             if (x != y) break;
         }
-        for (; i < to; ++i) if (b[i] != shadow_[i]) return i;
+        for (; i < to; ++i)
+            if (b[i] != shadow_[i]) return i;
         return to;
     }
     Rec& rec(int i) { return recs_[(first_ + i) % kRecords]; }
@@ -293,8 +313,13 @@ private:
     }
     static constexpr int kWalk = 64;
     static constexpr int kIdleRuns = 16;
-    struct Head { size_t at, n; };
-    struct Run { size_t at; int i; };   // where in the ring, and which of the gesture's
+    struct Head {
+        size_t at, n;
+    };
+    struct Run {
+        size_t at;
+        int i;
+    };   // where in the ring, and which of the gesture's
     size_t wrap(size_t p) const { return p < room_ ? p : p - room_; }
     Head head(size_t p) const {
         uint8_t h[kRunHead];
@@ -413,6 +438,6 @@ private:
     Run runs_[kWalk];
 };
 
-}  // namespace app
+}   // namespace app
 
 #endif

@@ -2,20 +2,32 @@
 #include "app/Toasts.h"
 #include "app/Ui.h"
 
-// The show: the demo set plays its own song round and round with nobody at the keys (CABLES, three bars twice; on the board also a file on the card).
-// Nothing of the player's is played over: their song is copied aside, byte for byte, with the cards on their table, their page and what is thrown,
-// and UNDO looks at nothing meanwhile, so all of it is there again at the first touch. Nothing is kept on the card while it runs: the song kept
-// there is the player's.
+// The show: the demo plays its own song round and round. The player's song waits in the card's draft with their cards,
+// page and throws beside it, UNDO looks at nothing, and nothing is kept on the card, so all of it is there again at the
+// first touch.
 namespace app {
 
-void Ui::playShow() { if (confirmed(Ask::Show, 0, Toast::ShowAgain)) startShow(); }
+void Ui::playShow() {
+    if (confirmed(Ask::Show, 0, Toast::ShowAgain)) startShow();
+}
 bool Ui::startShow() {
     if (show_.on) return true;
-    if (tp_.playing || exportSess_.running() || recSess_.status().state != REC_IDLE) { say(Toast::StopToType); return false; }
-    if (temp_.held() || undo_.away()) { say(Toast::LetGoOfTemp); return false; }
-    // (a key held now would be let go inside the show, a change still on its way would land in it: both are over in a moment)
-    const bool held = ps.shift || holds_.knobDown || recHeld_ || handDown_ || muteDown_ || fxDown_ || deckDown_ || infoDown_ || groundsHeld() || ps.held.on;
-    if (held || kitPending(tp_.kit) || tp_.songKit.on || take_.count() || tp_.draft.n || fillHold_ != FH_NONE) { say(Toast::StopToType); return false; }
+    if (tp_.playing || exportSess_.running() || recSess_.status().state != REC_IDLE) {
+        say(Toast::StopToType);
+        return false;
+    }
+    if (temp_.held() || undo_.away()) {
+        say(Toast::LetGoOfTemp);
+        return false;
+    }
+    // (a key held now would be let go inside the show, a change still on its way would land in it: both are over in a
+    // moment)
+    const bool held = ps.shift || holds_.knobDown || recHeld_ || handDown_ || muteDown_ || fxDown_ || deckDown_ ||
+        infoDown_ || groundsHeld() || ps.held.on;
+    if (held || kitPending(tp_.kit) || tp_.songKit.on || take_.count() || tp_.draft.n || fillHold_ != FH_NONE) {
+        say(Toast::StopToType);
+        return false;
+    }
 
     const uint32_t now = clock_.nowMs();
     keepAt_ = now - kKeepMs;   // what the player has goes to the card first
@@ -73,7 +85,12 @@ void Ui::showTick() {
         if (!card_.songReady() && clock_.nowMs() - show_.since < kWaitMs) return;
         showPlays();
     }
-    if (tp_.songRound != show_.round) { show_.round = tp_.songRound; ++show_.starts; show_.page = -1; }   // PLAY counts one
+    // PLAY counts one
+    if (tp_.songRound != show_.round) {
+        show_.round = tp_.songRound;
+        ++show_.starts;
+        show_.page = -1;
+    }
     constexpr int kPageBars = 8, kPages = 4;
     const int step = tp_.gstep < 0 ? 0 : tp_.gstep, page = step / (kPageBars * cap::kStepsPerBar) % kPages;
     if (page == show_.page) return;
@@ -81,7 +98,11 @@ void Ui::showTick() {
     show_.page = page;
     int lane = -1;
     for (int l = 0; page % 2 && l < kLanes; ++l)   // every other page is a World's
-        if (heardFrom(pattern().lanes[l]) == SRC_WORLD && pattern().lanes[l].world == page / 2) { lane = l; break; }   // the two slots in turn
+        // the two slots in turn
+        if (heardFrom(pattern().lanes[l]) == SRC_WORLD && pattern().lanes[l].world == page / 2) {
+            lane = l;
+            break;
+        }
     ps.sel = lane < 0 ? 0 : lane;
     setMode(lane < 0 ? Mode::Play : Mode::World);
 }
@@ -103,7 +124,8 @@ void Ui::endShow() {
     recLatched_ = show_.rec;
     throws_ = show_.throws;
     for (int s = 0; s < cap::kSendSlots; ++s)
-        for (uint32_t b = throws_.held[s] | throws_.latch[s]; b; b &= b - 1) engine_.throwSend(__builtin_ctz(b), s, true);
+        for (uint32_t b = throws_.held[s] | throws_.latch[s]; b; b &= b - 1)
+            engine_.throwSend(__builtin_ctz(b), s, true);
     seenPatChanges_ = tp_.patChanges;
     seenSongEnds_ = tp_.songEnds;
     seenCardRefusals_ = tp_.cardRefusals;
@@ -127,9 +149,12 @@ bool Ui::showTook(int input, bool down) {
         return true;
     }
     if (input != show_.endedBy) return false;
-    if (input >= kShowKnobs && now - show_.endedAt < kTurnRestMs) { show_.endedAt = now; return true; }
+    if (input >= kShowKnobs && now - show_.endedAt < kTurnRestMs) {
+        show_.endedAt = now;
+        return true;
+    }
     show_.endedBy = kNoInput;
     return !down;
 }
 
-}  // namespace app
+}   // namespace app

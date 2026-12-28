@@ -1,4 +1,5 @@
-// Replay (app/HitRing.h): a lane plays its last bars again, tick for tick, and after the lift goes on as if the card had never been.
+// Replay (app/HitRing.h): a lane plays its last bars again, tick for tick, and after the lift goes on as if the card
+// had never been.
 #include <stdio.h>
 #include <string.h>
 
@@ -18,7 +19,10 @@ using namespace app;
 int checks = 0, fails = 0;
 void ok(bool c, const std::string& m) {
     ++checks;
-    if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
+    if (!c) {
+        ++fails;
+        printf("FAIL %s\n", m.c_str());
+    }
 }
 
 constexpr int64_t kBar = cap::kStepsPerBar * cap::kTicksPerStep, kHalf = cap::kTicksPerStep / 2;
@@ -53,18 +57,33 @@ struct Run {
     ~Run() { delete r; }
     Run(const Run&) = delete;
     Run& operator=(const Run&) = delete;
-    void play() { r->tp.playing = 1; r->tp.playGen = r->tp.playGen + 1; }
-    void to(int step) {
-        while (r->tp.gstep < step) { r->sv.now = r->msOf(block++); r->ui->tick(); r->seq->process(play::kBlock, r->sv.now); }
+    void play() {
+        r->tp.playing = 1;
+        r->tp.playGen = r->tp.playGen + 1;
     }
-    void land() { ok(r->tp.landings.push(core::Landing{core::LandKind::CardLand, core::LandGrid::Bar, 0, 0, kMintBase}), "posted"); }
-    void lift() { ok(r->tp.landings.push(core::Landing{core::LandKind::CardLift, core::LandGrid::Bar, (uint8_t)CardSlot::When, 0, 0}), "posted the lift"); }
-    // On bars [a, b), counted from bar a. `first`: a hit read a step early on the line the card landed plays on the line, so the first step
-    // can be left out.
+    void to(int step) {
+        while (r->tp.gstep < step) {
+            r->sv.now = r->msOf(block++);
+            r->ui->tick();
+            r->seq->process(play::kBlock, r->sv.now);
+        }
+    }
+    void land() {
+        ok(r->tp.landings.push(core::Landing{core::LandKind::CardLand, core::LandGrid::Bar, 0, 0, kMintBase}),
+           "posted");
+    }
+    void lift() {
+        ok(r->tp.landings.push(
+               core::Landing{core::LandKind::CardLift, core::LandGrid::Bar, (uint8_t)CardSlot::When, 0, 0}),
+           "posted the lift");
+    }
+    // On bars [a, b), counted from bar a. `first`: a hit read a step early on the line the card landed plays on the
+    // line, so the first step can be left out.
     std::vector<Hit> in(int li, int a, int b, bool first = true) const {
         std::vector<Hit> v;
         for (const Hit& h : hits[li])
-            if (h.tick >= a * kBar + (first ? -kHalf : kHalf) && h.tick < b * kBar - kHalf) v.push_back({h.tick - a * kBar, h.vel});
+            if (h.tick >= a * kBar + (first ? -kHalf : kHalf) && h.tick < b * kBar - kHalf)
+                v.push_back({h.tick - a * kBar, h.vel});
         std::sort(v.begin(), v.end());
         return v;
     }
@@ -76,35 +95,44 @@ constexpr int kLand = 2, kLift = 8, kBars = 2;
 
 void repeats() {
     Run a(kBars), u(kBars);
-    a.to(kLand * 16 - 8); a.land();
-    a.to(kLift * 16 - 8); a.lift();
-    a.to(12 * 16); u.to(12 * 16);
+    a.to(kLand * 16 - 8);
+    a.land();
+    a.to(kLift * 16 - 8);
+    a.lift();
+    a.to(12 * 16);
+    u.to(12 * 16);
     int busy = 0;
     for (int li = 0; li < kLanes; ++li) {
         const std::vector<Hit> was = a.in(li, 0, kBars, false);
         busy += !was.empty();
         if (was.empty() || follows(a, li)) continue;
         for (int at = kLand; at < kLift; at += kBars)
-            ok(a.in(li, at, at + kBars, false) == was, lane(li) + "bars " + std::to_string(at + 1) + " on are the two bars before the card, tick for tick");
+            ok(a.in(li, at, at + kBars, false) == was,
+               lane(li) + "bars " + std::to_string(at + 1) + " on are the two bars before the card, tick for tick");
         if (heardFrom(a.r->pj->grounds[0].lanes[li]) == SRC_STEPS)
-            ok(a.in(li, kLift, 12, false) == u.in(li, kLift, 12, false), lane(li) + "from the lift on, as if the card had never been");
+            ok(a.in(li, kLift, 12, false) == u.in(li, kLift, 12, false),
+               lane(li) + "from the lift on, as if the card had never been");
     }
     ok(busy >= 4, "the demo has several lanes to repeat: " + std::to_string(busy));
-    ok(!memcmp(&a.r->pj->grounds, &u.r->pj->grounds, sizeof(a.r->pj->grounds)) && !memcmp(&a.r->pj->sounds, &u.r->pj->sounds, sizeof(a.r->pj->sounds)),
+    ok(!memcmp(&a.r->pj->grounds, &u.r->pj->grounds, sizeof(a.r->pj->grounds)) &&
+           !memcmp(&a.r->pj->sounds, &u.r->pj->sounds, sizeof(a.r->pj->sounds)),
        "the song is not written");
     for (const std::string& p : a.r->rec.problems) ok(false, p);
 }
 
 void arrivesWrong() {
     Run a(kBars, 50);
-    a.to(kLand * 16 - 8); a.land();
+    a.to(kLand * 16 - 8);
+    a.land();
     a.to(kLift * 16);
     int moved = 0;
     for (int li = 0; li < kLanes; ++li) {
         const std::vector<Hit> was = a.in(li, 0, kBars, false), first = a.in(li, kLand, kLand + kBars, false);
         if (was.empty() || follows(a, li)) continue;
         ok(!first.empty(), lane(li) + "still plays");
-        ok(a.in(li, kLand + kBars, kLand + 2 * kBars, false) == first && a.in(li, kLand + 2 * kBars, kLift, false) == first, lane(li) + "wrong the same way every time round");
+        ok(a.in(li, kLand + kBars, kLand + 2 * kBars, false) == first &&
+               a.in(li, kLand + 2 * kBars, kLift, false) == first,
+           lane(li) + "wrong the same way every time round");
         moved += first != was;
     }
     ok(moved >= 3, "the bars arrive out of place: " + std::to_string(moved) + " lanes");
@@ -114,7 +142,8 @@ void arrivesWrong() {
 void printKeeps() {
     for (int mischief : {0, 50}) {
         Run a(kBars, mischief);
-        a.to(kLand * 16 - 8); a.land();
+        a.to(kLand * 16 - 8);
+        a.land();
         a.to(8 * 16 - 1);
         const Ground& g = a.r->pj->grounds[0];
         const int W = g.bars * cap::kStepsPerBar;
@@ -124,35 +153,43 @@ void printKeeps() {
             PrintPlan p;
             planPrint(*a.r->ring, 0, li, W, 16, p);
             std::vector<Hit> printed, heard;
-            for (int i = 1; i < p.len; ++i) if (stepOn(p.steps[i])) printed.push_back({i * cap::kTicksPerStep + p.steps[i].micro, 0});
+            for (int i = 1; i < p.len; ++i)
+                if (stepOn(p.steps[i])) printed.push_back({i * cap::kTicksPerStep + p.steps[i].micro, 0});
             int64_t last = -1;
             for (const Hit& h : a.in(li, 4, 8, false)) {   // a step holds one hit
                 const int64_t slot = (h.tick + kHalf) / cap::kTicksPerStep;
                 if (slot != last) heard.push_back({h.tick, 0});
                 last = slot;
             }
-            ok(printed.size() == heard.size(), lane(li) + "PRINT keeps the repeat: " + std::to_string(printed.size()) + " of " + std::to_string(heard.size()) + " steps");
+            ok(printed.size() == heard.size(),
+               lane(li) + "PRINT keeps the repeat: " + std::to_string(printed.size()) + " of " +
+                   std::to_string(heard.size()) + " steps");
             if (!p.merged) ok(printed == heard, lane(li) + "... each on its tick");
         }
     }
 }
 
-// Down at PLAY nothing has been heard: the lanes play their own two bars and repeat them. A muted lane comes back to the same bars.
+// Down at PLAY nothing has been heard: the lanes play their own two bars and repeat them. A muted lane comes back to
+// the same bars.
 void fromPlay() {
     Run a(kBars), u(kBars);
     a.land();
     a.to(4 * 16 + 4);
     int busiest = 0;
-    for (int li = 0; li < kLanes; ++li) if (!follows(a, li) && a.in(li, 0, kBars).size() > a.in(busiest, 0, kBars).size()) busiest = li;
+    for (int li = 0; li < kLanes; ++li)
+        if (!follows(a, li) && a.in(li, 0, kBars).size() > a.in(busiest, 0, kBars).size()) busiest = li;
     a.r->pj->sounds[busiest].mute = 1;
     a.to(6 * 16 + 4);
     a.r->pj->sounds[busiest].mute = 0;
-    a.to(10 * 16); u.to(2 * 16);
+    a.to(10 * 16);
+    u.to(2 * 16);
     for (int li = 0; li < kLanes; ++li) {
         if (follows(a, li)) continue;
         const std::vector<Hit> own = u.in(li, 0, kBars, false);
         ok(a.in(li, 0, kBars, false) == own, lane(li) + "after PLAY the lane plays its own bars first");
-        if (!own.empty()) ok(a.in(li, 2, 4, false) == own && a.in(li, 8, 10, false) == own, lane(li) + "... and then those again, a mute in between or not");
+        if (!own.empty())
+            ok(a.in(li, 2, 4, false) == own && a.in(li, 8, 10, false) == own,
+               lane(li) + "... and then those again, a mute in between or not");
     }
     ok(a.in(busiest, 5, 6).empty(), "a muted lane is silent under the card");
     a.r->tp.playing = 0;
@@ -161,10 +198,11 @@ void fromPlay() {
     a.play();
     a.r->tp.gstep = -1;
     a.to(6 * 16);
-    ok(!a.in(busiest, 0, 2, false).empty() && a.in(busiest, 2, 4, false) == a.in(busiest, 0, 2, false), "STOP and PLAY: it takes the new run's first bars");
+    ok(!a.in(busiest, 0, 2, false).empty() && a.in(busiest, 2, 4, false) == a.in(busiest, 0, 2, false),
+       "STOP and PLAY: it takes the new run's first bars");
 }
 
-}  // namespace
+}   // namespace
 
 int main() {
     repeats();

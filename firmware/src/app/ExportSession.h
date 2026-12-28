@@ -7,15 +7,15 @@
 #include "app/Toast.h"
 #include "app/roles/Exporter.h"
 
-// The song export's session (docs/EXPORT.md): what to make, the running render, how the last one ended. Whether there is anything to play, stopping the transport
-// first, the toast and the redraw are Ui's. Main loop only.
+// The song export's session (docs/EXPORT.md): what to make, the running render, how the last one ended. Whether there
+// is anything to play, stopping the transport first, the toast and the redraw are Ui's. Main loop only.
 namespace app {
 
 class ExportSession {
-public:
+   public:
     enum class Pump : uint8_t {
         Idle,
-        Running,    // nothing to redraw
+        Running,   // nothing to redraw
         Progress,   // the percentage has moved
         Finished,   // note() says how
     };
@@ -29,7 +29,7 @@ public:
 
     bool running() const { return running_; }   // only STOP does anything meanwhile
     const ExportStatus& status() const { return status_; }
-    const ToastMsg& note() const { return note_; }        // how the last one ended
+    const ToastMsg& note() const { return note_; }   // how the last one ended
     const char* noteText() const { return noteText_.c_str(); }   // as words, until the next
 
     // False: it did not start, note() says why.
@@ -40,7 +40,7 @@ public:
 
     Pump pump();
 
-private:
+   private:
     Exporter& exporter_;
     int song_ = 0, kind_ = EXPORT_WAV;
     bool running_ = false;
@@ -51,9 +51,8 @@ private:
     }
     ToastMsg note_;
     Text noteText_;
-
 };
 
-}  // namespace app
+}   // namespace app
 
 #endif

@@ -50,7 +50,8 @@ static int crossingsNear(const int16_t* d, uint32_t n, uint32_t c, uint32_t reac
     return found;
 }
 
-static bool zeroMatch(const int16_t* d, uint32_t n, uint32_t s0, uint32_t e0, uint32_t reach, uint32_t& outS, uint32_t& outE) {
+static bool zeroMatch(const int16_t* d, uint32_t n, uint32_t s0, uint32_t e0, uint32_t reach, uint32_t& outS,
+                      uint32_t& outE) {
     uint32_t ss[kCrossings], es[kCrossings];
     const int ns = crossingsNear(d, n, s0, reach, ss), ne = crossingsNear(d, n, e0, reach, es);
     const int32_t half = 512;
@@ -74,7 +75,12 @@ static bool zeroMatch(const int16_t* d, uint32_t n, uint32_t s0, uint32_t e0, ui
             if (count < kPoints / 2) continue;   // a short window must not win by being short
             const double mean = (double)diff / count;
             if ((double)diff >= best * kPoints) continue;
-            if (mean < best) { best = mean; outS = s; outE = e; any = true; }
+            if (mean < best) {
+                best = mean;
+                outS = s;
+                outE = e;
+                any = true;
+            }
         }
     return any;
 }
@@ -83,7 +89,11 @@ static float energyOver(const int16_t* d, uint32_t n, uint32_t from, uint32_t le
     double sum = 0;
     const uint32_t to = from + len < n ? from + len : n, stride = len / 128 > 1 ? len / 128 : 1;
     uint32_t count = 0;
-    for (uint32_t i = from; i < to; i += stride + ((i * 2654435761u) >> 29)) { sum += (double)d[i] * d[i]; ++count; }   // an even step can land on a note's period
+    // an even step can land on a note's period
+    for (uint32_t i = from; i < to; i += stride + ((i * 2654435761u) >> 29)) {
+        sum += (double)d[i] * d[i];
+        ++count;
+    }
     return (float)(count ? sum / count : 0.0);
 }
 
@@ -102,7 +112,8 @@ static float alikeAt(const int16_t* d, uint32_t n, uint32_t s, uint32_t e, uint3
     return aa > 0 && bb > 0 ? (float)(ab / sqrt(aa * bb)) : 0.0f;
 }
 
-static bool powerMatch(const int16_t* d, uint32_t n, uint32_t rate, uint32_t s0, uint32_t e0, uint32_t reach, double fade, uint32_t& outS, uint32_t& outE) {
+static bool powerMatch(const int16_t* d, uint32_t n, uint32_t rate, uint32_t s0, uint32_t e0, uint32_t reach,
+                       double fade, uint32_t& outS, uint32_t& outE) {
     constexpr int kPoints = 192;
     uint32_t w = (uint32_t)fade;
     if (w < rate / 50) w = rate / 50;
@@ -113,7 +124,8 @@ static bool powerMatch(const int16_t* d, uint32_t n, uint32_t rate, uint32_t s0,
     float es[kPoints], ee[kPoints];
     for (int i = 0; i < kPoints; ++i) {
         const uint32_t s = sFrom + (uint32_t)i * hop, e = eFrom + (uint32_t)i * hop;
-        es[i] = s >= w ? energyOver(d, n, s - w, w) : energyOver(d, n, s, w);   // what fades in comes from before the start, when there is any
+        // what fades in comes from before the start, when there is any
+        es[i] = s >= w ? energyOver(d, n, s - w, w) : energyOver(d, n, s, w);
         ee[i] = e >= w ? energyOver(d, n, e - w, w) : -1.0f;
     }
     const float tiny = 4.0f;   // of a 16-bit square: silence
@@ -121,7 +133,8 @@ static bool powerMatch(const int16_t* d, uint32_t n, uint32_t rate, uint32_t s0,
     int bs = -1, be = -1;
     for (int a = 0; a + 1 < kPoints; ++a) {
         if (es[a] < tiny) continue;
-        const float la = logf(es[a]), steadyA = fabsf(logf(es[a + 1] + 1.0f) - la);   // not on an attack or the fall after one
+        // not on an attack or the fall after one
+        const float la = logf(es[a]), steadyA = fabsf(logf(es[a + 1] + 1.0f) - la);
         for (int b = 1; b < kPoints; ++b) {
             if (ee[b] < tiny) continue;
             const uint32_t s = sFrom + (uint32_t)a * hop, e = eFrom + (uint32_t)b * hop;
@@ -129,27 +142,36 @@ static bool powerMatch(const int16_t* d, uint32_t n, uint32_t rate, uint32_t s0,
             const float lb = logf(ee[b]), steadyB = fabsf(logf(ee[b - 1] + 1.0f) - lb);
             const float away = (float)(fabs((double)s - s0) + fabs((double)e - e0)) / (float)(reach * 2 + 1);
             const float score = fabsf(la - lb) + 0.5f * (steadyA + steadyB) + 0.05f * away;
-            if (score < best) { best = score; bs = a; be = b; }
+            if (score < best) {
+                best = score;
+                bs = a;
+                be = b;
+            }
         }
     }
     if (bs < 0) return false;
     const uint32_t s = sFrom + (uint32_t)bs * hop;
     uint32_t e = eFrom + (uint32_t)be * hop;
-    // In step with where the loop turns back to, by at most about a low note's period, or it would leave the place the energy search chose.
+    // In step with where the loop turns back to, by at most about a low note's period, or it would leave the place the
+    // energy search chose.
     const uint32_t slide = rate / 60, turn = s > (uint32_t)fade ? s : (uint32_t)fade;
     float top = -2.0f;
     uint32_t bestE = e;
     for (uint32_t k = e > slide ? e - slide : 0; k <= e + slide && k < n; ++k) {
         if (k <= turn + w) continue;
         const float r = alikeAt(d, n, turn, k, 256, 256);
-        if (r > top) { top = r; bestE = k; }
+        if (r > top) {
+            top = r;
+            bestE = k;
+        }
     }
     outS = s;
     outE = bestE;
     return true;
 }
 
-bool findLoopPoints(const int16_t* d, uint32_t n, uint32_t rate, uint32_t s0, uint32_t e0, int algo, int search, double fade, uint32_t& outS, uint32_t& outE, float& corr) {
+bool findLoopPoints(const int16_t* d, uint32_t n, uint32_t rate, uint32_t s0, uint32_t e0, int algo, int search,
+                    double fade, uint32_t& outS, uint32_t& outE, float& corr) {
     outS = s0;
     outE = e0;
     corr = 0.0f;
@@ -159,11 +181,13 @@ bool findLoopPoints(const int16_t* d, uint32_t n, uint32_t rate, uint32_t s0, ui
     uint32_t reach = (uint32_t)((uint64_t)(e0 - s0) * (uint32_t)search / 127u / 4u);
     if (reach < rate / 100) reach = rate / 100;
     if (reach > rate / 2) reach = rate / 2;
-    const bool ok = algo == AUTO_POWER ? powerMatch(d, n, rate, s0, e0, reach, fade, outS, outE) : zeroMatch(d, n, s0, e0, reach, outS, outE);
+    const bool ok = algo == AUTO_POWER ? powerMatch(d, n, rate, s0, e0, reach, fade, outS, outE)
+                                       : zeroMatch(d, n, s0, e0, reach, outS, outE);
     const uint32_t turn = outS > (uint32_t)fade ? outS : (uint32_t)fade;
-    const float r = fade > 16.0 ? alikeAt(d, n, turn, outE, (uint32_t)fade, 0) : alikeAt(d, n, turn, outE, 256, 256);   // over what the fade will overlay
+    // over what the fade will overlay
+    const float r = fade > 16.0 ? alikeAt(d, n, turn, outE, (uint32_t)fade, 0) : alikeAt(d, n, turn, outE, 256, 256);
     corr = r < 0.0f ? 0.0f : r;
     return ok;
 }
 
-}  // namespace app
+}   // namespace app

@@ -2,13 +2,15 @@
 #define __AUDIO_RESOLVER_H
 
 // The values each sound plays with.
-//   base  the project's sounds and effects, written by the main loop. A knob is one aligned int16 store, which is atomic; anything wider is
+//   base  the project's sounds and effects, written by the main loop. A knob is one aligned int16 store, which is
+//   atomic; anything wider is
 //         written under an AudioHold.
-//   eff   base with the overlays laid on: a trial sound, a step's locks, effects the Ground switched off. Written only by the audio interrupt.
+//   eff   base with the overlays laid on: a trial sound, a step's locks, effects the Ground switched off. Written only
+//   by the audio interrupt.
 //         The patch path reads eff, never base. What a listen adds comes last, over eff (`ModIn`).
 // recompose() copies what changed from base to eff once a block and sets a dirty bit per changed 32-bit word.
-// generation() moves whenever a sound's patch would differ, so a patch built in the main loop can be checked before use.
-// Header-only, to inline into the interrupt's code in ITCM.
+// generation() moves whenever a sound's patch would differ, so a patch built in the main loop can be checked before
+// use. Header-only, to inline into the interrupt's code in ITCM.
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -24,16 +26,19 @@ namespace audio {
 class Resolver {
    public:
     static constexpr int kSounds = app::kSounds;
-    static constexpr int kWords = (int)(sizeof(sounds::Table) / 4);   // a sound's table, in the words recompose compares
+    // a sound's table, in the words recompose compares
+    static constexpr int kWords = (int)(sizeof(sounds::Table) / 4);
     static_assert(sizeof(sounds::Table) % 4 == 0, "a sound is whole words");
     // The words with dirty bits: head (engine, preset, voices), engine params, COLOUR
     static constexpr int kWatched = (int)(offsetof(sounds::Table, movers) / 4);
     static_assert(kWatched <= 64, "a sound's dirty bits fit one uint64_t");
     static constexpr int kColourWord = (int)(offsetof(sounds::Table, colour) / 4);
     static_assert(offsetof(sounds::Table, colour) % 4 == 0 && offsetof(sounds::Table, movers) % 4 == 0 &&
-                      offsetof(sounds::Table, params) < offsetof(sounds::Table, colour) && offsetof(sounds::Table, colour) < offsetof(sounds::Table, movers),
+                      offsetof(sounds::Table, params) < offsetof(sounds::Table, colour) &&
+                      offsetof(sounds::Table, colour) < offsetof(sounds::Table, movers),
                   "the watched words are the head, params and COLOUR");
-    static constexpr uint64_t kColourWords = (~0ull >> (64 - kWatched)) & ~(~0ull >> (64 - kColourWord));   // dirty bits of COLOUR's words
+    // dirty bits of COLOUR's words
+    static constexpr uint64_t kColourWords = (~0ull >> (64 - kWatched)) & ~(~0ull >> (64 - kColourWord));
     static constexpr int kParamWord = (int)(offsetof(sounds::Table, params) / 4);   // the engine's params: up to COLOUR
 
     void bind(const app::Project& pj) {
@@ -44,7 +49,11 @@ class Resolver {
         fxReleaseAll();
         lookAll_ = true;
         rest_ = kFx - 1;
-        for (int s = 0; s < kSounds; ++s) { eff_[s] = base_[s]; dirty_[s] = ~0ull >> (64 - kWatched); gen_[s] = gen_[s] + 1; }
+        for (int s = 0; s < kSounds; ++s) {
+            eff_[s] = base_[s];
+            dirty_[s] = ~0ull >> (64 - kWatched);
+            gen_[s] = gen_[s] + 1;
+        }
     }
 
     // ---- the audio interrupt
@@ -54,13 +63,16 @@ class Resolver {
     void lift(const app::FxSettings& fx) { playFrom(kNoSound, nullptr, fx); }
     // Call at the start of a block. Returns a bit per changed sound.
     // patches: the most sounds whose params may change this block (each costs a new patch); the rest wait their turn.
-    // look: the sounds to compare in full, plus kFx; only the head of the others is compared. Comparing all ten is dear,
-    // so a block in which nothing starts passes inTurn(), which delays a knob by 3 ms at most.
+    // look: the sounds to compare in full, plus kFx; only the head of the others is compared. Comparing all ten is
+    // dear, so a block in which nothing starts passes inTurn(), which delays a knob by 3 ms at most.
     static constexpr uint32_t kFx = 1u << kSounds, kEvery = ~0u;
     static constexpr int kLooks = 2;
     uint32_t inTurn() {
         uint32_t look = 0;
-        for (int k = 0; k < kLooks; ++k) { look |= 1u << lookTurn_; lookTurn_ = lookTurn_ + 1 < kSounds ? lookTurn_ + 1 : 0; }
+        for (int k = 0; k < kLooks; ++k) {
+            look |= 1u << lookTurn_;
+            lookTurn_ = lookTurn_ + 1 < kSounds ? lookTurn_ + 1 : 0;
+        }
         return look & 1u ? look | kFx : look;
     }
     uint32_t recompose(int patches = kSounds, uint32_t look = kEvery) {
@@ -69,10 +81,11 @@ class Resolver {
         if (lookAll_) look = kEvery;
         lookFx_ = look & kFx;
         lookAll_ = false;
-        for (uint32_t m = look & (kFx - 1); m; m &= m - 1) if (const int s = __builtin_ctz(m); restMoved(s)) {
-            memcpy(words(eff_[s]) + kWatched, words(from(s)) + kWatched, kRest);
-            rest_ |= 1u << s;
-        }
+        for (uint32_t m = look & (kFx - 1); m; m &= m - 1)
+            if (const int s = __builtin_ctz(m); restMoved(s)) {
+                memcpy(words(eff_[s]) + kWatched, words(from(s)) + kWatched, kRest);
+                rest_ |= 1u << s;
+            }
         for (uint32_t m = ~look & (kFx - 1); m; m &= m - 1) {
             const int s = __builtin_ctz(m);
             const Word *b = words(from(s)), *e = words(eff_[s]);
@@ -88,13 +101,21 @@ class Resolver {
             uint32_t any = 0;
 #pragma GCC unroll 8
             for (int w = 0; w < kWatched; ++w) any |= b[w] ^ e[w];
-            if (!any) { dirty_[s] = 0; continue; }
+            if (!any) {
+                dirty_[s] = 0;
+                continue;
+            }
             if (patches < kSounds && paramsMoved(b, e)) {
-                if (!patches) { dirty_[s] = 0; waiting_ = true; continue; }
+                if (!patches) {
+                    dirty_[s] = 0;
+                    waiting_ = true;
+                    continue;
+                }
                 --patches;
                 turn_ = s + 1 < kSounds ? s + 1 : 0;
             }
-            const uint64_t d = take<0>(b, e) | (uint64_t)take<32>(b, e) << 32;   // two 32-bit halves: 64-bit shifts are slow here
+            // two 32-bit halves: 64-bit shifts are slow here
+            const uint64_t d = take<0>(b, e) | (uint64_t)take<32>(b, e) << 32;
             dirty_[s] = d;
             if (d & kColourWords) fxMoved_ = true;   // a send may have moved
             if (d & ~kColourWords) gen_[s] = gen_[s] + 1;   // COLOUR is not in the patch
@@ -104,14 +125,22 @@ class Resolver {
     }
     bool laid() const { return lookAll_; }   // the next recompose compares everything
     void lookFx() { lookFx_ = true; }
-    void still() { for (uint64_t& d : dirty_) d = 0; }   // the last recompose's changes are handled
+    void still() {
+        for (uint64_t& d : dirty_) d = 0;
+    }   // the last recompose's changes are handled
     void stand() { lookFx_ = false; }   // no recompose this block: fx() stays as it was
     // The sounds whose movers or lane effects changed
-    uint32_t takeRest() { const uint32_t t = rest_; rest_ = 0; return t; }
-    // ---- the main loop: what the next recompose must look at. Racing the interrupt, it may name a sound too many, never one too few.
+    uint32_t takeRest() {
+        const uint32_t t = rest_;
+        rest_ = 0;
+        return t;
+    }
+    // ---- the main loop: what the next recompose must look at. Racing the interrupt, it may name a sound too many,
+    // never one too few.
     uint32_t moved() const {
         uint32_t m = sameFx(fxSeen_, *fxBase_) ? 0u : kFx;
-        for (int s = 0; s < kSounds; ++s) if (watchedMoved(s) || restMoved(s)) m |= 1u << s;
+        for (int s = 0; s < kSounds; ++s)
+            if (watchedMoved(s) || restMoved(s)) m |= 1u << s;
         return m;
     }
     bool waiting() const { return waiting_; }   // the last recompose left a sound for a later block
@@ -120,7 +149,9 @@ class Resolver {
     uint64_t dirty(int sound) const { return dirty_[sound]; }
     uint32_t dirtyColour(int sound) const {
         uint32_t m = 0;
-        for (uint64_t t = (dirty_[sound] & kColourWords) >> kColourWord; t; t &= t - 1) m |= 3u << (2 * __builtin_ctzll(t));   // two values a word
+        // two values a word
+        for (uint64_t t = (dirty_[sound] & kColourWords) >> kColourWord; t; t &= t - 1)
+            m |= 3u << (2 * __builtin_ctzll(t));
         return m;
     }
     // ---- any thread: read it before and after reading what you build from
@@ -134,7 +165,8 @@ class Resolver {
         }
     }
 
-    // ---- effects locks (audio interrupt): one set per lane, held until fxRelease with the same token. A later step's set replaces it.
+    // ---- effects locks (audio interrupt): one set per lane, held until fxRelease with the same token. A later step's
+    // set replaces it.
     void fxLock(int lane, int part, const app::Lock* locks, int n, uint32_t token) {
         if (lane < 0 || lane >= app::kLanes || part < 0 || part >= kSounds) return;
         FxSet& o = fxSet_[lane];
@@ -151,7 +183,13 @@ class Resolver {
     void fxRelease(int lane, uint32_t token) {
         if (lane < 0 || lane >= app::kLanes) return;
         FxSet& o = fxSet_[lane];
-        if (o.on && o.token == token) { o.on = false; --fxHeld_; fxMoved_ = true; colourTouched_ |= colourBits(o) ? 1u << o.part : 0u; slotsTouched_ |= slotBits(o) ? 1u << o.part : 0u; }
+        if (o.on && o.token == token) {
+            o.on = false;
+            --fxHeld_;
+            fxMoved_ = true;
+            colourTouched_ |= colourBits(o) ? 1u << o.part : 0u;
+            slotsTouched_ |= slotBits(o) ? 1u << o.part : 0u;
+        }
     }
     void fxReleaseAll() {
         for (FxSet& o : fxSet_) {
@@ -163,7 +201,11 @@ class Resolver {
         fxMoved_ = true;
     }
     // ---- locks on the lane's own effects
-    uint32_t takeSlotsTouched() { const uint32_t t = slotsTouched_; slotsTouched_ = 0; return t; }
+    uint32_t takeSlotsTouched() {
+        const uint32_t t = slotsTouched_;
+        slotsTouched_ = 0;
+        return t;
+    }
     void laySlots(int lane, fx::lane::Settings& s) const {
         const FxSet& o = fxSet_[lane];
         for (int i = 0; o.on && i < o.n; ++i) {
@@ -175,7 +217,11 @@ class Resolver {
     bool fxHeld() const { return fxHeld_ > 0; }
     // ---- COLOUR locks, held with the effects set
     // The sounds whose COLOUR locks came or went since the last call
-    uint32_t takeColourTouched() { const uint32_t t = colourTouched_; colourTouched_ = 0; return t; }
+    uint32_t takeColourTouched() {
+        const uint32_t t = colourTouched_;
+        colourTouched_ = 0;
+        return t;
+    }
     // A sound's COLOUR with its locks laid on. `laid`: the locked parameters, a bit per colour::Param.
     const int16_t* colour(int sound, uint32_t* laid = nullptr) {
         uint32_t bits = 0;
@@ -216,10 +262,17 @@ class Resolver {
         return fxEff_;
     }
     uint32_t made() const { return made_; }   // changes with each composition; never 0 after the first
-    static uint32_t wordAt(const unsigned char* p) { uint32_t w; memcpy(&w, p, 4); return w; }
-    static bool sameFx(const app::FxSettings& a, const app::FxSettings& b) {   // nearly always equal, so no early exit: that costs a branch a word
-        constexpr int kFxLast = (int)sizeof(app::FxSettings) - 4;   // the last word is read from the end: the values are 2 bytes
-        const unsigned char *x = reinterpret_cast<const unsigned char*>(&a), *y = reinterpret_cast<const unsigned char*>(&b);
+    static uint32_t wordAt(const unsigned char* p) {
+        uint32_t w;
+        memcpy(&w, p, 4);
+        return w;
+    }
+    // nearly always equal, so no early exit: that costs a branch a word
+    static bool sameFx(const app::FxSettings& a, const app::FxSettings& b) {
+        // the last word is read from the end: the values are 2 bytes
+        constexpr int kFxLast = (int)sizeof(app::FxSettings) - 4;
+        const unsigned char *x = reinterpret_cast<const unsigned char*>(&a),
+                            *y = reinterpret_cast<const unsigned char*>(&b);
         uint32_t any = 0;
 #pragma GCC unroll 8
         for (int i = 0; i < kFxLast; i += 4) any |= wordAt(x + i) ^ wordAt(y + i);
@@ -254,7 +307,10 @@ class Resolver {
         uint32_t d = 0;
 #pragma GCC unroll 4
         for (int w = From; w < (From + 32 < kWatched ? From + 32 : kWatched); ++w)
-            if (b[w] != e[w]) { e[w] = b[w]; d |= 1u << (w - From); }
+            if (b[w] != e[w]) {
+                e[w] = b[w];
+                d |= 1u << (w - From);
+            }
         return d;
     }
     static bool paramsMoved(const Word* b, const Word* e) {   // params changed and the head did not
@@ -289,40 +345,47 @@ class Resolver {
     }
     static_assert(offsetof(app::Project, sounds) % 4 == 0, "the project's sounds start on a word");
     const sounds::Table* base_ = nullptr;
-    // Where each sound is read from: the project's table or a trial's. One pointer each, never null after bind(), because
-    // moved() reads it in the main loop while the interrupt may end a trial: read it once.
+    // Where each sound is read from: the project's table or a trial's. One pointer each, never null after bind(),
+    // because moved() reads it in the main loop while the interrupt may end a trial: read it once.
     const sounds::Table* from_[kSounds] = {};
     int over_ = kNoSound;   // the interrupt's own: the sound on trial
     alignas(4) sounds::Table eff_[kSounds];
     uint64_t dirty_[kSounds] = {};
     volatile uint32_t gen_[kSounds] = {};
-    int turn_ = 0;           // the sound recompose starts from
+    int turn_ = 0;   // the sound recompose starts from
     bool waiting_ = false;
     uint32_t rest_ = 0;
-    int lookTurn_ = 0;       // the sound inTurn() names next
+    int lookTurn_ = 0;   // the sound inTurn() names next
     bool lookAll_ = true;
     bool lookFx_ = true;
-    struct FxSet { bool on = false; uint8_t part = 0, n = 0; uint32_t token = 0; app::Lock locks[app::kLocksPerStep]; };
+    struct FxSet {
+        bool on = false;
+        uint8_t part = 0, n = 0;
+        uint32_t token = 0;
+        app::Lock locks[app::kLocksPerStep];
+    };
     const app::FxSettings* fxBase_ = nullptr;
     FxSet fxSet_[app::kLanes];
     static bool colourBits(const FxSet& o) {
-        for (int i = 0; i < o.n; ++i) if (app::v10::rtColourLock(o.locks[i].key)) return true;
+        for (int i = 0; i < o.n; ++i)
+            if (app::v10::rtColourLock(o.locks[i].key)) return true;
         return false;
     }
     int16_t colourEff_[kSounds][cap::kColourParams];
     uint32_t colourTouched_ = 0, slotsTouched_ = 0;
     static bool slotBits(const FxSet& o) {
-        for (int i = 0; i < o.n; ++i) if (app::v10::rtSlotLock(o.locks[i].key)) return true;
+        for (int i = 0; i < o.n; ++i)
+            if (app::v10::rtSlotLock(o.locks[i].key)) return true;
         return false;
     }
     int fxHeld_ = 0;
     uint8_t fxOff_ = 0;
     uint32_t made_ = 0;
     bool fxMoved_ = true;
-    app::FxSettings fxSeen_;     // base when fx() last composed
+    app::FxSettings fxSeen_;   // base when fx() last composed
     app::FxSettings fxEff_;
 };
 
-}  // namespace audio
+}   // namespace audio
 
 #endif

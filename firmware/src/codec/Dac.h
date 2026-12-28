@@ -1,4 +1,5 @@
-// From the Drumboy Pro stock firmware, Copyright (c) 2026 Randomwaves, MIT licence (firmware/LICENSE.stock-mit), with changes since.
+// From the Drumboy Pro stock firmware, Copyright (c) 2026 Randomwaves, MIT licence (firmware/LICENSE.stock-mit), with
+// changes since.
 #ifndef __DAC_H
 #define __DAC_H
 
@@ -43,7 +44,8 @@ class Dac {
     void setLineInGain(uint8_t gain);   // 0..15, 1.5 dB each
     void disableLineIn();
 #if DBOY_CODEC_SETTLE
-    void tick(uint32_t ms);   // call every pass of the main loop: the outputs' unmute and the line input's steps, when their time has come
+    // call every pass of the main loop: the outputs' unmute and the line input's steps, when their time has come
+    void tick(uint32_t ms);
     void finishLineIn();      // waits for what is left: a take must not start on an input that still settles
 #endif
 };

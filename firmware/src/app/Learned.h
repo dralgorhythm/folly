@@ -1,7 +1,8 @@
-// CC learn: a controller of the player's own turns a knob of the panel's. It can have what TEMP can take (app/Temp.h, the scope), but for a sample or wave choice and the key.
+// CC learn: a controller of the player's own turns a knob of the panel's. It can have what TEMP can take (app/Temp.h,
+// the scope), but for a sample or wave choice and the key.
 //
-// A knob is remembered by what it is. One whose lane now plays another engine does nothing until that engine is back. The list is the instrument's, not a song's: a text file on the card
-// (docs/MIDI.md).
+// A knob is remembered by what it is. One whose lane now plays another engine does nothing until that engine is back.
+// The list is the instrument's, not a song's: a text file on the card (docs/MIDI.md).
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -24,23 +25,40 @@
 namespace app {
 
 struct KnobRef {
-    enum Kind : char { None = 0, Value = 'V', Effect = 'E', Listen = 'L', World = 'W', Master = 'M', Thin = 'N', Morph = 'T' };   // the file's letters; Morph: the last TEMP hold's knobs
+    // the file's letters; Morph: the last TEMP hold's knobs
+    enum Kind : char {
+        None = 0,
+        Value = 'V',
+        Effect = 'E',
+        Listen = 'L',
+        World = 'W',
+        Master = 'M',
+        Thin = 'N',
+        Morph = 'T'
+    };
     char kind = None;
-    uint8_t at = 0;        // the lane (a shared effect's: 0), or the world slot
-    uint8_t index = 0;     // ParamId::index, an effect's place in the lane's slots (MoveKind::Slot), the LISTEN column, or the world's knob (kWorldKnobs: MISCHIEF)
+    uint8_t at = 0;   // the lane (a shared effect's: 0), or the world slot
+    // ParamId::index, an effect's place in the lane's slots (MoveKind::Slot), the LISTEN column, or the world's knob
+    // (kWorldKnobs: MISCHIEF)
+    uint8_t index = 0;
     core::UnitId unit = 0;
-    bool operator==(const KnobRef& o) const { return kind == o.kind && at == o.at && index == o.index && unit == o.unit; }
+    bool operator==(const KnobRef& o) const {
+        return kind == o.kind && at == o.at && index == o.index && unit == o.unit;
+    }
 };
 
 // A shared effect's, or a gold mover's
-constexpr bool ofAll(const KnobRef& r) { return r.kind == KnobRef::Listen ? r.at >= cap::kLanes : r.kind == KnobRef::Value && unitIsFx(r.unit) && r.unit != core::unit::FxAmp; }
+constexpr bool ofAll(const KnobRef& r) {
+    return r.kind == KnobRef::Listen ? r.at >= cap::kLanes
+                                     : r.kind == KnobRef::Value && unitIsFx(r.unit) && r.unit != core::unit::FxAmp;
+}
 
 namespace learned {
 
 // Not a knob to sweep
 inline bool picks(const core::ParamDef& d) { return d.show == core::Display::Sample || d.show == core::Display::Bank; }
 
-}  // namespace learned
+}   // namespace learned
 
 // What the song's knob moves call it, Ground `g` playing. False: none of theirs (the master level, MORPH).
 DBOY_COLD inline bool songKnob(const Project& pj, int g, const KnobRef& r, SongKnob& k) {
@@ -56,8 +74,11 @@ DBOY_COLD inline bool songKnob(const Project& pj, int g, const KnobRef& r, SongK
         case KnobRef::Value:
             if (r.unit == core::unit::Colour) k.kind = MoveKind::Colour;
             else if (unitIsFx(r.unit)) k.kind = MoveKind::Fx;
-            if (r.unit == core::unit::FxAmp && r.at < cap::kLanes && pj.fx.amp[r.at][0] == 0)   // learned on a lane's old insert, which is in a slot now
-                if (const int amp = soundsAmp(pj.sounds[r.at].slots); amp >= 0) k = {core::unit::LaneAmp, MoveKind::Slot, (uint8_t)(amp * kSlotStride + old_amp::slotValue(r.index)), r.at};
+            // learned on a lane's old insert, which is in a slot now
+            if (r.unit == core::unit::FxAmp && r.at < cap::kLanes && pj.fx.amp[r.at][0] == 0)
+                if (const int amp = soundsAmp(pj.sounds[r.at].slots); amp >= 0)
+                    k = {core::unit::LaneAmp, MoveKind::Slot,
+                         (uint8_t)(amp * kSlotStride + old_amp::slotValue(r.index)), r.at};
             break;
         default: return false;
     }
@@ -65,9 +86,17 @@ DBOY_COLD inline bool songKnob(const Project& pj, int g, const KnobRef& r, SongK
 }
 
 // The value `r` names in `pj`, Ground `g` playing. False: there is no such value now.
-struct LearnedSpot : KnobSpot { const worlds::WorldDesc* world = nullptr; int knob = 0; bool down = false; };   // `down`: a right turn takes it down (countsDown)
+// `down`: a right turn takes it down (countsDown)
+struct LearnedSpot : KnobSpot {
+    const worlds::WorldDesc* world = nullptr;
+    int knob = 0;
+    bool down = false;
+};
 DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, LearnedSpot& s) {
-    if (r.kind == KnobRef::Master) { s = {&pj.master, 1, lim::kLevel.lo, lim::kLevel.hi}; return true; }
+    if (r.kind == KnobRef::Master) {
+        s = {&pj.master, 1, lim::kLevel.lo, lim::kLevel.hi};
+        return true;
+    }
     if (r.kind == KnobRef::World && r.at >= cap::kWorldSlots) return false;
     SongKnob k;
     if (!songKnob(pj, g, r, k)) return false;
@@ -75,8 +104,10 @@ DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, LearnedSpot
     const core::ParamDef* d = nullptr;
     switch (k.kind) {
         case MoveKind::Slot: d = knobDef(k, engines::paramsOf); break;
-        case MoveKind::Sound: case MoveKind::Colour:
-            if (r.unit == core::unit::Sampler) {   // 0: the sample; past the pages: a line of MIDI.TXT nobody's knob wrote
+        case MoveKind::Sound:
+        case MoveKind::Colour:
+            // 0: the sample; past the pages: a line of MIDI.TXT nobody's knob wrote
+            if (r.unit == core::unit::Sampler) {
                 if (!r.index || r.index >= kLanePages * kParamsPerPage) return false;
                 range = samplerRange(r.index);
                 break;
@@ -88,7 +119,8 @@ DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, LearnedSpot
     s = LearnedSpot{knobSpot(pj, k, g)};
     if (!range.known) range = knobRange(k, engines::paramsOf);
     s.lo = range.lo, s.hi = range.hi, s.def = d;
-    s.down = r.kind == KnobRef::Value && r.unit == core::unit::Sampler && countsDown(pageDef(kLanePageIds[r.index / kParamsPerPage]).p[r.index % kParamsPerPage]);
+    s.down = r.kind == KnobRef::Value && r.unit == core::unit::Sampler &&
+        countsDown(pageDef(kLanePageIds[r.index / kParamsPerPage]).p[r.index % kParamsPerPage]);
     if (r.kind == KnobRef::World && r.index < cap::kWorldKnobs) s.world = worlds::find(k.unit), s.knob = r.index;
     return s.at && range.known;
 }
@@ -99,13 +131,15 @@ DBOY_COLD inline KnobRef knobAt(Project& pj, int g, uint32_t off) {
     SongKnob k;
     if (off == offsetof(Project, master)) r.kind = KnobRef::Master;
     else if (knobAt(pj, g, off, k)) switch (k.kind) {
-        case MoveKind::Sound: case MoveKind::Colour: case MoveKind::Fx: r = {KnobRef::Value, k.at, k.index, k.unit}; break;
-        case MoveKind::Slot: r = {KnobRef::Effect, k.at, k.index, k.unit}; break;
-        case MoveKind::Listen: r = {KnobRef::Listen, k.at, k.index, 0}; break;
-        case MoveKind::World: r = {KnobRef::World, k.at, k.index, 0}; break;
-        case MoveKind::Thin: r = {KnobRef::Thin, k.at, 0, 0}; break;
-        default: break;
-    }
+            case MoveKind::Sound:
+            case MoveKind::Colour:
+            case MoveKind::Fx: r = {KnobRef::Value, k.at, k.index, k.unit}; break;
+            case MoveKind::Slot: r = {KnobRef::Effect, k.at, k.index, k.unit}; break;
+            case MoveKind::Listen: r = {KnobRef::Listen, k.at, k.index, 0}; break;
+            case MoveKind::World: r = {KnobRef::World, k.at, k.index, 0}; break;
+            case MoveKind::Thin: r = {KnobRef::Thin, k.at, 0, 0}; break;
+            default: break;
+        }
     LearnedSpot s;
     return knobSpot(pj, g, r, s) ? r : KnobRef{};
 }
@@ -117,7 +151,8 @@ inline int ccValue(const LearnedSpot& s, int cc) {
     if (s.down) cc = kCcTop - cc;
     if (s.world) {   // from setting to setting, as the hand (World.h KnobStop)
         const uint8_t* knobs = (const uint8_t*)s.at - s.knob;
-        return worlds::valueAtStop(*s.world, knobs, s.knob, (worlds::lastStop(*s.world, knobs, s.knob) * cc + kCcTop / 2) / kCcTop);
+        return worlds::valueAtStop(*s.world, knobs, s.knob,
+                                   (worlds::lastStop(*s.world, knobs, s.knob) * cc + kCcTop / 2) / kCcTop);
     }
     if (s.def && !travelsEvenly(*s.def)) return travelAt(*s.def, s.hi, (float)cc / (float)kCcTop);
     return s.lo + ((s.hi - s.lo) * cc + kCcTop / 2) / kCcTop;
@@ -138,7 +173,11 @@ DBOY_COLD inline int ccOf(const LearnedSpot& s, int v) {
 }
 
 DBOY_COLD inline int spotValue(const LearnedSpot& s) {
-    if (s.wide == 2) { int16_t v; memcpy(&v, s.at, 2); return v; }
+    if (s.wide == 2) {
+        int16_t v;
+        memcpy(&v, s.at, 2);
+        return v;
+    }
     return *(const uint8_t*)s.at;
 }
 
@@ -150,8 +189,9 @@ struct Learned {
     KnobRef knob;
 };
 
-// MORPH: a pedal between home (0) and what the last TEMP hold had turned (127), by TEMP's rules. The turned values are kept by knob: on another Ground or after a preset the ones that still
-// mean something move, the rest wait. A knob turned by hand while the pedal is down stays the hand's until the pedal next leaves its rest.
+// MORPH: a pedal between home (0) and what the last TEMP hold had turned (127), by TEMP's rules. The turned values are
+// kept by knob: on another Ground or after a preset the ones that still mean something move, the rest wait. A knob
+// turned by hand while the pedal is down stays the hand's until the pedal next leaves its rest.
 class MorphHold {
    public:
     static constexpr int kRest = 2;   // a worn pedal's bottom is not always 0
@@ -160,7 +200,8 @@ class MorphHold {
     void starts() { dropped_ = 0; }   // the pedal leaves its rest: every knob is its own again
     void drop(Project& pj, int g, uint32_t off) {   // the value at `off` is somebody else's now
         const KnobRef r = knobAt(pj, g, off);
-        for (int i = 0; i < n_; ++i) if (r.kind && e_[i].knob == r) dropped_ |= 1u << i;
+        for (int i = 0; i < n_; ++i)
+            if (r.kind && e_[i].knob == r) dropped_ |= 1u << i;
     }
     // A hold that turned nothing leaves the one before.
     DBOY_COLD void take(Project& pj, int g, const TempLog& log) {
@@ -168,7 +209,8 @@ class MorphHold {
         n_ = 0;
         for (int i = 0; i < log.n; ++i) {
             TempEdit e = log.e[i];
-            e.off = *static_cast<const volatile uint32_t*>(&log.e[i].off);   // (read once: a kit that lands in the interrupt makes the entry void)
+            // (read once: a kit that lands in the interrupt makes the entry void)
+            e.off = *static_cast<const volatile uint32_t*>(&log.e[i].off);
             const KnobRef r = e.off == kTempVoid ? KnobRef{} : knobAt(pj, g, e.off);
             if (r.kind) e_[n_++] = {r, (int16_t)tempGet(pj, e)};
         }
@@ -181,10 +223,12 @@ class MorphHold {
             TempEdit t{(uint32_t)((uint8_t*)s.at - (uint8_t*)&pj), 0, (uint8_t)s.wide, 0};
             const AudioHold hold(engine);   // a card may move home, and its value with it
             TempEdit* e = nullptr;
-            for (int k = 0; k < log.n; ++k) if (log.e[k].off == t.off) e = &log.e[k];
+            for (int k = 0; k < log.n; ++k)
+                if (log.e[k].off == t.off) e = &log.e[k];
             const int home = e ? e->home : tempGet(pj, t);
             const int away = e_[i].value < s.lo ? s.lo : e_[i].value > s.hi ? s.hi : e_[i].value;
-            const auto open = [&](int v) { return s.def ? travelRank(*s.def, s.hi, v) : v; };   // from OFF a low-pass closes from its top
+            // from OFF a low-pass closes from its top
+            const auto open = [&](int v) { return s.def ? travelRank(*s.def, s.hi, v) : v; };
             log.spread = 1;
             tempPut(pj, t, cc == 0 ? home : cc == kCcTop ? away : open(home) + (open(away) - open(home)) * cc / kCcTop);
             if (e) e->put = (int16_t)tempGet(pj, t);
@@ -192,7 +236,10 @@ class MorphHold {
     }
 
    private:
-    struct Turned { KnobRef knob; int16_t value; };
+    struct Turned {
+        KnobRef knob;
+        int16_t value;
+    };
     static_assert(cap::kTempEdits <= 32, "a bit a knob");
     Turned e_[cap::kTempEdits];
     int n_ = 0;
@@ -205,11 +252,13 @@ class LearnedList {
     const Learned& at(int i) const { return e_[i]; }
     Learned& at(int i) { return e_[i]; }
     int find(int cc, int channel) const {
-        for (int i = 0; i < n_; ++i) if (e_[i].cc == cc && e_[i].channel == channel) return i;
+        for (int i = 0; i < n_; ++i)
+            if (e_[i].cc == cc && e_[i].channel == channel) return i;
         return -1;
     }
     int find(const KnobRef& r) const {
-        for (int i = 0; i < n_; ++i) if (e_[i].knob == r) return i;
+        for (int i = 0; i < n_; ++i)
+            if (e_[i].knob == r) return i;
         return -1;
     }
     // A knob has one controller and a controller one knob: the old one is forgotten. False: the list is full.
@@ -242,7 +291,18 @@ class LearnedList {
         for (int i = 0; i < n_; ++i) {
             const Learned& l = e_[i];
             line.clear();
-            line.num(l.cc).ch(' ').num(l.channel + 1).ch(' ').ch(l.knob.kind).ch(' ').num(l.knob.at).ch(' ').num(l.knob.unit).ch(' ').num(l.knob.index).ch('\n');
+            line.num(l.cc)
+                .ch(' ')
+                .num(l.channel + 1)
+                .ch(' ')
+                .ch(l.knob.kind)
+                .ch(' ')
+                .num(l.knob.at)
+                .ch(' ')
+                .num(l.knob.unit)
+                .ch(' ')
+                .num(l.knob.index)
+                .ch('\n');
             const int len = (int)strlen(line.c_str());
             if (n + len >= size) break;
             memcpy(out + n, line.c_str(), (size_t)len);
@@ -260,7 +320,9 @@ class LearnedList {
             while (*t == ' ') ++t;
             if (*t && *t != '\n') r.kind = *t++;
             const int at = number(t, 255), unit = number(t, 65535), index = number(t, 255);
-            const bool kind = r.kind == KnobRef::Value || r.kind == KnobRef::Effect || r.kind == KnobRef::Listen || r.kind == KnobRef::World || r.kind == KnobRef::Master || r.kind == KnobRef::Thin || r.kind == KnobRef::Morph;
+            const bool kind = r.kind == KnobRef::Value || r.kind == KnobRef::Effect || r.kind == KnobRef::Listen ||
+                r.kind == KnobRef::World || r.kind == KnobRef::Master || r.kind == KnobRef::Thin ||
+                r.kind == KnobRef::Morph;
             r.at = (uint8_t)at;
             r.unit = (core::UnitId)unit;
             r.index = (uint8_t)index;
@@ -275,11 +337,12 @@ class LearnedList {
         while (*t == ' ') ++t;
         if (*t < '0' || *t > '9') return -1;
         int v = 0;
-        for (; *t >= '0' && *t <= '9'; ++t) if (v <= most) v = v * 10 + (*t - '0');
+        for (; *t >= '0' && *t <= '9'; ++t)
+            if (v <= most) v = v * 10 + (*t - '0');
         return v <= most ? v : -1;
     }
     Learned e_[cap::kLearned];
     int n_ = 0;
 };
 
-}  // namespace app
+}   // namespace app

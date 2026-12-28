@@ -7,7 +7,9 @@
 #include "engines/Exciter.h"
 #include "engines/Registry.h"
 
-struct StrikeKnobs { int hardness, noise, burst, bounce, rise, scatter, tone; };
+struct StrikeKnobs {
+    int hardness, noise, burst, bounce, rise, scatter, tone;
+};
 
 inline double loudest(const std::vector<float>& y, int from, int to) {
     double m = 0;
@@ -23,14 +25,19 @@ inline std::vector<float> struckAt(const engines::EngineDesc& d, const int16_t* 
 // `dry`: a preset that rings shortly, so each fall stands alone
 inline void testStrikeKnobs(const engines::EngineDesc& d, const StrikeKnobs& k, const char* dry) {
     std::vector<int16_t> v0(engines::presetValues(d, dry), engines::presetValues(d, dry) + d.nParams);
-    const auto with = [&](std::initializer_list<std::pair<int, int>> set) { std::vector<int16_t> v = v0; for (const auto& s : set) v[(size_t)s.first] = (int16_t)s.second; return v; };
+    const auto with = [&](std::initializer_list<std::pair<int, int>> set) {
+        std::vector<int16_t> v = v0;
+        for (const auto& s : set) v[(size_t)s.first] = (int16_t)s.second;
+        return v;
+    };
     // BOUNCE: falls where Falls says, louder than the ring, softer than the fall before
     {
         const std::vector<float> y = enginehost::hitOnce(d, with({{k.bounce, 1000}}).data(), ms(1200));
         const engines::exciter::Falls f = engines::exciter::fallsOf(1.0f, 1.0f);
         double at = 0, gap = f.gapMs, last = loudest(y, 0, ms(20));
         for (int i = 0; i < 3; ++i) {
-            at += gap; gap *= f.keeps;
+            at += gap;
+            gap *= f.keeps;
             const double before = loudest(y, ms(at - 15), ms(at - 1)), here = loudest(y, ms(at - 1), ms(at + 15));
             CHECK(here > 1.5 * before);
             CHECK(here < 0.95 * last && here > 0.4 * last);
@@ -58,7 +65,8 @@ inline void testStrikeKnobs(const engines::EngineDesc& d, const StrikeKnobs& k, 
     {
         double c[3], pk[3];
         for (int i = 0; i < 3; ++i) {
-            const std::vector<float> y = enginehost::hitOnce(d, with({{k.noise, 1000}, {k.burst, 80}, {k.hardness, 500}, {k.tone, (i - 1) * 1000}}).data(), ms(200));
+            const std::vector<float> y = enginehost::hitOnce(
+                d, with({{k.noise, 1000}, {k.burst, 80}, {k.hardness, 500}, {k.tone, (i - 1) * 1000}}).data(), ms(200));
             c[i] = centroid(y, ms(200));
             pk[i] = 20 * std::log10(peakOf(y));
         }
@@ -70,13 +78,18 @@ inline void testStrikeKnobs(const engines::EngineDesc& d, const StrikeKnobs& k, 
     // all at once; where the host cuts a block never moves a sample
     for (int p = 0; p < d.presets.count; ++p) {
         std::vector<int16_t> v(d.presets.values(p), d.presets.values(p) + d.nParams);
-        v[(size_t)k.bounce] = 700; v[(size_t)k.rise] = 90; v[(size_t)k.scatter] = 1000; v[(size_t)k.tone] = 500;
+        v[(size_t)k.bounce] = 700;
+        v[(size_t)k.rise] = 90;
+        v[(size_t)k.scatter] = 1000;
+        v[(size_t)k.tone] = 500;
         enginehost::Lane a(d, v.data()), b(d, v.data());
         const std::vector<enginehost::Hit> hits = {{0, 127, 60}, {ms(130), 60, 67}, {ms(150), 127, 48}};
-        const std::vector<float> x = enginehost::play(a, hits, ms(900)), y = enginehost::play(b, hits, ms(900), {1, 7, 32, 5, 19});
+        const std::vector<float> x = enginehost::play(a, hits, ms(900)),
+                                 y = enginehost::play(b, hits, ms(900), {1, 7, 32, 5, 19});
         CHECK(allClean(x));
         CHECK(x == y);
         CHECK_IN(peakOf(x), 0, 1.4, "three hits that rub and bounce, on top of each other");
-        CHECK_IN(decay60(enginehost::hitOnce(d, v.data(), ms(8000))) / d.tail(a.patch), 0.8, 1.15, "the ring against tail()");
+        CHECK_IN(decay60(enginehost::hitOnce(d, v.data(), ms(8000))) / d.tail(a.patch), 0.8, 1.15,
+                 "the ring against tail()");
     }
 }

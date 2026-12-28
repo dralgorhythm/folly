@@ -1,5 +1,5 @@
-// FREEZE holds the tail and shuts the input in every reverb model. Two copies run from the same hits; once frozen, one hears loud noise and the other
-// silence, and they must stay the same.
+// FREEZE holds the tail and shuts the input in every reverb model. Two copies run from the same hits; once frozen, one
+// hears loud noise and the other silence, and they must stay the same.
 #include <cmath>
 #include <cstdio>
 #include <cstdint>
@@ -30,7 +30,8 @@ void setAll(Pair& p, float decay, float character = -1.0f) {
     }
 }
 
-// a hears `ga` x noise, b `gb` x the same. Returns the mean square of a's output; the largest |a - b| and |a| go to diff and peak
+// a hears `ga` x noise, b `gb` x the same. Returns the mean square of a's output; the largest |a - b| and |a| go to
+// diff and peak
 double run(Pair& p, float sec, float ga, float gb, float& diff, float& peak) {
     double ms = 0.0;
     const int blocks = (int)(sec * kSr) / kBlock;
@@ -50,7 +51,7 @@ double run(Pair& p, float sec, float ga, float gb, float& diff, float& peak) {
     }
     return ms / (blocks * kBlock);
 }
-}  // namespace
+}   // namespace
 
 int main() {
     static Pair p;
@@ -75,13 +76,28 @@ int main() {
         run(p, 3.0f, 0.0f, 0.0f, diff, peak);
         const double gone = run(p, 0.5f, 0.0f, 0.0f, diff, peak);
         const char* name = fx::kReverbModels[m].name;
-        std::printf("%-6s frozen %.1f dB, 4 s later %.1f dB, input leak %.1f dB, released %.1f dB\n", name, db(held), db(later), leak,
-                    db(gone));
-        if (db(held) < -50.0f) { std::printf("FAIL fx_freeze: %s holds nothing\n", name); ++fails; }
-        if (fabsf(db(later) - db(held)) > kHoldDb) { std::printf("FAIL fx_freeze: %s does not hold its level\n", name); ++fails; }
-        if (leak > -60.0f) { std::printf("FAIL fx_freeze: %s still hears its input\n", name); ++fails; }
-        if (db(gone) - db(held) > -30.0f) { std::printf("FAIL fx_freeze: %s does not let go\n", name); ++fails; }
-        if (!std::isfinite(peak) || peak > 4.0f) { std::printf("FAIL fx_freeze: %s ran away\n", name); ++fails; }
+        std::printf("%-6s frozen %.1f dB, 4 s later %.1f dB, input leak %.1f dB, released %.1f dB\n", name, db(held),
+                    db(later), leak, db(gone));
+        if (db(held) < -50.0f) {
+            std::printf("FAIL fx_freeze: %s holds nothing\n", name);
+            ++fails;
+        }
+        if (fabsf(db(later) - db(held)) > kHoldDb) {
+            std::printf("FAIL fx_freeze: %s does not hold its level\n", name);
+            ++fails;
+        }
+        if (leak > -60.0f) {
+            std::printf("FAIL fx_freeze: %s still hears its input\n", name);
+            ++fails;
+        }
+        if (db(gone) - db(held) > -30.0f) {
+            std::printf("FAIL fx_freeze: %s does not let go\n", name);
+            ++fails;
+        }
+        if (!std::isfinite(peak) || peak > 4.0f) {
+            std::printf("FAIL fx_freeze: %s ran away\n", name);
+            ++fails;
+        }
     }
     // full SHIMMER, and the longest DECAY that does not freeze
     p.a.prepare(kSr);
@@ -95,7 +111,10 @@ int main() {
     peak = 0.0f;
     run(p, 8.0f, 1.0f, 1.0f, diff, peak);
     std::printf("CLOUD at SHIMMER 100, DECAY %.1f s under noise: peak %.3f\n", fx::FxReverb::kFreezeSec * 0.99f, peak);
-    if (!std::isfinite(peak) || peak > 4.0f) { std::printf("FAIL fx_freeze: CLOUD's climb runs away\n"); ++fails; }
+    if (!std::isfinite(peak) || peak > 4.0f) {
+        std::printf("FAIL fx_freeze: CLOUD's climb runs away\n");
+        ++fails;
+    }
     std::printf("%s fx_freeze\n", fails ? "FAIL" : "ok");
     return fails ? 1 : 0;
 }

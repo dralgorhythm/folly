@@ -12,7 +12,8 @@ constexpr bool sameKey(const char* a, const char* b) { return *a == *b && (!*a |
 constexpr uint16_t cardId(const char* key, int i = 0) {   // by deck key ("M01"); kNoCard: none
     return i >= kDeckCards ? kNoCard : sameKey(kDeckKeys[i], key) ? kDeck[i].id : cardId(key, i + 1);
 }
-// Main's cards run 1..kDeckRun, each on the place of its number. Another build must add its own after them, numbered from its kept range (tools/id_ranges.py CARDS_KEPT), so no song names another build's card.
+// Main's cards run 1..kDeckRun, each on the place of its number. Another build must add its own after them, numbered
+// from its kept range (tools/id_ranges.py CARDS_KEPT), so no song names another build's card.
 constexpr int deckRun(const CardDef* deck, int n) {
     int i = 0;
     while (i < n && deck[i].id == i + 1) ++i;
@@ -31,4 +32,4 @@ constexpr bool underMints(const CardDef* deck, int n) {
 }
 static_assert(kDeckCards < kMintBase && underMints(kDeck, kDeckCards), "the deck's ids stay under the minted ones");
 
-}  // namespace app
+}   // namespace app

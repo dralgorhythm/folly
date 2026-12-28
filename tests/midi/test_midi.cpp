@@ -14,17 +14,21 @@
 using namespace midi;
 
 static int gFail = 0, gChecks = 0;
-#define CHECK(cond)                                                                   \
-    do {                                                                              \
-        ++gChecks;                                                                    \
-        if (!(cond)) { ++gFail; std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); } \
+#define CHECK(cond) \
+    do { \
+        ++gChecks; \
+        if (!(cond)) { \
+            ++gFail; \
+            std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); \
+        } \
     } while (0)
 
 static std::vector<Event> parse(Parser& p, std::initializer_list<int> bytes) {
     std::vector<Event> out;
     for (int b : bytes) {
         Event e;
-        if (p.feed(static_cast<uint8_t>(b), e) && (e.type < Type::Clock || e.type == Type::SongPosition)) out.push_back(e);
+        if (p.feed(static_cast<uint8_t>(b), e) && (e.type < Type::Clock || e.type == Type::SongPosition))
+            out.push_back(e);
     }
     return out;
 }
@@ -32,7 +36,8 @@ static std::vector<Event> parse(Parser& p, std::initializer_list<int> bytes) {
 static void testParserBasics() {
     Parser p;
     auto ev = parse(p, {0x90, 60, 100});
-    CHECK(ev.size() == 1 && ev[0].type == Type::NoteOn && ev[0].channel == 0 && ev[0].data1 == 60 && ev[0].data2 == 100);
+    CHECK(ev.size() == 1 && ev[0].type == Type::NoteOn && ev[0].channel == 0 && ev[0].data1 == 60 &&
+          ev[0].data2 == 100);
     ev = parse(p, {0x83, 60, 40});
     CHECK(ev.size() == 1 && ev[0].type == Type::NoteOff && ev[0].channel == 3 && ev[0].data2 == 40);
     ev = parse(p, {0xB0, 1, 127});
@@ -91,9 +96,11 @@ static void testSysexAndCommon() {
     CHECK(ev.size() == 1 && ev[0].data1 == 60);
     ev = parse(p, {0x90, 60, 100, 0xF2, 5, 6, 62, 90});   // song position is read, and cancels it too
     CHECK(ev.size() == 2 && ev[1].type == Type::SongPosition && ev[1].data1 == 5 && ev[1].data2 == 6);
-    ev = parse(p, {0xF2, 5, 0xF8, 6, 7, 8, 0xF3, 1, 0xF1, 2});   // a clock inside it; no running status of its own; the other commons say nothing
+    // a clock inside it; no running status of its own; the other commons say nothing
+    ev = parse(p, {0xF2, 5, 0xF8, 6, 7, 8, 0xF3, 1, 0xF1, 2});
     CHECK(ev.size() == 1 && ev[0].type == Type::SongPosition && ev[0].data1 == 5 && ev[0].data2 == 6);
-    ev = parse(p, {0x90, 60, 100, 0xF0, 0x90, 64, 100, 0xF7});   // a status byte inside sysex ends it, and is a new status
+    // a status byte inside sysex ends it, and is a new status
+    ev = parse(p, {0x90, 60, 100, 0xF0, 0x90, 64, 100, 0xF7});
     CHECK(ev.size() == 2 && ev[1].data1 == 64);
 }
 
@@ -123,13 +130,25 @@ static void testQueue() {
     SpscQueue<8> q;
     Event e;
     CHECK(!q.pop(e));
-    for (int i = 0; i < 8; ++i) { Event x; x.data1 = i; CHECK(q.push(x)); }
-    { Event x; x.data1 = 99; CHECK(!q.push(x)); }   // full: newest dropped
+    for (int i = 0; i < 8; ++i) {
+        Event x;
+        x.data1 = i;
+        CHECK(q.push(x));
+    }
+    {
+        Event x;
+        x.data1 = 99;
+        CHECK(!q.push(x));
+    }   // full: newest dropped
     CHECK(q.dropped() == 1 && q.size() == 8);
-    for (int i = 0; i < 8; ++i) { CHECK(q.pop(e)); CHECK(e.data1 == i); }
+    for (int i = 0; i < 8; ++i) {
+        CHECK(q.pop(e));
+        CHECK(e.data1 == i);
+    }
     CHECK(!q.pop(e));
     for (int round = 0; round < 1000; ++round) {
-        Event x; x.data1 = static_cast<uint8_t>(round);
+        Event x;
+        x.data1 = static_cast<uint8_t>(round);
         CHECK(q.push(x));
         CHECK(q.pop(e) && e.data1 == static_cast<uint8_t>(round));
     }
@@ -145,7 +164,8 @@ static void testQueueTwoThreads() {
         Event e;
         for (;;) {
             if (q.pop(e)) {
-                const uint32_t v = static_cast<uint32_t>(e.data1) | (static_cast<uint32_t>(e.data2) << 8) | (static_cast<uint32_t>(e.channel) << 16);
+                const uint32_t v = static_cast<uint32_t>(e.data1) | (static_cast<uint32_t>(e.data2) << 8) |
+                    (static_cast<uint32_t>(e.channel) << 16);
                 if (v < expect) ++bad;
                 expect = v + 1;
                 ++received;
@@ -158,7 +178,9 @@ static void testQueueTwoThreads() {
     uint32_t sent = 0;
     for (uint32_t i = 0; i < kTotal; ++i) {
         Event e;
-        e.data1 = i & 0xFF; e.data2 = (i >> 8) & 0xFF; e.channel = (i >> 16) & 0xFF;
+        e.data1 = i & 0xFF;
+        e.data2 = (i >> 8) & 0xFF;
+        e.channel = (i >> 16) & 0xFF;
         if (q.push(e)) ++sent;
     }
     done = true;
@@ -168,7 +190,13 @@ static void testQueueTwoThreads() {
     CHECK(sent + q.dropped() == kTotal);
 }
 
-static Event ev(Type t, int d1, int d2) { Event e; e.type = t; e.data1 = static_cast<uint8_t>(d1); e.data2 = static_cast<uint8_t>(d2); return e; }
+static Event ev(Type t, int d1, int d2) {
+    Event e;
+    e.type = t;
+    e.data1 = static_cast<uint8_t>(d1);
+    e.data2 = static_cast<uint8_t>(d2);
+    return e;
+}
 
 static void testControlMap() {
     using CM = ControlMap;
@@ -184,18 +212,24 @@ static void testControlMap() {
     CHECK(CM::map(ev(Type::ControlChange, 87, 64), c) && c.what == Ctl::Punch && c.value == 64);
     CHECK(CM::map(ev(Type::ControlChange, 87, 0), c) && c.value == 0);
     CHECK(CM::map(ev(Type::ControlChange, 20, 127), c) && c.what == Ctl::Throw && c.index == 0 && c.value == 1);
-    CHECK(c.slot == 0 && CM::map(ev(Type::ControlChange, 52 + cap::kLanes - 1, 127), c) && c.what == Ctl::Throw && c.index == cap::kLanes - 1 && c.slot == 1);
-    CHECK(!CM::map(ev(Type::ControlChange, 52 + cap::kLanes, 127), c) && !CM::map(ev(Type::ControlChange, 84, 127), c) && !CM::map(ev(Type::ControlChange, 116, 127), c));   // nothing at + 64
+    CHECK(c.slot == 0 && CM::map(ev(Type::ControlChange, 52 + cap::kLanes - 1, 127), c) && c.what == Ctl::Throw &&
+          c.index == cap::kLanes - 1 && c.slot == 1);
+    // nothing at + 64
+    CHECK(!CM::map(ev(Type::ControlChange, 52 + cap::kLanes, 127), c) &&
+          !CM::map(ev(Type::ControlChange, 84, 127), c) && !CM::map(ev(Type::ControlChange, 116, 127), c));
     c = Control{};
-    CHECK(CM::map(ev(Type::ControlChange, 20 + cap::kLanes - 1, 10), c) && c.what == Ctl::Throw && c.index == cap::kLanes - 1 && c.value == 0);
+    CHECK(CM::map(ev(Type::ControlChange, 20 + cap::kLanes - 1, 10), c) && c.what == Ctl::Throw &&
+          c.index == cap::kLanes - 1 && c.value == 0);
     CHECK(CM::map(ev(Type::ControlChange, 89, 33), c) && c.what == Ctl::Morph && c.value == 33);
     CHECK(CM::map(ev(Type::ControlChange, 102, 64), c) && c.what == Ctl::InsertOn && c.index == 0 && c.value == 1);
     CHECK(CM::map(ev(Type::ControlChange, 102 + cap::kLanes - 1, 0), c) && c.index == cap::kLanes - 1 && c.value == 0);
     // a chord key, which Instrument::chordNote puts in the queue: is() leaves notes to that
     CHECK(CM::map(ev(Type::NoteOn, 61, 90), c) && c.what == Ctl::ChordKey && c.index == 61 && c.value == 90);
     // A lane's own CCs never leave the interrupt; the map's neighbours do, as a learned knob may want them
-    for (int cc : {1, 64, 120, 121, 123, 127}) CHECK(!CM::is(ev(Type::ControlChange, cc, 64)) && !CM::map(ev(Type::ControlChange, cc, 64), c));
-    for (int cc : {0, 7, 19, 101, 119, 88, 20 + cap::kLanes, 102 + cap::kLanes}) CHECK(CM::is(ev(Type::ControlChange, cc, 64)) && !CM::map(ev(Type::ControlChange, cc, 64), c));
+    for (int cc : {1, 64, 120, 121, 123, 127})
+        CHECK(!CM::is(ev(Type::ControlChange, cc, 64)) && !CM::map(ev(Type::ControlChange, cc, 64), c));
+    for (int cc : {0, 7, 19, 101, 119, 88, 20 + cap::kLanes, 102 + cap::kLanes})
+        CHECK(CM::is(ev(Type::ControlChange, cc, 64)) && !CM::map(ev(Type::ControlChange, cc, 64), c));
     CHECK(!CM::is(ev(Type::NoteOn, 69, 100)) && !CM::is(ev(Type::PolyPressure, 85, 100)));
     // is() is the interrupt's cheap test: map() drops out-of-range PC and CC69 values later
     for (int t = 0; t < 2; ++t)

@@ -5,10 +5,9 @@
 //   tie-up     rank = (treadle * step - shaft) mod S; the warp is up when rank < FLOAT
 // Rank 0 is the crossing, the start of a float, so Energy thins floats from their tail and never to silence.
 //
-// The shuttle crosses the warps over kFlight ticks, left to right on even picks and back on odd ones. Velocity falls along the float; value
-// rises with it.
-// At Mischief 0 the cloth repeats every period(d) picks exactly. Mischief breaks a lifted warp for a pick (silent) or catches up a sunk one
-// (a soft ghost).
+// The shuttle crosses the warps over kFlight ticks, left to right on even picks and back on odd ones. Velocity falls
+// along the float; value rises with it. At Mischief 0 the cloth repeats every period(d) picks exactly. Mischief breaks
+// a lifted warp for a pick (silent) or catches up a sunk one (a soft ghost).
 #include "worlds/Loom.h"
 
 #include "core/Cold.h"
@@ -23,7 +22,10 @@ namespace {
 
 enum Purpose : uint8_t { kPurposeMischief = 1 };
 
-struct WeaveRow { uint8_t shafts, step, pair; };   // step: the tie-up's walk (1 twill, 2-3 satin); pair: warps and picks go in twos
+// step: the tie-up's walk (1 twill, 2-3 satin); pair: warps and picks go in twos
+struct WeaveRow {
+    uint8_t shafts, step, pair;
+};
 constexpr WeaveRow kRow[kWeaves] = {
     {2, 1, 0},   // over, under
     {2, 1, 1},   // two over, two under
@@ -42,8 +44,8 @@ constexpr uint8_t kVel[cap::kRanks] = {112, 90, 74, 62};
 constexpr uint8_t kGhostVel = 56;   // quieter than every crossing
 constexpr uint8_t kGhostRank = 1;
 
-// MISCHIEF: the chance (of 65536) of an error per warp and pick: 8% half way up, 11% at the top. On a beat a thread is only ever caught up,
-// never broken, so the beat stays.
+// MISCHIEF: the chance (of 65536) of an error per warp and pick: 8% half way up, 11% at the top. On a beat a thread is
+// only ever caught up, never broken, so the beat stays.
 uint32_t errorQ16(const WorldIn& in) { return in.mischief * (254u - in.mischief) * 7 / 16; }
 
 constexpr int kValueRun = 7;   // a float this long (picks after its crossing) reads value 127
@@ -106,10 +108,12 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
         const int rk = ghost ? (int)kGhostRank : rankAt(s.d, s.pick, w);
         const uint8_t rank = (uint8_t)(rk < cap::kRanks ? rk : cap::kRanks - 1);
         const int run = s.run[w] < kValueRun ? s.run[w] : kValueRun;
-        out.hits[out.n++] = WorldHit{(uint8_t)w, ghost ? kGhostVel : kVel[rank], (uint8_t)(run * 127 / kValueRun), rank};
+        out.hits[out.n++] =
+            WorldHit{(uint8_t)w, ghost ? kGhostVel : kVel[rank], (uint8_t)(run * 127 / kValueRun), rank};
     }
 
-    // TENSION: the longest float now up, full at a beat. PHASE: the pick in the draft's repeat. SPREAD: the share of warps up.
+    // TENSION: the longest float now up, full at a beat. PHASE: the pick in the draft's repeat. SPREAD: the share of
+    // warps up.
     int longest = 0;
     for (int w = 0; w < kWarps; ++w)
         if ((s.lifted >> w & 1) && s.run[w] + 1 > longest) longest = s.run[w] + 1;
@@ -164,13 +168,16 @@ Tick crossAt(uint32_t pick, int warp) {
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);
 
 DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
-    static constexpr const char* kWeaveName[kWeaves] = {"PLAIN", "BASKET", "TWILL 3", "TWILL 4", "SATIN 5", "TWILL 6", "SATIN 7", "SATIN 8"};
+    static constexpr const char* kWeaveName[kWeaves] = {"PLAIN",   "BASKET",  "TWILL 3", "TWILL 4",
+                                                        "SATIN 5", "TWILL 6", "SATIN 7", "SATIN 8"};
     const Draft d = decode(knobs);
     switch (knob) {
         case kWeave: return {d.weave, 0, kWeaveName[d.weave]};
         case kShift: return {d.shift, d.shift};
         case kRepeat:
-            if (shafts(d.weave) == 2 || !d.repeat) return {(uint8_t)(shafts(d.weave) == 2 ? 0 : kRepeatSteps - 1), 0, "STRAIGHT"};   // on two shafts, turning back is going on
+            // on two shafts, turning back is going on
+            if (shafts(d.weave) == 2 || !d.repeat)
+                return {(uint8_t)(shafts(d.weave) == 2 ? 0 : kRepeatSteps - 1), 0, "STRAIGHT"};
             return {(uint8_t)(d.repeat - kRepeatMin), d.repeat};
         default: return {(uint8_t)(d.depth - 1), d.depth};
     }
@@ -178,22 +185,28 @@ DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
 
 // Knob values sit mid-detent.
 const WorldDesc kDesc = {
-    core::unit::Loom, "Loom",
+    core::unit::Loom,
+    "Loom",
     {{"WEAVE", 56}, {"SHIFT", 24}, {"REPEAT", 35}, {"FLOAT", 64}},
     kWarps,
     {"WARP 1", "WARP 2", "WARP 3", "WARP 4", "WARP 5", "WARP 6", "WARP 7", "WARP 8"},
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
-    reset, tick, face,
-    kPreset, kPresets,
-    Ear::Deaf, 0, stop,
+    reset,
+    tick,
+    face,
+    kPreset,
+    kPresets,
+    Ear::Deaf,
+    0,
+    stop,
 };
 
 const WorldPreset kPreset[kPresets] = {
-    {"Herringbone", {56, 24, 35, 64}},    // twill 4 that turns every 4 treadles: a 6-pick zigzag over the bar
-    {"Tabby", {8, 24, 127, 0}},           // odd and even warps trade 16ths
-    {"Satin", {72, 24, 127, 48}},         // each warp x..x. against 16
-    {"Homespun", {40, 24, 127, 0}},       // a lone thread walks the kit in threes
+    {"Herringbone", {56, 24, 35, 64}},   // twill 4 that turns every 4 treadles: a 6-pick zigzag over the bar
+    {"Tabby", {8, 24, 127, 0}},   // odd and even warps trade 16ths
+    {"Satin", {72, 24, 127, 48}},   // each warp x..x. against 16
+    {"Homespun", {40, 24, 127, 0}},   // a lone thread walks the kit in threes
 };
 
 }   // namespace loom

@@ -2,7 +2,8 @@
 
 #include <algorithm>
 
-// What runs with the audio held. A file of its own because it runs from flash, not from SDRAM with the panel's code (tools/pack_image.py, HELD_MOST).
+// What runs with the audio held. A file of its own because it runs from flash, not from SDRAM with the panel's code
+// (tools/pack_image.py, HELD_MOST).
 namespace app {
 
 bool KnobHand::place(int& slot, uint32_t& step) const {
@@ -27,22 +28,32 @@ KnobHand::What KnobHand::after() {
     uint8_t* p = reinterpret_cast<uint8_t*>(&pj_);
     const auto one = [&](size_t off, int wide, int was) {
         if (w == NotKept) return;   // what follows from it, such as AUTO's CURVE, stays with it
-        if (tp_.cards.moved != carded_ && tp_.cards.added(pj_, p + off)) return;   // a card came in the middle: whose change is it?
+        // a card came in the middle: whose change is it?
+        if (tp_.cards.moved != carded_ && tp_.cards.added(pj_, p + off)) return;
         SongKnob k;
-        if (!knobAt(pj_, ground_, off, k)) { if (rec) w = NotKept; return; }
+        if (!knobAt(pj_, ground_, off, k)) {
+            if (rec) w = NotKept;
+            return;
+        }
         if (!temp && tp_.temp.pedal)   // home is where the pedal had it from
-            for (int i = 0; i < tp_.temp.n; ++i) if (tp_.temp.e[i].off == off && tp_.temp.e[i].put == was) was = tp_.temp.e[i].home;
-        if (!temp && !knobs_.turned(k, (uint32_t)off, was, rec)) { w = Full; return; }
+            for (int i = 0; i < tp_.temp.n; ++i)
+                if (tp_.temp.e[i].off == off && tp_.temp.e[i].put == was) was = tp_.temp.e[i].home;
+        if (!temp && !knobs_.turned(k, (uint32_t)off, was, rec)) {
+            w = Full;
+            return;
+        }
         if (rec) keep(k, valueAt(p + off, wide) - tp_.cards.added(pj_, p + off));
     };
-    if (tp_.cards.moved != looked_) turned(temp, rec);   // a card came between the look and the hold, and may have moved the guard
+    // a card came between the look and the hold, and may have moved the guard
+    if (tp_.cards.moved != looked_) turned(temp, rec);
     const size_t rest = parts::groundAt(ground_) + offsetof(Ground, rest);
     if ((!temp || rec) && tp_.pat == ground_ && kits_ == kits() && (tp_.songPlaying || tp_.draft.on)) {
         if (p[rest] != rest_) one(rest, 1, rest_);
         else if (!setup_) {   // a setup turn (a MODEL) stays, with what follows from it
             size_t k = 0;
             tempScope(ground_, kinds_, [&](size_t off, size_t len, int wide, bool) {
-                eachChanged(was_ + k, p + off, len, wide, [&](size_t b) { one(off + b, wide, valueAt(was_ + k + b, wide)); });
+                eachChanged(was_ + k, p + off, len, wide,
+                            [&](size_t b) { one(off + b, wide, valueAt(was_ + k + b, wide)); });
                 k += len;
             });
         }
@@ -65,7 +76,8 @@ SongKnob KnobHand::turnBack(bool again, Overlay& over) {
         if (name == done) return;
         done = name;
         SongMove last;   // an earlier slot's still stands, but for a Ground's knob and one the song has set since
-        const bool has = in && moves.now(name, last) && (last.slot == slot || !(ofGround(name.kind) || (song && knobNow(pj_.moves, slot, name, step, true).moved)));
+        const bool has = in && moves.now(name, last) &&
+            (last.slot == slot || !(ofGround(name.kind) || (song && knobNow(pj_.moves, slot, name, step, true).moved)));
         knobs_.returned(name, tp_.pat, has ? &last.value : nullptr, song ? slot : -1, over);
     });
     return name;
@@ -75,7 +87,11 @@ void MoveTake::back() {
     const uint32_t w = lastWhen();
     int k = n_;
     for (int i = n_ - 1; i >= 0; --i)   // a knob turned further keeps its place in the list
-        if (when_[i] == w) { --k; std::rotate(s_ + i, s_ + i + 1, s_ + k + 1); std::rotate(when_ + i, when_ + i + 1, when_ + k + 1); }
+        if (when_[i] == w) {
+            --k;
+            std::rotate(s_ + i, s_ + i + 1, s_ + k + 1);
+            std::rotate(when_ + i, when_ + i + 1, when_ + k + 1);
+        }
     moved_ = n_ - k;
     n_ = k;
     gone_ += moved_;
@@ -85,8 +101,11 @@ void MoveTake::back() {
 void MoveTake::again() {
     const uint32_t w = nextWhen();
     at_ = n_;
-    while (gone_ && when_[n_] == w) { ++n_; --gone_; }
+    while (gone_ && when_[n_] == w) {
+        ++n_;
+        --gone_;
+    }
     moved_ = n_ - at_;
 }
 
-}  // namespace app
+}   // namespace app

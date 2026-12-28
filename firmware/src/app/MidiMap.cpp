@@ -21,7 +21,8 @@ bool routeIn(const Project& pj, int pattern, int ch, int note, MidiRoute& out) {
         if (shared > 1 && pj.sounds[i].midiNote != note) continue;
         out.lane = i;
         out.sampler = pj.sounds[i].engine == core::unit::Sampler;
-        if (shared > 1) out.pitch = out.sampler ? 0 : pj.grounds[pattern].lanes[i].root;   // a trigger note: the lane's own sound
+        // a trigger note: the lane's own sound
+        if (shared > 1) out.pitch = out.sampler ? 0 : pj.grounds[pattern].lanes[i].root;
         else if (out.sampler) {   // as far as the sequencer transposes a sample
             const int d = note - pj.sounds[i].midiNote;
             out.pitch = d < -48 ? -48 : d > 48 ? 48 : d;
@@ -33,12 +34,14 @@ bool routeIn(const Project& pj, int pattern, int ch, int note, MidiRoute& out) {
 
 static bool tune(const Sound& s) {
     const RoleGroup g = roleDesc(s.role).group;
-    if (g == RoleGroup::None) return s.engine != core::kNoUnit && s.engine != core::unit::Sampler;   // no role: a synth is a lead, as PRINT takes it
+    // no role: a synth is a lead, as PRINT takes it
+    if (g == RoleGroup::None) return s.engine != core::kNoUnit && s.engine != core::unit::Sampler;
     return g == RoleGroup::Harmony || g == RoleGroup::Air;
 }
 
 bool leavesDrums(const Project& pj, int lane) {
-    return lane >= kDrumLane && !pj.sounds[lane].out.ch && pj.sounds[lane].midiCh == kDrumChannel && tune(pj.sounds[lane]) && lanesOnChannel(pj, kDrumChannel) > 1;
+    return lane >= kDrumLane && !pj.sounds[lane].out.ch && pj.sounds[lane].midiCh == kDrumChannel &&
+        tune(pj.sounds[lane]) && lanesOnChannel(pj, kDrumChannel) > 1;
 }
 
 int channelOut(const Project& pj, int lane) {
@@ -59,14 +62,17 @@ int noteOut(const Project& pj, int lane, int pitch, bool sampler) {
     const Sound& m = pj.sounds[lane];
     int n;
     if (m.out.note) return m.out.note - 1;
-    if (leavesDrums(pj, lane)) n = sampler ? kMiddleC + pitch : pitch;   // its trigger note is a drum's: a sample's own pitch goes out as middle C
-    else if (!m.out.ch && m.midiCh && lanesOnChannel(pj, m.midiCh) > 1) n = m.midiNote;   // a shared channel: the lane is its trigger note
+    // its trigger note is a drum's: a sample's own pitch goes out as middle C
+    if (leavesDrums(pj, lane)) n = sampler ? kMiddleC + pitch : pitch;
+    // a shared channel: the lane is its trigger note
+    else if (!m.out.ch && m.midiCh && lanesOnChannel(pj, m.midiCh) > 1) n = m.midiNote;
     else n = sampler ? m.midiNote + pitch : pitch;
     return n < 0 ? 0 : n > 127 ? 127 : n;
 }
 
 DBOY_COLD bool laneSends(const Project& pj, const Transport& tp, int lane) {
-    return (tp.wires.sends() & wires::kNotes) && channelOut(pj, lane) && pj.sounds[lane].out.plays != PLAYS_HERE && !laneMuted(pj, tp, lane);
+    return (tp.wires.sends() & wires::kNotes) && channelOut(pj, lane) && pj.sounds[lane].out.plays != PLAYS_HERE &&
+        !laneMuted(pj, tp, lane);
 }
 DBOY_COLD uint8_t drumOf(const Sound& s) {
     int note = s.midiNote;
@@ -82,9 +88,11 @@ DBOY_COLD uint8_t drumOf(const Sound& s) {
     return (uint8_t)(note + 1);
 }
 DBOY_COLD const char* drumName(int note) {
-    static const char* const kDrums[] = {"KICK", "RIM", "SNARE", "CLAP", "SNARE", "TOM", "HAT", "TOM", "HAT", "TOM", "OPEN HAT", "TOM", "TOM", "CRASH", "TOM", "RIDE"};
+    static const char* const kDrums[] = {"KICK", "RIM", "SNARE",    "CLAP", "SNARE", "TOM",   "HAT", "TOM",
+                                         "HAT",  "TOM", "OPEN HAT", "TOM",  "TOM",   "CRASH", "TOM", "RIDE"};
     constexpr int kFirst = 36;   // General MIDI's bass drum
-    return note >= kFirst && note < kFirst + (int)(sizeof(kDrums) / sizeof(kDrums[0])) ? kDrums[note - kFirst] : nullptr;
+    return note >= kFirst && note < kFirst + (int)(sizeof(kDrums) / sizeof(kDrums[0])) ? kDrums[note - kFirst]
+                                                                                       : nullptr;
 }
 
-}  // namespace app
+}   // namespace app

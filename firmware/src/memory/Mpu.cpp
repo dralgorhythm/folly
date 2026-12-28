@@ -36,7 +36,7 @@ void setRegion(uint8_t number, uint32_t base, uint32_t bytes, uint8_t access, ui
     HAL_MPU_ConfigRegion(&r);
 }
 
-}  // namespace
+}   // namespace
 
 namespace memory {
 
@@ -51,7 +51,10 @@ void mpuConfigure() {
     (void)RCC->AHB2ENR;   // read back: the clock is on before the first access
 #endif
 
-    // 0. No access, execute-never over 0x60000000-0xDFFFFFFF: the Cortex-M7 may speculatively read Normal memory, and a PLD can line-fill a faulting address (ES0491 2.1.1); nothing is mapped there except the SDRAM, which regions 3/4 re-open. 4 GB in eight 512 MB subregions: 0x87 disables 0-2 (code, SRAM, peripherals: the default map applies) and 7 (system).
+    // 0. No access, execute-never over 0x60000000-0xDFFFFFFF: the Cortex-M7 may speculatively read Normal memory, and a
+    // PLD can line-fill a faulting address (ES0491 2.1.1); nothing is mapped there except the SDRAM, which regions 3/4
+    // re-open. 4 GB in eight 512 MB subregions: 0x87 disables 0-2 (code, SRAM, peripherals: the default map applies)
+    // and 7 (system).
     {
         MPU_Region_InitTypeDef r = {};
         r.Enable = MPU_REGION_ENABLE;
@@ -69,25 +72,32 @@ void mpuConfigure() {
     }
 
     // 1. I2S DMA buffers: Normal memory, TEX=1 with C=0 B=0 = non-cacheable.
-    setRegion(1, (uint32_t)&dmaBuffers, sizeof(DmaBuffers), MPU_REGION_FULL_ACCESS, MPU_TEX_LEVEL1, false, false,
-              true, true);
+    setRegion(1, (uint32_t)&dmaBuffers, sizeof(DmaBuffers), MPU_REGION_FULL_ACCESS, MPU_TEX_LEVEL1, false, false, true,
+              true);
 
-    // 2. SRAM4 (D3): written uncached while it takes its code. Its first 2 KB stay uncached, for a transfer's bytes (nothing uses them yet).
+    // 2. SRAM4 (D3): written uncached while it takes its code. Its first 2 KB stay uncached, for a transfer's bytes
+    // (nothing uses them yet).
     setRegion(2, 0x38000000, 16 * 1024, MPU_REGION_FULL_ACCESS, MPU_TEX_LEVEL1, false, false, true, true);
 
-    // 6. SRAM1/2 (D2): written uncached while it takes its code (mpuSealPacked() caches it then). In a probe build it is the debug mailbox, which the probe reads and writes behind the core's back: uncached, so neither side sees a stale line.
+    // 6. SRAM1/2 (D2): written uncached while it takes its code (mpuSealPacked() caches it then). In a probe build it
+    // is the debug mailbox, which the probe reads and writes behind the core's back: uncached, so neither side sees a
+    // stale line.
     setRegion(6, 0x30000000, 32 * 1024, MPU_REGION_FULL_ACCESS, MPU_TEX_LEVEL1, false, false, true, true);
 
     // 3. No access, against speculative reads of unpopulated space.
     setRegion(3, 0xC0000000, 256u * 1024u * 1024u, MPU_REGION_NO_ACCESS, MPU_TEX_LEVEL0, false, false, false, true);
 
-    // 4. The 16 MB that exists: Normal memory, not shareable, write-back write-allocate (TEX=1, C=1, B=1). Without this the SDRAM is Device memory, where an unaligned store (a packed struct member) is a UsageFault.
+    // 4. The 16 MB that exists: Normal memory, not shareable, write-back write-allocate (TEX=1, C=1, B=1). Without this
+    // the SDRAM is Device memory, where an unaligned store (a packed struct member) is a UsageFault.
     setRegion(4, 0xC0000000, 16u * 1024u * 1024u, MPU_REGION_FULL_ACCESS, MPU_TEX_LEVEL1, true, true, false, true);
 
-    // 5. ITCM sits at 0x00000000: without this a write through a null pointer silently patches the hottest audio code instead of faulting. The linker starts ITCMRAM at 0x100.
+    // 5. ITCM sits at 0x00000000: without this a write through a null pointer silently patches the hottest audio code
+    // instead of faulting. The linker starts ITCMRAM at 0x100.
     setRegion(5, 0x00000000, 256, MPU_REGION_NO_ACCESS, MPU_TEX_LEVEL0, false, false, false, true);
 
-    // The FMC NOR/PSRAM bank 1 is enabled after reset and nothing is fitted there. SystemInit() disables it only if the FMC clock was still off, which behind the bootloader is not guaranteed; clear just its enable bit (BCR1 bit 31 is the whole FMC's).
+    // The FMC NOR/PSRAM bank 1 is enabled after reset and nothing is fitted there. SystemInit() disables it only if the
+    // FMC clock was still off, which behind the bootloader is not guaranteed; clear just its enable bit (BCR1 bit 31 is
+    // the whole FMC's).
     FMC_Bank1_R->BTCR[0] &= ~FMC_BCRx_MBKEN;
 
     HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);   // keep the default map for everything not listed above
@@ -97,24 +107,35 @@ void mpuConfigure() {
 }
 
 void mpuSealPacked() {
-    // A region is a power of two, on a multiple of itself, with a switch for each eighth. The smallest that holds the packed part is shut, but for the eighths at its start that are the heap's (region 4); region 9 opens what else is the heap's in the next eighth. 1 MB at most: the packed part may be larger by what the heap gets back of it (the linker script asserts it).
-    constexpr uint32_t most = 1024 * 1024, region = kPackedBytes > most ? most : 2u << sizeField(kPackedBytes), eighth = region / 8, end = kSdram + kSdramBytes;
-    static_assert(end % region == 0 && kPackedBytes % kGivenStep == 0 && kGivenStep >= eighth / 8, "PACKED_BYTES (firmware/CMakeLists.txt) is in steps of 16 KB");
+    // A region is a power of two, on a multiple of itself, with a switch for each eighth. The smallest that holds the
+    // packed part is shut, but for the eighths at its start that are the heap's (region 4); region 9 opens what else is
+    // the heap's in the next eighth. 1 MB at most: the packed part may be larger by what the heap gets back of it (the
+    // linker script asserts it).
+    constexpr uint32_t most = 1024 * 1024, region = kPackedBytes > most ? most : 2u << sizeField(kPackedBytes),
+                       eighth = region / 8, end = kSdram + kSdramBytes;
+    static_assert(end % region == 0 && kPackedBytes % kGivenStep == 0 && kGivenStep >= eighth / 8,
+                  "PACKED_BYTES (firmware/CMakeLists.txt) is in steps of 16 KB");
     const uint32_t open = region - kPackedBytes + (uint32_t)packedGiven(), whole = open / eighth;
     cleanBeforeDma((const void*)(end - kPackedBytes), kPackedBytes);
     constexpr uint32_t ramD1 = 0x24000000;
     const uint32_t copied = (uint32_t)(uintptr_t)_ed1code - ramD1;
     cleanBeforeDma((const void*)ramD1, copied);   // some of it is code, which is fetched past the D-cache
     const uint32_t fast = (copied <= 64 * 1024 ? 64 : 128) * 1024;
-    setRegion(10, ramD1, fast, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false, (uint8_t)(0xFF << copied / (fast / 8)));   // its whole eighths
+    // its whole eighths
+    setRegion(10, ramD1, fast, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false,
+              (uint8_t)(0xFF << copied / (fast / 8)));
 #ifdef DBOY_SOUND_IN_SRAM
-    // Code lies there now, written while neither was cached, so nothing of it waits in the D-cache. The first 2 KB of SRAM4 stay region 2's.
+    // Code lies there now, written while neither was cached, so nothing of it waits in the D-cache. The first 2 KB of
+    // SRAM4 stay region 2's.
     __DSB();
     setRegion(6, 0x30000000, 32 * 1024, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false);
     setRegion(8, 0x38000000, 16 * 1024, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false, 1);
 #endif
-    setRegion(7, end - region, region, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false, (uint8_t)((1u << whole) - 1));   // not execute-never: code runs from it
-    setRegion(9, end - region + whole * eighth, eighth, MPU_REGION_FULL_ACCESS, MPU_TEX_LEVEL1, true, true, false, true, (uint8_t)(0xFF << open % eighth / (eighth / 8)));
+    // not execute-never: code runs from it
+    setRegion(7, end - region, region, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false,
+              (uint8_t)((1u << whole) - 1));
+    setRegion(9, end - region + whole * eighth, eighth, MPU_REGION_FULL_ACCESS, MPU_TEX_LEVEL1, true, true, false, true,
+              (uint8_t)(0xFF << open % eighth / (eighth / 8)));
     SCB_InvalidateICache();   // with its own barriers
 }
 
@@ -125,11 +146,12 @@ void cleanBeforeDma(const void* p, size_t len) {
 }
 
 void invalidateAfterDma(void* p, size_t len) {
-    // Whole 32-byte lines: off a line boundary it would also throw away what the CPU last wrote to the neighbours. A caller bug: stop rather than corrupt.
+    // Whole 32-byte lines: off a line boundary it would also throw away what the CPU last wrote to the neighbours. A
+    // caller bug: stop rather than corrupt.
     if (((uintptr_t)p | len) & (kLine - 1)) Error_Handler();
     const uintptr_t start = (uintptr_t)p & ~(kLine - 1);
     const uintptr_t end = ((uintptr_t)p + len + kLine - 1) & ~(kLine - 1);
     SCB_InvalidateDCache_by_Addr((uint32_t*)start, (int32_t)(end - start));
 }
 
-}  // namespace memory
+}   // namespace memory

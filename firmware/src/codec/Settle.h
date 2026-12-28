@@ -3,20 +3,32 @@
 
 #include <stdint.h>
 
-// The codec's waits as times to look at, in place of HAL_Delay: what is due next, asked every pass of the main loop. Dac.cpp does the register writes; this only keeps the clock, so the host can test it.
+// The codec's waits as times to look at, in place of HAL_Delay: what is due next, asked every pass of the main loop.
+// Dac.cpp does the register writes; this only keeps the clock, so the host can test it.
 namespace codec {
 
 enum class Due : uint8_t { Nothing, Outputs, LineInDigital, LineInOpen };
 
 class Settle {
    public:
-    static constexpr uint32_t kVagMs = 400;         // the reference voltage's slow ramp (SMALL_POP): the outputs must stay muted until it is up
-    static constexpr uint32_t kRetryMs = 100;       // an unmute that did not hold is tried again: a lost write must not mean a silent board
-    static constexpr uint32_t kLineFirstMs = 400;   // the first time the line input also charges its coupling capacitors
+    // the reference voltage's slow ramp (SMALL_POP): the outputs must stay muted until it is up
+    static constexpr uint32_t kVagMs = 400;
+    // an unmute that did not hold is tried again: a lost write must not mean a silent board
+    static constexpr uint32_t kRetryMs = 100;
+    // the first time the line input also charges its coupling capacitors
+    static constexpr uint32_t kLineFirstMs = 400;
     static constexpr uint32_t kLineMs = 100, kDigitalMs = 50;
 
-    void poweredOn(uint32_t ms) { muted_ = true; outFrom_ = ms; outWait_ = kVagMs; }
-    void stillMuted(uint32_t ms) { muted_ = true; outFrom_ = ms; outWait_ = kRetryMs; }
+    void poweredOn(uint32_t ms) {
+        muted_ = true;
+        outFrom_ = ms;
+        outWait_ = kVagMs;
+    }
+    void stillMuted(uint32_t ms) {
+        muted_ = true;
+        outFrom_ = ms;
+        outWait_ = kRetryMs;
+    }
     void lineInOn(uint32_t ms) {
         line_ = Due::LineInDigital;
         lineFrom_ = ms;
@@ -26,7 +38,10 @@ class Settle {
     bool lineInSettles() const { return line_ != Due::Nothing; }
 
     Due due(uint32_t ms) {   // each one is handed out once
-        if (muted_ && ms - outFrom_ >= outWait_) { muted_ = false; return Due::Outputs; }
+        if (muted_ && ms - outFrom_ >= outWait_) {
+            muted_ = false;
+            return Due::Outputs;
+        }
         if (line_ == Due::Nothing || ms - lineFrom_ < lineWait_) return Due::Nothing;
         const Due d = line_;
         line_ = d == Due::LineInDigital ? Due::LineInOpen : Due::Nothing;
@@ -42,6 +57,6 @@ class Settle {
     uint32_t outFrom_ = 0, outWait_ = 0, lineFrom_ = 0, lineWait_ = 0;
 };
 
-}  // namespace codec
+}   // namespace codec
 
 #endif

@@ -1,4 +1,5 @@
-// Phrases on the sequencer alone: a SRC_PHRASE lane plays its phrase's steps through ROTATE, RATE, a new pick's landing, Energy and chords.
+// Phrases on the sequencer alone: a SRC_PHRASE lane plays its phrase's steps through ROTATE, RATE, a new pick's
+// landing, Energy and chords.
 #include <stdio.h>
 #include <string.h>
 
@@ -12,14 +13,26 @@
 namespace {
 
 int fails = 0;
-#define CHECK(c, ...) do { if (!(c)) { ++fails; printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); printf(__VA_ARGS__); printf("\n"); } } while (0)
+#define CHECK(c, ...) \
+    do { \
+        if (!(c)) { \
+            ++fails; \
+            printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); \
+            printf(__VA_ARGS__); \
+            printf("\n"); \
+        } \
+    } while (0)
 
 constexpr uint32_t kRate = 44100;
 constexpr int kStep = cap::kTicksPerStep, kBar = core::kTicksPerBar;
 constexpr int kLane = 0, kOther = 1;
 constexpr uint16_t kA = 101, kB = 102, kChordId = 103;
 
-struct Note { uint32_t tick; int lane, pitch; uint64_t on, off; };
+struct Note {
+    uint32_t tick;
+    int lane, pitch;
+    uint64_t on, off;
+};
 struct Sink : app::NoteSink {
     std::vector<Note> notes;
     uint64_t block = 0;   // the sample the block being rendered starts on
@@ -27,7 +40,9 @@ struct Sink : app::NoteSink {
         notes.push_back({s.tick, s.lane, s.pitch, block + (uint64_t)offset, 0});
         return (int32_t)notes.size() - 1;
     }
-    void noteOff(int, int32_t h, int offset) override { if (h >= 0 && h < (int32_t)notes.size()) notes[h].off = block + (uint64_t)offset; }
+    void noteOff(int, int32_t h, int offset) override {
+        if (h >= 0 && h < (int32_t)notes.size()) notes[h].off = block + (uint64_t)offset;
+    }
 };
 
 // The hits get notes 0, 1, 2...
@@ -52,7 +67,12 @@ app::Phrase phrase(uint16_t id, std::initializer_list<int> on, uint8_t kind = 0,
 }
 
 uint16_t g_factory = 0;   // a factory phrase to keep in the table too
-struct Opts { uint16_t id = kA; uint8_t rotate = 0, rate = app::PR_NORMAL, rest = app::EN_PEAK, pitch = 0; int len = 16; int8_t micro = 0; };
+struct Opts {
+    uint16_t id = kA;
+    uint8_t rotate = 0, rate = app::PR_NORMAL, rest = app::EN_PEAK, pitch = 0;
+    int len = 16;
+    int8_t micro = 0;
+};
 Opts g;
 
 void build(app::Project& pj) {
@@ -75,7 +95,8 @@ void build(app::Project& pj) {
         if (app::factoryPhrase(i, f) && f.id == g_factory) app::keepPhrase(pj, f);
     }
     app::LaneHead& h = gr.lanes[kLane];
-    for (int i = 0; i < 16; ++i) app::setStepOn(app::stepAt(gr, kLane, i), true);   // never heard while it plays a phrase
+    // never heard while it plays a phrase
+    for (int i = 0; i < 16; ++i) app::setStepOn(app::stepAt(gr, kLane, i), true);
     app::setSource(h, app::SRC_PHRASE);
     h.phrase = g.id;
     h.rotate = g.rotate;
@@ -95,8 +116,12 @@ struct Run {
         seq = new app::Sequencer(*pj, tp, sink);
         seq->setSampleRate(kRate);
     }
-    ~Run() { delete seq; delete pj; }
-    template <class F> void play(int bars, F each) {
+    ~Run() {
+        delete seq;
+        delete pj;
+    }
+    template <class F>
+    void play(int bars, F each) {
         tp.playing = 1;
         tp.playGen = tp.playGen + 1;
         const uint64_t frames = (uint64_t)bars * 16 * kRate * 60 / pj->bpm / 4;
@@ -106,10 +131,13 @@ struct Run {
             seq->process(32, (uint32_t)(f * 1000 / kRate));
         }
     }
-    void play(int bars) { play(bars, [](Run&) {}); }
+    void play(int bars) {
+        play(bars, [](Run&) {});
+    }
     std::vector<uint32_t> ticks(int l, uint32_t below = 0xffffffff) const {
         std::vector<uint32_t> v;
-        for (const Note& n : sink.notes) if (n.lane == l && n.tick < below) v.push_back(n.tick);
+        for (const Note& n : sink.notes)
+            if (n.lane == l && n.tick < below) v.push_back(n.tick);
         return v;
     }
 };
@@ -137,7 +165,8 @@ void testPlays() {
     g = Opts{};
     Run r;
     r.play(2);
-    CHECK(same("A", r.ticks(kLane, 2 * kBar), expect({0, 3, 6, 9, 12, 15}, 2)), "a phrase lane plays its phrase's steps, not its own");
+    CHECK(same("A", r.ticks(kLane, 2 * kBar), expect({0, 3, 6, 9, 12, 15}, 2)),
+          "a phrase lane plays its phrase's steps, not its own");
     CHECK(r.ticks(kOther).empty(), "nothing else plays");
 }
 void testRotate() {
@@ -170,9 +199,12 @@ void testLengthAndRate() {
 void testLandsOnBar() {
     g = Opts{};
     Run r;
-    r.play(3, [](Run& x) { if (x.tp.gstep == 4) x.pj->grounds[0].lanes[kLane].phrase = kB; });
+    r.play(3, [](Run& x) {
+        if (x.tp.gstep == 4) x.pj->grounds[0].lanes[kLane].phrase = kB;
+    });
     std::vector<uint32_t> want = expect({0, 3, 6, 9, 12, 15}, 1);
-    for (int b = 1; b < 3; ++b) for (int s : {1, 9}) want.push_back((uint32_t)(b * kBar + s * kStep));
+    for (int b = 1; b < 3; ++b)
+        for (int s : {1, 9}) want.push_back((uint32_t)(b * kBar + s * kStep));
     CHECK(same("B on the bar", r.ticks(kLane, 3 * kBar), want), "a new phrase lands on the next bar line");
 }
 void testLandsNow() {   // a PhraseNow landing on the Step grid
@@ -182,7 +214,8 @@ void testLandsNow() {   // a PhraseNow landing on the Step grid
     r.play(2, [&](Run& x) {
         if (!posted && x.tp.gstep == 4) {
             x.pj->grounds[0].lanes[kLane].phrase = kB;
-            posted = x.tp.landings.push(core::Landing{core::LandKind::PhraseNow, core::LandGrid::Step, (uint8_t)kLane, 0, 0});
+            posted = x.tp.landings.push(
+                core::Landing{core::LandKind::PhraseNow, core::LandGrid::Step, (uint8_t)kLane, 0, 0});
         }
     });
     CHECK(posted, "the landing was posted");
@@ -214,7 +247,8 @@ void testEnergyThins() {
     g.rest = app::EN_PEAK;
     Run p;
     p.play(1);
-    CHECK(r.ticks(kLane, kBar).size() > 2 && same("ground", r.ticks(kLane, kBar), p.ticks(kLane, kBar)), "at GROUND a phrase plays every hit it plays at PEAK");
+    CHECK(r.ticks(kLane, kBar).size() > 2 && same("ground", r.ticks(kLane, kBar), p.ticks(kLane, kBar)),
+          "at GROUND a phrase plays every hit it plays at PEAK");
     g.rest = app::EN_LIFT;
     Run l;
     l.play(1);
@@ -226,7 +260,8 @@ void testEarly() {
     Run r;
     r.play(2);
     std::vector<uint32_t> want = expect({0, 3, 6, 9, 12, 15}, 2);
-    for (uint32_t& t : want) if (t % kBar == 6 * kStep) t -= 6;
+    for (uint32_t& t : want)
+        if (t % kBar == 6 * kStep) t -= 6;
     CHECK(same("early", r.ticks(kLane, 2 * kBar), want), "a phrase step before its line sounds there");
 }
 void testChordPhrase() {
@@ -236,7 +271,10 @@ void testChordPhrase() {
     Run r;
     r.play(1);
     int at0 = 0, at8 = 0;
-    for (const Note& n : r.sink.notes) { at0 += n.lane == kLane && n.tick == 0; at8 += n.lane == kLane && n.tick == 8 * kStep; }
+    for (const Note& n : r.sink.notes) {
+        at0 += n.lane == kLane && n.tick == 0;
+        at8 += n.lane == kLane && n.tick == 8 * kStep;
+    }
     CHECK(at0 >= 3 && at8 >= 3, "a chord phrase on a CHORD lane plays the chord (%d and %d notes)", at0, at8);
 }
 
@@ -275,20 +313,24 @@ void testFactoryPhrases() {
 void testUnmutedInTheBar() {   // what is picked by then is what plays
     g = Opts{};
     Run r;
-    const auto mute = [](Run& x, int on) { x.tp.landings.push(core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, (uint8_t)kLane, 0, (uint16_t)on}); };
+    const auto mute = [](Run& x, int on) {
+        x.tp.landings.push(
+            core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, (uint8_t)kLane, 0, (uint16_t)on});
+    };
     mute(r, 1);
     int last = -1;
     r.play(3, [&](Run& x) {
         if (x.tp.gstep == last) return;
         last = x.tp.gstep;
-        if (last == 4) mute(r, 0);        // lands on step 5
+        if (last == 4) mute(r, 0);   // lands on step 5
         if (last == 20) mute(r, 1);
         if (last == 28) x.pj->grounds[0].lanes[kLane].phrase = kB;
         if (last == 36) mute(r, 0);
     });
     std::vector<uint32_t> want;
     for (int s : {6, 9, 12, 15, 16, 19, 41}) want.push_back((uint32_t)(s * kStep));
-    CHECK(same("unmuted", r.ticks(kLane, 3 * kBar), want), "an unmuted phrase lane plays from the step it is let go on");
+    CHECK(same("unmuted", r.ticks(kLane, 3 * kBar), want),
+          "an unmuted phrase lane plays from the step it is let go on");
 }
 }   // namespace
 

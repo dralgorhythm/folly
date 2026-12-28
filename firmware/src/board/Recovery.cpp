@@ -1,6 +1,5 @@
 #include "board/Recovery.h"
 
-
 #include <stdio.h>
 #include <string.h>
 
@@ -23,7 +22,8 @@ static void waitUs(uint32_t us) {
 
 // ---- I2C
 
-// A bus's two pins, taken from the peripheral and driven by hand while this object lives. They stay open drain with pull-ups (i2c.c).
+// A bus's two pins, taken from the peripheral and driven by hand while this object lives. They stay open drain with
+// pull-ups (i2c.c).
 class BusPins {
    public:
     explicit BusPins(I2cBus bus) : l_(kLines[(int)bus]) {
@@ -46,14 +46,22 @@ class BusPins {
 
     static bool idle(I2cBus bus) {   // both lines up, and the peripheral agrees
         const Lines& l = kLines[(int)bus];
-        return !(l.i2c->Instance->ISR & I2C_ISR_BUSY) && ((l.sclPort->IDR >> l.sclPin) & 1u) && ((l.sdaPort->IDR >> l.sdaPin) & 1u);
+        return !(l.i2c->Instance->ISR & I2C_ISR_BUSY) && ((l.sclPort->IDR >> l.sclPin) & 1u) &&
+            ((l.sdaPort->IDR >> l.sdaPin) & 1u);
     }
     static I2C_HandleTypeDef& handle(I2cBus bus) { return *kLines[(int)bus].i2c; }
 
    private:
-    struct Lines { I2C_HandleTypeDef* i2c; GPIO_TypeDef *sclPort, *sdaPort; uint8_t sclPin, sdaPin; };
+    struct Lines {
+        I2C_HandleTypeDef* i2c;
+        GPIO_TypeDef *sclPort, *sdaPort;
+        uint8_t sclPin, sdaPin;
+    };
     static const Lines kLines[kI2cBuses];
-    static void mode(GPIO_TypeDef* port, int pin, uint32_t m) { port->MODER = (port->MODER & ~(3u << (2 * pin))) | (m << (2 * pin)); }   // 1 output, 2 peripheral
+    // 1 output, 2 peripheral
+    static void mode(GPIO_TypeDef* port, int pin, uint32_t m) {
+        port->MODER = (port->MODER & ~(3u << (2 * pin))) | (m << (2 * pin));
+    }
     const Lines& l_;
 };
 const BusPins::Lines BusPins::kLines[kI2cBuses] = {{&hi2c3, GPIOA, GPIOC, 8, 9}, {&hi2c4, GPIOD, GPIOD, 12, 13}};
@@ -75,7 +83,8 @@ bool i2cReady(I2cBus bus) {
     if (tried[b] && ms - triedAt[b] < kReviveMs) return false;
     tried[b] = true;
     triedAt[b] = ms;
-    // PE off clears the peripheral's state machine and keeps its set-up. No HAL re-init: its failure path is Error_Handler.
+    // PE off clears the peripheral's state machine and keeps its set-up. No HAL re-init: its failure path is
+    // Error_Handler.
     I2C_HandleTypeDef& h = BusPins::handle(bus);
     __HAL_I2C_DISABLE(&h);
     {
@@ -108,7 +117,9 @@ bool restartAudio() {
     SPI3->IFCR = SPI_IFCR_UDRC | SPI_IFCR_OVRC | SPI_IFCR_TIFREC | SPI_IFCR_MODFC;
     memset(i2s_txBuffer, 0, sizeof(i2s_txBuffer));
     __HAL_UNLOCK(&hi2s3);
-    ok = ok && HAL_I2SEx_TransmitReceive_DMA(&hi2s3, (uint16_t*)i2s_txBuffer, (uint16_t*)i2s_rxBuffer, I2S_TOTAL_BUFFER_SIZE) == HAL_OK;
+    ok = ok &&
+        HAL_I2SEx_TransmitReceive_DMA(&hi2s3, (uint16_t*)i2s_txBuffer, (uint16_t*)i2s_rxBuffer,
+                                      I2S_TOTAL_BUFFER_SIZE) == HAL_OK;
     ++(ok ? recoveryStats.audio : recoveryStats.audioFailed);
     return ok;
 }
@@ -117,15 +128,36 @@ bool restartAudio() {
 
 #if DBOY_RECOVERY_DRILL
 constexpr int kDrills = 4;
-static uint32_t gDrilled[kDrills] = {};      // faults caused: keys bus, LED bus, audio out, audio in
+static uint32_t gDrilled[kDrills] = {};   // faults caused: keys bus, LED bus, audio out, audio in
 static uint32_t gDrillPassMaxMs = 0;   // the longest main-loop pass in the second after a fault
 
-// The real fault: reads a register that holds zeros from an MCP23017 and walks away mid-byte. The chip holds SDA low until it is clocked; true when it does.
+// The real fault: reads a register that holds zeros from an MCP23017 and walks away mid-byte. The chip holds SDA low
+// until it is clocked; true when it does.
 static bool abandonRead(I2cBus bus, uint8_t address) {
     BusPins p(bus);
-    const auto bit = [&p](bool v) { p.sda(v); p.wait(); p.scl(true); p.wait(); p.scl(false); p.wait(); };
-    const auto byte = [&bit](uint8_t v) { for (int i = 7; i >= 0; --i) bit((v >> i) & 1); bit(true); };   // the ninth: the chip's acknowledge
-    const auto start = [&p] { p.sda(true); p.wait(); p.scl(true); p.wait(); p.sda(false); p.wait(); p.scl(false); p.wait(); };
+    const auto bit = [&p](bool v) {
+        p.sda(v);
+        p.wait();
+        p.scl(true);
+        p.wait();
+        p.scl(false);
+        p.wait();
+    };
+    // the ninth: the chip's acknowledge
+    const auto byte = [&bit](uint8_t v) {
+        for (int i = 7; i >= 0; --i) bit((v >> i) & 1);
+        bit(true);
+    };
+    const auto start = [&p] {
+        p.sda(true);
+        p.wait();
+        p.scl(true);
+        p.wait();
+        p.sda(false);
+        p.wait();
+        p.scl(false);
+        p.wait();
+    };
     constexpr uint8_t kIpol = 0x02;   // both set-ups write zeros there
     start();
     byte((uint8_t)(address << 1));
@@ -180,17 +212,19 @@ void recoveryDrill(uint32_t ms) {
 
 int recoveryReport(char* t, size_t cap) {
     const RecoveryStats& r = recoveryStats;
-    int n = snprintf(t, cap,
+    int n = snprintf(
+        t, cap,
         "recovery i2c=%d i2s=%d keys_bus_freed=%lu keys_bus_stuck=%lu led_bus_freed=%lu led_bus_stuck=%lu pads=%lu leds=%lu codec=%lu audio=%lu audio_failed=%lu\r\n",
-        1, 1, (unsigned long)r.freed[0], (unsigned long)r.stuck[0], (unsigned long)r.freed[1], (unsigned long)r.stuck[1],
-        (unsigned long)r.pads, (unsigned long)r.leds, (unsigned long)r.codec, (unsigned long)r.audio, (unsigned long)r.audioFailed);
+        1, 1, (unsigned long)r.freed[0], (unsigned long)r.stuck[0], (unsigned long)r.freed[1],
+        (unsigned long)r.stuck[1], (unsigned long)r.pads, (unsigned long)r.leds, (unsigned long)r.codec,
+        (unsigned long)r.audio, (unsigned long)r.audioFailed);
 #if DBOY_RECOVERY_DRILL
     if (n > 0 && n < (int)cap)
-        n += snprintf(t + n, cap - n, "drill keys_bus=%lu led_bus=%lu audio_out=%lu audio_in=%lu pass_ms_max=%lu\r\n", (unsigned long)gDrilled[0],
-                      (unsigned long)gDrilled[1], (unsigned long)gDrilled[2], (unsigned long)gDrilled[3], (unsigned long)gDrillPassMaxMs);
+        n += snprintf(t + n, cap - n, "drill keys_bus=%lu led_bus=%lu audio_out=%lu audio_in=%lu pass_ms_max=%lu\r\n",
+                      (unsigned long)gDrilled[0], (unsigned long)gDrilled[1], (unsigned long)gDrilled[2],
+                      (unsigned long)gDrilled[3], (unsigned long)gDrillPassMaxMs);
 #endif
     return n < 0 ? 0 : n < (int)cap ? n : (int)cap - 1;
 }
 
-}  // namespace board
-
+}   // namespace board

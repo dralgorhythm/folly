@@ -1,6 +1,7 @@
 #pragma once
-// The readings a mover can follow (app/Mover.h) as one list, for MOD's SOURCE knob. Save only the stored id, never the place in this list: more slots or readings move the later entries.
-// OFF; each world slot's; world zero's (bar position, beat pulse, Energy); hit velocity, hit value; mod wheel and pressure; each lane's hits.
+// The readings a mover can follow (app/Mover.h) as one list, for MOD's SOURCE knob. Save only the stored id, never the
+// place in this list: more slots or readings move the later entries. OFF; each world slot's; world zero's (bar
+// position, beat pulse, Energy); hit velocity, hit value; mod wheel and pressure; each lane's hits.
 #include "app/Mover.h"
 #include "core/Capacity.h"
 #include "engines/Engine.h"
@@ -16,16 +17,20 @@ constexpr int kListenTouchFrom = kListenWheelFrom + 1;
 constexpr int kListenLaneFrom = kListenTouchFrom + 1;
 constexpr int kListenFroms = kListenLaneFrom + cap::kLanes;
 
-static_assert(MSRC_VALUE == MSRC_VEL + 1 && MSRC_WHEEL == MSRC_VALUE + 1 && MSRC_TOUCH == MSRC_WHEEL + 1 && MSRC_LANE == MSRC_TOUCH + 1, "listenSource counts through them");
+static_assert(MSRC_VALUE == MSRC_VEL + 1 && MSRC_WHEEL == MSRC_VALUE + 1 && MSRC_TOUCH == MSRC_WHEEL + 1 &&
+                  MSRC_LANE == MSRC_TOUCH + 1,
+              "listenSource counts through them");
 constexpr uint8_t listenSource(int f) {   // clamped to the list
     f = f < 0 ? 0 : f >= kListenFroms ? kListenFroms - 1 : f;
     if (f == 0) return MSRC_OFF;
-    if (f < kListenZeroFrom) return moverWorld((f - kListenWorldFrom) / cap::kReadings, (f - kListenWorldFrom) % cap::kReadings);
+    if (f < kListenZeroFrom)
+        return moverWorld((f - kListenWorldFrom) / cap::kReadings, (f - kListenWorldFrom) % cap::kReadings);
     if (f < kListenVelFrom) return (uint8_t)(MSRC_ZERO + f - kListenZeroFrom);
     return (uint8_t)(MSRC_VEL + f - kListenVelFrom);
 }
 constexpr int listenFrom(uint8_t source) {   // 0: not on the list
-    for (int f = 1; f < kListenFroms; ++f) if (listenSource(f) == source) return f;
+    for (int f = 1; f < kListenFroms; ++f)
+        if (listenSource(f) == source) return f;
     return 0;
 }
 
@@ -36,4 +41,4 @@ constexpr int moverFollow(int chosen, uint8_t modes) {
     return modes & engines::kSmooth ? MFOL_SMOOTH : MFOL_PER_BAR;
 }
 
-}  // namespace app
+}   // namespace app

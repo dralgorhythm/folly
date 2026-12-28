@@ -28,7 +28,10 @@ int advanceStop(const Ground& g) {   // -1: a world or channel the Ground no lon
 static void describeAdvance(const Ground& g, Cell& c) {
     const int at = advanceStop(g), n = advanceStops(g);
     c.label.add("ADVANCE");
-    if (n == 1 && at == 0) { c.dis = true; c.why = Toast::NoWorldInSlot; }
+    if (n == 1 && at == 0) {
+        c.dis = true;
+        c.why = Toast::NoWorldInSlot;
+    }
     if (at == 0) c.value.add("BAR");
     else if (at < 0) c.value.add("NOTHING");   // its world has gone: the chords stay where they are
     else {
@@ -40,7 +43,6 @@ static void describeAdvance(const Ground& g, Cell& c) {
     }
     c.bar = n > 1 && at > 0 ? at / (float)(n - 1) : 0.0f;
 }
-
 
 static void applyAdvance(Ground& g, int d) {
     const int at = advanceStop(g), n = advanceStops(g);
@@ -54,21 +56,24 @@ static void applyAdvance(Ground& g, int d) {
     g.prog.channel = (uint8_t)to;
 }
 
-
 // ---- the chord you stand at: every knob is a row of stops
 constexpr uint8_t kBeatStops[] = {1, 2, 4, 6, 8, 12, 16};
 constexpr int kBeatStopN = (int)(sizeof(kBeatStops) / sizeof(kBeatStops[0])), kDegrees = lim::kChordDegree.hi + 1;
 int beatStop(int beats) {
     int at = 0;
-    for (int i = 0; i < kBeatStopN; ++i) if (kBeatStops[i] <= beats) at = i;
+    for (int i = 0; i < kBeatStopN; ++i)
+        if (kBeatStops[i] <= beats) at = i;
     return at;
 }
 int notesOf(const Project& pj, const Progression& pg, int slot) {
     int iv[kMaxChordNotes];
     const int kind = pg.own[slot].stack;
-    return kind && kind <= kChordKinds ? kindChord(pj.scale, pg.slots[slot].degree, kind - 1, iv) : stackNotes(pg.stack);
+    return kind && kind <= kChordKinds ? kindChord(pj.scale, pg.slots[slot].degree, kind - 1, iv)
+                                       : stackNotes(pg.stack);
 }
-struct Stop { int v, lo, hi; };
+struct Stop {
+    int v, lo, hi;
+};
 Stop stopOf(const Project& pj, const Progression& pg, int slot, int tag) {
     const ChordSlot& s = pg.slots[slot];
     const ChordOwn& o = pg.own[slot];
@@ -76,7 +81,8 @@ Stop stopOf(const Project& pj, const Progression& pg, int slot, int tag) {
     switch (tag) {
         case HarmonyMode::Chord: return {s.degree + (s.flags & kSlotBorrow ? kDegrees : 0), 0, 2 * kDegrees - 1};
         case HarmonyMode::Stack: return {o.stack <= kChordKinds ? o.stack : 0, 0, kChordKinds};
-        case HarmonyMode::Bars: return {o.beats ? 1 + beatStop(o.beats) : 0, 0, kBeatStopN};   // 0: as long as the Ground's RATE says
+        // 0: as long as the Ground's RATE says
+        case HarmonyMode::Bars: return {o.beats ? 1 + beatStop(o.beats) : 0, 0, kBeatStopN};
         case HarmonyMode::Push: return {-o.push, -lim::kChordPush.hi, -lim::kChordPush.lo};   // left is earlier
         case HarmonyMode::Bass: return {o.bass == kBassHold ? n : o.bass < n ? o.bass : n - 1, 0, n};
         case HarmonyMode::Voicing: return {ownInv(o) < n ? ownInv(o) : n, 0, n};
@@ -105,44 +111,51 @@ void setStop(Progression& pg, int slot, int tag, int v) {
 }
 // By how far it is above the root
 const char* partName(int semis) {
-    static const char* const k[12] = {"ROOT", "9TH", "2ND", "3RD", "3RD", "4TH", "5TH", "5TH", "5TH", "6TH", "7TH", "7TH"};
+    static const char* const k[12] = {"ROOT", "9TH", "2ND", "3RD", "3RD", "4TH",
+                                      "5TH",  "5TH", "5TH", "6TH", "7TH", "7TH"};
     return semis > 12 ? (semis >= 17 ? "11TH" : "9TH") : k[mod(semis, 12)];
 }
-}  // namespace
+}   // namespace
 
 int chordLooks(const Project& pj, const Progression& pg, ChordLook* out) {
     const int len = progLength(pg);
     int prev[kMaxChordNotes] = {}, np = 0, at = 0;
     // twice: the first chord is led from the last, as the band leads it every round after the first
     for (int round = 0; round < 2; ++round, at = 0)
-    for (int i = 0; i < len; ++i) {
-        ChordLook& c = out[i];
-        const ChordSlot& s = pg.slots[i];
-        const ChordOwn& o = pg.own[i];
-        c.borrow = (s.flags & kSlotBorrow) != 0;
-        c.degree = s.degree;
-        c.scale = (uint8_t)(c.borrow ? parallelScale(pj.scale) : pj.scale);
-        int iv[kMaxChordNotes], v[kMaxChordNotes];
-        const int kind = o.stack <= kChordKinds ? o.stack : 0;
-        const int n = kind ? kindChord(c.scale, c.degree, kind - 1, iv) : stackedChord(c.scale, c.degree, pg.stack, iv);
-        const int root = chordRoot(0, c.scale, c.degree), inv = ownInv(o);
-        np = inv ? voiceChord(root, iv, n, inv - 1 < n ? inv - 1 : n - 1, 0, v) : voiceLead(prev, np, root, iv, n, 0, 19, v);
-        memcpy(prev, v, sizeof(v));
-        c.turn = 0;
-        for (int k = 0; k < n; ++k) if (mod(v[0] - root - iv[k], 12) == 0) c.turn = (uint8_t)k;
-        spreadVoicing(v, np, ownSpread(o) ? ownSpread(o) - 1 : pg.spread);
-        c.n = (uint8_t)np;
-        for (int k = 0; k < kMaxChordNotes; ++k) {
-            c.note[k] = (int8_t)(k < np ? v[k] + 12 * ownOctave(o) : 0);
-            c.iv[k] = (int8_t)(k < n ? iv[k] : 0);
+        for (int i = 0; i < len; ++i) {
+            ChordLook& c = out[i];
+            const ChordSlot& s = pg.slots[i];
+            const ChordOwn& o = pg.own[i];
+            c.borrow = (s.flags & kSlotBorrow) != 0;
+            c.degree = s.degree;
+            c.scale = (uint8_t)(c.borrow ? parallelScale(pj.scale) : pj.scale);
+            int iv[kMaxChordNotes], v[kMaxChordNotes];
+            const int kind = o.stack <= kChordKinds ? o.stack : 0;
+            const int n =
+                kind ? kindChord(c.scale, c.degree, kind - 1, iv) : stackedChord(c.scale, c.degree, pg.stack, iv);
+            const int root = chordRoot(0, c.scale, c.degree), inv = ownInv(o);
+            np = inv ? voiceChord(root, iv, n, inv - 1 < n ? inv - 1 : n - 1, 0, v)
+                     : voiceLead(prev, np, root, iv, n, 0, 19, v);
+            memcpy(prev, v, sizeof(v));
+            c.turn = 0;
+            for (int k = 0; k < n; ++k)
+                if (mod(v[0] - root - iv[k], 12) == 0) c.turn = (uint8_t)k;
+            spreadVoicing(v, np, ownSpread(o) ? ownSpread(o) - 1 : pg.spread);
+            c.n = (uint8_t)np;
+            for (int k = 0; k < kMaxChordNotes; ++k) {
+                c.note[k] = (int8_t)(k < np ? v[k] + 12 * ownOctave(o) : 0);
+                c.iv[k] = (int8_t)(k < n ? iv[k] : 0);
+            }
+            c.root = (int8_t)root;
+            c.bass = (int8_t)(o.bass == kBassHold ? (i ? bassBy(root, mod(out[i - 1].bass, 12)) : root)
+                                  : o.bass        ? bassBy(root, root + iv[o.bass < n ? o.bass : n - 1])
+                                                  : root);
+            c.at = (int16_t)at;
+            // a World gives no lengths: a berth each
+            c.steps = (int16_t)(pg.advance == ADV_WORLD ? cap::kStepsPerBar : slotSteps(pg, i));
+            c.push = (int8_t)(pg.advance == ADV_WORLD ? 0 : o.push);
+            at += c.steps;
         }
-        c.root = (int8_t)root;
-        c.bass = (int8_t)(o.bass == kBassHold ? (i ? bassBy(root, mod(out[i - 1].bass, 12)) : root) : o.bass ? bassBy(root, root + iv[o.bass < n ? o.bass : n - 1]) : root);
-        c.at = (int16_t)at;
-        c.steps = (int16_t)(pg.advance == ADV_WORLD ? cap::kStepsPerBar : slotSteps(pg, i));   // a World gives no lengths: a berth each
-        c.push = (int8_t)(pg.advance == ADV_WORLD ? 0 : o.push);
-        at += c.steps;
-    }
     if (len > 1 && pg.own[0].bass == kBassHold) out[0].bass = (int8_t)bassBy(out[0].root, mod(out[len - 1].bass, 12));
     return len;
 }
@@ -173,8 +186,12 @@ void HarmonyMode::bindings(Bind b[8]) const {
 bool HarmonyMode::describe(const Bind& bd, int, Cell& c) const {
     if (bd.id < Advance || bd.id > Turnaround) return false;
     const Ground& g = p_.pattern();
-    if (bd.id == Advance) { describeAdvance(g, c); return true; }
-    static const char* const kLabels[] = {"CHORD", "STACK", "BARS", "PUSH", "BASS", "VOICING", "SPREAD", "OCTAVE", "TURNAROUND"};
+    if (bd.id == Advance) {
+        describeAdvance(g, c);
+        return true;
+    }
+    static const char* const kLabels[] = {"CHORD",   "STACK",  "BARS",   "PUSH",      "BASS",
+                                          "VOICING", "SPREAD", "OCTAVE", "TURNAROUND"};
     const Project& pj = p_.project();
     const Progression& pg = g.prog;
     const int s = slot();
@@ -182,7 +199,8 @@ bool HarmonyMode::describe(const Bind& bd, int, Cell& c) const {
     c.label.add(kLabels[bd.id - Chord]);
     c.bar = (float)(at.v - at.lo) / (float)(at.hi - at.lo);
     ChordLook looks[cap::kChordSlots];
-    if (bd.id == Chord || bd.id == Bass || bd.id == Voicing) chordLooks(pj, pg, looks);   // those that name a note or a turn
+    // those that name a note or a turn
+    if (bd.id == Chord || bd.id == Bass || bd.id == Voicing) chordLooks(pj, pg, looks);
     const ChordLook& look = looks[s];
     switch (bd.id) {
         case Chord: {
@@ -194,12 +212,14 @@ bool HarmonyMode::describe(const Bind& bd, int, Cell& c) const {
             break;
         }
         case Stack: {
-            static const char* const k[kChordKinds + 1] = {"GROUND'S", "FIFTH", "SUS2", "SUS4", "TRIAD", "SEVENTH", "NINTH", "SIXTH", "ADD9"};
+            static const char* const k[kChordKinds + 1] = {"GROUND'S", "FIFTH", "SUS2",  "SUS4", "TRIAD",
+                                                           "SEVENTH",  "NINTH", "SIXTH", "ADD9"};
             c.value.add(k[at.v]);
             break;
         }
         case Bars: {
-            static const char* const k[kBeatStopN] = {"A BEAT", "HALF A BAR", "1 BAR", "1.5 BARS", "2 BARS", "3 BARS", "4 BARS"};
+            static const char* const k[kBeatStopN] = {"A BEAT", "HALF A BAR", "1 BAR", "1.5 BARS",
+                                                      "2 BARS", "3 BARS",     "4 BARS"};
             const int beats = pg.own[s].beats, rate = pg.rate > 0 ? pg.rate : 1;
             if (!at.v) c.value.add("RATE: ").num(rate).add(rate == 1 ? " BAR" : " BARS");
             else if (beats == kBeatStops[at.v - 1]) c.value.add(k[at.v - 1]);
@@ -212,7 +232,9 @@ bool HarmonyMode::describe(const Bind& bd, int, Cell& c) const {
             break;
         }
         case Bass:
-            c.value.add(at.v == at.hi ? "HOLD" : partName(look.iv[at.v])).add(GLYPH_DOT).add(spelt(pj.key + look.bass + 12, pj));
+            c.value.add(at.v == at.hi ? "HOLD" : partName(look.iv[at.v]))
+                .add(GLYPH_DOT)
+                .add(spelt(pj.key + look.bass + 12, pj));
             break;
         case Voicing: {
             static const char* const k[kMaxChordNotes] = {"ROOT", "1ST", "2ND", "3RD", "4TH"};
@@ -228,7 +250,11 @@ bool HarmonyMode::describe(const Bind& bd, int, Cell& c) const {
         case Octave: c.value.add(at.v < 0 ? "LOW" : at.v ? "HIGH" : "MIDDLE"); break;
         default: c.value.add(at.v ? "ON" : "OFF"); break;
     }
-    if ((bd.id == Bars || bd.id == Push) && pg.advance == ADV_WORLD) { c.dis = true; c.why = Toast::WorldMovesChords; }   // a World says when
+    // a World says when
+    if ((bd.id == Bars || bd.id == Push) && pg.advance == ADV_WORLD) {
+        c.dis = true;
+        c.why = Toast::WorldMovesChords;
+    }
     return true;
 }
 
@@ -251,7 +277,10 @@ bool HarmonyMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
 bool HarmonyMode::apply(const Bind& bd, int d) {
     if (bd.id < Advance || bd.id > Turnaround) return false;
     Ground& g = p_.pattern();
-    if (bd.id == Advance) { applyAdvance(g, d); return true; }
+    if (bd.id == Advance) {
+        applyAdvance(g, d);
+        return true;
+    }
     const int s = slot();
     const Stop at = stopOf(p_.project(), g.prog, s, bd.id);
     const int to = clampi(at.v + (d > 0 ? 1 : -1), at.lo, at.hi);
@@ -265,7 +294,8 @@ bool HarmonyMode::apply(const Bind& bd, int d) {
 
 int HarmonyMode::cursor() const {
     if (ground_ != p_.transport().pat) return 0;   // its chords are written from the first
-    const int len = progLength(p_.pattern().prog), last = len < cap::kChordSlots ? len : len - 1;   // all full: no berth past them
+    // all full: no berth past them
+    const int len = progLength(p_.pattern().prog), last = len < cap::kChordSlots ? len : len - 1;
     return at_ < last ? at_ : last;
 }
 
@@ -309,27 +339,41 @@ bool HarmonyMode::key(Key k) {
     const int len = progLength(pg), at = cursor(), s = slot();
     edit_ = edit_ || (k == Key::Paste && held_) || k == Key::Clear || k == Key::Ok;
     switch (k) {
-        case Key::Left: case Key::Right: {   // a walk along the jetty, and its ends are ends
+        case Key::Left:
+        case Key::Right: {
             const int next = at + (k == Key::Right ? 1 : -1);
             if (next < 0) p_.say(Toast::LineStart);
-            else if (next > (len < cap::kChordSlots ? len : len - 1)) p_.say(at < len ? Toast::NoBerthLeft : Toast::LineEnd);
+            else if (next > (len < cap::kChordSlots ? len : len - 1))
+                p_.say(at < len ? Toast::NoBerthLeft : Toast::LineEnd);
             else to(next);
             return true;
         }
         case Key::Copy:
-            if (at == len) { p_.say(Toast::NoChordHere); return true; }   // at the NEXT berth no boat is marked
+            if (at == len) {
+                p_.say(Toast::NoChordHere);
+                return true;
+            }   // at the NEXT berth no boat is marked
             heldSlot_ = pg.slots[s];
             heldOwn_ = pg.own[s];
             held_ = true;
             p_.say(Toast::ChordCopied, s + 1);
             return true;
         case Key::Paste: {
-            if (!held_) { p_.say(Toast::NoChordCopied); return true; }
-            if (len == cap::kChordSlots) { p_.say(Toast::NoBerthLeft); return true; }
+            if (!held_) {
+                p_.say(Toast::NoChordCopied);
+                return true;
+            }
+            if (len == cap::kChordSlots) {
+                p_.say(Toast::NoBerthLeft);
+                return true;
+            }
             p_.undoing().name("TIE UP A CHORD");
             {
                 const AudioHold hold(p_.engine());   // the sequencer reads the row between two blocks, never half moved
-                for (int i = len; i > s + 1; --i) { pg.slots[i] = pg.slots[i - 1]; pg.own[i] = pg.own[i - 1]; }
+                for (int i = len; i > s + 1; --i) {
+                    pg.slots[i] = pg.slots[i - 1];
+                    pg.own[i] = pg.own[i - 1];
+                }
                 pg.slots[s + 1] = heldSlot_;
                 pg.own[s + 1] = heldOwn_;
                 pg.length = (uint8_t)(len + 1);
@@ -339,12 +383,21 @@ bool HarmonyMode::key(Key k) {
             return true;
         }
         case Key::Clear: {
-            if (at == len) { p_.say(Toast::NoChordHere); return true; }
-            if (len == 1) { p_.say(Toast::OneChordStays); return true; }
+            if (at == len) {
+                p_.say(Toast::NoChordHere);
+                return true;
+            }
+            if (len == 1) {
+                p_.say(Toast::OneChordStays);
+                return true;
+            }
             p_.undoing().name("UNTIE A CHORD");
             {
                 const AudioHold hold(p_.engine());
-                for (int i = s; i < len - 1; ++i) { pg.slots[i] = pg.slots[i + 1]; pg.own[i] = pg.own[i + 1]; }
+                for (int i = s; i < len - 1; ++i) {
+                    pg.slots[i] = pg.slots[i + 1];
+                    pg.own[i] = pg.own[i + 1];
+                }
                 pg.own[len - 1] = ChordOwn{};   // whoever ties one up there gets a chord as the Ground has them
                 pg.length = (uint8_t)(len - 1);
             }
@@ -353,7 +406,10 @@ bool HarmonyMode::key(Key k) {
             return true;
         }
         case Key::Ok:
-            if (at == len) { p_.say(Toast::NoChordHere); return true; }
+            if (at == len) {
+                p_.say(Toast::NoChordHere);
+                return true;
+            }
             p_.undoing().name("BORROW");
             pg.slots[s].flags ^= kSlotBorrow;
             p_.say(pg.slots[s].flags & kSlotBorrow ? Toast::Borrowed : Toast::InKey);
@@ -362,4 +418,4 @@ bool HarmonyMode::key(Key k) {
     }
 }
 
-}  // namespace app
+}   // namespace app

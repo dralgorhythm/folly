@@ -1,4 +1,5 @@
-// The hand on a knob while the song plays: tells a turn from what the song and the cards moved, holds it until the next slot, and with REC on keeps it in the take (MoveTake). The main loop's side of app/SongKnobs.h.
+// The hand on a knob while the song plays: tells a turn from what the song and the cards moved, holds it until the next
+// slot, and with REC on keeps it in the take (MoveTake). The main loop's side of app/SongKnobs.h.
 #pragma once
 #include <stdint.h>
 #include <string.h>
@@ -39,9 +40,13 @@ class KnobHand {
         kits_ = kits();
         const uint8_t* p = reinterpret_cast<const uint8_t*>(&pj_);
         size_t k = 0;
-        tempScope(ground_, kinds_, [&](size_t off, size_t len, int, bool) { memcpy(was_ + k, p + off, len); k += len; });
+        tempScope(ground_, kinds_, [&](size_t off, size_t len, int, bool) {
+            memcpy(was_ + k, p + off, len);
+            k += len;
+        });
     }
-    // Call without AudioHold: the guard check is too long to hold the audio. `temp`: a held TEMP took the turn (its values go home by themselves). `rec`: the take keeps it.
+    // Call without AudioHold: the guard check is too long to hold the audio. `temp`: a held TEMP took the turn (its
+    // values go home by themselves). `rec`: the take keeps it.
     DBOY_COLD void turned(bool temp, bool rec) {
         temp_ = temp;
         rec_ = rec;
@@ -50,9 +55,11 @@ class KnobHand {
     }
     // Call under AudioHold.
     What after();
-    // Takes the take's last gesture away, or brings it back (`again`): each knob goes where the take has it now, else to the song's value or home. Call under AudioHold. Returns the knob it was of.
+    // Takes the take's last gesture away, or brings it back (`again`): each knob goes where the take has it now, else
+    // to the song's value or home. Call under AudioHold. Returns the knob it was of.
     SongKnob turnBack(bool again, Overlay& over);
-    // Call every pass: a TEMP hold's turns, once it has landed, go home in the song too, at once or, a gliding DEPTH, over a beat.
+    // Call every pass: a TEMP hold's turns, once it has landed, go home in the song too, at once or, a gliding DEPTH,
+    // over a beat.
     DBOY_COLD void tempWatch() {
         if (tp_.temp.landed == landed_) return;
         landed_ = tp_.temp.landed;
@@ -82,7 +89,8 @@ class KnobHand {
         }
     }
 
-    uint32_t kits() const { return tp_.songKit.moved + tp_.kit.landed; }   // a kit in the middle of a turn: every knob is another's
+    // a kit in the middle of a turn: every knob is another's
+    uint32_t kits() const { return tp_.songKit.moved + tp_.kit.landed; }
     void keep(const SongKnob& k, int value) {
         int slot;
         uint32_t step;
@@ -97,11 +105,12 @@ class KnobHand {
     Transport& tp_;
     SongKnobs knobs_;
     int ground_ = 0;
-    bool temp_ = false, rec_ = false, setup_ = false, pedal_ = false;   // what turned() was told; setup_: the turn moved the guard
+    // what turned() was told; setup_: the turn moved the guard
+    bool temp_ = false, rec_ = false, setup_ = false, pedal_ = false;
     uint32_t kinds_ = 0, guard_ = 0, kits_ = 0, when_ = 0;
     uint8_t rest_ = 0, carded_ = 0, looked_ = 0, round_ = 0, landed_ = 0;
     bool tempKept_ = false;
     alignas(2) uint8_t was_[kTempScopeBytes];   // the scope as the turn found it
 };
 
-}  // namespace app
+}   // namespace app

@@ -1,5 +1,6 @@
-// A lane's three slots inside the effects section (fx/lane/LaneRack.h): they change their own lane and no other, stand before the fader and the sends,
-// ring on when the lane stops, follow the tempo, and are gone when the section is cleared.
+// A lane's three slots inside the effects section (fx/lane/LaneRack.h): they change their own lane and no other, stand
+// before the fader and the sends, ring on when the lane stops, follow the tempo, and are gone when the section is
+// cleared.
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -45,7 +46,8 @@ struct Rig {
         for (int p = 0; p < P; ++p) {
             pl[p] = l[p];
             pr[p] = r[p];
-            for (int i = 0; i < kBlock; ++i) l[p][i] = r[p][i] = (mask >> p) & 1u ? 0.2f * std::sin(0.02f * (float)(p + 2) * (float)(at + i)) : 0.0f;
+            for (int i = 0; i < kBlock; ++i)
+                l[p][i] = r[p][i] = (mask >> p) & 1u ? 0.2f * std::sin(0.02f * (float)(p + 2) * (float)(at + i)) : 0.0f;
         }
         s->apply(f, bpm);
         s->setPlace(0.0f, true, kBlock);
@@ -67,7 +69,7 @@ float peak(const std::vector<float>& v, size_t from = 0) {
     for (size_t i = from; i < v.size(); ++i) p = std::fmax(p, std::fabs(v[i]));
     return p;
 }
-}  // namespace
+}   // namespace
 
 int main() {
     using namespace core;
@@ -99,7 +101,8 @@ int main() {
         ok(!a.s->ringing(), "and in the end it sleeps");
         const float asleep = a.s->asleepUnits();
         a.play(2, 1.0f);
-        ok(asleep > 0.3f && a.s->asleepUnits() == 0.0f, "the governor hears of it before the hit that wakes it, not after");
+        ok(asleep > 0.3f && a.s->asleepUnits() == 0.0f,
+           "the governor hears of it before the hit that wakes it, not after");
         a.s->clear();
         ok(!a.s->ringing() && peak(a.play(0, 0.5f)) == 0.0f, "cleared: no echo is left");
         a.s->setLane(1, fx::lane::Settings{});
@@ -123,17 +126,28 @@ int main() {
         }
         ok(same, "after a song that used every line a new song's effects play from its first hit");
     }
-    {   // WET opened under a held tone while the section was asleep: the effect hears the tone come up, not begin at full
+    // WET opened under a held tone while the section was asleep: the effect hears the tone come up, not begin at full
+    {
         Rig a, b;
-        const auto corner = [](const std::vector<float>& v) { float c = 0.0f; for (size_t i = 2; i < v.size(); ++i) c = std::fmax(c, std::fabs(v[i] - 2.0f * v[i - 1] + v[i - 2])); return c; };
-        const auto on = [](Rig& g, std::vector<float>& out, float seconds) { for (int k = (int)(seconds * kSr) / kBlock; k-- > 0;) { g.block(1, out); if (!g.s->active()) g.s->satOut(1); } };
+        const auto corner = [](const std::vector<float>& v) {
+            float c = 0.0f;
+            for (size_t i = 2; i < v.size(); ++i) c = std::fmax(c, std::fabs(v[i] - 2.0f * v[i - 1] + v[i - 2]));
+            return c;
+        };
+        const auto on = [](Rig& g, std::vector<float>& out, float seconds) {
+            for (int k = (int)(seconds * kSr) / kBlock; k-- > 0;) {
+                g.block(1, out);
+                if (!g.s->active()) g.s->satOut(1);
+            }
+        };
         std::vector<float> skip, got;
         a.put(0, unit::LaneChorus, 0);
         on(a, skip, 0.503f);
         a.put(0, unit::LaneChorus, 1000);
         on(a, got, 0.2f);
         printf("     sharpest corner %.5f\n", corner(got));
-        ok(peak(got) > 0.1f && corner(std::vector<float>(got.begin() + 8 * kBlock, got.end())) < 0.004f, "WET opened under a held tone: no edge in what comes out");
+        ok(peak(got) > 0.1f && corner(std::vector<float>(got.begin() + 8 * kBlock, got.end())) < 0.004f,
+           "WET opened under a held tone: no edge in what comes out");
     }
     {   // cap::kAmpSlots amps, for the parts' own and the slots' together
         Rig a;
@@ -145,7 +159,8 @@ int main() {
         const bool waits = a.s->lanes().cost(5) == 0.0f && a.s->ampHeld() == all;
         a.f.amp[0][0] = 0;   // a part lets go
         a.play(1 << 5, 0.3f);
-        ok(waits && a.s->lanes().cost(5) > 0.0f, "an AMP in a slot waits for one a part has, and takes it when the part lets go");
+        ok(waits && a.s->lanes().cost(5) > 0.0f,
+           "an AMP in a slot waits for one a part has, and takes it when the part lets go");
         a.f.amp[0][0] = 2;
         a.play(1, 0.3f);
         const bool dry = !(a.s->ampHeld() & 1);
@@ -162,7 +177,8 @@ int main() {
         a.play(6, 0.001f);
         a.s->struck(0);
         a.play(6, 0.02f);
-        ok(before < 0.15f && a.s->lanes().level(1, 0, 0) < 0.15f && a.s->lanes().level(2, 0, 0) > 0.3f, "a note that starts is heard by its own lane's effects");
+        ok(before < 0.15f && a.s->lanes().level(1, 0, 0) < 0.15f && a.s->lanes().level(2, 0, 0) > 0.3f,
+           "a note that starts is heard by its own lane's effects");
     }
     {
         Rig a;
@@ -213,8 +229,13 @@ int main() {
                 for (int side : {0, 1}) {
                     const double now = after(id, side, poke);
                     char what[128];
-                    snprintf(what, sizeof what, "%s after one %g on the %s: %.1f dB, %.1f without", d ? d->name : id == -1 ? "LOW, MID, HIGH" : "COMP", (double)poke, side ? "right" : "left", now, was);
-                    ok(now > was - 10.0 && now < was + (id < 0 ? 1.0 : 10.0), what);   // a sweep that starts again is elsewhere, so 10 dB; a lane that is gone is under -100
+                    snprintf(what, sizeof what, "%s after one %g on the %s: %.1f dB, %.1f without",
+                             d              ? d->name
+                                 : id == -1 ? "LOW, MID, HIGH"
+                                            : "COMP",
+                             (double)poke, side ? "right" : "left", now, was);
+                    // a sweep that starts again is elsewhere, so 10 dB; a lane that is gone is under -100
+                    ok(now > was - 10.0 && now < was + (id < 0 ? 1.0 : 10.0), what);
                 }
         }
     }

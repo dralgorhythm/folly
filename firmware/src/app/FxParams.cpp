@@ -16,30 +16,42 @@ static const char* const kPunchModelNames[] = {"FILTER", "REPEAT", "TAPE"};
 static const char* const kSlotEffectNames[] = {"DELAY", "REVERB", "CHORUS"};
 
 #define LIN(n, u, a, b, d, ...) {n, FxUnit::u, false, 0, a, b, d, nullptr, ##__VA_ARGS__}
-#define EXP(n, u, a, b, d, ...) {n, FxUnit::u, true, 0, a, b, d, nullptr, ##__VA_ARGS__}   // 6th: the top stop's word; 7th: how far the stops under it reach; 8th: the foot's word
+#define EXP(n, u, a, b, d, ...) \
+    {n, FxUnit::u, true, 0, a, b, d, nullptr, ##__VA_ARGS__} \
+    // 6th: the top stop's word; 7th: how far the stops under it reach; 8th: the foot's word
 #define LST(n, l, d) {n, FxUnit::List, false, (int8_t)(sizeof(l) / sizeof(l[0])), 0, 0, d, l}
 
-static const FxParamDef kDelay[kFxParams] = {
-    LST("MODE", kDelayMode, 3), EXP("TIME", Ms, 20, 1000, 300), LIN("FEEDBACK", Pct, 0, 95, 40), EXP("TONE", Hz, 500, 12000, 5000),
-    LIN("SPREAD", Pct, 0, 100, 50), LIN("MOD", Pct, 0, 100, 10), EXP("LOW CUT", Hz, 20, 1000, 150), LIN("RETURN", Pct, 0, 100, 100)};
+static const FxParamDef kDelay[kFxParams] = {LST("MODE", kDelayMode, 3),        EXP("TIME", Ms, 20, 1000, 300),
+                                             LIN("FEEDBACK", Pct, 0, 95, 40),   EXP("TONE", Hz, 500, 12000, 5000),
+                                             LIN("SPREAD", Pct, 0, 100, 50),    LIN("MOD", Pct, 0, 100, 10),
+                                             EXP("LOW CUT", Hz, 20, 1000, 150), LIN("RETURN", Pct, 0, 100, 100)};
 static const FxParamDef kReverb[kFxParams] = {
     // fx/FxReverb.h kFreezeSec
-    LIN("SIZE", Pct, 0, 100, 60), EXP("DECAY", Sec, 0.2, 12, 2.5, "FREEZE", 30), EXP("DAMP", Hz, 1000, 16000, 6000), LIN("PRE-DLY", Ms, 0, 200, 20),
-    LIN("WIDTH", Pct, 0, 100, 100), LIN("MOD", Pct, 0, 100, 30), EXP("LOW CUT", Hz, 20, 600, 120), LIN("RETURN", Pct, 0, 100, 100)};
-static const FxParamDef kChorus[kFxParams] = {
-    EXP("RATE", Hz, 0.1, 8, 0.8), LIN("DEPTH", Pct, 0, 100, 50), LIN("DELAY", Ms, 5, 30, 12), LIN("FEEDBACK", Pct, 0, 70, 0),
-    LIN("WIDTH", Pct, 0, 100, 100), EXP("TONE", Hz, 1000, 16000, 8000), EXP("LOW CUT", Hz, 20, 1000, 100), LIN("RETURN", Pct, 0, 100, 100)};
+    LIN("SIZE", Pct, 0, 100, 60),       EXP("DECAY", Sec, 0.2, 12, 2.5, "FREEZE", 30),
+    EXP("DAMP", Hz, 1000, 16000, 6000), LIN("PRE-DLY", Ms, 0, 200, 20),
+    LIN("WIDTH", Pct, 0, 100, 100),     LIN("MOD", Pct, 0, 100, 30),
+    EXP("LOW CUT", Hz, 20, 600, 120),   LIN("RETURN", Pct, 0, 100, 100)};
+static const FxParamDef kChorus[kFxParams] = {EXP("RATE", Hz, 0.1, 8, 0.8),      LIN("DEPTH", Pct, 0, 100, 50),
+                                              LIN("DELAY", Ms, 5, 30, 12),       LIN("FEEDBACK", Pct, 0, 70, 0),
+                                              LIN("WIDTH", Pct, 0, 100, 100),    EXP("TONE", Hz, 1000, 16000, 8000),
+                                              EXP("LOW CUT", Hz, 20, 1000, 100), LIN("RETURN", Pct, 0, 100, 100)};
 static const FxParamDef kComp[kFxParams] = {
-    LST("ACTIVE", kOff, 0), LIN("THRESH", Db, -60, 0, -18), LST("RATIO", kRatio, 3), EXP("ATTACK", Ms, 0.1, 100, 0.3),
-    EXP("RELEASE", Ms, 10, 1000, 100), LIN("MAKE-UP", Db, 0, 24, 10), LIN("MIX", Pct, 0, 100, 100), EXP("LOW CUT", Hz, 20, 300, 60)};
+    LST("ACTIVE", kOff, 0),           LIN("THRESH", Db, -60, 0, -18),    LST("RATIO", kRatio, 3),
+    EXP("ATTACK", Ms, 0.1, 100, 0.3), EXP("RELEASE", Ms, 10, 1000, 100), LIN("MAKE-UP", Db, 0, 24, 10),
+    LIN("MIX", Pct, 0, 100, 100),     EXP("LOW CUT", Hz, 20, 300, 60)};
 // DEPTH scales every sound's DUCK, RELEASE is the envelope's fall (fx/Duck.h). SOURCE: the lane that pumps the others.
-static const char* const kDuckSources[] = {"LANE 1", "LANE 2", "LANE 3", "LANE 4", "LANE 5", "LANE 6", "LANE 7", "LANE 8", "LANE 9", "LANE 10"};
+static const char* const kDuckSources[] = {"LANE 1", "LANE 2", "LANE 3", "LANE 4", "LANE 5",
+                                           "LANE 6", "LANE 7", "LANE 8", "LANE 9", "LANE 10"};
 static_assert(sizeof(kDuckSources) / sizeof(kDuckSources[0]) == cap::kSounds, "every sound can be DUCK's source");
-static const FxParamDef kCompDuck[kCompValues - kFxParams] = {LIN("DUCK DEPTH", Pct, 0, 100, 100), EXP("DUCK REL", Ms, 40, 1000, 160), LST("SOURCE", kDuckSources, 0), LIN("FOLLOW", Pct, 0, 100, 0),
-    LIN("MOST", Db, 1, 24, 24, "NO LIMIT"), LIN("DUCK ATTACK", Ms, 4, 100, 4), LIN("DUCK HOLD", Ms, 4, 400, 4), LIN("TAILS", Pct, 0, 100, 0)};
-static const FxParamDef kAmp[kFxParams] = {
-    LST("MODEL", kAmpModel, 0), LIN("DRIVE", Pct, 0, 100, 40), LIN("BASS", Db, -12, 12, 0), LIN("MID", Db, -12, 12, 0),
-    LIN("TREBLE", Db, -12, 12, 0), LIN("PRESENCE", Pct, 0, 100, 40), LST("CAB", kCab, 2), LIN("LEVEL", Db, -24, 6, 0)};
+static const FxParamDef kCompDuck[kCompValues - kFxParams] = {
+    LIN("DUCK DEPTH", Pct, 0, 100, 100),    EXP("DUCK REL", Ms, 40, 1000, 160),
+    LST("SOURCE", kDuckSources, 0),         LIN("FOLLOW", Pct, 0, 100, 0),
+    LIN("MOST", Db, 1, 24, 24, "NO LIMIT"), LIN("DUCK ATTACK", Ms, 4, 100, 4),
+    LIN("DUCK HOLD", Ms, 4, 400, 4),        LIN("TAILS", Pct, 0, 100, 0)};
+static const FxParamDef kAmp[kFxParams] = {LST("MODEL", kAmpModel, 0),    LIN("DRIVE", Pct, 0, 100, 40),
+                                           LIN("BASS", Db, -12, 12, 0),   LIN("MID", Db, -12, 12, 0),
+                                           LIN("TREBLE", Db, -12, 12, 0), LIN("PRESENCE", Pct, 0, 100, 40),
+                                           LST("CAB", kCab, 2),           LIN("LEVEL", Db, -24, 6, 0)};
 // CHARACTER's default is the default model's.
 template <int N>
 struct ModelNames {
@@ -60,13 +72,27 @@ static const FxParamDef kDelayModel[2] = {   // MODEL, CHARACTER
 static const FxParamDef kReverbModel[2] = {   // MODEL, CHARACTER
     {"MODEL", FxUnit::List, false, (int8_t)fx::kReverbModelCount, 0, 0, kReverbDefault, kReverbNames.v},
     LIN("CHARACTER", Pct, 0, 100, 100.0 * fx::kReverbModels[kReverbDefault].characterDef)};
-static const FxParamDef kPunch[kPunchValues] = {LST("MODEL", kPunchModelNames, 0), LIN("PUNCH", Pct, -100, 100, 0), LIN("RESO", Pct, 0, 100, 20), LIN("WIDTH", Pct, 0, 200, 100),
-    LIN("LOW", Db, -12, 12, 0), LIN("MID", Db, -12, 12, 0), LIN("HIGH", Db, -12, 12, 0),
-    LIN("DRIVE", Pct, 0, 100, 0), LIN("BITS", Pct, 0, 100, 0), LIN("RATE", Pct, 0, 100, 0), LIN("INTO REVERB", Pct, 0, 100, 0),
-    EXP("LOW FREQ", Hz, 60, 790, 220), EXP("HIGH FREQ", Hz, 1200, 8000, 3200),   // as engines/Colour.cpp
-    EXP("LOW CUT", Hz, 20, 1000, 20, nullptr, 0, "OFF"), LIN("TILT", Db, -6, 6, 0), EXP("MONO LOW", Hz, 20, 500, 20, nullptr, 0, "OFF"), EXP("KEEP LOW", Hz, 20, 500, 20, nullptr, 0, "OFF"), LIN("GRIT MIX", Pct, 0, 100, 100)};
+static const FxParamDef kPunch[kPunchValues] = {LST("MODEL", kPunchModelNames, 0),
+                                                LIN("PUNCH", Pct, -100, 100, 0),
+                                                LIN("RESO", Pct, 0, 100, 20),
+                                                LIN("WIDTH", Pct, 0, 200, 100),
+                                                LIN("LOW", Db, -12, 12, 0),
+                                                LIN("MID", Db, -12, 12, 0),
+                                                LIN("HIGH", Db, -12, 12, 0),
+                                                LIN("DRIVE", Pct, 0, 100, 0),
+                                                LIN("BITS", Pct, 0, 100, 0),
+                                                LIN("RATE", Pct, 0, 100, 0),
+                                                LIN("INTO REVERB", Pct, 0, 100, 0),
+                                                EXP("LOW FREQ", Hz, 60, 790, 220),
+                                                EXP("HIGH FREQ", Hz, 1200, 8000, 3200),   // as engines/Colour.cpp
+                                                EXP("LOW CUT", Hz, 20, 1000, 20, nullptr, 0, "OFF"),
+                                                LIN("TILT", Db, -6, 6, 0),
+                                                EXP("MONO LOW", Hz, 20, 500, 20, nullptr, 0, "OFF"),
+                                                EXP("KEEP LOW", Hz, 20, 500, 20, nullptr, 0, "OFF"),
+                                                LIN("GRIT MIX", Pct, 0, 100, 100)};
 static const FxParamDef kSlots[kSlotValues] = {LST("SLOT A", kSlotEffectNames, 0), LST("SLOT B", kSlotEffectNames, 1)};
-static const FxParamDef kSend[3] = {LIN("DELAY", Pct, 0, 100, 0), LIN("REVERB", Pct, 0, 100, 0), LIN("CHORUS", Pct, 0, 100, 0)};
+static const FxParamDef kSend[3] = {LIN("DELAY", Pct, 0, 100, 0), LIN("REVERB", Pct, 0, 100, 0),
+                                    LIN("CHORUS", Pct, 0, 100, 0)};
 
 const char* fxViewName(int view) {
     static const char* const n[FX_VIEWS] = {"DELAY", "REVERB", "CHORUS", "COMP", "AMP SIM", "SENDS", "PUNCH", "SLOTS"};
@@ -85,7 +111,9 @@ const FxParamDef& fxDef(int view, int i) {
         default: return kSend[i % 3];
     }
 }
-int fxCount(int view) { return view == FX_SENDS ? kSendsUsed : view == FX_PUNCH ? kPunchValues : view == FX_SLOTS ? kSlotValues : kFxParams; }
+int fxCount(int view) {
+    return view == FX_SENDS ? kSendsUsed : view == FX_PUNCH ? kPunchValues : view == FX_SLOTS ? kSlotValues : kFxParams;
+}
 float mixWidth(int stored) {
     const double w = fxReal(kPunch[kPunchWidth], stored);
     return w > 98.5 && w < 101.5 ? 1.0f : (float)(w / 100.0);   // 63 and 64 are 99.2 and 100.8
@@ -100,17 +128,23 @@ float tiltDb(int stored) {
 }
 float lowHz(int i, int stored) { return stored <= 0 ? 0.0f : (float)fxReal(kPunch[i], stored); }
 float compMost(int stored) { return stored >= 127 ? 1e9f : (float)fxReal(kCompDuck[kFxMost - kFxParams], stored); }
-float toneHz(int i, int stored) { return stored == fxDefault(FX_PUNCH, i) ? kPunch[i].defReal : (float)fxReal(kPunch[i], stored); }
-int punchAmount(int stored) {   // 63 and 64 (-8 and +8) are exactly off: an idle PUNCH costs nothing (fx::FxPunch::running)
+float toneHz(int i, int stored) {
+    return stored == fxDefault(FX_PUNCH, i) ? kPunch[i].defReal : (float)fxReal(kPunch[i], stored);
+}
+// 63 and 64 (-8 and +8) are exactly off: an idle PUNCH costs nothing (fx::FxPunch::running)
+int punchAmount(int stored) {
     constexpr int kCentre = 10;   // under one stored step (15.7)
     const int v = (int)floor(fxReal(kPunch[kPunchAmount], stored) * 10.0 + 0.5);
     return v > -kCentre && v < kCentre ? 0 : v;
 }
-int fxValueCount(int view) { return view == FX_COMP ? kCompValues : view == FX_DELAY || view == FX_REVERB ? kFxValues : fxCount(view); }
+int fxValueCount(int view) {
+    return view == FX_COMP ? kCompValues : view == FX_DELAY || view == FX_REVERB ? kFxValues : fxCount(view);
+}
 
 static double farReal(const FxParamDef& d, int v) {
     const float from = (float)fxReal(d, kFarFrom);
-    return from * powf(d.far / from, (float)(v - kFarFrom) / (float)(126 - kFarFrom));   // the top stop is past `far`: it holds
+    // the top stop is past `far`: it holds
+    return from * powf(d.far / from, (float)(v - kFarFrom) / (float)(126 - kFarFrom));
 }
 
 double fxReal(const FxParamDef& d, int v) {
@@ -139,11 +173,14 @@ void formatReal(Text& out, FxUnit unit, double r) {
             return;
         }
         case FxUnit::Sec:
-            if (r < 9.95) out.fixed(r, r < 0.995 ? 2 : 1); else out.num((int)floor(r + 0.5));   // under 1 two places, or a turn moves nothing on the panel
+            // under 1 two places, or a turn moves nothing on the panel
+            if (r < 9.95) out.fixed(r, r < 0.995 ? 2 : 1);
+            else out.num((int)floor(r + 0.5));
             out.add(" s");
             return;
         case FxUnit::Ms:
-            if (r < 9.95) out.fixed(r, 1); else out.num((int)floor(r + 0.5));
+            if (r < 9.95) out.fixed(r, 1);
+            else out.num((int)floor(r + 0.5));
             out.add(" ms");
             return;
         case FxUnit::Hz:
@@ -156,14 +193,31 @@ void formatReal(Text& out, FxUnit unit, double r) {
 }
 
 void formatFx(Text& out, const FxParamDef& d, int v) {
-    if (d.list) { out.add(d.list[v < 0 ? 0 : v >= d.nList ? d.nList - 1 : v]); return; }
+    if (d.list) {
+        out.add(d.list[v < 0 ? 0 : v >= d.nList ? d.nList - 1 : v]);
+        return;
+    }
     v = v < 0 ? 0 : v > 127 ? 127 : v;
-    if (d.top && v == 127) { out.add(d.top); return; }
-    if (d.foot && v <= 0) { out.add(d.foot); return; }
-    if (d.unit == FxUnit::Db && d.a == -d.b) { out.fixed(toneDb(v), 1).add(" dB"); return; }   // in tenths
-    if (d.unit == FxUnit::Db && d.a > 0) { out.num((int)floor(fxReal(d, v) + 0.5)).add(" dB"); return; }   // MOST: no sign
+    if (d.top && v == 127) {
+        out.add(d.top);
+        return;
+    }
+    if (d.foot && v <= 0) {
+        out.add(d.foot);
+        return;
+    }
+    if (d.unit == FxUnit::Db && d.a == -d.b) {
+        out.fixed(toneDb(v), 1).add(" dB");
+        return;
+    }   // in tenths
+    // MOST: no sign
+    if (d.unit == FxUnit::Db && d.a > 0) {
+        out.num((int)floor(fxReal(d, v) + 0.5)).add(" dB");
+        return;
+    }
     const double r = fxReal(d, v);
-    if (d.unit == FxUnit::List) out.num(v); else formatReal(out, d.unit, r);
+    if (d.unit == FxUnit::List) out.num(v);
+    else formatReal(out, d.unit, r);
 }
 
 double delayMs(int mode, int timeValue, int bpm) {
@@ -192,11 +246,14 @@ int16_t* fxValues(FxSettings& fx, int view, int part) {
         default: return fx.send[part];
     }
 }
-const int16_t* fxValues(const FxSettings& fx, int view, int part) { return fxValues(const_cast<FxSettings&>(fx), view, part); }
+const int16_t* fxValues(const FxSettings& fx, int view, int part) {
+    return fxValues(const_cast<FxSettings&>(fx), view, part);
+}
 
 void restFx(FxSettings& fx, uint8_t off) {
     for (int s = 0; s < kSlotValues; ++s)
-        if (off >> fx.slots[s] & 1) for (int p = 0; p < kFxParts; ++p) fx.send[p][s] = 0;
+        if (off >> fx.slots[s] & 1)
+            for (int p = 0; p < kFxParts; ++p) fx.send[p][s] = 0;
     if (off >> OFF_REVERB & 1) fx.punch[kPunchInto] = 0;
     if (off >> OFF_DUCK & 1) fx.comp[kFxDuckDepth] = 0;
     if (off >> OFF_PUNCH & 1) fx.punch[kPunchAmount] = (int16_t)fxDefault(FX_PUNCH, kPunchAmount);
@@ -214,7 +271,8 @@ void defaultFx(FxSettings& fx) {
             for (int i = 0; i < fxValueCount(v); ++i) a[i] = (int16_t)fxDefault(v, i);
         }
     }
-    for (int p = 0; p < kFxParts; ++p) for (int i = 0; i < kSends; ++i) fx.send[p][i] = 0;
+    for (int p = 0; p < kFxParts; ++p)
+        for (int i = 0; i < kSends; ++i) fx.send[p][i] = 0;
 }
 
 void sanitizeFx(FxSettings& fx) {
@@ -232,12 +290,19 @@ void sanitizeFx(FxSettings& fx) {
         // Sends are the sound's COLOUR (app::sendOf).
         for (int i = 0; i < kSends; ++i) fx.send[p][i] = 0;
     }
-    if (fx.slots[0] == fx.slots[1]) fx.slots[1] = (int16_t)(fx.slots[0] == SLOT_REVERB ? SLOT_DELAY : SLOT_REVERB);   // one instance per effect
+    // one instance per effect
+    if (fx.slots[0] == fx.slots[1]) fx.slots[1] = (int16_t)(fx.slots[0] == SLOT_REVERB ? SLOT_DELAY : SLOT_REVERB);
 }
 
 static const fx::ModelDef* modelRows(int view, int& n) {
-    if (view == FX_DELAY) { n = fx::kDelayModelCount; return fx::kDelayModels; }
-    if (view == FX_REVERB) { n = fx::kReverbModelCount; return fx::kReverbModels; }
+    if (view == FX_DELAY) {
+        n = fx::kDelayModelCount;
+        return fx::kDelayModels;
+    }
+    if (view == FX_REVERB) {
+        n = fx::kReverbModelCount;
+        return fx::kReverbModels;
+    }
     n = 0;
     return nullptr;
 }
@@ -248,7 +313,9 @@ static const fx::ModelDef* modelOf(const FxSettings& fx, int view) {
     const int m = fxValues(fx, view, 0)[kFxModel];
     return &rows[m < 0 ? 0 : m >= n ? n - 1 : m];
 }
-static int stopOf(const fx::ModelDef& m, int v) { return (int)floor((v < 0 ? 0 : v > 127 ? 127 : v) * (m.nStops - 1) / 127.0 + 0.5); }
+static int stopOf(const fx::ModelDef& m, int v) {
+    return (int)floor((v < 0 ? 0 : v > 127 ? 127 : v) * (m.nStops - 1) / 127.0 + 0.5);
+}
 
 int fxCharacterDefault(int view, int model) {
     int n;
@@ -262,7 +329,8 @@ float fxCharacter01(int view, int model, int v) {
     const fx::ModelDef* rows = modelRows(view, n);
     if (!rows || model < 0 || model >= n) return 0.0f;
     const fx::ModelDef& m = rows[model];
-    if (v == fxCharacterDefault(view, model)) return m.characterDef;   // the row's exactly: the default sound is the engine's default
+    // the row's exactly: the default sound is the engine's default
+    if (v == fxCharacterDefault(view, model)) return m.characterDef;
     if (m.nStops > 1) return (float)stopOf(m, v) / (float)(m.nStops - 1);
     return (float)(v < 0 ? 0 : v > 127 ? 127 : v) / 127.0f;
 }
@@ -285,10 +353,12 @@ void setPunchModel(FxSettings& fx, int model) {
 const char* fxLabel(const FxSettings& fx, int view, int i) {
     const fx::ModelDef* m = modelOf(fx, view);
     if (m && i == kFxCharacter) return m->character;
-    if (view == FX_PUNCH && i == kPunchAmount) return kPunchModelNames[clampi(fx.punch[kPunchModel], 0, kPunchModels - 1)];
+    if (view == FX_PUNCH && i == kPunchAmount)
+        return kPunchModelNames[clampi(fx.punch[kPunchModel], 0, kPunchModels - 1)];
     if (view == FX_COMP && i == kCompMix) return "COMP";
     if (view == FX_COMP && i >= kFxParams && i < kCompValues) {
-        static const char* const kOnPump[kCompValues - kFxParams] = {"DEPTH", "LENGTH", "PUSHED BY", nullptr, nullptr, "ATTACK", "HOLD", nullptr};
+        static const char* const kOnPump[kCompValues - kFxParams] = {"DEPTH", "LENGTH", "PUSHED BY", nullptr,
+                                                                     nullptr, "ATTACK", "HOLD",      nullptr};
         if (const char* const own = kOnPump[i - kFxParams]) return own;
     }
     return fxDef(view, i).name;
@@ -298,8 +368,16 @@ const char* fxPage(int view, int i) {
     if (view == FX_COMP) return i >= kFxParams && i != kFxMost ? "PUMP" : "COMP";
     if (view != FX_PUNCH) return fxViewName(view);
     switch (i) {
-        case kPunchLow: case kPunchMid: case kPunchHigh: case kPunchTilt: case kPunchLowFreq: case kPunchHighFreq: case kPunchLowCut: case kPunchMonoLow: return "EQ";
-        case kPunchWidth: case kPunchInto: return "MIX";
+        case kPunchLow:
+        case kPunchMid:
+        case kPunchHigh:
+        case kPunchTilt:
+        case kPunchLowFreq:
+        case kPunchHighFreq:
+        case kPunchLowCut:
+        case kPunchMonoLow: return "EQ";
+        case kPunchWidth:
+        case kPunchInto: return "MIX";
         default: return "FILTER";
     }
 }
@@ -317,9 +395,18 @@ int fxStops(const FxSettings& fx, int view, int i) {
 
 void formatFxValue(Text& out, const FxSettings& fx, int view, int i, int v) {
     const fx::ModelDef* m = modelOf(fx, view);
-    if (view == FX_PUNCH && i == kPunchAmount && punchAmount(v) == 0) { out.add("OFF"); return; }   // 63 and 64 read 0
-    if (view == FX_PUNCH && i == kPunchWidth && mixWidth(v) == 1.0f) { out.add("100%"); return; }
-    if (m && i == kFxCharacter && m->nStops > 1) { out.add(m->stops[stopOf(*m, v)]); return; }
+    if (view == FX_PUNCH && i == kPunchAmount && punchAmount(v) == 0) {
+        out.add("OFF");
+        return;
+    }   // 63 and 64 read 0
+    if (view == FX_PUNCH && i == kPunchWidth && mixWidth(v) == 1.0f) {
+        out.add("100%");
+        return;
+    }
+    if (m && i == kFxCharacter && m->nStops > 1) {
+        out.add(m->stops[stopOf(*m, v)]);
+        return;
+    }
     const int top = topOf(fx, view, i);
     formatFx(out, fxDef(view, i), v < top ? v : top);
 }
@@ -346,4 +433,4 @@ bool fxIgnored(const FxSettings& fx, int view, int i) {
     return m && i >= 0 && i < kFxParams && (m->ignores >> i & 1u);
 }
 
-}  // namespace app
+}   // namespace app

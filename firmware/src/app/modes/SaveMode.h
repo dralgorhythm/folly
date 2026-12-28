@@ -7,8 +7,9 @@
 
 namespace app {
 
-// SAVE PRESET: the lane's sound goes to the card as a new preset or over the one it was loaded from. key() swallows every key but PLAY and STOP, so nothing else
-// reaches the project. nameChar: `d` steps on from `c` among those a name can have (one not among them counts as the first, a space).
+// SAVE PRESET: the lane's sound goes to the card as a new preset or over the one it was loaded from. key() swallows
+// every key but PLAY and STOP, so nothing else reaches the project. nameChar: `d` steps on from `c` among those a name
+// can have (one not among them counts as the first, a space).
 char nameChar(char c, int d);
 
 class SaveMode final : public ModeController {
@@ -26,7 +27,7 @@ class SaveMode final : public ModeController {
 
     void open();
     void touch() { touched_ = true; }
-    const char* name() const { return name_; }     // padded with spaces
+    const char* name() const { return name_; }   // padded with spaces
     int cursor() const { return cur_; }
     int category() const { return (int)soundRoleAt(cat_); }
     int source() const { return src_; }
@@ -45,9 +46,9 @@ class SaveMode final : public ModeController {
     char name_[kPresetNameMax + 1] = {};
     int cur_ = 0, cat_ = 0, src_ = -1;   // cat_: an index for soundRoleAt
     bool over_ = false, edited_ = false, touched_ = false;
-    uint32_t armUntil_ = 0, openedAt_ = 0;         // a replace asks for OK twice
+    uint32_t armUntil_ = 0, openedAt_ = 0;   // a replace asks for OK twice
 };
 
-}  // namespace app
+}   // namespace app
 
 #endif

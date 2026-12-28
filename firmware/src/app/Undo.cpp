@@ -1,7 +1,7 @@
 #include "app/Undo.h"
 
-// The half of UNDO that reads, compares and writes the project. Much of it runs with the audio held, so this file runs from flash, not SDRAM
-// (tools/pack_image.py, HELD_MOST).
+// The half of UNDO that reads, compares and writes the project. Much of it runs with the audio held, so this file runs
+// from flash, not SDRAM (tools/pack_image.py, HELD_MOST).
 namespace app {
 
 void Undo::tick(uint32_t now) {
@@ -48,7 +48,9 @@ void Undo::redo(uint32_t later) {
     const Ids was(tp_.cards);
     const bool more = j_.redos() > 1 && j_.undoTagAt(j_.undos() + 1).kind == Kind::Spent;
     if (!more) step(true, later);
-    else do whole(true); while (j_.redos() && j_.redoTag().kind == Kind::Spent);
+    else do
+            whole(true);
+        while (j_.redos() && j_.redoTag().kind == Kind::Spent);
     settle(was);
 }
 
@@ -74,7 +76,8 @@ void Undo::turn(bool back, uint32_t later) {
 }
 
 void Undo::settle(const Ids& was) {
-    for (int s = 0; s < kTableSlots; ++s) if (tp_.cards.idAt((CardSlot)s) != was.id[s]) tp_.cards.cameBack(pj_, (CardSlot)s);
+    for (int s = 0; s < kTableSlots; ++s)
+        if (tp_.cards.idAt((CardSlot)s) != was.id[s]) tp_.cards.cameBack(pj_, (CardSlot)s);
     tp_.cards.changed();
     seen();
     at_ = kDone;
@@ -91,7 +94,10 @@ void Undo::open(uint32_t run) {
     tag_ = Tag{};
     tag_.kit = tp_.songKit.epoch();
     tag_.opened = ++opens_;
-    if (!(run & kRunKnob) && (run & 0xff) == kRunPick) { pickRun_ = run; pickIn_ = opens_; }
+    if (!(run & kRunKnob) && (run & 0xff) == kRunPick) {
+        pickRun_ = run;
+        pickIn_ = opens_;
+    }
     tag_.at = lastAt_;
     tag_.from = tag_.landed = seenLanded_;
     with_.clear();
@@ -153,13 +159,34 @@ void Undo::follow() {
 void Undo::range(int i, size_t& from, size_t& to) const {
     using P = Project;
     switch (i) {
-        case 0: from = 0; to = parts::kOwnFrom; return;
-        case 1: from = parts::kSounds; to = parts::kSoundsTo; return;
-        case 2: from = parts::groundAt(ground_); to = from + sizeof(Ground); return;
-        case 3: from = offsetof(P, row); to = sizeof(P); return;
-        case kHot: from = offsetof(P, grounds); to = offsetof(P, loops); return;   // the slices are last in it
-        case kHot + 1: from = offsetof(P, phrases); to = offsetof(P, row); return;
-        case kHot - 1: from = kBeside; to = kAllBytes; return;
+        case 0:
+            from = 0;
+            to = parts::kOwnFrom;
+            return;
+        case 1:
+            from = parts::kSounds;
+            to = parts::kSoundsTo;
+            return;
+        case 2:
+            from = parts::groundAt(ground_);
+            to = from + sizeof(Ground);
+            return;
+        case 3:
+            from = offsetof(P, row);
+            to = sizeof(P);
+            return;
+        case kHot:
+            from = offsetof(P, grounds);
+            to = offsetof(P, loops);
+            return;   // the slices are last in it
+        case kHot + 1:
+            from = offsetof(P, phrases);
+            to = offsetof(P, row);
+            return;
+        case kHot - 1:
+            from = kBeside;
+            to = kAllBytes;
+            return;
         default: break;
     }
     if (i >= kFar) {   // the Grounds the cards are or were on, but for the one on show
@@ -176,7 +203,8 @@ void Undo::range(int i, size_t& from, size_t& to) const {
 
 uint32_t Undo::cardGrounds() const {
     uint32_t on = 0;
-    for (int s = 0; s < kTableSlots; ++s) if (tp_.cards.idAt((CardSlot)s)) on |= 1u << tp_.cards.slot((CardSlot)s).ground;
+    for (int s = 0; s < kTableSlots; ++s)
+        if (tp_.cards.idAt((CardSlot)s)) on |= 1u << tp_.cards.slot((CardSlot)s).ground;
     return on;
 }
 
@@ -187,8 +215,13 @@ void Undo::look(size_t budget) {
 
 void Undo::lookAt(size_t budget) {
     songKit();
-    if (!own_ && tp_.landed != seenLanded_) { at_ = kDone; return; }   // a landing is a gesture of its own: a look that follows from the last one ends here, or both go back as one
-    if (at_ != 0 && stamp() != seenAt_) at_ = 0;   // the interrupt wrote since the last part: from the start, all one gesture
+    // a landing is a gesture of its own: a look that follows from the last one ends here, or both go back as one
+    if (!own_ && tp_.landed != seenLanded_) {
+        at_ = kDone;
+        return;
+    }
+    // the interrupt wrote since the last part: from the start, all one gesture
+    if (at_ != 0 && stamp() != seenAt_) at_ = 0;
     if (at_ == 0) {
         if (landsBare_) tag_.kit = kNoKit;   // as in land
         landsBare_ = false;
@@ -197,7 +230,8 @@ void Undo::lookAt(size_t budget) {
         seenAt_ = stamp();
         far_ = (cardsOn_ | cardGrounds()) & ~(1u << ground_);
         if (own_) {
-            if (tag_.landed != seenLanded_ && tag_.name.c_str()[0] && strcmp(tag_.name.c_str(), landing_.c_str())) {   // UNDO takes both back, and says so
+            // UNDO takes both back, and says so
+            if (tag_.landed != seenLanded_ && tag_.name.c_str()[0] && strcmp(tag_.name.c_str(), landing_.c_str())) {
                 if (!with_.c_str()[0]) tag_.name.add(" + ").add(landing_.c_str());
                 with_ = landing_;
                 if (j_.open()) j_.undoTag().name = tag_.name;
@@ -212,18 +246,21 @@ void Undo::lookAt(size_t budget) {
         if (own_ && (onKit_ || kitIn_)) songOnOwn();
     }
     lookOn(budget);
-    if (own_ && j_.open() && tag_.kind == Kind::Song && covered_ != tag_.opened) {   // each song's own, even if the same: one gets another as it leaves (saved, settled)
+    // each song's own, even if the same: one gets another as it leaves (saved, settled)
+    if (own_ && j_.open() && tag_.kind == Kind::Song && covered_ != tag_.opened) {
         covered_ = tag_.opened;
         j_.cover(offsetof(Project, name), offsetof(Project, name) + sizeof(Project::name));
         j_.cover(offsetof(Project, loud), offsetof(Project, loud) + sizeof(Project::loud));
         j_.cover(kBeside, kAllBytes);
-        for (size_t at = kCuts; at < kCutsTo; at += sizeof(SliceMap)) j_.cover(at, at + sizeof(SliceMap));   // another song's cuts, where this one has none, are not its own
+        // another song's cuts, where this one has none, are not its own
+        for (size_t at = kCuts; at < kCutsTo; at += sizeof(SliceMap)) j_.cover(at, at + sizeof(SliceMap));
     }
     if (stamp() != seenAt_) {   // or during this one
         seen();
         at_ = 0;
     }
-    if (at_ == kDone && own_ && tag_.kind == Kind::Song && tp_.songKit.on) {   // the load is told on the player's own sounds: what the song's cards do to the kit follows from it
+    // the load is told on the player's own sounds: what the song's cards do to the kit follows from it
+    if (at_ == kDone && own_ && tag_.kind == Kind::Song && tp_.songKit.on) {
         ends();
         own_ = onKit_ = kitIn_ = false;
     }
@@ -233,18 +270,29 @@ DBOY_COLD void Undo::songKit() {
     const uint32_t moved = tp_.songKit.moved;
     if (seenKit_ == moved) return;
     seenKit_ = moved;
-    const bool song = seenSong_ != tp_.song.landed;   // another song came: a gesture of its own, which takes the player's
-    const bool going = !song && own_ && at_ != kDone && tag_.kind == Kind::Song;   // the clock's leader started at once: the look at the load is unfinished
+    // another song came: a gesture of its own, which takes the player's
+    const bool song = seenSong_ != tp_.song.landed;
+    // the clock's leader started at once: the look at the load is unfinished
+    const bool going = !song && own_ && at_ != kDone && tag_.kind == Kind::Song;
     landsBare_ = tp_.landed != seenLanded_ && !song && !going;
     if (!going) j_.close();
     for (int i = j_.undos() + j_.redos() - 1; i >= 0; --i) {   // what was done to a song's kit alone went with it
         Tag& t = j_.undoTagAt(i);
-        if (t.kit && t.kit != kNoKit && t.kind == Kind::Edit && j_.within(i, [](size_t from, size_t to) { return ofKit(from, to); })) t.kind = Kind::Spent;
+        if (t.kit && t.kit != kNoKit && t.kind == Kind::Edit &&
+            j_.within(i, [](size_t from, size_t to) { return ofKit(from, to); }))
+            t.kind = Kind::Spent;
     }
     tag_.kit = tp_.songKit.epoch();   // a turn still going on is another gesture on these sounds
-    if (song) { leftAsOwn(*tp_.song.other); onKit_ = tp_.songKit.on != 0; return; }
+    if (song) {
+        leftAsOwn(*tp_.song.other);
+        onKit_ = tp_.songKit.on != 0;
+        return;
+    }
     onKit_ = going && tp_.songKit.on;
-    if (going) { at_ = 0; return; }   // songOnOwn
+    if (going) {
+        at_ = 0;
+        return;
+    }   // songOnOwn
     absorbKit();
     if (landsBare_) return;
     const bool own = own_;   // what the cards had room for follows from the last gesture
@@ -254,7 +302,8 @@ DBOY_COLD void Undo::songKit() {
     own_ = own;
 }
 
-// The last gesture was on the player's own sounds, and a card left the table while a song's kit is on (or was): UNDO puts it back there, so what it adds goes in too.
+// The last gesture was on the player's own sounds, and a card left the table while a song's kit is on (or was): UNDO
+// puts it back there, so what it adds goes in too.
 DBOY_COLD void Undo::cardsOnOwn() {
     const AudioHold hold(engine_);
     bool same = true;
@@ -274,8 +323,9 @@ DBOY_COLD void Undo::cardsOnOwn() {
     absorbCards();
 }
 
-// A song's load is one gesture on the player's OWN sounds, with what the cards add; the kit's are never in it. So each look from the start tells the own sounds first,
-// with the kit off, then has the journal take the kit for what is there; what moves on the kit afterwards follows from it (cardsOnOwn).
+// A song's load is one gesture on the player's OWN sounds, with what the cards add; the kit's are never in it. So each
+// look from the start tells the own sounds first, with the kit off, then has the journal take the kit for what is
+// there; what moves on the kit afterwards follows from it (cardsOnOwn).
 DBOY_COLD void Undo::songOnOwn() {
     const AudioHold hold(engine_);
     const bool on = onKit_;
@@ -289,7 +339,8 @@ DBOY_COLD void Undo::songOnOwn() {
     if (kitIn_) leftAsOwn(pj_);   // looked at already: new is what the cards have done since
     tp_.cards.rebase(pj_);
     kitBytes([this](size_t from, size_t to) { j_.take(from, to, tag_); });
-    cardTable([this](size_t from, size_t to) { j_.take(from, to, tag_); });   // the cards that added it: never one without the other
+    // the cards that added it: never one without the other
+    cardTable([this](size_t from, size_t to) { j_.take(from, to, tag_); });
     if (on) {
         tp_.cards.unbase(pj_);
         putKitHome(pj_, *aside_);
@@ -311,7 +362,10 @@ void Undo::leftAsOwn(Project& left) {
 }
 
 void Undo::absorbKit(bool home) {   // `home`: the knobs the song holds are home already
-    kitBytes([&](size_t from, size_t to) { if (home) j_.absorb(from, to); else owned(from, to, Look::Absorb); });
+    kitBytes([&](size_t from, size_t to) {
+        if (home) j_.absorb(from, to);
+        else owned(from, to, Look::Absorb);
+    });
 }
 
 void Undo::whole(bool again) {
@@ -323,7 +377,10 @@ void Undo::step(bool again, uint32_t later) {
     const auto go = [&] { turn(!again, later); };
     const Tag& t = again ? j_.redoTag() : j_.undoTag();
     const uint32_t kit = t.kit;
-    if (kit == tp_.songKit.epoch() || t.kind == Kind::Song) { go(); return; }
+    if (kit == tp_.songKit.epoch() || t.kind == Kind::Song) {
+        go();
+        return;
+    }
     tp_.cards.unbase(pj_);
     takeKitPart(pj_, *aside_);
     const bool own = kit == 0;
@@ -351,7 +408,10 @@ void Undo::lookOn(size_t budget) {
     for (int i = 0; i < n; ++i) {
         size_t from, to;
         range(i, from, to);
-        if (skip >= to - from) { skip -= to - from; continue; }
+        if (skip >= to - from) {
+            skip -= to - from;
+            continue;
+        }
         from += skip;
         skip = 0;
         const size_t part = to - from < budget ? to - from : budget;
@@ -390,11 +450,15 @@ void Undo::owned(size_t from, size_t to, Look look) {
     }
 }
 
-void Undo::compare(size_t from, size_t to, bool rest, const uint8_t* as) {   // `as`: what the bytes are taken for (null: as they are)
+// `as`: what the bytes are taken for (null: as they are)
+void Undo::compare(size_t from, size_t to, bool rest, const uint8_t* as) {
     if (!own_ && !j_.open()) {   // it follows from the last gesture, and goes back with it
         if (j_.undos() && j_.undoTag().kit != tp_.songKit.epoch()) {
             absorbKit();
-            if (!j_.undoTag().kit && from >= kCards && to <= kBeside) { cardsOnOwn(); return; }
+            if (!j_.undoTag().kit && from >= kCards && to <= kBeside) {
+                cardsOnOwn();
+                return;
+            }
         }
         joins(from, to, as);
         return;
@@ -404,7 +468,10 @@ void Undo::compare(size_t from, size_t to, bool rest, const uint8_t* as) {   // 
 
 void Undo::joins(size_t from, size_t to, const uint8_t* as) {
     if (j_.same(from, to, as)) return;
-    if (!j_.reopen()) { if (!as) j_.absorb(from, to); return; }
+    if (!j_.reopen()) {
+        if (!as) j_.absorb(from, to);
+        return;
+    }
     takes(from, to, as);
     j_.close();
 }
@@ -416,4 +483,4 @@ DBOY_COLD bool Undo::takes(size_t from, size_t to, const uint8_t* as) {
         if (at < to && from < at + sizeof(SliceMap)) any = j_.takeWhole(at, at + sizeof(SliceMap), tag_) || any;
     return any;
 }
-}  // namespace app
+}   // namespace app

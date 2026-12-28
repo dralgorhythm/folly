@@ -18,8 +18,10 @@
 
 namespace worlds {
 namespace {
-const WorldDesc* const kRows[] = {&transport::kDesc, &fireflies::kDesc, &aftershock::kDesc, &sandpile::kDesc, &loom::kDesc, &constellation::kDesc, &ringing::kDesc, &tombola::kDesc, &traffic::kDesc, &owls::kDesc,
-                                  &switchyard::kDesc,
+const WorldDesc* const kRows[] = {
+    &transport::kDesc, &fireflies::kDesc,     &aftershock::kDesc, &sandpile::kDesc,
+    &loom::kDesc,      &constellation::kDesc, &ringing::kDesc,    &tombola::kDesc,
+    &traffic::kDesc,   &owls::kDesc,          &switchyard::kDesc,
 };
 constexpr int kRowCount = sizeof(kRows) / sizeof(kRows[0]);
 }
@@ -43,7 +45,8 @@ const WorldDesc* atPlace(int place) {
     return nullptr;
 }
 int placeOf(UnitId id) {
-    for (int p = 1; p <= places(); ++p) if (atPlace(p)->id == id) return p;
+    for (int p = 1; p <= places(); ++p)
+        if (atPlace(p)->id == id) return p;
     return 0;
 }
 int presetOf(const WorldDesc& d, const uint8_t* knobs) {
@@ -67,7 +70,9 @@ KnobStop stopWith(const WorldDesc& d, const uint8_t* knobs, int knob, int value)
 }
 constexpr int kTopValue = 127;
 }
-DBOY_COLD int lastStop(const WorldDesc& d, const uint8_t* knobs, int knob) { return stopWith(d, knobs, knob, kTopValue).at; }
+DBOY_COLD int lastStop(const WorldDesc& d, const uint8_t* knobs, int knob) {
+    return stopWith(d, knobs, knob, kTopValue).at;
+}
 DBOY_COLD uint8_t valueAtStop(const WorldDesc& d, const uint8_t* knobs, int knob, int at) {
     const int last = lastStop(d, knobs, knob);
     at = at < 0 ? 0 : at > last ? last : at;

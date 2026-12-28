@@ -13,7 +13,8 @@ constexpr int kLateMaxTicks = 12;
 constexpr int kChannelHitsMin = 4, kChannelHitsMax = 12;
 constexpr int kChannelSilenceMax = 96 + kLateMaxTicks;
 
-// At Mischief 0 the hits repeat every period picks, rounded up to even, as the shuttle turns each pick. Herringbone, Tabby, Satin, Homespun
+// At Mischief 0 the hits repeat every period picks, rounded up to even, as the shuttle turns each pick. Herringbone,
+// Tabby, Satin, Homespun
 constexpr int kPeriod[] = {6, 2, 5, 3};
 
 // At the lowest Energy (rank 0, the crossings)
@@ -21,7 +22,8 @@ constexpr int kRank0PerChannelPerBarMin = 1;
 
 // The hits at FLOAT d are a subset of those at d + 1. SHIFT 0: all eight channels sound on the same picks.
 
-// At Mischief 127 at most 1 in 8 warp-picks changes, an added hit is quiet and heard at GROUND, and no crossing on a beat goes missing
+// At Mischief 127 at most 1 in 8 warp-picks changes, an added hit is quiet and heard at GROUND, and no crossing on a
+// beat goes missing
 constexpr int kErrorShareDivMin = 8;
 constexpr int kGhostVelMax = 64, kGhostRank = 1;
 

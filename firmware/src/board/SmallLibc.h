@@ -5,7 +5,8 @@
 #include <stdint.h>
 #include <string.h>
 
-// Small versions of library routines this firmware calls rarely, with the same results: newlib's took 11 KB of flash. SmallLibc.cpp puts them in the library's place; the host and the web keep their own library.
+// Small versions of library routines this firmware calls rarely, with the same results: newlib's took 11 KB of flash.
+// SmallLibc.cpp puts them in the library's place; the host and the web keep their own library.
 namespace board::small {
 
 inline const char* find(const char* text, const char* word) {   // strstr
@@ -45,7 +46,9 @@ inline char* first(const char* s, char c) {   // strchr
 
 inline char* last(const char* s, char c) {   // strrchr
     const char* at = nullptr;
-    do if (*s == c) at = s; while (*s++);
+    do
+        if (*s == c) at = s;
+    while (*s++);
     return const_cast<char*>(at);
 }
 
@@ -79,7 +82,8 @@ inline char* append(char* to, const char* s, size_t n) {   // strncat
     return to;
 }
 
-// qsort, as a shell sort: the callers sort a card's file names, most of them in order already. Like qsort it does not keep the order of equals.
+// qsort, as a shell sort: the callers sort a card's file names, most of them in order already. Like qsort it does not
+// keep the order of equals.
 inline void sort(void* base, size_t count, size_t size, int (*cmp)(const void*, const void*)) {
     char* const a = static_cast<char*>(base);
     size_t gap = 1;
@@ -96,7 +100,8 @@ inline void sort(void* base, size_t count, size_t size, int (*cmp)(const void*, 
 
 // asinf and acosf: newlib's fractions, with the square root as a double. Within 1 of the last place (ctest small_libc).
 inline float arcPart(float z) {   // (asin(x) - x) / x for z = x * x, up to x = 0.5
-    return z * (1.6666586697e-01f + z * (-4.2743422091e-02f + z * -8.6563630030e-03f)) / (1.0f + z * -7.0662963390e-01f);
+    return z * (1.6666586697e-01f + z * (-4.2743422091e-02f + z * -8.6563630030e-03f)) /
+        (1.0f + z * -7.0662963390e-01f);
 }
 inline double arcTop(float ax) {   // acos(ax), ax from 0.5 to 1
     const float z = (1.0f - ax) * 0.5f;
@@ -127,29 +132,45 @@ inline double mod(double x, double y) {
     memcpy(&a, &x, sizeof a);
     memcpy(&b, &y, sizeof b);
     const uint64_t sign = a & kSign;
-    a &= ~kSign; b &= ~kSign;
+    a &= ~kSign;
+    b &= ~kSign;
     int ea = (int)(a >> kFraction), eb = (int)(b >> kFraction);
     if (ea == kExponents || b == 0 || b > uint64_t{kExponents} << kFraction) return (x * y) / (x * y);   // not a number
     if (a < b) return x;
     // The mantissas, the leading 1 in place (a subnormal is moved up to it).
-    if (ea) a = (a & (kOne - 1)) | kOne; else for (ea = 1; a < kOne; --ea) a <<= 1;
-    if (eb) b = (b & (kOne - 1)) | kOne; else for (eb = 1; b < kOne; --eb) b <<= 1;
+    if (ea) a = (a & (kOne - 1)) | kOne;
+    else
+        for (ea = 1; a < kOne; --ea) a <<= 1;
+    if (eb) b = (b & (kOne - 1)) | kOne;
+    else
+        for (eb = 1; b < kOne; --eb) b <<= 1;
     for (; ea > eb; --ea) a = (a >= b ? a - b : a) << 1;
     if (a >= b) a -= b;
     if (a == 0) eb = 1;
-    else while (a < kOne) { a <<= 1; --eb; }
+    else
+        while (a < kOne) {
+            a <<= 1;
+            --eb;
+        }
     a = eb > 0 ? (a - (a ? kOne : 0)) | (uint64_t)(a ? eb : 0) << kFraction : a >> (1 - eb);
     a |= sign;
     memcpy(&x, &a, sizeof x);
     return x;
 }
 
-// vsnprintf for the logs' formats only: %s, %d, %u, %x, %%, with l and a width (0 in front: zeros). Any other is printed as it stands.
+// vsnprintf for the logs' formats only: %s, %d, %u, %x, %%, with l and a width (0 in front: zeros). Any other is
+// printed as it stands.
 inline int format(char* to, size_t cap, const char* f, va_list args) {
     size_t n = 0;
-    const auto put = [&](char c) { if (n + 1 < cap) to[n] = c; ++n; };
+    const auto put = [&](char c) {
+        if (n + 1 < cap) to[n] = c;
+        ++n;
+    };
     while (*f) {
-        if (*f != '%') { put(*f++); continue; }
+        if (*f != '%') {
+            put(*f++);
+            continue;
+        }
         const char* const from = f++;
         const char pad = *f == '0' ? '0' : ' ';
         int width = 0;
@@ -168,7 +189,10 @@ inline int format(char* to, size_t cap, const char* f, va_list args) {
             if (kind == 'd') {
                 const long d = wide ? va_arg(args, long) : va_arg(args, int);
                 v = d < 0 ? 0ul - (unsigned long)d : (unsigned long)d;
-                if (d < 0) { if (pad == '0') put('-'), --width; else digits[0] = '-'; }
+                if (d < 0) {
+                    if (pad == '0') put('-'), --width;
+                    else digits[0] = '-';
+                }
                 len = d < 0 && pad != '0';
             } else v = wide ? va_arg(args, unsigned long) : va_arg(args, unsigned);
             const unsigned base = kind == 'x' ? 16 : 10;
@@ -176,7 +200,11 @@ inline int format(char* to, size_t cap, const char* f, va_list args) {
             for (unsigned long r = v; ++len, r /= base;) {}
             for (int i = len; i > sign; v /= base) digits[--i] = "0123456789abcdef"[v % base];
         } else {
-            if (kind != '%') { for (s = from; s < f && *s; ++s) put(*s); if (!kind) break; continue; }
+            if (kind != '%') {
+                for (s = from; s < f && *s; ++s) put(*s);
+                if (!kind) break;
+                continue;
+            }
             digits[0] = '%';
             len = 1;
         }
@@ -187,8 +215,9 @@ inline int format(char* to, size_t cap, const char* f, va_list args) {
     return (int)n;
 }
 
-// A 64-bit integer as a double, by the FPU: both halves are exact, so the one addition rounds once, like the library's software routine.
+// A 64-bit integer as a double, by the FPU: both halves are exact, so the one addition rounds once, like the library's
+// software routine.
 inline double wide(uint32_t hi, uint32_t lo) { return (double)hi * 4294967296.0 + (double)lo; }
 inline double wide(int32_t hi, uint32_t lo) { return (double)hi * 4294967296.0 + (double)lo; }
 
-}  // namespace board::small
+}   // namespace board::small

@@ -16,14 +16,25 @@
 namespace {
 
 int fails = 0;
-#define CHECK(c, ...) do { if (!(c)) { ++fails; printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); printf(__VA_ARGS__); printf("\n"); } } while (0)
+#define CHECK(c, ...) \
+    do { \
+        if (!(c)) { \
+            ++fails; \
+            printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); \
+            printf(__VA_ARGS__); \
+            printf("\n"); \
+        } \
+    } while (0)
 
 constexpr int kLane = 1;
 constexpr uint32_t kRate = 44100;
 
 struct Sink : app::NoteSink {
     std::vector<app::NoteStart> hits;
-    int32_t noteOn(const app::NoteStart& s, int) override { hits.push_back(s); return (int32_t)hits.size(); }
+    int32_t noteOn(const app::NoteStart& s, int) override {
+        hits.push_back(s);
+        return (int32_t)hits.size();
+    }
     void noteOff(int, int32_t, int) override {}
 };
 
@@ -38,7 +49,8 @@ std::vector<app::NoteStart> play(app::Project& pj, int bars) {
     const uint64_t frames = (uint64_t)bars * cap::kStepsPerBar * kRate * 60 / pj.bpm / 4;
     for (uint64_t f = 0; f + 32 < frames; f += 32) seq->process(32, (uint32_t)(f * 1000 / kRate));
     std::vector<app::NoteStart> v;
-    for (const app::NoteStart& h : sink.hits) if (h.lane == kLane) v.push_back(h);
+    for (const app::NoteStart& h : sink.hits)
+        if (h.lane == kLane) v.push_back(h);
     return v;
 }
 std::set<int> places(const std::vector<app::NoteStart>& hits, int len) {
@@ -49,11 +61,19 @@ std::set<int> places(const std::vector<app::NoteStart>& hits, int len) {
 std::set<int> left(const app::Ground& g) {
     std::set<int> v;
     const app::ThinCut cut = app::thinCut(g, kLane);
-    for (int i = 0; i < g.lanes[kLane].len; ++i) if (app::stepPlays(g, kLane, i, false) && !cut.rests(app::stepAt(g, kLane, i), i)) v.insert(i);
+    for (int i = 0; i < g.lanes[kLane].len; ++i)
+        if (app::stepPlays(g, kLane, i, false) && !cut.rests(app::stepAt(g, kLane, i), i)) v.insert(i);
     return v;
 }
 
-void bare(app::Project& pj) { play::makeWorldsFireflies(pj); app::LaneHead& h = pj.grounds[0].lanes[kLane]; h.over = 0; h.under = app::SRC_STEPS; h.len = cap::kStepsPerBar; h.lean = 0; }
+void bare(app::Project& pj) {
+    play::makeWorldsFireflies(pj);
+    app::LaneHead& h = pj.grounds[0].lanes[kLane];
+    h.over = 0;
+    h.under = app::SRC_STEPS;
+    h.len = cap::kStepsPerBar;
+    h.lean = 0;
+}
 void write(app::Ground& g, const char* hits) {   // x a hit, o a loud one, . a soft one
     for (int i = 0; hits[i]; ++i) {
         app::StepCore& s = app::stepAt(g, kLane, i);
@@ -76,12 +96,14 @@ void testSteps() {
         h.rests = (uint8_t)r;
         const std::set<int> seen = left(g), heard = places(play(*pj, 2), h.len);
         CHECK(seen == heard, "THIN %d: HOME shows %zu, %zu are heard", r, seen.size(), heard.size());
-        CHECK(seen.size() <= before && (r == 0 || std::includes(had.begin(), had.end(), seen.begin(), seen.end())), "THIN %d brings one back", r);
+        CHECK(seen.size() <= before && (r == 0 || std::includes(had.begin(), had.end(), seen.begin(), seen.end())),
+              "THIN %d brings one back", r);
         const app::ThinCut cut = app::thinCut(*pj, g, kLane);
         CHECK(cut.left == seen.size() && cut.of == 16, "HOME counts them");
         before = seen.size();
         had = seen;
-        if (r == 24) CHECK(!seen.count(15) && seen.count(0) && seen.count(4) && seen.count(8), "the sixteenths go first");
+        if (r == 24)
+            CHECK(!seen.count(15) && seen.count(0) && seen.count(4) && seen.count(8), "the sixteenths go first");
         if (r == 72) CHECK(seen == (std::set<int>{0, 4, 8, 12}), "three quarters gone: the beats are left");
     }
     CHECK(had == std::set<int>{0}, "the strongest never rests");
@@ -106,7 +128,8 @@ void testEuclidReadAheadAndSpeed() {
     app::LaneHead& h = g.lanes[kLane];
     write(g, "xxxxxxxxxxxxxxxx");
     h.rests = 50;
-    for (int i = 0; i < 16; ++i) app::stepAt(g, kLane, i).micro = (int8_t)(i % 3 == 0 ? -5 : 0);   // read a step ahead of its line
+    // read a step ahead of its line
+    for (int i = 0; i < 16; ++i) app::stepAt(g, kLane, i).micro = (int8_t)(i % 3 == 0 ? -5 : 0);
     CHECK(places(play(*pj, 2), 16) == left(g), "a hit read ahead rests too");
     for (int i = 0; i < 16; ++i) app::stepAt(g, kLane, i).micro = 0;
     app::setStepRate(h, app::PR_HALF);
@@ -127,12 +150,14 @@ void testOnlyWhatIsHeardCounts() {
     write(g, "x---x---.---.---o---o---o---o---");   // longer than its Ground: the second bar is never reached
     h.rests = app::kThinAll;
     int n = app::thinCut(*pj, g, kLane).of;
-    CHECK(app::thinCut(*pj, g, kLane).left == 1 && n == 4 && places(play(*pj, 2), 16) == std::set<int>{0}, "the strongest of the bar that plays is left: of %d", n);
+    CHECK(app::thinCut(*pj, g, kLane).left == 1 && n == 4 && places(play(*pj, 2), 16) == std::set<int>{0},
+          "the strongest of the bar that plays is left: of %d", n);
     h.len = 16;
     write(g, "o---x---x---x---");
     app::stepAt(g, kLane, 0).cond = app::condAofB(4, 4);   // the loudest, one pass in four
     n = app::thinCut(*pj, g, kLane).of;
-    CHECK(app::thinCut(*pj, g, kLane).left == 1 && n == 3 && play(*pj, 3).size() >= 3, "one that waits for its pass doesn't keep the others quiet");
+    CHECK(app::thinCut(*pj, g, kLane).left == 1 && n == 3 && play(*pj, 3).size() >= 3,
+          "one that waits for its pass doesn't keep the others quiet");
 }
 
 void testPhraseFromTheStart() {
@@ -156,8 +181,14 @@ void testPhraseFromTheStart() {
         const auto hits = play(*pj, 4);
         std::vector<int> bar(4);
         for (const app::NoteStart& x : hits) ++bar[(x.tick + 1) / (cap::kTicksPerStep * cap::kStepsPerBar) % 4];
-        CHECK(n == (rate == app::PR_HALF ? 8 : rate == app::PR_DOUBLE ? 32 : 16) && left < n, "hits counted: %d of %d", left, n);
-        CHECK(bar[0] == left && bar[1] == left && bar[2] == left, "rate %d: every bar the same, as HOME says: %d %d %d, %d", rate, bar[0], bar[1], bar[2], left);
+        CHECK(n ==
+                      (rate == app::PR_HALF         ? 8
+                           : rate == app::PR_DOUBLE ? 32
+                                                    : 16) &&
+                  left < n,
+              "hits counted: %d of %d", left, n);
+        CHECK(bar[0] == left && bar[1] == left && bar[2] == left,
+              "rate %d: every bar the same, as HOME says: %d %d %d, %d", rate, bar[0], bar[1], bar[2], left);
     }
 }
 
@@ -172,7 +203,8 @@ void testOneAClick() {
     write(g, "x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-");
     for (int held = 0; held < 32; ++held) {
         h.rests = (uint8_t)(held ? (held - 1) * 100 / 32 + 1 : 0);
-        CHECK(app::thinCut(*pj, g, kLane).left == 32 - held, "%d rest: %d left", held, app::thinCut(*pj, g, kLane).left);
+        CHECK(app::thinCut(*pj, g, kLane).left == 32 - held, "%d rest: %d left", held,
+              app::thinCut(*pj, g, kLane).left);
     }
     h.rests = 50;
     CHECK(places(play(*pj, 4), 64) == left(g), "and those are heard");
@@ -205,7 +237,8 @@ void testChanceAndBreak() {
     h.len = 16;
     h.rests = 100;
     g.rest = app::EN_BREAK;
-    CHECK(app::thinCut(*pj, g, kLane).of == 1 && places(play(*pj, 2), 16) == std::set<int>{4}, "at BREAK the phrase's one beat plays: of %d", app::thinCut(*pj, g, kLane).of);
+    CHECK(app::thinCut(*pj, g, kLane).of == 1 && places(play(*pj, 2), 16) == std::set<int>{4},
+          "at BREAK the phrase's one beat plays: of %d", app::thinCut(*pj, g, kLane).of);
 }
 
 void testWrittenMeanwhile() {
@@ -220,7 +253,9 @@ void testWrittenMeanwhile() {
     seq->setSampleRate(kRate);
     tp.playing = 1;
     tp.playGen = tp.playGen + 1;
-    const auto bars = [&](int n) { for (uint64_t f = 0; f < (uint64_t)n * 16 * kRate * 60 / pj->bpm / 4; f += 32) seq->process(32, 0); };
+    const auto bars = [&](int n) {
+        for (uint64_t f = 0; f < (uint64_t)n * 16 * kRate * 60 / pj->bpm / 4; f += 32) seq->process(32, 0);
+    };
     bars(2);
     const std::set<int> was = left(g);
     for (const int i : {4, 12}) app::stepAt(g, kLane, i).vel = 24;
@@ -229,7 +264,8 @@ void testWrittenMeanwhile() {
     sink.hits.clear();
     bars(2);
     std::vector<app::NoteStart> v;
-    for (const app::NoteStart& h : sink.hits) if (h.lane == kLane) v.push_back(h);
+    for (const app::NoteStart& h : sink.hits)
+        if (h.lane == kLane) v.push_back(h);
     CHECK(left(g) != was && places(v, 16) == left(g), "what sounds is what is left of the new steps");
 }
 
@@ -237,11 +273,17 @@ void testRingStartsAfresh() {
     app::ThinRing r;
     for (int i = 0; i < 16; ++i) r.heard(kLane, 112, (uint32_t)i, 1);
     int soft = 0;
-    for (int i = 0; i < 16; ++i) { r.heard(kLane, 64, (uint32_t)i, 2); soft += !r.rests(kLane, 75, 64, (uint32_t)i); }
+    for (int i = 0; i < 16; ++i) {
+        r.heard(kLane, 64, (uint32_t)i, 2);
+        soft += !r.rests(kLane, 75, 64, (uint32_t)i);
+    }
     CHECK(soft > 0, "a soft line after a loud one is not silent");
     for (int i = 0; i < 100; ++i) r.heard(kLane, 64, (uint32_t)i % 64, 2);
     soft = 0;
-    for (int i = 0; i < 16; ++i) { r.heard(kLane, 64, (uint32_t)(100 + i) % 64, 2); soft += !r.rests(kLane, 75, 64, (uint32_t)(100 + i) % 64); }
+    for (int i = 0; i < 16; ++i) {
+        r.heard(kLane, 64, (uint32_t)(100 + i) % 64, 2);
+        soft += !r.rests(kLane, 75, 64, (uint32_t)(100 + i) % 64);
+    }
     CHECK(soft == 4, "a quarter of a bar of equal hits is left: %d", soft);
 }
 
@@ -267,11 +309,16 @@ void testWorldAndPhrase() {
             }
             h.rests = (uint8_t)r;
             const auto hits = play(*pj, 24);   // so that a World that starts softly gets as loud as it can
-            CHECK(!hits.empty() && hits.size() < last, "%s, THIN %d: %zu hits, %zu before", phrase ? "phrase" : "World", r, hits.size(), last);
+            CHECK(!hits.empty() && hits.size() < last, "%s, THIN %d: %zu hits, %zu before", phrase ? "phrase" : "World",
+                  r, hits.size(), last);
             if (!r) all = hits;
             for (const app::NoteStart& x : hits)
-                CHECK(std::any_of(all.begin(), all.end(), [&](const app::NoteStart& a) { return a.tick == x.tick && a.vel01 == x.vel01; }), "THIN plays only what was there");
-            if (r) CHECK(hits.size() * 100 > all.size() * (size_t)(100 - r) * 6 / 10, "THIN %d takes about that much: %zu of %zu", r, hits.size(), all.size());
+                CHECK(std::any_of(all.begin(), all.end(),
+                                  [&](const app::NoteStart& a) { return a.tick == x.tick && a.vel01 == x.vel01; }),
+                      "THIN plays only what was there");
+            if (r)
+                CHECK(hits.size() * 100 > all.size() * (size_t)(100 - r) * 6 / 10,
+                      "THIN %d takes about that much: %zu of %zu", r, hits.size(), all.size());
             last = hits.size();
         }
     }
@@ -284,7 +331,11 @@ void testFollowerAndPrint() {
     write(g, "xxxxxxxxxxxxxxxx");
     g.lanes[kLane].rests = 50;
     app::LaneHead& f = g.lanes[kLane + 1];
-    f.over = 0; f.under = app::SRC_FOLLOW; f.follow = kLane; f.rests = 0; f.lean = 0;
+    f.over = 0;
+    f.under = app::SRC_FOLLOW;
+    f.follow = kLane;
+    f.rests = 0;
+    f.lean = 0;
     app::Transport tp;
     Sink sink;
     const std::unique_ptr<app::Sequencer> seq(new app::Sequencer(*pj, tp, sink));
@@ -293,11 +344,14 @@ void testFollowerAndPrint() {
     tp.playGen = tp.playGen + 1;
     for (int k = 0; k < 4000; ++k) seq->process(32, (uint32_t)k);
     int own = 0, echo = 0;
-    for (const app::NoteStart& h : sink.hits) { own += h.lane == kLane; echo += h.lane == kLane + 1; }
+    for (const app::NoteStart& h : sink.hits) {
+        own += h.lane == kLane;
+        echo += h.lane == kLane + 1;
+    }
     CHECK(own > 0 && own - echo <= 1 && echo <= own, "who follows plays what is left: %d and %d", own, echo);
 }
 
-}  // namespace
+}   // namespace
 
 int main() {
     testSteps();

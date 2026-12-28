@@ -1,5 +1,5 @@
-// A knob's name away from its page: a taught controller's row, the song's changes, UNDO. The words are the page's own (tests/app/test_knob_words.cpp holds them
-// together).
+// A knob's name away from its page: a taught controller's row, the song's changes, UNDO. The words are the page's own
+// (tests/app/test_knob_words.cpp holds them together).
 #pragma once
 #include "app/Fmt.h"
 #include "app/Learned.h"
@@ -7,7 +7,9 @@
 
 namespace app {
 
-struct KnobWords { Text knob, page; };   // "HOLD", "PUMP"; no lane number
+struct KnobWords {
+    Text knob, page;
+};   // "HOLD", "PUMP"; no lane number
 
 // A knob of an engine, effect or World that is not here now goes by its own row.
 KnobWords knobWords(const Project& pj, const SongKnob& k);
@@ -19,4 +21,4 @@ void untaught(const Project& pj, int cc, int channel, Text& out);
 
 const char* colourLabel(const Project& pj, int i);   // the two sends go by what their slot holds
 
-}  // namespace app
+}   // namespace app

@@ -1,6 +1,5 @@
-// Where the song's page has its paper roll (gfx/pages/Row.cpp): which slot it keeps in sight, and the glide from one to the next. It stands at the slot
-// picked. When the song moves to a slot whose sheet isn't whole on the screen, the roll glides to that one; picking a slot brings it back, until the
-// song moves on.
+// The paper roll on the page SONG (gfx/pages/Row.cpp). It stands at the slot picked, and glides to the song's when that
+// one's sheet isn't whole on the screen.
 #pragma once
 #include <stdint.h>
 
@@ -8,7 +7,8 @@ namespace app {
 
 class SongRoll {
    public:
-    static constexpr int kSheetW = 288, kWide = 896, kMiddle = 304;   // px: a sheet, the window, and where in it a slot kept in sight stands
+    // px: a sheet, the window, and where in it a slot kept in sight stands
+    static constexpr int kSheetW = 288, kWide = 896, kMiddle = 304;
     static constexpr uint32_t kGlideMs = 450;
 
     // px wound on, to keep `slot` in the middle with no gap at either end.
@@ -24,10 +24,16 @@ class SongRoll {
         if (opened || picked != picked_ || n != n_ || (playing < 0 && playing_ >= 0)) sight_ = picked;
         const int aim = woundTo(sight_, n);
         if (playing >= 0 && playing != playing_ && !whole(playing, aim)) sight_ = playing;
-        n_ = n; picked_ = picked; playing_ = playing;
+        n_ = n;
+        picked_ = picked;
+        playing_ = playing;
         const int to = woundTo(sight_, n);
         if (opened) at_ = to_ = to;
-        else if (to != to_) { from_ = at_; to_ = to; since_ = now; }
+        else if (to != to_) {
+            from_ = at_;
+            to_ = to;
+            since_ = now;
+        }
         const uint32_t gone = now - since_;
         if (at_ != to_) {
             const int64_t t = gone < kGlideMs ? (int64_t)gone * 1024 / kGlideMs : 1024;
@@ -44,4 +50,4 @@ class SongRoll {
     uint32_t since_ = 0;
 };
 
-}  // namespace app
+}   // namespace app

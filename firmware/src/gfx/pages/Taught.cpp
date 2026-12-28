@@ -1,4 +1,5 @@
-// TAUGHT: the controllers that have learned a knob (app/Learned.h), a row each. One that is moved comes to its row by itself.
+// TAUGHT: the controllers that have learned a knob (app/Learned.h), a row each. One that is moved comes to its row by
+// itself.
 #include "app/KnobWords.h"
 #include "app/Learned.h"
 #include "gfx/pages/Page.h"
@@ -12,7 +13,10 @@ constexpr uint32_t kWallColour = 0x241a34, kMoonEdge = 0x6a6290;
 constexpr uint32_t kMovesMs = 350;
 constexpr uint32_t kQuiet = 0xb8a890, kTrack = 0x4a4468, kStands = 0xb8b2cc;
 
-struct Turns { Text knob, where; int lane = -1; };   // the knob's name, whose it is, and its lane
+struct Turns {
+    Text knob, where;
+    int lane = -1;
+};   // the knob's name, whose it is, and its lane
 
 Turns turnsWhat(const Project& pj, int ground, const app::KnobRef& r) {
     using app::KnobRef;
@@ -22,11 +26,12 @@ Turns turnsWhat(const Project& pj, int ground, const app::KnobRef& r) {
     if (r.kind == KnobRef::World) t.where.add("WORLD ").ch((char)('A' + r.at)).add(": ");
     t.where.add(w.page.c_str());
     if (app::ofAll(r)) t.where.add(", WHOLE MIX");
-    else if (r.kind != KnobRef::World && r.kind != KnobRef::Master && r.kind != KnobRef::Morph && r.at < kLanes) t.lane = r.at;
+    else if (r.kind != KnobRef::World && r.kind != KnobRef::Master && r.kind != KnobRef::Morph && r.at < kLanes)
+        t.lane = r.at;
     return t;
 }
 
-}  // namespace
+}   // namespace
 
 void drawTaught(Canvas& cv, const Ui& ui) {
     const app::LearnedList& list = ui.controllers();
@@ -42,14 +47,16 @@ void drawTaught(Canvas& cv, const Ui& ui) {
         of.num(n).add(" of ").num(cap::kLearned);
         cv.text(F::kMono400_16, kWidth - kEdge, head, of.c_str(), kQuiet, Align::Right);
     }
-    const int first = n <= kRows ? 0 : clampi(row - kRows / 2, 0, n - kRows);   // the row stays in the middle of a long list
+    // the row stays in the middle of a long list
+    const int first = n <= kRows ? 0 : clampi(row - kRows / 2, 0, n - kRows);
     for (int i = first; i < n && i < first + kRows; ++i) {
         const app::Learned& l = list.at(i);
         const int y = kRowTop + (i - first) * kRowH, ty = y + 6;
         const bool me = i == row;
         const Font& font = me ? F::kMono600_18 : F::kMono400_16;
         app::LearnedSpot spot;
-        const bool here = l.knob.kind == app::KnobRef::Morph || app::knobSpot(const_cast<Project&>(ui.project()), ground, l.knob, spot);
+        const bool here = l.knob.kind == app::KnobRef::Morph ||
+            app::knobSpot(const_cast<Project&>(ui.project()), ground, l.knob, spot);
         const Turns t = turnsWhat(ui.project(), ground, l.knob);
         const uint32_t ink = here ? kInk : kQuiet;
         if (me) {
@@ -63,8 +70,13 @@ void drawTaught(Canvas& cv, const Ui& ui) {
         cv.text(F::kMono400_16, kEdge + 80, ty, ch.c_str(), kCellText);
         cv.fill(kBarX, y + 15, kBarW, 5, kTrack);
         const bool moves = moved.cc == l.cc && moved.channel == l.channel && ui.nowMs() - moved.at < kMovesMs;
-        if (l.last >= 0) cv.fill(kBarX, y + (moves ? 13 : 15), kBarW * l.last / app::kCcTop, moves ? 9 : 5, moves ? kInk : me && t.lane >= 0 ? kPartHex[t.lane] : kStands);
-        if (here && spot.at) {   // where the knob itself stands: apart from the bar's end, it waits for the controller to come by
+        if (l.last >= 0)
+            cv.fill(kBarX, y + (moves ? 13 : 15), kBarW * l.last / app::kCcTop, moves ? 9 : 5,
+                    moves                   ? kInk
+                        : me && t.lane >= 0 ? kPartHex[t.lane]
+                                            : kStands);
+        // where the knob itself stands: apart from the bar's end, it waits for the controller to come by
+        if (here && spot.at) {
             const int cc = app::ccOf(spot, app::spotValue(spot));
             cv.fill(kBarX + (kBarW - 3) * cc / app::kCcTop, y + 9, 3, 17, kInk);
         }
@@ -83,13 +95,17 @@ void drawTaught(Canvas& cv, const Ui& ui) {
     }
     constexpr int kFoot = kRowTop + kRows * kRowH + 14;
     Text foot;
-    if (moved.cc >= 0 && list.find(moved.cc, moved.channel) < 0) app::untaught(ui.project(), moved.cc, moved.channel, foot);
+    if (moved.cc >= 0 && list.find(moved.cc, moved.channel) < 0)
+        app::untaught(ui.project(), moved.cc, moved.channel, foot);
     else if (n) foot.add(GLYPH_RING " + " GLYPH_OK " forgets the row.  Move a controller to find its row");
-    if (foot.n) cv.text(F::kMono400_16, n ? kEdge : kWidth / 2, kFoot, foot.c_str(), kQuiet, n ? Align::Left : Align::Center);
+    if (foot.n)
+        cv.text(F::kMono400_16, n ? kEdge : kWidth / 2, kFoot, foot.c_str(), kQuiet, n ? Align::Left : Align::Center);
     if (!n) {
-        cv.text(F::kMono600_18, kWidth / 2, 200, "On any other page: hold I, turn a knob, then move a controller", kInk, Align::Center);
-        cv.text(F::kMono400_16, kWidth / 2, 234, "From then on it turns that knob, in every song", kQuiet, Align::Center);
+        cv.text(F::kMono600_18, kWidth / 2, 200, "On any other page: hold I, turn a knob, then move a controller", kInk,
+                Align::Center);
+        cv.text(F::kMono400_16, kWidth / 2, 234, "From then on it turns that knob, in every song", kQuiet,
+                Align::Center);
     }
 }
 
-}  // namespace gfx::page
+}   // namespace gfx::page
