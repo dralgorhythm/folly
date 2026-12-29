@@ -59,35 +59,42 @@ int Marks::block(Strip& strip, const float* x, int frames) {
     return m.number;
 }
 
-// Among the last sounds: cut at the two widest gaps between them, so a guitar fills all three bands as a mouth does.
-// The ones before are judged again, as a third kind of sound moves the cuts.
+// Cut at the two widest gaps between them, so a guitar fills all three bands as a mouth does.
+Marks::Cuts Marks::cuts(const float* bright, int n) {
+    float b[kMost], gap[2] = {kSame, kSame};   // the widest first
+    Cuts c;
+    if (n > kMost) n = kMost;
+    for (int i = 0; i < n; ++i) {
+        int at = i;
+        for (; at > 0 && b[at - 1] > bright[i]; --at) b[at] = b[at - 1];
+        b[at] = bright[i];
+    }
+    for (int i = 1; i < n; ++i) {
+        const float g = b[i] - b[i - 1], at = 0.5f * (b[i] + b[i - 1]);
+        if (g > gap[0]) {
+            gap[1] = gap[0], c.at[1] = c.at[0];
+            gap[0] = g, c.at[0] = at;
+        } else if (g > gap[1]) gap[1] = g, c.at[1] = at;
+    }
+    return c;
+}
+
+Strip::Band Marks::Cuts::band(float bright) const {
+    if (at[1] > 0.0f) return (Strip::Band)((bright > at[0]) + (bright > at[1]));
+    if (at[0] > 0.0f) return bright > at[0] ? Strip::High : Strip::Low;
+    return bright < kLowTo ? Strip::Low : bright < kMiddleTo ? Strip::Middle : Strip::High;
+}
+
+// The last ones are judged again with each, as a third kind of sound moves the cuts.
 void Marks::judge(Strip& strip) {
     float b[kKin];
     int n = 0;
     const int kin = strip.marks() < kKin ? strip.marks() : kKin;
-    for (int i = 0; i < kin; ++i) {
-        const float x = strip.mark(i).bright;
-        if (x <= 0.0f) continue;
-        int at = n++;
-        for (; at > 0 && b[at - 1] > x; --at) b[at] = b[at - 1];
-        b[at] = x;
-    }
-    float gap[2] = {kSame, kSame}, cut[2] = {};   // the widest first; a cut of 0: none
-    for (int i = 1; i < n; ++i) {
-        const float g = b[i] - b[i - 1], at = 0.5f * (b[i] + b[i - 1]);
-        if (g > gap[0]) {
-            gap[1] = gap[0], cut[1] = cut[0];
-            gap[0] = g, cut[0] = at;
-        } else if (g > gap[1]) gap[1] = g, cut[1] = at;
-    }
-    for (int i = 0; i < kin; ++i) {
-        Strip::Mark& m = strip.markAt(i);
-        if (m.bright <= 0.0f) continue;
-        const int over = (cut[0] > 0.0f && m.bright > cut[0]) + (cut[1] > 0.0f && m.bright > cut[1]);
-        if (cut[1] > 0.0f) m.band = (uint8_t)over;
-        else if (cut[0] > 0.0f) m.band = over ? Strip::High : Strip::Low;
-        else m.band = m.bright < kLowTo ? Strip::Low : m.bright < kMiddleTo ? Strip::Middle : Strip::High;
-    }
+    for (int i = 0; i < kin; ++i)
+        if (strip.mark(i).bright > 0.0f) b[n++] = strip.mark(i).bright;
+    const Cuts c = cuts(b, n);
+    for (int i = 0; i < kin; ++i)
+        if (Strip::Mark& m = strip.markAt(i); m.bright > 0.0f) m.band = c.band(m.bright);
 }
 
 }   // namespace audio
