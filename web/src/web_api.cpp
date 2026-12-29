@@ -303,6 +303,7 @@ struct WebServices : HostServices {
     int activeVoices(int part) override;
     void quiet() override;
     void previewPreset(int part, int preset) override;
+    void trySound(int part, const Sound& so, const FxSettings& fx) override;
     void previewOver() override;
     void auditionSample(int sample) override;
     void auditionSlice(int sample, int slice) override;
@@ -657,6 +658,10 @@ const HitRing* WebServices::hitRing() { return W->inst->hitRing(); }
 void WebServices::slotOn(int slot, bool on) { W->inst->slotOn(slot, on); }
 void WebServices::insertOn(int lane, bool on) { W->inst->insertOn(lane, on); }
 void WebServices::stopAllSound() { W->inst->stopAllSound(); }
+
+void WebServices::trySound(int part, const Sound& so, const FxSettings& fx) {
+    if (W->heardNext.sample < 0) W->inst->trySound(part, so, fx);
+}
 
 void WebServices::previewOver() {
     W->previewBankCount = 0;

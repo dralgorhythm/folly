@@ -8346,6 +8346,55 @@ static void testTypeOnExcite() {
                     ok(same(before, *r.pj), "and UNDO goes all the way home: " + at);
                 }
     }
+    {   // VARY: the lane's own sound, or the preset on trial, is tried and then kept
+        Rig r;
+        open(r, core::unit::Prism);
+        const Project before = *r.pj;
+        const auto varies = [&](int clicks) {
+            r.ui->keyDown(Key::Spare);
+            ok(r.label(7) == "VARY", "behind LENGTH: " + r.label(7));
+            r.turn(7, clicks);
+            pass(r, 300);
+            r.ui->keyUp(Key::Spare);
+        };
+        r.key(Key::PartK);
+        varies(7);
+        ok(r.sv.tries && memcmp(&r.sv.tried, &before.sounds[kLane], sizeof(Sound)) && same(before, *r.pj),
+           "it is heard, and the song is as it was");
+        const Sound first = r.sv.tried;
+        varies(-40);
+        ok(same(before, *r.pj) && r.sv.previewsOver == 1, "at 0 the lane plays its own again");
+        varies(7);
+        ok(memcmp(&first, &r.sv.tried, sizeof first), "and the next turn goes another way");
+        r.home();
+        pass(r, 100);
+        ok(same(before, *r.pj) && r.sv.previewsOver == 2 && has(r.toast(), "NOT KEPT"),
+           "left without a word it is gone: " + r.toast());
+        r.key(Key::PartK);
+        varies(7);
+        r.key(Key::Ok);
+        pass(r, 100);
+        ok(!memcmp(&r.sv.tried, &r.pj->sounds[kLane], sizeof(Sound)), "three bars keeps what was heard: " + r.toast());
+        ok(r.sv.previewsOver == 3, "and the lane plays it itself");
+        r.key(Key::SongK);
+        pass(r, 100);
+        ok(same(before, *r.pj), "one UNDO");
+        r.home();
+        r.key(Key::PartK);
+        r.turn(4, 2);
+        pass(r, 300);
+        varies(7);
+        ok(r.ui->trying() == kLane && r.sv.tried.preset == r.ui->browseItem(r.ui->browseIdx()),
+           "with a preset on trial, that one varies");
+        r.key(Key::Ok);
+        pass(r, 100);
+        ok(!memcmp(r.sv.tried.params, r.pj->sounds[kLane].params, sizeof first.params) &&
+               r.pj->sounds[kLane].preset == r.sv.tried.preset,
+           "and is kept as it was heard: " + r.toast());
+        r.key(Key::SongK);
+        pass(r, 100);
+        ok(same(before, *r.pj), "one UNDO again");
+    }
     {
         Rig r;
         open(r, core::unit::Prism);

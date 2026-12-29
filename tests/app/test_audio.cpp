@@ -1383,6 +1383,33 @@ static void testTrial(SampleLib* lib) {
         t.run(20000);
         ok(t.inst->activeVoices(0) == 0, "and nothing is left on");
     }
+    {   // the same sound a little changed (VARY): a held note goes on, where another sound starts it again
+        using namespace engines::prism;
+        const auto dips = [&](bool another) {
+            InstRig t(lib);
+            rig(t, 127);
+            Sound& s = t.pj->sounds[0];
+            s.params[ATTACK] = 150;
+            auto a = laneEd(*t.pj, 0, 0);
+            a.n = 64;
+            for (int i = 1; i < 64; ++i) a.st[i].ov = 0;
+            play(t);
+            t.run(300);
+            Sound v = s;
+            v.params[CUTOFF] = (int16_t)(v.params[CUTOFF] - 100);
+            if (another) v.preset = (int16_t)(v.preset + 1);
+            const size_t at = t.L.size();
+            t.inst->trySound(0, v, t.pj->fx);
+            t.run(200);
+            const auto loud = [&](size_t from) {
+                float sum = 0;
+                for (size_t i = from; i < from + 600; ++i) sum += t.L[i] * t.L[i];
+                return sum;
+            };
+            return loud(at) < 0.25f * loud(at - 600);
+        };
+        ok(!dips(false) && dips(true), "a sound varied under a held note");
+    }
     {
         const auto first = [&](bool playing, bool hits) {
             InstRig r(lib);
