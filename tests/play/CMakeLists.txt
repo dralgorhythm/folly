@@ -120,7 +120,7 @@ else()
     add_executable(rec_page_test test_rec_page.cpp ${FW}/audio/KeepLast.cpp ${_sound_srcs})   # REC's page over a real recorder: what comes in, the dot, a take, every knob, STOP
     target_link_libraries(rec_page_test PRIVATE play_checked fw_dsp)
     add_test(NAME rec_page COMMAND rec_page_test)
-    add_executable(long_play_test test_long_play.cpp ${_sound_srcs})
+    add_executable(long_play_test test_long_play.cpp ${FW}/audio/KeepLast.cpp ${FW}/audio/Hearing.cpp ${_sound_srcs})
     target_link_libraries(long_play_test PRIVATE play_checked fw_dsp)
     add_test(NAME long_play COMMAND long_play_test)
     # another song landing in the middle of a picture or a turn, on every page (#1576)
