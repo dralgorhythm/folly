@@ -2480,7 +2480,10 @@ void Instrument::render(float* left, float* right, int frames) {
     if (leaving_) keepLast(frames);
     renderSamplers(frames);
     tapped_ = false;
-    if (heard >= 0 && useFx) tapLane(heard, frames);
+    if (heard >= 0 && useFx) {
+        tapLane(heard, frames);
+        if (take_) take_->inMix(left, right, frames, barNow(frames), fader(heard));
+    }
     if (cyclesFn_) sec_.sampler += (uint32_t)(cyclesFn_() - cSmp);
     const uint32_t cFx = cyclesFn_ ? cyclesFn_() : 0;
     if (useFx) {
