@@ -111,7 +111,7 @@ A card's build has `-DDBOY_BOARD_SESSION=ON -DDBOY_SEQ_CYCLES=ON`; a normal buil
 say. The build plays that table of `board/Session.cpp` by itself: for each run it builds the scene, plays it and appends a block to `NEMDIAG.TXT`.
 `board/SessionParts.h` plays songs, chords and moves (a `part` line each), `board/SessionViews.h` the pages, still and with a knob turning (a `view`
 line each). While a run plays, the file names the next one, so after a hang a power cycle logs it and moves on; only a run by hand comes back. The
-runs that save songs play in `_HANDS`, so the player's songs stay as they are.
+runs that save songs play in `_HANDS`, and all of K25 in `_LIVE`, so the player's songs stay as they are.
 
 **To compare builds,** put up to six of one commit on a card: the first in the root, the others in `_next/` as `Drumboy_Pro_Fw_K21B.bin` (built with
 `-DDBOY_CARD_BUILD=B`, to E). Each installs the next at its end; if the screen asks for a power cycle there, the bootloader did not see the file. A

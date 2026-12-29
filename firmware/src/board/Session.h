@@ -18,6 +18,7 @@
 namespace board {
 
 constexpr const char* kHandsHome = "_HANDS";   // at most ten letters, for a song's path
+constexpr const char* kLiveHome = "_LIVE";   // K25: songs with an engine no release has yet
 constexpr bool kBoardSessions = DBOY_BOARD_SESSION;
 // "A" to "E" on a card that compares builds: the later ones wait in _next
 constexpr const char* kCardBuild = DBOY_CARD_BUILD;
@@ -111,7 +112,7 @@ bool sessionMemoryTest();
 // Call after the card is mounted. nullptr: no session, or it is done (`done`). May not return: a run that needs another
 // clock restarts the board.
 const SessionRun* sessionBegin(int& index, int& count, bool& done);
-// call once the card is mounted, before anything reads it: a run at random keeps its songs in kHandsHome
+// call once the card is mounted, before anything reads it: a run that saves songs keeps them in a folder of its own
 void sessionHome();
 bool sessionActive();   // running or done (after sessionBegin)
 // the only writer of NEMDIAG.TXT: a session appends; otherwise it replaces the file, if there is one. False: not all
