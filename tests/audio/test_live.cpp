@@ -247,6 +247,53 @@ void sounds() {
     ok(!s.alive && s.loud(at + 3 * kBeat + 400, 4000) < -100, "and the noise that began after it isn't in it");
 }
 
+// A last sound held for long, or bent while it is held: the head still stops where the sound does
+void held() {
+    const auto from = [](uint32_t t) { return t < 20000 ? 0.0f : tone(t); };
+    const float usual = 0.3f * 6.2832f * 220 / kRate;
+    {
+        Rig r(20 * kRate, {{live::WHEN, live::HIT1}});
+        r.plugged = from;
+        r.run(kBar);
+        r.hit();
+        const long at = r.now();
+        r.run(15 * kRate);
+        ok(r.alive && r.loud(r.now() - 8000, 8000) > -20, "held for 15 seconds, it still sounds");
+        ok(r.jump(at) < 2 * usual, "without a step: " + std::to_string(r.jump(at)));
+    }
+    for (const float up : {0.25f, 1.0f}) {
+        Rig r(20 * kRate, {{live::WHEN, live::HIT1}});
+        r.plugged = from;
+        r.run(20000 + kBeat);
+        r.hit();
+        const long at = r.now();
+        r.run(3200);
+        for (int i = 1; i <= 20; ++i) r.mod.bend = up * (float)i / 20, r.run(160);
+        r.run(4 * kRate);
+        ok(r.jump(at) < 5 * usual, "bent up, it meets the input softly: " + std::to_string(r.jump(at)));
+    }
+    Rig r(20 * kRate, {{live::WHEN, live::HIT1 + 1}});
+    r.plugged = [](uint32_t t) { return t / kBeat == 2 ? tone(t) : t / kBeat == 3 ? 0.4f * noise() : 0.0f; };
+    r.run(6 * kBeat);
+    r.hit();
+    const long at = r.now();
+    r.run(1600);
+    r.mod.bend = 1.0f;
+    r.run(kBeat + 4000);
+    ok(r.jump(at) < 5 * usual, "bent up, nothing of the next sound is in it: " + std::to_string(r.jump(at)));
+    // 40 BPM, two octaves up, backwards: as far as a head ever goes
+    Rig s(20 * kRate, {{live::WHEN, live::BAR}, {live::REVERSE, 1}, {live::TUNE, 240}});
+    s.plugged = tone;
+    s.mod.bar = 6.0f * kRate;
+    s.run(18 * kRate);
+    s.hit();
+    const long b = s.now();
+    s.run(12 * kRate);
+    double soft = 0;
+    for (long i = b + 2000; i + 4000 < s.now(); i += 4000) soft = std::min(soft, s.loud(i, 4000));
+    ok(soft > -20, "a slow bar backwards has no hole: " + std::to_string(soft));
+}
+
 void smooth() {
     // struck again, turned, tuned, slid and let go: never a step that the sound itself doesn't have
     Rig r(5 * kBar);
@@ -350,6 +397,7 @@ int main() {
     times();
     tuned();
     sounds();
+    held();
     smooth();
     opened();
     anything();
