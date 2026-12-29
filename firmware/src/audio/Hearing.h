@@ -10,7 +10,7 @@ namespace audio {
 
 class Hearing {
    public:
-    enum Source : uint8_t { Nothing, Line };
+    enum Source : uint8_t { Nothing, Line, Lane };
     enum Channel : uint8_t { Both, Left, Right };   // as Recorder's
 
     // Main loop, with the audio held
@@ -23,8 +23,8 @@ class Hearing {
     bool on() const { return source_ != Nothing; }
 
     // Audio interrupt, while on(), after the line input had the block. `late`: samples from a bar line to its sound
-    // in the input.
-    void block(const LineIn& line, int frames, const BarNow& now, int late);
+    // in the input. `lane`: AudioRenderer::heardLane(), which is never late.
+    void block(const LineIn& line, const float* lane, int frames, const BarNow& now, int late);
 
     Strip strip;
     Marks marks;

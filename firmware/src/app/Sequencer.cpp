@@ -2308,7 +2308,7 @@ void Sequencer::worldTap(void* ctx, int s, const WorldSlots::Placed& p, uint8_t 
     q.tapHit(s, p.gi, p.ps, p.h, p.at, nowMs, side);
 }
 
-DBOY_COLD void Sequencer::found(double sample, int vel, int number, int channel) {
+DBOY_COLD void Sequencer::found(double sample, int vel, int number, int channel, int source) {
     if (!running_ || tp_.gstep < 0) return;
     uint32_t g = (uint32_t)tp_.gstep;
     while (g && ticks_.sampleOfStep(g) > sample) --g;
@@ -2316,8 +2316,12 @@ DBOY_COLD void Sequencer::found(double sample, int vel, int number, int channel)
     const double sub = (sample - a) * cap::kTicksPerStep / len + 0.5;   // the nearest: a player is never exact
     if (sub < 0.0) return;   // before PLAY
     const core::Tick t = core::tickOf(g, 0) + (core::Tick)sub;
+    // as a hit of the World that plays the heard lane, or two could feed each other for good
+    const int lane =
+        source < 0 || source >= kLanes ? -1 : echoes(ground(), source, [&](int l) { return tp_.seat[l] != 0; });
+    const uint8_t from = lane >= 0 && tp_.seat[lane] ? (uint8_t)(tp_.seat[lane] - 1) : WorldSlots::kFromSteps;
     for (uint32_t on = finds_; on; on &= on - 1)
-        worlds_.hear(true, __builtin_ctz(on), t, vel, number, 0, WorldSlots::kFromSteps, 0, channel);
+        worlds_.hear(true, __builtin_ctz(on), t, vel, number, 0, from, 0, channel);
 }
 
 DBOY_COLD bool Sequencer::songPlace(core::Tick& tick, float& part) const {
