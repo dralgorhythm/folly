@@ -1,6 +1,6 @@
 # The lane effect SHORTWAVE
 
-**Waits for:** a card
+**Waits for:** #2400, then a card
 
 **Check:** The card's session times it on one lane and on three, and its page.
 
