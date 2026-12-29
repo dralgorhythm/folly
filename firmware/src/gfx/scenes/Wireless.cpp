@@ -10,7 +10,8 @@ constexpr int kTop = 104, kWindowX = 265, kPanes = 55, kPost = 17, kWindowY = 32
               kDialEnd = 212, kDialY = 112, kKnobX = 88, kKnobY = 121, kLowest = 43, kHighest = 71;
 constexpr Figure kSits = {1, 1, 50, 77};
 constexpr Figure kTail = {19, 102, 14, 14};   // Milo's: lying, halfway, up
-constexpr int kSitsX = 35, kSitsY = 72, kEach = 51, kTailX = 280, kTailY = 101, kTailEach = 33;
+constexpr int kSitsX = 35, kSitsY = 72, kEach = 51, kTailX = 275, kTailY = 101, kTailEach = 33, kMiloX = 265,
+              kMiloWide = 15, kMiloY = 80;
 // the low voices' fat and tall; x and half width in tenths
 constexpr struct {
     int16_t x;
@@ -134,6 +135,8 @@ void rain(Canvas& cv, float much, uint32_t ms) {
     constexpr int kMost = 56, kFalls = 84, kRuns = 6;
     const float s = (float)(ms % 3600000u) * 0.001f;
     const int tall = kSill - kWindowY;
+    // Milo is painted before it
+    const auto ends = [&](int x) { return x >= kMiloX && x < kMiloX + kMiloWide ? kMiloY - kWindowY : tall; };
     // it falls out of a cloud, which stays over the mast
     constexpr struct {
         uint8_t x, w, hangs;
@@ -143,14 +146,16 @@ void rain(Canvas& cv, float much, uint32_t ms) {
     for (int i = 0; i < nearest(much * (float)kMost); ++i) {
         const int x = (i * 37 + i * i * 5) % (kPanes - 1), y = (i * 47 + (int)(s * (float)(70 + i * 31 % 50))) % kFalls,
                   long_ = 4 + i % 3 + (int)(4.0f * much);
-        if (y >= tall || (x >= kPost && x < kPost + 3)) continue;
-        art(cv, kWindowX + x, kWindowY + y, kWindowX + x + 1, kWindowY + (y + long_ < tall ? y + long_ : tall),
+        const int end = ends(kWindowX + x);
+        if (y >= end || (x >= kPost && x < kPost + 3)) continue;
+        art(cv, kWindowX + x, kWindowY + y, kWindowX + x + 1, kWindowY + (y + long_ < end ? y + long_ : end),
             i % 3 ? kDrop : kSteel);
     }
     const int runs = (int)((much - 0.5f) * 14.0f);   // down the glass
     for (int i = 0; i < runs && i < kRuns; ++i) {
         const int x = kWindowX + (i * 23 + 7) % (kPanes - 3),
                   y = kWindowY + (i * 41 + (int)(s * (float)(9 + i % 5 * 3))) % (tall - 4);
+        if (y + 3 > kWindowY + ends(x)) continue;
         art(cv, x, y - 7 > kWindowY ? y - 7 : kWindowY, x + 1, y, kShade);
         art(cv, x, y, x + 1, y + 3, kSteel);
     }

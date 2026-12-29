@@ -14,7 +14,7 @@ PAL = [0x0c0c1e, 0x16142e, 0x241a36, 0x3a2440, 0x5a3040, 0x1c1020, 0x3a1c28, 0x6
 WIN, SET, TOP = (262, 32, 320, 112), (78, 246), 104
 POOL = 142, 86, 98, 54   # its middle and its half width and height
 ROOFS = [0, 0, 3, 3, 3, 9, 9, 9, 9, 5, 5, 12, 12, 12, 12, 4, 4, 4, 7, 7, 7, 7, 2, 2, 2, 2, 8, 8, 8, 3, 3, 3, 3, 10, 10, 10, 10, 6, 6, 6, 1, 1, 1, 8, 8, 8, 8, 3, 3, 3, 3, 5, 5, 5, 5, 2, 2, 2]
-MILO = 262, 79
+MILO = 257, 79
 def part(cat, tail):  # him without his tail, or that by itself
     whole = cat.small(); it = np.zeros_like(whole, bool); it[22:, 18:] = True; it &= whole == cat.names.index('sheen')
     cat.small = lambda: np.where(it == tail, whole, 0); return cat
@@ -31,8 +31,8 @@ def desk():
     for y in range(60, y1 - 8, 8): r(int(mast - half(y)), y, int(mast + half(y) + 1), y + 1, K0)
     for y in range(56, y1 - 6): [r(int(mast + s * half(y)), y, int(mast + s * half(y)) + 1, y + 1, K0) for s in (-1, 1)]
     r(x0 - 3, y0 - 3, x1, y0, K4); r(x0 - 3, y0 - 3, x0, y1 + 3, K4); r(x0 + 18, y0, x0 + 20, y1, K2); r(x0 - 6, y1, x1, y1 + 4, W1); r(x0 - 6, y1, x1, y1 + 1, W3)
-    pets.stamp(p, part(pets.cat_back('milo', 1), False), *MILO, dict(ink=K2, sheen=S0, white=S1, grey=S1, nose=W3))
-    x, y = MILO; him = p.a[y:y + 36, x:x + 32]; him[:, 1:][(him[:, 1:] == K2) & (him[:, :-1] != K2) & (him[:, :-1] != S0) & (pets.cat_back('milo', 1).small()[:, 1:] > 0)] = W2  # lit from the set
+    pets.stamp(p, part(pets.cat_back('milo', 1), False), *MILO, dict(ink=K0, sheen=S0, white=S1, grey=S1, nose=W3))
+    x, y = MILO; him = p.a[y:y + 36, x:x + 32]; him[:, 1:][(him[:, 1:] == K0) & (him[:, :-1] != K0) & (him[:, :-1] != S0) & (pets.cat_back('milo', 1).small()[:, 1:] > 0)] = W3  # lit from the set
     # the desk, lit from the set
     r(0, 132, W, H, W1); p.m((((xx - 160) / 110.) ** 2 + ((yy - 132) / 14.) ** 2 <= 1) & (yy >= 132), W2); r(0, 132, W, 133, W3); r(0, 150, W, 151, W0); r(0, 164, W, 165, W0)
     a, b = SET; r(a - 8, 132, b + 12, 135, W0); r(a - 6, TOP + 4, b + 8, 132, W2); r(a - 5, TOP + 4, b + 7, TOP + 5, W4); r(a - 6, 129, b + 8, 132, W1); r(a - 4, TOP, b + 6, TOP + 3, S1); r(a - 4, TOP + 3, b + 6, TOP + 4, S0)
