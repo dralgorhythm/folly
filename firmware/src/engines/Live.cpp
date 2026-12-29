@@ -520,8 +520,8 @@ const ParamDef kDefs[kParams] = {
 };
 int16_t asKnob(const int16_t* v, int i) { return dsp::held(kDefs[i], v[i]); }
 constexpr PageDef kPages[] = {
-    {"LIVE", Group::Excite, {PLAYS, WHEN, REVERSE, kNoParam, kNoParam, kNoParam, kNoParam, kNoParam}},
-    {"BODY", Group::Body, {TUNE, kNoParam, kNoParam, kNoParam, ATTACK, DECAY, SUSTAIN, RELEASE}},
+    {"LIVE", Group::Excite, {PLAYS, WHEN, REVERSE, TUNE, ATTACK, DECAY, SUSTAIN, RELEASE}},
+    {"LIVE", Group::Body, {PLAYS, WHEN, REVERSE, TUNE, ATTACK, DECAY, SUSTAIN, RELEASE}},   // one page, both keys
 };
 
 }   // namespace

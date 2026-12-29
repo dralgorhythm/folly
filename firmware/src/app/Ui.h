@@ -469,6 +469,9 @@ class Ui : public Panel, public ViewSource, private SongHost {
     uint16_t table_[kTableSlots] = {};
     mutable SongRoll roll_;
     gfx::MoveClock moves_;
+    mutable gfx::Bench bench_;
+    bool onBench() const;   // the page shows what Folly hears
+    void benchNow(gfx::LiveIn& live, const TransportView& tp) const;
     uint32_t mixHitAt_ = 0;
     void movesTick(uint32_t now);
     void moverTick(uint32_t now);

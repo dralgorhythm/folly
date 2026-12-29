@@ -106,6 +106,9 @@ else()
     add_executable(world_pages_test test_world_pages.cpp)   # every World's picture, from a song's slot and over minutes of playing (#1845, #1847)
     target_link_libraries(world_pages_test PRIVATE play_checked)
     add_test(NAME world_pages COMMAND world_pages_test)
+    add_executable(live_page_test test_live_page.cpp ${FW}/audio/Strip.cpp ${FW}/audio/Marks.cpp)   # LIVE's page over what Folly hears: every knob, a take of mouth sounds, STOP
+    target_link_libraries(live_page_test PRIVATE play_checked)
+    add_test(NAME live_page COMMAND live_page_test)
     # the whole instrument played at random with the same checks on, sound engine, effects, MIDI, recorder, EXPORT and card with it; tools/long_play.sh plays it for hours
     get_target_property(_sound_srcs audio_test SOURCES)
     list(FILTER _sound_srcs INCLUDE REGEX "firmware/src/(audio|fx)/")

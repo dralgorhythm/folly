@@ -398,6 +398,7 @@ class BoardServices : public app::Services {
     float cpuLoad() override { return instrument.cpuLoad(); }
     int degradeLevel() override { return instrument.degradeLevel(); }
     const app::HitRing* hitRing() override { return instrument.hitRing(); }
+    const audio::Strip* strip() override { return hearing.on() ? &hearing.strip : nullptr; }
     bool worldView(int slot, worlds::SlotView& out) override { return instrument.worldView(slot, out); }
     float laneLevel(int lane) override { return instrument.laneLevel(lane); }
     const int16_t* laneScope(int lane, int& head) override { return instrument.laneScope(lane, head); }

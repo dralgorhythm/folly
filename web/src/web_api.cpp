@@ -294,6 +294,7 @@ struct WebServices : HostServices {
     uint8_t slotsResting(int lane) override;
     // HostServices only notes these for the tests: a call missing here does nothing on the page.
     const HitRing* hitRing() override;   // what PRINT keeps
+    const audio::Strip* strip() override { return hearing.on() ? &hearing.strip : nullptr; }
     void slotOn(int slot, bool on) override;
     void insertOn(int lane, bool on) override;
     void stopAllSound() override;

@@ -7,6 +7,7 @@
 #include "app/Cell.h"
 #include "app/LaneTrack.h"
 #include "app/Model.h"
+#include "gfx/Bench.h"
 #include "gfx/Moments.h"
 #include "gfx/Moves.h"
 
@@ -100,6 +101,7 @@ struct UiFrameState {
     bool sounding = false;   // the selected lane has a voice sounding, or was just struck
     bool plays = false;   // the transport runs, or a hit by hand plays out
     const audio::WaveBanks* banks = nullptr;
+    gfx::LiveIn heard;   // LIVE's page only
     LaneTrack track[cap::kLanes];   // HOME only
     uint8_t glow[cap::kLanes] = {};   // 255 on a hard hit, then down in kGlowSteps
     uint8_t energy = 1;   // stopped, the resting level

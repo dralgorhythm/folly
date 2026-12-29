@@ -42,6 +42,7 @@ class Strip {
     // In the audio interrupt, or frozen.
     const int16_t* ring() const { return ring_; }
     uint32_t size() const { return size_; }
+    uint32_t rate() const { return rate_; }
     uint32_t end() const { return end_; }   // the place of the next sample
     uint32_t held() const { return end_ - start_ < size_ ? end_ - start_ : size_; }
     bool holds(uint32_t at) const { return end_ - at - 1 < held(); }
