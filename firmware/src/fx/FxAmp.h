@@ -27,6 +27,11 @@ struct AmpSettings {
 
 class FxAmp {
    public:
+    // What a lane's AMP has learned of its level (fx/lane/Amp.cpp). Here because its own state is cleared whenever it
+    // goes out, and it must come back as loud as it was: reset() forgets it, begin() doesn't
+    struct Ear {
+        float trim = 1.0f, inE = 0.0f, outE = 0.0f;
+    } ear;
     void prepare(float sampleRate);
     void set(const AmpSettings& s);
     bool running() const;
