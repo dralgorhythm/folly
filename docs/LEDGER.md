@@ -133,7 +133,7 @@ Aim for about 60 tiles while playing and no idle animation. When a change beats 
 | WORLD tombola | 42 | the beads, the arrow and the struck wall |
 | WORLD traffic | 91 | fourteen cars glide, each with a smear behind it |
 | WORLD owls | 79 | the owls sing in turn; the worst is a turn changing hands |
-| WORLD pawnshop | 90 | two bars bought, four of interest; the worst is the bar line, when a thing goes on each shelf |
+| WORLD pawnshop | 89 | two bars bought, four of interest; the worst is the bar line, when a thing goes on each shelf |
 | WORLD owls wait | 95 | the same while a hand turns WAIT |
 | WORLD switchyard | 139 | the trams roll out; the worst is the bar line |
 
@@ -219,8 +219,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | world.sandpile.release | 1538 | its worst tick: the avalanche and its nine hits |
 | world.owls | 419 | Parliament over a lane that hits every 16th: the mean |
 | world.owls.worst | 6385 | that run's dearest tick: what each owl will say |
-| world.pawnshop | 606 | nine things that owe the most, over a lane that hits every 16th: the mean |
-| world.pawnshop.worst | 1953 | that run's dearest tick |
+| world.pawnshop | 641 | nine things that owe the most, over a lane that hits every 16th: the mean |
+| world.pawnshop.worst | 2046 | that run's dearest tick |
 | world.loom | 452 | satin 8, Mischief 64: the mean |
 | world.loom.pick | 1578 | that run's worst tick |
 | world.constellation | 226 | Zodiac: the mean |

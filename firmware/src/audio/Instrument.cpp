@@ -728,7 +728,7 @@ DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
         movers_.hit(part, (uint8_t)vel, 0);
         movers_.begin(part, *sampler_[part].noteMove(sh));
         starts_ |= 1u << part;
-        if (seq_) seq_->handHeard(part, vel);
+        if (seq_) seq_->handHeard(part, vel, pitch);
         m = MidiHeld{true, (uint8_t)ch, (uint8_t)note, (uint8_t)part, false, sh, 0};
         if (!sm) keepKey(m, vel, pitch);
         return;
@@ -749,7 +749,7 @@ DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
     }
     movers_.struck(part, (uint8_t)vel);
     movers_.hit(part, (uint8_t)vel, 0);
-    if (seq_) seq_->handHeard(part, vel);
+    if (seq_) seq_->handHeard(part, vel, pitch);
     m = MidiHeld{true, (uint8_t)ch, (uint8_t)note, (uint8_t)part, true, k, notes_[part][k].gen};
     keepKey(m, vel, pitch);
 }
@@ -782,7 +782,7 @@ DBOY_COLD void Instrument::keyOut(int lane, int ch, int note, int vel, int pitch
     n.vel01 = (float)vel / 127.0f;
     *m = MidiHeld{true, (uint8_t)ch, (uint8_t)note, (uint8_t)lane, false, sendOn(n, true), 0};
     m->sent = true;
-    if (seq_) seq_->handHeard(lane, vel);
+    if (seq_) seq_->handHeard(lane, vel, pitch);
     keepKey(*m, vel, pitch);
 }
 
