@@ -7,6 +7,7 @@
 #include "app/Spread.h"
 #include "app/Toasts.h"
 #include "engines/ColourParams.h"
+#include "engines/Live.h"
 #include "engines/Registry.h"
 
 namespace app {
@@ -125,6 +126,15 @@ bool RecordMode::key(Key k) {
     }
 }
 
+// A lane that plays what comes in as it comes in
+static bool letsHear(const Project& pj, const Transport& tp) {
+    for (int l = 0; l < cap::kLanes; ++l)
+        if ((tp.staysOpen & ~tp.shut) >> l & 1 && pj.sounds[l].params[engines::live::WHEN] == engines::live::NOW &&
+            !laneMuted(pj, tp, l))
+            return true;
+    return false;
+}
+
 bool RecordMode::pace(Toast& say) {
     RecordSession& rec = p_.recSession();
     const Transport& tp = p_.transport();
@@ -133,6 +143,11 @@ bool RecordMode::pace(Toast& say) {
     if (RecSettings& s = rec.settings(); s.source != REC_FOLLY && state != REC_TAKING && state != REC_ARMED &&
         s.source != (hears ? REC_LANE : REC_LINE)) {   // another song
         s.source = hears ? REC_LANE : REC_LINE;
+        if (p_.ps.mode == Mode::Record) rec.listen(true);
+    }
+    if (const bool open = p_.ps.mode == Mode::Record && !hears && letsHear(p_.project(), tp);
+        open != (rec.settings().laneOpen != 0)) {
+        rec.settings().laneOpen = open;
         if (p_.ps.mode == Mode::Record) rec.listen(true);
     }
     if (rec.status().state != REC_TAKING) {

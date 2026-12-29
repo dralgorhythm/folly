@@ -182,7 +182,7 @@ struct PlayServices : HostServices {
     bool recStart(const RecSettings& s) override {
         audio::Recorder::Config c;
         c.source = s.source;
-        c.channel = s.channel;
+        c.channel = (uint8_t)inst->lineSide();
         c.autoCapture = s.autoCapture != 0;
         c.threshold = powf(10.0f, s.thresholdDb / 20.0f);
         c.stopSeconds = kRecStops[s.stop < kRecStopChoices ? s.stop : 0];
