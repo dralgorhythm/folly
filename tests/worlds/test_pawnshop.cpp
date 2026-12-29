@@ -347,7 +347,8 @@ void testNamesEnd() {
         How h;
         h.kept = kept;
         h.bars = 96;
-        CHECK(run(kPreset[kShortNotice].knobs, kTakes[1], h).dead == 0, "%d kept: a sound that is gone was played", kept);
+        CHECK(run(kPreset[kShortNotice].knobs, kTakes[1], h).dead == 0, "%d kept: a sound that is gone was played",
+              kept);
     }
     Slot s;
     start(s, &pawnshop::kDesc, 1, kPreset[kShortNotice].knobs);

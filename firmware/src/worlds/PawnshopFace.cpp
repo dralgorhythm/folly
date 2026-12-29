@@ -135,7 +135,7 @@ void flame(gfx::Canvas& c, int x, int y, uint32_t col) {
     constexpr int kTall = sizeof(kHalf);
     for (int i = 0; i < kTall; ++i) block(c, x - kHalf[i], y - 2 - kTall + i, 2 * kHalf[i] + 1, 1, col);
     block(c, x, y - 4, 1, 2, kLampEdge);
-    block(c, x - 3, y - 2, 7, 2, kShade);
+    block(c, x - 2, y - 2, 5, 2, kShade);
 }
 
 void shutter(gfx::Canvas& c, int down) {   // art pixels. Its slats stay where they are: only the foot costs tiles
