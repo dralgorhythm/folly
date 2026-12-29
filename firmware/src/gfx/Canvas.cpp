@@ -121,7 +121,7 @@ DBOY_COLD Canvas::Canvas(uint8_t* arena, size_t size) {
 }
 
 void Canvas::begin(uint32_t background) {
-    len_ = under_ = 0;
+    len_ = under_ = marked_ = 0;
     overflow_ = false;
     cuts_ = 0;
     bg_ = rgb565(background);
@@ -587,8 +587,16 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
     else
         for (int r = 0; r < rows; ++r) lay(strip + r * kWidth + x0, x1 - x0, bg_);
     int cx0 = x0, cy0 = 0, cx1 = x1, cy1 = kHeight;
-    size_t pos = 0;
+    const bool marked = marked_ == len_;
+    const uint32_t bands = bandsOf(y0, y1);
+    size_t pos = 0, part = ~(size_t)0;
     while (pos < len_) {
+        if (marked && pos / kPart != part) {
+            const size_t end = (len_ - 1) / kPart;
+            for (part = pos / kPart; !(parts_[part].bands & bands); ++part)
+                if (part == end) return;
+            pos = (size_t)parts_[part].first * 8;
+        }
         const Cmd& c = *reinterpret_cast<const Cmd*>(arena_ + pos);
         if (c.size == 0) break;   // never loop forever
         pos += c.size;
@@ -992,10 +1000,17 @@ void Canvas::signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int til
             }
         }
     };
-    size_t pos = 0;
+    marked_ = len_ <= sizeof parts_ / sizeof *parts_ * kPart ? len_ : 0;
+    size_t pos = 0, part = 0;   // the next part to note
     while (pos < len_) {
         const Cmd& c = *reinterpret_cast<const Cmd*>(arena_ + pos);
         if (c.size == 0) break;
+        if (marked_) {
+            for (; part <= pos / kPart; ++part) parts_[part] = {0, (uint16_t)(pos / 8)};
+            const int top = imax(0, c.y - 4), bot = imin(kHeight, c.y + c.h + 4);
+            if (c.op == Op::Clip) parts_[part - 1].bands = ~0u;
+            else if (top < bot) parts_[part - 1].bands |= bandsOf(top, bot);
+        }
         pos += c.size;
         if (c.op == Op::Nop) continue;
         if (c.op == Op::Clip) {   // as raster()
@@ -1064,6 +1079,7 @@ void Canvas::signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int til
                                   imin(yb, (ty + 1) * tileH)));
             }
     }
+    for (; marked_ && part <= (marked_ - 1) / kPart; ++part) parts_[part] = {0, 0};   // the last command's own
 }
 
 }   // namespace gfx
