@@ -206,7 +206,7 @@ int Recorder::comeIn(const BarNow& now) {
 }
 
 // Plays the take round and round from the line where it began
-void Recorder::goRound(float* left, float* right, int from, int frames, const BarNow& now) {
+void Recorder::goRound(float* left, float* right, int from, int frames, const BarNow& now, float gain) {
     if (turned_) {   // fromTheTop() turned it: go on from the same place
         if (playAt_ < used_ || now.playing) playAt_ = playAt_ < turned_ ? playAt_ + used_ - turned_ : playAt_ - turned_;
         firstBar_ = 0;
@@ -216,7 +216,7 @@ void Recorder::goRound(float* left, float* right, int from, int frames, const Ba
     }
     const bool instead = c_.source == Output && now.playing, aside = turning_;
     const int line = now.playing && now.at >= from && (now.bar - firstBar_) % c_.bars == 0 ? now.at : -1;
-    const float gain = (c_.source == Lane ? laneGain_ : 1.0f) * (1.0f / 32767.0f);
+    gain *= 1.0f / 32767.0f;
     uint32_t at = playAt_;
     if (!now.playing && at < used_) {
         at = used_;
@@ -247,10 +247,18 @@ void Recorder::goRound(float* left, float* right, int from, int frames, const Ba
     playAt_ = at;
 }
 
+void Recorder::inMix(float* left, float* right, int frames, const BarNow& now, float gain) {
+    if (c_.source != Lane || state_ != Done || !c_.bars) return;
+    if (now.at >= 0) songBar_ = now.bar;
+    const int round = waits_ ? comeIn(now) : 0;
+    if (round >= 0) goRound(left, right, round, frames, now, gain);
+}
+
 void Recorder::block(const LineIn& in, float* left, float* right, int frames, const BarNow& now, const float* lane) {
     if (!listening_ && state_ == Idle) return;
     if (c_.bars) follow(now);
-    int round = state_ == Done && c_.bars ? 0 : -1;
+    const bool there = c_.source != Lane;   // else inMix() has played it
+    int round = there && state_ == Done && c_.bars ? 0 : -1;
     const bool line = source_ == Line, silent = line ? !in.on() : source_ == Lane && !lane;
     const float mon = line && !silent ? monitor_ : 0.0f;
     const float *const inL = line ? in.left()
@@ -278,8 +286,8 @@ void Recorder::block(const LineIn& in, float* left, float* right, int frames, co
             if (state_ == Armed) state_ = Capturing;
             else if (state_ == Capturing) {
                 state_ = Done;
-                playAt_ = c_.late;
-                round = i;
+                playAt_ = c_.late + (there ? 0 : (uint32_t)(frames - i));
+                if (there) round = i;
             }
         }
         if (taking && (!c_.bars || state_ != Armed)) take(x);
@@ -287,7 +295,7 @@ void Recorder::block(const LineIn& in, float* left, float* right, int frames, co
     peak_ = pk;
     if (now.at >= 0) songBar_ = now.bar;
     if (waits_ && round >= 0) round = comeIn(now);
-    if (round >= 0) goRound(left, right, round, frames, now);
+    if (round >= 0) goRound(left, right, round, frames, now, 1.0f);
 }
 
 }   // namespace audio

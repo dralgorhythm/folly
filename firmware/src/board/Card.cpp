@@ -416,6 +416,7 @@ app::Toast Card::problem() {
         return !gPin.in ? app::Toast::NoCard : noVolume_ ? app::Toast::CardFormat : app::Toast::CardNoAnswer;
     // FAT12 and FAT16: read, never written
     if (gFault == storage::CardFault::NoVolume) return app::Toast::CardFormat;
+    if (gFault == storage::CardFault::TooManyFolders) return app::Toast::TooManyFiles;   // a healthy card
     if (locked_) return app::Toast::CardLocked;
     if (writeProblem()) return canRetry() ? app::Toast::CardRetry : app::Toast::CardError;
     return gWhy;

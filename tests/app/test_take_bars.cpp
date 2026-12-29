@@ -629,7 +629,8 @@ void landsInside() {
 
 // As loud while a take goes round, and with it kept, as what it is of. `hears`: LINE IN 0, or a lane. `then`: HEARS is
 // turned there while the take goes round.
-void asLoud(int level, int trim, int main, int hears, int then, bool three = false, bool samples = false) {
+void asLoud(int level, int trim, int main, int hears, int then, bool three = false, bool samples = false,
+            bool loudMix = false) {
     Player p;
     uint32_t at = 0;
     if (three)
@@ -639,6 +640,7 @@ void asLoud(int level, int trim, int main, int hears, int then, bool three = fal
             return 0.5f * expf(-20 * x) * sinf(6.2832f * hz * x);
         };
     defaultFx(p.pj->fx);
+    if (loudMix) p.pj->fx.punch[kPunchLow] += 50;   // what the song does to its whole mix
     p.pj->master = (uint8_t)main;
     p.pj->hears = (uint8_t)hears;
     for (int l = 0; l < cap::kLanes; ++l) p.pj->sounds[l].mute = l != hears - 1;
@@ -679,8 +681,11 @@ void asLoud(int level, int trim, int main, int hears, int then, bool three = fal
     p.run(5.0);
     const double kept = now();
     printf("HEARS %d, then %d%s, LEVEL %.1f, TRIM %.1f, MAIN %d%s: %.1f dB; going round %.2f from it, kept %.2f\n",
-           hears, then, samples ? ", samples" : "", level / 10.0, trim / 10.0, main, three ? ", 3 LANES" : "", what,
-           round - what, kept - what);
+           hears, then,
+           samples       ? ", samples"
+               : loudMix ? ", loud mix"
+                         : "",
+           level / 10.0, trim / 10.0, main, three ? ", 3 LANES" : "", what, round - what, kept - what);
     ok(what > -50.0 && fabs(round - what) < 1.0, "it goes round as loud as it was");
     ok(fabs(kept - what) < 1.0, "and is as loud when it is kept");
     ok(p.inst->hears() == then - 1 && p.sv.recorder.lane() < 0, "and then Folly hears what HEARS says");
@@ -800,6 +805,7 @@ int main() {
     asLoud(-120, 30, 60, 1, 1);
     asLoud(-120, 30, 60, 1, 0);
     asLoud(-60, 0, 100, 1, 1, false, true);
+    asLoud(-60, 0, 100, 1, 1, false, false, true);
     asLoud(-120, 30, 60, 1, 7);
     asLoud(-120, 30, 60, 1, cap::kLanes);
     asLoud(-300, 0, 100, 0, 1);

@@ -497,6 +497,7 @@ struct Player {
         for (int b = 0; b < n; ++b, samples += kBlock) {
             if (sv.rendering) continue;   // EXPORT has the instrument: the board plays silence
             inst->beginBlock();
+            inst->giveTake(&sv.recorder);
             inst->render(l, r, kBlock);
             ++blocks;
             if (const uint32_t m = inst->unnamed()) {

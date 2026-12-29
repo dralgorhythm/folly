@@ -18,6 +18,7 @@ inline void playBlock(AudioRenderer* r, LineIn& line, Hearing& hearing, Recorder
     if (hearing.on(Hearing::Line)) hearing.block(line, nullptr, frames, barNow(), late - frames);
     if (r) {
         r->beginBlock();
+        r->giveTake(&recorder);
         r->render(left, right, frames);
     } else {
         for (int i = 0; i < frames; ++i) left[i] = right[i] = 0.0f;
@@ -26,7 +27,6 @@ inline void playBlock(AudioRenderer* r, LineIn& line, Hearing& hearing, Recorder
     const bool hearsLane = hearing.on(Hearing::Lane);
     const BarNow now = hearsLane || recorder.inBars() ? barNow() : BarNow{};
     if (hearsLane) hearing.block(line, lane, frames, now, 0);
-    if (r) recorder.laneGain(r->heardGain());
     recorder.block(line, left, right, frames, now, lane);
     if (r) r->laneGoesOut(recorder.lanePlaysOn());
 }
