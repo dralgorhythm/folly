@@ -17,6 +17,15 @@ class Strip {
         int bar;   // counted from PLAY
         bool loud;   // the bar that begins here had sound in it
     };
+    enum Band : uint8_t { Low, Middle, High, Unknown };
+    struct Mark {   // a sound's beginning. It lasts until the next one's
+        uint32_t at;
+        float loud;   // its peak
+        float bright;   // for Marks: log2 of its middle frequency in Hz, 0: not known yet
+        uint8_t number;   // 1 to 127 and round
+        uint8_t band;   // Unknown for its first 30 ms
+    };
+    static constexpr int kMarks = 64;
     static constexpr int kLines = 10;   // eight whole bars, and the one that comes in
     static constexpr uint32_t kOwn = 4096;   // frames: enough for the sound of now
 
@@ -43,6 +52,15 @@ class Strip {
     // quiet bars it went over: the lines after it have the numbers the song has now
     int lines() const { return nLines_; }
     const Line& line(int i) const { return line_[i]; }
+    // The marks it still holds; 0 is the newest
+    int marks() const { return nMarks_; }
+    const Mark& mark(int ago) const { return mark_[(newest_ - (uint32_t)ago) % kMarks]; }
+    const Mark* numbered(int number) const;   // null: gone, or never there
+
+    // For audio::Marks, which alone writes them, after block().
+    bool sounded() const { return quiet_ == 0; }   // the last block had more in it than the input's noise
+    Mark& markAt(int ago) { return mark_[(newest_ - (uint32_t)ago) % kMarks]; }
+    Mark& addMark(uint32_t at);
 
    private:
     void put(float x);
@@ -57,6 +75,10 @@ class Strip {
     uint32_t to_ = 0, end_ = 0u - 60u * 44100u, start_ = end_;
     volatile bool frozen_ = false;
     Line line_[kLines] = {};
+    Mark mark_[kMarks] = {};
+    uint32_t newest_ = 0;
+    int nMarks_ = 0;
+    uint8_t number_ = 0;
     int nLines_ = 0, bar_ = 0, due_ = -1;
     bool playing_ = false, barLoud_ = false;
     // the input's own noise: its quietest moment in the last 15 to 30 seconds

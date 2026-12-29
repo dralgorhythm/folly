@@ -22,7 +22,7 @@ void Strip::lend(int16_t* ring, uint32_t frames) {
     size_ = ring ? frames : kOwn;
     to_ = 0;
     start_ = end_;
-    nLines_ = 0;
+    nLines_ = nMarks_ = 0;
     due_ = -1;
     playing_ = barLoud_ = false;
     peak_ = most_ = 0.0f;
@@ -60,6 +60,7 @@ inline void Strip::put(float x) {
 // The first place it holds moves on, or a step back would promise samples that were written over
 inline void Strip::keepWithin() {
     if (end_ - start_ > size_) start_ = end_ - size_;
+    while (nMarks_ && !holds(mark(nMarks_ - 1).at)) --nMarks_;
 }
 
 void Strip::back(uint32_t frames) {
@@ -86,6 +87,17 @@ void Strip::noteLine() {
     }
     if (nLines_ == kLines) memmove(line_, line_ + 1, sizeof line_ - sizeof line_[0]), --nLines_;
     line_[nLines_++] = {end_, bar_, false};
+}
+
+Strip::Mark& Strip::addMark(uint32_t at) {
+    if (nMarks_ < kMarks) ++nMarks_;
+    number_ = (uint8_t)(number_ % 127 + 1);
+    return mark_[++newest_ % kMarks] = Mark{at, 0.0f, 0.0f, number_, Unknown};
+}
+
+const Strip::Mark* Strip::numbered(int number) const {
+    const int ago = (number_ + 127 - number) % 127;
+    return number > 0 && number <= 127 && ago < nMarks_ ? &mark(ago) : nullptr;
 }
 
 // What of the block was a sound, and the rest while stopped
