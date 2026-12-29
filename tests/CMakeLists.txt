@@ -73,7 +73,7 @@ set_source_files_properties(${FW_ENGINES} ${FW_LANE_FX_SRCS} PROPERTIES ${FW_ENG
 # ... and the world registry, which the sequencer runs (W00): every target that lists the engines gets it, faces and the Canvas they draw on included
 file(GLOB FW_WORLDS CONFIGURE_DEPENDS ${FW}/worlds/*.cpp)
 list(APPEND FW_ENGINES ${FW_LANE_FX_SRCS} ${FW_WORLDS} ${FW}/gfx/Canvas.cpp ${FW}/gfx/fonts/Fonts.cpp ${FW}/gfx/FontBits.cpp)
-add_executable(storage_test storage/test_storage.cpp storage/test_card.cpp storage/SdModel.cpp ${FW}/storage/CardCheck.cpp ${FW}/board/Card.cpp ${FW}/board/CardSoak.cpp ${FW}/board/Session.cpp ${FW}/app/HotSet.cpp ${FW}/app/SampleCache.cpp ${FW}/gfx/Backdrop.cpp ${FW_MODEL_SRCS} ${FW_ENGINES} ${FW}/app/ProjectFile.cpp
+add_executable(storage_test ${FW}/audio/Strip.cpp storage/test_storage.cpp storage/test_card.cpp storage/SdModel.cpp ${FW}/storage/CardCheck.cpp ${FW}/board/Card.cpp ${FW}/board/CardSoak.cpp ${FW}/board/Session.cpp ${FW}/app/HotSet.cpp ${FW}/app/SampleCache.cpp ${FW}/gfx/Backdrop.cpp ${FW_MODEL_SRCS} ${FW_ENGINES} ${FW}/app/ProjectFile.cpp
     ${FW}/app/MidiMap.cpp ${FW}/app/MidiPhrase.cpp ${FW}/app/Workroom.cpp ${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c
     ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c ${FF}/src/ffunicode.c)
 target_include_directories(storage_test PRIVATE storage storage/hal ${FW} ${FF}/App ${FF}/Target ${FF}/src)
@@ -1029,6 +1029,7 @@ target_compile_options(lane_shortwave PRIVATE -fsingle-precision-constant -Wall 
 target_link_libraries(lane_shortwave PRIVATE fw_dsp_float)
 add_test(NAME lane_shortwave COMMAND lane_shortwave)
 add_executable(lane_rack fx/lane_rack.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # the slots in the section: only their lane, before the fader and the sends
+target_compile_definitions(lane_rack PRIVATE DBOY_SHORTWAVE=1)
 target_include_directories(lane_rack PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(lane_rack PRIVATE FX_HALF_RATE=1)
 target_compile_options(lane_rack PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
@@ -1155,7 +1156,7 @@ add_test(NAME movers COMMAND movers_test)
 # The filming tool for the site's lessons and demos (web/film/film.cpp): the browser's instrument (web/src/web_api.cpp) built for this computer. The test
 # plays every script in web/film and films nothing, so a change that breaks a lesson fails here and not on the site.
 include(${CMAKE_CURRENT_SOURCE_DIR}/../web/backdrops.cmake)
-add_executable(film_lessons ../web/film/film.cpp ${_render_srcs} ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/SongExport.cpp ../firmware/src/audio/WaveBanks.cpp)
+add_executable(film_lessons ../web/film/film.cpp ${_render_srcs} ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/Hearing.cpp ../firmware/src/audio/Marks.cpp ../firmware/src/audio/Strip.cpp ../firmware/src/audio/SongExport.cpp ../firmware/src/audio/WaveBanks.cpp)
 target_include_directories(film_lessons PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 # The browser's folders are for film.cpp alone: on the whole target they made it compile its own copy of 138 firmware files (share_firmware_objects)
 set_property(SOURCE ../web/film/film.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
@@ -1166,7 +1167,7 @@ target_compile_options(film_lessons PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME films COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/../web/tools/film.py --check --tool $<TARGET_FILE:film_lessons>)
 
 # What a player makes in the browser is there the next time (web/src/web_api.cpp, wb_kept_next): the same instrument, closed and opened again.
-add_executable(web_keeps_test app/test_web_keeps.cpp ${_render_srcs} ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/SongExport.cpp ../firmware/src/audio/WaveBanks.cpp)
+add_executable(web_keeps_test app/test_web_keeps.cpp ${_render_srcs} ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/Hearing.cpp ../firmware/src/audio/Marks.cpp ../firmware/src/audio/Strip.cpp ../firmware/src/audio/SongExport.cpp ../firmware/src/audio/WaveBanks.cpp)
 target_include_directories(web_keeps_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 set_property(SOURCE app/test_web_keeps.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
     ${CMAKE_CURRENT_SOURCE_DIR}/../web/film/host ${CMAKE_CURRENT_SOURCE_DIR}/../web/src ${CMAKE_CURRENT_BINARY_DIR}/gen)

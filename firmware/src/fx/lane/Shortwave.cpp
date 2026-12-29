@@ -66,7 +66,7 @@ struct State {
     uint8_t struck[Place::kNotes], song[Place::kNotes];
     uint8_t bands, bandsWas, bandsNext;   // the knob's: waits until a turn is done, so that none starts half way
     int8_t mouth;   // from YOURS
-    bool lite, own, set, quiet;
+    bool own, set, quiet, lite : 1, rests : 1;   // rests: every second band is still, its filters empty
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "SHORTWAVE's state");
 
@@ -119,7 +119,7 @@ int sung(const State& s, int k) {
     if (own) {
         int n = 1;
         while (n < Place::kNotes && s.struck[n]) ++n;
-        return k < n ? from[k] : from[k % n] - 12 * (k / n);
+        return from[k % n] - 12 * (k / n & 1);
     }
     const int note = from[k] ? from[k] : from[0] ? from[0] : 48;
     return k ? 55 + (note + 5) % 12 : 43 + (note + 5) % 12;   // from G2, and from G3
@@ -227,7 +227,8 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     const float level = ap * inH;
     s.all += 0.12f * per * (level - s.all);
     s.high += 0.12f * per * (hp * inH - s.high);
-    s.floor = fminf(fminf(s.floor * 1.0004f + 1e-8f, fmaxf(level, kFloorLo)), kFloorHi);
+    // ... climbing far slower under what is let in, so that a soft held note is no hum
+    s.floor = fminf(fminf(s.floor * (s.open > 0.5f ? 1.00002f : 1.0004f) + 1e-8f, fmaxf(level, kFloorLo)), kFloorHi);
     // Before the bands, so that AFTERGLOW rings on over silence
     const bool heard = level > 3.0f * s.floor + 0.0003f;
     if (heard && s.quiet) tune(s);
@@ -258,8 +259,10 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     }
     s.noise = noise;
 
-    // the lighter way: every second band rests, and is as loud as its neighbours, so none comes back with an old one
-    const int step = s.lite ? 2 : 1;
+    // the lighter way: every second band rests, as loud as its neighbours. It fades over the block in which the way
+    // changes and rests with empty filters, so none comes back with an old sound
+    const bool rested = s.rests;
+    const int step = s.lite && rested ? 2 : 1;
     float from[kVoiceBands], to[kVoiceBands];
     if (s.turn >= 1.0f && s.bands != s.bandsNext) {
         s.bandsWas = s.bands;
@@ -273,13 +276,21 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     s.shift += 0.05f * per * ((float)s.mouth * kMouthStep - s.shift);
     s.turn = fminf(1.0f, s.turn + 0.02f * per);
     s.quiet = shares(s, to) < 1e-4f;
+    for (int k = 1; k < kVoiceBands; k += 2) {
+        if (rested) from[k] = 0.0f;
+        if (s.lite) to[k] = 0.0f;
+    }
     for (int k = 0; k < kVoiceBands; k += step) sing(s.band[k], kPass[k], carrier, out, h, from[k], to[k]);
+    if (s.lite && !rested)
+        for (int k = 1; k < kVoiceBands; k += 2) s.band[k].voice = s.band[k].saws = {};
+    s.rests = s.lite;
 
     const float g0 = s.match.gain;
     s.match.step(n, 0.05f);
-    const float whole = kLoud * (s.lite ? 1.15f : 1.0f), dg = (s.match.gain - g0) * inH;
-    float pk = 0.0f, lastOut = s.lastOut, gain = g0;
+    const float dg = (s.match.gain - g0) * inH, dw = kLoud * 0.15f * (float)((int)s.lite - (int)rested) * inH;
+    float pk = 0.0f, lastOut = s.lastOut, gain = g0, whole = kLoud * (rested ? 1.15f : 1.0f);
     for (int i = 0; i < h; ++i) {
+        whole += dw;
         const float y = out[i] * whole;
         if (!(i & 1)) s.match.hear(x[i], y);
         gain += dg;

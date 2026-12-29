@@ -38,7 +38,7 @@ DBOY_COLD Units unitsOf(const Settings& s, uint8_t opened) {
         const EffectDesc* d = s.rec[k].v[WET] > 0 || ((opened >> k) & 1u) ? find(s.rec[k].effect) : nullptr;
         u.full[k] = d ? d->cost(s.rec[k].v) : 0.0f;
         u.lite[k] = d && d->liteCost ? d->liteCost(s.rec[k].v) : u.full[k];
-        if (d && (d->usesAmp || d->restsLast)) u.last |= (uint8_t)(1u << k);
+        if (d && d->restsLast) u.last |= (uint8_t)(1u << k);
     }
     return u;
 }

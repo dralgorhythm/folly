@@ -256,7 +256,12 @@ constexpr EffectDesc kAmp = {core::unit::LaneAmp,
                              true,
                              lite,
                              liteCost,
-                             turn};
+                             turn,
+                             nullptr,
+                             nullptr,
+                             nullptr,
+                             nullptr,
+                             true};
 static_assert(fitsCaps(kAmp), "AMP fits its unit");
 
 }   // namespace lane

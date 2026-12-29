@@ -243,9 +243,10 @@ bool WorldSlots::tick(int s, bool home, Tap tap, void* ctx, uint32_t nowMs) {
         latch(r, k, home ? shadow_[s].home[cap::kWorldKnobs] : ws.mischief);
     }
     worlds::WorldHit in[cap::kHitsPerChannelPerStep];
-    const int nIn = ws.hear < kLanes ? heardBy(s, home, ws.hear, w, in, cap::kHitsPerChannelPerStep) : 0;
+    uint8_t ago[cap::kHitsPerChannelPerStep];
+    const int nIn = ws.hear < kLanes ? heardBy(s, home, ws.hear, w, in, ago, cap::kHitsPerChannelPerStep) : 0;
     worlds::TimedHit hits[kRoom];
-    int n = nIn ? worlds::tick(r.slot, w, hits, kRoom, in, (uint8_t)nIn) : worlds::tick(r.slot, w, hits, kRoom);
+    int n = nIn ? worlds::tick(r.slot, w, hits, kRoom, in, (uint8_t)nIn, ago) : worlds::tick(r.slot, w, hits, kRoom);
     if (r.slot.mischiefFired && !home) probe(ProbeKind::Mischief, w, s, 0, 0);
     if (!n) return false;
     n = worlds::merge(hits, n);
@@ -269,7 +270,8 @@ bool WorldSlots::tick(int s, bool home, Tap tap, void* ctx, uint32_t nowMs) {
     return any;
 }
 
-void WorldSlots::hear(bool running, int li, core::Tick t, int vel, int value, int rank, uint8_t from, uint8_t side) {
+void WorldSlots::hear(bool running, int li, core::Tick t, int vel, int value, int rank, uint8_t from, uint8_t side,
+                      int found) {
     if (!running) return;
     const Ground& g = pj_.grounds[tp_.pat < kGrounds ? tp_.pat : 0];
     uint8_t taken = 0;
@@ -285,18 +287,27 @@ void WorldSlots::hear(bool running, int li, core::Tick t, int vel, int value, in
         any = true;
     }
     if (!any) return;
-    heard_[heardAt_] = HeardHit{t, (uint8_t)li, (uint8_t)vel, (uint8_t)value, (uint8_t)rank, from, taken, side};
+    heard_[heardAt_] = HeardHit{t,
+                                (uint8_t)li,
+                                (uint8_t)vel,
+                                (uint8_t)value,
+                                (uint8_t)rank,
+                                from,
+                                taken,
+                                side,
+                                (uint8_t)(found < 0 ? 0 : found & 15),
+                                (uint8_t)(found >= 0)};
     heardAt_ = (uint8_t)((heardAt_ + 1) % kHeard);
 }
 
 // Lane `li`'s hits up to world tick `w` that slot `s` has not heard; one known late arrives late.
-int WorldSlots::heardBy(int s, bool home, int li, core::Tick w, worlds::WorldHit* out, int cap) {
+int WorldSlots::heardBy(int s, bool home, int li, core::Tick w, worlds::WorldHit* out, uint8_t* ago, int cap) {
     int n = 0;
     const uint8_t bit = (uint8_t)(1u << (home ? cap::kWorldSlots + s : s));
     for (HeardHit& h : heard_) {
         if (!h.vel || h.lane != li || (h.taken & bit) || h.t > w) continue;
         h.taken |= bit;
-        if (h.t < w) ++heardLate_;
+        if (h.t < w && !h.found) ++heardLate_;
         // a home copy hears the home side, a tweaked copy the tweaked side, a slot with no shadow what plays
         if (h.side) {
             const int tg = h.side - 1;
@@ -306,7 +317,9 @@ int WorldSlots::heardBy(int s, bool home, int li, core::Tick w, worlds::WorldHit
                                     : fromHome == (h.t >= shadowLand_[tg >> 2][(tg >> 1) & 1]);
             if (!hears) continue;
         }
-        if (n < cap) out[n++] = worlds::WorldHit{0, h.vel, h.value, h.rank};
+        if (n == cap) continue;
+        ago[n] = (uint8_t)(w - h.t < 255 ? w - h.t : 255);
+        out[n++] = worlds::WorldHit{h.channel, h.vel, h.value, h.rank};
     }
     return n;
 }

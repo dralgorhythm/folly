@@ -34,6 +34,7 @@ class Strip {
     void lend(int16_t* ring, uint32_t frames);   // null: back to its own
     // Main loop. On: nothing more comes in, and it may be read there.
     void freeze(bool on) { frozen_ = on; }
+    bool blank() const { return !heard_; }   // no sound came in since it was lent
 
     // Audio interrupt. `late`: samples from a bar line to its sound.
     void block(const float* x, int frames, const BarNow& now, int late);
@@ -81,6 +82,7 @@ class Strip {
     uint8_t number_ = 0;
     int nLines_ = 0, bar_ = 0, due_ = -1;
     bool playing_ = false, barLoud_ = false;
+    volatile bool heard_ = false;
     // the input's own noise: its quietest moment in the last 15 to 30 seconds
     float peak_ = 0.0f, most_ = 0.0f, low_ = 1.0f, lowBefore_ = 1.0f;
     uint32_t mostFor_ = 0, lowFor_ = 0;

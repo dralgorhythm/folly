@@ -73,6 +73,7 @@ board::Lcd lcd;
 gfx::Canvas* canvas = nullptr;
 audio::WaveBanks* cardBanks = nullptr;
 audio::LineIn lineIn;
+audio::Hearing hearing;
 audio::Recorder recorder;
 // In SDRAM: a kit swap never reads the card.
 app::KitBank gKits;
@@ -469,7 +470,8 @@ int main() {
     instrument.setSyncPins([] { return (SYNC_IN_PULSE_GPIO_Port->IDR & SYNC_IN_PULSE_Pin) != 0; }, syncOut);
 #endif
     audioEngine.setRenderer(&instrument);
-    audioEngine.setRecorder(&recorder, &lineIn);
+    hearing.init(new int16_t[audio::Strip::kOwn], (uint32_t)AUDIO_SAMPLE_RATE);
+    audioEngine.setRecorder(&recorder, &lineIn, &hearing);
     // After the instrument, so the cache is sized from what SDRAM has left.
     if (samples->count > firstCardSample) {
         gfx::drawScreen(*canvas, *ui);   // the first frame
@@ -590,6 +592,7 @@ int main() {
         }
         // a render must not lose a sample midway
         if ((due || board::card.reading()) && !rendering) board::loadNeededSamples();
+        if (due) board::stripRoom(now);
         DBOY_PASS_DID("samples");
 #if SCREENSAVER_MS > 0
         // Woken by the next key or knob, which is not delivered to the UI. MIDI in counts as an action.

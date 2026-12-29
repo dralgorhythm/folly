@@ -11,7 +11,7 @@ namespace audio {
 
 class LineIn {
    public:
-    enum User : uint8_t { Page = 1 };   // REC's page; a bit each
+    enum User : uint8_t { Page = 1, Strip = 2 };   // REC's page, what is always heard; a bit each
 
     // Main loop. The host switches its converter to on() afterwards.
     void want(User u, bool yes) {

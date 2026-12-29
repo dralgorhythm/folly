@@ -1152,7 +1152,7 @@ void testSongChord() {
     Run r(makeBand);
     int wrong = 0, asked = 0;
     r.play(8, 64, [&](Run& x) {
-        if (x.tp.gstep < 0 || x.tp.gstep % 16 == 15) return;   // the next bar's may be up by then
+        if (x.tp.gstep < 0) return;
         uint8_t got[4];
         x.seq->songChord(got, 4);
         ++asked;
