@@ -290,7 +290,7 @@ SECTIONS
     */src/app/Slicer.cpp.*(.bss.*7gSearch*)
     */src/app/Ui.cpp.*(.bss.*9cutSlices*)
     */ff.c.*(.bss.LfnBuf)
-    */src/board/Lcd.cpp.*(.bss._ZN5boardL4gInkE .bss._ZN5boardL7gInkNewE)
+    */src/board/Lcd.cpp.*(.bss._ZN5boardL5gHashE .bss._ZN5boardL4gInkE .bss._ZN5boardL7gInkNewE)
     . = ALIGN(32);
     _esdram_bss = .;
   } >NOTES
