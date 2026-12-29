@@ -128,8 +128,9 @@ void sliceOfCake(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
             const int x = kLeft + (k ? slice.to : slice.from) * kApart / Icing::kStep - 1;
             art(cv, x, 89 - slice.up, x + 1, 133, kDark);
         }
-    // of NOW it goes just behind the bag
-    const float most = (float)slice.to - 2.0f, col = when == lv::NOW ? at * kEach - 27.0f : fminf(at * kEach, most);
+    // of NOW it goes just behind the bag, from the cake's end on
+    const float most = (float)slice.to - 2.0f,
+                col = when == lv::NOW ? fmaxf(at * kEach - 27.0f, 0.0f) : fminf(at * kEach, most);
     if (in.cast) {
         bag(cv, *in.cast, b, h.stepMs, {});
         people(cv, *in.cast, b, h.stepMs, in.moves);
