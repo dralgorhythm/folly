@@ -70,6 +70,8 @@ measured it here. Settle it on the board before it decides anything.
 - **SGTL5000** ([datasheet](https://pjrc.com/teensy/SGTL5000.pdf)): asks for MCLK before any I2C, and about 400 ms for the reference to rise before
   the outputs open. We write its registers before MCLK runs, as stock does, and they read back as written. The outputs
   stay muted until the reference is up (`codec/Settle.h`). LINEOUT has no zero-cross detector: ramp it.
+  Its level can't be a player's knob: 5 bits of 0.5 dB, higher is quieter, so from our 25 it falls by 3 dB at most. The headphones have 0.5 dB steps
+  from +12 to -51.5 dB of their own (`Dac::setPhones`), and DAC_VOL turns both.
 
 ## I2C, knobs, card
 
