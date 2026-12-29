@@ -18,13 +18,13 @@
 #include "gfx/Backdrop.h"
 #include "gfx/Canvas.h"
 
-// The one of each thing the instrument is made of, made by main.cpp (MadeLate.cpp the two largest). For BoardServices,
-// SampleFeed, Diag and SessionRunner only: the app and the drivers are handed what they use.
-namespace device {
-
 namespace app {
 struct SpreadRoom;
 }
+
+// The one of each thing the instrument is made of, made by main.cpp (MadeLate.cpp the two largest). For BoardServices,
+// SampleFeed, Diag and SessionRunner only: the app and the drivers are handed what they use.
+namespace device {
 
 extern Dac dac;
 extern audio::Instrument instrument;

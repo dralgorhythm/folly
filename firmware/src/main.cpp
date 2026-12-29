@@ -14,6 +14,7 @@
 #include "app/ProjectFile.h"
 #include "app/Toasts.h"
 #include "app/modes/SoundMode.h"
+#include "app/Spread.h"
 #include "audio/AudioEngine.h"
 #include "board/BoardServices.h"
 #include "board/Card.h"

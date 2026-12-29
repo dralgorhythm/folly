@@ -297,7 +297,7 @@ add_test(NAME fuzz_project COMMAND fuzz_project)
 # PanelState + the Project/Transport/samples + the collaborators + the roles, and driving its bindings/cells and the typed lock transitions (issue #33).
 set(_panel_srcs ${FW_APP_SRCS})
 list(FILTER _panel_srcs EXCLUDE REGEX "/(Ui|UiBand|UiFinds|UiKeys|UiKnock|UiMarks|UiMidi|UiMovers|UiShow|LedRules)\\.cpp$")   # the point of this test: the pages work without the Ui
-add_executable(panel_modes_test app/test_panel_modes.cpp ${_panel_srcs} ${FW_ENGINES})
+add_executable(panel_modes_test app/test_panel_modes.cpp ${FW}/audio/Marks.cpp ${FW}/audio/Strip.cpp ${_panel_srcs} ${FW_ENGINES})
 target_include_directories(panel_modes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(panel_modes_test)
 # The card is present in these tests: all 64 factory phrases, as the card files load them (F04b).
