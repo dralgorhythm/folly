@@ -163,6 +163,11 @@ static const char* pageName(int place) {
                       (unsigned long)board::passLog.worst.ms, board::passLog.worst.piece,
                       (unsigned long)board::passLog.worst.pieceMs, pageName(board::passLog.worst.from),
                       pageName(board::passLog.worst.to), board::passLog.worst.control);
+    if (const app::TempLog& log = transport.temp; log.held && log.pedal && (size_t)n < sizeof(t)) {
+        int has = 0;
+        for (int i = 0; i < log.n; ++i) has += app::tempMine(*project, log, log.e[i]);
+        n += snprintf(t + n, sizeof(t) - n, " pedal_knobs=%d", has);
+    }
     if (const board::PassLog::Pass& w = board::passLog.worst; w.ms >= 30)
         for (int i = 0; i < w.path.n && (size_t)n < sizeof(t); ++i)
             n += snprintf(t + n, sizeof(t) - n, "%s%08lx/%08lx", i ? "," : " pass_at=", (unsigned long)w.path.at[i].pc,

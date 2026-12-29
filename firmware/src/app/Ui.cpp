@@ -832,11 +832,7 @@ void StepMode::eachOther(F&& f) {
 
 Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t group) {
     const auto change = [&] {   // one lambda, so Temp::edit is built once: 1.8 KB of flash
-        if (!bd) {
-            if (to) tempPut(pj_, *to, d);
-            else morph_.sweep(pj_, groundNow(), tp_.temp, engine_, d);
-            return;
-        }
+        if (!bd) return tempPut(pj_, *to, d);
         if (stepKnobs()) stepMode_.touch(*bd);
         int one = d;
         for (; byStops_ && (one > 1 || one < -1); one -= signOf(d)) apply(*bd, signOf(d));
@@ -857,10 +853,12 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
     if (song) hand_.before(undo_.opened(), pedal);
     if (bd && temp_.byHand() && ps.mode == Mode::Movers) moversMode_.wake(*bd);
     const int ground = groundNow();   // once: it may change on a bar line meanwhile
-    const Temp::Edit took = temp_.edit(pj_, ground, change, pedal);
+    const Temp::Edit took = !pedal                        ? temp_.edit(pj_, ground, change)
+        : morph_.sweep(pj_, ground, tp_.temp, engine_, d) ? Temp::Taken
+                                                          : Temp::Full;
     if (song) {
         if (taking() && recHeld_) recUsed_ = true;
-        hand_.turned(took == Temp::Taken, taking());
+        hand_.turned(took == Temp::Taken || pedal, taking());
         const AudioHold hold(engine_);
         KnobHand::What w = hand_.after();
         // the project's, which TEMP does not take either
