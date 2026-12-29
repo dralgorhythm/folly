@@ -30,7 +30,8 @@ constexpr uint32_t kDial[kHeats] = {0x2a1c28, 0x5c4034, 0x94703c, 0xcca050, 0xf0
                    kDialRim[kHeats] = {0x3a2838, 0x745444, 0xb48c50, 0xecc468, 0xfff0b0};
 constexpr uint32_t kInk = 0x1c1020, kSteel = 0x8c90a8, kShade = 0x34344c, kWallLit = 0x5a3040, kDrop = 0x5c4c78,
                    kWood = 0x3a1c28, kCloud = 0x2c2c48, kNight = 0x16142e, kPool = 0x241a36, kPoolIn = 0x3a2440;
-constexpr float kMinds = 1800.0f, kLooksUp = 420.0f;   // Fern: how long after a voice she still minds it, and her way up
+constexpr float kMinds = 1800.0f,
+                kLooksUp = 420.0f;   // Fern: how long after a voice she still minds it, and her way up
 constexpr float kLiftMs = 260.0f, kQuietest = 0.02f;   // under this a band is hiss, however quiet the voice has been
 
 struct State {

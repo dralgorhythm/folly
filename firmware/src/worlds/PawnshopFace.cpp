@@ -31,7 +31,8 @@ enum Pose : uint8_t { kFair, kBlink, kListens, kListensBlink, kBuying, kCounting
 constexpr gfx::Figure kBroker = {1, 67, 58, 54};
 constexpr int kBrokerY = 76, kStraightens = 7, kPosesARow = 5;
 constexpr gfx::Figure kGlass = {130, 125, 12, 30}, kGlassLies = {150, 125, 14, 12}, kTag = {170, 125, 6, 9},
-                      kTicket = {180, 125, 5, 6}, kTicketLit = {190, 125, 5, 6}, kKey = {200, 125, 3, 7}, kTiny = {210, 125, 27, 32};
+                      kTicket = {180, 125, 5, 6}, kTicketLit = {190, 125, 5, 6}, kKey = {200, 125, 3, 7},
+                      kTiny = {210, 125, 27, 32};
 enum Cat : uint8_t { kAwake, kShut, kFlick };
 
 constexpr uint32_t kWall = 0x38223c, kLampRose = 0x8a5050, kLampEdge = 0xfff8dc, kShade = 0x945838, kBrass = 0xd09050,
