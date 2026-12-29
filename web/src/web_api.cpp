@@ -390,22 +390,17 @@ struct WebServices : HostServices {
     // end on.
     bool recAvailable() override { return true; }
     void recListen(const RecSettings& s, bool on) override {
-        recorder.setSource(s.source == 0 ? audio::Recorder::Line : audio::Recorder::Output);
+        recorder.setSource(s.source);
         recorder.setMonitor(on ? s.monitor / 127.0f : 0.0f);
         recorder.setListening(on);
-        lineIn.want(audio::LineIn::Page, on && s.source == 0);
-        if (on && s.source == 0 && engines::find(core::unit::Live)) {   // from the first visit on, for recLast
-            recHears = true;
-            lendStrip();
-            hearing.listen(audio::Hearing::Line, (audio::Hearing::Channel)s.channel);
-            lineIn.want(audio::LineIn::Strip, true);
-        }
+        lineIn.want(audio::LineIn::Page, on && s.source == REC_LINE);
+        if (on && s.source != REC_FOLLY && engines::find(core::unit::Live)) recHears = true, recChannel = s.channel;
         lineGain = powf(10.0f, s.gain * 1.5f / 20.0f);
     }
     bool recStart(const RecSettings& s) override {
         if (kept.size() >= 64) return false;   // a minute each at most: the page has a heap to live in
         audio::Recorder::Config c;
-        c.source = s.source == 0 ? audio::Recorder::Line : audio::Recorder::Output;
+        c.source = s.source;
         c.channel = s.channel;
         c.autoCapture = s.autoCapture != 0;
         c.threshold = powf(10.0f, s.thresholdDb / 20.0f);
@@ -459,7 +454,7 @@ struct WebServices : HostServices {
     Project* exportScratch = nullptr;
 
     void makeLine(const SampleLib& samples);
-    void listen(const audio::Instrument& inst, float* left, float* right, int frames) {
+    void listen(audio::Instrument& inst, float* left, float* right, int frames) {
         const BarNow now = inst.barNow(frames);
         for (int i = 0; i < frames; ++i) {
             const float x = linePos < (int)line.size() ? line[linePos] * lineGain : 0.0f;
@@ -469,29 +464,38 @@ struct WebServices : HostServices {
         }
         if (lineIn.on()) lineIn.block(rx, frames);
         if (hearing.on()) hearing.block(lineIn, inst.heardLane(), frames, now, 0);
-        recorder.block(lineIn, left, right, frames, now);
+        recorder.block(lineIn, left, right, frames, now, inst.heardLane());
+        inst.laneGoesOut(recorder.lanePlaysOn());
         for (int i = 0; i < frames; ++i) {   // the monitor joins after the instrument's own peak
             monitorPeak[0] = fabsf(left[i]) > monitorPeak[0] ? fabsf(left[i]) : monitorPeak[0];
             monitorPeak[1] = fabsf(right[i]) > monitorPeak[1] ? fabsf(right[i]) : monitorPeak[1];
         }
     }
-    // As the board: the line feeds the strip while a lane plays it
+    // As the board
     void keepListening(audio::Instrument& inst) {
-        const bool plays = inst.listens(), on = plays || recHears;
-        if (on == hearing.on() && plays == played) return;
-        lineIn.want(audio::LineIn::Strip, on);
+        const bool plays = inst.listens(), on = plays || (recHears && !inst.rendering());
+        const int asked = on ? inst.hears() : -1;
+        if (on == hearing.on() && plays == played && asked == heard && recChannel == side) return;
+        lineIn.want(audio::LineIn::Strip, on && asked < 0);
         if (on) lendStrip();
-        if (on != hearing.on())
-            hearing.listen(on ? audio::Hearing::Line : audio::Hearing::Nothing, audio::Hearing::Both);
-        inst.setStrip(plays ? &hearing.strip : nullptr);
+        hearing.listen(!on             ? audio::Hearing::Nothing
+                           : asked < 0 ? audio::Hearing::Line
+                                       : audio::Hearing::Lane,
+                       (audio::Hearing::Channel)recChannel);
+        inst.hearLane(asked);
+        if (plays != played) inst.setStrip(plays ? &hearing.strip : nullptr);
         played = plays;
+        heard = asked;
+        side = recChannel;
     }
     void lendStrip() {
         if (!stripRoom.empty()) return;
         stripRoom.resize((size_t)(20 * kSr));
         hearing.strip.lend(stripRoom.data(), (uint32_t)stripRoom.size());
     }
-    bool recHears = false, played = false;   // REC heard the line once; the instrument has the strip
+    bool recHears = false, played = false;   // REC was open once; the instrument has the strip
+    int heard = -1;
+    uint8_t recChannel = audio::Hearing::Both, side = audio::Hearing::Both;
     float monitorPeak[2] = {};
     audio::LineIn lineIn;
     SpreadRoom spreadRoom;
@@ -704,6 +708,7 @@ bool WebServices::recLast(const RecSettings& s) {
     take.resize(60 * (size_t)kSr);
     if (!audio::copyLast(hearing.strip, what, take.data(), k)) return false;
     audio::Recorder::Config c;
+    c.source = W->inst->hears() < 0 ? audio::Recorder::Line : audio::Recorder::Lane;
     c.rate = (uint32_t)kSr;
     recorder.begin((uint32_t)take.size(), c, k);
     return true;

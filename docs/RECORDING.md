@@ -22,6 +22,9 @@ with every slice map in use.
 lets go of it, so that it plays what went round. The first slice carries the SWING it was played with (`kSliceSwing`), or SWING would move it twice. A
 take of FOLLY mutes the lanes that sounded in it, or the song would play twice. One UNDO brings all of it back.
 
+With `DBOY_LIVE`, HEARS is also what LIVE plays: LINE IN or a lane, saved with the song (`Project::hears`). FOLLY is for one take and changes neither. A
+take of a lane goes round in that lane's place, and mutes it when it is kept.
+
 ## Keeping it
 
 OK sets the lane's TRIM so that the take is as loud as it was heard, with LEVEL and MAIN where they stand (`asLoudAsHeard`; the test `take_bars` holds

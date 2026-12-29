@@ -99,23 +99,31 @@ static void switchLineIn() {
     else dac.disableLineIn();
 }
 
-// A card's runs have no cable: Folly listens to its first lane there, with the converter on all the same.
-constexpr auto kListensTo = kBoardSessions ? audio::Hearing::Lane : audio::Hearing::Line;
-
-// REC heard the line once: Folly goes on hearing it, for recLast
+// REC was open once: Folly goes on listening, for recLast. With REC's INPUT
 static bool recHears = false;
+static uint8_t recChannel = audio::Hearing::Both;
 
 void keepListening() {
     static bool played = false;   // the instrument has the strip
-    const bool plays = instrument.listens(), on = plays || recHears;
-    if (on == hearing.on() && plays == played) return;
-    lineIn.want(audio::LineIn::Strip, on);
+    static int heard = -1;
+    static uint8_t side = audio::Hearing::Both;
+    const bool plays = instrument.listens(), on = plays || (recHears && !instrument.rendering());
+    const int asked = on ? instrument.hears() : -1;
+    if (on == hearing.on() && plays == played && asked == heard && recChannel == side) return;
+    lineIn.want(audio::LineIn::Strip, on && asked < 0);
     switchLineIn();
+    // a card's runs have no cable: the first lane is heard there, with the converter on all the same
+    const int lane = kBoardSessions && on && asked < 0 ? 0 : asked;
     const app::AudioHold hold(boardServices());
-    if (on != hearing.on()) hearing.listen(on ? kListensTo : audio::Hearing::Nothing, audio::Hearing::Both);
-    if (kBoardSessions) instrument.hearLane(on ? 0 : -1);
-    instrument.setStrip(plays ? &hearing.strip : nullptr, AudioEngine::kInputLate);
+    hearing.listen(!on            ? audio::Hearing::Nothing
+                       : lane < 0 ? audio::Hearing::Line
+                                  : audio::Hearing::Lane,
+                   (audio::Hearing::Channel)recChannel);
+    instrument.hearLane(lane);
+    if (plays != played) instrument.setStrip(plays ? &hearing.strip : nullptr, AudioEngine::kInputLate);
     played = plays;
+    heard = asked;
+    side = recChannel;
 }
 
 #if DBOY_BOARD_SESSION
@@ -162,16 +170,13 @@ class BoardServices : public app::Services {
     app::Toast auditionProblem() override { return board::auditionProblem(); }
     bool recAvailable() override { return true; }
     void recListen(const app::RecSettings& s, bool on) override {
-        const bool line = on && s.source == 0;
+        const bool line = on && s.source == app::REC_LINE;
         lineIn.want(audio::LineIn::Page, line);
-        if (line && engines::find(core::unit::Live)) {   // from the first visit on, for recLast
-            recHears = true;
-            hearing.listen(audio::Hearing::Line, (audio::Hearing::Channel)s.channel);
-            lineIn.want(audio::LineIn::Strip, true);
-        }
+        if (on && s.source != app::REC_FOLLY && engines::find(core::unit::Live))
+            recHears = true, recChannel = s.channel;
         switchLineIn();
         if (line) dac.setLineInGain(s.gain);
-        recorder.setSource(s.source == 0 ? audio::Recorder::Line : audio::Recorder::Output);
+        recorder.setSource(s.source);
         recorder.setMonitor(on ? s.monitor / 127.0f : 0.0f);
         recorder.setListening(on);
     }
@@ -187,13 +192,13 @@ class BoardServices : public app::Services {
             return false;
         }
         audio::Recorder::Config c;
-        c.source = s.source == 0 ? audio::Recorder::Line : audio::Recorder::Output;
+        c.source = s.source;
         c.channel = s.channel;
         c.autoCapture = s.autoCapture != 0;
         c.threshold = powf(10.0f, s.thresholdDb / 20.0f);
         c.stopSeconds = app::kRecStops[s.stop < app::kRecStopChoices ? s.stop : 0];
         c.bars = s.need ? app::kRecBars[s.bars] : 0;
-        c.late = s.source == 0 ? AudioEngine::kInputLate : 0;
+        c.late = s.source == app::REC_LINE ? AudioEngine::kInputLate : 0;
         c.rate = (uint32_t)AUDIO_SAMPLE_RATE;
         {
             const app::AudioHold hold(*this);
@@ -236,6 +241,7 @@ class BoardServices : public app::Services {
             return false;
         }
         audio::Recorder::Config c;
+        c.source = instrument.hears() < 0 ? audio::Recorder::Line : audio::Recorder::Lane;
         c.rate = (uint32_t)AUDIO_SAMPLE_RATE;
         const app::AudioHold hold(*this);
         recorder.begin((uint32_t)room, c, k);
