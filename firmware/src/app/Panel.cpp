@@ -64,6 +64,7 @@ static int startSample(const SampleLib& lib, uint8_t role) {
 
 void Panel::startOf(Sound& s, UnitId engine) const {
     const bool sampler = engine == core::unit::Sampler;
+    const int16_t choke = chokeOf(s);
     s.engine = engine;
     s.preset = -1;
     if (sampler) {
@@ -76,6 +77,7 @@ void Panel::startOf(Sound& s, UnitId engine) const {
         s.trim = (int16_t)samplerStartTrim(s.role);
         s.colour[engines::colour::LOUD] = kSamplerStartLoud;
     } else engineStart(engine, s.role, s.params, s.trim, s.colour[engines::colour::LOUD]);
+    chokeOf(s) = choke;
     s.voices = (uint8_t)clampi(s.voices, 1, lim::voicesMax(sampler));
 }
 

@@ -205,14 +205,16 @@ static void testUnknowns() {
        "a shorter META (an older writer) gives the missing field its default");
 }
 
+constexpr size_t kSoundTail = sizeof(app::LaneOut) + 1;   // each sound's last bytes: LaneOut, CHOKE
+
 // A song from before a value changed its meaning is refused: it would play something else. The mark is near the end of
-// each sound: after it come one byte, the movers, the "no effects of its own" byte and LaneOut.
+// each sound: after it come one byte, the movers, the "no effects of its own" byte and kSoundTail.
 static void testOlderIsRefused() {
     makeTypical(a);
     std::vector<uint8_t> f = save(a);
     size_t at = (size_t)findSection(f, kTagKit) + 12;
     const int n = f[at++];
-    constexpr size_t kAfter = 1 + 2 + 14 * cap::kMovers + 1 + sizeof(app::LaneOut);
+    constexpr size_t kAfter = 1 + 2 + 14 * cap::kMovers + 1 + kSoundTail;
     const size_t first = at + 2 + (size_t)(f[at] | f[at + 1] << 8) - kAfter - 1;
     ok(n == cap::kLanes && f[first] == 5, "a sound says which build's values it holds");
     makeProject(b, registryParams);
@@ -1465,12 +1467,15 @@ static void testLaneFx() {
     ok(load(f, b) && !memcmp(&a, &b, sizeof a), "a lane's effects come back as they were, in their order");
     ok(f.size() == plain + 2 + cap::kLaneFx * sizeof(fx::lane::Record),
        "and a lane without any takes one byte of the file");
+    a.sounds[5].slots.choke = 3;   // a lane without effects
+    ok(load(save(a), b) && b.sounds[5].slots.choke == 3, "a lane's CHOKE comes back");
     s.rec[0].v[0] = 2000;
     s.rec[0].v[1] = -5;
     s.order = 77;
-    s.spare[0] = 9;
+    s.spare = 9;
+    s.choke = 9;
     sanitize(a, registryParams);
-    ok(s.rec[0].v[0] == 1000 && s.rec[0].v[1] == 0 && s.order == 0 && s.spare[0] == 0,
+    ok(s.rec[0].v[0] == 1000 && s.rec[0].v[1] == 0 && s.order == 0 && s.spare == 0 && s.choke == 4,
        "what no knob can set is brought to the end it passed");
 
     for (int k : {0, 2}) ok(setLock(a.grounds[0], stepPos(4, 3), app::slotLockKey(k, 3), 700), "a lock goes in");
@@ -1622,7 +1627,7 @@ static std::vector<uint8_t> beforeLaneOut(const std::vector<uint8_t>& f) {
     size_t at = kit + 12;
     std::vector<uint8_t> x(f.begin(), f.begin() + (long)at + 1);
     for (int n = f[at++]; n > 0; --n) {
-        const size_t len = (size_t)(f[at] | f[at + 1] << 8), keep = len - sizeof(app::LaneOut);
+        const size_t len = (size_t)(f[at] | f[at + 1] << 8), keep = len - kSoundTail;
         x.push_back((uint8_t)keep);
         x.push_back((uint8_t)(keep >> 8));
         x.insert(x.end(), f.begin() + (long)at + 2, f.begin() + (long)(at + 2 + keep));

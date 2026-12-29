@@ -3087,6 +3087,16 @@ void readMix() {
     r.wait(2000);
     r.press("UNDO");
     r.is(level(r.sound(0)) == level(a) && level(r.sound(2)) == level(b), "one UNDO takes them all back");
+    r.at("**A closed hat cuts an open one**");
+    r.hold("KNOBS");
+    r.laneDown(3);
+    r.laneDown(4);
+    r.turn("CHOKE", 1);
+    r.laneUp(3);
+    r.laneUp(4);
+    r.is(chokeOf(r.sound(2)) == 1 && chokeOf(r.sound(3)) == 1, "one turn puts both lanes in GROUP 1");
+    r.letGo("KNOBS");
+    r.wait(2000);
     const auto main4 = [&](int apart) {
         const int was = r.pj->master;
         for (int i = 0; i < 4; ++i) {
