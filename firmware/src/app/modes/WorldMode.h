@@ -70,6 +70,7 @@ class WorldMode final : public ModeController {
         bool own;
     };
     Presets presets() const;
+    bool finds(int lane) const;
     int hearable(int slot, int from, int dir) const;   // the next lane from `from` that slot may hear, or -1
     uint8_t heardFirst(int slot) const;
     bool needed(int slot, int but) const;

@@ -25,6 +25,7 @@ class SampleLib;
 
 namespace audio {
 
+class Strip;
 class WaveBanks;
 
 class EngineLanes {
@@ -42,6 +43,17 @@ class EngineLanes {
         banks_ = banks;
         for (Lane& L : lanes_) L.ctx.banks = banks;
     }
+    // What Folly hears, for engines with kReadsStrip. It must live as long as this does.
+    void setStrip(const Strip* strip) {
+        for (Lane& L : lanes_) L.ctx.strip = strip;
+    }
+    // Once a block, before its notes. The place on the strip of the block's first sample, and the song's bar
+    // (engines::ModIn).
+    void hear(uint32_t at, float bar, float intoBar) { now_ = {at, bar, intoBar}; }
+    // Once a block, for a lane whose engine reads the strip. `heard`: its open sound may sound (EngineDesc::opens).
+    // tonic: engines::HitCtx.
+    void keepOpen(int lane, bool heard, int tonic);
+    bool open(int lane) const { return lanes_[lane].open; }
     ~EngineLanes() {
         for (Lane& L : lanes_) delete[] static_cast<unsigned char*>(L.arena);
     }
@@ -177,13 +189,15 @@ class EngineLanes {
     void drift(int lane, core::Tick t, float amount, engines::colour::Drift& d, uint32_t& rStart) const;
     float driftAmount(int lane) const { return lanes_[lane].cp.drift; }
     void setMod(int lane, const engines::ModIn& m) { lanes_[lane].mod = m; }
-    // What slot j's note keeps of the lane's movers (audio/NoteMove.h), or null.
+    // What slot j's note keeps of the lane's movers (audio/NoteMove.h), or null. The open sound keeps none.
     NoteMove* noteMove(int lane, int j) {
+        if (j >= cap::kLaneVoices) return nullptr;
         const Slot& s = lanes_[lane].slots[j];
         return s.v ? &moves_[s.at] : nullptr;
     }
     // Set while some note's `apart` is not zero: an engine call per set of notes that move alike.
     void partNotes(int lane, bool on) { lanes_[lane].parted = on; }
+    static constexpr int kOpenSlot = cap::kLaneVoices;   // in a handle: the note turned the open sound
     static constexpr int slotOf(int32_t handle) { return (int)((uint32_t)handle >> 24); }
     int sounding(int lane) const { return lanes_[lane].voices; }
     // times a lane's voices were ended by endGone(); should be 0
@@ -262,6 +276,10 @@ class EngineLanes {
         int8_t shared = -1;
         uint16_t sharedShed = 0;
         Slot slots[cap::kLaneVoices];
+        // The open sound, in the arena: no pool's voice, so nothing takes it. patch, order: the hit that turned it
+        Slot own;
+        bool open = false;   // until its release
+        uint32_t began = 0;   // the clock at hear()'s sample
         uint32_t taken = 0;   // a bit per slot that holds a voice; their count
         uint8_t voices = 0;
         static_assert(cap::kLaneVoices <= 32, "a bit a slot");
@@ -313,6 +331,10 @@ class EngineLanes {
     void playRest(Lane& L, float* l, float* r, int n);
     void endGone(Lane& L, float* l, float* r);
     void drop(int lane, int slot, bool giveBack);
+    int8_t patchFor(Lane& L, const int16_t* locked, bool spare);
+    void turnOpen(Lane& L, int8_t patch);
+    bool turnsOpen(Lane& L, const core::NoteEvent& ev, const int16_t* locked, bool spare);
+    void playOpen(Lane& L, float* l, float* r, int n);
     int freeLocked() const;
     void unlock(Lane& L, Slot& s);
     int firstToLose(const Lane& L, int& n) const;
@@ -344,6 +366,10 @@ class EngineLanes {
     uint32_t order_ = 0;
     uint32_t goneEnded_ = 0;
     uint32_t seed_ = 0;
+    struct {
+        uint32_t at;
+        float bar, intoBar;
+    } now_ = {};
     Lane lanes_[cap::kLanes];
     Locked locked_[cap::kVoices];
     engines::colour::Fade fade_[cap::kColourFades];

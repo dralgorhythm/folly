@@ -244,7 +244,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.bow.start | 6345 | the same, every block a note from silence |
 | engine.live | 2538 | what came in a beat ago, one lane struck every 8 blocks |
 | engine.live.tuned | 4932 | now, seven semitones up: two heads by turns |
-| engine.live.turn | 19637 | tuned and held, the block where the next head looks for its place |
+| engine.live.turn | 7947 | tuned and held, the dearest block: a part of the search for the next head's place |
 | engine.live.hit | 2463 | the last sound, as it came in |
 | engine.grain | 20852 | eight grains an octave up, struck every 8 blocks |
 | engine.grain.shed | 11471 | the same after both shed steps |

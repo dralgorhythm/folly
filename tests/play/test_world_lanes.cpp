@@ -912,8 +912,38 @@ void testNames() {
     }
 }
 
+// A name is no height, on any lane: a World's measures spread a lane's notes, its names don't
+void testNamesAreNoHeights() {
+    worlds::WorldDesc says{998,
+                           "Says",
+                           {{"A", 0}, {"B", 0}, {"C", 0}, {"D", 0}},
+                           1,
+                           {"X"},
+                           {},
+                           1,
+                           earReset,
+                           [](void*, const worlds::WorldIn& in, worlds::WorldOut& out) {
+                               if (in.tick % cap::kTicksPerStep == 0)
+                                   out.hits[out.n++] = worlds::WorldHit{
+                                       0, 100, (uint8_t)(1 + in.tick / cap::kTicksPerStep * 8 % 127), 0};
+                           },
+                           nullptr};
+    worlds::lend(&says);
+    for (const bool names : {false, true}) {
+        says.names = names;
+        Run r(makePitched);
+        r.pj->grounds[0].worlds[0].type = says.id;
+        r.play(2, 32);
+        const std::vector<int> notes = r.pitches(0);
+        CHECK(notes.size() > 20 && (distinct(notes) == 1) == names, "names %d: %zu notes, %d pitches", names,
+              notes.size(), distinct(notes));
+    }
+    worlds::lend(nullptr);
+}
+
 int main() {
     testNames();
+    testNamesAreNoHeights();
     testFoundSounds();
     testHeardRing();
     testHeldLanesTurnTogether();
