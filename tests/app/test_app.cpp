@@ -6825,6 +6825,51 @@ static void testSlices() {
         r.ui->refreshSlices();
         ok(cuts(5) == 16, "and a press finishes at once");
     }
+    {   // the device's own cut, then changes and a SAVE: UNDO back past all of it is not the song the slot has
+        Rig r;
+        std::vector<uint32_t> hits;
+        for (int i = 0; i < 16; ++i) hits.push_back((uint32_t)i * 13000);
+        const std::vector<int16_t> loop = burstLoop(hits, 220500);
+        r.lib->items[3].data = loop.data();
+        r.lib->items[3].length = (uint32_t)loop.size();
+        r.lib->items[3].rate = rate;
+        const auto rest = [&] {
+            for (int i = 0; i < 100; ++i) {
+                r.sv.now += 20;
+                r.ui->tick();
+            }
+        };
+        const auto save = [&] {
+            r.memory();
+            r.shiftKey(Key::Ok);
+        };
+        save();
+        rest();
+        const uint16_t bpm = r.pj->bpm;
+        r.lane(7).smpParam(PG_SMP, 0) = 3;
+        r.lane(7).smpParam(PG_SLC, SLC_MODE) = SLICE_SYNC;
+        r.ui->startedOn({0, false});
+        r.ui->undoing().start();
+        rest();
+        ok(findSlices(*r.pj, 3) && !r.ui->edited(), "(cut, and no change)");
+        r.ui->undoing().begin(r.sv.now);
+        r.pj->bpm = (uint16_t)(bpm + 7);
+        r.ui->undoing().name("SPEED", true);
+        rest();
+        save();
+        r.again(Key::Ok, true);
+        ok(!r.ui->edited(), "(saved with the change)");
+        const auto saved = r.sv.card[0];
+        for (int i = 0; i < 3; ++i) {
+            r.key(Key::SongK);
+            ok(r.pj->bpm == bpm && r.ui->edited(),
+               "UNDO past the change: the slot has another song " + std::to_string(i));
+            rest();
+            ok(r.ui->edited(), "and once it is cut again " + std::to_string(i));
+        }
+        save();
+        ok(r.sv.card[0] == saved, "so SAVE asks before it goes over that");
+    }
     {
         Project* p = new Project;
         makeDefaultProject(*p);
