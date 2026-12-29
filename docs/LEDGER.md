@@ -278,7 +278,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.replay | 149318 | a card makes every lane repeat its last bar |
 | stress.knobs | 174440 | the stress scene, the song gliding 16 knobs |
 | stress.pedal | 236011 | MORPH sweeping 32 knobs, with no load control |
-| hold.longest | 14094 | the longest the panel holds the sound off |
+| hold.longest | 14625 | the longest the panel holds the sound off |
 | hold.pedal | 22240 | the same for MORPH's pedal |
 | pass.pedal | 112801 | one pass of the main loop while that pedal moves |
 | pass.list | 662618 | working out one picture of PRISM's filter page |
