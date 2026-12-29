@@ -32,8 +32,8 @@ constexpr gfx::Figure kBroker = {1, 67, 58, 54};
 constexpr int kBrokerY = 76, kStraightens = 7, kPosesARow = 5;
 constexpr gfx::Figure kGlass = {130, 125, 12, 30}, kGlassLies = {150, 125, 14, 12}, kTag = {170, 125, 6, 9},
                       kTicket = {180, 125, 5, 6}, kTicketLit = {190, 125, 5, 6}, kKey = {200, 125, 3, 7},
-                      kTiny = {210, 125, 27, 32};
-enum Cat : uint8_t { kAwake, kShut, kFlick };
+                      kTiny = {210, 125, 38, 16}, kTail = {250, 125, 17, 26};
+enum Tail : uint8_t { kBack, kHangs, kHalfway, kOut };
 
 constexpr uint32_t kWall = 0x38223c, kLampRose = 0x8a5050, kLampEdge = 0xfff8dc, kShade = 0x945838, kBrass = 0xd09050,
                    kGold = 0xffd890, kPaleGold = 0xfff0b0, kSlat = 0x16424e, kSlatDark = 0x0f2c3a, kSlatLit = 0x20606a,
@@ -60,7 +60,7 @@ gfx::Figure good(int row, int kind, bool lit) {
 // the lamp over place x, in flat steps down to the shelf
 void cone(gfx::Canvas& c, int row, int x, uint32_t col, bool wide) {
     const int top = kTop[row] + 1, drop = wide ? 3 : 4;   // rows to one more art pixel each side
-    for (int y = top, half = 6; y < kShelf[row]; y += drop, ++half) {
+    for (int y = top, half = 5; y < kShelf[row]; y += drop, ++half) {
         const int x0 = x - half > kLeft + 2 ? x - half : kLeft + 2,
                   x1 = x + half + 1 < kRight - 2 ? x + half + 1 : kRight - 2;
         block(c, x0, y, x1 - x0, y + drop < kShelf[row] ? drop : kShelf[row] - y, col);
@@ -140,16 +140,16 @@ void flame(gfx::Canvas& c, int x, int y, uint32_t col) {
     block(c, x - 2, y - 2, 5, 2, kShade);
 }
 
-// Tiny, on the pavement: a blink, a flick of her tail, and her eyes shut at the shutter's bang
+// Tiny, asleep on the kerb: his tail flicks on the beat, and the shutter's bang wakes him
 void tiny(gfx::Canvas& c, const FaceIn& in, bool bang, int now) {
-    const int bar = (int)(in.now / (Tick)kBar % 12), step = now / kStep;
-    int is = kAwake;
-    if (!in.plays) is = in.pets && in.pets->wags(1, 2) ? kFlick : kAwake;
-    else if (bang || (bar % 3 == 1 && step == 5)) is = kShut;
-    else if (bar % 4 == 2 && (step == 9 || step == 11)) is = kFlick;
-    gfx::Figure f = kTiny;
-    f.x = (int16_t)(f.x + (f.w + 1) * is);
-    figure(c, in, f, 1, kFloor + 1 - f.h);
+    constexpr int kX = 250, kY = 128, kAhead = 11;   // ticks: it is out as the beat falls
+    const int u = (now + kAhead) % kBeat;
+    const Tail is = !in.plays ? kHangs : u < 5 ? kHalfway : u < 22 ? kOut : u < 32 ? kHalfway : u < 48 ? kBack : kHangs;
+    gfx::Figure him = kTiny, tail = kTail;
+    if (bang) him.y = (int16_t)(him.y + him.h + 1);
+    tail.x = (int16_t)(tail.x + tail.w * is);
+    figure(c, in, him, kX, kY);
+    figure(c, in, tail, kX + 31, kY + 6);
 }
 
 void shutter(gfx::Canvas& c, int down) {   // art pixels. Its slats stay where they are: only the foot costs tiles
@@ -204,7 +204,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
         }
     }
 
-    tiny(c, in, s.called && now >= 2 * kBeat && now < 3 * kBeat, now);
+    tiny(c, in, s.called && now >= 2 * kBeat && now < 3 * kBeat + kBeat / 2, now);
 
     // what lies on the counter: up one after the other, down in the bar's last step
     int bought = 0;
@@ -223,7 +223,8 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     him.y = (int16_t)(him.y + (kBroker.h + 1) * (pose / kPosesARow));
     const int up = buying ? now + rest - kDecide * kStep : 0, left = kBar - now - rest;
     const int tall = up < left ? up / 2 : left / 2;
-    const int y = kBrokerY - (tall < kStraightens ? (tall > 0 ? tall : 0) : kStraightens) + (in.now / (2 * kBeat) & 1);
+    const int y = kBrokerY - (tall < kStraightens ? (tall > 0 ? tall : 0) : kStraightens) +
+        ((in.now + kBeat / 2) / (2 * kBeat) & 1);   // off the beat, where the rest moves
     him.h = (int16_t)(kCounter - y < kBroker.h ? kCounter - y : kBroker.h);
     figure(c, in, him, kHatch, y);
     for (int r = 0; r < kRows; ++r) {   // what they owe, each shelf's dearest

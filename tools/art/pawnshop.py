@@ -2,8 +2,8 @@
 """PAWNSHOP's place: a shop window at dusk with three shelves, and the broker's hatch beside it. python3 pawnshop.py
 OUT.png CAST.png, then tools/bake_backdrop.py each. worlds/PawnshopFace.cpp draws the goods, the broker, the sand-glass,
 the tags, the keys, the coins and the shutter. The cast: the goods of the low, middle and high shelf, unlit and under
-them lit; the broker still, blinking, listening, blinking as he listens, buying, counting, leaning out; Tiny under the
-three balls, awake, a blink, the tip of her tail up.
+them lit; the broker still, blinking, listening, blinking as he listens, buying, counting, leaning out; Tiny on the
+kerb, asleep and awake, and his tail by itself: back a little, hanging, halfway, out.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from pk import *; import people, pets
@@ -110,9 +110,13 @@ def built(f, *dark): b = Body(); f(b, *dark); return b
 def views():
     goods = [[view(built(f, *dark), 30, 32, (15 + (f is gramophone), 30), u, -.28, (-.35, .85, .6), .16, 3, (.10, .72)) for dark in (('sea',) if f is lantern else (), ())] for f, u in GOODS]
     return goods, [view(broker(*q), 84, 112, (42, 108), 1., -.30, (-.5, .8, .55), .10, 3, (.14, .78)) for q in POSES]
-def tiny(shut, flick):   # her tail round her paws
-    s = pets.tiny_sit(); a = pets.Pose(s.w, s.h); a.limb([(8, 28, 2.2), (13, 29.6, 2.2), (19, 29.4, 1.9)], 'fur'); a.limb([(19, 29.2, 1.8), (23.4, 28.6 - 1.4 * flick, 1.5), (25.6, 27 - 3.6 * flick, .9)], 'cream')
-    s.over = [(12, 1, pets.TINY_DOZE if shut else pets.TINY_FACE, pets.T)]; return s, a
+def tiny(awake):   # stretched on the kerb, chin down
+    s = pets.Pose(38, 16); s.ell(21, 8.6, 14, 5.6, 'fur'); s.ell(31, 8.2, 6.4, 6, 'fur'); s.limb([(24, 12.4, 1.7), (31, 12.6, 1.6)], 'cream'); s.limb([(10, 12, 1.7), (17, 12.4, 1.7)], 'fur'); s.limb([(3, 12.4, 1.3), (11, 12.6, 1.2)], 'cream')
+    for q in (17, 20.6, 24.2): s.limb([(q, 3.6, .6), (q + .8, 6.6, .5)], 'rust')
+    s.limb([(27.4, 6, .5), (28.4, 9.4, .5)], 'rust'); s.put(1, 2, pets.TINY_FACE if awake else pets.TINY_DOZE, pets.T); return s
+def tail(out):   # from his back over the edge
+    s = pets.Pose(17, 26); x = lambda d: 7.2 + out * d * d * 3.4
+    s.limb([(5, 2.6, 2.2), (7, 5.4, 2.3), (x(.3), 10, 2.4), (x(.65), 14, 2.5)], 'fur'); s.limb([(x(.65), 14, 2.4), (x(1) + out * .8, 18.6 - abs(out) * 1.6, 1.7), (x(1) + out * 2.4, 21.4 - abs(out) * 3.6, .8)], 'cream'); return s
 DIM, LIT = (.92, .86, .92), (1.10, 1.06, 1.0)
 def cast():
     s = Pic(CAST); s.a[:] = 0; goods, people_ = views(); rgb = lambda c: np.array([c >> 16, c >> 8 & 255, c & 255], float)
@@ -142,10 +146,8 @@ def cast():
     for x, c, stripe in ((180, GREY, 2), (190, PALE, 5)): R(x, y + 1, x + 5, y + 6, c); R(x + 1, y + 3, x + 4, y + 4, stripe); R(x + 2, y, x + 3, y + 2, 2)  # a ticket, and as it plays
     x = 200; R(x, y, x + 3, y + 3, BRASS); s.a[y + 1, x + 1] = 0; R(x + 1, y + 3, x + 2, y + 7, RUST); R(x + 2, y + 5, x + 3, y + 6, RUST)  # a key
     own = dict(fur=BRASS, rust=RUST, glow2=BRASS, cream=CLOTH, eye=GOLD, pupil=DARK, nose=5)
-    for k, q in enumerate(((0, 0), (1, 0), (0, 1))):
-        t = Pic(CAST); t.a[:] = 0
-        for part in tiny(*q): pets.stamp(t, part, 0, 0, own)
-        s.a[125:157, 210 + 28 * k:237 + 28 * k] = t.a[0:32, 8:35]
+    for k in (0, 1): pets.stamp(s, tiny(k), 210, 125 + 17 * k, own)
+    for k, out in enumerate((-.4, 0, .5, 1)): pets.stamp(s, tail(out), 250 + 17 * k, 125, own)
     return s
 if __name__ == '__main__':
     shop().save(sys.argv[1]); cast().save(sys.argv[2])
