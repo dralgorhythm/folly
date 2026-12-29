@@ -15,3 +15,6 @@
     */src/fx/lane/Delay.cpp.*(.text .text.*)
     */src/audio/InstrumentMovers.cpp.*(.text .text.*)
     */src/audio/Instrument.cpp.*(.text._ZN5audio10Instrument10beginBlockEv)
+    */src/app/Sequencer.cpp.*(.text .text.*)
+    */src/audio/Sampler.cpp.*(.text .text.*)
+    */src/fx/lane/BadLine.cpp.*(.text .text.*)
