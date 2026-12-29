@@ -339,7 +339,7 @@ void hush() {
             // its error against the input, and what is left of it, in dB over the samples from a to b seconds
             const auto db = [&](double a, double b, bool error) {
                 double sum = 0;
-                const int from = (int)(a * kRate), to = (int)(b * kRate);
+                const int from = (int)(a * kRate), to = std::min((int)(b * kRate), kAll);
                 for (int i = from; i < to; ++i) {
                     const double x = room[(size_t)i] / 32767.0 - (error ? in[(size_t)i] : 0.0f);
                     sum += x * x;
