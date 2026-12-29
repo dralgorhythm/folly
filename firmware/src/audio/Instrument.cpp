@@ -180,6 +180,7 @@ void Instrument::endPreview() {
 DBOY_COLD BarNow Instrument::barNow(int frames) const { return seq_->barNow(frames); }
 
 DBOY_COLD void Instrument::placeFx(int frames) {
+    seq_->songChord(fx_.laneChord(), fx::lane::Place::kNotes);
     fx_.setPlace(seq_->placeBeat(frames), tp_->playing != 0 && seq_->begun(), frames);
 }
 

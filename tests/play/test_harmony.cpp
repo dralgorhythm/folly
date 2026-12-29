@@ -2,6 +2,7 @@
 // PITCH.
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include <algorithm>
 #include <map>
@@ -1144,7 +1145,24 @@ void testPageAndSound() {
           drawn, named);
 }
 
+// What an effect that sings the song's chord is told (fx/lane/LaneFx.h, Place::chord): each bar's own, root first
+void testSongChord() {
+    g_opts = {};
+    const uint8_t want[4][4] = {{57, 60, 64, 0}, {53, 57, 60, 0}, {48, 52, 55, 0}, {55, 59, 62, 0}};   // Am F C G
+    Run r(makeBand);
+    int wrong = 0, asked = 0;
+    r.play(8, 64, [&](Run& x) {
+        if (x.tp.gstep < 0 || x.tp.gstep % 16 == 15) return;   // the next bar's may be up by then
+        uint8_t got[4];
+        x.seq->songChord(got, 4);
+        ++asked;
+        wrong += memcmp(got, want[x.tp.gstep / 16 % 4], sizeof got) != 0;
+    });
+    CHECK(wrong == 0 && asked > 1000, "%d of %d blocks tell another chord than the song's", wrong, asked);
+}
+
 int main() {
+    testSongChord();
     testSamplerFollows();
     testAutoByRole();
     testProgression();
