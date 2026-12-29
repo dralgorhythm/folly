@@ -54,7 +54,7 @@ Aim for about 60 tiles while playing and no idle animation. When a change beats 
 | HOME ALL FILTER | 109 | the demo, ALL FILTER turning: its band lies over every row |
 | HOME DELAY | 70 | the demo, DELAY turning on a lane of many hits |
 | HOME lanes | 229 | four lanes in and out of a World, once a bar |
-| WORLD list | 166 | the list of Worlds under a turning hand |
+| WORLD list | 168 | the list of Worlds under a turning hand |
 | PLAY worlds | 59 | the demo with every lane on |
 | PLAY TEMP | 91 | the demo, TEMP held and let go: the ferns of ice |
 | NEXT lanes | 132 | three lanes muted and asked back once a bar; the worst is the bar line |
@@ -113,7 +113,7 @@ Aim for about 60 tiles while playing and no idle animation. When a change beats 
 | BOW hand | 121 | the window next door: she bows with every note |
 | BOW bright | 310 | the same while a hand turns BRIGHT |
 | STRING body | 78 | the washing line while DECAY rings |
-| WORLD fireflies | 34 | the clusters' glows and flashes over a still backdrop |
+| WORLD fireflies | 33 | the clusters' glows and flashes over a still backdrop |
 | WORLD sandpile | 115 | the hopper, the rope and the waves; the release drops it all |
 | SAMPLER sample | 91 | a light where the sample reads, Fern, the surf |
 | SAMPLER loop | 61 | the wave swells, and a light goes round the loop |

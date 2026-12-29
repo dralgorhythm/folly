@@ -22,7 +22,7 @@ struct Flight {
 };
 
 namespace flights {
-constexpr int kWing = 14, kHigh = 9, kRow = 150, kWings = 3, kGap = 13;   // as tools/art/world_pets.py lays them
+constexpr int kWing = 14, kHigh = 9, kRow = 60, kWings = 3, kGap = 13;   // as tools/art/world_pets.py lays them
 enum : uint8_t { SWIFT, NIGHTHAWK, PELICAN, RAVEN, PEREGRINE, HUMMINGBIRD };
 constexpr Flight kAll[] = {
     {core::unit::Ringing, SWIFT, 7, 158, 54, 30, 10, 37, 9000, 66, 3, 0x4a4038, 0x6a5e54},

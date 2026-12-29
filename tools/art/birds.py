@@ -649,7 +649,7 @@ PLACES = dict(
     eveninglake=Place(0, 0xf6cf98, [At(LOON, [(246, 139, 1)], wet=3)], trade=[(None, None, 0x141830), (None, None, 0xe8e0e4)]),
     fxdelay=Place(1, 0xf8e0b8, [At(LOON, [(58, 122, 1), (84, 113, 0)], wet=3)]),
     modal=Place(-1, 0xfcecb4, [At(GOOSE, [(229, 112, 0)], wet=3), At(GOOSE_FAR, [(258, 97, 0), (277, 93, 0), (264, 87, 0)], wet=2)]),
-    fireflies=Place(1, 0x8496aa, [At(WOOD_DUCK, [(256, 138, 0)], dict(g=0x183029, v=0x101829, w=0x627d9c, k=0x101829, r=0x92774a, R=0x101829, e=0xeee6c5, b=0x395073), 2), At(WOOD_HEN, [(274, 143, 0)], dict(k=0x101829), 2)], .6, [(0x8395ac, 0x627d9c, 0x92774a)]),
+    fireflies=Place(1, 0x6480a2, [At(WOOD_DUCK, [(256, 138, 0)], dict(g=0x183029, v=0x101829, w=0x627d9c, k=0x101829, r=0x92774a, R=0x101829, e=0xeee6c5, b=0x395073), 2), At(WOOD_HEN, [(280, 139, 0)], dict(k=0x101829), 2)], .6),
     sampler=Place(-1, 0xf0b078, [At(SANDPIPER, [(301, 127, 0)])], .85),
     wharf=Place(1, 0xf0c078, [At(GULL, [(28, 70, 1)]), At(GULL_FAR, [(92, 51, 0), (154, 50, 1), (217, 52, 0)])], trade=[(0x9c795a, 0xa47d4a, 0xc88c8c)]),
     grain=Place(1, 0xf0c898, [At(CRANE, [(214, 115, 1), (231, 117, 0)], dict(k=0x181820)), At(CRANE_FEEDS, [(196, 118, 0)], dict(k=0x181820))], trade=[(0xffbe73, 0xeec694, 0xc04838)]),
