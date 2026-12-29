@@ -263,7 +263,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.songkit | 154640 | the same, changed by the song itself |
 | stress.song | 138530 | another song comes in on a downbeat |
 | rec.round | 2933 | a take in bars going round on the REC page |
-| rec.line | 3845 | the line input heard and drawn on the REC page, a take running |
+| rec.line | 4169 | the line input heard and drawn on the REC page, a take running |
 | mover.waves | 3723 | forty movers' waves, half WITH SONG |
 | mover.lanes | 11576 | forty movers as a song plays them |
 | mover.hits | 11260 | the same, all on other lanes' hits, with GLIDE |
