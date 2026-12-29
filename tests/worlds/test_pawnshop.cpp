@@ -273,7 +273,6 @@ void testMischief() {
     How some, full;
     some.mischief = 64;
     full.mischief = 127;
-    const uint8_t* const k = kPreset[kFlatFee].knobs;
     const Run none = run(kPreset[kLoanShark].knobs, kTakes[0]), a = run(kPreset[kLoanShark].knobs, kTakes[0], some),
               b = run(kPreset[kLoanShark].knobs, kTakes[0], full);
     CHECK(!none.mischief && a.mischief > 0 && b.mischief > a.mischief, "MISCHIEF acts %d, %d times", a.mischief,
