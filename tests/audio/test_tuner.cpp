@@ -1,5 +1,5 @@
-// The baker's scale (gfx/Tuner.h) over a strip: known notes to a cent, in the right octave, and nothing of what isn't one
-// steady note.   ctest --test-dir tests/build -R tuner
+// The baker's scale (gfx/Tuner.h) over a strip: known notes to a cent, in the right octave, and nothing of what isn't
+// one steady note.   ctest --test-dir tests/build -R tuner
 #include <math.h>
 #include <stdio.h>
 
@@ -61,7 +61,8 @@ struct Ear {
     }
     void hush() {
         hear([] { return 0.0; }, 0, 0.8);
-        ok(!tuner.steady() && tuner.needle() == (float)gfx::Tuner::kRests, "it lies empty after a note", tuner.needle());
+        ok(!tuner.steady() && tuner.needle() == (float)gfx::Tuner::kRests, "it lies empty after a note",
+           tuner.needle());
     }
 };
 
@@ -106,7 +107,8 @@ int main() {
             String s(hzOf(open - 0.13), rate);
             const Heard h = e.hear([&] { return s() + 0.0005 * white(); }, open - 0.13, 2.0);
             ok(h.shown > h.all / 3 && h.worst <= kMost, "a string", h.worst);
-            ok(e.tuner.note() == open && e.tuner.cents() < 0 && !e.tuner.inTune(), "which one, and flat", e.tuner.note());
+            ok(e.tuner.note() == open && e.tuner.cents() < 0 && !e.tuner.inTune(), "which one, and flat",
+               e.tuner.note());
             e.hush();
         }
         const auto silent = [&](const std::function<double()>& sound, const char* what) {

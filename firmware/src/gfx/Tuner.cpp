@@ -87,8 +87,10 @@ float period() {
     constexpr int kFrom = 4, kTo = 200, kLook = 256;   // C6 to B0
     static_assert(kTo + kLook <= kRough, "inside");
     constexpr float kLike = 0.9f, kFirst = 0.93f, kLeast = 0.002f;
-    static float r[kTo + 1];   // how alike, a lag each
+    constexpr float kOne = 32000.0f;
     const int16_t* const x = gColumns.b;
+    int16_t* const r = gColumns.b + kRough;   // how alike, a lag each
+    static_assert(kRough + kTo < (int)(sizeof gColumns.b / sizeof *gColumns.b), "behind it");
     int32_t own = 0;
     for (int i = 0; i < kLook; ++i) own += x[i] * x[i];
     int32_t later = own;
@@ -97,15 +99,15 @@ float period() {
         int32_t both = 0;
         if (k >= kFrom)
             for (int i = 0; i < kLook; ++i) both += x[i] * x[i + k];
-        r[k] = 2.0f * (float)both / ((float)own + (float)later + 1.0f);
+        r[k] = (int16_t)(2.0f * kOne * (float)both / ((float)own + (float)later + 1.0f));
     }
     const auto hill = [&](int k) {   // its height, 0: none
-        const float a = r[k - 1], b = r[k], c = r[k + 1];
+        const float a = (float)r[k - 1], b = (float)r[k], c = (float)r[k + 1];
         return b > a && b >= c ? b + 0.25f * topOf(a, b, c) * (c - a) : 0.0f;
     };
     float best = 0.0f;
     for (int k = kFrom + 1; k < kTo; ++k) best = fmaxf(best, hill(k));
-    if (best < kLike) return 0.0f;
+    if (best < kLike * kOne) return 0.0f;
     int k = kFrom + 1;
     while (hill(k) < kFirst * best) ++k;
     float p = 2.0f * (float)k;
