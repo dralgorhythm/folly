@@ -140,6 +140,7 @@ std::string playApart(const Project& a, const Project& b) {
 
 struct PlayServices : HostServices {
     audio::Instrument* inst = nullptr;
+    audio::LineIn line;
     audio::Recorder recorder;
     std::vector<int16_t> takeRoom = std::vector<int16_t>(12 * 44100);
     std::unique_ptr<audio::SongExport> exporter;
@@ -173,6 +174,7 @@ struct PlayServices : HostServices {
 
     bool recAvailable() override { return true; }
     void recListen(const RecSettings& s, bool on) override {
+        line.want(audio::LineIn::Page, on && s.source == 0);
         recorder.setSource(s.source == 0 ? audio::Recorder::Line : audio::Recorder::Output);
         recorder.setMonitor(on ? s.monitor / 127.0f : 0.0f);
         recorder.setListening(on);
@@ -417,7 +419,8 @@ struct Player {
                     fail(t);
                     break;
                 }
-            sv.recorder.block(rx, l, r, kBlock, inst->barNow(kBlock));
+            if (sv.line.on()) sv.line.block(rx, kBlock);
+            sv.recorder.block(sv.line, l, r, kBlock, inst->barNow(kBlock));
             // its room is taken before: nothing may take memory here
             if (heard && heard->size() < heard->capacity()) {
                 uint32_t h = heard->empty() ? 2166136261u : heard->back(), w = 0;
