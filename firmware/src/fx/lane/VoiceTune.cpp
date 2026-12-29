@@ -227,7 +227,8 @@ int tune(State& s, float note, bool fresh) {
         s.off = (int8_t)lean::floorInt(o + 0.5f), s.placed = true;
     return s.notes[0] + 12 * s.off;
 }
-__attribute__((noinline)) void aim(State& s) {
+// once a piece, so built for size: 0.3 KB for 0.02 units
+DBOY_COLD void aim(State& s) {
     const int8_t* const way = kWays[s.way];
     const float e = s.lite ? 0
         : way[1]           ? 0.8f * s.level
