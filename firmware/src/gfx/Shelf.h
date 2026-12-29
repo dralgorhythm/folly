@@ -10,7 +10,7 @@ class Strip;
 namespace gfx {
 
 // The whole bars played last, or a take, as REC's page lays them out: a place a bar, eight at most, or an eighth of the
-// time each when it isn't in bars. Read a little each picture, half a bar at most. Main loop only.
+// time each when it isn't in bars. Read a little each picture, a third of a bar at most. Main loop only.
 class Shelf {
    public:
     static constexpr int kPlaces = 8;

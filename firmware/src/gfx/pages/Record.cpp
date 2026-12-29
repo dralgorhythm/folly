@@ -155,7 +155,8 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
         constexpr int kY = 62, kTall = 27, kPad = 14;
         const int w = Canvas::measure(F::kDisplay600_16, head.c_str(), kLs06) + 2 * kPad, x = (kWidth - w) / 2;
         cv.fill(x, kY, w, kTall, 0x0c0e18, 255, kTall / 2);
-        cv.text(F::kDisplay600_16, x + kPad, kY + 5, head.c_str(), st.loud ? kWarn : kCapInk, Align::Left, kLs06);
+        cv.text(F::kDisplay600_16, x + kPad, kY + 5, head.c_str(),
+                (r.state == REC_DONE ? r.clipped : st.loud) ? kWarn : kCapInk, Align::Left, kLs06);
     }
     keysOf(foot, ui, f);
     if (*foot.c_str()) footer(cv, foot.c_str());

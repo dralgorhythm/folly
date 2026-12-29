@@ -39,17 +39,18 @@ void Shelf::hear(const audio::Strip* s, bool playing) {
 
 template <class At>
 void Shelf::fill(uint32_t rate, uint32_t frames, At&& at) {
-    constexpr int kProbes = 16;
-    int left = Icing::kCols / 2;
+    constexpr uint32_t kReads = 256;   // of a column, at most
+    int left = Icing::kCols / 3;
     for (int i = 0; i < n_; ++i) {
         const uint32_t from = line_[i] - line_[0], wide = line_[i + 1] - line_[i];
         const float ms = (float)wide * 1000.0f / (float)(Icing::kCols * rate);
         for (; cols_[i] < Icing::kCols && left > 0; ++cols_[i], --left) {
             const uint32_t a = from + wide / Icing::kCols * cols_[i], b = a + wide / Icing::kCols;
             if (b > frames) return;
-            float peak = 0.0f;
-            for (uint32_t k = 0; k < (uint32_t)kProbes; ++k)
-                peak = fmaxf(peak, fabsf((float)at(a + (b - a) * k / kProbes)) * (1.0f / 32768.0f));
+            int top = 0;
+            for (uint32_t k = a, by = (b - a + kReads - 1) / kReads; k < b; k += by)
+                if (const int x = at(k); x > top || -x > top) top = x < 0 ? -x : x;
+            const float peak = (float)top * (1.0f / 32768.0f);
             bar_[i].h[cols_[i]] =
                 peak > Icing::kTooLoudPeak ? Icing::kTooLoud : Icing::of(fminf(held_[i].take(peak, ms), 0.84f));
         }

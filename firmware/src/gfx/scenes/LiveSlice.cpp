@@ -78,19 +78,19 @@ void sliceOfCake(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
             at = from - fmodf(in_, piece);
         } else if (back) at = now;
     } else {
-        at = thing < 0 ? (float)kEmpty[when - lv::HIT1] : b[thing].at;
-        const int from = nearest(at * kEach) % kAll;
+        const float begins = thing < 0 ? (float)kEmpty[when - lv::HIT1] : b[thing].at;
+        const int from = nearest(begins * kEach) % kAll;
         slice = soundAt(b.icing((float)from > now * kEach), from);
+        if (slice.to > kAll) slice.from -= slice.to - kAll, slice.to = kAll;
         const float lasts = (float)(slice.to - slice.from) / kEach,
                     into = in.sounding ? fminf(gone * speed, lasts) : 0.0f;
-        at += back ? lasts - into : into;
+        at = (float)slice.from / kEach + (back ? lasts - into : into);
     }
-    at -= floorf(at * (1.0f / 16.0f)) * 16.0f;
     if (when < lv::HIT1) {   // a slice as long as it plays back
+        at -= floorf(at * (1.0f / 16.0f)) * 16.0f;
         const int wide = Icing::kStep * (kAgo[when] >= 4.0f ? 4 : kAgo[when] >= 2.0f ? 2 : 1);
         slice.from = (int)(at * kEach) / wide * wide, slice.to = slice.from + wide;
     }
-    if (slice.to > kAll) slice.from -= slice.to - kAll, slice.to = kAll;
 
     // how loud it is. A knob that shapes it shows it, over and over, with nothing playing
     constexpr float kShowMs = 1800.0f, kHoldsMs = 500.0f;
