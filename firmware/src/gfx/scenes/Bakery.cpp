@@ -101,7 +101,7 @@ void jam(Canvas& cv, const Backdrop& cast, int col, float ms, bool old, int up) 
     }
     const int at = col * kCol / kPx, x = kLeft + 2 + (at < 6 ? 6 : at > 172 ? 172 : at);
     const int frame = old || ms > 230.0f ? 2 : ms > 60.0f ? 1 : 0;
-    cv.figure((x - 19) * kPx, (81 - up) * kPx, kJam.w, kJam.h, dressed[old], kJam.x + frame * kJam.w, kJam.y, 0, 0);
+    cv.figure((x - 19) * kPx, (86 - up) * kPx, kJam.w, kJam.h, dressed[old], kJam.x + frame * kJam.w, kJam.y, 0, 0);
     // its drips run down the front, and stop there
     constexpr struct {
         int8_t x, wide, late, far;

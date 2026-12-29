@@ -527,7 +527,7 @@ void Ui::benchNow(gfx::LiveIn& live, const TransportView& tp) const {
         bench_.hear(strip);
         if (ps.mode == Mode::Record && (recording().state == REC_IDLE || recording().state == REC_ARMED))
             shelf_.hear(recSettings().source == REC_FOLLY ? nullptr : strip, tp.playing);
-        if (const int n = ring ? ring->count(ps.sel) : 0) gate = ring->at(ps.sel, n - 1).gate;
+        if (const int n = ring ? ring->count(ps.sel) : 0) gate = gateLen(ring->at(ps.sel, n - 1).gate);
         if (ring && playsByItself(l)) trackOf(*ring, pj_, pattern(), ps.sel, false, track);
     }
     live.bench = &bench_;
