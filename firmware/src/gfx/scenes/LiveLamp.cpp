@@ -149,7 +149,7 @@ void lampAndBread(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     s.high += ((float)v[lv::TUNE] * (12.0f / 240.0f) - s.high) * pace;
     const Lamp lamp{placeX(at), (float)kLevel - s.high, s.lean, kRow[thing < 0 ? 0 : b[thing].band] - 1};
 
-    fire(cv, b.level(), dt);
+    fire(cv, {b.level()}, dt);
     art(cv, kRailX, kRailY, kWaveCols, kRailY + 1, kRail);
     art(cv, kRailX, kRailY + 1, kWaveCols, kRailY + 2, kDark);
     const uint32_t run = in.moves.runMs % 3300;

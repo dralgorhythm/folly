@@ -1,171 +1,8 @@
 // REC with BARS (docs/RECORDING.md): a take keeps the song's bar lines and comes back in time and as loud as it was
 // heard.
-#include <math.h>
-#include <stdio.h>
-#include <string.h>
-
-#include <algorithm>
-#include <functional>
-#include <memory>
-#include <string>
-#include <vector>
-
-#include "HostServices.h"
-#include "app/Slicer.h"
-#include "app/Ui.h"
-#include "audio/Instrument.h"
-#include "audio/Recorder.h"
-#include "audio/Sounds.h"
-
-using namespace app;
-
-static int checks = 0, fails = 0;
-static void ok(bool c, const std::string& m) {
-    ++checks;
-    if (!c) {
-        ++fails;
-        printf("FAIL %s\n", m.c_str());
-    }
-}
+#include "BarsRig.h"
 
 namespace {
-constexpr int kBlock = 32, kRate = 44100;
-constexpr int kLane = 9;
-
-struct Services : HostServices {
-    audio::LineIn line;
-    audio::Recorder recorder;
-    SampleLib* lib = nullptr;
-    std::vector<int16_t> room = std::vector<int16_t>(20 * kRate), kept;
-    int late = 0;
-
-    audio::Instrument* inst = nullptr;
-    std::function<void()> writing = [] {};   // the audio goes on while the card is written
-
-    int activeVoices(int part) override { return inst ? inst->activeVoices(part) : 0; }
-    bool recAvailable() override { return true; }
-    void recListen(const RecSettings& s, bool on) override {
-        recorder.setSource(s.source == 0 ? audio::Recorder::Line : audio::Recorder::Output);
-        recorder.setListening(on);
-        line.want(audio::LineIn::Page, on && s.source == 0);
-    }
-    bool recStart(const RecSettings& s) override {
-        if (s.need > room.size()) return false;
-        audio::Recorder::Config c;
-        c.source = s.source == 0 ? audio::Recorder::Line : audio::Recorder::Output;
-        c.autoCapture = s.autoCapture != 0;
-        c.bars = s.need ? kRecBars[s.bars] : 0;
-        c.late = (uint8_t)late;
-        c.stopSeconds = 0.01f;   // AUTO STOP has no say in bars
-        c.rate = kRate;
-        recorder.start(room.data(), (uint32_t)room.size(), c);
-        return true;
-    }
-    void recStop() override { recorder.stop(); }
-    void recStatus(RecStatus& o) override {
-        o.state = (uint8_t)recorder.state();
-        o.frames = recorder.frames();
-        o.capacity = recorder.capacity();
-        o.rate = kRate;
-        o.data = recorder.data();
-        o.bars = (uint8_t)recorder.bars();
-        o.playing = recorder.playing();
-    }
-    int recKeep() override {
-        if (recorder.state() != audio::Recorder::Done) return -1;
-        recorder.fromTheTop();
-        writing();
-        kept.assign(room.begin(), room.begin() + recorder.frames());
-        SampleItem& it = lib->items[lib->count];
-        memset(&it, 0, sizeof it);
-        strcpy(it.name, "REC0001");
-        it.cat = (uint8_t)lib->addCategory("REC");
-        it.data = kept.data();
-        it.length = (uint32_t)kept.size();
-        it.rate = kRate;
-        recorder.clear();
-        return lib->count++;
-    }
-    void recDiscard() override {
-        recorder.stop();
-        recorder.clear();
-    }
-};
-
-struct Player {
-    std::unique_ptr<Project> pj{new Project};
-    std::unique_ptr<Transport> tp{new Transport};
-    std::unique_ptr<SampleLib> lib{new SampleLib};
-    std::vector<int16_t> store = std::vector<int16_t>(kFactoryFrames);
-    Services sv;
-    std::unique_ptr<audio::Instrument> inst{new audio::Instrument};
-    std::unique_ptr<Ui> ui;
-    std::vector<float> out;
-    uint32_t samples = 0;
-
-    explicit Player(int bpm = 100) {
-        buildFactorySamples(*lib, store.data(), store.size());
-        slicerInit();
-        makeFactoryProject(0, *pj);
-        pj->bpm = (uint16_t)bpm;
-        for (Ground& g : pj->grounds) g.bpm = kFollowBpm, g.swing = kFollowSwing;
-        sv.lib = lib.get();
-        inst->init(kRate, *pj, *tp, *lib);
-        sv.inst = inst.get();
-        ui.reset(new Ui(*pj, *tp, *lib, sv));
-        ui->layerDown(kLane);
-        ui->layerUp(kLane);
-        run(0.1);
-    }
-    void block() {
-        if (samples % (8 * kBlock) == 0) {
-            sv.now = 1000 + (uint32_t)((uint64_t)samples * 1000 / kRate);
-            ui->tick();
-            inst->watch();
-            inst->prebuild();
-        }
-        sound();
-    }
-    void sound() {   // the interrupt's block
-        float l[kBlock], r[kBlock];
-        uint32_t rx[2 * kBlock];
-        for (int i = 0; i < kBlock; ++i)
-            rx[2 * i] = rx[2 * i + 1] =
-                (uint32_t)(int32_t)(0.25f * sinf((float)(samples + (uint32_t)i) * 0.05f) * 2147483000.0f);
-        inst->beginBlock();
-        inst->render(l, r, kBlock);
-        if (sv.line.on()) sv.line.block(rx, kBlock);
-        sv.recorder.block(sv.line, l, r, kBlock, inst->barNow(kBlock));
-        out.insert(out.end(), l, l + kBlock);
-        samples += kBlock;
-    }
-    void run(double seconds) {
-        for (int n = (int)(seconds * kRate / kBlock); n > 0; --n) block();
-    }
-    bool until(uint8_t state, double seconds) {
-        for (int n = (int)(seconds * kRate / kBlock); n > 0 && (uint8_t)sv.recorder.state() != state; --n) block();
-        return (uint8_t)sv.recorder.state() == state;
-    }
-    void key(Key k) {
-        ui->keyDown(k);
-        ui->keyUp(k);
-        run(0.05);
-    }
-    void openRec(bool folly) {
-        ui->keyDown(Key::Shift);
-        key(Key::Rec);
-        ui->keyUp(Key::Shift);
-        run(0.3);
-        ok(ui->mode() == Mode::Record, "the REC page is open");
-        if (folly) ui->turn(0, 1);
-        run(0.05);
-    }
-    std::string said() {
-        const char* t = ui->toast();
-        return t ? t : "";
-    }
-};
-
 double loud(const float* x, size_t n) {
     double s = 0.0;
     for (size_t i = 0; i < n; ++i) s += (double)x[i] * x[i];
@@ -362,13 +199,202 @@ void turnedAtItsEnd() {
     int b = 4;
     while (r.state() != audio::Recorder::Done) block(b++);
     while (b % 8 != 4) block(b++);
-    r.fromTheTop();
+    r.fromTheTop(room);
     bool right = true;
     for (int k = 0; k < 16; ++k, ++b) {
         block(b);
         right = right && fabsf(l[kBlock - 1] - (b / 4 % 2 ? 0.25f : 0.5f)) < 0.1f;
     }
     ok(right, "kept at the very end of a round, it goes on from the next bar");
+}
+
+// A take of what was played already: it comes in at the next bar line, in the bar the song is in, and its window moves
+// under it. The recorder alone
+void keptLast() {
+    static audio::LineIn line;
+    constexpr int kBlocks = 64, kBar = kBlocks * kBlock, kTook = 5;   // bars 3 to 7 of the song
+    static int16_t room[1000 + kTook * kBar];
+    const auto level = [](int songBar) { return 0.1f + 0.1f * (float)songBar; };
+    for (const bool turned : {false, true}) {
+        audio::Recorder r;
+        audio::Kept k;
+        k.at = room + 1000;
+        k.bars = kTook;
+        k.firstBar = 3;
+        for (int i = 0; i <= kTook; ++i) k.line[i] = (uint32_t)(i * kBar);
+        for (int i = 0; i < kTook * kBar; ++i) k.at[i] = (int16_t)(level(3 + i / kBar) * 32767.0f);
+        audio::Recorder::Config c;
+        c.source = audio::Recorder::Output;
+        r.begin(kTook * kBar, c, k);
+        ok(r.state() == audio::Recorder::Done && r.bars() == kTook && r.playing() < 0, "it is a finished take");
+        int b = 8 * kBlocks + 20;
+        // the take is `n` bars from bar `first` of the song: does what is heard fit? Once `cut` is over
+        const auto heard = [&](int blocks, int first, int n, bool song) {
+            bool right = true;
+            for (int i = 0; i < blocks; ++i, ++b) {
+                BarNow now;
+                now.playing = true;
+                if (b % kBlocks == 0) now.at = 0, now.bar = b / kBlocks;
+                float l[kBlock], rr[kBlock];
+                for (int j = 0; j < kBlock; ++j) l[j] = rr[j] = 0.05f;
+                r.block(line, l, rr, kBlock, now);
+                const int bar = first + (((b / kBlocks - first) % n) + n) % n;
+                const float want = song ? 0.05f : level(bar);
+                if (b % kBlocks >= 24 && i >= 24) right = right && fabsf(l[31] - want) < 0.01f;
+            }
+            return right;
+        };
+        ok(heard(kBlocks - 20, 3, 5, true), "the song plays on until the bar line");
+        ok(heard(11 * kBlocks + 30, 3, 5, false), "then the take, each bar where the song has it");
+        r.window(3, 2);
+        ok(r.bars() == 2 && r.windowFrom() == 3 && r.frames() == 2 * kBar && heard(5 * kBlocks, 6, 2, false),
+           "BARS on 2: its last two, still in time");
+        r.window(2, 2);
+        ok(heard(5 * kBlocks + 7, 5, 2, false), "a bar earlier");
+        r.window(4, 1);
+        ok(heard(5 * kBlocks + 7, 7, 1, false), "one bar");
+        r.window(0, 5);
+        ok(heard(11 * kBlocks + 7, 3, 5, false), "and all of them again: nothing was lost");
+        r.window(1, 4);
+        ok(heard(9 * kBlocks + 7, 4, 4, false), "four");
+        if (turned) r.window(0, 3);
+        const int first = turned ? 3 : 4, n = turned ? 3 : 4;
+        r.fromTheTop(room);
+        bool whole = r.frames() == (uint32_t)(n * kBar) && r.data() == room;
+        for (int i = 0; i < n; ++i) {
+            const int at = first + ((i - first) % n + n) % n;
+            whole = whole && fabsf((float)room[i * kBar + kBar / 2] / 32767.0f - level(at)) < 0.01f;
+        }
+        ok(whole, "kept, it lies at the beginning of its room, the loop's first bar first");
+        ok(heard(9 * kBlocks, first, n, false), "and goes on as it was");
+    }
+    // moved and kept before it ever came in
+    audio::Recorder r;
+    audio::Kept k;
+    k.at = room;
+    k.bars = kTook;
+    k.firstBar = 3;
+    for (int i = 0; i <= kTook; ++i) k.line[i] = (uint32_t)(i * kBar);
+    for (int i = 0; i < kTook * kBar; ++i) k.at[i] = (int16_t)(level(3 + i / kBar) * 32767.0f);
+    r.begin(kTook * kBar, audio::Recorder::Config(), k);
+    r.window(1, 4);
+    ok(r.playing() < 0, "it waits for the bar line in any window");
+    r.fromTheTop(room);
+    float l[kBlock], rr[kBlock];
+    bool right = true;
+    for (int b = 8 * kBlocks + 5; b < 13 * kBlocks; ++b) {
+        BarNow now;
+        now.playing = true;
+        if (b % kBlocks == 0) now.at = 0, now.bar = b / kBlocks;
+        for (int j = 0; j < kBlock; ++j) l[j] = rr[j] = 0.0f;
+        r.block(line, l, rr, kBlock, now);
+        const float want = b < 9 * kBlocks ? 0.0f : level(4 + b / kBlocks % 4);
+        if (b % kBlocks >= 24) right = right && fabsf(l[31] - want) < 0.01f;
+    }
+    ok(right, "kept while it waits: it still comes in on the line, in its bar");
+    // one sound, in no bars
+    k.bars = 0;
+    k.at = room + 700;
+    k.line[1] = 5000;
+    room[700] = 1234;
+    r.begin(kTook * kBar, audio::Recorder::Config(), k);
+    ok(r.state() == audio::Recorder::Done && !r.bars() && r.frames() == 5000, "one sound is a take without bars");
+    r.fromTheTop(room);
+    ok(r.data() == room && room[0] == 1234, "and is moved down too");
+}
+
+// The dot on REC: a take of what LINE IN played before the press
+void theDot() {
+    Player p(120);
+    constexpr uint32_t kBar = 2 * kRate;
+    p.plays = false;
+    p.openRec(false);
+    p.key(Key::Add);
+    ok(p.sv.recorder.state() == audio::Recorder::Idle && p.said() == "NOTHING TO KEEP YET",
+       "nothing was played: " + p.said());
+    p.key(Key::Left);
+    p.plays = true;
+    p.key(Key::Play);
+    p.run(2.0 * 6.4);
+    p.key(Key::Add);
+    const audio::Recorder& r = p.sv.recorder;
+    ok(r.state() == audio::Recorder::Done && r.kept().bars == 6 && r.bars() == 2 && r.windowFrom() == 4,
+       "six whole bars are there, and BARS says the last two count: " + p.said());
+    ok(r.playing() < 0, "it waits for the bar line");
+    p.run(2.0);
+    ok(r.playing() >= 0, "and comes in there");
+    const auto first = [&] {   // the sample played at the take's beginning
+        for (uint32_t at = 0; at < p.samples; ++at) {
+            bool same = true;
+            for (uint32_t i = 0; same && i < 400; i += 7)
+                same = abs(r.data()[i] - (int)(Player::played(at + i) * 32767.0f)) <= 1;
+            if (same) return (int)at;
+        }
+        return -1;
+    };
+    const int two = first();
+    p.key(Key::Left);
+    ok(r.windowFrom() == 3 && first() == two - (int)kBar, "left: a bar earlier");
+    for (int i = 0; i < 5; ++i) p.key(Key::Left);
+    ok(r.windowFrom() == 0 && r.bars() == 2, "no further than the first");
+    for (int i = 0; i < 9; ++i) p.key(Key::Right);
+    ok(r.windowFrom() == 4 && first() == two, "nor than the last");
+    p.key(Key::Left);
+    p.ui->turn(7, 1);
+    p.run(0.05);
+    ok(r.bars() == 4 && r.windowFrom() == 1, "BARS on 4: those that end where the two did");
+    p.ui->turn(7, 1);
+    p.run(0.05);
+    ok(r.bars() == 6 && r.windowFrom() == 0, "on 8: as many as there are");
+    p.ui->turn(7, -3);
+    p.run(0.05);
+    ok(r.bars() == 1, "and one");
+    p.ui->turn(7, 1);
+    p.run(0.05);
+    ok(r.bars() == 2, "two again");
+
+    p.key(Key::Add);
+    ok(r.state() == audio::Recorder::Done && p.said().find("AGAIN DROPS TAKE") != std::string::npos,
+       "over a take the dot asks first: " + p.said());
+    p.run(1.0);
+    p.key(Key::Add);
+    ok(r.state() == audio::Recorder::Done && r.kept().bars > 6 && first() > two, "and then takes the newest");
+    const Sound was = p.pj->sounds[kLane];
+    p.key(Key::SongK);
+    ok(r.state() == audio::Recorder::Idle && p.said() == "TAKE DROPPED" &&
+           !memcmp(&was, &p.pj->sounds[kLane], sizeof was),
+       "UNDO drops it: " + p.said());
+
+    p.key(Key::Add);
+    p.run(3.0);
+    const uint32_t frames = r.frames();
+    p.key(Key::Ok);
+    const Sound& now = p.pj->sounds[kLane];
+    ok(p.sv.kept.size() == frames && frames == 2 * kBar && now.engine == core::unit::Sampler &&
+           audio::sounds::pagesOf(now)[lanePageIndex(PG_SLC)][SLC_MODE] == SLICE_SYNC,
+       "three bars keep the two that count, on the lane, on SYNC: " + p.said());
+    p.key(Key::SongK);
+    ok(!memcmp(&p.pj->sounds[kLane], &was, sizeof was), "one UNDO brings the old lane back");
+
+    p.key(Key::Rec);
+    ok(p.until(REC_DONE, 9.0), "a take of the large ring");
+    p.key(Key::Left);
+    ok(r.bars() == 2 && !r.kept().bars, "has no other bars to go to");
+    p.key(Key::SongK);
+    ok(r.state() == audio::Recorder::Done, "and UNDO leaves it alone");
+    p.key(Key::Clear);
+
+    p.key(Key::Stop);
+    p.plays = false;
+    p.run(3.0);
+    p.plays = true;
+    p.run(1.0);
+    p.plays = false;
+    p.run(9.0);
+    p.key(Key::Add);
+    ok(r.state() == audio::Recorder::Done && !r.bars() && r.frames() > (uint32_t)kRate &&
+           r.frames() < (uint32_t)kRate * 8 / 5,
+       "stopped: the last thing played, " + std::to_string(r.frames()));
 }
 
 void mapsFull() {
@@ -401,6 +427,8 @@ void mapsFull() {
 
 int main() {
     turnedAtItsEnd();
+    keptLast();
+    if (engines::find(core::unit::Live)) theDot();   // its option on: play/take_bars_live_test
     mapsFull();
     twoBars(100, 0);
     twoBars(127, -400, true);   // far down in the mix

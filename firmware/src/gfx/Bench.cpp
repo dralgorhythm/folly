@@ -34,6 +34,7 @@ void Bench::add(float ago, float loud, int number, int band, float at) {
 void Bench::look(const audio::Strip* s, uint32_t ms, float stepMs, bool playing, float step) {
     constexpr float kPlaysOutMs = 2500.0f, kNoise = 0.004f, kHeld = 0.35f;
     constexpr uint32_t kLongest = 11025, kEvery = 8;   // samples: read at a time, and of those
+    if (replays_) n_ = 0, replays_ = rings_ = false;
     const float dt = begun_ ? fminf((float)(ms - was_), 4000.0f) : 0.0f, gone = dt / stepMs;
     was_ = ms;
     const float before = step_;
@@ -96,6 +97,27 @@ void Bench::look(const audio::Strip* s, uint32_t ms, float stepMs, bool playing,
     if (goes_ && half != atHalf_) half_[half] = 0.0f, atHalf_ = half;
     if (goes_ && peak > half_[half]) half_[half] = peak;
     begun_ = true;
+}
+
+void Bench::replay(const Shelf::Bar& bar, uint32_t ms, float stepMs, float step) {
+    const float gone = begun_ && replays_ ? fminf((float)(ms - was_), 4000.0f) / stepMs : 0.0f;
+    was_ = ms;
+    replays_ = begun_ = true;
+    goes_ = step >= 0.0f;
+    if (goes_) step_ = step;
+    level_ = 0.0f;
+    const int had = n_;
+    n_ = bar.n;
+    for (int i = 0; i < n_; ++i) {
+        const Shelf::Thing& t = bar.thing[i];
+        const float at = (float)t.at * 0.125f, before = i < had ? thing_[i].ago : (float)kPlaces;
+        float ago = goes_ ? step_ - at : before + gone;
+        if (ago < 0.0f) ago += (float)kPlaces;
+        thing_[i] = {at, ago,    ago,   0.5f, goes_ && step_ > at ? fminf((float)t.lasts, ago) : (float)t.lasts,
+                     0,  t.band, t.size};
+    }
+    for (float& h : half_) h = 0.5f;
+    quietMs_ = 1e6f;
 }
 
 int Bench::last(int band, int ago) const {

@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "audio/KeepLast.h"
 #include "audio/Strip.h"
 
 namespace {
@@ -201,6 +202,117 @@ void lending() {
     ok(r.strip.held() == kBlock && r.sample(r.strip.end() - 1) == 0,
        "lent again it hears again, and no sane number is silence");
 }
+
+using audio::Kept;
+using audio::Strip;
+
+// What KEEP LAST gives: `from` is the sample played at its beginning
+bool plays(const Kept& k, uint32_t from, uint32_t frames, float level) {
+    for (uint32_t i = 0; i < frames; ++i)
+        if (k.at[i] != voice(from + i, level)) return false;
+    return true;
+}
+
+void keepsBars() {
+    Strip::Last l;
+    Kept k;
+    for (const bool beside : {true, false}) {
+        const std::string how = beside ? ", beside the strip" : ", in the strip's own room";
+        Rig r(0);
+        constexpr uint32_t kRing = 9 * kBar + 77;
+        std::vector<int16_t> pool(500 + kRing);
+        r.strip.lend(pool.data() + 500, kRing);
+        r.bars(13.3, 0.3f);
+        std::vector<int16_t> room(8 * kBar);
+        ok(r.strip.last(true, true, l) && l.bars == 8 && l.firstBar == 5, "the last eight whole bars" + how);
+        if (beside) {
+            r.strip.stay(true);
+            ok(copyLast(r.strip, l, room.data(), k), "copied");
+        } else {
+            r.strip.freeze(true);
+            takeRing(r.strip, l, pool.data() + 500, pool.data(), k);
+            ok(k.at == pool.data(), "it begins where the samples end");
+        }
+        ok(k.bars == 8 && k.firstBar == 5 && k.line[8] == 8 * kBar && plays(k, 5 * kBar, 8 * kBar, 0.3f),
+           "sample for sample" + how);
+    }
+    {
+        Rig r(9 * kBar + 77);
+        r.bars(12.5, 0.3f);
+        std::vector<int16_t> room(8 * kBar);
+        r.strip.last(true, true, l);
+        r.strip.stay(true);
+        r.bars(1.7, 0.3f);   // it goes on faster than the copy
+        const bool some = copyLast(r.strip, l, room.data(), k);
+        ok(some && k.bars > 4 && k.bars < 8 && k.firstBar == 4 + 8 - k.bars && k.line[0] == 0 &&
+               k.line[k.bars] == (uint32_t)k.bars * kBar && plays(k, (uint32_t)k.firstBar * kBar, k.line[k.bars], 0.3f),
+           "what was written over is left out, by whole bars: " + std::to_string(k.bars));
+        r.bars(9, 0.3f);
+        ok(!copyLast(r.strip, l, room.data(), k), "all of it written over: nothing");
+    }
+    {
+        Rig r(9 * kBar + 77);
+        r.bars(0.7, 0.3f);
+        ok(!r.strip.last(true, true, l), "no whole bar yet: nothing");
+        r.bars(3, 0.3f);
+        ok(r.strip.last(true, true, l) && l.bars == 3, "then as many as there are");
+        r.bars(40, 0.0f);
+        std::vector<int16_t> room(8 * kBar);
+        ok(r.strip.last(true, true, l) && copyLast(r.strip, l, room.data(), k) && l.bars == 4 &&
+               plays(k, 0, 3 * kBar, 0.3f),
+           "forty silent bars later they are still there");
+        r.strip.stay(true);
+        const uint32_t end = r.strip.end();
+        r.bars(3, 0.0f);
+        ok(r.strip.end() - end == 3 * kBar, "it takes no step back while it is copied");
+        r.strip.stay(false);
+        r.bars(1.5, 0.3f);
+        ok(r.strip.last(true, true, l) && l.firstBar + l.bars == 48, "and a new bar is the last");
+    }
+    {
+        Rig r(3 * kBar + 77);
+        r.bars(9.2, 0.3f);
+        ok(r.strip.last(true, true, l) && l.bars == 2 && l.firstBar == 7, "a short strip gives what it holds");
+        r.bar = 20;
+        r.bars(2.0, 0.3f);
+        ok(r.strip.last(true, true, l) && l.bars == 1 && l.firstBar == 21,
+           "the song went elsewhere: only the bars since");
+    }
+    {
+        Rig r(12 * kBar);
+        r.bars(5.5, 0.3f);
+        r.playing = false;
+        r.bars(6, 0.0f);
+        ok(r.strip.last(true, false, l) && l.bars == 5, "after STOP: the bars played before it");
+        ok(r.strip.last(false, false, l) && !l.bars, "FREE: the one sound");
+    }
+}
+
+void keepsOne() {
+    Strip::Last l;
+    Kept k;
+    Rig r(9 * kBar + 77);
+    ok(!r.strip.last(false, false, l), "nothing was played: nothing");
+    r.playing = false;
+    r.bars(3, 0.001f);
+    ok(!r.strip.last(true, false, l), "hiss is nothing either");
+    r.bars(1, 0.3f);   // an older sound
+    r.bars(3, 0.001f);
+    const uint32_t from = r.played;
+    r.bars(1, 0.3f);
+    r.bars(0.5, 0.001f);   // a breath
+    r.bars(1, 0.3f);
+    r.bars(30, 0.001f);
+    std::vector<int16_t> room(9 * kBar);
+    ok(r.strip.last(true, false, l) && !l.bars && copyLast(r.strip, l, room.data(), k),
+       "stopped: the last thing played");
+    const uint32_t before = kRate / 20, frames = k.line[1];
+    ok(frames >= 5 * kBar / 2 + before && frames <= 5 * kBar / 2 + before + kRate / 2 + kBlock,
+       "with its breath in it, and no more than half a second after: " + std::to_string(frames));
+    Kept body = k;
+    body.at += before;
+    ok(plays(body, from, kBar, 0.3f), "from 50 ms before it began");
+}
 }   // namespace
 
 int main() {
@@ -208,6 +320,8 @@ int main() {
     rests();
     rows();
     lending();
+    keepsBars();
+    keepsOne();
     printf("strip: %d checks, %d failed\n", gChecks, gFail);
     return gFail != 0;
 }

@@ -393,6 +393,12 @@ struct WebServices : HostServices {
         recorder.setMonitor(on ? s.monitor / 127.0f : 0.0f);
         recorder.setListening(on);
         lineIn.want(audio::LineIn::Page, on && s.source == 0);
+        if (on && s.source == 0 && engines::find(core::unit::Live)) {   // from the first visit on, for recLast
+            recHears = true;
+            lendStrip();
+            hearing.listen(audio::Hearing::Line, (audio::Hearing::Channel)s.channel);
+            lineIn.want(audio::LineIn::Strip, true);
+        }
         lineGain = powf(10.0f, s.gain * 1.5f / 20.0f);
     }
     bool recStart(const RecSettings& s) override {
@@ -412,6 +418,9 @@ struct WebServices : HostServices {
         return true;
     }
     app::Toast recNoRoom() override { return app::Toast::NoRoomForTakes; }
+    bool recHasLast(const RecSettings& s) override;
+    bool recLast(const RecSettings& s) override;
+    void recWindow(int from, int bars) override { recorder.window(from, bars); }
     void recStop() override { recorder.stop(); }
     void recStatus(RecStatus& o) override {
         o.state = (uint8_t)recorder.state();
@@ -423,6 +432,8 @@ struct WebServices : HostServices {
         o.data = recorder.data();
         o.bars = (uint8_t)recorder.bars();
         o.playing = recorder.playing();
+        o.took = (uint8_t)recorder.kept().bars;
+        o.from = (uint8_t)recorder.windowFrom();
     }
     int recKeep() override;
     int recSaveError() override { return 0; }
@@ -464,16 +475,21 @@ struct WebServices : HostServices {
     }
     // As the board: the line feeds the strip while a lane plays it
     void keepListening(audio::Instrument& inst) {
-        const bool on = inst.listens();
-        if (on == hearing.on()) return;
+        const bool plays = inst.listens(), on = plays || recHears;
+        if (on == hearing.on() && plays == played) return;
         lineIn.want(audio::LineIn::Strip, on);
-        if (on && stripRoom.empty()) {
-            stripRoom.resize((size_t)(20 * kSr));
-            hearing.strip.lend(stripRoom.data(), (uint32_t)stripRoom.size());
-        }
-        hearing.listen(on ? audio::Hearing::Line : audio::Hearing::Nothing, audio::Hearing::Both);
-        inst.setStrip(on ? &hearing.strip : nullptr);
+        if (on) lendStrip();
+        if (on != hearing.on())
+            hearing.listen(on ? audio::Hearing::Line : audio::Hearing::Nothing, audio::Hearing::Both);
+        inst.setStrip(plays ? &hearing.strip : nullptr);
+        played = plays;
     }
+    void lendStrip() {
+        if (!stripRoom.empty()) return;
+        stripRoom.resize((size_t)(20 * kSr));
+        hearing.strip.lend(stripRoom.data(), (uint32_t)stripRoom.size());
+    }
+    bool recHears = false, played = false;   // REC heard the line once; the instrument has the strip
     float monitorPeak[2] = {};
     audio::LineIn lineIn;
     audio::Hearing hearing;
@@ -673,9 +689,26 @@ bool WebServices::addTake(int number, const int16_t* frames, size_t n) {
     return true;
 }
 
+bool WebServices::recHasLast(const RecSettings& s) {
+    audio::Strip::Last what;
+    return hearing.on() && hearing.strip.last(kRecBars[s.bars] != 0, W->tp.playing, what);
+}
+
+bool WebServices::recLast(const RecSettings& s) {
+    audio::Strip::Last what;
+    audio::Kept k;
+    if (kept.size() >= 64 || !hearing.strip.last(kRecBars[s.bars] != 0, W->tp.playing, what)) return false;
+    take.resize(60 * (size_t)kSr);
+    if (!audio::copyLast(hearing.strip, what, take.data(), k)) return false;
+    audio::Recorder::Config c;
+    c.rate = (uint32_t)kSr;
+    recorder.begin((uint32_t)take.size(), c, k);
+    return true;
+}
+
 int WebServices::recKeep() {
     if (recorder.state() != audio::Recorder::Done) return -1;
-    recorder.fromTheTop();
+    recorder.fromTheTop(take.data());
     const int number = nextTake;
     if (!addTake(number, recorder.data(), recorder.frames())) return -1;
     changed.insert(takeFile(number));

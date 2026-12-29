@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "audio/AudioRenderer.h"
+#include "audio/KeepLast.h"
 #include "audio/LineIn.h"
 
 // Takes sound into memory: the line input, or what the Drumboy plays. The audio interrupt calls block(); the main loop
@@ -33,11 +34,18 @@ class Recorder {
 
     // Main loop, with the audio held. `capacity`: frames.
     void start(int16_t* buffer, uint32_t capacity, const Config& c);
+    // The same, for a take that is there already (audio/KeepLast.h). In bars it is silent until the next bar line, and
+    // comes in there in the bar the song is in.
+    void begin(uint32_t capacity, const Config& c, const Kept& k);
+    // The same: the take is `bars` bars of it, from bar `from` on. Nothing is lost by it.
+    void window(int from, int bars);
+    const Kept& kept() const { return kept_; }   // bars 0: the take was made by start(), or not in bars
+    int windowFrom() const { return from_; }
     void stop();   // Armed: back to Idle. Capturing: Done with what there is
     void clear();
-    // A Done take in bars, about to be kept: turns it to begin where a loop of its length comes round on SYNC. The
-    // audio is not held: during the turn the song is heard alone.
-    void fromTheTop();
+    // A Done take, about to be kept: moved down to `base`, its memory's beginning, and one in bars turned to begin
+    // where a loop of its length comes round on SYNC. The audio is not held: during the turn the song is heard alone.
+    void fromTheTop(int16_t* base);
 
     void setMonitor(float gain) { monitor_ = gain; }   // the line input to the outputs (0: off)
     void setListening(bool on) { listening_ = on; }
@@ -65,6 +73,7 @@ class Recorder {
    private:
     void take(float x);
     void follow(const BarNow& now);
+    int comeIn(const BarNow& now);
     void goRound(float* left, float* right, int from, int frames, const BarNow& now);
     int16_t pre_[kPreRoll];
     uint32_t preAt_ = 0;
@@ -82,13 +91,16 @@ class Recorder {
     int above_ = 0;
     uint32_t quiet_ = 0, quietNeed_ = 0;
     int due_ = -1;   // samples until the take in bars begins or ends; -1: no line yet
-    int firstBar_ = 0, lastBar_ = 0;
+    int firstBar_ = 0, lastBar_ = 0, songBar_ = 0;
     uint32_t top_ = 0;   // the frame where such a loop comes round
     volatile bool turning_ = false;   // the main loop is turning the take
     volatile uint32_t turned_ = 0;   // frames it was turned by, for the interrupt to go on from
     volatile uint32_t playAt_ = 0;
     float out_ = 0.0f, jump_ = 0.0f;   // the last output, and what is left of the step at a cut
     bool cut_ = false, aside_ = false;
+    bool waits_ = false;   // for the bar line where it comes in
+    Kept kept_;
+    int from_ = 0;
 };
 
 }   // namespace audio

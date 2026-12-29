@@ -237,6 +237,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     const int16_t* laneScope(int lane, int& head) const { return status_.laneScope(lane, head); }
     const RecStatus& recording() const { return recSess_.status(); }
     const RecSettings& recSettings() const { return recSess_.settings(); }
+    bool onBench() const;   // the page shows what Folly hears
+    bool recOfLast() const { return recSess_.ofLast(); }
     float recLevel() const { return recSess_.level(); }
     int mixSub() const { return mixerMode_.sub(); }
     void settle() override;   // call before drawing: fits the UI's state to the model
@@ -470,7 +472,9 @@ class Ui : public Panel, public ViewSource, private SongHost {
     mutable SongRoll roll_;
     gfx::MoveClock moves_;
     mutable gfx::Bench bench_;
-    bool onBench() const;   // the page shows what Folly hears
+    mutable gfx::Shelf shelf_;
+    mutable int8_t shelfPlace_ = 0;
+    void shelfNow(gfx::LiveIn& live) const;
     bool listensAt(int lane) const;   // its engine plays what Folly hears
     void benchNow(gfx::LiveIn& live, const TransportView& tp) const;
     uint32_t mixHitAt_ = 0;

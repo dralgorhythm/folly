@@ -1,8 +1,11 @@
 #include "audio/Recorder.h"
 
 #include <math.h>
+#include <string.h>
 
 #include <atomic>
+
+#include "audio/TurnRound.h"
 
 namespace audio {
 
@@ -27,8 +30,44 @@ void Recorder::start(int16_t* buffer, uint32_t capacity, const Config& c) {
     top_ = playAt_ = turned_ = 0;
     turning_ = false;
     out_ = jump_ = 0.0f;
-    cut_ = false;
+    cut_ = waits_ = false;
+    kept_ = Kept();
+    from_ = 0;
     state_ = c.autoCapture || c.bars ? Armed : Capturing;
+}
+
+void Recorder::begin(uint32_t capacity, const Config& c, const Kept& k) {
+    start(k.at, capacity, c);
+    kept_ = k;
+    c_.bars = (uint8_t)k.bars;
+    if (k.bars) window(0, k.bars);
+    else used_ = k.line[1] - k.line[0];
+    playAt_ = used_;
+    waits_ = k.bars != 0;
+    state_ = Done;
+}
+
+void Recorder::window(int from, int bars) {
+    const uint32_t* const was = &kept_.line[from_];
+    const uint32_t* const now = &kept_.line[from];
+    int bar = 0;   // of the old ones, the one that sounds
+    while (bar + 1 < c_.bars && was[bar + 1] - was[0] <= playAt_) ++bar;
+    const uint32_t into = playAt_ - (was[bar] - was[0]);
+    from_ = from;
+    c_.bars = (uint8_t)bars;
+    firstBar_ = kept_.firstBar + from;
+    buffer_ = kept_.at + now[0];
+    used_ = now[bars] - now[0];
+    top_ = 0;
+    for (int i = 1; i < bars; ++i)
+        if ((firstBar_ + i) % bars == 0) top_ = now[i] - now[0];
+    if (waits_) playAt_ = used_;
+    else {
+        const int b = ((songBar_ - firstBar_) % bars + bars) % bars;
+        const uint32_t at = now[b] - now[0] + into;
+        playAt_ = at < used_ ? at : used_;
+        cut_ = true;
+    }
 }
 
 void Recorder::stop() {
@@ -44,18 +83,32 @@ void Recorder::clear() {
     used_ = 0;
 }
 
-static void turnRound(int16_t* a, int16_t* b) {
-    while (a < b) {
-        const int16_t v = *a;
-        *a++ = *--b;
-        *b = v;
-    }
-}
-
-void Recorder::fromTheTop() {
-    if (state_ != Done || !c_.bars || !top_ || top_ >= used_) return;
-    turning_ = true;
+void Recorder::fromTheTop(int16_t* base) {
+    if (state_ != Done) return;
+    const bool turns = c_.bars && top_ && top_ < used_;
+    if (!turns && buffer_ == base) return;
+    turning_ = c_.bars != 0;
     std::atomic_signal_fence(std::memory_order_seq_cst);
+    if (buffer_ != base) memmove(base, buffer_, used_ * sizeof *base);
+    buffer_ = base;
+    if (kept_.bars) {   // its window is all there is now, from the bar where the loop comes round
+        const Kept was = kept_;
+        const uint32_t* const line = &was.line[from_];
+        const int n = c_.bars;
+        int t = 0;
+        while (turns && line[t] - line[0] != top_) ++t;
+        for (int i = 0; i <= n; ++i)
+            kept_.line[i] = i <= n - t ? line[i + t] - line[t] : line[n] - line[t] + line[i + t - n] - line[0];
+        kept_.at = base;
+        kept_.bars = n;
+        kept_.firstBar = 0;
+        from_ = 0;
+    }
+    if (!turns) {
+        std::atomic_signal_fence(std::memory_order_seq_cst);
+        turned_ = c_.bars ? used_ : 0;   // once round: it goes on from the same place
+        return;
+    }
     int16_t* const end = buffer_ + used_;
     // smooth the step where its end and beginning now meet
     const float step = (float)end[-1] - buffer_[0];
@@ -137,6 +190,21 @@ void Recorder::follow(const BarNow& now) {
     }
 }
 
+// A take that was there already comes in. Where in the block; -1: not yet
+int Recorder::comeIn(const BarNow& now) {
+    if (!now.playing || now.at < 0 || (turning_ && !turned_)) return -1;
+    if (turned_) {
+        firstBar_ = 0;
+        turned_ = 0;
+        turning_ = false;
+    }
+    const int n = c_.bars, bar = ((now.bar - firstBar_) % n + n) % n;
+    playAt_ = kept_.line[from_ + bar] - kept_.line[from_];
+    waits_ = false;
+    cut_ = true;
+    return now.at;
+}
+
 // Plays the take round and round from the line where it began
 void Recorder::goRound(float* left, float* right, int from, int frames, const BarNow& now) {
     if (turned_) {   // fromTheTop() turned it: go on from the same place
@@ -211,6 +279,8 @@ void Recorder::block(const LineIn& in, float* left, float* right, int frames, co
         if (taking && (!c_.bars || state_ != Armed)) take(x);
     }
     peak_ = pk;
+    if (now.at >= 0) songBar_ = now.bar;
+    if (waits_ && round >= 0) round = comeIn(now);
     if (round >= 0) goRound(left, right, round, frames, now);
 }
 

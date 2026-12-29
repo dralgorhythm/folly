@@ -18,6 +18,7 @@ Toast RecordSession::pace(uint32_t need, float give) {
     }
     if (rec_.state != REC_ARMED) {
         set_.need = need;
+        fit();
         return Toast::None;
     }
     if (need || waits_ != set_.bars) set_.need = set_.bars ? need : 0;   // stopped, it waits for PLAY
@@ -47,7 +48,7 @@ Toast RecordSession::key(int sampleCount) {
         }
         recorder_.recDiscard();
     }
-    dropAsked_ = false;
+    dropAsked_ = ofLast_ = false;
     // at REC, not at OK: a take that can't be kept is not recorded at all
     if (sampleCount >= kMaxSamples) return Toast::SampleListFull;
     waits_ = set_.bars;
@@ -60,6 +61,44 @@ Toast RecordSession::key(int sampleCount) {
     recorder_.recStatus(rec_);
     if (set_.need) return Toast::WaitingForBar;
     return set_.autoCapture ? Toast::WaitingForSound : Toast::Recording;
+}
+
+Toast RecordSession::last(int sampleCount) {
+    refresh();
+    if (!recorder_.recHasLast(set_)) return Toast::NothingHeardYet;
+    if (sampleCount >= kMaxSamples) return Toast::SampleListFull;
+    if (rec_.state == REC_TAKING || rec_.state == REC_DONE) {
+        if (!dropAsked_) {
+            dropAsked_ = true;
+            return Toast::DotAgainDrops;
+        }
+        recorder_.recDiscard();
+    } else if (rec_.state == REC_ARMED) recorder_.recStop();
+    dropAsked_ = false;
+    ofLast_ = recorder_.recLast(set_);
+    refresh();
+    seen_ = rec_.state;
+    fit();
+    return ofLast_ ? Toast::None : Toast::NoRoomForTakes;
+}
+
+// The window's end stays where it is while BARS is turned
+void RecordSession::fit() {
+    if (!ofLast() || !rec_.took) return;
+    const int asked = kRecBars[set_.bars], n = asked && asked < rec_.took ? asked : rec_.took;
+    if (n == rec_.bars) return;
+    const int from = rec_.from + rec_.bars - n;
+    recorder_.recWindow(from > 0 ? from : 0, n);
+    refresh();
+}
+
+bool RecordSession::move(int bars) {
+    refresh();
+    if (!ofLast() || !rec_.took) return false;
+    const int most = rec_.took - rec_.bars, from = rec_.from + bars;
+    if (from >= 0 && from <= most) recorder_.recWindow(from, rec_.bars);
+    refresh();
+    return true;
 }
 
 ToastMsg RecordSession::saveNote() {

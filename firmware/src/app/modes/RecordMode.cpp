@@ -56,6 +56,11 @@ bool RecordMode::key(Key k) {
             return true;
         case Key::Ok: keepTake(true); return true;
         case Key::Add:
+            if (p_.ps.shift || !engines::find(core::unit::Live)) return true;
+            last();
+            return true;
+        case Key::Left:
+        case Key::Right: return p_.recSession().move(k == Key::Right ? 1 : -1);
         case Key::Mute: return true;   // a slip of the finger must not change the project
         case Key::Clear:
             if (p_.ps.shift) return false;
@@ -81,6 +86,21 @@ bool RecordMode::pace(Toast& say) {
                                      : 0,
                    tp.clockExt ? 0.02f : 0.0f);
     return say != Toast::None;
+}
+
+void RecordMode::last() {
+    if (const Toast m = p_.recSession().last(p_.samples().count); m != Toast::None) {
+        p_.say(m);
+        return;
+    }
+    in_ = 0;   // it is of the line alone
+    swing_ = (uint8_t)(p_.transport().clockExt ? 0 : swingOf(p_.project(), p_.pattern()));
+}
+
+bool RecordMode::undo() {
+    if (!p_.recSession().ofLast() || !p_.recSession().discard()) return false;
+    p_.say(Toast::TakeDropped);
+    return true;
 }
 
 // A fresh sampler gives a sample at kFreshDb, and MAIN takes its part again.

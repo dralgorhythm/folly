@@ -32,6 +32,7 @@ struct RecStatus {
     uint32_t frames = 0, capacity = 0, rate = 44100;
     const int16_t* data = nullptr;
     uint8_t bars = 0;   // from a line to a line; 0: not in bars
+    uint8_t took = 0, from = 0;   // a take of recLast in bars: how many it has, and the first of the `bars` that count
     int playing = -1;   // the frame of a finished take that sounds now; -1 none
 };
 
@@ -44,6 +45,11 @@ class Recorder {
     virtual void recListen(const RecSettings& s, bool on) {}
     virtual bool recStart(const RecSettings& s) { return false; }   // false: no memory, or not enough for `need`
     virtual Toast recNoRoom() { return kNoToast; }   // why recStart was refused (none: NO ROOM FOR TAKES)
+    // What LINE IN played before the press, as a finished take: is there any; make it (false: no room for it); let
+    // these of its bars count
+    virtual bool recHasLast(const RecSettings& s) { return false; }
+    virtual bool recLast(const RecSettings& s) { return false; }
+    virtual void recWindow(int from, int bars) {}
     virtual void recStop() {}   // waiting: gives up; taking: the take ends
     virtual void recStatus(RecStatus& out) {}
     // the take becomes a sample, on the card if there is one: its number, or -1

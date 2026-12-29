@@ -37,6 +37,9 @@ void reflect(Canvas& cv, int x, int mid, int16_t* lo, int16_t* hi, uint8_t* pick
 }
 
 void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+#if DBOY_LIVE
+    if (f.heard.shelf) return drawOven(cv, ui, f);
+#endif
     const RecStatus& r = ui.recording();
     const RecSettings& s = ui.recSettings();
     static const char* const kState[4] = {"READY", "WAITING FOR SOUND", "RECORDING", "TAKE DONE"};

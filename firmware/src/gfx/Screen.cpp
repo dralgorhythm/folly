@@ -890,6 +890,7 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
     if (ui.onChords()) return views::backdropOf(core::unit::Jetty);
     if (ui.onWires()) return views::backdropOf(core::unit::Cables);
     if (ui.mode() == Mode::Movers) return views::backdropOf(core::unit::Movers);
+    if (ui.mode() == Mode::Record && ui.onBench()) return views::backdropOf(core::unit::Live);
     if (ui.mode() == Mode::Record) return byNight(views::backdropOf(core::unit::Sampler));
     if (ui.mode() != Mode::Sound) return shoreByNight();
     const core::UnitId engine = ui.project().sounds[ui.part()].engine;
