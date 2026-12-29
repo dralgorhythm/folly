@@ -576,6 +576,19 @@
        {"role": "lead", "sample": "PORCH LEAD/Bass Recorder.wav", "voices": 1, "colour": {"DELAY": 160, "REVERB": 340, "DRIFT": 300, "LOUD": 19}, "level": -113},
        {"role": "lead", "sample": "SHED VOX/Slow Down.wav", "voices": 1, "colour": {"REVERB": 300, "DELAY": 220, "DRIFT": 200, "LOUD": 19}, "level": -115, "slots": [{"fx": "SHORTWAVE", "preset": "ON THE AIR"}]},
        {"role": "perc", "sample": "SHED FOLEY/Train Whistle.wav", "set": {"SAMPLE PITCH": -5}, "colour": {"REVERB": 420, "DELAY": 300, "DRIFT": 200, "LOUD": 26}, "level": -90},
-       {"role": "perc", "sample": "SHED BREAK/Back Stairs 98.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 40}, "colour": {"DUCK": 80, "DRIFT": 200, "LOUD": 18}, "level": 6}]}
+       {"role": "perc", "sample": "SHED BREAK/Back Stairs 98.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 40}, "colour": {"DUCK": 80, "DRIFT": 200, "LOUD": 18}, "level": 6}]},
+    {"name": "COUNTER TOP", "group": "TAPE", "starter": "S36", "about": "a pawnshop after hours: clocks that tick, a harmonium with a price on it, a zither, and three shelves of old instruments that play back what they bought",
+     "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 45, "MODE": "1/8.", "FEEDBACK": 35, "TONE": 2600, "LOW CUT": 300}, "REVERB": {"MODEL": "SPRING", "CHARACTER": 35, "DECAY": 1.6, "DAMP": 4200, "LOW CUT": 300}, "PUNCH": {"MODEL": "TAPE"}},
+     "sounds": [
+       {"role": "kick", "sample": "BARN DRUMS/Cardboard Kick.wav", "colour": {"DRIFT": 150, "LOUD": 13}, "level": 65},
+       {"role": "snare", "sample": "BARN DRUMS/Dust Snare.wav", "colour": {"REVERB": 180, "DRIFT": 300, "LOUD": 17}, "level": 46},
+       {"role": "hat", "sample": "BARN DRUMS/Soft Dust Hat.wav", "colour": {"REVERB": 60, "DRIFT": 400, "LOUD": 22}, "level": -155},
+       {"role": "bass", "sound": "FM/BASS", "set": {"INDEX": 120, "IDX DECAY": 140, "TUNE": 600, "ATTACK": 15, "DECAY": 900, "SUSTAIN": 350}, "voices": 1, "colour": {"FILTER": -250, "DRIVE": 150, "DRIFT": 250, "LOUD": 14}, "level": -126},
+       {"role": "pad", "preset": 159, "voices": 3, "colour": {"DUCK": 250, "REVERB": 260, "DRIFT": 300, "LOUD": 1}, "level": -403},
+       {"role": "lead", "sample": "PORCH LEAD/Zither.wav", "voices": 3, "colour": {"REVERB": 120, "DRIFT": 200, "LOUD": 15}, "level": -88},
+       {"role": "lead", "preset": 221, "voices": 2, "colour": {"REVERB": 200, "DELAY": 160, "LOUD": 13}, "level": -157},
+       {"role": "lead", "preset": 32037, "voices": 1, "colour": {"REVERB": 260, "DELAY": 120, "LOUD": 19}, "level": -77, "slots": [{"fx": "SHORTWAVE", "preset": "ON THE AIR"}]},
+       {"role": "perc", "preset": 32087, "voices": 2, "colour": {"REVERB": 140, "LOUD": 15}, "level": -145},
+       {"role": "perc", "sample": "SHED FOLEY/Clock Movement.wav", "colour": {"REVERB": 100, "DRIFT": 300, "LOUD": 19}, "level": -66}]}
   ]
 }

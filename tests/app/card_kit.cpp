@@ -442,7 +442,9 @@ bool song(const Kit& k, bool onCard, const SampleLib& lib, int card, double seco
     if (!dealStarter(pj, (uint16_t)card, 0, true, onCard ? &kits : nullptr)) return false;
     if (onCard && pj.kit) return false;   // the Starter names another card kit, or none
     if (solo)
-        for (int l = 0; l < cap::kLanes; ++l) pj.sounds[l].mute = l != solo - 1;
+        for (int l = 0; l < cap::kLanes; ++l)
+            if (l != solo - 1)   // down, and not muted: a World may hear it
+                pj.sounds[l].colour[engines::colour::LEVEL] = engines::colour::kParamDefs[engines::colour::LEVEL].lo;
     cut(pj, lib);
     refreshIdle(pj);
     std::vector<float> L, R;
