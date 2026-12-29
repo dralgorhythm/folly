@@ -10,6 +10,7 @@
 namespace app {
 
 static char upc(char c) { return c >= 'a' && c <= 'z' ? (char)(c - 32) : c; }
+static bool sameWord(const char* a, size_t na, const char* b);
 
 int SampleLib::addCategory(const char* name) {
     constexpr int kLen = sizeof(cats[0]) - 1, kHead = 6;
@@ -183,6 +184,31 @@ int SampleLib::whole(const char* key) const {
     return -1;
 }
 
+const char* SampleLib::folderName(const char* folder) {
+    const char* const slash = strrchr(folder, '/');
+    if (!slash) return *folder ? folder : "NO FOLDER";
+    return sameWord(slash + 1, strlen(slash + 1), "REC") ? "REC IN PACK" : slash + 1;   // REC is the takes'
+}
+
+int SampleLib::addMissing(const char* path) {
+    const size_t n = strlen(path);
+    char* const p = pathRoom && path[0] != '@' && n > 4 && count < kMaxSamples ? pathRoom(n + 1) : nullptr;
+    if (!p) return -1;
+    strcpy(p, path);
+    SampleItem& it = items[count];
+    memset(&it, 0, sizeof it);
+    char* const slash = strrchr(p, '/');
+    nameOf(slash ? slash + 1 : p, it.name);
+    if (slash) *slash = 0;
+    const char* const folder = folderName(slash ? p : "");
+    it.cat = (uint8_t)addCategory(folder);
+    it.role = roleOfFolder(folder);
+    if (slash) *slash = '/';
+    it.path = p;
+    it.gone = 1;
+    return count++;
+}
+
 const SampleLib::Cat& SampleLib::cat(int c) const {
     if (foundOf_ != count) {
         for (Cat& k : found_) k = Cat();
@@ -307,7 +333,7 @@ struct Gen {
         it.role = SampleLib::roleOfFolder(cat);
         it.root = 0;
         it.level = 0;
-        it.partial = 0;
+        it.partial = it.gone = 0;
         it.chord = 0;
         used += n;
     }

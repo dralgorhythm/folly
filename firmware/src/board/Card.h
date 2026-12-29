@@ -111,7 +111,7 @@ class Card {
     // Kits: /FOLLY/KITS/*.KIT and /MY FOLLY/KITS (app/Kit.h): the first cap::kKitBank by name. readKit reads the next,
     // about 10 ms, `scratch` used. True: there are more, or the card is out.
     void beginKits(app::KitBank& bank);
-    bool readKit(app::KitBank& bank, app::Project& scratch, const app::SampleLib& lib);
+    bool readKit(app::KitBank& bank, app::Project& scratch, app::SampleLib& lib);
     int kitsSkipped() const;   // damaged, or past the bank
     // A failed write or a power cut leaves the old kit or the new one. false: see writeProblem().
     bool saveKit(const app::Kit& kit, const app::SampleLib& lib);
@@ -129,7 +129,7 @@ class Card {
     void beginPhrases(app::PhraseBank& bank);
     void phrasesFor(app::PhraseBank& bank, int key, int scale);
     bool phrasesLeft();   // with the card in
-    void readPhrases(app::PhraseBank& bank, app::Project& scratch, const app::SampleLib& lib);
+    void readPhrases(app::PhraseBank& bank, app::Project& scratch);
     int phrasesSkipped() const;   // unreadable, or past the bank
 
     app::PresetStorage& presets();
@@ -140,7 +140,7 @@ class Card {
     // of the file a save would write
     uint32_t songCrc(const app::Project& pj, const app::SampleLib& lib, uint32_t* bytes);
     // `left`: with its unsaved changes (beginLeft)
-    bool loadSlot(int slot, app::Project& pj, app::Project& scratch, const app::SampleLib& lib, int& missing,
+    bool loadSlot(int slot, app::Project& pj, app::Project& scratch, app::SampleLib& lib, int& missing,
                   bool left = false);
     bool deleteSlot(int slot);
     // The unsaved work, kept over a power-off: WORK.DBP and WORK.BAK, taken in turn. loadWork: Damaged when no file
@@ -166,7 +166,7 @@ class Card {
     app::Left leftEnds(bool now);
     bool leftGoes() const { return leftGoes_; }   // keepSome is at it
     bool hasLeft(int slot, uint32_t save = 0);   // of that save (0: the slot's current one)
-    Work loadWork(app::Project& pj, app::Project& scratch, const app::SampleLib& lib, app::WorkPlace& at, int& missing);
+    Work loadWork(app::Project& pj, app::Project& scratch, app::SampleLib& lib, app::WorkPlace& at, int& missing);
     // The check the first write needs, about `reads` reads at a time, writing nothing. Call every pass after a start of
     // the card, or the first write does the rest at once: seconds on a big card. True: not done yet.
     bool checkSome(uint32_t reads = 2);
@@ -249,7 +249,7 @@ class Card {
     bool keepEarlierWork(int which);
     app::Toast put_ = app::kNoToast;
     bool writeSlot(int slot, const app::Project& pj, const app::SampleLib& lib, const app::WorkPlace* at);
-    bool readSlot(int slot, app::Project& pj, app::Project& scratch, const app::SampleLib& lib, int& missing,
+    bool readSlot(int slot, app::Project& pj, app::Project& scratch, app::SampleLib& lib, int& missing,
                   app::WorkPlace* at);
     bool indexTried_ = false;   // once a start
     bool looked_ = false, checking_ = false;   // the check has run; it has begun
@@ -271,6 +271,7 @@ class Card {
     char* paths_ = nullptr;
     // below shippedPaths_: in /FOLLY/SAMPLES; the rest in /Sample
     size_t pathsCap_ = 0, pathsUsed_ = 0, shippedPaths_ = 0;
+    char* pathRoom(size_t bytes);   // SampleLib::pathRoom
     bool isShipped(const char* path) const { return path >= paths_ && path < paths_ + shippedPaths_; }
     void readFolders(app::SampleLib& lib, const char* from, bool again);
     int firstCardSample_ = 0;

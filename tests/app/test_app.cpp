@@ -5398,6 +5398,16 @@ static void testSamplePaths() {
         int missing = 0;
         MemSource src(bad);
         ok(!readProject(src, *scratch, *out, &a, &missing), "a damaged sample table fails the CRC");
+        static std::vector<std::string> room;
+        c.pathRoom = [](size_t bytes) { return room.emplace_back(bytes, 0).data(); };
+        room.reserve(4);
+        const int listed = c.count;
+        MemSource again(bad), good(sink.bytes);
+        ok(!readProject(again, *scratch, *out, &c, &missing) && c.count == listed,
+           "a damaged file adds nothing to the samples listed");
+        ok(readProject(good, *scratch, *out, &c, &missing) && missing == 1 && c.count == listed + 1 &&
+               laneEd(*out, 0, 7).smp[0][0] == listed && !strcmp(c.items[listed].path, "Kick/Bravo.wav"),
+           "a removed sample is listed by its path, and its lane keeps it");
         delete out;
         delete scratch;
     }

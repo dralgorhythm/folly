@@ -46,12 +46,12 @@ void phrasesFor(const app::Project& pj) {
 }
 bool nextPhrases() {
     if (!board::card.phrasesLeft()) return false;
-    if (!board::card.reading() && !board::card.packing()) board::card.readPhrases(gPhrases, *scratchProject, *samples);
+    if (!board::card.reading() && !board::card.packing()) board::card.readPhrases(gPhrases, *scratchProject);
     return true;
 }
 void allPhrases() {
     if (board::card.phrasesLeft()) board::card.packRest();
-    while (board::card.phrasesLeft()) board::card.readPhrases(gPhrases, *scratchProject, *samples);
+    while (board::card.phrasesLeft()) board::card.readPhrases(gPhrases, *scratchProject);
 }
 
 static bool gKitsDue = false;

@@ -374,7 +374,7 @@ std::string apart(const Levels& was, const Levels& now) {
 }
 
 // ---- a release's folder
-bool openSong(const Bytes& file, Project& out, const SampleLib& lib) {
+bool openSong(const Bytes& file, Project& out, SampleLib& lib) {
     static Project scratch;
     Memory src(file);
     int missing = 0;
