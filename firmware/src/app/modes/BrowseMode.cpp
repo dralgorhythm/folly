@@ -667,7 +667,7 @@ void BrowseMode::varyTurn(int to) {
     p_.dirty();
 }
 
-__attribute__((noinline)) void BrowseMode::varySound(Sound& so, FxSettings& fx) const {
+DBOY_COLD void BrowseMode::varySound(Sound& so, FxSettings& fx) const {
     const Project& pj = p_.project();
     if (varyOf_ < 0 || !presetSound(pj, p_.curSound(), varyOf_, so, fx)) {
         so = pj.sounds[p_.curSound()];
@@ -676,7 +676,7 @@ __attribute__((noinline)) void BrowseMode::varySound(Sound& so, FxSettings& fx) 
     vary(so.engine, so.params, vary_, varySeed_);
 }
 
-__attribute__((noinline)) void BrowseMode::hearVaried() {
+DBOY_COLD void BrowseMode::hearVaried() {
     varyWaits_ = false;
     if (!vary_ && varyOf_ < 0) {
         varyOver();
