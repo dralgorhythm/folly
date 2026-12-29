@@ -36,7 +36,10 @@ class RecordSession {
         refresh();
     }
 
-    // On a finished take it asks first.
+    // What would lose a take asks first (Toast's own ...AgainDrops). Only the same key again, with nothing pressed or
+    // turned between, is a yes: forget() at any other, as the message goes then.
+    void forget() { asked_ = kNoToast; }
+
     Toast key(int sampleCount);
     // A take of what was played last. It asks first over any other
     Toast last(int sampleCount);
@@ -49,7 +52,7 @@ class RecordSession {
     bool keep(int& sample) {
         recorder_.recStatus(rec_);
         if (rec_.state != REC_DONE) return false;
-        dropAsked_ = false;
+        forget();
         sample = recorder_.recKeep();
         refresh();   // the song is not kept while a take is open (Ui::keepWork)
         return true;
@@ -58,10 +61,12 @@ class RecordSession {
     // None: it was saved.
     ToastMsg saveNote();
 
+    // CLEAR: None and no take left, or the question
+    Toast drop(bool& dropped);
     bool discard() {
         recorder_.recStatus(rec_);
         if (rec_.state != REC_DONE) return false;
-        dropAsked_ = false;
+        forget();
         recorder_.recDiscard();
         refresh();
         return true;
@@ -88,7 +93,9 @@ class RecordSession {
     float level_ = 0.0f;
     uint8_t seen_ = REC_IDLE, waits_ = 0;   // waits_: BARS as REC was pressed
     void fit();
-    bool dropAsked_ = false, ofLast_ = false;
+    bool sure(Toast question);
+    Toast asked_ = kNoToast;
+    bool ofLast_ = false;
     uint32_t last_ = 0;
 };
 
