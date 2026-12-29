@@ -58,7 +58,7 @@ static int samplerStartTrim(uint8_t role) {
 
 static int startSample(const SampleLib& lib, uint8_t role) {
     for (int i = 0; role && i < lib.count; ++i)
-        if (lib.items[i].role == role && !lib.items[i].bad) return i;
+        if (lib.items[i].role == role && !lib.items[i].bad && !lib.items[i].gone) return i;
     return 0;
 }
 
