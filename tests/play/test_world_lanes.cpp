@@ -14,6 +14,7 @@
 #include "app/Sequencer.h"
 #include "app/Transport.h"
 #include "core/NoteEvent.h"
+#include "worlds/Registry.h"
 #include "worlds/WorldHost.h"
 
 namespace {
@@ -823,7 +824,97 @@ void testHeardRing() {
     printf("world lanes: %d hits wait to be heard at most\n", most);
 }
 
+// A sound found by listening is told once it has begun: its place in the song is the same however far ahead of the
+// transport QUANTIZE runs the World, and its channel and name come through.
+struct Found {
+    uint32_t tick;
+    int channel, name;
+    bool operator==(const Found& o) const { return tick == o.tick && channel == o.channel && name == o.name; }
+};
+std::vector<Found> gFound;
+bool gNoAgo = false;
+void earReset(void*, uint32_t, const uint8_t*) {}
+void earTick(void*, const worlds::WorldIn& in, worlds::WorldOut&) {
+    for (int i = 0; i < in.nHeard; ++i) {
+        if (!in.ago) gNoAgo = true;
+        gFound.push_back({in.tick - (in.ago ? in.ago[i] : 0), in.heard[i].channel, in.heard[i].value});
+    }
+}
+void testFoundSounds() {
+    static constexpr worlds::WorldDesc kEar = {
+        998, "Ear", {{"A", 0}, {"B", 0}, {"C", 0}, {"D", 0}}, 0, {}, {}, 1, earReset, earTick, nullptr};
+    constexpr int kLane = 5;
+    const double step = 60.0 * kRate / 120 / 4, tick = step / cap::kTicksPerStep;
+    worlds::lend(&kEar);
+    std::vector<Found> told, first;
+    // begun on tick t, told `later` ticks after it; one so old that `ago` is at its end would be wrong by design
+    const struct {
+        uint32_t t;
+        int later;
+    } marks[] = {{0, 5}, {50, 2}, {97, 0}, {100, 7}, {191, 12}, {200, 90}, {380, 3}, {383, 3}};
+    for (size_t k = 0; k < sizeof marks / sizeof marks[0]; ++k)
+        told.push_back({marks[k].t, (int)(k % 3), (int)(126 + k) % worlds::kNames + 1});
+    for (const int quantize : {0, 50, 100}) {
+        app::Project* pj = new app::Project;
+        app::makeNewProject(*pj);
+        play::setWorld(pj->grounds[0], 1, kEar.id, (uint8_t)quantize, app::QG_4);
+        pj->grounds[0].worlds[1].hear = kLane;
+        app::Transport tp;
+        core::TickClock clock;
+        clock.start(0, 0, step, 0);
+        app::WorldSlots slots(*pj, tp, clock);
+        slots.start(0);
+        gFound.clear();
+        const auto none = [](void*, int, const app::WorldSlots::Placed&, uint8_t, uint32_t) {};
+        size_t next = 0;
+        for (uint64_t at = 32; at < (uint64_t)(cap::kStepsPerBar * 2 * step); at += 32) {
+            const double now = (double)at / tick;
+            tp.gstep = (int32_t)(now / cap::kTicksPerStep);
+            for (; next < told.size() && now >= marks[next].t + marks[next].later; ++next)
+                slots.hear(true, kLane, told[next].tick, 100, told[next].name, 0, app::WorldSlots::kFromSteps, 0,
+                           told[next].channel);
+            slots.run(at, 32, false, true, none, nullptr, 0);
+        }
+        CHECK(gFound == told, "QUANTIZE %d: each found sound has the place, channel and name it was told with (%zu)",
+              quantize, gFound.size());
+        CHECK(!gNoAgo && slots.heardLate() == 0, "QUANTIZE %d: none counts as late (%u)", quantize, slots.heardLate());
+        delete pj;
+    }
+    worlds::lend(nullptr);
+}
+
+// A name lives while its sound does, ends, and comes round again
+void testNames() {
+    int wrong = 0;
+    for (int oldest = 1; oldest <= worlds::kNames; ++oldest)
+        for (int k = 0; k < worlds::kNames; ++k) {
+            const uint8_t name = (uint8_t)((oldest - 1 + k) % worlds::kNames + 1);
+            wrong += worlds::alive(name, (uint8_t)oldest) != (k < worlds::kNamesAlive);
+        }
+    for (int name = 0; name <= worlds::kNames; ++name)
+        wrong += worlds::alive((uint8_t)name, 0) || worlds::alive(0, (uint8_t)name);
+    CHECK(wrong == 0, "%d names live or end when they should not", wrong);
+    // the slot's `oldest` reaches the World on the very next tick
+    static int oldest;
+    static constexpr worlds::WorldDesc kKeeps = {
+        998,    "Ear",    {{"A", 0}, {"B", 0}, {"C", 0}, {"D", 0}},
+        0,      {},       {},
+        1,      earReset, [](void*, const worlds::WorldIn& in, worlds::WorldOut&) { oldest = in.oldest; },
+        nullptr};
+    worlds::Slot s;
+    const uint8_t knobs[cap::kWorldKnobs] = {};
+    worlds::start(s, &kKeeps, 1, knobs);
+    worlds::TimedHit h[4];
+    for (int name : {120, 3, 0}) {
+        s.oldest = (uint8_t)name;
+        worlds::tick(s, 1, h, 4);
+        CHECK(oldest == name, "the oldest name is %d, the World is told %d", name, oldest);
+    }
+}
+
 int main() {
+    testNames();
+    testFoundSounds();
     testHeardRing();
     testHeldLanesTurnTogether();
     testTapsAndCombine();

@@ -12,15 +12,18 @@
 //  3. All state is in the slot's bytes: plain data of at most cap::kWorldBytes, no pointers, no statics.
 //     CYCLE and TEMP memcpy it.
 //  4. Mischief is the only noise, drawn from rnd(seed, ...) by tick. At 0 the output depends only on state, knobs,
-//     tick and heard, so CYCLE loops exactly.
+//     tick, heard and oldest, so CYCLE loops exactly.
 //  5. A world never sees samples, seconds, BPM, the Project, Energy or another world's state.
 //  6. face() reads a published copy, never live state, and clamps every index it derives.
 //  7. A world that rolls keeps one channel's hits at least kMinHitGap apart. The host drops any past
 //     cap::kHitsPerChannelPerStep.
 //
-// Input: `heard` is this tick's hits of the one lane the slot follows, on channel 0, with vel, value and rank as the
-// lane played them. A world never hears its own hits, and hears another slot only if that slot's number is lower, so
-// slots can't form a loop.
+// Input: `heard` is this tick's hits of the one lane the slot follows, with vel, value and rank as the lane played
+// them, on channel 0. A sound found by listening is on channel 0 to 2, low to high, and its value is a name, not a
+// measure: 1 to 127, counting up, 1 after 127. Whatever plays that lane's sounds finds the sound again by its name. A
+// name ends when its sound is gone (`oldest`): a world that keeps names looks each tick and drops those that have
+// ended. CYCLE brings back names that may be a round old, so such a world has its presets on CYCLE off. A world never
+// hears its own hits, and hears another slot only if that slot's number is lower, so slots can't form a loop.
 //
 // QUANTIZE can pull a hit earlier by half its grid, so the host runs a slot that far ahead of the transport (0 with
 // QUANTIZE off); `tick` and `heard` are in that world time. A step's hit or a lower slot's arrives on its own tick. A
@@ -102,7 +105,18 @@ struct WorldIn {
     // the lane keys after the held ones that went down since the last tick, a bit each (tick() alone is told; HANDS:
     // provisional)
     uint8_t pressed = 0;
+    // The oldest name (see Input) that still has its sound; 0: none has, or the followed lane gives no names
+    uint8_t oldest = 0;
+    // for each of `heard`, how many ticks before `tick` it sounded, 255 at most: tick - ago is its place in the song.
+    // Null: all on this tick
+    const uint8_t* ago = nullptr;
 };
+
+// Names go round, and at most kNamesAlive of them have a sound at a time. Right only for a world that asks every tick
+constexpr int kNames = 127, kNamesAlive = 64;
+inline bool alive(uint8_t name, uint8_t oldest) {
+    return name && oldest && (name + kNames - oldest) % kNames < kNamesAlive;
+}
 
 struct WorldOut {
     WorldHit* hits;
