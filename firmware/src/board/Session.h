@@ -64,6 +64,7 @@ enum class SessionParts : uint8_t {
     NewKnobs,
     Saves,
     Opens,
+    Live,
     Random
 };
 

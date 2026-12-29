@@ -13,6 +13,7 @@
 #include "board/Dimmer.h"
 #include "board/PassLog.h"
 #include "board/SampleFeed.h"
+#include "board/Session.h"
 #include "main.h"
 
 using namespace device;
@@ -97,13 +98,17 @@ static void switchLineIn() {
     else dac.disableLineIn();
 }
 
+// A card's runs have no cable: Folly listens to its first lane there, with the converter on all the same.
+constexpr auto kListensTo = kBoardSessions ? audio::Hearing::Lane : audio::Hearing::Line;
+
 void keepListening() {
     const bool on = instrument.listens();
     if (on == hearing.on()) return;
     lineIn.want(audio::LineIn::Strip, on);
     switchLineIn();
     const app::AudioHold hold(boardServices());
-    hearing.listen(on ? audio::Hearing::Line : audio::Hearing::Nothing, audio::Hearing::Both);
+    hearing.listen(on ? kListensTo : audio::Hearing::Nothing, audio::Hearing::Both);
+    if (kBoardSessions) instrument.hearLane(on ? 0 : -1);
     instrument.setStrip(on ? &hearing.strip : nullptr, AudioEngine::kInputLate);
 }
 
