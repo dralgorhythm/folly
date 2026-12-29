@@ -38,6 +38,7 @@ class RecordMode final : public ModeController {
     uint16_t in_ = 0;   // a bit a lane that sounded in the take of FOLLY under way, or the lane it is of
     uint8_t before_ = 0;   // Project::hears when the knob began to turn, for FOLLY
     uint32_t turnedMs_ = 0;
+    int16_t whole_ = 0;   // tenths of a dB: LEVEL and TRIM together at which the take is as loud as it was heard
     uint8_t swing_ = 0;
 };
 

@@ -184,11 +184,20 @@ bool RecordMode::undo() {
 
 // A fresh sampler gives a sample at kFreshDb, and MAIN takes its part again.
 static constexpr float kFreshDb = -11.4f;
-static void asLoudAsHeard(const Project& pj, Sound& s) {
+// `hears`: the lane the take is of, from 1 (0: none). It was taken before that lane's LEVEL and MAIN.
+static int wholeOf(const Project& pj, int hears) {
+    if (hears) {
+        const Sound& s = pj.sounds[hears - 1];
+        const int level = s.colour[engines::colour::LEVEL];
+        return -(int)(10.0f * kFreshDb) + (level > -600 ? level + s.trim : 0);
+    }
+    const int main = pj.master < 1 ? 1 : pj.master;
+    return -(int)(10.0f * (kFreshDb + 20.0f * log10f((float)main / 127.0f * 0.7f)));
+}
+
+static void asLoudAsHeard(int whole, Sound& s) {
     int16_t& level = s.colour[engines::colour::LEVEL];
     if (level <= -600) return;
-    const int main = pj.master < 1 ? 1 : pj.master;
-    const int whole = -(int)(10.0f * (kFreshDb + 20.0f * log10f((float)main / 127.0f * 0.7f)));
     s.trim = (int16_t)clampi(whole - level, lim::kTrim.lo, lim::kTrim.hi);
     if (whole - s.trim > level) level = (int16_t)clampi(whole - s.trim, -600, 60);
 }
@@ -243,7 +252,7 @@ __attribute__((noinline)) bool RecordMode::takesLane(int li, int n, int bars, Sl
                 if (!(mine >> l & 1)) ++muted, last = l;
             }
     }
-    asLoudAsHeard(p_.project(), s);
+    asLoudAsHeard(whole_, s);
     if (bars && mine == 1u << li) {
         p_.pageValue(PG_SLC, SLC_MODE) = SLICE_SYNC;
         for (int i = 0; i < kSliceBeatChoices; ++i)
@@ -293,6 +302,8 @@ void RecordMode::keepTake(bool toLane) {
     int n;
     p_.recSession().refresh();
     int bars = p_.recSession().status().bars;
+    const bool ofFolly = p_.recSession().settings().source == REC_FOLLY && !p_.recSession().ofLast();
+    whole_ = (int16_t)wholeOf(p_.project(), ofFolly ? 0 : p_.project().hears);
     if (!p_.recSession().keep(n)) return;
     if (RecSettings& s = p_.recSession().settings(); s.source == REC_FOLLY) {
         s.source = REC_LINE;   // or the lane: pace()
