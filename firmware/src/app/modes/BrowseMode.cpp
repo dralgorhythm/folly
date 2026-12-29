@@ -523,7 +523,7 @@ DBOY_COLD void BrowseMode::rest() {
 void BrowseMode::fix() {
     choosing();
     if ((vary_ || varyOn_) && (p_.ps.mode != Mode::Browse || kits_ || alts_ || lane_ != p_.curSound())) {
-        if (variesOwn()) p_.say(Toast::NameNotKept, "VARIED SOUND");
+        if (variesOwn()) p_.say(Toast::VaryNotKept);
         varyOver();
     }
     if (varyWaits_ && p_.previewPending_ < 0 && (int32_t)(p_.clock().nowMs() - varyAt_) >= 0) hearVaried();
@@ -703,7 +703,7 @@ void BrowseMode::keepVaried() {
         vary(so.engine, so.params, vary_, varySeed_);
     }
     varyOver();
-    p_.say(Toast::ToLane, "VARIED SOUND", pi + 1);
+    p_.say(Toast::VaryKept, pi + 1);
 }
 
 // Without a word to the player. A preset's trial goes on as Ui::tick has it.
