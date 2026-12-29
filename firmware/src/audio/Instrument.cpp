@@ -2068,6 +2068,8 @@ void Instrument::endLaneNote(int part, int k, int gen) {
 void Instrument::setStrip(const Strip* strip) {
     strip_ = strip;
     lanes_->setStrip(strip);
+    for (uint32_t& gen : laneGen_) ++gen;   // a patch keeps the pointer
+    syncAll_ = true;
 }
 
 // While nobody feeds the strip its end stands, and the lanes that read it go on past it into silence.
