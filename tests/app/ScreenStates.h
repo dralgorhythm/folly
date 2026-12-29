@@ -1189,7 +1189,7 @@ inline const ScreenStateList& screenStates() {
         {"world_pawnshop_empty",
          [](Rig& r) {
              pawnshopAt(r);
-             r.pj->sounds[kShopLane].engine = core::unit::Sampler;   // it needs a LIVE one, and says so
+             r.pj->sounds[kShopLane].engine = core::unit::Sampler;   // nothing bought yet
          }},
         {"world_choose", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); r.key(Key::Spare); }},
         {"world_choose_new", [](Rig& r) { r.key(Key::Osc1); for (int i = 0; i < 7; ++i) r.ui->turn(0, 1); r.rests(); r.ui->turn(1, 1); r.rests(); }},
