@@ -527,8 +527,10 @@ constexpr PageDef kPages[] = {
 }   // namespace
 
 const Preset kPresets[] = {
-    {"OPEN", {ALWAYS, NOW, 0, 0, 0, 400, 1000, 60}},
-    {"CHOPPED", {ON_STEPS, NOW, 0, 0, 0, 400, 1000, 60}},
+    {"OPEN", {ALWAYS, NOW, 0, 0, 0, 400, 1000, 60}},        {"CHOPPED", {ON_STEPS, NOW, 0, 0, 0, 400, 1000, 60}},
+    {"PLUCKED", {ON_STEPS, NOW, 0, 0, 0, 450, 0, 120}},     {"BACKWARDS", {ON_STEPS, BEAT, 1, 0, 40, 400, 1000, 200}},
+    {"LAST BAR", {ON_STEPS, BAR, 0, 0, 0, 400, 1000, 60}},  {"CELLAR", {ON_STEPS, LOW, 0, -120, 0, 700, 200, 300}},
+    {"BIRDCAGE", {ON_STEPS, HIGH, 0, 120, 0, 700, 0, 250}}, {"SWELL", {ON_STEPS, TWO_BEATS, 0, 0, 350, 400, 1000, 900}},
 };
 const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
 

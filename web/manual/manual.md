@@ -528,7 +528,7 @@ Up to eight tiny pieces of one sample sound at once. Start with a long `SIZE` an
 ### LIVE
 Plays what comes in, as it comes in. Plug something into LINE IN and put a lane on `OPEN`: you hear it at once, through the lane's colour and effects. On `CHOPPED` you hear it only on the lane's steps, so a held chord becomes a rhythm.
 
-Turn {{knob:LIVE/WHEN}} for what came in a moment ago: a beat, a bar, or the last sound you played. Lock it to a step, and that step answers you. To play one of your own lanes in place of LINE IN, turn {{knob:REC/HEARS}} on the recorder to that lane.
+Turn {{knob:LIVE/WHEN}} for what came in a moment ago: a beat, a bar, or the last sound you played. Lock it to a step, and that step answers you. Six more sounds start you there: `PLUCKED` lets each hit die away, `BACKWARDS` turns the last beat round, `LAST BAR` answers a bar late, `CELLAR` drops your last low sound an octave, `BIRDCAGE` lifts your last high one, and `SWELL` fades in. To play one of your own lanes in place of LINE IN, turn {{knob:REC/HEARS}} on the recorder to that lane.
 {{engine:LIVE}}
 {{key:STOP}} pressed while nothing plays shuts an open lane until you press {{key:PLAY}}. So does {{key:MUTE}} held with its lane key.
 
