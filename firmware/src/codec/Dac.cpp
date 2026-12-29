@@ -169,6 +169,13 @@ void Dac::tick(uint32_t ms) {
         case codec::Due::LineInOpen:
             openLineIn();
             setLineInGain(lineInGain_);   // the knob may have moved meanwhile
+            {
+                static constexpr uint16_t kRegs[kLineRegs] = {DIG_POWER_REG, CLK_CTRL_REG,     I2S_CTRL_REG,
+                                                              SSS_CTRL_REG,  ANA_ADC_CTRL_REG, ANA_CTRL_REG,
+                                                              ANA_POWER_REG};
+                for (int i = 0; i < kLineRegs; ++i) lineRegs[i] = readRegisterFull(kRegs[i]);
+            }
+            lineOpened = true;
             return;
     }
 }
