@@ -1273,11 +1273,8 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     }
     const bool fits = !(marks & lens::kKept);   // a kept note is moved by no lens
     const bool scale = lens == Follow::InKey && fits && pj_.scale;
-    bool toChord = lens == Follow::ToChord && fits;
-    if (__builtin_expect(harm_.carries(), 0) && movesAlong(lens, pj_.sounds[li].role)) {
-        harm_.carryNotes(lens, fits, core::tickAt(line), notes, nn);
-        toChord = false;
-    }
+    const bool toChord = lens == Follow::ToChord && fits && !moves(li);   // a part that MOVES is fitted already
+    if (__builtin_expect(harm_.carries(), 0)) harm_.carryNotes(li, lens, fits, core::tickAt(line), notes, nn);
     const float vel01 = (float)(st.vel / 127.0);
     const int hitVel = clampi((int)(vel01 * 127.0f + 0.5f), 1, 127);
     // once, on its tick; heardNow_: it was heard a step ahead

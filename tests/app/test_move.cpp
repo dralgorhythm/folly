@@ -52,7 +52,7 @@ struct Rig {
         Ground& g = pj->grounds[0];
         g.bars = 1;
         g.prog.length = 1;
-        const Follow lens[] = {Follow::Auto, Follow::Key,  Follow::Chord, Follow::InKey, Follow::ToChord,
+        const Follow lens[] = {Follow::Auto, Follow::Key,   Follow::Chord, Follow::InKey, Follow::ToChord,
                                Follow::Free, Follow::InKey, Follow::Chord, Follow::Key};
         const Role role[] = {Role::Kick, Role::Lead, Role::Chord, Role::Lead, Role::Lead,
                              Role::Lead, Role::Lead, Role::Chord, Role::Lead};
@@ -163,7 +163,8 @@ void earlyStep() {
     std::vector<int> firsts;
     core::Tick last = ~(core::Tick)0;
     for (const Heard& h : r.ear.all)
-        if (h.lane == Key && (h.pitch == 60 || h.pitch == 65) && h.tick != last) firsts.push_back(h.pitch), last = h.tick;
+        if (h.lane == Key && (h.pitch == 60 || h.pitch == 65) && h.tick != last)
+            firsts.push_back(h.pitch), last = h.tick;
     ok(firsts.size() >= 3 && firsts[0] == 60 && firsts[1] == 65 && firsts[2] == 60, "early: " + text(firsts));
 }
 void outOfASong() {
@@ -187,7 +188,8 @@ void aside() {
     r.tp->nextPat = 1;
     r.to(3 * cap::kStepsPerBar);
     ok(r.bar(Key, 0) == std::vector<int>({65, 69, 76}), "(moved) " + text(r.bar(Key, 0)));
-    ok(r.bar(Key, 1) == std::vector<int>({60, 64, 71}), "a Ground the hand asked for is at home: " + text(r.bar(Key, 1)));
+    ok(r.bar(Key, 1) == std::vector<int>({60, 64, 71}),
+       "a Ground the hand asked for is at home: " + text(r.bar(Key, 1)));
     ok(r.bar(Key, 2) == std::vector<int>({65, 69, 76}), "and the song goes on moved: " + text(r.bar(Key, 2)));
 }
 // A key plays along with the moved part; REC keeps it as written, so it sounds the same next time round
@@ -207,7 +209,10 @@ void hand() {
     r.to(7);
     ok(r.bar(Key, 0) == std::vector<int>({67}), "D of the scale sounds G: " + text(r.bar(Key, 0)));
     RecHit rec;
-    ok(r.tp->recorded.pop(rec) && lens::pitchOf({rec.note, rec.marks}, laneLens(*r.pj, r.pj->grounds[0].lanes[Key], Key), 60, r.pj->key, nullptr) == 62, "REC keeps D");
+    ok(r.tp->recorded.pop(rec) &&
+           lens::pitchOf({rec.note, rec.marks}, laneLens(*r.pj, r.pj->grounds[0].lanes[Key], Key), 60, r.pj->key,
+                         nullptr) == 62,
+       "REC keeps D");
 }
 }   // namespace
 

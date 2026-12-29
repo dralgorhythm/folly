@@ -125,11 +125,12 @@ class Harmony {
         carry_ = (int8_t)now;
         carryNext_ = (int8_t)next;
         carryTurn_ = turn;
+        carries_ = (now | next) != 0;
     }
-    bool carries() const { return (carry_ | carryNext_) != 0; }
+    bool carries() const { return carries_; }
     int carried(int pitch, core::Tick at, int way = 1) const;   // a MIDI note. `way` -1: back
     // A step's notes, fitted first as its lens would (emit's scale and toChord): a moved chord is another chord
-    void carryNotes(Follow lens, bool fits, core::Tick at, int* notes, int n);
+    void carryNotes(int li, Follow lens, bool fits, core::Tick at, int* notes, int n);
 
    private:
     static constexpr core::Tick kNoAdvance = 0xffffffffu;
@@ -172,6 +173,7 @@ class Harmony {
     bool five_ = false;   // the V sounds in chord_; under it, the chord it replaced:
     uint8_t underDegree_ = 0, underFlags_ = 0;
     int8_t carry_ = 0, carryNext_ = 0;
+    bool carries_ = false;   // one byte to read: the step block asks for every step
     core::Tick carryTurn_ = 0;
     int voice_[kLanes][kMaxChordNotes] = {};   // each CHORD lane's last led voicing, before SPREAD
     uint8_t voiceN_[kLanes] = {};

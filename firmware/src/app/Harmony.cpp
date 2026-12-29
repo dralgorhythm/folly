@@ -198,7 +198,8 @@ DBOY_COLD int Harmony::carried(int pitch, core::Tick at, int way) const {
     return pj_.key + lens::inKey(pitch - pj_.key, pj_.scale, pj_.scale, n * way);
 }
 
-DBOY_COLD void Harmony::carryNotes(Follow lens, bool fits, core::Tick at, int* notes, int n) {
+DBOY_COLD void Harmony::carryNotes(int li, Follow lens, bool fits, core::Tick at, int* notes, int n) {
+    if (!movesAlong(lens, pj_.sounds[li].role)) return;
     for (int k = 0; k < n; ++k) {
         if (fits && lens == Follow::InKey) notes[k] = pj_.key + lens::pulled(notes[k] - pj_.key, pj_.scale);
         if (fits && lens == Follow::ToChord) notes[k] = toChord(notes[k], at);
