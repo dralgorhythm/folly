@@ -400,6 +400,7 @@ inline void pawnshopAt(Rig& r) {
     w.hear = kShopLane;
     w.quantize = 0;
     memcpy(w.knobs, worlds::pawnshop::kPreset[worlds::pawnshop::kLoanShark].knobs, sizeof w.knobs);
+    r.pj->sounds[kShopLane].engine = core::unit::Live;
     intoWorld(r.lane(kShopLane), 0, worlds::pawnshop::kAll);
     r.ui->layerDown(kShopLane);
     r.ui->layerUp(kShopLane);
@@ -1178,7 +1179,11 @@ inline const ScreenStateList& screenStates() {
         // two bars in, the counter full; after quiet ones each thing owes more
         {"world_pawnshop", [](Rig& r) { pawnshopPlays(r, 2); }},
         {"world_pawnshop_owed", [](Rig& r) { pawnshopPlays(r, 5); }},
-        {"world_pawnshop_empty", [](Rig& r) { pawnshopAt(r); }},
+        {"world_pawnshop_empty",
+         [](Rig& r) {
+             pawnshopAt(r);
+             r.pj->sounds[kShopLane].engine = core::unit::Sampler;   // it needs a LIVE one, and says so
+         }},
         {"world_choose", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); r.key(Key::Spare); }},
         {"world_choose_new", [](Rig& r) { r.key(Key::Osc1); for (int i = 0; i < 7; ++i) r.ui->turn(0, 1); r.rests(); r.ui->turn(1, 1); r.rests(); }},
         {"world_choose_hears", [](Rig& r) { r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Osc1); r.ui->turn(0, 1); r.ui->turn(0, 1); r.rests(); }},
