@@ -178,7 +178,7 @@ struct PlayServices : HostServices {
     // The recorder as BoardServices has it, in the board's memory
     StripPool pool;
     std::unique_ptr<SpreadRoom> spreadRoom{new SpreadRoom};
-    std::deque<std::vector<int16_t>> takes;
+    std::deque<std::vector<int16_t>> kept;
     const Transport* tp = nullptr;
     SampleLib* mine = nullptr;
     bool recAvailable() override { return true; }
@@ -248,15 +248,15 @@ struct PlayServices : HostServices {
         size_t room = 0;
         recorder.fromTheTop(pool.lendTake(room));
         int n = -1;
-        if (!saveFails && !pulled && mine->count < kMaxSamples && takes.size() < 40 && recorder.frames()) {
-            takes.emplace_back(recorder.data(), recorder.data() + recorder.frames());
+        if (!saveFails && !pulled && mine->count < kMaxSamples && kept.size() < 40 && recorder.frames()) {
+            kept.emplace_back(recorder.data(), recorder.data() + recorder.frames());
             n = mine->count++;
             SampleItem& it = mine->items[n] = SampleItem();
-            snprintf(it.name, sizeof it.name, "REC%04d", (int)takes.size());
+            snprintf(it.name, sizeof it.name, "REC%04d", (int)kept.size());
             it.cat = (uint8_t)mine->addCategory("REC");
-            it.length = (uint32_t)takes.back().size();
+            it.length = (uint32_t)kept.back().size();
             it.rate = (uint32_t)kRate;
-            it.data = takes.back().data();
+            it.data = kept.back().data();
         }
         recorder.clear();
         pool.endTake();
@@ -291,6 +291,9 @@ float cpu = 0.0f;
 constexpr Key kOpens[] = {Key::Osc1, Key::Osc2,  Key::Sub,  Key::Flt1, Key::Flt2, Key::Grit,
                           Key::ModK, Key::Mixer, Key::Info, Key::Lane, Key::PartK};
 constexpr int kOpenKeys = sizeof kOpens / sizeof kOpens[0];
+
+// Off for what was found before a play knew takes and LIVE: the same numbers do the same again
+bool takes = true;
 
 struct Act {
     uint16_t what, a, b, c, wait;
@@ -418,10 +421,10 @@ struct Player {
         sv.tp = tp.get();
         sv.mine = lib.get();
         sv.pool.dice.seed(seed + 9);
-        if (seed % 3) liveLanes(*pj, seed);
+        if (takes && seed % 3) liveLanes(*pj, seed);
         for (int s = 0; s < 3; ++s) {
             makeFactoryProject((int)((seed + (uint32_t)s) % kFactoryProjects), *copy);
-            if (seed % 2) liveLanes(*copy, seed * 3 + (uint32_t)s);
+            if (takes && seed % 2) liveLanes(*copy, seed * 3 + (uint32_t)s);
             sv.saveSlot(s, *copy);
         }
         memset(outNotes, 0, sizeof outNotes);
@@ -501,7 +504,13 @@ struct Player {
                 snprintf(t, sizeof t, "a block moved sounds or effects (%x) and did not say so (Sequencer::moved)", m);
                 fail(t);
             }
-            for (uint32_t& w : rx) w = (samples / 20000 & 1) ? (uint32_t)noise() >> 2 : 0;
+            // silence, a hiss, silence, a thump: two sounds that a take is told apart by
+            for (int i = 0; i < 2 * kBlock; ++i) {
+                const uint32_t at = (samples + (uint32_t)i / 2) % 80000;
+                rx[i] = at / 20000 == 1 ? (uint32_t)noise() >> 2
+                    : at / 20000 == 3   ? (uint32_t)(int32_t)(1e9f * sinf((float)(at - 60000) * 0.0085f))
+                                        : 0;
+            }
             for (int i = 0; i < kBlock; ++i)
                 if (!(fabsf(l[i]) <= kFull && fabsf(r[i]) <= kFull)) {
                     char t[80];
@@ -661,6 +670,8 @@ struct Player {
         if (ui->mode() != Mode::Record) dots(Key::Rec);
         if (ui->mode() != Mode::Record) return;
         if (rng() % 4 && !tp->playing) tap(Key::Play);
+        if (rng() % 2) turn(2, 1);
+        if (rng() % 2) turn(7, (int)(rng() % 9) - 4);
         for (int n = 3 + (int)(rng() % 12); n > 0; --n) {
             const int before = ui->recording().state;
             switch (rng() % 14) {
@@ -863,7 +874,7 @@ struct Player {
         const int a = x.a, b = x.b, c = x.c, kind = x.what % 156;
         const Key any = (Key)(b % (int)Key::Count);
         char t[96];
-        snprintf(t, sizeof t, "action %d (%d %d %d %d %d)", i, kind, a, b, c, x.wait);
+        snprintf(t, sizeof t, "action %d (%d %d %d %d %d)", i, x.what, a, b, c, x.wait);
         at = t;
         if (loud) {
             printf("%s on %s %d%s\n", t, ui->mode() == Mode::Save ? "SAVE" : viewOf(ui->place()).name, ui->face() + 1,
@@ -871,7 +882,7 @@ struct Player {
             fflush(stdout);
         }
         ++acts;
-        if (x.what >= 43000 && kind < 144) {
+        if (takes && x.what >= 43000 && kind < 144) {
             if (x.what % 3) records(x);
             else varies(x);
         } else if (kind < 40 && b % 5 == 0) keyboard(x);
@@ -1698,18 +1709,34 @@ bool failsAlone(uint32_t seed, const std::vector<Act>& v) {
     return !WIFEXITED(status) || WEXITSTATUS(status) != 0;
 }
 // Failures that long plays found, shrunk: a kit over a card that then goes; the name of a kit that came off; a door let
-// go right after SWAP; the REC screen left with a take running; a new song that needs a slot
+// go right after SWAP; the REC screen left with a take running; a new song that needs a slot; first, a take too long
+// for a lane on three of them
 bool foundBefore() {
-    return session(73002,
-                   {{146, 29359, 51092, 31868, 477},
-                    {97, 12452, 45507, 51696, 22786},
-                    {119, 44412, 1018, 39370, 16066},
-                    {153, 12630, 3869, 3110, 43419},
-                    {146, 36178, 41435, 3799, 11663},
-                    {27, 48289, 65297, 18988, 46616},
-                    {120, 3579, 6198, 48083, 36501},
-                    {114, 20479, 42393, 55172, 25667}},
-                   false) &&
+    takes = true;
+    const bool lanes = session(19100001,
+                               {{61686, 4559, 34070, 31978, 52471},
+                                {56086, 14838, 29783, 24939, 21301},
+                                {7983, 12147, 31964, 15706, 52264},
+                                {40714, 36251, 28976, 43229, 20638},
+                                {50129, 42431, 61275, 47995, 54134},
+                                {32628, 54871, 62298, 4572, 30501},
+                                {52688, 53731, 47607, 41822, 39959},
+                                {54614, 58575, 21716, 29078, 13488},
+                                {59110, 53775, 36715, 16221, 62415},
+                                {53834, 15349, 14666, 64735, 28991}},
+                               false);
+    takes = false;
+    return lanes &&
+        session(73002,
+                {{146, 29359, 51092, 31868, 477},
+                 {97, 12452, 45507, 51696, 22786},
+                 {119, 44412, 1018, 39370, 16066},
+                 {153, 12630, 3869, 3110, 43419},
+                 {146, 36178, 41435, 3799, 11663},
+                 {27, 48289, 65297, 18988, 46616},
+                 {120, 3579, 6198, 48083, 36501},
+                 {114, 20479, 42393, 55172, 25667}},
+                false) &&
         session(9601,
                 {{145, 55725, 22458, 7135, 9447},
                  {86, 1897, 3055, 58429, 28615},
@@ -1752,9 +1779,12 @@ int shrink(uint32_t seed, int n) {
 int main(int argc, char** argv) {
     // Before cardFiles(): each play makes its own folder of presets. Seeds: a card and a TEMP let go and heard late;
     // lanes worked out again that had not moved
-    if (argc < 2)
+    if (argc < 2) {
+        takes = false;
         for (const auto& [s, n] : {std::pair{520u, 8}, {33022u, 34}, {34022u, 24}})
             if (!soundsTheSame(s, n, false)) ++fails;
+        takes = true;
+    }
     if (argc > 2 && !strcmp(argv[1], "shrink")) cardFiles();
     if (argc > 2 && !strcmp(argv[1], "shrink")) return shrink((uint32_t)atol(argv[2]), argc > 3 ? atoi(argv[3]) : 400);
     if (argc > 2 && !strcmp(argv[1], "both")) {
