@@ -728,6 +728,10 @@ A song can have up to {{word:running effects}} of these effects. When they are t
 
 `SINGER` gives the lane a mouth, or four voices that sing its notes in the song's scale. Turn `SAY` and each note says a word.
 
+{{knobs:FX/SHORTWAVE}}
+
+`SHORTWAVE` makes the song's chord speak with whatever the lane plays: a voice, a shout, a drum loop. With `CHORD` on `THIS LANE` it sings the notes you play on that lane.
+
 ### Make an effect move
 
 - **On one step** ({{ref:step}}): turn a delay's `WET` to nothing, lock it higher on one snare, and only that snare echoes.

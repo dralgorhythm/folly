@@ -71,9 +71,11 @@ static void drawWorldLanes(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     for (int i = 0; i < kLanes; ++i)
         if (worldOfLane(ui.pattern().lanes[i]) == slot) who.ch(' ').num(i + 1);
     const WorldSetup& w = ui.pattern().worlds[slot];
-    if (const worlds::WorldDesc* const d = worlds::find(w.type);
-        n && d && d->ear == worlds::Ear::Needs && w.hear >= kLanes)
-        who.add(GLYPH_DOT "HEARS NOTHING");
+    if (const worlds::WorldDesc* const d = worlds::find(w.type); n && d && d->ear == worlds::Ear::Needs) {
+        if (w.hear >= kLanes) who.add(GLYPH_DOT "HEARS NOTHING");
+        else if (d->names && ui.project().sounds[w.hear].engine != core::unit::Live)   // only LIVE names what it hears
+            who.add(GLYPH_DOT "NEEDS A LIVE LANE");
+    }
     if (ui.lane().rests && worldOfLane(ui.lane()) == slot) who.add(GLYPH_DOT "THIN ").num(ui.lane().rests).ch('%');
     const bool in = worldOfLane(ui.lane()) == slot, turns = f.active == 2 || f.active == 3;
     if (!ui.worldPage().choosing()) {

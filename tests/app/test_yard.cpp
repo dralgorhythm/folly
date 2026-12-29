@@ -182,9 +182,12 @@ std::unique_ptr<Rig> chosen() {
     g.worlds[0].type = core::kNoUnit;
     g.worlds[0].cycle = 3;
     r->key(Key::Osc1);
-    for (int i = 0; i < worlds::places(); ++i) r->ui->turn(0, 1);
+    for (int p = 1; p <= worlds::places(); ++p) {
+        r->ui->turn(0, 1);
+        if (worlds::atPlace(p)->id == core::unit::Switchyard) break;
+    }
     r->rests();
-    ok(g.worlds[0].type == core::unit::Switchyard, "the depot is the last World there is (%d)", (int)g.worlds[0].type);
+    ok(g.worlds[0].type == core::unit::Switchyard, "the hand stops at the depot (%d)", (int)g.worlds[0].type);
     return r;
 }
 

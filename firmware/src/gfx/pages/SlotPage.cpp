@@ -262,7 +262,6 @@ void creaseCliff(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t*
     scenes::foldCliff(cv, kPartHex[lane], last.opened, last.dtMs, s, f.moves);
 }
 
-#if DBOY_SHORTWAVE
 void shortwaveSet(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
     constexpr int kChord = 2, kValves = 3, kVoice = 4, kStatic = 5, kAfterglow = 6;
     static_assert(scenes::Shortwave::kValves == fx::lane::kVoiceBands, "a valve a band");
@@ -290,7 +289,6 @@ void shortwaveSet(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t
     scenes::wireless(cv, views::backdropOf(core::unit::Wireless + kCast), kPartHex[lane], last.opened, last.dtMs, s,
                      f.moves);
 }
-#endif
 
 void lake(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
     drawLanePlace(cv, ui, f, SLOT_DELAY, v);
@@ -320,9 +318,7 @@ constexpr EffectPlace kPlaces[] = {
     {core::unit::LaneLamp, core::unit::LampRoom, lampRoom},
     {core::unit::LaneSinger, core::unit::Chapel, singerChapel},
     {core::unit::LaneCrease, core::unit::FoldCliff, creaseCliff},
-#if DBOY_SHORTWAVE
     {core::unit::LaneShortwave, core::unit::Wireless, shortwaveSet},
-#endif
 };
 const EffectPlace* placeOf(const Ui& ui) {
     const fx::lane::EffectDesc* const d = ui.slotPages().onShow();

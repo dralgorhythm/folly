@@ -64,7 +64,7 @@
        {"role": "bass", "preset": 220, "colour": {"DUCK": 450, "LOUD": 10, "DRIFT": 200}, "level": -84},
        {"role": "lead", "preset": 233, "voices": 2, "colour": {"REVERB": 350, "DELAY": 250, "LOUD": 11, "DRIFT": 250}, "level": -221, "slots": [{"fx": "STUTTER", "preset": "TAPE FALL"}]},
        {"role": "perc", "sample": "SHED VOX/Radio Up.wav", "colour": {"DELAY": 300, "LOUD": 15, "DRIFT": 250}, "level": -161, "slots": [{"fx": "BAD LINE", "preset": "SNOW ON THE LINE"}]},
-       {"role": "chord", "sample": "SHED VOX/Hyper Stack.wav", "voices": 3, "colour": {"DUCK": 600, "REVERB": 200, "LOUD": 13, "DRIFT": 200}, "level": -147},
+       {"role": "chord", "sample": "SHED VOX/Hyper Stack.wav", "voices": 3, "colour": {"DUCK": 600, "REVERB": 200, "LOUD": 13, "DRIFT": 200}, "level": -147, "slots": [{"fx": "SHORTWAVE", "preset": "PLAY THE WORDS"}]},
        {"role": "perc", "level": -128, "preset": 32029, "colour": {"DELAY": 250, "LOUD": 17, "DRIFT": 500}},
        {"role": "perc", "sample": "VAULT BREAK/Late Bus 132.wav", "set": {"SLICE MODE": "SYNC", "SLICE BEATS": "16", "FILTER LOW CUT": 45}, "colour": {"DUCK": 500, "LOUD": 19, "DRIFT": 250}, "level": 31}]},
     {"name": "LAST BUS", "group": "BEATS", "starter": "S10", "about": "dub at the last stop: rain on the roof, drips in the echo, a word slowed until it sings",
@@ -132,7 +132,7 @@
        {"role": "pad", "sound": "PRISM/CHOIR", "voices": 3, "colour": {"REVERB": 250, "LOUD": 16, "DRIFT": 400}, "level": -297},
        {"role": "bass", "sample": "LOFT TONES/Dub Bass.wav", "colour": {"DRIVE": 200, "LOUD": 16, "DRIFT": 400}, "level": -72},
        {"role": "hat", "preset": 747, "level": -119, "colour": {"LOUD": 23, "DRIFT": 600}},
-       {"role": "perc", "sample": "SHED BREAK/Loft Slouch 84.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 30}, "level": 13, "colour": {"LOUD": 18, "DRIFT": 500}}]},
+       {"role": "perc", "sample": "SHED BREAK/Loft Slouch 84.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 30}, "level": 5, "colour": {"LOUD": 18, "DRIFT": 500}, "slots": [{"fx": "SHORTWAVE", "preset": "DRUMS THAT SING"}]}]},
     {"name": "TAPE CHASE", "group": "CLUB", "starter": "S08", "about": "fast breaks: a runaway loop over a slow round sub, a piano out of an old sampler on top",
      "fx": {"DELAY": {"MODEL": "DIGITAL", "MODE": "1/16T", "FEEDBACK": 35}, "REVERB": {"MODEL": "PLATE", "DECAY": 3.0, "DAMP": 8000, "LOW CUT": 300}, "COMP": {"DUCK REL": 120}, "PUNCH": {"MODEL": "REPEAT"}},
      "sounds": [
@@ -536,7 +536,7 @@
        {"role": "bass", "sample": "PIT BREAK/Yard Sale Strings 84.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "32"}, "colour": {"REVERB": 80, "LOUD": 20}, "level": 33},
        {"role": "chord", "sample": "PIT BREAK/Right Hand Guitar 168.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "32"}, "voices": 1, "colour": {"REVERB": 60, "LOUD": 20}, "level": 34},
        {"role": "lead", "sample": "PIT BREAK/Two Hands 168.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "32"}, "colour": {"DELAY": 120, "REVERB": 60, "LOUD": 19}, "level": 51},
-       {"role": "lead", "sample": "PIT VOX/Gang Shouts.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "8"}, "colour": {"REVERB": 160, "DELAY": 100, "LOUD": 14}, "level": -109},
+       {"role": "lead", "sample": "PIT VOX/Gang Shouts.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "8"}, "colour": {"REVERB": 160, "DELAY": 100, "LOUD": 14}, "level": -109, "slots": [{"fx": "SHORTWAVE", "preset": "SMALL VOICE"}]},
        {"role": "perc", "sample": "PIT BREAK/Garage Chorus 168.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "32"}, "colour": {"REVERB": 60, "LOUD": 19}, "level": 20}]},
     {"name": "ROSIN ROOM", "group": "HANDS", "starter": "S32", "about": "a small band on a ferry: a fiddle, a flute and a low reed take turns over a bowed bass and a held cello, with feet, hands and bones for drums",
      "fx": {"DELAY": {"MODEL": "TAPE", "MODE": "1/8.", "FEEDBACK": 25, "TONE": 3000, "LOW CUT": 300}, "REVERB": {"MODEL": "PLATE", "DECAY": 1.6, "DAMP": 5500, "LOW CUT": 250}, "COMP": {"ACTIVE": "ON", "RATIO": "4:1", "THRESH": -22, "ATTACK": 10, "RELEASE": 120, "MAKE-UP": 8, "MIX": 50, "DUCK REL": 120}},
@@ -574,7 +574,7 @@
        {"role": "pad", "sample": "PORCH PAD/Wine Glass.wav", "voices": 3, "colour": {"DUCK": 300, "REVERB": 300, "DRIFT": 250, "LOUD": 10}, "level": -251},
        {"role": "lead", "preset": 171, "voices": 2, "colour": {"DELAY": 200, "REVERB": 200, "DRIFT": 250, "LOUD": 19}, "level": -151},
        {"role": "lead", "sample": "PORCH LEAD/Bass Recorder.wav", "voices": 1, "colour": {"DELAY": 160, "REVERB": 340, "DRIFT": 300, "LOUD": 19}, "level": -113},
-       {"role": "lead", "sample": "SHED VOX/Slow Down.wav", "voices": 1, "colour": {"REVERB": 300, "DELAY": 220, "DRIFT": 200, "LOUD": 19}, "level": -115},
+       {"role": "lead", "sample": "SHED VOX/Slow Down.wav", "voices": 1, "colour": {"REVERB": 300, "DELAY": 220, "DRIFT": 200, "LOUD": 19}, "level": -115, "slots": [{"fx": "SHORTWAVE", "preset": "ON THE AIR"}]},
        {"role": "perc", "sample": "SHED FOLEY/Train Whistle.wav", "set": {"SAMPLE PITCH": -5}, "colour": {"REVERB": 420, "DELAY": 300, "DRIFT": 200, "LOUD": 26}, "level": -90},
        {"role": "perc", "sample": "SHED BREAK/Back Stairs 98.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 40}, "colour": {"DUCK": 80, "DRIFT": 200, "LOUD": 18}, "level": 6}]}
   ]

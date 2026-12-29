@@ -11264,9 +11264,19 @@ static void testPickedWorldPlays() {
         }
         ok(heardFrom(l) == SRC_WORLD && r.pj->grounds[r.tp.pat].worlds[l.world].type == worlds::atPlace(w)->id,
            std::string("the lane plays ") + name);
-        const int before = ring.count(2);
+        constexpr int kBar = 760;   // blocks at 118 BPM and 48 kHz
         r.key(Key::Play);
-        for (int b = 0; b < 2 * 760; ++b) r.seq->process(128, r.sv.now);   // two bars at 118 BPM, in blocks at 48 kHz
+        if (worlds::atPlace(w)->names) {   // it plays what a lane found: a bar with four sounds, then on its own
+            const uint8_t hear = r.pj->grounds[r.tp.pat].worlds[l.world].hear;
+            ok(hear < kLanes, std::string(name) + " hears a lane at once");
+            r.seq->listening(1u << hear, 1);
+            for (int b = 0; b < kBar; ++b) {
+                if (b % (kBar / 4) == 50) r.seq->found((double)r.seq->sampleClock(), 100, 1 + b / (kBar / 4), 1);
+                r.seq->process(128, r.sv.now);
+            }
+        }
+        const int before = ring.count(2);
+        for (int b = 0; b < 2 * kBar; ++b) r.seq->process(128, r.sv.now);
         ok(ring.count(2) > before, std::string(name) + " sounds on the lane it was given to");
         r.key(Key::Stop);
         for (int i = 0; i < w + 1 && heardFrom(l) == SRC_WORLD; ++i) r.key(Key::SongK);
