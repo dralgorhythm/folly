@@ -37,6 +37,7 @@ What takes SDRAM, each once at start-up (the heap never frees and is sealed afte
 - The song that waits for its bar line, then the one that left (`app/SongSwap.h`): one `Project`, 167 KB.
 - The lines of the lanes' own effects (`cap::kLaneFxRunning` of `cap::kFxLineBytes`): 12 x 128 KB, whether or not a song uses them.
 - What the sound pages read (`fx/lane/LaneScope.h`): 45 KB.
+- What the card's check and the MIDI export work in, by turns (`app/Workroom.h`): 384 KB.
 - What FX and SOUNDS keep of the steps' locks they pass (`app/HeldLocks.h`): 64 KB, as many as sixteen full Grounds hold.
 - What is unpacked at start-up (`memory/Packed.h`), at the end of the SDRAM: `PACKED_BYTES` in `firmware/CMakeLists.txt`.
 
@@ -263,7 +264,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.songkit | 154640 | the same, changed by the song itself |
 | stress.song | 138530 | another song comes in on a downbeat |
 | rec.round | 2933 | a take in bars going round on the REC page |
-| rec.line | 3845 | the line input heard and drawn on the REC page, a take running |
+| rec.line | 4169 | the line input heard and drawn on the REC page, a take running |
 | mover.waves | 3723 | forty movers' waves, half WITH SONG |
 | mover.lanes | 11576 | forty movers as a song plays them |
 | mover.hits | 11260 | the same, all on other lanes' hits, with GLIDE |
