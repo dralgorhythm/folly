@@ -18,7 +18,7 @@ Folly builds on the original Drumboy Pro firmware by Randomwaves and on Nemesis 
 
 ## words | Words you may know
 
-If you come from another groovebox or a DAW, this is where to look.
+If you come from another groovebox or a DAW, this is where to look. Find, in the contents, knows these words too.
 
 {{names}}
 

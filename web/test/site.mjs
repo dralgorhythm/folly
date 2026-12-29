@@ -208,8 +208,11 @@ async function startPage() {
   await viewport(1366, 768); await goto("index.html"); await wide("start, laptop");
   for (const w of [360, 390]) { await viewport(w, 800, true); await goto("index.html"); await wide(`start, phone ${w}`); }
   await shot("start_phone");
-  await click('.jump a[href="#lessons"]');
-  await until(`Math.abs(document.querySelector("#lessons").getBoundingClientRect().top) < 80`, 6000, "the bar at the bottom to go to the lessons");
+  await click("#sidebar-bar button");
+  await until(`document.querySelector("#side").matches(":popover-open")`, 3000, "the contents to open on a phone");
+  await click('#side a[href="#lessons"]');
+  await until(`Math.abs(document.querySelector("#lessons").getBoundingClientRect().top) < 80 && !document.querySelector("#side").matches(":popover-open")`, 6000, "the contents to go to the lessons and close");
+  await until(`document.querySelector("#sidebar-bar i").textContent === document.querySelector("#lessons h2").textContent`, 3000, "the bar to name the section on screen");
   await viewport(1400, 900);
 }
 // one thing plays at a time, whichever it is
@@ -613,9 +616,16 @@ async function manualPage() {
   await ev(`document.documentElement.style.scrollBehavior = "auto"; document.querySelector("#step").scrollIntoView(); 1`);
   await sleep(300);
   await shot("manual_chapter");
+  await until(`document.querySelector('#side a.c[aria-current]')?.hash === "#step"`, 3000, "the contents to mark the chapter on screen");
+  const find = async (word) => ev(`(() => { const b = document.querySelector("#side input"); b.value = ${JSON.stringify(word)}; b.dispatchEvent(new Event("input")); return [...document.querySelectorAll(".side-found a")].map((a) => document.getElementById(a.hash.slice(1)) ? a.innerText : "DEAD " + a.hash); })()`);
+  for (const w of ["LFO", "sidechain", "p-lock", "pattern", "solo", "swing", "SD card"]) { const r = await find(w); ok(r.length > 0 && !r.some((x) => x.startsWith("DEAD")), `manual: Find knows ${w}: ${r.join(" / ")}`); }
+  await find("");
   await viewport(390, 844, true);
   await sleep(200);
   await wide("manual, phone");
+  await click("#sidebar-bar button");
+  await until(`document.querySelector("#side").matches(":popover-open")`, 3000, "the manual's contents to open on a phone");
+  await ev(`document.querySelector("#side").hidePopover()`);
   await shot("manual_phone");
   await viewport(1400, 950);
   await common("manual");
