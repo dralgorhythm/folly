@@ -333,6 +333,8 @@ class EngineLanes {
     void drop(int lane, int slot, bool giveBack);
     int8_t patchFor(Lane& L, const int16_t* locked, bool spare);
     void turnOpen(Lane& L, int8_t patch);
+    bool turnsOpen(Lane& L, const core::NoteEvent& ev, const int16_t* locked, bool spare, int8_t& made);
+    int32_t noVoice(Lane& L, int8_t made);
     void playOpen(Lane& L, float* l, float* r, int n);
     int freeLocked() const;
     void unlock(Lane& L, Slot& s);

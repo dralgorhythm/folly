@@ -44,7 +44,8 @@ struct Player {
     std::unique_ptr<Project> pj{new Project};
     std::unique_ptr<Transport> tp{new Transport};
     std::unique_ptr<SampleLib> lib{new SampleLib};
-    std::vector<int16_t> store = std::vector<int16_t>(kFactoryFrames), ring = std::vector<int16_t>(8 * 4 * kBeat), own = std::vector<int16_t>(audio::Strip::kOwn);
+    std::vector<int16_t> store = std::vector<int16_t>(kFactoryFrames), ring = std::vector<int16_t>(8 * 4 * kBeat),
+                         own = std::vector<int16_t>(audio::Strip::kOwn);
     audio::Strip strip;
     audio::Marks marks;
     std::unique_ptr<audio::Instrument> inst{new audio::Instrument};
@@ -112,7 +113,8 @@ struct Player {
             setStepNote(c, note);
             for (auto& l : locks) {
                 const int key = lockKeyOf({core::unit::Live, (uint8_t)l.first}, core::unit::Live);
-                if (key < 0 || !setLock(g, stepPos(kLane, s), (uint8_t)key, (int16_t)l.second)) ok(false, "a lock goes on");
+                if (key < 0 || !setLock(g, stepPos(kLane, s), (uint8_t)key, (int16_t)l.second))
+                    ok(false, "a lock goes on");
             }
         }
     }
@@ -127,11 +129,13 @@ void always() {
     p.inst->lookEverywhere(true);
     p.run(0.5);
     size_t at = p.out.size() - 8000;
-    ok(p.like(at, (long)at, 1, 4000) > 0.99, "ALWAYS plays what comes in, stopped, with no delay: " + std::to_string(p.like(at, (long)at, 1, 4000)));
+    ok(p.like(at, (long)at, 1, 4000) > 0.99,
+       "ALWAYS plays what comes in, stopped, with no delay: " + std::to_string(p.like(at, (long)at, 1, 4000)));
     p.knob(live::WHEN) = live::BEAT;
     p.run(1.0);
     at = p.out.size() - 8000;
-    ok(p.like(at, (long)at - kBeat, 1, 4000) > 0.99, "BACK, a beat: " + std::to_string(p.like(at, (long)at - kBeat, 1, 4000)));
+    ok(p.like(at, (long)at - kBeat, 1, 4000) > 0.99,
+       "BACK, a beat: " + std::to_string(p.like(at, (long)at - kBeat, 1, 4000)));
     p.pj->sounds[kLane].mute = 1;
     p.run(0.3);
     ok(p.loud(p.out.size() - 4000, 4000) < -100, "muted");
@@ -166,9 +170,12 @@ void onSteps() {
     };
     ok(best(t, t, 1) > 0.98, "a step plays now: " + std::to_string(best(t, t, 1)));
     ok(best(t + kBeat, t, 1) > 0.98, "a step plays the beat before: " + std::to_string(best(t + kBeat, t, 1)));
-    ok(best(t + 2 * kBeat, t + 2 * kBeat, -1) > 0.98, "a step plays backwards: " + std::to_string(best(t + 2 * kBeat, t + 2 * kBeat, -1)));
-    ok(best(t + 3 * kBeat, t - kBeat, 1) > 0.98, "a step plays the bar before: " + std::to_string(best(t + 3 * kBeat, t - kBeat, 1)));
-    ok(p.loud((size_t)t + kBeat / 2, 4000) < -60, "silent between the steps: " + std::to_string(p.loud((size_t)t + kBeat / 2, 4000)));
+    ok(best(t + 2 * kBeat, t + 2 * kBeat, -1) > 0.98,
+       "a step plays backwards: " + std::to_string(best(t + 2 * kBeat, t + 2 * kBeat, -1)));
+    ok(best(t + 3 * kBeat, t - kBeat, 1) > 0.98,
+       "a step plays the bar before: " + std::to_string(best(t + 3 * kBeat, t - kBeat, 1)));
+    ok(p.loud((size_t)t + kBeat / 2, 4000) < -60,
+       "silent between the steps: " + std::to_string(p.loud((size_t)t + kBeat / 2, 4000)));
 }
 
 void throws() {   // a step on an open lane turns that moment, then it goes on
@@ -184,7 +191,9 @@ void throws() {   // a step on an open lane turns that moment, then it goes on
         const bool a = p.like(at, (long)at, 1, 512) > 0.9, b = p.like(at, (long)at - kBeat, 1, 512) > 0.9;
         now += a, before += b, neither += !a && !b;
     }
-    ok(before >= 7 && now > 200 && neither < 12, "throws: now " + std::to_string(now) + ", the beat before " + std::to_string(before) + ", neither " + std::to_string(neither));
+    ok(before >= 7 && now > 200 && neither < 12,
+       "throws: now " + std::to_string(now) + ", the beat before " + std::to_string(before) + ", neither " +
+           std::to_string(neither));
 }
 
 void shut() {
@@ -267,7 +276,8 @@ void unfed() {   // nobody listens: silence, never the last block over and over
     p.run(0.5);
     p.fed = false;
     p.run(0.3);
-    ok(p.loud(p.out.size() - 4000, 4000) < -100, "nobody feeds the strip: " + std::to_string(p.loud(p.out.size() - 4000, 4000)));
+    ok(p.loud(p.out.size() - 4000, 4000) < -100,
+       "nobody feeds the strip: " + std::to_string(p.loud(p.out.size() - 4000, 4000)));
     p.fed = true;
     p.run(0.3);
     const size_t at = p.out.size() - 8000;
@@ -279,7 +289,8 @@ void anything() {
     uint32_t r = 7;
     const auto dice = [&](int n) { return (int)(((r = r * 1664525u + 1013904223u) >> 8) % (uint32_t)n); };
     for (int s = 0; s < 16; s += 1 + dice(3))
-        p.step(s, {{live::WHEN, dice(live::kWhens)}, {live::TUNE, dice(481) - 240}, {live::REVERSE, dice(2)}}, dice(12));
+        p.step(s, {{live::WHEN, dice(live::kWhens)}, {live::TUNE, dice(481) - 240}, {live::REVERSE, dice(2)}},
+               dice(12));
     p.play();
     for (int i = 0; i < 600; ++i) {
         const int k = dice(live::kParams);
