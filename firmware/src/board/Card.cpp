@@ -608,7 +608,7 @@ void Card::allocate() {
 
 int16_t* Card::place(size_t& room) {
     int16_t* const out = cache_ + (holeFrames_ ? holeAt_ : cacheUsed_);
-    room = holeFrames_ ? holeFrames_ : cacheFrames_ - cacheUsed_;
+    room = holeFrames_ ? holeFrames_ : cacheFrames_ - top_ - cacheUsed_;
     holeFrames_ = 0;   // one try each: a file that will not read leaves a gap for the next hole
     return out;
 }
@@ -616,6 +616,7 @@ int16_t* Card::place(size_t& room) {
 void Card::placed(const int16_t* at, size_t frames) {
     const size_t end = (size_t)(at - cache_) + frames;
     if (end > cacheUsed_) cacheUsed_ = end;
+    movedAt_ = HAL_GetTick();
 }
 
 void Card::openPool() { allocate(); }
@@ -623,7 +624,7 @@ void Card::openPool() { allocate(); }
 int16_t* Card::lendPool(size_t& frames) {
     allocate();
     if (!gRead.cut) dropRead();
-    frames = cacheFrames_ - cacheUsed_;
+    frames = cacheFrames_ - top_ - cacheUsed_;
     lent_ = true;
     return cache_ + cacheUsed_;
 }
@@ -731,7 +732,7 @@ int Card::keepRecording(SampleLib& lib, uint32_t frames, uint32_t rate) {
         it.name[6] = (char)('0' + unsaved % 10);
     }
     it.cat = (uint8_t)lib.addCategory("REC");
-    cacheUsed_ += frames;
+    placed(it.data, frames);
     return lib.count++;
 }
 
@@ -994,7 +995,7 @@ bool Card::canEvict(const SampleLib& lib, const Project& pj) {
 bool Card::makeHole(SampleLib& lib, const Project& pj, const int16_t*& lo, const int16_t*& hi) {
     if (lent_ || !room_) return false;
     if (!gRead.cut) dropRead();   // nothing may be on its way into what moves
-    const size_t at = room_->makeHole(lib, cache_, cacheUsed_, cacheFrames_, inUse(lib, pj), refused_);
+    const size_t at = room_->makeHole(lib, cache_, cacheUsed_, cacheFrames_ - top_, inUse(lib, pj), refused_);
     if (at == SampleCache::kNone) return false;
     holeAt_ = at;
     holeFrames_ = refused_;
@@ -1011,6 +1012,41 @@ void Card::liftCache(SampleLib& lib, const Project& pj) {
 void Card::packCache(SampleLib& lib) {
     if (!room_) return;
     cacheUsed_ = room_->pack(lib, cache_);
+    movedAt_ = HAL_GetTick();
+}
+
+size_t Card::topFree(const SampleLib& lib, const Project& pj, bool packed) const {
+    if (lent_) return 0;
+    const SampleSet& used = inUse(lib, pj);
+    size_t end = 0, kept = 0;
+    for (int i = 0; i < lib.count; ++i) {
+        const SampleItem& it = lib.items[i];
+        if (!used[i] || it.data < cache_ || it.data >= cache_ + cacheUsed_) continue;
+        const size_t e = (size_t)(it.data - cache_) + it.length;
+        if (e > end) end = e;
+        kept += it.length;
+    }
+    return cacheFrames_ - (packed ? kept : end);
+}
+
+int16_t* Card::takeTop(SampleLib& lib, size_t frames, const int16_t*& lo, const int16_t*& hi) {
+    if (!gRead.cut) dropRead();   // nothing may be on its way there
+    holeFrames_ = 0;
+    const int16_t* const edge = cache_ + (cacheFrames_ - frames);
+    size_t end = 0;
+    lo = hi = edge;
+    for (int i = 0; i < lib.count; ++i) {
+        SampleItem& it = lib.items[i];
+        if (it.data < cache_ || it.data >= cache_ + cacheUsed_) continue;
+        if (it.data + it.length > edge) {
+            if (it.data < lo) lo = it.data;
+            hi = cache_ + cacheFrames_;
+            it.data = nullptr;
+        } else if ((size_t)(it.data - cache_) + it.length > end) end = (size_t)(it.data - cache_) + it.length;
+    }
+    cacheUsed_ = end;
+    top_ = frames;
+    return cache_ + (cacheFrames_ - frames);
 }
 
 void Card::loadProjectSamples(SampleLib& lib, const Project& pj) {

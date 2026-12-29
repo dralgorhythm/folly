@@ -7,6 +7,7 @@
 #include "app/PhraseBank.h"
 #include "app/SampleLib.h"
 #include "app/Ui.h"
+#include "audio/Hearing.h"
 #include "audio/Instrument.h"
 #include "audio/Recorder.h"
 #include "audio/SongExport.h"
@@ -25,6 +26,7 @@ extern Dac dac;
 extern audio::Instrument instrument;
 extern app::Transport transport;
 extern audio::LineIn lineIn;
+extern audio::Hearing hearing;
 extern audio::Recorder recorder;
 extern board::Lcd lcd;
 extern app::Project* project;

@@ -79,6 +79,17 @@ class Card {
     // The free part, for a recording. Until endLend() nothing loads or moves.
     int16_t* lendPool(size_t& frames);
     void endLend() { lent_ = false; }
+    // The top of the samples' memory for somebody else, until giveTop(). Nothing loads there meanwhile.
+    // topFree: frames above the last sample that stays; `packed`: as many as there were if packCache had run. takeTop:
+    // at most so many; samples no lane uses lose their place, and the voices that read from [lo, hi) must have ended
+    // before anything is written there (lo == hi: none).
+    size_t topFree(const app::SampleLib& lib, const app::Project& pj, bool packed = false) const;
+    int16_t* takeTop(app::SampleLib& lib, size_t frames, const int16_t*& lo, const int16_t*& hi);
+    void giveTop() { top_ = 0; }
+    size_t top() const { return top_; }
+    // the sample just refused as Full, once nothing is left to evict, would fit without the top
+    bool fitsWithoutTop() const { return top_ && refused_ <= cacheFrames_ - cacheUsed_; }
+    uint32_t movedAt() const { return movedAt_; }   // HAL_GetTick when a sample last came, went or moved
     // A recording in the lent memory becomes a sample, saved if there is a card. Returns its number, or -1.
     int keepRecording(app::SampleLib& lib, uint32_t frames, uint32_t rate);
     // Writes the takes that did not reach the card; returns how many still wait. `anew`: only if the card was started
@@ -244,7 +255,8 @@ class Card {
     bool looked_ = false, checking_ = false;   // the check has run; it has begun
     // One SDRAM block, filled from the start, emptied as a whole.
     int16_t* cache_ = nullptr;
-    size_t cacheFrames_ = 0, cacheUsed_ = 0;
+    size_t cacheFrames_ = 0, cacheUsed_ = 0, top_ = 0;   // samples lie below cacheFrames_ - top_
+    uint32_t movedAt_ = 0;
     app::SampleCache* room_ = nullptr;
     size_t refused_ = 0;   // frames
     size_t holeAt_ = 0, holeFrames_ = 0;   // makeHole's

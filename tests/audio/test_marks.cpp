@@ -140,7 +140,8 @@ void played() {
         Sound strummed((size_t)at(12.0));
         for (int i = 0; i < 16; ++i) {
             truth.push_back(at(0.5 + 0.7 * i));
-            for (int k = 0; k < 6; ++k) pluck(strummed, truth.back() + at(0.006 * k), 82.4f * powf(2.0f, k * 0.4f), 0.08f);
+            for (int k = 0; k < 6; ++k)
+                pluck(strummed, truth.back() + at(0.006 * k), 82.4f * powf(2.0f, k * 0.4f), 0.08f);
         }
         rough(strummed);
         s = score(hear(strummed), truth);
@@ -185,7 +186,8 @@ void nothing() {
         const double t = (double)i / kRate, note = fmod(t, 2.75);
         const double hz = 220.0 * (1.0 + 0.02 * sin(35.0 * t));
         turn += hz / kRate;
-        const float env = (float)(fmin(1.0, note / 0.03) * fmax(0.0, fmin(1.0, (2.5 - note) / 0.1)) * (0.8 + 0.2 * sin(5.0 * t)));
+        const float env =
+            (float)(fmin(1.0, note / 0.03) * fmax(0.0, fmin(1.0, (2.5 - note) / 0.1)) * (0.8 + 0.2 * sin(5.0 * t)));
         for (int h = 1; h < 8; ++h) x[(size_t)i] += 0.2f * env * sinf((float)(6.2831853 * h * turn)) / (float)h;
     }
     hiss(x, 0.0005f);

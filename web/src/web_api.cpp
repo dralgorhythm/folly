@@ -452,6 +452,7 @@ struct WebServices : HostServices {
             linePos = (linePos + 1) % ((int)line.size() + kLineGap);
         }
         if (lineIn.on()) lineIn.block(rx, frames);
+        if (hearing.on()) hearing.block(lineIn, frames, now, 0);
         recorder.block(lineIn, left, right, frames, now);
         for (int i = 0; i < frames; ++i) {   // the monitor joins after the instrument's own peak
             monitorPeak[0] = fabsf(left[i]) > monitorPeak[0] ? fabsf(left[i]) : monitorPeak[0];
@@ -460,6 +461,8 @@ struct WebServices : HostServices {
     }
     float monitorPeak[2] = {};
     audio::LineIn lineIn;
+    audio::Hearing hearing;
+    int16_t stripOwn[audio::Strip::kOwn];
     audio::Recorder recorder;
     static constexpr int kLineGap = (int)(2 * kSr);
     std::vector<float> line;
@@ -710,6 +713,7 @@ EMSCRIPTEN_KEEPALIVE void wb_init() {
     setSampleLib(W->lib);
     W->sv.lib = W->lib;   // a song's file names its samples: their numbers change from one start to the next
     W->sv.makeLine(*W->lib);
+    W->sv.hearing.init(W->sv.stripOwn, (uint32_t)kSr);
     presetsInit(new PresetInfo[kPresetCap], kPresetCap);
     W->ui = new Ui(*W->pj, W->tp, *W->lib, W->sv);
     static gfx::BackdropShelf shelf;
