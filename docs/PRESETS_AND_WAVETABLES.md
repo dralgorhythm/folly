@@ -39,7 +39,7 @@ Ask for main's numbers in its pull request: a maintainer gives you the next free
 
 **A name promises nothing the sound does not keep** (`content/data/renames.json`; `prs.py check --renamed` refuses the old names).
 
-`tools/make_sd_content.py <dir>` lays out the whole card. Kits are `content/kits/factory.json` (in the firmware) and `content/kits/card.json` (`tools/card_kits.py`); the device holds the first `cap::kKitBank` (64) kit files by name.
+`tools/make_sd_content.py <dir>` lays out the whole card. Kits are `content/kits/factory.json` (in the firmware) and `content/kits/card.json` (`tools/card_kits.py`); the device holds the first `cap::kKitBank` (65) kit files by name.
 
 ## Adding presets without building the firmware
 
