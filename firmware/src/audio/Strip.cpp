@@ -24,7 +24,7 @@ void Strip::lend(int16_t* ring, uint32_t frames) {
     start_ = end_;
     nLines_ = nMarks_ = 0;
     due_ = -1;
-    playing_ = barLoud_ = false;
+    playing_ = barLoud_ = heard_ = false;
     peak_ = most_ = 0.0f;
     low_ = lowBefore_ = 1.0f;
     mostFor_ = lowFor_ = quiet_ = 0;
@@ -117,7 +117,7 @@ void Strip::judge(int frames) {
     const float over = noise <= kNoiseMost && noise * kOverNoise > kFloor ? noise * kOverNoise : kFloor;
     if (peak_ > over) {
         quiet_ = 0;
-        barLoud_ = true;
+        barLoud_ = heard_ = true;
     } else {
         quiet_ += (uint32_t)frames;
         if (!playing_ && quiet_ >= 3 * rate_ && held() > 3 * rate_) {   // over the last quiet second again
