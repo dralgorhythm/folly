@@ -23,7 +23,7 @@ const WorldDesc* const kRows[] = {
     &transport::kDesc, &fireflies::kDesc,     &aftershock::kDesc, &sandpile::kDesc,
     &loom::kDesc,      &constellation::kDesc, &ringing::kDesc,    &tombola::kDesc,
     &traffic::kDesc,   &owls::kDesc,          &switchyard::kDesc,
-#if DBOY_PAWNSHOP   // off until its page is built: firmware/CMakeLists.txt
+#if DBOY_PAWNSHOP   // off: docs/board_checks/pawnshop.md
     &pawnshop::kDesc,
 #endif
 };
