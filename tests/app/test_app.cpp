@@ -7195,6 +7195,8 @@ static void testRecord() {
     ok(r.sv.recNow.state == REC_TAKING, "BY HAND it starts at once");
     r.key(Key::Rec);
     r.key(Key::Clear);
+    ok(!r.sv.recDrops && has(r.toast(), "AGAIN DROPS TAKE"), "CLEAR asks: " + r.toast());
+    r.key(Key::Clear);
     ok(r.sv.recDrops == 1 && r.sv.recNow.state == REC_IDLE, "- drops a take");
     r.key(Key::Rec);
     r.key(Key::Rec);
