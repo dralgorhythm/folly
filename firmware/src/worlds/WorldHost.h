@@ -35,6 +35,7 @@ struct Slot {
     uint8_t rank[cap::kWorldChannels] = {};
     Hand hand;   // the lane keys held on its page (World.h HANDS)
     uint8_t pressed = 0;   // WorldIn::pressed, for the next tick
+    uint8_t oldest = 0;   // WorldIn::oldest, kept true by whoever owns the slot
     const Hand* held() const { return hand.keys ? &hand : nullptr; }
     // hits over cap::kHitsPerChannelPerStep (or on a channel the world lacks), for the diagnostics
     uint32_t dropped = 0;
@@ -72,10 +73,10 @@ inline void setCycle(Slot& s, uint8_t bars) {
 
 // Runs tick t: call once per tick, in order. Appends this tick's hits to out (up to cap) and returns how many. At most
 // cap::kHitsPerChannelPerStep hits per channel per step pass (that bound sizes the event queue); the highest rank
-// numbers are dropped first. `heard`: the followed lane's hits this tick, never this slot's own.
+// numbers are dropped first. `heard`: the followed lane's hits this tick, never this slot's own; `ago`: WorldIn's.
 uint16_t ride(const Slot& s, Tick t);   // for the step starting on t; 0: as written
 int tick(Slot& s, Tick t, TimedHit* out, int cap);
-int tick(Slot& s, Tick t, TimedHit* out, int cap, const WorldHit* heard, uint8_t nHeard);
+int tick(Slot& s, Tick t, TimedHit* out, int cap, const WorldHit* heard, uint8_t nHeard, const uint8_t* ago = nullptr);
 
 // How far ahead of the transport a slot runs so QUANTIZE never needs a past tick
 inline Tick lead(uint8_t q, Tick grid) { return q && grid >= 2 ? grid / 2 : 0; }

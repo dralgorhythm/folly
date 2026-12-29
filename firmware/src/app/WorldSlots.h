@@ -82,8 +82,10 @@ class WorldSlots {
     }
 
     // Kept until each slot that hears lane li took it. `from`: the proposing slot, or kFromSteps; `side`: a shadowed
-    // slot's sideTag, else 0.
-    void hear(bool running, int li, core::Tick t, int vel, int value, int rank, uint8_t from, uint8_t side);
+    // slot's sideTag, else 0. `found`: the channel of a sound found by listening (C2, Input), whose `t` is the tick it
+    // began on and may have gone by; -1: a hit that was played
+    void hear(bool running, int li, core::Tick t, int vel, int value, int rank, uint8_t from, uint8_t side,
+              int found = -1);
 
    private:
     struct Run {
@@ -111,6 +113,7 @@ class WorldSlots {
         uint8_t from;
         uint8_t taken;   // a bit per slot that has heard it or never may; slot s's home copy: bit kWorldSlots + s
         uint8_t side;
+        uint8_t channel : 4, found : 1;   // found: found by listening, so told after it began
     };
     static constexpr int kHeard = 32;   // at most 24 waited in 2,376 runs
     // TEMP moved the slot's knobs: a home copy runs beside it until the landing.
@@ -145,7 +148,7 @@ class WorldSlots {
     // `home`: the home copy, silent until the landing
     bool tick(int s, bool home, Tap tap, void* ctx, uint32_t nowMs);
     void placeOf(uint32_t gstep, int& gi, int& ps) const;
-    int heardBy(int s, bool home, int li, core::Tick w, worlds::WorldHit* out, int cap);
+    int heardBy(int s, bool home, int li, core::Tick w, worlds::WorldHit* out, uint8_t* ago, int cap);
     void probe(core::ProbeKind kind, core::Tick t, int a, int b, int c) const {
         if (probe_) probe_(probeCtx_, core::ProbeEvent{t, kind, (uint8_t)a, (uint8_t)b, (uint8_t)c});
     }
@@ -168,6 +171,7 @@ class WorldSlots {
     uint32_t worldStep_ = 0;
     uint32_t clockGen_ = 0;
     static_assert(cap::kWorldSlots * 2 <= 8, "HeardHit::taken holds the home copies' bits too");
+    static_assert(cap::kWorldSlots <= 4 && cap::kWorldChannels <= 16, "HeardHit::past and channel");
 };
 
 }   // namespace app
