@@ -129,7 +129,7 @@ bool Spread::write(Project& pj, SliceMap& m, uint32_t frames, int bars, int swin
             for (int s = 0; s < kMaxSteps; ++s) {
                 StepCore& c = stepAt(g, l, s);
                 memset(&c, 0, sizeof c);
-                c.vel = 127;
+                c.vel = 100;   // as SYNC plays a take, which TRIM is set for
                 c.gate = gateOf(kGatePerStep);
                 c.prob = 100;
                 c.energy = packEnergy(0, cap::kRanks - 1, 1);
