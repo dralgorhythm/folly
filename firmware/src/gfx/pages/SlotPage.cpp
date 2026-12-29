@@ -273,6 +273,7 @@ void shortwaveSet(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t
     s.in = v[kValves];
     s.mouth = (float)(v[kVoice] - 2);
     s.rain = (float)v[kStatic] * 0.001f;
+    s.ember = (float)v[kAfterglow] * 0.001f;
     float most = 0.0f;
     if (f.plays)
         for (int k = 0; k < scenes::Shortwave::kValves; ++k) most += s.loud[k] = ui.slotLevel(lane, record, k);

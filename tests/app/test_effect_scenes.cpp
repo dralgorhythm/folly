@@ -496,7 +496,10 @@ int main() {
         Place p("wireless", 14, [&](Canvas& cv, const Heard& h, const Moves& m) {
             scenes::wireless(cv, &listener.still, 0xe0a040, h.opened(), h.dtMs(), c, m);
         });
-        turnAll(p, {{"STATIC", &c.rain, 0.0f, 1.0f}, {"SHORTWAVE-WET", &c.wet, 0.0f, 1.0f}});
+        turnAll(p,
+                {{"STATIC", &c.rain, 0.0f, 1.0f},
+                 {"AFTERGLOW", &c.ember, 0.0f, 1.0f},
+                 {"SHORTWAVE-WET", &c.wet, 0.0f, 1.0f}});
         for (const bool playing : {true, false}) {
             // each click of a knob with few settings, one at a time; the valves are lit, then dark
             for (const bool lit : {true, false}) {
@@ -525,7 +528,7 @@ int main() {
         // a word, then nothing: every valve goes dark, though the effect sleeps with a little left in it
         const std::vector<uint16_t> sung = p.next(true, 60);
         for (float& l : c.loud) l = 0.001f;
-        const std::vector<uint16_t> over = p.next(true, 3), later = p.next(true, 900);
+        const std::vector<uint16_t> over = p.next(true, 6), later = p.next(true, 900);
         CHECK(differs(sung, over) > 3000 && differs(over, later) == 0, "the valves go out: %d, then %d",
               differs(sung, over), differs(over, later));
         CHECK(p.used < 8u * 1024u, "SHORTWAVE leaves the page's own things %zu B of the list", sizeof arena - p.used);

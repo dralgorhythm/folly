@@ -32,7 +32,8 @@ constexpr uint32_t kInk = 0x1c1020, kSteel = 0x8c90a8, kShade = 0x34344c, kWallL
 constexpr float kLiftMs = 260.0f, kQuietest = 0.02f;   // under this a band is hiss, however quiet the voice has been
 
 struct State {
-    float top[kValves], in[kValves], note[kNotes], mouth, own, wet;
+    float top[kValves], in[kValves], note[kNotes], mouth, own, wet, ember;
+    uint8_t heat[kValves], waits[kValves];
 };
 State gState;
 
@@ -70,6 +71,29 @@ void valve(Canvas& cv, const Glass& g, int heat) {
         heat > 2 ? 0xfff0d8 : lit);
 }
 
+// A valve lights whole, so a hit on all of them would flash: a picture changes the ones furthest from their sound, as
+// many as kMost art pixels hold, and the rest are next.
+void light(const int* to, bool opened) {
+    constexpr float kMost = 1900.0f;
+    State& s = gState;
+    float left = kMost;
+    for (bool first = true;; first = false) {
+        int best = -1, far = 0;
+        for (int k = 0; k < kValves; ++k) {
+            const int off = to[k] > s.heat[k] ? to[k] - s.heat[k] : s.heat[k] - to[k];
+            if (off && off + s.waits[k] > far) far = off + s.waits[k], best = k;
+        }
+        if (best < 0) return;
+        left -= 0.2f * (float)(kValve[best].half * kValve[best].tall) *
+            (to[best] == kHeats - 1 || s.heat[best] == kHeats - 1 ? 1.4f : 1.0f);
+        if (!opened && !first && left < 0.0f) break;
+        s.heat[best] = (uint8_t)to[best];
+        s.waits[best] = 0;
+    }
+    for (int k = 0; k < kValves; ++k)
+        if (to[k] != s.heat[k] && s.waits[k] < kHeats) ++s.waits[k];
+}
+
 void rain(Canvas& cv, float much, uint32_t ms) {
     constexpr int kMost = 60, kFalls = 84, kRuns = 6;
     const float s = (float)(ms % 3600000u) * 0.001f;
@@ -105,6 +129,7 @@ void wireless(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, floa
     const auto glide = [&](float& v, float now) { v += (now - v) * way; };
     glide(s.mouth, to.mouth);
     glide(s.wet, to.wet);
+    glide(s.ember, to.ember);
     glide(s.own, to.own ? 1.0f : 0.0f);
     bool in[kValves];
     for (bool& b : in) b = true;
@@ -124,15 +149,18 @@ void wireless(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, floa
         mid[g] += (float)k;
         ++many[g];
     }
-    int heat[kValves];
+    int now[kValves];
     for (int k = 0; k < kValves; ++k) {
         int g = 0;
         for (int i = 1; i < to.in; ++i)
             if (fabsf(mid[i] / (float)many[i] - (float)k) < fabsf(mid[g] / (float)many[g] - (float)k)) g = i;
         const int h = (int)(group[g] / (float)many[g] * 4.999f);
-        heat[k] = h < 0 ? 0 : h < kHeats ? h : kHeats - 1;
+        now[k] = h < 0 ? 0 : h < kHeats ? h : kHeats - 1;
         s.in[k] = opened ? (float)in[k] : unit(s.in[k] + (in[k] ? dtMs : -dtMs) * (1.0f / kLiftMs));
     }
+
+    light(now, opened);
+    const uint8_t* const heat = s.heat;
 
     Glass glass[kValves];
     for (int k = 0; k < kValves; ++k) {
@@ -160,9 +188,11 @@ void wireless(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, floa
         }
         if (s.in[k] <= 0.0f) continue;
         valve(cv, g, in[k] ? heat[k] : 0);
-        if (heat[k] == 0 && g.foot == kTop) {   // its heater, whenever it is in its socket
-            const int thin = g.half < 6.0f ? 1 : 2;
-            art(cv, x - thin, kTop - 9, x + thin + 1, kTop - 7, 0x8a3828);
+        if (g.foot == kTop) {   // its heater, whenever it is in its socket, and the embers over it
+            const int thin = g.half < 6.0f ? 1 : 3, dark = heat[k] < 2,
+                      high = nearest(s.ember * (0.70f * (float)(g.foot - g.y0) - 11.0f));
+            art(cv, x - thin, kTop - 9 - high, x + thin + 1, kTop - 9 - high / 2, dark ? 0x5a2434 : 0xe87830);
+            art(cv, x - thin, kTop - 9 - high / 2, x + thin + 1, kTop - 7, dark ? 0x8a3828 : 0xc85028);
             art(cv, x - thin, kTop - 7, x + thin + 1, kTop - 6, 0xe87830);
         }
     }
