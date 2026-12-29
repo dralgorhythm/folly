@@ -49,6 +49,13 @@ struct Voice {   // all-zero is idle
     uint8_t name;   // the mark a World asked for, 0: none
     uint8_t number;   // the mark that plays
     uint8_t ends;   // the next sound has begun, so this one's end is known
+    // the search for the next piece's place: its window on the strip, how far behind that the piece would start, and
+    // the best of the lags it has looked at
+    uint8_t asked, lags;
+    int16_t pick;
+    uint32_t was;
+    int32_t behind;
+    float best;
 };
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes && sizeof(Voice) <= (size_t)cap::kVoiceBytes, "over the cap");
 
@@ -100,33 +107,35 @@ int soundOf(const Voice& v, const audio::Strip& strip, const ModIn& mod, int ago
     return i < 0 && v.spot >= LOW ? nth(HIT1, 0) : i;   // none of that kind
 }
 
-// How many samples past `back` the strip is most like what the old head reads now, so that a turn doesn't jump in
-// phase. kLook covers a period down to 86 Hz.
-constexpr int kLook = 512, kLookBy = 8, kPoints = 16, kApart = 16;
-int32_t alike(const audio::Strip& strip, uint32_t now, int32_t old, int32_t back) {
+// Where the next head goes, so that a turn doesn't jump in phase: how far behind the old one the strip is most like
+// what that one reads. Both windows lie kSooner before the two heads, so the search can be over by the turn; it is
+// shared out over the calls before it. kLook covers a period down to 86 Hz.
+constexpr int kLook = 512, kLookBy = 8, kPoints = 16, kApart = 16, kLags = kLook / kLookBy;
+constexpr int kSooner = 192, kShare = kSooner / kLags;   // samples; each kShare of them looks at one lag
+
+void search(Voice& v, const audio::Strip& strip, uint32_t now, int upTo) {
     const int16_t* const ring = strip.ring();
     const uint32_t size = strip.size();
     // what the old head reads may not be in yet, or gone with the room the strip had
-    const int32_t most = (int32_t)strip.held() - (int32_t)(strip.end() - now) - kApart * kPoints;
-    if (old < 0 || old > most || back + kLook > most) return 0;
+    const int32_t old = (int32_t)(now - v.was), next = old + v.behind,
+                  most = (int32_t)strip.held() - (int32_t)(strip.end() - now) - kApart * kPoints;
+    if (old < 0 || next < 0 || old > most || next + kLook > most) return;
     float was[kPoints];
-    uint32_t i = strip.index(now - (uint32_t)(old + kApart * kPoints));
+    uint32_t i = strip.index(v.was - (uint32_t)(kApart * kPoints));
     for (float& w : was) {
         w = ring[i];
         if ((i += kApart) >= size) i -= size;
     }
-    float best = 0.0f;
-    int32_t pick = 0;
-    for (int32_t lag = 0; lag < kLook; lag += kLookBy) {
+    for (; v.lags < upTo; ++v.lags) {
+        const int32_t lag = v.lags * kLookBy;
         float sum = 0.0f;
-        i = strip.index(now - (uint32_t)(back + lag + kApart * kPoints));
+        i = strip.index(v.was - (uint32_t)(v.behind + lag + kApart * kPoints));
         for (const float w : was) {
             sum += w * (float)ring[i];
             if ((i += kApart) >= size) i -= size;
         }
-        if (sum > best) best = sum, pick = lag;
+        if (sum > v.best) v.best = sum, v.pick = (int16_t)lag;
     }
-    return pick;
 }
 
 void turnTo(Voice& v, int fade) {
@@ -134,6 +143,7 @@ void turnTo(Voice& v, int fade) {
     v.fade = v.fadeN = v.old.on ? fade : 0;
     v.now = Head();
     v.now.on = 1;
+    v.asked = v.lags = 0;
 }
 
 // A sound's head goes on until the sound ends or, while it still comes in, until it has caught up with the input. Asked
@@ -176,30 +186,63 @@ void endAtNext(Voice& v, const audio::Strip& strip, float speed) {
     lasts(v, strip, speed);
 }
 
+// A tuned piece: its length, the crossfade at its end, and the least and the wanted distance behind the input. A piece
+// the strip can't hold is halved, so it stays in time.
+struct Piece {
+    float len = (float)(2 * kTurns), back, need;
+    int fade = kTurns;
+};
+float roomOf(const audio::Strip& strip) {
+    return (float)strip.size() - 4.0f * kSeg - (float)(kSooner + kLook + kApart * kPoints);
+}
+Piece tunedPiece(float back, float speed, float most) {
+    Piece p;
+    const float apart = fabsf(1.0f - speed);
+    while (p.len * apart + kNear + kSeg > most) {
+        p.len *= 0.5f;
+        p.fade /= 2;
+    }
+    while (back + p.len * apart > most) back *= 0.5f;
+    p.need = speed > 1.0f ? p.len * apart + kNear + kSeg : (float)kNear;
+    p.back = back < p.need ? p.need : back;
+    return p;
+}
+
+// Before each call of a tuned piece reads: its share of the search. now: the strip's place of the call's first sample
+void lookAhead(Voice& v, const audio::Strip& strip, uint32_t now, float speed, int n) {
+    if (!v.turning || !v.now.on || v.now.hit || v.left > kSooner || v.lags >= kLags) return;
+    if (!v.asked) {
+        v.asked = 1;
+        v.best = 0.0f;
+        v.pick = 0;
+        const int32_t then = (v.now.at + v.now.step * v.left) >> kFracBits;   // the old head's, at the turn
+        v.was = now + (uint32_t)(v.left - then - kSooner);
+        v.behind = (int32_t)tunedPiece(v.back, speed, roomOf(strip)).back - then;
+    }
+    const int upTo = (kSooner - v.left + n) / kShare;
+    search(v, strip, now, upTo < kLags ? upTo : kLags);
+}
+
 // The next piece of the strip some time ago: where the head starts, how long it reads. i: the sample of the call
 void piece(Voice& v, const Patch& P, const audio::Strip& strip, const ModIn& mod, float speed, int i) {
     const bool still = speed == 1.0f;
     float back = v.back, len = 0.0f;
     int fade = kFade;
-    if (P.reverse) len = back > 0.0f ? back : barOf(mod) * (1.0f / 16.0f);
-    else if (!still) len = (float)(2 * kTurns), fade = kTurns;
-    // a piece the strip can't hold is halved, so it stays in time
-    const float most = (float)strip.size() - 4.0f * kSeg - (float)(kLook + kApart * kPoints),
-                apart = fabsf(1.0f - speed), reach = most < kReach ? most : kReach;
+    const float most = roomOf(strip), reach = most < kReach ? most : kReach;
     if (still)
         while (back > most) back *= 0.5f;
-    else if (P.reverse)
-        while ((len + (float)kFade) * apart + kNear > reach) len *= 0.5f;
-    else {
-        while (len * apart + kNear + kSeg > most) {
-            len *= 0.5f;
-            fade /= 2;
+    else if (P.reverse) {
+        len = back > 0.0f ? back : barOf(mod) * (1.0f / 16.0f);
+        while ((len + (float)kFade) * fabsf(1.0f - speed) + kNear > reach) len *= 0.5f;
+    } else {
+        const Piece p = tunedPiece(back, speed, most);
+        back = p.back, len = p.len, fade = p.fade;
+        lookAhead(v, strip, mod.at + (uint32_t)i, speed, kSooner);   // what is left of it
+        if (v.lags >= kLags) {
+            // from where the old head came to: a bend has moved it since the search began
+            const float to = (float)((v.now.at >> kFracBits) + v.behind + v.pick);
+            if (to >= p.need && to <= back + (float)(2 * kLook)) back = to;
         }
-        while (back + len * apart > most) back *= 0.5f;
-        const float need = speed > 1.0f ? len * apart + kNear + kSeg : (float)kNear;
-        if (back < need) back = need;
-        if (v.turning && v.now.on && !v.now.hit)
-            back += (float)alike(strip, mod.at + (uint32_t)i, v.now.at >> kFracBits, (int32_t)back);
     }
     turnTo(v, fade);
     v.now.at = P.reverse ? kNear * kOne : (int32_t)back * kOne;
@@ -419,6 +462,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             if (v.left < m) m = v.left;
             float g = 1.0f, dg = 0.0f;
             const uint32_t at = mod.at + (uint32_t)i;
+            lookAhead(v, strip, at, speed, m);
             if (v.fade) {
                 if (v.fade < m) m = v.fade;
                 dg = 1.0f / (float)v.fadeN;
