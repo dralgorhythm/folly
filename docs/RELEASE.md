@@ -38,8 +38,9 @@ Releases go by milestone, never by date. Each has a GitHub milestone with a goal
 6. **The notes**: a file in `docs/releases/`, named by the version (`1.0.1.md`). First what this release is, in a sentence or two; in a 1.1, a section for each new thing;
    then `## Fixed` and `## Known issues`. `tools/release_notes.py 1.0.1` prints them as they will stand on GitHub, inside the frame every release has
    (`docs/releases/every-release.md`: installing, old songs, warnings, files), and says what is out of the format.
-7. Merge all of it. For a fix release from its own branch: merge it to `main` too, since the notes are read from there, and give the branch `main`'s workflows
-   (`git checkout origin/main -- .github/workflows`), because GitHub lets no workflow tag a commit whose workflows differ.
+7. Merge all of it. A fix release from its own branch needs three things more: its notes on `main`, which is where they are read; `main`'s workflows on the branch
+   (`git checkout origin/main -- .github/workflows`), because GitHub lets no workflow tag a commit whose workflows differ; and the workflow CI run by hand on the branch.
+   The workflow "release" still starts on `main`: the branch goes in its first field.
 
 ## Make, check and publish
 
@@ -51,7 +52,7 @@ Releases go by milestone, never by date. Each has a GitHub milestone with a goal
 2. **It builds**, for about half an hour, with every check, and then waits. The run's page shows the notes and the files' checksums, and holds the files.
 3. **Try those very files.** Download them from the run's page, install the zip on a card by its own `INSTALL.txt`, and run the board for an hour. `NEMDIAG.TXT` (an empty file of
    that name at the card's root, then STOP) says which `commit` runs. The run waits up to 30 days; a fault found here means
-   rejecting it and starting a new one. 
+   rejecting it and starting a new one.
    **It waits, and `main` moves on.** Only a change to a workflow on `main` matters: GitHub then refuses to let the run make the tag. The way out: the owner makes the tag by hand on the
    run's commit (`git push origin COMMIT:refs/tags/v1.0.1`) and approves, or runs the failed job again. Not tried yet. A tag on any other commit stops the run.
 4. **The owner approves**, on the run's page or in GitHub's phone app (Review deployments). That is the go: the workflow tags the commit (`v1.0.1`), makes the release with
