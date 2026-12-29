@@ -29,7 +29,7 @@ constexpr uint8_t kOrderCount = sizeof(kOrders) / sizeof(kOrders[0]);
 constexpr bool keepsMono(UnitId e) {
     namespace u = core::unit;
     return e == core::kNoUnit || e == u::LaneCrush || e == u::LaneAmp || e == u::LaneStutter || e == u::LaneBadLine ||
-        e == u::LaneCrease;
+        e == u::LaneCrease || e == u::LaneShortwave;
 }
 
 struct Settings {
