@@ -488,6 +488,48 @@ int main() {
         turnAll(p, {{"VOWEL, Fern alone", &c.vowel, 0.0f, 0.8f}, {"OPEN, Fern alone", &c.open, 0.0f, 1.0f}});
         CHECK(p.used < 8u * 1024u, "SINGER leaves the page's own things %zu B of the list", sizeof arena - p.used);
     }
+    {
+        using Set = scenes::Shortwave;
+        Set c;
+        for (int k = 0; k < Set::kValves; ++k) c.loud[k] = 0.2f + 0.02f * (float)(k * 5 % Set::kValves);
+        const Place listener("wireless_cast", 0, nullptr);
+        Place p("wireless", 14, [&](Canvas& cv, const Heard& h, const Moves& m) {
+            scenes::wireless(cv, &listener.still, 0xe0a040, h.opened(), h.dtMs(), c, m);
+        });
+        turnAll(p, {{"STATIC", &c.rain, 0.0f, 1.0f}, {"SHORTWAVE-WET", &c.wet, 0.0f, 1.0f}});
+        for (const bool playing : {true, false}) {
+            // each click of a knob with few settings, one at a time; the valves are lit, then dark
+            for (const bool lit : {true, false}) {
+                const Set was = c;
+                for (float& l : c.loud) l = lit ? l : 0.0f;
+                for (c.in = 3; c.in < Set::kValves; ++c.in) {
+                    const std::vector<uint16_t> before = p.next(playing, 60);
+                    ++c.in;
+                    const int moved = differs(before, p.next(playing, 60));
+                    --c.in;
+                    CHECK(moved >= 60, "VALVES %d to %d moves %d art pixels", c.in, c.in + 1, moved);
+                }
+                for (c.mouth = -2.0f; c.mouth < 2.0f; c.mouth += 1.0f) {
+                    const std::vector<uint16_t> before = p.next(playing, 60);
+                    c.mouth += 1.0f;
+                    const int moved = differs(before, p.next(playing, 60));
+                    c.mouth -= 1.0f;
+                    CHECK(moved >= 150, "VOICE %.0f, a click moves %d art pixels", (double)c.mouth, moved);
+                }
+                c = was;
+            }
+        }
+        const std::vector<uint16_t> songs = p.next(true, 60);
+        c.own = true;
+        CHECK(differs(songs, p.next(true, 60)) >= 100, "CHORD: the pointers take the lane's colour");
+        // a word, then nothing: every valve goes dark, though the effect sleeps with a little left in it
+        const std::vector<uint16_t> sung = p.next(true, 60);
+        for (float& l : c.loud) l = 0.001f;
+        const std::vector<uint16_t> over = p.next(true, 3), later = p.next(true, 900);
+        CHECK(differs(sung, over) > 3000 && differs(over, later) == 0, "the valves go out: %d, then %d",
+              differs(sung, over), differs(over, later));
+        CHECK(p.used < 8u * 1024u, "SHORTWAVE leaves the page's own things %zu B of the list", sizeof arena - p.used);
+    }
     // a place that stood still while uncovered glides to the sound of now
     for (const bool arrives : {true, false}) {
         uint8_t low[spectrum::kPitches], high[spectrum::kPitches];

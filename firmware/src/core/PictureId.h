@@ -34,5 +34,6 @@ constexpr UnitId Jetty = 74;   // HARMONY (gfx/pages/Info.cpp)
 constexpr UnitId Pets = 75;   // a cast sheet, no picture (gfx/Pets.h)
 constexpr UnitId Cables = 76;   // gfx/pages/Cables.cpp
 constexpr UnitId EveningLake = 77;   // holds nothing yet (gfx/pages/EmptyPlace.cpp)
+constexpr UnitId Wireless = 83;   // SHORTWAVE (gfx/scenes/EffectScenes.h)
 }   // namespace unit
 }   // namespace core
