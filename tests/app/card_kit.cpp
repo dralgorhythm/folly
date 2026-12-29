@@ -51,6 +51,7 @@
 #include "app/Starters.h"
 #include "app/Theory.h"
 #include "audio/CardBanks.h"
+#include "audio/Hearing.h"
 #include "audio/Instrument.h"
 #include "audio/Loudness.h"
 #include "audio/WaveBanks.h"
@@ -105,6 +106,17 @@ bool render(Project& pj, const SampleLib& lib, int frames, std::vector<float>& L
         const int n = audio::cardBanksOf(pj, ids);
         while (!banks.want(ids, n)) {}
     }
+    static std::vector<int16_t> own(audio::Strip::kOwn), room((size_t)(20 * kRate));
+    auto hearing = std::make_unique<audio::Hearing>();
+    const audio::LineIn nothing;   // a lane that hears the line input is silent
+    BarNow now{};
+    if (inst->listens()) {
+        hearing->init(own.data(), kRate);
+        hearing->strip.lend(room.data(), (uint32_t)room.size());
+        hearing->listen(inst->hears() < 0 ? audio::Hearing::Line : audio::Hearing::Lane, audio::Hearing::Both);
+        inst->hearLane(inst->hears());
+        inst->setStrip(&hearing->strip);
+    }
     tp->playing = 1;
     tp->playGen = 1;
     float l[kBlock], r[kBlock];
@@ -112,8 +124,10 @@ bool render(Project& pj, const SampleLib& lib, int frames, std::vector<float>& L
     R.reserve((size_t)frames + kBlock);
     for (int n = 0; n < frames; n += kBlock) {
         each(n);
+        if (hearing->on()) hearing->block(nothing, inst->heardLane(), kBlock, now, 0);
         inst->beginBlock();
         inst->render(l, r, kBlock);
+        now = inst->barNow(kBlock);
         look(*inst);
         for (int i = 0; i < kBlock; ++i) {
             if (!std::isfinite(l[i]) || !std::isfinite(r[i])) return false;
@@ -509,7 +523,8 @@ bool heard(const Kit& k, const SampleLib& lib, int card, double seconds) {
             cut(pj, lib);
             for (int i = 0; i < cap::kLanes; ++i) {
                 pj.sounds[i].mute = 0;
-                if (i != lane)
+                const bool feeds = s.engine == core::unit::Live && i == pj.hears - 1;   // the tap is after LEVEL
+                if (i != lane && !feeds)
                     pj.sounds[i].colour[engines::colour::LEVEL] =
                         engines::colour::kParamDefs[engines::colour::LEVEL].lo;
             }

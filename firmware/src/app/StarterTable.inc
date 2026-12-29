@@ -51,7 +51,7 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Lead, 0, 0, 3, -202, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 127, 4, 0, 0, 0, 0, 100, 0, "XXXXXXXXXXXXXXXXXXXXXXXXXXXX....XXXXXXXXXXXX....XXXXXXXX........", "", 193, 1, 0, 0},   // FM/CHORD
     {Role::Lead, 0, 0, 40, -164, -25, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 127, 4, 0, 0, 0, 0, 100, 0, "............................XXXX............XXXX........22XXXXXX", "............................----............++++........!!------", 194, 1, 0, 0},   // Modal/MARIMBA
     {Role::Perc, 0, 0, -63, -63, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 3, 0, 0, 0, 0, 100, 0, "X...............................", "", 195, 0, 0, 0},   // SPINNING HORN's own
-    {Role::Kick, 0, 0, -33, -63, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 16, 4, 0, 0, 0, 0, 100, 0, "X.....x...x..x..X..x......x...xz", "-.....+...-..!..-..+......-...+-", 215, 0, 0, 0},   // Drum/KICK
+    {Role::Kick, 0, 0, -33, 27, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 16, 4, 0, 0, 0, 0, 100, 0, "X.....x...x..x..X..x......x...xz", "-.....+...-..!..-..+......-...+-", 215, 0, 0, 0},   // Drum/KICK
     {Role::Snare, 0, 0, 5, -25, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 16, 4, 0, 0, 2, 0, 100, 0, "....X..o....X.......X..o.o..X..y", "....-..!....-.......-..!.!..-..+", 215, 0, 0, 0},   // Drum/SNARE
     {Role::Hat, 0, 0, -10, -40, -20, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 16, 4, 0, 0, -1, -20, 100, 0, "x.xox.x.x.xxx.xox.xox.x.x.x.xoxx", "-.-+-.-.-.-+-.-+-.-!-.-.-.-.-!-+", 215, 0, 0, 0},   // Metal/CLOSED HAT
     {Role::Bass, 0, 0, -35, -65, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 31, 100, 2, 0, 0, 2, 0, 100, 0, "X_____x_..x___..X_____x_..x_x_..X_____x_..x___..X___x___X_x_....", "", 215, 15, 0, 0},   // String/BASS

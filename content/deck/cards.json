@@ -1041,7 +1041,7 @@
     {"id": 79, "key": "S36", "suit": "starter", "name": "Layaway", "pack": "attic", "line": "Yours again, if you keep paying.", "plain": "PAWNSHOP buys lane 6 and lends it back. 92 BPM, G minor.",
      "brief": {"bpm": 92, "swing": "light", "world_a": "Pawnshop", "a": {"preset": "Short notice", "hear": 6, "mischief": 0, "quantize": 0}, "world_b": null, "loud": -24.0, "energy": "mid", "poles": "Dust + Haunt", "kit": 15, "card_kit": "COUNTER TOP", "hears": 6, "key": "G", "scale": "MINOR", "progression": {"chords": ["i", "i", "VI", "iv"], "rate": 1}, "bars": 4, "hand": ["M23", "M12", "M02", "D13", "M24"],
       "lanes": [
-        {"hits": "X.....x...x..x..X..x......x...xz", "when": "-.....+...-..!..-..+......-...+-", "level": -33, "bare": -63},
+        {"hits": "X.....x...x..x..X..x......x...xz", "when": "-.....+...-..!..-..+......-...+-", "level": -33, "bare": 27},
         {"hits": "....X..o....X.......X..o.o..X..y", "when": "....-..!....-.......-..!.!..-..+", "lean": 2, "level": 5, "bare": -25},
         {"hits": "x.xox.x.x.xxx.xox.xox.x.x.x.xoxx", "when": "-.-+-.-.-.-+-.-+-.-!-.-.-.-.-!-+", "lean": -1, "accent": -20, "level": -10, "pan": -20, "bare": -40},
         {"hits": "X_____x_..x___..X_____x_..x_x_..X_____x_..x___..X___x___X_x_....", "len": 64, "root": 31, "gate": 100, "notes": [0, 0, 2, 0, 0, 2, -1, 0, 0, 2, 0, 0, 0, 1, 0], "lean": 2, "level": -35, "bare": -65},
