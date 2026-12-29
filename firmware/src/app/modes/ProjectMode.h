@@ -24,6 +24,7 @@ class ProjectMode final : public ModeController {
         NameChar,
         ScreenLight,
         KeyLights,
+        PhonesLevel,
         PackAt,
         TaughtAt,
         TaughtKnob
