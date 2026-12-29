@@ -186,10 +186,10 @@ bool RecordMode::undo() {
 
 // A fresh sampler gives a sample at kFreshDb, and MAIN takes its part again.
 static constexpr float kFreshDb = -11.4f;
-// `hears`: the lane the take is of, from 1 (0: none). It was taken before that lane's LEVEL and MAIN.
-static int wholeOf(const Project& pj, int hears) {
-    if (hears) {
-        const Sound& s = pj.sounds[hears - 1];
+// `of`: the lane the take is of (-1: none). It was taken before that lane's LEVEL and MAIN.
+static int wholeOf(const Project& pj, int of) {
+    if (of >= 0) {
+        const Sound& s = pj.sounds[of];
         const int level = s.colour[engines::colour::LEVEL];
         return -(int)(10.0f * kFreshDb) + (level > -600 ? level + s.trim : 0);
     }
@@ -305,8 +305,7 @@ void RecordMode::keepTake(bool toLane) {
     int n;
     p_.recSession().refresh();
     int bars = p_.recSession().status().bars;
-    const bool ofFolly = p_.recSession().settings().source == REC_FOLLY && !p_.recSession().ofLast();
-    whole_ = (int16_t)wholeOf(p_.project(), ofFolly ? 0 : p_.project().hears);
+    whole_ = (int16_t)wholeOf(p_.project(), p_.recSession().status().lane);
     if (!p_.recSession().keep(n)) return;
     if (RecSettings& s = p_.recSession().settings(); s.source == REC_FOLLY) {
         s.source = REC_LINE;   // or the lane: pace()
