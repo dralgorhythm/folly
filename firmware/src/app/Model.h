@@ -38,7 +38,8 @@ constexpr Range kRoot{12, 108};   // a MIDI note
 constexpr Range kNote{-24, 24};
 constexpr Range kVel{1, 127}, kGate{1, 188}, kProb{0, 100}, kInv{0, 3}, kStrum{0, 120};
 constexpr Range kArpOct{1, 4}, kArpGate{5, 100};
-constexpr Range kRowTimes{1, 16}, kRampBars{0, 8}, kMidiCh{0, 16}, kMidiNote{0, 127}, kOutNote{0, 128}, kPatch{0, 128};
+constexpr Range kRowTimes{1, 16}, kRowMove{-7, 7}, kRampBars{0, 8}, kMidiCh{0, 16}, kMidiNote{0, 127}, kOutNote{0, 128},
+    kPatch{0, 128};
 constexpr Range kMicro{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2 - 1};   // ticks
 constexpr Range kLean{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2};
 constexpr Range kAccent{-100, 100};   // % (app/Accent.h): below 0 the beats, above 0 every third step
@@ -665,7 +666,7 @@ static_assert(sizeof(Phrase) == 528, "a phrase is 16 B of head and 512 B of step
 struct RowSlot {
     uint8_t ground;
     uint8_t times;
-    uint8_t flags;
+    int8_t move;   // MOVE: scale steps up or down (Harmony::carried). 1.0 plays the part where it was, and saves it so
     // 0 the project's own sounds, a factory kit's id + 1, or from kSlotKitNamed a name in Project::rowKits
     uint8_t kit;
 };

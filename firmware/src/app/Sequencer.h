@@ -141,7 +141,9 @@ class Sequencer {
     DBOY_COLD void songChord(uint8_t* out, int most) {
         const HeardChord& c = harm_.sounding();
         const int root = 48 + mod(pj_.key + c.root, 12);
-        for (int k = 0; k < most; ++k) out[k] = (uint8_t)(k < c.all && k < kMaxChordNotes ? root + c.iv[k] : 0);
+        const core::Tick now = core::tickOf(tp_.gstep >= 0 ? (uint32_t)tp_.gstep : 0u, 0);
+        for (int k = 0; k < most; ++k)
+            out[k] = (uint8_t)(k < c.all && k < kMaxChordNotes ? harm_.carried(root + c.iv[k], now) : 0);
     }
     DBOY_COLD BarNow barNow(int frames) const {
         BarNow b;
@@ -396,6 +398,7 @@ class Sequencer {
         if (!leans_ || !head(li).lean) tp_.hitAtMs[li] = nowMs;
     }
     int scaled(int pitch) const { return pj_.key + lens::pulled(pitch - pj_.key, pj_.scale); }   // IN KEY
+    bool moves(int li) const { return harm_.carries() && movesAlong(lensOf(li), pj_.sounds[li].role); }   // MOVE
     Follow lensOf(int li) const { return app::lensOf(head(li), pj_.sounds[li].role, laneSampler(li)); }
 
     void step(uint32_t nowMs);
@@ -598,6 +601,7 @@ class Sequencer {
     void rowStart(int slot);
     void draftNext();
     void rowStep(core::Tick t, uint32_t place);
+    void carry(core::Tick t, uint32_t place);
     int rowAfter() const;   // the Ground after this pass: itself, another, or kRowEnds
     static constexpr int kRowEnds = -1;
     bool wrapsSame() const { return tp_.nextPat < 0 && (!rowOn_ || rowAfter() == tp_.pat); }
