@@ -51,7 +51,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // A PRISM lane recompiles when their gen() moves.
     void setBanks(const WaveBanks* banks);
     // What Folly hears, for engines with kReadsStrip: call after init. Nothing is heard while nobody feeds it.
-    // `late`: samples from what the song does to when the strip hears it.
+    // `late`: samples from what the song does to when the strip hears it by the line input. A lane is heard at once.
     // Main loop, the audio held. Null: listens() says no.
     void setStrip(const Strip* strip, int late = 0);
     // Main loop: some lane plays what Folly hears, so the host must feed the strip. Not while a song is rendered.

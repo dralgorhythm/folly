@@ -6,13 +6,17 @@
 
 namespace {
 
-int heard = 0;
+int heard = 0, offBeat = 0;   // ticks past its beat, the most
 // a World that plays every beat, and counts what it is told
 worlds::WorldDesc spy() {
     worlds::WorldDesc d = worlds::pawnshop::kDesc;
     d.reset = [](void*, uint32_t, const uint8_t*) {};
     d.tick = [](void*, const worlds::WorldIn& in, worlds::WorldOut& out) {
         heard += in.nHeard;
+        for (int i = 0; i < in.nHeard; ++i)
+            offBeat = std::max(offBeat,
+                               abs((int)((in.tick - in.ago[i] + 2 * cap::kTicksPerStep) % (4 * cap::kTicksPerStep)) -
+                                   2 * cap::kTicksPerStep));
         if (in.tick % (4 * cap::kTicksPerStep) == 0) out.hits[out.n++] = worlds::WorldHit{0, 120, 64, 0};
     };
     d.names = true;
@@ -33,6 +37,7 @@ struct Lanes : Player {
         plugged = [](uint32_t) { return 0.0f; };
         hearing.listen(audio::Hearing::Lane, audio::Hearing::Both);
         inst->hearLane(hears);
+        inst->setStrip(&strip, 600);   // the line input's, which is not a lane's: 5 ticks
         pj->sounds[0].mute = 0;
         for (Ground& g : pj->grounds) {
             setSource(g.lanes[0], SRC_STEPS);
@@ -107,6 +112,7 @@ void whoseHits() {
     const auto plain = [](Lanes&) {};
     const int all = toldWith(0, plain);
     ok(all >= 7, "a World is told a lane's sounds: " + std::to_string(all));
+    ok(offBeat <= 1, "on the beat: " + std::to_string(offBeat) + " ticks off");
     ok(toldWith(1, plain) == all, "in any slot");
     // the kick's lane is played by a World in `slot`, or follows one that is
     const auto played = [](int slot, bool follow) {
