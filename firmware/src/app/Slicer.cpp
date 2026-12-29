@@ -40,22 +40,68 @@ static uint32_t zeroBefore(const int16_t* d, uint32_t at, uint32_t reach) {
 // The silence before a recording's first sound is no slice.
 static void dropLeadIn(const int16_t* d, uint32_t n, SliceMap& m) {
     if (m.count < 2) return;
-    int before = 0, top = 0;
-    for (uint32_t i = 0; i < n; ++i) {
-        const int v = d[i] < 0 ? -d[i] : d[i];
-        if (v > top) top = v;
-        if (i < m.s[1].start && v > before) before = v;
-    }
-    if (before * kLeadInUnder > top) return;
+    const auto size = [d](uint32_t i) { return d[i] < 0 ? -d[i] : +d[i]; };
+    int before = 0;
+    for (uint32_t i = 0; i < m.s[1].start; ++i) before = size(i) > before ? size(i) : before;
+    const int loud = before * kLeadInUnder;
+    if (loud > 32768) return;   // no sample is that loud: spares the walk
+    uint32_t at = 0;
+    while (at < n && size(at) < loud) ++at;
+    if (at == n) return;
     for (int i = 1; i < m.count; ++i) m.s[i - 1] = m.s[i];
     memset(&m.s[--m.count], 0, sizeof(Slice));
 }
+
+// A search under way: what it reads, and how far it is. gOnset holds the hops before `h`.
+struct Search {
+    const int16_t* d;
+    uint32_t n, rate;
+    int sample, h;   // 0: none
+    float once, low;   // two gentle filters in a row
+    // Compared with the loudest hop before the last one: an attack spans two hops, and a low note's period is longer
+    // than a hop, so looking back less would cut on every cycle.
+    float back[kEars][kLookBack + 2];
+};
+static Search gSearch;
 
 void slicerInit() {
     if (!gOnset) gOnset = new float[kHopsMax];
 }
 
-int detectSlices(const int16_t* d, uint32_t n, uint32_t rate, int sens, int grid, SliceMap& out) {
+// Per hop, on a log scale: how much the wave moves (favours the top end) and how loud its low end is. The larger rise
+// counts.
+static void listen(Search& at, uint32_t hop, int end, float slow) {
+    const int16_t* const d = at.d;
+    float once = at.once, low = at.low;
+    for (int h = at.h; h < end; ++h) {
+        float sum[kEars] = {};
+        const uint32_t a = (uint32_t)h * hop, b = a + hop;
+        for (uint32_t i = a > 0 ? a : 1; i < b; ++i) {
+            const float v = (float)(d[i] - d[i - 1]);
+            sum[0] += v * v;
+            once += slow * ((float)d[i] - once);
+            low += slow * (once - low);
+            sum[1] += low * low;
+        }
+        gOnset[h] = 0.0f;
+        for (int w = 0; w < kEars; ++w) {
+            const float now = logf(1.0f + sum[w] / (float)hop) * (w ? kLowShare : 1.0f);
+            float ref = 0.0f;
+            for (int k = 2; k < kLookBack + 2; ++k)
+                if (at.back[w][k] > ref) ref = at.back[w][k];
+            for (int k = kLookBack + 1; k > 0; --k) at.back[w][k] = at.back[w][k - 1];
+            at.back[w][1] = now;
+            if (now - ref > gOnset[h]) gOnset[h] = now - ref;
+        }
+    }
+    at.once = once;
+    at.low = low;
+    at.h = end;
+}
+
+void stopSearch() { gSearch.d = nullptr; }
+
+int detectSlices(const int16_t* d, uint32_t n, uint32_t rate, int sens, int grid, SliceMap& out, uint32_t atMost) {
     const int16_t keepSample = out.sample;
     memset(&out, 0, sizeof(out));
     out.sample = keepSample;
@@ -81,35 +127,17 @@ int detectSlices(const int16_t* d, uint32_t n, uint32_t rate, int sens, int grid
     if (n / hop >= kHopsMax) hop = n / (kHopsMax - 1) + 1;
     const int hops = (int)(n / hop);
     if (hops < 8) return 1;
-    // Per hop, on a log scale: how much the wave moves (favours the top end) and how loud its low end is. The larger
-    // rise counts.
-    float* e = gOnset;
+    const float* const e = gOnset;
     const float slow = 6.2832f * kLowHz / (float)rate;
-    float once = 0.0f, low = 0.0f;   // two gentle filters in a row
-    // Compared with the loudest hop before the last one: an attack spans two hops, and a low note's period is longer
-    // than a hop, so looking back less would cut on every cycle.
-    float back[kEars][kLookBack + 2] = {};
-    for (int h = 0; h < hops; ++h) {
-        float sum[kEars] = {};
-        const uint32_t a = (uint32_t)h * hop, b = a + hop;
-        for (uint32_t i = a > 0 ? a : 1; i < b; ++i) {
-            const float v = (float)(d[i] - d[i - 1]);
-            sum[0] += v * v;
-            once += slow * ((float)d[i] - once);
-            low += slow * (once - low);
-            sum[1] += low * low;
-        }
-        e[h] = 0.0f;
-        for (int w = 0; w < kEars; ++w) {
-            const float now = logf(1.0f + sum[w] / (float)hop) * (w ? kLowShare : 1.0f);
-            float ref = 0.0f;
-            for (int k = 2; k < kLookBack + 2; ++k)
-                if (back[w][k] > ref) ref = back[w][k];
-            for (int k = kLookBack + 1; k > 0; --k) back[w][k] = back[w][k - 1];
-            back[w][1] = now;
-            if (now - ref > e[h]) e[h] = now - ref;
-        }
+    Search& at = gSearch;
+    if (!atMost || at.d != d || at.n != n || at.rate != rate || at.sample != keepSample)
+        at = Search{d, n, rate, keepSample, 0, 0.0f, 0.0f, {}};
+    if (at.h < hops) {
+        const int more = atMost ? (int)(atMost / hop) + 1 : hops, end = hops - at.h > more ? at.h + more : hops;
+        listen(at, hop, end, slow);
+        if (atMost) return 0;   // the cut has a call of its own
     }
+    stopSearch();
     // A peak well over its surroundings; a low SENS asks for a bigger jump.
     const float sq = 1.0f - (float)(sens < 0 ? 0 : sens > 127 ? 127 : sens) / 127.0f;
     const float delta = 0.3f + 2.7f * sq * sq;

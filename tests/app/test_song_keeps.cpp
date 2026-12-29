@@ -1,8 +1,6 @@
-// Songs saved by older builds (tests/storage/fixtures/since) play the notes they played there, a song read and saved
-// again is the same file, and random sessions lose nothing. song_keeps_test <first seed> <sessions>: more of them A
-// song that plays other notes: before the release, kSoundsNow moves and the older song is refused
-// (app/ProjectFile.cpp); after it, it is converted on load. Where the old notes were wrong, DBOY_UPDATE_GOLDEN=1 writes
-// notes.txt again; the pull request says which song and why.
+// A song read and saved again is the same file, a release's too, and random sessions lose nothing. song_keeps_test
+// <first seed> <sessions>: more of them. That a release's songs play what they played: test_released.cpp
+#include <filesystem>
 #include <memory>
 #include <random>
 #include <vector>
@@ -49,40 +47,6 @@ std::string parts(const Bytes& a, const Bytes& b) {
     return out + "nowhere";
 }
 
-// From PLAY: its row's first bars, or two rounds of each Ground
-struct Notes : NoteSink {
-    uint32_t hash = 2166136261u;
-    int n = 0;
-    void add(uint32_t v) {
-        for (int i = 0; i < 4; ++i) hash = (hash ^ (v >> 8 * i & 255)) * 16777619u;
-    }
-    int32_t noteOn(const NoteStart& s, int) override {
-        ++n;
-        add((uint32_t)s.tick);
-        add((uint32_t)s.lane << 24 | (uint32_t)(uint8_t)s.pitch << 16 | (uint32_t)(uint8_t)s.slice << 8 |
-            (uint32_t)(s.vel01 * 127.0f + 0.5f));
-        return 0;
-    }
-    void noteOff(int, int32_t, int) override {}
-};
-Notes notesOf(const Project& from) {
-    Notes out;
-    for (int g = from.rowLen ? -1 : 0; g < (from.rowLen ? 0 : kGrounds); ++g) {
-        static Project pj;   // a song that plays moves its own values
-        pj = from;
-        const std::unique_ptr<Transport> tp(new Transport);
-        const std::unique_ptr<Sequencer> seq(new Sequencer(pj, *tp, out));
-        if (g < 0) {
-            tp->songPlaying = 1;
-            tp->startRow = 0;
-        } else tp->pat = (uint8_t)g;
-        tp->playing = 1;
-        const int steps = (g < 0 ? 24 : 2 * from.grounds[g].bars) * cap::kStepsPerBar;
-        for (int b = 0; b < 200000 && tp->playing && tp->gstep < steps; ++b) seq->process(256, (uint32_t)b * 6);
-    }
-    return out;
-}
-
 // In memory, so a value no file holds is missed too; but for what the device works out by itself, letters past a name's
 // end and a kit's name no slot plays on
 bool sameSong(const Project& a, const Project& b, std::string& where) {
@@ -122,44 +86,20 @@ void sameAgain(const std::string& name, const Project& pj, const SampleLib* lib)
     ok(load(b, twice, lib) && !memcmp(&once, &twice, sizeof once), name + ": and the same song");
 }
 
-void savedSince(const SampleLib* lib) {
-    const std::string dir = std::string(DBOY_STORAGE_FIXTURES) + "/since/";
-    std::vector<std::string> lines;
-    char name[32];
-    unsigned hash;
-    int n;
-    FILE* f = fopen((dir + "notes.txt").c_str(), "r");
-    ok(f != nullptr, "notes.txt is there");
-    if (!f) return;
-    std::string out;
-    char line[256];
+void releasedSongs(const SampleLib* lib) {
+    namespace fs = std::filesystem;
     int songs = 0;
     static Project pj;
-    while (fgets(line, sizeof line, f)) {
-        if (line[0] == '#' || sscanf(line, "%31s %d %x", name, &n, &hash) != 3) {
-            out += line;
-            continue;
-        }
+    for (const auto& e : fs::recursive_directory_iterator(DBOY_STORAGE_FIXTURES "/released")) {
+        if (e.path().extension() != ".DBP") continue;
         ++songs;
-        std::ifstream in(dir + name + ".nmpj", std::ios::binary);
+        const std::string name = e.path().filename().string();
+        std::ifstream in(e.path(), std::ios::binary);
         const Bytes file(std::istreambuf_iterator<char>(in), {});
-        ok(load(file, pj, lib), std::string(name) + "'s song opens");
-        const Notes now = notesOf(pj);
-        if (!getenv("DBOY_UPDATE_GOLDEN"))
-            ok(now.n == n && now.hash == hash,
-               std::string("the song ") + name + " saved plays the notes it played there (" + std::to_string(n) +
-                   " then, " + std::to_string(now.n) + " now)");
-        char t[80];
-        snprintf(t, sizeof t, "%s %d %08x\n", name, now.n, (unsigned)now.hash);
-        out += t;
-        sameAgain(std::string(name) + "'s song", pj, lib);
+        ok(load(file, pj, lib), name + " opens");
+        sameAgain(name, pj, lib);
     }
-    fclose(f);
-    ok(songs >= 4, "every song in notes.txt was played");
-    if (getenv("DBOY_UPDATE_GOLDEN") && (f = fopen((dir + "notes.txt").c_str(), "w"))) {
-        fputs(out.c_str(), f);
-        fclose(f);
-    }
+    ok(songs > 0, "there are songs that a release saved");
 }
 
 struct Session {
@@ -450,7 +390,7 @@ void fullOfEffects(const SampleLib* lib) {
 
 int main(int argc, char** argv) {
     Rig base;
-    savedSince(base.lib);
+    releasedSongs(base.lib);
     kitLetGo(base.lib);
     fullOfEffects(base.lib);
     static Project pj;

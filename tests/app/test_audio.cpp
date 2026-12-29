@@ -4118,6 +4118,8 @@ static void testSampleFind() {
 static void testRecorder() {
     const uint32_t rate = 44100;
     static std::vector<int16_t> mem(rate * 4);
+    audio::LineIn line;
+    line.want(audio::LineIn::Page, true);
     auto rxOf = [](const std::vector<float>& in, size_t at, int n, std::vector<uint32_t>& rx) {
         rx.resize((size_t)n * 2);
         for (int i = 0; i < n; ++i) {
@@ -4130,7 +4132,8 @@ static void testRecorder() {
         float l[32] = {}, q[32] = {};
         for (size_t at = 0; at + 32 <= in.size(); at += 32) {
             rxOf(in, at, 32, rx);
-            r.block(rx.data(), l, q, 32);
+            line.block(rx.data(), 32);
+            r.block(line, l, q, 32);
         }
     };
     auto tone = [&](double secs, float level, double from = 0.0) {
@@ -4254,8 +4257,7 @@ static void testRecorder() {
             L[i] = 0.9f;
             R[i] = 0.25f;
         }
-        uint32_t rx[64] = {};
-        r.block(rx, L, R, 32);
+        r.block(line, L, R, 32);
         ok(fabs(mem[10] / 32767.0 - 0.25) < 0.001 && L[0] == 0.9f,
            "OUTPUT takes what is going out, and leaves it as it was");
     }
@@ -4270,11 +4272,19 @@ static void testRecorder() {
             for (float& v : L) v = 0;
             for (float& v : R) v = 0;
             rxOf(in, (size_t)b * 32, 32, rx);
-            r.block(rx.data(), L, R, 32);
+            line.block(rx.data(), 32);
+            r.block(line, L, R, 32);
         }
         float top = 0;
         for (float v : L) top = std::max(top, fabsf(v));
         ok(top > 0.2f && top < 0.45f, "MONITOR passes the line input to the outputs: " + std::to_string(top));
+        line.want(audio::LineIn::Page, false);
+        for (float& v : L) v = 0;
+        (void)r.peak();
+        r.block(line, L, R, 32);
+        top = 0;
+        for (float v : L) top = std::max(top, fabsf(v));
+        ok(!line.on() && top == 0.0f && r.peak() == 0.0f, "a line input nobody wants is silence, not its last block");
     }
 }
 

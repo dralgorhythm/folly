@@ -25,7 +25,7 @@
 class AudioEngine {
    public:
     void setRenderer(AudioRenderer* r) { renderer_ = r; }
-    void setRecorder(audio::Recorder* r) { recorder_ = r; }
+    void setRecorder(audio::Recorder* r, audio::LineIn* line) { recorder_ = r, line_ = line; }
 
     // Called from the HAL's half-complete (`half` 0) and complete (1) callbacks.
     void onBlock(int half);
@@ -69,7 +69,8 @@ class AudioEngine {
     uint32_t turnAt_ = 0;
 #endif
     AudioRenderer* renderer_ = nullptr;
-    audio::Recorder* recorder_ = nullptr;
+    audio::Recorder* recorder_ = nullptr;   // both or neither
+    audio::LineIn* line_ = nullptr;
     float left_[I2S_BLOCK_SIZE];
     float right_[I2S_BLOCK_SIZE];
 };
