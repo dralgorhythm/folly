@@ -4549,6 +4549,65 @@ static void testExportSlides(SampleLib* lib) {
     ok(!files[1].empty() && files[0] != files[1] && wavPeak(files[1]) > 0.02, "and the file has the glides");
 }
 
+// CHOKE cuts the other lanes of its group, not only its own hits.
+static void testChokeLanes(SampleLib* lib) {
+    static Project pj;
+    static Transport tp;
+    static audio::Instrument inst;
+    makeNewProject(pj);
+    inst.init(44100.0, pj, tp, *lib);
+    int open = -1;
+    for (int i = 0; i < lib->count; ++i)   // one that rings long enough to be cut
+        if (lib->items[i].data && lib->items[i].length > 20000 && open < 0) open = i;
+    ok(open >= 0, "(a long sample)");
+    const Sound sample = pj.sounds[kLanes - 1];
+    for (const int l : {7, 8, 9}) {
+        pj.sounds[l] = sample;
+        pj.sounds[l].params[0] = (int16_t)open;
+        pj.sounds[l].params[lanePageIndex(PG_SAMP) * kParamsPerPage + 7] = l == 9 ? 2 : 1;
+    }
+    static float L[32], R[32];
+    const auto play = [&](int blocks) {
+        for (int b = 0; b < blocks; ++b) inst.render(L, R, 32);
+    };
+    const auto hit = [&](int l) {
+        app::NoteStart n{};
+        n.part = n.lane = (uint8_t)l;
+        n.sampler = 1;
+        n.vel01 = 0.8f;
+        n.slice = -1;
+        inst.noteOn(n, 0);
+    };
+    play(40);
+    hit(7);
+    hit(9);
+    play(40);
+    ok(inst.activeVoices(7) == 1 && inst.activeVoices(9) == 1,
+       "both ring: " + std::to_string(inst.activeVoices(7)) + ", " + std::to_string(inst.activeVoices(9)));
+    hit(8);
+    play(40);
+    ok(inst.activeVoices(8) == 1 && !inst.activeVoices(7), "lane 9's hit cuts lane 8, in its group");
+    ok(inst.activeVoices(9) == 1, "and not lane 10, in another");
+    hit(7);
+    play(40);
+    ok(inst.activeVoices(7) == 1 && !inst.activeVoices(8), "and the other way round");
+    app::Lock own{app::lockKey(PG_SAMP, 7), 0, 2};
+    app::NoteStart n{};
+    n.part = n.lane = 8;
+    n.sampler = 1;
+    n.vel01 = 0.8f;
+    n.slice = -1;
+    n.ahead = inst.reserveAhead(8, &own, 1);
+    inst.noteOn(n, 0);
+    play(40);
+    ok(inst.activeVoices(7) == 1 && !inst.activeVoices(9), "a step's own CHOKE names the group it cuts");
+    inst.setOnlyLane(7);
+    hit(8);
+    play(40);
+    ok(!inst.activeVoices(7), "lane 8's stem is cut by lane 9, as the mix is");
+    inst.setOnlyLane(-1);
+}
+
 static void testSongExport(SampleLib* lib) {
     static Project pj, scratch;
     static Transport tp;
@@ -5959,6 +6018,7 @@ int main() {
     testMonoPhrase(&lib);
     testFxLocks(&lib);
     testColourLocks(&lib);
+    testChokeLanes(&lib);
     testSongExport(&lib);
     testExportLateKit(&lib);
     testExportSlides(&lib);
