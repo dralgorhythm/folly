@@ -61,6 +61,7 @@ constexpr UnitId Bow = 63;   // engine
 constexpr UnitId LaneLamp = 65;   // 66 and 69 were never given
 constexpr UnitId LaneCrease = 67;
 constexpr UnitId LaneSinger = 71;
+constexpr UnitId Pawnshop = 79;   // world
 constexpr UnitId LaneShortwave = 82;
 }   // namespace unit
 
