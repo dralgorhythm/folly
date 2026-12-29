@@ -214,9 +214,30 @@ void hand() {
                          nullptr) == 62,
        "REC keeps D");
 }
+// The chord a hand names is the one that sounds, moved part or not; what REC writes sounds so again
+void chordByHand() {
+    for (const bool rec : {false, true}) {
+        Rig r;
+        r.slots({0, 3, 3});
+        r.play(0);
+        r.to(cap::kStepsPerBar + 4);
+        ok(r.tp->chordDegree == 3, "the panel says IV in a part on IV: " + std::to_string(r.tp->chordDegree));
+        core::Landing l{core::LandKind::Chord, core::LandGrid::Bar, 4, 0, (uint16_t)(rec ? core::kChordWrite : 0)};
+        r.tp->landings.post(l);
+        r.to(3 * cap::kStepsPerBar);
+        ok(r.bar(Chords, 1) == std::vector<int>({65, 69, 72}), "(F A C) " + text(r.bar(Chords, 1)));
+        const auto now = r.bar(Chords, 2);
+        bool g = !now.empty();
+        for (int p : now) g = g && (p % 12 == 7 || p % 12 == 11 || p % 12 == 2);
+        ok(g, "V by hand is G B D: " + text(now));
+        ok(r.tp->chordDegree == 4, "and the panel says V");
+        ok(r.pj->grounds[0].prog.slots[0].degree == (rec ? 1 : 0), "what REC wrote is II, which sounds as V here");
+    }
+}
 }   // namespace
 
 int main() {
+    chordByHand();
     everyLens();
     world();
     earlyStep();

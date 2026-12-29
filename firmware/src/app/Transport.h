@@ -169,7 +169,8 @@ struct Transport {
     volatile uint8_t hitSlice[kLanes] = {};   // + 0x80: reversed. The audio interrupt's
     // The chord now, written by the sequencer at the step line. WANDER may have swapped the degree. chordFlags:
     // kChordBorrow | kChordWandered. chordBar: from where its Ground's progression began
-    volatile uint8_t chordSlot = 0, chordDegree = 0, chordFlags = 0;
+    volatile uint8_t chordSlot = 0, chordDegree = 0, chordFlags = 0;   // chordDegree: as it sounds, MOVE and all
+    volatile uint8_t chordWritten = 0;   // before MOVE
     volatile uint16_t chordBar = 0;
     // The main loop posts, the sequencer lands each on its step line. Each side writes only its own counter: muteFlips
     // the UI, muteLanded the sequencer.

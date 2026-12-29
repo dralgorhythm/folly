@@ -125,7 +125,9 @@ class Harmony {
         carry_ = (int8_t)now;
         carryNext_ = (int8_t)next;
         carryTurn_ = turn;
+        const bool was = carries_;
         carries_ = (now | next) != 0;
+        if (was || carries_) publish();
     }
     bool carries() const { return carries_; }
     int carried(int pitch, core::Tick at, int way = 1) const;   // a MIDI note. `way` -1: back
@@ -148,6 +150,9 @@ class Harmony {
     bool dealLine(core::Tick at, int gi);
     void dealQueued(core::Tick at, int gi);
     void publish();
+    // a chord's degree as it sounds in a moved part; `way` -1: the one that will sound as `degree`
+    uint8_t degreeIn(int degree, core::Tick at, int way) const;
+    int carryAt(core::Tick at) const { return at >= carryTurn_ ? carryNext_ : five_ ? 0 : carry_; }
     int chordVoicing(int li, const HeardChord& c, int tonic, int notch, int* out);
     uint16_t nextSerial() { return ++serial_ ? serial_ : ++serial_; }   // 0 is no chord: a lane's voicing starts unled
     int playing() const { return tp_.pat < kGrounds ? tp_.pat : 0; }

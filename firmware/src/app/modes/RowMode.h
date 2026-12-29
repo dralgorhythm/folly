@@ -15,12 +15,14 @@ namespace app {
 // The fourth knob picks a next part (app/NextPart.h) or a Starter; OK deals it. A part is made from the picked slot's
 // Ground into the next empty one, with a slot after the picked one. While the part made last is picked, untouched, the
 // next comes from the Ground that one came from. A Starter replaces the slot's Ground only.
-// With the knob key, CHANGE and WHEN stand in for BARS and TEMPO (app/RowEdit.h); CLEAR there never takes the slot.
-// The last knob picks a Round (app/Round.h) and OK deals it: while anything plays it starts on the next bar line.
+// With the knob key, MOVE stands in for GROUND (RowSlot::move), CHANGE and WHEN for BARS and TEMPO (app/RowEdit.h);
+// CLEAR there never takes the slot. The last knob picks a Round (app/Round.h) and OK deals it: while anything plays it
+// starts on the next bar line.
 class RowMode final : public ModeController {
    public:
     enum Tag : int16_t {
         SlotGround = B::Mode,
+        SlotMove,
         SlotTimes,
         RowLoop,
         StarterPick,

@@ -193,9 +193,14 @@ __attribute__((noinline)) int Harmony::toChord(int pitch, core::Tick at) {
 
 // Only where a scale has the seven degrees the chords are counted by. TURNAROUND's V leads home, so it stays there.
 DBOY_COLD int Harmony::carried(int pitch, core::Tick at, int way) const {
-    const int n = at >= carryTurn_ ? carryNext_ : five_ ? 0 : carry_;
+    const int n = carryAt(at);
     if (!n || scaleSteps(pj_.scale) != lens::kDegrees) return pitch;
     return pj_.key + lens::inKey(pitch - pj_.key, pj_.scale, pj_.scale, n * way);
+}
+
+DBOY_COLD uint8_t Harmony::degreeIn(int degree, core::Tick at, int way) const {
+    const int n = scaleSteps(pj_.scale) == lens::kDegrees ? carryAt(at) * way : 0;
+    return (uint8_t)((degree + n + lens::kDegrees) % lens::kDegrees);
 }
 
 DBOY_COLD void Harmony::carryNotes(int li, Follow lens, bool fits, core::Tick at, int* notes, int n) {
@@ -213,7 +218,8 @@ void Harmony::tap(core::Tick t, const core::Landing& l) {
     // a song queues no Ground: at its slot's end the chord dealt is the old Ground's
     if (tp_.pstep % cap::kStepsPerBar == 0 && t != chord_.at) dealLine(t, playing());
     HeardChord& c = queued_.at == t && queued_.at > chord_.at ? queued_ : chord_;
-    const uint8_t degree = (uint8_t)(l.a & 7) < lim::kChordDegree.hi + 1 ? (uint8_t)(l.a & 7) : 0;
+    uint8_t degree = (uint8_t)(l.a & 7) < lim::kChordDegree.hi + 1 ? (uint8_t)(l.a & 7) : 0;
+    if (carries_) degree = degreeIn(degree, t, -1);   // the chord named is the one heard, in a moved part too
     const bool borrow = (l.a & core::kChordTapBorrow) != 0;
     c.degree = degree;
     c.flags = borrow ? kChordBorrow : 0;
@@ -285,7 +291,8 @@ void Harmony::begins(core::Tick at) {
 
 void Harmony::publish() {
     tp_.chordSlot = chord_.slot;
-    tp_.chordDegree = chord_.degree;
+    tp_.chordDegree = carries_ ? degreeIn(chord_.degree, chord_.at, 1) : chord_.degree;
+    tp_.chordWritten = chord_.degree;
     tp_.chordFlags = chord_.flags;
     tp_.chordBar = chord_.bar;
 }
