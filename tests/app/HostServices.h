@@ -75,7 +75,7 @@ class HostServices : public app::Services {
     void setBrightness(const app::Brightness& b) override { light = b; }
     const app::HitRing* ring = nullptr;
     const app::HitRing* hitRing() override { return ring; }
-    const app::Sequencer* seq = nullptr;   // for worldView (null: none)
+    app::Sequencer* seq = nullptr;   // for worldView (null: none)
     float listenNow[cap::kListenPoints] = {};
     float laneNow[app::kSounds] = {};
     float laneLevel(int lane) override { return laneNow[lane]; }

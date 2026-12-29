@@ -12,7 +12,7 @@
     ... --slots 4 --control --ahead --knobs    also LOW CUT, TILT and WIDTH up on ten lanes, DIFFUSION, LOOP IN and four
                            Movers on the mix
     ... --live             the last two lanes play the line input (LIVE), with SHORTWAVE and PAWNSHOP where the build has
-                           them: configure one with -DDBOY_LIVE=ON -DDBOY_PAWNSHOP=ON
+                           them: configure one with -DDBOY_LIVE=ON
     ... --as-card          as a card's SONGS part plays them, 30 s each, FILL held from the middle on. Only this
                            compares with a card's log, and only with DBOY_BOARD_SESSION and DBOY_SEQ_CYCLES on in the
                            build. With --why, a block of that table

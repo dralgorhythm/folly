@@ -23,7 +23,7 @@
 ]},
 {"name":"give-a-lane-to-a-world","title":"Add a world","about":"Keep the parts you like.","song":"BARE BONES","setup":[["key",15],["knob",4,0.34328],["key",7],["song","BARE BONES"],["key",27],["key",1]],"steps":[
 {"say":"A kick, a snare and a hat. Pick the hat, {lane 3}, and press {key 18}.","do":[{"lane":3},{"key":18}],"bars":0},
-{"say":"Turn LANE 3 IN until it says LOOM. That world plays the lane now.","do":[{"knob":0,"at":0.40000,"on":[11,18]}],"bars":3},
+{"say":"Turn LANE 3 IN until it says LOOM. That world plays the lane now.","do":[{"knob":0,"at":0.36364,"on":[11,18]}],"bars":3},
 {"say":"The knobs under the screen are the world's own. Turn anything.","do":[{"knob":4,"on":[11,18]}],"bars":2},
 {"say":"Hold {key 18} and tap {lane 2}. The snare goes in too, on the bar line.","do":[{"lane":2,"with":18}],"bars":3},
 {"say":"When you like what it plays, press {key 4}. Those hits become steps of your own.","do":[{"key":4}],"bars":2}

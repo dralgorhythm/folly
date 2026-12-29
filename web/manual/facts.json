@@ -187,7 +187,8 @@
   {"name": "Tombola", "knobs": ["SPIN", "GRAVITY", "BOUNCE", "BALLS"], "channels": ["TERRA", "WOAD", "OCHRE", "SAGE", "PLUM", "ROSE", "SLATE", "CREAM"]},
   {"name": "Traffic", "knobs": ["CARS", "LIMIT", "ROAD", "SENSORS"], "channels": ["FLAG 1", "FLAG 2", "FLAG 3", "FLAG 4"]},
   {"name": "Owls", "knobs": ["TURN", "WAIT", "MANNERS", "AWAKE"], "channels": ["GREAT GRAY", "LONG EAR", "BARRED", "SAW-WHET"]},
-  {"name": "Switchyard", "knobs": ["SHUNT", "TURNED", "CUT", "HOME"], "channels": []}
+  {"name": "Switchyard", "knobs": ["SHUNT", "TURNED", "CUT", "HOME"], "channels": []},
+  {"name": "Pawnshop", "knobs": ["BUYS", "RATE", "TERM", "SHELVES"], "channels": ["LOW SHELF", "MIDDLE SHELF", "TOP SHELF", "ALL SHELVES"]}
 ],
 "engines": [
   "DRUM",
