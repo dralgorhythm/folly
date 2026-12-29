@@ -1062,6 +1062,13 @@ inline const ScreenStateList& screenStates() {
              go(6, 6); go(7, 7); go(6, 5); go(7, -8); go(6, 5);
              r.sv.now += 90;   // its ring is on the way out
          }},
+        {"browse-vary", [](Rig& r) {   // KNOBS held: VARY behind LENGTH, on the lane's own sound
+             r.key(Key::PartK);
+             r.ui->keyDown(Key::Spare);
+             r.ui->turn(7, 7);
+             r.sv.now += 400;
+             r.ui->tick();
+         }},
         {"browse-engine", [](Rig& r) { r.key(Key::PartK); r.ui->turn(1, -30); r.ui->turn(0, 3); r.key(Key::Right); }},
         {"browse-alts", [](Rig& r) { r.alternates("S01", 2, Role::Perc, {907, 908, 914, 915}); r.key(Key::Right); r.key(Key::Ok); }},
         {"project-name", [](Rig& r) { snprintf(r.pj->name, sizeof r.pj->name, "PORCH LIGHT"); r.key(Key::File); toRow(*r.ui, 2); r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift); r.ui->turn(0, 6); }},

@@ -207,9 +207,14 @@ DBOY_COLD void Instrument::takeTrial() {
             held = true;
             continue;
         }
+        const bool varied = a.engine == b.engine && a.preset == b.preset;   // its live knobs alone: a held note goes on
         for (int i = 0; i < kNotes; ++i) {
             Note& n = notes_[p][i];
             if (!n.used || n.voice < 0) continue;
+            if (varied) {
+                held = true;
+                continue;
+            }
             lanes_->release(p, (int32_t)(uint32_t)n.group);
             n.voice = -1;
             Ev e;

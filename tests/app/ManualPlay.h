@@ -2485,6 +2485,28 @@ void readSounds() {
     r.press("HOME");
     r.wait(50);
     r.is(r.ui->trying() < 0, "gone home");
+    r.at("**Nearly right?**");
+    {
+        const Sound was = r.snd();
+        r.press("SOUNDS");
+        const auto vary = [&](int by) {
+            r.hold("KNOBS");
+            r.turn("VARY", by);
+            r.letGo("KNOBS");
+            r.wait(400);
+        };
+        vary(5);
+        r.is(r.ui->browse().varied() == 5 && !memcmp(&was, &r.snd(), sizeof was), "heard, not kept");
+        r.press("OK");
+        const Sound first = r.snd();
+        r.is(memcmp(first.params, was.params, sizeof was.params) != 0, "OK keeps it");
+        r.is(!r.ui->browse().varied(), "and VARY is home");
+        r.press("UNDO");
+        vary(5);
+        r.press("OK");
+        r.is(memcmp(first.params, r.snd().params, sizeof was.params) != 0, "another direction");
+        r.press("UNDO");
+    }
     r.at("goes to the kits");
     r.press("HOME");
     r.with("SHIFT", "SOUNDS");

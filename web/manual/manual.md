@@ -462,6 +462,8 @@ On a synth lane you can also look by ear: {{knob:SOUNDS/BRIGHT}} goes to the nex
 
 The big one is the sound you hear. An amber ring means it is only on trial.
 
+**Nearly right?** Hold {{key:KNOBS}} and turn {{knob:SOUNDS KNOBS/VARY}}. The sound you hear, or your lane's own, drifts from home: a little at first, a cousin of it at the top. Its tuning stays. Turn back to 0 and up again for another direction, and press {{key:OK}} to keep one.
+
 {{knobs:SOUNDS}}
 
 ### Kits and alternates

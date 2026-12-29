@@ -22,6 +22,8 @@ struct KitPlace {
     int group = 0, at = 0, of = 0;
 };   // `at` from 1, in the group
 
+// VARY, with the knob key, behind LENGTH: the preset on trial, else the lane's own sound, further from home as it turns
+// (app/Vary.h). On trial like any sound here: three bars keeps it. At 0 it is home, and the next turn goes another way.
 // TYPE, with the knob key held, is the lane's engine. Once the knob rests the lane starts on a plain sound for its role
 // (Panel::startOf), keeping its notes, COLOUR, movers and effects. While the page stays on the lane, its first engine
 // gives back its own sound and the steps' locks. The whole choice is one UNDO.
@@ -39,7 +41,8 @@ class BrowseMode final : public ModeController {
         BrowsePreview,
         Bright,
         Length,
-        LaneRole
+        LaneRole,
+        Vary
     };
 
     static constexpr uint32_t kAskMs = 4000;   // a second press answers within this
@@ -74,6 +77,8 @@ class BrowseMode final : public ModeController {
     bool keepRow(int row) const;   // the last row, with a card's bank
     bool kitOwn(int row) const;   // kept by the player
     bool kitIsOn(int row) const { return kitOn_ >= 0 && kitAt(row) == kitOn_; }
+    int varied() const { return vary_; }   // of kVaryFull; 0: the sound is as it was
+    bool variesOwn() const { return vary_ && varyOf_ < 0; }
     int kitOn() const { return kitOn_ < 0 ? -1 : rowOf(kitOn_); }   // -1: none since KITS was shown
     void kitCalledOff();   // UNDO took the swap back before it landed
     bool kitWaiting() const;
@@ -120,6 +125,11 @@ class BrowseMode final : public ModeController {
     void move(int dir);
     void preview();
     void load();
+    void varyTurn(int to);
+    void varySound(Sound& so, FxSettings& fx) const;   // the sound `vary_` makes
+    void hearVaried();
+    void keepVaried();
+    void varyOver();
     void loadKit();
     void keepKit();
     void clearKit();
@@ -169,6 +179,11 @@ class BrowseMode final : public ModeController {
     int eng_ = 0;   // 0 ALL, then presetEngineAt(eng_ - 1)
     int asked_ = 0;   // the category wanted, when cat_ is at ALL because this ENGINE or ROLE has none of it
     int srole_ = 0;   // 0 ALL, then soundRoleAt(srole_ - 1)
+    uint8_t vary_ = 0;
+    bool varyWaits_ = false;   // turned, and not heard yet
+    bool varyOn_ = false;   // the lane's own sound, varied, is on trial
+    int16_t varyOf_ = -1;   // the preset on trial it began from; -1: the lane's own sound
+    uint32_t varySeed_ = 0, varyAt_ = 0;
     bool kits_ = false;
     int kitOn_ = -1, kitWas_ = -1;
     bool alts_ = false;

@@ -83,6 +83,7 @@
     */src/board/BoardServices.cpp.*(.text .text.*)
     */src/app/Clipboard.cpp.*(.text .text.*)
     */src/app/HotSet.cpp.*(.text .text.*)
+    */src/app/Vary.cpp.*(.text .text.*)
     */src/gfx/FontBits.cpp.*(.text .text.*)
     */src/app/Params.cpp.*(.text._ZN3app13applyPresetFx* .text._ZN3app13soundIsPreset* .text._ZN3app14presetMoversIn* .text._ZN3app12presetNextId*
                            .text._ZN3app11bringMovers* .text._ZN3app5fmtMs* .text._ZN3app5fmtHz* .text._ZN3app11presetsInit*
