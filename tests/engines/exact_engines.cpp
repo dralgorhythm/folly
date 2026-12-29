@@ -54,6 +54,7 @@ std::vector<std::pair<std::string, std::vector<int16_t>>> sweep(const engines::P
 void engineCases(std::map<std::string, uint64_t>& got) {
     for (int e = 0; e < engines::count(); ++e) {
         const engines::EngineDesc& d = *engines::at(e);
+        if (d.flags & engines::kReadsStrip) continue;   // it plays what comes in: tests/audio/test_live.cpp
         for (const auto& c : sweep(d.params, d.nParams)) {
             enginehost::Lane L(d, c.second.data());
             const std::vector<float> y =

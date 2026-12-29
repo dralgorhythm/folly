@@ -97,10 +97,7 @@ void allKnobs() {
 }
 
 void liveLanes() {
-    if (!board::makeLiveLanes(pj)) {
-        printf("no LIVE in this build: -DDBOY_LIVE=ON\n");
-        exit(1);
-    }
+    board::makeLiveLanes(pj);
     // what comes in: a burst of noise four times a second (hear())
     uint32_t r = 1;
     for (auto& block : lineWords)

@@ -55,8 +55,6 @@ enum class BD : uint8_t {
     Master,
     PartVoices,
     RecGain,
-    RecCapture,
-    RecThreshold,
     RecChannel,
     RecMonitor,
     RecStop,
