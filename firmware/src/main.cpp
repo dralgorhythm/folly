@@ -141,6 +141,7 @@ static void takeMemory() {
     app::midiExportInit();
     app::projectFileInit();
     app::midiPhrasesInit();
+    app::slicerInit();
 #if DBOY_DEBUG_HOOK
     board::soakInit();
 #endif
