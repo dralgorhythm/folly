@@ -302,7 +302,7 @@ constexpr Starts kStarts[] = {
     STARTS(String, 1, -75, 3, -65, 3, -225, 0, -280, 3, -155, 3, -20, 1, -105, 0, -125, 0, -130, 2, -235),
     STARTS(Grain, 2, -15, 3, -95, 3, -265, 3, -265, 2, -155, 2, -20, 1, -135, 1, -200, 0, -110, 0, -260),
     STARTS(Bow, 1, -45, 2, -145, 3, -300, 3, -305, 2, -235, 0, -55, 1, -95, 0, -145, 0, -160, 0, -295),
-    Starts(core::unit::Live, {}),
+    STARTS(Live, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0),   // OPEN: what is plugged in is heard
 };
 #undef STARTS
 int prismStartLoud(int row) { return row == 0 ? 18 : row == 1 ? 10 : 16; }   // SAW BASS, PWM PAD and PD KEYS

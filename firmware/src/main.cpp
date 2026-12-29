@@ -353,8 +353,7 @@ int main() {
         },
     };
     lcd.init(kMeanwhile, sizeof kMeanwhile / sizeof kMeanwhile[0]);
-    static gfx::Canvas frame(new uint8_t[gfx::kFrameArenaBytes], gfx::kFrameArenaBytes);
-    canvas = &frame;
+    canvas = new gfx::Canvas(new uint8_t[gfx::kFrameArenaBytes], gfx::kFrameArenaBytes);
     lcd.pictureUs = kPictureUs;
     splashBegin();
     bootAt("picture");
@@ -449,7 +448,10 @@ int main() {
             app::setBankNames([](int id) { return cardBanks->name(id); });
         }
     }
+    hearing.init(new int16_t[audio::Strip::kOwn], (uint32_t)AUDIO_SAMPLE_RATE);
+    spreadRoom = new app::SpreadRoom;
     board::card.openPool();   // what SDRAM has left
+    memory::sdramHeapSeal();   // so from here on nothing may take memory
     splashStep();
     instrument.setMidi(&midi::rxQueue, midi::send);
     // PC, CC69 and the effects' CCs come back to the loop (midi/ControlMap.h)
@@ -472,8 +474,6 @@ int main() {
     instrument.setSyncPins([] { return (SYNC_IN_PULSE_GPIO_Port->IDR & SYNC_IN_PULSE_Pin) != 0; }, syncOut);
 #endif
     audioEngine.setRenderer(&instrument);
-    hearing.init(new int16_t[audio::Strip::kOwn], (uint32_t)AUDIO_SAMPLE_RATE);
-    spreadRoom = new app::SpreadRoom;
     audioEngine.setRecorder(&recorder, &lineIn, &hearing);
     // After the instrument, so the cache is sized from what SDRAM has left.
     if (samples->count > firstCardSample) {
@@ -514,7 +514,6 @@ int main() {
     }
     bool wasSoaking = false;
 #endif
-    memory::sdramHeapSeal();   // from here on nothing may take memory
     // the demo plays by itself from power-on (docs/BOARD_TESTING.md); a key gives the instrument back
     if (cardOk && !board::sessionActive()) {
         char first[2];

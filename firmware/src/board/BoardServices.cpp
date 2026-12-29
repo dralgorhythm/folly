@@ -106,7 +106,7 @@ void keepListening() {
     static int heard = -1;
     static int side = audio::Hearing::Both, gain = 0;
     const bool plays = instrument.listens(), on = plays || (recHears && !instrument.rendering());
-    const int asked = on ? instrument.hears() : -1;
+    const int ofTake = recorder.lane(), asked = !on ? -1 : ofTake >= 0 ? ofTake : instrument.hears();
     if (gain != instrument.lineGain()) dac.setLineInGain((uint8_t)(gain = instrument.lineGain()));
     if (on == hearing.on() && plays == played && asked == heard && instrument.lineSide() == side) return;
     lineIn.want(audio::LineIn::Strip, on && asked < 0);
@@ -190,6 +190,7 @@ class BoardServices : public app::Services {
         }
         audio::Recorder::Config c;
         c.source = s.source;
+        c.lane = (int8_t)instrument.hears();
         c.channel = (uint8_t)instrument.lineSide();
         c.autoCapture = s.autoCapture != 0;
         c.threshold = powf(10.0f, s.thresholdDb / 20.0f);
@@ -239,6 +240,7 @@ class BoardServices : public app::Services {
         }
         audio::Recorder::Config c;
         c.source = instrument.hears() < 0 ? audio::Recorder::Line : audio::Recorder::Lane;
+        c.lane = (int8_t)instrument.hears();
         c.rate = (uint32_t)AUDIO_SAMPLE_RATE;
         const app::AudioHold hold(*this);
         recorder.begin((uint32_t)room, c, k);
@@ -263,6 +265,7 @@ class BoardServices : public app::Services {
         o.data = recorder.data();
         o.bars = (uint8_t)recorder.bars();
         o.playing = recorder.playing();
+        o.lane = (int8_t)recorder.lane();
         o.took = (uint8_t)recorder.kept().bars;
         o.from = (uint8_t)recorder.windowFrom();
     }
@@ -427,12 +430,16 @@ class BoardServices : public app::Services {
         audioEngine.setRenderer(nullptr);
         HAL_Delay(2);
         showBusy(app::Toast::Loading);
-        int missing = board::card.ensureProjectSamples(*samples, *project);
         // The render reads nothing midway.
-        if (song == app::kRowSong)
-            missing += app::slotKitSamples(*project, &gKits, *samples, [&](int s) {
-                return board::card.ensureLoaded(*samples, s) == board::Card::Load::Ok;
-            });
+        const auto load = [&] {
+            const int missing = board::card.ensureProjectSamples(*samples, *project);
+            return song != app::kRowSong ? missing
+                                         : missing + app::slotKitSamples(*project, &gKits, *samples, [](int s) {
+                                               return board::card.ensureLoaded(*samples, s) == board::Card::Load::Ok;
+                                           });
+        };
+        int missing = load();
+        if (missing && stripBack()) missing = load();   // the strip had their room
         exporter->setMissing(missing);
         if (exporter->start(kind, song)) {
             rendering = true;

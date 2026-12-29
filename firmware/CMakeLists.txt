@@ -198,8 +198,8 @@ set_property(SOURCE ${_small} APPEND PROPERTY COMPILE_OPTIONS -Os)
 list(FILTER _small INCLUDE REGEX "/(Bow|Drum|Instrument|Metal|Modal)\\.cpp")
 set_property(SOURCE ${_small} APPEND PROPERTY COMPILE_OPTIONS -finline-small-functions --param=max-inline-insns-size=12)
 
-# The unpacking is 0.3 s of the start, in one loop: 0.4 KB for a third of its time.
-set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/memory/Packed.cpp APPEND PROPERTY COMPILE_OPTIONS -O2)
+# The unpacking is most of the start (memory/PackedForm.h): -O2, and none of the options that make the packed files small.
+set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/memory/Packed.cpp PROPERTY COMPILE_OPTIONS -O2)
 
 # The board gets itself back from a stuck I2C bus (#74) or a stopped I2S transfer (#73) instead of staying frozen or silent until the next power-on
 # (board/Recovery.h; always built since #1956, on since K9). The drill causes those faults on a timer, in a session's drill run (board/Session.h LoadRecoveryDrill): test builds only.
@@ -237,7 +237,7 @@ endif()
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts, rarely read tables and the code that is copied to ITCM, always.
 # Also the code that only the main loop runs, run from there (K10, K12 and K13 passed). The sound's own code is not for SDRAM: a third of it there raised the peaks of songs by 9 to 18 points (K13). PACKED_BYTES is in steps of
 # 16 KB, and what of it stays (all but what is only copied on) is at most the 1 MB that two regions of the memory protection unit can guard (memory/Mpu.cpp); the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
-set(PACKED_BYTES 1179648)   # How much of it is used: docs/PERFORMANCE.md
+set(PACKED_BYTES 1196032)   # How much of it is used: docs/PERFORMANCE.md
 if(DBOY_BOARD_SESSION)
     math(EXPR PACKED_BYTES "${PACKED_BYTES} + 32768")   # a card run brings 26 KB of its own; its samples pay, no player's
 endif()

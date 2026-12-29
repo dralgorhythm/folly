@@ -61,6 +61,7 @@ struct Services : HostServices {
         if (s.need > room.size()) return false;
         audio::Recorder::Config c;
         c.source = s.source;
+        c.lane = (int8_t)inst->hears();
         c.autoCapture = s.autoCapture != 0;
         c.bars = s.need ? kRecBars[s.bars] : 0;
         c.late = (uint8_t)late;
@@ -80,6 +81,7 @@ struct Services : HostServices {
             return false;
         audio::Recorder::Config c;
         c.source = inst->hears() < 0 ? audio::Recorder::Line : audio::Recorder::Lane;
+        c.lane = (int8_t)inst->hears();
         c.rate = kRate;
         recorder.begin((uint32_t)room.size(), c, k);
         return true;
@@ -95,6 +97,7 @@ struct Services : HostServices {
         o.data = recorder.data();
         o.bars = (uint8_t)recorder.bars();
         o.playing = recorder.playing();
+        o.lane = (int8_t)recorder.lane();
         o.took = (uint8_t)recorder.kept().bars;
         o.from = (uint8_t)recorder.windowFrom();
     }
@@ -179,11 +182,12 @@ struct Player {
         if (sv.line.on()) sv.line.block(rx, kBlock);
         const BarNow now = inst->barNow(kBlock);
         sv.playing = now.playing;
-        inst->hearLane(inst->hears());   // as the hosts' keepListening
-        if (const float* const lane = inst->heardLane(); inst->hears() >= 0)
+        inst->hearLane(sv.recorder.lane() >= 0 ? sv.recorder.lane() : inst->hears());   // as the hosts' keepListening
+        if (const float* const lane = inst->heardLane(); sv.recorder.lane() >= 0 || inst->hears() >= 0)
             for (int i = 0; i < kBlock; ++i) in[i] = lane ? lane[i] : 0.0f;
         sv.strip.block(in, kBlock, now, 0);
         if (plugged) sv.marks.block(sv.strip, in, kBlock);
+        sv.recorder.laneGain(inst->heardGain());
         sv.recorder.block(sv.line, l, r, kBlock, now, inst->heardLane());
         inst->laneGoesOut(sv.recorder.lanePlaysOn());
         out.insert(out.end(), l, l + kBlock);

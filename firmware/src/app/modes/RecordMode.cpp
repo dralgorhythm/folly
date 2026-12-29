@@ -30,13 +30,13 @@ bool RecordMode::describe(const Bind& bd, int, Cell& c) const {
     switch (bd.id) {
         case RecSource:
             c.label.add("HEARS");
-            if (rs.source == REC_LANE) c.value.add("LANE ").num(p_.project().hears);
-            else c.value.add(rs.source ? "FOLLY" : "LINE IN");
+            if (const int lane = heardLane()) c.value.add("LANE ").num(lane);
+            else c.value.add(rs.source == REC_FOLLY ? "FOLLY" : "LINE IN");
             return true;
         case RecMakes:
             c.label.add("MAKES");
             c.value.add(rs.three ? "3 LANES" : "ONE LANE");
-            c.idle = !rs.need && !p_.recSession().status().bars;
+            c.idle = p_.recSession().status().state == REC_IDLE ? !rs.need : !barsNow();
             c.dis = barsNow() > Spread::kBarsMost;
             if (c.dis) c.why = Toast::NoRoomForBars;
             return true;
@@ -128,6 +128,8 @@ bool RecordMode::key(Key k) {
     }
 }
 
+int RecordMode::heardLane() const { return p_.recSession().settings().source == REC_LANE ? p_.project().hears : 0; }
+
 // A lane that plays what comes in as it comes in
 static bool letsHear(const Project& pj, const Transport& tp) {
     for (int l = 0; l < cap::kLanes; ++l)
@@ -184,11 +186,20 @@ bool RecordMode::undo() {
 
 // A fresh sampler gives a sample at kFreshDb, and MAIN takes its part again.
 static constexpr float kFreshDb = -11.4f;
-static void asLoudAsHeard(const Project& pj, Sound& s) {
+// `of`: the lane the take is of (-1: none). It was taken before that lane's LEVEL and MAIN.
+static int wholeOf(const Project& pj, int of) {
+    if (of >= 0) {
+        const Sound& s = pj.sounds[of];
+        const int level = s.colour[engines::colour::LEVEL];
+        return -(int)(10.0f * kFreshDb) + (level > -600 ? level + s.trim : 0);
+    }
+    const int main = pj.master < 1 ? 1 : pj.master;
+    return -(int)(10.0f * (kFreshDb + 20.0f * log10f((float)main / 127.0f * 0.7f)));
+}
+
+static void asLoudAsHeard(int whole, Sound& s) {
     int16_t& level = s.colour[engines::colour::LEVEL];
     if (level <= -600) return;
-    const int main = pj.master < 1 ? 1 : pj.master;
-    const int whole = -(int)(10.0f * (kFreshDb + 20.0f * log10f((float)main / 127.0f * 0.7f)));
     s.trim = (int16_t)clampi(whole - level, lim::kTrim.lo, lim::kTrim.hi);
     if (whole - s.trim > level) level = (int16_t)clampi(whole - s.trim, -600, 60);
 }
@@ -243,7 +254,7 @@ __attribute__((noinline)) bool RecordMode::takesLane(int li, int n, int bars, Sl
                 if (!(mine >> l & 1)) ++muted, last = l;
             }
     }
-    asLoudAsHeard(p_.project(), s);
+    asLoudAsHeard(whole_, s);
     if (bars && mine == 1u << li) {
         p_.pageValue(PG_SLC, SLC_MODE) = SLICE_SYNC;
         for (int i = 0; i < kSliceBeatChoices; ++i)
@@ -253,15 +264,16 @@ __attribute__((noinline)) bool RecordMode::takesLane(int li, int n, int bars, Sl
     return true;
 }
 
-// The take's, or what one would have
+// The take's, or what one would have. 0: not in bars
 int RecordMode::barsNow() const {
     const RecordSession& rec = p_.recSession();
     const RecStatus& st = rec.status();   // idle, it still has the last take's bars
-    return st.state != REC_IDLE && st.bars ? st.bars : kRecBars[rec.settings().bars];
+    return st.state != REC_IDLE ? st.bars : kRecBars[rec.settings().bars];
 }
 
 bool RecordMode::lands(int8_t lane[3], bool& taken) const {
-    return barsNow() <= Spread::kBarsMost && lanesFor(lane, taken);
+    const int bars = barsNow();
+    return bars && bars <= Spread::kBarsMost && lanesFor(lane, taken);
 }
 
 bool RecordMode::lanesFor(int8_t lane[3], bool& taken) const {
@@ -293,6 +305,7 @@ void RecordMode::keepTake(bool toLane) {
     int n;
     p_.recSession().refresh();
     int bars = p_.recSession().status().bars;
+    whole_ = (int16_t)wholeOf(p_.project(), p_.recSession().status().lane);
     if (!p_.recSession().keep(n)) return;
     if (RecSettings& s = p_.recSession().settings(); s.source == REC_FOLLY) {
         s.source = REC_LINE;   // or the lane: pace()

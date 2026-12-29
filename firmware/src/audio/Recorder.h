@@ -23,6 +23,7 @@ class Recorder {
 
     struct Config {
         uint8_t source = Line, channel = Both;
+        int8_t lane = -1;   // of a Lane source, which
         bool autoCapture = false;
         float threshold = 0.05f;   // of full scale
         // stop after this long below the threshold, and leave that silence out. 0: only REC or a full memory
@@ -41,6 +42,9 @@ class Recorder {
     // The same: the take is `bars` bars of it, from bar `from` on. Nothing is lost by it.
     void window(int from, int bars);
     const Kept& kept() const { return kept_; }   // bars 0: the take was made by start(), or not in bars
+    // The lane that a take is of, waited for, under way or done. The hosts' keepListening hears it, not the song's,
+    // till then. -1: none
+    int lane() const { return state_ != Idle && c_.source == Lane ? c_.lane : -1; }
     int windowFrom() const { return from_; }
     void stop();   // Armed: back to Idle. Capturing: Done with what there is
     void clear();
@@ -56,6 +60,9 @@ class Recorder {
     // silence, and so is no `lane`.
     void block(const LineIn& line, float* left, float* right, int frames, const BarNow& now = {},
                const float* lane = nullptr);
+    // Audio interrupt, before block(): a take of the heard lane is from before its LEVEL and MAIN, and sounds through
+    // them
+    void laneGain(float gain) { laneGain_ = gain; }
     // Audio interrupt, after block(): false while a take of the heard lane sounds in that lane's place
     bool lanePlaysOn() const { return c_.source != Lane || state_ != Done || turning_ || playAt_ >= used_; }
 
@@ -90,6 +97,7 @@ class Recorder {
     volatile uint8_t source_ = Line;
     volatile bool listening_ = false, clipped_ = false;
     volatile float monitor_ = 0.0f;
+    float laneGain_ = 1.0f;
     volatile float peak_ = 0.0f;
     float env_ = 0.0f, decay_ = 0.999f;
     int above_ = 0;

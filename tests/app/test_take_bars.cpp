@@ -502,8 +502,164 @@ void onThreeLanes() {
     ok(p.ui->recording().state == REC_IDLE && three(), "2 bars kept, BARS on 2: three lanes");
     p.ui->turn(7, 2);
     ok(kRecBars[p.ui->recSettings().bars] == 8 && !three(), "2 bars kept, BARS to 8: one lane");
+    // a take not in bars goes to one lane, and BARS has no say in it
+    const auto makes = [&] {
+        Cell c[8];
+        p.ui->settle();
+        p.ui->cells(c);
+        return c[2];
+    };
+    ok(!makes().idle && makes().dis, "8 bars to take: MAKES says why not");
+    p.ui->turn(7, -4);
+    p.run(0.05);
+    ok(!kRecBars[p.ui->recSettings().bars] && !three() && makes().idle, "FREE: one lane");
+    p.key(Key::Rec);
+    p.run(0.5);
+    p.key(Key::Rec);
+    ok(p.ui->recording().state == REC_DONE && !p.ui->recording().bars, "a FREE take");
+    for (const int up : {2, 2}) {
+        p.ui->turn(7, up);
+        p.run(0.05);
+        ok(kRecBars[p.ui->recSettings().bars] > 1 && !three() && makes().idle && !makes().dis,
+           "a FREE take, BARS on " + std::to_string(kRecBars[p.ui->recSettings().bars]) + ": one lane, and no reason");
+    }
+}
+
+// Another song lands while a take of a lane runs, and hears LINE IN
+void songWithoutLane() {
+    Player p;
+    p.pj->hears = 3;
+    p.key(Key::Play);
+    p.openRec(false);
+    const auto hears = [&] {
+        Cell c[8];
+        p.ui->settle();
+        p.ui->cells(c);
+        return std::string(c[0].value.c_str());
+    };
+    ok(p.ui->recHeardLane() == 3 && hears() == "LANE 3", "HEARS: " + hears());
+    p.key(Key::Rec);
+    ok(p.until(REC_TAKING, 6.0), "the take runs");
+    p.pj->hears = 0;
+    p.run(0.05);
+    ok(p.ui->recSettings().source == REC_LANE && !p.ui->recHeardLane() && hears() == "LINE IN",
+       "no lane is named: " + hears());
 }
 }   // namespace
+
+// As loud while a take goes round, and with it kept, as what it is of. `hears`: LINE IN 0, or a lane. `then`: HEARS is
+// turned there while the take goes round.
+void asLoud(int level, int trim, int main, int hears, int then, bool three = false) {
+    Player p;
+    uint32_t at = 0;
+    if (three)
+        p.plugged = [&] {   // a low, a middle and a high sound, a beat each
+            const int kind = (int)(at / (kRate * 60 / 100) % 3);
+            const float x = (float)(at++ % (kRate * 60 / 100)) / kRate, hz = kind == 0 ? 60 : kind == 1 ? 900 : 7000;
+            return 0.5f * expf(-20 * x) * sinf(6.2832f * hz * x);
+        };
+    defaultFx(p.pj->fx);
+    p.pj->master = (uint8_t)main;
+    p.pj->hears = (uint8_t)hears;
+    for (int l = 0; l < cap::kLanes; ++l) p.pj->sounds[l].mute = l != hears - 1;
+    Sound& s = p.pj->sounds[0];
+    s.colour[engines::colour::LEVEL] = (int16_t)level;
+    s.trim = (int16_t)trim;
+    s.colour[engines::colour::REVERB] = s.colour[engines::colour::DELAY] = 0;   // a take has no sends
+    for (Ground& g : p.pj->grounds)   // soft: the loudest hits would clip in the take
+        for (int i = 0; i < cap::kMaxSteps; ++i) stepAt(g, 0, i).vel = 60;
+    p.inst->watch();
+    p.ui->keyDown(Key::Play);
+    p.ui->keyUp(Key::Play);
+    p.run(1.0);
+    const auto now = [&] {
+        while (p.tp->gstep % 32 != 31) p.block();
+        while (p.tp->gstep % 32) p.block();
+        const size_t from = p.out.size();
+        p.run(4.8);
+        return loud(&p.out[from], p.out.size() - from);
+    };
+    p.openRec(false);
+    if (three) p.ui->turn(2, 1);
+    const double before = now();
+    p.key(Key::Rec);
+    ok(p.until(REC_DONE, 12.0) && !p.sv.recorder.clipped(), "a take, and nothing clips in it");
+    p.run(0.1);
+    p.ui->turn(0, then - hears);
+    ok(p.pj->hears == then, "HEARS is on " + std::to_string(p.pj->hears));
+    p.run(5.0);
+    const double round = now(), what = hears ? before : round;
+    p.key(Key::Ok);
+    p.run(5.0);
+    const double kept = now();
+    printf("HEARS %d, then %d, LEVEL %.1f, TRIM %.1f, MAIN %d%s: %.1f dB; going round %.2f from it, kept %.2f\n", hears,
+           then, level / 10.0, trim / 10.0, main, three ? ", 3 LANES" : "", what, round - what, kept - what);
+    ok(what > -50.0 && fabs(round - what) < 1.0, "it goes round as loud as it was");
+    ok(fabs(kept - what) < 1.0, "and is as loud when it is kept");
+    ok(p.inst->hears() == then - 1 && p.sv.recorder.lane() < 0, "and then Folly hears what HEARS says");
+}
+
+// What is heard while the take goes round is what is kept, whatever became of its lane or of HEARS before that
+void whatIsHeard(int what) {
+    enum { HearsAfterLast, HearsInsideLast, LaneEmptied, SongLands };
+    static const char* const kWhat[] = {"KEEP LAST, then HEARS turned", "HEARS turned inside the bars of KEEP LAST",
+                                        "the lane emptied", "another song"};
+    Player p;
+    defaultFx(p.pj->fx);
+    p.pj->master = 60;
+    p.pj->hears = 1;
+    for (int l = 0; l < cap::kLanes; ++l) p.pj->sounds[l].mute = l != 0;
+    Sound& s = p.pj->sounds[0];
+    s.colour[engines::colour::LEVEL] = -120;
+    s.colour[engines::colour::REVERB] = s.colour[engines::colour::DELAY] = 0;
+    for (Ground& g : p.pj->grounds)
+        for (int i = 0; i < cap::kMaxSteps; ++i) stepAt(g, 0, i).vel = 60;
+    p.inst->watch();
+    p.ui->keyDown(Key::Play);
+    p.ui->keyUp(Key::Play);
+    p.run(1.0);
+    const auto now = [&] {
+        while (p.tp->gstep % 32 != 31) p.block();
+        while (p.tp->gstep % 32) p.block();
+        const size_t from = p.out.size();
+        p.run(4.8);
+        return loud(&p.out[from], p.out.size() - from);
+    };
+    p.openRec(false);
+    const double lane = now();
+    now();
+    if (what == HearsInsideLast) p.ui->turn(0, -1), p.run(0.4);
+    if (what <= HearsInsideLast) p.key(Key::Add);
+    else p.key(Key::Rec);
+    ok(p.until(REC_DONE, 12.0), "a take");
+    p.run(0.1);
+    ok(p.sv.recorder.lane() == (what == HearsInsideLast ? -1 : 0), "it knows what it is of");
+    if (what == HearsAfterLast) p.ui->turn(0, 6), ok(p.pj->hears == 7, "HEARS is on 7");
+    if (what == LaneEmptied) {
+        const AudioHold hold(p.sv);
+        p.ui->startOf(s, core::unit::Sampler);
+        for (Ground& g : p.pj->grounds) p.ui->emptyLane(g, 0);
+    }
+    if (what == SongLands) {
+        std::unique_ptr<Project> other{new Project};
+        makeFactoryProject(1, *other);
+        other->bpm = 100;
+        other->master = 100;
+        for (Ground& g : other->grounds) g.bpm = kFollowBpm, g.swing = kFollowSwing;
+        for (Sound& o : other->sounds) o.mute = true;
+        defaultFx(other->fx);
+        memcpy((void*)p.pj.get(), other.get(), sizeof *other);
+    }
+    p.inst->watch();
+    p.run(5.0);
+    const double round = now();
+    p.key(Key::Ok);
+    p.run(5.0);
+    const double kept = now();
+    printf("%s: the lane %.1f dB, going round %.1f, kept %.1f\n", kWhat[what], lane, round, kept);
+    if (what == HearsAfterLast) ok(fabs(round - lane) < 1.0, "KEEP LAST of a lane goes round as loud as the lane");
+    ok(round > -60.0 && fabs(kept - round) < 1.0, "it is kept as loud as it went round");
+}
 
 int main() {
     turnedAtItsEnd();
@@ -511,10 +667,20 @@ int main() {
     if (engines::find(core::unit::Live)) theDot();   // its option on: play/take_bars_live_test
     mapsFull();
     onThreeLanes();
+    songWithoutLane();
     twoBars(100, 0);
     twoBars(127, -400, true);   // far down in the mix
     twoBars(100, 0, true, 0);   // SWING goes on moving it
     twoBars(100, 0, false, 30, true);   // a card on the table, which lifts
+    for (int what = 0; what < 4; ++what) whatIsHeard(what);
+    asLoud(0, 0, 100, 1, 1);
+    asLoud(-120, 30, 60, 1, 1);
+    asLoud(-120, 30, 60, 1, 0);
+    asLoud(-120, 30, 60, 1, 7);
+    asLoud(-120, 30, 60, 1, cap::kLanes);
+    asLoud(-300, 0, 100, 0, 1);
+    asLoud(0, 0, 100, 0, 0, true);
+    asLoud(-120, 30, 60, 0, 0, true);
     stopped();
     lineIn();
     printf("%d checks, %d failed\n", checks, fails);
