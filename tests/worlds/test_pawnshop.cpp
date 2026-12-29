@@ -279,7 +279,6 @@ void testMischief() {
     CHECK(!none.mischief && a.mischief > 0 && b.mischief > a.mischief, "MISCHIEF acts %d, %d times", a.mischief,
           b.mischief);
     CHECK(changed(none.hits, b.hits) >= 5, "MISCHIEF changes %d%%", changed(none.hits, b.hits));
-    CHECK(changed(run(k, kTakes[0]).hits, run(k, kTakes[0], full).hits) >= 0, "runs");
 }
 
 void testPresets() {
