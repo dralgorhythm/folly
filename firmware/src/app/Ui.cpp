@@ -526,7 +526,7 @@ void Ui::benchNow(gfx::LiveIn& live, const TransportView& tp) const {
         const AudioHold hold(engine_);
         bench_.hear(strip);
         if (ps.mode == Mode::Record && (recording().state == REC_IDLE || recording().state == REC_ARMED))
-            shelf_.hear(recSettings().source ? nullptr : strip, tp.playing);
+            shelf_.hear(recSettings().source == REC_FOLLY ? nullptr : strip, tp.playing);
         if (const int n = ring ? ring->count(ps.sel) : 0) gate = ring->at(ps.sel, n - 1).gate;
         if (ring && playsByItself(l)) trackOf(*ring, pj_, pattern(), ps.sel, false, track);
     }
@@ -555,7 +555,7 @@ void Ui::shelfNow(gfx::LiveIn& live) const {
     const RecStatus& r = recording();
     live.shelf = &shelf_;
     if (r.state == REC_IDLE || r.state == REC_ARMED) {
-        shelf_.read(recSettings().source ? nullptr : status_.strip());
+        shelf_.read(recSettings().source == REC_FOLLY ? nullptr : status_.strip());
         return;
     }
     const uint32_t span = r.state == REC_TAKING && recSettings().need > r.frames ? recSettings().need : r.frames;

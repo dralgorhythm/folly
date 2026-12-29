@@ -245,11 +245,12 @@ static void testOlderIsRefused() {
         ok(load(save(a), b) && !memcmp(a.mixMovers, b.mixMovers, sizeof a.mixMovers), "the mix's own movers are saved");
         a.mixMovers[2] = {};
     }
-    // the last byte of META: the mark on a song's steps. Only a lit step under a rhythm meant something else before it
+    // the last byte but one of META: the mark on a song's steps. Only a lit step under a rhythm meant something else
+    // before it
     const auto unmarked = [&] {
         std::vector<uint8_t> o = save(a);
         o[(size_t)findSection(o, kTagMeta) + 12 +
-          (size_t)(o[(size_t)findSection(o, kTagMeta) + 8] | o[(size_t)findSection(o, kTagMeta) + 9] << 8) - 1] = 0;
+          (size_t)(o[(size_t)findSection(o, kTagMeta) + 8] | o[(size_t)findSection(o, kTagMeta) + 9] << 8) - 2] = 0;
         restamp(o);
         return o;
     };
@@ -269,7 +270,7 @@ static void testOlderIsRefused() {
     ++later[(size_t)findSection(later, kTagMeta) + 12 +
             (size_t)(later[(size_t)findSection(later, kTagMeta) + 8] |
                      later[(size_t)findSection(later, kTagMeta) + 9] << 8) -
-            1];
+            2];
     restamp(later);
     ok(!load(later, b), "a mark from a later build, whose steps may mean another thing, is refused");
     memcpy((void*)&b, (const void*)&before, sizeof b);
@@ -1657,6 +1658,25 @@ static void testLaneOut() {
     ok(kitOpens(beforeLaneOut(kf)) && !memcmp(&was, &k, sizeof k), "and so does an older kit");
 }
 
+// Project::hears is the last of META: an older song ends a byte earlier
+static void testHears() {
+    makeTypical(a);
+    a.hears = cap::kLanes;
+    std::vector<uint8_t> f = save(a);
+    ok(load(f, b) && b.hears == cap::kLanes, "what Folly listens to is saved with the song");
+    const size_t meta = (size_t)findSection(f, kTagMeta);
+    const size_t len = (size_t)(f[meta + 8] | f[meta + 9] << 8);
+    std::vector<uint8_t> far = f;
+    ++far[meta + 12 + len - 1];
+    restamp(far);
+    ok(load(far, b) && !b.hears, "a lane there is not is LINE IN");
+    f.erase(f.begin() + (long)(meta + 12 + len - 1));
+    f[meta + 8] = (uint8_t)(len - 1);
+    f[meta + 9] = (uint8_t)((len - 1) >> 8);
+    restamp(f);
+    ok(load(f, b) && !b.hears, "an older song listens to LINE IN");
+}
+
 static void testFieldOrder() {
     std::vector<uint8_t> f;
     if (FILE* in = fopen(DBOY_STORAGE_FIXTURES "/every_field.nmpj", "rb")) {
@@ -1742,6 +1762,7 @@ int main() {
     testLaneFxGrown();
     testFieldOrder();
     testLaneOut();
+    testHears();
     testEveryByteIsSaved();
     testNoRoom();
     testPhrases();

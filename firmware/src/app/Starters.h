@@ -75,6 +75,7 @@ struct StarterDef {
     const char* cardKit;
     uint16_t bpm;
     uint8_t swing, rest, bars;
+    uint8_t hears;   // Project::hears
     uint16_t lane0;
     uint8_t nLanes;
     StarterWorld worlds[cap::kWorldSlots];

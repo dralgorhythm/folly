@@ -26,6 +26,7 @@ A Starter is the `brief` of its card in content/deck/cards.json (name, line, pla
                        while another plays is levelled by it
     world_a .. world_d a world's name or null; a = {preset, knobs, hear, seed, mischief, quantize, cycle} sets slot A,
                        b slot B ..
+    hears              optional: the lane LIVE listens to, counted from 1, in place of LINE IN
     kit, card_kit      the factory kit, by id; optional, a card kit (content/kits/card.json) by name, played when the
                        card has it. Both have the same roles in lane order
     bars               the Ground's length, 1..4 (a lane holds 64 steps)
@@ -596,6 +597,8 @@ def check(deck, kits, fw):
             errs.append("%s: swing is one of %s" % (tag, ", ".join(SWING)))
         if b.get("energy") not in REST:
             errs.append("%s: energy is one of %s" % (tag, ", ".join(REST)))
+        if b.get("hears", 1) not in range(1, len(b.get("lanes", [])) + 1):
+            errs.append("%s: hears is one of its lanes, counted from 1" % tag)
         if not isinstance(b.get("loud"), (int, float)) or not LOUD[0] <= b["loud"] <= LOUD[1]:
             errs.append("%s: loud is how loud it plays, %d..%d dB (starter_level_test and card_kits.py check say what it measures)" % ((tag,) + LOUD))
         poles = b.get("poles")
@@ -763,8 +766,8 @@ def table(deck, kits, fw):
                 changes.append("{%d, %s},   // %s part %d: %s" % ((int(i) - 1,) + lane_row(b, kit, int(i) - 1, ln or {}, notes, fw)[:1] + (c["key"], n + 2, "" if ln else "silent")))
             parts.append("{%s, %s, %d, %d},   // %s part %d" % (REST[part["energy"]], chords_row(part.get("progression", b["progression"]), owns), change0, len(changes) - change0, c["key"], n + 2))
         pr = b["progression"]
-        defs.append("    {%d, %s, %d, %d, %s, %d, %d, %s, %d, %d, %d, {%s}, %d, %d, %s, %d, %d, {%s}},   // %s %s, %s; %s %s %s; hand %s" % (
-            c["id"], cstr(c["name"].upper()), b["kit"], round(-4 * b["loud"]), cstr(b["card_kit"]) if b.get("card_kit") else "nullptr", b["bpm"], SWING[b["swing"]], REST[b["energy"]], bars, lane0, len(b["lanes"]), ", ".join(worlds),
+        defs.append("    {%d, %s, %d, %d, %s, %d, %d, %s, %d, %d, %d, %d, {%s}, %d, %d, %s, %d, %d, {%s}},   // %s %s, %s; %s %s %s; hand %s" % (
+            c["id"], cstr(c["name"].upper()), b["kit"], round(-4 * b["loud"]), cstr(b["card_kit"]) if b.get("card_kit") else "nullptr", b["bpm"], SWING[b["swing"]], REST[b["energy"]], bars, b.get("hears", 0), lane0, len(b["lanes"]), ", ".join(worlds),
             fw["notes"].index(b["key"]), fw["scales"].index(b["scale"]), chords_row(pr, owns), part0, len(parts) - part0,
             ", ".join(str(playable(deck)[k]) for k in b["hand"]),
             c["key"], c["name"], b["poles"], b["key"], b["scale"], " ".join(ch["chord"] if isinstance(ch, dict) else ch for ch in pr["chords"]), " ".join(b["hand"])))
@@ -844,6 +847,7 @@ def self_test(deck, kits, fw):
         "an effect value out of range": lambda d, k: kit_by_id(k, 1).__setitem__("fx", {"REVERB": {"DECAY": 31}}),
         "an unknown effect model": lambda d, k: kit_by_id(k, 1).__setitem__("fx", {"REVERB": {"MODEL": "CAVE"}}),
         "one slot": lambda d, k: kit_by_id(k, 1).__setitem__("fx", {"SLOTS": {"SLOT A": "CHORUS"}}),
+        "hears a lane it has not": lambda d, k: brief(d, "S01").__setitem__("hears", 11),
         "no such kit": lambda d, k: brief(d, "S01").__setitem__("kit", 99),
         "more lanes than sounds": lambda d, k: (brief(d, "S09").pop("card_kit"), kit_by_id(k, 9).__setitem__("starter_sounds", 2)),
         "a kit with an empty lane": lambda d, k: kit_by_id(k, 9)["sounds"].pop(),

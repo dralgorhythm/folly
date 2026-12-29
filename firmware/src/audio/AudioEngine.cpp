@@ -75,9 +75,10 @@ void AudioEngine::renderBlock(const uint32_t* rx) {
     if (line_->on()) line_->block(rx, I2S_BLOCK_SIZE);
     const BarNow now =
         renderer_ && (recorder_->inBars() || hearing_->on()) ? renderer_->barNow(I2S_BLOCK_SIZE) : BarNow{};
-    if (hearing_->on())
-        hearing_->block(*line_, renderer_ ? renderer_->heardLane() : nullptr, I2S_BLOCK_SIZE, now, kInputLate);
-    recorder_->block(*line_, left_, right_, I2S_BLOCK_SIZE, now);
+    const float* const lane = renderer_ ? renderer_->heardLane() : nullptr;
+    if (hearing_->on()) hearing_->block(*line_, lane, I2S_BLOCK_SIZE, now, kInputLate);
+    recorder_->block(*line_, left_, right_, I2S_BLOCK_SIZE, now, lane);
+    if (renderer_) renderer_->laneGoesOut(recorder_->lanePlaysOn());
 }
 
 void AudioEngine::toCodec(uint32_t* out) const {

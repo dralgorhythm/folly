@@ -139,12 +139,12 @@ void lineIn() {
     p.run(0.5);
     const int beat = p.sv.recorder.playing();
     ok(beat > 0, "and it goes round over the song");
-    p.ui->turn(0, 1);
+    p.ui->turn(0, 20);
     p.run(0.05);
     ok(p.ui->recSettings().source == 1 && p.sv.recorder.playing() > 0 &&
            loud(&p.out[p.out.size() - 1000], 1000) > -60.0,
        "still over it, with HEARS turned for the next");
-    p.ui->turn(0, -1);
+    p.ui->turn(0, -20);
     p.ui->turn(7, 3);
     p.run(0.05);
     p.key(Key::Clear);

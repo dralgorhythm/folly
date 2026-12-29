@@ -148,6 +148,51 @@ int main() {
         back = back && !memcmp(&p.pj->sounds[to[k]], &before->sounds[to[k]], sizeof(Sound)) &&
             !memcmp(&p.pj->grounds[0].lanes[to[k]], &before->grounds[0].lanes[to[k]], sizeof(LaneHead));
     ok(back, "one UNDO brings the three lanes back");
+
+    // HEARS: a lane in place of the line input, stored with the song. Its take sounds in its place, and mutes it.
+    p.key(Key::Stop);
+    g.plays = "................";
+    constexpr int kHeard = 3;
+    p.ui->turn(0, -200);
+    ok(!p.pj->hears && p.ui->recSettings().source == REC_LINE, "HEARS begins at LINE IN");
+    p.pj->sounds[0].engine = core::unit::Live;
+    p.ui->turn(0, 1);
+    ok(p.pj->hears == 2, "a lane that is LIVE is passed over: " + std::to_string(p.pj->hears));
+    p.pj->sounds[0].engine = before->sounds[0].engine;
+    p.ui->turn(0, 2);
+    ok(p.pj->hears == kHeard + 1, "HEARS is lane 4: " + std::to_string(p.pj->hears));
+    p.run(2.0);
+    p.ui->turn(0, 200);
+    ok(p.ui->recSettings().source == REC_FOLLY && p.pj->hears == kHeard + 1, "FOLLY leaves the song's own as it was");
+    p.ui->turn(0, -1);
+    p.ui->turn(0, -6);
+    ok(p.pj->hears == kHeard + 1 && p.ui->recSettings().source == REC_LANE, "and back to the lane");
+    makeSound(p.pj->sounds[kHeard], core::unit::Drum, engines::paramsOf);
+    p.pj->sounds[kHeard].mute = 0;
+    Ground& gr = p.pj->grounds[p.tp->pat];
+    for (int s = 0; s < 16; s += 4) setStepOn(stepAt(gr, kHeard, s), true), stepAt(gr, kHeard, s).vel = 120;
+    p.key(Key::Play);
+    g.bars(0.5);
+    ok(p.ui->recLevel() > 0.02f, "the lane is heard: " + std::to_string(p.ui->recLevel()));
+    const auto loudest = [&](double n) {
+        const size_t from = p.out.size();
+        g.bars(n);
+        float most = 0.0f;
+        for (size_t i = from; i < p.out.size(); ++i) most = fmaxf(most, fabsf(p.out[i]));
+        return most;
+    };
+    p.key(Key::Rec);
+    g.bars(3.6);
+    ok(p.ui->recording().state == REC_DONE && p.ui->recording().bars == 2, "two bars of the lane were taken");
+    int16_t top = 0;
+    for (uint32_t i = 0; i < p.ui->recording().frames; ++i)
+        top = std::max<int16_t>(top, (int16_t)abs(p.ui->recording().data[i]));
+    const float both = loudest(2);
+    ok(both < 1.01f * (float)top / 32767.0f,
+       "the take sounds alone: " + std::to_string(both) + " of " + std::to_string((float)top / 32767.0f));
+    p.key(Key::Ok);
+    ok(p.pj->sounds[kHeard].mute && p.pj->sounds[p.ui->sel()].engine == core::unit::Sampler,
+       "the lane it is of is muted, the lane in hand plays it");
     printf("rec_page: %d checks, %d failed; %ld pictures, at most %.1f %% of the screen changed in one\n", checks,
            fails, g.frames, 100.0 * g.most / (gfx::kWidth * gfx::kHeight));
     return fails ? 1 : 0;

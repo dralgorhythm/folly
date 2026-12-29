@@ -41,7 +41,7 @@ void says(Text& t, const Ui& ui, const UiFrameState& f, bool loud) {
         } else if (r.bars) barsOf(t.add("THE LAST "), r.bars);
         else t.add("WHAT YOU PLAYED LAST");
     } else if (r.state == REC_DONE) t.add("TAKE DONE: ").fixed((double)r.frames / r.rate, 1).add(" s");
-    else if (loud) t.add(s.source ? "TOO LOUD" : "TOO LOUD: GAIN DOWN");
+    else if (loud) t.add(s.source != REC_LINE ? "TOO LOUD" : "TOO LOUD: GAIN DOWN");
     else if (r.state == REC_ARMED && !r.bars) t.add("WAITING FOR SOUND");
     else if (r.state == REC_ARMED && !f.tp.playing) t.add("PLAY STARTS IT");
     else if (r.state == REC_ARMED) {
@@ -55,7 +55,11 @@ void says(Text& t, const Ui& ui, const UiFrameState& f, bool loud) {
         const uint32_t left = r.capacity > r.frames ? (r.capacity - r.frames) / r.rate : 99;
         if (left < 10) t.num((int)left).add(" s LEFT");
         else t.add("RECORDING ").fixed((double)r.frames / r.rate, 1).add(" s");
-    } else if (!s.source && !f.heard.shelf->count() && !f.heard.bench->heard()) t.add("NOTHING COMES IN YET");
+    } else if (s.source == REC_LANE && ui.recHearsNone())
+        t.add("LANE ").num(ui.project().hears).add(" IS LIVE: TURN HEARS");
+    else if (s.source == REC_LANE && !ui.laneHeard(ui.project().hears - 1))
+        t.add("LANE ").num(ui.project().hears).add(" IS MUTED");
+    else if (s.source != REC_FOLLY && !f.heard.shelf->count() && !f.heard.bench->heard()) t.add("NOTHING COMES IN YET");
 }
 
 void keysOf(Text& t, const Ui& ui, const UiFrameState& f) {
@@ -101,7 +105,10 @@ void drawOven(Canvas& cv, const Ui& ui, const UiFrameState& f) {
 
     constexpr uint32_t kFollys = 0xb0a0f0;
     fire(cv,
-         {toLevel(db), scenes::unit((peak - 0.8f) * 5.0f), s.source ? kFollys : 0,
+         {toLevel(db), scenes::unit((peak - 0.8f) * 5.0f),
+          s.source == REC_LANE ? kPartHex[ui.project().hears - 1]
+              : s.source       ? kFollys
+                               : 0,
           s.source             ? 0
               : s.channel == 1 ? -1
               : s.channel == 2 ? 1
