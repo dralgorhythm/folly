@@ -2,11 +2,13 @@
    each I2C. The driver carries the code of every clock the chip has in the same functions; told here what it is asked, the compiler leaves the rest out,
    4 KB of flash, and the files stay as ST wrote them. Asked for anything else it fails, and Error_Handler() stops the start. */
 #include "stm32h7xx_hal.h"
+#include "main.h"
 
 #define ST static inline __attribute__((always_inline))
 ST HAL_StatusTypeDef st_OscConfig(const RCC_OscInitTypeDef*);
 ST HAL_StatusTypeDef st_ClockConfig(const RCC_ClkInitTypeDef*, uint32_t);
 ST HAL_StatusTypeDef st_PeriphCLKConfig(RCC_PeriphCLKInitTypeDef*);
+ST uint32_t st_GetPeriphCLKFreq(uint64_t);
 ST HAL_StatusTypeDef RCCEx_PLL2_Config(const RCC_PLL2InitTypeDef*, uint32_t);
 ST HAL_StatusTypeDef RCCEx_PLL3_Config(const RCC_PLL3InitTypeDef*, uint32_t);
 #undef __weak
@@ -62,10 +64,11 @@ HAL_StatusTypeDef HAL_RCCEx_PeriphCLKConfig(RCC_PeriphCLKInitTypeDef* p) {
     return HAL_ERROR;
 }
 
-/* the codec's, for its divider: the only one asked for */
+/* The two that ST's I2S and SD drivers ask for, answered by ST's own code. A 0 would only turn the card off, so any other question stops at once;
+   tools/boot_check.py asks each one that a driver we build holds. */
 uint32_t HAL_RCCEx_GetPeriphCLKFreq(uint64_t which) {
-    PLL3_ClocksTypeDef pll3;
-    if (which != RCC_PERIPHCLK_SPI123 || __HAL_RCC_GET_SPI123_SOURCE() != RCC_SPI123CLKSOURCE_PLL3 || !(RCC->CR & RCC_CR_PLL3RDY)) return 0;
-    HAL_RCCEx_GetPLL3ClockFreq(&pll3);
-    return pll3.PLL3_P_Frequency;
+    if (which == RCC_PERIPHCLK_SPI123) return st_GetPeriphCLKFreq(RCC_PERIPHCLK_SPI123);
+    if (which == RCC_PERIPHCLK_SDMMC) return st_GetPeriphCLKFreq(RCC_PERIPHCLK_SDMMC);
+    Error_Handler();
+    return 0;
 }

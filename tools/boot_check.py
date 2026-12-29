@@ -7,11 +7,15 @@
 Exit 1 when:
     an interrupt is still on at the end of System_Initialize without a handler of its own. The stock bootloader hands
     over with some on, and one that fires would hang the board in Default_Handler. All start on, so any bootloader's
-    leftovers are covered a halt leaves sound in the audio transfer, which goes round by itself: the board would buzz
-    until the power goes
+    leftovers are covered
+    a halt leaves sound in the audio transfer, which goes round by itself: the board would buzz until the power goes
+    a driver gets a wrong clock, or a card that answers does not start or gives no block (tools/boot_hardware.py)
+--print also names the drivers' functions that nothing here ran: those only the board proves.
 NVIC, RCC and PWR are modelled as far as the start-up waits on them; every other register is plain memory.
 """
 import importlib.util, os, struct, subprocess, sys
+
+import boot_hardware
 
 IMAGE = 0x08020000          # where the bootloader starts us (firmware/platform's linker script)
 END = "Sdram_Initialize"  # main's call after System_Initialize
@@ -40,7 +44,7 @@ def double_constant(first, second):
 
 def boot(elf):
     """(reached the end?, the pc it stopped at, [(irq, handler's address)] still on, {address: name}, Default_Handler,
-    [halts that leave sound])"""
+    [halts that leave sound], [what is wrong with the hardware's start], [drivers' functions that never ran])"""
     import unicorn as u
     from unicorn import arm_const as r
     names, sizes = {}, {}
@@ -110,6 +114,8 @@ def boot(elf):
     get_tick = names["HAL_GetTick"] & ~1
     mu.hook_add(u.UC_HOOK_INSN_INVALID, no_such)
     mu.hook_add(u.UC_HOOK_CODE, tick, begin=get_tick, end=get_tick + 1)
+    ran = set()
+    mu.hook_add(u.UC_HOOK_BLOCK, lambda _uc, at, *_: ran.add(at))
     end = names[END] & ~1
     mu.reg_write(r.UC_ARM_REG_SP, read(IMAGE))
     try:
@@ -117,6 +123,7 @@ def boot(elf):
     except u.UcError as e:
         print(f"the emulated core stopped: {e}")
     pc = mu.reg_read(r.UC_ARM_REG_PC)
+    wrong, untried = boot_hardware.check(elf, names, [(at, mu.mem_read(at, size)) for at, size in MEMORY], ran) if pc == end else ([], [])
     loud = []
     # DmaBuffers: rx, then tx
     out = names.get("dmaBuffers", 0) + sizes.get("dmaBuffers", 0) // 2, sizes.get("dmaBuffers", 0) // 2
@@ -129,7 +136,7 @@ def boot(elf):
             pass
         if any(mu.mem_read(*out)):
             loud.append(name)
-    return pc == end, pc, [(n, read(IMAGE + 4 * (16 + n)) & ~1) for n in sorted(on)], {v & ~1: k for k, v in names.items()}, names["Default_Handler"] & ~1, loud
+    return pc == end, pc, [(n, read(IMAGE + 4 * (16 + n)) & ~1) for n in sorted(on)], {v & ~1: k for k, v in names.items()}, names["Default_Handler"] & ~1, loud, wrong, untried
 
 
 def main(argv):
@@ -140,13 +147,14 @@ def main(argv):
         ci = "GITHUB_ACTIONS" in os.environ  # a container may not reach pip; CI has the last word
         print("FAIL unicorn is not installed" if ci else "start-up: NOT CHECKED here, unicorn is not installed (CI's ARM job checks it)")
         return int(ci)
-    done, pc, on, names, dead, loud = boot(args[0])
+    done, pc, on, names, dead, loud, wrong, untried = boot(args[0])
     if not done:
         print(f"FAIL the start-up never reached {END}: it stopped at {pc:#x}. If it waits on a register this check doesn't model, add it to clocks() in tools/boot_check.py")
         return 1
     if "--print" in argv:
         for n, at in on:
             print(f"  interrupt {n}: {names.get(at, hex(at))}")
+        print("  only the board runs: " + " ".join(untried))
     bad = [n for n, at in on if at == dead]
     if bad:
         print(f"FAIL interrupt{'s' if len(bad) > 1 else ''} {', '.join(map(str, bad))} on after start-up with no handler: the first one to fire hangs the board "
@@ -155,7 +163,11 @@ def main(argv):
     if loud:
         print(f"FAIL {', '.join(loud)} stops the board with sound left in the audio transfer: it repeats as a buzz (call crashSilence, board/CrashGuard.cpp)")
         return 1
-    print(f"start-up: {len(on)} interrupts on, each with its handler, from a bootloader that left all {IRQS} on; {len(HALTS)} ways to halt, all silent")
+    if wrong:
+        print("\n".join("FAIL " + line for line in wrong))
+        return 1
+    print(f"start-up: {len(on)} interrupts on, each with its handler, from a bootloader that left all {IRQS} on; {len(HALTS)} ways to halt, all silent; the drivers' clocks are right, "
+          f"an emulated card starts and gives a block; {len(untried)} functions of the drivers only the board runs (--print names them)")
     return 0
 
 
