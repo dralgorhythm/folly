@@ -67,9 +67,7 @@ struct Search {
 };
 static Search gSearch;
 
-void slicerInit() {
-    gOnset = static_cast<float*>(sideroom());
-}
+void slicerInit() { gOnset = static_cast<float*>(sideroom()); }
 
 // Per hop, on a log scale: how much the wave moves (favours the top end) and how loud its low end is. The larger rise
 // counts.
