@@ -872,7 +872,7 @@ constexpr Part kOpens[] = {
     {"THEN A SAVE", 30, play, [](Panel& p, int n) { saveInto(p, n, 0); }, 1000},
 };
 // What 1.1 adds, over songs that are full without it. The two LIVE lanes are the last two (LoadScenes.h).
-constexpr int kLiveLane = app::kSounds - 2, kWhenKnob = 1, kBarsKnob = 7, kVaryKnob = 7;
+constexpr int kLiveLane = app::kSounds - 2, kWhenKnob = 1, kMakesKnob = 2, kBarsKnob = 7, kVaryKnob = 7;
 void movedSong(Panel& p) {
     song(p, "LAYAWAY");
     constexpr int8_t kMoves[] = {0, 3, -2, 7, -7, 4};
@@ -929,7 +929,25 @@ void recPage(Panel& p) {
     p.ui.turn(kBarsKnob, 2);
 }
 void allKnobs(Panel& p, int n) { p.ui.turn(4 + (n / kSweep) % 4, (n / kSweep) % 8 < 4 ? 1 : -1); }
-void recKnobs(Panel& p, int n) { p.ui.turn(3, (n / 20) % 2 ? -1 : 1); }   // THRESHOLD
+void recKnobs(Panel& p, int n) { p.ui.turn(kMakesKnob, n % 2 ? -1 : 1); }
+// a take kept while the song plays: four bars go to three lanes, the most a lane has steps for; eight stay on one
+constexpr int kTakeSecs = 38, kTaken = 24;
+template <int Bars>
+void recTake(Panel& p) {
+    hearFirstLane(p);
+    if (Bars == 3) p.pj.hears = 7;   // a lane with several sounds: a kick alone stays on one lane
+    laneTap(p.ui, 3);
+    tap(p.ui, app::Key::Lane);
+    shiftTap(p.ui, app::Key::Rec);
+    p.ui.turn(kMakesKnob, 1);
+    p.ui.turn(kBarsKnob, -8);
+    p.ui.turn(kBarsKnob, Bars);
+}
+void keepTake(Panel& p, int n) {
+    if (p.ui.mode() != app::Mode::Record) return;   // a build with no recorder
+    if (n == 1) tap(p.ui, app::Key::Rec);
+    if (n == kTaken) tap(p.ui, app::Key::Ok);
+}
 constexpr Part kNewest[] = {
     {"LAYAWAY", kSongSecs, [](Panel& p) { song(p, "LAYAWAY"); }, fillHalf, 1000},
     {"RUSH HOUR", kSongSecs, [](Panel& p) { song(p, "RUSH HOUR"); }, fillHalf, 1000},
@@ -939,7 +957,9 @@ constexpr Part kNewest[] = {
     {"LIVE'S PAGE", 15, livePage},
     {"LIVE'S PAGE, KNOBS", 20, play, allKnobs, 30},
     {"REC, 2 BARS", 15, recPage},
-    {"REC, KNOB", 15, play, recKnobs, 50},
+    {"REC, KNOB", 15, play, recKnobs, 500},
+    {"REC, 4 BARS TO 3 LANES", kTakeSecs, recTake<3>, keepTake, 1000},   // app::kRecBars
+    {"REC, 8 BARS", kTakeSecs, recTake<4>, keepTake, 1000},
     {"MOVE, A SONG", 40, movedSong},
     {"VARY", kVarySecs, varyOpen, vary, kVaryMs},
     {"CHOKE, TWO GROUPS", 15, choked},

@@ -277,7 +277,9 @@ int main() {
             check(p.lanesOn == kLanes, p.name + ": every lane on");
             check((p.live >= 2) == (has("LIVE") || has("REC") || p.live > 0), p.name + ": LIVE where it says so");
             if (has("LIVE'S PAGE")) check(p.place == Place::Excite, p.name + ": LIVE's own page");
-            if (has("REC")) check(p.heard == 1, p.name + ": lane 1 is heard");   // no recorder in this rig
+            if (has("REC"))
+                check(p.heard == (has("3 LANES") ? 7 : 1),
+                      p.name + ": the lane it says is heard");   // no recorder in this rig
             if (has("REC, 2")) check(p.toast.find("REC") != std::string::npos, "REC was asked for");
             if (has("MOVE")) check(p.asSong, "the song plays from its parts");
             if (has("VARY")) check(p.varied, "VARY turned the sound");
