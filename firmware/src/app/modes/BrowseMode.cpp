@@ -1,6 +1,7 @@
 #include "core/capacity/Kits.h"
 #include "core/Cold.h"
 #include "core/Crc32.h"
+#include "core/Random.h"
 #include "app/modes/BrowseMode.h"
 
 #include <cstring>
@@ -15,6 +16,7 @@
 #include "app/modes/SaveMode.h"
 #include "app/modes/SoundMode.h"
 #include "app/modes/Views.h"
+#include "app/Vary.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
 #include "audio/Sounds.h"
@@ -520,6 +522,11 @@ DBOY_COLD void BrowseMode::rest() {
 
 void BrowseMode::fix() {
     choosing();
+    if ((vary_ || varyOn_) && (p_.ps.mode != Mode::Browse || kits_ || alts_ || lane_ != p_.curSound())) {
+        if (variesOwn()) p_.say(Toast::VaryNotKept);
+        varyOver();
+    }
+    if (varyWaits_ && p_.previewPending_ < 0 && (int32_t)(p_.clock().nowMs() - varyAt_) >= 0) hearVaried();
     if (p_.ps.mode == Mode::Browse && lane_ != p_.curSound()) {
         lane_ = (int8_t)p_.curSound();
         const int was = heard(0), on = p_.trying_;
@@ -550,6 +557,7 @@ void BrowseMode::open(bool kits) {
         setBank(-2);
         return;
     }
+    varyOver();
     lane_ = (int8_t)p_.curSound();
     smp_ = p_.isSamplerPart(p_.curSound());
     cat_ = 0;
@@ -612,6 +620,7 @@ void BrowseMode::preview() {
         if (const ToastMsg why = p_.browser().auditionSoon(it)) p_.say(why);
         return;
     }
+    varyOver();
     // once the knob settles the lane plays it, in the song too; the project changes only on OK (Ui::tick)
     p_.previewPending_ = it;
     p_.previewAt_ = p_.clock().nowMs() + SampleBrowser::kPreviewDelayMs;
@@ -619,13 +628,14 @@ void BrowseMode::preview() {
 
 // `other`: of another engine than the lane's. False: it can't be read, and nothing has changed. noinline: a Sound and
 // the effects must not lie on the stack under what load calls (tools/stack_check.py).
-__attribute__((noinline)) static bool presetToLane(Panel& p, int it, int pi, bool other) {
+__attribute__((noinline)) static bool presetToLane(Panel& p, int it, int pi, bool other, int varied, uint32_t seed) {
     Project& pj = p.project();
     Sound& so = pj.sounds[pi];
     Sound ns;
     FxSettings nf;
     // outside the hold: the audio is held only for the copy
     if (!presetSound(pj, pi, it, ns, nf)) return false;
+    vary(ns.engine, ns.params, varied, seed);
     bool swaps = false;   // an amp goes or comes: the steps' locks of that slot go along, in every Ground
     for (int k = 0; k < cap::kLaneFx; ++k) swaps = swaps || so.slots.rec[k].effect != ns.slots.rec[k].effect;
     Str<40> lab;
@@ -643,6 +653,66 @@ __attribute__((noinline)) static bool presetToLane(Panel& p, int it, int pi, boo
     return true;
 }
 
+void BrowseMode::varyTurn(int to) {
+    if (to == vary_) return;
+    if (!vary_) {
+        varyOf_ = (int16_t)(p_.previewPending_ >= 0 ? p_.previewPending_ : p_.trying_ == p_.curSound() ? heard(0) : -1);
+        varySeed_ = core::mix32(varySeed_ + p_.clock().nowMs());
+    }
+    const uint32_t now = p_.clock().nowMs();
+    // while it plays the sound follows the hand; stopped, its three notes wait until the hand rests
+    if (!varyWaits_ || !p_.transport().playing) varyAt_ = now + SampleBrowser::kPreviewDelayMs;
+    vary_ = (uint8_t)to;
+    varyWaits_ = true;
+    p_.dirty();
+}
+
+DBOY_COLD void BrowseMode::varySound(Sound& so, FxSettings& fx) const {
+    const Project& pj = p_.project();
+    if (varyOf_ < 0 || !presetSound(pj, p_.curSound(), varyOf_, so, fx)) {
+        so = pj.sounds[p_.curSound()];
+        fx = pj.fx;
+    }
+    vary(so.engine, so.params, vary_, varySeed_);
+}
+
+DBOY_COLD void BrowseMode::hearVaried() {
+    varyWaits_ = false;
+    if (!vary_ && varyOf_ < 0) {
+        varyOver();
+        return;
+    }
+    if (varyOf_ >= 0 && !presetLoad(varyOf_)) return;
+    Sound so;
+    FxSettings fx;
+    varySound(so, fx);
+    p_.previewer().trySound(p_.curSound(), so, fx);
+    varyOn_ = varyOf_ < 0;
+    p_.dirty();
+}
+
+void BrowseMode::keepVaried() {
+    const int pi = p_.curSound();
+    Str<40> lab;
+    lab.add("VARY LANE ").num(pi + 1);
+    p_.undoing().name(lab.c_str());
+    {
+        const AudioHold hold(p_.engine());
+        laneSoundGoes(p_.transport(), pi);
+        Sound& so = p_.project().sounds[pi];
+        vary(so.engine, so.params, vary_, varySeed_);
+    }
+    varyOver();
+    p_.say(Toast::VaryKept, pi + 1);
+}
+
+// Without a word to the player. A preset's trial goes on as Ui::tick has it.
+void BrowseMode::varyOver() {
+    if (varyOn_) p_.previewer().previewOver();
+    vary_ = 0;
+    varyWaits_ = varyOn_ = false;
+}
+
 void BrowseMode::load() {
     const int it = item(idx_);
     if (it < 0) {
@@ -653,6 +723,10 @@ void BrowseMode::load() {
     }
     if (p_.transport().songKit.on) {
         p_.say(Toast::SongHasKit);
+        return;
+    }
+    if (variesOwn()) {
+        keepVaried();
         return;
     }
     Project& pj = p_.project();
@@ -670,10 +744,11 @@ void BrowseMode::load() {
         }
         const Sound& so = pj.sounds[pi];
         const bool other = presetEngine(it) != so.engine;
-        if (!presetToLane(p_, it, pi, other)) {
+        if (!presetToLane(p_, it, pi, other, vary_, varySeed_)) {
             p_.say(Toast::PresetUnreadable);
             return;
         }
+        varyOver();
         const bool trimmed = presetVoices(it) > 0 && fitVoicesToBudget(pj, pi) < presetVoices(it);
         p_.undoing().beside.loaded[pi] = (int16_t)it;
         p_.engine().wavesChanged();   // loads a bank it plays now, not at the next sweep
@@ -713,7 +788,7 @@ void BrowseMode::bindings(Bind b[8]) const {
     setBind(b, 4, Scroll);
     setBind(b, 5, Scroll3);
     setBind(b, 6, sounds() ? Bright : BrowseOk);
-    setBind(b, 7, sounds() ? Length : kits_ || alts_ ? BrowsePreview : LaneRole);
+    setBind(b, 7, sounds() ? (p_.ps.knobKey ? Vary : Length) : kits_ || alts_ ? BrowsePreview : LaneRole);
 }
 
 bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
@@ -840,6 +915,10 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
             c.value.add("LOADS IT");
             c.ro = true;
             return true;
+        case Vary:
+            c.label.add("VARY");
+            c.value.num(vary_ * 100 / kVaryFull).ch('%');
+            return true;
         case LaneRole:
             c.label.add("LANE ROLE");
             c.value.add(roleDesc(p_.sound().role).name);
@@ -925,6 +1004,7 @@ bool BrowseMode::apply(const Bind& bd, int d) {
             p_.giveRole(p_.curSound(), to < 0 ? 0 : (uint8_t)soundRoleAt(to));
             return true;
         }
+        case Vary: varyTurn(clampi(vary_ + d, 0, kVaryFull)); return true;
         case Bright:
         case Length: {
             field();
@@ -973,6 +1053,11 @@ bool BrowseMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
             value = idx_;
             lo = 0;
             hi = count() > 0 ? count() - 1 : 0;
+            return true;
+        case Vary:
+            value = vary_;
+            lo = 0;
+            hi = kVaryFull;
             return true;
         case Bright:
         case Length: {

@@ -60,6 +60,8 @@ class HostServices : public app::Services {
     };
     std::vector<Preview> previews;
     int previewsOver = 0;
+    int tries = 0;
+    app::Sound tried{};
     float load = 0.0f;
     int level = 0;
     int active[app::kSounds] = {};
@@ -242,6 +244,10 @@ class HostServices : public app::Services {
     void previewPreset(int part, int preset) override {
         const HeapOpen own;
         previews.push_back({part, preset});
+    }
+    void trySound(int, const app::Sound& so, const app::FxSettings&) override {
+        ++tries;
+        tried = so;
     }
     void previewOver() override { ++previewsOver; }
     bool slotInfo(int slot, app::SlotInfo& out) override {
