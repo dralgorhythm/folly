@@ -2066,12 +2066,34 @@ void Instrument::endLaneNote(int part, int k, int gen) {
     n.voice = -1;
 }
 
-void Instrument::setStrip(const Strip* strip, int late) {
+static bool playsStrip(uint16_t engine) {
+    const engines::EngineDesc* const d = engines::find(engine);
+    return d && d->flags & engines::kReadsStrip;
+}
+
+DBOY_COLD void Instrument::setStrip(const Strip* strip, int late) {
     strip_ = strip;
     late_ = late;
     lanes_->setStrip(strip);
-    for (uint32_t& gen : laneGen_) ++gen;   // a patch keeps the pointer
+    for (int p = 0; p < kSounds; ++p) {
+        if (!playsStrip(sound(p).engine)) continue;
+        ++laneGen_[p];   // a patch keeps the pointer
+        if (!strip) lanes_->keepOpen(p, false, 0);
+    }
     syncAll_ = true;
+    if (!strip) seq_->listening(0, 0);
+}
+
+DBOY_COLD bool Instrument::listens() const {
+    for (int p = 0; p < kSounds; ++p)
+        if (playsStrip(pj_->sounds[p].engine)) return !rendering_;
+    return false;
+}
+
+DBOY_COLD void Instrument::tapLane(int lane, int frames) {
+    tapped_ = lane < kSounds && !playsStrip(type_[lane]);   // or it would go round
+    if (!tapped_) return;
+    for (int i = 0; i < frames; ++i) tap_[i] = 0.5f * (outL_[lane][i] + outR_[lane][i]);
 }
 
 // While nobody feeds the strip its end stands, and the lanes that read it go on past it into silence.
@@ -2108,11 +2130,12 @@ DBOY_COLD void Instrument::tellFound(uint32_t lanes) {
     const Strip::Mark& m = strip_->mark(0);
     toldAt_ = m.at;
     const int vel = (int)(127.0f * sqrtf(m.loud) + 0.5f);
-    seq_->found((double)(seq_->sampleClock() - blockFrames_) - (double)(int32_t)(stripAt_ - m.at) - late_,
+    seq_->found((double)(seq_->sampleClock() - blockFrames_) - (double)(int32_t)(stripAt_ - m.at) -
+                    (heardLane_ < 0 ? late_ : 0),
                 vel < 1         ? 1
                     : vel > 127 ? 127
                                 : vel,
-                m.number, m.band - Strip::Low);
+                m.number, m.band - Strip::Low, heardLane_);
 }
 
 void Instrument::renderLanes(int from, int to) {
@@ -2322,7 +2345,8 @@ void Instrument::render(float* left, float* right, int frames) {
     leaving_ = seq_->soundsLanded() ? enginesGoing() : 0u;
     if (trialStep_ == kTrialAsked) keepTrial();
     // only there has a lane its own buffer
-    if ((meters || looked || leaving_) && !fxHoldReq_) useFx = true;
+    const int heard = heardLane_;
+    if ((meters || looked || leaving_ || heard >= 0) && !fxHoldReq_) useFx = true;
     if (useFx != useFx_)   // the fader moves into the section or out of it: its glide goes on from the same level
         for (int p = 0; p < kSounds; ++p) {
             const float g = samplerFader(p);
@@ -2409,6 +2433,8 @@ void Instrument::render(float* left, float* right, int frames) {
     const uint32_t cSmp = cyclesFn_ ? cyclesFn_() : 0;
     if (leaving_) keepLast(frames);
     renderSamplers(frames);
+    tapped_ = false;
+    if (heard >= 0 && useFx) tapLane(heard, frames);
     if (cyclesFn_) sec_.sampler += (uint32_t)(cyclesFn_() - cSmp);
     const uint32_t cFx = cyclesFn_ ? cyclesFn_() : 0;
     if (useFx) {
