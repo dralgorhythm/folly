@@ -129,7 +129,7 @@ void sliceOfCake(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         }
     // of NOW it goes just behind the bag
     const float most = (float)slice.to - 2.0f, col = when == lv::NOW ? at * kEach - 27.0f : fminf(at * kEach, most);
-    knife(cv, col, {slice.up, nearest(s.deep - s.tune), back, lane});
+    knife(cv, col, {slice.up, slice.over((int)col + (back ? -Knife::kCols : Knife::kCols)), nearest(s.deep - s.tune), back, lane});
     if (in.cast) {
         bag(cv, *in.cast, b, h.stepMs, {});
         people(cv, *in.cast, b, h.stepMs, in.moves);

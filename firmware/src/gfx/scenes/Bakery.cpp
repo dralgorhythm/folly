@@ -189,7 +189,7 @@ void knife(Canvas& cv, float col, const Knife& k) {
     static constexpr uint8_t kWide[] = {1, 2, 3, 4, 5, 6, 6, 7, 7, 8};
     constexpr int kBlade = 19, kHandle = 11, kMost = kWide[sizeof kWide - 1];
     constexpr uint32_t kSteel = 0xb4bccc, kBack = 0x7c849c, kEdge = 0xf8fcff;
-    const int x = nearest(colX(col)), cake = 88 - k.up, point = cake + k.deep, heel = point - kBlade;
+    const int x = nearest(colX(col)), cake = 88 - k.up, side = 88 - k.beside, point = cake + k.deep, heel = point - kBlade;
     // from its back toward its edge, which goes first
     const auto box = [&](int from, int to, int y0, int y1, uint32_t c) {
         if (y1 > y0) cv.fill(k.back ? x - to * kPx : x + from * kPx, y0 * kPx, (to - from) * kPx, (y1 - y0) * kPx, c);
@@ -198,11 +198,11 @@ void knife(Canvas& cv, float col, const Knife& k) {
         const int i = point - 1 - y;
         return i < (int)sizeof kWide ? (int)kWide[i] : kMost;
     };
-    const int shown = point < cake ? point : cake;
+    const int shown = point < side ? point : side;
     if (k.deep > 0) box(-1, 0, cake, 117 - k.up, kDark), box(0, 1, cake, 117 - k.up, k.c);
     box(-1, kMost + 1, heel - 1, heel, kDark);
     for (int y = heel; y < shown; ++y) box(-1, wide(y) + 1, y, y + 1, kDark);
-    if (point < cake) box(-1, 2, point, point + 1, kDark);
+    if (point < side) box(-1, 2, point, point + 1, kDark);
     for (int y = heel; y < shown; ++y) {
         const int w = wide(y);
         box(0, w, y, y + 1, kSteel);

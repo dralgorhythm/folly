@@ -34,7 +34,9 @@ void lifted(Canvas& cv, const Backdrop& room, const Slice& s, uint32_t lane);
 void icing(Canvas& cv, const Backdrop* cast, const Bench& bench, float stepMs, const Slice& s);
 // Where a lane, or a take, plays from: a knife whose point is there, its edge first
 struct Knife {
-    int up = 0;   // art pixels the slice under it stands up
+    static constexpr int kCols = 12;   // its blade is as wide
+    int up = 0;   // art pixels the cake under its point stands up
+    int beside = 0;   // that the cake does where its blade is
     int deep = 0;   // that its point is in the cake; below 0: over it
     bool back = false;
     uint32_t c = 0;   // its handle's

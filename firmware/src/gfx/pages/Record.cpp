@@ -140,7 +140,7 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
     icing(cv, cast, *h.bench, h.stepMs, {});
     if (!s.need && (s.autoCapture || s.stop) && r.state != REC_DONE)
         threshold(cv, Icing::level(powf(10.0f, (float)s.thresholdDb * 0.05f)));
-    if (h.bench->replays()) knife(cv, h.bench->step() * (float)Icing::kStep, {0, 6, false, lane});
+    if (h.bench->replays()) knife(cv, h.bench->step() * (float)Icing::kStep, {0, 0, 6, false, lane});
     if (cast) {
         const uint32_t from = s.source == REC_LANE ? kPartHex[ui.project().hears - 1] : s.source ? kFollys : 0;
         const int side = s.source ? 0 : ui.project().lineSide == 1 ? -1 : ui.project().lineSide == 2 ? 1 : 0;
