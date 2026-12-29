@@ -219,10 +219,10 @@ struct EnginePreset {
             bright, length \
         } \
     }
-#define COMES_IN(i, trim) \
+#define COMES_IN(i, trim, bright, length) \
     { \
         core::unit::Live, Role::Perc, 0, &engines::live::kPresets[i].name, engines::live::kPresets[i].v, trim, { \
-            128, 128 \
+            bright, length \
         } \
     }
 const EnginePreset kEnginePresets[] = {
@@ -263,16 +263,16 @@ const EnginePreset kEnginePresets[] = {
     ROW(bow, Bow, 2, Lead, -195, 134, 154, 15),
     ROW(bow, Bow, 3, Lead, -210, 160, 155, 14),
     // CHOPPED OPEN (a microphone near a speaker howls while it is open): as loud and as bright as what comes in, so the
-    // tools above have nothing to measure
-    COMES_IN(1, 0),
-    COMES_IN(0, 0),
+    // tools above have nothing to measure: their places say what each makes of it
+    COMES_IN(1, 0, 128, 118),
+    COMES_IN(0, 0, 128, 138),
     // PLUCKED BACKWARDS LAST-BAR CELLAR BIRDCAGE SWELL: the trims bring them to CHOPPED's loudness over a whole song
-    COMES_IN(2, 55),
-    COMES_IN(3, 0),
-    COMES_IN(4, 0),
-    COMES_IN(5, -50),
-    COMES_IN(6, 55),
-    COMES_IN(7, 60),
+    COMES_IN(2, 55, 128, 88),
+    COMES_IN(3, 0, 150, 128),
+    COMES_IN(4, 0, 106, 128),
+    COMES_IN(5, -50, 48, 124),
+    COMES_IN(6, 55, 212, 104),
+    COMES_IN(7, 60, 128, 186),
 };
 #undef ROW
 #undef COMES_IN
