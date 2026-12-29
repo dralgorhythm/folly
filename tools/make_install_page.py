@@ -69,9 +69,13 @@ page = """<!doctype html>
 <header id="bar" class="menubar"></header>
 <main id="top" class="wrap">
   <section class="heading"><h1>Install Folly</h1></section>
+  <section class="box">
+    <p>These steps are for the Randomwaves Drumboy Pro, a drum machine. Folly replaces its firmware, the software it runs.</p>
+    <p>Without a Drumboy Pro there is nothing to install. <a href="online.html">Play Folly in your browser</a>.</p>
+  </section>
 %s
   <section class="box">
-    <p>The firmware, every preset and wavetable, and these instructions. Your samples are already on your Drumboy's card and are not changed. Read the steps below first.</p>
+    <p>The download is a zip file. In it are the firmware, which is one .bin file, a FOLLY folder with its sounds and pictures, and these instructions. Your samples are already on your Drumboy's card and are not changed. Read the steps below first.</p>
     <p class="btns"><a class="btn go" id="download" href="%s">Download Folly %s</a></p>
     <p>Its <a id="source" href="%s">source code</a> is on GitHub.</p>
   </section>

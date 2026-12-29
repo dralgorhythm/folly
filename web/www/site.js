@@ -1,7 +1,7 @@
 "use strict";
 // The line at the top of every page.
 (() => {
-  const PAGES = [["./", "Guide"], ["online.html", "Play"], ["install.html", "Install"], ["manual.html", "Manual"], ["credits.html", "Credits"]];
+  const PAGES = [["./", "Home"], ["online.html", "Play"], ["install.html", "Install"], ["manual.html", "Manual"], ["credits.html", "Credits"]];
   const stem = (name) => name.replace(/^(\.\/|index\.html|index)$/, "").replace(/\.html$/, "");   // (some hosts drop the .html)
   if (/\/index(\.html)?$/.test(location.pathname)) history.replaceState(null, "", "./" + location.search + location.hash);   // the start page has one address
   const here = stem(location.pathname.split("/").pop());

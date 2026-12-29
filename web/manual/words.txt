@@ -21,14 +21,14 @@ TEMP: hold: try it
 KNOBS: knobs behind
 PROJECTS: songs
 SOUNDS: sounds
-HAND: cards
+HAND: cards, macros
 WORLD: worlds
 NOTES: which notes
 STEPS: when it plays
-EXCITE: start of sound
-BODY: body of sound
+EXCITE: sound source
+BODY: envelope
 COLOUR: filter, wear
-MOD: movers
+MOD: movers, LFOs
 FX: lane effects
 MIX: lane mix
 HOME: home
@@ -395,7 +395,7 @@ CURSOR: Which letter of the song's name to change. Save a new song first.
 CHARACTER: Changes that letter. Save to keep the new name.
 ROW: Moves along the shelf: DEMO, the empty song, the Starters, your songs, EXPORT. With KNOBS held it jumps from one of these to the next.
 PACK: Jumps to the next Starter Pack.
-EXPORTS: What to export: the song, once its SONG page has a part, or one Ground.
+EXPORTS: What to export: the song, once its SONG page has a slot, or one Ground.
 EXPORT: A WAV, stems, or a MIDI file.
 
 [HAND]
@@ -409,14 +409,14 @@ TEMP RELEASE: How {{key:TEMP}} lets go: at once, or in a glide.
 TEMP LAND: The line {{key:TEMP}} waits for before the knobs go back.
 
 [SONG]
-GROUND: Which Ground this part plays.
+GROUND: Which Ground this slot plays.
 TIMES: How many times it plays.
 BARS: How long that Ground is. Until you turn it, it grows with its longest lane and its chords, and never gets shorter by itself. Shorter erases nothing.
 TEMPO: SONG, or OWN: {{key:HOME}}'s TEMPO and SWING then turn only this Ground.
 LOOP: At the end, start again or stop.
-NEXT PART: What {{key:OK}} makes from this part's Ground: a CHORUS, BREAKDOWN, DROP or BRIDGE. Past them it is STARTER: {{key:OK}} deals that Starter onto the Ground.
+NEXT PART: What {{key:OK}} makes from this slot's Ground: a CHORUS, BREAKDOWN, DROP or BRIDGE. Past them it is STARTER: {{key:OK}} deals that Starter onto the Ground.
 ROUND: The number of the Round that {{key:OK}} deals.
-KIT: The sounds this part plays on: YOURS, a factory kit, or one from the card.
+KIT: The sounds this slot plays on: YOURS, a factory kit, or one from the card.
 
 [HARMONY]
 CHORD: Which chord of the key. Past the seventh come the same seven from the parallel key.
@@ -868,7 +868,7 @@ KnobRests: Another knob took this place while you turned. Rest a moment, and the
 NoChordHere: {{key:FACE BACK}} goes to the last chord. To add one here, turn {{key:REC}} on, hold {{key:HARMONY}} and press a lane key.
 ChordCopied: Hold {{key:PASTE}} and press {{key:OK}} at the chord it should come after.
 NoChordCopied:
-SlotCopied: Hold {{key:PASTE}} and press {{key:OK}} on the part it should come after.
+SlotCopied: Hold {{key:PASTE}} and press {{key:OK}} on the slot it should come after.
 NoSlotCopied:
 PickAStep:
 PickAHit:
@@ -939,3 +939,50 @@ UndoOlder: The next thing to go back is more than half a minute old. Again, if y
 UndoNotThat: CABLES and TAUGHT belong to the instrument, not the song: turn the knob back, or teach the controller again. {{key:UNDO}} again takes back the change it names.
 RedoAgainStops: {{key:SHIFT}} with {{key:UNDO}} once more stops the music and brings the later song back.
 ShiftForSynth: This lane plays samples, and there are none of this kind. Hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}} for a synth lane.
+
+[names]
+Track: {{ref:home}}|LANE. Ten of them. The original firmware calls them layers.
+Pattern: {{ref:home}}|GROUND. All ten lanes, up to 16 in a song. The original firmware's beat is close. The PATTERN knob on STEPS is something else: it picks what plays one lane.
+Song mode, arranger: {{ref:song}}|SONG, a row of slots. Each plays a Ground a number of times.
+Clip, preset pattern: {{ref:source}}|PHRASE, a ready-made pattern for one lane.
+Generative sequencer: {{ref:worlds}}|WORLD.
+LFO, modulation: {{ref:movers}}|MOVERS, four on a lane and four on the whole mix.
+Mod wheel, aftertouch: {{ref:movers}}|WHEEL and TOUCH, as a mover's SOURCE.
+Oscillator, sound source: {{ref:sounds}}|EXCITE.
+Envelope, ADSR: {{ref:sounds}}|BODY, on most engines. For modulation, a mover that follows a lane's hits.
+Filter, cutoff, low pass: {{ref:colour}}|FILTER on COLOUR, on every lane. PRISM and the sampler have another on BODY.
+Bitcrusher, distortion: {{ref:colour}}|BITS, RATE and DRIVE on COLOUR, or the effect CRUSH.
+Parameter lock, p-lock: {{ref:step}}|LOCKS, up to eight on a step.
+Micro timing: {{ref:step}}|NUDGE for a step, LEAN for the whole lane.
+Ratchet, retrig, roll: {{ref:step}}|RATCHET.
+Probability, trig condition: {{ref:step}}|PROB and PLAYS.
+Polymeter: {{ref:step}}|LENGTH, one for each lane.
+Scale quantize: {{ref:harmony}}|PITCH on NOTES.
+Chord track, progression: {{ref:harmony}}|HARMONY.
+Density: {{ref:energy}}|ENERGY for all ten lanes, THIN for one.
+Macro, performance macro: {{ref:perform}}|CARD. HAND is a bank of ten.
+Momentary: {{ref:perform}}|TEMP. The knobs go back when you let go.
+Capture, bounce to steps: {{ref:source}}|PRINT.
+Sidechain, ducking: {{ref:mix}}|PUMP.
+Send effects, aux: {{ref:fx}}|EFFECT A and EFFECT B, by a lane's DELAY and REVERB knobs.
+Insert effects: {{ref:fx}}|FX, three on a lane.
+Master bus: {{ref:mix}}|WHOLE MIX, in gold.
+DJ filter: {{ref:fx}}|ALL FILTER.
+Solo: {{ref:mix}}|MUTE held with a lane key.
+Redo: {{ref:perform}}|SHIFT and UNDO.
+Template: {{ref:cards}}|STARTER.
+Randomness, chance: {{ref:worlds}}|MISCHIEF in a world, DRIFT on COLOUR, PROB on a step.
+Physical modelling: {{ref:engines}}|MODAL, STRING and BOW.
+Virtual analog, wavetable, supersaw: {{ref:prism}}|PRISM.
+Granular: {{ref:engines}}|GRAIN.
+Wavefolder: {{ref:fx}}|CREASE.
+Rotary speaker: {{ref:fx}}|LAMP.
+Undo: {{ref:perform}}|UNDO, up to 256 moves back.
+Rename: {{ref:keep}}|CURSOR and CHARACTER on PROJECTS, then save.
+MIDI clock: {{ref:midi}}|CLOCK IN and SENDS.
+Arpeggiator: {{ref:notes}}|ARP.
+Resonance: {{ref:colour}}|RESO on COLOUR.
+Portamento, glide: {{ref:notes}}|SLIDE on NOTES.
+Transpose: {{ref:notes}}|ROOT on NOTES for a lane, KEY on HARMONY for the song.
+Compressor: {{ref:mix}}|COMP, on a lane and on the whole mix.
+Volume: {{ref:home}}|LEVEL for a lane, MAIN for everything.
