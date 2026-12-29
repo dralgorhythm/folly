@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "HeardAt.h"
 #include "worlds/Registry.h"
 #include "worlds/WorldHost.h"
 
@@ -26,11 +27,10 @@ Hits play(const WorldDesc& d, const uint8_t* knobs) {
     start(s, &d, 1, knobs);
     Hits all;
     TimedHit out[cap::kWorldChannels * cap::kHitsPerChannelPerStep];
-    const WorldHit kick{0, 110, 64, 0};
+    WorldHit hit;
     for (Tick t = 0; t < kBars * kTicksPerBar; ++t) {
-        const bool hears = d.ear == Ear::Needs && t % (2 * kTicksPerBeat) == 0;
-        const int n =
-            hears ? tick(s, t, out, sizeof out / sizeof out[0], &kick, 1) : tick(s, t, out, sizeof out / sizeof out[0]);
+        const int hears = heardAt(d, s, t, hit),
+                  n = tick(s, t, out, sizeof out / sizeof out[0], hears ? &hit : nullptr, (uint8_t)hears);
         // a World that lanes ride has no hits: its order is what is heard
         if (d.ride && t % cap::kTicksPerStep == 0) all.push_back((uint32_t)ride(s, t));
         for (int i = 0; i < n; ++i) {

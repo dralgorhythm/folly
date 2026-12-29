@@ -5,6 +5,7 @@
 
 #include <vector>
 
+#include "HeardAt.h"
 #include "worlds/Registry.h"
 #include "worlds/WorldHost.h"
 
@@ -31,11 +32,10 @@ Hits play(const WorldDesc& d, const uint8_t* knobs, uint8_t mischief, uint32_t s
     s.mischief = mischief;
     Hits all;
     TimedHit out[cap::kWorldChannels * cap::kHitsPerChannelPerStep];
-    const WorldHit kick{0, 110, 64, 0};
+    WorldHit hit;
     for (Tick t = 0; t < kBars * kTicksPerBar; ++t) {
-        const bool hears = d.ear == Ear::Needs && t % (2 * kTicksPerBeat) == 0;
-        const int n =
-            hears ? tick(s, t, out, sizeof out / sizeof out[0], &kick, 1) : tick(s, t, out, sizeof out / sizeof out[0]);
+        const int hears = heardAt(d, s, t, hit),
+                  n = tick(s, t, out, sizeof out / sizeof out[0], hears ? &hit : nullptr, (uint8_t)hears);
         all.insert(all.end(), out, out + n);
     }
     return all;
