@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <functional>
 #include <initializer_list>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -41,7 +42,8 @@ struct Rig {
     std::vector<float> in, out;
     std::function<float(uint32_t)> plugged = hiss;
     std::vector<int> segs = {kBlock};
-    bool alive = false;
+    uint32_t began = 0;   // the block's first place on the strip
+    bool alive = false, fed = true;
 
     explicit Rig(uint32_t frames, std::initializer_list<std::pair<int, int>> knobs = {}) : ring(frames) {
         strip.init(own.data(), kRate);
@@ -62,12 +64,15 @@ struct Rig {
         for (int b = samples / kBlock; b > 0; --b) {
             float x[kBlock], y[kBlock] = {};
             for (float& f : x) f = plugged((uint32_t)in.size()), in.push_back(f);
-            strip.block(x, kBlock, BarNow{}, 0);
-            marks.block(strip, x, kBlock);
+            if (fed) {
+                strip.block(x, kBlock, BarNow{}, 0);
+                marks.block(strip, x, kBlock);
+                began = strip.end() - kBlock;
+            } else began += kBlock;
             void* one[] = {voice};
             for (int i = 0, k = 0; i < kBlock; ++k) {
                 const int n = std::min(segs[(size_t)k % segs.size()], kBlock - i);
-                mod.at = strip.end() - kBlock + (uint32_t)i;
+                mod.at = began + (uint32_t)i;
                 alive = live::kDesc.render(one, 1, patch, mod, y + i, nullptr, n) != 0;
                 i += n;
             }
@@ -385,6 +390,37 @@ void anything() {
     ok(true, "anything goes");
 }
 
+// Nobody feeds the strip and the lane plays on: what lies beside the strip's memory never counts.
+void stoodStill() {
+    constexpr uint32_t kRoom = 3 * kBeat, kBeside = 2 * kBeat;
+    for (const int semis : {24, 7, -5, -24}) {
+        int differ = 0;
+        for (int from = 0; from < 40; ++from) {
+            std::vector<int16_t> room[2];
+            std::unique_ptr<Rig> r[2];
+            for (int k = 0; k < 2; ++k) {
+                gSeed = 1;
+                room[k].assign(kRoom + 2 * kBeside, (int16_t)(k ? 30000 : 0));
+                r[k].reset(new Rig(0, {{live::TUNE, semis * 10}}));
+                r[k]->strip.lend(room[k].data() + kBeside, kRoom);
+                r[k]->plugged = tone;
+                r[k]->run(kRoom + kBeat / 2 + from * 160);
+                r[k]->hit();
+                r[k]->run(kBeat);
+                r[k]->fed = false;
+            }
+            for (int b = 0; b < 60; ++b) {
+                for (auto& it : r) it->run(kBlock);
+                // a voice holds places and numbers, no pointer
+                if (memcmp(r[0]->voice, r[1]->voice, sizeof r[0]->voice) != 0) ++differ, b = 60;
+            }
+        }
+        ok(!differ,
+           "TUNE " + std::to_string(semis) + ", the strip stands still: " + std::to_string(differ) +
+               " of 40 read beside it");
+    }
+}
+
 void descriptor() {
     checkDescriptor(live::kDesc);
     std::vector<IdRow> r;
@@ -403,6 +439,7 @@ int main() {
     held();
     smooth();
     opened();
+    stoodStill();
     anything();
     return done();
 }

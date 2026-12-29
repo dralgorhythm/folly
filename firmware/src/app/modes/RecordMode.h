@@ -23,6 +23,7 @@ class RecordMode final : public ModeController {
     bool pace(Toast& say);
     // three lanes a take would go to now, the low one first. False: too few, or the take has more bars than a lane
     bool lands(int8_t lane[3], bool& taken) const;
+    int heardLane() const;   // the lane HEARS names, from 1. 0: none, or a song without one landed during the take
     bool hearsLane(int lane) const;   // false: it plays what Folly hears, and is silence there
     bool undo();   // drops a take of the dot. False: there is none
     void leave();   // a take is kept, a wait given up, the input off
@@ -38,6 +39,7 @@ class RecordMode final : public ModeController {
     uint16_t in_ = 0;   // a bit a lane that sounded in the take of FOLLY under way, or the lane it is of
     uint8_t before_ = 0;   // Project::hears when the knob began to turn, for FOLLY
     uint32_t turnedMs_ = 0;
+    int16_t whole_ = 0;   // tenths of a dB: LEVEL and TRIM together at which the take is as loud as it was heard
     uint8_t swing_ = 0;
 };
 

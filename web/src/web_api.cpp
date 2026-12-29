@@ -464,6 +464,7 @@ struct WebServices : HostServices {
         }
         if (lineIn.on()) lineIn.block(rx, frames);
         if (hearing.on()) hearing.block(lineIn, inst.heardLane(), frames, now, 0);
+        recorder.laneGain(inst.heardGain());
         recorder.block(lineIn, left, right, frames, now, inst.heardLane());
         inst.laneGoesOut(recorder.lanePlaysOn());
         for (int i = 0; i < frames; ++i) {   // the monitor joins after the instrument's own peak

@@ -512,13 +512,16 @@ DBOY_COLD void BrowseMode::rest() {
     if (typeOn_ == Mode::Sound) p_.ps.page = -1;   // EXCITE's first page
     p_.ensurePage();
     const char* const name = engineName(to);
+    const bool lineOpens = !back && to == core::unit::Live && !pj.hears;   // PLAYS starts on ALWAYS
     if (!all) p_.say(Toast::PatternLocksFull);
     else if ((to == core::unit::Sampler || core::playsSample(to)) && !p_.samples().count)
         p_.say(Toast::NoSamplesOnCard);
     else if (!back && lost_) {
         p_.say(Toast::NameLocksLost, name, lost_);
-        if (cut) p_.toasts().then({Toast::VoicesCut, so.voices});
-    } else if (cut) p_.say(Toast::VoicesCut, so.voices);
+        if (lineOpens) p_.toasts().then({Toast::LiveHowls});
+        else if (cut) p_.toasts().then({Toast::VoicesCut, so.voices});
+    } else if (lineOpens) p_.say(Toast::LiveHowls);
+    else if (cut) p_.say(Toast::VoicesCut, so.voices);
     else p_.say(Toast::LaneNow, name, ln + 1);
 }
 
