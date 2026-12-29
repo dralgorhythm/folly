@@ -2209,6 +2209,25 @@ static void testStripRoom() {
             CHECK(!edge || !board::card.top() || it.data + it.length <= edge);
         }
     }
+    // An export asks for all the song's samples at once: what the strip kept out comes in when it has given its room
+    // back
+    back();
+    board::card.endLend();
+    board::card.giveTop();
+    for (int l = 0; l < kLanes; ++l) pj->sounds[l].params[0] = (int16_t)(first + l % kFiles);
+    board::card.liftCache(*lib, *pj);
+    board::card.packCache(*lib);
+    size_t song = 0;
+    for (int i = 0; i < kFiles; ++i) lib->items[first + i].data = nullptr, song += length(i);
+    board::card.packCache(*lib);
+    CHECK(!board::card.cacheUsedBytes() && song <= all);
+    const int16_t *lo, *hi;
+    int16_t* const at = board::card.takeTop(*lib, all - song / 2, lo, hi);
+    strip.lend(at, (uint32_t)(all - song / 2));
+    const int missing = board::card.ensureProjectSamples(*lib, *pj);
+    CHECK(missing > 0 && missing < kFiles && back() && board::card.ensureProjectSamples(*lib, *pj) == 0);
+    for (int i = 0; i < kFiles; ++i)
+        CHECK(lib->items[first + i].data && lib->items[first + i].data[length(i) - 1] == (int16_t)(1000 + i));
     printf("  the strip's room: lent %u times, taken back %u times, %u samples too many, %u takes beside it\n", lent,
            moved, refused, takes);
     CHECK(lent > 20 && moved > 10 && takes > 5);
