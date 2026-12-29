@@ -23,11 +23,13 @@ export const worlds = {
     "Drivers keep their distance, and now and then one brakes for no reason. That can start a jam, and the jam changes the rhythm.", "hats, claps, wood"],
   Switchyard: ["#7a3b2e", "#f8e9cf", "A tram depot, and the chopped break",
     "Each tram carries one beat you wrote. The trams swap doors, so your own drums play in a different order.", "kicks, snares, hats and whole breaks"],
+  Pawnshop: ["#e4d3b4", "#33201a", "Compound interest",
+    "It buys hits from another lane and gives them back with interest, a little more often each bar. When the time is up everything comes back at once, and it starts again.", "plucks, guitars and bells that answer a tune"],
 };
 
 export const engines = {
   DRUM: "drum synth", METAL: "hats, cymbals", FM: "FM synth", MODAL: "bars and bells", STRING: "plucked, blown",
-  BOW: "bowed, blown", PRISM: "virtual analog", GRAIN: "granular", SAMPLER: "any recording",
+  BOW: "bowed, blown", PRISM: "virtual analog", GRAIN: "granular", SAMPLER: "any recording", LIVE: "the line input",
 };
 export const echoes = { DIGITAL: "clean", PINGPONG: "side to side", TAPE: "wears out", LORES: "rougher", REVERSE: "backwards", PITCH: "climbs or falls" };
 export const rooms = { HALL: "large, smooth", PLATE: "dense, bright", ROOM: "small, close", SPRING: "an old amp", CLOUD: "an octave up" };
@@ -35,7 +37,7 @@ export const rooms = { HALL: "large, smooth", PLATE: "dense, bright", ROOM: "sma
 // What a lane can hold on FX
 export const laneEffects = {
   DELAY: "its own echo", ROOM: "a small room", CHORUS: "thickens, or combs", CRUSH: "bitcrusher", AMP: "a driven amp",
-  PHASER: "a slow sweep", STUTTER: "beat repeat", RESONATOR: "rings in key", "BAD LINE": "drops out", ICE: "a frozen lake", LAMP: "rotary speaker", CREASE: "wavefolder", SINGER: "gives it a voice",
+  PHASER: "a slow sweep", STUTTER: "beat repeat", RESONATOR: "rings in key", "BAD LINE": "drops out", ICE: "a frozen lake", LAMP: "rotary speaker", CREASE: "wavefolder", SINGER: "gives it a voice", SHORTWAVE: "vocoder",
 };
 
 // The pages whose eight knobs are on the page: the screen between them, or none (the names are docs/CONTROLS.md's: a face, or a page and its face)

@@ -36,13 +36,13 @@
 
 <section id="sounds" class="run one"><div class="in">
   <div class="stop"><h2>Engines</h2>
-  <p class="txt">The engine is the synth, or the sampler, that makes the lane's sound: FM, wavetable, granular, or a physical model of a string or a bell. Tap one to hear it.</p>
+  <p class="txt">The engine is the synth, or the sampler, that makes the lane's sound: FM, wavetable, granular, or a physical model of a string or a bell. LIVE plays whatever you plug into the line input. Tap one to hear it.</p>
   <div class="tiles">{{engines}}</div></div>
   <div class="stop"><h3>Colour</h3>
   <p class="txt">A filter with an envelope, then drive and a bitcrusher. It makes the sound darker, brighter or dirtier.</p>
   {{eight:COLOUR}}</div>
   <div class="stop"><h3>Effects</h3>
-  <p class="txt">Insert effects, from a delay to a wavefolder. Up to {{n:lane effects}} on a lane, {{n:running effects}} in a song.</p>
+  <p class="txt">Insert effects, from a delay to a vocoder. Up to {{n:lane effects}} on a lane, {{n:running effects}} in a song.</p>
   <div class="tiles">{{laneEffects}}</div></div>
   <div class="stop"><h3>Mixer</h3>
   <p class="txt">Level, pan, EQ, compression and sends. On screen the lanes are hills, with yours in front.</p>
@@ -85,7 +85,7 @@
     <div><b>Timing</b><span>Each lane has its own length and speed, so they can drift apart (polymeter). Steps can ratchet, slide, or play by chance.</span></div>
     <div><b>Movers</b><span>LFOs and other modulation, four on each lane. A wave, a hit or a world turns a knob for you.</span></div>
     <div><b>Grounds</b><span>Patterns, with all ten lanes in each. A song has up to {{n:grounds}}: verse, chorus, drop.</span></div>
-    <div><b>Recording</b><span>Record the line input, or Folly itself.</span></div>
+    <div><b>Recording</b><span>Record the line input, one lane, or all of Folly. You can also keep the last bars you played without having pressed record.</span></div>
     <div><b>Export</b><span>One WAV, stems for each lane, or MIDI.</span></div>
     <div><b>In sync</b><span>MIDI and the SYNC sockets, both ways.</span></div>
   </div>
@@ -123,8 +123,8 @@
   </div>
   <h3 class="sub">Signal flow</h3>
   <p class="txt">The thick line is the sound. Thin lines are sends and side routes, and dashed ones are notes and control.</p>
-  <figure class="flow" role="img" aria-label="Signal flow. In each of the ten lanes, steps, a phrase, a world, keys or MIDI play an engine or the sampler. Then come filter, drive, bits, rate, three effects, low cut, EQ, compressor, width, pan and level. Pump, a sidechain, turns the level down. Movers reach the engine, the filter, the effects, everything from low cut to level, and the sends. After the level, two sends feed effects A and B, a delay and a reverb, and the delay can feed the reverb. The lanes and both effects are summed into the mix. The mix goes through filter, repeat or tape, which the lows can go round, then drive, bits, rate, low cut, mono low, EQ, compressor, width, main level and limiter. Movers of its own reach the filter, EQ and width. The line input joins before the output. The recorder takes the line input or the output.">{{flow}}</figure>
-  <p class="txt">The sends are post-fader, so they pump with the lane, and any lane can key the pump. A and B start as a delay and a reverb, and either can be a chorus instead. The delay can also feed the reverb, by an amount a mover can turn.</p>
+  <figure class="flow" role="img" aria-label="Signal flow. In each of the ten lanes, steps, a phrase, a world, keys or MIDI play an engine or the sampler, and an engine can play the line input. Then come filter, drive, bits, rate, three effects, low cut, EQ, compressor, width, pan and level. Pump, a sidechain, turns the level down. Movers reach the engine, the filter, the effects, everything from low cut to level, and the sends. After the level, two sends feed effects A and B, a delay and a reverb, and the delay can feed the reverb. The lanes and both effects are summed into the mix. The mix goes through filter, repeat or tape, which the lows can go round, then drive, bits, rate, low cut, mono low, EQ, compressor, width, main level and limiter. Movers of its own reach the filter, EQ and width. The line input also joins before the output. The recorder takes the line input, a lane or the output.">{{flow}}</figure>
+  <p class="txt">The sends are post-fader, so they pump with the lane, and any lane can key the pump. A and B start as a delay and a reverb, and either can be a chorus instead. The delay can also feed the reverb, by an amount a mover can turn. The line input plays a lane when the engine is LIVE, and you can also hear it plain, just before the output.</p>
 </div></section>
 </main>
 <footer class="foot"><div class="in">

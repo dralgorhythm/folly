@@ -14,13 +14,14 @@ A world is a generative sequencer you can watch. Each is a small scene with one 
 <img src="docs/readme/world-owls.png" width="32%" alt="Owls: five owls in scarves on a barn beam">
 <img src="docs/readme/world-tombola.png" width="32%" alt="Tombola: beads falling in a hexagon">
 <img src="docs/readme/world-fireflies.png" width="32%" alt="Fireflies: lights over a pond at night">
-<img src="docs/readme/world-aftershock.png" width="32%" alt="Aftershock: a ball bouncing across a blackboard, watched by a cat">
-<img src="docs/readme/world-sandpile.png" width="32%" alt="Sandpile: heaps of sand in a desert">
-<img src="docs/readme/world-traffic.png" width="32%" alt="Traffic: two roads, a farm and a village">
+<img src="docs/readme/world-aftershock.png" width="24%" alt="Aftershock: a ball bouncing across a blackboard, watched by a cat">
+<img src="docs/readme/world-sandpile.png" width="24%" alt="Sandpile: heaps of sand in a desert">
+<img src="docs/readme/world-traffic.png" width="24%" alt="Traffic: two roads, a farm and a village">
 <img src="docs/readme/world-loom.png" width="24%" alt="Loom: coloured threads on a weaver's loom">
 <img src="docs/readme/world-ringing.png" width="24%" alt="Ringing: a bell tower beside its chart of changes">
 <img src="docs/readme/world-constellation.png" width="24%" alt="Constellation: stars over a farmhouse">
 <img src="docs/readme/world-switchyard.png" width="24%" alt="Switchyard: eight trams at the doors of a brick depot, watched by a cat">
+<img src="docs/readme/world-pawnshop.png" width="24%" alt="Pawnshop: things on three shelves, and the shopkeeper at a hatch with a cat asleep under it">
 </p>
 
 Many of the rules are real ones: Kuramoto's oscillators, Omori's law of aftershocks, the Bak, Tang and Wiesenfeld sandpile, English change ringing, a catalogue of actual stars.
@@ -35,12 +36,14 @@ This is the mix. Your lane is the hill in front: PAN leans it to one side, REVER
 
 | You can | How |
 |---|---|
-| **Find a sound** | Nine engines, from drums and struck metal to bowed strings, grains and samples. 552 presets, 420 samples. |
-| **Bend it** | Three insert effects on a lane, LFOs on nearly any knob, then a shared delay and reverb. |
+| **Find a sound** | Ten engines, from drums and struck metal to bowed strings, grains and samples. 552 presets, 420 samples. |
+| **Plug something in** | LIVE is an engine whose sound is the line input: play it on a lane at once, chopped into a rhythm, or a bar late. |
+| **Record it** | The line input, one lane, or all of Folly. If you never pressed record, you can still keep the last bars you played. |
+| **Bend it** | Three insert effects on a lane, from a delay to a vocoder, LFOs on nearly any knob, then a shared delay and reverb. |
 | **Wreck it** | Hold TEMP and turn a few knobs. Let go and they go back, on the beat. |
 | **Keep an accident** | PRINT turns what a lane just played into steps. |
 | **Play a card** | 43 performance macros. Each changes the song until you lift it. |
-| **Start from something** | 35 Starters: song templates, each with a kit, chords and cards. |
+| **Start from something** | 36 Starters: song templates, each with a kit, chords and cards. |
 | **Change your mind** | Undo, up to 256 moves back. |
 | **Take it with you** | One WAV, a stem for each lane, or MIDI. |
 

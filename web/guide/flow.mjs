@@ -1,6 +1,6 @@
 // The signal flow under the page's numbers: a plain block diagram, across for a computer and down for a phone. The order is the audio path's: audio/EngineLanes.cpp
 // and engines/Colour.cpp (a lane's sound), fx/FxSection.cpp block() (a lane's effects to the mix), audio/Instrument.cpp render() (the limiter), audio/Recorder.cpp
-// block() (the line input). Change one of those orders and change it here, in both drawings.
+// block() (the line input); audio/Instrument.cpp hearStrip() (what LIVE plays). Change one of those orders and change it here, in both drawings.
 // The thick wire is the sound's main way; a thin one is a send, a return or a way round; a dashed one is notes and control.
 const HEAD = { main: [11, 5.5], side: [8, 4], ctl: [7, 3.5] };
 class Plan {
@@ -45,6 +45,7 @@ function across() {
   [["Steps, phrase", 84], ["World", M], ["Keys, MIDI", 148]].forEach(([t, y]) => { p.word(104, y + 5, t, "end", "ct"); p.wire([[110, y], [122, y]], "ctl", false); });
   p.wire([[122, 84], [122, 148]], "ctl", false); p.wire([[122, M], [146, M]], "ctl");
   // the lane's sound
+  p.word(195, 56, "Line in", "middle"); p.ring(195, 68); p.wire([[195, 74], [195, T]]);
   p.box(146, T, 98, 46, "Engine", "or sampler"); p.wire([[244, M], [262, M]], "main");
   p.box(262, T, 64, 46); p.curve(278, T + 6); p.word(294, T + 38, "Filter", "middle"); p.wire([[326, M], [344, M]], "main");
   p.strip(344, T, 46, GRIT); p.wire([[468, M], [486, M]], "main");
@@ -87,6 +88,7 @@ function down() {
   p.frame(511, 338, 542, "The whole mix", 14);
   [["Steps, phrase", 60], ["World", C], ["Keys, MIDI", 228]].forEach(([t, x]) => { p.word(x, 56, t, "middle", "ct"); p.wire([[x, 62], [x, 74]], "ctl", false); });
   p.wire([[60, 74], [228, 74]], "ctl", false); p.wire([[C, 74], [C, 96]], "ctl");
+  p.word(14, 98, "Line in"); p.ring(28, 112); p.wire([[34, 112], [X, 112]]);
   p.box(X, 96, W, 32, "Engine or sampler"); p.wire([[C, 128], [C, 146]], "main");
   p.box(X, 146, W, 32); p.curve(96, 154); p.word(166, 167, "Filter", "middle"); p.wire([[C, 178], [C, 196]], "main");
   p.strip(88, 196, 32, GRIT); p.wire([[C, 228], [C, 246]], "main");

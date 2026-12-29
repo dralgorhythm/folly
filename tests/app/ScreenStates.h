@@ -53,6 +53,7 @@
 #include "worlds/Registry.h"
 #include "app/Toasts.h"
 #include "app/Deck.h"
+#include "audio/Strip.h"
 
 using namespace app;
 namespace px = engines::prism;
@@ -1384,6 +1385,40 @@ inline const ScreenStateList& screenStates() {
                     break;   // PRISM's AMP has its own state
                 }
         }
+        all.push_back(
+            {"live_hears", [](Rig& r) {   // a string plucked on every beat, a little flat, a picture every 33 ms
+                 constexpr int kRate = 48000, kBlock = 32;
+                 static audio::Strip strip;
+                 static std::vector<int16_t> own(audio::Strip::kOwn), ring(20 * kRate);
+                 alignas(8) static uint8_t arena[gfx::kFrameArenaBytes];
+                 gfx::Canvas cv(arena, sizeof(arena));
+                 strip.init(own.data(), kRate);
+                 strip.lend(ring.data(), (uint32_t)ring.size());
+                 r.sv.heard = &strip;
+                 r.engine(core::unit::Live, Key::Flt1, 0);
+                 for (int i = 0; i < 16; i += 4) setStepOn(r.st(3, i), true);
+                 r.tp.playing = 1;
+                 const double beat = kRate * 60.0 / r.pj->bpm, bar = 4 * beat;
+                 double at = 0;
+                 for (int f = 0; at < 1.7 * bar; ++f) {
+                     for (const double to = f * 0.033 * kRate; at < to; at += kBlock) {
+                         float x[kBlock];
+                         for (int i = 0; i < kBlock; ++i)
+                             x[i] = 0.7f * expf((float)(fmod(at + i, beat) / beat) * -2.0f) *
+                                 sinf((float)fmod((at + i) * 6.2831853 * 219 / kRate, 6.2831853));
+                         BarNow now;
+                         now.playing = true, now.at = fmod(at, bar) < kBlock ? 0 : -1, now.bar = (int)(at / bar);
+                         strip.block(x, kBlock, now, 0);
+                     }
+                     const int step = (int)(at / beat * cap::kStepsPerBeat);
+                     r.tp.gstep = step;
+                     r.tp.shownStep = (int16_t)step;
+                     r.tp.pstep = (uint16_t)step;
+                     r.sv.now += 33;
+                     r.ui->tick();
+                     gfx::drawScreen(cv, *r.ui);
+                 }
+             }});
         all.push_back({"sampler_sample_play", [](Rig& r) {
                            r.ui->layerDown(8);
                            r.ui->layerUp(8);
@@ -1480,7 +1515,7 @@ inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, st
     // is (HOME lit, PRISM's and the struck engines' faces)
     if (name.rfind("picker", 0) != 0 && name != "play_lit" && name != "colour_hit" && name != "mix_duck" &&
         name != "browse-trial" && name != "mix_delay_echo" && name.rfind("prism", 0) != 0 &&
-        name.rfind("_body_play") == std::string::npos)
+        name.rfind("_body_play") == std::string::npos && name != "live_hears")
         r.sv.now += 1500;
     if (name == "toast") r.ui->say(Toast::LaneMuted, 1);
     gfx::Canvas cv(arena, sizeof(arena));

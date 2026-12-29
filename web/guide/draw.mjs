@@ -621,6 +621,58 @@ D.switchyard = () => {
   p.k(346, 246, "HOME", "how often they all go back", { a: "end" });
   return p.svg("sk", "A depot with eight doors and a tram in each. Two trams have swapped doors, one stands the other way round, and a door that is held says a piece of its beat four times. Below, the two bars that come out.");
 };
+D.pawnshop = () => {
+  reseed(131);
+  const p = new Pen(350, 262),
+    C = ["#5f8f7f", "#c8643c", "#4f7fa3"], Y0 = [118, 160, 202], X = 116, W = 45,
+    call = [[0, 7.5], [17, 3.6], [34, 6.4], [58, 3.8], [75, 7], [98, 3.6], [116, 4]];
+  // a lane plays, and the loudest three are bought
+  p.line([[14, 52], [146, 52]], { w: 0.8, op: 0.5 });
+  for (const [x, r] of call) {
+    p.dot(20 + x, 52, r, "#a8321c", r > 5 ? 1 : 0.55);
+    if (r > 5) p.ring(20 + x, 52, 11, 11, { w: 1.3 });
+  }
+  p.k(4, 26, "BUYS", "the loudest hits");
+  p.arrow([[54, 66], [55, 76], [53, 88]], { w: 1.5 });
+  // three shelves: a bell, a guitar, a radio
+  p.line([[8, 92], [8, 208]], { w: 2 });
+  p.line([[100, 92], [100, 208]], { w: 2 });
+  for (const y of Y0) p.line([[6, y + 4], [102, y + 4]], { w: 2.4 });
+  p.wash([[26, 118], [30, 106], [38, 101], [46, 106], [50, 118]], C[0], 0.85);
+  p.c([[24, 119], [30, 106], [38, 100], [46, 106], [52, 119]], { w: 1.5 });
+  p.dot(38, 98, 2.4);
+  p.blob(66, 153, 10, 9, C[1], 0.85);
+  p.ring(66, 153, 10.5, 9.5, { w: 1.5 });
+  p.blob(66, 141, 6.5, 6, C[1], 0.85);
+  p.ring(66, 141, 7, 6, { w: 1.3 });
+  p.dot(66, 150, 2.6);
+  p.line([[66, 136], [66, 124]], { w: 3 });
+  p.line([[62, 125], [70, 125]], { w: 2.4 });
+  p.rect(24, 182, 42, 22, C[2], 0.8);
+  p.round(24, 182, 42, 22, 4, { w: 1.6 });
+  p.ring(35, 193, 6, 6, { w: 1.2 });
+  p.line([[46, 189], [60, 189]], { w: 1.1 });
+  p.line([[46, 194], [60, 194]], { w: 1.1 });
+  p.line([[58, 181], [70, 170]], { w: 1.2 });
+  p.k(4, 230, "SHELVES");
+  p.t(4, 250, "low notes at the bottom", { z: 15 });
+  // each comes back more often every bar, until all of it comes at once
+  for (let b = 0; b <= 5; ++b) p.line([[X + b * W, 96], [X + b * W, 208]], { w: 0.8, op: 0.5 });
+  Y0.forEach((y, i) => {
+    p.line([[X, y - 8], [X + 5 * W, y - 8]], { w: 0.8, op: 0.4 });
+    [1, 2, 3, 6].forEach((n, b) => {
+      for (let k = 0; k < n; ++k) p.dot(X + b * W + 6 + (k * (W - 4)) / n + (n < 3 ? i * 4 : 0), y - 8, 2.6 + b * 0.35, C[i]);
+    });
+    p.dot(X + 4 * W + 7, y - 8, 7, C[i]);
+  });
+  p.k(X, 86, "RATE", "how fast it grows");
+  p.t(346, 38, "then all at once,", { a: "end", z: 15 });
+  p.t(346, 55, "and silence", { a: "end", z: 15 });
+  p.c([[333, 62], [334, 80], [309, 99]], { w: 1.2 });
+  p.brace(X, 214, X + 4 * W, 214, -6);
+  p.k(X + 2.9 * W, 238, "TERM", "how many bars", { a: "middle" });
+  return p.svg("sk", "A lane plays, and the three loudest hits are bought and put on three shelves. To the right each one comes back once in the first bar, twice in the next, then more, until all come at once and the rest of the bar is silent.");
+};
 // engines, echoes, rooms: small drawings, 100 x 64
 const small = (n, seed, fn) =>
     (D[n] = () => {
@@ -701,6 +753,15 @@ small("e-sampler", 10, (p) => {
   p.dot(35, 38, 2.4);
   p.dot(65, 38, 2.4);
   p.line([[43, 46], [57, 46]], { w: 1.2 });
+});
+small("e-live", 52, (p) => {
+  p.c([[2, 52], [10, 40], [20, 33], [30, 32]], { w: 2.2 });
+  p.rect(30, 25, 20, 14, red, 0.7);
+  p.round(30, 25, 20, 14, 3, { w: 1.7 });
+  p.line([[50, 32], [66, 32]], { w: 4.2, c: och });
+  p.line([[58, 28], [58, 36]], { w: 1.2 });
+  p.dot(68, 32, 3, och);
+  for (const r of [9, 17, 25]) p.c([[70 + r * 0.5, 32 - r], [70 + r, 32 - r * 0.4], [70 + r, 32 + r * 0.4], [70 + r * 0.5, 32 + r]], { w: 1.6, c: blu });
 });
 const bars = (p, h, c, x = (i) => 10 + i * 16, y = () => 54) =>
   h.forEach((v, i) =>
@@ -850,6 +911,18 @@ small("l-singer", 51, (p) => {
   p.dot(44, 28, 3, vio);
   p.dot(56, 28, 3, vio);
   p.dot(69, 34, 3, red);
+});
+small("l-shortwave", 53, (p) => {
+  p.rect(12, 38, 76, 20, och, 0.6);
+  p.round(12, 38, 76, 20, 3, { w: 1.8 });
+  [30, 24, 18, 13].forEach((h, i) => {
+    const x = 17 + i * 18;
+    p.rect(x + 1, 37 - h + 4, 11, h - 4, [red, vio, blu, grn][i], 0.5);
+    p.c([[x, 38], [x, 38 - h + 6], [x + 6, 38 - h], [x + 12, 38 - h + 6], [x + 12, 38]], { w: 1.4 });
+  });
+  p.ring(24, 48, 5, 5, { w: 1.4 });
+  p.line([[36, 48], [82, 48]], { w: 1.2 });
+  p.line([[62, 43], [62, 53]], { w: 1.8, c: red });
 });
 // installing: three drawings, 160 x 110
 const mid = (n, seed, l, fn) =>

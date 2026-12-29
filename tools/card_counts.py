@@ -17,8 +17,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # (file, the words round the numbers, what each number is).
 SAID = (
     ("README.md", "{presets} presets, {samples} samples."),
-    ("README.md", "| {cards} of them. Each"),
-    ("README.md", "| {starters} Starters: unfinished"),
+    ("README.md", "| {cards} performance macros."),
+    ("README.md", "| {starters} Starters: song"),
 )
 
 
