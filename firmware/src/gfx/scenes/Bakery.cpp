@@ -18,9 +18,15 @@ constexpr uint32_t kTone[kBakes][kTones] = {{0x5c2c2c, 0xa4582c, 0xe0964a, 0xffd
                                             {0x443a4a, 0x665660, 0x887470, 0xa89690, 0xccbcb0, 0},
                                             {0x8c4430, 0xe0964a, 0xffc870, 0xfff0c0, 0xfffcf0, 0},
                                             {0x0c0a14, 0x140e1c, 0x241a28, 0x40303c, 0x5c3c40, 0xd8402c},
+                                            {0x0c0a14, 0x140e1c, 0x241a28, 0x40303c, 0x5c3c40, 0x4c2430},
                                             {0x8c6c70, 0xc8a894, 0xf0dcb8, 0xfff6dc, 0xfff6dc, 0}};
 constexpr uint32_t kShadow = 0x10122a, kRunner = 0xfff8dc;
 constexpr float kTooLoud = 0.95f;
+
+// as the room's (tools/art/bakery.py)
+constexpr uint32_t kInk = 0x10122a, kCoal = 0x3a1c28, kWood = 0x5e2c30, kPlank = 0x8a4234, kEdge = 0xc8743c,
+                   kGleam = 0xffc078, kSteel = 0x7c7890, kWarmed = 0x30375c, kGone = 0x4a5078, kBrass = 0xe4a83c,
+                   kBrassLow = 0xb87830, kRim = 0x5c2c2c;
 
 constexpr int kOvenX = 30, kOvenTop = 50, kOvenHalf = 21, kOvenFoot = 96;
 
@@ -51,7 +57,7 @@ void one(Canvas& cv, const Backdrop& cast, const Bench::Thing& t, float stepMs, 
     const int x = nearest(placeX(t.at)), y = kRow[t.band];
     int size = t.size, row = kGoodsY, bake = lit ? Lit : cooled(t.ago);
     if (ms < kRisesMs) size = (int)(ms * (3.0f / kRisesMs)), row = kDoughY, bake = Dough;
-    else if (t.loud >= kTooLoud) row = kBurntY, bake = Burnt;
+    else if (t.loud >= kTooLoud) row = kBurntY, bake = cooled(t.ago) < Cold ? Burnt : Charred;
     const int half = kHalf[t.band][size];
     art(cv, x - half, y + 1, x + half, y + 2, kShadow);
     cv.figure((x - kCell / 2) * kPx, (y - kCellTall + 1) * kPx, kCell, kCellTall, baked(cast, bake),
@@ -64,7 +70,7 @@ void longLoaf(Canvas& cv, const Bench& bench, const Bench::Thing& t, float lampX
     const int n = nearest(t.lasts * (float)kApart), first = nearest(t.at * (float)kApart), y = kRow[t.band];
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     static constexpr float kUpTo[] = {1.0f, 0.86f, 0.72f, 0.24f};   // of its height: light, crust, shade, rind
-    for (int from = 0; from < n;) {
+    for (int from = nearest(t.eaten * (float)kApart); from < n;) {
         const int place = (first + from) % (16 * kApart), x = kLeft + place;
         const auto bakeAt = [&](int i) -> int {
             if (lit && fabsf((float)(kLeft + (first + i) % (16 * kApart)) + 0.5f - lampX) < 12.0f) return Lit;
@@ -148,8 +154,12 @@ void fire(Canvas& cv, const Fire& f, float dtMs) {
             hi[i] = (int16_t)(kOvenFoot * kPx);
             gColumns.pick[i] = 0;
         }
-        cv.columns((kOvenX - kOvenHalf + 1) * kPx, lo, hi, gColumns.pick, kCols, toneOf(t), 0, kPx);
+        cv.columns((kOvenX - kOvenHalf + 1) * kPx, lo, hi, gColumns.pick, kCols, k < 3 ? toneOf(t) : t.c, 0, kPx);
     }
+    // the sill lies in its light
+    const uint32_t lit = mix(f.c ? f.c : kTongues[2].c, kPlank, nearest(ceilf(lv * 4.0f) * 48.0f));
+    art(cv, kOvenX - kOvenHalf - 7, kOvenFoot, kOvenX + kOvenHalf + 7, kOvenFoot + 3, lit);
+    art(cv, kOvenX - kOvenHalf - 7, kOvenFoot, kOvenX + kOvenHalf + 7, kOvenFoot + 1, mix(lit, 0xfff4e0, 170));
     static constexpr uint8_t kEmbers[][2] = {{18, 93}, {25, 94}, {31, 93}, {38, 94}, {44, 93}};
     if (lv < 0.2f)
         for (const auto& e : kEmbers) {
@@ -190,11 +200,6 @@ void runner(Canvas& cv, float step) {
 }
 
 namespace {
-// as the room's (tools/art/bakery.py)
-constexpr uint32_t kInk = 0x10122a, kCoal = 0x3a1c28, kWood = 0x5e2c30, kPlank = 0x8a4234, kEdge = 0xc8743c,
-                   kGleam = 0xffc078, kSteel = 0x7c7890, kWarmed = 0x40304c, kGone = 0x4a5078, kBrass = 0xe4a83c,
-                   kBrassLow = 0xb87830, kRim = 0x5c2c2c;
-
 void disc(Canvas& cv, int x, int y, float r, uint32_t c) {
     for (int dy = -(int)r; dy <= (int)r; ++dy) {
         const int half = (int)sqrtf(r * r - (float)(dy * dy));
@@ -249,7 +254,7 @@ void threshold(Canvas& cv, float level) {
 }
 
 void gasTap(Canvas& cv, float open) {
-    constexpr int kX = 57, kY = 80;
+    constexpr int kX = 52, kY = 80;
     art(cv, kX - 7, kY, kX, kY + 2, kSteel);
     art(cv, kX, kY, kX + 2, kY + 21, kSteel);
     disc(cv, kX, kY, 5.6f, kRim);

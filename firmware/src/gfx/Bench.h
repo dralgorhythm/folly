@@ -21,6 +21,7 @@ class Bench {
         float passed;   // and how many of those the bar went on
         float loud;   // its peak
         float lasts;   // steps it went on sounding, for a held one
+        float eaten;   // and how many of those the next bar has gone over
         uint8_t number, band;   // audio::Strip::Mark's
         uint8_t size;   // 0 to 2, beside the loudest of its band here
     };

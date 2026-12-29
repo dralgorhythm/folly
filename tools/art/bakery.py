@@ -21,7 +21,7 @@ def shop():
     R(x0 + 24, y1 - 20, x0 + 27, y1 - 17, K0); R(x0 + 43, y1 - 10, x0 + 89, y1, T1)
     for i, x in enumerate(range(x0 + 42, x0 + 90, 8)): R(x, y1 - 13, min(x0 + 90, x + 8), y1 - 8, (T1, T2)[i % 2])
     R(x0 + 34, y1 - 12, x0 + 42, y1 - 11, S2)
-    for x, y in ((x0 + 34, y1 - 8), (x0 + 40, y1 - 8), (x0 + 37, y1 - 3)): R(x - 1, y - 2, x + 1, y + 2, B2); R(x - 2, y - 1, x + 2, y + 1, B2); R(x - 1, y - 1, x, y, EDGE)
+    for x, y in ((x0 + 34, y1 - 8), (x0 + 40, y1 - 8), (x0 + 37, y1 - 3)): R(x - 1, y - 2, x + 1, y + 2, EDGE); R(x - 2, y - 1, x + 2, y + 1, EDGE); R(x - 1, y - 1, x, y, HI)
     for x in (x0 + 44, x0 + 88): R(x - 1, y0, x + 1, y1, B1)
     R(x0 - 6, y1 + 3, x1 + 6, y1 + 5, B2)
     arch = lambda r, up, foot: (p.ell(ox, ot + up, ow + r, up + r - (r > 9)) & (yy < ot + up)) | ((abs(xx - ox) < ow + r) & (yy >= ot + up) & (yy < foot))  # bricks
@@ -68,7 +68,7 @@ def burnt(s):  # an ember along its foot
     on = s > 0; g = on & ~np.roll(on, -1, 0); g |= np.roll(g, -1, 0) & on; ys = np.nonzero(on)[0]
     s = s.copy(); s[g & (np.arange(12)[:, None] > ys.min() + np.ptp(ys) * .45)] = 6; return s
 people.RAMP.update(apron=(0x74607c, 0xb098a4, 0xe4d4c4, 0xfff4dc), sea=(0x203450, 0x2c6070, 0x4c9c98, 0x94d4c0), bsk=(0x5c2c3c, 0x94503f, 0xc87c50, 0xf6b478), curl=(0x2c1a31, 0x44203c, 0x683c4c, 0x94605c),
-                   straw=(0x7c4c30, 0xb8843c, 0xe8b850, 0xffe49c), brass=(0x5c2c2c, 0xa4602c, 0xe4a83c, 0xffe890), rouge=(0x4c1430, 0x8c2438, 0xc84040, 0xf88868))
+                   brass=(0x5c2c2c, 0xa4602c, 0xe4a83c, 0xffe890), rouge=(0x4c1430, 0x8c2438, 0xc84040, 0xf88868))
 def baker(left, down, turn, shut, lean):  # wide at the foot, tied at the waist, a kerchief; the right hand on the bench
     b = Body(); b.push(Rx(lean), (0, 14, 0)); right = (16, 27, 23)
     def apron(p, m):
@@ -81,13 +81,13 @@ def baker(left, down, turn, shut, lean):  # wide at the foot, tied at the waist,
     b.push(Ry(turn) @ Rx(down), (0, 50, 1)); on = lambda x, y, z: (x, 62 + y, 4 + z)
     b.add('curl', [ball(on(*q[:3]), q[3]) for q in ((-10.4, -2, -4, 4.6), (10.4, -2, -4, 4.6), (0, -5, -9, 6.4), (-6, -6, -7, 5), (6, -6, -7, 5))], 1.2)
     b.add('bsk', [ball(on(0, 0, 0), 11.4, 11.4, 11), ball(on(0, -4.6, 2), 10, 7.4, 9)], 4); b.add('bsk', [ball(on(0, -2, 11.4), 2.4, 2.2, 2.2)], 0)
-    # a kerchief: over the brow and close to the head, tied behind, its two ends down the neck
-    b.add('apron', [ball(on(0, 3.6, -1.6), 12.4, 9.2, 12.2, Rx(-.28)), ball(on(3, -3.4, -12.6), 2.8, 2.6, 2.4)], 1.2)
-    b.add('apron', path([on(3, -4, -13) + (2.2,), on(6.5, -9, -15) + (2.4,), on(8, -15, -14) + (1.3,)]) + path([on(2, -4, -13) + (2.2,), on(-.5, -10, -15) + (2.3,), on(-1.5, -14, -14) + (1.2,)]), .8)
+    # a kerchief close to the head, knotted at the nape, its two ends standing out behind
+    b.add('apron', [ball(on(0, 3.6, -1.6), 12.4, 9.2, 12.2, Rx(-.28)), ball(on(0, -3, -13.4), 2.6)], 1.2)
+    for s in (-1, 1): b.add('apron', path([on(s * 2, -3, -14) + (1.6,), on(s * 9, -3.4, -15.4) + (3,), on(s * 14.4, -5.6, -15) + (1.8,)]), .8)
     b.add('brass', [ball(on(s * 11.2, -6.4, 1), 1.3) for s in (-1, 1)], 0)
     for x in (-4.8, 4.8): b.mark(on(x - .6, .8, 10.6), SHUT() if shut else EYE())
     b.mark(on(-.4, -6.8, 10.6), SMILE('ink')); return b
-REST, TAP = (-3, 27, 21), (-31, 37, 14)
+REST, TAP = (-3, 27, 21), (-35, 37, 14)
 #        left hand  down turn  shut   lean
 POSES = ((REST, .12, .35, False, .16), (REST, .12, .35, True, .16), (REST, -.02, .85, False, .13), (REST, .02, -1.15, False, .12), (TAP, .06, -1.15, False, .08))
 def cast():

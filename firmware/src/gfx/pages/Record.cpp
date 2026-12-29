@@ -14,7 +14,7 @@ namespace {
 constexpr float kLeastDb = -60.0f, kTooLoudDb = -1.5f;
 
 struct State {
-    uint32_t was = 0, loudAt = 0;
+    uint32_t was = 0, loudAt = 0, heardAt = 0;
     bool loud = false;
     float three = 0.0f;   // how far the three cloths are laid
 } gState;
@@ -126,9 +126,10 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
     timer(cv, s.need ? 0 : s.stop);
 
     constexpr int kGain = 1;
+    if (peak > 0.03f) st.heardAt = h.nowMs;   // the look stays between two hits
     const uint32_t run = f.moves.runMs % 3300;
     const Pose pose = h.active == kGain                           ? Turns
-        : (r.state != REC_DONE && peak > 0.03f)                   ? Fires
+        : r.state != REC_DONE && h.nowMs - st.heardAt < 700       ? Fires
         : f.moves.running && run < 130                            ? Blinks
         : r.state == REC_DONE && run % 1650 > 900 && h.place >= 0 ? Looks
                                                                   : Rests;
@@ -154,8 +155,7 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
         constexpr int kY = 62, kTall = 27, kPad = 14;
         const int w = Canvas::measure(F::kDisplay600_16, head.c_str(), kLs06) + 2 * kPad, x = (kWidth - w) / 2;
         cv.fill(x, kY, w, kTall, 0x0c0e18, 255, kTall / 2);
-        cv.text(F::kDisplay600_16, x + kPad, kY + 5, head.c_str(), st.loud || r.state == REC_TAKING ? kWarn : kCapInk,
-                Align::Left, kLs06);
+        cv.text(F::kDisplay600_16, x + kPad, kY + 5, head.c_str(), st.loud ? kWarn : kCapInk, Align::Left, kLs06);
     }
     keysOf(foot, ui, f);
     if (*foot.c_str()) footer(cv, foot.c_str());

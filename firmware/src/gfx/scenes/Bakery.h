@@ -18,7 +18,7 @@ inline void art(Canvas& cv, int x0, int y0, int x1, int y1, uint32_t c, int alph
 }
 
 // How a sound looks: as it cools, under the lamp, too loud, just begun.
-enum Bake : uint8_t { Fresh, Warm, Tepid, Cold, Lit, Burnt, Dough, kBakes };
+enum Bake : uint8_t { Fresh, Warm, Tepid, Cold, Lit, Burnt, Charred, Dough, kBakes };
 inline Bake cooled(float ago) { return ago < 4.0f ? Fresh : ago < 8.0f ? Warm : ago < 12.0f ? Tepid : Cold; }
 
 // It stands still with nothing in it

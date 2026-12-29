@@ -22,6 +22,8 @@ struct State {
     float from = 0.0f;   // the runner's step at the hit
     float shownMs = 0.0f;   // since a knob that shapes the light began to turn
     float lean = 0.0f, high = 0.0f;
+    float x = 0.0f, off = 0.0f;   // off: what is left of the way from where it hung before
+    int when = -1;
     bool shows = false;
 } gState;
 
@@ -147,7 +149,15 @@ void lampAndBread(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const float pace = 1.0f - expf(-dt * (1.0f / 60.0f));
     s.lean += ((back ? 1.0f : 0.0f) - s.lean) * pace;
     s.high += ((float)v[lv::TUNE] * (12.0f / 240.0f) - s.high) * pace;
-    const Lamp lamp{placeX(at), (float)kLevel - s.high, s.lean, kRow[thing < 0 ? 0 : b[thing].band] - 1};
+    // it swings over to another sound, and is exact while it follows one
+    const float to = placeX(at);
+    if (!open && s.when >= 0 && (struck || when != s.when || when >= lv::HIT1) &&
+        fabsf(to + s.off - s.x) > (float)kApart)
+        s.off = s.x - to;
+    s.off *= expf(-dt * (1.0f / 40.0f));
+    s.when = when;
+    s.x = to + s.off;
+    const Lamp lamp{s.x, (float)kLevel - s.high, s.lean, kRow[thing < 0 ? 0 : b[thing].band] - 1};
 
     fire(cv, {b.level()}, dt);
     art(cv, kRailX, kRailY, kWaveCols, kRailY + 1, kRail);

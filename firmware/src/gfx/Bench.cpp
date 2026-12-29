@@ -28,7 +28,7 @@ void Bench::add(float ago, float loud, int number, int band, float at) {
     at -= floorf(at / (float)kPlaces) * (float)kPlaces;
     const float on = floorf(at + 0.5f);
     if (fabsf(at - on) < 0.3f) at = on < (float)kPlaces ? on : 0.0f;
-    thing_[n_++] = {at, ago, ago, loud, 0.0f, (uint8_t)number, (uint8_t)band, 0};
+    thing_[n_++] = {at, ago, ago, loud, 0.0f, 0.0f, (uint8_t)number, (uint8_t)band, 0};
 }
 
 void Bench::look(const audio::Strip* s, uint32_t ms, float stepMs, bool playing, float step) {
@@ -83,7 +83,10 @@ void Bench::look(const audio::Strip* s, uint32_t ms, float stepMs, bool playing,
     float most[kBands] = {0.1f, 0.1f, 0.1f};
     for (int i = 0; i < n_; ++i) newest[thing_[i].band] = i;
     for (int i = 0; i < n_; ++i) {
-        if (thing_[i].passed >= (float)kPlaces - 0.4f && newest[thing_[i].band] != i) continue;
+        Thing& t = thing_[i];
+        const float over = newest[t.band] == i ? 0.0f : t.passed - (float)kPlaces;
+        if (over >= -0.4f && over >= t.lasts - 1.0f) continue;
+        t.eaten = fmaxf(over, 0.0f);
         most[thing_[i].band] = fmaxf(most[thing_[i].band], thing_[i].loud);
         thing_[kept++] = thing_[i];
     }
@@ -113,8 +116,8 @@ void Bench::replay(const Shelf::Bar& bar, uint32_t ms, float stepMs, float step)
         const float at = (float)t.at * 0.125f, before = i < had ? thing_[i].ago : (float)kPlaces;
         float ago = goes_ ? step_ - at : before + gone;
         if (ago < 0.0f) ago += (float)kPlaces;
-        thing_[i] = {at, ago,    ago,   0.5f, goes_ && step_ > at ? fminf((float)t.lasts, ago) : (float)t.lasts,
-                     0,  t.band, t.size};
+        thing_[i] = {at,   ago, ago,    0.5f,  goes_ && step_ > at ? fminf((float)t.lasts, ago) : (float)t.lasts,
+                     0.0f, 0,   t.band, t.size};
     }
     for (float& h : half_) h = 0.5f;
     quietMs_ = 1e6f;
