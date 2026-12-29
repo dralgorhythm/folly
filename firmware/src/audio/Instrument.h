@@ -474,7 +474,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint32_t banksSeen_ = 0;
     void hearStrip(int frames);
     void tellFound(uint32_t lanes);
-    void tapLane(int lane, int frames);
+    void tapLane(int lane, float* left, float* right, int frames);   // and plays a take of it into the sum
     volatile int8_t heardLane_ = -1;
     LaneTake* take_ = nullptr;
     bool tapped_ = false, goesOut_ = true;

@@ -2125,7 +2125,8 @@ DBOY_COLD bool Instrument::listens() const {
     return false;
 }
 
-DBOY_COLD void Instrument::tapLane(int lane, int frames) {
+DBOY_COLD void Instrument::tapLane(int lane, float* left, float* right, int frames) {
+    if (take_) take_->inMix(left, right, frames, barNow(frames), fader(lane));
     tapped_ = lane < kSounds && !playsStrip(type_[lane]);   // or it would go round
     if (!tapped_) return;
     for (int i = 0; i < frames; ++i) tap_[i] = 0.5f * (outL_[lane][i] + outR_[lane][i]);
@@ -2480,10 +2481,7 @@ void Instrument::render(float* left, float* right, int frames) {
     if (leaving_) keepLast(frames);
     renderSamplers(frames);
     tapped_ = false;
-    if (heard >= 0 && useFx) {
-        tapLane(heard, frames);
-        if (take_) take_->inMix(left, right, frames, barNow(frames), fader(heard));
-    }
+    if (heard >= 0 && useFx) tapLane(heard, left, right, frames);
     if (cyclesFn_) sec_.sampler += (uint32_t)(cyclesFn_() - cSmp);
     const uint32_t cFx = cyclesFn_ ? cyclesFn_() : 0;
     if (useFx) {
