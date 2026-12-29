@@ -38,7 +38,7 @@ static_assert(sizeof(State) <= cap::kWorldBytes, "Pawnshop state over the world 
 extern const WorldDesc kDesc;
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);   // PawnshopFace.cpp
 
-enum Preset : uint8_t { kPocketMoney, kLoanShark, kLongLease, kFlatFee, kPresets };
+enum Preset : uint8_t { kPocketMoney, kShortNotice, kLongLease, kFlatFee, kPresets };
 extern const WorldPreset kPreset[kPresets];
 
 int stopAt(int knob, uint8_t value);

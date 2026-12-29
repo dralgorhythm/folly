@@ -101,18 +101,20 @@ void light(const int* to, bool opened) {
 // The set's light on the wall and the desk is painted as at full WET (tools/art/wireless.py); it goes in two steps.
 void darken(Canvas& cv, float wet) {
     constexpr float kX = 142.5f, kY = 86.5f, kHalf = 98.0f, kTall = 54.0f, kOuter = 1.21f;
-    constexpr int kWallEnd = 132, kSetLeft = 72, kSetRight = 254, kSetTop = 107;
+    constexpr int kWallEnd = 132, kSetTop = 104, kFrame = 258;
     const auto pool = [&](float wide, uint32_t c) {
         for (int y = nearest(kY - kTall * wide); y < kWallEnd; ++y) {
             const float off = ((float)y + 0.5f - kY) / (kTall * wide),
                         half = kHalf * wide * sqrtf(unit(1.0f - off * off));
-            const int x0 = nearest(kX - half), x1 = nearest(kX + half);
+            const int x0 = nearest(kX - half), x1 = nearest(kX + half) < kFrame ? nearest(kX + half) : kFrame;
+            const int left = y < kSetTop + 4 ? 74 : 72,
+                      right = y < kSetTop + 4 ? 252 : 254;   // the set stands before it
             if (y < kSetTop) {
                 art(cv, x0, y, x1, y + 1, c);
                 continue;
             }
-            art(cv, x0, y, x1 < kSetLeft ? x1 : kSetLeft, y + 1, c);
-            art(cv, x0 > kSetRight ? x0 : kSetRight, y, x1, y + 1, c);
+            art(cv, x0, y, x1 < left ? x1 : left, y + 1, c);
+            art(cv, x0 > right ? x0 : right, y, x1, y + 1, c);
         }
     };
     if (wet > 0.5f) return;
@@ -120,7 +122,7 @@ void darken(Canvas& cv, float wet) {
         pool(kOuter, kNight);
         for (int y = 135; y < 147; ++y) {
             const float off = (float)(y - kWallEnd) / 14.0f, half = 111.0f * sqrtf(unit(1.0f - off * off));
-            art(cv, nearest(160.0f - half), y, kSetRight, y + 1, kWood);
+            art(cv, nearest(160.0f - half), y, kFrame, y + 1, kWood);
         }
     }
     pool(1.04f, kPool);
