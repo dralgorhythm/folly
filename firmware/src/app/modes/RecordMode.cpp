@@ -256,7 +256,8 @@ __attribute__((noinline)) bool RecordMode::takesLane(int li, int n, int bars, Sl
 // The take's, or what one would have
 int RecordMode::barsNow() const {
     const RecordSession& rec = p_.recSession();
-    return rec.status().bars ? rec.status().bars : kRecBars[rec.settings().bars];
+    const RecStatus& st = rec.status();   // idle, it still has the last take's bars
+    return st.state != REC_IDLE && st.bars ? st.bars : kRecBars[rec.settings().bars];
 }
 
 bool RecordMode::lands(int8_t lane[3], bool& taken) const {

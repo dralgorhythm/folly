@@ -489,6 +489,19 @@ void onThreeLanes() {
             for (int l = 0; l < cap::kLanes; ++l) back = back && laneBytes(*was, l) == laneBytes(*p.pj, l);
             ok(back, name + "one UNDO gives the song back");
         }
+    // no take on the table: BARS says it, not the take before
+    int8_t to[3];
+    bool taken;
+    const auto three = [&] { return p.ui->recLands(to, taken); };
+    ok(kRecBars[p.ui->recSettings().bars] == 8 && !three(), "8 bars kept, BARS on 8: one lane");
+    p.ui->turn(7, -2);
+    ok(kRecBars[p.ui->recSettings().bars] == 2 && three(), "8 bars kept, BARS to 2: three lanes");
+    while (p.tp->gstep / cap::kStepsPerBar < 11) p.block();
+    p.key(Key::Add);
+    p.key(Key::Ok);
+    ok(p.ui->recording().state == REC_IDLE && three(), "2 bars kept, BARS on 2: three lanes");
+    p.ui->turn(7, 2);
+    ok(kRecBars[p.ui->recSettings().bars] == 8 && !three(), "2 bars kept, BARS to 8: one lane");
 }
 }   // namespace
 
