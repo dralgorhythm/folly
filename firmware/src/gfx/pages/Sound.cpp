@@ -201,7 +201,9 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
                 inRange(so.engine, v, nd);
                 for (int i = 0; i < nd; ++i) v[i] = (int16_t)travelSeen(defs[i], v[i]);
                 scene(cv, in, kPartHex[ui.part()]);
-                if (f.heard.bench && !f.heard.bench->heard()) {
+                if (f.heard.bench && f.heard.bench->cancels())
+                    note(cv, "LEFT AND RIGHT CANCEL OUT: " GLYPH_SHIFT " + " GLYPH_REC ", INPUT PICKS ONE");
+                else if (f.heard.bench && !f.heard.bench->heard()) {
                     Text t;
                     nothingFrom(t, ui.project());
                     note(cv, t.add(": " GLYPH_SHIFT " + " GLYPH_REC " PICKS WHAT LIVE HEARS").c_str());

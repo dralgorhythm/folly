@@ -525,6 +525,28 @@ void onThreeLanes() {
     }
 }
 
+// The lane had a phrase of two bars, turned: nothing of it is left that its own pattern has no steps for
+void overATurnedPhrase() {
+    Player p;
+    for (Ground& g : p.pj->grounds) {
+        LaneHead& h = g.lanes[kLane];
+        h.under = SRC_PHRASE, h.phrase = 1, h.len = 32, h.lenAway = 16, h.euR = 30;
+    }
+    std::unique_ptr<Project> as{new Project};
+    const auto valid = [&] {
+        memcpy((void*)as.get(), p.pj.get(), sizeof *as);
+        sanitize(*as);
+        return laneBytes(*as, kLane) == laneBytes(*p.pj, kLane);
+    };
+    ok(valid(), "(a song may have such a lane)");
+    p.key(Key::Play);
+    p.openRec(false);
+    p.key(Key::Rec);
+    ok(p.until(REC_DONE, 12.0), "a take");
+    p.key(Key::Ok);
+    ok(p.pj->grounds[0].lanes[kLane].under == SRC_STEPS && valid(), "the lane is as a card would give it back");
+}
+
 // Another song lands while a take of a lane runs, and hears LINE IN
 void songWithoutLane() {
     Player p;
@@ -700,6 +722,7 @@ int main() {
     mapsFull();
     onThreeLanes();
     songWithoutLane();
+    overATurnedPhrase();
     twoBars(100, 0);
     twoBars(127, -400, true);   // far down in the mix
     twoBars(100, 0, true, 0);   // SWING goes on moving it

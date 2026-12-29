@@ -63,6 +63,7 @@ void ProjectMode::bindings(Bind b[8]) const {
             if (p_.lights().brightness()) {
                 setBind(b, 2, ScreenLight);
                 setBind(b, 3, KeyLights);
+                if (p_.lights().hasPhones()) setBind(b, 4, PhonesLevel);
             }
             return;
         }
@@ -198,9 +199,15 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
             return true;
         }
         case ScreenLight:
-        case KeyLights: {
+        case KeyLights:
+        case PhonesLevel: {
             const Brightness* l = p_.lights().brightness();
             if (!l) return false;
+            if (bd.id == PhonesLevel) {
+                c.label.add("PHONES");
+                c.value.add(l->phones > 0 ? "+" : "").num(l->phones).add(" dB");
+                return true;
+            }
             c.label.add(bd.id == ScreenLight ? "SCREEN" : "KEY LIGHTS");
             if (bd.id == KeyLights) c.value.add(l->dimKeys ? "DIM" : "FULL");
             else c.value.num(l->screen * 100 / Brightness::kSteps).ch('%');
@@ -288,12 +295,14 @@ bool ProjectMode::apply(const Bind& bd, int d) {
             return true;
         }
         case ScreenLight:
-        case KeyLights: {
+        case KeyLights:
+        case PhonesLevel: {
             const Brightness* l = p_.lights().brightness();
             if (!l) return true;
             Brightness b = *l;
             if (bd.id == ScreenLight) b.screen = (uint8_t)clampi(b.screen + sg, 1, Brightness::kSteps);
-            else b.dimKeys = sg < 0;
+            else if (bd.id == KeyLights) b.dimKeys = sg < 0;
+            else b.phones = (int8_t)clampi(b.phones + sg, Brightness::kPhonesLow, Brightness::kPhonesTop);
             p_.lights().setBrightness(b);
             return true;
         }
@@ -345,9 +354,16 @@ bool ProjectMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
             hi = kCardSlots;
             return true;
         case ScreenLight:
-        case KeyLights: {
+        case KeyLights:
+        case PhonesLevel: {
             const Brightness* l = p_.lights().brightness();
             if (!l) return false;
+            if (bd.id == PhonesLevel) {
+                value = l->phones;
+                lo = Brightness::kPhonesLow;
+                hi = Brightness::kPhonesTop;
+                return true;
+            }
             const bool screen = bd.id == ScreenLight;
             value = screen ? l->screen : !l->dimKeys;
             lo = screen ? 1 : 0;

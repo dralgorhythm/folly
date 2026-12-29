@@ -549,6 +549,7 @@ int main() {
 #endif
         recoveryService(now);
         dac.tick(now);
+        if (DBOY_PHONES) dac.setPhones(board::dimmer.now().phones);
         board::tellLineIn();
         board::keepListening();
         DBOY_PASS_DID("input");

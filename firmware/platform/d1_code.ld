@@ -19,3 +19,4 @@
     */src/audio/Sampler.cpp.*(.text .text.*)
     */src/fx/lane/BadLine.cpp.*(.text .text.*)
     */src/fx/lane/Shortwave.cpp.*(.text .text.*)
+    */src/fx/lane/LaneStrip.cpp.*(.text .text.*)

@@ -81,10 +81,12 @@ def ours():
     land = (yy >= slope[None, :]) & (yy < 94) & (xx > 188); p.m(land, HILL); p.m(land & (yy < slope[None, :] + 1), WOOD)
     sand = (yy >= 92) & (xx >= edge); p.m(sand, SAND); p.dither(sand & (xx > edge + 7 + (yy - 92) * .22), S[3], 2); dune = edge + 13 + (yy - 92) * .36 + wobble(180, 1.6, 4, 30)[:, None]; dune = np.maximum.accumulate(np.where(dune > 900, 0, dune), 0); p.m(sand & (xx > dune), HILL); p.m(sand & (xx > dune) & (xx < dune + 1.5), WOOD)
     p.m((yy >= 92) & (yy < 131) & (xx >= edge - 2 - (yy - 92) * .04) & (xx < edge), S[5]); p.dither((yy >= 98) & (yy < 134) & (xx >= edge - 7 - (yy - 92) * .1) & (xx < edge - 3), S[4], 2)
+    # level ground for the high cabin
+    y = int(slope[294]) + 1; [p.rect(x, y + max(0, 287 - x), x + 1, int(slope[x]) + 1, HILL) for x in range(284, 295) if slope[x] >= y]
     # woods on the slope; a gap for the camp
     for x, dy, h in ((252, 6, 11), (258, 4, 13), (264, 7, 12), (283, 9, 14), (289, 12, 15), (295, 15, 16), (302, 20, 18), (310, 22, 20), (317, 26, 22), (307, 9, 11), (315, 8, 12), (247, 9, 9)): pine(p, x, int(slope[x]) + dy, h, INK, WOOD)
     # the high cabin
-    y = int(slope[294]) + 1; p.rect(288, y - 5, 300, y, WOOD); [p.rect(287 + k, y - 5 - k, 301 - k, y - 4 - k, SNOW) for k in range(4)]; p.rect(297, y - 11, 299, y - 7, WOOD)
+    p.rect(288, y - 5, 300, y, WOOD); [p.rect(287 + k, y - 5 - k, 301 - k, y - 4 - k, SNOW) for k in range(4)]; p.rect(297, y - 11, 299, y - 7, WOOD)
     # the village at the water
     for x, b, w, h in ((222, 92, 9, 6), (233, 89, 8, 6), (256, 90, 10, 7), (268, 86, 9, 6)):
         p.rect(x, b - h, x + w, b, FAR); p.rect(x, b - h, x + 1, b, S[6]); [p.rect(x - 1 + k, b - h - k, x + w + 1 - k, b - h - k + 1, INK) for k in range(1, 5)]; p.rect(x - 1, b - h, x + w + 1, b - h + 1, INK); [p.rect(x - 1 + k, b - h - k, x + k, b - h - k + 1, S[6]) for k in range(5)]
