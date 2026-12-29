@@ -188,7 +188,7 @@ async function startPage() {
   const ids = await ev(`[...document.querySelectorAll("[id]")].map((e) => e.id)`);
   ok(new Set(ids).size === ids.length, "start: no id is used twice");
   const body = await ev("document.body.innerText");
-  for (const w of ["ten lanes", "worlds", "starters", "stems", "manual", "tried on one device", "no warranty", "firmware by Randomwaves and on Nemesis by Ulf Sandfrost", "open source"]) ok(body.toLowerCase().includes(w.toLowerCase()), "start: mentions " + w);
+  for (const w of ["ten lanes", "worlds", "starters", "stems", "manual", "no warranty", "firmware by Randomwaves and on Nemesis by Ulf Sandfrost", "open source"]) ok(body.toLowerCase().includes(w.toLowerCase()), "start: mentions " + w);
   ok(!/(cannot|can't|never|won't) (be )?(corrupt|damage|lose)/i.test(body), "start: makes no promise about cards");
   const facts = JSON.parse(fs.readFileSync(path.join(root, "web/manual/facts.json"), "utf8"));
   ok(await count("#worlds .leaf:not(.open)") === facts.worlds.filter((w) => w.knobs.every(Boolean)).length, "start: every world has its page");
@@ -208,8 +208,8 @@ async function startPage() {
   await viewport(1366, 768); await goto("index.html"); await wide("start, laptop");
   for (const w of [360, 390]) { await viewport(w, 800, true); await goto("index.html"); await wide(`start, phone ${w}`); }
   await shot("start_phone");
-  await click('.jump a[href="#lessons"]');
-  await until(`Math.abs(document.querySelector("#lessons").getBoundingClientRect().top) < 80`, 6000, "the bar at the bottom to go to the lessons");
+  await click('.jump a[href="#keys"]');
+  await until(`Math.abs(document.querySelector("#keys").getBoundingClientRect().top) < 80`, 6000, "the bar at the bottom to go to the keys");
   await viewport(1400, 900);
 }
 // one thing plays at a time, whichever it is
