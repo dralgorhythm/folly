@@ -80,9 +80,10 @@ made from a copy on which both have gone home. `ctest -R performers` holds every
 
 **When a stored value changes its meaning:**
 
-- Until the first release an old file is refused, not misread. A change to what a sound's values mean moves `kSoundsNow` (`ProjectFile.cpp`), for songs and
-  kits; one to a song's steps or Grounds moves `kStepsNow`, and only songs that would play otherwise need refusing. The song in memory stays, PROJECTS says
-  SLOT UNREADABLE, and the next save there replaces the file. From the release on it converts. A preset has no such mark.
+- **A file that 1.0 or a later release saved always opens, and plays what it played.** A change of meaning converts it at load. A change to what a sound's values
+  mean moves `kSoundsNow` (`ProjectFile.cpp`), for songs and kits; one to a song's steps or Grounds moves `kStepsNow`. A preset has no such mark.
+- A file from before 1.0 that would play otherwise is refused, not misread. The song in memory stays, PROJECTS says SLOT UNREADABLE, and the next save there
+  replaces the file.
 - A value a file doesn't have loads at the value that leaves the sound as it was, never at 0: a sound's and COLOUR's values carry their count, and a lane
   effect's record says `kNoValue` where its effect has no knob.
 - An older build does not know a newer song's meaning, and what it saves is lost for good. Never go back to an older build with songs a newer one saved.

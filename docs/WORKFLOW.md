@@ -15,7 +15,7 @@ Never push to `main` directly. Tests must build on Linux as well as macOS: inclu
 
 ## Finding work
 
-Planned work is in GitHub Issues. A milestone is an outcome a player or a builder would notice.
+Planned work is in GitHub Issues. A milestone is a release (`docs/RELEASE.md`) or an outcome a player or a builder would notice.
 
 - **Take one** without the label `taken` or `blocked`, from the milestone nearest to done. Add `taken` and your name in its Owner line, or say in a comment that you have it.
 - **An issue says** what to change, what proves it (Done when), what it waits on, and who has it. It waits on another issue or a fact, never on a date.
