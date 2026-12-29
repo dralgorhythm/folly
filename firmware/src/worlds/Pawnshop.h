@@ -26,10 +26,13 @@ struct State {
     uint8_t which[kRows];   // the thing that did
     uint8_t kinds[kRows];
     uint8_t played : 1, called : 1;   // you, in this bar; this is the bar all is called in
+    uint8_t fresh : kRows;   // the shelves that got something on this bar line, a bit each
+    uint16_t yours[kRows];   // the steps of this bar you played, for the page, a bit each
 };
 static_assert(sizeof(State) <= cap::kWorldBytes, "Pawnshop state over the world cap");
 
 extern const WorldDesc kDesc;
+void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);   // PawnshopFace.cpp
 
 enum Preset : uint8_t { kPocketMoney, kLoanShark, kLongLease, kFlatFee, kPresets };
 extern const WorldPreset kPreset[kPresets];
@@ -39,6 +42,7 @@ int stopsOf(int knob);
 int percent(int stop);
 int termBars(int stop);   // 0: never
 int strikes(const State& s, int row, int i);   // in the bar that plays
+int room(int shelves, int row);   // SHELVES, the low one first: how many of `row` play
 bool falls(int n, int q);   // one of n strikes spread over a bar is on its q-th step
 
 }   // namespace pawnshop
