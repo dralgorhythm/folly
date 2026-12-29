@@ -111,6 +111,9 @@ Leave any of these for a better page. A place may stay empty (DBOY_CONTROLS_ADD=
 | EXCITE | HAND | BOW | HAND · PRESS · PLACE · AIR | VIBRATO · SPEED · GLIDE · VEL PRESS |
 | BODY | BODY | BOW | TUNE · BRIGHT · BODY · SIZE | ATTACK · DECAY · SUSTAIN · RELEASE |
 | COLOUR | COLOUR | BOW | FILTER · RESO · ENV · ENV DECAY | DRIVE · BITS · RATE · DRIFT |
+| EXCITE | LIVE | LIVE | PLAYS · WHEN · REVERSE · TUNE | ATTACK · DECAY · SUSTAIN · RELEASE |
+| BODY | LIVE | LIVE | PLAYS · WHEN · REVERSE · TUNE | ATTACK · DECAY · SUSTAIN · RELEASE |
+| COLOUR | COLOUR | LIVE | FILTER · RESO · ENV · ENV DECAY | DRIVE · BITS · RATE · DRIFT |
 
 Pages not built yet: (0).
 
@@ -118,4 +121,11 @@ Pages not built yet: (0).
 
 For information: a knob that most of the page's relatives have somewhere else. Meant? Keep it, there is nothing to add. Not meant? Move it.
 
-- EXCITE EXCITE (METAL): TUNE is second; 6 of 6 other sound pages have it first
+- BODY AMP (PRISM): ATTACK is first; 4 of 5 other sound pages have it fifth
+- BODY AMP (PRISM): SUSTAIN is third; 4 of 5 other sound pages have it seventh
+- BODY AMP (PRISM): RELEASE is fourth; 4 of 5 other sound pages have it eighth
+- BODY AMP (SAMPLER): ATTACK is first; 4 of 5 other sound pages have it fifth
+- BODY AMP (SAMPLER): SUSTAIN is third; 4 of 5 other sound pages have it seventh
+- BODY AMP (SAMPLER): RELEASE is fourth; 4 of 5 other sound pages have it eighth
+- EXCITE EXCITE (METAL): TUNE is second; 6 of 7 other sound pages have it first
+- EXCITE LIVE (LIVE): TUNE is fourth; 6 of 7 other sound pages have it first

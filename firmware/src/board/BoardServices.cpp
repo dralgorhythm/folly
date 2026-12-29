@@ -172,8 +172,7 @@ class BoardServices : public app::Services {
     void recListen(const app::RecSettings& s, bool on) override {
         const bool line = on && s.source == app::REC_LINE;
         lineIn.want(audio::LineIn::Page, line);
-        if (on && s.source != app::REC_FOLLY && engines::find(core::unit::Live))
-            recHears = true, recChannel = s.channel;
+        if (on && s.source != app::REC_FOLLY) recHears = true, recChannel = s.channel;
         switchLineIn();
         if (line) dac.setLineInGain(s.gain);
         recorder.setSource(s.source);

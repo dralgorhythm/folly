@@ -41,6 +41,7 @@ static double apart(const std::vector<float>& a, const std::vector<float>& b) {
 }
 
 static void engine(const EngineDesc& d) {
+    if (d.flags & kReadsStrip) return;   // it plays what comes in: tests/audio/test_live.cpp
     constexpr int kLen = 9600;
     for (int p = 0; p < cap::kListenPoints; ++p) {
         const ListenPoint& pt = d.listen[p];

@@ -505,7 +505,7 @@ void Ui::frame(UiFrameState& f) const {
 }
 
 bool Ui::onBench() const {
-    if (ps.mode == Mode::Record) return engines::find(core::unit::Live) != nullptr;
+    if (ps.mode == Mode::Record) return true;
     if (ps.mode != Mode::Sound || page() < kFaceEngine) return false;
     return listensAt(ps.sel);
 }
