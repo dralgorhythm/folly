@@ -1770,6 +1770,16 @@ void Instrument::duckStart(int offset) {
     fx_.duckHit(offset);
 }
 
+// CHOKE: a hit ends what the other lanes of its group play. Its own lane's hits end in Sampler::start.
+DBOY_COLD void Instrument::chokeOthers(int p, const app::Lock* locks, int nLocks) {
+    int group = sound(p).params[lanePageIndex(app::PG_SAMP) * kParamsPerPage + 7];
+    for (int i = 0; i < nLocks; ++i)
+        if (locks[i].key == app::lockKey(app::PG_SAMP, 7)) group = locks[i].value;
+    if (group <= 0) return;
+    for (int q = 0; q < kSounds; ++q)
+        if (q != p) sampler_[q].choke(group);
+}
+
 int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     app::Lock locks[app::kLocksPerStep];   // let go of the handle first, whatever happens to the note
     const int nLocks = reserved_.take(ns.ahead, locks);
@@ -1779,6 +1789,8 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     // the source's starts, not its audio: one with no voice, or left out of a stem, still pumps
     if (p == duckSource_) duckStart(offset);
     const bool kept = onlyLane_ >= 0 && ns.lane != onlyLane_;
+    // before a stem leaves the hit out: the stem of an open hat ends where the closed one cuts it
+    if (ns.sampler && !outOnly(ns.lane)) chokeOthers(p, locks, nLocks);
     // a stem: the source plays on for the pump, and the section keeps it out
     if (kept && !(p == duckSource_ && fx_.unheard())) return -1;
     if (!kept) fx_.noteHit(offset);

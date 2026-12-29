@@ -397,6 +397,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void ringsOn(int p);
     void setStrip(int p, const int16_t* colour);   // tone, corners and COMP
     void keepLast(int frames);
+    void chokeOthers(int p, const app::Lock* locks, int nLocks);
     void renderSamplers(int frames);
     void trimNotes(int part, int most);
     int slideMs(int part) { return res_.colour(part)[engines::colour::SLIDE]; }   // a step's lock holds
