@@ -323,6 +323,7 @@ void EngineLanes::unlock(Lane& L, Slot& s) {
     s.patch = -1;
     for (const Slot& o : L.slots)
         if (o.v && o.patch == k) return;
+    if (L.own.patch == k) return;
     locked_[k].lane = -1;
     if (L.shared == k) L.shared = -1;
 }
@@ -355,7 +356,11 @@ void EngineLanes::drop(int lane, int slot, bool giveBack) {
 }
 
 void EngineLanes::stopAll(int lane) {
+    Lane& L = lanes_[lane];
     for (int j = 0; j < cap::kLaneVoices; ++j) drop(lane, j, true);
+    unlock(L, L.own);
+    L.own = Slot();
+    L.open = false;
 }
 
 DBOY_COLD void EngineLanes::leave(int lane, float l, float r) {
@@ -449,9 +454,77 @@ bool EngineLanes::trimOne() {
     return false;
 }
 
+// A note's own patch, an index into locked_; -1: it plays the lane's, also when none is free.
+int8_t EngineLanes::patchFor(Lane& L, const int16_t* locked, bool spare) {
+    if (!locked && !spare) return -1;
+    // copied by an earlier note of the chord
+    if (spare && L.shared >= 0 && L.sharedShed == L.shedEngine) return L.shared;
+    const int k = freeLocked();
+    if (k < 0) return -1;
+    if (spare) {
+        memcpy(locked_[k].p.b, spare_[L.index].b, L.d->patchBytes);
+        L.shared = (int8_t)k;
+        L.sharedShed = L.shedEngine;
+    } else L.d->compile(locked, L.ctx, locked_[k].p.b);
+    if (L.shedEngine && L.d->shed) L.d->shed(locked_[k].p.b, L.shedEngine);
+    locked_[k].lane = (int8_t)L.index;
+    locked_[k].gen = L.gen;
+    return (int8_t)k;
+}
+
+// `patch` as patchFor() gives it.
+void EngineLanes::turnOpen(Lane& L, int8_t patch) {
+    if (L.own.patch != patch) unlock(L, L.own);
+    L.own.patch = patch;
+    L.own.order = ++order_;
+    if (patch < 0) freshen(L);
+    L.d->open(L.own.v, patchOf(L, L.own));
+}
+
+void EngineLanes::keepOpen(int lane, bool heard, int tonic) {
+    Lane& L = lanes_[lane];
+    L.ctx.tonic = (int16_t)tonic;
+    L.began = L.clock;
+    if (!L.d || !L.d->opens || !L.compiled) return;
+    if (heard && L.d->opens(L.base.b) != engines::Open::No) {
+        if (!L.own.v) {
+            L.own.v = L.arena;
+            memset(L.own.v, 0, L.d->voiceBytes);   // C3
+        }
+        L.open = true;
+        L.d->open(L.own.v, patchOf(L, L.own));   // the lane's values may have moved
+    } else if (L.open) {
+        L.open = false;
+        L.d->release(L.own.v);
+    }
+}
+
+void EngineLanes::playOpen(Lane& L, float* l, float* r, int n) {
+    void* const v = L.own.v;
+    if (L.d->render(&v, 1, patchOf(L, L.own), L.mod, l, r, n) || L.open) return;
+    unlock(L, L.own);
+    L.own = Slot();
+}
+
 int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* locked, bool spare) {
     Lane& L = lanes_[lane];
     if (!L.d) return kNoVoice;
+    int8_t made = -1;
+    if (L.open && !ev.value) {
+        made = patchFor(L, locked, spare);
+        if (L.d->opens(made < 0 ? L.base.b : locked_[made].p.b) == engines::Open::Moves) {
+            turnOpen(L, made);
+            endFade(L);
+            colour::hit(L.cs, L.cp, (float)ev.vel / 127.0f);
+            return (int32_t)((uint32_t)kOpenSlot << 24 | (L.own.order & 0xFFFFFFu));
+        }
+    }
+    const auto none = [&] {
+        Slot s;
+        s.patch = made;
+        unlock(L, s);
+        return kNoVoice;
+    };
     // a kOneObject engine re-strikes its one slot; at VOICES the first to lose is taken in place
     int n = 0, pick = firstToLose(L, n);
     bool restrike = pick >= 0 && ((L.d->flags & engines::kOneObject) || n >= L.cap);
@@ -460,12 +533,12 @@ int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* l
         pick = -1;
         for (int j = 0; j < cap::kLaneVoices && pick < 0; ++j)
             if (!L.slots[j].v) pick = j;
-        if (pick < 0) return kNoVoice;
+        if (pick < 0) return none();
         void* v = pool_->acquire(&L, pick);
         int own = -1;
         if (!v) {
             v = pool_->victim(&L, own);
-            if (!v) return kNoVoice;
+            if (!v) return none();
             if (own >= 0) pick = own;
             else pool_->give(v, &L, pick);
         }
@@ -477,24 +550,8 @@ int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* l
         }
     }
     Slot& s = L.slots[pick];
-    unlock(L, s);
-    if (locked || spare) {   // no patch free: plays the lane's
-        // copied by an earlier note of the chord
-        const bool same = spare && L.shared >= 0 && L.sharedShed == L.shedEngine;
-        const int k = same ? L.shared : freeLocked();
-        if (same) s.patch = (int8_t)k;
-        else if (k >= 0) {
-            if (spare) {
-                memcpy(locked_[k].p.b, spare_[lane].b, L.d->patchBytes);
-                L.shared = (int8_t)k;
-                L.sharedShed = L.shedEngine;
-            } else L.d->compile(locked, L.ctx, locked_[k].p.b);
-            if (L.shedEngine && L.d->shed) L.d->shed(locked_[k].p.b, L.shedEngine);
-            locked_[k].lane = (int8_t)lane;
-            locked_[k].gen = L.gen;
-            s.patch = (int8_t)k;
-        }
-    }
+    if (made < 0 || s.patch != made) unlock(L, s);
+    s.patch = made >= 0 ? made : patchFor(L, locked, spare);
     if (s.patch < 0) freshen(L);
     s.held = true;
     s.order = ++order_;
@@ -532,6 +589,8 @@ void EngineLanes::release(int lane, int32_t handle) {
     if (handle < 0) return;
     Lane& L = lanes_[lane];
     const int j = (int)((uint32_t)handle >> 24);
+    if (j == kOpenSlot && L.open && (L.own.order & 0xFFFFFFu) == ((uint32_t)handle & 0xFFFFFFu))
+        return turnOpen(L, -1);   // back to the lane's own
     if (j >= cap::kLaneVoices) return;
     Slot& s = L.slots[j];
     if (!s.v || !s.held || (s.order & 0xFFFFFFu) != ((uint32_t)handle & 0xFFFFFFu)) return;
@@ -614,7 +673,7 @@ void EngineLanes::render(int lane, float* l, float* r, int n) {
     }
     pool_->playFades(&L, l, r, n);   // voices the pool took from this lane
     if (L.rest) playRest(L, l, r, n);
-    if (!L.d || sounding(lane) == 0) {
+    if (!L.d || (sounding(lane) == 0 && !L.own.v)) {
         colour(L, nullptr, nullptr, l, r, n);   // its tail
         L.clock += (uint32_t)n;   // in silence too
         return;
@@ -624,7 +683,14 @@ void EngineLanes::render(int lane, float* l, float* r, int n) {
     memset(bl, 0, sizeof bl);
     if (!mono) memset(br, 0, sizeof br);
     if (L.slides) slideOn(L);
-    renderVoices(L, bl, mono ? nullptr : br, n);
+    if (L.d->flags & engines::kReadsStrip) {
+        const uint32_t in = L.clock - L.began;
+        L.mod.at = now_.at + in;
+        L.mod.bar = now_.bar;
+        L.mod.intoBar = now_.intoBar < 0.0f ? -1.0f : now_.intoBar + (float)in;
+    }
+    if (L.own.v) playOpen(L, bl, mono ? nullptr : br, n);
+    if (L.voices) renderVoices(L, bl, mono ? nullptr : br, n);
     if (!(fabsf(bl[n - 1]) < kGone && (mono || fabsf(br[n - 1]) < kGone))) endGone(L, bl, mono ? nullptr : br);
     colour::level(L.cs, bl, mono ? nullptr : br, n);
     colour(L, bl, mono ? nullptr : br, l, r, n);
@@ -633,12 +699,12 @@ void EngineLanes::render(int lane, float* l, float* r, int n) {
 
 bool EngineLanes::busy(int lane) const {
     const Lane& L = lanes_[lane];
-    return L.voices || L.fade >= 0 || L.rest > 0 || pool_->fadesPlaying(&L) > 0 || colour::ringing(L.cs);
+    return L.voices || L.own.v || L.fade >= 0 || L.rest > 0 || pool_->fadesPlaying(&L) > 0 || colour::ringing(L.cs);
 }
 
 float EngineLanes::cost(int lane) const {
     const Lane& L = lanes_[lane];
-    const int v = sounding(lane);
+    const int v = sounding(lane) + (L.own.v ? 1 : 0);
     const float parted = (L.parted || L.slides) && L.calls > 1 ? (float)(L.calls - 1) * kPartUnits : 0.0f;
     return (L.d && v ? L.d->cost(L.base.b) * (float)v : 0.0f) + parted + (busy(lane) ? colour::cost(L.cp) : 0.0f);
 }
