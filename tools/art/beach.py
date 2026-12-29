@@ -23,6 +23,7 @@ def paint(whole=True):  # whole=False: without its lighthouse and shells (finds_
         for i in range(n // 3): x = int(R.integers(0, W)); L = int(R.integers(9, 14 + (y - 70))); p.rect(x, y, x + L, y + 1, SEA0 if y > 84 else SKY3)
     # a low cliff with pines and a lighthouse
     X0 = 244; top = SEA - 9 + wobble(W, 2.0, 4, 7) + np.clip((X0 + 22 - X) * .5, 0, 9)
+    if whole: top = np.where((X >= X0 + 3) & (X < X0 + 30), np.maximum(66, 66 + (X0 + 6 - X) * 2), top)  # a flat bluff under the house and the light
     m = p.ridge(top) & (p.yy < SEA) & (p.xx > X0); p.m(m, FAR)
     for x in range(X0 + 34, W, 5):
         h = int(R.integers(6, 13)); y = int(top[x]) + 1
