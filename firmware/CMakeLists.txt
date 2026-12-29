@@ -211,6 +211,12 @@ foreach(_opt DBOY_RECOVERY_DRILL DBOY_CRASH_DRILL)
     endif()
 endforeach()
 
+# PAWNSHOP, the World: in main without its page (docs/board_checks/pawnshop.md)
+option(DBOY_PAWNSHOP "The World PAWNSHOP, which has no page yet" OFF)
+if(DBOY_PAWNSHOP)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PAWNSHOP=1)
+endif()
+
 # The external memory (#71): a test of all 16 MB at every start under each read timing. See board/SdramTest.h.
 option(DBOY_SDRAM_TEST "TEST BUILDS ONLY: test the whole SDRAM at start-up, six read settings, ~20 s" OFF)
 if(DBOY_SDRAM_TEST)
