@@ -42,6 +42,8 @@ for f in sorted(os.listdir(f"{ROOT}/tests/board/backdrops")):
         shutil.copy(f"{ROOT}/tests/board/backdrops/{f}", f"{out}/FOLLY/BD/bd{units[unit] + 1000 * cast:05d}.nbd")
         nscenes += 1
 shore = [("evening", "evening"), ("porch", "porch")] + [(f"finds_{place}", f"finds{place}") for place in ("beach", "village", "woods", "lake")]
+if "--voice-tune" in sys.argv:
+    shore.append(("hill_town", "hilltown"))
 for f, unit in shore:  # the evening shore and FINDS' places
     for cast, over in (("", 0), ("_cast", 1000)):
         shutil.copy(f"{ROOT}/content/art/{f}{cast}.nbd", f"{out}/FOLLY/BD/bd{units[unit] + over:05d}.nbd")
