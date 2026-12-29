@@ -42,6 +42,8 @@ class Strip {
     void freeze(bool on) { frozen_ = on; }
     // Main loop. On: no rest, so whoever copies from it has its places stand still
     void stay(bool on) { stays_ = on; }
+    // Main loop. On: the input hisses, so it comes in silent while it holds no sound
+    void gate(bool on) { gated_ = on; }
     // Main loop, with the audio held. In bars: the whole bars up to the last one with sound in it, in one row. Else, or
     // when the last sound came after STOP: from 50 ms before it began until it died away. False: there is nothing.
     bool last(bool inBars, bool playing, Last& out) const;
@@ -76,9 +78,11 @@ class Strip {
     Mark& addMark(uint32_t at);
 
    private:
+    float gateTo(float peak, int frames) const;
     void put(float x);
     void noteLine();
-    void judge(int frames);
+    float leastSound() const;
+    void judge(float peak, int frames);
     void back(uint32_t frames);
     void keepWithin();
 
@@ -94,12 +98,13 @@ class Strip {
     uint8_t number_ = 0;
     int nLines_ = 0, bar_ = 0, due_ = -1;
     bool playing_ = false, barLoud_ = false;
-    volatile bool heard_ = false, stays_ = false;
+    volatile bool heard_ = false, stays_ = false, gated_ = false;
     // the last sound with a second of silence before it
     uint32_t soundFrom_ = 0, soundTo_ = 0, hush_ = 0;
     bool fromStop_ = false;
     // the input's own noise: its quietest moment in the last 15 to 30 seconds
-    float peak_ = 0.0f, most_ = 0.0f, low_ = 1.0f, lowBefore_ = 1.0f;
+    float most_ = 0.0f, low_ = 1.0f, lowBefore_ = 1.0f;
+    float open_ = 1.0f;   // the gate's gain
     uint32_t mostFor_ = 0, lowFor_ = 0;
     uint32_t quiet_ = 0;   // samples since the last sound
 };
