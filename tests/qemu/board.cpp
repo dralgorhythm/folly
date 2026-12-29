@@ -103,10 +103,10 @@ void liveLanes() {
     for (auto& block : lineWords)
         for (uint32_t& w : block) w = (uint32_t)((int32_t)(r = r * 1664525u + 1013904223u) >> 2);
 }
-void hear(const audio::Instrument& in, int b) {   // as AudioEngine::renderBlock
+void hear(const audio::Instrument& in, int b) {   // as audio/Turn.h, without a recorder
     static uint32_t silence[2 * kBlock];
     lineIn.block(b % 344 < 90 ? lineWords[b % 8] : silence, kBlock);
-    hearing.block(lineIn, nullptr, kBlock, in.barNow(kBlock), 120);
+    hearing.block(lineIn, nullptr, kBlock, in.barNow(kBlock), 120 - kBlock);
 }
 
 void holdFill(bool down) {   // as Ui does with the key
@@ -168,9 +168,9 @@ void play(const char* name, const app::SampleLib& lib, bool song, int blocks) {
         in->prebuild();
         boardMark();
         const uint32_t from = boardClock();
+        if (live) hear(*in, b);
         in->beginBlock();   // the interrupt's as well
         in->render(outL, outR, kBlock);
-        if (live) hear(*in, b);
         const uint32_t cycles = boardClock() - from;
         boardRest();
         behind = (behind > budget ? behind - budget : 0) + cycles;

@@ -62,6 +62,7 @@ void says(Text& t, const Ui& ui, const UiFrameState& f, bool loud) {
         t.add("LANE ").num(ui.recHeardLane()).add(" IS LIVE: TURN HEARS");
     else if (ui.recHeardLane() && !ui.laneHeard(ui.recHeardLane() - 1))
         t.add("LANE ").num(ui.recHeardLane()).add(" IS MUTED");
+    else if (s.source == REC_LINE && f.heard.bench->cancels()) t.add("LEFT AND RIGHT CANCEL OUT: INPUT PICKS ONE");
     else if (s.source != REC_FOLLY && !f.heard.shelf->count() && !f.heard.bench->heard()) nothingFrom(t, ui.project());
 }
 

@@ -29,6 +29,7 @@ PRISM, VEL_CUT = 25, 15   # core/Id.h, engines/Prism.h
 PM_LEVEL, LEVEL, TOL, TRIM = 16, 4, 1.0, (-600, 60)  # app/PresetFile.h, engines/Colour.h, dB, COLOUR LEVEL's range
 # engineStart: an engine, and (preset row, trim) for each of SOUND_ROLES
 STARTS = re.compile(r"STARTS\((\w+)((?:, -?\d+)+)\)")
+AS_IT_COMES = ("Live",)   # as loud as what is plugged in: its trims are 0
 SOUND_ROLES = ("Kick", "Snare", "Hat", "Ride", "Perc", "Tom", "Bass", "Chord", "Lead", "Pad")  # app/Roles.h soundRoleAt
 # the rest is its place (tools/sound_places.py)
 ROW = re.compile(r"ROW\((\w+), (\w+), (\d+), (\w+)(?:, (-?\d+))?((?:, \d+)*)\)")
@@ -97,6 +98,8 @@ def trims():
         add(str(p["id"]), prs.ROLES[p["role"]].lower(), p["engine"], p["voices"], (list(p["v"]) + [0] * 99)[:params[p["engine"]]], c)
     src = open(PARAMS).read()
     for unit, cells in STARTS.findall(src):
+        if unit in AS_IT_COMES:
+            continue
         e = engs[unit.upper()]
         for r, row in zip(SOUND_ROLES, starts(cells)[::2], strict=True):
             v, names = list(e["presets"][row]["v"]), [p["name"] for p in e["params"]]
@@ -113,7 +116,7 @@ def trims():
     loud = phrase_level.level(sounds)
     t = {k: max(TRIM[0], min(TRIM[1], int(round((targets[r] - loud[k]) * 2)) * 5)) for k, r in role.items()}
     return {k: v for k, v in t.items() if isinstance(k, str)}, {k: v for k, v in t.items() if len(k) == 2 and isinstance(k, tuple)}, \
-        {k[:2]: v for k, v in t.items() if len(k) == 3 and isinstance(k, tuple)}
+        {(u, r): 0 for u in AS_IT_COMES for r in SOUND_ROLES} | {k[:2]: v for k, v in t.items() if len(k) == 3 and isinstance(k, tuple)}
 
 
 def starts(cells):

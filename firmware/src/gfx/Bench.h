@@ -43,6 +43,7 @@ class Bench {
     float sinceLine() const { return lineMs_; }   // ms since the bar began anew, long ago at first
     float sinceHit() const { return hitMs_; }   // ms since a sound began, by its rise
     bool heard() const { return n_ || level_ > 0.0f; }
+    bool cancels() const { return cancels_; }   // audio::Strip's
     const Tuner& tuner() const { return tuner_; }
     // The `ago`th last sound of a band (-1: of all), as LIVE counts them; -1: none
     int last(int band, int ago) const;
@@ -64,7 +65,7 @@ class Bench {
     float step_ = 0.0f, level_ = 0.0f, newestLoud_ = 0.0f, quietMs_ = 1e6f, lineMs_ = 1e6f, hitMs_ = 1e6f;
     uint32_t was_ = 0, seen_ = 0, end_ = 0;
     uint8_t told_ = 0;
-    bool replays_ = false, begun_ = false, goes_ = false, rings_ = false;
+    bool replays_ = false, begun_ = false, goes_ = false, rings_ = false, cancels_ = false;
 };
 
 // The lane that plays it, for LIVE's page.

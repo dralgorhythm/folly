@@ -34,8 +34,9 @@ Card card;
 using namespace app;
 using core::crc32;
 
-// SDRAM left free: past it the board stops (memory/SdramHeap.h)
-constexpr size_t kReserveBytes = 32u * 1024u;
+// SDRAM left free after the samples took theirs, last of all. Nobody should need it: past it the board stops
+// (memory/SdramHeap.h)
+constexpr size_t kReserveBytes = 4u * 1024u;
 // each of the two audition buffers: 3 s at 48 kHz, all that a preview plays
 constexpr size_t kAuditionFrames = 3u * 48000u;
 constexpr size_t kPathPool = 160u * 1024u;

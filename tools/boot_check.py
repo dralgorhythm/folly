@@ -9,7 +9,7 @@ Exit 1 when:
     over with some on, and one that fires would hang the board in Default_Handler. All start on, so any bootloader's
     leftovers are covered
     a halt leaves sound in the audio transfer, which goes round by itself: the board would buzz until the power goes
-    a driver gets a wrong clock, or a card that answers does not start or gives no block (tools/boot_hardware.py)
+    a driver gets a wrong clock, or a card that answers does not start or keep a file (tools/boot_hardware.py)
 --print also names the drivers' functions that nothing here ran: those only the board proves.
 NVIC, RCC and PWR are modelled as far as the start-up waits on them; every other register is plain memory.
 """
@@ -167,7 +167,7 @@ def main(argv):
         print("\n".join("FAIL " + line for line in wrong))
         return 1
     print(f"start-up: {len(on)} interrupts on, each with its handler, from a bootloader that left all {IRQS} on; {len(HALTS)} ways to halt, all silent; the drivers' clocks are right, "
-          f"an emulated card starts and gives a block; {len(untried)} functions of the drivers only the board runs (--print names them)")
+          f"an emulated card starts, and a file saved on it comes back; {len(untried)} functions of the drivers only the board runs (--print names them)")
     return 0
 
 
