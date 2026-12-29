@@ -4,7 +4,7 @@
 namespace cap {
 
 // read from the card at start-up, 3,802 B each (SDRAM, out of the samples' share)
-constexpr int kKitBank = 65;
+constexpr int kKitBank = 66;
 constexpr int kKitAlts = 4;   // for one role
 // kit and role pairs the card's /FOLLY/KITS/ALTS.TXT may name (1.3 KB SDRAM)
 constexpr int kKitAltRows = 128;
