@@ -49,6 +49,8 @@ class WorldSlots {
     // A block before this step skips the world section.
     uint32_t firstStep() const { return worldStep_; }
     int settles() const { return settles_; }   // steps before a bar line its first hit may be placed (1 or more)
+    // The lanes that play found sounds, a bit each, and the oldest name that still has its sound (C2), 0 none.
+    void names(uint32_t lanes, uint8_t oldest) { named_ = lanes, oldest_ = oldest; }
     void newAnchor() { ++clockGen_; }   // every cached due time is stale
 
     void start(core::Tick at);   // PLAY
@@ -167,6 +169,8 @@ class WorldSlots {
     HeardHit heard_[kHeard] = {};
     uint8_t heardAt_ = 0;
     uint32_t heardLate_ = 0;
+    uint32_t named_ = 0;
+    uint8_t oldest_ = 0;
     int settles_ = 1;
     uint32_t worldStep_ = 0;
     uint32_t clockGen_ = 0;

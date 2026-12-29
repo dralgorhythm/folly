@@ -808,6 +808,12 @@ target_include_directories(open_lane_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..
 target_link_libraries(open_lane_test PRIVATE fw_dsp)
 target_compile_options(open_lane_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME open_lane COMMAND open_lane_test)
+# ... and the sounds it finds, told to the Worlds
+add_executable(told_test audio/test_told.cpp ../firmware/src/audio/Marks.cpp ../firmware/src/audio/Strip.cpp ${_value_srcs})
+target_include_directories(told_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${FORK_DSP}/include)
+target_link_libraries(told_test PRIVATE fw_dsp)
+target_compile_options(told_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME told COMMAND told_test)
 add_executable(midi_gear_test app/test_midi_gear.cpp ${_gear_srcs} ../firmware/src/board/SessionParts.cpp ../firmware/src/board/SessionViews.cpp ../firmware/src/board/RandomHands.cpp)
 target_include_directories(midi_gear_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(midi_gear_test PRIVATE fw_dsp)

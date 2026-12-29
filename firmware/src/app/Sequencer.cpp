@@ -419,7 +419,8 @@ DBOY_COLD void Sequencer::midiKeyUp(int li, int pitch) {
 }
 
 DBOY_COLD void Sequencer::handHeard(int li, int vel) {
-    if (tp_.gstep >= 0) hear(li, core::tickOf((uint32_t)tp_.gstep, 0), vel, 0, 0, WorldSlots::kFromSteps);
+    if (tp_.gstep >= 0 && !(finds_ >> li & 1))
+        hear(li, core::tickOf((uint32_t)tp_.gstep, 0), vel, 0, 0, WorldSlots::kFromSteps);
 }
 
 // out of line: most blocks have no taps
@@ -821,6 +822,7 @@ void Sequencer::step(uint32_t nowMs) {
     static_assert(kLanes <= 32, "heardLanes_ is a lane mask");
     for (int s = 0; s < cap::kWorldSlots; ++s)
         if (ground().worlds[s].hear < kLanes) heardLanes_ |= 1u << ground().worlds[s].hear;
+    heardLanes_ &= ~finds_;
     heardNow_ = heardEarly_;
     heardEarly_ = 0;
     askRide(tick);
@@ -2306,6 +2308,18 @@ void Sequencer::worldTap(void* ctx, int s, const WorldSlots::Placed& p, uint8_t 
     q.tapHit(s, p.gi, p.ps, p.h, p.at, nowMs, side);
 }
 
+DBOY_COLD void Sequencer::found(double sample, int vel, int number, int channel) {
+    if (!running_ || tp_.gstep < 0) return;
+    uint32_t g = (uint32_t)tp_.gstep;
+    while (g && ticks_.sampleOfStep(g) > sample) --g;
+    const double a = ticks_.sampleOfStep(g), len = ticks_.sampleOfStep(g + 1) - a;
+    const double sub = (sample - a) * cap::kTicksPerStep / len + 0.5;   // the nearest: a player is never exact
+    if (sub < 0.0) return;   // before PLAY
+    const core::Tick t = core::tickOf(g, 0) + (core::Tick)sub;
+    for (uint32_t on = finds_; on; on &= on - 1)
+        worlds_.hear(true, __builtin_ctz(on), t, vel, number, 0, WorldSlots::kFromSteps, 0, channel);
+}
+
 DBOY_COLD bool Sequencer::songPlace(core::Tick& tick, float& part) const {
     if (!running_ || tp_.gstep < 0) return false;
     const uint32_t g = (uint32_t)tp_.gstep;
@@ -2367,6 +2381,11 @@ DBOY_COLD void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& 
         }
         if (__builtin_expect(lh.rests, 0) && thinWorld(li, gi, s, h, at, ps, home)) continue;
         const bool smp = laneSampler(li);
+        // a name is no height, and says nothing to a lane that knows none; a measure is no name
+        const worlds::WorldDesc* const w = worlds::find(g.worlds[s].type);
+        const bool names = w && w->names;
+        const uint8_t height = names ? (uint8_t)64 : h.value;
+        const uint8_t value = names == (finds_ >> li & 1) ? h.value : (uint8_t)0;
         Ev e{};
         e.pos = e.from = posOf(at);   // its slot runs as far ahead as an early LEAN needs: WorldSlots::setLeads
         e.rule = Near;
@@ -2378,16 +2397,16 @@ DBOY_COLD void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& 
         e.note.pattern = (uint8_t)gi;
         e.note.lane = (uint8_t)li;
         int notch = 0;
-        if (!smp) e.note.pitch = (int8_t)clampi(harm_.worldNote(li, gi, lh, h.value, at, notch), 0, 127);
+        if (!smp) e.note.pitch = (int8_t)clampi(harm_.worldNote(li, gi, lh, height, at, notch), 0, 127);
         // over its tonic; FREE, the sample as it is
         else if (Harmony::followOf(lh, pj_.sounds[li].role) != Follow::Free)
-            e.note.pitch = (int8_t)clampi(harm_.worldNote(li, gi, lh, h.value, at, notch) - smpTonic(li), -48, 48);
+            e.note.pitch = (int8_t)clampi(harm_.worldNote(li, gi, lh, height, at, notch) - smpTonic(li), -48, 48);
         e.note.sampler = smp ? 1 : 0;
         e.note.vel01 = (float)(h.vel / 127.0);
         e.note.slice = -1;
         e.note.tick = at;
         e.note.rank = h.rank;
-        e.note.value = h.value;
+        e.note.value = value;
         e.side = side;
         e.notch = (int8_t)notch;
         e.at = timeOf(e);
@@ -2399,11 +2418,11 @@ DBOY_COLD void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& 
         }
         if (!side) {
             hit(li,
-                HitInfo{at, h.vel, h.rank, h.value, kWorldOrigin, (uint8_t)s, (uint8_t)gi, (int8_t)notch, lh.gate,
+                HitInfo{at, h.vel, h.rank, value, kWorldOrigin, (uint8_t)s, (uint8_t)gi, (int8_t)notch, lh.gate,
                         kNoStep},
                 nowMs);
         } else if (heardLanes_ >> li & 1) {
-            hear(li, at, h.vel, h.value, h.rank, (uint8_t)s, side);
+            hear(li, at, h.vel, value, h.rank, (uint8_t)s, side);
         }
     }
 }

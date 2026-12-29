@@ -7,6 +7,7 @@
 #include "app/Mover.h"
 #include "app/Panel.h"
 #include "app/Toasts.h"
+#include "engines/Registry.h"
 #include "worlds/Registry.h"
 
 namespace app {
@@ -118,11 +119,17 @@ bool WorldMode::rides() const {
     return d && d->ride;
 }
 
+// Its sounds are found by listening, so a World that plays it may hear it too
+bool WorldMode::finds(int lane) const {
+    const engines::EngineDesc* const d = engines::find(p_.project().sounds[lane].engine);
+    return d && d->flags & engines::kReadsStrip;
+}
+
 // C2's coupling order: a slot never hears a lane that it or a higher slot plays
 int WorldMode::hearable(int slot, int from, int dir) const {
     const Ground& g = p_.pattern();
     for (int l = from + dir; l >= 0 && l < cap::kLanes; l += dir)
-        if (!(g.lanes[l].over && g.lanes[l].world >= slot)) return l;
+        if (!(g.lanes[l].over && g.lanes[l].world >= slot) || finds(l)) return l;
     return -1;
 }
 
@@ -193,7 +200,7 @@ bool WorldMode::give(int l, int s) {
     }
     const AudioHold hold(p_.engine());   // the sequencer reads the head: all of it, or none
     g.lanes[l] = h;
-    if (d && w.hear == l) w.hear = kHearNone;
+    if (d && w.hear == l && !finds(l)) w.hear = kHearNone;
     // a World that must hear a lane gets the first one that plays
     for (int k = 0; k < cap::kWorldSlots; ++k)
         if (const worlds::WorldDesc* const e = worlds::find(g.worlds[k].type);

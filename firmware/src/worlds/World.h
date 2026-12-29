@@ -22,8 +22,12 @@
 // them, on channel 0. A sound found by listening is on channel 0 to 2, low to high, and its value is a name, not a
 // measure: 1 to 127, counting up, 1 after 127. Whatever plays that lane's sounds finds the sound again by its name. A
 // name ends when its sound is gone (`oldest`): a world that keeps names looks each tick and drops those that have
-// ended. CYCLE brings back names that may be a round old, so such a world has its presets on CYCLE off. A world never
-// hears its own hits, and hears another slot only if that slot's number is lower, so slots can't form a loop.
+// ended. CYCLE brings back names that may be a round old, so such a world has its presets on CYCLE off.
+//
+// A world never hears its own hits, and hears another slot only if that slot's number is lower, so slots can't form a
+// loop. A lane that plays found sounds tells those alone and never its own hits, so any slot may hear it, the one that
+// plays it too. A found sound counts as a hit of the slot that plays the lane it was found on (for a FOLLOW lane, the
+// lane it echoes); found on no such lane, as a step's.
 //
 // QUANTIZE can pull a hit earlier by half its grid, so the host runs a slot that far ahead of the transport (0 with
 // QUANTIZE off); `tick` and `heard` are in that world time. A step's hit or a lower slot's arrives on its own tick. A
@@ -225,6 +229,9 @@ struct WorldDesc {
     // tick and the hand alone: the rest of `in` is empty. Not null also means the lane keys are the world's own while
     // its page is on show and the song plays (HANDS); nine dots held gives the lanes back.
     uint16_t (*lights)(const void* st, const WorldIn& in) = nullptr;
+    // Its hits' values are names of sounds it heard (Input), 0 none. False: a measure, and a lane that plays sounds by
+    // name gets none.
+    bool names = false;
 };
 
 // What `ride` answers (provisional, as RIDE is). 0 is the lane as written, so a world that sends everything home is
