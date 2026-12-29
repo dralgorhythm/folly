@@ -237,7 +237,7 @@ endif()
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts, rarely read tables and the code that is copied to ITCM, always.
 # Also the code that only the main loop runs, run from there (K10, K12 and K13 passed). The sound's own code is not for SDRAM: a third of it there raised the peaks of songs by 9 to 18 points (K13). PACKED_BYTES is in steps of
 # 16 KB, and what of it stays (all but what is only copied on) is at most the 1 MB that two regions of the memory protection unit can guard (memory/Mpu.cpp); the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
-set(PACKED_BYTES 1163264)   # How much of it is used: docs/PERFORMANCE.md
+set(PACKED_BYTES 1179648)   # How much of it is used: docs/PERFORMANCE.md
 if(DBOY_BOARD_SESSION)
     math(EXPR PACKED_BYTES "${PACKED_BYTES} + 32768")   # a card run brings 26 KB of its own; its samples pay, no player's
 endif()
@@ -271,7 +271,7 @@ foreach(_ram d2 d3)
 endforeach()
 list(REMOVE_ITEM _all ${_last})
 set(_pages ${_last})
-list(FILTER _pages EXCLUDE REGEX "SampleFeed|/Ui\\.cpp")
+list(FILTER _pages EXCLUDE REGEX "SampleFeed|/Ui\\.cpp|/Model\\.cpp")
 set_property(SOURCE ${_pages} APPEND PROPERTY COMPILE_OPTIONS ${DBOY_PACKED})
 set_property(TARGET dboy_cathode.elf PROPERTY SOURCES ${_all} ${_last})
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_BYTES=${PACKED_BYTES})
@@ -310,8 +310,8 @@ set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/board/SessionRunner.cpp APPE
 # ST's HAL and CubeMX output are not held to our warning bar. (APPEND: setting the property would drop their -Os.)
 set_property(SOURCE ${HAL_SRCS} ${PLAT_SRCS} APPEND PROPERTY COMPILE_OPTIONS -w)
 
-# itcm_functions.ld and code_order.ld (tools/board_cost.py), and d1_code.ld, are INCLUDEd by the linker script: relink when one changes.
-set_target_properties(dboy_cathode.elf PROPERTIES LINK_DEPENDS "${PLAT}/STM32H723ZGTX_FLASH.ld;${PLAT}/itcm_functions.ld;${PLAT}/code_order.ld;${PLAT}/d1_code.ld;${CMAKE_BINARY_DIR}/packed_code_choice.ld;${CMAKE_BINARY_DIR}/d2_code_choice.ld;${CMAKE_BINARY_DIR}/d3_code_choice.ld")
+# itcm_functions.ld and code_order.ld (tools/board_cost.py), d1_code.ld and flash_code.ld are INCLUDEd by the linker script: relink when one changes.
+set_target_properties(dboy_cathode.elf PROPERTIES LINK_DEPENDS "${PLAT}/STM32H723ZGTX_FLASH.ld;${PLAT}/itcm_functions.ld;${PLAT}/code_order.ld;${PLAT}/d1_code.ld;${PLAT}/flash_code.ld;${CMAKE_BINARY_DIR}/packed_code_choice.ld;${CMAKE_BINARY_DIR}/d2_code_choice.ld;${CMAKE_BINARY_DIR}/d3_code_choice.ld")
 target_link_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
     -T${PLAT}/STM32H723ZGTX_FLASH.ld -L${PLAT} -L${CMAKE_BINARY_DIR} -specs=nano.specs -specs=nosys.specs
     -Wl,--gc-sections -Wl,-Map=${CMAKE_BINARY_DIR}/dboy_cathode.map -Wl,--print-memory-usage)

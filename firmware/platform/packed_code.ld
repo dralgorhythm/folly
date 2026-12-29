@@ -73,8 +73,10 @@
     */src/app/Knock.cpp.*(.text .text.*)
     */src/board/Diag.cpp.*(.text._ZN5board10formatDiag* .text._ZN5board8showDiag* .text._ZN5board10knobReport* .text._ZN5board13writeDiagFile*)
     /* What a page's knobs say, and what one press or the start-up runs. Passed on K12. Not Undo.cpp, Starters.cpp or CardTable::trade:
-       nearly all of each runs while the audio is held (undo alone 5.5 KB). Nor Model.cpp and LedRules.cpp, which pack worst of all files: here their
-       12.8 KB of SDRAM would win 4.9 KB of flash (#1176). */
+       nearly all of each runs while the audio is held (undo alone 5.5 KB). */
+    */src/app/Model.cpp.*(.text .text.*)
+    */src/app/LedRules.cpp.*(.text .text.*)
+    */src/app/Temp.cpp.*(.text .text.*)
     */src/app/Bindings.cpp.*(.text .text.*)
     */src/app/StepNote.cpp.*(.text .text.*)
     */src/app/LaneNotes.cpp.*(.text .text.*)

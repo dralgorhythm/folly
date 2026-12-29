@@ -53,7 +53,7 @@ size_t sdramHeapBytesFree() { return 8u * 1024 * 1024; }
 size_t sdramHeapBytesUsed() { return 0; }
 }
 
-constexpr int kCardPresets = 40 + 32;
+constexpr int kCardPresets = 40 + 38;   // on the card, and the engines' own
 
 static SampleLib* lib;
 static Project* pj;

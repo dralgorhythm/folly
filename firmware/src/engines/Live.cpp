@@ -490,10 +490,10 @@ float level(const void* voice) {
 }
 DBOY_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    if (P.tune != 0.0f) return 0.85f;
-    return P.when >= HIT1 ? 0.48f
-        : P.reverse       ? 0.58f
-                          : 0.36f;   // a last sound: between one as it is and one that a note turns
+    if (P.tune != 0.0f && !P.reverse && (P.when < HIT1 || P.always)) return 0.85f;   // it searches for its turns
+    return P.tune != 0.0f || P.reverse ? 0.56f
+        : P.when >= HIT1               ? 0.45f   // a last sound: between one as it is and one that a note turns
+                                       : 0.36f;
 }
 void shed(void*, uint16_t) {}
 DBOY_COLD float tail(const void* patch) { return static_cast<const Patch*>(patch)->tail; }
@@ -527,8 +527,10 @@ constexpr PageDef kPages[] = {
 }   // namespace
 
 const Preset kPresets[] = {
-    {"OPEN", {ALWAYS, NOW, 0, 0, 0, 400, 1000, 60}},
-    {"CHOPPED", {ON_STEPS, NOW, 0, 0, 0, 400, 1000, 60}},
+    {"OPEN", {ALWAYS, NOW, 0, 0, 0, 400, 1000, 60}},        {"CHOPPED", {ON_STEPS, NOW, 0, 0, 0, 400, 1000, 60}},
+    {"PLUCKED", {ON_STEPS, NOW, 0, 0, 0, 450, 0, 120}},     {"BACKWARDS", {ON_STEPS, BEAT, 1, 0, 40, 400, 1000, 200}},
+    {"LAST BAR", {ON_STEPS, BAR, 0, 0, 0, 400, 1000, 60}},  {"CELLAR", {ON_STEPS, LOW, 0, -120, 0, 700, 200, 300}},
+    {"BIRDCAGE", {ON_STEPS, HIGH, 0, 120, 0, 700, 0, 250}}, {"SWELL", {ON_STEPS, TWO_BEATS, 0, 0, 350, 400, 1000, 900}},
 };
 const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
 

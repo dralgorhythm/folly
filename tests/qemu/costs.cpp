@@ -80,7 +80,8 @@ unsigned count(const Engine& e) {
             ev.vel = 127;
             ev.step = core::kNoStep;
             ev.ratchet = 1;
-            e.d.start(voice, patch, ev, ctx);
+            if (e.d.opens && e.d.opens(patch) != engines::Open::No) e.d.open(voice, patch);
+            else e.d.start(voice, patch, ev, ctx);
             alive = true;
         }
         if (!alive) continue;
