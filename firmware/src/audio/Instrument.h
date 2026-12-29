@@ -51,7 +51,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // A PRISM lane recompiles when their gen() moves.
     void setBanks(const WaveBanks* banks);
     // What Folly hears, for engines with kReadsStrip: call after init. Nothing is heard while nobody feeds it.
-    void setStrip(const Strip* strip);
+    // `late`: samples from what the song does to when the strip hears it.
+    void setStrip(const Strip* strip, int late = 0);
     void setClockMs(uint32_t (*fn)()) { msFn_ = fn; }
     // `in`: the UART fills it, every block drains it first. `out`: called from the audio interrupt; queues a whole
     // message or returns false, and must always take a note-off while fewer than 64 notes are out (midi/MidiOutRing.h).
@@ -457,8 +458,10 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     const WaveBanks* banks_ = nullptr;
     uint32_t banksSeen_ = 0;
     void hearStrip(int frames);
+    void tellFound(uint32_t lanes);
     const Strip* strip_ = nullptr;
-    uint32_t stripEnd_ = 0, stripAt_ = 0;
+    uint32_t stripEnd_ = 0, stripAt_ = 0, toldAt_ = 0;
+    int late_ = 0;
     float bar_ = 0.0f, beatWas_ = 0.0f;   // samples a bar, set on its line; the last block's beat in it
     VoicePool voicePool_;
     EngineLanes* lanes_ = nullptr;   // made in init (DTCM on the board, 20 KB)

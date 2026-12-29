@@ -107,6 +107,14 @@ class Sequencer {
     // A world slot that follows lane li hears this hit once, on its next tick: a step the hand writes ahead of its line
     // is not heard again there.
     void handHeard(int li, int vel);
+    // Lanes that play the sounds Folly finds as it listens (engines::kReadsStrip), a bit each: the Worlds that hear one
+    // are told those sounds, and never its hits. `oldest`: the first that can still be played, by number; 0 none.
+    void listening(uint32_t lanes, int oldest) {
+        finds_ = lanes;
+        worlds_.names(lanes, (uint8_t)oldest);
+    }
+    // One of them, once it is told low (0), middle or high from the others: it began at `sample` of sampleClock().
+    void found(double sample, int vel, int number, int channel);
     // REC is on. `pitch`: a note, or a sampler's semitones; kLiveBase: the lane's own sound
     void midiKeyDown(int li, int vel, int pitch);
     static constexpr int kHeldSteps = 16 * cap::kMaxSteps;
@@ -620,6 +628,7 @@ class Sequencer {
     Peak peak_ = kBelowPeak;   // Energy at Peak: where the Ground rests, or lifted there by FILL
     const Ground* gr_ = nullptr;   // step() reads the volatile pattern once
     uint32_t heardLanes_ = 0;   // set at each step line
+    uint32_t finds_ = 0;
     // heard lanes whose next step was heard a step ahead (hearAhead); this line's
     uint32_t heardEarly_ = 0, heardNow_ = 0;
     uint64_t ghost_[kLanes] = {};

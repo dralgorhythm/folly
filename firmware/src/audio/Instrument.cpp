@@ -2065,8 +2065,9 @@ void Instrument::endLaneNote(int part, int k, int gen) {
     n.voice = -1;
 }
 
-void Instrument::setStrip(const Strip* strip) {
+void Instrument::setStrip(const Strip* strip, int late) {
     strip_ = strip;
+    late_ = late;
     lanes_->setStrip(strip);
     for (uint32_t& gen : laneGen_) ++gen;   // a patch keeps the pointer
     syncAll_ = true;
@@ -2086,13 +2087,31 @@ DBOY_COLD void Instrument::hearStrip(int frames) {
     beatWas_ = beat;
     lanes_->hear(stripAt_, bar_, tp_->playing ? beat * 0.25f * bar_ : -1.0f);
     const app::Ground& g = pj_->grounds[tp_->pat < app::kGrounds ? tp_->pat : 0];
+    uint32_t readers = 0;
     for (int p = 0; p < kSounds; ++p) {
         const engines::EngineDesc* d = lanes_->engine(p);
         if (!d || !(d->flags & engines::kReadsStrip)) continue;
+        readers |= 1u << p;
         const int root = g.lanes[p].root;
         lanes_->keepOpen(p, !rendering_ && !app::laneOut(*pj_, *tp_, p),
                          followOf(p, pj_->sounds[p].role) == Follow::Free ? root : app::laneTonic(root, pj_->key));
     }
+    tellFound(readers);
+}
+
+DBOY_COLD void Instrument::tellFound(uint32_t lanes) {
+    const int n = strip_->marks();
+    seq_->listening(lanes, n ? strip_->mark(n - 1).number : 0);
+    // at most one in a block, and only the newest is not judged yet
+    if (!n || strip_->mark(0).band == Strip::Unknown || strip_->mark(0).at == toldAt_) return;
+    const Strip::Mark& m = strip_->mark(0);
+    toldAt_ = m.at;
+    const int vel = (int)(127.0f * sqrtf(m.loud) + 0.5f);
+    seq_->found((double)(seq_->sampleClock() - blockFrames_) - (double)(int32_t)(stripAt_ - m.at) - late_,
+                vel < 1       ? 1
+                    : vel > 127 ? 127
+                                : vel,
+                m.number, m.band - Strip::Low);
 }
 
 void Instrument::renderLanes(int from, int to) {

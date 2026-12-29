@@ -225,6 +225,9 @@ struct WorldDesc {
     // tick and the hand alone: the rest of `in` is empty. Not null also means the lane keys are the world's own while
     // its page is on show and the song plays (HANDS); nine dots held gives the lanes back.
     uint16_t (*lights)(const void* st, const WorldIn& in) = nullptr;
+    // Its hits' values are names of sounds it heard (Input), 0 none. False: a measure, and a lane that plays sounds by
+    // name gets none.
+    bool names = false;
 };
 
 // What `ride` answers (provisional, as RIDE is). 0 is the lane as written, so a world that sends everything home is

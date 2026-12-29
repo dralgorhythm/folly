@@ -248,6 +248,9 @@ const WorldDesc kDesc = {
     stop,
     0,
     why,
+    nullptr,
+    nullptr,
+    true,
 };
 
 }   // namespace pawnshop

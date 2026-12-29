@@ -245,6 +245,7 @@ bool WorldSlots::tick(int s, bool home, Tap tap, void* ctx, uint32_t nowMs) {
     worlds::WorldHit in[cap::kHitsPerChannelPerStep];
     uint8_t ago[cap::kHitsPerChannelPerStep];
     const int nIn = ws.hear < kLanes ? heardBy(s, home, ws.hear, w, in, ago, cap::kHitsPerChannelPerStep) : 0;
+    r.slot.oldest = ws.hear < kLanes && named_ >> ws.hear & 1 ? oldest_ : (uint8_t)0;
     worlds::TimedHit hits[kRoom];
     int n = nIn ? worlds::tick(r.slot, w, hits, kRoom, in, (uint8_t)nIn, ago) : worlds::tick(r.slot, w, hits, kRoom);
     if (r.slot.mischiefFired && !home) probe(ProbeKind::Mischief, w, s, 0, 0);
