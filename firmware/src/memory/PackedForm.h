@@ -9,16 +9,19 @@
 // predicted by the mean of two contexts.
 namespace memory::packed {
 
-using Chance = uint16_t;   // that a bit is 0, of 65,536; stays 512 off either end
-constexpr Chance kEven = 32768;
+using Chance = uint16_t;   // that a bit is 0, of 65,536, less kOff: it stays that far off either end
+constexpr uint32_t kOff = 512, kMost = 65536 - 2 * kOff;
+constexpr Chance kEven = kMost / 2;
 template <int kSlow>
-[[gnu::always_inline]] inline Chance learned(int p, int b) {
-    return (Chance)(p + (((b ? 512 : 65024) - p) >> kSlow));
+[[gnu::always_inline]] inline Chance learned(uint32_t p, int b) {
+    return (Chance)(p - (p >> kSlow) + (b ? 0 : kMost >> kSlow));
 }
 // adaptation shifts: a chance used alone, and the two of a mean
 constexpr int kAlone = 5, kFirst = 4, kOther = 3;
-inline uint32_t share(uint32_t p) { return p >> 4; }   // of 4096
-inline uint32_t share(uint32_t p, uint32_t q) { return (p + q) >> 5; }
+// of 2^32
+inline uint32_t share(uint32_t p) { return (p + kOff) << 16; }
+inline uint32_t share(uint32_t p, uint32_t q) { return (p + q + 2 * kOff) << 15; }
+inline uint32_t part(uint32_t range, uint32_t share) { return (uint32_t)((uint64_t)range * share >> 32); }
 
 constexpr int kStates = 12, kFirstLiteral = 7;   // states below that: the last item was a literal
 // of byte: in the code high or low, of a first or a second halfword; after it even or odd
@@ -183,44 +186,111 @@ class Reader {
         c.range <<= 8;
         c.code = c.code << 8 | *c.in++;
     }
-    [[gnu::always_inline]] static int below(Coder& c, uint32_t of4096) {
+    // One bit, by one chance or the mean of two: `node` becomes twice itself, and one more if the bit is 1. By hand for
+    // the board, which spends most of its start here, and without a branch on the bit, which nobody can foresee.
+    // tools/pack_image.py compares what it unpacks with what went in, for every image.
+    [[gnu::always_inline]] static void bit(Coder& c, uint32_t& node, Chance* one) {
+#ifdef __ARM_ARCH_7EM__
+        uint32_t p, zero, rest;
+        asm("ldrh %[p], [%[one], %[node], lsl #1]\n\t"
+            "cmp %[range], #0x1000000\n\t"
+            "bcs 1f\n\t"
+            "ldrb %[rest], [%[in]], #1\n\t"
+            "lsl %[range], %[range], #8\n\t"
+            "orr %[code], %[rest], %[code], lsl #8\n"
+            "1:\n\t"
+            "add %[zero], %[p], %[off]\n\t"
+            "lsl %[zero], %[zero], #16\n\t"
+            "sub %[p], %[p], %[p], lsr %[slow]\n\t"
+            "umull %[rest], %[zero], %[range], %[zero]\n\t"
+            "subs %[rest], %[code], %[zero]\n\t"
+            "itete cs\n\t"
+            "subcs %[range], %[range], %[zero]\n\t"
+            "movcc %[range], %[zero]\n\t"
+            "movcs %[code], %[rest]\n\t"
+            "addcc %[p], %[p], %[up]\n\t"
+            "strh %[p], [%[one], %[node], lsl #1]\n\t"
+            "adc %[node], %[node], %[node]"
+            : [range] "+&r"(c.range), [code] "+&r"(c.code), [in] "+&r"(c.in), [node] "+&r"(node), [p] "=&r"(p),
+              [zero] "=&r"(zero), [rest] "=&r"(rest)
+            : [one] "r"(one), [off] "I"(kOff), [slow] "I"(kAlone), [up] "I"(kMost >> kAlone)
+            : "cc", "memory");
+#else
+        const int b = below(c, share(one[node]));
+        one[node] = learned<kAlone>(one[node], b);
+        node = node << 1 | (uint32_t)b;
+#endif
+    }
+    [[gnu::always_inline]] static void bit(Coder& c, uint32_t& node, Chance* one, Chance* other) {
+#ifdef __ARM_ARCH_7EM__
+        uint32_t p, q, zero, rest;
+        asm("ldrh %[p], [%[one], %[node], lsl #1]\n\t"
+            "ldrh %[q], [%[other], %[node], lsl #1]\n\t"
+            "cmp %[range], #0x1000000\n\t"
+            "add %[zero], %[p], %[q]\n\t"
+            "bcs 1f\n\t"
+            "ldrb %[rest], [%[in]], #1\n\t"
+            "lsl %[range], %[range], #8\n\t"
+            "orr %[code], %[rest], %[code], lsl #8\n"
+            "1:\n\t"
+            "add %[zero], %[off], %[zero], lsl #15\n\t"
+            "sub %[p], %[p], %[p], lsr %[slow]\n\t"
+            "umull %[rest], %[zero], %[range], %[zero]\n\t"
+            "sub %[q], %[q], %[q], lsr %[slowq]\n\t"
+            "subs %[rest], %[code], %[zero]\n\t"
+            "itete cs\n\t"
+            "subcs %[range], %[range], %[zero]\n\t"
+            "movcc %[range], %[zero]\n\t"
+            "movcs %[code], %[rest]\n\t"
+            "addcc %[p], %[p], %[up]\n\t"
+            "it cc\n\t"
+            "addcc %[q], %[q], %[upq]\n\t"
+            "strh %[p], [%[one], %[node], lsl #1]\n\t"
+            "strh %[q], [%[other], %[node], lsl #1]\n\t"
+            "adc %[node], %[node], %[node]"
+            : [range] "+&r"(c.range), [code] "+&r"(c.code), [in] "+&r"(c.in), [node] "+&r"(node), [p] "=&r"(p),
+              [q] "=&r"(q), [zero] "=&r"(zero), [rest] "=&r"(rest)
+            : [one] "r"(one), [other] "r"(other), [off] "r"(share(0, 0)), [slow] "I"(kFirst), [slowq] "I"(kOther),
+              [up] "I"(kMost >> kFirst), [upq] "I"(kMost >> kOther)
+            : "cc", "memory");
+#else
+        const int b = below(c, share(one[node], other[node]));
+        one[node] = learned<kFirst>(one[node], b);
+        other[node] = learned<kOther>(other[node], b);
+        node = node << 1 | (uint32_t)b;
+#endif
+    }
+    [[gnu::always_inline]] static bool bit(Coder& c, Chance& p) {
+        uint32_t node = 0;
+        bit(c, node, &p);
+        return node;
+    }
+#ifndef __ARM_ARCH_7EM__
+    static int below(Coder& c, uint32_t share) {
         refill(c);
-        const uint32_t zero = (c.range >> 12) * of4096;
-        if (c.code < zero) {
-            c.range = zero;
-            return 0;
-        }
-        c.range -= zero;
-        c.code -= zero;
-        return 1;
-    }
-    [[gnu::always_inline]] static int bit(Coder& c, Chance& p) {
-        const int b = below(c, share(p));
-        p = learned<kAlone>(p, b);
+        const uint32_t zero = part(c.range, share);
+        const int b = c.code >= zero;
+        c.range = b ? c.range - zero : zero;
+        c.code -= b ? zero : 0;
         return b;
     }
-    [[gnu::always_inline]] static int bit(Coder& c, Chance& p, Chance& q) {
-        const int b = below(c, share(p, q));
-        p = learned<kFirst>(p, b);
-        q = learned<kOther>(q, b);
-        return b;
-    }
-    // Not inlined: each has the registers for itself.
-    [[gnu::noinline]] static Got literal(Coder c, Chance* plain, Chance* other, Chance (*near)[256], uint32_t guess) {
+#endif
+    [[gnu::always_inline]] static Got literal(Coder c, Chance* plain, Chance* other, Chance (*near)[256],
+                                              uint32_t guess) {
         uint32_t node = 1;
         while (near && node < 0x100) {   // until a bit differs from the predicted one
-            const uint32_t g = guess >> 7 & 1, b = (uint32_t)bit(c, near[g][node]);
+            const uint32_t g = guess >> 7 & 1;
             guess <<= 1;
-            node = node << 1 | b;
-            if (b != g) break;
+            bit(c, node, near[g]);
+            if ((node & 1) != g) break;
         }
-        while (node < 0x100) node = node << 1 | bit(c, plain[node], other[node]);
+        while (node < 0x100) bit(c, node, plain, other);
         return {node, c};
     }
-    // `end`: 1 << bits; `first`: the lowest value
+    // Not inlined: each has the registers for itself. `end`: 1 << bits; `first`: the lowest value
     [[gnu::noinline]] static Got tree(Coder c, Chance* p, uint32_t end, uint32_t first) {
         uint32_t node = 1;
-        while (node < end) node = node << 1 | bit(c, p[node]);
+        while (node < end) bit(c, node, p);
         return {node - end + first, c};
     }
     [[gnu::noinline]] static Got length(Coder c, Length& l, int kind) {
@@ -247,9 +317,8 @@ class Reader {
             low = m_.aligned;
         }
         for (uint32_t node = 1, i = 0; i < bits; ++i) {   // lowest bit first
-            const uint32_t b = (uint32_t)bit(c, low[node]);
-            node = node << 1 | b;
-            d += b << i;
+            bit(c, node, low);
+            d += (node & 1) << i;
         }
         return {d, c};
     }

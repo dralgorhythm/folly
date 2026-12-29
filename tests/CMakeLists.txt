@@ -830,6 +830,12 @@ target_include_directories(open_lane_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..
 target_link_libraries(open_lane_test PRIVATE fw_dsp)
 target_compile_options(open_lane_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME open_lane COMMAND open_lane_test)
+# ... and the order in which a block's input, sound and hearing come, with a cable between LINE OUT and LINE IN
+add_executable(turn_test audio/test_turn.cpp ../firmware/src/audio/Hearing.cpp ../firmware/src/audio/KeepLast.cpp ../firmware/src/audio/Marks.cpp ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/Strip.cpp ${_value_srcs})
+target_include_directories(turn_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${FORK_DSP}/include)
+target_link_libraries(turn_test PRIVATE fw_dsp)
+target_compile_options(turn_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME turn COMMAND turn_test)
 # ... and the sounds it finds, told to the Worlds
 add_executable(told_test audio/test_told.cpp ../firmware/src/audio/Hearing.cpp ../firmware/src/audio/Marks.cpp ../firmware/src/audio/Strip.cpp ${_value_srcs})
 target_include_directories(told_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${FORK_DSP}/include)

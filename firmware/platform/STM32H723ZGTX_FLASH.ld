@@ -51,7 +51,7 @@ MEMORY
   RAM_D1  (xrw)    : ORIGIN = 0x24000000,   LENGTH = 320K
   RAM_D2  (xrw)    : ORIGIN = 0x30000000,   LENGTH = 32K
   RAM_D3  (xrw)    : ORIGIN = 0x38000000,   LENGTH = 16K
-  NOTES    (rw)    : ORIGIN = 0xC0000000, LENGTH = 40K   /* the start of the SDRAM: .sdram_bss, below. The heap begins where that ends, so this is a limit and not a cost */
+  NOTES    (rw)    : ORIGIN = 0xC0000000, LENGTH = 48K   /* the start of the SDRAM: .sdram_bss, below. The heap begins where that ends, so this is a limit and not a cost */
   PACKED   (rx)    : ORIGIN = 0xC1000000 - PACKED_BYTES, LENGTH = PACKED_BYTES   /* the end of the SDRAM (firmware/CMakeLists.txt); the rest is the heap (memory/SdramHeap.h) */
 }
 
@@ -285,6 +285,7 @@ SECTIONS
     */src/board/Card.cpp.*(.bss.*gCheckE .bss.*7gPlayedE .bss.*19finishPresetReplace* .bss.*11readFolders*
                            .bss.*11CardPresets9writeFile* .bss.*7hasLeft*3dir .bss.*13loadBackdrops*3dir
                            .bss.*11listPhrases*3sub .bss.*11listPhrases*3dir .bss.*9beginKits*3dir)
+    */src/board/Card.cpp.*(.bss.*L5gFileE .bss.*L7gSampleE .bss.*L7gExportE .bss.*L5gPackE .bss.*L9gKeepFileE .bss.*11gExportPathE .bss.*7ownPath*4path .bss.*8folderAt*)
     */src/app/Model.cpp.*(.bss.*11sliceMapFor*6played)
     */src/app/Slicer.cpp.*(.bss.*7gSearch*)
     */src/app/Ui.cpp.*(.bss.*9cutSlices*)

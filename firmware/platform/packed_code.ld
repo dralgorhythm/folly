@@ -72,6 +72,40 @@
     */src/app/Finds.cpp.*(.text .text.* .rodata.*9kFindRowsE)
     */src/app/Knock.cpp.*(.text .text.*)
     */src/board/Diag.cpp.*(.text._ZN5board10formatDiag* .text._ZN5board8showDiag* .text._ZN5board10knobReport* .text._ZN5board13writeDiagFile*)
+    /* What a card's block goes through on its way: ST's commands and FatFs's driver, but for what the card's interrupt calls. */
+    */stm32h7xx_ll_sdmmc.c.*(.text.SDMMC_Init .text.SDMMC_CmdA* .text.SDMMC_CmdB* .text.SDMMC_CmdG* .text.SDMMC_CmdO* .text.SDMMC_CmdR* .text.SDMMC_CmdSe*
+                             .text.SDMMC_CmdStatus* .text.SDMMC_CmdW* .text.SDMMC_GetCmdResp2 .text.SDMMC_GetCmdResp3 .text.SDMMC_GetCmdResp6 .text.SDMMC_GetCmdResp7
+                             .text.SDMMC_GetCmdError)
+    */stm32h7xx_hal_sd.c.*(.text.HAL_SD_Abort .text.HAL_SD_WriteBlocks_DMA .text.HAL_SD_ReadBlocks_DMA .text.HAL_SD_GetCardState .text.HAL_SD_GetError)
+    */sd_diskio.c.*(.text.SD_*)
+    */bsp_driver_sd.c.*(.text.BSP_SD_Init .text.BSP_SD_WriteBlocks_DMA .text.BSP_SD_ReadBlocks_DMA .text.BSP_SD_IsDetected .text.BSP_SD_Get*)
+    */fatfs_platform.c.*(.text.BSP_SD_Abort)
+    */diskio.c.*(.text .text.*)
+    */ff_gen_drv.c.*(.text .text.*)
+    */ffunicode.c.*(.text .text.*)
+    /* Of files whose rest the sound calls: what the main loop asks for once a pass, a press or a picture. SongKnobs::worldsSwapped is not among them: a
+       card that lands calls it. */
+    */src/audio/Instrument.cpp.*(.text._ZN5audio10Instrument8prebuildEv .text._ZN5audio10Instrument5watchEv .text._ZN5audio10Instrument8setBanks*
+                                 .text._ZN5audio10Instrument13auditionSlice* .text._ZN5audio10Instrument14auditionSample* .text._ZN5audio10Instrument7clearFxEv
+                                 .text._ZNK5audio10Instrument7blockAt* .text._ZNK5audio10Instrument7listens* .text._ZN3app10HeardChordC*
+                                 .text._ZN5audio10InstrumentD* .text._ZN2fx8FxReverbD* .text._ZN2fx9FxSectionD* .text._ZN2fx7FxDelayD*)
+    */src/audio/Recorder.cpp.*(.text._ZN5audio8Recorder10fromTheTop*)
+    */src/audio/Marks.cpp.*(.text._ZN5audio5Marks4init*)
+    */src/main.cpp.*(.text._ZN3app11CreditsMode* .text._ZNK3app11CreditsMode* .text._ZN3app10SpreadRoomC* .text._ZN3app10PanelStateC* .text._ZN6device8workKept*
+                     .text._ZN6device8showBusy*)
+    */src/app/FxParams.cpp.*(.text._ZN3app3StrILi96EE5fixed* .text._ZN3app7fxLabel* .text._ZN3app6fxPage* .text._ZN3appL7modelOf* .text._ZN3app7fxPlace*
+                             .text._ZN3app9fxIgnored* .text._ZN3appL5topOf* .text._ZN3app7fxStops*)
+    */src/app/CostBridge.cpp.*(.text._ZN3app17fitVoicesToBudget* .text._ZN3app11buildLadderERKNS_7ProjectERNS_6LadderE .text._ZN3app10voiceTotal*)
+    */src/app/FactoryPhrases.cpp.*(.text._ZN3app17addFactoryPhrases*)
+    */src/app/MidiMap.cpp.*(.text._ZN3app9laneSends* .text._ZN3app6drumOf* .text._ZN3app8drumName*)
+    */src/app/KnobHand.cpp.*(.text._ZZN3app9tempScope* .text._ZZN3app4Temp9guardHash*)
+    */src/board/Dimmer.cpp.*(.text._ZN5board6Dimmer4keep* .text._ZN5board6Dimmer4load* .text._ZN5board6Dimmer3set* .text._ZN3app*)
+    */src/board/Input.cpp.*(.text._ZN5board5Input7collect* .text._ZN5board5Input5drain* .text._ZN5board5Input4take* .text._ZN5board5Input5queue*
+                            .text._ZN5board5Input7readPad* .text._ZN5board5Input9revivePad* .text._ZN5boardL8padWrite*)
+    */src/board/Lcd.cpp.*(.text._ZN5board3Lcd5sleep*)
+    */src/board/SmallLibc.cpp.*(.text.qsort .text.strcasecmp .text._ZN5board5small6number* .text._ZN5board5small6append*)
+    */src/fx/FxDelay.cpp.*(.text._ZNSt6vector*)
+    */src/worlds/Registry.cpp.*(.text._ZN6worlds11valueAtStop* .text._ZN6worlds8lastStop*)
     /* What a page's knobs say, and what one press or the start-up runs. Passed on K12. Not Undo.cpp, Starters.cpp or CardTable::trade:
        nearly all of each runs while the audio is held (undo alone 5.5 KB). */
     */src/app/Model.cpp.*(.text .text.*)
