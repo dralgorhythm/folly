@@ -30,5 +30,6 @@ moment is never heard early.
 Slices belong to the sample, not the lane: `Project::slices` holds the cuts of 16 samples, 32 slices each. A cut is for a file of a given length. If
 the file changes, the lane stays silent until the panel has cut it again.
 
-`detectSlices` (`app/Slicer.cpp`) runs in the main loop only. It listens under 200 Hz by itself too, so that a kick under a ringing hat gets its cut.
+`detectSlices` (`app/Slicer.cpp`) runs in the main loop only. After a kit or a song lands it hears a second of the sample a pass, so the panel
+goes on; a press cuts at once. It listens under 200 Hz by itself too, so that a kick under a ringing hat gets its cut.
 When a loop has more attacks than the table holds, the loudest stay.
