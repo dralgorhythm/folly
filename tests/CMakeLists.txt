@@ -1019,13 +1019,12 @@ target_compile_options(fx_comp PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_comp PRIVATE fw_dsp_float)
 add_test(NAME fx_comp COMMAND fx_comp)
 add_executable(lane_fx fx/lane_fx.cpp ../firmware/src/fx/FxAmp.cpp ${FX_LANE_SRCS})   # the effects a lane holds: any order, any WET, no click, as loud as dry
-target_compile_definitions(lane_fx PRIVATE DBOY_SHORTWAVE=1 DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids")
+target_compile_definitions(lane_fx PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids")
 target_compile_options(lane_fx PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_fx PRIVATE fw_dsp_float)
 add_test(NAME lane_fx COMMAND lane_fx)
 set_tests_properties(lane_fx PROPERTIES TIMEOUT 600)   # minutes long, and right
 add_executable(lane_shortwave fx/lane_shortwave.cpp ../firmware/src/fx/FxAmp.cpp ${FX_LANE_SRCS})   # SHORTWAVE: the chord, AFTERGLOW, hum, a broken sample
-target_compile_definitions(lane_shortwave PRIVATE DBOY_SHORTWAVE=1)
 target_compile_options(lane_shortwave PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_shortwave PRIVATE fw_dsp_float)
 add_test(NAME lane_shortwave COMMAND lane_shortwave)

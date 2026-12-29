@@ -211,12 +211,6 @@ foreach(_opt DBOY_RECOVERY_DRILL DBOY_CRASH_DRILL)
     endif()
 endforeach()
 
-# SHORTWAVE, the lane effect: in main without its page (docs/board_checks/shortwave.md)
-option(DBOY_SHORTWAVE "The lane effect SHORTWAVE, which has no page yet" OFF)
-if(DBOY_SHORTWAVE)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SHORTWAVE=1)
-endif()
-
 # The external memory (#71): a test of all 16 MB at every start under each read timing. See board/SdramTest.h.
 option(DBOY_SDRAM_TEST "TEST BUILDS ONLY: test the whole SDRAM at start-up, six read settings, ~20 s" OFF)
 if(DBOY_SDRAM_TEST)
