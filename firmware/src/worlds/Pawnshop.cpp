@@ -8,11 +8,11 @@
 // from its own place as kSpread says. A shelf has one voice: on a step that several want, the one at home speaks, else
 // they take turns.
 // A lane without names (steps, a Phrase, a World's, keys) sells hits. Their shelf is their height among those heard; a
-// lane of one height, a drum's, fills the shelves in turn. Such a lane may never rest, so its bars all count as quiet
-// and the shop plays over it; it buys only in the first quarter of a term or for an empty shelf, else nothing would
-// grow old enough to owe. TERM quiet bars, and all is called in: one stroke, a bar's silence, and every debt is 1
-// again. Rank: at home 0 (low) or 1, a repeat an even number of 16ths on 1, so that GROUND hears a debt grow; an odd
-// one 2, and 3 of a thing that owes more than six.
+// lane of one height, a drum's, fills the shelves in turn. Such a lane may never rest, so its bars all count as quiet,
+// the shop plays over it and the last bar of a term is the one called in, counted from the song's start; it buys only
+// in the first quarter of a term or for an empty shelf, else nothing would grow old enough to owe. TERM quiet bars, and
+// all is called in: one stroke, a bar's silence, and every debt is 1 again. Rank: at home 0 (low) or 1, a repeat an
+// even number of 16ths on 1, so that GROUND hears a debt grow; an odd one 2, and 3 of a thing that owes more than six.
 #include "worlds/Pawnshop.h"
 
 #include <string.h>
@@ -133,6 +133,10 @@ void newBar(State& s, const WorldIn& in) {
     if (fresh || !anything(s)) s.age = 0;
     else if (!s.played) s.age = older(s.age);
     s.called = term && !s.played && s.age >= term;
+    if (!s.named && term) {   // in step with the song, so that the silence is the end of its phrase
+        s.age = (uint8_t)(in.tick / kTicksPerBar % (Tick)term);
+        s.called = s.age == term - 1 && anything(s);
+    }
     for (int r = 0; r < kRows; ++r)
         for (uint16_t& d : s.owes[r]) {
             uint32_t n = fresh ? kOne : s.played ? d / 2 : d + (d * (uint32_t)(rate * kShare[r]) + 12800) / 25600;

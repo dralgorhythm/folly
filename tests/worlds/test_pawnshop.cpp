@@ -286,7 +286,8 @@ Run lane(const uint8_t* knobs, const Lane& l, int bars) {
 // The shop trades with every lane: each preset is heard within two bars, climbs, is called in and starts again, and
 // says only heights it heard.
 void testAnyLane() {
-    for (int p = 0; p < kPresets; ++p)
+    for (int p = 0; p < kPresets; ++p) {
+        int first = 0, last = 0;
         for (const Lane& l : kLanes) {
             const Run r = lane(kPreset[p].knobs, l, bounds::kBars);
             printf("  %-13s %-25s", kPreset[p].name, l.name);
@@ -304,11 +305,16 @@ void testAnyLane() {
             for (const groove::Hit& h : r.hits) CHECK(h.value >= 4 && h.value <= 124, "a height it never heard");
             const int term = termBars(stopAt(kTerm, kPreset[p].knobs[kTerm]));
             if (!term || !percent(stopAt(kRate, kPreset[p].knobs[kRate]))) continue;
-            const int call = 1 + term;   // it has something from the second bar on
-            CHECK(r.perBar(call) == 1 && r.perBar(call - 1) >= 2 && r.perBar(call - 1) >= r.perBar(2),
-                  "%s, %s: %d hits, then %d, then %d where all is called in", kPreset[p].name, l.name, r.perBar(2),
-                  r.perBar(call - 1), r.perBar(call));
+            for (int call = 2 * term - 1; call < bounds::kBars; call += term)   // a phrase's last bar, every time
+            {
+                first += r.perBar(call - term + 1), last += r.perBar(call - 1);
+                CHECK(r.perBar(call) == 1 && r.perBar(call - 1) >= r.perBar(call - term + 1),
+                      "%s, %s: from %d hits to %d, then %d where all is called in", kPreset[p].name, l.name,
+                      r.perBar(call - term + 1), r.perBar(call - 1), r.perBar(call));
+            }
         }
+        CHECK(100 * last >= bounds::kPlainClimb * first, "%s climbs from %d to %d", kPreset[p].name, first, last);
+    }
 }
 
 // The strip keeps the last few sounds only: what is gone is never played
