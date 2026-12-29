@@ -1835,6 +1835,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     e.vel = ns.vel01;
     e.tick = ns.tick;
     e.hand = ns.hand;
+    e.value = ns.value;
     e.nLocks = p == trialOn_ && otherEngine(p) ? 0 : (uint8_t)nLocks;
     for (int i = 0; i < e.nLocks; ++i) e.locks[i] = locks[i];
     queue(e);
@@ -2025,6 +2026,7 @@ void Instrument::startLaneNote(const Ev& e) {
         ev.vel = (uint8_t)(v127 < 1 ? 1 : v127);
         ev.step = core::kNoStep;
         ev.ratchet = 1;
+        ev.value = e.value;
         ev.gate = 0xFFFF;   // held until endLaneNote; gate 0 would make PRISM and FM ring as one-shots
         ev.tick = e.live ? n.at : e.hand ? tp_->handAtMs[p] : e.tick;   // for the dice
         ev.origin = e.live ? core::Origin::Live : core::Origin::Step;
