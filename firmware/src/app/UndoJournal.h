@@ -10,7 +10,12 @@
 // drops the oldest. Main loop only. Never allocates.
 namespace app {
 
-template <class Tag, int kRecords>
+constexpr size_t kNotLent = ~(size_t)0;
+struct NoneLent {
+    static size_t at(size_t, size_t&) { return kNotLent; }
+};
+
+template <class Tag, int kRecords, class Lent = NoneLent>
 class UndoJournal {
    public:
     static constexpr size_t kRunHead = 6;   // a run: where (4 bytes), how long (2 bytes), then its bytes
@@ -70,6 +75,12 @@ class UndoJournal {
     }
     const Tag& undoTagAt(int i) const { return rec(i).tag; }   // 0: the oldest
     Tag& undoTagAt(int i) { return rec(i).tag; }
+    // Did gesture i change any of the bytes [from, to) that `watch` named?
+    void watch(size_t from, size_t to) {
+        watchFrom_ = from;
+        watchTo_ = to;
+    }
+    bool watched(int i) const { return rec(i).watched; }
     // fn(from, to) holds for every run of gesture i.
     template <class Fn>
     bool within(int i, Fn&& fn) const {
@@ -203,6 +214,15 @@ class UndoJournal {
         return picked_ != 0;
     }
     void place() { swapRuns(true); }
+    // The bytes Lent::at finds a place for go back in `there`, whose shadow is `shadow` (the caller's, equal to it);
+    // the block keeps its own. Null `there`: they go nowhere, and the record keeps them. Holds until the next call.
+    // Lent::at(at, end) cuts `end` to one stretch and returns where it is in `there`, or kNotLent.
+    void lend(void* there, void* shadow) {
+        lent_ = true;
+        there_ = (uint8_t*)there;
+        thereShadow_ = (uint8_t*)shadow;
+    }
+    void lendNone() { lent_ = false; }
     void keep() { swapRuns(false); }
 
    private:
@@ -229,9 +249,14 @@ class UndoJournal {
         if (n > parts_[i].size - at) n = parts_[i].size - at;
         return (uint8_t*)parts_[i].at + at;
     }
+    uint8_t* bytes(size_t at) const {   // a run never crosses parts: takeIn sees one at a time
+        size_t one = 1;
+        return bytes(at, one);
+    }
     struct Rec {
         size_t at = 0, bytes = 0;
         int runs = 0;
+        bool watched = false;
         Tag tag{};
     };
 
@@ -293,6 +318,7 @@ class UndoJournal {
         Rec& r = rec(n_ - 1);
         r.bytes += kRunHead + n;
         ++r.runs;
+        r.watched = r.watched || (at < watchTo_ && at + n > watchFrom_);
         used_ += kRunHead + n;
     }
     bool kept(const Rec& r, size_t at, size_t n) const {
@@ -321,7 +347,8 @@ class UndoJournal {
         int i;
     };
     size_t wrap(size_t p) const { return p < room_ ? p : p - room_; }
-    Head head(size_t p) const {
+    // always_inline, here and in stretch: -Os outlines them, and the audio waits for every run of an undo
+    __attribute__((always_inline)) Head head(size_t p) const {
         uint8_t h[kRunHead];
         const uint8_t* b = ring_ + p;
         if (p + kRunHead > room_) {
@@ -365,7 +392,7 @@ class UndoJournal {
         return true;
     }
     // How far from `at`, up to `end`, the bytes are all in the part, or all not (`in`).
-    size_t stretch(size_t at, size_t end, bool& in) const {
+    __attribute__((always_inline)) size_t stretch(size_t at, size_t end, bool& in) const {
         const size_t last = cellsAt_ + cellSize_ * (size_t)nCells_;
         if (at < cellsAt_ || at >= last) {
             in = others_;
@@ -387,31 +414,32 @@ class UndoJournal {
         for (int i = 0; i < picked_; ++i) swapRun(back_ ? runs_[(newest_ - 1 - i) % kWalk].at : runs_[i].at, block);
         picked_ = 0;
     }
-    void swapRun(size_t p, bool block) {
-        const Head h = head(p);
-        const size_t kept = p + kRunHead;   // not wrapped: exchange does
+    void swapRun(size_t run, bool block) {
+        const Head h = head(run);
+        const size_t kept = run + kRunHead;   // not wrapped: exchange does
         for (size_t a = h.at; a < h.at + h.n;) {
             bool in;
-            const size_t to = stretch(a, h.at + h.n, in);
-            if (in && block) copy(a, to - a, wrap(kept + (a - h.at)));
-            else if (in) exchange(a, to - a, wrap(kept + (a - h.at)));
+            size_t to = stretch(a, h.at + h.n, in);
+            const size_t lent = in && lent_ ? Lent::at(a, to) : kNotLent, p = wrap(kept + (a - h.at));
+            if (in && (lent == kNotLent || there_)) {
+                if (block) copy(lent == kNotLent ? bytes(a) : there_ + lent, to - a, p);
+                else exchange(lent == kNotLent ? shadow_ + a : thereShadow_ + lent, to - a, p);
+            }
             a = to;
         }
     }
-    void copy(size_t at, size_t n, size_t p) {
-        size_t whole = n;
-        uint8_t* block = bytes(at, whole);   // a run never crosses parts: takeIn sees one at a time
+    void copy(uint8_t* to, size_t n, size_t p) {
         const size_t a = n < room_ - p ? n : room_ - p;
-        memcpy(block, ring_ + p, a);
-        memcpy(block + a, ring_, n - a);
+        memcpy(to, ring_ + p, a);
+        if (n > a) memcpy(to + a, ring_, n - a);
     }
-    void exchange(size_t at, size_t n, size_t p) {
+    void exchange(uint8_t* at, size_t n, size_t p) {
         uint8_t was[64];
         while (n) {
             size_t k = n < sizeof was ? n : sizeof was;
             if (k > room_ - p) k = room_ - p;
-            memcpy(was, shadow_ + at, k);
-            memcpy(shadow_ + at, ring_ + p, k);
+            memcpy(was, at, k);
+            memcpy(at, ring_ + p, k);
             memcpy(ring_ + p, was, k);
             at += k;
             n -= k;
@@ -419,13 +447,14 @@ class UndoJournal {
         }
     }
 
-    uint8_t *shadow_ = nullptr, *ring_ = nullptr;
+    uint8_t *shadow_ = nullptr, *ring_ = nullptr, *there_ = nullptr, *thereShadow_ = nullptr;
     Part parts_[kPieces] = {};
     size_t room_ = 0, head_ = 0, used_ = 0;
     Rec recs_[kRecords];
     int first_ = 0, n_ = 0, done_ = 0;   // oldest first; the first done_ can be undone, the rest redone
     int old_ = 0;   // the open gesture's runs before this look (goesOn)
-    bool open_ = false, lost_ = false;
+    bool open_ = false, lost_ = false, lent_ = false;
+    size_t watchFrom_ = 0, watchTo_ = 0;
     size_t cellsAt_ = 0, cellSize_ = 1;
     int nCells_ = 0;
     // the undo under way: its record, the runs left (forward: from next_) and those picked
