@@ -22,7 +22,7 @@ constexpr int kNear = 3;   // samples: a head between two samples reads two ahea
 constexpr int kFade = 128;   // a new spot
 constexpr int kTurns = 1024;   // TUNE: two heads by turns, 23 ms each
 constexpr float kMaxSpeed = 4.0f;
-constexpr float kLongest = (float)(1 << (30 - kFracBits));   // samples: a head's reach from its mark
+constexpr float kReach = (float)(1 << (31 - kFracBits)) - 512.0f;   // samples: how far behind the input a head may lie
 constexpr int32_t kForGood = 1 << 30;
 
 struct Patch {
@@ -33,7 +33,7 @@ struct Patch {
 };
 // Where the head reads: from a sound's own place on the strip, or behind the input, in 1 / kOne samples
 struct Head {
-    uint32_t mark;   // of a hit
+    uint32_t mark;   // of a hit: the whole sample it is at
     int32_t at, step;   // from the mark onwards, or behind the input; a sample's change
     uint8_t hit, on;
 };
@@ -42,6 +42,7 @@ struct Voice {   // all-zero is idle
     Head now, old;
     int32_t left, fade, fadeN;   // samples to the next piece; of the crossfade
     float pitch, vel, env, speed, back;
+    uint32_t until;   // where the sound ends on the strip (backwards: begins), once `ends`
     dsp::Level lv;
     uint8_t active, stage, oneShot, spot, moved, turning;
     uint8_t open, reverse;   // the lane's open sound, and its way
@@ -135,7 +136,16 @@ void turnTo(Voice& v, int fade) {
     v.now.on = 1;
 }
 
-// Until the next sound begins, or as fast a head has caught up with the input. Backwards from the sound's end
+// A sound's head goes on until the sound ends or, while it still comes in, until it has caught up with the input. Asked
+// again whenever the speed or the end changes.
+void lasts(Voice& v, const audio::Strip& strip, float speed) {
+    const float pace = v.ends ? fabsf(speed) : speed - 1.0f;
+    const int32_t way =
+        speed < 0.0f ? (int32_t)(v.now.mark - v.until) : (int32_t)((v.ends ? v.until : strip.end()) - v.now.mark);
+    const float left = (float)way - (float)(kFade * kMaxSpeed);
+    v.left = pace <= 0.0f || left >= pace * (float)kForGood ? kForGood : left <= 0.0f ? 0 : (int32_t)(left / pace);
+}
+
 bool hitPiece(Voice& v, const Patch& P, const audio::Strip& strip, const ModIn& mod, float speed, int ago) {
     const int i = soundOf(v, strip, mod, ago);
     if (i < 0) return false;
@@ -146,12 +156,13 @@ bool hitPiece(Voice& v, const Patch& P, const audio::Strip& strip, const ModIn& 
     v.now.hit = 1;
     v.now.mark = m.at;
     v.now.step = (int32_t)(speed * (float)kOne);
-    float len = (float)((i > 0 ? strip.mark(i - 1).at : strip.end()) - m.at);
-    const float most = P.reverse && barOf(mod) < kLongest ? barOf(mod) : kLongest;
-    if (len > most) len = most;
-    if (P.reverse) v.now.at = (int32_t)(len - (float)kNear) * kOne;
-    const float pace = v.ends ? fabsf(speed) : speed - 1.0f, lasts = len - (float)(kFade * kMaxSpeed);
-    v.left = pace > 0.0f && lasts < pace * (float)kForGood ? (int32_t)(lasts / pace) : kForGood;
+    v.until = i > 0 ? strip.mark(i - 1).at : strip.end();
+    if (P.reverse) {   // from the sound's end, a bar of it at most
+        const uint32_t most = (uint32_t)barOf(mod), len = v.until - m.at;
+        v.now.mark += (len < most ? len : most) - (uint32_t)kNear;
+        v.until = m.at;
+    }
+    lasts(v, strip, speed);
     if (v.left < kFade) v.left = kFade;
     return true;
 }
@@ -160,11 +171,9 @@ void endAtNext(Voice& v, const audio::Strip& strip, float speed) {
     if (!v.now.hit || v.ends || !strip.marks() || strip.mark(0).number == v.number) return;
     int i = 0;
     while (i + 1 < strip.marks() && strip.mark(i + 1).number != v.number) ++i;
-    const int32_t to =
-        (int32_t)(strip.mark(i).at - v.now.mark) - (v.now.at >> kFracBits) - (int32_t)(kFade * kMaxSpeed);
-    const int32_t left = (int32_t)((float)to / speed);
-    if (left < v.left) v.left = left;
+    v.until = strip.mark(i).at;
     v.ends = 1;
+    lasts(v, strip, speed);
 }
 
 // The next piece of the strip some time ago: where the head starts, how long it reads. i: the sample of the call
@@ -176,11 +185,11 @@ void piece(Voice& v, const Patch& P, const audio::Strip& strip, const ModIn& mod
     else if (!still) len = (float)(2 * kTurns), fade = kTurns;
     // a piece the strip can't hold is halved, so it stays in time
     const float most = (float)strip.size() - 4.0f * kSeg - (float)(kLook + kApart * kPoints),
-                apart = fabsf(1.0f - speed);
+                apart = fabsf(1.0f - speed), reach = most < kReach ? most : kReach;
     if (still)
         while (back > most) back *= 0.5f;
     else if (P.reverse)
-        while ((len + (float)kFade) * apart + kNear > most) len *= 0.5f;
+        while ((len + (float)kFade) * apart + kNear > reach) len *= 0.5f;
     else {
         while (len * apart + kNear + kSeg > most) {
             len *= 0.5f;
@@ -359,7 +368,14 @@ void look(Voice& v, const Patch& P, const audio::Strip& strip, const ModIn& mod,
 // Moves the head where the bar, WHEN's movers or the pitch have gone since the last call.
 void follow(Voice& v, const Patch& P, const audio::Strip& strip, const ModIn& mod, float speed, int n) {
     if (v.spot >= HIT1) {
-        if (speed != v.speed && v.now.on) v.now.step = (int32_t)(speed * (float)kOne);
+        if (!v.now.hit || v.moved) return;
+        v.now.mark += (uint32_t)(v.now.at >> kFracBits);
+        v.now.at &= kOne - 1;
+        if (speed != v.speed) {
+            v.now.step = (int32_t)(speed * (float)kOne);
+            if ((speed < 0.0f) != (v.speed < 0.0f)) v.moved = 1;   // REVERSE turned: from its other end
+            else lasts(v, strip, speed);
+        }
         if (!P.reverse) endAtNext(v, strip, speed);
         return;
     }
