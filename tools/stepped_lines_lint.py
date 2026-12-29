@@ -21,7 +21,7 @@ ROWS = {
     "gfx/Screen.cpp": (1, "the woods on the far shore"),
     "gfx/pages/EmptyPlace.cpp": (1, "bars of light on the lake, by whole art columns"),
     "gfx/pages/FxScene.cpp": (2, "ROOM's rings on the water, CHORUS's sand"),
-    "gfx/pages/Record.cpp": (2, "a sample's outline (kLeads) and its reflection"),
+    "gfx/pages/Slices.cpp": (2, "a sample's outline (kLeads) and its reflection"),
     "gfx/pages/Sleeve.cpp": (1, "a sample's outline on its sleeve (kLeads)"),
     "gfx/pages/Surface.cpp": (2, "the falls of light under a tone, and the faint line of what could be heard"),
     "gfx/scenes/Aquarium.cpp": (2, "the jellyfish"),

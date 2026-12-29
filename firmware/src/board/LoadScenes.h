@@ -21,11 +21,9 @@ inline void fullMixFx(app::Project& pj) {
 }
 
 // The last two lanes play what comes in, each its open sound and on every other step the last hit on top, tuned: LIVE's
-// dearest. One holds SHORTWAVE and is PAWNSHOP's, which hears it, where the build has them. False, and nothing changed:
-// no LIVE in this build.
-inline bool makeLiveLanes(app::Project& pj) {
+// dearest. One holds SHORTWAVE and is PAWNSHOP's, which hears it, where the build has them.
+inline void makeLiveLanes(app::Project& pj) {
     namespace live = engines::live;
-    if (!engines::find(core::unit::Live)) return false;
     constexpr int kFirst = app::kSounds - 2;
     for (int p = kFirst; p < app::kSounds; ++p) {
         app::setEngine(pj, p, core::unit::Live, engines::paramsOf);
@@ -60,7 +58,6 @@ inline bool makeLiveLanes(app::Project& pj) {
             for (int k = 0; k < cap::kWorldKnobs; ++k) w.knobs[k] = d->knob[k].def;
             app::intoWorld(g.lanes[kFirst], cap::kWorldSlots - 1, 0, app::COMB_BOTH);
         }
-    return true;
 }
 
 }   // namespace board

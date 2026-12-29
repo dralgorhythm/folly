@@ -126,7 +126,8 @@ inline bool alive(uint8_t name, uint8_t oldest) {
     return name && oldest && oldest != kNoneLeft && (name + kNames - oldest) % kNames < kNamesAlive;
 }
 
-// A hit's height as a value: 64 the lane's own note, `notch` places of its scale or chord over it. A lane that plays a
+// A hit's height as a value: 64 the lane's own note, `notch` places over it as the lane counts them: of its scale, of
+// its chord, or semitones on one that follows nothing. Past 7 all is told as 7. A lane that counts alike and plays a
 // World's hits with RANGE 7 and BASE 0 plays the same places again.
 constexpr uint8_t heightOf(int notch) { return (uint8_t)(notch < -7 ? 4 : notch > 7 ? 124 : 64 + notch * 128 / 15); }
 

@@ -31,7 +31,9 @@ enum Pose : uint8_t { kFair, kBlink, kListens, kListensBlink, kBuying, kCounting
 constexpr gfx::Figure kBroker = {1, 67, 58, 54};
 constexpr int kBrokerY = 76, kStraightens = 7, kPosesARow = 5;
 constexpr gfx::Figure kGlass = {130, 125, 12, 30}, kGlassLies = {150, 125, 14, 12}, kTag = {170, 125, 6, 9},
-                      kTicket = {180, 125, 5, 6}, kTicketLit = {190, 125, 5, 6}, kKey = {200, 125, 3, 7};
+                      kTicket = {180, 125, 5, 6}, kTicketLit = {190, 125, 5, 6}, kKey = {200, 125, 3, 7},
+                      kTiny = {210, 125, 27, 32};
+enum Cat : uint8_t { kAwake, kShut, kFlick };
 
 constexpr uint32_t kWall = 0x38223c, kLampRose = 0x8a5050, kLampEdge = 0xfff8dc, kShade = 0x945838, kBrass = 0xd09050,
                    kGold = 0xffd890, kPaleGold = 0xfff0b0, kSlat = 0x16424e, kSlatDark = 0x0f2c3a, kSlatLit = 0x20606a,
@@ -70,7 +72,7 @@ void cone(gfx::Canvas& c, int row, int x, uint32_t col, bool wide) {
 // at home
 uint32_t lampOf(uint32_t lane, int lit, bool home) {
     const int out = lit <= kGlows - kFades ? 0 : 1 + 3 * (lit - (kGlows - kFades)) / kFades;
-    return gfx::mix(kWall, lane, (lane == kLampRose ? 0 : 120) + (home ? 0 : 45) + out * (home ? 40 : 28));
+    return gfx::mix(kWall, lane, (lane == kLampRose ? 0 : 120) + (home ? 0 : 25) + out * (home ? 40 : 28));
 }
 
 void shelf(gfx::Canvas& c, const FaceIn& in, const State& s, int r, int lit, int shelves, int now) {
@@ -85,7 +87,7 @@ void shelf(gfx::Canvas& c, const FaceIn& in, const State& s, int r, int lit, int
         if (s.on[r][i].name && shines(i)) {
             const int at = s.on[r][i].step(), since = lit < kGlows ? lit : now;
             const bool home = stroke || lit >= kGlows || ((now - since + 2 * kBar) / kStep & (kSteps - 1)) == at;
-            cone(c, r, placeX(at), lampOf(lane, since, home), home && since < kWide);
+            cone(c, r, placeX(at), lampOf(lane, since, home), home && lit < kWide);
         }
     uint16_t back = 0;
     bool owing = false;
@@ -131,11 +133,23 @@ void sandGlass(gfx::Canvas& c, const FaceIn& in, int stop, int age, int now, boo
 
 // a night-light for a hit he has heard
 void flame(gfx::Canvas& c, int x, int y, uint32_t col) {
-    static constexpr uint8_t kHalf[] = {0, 1, 1, 2, 2, 1};
+    static constexpr uint8_t kHalf[] = {0, 1, 2, 1};
     constexpr int kTall = sizeof(kHalf);
     for (int i = 0; i < kTall; ++i) block(c, x - kHalf[i], y - 2 - kTall + i, 2 * kHalf[i] + 1, 1, col);
-    block(c, x, y - 5, 1, 3, kLampEdge);
-    block(c, x - 3, y - 2, 7, 2, kShade);
+    block(c, x, y - 4, 1, 2, kLampEdge);
+    block(c, x - 2, y - 2, 5, 2, kShade);
+}
+
+// Tiny, on the pavement: a blink, a flick of her tail, and her eyes shut at the shutter's bang
+void tiny(gfx::Canvas& c, const FaceIn& in, bool bang, int now) {
+    const int bar = (int)(in.now / (Tick)kBar % 12), step = now / kStep;
+    int is = kAwake;
+    if (!in.plays) is = in.pets && in.pets->wags(1, 2) ? kFlick : kAwake;
+    else if (bang || (bar % 3 == 1 && step == 5)) is = kShut;
+    else if (bar % 4 == 2 && (step == 9 || step == 11)) is = kFlick;
+    gfx::Figure f = kTiny;
+    f.x = (int16_t)(f.x + (f.w + 1) * is);
+    figure(c, in, f, 1, kFloor + 1 - f.h);
 }
 
 void shutter(gfx::Canvas& c, int down) {   // art pixels. Its slats stay where they are: only the foot costs tiles
@@ -189,6 +203,8 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
             if (i < room(shelves, r)) figure(c, in, kKey, kKeys, y);
         }
     }
+
+    tiny(c, in, s.called && now >= 2 * kBeat && now < 3 * kBeat, now);
 
     // what lies on the counter: up one after the other, down in the bar's last step
     int bought = 0;

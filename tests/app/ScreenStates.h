@@ -399,7 +399,7 @@ inline void pawnshopAt(Rig& r) {
     w.type = core::unit::Pawnshop;
     w.hear = kShopLane;
     w.quantize = 0;
-    memcpy(w.knobs, worlds::pawnshop::kPreset[worlds::pawnshop::kLoanShark].knobs, sizeof w.knobs);
+    memcpy(w.knobs, worlds::pawnshop::kPreset[worlds::pawnshop::kShortNotice].knobs, sizeof w.knobs);
     r.pj->sounds[kShopLane].engine = core::unit::Live;
     intoWorld(r.lane(kShopLane), 0, worlds::pawnshop::kAll);
     r.ui->layerDown(kShopLane);
@@ -695,7 +695,7 @@ inline const ScreenStateList& screenStates() {
         {"rec", [](Rig& r) { r.sv.recOn = true; r.shiftKey(Key::Rec); r.key(Key::Rec); static std::vector<int16_t> take(66150); for (size_t i = 0; i < take.size(); ++i) take[i] = (int16_t)(22000.0 * exp(-(double)(i % 22050) / 4000.0) * sin(i * 0.05)); r.sv.recNow.state = app::REC_TAKING; r.sv.recNow.data = take.data(); r.sv.recNow.frames = 66150; r.sv.recNow.peak = 0.5f; r.sv.now += 100; r.ui->tick(); }},
         {"rec_bars_wait", [](Rig& r) { makeDemo(*r.pj); r.sv.recOn = true; r.play(2 * 375); r.shiftKey(Key::Rec); r.sv.now += 100; r.ui->tick(); r.ui->turn(7, 1); r.key(Key::Rec); r.sv.now += 3000; r.ui->tick(); }},
         {"rec_bars", [](Rig& r) {
-            makeDemo(*r.pj); r.sv.recOn = true; r.play(2 * 375); r.shiftKey(Key::Rec); r.ui->turn(0, 1); r.sv.now += 100; r.ui->tick(); r.key(Key::Rec);
+            makeDemo(*r.pj); r.sv.recOn = true; r.play(2 * 375); r.shiftKey(Key::Rec); r.ui->turn(0, 20); r.sv.now += 100; r.ui->tick(); r.key(Key::Rec);
             static std::vector<int16_t> take(211680);
             for (size_t i = 0; i < take.size(); ++i) take[i] = (int16_t)((i / 26460 % 4 == 2 ? 24000.0 : 14000.0) * exp(-(double)(i % 26460) / 5000.0) * sin((double)i * 0.05));
             r.sv.recNow.state = app::REC_DONE; r.sv.recNow.data = take.data(); r.sv.recNow.frames = 211680; r.sv.recNow.playing = 130000; r.sv.recNow.peak = 0.5f; r.sv.now += 3000; r.ui->tick(); }},

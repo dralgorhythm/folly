@@ -2,11 +2,11 @@
 """SHORTWAVE's place: somebody at an old wireless set by night, its valves lined up on top, a mast across the roofs.
 python3 wireless.py OUT.png CAST.png, then tools/bake_backdrop.py each. gfx/scenes/Wireless.cpp draws the valves, the
 dial, the knob under the hand, the rain and the mast's lamp. The cast: the listener six ways, sat still or nodding, the
-hand turned left, level or right.
+hand turned left, level or right; under them Fern beside you, her nose level, rising, up to the set.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from pk import *; import people
-from people import Body, Rx, Ry, arm, ball, path, ring, rod, view
+from people import Body, EYE, Rx, Ry, Rz, arm, ball, path, ring, rod, view
 K0, K1, K2, K3, K4, W0, W1, W2, W3, W4, S0, S1, B0, B1, B2, GREEN = range(16)
 PAL = [0x0c0c1e, 0x16142e, 0x241a36, 0x3a2440, 0x5a3040, 0x1c1020, 0x3a1c28, 0x6c3430, 0xa45a3c, 0xe09858, 0x34344c, 0x8c90a8, 0x1c2850, 0x34406c, 0x5c4c78, 0x34506c]
 # the window; the set's sides; where the valves stand. Wireless.cpp has the same
@@ -34,8 +34,8 @@ def desk():
     r(258, 124, 270, 138, GREEN); r(258, 124, 260, 138, S1); r(257, 123, 271, 125, S1); r(270, 127, 273, 129, GREEN); r(272, 128, 274, 134, GREEN); r(270, 133, 273, 135, GREEN); r(255, 138, 274, 139, W0)
     p.m(((xx - 51) / 21.) ** 2 + ((yy - 148) / 3.4) ** 2 <= 1, W0); return p
 
-CAST = [0xff00ff, 0x2c1a31, 0x442639, 0x683c3c, 0x9c5f4c, 0xb86a3c, 0xeca340, 0xffd180, 0x3a3650, 0x6c7090, 0xb4bcd0, 0xeea785, 0x283153, 0x2c5f72, 0x449494, 0x94c9b2]
-people.RAMP.update(cap=(0x3a3650, 0x6c7090, 0xb4bcd0, 0xd8dce8), muff=(0x2c2840, 0x3a3650, 0x54587c, 0x8c94b0))
+CAST = [0xff00ff, 0x2c1a31, 0x442639, 0x683c3c, 0xa04c2c, 0xb86a3c, 0xeca340, 0xffd180, 0x3a3650, 0x7c3024, 0xb4bcd0, 0xeea785, 0x283153, 0x2c5f72, 0x449494, 0x94c9b2]
+people.RAMP.update(cap=(0x3a3650, 0x6c7090, 0xb4bcd0, 0xd8dce8), muff=(0x2c2840, 0x3a3650, 0x54587c, 0x8c94b0), coat=(0x442639, 0x7c3024, 0xa04c2c, 0xb86a3c), fringe=(0xa04c2c, 0xb86a3c, 0xb86a3c, 0xeca340), lug=(0x442639, 0x442639, 0x7c3024, 0xa04c2c))
 def listener(nod, wrist):  # from behind, a hand on the knob, the other on the desk
     b = Body(); b.push(Rx(.12), (0, 10, 0)); b.add('mustard', [rod((0, 40, 0), (0, 16, 0), 9.5, 15), ball((0, 13, 0), 15.6, 8, 13)], 6)
     arm(b, (-10.5, 39, 0), (-9, 26 + wrist, 29), 16.8, 16.8, (-1, -.9, -.2), 'mustard', (5.6, 5.2, 4.8), hr=4.0, cuff=.72)
@@ -46,12 +46,24 @@ def listener(nod, wrist):  # from behind, a hand on the knob, the other on the d
     b.add('mop', [ball((0, h + 2.5, -1.8), 13.6, 12.6, 12.8), ball((-6.4, h - 4, -6), 7, 7.8, 7), ball((6.4, h - 4, -6), 7, 7.8, 7), ball((0, h - 7, -8), 6.8, 6.2, 5.2)] + path([(3, h + 11, 7, 4.4), (-3, h + 9.4, 10.6, 3)]), 3)
     b.add('cap', path([(-13.8, h, -2.4, 1.5), (-12.6, h + 9, -2, 1.5), (-7, h + 14.6, -1, 1.5), (0, h + 16.4, -1, 1.5), (7, h + 14.6, -1, 1.5), (12.6, h + 9, -2, 1.5), (13.8, h, -2.4, 1.5)]), 1); b.add('muff', [ball((s * 13.6, h - 2, -2.4), 3, 4.4, 4.4) for s in (-1, 1)], 0)
     return b
+def fern(up):
+    b = Body(); b.add('coat', [rod((0, 11, -7), (0, 31, 5), 9.6, 8), ball((0, 9, -9), 10.6, 9.6, 10), rod((0, 30, 5), (0, 40, 8), 6.6, 5.6)] + [ball((s * 7, 8.6, -3), 5.4, 7.6, 7.6) for s in (-1, 1)], 4)
+    b.add('fringe', [ball((0, 25, 11.5), 5.6, 9.5, 3.6), ball((0, 17, 10.6), 3.8, 6, 3)], 3)
+    b.add('coat', [rod((s * 4.6, 22, 7), (s * 4.6, 3, 9.6), 3.1, 2.5) for s in (-1, 1)] + [ball((s * 4.6, 2.2, 11), 2.9, 2.2, 4) for s in (-1, 1)] + [ball((s * 9.4, 2, 2), 3, 2.2, 5.4) for s in (-1, 1)], 1)
+    b.add('teal', [ring((0, 27.5, 3.6), (0, .9, .42), 8.7, 1.5)], 0); b.push(Rx(-.10 - .52 * up), (0, 42, 7))
+    b.add('coat', [ball((0, 45.4, 9), 7.4, 7.2, 7.8), rod((0, 43.4, 13), (0, 42.2, 20.6), 4.6, 3.4)], 2.4); b.add('fringe', [rod((0, 40.6, 14), (0, 40, 19.6), 2.6, 2.2)], 1); b.add('black', [ball((0, 43.8, 23.4), 2.2, 1.9, 1.7)], 0)
+    b.add('lug', [ball((s * 7.4, 41.6, 6), 2.4, 7.8, 4.8, Rz(-s * .18)) for s in (-1, 1)], 1)
+    for s in (-1, 1): b.mark((s * 4.4, 46.8, 15), EYE())
+    return b
 def cast():
     s = Pic(CAST); s.a[:] = 0; to = people.own({c: i for i, c in enumerate(CAST) if i})
     for nod in (0, 1):
         for turn, wrist in enumerate((4.4, 6, 7.6)):
             a = view(listener(.07 * nod, wrist), 84, 96, (36, 90), 1., math.pi - .98, (.82, .30, -.10), .10, 3, (.06, .52)); ys, xs = np.nonzero(a != ''); k = nod * 3 + turn; x = 1 + 51 * k
             assert xs.min() >= 21 and xs.max() < 71 and ys.min() >= 12 and ys.max() < 89; a = a[12:89, 21:71]; on = a != ''; s.a[1:78, x:x + 50][on] = [to(n) for n in a[on]]
+    for k in range(3):   # the tail end of her is off the glass
+        a = view(fern(k / 2), 60, 66, (30, 60), .84, 1.2, (.7, .6, .2), .10, 3, (.06, .52)); ys, xs = np.nonzero(a != ''); x = 1 + 34 * k
+        assert xs.max() < 50 and ys.min() >= 14 and ys.max() < 62; a = a[14:62, 17:50]; on = a != ''; s.a[80:128, x:x + 33][on] = [to(n) for n in a[on]]
     return s
 if __name__ == '__main__':
     desk().save(sys.argv[1]); cast().save(sys.argv[2])

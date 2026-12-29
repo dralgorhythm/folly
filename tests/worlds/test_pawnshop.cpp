@@ -214,7 +214,7 @@ void testInterest() {
 
 // Every bar played halves the debts; it plays under you only on beats 1 and 3, and never while you play every step
 void testYouPay() {
-    const uint8_t* const k = kPreset[kLoanShark].knobs;
+    const uint8_t* const k = kPreset[kShortNotice].knobs;
     const Run never = run(k, kTakes[3]), halves = run(k, kTakes[1]);
     for (const auto& bar : never.owes)
         for (int n : bar) CHECK(n == 1, "you never stop, and something owes %d", n);
@@ -317,16 +317,41 @@ void testAnyLane() {
     }
 }
 
+// HEARS turned from a melody to a kick: within two terms the kick is on every shelf that has room
+void testAnotherLane() {
+    for (int p = 0; p < kPresets; ++p) {
+        const int term = termBars(stopAt(kTerm, kPreset[p].knobs[kTerm])), turns = term ? 2 * term : 16;
+        Slot s;
+        start(s, &pawnshop::kDesc, 1, kPreset[p].knobs);
+        TimedHit h[64];
+        for (Tick t = 0; t < (Tick)(turns + 32) * kBar; ++t) {
+            const int bar = (int)(t / kTicksPerBar), step = (int)(t % kTicksPerBar) / kStep;
+            const bool on = !(t % kStep) && !(step % 4);
+            const WorldHit hit{0, 100, bar < turns ? heightOf(step / 2 - 2) : heightOf(0), 0};
+            worlds::tick(s, t, h, 64, on ? &hit : nullptr, on);
+        }
+        const State& now = *reinterpret_cast<const State*>(s.state);
+        CHECK(now.low == now.high, "%s: it still counts from %d to %d", kPreset[p].name, now.low, now.high);
+        for (int r = 0; r < kRows; ++r) {
+            bool kick = false;
+            for (const Thing& x : now.on[r]) kick |= x.name == heightOf(0);
+            CHECK(kick || !room(stopAt(kShelves, kPreset[p].knobs[kShelves]) + 1, r), "%s: no kick on shelf %d",
+                  kPreset[p].name, r);
+        }
+    }
+}
+
 // The strip keeps the last few sounds only: what is gone is never played
 void testNamesEnd() {
     for (int kept : {3, 8, 20}) {
         How h;
         h.kept = kept;
         h.bars = 96;
-        CHECK(run(kPreset[kLoanShark].knobs, kTakes[1], h).dead == 0, "%d kept: a sound that is gone was played", kept);
+        CHECK(run(kPreset[kShortNotice].knobs, kTakes[1], h).dead == 0, "%d kept: a sound that is gone was played",
+              kept);
     }
     Slot s;
-    start(s, &pawnshop::kDesc, 1, kPreset[kLoanShark].knobs);
+    start(s, &pawnshop::kDesc, 1, kPreset[kShortNotice].knobs);
     TimedHit h[64];
     s.oldest = kNoneLeft;
     const WorldHit nameless{0, 100, 0, 0};
@@ -359,8 +384,8 @@ void testMischief() {
     How some, full;
     some.mischief = 64;
     full.mischief = 127;
-    const Run none = run(kPreset[kLoanShark].knobs, kTakes[0]), a = run(kPreset[kLoanShark].knobs, kTakes[0], some),
-              b = run(kPreset[kLoanShark].knobs, kTakes[0], full);
+    const Run none = run(kPreset[kShortNotice].knobs, kTakes[0]), a = run(kPreset[kShortNotice].knobs, kTakes[0], some),
+              b = run(kPreset[kShortNotice].knobs, kTakes[0], full);
     CHECK(!none.mischief && a.mischief > 0 && b.mischief > a.mischief, "MISCHIEF acts %d, %d times", a.mischief,
           b.mischief);
     CHECK(changed(none.hits, b.hits) >= 5, "MISCHIEF changes %d%%", changed(none.hits, b.hits));
@@ -383,7 +408,7 @@ void testPresets() {
 }
 
 void testReadings() {
-    const Run r = run(kPreset[kLoanShark].knobs, kTakes[0]);
+    const Run r = run(kPreset[kShortNotice].knobs, kTakes[0]);
     for (int i = 0; i < 3; ++i) {
         const auto e = std::minmax_element(r.reading[i].begin(), r.reading[i].end());
         CHECK(*e.second - *e.first > 65535 * 15 / 100, "reading %s moves only %d", pawnshop::kDesc.readingName[i],
@@ -393,7 +418,7 @@ void testReadings() {
 
 void testRanks() {
     int ranks[cap::kRanks] = {};
-    const Run r = run(kPreset[kLoanShark].knobs, kTakes[0]);
+    const Run r = run(kPreset[kShortNotice].knobs, kTakes[0]);
     for (const groove::Hit& h : r.hits) ++ranks[h.rank];
     for (int k = 0; k < cap::kRanks; ++k) CHECK(ranks[k] > 0, "no hits of rank %d", k);
 }
@@ -401,7 +426,7 @@ void testRanks() {
 // What it keeps is wiped by nothing but PLAY, so an hour's silence and wild knobs must leave it whole.
 void testLongAndRestless() {
     Slot s;
-    start(s, &pawnshop::kDesc, 1, kPreset[kLoanShark].knobs);
+    start(s, &pawnshop::kDesc, 1, kPreset[kShortNotice].knobs);
     TimedHit h[64];
     const WorldHit one{1, 100, 1, 0};
     s.oldest = 1;
@@ -549,6 +574,7 @@ int main() {
     testInterest();
     testYouPay();
     testAnyLane();
+    testAnotherLane();
     testNamesEnd();
     testEveryStopIsHeard();
     testMischief();

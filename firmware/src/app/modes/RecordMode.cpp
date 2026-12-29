@@ -11,19 +11,13 @@
 
 namespace app {
 
-static bool hasLive() { return engines::find(core::unit::Live) != nullptr; }
 static constexpr int kLeastDb = -60, kMostDb = -6;
 
 void RecordMode::bindings(Bind b[8]) const {
     setBind(b, 0, RecSource);
     setBind(b, 1, BD::RecGain);
-    if (hasLive()) {
-        setBind(b, 2, RecMakes);
-        setBind(b, 3, RecLimit);
-    } else {
-        setBind(b, 2, BD::RecCapture);
-        setBind(b, 3, BD::RecThreshold);
-    }
+    setBind(b, 2, RecMakes);
+    setBind(b, 3, RecLimit);
     setBind(b, 4, BD::RecChannel);
     setBind(b, 5, BD::RecMonitor);
     setBind(b, 6, BD::RecStop);
@@ -61,8 +55,7 @@ bool RecordMode::apply(const Bind& bd, int d) {
     switch (bd.id) {
         case RecSource:
             if (rec.status().state == REC_TAKING || rec.status().state == REC_ARMED) return true;
-            if (hasLive()) hearsMore(d);
-            else rec.settings().source = sg > 0 ? REC_FOLLY : REC_LINE;
+            hearsMore(d);
             rec.listen(true);
             return true;
         case RecMakes: rec.settings().three = sg > 0; return true;
@@ -113,7 +106,7 @@ bool RecordMode::key(Key k) {
             return true;
         case Key::Ok: keepTake(true); return true;
         case Key::Add:
-            if (p_.ps.shift || !hasLive()) return true;
+            if (p_.ps.shift) return true;
             last();
             return true;
         case Key::Left:
@@ -132,8 +125,8 @@ bool RecordMode::pace(Toast& say) {
     const Transport& tp = p_.transport();
     const int bars = kRecBars[rec.settings().bars], bpm = tempoHeard(p_.project(), tp, p_.pattern().bpm);
     const uint8_t hears = p_.project().hears, state = rec.status().state;
-    if (RecSettings& s = rec.settings(); hasLive() && s.source != REC_FOLLY && state != REC_TAKING &&
-        state != REC_ARMED && s.source != (hears ? REC_LANE : REC_LINE)) {   // another song
+    if (RecSettings& s = rec.settings(); s.source != REC_FOLLY && state != REC_TAKING && state != REC_ARMED &&
+        s.source != (hears ? REC_LANE : REC_LINE)) {   // another song
         s.source = hears ? REC_LANE : REC_LINE;
         if (p_.ps.mode == Mode::Record) rec.listen(true);
     }
@@ -251,7 +244,6 @@ bool RecordMode::lands(int8_t lane[3], bool& taken) const {
 
 // Null: the take stays in one piece
 SpreadRoom* RecordMode::toldApart(int n) {
-#if DBOY_LIVE
     SpreadRoom* const r = p_.recSession().settings().three ? p_.recSession().spreadRoom() : nullptr;
     const SampleItem& it = p_.samples().items[n];
     if (!r || !it.data) return nullptr;
@@ -262,10 +254,6 @@ SpreadRoom* RecordMode::toldApart(int n) {
     if (!lands(lane, s.taken)) return nullptr;
     for (int k = 0; k < Spread::kLanesMost; ++k) s.lane[k] = k < s.lanes ? lane[k] : (int8_t)-1;
     return s.fits(p_.project()) ? r : nullptr;
-#else
-    (void)n;
-    return nullptr;
-#endif
 }
 
 void RecordMode::keepTake(bool toLane) {
@@ -273,7 +261,7 @@ void RecordMode::keepTake(bool toLane) {
     p_.recSession().refresh();
     int bars = p_.recSession().status().bars;
     if (!p_.recSession().keep(n)) return;
-    if (RecSettings& s = p_.recSession().settings(); hasLive() && s.source == REC_FOLLY) {
+    if (RecSettings& s = p_.recSession().settings(); s.source == REC_FOLLY) {
         s.source = REC_LINE;   // or the lane: pace()
         if (toLane) p_.recSession().listen(true);
     }
@@ -315,7 +303,7 @@ void RecordMode::leave() {
     const bool waited = p_.recSession().status().state == REC_ARMED;
     if (p_.recSession().leaving()) keepTake(false);   // never lost by walking off
     else if (waited) p_.say(Toast::RecDisarmed);
-    if (hasLive() && p_.recSession().settings().source == REC_FOLLY) p_.recSession().settings().source = REC_LINE;
+    if (p_.recSession().settings().source == REC_FOLLY) p_.recSession().settings().source = REC_LINE;
     p_.recSession().listen(false);
 }
 

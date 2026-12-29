@@ -5,6 +5,32 @@
 #include "worlds/World.h"
 
 namespace gfx::page {
+
+void stretch(const int16_t* data, uint32_t from, uint32_t to, uint32_t length, int& lo, int& hi) {
+    const uint32_t step = to > from + 24 ? (to - from) / 12 : 1;
+    lo = hi = 0;
+    for (uint32_t i = from; i < to && i < length; i += step) {
+        const int v = data[i];
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+    }
+}
+
+void harbour(Canvas& cv) { cv.fill(266 * art::kPx, 41 * art::kPx, 4 * art::kPx, 4 * art::kPx, 0xf0c070); }
+
+void reflect(Canvas& cv, int x, int mid, int16_t* lo, int16_t* hi, uint8_t* pick, int n, uint32_t c, uint32_t picked) {
+    int16_t* const line = gColumns.a + kWidth / 2;
+    for (int i = 0; i < n; ++i) {
+        const int up = mid - lo[i], down = hi[i] - mid, most = up > down ? up : down;
+        pick[i] &= 1;
+        // ripples
+        line[i] = (int16_t)mid, lo[i] = (int16_t)(mid - most),
+        hi[i] = (int16_t)(mid + (i & 1 ? most * 3 / 4 / art::kPx * art::kPx : most));
+    }
+    cv.columns(x, line, hi, pick, n, mix(c, kStepOff, 95), mix(picked, kStepOff, 95), art::kPx);
+    cutStraight(lo, pick, n);
+    cv.columns(x, lo, line, pick, n, c, picked, art::kPx);
+}
 namespace {
 
 constexpr int kStep = scenes::kPx, kLeft = 30, kWide = kWidth - 2 * kLeft,
