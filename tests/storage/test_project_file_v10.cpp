@@ -1658,23 +1658,30 @@ static void testLaneOut() {
     ok(kitOpens(beforeLaneOut(kf)) && !memcmp(&was, &k, sizeof k), "and so does an older kit");
 }
 
-// Project::hears is the last of META: an older song ends a byte earlier
+// Project::hears, lineGain and lineSide are the last of META: an older song ends one, two or three bytes earlier
 static void testHears() {
     makeTypical(a);
     a.hears = cap::kLanes;
-    std::vector<uint8_t> f = save(a);
-    ok(load(f, b) && b.hears == cap::kLanes, "what Folly listens to is saved with the song");
-    const size_t meta = (size_t)findSection(f, kTagMeta);
-    const size_t len = (size_t)(f[meta + 8] | f[meta + 9] << 8);
-    std::vector<uint8_t> far = f;
-    ++far[meta + 12 + len - 1];
+    a.lineGain = 15;
+    a.lineSide = 2;
+    const std::vector<uint8_t> whole = save(a);
+    ok(load(whole, b) && b.hears == cap::kLanes && b.lineGain == 15 && b.lineSide == 2,
+       "what Folly listens to, and how, is saved with the song");
+    const size_t meta = (size_t)findSection(whole, kTagMeta);
+    const size_t len = (size_t)(whole[meta + 8] | whole[meta + 9] << 8);
+    std::vector<uint8_t> far = whole;
+    for (size_t k = 1; k <= 3; ++k) ++far[meta + 12 + len - k];
     restamp(far);
-    ok(load(far, b) && !b.hears, "a lane there is not is LINE IN");
-    f.erase(f.begin() + (long)(meta + 12 + len - 1));
-    f[meta + 8] = (uint8_t)(len - 1);
-    f[meta + 9] = (uint8_t)((len - 1) >> 8);
-    restamp(f);
-    ok(load(f, b) && !b.hears, "an older song listens to LINE IN");
+    ok(load(far, b) && !b.hears && b.lineGain == 15 && b.lineSide == 2, "what there is not is LINE IN, and the most");
+    for (size_t less = 1; less <= 3; ++less) {
+        std::vector<uint8_t> f = whole;
+        f.erase(f.begin() + (long)(meta + 12 + len - less), f.begin() + (long)(meta + 12 + len));
+        f[meta + 8] = (uint8_t)(len - less);
+        f[meta + 9] = (uint8_t)((len - less) >> 8);
+        restamp(f);
+        ok(load(f, b) && !b.lineSide && b.lineGain == (less < 2 ? 15 : 0) && b.hears == (less < 3 ? cap::kLanes : 0),
+           "a song older by " + std::to_string(less) + " has the start values there");
+    }
 }
 
 static void testFieldOrder() {
