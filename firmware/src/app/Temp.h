@@ -441,6 +441,59 @@ constexpr size_t tempScopeBytes() {
 }
 constexpr size_t kTempScopeBytes = tempScopeBytes();
 
+// Knob `at` of slot `s` moved: its home copy plays the old one. A slot that hears a lane of `s`, directly or not,
+// is shadowed too (only a later slot hears an earlier one).
+DBOY_COLD inline void tempShadow(const Project& pj, TempLog& log, int gi, int s, uint32_t at, int home) {
+    const Ground& g = pj.grounds[gi];
+    auto mark = [&](int slot) {
+        if (log.worlds >> slot & 1) return false;
+        memcpy(log.worldHome[slot], g.worlds[slot].knobs, cap::kWorldKnobs);
+        log.worldHome[slot][cap::kWorldKnobs] = g.worlds[slot].mischief;
+        return true;
+    };
+    mark(s);
+    {
+        const size_t w = parts::worldsAt(gi) + (size_t)s * sizeof(WorldSetup) + offsetof(WorldSetup, knobs);
+        log.worldHome[s][at - w] = (uint8_t)home;
+    }
+    uint8_t bits = (uint8_t)(1u << s);
+    for (int l = s + 1; l < cap::kWorldSlots; ++l) {
+        const uint8_t li = g.worlds[l].hear;
+        if (li < cap::kLanes && heardFrom(g.lanes[li]) == SRC_WORLD && (bits >> g.lanes[li].world & 1) && mark(l))
+            bits |= (uint8_t)(1u << l);
+    }
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);   // the home knobs before the bits
+    log.worlds = (uint8_t)(log.worlds | bits);
+}
+
+// GLIDE glides it home: a mover's DEPTH, an effect's first value (tempRanges).
+constexpr bool tempGlides(uint32_t off) {
+    const auto depth = [](uint32_t b) {
+        return b < sizeof(Sound::movers) && b % sizeof(Mover) == offsetof(Mover, depth);
+    };
+    const auto wet = [](uint32_t b) {
+        return b < (uint32_t)cap::kLaneFx * sizeof(fx::lane::Record) &&
+            b % sizeof(fx::lane::Record) == offsetof(fx::lane::Record, v);
+    };
+    const uint32_t s = off - (uint32_t)parts::kSounds, b = s % (uint32_t)sizeof(Sound);
+    return s < (uint32_t)cap::kLanes * sizeof(Sound)
+        ? depth(b - (uint32_t)offsetof(Sound, movers)) || wet(b - (uint32_t)offsetof(Sound, slots))
+        : depth(off - (uint32_t)parts::kMixMovers);
+}
+
+// Logs a value the hold is about to move; `e.home` is what it is now. Null: no room. Call with the audio held.
+DBOY_COLD inline TempEdit* tempTake(const Project& pj, TempLog& log, int gi, TempEdit e) {
+    if (log.n == cap::kTempEdits) return nullptr;
+    e.glide = tempGlides(e.off);
+    e.put = e.home;
+    int knob = 0;
+    if (const int s = worldKnobAt(e.off, gi, knob); s >= 0) tempShadow(pj, log, gi, s, e.off, e.home);
+    TempEdit* const at = &log.e[log.n];
+    *at = e;
+    log.n = (uint8_t)(log.n + 1);
+    return at;
+}
+
 // Main loop.
 class Temp {
    public:
@@ -515,22 +568,21 @@ class Temp {
     }
 
     // A knob turn: `change()` makes it. Taken: each scope value it moved is logged. Setup: it moved the guard too, so
-    // it stays unlogged. Full: the log had no room, the turn is undone. `pedal`: the pedal's move; while a pedal holds
-    // TEMP, a hand's turn is not logged.
+    // it stays unlogged. Full: the log had no room, the turn is undone. While a pedal holds TEMP a hand's turn is not
+    // logged, and the pedal logs its own (MorphHold::sweep).
     // The turn runs without an AudioHold, so a card may land in the interrupt between its read of a value and its
     // write: corrected after it, with the audio held for one look over the scope (some 2.5 KB). If a kit, a lane's
     // sound or a song lands there (TempLog::replaced), the turn counts as Setup.
     template <class Fn>
-    Edit edit(Project& pj, int gi, Fn&& change, bool pedal = false) {
+    Edit edit(Project& pj, int gi, Fn&& change) {
         uint8_t* p = reinterpret_cast<uint8_t*>(&pj);
-        bool held, mayMove;
+        bool held;
         uint32_t g0;
         for (;;) {
             replaced_ = log_.replaced;
-            held = log_.held && (pedal || !log_.pedal);
+            held = byHand();
             kinds_ = tempKinds(pj);
-            mayMove = held && !pedal;
-            g0 = mayMove ? guardHash(pj, gi, kinds_) : 0;
+            g0 = held ? guardHash(pj, gi, kinds_) : 0;
             const AudioHold hold(engine_);
             if (log_.replaced != replaced_) continue;   // a kit landed while the guard was hashed
             cardsWere_ = cards_;
@@ -542,7 +594,7 @@ class Temp {
             break;
         }
         change();
-        const bool setup = mayMove && guardHash(pj, gi, kinds_) != g0;
+        const bool setup = held && guardHash(pj, gi, kinds_) != g0;
         const AudioHold hold(engine_);
         // what `before_` holds is gone: nothing to log or undo
         if (log_.replaced != replaced_) return held ? Setup : Off;
@@ -573,7 +625,7 @@ class Temp {
                 e.glide = glide;
                 e.put = (int16_t)tempGet(pj, e);
                 if (at >= worlds && at < worlds + cap::kWorldSlots * sizeof(WorldSetup))
-                    shadow(pj, gi, (int)((at - worlds) / sizeof(WorldSetup)), at, e.home);
+                    tempShadow(pj, log_, gi, (int)((at - worlds) / sizeof(WorldSetup)), at, e.home);
                 log_.e[log_.n] = e;
                 log_.n = (uint8_t)(log_.n + 1);
             });
@@ -713,31 +765,6 @@ class Temp {
     }
 
    private:
-    // Knob `at` of slot `s` moved: its home copy plays the old one. A slot that hears a lane of `s`, directly or not,
-    // is shadowed too (only a later slot hears an earlier one).
-    void shadow(const Project& pj, int gi, int s, uint32_t at, int home) {
-        const Ground& g = pj.grounds[gi];
-        auto mark = [&](int slot) {
-            if (log_.worlds >> slot & 1) return false;
-            memcpy(log_.worldHome[slot], g.worlds[slot].knobs, cap::kWorldKnobs);
-            log_.worldHome[slot][cap::kWorldKnobs] = g.worlds[slot].mischief;
-            return true;
-        };
-        mark(s);
-        {
-            const size_t w = parts::worldsAt(gi) + (size_t)s * sizeof(WorldSetup) + offsetof(WorldSetup, knobs);
-            log_.worldHome[s][at - w] = (uint8_t)home;
-        }
-        uint8_t bits = (uint8_t)(1u << s);
-        for (int l = s + 1; l < cap::kWorldSlots; ++l) {
-            const uint8_t li = g.worlds[l].hear;
-            if (li < cap::kLanes && heardFrom(g.lanes[li]) == SRC_WORLD && (bits >> g.lanes[li].world & 1) && mark(l))
-                bits |= (uint8_t)(1u << l);
-        }
-        __atomic_thread_fence(__ATOMIC_SEQ_CST);   // the home knobs before the bits
-        log_.worlds = (uint8_t)(log_.worlds | bits);
-    }
-
     TempLog& log_;
     const CardTable& cards_;
     EngineControl& engine_;

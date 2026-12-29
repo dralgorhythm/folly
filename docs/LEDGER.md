@@ -279,8 +279,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.knobs | 174440 | the stress scene, the song gliding 16 knobs |
 | stress.pedal | 236011 | MORPH sweeping 32 knobs, with no load control |
 | hold.longest | 14094 | the longest the panel holds the sound off |
-| hold.pedal | 22240 | the same for MORPH's pedal |
-| pass.pedal | 112801 | one pass of the main loop while that pedal moves |
+| hold.pedal | 12760 | the same for MORPH's pedal |
+| pass.pedal | 85880 | one pass of the main loop while that pedal moves |
 | pass.list | 662618 | working out one picture of PRISM's filter page |
 | pass.home | 485360 | working out one picture of HOME |
 | pass.keep | 336064 | the longest pass of keeping that song while it plays |
@@ -332,7 +332,7 @@ A ceiling is the count when it was set plus 3%, unless its row says otherwise.
 | stress.knobs | 205130 | As many knobs as a song can hold, all moving, on the busiest step |
 | stress.pedal | 266036 | A pedal's move is followed one lane a block and never on a step line |
 | hold.longest | 15422 | What the longest hold adds to a block has to fit beside the block's own work (shipped songs peak at 72%) |
-| hold.pedal | 22900 | It comes at every pass, so it must fit beside any block but the very dearest: count plus 1% (twelve more values in a lane's colour and the mix's settings) |
+| hold.pedal | 13900 | It comes at every pass, so it must fit beside any block but the very dearest: count plus 9% |
 | stress.retune | 205891 | Every lane's sound changing at once on the dearest engine |
 | engine.compile | 1933 | One per cent of a block: ten lanes can change in one. An engine that needs more takes `kDearCompile` |
 | engine.compile.dear | 13531 | Seven per cent of a block, one lane a block |
