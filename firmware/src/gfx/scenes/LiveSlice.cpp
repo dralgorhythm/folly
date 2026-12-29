@@ -4,8 +4,8 @@
 #include "gfx/scenes/Scene.h"
 
 // LIVE: the slice of the bar that the lane plays stands up out of the cake, as high as the lane is loud: it comes and
-// goes by ATTACK to RELEASE. A pennant goes over it as TUNE goes, faster and higher up, backwards with REVERSE. WHEN
-// says which slice. PLAYS: the lane's steps on the cake's board.
+// goes by ATTACK to RELEASE. A knife comes down where it begins and goes through it as it plays: faster and less deep as
+// TUNE goes up, its edge the other way with REVERSE. WHEN says which slice. PLAYS: the lane's steps on the cake's board.
 namespace gfx::scenes {
 namespace {
 using namespace bakery;
@@ -16,7 +16,7 @@ struct State {
     int number = -1;   // of the sound that plays
     float from = 0.0f;   // the bag's step at the hit
     float shownMs = 0.0f;   // since a knob that shapes the sound began to turn
-    float high = 0.0f;
+    float deep = 0.0f, tune = 0.0f;   // the knife's point in the cake
     bool shows = false;
 } gState;
 
@@ -109,7 +109,12 @@ void sliceOfCake(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     slice.up = when == lv::NOW ? 0 : (int)ceilf(unit(on) * (float)kHeights - 0.1f) * kHigh;
 
     const float pace = 1.0f - expf(-dt * (1.0f / 60.0f));
-    s.high += ((float)v[lv::TUNE] * (11.0f / 240.0f) - s.high) * pace;
+    s.tune += ((float)v[lv::TUNE] * (5.0f / 240.0f) - s.tune) * pace;
+    // it waits over the cake, chops at a hit and is drawn out when the sound is over
+    constexpr float kWaits = -5.0f, kIn = 9.0f;
+    const bool cuts = open || in.sounding;
+    if (struck && cuts) s.deep = kWaits;
+    s.deep += ((cuts ? kIn : kWaits) - s.deep) * (1.0f - expf(-dt * (cuts ? 1.0f / 22.0f : 1.0f / 90.0f)));
 
     if (open) art(cv, kLeft, 135, kRight, 137, lane);
     else
@@ -124,7 +129,7 @@ void sliceOfCake(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         }
     // of NOW it goes just behind the bag
     const float most = (float)slice.to - 2.0f, col = when == lv::NOW ? at * kEach - 27.0f : fminf(at * kEach, most);
-    playhead(cv, col, slice.up, 13 + nearest(s.high), back, lane);
+    knife(cv, col, {slice.up, nearest(s.deep - s.tune), back, lane});
     if (in.cast) {
         bag(cv, *in.cast, b, h.stepMs, {});
         people(cv, *in.cast, b, h.stepMs, in.moves);

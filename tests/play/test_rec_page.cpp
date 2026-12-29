@@ -1,4 +1,4 @@
-// REC's page (gfx/pages/Oven.cpp) with the recorder behind it: what comes in, the dot and its bars, a take, every knob,
+// REC's page (gfx/pages/Record.cpp) with the recorder behind it: what comes in, the dot and its bars, a take, every knob,
 // and rest after STOP. REC_FILM=file: every picture, 960 x 540 RGB565.
 //   ctest --test-dir tests/build -R rec_page
 #include "../app/BarsRig.h"
@@ -77,7 +77,7 @@ int main() {
     for (int y = 97 * 3; y < 134 * 3; ++y)
         for (int x = 118 * 3; x < 310 * 3; ++x)
             lies += g.px[(size_t)(y * gfx::kWidth + x)] != empty[(size_t)(y * gfx::kWidth + x)];
-    ok(lies > 4000, "what was played lies on the bench: " + std::to_string(lies));
+    ok(lies > 4000, "what was played lies on the cake: " + std::to_string(lies));
     g.gain = 4.0f, p.ui->turn(1, 1);
     g.bars(1);
     g.gain = 1.0f, p.ui->turn(1, -1), g.plays = "b.......k.......";

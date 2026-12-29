@@ -32,8 +32,14 @@ struct Slice {
 };
 void lifted(Canvas& cv, const Backdrop& room, const Slice& s, uint32_t lane);
 void icing(Canvas& cv, const Backdrop* cast, const Bench& bench, float stepMs, const Slice& s);
-// Where a lane, or a take, plays from: a pole on the cake and its pennant, `high` art pixels over it, pointing its way
-void playhead(Canvas& cv, float col, int up, int high, bool back, uint32_t c);
+// Where a lane, or a take, plays from: a knife whose point is there, its edge first
+struct Knife {
+    int up = 0;   // art pixels the slice under it stands up
+    int deep = 0;   // that its point is in the cake; below 0: over it
+    bool back = false;
+    uint32_t c = 0;   // its handle's
+};
+void knife(Canvas& cv, float col, const Knife& k);
 
 struct Bag {
     uint32_t c = 0;   // its label's; 0: none, the line input

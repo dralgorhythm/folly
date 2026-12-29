@@ -89,13 +89,12 @@ def bag(age, v, fold, shut):   # a cloth cone, gathered at the top, its nozzle d
     for x, y, c in ((9, 66, SHADE), (12, 67, SHADE), (11, 65, BODY), (8, 65, BODY), (14, 65, LOW)): d.point((x, y - 64), c)
     return np.array(im)
 def jam(k):   # it bursts, falls and spreads, and lies; its drips are drawn apart
-    im = Image.new('L', (42, 40)); d = ImageDraw.Draw(im); g, crown = (.6, .85, .75)[k], (5, 8, 0)[k]; x, y = 19, 108 - 81
+    im = Image.new('L', (42, 40)); d = ImageDraw.Draw(im); g, crown = (.38, .54, .5)[k], (3, 4, 0)[k]; x, y = 19, 108 - 81
     for down, dy, c in ((0, 0, JAMLO), (1, -4, JAM)):
         for ox, oy, r in ((-13, 5, 4.5), (-9, -1, 5.5), (-3, -4, 6), (4, -2, 6.5), (10, -6, 4), (12, 3, 5.5), (17, 6, 3), (-5, 5, 7), (5, 6, 7)):
-            r *= g; d.ellipse((x + ox * g - r, y + oy - r * .95 - 2 * down, x + ox * g + r - down, y + oy + r * .95 + dy), fill=c)
-    for q, h in ((-7, .55), (-1, .8), (4, 1.), (10, .6)) if crown else (): d.rectangle((x + q, round(14 - crown * h), x + q + 2, 19), fill=JAM); d.point((x + q + 1, round(14 - crown * h) - 1), JAM)
-    if k == 1: d.rectangle((x + 11, 1, x + 12, 3), fill=JAM); d.rectangle((x - 11, 5, x - 10, 6), fill=JAM)
-    d.rectangle((x - 5, 21, x - 1, 22), fill=JAMHI); d.point((x - 7, 23), JAMHI); d.rectangle((x + 10, 20, x + 11, 20), fill=JAMHI); return np.array(im)
+            r *= g; d.ellipse((x + ox * g - r, y + oy * g - r * .95 - down, x + ox * g + r - down, y + oy * g + r * .95 + dy / 2), fill=c)
+    for q, h in ((-4, .6), (0, 1.), (4, .7)) if crown else (): d.rectangle((x + q, round(21 - crown * h), x + q + 1, 24), fill=JAM)
+    d.rectangle((x - 3, 24, x - 1, 24), fill=JAMHI); d.point((x + 5, 25), JAMHI); return np.array(im)
 def cast():
     s = Pic(CAST); s.a[:] = 0; rgb = lambda c: np.array([c >> 16, c >> 8 & 255, c & 255], float); near = {}
     def to(n):
