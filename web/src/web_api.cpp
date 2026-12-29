@@ -29,6 +29,7 @@
 #include "audio/Hearing.h"
 #include "audio/Recorder.h"
 #include "audio/SongExport.h"
+#include "audio/Turn.h"
 #include "app/Ui.h"
 #include "WebState.h"
 #include "gfx/Cast.h"
@@ -406,6 +407,7 @@ struct WebServices : HostServices {
         c.threshold = powf(10.0f, s.thresholdDb / 20.0f);
         c.stopSeconds = kRecStops[s.stop < kRecStopChoices ? s.stop : 0];
         c.bars = s.need ? kRecBars[s.bars] : 0;
+        c.late = s.source == REC_LINE ? kInputLate : 0;
         c.rate = (uint32_t)kSr;
         take.resize(60 * (size_t)kSr);
         if (s.need > take.size()) return false;
@@ -454,19 +456,14 @@ struct WebServices : HostServices {
     Project* exportScratch = nullptr;
 
     void makeLine(const SampleLib& samples);
-    void listen(audio::Instrument& inst, float* left, float* right, int frames) {
-        const BarNow now = inst.barNow(frames);
+    void play(audio::Instrument& inst, float* left, float* right, int frames) {
         for (int i = 0; i < frames; ++i) {
             const float x = linePos < (int)line.size() ? line[linePos] * lineGain : 0.0f;
             const int32_t v = (int32_t)((x < -1.0f ? -1.0f : x > 1.0f ? 1.0f : x) * 2147483392.0f);
             rx[2 * i] = rx[2 * i + 1] = (uint32_t)v;
             linePos = (linePos + 1) % ((int)line.size() + kLineGap);
         }
-        if (lineIn.on()) lineIn.block(rx, frames);
-        if (hearing.on()) hearing.block(lineIn, inst.heardLane(), frames, now, 0);
-        recorder.laneGain(inst.heardGain());
-        recorder.block(lineIn, left, right, frames, now, inst.heardLane());
-        inst.laneGoesOut(recorder.lanePlaysOn());
+        audio::playBlock(&inst, lineIn, hearing, recorder, rx, left, right, frames, kInputLate);
         for (int i = 0; i < frames; ++i) {   // the monitor joins after the instrument's own peak
             monitorPeak[0] = fabsf(left[i]) > monitorPeak[0] ? fabsf(left[i]) : monitorPeak[0];
             monitorPeak[1] = fabsf(right[i]) > monitorPeak[1] ? fabsf(right[i]) : monitorPeak[1];
@@ -485,7 +482,7 @@ struct WebServices : HostServices {
                                        : audio::Hearing::Lane,
                        (audio::Hearing::Channel)inst.lineSide());
         inst.hearLane(asked);
-        if (plays != played) inst.setStrip(plays ? &hearing.strip : nullptr);
+        if (plays != played) inst.setStrip(plays ? &hearing.strip : nullptr, kInputLate);
         played = plays;
         heard = asked;
         side = inst.lineSide();
@@ -505,6 +502,7 @@ struct WebServices : HostServices {
     int16_t stripOwn[audio::Strip::kOwn];
     std::vector<int16_t> stripRoom;
     audio::Recorder recorder;
+    static constexpr int kInputLate = kBlock;   // the least there is (audio/Turn.h)
     static constexpr int kLineGap = (int)(2 * kSr);
     std::vector<float> line;
     std::vector<int16_t> take;
@@ -1128,9 +1126,7 @@ EMSCRIPTEN_KEEPALIVE void wb_render(float* left, float* right, int frames) {
         return;
     }
     for (int off = 0; off < frames; off += kBlock) {
-        w.inst->beginBlock();
-        w.inst->render(left + off, right + off, kBlock);
-        w.sv.listen(*w.inst, left + off, right + off, kBlock);
+        w.sv.play(*w.inst, left + off, right + off, kBlock);
         w.samples += kBlock;
     }
 }

@@ -36,6 +36,7 @@
 #include "app/Roles.h"
 #include "engines/ColourParams.h"
 #include "engines/Bow.h"
+#include "engines/Live.h"
 #include "engines/Drum.h"
 #include "engines/Fm.h"
 #include "engines/Prism.h"
@@ -8036,6 +8037,22 @@ static void testTypes() {
         ok(r.pj->sounds[kLane].engine == core::unit::Modal, "TYPE goes on from there");
         r.key(Key::SongK);
         ok(same(before, *r.pj), "and back");
+    }
+    for (const int hears : {0, 3}) {
+        Rig r;
+        r.pj->hears = (uint8_t)hears;
+        r.tap(kLane);
+        makeSound(r.pj->sounds[kLane], core::unit::Drum, engines::paramsOf);
+        r.key(Key::PartK);
+        pass(r, 1000);
+        r.farTurn(3, kTypes);
+        pass(r, 400);
+        const Sound& so = r.pj->sounds[kLane];
+        ok(so.engine == core::unit::Live && so.params[engines::live::PLAYS] == engines::live::ALWAYS &&
+               so.params[engines::live::WHEN] == engines::live::NOW,
+           "LIVE by TYPE plays what comes in at once");
+        ok(has(r.toast(), hears ? "LANE 5 NOW LIVE" : "LIVE HEARS LINE IN"),
+           "and warns of the microphone, when it is LINE IN that it hears: " + r.toast());
     }
     {
         Rig r;
