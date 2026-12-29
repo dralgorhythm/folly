@@ -277,6 +277,14 @@ OPEN: How far it opens on a loud, bright sound.
 HOLD: How long they sing on after a note.
 BREATH: Air in the voices.
 
+[FX SHORTWAVE]
+WET: How much of it you hear.
+CHORD: What it sings: the song's chord, or the notes this lane played last.
+VALVES: How many parts the voice is cut into. Eleven speaks clearly, three only grunts.
+VOICE: The size of the mouth. YOURS leaves it as it came in.
+STATIC: How much of the s and t sounds, the breath and the hiss comes through.
+AFTERGLOW: How long the chord rings on after the voice.
+
 [MIX CHORUS]
 CHORUS: How much of the lane goes into it.
 RATE: How fast the copies drift.
