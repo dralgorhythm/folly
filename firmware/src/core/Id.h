@@ -64,6 +64,7 @@ constexpr UnitId LaneSinger = 71;
 constexpr UnitId Pawnshop = 79;   // world
 constexpr UnitId LaneShortwave = 82;
 constexpr UnitId Live = 84;   // engine
+constexpr UnitId LaneVoiceTune = 87;
 }   // namespace unit
 
 // Engines whose value 0 is a library sample (app/SampleLib.h), which files store by its lasting name: every registry

@@ -1066,7 +1066,7 @@ target_compile_options(fx_comp PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_comp PRIVATE fw_dsp_float)
 add_test(NAME fx_comp COMMAND fx_comp)
 add_executable(lane_fx fx/lane_fx.cpp ../firmware/src/fx/FxAmp.cpp ${FX_LANE_SRCS})   # the effects a lane holds: any order, any WET, no click, as loud as dry
-target_compile_definitions(lane_fx PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids")
+target_compile_definitions(lane_fx PRIVATE DBOY_VOICE_TUNE=1 DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids")
 target_compile_options(lane_fx PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_fx PRIVATE fw_dsp_float)
 add_test(NAME lane_fx COMMAND lane_fx)
@@ -1075,6 +1075,11 @@ add_executable(lane_shortwave fx/lane_shortwave.cpp ../firmware/src/fx/FxAmp.cpp
 target_compile_options(lane_shortwave PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_shortwave PRIVATE fw_dsp_float)
 add_test(NAME lane_shortwave COMMAND lane_shortwave)
+add_executable(lane_voice_tune fx/lane_voice_tune.cpp ../firmware/src/fx/FxAmp.cpp ${FX_LANE_SRCS})   # VOICE TUNE: on the note, the mouth, the others, how late, a broken sample
+target_compile_definitions(lane_voice_tune PRIVATE DBOY_VOICE_TUNE=1)
+target_compile_options(lane_voice_tune PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(lane_voice_tune PRIVATE fw_dsp_float)
+add_test(NAME lane_voice_tune COMMAND lane_voice_tune)
 add_executable(lane_rack fx/lane_rack.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # the slots in the section: only their lane, before the fader and the sends
 target_include_directories(lane_rack PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(lane_rack PRIVATE FX_HALF_RATE=1)
