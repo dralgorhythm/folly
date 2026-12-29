@@ -98,9 +98,6 @@ inline const gfx::BackdropShelf& testBackdrops() {
     static const Staged kStaged[] = {
         {"evening", true},       {"porch", true},       {"finds_beach", true},
         {"finds_village", true}, {"finds_woods", true}, {"finds_lake", true},
-#if DBOY_VOICE_TUNE
-        {"hill_town", true},
-#endif
     };
     for (const Staged& p : kStaged)
         for (const std::string& name : {std::string(p.name), std::string(p.name) + "_cast"}) {
