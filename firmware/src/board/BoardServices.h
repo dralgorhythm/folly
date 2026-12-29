@@ -17,6 +17,7 @@ void allPhrases();   // the rest at once
 void beginKits();
 bool nextKit();
 void allKits();   // the rest at once
+void tellLineIn();   // call every pass, after dac.tick()
 // Card builds only: the longest hold of the audio (app::AudioHold) since last cleared, and its caller.
 struct LongestHold {
     uint32_t cycles = 0;

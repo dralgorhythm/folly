@@ -224,13 +224,21 @@ class MorphHold {
             if (r.kind) e_[n_++] = {r, (int16_t)tempGet(pj, e)};
         }
     }
-    // home: TEMP's log's, for a value it holds already
-    DBOY_COLD void sweep(Project& pj, int g, TempLog& log, EngineControl& engine, int cc) const {
+    // Logs what it moves itself, each under one hold: the song may write values of its own in between. False: the log
+    // had no room for all.
+    DBOY_COLD bool sweep(Project& pj, int g, TempLog& log, EngineControl& engine, int cc) const {
+        bool room = true;
         for (int i = 0; i < n_; ++i) {
             LearnedSpot s;
+            const uint8_t sounds = log.replaced;
             if (dropped_ >> i & 1 || !knobSpot(pj, g, e_[i].knob, s)) continue;
             TempEdit t{(uint32_t)((uint8_t*)s.at - (uint8_t*)&pj), 0, (uint8_t)s.wide, 0};
             const AudioHold hold(engine);   // a card may move home, and its value with it
+            if (!log.held || !log.pedal) return room;   // another song landed: this hold went with the last
+            if (log.replaced != sounds) {   // a kit landed since: its knob may be another
+                --i;
+                continue;
+            }
             TempEdit* e = nullptr;
             for (int k = 0; k < log.n; ++k)
                 if (log.e[k].off == t.off) e = &log.e[k];
@@ -238,10 +246,20 @@ class MorphHold {
             const int away = e_[i].value < s.lo ? s.lo : e_[i].value > s.hi ? s.hi : e_[i].value;
             // from OFF a low-pass closes from its top
             const auto open = [&](int v) { return s.def ? travelRank(*s.def, s.hi, v) : v; };
+            const int v = cc == 0 ? home : cc == kCcTop ? away : open(home) + (open(away) - open(home)) * cc / kCcTop;
+            if (!e) {
+                if (v == home) continue;
+                t.home = (int16_t)home;
+                if (!(e = tempTake(pj, log, g, t))) {
+                    room = false;
+                    continue;
+                }
+            }
             log.spread = 1;
-            tempPut(pj, t, cc == 0 ? home : cc == kCcTop ? away : open(home) + (open(away) - open(home)) * cc / kCcTop);
-            if (e) e->put = (int16_t)tempGet(pj, t);
+            tempPut(pj, t, v);
+            e->put = (int16_t)tempGet(pj, t);
         }
+        return room;
     }
 
    private:

@@ -72,6 +72,7 @@ app::Ui* ui = nullptr;
 board::Lcd lcd;
 gfx::Canvas* canvas = nullptr;
 audio::WaveBanks* cardBanks = nullptr;
+audio::LineIn lineIn;
 audio::Recorder recorder;
 // In SDRAM: a kit swap never reads the card.
 app::KitBank gKits;
@@ -141,6 +142,7 @@ static void takeMemory() {
     app::midiExportInit();
     app::projectFileInit();
     app::midiPhrasesInit();
+    app::slicerInit();
 #if DBOY_DEBUG_HOOK
     board::soakInit();
 #endif
@@ -468,7 +470,7 @@ int main() {
     instrument.setSyncPins([] { return (SYNC_IN_PULSE_GPIO_Port->IDR & SYNC_IN_PULSE_Pin) != 0; }, syncOut);
 #endif
     audioEngine.setRenderer(&instrument);
-    audioEngine.setRecorder(&recorder);
+    audioEngine.setRecorder(&recorder, &lineIn);
     // After the instrument, so the cache is sized from what SDRAM has left.
     if (samples->count > firstCardSample) {
         gfx::drawScreen(*canvas, *ui);   // the first frame
@@ -544,6 +546,7 @@ int main() {
 #endif
         recoveryService(now);
         dac.tick(now);
+        board::tellLineIn();
         DBOY_PASS_DID("input");
         if (board::card.poll()) cardStartedAgain();
         if (const app::Toast n = board::card.news(); n != app::Toast::None) {

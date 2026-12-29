@@ -1422,7 +1422,106 @@ void fourWorldsByHand() {
        "the load taken back, the song before it is as it was:" + differs(*r.pj, *was[0]));
 }
 
+// MORPH's pedal holds all it can while the song glides all it can, and a block of the sequencer falls wherever the
+// audio is let go: each knob on the pedal stays the pedal's, and the song's glides stay the song's.
+Rig* gPedal = nullptr;
+int gBlocks = 0;
+void pedalUnderGlides() {
+    Rig r;
+    gPedal = &r;
+    static Kit staged, home;
+    r.tp.kit.staged = &staged;
+    r.tp.songKit.home = &home;
+    Project& pj = *r.pj;
+    makeStressProject(pj);
+    pj.rowLen = pj.nRowEvents = 0;
+    pj.rowLoop = true;
+    pj.moves.n = 0;
+    rowSlotInsert(pj, 0, 0);
+    const uint32_t end = (uint32_t)rowSlotSteps(pj, 0) - 1;
+    int n = 0;
+    const auto glides = [&](const SongKnob& k) {
+        const KnobRange a = knobRange(k, engines::paramsOf);
+        if (!a.known || a.jumps || n == cap::kSongKnobs || !knobSpot(pj, k, 0).at) return;
+        moveSet(pj.moves, moveOf(0, 0, k, a.lo));
+        moveSet(pj.moves, moveOf(0, end, k, a.hi));
+        ++n;
+    };
+    for (int l = 0; l < kLanes; ++l)
+        glides({core::unit::Colour, MoveKind::Colour, engines::colour::FILTER, (uint8_t)l});
+    for (int i = 0; i < cap::kSoundParams; i += 2)   // the odd ones are the pedal's
+        for (int l = 0; l < kLanes; ++l) glides({pj.sounds[l].engine, MoveKind::Sound, (uint8_t)i, (uint8_t)l});
+    ok(n == cap::kSongKnobs, "(the song glides " + std::to_string(n) + " knobs)");
+    r.tp.startRow = 0;
+    r.tp.songPlaying = 1;
+    r.tp.playing = 1;
+    r.tp.playGen = 1;
+    run(r, 40);
+    r.ui->keyDown(Key::StepK);
+    int away = 0;
+    r.ui->temp().edit(pj, 0, [&] {
+        for (int i = 1; i < cap::kSoundParams; i += 2)
+            for (int l = 0; l < kLanes && away < cap::kTempEdits; ++l) {
+                LearnedSpot at;
+                if (!knobSpot(pj, 0, KnobRef{KnobRef::Value, (uint8_t)l, (uint8_t)i, pj.sounds[l].engine}, at) ||
+                    at.hi - at.lo < kCcTop)
+                    continue;
+                int16_t& v = *(int16_t*)at.at;
+                v = (int16_t)(v > (at.lo + at.hi) / 2 ? at.lo : at.hi);
+                ++away;
+            }
+    });
+    r.ui->keyUp(Key::StepK);
+    run(r, 4000);
+    const auto pedal = [&](int cc) {
+        r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)midi::ControlMap::kMorphCC, (uint8_t)cc});
+        r.ui->midiKnobs();
+    };
+    const auto mine = [&] {
+        int k = 0;
+        for (int i = 0; i < r.tp.temp.n; ++i) k += tempMine(pj, r.tp.temp, r.tp.temp.e[i]);
+        return k;
+    };
+    pedal(4);
+    ok(away == cap::kTempEdits && r.tp.temp.pedal && mine() == cap::kTempEdits,
+       "(the pedal has " + std::to_string(mine()) + " knobs)");
+    r.sv.onHold = [](bool h) {
+        static bool in = false;
+        if (h || in) return;
+        in = true;
+        ++gBlocks;
+        gPedal->seq->process(128, gPedal->sv.now);
+        in = false;
+    };
+    int least = cap::kTempEdits, at = -1, most = 0;
+    for (int i = 0; i < 60 * 40; ++i) {
+        const int step = i % 80;
+        pedal(4 + 3 * (step < 40 ? step : 80 - step));
+        r.sv.now += 8;
+        if (i % 3 == 0) r.ui->tick();
+        const int now = mine();
+        if (now < least && at < 0) at = i;
+        least = std::min(least, now);
+        most = std::max(most, (int)r.tp.temp.n);
+    }
+    r.sv.onHold = nullptr;
+    ok(least == cap::kTempEdits && most == cap::kTempEdits,
+       "the pedal keeps every knob under a song's glides: " + std::to_string(least) + " at the least, first after " +
+           std::to_string(at) + " moves");
+    ok(r.tp.knobs.n == cap::kSongKnobs, "and the song all of its own: " + std::to_string(r.tp.knobs.n));
+    int wrong = 0;
+    for (const uint32_t kinds : {0u, ~0u, kTempEffects})
+        tempRanges(
+            0,
+            [&](size_t off, size_t len, int wide, bool glide) {
+                for (size_t b = 0; b < len; b += (size_t)wide) wrong += tempGlides((uint32_t)(off + b)) != glide;
+            },
+            [](size_t, size_t) {}, kinds);
+    ok(!wrong, "what a pedal logs glides home as a hand's turn does: " + std::to_string(wrong) + " do not");
+}
+
 int main() {
+    pedalUnderGlides();
     fourWorlds();
     fourWorldsByHand();
     slotsAreApart();

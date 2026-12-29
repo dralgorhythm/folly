@@ -8,7 +8,6 @@ namespace audio {
 
 static constexpr int kAboveFor = 8;   // samples over the threshold: one tick of noise is not a sound
 static constexpr float kCutKeep = 0.97f;   // a cut in the looping take is gone in 3 ms
-static constexpr float kFullScale = 1.0f / 2147483648.0f;
 
 void Recorder::start(int16_t* buffer, uint32_t capacity, const Config& c) {
     buffer_ = buffer;
@@ -179,33 +178,21 @@ void Recorder::goRound(float* left, float* right, int from, int frames, const Ba
     playAt_ = at;
 }
 
-void Recorder::block(const uint32_t* rx, float* left, float* right, int frames, const BarNow& now) {
+void Recorder::block(const LineIn& in, float* left, float* right, int frames, const BarNow& now) {
     if (!listening_ && state_ == Idle) return;
     if (c_.bars) follow(now);
     int round = state_ == Done && c_.bars ? 0 : -1;
-    const bool line = source_ == Line;
-    const float mon = line ? monitor_ : 0.0f;
+    const bool line = source_ == Line, silent = line && !in.on();
+    const float mon = line && !silent ? monitor_ : 0.0f;
+    const float *const inL = line ? in.left() : left, *const inR = line ? in.right() : right;
     const bool taking = state_ == Armed || state_ == Capturing;
     const uint8_t channel = c_.channel;
     float pk = peak_;
     for (int i = 0; i < frames; ++i) {
-        float l, r;
-        if (line) {
-            // a high-pass at about 5 Hz, for the ADC's DC
-            const float a = (float)(int32_t)rx[2 * i] * kFullScale, b = (float)(int32_t)rx[2 * i + 1] * kFullScale;
-            l = a - dcInL_ + 0.9993f * dcOutL_;
-            dcInL_ = a;
-            dcOutL_ = l;
-            r = b - dcInR_ + 0.9993f * dcOutR_;
-            dcInR_ = b;
-            dcOutR_ = r;
-            if (mon > 0.0f) {
-                left[i] += l * mon;
-                right[i] += r * mon;
-            }
-        } else {
-            l = left[i];
-            r = right[i];
+        const float l = silent ? 0.0f : inL[i], r = silent ? 0.0f : inR[i];
+        if (mon > 0.0f) {
+            left[i] += l * mon;
+            right[i] += r * mon;
         }
         float x = channel == Left ? l : channel == Right ? r : (l + r) * 0.5f;
         if (!(x > -4.0f && x < 4.0f)) x = 0.0f;   // no sane number
