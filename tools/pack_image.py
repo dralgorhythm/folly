@@ -220,10 +220,8 @@ def reached(elf):
     held = tables(elf)
     fast = {a: n for n, a in at.items() if at["_stables"] <= a < at["_etables"] and n != "_stables"}
     found, seen = set(), set()
-    found |= {(image.name[f], "memory::lent(), the unpacking's alone") for f in image.calls if f != at[UNPACK] and any(image.name.get(t) == "memory::lent()" for t in image.calls[f])}
     for start, size, name in objects_of(elf, late):  # the constructor would wipe what was written before the unpacking
-        # memory::lent() hands that room to the unpacking alone
-        found |= {(image.name[f], name + ", which is made after the unpacking (board/MadeLate.cpp)") for f, a in named(elf) if f in first and start <= a < start + size and image.name[f] != "memory::lent()"}
+        found |= {(image.name[f], name + ", which is made after the unpacking (board/MadeLate.cpp)") for f, a in named(elf) if f in first and start <= a < start + size}
     # .sdram_bss, the pages' notes: cleared after the unpacking, and an interrupt would wait for the SDRAM
     notes = at["_ssdram_bss"] + 32, at["_esdram_bss"]
     # these three run, at least in part, before the clearing
@@ -365,7 +363,7 @@ def unpacked(elf):
     mu.ctl_set_cpu_model(r.UC_CPU_ARM_CORTEX_M7)
     for base, size in ((0, 0x10000), (0x08000000, 0x200000), (0x20000000, 0x20000), (0x24000000, 0x80000), (0x30000000, 0x8000), (0x38000000, 0x4000), (0xC0000000, 0x1000000), (0xE0000000, 0x100000)):
         mu.mem_map(base, size)
-    for base, size in ((0xC0000000, 0x1000000), (0x100, 0xFF00)):  # SDRAM, and ITCM, where the unpacking learns
+    for base, size in ((0xC0000000, 0x1000000), (0x100, 0xFF00), (at["_sd1code"], at["_ed1code"] - at["_sd1code"])):  # SDRAM, and where the unpacking learns
         mu.mem_write(base, b"\xA5\x3C\x5B" * (size // 3))  # the memory holds anything at power-on
     image = open(os.path.splitext(elf)[0] + ".bin", "rb").read()
     mu.mem_write(at["g_pfnVectors"], image)
