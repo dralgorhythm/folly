@@ -21,7 +21,7 @@ extern const EffectDesc kDelay, kRoom, kChorus, kCrush, kAmp, kPhaser, kStutter,
 static const EffectDesc* const kEffects[] = {
     &kDelay,     &kRoom,    &kChorus, &kCrush, &kAmp,    &kPhaser, &kStutter,
     &kResonator, &kBadLine, &kIce,    &kLamp,  &kCrease, &kSinger,
-#if DBOY_SHORTWAVE   // off until its page is built: firmware/CMakeLists.txt
+#if DBOY_SHORTWAVE   // off: docs/board_checks/shortwave.md
     &kShortwave,
 #endif
 };
