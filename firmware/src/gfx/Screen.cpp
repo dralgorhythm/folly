@@ -749,7 +749,8 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
             cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, mix(kPartHex[li], kScreenBg, 41), 255, 4);
         laneMark(cv, cx, cy, heardFrom(pat.lanes[li]), kPartHex[li], f.voices[li] > 0, !ui.laneHeard(li));
         if (choked >> li & 1 ||
-            (ui.onChords() && app::Harmony::followOf(pat.lanes[li], ui.project().sounds[li].role) == app::Follow::Chord))
+            (ui.onChords() &&
+             app::Harmony::followOf(pat.lanes[li], ui.project().sounds[li].role) == app::Follow::Chord))
             cv.fill(cx - 7, y0 + kPillH - 5, 14, 2, kCapInk);
         for (int s = 0; s < cap::kSendSlots; ++s) {
             if (!(f.thrown[s] >> li & 1)) continue;

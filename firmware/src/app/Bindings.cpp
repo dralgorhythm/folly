@@ -308,8 +308,8 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::LanePump, "PUMP ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::DUCK]), 0, 1000, BF_FINE | BF_PART,
      1000.0f, 0, 10, nullptr, showPump, idlePump},
     // behind it
-    {BD::LaneChoke, "CHOKE ", REF(I16, chokeOf(x.pj.sounds[x.arg])), 0, kChokes, BF_PLACE | BF_PART, 0.0f, 0, 1, nullptr,
-     showChoke, idleChoke},
+    {BD::LaneChoke, "CHOKE ", REF(I16, chokeOf(x.pj.sounds[x.arg])), 0, kChokes, BF_PLACE | BF_PART, 0.0f, 0, 1,
+     nullptr, showChoke, idleChoke},
     // MIX and its EQ page (fx/lane/LaneStrip.h)
     {BD::LaneLow, "LOW ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::LOW]), -120, 120, BF_FINE | BF_PART,
      240.0f, -120, 2, nullptr, showLevel},

@@ -4635,15 +4635,8 @@ static void testChokeEngines(SampleLib* lib) {
     ok(pj.sounds[kSample].params[lanePageIndex(PG_SAMP) * kParamsPerPage + 7] == 1 && !pj.sounds[kSample].slots.choke,
        "a sample lane's group is its own knob on BODY");
     static float L[32], R[32];
-    float jump = 0.0f, last = 0.0f;
     const auto play = [&](int blocks) {
-        for (int b = 0; b < blocks; ++b) {
-            inst.render(L, R, 32);
-            for (const float x : L) {
-                jump = fmaxf(jump, fabsf(x - last));
-                last = x;
-            }
-        }
+        for (int b = 0; b < blocks; ++b) inst.render(L, R, 32);
     };
     const auto hit = [&](int l) {
         app::NoteStart ns{};
@@ -4685,22 +4678,34 @@ static void testChokeEngines(SampleLib* lib) {
     inst.setOnlyLane(-1);
 
     // on a low, even tone, where a click would stand out
-    const auto dense = [&](int group) {
+    static audio::Instrument free, cut;
+    const auto dense = [&](audio::Instrument& in, int group) {
         for (const int l : {kClosed, kOpen}) {
             enginePreset(pj.sounds[l], core::unit::Drum, "TOM");
             chokeOf(pj.sounds[l]) = (int16_t)group;
         }
-        inst.init(44100.0, pj, tp, *lib);
-        play(400);
-        jump = last = 0.0f;
-        for (int i = 0; i < 64; ++i) {
-            hit(i & 1 ? kOpen : kClosed);
-            play(60);   // about a 32nd at 170
+        in.init(44100.0, pj, tp, *lib);
+        float jump = 0.0f, last = 0.0f;
+        for (int i = 0; i < 64 * 60; ++i) {   // a hit about every 32nd at 170 BPM
+            if (i % 60 == 0) {
+                app::NoteStart ns{};
+                ns.part = ns.lane = i / 60 & 1 ? kOpen : kClosed;
+                ns.vel01 = 0.8f;
+                ns.slice = -1;
+                ns.pitch = 60;
+                in.noteOn(ns, 0);
+            }
+            in.render(L, R, 32);
+            for (const float x : L) {
+                jump = fmaxf(jump, fabsf(x - last));
+                last = x;
+            }
         }
         return jump;
     };
-    const float free = dense(0), cut = dense(1);
-    ok(cut < free * 1.1f, "a cut makes no click: jumps of " + std::to_string(cut) + ", uncut " + std::to_string(free));
+    const float uncut = dense(free, 0), choked = dense(cut, 1);
+    ok(choked < uncut * 1.1f,
+       "a cut makes no click: jumps of " + std::to_string(choked) + ", uncut " + std::to_string(uncut));
 }
 
 static void testSongExport(SampleLib* lib) {
