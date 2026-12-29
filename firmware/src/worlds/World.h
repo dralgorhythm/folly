@@ -19,10 +19,12 @@
 //     cap::kHitsPerChannelPerStep.
 //
 // Input: `heard` is this tick's hits of the one lane the slot follows, with vel, value and rank as the lane played
-// them, on channel 0. A sound found by listening is on channel 0 to 2, low to high, and its value is a name, not a
-// measure: 1 to 127, counting up, 1 after 127. Whatever plays that lane's sounds finds the sound again by its name. A
-// name ends when its sound is gone (`oldest`): a world that keeps names looks each tick and drops those that have
-// ended. CYCLE brings back names that may be a round old, so such a world has its presets on CYCLE off.
+// them, on channel 0. The value of a step, or of a key played by hand, is its height (heightOf). A sound found by
+// listening is on channel 0 to 2, low to high, and its value is a name, not a measure: 1 to 127, counting up, 1 after
+// 127. Whatever plays that lane's sounds finds the sound again by its name. A name ends when its sound is gone
+// (`oldest`): a world that keeps names looks each tick and drops those that have ended. Any lane can be heard, so such
+// a world also takes hits that have no name (`oldest` is 0) and then answers with heights. CYCLE brings back names that
+// may be a round old, so such a world has its presets on CYCLE off.
 //
 // A world never hears its own hits, and hears another slot only if that slot's number is lower, so slots can't form a
 // loop. A lane that plays found sounds tells those alone and never its own hits, so any slot may hear it, the one that
@@ -109,7 +111,8 @@ struct WorldIn {
     // the lane keys after the held ones that went down since the last tick, a bit each (tick() alone is told; HANDS:
     // provisional)
     uint8_t pressed = 0;
-    // The oldest name (see Input) that still has its sound; 0: none has, or the followed lane gives no names
+    // The oldest name (see Input) that still has its sound, kNoneLeft: none has; 0: the followed lane gives no names,
+    // its values are heights
     uint8_t oldest = 0;
     // for each of `heard`, how many ticks before `tick` it sounded, 255 at most: tick - ago is its place in the song.
     // Null: all on this tick
@@ -118,9 +121,15 @@ struct WorldIn {
 
 // Names go round, and at most kNamesAlive of them have a sound at a time. Right only for a world that asks every tick
 constexpr int kNames = 127, kNamesAlive = 64;
+constexpr uint8_t kNoneLeft = 255;   // WorldIn::oldest
 inline bool alive(uint8_t name, uint8_t oldest) {
-    return name && oldest && (name + kNames - oldest) % kNames < kNamesAlive;
+    return name && oldest && oldest != kNoneLeft && (name + kNames - oldest) % kNames < kNamesAlive;
 }
+
+// A hit's height as a value: 64 the lane's own note, `notch` places over it as the lane counts them: of its scale, of
+// its chord, or semitones on one that follows nothing. Past 7 all is told as 7. A lane that counts alike and plays a
+// World's hits with RANGE 7 and BASE 0 plays the same places again.
+constexpr uint8_t heightOf(int notch) { return (uint8_t)(notch < -7 ? 4 : notch > 7 ? 124 : 64 + notch * 128 / 15); }
 
 struct WorldOut {
     WorldHit* hits;
@@ -229,8 +238,8 @@ struct WorldDesc {
     // tick and the hand alone: the rest of `in` is empty. Not null also means the lane keys are the world's own while
     // its page is on show and the song plays (HANDS); nine dots held gives the lanes back.
     uint16_t (*lights)(const void* st, const WorldIn& in) = nullptr;
-    // Its hits' values are names of sounds it heard (Input), 0 none. False: a measure, and a lane that plays sounds by
-    // name gets none.
+    // Its hits' values are names of sounds it heard (Input), 0 none, while the lane it hears gives names. Else, and if
+    // false: a measure, and a lane that plays sounds by name gets none.
     bool names = false;
 };
 
