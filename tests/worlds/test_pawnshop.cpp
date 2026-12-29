@@ -5,6 +5,8 @@
 #include <string.h>
 
 #include <algorithm>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <set>
 #include <string>
@@ -15,6 +17,7 @@
 #include "GrooveProxy.h"
 #include "HitGolden.h"
 #include "PawnshopBounds.h"
+#include "gfx/Canvas.h"
 #include "worlds/Pawnshop.h"
 #include "worlds/Registry.h"
 #include "worlds/WorldHost.h"
@@ -349,6 +352,112 @@ void testWhySilent() {
         }
 }
 
+// The page: what it costs, what moves, and that every stop of every knob is seen
+struct Page {
+    static constexpr int kTilesX = 30, kTilesY = 27, kPx = gfx::kWidth * gfx::kHeight;
+    std::string still_, cast_;
+    gfx::Backdrop still, cast;
+    std::vector<uint8_t> arena = std::vector<uint8_t>(gfx::kFrameArenaBytes);
+    std::vector<uint16_t> px = std::vector<uint16_t>(kPx), was = px;
+    size_t most = 0;
+    explicit Page(const std::string& art) {
+        const auto load = [&](const char* name, std::string& bytes, gfx::Backdrop& b) {
+            std::ifstream f(art + name, std::ios::binary);
+            bytes.assign(std::istreambuf_iterator<char>(f), {});
+            CHECK(gfx::Backdrop::parse(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size(), b), "%s", name);
+        };
+        load("pawnshop.nbd", still_, still);
+        load("pawnshop_cast.nbd", cast_, cast);
+    }
+    void draw(const State& s, const uint8_t* knobs, bool plays, Tick now, int rest = 0) {
+        FaceIn in{};
+        in.st = &s;
+        in.knobs = knobs;
+        in.channel = kNoChannel;
+        in.cast = &cast;
+        in.still = &still;
+        in.plays = plays;
+        in.now = now;
+        in.rest = (uint16_t)rest;
+        in.lane[kLow] = 0xe06040, in.lane[kMiddle] = 0x5a8ae8, in.lane[kHigh] = 0x58d0a8;
+        in.hears = 0xc8a040;
+        gfx::Canvas c(arena.data(), arena.size());
+        c.begin(still);
+        kDesc.face(in, c, WorldRect{0, 0, gfx::kWidth, gfx::kHeight});
+        CHECK(!c.overflowed(), "the page fits its list");
+        most = c.used() > most ? c.used() : most;
+        was.swap(px);
+        for (int y = 0; y < gfx::kHeight; y += 20) c.raster(&px[(size_t)y * gfx::kWidth], y, 20);
+    }
+    int tiles() const {   // that the last picture changed
+        bool changed[kTilesX * kTilesY] = {};
+        for (int i = 0; i < kPx; ++i)
+            if (px[i] != was[i]) changed[i / gfx::kWidth / 20 * kTilesX + i % gfx::kWidth / 32] = true;
+        return (int)std::count(std::begin(changed), std::end(changed), true);
+    }
+    int brighter() const {   // of a thousand pixels, how many swung by more than a tenth
+        const auto grey = [](uint16_t v) { return (v >> 11) * 2 * 3 + (v >> 5 & 63) * 6 + (v & 31) * 2; };
+        int n = 0;
+        for (int i = 0; i < kPx; ++i) n += abs(grey(px[i]) - grey(was[i])) > 63;
+        return (int)(n * 1000LL / kPx);
+    }
+};
+
+void testPage(const std::string& art) {
+    Page page(art);
+    const uint8_t knobs[kKnobs] = {127, 100, 40, 127};   // four bars' term
+    Slot s;
+    start(s, &pawnshop::kDesc, kSeed[0], knobs);
+    s.oldest = 1;
+    TimedHit h[64];
+    constexpr int kPicture = 5;   // ticks, at 30 a second and 92 BPM
+    int most = 0, sum = 0, n = 0, swing = 0, bought = 0, shut = 0;
+    State filled{};
+    for (Tick t = 0; t < 14 * kTicksPerBar; ++t) {
+        WorldHit heard[1];
+        const int step = (int)(t / kStep % kSteps), bar = (int)(t / kTicksPerBar);
+        int k = 0;
+        if (bar < 4 && t % kStep == 0)
+            for (const Sound& q : bar & 1 ? kChops : kBeat)
+                if (q.step == step)
+                    heard[k++ & 0] = WorldHit{(uint8_t)q.row, (uint8_t)q.vel, (uint8_t)(1 + t / kStep), 0};
+        worlds::tick(s, t, h, 64, k ? heard : nullptr, k ? 1 : 0);
+        if (t % kPicture) continue;
+        const State& now = *reinterpret_cast<const State*>(s.state);
+        page.draw(now, knobs, true, t);
+        if (!t) continue;
+        const int tiles = page.tiles();
+        most = tiles > most ? tiles : most;
+        sum += tiles, ++n;
+        swing = std::max(swing, page.brighter());
+        for (const Thing& b : now.bought) bought += b.name != 0;
+        shut += now.called;
+        if (bar == 7) filled = now;
+    }
+    CHECK(bought && shut, "the run buys and calls in");
+    CHECK(sum / n <= 30 && most <= 260, "a picture changes %d tiles, %d at most", sum / n, most);
+    CHECK(swing < 100, "from one picture to the next %d of 1000 pixels swing", swing);
+
+    for (int knob = 0; knob < kKnobs; ++knob)
+        for (int at = 0; at < stopsOf(knob); ++at) {
+            uint8_t k[kKnobs] = {127, 100, 64, 127};
+            k[knob] = (uint8_t)((at * 128 + 64) / stopsOf(knob));
+            page.draw(filled, k, false, 0, kRestTicks);
+            CHECK(!at || page.tiles(), "stopped, knob %d's stop %d is seen", knob, at);
+        }
+    page.draw(filled, knobs, false, 0, kRestTicks);
+    page.draw(filled, knobs, false, 0, 2 * kRestTicks);
+    CHECK(!page.tiles(), "it has come to rest");
+
+    for (int fill = 0; fill <= UINT8_MAX; fill += 15) {   // a garbled copy
+        State g;
+        memset(&g, fill, sizeof g);
+        const uint8_t far[kKnobs] = {(uint8_t)fill, (uint8_t)fill, (uint8_t)fill, (uint8_t)fill};
+        for (const bool plays : {false, true}) page.draw(g, far, plays, (Tick)fill * 1021);
+    }
+    printf("page: %d tiles a picture, %d at most; %d bytes of display list\n", sum / n, most, (int)page.most);
+}
+
 }   // namespace
 
 int main() {
@@ -366,6 +475,8 @@ int main() {
     testRanks();
     testLongAndRestless();
     testWhySilent();
+    const std::string here = __FILE__;
+    testPage(here.substr(0, here.find_last_of('/') + 1) + "../../content/art/");
     groove::testGolden(pawnshop::kDesc, kSeed, [](int p, uint32_t seed, uint8_t mischief) {
         How how;
         how.seed = seed;
