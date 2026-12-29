@@ -208,11 +208,8 @@ async function startPage() {
   await viewport(1366, 768); await goto("index.html"); await wide("start, laptop");
   for (const w of [360, 390]) { await viewport(w, 800, true); await goto("index.html"); await wide(`start, phone ${w}`); }
   await shot("start_phone");
-  await click("#sidebar-bar button");
-  await until(`document.querySelector("#side").matches(":popover-open")`, 3000, "the contents to open on a phone");
-  await click('#side a[href="#lessons"]');
-  await until(`Math.abs(document.querySelector("#lessons").getBoundingClientRect().top) < 80 && !document.querySelector("#side").matches(":popover-open")`, 6000, "the contents to go to the lessons and close");
-  await until(`document.querySelector("#sidebar-bar i").textContent === document.querySelector("#lessons h2").textContent`, 3000, "the bar to name the section on screen");
+  await click('.jump a[href="#lessons"]');
+  await until(`Math.abs(document.querySelector("#lessons").getBoundingClientRect().top) < 80`, 6000, "the bar at the bottom to go to the lessons");
   await viewport(1400, 900);
 }
 // one thing plays at a time, whichever it is
@@ -625,7 +622,9 @@ async function manualPage() {
   await wide("manual, phone");
   await click("#sidebar-bar button");
   await until(`document.querySelector("#side").matches(":popover-open")`, 3000, "the manual's contents to open on a phone");
-  await ev(`document.querySelector("#side").hidePopover()`);
+  await click('#side a[href="#notes"]');
+  await until(`Math.abs(document.querySelector("#notes").getBoundingClientRect().top) < 80 && !document.querySelector("#side").matches(":popover-open")`, 6000, "the contents to go to a chapter and close");
+  await until(`document.querySelector("#sidebar-bar i").textContent === document.querySelector("#notes h2").textContent`, 3000, "the bar to name the chapter on screen");
   await shot("manual_phone");
   await viewport(1400, 950);
   await common("manual");
