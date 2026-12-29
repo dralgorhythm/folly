@@ -419,14 +419,21 @@ DBOY_COLD void Sequencer::midiKeyUp(int li, int pitch) {
 }
 
 DBOY_COLD void Sequencer::handHeard(int li, int vel, int pitch) {
-    if (tp_.gstep < 0 || finds_ >> li & 1) return;
-    const int over = laneSampler(li) ? pitch : pitch - laneTonic(ground().lanes[li].root, pj_.key);
-    hear(li, core::tickOf((uint32_t)tp_.gstep, 0), vel, worlds::heightOf(over * 7 / 12), 0, WorldSlots::kFromSteps);
+    LaneNote n{};   // as REC would write it
+    spelt(n, li, pitch + under(li), harm_.sounding());
+    handOn(li, vel, lens::notchOf(n.sp.note, n.sp.marks, gridOf(lensOf(li)), n.home));
 }
 
+DBOY_COLD void Sequencer::handOn(int li, int vel, int notch) {
+    if (tp_.gstep >= 0 && !(finds_ >> li & 1))
+        hear(li, core::tickOf((uint32_t)tp_.gstep, 0), vel, worlds::heightOf(notch), 0, WorldSlots::kFromSteps);
+}
+
+DBOY_COLD uint8_t Sequencer::heightAt(int li, int i, int note) const {
+    return worlds::heightOf(i == kNoStep ? note : stepNotch(pj_, *gr_, li, stepAt(*gr_, li, i)));
+}
 DBOY_COLD void Sequencer::hearStep(int li, core::Tick t, int vel, int i, int note) {
-    const int notch = i == kNoStep ? note : stepNotch(pj_, *gr_, li, stepAt(*gr_, li, i));
-    hear(li, t, vel, worlds::heightOf(notch), 0, WorldSlots::kFromSteps);
+    hear(li, t, vel, heightAt(li, i, note), 0, WorldSlots::kFromSteps);
 }
 
 // out of line: most blocks have no taps
@@ -509,7 +516,8 @@ DBOY_COLD void Sequencer::strike(const LiveHit& h, uint64_t at, uint32_t token, 
     tp_.hitAtMs[li] = tp_.handAtMs[li] = lastMs_;
     probe(ProbeKind::Hit, e.note.tick, li, (uint8_t)core::Origin::Live, h.vel);
     push(e);
-    handHeard(li, h.vel, e.note.pitch);
+    if (h.exact) handHeard(li, h.vel, e.note.pitch);
+    else handOn(li, h.vel, h.notch == kLiveBase ? 0 : h.notch);
 }
 
 DBOY_COLD void Sequencer::light(const LiveHit& h, uint64_t at) {
@@ -1281,11 +1289,12 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     // once, on its tick; heardNow_: it was heard a step ahead
     if ((heardLanes_ & ~heardNow_) >> li & 1) hearStep(li, tick, st.vel, there ? kNoStep : i, st.note);
     const bool followed = followers_[li] != 0;
+    const uint8_t height = __builtin_expect(followed, 0) ? heightAt(li, there ? kNoStep : i, st.note) : (uint8_t)0;
     auto hitAt = [&](core::Tick t) {
         return HitInfo{t,
                        (uint8_t)hitVel,
                        0,
-                       0,
+                       height,
                        kStepOrigin,
                        WorldSlots::kFromSteps,
                        (uint8_t)(pat < kGrounds ? pat : 0),
@@ -2200,7 +2209,7 @@ DBOY_COLD void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
         if (followers_[li]) {
             hitFollowers(
                 li,
-                HitInfo{e.note.tick, (uint8_t)vel, 0, 0, kStepOrigin, WorldSlots::kFromSteps,
+                HitInfo{e.note.tick, (uint8_t)vel, 0, heightAt(li, si, 0), kStepOrigin, WorldSlots::kFromSteps,
                         (uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), (int8_t)st.note, (uint8_t)st.gate, (uint8_t)si},
                 nowMs);
             echoNote(e, li, e.note.pitch, stepAt);

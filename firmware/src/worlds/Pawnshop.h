@@ -31,7 +31,7 @@ struct State {
     uint16_t yours[kRows];   // the steps of this bar you played, for the page, a bit each
     uint8_t named;   // the lane it hears gives names
     uint8_t low, high;   // else: the heights heard so far, from .. to
-    uint8_t turn;   // else: hits so far in this bar
+    uint8_t turn;   // else: hits so far
 };
 static_assert(sizeof(State) <= cap::kWorldBytes, "Pawnshop state over the world cap");
 
