@@ -107,7 +107,7 @@ def start_up(elf):
 
 
 # Pictures that only some builds load (make_sd_content.py's options), by the pages that ask for them.
-STAGED = {}
+STAGED = {"hill_town": ("voiceTown",)}
 
 
 def card(elf):

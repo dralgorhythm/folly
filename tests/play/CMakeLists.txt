@@ -109,6 +109,9 @@ else()
     add_executable(live_page_test test_live_page.cpp)   # LIVE's page over what Folly hears: every knob, a take of mouth sounds, STOP
     target_link_libraries(live_page_test PRIVATE play_checked)
     add_test(NAME live_page COMMAND live_page_test)
+    add_executable(tune_page_test test_tune_page.cpp)   # VOICE TUNE's page over the effect itself: a house a note, PLAY off, rest
+    target_link_libraries(tune_page_test PRIVATE play_checked)
+    add_test(NAME tune_page COMMAND tune_page_test)
     # the whole instrument played at random with the same checks on, sound engine, effects, MIDI, recorder, EXPORT and card with it; tools/long_play.sh plays it for hours
     get_target_property(_sound_srcs audio_test SOURCES)
     list(FILTER _sound_srcs INCLUDE REGEX "firmware/src/(audio|fx)/")

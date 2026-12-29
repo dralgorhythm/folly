@@ -201,6 +201,29 @@ struct Lamp {
 };
 void lampRoom(Canvas& cv, const Backdrop* smithy, bool opened, float dtMs, const Lamp& to, const Moves& moves);
 
+// VOICE TUNE, core::unit::HillTown (tools/art/hill_town.py): the last bar, left to right. The voice is a moth and its
+// thread; a note it is sung on is a house, its ridge at that note, its windows as bright as it was loud; Milo runs the
+// ridges after the moth. TUNES TO: the ledges there are, and THIS LANE's next notes as bare frames. SPEED, WET: how far
+// a ridge bends with the voice. MOUTH: Milo's size. HARMONY: other houses, LEVEL: their lights, WIDTH: how far apart.
+struct Tune {
+    static constexpr int kSteps = 16;
+    float at = -1.0f, barMs = 2000.0f;   // 0..1 through the bar, -1: PLAY is off; and how long one is
+    // MIDI notes with their cents, 0: none. What is sung, what comes out, the two others; and the note it goes to
+    float heard = 0.0f, lead = 0.0f, other[2] = {};
+    int to = 0;
+    float loud = 0.0f;   // 0..1
+    uint32_t may = 0xfff, own = 0xfff;   // a bit a pitch class: where it may go now, the notes of the song
+    uint8_t key = 0, scale = 0;   // the song's, for the notes' names
+    uint8_t next[kSteps] = {};   // THIS LANE's notes, a step of the bar each, 0: none
+    bool lane = false;
+    float mouth = 0.0f, level = 0.5f, width = 0.6f, pull = 1.0f, slowMs = 0.0f;   // -1..1; 0..1; SPEED as a time
+    int8_t far[12][2] = {};   // where the two others sing over or under a note of each pitch class, 0: none
+    bool runs = true;   // PLAY, or a voice
+    bool turned = false;   // no voice now, and a knob turns: the bar as it would be tuned
+};
+void hillTown(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float dtMs, const Tune& to,
+              const Moves& moves);
+
 // SHORTWAVE, core::unit::Wireless (tools/art/wireless.py): a valve for each part of the voice, the low ones fat, that
 // glows whole while that part is loud. CHORD: the dial's pointers, in the lane's colour when its own notes set them.
 // VALVES: one comes out of its socket a click. VOICE: the knob under the hand, and how big the valves are. STATIC: rain
