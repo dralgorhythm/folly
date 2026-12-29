@@ -1,7 +1,7 @@
 # Making a release
 
 What goes out is two packages from one commit: the zip a player copies to their card, and the website, which offers that zip and the manual.
-GitHub builds both, waits for the owner's yes, and publishes them (`.github/workflows/release.yml`).
+GitHub builds and checks both, waits for the owner's yes, publishes the zip, and builds the website from its tag (`.github/workflows/release.yml`).
 
 ## What goes in one
 
@@ -41,19 +41,21 @@ Releases go by milestone, never by date. Each has a GitHub milestone with a goal
 
 ## Make, check and publish
 
-1. **Start the workflow "release"** on `main`, with the branch or commit to release (empty: `main`) and "practice" off: on GitHub under Actions, or
+1. **Start the workflow "release"** on `main`, with the branch or commit to release (empty: `main`) and "practice" off: in a browser on GitHub, under Actions, or
    ```sh
    gh api -X POST repos/dralgorhythm/folly/actions/workflows/release.yml/dispatches -f ref=main -f 'inputs[ref]=' -f 'inputs[practice]=false'
    ```
    It says at once what would stop it at the end: a version that is out, notes that are missing, an approval nobody would be asked for.
 2. **It builds**, for about half an hour, with every check, and then waits. The run's page shows the notes and the files' checksums, and holds the files.
 3. **Try those very files.** Download them from the run's page, install the zip on a card by its own `INSTALL.txt`, and run the board for an hour. `NEMDIAG.TXT` (an empty file of
-   that name at the card's root, then STOP) says which `commit` runs. The run waits up to 30 days; a fault found here means rejecting it and starting a new one.
+   that name at the card's root, then STOP) says which `commit` runs. The run waits up to 30 days; a fault found here means
+   rejecting it and starting a new one. Merge no change to a workflow while it waits: GitHub would then refuse the tag.
 4. **The owner approves**, on the run's page or in GitHub's phone app (Review deployments). That is the go: the workflow tags the commit (`v1.0.1`), makes the release with
    `folly-VERSION-install.zip` and `folly-source.zip`, downloads both again to compare them, and publishes the website from the tag.
-5. Open the site, press the download, and play a note in Online Folly. The address without its last slash has to work too.
+5. If a job fails after the yes, "Re-run failed jobs" goes on from there, never "Re-run all jobs". For the website, running "publish the site" with the tag does the same.
+6. Open the site, press the download, and play a note in Online Folly. The address without its last slash has to work too.
 
-**Practice** is the workflow's default. It does the same up to a draft that only the owner can see, compares the uploaded files with the built ones, and deletes it. Run one after a change to
+**Practice** is the workflow's default. It does the same, the wait for a yes included, up to a draft that only the owner can see, compares the uploaded files with the built ones, and deletes it. Run one after a change to
 the workflow or to a script it uses. A practice of an old tag has to give that release's checksums.
 
 The binaries only go out with their source (`docs/RELEASE_LICENSING.md` b): that is the tag, and `folly-source.zip` beside the download.

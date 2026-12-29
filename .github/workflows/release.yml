@@ -14,11 +14,10 @@ on:
         default: true
 permissions:
   contents: read
-concurrency: { group: release, cancel-in-progress: false }
+concurrency: { group: "release-${{ inputs.practice }}", cancel-in-progress: false }   # a practice that waits for its yes holds up no release
 jobs:
   # What would stop the release at its last step, asked first
   ready:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
@@ -38,11 +37,13 @@ jobs:
           PRACTICE: ${{ inputs.practice }}
         run: |
           stop() { if [ "$PRACTICE" = true ]; then echo "::warning::a real release would stop here: $1"; else echo "::error::$1"; exit 1; fi; }
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::start this workflow on main; what to release goes in its first field"; exit 1; }
           git fetch -q --depth 1 origin "$REF"
           commit=$(git rev-parse 'FETCH_HEAD^{commit}')
           version=$(git show "$commit:docs/VERSION.txt")
           [[ $version =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "::error::docs/VERSION.txt says '$version'"; exit 1; }
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" >/dev/null 2>&1; then stop "v$version is out already: change docs/VERSION.txt"; fi
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)   # (the site and "Latest" go to what is published last)
+          [ "v$version" != "$latest" ] && [ "$(printf '%s\n' "v$version" "$latest" | sort -V | tail -1)" = "v$version" ] || stop "$version is not above $latest, which is out: change docs/VERSION.txt"
           # GitHub lets no workflow tag a commit whose workflows are not main's
           git diff --quiet "$commit" "$GITHUB_SHA" -- .github/workflows || stop "$REF has other workflows than main: on that branch, git checkout origin/main -- .github/workflows"
           # an environment that isn't there is made by the first job that names it, with nobody to ask
@@ -101,18 +102,26 @@ jobs:
           COMMIT: ${{ needs.ready.outputs.commit }}
         run: |
           sha256sum -c SHA256SUMS
-          tag=v$VERSION; title="Folly $VERSION"
-          if [ "$PRACTICE" = true ]; then tag=practice-$GITHUB_RUN_ID; title="Practice of $title"; fi
-          if ! gh api "repos/$GH_REPO/releases/tags/$tag" >/dev/null 2>&1; then   # (it is there when this job runs again after it was published)
-            gh release create "$tag" --draft --target "$COMMIT" --title "$title" --notes-file notes.md ./*.zip
-            id=$(gh release view "$tag" --json databaseId --jq .databaseId)
-            # a draft is seen by nobody else and has no tag: whatever goes wrong before it is published, it goes away again. By its number, so never a release that is out
-            trap 'gh api -X DELETE "repos/$GH_REPO/releases/$id"' EXIT
-            gh api "repos/$GH_REPO/releases/$id" --jq '.assets[] | "\(.digest | ltrimstr("sha256:"))  \(.name)"' | sort | diff - <(sort SHA256SUMS)
+          tag=v$VERSION; title="Folly $VERSION"; at=$COMMIT
+          if [ "$PRACTICE" = true ]; then tag=practice-$GITHUB_RUN_ID; title="Practice of $title"; at=$GITHUB_SHA; fi   # (an old tag's workflows differ from main's)
+          releases=repos/$GH_REPO/releases
+          # by its number from here on, never by its tag: a draft may share a tag with a release that is out
+          out=$(gh api "$releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\" and (.draft | not)) | .id")
+          if [ -z "$out" ]; then   # (it is out when this job runs again after a later step failed)
+            id=$(jq -n --arg tag "$tag" --arg at "$at" --arg title "$title" --rawfile notes notes.md \
+                   '{tag_name: $tag, target_commitish: $at, name: $title, body: $notes, draft: true}' | gh api "$releases" --input - --jq .id) ||
+              { echo "::error::GitHub made no draft. If main's workflows changed since this run began, give the commit main's and start a new run"; exit 1; }
+            # a draft is seen by nobody else and has no tag: whatever goes wrong before it is published, it goes away again
+            drop() { if [ "$(gh api "$releases/$id" --jq .draft)" = true ]; then gh api -X DELETE "$releases/$id"; fi; }
+            trap drop EXIT
+            for f in *.zip; do
+              curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/zip" -T "$f" "https://uploads.github.com/$releases/$id/assets?name=$f" >/dev/null
+            done
+            gh api "$releases/$id" --jq '.assets[] | "\(.digest | ltrimstr("sha256:"))  \(.name)"' | sort | diff - <(sort SHA256SUMS)
             echo "the draft holds the files that were built"
             if [ "$PRACTICE" = true ]; then echo "practice: the draft goes, nothing is published"; exit; fi
+            gh api -X PATCH "$releases/$id" -F draft=false -f make_latest=true --jq .html_url
             trap - EXIT
-            gh release edit "$tag" --draft=false --latest
           fi
           [ "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)" = "$COMMIT" ]
           # as anybody gets them
