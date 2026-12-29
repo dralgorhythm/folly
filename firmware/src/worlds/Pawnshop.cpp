@@ -8,7 +8,8 @@
 // from its own place as kSpread says. A shelf has one voice: on a step that several want, the one at home speaks, else
 // they take turns.
 // TERM quiet bars, and all is called in: one stroke, a bar's silence, and every debt is 1 again.
-// Rank: at home 0 (low) or 1, a repeat 2, on an odd 16th 3.
+// Rank: at home 0 (low) or 1, a repeat an even number of 16ths on 1, so that GROUND hears a debt grow; an odd one 2,
+// and 3 of a thing that owes more than six.
 #include "worlds/Pawnshop.h"
 
 #include <string.h>
@@ -131,10 +132,12 @@ void say(const State& s, const WorldIn& in, int r, int i, bool home, int step, i
     // a repeat is softer than the first, and less so as the term runs out
     const int term = kTerms[stopAt(kTerm, in.knobs[kTerm])], near = !term ? 8 : s.age < term ? 8 * s.age / term : 8;
     const int v = s.called ? 127 : home ? t.vel : t.vel * (18 + near) / 32;
+    const bool odd = (step ^ t.step()) & 1;
     out.hits[out.n++] = WorldHit{(uint8_t)channel, (uint8_t)(v < 1 ? 1 : v), t.name,
-                                 (uint8_t)(home           ? r != 0
-                                               : step & 1 ? 3
-                                                          : 2)};
+                                 (uint8_t)(home                       ? r != 0
+                                               : !odd                 ? 1
+                                               : strikes(s, r, i) > 6 ? 3
+                                                                      : 2)};
 }
 
 void step(State& s, const WorldIn& in, WorldOut& out) {
