@@ -37,6 +37,8 @@ bool RecordMode::describe(const Bind& bd, int, Cell& c) const {
             c.label.add("MAKES");
             c.value.add(rs.three ? "3 LANES" : "ONE LANE");
             c.idle = !rs.need && !p_.recSession().status().bars;
+            c.dis = barsNow() > Spread::kBarsMost;
+            if (c.dis) c.why = Toast::NoRoomForBars;
             return true;
         case RecLimit:
             c.label.add("THRESHOLD");
@@ -251,7 +253,18 @@ __attribute__((noinline)) bool RecordMode::takesLane(int li, int n, int bars, Sl
     return true;
 }
 
+// The take's, or what one would have
+int RecordMode::barsNow() const {
+    const RecordSession& rec = p_.recSession();
+    const RecStatus& st = rec.status();   // idle, it still has the last take's bars
+    return st.state != REC_IDLE && st.bars ? st.bars : kRecBars[rec.settings().bars];
+}
+
 bool RecordMode::lands(int8_t lane[3], bool& taken) const {
+    return barsNow() <= Spread::kBarsMost && lanesFor(lane, taken);
+}
+
+bool RecordMode::lanesFor(int8_t lane[3], bool& taken) const {
     uint32_t keep = 0;
     for (int l = 0; l < cap::kLanes; ++l) keep |= (uint32_t)(p_.project().sounds[l].engine == core::unit::Live) << l;
     Spread s;
@@ -263,7 +276,7 @@ bool RecordMode::lands(int8_t lane[3], bool& taken) const {
 }
 
 // Null: the take stays in one piece
-SpreadRoom* RecordMode::toldApart(int n) {
+SpreadRoom* RecordMode::toldApart(int n, int bars) {
     SpreadRoom* const r = p_.recSession().settings().three ? p_.recSession().spreadRoom() : nullptr;
     const SampleItem& it = p_.samples().items[n];
     if (!r || !it.data) return nullptr;
@@ -271,9 +284,9 @@ SpreadRoom* RecordMode::toldApart(int n) {
     s.listen(it.data, it.length, it.rate, *r);
     if (s.lanes < 2) return nullptr;
     int8_t lane[Spread::kLanesMost];
-    if (!lands(lane, s.taken)) return nullptr;
+    if (!lanesFor(lane, s.taken)) return nullptr;
     for (int k = 0; k < Spread::kLanesMost; ++k) s.lane[k] = k < s.lanes ? lane[k] : (int8_t)-1;
-    return s.fits(p_.project()) ? r : nullptr;
+    return s.fits(p_.project(), bars) ? r : nullptr;
 }
 
 void RecordMode::keepTake(bool toLane) {
@@ -297,7 +310,7 @@ void RecordMode::keepTake(bool toLane) {
     const bool full = toLane && bars && !m;
     if (full) bars = 0;   // every slice map is in use: it can't follow the song
     const uint32_t frames = p_.samples().items[n].length;
-    SpreadRoom* const apart = m ? toldApart(n) : nullptr;
+    SpreadRoom* const apart = m ? toldApart(n, bars) : nullptr;
     if (apart) {
         const Spread& s = apart->spread;
         uint32_t mine = 0;

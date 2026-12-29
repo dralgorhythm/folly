@@ -348,6 +348,11 @@ void theDot() {
     p.ui->turn(7, 1);
     p.run(0.05);
     ok(r.bars() == 6 && r.windowFrom() == 0, "on 8: as many as there are");
+    int8_t to[3];
+    bool taken;
+    p.ui->turn(2, 1);
+    ok(!p.ui->recSettings().three && !p.ui->recLands(to, taken) && p.said() == "NO ROOM: FEWER BARS",
+       "more than a lane has steps for, so not on three lanes: " + p.said());
     p.ui->turn(7, -3);
     p.run(0.05);
     ok(r.bars() == 1, "and one");
@@ -426,6 +431,78 @@ void mapsFull() {
            !memcmp(&head, &p.pj->grounds[1].lanes[kLane], sizeof head),
        "a plain sample, on the lane's own steps: " + p.said());
 }
+// A lane as a Ground has it: its head, its steps and its locks
+std::string laneBytes(const Project& pj, int lane) {
+    std::string b((const char*)&pj.sounds[lane], sizeof(Sound));
+    for (const Ground& g : pj.grounds) {
+        b.append((const char*)&g.lanes[lane], sizeof(LaneHead));
+        b.append((const char*)&g.steps[lane * kMaxSteps], kMaxSteps * sizeof(StepCore));
+        for (int i = 0; i < g.nLocks; ++i)
+            if (g.locks[i].pos / kMaxSteps == lane) b.append((const char*)&g.locks[i], sizeof(StepLock));
+    }
+    return b;
+}
+
+// Takes of one to eight bars, MAKES on 3 LANES: the page names the lanes that change, and no other does
+void onThreeLanes() {
+    Player p(200);
+    constexpr int kStep = kRate * 60 / 200 / 4;
+    uint32_t at = 0, seed = 1;
+    p.plugged = [&] {
+        const uint32_t i = at++;
+        const int kind = (int)(i / (4 * kStep) % 3);
+        const float x = (float)(i % (4 * kStep)) / kRate;
+        seed = seed * 1664525u + 1013904223u;
+        return kind == 0 ? 0.6f * expf(-14 * x) * sinf(6.2832f * 60 * x)
+            : kind == 1  ? 0.6f * expf(-22 * x) * sinf(6.2832f * 900 * x)
+                         : 0.35f * expf(-45 * x) * (float)(int32_t)seed / 2147483648.0f;
+    };
+    p.openRec(false);
+    p.ui->turn(2, 1);
+    p.ui->turn(7, 4);
+    ok(p.ui->recSettings().three && kRecBars[p.ui->recSettings().bars] == 8, "3 LANES, and BARS on 8");
+    p.key(Key::Play);
+    std::unique_ptr<Project> was{new Project};
+    for (int bars = 1; bars <= 8; ++bars)
+        for (const int lane : {0, 8, 9}) {
+            const auto bar = [&] { return p.tp->gstep / cap::kStepsPerBar; };
+            while (bar() < bars || (lane == 0 && bar() == bars && p.tp->gstep % cap::kStepsPerBar < 2)) p.block();
+            const std::string name = std::to_string(bars) + " bars, lane " + std::to_string(lane + 1) + ": ";
+            p.ui->layerDown(lane);
+            p.ui->layerUp(lane);
+            p.key(Key::Add);
+            ok(p.ui->recording().bars == bars, name + "taken, " + std::to_string(p.ui->recording().bars));
+            memcpy((void*)was.get(), p.pj.get(), sizeof *was);
+            int8_t to[3];
+            bool taken;
+            uint32_t named = 1u << lane, changed = 0;
+            const bool three = p.ui->recLands(to, taken);
+            if (three) named = 1u << to[0] | 1u << to[1] | 1u << to[2];
+            ok(three == (bars <= 4), name + "the page says three lanes, or one");
+            p.key(Key::Ok);
+            for (int l = 0; l < cap::kLanes; ++l) changed |= (uint32_t)(laneBytes(*was, l) != laneBytes(*p.pj, l)) << l;
+            ok(changed == named,
+               name + "lanes " + std::to_string(changed) + " changed, the page named " + std::to_string(named) + ": " +
+                   p.said());
+            p.key(Key::SongK);
+            bool back = true;
+            for (int l = 0; l < cap::kLanes; ++l) back = back && laneBytes(*was, l) == laneBytes(*p.pj, l);
+            ok(back, name + "one UNDO gives the song back");
+        }
+    // no take on the table: BARS says it, not the take before
+    int8_t to[3];
+    bool taken;
+    const auto three = [&] { return p.ui->recLands(to, taken); };
+    ok(kRecBars[p.ui->recSettings().bars] == 8 && !three(), "8 bars kept, BARS on 8: one lane");
+    p.ui->turn(7, -2);
+    ok(kRecBars[p.ui->recSettings().bars] == 2 && three(), "8 bars kept, BARS to 2: three lanes");
+    while (p.tp->gstep / cap::kStepsPerBar < 11) p.block();
+    p.key(Key::Add);
+    p.key(Key::Ok);
+    ok(p.ui->recording().state == REC_IDLE && three(), "2 bars kept, BARS on 2: three lanes");
+    p.ui->turn(7, 2);
+    ok(kRecBars[p.ui->recSettings().bars] == 8 && !three(), "2 bars kept, BARS to 8: one lane");
+}
 }   // namespace
 
 int main() {
@@ -433,6 +510,7 @@ int main() {
     keptLast();
     if (engines::find(core::unit::Live)) theDot();   // its option on: play/take_bars_live_test
     mapsFull();
+    onThreeLanes();
     twoBars(100, 0);
     twoBars(127, -400, true);   // far down in the mix
     twoBars(100, 0, true, 0);   // SWING goes on moving it
