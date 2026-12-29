@@ -64,6 +64,7 @@ class FxSection {
     void setLane(int part, const lane::Settings& s) { rack_->set(part, s); }
     void moveLane(int part, int record, int k, float by) { rack_->move(part, record, k, by); }
     const lane::LaneRack& lanes() const { return *rack_; }
+    uint8_t* laneChord() { return rack_->chord(); }   // LaneRack::chord
     float laneLevel(int part, int record, int k) const { return rack_->level(part, record, k); }
     float laneSweep(int part, int record) const { return rack_->sweep(part, record); }
     lane::Pan& lanePan(int part) { return rack_->pan[part]; }

@@ -50,6 +50,7 @@ class LaneRack {
         place_.now = clock_;
         clock_ += (uint32_t)frames;
     }
+    uint8_t* chord() { return place_.chord; }   // the song's, for whoever knows it to write before setPlace()
     void struck(uint32_t lanes) { struck_ = lanes; }
     uint32_t struck() const { return struck_; }
     // One more of the last chord (`with`), or the first of the next. midi 0: no pitch

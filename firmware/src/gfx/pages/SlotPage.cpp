@@ -5,6 +5,7 @@
 
 #include "fx/lane/BadLine.h"
 #include "fx/lane/Resonator.h"
+#include "fx/lane/Shortwave.h"
 #include "fx/lane/Singer.h"
 #include "gfx/Heard.h"
 #include "gfx/Names.h"
@@ -261,6 +262,36 @@ void creaseCliff(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t*
     scenes::foldCliff(cv, kPartHex[lane], last.opened, last.dtMs, s, f.moves);
 }
 
+#if DBOY_SHORTWAVE
+void shortwaveSet(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
+    constexpr int kChord = 2, kValves = 3, kVoice = 4, kStatic = 5, kAfterglow = 6;
+    static_assert(scenes::Shortwave::kValves == fx::lane::kVoiceBands, "a valve a band");
+    const int lane = ui.part(), record = ui.slotPages().recordAt();
+    scenes::Shortwave s;
+    s.wet = (float)v[fx::lane::WET] * 0.001f;
+    s.own = v[kChord] != 0;
+    s.in = v[kValves];
+    s.mouth = (float)(v[kVoice] - 2);
+    s.rain = (float)v[kStatic] * 0.001f;
+    s.ember = (float)v[kAfterglow] * 0.001f;
+    float most = 0.0f;
+    if (f.plays)
+        for (int k = 0; k < scenes::Shortwave::kValves; ++k) most += s.loud[k] = ui.slotLevel(lane, record, k);
+    if (most < 0.02f && f.turnMs < kLookMs) {   // nothing sounds: a word, as long ago as the turn
+        static constexpr uint8_t kWord[scenes::Shortwave::kValves] = {95, 100, 90, 70, 80, 95, 100, 70, 50, 60, 40};
+        const float left =
+            expf(-(float)(f.turnMs + 60) / fx::lane::find(core::unit::LaneShortwave)->real(v, kAfterglow).x);
+        s.shown = true;
+        for (int k = 0; k < scenes::Shortwave::kValves; ++k) s.loud[k] = (float)kWord[k] * 0.01f * left;
+    }
+    for (int k = 0; k < scenes::Shortwave::kNotes; ++k)
+        if (const float n = ui.slotLevel(lane, record, fx::lane::kVoiceNotes + k) * 128.0f; n > 0.0f) s.note[k] = n;
+    const Since last = since(0x4e00u + (uint32_t)lane, f.nowMs, f.arrives);
+    scenes::wireless(cv, views::backdropOf(core::unit::Wireless + kCast), kPartHex[lane], last.opened, last.dtMs, s,
+                     f.moves);
+}
+#endif
+
 void lake(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
     drawLanePlace(cv, ui, f, SLOT_DELAY, v);
 }
@@ -289,6 +320,9 @@ constexpr EffectPlace kPlaces[] = {
     {core::unit::LaneLamp, core::unit::LampRoom, lampRoom},
     {core::unit::LaneSinger, core::unit::Chapel, singerChapel},
     {core::unit::LaneCrease, core::unit::FoldCliff, creaseCliff},
+#if DBOY_SHORTWAVE
+    {core::unit::LaneShortwave, core::unit::Wireless, shortwaveSet},
+#endif
 };
 const EffectPlace* placeOf(const Ui& ui) {
     const fx::lane::EffectDesc* const d = ui.slotPages().onShow();

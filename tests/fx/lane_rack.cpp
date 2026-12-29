@@ -8,6 +8,7 @@
 
 #include "app/FxSettings.h"
 #include "fx/FxSection.h"
+#include "fx/lane/Shortwave.h"
 
 namespace {
 constexpr float kSr = 44100.0f;
@@ -80,6 +81,19 @@ int main() {
         ok(!a.s->active(), "WET at 0: nor then");
         a.put(3, unit::LaneDelay, 500);
         ok(a.s->active(), "an effect with some WET: it has");
+    }
+    {
+        Rig a;
+        const uint8_t chord[] = {50, 53, 57, 60};
+        for (const int lane : {0, P - 1}) a.put(lane, unit::LaneShortwave, 1000);
+        for (int k = 0; k < fx::lane::Place::kNotes; ++k) a.s->laneChord()[k] = chord[k];
+        a.play(~0u, 0.1f);
+        int told = 0;
+        for (const int lane : {0, P - 1})
+            for (int k = 0; k < fx::lane::Place::kNotes; ++k)
+                told +=
+                    (int)std::lround(a.s->laneLevel(lane, 0, fx::lane::kVoiceNotes + k) * 128.0f) % 12 == chord[k] % 12;
+        ok(told == 2 * fx::lane::Place::kNotes, "the song's chord reaches the effects of every lane");
     }
     {   // lane 2 alone, with and without an effect on lane 0: MAIN's glide is the same in both
         Rig a, b;
