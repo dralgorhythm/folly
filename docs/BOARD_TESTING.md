@@ -147,6 +147,13 @@ there is no second build.
 `songs` and `worlds`, all from K23 and none by hand: held against K23's own lines. A Starter whose notes changed since can't be compared;
 KITE SEASON, the dearest, is the one to read.
 
+### K25: live input's load, by itself
+
+A build with `-DDBOY_LIVE=ON -DDBOY_SHORTWAVE=ON -DDBOY_PAWNSHOP=ON` beside the card's own options. `live gov`: KITE SEASON, LEMON SODA, RUSH HOUR and the
+full mix with two LIVE lanes, a hit on top of each, SHORTWAVE on one and PAWNSHOP hearing it. No cable: in a card's build LIVE hears the song's first
+lane, with the line input's converter on. `songs` and `live pages` are K23's, for `docs/board_checks/picture-list-in-sdram.md` and to hold `live gov`
+against. Pass: nothing late in any part. Note `load_max` and `degrade` beside `tools/board_cost.py --live --control --ahead`.
+
 **The limits table.** The next card starts from it, and changes only the rows it has a reason for. A `view` line says its own load, as a `part`
 line does; `pictures_cut` counts the pictures that ended with a rest to come, so the panel showed parts of two; `pass_at` (from K23) says where a pass of
 30 ms or more was.

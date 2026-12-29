@@ -87,9 +87,16 @@ const SessionRun kK24[] = {
     {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
     {"worlds", 520, SessionScene::Demo, 1, LoadNone, kWorldsSecs, 4000, FxPlain, SessionParts::Worlds},
 };
+// Live input's load, with its options on (docs/BOARD_TESTING.md)
+const SessionRun kK25[] = {
+    {"live gov", 520, SessionScene::Demo, 1, LoadNone, 300, 4000, FxPlain, SessionParts::Live},
+    {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
+    {"live pages", 520, SessionScene::Song, 1, LoadViews, 600, 4000},
+};
 // K21B must come before K21: a name is matched by its start
 const Table kTables[] = {DBOY_TABLE("K21B", kK21B, "PLAY"), DBOY_TABLE("K21", kK21, "K21B"),
-                         DBOY_TABLE("K23", kK23, "PLAY"), DBOY_TABLE("K24", kK24, "PLAY")};
+                         DBOY_TABLE("K23", kK23, "PLAY"), DBOY_TABLE("K24", kK24, "PLAY"),
+                         DBOY_TABLE("K25", kK25, "PLAY")};
 const Table* gTable = kBoardSessions ? &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1] : nullptr;
 bool gPoweredOn = false, gAwaitPower = false, gAgain = false, gActive = false;
 
