@@ -13,6 +13,7 @@
 #include "ScreenStates.h"
 #include "app/Sequencer.h"
 #include "board/Lcd.h"
+#include "fx/lane/Shortwave.h"
 
 namespace {
 
@@ -467,6 +468,18 @@ const std::vector<View>& budgetViews() {
              const float loud = 0.4f * expf(-(float)(f % 15) * 33.0f / 260.0f);
              r.sv.levelsNow = {loud,        loud,          loud, loud, fmodf((float)(f / 15) * 0.16f, 1.0f),
                                0.5f * loud, 60.0f / 128.0f};
+         }},
+        // a word a step, one valve after another
+        {"FX shortwave",
+         [](Rig& r) {
+             r.holds(0, 0, core::unit::LaneShortwave);
+             r.key(Key::ModK);
+         },
+         [](Rig& r, int f) {
+             const float loud = 0.8f * expf(-(float)(f % 15) * 33.0f / 260.0f);
+             for (int k = 0; k < fx::lane::kVoiceBands; ++k)
+                 r.sv.levelsNow[(size_t)k] = (k + f / 15) % 3 ? loud : 0.2f * loud;
+             r.sv.levelsNow[(size_t)fx::lane::kVoiceNotes] = 60.0f / 128.0f;
          }},
         {"FX comb",
          [](Rig& r) {

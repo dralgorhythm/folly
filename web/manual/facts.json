@@ -292,7 +292,8 @@
   "ICE",
   "LAMP",
   "CREASE",
-  "SINGER"
+  "SINGER",
+  "SHORTWAVE"
 ],
 "models": {
   "DELAY": [["DIGITAL", "SMEAR"], ["PINGPONG", "CROSS"], ["TAPE", "AGE"], ["LORES", "CRUSH"], ["REVERSE", "SWELL"], ["PITCH", "INTERVAL"]],

@@ -16,6 +16,7 @@
 #include "engines/Modal.h"
 #include "fx/FxModels.h"
 #include "fx/FxRepeat.h"
+#include "fx/lane/Shortwave.h"
 #include "fx/lane/Singer.h"
 
 namespace {
@@ -104,6 +105,7 @@ struct Film {
     // catch.
     float rate = -1.0f, said = 0.0f, singing = 0.0f;
     uint32_t sung = 0;
+    int vowel = 0;
     void song() {
         const fx::lane::Record& e = r.sound(lane).slots.rec[0];
         // SPEED, WEIGHT; FOLD, UNFOLD, TIME (tests/core/ids/lane_fx.ids)
@@ -120,6 +122,23 @@ struct Film {
             const float ride = expf(-(float)(r.sv.now - r.tp.hitAtMs[lane]) / real(kThird)),
                         way = (float)e.v[kSecond] * 0.001f, much = fabsf(way);
             r.sv.levelNow = (float)e.v[kFirst] * 0.001f * (1.0f - much + much * (way >= 0.0f ? ride : 1.0f - ride));
+        }
+        if (e.effect == core::unit::LaneShortwave) {
+            // a vowel of its own with each note, on C major (tests/core/ids/lane_fx.ids)
+            constexpr int kAfterglow = 6;
+            constexpr float kSaid[3][fx::lane::kVoiceBands] = {
+                {0.2f, 0.9f, 0.7f, 0.3f, 0.4f, 0.6f, 0.5f, 0.2f, 0.1f, 0.1f, 0.05f},
+                {0.8f, 0.5f, 0.2f, 0.1f, 0.1f, 0.2f, 0.6f, 0.7f, 0.3f, 0.1f, 0.05f},
+                {0.7f, 0.8f, 0.5f, 0.2f, 0.1f, 0.05f, 0.1f, 0.1f, 0.2f, 0.4f, 0.6f},
+            };
+            const uint32_t hit = r.tp.hitAtMs[lane];
+            if (hit != sung) sung = hit, vowel = (vowel + 1) % 3;
+            const float left = expf(-(float)kTickMs / real(kAfterglow));
+            for (int k = 0; k < fx::lane::kVoiceBands; ++k)
+                r.sv.levelsNow[(size_t)k] =
+                    std::max(kSaid[vowel][k] * r.sv.laneNow[lane], r.sv.levelsNow[(size_t)k] * left);
+            constexpr float kChord[] = {60.0f, 64.0f, 67.0f};
+            for (int k = 0; k < 3; ++k) r.sv.levelsNow[(size_t)(fx::lane::kVoiceNotes + k)] = kChord[k] / 128.0f;
         }
         if (e.effect == core::unit::LaneSinger) {
             // its values, and what its level() says
@@ -473,7 +492,7 @@ std::string slotName(const fx::lane::EffectDesc& d, int model) {
 // Pictures that are the lane's sound and glide to it.
 bool isTheSound(const fx::lane::EffectDesc& d) {
     return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp || d.id == core::unit::LanePhaser ||
-        d.id == core::unit::LaneStutter || d.id == core::unit::LaneResonator;
+        d.id == core::unit::LaneStutter || d.id == core::unit::LaneResonator || d.id == core::unit::LaneShortwave;
 }
 // ... and whose knobs glide
 bool glidesTo(const fx::lane::EffectDesc& d) {

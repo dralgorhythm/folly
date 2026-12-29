@@ -92,6 +92,7 @@ Aim for about 60 tiles while playing and no idle animation. When a change beats 
 | FX lamp | 210 | LAMP turning once a second |
 | FX crease | 195 | CREASE folding with every hit |
 | FX singer | 183 | SINGER |
+| FX shortwave | 74 | a new vowel with each hit |
 | FX comb | 49 | CHORUS on COMB |
 | FX amp | 124 | AMP |
 | FX empty | 69 | an empty place: the lane's own sound, struck twice a second |
@@ -178,6 +179,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.crease | 4899 | CREASE |
 | fx.lane.crease.half | 5792 | the same on HALF |
 | fx.lane.singer | 6408 | SINGER: four voices, three formants, at half the rate |
+| fx.lane.shortwave | 11683 | SHORTWAVE: a voice in eleven bands, a chord of four, AFTERGLOW ringing |
+| fx.lane.shortwave.lite | 8489 | the same as the load control steps it down |
 | fx.lane.crush | 2491 | CRUSH in stereo |
 | fx.lane.phaser | 4846 | PHASER in stereo, gliding |
 | fx.lane.stutter | 2986 | STUTTER in stereo while a catch repeats |

@@ -730,6 +730,8 @@ inline const ScreenStateList& screenStates() {
         {"fx_crease", [](Rig& r) { r.holds(0, 0, core::unit::LaneCrease); r.sv.levelNow = 0.35f; r.key(Key::ModK); }},
         // the four, the vowel, the lane's own voice, a C
         {"fx_singer", [](Rig& r) { r.holds(0, 0, core::unit::LaneSinger); r.sv.levelsNow = {0.3f, 0.3f, 0.3f, 0.3f, 0.6f, 0.2f, 60.0f / 128.0f}; r.key(Key::ModK); }},
+        // an A, on C major
+        {"fx_shortwave", [](Rig& r) { r.holds(0, 0, core::unit::LaneShortwave); r.sv.levelsNow = {0.2f, 0.9f, 0.7f, 0.3f, 0.4f, 0.6f, 0.5f, 0.2f, 0.1f, 0.1f, 0.05f, 0.7f, 0.1f, 60.0f / 128.0f, 64.0f / 128.0f, 67.0f / 128.0f}; r.key(Key::ModK); }},
         {"fx_comb", [](Rig& r) { r.holds(0, 0, core::unit::LaneChorus); r.pj->sounds[0].slots.rec[0].v[fx::lane::MODEL] = 2; r.key(Key::ModK); }},
         {"fx_choosing", [](Rig& r) { r.key(Key::ModK); r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.sv.now += 1000; r.ui->tick(); }},
         {"fx_preset", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.key(Key::ModK); r.key(Key::Spare); r.ui->turn(2, 1); }},
