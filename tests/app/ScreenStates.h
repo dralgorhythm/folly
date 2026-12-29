@@ -399,7 +399,7 @@ inline void pawnshopAt(Rig& r) {
     w.type = core::unit::Pawnshop;
     w.hear = kShopLane;
     w.quantize = 0;
-    memcpy(w.knobs, worlds::pawnshop::kPreset[worlds::pawnshop::kLoanShark].knobs, sizeof w.knobs);
+    memcpy(w.knobs, worlds::pawnshop::kPreset[worlds::pawnshop::kShortNotice].knobs, sizeof w.knobs);
     r.pj->sounds[kShopLane].engine = core::unit::Live;
     intoWorld(r.lane(kShopLane), 0, worlds::pawnshop::kAll);
     r.ui->layerDown(kShopLane);

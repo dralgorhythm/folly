@@ -8,11 +8,12 @@ Each has an outline nobody else has, that you can tell filled in with one colour
 
 | | Outline | Marks | Habit | Where |
 |---|---|---|---|---|
-| **You** | a drop: all coat, short legs, a mop on top | dark mop, mustard coat, teal scarf (Fern's harness is the same teal) | curious, never quite still: up on your toes, heels dug in, a hand on Fern | the knock page, the beach, the boat |
+| **You** | a drop: all coat, short legs, a mop on top | dark mop, mustard coat, teal scarf (Fern's harness is the same teal) | curious, never quite still: up on your toes, heels dug in, a hand on Fern | the knock page, the beach, the boat, the wireless |
 | **The smith** | a boulder with two great arms | a kerchief in the lane's colour, dark curls, blue sleeves, a dark apron, big pale mitts | minds her work: shuts her eyes at each blow, then rests the hammer on her shoulder | AMP |
 | **The cellist** | a long bend | a silver cloud of hair, a teal jumper, a plum skirt | lost in it: eyes shut, leaning with the bow | BOW |
 | **The keeper** | a post | a long green coat, a white beard like a wave, a lantern held out | patient: about once in eight seconds a hit has the lantern go up, be held, and come down; with nothing played it hangs low | DELAY |
 | **The postie** | a ball on two boots | a red coat, a blue cap, straw hair, a bag as large as the coat | always on the round: walks the treble's path to the tower and home, and waves at either end (`tools/art/world_pets.py`) | RINGING |
+| **The shopkeeper** | a round head between two wide sleeves, elbows out on a counter | silver hair and moustache, a green eyeshade, white sleeves, a red waistcoat | all ears: a hand goes up to one when you play; straightens to buy, leans out as the term runs out | PAWNSHOP (`tools/art/pawnshop.py`) |
 
 You are seen from behind or turned away: a cheek and a nose at most, never an eye or a mouth. Where Fern, the dog, goes with a person, that person is you. A neighbour stays in their own place, and most places need nobody: one person or one animal leads.
 
