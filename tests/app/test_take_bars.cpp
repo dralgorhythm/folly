@@ -547,6 +547,46 @@ void songWithoutLane() {
 }
 }   // namespace
 
+// A take of a lane: the song is as loud while the take goes round, and with it kept, as with the lane itself
+void ofALane(int level, int trim, int main) {
+    Player p;
+    defaultFx(p.pj->fx);
+    p.pj->master = (uint8_t)main;
+    p.pj->hears = 1;
+    Sound& s = p.pj->sounds[0];
+    s.colour[engines::colour::LEVEL] = (int16_t)level;
+    s.trim = (int16_t)trim;
+    s.colour[engines::colour::REVERB] = s.colour[engines::colour::DELAY] = 0;   // a take has no sends
+    for (int l = 1; l < cap::kLanes; ++l) p.pj->sounds[l].mute = true;
+    for (Ground& g : p.pj->grounds)   // soft: the loudest hits would clip in the take
+        for (int i = 0; i < 64; ++i) stepAt(g, 0, i).vel = 60;
+    p.inst->watch();
+    p.ui->keyDown(Key::Play);
+    p.ui->keyUp(Key::Play);
+    p.run(1.0);
+    const auto now = [&] {
+        while (p.tp->gstep % 32 != 31) p.block();
+        while (p.tp->gstep % 32) p.block();
+        const size_t from = p.out.size();
+        p.run(4.8);
+        return loud(&p.out[from], p.out.size() - from);
+    };
+    p.openRec(false);
+    const double lane = now();
+    p.key(Key::Rec);
+    ok(p.until(REC_DONE, 12.0), "a take of lane 1");
+    ok(!p.sv.recorder.clipped(), "nothing clips in it");
+    p.run(5.0);
+    const double round = now();
+    p.key(Key::Ok);
+    p.run(5.0);
+    const double kept = now();
+    printf("lane 1 at %.1f dB, TRIM %.1f, MAIN %d: %.1f dB; going round %.2f from it, kept %.2f\n", level / 10.0,
+           trim / 10.0, main, lane, round - lane, kept - lane);
+    ok(lane > -50.0 && fabs(round - lane) < 1.0, "a take of a lane goes round as loud as the lane");
+    ok(fabs(kept - lane) < 1.0, "and is as loud when it is kept");
+}
+
 int main() {
     turnedAtItsEnd();
     keptLast();
@@ -558,6 +598,8 @@ int main() {
     twoBars(127, -400, true);   // far down in the mix
     twoBars(100, 0, true, 0);   // SWING goes on moving it
     twoBars(100, 0, false, 30, true);   // a card on the table, which lifts
+    ofALane(0, 0, 100);
+    ofALane(-120, 30, 60);
     stopped();
     lineIn();
     printf("%d checks, %d failed\n", checks, fails);
