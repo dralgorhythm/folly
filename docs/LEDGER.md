@@ -13,7 +13,7 @@ For each region (`tools/mem_ratchet.py`), `delta` is the used bytes minus the ba
 4. **ITCM has no free-bytes floor.** What it holds must fit `gen_itcm.py`'s default `--budget`; `tools/board_cost.py --itcm` picks the functions. `tools/itcm_cover.py` fails when a function in that list is
    not at an ITCM address: a renamed one would leave with every count unchanged.
 
-Samples' room, at least: 5076 KB
+Samples' room, at least: 5029 KB
 
 The samples and the recordings get the SDRAM that is left when all else has its own (`Card::allocate`). `tools/sample_room.py` runs the start-up in an
 emulated core and fails under the line above; `--spends` says who took what. 1 MB is 12 s of mono recording, and three of the heaviest kits may be wanted

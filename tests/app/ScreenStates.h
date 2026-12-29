@@ -39,6 +39,7 @@
 #include "engines/Modal.h"
 #include "engines/Prism.h"
 #include "fx/lane/LaneFx.h"
+#include "fx/lane/VoiceTune.h"
 #include "engines/Registry.h"
 #include "engines/String.h"
 #include "gfx/Canvas.h"
@@ -97,9 +98,6 @@ inline const gfx::BackdropShelf& testBackdrops() {
     static const Staged kStaged[] = {
         {"evening", true},       {"porch", true},       {"finds_beach", true},
         {"finds_village", true}, {"finds_woods", true}, {"finds_lake", true},
-#if DBOY_VOICE_TUNE
-        {"hill_town", true},
-#endif
     };
     for (const Staged& p : kStaged)
         for (const std::string& name : {std::string(p.name), std::string(p.name) + "_cast"}) {
@@ -1422,6 +1420,39 @@ inline const ScreenStateList& screenStates() {
                      gfx::drawScreen(cv, *r.ui);
                  }
              }});
+        all.push_back({"fx_voice_tune", [](Rig& r) {   // three quarters of a bar sung, a picture every 33 ms
+                           alignas(8) static uint8_t arena[gfx::kFrameArenaBytes];
+                           gfx::Canvas cv(arena, sizeof(arena));
+                           constexpr float kNote = 1.0f / 128.0f;
+                           static constexpr int8_t kSung[16] = {60, 60, 60, 64, 64, 0, 62, 62, 62, 62, 0, 67, 67};
+                           const int stepMs = 15000 / r.pj->bpm;
+                           r.pj->scale = 1;
+                           r.holds(3, 0, core::unit::LaneVoiceTune);
+                           r.sound(3).slots.rec[0].v[5] = 1;   // HARMONY
+                           r.ui->layerDown(3);
+                           r.ui->layerUp(3);
+                           r.key(Key::ModK);
+                           r.tp.playing = 1;
+                           for (int f = 0; f * 33 < 13 * stepMs; ++f) {
+                               const int step = f * 33 / stepMs, into = f * 33 % stepMs, to = kSung[step];
+                               r.sv.levelsNow = {};
+                               if (to) {
+                                   const float off = 0.3f * sinf((float)into * 0.03f) - 0.3f;
+                                   r.sv.levelsNow[fx::lane::kTuneHeard] = ((float)to + off) * kNote;
+                                   r.sv.levelsNow[fx::lane::kTuneLead] = r.sv.levelsNow[fx::lane::kTuneTo] =
+                                       (float)to * kNote;
+                                   r.sv.levelsNow[fx::lane::kTuneOther] = (float)(to == 62 ? 67 : to + 4) * kNote;
+                                   r.sv.levelsNow[fx::lane::kTuneLoud] = 0.2f;
+                                   r.sv.levelsNow[fx::lane::kTuneMay] = 0xab5 / 4096.0f;
+                               }
+                               r.tp.gstep = step;
+                               r.tp.shownStep = (int16_t)step;
+                               r.tp.pstep = (uint16_t)step;
+                               r.sv.now += 33;
+                               r.ui->tick();
+                               gfx::drawScreen(cv, *r.ui);
+                           }
+                       }});
         for (const bool rec : {false, true})   // a cable whose two sides cancel out
             all.push_back({rec ? "rec_cancels" : "live_cancels", [rec](Rig& r) {
                                static audio::Strip strip;

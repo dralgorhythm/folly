@@ -156,6 +156,14 @@ std::vector<float> withSlots(const Mover& m, const fx::lane::Settings& slots) {
     const int lane = laneOf(pj, core::unit::Drum);
     pj.sounds[lane].movers[1] = m;
     pj.sounds[lane].slots = slots;
+    for (const fx::lane::Record& r : slots.rec)
+        if (r.effect == core::unit::LaneVoiceTune) {   // it leaves a kick as it is: a voice that wavers
+            const engines::EngineDesc* d = engines::find(core::unit::Prism);
+            pj.sounds[lane].engine = d->id;
+            for (int i = 0; i < d->nParams; ++i) pj.sounds[lane].params[i] = d->params[i].def;
+            pj.sounds[lane].movers[0] = moverOn(moverWave(audio::Wave::Sine), MTGT_PITCH, 60);
+            pj.sounds[lane].movers[0].rate = 200;
+        }
     Transport tp;
     auto* inst = new audio::Instrument;
     inst->init(kRate, pj, tp, lib());
@@ -196,6 +204,8 @@ void slots() {
             fx::lane::Settings as = on;
             const int model = k ? modelWith(d, d.points[k - 1].value) : 0;
             if (model) as.rec[record].v[fx::lane::MODEL] = (int16_t)model;
+            if (d.id == core::unit::LaneVoiceTune)
+                as.rec[record].v[5] = 3;   // HARMONY: LEVEL and WIDTH are the other voices'
             const bool dice = k && d.points[k - 1].value != fx::lane::kNoValue &&
                 !strcmp(d.params[d.points[k - 1].value].name, "LUCK");
             // a catch a beat and even odds, so that two seconds hold a throw the wave turns
@@ -203,7 +213,8 @@ void slots() {
                 as.rec[record].v[fx::lane::kOwn + 1] = 0;
                 as.rec[record].v[d.points[k - 1].value] = 500;
             }
-            const std::vector<float> alone = model || dice ? withSlots(Mover{}, as) : still,
+            const std::vector<float> alone = model || dice || d.id == core::unit::LaneVoiceTune ? withSlots(Mover{}, as)
+                                                                                                : still,
                                      w = withSlots(wave(slotTarget(record, k), 700, dice ? 144 : 96), as);
             if (k && d.points[k - 1].value == fx::lane::kNoValue) {
                 ok(w == alone, "a point the effect lacks moves nothing");

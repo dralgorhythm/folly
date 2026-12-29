@@ -218,12 +218,6 @@ if(DBOY_SDRAM_TEST)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SDRAM_TEST=1)
 endif()
 
-# VOICE TUNE, the lane effect, and its page (docs/board_checks/voice-tune.md)
-option(DBOY_VOICE_TUNE "The lane effect VOICE TUNE with its page (staged)" OFF)
-if(DBOY_VOICE_TUNE)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_VOICE_TUNE=1)
-endif()
-
 # A block of sound is rendered one ahead, in an interrupt below the audio DMA's, so a heavy block borrows from the light one after it, for one block (0.73 ms) more
 # delay. See audio/BlockAhead.h.
 option(DBOY_AUDIO_AHEAD "Render the sound one block ahead" ON)

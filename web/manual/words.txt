@@ -285,6 +285,15 @@ VOICE: The size of the mouth. YOURS leaves it as it came in.
 STATIC: How much of the hiss, the breath, S and T comes through.
 AFTERGLOW: How long the chord rings after the voice.
 
+[FX VOICE TUNE]
+WET: How far it pulls you to the note.
+TUNES TO: The notes it allows: the song's scale, its chord, or this lane's steps.
+SPEED: How fast it pulls. All the way up, every note snaps.
+MOUTH: Left, a bigger mouth. Right, a smaller one.
+HARMONY: More of your voice, on the song's chord.
+WIDTH: How far apart they stand.
+LEVEL: How loud they are.
+
 [MIX CHORUS]
 CHORUS: How much of the lane goes into it.
 RATE: How fast the copies drift.
