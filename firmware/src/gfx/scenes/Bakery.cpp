@@ -7,8 +7,10 @@ namespace {
 
 // Windows of the cast sheet
 constexpr int kCell = 24, kCellTall = 12, kGoodsY = 1, kBurntY = 14, kDoughY = 27;
-constexpr Figure kBody = {1, 40, 52, 45}, kHands = {1, 86, 52, 40};
-constexpr int kEach = 53, kTurnsWide = 62, kBodyX = 56, kBodyY = 49, kHandsY = 80, kTurnsX = 46;
+constexpr Figure kBody = {1, 40, 48, 54}, kHands = {1, 95, 48, 17}, kFern = {1, 113, 52, 52},
+                 kHalfway = {161, 113, 57, 54};
+constexpr int kEach = 49, kReaches = 9, kBodyX = 8, kBodyY = 40, kHandsY = 94, kFernX = 52, kFernY = 113,
+              kFernTall = 34, kFernEach = 53;
 
 // rind, shade, crust, light, a cut, an ember. As painted, fresh
 constexpr int kTones = 6;
@@ -21,14 +23,12 @@ constexpr uint32_t kTone[kBakes][kTones] = {{0x5c2c2c, 0xa4582c, 0xe0964a, 0xffd
                                             {0x0c0a14, 0x140e1c, 0x241a28, 0x40303c, 0x5c3c40, 0x4c2430},
                                             {0x8c6c70, 0xc8a894, 0xf0dcb8, 0xfff6dc, 0xfff6dc, 0}};
 constexpr uint32_t kShadow = 0x10122a, kRunner = 0xfff8dc;
-constexpr float kTooLoud = 0.95f;
 
 // as the room's (tools/art/bakery.py)
-constexpr uint32_t kInk = 0x10122a, kCoal = 0x3a1c28, kWood = 0x5e2c30, kPlank = 0x8a4234, kEdge = 0xc8743c,
-                   kGleam = 0xffc078, kSteel = 0x7c7890, kWarmed = 0x30375c, kGone = 0x4a5078, kBrass = 0xe4a83c,
-                   kBrassLow = 0xb87830, kRim = 0x5c2c2c;
+constexpr uint32_t kGone = 0x6c7c84, kInk = 0x10122a, kWood = 0x5e2c30, kPlank = 0x8a5c48, kGleam = 0xffc078,
+                   kSteel = 0x8a849c, kShine = 0xe4d4c4, kSlate = 0x4c5c68, kBrass = 0xe4a83c, kRim = 0x3a2c40;
 
-constexpr int kOvenX = 30, kOvenTop = 50, kOvenHalf = 21, kOvenFoot = 96;
+constexpr int kGlassX0 = 67, kGlassX1 = 112, kGlassTop = 50, kGlassFoot = 90;
 
 // The sheet in each of its bakes: the same pixels, the bread's tones other ones.
 const Backdrop& baked(const Backdrop& cast, int bake) {
@@ -118,64 +118,127 @@ void longLoaf(Canvas& cv, const Bench& bench, const Bench::Thing& t, float lampX
 
 }   // namespace
 
-static constexpr float kFireLow = 0.12f, kFireMore = 0.8f;   // of the mouth, with nothing in it and at full scale
+namespace {
+constexpr float kGlowLow = 0.08f, kGlowMore = 0.92f;   // of the glass, with nothing in it and at full scale
+int glowTop(float level) {
+    return kGlassFoot - nearest((float)(kGlassFoot - kGlassTop) * (kGlowLow + kGlowMore * unit(level)));
+}
 
-void fire(Canvas& cv, const Fire& f, float dtMs) {
-    struct Tongue {
-        float tall, wide, tint, light;
-        uint32_t c;
-    };
-    static constexpr Tongue kTongues[] = {{1.0f, 1.0f, 0.45f, 0.0f, 0x8a2c2c},
-                                          {0.72f, 0.82f, 0.9f, 0.0f, 0xd8562c},
-                                          {0.44f, 0.6f, 1.0f, 0.4f, 0xffb04c},
-                                          {0.2f, 0.36f, 1.0f, 0.8f, 0xfff0b0}};
-    const auto toneOf = [&](const Tongue& t) {
-        return !f.c ? t.c
-                    : mix(mix(f.c, 0x1a1020, nearest(t.tint * 255.0f)), 0xfff4e0, nearest(255.0f - t.light * 255.0f));
-    };
-    constexpr float kArch = 0.62f * (float)kOvenHalf;
-    static float ph = 0.0f;
-    if (f.level > 0.0f) ph = fmodf(ph + dtMs * 0.0105f, 2.0f * kPi);
-    const float lv = unit(f.level), mouth = (float)(kOvenFoot - kOvenTop), out = unit(f.out),
-                tall = mouth * (kFireLow + kFireMore * lv) * (1.0f + 0.75f * out);
-    constexpr int kCols = 2 * kOvenHalf - 1;
+// A loaf from its foot up: crust, its light from the left, its shade at the right and low down.
+void loaf(Canvas& cv, int cx, int foot, float half, float tall, const uint32_t tone[3]) {
+    constexpr int kMost = 16;
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
-    int k = 0;
-    for (const Tongue& t : kTongues) {
-        if (++k == 4 && lv < 0.55f) break;
-        for (int i = 0; i < kCols; ++i) {
-            const float dx = (float)(i - kOvenHalf + 1), part = dx / ((float)kOvenHalf * t.wide),
-                        in = dx / (float)kOvenHalf;
-            const float top = out > 0.0f ? 0.0f : (float)kOvenTop + kArch * (1.0f - sqrtf(1.0f - in * in)),
-                        at = (float)kOvenFoot - tall * t.tall * (1.0f - (0.55f + 0.4f * out) * part * part) -
-                (1.3f + 2.2f * out) * sinf((float)i * 0.8f + ph + (float)k * 3.0f) * unit(lv + 0.2f);
-            const bool burns = fabsf(part) < 1.0f && dx * (float)f.side >= 0.0f;
-            lo[i] = (int16_t)(burns ? (int)ceilf(fmaxf(at, top)) * kPx : kOvenFoot * kPx);
-            hi[i] = (int16_t)(kOvenFoot * kPx);
+    for (int layer = 0; layer < 3; ++layer) {
+        for (int i = 0; i < 2 * kMost; ++i) {
+            const float in = ((float)(i - kMost) + 0.5f) / half;
+            const float h = fabsf(in) < 1.0f ? tall * (0.45f + 0.55f * sqrtf(1.0f - in * in)) : 0.0f;
+            const int top = foot - nearest(h), thick = in < -0.5f ? nearest(h * 0.6f) : in < 0.55f ? 2 : 0;
+            int y0 = top, y1 = foot;
+            if (layer == 1) y1 = top + (h > 3.0f ? thick : 0);
+            if (layer == 2) y0 = in > 0.6f ? top + 1 : foot - nearest(h * 0.18f);
+            lo[i] = (int16_t)(y0 * kPx);
+            hi[i] = (int16_t)((h > 0.0f && y1 > y0 ? y1 : y0) * kPx);
             gColumns.pick[i] = 0;
         }
-        cv.columns((kOvenX - kOvenHalf + 1) * kPx, lo, hi, gColumns.pick, kCols, k < 3 ? toneOf(t) : t.c, 0, kPx);
+        cv.columns((cx - kMost) * kPx, lo, hi, gColumns.pick, 2 * kMost, tone[layer], 0, kPx);
     }
-    // the sill lies in its light
-    const uint32_t lit = mix(f.c ? f.c : kTongues[2].c, kPlank, nearest(ceilf(lv * 4.0f) * 48.0f));
-    art(cv, kOvenX - kOvenHalf - 7, kOvenFoot, kOvenX + kOvenHalf + 7, kOvenFoot + 3, lit);
-    art(cv, kOvenX - kOvenHalf - 7, kOvenFoot, kOvenX + kOvenHalf + 7, kOvenFoot + 1, mix(lit, 0xfff4e0, 170));
-    static constexpr uint8_t kEmbers[][2] = {{18, 93}, {25, 94}, {31, 93}, {38, 94}, {44, 93}};
-    if (lv < 0.2f)
-        for (const auto& e : kEmbers) {
-            if ((e[0] - kOvenX) * f.side < 0) continue;
-            art(cv, e[0], e[1], e[0] + 3, e[1] + 2, toneOf(kTongues[1]));
-            art(cv, e[0], e[1], e[0] + 1, e[1] + 1, toneOf(kTongues[2]));
-        }
+}
+
+constexpr int kTin[] = {78, 101}, kTinFoot = 81, kTinHalf = 8;
+
+void tin(Canvas& cv, int cx, float rise, bool lit) {
+    const int done = rise > 0.45f ? 255 : rise > 0.2f ? 170 : 70;   // it takes colour as it rises
+    const uint32_t tone[] = {mix(0xe0964a, 0xf4d8a8, done), lit ? 0xffe8a8u : 0xf0b868u, mix(0xa4582c, 0xf4d8a8, done)};
+    loaf(cv, cx, kTinFoot, (float)kTinHalf, 4.0f + 25.0f * rise, tone);
+    art(cv, cx - kTinHalf, kTinFoot, cx + kTinHalf, kTinFoot + 7, 0x4c3c50);
+    art(cv, cx - kTinHalf - 1, kTinFoot, cx + kTinHalf + 1, kTinFoot + 1, 0x9c8ca0);
+}
+}   // namespace
+
+float toLevel(float db) {
+    static constexpr float kAt[][2] = {{kLeastDb, 0.0f}, {-24.0f, 0.35f}, {-12.0f, 0.6f}, {-6.0f, 0.8f}, {0.0f, 1.0f}};
+    for (int i = 1; i < 5; ++i)
+        if (db < kAt[i][0])
+            return kAt[i - 1][1] +
+                (kAt[i][1] - kAt[i - 1][1]) * unit((db - kAt[i - 1][0]) / (kAt[i][0] - kAt[i - 1][0]));
+    return 1.0f;
+}
+
+namespace {
+struct {
+    float loudest = 0.0f, heldMs = 0.0f, rise = 0.0f;
+    float out = 0.0f, loudMs = 1e6f;   // the burst, and since it was too loud
+    int top = kGlassFoot;   // of the light
+} gOven;
+constexpr float kBurnsMs = 1500.0f;
+}   // namespace
+
+Baking oven(Canvas& cv, const Oven& in, float dtMs) {
+    constexpr float kSinksMs = 2400.0f, kBurstsMs = 110.0f, kGoesMs = 330.0f;
+    auto& s = gOven;
+    const float now = toLevel(in.db);
+    if (now >= s.loudest) s.loudest = now, s.heldMs = 0.0f;
+    else if ((s.heldMs += dtMs) > fminf(fmaxf(in.barMs * 1.07f, 1500.0f), 4000.0f))
+        s.loudest = fmaxf(now, s.loudest - dtMs / kSinksMs);
+    s.rise = fminf(s.loudest, s.rise + dtMs / (s.loudest - s.rise > 0.24f ? 150.0f : 550.0f));
+    s.loudMs = in.db > kTooLoudDb ? 0.0f : fminf(s.loudMs + dtMs, 1e6f);
+    const bool burns = s.loudMs < kBurnsMs;
+    s.out = burns ? fminf(1.0f, s.out + dtMs / kBurstsMs) : fmaxf(0.0f, s.out - dtMs / kGoesMs);
+
+    if (s.out > 0.0f) s.loudest = s.rise = 0.0f;   // fresh dough after it
+
+    const uint32_t deep = in.c ? mix(in.c, kInk, 60) : 0x6a3a28, glow = in.c ? mix(in.c, kInk, 170) : 0xc8602c,
+                   hot = in.c ? mix(in.c, 0xfff4e0, 215) : 0xf09040;
+    if (const int top = glowTop(now); now <= 0.0f || top - s.top > 1 || s.top - top > 1) s.top = top;
+    const int mid = kGlassFoot - (kGlassFoot - s.top) * 2 / 5;
+    art(cv, kGlassX0, kGlassTop, kGlassX1, s.top, deep);
+    art(cv, kGlassX0, s.top, kGlassX1, mid, glow);
+    art(cv, kGlassX0, mid, kGlassX1, kGlassFoot, hot);
+    art(cv, kGlassX0, kGlassFoot - 2, kGlassX1, kGlassFoot, 0x5c2c2c);
+    if (in.side <= 0) tin(cv, kTin[0], s.rise, now > 0.6f);
+    if (in.side >= 0) tin(cv, kTin[1], s.rise, now > 0.6f);
+    return {burns ? 0.0f : s.rise, burns};
+}
+
+void burst(Canvas& cv) {   // the same two loaves, burnt, from the size of their tins to over the oven's front
+    static constexpr uint32_t kBlack[] = {0x33222e, 0x5c3c46, 0x241826};
+    const float out = gOven.out;
+    if (out <= 0.0f) return;
+    const int foot = kTinFoot + nearest(11.0f * out);
+    const float half = (float)kTinHalf + 6.0f * out, tall = 4.0f + 44.0f * out;
+    for (int k = 0; k < 2; ++k) {
+        const int cx = kTin[k] + nearest((k ? 2.0f : -2.0f) * out);
+        loaf(cv, cx, foot, half, tall, kBlack);
+        art(cv, cx - nearest(half), foot, cx + nearest(half), foot + 2, 0xe0502c);
+        for (int cut = 0; cut < 3; ++cut)
+            for (int i = 0; i < nearest(9.0f * out); ++i) {
+                const int x = cx - 5 + i, y = foot - nearest((10.0f + 11.0f * (float)cut) * out) - i / 2;
+                art(cv, x, y, x + 1, y + 1, 0xe0502c);
+            }
+    }
 }
 
 static void figure(Canvas& cv, const Backdrop& cast, const Figure& f, Pose pose, int y) {
-    const bool turns = pose == Turns;
-    cv.figure((turns ? kTurnsX : kBodyX) * kPx, y * kPx, turns ? kTurnsWide : f.w, f.h, cast, f.x + pose * kEach, f.y,
-              0, 0);
+    cv.figure(kBodyX * kPx, y * kPx, f.w + (pose == Turns ? kReaches : 0), f.h, cast,
+              f.x + pose * kEach + (pose > Turns ? kReaches : 0), f.y, 0, 0);
 }
-void baker(Canvas& cv, const Backdrop& cast, Pose pose) { figure(cv, cast, kBody, pose, kBodyY); }
-void hands(Canvas& cv, const Backdrop& cast, Pose pose) { figure(cv, cast, kHands, pose, kHandsY); }
+static int gArm = 0;   // pictures on its way to the dial
+void baker(Canvas& cv, const Backdrop& cast, Pose pose) {
+    constexpr int kThere = 3;
+    if (pose == Turns) gArm = gArm < kThere ? gArm + 1 : kThere;
+    else if (gArm > 0) --gArm;
+    if (gArm > 0 && gArm < kThere)
+        cv.figure(kBodyX * kPx, kBodyY * kPx, kHalfway.w, kHalfway.h, cast, kHalfway.x, kHalfway.y, 0, 0);
+    else figure(cv, cast, kBody, pose, kBodyY);
+}
+void hands(Canvas& cv, const Backdrop& cast, Pose pose) { figure(cv, cast, kHands, gArm ? Turns : pose, kHandsY); }
+
+void fern(Canvas& cv, const Backdrop& cast, float rise) {
+    static int up = 0;   // each step has a margin, so she doesn't dither
+    const float at = rise * 3.0f;
+    if (at > (float)up + 1.1f || at < (float)up - 0.1f) up = at >= 2.0f ? 2 : (int)at;
+    cv.figure(kFernX * kPx, kFernY * kPx, kFern.w, kFernTall, cast, kFern.x + up * kFernEach, kFern.y, 0, 0);
+}
 
 void bread(Canvas& cv, const Backdrop& cast, const Bench& bench, float stepMs, int lit, float lampX) {
     for (int band = 0; band < Bench::kBands; ++band)
@@ -213,15 +276,14 @@ void shelf(Canvas& cv, const Shelf& on, int from, int n, uint32_t lane, int soun
     constexpr float kStep = (float)(kWide - 3) / (float)Shelf::kSteps;
     static constexpr uint8_t kSize[Bench::kBands][2] = {{6, 6}, {4, 4}, {3, 2}};
     art(cv, kLeft - 4, kY, kRight + 3, kY + 3, kPlank);
-    art(cv, kLeft - 4, kY, kRight + 3, kY + 1, kEdge);
+    art(cv, kLeft - 4, kY, kRight + 3, kY + 1, kGleam);
     art(cv, kLeft + 14, kY + 3, kLeft + 17, kY + 8, kWood);
     art(cv, kRight - 18, kY + 3, kRight - 15, kY + 8, kWood);
     for (int i = 0; i < Shelf::kPlaces; ++i) {
         const int x = kLeft + kWide * i, right = x + kWide - 1;
         const bool counts = i >= from && i < from + n;
         const int y = kY + (counts ? kDrop : 0);
-        if (counts) {   // its tray hangs lower, by the light of the oven
-            art(cv, x, kY - 12, right, y, kWarmed);
+        if (counts) {   // its tray hangs lower
             art(cv, x, y, right, y + 3, lane);
             art(cv, x, y, right, y + 1, mix(lane, 0xffffff, 190));
         }
@@ -245,58 +307,51 @@ void shelf(Canvas& cv, const Shelf& on, int from, int n, uint32_t lane, int soun
 }
 
 void threshold(Canvas& cv, float level) {
-    const int y = kOvenFoot - nearest((float)(kOvenFoot - kOvenTop) * (kFireLow + kFireMore * unit(level)));
-    constexpr int kX0 = kOvenX - kOvenHalf, kX1 = kOvenX + kOvenHalf;
-    art(cv, kX0 - 3, y, kX1 + 3, y + 1, 0xa8a4c0);
-    art(cv, kX0 - 3, y + 1, kX1 + 3, y + 2, kInk);
-    art(cv, kX0 - 5, y - 2, kX0 - 2, y + 4, kSteel);
-    art(cv, kX1 + 2, y - 2, kX1 + 5, y + 4, kSteel);
+    const int y = glowTop(level);
+    art(cv, kGlassX0 - 1, y, kGlassX1 + 1, y + 1, 0xfff4d0);
+    art(cv, kGlassX0 - 1, y + 1, kGlassX1 + 1, y + 2, kRim);
+    art(cv, kGlassX0 - 4, y - 1, kGlassX0 - 1, y + 3, kShine);
+    art(cv, kGlassX1 + 1, y - 1, kGlassX1 + 4, y + 3, kShine);
 }
 
 void gasTap(Canvas& cv, float open) {
-    constexpr int kX = 52, kY = 80;
-    art(cv, kX - 7, kY, kX, kY + 2, kSteel);
-    art(cv, kX, kY, kX + 2, kY + 21, kSteel);
-    disc(cv, kX, kY, 5.6f, kRim);
-    disc(cv, kX, kY, 4.8f, kBrass);
-    disc(cv, kX, kY, 2.8f, kCoal);
+    constexpr int kX = 60, kY = 62;
+    disc(cv, kX, kY, 6.2f, kRim);
+    disc(cv, kX, kY, 5.2f, kBrass);
     const float t = 4.6f * unit(open) - 2.3f, dx = sinf(t), dy = -cosf(t);
     for (int i = 0; i < 11; ++i) {
         const int x = kX + nearest((float)i * 0.5f * dx), y = kY + nearest((float)i * 0.5f * dy);
-        art(cv, x, y, x + 1, y + 2, 0xfff0c0);
+        art(cv, x, y, x + 1, y + 2, kRim);
     }
 }
 
 void hatch(Canvas& cv, bool open) {
-    constexpr int kX = 122, kY = 40;
-    art(cv, kX - 2, kY - 2, kX + 14, kY + 25, kPlank);
+    constexpr int kX = 125, kY = 40;
+    art(cv, kX - 2, kY - 2, kX + 14, kY + 25, kSlate);
     if (open) {
         art(cv, kX, kY, kX + 12, kY + 24, 0xffb868);
         art(cv, kX, kY, kX + 12, kY + 4, 0xe08848);
-        art(cv, kX + 13, kY - 1, kX + 17, kY + 26, kEdge);
+        art(cv, kX + 13, kY - 1, kX + 17, kY + 26, kPlank);
         art(cv, kX + 13, kY - 1, kX + 14, kY + 26, kGleam);
         return;
     }
-    art(cv, kX, kY, kX + 12, kY + 24, kWood);
-    art(cv, kX + 2, kY + 2, kX + 10, kY + 10, kCoal);
-    art(cv, kX + 2, kY + 13, kX + 10, kY + 22, kCoal);
+    art(cv, kX, kY, kX + 12, kY + 24, kPlank);
+    art(cv, kX + 2, kY + 2, kX + 10, kY + 10, kWood);
+    art(cv, kX + 2, kY + 13, kX + 10, kY + 22, kWood);
     art(cv, kX + 9, kY + 11, kX + 11, kY + 13, kGleam);
 }
 
 void timer(Canvas& cv, int quarters) {
-    constexpr int kX = 299, kY = 55, kFace = 5;
-    disc(cv, kX, kY, 9.6f, kRim);
-    disc(cv, kX, kY, 8.8f, kBrassLow);
-    disc(cv, kX, kY, 7.6f, kBrass);
-    disc(cv, kX, kY, 6.2f, 0xf0e0c0);
-    art(cv, kX - 2, kY - 13, kX + 3, kY - 9, kBrassLow);
+    constexpr int kX = 107, kY = 43, kFace = 3;
+    disc(cv, kX, kY, 5.2f, kRim);
+    disc(cv, kX, kY, 4.2f, kShine);
     for (int q = 0; q < quarters; ++q)   // from the top round to the right
         for (int i = 0; i <= kFace; ++i) {
-            const int far = (int)sqrtf(29.0f - (float)(i * i)), y = q == 0 || q == 3 ? kY - i : kY + i;
-            if (q < 2) art(cv, kX, y, kX + far + 1, y + 1, kBrassLow);
-            else art(cv, kX - far, y, kX + 1, y + 1, kBrassLow);
+            const int far = (int)sqrtf(12.0f - (float)(i * i)), y = q == 0 || q == 3 ? kY - i : kY + i;
+            if (q < 2) art(cv, kX, y, kX + far + 1, y + 1, 0xc84040);
+            else art(cv, kX - far, y, kX + 1, y + 1, 0xc84040);
         }
-    art(cv, kX, kY - 5, kX + 1, kY + 1, 0x241430);
+    art(cv, kX, kY - 3, kX + 1, kY + 1, kRim);
 }
 
 void cloth(Canvas& cv, uint32_t lane, const uint32_t lanes[Bench::kBands], float three) {

@@ -84,7 +84,7 @@ void Bench::look(const audio::Strip* s, uint32_t ms, float stepMs, bool playing,
     for (int i = 0; i < n_; ++i) newest[thing_[i].band] = i;
     for (int i = 0; i < n_; ++i) {
         Thing& t = thing_[i];
-        const float over = newest[t.band] == i ? 0.0f : t.passed - (float)kPlaces;
+        const float over = newest[t.band] == i ? -1.0f : t.passed - (float)kPlaces;
         if (over >= -0.4f && over >= t.lasts - 1.0f) continue;
         t.eaten = fmaxf(over, 0.0f);
         most[thing_[i].band] = fmaxf(most[thing_[i].band], thing_[i].loud);

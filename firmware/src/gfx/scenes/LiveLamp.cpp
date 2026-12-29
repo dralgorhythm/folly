@@ -14,7 +14,7 @@ namespace lv = engines::live;
 
 constexpr int kRailY = 30, kRailX = 110, kLevel = 55, kLights = 4;   // the lamp's foot at TUNE 0
 constexpr float kLean = 0.34f, kOpens = 0.17f;   // art px a row
-constexpr uint32_t kRail = 0x8a4234, kDark = 0x10122a, kWarm = 0xfff0d0, kBulb = 0xfff4c8, kCold = 0x7c7890;
+constexpr uint32_t kRail = 0x6a5460, kDark = 0x10122a, kWarm = 0xfff0d0, kBulb = 0xfff4c8, kCold = 0x7c7890;
 
 struct State {
     uint32_t hit = 0, was = 0;
@@ -39,7 +39,7 @@ float lightAt(const int16_t* v, float ms, float gateMs) {
 struct Lamp {
     float x, foot, lean;   // where its light falls, its own height, 0..1
     int to;   // the row its light falls on
-    int hangs() const { return nearest(x + lean * kLean * ((float)to - foot)); }
+    int hangs() const { return nearest(fminf(x + lean * kLean * ((float)to - foot), 311.0f)); }   // on the page
 };
 
 // Two flat steps, the inner one paler.
@@ -150,20 +150,25 @@ void lampAndBread(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     s.lean += ((back ? 1.0f : 0.0f) - s.lean) * pace;
     s.high += ((float)v[lv::TUNE] * (12.0f / 240.0f) - s.high) * pace;
     // it swings over to another sound, and is exact while it follows one
-    const float to = placeX(at);
+    const float to = fminf(placeX(at), placeX(15.2f));
     if (!open && s.when >= 0 && (struck || when != s.when || when >= lv::HIT1) &&
         fabsf(to + s.off - s.x) > (float)kApart)
         s.off = s.x - to;
-    s.off *= expf(-dt * (1.0f / 40.0f));
+    s.off *= expf(-dt * (1.0f / 22.0f));
+    if (fabsf(s.off) > 4.0f) on = 0.0f;   // dark on its way
     s.when = when;
     s.x = to + s.off;
     const Lamp lamp{s.x, (float)kLevel - s.high, s.lean, kRow[thing < 0 ? 0 : b[thing].band] - 1};
 
-    fire(cv, {b.level()}, dt);
+    const Baking bakes = oven(cv, {peakDb(b.level()), h.stepMs * 16.0f}, dt);
+    timer(cv, 0);
+    burst(cv);
+    gasTap(cv, 0.0f);
     art(cv, kRailX, kRailY, kWaveCols, kRailY + 1, kRail);
     art(cv, kRailX, kRailY + 1, kWaveCols, kRailY + 2, kDark);
     const uint32_t run = in.moves.runMs % 3300;
-    const Pose pose = in.moves.running && run < 130                                     ? Blinks
+    const Pose pose = bakes.burns                                                       ? Starts
+        : in.moves.running && run < 130                                                 ? Blinks
         : in.moves.slow.ms > 200 && in.moves.slow.ms < 1500 && in.moves.slow.n % 3 == 1 ? Looks
                                                                                         : Rests;
     if (in.cast) baker(cv, *in.cast, pose);
@@ -171,6 +176,7 @@ void lampAndBread(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     if (in.cast) {
         bread(cv, *in.cast, b, h.stepMs, on > 0.3f ? thing : -1, lamp.x);
         hands(cv, *in.cast, pose);
+        fern(cv, *in.cast, bakes.rise);
     }
     shade(cv, lamp, lane, on > 0.0f);
 
