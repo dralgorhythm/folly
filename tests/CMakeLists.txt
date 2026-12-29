@@ -765,6 +765,11 @@ add_test(NAME audio COMMAND audio_test)
 # Folly beside another machine on a MIDI cable, heard by the bytes: clock out and in, songs, tempos, STOP and CONTINUE, held notes
 get_target_property(_gear_srcs audio_test SOURCES)
 list(REMOVE_ITEM _gear_srcs app/test_audio.cpp)
+# The last seconds heard (audio/Strip.h)
+add_executable(strip_test audio/test_strip.cpp ../firmware/src/audio/Strip.cpp)
+target_include_directories(strip_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(strip_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME strip COMMAND strip_test)
 # SLIDE through the whole instrument, on every engine; with an argument, a line for each preset
 add_executable(slide_test audio/test_slide.cpp ${_gear_srcs})
 target_include_directories(slide_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
