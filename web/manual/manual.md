@@ -527,6 +527,13 @@ A string that is kept sounding, and two pipes that are blown: `HAND` picks `BOW`
 Up to eight tiny pieces of one sample sound at once. Start with a long `SIZE` and a high `DENSITY` for a pad, or turn both down for a stutter.
 {{engine:GRAIN}}
 
+### LIVE
+Plays what comes in, as it comes in. Plug something into LINE IN and put a lane on `OPEN`: you hear it at once, through the lane's colour and effects. On `CHOPPED` you hear it only on the lane's steps, so a held chord becomes a rhythm.
+
+Turn {{knob:LIVE/WHEN}} for what came in a moment ago: a beat, a bar, or the last sound you played. Lock it to a step, and that step answers you. To play one of your own lanes in place of LINE IN, turn {{knob:REC/HEARS}} on the recorder to that lane.
+{{engine:LIVE}}
+{{key:STOP}} pressed while nothing plays shuts an open lane until you press {{key:PLAY}}. So does {{key:MUTE}} held with its lane key.
+
 ## prism | PRISM
 
 {{shot:prism_osc|What you hear, drawn as it is.}}
@@ -573,7 +580,13 @@ A take you keep goes to the card, in `Sample/REC`, and the lane becomes a loop, 
 
 With the song stopped, or {{knob:REC/BARS}} on `FREE`, {{key:REC}} waits for the first sound instead, and {{key:REC}} again stops the take. Keep it and it is the lane's sample; the steps stay.
 
-**Record Folly itself**: turn {{knob:REC/HEARS}} to `FOLLY`. For one lane only, first hold {{key:MUTE}} and its lane key until you hear it alone, then open the recorder. Keep a take with a set number of `BARS`, and the lanes you hear in it are muted.
+**Keep what you just played**: Folly listens from the moment you open the recorder. {{key:PRINT}} takes the last bars you played, without {{key:REC}}. {{knob:REC/BARS}} says how many of them count, and {{key:FACE BACK}} and {{key:FACE ON}} pick which. Then keep or drop it like any take.
+
+**Three lanes from one take**: tap a beat, take it in bars, and turn {{knob:REC/MAKES}} to `3 LANES`. The low, middle and high sounds go to a lane each, with your rhythm as their steps. The page names the lanes before you press {{key:OK}}.
+
+**Record one lane**: turn {{knob:REC/HEARS}} to that lane. Keep the take and the lane is muted.
+
+**Record Folly itself**: turn {{knob:REC/HEARS}} to `FOLLY`. It is for that one take. Keep a take with a set number of `BARS`, and the lanes you hear in it are muted.
 
 {{key:REC}} without {{key:SHIFT}} records your playing: {{ref:step}}.
 

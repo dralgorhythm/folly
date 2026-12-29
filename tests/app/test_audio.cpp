@@ -1313,7 +1313,7 @@ static void testTrial(SampleLib* lib) {
             if (presetEngine(presetIdAt(k)) == unit) id = presetIdAt(k);
         if (id < 0 || !presetLoad(id)) continue;
         ++rows;
-        if (unit != core::unit::Prism) pick = id;
+        if (unit != core::unit::Prism && unit != core::unit::Live) pick = id;
         const std::string name = engineName(unit);
         InstRig t(lib), l(lib), p(lib);
         for (InstRig* r : {&t, &l, &p}) rig(*r, 20);
@@ -1457,6 +1457,7 @@ static void testInstrument(SampleLib* lib) {
     }
     for (int e = 0; e < engines::count(); ++e) {
         const engines::EngineDesc* d = engines::at(e);
+        if (d->flags & engines::kReadsStrip) continue;   // it plays what comes in: tests/audio/test_live.cpp
         InstRig r(lib);
         auto a = laneEd(*r.pj, 0, 0);
         a.mute = 0;

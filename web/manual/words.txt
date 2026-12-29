@@ -466,10 +466,10 @@ PLACE: The whole shore, or one of its four places.
 FIND: Which find you look at, with its hint and its page.
 
 [REC]
-HEARS: What a take is of: LINE IN, or FOLLY, all that it plays.
+HEARS: What Folly listens to: LINE IN, or one of your lanes. FOLLY, all that it plays, is for one take.
 GAIN: How much to turn the input up.
-CAPTURE: MANUAL starts when you say. AUTO waits for sound.
-THRESHOLD: How loud before AUTO starts.
+MAKES: ONE LANE, or 3 LANES: the low, middle and high sounds of the take on a lane each.
+THRESHOLD: How loud before a take starts by itself. BY HAND: it starts when you say.
 INPUT: Left, right or both.
 MONITOR: How loud you hear the input.
 AUTO STOP: Ends the take after this much silence.
@@ -749,6 +749,16 @@ DECAY: How fast it falls after that.
 SUSTAIN: How loud it holds. At 0 each note is one short stroke.
 RELEASE: How long it takes to fade once you let go.
 
+[LIVE]
+PLAYS: ON STEPS plays at this lane's hits. ALWAYS stays open.
+WHEN: What you hear: the sound as it comes in, from some time ago, or one of the last sounds that came in.
+REVERSE: Plays it backwards.
+TUNE: The pitch, without a change of speed.
+ATTACK: How slowly it starts.
+DECAY: How fast it falls after that.
+SUSTAIN: How loud it holds.
+RELEASE: How long it takes to fade once the note ends.
+
 [engines]
 DRUM: Two layers of tone or noise. Kicks, snares, claps and toms.
 METAL: A cluster of clashing tones. Hats, cymbals, cowbells and bells.
@@ -759,6 +769,7 @@ PRISM: The big synth, with many oscillators. Basses, leads, pads and keys.
 BOW: Something bowed or blown, for as long as you hold it. Fiddles, reeds and flutes.
 GRAIN: A cloud made of tiny pieces of a sample. Stutters, haze and pads.
 SAMPLER: Plays a sample from the card, whole, looped or in slices.
+LIVE: Plays what comes in: now, a beat ago, or backwards.
 
 [worlds]
 Fireflies: Blinking lights over a pond, each at its own pace. Pull them together and they blink as one; let go and they drift apart.

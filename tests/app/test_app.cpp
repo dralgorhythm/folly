@@ -7129,20 +7129,20 @@ static void testRecord() {
     }
     ok(r.label(0) == "HEARS" && r.label(3) == "THRESHOLD" && r.label(6) == "AUTO STOP" && r.label(7) == "BARS",
        "with its knobs");
-    r.turn(0, 1);
-    ok(r.sv.recLast.source == 1 && r.val(0) == "FOLLY", "HEARS reaches the recorder: what Folly plays");
-    r.turn(0, -1);
+    r.turn(0, 200);
+    ok(r.sv.recAsked.source == 1 && r.val(0) == "FOLLY", "HEARS reaches the recorder: what Folly plays");
+    r.turn(0, -200);
     r.turn(1, 4);
-    ok(r.sv.recLast.gain == 4 && r.val(1) == "+6.0 dB", "GAIN in 1.5 dB steps");
-    ok(r.ui->recSettings().autoCapture == 1 && r.val(2) == "AUTO",
-       "CAPTURE starts on AUTO, so a take begins with its sound");
+    ok(r.sv.recAsked.gain == 4 && r.val(1) == "+6.0 dB", "GAIN in 1.5 dB steps");
+    ok(r.ui->recSettings().autoCapture == 1 && r.val(3) == "-30 dB",
+       "THRESHOLD starts at a level, so a take begins with its sound");
     r.turn(3, -6);
     ok(r.ui->recSettings().thresholdDb == -36, "THRESHOLD in dB");
     r.turn(3, -100);
-    ok(r.ui->recSettings().thresholdDb == -60, "down to -60");
-    r.turn(3, 24);
+    ok(!r.ui->recSettings().autoCapture && r.val(3) == "BY HAND", "and BY HAND under the lowest");
+    r.turn(3, 25);
     r.key(Key::Rec);
-    ok(r.sv.recNow.state == REC_ARMED && r.sv.recLast.autoCapture == 1 && r.sv.recLast.thresholdDb == -36,
+    ok(r.sv.recNow.state == REC_ARMED && r.sv.recAsked.autoCapture == 1 && r.sv.recAsked.thresholdDb == -36,
        "REC arms it with the threshold");
     r.key(Key::Rec);
     ok(r.sv.recNow.state == REC_IDLE, "REC again gives up the wait");
@@ -7190,9 +7190,9 @@ static void testRecord() {
     r.tap(7);
     r.shiftKey(Key::Rec);
     r.sv.recKeeps = 1;
-    r.ui->turn(2, -1);
+    r.ui->turn(3, -100);
     r.key(Key::Rec);
-    ok(r.sv.recNow.state == REC_TAKING, "CAPTURE MANUAL starts at once");
+    ok(r.sv.recNow.state == REC_TAKING, "BY HAND it starts at once");
     r.key(Key::Rec);
     r.key(Key::Clear);
     ok(r.sv.recDrops == 1 && r.sv.recNow.state == REC_IDLE, "- drops a take");
@@ -7870,14 +7870,14 @@ static void testRecordFixes() {
         r.key(Key::Rec);
         ok(r.sv.recNow.state == REC_IDLE, "REC does not start");
         ok(has(r.toast(), "SAMPLE LIST FULL"), "and says why");
-        r.ui->turn(2, 1);
+        r.ui->turn(3, -100);
         r.key(Key::Rec);
-        ok(r.sv.recNow.state == REC_IDLE && has(r.toast(), "SAMPLE LIST FULL"), "nor does it arm");
+        ok(r.sv.recNow.state == REC_IDLE && has(r.toast(), "SAMPLE LIST FULL"), "nor BY HAND");
         r.home();
         ok(r.sv.recKeeps == 0 && r.lane(7).sample() == was, "nothing was kept, nothing changed");
         r.lib->count = kMaxSamples - 1;
         r.shiftKey(Key::Rec);
-        r.ui->turn(2, -1);
+        r.ui->turn(3, -100);
         r.key(Key::Rec);
         ok(r.sv.recNow.state == REC_TAKING, "one place left: a take can be made");
     }
@@ -7890,12 +7890,11 @@ static void testRecordFixes() {
         const Ground before = r.pj->grounds[r.tp.pat];
         const Sound sb = r.pj->sounds[7];
         const std::string toastBefore = r.toast();
-        r.key(Key::Add);
         r.key(Key::Mute);
         ok(memcmp(&before, &r.pj->grounds[r.tp.pat], sizeof(Ground)) == 0 &&
                memcmp(&sb, &r.pj->sounds[7], sizeof(Sound)) == 0,
            "the lane is as it was");
-        ok(r.toast() == toastBefore, "and nothing is said: the keys are not there");
+        ok(r.toast() == toastBefore, "and nothing is said: the key is not there");
         r.home();
         r.key(Key::Mute);
         ok(r.lane(7).mute != sb.mute, "off the REC screen MUTE works");
@@ -7922,7 +7921,7 @@ static void testRecordFixes() {
     }
 }
 
-static constexpr int kTypes = 8;   // enough clicks to be at the end from anywhere
+static constexpr int kTypes = 9;   // enough clicks to be at the end from anywhere
 
 // Every engine, on a start that suits the lane, and the way back
 static void testTypes() {
@@ -7972,7 +7971,8 @@ static void testTypes() {
         for (int k = 0; k < presetEngineCount(); ++k)
             for (int role = 0; role < kRoleCount; ++role) {
                 int16_t v[cap::kSoundParams], trim = 0, loud = 0;
-                ok(engineStart(presetEngineAt(k), (uint8_t)role, v, trim, loud) && trim < 60 && loud > 0,
+                ok(engineStart(presetEngineAt(k), (uint8_t)role, v, trim, loud) && trim < 60 &&
+                       (loud > 0 || presetEngineAt(k) == core::unit::Live),
                    (std::string("a start for ") + engineName(presetEngineAt(k))).c_str());
                 const UnitId e = presetEngineAt(k);
                 ok(e != core::unit::Fm || v[engines::fm::CHORD] == engines::fm::kOff,
@@ -8024,7 +8024,7 @@ static void testTypes() {
         pass(r, 2000);
         r.farTurn(3, -1);
         pass(r, 2000);
-        ok(r.pj->sounds[kLane].engine == core::unit::Grain, "one back");
+        ok(r.pj->sounds[kLane].engine == presetEngineAt(kTypes - 2), "one back");
         r.key(Key::SongK);
         pass(r, 1000);
         ok(same(before, *r.pj), "one UNDO takes the whole choice back: " + r.toast());
@@ -12920,6 +12920,7 @@ static void testListenMarks() {
                     }
                 }
             }
+            if (d.id == core::unit::Live) want *= 2;   // its one page is on both keys
             ok(marks == want, at + ": " + std::to_string(marks) + " knobs marked of " + std::to_string(want));
         }
     }

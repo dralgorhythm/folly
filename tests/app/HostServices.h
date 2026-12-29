@@ -143,22 +143,35 @@ class HostServices : public app::Services {
         sliceAuditions.push_back(k);
     }
     bool recOn = false, recListening = false, recRoom = true;
-    app::RecSettings recLast;
+    app::RecSettings recAsked;
     app::RecStatus recNow;
     int recNext = 3, recDrops = 0, recKeeps = 0;
     bool recAvailable() override { return recOn; }
     void recListen(const app::RecSettings& s, bool on) override {
-        recLast = s;
+        recAsked = s;
         recListening = on;
     }
     bool recStart(const app::RecSettings& s) override {
         if (!recRoom) return false;
-        recLast = s;
+        recAsked = s;
         recNow.state = s.autoCapture || s.need ? app::REC_ARMED : app::REC_TAKING;
         recNow.bars = s.need ? app::kRecBars[s.bars] : 0;
         recNow.frames = 0;
         recNow.capacity = 441000;
         return true;
+    }
+    int recPast = 0;   // bars LINE IN heard before
+    bool recHasLast(const app::RecSettings&) override { return recPast > 0; }
+    bool recLast(const app::RecSettings& s) override {
+        const int asked = app::kRecBars[s.bars], n = asked && asked < recPast ? asked : recPast;
+        recNow.state = app::REC_DONE;
+        recNow.took = (uint8_t)recPast;
+        recWindow(recPast - n, n);
+        return true;
+    }
+    void recWindow(int from, int bars) override {
+        recNow.from = (uint8_t)from;
+        recNow.bars = (uint8_t)bars;
     }
     void recStop() override { recNow.state = recNow.state == app::REC_ARMED ? app::REC_IDLE : app::REC_DONE; }
     void recStatus(app::RecStatus& o) override { o = recNow; }

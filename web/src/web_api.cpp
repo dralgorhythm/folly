@@ -395,7 +395,7 @@ struct WebServices : HostServices {
         recorder.setMonitor(on ? s.monitor / 127.0f : 0.0f);
         recorder.setListening(on);
         lineIn.want(audio::LineIn::Page, on && s.source == REC_LINE);
-        if (on && s.source != REC_FOLLY && engines::find(core::unit::Live)) recHears = true, recChannel = s.channel;
+        if (on && s.source != REC_FOLLY) recHears = true, recChannel = s.channel;
         lineGain = powf(10.0f, s.gain * 1.5f / 20.0f);
     }
     bool recStart(const RecSettings& s) override {
