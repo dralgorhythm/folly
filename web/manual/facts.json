@@ -385,6 +385,10 @@
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Market Day", "line": "Everybody came, and nobody brought a watch.", "plain": "Fireflies, Sandpile, Tombola and Aftershock at once. 104 BPM."}
 ],
 "errors": {
+  "StopShutsLive": "■ AGAIN SHUTS LIVE",
+  "RecAgainDrops": " AGAIN DROPS TAKE",
+  "DotAgainDrops": "● AGAIN DROPS TAKE",
+  "ClearAgainDrops": "○ AGAIN DROPS TAKE",
   "SamplesIgnored": "SAMPLES ON THE CARD LEFT OUT: #",
   "FoldersIgnored": "SAMPLE FOLDERS NOT READ: #",
   "FoldersInMore": "SAMPLE FOLDERS SHARING MORE: #",

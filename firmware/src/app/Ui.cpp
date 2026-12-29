@@ -545,7 +545,7 @@ void Ui::benchNow(gfx::LiveIn& live, const TransportView& tp) const {
         const int s = (bar + i) % len;
         const bool on = playsByItself(l)
             ? s * LaneTrack::kPlaces / len < LaneTrack::kPlaces && track.at[s * LaneTrack::kPlaces / len] != 0
-            : stepOn(stepAt(pattern(), ps.sel, s));
+            : stepPlays(pattern(), ps.sel, s, false);
         live.steps |= (uint16_t)(on << i);
     }
 }
@@ -781,6 +781,7 @@ void Ui::turn(int enc, int detents) {
     shiftUse();
     endPeek();
     turnEnc_ = (int8_t)enc;
+    recSess_.forget();
     turnWay_ = {detents < 0 ? -1 : 1, gfx::tiltOf(clock_.nowMs() - turnAt_, turnWay_)};
     turnAt_ = clock_.nowMs();
     // the knob belongs to the shown engine, which must come in first
@@ -1938,6 +1939,7 @@ void Ui::pressKey(Key k) {
                 recLatched_ = false;
                 say(Toast::RecOff);
             }
+            if (tp_.playing && tp_.staysOpen) say(Toast::StopShutsLive);
             stop();
             tp_.shownStep = -1;
             dirty();

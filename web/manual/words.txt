@@ -867,6 +867,10 @@ SPRING: The twang of an old amp.
 CLOUD: A wash with an octave shimmering above it.
 
 [messages]
+StopShutsLive:
+RecAgainDrops:
+DotAgainDrops:
+ClearAgainDrops:
 DotKeeps: A phrase or another lane plays this one. {{key:PRINT}} turns what you hear into steps you can change.
 BarsChordSets: Change it on {{key:HARMONY}}, or turn {{knob:NOTES/PITCH}} and the lane goes its own way.
 EightAreSteps: {{key:FACE BACK}} and {{key:FACE ON}} go eight steps back and on.
