@@ -5,7 +5,7 @@
 #define HEAP_SEAL_COUNTS   // the board has no memory to give after start-up
 #include "ScreenStates.h"
 #include "ToRow.h"
-#include "app/Slicer.h"
+#include "app/MidiExport.h"
 #include "app/Toasts.h"
 #include "app/Deck.h"
 
@@ -627,7 +627,7 @@ void aLoadAndThePlug() {
 
 int main() {
     projectFileInit();   // as main() does at start-up
-    slicerInit();
+    midiExportInit();
     playTheManual();
     playTheSite();
     undoAndSave();

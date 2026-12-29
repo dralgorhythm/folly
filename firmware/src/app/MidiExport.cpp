@@ -55,6 +55,7 @@ struct Event {
     uint8_t lane, status, note, vel;
 };
 constexpr int kEvents = 2 * kMidiMostNotes;   // 384 KB, taken once
+static_assert(sizeof(Event) * kEvents == kMidiExportRoom);
 Event* gEvents = nullptr;
 void* gSequencer = nullptr;
 void* gTransport = nullptr;
@@ -207,6 +208,11 @@ bool laneEvents(const Project& pj, const Collector& c, int lane, uint32_t end, B
 }
 
 }   // namespace
+
+void* midiExportRoom() {
+    midiExportInit();
+    return gEvents;
+}
 
 bool midiTooManyNotes() { return gTooMany; }
 

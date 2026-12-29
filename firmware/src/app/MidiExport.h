@@ -17,6 +17,9 @@ constexpr int kMidiMostNotes = 24000;
 bool writeSongMidi(Project& work, int song, const SampleLib* lib, ByteSink& out);
 bool midiTooManyNotes();   // the last writeSongMidi failed on kMidiMostNotes
 void midiExportInit();   // call at start-up: it can't get its memory later
+// The export's list of notes, lent to another job of the main loop (app/Slicer.cpp) until that returns.
+constexpr size_t kMidiExportRoom = 2 * 8 * kMidiMostNotes;
+void* midiExportRoom();
 
 }   // namespace app
 
