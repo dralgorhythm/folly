@@ -49,7 +49,9 @@ Releases go by milestone, never by date. Each has a GitHub milestone with a goal
 2. **It builds**, for about half an hour, with every check, and then waits. The run's page shows the notes and the files' checksums, and holds the files.
 3. **Try those very files.** Download them from the run's page, install the zip on a card by its own `INSTALL.txt`, and run the board for an hour. `NEMDIAG.TXT` (an empty file of
    that name at the card's root, then STOP) says which `commit` runs. The run waits up to 30 days; a fault found here means
-   rejecting it and starting a new one. Merge no change to a workflow while it waits: GitHub would then refuse the tag.
+   rejecting it and starting a new one. 
+   **It waits, and `main` moves on.** Only a change to a workflow on `main` matters: GitHub then refuses to let the run make the tag. The way out: the owner makes the tag by hand on the
+   run's commit (`git push origin COMMIT:refs/tags/v1.0.1`) and approves, or runs the failed job again. Not tried yet. A tag on any other commit stops the run.
 4. **The owner approves**, on the run's page or in GitHub's phone app (Review deployments). That is the go: the workflow tags the commit (`v1.0.1`), makes the release with
    `folly-VERSION-install.zip` and `folly-source.zip`, downloads both again to compare them, and publishes the website from the tag.
 5. If a job fails after the yes, "Re-run failed jobs" goes on from there, never "Re-run all jobs". For the website, running "publish the site" with the tag does the same.
@@ -74,5 +76,6 @@ again from `folly-source.zip`: the same bytes, which proves that the source is c
 
 ## The website alone
 
-The workflow "publish the site" (`.github/workflows/site.yml`) puts `main` online at any time, with nothing filled in. Until the version in `docs/VERSION.txt` has a release with its install
-zip, the site says so and offers no download. An earlier site comes back by running it with its tag.
+The site shows what the download holds. So the workflow "publish the site" (`.github/workflows/site.yml`), with nothing filled in, builds the newest release's tag. To mend the live site between
+releases, put the mend on `main`, pick it onto a branch from that tag, and run the workflow with the branch. An earlier site comes back by running it with its tag. `main` goes online only when
+it is typed: it may hold things that no release has yet. While the version in the commit's `docs/VERSION.txt` has no release, its site says so and offers no download.

@@ -45,6 +45,8 @@ jobs:
           [[ $version =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "::error::docs/VERSION.txt says '$version'"; exit 1; }
           latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)   # (the site and "Latest" go to what is published last)
           [ "v$version" != "$latest" ] && [ "$(printf '%s\n' "v$version" "$latest" | sort -V | tail -1)" = "v$version" ] || stop "$version is not above $latest, which is out: change docs/VERSION.txt"
+          tagged=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$version" --jq ".[] | select(.ref == \"refs/tags/v$version\") | .object.sha")
+          [ -z "$tagged" ] || [ "$tagged" = "$commit" ] || stop "the tag v$version is on another commit, ${tagged:0:9}"
           # its own CI holds what make_release.sh does not: the stack, the start-up, the dearest songs' cost
           green=$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit/check-runs?check_name=gate&filter=latest" --jq '[.check_runs[].conclusion] | length > 0 and all(. == "success")')
           [ "$green" = true ] || stop "CI is not green on ${commit:0:9}: wait for it, or run the workflow CI on that branch"
@@ -117,10 +119,13 @@ jobs:
           releases=repos/$GH_REPO/releases
           # by its number from here on, never by its tag: a draft may share a tag with a release that is out
           out=$(gh api "$releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\" and (.draft | not)) | .id")
+          tagged=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" --jq ".[] | select(.ref == \"refs/tags/$tag\") | .object.sha")
+          # GitHub would leave a tag where it is, and release that commit
+          [ -z "$tagged" ] || [ "$tagged" = "$COMMIT" ] || { echo "::error::the tag $tag is on another commit, $tagged"; exit 1; }
           if [ -z "$out" ]; then   # (it is out when this job runs again after a later step failed)
             id=$(jq -n --arg tag "$tag" --arg at "$at" --arg title "$title" --rawfile notes notes.md \
                    '{tag_name: $tag, target_commitish: $at, name: $title, body: $notes, draft: true}' | gh api "$releases" --input - --jq .id) ||
-              { echo "::error::GitHub made no draft. If main's workflows changed since this run began, give the commit main's and start a new run"; exit 1; }
+              { echo "::error::GitHub made no draft. If main's workflows changed since this run began: docs/RELEASE.md, 'It waits'"; exit 1; }
             # a draft is seen by nobody else and has no tag: whatever goes wrong before it is published, it goes away again
             drop() { if [ "$(gh api "$releases/$id" --jq .draft)" = true ]; then gh api -X DELETE "$releases/$id"; fi; }
             trap drop EXIT
