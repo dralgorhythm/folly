@@ -498,9 +498,21 @@ class Manual:
 <header id="bar" class="menubar"></header>
 {body}
 <script src="site.js"></script>
+<script src="contents.js"></script>
 </body>
 </html>
 """
+
+    @staticmethod
+    def named_ids(ident, page):
+        """Gives each heading and each explained knob of a chapter an id made of its words, for the contents and for a link to it."""
+        seen = {}
+
+        def one(m):
+            word = re.sub(r"[^a-z0-9]+", "-", html.unescape(re.sub(r"<[^>]+>", "", m[2])).lower()).strip("-")
+            seen[word] = seen.get(word, 0) + 1
+            return f'{m[1][:-1]} id="{ident}-{word or "key"}{"-" + str(seen[word]) if seen[word] > 1 else ""}">{m[3]}'
+        return re.sub(r"(<h3>)(?=(.*?)</h3>)()", one, re.sub(r"(<li>)(?=<b>(.*?)</b><span>)()", one, page))
 
     def manual(self):
         self.meta, lines = self.source("manual.md")
@@ -528,7 +540,7 @@ class Manual:
                 self.file = "web/manual/manual.md"
                 toc.append(f'<li><a href="#{ident}"><span class="n">{no}</span><b>{esc(title)}</b><i></i><span class="pn" data-page-of="{ident}"></span></a></li>')
                 body.append(f'<section class="ch" id="{ident}" style="page:p{p}"><div class="ch-head"><span class="ch-no">{no}</span><h2{" class=long" if len(title) > 24 else ""}>{esc(title)}</h2></div>\n'
-                            f'{self.blocks(text)}\n</section>')
+                            f'{self.named_ids(ident, self.blocks(text))}\n</section>')
             toc.append("</ol>")
         for page in [k["name"] for k in self.facts["keys"] if k["page"] and k["built"]]:
             if page not in self.page_named and page != "REC":
