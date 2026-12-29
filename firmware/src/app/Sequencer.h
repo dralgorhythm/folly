@@ -498,7 +498,8 @@ class Sequencer {
                                              uint8_t side = 0) {
         worlds_.hear(running_, li, t, vel, value, rank, from, side);
     }
-    void hearStep(int li, core::Tick t, int vel, int notch);
+    // `note` without a step: a Phrase's place
+    void hearStep(int li, core::Tick t, int vel, int i, int note);
     void syncLane(int li, uint32_t nowMs, int laneStep);
     const Phrase* phraseFor(int li);   // taken on a bar line (stepLanes); nullptr: silence
     void latchPhrase(int li);
