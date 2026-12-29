@@ -151,7 +151,7 @@ void Panel::emptyLane(Ground& g, int ln) {
     lanePlays(h, SRC_STEPS);
     h.over = 0;
     tp_.reseat = (uint16_t)(tp_.reseat | 1u << ln);
-    h.euK = 0;
+    h.euK = h.euR = 0;
     for (int i = 0; i < kMaxSteps; ++i) {
         StepCore& s = stepAt(g, ln, i);
         memset(&s, 0, sizeof(s));
