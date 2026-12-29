@@ -1289,8 +1289,8 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     const bool scale = lens == Follow::InKey && fits && pj_.scale;
     const bool toChord = lens == Follow::ToChord && fits && !moves(li);   // a part that MOVES is fitted already
     if (__builtin_expect(harm_.carries(), 0)) harm_.carryNotes(li, lens, fits, core::tickAt(line), notes, nn);
-    const float vel01 = (float)(st.vel / 127.0);
-    const int hitVel = clampi((int)(vel01 * 127.0f + 0.5f), 1, 127);
+    const float vel01 = (float)st.vel / 127.0f;
+    const int hitVel = clampi(st.vel, 1, 127);
     // once, on its tick; heardNow_: it was heard a step ahead
     if ((heardLanes_ & ~heardNow_) >> li & 1) hearStep(li, tick, st.vel, there ? kNoStep : i, st.note);
     const bool followed = followers_[li] != 0;
