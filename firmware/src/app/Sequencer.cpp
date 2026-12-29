@@ -421,10 +421,11 @@ DBOY_COLD void Sequencer::midiKeyUp(int li, int pitch) {
 DBOY_COLD void Sequencer::handHeard(int li, int vel, int pitch) {
     if (tp_.gstep < 0 || finds_ >> li & 1) return;
     const int over = laneSampler(li) ? pitch : pitch - laneTonic(ground().lanes[li].root, pj_.key);
-    hearStep(li, core::tickOf((uint32_t)tp_.gstep, 0), vel, over * 7 / 12);
+    hear(li, core::tickOf((uint32_t)tp_.gstep, 0), vel, worlds::heightOf(over * 7 / 12), 0, WorldSlots::kFromSteps);
 }
 
-DBOY_COLD void Sequencer::hearStep(int li, core::Tick t, int vel, int notch) {
+DBOY_COLD void Sequencer::hearStep(int li, core::Tick t, int vel, int i, int note) {
+    const int notch = i == kNoStep ? note : stepNotch(pj_, *gr_, li, stepAt(*gr_, li, i));
     hear(li, t, vel, worlds::heightOf(notch), 0, WorldSlots::kFromSteps);
 }
 
@@ -1278,8 +1279,7 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     const float vel01 = (float)(st.vel / 127.0);
     const int hitVel = clampi((int)(vel01 * 127.0f + 0.5f), 1, 127);
     // once, on its tick; heardNow_: it was heard a step ahead
-    if ((heardLanes_ & ~heardNow_) >> li & 1)
-        hearStep(li, tick, st.vel, there ? st.note : stepNotch(pj_, *gr_, li, sc));
+    if ((heardLanes_ & ~heardNow_) >> li & 1) hearStep(li, tick, st.vel, there ? kNoStep : i, st.note);
     const bool followed = followers_[li] != 0;
     auto hitAt = [&](core::Tick t) {
         return HitInfo{t,
@@ -2469,7 +2469,7 @@ DBOY_COLD void Sequencer::hearAhead(int li, int j, uint32_t place, core::TickPos
     const bool plays = st.prob >= 100 || chance(li, core::purpose::Probability, 0, st.prob, 100);
     dice_ = keep;
     if (!plays) return;
-    hearStep(li, core::tickAt(pos), st.vel, stepNotch(pj_, *gr_, li, sc));
+    hearStep(li, core::tickAt(pos), st.vel, j, st.note);
     heardEarly_ |= 1u << li;
 }
 

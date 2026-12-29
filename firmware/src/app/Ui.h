@@ -237,6 +237,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     const int16_t* laneScope(int lane, int& head) const { return status_.laneScope(lane, head); }
     const RecStatus& recording() const { return recSess_.status(); }
     const RecSettings& recSettings() const { return recSess_.settings(); }
+    bool listensAt(int lane) const;   // its engine plays what Folly hears
     bool onBench() const;   // the page shows what Folly hears
     bool recOfLast() const { return recSess_.ofLast(); }
     bool recLands(int8_t lane[3], bool& taken) const { return recordMode_.lands(lane, taken); }
@@ -478,7 +479,6 @@ class Ui : public Panel, public ViewSource, private SongHost {
     mutable gfx::Shelf shelf_;
     mutable int8_t shelfPlace_ = 0;
     void shelfNow(gfx::LiveIn& live) const;
-    bool listensAt(int lane) const;   // its engine plays what Folly hears
     void benchNow(gfx::LiveIn& live, const TransportView& tp) const;
     uint32_t mixHitAt_ = 0;
     void movesTick(uint32_t now);
