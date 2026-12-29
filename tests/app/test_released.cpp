@@ -32,7 +32,7 @@
 #include "app/Row.h"
 #include "app/SampleLib.h"
 #include "app/Sequencer.h"
-#include "app/Slicer.h"
+#include "app/MidiExport.h"
 #include "audio/Instrument.h"
 #include "core/Crc32.h"
 
@@ -523,7 +523,7 @@ int answer(const std::string& dir, const char* commit) {
 #ifndef RELEASED_AS_PART
 int main(int argc, char** argv) {
     projectFileInit();
-    slicerInit();
+    midiExportInit();
     static PresetInfo room[64];
     presetsInit(room, 64);
     if (argc == 4 && !strcmp(argv[1], "answers")) return answer(argv[2], argv[3]);
