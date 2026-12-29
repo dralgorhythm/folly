@@ -6,6 +6,7 @@
 
 namespace {
 
+std::vector<int> values;
 int heard = 0, offBeat = 0;   // ticks past its beat, the most
 // a World that plays every beat, and counts what it is told
 worlds::WorldDesc spy() {
@@ -13,6 +14,7 @@ worlds::WorldDesc spy() {
     d.reset = [](void*, uint32_t, const uint8_t*) {};
     d.tick = [](void*, const worlds::WorldIn& in, worlds::WorldOut& out) {
         heard += in.nHeard;
+        for (int i = 0; i < in.nHeard; ++i) values.push_back(in.oldest ? -1 : in.heard[i].value);
         for (int i = 0; i < in.nHeard; ++i)
             offBeat = std::max(offBeat,
                                abs((int)((in.tick - in.ago[i] + 2 * cap::kTicksPerStep) % (4 * cap::kTicksPerStep)) -
@@ -131,6 +133,31 @@ void whoseHits() {
     ok(toldWith(0, played(0, true)) == 0, "nor of one that follows its own");
 }
 
+// A World hears how high a step is, whether it runs ahead of the song or not, and a lane that plays its hits with RANGE
+// 7 plays the same place of the scale again.
+void howHigh() {
+    for (int n = -7; n <= 7; ++n)
+        ok(hitNotch(worlds::heightOf(n), 0, 7) == n, "a height gives its place back: " + std::to_string(n));
+    const std::vector<int> tune = {0, 2, 7, -3};
+    for (const int quantize : {0, 100}) {
+        const auto played = [&](Lanes& p) {
+            p.pj->sounds[0].role = (uint8_t)Role::Lead;
+            for (Ground& g : p.pj->grounds) {
+                g.worlds[0].hear = 0;
+                g.worlds[0].quantize = (uint8_t)quantize;
+                for (int i = 0; i < 4; ++i) setStepNotch(*p.pj, g, 0, 4 * i, tune[(size_t)i]);
+            }
+            values.clear();
+        };
+        toldWith(0, played);
+        ok(values.size() >= 7, "a World hears a lane's steps: " + std::to_string(values.size()));
+        for (size_t i = 0; i < values.size(); ++i)
+            ok(values[i] == worlds::heightOf(tune[i % 4]),
+               "step " + std::to_string(i) + ", QUANTIZE " + std::to_string(quantize) + ": " +
+                   std::to_string(values[i]));
+    }
+}
+
 void onAndOff() {
     Player p;
     p.knob(live::PLAYS) = live::ALWAYS;
@@ -155,6 +182,7 @@ int main() {
     whatIsHeard();
     nothingGoesRound();
     whoseHits();
+    howHigh();
     onAndOff();
     printf("hears: %d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;

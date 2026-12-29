@@ -89,7 +89,7 @@ Run run(const uint8_t* knobs, const Take& take, How how = {}) {
                     ago[n] = kTold;
                     heard[n++] = WorldHit{(uint8_t)x.row, (uint8_t)x.vel, (uint8_t)name, 0};
                 }
-        s.oldest = (uint8_t)(!told ? 0 : told <= how.kept ? 1 : (told - how.kept) % kNames + 1);
+        s.oldest = (uint8_t)(!told ? kNoneLeft : told <= how.kept ? 1 : (told - how.kept) % kNames + 1);
         const int out = worlds::tick(s, t, h, 64, n ? heard : nullptr, n, ago);
         for (int i = 0; i < out; ++i) {
             r.hits.push_back({h[i].tick, h[i].channel, h[i].vel, h[i].value, h[i].rank});
@@ -235,6 +235,82 @@ void testYouPay() {
         }
 }
 
+// Lanes that name nothing: steps, a Phrase, keys, another World's. {step, height, vel}
+using Tune = std::vector<Sound>;
+struct Lane {
+    const char* name;
+    Tune bar[2];
+    int plays, of;   // bars
+};
+const Lane kLanes[] = {
+    {"kick on every beat",
+     {{{0, 64, 120}, {4, 64, 110}, {8, 64, 120}, {12, 64, 110}},
+      {{0, 64, 120}, {4, 64, 110}, {8, 64, 120}, {12, 64, 110}}},
+     1,
+     1},
+    {"snare, 2 and 4", {{{4, 64, 110}, {12, 64, 120}}, {{4, 64, 110}, {12, 64, 120}, {15, 64, 40}}}, 1, 1},
+    {"one hit a bar", {{{0, 64, 100}}, {{0, 64, 100}}}, 1, 1},
+    {"bass, two notes",
+     {{{0, 4, 110}, {6, 4, 90}, {8, 124, 100}, {14, 4, 80}}, {{0, 4, 110}, {3, 124, 90}, {10, 4, 100}}},
+     1,
+     1},
+    {"bass, octaves",
+     {{{0, 4, 110}, {4, 64, 90}, {8, 4, 100}, {12, 64, 80}}, {{0, 4, 110}, {4, 64, 90}, {8, 4, 100}, {12, 64, 80}}},
+     1,
+     1},
+    {"melody, two bars of four",
+     {{{0, 64, 100}, {3, 81, 90}, {6, 98, 100}, {10, 72, 80}, {14, 47, 90}}, {{0, 98, 100}, {4, 81, 90}, {8, 55, 100}}},
+     2,
+     4},
+    {"all sixteenths", {{}, {}}, 1, 1},
+};
+Run lane(const uint8_t* knobs, const Lane& l, int bars) {
+    Run r;
+    Slot s;
+    start(s, &pawnshop::kDesc, 1, knobs);
+    TimedHit h[64];
+    for (Tick t = 0; t < (Tick)(bars * kBar); ++t) {
+        const int bar = (int)(t / kTicksPerBar), step = (int)(t % kTicksPerBar) / kStep;
+        WorldHit heard[4];
+        int n = 0;
+        if (t % kStep == 0 && bar % l.of < l.plays) {
+            for (const Sound& x : l.bar[bar & 1])
+                if (x.step == step) heard[n++] = WorldHit{0, (uint8_t)x.vel, (uint8_t)x.row, 0};
+            if (l.bar[0].empty()) heard[n++] = WorldHit{0, (uint8_t)(60 + 13 * step % 60), 64, 0};
+        }
+        const int out = worlds::tick(s, t, h, 64, n ? heard : nullptr, (uint8_t)n);
+        for (int i = 0; i < out; ++i) r.hits.push_back({h[i].tick, h[i].channel, h[i].vel, h[i].value, h[i].rank});
+    }
+    return r;
+}
+// The shop trades with every lane: each preset is heard within two bars, climbs, is called in and starts again, and
+// says only heights it heard.
+void testAnyLane() {
+    for (int p = 0; p < kPresets; ++p)
+        for (const Lane& l : kLanes) {
+            const Run r = lane(kPreset[p].knobs, l, bounds::kBars);
+            printf("  %-13s %-25s", kPreset[p].name, l.name);
+            for (int b = 0; b < bounds::kBars; ++b) printf(" %d", r.perBar(b));
+            printf(" |");
+            for (int ch = 0; ch < kAll; ++ch) {
+                int n = 0;
+                for (int b = 0; b < bounds::kBars; ++b) n += r.perBar(b, ch);
+                printf(" %d", n);
+                CHECK(n || room(stopAt(kShelves, kPreset[p].knobs[kShelves]) + 1, ch) == 0,
+                      "%s, %s: shelf %d stays empty", kPreset[p].name, l.name, ch);
+            }
+            printf("\n");
+            CHECK(r.perBar(0) + r.perBar(1) > 0, "%s, %s: silent for two bars", kPreset[p].name, l.name);
+            for (const groove::Hit& h : r.hits) CHECK(h.value >= 4 && h.value <= 124, "a height it never heard");
+            const int term = termBars(stopAt(kTerm, kPreset[p].knobs[kTerm]));
+            if (!term || !percent(stopAt(kRate, kPreset[p].knobs[kRate]))) continue;
+            const int call = 1 + term;   // it has something from the second bar on
+            CHECK(r.perBar(call) == 1 && r.perBar(call - 1) >= 2 && r.perBar(call - 1) >= r.perBar(2),
+                  "%s, %s: %d hits, then %d, then %d where all is called in", kPreset[p].name, l.name, r.perBar(2),
+                  r.perBar(call - 1), r.perBar(call));
+        }
+}
+
 // The strip keeps the last few sounds only: what is gone is never played
 void testNamesEnd() {
     for (int kept : {3, 8, 20}) {
@@ -246,11 +322,12 @@ void testNamesEnd() {
     Slot s;
     start(s, &pawnshop::kDesc, 1, kPreset[kLoanShark].knobs);
     TimedHit h[64];
+    s.oldest = kNoneLeft;
     const WorldHit nameless{0, 100, 0, 0};
     int n = 0;
     for (Tick t = 0; t < 8 * kTicksPerBar; ++t)
         n += worlds::tick(s, t, h, 64, t % 96 ? nullptr : &nameless, t % 96 == 0);
-    CHECK(!n, "a lane that names no sound sells nothing, and %d hits", n);
+    CHECK(!n, "a sound with no name is not bought, and %d hits", n);
 }
 
 void testEveryStopIsHeard() {
@@ -465,6 +542,7 @@ int main() {
     testSpread();
     testInterest();
     testYouPay();
+    testAnyLane();
     testNamesEnd();
     testEveryStopIsHeard();
     testMischief();

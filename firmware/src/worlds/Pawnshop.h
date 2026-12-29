@@ -1,4 +1,5 @@
-// Pawnshop: it buys sounds from the lane it hears and plays them back where they stood in the bar. What is left there
+// Pawnshop: it buys hits from the lane it hears, or the sounds of a LIVE lane, and plays them back where they stood in
+// the bar. What is left there
 // owes interest: it comes back more often every bar, until the term is up and all of it is called in. Playing pays.
 #pragma once
 #include "worlds/World.h"
@@ -11,7 +12,7 @@ enum Channel : uint8_t { kLow, kMiddle, kHigh, kAll, kChannels };
 constexpr int kRows = 3, kOnRow = 3;
 
 struct Thing {
-    uint8_t name;   // C2 Input; 0: none
+    uint8_t name;   // C2 Input: a sound's name or a hit's height; 0: none
     uint8_t vel : 7, at4 : 1;   // at4 | at: its step in the bar
     uint8_t at : 3, kind : 5;   // kind: counts what a shelf bought, for the page
     int step() const { return at4 << 3 | at; }
@@ -28,6 +29,9 @@ struct State {
     uint8_t played : 1, called : 1;   // you, in this bar; this is the bar all is called in
     uint8_t fresh : kRows;   // the shelves that got something on this bar line, a bit each
     uint16_t yours[kRows];   // the steps of this bar you played, for the page, a bit each
+    uint8_t named;   // the lane it hears gives names
+    uint8_t low, high;   // else: the heights heard so far, from .. to
+    uint8_t turn;   // else: hits so far in this bar
 };
 static_assert(sizeof(State) <= cap::kWorldBytes, "Pawnshop state over the world cap");
 

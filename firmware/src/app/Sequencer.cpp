@@ -418,9 +418,14 @@ DBOY_COLD void Sequencer::midiKeyUp(int li, int pitch) {
     keyLength(k, clock_);
 }
 
-DBOY_COLD void Sequencer::handHeard(int li, int vel) {
-    if (tp_.gstep >= 0 && !(finds_ >> li & 1))
-        hear(li, core::tickOf((uint32_t)tp_.gstep, 0), vel, 0, 0, WorldSlots::kFromSteps);
+DBOY_COLD void Sequencer::handHeard(int li, int vel, int pitch) {
+    if (tp_.gstep < 0 || finds_ >> li & 1) return;
+    const int over = laneSampler(li) ? pitch : pitch - laneTonic(ground().lanes[li].root, pj_.key);
+    hearStep(li, core::tickOf((uint32_t)tp_.gstep, 0), vel, over * 7 / 12);
+}
+
+DBOY_COLD void Sequencer::hearStep(int li, core::Tick t, int vel, int notch) {
+    hear(li, t, vel, worlds::heightOf(notch), 0, WorldSlots::kFromSteps);
 }
 
 // out of line: most blocks have no taps
@@ -503,7 +508,7 @@ DBOY_COLD void Sequencer::strike(const LiveHit& h, uint64_t at, uint32_t token, 
     tp_.hitAtMs[li] = tp_.handAtMs[li] = lastMs_;
     probe(ProbeKind::Hit, e.note.tick, li, (uint8_t)core::Origin::Live, h.vel);
     push(e);
-    handHeard(li, h.vel);
+    handHeard(li, h.vel, e.note.pitch);
 }
 
 DBOY_COLD void Sequencer::light(const LiveHit& h, uint64_t at) {
@@ -1273,7 +1278,8 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     const float vel01 = (float)(st.vel / 127.0);
     const int hitVel = clampi((int)(vel01 * 127.0f + 0.5f), 1, 127);
     // once, on its tick; heardNow_: it was heard a step ahead
-    if ((heardLanes_ & ~heardNow_) >> li & 1) hear(li, tick, st.vel, 0, 0, WorldSlots::kFromSteps);
+    if ((heardLanes_ & ~heardNow_) >> li & 1)
+        hearStep(li, tick, st.vel, there ? st.note : stepNotch(pj_, *gr_, li, sc));
     const bool followed = followers_[li] != 0;
     auto hitAt = [&](core::Tick t) {
         return HitInfo{t,
@@ -2403,7 +2409,8 @@ DBOY_COLD void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& 
         const bool smp = laneSampler(li);
         // a name is no height, and says nothing to a lane that knows none; a measure is no name
         const worlds::WorldDesc* const w = worlds::find(g.worlds[s].type);
-        const bool names = w && w->names;
+        const uint8_t hears = g.worlds[s].hear;
+        const bool names = w && w->names && hears < kLanes && finds_ >> hears & 1;
         const uint8_t height = names ? (uint8_t)64 : h.value;
         const uint8_t value = names == (finds_ >> li & 1) ? h.value : (uint8_t)0;
         Ev e{};
@@ -2462,7 +2469,7 @@ DBOY_COLD void Sequencer::hearAhead(int li, int j, uint32_t place, core::TickPos
     const bool plays = st.prob >= 100 || chance(li, core::purpose::Probability, 0, st.prob, 100);
     dice_ = keep;
     if (!plays) return;
-    hear(li, core::tickAt(pos), st.vel, 0, 0, WorldSlots::kFromSteps);
+    hearStep(li, core::tickAt(pos), st.vel, stepNotch(pj_, *gr_, li, sc));
     heardEarly_ |= 1u << li;
 }
 
