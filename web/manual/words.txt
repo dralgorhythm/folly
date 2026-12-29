@@ -971,7 +971,7 @@ RedoAgainStops: {{key:SHIFT}} with {{key:UNDO}} once more stops the music and br
 ShiftForSynth: This lane plays samples, and there are none of this kind. Hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}} for a synth lane.
 
 [names]
-Track: {{ref:home}}|LANE. Ten of them. The original firmware calls them layers.
+Track: {{ref:home}}|LANE. The original firmware calls them layers.
 Pattern: {{ref:home}}|GROUND. All ten lanes, up to 16 in a song. The original firmware's beat is close. The PATTERN knob on STEPS is something else: it picks what plays one lane.
 Song mode, arranger: {{ref:song}}|SONG, a row of slots. Each plays a Ground a number of times.
 Clip, preset pattern: {{ref:source}}|PHRASE, a ready-made pattern for one lane.
@@ -1007,7 +1007,11 @@ Virtual analog, wavetable, supersaw: {{ref:prism}}|PRISM.
 Granular: {{ref:engines}}|GRAIN.
 Wavefolder: {{ref:fx}}|CREASE.
 Rotary speaker: {{ref:fx}}|LAMP.
-Undo: {{ref:perform}}|UNDO, up to 256 moves back.
+Vocoder: {{ref:fx}}|SHORTWAVE.
+Line input, tuner: {{ref:engines}}|LIVE.
+Looper, retrospective recording: {{ref:recording}}|BARS and PRINT on the recorder.
+Choke group: {{ref:mix}}|CHOKE, behind PUMP on MIX.
+Variation, randomize: {{ref:sounds}}|VARY, behind LENGTH on SOUNDS.
 Rename: {{ref:keep}}|CURSOR and CHARACTER on PROJECTS, then save.
 MIDI clock: {{ref:midi}}|CLOCK IN and SENDS.
 Arpeggiator: {{ref:notes}}|ARP.

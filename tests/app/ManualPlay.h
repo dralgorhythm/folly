@@ -3893,7 +3893,7 @@ void readSong() {
     r.is(r.tp.slideBpm && r.tp.slideBpm < songs + 20, "it slides in from the Ground before");
     r.press("STOP");
     r.turnTo("TEMPO", "SONG", -1);
-    r.at("press {{key:SHIFT}} + {{key:PRINT}}, on any page");
+    r.at("Press {{key:SHIFT}} + {{key:PRINT}}, on any page");
     {
         const std::string parts = row();
         const std::unique_ptr<Project> was(new Project(*r.pj));
