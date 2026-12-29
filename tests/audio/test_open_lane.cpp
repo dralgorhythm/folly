@@ -222,6 +222,28 @@ void anything() {
     }
     ok(p.inst->voicesGone() == 0, "anything goes");
 }
+
+// An effect that plays the lane's steps, on a lane that was a drum before it was LIVE
+void itsNotes() {
+    for (const Role role : {Role::Kick, Role::Perc, Role::Lead}) {
+        Player p;
+        p.knob(live::PLAYS) = live::ALWAYS;
+        p.pj->sounds[kLane].role = (uint8_t)role;
+        p.pj->sounds[kLane].slots.rec[0].effect = core::unit::LaneSinger;
+        p.step(0, {}, 0);
+        p.inst->lookEverywhere(true);
+        p.play();
+        p.run(0.3);
+        const int low = p.inst->effects().lanes().notes(kLane)[0];
+        p.step(4, {}, 3);
+        p.inst->lookEverywhere(true);
+        p.run(0.5);
+        const int high = p.inst->effects().lanes().notes(kLane)[0];
+        ok(low > 0 && high > low,
+           std::string(roleDesc((uint8_t)role).name) +
+               ": its effects get the notes of its steps: " + std::to_string(low) + ", then " + std::to_string(high));
+    }
+}
 }   // namespace
 
 int main() {
@@ -232,6 +254,7 @@ int main() {
     shut();
     onTop();
     unfed();
+    itsNotes();
     anything();
     printf("%d checks, %d failed\n", gChecks, gFail);
     return gFail != 0;
