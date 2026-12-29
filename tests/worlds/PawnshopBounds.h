@@ -10,6 +10,8 @@ constexpr int kMinSameChannelGap = 24;   // ticks: a shelf has one voice, on the
 // has at least so many % of the first quiet bar's hits. Only that one may fill every 16th.
 constexpr int kClimbMin = 180;
 constexpr int kFullMost = 15;
+// The same over all the plain lanes together; a kick on every beat owes only beats, and stays as it is
+constexpr int kPlainClimb = 150;
 // ... and no bar on the way has fewer hits than the one before, by more than
 constexpr int kDip = 1;
 // quiet bars before all is called in may differ from TERM by
