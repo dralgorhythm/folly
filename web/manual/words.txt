@@ -279,11 +279,11 @@ BREATH: Air in the voices.
 
 [FX SHORTWAVE]
 WET: How much of it you hear.
-CHORD: What it sings: the song's chord, or the notes this lane played last.
-VALVES: How many parts the voice is cut into. Eleven speaks clearly, three only grunts.
+CHORD: What it sings: the song's chord, or this lane's last notes.
+VALVES: How many parts cut up the voice. Eleven speak clearly, three only grunt.
 VOICE: The size of the mouth. YOURS leaves it as it came in.
-STATIC: How much of the s and t sounds, the breath and the hiss comes through.
-AFTERGLOW: How long the chord rings on after the voice.
+STATIC: How much of the hiss, the breath, S and T comes through.
+AFTERGLOW: How long the chord rings after the voice.
 
 [MIX CHORUS]
 CHORUS: How much of the lane goes into it.
@@ -782,7 +782,7 @@ Tombola: Beads in a hexagon. Gravity keeps turning, so they keep falling, and ea
 Traffic: Cars on a ring road. Each one that passes a flag is a hit. Add enough cars and it jams, which has a rhythm of its own.
 Owls: Takes turns with a lane. You play, then up to four owls answer, each its own way: backwards, at half speed, as you said it, or only the loud parts. Leave them room.
 Switchyard: A tram depot. Two bars of your own beat are split over the trams, one beat in each. When two trams swap doors, those two beats swap places. It has no hits of its own. The lanes you send there ride it, and the rest stay in time.
-Pawnshop: A shop window with three shelves. It buys hits from any lane and gives them back with interest: each comes back more often, bar after bar. When the time is up they all come at once, the rest of that bar is silent, and it starts again. From a LIVE lane it buys the sounds, and playing pays some off.
+Pawnshop: A shop window with three shelves. It buys hits from any lane and gives them back with interest: each more often, bar after bar. When the time is up all come at once, the rest of the bar is silent, and it starts again. From a LIVE lane it buys the sounds, and playing pays some off.
 
 [Fireflies]
 RATE: How often they blink.
@@ -848,7 +848,7 @@ HOME: How often all go back to their own doors, and you hear the beat as you wro
 BUYS: How many hits a bar it takes, the loudest first.
 RATE: How fast the debt grows in a bar. More debt, more hits.
 TERM: How many bars until everything is called in at once.
-SHELVES: How many things it has room for: low notes at the bottom, high ones on top.
+SHELVES: How many things fit: low notes at the bottom, high ones on top.
 
 [DELAY]
 DIGITAL: Clean echoes.
