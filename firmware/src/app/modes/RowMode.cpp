@@ -60,7 +60,7 @@ static int itemStep(const Project& pj, const RowItem& it) {
 }
 
 void RowMode::bindings(Bind b[8]) const {
-    setBind(b, 0, SlotGround);
+    setBind(b, 0, changes_ ? SlotMove : SlotGround);
     setBind(b, 1, SlotTimes);
     setBind(b, 2, RowLoop);
     setBind(b, 3, StarterPick);
@@ -82,6 +82,20 @@ bool RowMode::describe(const Bind& bd, int, Cell& c) const {
                 c.dis = true;
                 c.why = Toast::NoSlotYet;
             } else c.value.ch('G').num(s.ground + 1);
+            return true;
+        case SlotMove:
+            c.label.add("MOVE");
+            if (none || scaleSteps(pj.scale) != lens::kDegrees) {
+                c.value.add("-");
+                c.dis = true;
+                c.why = none ? Toast::NoSlotYet : Toast::MoveWantsSeven;
+            } else if (!s.move) c.value.ch('0');
+            else {
+                static const char* const kOn[] = {"I", "II", "III", "IV", "V", "VI", "VII"};
+                c.value.add(s.move > 0 ? "+" : "").num(s.move);
+                // an octave is its own chord
+                if (const int on = (s.move + lens::kDegrees) % lens::kDegrees) c.value.add(" I>").add(kOn[on]);
+            }
             return true;
         case SlotTimes:
             c.label.add("TIMES");
@@ -271,9 +285,11 @@ bool RowMode::apply(const Bind& bd, int d) {
         show(Shows::Round);
         return true;
     }
-    if (!pj.rowLen && bd.id != RowLoop) return bd.id == SlotGround || bd.id == SlotTimes || bd.id == SlotKit;
+    if (!pj.rowLen && bd.id != RowLoop)
+        return bd.id == SlotGround || bd.id == SlotMove || bd.id == SlotTimes || bd.id == SlotKit;
     switch (bd.id) {   // one byte each: the sequencer reads whichever value is there at the wrap
         case SlotGround: s.ground = (uint8_t)clampi(s.ground + d, 0, kGrounds - 1); break;
+        case SlotMove: s.move = (int8_t)clampi(s.move + d, lim::kRowMove.lo, lim::kRowMove.hi); break;
         case SlotTimes: s.times = (uint8_t)clampi(s.times + d, lim::kRowTimes.lo, lim::kRowTimes.hi); break;
         case SlotKit: {
             const KitBank* bank = p_.card().kits();
@@ -301,6 +317,11 @@ bool RowMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
             value = s.ground;
             lo = 0;
             hi = kGrounds - 1;
+            return true;
+        case SlotMove:
+            value = s.move;
+            lo = lim::kRowMove.lo;
+            hi = lim::kRowMove.hi;
             return true;
         case SlotTimes:
             value = s.times;

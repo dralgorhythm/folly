@@ -469,6 +469,8 @@ On a synth lane you can also look by ear: {{knob:SOUNDS/BRIGHT}} goes to the nex
 
 The big one is the sound you hear. An amber ring means it is only on trial.
 
+**Nearly right?** Hold {{key:KNOBS}} and turn {{knob:SOUNDS KNOBS/VARY}}: the sound you hear drifts from home, still in tune. Back to 0 and up again goes another way. {{key:OK}} keeps it.
+
 {{knobs:SOUNDS}}
 
 ### Kits and alternates
@@ -874,6 +876,7 @@ A small red dot before the page's name, in the line at the bottom, means the son
 - **Move or remove one**: {{key:CLEAR}}, {{key:COPY}} or {{key:PASTE}} held with {{key:OK}}. {{key:PASTE}} puts it after the slot you stand at.
 - **Let Folly write the next part**: turn {{knob:SONG/NEXT PART}} to `CHORUS`, `BREAKDOWN`, `DROP` or `BRIDGE` and press {{key:OK}}. It is made from the picked Ground's own lanes, chords and phrases, in the next empty Ground, and goes after this one. For another, do the same again. {{key:UNDO}} takes the last one back. Past `BRIDGE` the knob is `STARTER`, which replaces what is on this slot's Ground with a Starter, unless that Ground is playing or comes next.
 - **Another kit for a slot**: {{knob:SONG/KIT}}. Your own sounds come back at a slot that says `YOURS` and when the song stops. Knobs you turn on that kit are not kept. If the card doesn't have it, the slot plays your own sounds.
+- **Lift a slot to another chord**: tap {{key:KNOBS}} and turn {{knob:SONG CHANGES/MOVE}}. At `+3 I>IV` a slot on I plays on IV: tunes, basses and chords go three steps up the scale. Drums and `OWN NOTES` lanes stay, and so does what you wrote.
 - **A tempo of its own for a Ground**: turn {{knob:SONG/TEMPO}} from `SONG` to `OWN`, then set the tempo while that Ground plays. At `OVER 4 BARS` the tempo slides there from the Ground before.
 
 ### Keep what all ten just played

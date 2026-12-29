@@ -4,10 +4,13 @@
 
 namespace audio {
 
+static constexpr float kInsane = 4.0f;   // no sample is that much
 static constexpr float kFloor = 0.002f;   // -54 dB: never a sound below it
 static constexpr float kNoiseMost = 0.004f;   // more than that is played, however even it is
 static constexpr float kOverNoise = 2.5f;
 static constexpr uint32_t kNoiseOver = 2048;   // samples: more than a round of the mains' hum
+static constexpr uint32_t kGateHolds = 5;   // a part of a second: over a low note's dips
+static constexpr float kGateFade = 0.15f;   // seconds, to 1 / e
 // an outside clock's bars differ by less than one part in this many; a tempo turned by hand by more
 static constexpr uint32_t kSameBar = 256;
 
@@ -25,7 +28,8 @@ void Strip::lend(int16_t* ring, uint32_t frames) {
     nLines_ = nMarks_ = 0;
     due_ = -1;
     playing_ = barLoud_ = heard_ = false;
-    peak_ = most_ = 0.0f;
+    most_ = 0.0f;
+    open_ = 1.0f;
     low_ = lowBefore_ = 1.0f;
     mostFor_ = lowFor_ = quiet_ = 0;
     frozen_ = stays_ = fromStop_ = false;
@@ -43,16 +47,33 @@ void Strip::block(const float* x, int frames, const BarNow& now, int late) {
         bar_ = now.bar;
     }
     playing_ = now.playing;
-    for (int i = 0; i < frames; ++i) put(x[i]);
+    float peak = 0.0f;
+    for (int i = 0; i < frames; ++i) {
+        const float m = x[i] < 0.0f ? -x[i] : x[i];
+        if (m > peak && m < kInsane) peak = m;
+    }
+    const float to = gateTo(peak, frames);
+    if (to == 1.0f && open_ == 1.0f)
+        for (int i = 0; i < frames; ++i) put(x[i]);
+    else {
+        const float by = (to - open_) / (float)frames;
+        for (int i = 0; i < frames; ++i) put(x[i] * (open_ += by));
+        open_ = to;
+    }
     keepWithin();
-    judge(frames);
+    judge(peak, frames);
+}
+
+// It opens within the block that holds the sound's beginning, so nothing comes late
+float Strip::gateTo(float peak, int frames) const {
+    if (!gated_ || peak > leastSound() || hush_ < rate_ / kGateHolds) return 1.0f;
+    const float to = open_ * (1.0f - (float)frames / (kGateFade * (float)rate_));
+    return to > 1e-4f ? to : 0.0f;
 }
 
 inline void Strip::put(float x) {
     if (due_ >= 0 && due_-- == 0) noteLine();
-    if (!(x > -4.0f && x < 4.0f)) x = 0.0f;   // no sane number
-    const float m = x < 0.0f ? -x : x;
-    if (m > peak_) peak_ = m;
+    if (!(x > -kInsane && x < kInsane)) x = 0.0f;
     ring_[to_] = (int16_t)(x >= 1.0f ? 32767 : x <= -1.0f ? -32767 : (int32_t)(x * 32767.0f));
     if (++to_ >= size_) to_ = 0;
     ++end_;
@@ -127,10 +148,15 @@ bool Strip::last(bool inBars, bool playing, Last& out) const {
     return frames <= ago && frames > rate_ / 10;
 }
 
-// What of the block was a sound, and the rest while stopped
-void Strip::judge(int frames) {
+float Strip::leastSound() const {
     const float noise = low_ < lowBefore_ ? low_ : lowBefore_;
-    if (peak_ > most_) most_ = peak_;
+    return noise <= kNoiseMost && noise * kOverNoise > kFloor ? noise * kOverNoise : kFloor;
+}
+
+// What of the block was a sound, and the rest while stopped
+void Strip::judge(float peak, int frames) {
+    const bool sound = peak > leastSound();
+    if (peak > most_) most_ = peak;
     if ((mostFor_ += (uint32_t)frames) >= kNoiseOver) {
         if (most_ < low_) low_ = most_;
         most_ = 0.0f;
@@ -141,8 +167,7 @@ void Strip::judge(int frames) {
         lowBefore_ = low_;
         low_ = 1.0f;
     }
-    const float over = noise <= kNoiseMost && noise * kOverNoise > kFloor ? noise * kOverNoise : kFloor;
-    if (peak_ > over) {
+    if (sound) {
         if (hush_ >= rate_) {
             soundFrom_ = end_ - (uint32_t)frames;
             fromStop_ = !playing_;
@@ -158,7 +183,6 @@ void Strip::judge(int frames) {
             back(rate_);
         }
     }
-    peak_ = 0.0f;
 }
 
 }   // namespace audio

@@ -106,16 +106,33 @@ class Harmony {
     }
     int stepNotes(int li, const LaneHead& lh, Follow f, int stepNote, int chord, int inv, int spread,
                   const HeardChord& c, int* out);
-    // Which note is the root: the lowest of that pitch class. `above`: lens::stackedOn's
+    // `moves`: MOVE has moved the notes (carryNotes). Which note is the root: the lowest of that pitch class. `above`:
+    // lens::stackedOn's
     int rootAmong(const LaneHead& lh, Follow f, bool sampler, int stepNote, int above, core::Tick at, const int* notes,
-                  int n);
+                  int n, bool moves);
     // `notch` gets what PRINT keeps
     int worldNote(int li, int gi, const LaneHead& lh, int value, core::Tick at, int& notch);
+    int worldNoteAtHome(int li, int gi, const LaneHead& lh, int value, core::Tick at, int& notch);
     // with chance `pct` the note moves one notch off the harmony (traced)
     int strayed(int li, int pct, Follow f, int note, core::Tick t, uint32_t k) const;
     // heard(), the long way
     int moved(int li, const LaneHead& lh, Follow lens, int note, uint8_t marks, core::Tick at);
     int toChord(int pitch, core::Tick at);
+    // ---- MOVE: a song's part some scale steps up or down. Everything above works as if it weren't: only what sounds,
+    // and is told to a lane that follows it, is moved, last. What is written, kept for PRINT or recorded is not.
+    // `now` this step and until `turn`, `next` from there. Out of a song: none.
+    void carry(int now, int next, core::Tick turn) {
+        carry_ = (int8_t)now;
+        carryNext_ = (int8_t)next;
+        carryTurn_ = turn;
+        const bool was = carries_;
+        carries_ = (now | next) != 0;
+        if (was || carries_) publish();
+    }
+    bool carries() const { return carries_; }
+    int carried(int pitch, core::Tick at, int way = 1) const;   // a MIDI note. `way` -1: back
+    // A step's notes, fitted first as its lens would (emit's scale and toChord): a moved chord is another chord
+    void carryNotes(int li, Follow lens, bool fits, core::Tick at, int* notes, int n);
 
    private:
     static constexpr core::Tick kNoAdvance = 0xffffffffu;
@@ -133,6 +150,9 @@ class Harmony {
     bool dealLine(core::Tick at, int gi);
     void dealQueued(core::Tick at, int gi);
     void publish();
+    // a chord's degree as it sounds in a moved part; `way` -1: the one that will sound as `degree`
+    uint8_t degreeIn(int degree, core::Tick at, int way) const;
+    int carryAt(core::Tick at) const { return at >= carryTurn_ ? carryNext_ : five_ ? 0 : carry_; }
     int chordVoicing(int li, const HeardChord& c, int tonic, int notch, int* out);
     uint16_t nextSerial() { return ++serial_ ? serial_ : ++serial_; }   // 0 is no chord: a lane's voicing starts unled
     int playing() const { return tp_.pat < kGrounds ? tp_.pat : 0; }
@@ -157,6 +177,9 @@ class Harmony {
     uint8_t turn_ = TurnOff;
     bool five_ = false;   // the V sounds in chord_; under it, the chord it replaced:
     uint8_t underDegree_ = 0, underFlags_ = 0;
+    int8_t carry_ = 0, carryNext_ = 0;
+    bool carries_ = false;   // one byte to read: the step block asks for every step
+    core::Tick carryTurn_ = 0;
     int voice_[kLanes][kMaxChordNotes] = {};   // each CHORD lane's last led voicing, before SPREAD
     uint8_t voiceN_[kLanes] = {};
     uint16_t voiceSerial_[kLanes] = {}, voiceKey_[kLanes] = {};   // the chord and (notch, stack, spread) it was led for

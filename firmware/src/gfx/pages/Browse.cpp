@@ -1,6 +1,7 @@
 #include "gfx/pages/Page.h"
 #include "gfx/pages/Sleeve.h"
 #include "gfx/scenes/Shapes.h"
+#include "app/Vary.h"
 
 namespace gfx::page {
 
@@ -136,7 +137,18 @@ static void drawSounds(Canvas& cv, const Ui& ui, const UiFrameState& f) {
             s.tag.add(s.tag.empty() ? "ON L" : " L").num(k + 1);
             s.on = true;
         }
-    const bool trying = ui.trying() == here && !ui.browseOn(here, id);
+    const bool trying = b.varied() || (ui.trying() == here && !ui.browseOn(here, id));
+    if (b.varied()) {
+        if (b.variesOwn()) {
+            const Sound& own = ui.project().sounds[here];
+            s.role = own.role;
+            s.col = roleColour(own.role);
+            s.name = "YOUR SOUND";
+            s.seed = (uint16_t)(own.preset * 31);
+        }
+        s.sub.clear();
+        s.sub.add("VARIED ").num(b.varied() * 100 / app::kVaryFull).ch('%');
+    }
     drawDisc(cv, kDiscX, kY + kW / 2, kDiscR, s.col, s.on || trying ? f.tp.through(cap::kStepsPerBar) : 0.0f);
     drawSleeve(cv, kX, kY, kW, s, 255);
     if (trying) sleeveTag(cv, kX + kW + 8, kY - 2, GLYPH_OK " KEEPS IT", kAmber);

@@ -28,6 +28,13 @@ inline Follow lensOf(const Project& pj, const LaneHead& h, int lane) {
     return lensOf(h, pj.sounds[lane].role, laneIsSampler(pj, lane));
 }
 
+// MOVE takes a tune along and leaves the drums, which AUTO keeps in the key too
+inline bool movesAlong(Follow lens, uint8_t role) {
+    if (lens == Follow::Key || lens == Follow::Chord) return true;
+    const RoleGroup g = roleDesc(role).group;
+    return lens != Follow::Free && g != RoleGroup::Floor && g != RoleGroup::Motion;
+}
+
 inline uint8_t laneHome(const LaneHead& h) { return h.home; }
 inline lens::Lane laneLens(const Project& pj, const LaneHead& h, int lane) {
     return {lensOf(pj, h, lane), laneHome(h), h.base, pj.scale, pj.sounds[lane].role == (uint8_t)Role::Bass};

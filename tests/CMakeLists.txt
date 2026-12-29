@@ -97,6 +97,10 @@ with_engines(app_test)
 target_compile_options(app_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME app COMMAND app_test)
 # the song row's player
+add_executable(move_test app/test_move.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})   # MOVE: a song's part up or down the scale
+target_include_directories(move_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(move_test)
+add_test(NAME move COMMAND move_test)
 add_executable(song_test app/test_song.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
 target_include_directories(song_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(song_test)
@@ -632,6 +636,12 @@ target_include_directories(demo_listen_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/
 target_link_libraries(demo_listen_test PRIVATE fw_dsp)
 target_compile_options(demo_listen_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME demo_listen COMMAND demo_listen_test)
+add_executable(vary_test app/test_vary.cpp ${_render_srcs})   # VARY on the sounds we ship: they still sound, about as loud, in tune
+target_include_directories(vary_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_link_libraries(vary_test PRIVATE fw_dsp)
+target_compile_definitions(vary_test PRIVATE DBOY_ENGINE_PRESETS="${CMAKE_CURRENT_SOURCE_DIR}/../content/engines")
+target_compile_options(vary_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME vary COMMAND vary_test)
 add_executable(slot_pages_test app/test_slot_pages.cpp ${_render_srcs})   # FX: a lane's three effects, chosen, swapped, locked and heard
 target_include_directories(slot_pages_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_link_libraries(slot_pages_test PRIVATE fw_dsp)

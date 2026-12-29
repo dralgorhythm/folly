@@ -2485,6 +2485,28 @@ void readSounds() {
     r.press("HOME");
     r.wait(50);
     r.is(r.ui->trying() < 0, "gone home");
+    r.at("**Nearly right?**");
+    {
+        const Sound was = r.snd();
+        r.press("SOUNDS");
+        const auto vary = [&](int by) {
+            r.hold("KNOBS");
+            r.turn("VARY", by);
+            r.letGo("KNOBS");
+            r.wait(400);
+        };
+        vary(5);
+        r.is(r.ui->browse().varied() == 5 && !memcmp(&was, &r.snd(), sizeof was), "heard, not kept");
+        r.press("OK");
+        const Sound first = r.snd();
+        r.is(memcmp(first.params, was.params, sizeof was.params) != 0, "OK keeps it");
+        r.is(!r.ui->browse().varied(), "and VARY is home");
+        r.press("UNDO");
+        vary(5);
+        r.press("OK");
+        r.is(memcmp(first.params, r.snd().params, sizeof was.params) != 0, "another direction");
+        r.press("UNDO");
+    }
     r.at("goes to the kits");
     r.press("HOME");
     r.with("SHIFT", "SOUNDS");
@@ -3832,6 +3854,21 @@ void readSong() {
     }
     r.turnTo("KIT", "YOURS", -1);
     r.sv.hasKits = false;
+    r.at("**Lift a slot to another chord**");
+    const uint8_t scale = r.pj->scale;
+    r.pj->scale = 0;
+    r.press("KNOBS");
+    r.is(r.says("MOVE") == "-", "no steps to go without a scale");
+    r.pj->scale = 1;
+    const auto move = [&] { return (int)r.pj->row[r.ui->rowCursor()].move; };
+    r.turn("MOVE", 3);
+    r.is(r.says("MOVE") == "+3 I>IV" && move() == 3, "three up: " + r.says("MOVE"));
+    r.turn("MOVE", -20);
+    r.is(r.says("MOVE") == "-7", "an octave down is its own chord: " + r.says("MOVE"));
+    r.turn("MOVE", 7);
+    r.is(move() == 0, "and back");
+    r.pj->scale = scale;
+    r.press("KNOBS");
     r.at("**A tempo of its own for a Ground**");
     while (r.ui->rowCursor() > 1) r.press("FACE BACK");
     const int songs = r.pj->bpm;

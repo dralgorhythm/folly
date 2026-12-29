@@ -191,13 +191,35 @@ __attribute__((noinline)) int Harmony::toChord(int pitch, core::Tick at) {
     return pj_.key + lens::toChord(pitch - pj_.key, c);
 }
 
+// Only where a scale has the seven degrees the chords are counted by. TURNAROUND's V leads home, so it stays there.
+DBOY_COLD int Harmony::carried(int pitch, core::Tick at, int way) const {
+    const int n = carryAt(at);
+    if (!n || scaleSteps(pj_.scale) != lens::kDegrees) return pitch;
+    return pj_.key + lens::inKey(pitch - pj_.key, pj_.scale, pj_.scale, n * way);
+}
+
+DBOY_COLD uint8_t Harmony::degreeIn(int degree, core::Tick at, int way) const {
+    const int n = scaleSteps(pj_.scale) == lens::kDegrees ? carryAt(at) * way : 0;
+    return (uint8_t)((degree + n + lens::kDegrees) % lens::kDegrees);
+}
+
+DBOY_COLD void Harmony::carryNotes(int li, Follow lens, bool fits, core::Tick at, int* notes, int n) {
+    if (!movesAlong(lens, pj_.sounds[li].role)) return;
+    for (int k = 0; k < n; ++k) {
+        if (fits && lens == Follow::InKey) notes[k] = pj_.key + lens::pulled(notes[k] - pj_.key, pj_.scale);
+        if (fits && lens == Follow::ToChord) notes[k] = toChord(notes[k], at);
+        notes[k] = carried(notes[k], at);
+    }
+}
+
 // A tapped chord replaces the one dealt for this line or, landing at once, the one sounding, until the next change
 // (without kChordStays, the next bar line). kChordWrite (REC) also writes it into the slot.
 void Harmony::tap(core::Tick t, const core::Landing& l) {
     // a song queues no Ground: at its slot's end the chord dealt is the old Ground's
     if (tp_.pstep % cap::kStepsPerBar == 0 && t != chord_.at) dealLine(t, playing());
     HeardChord& c = queued_.at == t && queued_.at > chord_.at ? queued_ : chord_;
-    const uint8_t degree = (uint8_t)(l.a & 7) < lim::kChordDegree.hi + 1 ? (uint8_t)(l.a & 7) : 0;
+    uint8_t degree = (uint8_t)(l.a & 7) < lim::kChordDegree.hi + 1 ? (uint8_t)(l.a & 7) : 0;
+    if (carries_) degree = degreeIn(degree, t, -1);   // the chord named is the one heard, in a moved part too
     const bool borrow = (l.a & core::kChordTapBorrow) != 0;
     c.degree = degree;
     c.flags = borrow ? kChordBorrow : 0;
@@ -269,7 +291,8 @@ void Harmony::begins(core::Tick at) {
 
 void Harmony::publish() {
     tp_.chordSlot = chord_.slot;
-    tp_.chordDegree = chord_.degree;
+    tp_.chordDegree = carries_ ? degreeIn(chord_.degree, chord_.at, 1) : chord_.degree;
+    tp_.chordWritten = chord_.degree;
     tp_.chordFlags = chord_.flags;
     tp_.chordBar = chord_.bar;
 }
@@ -297,13 +320,14 @@ int Harmony::stepNotes(int li, const LaneHead& lh, Follow f, int stepNote, int c
 }
 
 int Harmony::rootAmong(const LaneHead& lh, Follow f, bool sampler, int stepNote, int above, core::Tick at,
-                       const int* notes, int n) {
+                       const int* notes, int n, bool moves) {
     const int root = f == Follow::Free ? (sampler ? 0 : lh.root) + stepNote
         : f == Follow::Key             ? note(lh.root, f, lh.base + stepNote, chordAt(at)) + above
                                        : laneTonic(lh.root, pj_.key) + chordAt(at).bass;
+    const int there = moves ? carried(root, at) : root;
     int at0 = 0;
     for (int k = n - 1; k >= 0; --k)
-        if (mod(notes[k] - root, 12) == 0) at0 = k;
+        if (mod(notes[k] - there, 12) == 0) at0 = k;
     return at0;
 }
 
@@ -337,6 +361,11 @@ int Harmony::chordVoicing(int li, const HeardChord& c, int tonic, int notch, int
 
 // FREE: the lane's root. KEY and CHORD: the value picks a notch within RANGE of BASE, and STRAY may move it.
 int Harmony::worldNote(int li, int gi, const LaneHead& lh, int value, core::Tick at, int& notch) {
+    const int note = worldNoteAtHome(li, gi, lh, value, at, notch);
+    return carries() && movesAlong(lensOf(lh, pj_.sounds[li].role, false), pj_.sounds[li].role) ? carried(note, at)
+                                                                                                : note;
+}
+int Harmony::worldNoteAtHome(int li, int gi, const LaneHead& lh, int value, core::Tick at, int& notch) {
     const Follow f = followOf(lh, pj_.sounds[li].role);
     if (f == Follow::Free) {   // as it is on OWN NOTES, fitted on IN KEY and TO CHORD
         notch = 0;
