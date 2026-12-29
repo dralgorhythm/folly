@@ -160,7 +160,8 @@ void endAtNext(Voice& v, const audio::Strip& strip, float speed) {
     if (!v.now.hit || v.ends || !strip.marks() || strip.mark(0).number == v.number) return;
     int i = 0;
     while (i + 1 < strip.marks() && strip.mark(i + 1).number != v.number) ++i;
-    const int32_t to = (int32_t)(strip.mark(i).at - v.now.mark) - (v.now.at >> kFracBits) - (int32_t)(kFade * kMaxSpeed);
+    const int32_t to =
+        (int32_t)(strip.mark(i).at - v.now.mark) - (v.now.at >> kFracBits) - (int32_t)(kFade * kMaxSpeed);
     const int32_t left = (int32_t)((float)to / speed);
     if (left < v.left) v.left = left;
     v.ends = 1;
@@ -220,7 +221,8 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx& ct
     v.open = 0;
     v.name = ev.value;
     v.spot = v.name ? (uint8_t)HIT1 : P.when;
-    // one of the last sounds follows the note, as a sample does. What comes in now doesn't, or a chord would shift a voice
+    // one of the last sounds follows the note, as a sample does. What comes in now doesn't, or a chord would shift a
+    // voice
     v.pitch = v.spot >= HIT1 && !v.name && ev.note >= 0 ? (float)(ev.note - ctx.tonic) * (1.0f / 12.0f) : 0.0f;
     v.pitch += (float)ev.detune * (0.01f / 12.0f);
     v.oneShot = P.sus <= 0.0f || ev.gate == 0;
@@ -257,8 +259,8 @@ void release(void* voice) {
     if (v.active && (v.open || !v.oneShot)) v.stage = kRelease;
 }
 
-// Adds the head's m samples from the place `now` on, times g and its slope. What isn't in yet (a voice the pool fades out
-// is rendered ahead) holds the last sample.
+// Adds the head's m samples from the place `now` on, times g and its slope. What isn't in yet (a voice the pool fades
+// out is rendered ahead) holds the last sample.
 void read(const audio::Strip& strip, uint32_t now, Head& h, float g, float dg, float* out, int m) {
     const int16_t* const ring = strip.ring();
     const uint32_t size = strip.size();
@@ -306,7 +308,9 @@ void read(const audio::Strip& strip, uint32_t now, Head& h, float g, float dg, f
             const int16_t* const p = ring + j;
             a = p[0], b = p[1], c = p[2], d = p[3];
         } else {
-            const auto wrap = [&](int32_t q) { return (float)ring[q < 0 ? q + (int32_t)size : q >= (int32_t)size ? q - (int32_t)size : q]; };
+            const auto wrap = [&](int32_t q) {
+                return (float)ring[q < 0 ? q + (int32_t)size : q >= (int32_t)size ? q - (int32_t)size : q];
+            };
             a = wrap(j), b = wrap(j + 1), c = wrap(j + 2), d = wrap(j + 3);
         }
         const float t = (float)(f & (kOne - 1)) * (1.0f / (float)kOne);
@@ -426,7 +430,10 @@ float level(const void* voice) {
 }
 DBOY_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    return P.tune != 0.0f || P.when >= HIT1 ? 1.05f : P.reverse ? 0.65f : 0.3f;
+    if (P.tune != 0.0f) return 0.85f;
+    return P.when >= HIT1 ? 0.48f
+        : P.reverse       ? 0.58f
+                          : 0.36f;   // a last sound: between one as it is and one that a note turns
 }
 void shed(void*, uint16_t) {}
 DBOY_COLD float tail(const void* patch) { return static_cast<const Patch*>(patch)->tail; }
@@ -435,9 +442,10 @@ void init(void*, const HitCtx&) {}
 using core::Display;
 constexpr uint8_t kLv = core::kLive;
 constexpr const char* kPlays[] = {"ON STEPS", "ALWAYS", nullptr};
-constexpr const char* kWhenNames[] = {"NOW",        "STEP AGO",   "2 STEPS AGO", "BEAT AGO",   "2 BEATS AGO", "BAR AGO",
-                                      "LAST HIT",   "2 HITS AGO", "3 HITS AGO",  "4 HITS AGO", "5 HITS AGO",  "6 HITS AGO",
-                                      "7 HITS AGO", "8 HITS AGO", "LAST LOW",    "LAST MID",   "LAST HIGH",   nullptr};
+constexpr const char* kWhenNames[] = {"NOW",        "STEP AGO",   "2 STEPS AGO", "BEAT AGO",   "2 BEATS AGO",
+                                      "BAR AGO",    "LAST HIT",   "2 HITS AGO",  "3 HITS AGO", "4 HITS AGO",
+                                      "5 HITS AGO", "6 HITS AGO", "7 HITS AGO",  "8 HITS AGO", "LAST LOW",
+                                      "LAST MID",   "LAST HIGH",  nullptr};
 static_assert(sizeof kWhenNames / sizeof kWhenNames[0] == kWhens + 1, "a name each");
 constexpr const char* kOffOn[] = {"OFF", "ON", nullptr};
 const ParamDef kDefs[kParams] = {
@@ -473,7 +481,7 @@ const EngineDesc kDesc = {
     (uint8_t)(sizeof kPages / sizeof kPages[0]),
     sizeof(Patch),
     sizeof(Voice),
-    0,
+    sizeof(Voice),   // the open one
     kOneObject | kMono | kBends | kReadsStrip,
     {{"WHEN", kPerHit | kPerBar, {WHEN, kNoParam}, ListenLaw::Steps, 1},
      {"TUNE", kSmooth | kPerHit | kPerBar, {TUNE, kNoParam}, ListenLaw::Add, 120}},

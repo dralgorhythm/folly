@@ -42,6 +42,11 @@ float next() {
     return (float)(int32_t)noise * (0.25f / 2147483648.0f);
 }
 
+void comesIn() {
+    for (float& x : in) x = next();
+    strip.block(in, kBlock, BarNow{}, 0);
+}
+
 struct Counter {
     uint64_t ticks = 0;
     int blocks = 0;
@@ -64,6 +69,11 @@ unsigned count(const Engine& e) {
     bool alive = false;
     for (int b = 0; b < e.every * e.strikes; ++b) {
         const int at = b % e.every;
+        if (e.d.flags & engines::kReadsStrip) {
+            comesIn();
+            if (at == 0) strip.addMark(strip.end() - 20000);
+            mod.at = strip.end() - kBlock;
+        }
         if (at == 0) {
             core::NoteEvent ev{};
             ev.note = 60;
@@ -181,11 +191,7 @@ int main() {
     sweep({grain::kDesc, 384, 1, 128}, false);
     sweep({bow::kDesc, 64, 3, 0}, true);
     strip.lend(cloud, sizeof cloud / sizeof cloud[0]);
-    for (int b = 0; b < 2048; ++b) {
-        for (float& x : in) x = next();
-        strip.block(in, kBlock, BarNow{}, 0);
-    }
-    strip.addMark(strip.end() - 60000);
+    for (int b = 0; b < 2048; ++b) comesIn();
     sweep({live::kDesc, 64, 3, 0}, true);
     for (int i = 0; i < engines::count(); ++i)
         if (!(swept >> i & 1)) printf("uncosted %s\n", engines::at(i)->name);

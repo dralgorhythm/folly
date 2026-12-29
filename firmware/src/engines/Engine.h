@@ -212,7 +212,8 @@ struct EngineDesc {
     const char* (*nameNow)(const int16_t* v, int p) = nullptr;
     ChordKnob chord = {};
     // Both or neither. open(): the open sound begins in this voice, or the one there turns to this patch; release()
-    // ends it.
+    // ends it. The host keeps that voice in the lane's arena, zeroed first, so that no hit takes it: arenaBytes holds
+    // one.
     Open (*opens)(const void* patch) = nullptr;
     void (*open)(void* voice, const void* patch) = nullptr;
 };
@@ -221,7 +222,7 @@ static_assert(cap::kLaneVoices <= 32, "render() returns one bit per voice in a u
 
 constexpr bool fitsCaps(const EngineDesc& d) {
     return d.patchBytes <= cap::kPatchBytes && d.voiceBytes <= cap::kVoiceBytes && d.nParams < kNoParam &&
-        d.nParams <= cap::kSoundParams;
+        d.nParams <= cap::kSoundParams && !d.open == !d.opens && (!d.open || d.arenaBytes >= d.voiceBytes);
 }
 
 }   // namespace engines

@@ -197,8 +197,8 @@ void sounds() {
     for (auto& w : want) {
         r.turn(live::WHEN, w.first);
         r.hit();
-        ok(plays(w.second), std::string(live::kDesc.params[live::WHEN].list[w.first]) + " plays beat " +
-                                std::to_string(w.second));
+        ok(plays(w.second),
+           std::string(live::kDesc.params[live::WHEN].list[w.first]) + " plays beat " + std::to_string(w.second));
     }
     r.turn(live::WHEN, live::HIT1 + 7);
     r.run(kRate / 2);
@@ -222,15 +222,16 @@ void sounds() {
     r.run(4000);
     const auto crossings = [&](long from, int n) {
         int c = 0;
-        for (int i = 1; i < n; ++i)
-            c += r.out[(size_t)(from + i)] > 0.0f && r.out[(size_t)(from + i - 1)] <= 0.0f;
+        for (int i = 1; i < n; ++i) c += r.out[(size_t)(from + i)] > 0.0f && r.out[(size_t)(from + i - 1)] <= 0.0f;
         return (double)c * kRate / n;
     };
-    ok(fabs(crossings(at, 2200) / 1400 - 1) < 0.05, "a last sound follows the note: " + std::to_string(crossings(at, 2200)));
+    ok(fabs(crossings(at, 2200) / 1400 - 1) < 0.05,
+       "a last sound follows the note: " + std::to_string(crossings(at, 2200)));
     r.hit(r.ctx.tonic + 12, second);
     at = r.now();
     r.run(4000);
-    ok(fabs(crossings(at, 2200) / 700 - 1) < 0.05, "one that a World names doesn't: " + std::to_string(crossings(at, 2200)));
+    ok(fabs(crossings(at, 2200) / 700 - 1) < 0.05,
+       "one that a World names doesn't: " + std::to_string(crossings(at, 2200)));
 
     // the newest goes on as long as it lasts, until another begins
     Rig s(5 * kBar, {{live::WHEN, live::HIT1}});
@@ -265,8 +266,7 @@ void smooth() {
     for (int i = 0; i < 60; ++i) r.mod.bend = (float)i * 0.01f, r.run(320);
     live::kDesc.release(r.voice);
     r.run(kRate / 4);
-    ok(r.jump(from) < 3.5f * usual,
-       "no click: " + std::to_string(r.jump(from)) + " against " + std::to_string(usual));
+    ok(r.jump(from) < 3.5f * usual, "no click: " + std::to_string(r.jump(from)) + " against " + std::to_string(usual));
 }
 
 void opened() {
@@ -338,7 +338,8 @@ void anything() {
 void descriptor() {
     checkDescriptor(live::kDesc);
     std::vector<IdRow> r;
-    for (int i = 0; i < live::kDesc.nParams; ++i) r.push_back({"live." + std::to_string(i), live::kDesc.params[i].name});
+    for (int i = 0; i < live::kDesc.nParams; ++i)
+        r.push_back({"live." + std::to_string(i), live::kDesc.params[i].name});
     const std::string e = checkIdList(here() + "/../core/ids/live.ids", r);
     ok(e.empty(), e);
 }
