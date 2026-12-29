@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "app/Params.h"
+#include "app/Spelling.h"
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
 #include "audio/Marks.h"
@@ -110,7 +111,7 @@ struct Player {
             StepCore& c = stepAt(g, kLane, s);
             setStepOn(c, true);
             c.vel = 127, c.gate = 28;
-            setStepNote(c, note);
+            setStepNotch(*pj, g, kLane, s, note);
             for (auto& l : locks) {
                 const int key = lockKeyOf({core::unit::Live, (uint8_t)l.first}, core::unit::Live);
                 if (key < 0 || !setLock(g, stepPos(kLane, s), (uint8_t)key, (int16_t)l.second))
