@@ -211,8 +211,8 @@ foreach(_opt DBOY_RECOVERY_DRILL DBOY_CRASH_DRILL)
     endif()
 endforeach()
 
-# SHORTWAVE, the lane effect: in main without its page (docs/board_checks/shortwave.md)
-option(DBOY_SHORTWAVE "The lane effect SHORTWAVE, which has no page yet" OFF)
+# SHORTWAVE, the lane effect and its page: docs/board_checks/shortwave.md
+option(DBOY_SHORTWAVE "The lane effect SHORTWAVE and its page" OFF)
 if(DBOY_SHORTWAVE)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SHORTWAVE=1)
 endif()

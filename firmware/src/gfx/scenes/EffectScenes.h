@@ -201,6 +201,23 @@ struct Lamp {
 };
 void lampRoom(Canvas& cv, const Backdrop* smithy, bool opened, float dtMs, const Lamp& to, const Moves& moves);
 
+// SHORTWAVE, core::unit::Wireless (tools/art/wireless.py): a valve for each part of the voice, the low ones fat, that
+// glows whole while that part is loud. CHORD: the dial's pointers, in the lane's colour when its own notes set them.
+// VALVES: one comes out of its socket a click. VOICE: the knob under the hand, and how big the valves are. STATIC: rain
+// on the window. AFTERGLOW: how long they stay lit, and how high their embers stand. WET: the dial's lamp.
+struct Shortwave {
+    static constexpr int kValves = 11, kNotes = 4;
+    float loud[kValves] = {};   // each part of the voice now
+    bool shown = false;   // `loud` is 0..1 already: what a turned knob would do
+    int in = kValves;   // valves in their sockets
+    float mouth = 0.0f;   // -2 the biggest .. 2
+    float rain = 0.0f, wet = 1.0f, ember = 0.3f;   // 0..1
+    bool own = false;
+    float note[kNotes] = {48, 55, 64, 67};   // MIDI
+};
+void wireless(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float dtMs, const Shortwave& to,
+              const Moves& moves);
+
 }   // namespace scenes
 }   // namespace gfx
 
