@@ -587,7 +587,8 @@ void Card::readFolders(SampleLib& lib, const char* from, bool again) {
             if (k < oursEnd) continue;
             const int listed = !again ? -1 : rec ? lib.find(path) : lib.whole(path);
             if (listed >= 0) {   // one a song missed knows no tags yet
-                if (listed >= lib.sortedEnd && !rec) readTags(lib, listed, listed + 1, at, paths_ + pathsCap_);
+                if (lib.items[listed].untagged && !rec) readTags(lib, listed, listed + 1, at, paths_ + pathsCap_);
+                lib.items[listed].untagged = 0;
                 continue;
             }
             if (lib.count >= kMaxSamples) {

@@ -205,7 +205,7 @@ int SampleLib::addMissing(const char* path) {
     it.role = roleOfFolder(folder);
     if (slash) *slash = '/';
     it.path = p;
-    it.gone = 1;
+    it.gone = it.untagged = 1;
     return count++;
 }
 

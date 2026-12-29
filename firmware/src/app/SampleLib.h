@@ -34,6 +34,7 @@ struct SampleItem {
     uint8_t chord : 1;   // a whole chord (app/ChordSound.h)
     uint8_t partial : 1;   // data holds only the start
     uint8_t gone : 1;   // a song or kit names it and it was not on the card (SampleLib::addMissing)
+    uint8_t untagged : 1;   // its folder's TAGS.TXT is still to be read
 };
 
 struct SampleLib {

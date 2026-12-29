@@ -4691,6 +4691,9 @@ static void testMissingSamples() {
         CHECK(lib->count == had);
         CHECK(board::card.ensureLoaded(*lib, gone) == board::Card::Load::Ok && lib->items[gone].data[0] == 1000);
         CHECK(lib->items[gone].root == 69 && lib->items[gone].level == -12);
+        lib->items[gone].root = 0;
+        board::card.indexNew(*lib);
+        CHECK(lib->items[gone].root == 0);   // the tags are read once, not at every return of the card
         CHECK(board::card.loadSlot(1, *pj, *scratch, *lib, missing) && missing == 2);
         CHECK(f_rename(back, "Sample/Elsewhere") == FR_OK);
         start();
