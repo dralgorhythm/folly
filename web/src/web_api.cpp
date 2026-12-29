@@ -390,6 +390,7 @@ struct WebServices : HostServices {
         recorder.setSource(s.source == 0 ? audio::Recorder::Line : audio::Recorder::Output);
         recorder.setMonitor(on ? s.monitor / 127.0f : 0.0f);
         recorder.setListening(on);
+        lineIn.want(audio::LineIn::Page, on && s.source == 0);
         lineGain = powf(10.0f, s.gain * 1.5f / 20.0f);
     }
     bool recStart(const RecSettings& s) override {
@@ -450,13 +451,15 @@ struct WebServices : HostServices {
             rx[2 * i] = rx[2 * i + 1] = (uint32_t)v;
             linePos = (linePos + 1) % ((int)line.size() + kLineGap);
         }
-        recorder.block(rx, left, right, frames, now);
+        if (lineIn.on()) lineIn.block(rx, frames);
+        recorder.block(lineIn, left, right, frames, now);
         for (int i = 0; i < frames; ++i) {   // the monitor joins after the instrument's own peak
             monitorPeak[0] = fabsf(left[i]) > monitorPeak[0] ? fabsf(left[i]) : monitorPeak[0];
             monitorPeak[1] = fabsf(right[i]) > monitorPeak[1] ? fabsf(right[i]) : monitorPeak[1];
         }
     }
     float monitorPeak[2] = {};
+    audio::LineIn lineIn;
     audio::Recorder recorder;
     static constexpr int kLineGap = (int)(2 * kSr);
     std::vector<float> line;
