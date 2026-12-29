@@ -14,7 +14,6 @@ Each has an outline nobody else has, that you can tell filled in with one colour
 | **The keeper** | a post | a long green coat, a white beard like a wave, a lantern held out | patient: about once in eight seconds a hit has the lantern go up, be held, and come down; with nothing played it hangs low | DELAY |
 | **The postie** | a ball on two boots | a red coat, a blue cap, straw hair, a bag as large as the coat | always on the round: walks the treble's path to the tower and home, and waves at either end (`tools/art/world_pets.py`) | RINGING |
 | **The shopkeeper** | a round head between two wide sleeves, elbows out on a counter | silver hair and moustache, a green eyeshade, white sleeves, a red waistcoat | all ears: a hand goes up to one when you play; straightens to buy, leans out as the term runs out | PAWNSHOP (`tools/art/pawnshop.py`) |
-| **The baker** | a mushroom: small, nearly all cap | a wide soft cream cap, dark curls, a dull rose shirt, a cream apron | watches the oven's glass, reaches for the dial when GAIN turns | LIVE, REC (`tools/art/bakery.py`) |
 
 You are seen from behind or turned away: a cheek and a nose at most, never an eye or a mouth. Where Fern, the dog, goes with a person, that person is you. A neighbour stays in their own place, and most places need nobody: one person or one animal leads.
 

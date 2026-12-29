@@ -48,9 +48,6 @@ inline constexpr Thank kThanks[] = {
     {ThankPart::Cast, "KEEPER", "THE KEEPER", "holds the lantern in DELAY"},
     {ThankPart::Cast, "POSTIE", "THE POSTIE", "walks the round in RINGING"},
     {ThankPart::Cast, "SHOPKEEPER", "THE SHOPKEEPER", "buys what you play, in PAWNSHOP"},
-#if DBOY_LIVE
-    {ThankPart::Cast, "BAKER", "THE BAKER", "up before dawn, in LIVE"},
-#endif
     {ThankPart::Cast, "OWLS", "THE FOUR OWLS", "sit up late in OWLS"},
     {ThankPart::Cast, "BIRDS", "THE BIRDS", "come from northern Minnesota"},
     {ThankPart::Cast, "ANIMALS", "FOX, HARE, FROG AND TURTLE", "wait to be found in FINDS"},
