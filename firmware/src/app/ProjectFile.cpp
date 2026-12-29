@@ -818,7 +818,7 @@ void putRow(Out& o, const Project& pj) {
     for (int i = 0; i < pj.rowLen; ++i) {
         o.u8(pj.row[i].ground);
         o.u8(pj.row[i].times);
-        o.u8(pj.row[i].flags);
+        o.u8((uint8_t)pj.row[i].move);
         o.u8(pj.row[i].kit);
     }
     o.u16(pj.nRowEvents);
@@ -843,7 +843,7 @@ void getRow(Cur& c, Project& pj) {
             RowSlot& r = pj.row[pj.rowLen++];
             r.ground = (uint8_t)q.u8(0);
             r.times = (uint8_t)q.u8(1);
-            r.flags = (uint8_t)q.u8(0);
+            r.move = (int8_t)q.u8(0);
             r.kit = (uint8_t)q.u8(0);
         }
         q.skip();
