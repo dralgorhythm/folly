@@ -10436,7 +10436,7 @@ static void testPresetFx() {
 }
 
 static std::vector<uint16_t> frameOf(Rig& r) {
-    static uint8_t arena[64 * 1024];   // the board's size (main.cpp frameArena)
+    static uint8_t arena[64 * 1024];
     static uint16_t strip[gfx::kWidth * 20];
     gfx::Canvas cv(arena, sizeof(arena));
     r.ui->settle();
