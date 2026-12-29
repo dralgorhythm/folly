@@ -178,6 +178,7 @@ std::string facts() {
             {"PROJECTS EXPORT", "project-export"},
             {"HARMONY GROUND", "harmony_upper"},
             {"HAND KNOBS", "hand_knobs"},
+            {"SOUNDS KNOBS", "browse-vary"},
             {"SONG CHANGES", "deck-changes-empty"},
             {"MIX CHORUS", "mix_chorus"},
             {"SLICE EDIT", "slice_edit"},

@@ -109,6 +109,7 @@ static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
 
 static void drawSoundLabel(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     if (!f.tp.playing || f.sounding) return;
+    if (f.heard.bench && !f.heard.bench->heard()) return;   // a LIVE lane says that first, in the same place
     if (!ui.laneHeard(ui.part())) note(cv, "MUTED");
     else if (!lanePlaysOn(ui.project(), ui.pattern(), ui.part())) note(cv, "NO NOTES");
 }

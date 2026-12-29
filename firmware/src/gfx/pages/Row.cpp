@@ -324,6 +324,7 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         t.clear();
         if (offered) t.ch('G').num(madeFrom + 1).add("'S ").add(part);
         else t.add("GROUND ").num(sl.ground + 1);
+        if (!offered && sl.move) t.add(sl.move > 0 ? "  +" : "  ").num(sl.move);
         cv.text(F::kDisplay600_16, x + 14, kSheetY + 14, t.c_str(), kCardInk, Align::Left, kLs06);
         t.clear();
         if (g.bars > 1) t.add("BAR ").num(bar + 1).ch('/').num(g.bars);

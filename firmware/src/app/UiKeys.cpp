@@ -253,7 +253,7 @@ void Ui::keysTick() {
         const Progression& pg = pattern().prog;
         const int s = tp_.chordSlot;
         if (!tp_.playing || s != harmonyWait_ || s >= progLength(pg) ||
-            (tp_.chordDegree == pg.slots[s].degree &&
+            (tp_.chordWritten == pg.slots[s].degree &&
              ((tp_.chordFlags & kChordBorrow) != 0) == ((pg.slots[s].flags & kSlotBorrow) != 0))) {
             harmonyWait_ = -1;
             dirty();
