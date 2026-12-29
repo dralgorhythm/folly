@@ -71,6 +71,11 @@ static void pack() {
     faded();
     board::card.packCache(*samples);
 }
+bool packSamples() {
+    if (!board::card.canEvict(*samples, *project)) return false;
+    pack();
+    return true;
+}
 
 bool stripBack() {
     if (!board::card.top()) return false;

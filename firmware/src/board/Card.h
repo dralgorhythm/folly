@@ -207,7 +207,7 @@ class Card {
    private:
     void allocate();
     bool writeWav(const char* path, const int16_t* data, uint32_t frames, uint32_t rate);
-    bool writeTake(app::SampleItem& it);
+    bool writeTake(const app::SampleLib& lib, app::SampleItem& it);
     // `cut`: a longer one gives its first `capacity` frames instead of Full.
     Load beginRead(const app::SampleLib& lib, int i, int16_t* out, size_t capacity, bool cut);
     Load readMore();   // for kReadMs
@@ -271,7 +271,7 @@ class Card {
     char* paths_ = nullptr;
     // below shippedPaths_: in /FOLLY/SAMPLES; the rest in /Sample
     size_t pathsCap_ = 0, pathsUsed_ = 0, shippedPaths_ = 0;
-    char* pathRoom(size_t bytes);   // SampleLib::pathRoom
+    char* pathRoom(int bytes);   // SampleLib::pathRoom
     bool isShipped(const char* path) const { return path >= paths_ && path < paths_ + shippedPaths_; }
     void readFolders(app::SampleLib& lib, const char* from, bool again);
     int firstCardSample_ = 0;

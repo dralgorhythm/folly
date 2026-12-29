@@ -414,6 +414,7 @@ app::Toast Card::problem() {
         return !gPin.in ? app::Toast::NoCard : noVolume_ ? app::Toast::CardFormat : app::Toast::CardNoAnswer;
     // FAT12 and FAT16: read, never written
     if (gFault == storage::CardFault::NoVolume) return app::Toast::CardFormat;
+    if (gFault == storage::CardFault::TooManyFolders) return app::Toast::TooManyFiles;   // a healthy card
     if (locked_) return app::Toast::CardLocked;
     if (writeProblem()) return canRetry() ? app::Toast::CardRetry : app::Toast::CardError;
     return gWhy;
@@ -457,8 +458,8 @@ static int byPath(const void* a, const void* b) {
 
 static constexpr const char* kTagsFile = "TAGS.TXT";
 static constexpr size_t kTagsBuf = 1024;
-static void readTags(SampleLib& lib, int first, const char* dirPath, char* buf) {
-    if (first >= lib.count) return;
+static void readTags(SampleLib& lib, int first, int end, const char* dirPath, char* buf) {
+    if (first >= end) return;
     char path[kFolderPath + sizeof("/TAGS.TXT")];
     strcpy(path, dirPath);
     strncat(path, "/", sizeof(path) - strlen(path) - 1);
@@ -471,7 +472,7 @@ static void readTags(SampleLib& lib, int first, const char* dirPath, char* buf) 
         have += got;
         const bool last = got == 0 || have < kTagsBuf;
         size_t used = 0;
-        lib.applyTags(first, lib.count, buf, have, last ? nullptr : &used);
+        lib.applyTags(first, end, buf, have, last ? nullptr : &used);
         if (last) break;
         if (used == 0) used = have;
         memmove(buf, buf + used, have - used);
@@ -488,7 +489,7 @@ int Card::indexSamples(SampleLib& lib) {
         paths_ = new char[kPathPool];
         pathsCap_ = kPathPool - kTagsBuf;
     }
-    lib.pathRoom = [](size_t bytes) { return card.pathRoom(bytes); };
+    lib.pathRoom = [](int bytes) { return card.pathRoom(bytes); };
     pathsUsed_ = 0;
     samplesIgnored_ = foldersIgnored_ = 0;
     // with no card too: loads empty the memory of the samples from here on, and the built-in drums have no file
@@ -504,10 +505,10 @@ int Card::indexSamples(SampleLib& lib) {
     return lib.count - firstCardSample_;
 }
 
-char* Card::pathRoom(size_t bytes) {
-    if (!paths_ || pathsUsed_ + bytes > pathsCap_) return nullptr;
+char* Card::pathRoom(int bytes) {
+    if (!paths_ || (int)pathsUsed_ + bytes > (int)pathsCap_) return nullptr;
     char* const p = paths_ + pathsUsed_;
-    pathsUsed_ += bytes;
+    pathsUsed_ = (size_t)((int)pathsUsed_ + bytes);
     return p;
 }
 
@@ -583,7 +584,12 @@ void Card::readFolders(SampleLib& lib, const char* from, bool again) {
             put(path);
             int k = ours;
             while (k < oursEnd && strcmp(lib.items[k].path, path)) ++k;
-            if (k < oursEnd || (again && (rec ? lib.find(path) : lib.whole(path)) >= 0)) continue;
+            if (k < oursEnd) continue;
+            const int listed = !again ? -1 : rec ? lib.find(path) : lib.whole(path);
+            if (listed >= 0) {   // one a song missed knows no tags yet
+                if (listed >= lib.sortedEnd && !rec) readTags(lib, listed, listed + 1, at, paths_ + pathsCap_);
+                continue;
+            }
             if (lib.count >= kMaxSamples) {
                 ++samplesIgnored_;
                 continue;
@@ -600,7 +606,7 @@ void Card::readFolders(SampleLib& lib, const char* from, bool again) {
         f_closedir(&dir);
         const uint8_t role = SampleLib::roleOfFolder(name);   // TAGS.TXT may correct it
         for (int i = first; i < lib.count; ++i) lib.items[i].role = role;
-        if (tags) readTags(lib, first, at, paths_ + pathsCap_);
+        if (tags) readTags(lib, first, lib.count, at, paths_ + pathsCap_);
     }
 }
 
@@ -682,7 +688,7 @@ bool Card::writeWav(const char* path, const int16_t* data, uint32_t frames, uint
     return false;
 }
 
-bool Card::writeTake(SampleItem& it) {
+bool Card::writeTake(const SampleLib& lib, SampleItem& it) {
     char file[24] = "";
     char path[48] = "";
     saveError_ = -1;   // see writeProblem()
@@ -703,7 +709,7 @@ bool Card::writeTake(SampleItem& it) {
         strcpy(path, "Sample/REC/");
         strcat(path, file);
         const FRESULT st = f_stat(path, &fi);
-        if (st == FR_OK) continue;
+        if (st == FR_OK || lib.whole(path + strlen("Sample/")) >= 0) continue;   // a song may miss that one
         if (st != FR_NO_FILE) {
             saveError_ = (int)st;
             break;
@@ -712,8 +718,7 @@ bool Card::writeTake(SampleItem& it) {
         break;
     }
     if (!saved) return false;
-    const size_t need = strlen("REC/") + strlen(file) + 1;
-    if (char* p = pathRoom(need)) {
+    if (char* p = pathRoom((int)(strlen("REC/") + strlen(file)) + 1)) {
         strcpy(p, "REC/");
         strcat(p, file);
         it.path = p;
@@ -730,7 +735,7 @@ int Card::keepRecording(SampleLib& lib, uint32_t frames, uint32_t rate) {
     it.length = frames;
     it.rate = rate;
     it.data = cache_ + cacheUsed_;
-    if (!writeTake(it)) {
+    if (!writeTake(lib, it)) {
         lateTriedAt_ = restarts_;
         // In memory only, until keepLateTakes. Numbered, as a project finds a sample by its name.
         static int unsaved = 0;
@@ -753,7 +758,7 @@ bool Card::hasLateTakes(const SampleLib& lib, bool anew) const {
 int Card::keepLateTakes(SampleLib& lib) {
     int left = 0;
     for (int i = firstCardSample_; i < lib.count; ++i)
-        if (isLateTake(lib.items[i]) && (left || !writeTake(lib.items[i]))) ++left;
+        if (isLateTake(lib.items[i]) && (left || !writeTake(lib, lib.items[i]))) ++left;
     if (left) lateTriedAt_ = restarts_;
     return left;
 }

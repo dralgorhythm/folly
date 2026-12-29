@@ -227,6 +227,12 @@ int tune(State& s, float note, bool fresh) {
         s.off = (int8_t)lean::floorInt(o + 0.5f), s.placed = true;
     return s.notes[0] + 12 * s.off;
 }
+DBOY_COLD uint32_t chordOf(const State& s) {
+    uint32_t m = 0;
+    for (const uint8_t c : s.chord)
+        if (c) m |= 1u << c % 12;
+    return m ? m : s.mask;
+}
 // once a piece, so built for size: 0.3 KB for 0.02 units
 DBOY_COLD void aim(State& s) {
     const int8_t* const way = kWays[s.way];
@@ -258,10 +264,7 @@ DBOY_COLD void aim(State& s) {
     const float note = midi(s.period), plain = midi(s.heard);   // the note is chosen without the lean
     const bool fresh = s.want < 0;
     s.mid = s.mid == 0 ? plain : s.mid + 0.0005f * (plain - s.mid);
-    uint32_t chord = 0;
-    for (const uint8_t c : s.chord)
-        if (c) chord |= 1u << c % 12;
-    if (!chord) chord = s.mask;
+    const uint32_t chord = chordOf(s);
     const int w = s.follow == OfLane && s.notes[0] ? tune(s, plain, fresh)
                                                    : nearest(s, s.follow == OfChord ? chord : s.mask, plain);
     s.want = (int8_t)w;
@@ -269,21 +272,11 @@ DBOY_COLD void aim(State& s) {
     s.bend = s.glide >= 1 ? need
         : fresh           ? 0.0f
                           : s.bend + s.glide * (need - s.bend);   // the pull is slow, not the note: a vibrato lives
-    int at[3] = {w, w, w};
-    for (int i = 0; i < 2; ++i) {
-        const int d = way[i], step = d < 0 ? -1 : 1;
-        if (!d) break;
-        if (d == 12 || d == -12) {
-            at[i + 1] = w + d;
-            continue;
-        }
-        int k = (d == 2 ? at[1] : w) + 3 * step;   // the chord's next note, a third away at least
-        while (!(chord >> ((k + 120) % 12) & 1)) k += step;
-        at[i + 1] = k;
-    }
+    int far[3] = {};
+    tuneOthers(s.way, w, chord, far + 1);
     for (int i = 0; i < 3; ++i) {
         const float off = i == 0 ? 0 : i == 1 ? 0.07f * s.width : -0.07f * s.width;
-        const float x = s.v[i].ratio = lean::fastExp2(lean::fclamp(s.bend + (float)(at[i] - w) + off, -18, 24) *
+        const float x = s.v[i].ratio = lean::fastExp2(lean::fclamp(s.bend + (float)far[i] + off, -18, 24) *
                                                       (1 / 12.0f));   // the ring's length, a hop of 12
         if (x < 1)
             s.v[i].toL *= 0.5f + 0.5f / x, s.v[i].toR *= 0.5f + 0.5f / x;   // grains wide apart are a quieter voice
@@ -440,9 +433,13 @@ void turn(void* p, float* l, float* r, int n, float wet) {
 DBOY_COLD float level(const void* p, int k) {
     const State& s = *(const State*)p;
     const float period = s.period;
+    if (k == kTuneMay) return (float)(s.follow == OfChord ? chordOf(s) : s.mask) * (1 / 4096.0f);
+    if (k == kTuneLoud) return s.top;
     if (period <= 0) return 0;
+    if (k == kTuneTo) return s.want > 0 ? (float)s.want * (1 / 128.0f) : 0;
     const float in = 69.0f + 12.0f * lean::fastLog2(44100.0f / 440.0f / period);
     if (k == kTuneHeard) return in * (1 / 128.0f);
+    if (k < kTuneLead || k > kTuneOther2) return 0;   // another effect's page asked
     const Voice& v = s.v[k - kTuneLead];
     return v.toL + v.toR > 1e-9f ? (in + 12.0f * lean::fastLog2(v.ratio)) * (1 / 128.0f) : 0;
 }
@@ -466,6 +463,16 @@ DBOY_COLD float cost(const int16_t* v) {
     return costOf(v, !v[LEVEL] ? 0 : (way[0] != 0) + (way[1] != 0));
 }
 }   // namespace
+DBOY_COLD void tuneOthers(int harmony, int note, uint32_t chord, int far[2]) {
+    for (int i = 0, from = 0; i < 2; ++i, from = far[0]) {
+        const int d = kWays[harmony][i], step = d < 0 ? -1 : 1;
+        far[i] = d;
+        if (!d || d == 12 || d == -12) continue;
+        int k = (d == 2 ? from : 0) + 3 * step;   // the chord's next note, a third away at least
+        while (!(chord >> ((note + k + 120) % 12) & 1)) k += step;
+        far[i] = k;
+    }
+}
 extern const EffectDesc kVoiceTune;
 constexpr EffectDesc kVoiceTune = {core::unit::LaneVoiceTune,
                                    "VOICE TUNE",

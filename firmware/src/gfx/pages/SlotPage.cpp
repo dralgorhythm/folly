@@ -3,10 +3,12 @@
 
 #include <algorithm>
 
+#include "app/Spelling.h"
 #include "fx/lane/BadLine.h"
 #include "fx/lane/Resonator.h"
 #include "fx/lane/Shortwave.h"
 #include "fx/lane/Singer.h"
+#include "fx/lane/VoiceTune.h"
 #include "gfx/Heard.h"
 #include "gfx/Names.h"
 #include "gfx/pages/FxPicture.h"
@@ -290,6 +292,73 @@ void shortwaveSet(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t
                      f.moves);
 }
 
+#if DBOY_VOICE_TUNE
+// The notes of the song's chord at a step of the Ground, a bit a pitch class
+uint32_t chordBits(const Project& pj, const Ground& g, int step) {
+    int iv[kMaxChordNotes];
+    const lens::Chord c = chordAtStep(pj, g, step, iv);
+    uint32_t bits = 1u << mod(c.root + pj.key, 12);
+    for (int i = 0; i < (c.all ? c.all : c.tri); ++i) bits |= 1u << mod(c.root + iv[i] + pj.key, 12);
+    return bits;
+}
+
+void voiceTown(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
+    constexpr int kTunes = 2, kSpeed = 3, kMouth = 4, kHarmony = 5, kLevel = 6, kWidthOf = 7, kToChord = 1, kToLane = 2;
+    const SlotPages& pages = ui.slotPages();
+    const int lane = ui.part(), record = pages.recordAt();
+    const Project& pj = ui.project();
+    const Ground& g = ui.pattern();
+    scenes::Tune t;
+    t.barMs = 240000.0f / fmaxf((float)f.tp.bpm, 20.0f);
+    const bool on = f.tp.playing && f.tp.gstep >= 0;
+    if (on) t.at = f.tp.through(cap::kStepsPerBar);
+    if (!pages.offHere() && !pages.rests(pages.place())) {
+        const auto note = [&](int k) { return 128.0f * ui.slotLevel(lane, record, k); };
+        t.heard = note(fx::lane::kTuneHeard);
+        t.lead = note(fx::lane::kTuneLead);
+        t.other[0] = note(fx::lane::kTuneOther);
+        t.other[1] = note(fx::lane::kTuneOther2);
+        t.to = scenes::nearest(note(fx::lane::kTuneTo));
+        t.loud = (20.0f * log10f(ui.slotLevel(lane, record, fx::lane::kTuneLoud) + 1e-5f) + 36.0f) * (1.0f / 30.0f);
+    }
+    t.runs = f.tp.playing || t.heard > 0.0f;
+    t.turned = f.turnMs < kLookMs && t.heard <= 0.0f;
+    t.key = (uint8_t)pj.key;
+    t.scale = (uint8_t)pj.scale;
+    if (const Scale& s = kScales[pj.scale]; s.count) {
+        t.own = 0;
+        for (int i = 0; i < s.count; ++i) t.own |= 1u << (s.deg[i] + pj.key) % 12;
+    }
+    const uint32_t chord = chordBits(pj, g, on ? f.tp.shownStep : 0);
+    const int may = t.runs ? (int)(4096.0f * ui.slotLevel(lane, record, fx::lane::kTuneMay)) : 0;
+    t.may = may ? (uint32_t)may : v[kTunes] == kToChord ? chord : t.own;
+    t.lane = v[kTunes] == kToLane;
+    if (const int len = ui.lane().len; t.lane && ui.lane().under == SRC_STEPS && len) {
+        const int bar = on ? f.tp.gstep / scenes::Tune::kSteps * scenes::Tune::kSteps : 0;
+        int last = 0;
+        for (int i = 0; i < scenes::Tune::kSteps; ++i) {   // a note holds until the next
+            const int at = (bar + i) % len;
+            if (const StepCore& s = stepAt(g, lane, at); stepOn(s))
+                last = clampi(stepSounds(pj, g, lane, at, s, nullptr), 0, 127);
+            t.next[i] = (uint8_t)last;
+        }
+    }
+    for (int k = 0; k < 12; ++k) {
+        int far[2];
+        fx::lane::tuneOthers(v[kHarmony], k, chord, far);
+        for (int i = 0; i < 2; ++i) t.far[k][i] = (int8_t)far[i];
+    }
+    t.pull = (float)v[fx::lane::WET] * 0.001f;
+    t.slowMs = fx::lane::find(core::unit::LaneVoiceTune)->real(v, kSpeed).x;
+    t.mouth = (float)v[kMouth] * 0.01f;
+    t.level = (float)v[kLevel] * 0.001f;
+    t.width = (float)v[kWidthOf] * 0.001f;
+    const Since last = since(0x4f00u + (uint32_t)lane, f.nowMs, f.arrives);
+    scenes::hillTown(cv, views::backdropOf(core::unit::HillTown + kCast), kPartHex[lane], last.opened, last.dtMs, t,
+                     f.moves);
+}
+#endif
+
 void lake(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
     drawLanePlace(cv, ui, f, SLOT_DELAY, v);
 }
@@ -319,6 +388,9 @@ constexpr EffectPlace kPlaces[] = {
     {core::unit::LaneSinger, core::unit::Chapel, singerChapel},
     {core::unit::LaneCrease, core::unit::FoldCliff, creaseCliff},
     {core::unit::LaneShortwave, core::unit::Wireless, shortwaveSet},
+#if DBOY_VOICE_TUNE
+    {core::unit::LaneVoiceTune, core::unit::HillTown, voiceTown},
+#endif
 };
 const EffectPlace* placeOf(const Ui& ui) {
     const fx::lane::EffectDesc* const d = ui.slotPages().onShow();

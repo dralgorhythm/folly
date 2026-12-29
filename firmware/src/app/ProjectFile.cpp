@@ -1358,6 +1358,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     for (int16_t& m : sampleTable().map) m = -1;
     bool samples = false;
     const int listed = lib ? lib->count : 0;
+    char* const paths = lib && lib->pathRoom ? lib->pathRoom(0) : nullptr;
     In in{&src, true, 0};
     Cur body{&in, h.size - (uint32_t)kFileHeaderBytes};
     for (int i = 0; i < h.sections && in.ok; ++i) {
@@ -1398,6 +1399,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     }
     if (!in.ok || body.left != 0 || in.crc != h.crc) {
         if (lib) lib->count = listed;   // a damaged file's names
+        if (paths) lib->pathRoom((int)(paths - lib->pathRoom(0)));
         return false;
     }
     if (lib && samples) remap(scratch);

@@ -16,6 +16,7 @@
 #include "audio/Strip.h"
 #include "board/Lcd.h"
 #include "fx/lane/Shortwave.h"
+#include "fx/lane/VoiceTune.h"
 
 namespace {
 
@@ -516,6 +517,32 @@ const std::vector<View>& budgetViews() {
              for (int k = 0; k < fx::lane::kVoiceBands; ++k)
                  r.sv.levelsNow[(size_t)k] = (k + f / 15) % 3 ? loud : 0.2f * loud;
              r.sv.levelsNow[(size_t)fx::lane::kVoiceNotes] = 60.0f / 128.0f;
+         }},
+        // sung in short words, one voice on each side; the hill goes up a fifth every other bar and back
+        {"FX voice tune",
+         [](Rig& r) {
+             r.holds(0, 0, core::unit::LaneVoiceTune);
+             r.pj->sounds[0].slots.rec[0].v[5] = 3;   // HARMONY
+             r.key(Key::ModK);
+         },
+         [](Rig& r, int f) {
+             constexpr float kNote = 1.0f / 128.0f;
+             static constexpr float kWords[] = {60, 64, 62, 67, 65};
+             const float to = kWords[f / 12 % 5] + (f / 60 % 4 > 1 ? 7.0f : 0.0f);
+             if (f % 12 > 9) {
+                 r.sv.levelsNow = {};
+                 return;
+             }
+             const float sung = to + 0.7f * expf(-(float)(f % 12) * 0.5f) - 0.3f;
+             r.sv.levelsNow = {};
+             const std::pair<int, float> now[] = {{fx::lane::kTuneHeard, sung * kNote},
+                                                  {fx::lane::kTuneLead, to * kNote},
+                                                  {fx::lane::kTuneOther, (to + 4.0f) * kNote},
+                                                  {fx::lane::kTuneOther2, (to - 3.0f) * kNote},
+                                                  {fx::lane::kTuneTo, to * kNote},
+                                                  {fx::lane::kTuneLoud, 0.2f},
+                                                  {fx::lane::kTuneMay, 0xab5 / 4096.0f}};
+             for (const auto& n : now) r.sv.levelsNow[(size_t)n.first] = n.second;
          }},
         {"FX comb",
          [](Rig& r) {

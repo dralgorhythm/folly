@@ -55,8 +55,8 @@ struct SampleLib {
     int whole(const char* path) const;   // exact case
     // Lists a path the card lacks, with no audio, so a save names it again. -1: a built-in one's name, or no room.
     int addMissing(const char* path);
-    // Memory for a listed path; nullptr: full. Unset: nothing missing is listed.
-    char* (*pathRoom)(size_t bytes) = nullptr;
+    // Memory for a listed path; nullptr: full. Below 0: the last bytes back. Unset: nothing missing is listed.
+    char* (*pathRoom)(int bytes) = nullptr;
     static const char* folderName(const char* folder);   // a category's name from a folder's whole path
     static void nameOf(const char* file, char (&out)[kSampleNameLen]);   // without .wav; a long one loses its middle
     // A category's samples need not sit together. Main loop only.
