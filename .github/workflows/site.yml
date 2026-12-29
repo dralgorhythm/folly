@@ -1,12 +1,15 @@
-# Builds the website and puts it on GitHub Pages (docs/RELEASE.md). Started by hand, and only from main.
+# Builds the website and puts it on GitHub Pages (docs/RELEASE.md). Started by hand or by release.yml, and only from main.
 # While docs/VERSION.txt has no release with its install zip, no page offers the download (tools/make_site_zip.sh --before-release).
 name: publish the site
 on:
   workflow_dispatch:
     inputs:
       ref:
-        description: What to build, a tag or a commit. Empty, main as it is
+        description: What to build, a tag, a commit or main. Empty, the newest release
         default: ""
+  workflow_call:
+    inputs:
+      ref: { type: string, required: true }
 permissions:
   contents: read
 concurrency: { group: site, cancel-in-progress: false }
@@ -21,9 +24,18 @@ jobs:
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
       CCACHE_COMPILERCHECK: "%compiler% --version"   # as ci.yml's web job, whose cache this reads
+    outputs: { ref: "${{ steps.what.outputs.ref }}" }
     steps:
+      - id: what   # the site shows what the download is, so main only when it is asked for
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.ref }}
+        run: |
+          [ -n "$REF" ] || REF=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          [ "$REF" != main ] || REF=$GITHUB_SHA
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
-        with: { ref: "${{ inputs.ref || github.sha }}" }
+        with: { ref: "${{ steps.what.outputs.ref }}" }
       - id: image   # the packages belong to one runner image (tools/ci_apt.sh)
         run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v6
@@ -76,13 +88,13 @@ jobs:
         uses: actions/deploy-pages@v5
   # The address itself, as a visitor has it: the pages, the films and every lesson, in headless Chrome (web/test/site.mjs)
   try:
-    needs: deploy
+    needs: [build, deploy]
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     env: { SITE: "${{ needs.deploy.outputs.url }}" }
     steps:
       - uses: actions/checkout@v7
-        with: { ref: "${{ inputs.ref || github.sha }}" }
+        with: { ref: "${{ needs.build.outputs.ref }}" }
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - name: This commit is what the address answers with
