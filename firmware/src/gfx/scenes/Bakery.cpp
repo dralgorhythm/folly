@@ -189,7 +189,8 @@ void knife(Canvas& cv, float col, const Knife& k) {
     static constexpr uint8_t kWide[] = {1, 2, 3, 4, 5, 6, 6, 7, 7, 8};
     constexpr int kBlade = 19, kHandle = 11, kMost = kWide[sizeof kWide - 1];
     constexpr uint32_t kSteel = 0xb4bccc, kBack = 0x7c849c, kEdge = 0xf8fcff;
-    const int x = nearest(colX(col)), cake = 88 - k.up, side = 88 - k.beside, point = cake + k.deep, heel = point - kBlade;
+    const int x = nearest(colX(col)), cake = 88 - k.up, side = 88 - k.beside, point = cake + k.deep,
+              heel = point - kBlade;
     // from its back toward its edge, which goes first
     const auto box = [&](int from, int to, int y0, int y1, uint32_t c) {
         if (y1 > y0) cv.fill(k.back ? x - to * kPx : x + from * kPx, y0 * kPx, (to - from) * kPx, (y1 - y0) * kPx, c);

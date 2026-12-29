@@ -112,7 +112,8 @@ struct Page {
             const uint32_t hit = r.tp.hitAtMs[kLane];
             if (hit) {
                 const float gate = r.ring.count(kLane)
-                    ? (float)gateLen(r.ring.at(kLane, r.ring.count(kLane) - 1).gate) * (float)(kStepSamples * 1000 / kRate) / 32
+                    ? (float)gateLen(r.ring.at(kLane, r.ring.count(kLane) - 1).gate) *
+                        (float)(kStepSamples * 1000 / kRate) / 32
                     : 0.0f;
                 r.sv.active[kLane] = (float)(r.sv.now - hit) < gate + (float)knob(lv::RELEASE);
             }

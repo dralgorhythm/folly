@@ -4,8 +4,9 @@
 #include "gfx/scenes/Scene.h"
 
 // LIVE: the slice of the bar that the lane plays stands up out of the cake, as high as the lane is loud: it comes and
-// goes by ATTACK to RELEASE. A knife comes down where it begins and goes through it as it plays: faster and less deep as
-// TUNE goes up, its edge the other way with REVERSE. WHEN says which slice. PLAYS: the lane's steps on the cake's board.
+// goes by ATTACK to RELEASE. A knife comes down where it begins and goes through it as it plays: faster and less deep
+// as TUNE goes up, its edge the other way with REVERSE. WHEN says which slice. PLAYS: the lane's steps on the cake's
+// board.
 namespace gfx::scenes {
 namespace {
 using namespace bakery;
@@ -129,11 +130,14 @@ void sliceOfCake(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         }
     // of NOW it goes just behind the bag
     const float most = (float)slice.to - 2.0f, col = when == lv::NOW ? at * kEach - 27.0f : fminf(at * kEach, most);
-    knife(cv, col, {slice.up, slice.over((int)col + (back ? -Knife::kCols : Knife::kCols)), nearest(s.deep - s.tune), back, lane});
     if (in.cast) {
         bag(cv, *in.cast, b, h.stepMs, {});
         people(cv, *in.cast, b, h.stepMs, in.moves);
     }
+    // over the bag: of a bar ago both are at one place
+    knife(
+        cv, col,
+        {slice.up, slice.over((int)col + (back ? -Knife::kCols : Knife::kCols)), nearest(s.deep - s.tune), back, lane});
 }
 
 }   // namespace gfx::scenes
