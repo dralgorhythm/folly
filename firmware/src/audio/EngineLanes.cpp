@@ -384,6 +384,12 @@ __attribute__((noinline)) void EngineLanes::endGone(Lane& L, float* l, float* r)
     if (r) memset(r, 0, kSeg * sizeof(float));
 }
 
+// Before the lane's LEVEL and COLOUR, as the voice was.
+__attribute__((noinline)) void EngineLanes::playFades(const Lane& L, float* l, float* r, int n) {
+    float none[kSeg] = {};
+    pool_->playFades(&L, l, r ? r : none, n);
+}
+
 __attribute__((noinline)) void EngineLanes::playRest(Lane& L, float* l, float* r, int n) {
     if (L.after < kTailWorth) {
         L.rest = 0;
@@ -681,6 +687,7 @@ void EngineLanes::render(int lane, float* l, float* r, int n) {
     if (L.rest) playRest(L, l, r, n);
     const bool fades = pool_->fadesPlaying(&L) > 0;   // voices the pool took from this lane
     if (!L.d || (sounding(lane) == 0 && !L.own.v && !fades)) {
+        if (fades) playFades(L, l, r, n);   // the engine is gone: its fade ends all the same
         colour(L, nullptr, nullptr, l, r, n);   // its tail
         L.clock += (uint32_t)n;   // in silence too
         return;
@@ -693,7 +700,7 @@ void EngineLanes::render(int lane, float* l, float* r, int n) {
     if (L.slides) slideOn(L);
     if (L.d->flags & engines::kReadsStrip) playOpen(L, bl, side, n);
     renderVoices(L, bl, side, n);
-    if (fades) pool_->playFades(&L, bl, side, n);   // under the lane's LEVEL and COLOUR, as the voice was
+    if (fades) playFades(L, bl, side, n);
     if (!(fabsf(bl[n - 1]) < kGone && (mono || fabsf(br[n - 1]) < kGone))) endGone(L, bl, side);
     colour::level(L.cs, bl, side, n);
     colour(L, bl, side, l, r, n);

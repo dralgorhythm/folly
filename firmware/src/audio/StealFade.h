@@ -37,12 +37,14 @@ class StealFades {
                     f.r[i] *= g;
                 }
     }
-    void play(const Owner* owner, float* left, float* right, int frames) {   // `right` null: one channel
+    void play(const Owner* owner, float* left, float* right, int frames) {
         for (Fade& f : f_) {
             if (f.owner != owner) continue;
             const int n = frames < kFrames - f.at ? frames : kFrames - f.at;
-            for (int i = 0; i < n; ++i) left[i] += f.l[f.at + i];
-            for (int i = 0; right && i < n; ++i) right[i] += f.r[f.at + i];
+            for (int i = 0; i < n; ++i) {
+                left[i] += f.l[f.at + i];
+                right[i] += f.r[f.at + i];
+            }
             f.at += n;
             if (f.at >= kFrames) f.owner = nullptr;
         }
