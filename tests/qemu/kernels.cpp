@@ -1096,7 +1096,7 @@ void pedalBlock() {
 constexpr int kPedalRuns = 2400;   // a bar at 140 BPM: the song is one long, so it goes round once
 // hold.longest: the longest the panel keeps the audio interrupt out (app::AudioHold is PRIMASK on the board), in the
 // biggest song there can be: a kit that changes every lane's engine lands, the panel clears the locks it left, and UNDO
-// takes it all back: while the song plays, and stopped.
+// takes it all back: while the song plays, stopped, and under a slot's kit.
 struct HoldClock : HostServices {
     int depth = 0;
     uint32_t from = 0, longest = 0;
@@ -1292,6 +1292,47 @@ void holdPrepare() {
     holdUi = new (holdUiAt) app::Ui(holdPj, holdTp, stressLib, *holds);
     holdUi->startedOn({(int16_t)app::kNoSlot, false});
 }
+// UNDO of a kit on the player's own sounds while the song plays on its slot's kit. Leaves the song's page on.
+uint32_t holdUnderKit() {
+    static app::Kit home __attribute__((section(".sdram")));
+    const auto tap = [](app::Key k) {
+        holdUi->keyDown(k);
+        holdUi->keyUp(k);
+    };
+    holdTp.songKit.home = &home;
+    app::rowSlotInsert(holdPj, 0, 0);
+    holdPj.row[0].kit = 1;
+    holdPj.rowLoop = true;
+    holdUi->keyDown(app::Key::Shift);
+    tap(app::Key::Lane);
+    holdUi->keyUp(app::Key::Shift);
+    holdUi->undoing().start();
+    const uint32_t was = app::projectMark(holdPj);
+    holds->now += 5000;
+    holdUi->undoing().begin(holds->now);
+    holdUi->undoing().name("KIT", true);
+    holdUi->undoing().lands("KIT", true);
+    app::postKitSwap(holdPj, holdTp, *holds, holdKit, core::LandGrid::Step);
+    holdFor(200);
+    app::kitOf(holdPj, "S", holdStaged);   // the slot's kit, staged by hand
+    holdTp.songKit.ready = holdPj.row[0].kit;
+    tap(app::Key::Play);
+    holdFor(400);
+    bool ok = holdTp.songKit.on && app::projectMark(holdPj) != was;
+    holds->longest = 0;
+    for (int i = 0; i < 3 && home.sounds[0].engine == holdKit.sounds[0].engine; ++i) {
+        tap(app::Key::SongK);
+        holdFor(200);
+    }
+    ok = ok && holdTp.songKit.on;
+    const uint32_t longest = holds->longest;
+    tap(app::Key::Stop);
+    app::songKitHome(holdPj, holdTp);
+    ok = ok && app::projectMark(holdPj) == was;
+    holdPj.row[0].kit = 0;
+    holdTp.songKit.home = nullptr;
+    return ok ? longest : 0xFFFFFF;
+}
 void holdRun() {
     const uint32_t was = app::projectMark(holdPj);
     bool back = true;
@@ -1320,6 +1361,8 @@ void holdRun() {
         back = back && undone;
         if (holds->longest > longest) longest = holds->longest;
     }
+    const uint32_t underKit = holdUnderKit();
+    if (underKit > longest) longest = underKit;
     holdLongest = back ? longest : 0xFFFFFF;   // a run that did not take it back measured something else
 }
 // hold.pedal: the same for MORPH's pedal, which has all the values TEMP can hold and moves them every pass of the main
@@ -1329,11 +1372,6 @@ void holdPedalPrepare() {
         holdUi->keyDown(k);
         holdUi->keyUp(k);
     };
-    app::rowSlotInsert(holdPj, 0, 0);
-    holdPj.rowLoop = true;
-    holdUi->keyDown(app::Key::Shift);
-    tap(app::Key::Lane);
-    holdUi->keyUp(app::Key::Shift);
     if (holdTp.playing) tap(app::Key::Stop);
     tap(app::Key::Play);
     tap(app::Key::Flt2);

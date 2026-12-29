@@ -32,6 +32,10 @@ void Undo::ready() {
     run_ = 0;
     ends();
     own_ = false;
+    // copied here, not with the audio held: a landing in the middle of it changes the epoch
+    asideOf_ = tp_.songKit.epoch();
+    std::atomic_signal_fence(std::memory_order_seq_cst);
+    if (asideOf_) *aside_ = *tp_.songKit.home;
 }
 
 void Undo::undo(uint32_t later) {
@@ -364,14 +368,32 @@ void Undo::whole(bool again) {
     rest([](auto&& back) { back(); });
 }
 
+bool Undo::cardsInKit() const {
+    bool any = false;
+    tp_.cards.eachAdded(pj_, [&](const void* at, int wide) {
+        const size_t from = (size_t)((const uint8_t*)at - (const uint8_t*)&pj_);
+        any = any || ofKit(from, from + (size_t)wide);
+    });
+    return any;
+}
+
 void Undo::step(bool again, uint32_t later) {
     const auto go = [&] { turn(!again, later); };
     const Tag& t = again ? j_.redoTag() : j_.undoTag();
     const uint32_t kit = t.kit;
+    j_.lendNone();
     if (kit == tp_.songKit.epoch() || t.kind == Kind::Song) {
         go();
         return;
     }
+    if (!cardsInKit() && !j_.watched(j_.undos() - !again)) {
+        if (!kit && asideOf_ != tp_.songKit.epoch()) *aside_ = *tp_.songKit.home;
+        j_.lend(kit ? nullptr : tp_.songKit.home, aside_.get());
+        go();
+        return;
+    }
+    asideOf_ = 0;
+    // a card adds to a sound: what it adds has to come off the one and go onto the other
     tp_.cards.unbase(pj_);
     takeKitPart(pj_, *aside_);
     const bool own = kit == 0;
