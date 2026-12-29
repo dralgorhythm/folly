@@ -6,8 +6,10 @@
 #include <string>
 #include <vector>
 
+#include "HostServices.h"
 #include "LaneEd.h"
 #include "app/Model.h"
+#include "app/ProjectFile.h"
 #include "app/Row.h"
 #include "app/Sequencer.h"
 #include "worlds/Registry.h"
@@ -223,7 +225,7 @@ void chordByHand() {
         r.to(cap::kStepsPerBar + 4);
         ok(r.tp->chordDegree == 3, "the panel says IV in a part on IV: " + std::to_string(r.tp->chordDegree));
         core::Landing l{core::LandKind::Chord, core::LandGrid::Bar, 4, 0, (uint16_t)(rec ? core::kChordWrite : 0)};
-        r.tp->landings.post(l);
+        r.tp->landings.push(l);
         r.to(3 * cap::kStepsPerBar);
         ok(r.bar(Chords, 1) == std::vector<int>({65, 69, 72}), "(F A C) " + text(r.bar(Chords, 1)));
         const auto now = r.bar(Chords, 2);
@@ -234,9 +236,21 @@ void chordByHand() {
         ok(r.pj->grounds[0].prog.slots[0].degree == (rec ? 1 : 0), "what REC wrote is II, which sounds as V here");
     }
 }
+void file() {
+    Rig r;
+    r.slots({0, 3, -7});
+    std::vector<uint8_t> bytes(1 << 20);
+    bytes.resize(encodeProject(*r.pj, bytes.data(), (uint32_t)bytes.size()));
+    const std::unique_ptr<Project> scratch(new Project), back(new Project);
+    MemSource in(bytes);
+    ok(!bytes.empty() && readProject(in, *scratch, *back), "a song with moved parts opens");
+    ok(back->rowLen == 3 && !back->row[0].move && back->row[1].move == 3 && back->row[2].move == -7,
+       "and they are moved as they were");
+}
 }   // namespace
 
 int main() {
+    file();
     chordByHand();
     everyLens();
     world();

@@ -3964,6 +3964,14 @@ void readSong() {
     r.is(r.ui->rowPicked().at >= 0 && r.pj->rowEvents[r.ui->rowPicked().at].step > step, "moves a step");
     r.marked("CLEAR");
     r.is(rowSlotEvents(*r.pj, 0) == changes - 1 && r.pj->rowLen == 2, "CLEAR takes it out, and the slot stays");
+    r.at("**Lift a part to another chord**");
+    r.pj->scale = 0;
+    r.is(r.says("MOVE") == "-", "no steps to go without a scale");
+    r.pj->scale = 1;
+    r.turn("MOVE", 3);
+    r.is(r.says("MOVE") == "+3 I>IV" && r.pj->row[r.ui->rowCursor()].move == 3, "three up: " + r.says("MOVE"));
+    r.turn("MOVE", -20);
+    r.is(r.says("MOVE") == "-7", "an octave down is its own chord: " + r.says("MOVE"));
     *r.pj = *full;
     r.wait(200);
     r.press("KNOBS");

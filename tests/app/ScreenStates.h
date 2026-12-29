@@ -840,6 +840,12 @@ inline const ScreenStateList& screenStates() {
             r.tp.playing = 1; r.tp.songPlaying = 1; r.tp.pat = 1; r.tp.playRow = 1; r.tp.repLeft = 1; r.tp.shownStep = 20;
             r.ui->tick();
         }},
+        {"deck-row-move", [](Rig& r) {   // KNOBS tapped: MOVE behind GROUND, on a chorus three steps up
+            r.pj->scale = 1;
+            for (int i = 0; i < 4; ++i) app::rowSlotInsert(*r.pj, i, i % 2);
+            r.pj->row[2].move = 3; r.pj->row[3].move = -2;
+            r.songPage(); r.key(Key::Right); r.key(Key::Right); r.key(Key::Spare);
+        }},
         {"deck-row-take", [](Rig& r) {   // one change placed before, three that have just landed and are not in it yet
             r.pj->grounds[1].bars = 2;
             for (int i = 0; i < 3; ++i) app::rowSlotInsert(*r.pj, i, i % 2);

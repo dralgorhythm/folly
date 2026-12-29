@@ -83,7 +83,7 @@
     X(StopToType, "STOP FIRST") \
     X(NoSlotYet, "ADD A SLOT FIRST") \
     X(NoChanges, "NO CHANGES IN SLOT") \
-    X(MoveWantsSeven, "MOVE WANTS A 7-NOTE SCALE") \
+    X(MoveWantsSeven, "NEEDS A 7-NOTE SCALE") \
     X(PickAChange, "PICK A CHANGE FIRST") \
     X(NameRemoved, "@ REMOVED") \
     X(GroundFrom, "GROUND # IS @") \
