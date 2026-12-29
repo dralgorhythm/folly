@@ -940,7 +940,7 @@ static void testEngines() {
         {"STUTTER", core::unit::Grain, Role::Perc},   {"GRAVEL", core::unit::Grain, Role::Perc},
         {"CELLO", core::unit::Bow, Role::Lead},       {"GROWL", core::unit::Bow, Role::Bass},
         {"REED", core::unit::Bow, Role::Lead},        {"FLUTE", core::unit::Bow, Role::Lead},
-        {"OPEN", core::unit::Live, Role::Perc},       {"CHOPPED", core::unit::Live, Role::Perc},
+        {"CHOPPED", core::unit::Live, Role::Perc},    {"OPEN", core::unit::Live, Role::Perc},
     };
     const int n = (int)(sizeof rows / sizeof rows[0]);
     ok(gBuiltins == n, "the built-in presets: the engines' own: " + std::to_string(gBuiltins));

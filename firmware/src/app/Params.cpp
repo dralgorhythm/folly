@@ -262,9 +262,10 @@ const EnginePreset kEnginePresets[] = {
     ROW(bow, Bow, 1, Bass, -85, 119, 125, 15),
     ROW(bow, Bow, 2, Lead, -195, 134, 154, 15),
     ROW(bow, Bow, 3, Lead, -210, 160, 155, 14),
-    // OPEN CHOPPED: as loud and as bright as what comes in, so the tools above have nothing to measure
-    COMES_IN(0),
+    // CHOPPED OPEN (a microphone near a speaker howls while it is open): as loud and as bright as what comes in, so the
+    // tools above have nothing to measure
     COMES_IN(1),
+    COMES_IN(0),
 };
 #undef ROW
 #undef COMES_IN
