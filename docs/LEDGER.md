@@ -178,8 +178,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.crease | 4899 | CREASE |
 | fx.lane.crease.half | 5792 | the same on HALF |
 | fx.lane.singer | 6408 | SINGER: four voices, three formants, at half the rate |
-| fx.lane.shortwave | 14748 | SHORTWAVE: a voice in eleven bands, a chord of four, AFTERGLOW ringing |
-| fx.lane.shortwave.lite | 10914 | the same as the load control steps it down |
+| fx.lane.shortwave | 11683 | SHORTWAVE: a voice in eleven bands, a chord of four, AFTERGLOW ringing |
+| fx.lane.shortwave.lite | 8489 | the same as the load control steps it down |
 | fx.lane.crush | 2491 | CRUSH in stereo |
 | fx.lane.phaser | 4846 | PHASER in stereo, gliding |
 | fx.lane.stutter | 2986 | STUTTER in stereo while a catch repeats |

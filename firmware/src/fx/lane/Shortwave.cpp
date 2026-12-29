@@ -32,22 +32,23 @@ const ParamDef kDefs[kParams] = {
 const uint8_t kPages[1][cap::kPageKnobs] = {{CHORD, VALVES, VOICE, STATIC, AFTERGLOW, kNoValue, kNoValue, WET}};
 
 // Two band passes in a row at half of 44,100 Hz, a fifth apart: tests/fx/lane_shortwave.cpp works them out again.
-// loud: what a band weighs, more the higher it is, as a voice and a saw both fall off
+// over: what both together weigh, under: 1 / over. loud: what a band weighs, more the higher it is, as a voice and a
+// saw both fall off
 struct Pass {
-    float a1, a2, g, loud;
+    float b1, b2, over, under, loud;
 };
 constexpr Pass kPass[kVoiceBands] = {
-    {0.9887578f, 0.0197250f, 0.0199493f, 2.465978f},   // 140 Hz, twice as wide
-    {0.9884809f, 0.0295446f, 0.0298889f, 0.565301f},   // 210
-    {0.9821922f, 0.0439926f, 0.0447902f, 0.706011f},   // 314
-    {0.9721159f, 0.0652791f, 0.0671516f, 0.881745f},   // 471
-    {0.9556226f, 0.0963090f, 0.1007814f, 1.101221f},   // 705
-    {0.9280190f, 0.1406954f, 0.1516084f, 1.375327f},   // 1056
-    {0.8809662f, 0.2019957f, 0.2292889f, 1.717661f},   // 1582
-    {0.8002252f, 0.2809448f, 0.3510821f, 2.145206f},   // 2370
-    {0.6639607f, 0.3677244f, 0.5538347f, 2.679171f},   // 3550
-    {0.4473268f, 0.4231763f, 0.9460117f, 3.346046f},   // 5318
-    {0.1566334f, 0.3363527f, 2.1473879f, 4.178914f},   // 7966
+    {-1.97672851f, 0.97830251f, 0.000389075282f, 2570.19669f, 2.465978f},   // 140 Hz, twice as wide
+    {-1.97519563f, 0.978727861f, 0.000872885635f, 1145.62545f, 0.565301f},   // 210
+    {-1.96044358f, 0.96832533f, 0.00193534862f, 516.702773f, 0.706011f},   // 314
+    {-1.93546464f, 0.952999029f, 0.00426136427f, 234.666632f, 0.881745f},   // 471
+    {-1.89183288f, 0.930657514f, 0.00927542499f, 107.811771f, 1.101221f},   // 705
+    {-1.81337687f, 0.898699284f, 0.0197952065f, 50.5172807f, 1.375327f},   // 1056
+    {-1.66930158f, 0.854563071f, 0.0408022769f, 24.5084362f, 1.717661f},   // 1582
+    {-1.403181f, 0.797719765f, 0.0789299641f, 12.6694597f, 2.145206f},   // 2370
+    {-0.920604247f, 0.735238407f, 0.135221259f, 7.39528684f, 2.679171f},   // 3550
+    {-0.0939939744f, 0.695313036f, 0.179078214f, 5.58415219f, 3.346046f},   // 5318
+    {1.1312925f, 0.757826083f, 0.113133113f, 8.83914506f, 4.178914f},   // 7966
 };
 struct Two {
     float a, b, c, d;
@@ -125,74 +126,93 @@ int sung(const State& s, int k) {
     return k ? 55 + (note + 5) % 12 : 43 + (note + 5) % 12;   // from G2, and from G3
 }
 
-inline __attribute__((always_inline)) float saw(float& phase, float inc, float inv, float before) {   // as SINGER's
-    float t = phase + inc;
-    if (t >= 1.0f) {
-        phase = t -= 1.0f;
-        const float x = t * inv;
-        return 2.0f * t - (x + x - x * x);
+__attribute__((noinline)) void saw(float& phase, float inc, float* out, int n) {   // as SINGER's, added
+    const float inv = 1.0f / inc, before = 1.0f - inc;
+    float t = phase;
+    for (int i = 0; i < n; ++i) {
+        t += inc;
+        float y;
+        if (t >= 1.0f) {
+            t -= 1.0f;
+            const float x = t * inv;
+            y = 2.0f * t - (x + x - x * x);
+        } else {
+            y = 2.0f * t - 1.0f;
+            if (t > before) {
+                const float x = (t - 1.0f) * inv;
+                y -= x * (x + 2.0f) + 1.0f;
+            }
+        }
+        out[i] += y;
     }
     phase = t;
-    if (t <= before) return 2.0f * t - 1.0f;
-    const float x = (t - 1.0f) * inv;
-    return 2.0f * (t - 1.0f) - x * (x + 2.0f);
 }
-inline __attribute__((always_inline)) float pass(float x, float& s1, float& s2, const Pass& q) {
-    const float d = x - s2, y = q.a1 * s1 + q.a2 * d, low = s2 + q.g * y;
-    s1 = 2.0f * y - s1;
-    s2 = 2.0f * low - s2;
+// Both passes of a band. t holds its last two poles' sums, a and c the later ones; two samples a turn swap the pairs in
+// place of moving them.
+inline __attribute__((always_inline)) float pass(float x, const float& a, float& b, const float& c, float& d,
+                                                 const Pass& q) {
+    const float w = x - q.b1 * a - q.b2 * b, v = w - b - q.b1 * c - q.b2 * d, y = v - d;
+    b = w;
+    d = v;
     return y;
 }
 // Two loops and not one: both bands' numbers together are more than the registers hold.
 __attribute__((noinline)) void hear(Band& b, const Pass& pass_, const float* x, int n, float fall) {
     const Pass q = pass_;
     Two t = b.voice;
-    float loud = b.loud;
-    for (int i = 0; i < n; ++i) {
-        const float y = fabsf(pass(pass(x[i], t.a, t.b, q), t.c, t.d, q));
+    float loud = b.loud * q.under;
+    for (int i = 0; i < n; i += 2) {
+        const float y = fabsf(pass(x[i], t.a, t.b, t.c, t.d, q));
         loud += (y > loud ? 0.20f : fall) * (y - loud);
+        const float z = fabsf(pass(x[i + 1], t.b, t.a, t.d, t.c, q));
+        loud += (z > loud ? 0.20f : fall) * (z - loud);
     }
     b.voice = t;
-    b.loud = loud;
+    b.loud = loud * q.over;
 }
 __attribute__((noinline)) void sing(Band& b, const Pass& pass_, const float* x, float* out, int n, float from,
                                     float to) {
     const Pass q = pass_;
     Two t = b.saws;
-    const float by = (to - from) / (float)n;
-    for (int i = 0; i < n; ++i) {
+    from *= q.over;
+    const float by = (to * q.over - from) / (float)n;
+    for (int i = 0; i < n; i += 2) {
         from += by;
-        out[i] += pass(pass(x[i], t.a, t.b, q), t.c, t.d, q) * from;
+        out[i] += pass(x[i], t.a, t.b, t.c, t.d, q) * from;
+        from += by;
+        out[i + 1] += pass(x[i + 1], t.b, t.a, t.d, t.c, q) * from;
     }
     b.saws = t;
 }
 // VALVES: neighbours share one strength, and all together are as loud as they were. VOICE: a band sings what the voice
 // has `shift` bands below it, so a smaller mouth's vowels lie higher.
-__attribute__((noinline)) void share(const float* loud, float* out, float bands, float shift) {
+__attribute__((noinline)) void share(const float* loud, float* out, int bands, float shift) {
     constexpr int kTop = kVoiceBands - 1;
-    float even[kVoiceBands];
-    const float by = bands * (1.0f / (float)kVoiceBands) + 1e-5f;
-    float was = 1e-12f, is = 1e-12f;
-    for (int k = 0; k < kVoiceBands;) {
-        const int group = (int)((float)k * by), from = k;
-        float sum = 0.0f;
-        while (k < kVoiceBands && (int)((float)k * by) == group) {
-            const float v = loud[k] * kPass[k].loud;
-            was += v * v;
-            sum += loud[k++];
+    float even[kVoiceBands], level = 1.0f;
+    if (bands == kVoiceBands) memcpy(even, loud, sizeof even);
+    else {
+        float was = 1e-12f, is = 1e-12f;
+        for (int k = 0; k < kVoiceBands;) {
+            const int group = k * bands / kVoiceBands, from = k;
+            float sum = 0.0f, all = 0.0f;
+            for (; k < kVoiceBands && k * bands / kVoiceBands == group; ++k) {
+                const float w = kPass[k].loud, v = loud[k] * w;
+                was += v * v;
+                all += w * w;
+                sum += loud[k];
+            }
+            sum /= (float)(k - from);
+            is += sum * sum * all;
+            for (int i = from; i < k; ++i) even[i] = sum;
         }
-        sum /= (float)(k - from);
-        for (int i = from; i < k; ++i) {
-            const float v = sum * kPass[i].loud;
-            is += v * v;
-            even[i] = sum;
-        }
+        level = sqrtf(was / is);
     }
-    const float level = sqrtf(was / is);
+    const int down = (int)(shift + (float)kVoiceBands) - kVoiceBands;   // rounded down, under 0 too
+    const float part = shift - (float)down;
+    const auto at = [&](int k) { return even[k < 0 ? 0 : k > kTop ? kTop : k]; };
     for (int k = 0; k < kVoiceBands; ++k) {
-        const float at = fminf(fmaxf((float)k - shift, 0.0f), (float)kTop);
-        const int i = at >= (float)kTop ? kTop - 1 : (int)at;
-        out[k] = (even[i] + (at - (float)i) * (even[i + 1] - even[i])) * kPass[k].loud * level;
+        const float below = at(k - down - 1), above = at(k - down);
+        out[k] = (above + part * (below - above)) * kPass[k].loud * level;
     }
 }
 
@@ -200,10 +220,10 @@ __attribute__((noinline)) void share(const float* loud, float* out, float bands,
 float shares(const State& s, float* out) {
     float loud[kVoiceBands], sum = 0.0f;
     for (int k = 0; k < kVoiceBands; ++k) sum += loud[k] = s.band[k].loud;
-    share(loud, out, (float)s.bands, s.shift);
+    share(loud, out, s.bands, s.shift);
     if (s.turn < 1.0f) {
         float was[kVoiceBands];
-        share(loud, was, (float)s.bandsWas, s.shift);
+        share(loud, was, s.bandsWas, s.shift);
         for (int k = 0; k < kVoiceBands; ++k) out[k] = was[k] + s.turn * (out[k] - was[k]);
     }
     return sum;
@@ -240,22 +260,19 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     const float want = fminf(1.0f, fmaxf(0.0f, 1.8f * s.high / (s.all + 1e-4f) - 1.1f));
     s.sib += 0.35f * per * (want - s.sib);
 
-    float inv[Place::kNotes], before[Place::kNotes];
+    for (float& c : carrier) c = 0.0f;
     for (int k = 0; k < Place::kNotes; ++k) {
         // a hair apart
         const float to = 440.0f * 2.0f / 44100.0f * (1.0f + 0.0022f * ((float)k - 1.5f)) *
             lean::fastExp2(((float)sung(s, k) - 69.0f) * (1.0f / 12.0f));
         s.inc[k] = s.inc[k] > 0.0f ? s.inc[k] + 0.08f * per * (to - s.inc[k]) : to;
-        inv[k] = 1.0f / s.inc[k];
-        before[k] = 1.0f - s.inc[k];
+        saw(s.phase[k], s.inc[k], carrier, h);
     }
     uint32_t noise = s.noise;
     const float air = (0.12f + 3.2f * s.hiss * s.sib) * (1.0f / 2147483648.0f), buzz = 0.5f * (1.0f - 0.7f * s.sib);
     for (int i = 0; i < h; ++i) {
         noise = noise * 1664525u + 1013904223u;
-        float sum = 0.0f;
-        for (int k = 0; k < Place::kNotes; ++k) sum += saw(s.phase[k], s.inc[k], inv[k], before[k]);
-        carrier[i] = buzz * sum + air * (float)(int32_t)noise;
+        carrier[i] = buzz * carrier[i] + air * (float)(int32_t)noise;
     }
     s.noise = noise;
 
@@ -310,8 +327,8 @@ float level(const void* p, int k) {
     if (k == kVoiceHiss) return s.sib * s.open;
     return k < kVoiceNotes + Place::kNotes ? (float)sung(s, k - kVoiceNotes) * (1.0f / 128.0f) : 0.0f;
 }
-float cost(const int16_t*) { return 2.6f; }
-float liteCost(const int16_t*) { return 1.9f; }
+float cost(const int16_t*) { return 2.1f; }
+float liteCost(const int16_t*) { return 1.5f; }
 const Preset kPresets[] = {
     // WET, MODEL, CHORD, VALVES, VOICE, STATIC, AFTERGLOW
     {"ON THE AIR", {1000, 0, OfSong, 11, 2, 400, 300}},     {"ROBOT", {1000, 0, OfSong, 4, 2, 200, 150}},
