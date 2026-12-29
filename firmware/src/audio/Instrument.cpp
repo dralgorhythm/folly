@@ -2108,7 +2108,7 @@ DBOY_COLD void Instrument::tellFound(uint32_t lanes) {
     toldAt_ = m.at;
     const int vel = (int)(127.0f * sqrtf(m.loud) + 0.5f);
     seq_->found((double)(seq_->sampleClock() - blockFrames_) - (double)(int32_t)(stripAt_ - m.at) - late_,
-                vel < 1       ? 1
+                vel < 1         ? 1
                     : vel > 127 ? 127
                                 : vel,
                 m.number, m.band - Strip::Low);

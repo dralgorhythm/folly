@@ -419,7 +419,8 @@ DBOY_COLD void Sequencer::midiKeyUp(int li, int pitch) {
 }
 
 DBOY_COLD void Sequencer::handHeard(int li, int vel) {
-    if (tp_.gstep >= 0 && !(finds_ >> li & 1)) hear(li, core::tickOf((uint32_t)tp_.gstep, 0), vel, 0, 0, WorldSlots::kFromSteps);
+    if (tp_.gstep >= 0 && !(finds_ >> li & 1))
+        hear(li, core::tickOf((uint32_t)tp_.gstep, 0), vel, 0, 0, WorldSlots::kFromSteps);
 }
 
 // out of line: most blocks have no taps

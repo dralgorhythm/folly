@@ -44,9 +44,10 @@ struct Input {
         for (size_t k = 0; k < all.size(); ++k) {
             const long n = (long)i - all[k].at;
             if (n < 0 || n > kRate / 6) continue;
-            const float t = (float)n / kRate;
-            v += all[k].high ? white(0) * 3 * all[k].loud * expf(-30 * t)
-                             : all[k].loud * expf(-16 * t) * sinf(6.2832f * (60 + 7 * (float)k) * t);
+            const float t = (float)n / kRate, end = 1 - 6 * t;   // no click there, which would be a sound too
+            v += end *
+                (all[k].high ? white(0) * 3 * all[k].loud * expf(-30 * t)
+                             : all[k].loud * expf(-16 * t) * sinf(6.2832f * (60 + 7 * (float)k) * t));
         }
         return v;
     }
@@ -160,8 +161,7 @@ void theShop() {
     for (Ground& g : p.pj->grounds) g.lanes[kLane].channel = worlds::pawnshop::kAll;
     runTo(p, 16);
     double loud = -200;
-    for (double b = 8; b < 15.5; b += 0.25)
-        loud = std::max(loud, p.loud((size_t)(kPlayAt + b * kBeat), kBeat / 4));
+    for (double b = 8; b < 15.5; b += 0.25) loud = std::max(loud, p.loud((size_t)(kPlayAt + b * kBeat), kBeat / 4));
     ok(loud > -40, "PAWNSHOP plays on by itself what came in, on the lane it hears: " + std::to_string(loud) + " dB");
 }
 
