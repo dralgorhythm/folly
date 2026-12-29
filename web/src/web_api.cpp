@@ -393,7 +393,7 @@ struct WebServices : HostServices {
         recorder.setMonitor(on ? s.monitor / 127.0f : 0.0f);
         recorder.setListening(on);
         lineIn.want(audio::LineIn::Page, on && s.source == 0);
-        if (on && s.source == 0) {   // from the first visit on, for recLast
+        if (on && s.source == 0 && engines::find(core::unit::Live)) {   // from the first visit on, for recLast
             if (stripRing.empty()) {
                 stripRing.resize(20 * (size_t)kSr);
                 hearing.strip.lend(stripRing.data(), (uint32_t)stripRing.size());

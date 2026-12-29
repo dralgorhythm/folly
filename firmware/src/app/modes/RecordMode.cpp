@@ -56,7 +56,7 @@ bool RecordMode::key(Key k) {
             return true;
         case Key::Ok: keepTake(true); return true;
         case Key::Add:
-            if (p_.ps.shift) return true;
+            if (p_.ps.shift || !engines::find(core::unit::Live)) return true;
             last();
             return true;
         case Key::Left:

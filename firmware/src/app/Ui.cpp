@@ -505,6 +505,7 @@ void Ui::frame(UiFrameState& f) const {
 }
 
 bool Ui::onBench() const {
+    if (ps.mode == Mode::Record) return engines::find(core::unit::Live) != nullptr;
     if (ps.mode != Mode::Sound || page() < kFaceEngine) return false;
     return listensAt(ps.sel);
 }
@@ -524,6 +525,8 @@ void Ui::benchNow(gfx::LiveIn& live, const TransportView& tp) const {
     {
         const AudioHold hold(engine_);
         bench_.hear(strip);
+        if (ps.mode == Mode::Record && (recording().state == REC_IDLE || recording().state == REC_ARMED))
+            shelf_.hear(recSettings().source ? nullptr : strip, tp.playing);
         if (const int n = ring ? ring->count(ps.sel) : 0) gate = ring->at(ps.sel, n - 1).gate;
         if (ring && playsByItself(l)) trackOf(*ring, pj_, pattern(), ps.sel, false, track);
     }
@@ -534,7 +537,9 @@ void Ui::benchNow(gfx::LiveIn& live, const TransportView& tp) const {
     live.gateMs = (float)gate * live.stepMs * (1.0f / 32.0f);   // HitRing's unit
     live.active = turnEnc_ >= 0 && live.nowMs - turnAt_ < kTurnLitMs ? turnEnc_ : -1;
     live.shut = !laneHeard(ps.sel) || (!tp.playing && (tp_.shut >> ps.sel & 1));
-    bench_.look(strip, live.nowMs, live.stepMs, tp.playing, tp.through(kBar) * (float)kBar);
+    if (ps.mode == Mode::Record) shelfNow(live);
+    if (live.place < 0 && recording().state != REC_DONE)
+        bench_.look(strip, live.nowMs, live.stepMs, tp.playing, tp.through(kBar) * (float)kBar);
     const int len = l.len ? l.len : 1, bar = tp.shownStep < 0 ? 0 : tp.shownStep / kBar * kBar;
     for (int i = 0; i < kBar; ++i) {
         const int s = (bar + i) % len;
@@ -543,6 +548,31 @@ void Ui::benchNow(gfx::LiveIn& live, const TransportView& tp) const {
             : stepOn(stepAt(pattern(), ps.sel, s));
         live.steps |= (uint16_t)(on << i);
     }
+}
+
+// REC: the bars before the dot, or the take, and which of its places sounds
+void Ui::shelfNow(gfx::LiveIn& live) const {
+    const RecStatus& r = recording();
+    live.shelf = &shelf_;
+    if (r.state == REC_IDLE || r.state == REC_ARMED) {
+        shelf_.read(recSettings().source ? nullptr : status_.strip());
+        return;
+    }
+    const uint32_t span = r.state == REC_TAKING && recSettings().need > r.frames ? recSettings().need : r.frames;
+    if (!recOfLast()) shelf_.read(r.data, r.frames, r.rate, span, r.bars);
+    else if (r.took) shelf_.keepLast(r.took);
+    if (r.state != REC_DONE || !shelf_.count()) return;
+    const int first = recOfLast() ? r.from : 0, places = r.bars ? r.bars : shelf_.count();
+    float at = -1.0f;
+    if (r.playing >= 0 && r.frames) {
+        const float all = shelf_.inBars() ? (float)r.frames / (float)places : (float)shelf_.wide();
+        at = all > 0.0f ? (float)r.playing / all : -1.0f;
+        live.place = first + (int)at;
+    }
+    const int on = live.place < 0 ? shelfPlace_ : live.place;
+    shelfPlace_ = (int8_t)(on < shelf_.count() && on >= first ? on : shelf_.count() - 1);
+    bench_.replay(shelf_[shelfPlace_], live.nowMs, live.stepMs,
+                  at < 0.0f ? -1.0f : (at - floorf(at)) * (float)cap::kStepsPerBar);
 }
 
 int Ui::lastVel(int lane, core::Tick* tick) const {

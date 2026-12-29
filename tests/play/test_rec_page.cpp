@@ -1,0 +1,126 @@
+// REC's page (gfx/pages/Oven.cpp) with the recorder behind it: what comes in, the dot and its bars, a take, every knob,
+// and rest after STOP. REC_FILM=file: every picture, 960 x 540 RGB565.
+//   ctest --test-dir tests/build -R rec_page
+#include "../app/TakeRig.h"
+#include "LivePlace.h"
+
+namespace {
+constexpr int kBpm = 92;
+constexpr double kStep = kRate * 60.0 / kBpm / 4;
+
+struct Page {
+    Player p{kBpm};
+    Mouth mouth{kRate};
+    const char* plays = "................";
+    float gain = 1.0f;
+    int atStep = -1;
+    std::vector<uint16_t> px, was;
+    uint32_t changed = 0, most = 0;
+    long frames = 0;
+    FILE* film = nullptr;
+
+    Page() {
+        views::setBackdrops(&shelf());
+        if (const char* f = getenv("REC_FILM")) film = fopen(f, "wb");
+        for (Sound& s : p.pj->sounds) s.mute = 1;
+        p.plugged = [this] {
+            const int st = p.tp->playing ? p.tp->gstep : -1;
+            if (st != atStep) {
+                atStep = st;
+                if (st >= 0 && plays[st % 16] != '.') mouth.what = plays[st % 16], mouth.t = 0;
+            }
+            return fmaxf(-1.0f, fminf(1.0f, gain * mouth.next()));
+        };
+    }
+    ~Page() {
+        if (film) fclose(film);
+    }
+    void picture() {
+        static uint8_t arena[192 * 1024];
+        p.run(0.033);
+        gfx::Canvas cv(arena, sizeof arena);
+        p.ui->settle();
+        gfx::drawScreen(cv, *p.ui);
+        was.swap(px);
+        px.resize((size_t)gfx::kWidth * gfx::kHeight);
+        for (int y = 0; y < gfx::kHeight; y += 20) cv.raster(px.data() + (size_t)y * gfx::kWidth, y, 20);
+        if (film) fwrite(px.data(), 2, px.size(), film);
+        changed = 0;
+        for (size_t i = 0; i < px.size() && was.size() == px.size(); ++i) changed += px[i] != was[i];
+        most = std::max(most, changed);
+        ++frames;
+    }
+    void bars(double n) {
+        for (int k = (int)(n * 16 * kStep / kRate / 0.033); k > 0; --k) picture();
+    }
+    // of the room between the knobs' two rows
+    int moved(const std::vector<uint16_t>& from) const {
+        int n = 0;
+        for (size_t i = 118 * gfx::kWidth; i < 440 * gfx::kWidth; ++i) n += from[i] != px[i];
+        return n;
+    }
+};
+}   // namespace
+
+int main() {
+    Page g;
+    Player& p = g.p;
+    p.openRec(false);
+    ok(p.ui->onBench(), "REC shows what Folly hears");
+    g.bars(0.3);
+    g.most = 0;
+    p.key(Key::Play);
+    g.plays = "B.t.K.t.b.b.K.tt";
+    g.bars(2);
+    g.gain = 2.0f, p.ui->turn(1, 1);
+    g.bars(1);
+    g.gain = 1.0f, p.ui->turn(1, -1), g.plays = "b.......k.......";
+    g.bars(1.6);
+    g.plays = "................", g.mouth.bows = true;
+    g.bars(0.9);
+    g.mouth.bows = false, g.plays = "B.t.K.t.b.b.K.tt";
+    g.bars(1.2);
+    p.key(Key::Add);
+    ok(p.ui->recOfLast() && p.ui->recording().bars == 2, "the dot keeps the last two bars");
+    g.plays = "................";
+    g.bars(3);
+    ok(p.ui->recording().playing >= 0, "and they play");
+    p.key(Key::Left);
+    g.bars(0.5);
+    p.ui->turn(7, -1);
+    g.bars(1.5);
+    p.key(Key::Stop);
+    g.bars(1.6);
+    ok(!g.changed, "after STOP it rests");
+    ok(g.most < gfx::kWidth * gfx::kHeight / 10, "a picture changes little: " + std::to_string(g.most));
+
+    // each knob, with nothing in the input
+    p.key(Key::Clear);
+    p.ui->turn(7, 4), p.ui->turn(7, -4);   // BARS on FREE, or the sound starts nothing and stops nothing
+    static const char* const kNames[] = {"HEARS",   "GAIN",    "CAPTURE",   "THRESHOLD",
+                                         "INPUT",   "MONITOR", "AUTO STOP", "BARS"};
+    for (int i = 0; i < 8; ++i) {
+        p.ui->turn(i, -200);
+        g.bars(0.7);
+        const std::vector<uint16_t> low = g.px;
+        p.ui->turn(i, i == 5 || i == 1 || i == 3 ? 200 : 8);
+        g.bars(0.7);
+        const int moved = g.moved(low);
+        ok(moved > 75, std::string(kNames[i]) + " shows from end to end: " + std::to_string(moved));
+        if (i != 2) p.ui->turn(i, -200);
+        g.bars(0.7);
+    }
+
+    // a take in bars
+    p.ui->turn(7, 2);
+    p.key(Key::Play);
+    g.plays = "B.t.K.t.b.b.K.tt";
+    g.bars(0.5);
+    p.key(Key::Rec);
+    g.bars(3.5);
+    ok(p.ui->recording().state == REC_DONE && p.ui->recording().bars == 2, "two bars were taken");
+    g.bars(1);
+    printf("rec_page: %d checks, %d failed; %ld pictures, at most %.1f %% of the screen changed in one\n", checks, fails,
+           g.frames, 100.0 * g.most / (gfx::kWidth * gfx::kHeight));
+    return fails ? 1 : 0;
+}

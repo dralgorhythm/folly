@@ -1,6 +1,8 @@
 #pragma once
 #include <stdint.h>
 
+#include "gfx/Shelf.h"
+
 namespace audio {
 class Strip;
 }
@@ -28,6 +30,9 @@ class Bench {
     // `step`: in the bar, while it plays. Stopped, the bar goes on by itself for as long as something comes in
     void look(const audio::Strip* strip, uint32_t ms, float stepMs, bool playing, float step);
 
+    // A bar of a take in place of what comes in, `step` of it sounding; below 0: it lies there and cools
+    void replay(const Shelf::Bar& bar, uint32_t ms, float stepMs, float step);
+
     int count() const { return n_; }
     const Thing& operator[](int i) const { return thing_[i]; }   // the newest last
     float step() const { return step_; }
@@ -52,7 +57,7 @@ class Bench {
     uint32_t was_ = 0, seen_ = 0, end_ = 0;
     int atHalf_ = -1;
     uint8_t told_ = 0;
-    bool begun_ = false, goes_ = false, rings_ = false;
+    bool replays_ = false, begun_ = false, goes_ = false, rings_ = false;
 };
 
 // The lane that plays it, for LIVE's page.
@@ -63,6 +68,8 @@ struct LiveIn {
     uint16_t steps = 0;   // of this bar, that the lane plays
     int active = -1;   // the knob turned now, or -1
     bool shut = false;   // the lane is muted
+    const Shelf* shelf = nullptr;   // REC's
+    int place = -1;   // the one of its places that sounds
 };
 
 }   // namespace gfx

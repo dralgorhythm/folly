@@ -9,57 +9,19 @@
 #include <algorithm>
 #include <vector>
 
-#include "ScreenStates.h"
+#include "LivePlace.h"
 #include "audio/Marks.h"
 #include "audio/Strip.h"
 #include "engines/Live.h"
 
 namespace {
 namespace lv = engines::live;
-constexpr int kRate = 48000, kBlock = 32, kLane = 6, kFrameMs = 33, kBpm = 92;
+constexpr int kBlock = 32, kLane = 6, kFrameMs = 33, kBpm = 92;
 constexpr double kStepSamples = kRate * 60.0 / kBpm / 4;
 int checks = 0, fails = 0;
 void ok(bool good, const char* what) {
     ++checks;
     if (!good) ++fails, printf("FAIL %s\n", what);
-}
-
-// A mouth's kick, clap and hat, and a tone while `bows`
-struct Mouth {
-    double t = 1e9, phase = 0;
-    char what = '.';
-    bool bows = false;
-    uint32_t seed = 1;
-    float white() {
-        seed = seed * 1664525u + 1013904223u;
-        return (float)(int32_t)seed / 2147483648.0f;
-    }
-    float next() {
-        const float x = (float)t, loud = what < 'a' ? 0.8f : 0.4f;
-        t += 1.0 / kRate;
-        float y = bows ? 0.35f * sinf((float)(phase += 6.2831853 * 220 / kRate)) : 0.0f;
-        const char c = (char)(what | 32);
-        if (x < 0.4f && c == 'b') y += loud * expf(-16 * x) * sinf(6.2832f * (58 * x + 4 * (1 - expf(-35 * x))));
-        if (x < 0.4f && c == 'k') y += loud * expf(-26 * x) * sinf(6.2832f * 900 * x) * (0.6f + 0.4f * white());
-        if (x < 0.4f && c == 't') y += loud * expf(-40 * x) * white();
-        return y;
-    }
-};
-
-// The host's shelf is full of what a release has: LIVE's room takes the place of another's
-const gfx::BackdropShelf& shelf() {
-    static gfx::BackdropShelf s = testBackdrops();
-    static std::vector<uint8_t> bytes[2];
-    const std::string here = __FILE__, art = here.substr(0, here.rfind('/')) + "/../../content/art/live";
-    for (int i = 0; i < 2; ++i) {
-        std::ifstream file(art + (i ? "_cast.nbd" : ".nbd"), std::ios::binary);
-        bytes[i].assign(std::istreambuf_iterator<char>(file), {});
-        const core::UnitId was = core::unit::Wireless + (i ? gfx::kCast : 0);
-        for (int k = 0; k < s.count; ++k)
-            if (s.world[k] == was && gfx::Backdrop::parse(bytes[i].data(), bytes[i].size(), s.bd[k]))
-                s.world[k] = lv::kDesc.id + (i ? gfx::kCast : 0);
-    }
-    return s;
 }
 
 struct Page {
@@ -68,7 +30,7 @@ struct Page {
     audio::Marks marks;
     std::vector<int16_t> own = std::vector<int16_t>(audio::Strip::kOwn), ring = std::vector<int16_t>(20 * kRate);
     std::vector<uint16_t> px, was;
-    Mouth mouth;
+    Mouth mouth{kRate};
     const char* plays = "................";
     float gain = 1.0f;
     double at = 0;   // samples since PLAY, or since the start

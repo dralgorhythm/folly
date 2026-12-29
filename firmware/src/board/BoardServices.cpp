@@ -158,7 +158,7 @@ class BoardServices : public app::Services {
     void recListen(const app::RecSettings& s, bool on) override {
         const bool line = on && s.source == 0;
         lineIn.want(audio::LineIn::Page, line);
-        if (line) {   // from the first visit on, for recLast
+        if (line && engines::find(core::unit::Live)) {   // from the first visit on, for recLast
             hearing.listen(audio::Hearing::Line, (audio::Hearing::Channel)s.channel);
             lineIn.want(audio::LineIn::Strip, true);
         }

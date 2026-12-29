@@ -177,6 +177,7 @@ void drawSlots(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 const Backdrop* emptyBackdrop();
 void drawEmpty(Canvas&, const Ui&, const UiFrameState&);
 void drawRecord(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+void drawOven(Canvas&, const Ui&, const UiFrameState&);   // REC, with LIVE
 void drawSave(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawMovers(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawRow(Canvas&, const Ui&, const UiFrameState&, uint32_t);
