@@ -41,10 +41,14 @@ class Dac {
     /* Input Routing --------------------------------------------- */
 
     void enableLineIn();
+    bool lineOpened = false;   // set once it has settled, by tick() or finishLineIn(); whoever acts on it clears it
     void setLineInGain(uint8_t gain);   // 0..15, 1.5 dB each
     void disableLineIn();
     // call every pass of the main loop: the outputs' unmute and the line input's steps, when their time has come
     void tick(uint32_t ms);
+    // Read back when the line input last opened, for NEMDIAG.TXT line_in: DIG_POWER, CLK_CTRL, I2S_CTRL, SSS_CTRL, ANA_ADC_CTRL, ANA_CTRL, ANA_POWER
+    static constexpr int kLineRegs = 7;
+    uint16_t lineRegs[kLineRegs] = {};
     void finishLineIn();      // waits for what is left: a take must not start on an input that still settles
 };
 

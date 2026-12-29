@@ -37,6 +37,7 @@ What takes SDRAM, each once at start-up (the heap never frees and is sealed afte
 - The song that waits for its bar line, then the one that left (`app/SongSwap.h`): one `Project`, 167 KB.
 - The lines of the lanes' own effects (`cap::kLaneFxRunning` of `cap::kFxLineBytes`): 12 x 128 KB, whether or not a song uses them.
 - What the sound pages read (`fx/lane/LaneScope.h`): 45 KB.
+- What the card's check and the MIDI export work in, by turns (`app/Workroom.h`): 384 KB.
 - What FX and SOUNDS keep of the steps' locks they pass (`app/HeldLocks.h`): 64 KB, as many as sixteen full Grounds hold.
 - What is unpacked at start-up (`memory/Packed.h`), at the end of the SDRAM: `PACKED_BYTES` in `firmware/CMakeLists.txt`.
 
@@ -263,7 +264,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.songkit | 154640 | the same, changed by the song itself |
 | stress.song | 138530 | another song comes in on a downbeat |
 | rec.round | 2933 | a take in bars going round on the REC page |
-| rec.line | 3845 | the line input heard and drawn on the REC page, a take running |
+| rec.line | 4169 | the line input heard and drawn on the REC page, a take running |
 | mover.waves | 3723 | forty movers' waves, half WITH SONG |
 | mover.lanes | 11576 | forty movers as a song plays them |
 | mover.hits | 11260 | the same, all on other lanes' hits, with GLIDE |
@@ -280,8 +281,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.knobs | 174440 | the stress scene, the song gliding 16 knobs |
 | stress.pedal | 236011 | MORPH sweeping 32 knobs, with no load control |
 | hold.longest | 14094 | the longest the panel holds the sound off |
-| hold.pedal | 22240 | the same for MORPH's pedal |
-| pass.pedal | 112801 | one pass of the main loop while that pedal moves |
+| hold.pedal | 12760 | the same for MORPH's pedal |
+| pass.pedal | 85880 | one pass of the main loop while that pedal moves |
 | pass.list | 662618 | working out one picture of PRISM's filter page |
 | pass.home | 485360 | working out one picture of HOME |
 | pass.keep | 336064 | the longest pass of keeping that song while it plays |
@@ -333,7 +334,7 @@ A ceiling is the count when it was set plus 3%, unless its row says otherwise.
 | stress.knobs | 205130 | As many knobs as a song can hold, all moving, on the busiest step |
 | stress.pedal | 266036 | A pedal's move is followed one lane a block and never on a step line |
 | hold.longest | 15422 | What the longest hold adds to a block has to fit beside the block's own work (shipped songs peak at 72%) |
-| hold.pedal | 22900 | It comes at every pass, so it must fit beside any block but the very dearest: count plus 1% (twelve more values in a lane's colour and the mix's settings) |
+| hold.pedal | 13900 | It comes at every pass, so it must fit beside any block but the very dearest: count plus 9% |
 | stress.retune | 205891 | Every lane's sound changing at once on the dearest engine |
 | engine.compile | 1933 | One per cent of a block: ten lanes can change in one. An engine that needs more takes `kDearCompile` |
 | engine.compile.dear | 13531 | Seven per cent of a block, one lane a block |
