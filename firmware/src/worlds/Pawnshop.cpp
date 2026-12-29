@@ -42,8 +42,6 @@ constexpr uint16_t kSpread[kBarSteps + 1] = {
 constexpr int kStops[kKnobs] = {4, sizeof kPercent, sizeof kTerms, kRows* kOnRow};
 
 uint8_t older(uint8_t n) { return n < kQuiet ? (uint8_t)(n + 1) : n; }
-// SHELVES, the low one first: how many of `row` play
-int room(int shelves, int row) { return (shelves + kRows - 1 - row) / kRows; }
 
 // does the shelf have something from that place
 bool from(const State& s, int row, int step) {
@@ -61,6 +59,7 @@ void hear(State& s, const WorldIn& in) {
         const Tick at = in.tick - (in.ago ? in.ago[i] : 0) + kStep / 2;
         const int step = (int)(at / kStep % kBarSteps);
         const int row = h.channel < kRows ? h.channel : kRows - 1;
+        s.yours[row] = (uint16_t)(s.yours[row] | 1 << step);
         Thing& e = s.eye[row];
         const bool fresh = !from(s, row, step);
         if (e.name && (fresh != !from(s, row, e.step()) ? !fresh : h.vel * 5 < e.vel * 4)) continue;
@@ -117,8 +116,13 @@ void newBar(State& s, const WorldIn& in) {
             d = (uint16_t)(n < kOne ? kOne : n > top ? top : n);
         }
     s.played = 0;
-    for (int r = 0; r < kRows; ++r)
-        if (s.bought[r].name) shelve(s, r);
+    s.fresh = 0;
+    for (int r = 0; r < kRows; ++r) {
+        s.yours[r] = 0;
+        if (!s.bought[r].name) continue;
+        shelve(s, r);
+        s.fresh = (uint8_t)((s.fresh | 1 << r) & 7);
+    }
 }
 
 void say(const State& s, const WorldIn& in, int r, int i, bool home, int step, int channel, WorldOut& out) {
@@ -201,14 +205,13 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
 
 }   // namespace
 
+int room(int shelves, int row) { return (shelves + kRows - 1 - row) / kRows; }
 int stopAt(int knob, uint8_t value) { return value * kStops[knob] >> 7; }
 int stopsOf(int knob) { return kStops[knob]; }
 int percent(int stop) { return kPercent[stop]; }
 int termBars(int stop) { return kTerms[stop]; }
 int strikes(const State& s, int row, int i) { return s.owes[row][i] / kOne; }
 bool falls(int n, int q) { return kSpread[n] >> q & 1; }
-
-void face(const FaceIn&, gfx::Canvas&, WorldRect) {}   // to be drawn: DBOY_PAWNSHOP is off until it is
 
 DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
     static constexpr const char* kTermWord[] = {"2 BARS", "4 BARS", "8 BARS", "16 BARS", "NEVER"};
