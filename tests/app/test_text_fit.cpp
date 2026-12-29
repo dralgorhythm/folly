@@ -238,7 +238,7 @@ int main(int argc, char** argv) {
         r.pj->scale = 2;
         r.tp.playing = 1;
         r.tp.chordSlot = 1;
-        r.tp.chordDegree = 5;   // the second boat sounds: F
+        r.tp.chordDegree = r.tp.chordWritten = 5;   // the second boat sounds: F
         r.key(Key::Right);
         r.ui->tick();
         {
@@ -254,13 +254,13 @@ int main(int argc, char** argv) {
                      w.find("\nG\n") != std::string::npos,
                  "CHORD turned on the boat that sounds: its new name shows at once", w);
         }
-        r.tp.chordDegree = 6;
+        r.tp.chordDegree = r.tp.chordWritten = 6;
         r.ui->tick();
         must(r.ui->harmonyWaits() < 0, "and it waits no longer once that sounds", "");
         r.ui->turn(0, 1);
         r.ui->tick();
         r.tp.chordSlot = 2;
-        r.tp.chordDegree = 2;
+        r.tp.chordDegree = r.tp.chordWritten = 2;
         r.ui->tick();
         must(r.ui->harmonyWaits() < 0, "nor once the next boat sounds", "");
     }
