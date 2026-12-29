@@ -21,7 +21,9 @@ namespace board {
 alignas(8) LCD_DTCM static uint16_t gStrip[gfx::kWidth * 20];
 LCD_DTCM static uint32_t gSig[Lcd::kStrips * Lcd::kTilesX];
 static_assert(sizeof(gStrip) >= sizeof(gSig), "start() takes the new signatures in the strip");
-// Each tile's ink box, as last sent and in this frame. In SDRAM: read once a tile a frame.
+// In SDRAM: read once a tile a frame. Each tile's pixels as last sent, then its ink box, as last sent and in this
+// frame.
+static uint32_t gHash[Lcd::kStrips][Lcd::kTilesX];
 static uint32_t gInk[Lcd::kStrips * Lcd::kTilesX], gInkNew[Lcd::kStrips * Lcd::kTilesX];
 
 #ifndef DBOY_LCD_FAKE_BUS
@@ -273,8 +275,8 @@ bool Lcd::resume(uint32_t budgetUs) {
             const int i = s * kTilesX + tx;
             const uint32_t was = gInk[i];
             gInk[i] = gInkNew[i];
-            if (!first_ && h == hash_[s][tx]) continue;   // the commands changed, the pixels did not
-            hash_[s][tx] = h;
+            if (!first_ && h == gHash[s][tx]) continue;   // the commands changed, the pixels did not
+            gHash[s][tx] = h;
             // Outside both frames' ink the tile is background in both, so only the union can differ. An empty union
             // with changed pixels should not happen: send the whole tile.
             const uint32_t box = first_ || (whole >> tx & 1) ? 0 : gfx::Canvas::inkUnion(was, gInkNew[i]);

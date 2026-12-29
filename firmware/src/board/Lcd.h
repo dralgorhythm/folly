@@ -73,7 +73,6 @@ class Lcd {
     void sendTile(const uint16_t* strip, int x0, int x1, int r0, int r1);
     static uint32_t ticks();   // the DWT cycle counter
     static uint32_t ticksToUs(uint32_t t);
-    uint32_t hash_[kStrips][kTilesX];   // as last sent
     // the tiles (bit tx) still to look at
     uint32_t dirty_[kStrips] = {};
     uint32_t begunMs_ = 0;

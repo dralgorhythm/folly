@@ -6,7 +6,8 @@
 
 namespace device {
 audio::Instrument instrument;
-app::Transport transport;
+// both the sound and the main loop read it all the time: DTCM never waits
+__attribute__((section(".dtcm_bss"))) app::Transport transport;
 }   // namespace device
 
 void* memory::lent() {

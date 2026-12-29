@@ -2228,6 +2228,16 @@ static void testStripRoom() {
     CHECK(missing > 0 && missing < kFiles && back() && board::card.ensureProjectSamples(*lib, *pj) == 0);
     for (int i = 0; i < kFiles; ++i)
         CHECK(lib->items[first + i].data && lib->items[first + i].data[length(i) - 1] == (int16_t)(1000 + i));
+    // or when the sounds no lane plays any more have gone
+    for (int l = 0; l < kLanes; ++l) pj->sounds[l].params[0] = (int16_t)first;
+    int tried = kFiles;
+    while (board::card.ensureLoaded(*lib, first + tried) == Load::Ok) ++tried;
+    CHECK(tried < 40 && board::card.ensureProjectSamples(*lib, *pj) == 0);
+    for (int l = 0; l < kLanes; ++l) pj->sounds[l].params[0] = (int16_t)(first + 34 + l % kFiles);
+    CHECK(board::card.ensureProjectSamples(*lib, *pj) > 0 && board::card.canEvict(*lib, *pj));
+    board::card.liftCache(*lib, *pj);
+    board::card.packCache(*lib);
+    CHECK(board::card.ensureProjectSamples(*lib, *pj) == 0);
     printf("  the strip's room: lent %u times, taken back %u times, %u samples too many, %u takes beside it\n", lent,
            moved, refused, takes);
     CHECK(lent > 20 && moved > 10 && takes > 5);
