@@ -2,6 +2,7 @@
 // changes since.
 #include "Dac.h"
 
+#include "app/roles/Brightness.h"
 #include "board/Recovery.h"
 
 // 1.5 dB steps: 0x0 = 0 dB, 0xF = +22.5 dB.
@@ -118,8 +119,7 @@ void Dac::initialize() {
     writeRegisterMask(DAC_VOL_REG, DAC_VOL_LEFT_MASK, DAC_VOL_LEFT_SHIFT, 0x3C);
     writeRegisterMask(DAC_VOL_REG, DAC_VOL_RIGHT_MASK, DAC_VOL_RIGHT_SHIFT, 0x3C);
 
-    writeRegisterMask(ANA_HP_CTRL_REG, ANA_HP_CTRL_HP_VOL_LEFT_MASK, ANA_HP_CTRL_HP_VOL_LEFT_SHIFT, kHpBase);
-    writeRegisterMask(ANA_HP_CTRL_REG, ANA_HP_CTRL_HP_VOL_RIGHT_MASK, ANA_HP_CTRL_HP_VOL_RIGHT_SHIFT, kHpBase);
+    sendPhones();
     settle_.poweredOn(HAL_GetTick());
 
     writeRegisterMask(LINE_OUT_VOL_REG, LINE_OUT_VOL_LO_VOL_LEFT_MASK, LINE_OUT_VOL_LO_VOL_LEFT_SHIFT, 0x19);
@@ -138,6 +138,20 @@ void Dac::initialize() {
         if (readRegisterFull(kExpect[k].reg) != kExpect[k].value) bad |= (uint16_t)(1u << k);
     if (gFailed) return;
     initReadbackMismatch = bad;
+}
+
+// Both channels of CHIP_ANA_HP_CTRL: 0.5 dB a code, higher is quieter. The codec waits for a zero crossing (EN_ZCD_HP).
+void Dac::sendPhones() { writeRegisterFull(ANA_HP_CTRL_REG, (uint16_t)(phones_ << 8 | phones_)); }
+
+static constexpr int phonesCode(int db) { return kHpBase - 2 * db; }
+static_assert(phonesCode(app::Brightness::kPhonesTop) >= 0 && phonesCode(app::Brightness::kPhonesLow) <= 0x7F,
+              "7 bits a channel");
+
+void Dac::setPhones(int db) {
+    const uint8_t code = (uint8_t)phonesCode(db);
+    if (code == phones_) return;
+    phones_ = code;
+    if (initReadbackMismatch != 0xFFFF) sendPhones();   // else initialize() does
 }
 
 void Dac::setLineInGain(uint8_t g) {

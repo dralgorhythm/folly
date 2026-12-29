@@ -58,6 +58,8 @@ struct FakeServices : Services {
     Brightness light;
     const Brightness* brightness() override { return dims ? &light : nullptr; }
     void setBrightness(const Brightness& b) override { light = b; }
+    bool phones = false;
+    bool hasPhones() const override { return phones; }
 };
 
 struct StubPanel : Panel {
@@ -467,7 +469,24 @@ int main() {
                sv.light.permille() > 0,
            "SCREEN stops above dark");
         ok(project.describe(bindAt(project, 3), 3, b) && std::string(b.value.c_str()) == "DIM", "KEY LIGHTS down: DIM");
-        ok(memcmp(&was, &pj, sizeof(pj)) == 0, "the brightness is not the song's");
+        ok(bindAt(project, 4).id == B::None, "no PHONES knob where the headphones have no level of their own");
+        sv.phones = true;
+        ok(bindAt(project, 4).id == ProjectMode::PhonesLevel, "CABLES, KNOBS held: B1 PHONES");
+        const auto phones = [&] {
+            Cell c;
+            project.describe(bindAt(project, 4), 4, c);
+            return std::string(c.value.c_str());
+        };
+        int at = 1, lo = 0, hi = 0;
+        ok(phones() == "0 dB" && project.place(bindAt(project, 4), at, lo, hi) && at == 0 && lo == -40 && hi == 6,
+           "PHONES starts as loud as it always was");
+        for (int i = 0; i < 60; ++i) project.apply(bindAt(project, 4), 1);
+        ok(phones() == "+6 dB", "PHONES stops 6 dB up");
+        for (int i = 0; i < 60; ++i) project.apply(bindAt(project, 4), -1);
+        ok(phones() == "-40 dB" && sv.light.screen == 1 && sv.light.dimKeys,
+           "PHONES stops at -40 and turns nothing else");
+        ok(memcmp(&was, &pj, sizeof(pj)) == 0, "the instrument's own settings are not the song's");
+        sv.phones = false;
         Brightness r;
         Str<Brightness::kText> t;
         for (int s = 1, last = 0; s <= Brightness::kSteps; ++s) {
@@ -481,7 +500,18 @@ int main() {
             ok(w.permille() > last, "each step is brighter");
             last = w.permille();
         }
-        for (const char* bad : {"", "SCREEN", "SCREEN 0\nKEYS 9", "SCREEN 11", "SCREEN 99999999999", "KEYS x"}) {
+        for (int db = Brightness::kPhonesLow; db <= Brightness::kPhonesTop; ++db) {
+            Brightness w;
+            w.phones = (int8_t)db;
+            w.print(t);
+            r = Brightness{};
+            r.parse(t.c_str());
+            ok(r == w && t.size() < Brightness::kText - 1, "LIGHT.TXT brings PHONES back");
+        }
+        Brightness{}.print(t);
+        ok(!strstr(t.c_str(), "PHONES"), "LIGHT.TXT is as before until PHONES is turned");
+        for (const char* bad : {"", "SCREEN", "SCREEN 0\nKEYS 9", "SCREEN 11", "SCREEN 99999999999", "KEYS x",
+                                "PHONES 47", "PHONES -1"}) {
             r = Brightness{};
             r.parse(bad);
             ok(r == Brightness{}, std::string("a damaged LIGHT.TXT changes nothing: ") + bad);

@@ -75,6 +75,8 @@ class HostServices : public app::Services {
     app::Brightness light;
     const app::Brightness* brightness() override { return dims ? &light : nullptr; }
     void setBrightness(const app::Brightness& b) override { light = b; }
+    bool phones = false;
+    bool hasPhones() const override { return phones; }
     const app::HitRing* ring = nullptr;
     const app::HitRing* hitRing() override { return ring; }
     const audio::Strip* heard = nullptr;

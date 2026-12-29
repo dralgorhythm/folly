@@ -27,6 +27,8 @@ class Dac {
 
     codec::Settle settle_;
     uint8_t lineInGain_ = 0;
+    uint8_t phones_ = kHpBase;
+    void sendPhones();
     void openLineIn();
 
    public:
@@ -37,6 +39,8 @@ class Dac {
     void initialize();
     // Set by initialize(): one bit per register it wrote and then read back different (0 = all held; 0xFFFF = no codec answered). Bit 0 LINREG_CTRL, 1 REF_CTRL, 2 LINE_OUT_CTRL, 3 SSS_CTRL, 4 ANA_POWER, 5 DIG_POWER. Bits 0-3 are written only before the I2S clocks start, so they show whether the codec drops writes without SYS_MCLK. NEMDIAG.TXT codec_readback.
     uint16_t initReadbackMismatch = 0xFFFF;
+
+    void setPhones(int db);   // the headphones alone, from their level at start-up; main loop, call every pass: a level that stands costs nothing
 
     /* Input Routing --------------------------------------------- */
 
