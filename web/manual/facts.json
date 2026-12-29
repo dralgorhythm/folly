@@ -389,6 +389,7 @@
 ],
 "errors": {
   "StopShutsLive": "■ AGAIN SHUTS LIVE",
+  "LiveHowls": "LIVE HEARS LINE IN: A MIC BY A SPEAKER HOWLS",
   "RecAgainDrops": " AGAIN DROPS TAKE",
   "DotAgainDrops": "● AGAIN DROPS TAKE",
   "ClearAgainDrops": "○ AGAIN DROPS TAKE",

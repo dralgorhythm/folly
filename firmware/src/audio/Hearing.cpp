@@ -9,7 +9,6 @@ void Hearing::block(const LineIn& line, const float* lane, int frames, const Bar
     const uint8_t source = source_;
     const float* x = channel_ == Right ? line.right() : line.left();
     if (source == Lane) {
-        late = 0;
         if (!lane) memset(both, 0, sizeof both);
         x = lane ? lane : both;
     } else if (channel_ == Both) {

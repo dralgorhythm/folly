@@ -2,6 +2,7 @@
 
 #include "core/Scaled.h"
 #include "i2s.h"
+#include "audio/Turn.h"
 #include "main.h"
 #include "memory/DmaBuffers.h"
 
@@ -65,21 +66,11 @@ static_assert(I2S_BLOCK_SIZE % 32 == 0 && I2S_BLOCK_SIZE <= 64,
 
 // `rx`: the line input.
 void AudioEngine::renderBlock(const uint32_t* rx) {
-    if (renderer_) {
-        renderer_->beginBlock();
-        renderer_->render(left_, right_, I2S_BLOCK_SIZE);
-    } else {
+    if (recorder_) {
+        audio::playBlock(renderer_, *line_, *hearing_, *recorder_, rx, left_, right_, I2S_BLOCK_SIZE, kInputLate);
+    } else {   // starting up
         for (int i = 0; i < I2S_BLOCK_SIZE; ++i) left_[i] = right_[i] = 0.0f;
     }
-    if (!recorder_) return;
-    if (line_->on()) line_->block(rx, I2S_BLOCK_SIZE);
-    const BarNow now =
-        renderer_ && (recorder_->inBars() || hearing_->on()) ? renderer_->barNow(I2S_BLOCK_SIZE) : BarNow{};
-    const float* const lane = renderer_ ? renderer_->heardLane() : nullptr;
-    if (hearing_->on()) hearing_->block(*line_, lane, I2S_BLOCK_SIZE, now, kInputLate);
-    if (renderer_) recorder_->laneGain(renderer_->heardGain());
-    recorder_->block(*line_, left_, right_, I2S_BLOCK_SIZE, now, lane);
-    if (renderer_) renderer_->laneGoesOut(recorder_->lanePlaysOn());
 }
 
 void AudioEngine::toCodec(uint32_t* out) const {
