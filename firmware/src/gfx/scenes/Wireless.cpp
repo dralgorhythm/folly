@@ -14,8 +14,8 @@ constexpr int kSitsX = 35, kSitsY = 72, kEach = 51;
 constexpr struct {
     int16_t x;
     uint8_t tall, half;
-} kValve[kValves] = {{920, 56, 100}, {1134, 53, 90},  {1333, 49, 85}, {1522, 45, 80}, {1696, 41, 70}, {1855, 38, 65},
-                     {2004, 34, 60}, {2138, 31, 50},  {2262, 28, 50}, {2376, 25, 40}, {2480, 22, 40}};
+} kValve[kValves] = {{920, 56, 100}, {1134, 53, 90}, {1333, 49, 85}, {1522, 45, 80}, {1696, 41, 70}, {1855, 38, 65},
+                     {2004, 34, 60}, {2138, 31, 50}, {2262, 28, 50}, {2376, 25, 40}, {2480, 22, 40}};
 // VALVES takes them out in this order; the first and the last always stay
 constexpr uint8_t kOut[] = {4, 6, 2, 8, 3, 7, 1, 9};
 // from dark to white hot: the glass's rim, the glass, its lit edge, the wire
@@ -119,7 +119,8 @@ void wireless(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, floa
     }
     for (int k = 0; k < kValves; ++k) {
         const int g = k * to.in / kValves;
-        group[g] += to.shown ? to.loud[k] : powf(unit(to.loud[k] / fmaxf(s.top[k], fmaxf(0.3f * all, kQuietest))), 0.7f);
+        group[g] +=
+            to.shown ? to.loud[k] : powf(unit(to.loud[k] / fmaxf(s.top[k], fmaxf(0.3f * all, kQuietest))), 0.7f);
         mid[g] += (float)k;
         ++many[g];
     }
@@ -175,7 +176,8 @@ void wireless(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, floa
     art(cv, kDialX, kDialY + 4, kDialEnd, kDialY + 14, by(kDial));
     art(cv, kDialX, kDialY + 2, kDialEnd, kDialY + 4, by(kDialRim));
     for (int i = 0; i < 25; ++i)
-        art(cv, kDialX + 3 + i * 4, kDialY + 2, kDialX + 4 + i * 4, kDialY + (i % 6 ? 4 : 7), lit > 1.5f ? 0x5c3828 : 0x745444);
+        art(cv, kDialX + 3 + i * 4, kDialY + 2, kDialX + 4 + i * 4, kDialY + (i % 6 ? 4 : 7),
+            lit > 1.5f ? 0x5c3828 : 0x745444);
     for (int k = 0; k < kNotes; ++k) {
         float n = to.note[k];
         while (n < (float)kLowest) n += 12.0f;
