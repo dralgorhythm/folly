@@ -110,7 +110,7 @@ class HostServices : public app::Services {
     app::MoverNow moverNow(int, int i) override { return moverNows[i]; }
     float sweepNow = 0.5f;   // PHASER's sweep
     float levelNow = 0.0f;   // RESONATOR's strings
-    std::array<float, 10> levelsNow = {};   // over that, for an effect whose levels differ
+    std::array<float, 20> levelsNow = {};   // over that, for an effect whose levels differ
     float slotLevel(int, int, int k) override { return levelNow + levelsNow[(size_t)k % levelsNow.size()]; }
     float slotSweep(int, int) override { return sweepNow; }
     uint8_t restingNow[cap::kLanes] = {};   // a bit a record the load control holds off

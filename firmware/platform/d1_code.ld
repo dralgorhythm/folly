@@ -4,7 +4,6 @@
     */src/engines/Metal.cpp.*(.text .text.*)
     */src/engines/Grain.cpp.*(.text .text.*)
     */src/fx/FxTone.cpp.*(.text .text.*)
-    */src/fx/FxSpring.cpp.*(.text .text.*)
     */src/fx/lane/Crush.cpp.*(.text .text.*)
     */src/fx/lane/Amp.cpp.*(.text .text.*)
     */src/fx/lane/Ice.cpp.*(.text .text.*)
@@ -18,3 +17,4 @@
     */src/app/Sequencer.cpp.*(.text .text.*)
     */src/audio/Sampler.cpp.*(.text .text.*)
     */src/fx/lane/BadLine.cpp.*(.text .text.*)
+    */src/fx/lane/Shortwave.cpp.*(.text .text.*)

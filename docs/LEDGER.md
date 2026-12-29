@@ -27,7 +27,7 @@ at once (4.3 MB: the one that plays, the next slot's, the waiting song's).
 | FLASH | 20480 | 8192 | Keeps a card build linking: `DBOY_BOARD_SESSION` with `DBOY_SEQ_CYCLES` needs 13.6 KB more than a player's build (counted 2026-12-26), and the rest is for a card's new runs (`tools/staged_build.sh` fails under 1 KB). Within 10 KB of the floor, a PR that adds flash trims the same, unless the integrator signs off. |
 | RAM_D1 | 8192 | 30720 | Above the floor lies code of the sound's (`platform/d1_code.ld`), which flash then holds packed, at about half. When something needs the room more, take a file out of that list; RAM_D3's row says what that costs the samples. `app::Sequencer` (29 KB) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM. So are the tables that name each knob, engine, effect and World (`.tables`, 12 KB), which flash holds packed. What pages remember between pictures (27 KB) lies in SDRAM instead (`.sdram_bss`): at most 0.1 ms a picture (modelled, 47 pages). So does the picture's list (48 KB, `main.cpp`): 0.16 ms (modelled, 65 pages) |
 | DTCMRAM | 8192 | 4096 | `audio::EngineLanes` (21 KB, the patches every sounding voice reads), `fx::lane::LaneRack` (11.6 KB, what the lanes' effects remember) and the 16 KB stack |
-| RAM_D2 | - | - | PRISM's and FM's code (`platform/d2_code.ld`): what they grow by must fit in what is left. In a build with `DBOY_DEBUG_HOOK` the debug mailbox (19.3 KB) instead |
+| RAM_D2 | - | - | PRISM's, FM's and SPRING's code (`platform/d2_code.ld`): what they grow by must fit in what is left. In a build with `DBOY_DEBUG_HOOK` the debug mailbox (19.3 KB) instead |
 | RAM_D3 | - | - | its first 2 KB are not cached, for transfers. The rest: the code of COLOUR, TAPE and three Worlds (13.8 of 14 KB, `platform/d3_code.ld`). What is copied on stands 0.7 KB over a step of 16 KB, so taking more than that out of ITCM and RAM_D1 to D3 costs the samples 16 KB, and `tools/sample_room.py` fails |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
 
@@ -92,6 +92,7 @@ Aim for about 60 tiles while playing and no idle animation. When a change beats 
 | FX lamp | 210 | LAMP turning once a second |
 | FX crease | 195 | CREASE folding with every hit |
 | FX singer | 183 | SINGER |
+| FX shortwave | 74 | a new vowel with each hit |
 | FX comb | 49 | CHORUS on COMB |
 | FX amp | 124 | AMP |
 | FX empty | 69 | an empty place: the lane's own sound, struck twice a second |
@@ -177,6 +178,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.crease | 4899 | CREASE |
 | fx.lane.crease.half | 5792 | the same on HALF |
 | fx.lane.singer | 6408 | SINGER: four voices, three formants, at half the rate |
+| fx.lane.shortwave | 11683 | SHORTWAVE: a voice in eleven bands, a chord of four, AFTERGLOW ringing |
+| fx.lane.shortwave.lite | 8489 | the same as the load control steps it down |
 | fx.lane.crush | 2491 | CRUSH in stereo |
 | fx.lane.phaser | 4846 | PHASER in stereo, gliding |
 | fx.lane.stutter | 2986 | STUTTER in stereo while a catch repeats |

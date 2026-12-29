@@ -1,5 +1,5 @@
-// BAD LINE, ICE, CHORUS's COMB, LAMP, SINGER and CREASE: every knob moves the page's picture, playing and standing
-// still. An argument names a folder for the pictures.
+// BAD LINE, ICE, CHORUS's COMB, LAMP, SINGER, CREASE and SHORTWAVE: every knob moves the page's picture, playing and
+// standing still. An argument names a folder for the pictures.
 #include "../core/Check.h"
 #include "ScreenStates.h"
 
@@ -62,6 +62,7 @@ int main(int argc, char** argv) {
              core::unit::LaneLamp,
              core::unit::LaneSinger,
              core::unit::LaneCrease,
+             core::unit::LaneShortwave,
          }) {
         const int model = id == core::unit::LaneChorus ? kComb : 0;
         // their scenes go by the sound's own levels
