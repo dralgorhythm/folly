@@ -91,23 +91,18 @@ class KitBank {
         kits_ = kits;
         cap_ = capacity;
         n_ = 0;
-        own_ = 0;
     }
-    void clear() {
-        n_ = 0;
-        own_ = 0;
-    }
+    void clear() { n_ = 0; }
     Kit* next() { return n_ < cap_ ? &kits_[n_] : nullptr; }
     // `own`: kept from the panel, which may replace and delete it
     bool add(bool own = false) {
         if (n_ >= cap_) return false;
-        own_ = (own_ & ~(1ull << n_)) | (uint64_t)own << n_;
-        ++n_;
+        own_[n_++] = own;
         return true;
     }
     int count() const { return n_; }
     const Kit& at(int i) const { return kits_[i]; }
-    bool own(int i) const { return i >= 0 && i < n_ && (own_ >> i & 1); }
+    bool own(int i) const { return i >= 0 && i < n_ && own_[i]; }
     int find(const char* name) const {
         for (int i = 0; i < n_; ++i)
             if (strncmp(kits_[i].name, name, sizeof(kits_[i].name)) == 0) return i;
@@ -122,23 +117,23 @@ class KitBank {
             i = n_++;
         }
         kits_[i] = k;
-        own_ |= 1ull << i;
+        own_[i] = true;
         return i;
     }
     void remove(int i) {
         if (i < 0 || i >= n_) return;
-        for (int k = i; k + 1 < n_; ++k) kits_[k] = kits_[k + 1];
-        const uint64_t low = own_ & ((1ull << i) - 1);
-        own_ = low | (own_ >> i >> 1 << i);
         --n_;
+        for (int k = i; k < n_; ++k) {
+            kits_[k] = kits_[k + 1];
+            own_[k] = own_[k + 1];
+        }
     }
 
    private:
     Kit* kits_ = nullptr;
     int cap_ = 0, n_ = 0;
-    uint64_t own_ = 0;
+    bool own_[cap::kKitBank] = {};
 };
-static_assert(cap::kKitBank <= 64, "KitBank::own_ has a bit a kit");
 static_assert(cap::kRowKits <= 8, "SongKitLog::missing has a bit a name");
 
 }   // namespace app
