@@ -3,6 +3,8 @@
 #include <math.h>
 #include <string.h>
 
+#include "app/Workroom.h"
+
 namespace app {
 
 static constexpr int kHopsMax = 8192;   // of 5 ms, longer for a sample past 40 s
@@ -12,7 +14,8 @@ static constexpr int kEars = 2;   // how much the wave moves in a hop, and how l
 static constexpr float kLowHz = 200.0f;   // below this a kick is heard under a ringing hat
 static constexpr float kLowShare = 0.6f;   // a rise there counts less: it swells where an attack jumps
 static constexpr int kLeadInUnder = 50;   // 34 dB under the loudest is the room before the sound
-static float* gOnset = nullptr;   // slicerInit; on the SDRAM heap
+static float* gOnset = nullptr;   // slicerInit; in app/Workroom.h's small room, so nothing in it outlasts stopSearch()
+static_assert(kHopsMax * sizeof *gOnset <= kSideroom);
 
 static void clearSlice(Slice& s, uint32_t start) {
     s.start = start;
@@ -65,7 +68,7 @@ struct Search {
 static Search gSearch;
 
 void slicerInit() {
-    if (!gOnset) gOnset = new float[kHopsMax];
+    gOnset = static_cast<float*>(sideroom());
 }
 
 // Per hop, on a log scale: how much the wave moves (favours the top end) and how loud its low end is. The larger rise
