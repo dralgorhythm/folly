@@ -271,10 +271,10 @@ bool WorldSlots::tick(int s, bool home, Tap tap, void* ctx, uint32_t nowMs) {
 }
 
 void WorldSlots::hear(bool running, int li, core::Tick t, int vel, int value, int rank, uint8_t from, uint8_t side,
-                      int channel) {
+                      int found) {
     if (!running) return;
     const Ground& g = pj_.grounds[tp_.pat < kGrounds ? tp_.pat : 0];
-    uint8_t taken = 0, past = 0;
+    uint8_t taken = 0;
     bool any = false;
     for (int s = 0; s < cap::kWorldSlots; ++s) {
         if (g.worlds[s].hear != li) continue;
@@ -285,11 +285,18 @@ void WorldSlots::hear(bool running, int li, core::Tick t, int vel, int value, in
             continue;
         }
         any = true;
-        if (t < slots_[s].next) past |= bit;
     }
     if (!any) return;
-    heard_[heardAt_] = HeardHit{t,    (uint8_t)li, (uint8_t)vel, (uint8_t)value,          (uint8_t)rank,
-                                from, taken,       side,         (uint8_t)(channel & 15), (uint8_t)(past & 15)};
+    heard_[heardAt_] = HeardHit{t,
+                                (uint8_t)li,
+                                (uint8_t)vel,
+                                (uint8_t)value,
+                                (uint8_t)rank,
+                                from,
+                                taken,
+                                side,
+                                (uint8_t)(found < 0 ? 0 : found & 15),
+                                (uint8_t)(found >= 0)};
     heardAt_ = (uint8_t)((heardAt_ + 1) % kHeard);
 }
 
@@ -300,7 +307,7 @@ int WorldSlots::heardBy(int s, bool home, int li, core::Tick w, worlds::WorldHit
     for (HeardHit& h : heard_) {
         if (!h.vel || h.lane != li || (h.taken & bit) || h.t > w) continue;
         h.taken |= bit;
-        if (h.t < w && !(h.past >> s & 1)) ++heardLate_;
+        if (h.t < w && !h.found) ++heardLate_;
         // a home copy hears the home side, a tweaked copy the tweaked side, a slot with no shadow what plays
         if (h.side) {
             const int tg = h.side - 1;

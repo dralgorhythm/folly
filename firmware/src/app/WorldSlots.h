@@ -82,10 +82,10 @@ class WorldSlots {
     }
 
     // Kept until each slot that hears lane li took it. `from`: the proposing slot, or kFromSteps; `side`: a shadowed
-    // slot's sideTag, else 0. A sound found by listening (C2, Input): its `channel`, and `t` is the tick it began on,
-    // which may have gone by.
+    // slot's sideTag, else 0. `found`: the channel of a sound found by listening (C2, Input), whose `t` is the tick it
+    // began on and may have gone by; -1: a hit that was played
     void hear(bool running, int li, core::Tick t, int vel, int value, int rank, uint8_t from, uint8_t side,
-              int channel = 0);
+              int found = -1);
 
    private:
     struct Run {
@@ -113,7 +113,7 @@ class WorldSlots {
         uint8_t from;
         uint8_t taken;   // a bit per slot that has heard it or never may; slot s's home copy: bit kWorldSlots + s
         uint8_t side;
-        uint8_t channel : 4, past : 4;   // past: a bit a slot that was over tick t already when it was told
+        uint8_t channel : 4, found : 1;   // found: found by listening, so told after it began
     };
     static constexpr int kHeard = 32;   // at most 24 waited in 2,376 runs
     // TEMP moved the slot's knobs: a home copy runs beside it until the landing.

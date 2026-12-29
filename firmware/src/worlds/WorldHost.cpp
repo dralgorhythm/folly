@@ -64,7 +64,7 @@ __attribute__((always_inline)) inline int run(Slot& s, Tick t, TimedHit* out, in
 
 uint16_t ride(const Slot& s, Tick t) {
     if (!s.desc || !s.desc->ride) return 0;
-    const WorldIn in{t, s.knobs, s.mischief, s.seed, nullptr, 0, s.held()};
+    const WorldIn in{t, s.knobs, s.mischief, s.seed, nullptr, 0, s.held(), 0, s.oldest};
     return s.desc->ride(s.state, in);
 }
 int tick(Slot& s, Tick t, TimedHit* out, int cap) { return run(s, t, out, cap, nullptr, 0, nullptr); }
