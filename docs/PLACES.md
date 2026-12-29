@@ -21,7 +21,7 @@ The shore itself is at dusk or later. Every other place keeps the hour and seaso
 | The point | DELAY's water, the sampler's beach (SAMPLE, FILTER, LOOP, SLICE, MIX's FILTER), FINDS' beach, LAMP, CREASE a bay further on, CHORUS and COMB under that water; SCOPE's open water off it | the lighthouse, the sails, a low sun over the sea |
 | Our side | the knock's jetty, HARMONY's boats moored along it after dark, HOME, SONG and the menu pages by night, the house of STEPS and NOTES, and the same house from the road at dusk with its wires (CABLES) | the jetty, the pines, the hills across |
 | The quay and the town | BAD LINE's wharf, SWITCHYARD's depot, PAWNSHOP's window and, across the street, the bakery of LIVE and REC, STRING's rooftops, AMP's smithy, BOW's window, SHORTWAVE's attic room | wires and poles, steep roofs, the evening behind them |
-| The village on the rise | RINGING, TRAFFIC, FINDS' village, LOOM, AFTERSHOCK's schoolroom, TOMBOLA's table, SINGER's chapel | the tower, cottages, the road |
+| The village on the rise | RINGING, TRAFFIC, FINDS' village, LOOM, AFTERSHOCK's schoolroom, TOMBOLA's table, SINGER's chapel, and VOICE TUNE's hill seen from the water | the tower, cottages, the road |
 | Its hall | MIX, EQ, COMP, PUMP | one pair of curtains |
 | The farms behind | GRAIN, OWLS, PHASER, STUTTER, RESONATOR, CONSTELLATION, and CRUSH inside its cabin | hedges and field walls, the barn, low hills |
 | The woods | FIREFLIES, DRUM, MODAL, FINDS' woods, the start picture; the lake of an empty place, out in the open | pines, still water, the old ruin |
@@ -35,13 +35,13 @@ One painter is the model; the others draw the same thing at their own distance a
 
 | Thing | How it looks | Model | Also in |
 |---|---|---|---|
-| The lighthouse | slim, white with two dark red bands, a gallery, a lit glass, a cap | `delay_lake.py` | `evening.py`, `beach.py`, `finds_beach.py`, `reverb_fjord.py`; LAMP is its top room |
+| The lighthouse | slim, white with two dark red bands, a gallery, a lit glass, a cap | `delay_lake.py` | `evening.py`, `beach.py`, `finds_beach.py`, `reverb_fjord.py`, `hill_town.py`; LAMP is its top room |
 | A sailing boat | red hull, two sails; DELAY's sails take the lane's colour | `chorus_sea.py` | DELAY, LAMP, FINDS' beach, SCOPE (its flag has the lane's colour) |
-| The village tower | tall and square, a dark pointed cap | `evening.py` | FINDS' village; RINGING stands at its foot, by day |
+| The village tower | tall and square, a dark pointed cap | `evening.py` | FINDS' village, `hill_town.py`; RINGING stands at its foot, by day |
 | The cabin and its wind pump | logs, one lit window, the pump out in the field | CONSTELLATION's picture | CRUSH, from inside |
 | The barn | red boards, a hatch under the roof | TRAFFIC's picture | OWLS, from inside |
 | A field wall | low, dry stone, two sizes of block | `finds_village.py` | RESONATOR |
-| The high peaks | snow on the side to the light, blue shade | `evening.py` | FINDS' high lake, MOD, PRISM |
+| The high peaks | snow on the side to the light, blue shade | `evening.py` | FINDS' high lake, MOD, PRISM, `hill_town.py` |
 
 ## Tying two places together
 
@@ -56,7 +56,7 @@ One painter is the model; the others draw the same thing at their own distance a
 2. **Warm against cool.** Dusk or night has navy and plum, ink and lamps are warm. Things have three or four flat tones.
 3. **Calm sky**, in level bands, with dither only where two meet. Light falls in flat steps with clean edges and a pale core; soft dots read as smoke.
 4. **A lit window means somebody is home**, and it is still unless the sound lights it. A small house alone and lit across the water is the knock's and FINDS': give no other place a new one. No light blinks a rhythm that nothing is playing.
-   Whole rows of windows that are the sound (ROOM, REVERB, BAD LINE) light and go out with it.
+   Whole rows of windows that are the sound (ROOM, REVERB, BAD LINE, VOICE TUNE) light and go out with it.
 5. **The panel has 5-6-5 bits.** Look at a dark colour after rounding: green is its strongest part only where the picture is painted green or teal. A coloured fill over a painted ground goes to mud.
 6. **No new** suns going down over water, or lamps on a string (STUTTER has them).
 7. **The lane's colour** marks what sounds, and has to show on all ten lanes. Try the lane nearest to the place's own colour first.
