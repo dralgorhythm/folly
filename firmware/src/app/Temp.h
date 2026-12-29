@@ -533,6 +533,20 @@ class Temp {
         for (int i = 0; i < log_.n; ++i) log_.e[i].off = kTempVoid;
         log_.pedal = 0;
     }
+    // Another Ground plays under the pedal: all it holds on any Ground goes home and leaves the log. The sweep must
+    // follow.
+    DBOY_COLD void pedalLeaves(Project& pj) {
+        const AudioHold hold(engine_);
+        if (!byPedal()) return;
+        int k = 0;
+        for (int i = 0; i < log_.n; ++i) {
+            const TempEdit& e = log_.e[i];
+            if (e.off != kTempVoid && parts::groundOf(e.off) >= (size_t)kGrounds) log_.e[k++] = e;
+            else if (tempMine(pj, log_, e)) tempPut(pj, e, e.home);
+        }
+        log_.n = (uint8_t)k;
+        log_.worlds = 0;
+    }
     // Drops the values something else has written since; gone(off) for each.
     template <class Fn>
     DBOY_COLD void theirs(const Project& pj, int gi, Fn&& gone) {

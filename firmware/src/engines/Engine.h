@@ -64,7 +64,8 @@ struct ListenPoint {
 };
 // What the host brings a sounding note. The wheel and the pressure come as movers, so in listen[] and bend.
 // listen[]: -1..1, held by the host per mode
-// For an engine with kReadsStrip, in every call: at: the place on the strip of the call's first sample. bar: samples in
+// For an engine with kReadsStrip, in every call: at: the place on the strip of the call's first sample. It may lie past
+// what has come in (a voice that fades out is rendered ahead): what isn't there yet is silence. bar: samples in
 // a bar of the song, which moves on a bar line only; 0: not known. intoBar: samples since the bar line; under 0:
 // stopped.
 struct ModIn {
@@ -117,7 +118,7 @@ enum EngineFlag : uint8_t {
 
 // Whether a lane sounds without a note, for as long as it is heard, stopped too: its own patch says so. A hit whose
 // patch Moves turns that open sound until its note ends: open() with its patch, then again with the lane's. One whose
-// patch Adds, or that names a mark, plays on top, in a voice of its own.
+// patch Adds or says No, or that names a mark, plays on top, in a voice of its own.
 enum class Open : uint8_t { No, Moves, Adds };
 
 // An engine's presets, without knowing how long its rows are. Built only by presetRows(), which checks the layout. The
@@ -212,8 +213,9 @@ struct EngineDesc {
     const char* (*nameNow)(const int16_t* v, int p) = nullptr;
     ChordKnob chord = {};
     // Both or neither. open(): the open sound begins in this voice, or the one there turns to this patch; release()
-    // ends it. The host keeps that voice in the lane's arena, zeroed first, so that no hit takes it: arenaBytes holds
-    // one.
+    // ends it. The host calls it again whenever the lane's patch may have changed: the same patch changes no sample.
+    // The host keeps that voice at the start of the lane's arena, zeroed first, so that no hit takes it; the engine's
+    // own use of the arena lies behind it.
     Open (*opens)(const void* patch) = nullptr;
     void (*open)(void* voice, const void* patch) = nullptr;
 };

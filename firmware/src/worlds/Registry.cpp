@@ -9,6 +9,7 @@
 #include "worlds/Fireflies.h"
 #include "worlds/Loom.h"
 #include "worlds/Owls.h"
+#include "worlds/Pawnshop.h"
 #include "worlds/Ringing.h"
 #include "worlds/Sandpile.h"
 #include "worlds/Switchyard.h"
@@ -22,6 +23,9 @@ const WorldDesc* const kRows[] = {
     &transport::kDesc, &fireflies::kDesc,     &aftershock::kDesc, &sandpile::kDesc,
     &loom::kDesc,      &constellation::kDesc, &ringing::kDesc,    &tombola::kDesc,
     &traffic::kDesc,   &owls::kDesc,          &switchyard::kDesc,
+#if DBOY_PAWNSHOP   // off until its page is built: firmware/CMakeLists.txt
+    &pawnshop::kDesc,
+#endif
 };
 constexpr int kRowCount = sizeof(kRows) / sizeof(kRows[0]);
 }
