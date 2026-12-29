@@ -53,7 +53,6 @@
 *(.text._ZN3app6fxDescERKNS_7ProjectE)
 *(.text._ZN3app6lensOfERKNS_8LaneHeadEhb.isra.0)
 *(.text._ZN3app7Harmony7chordAtEm)
-*(.text._ZN3app7Harmony8followOfERKNS_8LaneHeadEh.isra.0)
 *(.text._ZN3app7HitRing4keepEimiiiiiibi)
 *(.text._ZN3app8fxMaskOfERKNS_7ProjectEm)
 *(.text._ZN3app9Sequencer10lineSampleEy)

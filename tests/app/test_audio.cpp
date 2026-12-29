@@ -1383,6 +1383,33 @@ static void testTrial(SampleLib* lib) {
         t.run(20000);
         ok(t.inst->activeVoices(0) == 0, "and nothing is left on");
     }
+    {   // the same sound a little changed (VARY): a held note goes on, where another sound starts it again
+        using namespace engines::prism;
+        const auto dips = [&](bool another) {
+            InstRig t(lib);
+            rig(t, 127);
+            Sound& s = t.pj->sounds[0];
+            s.params[ATTACK] = 150;
+            auto a = laneEd(*t.pj, 0, 0);
+            a.n = 64;
+            for (int i = 1; i < 64; ++i) a.st[i].ov = 0;
+            play(t);
+            t.run(300);
+            Sound v = s;
+            v.params[CUTOFF] = (int16_t)(v.params[CUTOFF] - 100);
+            if (another) v.preset = (int16_t)(v.preset + 1);
+            const size_t at = t.L.size();
+            t.inst->trySound(0, v, t.pj->fx);
+            t.run(200);
+            const auto loud = [&](size_t from) {
+                float sum = 0;
+                for (size_t i = from; i < from + 600; ++i) sum += t.L[i] * t.L[i];
+                return sum;
+            };
+            return loud(at) < 0.25f * loud(at - 600);
+        };
+        ok(!dips(false) && dips(true), "a sound varied under a held note");
+    }
     {
         const auto first = [&](bool playing, bool hits) {
             InstRig r(lib);
@@ -4608,6 +4635,106 @@ static void testChokeLanes(SampleLib* lib) {
     inst.setOnlyLane(-1);
 }
 
+// The same for lanes an engine plays, against each other and against a sample.
+static void testChokeEngines(SampleLib* lib) {
+    static Project pj;
+    static Transport tp;
+    static audio::Instrument inst;
+    makeNewProject(pj);
+    inst.init(44100.0, pj, tp, *lib);
+    enum { kClosed = 2, kOpen = 3, kBell = 4, kSample = 8 };
+    const Sound sample = pj.sounds[kLanes - 1];
+    pj.sounds[kSample] = sample;
+    for (int i = 0; i < lib->count; ++i)
+        if (lib->items[i].data && lib->items[i].length > 20000) pj.sounds[kSample].params[0] = (int16_t)i;
+    for (const int l : {kClosed, kOpen, kBell}) {
+        setEngine(pj, l, core::unit::Metal, engines::paramsOf);
+        const int16_t choke = l == kBell ? 2 : 1;
+        chokeOf(pj.sounds[l]) = choke;
+    }
+    // HI DECAY, LO DECAY: a hat that is still open when the next one comes
+    int n = 0;
+    const core::ParamDef* d = engines::paramsOf(core::unit::Metal, &n);
+    for (int i = 0; i < n; ++i)
+        for (const int l : {kClosed, kOpen, kBell})
+            if (strstr(d[i].name, "DECAY")) pj.sounds[l].params[i] = d[i].hi;
+    chokeOf(pj.sounds[kSample]) = 1;
+    ok(pj.sounds[kSample].params[lanePageIndex(PG_SAMP) * kParamsPerPage + 7] == 1 && !pj.sounds[kSample].slots.choke,
+       "a sample lane's group is its own knob on BODY");
+    static float L[32], R[32];
+    const auto play = [&](int blocks) {
+        for (int b = 0; b < blocks; ++b) inst.render(L, R, 32);
+    };
+    const auto hit = [&](int l) {
+        app::NoteStart ns{};
+        ns.part = ns.lane = (uint8_t)l;
+        ns.sampler = l == kSample;
+        ns.vel01 = 0.8f;
+        ns.slice = -1;
+        ns.pitch = 60;
+        return inst.noteOn(ns, 0);
+    };
+    const auto rings = [&](int l) { return inst.activeVoices(l) > 0; };
+    play(40);
+    const int32_t held = hit(kOpen);
+    hit(kBell);
+    play(40);
+    ok(rings(kOpen) && rings(kBell), "an open hat and a bell ring");
+    hit(kClosed);
+    play(40);
+    ok(rings(kClosed) && !rings(kOpen), "the closed hat cuts the open one");
+    ok(rings(kBell), "and not the bell, in another group");
+    inst.noteOff(kOpen, held, 0);   // the step's end comes after the cut
+    hit(kOpen);
+    play(40);
+    ok(rings(kOpen) && !rings(kClosed), "and the open one cuts the closed");
+    hit(kClosed);
+    hit(kOpen);
+    play(40);
+    ok(rings(kOpen) && !rings(kClosed), "of two on one step, the later lane's sounds");
+    hit(kSample);
+    play(40);
+    ok(rings(kSample) && !rings(kOpen), "a sample cuts an engine's hat");
+    hit(kClosed);
+    play(40);
+    ok(rings(kClosed) && !rings(kSample), "and is cut by one");
+    inst.setOnlyLane(kClosed);
+    hit(kOpen);
+    play(40);
+    ok(!rings(kClosed), "a stem is cut as the mix is");
+    inst.setOnlyLane(-1);
+
+    // on a low, even tone, where a click would stand out
+    static audio::Instrument free, cut;
+    const auto dense = [&](audio::Instrument& in, int group) {
+        for (const int l : {kClosed, kOpen}) {
+            enginePreset(pj.sounds[l], core::unit::Drum, "TOM");
+            chokeOf(pj.sounds[l]) = (int16_t)group;
+        }
+        in.init(44100.0, pj, tp, *lib);
+        float jump = 0.0f, last = 0.0f;
+        for (int i = 0; i < 64 * 60; ++i) {   // a hit about every 32nd at 170 BPM
+            if (i % 60 == 0) {
+                app::NoteStart ns{};
+                ns.part = ns.lane = i / 60 & 1 ? kOpen : kClosed;
+                ns.vel01 = 0.8f;
+                ns.slice = -1;
+                ns.pitch = 60;
+                in.noteOn(ns, 0);
+            }
+            in.render(L, R, 32);
+            for (const float x : L) {
+                jump = fmaxf(jump, fabsf(x - last));
+                last = x;
+            }
+        }
+        return jump;
+    };
+    const float uncut = dense(free, 0), choked = dense(cut, 1);
+    ok(choked < uncut * 1.1f,
+       "a cut makes no click: jumps of " + std::to_string(choked) + ", uncut " + std::to_string(uncut));
+}
+
 static void testSongExport(SampleLib* lib) {
     static Project pj, scratch;
     static Transport tp;
@@ -6019,6 +6146,7 @@ int main() {
     testFxLocks(&lib);
     testColourLocks(&lib);
     testChokeLanes(&lib);
+    testChokeEngines(&lib);
     testSongExport(&lib);
     testExportLateKit(&lib);
     testExportSlides(&lib);

@@ -779,6 +779,7 @@ inline const ScreenStateList& screenStates() {
         {"home_rings_muted", [](Rig& r) { homeRings(r, 1000, true); }},
         {"movers_behind", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Amp); r.ui->keyDown(Key::Spare); r.rests(); }},
         {"prism_behind", [](Rig& r) { r.prism(Key::Flt1, 0, {{px::O2_LEVEL, 600}}); r.ui->keyDown(Key::Spare); r.rests(); }},
+        {"mix_choke", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); r.ui->keyDown(Key::Spare); for (int l : {2, 3}) r.ui->layerDown(l); r.ui->turn(5, 1); for (int l : {2, 3}) r.ui->layerUp(l); r.rests(); }},
         {"mix_eq_behind", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Down); r.key(Key::Down); r.mixPage(MixPages::LaneEq); r.ui->keyDown(Key::Spare); r.ui->turn(0, 5); r.rests(); }},
         {"mix_eq_lane", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Down); r.mixPage(MixPages::LaneEq); r.ui->turn(2, -6); r.ui->turn(0, 5); }},
         // a lane's TILT, LOW CUT and WIDTH
@@ -839,6 +840,12 @@ inline const ScreenStateList& screenStates() {
             r.songPage(); r.key(Key::Right); r.key(Key::Right);
             r.tp.playing = 1; r.tp.songPlaying = 1; r.tp.pat = 1; r.tp.playRow = 1; r.tp.repLeft = 1; r.tp.shownStep = 20;
             r.ui->tick();
+        }},
+        {"deck-row-move", [](Rig& r) {   // KNOBS tapped: MOVE behind GROUND, on a chorus three steps up
+            r.pj->scale = 1;
+            for (int i = 0; i < 4; ++i) app::rowSlotInsert(*r.pj, i, i % 2);
+            r.pj->row[2].move = 3; r.pj->row[3].move = -2;
+            r.songPage(); r.key(Key::Right); r.key(Key::Right); r.key(Key::Spare);
         }},
         {"deck-row-take", [](Rig& r) {   // one change placed before, three that have just landed and are not in it yet
             r.pj->grounds[1].bars = 2;
@@ -1061,6 +1068,13 @@ inline const ScreenStateList& screenStates() {
              r.play(400); r.key(Key::PartK); go(1, -30);
              go(6, 6); go(7, 7); go(6, 5); go(7, -8); go(6, 5);
              r.sv.now += 90;   // its ring is on the way out
+         }},
+        {"browse-vary", [](Rig& r) {   // KNOBS held: VARY behind LENGTH, on the lane's own sound
+             r.key(Key::PartK);
+             r.ui->keyDown(Key::Spare);
+             r.ui->turn(7, 7);
+             r.sv.now += 400;
+             r.ui->tick();
          }},
         {"browse-engine", [](Rig& r) { r.key(Key::PartK); r.ui->turn(1, -30); r.ui->turn(0, 3); r.key(Key::Right); }},
         {"browse-alts", [](Rig& r) { r.alternates("S01", 2, Role::Perc, {907, 908, 914, 915}); r.key(Key::Right); r.key(Key::Ok); }},

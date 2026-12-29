@@ -35,7 +35,8 @@ constexpr bool keepsMono(UnitId e) {
 struct Settings {
     Record rec[cap::kLaneFx];
     uint8_t order;   // kOrders' row
-    uint8_t spare[3];   // 0, up to a whole word
+    uint8_t spare;   // 0
+    int16_t choke;   // no effect: the lane's CHOKE (app::chokeOf), in the word `order` leaves over
 
     // the record in each place
     const uint8_t* places() const { return kOrders[order < kOrderCount ? order : 0]; }

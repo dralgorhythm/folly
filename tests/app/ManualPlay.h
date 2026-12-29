@@ -724,7 +724,7 @@ void readPanel() {
     r.wait(200);
     r.is(!out(), "UNDO too");
     r.press("STOP");
-    r.at("the whole song, from its first part");
+    r.at("the whole song, from its first slot");
     r.with("SHIFT", "HOME");
     r.press("OK");
     r.press("HOME");
@@ -1419,7 +1419,7 @@ void readHome() {
     r.press("STOP");
     r.press("STOP");
     r.press("FACE ON");
-    r.at("**Build the next part from this one**");
+    r.at("**Build the next Ground from this one**");
     r.press("HOME");
     r.press("FACE BACK");
     r.press("FACE BACK");
@@ -2485,6 +2485,28 @@ void readSounds() {
     r.press("HOME");
     r.wait(50);
     r.is(r.ui->trying() < 0, "gone home");
+    r.at("**Nearly right?**");
+    {
+        const Sound was = r.snd();
+        r.press("SOUNDS");
+        const auto vary = [&](int by) {
+            r.hold("KNOBS");
+            r.turn("VARY", by);
+            r.letGo("KNOBS");
+            r.wait(400);
+        };
+        vary(5);
+        r.is(r.ui->browse().varied() == 5 && !memcmp(&was, &r.snd(), sizeof was), "heard, not kept");
+        r.press("OK");
+        const Sound first = r.snd();
+        r.is(memcmp(first.params, was.params, sizeof was.params) != 0, "OK keeps it");
+        r.is(!r.ui->browse().varied(), "and VARY is home");
+        r.press("UNDO");
+        vary(5);
+        r.press("OK");
+        r.is(memcmp(first.params, r.snd().params, sizeof was.params) != 0, "another direction");
+        r.press("UNDO");
+    }
     r.at("goes to the kits");
     r.press("HOME");
     r.with("SHIFT", "SOUNDS");
@@ -2533,7 +2555,7 @@ void readSounds() {
     r.is(r.sv.kitBank.count() == 1, "and back");
     r.sv.hasKits = false;
     r.press("HOME");
-    r.at("is what strikes the sound");
+    r.at("is the sound source");
     const auto labels = [&](const char* key) {
         r.press(key);
         Cell c[8];
@@ -2934,7 +2956,7 @@ void readColour() {
 
 void readMovers() {
     Reader r("movers");
-    r.at("makes a lane's sound move by itself");
+    r.at("is a lane's modulation");
     r.lane(1);
     r.press("MOD");
     r.is(r.ui->place() == Place::Movers, "its page");
@@ -3065,6 +3087,16 @@ void readMix() {
     r.wait(2000);
     r.press("UNDO");
     r.is(level(r.sound(0)) == level(a) && level(r.sound(2)) == level(b), "one UNDO takes them all back");
+    r.at("**A closed hat cuts an open one**");
+    r.hold("KNOBS");
+    r.laneDown(3);
+    r.laneDown(4);
+    r.turn("CHOKE", 1);
+    r.laneUp(3);
+    r.laneUp(4);
+    r.is(chokeOf(r.sound(2)) == 1 && chokeOf(r.sound(3)) == 1, "one turn puts both lanes in GROUP 1");
+    r.letGo("KNOBS");
+    r.wait(2000);
     const auto main4 = [&](int apart) {
         const int was = r.pj->master;
         for (int i = 0; i < 4; ++i) {
@@ -3717,7 +3749,7 @@ void readSong() {
         r.press("STOP");
         while (row() != was && r.pj->rowLen > 3) r.press("UNDO");
     }
-    r.at("**Pick a part**");
+    r.at("**Pick a slot**");
     while (r.ui->rowCursor() > 0) r.press("FACE BACK");
     r.press("FACE ON");
     r.is(r.ui->rowCursor() == 1, "the next part");
@@ -3778,7 +3810,7 @@ void readSong() {
     r.is(memcmp(&had, &r.pj->grounds[1], sizeof had), "another beginning on it");
     r.press("UNDO");
     r.is(!memcmp(&had, &r.pj->grounds[1], sizeof had), "(and UNDO)");
-    r.at("**Another kit for a part**");
+    r.at("**Another kit for a slot**");
     while (r.ui->rowCursor() > 1) r.press("FACE BACK");
     while (r.ui->rowCursor() < 1) r.press("FACE ON");
     r.is(r.says("KIT") == "YOURS", "until then it plays on yours");
@@ -3832,6 +3864,21 @@ void readSong() {
     }
     r.turnTo("KIT", "YOURS", -1);
     r.sv.hasKits = false;
+    r.at("**Lift a slot to another chord**");
+    const uint8_t scale = r.pj->scale;
+    r.pj->scale = 0;
+    r.press("KNOBS");
+    r.is(r.says("MOVE") == "-", "no steps to go without a scale");
+    r.pj->scale = 1;
+    const auto move = [&] { return (int)r.pj->row[r.ui->rowCursor()].move; };
+    r.turn("MOVE", 3);
+    r.is(r.says("MOVE") == "+3 I>IV" && move() == 3, "three up: " + r.says("MOVE"));
+    r.turn("MOVE", -20);
+    r.is(r.says("MOVE") == "-7", "an octave down is its own chord: " + r.says("MOVE"));
+    r.turn("MOVE", 7);
+    r.is(move() == 0, "and back");
+    r.pj->scale = scale;
+    r.press("KNOBS");
     r.at("**A tempo of its own for a Ground**");
     while (r.ui->rowCursor() > 1) r.press("FACE BACK");
     const int songs = r.pj->bpm;
@@ -3864,7 +3911,7 @@ void readSong() {
     r.song();
     r.turn("GROUND", 1);
     r.turn("GROUND", -1);
-    r.at("1. Put your parts in order");
+    r.at("1. Put your Grounds in order");
     while (r.ui->rowCursor() > 0) r.press("FACE BACK");
     r.press("PLAY");
     r.press("REC");

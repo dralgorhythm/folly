@@ -161,9 +161,7 @@ void drawSampAmp(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t*
     shines(cv, 480.0f + 6.2f * (float)(pg[PAN] - 64), 112.0f * (1.0f + 0.35f * struck), 33.0f * (1.0f + 0.35f * struck),
            mix(mix(kWhite, acc, 85), kStepOff, nearest(130.0f + 125.0f * struck)));
     for (int l = 0, x = kWidth - 40; pg[CHOKE] && l < kLanes; ++l) {
-        if (!samplerOf(ui.project(), l) ||
-            ui.project().sounds[l].params[lanePageIndex(PG_SAMP) * kParamsPerPage + CHOKE] != pg[CHOKE])
-            continue;
+        if (app::chokeOf(ui.project().sounds[l]) != pg[CHOKE]) continue;
         cv.fill(x - 15, 204 + 30 * pg[CHOKE], 30, 30, kPartHex[l], 255, 15);
         x -= 40;
     }

@@ -408,7 +408,10 @@ DBOY_COLD void Sequencer::midiKeyDown(int li, int vel, int pitch) {
     }
     k = {clock_, 0, (uint8_t)li, tp_.pat, true, false, {}};
     midiPitch_[li] = (int8_t)pitch;
-    keepHit(li, vel, pitch + under(li), clock_, (uint8_t)(cap::kLanes + li));
+    pitch += under(li);
+    // a MIDI key sounds the note it names; kept as it was before the part moved
+    if (moves(li)) pitch = harm_.carried(pitch, core::tickOf(tp_.gstep >= 0 ? (uint32_t)tp_.gstep : 0u, 0), -1);
+    keepHit(li, vel, pitch, clock_, (uint8_t)(cap::kLanes + li));
 }
 
 DBOY_COLD void Sequencer::midiKeyUp(int li, int pitch) {
@@ -510,6 +513,7 @@ DBOY_COLD void Sequencer::strike(const LiveHit& h, uint64_t at, uint32_t token, 
     e.note.vel01 = (float)(h.vel / 127.0);
     e.note.slice = -1;
     e.note.sampler = smp ? 1 : 0;
+    if (moves(li)) pitch = harm_.carried(pitch, core::tickOf(tp_.gstep >= 0 ? (uint32_t)tp_.gstep : 0u, 0));
     e.note.pitch = (int8_t)clampi(pitch - under(li), smp ? -48 : 0, smp ? 48 : 127);
     e.note.hand = 1;
     e.note.tick = core::tickOf(tp_.gstep >= 0 ? (uint32_t)tp_.gstep : 0u, 0);
@@ -1053,7 +1057,7 @@ DBOY_COLD __attribute__((noinline)) int Sequencer::chordStep(NoteStart& first, i
                                                              int ns) {
     const bool smp = laneSampler(li);
     const auto heard = [&](int k) { return scale ? scaled(notes[k]) : notes[k]; };
-    const int root = heard(harm_.rootAmong(head(li), f, smp, notch, above, t, notes, n));
+    const int root = heard(harm_.rootAmong(head(li), f, smp, notch, above, t, notes, n, moves(li)));
     first.toRoot = root == heard(0) ? NoteStart::kChordRoot : (int8_t)(root - heard(0));
     const Sound& s = pj_.sounds[li];
     const engines::ChordKnob* const knob = ns < kLocksPerStep ? takesChord(s, sl, ns) : nullptr;
@@ -1283,9 +1287,10 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     }
     const bool fits = !(marks & lens::kKept);   // a kept note is moved by no lens
     const bool scale = lens == Follow::InKey && fits && pj_.scale;
-    const bool toChord = lens == Follow::ToChord && fits;
-    const float vel01 = (float)(st.vel / 127.0);
-    const int hitVel = clampi((int)(vel01 * 127.0f + 0.5f), 1, 127);
+    const bool toChord = lens == Follow::ToChord && fits && !moves(li);   // a part that MOVES is fitted already
+    if (__builtin_expect(harm_.carries(), 0)) harm_.carryNotes(li, lens, fits, core::tickAt(line), notes, nn);
+    const float vel01 = (float)st.vel / 127.0f;
+    const int hitVel = clampi(st.vel, 1, 127);
     // once, on its tick; heardNow_: it was heard a step ahead
     if ((heardLanes_ & ~heardNow_) >> li & 1) hearStep(li, tick, st.vel, there ? kNoStep : i, st.note);
     const bool followed = followers_[li] != 0;
@@ -1730,6 +1735,7 @@ DBOY_COLD void Sequencer::rowStart(int slot) {
     rowAside_ = (tp_.songAside = false);
     rowOn_ = tp_.songPlaying && pj_.rowLen > 0;
     if (!rowOn_) {
+        harm_.carry(0, 0, 0);
         tp_.songPlaying = 0;
         return;
     }
@@ -1816,6 +1822,7 @@ DBOY_COLD void Sequencer::rowStep(core::Tick t, uint32_t place) {
         rowHome(t);
         return;
     }
+    carry(t, place);
     if (rowAside_ || rowRests() || row_.slot >= pj_.rowLen) {
         performers_.knobs().rests();
         return;
@@ -1840,6 +1847,22 @@ DBOY_COLD void Sequencer::rowStep(core::Tick t, uint32_t place) {
         if (!tookIt(l)) landOne(t, l, true);
     });
     took_ = 0;
+}
+// MOVE, for the slot that plays and, in its last bar, for the one after: a World and an early step read past the line
+DBOY_COLD void Sequencer::carry(core::Tick t, uint32_t place) {
+    const int now = rowAside_ || row_.slot >= pj_.rowLen ? 0 : pj_.row[row_.slot].move;
+    const uint32_t len = (uint32_t)groundLen();
+    int next = now;
+    core::Tick turn = t + 2 * core::kTicksPerBar;
+    if (place + cap::kStepsPerBar >= len) {
+        const uint32_t left = place < len ? len - place : cap::kStepsPerBar - place % cap::kStepsPerBar;
+        turn = t + (core::Tick)left * (core::Tick)cap::kTicksPerStep;
+        RowCursor c = row_;
+        if (tp_.nextPat >= 0) next = 0;
+        else if (tp_.jumpTo >= 0 && tp_.jumpTo < pj_.rowLen) next = pj_.row[tp_.jumpTo].move;
+        else next = rowWrap(pj_, c) == kRowEnds ? 0 : pj_.row[c.slot].move;
+    }
+    harm_.carry(now, next, turn);
 }
 DBOY_COLD bool Sequencer::rowKit(core::Tick t, uint8_t kit) {
     SongKitLog& k = tp_.songKit;
@@ -1867,6 +1890,7 @@ DBOY_COLD void Sequencer::rowLeave(core::Tick t) {
 DBOY_COLD void Sequencer::rowStops() {
     if (rowOn_ || tp_.knobs.n) {
         rowGoes_ = rowOn_ = false;
+        harm_.carry(0, 0, 0);
         rowLeave(0);
     }
     bool rings = rings_;
@@ -1875,6 +1899,7 @@ DBOY_COLD void Sequencer::rowStops() {
 }
 DBOY_COLD void Sequencer::rowHome(core::Tick t) {
     rowGoes_ = rowOn_ = false;
+    harm_.carry(0, 0, 0);
     rowLeave(t);
     rowKit(t, 0);
 }

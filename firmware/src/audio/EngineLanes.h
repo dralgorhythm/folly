@@ -330,6 +330,7 @@ class EngineLanes {
     }
     void fading(Lane& L, const float* inL, const float* inR, float* l, float* r, int n);
     void playRest(Lane& L, float* l, float* r, int n);
+    void playFades(const Lane& L, float* l, float* r, int n);
     void endGone(Lane& L, float* l, float* r);
     void drop(int lane, int slot, bool giveBack);
     int8_t patchFor(Lane& L, const int16_t* locked, bool spare);

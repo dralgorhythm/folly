@@ -83,6 +83,7 @@
     X(StopToType, "STOP FIRST") \
     X(NoSlotYet, "ADD A SLOT FIRST") \
     X(NoChanges, "NO CHANGES IN SLOT") \
+    X(MoveWantsSeven, "NEEDS A 7-NOTE SCALE") \
     X(PickAChange, "PICK A CHANGE FIRST") \
     X(NameRemoved, "@ REMOVED") \
     X(GroundFrom, "GROUND # IS @") \
@@ -215,6 +216,7 @@
     X(NoLaneSends, "NO LANE SENDS HERE") \
     X(TurnFirst, "TURN @ FIRST") \
     X(LaneIsPump, "LANE # PUMPS OTHERS") \
+    X(ChokeAlone, "ALONE IN ITS GROUP") \
     X(PumpDepthOff, "PUMP'S PAGE: DEPTH 0") \
     X(IntoNeedsBoth, "NEEDS DELAY AND REVERB") \
     X(LockStep, "LOCK STEP #") \
@@ -277,6 +279,8 @@
     X(SongHasKit, "STOP TO CHANGE SOUNDS") \
     X(ToLane, "@ > LANE #") \
     X(NameNotKept, "@ NOT KEPT") \
+    X(VaryNotKept, "VARY NOT KEPT") \
+    X(VaryKept, "VARY > LANE #") \
     X(NameFound, "@ FOUND") \
     X(VoicesCut, "VOICES CUT TO #") \
     X(LaneNow, "LANE # NOW @") \

@@ -38,7 +38,8 @@ constexpr Range kRoot{12, 108};   // a MIDI note
 constexpr Range kNote{-24, 24};
 constexpr Range kVel{1, 127}, kGate{1, 188}, kProb{0, 100}, kInv{0, 3}, kStrum{0, 120};
 constexpr Range kArpOct{1, 4}, kArpGate{5, 100};
-constexpr Range kRowTimes{1, 16}, kRampBars{0, 8}, kMidiCh{0, 16}, kMidiNote{0, 127}, kOutNote{0, 128}, kPatch{0, 128};
+constexpr Range kRowTimes{1, 16}, kRowMove{-7, 7}, kRampBars{0, 8}, kMidiCh{0, 16}, kMidiNote{0, 127}, kOutNote{0, 128},
+    kPatch{0, 128};
 constexpr Range kMicro{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2 - 1};   // ticks
 constexpr Range kLean{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2};
 constexpr Range kAccent{-100, 100};   // % (app/Accent.h): below 0 the beats, above 0 every third step
@@ -640,6 +641,13 @@ struct LaneWired {
     uint8_t ch, note;
     LaneOut out;
 };
+// CHOKE: a hit ends what the other lanes of its group play. 0: in none. A sample lane's is its own parameter, which
+// steps can lock; every other lane's lies beside its effects' order.
+constexpr int kChokes = 4;
+inline int16_t& chokeOf(Sound& s) {
+    return s.engine == core::unit::Sampler ? s.params[lanePageIndex(PG_SAMP) * kParamsPerPage + 7] : s.slots.choke;
+}
+inline int chokeOf(const Sound& s) { return chokeOf(const_cast<Sound&>(s)); }
 inline LaneWired wiredAs(const Sound& s) { return {s.midiCh, s.midiNote, s.out}; }
 inline void wire(Sound& s, const LaneWired& w) {
     s.midiCh = w.ch;
@@ -665,7 +673,7 @@ static_assert(sizeof(Phrase) == 528, "a phrase is 16 B of head and 512 B of step
 struct RowSlot {
     uint8_t ground;
     uint8_t times;
-    uint8_t flags;
+    int8_t move;   // MOVE: scale steps up or down (Harmony::carried). 1.0 plays the part where it was, and saves it so
     // 0 the project's own sounds, a factory kit's id + 1, or from kSlotKitNamed a name in Project::rowKits
     uint8_t kit;
 };
@@ -839,6 +847,7 @@ void setEngine(Project& pj, int lane, UnitId engine, ParamsOf paramsOf);
 // Clamps any bytes to a valid project. Idempotent; a valid project comes out byte-identical. With paramsOf, a known
 // unit's values are clamped to its table and zeroed past its count; an unknown id's are kept.
 void sanitize(Project& pj, ParamsOf paramsOf);
+uint32_t chokedBy(const Project& pj, int lane);   // a bit per lane of its CHOKE group, itself too; 0: in none
 void sanitize(Ground& g);
 
 int findPhrase(const Project& pj, uint16_t id);   // its slot in pj.phrases, or -1
