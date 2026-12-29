@@ -50,6 +50,7 @@ CALLED = [
     (r"^app::kFindRows$", "Finds::tick, which only the panel calls (app/UiFinds.cpp): the main loop"),
     (r"^vtable for app::.*::Collector$", "a NoteSink, as the instrument is, but given only to the sequencer that writeSongMidi makes for itself"),
     (r"^vtable for (app|audio)::.*(Counter|HeadSeen|FileSink)$", "a file being read or written: the main loop"),
+    (r"^vtable for audio::Instrument$|^_GLOBAL__sub_I__ZN6device10instrumentE$", "how the instrument would be taken down, which nothing does: its calls that the sound makes stay in flash"),
     (r"^vtable for board::\(anonymous namespace\)::(CardPack|CardPresets|CardSectors|FileSource|SongSource)$|^_GLOBAL__sub_I__ZN5board4cardE$", "a file or the card's sectors being read: the main loop. (The constructor only notes how CardSectors would be taken down, which nothing does)"),
     (r"^vtable for board::(BoardServices|CardExport)$|^_GLOBAL__sub_I__ZN5board10CardExport", "the panel's services: nothing in audio/, engines/, fx/, worlds/, app/Sequencer or app/Performers names them. (The hold itself stays in flash: check(). The constructor only notes how CardExport would be taken down, which nothing does)"),
     (r"^board::(Card::indexSamples|\(anonymous namespace\)::listPhrases)\(", "how qsort compares two: called back before it returns"),
@@ -474,7 +475,7 @@ def check(elf):
               + (f"{len(shut)} steps of 16 KB from {shut[0]:#x} to {shut[-1] + STEP:#x}" if shut else "nothing") + (f"; {len(odd)} steps from {odd[0]:#x} on are not the heap's kind of memory" if odd else "") + " (memory/Mpu.cpp, mpuSealPacked)")
         return 1
     # the copied code can't be written, in steps of an eighth of the MPU's region there
-    step = 8192 if at["_ed1code"] - RAM_D1 <= 64 << 10 else 16384
+    step = 1 << (at["_ed1code"] - RAM_D1 - 1).bit_length() - 3
     fast, _ = mapped(regions, RAM_D1, RAM_D1 + (320 << 10), 32)
     if got and fast != list(range(at["_stables"], at["_ed1code"] - at["_ed1code"] % step, 32)):
         print(f"FAIL the sound's tables and code lie in RAM_D1 from {at['_stables']:#x} to {at['_ed1code']:#x}, and what the memory protection unit keeps from being written there is "
