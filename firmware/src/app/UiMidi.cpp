@@ -153,7 +153,7 @@ void Ui::morphTo(int cc) {
         tempUp();
     } else {
         temp_.theirs(pj_, groundNow(), gone);
-        if (goesOn && was != morphOn_) temp_.pedalLeaves(pj_, morphOn_);
+        if (goesOn && was != morphOn_) temp_.pedalLeaves(pj_);
         tempTurn(nullptr, cc, nullptr);
     }
     dirty();
