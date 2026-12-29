@@ -599,6 +599,68 @@ void asLoud(int level, int trim, int main, int hears, int then, bool three = fal
     ok(p.inst->hears() == then - 1 && p.sv.recorder.lane() < 0, "and then Folly hears what HEARS says");
 }
 
+// What is heard while the take goes round is what is kept, whatever became of its lane or of HEARS before that
+void whatIsHeard(int what) {
+    enum { HearsAfterLast, HearsInsideLast, LaneEmptied, SongLands };
+    static const char* const kWhat[] = {"KEEP LAST, then HEARS turned", "HEARS turned inside the bars of KEEP LAST",
+                                        "the lane emptied", "another song"};
+    Player p;
+    defaultFx(p.pj->fx);
+    p.pj->master = 60;
+    p.pj->hears = 1;
+    for (int l = 0; l < cap::kLanes; ++l) p.pj->sounds[l].mute = l != 0;
+    Sound& s = p.pj->sounds[0];
+    s.colour[engines::colour::LEVEL] = -120;
+    s.colour[engines::colour::REVERB] = s.colour[engines::colour::DELAY] = 0;
+    for (Ground& g : p.pj->grounds)
+        for (int i = 0; i < cap::kMaxSteps; ++i) stepAt(g, 0, i).vel = 60;
+    p.inst->watch();
+    p.ui->keyDown(Key::Play);
+    p.ui->keyUp(Key::Play);
+    p.run(1.0);
+    const auto now = [&] {
+        while (p.tp->gstep % 32 != 31) p.block();
+        while (p.tp->gstep % 32) p.block();
+        const size_t from = p.out.size();
+        p.run(4.8);
+        return loud(&p.out[from], p.out.size() - from);
+    };
+    p.openRec(false);
+    const double lane = now();
+    now();
+    if (what == HearsInsideLast) p.ui->turn(0, -1), p.run(0.4);
+    if (what <= HearsInsideLast) p.key(Key::Add);
+    else p.key(Key::Rec);
+    ok(p.until(REC_DONE, 12.0), "a take");
+    p.run(0.1);
+    ok(p.sv.recorder.lane() == (what == HearsInsideLast ? -1 : 0), "it knows what it is of");
+    if (what == HearsAfterLast) p.ui->turn(0, 6), ok(p.pj->hears == 7, "HEARS is on 7");
+    if (what == LaneEmptied) {
+        const AudioHold hold(p.sv);
+        p.ui->startOf(s, core::unit::Sampler);
+        for (Ground& g : p.pj->grounds) p.ui->emptyLane(g, 0);
+    }
+    if (what == SongLands) {
+        std::unique_ptr<Project> other{new Project};
+        makeFactoryProject(1, *other);
+        other->bpm = 100;
+        other->master = 100;
+        for (Ground& g : other->grounds) g.bpm = kFollowBpm, g.swing = kFollowSwing;
+        for (Sound& o : other->sounds) o.mute = true;
+        defaultFx(other->fx);
+        memcpy((void*)p.pj.get(), other.get(), sizeof *other);
+    }
+    p.inst->watch();
+    p.run(5.0);
+    const double round = now();
+    p.key(Key::Ok);
+    p.run(5.0);
+    const double kept = now();
+    printf("%s: the lane %.1f dB, going round %.1f, kept %.1f\n", kWhat[what], lane, round, kept);
+    if (what == HearsAfterLast) ok(fabs(round - lane) < 1.0, "KEEP LAST of a lane goes round as loud as the lane");
+    ok(round > -60.0 && fabs(kept - round) < 1.0, "it is kept as loud as it went round");
+}
+
 int main() {
     turnedAtItsEnd();
     keptLast();
@@ -610,6 +672,7 @@ int main() {
     twoBars(127, -400, true);   // far down in the mix
     twoBars(100, 0, true, 0);   // SWING goes on moving it
     twoBars(100, 0, false, 30, true);   // a card on the table, which lifts
+    for (int what = 0; what < 4; ++what) whatIsHeard(what);
     asLoud(0, 0, 100, 1, 1);
     asLoud(-120, 30, 60, 1, 1);
     asLoud(-120, 30, 60, 1, 0);
