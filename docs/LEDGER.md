@@ -132,7 +132,7 @@ Aim for about 60 tiles while playing and no idle animation. When a change beats 
 | WORLD tombola | 42 | the beads, the arrow and the struck wall |
 | WORLD traffic | 91 | fourteen cars glide, each with a smear behind it |
 | WORLD owls | 79 | the owls sing in turn; the worst is a turn changing hands |
-| WORLD pawnshop | 83 | two bars bought, four of interest; the worst is the bar line, when a thing goes on each shelf |
+| WORLD pawnshop | 90 | two bars bought, four of interest; the worst is the bar line, when a thing goes on each shelf |
 | WORLD owls wait | 95 | the same while a hand turns WAIT |
 | WORLD switchyard | 139 | the trams roll out; the worst is the bar line |
 
