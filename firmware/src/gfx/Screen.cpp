@@ -71,8 +71,14 @@ static void drawWorldLanes(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     for (int i = 0; i < kLanes; ++i)
         if (worldOfLane(ui.pattern().lanes[i]) == slot) who.ch(' ').num(i + 1);
     const WorldSetup& w = ui.pattern().worlds[slot];
-    if (const worlds::WorldDesc* const d = worlds::find(w.type); n && d && d->ear == worlds::Ear::Needs) {
-        if (w.hear >= kLanes) who.add(GLYPH_DOT "HEARS NOTHING");
+    const worlds::WorldDesc* const d = worlds::find(w.type);
+    const bool needs = n && d && d->ear == worlds::Ear::Needs, deaf = needs && w.hear >= kLanes;
+    if (deaf) who.add(GLYPH_DOT "HEARS NOTHING");
+    else if (needs) {   // a lane that can't be heard is why the World is silent
+        const bool out = laneMuted(ui.project(), ui.transport(), w.hear);
+        const bool still = !ui.listensAt(w.hear) && !lanePlaysOn(ui.project(), ui.pattern(), w.hear);
+        who.add(out || still ? GLYPH_DOT "LANE " : GLYPH_DOT "HEARS ").num(w.hear + 1);
+        who.add(out ? " IS MUTED" : still ? " IS EMPTY" : "");
     }
     if (ui.lane().rests && worldOfLane(ui.lane()) == slot) who.add(GLYPH_DOT "THIN ").num(ui.lane().rests).ch('%');
     const bool in = worldOfLane(ui.lane()) == slot, turns = f.active == 2 || f.active == 3;
@@ -91,8 +97,13 @@ static void drawWorldLanes(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         page::footer(cv, keys.c_str());
         return;
     }
-    if (ui.transport().playing && in) return;
     Text how;
+    if (deaf) {
+        how.add("TO HEAR A LANE: ").add(app::keymap::capOf(Key::Spare)).add(", THEN HEARS");
+        page::footer(cv, how.c_str());
+        return;
+    }
+    if (ui.transport().playing && in) return;
     how.add("HOLD ").add(app::keymap::capOf(Key::Osc1)).add(" AND TAP LANES");
     page::footer(cv, how.c_str());
 }
