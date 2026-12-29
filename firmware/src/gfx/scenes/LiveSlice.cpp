@@ -109,9 +109,9 @@ void sliceOfCake(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     slice.up = when == lv::NOW ? 0 : (int)ceilf(unit(on) * (float)kHeights - 0.1f) * kHigh;
 
     const float pace = 1.0f - expf(-dt * (1.0f / 60.0f));
-    s.tune += ((float)v[lv::TUNE] * (5.0f / 240.0f) - s.tune) * pace;
+    s.tune += ((float)v[lv::TUNE] * (4.0f / 240.0f) - s.tune) * pace;
     // it waits over the cake, chops at a hit and is drawn out when the sound is over
-    constexpr float kWaits = -5.0f, kIn = 9.0f;
+    constexpr float kWaits = -4.0f, kIn = 6.0f;
     const bool cuts = open || in.sounding;
     if (struck && cuts) s.deep = kWaits;
     s.deep += ((cuts ? kIn : kWaits) - s.deep) * (1.0f - expf(-dt * (cuts ? 1.0f / 22.0f : 1.0f / 90.0f)));

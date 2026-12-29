@@ -186,7 +186,7 @@ void icing(Canvas& cv, const Backdrop* cast, const Bench& b, float stepMs, const
 
 void knife(Canvas& cv, float col, const Knife& k) {
     // the blade from its point up: how far its edge is from its back
-    static constexpr uint8_t kWide[] = {1, 2, 3, 4, 5, 5, 6};
+    static constexpr uint8_t kWide[] = {1, 2, 3, 4, 5, 6, 6, 7, 7, 8};
     constexpr int kBlade = 19, kHandle = 11, kMost = kWide[sizeof kWide - 1];
     constexpr uint32_t kSteel = 0xb4bccc, kBack = 0x7c849c, kEdge = 0xf8fcff;
     const int x = nearest(colX(col)), cake = 88 - k.up, point = cake + k.deep, heel = point - kBlade;
@@ -209,8 +209,8 @@ void knife(Canvas& cv, float col, const Knife& k) {
         if (w > 2) box(0, 1, y, y + 1, kBack);
         box(w - 1, w, y, y + 1, kEdge);
     }
-    box(-1, 5, heel - kHandle - 1, heel, kDark);
-    box(0, 4, heel - kHandle, heel - 2, k.c), box(0, 4, heel - 2, heel, kGold);
+    box(-1, 6, heel - kHandle - 1, heel, kDark);
+    box(0, 5, heel - kHandle, heel - 2, k.c), box(0, 5, heel - 2, heel, kGold);
     box(1, 2, heel - kHandle, heel - 3, mix(k.c, 0xffffff, 110));
 }
 
