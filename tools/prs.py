@@ -23,7 +23,7 @@ MOVER_PACK, MOVERS_MAX = "<4B3h2H", 4
 # = app/Roles.h kRoles
 ROLES = ["NONE", "KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM", "BASS", "CHORD", "LEAD", "PAD", "ARP"]
 # = core/Id.h (the engines with presets)
-ENGINES = {1: "CATHODE", 12: "DRUM", 15: "METAL", 17: "FM", 18: "MODAL", 24: "STRING", 25: "PRISM", 28: "GRAIN", 63: "BOW"}
+ENGINES = {1: "CATHODE", 12: "DRUM", 15: "METAL", 17: "FM", 18: "MODAL", 24: "STRING", 25: "PRISM", 28: "GRAIN", 63: "BOW", 78: "LIVE"}
 NAME_MAX = 20
 SAMPLE_ENGINES = (28,)  # = core/Id.h playsSample: value 0 is a sample, a card one by its name after the values
 SAMPLE_MAX = 63          # = PresetFile.h kPresetSampleMax

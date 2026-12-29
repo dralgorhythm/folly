@@ -1,0 +1,9 @@
+# engines/Live.cpp parameters: <unit>.<index> <name>. Append only.
+live.0 PLAYS
+live.1 WHEN
+live.2 REVERSE
+live.3 TUNE
+live.4 ATTACK
+live.5 DECAY
+live.6 SUSTAIN
+live.7 RELEASE

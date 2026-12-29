@@ -37,6 +37,7 @@
 #include "engines/Drum.h"
 #include "engines/Fm.h"
 #include "engines/Grain.h"
+#include "engines/Live.h"
 #include "fx/FxAmp.h"
 #include "fx/FxChorus.h"
 #include "fx/FxComp.h"
@@ -368,6 +369,25 @@ EngineLane lane;
 // densest: a hit every eight blocks keeps all eight grains sounding, every one stereo, an octave up, the sample in
 // SDRAM as on the board. shed: both of the governor's rungs.
 int16_t grainAudio[1 << 16] __attribute__((section(".sdram")));
+void livePrepare(int param, int value) {
+    static audio::Strip strip;
+    static const audio::BarNow now{};
+    constexpr uint32_t kFrames = sizeof grainAudio / sizeof grainAudio[0];
+    strip.lend(grainAudio, kFrames);
+    float x[kBlock];
+    uint32_t s = 1;
+    for (uint32_t i = 0; i < kFrames; i += kBlock) {
+        for (float& f : x) f = (float)(int32_t)(s = s * 1664525u + 1013904223u) * (0.25f / 2147483648.0f);
+        strip.block(x, kBlock, now, 0);
+    }
+    strip.addMark(strip.end() - 60000);
+    static int16_t v[engines::live::kParams];
+    memcpy(v, engines::presetValues(engines::live::kDesc, "CHOPPED"), sizeof v);
+    v[param] = (int16_t)value;
+    lane.ctx.strip = &strip;
+    lane.prepare(engines::live::kDesc, v);
+    lane.mod.at = strip.end();
+}
 void freeStress();   // below: the instruments of the stress rows, which have run
 void grainPrepare(bool shed) {
     using namespace engines::grain;
@@ -2160,6 +2180,9 @@ const Kernel kKernels[] = {
          lane.blocks = 0;
          lane.block(-12);
      }},
+    {"engine.live", [] { livePrepare(engines::live::WHEN, engines::live::BEAT); }, [] { lane.block(); }},
+    {"engine.live.tuned", [] { livePrepare(engines::live::TUNE, 70); }, [] { lane.block(); }},
+    {"engine.live.hit", [] { livePrepare(engines::live::WHEN, engines::live::HIT1); }, [] { lane.block(); }},
     {"engine.grain", [] { grainPrepare(false); }, [] { lane.block(); }},
     {"engine.grain.shed", [] { grainPrepare(true); }, [] { lane.block(); }},
     {"engine.prism.va",

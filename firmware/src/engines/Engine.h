@@ -16,6 +16,7 @@
 #include "core/ParamDef.h"
 
 namespace audio {
+class Strip;
 class WaveBanks;
 }
 namespace app {
@@ -63,9 +64,14 @@ struct ListenPoint {
 };
 // What the host brings a sounding note. The wheel and the pressure come as movers, so in listen[] and bend.
 // listen[]: -1..1, held by the host per mode
+// For an engine with kReadsStrip, in every call: at: the place on the strip of the call's first sample. bar: samples in
+// a bar of the song, which moves on a bar line only; 0: not known. intoBar: samples since the bar line; under 0:
+// stopped.
 struct ModIn {
     float listen[cap::kListenPoints];
     float bend;
+    uint32_t at = 0;
+    float bar = 0.0f, intoBar = -1.0f;
 };
 // bend: octaves, 0 at rest, summed by the host (the MIDI wheel, the lane's PITCH movers). An engine with kBends moves
 // its sounding notes by it at control rate (GRAIN: its new grains); 0 changes no sample.
@@ -77,12 +83,17 @@ struct ModIn {
 // per patch per block, and plays its built-in table when the Ref is dead.
 // costOnly: the patch will only be asked cost(), perhaps after shed(), and never played (the governor, in the audio
 // interrupt): compile may skip what those two do not read.
+// strip: what Folly hears (audio/Strip.h), or null. It lives as long as the instrument, so a patch may keep it; only
+// render() reads it, and an empty one is silence.
+// tonic: for start(): the MIDI note at which a sound off the strip is as it was played.
 struct HitCtx {
     float sampleRate;
     const app::SampleLib* samples = nullptr;
     void* arena = nullptr;
     const audio::WaveBanks* banks = nullptr;
     bool costOnly = false;
+    const audio::Strip* strip = nullptr;
+    int16_t tonic = 60;
 };
 
 // kMono: render() gets r == nullptr.
@@ -91,6 +102,8 @@ struct HitCtx {
 // kDearCompile: compile() takes a few hundredths of a block, not under one: the instrument leaves room for it
 // (EngineLanes::compileUnits).
 // kBends: the engine answers ModIn::bend. STRING can't: the strike sets its waveguide's length.
+// kReadsStrip: it plays what Folly hears, so the strip never hears its lane, and NoteEvent::value is the number of a
+// mark there (Strip::Mark), 0 for none.
 enum EngineFlag : uint8_t {
     kChords = 1,
     kOneObject = 2,
@@ -98,8 +111,14 @@ enum EngineFlag : uint8_t {
     kMono = 8,
     kDecaysHeld = 16,
     kDearCompile = 32,
-    kBends = 64
+    kBends = 64,
+    kReadsStrip = 128
 };
+
+// Whether a lane sounds without a note, for as long as it is heard, stopped too: its own patch says so. A hit whose
+// patch Moves turns that open sound until its note ends: open() with its patch, then again with the lane's. One whose
+// patch Adds, or that names a mark, plays on top, in a voice of its own.
+enum class Open : uint8_t { No, Moves, Adds };
 
 // An engine's presets, without knowing how long its rows are. Built only by presetRows(), which checks the layout. The
 // rows are constants, so a pointer from name() or values() may be kept. Never store a row's position: files and kits
@@ -192,6 +211,10 @@ struct EngineDesc {
     const char* (*needs)(const int16_t* v, int p) = nullptr;
     const char* (*nameNow)(const int16_t* v, int p) = nullptr;
     ChordKnob chord = {};
+    // Both or neither. open(): the open sound begins in this voice, or the one there turns to this patch; release()
+    // ends it.
+    Open (*opens)(const void* patch) = nullptr;
+    void (*open)(void* voice, const void* patch) = nullptr;
 };
 
 static_assert(cap::kLaneVoices <= 32, "render() returns one bit per voice in a uint32_t");

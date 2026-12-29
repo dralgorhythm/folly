@@ -211,6 +211,12 @@ foreach(_opt DBOY_RECOVERY_DRILL DBOY_CRASH_DRILL)
     endif()
 endforeach()
 
+# LIVE, the engine that plays what comes in (engines/Live.h, #2390). Staged until the lane that stays open and its page are there.
+option(DBOY_LIVE "LIVE, the engine that plays what comes in (staged: docs/board_checks/live.md)" OFF)
+if(DBOY_LIVE)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_LIVE=1)
+endif()
+
 # The external memory (#71): a test of all 16 MB at every start under each read timing. See board/SdramTest.h.
 option(DBOY_SDRAM_TEST "TEST BUILDS ONLY: test the whole SDRAM at start-up, six read settings, ~20 s" OFF)
 if(DBOY_SDRAM_TEST)
