@@ -30,8 +30,9 @@ bool CardExport::close(bool keep) {
     if (keep) showBusy(app::Toast::Checking);   // reads all of it back
     return board::card.exportClose(keep);
 }
-// the output block waits its turn and plays, and the input waits for its block to fill
-static constexpr uint8_t kInputLate = (DBOY_AUDIO_AHEAD ? 3 : 2) * I2S_BLOCK_SIZE;
+// the output block waits its turn and plays, the input waits for its block to fill, and the codec takes 24 samples both
+// ways together (measured with a cable from LINE OUT to LINE IN)
+static constexpr uint8_t kInputLate = (DBOY_AUDIO_AHEAD ? 3 : 2) * I2S_BLOCK_SIZE + 24;
 static CardExport cardExport;
 audio::ExportFiles& exportFiles() { return cardExport; }
 
@@ -89,7 +90,7 @@ static void switchLineIn() {
     static bool runs = false;
     if (lineIn.on() == runs) return;
     runs = !runs;
-    if (runs) dac.enableLineIn();
+    if (runs) dac.enableLineIn([] { lineIn.opened(audioEngine.i2sOverruns); });
     else dac.disableLineIn();
 }
 

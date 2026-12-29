@@ -146,7 +146,8 @@ void Dac::setLineInGain(uint8_t g) {
     writeRegisterFull(ANA_ADC_CTRL_REG, (LINE_IN_ADC_M6DB << 8) | (g << 4) | g);
 }
 
-void Dac::enableLineIn() {
+void Dac::enableLineIn(void (*opened)()) {
+    lineOpened_ = opened;
     // 2. The ADC's analog block: bit 1 ADC_POWERUP, bit 6 ADC_MONO (1 = stereo). The first power-up after reset also
     // charges the line-in coupling caps through the input bias network, which takes far longer.
     writeRegisterFull(ANA_POWER_REG, 0x40FF);
@@ -169,6 +170,13 @@ void Dac::tick(uint32_t ms) {
         case codec::Due::LineInOpen:
             openLineIn();
             setLineInGain(lineInGain_);   // the knob may have moved meanwhile
+            {
+                static constexpr uint16_t kRegs[kLineRegs] = {DIG_POWER_REG, CLK_CTRL_REG,     I2S_CTRL_REG,
+                                                              SSS_CTRL_REG,  ANA_ADC_CTRL_REG, ANA_CTRL_REG,
+                                                              ANA_POWER_REG};
+                for (int i = 0; i < kLineRegs; ++i) lineRegs[i] = readRegisterFull(kRegs[i]);
+            }
+            if (lineOpened_) lineOpened_();
             return;
     }
 }
