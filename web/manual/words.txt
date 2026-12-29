@@ -467,10 +467,10 @@ FIND: Which find you look at, with its hint and its page.
 
 [REC]
 HEARS: What Folly listens to: LINE IN, or one of your lanes. FOLLY, all that it plays, is for one take.
-GAIN: How much to turn the input up.
+GAIN: Turns the input up.
 MAKES: ONE LANE, or 3 LANES: the low, middle and high sounds of the take on a lane each.
 THRESHOLD: How loud before a take starts by itself. BY HAND: it starts when you say.
-INPUT: Left, right or both.
+INPUT: Left, right or both. A balanced cable wants one.
 MONITOR: How loud you hear the input. Silent under an open LIVE lane.
 AUTO STOP: Ends the take after this much silence.
 BARS: How long a take is while the song plays. FREE: until you stop it.
