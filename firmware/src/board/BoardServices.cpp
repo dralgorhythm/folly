@@ -85,12 +85,18 @@ static void scratchLent() {   // call before using it over many passes
     allPhrases();
 }
 
+void tellLineIn() {
+    if (!dac.lineOpened) return;
+    dac.lineOpened = false;
+    lineIn.opened(audioEngine.i2sOverruns);
+}
+
 // The converter, as those who want the line input have it
 static void switchLineIn() {
     static bool runs = false;
     if (lineIn.on() == runs) return;
     runs = !runs;
-    if (runs) dac.enableLineIn([] { lineIn.opened(audioEngine.i2sOverruns); });
+    if (runs) dac.enableLineIn();
     else dac.disableLineIn();
 }
 
@@ -148,6 +154,7 @@ class BoardServices : public app::Services {
     }
     bool recStart(const app::RecSettings& s) override {
         dac.finishLineIn();
+        tellLineIn();
         size_t frames = 0;
         int16_t* at = board::card.lendPool(frames);
         if (frames < AUDIO_SAMPLE_RATE / 2 || frames < s.need) {

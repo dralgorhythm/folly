@@ -28,7 +28,6 @@ class Dac {
     codec::Settle settle_;
     uint8_t lineInGain_ = 0;
     void openLineIn();
-    void (*lineOpened_)() = nullptr;
 
    public:
     /* Lifecycle ------------------------------------------------- */
@@ -41,7 +40,8 @@ class Dac {
 
     /* Input Routing --------------------------------------------- */
 
-    void enableLineIn(void (*opened)());   // called when it has settled, from tick() or finishLineIn()
+    void enableLineIn();
+    bool lineOpened = false;   // set once it has settled, by tick() or finishLineIn(); whoever acts on it clears it
     void setLineInGain(uint8_t gain);   // 0..15, 1.5 dB each
     void disableLineIn();
     // call every pass of the main loop: the outputs' unmute and the line input's steps, when their time has come
