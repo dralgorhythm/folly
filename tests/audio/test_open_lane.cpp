@@ -31,6 +31,35 @@ void always() {
     ok(p.like(at, (long)at - kBeat, 1, 4000) > 0.99, "open again after all sound was stopped");
 }
 
+// STOP while nothing plays shuts it; M works between the steps, with LANDS on the bar
+void byHand() {
+    Player p;
+    p.run(0.3);
+    ok(!p.tp->staysOpen, "ON STEPS nothing stays open");
+    p.knob(live::PLAYS) = live::ALWAYS;
+    p.inst->lookEverywhere(true);
+    p.run(0.5);
+    ok(p.tp->staysOpen == 1 << kLane, "Folly says which lane stays open");
+    p.tp->shut = p.tp->staysOpen;
+    p.run(0.3);
+    ok(p.loud(p.out.size() - 4000, 4000) < -100 && p.tp->staysOpen, "shut by STOP, and still one that stays open");
+    p.play();
+    p.run(0.3);
+    ok(p.loud(p.out.size() - 4000, 4000) > -40, "PLAY opens it");
+    p.run(0.2);
+    const auto flip = [&] {
+        p.tp->landings.push(core::Landing{core::LandKind::MuteFlip, core::LandGrid::Bar, kLane, 0, 1});
+        p.tp->muteFlips[kLane] = 1;
+        p.run(0.02);
+    };
+    flip();
+    ok(p.pj->sounds[kLane].mute == 1, "M shuts it at once, in the middle of a bar");
+    p.run(0.3);
+    ok(p.loud(p.out.size() - 4000, 4000) < -100, "and its sound ends");
+    flip();
+    ok(p.pj->sounds[kLane].mute == 0, "M opens it at once");
+}
+
 void onSteps() {
     Player p;
     p.step(0, {});
@@ -197,6 +226,7 @@ void anything() {
 
 int main() {
     always();
+    byHand();
     onSteps();
     throws();
     shut();

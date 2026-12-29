@@ -506,7 +506,11 @@ void Ui::frame(UiFrameState& f) const {
 
 bool Ui::onBench() const {
     if (ps.mode != Mode::Sound || page() < kFaceEngine) return false;
-    const engines::EngineDesc* const d = engines::find(pj_.sounds[ps.sel].engine);
+    return listensAt(ps.sel);
+}
+
+bool Ui::listensAt(int l) const {
+    const engines::EngineDesc* const d = engines::find(pj_.sounds[l].engine);
     return d && d->flags & engines::kReadsStrip;
 }
 
@@ -529,7 +533,7 @@ void Ui::benchNow(gfx::LiveIn& live, const TransportView& tp) const {
     live.stepMs = 60000.0f / (float)(tp.bpm ? tp.bpm : 120) / (float)cap::kStepsPerBeat;
     live.gateMs = (float)gate * live.stepMs * (1.0f / 32.0f);   // HitRing's unit
     live.active = turnEnc_ >= 0 && live.nowMs - turnAt_ < kTurnLitMs ? turnEnc_ : -1;
-    live.shut = !laneHeard(ps.sel);
+    live.shut = !laneHeard(ps.sel) || (!tp.playing && (tp_.shut >> ps.sel & 1));
     bench_.look(strip, live.nowMs, live.stepMs, tp.playing, tp.through(kBar) * (float)kBar);
     const int len = l.len ? l.len : 1, bar = tp.shownStep < 0 ? 0 : tp.shownStep / kBar * kBar;
     for (int i = 0; i < kBar; ++i) {
@@ -1895,7 +1899,11 @@ void Ui::pressKey(Key k) {
             break;
         }
         case Key::Stop:
-            if (!tp_.playing) tp_.hush = (uint8_t)(tp_.hush + 1);
+            if (!tp_.playing) {
+                tp_.hush = (uint8_t)(tp_.hush + 1);
+                if (tp_.staysOpen & ~tp_.shut) say(Toast::LiveShut);
+                tp_.shut = (uint16_t)(tp_.shut | tp_.staysOpen);
+            }
             if (!tp_.playing && recLatched_) {
                 recLatched_ = false;
                 say(Toast::RecOff);
@@ -1957,6 +1965,9 @@ void Ui::postFill(uint8_t hold) {
     fillRepost_ = !post(core::Landing{core::LandKind::Fill, core::LandGrid::Step, hold, 0, 0}, fillTaken_ && songOn());
 }
 
+// A lane that stays open is flipped at once, by whatever way M reaches it (Sequencer::openFlips)
+core::LandGrid Ui::muteLands(int l) const { return tp_.staysOpen >> l & 1 ? core::LandGrid::Step : lands(); }
+
 // On the bar line, or `now` at the next step, the audio interrupt flips it (core/Landing.h). Stopped, here.
 void Ui::muteLane(int l, bool now) {
     Sound& so = pj_.sounds[l];
@@ -1965,12 +1976,14 @@ void Ui::muteLane(int l, bool now) {
     undo_.name(lab.c_str());
     undo_.lands(lab.c_str(), false, "MUTES");
     if (!tp_.playing) {
-        handFlipsMute(pj_, tp_, l);
+        const bool shut = tp_.shut >> l & 1;
+        tp_.shut = (uint16_t)(tp_.shut & ~(1u << l));
+        if (!shut || laneMuted(pj_, tp_, l)) handFlipsMute(pj_, tp_, l);
         say(so.mute ? Toast::LaneMuted : Toast::LaneOn, l + 1);
         return;
     }
     const uint8_t n = (uint8_t)(tp_.muteFlips[l] + 1);
-    const core::LandGrid grid = now ? core::LandGrid::Step : lands();
+    const core::LandGrid grid = now ? core::LandGrid::Step : muteLands(l);
     tp_.muteFlips[l] = n;   // counted first, so the flip never lands uncounted
     if (!post(core::Landing{core::LandKind::MuteFlip, grid, (uint8_t)l, 0, n})) {
         tp_.muteFlips[l] = (uint8_t)(n - 1);
@@ -2013,7 +2026,7 @@ void Ui::onlyLane(int l) {
         }
         const uint8_t n = (uint8_t)(tp_.muteFlips[i] + 1);
         tp_.muteFlips[i] = n;
-        if (post(core::Landing{core::LandKind::MuteFlip, lands(), (uint8_t)i, 0, n})) continue;
+        if (post(core::Landing{core::LandKind::MuteFlip, muteLands(i), (uint8_t)i, 0, n})) continue;
         tp_.muteFlips[i] = (uint8_t)(n - 1);
         say(Toast::TooManyWaiting);
         return;
@@ -2038,6 +2051,10 @@ void Ui::addKey() {
     }
     const HitRing* ring = status_.hitRing();
     const int gi = tp_.pat < kGrounds ? tp_.pat : 0, li = ps.sel;
+    if (listensAt(li)) {
+        say(Toast::LiveHasNoSteps);
+        return;
+    }
     // its new phrase or World has not played yet: nobody has heard it
     if (sourceMode_.waitsForBar(li) || seatWaits(pj_, tp_, li)) {
         say(Toast::PrintAfterTheBar);
@@ -3804,6 +3821,7 @@ DBOY_COLD void Ui::fitGround() {
 }
 
 void Ui::tick() {
+    if (tp_.shut) tp_.shut = tp_.playing ? 0 : (uint16_t)(tp_.shut & tp_.staysOpen);
     keysFollow();
     // a kit landed on what TEMP held: a pedal sweeps the new one
     if (voided_ != tp_.temp.voided) {

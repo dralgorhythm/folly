@@ -933,6 +933,8 @@ KitsFull: Go to one of your own, hold {{key:CLEAR}} and press {{key:OK}}, twice.
 NoCardCopied: On {{key:HAND}}, pick a card you made first.
 CopiesOwnCards: Only the ones you make need copying.
 PrintWantsAPass: Then {{key:PRINT}} has all of it to keep.
+LiveShut: STOP while nothing plays also shuts what LIVE lets through. PLAY opens it again, and so does left M.
+LiveHasNoSteps: LIVE plays what comes in, so there are no steps to keep. Record it instead: on REC, take FOLLY.
 PrintAfterTheBar: The phrase you chose starts on the next bar line. Let it play first.
 UndoAgainStops: The next thing to go back is a whole song, and the music is playing.
 UndoOlder: The next thing to go back is more than half a minute old. Again, if you mean it.

@@ -52,7 +52,8 @@ class EngineLanes {
     void hear(uint32_t at, float bar, float intoBar) { now_ = {at, bar, intoBar}; }
     // Once a block, for a lane whose engine reads the strip. `heard`: its open sound may sound (EngineDesc::opens).
     // tonic: engines::HitCtx.
-    void keepOpen(int lane, bool heard, int tonic);
+    // True for a lane that stays open while it is heard.
+    bool keepOpen(int lane, bool heard, int tonic);
     bool open(int lane) const { return lanes_[lane].open; }
     ~EngineLanes() {
         for (Lane& L : lanes_) delete[] static_cast<unsigned char*>(L.arena);

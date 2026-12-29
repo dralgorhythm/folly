@@ -495,12 +495,12 @@ DBOY_COLD bool EngineLanes::turnsOpen(Lane& L, const core::NoteEvent& ev, const 
     return true;
 }
 
-DBOY_COLD void EngineLanes::keepOpen(int lane, bool heard, int tonic) {
+DBOY_COLD bool EngineLanes::keepOpen(int lane, bool heard, int tonic) {
     Lane& L = lanes_[lane];
     L.ctx.tonic = (int16_t)tonic;
     L.began = L.clock;
-    if (!L.d || !L.d->opens || !L.compiled) return;
-    if (heard && L.d->opens(L.base.b) != engines::Open::No) {
+    const bool stays = L.d && L.d->opens && L.compiled && L.d->opens(L.base.b) != engines::Open::No;
+    if (heard && stays) {
         if (!L.own.v) {
             L.own.v = L.arena;
             memset(L.own.v, 0, L.d->voiceBytes);   // C3
@@ -511,6 +511,7 @@ DBOY_COLD void EngineLanes::keepOpen(int lane, bool heard, int tonic) {
         L.open = false;
         L.d->release(L.own.v);
     }
+    return stays;
 }
 
 // ... and what every voice of such a lane reads

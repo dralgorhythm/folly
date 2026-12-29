@@ -210,6 +210,9 @@ bool WorldMode::give(int l, int s) {
 }
 
 uint8_t WorldMode::heardFirst(int s) const {
+    // what comes in, before any lane that Folly plays
+    for (int l = 0; l < cap::kLanes; ++l)
+        if (finds(l) && !laneMuted(p_.project(), p_.transport(), l)) return (uint8_t)l;
     for (int l = hearable(s, -1, 1); l >= 0; l = hearable(s, l, 1))
         if (lanePlaysOn(p_.project(), p_.pattern(), l) && !laneMuted(p_.project(), p_.transport(), l))
             return (uint8_t)l;
