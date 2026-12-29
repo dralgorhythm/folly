@@ -211,19 +211,8 @@ foreach(_opt DBOY_RECOVERY_DRILL DBOY_CRASH_DRILL)
     endif()
 endforeach()
 
-<<<<<<< HEAD
-# PAWNSHOP, the World: in main without its page (docs/board_checks/pawnshop.md)
-option(DBOY_PAWNSHOP "The World PAWNSHOP, which has no page yet" OFF)
-=======
-# SHORTWAVE, the lane effect and its page: docs/board_checks/shortwave.md
-option(DBOY_SHORTWAVE "The lane effect SHORTWAVE and its page" OFF)
-if(DBOY_SHORTWAVE)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SHORTWAVE=1)
-endif()
-
 # PAWNSHOP, the World and its page (docs/board_checks/pawnshop.md)
 option(DBOY_PAWNSHOP "The World PAWNSHOP and its page" OFF)
->>>>>>> origin/main
 if(DBOY_PAWNSHOP)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PAWNSHOP=1)
 endif()
