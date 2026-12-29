@@ -1419,6 +1419,17 @@ inline const ScreenStateList& screenStates() {
                      gfx::drawScreen(cv, *r.ui);
                  }
              }});
+        for (const bool rec : {false, true})   // a cable whose two sides cancel out
+            all.push_back({rec ? "rec_cancels" : "live_cancels", [rec](Rig& r) {
+                               static audio::Strip strip;
+                               static std::vector<int16_t> own(audio::Strip::kOwn);
+                               strip.init(own.data(), 48000);
+                               strip.cancel(true);
+                               r.sv.heard = &strip;
+                               r.sv.recOn = true;
+                               r.engine(core::unit::Live, Key::Flt1, 0);
+                               if (rec) r.shiftKey(Key::Rec);
+                           }});
         all.push_back({"sampler_sample_play", [](Rig& r) {
                            r.ui->layerDown(8);
                            r.ui->layerUp(8);
