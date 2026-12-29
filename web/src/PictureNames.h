@@ -42,6 +42,7 @@ inline core::UnitId pictureNamed(std::string name) {
         {"house", core::unit::House},
         {"lamproom", core::unit::LampRoom},
         {"chapel", core::unit::Chapel},
+        {"wireless", core::unit::Wireless},
         {"foldcliff", core::unit::FoldCliff},
         {"openwater", core::unit::OpenWater},
         {"jetty", core::unit::Jetty},

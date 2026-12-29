@@ -136,6 +136,12 @@ class Sequencer {
         const float beat = ((float)(step & (int)(16 * cap::kStepsPerBeat - 1)) + in) / (float)cap::kStepsPerBeat;
         return beat < 0.0f ? beat + 16.0f : beat < 16.0f ? beat : beat - 16.0f;
     }
+    // The chord the song is in, as fx/lane/LaneFx.h's Place::chord wants it
+    DBOY_COLD void songChord(uint8_t* out, int most) {
+        const HeardChord& c = harm_.sounding();
+        const int root = 48 + mod(pj_.key + c.root, 12);
+        for (int k = 0; k < most; ++k) out[k] = (uint8_t)(k < c.all && k < kMaxChordNotes ? root + c.iv[k] : 0);
+    }
     DBOY_COLD BarNow barNow(int frames) const {
         BarNow b;
         b.playing = begun() && tp_.playing;
