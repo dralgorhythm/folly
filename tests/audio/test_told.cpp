@@ -154,6 +154,37 @@ void playedByName() {
     }
 }
 
+// The effect sings the steps' note, whatever sounds a World plays. The World's is one that is gone, so it is silent.
+void noNoteForTheEffects() {
+    const auto sung = [](int name) {
+        noise = 1;
+        Player p;
+        Input in;
+        worlds::WorldDesc d = spy();
+        sayAt = -1;
+        p.knob(live::PLAYS) = live::ALWAYS;
+        p.knob(live::WHEN) = live::BEAT;
+        const fx::lane::EffectDesc& singer = *fx::lane::find(core::unit::LaneSinger);
+        fx::lane::Settings& s = p.pj->sounds[kLane].slots;
+        fx::lane::Record& r = s.rec[s.places()[0]];
+        r.effect = singer.id;
+        fx::lane::defaults(singer, r.v);
+        setUp(p, d, in);
+        p.plugged = [](uint32_t t) { return 0.3f * white(t); };
+        for (Ground& g : p.pj->grounds) g.lanes[kLane].combine = COMB_BOTH;
+        p.step(2, {}, 4);
+        sayAt = name ? 6 : -1, sayName = name;
+        runTo(p, 4);
+        return p.out;
+    };
+    const std::vector<float> none = sung(0), named = sung(100);
+    ok(*std::max_element(none.begin() + kPlayAt, none.end()) > 0.01f, "the effect sounds");
+    ok(named == sung(101), "which sound it is changes nothing");
+    double most = 0;
+    for (size_t i = 0; i < none.size(); ++i) most = std::max(most, (double)fabsf(none[i] - named[i]));
+    ok(most < 1e-3, "a sound by its number is no note to the lane's effect: " + std::to_string(most));
+}
+
 void theShop() {
     Player p;
     Input in = some(0);
@@ -171,6 +202,7 @@ int main() {
     whatIsTold();
     notStopped();
     playedByName();
+    noNoteForTheEffects();
     theShop();
     worlds::lend(nullptr);
     printf("%d checks, %d failed\n", gChecks, gFail);
