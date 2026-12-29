@@ -571,7 +571,7 @@ void songWithoutLane() {
 
 // As loud while a take goes round, and with it kept, as what it is of. `hears`: LINE IN 0, or a lane. `then`: HEARS is
 // turned there while the take goes round.
-void asLoud(int level, int trim, int main, int hears, int then, bool three = false) {
+void asLoud(int level, int trim, int main, int hears, int then, bool three = false, bool samples = false) {
     Player p;
     uint32_t at = 0;
     if (three)
@@ -585,6 +585,12 @@ void asLoud(int level, int trim, int main, int hears, int then, bool three = fal
     p.pj->hears = (uint8_t)hears;
     for (int l = 0; l < cap::kLanes; ++l) p.pj->sounds[l].mute = l != hears - 1;
     Sound& s = p.pj->sounds[0];
+    if (samples) {   // a lane that plays samples has a MASTER of its own
+        p.ui->startOf(s, core::unit::Sampler);
+        p.ui->setLaneSample(0, 0);
+        audio::sounds::pagesOf(s)[PG_GLOB][0] = 60;
+        for (Ground& g : p.pj->grounds) setStepOn(stepAt(g, 0, 0), true);
+    }
     s.colour[engines::colour::LEVEL] = (int16_t)level;
     s.trim = (int16_t)trim;
     s.colour[engines::colour::REVERB] = s.colour[engines::colour::DELAY] = 0;   // a take has no sends
@@ -614,8 +620,9 @@ void asLoud(int level, int trim, int main, int hears, int then, bool three = fal
     p.key(Key::Ok);
     p.run(5.0);
     const double kept = now();
-    printf("HEARS %d, then %d, LEVEL %.1f, TRIM %.1f, MAIN %d%s: %.1f dB; going round %.2f from it, kept %.2f\n", hears,
-           then, level / 10.0, trim / 10.0, main, three ? ", 3 LANES" : "", what, round - what, kept - what);
+    printf("HEARS %d, then %d%s, LEVEL %.1f, TRIM %.1f, MAIN %d%s: %.1f dB; going round %.2f from it, kept %.2f\n",
+           hears, then, samples ? ", samples" : "", level / 10.0, trim / 10.0, main, three ? ", 3 LANES" : "", what,
+           round - what, kept - what);
     ok(what > -50.0 && fabs(round - what) < 1.0, "it goes round as loud as it was");
     ok(fabs(kept - what) < 1.0, "and is as loud when it is kept");
     ok(p.inst->hears() == then - 1 && p.sv.recorder.lane() < 0, "and then Folly hears what HEARS says");
@@ -636,6 +643,7 @@ int main() {
     asLoud(0, 0, 100, 1, 1);
     asLoud(-120, 30, 60, 1, 1);
     asLoud(-120, 30, 60, 1, 0);
+    asLoud(-60, 0, 100, 1, 1, false, true);
     asLoud(-120, 30, 60, 1, 7);
     asLoud(-120, 30, 60, 1, cap::kLanes);
     asLoud(-300, 0, 100, 0, 1);
