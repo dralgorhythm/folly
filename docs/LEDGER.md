@@ -137,6 +137,7 @@ Aim for about 60 tiles while playing and no idle animation. When a change beats 
 | WORLD owls wait | 95 | the same while a hand turns WAIT |
 | WORLD switchyard | 139 | the trams roll out; the worst is the bar line |
 | LIVE excite | 74 | the bag goes along the cake, the knife through its slice; the worst is the bar line |
+| LIVE tunes | 73 | a held note: the scale's needle, its face and its words, while the bag goes along |
 | REC line | 117 | the same, and the bar goes to the window |
 
 ## Kernels

@@ -32,18 +32,21 @@ struct Heard {
     std::vector<int16_t> own = std::vector<int16_t>(audio::Strip::kOwn), ring = std::vector<int16_t>(20 * kRate);
     Mouth mouth{kRate};
     double at = 0;
+    bool tunes = false;   // or turns a string's peg: 90 cents a bar, a note further every bar
     void open(Rig& r) {
         views::setBackdrops(&shelf());
         strip.init(own.data(), kRate);
         strip.lend(ring.data(), (uint32_t)ring.size());
         r.sv.heard = &strip;
-        mouth = Mouth{kRate}, at = 0;
+        mouth = Mouth{kRate}, at = 0, tunes = false;
     }
     void picture(Rig& r) {
         constexpr int kBlock = 32;
         const double eighth = kRate * 30.0 / r.pj->bpm, bar = 8 * eighth;
         for (int n = 0; n < kRate / kFps; n += kBlock, at += kBlock) {
-            if (fmod(at, eighth) < kBlock) mouth.what = "BtKtbtKB"[(int)(at / eighth) % 8], mouth.t = 0;
+            if (tunes)
+                mouth.bows = true, mouth.hz = 110 * exp2(floor(at / bar) / 12 + (fmod(at / bar, 1) - 0.5) * 0.075);
+            else if (fmod(at, eighth) < kBlock) mouth.what = "BtKtbtKB"[(int)(at / eighth) % 8], mouth.t = 0;
             float x[kBlock];
             for (float& v : x) v = mouth.next();
             BarNow now;
@@ -582,6 +585,14 @@ const std::vector<View>& budgetViews() {
              heard().picture(r);
              r.sv.active[0] = f % 20 < 9;
          }},
+        {"LIVE tunes",
+         [](Rig& r) {
+             heard().open(r);
+             heard().tunes = true;
+             makeSound(r.sound(0), core::unit::Live, engines::paramsOf);
+             r.key(Key::Flt1);
+         },
+         [](Rig& r, int) { heard().picture(r); }},
         {"REC line",
          [](Rig& r) {
              heard().open(r);
