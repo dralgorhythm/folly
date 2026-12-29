@@ -31,7 +31,8 @@ enum Pose : uint8_t { kFair, kBlink, kListens, kListensBlink, kBuying, kCounting
 constexpr gfx::Figure kBroker = {1, 67, 58, 54};
 constexpr int kBrokerY = 76, kStraightens = 7, kPosesARow = 5;
 constexpr gfx::Figure kGlass = {130, 125, 12, 30}, kGlassLies = {150, 125, 14, 12}, kTag = {170, 125, 6, 9},
-                      kTicket = {180, 125, 5, 6}, kTicketLit = {190, 125, 5, 6}, kKey = {200, 125, 3, 7};
+                      kTicket = {180, 125, 5, 6}, kTicketLit = {190, 125, 5, 6}, kKey = {200, 125, 3, 7}, kTiny = {210, 125, 27, 32};
+enum Cat : uint8_t { kAwake, kShut, kFlick };
 
 constexpr uint32_t kWall = 0x38223c, kLampRose = 0x8a5050, kLampEdge = 0xfff8dc, kShade = 0x945838, kBrass = 0xd09050,
                    kGold = 0xffd890, kPaleGold = 0xfff0b0, kSlat = 0x16424e, kSlatDark = 0x0f2c3a, kSlatLit = 0x20606a,
@@ -138,6 +139,18 @@ void flame(gfx::Canvas& c, int x, int y, uint32_t col) {
     block(c, x - 2, y - 2, 5, 2, kShade);
 }
 
+// Tiny, on the pavement: a blink, a flick of her tail, and her eyes shut at the shutter's bang
+void tiny(gfx::Canvas& c, const FaceIn& in, bool bang, int now) {
+    const int bar = (int)(in.now / (Tick)kBar % 12), step = now / kStep;
+    int is = kAwake;
+    if (!in.plays) is = in.pets && in.pets->wags(1, 2) ? kFlick : kAwake;
+    else if (bang || (bar % 3 == 1 && step == 5)) is = kShut;
+    else if (bar % 4 == 2 && (step == 9 || step == 11)) is = kFlick;
+    gfx::Figure f = kTiny;
+    f.x = (int16_t)(f.x + (f.w + 1) * is);
+    figure(c, in, f, 1, kFloor + 1 - f.h);
+}
+
 void shutter(gfx::Canvas& c, int down) {   // art pixels. Its slats stay where they are: only the foot costs tiles
     const int x = kLeft + 2, w = kRight - kLeft - 4, foot = kShutterTop + down;
     block(c, x, kShutterTop, w, down, kSlat);
@@ -189,6 +202,8 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
             if (i < room(shelves, r)) figure(c, in, kKey, kKeys, y);
         }
     }
+
+    tiny(c, in, s.called && now >= 2 * kBeat && now < 3 * kBeat, now);
 
     // what lies on the counter: up one after the other, down in the bar's last step
     int bought = 0;

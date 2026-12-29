@@ -2,10 +2,11 @@
 """PAWNSHOP's place: a shop window at dusk with three shelves, and the broker's hatch beside it. python3 pawnshop.py
 OUT.png CAST.png, then tools/bake_backdrop.py each. worlds/PawnshopFace.cpp draws the goods, the broker, the sand-glass,
 the tags, the keys, the coins and the shutter. The cast: the goods of the low, middle and high shelf, unlit and under
-them lit; the broker still, blinking, listening, blinking as he listens, buying, counting, leaning out.
+them lit; the broker still, blinking, listening, blinking as he listens, buying, counting, leaning out; Tiny under the
+three balls, awake, a blink, the tip of her tail up.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
-from pk import *; import people
+from pk import *; import people, pets
 from people import *
 N0, N1, N2, N3, T0, T1, T2, T3, P0, P1, P2, P3, W0, W1, W2, W3 = range(16)
 PAL = [0x10102a, 0x1c1c3a, 0x2a2c50, 0x44507c, 0x0f2c3a, 0x16424e, 0x20606a, 0x3c8a88, 0x241830, 0x38223c, 0x4e2e48, 0x8a5050, 0x5c3034, 0x945838, 0xd09050, 0xffd890]
@@ -109,6 +110,9 @@ def built(f, *dark): b = Body(); f(b, *dark); return b
 def views():
     goods = [[view(built(f, *dark), 30, 32, (15 + (f is gramophone), 30), u, -.28, (-.35, .85, .6), .16, 3, (.10, .72)) for dark in (('sea',) if f is lantern else (), ())] for f, u in GOODS]
     return goods, [view(broker(*q), 84, 112, (42, 108), 1., -.30, (-.5, .8, .55), .10, 3, (.14, .78)) for q in POSES]
+def tiny(shut, flick):   # her tail round her paws
+    s = pets.tiny_sit(); a = pets.Pose(s.w, s.h); a.limb([(8, 28, 2.2), (13, 29.6, 2.2), (19, 29.4, 1.9)], 'fur'); a.limb([(19, 29.2, 1.8), (23.4, 28.6 - 1.4 * flick, 1.5), (25.6, 27 - 3.6 * flick, .9)], 'cream')
+    s.over = [(12, 1, pets.TINY_DOZE if shut else pets.TINY_FACE, pets.T)]; return s, a
 DIM, LIT = (.92, .86, .92), (1.10, 1.06, 1.0)
 def cast():
     s = Pic(CAST); s.a[:] = 0; goods, people_ = views(); rgb = lambda c: np.array([c >> 16, c >> 8 & 255, c & 255], float)
@@ -137,6 +141,11 @@ def cast():
     x, y = 170, 125; R(x, y + 2, x + 6, y + 9, CLOTH); R(x + 1, y + 4, x + 5, y + 5, 5); R(x + 1, y + 6, x + 4, y + 7, GREY); R(x + 2, y, x + 3, y + 2, 2)  # a tag
     for x, c, stripe in ((180, GREY, 2), (190, PALE, 5)): R(x, y + 1, x + 5, y + 6, c); R(x + 1, y + 3, x + 4, y + 4, stripe); R(x + 2, y, x + 3, y + 2, 2)  # a ticket, and as it plays
     x = 200; R(x, y, x + 3, y + 3, BRASS); s.a[y + 1, x + 1] = 0; R(x + 1, y + 3, x + 2, y + 7, RUST); R(x + 2, y + 5, x + 3, y + 6, RUST)  # a key
+    own = dict(fur=BRASS, rust=RUST, glow2=BRASS, cream=CLOTH, eye=GOLD, pupil=DARK, nose=5)
+    for k, q in enumerate(((0, 0), (1, 0), (0, 1))):
+        t = Pic(CAST); t.a[:] = 0
+        for part in tiny(*q): pets.stamp(t, part, 0, 0, own)
+        s.a[125:157, 210 + 28 * k:237 + 28 * k] = t.a[0:32, 8:35]
     return s
 if __name__ == '__main__':
     shop().save(sys.argv[1]); cast().save(sys.argv[2])

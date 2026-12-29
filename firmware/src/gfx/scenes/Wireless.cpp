@@ -9,7 +9,8 @@ constexpr int kValves = Shortwave::kValves, kNotes = Shortwave::kNotes;
 constexpr int kTop = 104, kWindowX = 265, kPanes = 55, kPost = 17, kWindowY = 32, kSill = 112, kDialX = 112,
               kDialEnd = 212, kDialY = 112, kKnobX = 88, kKnobY = 121, kLowest = 43, kHighest = 71;
 constexpr Figure kSits = {1, 1, 50, 77};
-constexpr int kSitsX = 35, kSitsY = 72, kEach = 51;
+constexpr Figure kFern = {1, 80, 33, 48};   // her nose level, rising, up to the set
+constexpr int kSitsX = 35, kSitsY = 72, kEach = 51, kFernY = 100, kFernEach = 34, kLooks = 3;
 // the low voices' fat and tall; x and half width in tenths
 constexpr struct {
     int16_t x;
@@ -29,10 +30,11 @@ constexpr uint32_t kDial[kHeats] = {0x2a1c28, 0x5c4034, 0x94703c, 0xcca050, 0xf0
                    kDialRim[kHeats] = {0x3a2838, 0x745444, 0xb48c50, 0xecc468, 0xfff0b0};
 constexpr uint32_t kInk = 0x1c1020, kSteel = 0x8c90a8, kShade = 0x34344c, kWallLit = 0x5a3040, kDrop = 0x5c4c78,
                    kWood = 0x3a1c28, kCloud = 0x2c2c48, kNight = 0x16142e, kPool = 0x241a36, kPoolIn = 0x3a2440;
+constexpr float kMinds = 1800.0f, kLooksUp = 420.0f;   // Fern: how long after a voice she still minds it, and her way up
 constexpr float kLiftMs = 260.0f, kQuietest = 0.02f;   // under this a band is hiss, however quiet the voice has been
 
 struct State {
-    float top[kValves], in[kValves], note[kNotes], mouth, own, wet, ember;
+    float top[kValves], in[kValves], note[kNotes], mouth, own, wet, ember, voice, nose;
     uint8_t heat[kValves], waits[kValves];
 };
 State gState;
@@ -272,6 +274,12 @@ void wireless(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, floa
         art(cv, x, y, x + 1, y + 1, 0xfffbe0);
     }
     if (!cast) return;
+    bool glows = false;
+    for (int k = 0; k < kValves; ++k) glows |= heat[k] > 1;
+    s.voice = glows ? 1.0f : opened ? 0.0f : unit(s.voice - dtMs * (1.0f / kMinds));
+    s.nose = opened ? s.voice : unit(s.nose + (s.voice > 0.0f ? dtMs : -dtMs) * (1.0f / kLooksUp));
+    cv.figure(0, kFernY * kPx, kFern.w, kFern.h, *cast, kFern.x + nearest(s.nose * (float)(kLooks - 1)) * kFernEach,
+              kFern.y, 0, 0);
     const int nods = moves.quick.ms < 170 ? 3 : 0, wrist = s.mouth > 0.5f ? 0 : s.mouth < -0.5f ? 2 : 1;
     cv.figure(kSitsX * kPx, kSitsY * kPx, kSits.w, kSits.h, *cast, kSits.x + (nods + wrist) * kEach, kSits.y, 0, 0);
 }
