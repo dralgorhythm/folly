@@ -21,7 +21,7 @@ class RecordMode final : public ModeController {
     void keepTake(bool toLane);   // false: to the file only
     // each main-loop pass: what a take is of now, and how long BARS is at the tempo heard. True: something to say
     bool pace(Toast& say);
-    // three lanes a take would go to now, the low one first. False: too few
+    // three lanes a take would go to now, the low one first. False: too few, or the take has more bars than a lane
     bool lands(int8_t lane[3], bool& taken) const;
     bool hearsLane(int lane) const;   // false: it plays what Folly hears, and is silence there
     bool undo();   // drops a take of the dot. False: there is none
@@ -31,7 +31,9 @@ class RecordMode final : public ModeController {
     void last();
     void hearsMore(int by);
     bool takesLane(int li, int n, int bars, SliceMap* m, uint32_t mine, uint32_t landed, int& muted, int& last);
-    SpreadRoom* toldApart(int n);
+    int barsNow() const;
+    bool lanesFor(int8_t lane[3], bool& taken) const;
+    SpreadRoom* toldApart(int n, int bars);
     Panel& p_;
     uint16_t in_ = 0;   // a bit a lane that sounded in the take of FOLLY under way, or the lane it is of
     uint8_t before_ = 0;   // Project::hears when the knob began to turn, for FOLLY

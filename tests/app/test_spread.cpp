@@ -187,6 +187,28 @@ void lanes() {
            "no room for its locks: nothing changes");
 }
 
+// Longer than a lane's steps: it would play the take cut off, and write on into the next lane
+void tooLong() {
+    for (const int bars : {Spread::kBarsMost, Spread::kBarsMost + 1, 8}) {
+        Beat b;
+        b.bars = bars;
+        for (int bar = 0; bar < bars; ++bar)
+            for (const auto& [s, kind] : {std::pair{0.0, 0}, {4.0, 1}, {8.0, 2}})
+                b.hits.push_back({16 * bar + s, kind});
+        b.play();
+        Rig r(b);
+        Spread s;
+        s.listen(b.take.data(), (uint32_t)b.take.size(), kRate, *r.room);
+        s.choose(*r.pj, 8, 0x7F);   // the last lanes: past them lie the Ground's locks
+        SliceMap* m = sliceMapFor(*r.pj, r.sample);
+        std::unique_ptr<Project> was{new Project};
+        memcpy(was.get(), r.pj.get(), sizeof *was);
+        const bool goes = bars <= Spread::kBarsMost, went = s.write(*r.pj, *m, (uint32_t)b.take.size(), bars, 0);
+        ok(s.lanes == 3 && goes == went && goes == s.fits(*was, bars), std::to_string(bars) + " bars on three lanes");
+        if (!goes) ok(!memcmp(was.get(), r.pj.get(), sizeof *was), std::to_string(bars) + " bars: nothing changes");
+    }
+}
+
 void few() {
     Beat b;
     b.hits = {{0.0, 0}, {6.0, 0}, {16.0, 0}, {22.0, 0}};
@@ -215,6 +237,7 @@ int main() {
     asItWas(0);
     asItWas(30);
     lanes();
+    tooLong();
     few();
     printf("%d checks, %d failed\n", gChecks, gFail);
     return gFail != 0;

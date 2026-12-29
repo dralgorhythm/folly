@@ -66,7 +66,8 @@ bool Spread::choose(const Project& pj, int inHand, uint32_t keep) {
     return lanes && found == lanes;
 }
 
-bool Spread::fits(const Project& pj) const {
+bool Spread::fits(const Project& pj, int bars) const {
+    if (bars > kBarsMost) return false;
     uint32_t mine = 0;
     for (int k = 0; k < lanes; ++k) mine |= 1u << lane[k];
     for (const Ground& g : pj.grounds) {
@@ -78,7 +79,7 @@ bool Spread::fits(const Project& pj) const {
 }
 
 bool Spread::write(Project& pj, SliceMap& m, uint32_t frames, int bars, int swing) const {
-    if (!fits(pj)) return false;
+    if (!fits(pj, bars)) return false;
     const int steps = bars * cap::kStepsPerBar;
     const float len = (float)frames / (float)steps, late = (float)swing * 0.01f;
     struct Hit {
