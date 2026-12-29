@@ -641,6 +641,13 @@ struct LaneWired {
     uint8_t ch, note;
     LaneOut out;
 };
+// CHOKE: a hit ends what the other lanes of its group play. 0: in none. A sample lane's is its own parameter, which
+// steps can lock; every other lane's lies beside its effects' order.
+constexpr int kChokes = 4;
+inline int16_t& chokeOf(Sound& s) {
+    return s.engine == core::unit::Sampler ? s.params[lanePageIndex(PG_SAMP) * kParamsPerPage + 7] : s.slots.choke;
+}
+inline int chokeOf(const Sound& s) { return chokeOf(const_cast<Sound&>(s)); }
 inline LaneWired wiredAs(const Sound& s) { return {s.midiCh, s.midiNote, s.out}; }
 inline void wire(Sound& s, const LaneWired& w) {
     s.midiCh = w.ch;
@@ -838,6 +845,7 @@ void setEngine(Project& pj, int lane, UnitId engine, ParamsOf paramsOf);
 // Clamps any bytes to a valid project. Idempotent; a valid project comes out byte-identical. With paramsOf, a known
 // unit's values are clamped to its table and zeroed past its count; an unknown id's are kept.
 void sanitize(Project& pj, ParamsOf paramsOf);
+uint32_t chokedBy(const Project& pj, int lane);   // a bit per lane of its CHOKE group, itself too; 0: in none
 void sanitize(Ground& g);
 
 int findPhrase(const Project& pj, uint16_t id);   // its slot in pj.phrases, or -1

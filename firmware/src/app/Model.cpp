@@ -412,12 +412,21 @@ int rootWith(const LaneHead& h, const Sound& was, const Sound& is, ParamsOf para
 
 void setEngine(Project& pj, int lane, UnitId engine, ParamsOf paramsOf) {
     Sound& s = pj.sounds[lane];
+    const int16_t choke = chokeOf(s);   // it lies elsewhere on a sample lane
     s.engine = engine;
     s.preset = -1;
     s.trim = 0;   // it matched the old sound, as LOUD did
     s.colour[engines::colour::LOUD] = 0;
     defaultValues(s.params, cap::kSoundParams, engine, paramsOf);
+    chokeOf(s) = choke;
     for (Ground& g : pj.grounds) clearLaneEngineLocks(g, lane);
+}
+
+DBOY_COLD uint32_t chokedBy(const Project& pj, int lane) {
+    uint32_t in = 0;
+    if (const int group = chokeOf(pj.sounds[lane]))
+        for (int l = 0; l < cap::kLanes; ++l) in |= (uint32_t)(chokeOf(pj.sounds[l]) == group) << l;
+    return in;
 }
 
 void sanitize(Ground& g) {
@@ -583,7 +592,8 @@ void sanitize(Phrase& ph) {
 // count and stays.
 static void sanitizeSlots(fx::lane::Settings& s, int& left, ParamsOf paramsOf) {
     if (s.order >= fx::lane::kOrderCount) s.order = 0;
-    memset(s.spare, 0, sizeof s.spare);
+    s.spare = 0;
+    clampTo(s.choke, 0, kChokes);
     for (fx::lane::Record& r : s.rec) {
         int n = 0;
         const bool known = r.effect != core::kNoUnit && paramsOf && paramsOf(r.effect, &n);

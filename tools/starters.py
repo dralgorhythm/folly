@@ -340,7 +340,7 @@ def channel_of(world, ch):
     return None
 
 
-SOUND_KEYS = ("role", "sound", "set", "colour", "voices")
+SOUND_KEYS = ("role", "sound", "set", "colour", "voices", "choke")   # choke: its CHOKE group, 1 to 4
 # the first is no group: the player's own
 KIT_GROUPS = re.findall(r'"([A-Z]+)"', re.search(r"kKitGroups\[\] = \{(.*?)\}", open(os.path.join(REPO, "firmware", "src", "app", "Kit.h")).read(), re.S).group(1))
 NAME_MAX = 15  # app/Kit.h Kit::name, less its zero
@@ -390,6 +390,7 @@ def check_kits(kits, fw):
             v = snd.get("voices", 1)
             in_range(st, "voices", v, (1, VOICES), errs)
             voices += v if isinstance(v, int) else 0
+            in_range(st, "choke", snd.get("choke", 1), (1, 4), errs)
             for key in set(snd) - set(SOUND_KEYS):
                 errs.append("%s: %r is not a sound's (a sound has %s)" % (st, key, ", ".join(SOUND_KEYS)))
         if voices > VOICES:
@@ -796,6 +797,8 @@ def kit_table(kits, fw):
             row = ["{%d, %d}" % (pnames.index(n), v) for n, v in (snd.get("set") or {}).items()]
             # LOUD has its own place in the row
             row += ["{kSetColour + %d, %d}" % (cnames.index(n), v) for n, v in (snd.get("colour") or {}).items() if n != "LOUD"]
+            if "choke" in snd:
+                row.append("{kSetChoke, %d}" % snd["choke"])
             if row:
                 sets.append(", ".join(row) + ",   // %s %s" % (k["name"], snd["sound"]))
             sounds.append("{core::unit::%s, %s, Role::%s, %d, %d, %d, %d},   // %s" % (

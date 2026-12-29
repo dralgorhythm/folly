@@ -287,6 +287,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     };
     const Came& came() const { return came_; }
     bool onChords() const { return ps.mode == Mode::Info && harmonyMode_.spot() == HarmonyMode::HARMONY; }
+    // MIX with KNOBS: the lane's CHOKE is a knob, and the header marks the lanes of its group
+    bool onChoke() const { return ps.mode == Mode::Mixer && ps.knobKey && !mixPages().beside() && !mixPages().whole(); }
     static constexpr uint32_t kLayMs = 180;   // a card's way down to the table
     uint32_t laid(int slot) const {
         const uint32_t ms = clock_.nowMs() - laidAt_[slot];

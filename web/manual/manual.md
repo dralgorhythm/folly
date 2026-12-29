@@ -184,7 +184,7 @@ Most pages have more knobs **behind** these. Hold {{key:KNOBS}} to reach them, o
 
 - HOME: `SWING`, `ALL RESO`, `ALL PUMP` and `WIDTH`, and the lane's `REVERB`, `RESO`, `PUMP` and `PAN`. {{key:HAND}} has the same top four, and `LANDS`.
 - {{key:MOD}}: what each mover moves, and what moves it.
-- {{key:MIX}}: `WIDTH` behind `PAN`, and `LOW FREQ` and `HIGH FREQ` behind `LOW` and `HIGH`. On `EQ`, the `EQ` of the whole mix.
+- {{key:MIX}}: `WIDTH` behind `PAN`, `CHOKE` behind `PUMP`, and `LOW FREQ` and `HIGH FREQ` behind `LOW` and `HIGH`. On `EQ`, the `EQ` of the whole mix.
 - {{key:EXCITE}}: `TYPE`, behind the top left knob, which puts the lane on another engine. A PRISM lane has its second oscillator there, all but the `TUNE`, and a DRUM lane has more knobs for its sound.
 - {{key:BODY}}: the second filter of a PRISM lane.
 - {{key:COLOUR}}: the `GRIT` page of a PRISM or a sampler lane.
@@ -653,6 +653,7 @@ A kit brings its own: try `CONCRETE ROOM`, `VELVET ROPE` and `TIDE TABLE`. `FILT
 - **One lane**: {{key:MIX}}. {{key:FACE ON}} goes on to its `SCOPE` and its `EQ`.
 - **Everything**: {{key:SHIFT}} + {{key:MIX}}, and the stage turns gold. {{key:MIX}} alone brings the lane back.
 - **Several lanes**: hold their lane keys and turn a knob. One {{key:UNDO}} takes them all back.
+- **A closed hat cuts an open one**: hold {{key:KNOBS}}, hold both lane keys and turn `CHOKE` to a group. Of the lanes in one group, only the last one hit sounds.
 - **Hear one alone**: hold {{key:MUTE}}, and hold the lane key too (a tap only mutes it), on any page. The same again brings the others back.
 
 {{knobs:MIX/MIX|The lane}}

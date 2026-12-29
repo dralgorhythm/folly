@@ -119,6 +119,11 @@ static void showSendB(const BindCtx& x, int v, Cell& c) { showSend(x, 1, v, c); 
 static void showPump(const BindCtx&, int v, Cell& c) { c.value.num(v / 10).ch('%'); }
 // a lane never pumps itself
 static void idlePump(const BindCtx& x, int, Cell& c) { c.idle = x.arg == x.pj.fx.comp[kFxDuckSource]; }
+static void showChoke(const BindCtx&, int v, Cell& c) {
+    if (v) c.value.add("GROUP ").num(v);
+    else c.value.add("OFF");
+}
+static void idleChoke(const BindCtx& x, int, Cell& c) { c.idle = !(chokedBy(x.pj, x.arg) & ~(1u << x.arg)); }
 static void showFilter(const BindCtx&, int v, Cell& c) { c.value.sgn(v / 10).ch('%'); }   // COLOUR FILTER, -1000..1000
 static void showLevel(const BindCtx&, int v, Cell& c) {   // COLOUR LEVEL, 0.1 dB; its floor is off
     if (v <= -600) c.value.add("OFF");
@@ -302,6 +307,9 @@ static constexpr BindDesc kBindDescs[] = {
     // MIX's PUMP page: how far each hit of the pumping lane pushes this one down
     {BD::LanePump, "PUMP ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::DUCK]), 0, 1000, BF_FINE | BF_PART,
      1000.0f, 0, 10, nullptr, showPump, idlePump},
+    // behind it
+    {BD::LaneChoke, "CHOKE ", REF(I16, chokeOf(x.pj.sounds[x.arg])), 0, kChokes, BF_PLACE | BF_PART, 0.0f, 0, 1, nullptr,
+     showChoke, idleChoke},
     // MIX and its EQ page (fx/lane/LaneStrip.h)
     {BD::LaneLow, "LOW ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::LOW]), -120, 120, BF_FINE | BF_PART,
      240.0f, -120, 2, nullptr, showLevel},

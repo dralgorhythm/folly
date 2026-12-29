@@ -4608,6 +4608,101 @@ static void testChokeLanes(SampleLib* lib) {
     inst.setOnlyLane(-1);
 }
 
+// The same for lanes an engine plays, against each other and against a sample.
+static void testChokeEngines(SampleLib* lib) {
+    static Project pj;
+    static Transport tp;
+    static audio::Instrument inst;
+    makeNewProject(pj);
+    inst.init(44100.0, pj, tp, *lib);
+    enum { kClosed = 2, kOpen = 3, kBell = 4, kSample = 8 };
+    const Sound sample = pj.sounds[kLanes - 1];
+    pj.sounds[kSample] = sample;
+    for (int i = 0; i < lib->count; ++i)
+        if (lib->items[i].data && lib->items[i].length > 20000) pj.sounds[kSample].params[0] = (int16_t)i;
+    for (const int l : {kClosed, kOpen, kBell}) {
+        setEngine(pj, l, core::unit::Metal, engines::paramsOf);
+        const int16_t choke = l == kBell ? 2 : 1;
+        chokeOf(pj.sounds[l]) = choke;
+    }
+    // HI DECAY, LO DECAY: a hat that is still open when the next one comes
+    int n = 0;
+    const core::ParamDef* d = engines::paramsOf(core::unit::Metal, &n);
+    for (int i = 0; i < n; ++i)
+        for (const int l : {kClosed, kOpen, kBell})
+            if (strstr(d[i].name, "DECAY")) pj.sounds[l].params[i] = d[i].hi;
+    chokeOf(pj.sounds[kSample]) = 1;
+    ok(pj.sounds[kSample].params[lanePageIndex(PG_SAMP) * kParamsPerPage + 7] == 1 && !pj.sounds[kSample].slots.choke,
+       "a sample lane's group is its own knob on BODY");
+    static float L[32], R[32];
+    float jump = 0.0f, last = 0.0f;
+    const auto play = [&](int blocks) {
+        for (int b = 0; b < blocks; ++b) {
+            inst.render(L, R, 32);
+            for (const float x : L) {
+                jump = fmaxf(jump, fabsf(x - last));
+                last = x;
+            }
+        }
+    };
+    const auto hit = [&](int l) {
+        app::NoteStart ns{};
+        ns.part = ns.lane = (uint8_t)l;
+        ns.sampler = l == kSample;
+        ns.vel01 = 0.8f;
+        ns.slice = -1;
+        ns.pitch = 60;
+        return inst.noteOn(ns, 0);
+    };
+    const auto rings = [&](int l) { return inst.activeVoices(l) > 0; };
+    play(40);
+    const int32_t held = hit(kOpen);
+    hit(kBell);
+    play(40);
+    ok(rings(kOpen) && rings(kBell), "an open hat and a bell ring");
+    hit(kClosed);
+    play(40);
+    ok(rings(kClosed) && !rings(kOpen), "the closed hat cuts the open one");
+    ok(rings(kBell), "and not the bell, in another group");
+    inst.noteOff(kOpen, held, 0);   // the step's end comes after the cut
+    hit(kOpen);
+    play(40);
+    ok(rings(kOpen) && !rings(kClosed), "and the open one cuts the closed");
+    hit(kClosed);
+    hit(kOpen);
+    play(40);
+    ok(rings(kOpen) && !rings(kClosed), "of two on one step, the later lane's sounds");
+    hit(kSample);
+    play(40);
+    ok(rings(kSample) && !rings(kOpen), "a sample cuts an engine's hat");
+    hit(kClosed);
+    play(40);
+    ok(rings(kClosed) && !rings(kSample), "and is cut by one");
+    inst.setOnlyLane(kClosed);
+    hit(kOpen);
+    play(40);
+    ok(!rings(kClosed), "a stem is cut as the mix is");
+    inst.setOnlyLane(-1);
+
+    // on a low, even tone, where a click would stand out
+    const auto dense = [&](int group) {
+        for (const int l : {kClosed, kOpen}) {
+            enginePreset(pj.sounds[l], core::unit::Drum, "TOM");
+            chokeOf(pj.sounds[l]) = (int16_t)group;
+        }
+        inst.init(44100.0, pj, tp, *lib);
+        play(400);
+        jump = last = 0.0f;
+        for (int i = 0; i < 64; ++i) {
+            hit(i & 1 ? kOpen : kClosed);
+            play(60);   // about a 32nd at 170
+        }
+        return jump;
+    };
+    const float free = dense(0), cut = dense(1);
+    ok(cut < free * 1.1f, "a cut makes no click: jumps of " + std::to_string(cut) + ", uncut " + std::to_string(free));
+}
+
 static void testSongExport(SampleLib* lib) {
     static Project pj, scratch;
     static Transport tp;
@@ -6019,6 +6114,7 @@ int main() {
     testFxLocks(&lib);
     testColourLocks(&lib);
     testChokeLanes(&lib);
+    testChokeEngines(&lib);
     testSongExport(&lib);
     testExportLateKit(&lib);
     testExportSlides(&lib);

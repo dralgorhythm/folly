@@ -325,6 +325,7 @@ __attribute__((noinline)) static void altOnto(Sound& s, const Sound& to) {
     const Sound was = s;   // the mix's values stay, but for LEVEL, which is the kit's
     s = to;
     s.slots = was.slots;   // a preset has no lane effects
+    chokeOf(s) = (int16_t)chokeOf(was);
     memcpy(s.movers, was.movers, sizeof s.movers);
     bringMovers(s.movers, to.movers);
     for (int i = 0; i < cap::kColourParams; ++i)
@@ -481,6 +482,7 @@ DBOY_COLD void BrowseMode::rest() {
     Sound next = so;
     engineOf(next, own_.sound);   // from the lane's own each time: the stops passed leave no trace
     if (!back) p_.startOf(next, to);
+    chokeOf(next) = chokeOf(so);
     p_.soundTurns(ln, to);
     {
         const AudioHold hold(p_.engine());   // the interrupt reads the engine, its values and the lane's head together

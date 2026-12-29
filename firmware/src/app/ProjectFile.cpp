@@ -374,6 +374,7 @@ void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
     o.u8(s.out.note);
     o.u8(s.out.plays);
     o.u8(s.out.patch);
+    o.u8((uint8_t)s.slots.choke);
 }
 void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
     const uint8_t ch = s.midiCh, note = s.midiNote;
@@ -406,6 +407,7 @@ void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
     s.out.note = (uint8_t)c.u8(0);
     s.out.plays = (uint8_t)c.u8(0);
     s.out.patch = (uint8_t)c.u8(0);
+    s.slots.choke = (int16_t)c.u8(0);
 }
 
 struct FxBlock {
