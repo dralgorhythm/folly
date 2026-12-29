@@ -75,10 +75,10 @@ DBOY_COLD void start(void* p, void*, float) {
     s.want = -1;
     for (Voice& v : s.v) v.now.by = v.old.by = kOnce, v.hop = 96, v.len = v.ratio = 1;
 }
-// SPEED: how long it takes for half of the way
+// SPEED: how long it takes for half of the way. A singer hears it from about 50 ms down, so that is half of the travel
 DBOY_COLD Real real(const int16_t* v, int k) {
     const float slow = 0.001f * (float)(1000 - v[SPEED]);
-    return k == SPEED ? Real{300.0f * slow * slow, In::Ms} : Real{};
+    return k == SPEED ? Real{400.0f * slow * slow * slow, In::Ms} : Real{};
 }
 DBOY_COLD void set(void* p, const int16_t* v, const Song& g) {
     State& s = *(State*)p;
@@ -449,9 +449,9 @@ DBOY_COLD float level(const void* p, int k) {
 const Preset kPresets[] = {
     // WET, MODEL, TUNES TO, SPEED, MOUTH, HARMONY, LEVEL, WIDTH
     {"HARD AND FAST", {1000, 0, OfScale, 1000, 0, 0, 500, 600}},
-    {"NOBODY WILL KNOW", {1000, 0, OfScale, 450, 0, 0, 500, 600}},
-    {"TWO SISTERS", {1000, 0, OfScale, 750, 0, 1, 700, 500}},
-    {"HARBOR CHOIR", {1000, 0, OfScale, 650, -15, 3, 900, 1000}},
+    {"NOBODY WILL KNOW", {1000, 0, OfScale, 700, 0, 0, 500, 600}},
+    {"TWO SISTERS", {1000, 0, OfScale, 800, 0, 1, 700, 500}},
+    {"HARBOR CHOIR", {1000, 0, OfScale, 750, -15, 3, 900, 1000}},
     {"SMALL AND BRIGHT", {1000, 0, OfChord, 1000, 70, 5, 350, 300}},
     {"OLD BEAR", {1000, 0, OfScale, 1000, -80, 6, 500, 200}},
     {"SING MY TUNE", {1000, 0, OfLane, 1000, 0, 0, 500, 600}},
