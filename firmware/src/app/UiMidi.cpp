@@ -132,7 +132,10 @@ void Ui::morphTo(int cc) {
     const bool rest = cc <= MorphHold::kRest;
     const auto gone = [this](uint32_t off) { morph_.drop(pj_, groundNow(), off); };
     morphAt_ = cc;
-    if (!temp_.byPedal()) {
+    const int was = morphOn_;
+    morphOn_ = groundNow();
+    const bool goesOn = temp_.byPedal();
+    if (!goesOn) {
         if (rest || temp_.held()) return;
         if (!morph_.count()) {
             say(Toast::NothingToMorph);
@@ -154,6 +157,7 @@ void Ui::morphTo(int cc) {
         tempUp();
     } else {
         temp_.theirs(pj_, groundNow(), gone);
+        if (goesOn && was != morphOn_) temp_.pedalLeaves(pj_);
         tempTurn(nullptr, cc, nullptr);
     }
     dirty();
