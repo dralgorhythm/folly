@@ -208,6 +208,8 @@ int termBars(int stop) { return kTerms[stop]; }
 int strikes(const State& s, int row, int i) { return s.owes[row][i] / kOne; }
 bool falls(int n, int q) { return kSpread[n] >> q & 1; }
 
+void face(const FaceIn&, gfx::Canvas&, WorldRect) {}   // to be drawn: DBOY_PAWNSHOP is off until it is
+
 DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
     static constexpr const char* kTermWord[] = {"2 BARS", "4 BARS", "8 BARS", "16 BARS", "NEVER"};
     const int i = stopAt(knob, knobs[knob]);
@@ -238,7 +240,7 @@ const WorldDesc kDesc = {
     sizeof(State),
     reset,
     tick,
-    nullptr,
+    face,
     kPreset,
     kPresets,
     Ear::Needs,
