@@ -1,6 +1,8 @@
 #include "core/capacity/Voices.h"
 #include "audio/Instrument.h"
 
+#include "audio/Strip.h"
+
 #include "audio/WaveBanks.h"
 #include "engines/Registry.h"
 #include "engines/Points.h"
@@ -2039,7 +2041,7 @@ void Instrument::startLaneNote(const Ev& e) {
             n.used = false;
             return;
         }
-        movers_.begin(p, *lanes_->noteMove(p, EngineLanes::slotOf(h)));
+        if (NoteMove* m = lanes_->noteMove(p, EngineLanes::slotOf(h))) movers_.begin(p, *m);
         n.voice = 0;   // the lane's handle is the note's group
         n.group = (uint64_t)(uint32_t)h;
         return;
@@ -2062,6 +2064,36 @@ void Instrument::endLaneNote(int part, int k, int gen) {
     n.used = false;
     if (n.voice >= 0) lanes_->release(part, (int32_t)(uint32_t)n.group);
     n.voice = -1;
+}
+
+void Instrument::setStrip(const Strip* strip) {
+    strip_ = strip;
+    lanes_->setStrip(strip);
+    for (uint32_t& gen : laneGen_) ++gen;   // a patch keeps the pointer
+    syncAll_ = true;
+}
+
+// While nobody feeds the strip its end stands, and the lanes that read it go on past it into silence.
+DBOY_COLD void Instrument::hearStrip(int frames) {
+    const bool fed = strip_->end() != stripEnd_;
+    stripEnd_ = strip_->end();
+    stripAt_ = fed ? stripEnd_ - (uint32_t)frames : stripAt_ + (uint32_t)frames;
+    const float beat = tp_->playing ? fmodf(seq_->placeBeat(frames), 4.0f) : 0.0f;
+    if (!tp_->playing || beat < beatWas_ || bar_ <= 0.0f) {
+        // the last whole bar as it was, or by the tempo
+        const int n = strip_->lines();
+        bar_ = n > 1 ? (float)(strip_->line(n - 1).at - strip_->line(n - 2).at) : 240.0f / (float)bpm() * (float)sr_;
+    }
+    beatWas_ = beat;
+    lanes_->hear(stripAt_, bar_, tp_->playing ? beat * 0.25f * bar_ : -1.0f);
+    const app::Ground& g = pj_->grounds[tp_->pat < app::kGrounds ? tp_->pat : 0];
+    for (int p = 0; p < kSounds; ++p) {
+        const engines::EngineDesc* d = lanes_->engine(p);
+        if (!d || !(d->flags & engines::kReadsStrip)) continue;
+        const int root = g.lanes[p].root;
+        lanes_->keepOpen(p, !rendering_ && !app::laneOut(*pj_, *tp_, p),
+                         followOf(p, pj_->sounds[p].role) == Follow::Free ? root : app::laneTonic(root, pj_->key));
+    }
 }
 
 void Instrument::renderLanes(int from, int to) {
@@ -2307,6 +2339,7 @@ void Instrument::render(float* left, float* right, int frames) {
     }
     if (useFx) wrote_ = 0;
     if (previewPart_ >= 0) previewNotes(frames);
+    if (strip_) hearStrip(frames);
     // into time order
     for (int i = 1; i < nev_; ++i)
         for (int j = i; j > 0 && ev_[j - 1].offset > ev_[j].offset; --j) {

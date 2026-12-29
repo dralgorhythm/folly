@@ -802,6 +802,12 @@ target_include_directories(hit_value_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..
 target_link_libraries(hit_value_test PRIVATE fw_dsp)
 target_compile_options(hit_value_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME hit_value COMMAND hit_value_test)
+# A lane that stays open on what comes in (engines/Live.h), with its own registry too: it is staged
+add_executable(open_lane_test audio/test_open_lane.cpp ../firmware/src/audio/Marks.cpp ../firmware/src/audio/Strip.cpp ${_value_srcs})
+target_include_directories(open_lane_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${FORK_DSP}/include)
+target_link_libraries(open_lane_test PRIVATE fw_dsp)
+target_compile_options(open_lane_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME open_lane COMMAND open_lane_test)
 add_executable(midi_gear_test app/test_midi_gear.cpp ${_gear_srcs} ../firmware/src/board/SessionParts.cpp ../firmware/src/board/SessionViews.cpp ../firmware/src/board/RandomHands.cpp)
 target_include_directories(midi_gear_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(midi_gear_test PRIVATE fw_dsp)
