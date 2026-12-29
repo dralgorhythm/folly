@@ -234,6 +234,7 @@ class MorphHold {
             if (dropped_ >> i & 1 || !knobSpot(pj, g, e_[i].knob, s)) continue;
             TempEdit t{(uint32_t)((uint8_t*)s.at - (uint8_t*)&pj), 0, (uint8_t)s.wide, 0};
             const AudioHold hold(engine);   // a card may move home, and its value with it
+            if (!log.held || !log.pedal) return room;   // another song landed: this hold went with the last
             if (log.replaced != sounds) {   // a kit landed since: its knob may be another
                 --i;
                 continue;
