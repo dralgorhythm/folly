@@ -200,7 +200,7 @@ static void wrap() {
 static void boolTurn() {
     Scratch s;
     BindCtx x = s.ctx();
-    for (BD bd : {BD::Voicing, BD::RecCapture}) {
+    for (BD bd : {BD::Voicing}) {
         const BindDesc& e = bindDesc(bd);
         ok(e.type == Fld::Bool, "a Bool row");
         writeVal(e, x, 1);

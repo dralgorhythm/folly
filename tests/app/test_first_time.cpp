@@ -390,7 +390,7 @@ void powerOff() {
 
     c.sv.recOn = true;
     shifted(c, Key::Rec);
-    c.ui->turn(2, -1);   // CAPTURE: at once, not at the first sound
+    c.ui->turn(3, -100);   // BY HAND: at once, not at the first sound
     press(c, Key::Rec);
     ok(c.sv.recNow.state == REC_TAKING, "a take runs");
     press(c, Key::Flt2);

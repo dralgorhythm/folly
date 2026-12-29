@@ -212,12 +212,6 @@ foreach(_opt DBOY_RECOVERY_DRILL DBOY_CRASH_DRILL)
     endif()
 endforeach()
 
-# LIVE, the engine that plays what comes in (engines/Live.h, #2390). Staged until the lane that stays open and its page are there.
-option(DBOY_LIVE "LIVE, the engine that plays what comes in (staged: docs/board_checks/live.md)" OFF)
-if(DBOY_LIVE)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_LIVE=1)
-endif()
-
 # The external memory (#71): a test of all 16 MB at every start under each read timing. See board/SdramTest.h.
 option(DBOY_SDRAM_TEST "TEST BUILDS ONLY: test the whole SDRAM at start-up, six read settings, ~20 s" OFF)
 if(DBOY_SDRAM_TEST)
@@ -243,12 +237,9 @@ endif()
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts, rarely read tables and the code that is copied to ITCM, always.
 # Also the code that only the main loop runs, run from there (K10, K12 and K13 passed). The sound's own code is not for SDRAM: a third of it there raised the peaks of songs by 9 to 18 points (K13). PACKED_BYTES is in steps of
 # 16 KB, and what of it stays (all but what is only copied on) is at most the 1 MB that two regions of the memory protection unit can guard (memory/Mpu.cpp); the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
-set(PACKED_BYTES 1130496)   # How much of it is used: docs/PERFORMANCE.md
+set(PACKED_BYTES 1163264)   # How much of it is used: docs/PERFORMANCE.md
 if(DBOY_BOARD_SESSION)
     math(EXPR PACKED_BYTES "${PACKED_BYTES} + 32768")   # a card run brings 26 KB of its own; its samples pay, no player's
-endif()
-if(DBOY_LIVE)
-    math(EXPR PACKED_BYTES "${PACKED_BYTES} + 16384")   # its pages; the samples pay
 endif()
 set(_packed ${PLAT}/packed_code.ld ${PLAT}/packed_more.ld ${PLAT}/packed_song.ld ${PLAT}/packed_panel.ld)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_packed})

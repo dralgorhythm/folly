@@ -17,8 +17,6 @@
 #include "audio/Instrument.h"
 #include "audio/Hearing.h"
 #include "engines/Live.h"
-#undef DBOY_LIVE
-#define DBOY_LIVE 1
 #include "engines/Registry.cpp"
 
 using namespace app;
