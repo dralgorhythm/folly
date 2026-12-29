@@ -25,7 +25,7 @@ void Strip::lend(int16_t* ring, uint32_t frames) {
     size_ = ring ? frames : kOwn;
     to_ = 0;
     start_ = end_;
-    nLines_ = nMarks_ = 0;
+    nLines_ = nMarks_ = nTurns_ = 0;
     due_ = -1;
     playing_ = barLoud_ = heard_ = false;
     most_ = 0.0f;
@@ -83,12 +83,26 @@ inline void Strip::put(float x) {
 inline void Strip::keepWithin() {
     if (end_ - start_ > size_) start_ = end_ - size_;
     while (nMarks_ && !holds(mark(nMarks_ - 1).at)) --nMarks_;
+    while (nTurns_ && end_ - turn_[0].at > held()) dropTurn();
 }
 
 void Strip::back(uint32_t frames) {
     keepWithin();
     end_ -= frames;
+    for (int i = 0; i < nTurns_; ++i)   // what it goes over again is the new source's
+        if ((int32_t)(turn_[i].at - end_) > 0) turn_[i].at = end_;
     to_ = to_ >= frames ? to_ - frames : to_ + size_ - frames;
+}
+
+void Strip::dropTurn() {
+    for (int i = 1; i < nTurns_; ++i) turn_[i - 1] = turn_[i];
+    --nTurns_;
+}
+
+void Strip::turn(float gain, int lane) {
+    if (!heard_ || (nTurns_ && turn_[nTurns_ - 1].at == end_)) return;   // nothing came since
+    if (nTurns_ == kTurns) dropTurn();
+    turn_[nTurns_++] = {end_, gain, (int8_t)lane};
 }
 
 void Strip::noteLine() {
@@ -125,6 +139,8 @@ const Strip::Mark* Strip::numbered(int number) const {
 bool Strip::last(bool inBars, bool playing, Last& out) const {
     out = Last{};
     if (!heard_) return false;
+    for (int i = 0; i < nTurns_; ++i) out.turn[i] = turn_[i];
+    out.turns = nTurns_;
     if (inBars && (playing || !fromStop_)) {
         int end = nLines_ - 1;   // the line where the last bar with sound in it ends
         while (end > 0 && !line_[end - 1].loud) --end;

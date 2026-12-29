@@ -2126,7 +2126,7 @@ DBOY_COLD bool Instrument::listens() const {
 }
 
 DBOY_COLD void Instrument::tapLane(int lane, float* left, float* right, int frames) {
-    if (take_) take_->inMix(left, right, frames, barNow(frames), fader(lane));
+    if (take_) take_->inMix(left, right, frames, barNow(frames), fader(lane), main_);
     tapped_ = lane < kSounds && !playsStrip(type_[lane]);   // or it would go round
     if (!tapped_) return;
     for (int i = 0; i < frames; ++i) tap_[i] = 0.5f * (outL_[lane][i] + outR_[lane][i]);

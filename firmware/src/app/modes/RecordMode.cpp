@@ -174,7 +174,8 @@ void RecordMode::last() {
         p_.say(m);
         return;
     }
-    in_ = p_.project().hears ? (uint16_t)(1u << (p_.project().hears - 1)) : 0;   // it is of what Folly heard
+    const int of = p_.recSession().status().lane;   // HEARS may have been turned since
+    in_ = of >= 0 ? (uint16_t)(1u << of) : 0;
     swing_ = (uint8_t)(p_.transport().clockExt ? 0 : swingOf(p_.project(), p_.pattern()));
 }
 
@@ -330,7 +331,9 @@ void RecordMode::keepTake(bool toLane) {
     int n;
     p_.recSession().refresh();
     int bars = p_.recSession().status().bars;
-    whole_ = (int16_t)wholeOf(p_.project(), p_.recSession().status().lane);
+    if (const float gain = p_.recSession().status().gain; gain > 0.0f)
+        whole_ = (int16_t)(wholeOf(p_.project(), -1) + (int)lroundf(200.0f * log10f(gain)));
+    else whole_ = (int16_t)wholeOf(p_.project(), p_.recSession().status().lane);
     const bool ofLine = p_.recSession().status().lane < 0 && !in_;
     if (!p_.recSession().keep(n)) return;
     if (RecSettings& s = p_.recSession().settings(); s.source == REC_FOLLY) {

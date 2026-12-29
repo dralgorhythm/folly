@@ -114,6 +114,7 @@ void keepListening() {
     // a card's runs have no cable: the first lane is heard there, with the converter on all the same
     const int lane = kBoardSessions && on && asked < 0 ? 0 : asked;
     const app::AudioHold hold(boardServices());
+    if (asked != heard) hearing.strip.turn(instrument.heardGain(), instrument.hearsLane());
     hearing.listen(!on            ? audio::Hearing::Nothing
                        : lane < 0 ? audio::Hearing::Line
                                   : audio::Hearing::Lane,
@@ -239,8 +240,10 @@ class BoardServices : public app::Services {
             return false;
         }
         audio::Recorder::Config c;
-        c.source = instrument.hears() < 0 ? audio::Recorder::Line : audio::Recorder::Lane;
-        c.lane = (int8_t)instrument.hears();
+        int lane = instrument.hears();
+        c.gain = audio::levelParts(what, instrument.heardGain(), lane, k);
+        c.source = lane < 0 ? audio::Recorder::Line : audio::Recorder::Lane;
+        c.lane = (int8_t)lane;
         c.rate = (uint32_t)AUDIO_SAMPLE_RATE;
         const app::AudioHold hold(*this);
         recorder.begin((uint32_t)room, c, k);
@@ -266,6 +269,7 @@ class BoardServices : public app::Services {
         o.bars = (uint8_t)recorder.bars();
         o.playing = recorder.playing();
         o.lane = (int8_t)recorder.lane();
+        o.gain = recorder.gain();
         o.took = (uint8_t)recorder.kept().bars;
         o.from = (uint8_t)recorder.windowFrom();
     }

@@ -46,7 +46,7 @@ struct StripPool {
         return true;
     }
     // BoardServices::recLast. Null: no take
-    const int16_t* last(bool inBars, bool playing, audio::Kept& k, size_t& room) {
+    const int16_t* last(bool inBars, bool playing, audio::Kept& k, size_t& room, float now, float& gain, int& lane) {
         int16_t* const at = lendTake(room);
         audio::Strip::Last what;
         bool there = strip.last(inBars, playing, what);
@@ -64,6 +64,7 @@ struct StripPool {
             ++became;
         } else there = false;
         if (!there) endTake();
+        else gain = audio::levelParts(what, now, lane, k);
         return there ? at : nullptr;
     }
     // Every pass, as the hosts' keepListening and stripRoom. Now and then a sample comes or goes
@@ -72,6 +73,7 @@ struct StripPool {
         const int lane = on ? inst.hears() : -1;
         line.want(audio::LineIn::Strip, on && lane < 0);
         if (on != hearing.on() || plays != plays_ || lane != lane_ || inst.lineSide() != side_) {
+            if (lane != lane_) strip.turn(inst.heardGain(), inst.hearsLane());
             hearing.listen(!on            ? audio::Hearing::Nothing
                                : lane < 0 ? audio::Hearing::Line
                                           : audio::Hearing::Lane,
