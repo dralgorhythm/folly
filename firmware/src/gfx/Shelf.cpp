@@ -23,8 +23,13 @@ void Shelf::put(int place, float at, float loud, int band) {
     Bar& b = bar_[place];
     if (b.n == kMost) return;
     const int eighths = (int)(at * 8.0f + 0.5f);
-    b.thing[b.n++] = {(uint8_t)(eighths < 0 ? 0 : eighths > 8 * kSteps - 1 ? 8 * kSteps - 1 : eighths), 0,
-                      (uint8_t)band, (uint8_t)(loud > kBig[band] ? 2 : loud > kMiddling[band] ? 1 : 0)};
+    b.thing[b.n++] = {(uint8_t)(eighths < 0                    ? 0
+                                    : eighths > 8 * kSteps - 1 ? 8 * kSteps - 1
+                                                               : eighths),
+                      0, (uint8_t)band,
+                      (uint8_t)(loud > kBig[band]            ? 2
+                                    : loud > kMiddling[band] ? 1
+                                                             : 0)};
 }
 
 void Shelf::hear(const audio::Strip* s, bool playing) {
@@ -111,7 +116,8 @@ void Shelf::read(const int16_t* data, uint32_t frames, uint32_t rate, uint32_t s
         const bool begins = peak > kLeast && peak > 1.6f * before;
         if (begins || (!at && rings && peak > kHolds * loud)) {
             int turns = 0;   // how bright it is: how often it crosses 0 in 1.5 ms
-            for (uint32_t k = from; k + 1 < from + 64 && k + 1 < frames; ++k) turns += (data[k] < 0) != (data[k + 1] < 0);
+            for (uint32_t k = from; k + 1 < from + 64 && k + 1 < frames; ++k)
+                turns += (data[k] < 0) != (data[k + 1] < 0);
             if (begins) loud = peak;
             const int had = bar_[place].n;
             put(place, (float)at * 0.5f, loud, turns > 12 ? 2 : turns > 2 ? 1 : 0);

@@ -16,7 +16,7 @@
 
 namespace {
 namespace lv = engines::live;
-constexpr int kBlock = 32, kLane = 6, kFrameMs = 33, kBpm = 92;
+constexpr int kRate = 48000, kBlock = 32, kLane = 6, kFrameMs = 33, kBpm = 92;
 constexpr double kStepSamples = kRate * 60.0 / kBpm / 4;
 int checks = 0, fails = 0;
 void ok(bool good, const char* what) {

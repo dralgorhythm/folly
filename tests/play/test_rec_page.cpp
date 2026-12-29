@@ -97,8 +97,8 @@ int main() {
     // each knob, with nothing in the input
     p.key(Key::Clear);
     p.ui->turn(7, 4), p.ui->turn(7, -4);   // BARS on FREE, or the sound starts nothing and stops nothing
-    static const char* const kNames[] = {"HEARS",   "GAIN",    "CAPTURE",   "THRESHOLD",
-                                         "INPUT",   "MONITOR", "AUTO STOP", "BARS"};
+    static const char* const kNames[] = {"HEARS", "GAIN",    "CAPTURE",   "THRESHOLD",
+                                         "INPUT", "MONITOR", "AUTO STOP", "BARS"};
     for (int i = 0; i < 8; ++i) {
         p.ui->turn(i, -200);
         g.bars(0.7);
@@ -120,7 +120,7 @@ int main() {
     g.bars(3.5);
     ok(p.ui->recording().state == REC_DONE && p.ui->recording().bars == 2, "two bars were taken");
     g.bars(1);
-    printf("rec_page: %d checks, %d failed; %ld pictures, at most %.1f %% of the screen changed in one\n", checks, fails,
-           g.frames, 100.0 * g.most / (gfx::kWidth * gfx::kHeight));
+    printf("rec_page: %d checks, %d failed; %ld pictures, at most %.1f %% of the screen changed in one\n", checks,
+           fails, g.frames, 100.0 * g.most / (gfx::kWidth * gfx::kHeight));
     return fails ? 1 : 0;
 }

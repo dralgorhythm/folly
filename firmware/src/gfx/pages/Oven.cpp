@@ -63,7 +63,8 @@ void keysOf(Text& t, const Ui& ui, const UiFrameState& f) {
     if (r.state == REC_DONE && r.bars) {
         t.add(GLYPH_OK " PUTS IT IN PLACE OF LANE ").num(ui.curLaneIndex() + 1).add(", " GLYPH_RING " DROPS IT");
         if (r.took > r.bars) t.add(", " GLYPH_LEFT GLYPH_RIGHT " OTHER BARS");
-    } else if (r.state == REC_DONE) t.add(GLYPH_OK " KEEPS IT ON THIS LANE, " GLYPH_RING " DROPS IT, " GLYPH_REC " GOES AGAIN");
+    } else if (r.state == REC_DONE)
+        t.add(GLYPH_OK " KEEPS IT ON THIS LANE, " GLYPH_RING " DROPS IT, " GLYPH_REC " GOES AGAIN");
     else if (r.state == REC_IDLE) {
         t.add(GLYPH_REC);
         if (s.need) barsOf(t.add(" TAKES THE NEXT "), kRecBars[s.bars]);
@@ -87,7 +88,13 @@ void drawOven(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     else if (h.nowMs - st.loudAt > 1200) st.loud = false;
 
     constexpr uint32_t kFollys = 0xb0a0f0;
-    fire(cv, {toLevel(db), scenes::unit((peak - 0.8f) * 5.0f), s.source ? kFollys : 0, s.source ? 0 : s.channel == 1 ? -1 : s.channel == 2 ? 1 : 0}, dt);
+    fire(cv,
+         {toLevel(db), scenes::unit((peak - 0.8f) * 5.0f), s.source ? kFollys : 0,
+          s.source             ? 0
+              : s.channel == 1 ? -1
+              : s.channel == 2 ? 1
+                               : 0},
+         dt);
     if (!s.need && (s.autoCapture || s.stop)) threshold(cv, toLevel((float)s.thresholdDb));
     const Shelf& on = *h.shelf;
     int from = 0, n = on.count();
@@ -103,11 +110,11 @@ void drawOven(Canvas& cv, const Ui& ui, const UiFrameState& f) {
 
     constexpr int kGain = 1;
     const uint32_t run = f.moves.runMs % 3300;
-    const Pose pose = h.active == kGain         ? Turns
-        : (r.state != REC_DONE && peak > 0.03f) ? Fires
-        : f.moves.running && run < 130          ? Blinks
+    const Pose pose = h.active == kGain                           ? Turns
+        : (r.state != REC_DONE && peak > 0.03f)                   ? Fires
+        : f.moves.running && run < 130                            ? Blinks
         : r.state == REC_DONE && run % 1650 > 900 && h.place >= 0 ? Looks
-                                                : Rests;
+                                                                  : Rests;
     if (pose != Turns) gasTap(cv, (float)s.gain * (1.0f / 15.0f));
     if (cast) baker(cv, *cast, pose);
     if (pose == Turns) gasTap(cv, (float)s.gain * (1.0f / 15.0f));
