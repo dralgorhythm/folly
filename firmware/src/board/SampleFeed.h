@@ -20,6 +20,9 @@ void keepLanesSounding();
 void songWaits(const app::Project* pj);
 bool songReady();   // in memory, or will not fit
 bool songLost();   // the card is out, and one is missing
+// The strip's memory (audio/Hearing.h) is the samples' own, lent and taken back. Call stripRoom every pass.
+void stripRoom(uint32_t now);
+bool stripBack();   // at once. False: it had none
 void feedNewSong();   // call when another project is in: nothing known of the last one's samples holds
 
 void loadNeededWaves();

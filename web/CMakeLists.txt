@@ -19,7 +19,7 @@ add_library(fw_dsp STATIC ${FORK_DSP}/src/GampEffect.cpp ${FORK_DSP}/src/ReverbC
 target_include_directories(fw_dsp PUBLIC "${FORK_DSP}/include" PRIVATE ${FW}/src)   # src: core/Cold.h
 
 include(${FW}/src/sources.cmake)   # FW_APP_SRCS and FW_GFX_SRCS: the same lists as the host tests
-set(FW_AUDIO ${FW}/src/audio/Sampler.cpp ${FW}/src/audio/Instrument.cpp ${FW}/src/audio/InstrumentMovers.cpp ${FW}/src/audio/EngineLanes.cpp ${FW}/src/audio/Recorder.cpp ${FW}/src/audio/SongExport.cpp ${FW}/src/audio/WaveBanks.cpp
+set(FW_AUDIO ${FW}/src/audio/Sampler.cpp ${FW}/src/audio/Instrument.cpp ${FW}/src/audio/InstrumentMovers.cpp ${FW}/src/audio/EngineLanes.cpp ${FW}/src/audio/Recorder.cpp ${FW}/src/audio/Hearing.cpp ${FW}/src/audio/Marks.cpp ${FW}/src/audio/Strip.cpp ${FW}/src/audio/SongExport.cpp ${FW}/src/audio/WaveBanks.cpp
     ${FW}/src/fx/FxDelay.cpp ${FW}/src/fx/FxReverb.cpp ${FW}/src/fx/FxPlate.cpp ${FW}/src/fx/FxSpring.cpp ${FW}/src/fx/FxChorus.cpp ${FW}/src/fx/FxComp.cpp ${FW}/src/fx/FxAmp.cpp ${FW}/src/fx/FxSection.cpp ${FW}/src/fx/Duck.cpp ${FW}/src/fx/FxPunch.cpp ${FW}/src/fx/FxLimit.cpp ${FW}/src/fx/FxTone.cpp ${FW}/src/fx/FxRepeat.cpp ${FW}/src/fx/FxTape.cpp ${FW}/src/fx/MixGrit.cpp)
 
 # The redesign's folders: a new world, engine or lane effect is a file in its folder, picked up here with no CMake change.

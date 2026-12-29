@@ -4,8 +4,10 @@
 
 #include "app/PresetFile.h"
 #include "app/SongSwap.h"
+#include "app/StripRoom.h"
 #include "app/Toasts.h"
 #include "audio/CardBanks.h"
+#include "board/BoardServices.h"
 #include "board/Card.h"
 #include "board/Device.h"
 #include "main.h"
@@ -15,6 +17,9 @@ using namespace device;
 namespace board {
 
 static int notFitting = -1;
+// ready when the samples of its first Ground are in memory, or never will be
+static const app::Project* waiting = nullptr;
+static bool waitingReady = false;
 static int16_t laneHeard[app::kLanes];   // the sample each lane last had in memory, + 1; 0: none
 
 static int auditionWanted = -1;
@@ -54,6 +59,62 @@ static bool letGoStandIn(int i) {
     return true;
 }
 
+static void faded() {   // the audio interrupt has the request, and its fades are over (6 ms)
+    const uint32_t t0 = HAL_GetTick();
+    while (!instrument.stopsTaken() && HAL_GetTick() - t0 < 100) {}
+    HAL_Delay(8);
+}
+
+static void pack() {
+    board::card.liftCache(*samples, *project);
+    instrument.stopSamplers();
+    faded();
+    board::card.packCache(*samples);
+}
+
+bool stripBack() {
+    if (!board::card.top()) return false;
+    {
+        const app::AudioHold hold(boardServices());
+        hearing.strip.lend(nullptr, 0);
+    }
+    board::card.giveTop();
+    return true;
+}
+
+// The strip has the samples' room that no lane needs, a second after the last sample came. Once there is sound on it,
+// it keeps what it has.
+void stripRoom(uint32_t now) {
+    if (!hearing.on()) {
+        stripBack();
+        return;
+    }
+    if (recording() || rendering || waiting || board::card.reading() || now - board::card.movedAt() < 1000) return;
+    if (board::card.top() && !hearing.strip.blank()) return;
+    const uint32_t rate = (uint32_t)AUDIO_SAMPLE_RATE,
+                   bar = rate * 240u /
+        (uint32_t)app::tempoHeard(*project, transport, project->grounds[transport.pat].bpm);
+    uint32_t frames = app::stripRoom(board::card.topFree(*samples, *project), rate, bar);
+    if (!transport.playing) {
+        const uint32_t packed = app::stripRoom(board::card.topFree(*samples, *project, true), rate, bar);
+        if (packed > frames && packed > board::card.top()) {
+            stripBack();
+            pack();
+            frames = packed;
+        }
+    }
+    if (frames <= board::card.top()) return;
+    stripBack();
+    const int16_t *lo, *hi;
+    int16_t* const at = board::card.takeTop(*samples, frames, lo, hi);
+    if (lo != hi) {
+        instrument.stopReading(lo, hi);
+        faded();
+    }
+    const app::AudioHold hold(boardServices());
+    hearing.strip.lend(at, frames);
+}
+
 // If the cache is full, samples the project no longer uses make way, but a GRAIN lane's notes end. False: no card, no
 // room at all, or still being read.
 bool need(int i) {
@@ -69,23 +130,18 @@ bool need(int i) {
     };
     board::Card::Load r = board::card.loadSome(*samples, i);
     if (r == board::Card::Load::Full) {
-        if (!board::card.canEvict(*samples, *project)) return letGoStandIn(i) ? false : noRoom();
-        const auto faded = [] {   // the audio interrupt has the request, and its fades are over (6 ms)
-            const uint32_t t0 = HAL_GetTick();
-            while (!instrument.stopsTaken() && HAL_GetTick() - t0 < 100) {}
-            HAL_Delay(8);
-        };
-        const int16_t *lo, *hi;
-        if (board::card.makeHole(*samples, *project, lo, hi)) {
-            instrument.stopReading(lo, hi);
-            faded();
-        } else {
-            board::card.liftCache(*samples, *project);
-            instrument.stopSamplers();
-            faded();
-            board::card.packCache(*samples);
+        if (board::card.canEvict(*samples, *project)) {
+            const int16_t *lo, *hi;
+            if (board::card.makeHole(*samples, *project, lo, hi)) {
+                instrument.stopReading(lo, hi);
+                faded();
+            } else pack();
+            r = board::card.loadSome(*samples, i);
         }
-        r = board::card.loadSome(*samples, i);
+        if (r == board::Card::Load::Full && board::card.fitsWithoutTop()) {
+            stripBack();
+            r = board::card.loadSome(*samples, i);
+        }
         if (r == board::Card::Load::Full) return letGoStandIn(i) ? false : noRoom();
     }
     if (again) notFitting = -1;
@@ -93,10 +149,6 @@ bool need(int i) {
 }
 
 void keepLanesSounding() { app::keepLanesSounding(*project, *samples, laneHeard); }
-
-// ready when the samples of its first Ground are in memory, or never will be
-static const app::Project* waiting = nullptr;
-static bool waitingReady = false;
 
 // A lane's own, and a step's sample lock (key 0). False: stop trying for now.
 static bool needGround(const app::Project& pj, const app::Ground& g) {
