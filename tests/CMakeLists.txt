@@ -642,6 +642,12 @@ target_include_directories(take_bars_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..
 target_link_libraries(take_bars_test PRIVATE fw_dsp)
 target_compile_options(take_bars_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME take_bars COMMAND take_bars_test)
+add_executable(released_test app/test_released.cpp ${_render_srcs})
+target_include_directories(released_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_definitions(released_test PRIVATE DBOY_STORAGE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/storage/fixtures")
+target_link_libraries(released_test PRIVATE fw_dsp)
+target_compile_options(released_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME released COMMAND released_test)
 # What each first-face knob and effect value does to the ear, third by third: a report (app/knob_reach.cpp), not a test. Built with the tests, so that it keeps compiling.
 add_executable(knob_reach app/knob_reach.cpp ${_render_srcs})
 target_include_directories(knob_reach PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
