@@ -1520,7 +1520,54 @@ void pedalUnderGlides() {
     ok(!wrong, "what a pedal logs glides home as a hand's turn does: " + std::to_string(wrong) + " do not");
 }
 
+// A pedal pushed while a TEMP release still glides: a DEPTH goes home from wherever the glide had got to.
+void aPedalOverAGlide() {
+    std::string stays;
+    int between = 0;
+    for (int gap = 0; gap <= 1400; gap += 100) {
+        Rig r;
+        makeStressProject(*r.pj);
+        Project& pj = *r.pj;
+        pj.tempRelease = TEMP_GLIDE;
+        int16_t& depth = pj.sounds[6].movers[0].depth;
+        depth = 0;
+        const auto runs = [&](int blocks) {
+            for (int b = 0; b < blocks; ++b) {
+                r.seq->process(32, r.sv.now);
+                if (b % 8 == 0) {
+                    r.sv.now += 6;
+                    r.ui->midiKnobs();
+                    r.ui->tick();
+                }
+            }
+        };
+        const auto pedal = [&](int cc) {
+            r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)midi::ControlMap::kMorphCC, (uint8_t)cc});
+        };
+        run(r, 8);
+        key(r, Key::Play);
+        runs(200);
+        r.ui->keyDown(Key::StepK);
+        runs(8);
+        r.ui->temp().edit(pj, r.tp.pat, [&] { depth = 90; });
+        runs(200);
+        r.ui->keyUp(Key::StepK);
+        for (int b = 0; b < 9000 && tempPending(r.tp.temp); ++b) runs(1);
+        runs(gap);
+        between += depth > 0 && depth < 90;
+        pedal(127);
+        runs(200);
+        ok(depth == 90, "the pedal moves DEPTH all the way, pushed " + std::to_string(gap) + " blocks into the glide");
+        pedal(0);
+        runs(9000);
+        if (depth) stays += " " + std::to_string(depth);
+    }
+    ok(between > 3, "(some pushes came in the middle of the glide: " + std::to_string(between) + ")");
+    ok(stays.empty(), "the pedal at rest: DEPTH is home, and does not stay at" + stays);
+}
+
 int main() {
+    aPedalOverAGlide();
     pedalUnderGlides();
     fourWorlds();
     fourWorldsByHand();
