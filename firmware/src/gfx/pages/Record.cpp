@@ -107,10 +107,10 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
           s.source == REC_LANE ? kPartHex[ui.project().hears - 1]
               : s.source       ? kFollys
                                : 0,
-          s.source             ? 0
-              : s.channel == 1 ? -1
-              : s.channel == 2 ? 1
-                               : 0},
+          s.source                         ? 0
+              : ui.project().lineSide == 1 ? -1
+              : ui.project().lineSide == 2 ? 1
+                                           : 0},
          dt);
     if (!s.need && (s.autoCapture || s.stop)) threshold(cv, toLevel((float)s.thresholdDb));
     const Shelf& on = *h.shelf;
@@ -132,9 +132,9 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
         : f.moves.running && run < 130                            ? Blinks
         : r.state == REC_DONE && run % 1650 > 900 && h.place >= 0 ? Looks
                                                                   : Rests;
-    if (pose != Turns) gasTap(cv, (float)s.gain * (1.0f / 15.0f));
+    if (pose != Turns) gasTap(cv, (float)ui.project().lineGain * (1.0f / 15.0f));
     if (cast) baker(cv, *cast, pose);
-    if (pose == Turns) gasTap(cv, (float)s.gain * (1.0f / 15.0f));
+    if (pose == Turns) gasTap(cv, (float)ui.project().lineGain * (1.0f / 15.0f));
     int8_t to[3];
     bool taken;
     const bool three = s.three && (s.need || r.bars) && ui.recLands(to, taken);

@@ -7133,7 +7133,7 @@ static void testRecord() {
     ok(r.sv.recAsked.source == 1 && r.val(0) == "FOLLY", "HEARS reaches the recorder: what Folly plays");
     r.turn(0, -200);
     r.turn(1, 4);
-    ok(r.sv.recAsked.gain == 4 && r.val(1) == "+6.0 dB", "GAIN in 1.5 dB steps");
+    ok(r.ui->project().lineGain == 4 && r.val(1) == "+6.0 dB", "GAIN in 1.5 dB steps");
     ok(r.ui->recSettings().autoCapture == 1 && r.val(3) == "-30 dB",
        "THRESHOLD starts at a level, so a take begins with its sound");
     r.turn(3, -6);

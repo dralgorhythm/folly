@@ -30,7 +30,11 @@ class RecordSession {
 
     // ---- the input
     void refresh() { recorder_.recStatus(rec_); }
-    void listen(bool on) { recorder_.recListen(set_, on); }
+    void listen(bool on) {
+        RecSettings s = set_;
+        if (s.laneOpen) s.monitor = 0;
+        recorder_.recListen(s, on);
+    }
     void open() {
         listen(true);
         refresh();
