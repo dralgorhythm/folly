@@ -871,18 +871,95 @@ constexpr Part kOpens[] = {
     {"PROJECTS FIRST", 12, play, openOnce, 1000},
     {"THEN A SAVE", 30, play, [](Panel& p, int n) { saveInto(p, n, 0); }, 1000},
 };
+// What 1.1 adds, over songs that are full without it. The two LIVE lanes are the last two (LoadScenes.h).
+constexpr int kLiveLane = app::kSounds - 2, kWhenKnob = 1, kBarsKnob = 7, kVaryKnob = 7;
+void movedSong(Panel& p) {
+    song(p, "LAYAWAY");
+    constexpr int8_t kMoves[] = {0, 3, -2, 7, -7, 4};
+    p.pj.rowLen = 0;
+    for (const int8_t m : kMoves) {
+        p.pj.row[p.pj.rowLen] = app::RowSlot{(uint8_t)(p.pj.rowLen % 2), 1, m, 0};
+        ++p.pj.rowLen;
+    }
+    p.pj.rowLoop = true;
+    playBack(p);
+}
+void varyOpen(Panel& p) {
+    song(p, "LAYAWAY");
+    laneTap(p.ui, 6);
+    page(p, app::Key::PartK);
+    p.ui.keyDown(app::Key::Spare);
+}
+constexpr int kVarySecs = 20, kVaryMs = 100;
+void vary(Panel& p, int n) {
+    if (n == kVarySecs * 1000 / kVaryMs - 5) p.ui.keyUp(app::Key::Spare);
+    else if (n < kVarySecs * 1000 / kVaryMs - 5) sweep(p, kVaryKnob, n);
+}
+void choked(Panel& p) {
+    song(p, "KITE SEASON");
+    for (int l = 0; l < cap::kLanes; ++l) app::chokeOf(p.pj.sounds[l]) = (int16_t)(1 + l % 2);
+    app::refreshIdle(p.pj);
+}
+// each of its four counters fed by a lane of its own
+void fourCounters(Panel& p) {
+    live(p, "LEMON SODA");
+    for (app::Ground& g : p.pj.grounds)
+        for (int c = 1; c < 4; ++c) app::intoWorld(g.lanes[c], cap::kWorldSlots - 1, c, app::COMB_BOTH);
+}
+void waveOn(Panel& p, int lanes) {
+    song(p, "VENDING MACHINE");
+    for (app::Sound& s : p.pj.sounds) s.slots = {};
+    for (int l = 0; l < lanes; ++l) put(p.pj.sounds[l].slots.rec[0], core::unit::LaneShortwave, 0);
+}
+void hearFirstLane(Panel& p) {
+    live(p, "LEMON SODA");
+    p.pj.hears = 1;
+    p.pj.sounds[kLiveLane].params[engines::live::WHEN] = engines::live::HIT1;
+}
+void livePage(Panel& p) {
+    hearFirstLane(p);
+    laneTap(p.ui, kLiveLane);
+    page(p, app::Key::Flt1);
+}
+void recPage(Panel& p) {
+    hearFirstLane(p);
+    tap(p.ui, app::Key::Lane);
+    shiftTap(p.ui, app::Key::Rec);
+    p.ui.turn(kBarsKnob, -8);
+    p.ui.turn(kBarsKnob, 2);
+}
+void allKnobs(Panel& p, int n) { p.ui.turn(4 + (n / kSweep) % 4, (n / kSweep) % 8 < 4 ? 1 : -1); }
+void recKnobs(Panel& p, int n) { p.ui.turn(3, (n / 20) % 2 ? -1 : 1); }   // THRESHOLD
+constexpr Part kNewest[] = {
+    {"LAYAWAY", kSongSecs, [](Panel& p) { song(p, "LAYAWAY"); }, fillHalf, 1000},
+    {"RUSH HOUR", kSongSecs, [](Panel& p) { song(p, "RUSH HOUR"); }, fillHalf, 1000},
+    {"SUNDAY RADIO", kSongSecs, [](Panel& p) { song(p, "SUNDAY RADIO"); }, fillHalf, 1000},
+    {"LEMON SODA, LIVE", kSongSecs, [](Panel& p) { live(p, "LEMON SODA"); }, fillHalf, 1000},
+    {"LEMON SODA, LIVE, FOUR COUNTERS", kSongSecs, fourCounters, fillHalf, 1000},
+    {"LIVE'S PAGE", 15, livePage},
+    {"LIVE'S PAGE, KNOBS", 20, play, allKnobs, 30},
+    {"REC, 2 BARS", 15, recPage},
+    {"REC, KNOB", 15, play, recKnobs, 50},
+    {"MOVE, A SONG", 40, movedSong},
+    {"VARY", kVarySecs, varyOpen, vary, kVaryMs},
+    {"CHOKE, TWO GROUPS", 15, choked},
+    {"NO SLOTS", 12, [](Panel& p) { waveOn(p, 0); }},
+    {"SHORTWAVE", 12, [](Panel& p) { waveOn(p, 1); }},
+    {"SHORTWAVE, 3 LANES", 12, [](Panel& p) { waveOn(p, 3); }},
+};
 struct List {
     const Part* part;
     int n;
 };
 #define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
 // by PartTour::Kind
-constexpr List kLists[] = {
-    DBOY_PARTS(kSongs),    DBOY_PARTS(kMoves),           DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending),
-    DBOY_PARTS(kMirror),   {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kNewFx),
-    DBOY_PARTS(kNewWorld), DBOY_PARTS(kNewEngine),       DBOY_PARTS(kKeys),   DBOY_PARTS(kFills),
-    DBOY_PARTS(kWorlds),   DBOY_PARTS(kSampleLists),     DBOY_PARTS(kCables), DBOY_PARTS(kUnplugged),
-    DBOY_PARTS(kNewKnobs), DBOY_PARTS(kSaves),           DBOY_PARTS(kOpens),  DBOY_PARTS(kLive)};
+constexpr List kLists[] = {DBOY_PARTS(kSongs),     DBOY_PARTS(kMoves),       DBOY_PARTS(kAtOnce),
+                           DBOY_PARTS(kVending),   DBOY_PARTS(kMirror),      {kSlotList.part, kSlotParts},
+                           DBOY_PARTS(kTwelve),    DBOY_PARTS(kNewFx),       DBOY_PARTS(kNewWorld),
+                           DBOY_PARTS(kNewEngine), DBOY_PARTS(kKeys),        DBOY_PARTS(kFills),
+                           DBOY_PARTS(kWorlds),    DBOY_PARTS(kSampleLists), DBOY_PARTS(kCables),
+                           DBOY_PARTS(kUnplugged), DBOY_PARTS(kNewKnobs),    DBOY_PARTS(kSaves),
+                           DBOY_PARTS(kOpens),     DBOY_PARTS(kLive),        DBOY_PARTS(kNewest)};
 
 }   // namespace
 
