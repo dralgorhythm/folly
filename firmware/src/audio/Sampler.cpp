@@ -328,6 +328,11 @@ void Sampler::cut(int cutLane) {
         if (v && v->stage != 4 && v->h.cutLane == cutLane) fade(*v, 0.004f);
 }
 
+DBOY_COLD void Sampler::choke(int group) {
+    for (Voice* v : v_)
+        if (v && v->stage != 4 && v->h.choke == group) fade(*v, 0.006f);
+}
+
 void Sampler::stopAll() {
     for (Voice* v : v_)
         if (v) fade(*v, 0.006f);
@@ -363,9 +368,7 @@ void Sampler::trim(int most, float seconds) {
 DBOY_COLD int32_t Sampler::start(const SampleHit& h, int maxVoices, int offset) {
     if (maxVoices < 1) maxVoices = 1;
     if (maxVoices > kVoices) maxVoices = kVoices;
-    if (h.choke > 0)
-        for (Voice* v : v_)
-            if (v && v->stage != 4 && v->h.choke == h.choke) fade(*v, 0.006f);
+    if (h.choke > 0) choke(h.choke);
     if (h.cutLane > 0)   // the slice before it ends where this one starts; one starting at the same moment is a chord
         for (Voice* v : v_)
             if (v && v->stage != 4 && v->h.cutLane == h.cutLane && v->startIn < offset && v->cutIn < 0) {
