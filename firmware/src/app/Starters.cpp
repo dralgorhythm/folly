@@ -108,6 +108,7 @@ void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
         st.vel = c == 'X' ? 124 : c == 'o' ? 56 : 100;
         st.gate = d.gate;
         st.prob = d.prob;
+        if (c == 'w') st.cond = condAofB(1, 2);
         if (c == 'y') st.cond = condAofB(2, 2);
         if (c == 'z') st.cond = condAofB(4, 4);
         if (c >= '2' && c <= '4') st.energy = packEnergy(energyLo(st), energyHi(st), c - '0');

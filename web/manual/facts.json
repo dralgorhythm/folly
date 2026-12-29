@@ -384,7 +384,8 @@
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Ferry Reel", "line": "Nobody taught them the ending.", "plain": "Fiddle, flute and reed take turns. 108 BPM, B dorian."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Depot Cat", "line": "It knows every stop and pays for none.", "plain": "Switchyard swaps the beats of kick, snare and hat. 122 BPM."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Wrong Stop", "line": "You slept past yours. So did the driver.", "plain": "Switchyard never comes home. 98 BPM, E harmonic minor."},
-  {"suit": "Starter", "slot": "", "bars": 0, "name": "Market Day", "line": "Everybody came, and nobody brought a watch.", "plain": "Fireflies, Sandpile, Tombola and Aftershock at once. 104 BPM."}
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Market Day", "line": "Everybody came, and nobody brought a watch.", "plain": "Fireflies, Sandpile, Tombola and Aftershock at once. 104 BPM."},
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Layaway", "line": "Yours again, if you keep paying.", "plain": "PAWNSHOP buys lane 6 and lends it back. 92 BPM, G minor."}
 ],
 "errors": {
   "StopShutsLive": "■ AGAIN SHUTS LIVE",
@@ -505,7 +506,7 @@
   "lane effects": 3,
   "running effects": 12,
   "song slots": 30,
-  "starters": 35,
+  "starters": 36,
   "hand": 10,
   "own cards": 8,
   "card moves": 6,
