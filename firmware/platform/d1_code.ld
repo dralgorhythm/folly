@@ -20,3 +20,6 @@
     */src/fx/lane/BadLine.cpp.*(.text .text.*)
     */src/fx/lane/Shortwave.cpp.*(.text .text.*)
     */src/fx/lane/LaneStrip.cpp.*(.text .text.*)
+    */src/fx/lane/Lamp.cpp.*(.text .text.*)
+    */src/fx/lane/Phaser.cpp.*(.text .text.*)
+    */src/fx/lane/Resonator.cpp.*(.text .text.*)
