@@ -9072,6 +9072,26 @@ static void testMidiExport() {
         ok(!f2.bad && f2.lastTick == 3 * 16 * kMidiPpq / 4,
            "a Ground that ends in rests is its whole length: " + std::to_string(f2.lastTick));
 
+        // an export works in the slicer's room (app/Workroom.h), so a search it falls into begins again
+        const uint32_t rate = 44100, frames = 2 * rate;
+        std::vector<int16_t> beat(frames);
+        for (uint32_t i = 0; i < frames; ++i)
+            beat[i] = (int16_t)(20000.0f * expf(-(float)(i % 11025) / 1500.0f) * sinf((float)i * 0.09f));
+        SliceMap whole{}, parts{};
+        const int want = detectSlices(beat.data(), frames, rate, 64, 0, whole);
+        int more = 0, calls = 0;
+        for (; !more && calls < 100; ++calls) {
+            more = detectSlices(beat.data(), frames, rate, 64, 0, parts, frames / 8);
+            if (calls != 4) continue;
+            *work = *q;
+            MemSink e3;
+            writeSongMidi(*work, 0, lib, e3);
+        }
+        if (!more) more = detectSlices(beat.data(), frames, rate, 64, 0, parts);
+        ok(want == 8 && more == want && !memcmp(&whole, &parts, sizeof whole),
+           "a MIDI export in the middle of a search for slices changes nothing: " + std::to_string(more) + " of " +
+               std::to_string(want));
+
         makeNewProject(*q);
         q->bpm = 120;
         q->swing = 0;

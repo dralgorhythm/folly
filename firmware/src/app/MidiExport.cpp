@@ -8,6 +8,7 @@
 
 #include "app/MidiMap.h"
 #include "app/Sequencer.h"
+#include "app/Slicer.h"
 #include "app/Workroom.h"
 
 namespace app {
@@ -56,7 +57,7 @@ struct Event {
     uint8_t lane, status, note, vel;
 };
 constexpr int kEvents = 2 * kMidiMostNotes;
-static_assert(sizeof(Event) * kEvents <= kWorkroom);
+static_assert(sizeof(Event) * kEvents <= kWorkroom && sizeof(Sequencer) <= kSideroom);
 Event* gEvents = nullptr;
 void* gSequencer = nullptr;
 void* gTransport = nullptr;
@@ -216,7 +217,7 @@ void midiExportInit() {
     if (gEvents) return;
     gEvents = reinterpret_cast<Event*>(workroom());
     gMap = new TempoMap;
-    gSequencer = ::operator new(sizeof(Sequencer));
+    gSequencer = sideroom();
     gTransport = ::operator new(sizeof(Transport));
     gCollector = ::operator new(sizeof(Collector));
 }
@@ -224,6 +225,7 @@ void midiExportInit() {
 bool writeSongMidi(Project& pj, int song, const SampleLib* lib, ByteSink& out) {
     if (song == kRowSong ? !pj.rowLen : (song < 0 || song >= kGrounds)) return false;
     midiExportInit();
+    stopSearch();   // it would go on in the sequencer's room
     gTooMany = false;
     const TempoMap& map = tempoMap(pj, song);
     Collector& c = *new (gCollector) Collector(pj, map);   // 1.2 KB: not on the stack
