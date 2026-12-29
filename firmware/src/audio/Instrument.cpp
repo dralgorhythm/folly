@@ -2011,10 +2011,17 @@ bool Instrument::slideNote(int p, Note& n) {
     return true;
 }
 
-// Notes within `within` of each other are a chord; a strum's share a tick.
+static bool playsStrip(uint16_t engine) {
+    const engines::EngineDesc* const d = engines::find(engine);
+    return d && d->flags & engines::kReadsStrip;
+}
+
+// Notes within `within` of each other are a chord; a strum's share a tick. A drum's are no notes, but a LIVE lane's
+// steps are, whatever it was before.
 void Instrument::tellNote(int p, int midi, uint32_t at, uint32_t within) {
     const int role = sound(p).role;
-    fx_.sound(p, role && followOf(p, role) == Follow::Free ? 0 : midi, at - soundAt_[p] <= within);
+    const bool drum = role && followOf(p, role) == Follow::Free && !playsStrip(type_[p]);
+    fx_.sound(p, drum ? 0 : midi, at - soundAt_[p] <= within);
     soundAt_[p] = at;
 }
 
@@ -2027,11 +2034,6 @@ void Instrument::tellHit(int p, const SampleHit& hit, uint32_t at, uint32_t with
                                                      : 0;
     tellNote(p, note ? (int)((float)note + 12.0f * lean::fastLog2((float)(hit.step * sr_) / (float)it.rate) + 0.5f) : 0,
              at, within);
-}
-
-static bool playsStrip(uint16_t engine) {
-    const engines::EngineDesc* const d = engines::find(engine);
-    return d && d->flags & engines::kReadsStrip;
 }
 
 void Instrument::startLaneNote(const Ev& e) {
