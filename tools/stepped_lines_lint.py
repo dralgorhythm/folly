@@ -34,7 +34,6 @@ ROWS = {
     "gfx/scenes/IceShip.cpp": (1, "our side's ice"),
     "gfx/scenes/LampRoom.cpp": (2, "the boat's sails"),
     "gfx/scenes/Lavender.cpp": (1, "the rows of flowers"),
-    "gfx/scenes/LiveSlice.cpp": (1, "the lamp's cone of light"),
     "gfx/scenes/NextDoor.cpp": (2, "the dancers' limbs, the curtain"),
     "gfx/scenes/RainGarden.cpp": (2, "rings on the puddles"),
     "gfx/scenes/Rooftops.cpp": (2, "the cat's tail"),
