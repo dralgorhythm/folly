@@ -473,7 +473,7 @@ int main() {
 #endif
     audioEngine.setRenderer(&instrument);
     hearing.init(new int16_t[audio::Strip::kOwn], (uint32_t)AUDIO_SAMPLE_RATE);
-    if (engines::find(core::unit::Live)) spreadRoom = new app::SpreadRoom;
+    spreadRoom = new app::SpreadRoom;
     audioEngine.setRecorder(&recorder, &lineIn, &hearing);
     // After the instrument, so the cache is sized from what SDRAM has left.
     if (samples->count > firstCardSample) {

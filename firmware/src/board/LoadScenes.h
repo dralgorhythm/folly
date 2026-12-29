@@ -25,7 +25,6 @@ inline void fullMixFx(app::Project& pj) {
 // no LIVE in this build.
 inline bool makeLiveLanes(app::Project& pj) {
     namespace live = engines::live;
-    if (!engines::find(core::unit::Live)) return false;
     constexpr int kFirst = app::kSounds - 2;
     for (int p = kFirst; p < app::kSounds; ++p) {
         app::setEngine(pj, p, core::unit::Live, engines::paramsOf);

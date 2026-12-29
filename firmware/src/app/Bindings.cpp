@@ -132,8 +132,6 @@ static void showLowCut(const BindCtx&, int v, Cell& c) {
 }
 static void showPrio(const BindCtx&, int v, Cell& c) { c.value.add(kPrio[v]); }
 static void showRecGain(const BindCtx&, int v, Cell& c) { c.value.add("+").fixed(v * 1.5, 1).add(" dB"); }
-static void showRecCapture(const BindCtx&, int v, Cell& c) { c.value.add(v ? "AUTO" : "MANUAL"); }
-static void showRecThreshold(const BindCtx&, int v, Cell& c) { c.value.num(v).add(" dB"); }
 static void showRecChannel(const BindCtx&, int v, Cell& c) { c.value.add(kRecChannels[v]); }
 static void showRecMonitor(const BindCtx&, int v, Cell& c) { c.value.num(v * 100 / 127).ch('%'); }
 const char* energyName(int level) {
@@ -213,10 +211,6 @@ static void dimInBars(const BindCtx& x, int, Cell& c) {
     c.dis = x.rec.need != 0;
     if (c.dis) c.why = Toast::BarsDoIt;
 }
-static void idleThreshold(const BindCtx& x, int v, Cell& c) {
-    c.idle = !x.rec.autoCapture && x.rec.stop == 0;
-    dimInBars(x, v, c);
-}
 static void idleBars(const BindCtx& x, int v, Cell& c) { c.idle = v && !x.rec.need; }   // stopped
 
 // The label names a Ground with its own TEMPO or SWING: "TEMPO G3"
@@ -274,9 +268,6 @@ static constexpr BindDesc kBindDescs[] = {
      nullptr, warnVoices},
     // REC
     {BD::RecGain, "GAIN", REF(U8, x.rec.gain), 0, 15, BF_RELISTEN, 15.0f, 0, 1, nullptr, showRecGain, dimLineIn},
-    {BD::RecCapture, "CAPTURE", REF(Bool, x.rec.autoCapture), 0, 1, 0, 0.0f, 0, 1, nullptr, showRecCapture, dimInBars},
-    {BD::RecThreshold, "THRESHOLD", REF(I8, x.rec.thresholdDb), -60, -6, 0, 54.0f, -60, 1, nullptr, showRecThreshold,
-     idleThreshold},
     {BD::RecChannel, "INPUT", REF(U8, x.rec.channel), 0, 2, 0, 0.0f, 0, 1, nullptr, showRecChannel},
     {BD::RecMonitor, "MONITOR", REF(U8, x.rec.monitor), 0, 127, BF_FINE | BF_RELISTEN, 127.0f, 0, 1, nullptr,
      showRecMonitor, dimLineIn},

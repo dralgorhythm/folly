@@ -66,7 +66,7 @@ static_assert(kTimes == HIT1, "a time each");
 float perSample(int16_t ms, float sr) {
     return lean::fastExp2(dsp::kLog2Of1e3 / ((float)(ms > 1 ? ms : 1) * 0.001f * sr));
 }
-extern const ParamDef kDefs[kParams];
+extern const ParamDef kParamDefs[kParams];
 int16_t asKnob(const int16_t* v, int i);
 
 DBOY_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
@@ -508,7 +508,7 @@ constexpr const char* kWhenNames[] = {"NOW",        "STEP AGO",   "2 STEPS AGO",
                                       "LAST MID",   "LAST HIGH",  nullptr};
 static_assert(sizeof kWhenNames / sizeof kWhenNames[0] == kWhens + 1, "a name each");
 constexpr const char* kOffOn[] = {"OFF", "ON", nullptr};
-const ParamDef kDefs[kParams] = {
+const ParamDef kParamDefs[kParams] = {
     {"PLAYS", 0, 1, 0, Display::List, 0, kPlays},
     {"WHEN", 0, kWhens - 1, 0, Display::List, kLv, kWhenNames},
     {"REVERSE", 0, 1, 0, Display::List, kLv, kOffOn},
@@ -518,7 +518,7 @@ const ParamDef kDefs[kParams] = {
     {"SUSTAIN", 0, 1000, 1000, Display::Permille, kLv | core::kLowFine, nullptr},
     {"RELEASE", 5, 16000, 60, Display::Ms, 0, nullptr},
 };
-int16_t asKnob(const int16_t* v, int i) { return dsp::held(kDefs[i], v[i]); }
+int16_t asKnob(const int16_t* v, int i) { return dsp::held(kParamDefs[i], v[i]); }
 constexpr PageDef kPages[] = {
     {"LIVE", Group::Excite, {PLAYS, WHEN, REVERSE, TUNE, ATTACK, DECAY, SUSTAIN, RELEASE}},
     {"LIVE", Group::Body, {PLAYS, WHEN, REVERSE, TUNE, ATTACK, DECAY, SUSTAIN, RELEASE}},   // one page, both keys
@@ -535,7 +535,7 @@ const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
 const EngineDesc kDesc = {
     core::unit::Live,
     "LIVE",
-    kDefs,
+    kParamDefs,
     kParams,
     kPages,
     (uint8_t)(sizeof kPages / sizeof kPages[0]),
