@@ -1054,7 +1054,7 @@
       ],
       "parts": [
         {"energy": "high", "progression": {"chords": ["VI", "iv", "i", "v"], "rate": 1}, "lanes": {"1": {"hits": "X..x..x...x..x..X..x..x...x..xz.", "when": "-..+......-..!..-..+......-..+-."}, "3": {"hits": "xoxxxoxxxoxxxoxx", "lean": -1, "accent": -20}, "4": {"hits": "X__.x.X_..x.x_x.X__.x.X_..x_x_x.X__.x.X_..x.x_x.X___x___X_x_x_x.", "len": 64, "root": 31, "gate": 100, "notes": [0, 0, 2, 0, 2, 1, -1, 0, 2, 0, 0, 1, 2], "lean": 2}, "6": {"hits": "w..w..w...w.w...w..w..w.w..w....................................", "len": 64, "root": 67, "gate": 70, "notes": [0, 4, 11, 7, 4, 2, 0, 9, 4, 2], "lean": 1}}},
-        {"energy": "mid", "progression": {"chords": ["i", "VI"], "rate": 2}, "lanes": {"1": null, "2": null, "3": {"hits": "x...x...x...x.o.", "when": "-...-...-...-.+.", "lean": -1}, "4": {"hits": "X_______________________________", "root": 31, "notes": [0], "lean": 2}, "6": {"hits": "w..w..w...w.w...w..w..w.w..w....................................", "len": 64, "root": 67, "gate": 70, "notes": [-7, 0, 9, 4, 2, -7, 0, 9, 4, 2], "lean": 1}}}
+        {"energy": "mid", "progression": {"chords": ["i", "VI"], "rate": 2}, "lanes": {"1": null, "2": null, "3": {"hits": "x...x...x...x.o.", "when": "-...-...+...-.+.", "lean": -1}, "4": {"hits": "X_______________________________", "root": 31, "notes": [0], "lean": 2}, "6": {"hits": "w..w..w...w.w...w..w..w.w..w....................................", "len": 64, "root": 67, "gate": 70, "notes": [-7, 0, 9, 4, 2, -7, 0, 9, 4, 2], "lean": 1}, "10": {"hits": "x.o.x.o.x.o.x.o.", "len": 16, "when": "..!...!...!...!."}}}
       ]}}
   ]
 }
