@@ -13,6 +13,7 @@
 #include "ScreenStates.h"
 #include "app/Sequencer.h"
 #include "board/Lcd.h"
+#include "fx/lane/Shortwave.h"
 
 namespace {
 
@@ -468,6 +469,18 @@ const std::vector<View>& budgetViews() {
              r.sv.levelsNow = {loud,        loud,          loud, loud, fmodf((float)(f / 15) * 0.16f, 1.0f),
                                0.5f * loud, 60.0f / 128.0f};
          }},
+        // a word a step, one valve after another
+        {"FX shortwave",
+         [](Rig& r) {
+             r.holds(0, 0, core::unit::LaneShortwave);
+             r.key(Key::ModK);
+         },
+         [](Rig& r, int f) {
+             const float loud = 0.8f * expf(-(float)(f % 15) * 33.0f / 260.0f);
+             for (int k = 0; k < fx::lane::kVoiceBands; ++k)
+                 r.sv.levelsNow[(size_t)k] = (k + f / 15) % 3 ? loud : 0.2f * loud;
+             r.sv.levelsNow[(size_t)fx::lane::kVoiceNotes] = 60.0f / 128.0f;
+         }},
         {"FX comb",
          [](Rig& r) {
              r.holds(0, 0, core::unit::LaneChorus);
@@ -519,6 +532,7 @@ const std::vector<View>& budgetViews() {
         {"WORLD traffic", [](Rig& r) { r.starter("S08", 1, 0); }, nullptr},
         {"WORLD owls", [](Rig& r) { r.starter("S28", 6, 0); }, nullptr},
         {"WORLD switchyard", [](Rig& r) { r.starter("S33", 0, 0); }, nullptr},
+        {"WORLD pawnshop", [](Rig& r) { pawnshopAt(r); }, [](Rig& r, int) { shopHears(r, *r.sv.seq, 4); }},
         {"WORLD owls wait", [](Rig& r) { r.starter("S28", 6, 0); },
          [](Rig& r, int f) {
              if (f % 15 == 0) r.ui->turn(1, f / 15 % 6 < 3 ? 1 : -1);

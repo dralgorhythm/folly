@@ -20,10 +20,7 @@ extern const EffectDesc kDelay, kRoom, kChorus, kCrush, kAmp, kPhaser, kStutter,
 // Append a row, in the order the choosing face lists them.
 static const EffectDesc* const kEffects[] = {
     &kDelay,     &kRoom,    &kChorus, &kCrush, &kAmp,    &kPhaser, &kStutter,
-    &kResonator, &kBadLine, &kIce,    &kLamp,  &kCrease, &kSinger,
-#if DBOY_SHORTWAVE   // off: docs/board_checks/shortwave.md
-    &kShortwave,
-#endif
+    &kResonator, &kBadLine, &kIce,    &kLamp,  &kCrease, &kSinger, &kShortwave,
 };
 int count() { return (int)(sizeof(kEffects) / sizeof(kEffects[0])); }
 const EffectDesc* at(int i) { return kEffects[i]; }

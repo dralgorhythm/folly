@@ -49,6 +49,7 @@
 #include "gfx/scenes/Scene.h"
 #include "views/WorldView.h"
 #include "worlds/Owls.h"
+#include "worlds/Pawnshop.h"
 #include "worlds/Registry.h"
 #include "app/Toasts.h"
 #include "app/Deck.h"
@@ -389,6 +390,46 @@ inline void owlsAt(Rig& r, int preset) {
     r.ui->layerUp(kFirstOwl);
     r.key(Key::Osc1);
 }
+// PAWNSHOP on lane 3, which it hears; shopHears() tells it what came in there (no engine sounds in a Rig)
+inline constexpr int kShopLane = 2;
+inline void pawnshopAt(Rig& r) {
+    makeDemo(*r.pj);
+    WorldSetup& w = r.pj->grounds[0].worlds[0];
+    w = WorldSetup{};
+    w.type = core::unit::Pawnshop;
+    w.hear = kShopLane;
+    w.quantize = 0;
+    memcpy(w.knobs, worlds::pawnshop::kPreset[worlds::pawnshop::kLoanShark].knobs, sizeof w.knobs);
+    r.pj->sounds[kShopLane].engine = core::unit::Live;
+    intoWorld(r.lane(kShopLane), 0, worlds::pawnshop::kAll);
+    r.ui->layerDown(kShopLane);
+    r.ui->layerUp(kShopLane);
+    r.key(Key::Osc1);
+}
+// two bars played, then `quiet` ones, over and over: call it once a picture or oftener
+inline void shopHears(Rig& r, Sequencer& seq, int quiet) {
+    constexpr char kPlayed[] = "L..M..H.L.M...H.";   // LOW, MIDDLE and TOP
+    static int last = -1, name = 0;
+    const int step = r.tp.gstep;
+    if (step < 0 || step == last) return;
+    if (step < last) name = 0;
+    last = step;
+    seq.listening(1u << kShopLane, 1);
+    const char c = kPlayed[step % 16];
+    if (step / 16 % (2 + quiet) < 2 && c != '.')
+        seq.found((double)seq.sampleClock(), 60 + step * 13 % 60, 1 + name++ % worlds::kNamesAlive,
+                  c == 'L'       ? worlds::pawnshop::kLow
+                      : c == 'M' ? worlds::pawnshop::kMiddle
+                                 : worlds::pawnshop::kHigh);
+}
+inline void pawnshopPlays(Rig& r, int bars) {
+    pawnshopAt(r);
+    r.play(0);
+    while (r.tp.gstep < bars * 16 + 5) {
+        r.play(1);
+        shopHears(r, *r.seq, 14);
+    }
+}
 // as STEPS' PHRASE knob leaves it, kept in the project
 inline void phraseLane(Rig& r, uint16_t id) {
     for (int i = 0; i < factoryPhraseCount(); ++i) {
@@ -690,6 +731,8 @@ inline const ScreenStateList& screenStates() {
         {"fx_crease", [](Rig& r) { r.holds(0, 0, core::unit::LaneCrease); r.sv.levelNow = 0.35f; r.key(Key::ModK); }},
         // the four, the vowel, the lane's own voice, a C
         {"fx_singer", [](Rig& r) { r.holds(0, 0, core::unit::LaneSinger); r.sv.levelsNow = {0.3f, 0.3f, 0.3f, 0.3f, 0.6f, 0.2f, 60.0f / 128.0f}; r.key(Key::ModK); }},
+        // an A, on C major
+        {"fx_shortwave", [](Rig& r) { r.holds(0, 0, core::unit::LaneShortwave); r.sv.levelsNow = {0.2f, 0.9f, 0.7f, 0.3f, 0.4f, 0.6f, 0.5f, 0.2f, 0.1f, 0.1f, 0.05f, 0.7f, 0.1f, 60.0f / 128.0f, 64.0f / 128.0f, 67.0f / 128.0f}; r.key(Key::ModK); }},
         {"fx_comb", [](Rig& r) { r.holds(0, 0, core::unit::LaneChorus); r.pj->sounds[0].slots.rec[0].v[fx::lane::MODEL] = 2; r.key(Key::ModK); }},
         {"fx_choosing", [](Rig& r) { r.key(Key::ModK); r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.sv.now += 1000; r.ui->tick(); }},
         {"fx_preset", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.key(Key::ModK); r.key(Key::Spare); r.ui->turn(2, 1); }},
@@ -1133,6 +1176,14 @@ inline const ScreenStateList& screenStates() {
         {"world_owls_asleep", [](Rig& r) { owlsAt(r, worlds::owls::kFirstAnswer); r.pj->grounds[0].worlds[0].knobs[worlds::owls::kAwake] = 0; r.ui->layerDown(7); r.ui->layerUp(7); r.play(5 * 375); }},
         // CYCLE ends before their turn
         {"world_owls_cut", [](Rig& r) { owlsAt(r, worlds::owls::kFirstAnswer); r.pj->grounds[0].worlds[0].knobs[worlds::owls::kTurn] = 127; r.pj->grounds[0].worlds[0].cycle = 1; r.play(5 * 375); }},
+        // two bars in, the counter full; after quiet ones each thing owes more
+        {"world_pawnshop", [](Rig& r) { pawnshopPlays(r, 2); }},
+        {"world_pawnshop_owed", [](Rig& r) { pawnshopPlays(r, 5); }},
+        {"world_pawnshop_empty",
+         [](Rig& r) {
+             pawnshopAt(r);
+             r.pj->sounds[kShopLane].engine = core::unit::Sampler;   // it needs a LIVE one, and says so
+         }},
         {"world_choose", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); r.key(Key::Spare); }},
         {"world_choose_new", [](Rig& r) { r.key(Key::Osc1); for (int i = 0; i < 7; ++i) r.ui->turn(0, 1); r.rests(); r.ui->turn(1, 1); r.rests(); }},
         {"world_choose_hears", [](Rig& r) { r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Osc1); r.ui->turn(0, 1); r.ui->turn(0, 1); r.rests(); }},
