@@ -18,6 +18,7 @@ constexpr float kLeastDb = -60.0f, kTooLoudDb = -1.5f;
 struct State {
     uint32_t was = 0, loudAt = 0;
     bool loud = false;
+    float three = 0.0f;   // how far the three cloths are laid
 } gState;
 
 float toLevel(float db) { return scenes::unit(1.0f - db / kLeastDb); }
@@ -61,7 +62,18 @@ void keysOf(Text& t, const Ui& ui, const UiFrameState& f) {
     const RecStatus& r = ui.recording();
     const RecSettings& s = ui.recSettings();
     if (r.state == REC_DONE && r.bars) {
-        t.add(GLYPH_OK " PUTS IT IN PLACE OF LANE ").num(ui.curLaneIndex() + 1).add(", " GLYPH_RING " DROPS IT");
+        int8_t to[3];
+        bool taken;
+        t.add(GLYPH_OK);
+        if (s.three && ui.recLands(to, taken))
+            t.add(taken ? " PUTS IT IN PLACE OF LANES " : " PUTS IT ON LANES ")
+                .num(to[0] + 1)
+                .add(", ")
+                .num(to[1] + 1)
+                .add(" AND ")
+                .num(to[2] + 1);
+        else t.add(" PUTS IT IN PLACE OF LANE ").num(ui.curLaneIndex() + 1);
+        t.add(", " GLYPH_RING " DROPS IT");
         if (r.took > r.bars) t.add(", " GLYPH_LEFT GLYPH_RIGHT " OTHER BARS");
     } else if (r.state == REC_DONE)
         t.add(GLYPH_OK " KEEPS IT ON THIS LANE, " GLYPH_RING " DROPS IT, " GLYPH_REC " GOES AGAIN");
@@ -118,7 +130,13 @@ void drawOven(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     if (pose != Turns) gasTap(cv, (float)s.gain * (1.0f / 15.0f));
     if (cast) baker(cv, *cast, pose);
     if (pose == Turns) gasTap(cv, (float)s.gain * (1.0f / 15.0f));
-    cloth(cv, lane, nullptr, 0.0f);
+    int8_t to[3];
+    bool taken;
+    const bool three = s.three && (s.need || r.bars) && ui.recLands(to, taken);
+    st.three = three ? fminf(st.three + dt * (1.0f / 500.0f), 1.0f) : 0.0f;
+    uint32_t each[3] = {};
+    for (int b = 0; three && b < 3; ++b) each[b] = kPartHex[to[b]];
+    cloth(cv, lane, each, st.three);
     if (cast) {
         bread(cv, *cast, *h.bench, h.stepMs, -1, 0.0f);
         hands(cv, *cast, pose);

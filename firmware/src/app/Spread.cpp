@@ -2,20 +2,17 @@
 
 #include <string.h>
 
-#include "audio/Marks.h"
-#include "audio/Strip.h"
-
 namespace app {
 
 // a stored lock of a sampler counts its lane pages, not Page
 static const uint8_t kSliceLock = (uint8_t)(lanePageIndex(PG_SLC) * kParamsPerPage + SLC_SLICE);
 static constexpr int kPiece = 32;   // frames: as Marks hears a block
 
-void Spread::listen(const int16_t* x, uint32_t frames, uint32_t rate, int16_t* scratch) {
+void Spread::listen(const int16_t* x, uint32_t frames, uint32_t rate, SpreadRoom& room) {
     n = 0;
-    audio::Strip strip;
-    audio::Marks marks;
-    strip.init(scratch, rate);
+    audio::Strip& strip = room.strip = audio::Strip();
+    audio::Marks& marks = room.marks = audio::Marks();
+    strip.init(room.own, rate);
     marks.init((float)rate);
     BarNow now;
     now.playing = true;   // stopped, it would go back over silence
@@ -69,7 +66,7 @@ bool Spread::choose(const Project& pj, int inHand, uint32_t keep) {
     return lanes && found == lanes;
 }
 
-bool Spread::write(Project& pj, SliceMap& m, uint32_t frames, int bars, int swing) const {
+bool Spread::fits(const Project& pj) const {
     uint32_t mine = 0;
     for (int k = 0; k < lanes; ++k) mine |= 1u << lane[k];
     for (const Ground& g : pj.grounds) {
@@ -77,6 +74,11 @@ bool Spread::write(Project& pj, SliceMap& m, uint32_t frames, int bars, int swin
         for (int i = 0; i < g.nLocks; ++i) others += !(mine >> (g.locks[i].pos / kMaxSteps) & 1);
         if (others + n > cap::kGroundLocks) return false;
     }
+    return true;
+}
+
+bool Spread::write(Project& pj, SliceMap& m, uint32_t frames, int bars, int swing) const {
+    if (!fits(pj)) return false;
     const int steps = bars * cap::kStepsPerBar;
     const float len = (float)frames / (float)steps, late = (float)swing * 0.01f;
     struct Hit {
@@ -93,8 +95,8 @@ bool Spread::write(Project& pj, SliceMap& m, uint32_t frames, int bars, int swin
         const bool odd = in >= first;
         const float width = odd ? len * (1.0f - late) : first;
         const int tick = (int)((odd ? in - first : in) / width * (float)cap::kTicksPerStep);
-        const float start = 2.0f * len * (float)pair + (odd ? first : 0.0f) +
-            (float)tick * width / (float)cap::kTicksPerStep;
+        const float start =
+            2.0f * len * (float)pair + (odd ? first : 0.0f) + (float)tick * width / (float)cap::kTicksPerStep;
         const int at = (2 * pair + odd) * cap::kTicksPerStep + tick,
                   step = (at + cap::kTicksPerStep / 2) / cap::kTicksPerStep;
         const Hit h{(uint32_t)(start + 0.5f), sound[i].kind, (uint8_t)(step % steps),

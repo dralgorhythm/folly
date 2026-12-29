@@ -24,6 +24,7 @@
 #include "app/ProjectFile.h"
 #include "app/Roles.h"
 #include "app/SampleLib.h"
+#include "app/Spread.h"
 #include "app/MidiExport.h"
 #include "audio/Hearing.h"
 #include "audio/Recorder.h"
@@ -435,6 +436,7 @@ struct WebServices : HostServices {
         o.took = (uint8_t)recorder.kept().bars;
         o.from = (uint8_t)recorder.windowFrom();
     }
+    SpreadRoom* recSpread() override { return &spreadRoom; }
     int recKeep() override;
     int recSaveError() override { return 0; }
     void recDiscard() override {
@@ -492,6 +494,7 @@ struct WebServices : HostServices {
     bool recHears = false, played = false;   // REC heard the line once; the instrument has the strip
     float monitorPeak[2] = {};
     audio::LineIn lineIn;
+    SpreadRoom spreadRoom;
     audio::Hearing hearing;
     int16_t stripOwn[audio::Strip::kOwn];
     std::vector<int16_t> stripRoom;

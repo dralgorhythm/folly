@@ -80,8 +80,9 @@ struct Rig {
     std::unique_ptr<Project> pj{new Project};
     std::unique_ptr<Transport> tp{new Transport};
     std::unique_ptr<SampleLib> lib{new SampleLib};
-    std::vector<int16_t> store = std::vector<int16_t>(kFactoryFrames), scratch = std::vector<int16_t>(audio::Strip::kOwn);
+    std::vector<int16_t> store = std::vector<int16_t>(kFactoryFrames);
     std::unique_ptr<audio::Instrument> in{new audio::Instrument};
+    std::unique_ptr<SpreadRoom> room{new SpreadRoom};
     int sample = 0;
     explicit Rig(const Beat& b) {
         buildFactorySamples(*lib, store.data(), store.size());
@@ -122,7 +123,7 @@ void asItWas(int swing) {
     const Beat b = beat(swing);
     Rig r(b);
     Spread s;
-    s.listen(b.take.data(), (uint32_t)b.take.size(), kRate, r.scratch.data());
+    s.listen(b.take.data(), (uint32_t)b.take.size(), kRate, *r.room);
     ok(s.n == (int)b.hits.size() && s.lanes == 3, name + std::to_string(s.n) + " sounds, " + std::to_string(s.lanes));
     auto want = b.hits;
     std::sort(want.begin(), want.end());
@@ -154,15 +155,16 @@ void asItWas(int swing) {
         worst = std::min(worst, xy / sqrt(xx * yy));
         low = std::min(low, xy / xx), high = std::max(high, xy / xx);
     }
-    ok(worst > 0.8 && high < 1.25 * low, name + "the lanes play the take: at worst " + std::to_string(worst) +
-           ", gains " + std::to_string(low) + " to " + std::to_string(high));
+    ok(worst > 0.8 && high < 1.25 * low,
+       name + "the lanes play the take: at worst " + std::to_string(worst) + ", gains " + std::to_string(low) + " to " +
+           std::to_string(high));
 }
 
 void lanes() {
     const Beat b = beat(0);
     Rig r(b);
     Spread s;
-    s.listen(b.take.data(), (uint32_t)b.take.size(), kRate, r.scratch.data());
+    s.listen(b.take.data(), (uint32_t)b.take.size(), kRate, *r.room);
     const auto busy = [&](int l) { setStepOn(stepAt(r.pj->grounds[2], l, 3), true); };
     for (int l = 0; l < cap::kLanes; ++l)
         if (l != 1 && l != 6) busy(l);
@@ -191,18 +193,18 @@ void few() {
     b.play();
     Rig r(b);
     Spread s;
-    s.listen(b.take.data(), (uint32_t)b.take.size(), kRate, r.scratch.data());
+    s.listen(b.take.data(), (uint32_t)b.take.size(), kRate, *r.room);
     ok(s.n == 4 && s.lanes == 1, "one kind of sound, one lane: " + std::to_string(s.lanes));
     b.hits.clear();
     b.play();
-    s.listen(b.take.data(), (uint32_t)b.take.size(), kRate, r.scratch.data());
+    s.listen(b.take.data(), (uint32_t)b.take.size(), kRate, *r.room);
     ok(s.n == 0 && !s.choose(*r.pj, 0, 0), "silence makes none");
     // more than a map has cuts for: the loudest stay
     b.bars = 4;
     b.bpm = 100;
     for (int i = 0; i < 64; ++i) b.hits.push_back({(double)i, i % 4 ? 2 : 0});
     b.play();
-    s.listen(b.take.data(), (uint32_t)b.take.size(), kRate, r.scratch.data());
+    s.listen(b.take.data(), (uint32_t)b.take.size(), kRate, *r.room);
     int low = 0;
     for (int i = 0; i < s.n; ++i) low += s.sound[i].kind == 0;
     ok(s.n == kSlices - 1 && low == 16, "of 64 the loudest stay: " + std::to_string(s.n) + ", " + std::to_string(low));

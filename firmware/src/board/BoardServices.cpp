@@ -4,6 +4,7 @@
 #include <math.h>
 
 #include "app/SlotKitSamples.h"
+#include "app/Spread.h"
 #include "app/FactoryPhrases.h"
 #include "app/PresetFile.h"
 #include "app/Toasts.h"
@@ -262,6 +263,7 @@ class BoardServices : public app::Services {
         o.took = (uint8_t)recorder.kept().bars;
         o.from = (uint8_t)recorder.windowFrom();
     }
+    app::SpreadRoom* recSpread() override { return spreadRoom; }
     int recKeep() override {
         if (recorder.state() != audio::Recorder::Done) return -1;
         size_t room = 0;

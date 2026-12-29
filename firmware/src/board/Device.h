@@ -22,11 +22,16 @@
 // SampleFeed, Diag and SessionRunner only: the app and the drivers are handed what they use.
 namespace device {
 
+namespace app {
+struct SpreadRoom;
+}
+
 extern Dac dac;
 extern audio::Instrument instrument;
 extern app::Transport transport;
 extern audio::LineIn lineIn;
 extern audio::Hearing hearing;
+extern app::SpreadRoom* spreadRoom;   // null without LIVE
 extern audio::Recorder recorder;
 extern board::Lcd lcd;
 extern app::Project* project;
