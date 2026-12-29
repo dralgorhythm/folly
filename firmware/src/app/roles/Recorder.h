@@ -6,6 +6,7 @@
 #include "app/Toast.h"
 
 namespace app {
+struct SpreadRoom;
 
 // The REC screen's settings and the recording's state (audio/Recorder.h records).
 struct RecSettings {
@@ -17,6 +18,7 @@ struct RecSettings {
     uint8_t stop = 0;
     int8_t thresholdDb = -30;
     uint8_t bars = 2;
+    uint8_t three = 0;   // MAKES. 1: the low, middle and high sounds of a take in bars go to a lane each
     uint32_t need = 0;   // frames those bars take at the song's tempo; 0: BARS is FREE or the song is stopped
 };
 constexpr int kRecStopChoices = 5;
@@ -55,6 +57,8 @@ class Recorder {
     // the take becomes a sample, on the card if there is one: its number, or -1
     virtual int recKeep() { return -1; }
     virtual void recDiscard() {}
+    // where a kept take is told apart (app/Spread.h). Null: it makes one lane
+    virtual SpreadRoom* recSpread() { return nullptr; }
     // the last kept take: 0 on the card, -1 no card, else a card error
     virtual int recSaveError() { return 0; }
 };

@@ -12,6 +12,7 @@
 
 #include "HostServices.h"
 #include "app/Slicer.h"
+#include "app/Spread.h"
 #include "app/Ui.h"
 #include "audio/Instrument.h"
 #include "audio/KeepLast.h"
@@ -96,6 +97,8 @@ struct Services : HostServices {
         o.took = (uint8_t)recorder.kept().bars;
         o.from = (uint8_t)recorder.windowFrom();
     }
+    std::unique_ptr<SpreadRoom> spreadRoom{new SpreadRoom};
+    SpreadRoom* recSpread() override { return spreadRoom.get(); }
     int recKeep() override {
         if (recorder.state() != audio::Recorder::Done) return -1;
         recorder.fromTheTop(room.data());

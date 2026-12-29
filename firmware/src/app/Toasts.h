@@ -93,6 +93,7 @@
     X(LaneMuted, "LANE # MUTED") \
     X(LiveShut, "LIVE SHUT UNTIL PLAY") \
     X(LiveHasNoSteps, "ON REC, TAKE FOLLY") \
+    X(OnLanes, "TAKE ON # LANES") \
     X(LanesMuted, "# LANES MUTED") \
     X(LaneOn, "LANE # ON") \
     X(LaneStaysMuted, "LANE # STAYS MUTED") \

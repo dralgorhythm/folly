@@ -18,6 +18,10 @@
 #include "gfx/Backdrop.h"
 #include "gfx/Canvas.h"
 
+namespace app {
+struct SpreadRoom;
+}
+
 // The one of each thing the instrument is made of, made by main.cpp (MadeLate.cpp the two largest). For BoardServices,
 // SampleFeed, Diag and SessionRunner only: the app and the drivers are handed what they use.
 namespace device {
@@ -27,6 +31,7 @@ extern audio::Instrument instrument;
 extern app::Transport transport;
 extern audio::LineIn lineIn;
 extern audio::Hearing hearing;
+extern app::SpreadRoom* spreadRoom;   // null without LIVE
 extern audio::Recorder recorder;
 extern board::Lcd lcd;
 extern app::Project* project;

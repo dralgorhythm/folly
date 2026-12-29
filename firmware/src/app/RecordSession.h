@@ -54,6 +54,7 @@ class RecordSession {
         refresh();   // the song is not kept while a take is open (Ui::keepWork)
         return true;
     }
+    SpreadRoom* spreadRoom() { return recorder_.recSpread(); }
     // None: it was saved.
     ToastMsg saveNote();
 

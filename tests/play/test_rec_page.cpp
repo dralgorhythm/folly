@@ -97,9 +97,10 @@ int main() {
     // each knob, with nothing in the input
     p.key(Key::Clear);
     p.ui->turn(7, 4), p.ui->turn(7, -4);   // BARS on FREE, or the sound starts nothing and stops nothing
-    static const char* const kNames[] = {"HEARS", "GAIN",    "CAPTURE",   "THRESHOLD",
+    static const char* const kNames[] = {"HEARS", "GAIN",    "MAKES",     "THRESHOLD",
                                          "INPUT", "MONITOR", "AUTO STOP", "BARS"};
     for (int i = 0; i < 8; ++i) {
+        if (i == 2) continue;   // of a take in bars: below
         p.ui->turn(i, -200);
         g.bars(0.7);
         const std::vector<uint16_t> low = g.px;
@@ -107,7 +108,7 @@ int main() {
         g.bars(0.7);
         const int moved = g.moved(low);
         ok(moved > 75, std::string(kNames[i]) + " shows from end to end: " + std::to_string(moved));
-        if (i != 2) p.ui->turn(i, -200);
+        p.ui->turn(i, -200);
         g.bars(0.7);
     }
 
@@ -120,6 +121,33 @@ int main() {
     g.bars(3.5);
     ok(p.ui->recording().state == REC_DONE && p.ui->recording().bars == 2, "two bars were taken");
     g.bars(1);
+
+    // MAKES: it goes to three lanes, and one UNDO brings back what they played
+    const std::vector<uint16_t> one = g.px;
+    p.ui->turn(2, 1);
+    g.bars(0.7);
+    ok(g.moved(one) > 2000, "MAKES lays three cloths: " + std::to_string(g.moved(one)));
+    int8_t to[3];
+    bool taken;
+    ok(p.ui->recLands(to, taken), "there are three lanes for it");
+    std::unique_ptr<Project> before(new Project(*p.pj));
+    p.key(Key::Ok);
+    ok(p.ui->recording().state == REC_IDLE, "the take is kept");
+    int hits[3] = {};
+    for (int k = 0; k < 3; ++k) {
+        ok(p.pj->sounds[to[k]].engine == core::unit::Sampler, "lane " + std::to_string(to[k] + 1) + " plays the take");
+        for (int s = 0; s < 32; ++s) hits[k] += stepOn(stepAt(p.pj->grounds[p.tp->pat], to[k], s));
+    }
+    ok(hits[0] == 6 && hits[1] == 4 && hits[2] >= 6,
+       "low, middle, high: " + std::to_string(hits[0]) + ", " + std::to_string(hits[1]) + ", " +
+           std::to_string(hits[2]));
+    g.bars(1.5);
+    p.key(Key::SongK);
+    bool back = true;
+    for (int k = 0; k < 3; ++k)
+        back = back && !memcmp(&p.pj->sounds[to[k]], &before->sounds[to[k]], sizeof(Sound)) &&
+            !memcmp(&p.pj->grounds[0].lanes[to[k]], &before->grounds[0].lanes[to[k]], sizeof(LaneHead));
+    ok(back, "one UNDO brings the three lanes back");
     printf("rec_page: %d checks, %d failed; %ld pictures, at most %.1f %% of the screen changed in one\n", checks,
            fails, g.frames, 100.0 * g.most / (gfx::kWidth * gfx::kHeight));
     return fails ? 1 : 0;

@@ -11,7 +11,7 @@ file(GLOB FW_APP_SRCS CONFIGURE_DEPENDS ${_fw_src}/app/*.cpp ${_fw_src}/app/mode
 
 # What draws the screen.
 file(GLOB FW_GFX_SRCS CONFIGURE_DEPENDS ${_fw_src}/gfx/*.cpp ${_fw_src}/gfx/pages/*.cpp ${_fw_src}/gfx/scenes/*.cpp ${_fw_src}/gfx/fonts/*.cpp ${_fw_src}/views/*.cpp)
-list(APPEND FW_GFX_SRCS ${CMAKE_CURRENT_LIST_DIR}/audio/Strip.cpp)   # what LIVE's page and REC's read
+list(APPEND FW_GFX_SRCS ${CMAKE_CURRENT_LIST_DIR}/audio/Strip.cpp ${CMAKE_CURRENT_LIST_DIR}/audio/Marks.cpp)   # what LIVE's page and REC's read, and what app/Spread listens with
 
 # A lane's own effects. The registry answers for their values (engines::paramsOf), so whatever links engines/ links these; LaneRack.cpp is the instrument's.
 file(GLOB FW_LANE_FX_SRCS CONFIGURE_DEPENDS ${_fw_src}/fx/lane/*.cpp)

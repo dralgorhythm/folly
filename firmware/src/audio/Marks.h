@@ -14,6 +14,14 @@ class Marks {
     // high, 30 ms after it began; 0: none.
     int block(Strip& strip, const float* x, int frames);
 
+    // What tells low, middle and high sounds apart among these: Strip::Mark::bright, kMost of them at most.
+    static constexpr int kMost = 32;
+    struct Cuts {
+        float at[2] = {};   // 0: none
+        Strip::Band band(float bright) const;
+    };
+    static Cuts cuts(const float* bright, int n);
+
    private:
     static void judge(Strip& strip);
     float hz_ = 0.0f;

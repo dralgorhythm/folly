@@ -106,18 +106,18 @@ else()
     add_executable(world_pages_test test_world_pages.cpp)   # every World's picture, from a song's slot and over minutes of playing (#1845, #1847)
     target_link_libraries(world_pages_test PRIVATE play_checked)
     add_test(NAME world_pages COMMAND world_pages_test)
-    add_executable(live_page_test test_live_page.cpp ${FW}/audio/Marks.cpp)   # LIVE's page over what Folly hears: every knob, a take of mouth sounds, STOP
+    add_executable(live_page_test test_live_page.cpp)   # LIVE's page over what Folly hears: every knob, a take of mouth sounds, STOP
     target_link_libraries(live_page_test PRIVATE play_checked)
     add_test(NAME live_page COMMAND live_page_test)
     # the whole instrument played at random with the same checks on, sound engine, effects, MIDI, recorder, EXPORT and card with it; tools/long_play.sh plays it for hours
     get_target_property(_sound_srcs audio_test SOURCES)
     list(FILTER _sound_srcs INCLUDE REGEX "firmware/src/(audio|fx)/")
     list(TRANSFORM _sound_srcs REPLACE "^.*/firmware/src" "${FW}")
-    list(REMOVE_ITEM _sound_srcs ${FW_LANE_FX_SRCS} ${FW}/audio/Strip.cpp)   # (play_checked has them)
-    add_executable(take_bars_live_test ../app/test_take_bars.cpp ${FW}/audio/KeepLast.cpp ${FW}/audio/Marks.cpp ${_sound_srcs})   # take_bars with the dot that keeps what was played last
+    list(REMOVE_ITEM _sound_srcs ${FW_LANE_FX_SRCS} ${FW}/audio/Strip.cpp ${FW}/audio/Marks.cpp)   # (play_checked has them)
+    add_executable(take_bars_live_test ../app/test_take_bars.cpp ${FW}/audio/KeepLast.cpp ${_sound_srcs})   # take_bars with the dot that keeps what was played last
     target_link_libraries(take_bars_live_test PRIVATE play_checked fw_dsp)
     add_test(NAME take_bars_live COMMAND take_bars_live_test)
-    add_executable(rec_page_test test_rec_page.cpp ${FW}/audio/KeepLast.cpp ${FW}/audio/Marks.cpp ${_sound_srcs})   # REC's page over a real recorder: what comes in, the dot, a take, every knob, STOP
+    add_executable(rec_page_test test_rec_page.cpp ${FW}/audio/KeepLast.cpp ${_sound_srcs})   # REC's page over a real recorder: what comes in, the dot, a take, every knob, STOP
     target_link_libraries(rec_page_test PRIVATE play_checked fw_dsp)
     add_test(NAME rec_page COMMAND rec_page_test)
     add_executable(long_play_test test_long_play.cpp ${_sound_srcs})

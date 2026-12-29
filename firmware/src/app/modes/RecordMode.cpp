@@ -4,17 +4,26 @@
 #include <string.h>
 
 #include "app/Panel.h"
+#include "app/Spread.h"
 #include "app/Toasts.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
 
 namespace app {
 
+static bool hasLive() { return engines::find(core::unit::Live) != nullptr; }
+static constexpr int kLeastDb = -60, kMostDb = -6;
+
 void RecordMode::bindings(Bind b[8]) const {
     setBind(b, 0, RecSource);
     setBind(b, 1, BD::RecGain);
-    setBind(b, 2, BD::RecCapture);
-    setBind(b, 3, BD::RecThreshold);
+    if (hasLive()) {
+        setBind(b, 2, RecMakes);
+        setBind(b, 3, RecLimit);
+    } else {
+        setBind(b, 2, BD::RecCapture);
+        setBind(b, 3, BD::RecThreshold);
+    }
     setBind(b, 4, BD::RecChannel);
     setBind(b, 5, BD::RecMonitor);
     setBind(b, 6, BD::RecStop);
@@ -27,6 +36,19 @@ bool RecordMode::describe(const Bind& bd, int, Cell& c) const {
         case RecSource:
             c.label.add("HEARS");
             c.value.add(rs.source ? "FOLLY" : "LINE IN");
+            return true;
+        case RecMakes:
+            c.label.add("MAKES");
+            c.value.add(rs.three ? "3 LANES" : "ONE LANE");
+            c.idle = !rs.need && !p_.recSession().status().bars;
+            return true;
+        case RecLimit:
+            c.label.add("THRESHOLD");
+            if (rs.autoCapture) c.value.num(rs.thresholdDb).add(" dB");
+            else c.value.add("BY HAND");
+            c.bar = rs.autoCapture ? (float)(rs.thresholdDb - kLeastDb) / (float)(kMostDb - kLeastDb) : 0.0f;
+            c.dis = rs.need != 0;
+            if (c.dis) c.why = Toast::BarsDoIt;
             return true;
         default: return false;
     }
@@ -42,6 +64,14 @@ bool RecordMode::apply(const Bind& bd, int d) {
                 rec.listen(true);
             }
             return true;
+        case RecMakes: rec.settings().three = sg > 0; return true;
+        case RecLimit: {   // BY HAND lies under the lowest one; AUTO STOP has its own again there
+            RecSettings& s = rec.settings();
+            const int to = clampi((s.autoCapture ? s.thresholdDb : kLeastDb - 1) + d, kLeastDb - 1, kMostDb);
+            s.autoCapture = to >= kLeastDb;
+            s.thresholdDb = s.autoCapture ? (int8_t)to : RecSettings().thresholdDb;
+            return true;
+        }
         default: return false;
     }
 }
@@ -56,7 +86,7 @@ bool RecordMode::key(Key k) {
             return true;
         case Key::Ok: keepTake(true); return true;
         case Key::Add:
-            if (p_.ps.shift || !engines::find(core::unit::Live)) return true;
+            if (p_.ps.shift || !hasLive()) return true;
             last();
             return true;
         case Key::Left:
@@ -123,10 +153,11 @@ __attribute__((noinline)) static void plainUnder(Sound& s) {
     s.slots = plain.slots;
 }
 
-// The lane plays the take, sample `n`: all of it under one hold. False: a song or a kit landed since `landed` was read,
-// and nothing is written. noinline: as plainUnder
-__attribute__((noinline)) bool RecordMode::takesLane(int li, int n, int bars, SliceMap* m, uint32_t landed, int& muted,
-                                                     int& last) {
+// The lane plays the take, sample `n`: all of it under one hold. `mine`: it and the lanes beside it that the take also
+// goes to, a bit each. False: a song or a kit landed since `landed` was read, and nothing is written. noinline: as
+// plainUnder
+__attribute__((noinline)) bool RecordMode::takesLane(int li, int n, int bars, SliceMap* m, uint32_t mine,
+                                                     uint32_t landed, int& muted, int& last) {
     Sound to = p_.project().sounds[li];
     // in bars, the old sample's start, pitch or filter would put it out of time
     const bool fresh = bars || !p_.isSamplerPart(li);
@@ -155,22 +186,52 @@ __attribute__((noinline)) bool RecordMode::takesLane(int li, int n, int bars, Sl
             g.lanes[li].accent = 0;
             setRide(g.lanes[li], 0);
         }
-        const uint16_t in = (uint16_t)(in_ & ~(1u << li));   // they would play it a second time
+        const uint16_t in = (uint16_t)(in_ & ~mine);   // they would play it a second time
         for (int l = 0; l < cap::kLanes; ++l)
             if ((in >> l & 1) != 0 ? !laneMuted(p_.project(), p_.transport(), l)
-                                   : l == li && laneMuted(p_.project(), p_.transport(), l)) {
+                                   : (mine >> l & 1) != 0 && laneMuted(p_.project(), p_.transport(), l)) {
                 handFlipsMute(p_.project(), p_.transport(), l);
-                if (l != li) ++muted, last = l;
+                if (!(mine >> l & 1)) ++muted, last = l;
             }
     }
     asLoudAsHeard(p_.project(), s);
-    if (bars) {
+    if (bars && mine == 1u << li) {
         p_.pageValue(PG_SLC, SLC_MODE) = SLICE_SYNC;
         for (int i = 0; i < kSliceBeatChoices; ++i)
             if (kSliceBeats[i] == bars * cap::kStepsPerBar / cap::kStepsPerBeat)
                 p_.pageValue(PG_SLC, SLC_BEATS) = (int16_t)i;
     }
     return true;
+}
+
+bool RecordMode::lands(int8_t lane[3], bool& taken) const {
+    uint32_t keep = 0;
+    for (int l = 0; l < cap::kLanes; ++l) keep |= (uint32_t)(p_.project().sounds[l].engine == core::unit::Live) << l;
+    Spread s;
+    s.lanes = Spread::kLanesMost;
+    const bool there = s.choose(p_.project(), p_.curLaneIndex(), keep);
+    memcpy(lane, s.lane, sizeof s.lane);
+    taken = s.taken;
+    return there;
+}
+
+// Null: the take stays in one piece
+SpreadRoom* RecordMode::toldApart(int n) {
+#if DBOY_LIVE
+    SpreadRoom* const r = p_.recSession().settings().three ? p_.recSession().spreadRoom() : nullptr;
+    const SampleItem& it = p_.samples().items[n];
+    if (!r || !it.data) return nullptr;
+    Spread& s = r->spread;
+    s.listen(it.data, it.length, it.rate, *r);
+    if (s.lanes < 2) return nullptr;
+    int8_t lane[Spread::kLanesMost];
+    if (!lands(lane, s.taken)) return nullptr;
+    for (int k = 0; k < Spread::kLanesMost; ++k) s.lane[k] = k < s.lanes ? lane[k] : (int8_t)-1;
+    return s.fits(p_.project()) ? r : nullptr;
+#else
+    (void)n;
+    return nullptr;
+#endif
 }
 
 void RecordMode::keepTake(bool toLane) {
@@ -189,13 +250,24 @@ void RecordMode::keepTake(bool toLane) {
     SliceMap* const m = bars && toLane && n >= 0 ? sliceMapFor(p_.project(), n) : nullptr;
     const bool full = toLane && bars && !m;
     if (full) bars = 0;   // every slice map is in use: it can't follow the song
-    if (toLane) toLane = takesLane(li, n, bars, m, landed, muted, last);
+    const uint32_t frames = p_.samples().items[n].length;
+    SpreadRoom* const apart = m ? toldApart(n) : nullptr;
+    if (apart) {
+        const Spread& s = apart->spread;
+        uint32_t mine = 0;
+        for (int k = 0; k < s.lanes; ++k) mine |= 1u << s.lane[k];
+        for (int k = 0; k < s.lanes && toLane; ++k)
+            toLane = takesLane(s.lane[k], n, bars, m, mine, landed, muted, last);
+        const AudioHold hold(p_.engine());
+        toLane = toLane && p_.transport().soundsLanded() == landed && s.write(p_.project(), *m, frames, bars, swing_);
+    } else if (toLane) toLane = takesLane(li, n, bars, m, 1u << li, landed, muted, last);
     // before the song is kept: a map with no slices is written without its swing
     if (bars && toLane) p_.refreshSlices();
     if (const ToastMsg why = p_.recSession().saveNote()) p_.say(why);
     else if (full) p_.say(Toast::MostSamplesCut, kSliceMaps);
     else if (toLane) {
-        p_.say(Toast::ToLane, name, li + 1);
+        if (apart) p_.say(Toast::OnLanes, apart->spread.lanes);
+        else p_.say(Toast::ToLane, name, li + 1);
         if (muted)
             p_.toasts().then(muted > 1 ? ToastMsg{Toast::LanesMuted, muted} : ToastMsg{Toast::LaneMuted, last + 1});
     } else p_.say(Toast::TakeKept, name);

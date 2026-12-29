@@ -14,6 +14,7 @@
 #include "app/ProjectFile.h"
 #include "app/Toasts.h"
 #include "app/modes/SoundMode.h"
+#include "app/Spread.h"
 #include "audio/AudioEngine.h"
 #include "board/BoardServices.h"
 #include "board/Card.h"
@@ -74,6 +75,7 @@ gfx::Canvas* canvas = nullptr;
 audio::WaveBanks* cardBanks = nullptr;
 audio::LineIn lineIn;
 audio::Hearing hearing;
+app::SpreadRoom* spreadRoom = nullptr;
 audio::Recorder recorder;
 // In SDRAM: a kit swap never reads the card.
 app::KitBank gKits;
@@ -471,6 +473,7 @@ int main() {
 #endif
     audioEngine.setRenderer(&instrument);
     hearing.init(new int16_t[audio::Strip::kOwn], (uint32_t)AUDIO_SAMPLE_RATE);
+    if (engines::find(core::unit::Live)) spreadRoom = new app::SpreadRoom;
     audioEngine.setRecorder(&recorder, &lineIn, &hearing);
     // After the instrument, so the cache is sized from what SDRAM has left.
     if (samples->count > firstCardSample) {

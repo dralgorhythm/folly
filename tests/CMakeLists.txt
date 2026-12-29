@@ -297,7 +297,7 @@ add_test(NAME fuzz_project COMMAND fuzz_project)
 # PanelState + the Project/Transport/samples + the collaborators + the roles, and driving its bindings/cells and the typed lock transitions (issue #33).
 set(_panel_srcs ${FW_APP_SRCS})
 list(FILTER _panel_srcs EXCLUDE REGEX "/(Ui|UiBand|UiFinds|UiKeys|UiKnock|UiMarks|UiMidi|UiMovers|UiShow|LedRules)\\.cpp$")   # the point of this test: the pages work without the Ui
-add_executable(panel_modes_test app/test_panel_modes.cpp ${_panel_srcs} ${FW_ENGINES})
+add_executable(panel_modes_test app/test_panel_modes.cpp ${FW}/audio/Marks.cpp ${FW}/audio/Strip.cpp ${_panel_srcs} ${FW_ENGINES})
 target_include_directories(panel_modes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(panel_modes_test)
 # The card is present in these tests: all 64 factory phrases, as the card files load them (F04b).
@@ -642,6 +642,12 @@ target_include_directories(take_bars_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..
 target_link_libraries(take_bars_test PRIVATE fw_dsp)
 target_compile_options(take_bars_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME take_bars COMMAND take_bars_test)
+# THREE LANES: a take becomes a lane each for its low, middle and high sounds (app/Spread.h)
+add_executable(spread_test app/test_spread.cpp ${FW}/app/Spread.cpp ${FW}/audio/Marks.cpp ${FW}/audio/Strip.cpp ${_render_srcs})
+target_include_directories(spread_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_link_libraries(spread_test PRIVATE fw_dsp)
+target_compile_options(spread_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME spread COMMAND spread_test)
 add_executable(released_test app/test_released.cpp ${_render_srcs})
 target_include_directories(released_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_compile_definitions(released_test PRIVATE DBOY_STORAGE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/storage/fixtures")
