@@ -10,7 +10,8 @@ constexpr int kTop = 104, kWindowX = 265, kPanes = 55, kPost = 17, kWindowY = 32
               kDialEnd = 212, kDialY = 112, kKnobX = 88, kKnobY = 121, kLowest = 43, kHighest = 71;
 constexpr Figure kSits = {1, 1, 50, 77};
 constexpr Figure kTail = {19, 102, 14, 14};   // Milo's: lying, halfway, up
-constexpr int kSitsX = 35, kSitsY = 72, kEach = 51, kTailX = 280, kTailY = 101, kTailEach = 33;
+constexpr int kSitsX = 35, kSitsY = 72, kEach = 51, kTailX = 275, kTailY = 101, kTailEach = 33, kMiloX = 265,
+              kMiloWide = 15, kMiloY = 80;
 // the low voices' fat and tall; x and half width in tenths
 constexpr struct {
     int16_t x;
@@ -30,7 +31,7 @@ constexpr uint32_t kDial[kHeats] = {0x2a1c28, 0x5c4034, 0x94703c, 0xcca050, 0xf0
                    kDialRim[kHeats] = {0x3a2838, 0x745444, 0xb48c50, 0xecc468, 0xfff0b0};
 constexpr uint32_t kInk = 0x1c1020, kSteel = 0x8c90a8, kShade = 0x34344c, kWallLit = 0x5a3040, kDrop = 0x5c4c78,
                    kWood = 0x3a1c28, kCloud = 0x2c2c48, kNight = 0x16142e, kPool = 0x241a36, kPoolIn = 0x3a2440;
-constexpr float kTailMs = 420.0f;   // up while there is a voice
+constexpr float kTailMs = 360.0f;   // Milo's tail: up while there is a voice, down in a third of it
 constexpr float kLiftMs = 260.0f, kQuietest = 0.02f;   // under this a band is hiss, however quiet the voice has been
 
 struct State {
@@ -134,6 +135,8 @@ void rain(Canvas& cv, float much, uint32_t ms) {
     constexpr int kMost = 56, kFalls = 84, kRuns = 6;
     const float s = (float)(ms % 3600000u) * 0.001f;
     const int tall = kSill - kWindowY;
+    // Milo is painted before it
+    const auto ends = [&](int x) { return x >= kMiloX && x < kMiloX + kMiloWide ? kMiloY - kWindowY : tall; };
     // it falls out of a cloud, which stays over the mast
     constexpr struct {
         uint8_t x, w, hangs;
@@ -143,14 +146,16 @@ void rain(Canvas& cv, float much, uint32_t ms) {
     for (int i = 0; i < nearest(much * (float)kMost); ++i) {
         const int x = (i * 37 + i * i * 5) % (kPanes - 1), y = (i * 47 + (int)(s * (float)(70 + i * 31 % 50))) % kFalls,
                   long_ = 4 + i % 3 + (int)(4.0f * much);
-        if (y >= tall || (x >= kPost && x < kPost + 3)) continue;
-        art(cv, kWindowX + x, kWindowY + y, kWindowX + x + 1, kWindowY + (y + long_ < tall ? y + long_ : tall),
+        const int end = ends(kWindowX + x);
+        if (y >= end || (x >= kPost && x < kPost + 3)) continue;
+        art(cv, kWindowX + x, kWindowY + y, kWindowX + x + 1, kWindowY + (y + long_ < end ? y + long_ : end),
             i % 3 ? kDrop : kSteel);
     }
     const int runs = (int)((much - 0.5f) * 14.0f);   // down the glass
     for (int i = 0; i < runs && i < kRuns; ++i) {
         const int x = kWindowX + (i * 23 + 7) % (kPanes - 3),
                   y = kWindowY + (i * 41 + (int)(s * (float)(9 + i % 5 * 3))) % (tall - 4);
+        if (y + 3 > kWindowY + ends(x)) continue;
         art(cv, x, y - 7 > kWindowY ? y - 7 : kWindowY, x + 1, y, kShade);
         art(cv, x, y, x + 1, y + 3, kSteel);
     }
@@ -275,8 +280,8 @@ void wireless(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, floa
     }
     if (!cast) return;
     bool voice = false;
-    for (int k = 0; k < kValves; ++k) voice |= heat[k] > 1;
-    s.tail = opened ? (float)voice : unit(s.tail + (voice ? dtMs : -dtMs) * (1.0f / kTailMs));
+    for (int k = 0; k < kValves; ++k) voice |= now[k] > 1;
+    s.tail = opened ? (float)voice : unit(s.tail + (voice ? dtMs : -3.0f * dtMs) * (1.0f / kTailMs));
     cv.figure(kTailX * kPx, kTailY * kPx, kTail.w, kTail.h, *cast, kTail.x + nearest(2.0f * s.tail) * kTailEach,
               kTail.y, 0, 0);
     const int nods = moves.quick.ms < 170 ? 3 : 0, wrist = s.mouth > 0.5f ? 0 : s.mouth < -0.5f ? 2 : 1;
