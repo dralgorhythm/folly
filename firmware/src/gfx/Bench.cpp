@@ -28,13 +28,57 @@ void Bench::add(float ago, float loud, int number, int band, float at) {
     at -= floorf(at / (float)kPlaces) * (float)kPlaces;
     const float on = floorf(at + 0.5f);
     if (fabsf(at - on) < 0.3f) at = on < (float)kPlaces ? on : 0.0f;
-    thing_[n_++] = {at, ago, ago, loud, 0.0f, 0.0f, (uint8_t)number, (uint8_t)band, 0};
+    thing_[n_++] = {at, ago, ago, loud, 0.0f, (uint8_t)number, (uint8_t)band};
+}
+
+// The `n` samples up to the end_ go on the cake up to step_, the bar line between them too.
+float Bench::pipe(const audio::Strip* s, uint32_t n, float before, float stepMs) {
+    const float to = step_ * (float)Icing::kStep, colMs = stepMs * (1.0f / (float)Icing::kStep),
+                wide = colMs * 0.001f * (float)s->rate(), from = to - (float)n / wide;   // samples a column
+    int col = (int)(before * (float)Icing::kStep) + 1;
+    if (step_ < before) {   // a bar of silence leaves the one before where it lies
+        if (icing(0).most()) now_ ^= 1;
+        memset(&bar_[now_], 0, sizeof bar_[now_]);
+        lineMs_ = 0.0f;
+        col -= Icing::kCols;
+    }
+    const int last = (int)to < Icing::kCols ? (int)to : Icing::kCols - 1, first = (int)floorf(from);
+    for (; col <= last; ++col)
+        if (col >= 0)
+            bar_[now_].h[col] = goes_ && col < first ? Icing::of(held_.peak) : 0;   // the clocks are a little apart
+    float most = 0.0f;
+    for (int c = first; c <= last; ++c) {
+        const float a = ((float)c - from) * wide, b = a + wide;
+        const uint32_t i0 = a > 0.0f ? (uint32_t)a : 0, i1 = b < (float)n && c < last ? (uint32_t)b : n;
+        int top = 0;
+        if (i0 < i1 && s->holds(end_ - n + i0)) {
+            uint32_t at = s->index(end_ - n + i0);
+            const int16_t* const ring = s->ring();
+            for (uint32_t k = i0; k < i1; ++k) {
+                const int x = ring[at] < 0 ? -ring[at] : ring[at];
+                if (x > top) top = x;
+                if (++at == s->size()) at = 0;
+            }
+        }
+        const float peak = (float)top * (1.0f / 32768.0f);
+        if (peak > most) most = peak;
+        const uint8_t v =
+            peak > Icing::kTooLoudPeak ? Icing::kTooLoud : Icing::of(fminf(held_.take(peak, colMs), 0.84f));
+        if (!goes_ || c < -Icing::kCols) continue;
+        Icing& bar = bar_[c < 0 ? now_ ^ 1 : now_];
+        // what begins a hair before the line belongs to it
+        const bool early = c < 0 && c >= -3 && v > bar.h[Icing::kCols - 4] + 24;
+        uint8_t& h = early ? bar_[now_].h[0] : bar.h[c < 0 ? c + Icing::kCols : c];
+        if (v > h) h = v;
+        if (((c >= 0 && bar.begins(c)) || early) && hitMs_ > 3.0f * colMs) hitMs_ = 0.0f;
+    }
+    return most;
 }
 
 void Bench::look(const audio::Strip* s, uint32_t ms, float stepMs, bool playing, float step) {
     constexpr float kPlaysOutMs = 2500.0f, kNoise = 0.004f, kHeld = 0.35f;
-    constexpr uint32_t kLongest = 11025, kEvery = 8;   // samples: read at a time, and of those
-    if (replays_) n_ = 0, replays_ = rings_ = false;
+    constexpr uint32_t kLongest = 11025;   // samples read at a time
+    if (replays_) n_ = 0, replays_ = rings_ = false, memset(bar_, 0, sizeof bar_);
     const float dt = begun_ ? fminf((float)(ms - was_), 4000.0f) : 0.0f, gone = dt / stepMs;
     was_ = ms;
     const float before = step_;
@@ -44,16 +88,13 @@ void Bench::look(const audio::Strip* s, uint32_t ms, float stepMs, bool playing,
     if (moved < 0.0f) moved += (float)kPlaces;
     if (!goes_ || moved > (float)kPlaces / 2) moved = begun_ && goes_ ? fminf(gone, (float)kPlaces) : 0.0f;
 
+    lineMs_ += dt, hitMs_ += dt;
     float peak = 0.0f;
     if (s) {
         uint32_t n = end_ - seen_;   // it rests by going back
         if (!begun_ || n > kLongest) n = 1024;
         if (n > s->held()) n = s->held();
-        for (uint32_t back = n; back > 0; back = back > kEvery ? back - kEvery : 0) {
-            if (!s->holds(end_ - back)) continue;
-            const float x = fabsf((float)s->ring()[s->index(end_ - back)]) * (1.0f / 32768.0f);
-            if (x > peak) peak = x;
-        }
+        peak = pipe(s, n, before, stepMs);
         seen_ = end_;
     }
     const float fall = dt * (1.0f / 300.0f) * fmaxf(0.25f, level_);
@@ -80,47 +121,26 @@ void Bench::look(const audio::Strip* s, uint32_t ms, float stepMs, bool playing,
 
     // what a bar has gone over, but for the last of each kind
     int newest[kBands] = {-1, -1, -1}, kept = 0;
-    float most[kBands] = {0.1f, 0.1f, 0.1f};
     for (int i = 0; i < n_; ++i) newest[thing_[i].band] = i;
     for (int i = 0; i < n_; ++i) {
-        Thing& t = thing_[i];
+        const Thing& t = thing_[i];
         const float over = newest[t.band] == i ? -1.0f : t.passed - (float)kPlaces;
         if (over >= -0.4f && over >= t.lasts - 1.0f) continue;
-        t.eaten = fmaxf(over, 0.0f);
-        most[thing_[i].band] = fmaxf(most[thing_[i].band], thing_[i].loud);
-        thing_[kept++] = thing_[i];
+        thing_[kept++] = t;
     }
     n_ = kept;
-    for (int i = 0; i < n_; ++i) {
-        const float part = thing_[i].loud / most[thing_[i].band];
-        thing_[i].size = part > 0.7f ? 2 : part > 0.35f ? 1 : 0;
-    }
-
-    const int half = (int)(step_ * 2.0f) % kHalves;
-    if (goes_ && half != atHalf_) half_[half] = 0.0f, atHalf_ = half;
-    if (goes_ && peak > half_[half]) half_[half] = peak;
     begun_ = true;
 }
 
-void Bench::replay(const Shelf::Bar& bar, uint32_t ms, float stepMs, float step) {
-    const float gone = begun_ && replays_ ? fminf((float)(ms - was_), 4000.0f) / stepMs : 0.0f;
+void Bench::replay(const Icing& bar, uint32_t ms, float step) {
     was_ = ms;
     replays_ = begun_ = true;
     goes_ = step >= 0.0f;
     if (goes_) step_ = step;
-    level_ = 0.0f;
-    const int had = n_;
-    n_ = bar.n;
-    for (int i = 0; i < n_; ++i) {
-        const Shelf::Thing& t = bar.thing[i];
-        const float at = (float)t.at * 0.125f, before = i < had ? thing_[i].ago : (float)kPlaces;
-        float ago = goes_ ? step_ - at : before + gone;
-        if (ago < 0.0f) ago += (float)kPlaces;
-        thing_[i] = {at,   ago, ago,    0.5f,  goes_ && step_ > at ? fminf((float)t.lasts, ago) : (float)t.lasts,
-                     0.0f, 0,   t.band, t.size};
-    }
-    for (float& h : half_) h = 0.5f;
-    quietMs_ = 1e6f;
+    level_ = 0.0f, n_ = 0;
+    bar_[now_] = bar;
+    memset(&bar_[now_ ^ 1], 0, sizeof bar_[0]);
+    quietMs_ = lineMs_ = hitMs_ = 1e6f;
 }
 
 int Bench::last(int band, int ago) const {

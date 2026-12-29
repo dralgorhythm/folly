@@ -560,7 +560,10 @@ void Ui::shelfNow(gfx::LiveIn& live) const {
     }
     const uint32_t span = r.state == REC_TAKING && recSettings().need > r.frames ? recSettings().need : r.frames;
     if (!recOfLast()) shelf_.read(r.data, r.frames, r.rate, span, r.bars);
-    else if (r.took) shelf_.keepLast(r.took);
+    else {
+        if (r.took) shelf_.keepLast(r.took);
+        shelf_.read(status_.strip());
+    }
     if (r.state != REC_DONE || !shelf_.count()) return;
     const int first = recOfLast() ? r.from : 0, places = r.bars ? r.bars : shelf_.count();
     float at = -1.0f;
@@ -571,8 +574,7 @@ void Ui::shelfNow(gfx::LiveIn& live) const {
     }
     const int on = live.place < 0 ? shelfPlace_ : live.place;
     shelfPlace_ = (int8_t)(on < shelf_.count() && on >= first ? on : shelf_.count() - 1);
-    bench_.replay(shelf_[shelfPlace_], live.nowMs, live.stepMs,
-                  at < 0.0f ? -1.0f : (at - floorf(at)) * (float)cap::kStepsPerBar);
+    bench_.replay(shelf_[shelfPlace_], live.nowMs, at < 0.0f ? -1.0f : (at - floorf(at)) * (float)cap::kStepsPerBar);
 }
 
 int Ui::lastVel(int lane, core::Tick* tick) const {

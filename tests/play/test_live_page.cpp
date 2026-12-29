@@ -1,4 +1,4 @@
-// LIVE's page (gfx/scenes/LiveLamp.cpp) over what Folly hears: every knob shows, a sound lies where it was played, the
+// LIVE's page (gfx/scenes/LiveSlice.cpp) over what Folly hears: every knob shows, a sound lies where it was played, the
 // lamp stands over the one that sounds, and after STOP it rests. LIVE_FILM=file: every picture, 960 x 540 RGB565.
 //   ctest --test-dir tests/build -R live_page
 #include <math.h>
