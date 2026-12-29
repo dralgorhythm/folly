@@ -2,15 +2,17 @@
 """PAWNSHOP's place: a shop window at dusk with three shelves, and the broker's hatch beside it. python3 pawnshop.py
 OUT.png CAST.png, then tools/bake_backdrop.py each. worlds/PawnshopFace.cpp draws the goods, the broker, the sand-glass,
 the tags, the keys, the coins and the shutter. The cast: the goods of the low, middle and high shelf, unlit and under
-them lit; the broker still, blinking, listening, blinking as he listens, buying, counting, leaning out.
+them lit; the broker still, blinking, listening, blinking as he listens, buying, counting, leaning out; Tiny on the
+kerb, asleep and awake, and his tail by itself: back a little, hanging, halfway, out.
 """
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
-from pk import *; import people
+from pk import *; import people, pets
 from people import *
 N0, N1, N2, N3, T0, T1, T2, T3, P0, P1, P2, P3, W0, W1, W2, W3 = range(16)
 PAL = [0x10102a, 0x1c1c3a, 0x2a2c50, 0x44507c, 0x0f2c3a, 0x16424e, 0x20606a, 0x3c8a88, 0x241830, 0x38223c, 0x4e2e48, 0x8a5050, 0x5c3034, 0x945838, 0xd09050, 0xffd890]
 # the window's sides and its three shelves, high to low; the hatch and its counter. PawnshopFace.cpp has the same
 LEFT_, RIGHT_, FLOOR, SHELF, HATCH, COUNTER = 30, 238, 141, (66, 102, 138), (254, 40, 312), 122
+LAMP = 263, 66   # the foot of its shade
 place = lambda p: int(LEFT_ + 13 + p * 12.05)
 def shop():
     p = Pic(PAL); a, xx, yy, R = p.a, p.xx, p.yy, p.rect; a[:] = N1; even = xx % 2 == 0
@@ -31,8 +33,11 @@ def shop():
     R(LEFT_, 35, LEFT_ + 2, FLOOR, T0); R(RIGHT_ - 2, 35, RIGHT_, FLOOR, T0); R(LEFT_, 35, RIGHT_, 36, N0)
     x0, y0, x1 = HATCH; hatch = (xx >= x0) & (xx < x1); R(x0, y0, x1, COUNTER, P1); R(x0, y0, x1, y0 + 16, P2); p.m((yy == y0 + 16) & hatch & even, P2)
     for x in range(x1 - 20, x1, 5): R(x, y0, x + 2, COUNTER, P0)
+    for wide, c in ((1.9, P2), (.8, P3)):  # his lamp, and its light on the wall behind him
+        q = ((xx - LAMP[0]) / (13 * wide)) ** 2 + ((yy - LAMP[1] - 6) / (15 * wide)) ** 2; p.m(hatch & (yy > LAMP[1]) & (yy < COUNTER) & ((q <= 1) | (q <= 1.12) & ((xx + yy) % 2 == 0)), c)
+    x, y = LAMP; R(x - 1, y0, x + 1, y - 3, W0); R(x - 2, y - 3, x + 2, y - 2, W1); R(x - 4, y - 2, x + 4, y, W1); R(x - 5, y, x + 5, y + 1, W2); R(x - 2, y + 1, x + 2, y + 3, W3)
     R(x0, y0 - 2, x1, y0, T3); R(x0 - 2, y0 - 2, x0, COUNTER, T2); R(x0, COUNTER, x1, COUNTER + 1, W3); R(x0 - 4, COUNTER + 1, x1 + 4, COUNTER + 4, W2); R(x0 - 4, COUNTER + 4, x1 + 4, COUNTER + 6, W0); R(x0 + 5, COUNTER + 11, x1 - 5, 142, T0)
-    R(260, 46, 295, 58, W1); R(261, 47, 294, 57, P0); R(261, 51, 294, 52, W1)  # the abacus, its beads to come
+    R(272, 46, 307, 58, W1); R(273, 47, 306, 57, P0); R(273, 51, 306, 52, W1)  # the abacus, its beads to come
     R(18, 141, W, 142, N3); R(18, 142, W, 146, N2); R(0, 146, W, 180, N0)
     for y in range(150, H, 5): R(0, y, W, y + 1, N1)
     R(40, 151, 232, 153, P1); R(70, 157, 200, 159, P1); R(2, 43, 24, 44, N3); R(2, 44, 24, 46, N0)
@@ -67,7 +72,7 @@ def horn(b):
     b.add('brass', [cyl((0, 0, 0), (0, 3.4, 0), 7.6, 4.2), cyl((0, 3.4, 0), (0, 8, 0), 4.2, 1.6), rod((0, 7, 0), (0, 27, 0), 1.25)], 1);b.add('brass', path([(0, 20, 1, 1.1), (-6.4, 20, 1.4, 1.1), (-6.4, 9.6, 1.4, 1.1), (0, 9.6, 1, 1.1)]), 0);b.add('steel', [rod((-1.6-x*2.5, 13, 3), (-1.6-x*2.5, 20.8, 3), 1.15) for x in range(2)], 0);b.add('steel', [ball((0, 27.6, 0), 2, 1.8, 2)], 0)
 def metronome(b):
     def face(p, m):a=np.full(len(p), m, object);f=(p[:, 2]>1.2)&(p[:, 1]>5)&(np.abs(p[:, 0])<4.4-(p[:, 1]-5)*.17);a[f]='paper';return a
-    for y in range(0, 20, 2):w=9.4-.30*y;b.add('copper', [box((0, y+1.3, 0), w, 1.5, w*.62, .7)], 1.2, face)
+    for y in range(0, 20, 2):w=9.4-.30*y;b.add('wood', [box((0, y+1.3, 0), w, 1.5, w*.62, .7)], 1.2, face)
     b.add('bake', [rod((0, 5, 5.6), (4.6, 21, 3.6), .75)], 0);b.add('brass', [ball((2.9, 15, 4.6), 2, 2, 1.3), ball((0, 22.6, 0), 1.6)], 0);b.add('bake', [box((0, .6, 0), 10, .9, 6.6, .4)], 0)
 def cup(b):
     b.add('brass', [ball((0, 15.4, 0), 5.8, 6.6, 5.8), cyl((0, 16, 0), (0, 21, 0), 5.6, 6.4), rod((0, 3, 0), (0, 9, 0), 1.4, 2)], 1.5);b.add('black', [cyl((0, 20, 0), (0, 21.3, 0), 5)], 0);b.add('brass', [ring((-7, 15.8, 0), (0, 0, 1), 3, .9), ring((7, 15.8, 0), (0, 0, 1), 3, .9)], 0);b.add('bake', [box((0, 1.8, 0), 5, 1.9, 5, .6)], 0)
@@ -75,8 +80,8 @@ def bell(b):
     b.add('steel', [ball((0, 6, 0), 7.4, 6.4, 7.4), cyl((0, 1.6, 0), (0, 3.4, 0), 8.6, 8)], 1.5);b.add('wood', [cyl((0, 0, 0), (0, 1.6, 0), 7.4)], 0);b.add('brass', [ball((0, 13, 0), 1.8), rod((0, 11, 0), (0, 13, 0), .9)], 0)
 def bottle(b):
     b.add('visor', [cyl((0, 0, 0), (0, 11, 0), 4.8), rod((0, 14, 0), (0, 20, 0), 1.7)], 5);b.add('paper', [cyl((0, 3, 0), (0, 9.4, 0), 5.1)], 0);b.add('wood', [rod((0, 20.6, 0), (0, 22, 0), 1.4)], 0)
-def lantern(b):
-    b.add('steel', [cyl((0, 0, 0), (0, 3.4, 0), 7, 6.4), cyl((0, 14.6, 0), (0, 18, 0), 6, 3.2)], 0);b.add('glow', [ball((0, 9, 0), 5.6, 6.4, 5.6)], 0);b.add('steel', [rod((x, 3, 0), (x, 15, 0), .8) for x in(-6.4, 6.4)]+[ring((0, 20.6, 0), (0, 0, 1), 3.6, .8)], 0);b.add('copper', [rod((0, 5, 4), (0, 9, 4.6), 1.4, .6)], 0)
+def lantern(b, glass='glow'):
+    b.add('steel', [cyl((0, 0, 0), (0, 3.4, 0), 7, 6.4), cyl((0, 14.6, 0), (0, 18, 0), 6, 3.2)], 0);b.add(glass, [ball((0, 9, 0), 5.6, 6.4, 5.6)], 0);b.add('steel', [rod((x, 3, 0), (x, 15, 0), .8) for x in(-6.4, 6.4)]+[ring((0, 20.6, 0), (0, 0, 1), 3.6, .8)], 0);b.add('copper', [rod((0, 5, 4), (0, 9, 4.6), 1.4, .6)], 0)
 def teapot(b):
     b.add('visor', [ball((0, 7, 0), 7.4, 6.8, 7)], 0);b.add('visor', path([(6, 5, 0, 2.2), (9.4, 8, 0, 1.8), (10.6, 12.4, 0, 1.3)]), 1.5);b.add('visor', [ring((-7.4, 8, 0), (0, 0, 1), 3.6, 1.1)], 0);b.add('paper', [ball((0, 13, 0), 4.4, 1.7, 4.4), ball((0, 15.2, 0), 1.5)], 0);b.add('paper', [ball((x, 7, 6.6), 1.3, 1.6, .8) for x in(-3.2, 0, 3.2)], 0)
 def drum(b):
@@ -101,19 +106,28 @@ def broker(lean=0., on=0., down=0., ear=0., shut=False, turn=0., tilt=0., up=0.)
 POSES = ((0, 0, -.04, 0, False, 0, 0, 0), (0, 0, -.04, 0, True, 0, 0, 0), (-.06, 0, -.10, 1, False, -.10, .16, 0), (-.06, 0, -.03, 1, True, -.10, .16, 0), (-.04, .8, .13, 0, True, -.22, 0, 1), (-.02, .8, .09, 0, True, -.12, 0, 1), (.20, .6, -.16, 0, False, -.18, 0, 0))
 # number 3 stays free: it is a sheet's key for a shade (Canvas::figure)
 CAST = [0xff00ff, 0x2a1c34, 0x5c3048, 0x0000ff, 0x944440, 0xcc5038, 0xaa6240, 0xdc9450, 0xffcc60, 0x2c5c70, 0x58a09c, 0x80c868, 0x7c7494, 0xb8b0cc, 0xe8dcd0, 0xfff4cc]
-def built(f): b = Body(); f(b); return b
+def built(f, *dark): b = Body(); f(b, *dark); return b
 def views():
-    goods = [view(built(f), 30, 32, (15 + (f is gramophone), 30), u, -.28, (-.35, .85, .6), .16, 3, (.10, .72)) for f, u in GOODS]
+    goods = [[view(built(f, *dark), 30, 32, (15 + (f is gramophone), 30), u, -.28, (-.35, .85, .6), .16, 3, (.10, .72)) for dark in (('sea',) if f is lantern else (), ())] for f, u in GOODS]
     return goods, [view(broker(*q), 84, 112, (42, 108), 1., -.30, (-.5, .8, .55), .10, 3, (.14, .78)) for q in POSES]
+def tiny(awake):   # stretched on the kerb, chin down
+    s = pets.Pose(38, 16); s.ell(21, 8.6, 14, 5.6, 'fur'); s.ell(31, 8.2, 6.4, 6, 'fur'); s.limb([(24, 12.4, 1.7), (31, 12.6, 1.6)], 'cream'); s.limb([(10, 12, 1.7), (17, 12.4, 1.7)], 'fur'); s.limb([(3, 12.4, 1.3), (11, 12.6, 1.2)], 'cream')
+    for q in (17, 20.6, 24.2): s.limb([(q, 3.6, .6), (q + .8, 6.6, .5)], 'rust')
+    s.limb([(27.4, 6, .5), (28.4, 9.4, .5)], 'rust'); s.put(1, 2, pets.TINY_FACE if awake else pets.TINY_DOZE, pets.T); return s
+def tail(out):   # from his back over the edge
+    s = pets.Pose(17, 26); x = lambda d: 7.2 + out * d * d * 3.4
+    s.limb([(5, 2.6, 2.2), (7, 5.4, 2.3), (x(.3), 10, 2.4), (x(.65), 14, 2.5)], 'fur'); s.limb([(x(.65), 14, 2.4), (x(1) + out * .8, 18.6 - abs(out) * 1.6, 1.7), (x(1) + out * 2.4, 21.4 - abs(out) * 3.6, .8)], 'cream'); return s
 DIM, LIT = (.92, .86, .92), (1.10, 1.06, 1.0)
 def cast():
     s = Pic(CAST); s.a[:] = 0; goods, people_ = views(); rgb = lambda c: np.array([c >> 16, c >> 8 & 255, c & 255], float)
     def to(name, mul):
         if name in ('vest2', 'vest3'): return 4 + (name == 'vest3')
         q = rgb(tone(name)) * mul; return min((i for i in range(1, 16) if i != 3), key=lambda i: ((rgb(CAST[i]) - q) ** 2 * (3, 5, 2)).sum())
-    for i, a in enumerate(goods):
-        a = a[:, 4:26]; on = a != ''
-        for y, mul in ((1, DIM), (34, LIT)): s.a[y:y + 32, 22 * i:22 * i + 22][on] = [to(n, mul) for n in a[on]]
+    for i, both in enumerate(goods):
+        for a, y, mul in zip(both, (1, 34), (DIM, LIT)):
+            a = a[:, 4:26]; on = a != ''; part = s.a[y:y + 32, 22 * i:22 * i + 22]; part[on] = [to(n, mul) for n in a[on]]
+            near = np.zeros_like(on); near[1:] |= on[:-1]; near[:-1] |= on[1:]; near[:, 1:] |= on[:, :-1]; near[:, :-1] |= on[:, 1:]
+            near[30:] = False; part[near & ~on] = 1  # so that two that stand close stay two
     for i, a in enumerate(people_):  # as much of him as the hatch ever shows
         a = a[28:82, 20:78]; on = a != ''; y, x = 67 + 55 * (i // 5), 1 + 59 * (i % 5); s.a[y:y + 54, x:x + 58][on] = [to(n, 1) for n in a[on]]
     DARK, RUST, BRASS, GOLD, SEA, GREY, CLOTH, PALE = 1, 6, 7, 8, 9, 12, 14, 15; R = s.rect
@@ -129,8 +143,11 @@ def cast():
                 for j in (2 + k, n - 2 - k): put(i, j, GREY if i == 6 - w else SEA)
     glass(130, 125, False); glass(150, 125, True)
     x, y = 170, 125; R(x, y + 2, x + 6, y + 9, CLOTH); R(x + 1, y + 4, x + 5, y + 5, 5); R(x + 1, y + 6, x + 4, y + 7, GREY); R(x + 2, y, x + 3, y + 2, 2)  # a tag
-    for x, c, stripe in ((180, CLOTH, 5), (190, PALE, 5)): R(x, y + 1, x + 5, y + 6, c); R(x + 1, y + 3, x + 4, y + 4, stripe); R(x + 2, y, x + 3, y + 2, 2)  # a ticket, and as it plays
+    for x, c, stripe in ((180, GREY, 2), (190, PALE, 5)): R(x, y + 1, x + 5, y + 6, c); R(x + 1, y + 3, x + 4, y + 4, stripe); R(x + 2, y, x + 3, y + 2, 2)  # a ticket, and as it plays
     x = 200; R(x, y, x + 3, y + 3, BRASS); s.a[y + 1, x + 1] = 0; R(x + 1, y + 3, x + 2, y + 7, RUST); R(x + 2, y + 5, x + 3, y + 6, RUST)  # a key
+    own = dict(fur=BRASS, rust=RUST, glow2=BRASS, cream=CLOTH, eye=GOLD, pupil=DARK, nose=5)
+    for k in (0, 1): pets.stamp(s, tiny(k), 210, 125 + 17 * k, own)
+    for k, out in enumerate((-.4, 0, .5, 1)): pets.stamp(s, tail(out), 250 + 17 * k, 125, own)
     return s
 if __name__ == '__main__':
     shop().save(sys.argv[1]); cast().save(sys.argv[2])

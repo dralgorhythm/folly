@@ -99,17 +99,16 @@ static void switchLineIn() {
     else dac.disableLineIn();
 }
 
-// REC was open once: Folly goes on listening, for recLast. With REC's INPUT
-static bool recHears = false;
-static uint8_t recChannel = audio::Hearing::Both;
+static bool recHears = false;   // REC was open once: Folly goes on listening, for recLast
 
 void keepListening() {
     static bool played = false;   // the instrument has the strip
     static int heard = -1;
-    static uint8_t side = audio::Hearing::Both;
+    static int side = audio::Hearing::Both, gain = 0;
     const bool plays = instrument.listens(), on = plays || (recHears && !instrument.rendering());
     const int asked = on ? instrument.hears() : -1;
-    if (on == hearing.on() && plays == played && asked == heard && recChannel == side) return;
+    if (gain != instrument.lineGain()) dac.setLineInGain((uint8_t)(gain = instrument.lineGain()));
+    if (on == hearing.on() && plays == played && asked == heard && instrument.lineSide() == side) return;
     lineIn.want(audio::LineIn::Strip, on && asked < 0);
     switchLineIn();
     // a card's runs have no cable: the first lane is heard there, with the converter on all the same
@@ -118,12 +117,12 @@ void keepListening() {
     hearing.listen(!on            ? audio::Hearing::Nothing
                        : lane < 0 ? audio::Hearing::Line
                                   : audio::Hearing::Lane,
-                   (audio::Hearing::Channel)recChannel);
+                   (audio::Hearing::Channel)instrument.lineSide());
     instrument.hearLane(lane);
     if (plays != played) instrument.setStrip(plays ? &hearing.strip : nullptr, AudioEngine::kInputLate);
     played = plays;
     heard = asked;
-    side = recChannel;
+    side = instrument.lineSide();
 }
 
 #if DBOY_BOARD_SESSION
@@ -172,9 +171,8 @@ class BoardServices : public app::Services {
     void recListen(const app::RecSettings& s, bool on) override {
         const bool line = on && s.source == app::REC_LINE;
         lineIn.want(audio::LineIn::Page, line);
-        if (on && s.source != app::REC_FOLLY) recHears = true, recChannel = s.channel;
+        if (on && s.source != app::REC_FOLLY) recHears = true;
         switchLineIn();
-        if (line) dac.setLineInGain(s.gain);
         recorder.setSource(s.source);
         recorder.setMonitor(on ? s.monitor / 127.0f : 0.0f);
         recorder.setListening(on);
@@ -192,7 +190,7 @@ class BoardServices : public app::Services {
         }
         audio::Recorder::Config c;
         c.source = s.source;
-        c.channel = s.channel;
+        c.channel = (uint8_t)instrument.lineSide();
         c.autoCapture = s.autoCapture != 0;
         c.threshold = powf(10.0f, s.thresholdDb / 20.0f);
         c.stopSeconds = app::kRecStops[s.stop < app::kRecStopChoices ? s.stop : 0];

@@ -21,7 +21,7 @@ constexpr int kSteps = cap::kStepsPerBar;
 // Art pixels, as painted. By shelf, the low one first
 constexpr int kLeft = 30, kRight = 238, kShelf[kRows] = {138, 102, 66}, kTop[kRows] = {106, 70, 36};
 constexpr int kFirst = 43, kApartQ8 = 3085, kHatch = 254, kCounter = 122, kFloor = 141, kShutterTop = 35;
-constexpr int kPost = 240, kKeys = 23, kBeads = 262, kCoins = 291, kOnCounter = 266;
+constexpr int kPost = 240, kKeys = 23, kBeads = 274, kCoins = 291, kOnCounter = 266;
 
 // Windows of the cast sheet
 constexpr int kGoods = 14, kGoodsWide = 22, kGoodsMiddle = 11, kFeet = 30, kOfRow[kRows] = {4, 5, 5};
@@ -31,12 +31,15 @@ enum Pose : uint8_t { kFair, kBlink, kListens, kListensBlink, kBuying, kCounting
 constexpr gfx::Figure kBroker = {1, 67, 58, 54};
 constexpr int kBrokerY = 76, kStraightens = 7, kPosesARow = 5;
 constexpr gfx::Figure kGlass = {130, 125, 12, 30}, kGlassLies = {150, 125, 14, 12}, kTag = {170, 125, 6, 9},
-                      kTicket = {180, 125, 5, 6}, kTicketLit = {190, 125, 5, 6}, kKey = {200, 125, 3, 7};
+                      kTicket = {180, 125, 5, 6}, kTicketLit = {190, 125, 5, 6}, kKey = {200, 125, 3, 7},
+                      kTiny = {210, 125, 38, 16}, kTail = {250, 125, 17, 26};
+enum Tail : uint8_t { kBack, kHangs, kHalfway, kOut };
 
 constexpr uint32_t kWall = 0x38223c, kLampRose = 0x8a5050, kLampEdge = 0xfff8dc, kShade = 0x945838, kBrass = 0xd09050,
                    kGold = 0xffd890, kPaleGold = 0xfff0b0, kSlat = 0x16424e, kSlatDark = 0x0f2c3a, kSlatLit = 0x20606a,
-                   kHook = 0x44507c, kSand = 0xf0c868, kSandDown = 0xd89848;
-constexpr int kGlows = 40, kWide = 26, kRises = 10, kSinks = kStep, kListensFor = 5;   // ticks; the last in steps
+                   kHook = 0x44507c, kUnder = 0x241830, kSand = 0xf0c868, kSandDown = 0xd89848;
+constexpr int kGlows = 40, kWide = 26, kFades = 16, kRises = 10, kSinks = kStep,
+              kListensFor = 5;   // ticks; the last in steps
 
 int placeX(int step) { return kFirst + (step * kApartQ8 >> 8); }
 void block(gfx::Canvas& c, int x, int y, int w, int h, uint32_t col) {
@@ -57,7 +60,7 @@ gfx::Figure good(int row, int kind, bool lit) {
 // the lamp over place x, in flat steps down to the shelf
 void cone(gfx::Canvas& c, int row, int x, uint32_t col, bool wide) {
     const int top = kTop[row] + 1, drop = wide ? 3 : 4;   // rows to one more art pixel each side
-    for (int y = top, half = 6; y < kShelf[row]; y += drop, ++half) {
+    for (int y = top, half = 5; y < kShelf[row]; y += drop, ++half) {
         const int x0 = x - half > kLeft + 2 ? x - half : kLeft + 2,
                   x1 = x + half + 1 < kRight - 2 ? x + half + 1 : kRight - 2;
         block(c, x0, y, x1 - x0, y + drop < kShelf[row] ? drop : kShelf[row] - y, col);
@@ -65,16 +68,27 @@ void cone(gfx::Canvas& c, int row, int x, uint32_t col, bool wide) {
     block(c, x - 5, kTop[row], 11, 1, kLampEdge);
 }
 
+// `lit`: ticks since the shelf's last sound. A lamp goes out in flat steps; one that comes back is dimmer than the hit
+// at home
+uint32_t lampOf(uint32_t lane, int lit, bool home) {
+    const int out = lit <= kGlows - kFades ? 0 : 1 + 3 * (lit - (kGlows - kFades)) / kFades;
+    return gfx::mix(kWall, lane, (lane == kLampRose ? 0 : 120) + (home ? 0 : 25) + out * (home ? 40 : 28));
+}
+
 void shelf(gfx::Canvas& c, const FaceIn& in, const State& s, int r, int lit, int shelves, int now) {
     const int from = kOnRow - room(shelves, r), y = kShelf[r];
-    const uint32_t lane = in.lane[r] ? in.lane[r] : in.lane[kAll], lamp = lane ? gfx::mix(kWall, lane, 120) : kLampRose;
+    const uint32_t own = in.lane[r] ? in.lane[r] : in.lane[kAll], lane = own ? own : kLampRose;
     const bool stroke = s.called && lit < kGlows;
     const auto shines = [&](int i) {
         return stroke || (lit < kGlows && i == s.which[r] % kOnRow) ||
             (s.fresh >> r & 1 && i == kOnRow - 1 && now < kGlows);
     };
     for (int i = from; i < kOnRow; ++i)
-        if (s.on[r][i].name && shines(i)) cone(c, r, placeX(s.on[r][i].step()), lamp, lit < kWide);
+        if (s.on[r][i].name && shines(i)) {
+            const int at = s.on[r][i].step(), since = lit < kGlows ? lit : now;
+            const bool home = stroke || lit >= kGlows || ((now - since + 2 * kBar) / kStep & (kSteps - 1)) == at;
+            cone(c, r, placeX(at), lampOf(lane, since, home), home && lit < kWide);
+        }
     uint16_t back = 0;
     bool owing = false;
     for (int i = from; i < kOnRow; ++i) {
@@ -88,7 +102,7 @@ void shelf(gfx::Canvas& c, const FaceIn& in, const State& s, int r, int lit, int
         const Thing& t = s.on[r][i];
         if (!t.name) continue;
         const int x = placeX(t.step());
-        if (shines(i)) block(c, x - 8, y, 17, 1, kLampEdge);
+        if (shines(i) && (lit < kGlows ? lit : now) < kWide) block(c, x - 8, y, 17, 1, kLampEdge);
         figure(c, in, good(r, t.kind, shines(i)), x - kGoodsMiddle, y - kFeet);
     }
     const int step = now / kStep, hot = in.plays && lit < kStep ? step : -1;
@@ -117,6 +131,27 @@ void sandGlass(gfx::Canvas& c, const FaceIn& in, int stop, int age, int now, boo
     if (runs && up) block(c, kMiddle, kTopY + 13, 1, 15, kSand);
 }
 
+// a night-light for a hit he has heard
+void flame(gfx::Canvas& c, int x, int y, uint32_t col) {
+    static constexpr uint8_t kHalf[] = {0, 1, 2, 1};
+    constexpr int kTall = sizeof(kHalf);
+    for (int i = 0; i < kTall; ++i) block(c, x - kHalf[i], y - 2 - kTall + i, 2 * kHalf[i] + 1, 1, col);
+    block(c, x, y - 4, 1, 2, kLampEdge);
+    block(c, x - 2, y - 2, 5, 2, kShade);
+}
+
+// Tiny, asleep on the kerb: his tail flicks on the beat, and the shutter's bang wakes him
+void tiny(gfx::Canvas& c, const FaceIn& in, bool bang, int now) {
+    constexpr int kX = 250, kY = 128, kAhead = 11;   // ticks: it is out as the beat falls
+    const int u = (now + kAhead) % kBeat;
+    const Tail is = !in.plays ? kHangs : u < 5 ? kHalfway : u < 22 ? kOut : u < 32 ? kHalfway : u < 48 ? kBack : kHangs;
+    gfx::Figure him = kTiny, tail = kTail;
+    if (bang) him.y = (int16_t)(him.y + him.h + 1);
+    tail.x = (int16_t)(tail.x + tail.w * is);
+    figure(c, in, him, kX, kY);
+    figure(c, in, tail, kX + 31, kY + 6);
+}
+
 void shutter(gfx::Canvas& c, int down) {   // art pixels. Its slats stay where they are: only the foot costs tiles
     const int x = kLeft + 2, w = kRight - kLeft - 4, foot = kShutterTop + down;
     block(c, x, kShutterTop, w, down, kSlat);
@@ -136,7 +171,10 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     const State& s = *static_cast<const State*>(in.st);
     for (int r = 0; r < kRows; ++r)
         if (in.channel == r || in.channel == kAll)   // the shelf the lane hears
+        {
             block(c, kLeft + 2, kShelf[r] + 1, kRight - kLeft - 4, 2, mineIn(in));
+            block(c, kLeft + 2, kShelf[r] + 3, kRight - kLeft - 4, 1, kUnder);   // a lane may be as brown as the wood
+        }
     if (!in.cast) return;
     const int now = (int)(in.now % (Tick)kBar), step = now / kStep, rest = in.plays ? 0 : in.rest;
     const int shelves = stopAt(kShelves, in.knobs[kShelves]) + 1, buys = stopAt(kBuys, in.knobs[kBuys]),
@@ -150,12 +188,9 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     }
     for (int r = 0; r < kRows; ++r) {
         const int lit = s.rung[r] > 2 ? kGlows : s.rung[r] * kStep + now % kStep + rest;
-        shelf(c, in, s, r, lit, shelves, now + rest);
         for (int q = 0; q < kSteps && in.plays; ++q)
-            if (s.yours[r] >> q & 1) {
-                block(c, placeX(q) - 3, kShelf[r] - 2, 7, 2, kLampEdge);
-                block(c, placeX(q) - 1, kShelf[r] - 5, 3, 3, in.hears ? gfx::mix(in.hears, 0xffffff, 70) : kGold);
-            }
+            if (s.yours[r] >> q & 1) flame(c, placeX(q), kShelf[r], in.hears ? in.hears : kBrass);
+        shelf(c, in, s, r, lit, shelves, now + rest);
         if (in.plays) {   // now, across every shelf; it glides, on whole screen pixels
             const int x = kFirst * kPx + now * (15 * kApartQ8 >> 8) * kPx / (15 * kStep), end = (kRight - 2) * kPx;
             const int x0 = x - 6 * kPx > (kLeft + 2) * kPx ? x - 6 * kPx : (kLeft + 2) * kPx,
@@ -168,6 +203,8 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
             if (i < room(shelves, r)) figure(c, in, kKey, kKeys, y);
         }
     }
+
+    tiny(c, in, s.called && now >= 2 * kBeat && now < 3 * kBeat + kBeat / 2, now);
 
     // what lies on the counter: up one after the other, down in the bar's last step
     int bought = 0;
@@ -184,7 +221,10 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     gfx::Figure him = kBroker;
     him.x = (int16_t)(him.x + (kBroker.w + 1) * (pose % kPosesARow));
     him.y = (int16_t)(him.y + (kBroker.h + 1) * (pose / kPosesARow));
-    const int y = kBrokerY - (buying ? kStraightens : 0) + (in.now / (2 * kBeat) & 1);
+    const int up = buying ? now + rest - kDecide * kStep : 0, left = kBar - now - rest;
+    const int tall = up < left ? up / 2 : left / 2;
+    const int y = kBrokerY - (tall < kStraightens ? (tall > 0 ? tall : 0) : kStraightens) +
+        ((in.now + kBeat / 2) / (2 * kBeat) & 1);   // off the beat, where the rest moves
     him.h = (int16_t)(kCounter - y < kBroker.h ? kCounter - y : kBroker.h);
     figure(c, in, him, kHatch, y);
     for (int r = 0; r < kRows; ++r) {   // what they owe, each shelf's dearest
@@ -215,9 +255,14 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
         if (i < buys - (buying ? bought : 0)) figure(c, in, kTag, kPost + 3, 94 + 12 * i);
     }
     if (s.called) {   // one beat lit, down in one, shut, up in one; STOP lifts it
-        int down = now < kBeat ? 0 : now < 2 * kBeat ? now - kBeat : now < 3 * kBeat ? kBeat : kBar - now;
+        constexpr int kWay = kFloor - kShutterTop, kBounces = 12;
+        const int in4 = now % kBeat, up4 = kBeat - in4;
+        int down = 0;
+        if (now >= 3 * kBeat) down = kWay * up4 / kBeat * up4 * (3 * kBeat - 2 * up4) / (kBeat * kBeat);
+        else if (now >= 2 * kBeat) down = kWay - (now - 2 * kBeat < kBounces ? 2 : 0);
+        else if (now >= kBeat) down = kWay * in4 / kBeat * in4 / kBeat;   // it falls
         down = down * (rest < kRestTicks ? kRestTicks - rest : 0) / kRestTicks;
-        if (down) shutter(c, (kFloor - kShutterTop) * down / kBeat);
+        if (down) shutter(c, down);
     }
 }
 

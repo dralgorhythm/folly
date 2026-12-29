@@ -208,6 +208,12 @@ static void dimLineIn(const BindCtx& x, int, Cell& c) {
     c.dis = x.rec.source != 0;
     if (c.dis) c.why = Toast::LineInOnly;
 }
+static void dimMonitor(const BindCtx& x, int v, Cell& c) {
+    dimLineIn(x, v, c);
+    if (c.dis || !x.rec.laneOpen) return;
+    c.dis = true;
+    c.why = Toast::OpenLanePlays;
+}
 static void dimRate(const BindCtx& x, int, Cell& c) {
     c.dis = x.g.prog.advance == ADV_WORLD;
     if (c.dis) c.why = Toast::WorldMovesChords;
@@ -272,10 +278,10 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::PartVoices, "VOICES ", REF(U8, x.pj.sounds[x.arg].voices), 1, 8, BF_PLACE | BF_PART, 0.0f, 0, 1, hiVoices,
      nullptr, warnVoices},
     // REC
-    {BD::RecGain, "GAIN", REF(U8, x.rec.gain), 0, 15, BF_RELISTEN, 15.0f, 0, 1, nullptr, showRecGain, dimLineIn},
-    {BD::RecChannel, "INPUT", REF(U8, x.rec.channel), 0, 2, 0, 0.0f, 0, 1, nullptr, showRecChannel},
+    {BD::RecGain, "GAIN", REF(U8, x.pj.lineGain), 0, 15, 0, 15.0f, 0, 1, nullptr, showRecGain, dimLineIn},
+    {BD::RecChannel, "INPUT", REF(U8, x.pj.lineSide), 0, 2, 0, 0.0f, 0, 1, nullptr, showRecChannel},
     {BD::RecMonitor, "MONITOR", REF(U8, x.rec.monitor), 0, 127, BF_FINE | BF_RELISTEN, 127.0f, 0, 1, nullptr,
-     showRecMonitor, dimLineIn},
+     showRecMonitor, dimMonitor},
     {BD::RecStop, "AUTO STOP", REF(U8, x.rec.stop), 0, kRecStopChoices - 1, 0, 0.0f, 0, 1, nullptr, showRecStop,
      dimInBars},
     {BD::RecBars, "BARS", REF(U8, x.rec.bars), 0, kRecBarChoices - 1, 0, 0.0f, 0, 1, nullptr, showRecBars, idleBars},

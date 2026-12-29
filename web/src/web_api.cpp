@@ -395,14 +395,13 @@ struct WebServices : HostServices {
         recorder.setMonitor(on ? s.monitor / 127.0f : 0.0f);
         recorder.setListening(on);
         lineIn.want(audio::LineIn::Page, on && s.source == REC_LINE);
-        if (on && s.source != REC_FOLLY) recHears = true, recChannel = s.channel;
-        lineGain = powf(10.0f, s.gain * 1.5f / 20.0f);
+        if (on && s.source != REC_FOLLY) recHears = true;
     }
     bool recStart(const RecSettings& s) override {
         if (kept.size() >= 64) return false;   // a minute each at most: the page has a heap to live in
         audio::Recorder::Config c;
         c.source = s.source;
-        c.channel = s.channel;
+        c.channel = (uint8_t)side;
         c.autoCapture = s.autoCapture != 0;
         c.threshold = powf(10.0f, s.thresholdDb / 20.0f);
         c.stopSeconds = kRecStops[s.stop < kRecStopChoices ? s.stop : 0];
@@ -476,18 +475,19 @@ struct WebServices : HostServices {
     void keepListening(audio::Instrument& inst) {
         const bool plays = inst.listens(), on = plays || (recHears && !inst.rendering());
         const int asked = on ? inst.hears() : -1;
-        if (on == hearing.on() && plays == played && asked == heard && recChannel == side) return;
+        lineGain = powf(10.0f, (float)inst.lineGain() * 1.5f / 20.0f);
+        if (on == hearing.on() && plays == played && asked == heard && inst.lineSide() == side) return;
         lineIn.want(audio::LineIn::Strip, on && asked < 0);
         if (on) lendStrip();
         hearing.listen(!on             ? audio::Hearing::Nothing
                            : asked < 0 ? audio::Hearing::Line
                                        : audio::Hearing::Lane,
-                       (audio::Hearing::Channel)recChannel);
+                       (audio::Hearing::Channel)inst.lineSide());
         inst.hearLane(asked);
         if (plays != played) inst.setStrip(plays ? &hearing.strip : nullptr);
         played = plays;
         heard = asked;
-        side = recChannel;
+        side = inst.lineSide();
     }
     void lendStrip() {
         if (!stripRoom.empty()) return;
@@ -496,7 +496,7 @@ struct WebServices : HostServices {
     }
     bool recHears = false, played = false;   // REC was open once; the instrument has the strip
     int heard = -1;
-    uint8_t recChannel = audio::Hearing::Both, side = audio::Hearing::Both;
+    int side = audio::Hearing::Both;
     float monitorPeak[2] = {};
     audio::LineIn lineIn;
     SpreadRoom spreadRoom;

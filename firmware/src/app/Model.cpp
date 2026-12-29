@@ -616,6 +616,8 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
     clampTo(pj.tempRelease, 0, kTempReleases - 1);
     clampTo(pj.tempLand, 0, kTempLands - 1);
     if (pj.hears > cap::kLanes) pj.hears = 0;
+    clampTo(pj.lineGain, 0, 15);
+    clampTo(pj.lineSide, 0, 2);
     sanitizeRow(pj);
     sanitizeMoves(pj, paramsOf);
     sanitizeMinted(pj);

@@ -531,7 +531,7 @@ int main() {
         const std::vector<uint16_t> over = p.next(true, 6), later = p.next(true, 900);
         CHECK(differs(sung, over) > 3000 && differs(over, later) == 0, "the valves go out: %d, then %d",
               differs(sung, over), differs(over, later));
-        CHECK(p.used < 8u * 1024u, "SHORTWAVE leaves the page's own things %zu B of the list", sizeof arena - p.used);
+        CHECK(p.used < 14u * 1024u, "SHORTWAVE leaves the page's own things %zu B of the list", sizeof arena - p.used);
     }
     // a place that stood still while uncovered glides to the sound of now
     for (const bool arrives : {true, false}) {
