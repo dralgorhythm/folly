@@ -1,6 +1,8 @@
 # The engine LIVE, which plays what comes in
 
-**Waits for:** a card (K25)
+**Waits for:** #1206 (by hand, with a cable in LINE IN; holds nothing)
+
+**So far:** two LIVE lanes in the dearest songs ran on the card of 2026-12-29 with nothing late, fed by the song's first lane
 
 **Check:** Folly's own output or a phone into LINE IN, a LIVE lane with a hit on each beat over a dense song. WHEN on NOW, BEAT AGO and LAST HIT, then TUNE up an octave, then REVERSE
 

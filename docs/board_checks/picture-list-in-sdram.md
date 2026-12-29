@@ -1,6 +1,8 @@
 # The picture's list in SDRAM, and the sequencer, the sampler and BAD LINE run from RAM_D1
 
-**Waits for:** the next card that plays the songs and the pages (#2386)
+**Waits for:** #2386: keep the files in RAM_D1, or take one out
+
+**So far (2026-12-29):** nothing late, the pages within 4% of before, `unpacked` 498. The songs are not lighter: the same as on 1.0.1, or up to 0.6 points dearer on average
 
 **Check:** the runs of K23 again: `songs`, the pages under a whole LEMON SODA, `start`.
 
