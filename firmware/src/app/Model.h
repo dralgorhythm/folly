@@ -764,6 +764,8 @@ struct Project {
     uint8_t rowLoop;   // at the end: 1 back to the first slot, 0 stop
     uint8_t kit;   // 0 none
     uint8_t hears;   // what Folly listens to: 0 LINE IN, 1 to 10 a lane
+    uint8_t lineGain;   // the line input's: 0..15, 1.5 dB each
+    uint8_t lineSide;   // audio::Hearing::Channel: both, the left one, the right one
     uint16_t mints;   // minted so far: a number is never used twice, so a stored hand or row means one card
     MintedCard minted[cap::kMintedCards];
     // measured on save (audio/Loudness.h), quarter dB below full scale; 0: never

@@ -32,7 +32,9 @@ DBOY_NEXT(nRowEvents, rowLen);
 DBOY_NEXT(rowLen, rowLoop);
 DBOY_NEXT(rowLoop, kit);
 DBOY_NEXT(kit, hears);
-DBOY_NEXT(hears, mints);
+DBOY_NEXT(hears, lineGain);
+DBOY_NEXT(lineGain, lineSide);
+DBOY_NEXT(lineSide, mints);
 DBOY_NEXT(mints, minted);
 DBOY_NEXT(minted, loud);
 #undef DBOY_NEXT
