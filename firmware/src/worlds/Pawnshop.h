@@ -1,6 +1,6 @@
-// Pawnshop: it buys hits from the lane it hears, or the sounds of a LIVE lane, and plays them back where they stood in
-// the bar. What is left there
-// owes interest: it comes back more often every bar, until the term is up and all of it is called in. Playing pays.
+// Pawnshop: it buys hits from the lane it hears, of a LIVE lane the sounds themselves, and plays them back where they
+// stood in the bar. What is left there owes interest: it comes back more often every bar, until the term is up and all
+// of it is called in. Playing into a LIVE lane pays.
 #pragma once
 #include "worlds/World.h"
 
