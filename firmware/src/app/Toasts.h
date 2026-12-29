@@ -399,6 +399,7 @@
 // does something.
 #define FOLLY_ERRORS(X) \
     X(StopShutsLive, GLYPH_STOP " AGAIN SHUTS LIVE") \
+    X(LiveHowls, "LIVE HEARS LINE IN: A MIC BY A SPEAKER HOWLS") \
     X(RecAgainDrops, GLYPH_REC " AGAIN DROPS TAKE") \
     X(DotAgainDrops, GLYPH_KEEP " AGAIN DROPS TAKE") \
     X(ClearAgainDrops, GLYPH_RING " AGAIN DROPS TAKE") \
