@@ -97,6 +97,7 @@ void Bench::look(const audio::Strip* s, uint32_t ms, float stepMs, bool playing,
         peak = pipe(s, n, before, stepMs);
         seen_ = end_;
     }
+    tuner_.look(s, ms);
     const float fall = dt * (1.0f / 300.0f) * fmaxf(0.25f, level_);
     level_ = fmaxf(peak > kNoise ? peak : 0.0f, level_ > fall ? level_ - fall : 0.0f);
 
@@ -141,6 +142,7 @@ void Bench::replay(const Icing& bar, uint32_t ms, float step) {
     bar_[now_] = bar;
     memset(&bar_[now_ ^ 1], 0, sizeof bar_[0]);
     quietMs_ = lineMs_ = hitMs_ = 1e6f;
+    tuner_.look(nullptr, ms);
 }
 
 int Bench::last(int band, int ago) const {

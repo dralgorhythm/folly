@@ -21,6 +21,7 @@
 #include "app/Transport.h"
 #include "app/Ui.h"
 #include "gfx/Screen.h"
+#include "gfx/Tuner.h"
 #include "core/Random.h"
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
@@ -1462,6 +1463,26 @@ void passHomeRun() {
     // another page measured something else
     passLongest = holdUi->mode() == app::Mode::Play ? (from - HoldClock::ticks()) & 0xFFFFFF : 0xFFFFFF;
 }
+// pass.tune: the scale on LIVE's page works out one low note, which takes it the longest (at most 30 times a second)
+void passTuneRun() {
+    static audio::Strip strip;
+    static gfx::Tuner tuner;
+    constexpr uint32_t kFrames = sizeof grainAudio / sizeof grainAudio[0];
+    strip.lend(grainAudio, kFrames);
+    float x[kBlock], t = 0.0f;
+    passLongest = 0;
+    for (uint32_t ms = 1000; ms < 1400; ms += 40) {
+        for (int at = 0; at < 1764; at += kBlock) {
+            for (float& f : x) f = 0.5f * t - 0.25f, t += 41.2f / 44100.0f, t -= t >= 1.0f ? 1.0f : 0.0f;
+            strip.block(x, kBlock, {}, 0);
+        }
+        const uint32_t from = HoldClock::ticks();
+        tuner.look(&strip, ms);
+        const uint32_t took = (from - HoldClock::ticks()) & 0xFFFFFF;
+        if (took > passLongest) passLongest = took;
+    }
+    if (!tuner.steady() || tuner.note() != 28) passLongest = 0xFFFFFF;   // it measured something else
+}
 constexpr int kStressRuns = 600;   // four steps at 140 BPM, two of them locked
 
 // The sampler (audio/Sampler.h) on hits from the scene's sampled lanes (6-9), at the board's rate. sampler.voice and
@@ -2196,6 +2217,7 @@ const Kernel kKernels[] = {
     {"pass.list", [] {}, passListRun, 1, true, 0, &passLongest},
     {"pass.home", [] {}, passHomeRun, 1, true, 0, &passLongest},
     {"pass.keep", [] {}, passKeepRun, 1, true, 0, &passLongest},
+    {"pass.tune", [] {}, passTuneRun, 1, true, 0, &passLongest},
     {"stress.retune", retunePrepare, retuneBlock, kStressRuns, true, kWarm, &retuneTook},
     {"screen.page", pagePrepare, pageBlock, 1, true, 0, &pageTook},
     {"engine.compile", [] {}, [] { compileRun(false); }, 1, true, 0, &compileWorst},

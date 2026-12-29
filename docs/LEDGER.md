@@ -298,6 +298,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | pass.list | 662618 | working out one picture of PRISM's filter page |
 | pass.home | 485360 | working out one picture of HOME |
 | pass.keep | 336064 | the longest pass of keeping that song while it plays |
+| pass.tune | 345229 | the scale on LIVE's page working out one low note, at most 30 times a second |
 | stress.retune | 191075 | six MODAL lanes, every knob moved in one block |
 | screen.page | 7021990 | one page opening, in the main loop: not a block |
 | engine.compile | 1866 | the dearest `compile()` without `kDearCompile` |

@@ -792,6 +792,12 @@ add_executable(strip_test audio/test_strip.cpp ../firmware/src/audio/KeepLast.cp
 target_include_directories(strip_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(strip_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME strip COMMAND strip_test)
+
+# The baker's scale (gfx/Tuner.h): known notes, strings, chords, noise and hum
+add_executable(tuner_test audio/test_tuner.cpp ../firmware/src/gfx/Tuner.cpp ../firmware/src/audio/Strip.cpp)
+target_include_directories(tuner_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(tuner_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME tuner COMMAND tuner_test)
 # Where each sound on it begins (audio/Marks.h)
 add_executable(marks_test audio/test_marks.cpp ../firmware/src/audio/Marks.cpp ../firmware/src/audio/Strip.cpp)
 target_include_directories(marks_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)

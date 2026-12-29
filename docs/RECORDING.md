@@ -25,6 +25,11 @@ take of FOLLY mutes the lanes that sounded in it, or the song would play twice. 
 HEARS is also what LIVE plays: LINE IN or a lane, saved with the song (`Project::hears`). FOLLY is for one take and changes neither. A
 take of a lane goes round in that lane's place, and mutes it when it is kept.
 
+The scale in the bakery, on LIVE's page and REC's, tunes what HEARS hears, a muted LIVE lane too (`gfx/Tuner.h`; A is 440 Hz). A note's period is looked
+for over 87 ms of the strip and then measured over as many periods as fit in it, which is what makes it good to a cent (the test `tuner`). A chord
+repeats like one low note, so a note counts only when something sounds as low as its period says. The mains' hum is a steady note, so 50 and 60 Hz and
+twice those are left out while they are soft.
+
 ## Keeping it
 
 OK sets the lane's TRIM so that the take is as loud as it was heard, with LEVEL and MAIN where they stand (`asLoudAsHeard`; the test `take_bars` holds

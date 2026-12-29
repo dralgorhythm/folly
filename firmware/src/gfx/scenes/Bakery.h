@@ -52,6 +52,10 @@ void bag(Canvas& cv, const Backdrop& cast, const Bench& bench, float stepMs, con
 // The baker follows the bag, pushes it off at the bar line and shuts their eyes at jam; Fern looks up for jam only.
 void people(Canvas& cv, const Backdrop& cast, const Bench& bench, float stepMs, const Moves& m);
 
+// The scale on the counter shows how far a note is from in tune, and lies empty without one. `words`: under it there is
+// room for them
+void scale(Canvas& cv, const Tuner& t, bool words);
+
 // Lines on the cake where THRESHOLD is, of `level` (Icing::level)
 void threshold(Canvas& cv, float level);
 // REC's: the bars in the window, `all` of the shelf's from `first` on. `from`, `n`: the ones that count; `kept`: ms

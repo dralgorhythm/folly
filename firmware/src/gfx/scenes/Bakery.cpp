@@ -1,6 +1,8 @@
 #include "gfx/scenes/Bakery.h"
 
+#include "app/Theory.h"
 #include "gfx/WaveScratch.h"
+#include "gfx/fonts/Fonts.h"
 
 namespace gfx::scenes::bakery {
 namespace {
@@ -281,6 +283,35 @@ void people(Canvas& cv, const Backdrop& cast, const Bench& b, float stepMs, cons
     cv.figure(kBakerX * kPx, (kBakerY - hop) * kPx, kBaker.w - 1, kHat, cast, sx, sy, 0, 0);
     const bool up = goes && jams > 160.0f && ((jams < 730.0f) || (jams > 900.0f && jams < 1200.0f));
     cv.figure(kFernX * kPx, kFernY * kPx, kFern.w - 1, kFern.h - 1, cast, kFern.x + up * kFern.w, kFern.y, 0, 0);
+}
+
+void scale(Canvas& cv, const Tuner& t, bool words) {
+    constexpr int kX = 52, kY = 121, kFace = 15, kWord = 414, kTall = 24;   // kWord, kTall: of the screen
+    constexpr float kTurn = 1.3f * 3.1415927f / 180.0f;   // a cent's
+    constexpr uint32_t kInk = 0x3a2440, kGreen = 0x3a8a3c, kFlour = 0xf0e4c8, kLime = 0xe4f0c0;
+    const bool shows = t.steady(), good = shows && t.inTune();
+    disc(cv, kX, kY, (float)kFace, good ? kLime : kFlour);
+    const auto line = [&](float cents, int from, int to, int wide, uint32_t c) {
+        const float x = sinf(cents * kTurn), y = cosf(cents * kTurn);
+        for (int i = from; i <= to; ++i) {
+            const int px = kX + nearest((float)i * x), py = kY - nearest((float)i * y);
+            art(cv, px, py, px + (y > fabsf(x) ? wide : 1), py + (y > fabsf(x) ? 1 : wide), c);
+        }
+    };
+    for (int c = -50; c <= 50; c += 25) line((float)c, c ? 12 : 10, 13, c ? 1 : 2, c ? 0x8c6c58 : kGreen);
+    line(t.needle(), 0, 12, 2, good ? kGreen : 0xc8402c);
+    art(cv, kX - 1, kY - 1, kX + 3, kY + 2, kInk);
+    if (!shows) return;
+    app::Str<8> note;
+    note.add(app::kNoteNames[t.note() % 12]).num(t.note() / 12 - 1);
+    cv.text(fonts::kDisplay700_22, kX * kPx + 2, kY * kPx + 13, note.c_str(), kInk, Align::Center);
+    if (!words) return;
+    app::Str<12> word;
+    if (good) word.add("IN TUNE");
+    else word.num(t.cents() < 0 ? -t.cents() : t.cents()).add(t.cents() < 0 ? " FLAT" : " SHARP");
+    const int wide = Canvas::measure(fonts::kDisplay600_16, word.c_str()) + 22;
+    cv.fill(kX * kPx + 2 - wide / 2, kWord, wide, kTall, 0x0c0e18, 255, kTall / 2);
+    cv.text(fonts::kDisplay600_16, kX * kPx + 2, kWord + 4, word.c_str(), good ? 0x96d282 : kCream, Align::Center);
 }
 
 void threshold(Canvas& cv, float level) {
