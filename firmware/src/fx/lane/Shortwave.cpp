@@ -7,9 +7,9 @@
 #include "fx/lane/Shortwave.h"
 #include "lean/LeanDsp.h"
 
-// SHORTWAVE: the lane's own sound is a voice, heard in eleven bands; four saws on a chord go through the same bands, each
-// as strong as the voice is there. At half the rate. The chord is the song's, or the notes the lane struck last. With no
-// voice (hum and hiss are none) it is silent.
+// SHORTWAVE: the lane's own sound is a voice, heard in eleven bands; four saws on a chord go through the same bands,
+// each as strong as the voice is there. At half the rate. The chord is the song's, or the notes the lane struck last.
+// With no voice (hum and hiss are none) it is silent.
 namespace fx {
 namespace lane {
 namespace {
@@ -75,7 +75,8 @@ constexpr float kLoud = 0.1f;   // about as loud as what came in, before Match
 // A line's own hum and hiss, found where it is quietest: from -63 dB, so that a gap can't let the hiss in, to -48
 constexpr float kFloorLo = 0.0007f, kFloorHi = 0.004f;
 
-// Where the saws, the noise and their bands stand decides how a short hit sounds, so each hit after a silence finds them the same.
+// Where the saws, the noise and their bands stand decides how a short hit sounds, so each hit after a silence finds
+// them the same.
 DBOY_COLD void tune(State& s) {
     s.noise = 22222;
     for (int k = 0; k < Place::kNotes; ++k) s.phase[k] = 0.23f * (float)k;
@@ -165,8 +166,8 @@ __attribute__((noinline)) void sing(Band& b, const Pass& pass_, const float* x, 
     }
     b.saws = t;
 }
-// VALVES: neighbours share one strength, and all together are as loud as they were. VOICE: a band sings what the voice has `shift` bands below it, so a smaller
-// mouth's vowels lie higher.
+// VALVES: neighbours share one strength, and all together are as loud as they were. VOICE: a band sings what the voice
+// has `shift` bands below it, so a smaller mouth's vowels lie higher.
 __attribute__((noinline)) void share(const float* loud, float* out, float bands, float shift) {
     constexpr int kTop = kVoiceBands - 1;
     float even[kVoiceBands];
@@ -267,7 +268,8 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     }
     shares(s, from);
     for (int k = 0; k < kVoiceBands; k += step) hear(s.band[k], kPass[k], x, h, s.fall);
-    for (int k = 1; s.lite && k < kVoiceBands; k += 2) s.band[k].loud = 0.5f * (s.band[k - 1].loud + s.band[k + 1].loud);
+    for (int k = 1; s.lite && k < kVoiceBands; k += 2)
+        s.band[k].loud = 0.5f * (s.band[k - 1].loud + s.band[k + 1].loud);
     s.shift += 0.05f * per * ((float)s.mouth * kMouthStep - s.shift);
     s.turn = fminf(1.0f, s.turn + 0.02f * per);
     s.quiet = shares(s, to) < 1e-4f;
@@ -301,41 +303,39 @@ float cost(const int16_t*) { return 2.6f; }
 float liteCost(const int16_t*) { return 1.9f; }
 const Preset kPresets[] = {
     // WET, MODEL, CHORD, VALVES, VOICE, STATIC, AFTERGLOW
-    {"ON THE AIR", {1000, 0, OfSong, 11, 2, 400, 300}},
-    {"ROBOT", {1000, 0, OfSong, 4, 2, 200, 150}},
-    {"BIG VOICE", {1000, 0, OfSong, 11, 0, 300, 400}},
-    {"SMALL VOICE", {900, 0, OfSong, 11, 4, 600, 250}},
-    {"AFTER MIDNIGHT", {600, 0, OfSong, 9, 2, 300, 900}},
-    {"DRUMS THAT SING", {800, 0, OfSong, 11, 3, 700, 450}},
+    {"ON THE AIR", {1000, 0, OfSong, 11, 2, 400, 300}},     {"ROBOT", {1000, 0, OfSong, 4, 2, 200, 150}},
+    {"BIG VOICE", {1000, 0, OfSong, 11, 0, 300, 400}},      {"SMALL VOICE", {900, 0, OfSong, 11, 4, 600, 250}},
+    {"AFTER MIDNIGHT", {600, 0, OfSong, 9, 2, 300, 900}},   {"DRUMS THAT SING", {800, 0, OfSong, 11, 3, 700, 450}},
     {"PLAY THE WORDS", {1000, 0, OfLane, 11, 2, 500, 200}},
 };
 }   // namespace
 extern const EffectDesc kShortwave;
-constexpr EffectDesc kShortwave = {core::unit::LaneShortwave,
-                                 "SHORTWAVE",
-                                 kDefs,
-                                 kParams,
-                                 kPages,
-                                 1,
-                                 Mix::Power,
-                                 sizeof(State),
-                                 0,
-                                 1.0f,
-                                 {{VALVES, 8}, {VOICE, kMouths - 1}, {STATIC, 1000}, {AFTERGLOW, 1000}, {kNoValue, 0}},
-                                 start,
-                                 set,
-                                 process,
-                                 cost,
-                                 kPresets,
-                                 sizeof(kPresets) / sizeof(kPresets[0]),
-                                 false,
-                                 lite,
-                                 liteCost,
-                                 nullptr,
-                                 nullptr,
-                                 real,
-                                 place,
-                                 level,
-                                 true};
+constexpr EffectDesc kShortwave = {
+    core::unit::LaneShortwave,
+    "SHORTWAVE",
+    kDefs,
+    kParams,
+    kPages,
+    1,
+    Mix::Power,
+    sizeof(State),
+    0,
+    1.0f,
+    {{VALVES, 8}, {VOICE, kMouths - 1}, {STATIC, 1000}, {AFTERGLOW, 1000}, {kNoValue, 0}},
+    start,
+    set,
+    process,
+    cost,
+    kPresets,
+    sizeof(kPresets) / sizeof(kPresets[0]),
+    false,
+    lite,
+    liteCost,
+    nullptr,
+    nullptr,
+    real,
+    place,
+    level,
+    true};
 }   // namespace lane
 }   // namespace fx

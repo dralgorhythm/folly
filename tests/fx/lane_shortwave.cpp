@@ -1,5 +1,5 @@
-// SHORTWAVE (fx/lane/Shortwave.cpp) by what a player would hear: your sound, sung on a chord. What every effect must hold
-// (no click, WET, order, ids) is in lane_fx.
+// SHORTWAVE (fx/lane/Shortwave.cpp) by what a player would hear: your sound, sung on a chord. What every effect must
+// hold (no click, WET, order, ids) is in lane_fx.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -85,7 +85,8 @@ Sound plucks(float sec, std::vector<float> hz, float every) {
     for (size_t i = 0; i < x.size(); ++i) {
         const float t = (float)i / kSr, in = std::fmod(t, every);
         for (float f : hz)
-            for (int h = 1; h < 8; ++h) x[i] += 0.2f / (float)h * std::sin(kTurn * f * (float)h * in) * std::exp(-in * (2.0f + (float)h));
+            for (int h = 1; h < 8; ++h)
+                x[i] += 0.2f / (float)h * std::sin(kTurn * f * (float)h * in) * std::exp(-in * (2.0f + (float)h));
     }
     return x;
 }
@@ -174,7 +175,8 @@ int main() {
            "its page is told the notes it sings");
     }
     {
-        const Sound in[] = {voice(6), plucks(6, {82, 124, 165}, 0.5f), plucks(6, {110, 165, 220, 277}, 1.0f), voice(6, 0.05f)};
+        const Sound in[] = {voice(6), plucks(6, {82, 124, 165}, 0.5f), plucks(6, {110, 165, 220, 277}, 1.0f),
+                            voice(6, 0.05f)};
         float worst = 0.0f;
         for (int p = 0; p < d.nPresets; ++p) {
             printf("     %-16s", d.presets[p].name);
@@ -215,7 +217,8 @@ int main() {
             const Sound y = l.play(x);
             fell[k] = db(rms(y, 2.3f, 2.4f)) - db(rms(y, 1.5f, 2.0f));
         }
-        printf("     0.35 s after the voice stops: %.0f dB with AFTERGLOW at 0, %.0f with it at 600 ms\n", fell[0], fell[1]);
+        printf("     0.35 s after the voice stops: %.0f dB with AFTERGLOW at 0, %.0f with it at 600 ms\n", fell[0],
+               fell[1]);
         ok(fell[0] < -50 && fell[1] > -12 && fell[1] < -2, "AFTERGLOW rings on after you stop, and not without it");
     }
     {   // one vowel's middle, a tone in the middle bands
