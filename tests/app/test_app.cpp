@@ -6347,6 +6347,29 @@ static void testSlices() {
         ok(guessBeats(rate * 4, rate, 120) == 3, "four seconds at 120 is 8 beats");
         ok(guessBeats(rate * 2, rate, 174) == 3 || guessBeats(rate * 2, rate, 174) == 2,
            "two seconds near 174: 4 or 8 beats");
+        {   // a search that stops and goes on
+            const auto same = [&](const std::vector<int16_t>& w, uint32_t hz, uint32_t piece) {
+                static SliceMap all, bits;
+                all = bits = SliceMap{};
+                const uint32_t len = (uint32_t)w.size();
+                detectSlices(w.data(), len, hz, 90, 0, all);
+                int calls = 1;
+                while (!detectSlices(w.data(), len, hz, 90, 0, bits, piece)) ++calls;
+                return memcmp(&all, &bits, sizeof(all)) == 0 ? calls : 0;
+            };
+            ok(same(busy, rate, 1) == 401 && same(mix, rate, 5000) > 10 && same(d, 22050, 44100) > 2 &&
+                   same(d, rate, frames * 2) == 2 && same(silent, rate, 9999) > 1,
+               "cut in pieces of any size, a sample gets the same slices");
+            SliceMap a{}, b{};
+            detectSlices(mix.data(), frames, rate, 90, 0, a);
+            detectSlices(d.data(), frames, rate, 90, 0, b, 30000);   // given up for another sample
+            while (!detectSlices(mix.data(), frames, rate, 90, 0, b, 30000)) {}
+            ok(memcmp(&a, &b, sizeof(a)) == 0, "a search given up leaves nothing in the next one");
+            detectSlices(mix.data(), frames, rate, 90, 0, b, 30000);
+            detectSlices(d.data(), frames, rate, 90, 0, m);   // a press cuts at once, in between
+            while (!detectSlices(mix.data(), frames, rate, 90, 0, b, 30000)) {}
+            ok(memcmp(&a, &b, sizeof(a)) == 0, "nor does a cut made at once in the middle of it");
+        }
         SliceMap e;
         memset(&e, 0, sizeof(e));
         e.frames = 1000;
@@ -6753,6 +6776,54 @@ static void testSlices() {
         r.lane(8).smpParam(PG_SLC, SLC_MODE) = SLICE_SYNC;
         ok(on() == SLICE_SYNC && r.lane(8).sample() == 4,
            "a stab the player runs in SYNC stays so from one to the next");
+    }
+    for (const bool playing : {false, true}) {   // a kit brings a long loop: the panel cuts it a piece a pass
+        Rig r;
+        r.tp.playing = playing;
+        std::vector<uint32_t> hits;
+        for (int i = 0; i < 16; ++i) hits.push_back((uint32_t)i * 13000);
+        const std::vector<int16_t> loop = burstLoop(hits, 220500), other = burstLoop({0, 60000, 150000}, 220500);
+        const auto brings = [&](int smp, const std::vector<int16_t>& w) {
+            r.lib->items[smp].data = w.data();
+            r.lib->items[smp].length = (uint32_t)w.size();
+            r.lib->items[smp].rate = rate;
+            r.lane(7).smpParam(PG_SMP, 0) = (int16_t)smp;
+            r.lane(7).smpParam(PG_SLC, SLC_MODE) = SLICE_SYNC;
+        };
+        const auto pass = [&](uint32_t ms) {
+            r.sv.now += ms;
+            r.ui->tick();
+        };
+        const auto cuts = [&](int smp) {
+            const SliceMap* m = findSlices(*r.pj, smp);
+            return m ? (int)m->count : 0;
+        };
+        const auto passes = [&](int smp) {
+            int n = 0;
+            for (; n < 40 && !cuts(smp); ++n) pass(n ? 5 : 60);
+            return n;
+        };
+        brings(3, loop);
+        const int n = passes(3);
+        ok(n >= 5 && n < 10 && cuts(3) == 16,
+           "five seconds take a few passes, one after the other: " + std::to_string(n));
+        ok(!r.ui->edited(), "and a cut the device makes is no edit of the player's");
+        brings(4, loop);
+        ok(passes(4) < 10 && r.ui->edited(), "while the player's own, before it, stays one");
+        brings(5, loop);
+        pass(60);
+        pass(5);
+        brings(6, other);   // another kit lands in the middle
+        ok(passes(6) < 10 && cuts(6) == 3 && !cuts(5), "a sample that comes in the middle gets its own slices");
+        brings(5, loop);
+        pass(60);
+        r.lane(7).smpParam(PG_SLC, SLC_MODE) = SLICE_OFF;
+        for (int i = 0; i < 40; ++i) pass(20);
+        ok(!cuts(5), "a lane that stops asking gets none");
+        r.lane(7).smpParam(PG_SLC, SLC_MODE) = SLICE_SYNC;
+        pass(60);
+        r.ui->refreshSlices();
+        ok(cuts(5) == 16, "and a press finishes at once");
     }
     {
         Project* p = new Project;
