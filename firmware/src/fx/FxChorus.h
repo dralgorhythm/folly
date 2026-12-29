@@ -1,6 +1,8 @@
 #ifndef __FX_CHORUS_H
 #define __FX_CHORUS_H
 
+#include <vector>
+
 #include "fx/FxUtil.h"
 
 // The shared CHORUS send, 100% wet: a modulated line per channel, the right LFO up to half a cycle behind (WIDTH).
@@ -19,7 +21,7 @@ class FxChorus {
     static constexpr int kRing = 2048;   // 46 ms at 44.1 kHz
     static constexpr int kTable = 256;
     float sinTab_[kTable + 1];
-    float ring_[2][kRing];
+    std::vector<float> ring_;   // both channels', one behind the other, in SDRAM: read and written in a row
     int w_ = 0;
     static constexpr int kCtl = 16;   // samples
     // room for the sweep, a control block and the interpolation's neighbour

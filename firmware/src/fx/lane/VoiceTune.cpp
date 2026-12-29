@@ -439,6 +439,7 @@ DBOY_COLD float level(const void* p, int k) {
     if (k == kTuneTo) return s.want > 0 ? (float)s.want * (1 / 128.0f) : 0;
     const float in = 69.0f + 12.0f * lean::fastLog2(44100.0f / 440.0f / period);
     if (k == kTuneHeard) return in * (1 / 128.0f);
+    if (k < kTuneLead || k > kTuneOther2) return 0;   // another effect's page asked
     const Voice& v = s.v[k - kTuneLead];
     return v.toL + v.toR > 1e-9f ? (in + 12.0f * lean::fastLog2(v.ratio)) * (1 / 128.0f) : 0;
 }
