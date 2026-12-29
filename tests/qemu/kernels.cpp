@@ -30,6 +30,7 @@
 #include "audio/Recorder.h"
 #include "audio/Resolver.h"
 #include "audio/Sampler.h"
+#include "audio/Strip.h"
 #include "audio/WaveBanks.h"
 #include "core/Crc32.h"
 #include "engines/Bow.h"
@@ -371,7 +372,7 @@ EngineLane lane;
 int16_t grainAudio[1 << 16] __attribute__((section(".sdram")));
 void livePrepare(int param, int value) {
     static audio::Strip strip;
-    static const audio::BarNow now{};
+    static const BarNow now{};
     constexpr uint32_t kFrames = sizeof grainAudio / sizeof grainAudio[0];
     strip.lend(grainAudio, kFrames);
     float x[kBlock];

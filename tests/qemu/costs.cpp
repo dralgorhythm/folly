@@ -183,7 +183,7 @@ int main() {
     strip.lend(cloud, sizeof cloud / sizeof cloud[0]);
     for (int b = 0; b < 2048; ++b) {
         for (float& x : in) x = next();
-        strip.block(in, kBlock, audio::BarNow{}, 0);
+        strip.block(in, kBlock, BarNow{}, 0);
     }
     strip.addMark(strip.end() - 60000);
     sweep({live::kDesc, 64, 3, 0}, true);
