@@ -43,7 +43,7 @@ A Starter is the `brief` of its card in content/deck/cards.json (name, line, pla
         pitch          free|key|chord|auto|tochord|own, when not the role's. auto: by whatever sound the lane holds.
                        tochord: semitones over the root, each on the nearest chord note. own: semitones, whatever the
                        key
-        hits           X accent, x hit, o ghost, 2 3 4 a ratchet, y every second pass of the lane, z every fourth, .
+        hits           X accent, x hit, o ghost, 2 3 4 a ratchet, y every second pass of the lane, w the passes between, z every fourth, .
                        rest, _ holds the hit before it a step more; repeated over `len` steps (default the Ground's)
         when           the ENERGY levels each hit plays at, a character a step, repeated like `hits`: . every level,
                        - from GROUND up, + from LIFT up, ! PEAK only, b BREAK only, g BREAK and GROUND only. One
@@ -127,7 +127,7 @@ def note_of(x):
 PHRASE_FOLLOW = {"bass": "chord", "chord": "chord", "arp": "chord", "lead": "key"}
 # all a phrase lane may say
 WITH_PHRASE = ("phrase", "when", "root", "mute", "level", "bare", "base", "range", "lean", "accent", "thin", "pan", "aboard", "rotate", "speed")
-HITS = set("Xxo.234yz_")
+HITS = set("Xxo.234wyz_")
 WHEN = set(".-+!bg")   # app/Starters.cpp kWindows
 LANES, MAX_STEPS, STEPS_PER_BAR, VOICES, KNOBS, CHANNELS = 10, 64, 16, 16, 4, 8   # core/Capacity.h
 NOTE, ROOT, GATE, LEAN, ACCENT, PROB, BASE, RANGE, KNOB = (-24, 24), (12, 108), (1, 127), (-12, 12), (-100, 100), (0, 100), (-21, 21), (0, 14), (0, 127)

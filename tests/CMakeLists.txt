@@ -703,7 +703,7 @@ target_link_libraries(old_songs_test PRIVATE fw_dsp)
 target_compile_options(old_songs_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME old_songs COMMAND old_songs_test)
 # The card kits' bench (M27): tools/card_kits.py writes, levels and plays content/kits/card.json through it. Not a test.
-add_executable(card_kit app/card_kit.cpp ../firmware/src/audio/WaveBanks.cpp $<FILTER:$<TARGET_PROPERTY:demo_listen_test,SOURCES>,EXCLUDE,test_demo_listen>)
+add_executable(card_kit app/card_kit.cpp ../firmware/src/audio/WaveBanks.cpp ../firmware/src/audio/Hearing.cpp $<FILTER:$<TARGET_PROPERTY:demo_listen_test,SOURCES>,EXCLUDE,test_demo_listen>)
 target_include_directories(card_kit PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_link_libraries(card_kit PRIVATE fw_dsp)
 target_compile_options(card_kit PRIVATE -Wall -Wextra -Wno-unused-parameter)

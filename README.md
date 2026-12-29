@@ -2,13 +2,13 @@
 
 <h1 align="center">Folly, a drum machine that plays small worlds</h1>
 
-<p align="center">Free, open source custom firmware for the <a href="https://www.randomwaves.io/#drumboy-pro">Randomwaves Drumboy Pro</a> groovebox.<br>Ten lanes, played by hand, by steps, or by worlds with rules of their own.</p>
+<p align="center">Free, open source custom firmware for the <a href="https://www.randomwaves.io/#drumboy-pro">Randomwaves Drumboy Pro</a> groovebox.<br>Ten tracks of drums, synths and samples, played by hand, by steps, or by worlds with rules of their own.</p>
 
 <p align="center"><b><a href="#play-it-in-your-browser">Play it</a></b> &nbsp;&nbsp;&nbsp; <b><a href="#put-it-on-a-drumboy">Put it on a Drumboy</a></b> &nbsp;&nbsp;&nbsp; <b><a href="#add-to-it">Add to it</a></b></p>
 
 ## Worlds
 
-A world is a neighbour with one habit. It runs by itself and plays your lanes: every time a grain topples, a bell swings or an owl answers, you hear a hit. The **[guide](https://fouronthefjord.org/folly/)** plays each of them for you.
+A world is a generative sequencer you can watch. Each is a small scene with one habit, and it plays your lanes (tracks): every time a grain topples, a bell swings or an owl answers, you hear a hit. The **[website](https://fouronthefjord.org/folly/)** plays each of them for you.
 
 <p align="center">
 <img src="docs/readme/world-owls.png" width="32%" alt="Owls: five owls in scarves on a barn beam">
@@ -36,11 +36,11 @@ This is the mix. Your lane is the hill in front: PAN leans it to one side, REVER
 | You can | How |
 |---|---|
 | **Find a sound** | Nine engines, from drums and struck metal to bowed strings, grains and samples. 552 presets, 420 samples. |
-| **Bend it** | Three effects on a lane, then an echo and a room for all ten. |
+| **Bend it** | Three insert effects on a lane, LFOs on nearly any knob, then a shared delay and reverb. |
 | **Wreck it** | Hold TEMP and turn a few knobs. Let go and they go back, on the beat. |
 | **Keep an accident** | PRINT turns what a lane just played into steps. |
-| **Play a card** | 43 of them. Each changes one rule of the song until you lift it. |
-| **Start from something** | 35 Starters: unfinished songs, each with a kit, chords and cards. |
+| **Play a card** | 43 performance macros. Each changes the song until you lift it. |
+| **Start from something** | 35 Starters: song templates, each with a kit, chords and cards. |
 | **Change your mind** | Undo, up to 256 moves back. |
 | **Take it with you** | One WAV, a stem for each lane, or MIDI. |
 

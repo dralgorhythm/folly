@@ -1,5 +1,5 @@
-// REC's page (gfx/pages/Oven.cpp) with the recorder behind it: what comes in, the dot and its bars, a take, every knob,
-// and rest after STOP. REC_FILM=file: every picture, 960 x 540 RGB565.
+// REC's page (gfx/pages/Record.cpp) with the recorder behind it: what comes in, the dot and its bars, a take, every
+// knob, and rest after STOP. REC_FILM=file: every picture, 960 x 540 RGB565.
 //   ctest --test-dir tests/build -R rec_page
 #include "../app/BarsRig.h"
 #include "LivePlace.h"
@@ -68,11 +68,17 @@ int main() {
     p.openRec(false);
     ok(p.ui->onBench(), "REC shows what Folly hears");
     g.bars(0.3);
+    const std::vector<uint16_t> empty = g.px;
     g.most = 0;
     p.key(Key::Play);
     g.plays = "B.t.K.t.b.b.K.tt";
     g.bars(2);
-    g.gain = 2.0f, p.ui->turn(1, 1);
+    int lies = 0;
+    for (int y = 97 * 3; y < 134 * 3; ++y)
+        for (int x = 118 * 3; x < 310 * 3; ++x)
+            lies += g.px[(size_t)(y * gfx::kWidth + x)] != empty[(size_t)(y * gfx::kWidth + x)];
+    ok(lies > 4000, "what was played lies on the cake: " + std::to_string(lies));
+    g.gain = 4.0f, p.ui->turn(1, 1);
     g.bars(1);
     g.gain = 1.0f, p.ui->turn(1, -1), g.plays = "b.......k.......";
     g.bars(1.6);

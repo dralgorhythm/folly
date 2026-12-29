@@ -1,5 +1,5 @@
-// LIVE's page (gfx/scenes/LiveLamp.cpp) over what Folly hears: every knob shows, a sound lies where it was played, the
-// lamp stands over the one that sounds, and after STOP it rests. LIVE_FILM=file: every picture, 960 x 540 RGB565.
+// LIVE's page (gfx/scenes/LiveSlice.cpp) over what Folly hears: every knob shows, a sound lies where it was played, the
+// slice that sounds stands up, and after STOP it rests. LIVE_FILM=file: every picture, 960 x 540 RGB565.
 //   ctest --test-dir tests/build -R live_page
 #include <math.h>
 #include <stdio.h>
@@ -40,6 +40,7 @@ struct Page {
 
     Page() {
         r.lane(kLane) = r.lane(0);
+        r.lane(kLane).under = SRC_STEPS;
         r.ui->layerDown(kLane);
         r.ui->layerUp(kLane);
         makeSound(r.sound(kLane), core::unit::Live, engines::paramsOf);
@@ -111,7 +112,8 @@ struct Page {
             const uint32_t hit = r.tp.hitAtMs[kLane];
             if (hit) {
                 const float gate = r.ring.count(kLane)
-                    ? (float)r.ring.at(kLane, r.ring.count(kLane) - 1).gate * (float)(kStepSamples * 1000 / kRate) / 32
+                    ? (float)gateLen(r.ring.at(kLane, r.ring.count(kLane) - 1).gate) *
+                        (float)(kStepSamples * 1000 / kRate) / 32
                     : 0.0f;
                 r.sv.active[kLane] = (float)(r.sv.now - hit) < gate + (float)knob(lv::RELEASE);
             }

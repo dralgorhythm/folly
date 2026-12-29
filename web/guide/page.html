@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" type="image/png" href="img/icon.png">
 <title>Folly: free, open source firmware for the Drumboy Pro</title>
-<meta name="description" content="Free custom firmware for the Randomwaves Drumboy Pro groovebox. Ten lanes of drums and synths, played by hand, by steps, or by small worlds. Try it online.">
+<meta name="description" content="Free, open source drum machine and synth, for your browser or a Randomwaves Drumboy Pro. Ten tracks, played by hand, by steps, or by small worlds.">
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="guide.css">
 </head>
@@ -16,19 +16,18 @@
 <main>
 <div class="top"><div class="in"><div>
   <h1>Folly</h1>
-  <p class="big">Free, open source firmware for the Drumboy Pro. Ten lanes, played by hand, by steps, or by small worlds with rules of their own.</p>
-  <p class="txt">Neighbours live along the water. Invite a few.</p>
-  <a class="btn go" href="#install">Put it on yours</a><a class="btn" href="online.html">Play online</a>
+  <p class="big">A free, open source drum machine and synth, for your browser or a Drumboy Pro. Ten tracks, played by hand, by steps, or by small worlds with rules of their own.</p>
+  <a class="btn go" href="online.html">Play in your browser</a><a class="btn" href="install.html">Install on a Drumboy Pro</a>
 </div>{{d:hero}}</div></div>
 
 <section id="lane"><div class="in two"><div>
   <h2>How a lane works</h2>
-  <p class="txt">All ten lanes work like this. The three parts are separate, so you can change the sound and keep the rhythm, or change the rhythm and keep the sound.</p>
+  <p class="txt">A lane is a track: a sound, the pattern it plays, and its effects. The three are separate, so you can change the sound and keep the rhythm, or change the rhythm and keep the sound.</p>
 </div>{{d:how}}</div></section>
 
 <section id="worlds"><div class="in">
   <h2>Worlds</h2>
-  <p class="txt">A world is a neighbour with one habit. What happens there plays your lanes, so you get rhythms you wouldn't have written yourself.</p>
+  <p class="txt">A world is a generative sequencer you can watch. Each is a small scene with one habit, and what happens there plays your lanes. Fireflies, Owls and Aftershock are three of them.</p>
 </div>
 {{worlds}}
 <article class="leaf open" id="next-world"><div class="in"><div class="draw"><h3>The next one</h3><p class="idea">Ours, or yours</p><div class="blank">{{d:blank}}</div></div>
@@ -37,28 +36,28 @@
 
 <section id="sounds" class="run one"><div class="in">
   <div class="stop"><h2>Engines</h2>
-  <p class="txt">The engine makes the lane's sound. It can be a drum, a bell, a bowed string or a sample. Tap one to hear it.</p>
+  <p class="txt">The engine is the synth, or the sampler, that makes the lane's sound: FM, wavetable, granular, or a physical model of a string or a bell. Tap one to hear it.</p>
   <div class="tiles">{{engines}}</div></div>
   <div class="stop"><h3>Colour</h3>
-  <p class="txt">Makes the sound darker, brighter or dirtier.</p>
+  <p class="txt">A filter with an envelope, then drive and a bitcrusher. It makes the sound darker, brighter or dirtier.</p>
   {{eight:COLOUR}}</div>
   <div class="stop"><h3>Effects</h3>
-  <p class="txt">Makes it echo, wobble or fall apart. Up to {{n:lane effects}} on a lane, {{n:running effects}} in a song.</p>
+  <p class="txt">Insert effects, from a delay to a wavefolder. Up to {{n:lane effects}} on a lane, {{n:running effects}} in a song.</p>
   <div class="tiles">{{laneEffects}}</div></div>
-  <div class="stop"><h3>Its place in the mix</h3>
-  <p class="txt">How loud the lane is, how far left or right, and how far back. On the mix page the lanes are hills, with yours in front.</p>
+  <div class="stop"><h3>Mixer</h3>
+  <p class="txt">Level, pan, EQ, compression and sends. On screen the lanes are hills, with yours in front.</p>
   {{eight:MIX}}</div>
 </div></section>
 <div class="in joined">{{d:join}}</div>
 <section id="all" class="run ten"><div class="in">
-  <div class="stop"><h3>Echoes</h3>
-  <p class="txt">All ten lanes share one echo. You set how much of each lane goes into it.</p>
+  <div class="stop"><h3>Delay</h3>
+  <p class="txt">A send effect: all ten lanes share it, and you set how much of each goes in.</p>
   <div class="tiles six">{{echoes}}</div></div>
-  <div class="stop"><h3>Rooms</h3>
-  <p class="txt">They share one room too, so ten separate sounds feel like one band.</p>
+  <div class="stop"><h3>Reverb</h3>
+  <p class="txt">The other send. One room for ten separate sounds, so they feel like one band.</p>
   <div class="tiles six">{{rooms}}</div></div>
   <div class="stop"><h3>The whole mix</h3>
-  <p class="txt">The same kind of knobs, for everything at once. Make the whole song darker, wider, tighter or louder.</p>
+  <p class="txt">The master bus: a filter, EQ, compressor and width for everything at once.</p>
   {{eight:WHOLE MIX/MIX}}</div>
   <div class="stop last"><h3>Out</h3>
   <p class="txt">A limiter catches the peaks.</p></div>
@@ -67,13 +66,13 @@
 
 <section id="cards"><div class="in">
   <h2>Cards</h2>
-  <p class="txt">A card changes one rule of the song while it plays. Lift it and the song goes back to how it was, so you can try something drastic in the middle of a set.</p>
+  <p class="txt">A card is a performance macro. It changes several settings at once, or one rule of the song, and lifting it takes the change away. Try something drastic in the middle of a set.</p>
   <div class="cards">{{cards}}<div class="card own">{{d:c-blank}}<div><b>Yours</b><span>Turn a few knobs and keep them as a card.</span></div></div></div>
 </div></section>
 
 <section id="songs"><div class="in">
   <h2>Starters</h2>
-  <p class="txt">A Starter is an unfinished song with its own kit, chords and cards, so you don't have to start from an empty one. Here are six of the {{n:starters}}.</p>
+  <p class="txt">A Starter is a song template with its own kit, patterns, chords and cards, so you don't have to start from an empty one. Here are six of the {{n:starters}}.</p>
   <div class="less songs">{{songs}}</div>
   <p class="txt more"><a href="manual.html#cards">All of them</a>, or <a href="{{how}}">add yours</a>.</p>
 </div></section>
@@ -81,11 +80,11 @@
 <section id="more"><div class="in">
   <h2>Making a song</h2>
   <div class="rows">
-    <div><b>Steps</b><span>Each lane is a room and its notes are lanterns. A higher lantern is a higher note.</span></div>
-    <div><b>Chords</b><span>Pick a key and a row of chords, and the lanes can follow them.</span></div>
-    <div><b>Timing</b><span>Each lane has its own length and speed. Steps can roll, slide, or play only some of the time.</span></div>
-    <div><b>Movers</b><span>LFOs, four on each lane. Each one turns a knob for you, in time, on every hit or with a world.</span></div>
-    <div><b>Parts</b><span>The sections of a song: verse, chorus, drop. Up to {{n:grounds}}, with all ten lanes in each.</span></div>
+    <div><b>Steps</b><span>A step sequencer, up to {{n:steps}} steps a lane. A step can have its own sound (parameter locks), length and chance.</span></div>
+    <div><b>Chords</b><span>Pick a scale and a chord progression, and the lanes can follow them.</span></div>
+    <div><b>Timing</b><span>Each lane has its own length and speed, so they can drift apart (polymeter). Steps can ratchet, slide, or play by chance.</span></div>
+    <div><b>Movers</b><span>LFOs and other modulation, four on each lane. A wave, a hit or a world turns a knob for you.</span></div>
+    <div><b>Grounds</b><span>Patterns, with all ten lanes in each. A song has up to {{n:grounds}}: verse, chorus, drop.</span></div>
     <div><b>Recording</b><span>Record the line input, or Folly itself.</span></div>
     <div><b>Export</b><span>One WAV, stems for each lane, or MIDI.</span></div>
     <div><b>In sync</b><span>MIDI and the SYNC sockets, both ways.</span></div>
@@ -102,31 +101,12 @@
   </div>
 </div></section>
 
-<section id="lessons"><div class="in">
-  <h2>Short lessons</h2>
-  <p class="txt">Make a beat, find a sound, throw an echo. Each lesson loads a song on the panel in your browser, lights what comes next and waits for you.</p>
-  <a class="btn go" href="online.html#lessons">Pick a lesson</a>
-</div></section>
-
-<section id="install"><div class="in">
-  <h2>Put it on yours</h2>
-  <p class="txt">You need about ten minutes and a computer that can read the SD card.</p>
-  <div class="inst">
-    <div>{{d:i-copy}}<p><b>1. Copy the card</b>Copy everything into a new folder on your computer. You need it to go back, because the installer deletes the original firmware file.</p></div>
-    <div>{{d:i-put}}<p><b>2. Add two things</b>Put the .bin file and the FOLLY folder at the top of the card. Don't rename them, and eject the card properly.</p></div>
-    <div>{{d:i-on}}<p><b>3. Switch on</b>Wait about twenty seconds, until it says FIRMWARE UPDATED and then FOLLY.</p></div>
-  </div>
-  <a class="btn go" href="install.html">Download and install</a>
-  <p class="txt">To go back, put your old firmware file at the top of the card and switch on.</p>
-  <p class="txt" id="status">Folly has been tried on one device, so you may find a new bug. Your work is saved as you play. Stop the music before you pull the plug, so your last changes are saved too.</p>
-</div></section>
-
 <section id="numbers"><div class="in">
   <h2>Numbers</h2>
   <div class="nums">
     <p>Lanes <b>{{n:lanes}}</b></p>
     <p>Steps in a lane <b>up to {{n:steps}}</b></p>
-    <p>Parts in a song, such as a verse <b>up to {{n:grounds}}</b></p>
+    <p>Patterns (Grounds) in a song <b>up to {{n:grounds}}</b></p>
     <p>Worlds at once <b>{{n:worlds at once}}</b></p>
     <p>Effects on a lane <b>up to {{n:lane effects}}, {{n:running effects}} in a song</b></p>
     <p>Shared effects <b>{{n:shared effects}}</b></p>
@@ -151,7 +131,7 @@
   <p>Folly builds on the original Drumboy Pro firmware by Randomwaves and on Nemesis by Ulf Sandfrost, and is free software under the GNU GPL, version 3 or later: <a href="https://github.com/dralgorhythm/folly">the source</a>. It is an independent project, not made or supported by Randomwaves, who make the Drumboy Pro. <a href="credits.html">Everyone whose work is in it</a>.</p>
   <p>It is given as it is, with no warranty of any kind, and you use it at your own risk. Keep a copy of your SD card: a power cut during a save, or a failing card, can lose data, and installing other firmware on your device is your own choice. The makers accept no liability for lost data or for damage to cards or devices.</p>
 </div></footer>
-<nav class="jump" aria-label="Sections"><div><a href="#worlds">Worlds</a><a href="#sounds">Sounds</a><a href="#keys">Keys</a><a href="#lessons">Lessons</a><a href="#install">Install</a></div></nav>
+<nav class="jump" aria-label="Sections"><div><a href="#worlds">Worlds</a><a href="#sounds">Sounds</a><a href="#keys">Keys</a></div></nav>
 <script src="site.js"></script>
 <script src="guide.js"></script>
 </body>

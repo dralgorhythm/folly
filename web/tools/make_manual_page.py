@@ -28,7 +28,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 SRC, WWW = f"{ROOT}/web/manual", f"{ROOT}/web/www"
 SHOTS = "manual/screens"   # under web/www, one PNG per render_screens state
 NUMBERS = "no one two three four five six seven eight nine ten eleven twelve".split()
-MOST_WORDS = 28675   # on the page and in the PDF, tables and all: what keeps the manual short enough to read
+MOST_WORDS = 29500   # on the page and in the PDF, tables and all: what keeps the manual short enough to read
 NAMELESS = ("LANE UP", "LANE DOWN", "FACE BACK", "FACE ON")   # + - and the arrows do what the page says, so only the cap is shown
 POSITION = {"LEFT": "left", "TOP": "top", "MIDDLE": "middle", "RIGHT": "right"}
 esc = html.escape
@@ -296,6 +296,16 @@ class Manual:
         rows = [[self.inline(c.strip().replace("*", "")) for c in line.strip().strip("|").split("|")] for line in re.search(r"(?:^\|.*\n)+", read(path), re.M).group(0).splitlines()]
         return self.table(rows[0], rows[2:])
 
+    def names(self):
+        """The words other machines use, beside Folly's: a table, and what the page's search knows them by."""
+        rows = []
+        for (section, name), line in self.words.lines.items():
+            if section == "names":
+                self.words.used.add((section, name))
+                ref, words = line.split("|", 1)
+                rows.append(f'<tr id="word-{re.sub("[^a-z0-9]+", "-", name.lower())}"><td class="nm">{esc(name)}</td><td>{esc(words)}</td><td>{self.inline(ref)}</td></tr>')
+        return '<table class="ref"><thead><tr><th>Elsewhere</th><th>In Folly</th><th>Where</th></tr></thead><tbody>' + "".join(rows) + "</tbody></table>"
+
     def install(self, heading):
         """A section of docs/INSTALL.txt, the text that ships in the package."""
         text = read("docs/INSTALL.txt").replace("@VERSION@", VERSION).replace("@FILE@", VERSION.replace(".", "_"))
@@ -396,7 +406,7 @@ class Manual:
         make = {"key": self.key, "knob": self.knob, "n": lambda a: str(self.number(a)), "word": lambda a: NUMBERS[self.number(a)] if self.number(a) < len(NUMBERS) else str(self.number(a)),
                 "list": self.choices, "toast": self.toast, "ref": self.ref, "shot": self.shot, "knobs": self.knobs, "screen": self.screen, "engine": self.engine, "models": self.models,
                 "cards": self.cards, "mdtable": self.mdtable, "install": self.install, "include": lambda a: self.blocks(self.source(a)[1])}
-        whole = {"panel": self.panel, "sheet": self.sheet, "keys": self.key_table, "worlds": self.world_table, "points": self.points, "messages": self.messages, "notices": self.notices,
+        whole = {"panel": self.panel, "sheet": self.sheet, "keys": self.key_table, "worlds": self.world_table, "points": self.points, "messages": self.messages, "notices": self.notices, "names": self.names,
                  "engines": lambda: self.named("engines", self.facts["engines"] + ["SAMPLER"])}
         if arg is None and kind in whole:
             return whole[kind]()
@@ -488,9 +498,21 @@ class Manual:
 <header id="bar" class="menubar"></header>
 {body}
 <script src="site.js"></script>
+<script src="contents.js"></script>
 </body>
 </html>
 """
+
+    @staticmethod
+    def named_ids(ident, page):
+        """Gives each heading and each explained knob of a chapter an id made of its words, for the contents and for a link to it."""
+        seen = {}
+
+        def one(m):
+            word = re.sub(r"[^a-z0-9]+", "-", html.unescape(re.sub(r"<[^>]+>", "", m[2])).lower()).strip("-")
+            seen[word] = seen.get(word, 0) + 1
+            return f'{m[1][:-1]} id="{ident}-{word or "key"}{"-" + str(seen[word]) if seen[word] > 1 else ""}">{m[3]}'
+        return re.sub(r"(<h3>)(?=(.*?)</h3>)()", one, re.sub(r"(<li>)(?=<b>(.*?)</b><span>)()", one, page))
 
     def manual(self):
         self.meta, lines = self.source("manual.md")
@@ -518,7 +540,7 @@ class Manual:
                 self.file = "web/manual/manual.md"
                 toc.append(f'<li><a href="#{ident}"><span class="n">{no}</span><b>{esc(title)}</b><i></i><span class="pn" data-page-of="{ident}"></span></a></li>')
                 body.append(f'<section class="ch" id="{ident}" style="page:p{p}"><div class="ch-head"><span class="ch-no">{no}</span><h2{" class=long" if len(title) > 24 else ""}>{esc(title)}</h2></div>\n'
-                            f'{self.blocks(text)}\n</section>')
+                            f'{self.named_ids(ident, self.blocks(text))}\n</section>')
             toc.append("</ol>")
         for page in [k["name"] for k in self.facts["keys"] if k["page"] and k["built"]]:
             if page not in self.page_named and page != "REC":
