@@ -401,7 +401,7 @@ struct WebServices : HostServices {
         if (kept.size() >= 64) return false;   // a minute each at most: the page has a heap to live in
         audio::Recorder::Config c;
         c.source = s.source;
-        c.lane = (int8_t)W->inst->hears();
+        c.lane = (int8_t)heard;
         c.channel = (uint8_t)side;
         c.autoCapture = s.autoCapture != 0;
         c.threshold = powf(10.0f, s.thresholdDb / 20.0f);
