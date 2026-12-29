@@ -3,17 +3,24 @@
 
 ## what | What Folly is
 
-<p class="lead">Folly is free firmware for the Randomwaves Drumboy Pro: ten lanes of drums and synths, played by hand, by steps, or by small worlds that run on their own.</p>
+<p class="lead">Folly is free firmware for the Randomwaves Drumboy Pro, and it turns it into a groovebox: ten tracks of drums, synths and samples, a step sequencer, and small worlds that play on their own.</p>
 
-- The **worlds** are your neighbours along the water: a pond of fireflies, a pile of sand, a ring road full of cars. Each one runs by its own rules and plays your lanes. When you like what it plays, one key turns it into steps.
-- A **Ground** is one part of a song: ten lanes, with room for {{word:worlds at once}} worlds.
-- Your **hand** is ten cards, each a change you can play and take back.
+- A **lane** is a track: one sound, its steps and its effects. There are ten.
+- A **Ground** is a pattern: what all ten lanes play, with its own chords.
+- A **world** is a generative sequencer: a pond of fireflies, a pile of sand, a ring road full of cars. It runs by its own rules and plays your lanes. When you like what it plays, one key turns it into steps.
+- A **card** is a performance macro: a change you can play and take back. Your **hand** holds ten.
 
 You don't need any of these to use a lane. You can play it like a drum pad or write its steps. You don't need a computer either, and the music keeps going while you work.
 
 Folly builds on the original Drumboy Pro firmware by Randomwaves and on Nemesis by Ulf Sandfrost. It is an independent project, not made or supported by Randomwaves. {{ref:credits}} says whose work is in it.
 
 > How to read this: {{key:PLAY}} is a key: the mark printed on it, then its name. Two keys can carry the same mark, so {{key:PROJECTS}} and {{key:FILL}} say where they are. {{knob:HOME/TEMPO}} is a knob, by its name on the screen. `WORDS LIKE THIS` are on the screen. {{key:SHIFT}} + {{key:OK}} means hold the first and press the second.
+
+## words | Words you may know
+
+If you come from another groovebox or a DAW, this is where to look.
+
+{{names}}
 
 ## disclaimer | Read this first
 
@@ -61,7 +68,7 @@ It takes about ten minutes and a computer. [The install page](install.html) has 
 2. Press {{key:PLAY}}.
 3. Tap the lane keys. Each one plays its sound and picks its lane.
 4. Hold {{key:FILL}} for a bar and let go. The band builds up, then drops back on the next bar.
-5. Press {{key:FACE ON}}. The next part of the song comes in when this one ends.
+5. Press {{key:FACE ON}}. The next Ground comes in when this one ends.
 6. Tap lane key 3 and press {{key:WORLD}}. Those fireflies are playing that lane.
 7. Turn `COUPLING` up. They start to blink together, and you hear it in the hat.
 
@@ -190,13 +197,13 @@ Most pages have more knobs **behind** these. Hold {{key:KNOBS}} to reach them, o
 - {{key:COLOUR}}: the `GRIT` page of a PRISM or a sampler lane.
 - {{key:STEPS}}: `ROTATE` behind `FILL`, on a lane that plays a phrase.
 - {{key:WORLD}}, {{key:FX}} and the gold effects: how the world runs, which effect, which model.
-- `SONG`: the changes in the part you picked.
+- `SONG`: the changes in the slot you picked.
 
 ### SHIFT
 A key on its own works on the lane you picked. Hold {{key:SHIFT}} first and it works on all ten lanes or the whole song:
 
 - {{key:MUTE}}: **the break**. All ten lanes go quiet on the bar line. {{key:MUTE}} or {{key:UNDO}} brings them back on a later one, and {{key:MUTE}} held with a lane key brings back that lane alone. A lane you muted yourself stays muted.
-- {{key:PLAY}}: the whole song, from its first part. Alone it plays the Ground you are on.
+- {{key:PLAY}}: the whole song, from its first slot. Alone it plays the Ground you are on.
 - {{key:COPY}}: the whole Ground. {{key:PASTE}} puts it into the next empty one, never over another, and goes there. {{key:CLEAR}}, twice, empties a Ground.
 - {{key:PRINT}}: what all ten lanes just played becomes a Ground of its own.
 - {{key:COLOUR}}, {{key:MOD}}, {{key:FX}} and {{key:MIX}}: the same page for the **whole mix**, in gold.
@@ -244,11 +251,11 @@ It works on steps, phrases and worlds alike. Each Ground has its own setting, so
 `SWING`, behind {{knob:HOME/TEMPO}}, pushes every second step late. {{key:HAND}} has it too.
 
 ### Grounds
-A **Ground** is one part of a song: its lanes, up to four worlds, and its chords. A song has {{word:grounds}}.
+A **Ground** is a pattern: the steps of all ten lanes, up to four worlds, and its chords. A song has {{word:grounds}}. The ten sounds belong to the song, so every Ground plays them.
 
 - **Go to the next**: {{key:FACE BACK}} and {{key:FACE ON}}. While the music plays they skip the empty ones, and the new Ground waits for this one to end. `NEXT` counts the bars.
 - **Go straight to one**: hold {{key:HOME}} and tap lane key 1 to 10, from any page.
-- **Build the next part from this one**: {{key:SHIFT}} + {{key:COPY}}, then {{key:SHIFT}} + {{key:PASTE}}. The copy goes into the next empty Ground, and you go with it. One {{key:UNDO}} takes back both.
+- **Build the next Ground from this one**: {{key:SHIFT}} + {{key:COPY}}, then {{key:SHIFT}} + {{key:PASTE}}. The copy goes into the next empty Ground, and you go with it. One {{key:UNDO}} takes back both.
 - **Take it to another song**: load that song and press {{key:SHIFT}} + {{key:PASTE}} there. The Ground plays on that song's sounds, and brings its own for lanes that have none.
 - **Empty it**: {{key:SHIFT}} + {{key:CLEAR}}, twice. The sounds stay.
 
@@ -330,7 +337,7 @@ Turn {{knob:STEPS/PATTERN}} on {{key:STEPS}} to choose what plays the lane:
 
 - `YOUR STEPS`: what you wrote.
 - `EUCLID`: a number of hits, spread evenly. Switch a step on or off, and the hits as they stand become your steps.
-- `PHRASE`: a ready-made part that fits the key, or one of your own.
+- `PHRASE`: a ready-made pattern that fits the key, or one of your own.
 - `FOLLOW LANE`: another lane's hits.
 
 {{screen:STEPS EUCLID|With EUCLID}}
@@ -360,7 +367,7 @@ A second lane can play the same tune a third or a fifth higher, always in the sc
 
 ## worlds | The worlds
 
-A world is a neighbour with one habit: one blinks, one weaves, one rings bells. Send a lane to a world and the world plays it. The lane's own rhythm waits underneath.
+A world is a generative sequencer, and a neighbour with one habit: one blinks, one weaves, one rings bells. Send a lane to a world and the world plays it. The lane's own rhythm waits underneath.
 
 ### Send a lane into a world
 Pick a lane and press {{key:WORLD}}. The knobs along the top are the lane's:
@@ -476,7 +483,7 @@ The big one is the sound you hear. An amber ring means it is only on trial.
 - **Delete a kit of yours**: go to it, hold {{key:CLEAR}} and press {{key:OK}}, twice. {{key:UNDO}} straight after brings it back.
 
 ### Three keys for one sound
-{{key:EXCITE}} is what strikes the sound, {{key:BODY}} is what rings, and {{key:COLOUR}} is what happens to it afterwards. The first two change with the engine. Colour is the same for every lane.
+{{key:EXCITE}} is the sound source: a PRISM's oscillators, FM's ratio and depth, the sample, or the stick that strikes a bell. {{key:BODY}} is the envelope, with the filter on a PRISM or a sampler lane, and on MODAL and STRING the bar or string that rings. {{key:COLOUR}} is a filter, drive and a bitcrusher, the same on every lane.
 
 ### Play it on the lane keys
 {{key:SHIFT}} + {{key:NOTES}} keeps the lane keys a keyboard on every page, so one hand plays while the other turns a knob.
@@ -602,7 +609,7 @@ With the song stopped, or {{knob:REC/BARS}} on `FREE`, {{key:REC}} waits for the
 
 {{shot:movers|Four movers over the lake: a sweep, a vibrato, a pan and a reverb that opens with each hit.}}
 
-{{key:MOD}} makes a lane's sound move by itself. Each of its four movers is a balloon: on the ice while it rests, in the air while it works.
+{{key:MOD}} is a lane's modulation. It has four movers: LFOs that can also follow a world, how hard you hit, or another lane. Each is drawn as a balloon: on the ice while it rests, in the air while it works.
 
 The knobs along the top are how far each one goes, in either direction, with off in the middle:
 
@@ -855,27 +862,27 @@ A small red dot before the page's name, in the line at the bottom, means the son
 
 ## song | Grounds in a row
 
-{{shot:deck-round|A song of eleven parts, playing the second.}}
+{{shot:deck-round|A song of eleven slots, playing the second.}}
 
-{{key:SHIFT}} + {{key:HOME}} opens `SONG`, where your Grounds stand in order. {{key:PLAY}} here plays them from the part you picked, and {{key:SHIFT}} + {{key:PLAY}} on any page from the first. Each part here plays one Ground, and the screen calls it a `SLOT`.
+{{key:SHIFT}} + {{key:HOME}} opens `SONG`, where your Grounds stand in order. {{key:PLAY}} here plays them from the slot you picked, and {{key:SHIFT}} + {{key:PLAY}} on any page from the first. It is a song mode: a row of slots, and each plays one Ground a number of times.
 
 {{knobs:SONG/SONG}}
 
-- **Write the order**: stop the music, hold {{key:HOME}} here and tap lane keys 1 to 10, one Ground after another. It writes from the part you stand at, over the parts already there. Then press {{key:PLAY}}.
-- **Pick a part**: {{key:FACE BACK}} and {{key:FACE ON}}.
-- **Add one**: {{key:OK}} puts a copy of the picked part after it. On an empty song it starts with the Ground you were on.
-- **Move or remove one**: {{key:CLEAR}}, {{key:COPY}} or {{key:PASTE}} held with {{key:OK}}. {{key:PASTE}} puts it after the part you stand at.
-- **Let Folly write the next part**: turn {{knob:SONG/NEXT PART}} to `CHORUS`, `BREAKDOWN`, `DROP` or `BRIDGE` and press {{key:OK}}. It is made from the picked Ground's own lanes, chords and phrases, in the next empty Ground, and goes after this one. For another, do the same again. {{key:UNDO}} takes the last one back. Past `BRIDGE` the knob is `STARTER`, which replaces what is on this part's Ground with a Starter, unless that Ground is playing or comes next.
-- **Another kit for a part**: {{knob:SONG/KIT}}. Your own sounds come back at a part that says `YOURS` and when the song stops. Knobs you turn on that kit are not kept. If the card doesn't have it, the part plays your own sounds.
+- **Write the order**: stop the music, hold {{key:HOME}} here and tap lane keys 1 to 10, one Ground after another. It writes from the slot you stand at, over the slots already there. Then press {{key:PLAY}}.
+- **Pick a slot**: {{key:FACE BACK}} and {{key:FACE ON}}.
+- **Add one**: {{key:OK}} puts a copy of the picked slot after it. On an empty song it starts with the Ground you were on.
+- **Move or remove one**: {{key:CLEAR}}, {{key:COPY}} or {{key:PASTE}} held with {{key:OK}}. {{key:PASTE}} puts it after the slot you stand at.
+- **Let Folly write the next part**: turn {{knob:SONG/NEXT PART}} to `CHORUS`, `BREAKDOWN`, `DROP` or `BRIDGE` and press {{key:OK}}. It is made from the picked Ground's own lanes, chords and phrases, in the next empty Ground, and goes after this one. For another, do the same again. {{key:UNDO}} takes the last one back. Past `BRIDGE` the knob is `STARTER`, which replaces what is on this slot's Ground with a Starter, unless that Ground is playing or comes next.
+- **Another kit for a slot**: {{knob:SONG/KIT}}. Your own sounds come back at a slot that says `YOURS` and when the song stops. Knobs you turn on that kit are not kept. If the card doesn't have it, the slot plays your own sounds.
 - **A tempo of its own for a Ground**: turn {{knob:SONG/TEMPO}} from `SONG` to `OWN`, then set the tempo while that Ground plays. At `OVER 4 BARS` the tempo slides there from the Ground before.
 
 ### Keep what all ten just played
 If the lanes just did something you want to hear again, press {{key:SHIFT}} + {{key:PRINT}}, on any page. What the Ground played its last time round, with the luck, the worlds, the fill and the cards in it, becomes steps in the next empty Ground, and you go there. One {{key:UNDO}} takes it all back.
 
-To put the new Ground in the song, turn a part's {{knob:SONG/GROUND}} to it. A Ground of more than four bars keeps its first four, and two hits right beside each other become one. Knobs you turned meanwhile are not in it. To keep those, record a performance.
+To put the new Ground in the song, turn a slot's {{knob:SONG/GROUND}} to it. A Ground of more than four bars keeps its first four, and two hits right beside each other become one. Knobs you turned meanwhile are not in it. To keep those, record a performance.
 
 ### Record a performance
-1. Put your parts in order, and press {{key:PLAY}} on this page, then {{key:REC}}.
+1. Put your Grounds in order, and press {{key:PLAY}} on this page, then {{key:REC}}.
 2. Perform, on any page. Mutes, {{key:FILL}}, cards, chords and knob turns go into the song where they land, and so do {{key:TEMP}} moves, out and home.
 3. {{key:REC}} again or {{key:STOP}} ends the take.
 
@@ -883,7 +890,7 @@ To put the new Ground in the song, turn a part's {{knob:SONG/GROUND}} to it. A G
 
 **What it leaves out**: what you tap on the lane keys, `TEMPO`, `SWING`, `MAIN`, the key and the choice of a sound. On a sampler lane also the sample, `AUTO` and `SEARCH` on the loop page, and `SENS` and `GRID` on the slice page.
 
-**Your sounds stay as you made them.** Knobs the song turns go back at {{key:STOP}}. If you turn one while it plays, it stays where you put it until the next part.
+**Your sounds stay as you made them.** Knobs the song turns go back at {{key:STOP}}. If you turn one while it plays, it stays where you put it until the next slot.
 
 **Record from an empty song page**: press {{key:REC}}, then {{key:PLAY}}, and hold {{key:HOME}} with a lane key to choose each next Ground. Every Ground you go to becomes the next slot, for as many times as you let it go round, with your changes in it.
 

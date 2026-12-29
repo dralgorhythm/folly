@@ -724,7 +724,7 @@ void readPanel() {
     r.wait(200);
     r.is(!out(), "UNDO too");
     r.press("STOP");
-    r.at("the whole song, from its first part");
+    r.at("the whole song, from its first slot");
     r.with("SHIFT", "HOME");
     r.press("OK");
     r.press("HOME");
@@ -1419,7 +1419,7 @@ void readHome() {
     r.press("STOP");
     r.press("STOP");
     r.press("FACE ON");
-    r.at("**Build the next part from this one**");
+    r.at("**Build the next Ground from this one**");
     r.press("HOME");
     r.press("FACE BACK");
     r.press("FACE BACK");
@@ -2533,7 +2533,7 @@ void readSounds() {
     r.is(r.sv.kitBank.count() == 1, "and back");
     r.sv.hasKits = false;
     r.press("HOME");
-    r.at("is what strikes the sound");
+    r.at("is the sound source");
     const auto labels = [&](const char* key) {
         r.press(key);
         Cell c[8];
@@ -2934,7 +2934,7 @@ void readColour() {
 
 void readMovers() {
     Reader r("movers");
-    r.at("makes a lane's sound move by itself");
+    r.at("is a lane's modulation");
     r.lane(1);
     r.press("MOD");
     r.is(r.ui->place() == Place::Movers, "its page");
@@ -3717,7 +3717,7 @@ void readSong() {
         r.press("STOP");
         while (row() != was && r.pj->rowLen > 3) r.press("UNDO");
     }
-    r.at("**Pick a part**");
+    r.at("**Pick a slot**");
     while (r.ui->rowCursor() > 0) r.press("FACE BACK");
     r.press("FACE ON");
     r.is(r.ui->rowCursor() == 1, "the next part");
@@ -3778,7 +3778,7 @@ void readSong() {
     r.is(memcmp(&had, &r.pj->grounds[1], sizeof had), "another beginning on it");
     r.press("UNDO");
     r.is(!memcmp(&had, &r.pj->grounds[1], sizeof had), "(and UNDO)");
-    r.at("**Another kit for a part**");
+    r.at("**Another kit for a slot**");
     while (r.ui->rowCursor() > 1) r.press("FACE BACK");
     while (r.ui->rowCursor() < 1) r.press("FACE ON");
     r.is(r.says("KIT") == "YOURS", "until then it plays on yours");
@@ -3864,7 +3864,7 @@ void readSong() {
     r.song();
     r.turn("GROUND", 1);
     r.turn("GROUND", -1);
-    r.at("1. Put your parts in order");
+    r.at("1. Put your Grounds in order");
     while (r.ui->rowCursor() > 0) r.press("FACE BACK");
     r.press("PLAY");
     r.press("REC");
