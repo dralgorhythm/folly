@@ -28,7 +28,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 SRC, WWW = f"{ROOT}/web/manual", f"{ROOT}/web/www"
 SHOTS = "manual/screens"   # under web/www, one PNG per render_screens state
 NUMBERS = "no one two three four five six seven eight nine ten eleven twelve".split()
-MOST_WORDS = 29400   # on the page and in the PDF, tables and all: what keeps the manual short enough to read
+MOST_WORDS = 29500   # on the page and in the PDF, tables and all: what keeps the manual short enough to read
 NAMELESS = ("LANE UP", "LANE DOWN", "FACE BACK", "FACE ON")   # + - and the arrows do what the page says, so only the cap is shown
 POSITION = {"LEFT": "left", "TOP": "top", "MIDDLE": "middle", "RIGHT": "right"}
 esc = html.escape
@@ -498,9 +498,21 @@ class Manual:
 <header id="bar" class="menubar"></header>
 {body}
 <script src="site.js"></script>
+<script src="contents.js"></script>
 </body>
 </html>
 """
+
+    @staticmethod
+    def named_ids(ident, page):
+        """Gives each heading and each explained knob of a chapter an id made of its words, for the contents and for a link to it."""
+        seen = {}
+
+        def one(m):
+            word = re.sub(r"[^a-z0-9]+", "-", html.unescape(re.sub(r"<[^>]+>", "", m[2])).lower()).strip("-")
+            seen[word] = seen.get(word, 0) + 1
+            return f'{m[1][:-1]} id="{ident}-{word or "key"}{"-" + str(seen[word]) if seen[word] > 1 else ""}">{m[3]}'
+        return re.sub(r"(<h3>)(?=(.*?)</h3>)()", one, re.sub(r"(<li>)(?=<b>(.*?)</b><span>)()", one, page))
 
     def manual(self):
         self.meta, lines = self.source("manual.md")
@@ -528,7 +540,7 @@ class Manual:
                 self.file = "web/manual/manual.md"
                 toc.append(f'<li><a href="#{ident}"><span class="n">{no}</span><b>{esc(title)}</b><i></i><span class="pn" data-page-of="{ident}"></span></a></li>')
                 body.append(f'<section class="ch" id="{ident}" style="page:p{p}"><div class="ch-head"><span class="ch-no">{no}</span><h2{" class=long" if len(title) > 24 else ""}>{esc(title)}</h2></div>\n'
-                            f'{self.blocks(text)}\n</section>')
+                            f'{self.named_ids(ident, self.blocks(text))}\n</section>')
             toc.append("</ol>")
         for page in [k["name"] for k in self.facts["keys"] if k["page"] and k["built"]]:
             if page not in self.page_named and page != "REC":

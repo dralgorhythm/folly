@@ -5,25 +5,28 @@
 
 namespace gfx::page {
 
-// REC, in LIVE's bakery (gfx/scenes/Bakery.h): the oven burns as high as the input is loud, what comes in lies on the
-// bench, and the bars played last, or the take, are on the shelf.
+// REC, in LIVE's bakery (gfx/scenes/Bakery.h): what comes in is piped on the cake, and the bars played last, or the
+// take's, stand in the window.
 
 using namespace scenes::bakery;
 
 namespace {
-constexpr float kLeastDb = -60.0f, kTooLoudDb = -1.5f;
-
 struct State {
     uint32_t was = 0, loudAt = 0;
     bool loud = false;
-    float three = 0.0f;   // how far the three cloths are laid
+    float three = 0.0f, keptMs = -1.0f;   // how far the three cloths are laid; since the take was done
 } gState;
-
-float toLevel(float db) { return scenes::unit(1.0f - db / kLeastDb); }
 
 void barsOf(Text& t, int n) {
     if (n > 1) t.num(n).add(" BARS");
     else t.add("BAR");
+}
+
+// A whole bar was played, and this one so far, and none of it was louder than -18 dB
+bool tooQuiet(const Bench& b) {
+    constexpr int kSoft = 70;   // as Icing::of
+    const int last = b.icing(1).most();
+    return b.goes() && last > 8 && last < kSoft && b.icing(0).most() < kSoft;
 }
 
 void says(Text& t, const Ui& ui, const UiFrameState& f, bool loud) {
@@ -40,6 +43,8 @@ void says(Text& t, const Ui& ui, const UiFrameState& f, bool loud) {
         else t.add("WHAT YOU PLAYED LAST");
     } else if (r.state == REC_DONE) t.add("TAKE DONE: ").fixed((double)r.frames / r.rate, 1).add(" s");
     else if (loud) t.add(s.source != REC_LINE ? "TOO LOUD" : "TOO LOUD: GAIN DOWN");
+    else if (r.state == REC_IDLE && s.source == REC_LINE && ui.project().lineGain < 15 && tooQuiet(*f.heard.bench))
+        t.add("TOO QUIET: GAIN UP");
     else if (r.state == REC_ARMED && !r.bars) t.add("WAITING FOR SOUND");
     else if (r.state == REC_ARMED && !f.tp.playing) t.add("PLAY STARTS IT");
     else if (r.state == REC_ARMED) {
@@ -97,44 +102,34 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
     const float dt = fminf((float)(h.nowMs - st.was), 1000.0f);
     st.was = h.nowMs;
     const uint32_t lane = kPartHex[ui.sel()];
-    const float peak = ui.recLevel(), db = peak > 0.001f ? 20.0f * log10f(peak) : kLeastDb;
+    const float peak = ui.recLevel(), db = peakDb(peak);
     if (db > kTooLoudDb) st.loud = true, st.loudAt = h.nowMs;
-    else if (h.nowMs - st.loudAt > 1200) st.loud = false;
+    else if (h.nowMs - st.loudAt > 3000) st.loud = false;
 
     constexpr uint32_t kFollys = 0xb0a0f0;
-    fire(cv,
-         {toLevel(db), scenes::unit((peak - 0.8f) * 5.0f),
-          s.source == REC_LANE ? kPartHex[ui.project().hears - 1]
-              : s.source       ? kFollys
-                               : 0,
-          s.source                         ? 0
-              : ui.project().lineSide == 1 ? -1
-              : ui.project().lineSide == 2 ? 1
-                                           : 0},
-         dt);
-    if (!s.need && (s.autoCapture || s.stop)) threshold(cv, toLevel((float)s.thresholdDb));
     const Shelf& on = *h.shelf;
-    int from = 0, n = on.count();
-    if (r.state == REC_DONE && ui.recOfLast()) from = r.took ? r.from : 0, n = r.took ? r.bars : n;
-    else if (r.state == REC_TAKING && r.bars) n = r.bars;
-    else if (r.state == REC_IDLE || r.state == REC_ARMED) {
-        const int asked = kRecBars[s.bars];
-        if (asked) from = on.inBars() && n > asked ? n - asked : 0, n = asked;
+    Trays tray{0, on.count(), 0, on.count(), -1.0f, h.place};
+    if (r.state == REC_DONE) {
+        if (ui.recOfLast() && r.took) tray.from = r.from, tray.n = r.bars;
+        st.keptMs = st.keptMs < 0.0f ? 0.0f : fminf(st.keptMs + dt, 1e6f);
+        tray.kept = st.keptMs;
+    } else {
+        st.keptMs = -1.0f;
+        const int asked = r.state == REC_TAKING ? r.bars : kRecBars[s.bars];
+        if (asked) {   // the last ones that many, or the ones to come
+            tray.first = r.state != REC_TAKING && on.inBars() && on.count() > asked ? on.count() - asked : 0;
+            tray.from = tray.first, tray.n = tray.all = asked;
+        }
     }
-    shelf(cv, on, from, n, lane, h.place);
+    window(cv, on, tray);
     hatch(cv, s.monitor && !s.source);
-    timer(cv, s.need ? 0 : s.stop);
-
-    constexpr int kGain = 1;
-    const uint32_t run = f.moves.runMs % 3300;
-    const Pose pose = h.active == kGain                           ? Turns
-        : (r.state != REC_DONE && peak > 0.03f)                   ? Fires
-        : f.moves.running && run < 130                            ? Blinks
-        : r.state == REC_DONE && run % 1650 > 900 && h.place >= 0 ? Looks
-                                                                  : Rests;
-    if (pose != Turns) gasTap(cv, (float)ui.project().lineGain * (1.0f / 15.0f));
-    if (cast) baker(cv, *cast, pose);
-    if (pose == Turns) gasTap(cv, (float)ui.project().lineGain * (1.0f / 15.0f));
+    if (!s.need) timer(cv, s.stop);
+    lamp(cv,
+         r.state == REC_TAKING      ? Records
+             : r.state == REC_ARMED ? Waits
+             : r.state == REC_DONE  ? Asks
+                                    : Off,
+         r.bars && f.tp.playing ? f.tp.through(cap::kStepsPerBar) : 0.0f);
     int8_t to[3];
     bool taken;
     const bool three = s.three && (s.need || r.bars) && ui.recLands(to, taken);
@@ -142,20 +137,26 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
     uint32_t each[3] = {};
     for (int b = 0; three && b < 3; ++b) each[b] = kPartHex[to[b]];
     cloth(cv, lane, each, st.three);
+    icing(cv, cast, *h.bench, h.stepMs, {});
+    if (!s.need && (s.autoCapture || s.stop) && r.state != REC_DONE)
+        threshold(cv, Icing::level(powf(10.0f, (float)s.thresholdDb * 0.05f)));
+    if (h.bench->replays()) knife(cv, h.bench->step() * (float)Icing::kStep, {0, 0, 6, false, lane});
     if (cast) {
-        bread(cv, *cast, *h.bench, h.stepMs, -1, 0.0f);
-        hands(cv, *cast, pose);
+        const uint32_t from = s.source == REC_LANE ? kPartHex[ui.project().hears - 1] : s.source ? kFollys : 0;
+        const int side = s.source ? 0 : ui.project().lineSide == 1 ? -1 : ui.project().lineSide == 2 ? 1 : 0;
+        if (!h.bench->replays())
+            bag(cv, *cast, *h.bench, h.stepMs, {from, side, (float)ui.project().lineGain * (1.0f / 15.0f)});
+        people(cv, *cast, *h.bench, h.stepMs, f.moves);
     }
-    if (h.bench->goes()) runner(cv, h.bench->step());
 
     Text head, foot;
     says(head, ui, f, st.loud);
-    if (*head.c_str()) {   // where the page's sign hangs: nothing of the fire is behind it
+    if (*head.c_str()) {   // where the page's sign hangs: nothing of the window is behind it
         constexpr int kY = 62, kTall = 27, kPad = 14;
         const int w = Canvas::measure(F::kDisplay600_16, head.c_str(), kLs06) + 2 * kPad, x = (kWidth - w) / 2;
         cv.fill(x, kY, w, kTall, 0x0c0e18, 255, kTall / 2);
-        cv.text(F::kDisplay600_16, x + kPad, kY + 5, head.c_str(), st.loud || r.state == REC_TAKING ? kWarn : kCapInk,
-                Align::Left, kLs06);
+        cv.text(F::kDisplay600_16, x + kPad, kY + 5, head.c_str(),
+                (r.state == REC_DONE ? r.clipped : st.loud) ? kWarn : kCapInk, Align::Left, kLs06);
     }
     keysOf(foot, ui, f);
     if (*foot.c_str()) footer(cv, foot.c_str());

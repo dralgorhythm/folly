@@ -81,3 +81,27 @@ body.tool #toast{background:var(--ink);color:var(--paper);border:0;border-radius
   html{scroll-behavior:auto}
 }
 @media (max-width:350px){ body.site .menubar,.guide .menubar{font-size:calc(15px*var(--k,1));padding-right:16px} }
+
+/* the contents beside the manual (contents.js): a column where there is room, else a bar that opens the same list */
+#side{border:0;color:var(--ink);background:var(--tint);font:400 16px/1.3 var(--read);padding:14px 14px 24px 20px;overflow-y:auto;overscroll-behavior:contain}
+#side b{display:block;font:400 19px/1.2 var(--hand);color:var(--blue);margin:16px 0 4px}
+#side a{display:block;color:var(--ink);text-decoration:none;padding:5px 8px;border-left:3px solid #0000}
+#side a:hover{text-decoration:underline}
+#side a.c[aria-current]{border-color:var(--red);font-weight:600}
+#side .subs{display:none;margin:0 0 6px 11px} #side .subs.on{display:block}
+#side a.s{font-size:15px;color:var(--soft);padding:3px 8px} #side a.s[aria-current]{color:var(--red)}
+#side input{position:sticky;top:0;z-index:1;width:100%;min-height:42px;font:400 16px/1 var(--read);padding:0 10px;color:var(--ink);background:#fff;border:1.5px solid var(--ink);border-radius:var(--edge);box-shadow:0 -24px 0 14px var(--tint)}
+.side-found a b{font:600 16px/1.3 var(--read)!important;color:var(--ink)!important;margin:0!important} .side-found a span{font-size:14.5px;color:var(--soft)} .side-found{padding-top:8px}
+#sidebar-bar{position:fixed;inset:auto 0 0;z-index:5;background:var(--ink);padding-bottom:env(safe-area-inset-bottom)}
+#sidebar-bar button{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:0 20px 0 28px;border:0;background:none;color:var(--paper);font:400 19px/1 var(--hand);text-align:left;cursor:pointer}
+#sidebar-bar svg{width:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round} #sidebar-bar i{margin-left:auto;font:400 16px/1.2 var(--read);opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.has-side{padding-bottom:52px}
+@media (min-width:1180px){
+  #side{display:block;position:fixed;inset:0 auto 0 0;width:236px;height:auto;margin:0}
+  #sidebar-bar{display:none} .has-side{padding-bottom:0}
+  body.site.has-side{padding-left:236px}
+}
+@media (max-width:1179.9px){
+  #side:popover-open{position:fixed;inset:auto 0 0;width:100%;max-width:560px;height:min(78dvh,680px);margin:0 auto;border-radius:18px 14px 0 0;font-size:18px;box-shadow:0 0 0 100vmax #1d2a3a80} #side a{padding:9px 8px} #side a.s{font-size:16.5px;padding:7px 8px}
+}
+@media print{ #side,#sidebar-bar{display:none!important} body.site.has-side{padding:0} }

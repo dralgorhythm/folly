@@ -12,7 +12,7 @@ for f in drumboy.wasm data/{prs,banks/index,samples/index,kits}.bin downloads/fo
     [ -e "web/www/$f" ] || { echo "no web/www/$f: build the web version, tools/make_manual.sh and web/tools/film.py first"; exit 1; }
 done
 if [ "$before" ]; then python3 web/tools/make_manual_page.py; else python3 web/tools/make_manual_page.py --release; fi
-node web/tools/make_start_page.mjs --release ${before:+--before-release}
+node web/tools/make_start_page.mjs --release
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cp -RL web/www/. "$tmp/"
