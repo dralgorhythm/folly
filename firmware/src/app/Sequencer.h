@@ -457,6 +457,7 @@ class Sequencer {
     }
     // Sounds or effects were written from inside a block: their players must look at all of them (KnobLog::touched).
     void moved() { tp_.knobs.touched = ~0u; }
+    void openFlips();
     void landDue(core::Tick t, uint32_t place, bool all);   // all: also those of later lines
     void songGone();
     // ---- Cards (app/Performers.h)

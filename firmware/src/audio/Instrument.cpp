@@ -2083,7 +2083,9 @@ DBOY_COLD void Instrument::setStrip(const Strip* strip, int late) {
         if (!strip) lanes_->keepOpen(p, false, 0);
     }
     syncAll_ = true;
-    if (!strip) seq_->listening(0, 0);
+    if (strip) return;
+    seq_->listening(0, 0);
+    tp_->staysOpen = 0;
 }
 
 DBOY_COLD bool Instrument::listens() const {
@@ -2112,15 +2114,18 @@ DBOY_COLD void Instrument::hearStrip(int frames) {
     beatWas_ = beat;
     lanes_->hear(stripAt_, bar_, tp_->playing ? beat * 0.25f * bar_ : -1.0f);
     const app::Ground& g = pj_->grounds[tp_->pat < app::kGrounds ? tp_->pat : 0];
-    uint32_t readers = 0;
+    const uint32_t shut = tp_->playing ? 0 : tp_->shut;
+    uint32_t readers = 0, open = 0;
     for (int p = 0; p < kSounds; ++p) {
         const engines::EngineDesc* d = lanes_->engine(p);
         if (!d || !(d->flags & engines::kReadsStrip)) continue;
         readers |= 1u << p;
         const int root = g.lanes[p].root;
-        lanes_->keepOpen(p, !rendering_ && !app::laneOut(*pj_, *tp_, p),
-                         followOf(p, pj_->sounds[p].role) == Follow::Free ? root : app::laneTonic(root, pj_->key));
+        const bool heard = !rendering_ && !app::laneOut(*pj_, *tp_, p) && !(shut >> p & 1);
+        const bool free = followOf(p, pj_->sounds[p].role) == Follow::Free;
+        open |= (uint32_t)lanes_->keepOpen(p, heard, free ? root : app::laneTonic(root, pj_->key)) << p;
     }
+    tp_->staysOpen = (uint16_t)open;
     tellFound(readers);
 }
 

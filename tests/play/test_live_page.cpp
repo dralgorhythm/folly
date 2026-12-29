@@ -200,6 +200,44 @@ int main() {
     ok(p.changed == 0, "after STOP it rests");
     ok(p.most < gfx::kWidth * gfx::kHeight / 13, "a picture changes little");   // or the board holds it over two
 
+    // what the panel does with a lane that stays open (audio/test_open_lane.cpp hears it)
+    Transport& tp = p.r.tp;
+    const uint16_t bit = 1 << kLane;
+    tp.staysOpen = bit;
+    p.r.key(Key::Stop);
+    ok(tp.shut == bit, "STOP while nothing plays shuts it");
+    p.r.key(Key::Mute);
+    ok(!tp.shut && !p.r.pj->sounds[kLane].mute, "M opens what STOP shut");
+    p.r.key(Key::Mute);
+    ok(p.r.pj->sounds[kLane].mute, "M shuts it");
+    p.r.key(Key::Mute);
+    p.r.key(Key::Stop);
+    p.r.key(Key::Play);
+    p.r.ui->tick();
+    ok(!tp.shut, "PLAY opens it");
+    p.r.key(Key::Stop);
+    ok(!tp.shut, "STOP while it plays leaves it open");
+    tp.staysOpen = 0;
+    // a World that must hear a lane hears what comes in
+    setStepOn(stepAt(p.r.pj->grounds[tp.pat], 0, 0), true);
+    p.r.ui->layerDown(2);
+    p.r.ui->layerUp(2);
+    p.r.key(Key::Osc1);
+    ok(p.r.ui->mode() == Mode::World, "the World's page");
+    const LaneHead& h = p.r.pj->grounds[tp.pat].lanes[2];
+    const auto deaf = [&] {
+        const worlds::WorldDesc* const d =
+            h.over ? worlds::find(p.r.pj->grounds[tp.pat].worlds[h.world].type) : nullptr;
+        return !d || d->ear != worlds::Ear::Needs;
+    };
+    for (int i = 0; i < 2 * worlds::places() && deaf(); ++i)
+        p.r.ui->turn(0, i < worlds::places() ? 1 : -1), p.pass(0.1f);
+    p.pass(0.2f);
+    ok(!deaf() && p.r.pj->grounds[tp.pat].worlds[h.world].hear == kLane, "a World hears LIVE before a lane with steps");
+    p.r.ui->layerDown(kLane);
+    p.r.ui->layerUp(kLane);
+    p.r.key(Key::Flt1);
+
     // each knob, one after the other from end to end, with nothing playing
     constexpr struct {
         int param, lo, hi, step;

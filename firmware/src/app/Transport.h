@@ -225,6 +225,9 @@ struct Transport {
     volatile uint8_t hush = 0;   // a count: STOP while nothing plays ends held keys. The main loop's
     // a lane's PATCH is being turned: it goes out once that rests. The main loop's
     volatile uint8_t patchWaits = 0;
+    // a bit a lane that stays open for what comes in (engines::Open), muted or not. The audio interrupt's
+    volatile uint16_t staysOpen = 0;
+    volatile uint16_t shut = 0;   // of those, what STOP while nothing plays shut: until PLAY or M. The main loop's
     volatile uint8_t ranSong = 0;   // so a CONTINUE from outside is the song's too
 };
 

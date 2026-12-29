@@ -471,6 +471,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     gfx::MoveClock moves_;
     mutable gfx::Bench bench_;
     bool onBench() const;   // the page shows what Folly hears
+    bool listensAt(int lane) const;   // its engine plays what Folly hears
     void benchNow(gfx::LiveIn& live, const TransportView& tp) const;
     uint32_t mixHitAt_ = 0;
     void movesTick(uint32_t now);
@@ -676,6 +677,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void addKey();
     // on the bar line; `now`: on the next step; stopped: at once
     void muteLane(int lane, bool now = false);
+    core::LandGrid muteLands(int lane) const;
     void postFill(uint8_t hold);   // FillHold
     void tempUp();
 

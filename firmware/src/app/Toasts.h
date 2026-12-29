@@ -91,6 +91,8 @@
     X(Fill, "FILL TO THE BAR") \
     X(Drain, "ENERGY DRAINS TO BAR") \
     X(LaneMuted, "LANE # MUTED") \
+    X(LiveShut, "LIVE SHUT UNTIL PLAY") \
+    X(LiveHasNoSteps, "ON REC, TAKE FOLLY") \
     X(LanesMuted, "# LANES MUTED") \
     X(LaneOn, "LANE # ON") \
     X(LaneStaysMuted, "LANE # STAYS MUTED") \

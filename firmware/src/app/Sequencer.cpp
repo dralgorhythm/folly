@@ -586,7 +586,10 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     if (running_ && cuts_.waits()) thinWork();   // never in PLAY's own block
     if (tp_.live.waiting()) playLive(frames);   // before the steps: a tap and a step on one sample keep that order
     tp_.due.take(tp_.landings);
-    if (tp_.due.waiting()) tempEarly(end);
+    if (tp_.due.waiting()) {
+        if (tp_.staysOpen) openFlips();
+        tempEarly(end);
+    }
     if (tp_.knobs.n && rowOn_ && (performers_.knobs().leaping() || tp_.pstep == 0)) knobsLeap(end);
     if (performers_.gliding()) {
         performers_.glide(clock_);
@@ -1999,6 +2002,19 @@ DBOY_COLD void Sequencer::tempLand(core::Tick t, const core::Landing& l) {
     if (l.v != tp_.temp.cancelled) sink_.keepSounding(tempSoundsMoved(pj_, tp_.temp));
     if (performers_.tempLand(t, l, clock_, running_ ? stepSamples() * cap::kStepsPerBeat : 0)) worlds_.landShadows(t);
     performers_.tempLanded(l);
+}
+
+// What comes in doesn't wait for a line, so neither does the mute of a lane that stays open for it
+DBOY_COLD void Sequencer::openFlips() {
+    if (!running_ || !tp_.playing || tp_.playGen != gen_ || tp_.gstep < 0) return;
+    const core::Tick t = core::tickOf((uint32_t)tp_.gstep, 0);
+    tp_.due.landIf(
+        0, true,
+        [&](const core::Landing& l) { return l.kind == core::LandKind::MuteFlip && (tp_.staysOpen >> l.a & 1) != 0; },
+        [&](const core::Landing& l) {
+            if (l.flags & core::kLandRec) take(t, l);
+            else landOne(t, l);
+        });
 }
 
 DBOY_COLD void Sequencer::tempEarly(uint64_t end) {
