@@ -60,7 +60,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // strip is silence there.
     void hearLane(int lane) { heardLane_ = (int8_t)lane; }
     const float* heardLane() const override { return tapped_ ? tap_ : nullptr; }
-    float heardGain() const override { return heardLane_ < 0 ? 1.0f : partGain_[heardLane_] * main_; }
+    float heardGain() const override { return heardLane_ < 0 ? 1.0f : fader(heardLane_) * main_; }
     void laneGoesOut(bool yes) override { goesOut_ = yes; }
     int hears() const { return pj_->hears - 1; }   // main loop: what the song asks hearLane for. -1: the line input
     int lineGain() const { return pj_->lineGain; }   // and how: the hosts' keepListening
@@ -736,6 +736,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void glideLevels(int frames, float main);
     // GLOB.MASTER: older projects
     float samplerFader(int p) const { return partGain_[p] * (sounds::synthPages(*pj_, p)[app::PG_GLOB][0] / 127.0f); }
+    float fader(int p) const { return type_[p] == core::unit::Sampler ? samplerFader(p) : partGain_[p]; }
     float samplerGain_[app::kSounds][2] = {};
     fx::FxLimit limit_;   // after MAIN. Stays down here, so that render()'s offsets stay
     void newSong();

@@ -193,7 +193,7 @@ set(_small ${_audio_srcs} ${DSP_FX_SRCS})
 foreach(_isr ${DBOY_ISR_APP})
     list(APPEND _small ${CMAKE_CURRENT_SOURCE_DIR}/src/app/${_isr})
 endforeach()
-list(FILTER _small EXCLUDE REGEX "/lane/(Amp|Chorus|Crease|Crush|Delay|Ice|LaneFx|LaneStrip|Room|Shortwave)\\.cpp|/(Colour|Duck|EngineLanes|Fm|FxAmp|FxDelay|FxPlate|FxReverb|FxSection|FxTape|GampEffect|Grain|InstrumentMovers|Sampler)\\.cpp")
+list(FILTER _small EXCLUDE REGEX "/lane/(Amp|Chorus|Crease|Crush|Delay|Ice|LaneFx|LaneStrip|Room|Shortwave|VoiceTune)\\.cpp|/(Colour|Duck|EngineLanes|Fm|FxAmp|FxDelay|FxPlate|FxReverb|FxSection|FxTape|GampEffect|Grain|InstrumentMovers|Sampler)\\.cpp")
 set_property(SOURCE ${_small} APPEND PROPERTY COMPILE_OPTIONS -Os)
 list(FILTER _small INCLUDE REGEX "/(Bow|Drum|Instrument|Metal|Modal)\\.cpp")
 set_property(SOURCE ${_small} APPEND PROPERTY COMPILE_OPTIONS -finline-small-functions --param=max-inline-insns-size=12)
@@ -218,6 +218,12 @@ if(DBOY_SDRAM_TEST)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SDRAM_TEST=1)
 endif()
 
+# VOICE TUNE, the lane effect: in main without its page (docs/board_checks/voice-tune.md)
+option(DBOY_VOICE_TUNE "The lane effect VOICE TUNE, which has no page yet (staged)" OFF)
+if(DBOY_VOICE_TUNE)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_VOICE_TUNE=1)
+endif()
+
 # A block of sound is rendered one ahead, in an interrupt below the audio DMA's, so a heavy block borrows from the light one after it, for one block (0.73 ms) more
 # delay. See audio/BlockAhead.h.
 option(DBOY_AUDIO_AHEAD "Render the sound one block ahead" ON)
@@ -225,6 +231,10 @@ if(DBOY_AUDIO_AHEAD)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_AUDIO_AHEAD=1)
 endif()
 # The load control spends that spare block too (always, since #1956): it judges the average, not the one heaviest block, and so gives up fewer effects. See audio/AheadLoad.h.
+
+# PHONES behind KNOBS on CABLES: the codec's headphone amplifier turned by itself (app/roles/Brightness.h, codec/Dac.cpp).
+option(DBOY_PHONES "A level of their own for the headphones" OFF)
+target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PHONES=$<BOOL:${DBOY_PHONES}>)
 
 # What the pages and the keys are like when sound takes more of the processor than any song does today: every block that ends sooner than DBOY_FILL_PERCENT of
 # its time is waited out. Processor time only, no bus traffic. The load control and the log's load_* do not see it.

@@ -2485,8 +2485,7 @@ void Instrument::render(float* left, float* right, int frames) {
     const uint32_t cFx = cyclesFn_ ? cyclesFn_() : 0;
     if (useFx) {
         float gain[app::kSounds];
-        for (int p = 0; p < app::kSounds; ++p)
-            gain[p] = type_[p] == core::unit::Sampler ? samplerFader(p) : partGain_[p];
+        for (int p = 0; p < app::kSounds; ++p) gain[p] = fader(p);
         uint32_t panned = 0;
         for (uint32_t m = panAfter_; m; m &= m - 1)
             if (const int p = __builtin_ctz(m);

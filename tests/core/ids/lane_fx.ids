@@ -150,3 +150,12 @@ shortwave.4 VOICE
 shortwave.5 STATIC
 shortwave.6 AFTERGLOW
 shortwave.model.0 SET
+voice_tune.0 WET
+voice_tune.1 MODEL
+voice_tune.2 TUNES_TO
+voice_tune.3 SPEED
+voice_tune.4 MOUTH
+voice_tune.5 HARMONY
+voice_tune.6 LEVEL
+voice_tune.7 WIDTH
+voice_tune.model.0 SET

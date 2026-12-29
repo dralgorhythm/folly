@@ -322,6 +322,7 @@ class BoardServices : public app::Services {
     }
     const app::Brightness* brightness() override { return &dimmer.now(); }
     void setBrightness(const app::Brightness& b) override { dimmer.set(b); }
+    bool hasPhones() const override { return DBOY_PHONES; }
     // Whoever needs the bank or the scratch project sooner calls allKits.
     const app::KitBank* kits() const override {
         allKits();

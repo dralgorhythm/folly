@@ -50,7 +50,8 @@ bool edgy(const EffectDesc& d) { return d.id == core::unit::LaneCrush || d.id ==
 
 // new harmonics are the effect here too, but only as far as they are there with nothing moved
 bool rich(const EffectDesc& d) {
-    return d.id == core::unit::LaneSinger || d.id == core::unit::LaneCrease || d.id == core::unit::LaneShortwave;
+    return d.id == core::unit::LaneSinger || d.id == core::unit::LaneCrease || d.id == core::unit::LaneShortwave ||
+        d.id == core::unit::LaneVoiceTune;
 }
 
 struct Lane {

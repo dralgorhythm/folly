@@ -15,12 +15,15 @@ namespace fx {
 namespace lane {
 
 extern const EffectDesc kDelay, kRoom, kChorus, kCrush, kAmp, kPhaser, kStutter, kResonator, kBadLine, kIce, kLamp,
-    kSinger, kCrease, kShortwave;
+    kSinger, kCrease, kShortwave, kVoiceTune;
 
 // Append a row, in the order the choosing face lists them.
 static const EffectDesc* const kEffects[] = {
     &kDelay,     &kRoom,    &kChorus, &kCrush, &kAmp,    &kPhaser, &kStutter,
     &kResonator, &kBadLine, &kIce,    &kLamp,  &kCrease, &kSinger, &kShortwave,
+#if DBOY_VOICE_TUNE   // off until its page is built: firmware/CMakeLists.txt
+    &kVoiceTune,
+#endif
 };
 int count() { return (int)(sizeof(kEffects) / sizeof(kEffects[0])); }
 const EffectDesc* at(int i) { return kEffects[i]; }

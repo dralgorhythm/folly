@@ -186,12 +186,14 @@ bool RecordMode::undo() {
 
 // A fresh sampler gives a sample at kFreshDb, and MAIN takes its part again.
 static constexpr float kFreshDb = -11.4f;
-// `of`: the lane the take is of (-1: none). It was taken before that lane's LEVEL and MAIN.
+// `of`: the lane the take is of (-1: none). It was taken before that lane's faders and MAIN.
 static int wholeOf(const Project& pj, int of) {
     if (of >= 0) {
         const Sound& s = pj.sounds[of];
         const int level = s.colour[engines::colour::LEVEL];
-        return -(int)(10.0f * kFreshDb) + (level > -600 ? level + s.trim : 0);
+        const int own = s.engine == core::unit::Sampler ? s.params[PG_GLOB * kParamsPerPage] : 127;   // its MASTER
+        return -(int)(10.0f * kFreshDb) + (level > -600 ? level + s.trim : 0) +
+            (int)lroundf(200.0f * log10f((float)(own < 1 ? 1 : own) / 127.0f));
     }
     const int main = pj.master < 1 ? 1 : pj.master;
     return -(int)(10.0f * (kFreshDb + 20.0f * log10f((float)main / 127.0f * 0.7f)));
