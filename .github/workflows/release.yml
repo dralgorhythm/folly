@@ -23,6 +23,7 @@ jobs:
     permissions:
       contents: read
       actions: read   # the environment's rules
+      checks: read
     outputs:
       commit: ${{ steps.what.outputs.commit }}
       version: ${{ steps.what.outputs.version }}
@@ -44,6 +45,9 @@ jobs:
           [[ $version =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "::error::docs/VERSION.txt says '$version'"; exit 1; }
           latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)   # (the site and "Latest" go to what is published last)
           [ "v$version" != "$latest" ] && [ "$(printf '%s\n' "v$version" "$latest" | sort -V | tail -1)" = "v$version" ] || stop "$version is not above $latest, which is out: change docs/VERSION.txt"
+          # its own CI holds what make_release.sh does not: the stack, the start-up, the dearest songs' cost
+          green=$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit/check-runs?check_name=gate&filter=latest" --jq '[.check_runs[].conclusion] | length > 0 and all(. == "success")')
+          [ "$green" = true ] || stop "CI is not green on ${commit:0:9}: wait for it, or run the workflow CI on that branch"
           # GitHub lets no workflow tag a commit whose workflows are not main's
           git diff --quiet "$commit" "$GITHUB_SHA" -- .github/workflows || stop "$REF has other workflows than main: on that branch, git checkout origin/main -- .github/workflows"
           # an environment that isn't there is made by the first job that names it, with nobody to ask
@@ -52,7 +56,9 @@ jobs:
           if [ "$PRACTICE" = true ]; then python3 tools/release_notes.py "$version" --practice > notes.md; else python3 tools/release_notes.py "$version" > notes.md; fi
           where=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$commit" --jq '"\(.ahead_by) commits that main does not have, \(.behind_by) behind it"')
           printf '%s\n' "commit=$commit" "version=$version" "guarded=$guarded" >> "$GITHUB_OUTPUT"
-          { echo "**Folly $version**, commit [${commit:0:9}]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$commit): $where. Its page will say:"; echo; echo ---; echo; cat notes.md; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "**Folly $version**, commit [${commit:0:9}]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$commit): $where."; echo
+            echo "No runner can play it on a board. Before the yes: the zip from this run installed on one, its row in the log of docs/BOARD_TESTING.md, and the owner has played it."; echo
+            echo "Its page will say:"; echo; echo ---; echo; cat notes.md; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with: { name: notes, path: notes.md, retention-days: 35 }
 

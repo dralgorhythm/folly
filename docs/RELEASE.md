@@ -45,7 +45,7 @@ Releases go by milestone, never by date. Each has a GitHub milestone with a goal
    ```sh
    gh api -X POST repos/dralgorhythm/folly/actions/workflows/release.yml/dispatches -f ref=main -f 'inputs[ref]=' -f 'inputs[practice]=false'
    ```
-   It says at once what would stop it at the end: a version that is out, notes that are missing, an approval nobody would be asked for.
+   It says at once what would stop it at the end: a version that is out, CI that is not green on that commit, notes that are missing, an approval nobody would be asked for.
 2. **It builds**, for about half an hour, with every check, and then waits. The run's page shows the notes and the files' checksums, and holds the files.
 3. **Try those very files.** Download them from the run's page, install the zip on a card by its own `INSTALL.txt`, and run the board for an hour. `NEMDIAG.TXT` (an empty file of
    that name at the card's root, then STOP) says which `commit` runs. The run waits up to 30 days; a fault found here means
