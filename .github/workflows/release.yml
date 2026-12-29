@@ -95,6 +95,7 @@ jobs:
     timeout-minutes: 15
     environment: release   # waits here for the owner
     permissions:
+      actions: read   # who said yes
       contents: write
     steps:
       - uses: actions/download-artifact@v8
@@ -107,6 +108,9 @@ jobs:
           VERSION: ${{ needs.ready.outputs.version }}
           COMMIT: ${{ needs.ready.outputs.commit }}
         run: |
+          # the environment may have lost its reviewer, or been deleted, since `ready` looked
+          yes=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/approvals" --jq 'any(.[]; .state == "approved" and any(.environments[]; .name == "release"))')
+          [ "$yes" = true ] || { echo "::error::nobody approved this run"; exit 1; }
           sha256sum -c SHA256SUMS
           tag=v$VERSION; title="Folly $VERSION"; at=$COMMIT
           if [ "$PRACTICE" = true ]; then tag=practice-$GITHUB_RUN_ID; title="Practice of $title"; at=$GITHUB_SHA; fi   # (an old tag's workflows differ from main's)
