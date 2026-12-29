@@ -35,7 +35,8 @@ bool RecordMode::describe(const Bind& bd, int, Cell& c) const {
     switch (bd.id) {
         case RecSource:
             c.label.add("HEARS");
-            c.value.add(rs.source ? "FOLLY" : "LINE IN");
+            if (rs.source == REC_LANE) c.value.add("LANE ").num(p_.project().hears);
+            else c.value.add(rs.source ? "FOLLY" : "LINE IN");
             return true;
         case RecMakes:
             c.label.add("MAKES");
@@ -59,10 +60,10 @@ bool RecordMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d);
     switch (bd.id) {
         case RecSource:
-            if (rec.status().state != REC_TAKING && rec.status().state != REC_ARMED) {
-                rec.settings().source = sg > 0 ? 1 : 0;
-                rec.listen(true);
-            }
+            if (rec.status().state == REC_TAKING || rec.status().state == REC_ARMED) return true;
+            if (hasLive()) hearsMore(d);
+            else rec.settings().source = sg > 0 ? REC_FOLLY : REC_LINE;
+            rec.listen(true);
             return true;
         case RecMakes: rec.settings().three = sg > 0; return true;
         case RecLimit: {   // BY HAND lies under the lowest one; AUTO STOP has its own again there
@@ -74,6 +75,32 @@ bool RecordMode::apply(const Bind& bd, int d) {
         }
         default: return false;
     }
+}
+
+bool RecordMode::hearsLane(int lane) const {
+    const auto* const e = engines::find(p_.project().sounds[lane].engine);
+    return !e || !(e->flags & engines::kReadsStrip);
+}
+
+// LINE IN, the lanes, and FOLLY last. FOLLY is for one take: Folly goes on listening to what it did before the turn.
+void RecordMode::hearsMore(int by) {
+    constexpr uint32_t kOneTurnMs = 1500;
+    constexpr int kFolly = cap::kLanes + 1;
+    RecSettings& s = p_.recSession().settings();
+    uint8_t& hears = p_.project().hears;
+    const uint32_t now = p_.clock().nowMs();
+    if (now - turnedMs_ > kOneTurnMs) before_ = hears;
+    turnedMs_ = now;
+    const int dir = signOf(by);
+    int at = s.source == REC_FOLLY ? kFolly : hears;
+    for (int n = by * dir; n > 0; --n) {
+        int to = at + dir;
+        while (to > 0 && to < kFolly && !hearsLane(to - 1)) to += dir;
+        if (to < 0 || to > kFolly) break;
+        at = to;
+    }
+    s.source = at == kFolly ? REC_FOLLY : at ? REC_LANE : REC_LINE;
+    hears = at == kFolly ? before_ : (uint8_t)at;
 }
 
 bool RecordMode::key(Key k) {
@@ -104,9 +131,16 @@ bool RecordMode::pace(Toast& say) {
     RecordSession& rec = p_.recSession();
     const Transport& tp = p_.transport();
     const int bars = kRecBars[rec.settings().bars], bpm = tempoHeard(p_.project(), tp, p_.pattern().bpm);
+    const uint8_t hears = p_.project().hears, state = rec.status().state;
+    if (RecSettings& s = rec.settings(); hasLive() && s.source != REC_FOLLY && state != REC_TAKING &&
+        state != REC_ARMED && s.source != (hears ? REC_LANE : REC_LINE)) {   // another song
+        s.source = hears ? REC_LANE : REC_LINE;
+        if (p_.ps.mode == Mode::Record) rec.listen(true);
+    }
     if (rec.status().state != REC_TAKING) {
         if (rec.status().state != REC_DONE) in_ = 0;
-    } else if (rec.settings().source)
+    } else if (rec.settings().source == REC_LANE) in_ = hears ? (uint16_t)(1u << (hears - 1)) : 0;
+    else if (rec.settings().source)
         for (int l = 0; l < cap::kLanes; ++l)
             if (p_.activeVoices(l) && !laneMuted(p_.project(), tp, l)) in_ = (uint16_t)(in_ | 1u << l);
     if (rec.status().state == REC_ARMED) swing_ = (uint8_t)(tp.clockExt ? 0 : swingOf(p_.project(), p_.pattern()));
@@ -123,7 +157,7 @@ void RecordMode::last() {
         p_.say(m);
         return;
     }
-    in_ = 0;   // it is of the line alone
+    in_ = p_.project().hears ? (uint16_t)(1u << (p_.project().hears - 1)) : 0;   // it is of what Folly heard
     swing_ = (uint8_t)(p_.transport().clockExt ? 0 : swingOf(p_.project(), p_.pattern()));
 }
 
@@ -239,6 +273,10 @@ void RecordMode::keepTake(bool toLane) {
     p_.recSession().refresh();
     int bars = p_.recSession().status().bars;
     if (!p_.recSession().keep(n)) return;
+    if (RecSettings& s = p_.recSession().settings(); hasLive() && s.source == REC_FOLLY) {
+        s.source = REC_LINE;   // or the lane: pace()
+        if (toLane) p_.recSession().listen(true);
+    }
     if (n < 0) {
         p_.say(Toast::TakeNotKept);
         return;
@@ -277,6 +315,7 @@ void RecordMode::leave() {
     const bool waited = p_.recSession().status().state == REC_ARMED;
     if (p_.recSession().leaving()) keepTake(false);   // never lost by walking off
     else if (waited) p_.say(Toast::RecDisarmed);
+    if (hasLive() && p_.recSession().settings().source == REC_FOLLY) p_.recSession().settings().source = REC_LINE;
     p_.recSession().listen(false);
 }
 

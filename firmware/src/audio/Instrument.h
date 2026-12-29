@@ -60,6 +60,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // strip is silence there.
     void hearLane(int lane) { heardLane_ = (int8_t)lane; }
     const float* heardLane() const override { return tapped_ ? tap_ : nullptr; }
+    void laneGoesOut(bool yes) override { goesOut_ = yes; }
+    int hears() const { return pj_->hears - 1; }   // main loop: what the song asks hearLane for. -1: the line input
     void setClockMs(uint32_t (*fn)()) { msFn_ = fn; }
     // `in`: the UART fills it, every block drains it first. `out`: called from the audio interrupt; queues a whole
     // message or returns false, and must always take a note-off while fewer than 64 notes are out (midi/MidiOutRing.h).
@@ -157,6 +159,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     }
     // no note starts at the MIDI socket; incoming MIDI is dropped but for the end of a note THRU passed on
     void setRendering(bool on) { rendering_ = on; }
+    bool rendering() const { return rendering_; }
     bool autoDegrade() const { return autoDegrade_; }
     void reseed() {
         if (seq_) seq_->reseed();
@@ -468,7 +471,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void tellFound(uint32_t lanes);
     void tapLane(int lane, int frames);
     volatile int8_t heardLane_ = -1;
-    bool tapped_ = false;
+    bool tapped_ = false, goesOut_ = true;
+    float outShare_ = 1.0f;   // of the heard lane
     const Strip* strip_ = nullptr;
     uint32_t stripEnd_ = 0, stripAt_ = 0, toldAt_ = 0;
     int late_ = 0;

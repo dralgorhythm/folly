@@ -171,7 +171,7 @@ inline constexpr FirstPart kFirstParts[] = {
     {offsetof(Project, mixMovers), sizeof(Project::mixMovers), 1},
     {offsetof(Project, grounds), kStepsAt, 1},
     {offsetof(Project, grounds) + kLocksTo, sizeof(Ground) - kLocksTo, 1},
-    {offsetof(Project, kit), sizeof(Project::kit), 1},
+    {offsetof(Project, kit), sizeof(Project::kit) + sizeof(Project::hears), 1},
     {offsetof(Project, loud), sizeof(Project::loud), 1},
     {offsetof(Project, slices), sizeof(SliceMap), kSliceMaps},
     {offsetof(Project, loops), sizeof(LoopFit), kLoopFits},

@@ -246,13 +246,18 @@ void Recorder::goRound(float* left, float* right, int from, int frames, const Ba
     playAt_ = at;
 }
 
-void Recorder::block(const LineIn& in, float* left, float* right, int frames, const BarNow& now) {
+void Recorder::block(const LineIn& in, float* left, float* right, int frames, const BarNow& now, const float* lane) {
     if (!listening_ && state_ == Idle) return;
     if (c_.bars) follow(now);
     int round = state_ == Done && c_.bars ? 0 : -1;
-    const bool line = source_ == Line, silent = line && !in.on();
+    const bool line = source_ == Line, silent = line ? !in.on() : source_ == Lane && !lane;
     const float mon = line && !silent ? monitor_ : 0.0f;
-    const float *const inL = line ? in.left() : left, *const inR = line ? in.right() : right;
+    const float *const inL = line ? in.left()
+        : source_ == Lane         ? lane
+                                  : left,
+                       *const inR = line ? in.right()
+        : source_ == Lane                ? lane
+                                         : right;
     const bool taking = state_ == Armed || state_ == Capturing;
     const uint8_t channel = c_.channel;
     float pk = peak_;
