@@ -710,6 +710,7 @@ DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
     MidiHeld* const place = heldPlace(ch, note);
     if (!place) return;
     MidiHeld& m = *place;
+    if (const int group = chokeOf(sound(part))) choke(part, group);
     if (snd::sampler(*pj_, part)) {
         if (!smp) return;
         SampleHit hit;
@@ -1775,19 +1776,29 @@ void Instrument::duckStart(int offset) {
     fx_.duckHit(offset);
 }
 
-// What a hit does to other lanes, also one with no voice or left out of a stem: movers, the pump. CHOKE: it ends what
-// the other lanes of its group play (Sampler::start ends its own lane's).
+// What a hit does to other lanes, also one with no voice or left out of a stem: movers, the pump, CHOKE (Sampler::start
+// ends its own lane's).
 DBOY_COLD void Instrument::toOthers(const NoteStart& ns, const app::Lock* locks, int nLocks, int offset) {
     const int p = ns.part;
     movers_.struck(p, vel127(ns.vel01));
     if (p == duckSource_) duckStart(offset);
-    if (!ns.sampler || outOnly(p)) return;
-    int group = sound(p).params[lanePageIndex(app::PG_SAMP) * kParamsPerPage + 7];
-    for (int i = 0; i < nLocks; ++i)
+    if (outOnly(p)) return;
+    int group = chokeOf(sound(p));
+    for (int i = 0; ns.sampler && i < nLocks; ++i)
         if (locks[i].key == app::lockKey(app::PG_SAMP, 7)) group = locks[i].value;
-    if (group <= 0) return;
-    for (int q = 0; q < kSounds; ++q)
-        if (q != p) sampler_[q].choke(group);
+    if (group > 0) choke(p, group);
+}
+
+// Of two hits together the later lane's sounds: one that waits for its turn in this block is called off.
+DBOY_COLD void Instrument::choke(int p, int group) {
+    for (int q = 0; q < kSounds; ++q) {
+        if (q == p) continue;
+        sampler_[q].choke(group);
+        if (snd::sampler(*pj_, q) || chokeOf(sound(q)) != group) continue;
+        lanes_->endAll(q);
+        for (int i = 0; i < nev_; ++i)
+            if (ev_[i].on && ev_[i].part == q) notes_[q][ev_[i].note].used = false;
+    }
 }
 
 int32_t Instrument::noteOn(const NoteStart& ns, int offset) {

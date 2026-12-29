@@ -11,9 +11,10 @@
 
 namespace app {
 
-// A change on top of the sound's preset: below kSetColour `key` is the engine's ParamDef index, above it COLOUR's.
-constexpr uint8_t kSetColour = 0x80;
-static_assert(cap::kSoundParams <= kSetColour && cap::kColourParams <= 0x100 - kSetColour,
+// A change on top of the sound's preset: below kSetColour `key` is the engine's ParamDef index, above it COLOUR's,
+// kSetChoke: the CHOKE group.
+constexpr uint8_t kSetColour = 0x80, kSetChoke = 0xFF;
+static_assert(cap::kSoundParams <= kSetColour && cap::kColourParams <= kSetChoke - kSetColour,
               "a set's key holds either index");
 // Packed: read once per deal, never on the audio path.
 struct __attribute__((packed)) KitSet {

@@ -26,6 +26,11 @@ void TheatreKnobs::turned(int i) {
 
 void TheatreKnobs::whyNoPump() const {
     const int s = p_.curSound();
+    if (p_.ps.knobKey) {
+        const uint32_t in = chokedBy(p_.project(), s);
+        if (in && !(in & ~(1u << s))) p_.say(Toast::ChokeAlone);
+        return;
+    }
     if (s == p_.project().fx.comp[kFxDuckSource]) p_.say(Toast::LaneIsPump, s + 1);
     else whyNoDepth();
 }
@@ -55,7 +60,7 @@ void TheatreKnobs::bindings(Bind b[8]) const {
     setBind(b, Low, behind ? BD::LaneLowFreq : BD::LaneLow, s);
     setBind(b, High, behind ? BD::LaneHighFreq : BD::LaneHigh, s);
     setBind(b, Comp, BD::LaneComp, s);
-    setBind(b, kPump, BD::LanePump, s);
+    setBind(b, kPump, behind ? BD::LaneChoke : BD::LanePump, s);
     setBind(b, 6, BD::SendA, s);
     setBind(b, 7, BD::PartLevel, s);
 }

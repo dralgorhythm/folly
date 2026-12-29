@@ -72,6 +72,7 @@ enum class BD : uint8_t {
     ProgWander,
     LaneFilter,
     LanePump,
+    LaneChoke,
     LaneLow,
     LaneMid,
     LaneHigh,
