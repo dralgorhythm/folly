@@ -50,6 +50,7 @@ CALLED = [
     (r"^app::kFindRows$", "Finds::tick, which only the panel calls (app/UiFinds.cpp): the main loop"),
     (r"^vtable for app::.*::Collector$", "a NoteSink, as the instrument is, but given only to the sequencer that writeSongMidi makes for itself"),
     (r"^vtable for (app|audio)::.*(Counter|HeadSeen|FileSink)$", "a file being read or written: the main loop"),
+    (r"^SD_Driver$", "FatFs's way to the card (diskio.c), which only the main loop goes"),
     (r"^vtable for audio::Instrument$|^_GLOBAL__sub_I__ZN6device10instrumentE$", "how the instrument would be taken down, which nothing does: its calls that the sound makes stay in flash"),
     (r"^vtable for board::\(anonymous namespace\)::(CardPack|CardPresets|CardSectors|FileSource|SongSource)$|^_GLOBAL__sub_I__ZN5board4cardE$", "a file or the card's sectors being read: the main loop. (The constructor only notes how CardSectors would be taken down, which nothing does)"),
     (r"^vtable for board::(BoardServices|CardExport)$|^_GLOBAL__sub_I__ZN5board10CardExport", "the panel's services: nothing in audio/, engines/, fx/, worlds/, app/Sequencer or app/Performers names them. (The hold itself stays in flash: check(). The constructor only notes how CardExport would be taken down, which nothing does)"),

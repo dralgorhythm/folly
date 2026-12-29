@@ -72,6 +72,17 @@
     */src/app/Finds.cpp.*(.text .text.* .rodata.*9kFindRowsE)
     */src/app/Knock.cpp.*(.text .text.*)
     */src/board/Diag.cpp.*(.text._ZN5board10formatDiag* .text._ZN5board8showDiag* .text._ZN5board10knobReport* .text._ZN5board13writeDiagFile*)
+    /* What a card's block goes through on its way: ST's commands and FatFs's driver, but for what the card's interrupt calls. */
+    */stm32h7xx_ll_sdmmc.c.*(.text.SDMMC_Init .text.SDMMC_CmdA* .text.SDMMC_CmdB* .text.SDMMC_CmdG* .text.SDMMC_CmdO* .text.SDMMC_CmdR* .text.SDMMC_CmdSe*
+                             .text.SDMMC_CmdStatus* .text.SDMMC_CmdW* .text.SDMMC_GetCmdResp2 .text.SDMMC_GetCmdResp3 .text.SDMMC_GetCmdResp6 .text.SDMMC_GetCmdResp7
+                             .text.SDMMC_GetCmdError)
+    */stm32h7xx_hal_sd.c.*(.text.HAL_SD_Abort .text.HAL_SD_WriteBlocks_DMA .text.HAL_SD_ReadBlocks_DMA .text.HAL_SD_GetCardState .text.HAL_SD_GetError)
+    */sd_diskio.c.*(.text.SD_*)
+    */bsp_driver_sd.c.*(.text.BSP_SD_Init .text.BSP_SD_WriteBlocks_DMA .text.BSP_SD_ReadBlocks_DMA .text.BSP_SD_IsDetected .text.BSP_SD_Get*)
+    */fatfs_platform.c.*(.text.BSP_SD_Abort)
+    */diskio.c.*(.text .text.*)
+    */ff_gen_drv.c.*(.text .text.*)
+    */ffunicode.c.*(.text .text.*)
     /* Of files whose rest the sound calls: what the main loop asks for once a pass, a press or a picture. SongKnobs::worldsSwapped is not among them: a
        card that lands calls it. */
     */src/audio/Instrument.cpp.*(.text._ZN5audio10Instrument8prebuildEv .text._ZN5audio10Instrument5watchEv .text._ZN5audio10Instrument8setBanks*
