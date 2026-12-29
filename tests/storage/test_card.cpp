@@ -25,6 +25,8 @@
 #include "app/Params.h"
 #include "app/PresetFile.h"
 #include "app/Roles.h"
+#include "app/StripRoom.h"
+#include "audio/Strip.h"
 #include "app/HotSet.h"
 #include "app/Kit.h"
 #include "app/MidiPhrase.h"
@@ -1988,34 +1990,34 @@ static void testKitCuts() {
 }
 
 // The new sample goes where unused ones lay; those the project uses don't move.
+static void wav(const char* path, int16_t value, uint32_t frames) {
+    std::vector<int16_t> b(22 + frames, value);
+    uint8_t* h = (uint8_t*)b.data();
+    const auto put = [&](int at, uint32_t v, int n) {
+        for (int i = 0; i < n; ++i) h[at + i] = (uint8_t)(v >> (8 * i));
+    };
+    memcpy(h, "RIFF", 4);
+    put(4, 36 + frames * 2, 4);
+    memcpy(h + 8, "WAVEfmt ", 8);
+    put(16, 16, 4);
+    put(20, 1, 2);
+    put(22, 1, 2);
+    put(24, 44100, 4);
+    put(28, 88200, 4);
+    put(32, 2, 2);
+    put(34, 16, 2);
+    memcpy(h + 36, "data", 4);
+    put(40, frames * 2, 4);
+    FIL f;
+    UINT n = 0;
+    CHECK(f_open(&f, path, FA_CREATE_ALWAYS | FA_WRITE) == FR_OK &&
+          f_write(&f, h, (UINT)(44 + frames * 2), &n) == FR_OK && n == 44 + frames * 2 && f_close(&f) == FR_OK);
+}
 static void testFullCache() {
     baseCard();
     CHECK(boot());
     CHECK(f_mkdir("Sample/Full") == FR_OK);
     constexpr uint32_t kFrames = 600000;
-    const auto wav = [](const char* path, int16_t value, uint32_t frames) {
-        std::vector<int16_t> b(22 + frames, value);
-        uint8_t* h = (uint8_t*)b.data();
-        const auto put = [&](int at, uint32_t v, int n) {
-            for (int i = 0; i < n; ++i) h[at + i] = (uint8_t)(v >> (8 * i));
-        };
-        memcpy(h, "RIFF", 4);
-        put(4, 36 + frames * 2, 4);
-        memcpy(h + 8, "WAVEfmt ", 8);
-        put(16, 16, 4);
-        put(20, 1, 2);
-        put(22, 1, 2);
-        put(24, 44100, 4);
-        put(28, 88200, 4);
-        put(32, 2, 2);
-        put(34, 16, 2);
-        memcpy(h + 36, "data", 4);
-        put(40, frames * 2, 4);
-        FIL f;
-        UINT n = 0;
-        CHECK(f_open(&f, path, FA_CREATE_ALWAYS | FA_WRITE) == FR_OK &&
-              f_write(&f, h, (UINT)(44 + frames * 2), &n) == FR_OK && n == 44 + frames * 2 && f_close(&f) == FR_OK);
-    };
     wav("Sample/Full/A.wav", 1000, kFrames);
     wav("Sample/Full/B.wav", 2000, kFrames);
     new (lib) SampleLib;
@@ -2089,6 +2091,127 @@ static void testFullCache() {
     CHECK(board::card.ensureLoaded(*lib, c) == board::Card::Load::Ok && lib->items[c].data[0] == 3000);
     printf(
         "  full sample cache: a picked sample takes an unused one's place, the project's stay; packed only when no gap is long enough\n");
+}
+
+// The strip's room at the top of the samples' memory (board/SampleFeed.cpp stripRoom, stripBack): loads, takes and
+// the strip in any order. No sample reaches into the strip, no kept one changes, none is refused because of it.
+static void testStripRoom() {
+    CHECK(app::stripRoom(882000, 44100, 88200) == 882000 && app::stripRoom(881999, 44100, 88200) == 441000 &&
+          app::stripRoom(440999, 44100, 88200) == 220500 && app::stripRoom(220499, 44100, 88200) == 0);
+    CHECK(app::stripRoom(300000, 44100, 120000) == 0 && app::stripRoom(500000, 44100, 220501) == 0 &&
+          app::stripRoom(900000, 44100, 600000) == 882000);   // under two bars: none, but for the longest
+    baseCard();
+    CHECK(board::card.mount());
+    f_mkdir("Sample/Room");
+    board::card.openPool();
+    const size_t all = board::card.cacheBytes() / 2;
+    const auto length = [&](int i) { return (uint32_t)(all / 40 + all / 38 * (size_t)i); };
+    constexpr int kFiles = 6;
+    static char path[kFiles][32];
+    for (int i = 0; i < kFiles; ++i) {
+        snprintf(path[i], sizeof path[i], "Sample/Room/%c.wav", 'A' + i);
+        wav(path[i], (int16_t)(1000 + i), length(i));
+    }
+    new (lib) SampleLib;
+    CHECK(board::card.indexSamples(*lib) >= kFiles);
+    const int first = lib->count;
+    for (int i = 0; i < 40; ++i) {   // more than fits, each file many times
+        SampleItem it = lib->items[lib->find(path[i % kFiles] + 7)];
+        lib->items[lib->count++] = it;
+    }
+    makeNewProject(*pj);
+    for (int l = 0; l < kLanes; ++l) pj->sounds[l].engine = core::unit::Sampler, pj->sounds[l].params[0] = first;
+    std::vector<int16_t> own(audio::Strip::kOwn);
+    audio::Strip strip;
+    strip.init(own.data(), 44100);
+    int16_t* pool = nullptr;
+    uint32_t seed = 7, moved = 0, refused = 0, lent = 0, takes = 0;
+    const auto pick = [&](uint32_t n) { return (seed = seed * 1664525u + 1013904223u) / 7u % n; };
+    const auto render = [&] {   // the interrupt: it writes wherever the strip is
+        float x[32];
+        for (float& v : x) v = 0.25f;
+        for (int b = 0; b < 40; ++b) strip.block(x, 32, BarNow{}, 0);
+    };
+    const auto back = [&] {
+        if (!board::card.top()) return false;
+        strip.lend(nullptr, 0);
+        render();
+        board::card.giveTop();
+        return true;
+    };
+    using Load = board::Card::Load;
+    for (int step = 0; step < 1500; ++step) {
+        const int what = (int)pick(8);
+        if (what < 5) {   // a lane has another sample, as need() gets it
+            const int l = (int)pick(kLanes), i = first + (int)pick(40);
+            pj->sounds[l].params[0] = (int16_t)i;
+            Load r = board::card.ensureLoaded(*lib, i);
+            render();
+            if (r == Load::Full && board::card.canEvict(*lib, *pj)) {
+                const int16_t *lo, *hi;
+                if (!board::card.makeHole(*lib, *pj, lo, hi)) {
+                    board::card.liftCache(*lib, *pj);
+                    render();
+                    board::card.packCache(*lib);
+                }
+                render();
+                r = board::card.ensureLoaded(*lib, i);
+            }
+            if (r == Load::Full && board::card.fitsWithoutTop()) {
+                CHECK(back());
+                r = board::card.ensureLoaded(*lib, i);
+                CHECK(r == Load::Ok);
+                ++moved;
+            }
+            size_t kept = 0;
+            for (int k = first; k < lib->count; ++k) {
+                bool used = false;
+                for (int q = 0; q < kLanes; ++q) used = used || pj->sounds[q].params[0] == k;
+                if (used && k != i && lib->items[k].data) kept += lib->items[k].length;
+            }
+            // refused only when it doesn't fit without the strip either
+            if (r == Load::Full) {
+                ++refused;
+                CHECK(kept + length((i - first) % kFiles) > all);
+            } else CHECK(r == Load::Ok);
+        } else if (what < 7) {   // the strip has what is left
+            const size_t room = board::card.topFree(*lib, *pj);
+            const uint32_t n = app::stripRoom(room, (uint32_t)all / 40, 1000);
+            if (n > board::card.top()) {
+                back();
+                const int16_t *lo, *hi;
+                int16_t* const at = board::card.takeTop(*lib, n, lo, hi);
+                CHECK(lo <= hi && lo <= at);
+                strip.lend(at, n);
+                pool = at + n - all;
+                ++lent;
+            }
+        } else if (lib->count < kMaxSamples - 1 && step % 5 == 0 && takes < 20) {   // a take beside it
+            size_t room = 0;
+            int16_t* const at = board::card.lendPool(room);
+            const uint32_t n = 5000;
+            if (room >= n) {
+                for (uint32_t i = 0; i < n; ++i) at[i] = 77;
+                render();
+                const int k = board::card.keepRecording(*lib, n, 44100);
+                CHECK(k >= 0);
+                ++takes;
+            }
+            board::card.endLend();
+        }
+        render();
+        const int16_t* const edge = pool ? pool + (all - board::card.top()) : nullptr;
+        for (int k = first; k < lib->count; ++k) {
+            const SampleItem& it = lib->items[k];
+            if (!it.data) continue;
+            const int16_t v = k < first + 40 ? (int16_t)(1000 + (k - first) % kFiles) : (int16_t)77;
+            CHECK(it.data[0] == v && it.data[it.length / 2] == v && it.data[it.length - 1] == v);
+            CHECK(!edge || !board::card.top() || it.data + it.length <= edge);
+        }
+    }
+    printf("  the strip's room: lent %u times, taken back %u times, %u samples too many, %u takes beside it\n", lent,
+           moved, refused, takes);
+    CHECK(lent > 20 && moved > 10 && takes > 5);
 }
 
 // /PHRASES and one folder down, sorted by path. Returns how many came after what `bank` holds.
@@ -4433,6 +4556,7 @@ void testCard() {
     testSoak();
     testTakes();
     testFullCache();
+    testStripRoom();
     testPowerCuts();
     testWorkCuts();
     testKeepWhilePlaying();

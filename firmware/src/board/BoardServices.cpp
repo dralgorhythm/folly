@@ -30,9 +30,6 @@ bool CardExport::close(bool keep) {
     if (keep) showBusy(app::Toast::Checking);   // reads all of it back
     return board::card.exportClose(keep);
 }
-// the output block waits its turn and plays, the input waits for its block to fill, and the codec takes 24 samples both
-// ways together (measured with a cable from LINE OUT to LINE IN)
-static constexpr uint8_t kInputLate = (DBOY_AUDIO_AHEAD ? 3 : 2) * I2S_BLOCK_SIZE + 24;
 static CardExport cardExport;
 audio::ExportFiles& exportFiles() { return cardExport; }
 
@@ -157,6 +154,8 @@ class BoardServices : public app::Services {
         tellLineIn();
         size_t frames = 0;
         int16_t* at = board::card.lendPool(frames);
+        // a take without a known length has all there is
+        if ((!s.need || frames < s.need) && stripBack()) at = board::card.lendPool(frames);
         if (frames < AUDIO_SAMPLE_RATE / 2 || frames < s.need) {
             board::card.endLend();
             return false;
@@ -168,7 +167,7 @@ class BoardServices : public app::Services {
         c.threshold = powf(10.0f, s.thresholdDb / 20.0f);
         c.stopSeconds = app::kRecStops[s.stop < app::kRecStopChoices ? s.stop : 0];
         c.bars = s.need ? app::kRecBars[s.bars] : 0;
-        c.late = s.source == 0 ? kInputLate : 0;
+        c.late = s.source == 0 ? AudioEngine::kInputLate : 0;
         c.rate = (uint32_t)AUDIO_SAMPLE_RATE;
         {
             const app::AudioHold hold(*this);

@@ -5,6 +5,7 @@
 
 #include "Global.h"
 #include "audio/AudioRenderer.h"
+#include "audio/Hearing.h"
 #include "audio/LateBlocks.h"
 #include "audio/Recorder.h"
 #include "perf/CycleCounter.h"
@@ -24,8 +25,15 @@
 // one just below it (audio/BlockAhead.h).
 class AudioEngine {
    public:
+    // Samples from a sound going out to the same coming in on the line: the output block waits its turn and plays, the
+    // input waits for its block to fill, and the codec takes 24 both ways together (measured with a cable from LINE OUT
+    // to LINE IN)
+    static constexpr uint8_t kInputLate = (DBOY_AUDIO_AHEAD ? 3 : 2) * I2S_BLOCK_SIZE + 24;
+
     void setRenderer(AudioRenderer* r) { renderer_ = r; }
-    void setRecorder(audio::Recorder* r, audio::LineIn* line) { recorder_ = r, line_ = line; }
+    void setRecorder(audio::Recorder* r, audio::LineIn* line, audio::Hearing* h) {
+        recorder_ = r, line_ = line, hearing_ = h;
+    }
 
     // Called from the HAL's half-complete (`half` 0) and complete (1) callbacks.
     void onBlock(int half);
@@ -69,7 +77,8 @@ class AudioEngine {
     uint32_t turnAt_ = 0;
 #endif
     AudioRenderer* renderer_ = nullptr;
-    audio::Recorder* recorder_ = nullptr;   // both or neither
+    audio::Recorder* recorder_ = nullptr;   // all three or none
+    audio::Hearing* hearing_ = nullptr;
     audio::LineIn* line_ = nullptr;
     float left_[I2S_BLOCK_SIZE];
     float right_[I2S_BLOCK_SIZE];
