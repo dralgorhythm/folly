@@ -2380,9 +2380,12 @@ DBOY_COLD void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& 
             continue;
         }
         if (__builtin_expect(lh.rests, 0) && thinWorld(li, gi, s, h, at, ps, home)) continue;
-        const bool smp = laneSampler(li), byName = finds_ >> li & 1;
-        // a name is no height, and a measure no name
-        const uint8_t height = byName ? (uint8_t)64 : h.value;
+        const bool smp = laneSampler(li);
+        // a name is no height, and says nothing to a lane that knows none; a measure is no name
+        const worlds::WorldDesc* const w = worlds::find(g.worlds[s].type);
+        const bool names = w && w->names;
+        const uint8_t height = names ? (uint8_t)64 : h.value;
+        const uint8_t value = names == (finds_ >> li & 1) ? h.value : (uint8_t)0;
         Ev e{};
         e.pos = e.from = posOf(at);   // its slot runs as far ahead as an early LEAN needs: WorldSlots::setLeads
         e.rule = Near;
@@ -2403,8 +2406,7 @@ DBOY_COLD void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& 
         e.note.slice = -1;
         e.note.tick = at;
         e.note.rank = h.rank;
-        const worlds::WorldDesc* const w = byName ? worlds::find(g.worlds[s].type) : nullptr;
-        e.note.value = byName && !(w && w->names) ? (uint8_t)0 : h.value;
+        e.note.value = value;
         e.side = side;
         e.notch = (int8_t)notch;
         e.at = timeOf(e);
@@ -2416,11 +2418,11 @@ DBOY_COLD void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& 
         }
         if (!side) {
             hit(li,
-                HitInfo{at, h.vel, h.rank, h.value, kWorldOrigin, (uint8_t)s, (uint8_t)gi, (int8_t)notch, lh.gate,
+                HitInfo{at, h.vel, h.rank, value, kWorldOrigin, (uint8_t)s, (uint8_t)gi, (int8_t)notch, lh.gate,
                         kNoStep},
                 nowMs);
         } else if (heardLanes_ >> li & 1) {
-            hear(li, at, h.vel, h.value, h.rank, (uint8_t)s, side);
+            hear(li, at, h.vel, value, h.rank, (uint8_t)s, side);
         }
     }
 }
