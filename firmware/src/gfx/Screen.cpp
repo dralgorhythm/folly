@@ -72,12 +72,14 @@ static void drawWorldLanes(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         if (worldOfLane(ui.pattern().lanes[i]) == slot) who.ch(' ').num(i + 1);
     const WorldSetup& w = ui.pattern().worlds[slot];
     const worlds::WorldDesc* const d = worlds::find(w.type);
-    const bool needs = n && d && d->ear == worlds::Ear::Needs, deaf = needs && w.hear >= kLanes;
+    const bool needs = n && d && d->ear == worlds::Ear::Needs;
+    const int hears = w.hear;   // once: a song may land on it
+    const bool deaf = needs && hears >= kLanes;
     if (deaf) who.add(GLYPH_DOT "HEARS NOTHING");
     else if (needs) {   // a lane that can't be heard is why the World is silent
-        const bool out = laneMuted(ui.project(), ui.transport(), w.hear);
-        const bool still = !ui.listensAt(w.hear) && !lanePlaysOn(ui.project(), ui.pattern(), w.hear);
-        who.add(out || still ? GLYPH_DOT "LANE " : GLYPH_DOT "HEARS ").num(w.hear + 1);
+        const bool out = laneMuted(ui.project(), ui.transport(), hears);
+        const bool still = !ui.listensAt(hears) && !lanePlaysOn(ui.project(), ui.pattern(), hears);
+        who.add(out || still ? GLYPH_DOT "LANE " : GLYPH_DOT "HEARS ").num(hears + 1);
         who.add(out ? " IS MUTED" : still ? " IS EMPTY" : "");
     }
     if (ui.lane().rests && worldOfLane(ui.lane()) == slot) who.add(GLYPH_DOT "THIN ").num(ui.lane().rests).ch('%');
