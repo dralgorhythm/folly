@@ -21,4 +21,3 @@ engine LIVE WHEN LAST HIT
 engine LIVE WHEN LAST LOW
 engine LIVE WHEN LAST MID
 engine LIVE WHEN STEP AGO
-world Pawnshop

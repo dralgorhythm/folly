@@ -537,7 +537,7 @@ Up to eight tiny pieces of one sample sound at once. Start with a long `SIZE` an
 ### LIVE
 Plays what comes in, as it comes in. Plug something into LINE IN and put a lane on `OPEN`: you hear it at once, through the lane's colour and effects. On `CHOPPED` you hear it only on the lane's steps, so a held chord becomes a rhythm.
 
-Turn {{knob:LIVE/WHEN}} for what came in a moment ago: a beat, a bar, or the last sound you played. Lock it to a step, and that step answers you. To play one of your own lanes in place of LINE IN, turn {{knob:REC/HEARS}} on the recorder to that lane.
+Turn {{knob:LIVE/WHEN}} for what came in a moment ago: a beat, a bar, or the last sound you played. Lock it to a step, and that step answers you. To play one of your lanes in place of LINE IN, set {{knob:REC/HEARS}} on the recorder to it.
 {{engine:LIVE}}
 {{key:STOP}} pressed while nothing plays shuts an open lane until you press {{key:PLAY}}. So does {{key:MUTE}} held with its lane key.
 
@@ -760,7 +760,7 @@ A song can have up to {{word:running effects}} of these effects. When they are t
 
 {{knobs:FX/SHORTWAVE}}
 
-`SHORTWAVE` makes the song's chord speak with whatever the lane plays: a voice, a shout, a drum loop. With `CHORD` on `THIS LANE` it sings the notes you play on that lane.
+`SHORTWAVE` makes the song's chord speak with whatever the lane plays, a voice or a drum loop. With `CHORD` on `THIS LANE` it sings that lane's notes.
 
 ### Make an effect move
 
