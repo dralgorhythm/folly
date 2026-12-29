@@ -104,6 +104,8 @@ SECTIONS
     */src/engines/*(.rodata.*5kDescE)
     */src/worlds/*(.rodata.*5kDescE)
     */src/fx/lane/*(.rodata._ZN2fx4lane*k*E)
+    /* The cards of the DECK, and which lock belongs to which knob of the shared effects */
+    *(.rodata.*3app5kDeckE .rodata.*3app7kDeckFxE .rodata.*3app8kFxLocksE)
     . = ALIGN(4);
     _etables = .;
   } >RAM_D1 AT> PACKED
@@ -152,7 +154,7 @@ SECTIONS
     KEEP (*/src/board/MadeLate.cpp.*(.init_array .init_array.*))   /* what memory::makeLate() runs */
     KEEP (*/src/gfx/*(.init_array .init_array.*))
     _elate = .;
-    */src/app/Factory[!K]*.cpp.*(.rodata .rodata.*)
+    */src/app/Factory*.cpp.*(.rodata .rodata.*)
     */src/app/Starters.cpp.*(.rodata .rodata.*)
     */src/app/DemoSet.cpp.*(.rodata .rodata.*)
     */src/app/Toasts.cpp.*(.rodata .rodata.*)
@@ -167,11 +169,15 @@ SECTIONS
     */src/gfx/*Face.cpp.*(.rodata .rodata.*)
     */src/gfx/Screen.cpp.*(.rodata .rodata.*)
     */src/worlds/*Face.cpp.*(.rodata .rodata.*)
+    */src/gfx/SplashArt.cpp.*(.rodata .rodata.*)
+    */src/gfx/Spectrum.cpp.*(.rodata .rodata.*)
+    */src/gfx/fonts/Fonts.cpp.*(.rodata .rodata.*)
+    */ffunicode.c.*(.rodata .rodata.*)
     */src/engines/*(.rodata.*8kPresetsE)
     */src/board/Lcd.cpp.*(.rodata.*kNt35510Init*)
     */src/board/Session.cpp.*(.rodata.*)   /* its runs. (Not .rodata itself: what a static constructor copies) */
-    *(.rodata.*3app10kParamRowsE .rodata.*6keymap7kBriefsE)
-    */src/app/Params.cpp.*(.rodata.*kPages*)
+    *(.rodata.*3app10kParamRowsE .rodata.*6keymap5kCapsE .rodata.*6keymap7kBriefsE .rodata.*3app11kChordTypesE)
+    */src/app/Params.cpp.*(.rodata.*kPages* .rodata.*14kEnginePresetsE)
     *(.rodata.str* .rodata.*.str*)
     . = ALIGN(4);
     _epacked = .;
@@ -267,6 +273,11 @@ SECTIONS
     _ssdram_bss = .;
     . += 32;   /* (nobody's: the SDRAM's own first address is a number the sound's code compares with) */
     */src/gfx/*(.bss .bss.*)
+    */src/board/Diag.cpp.*(.bss.*13writeDiagFile*)
+    */src/board/Card.cpp.*(.bss.*gCheckE .bss.*7gPlayedE .bss.*19finishPresetReplace* .bss.*11readFolders*
+                           .bss.*11CardPresets9writeFile*)
+    */src/app/Ui.cpp.*(.bss.*9cutSlices*)
+    */ff.c.*(.bss.LfnBuf)
     */src/board/Lcd.cpp.*(.bss._ZN5boardL4gInkE .bss._ZN5boardL7gInkNewE)
     . = ALIGN(32);
     _esdram_bss = .;

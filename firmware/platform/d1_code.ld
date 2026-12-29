@@ -3,6 +3,7 @@
     */src/engines/String.cpp.*(.text .text.*)
     */src/engines/Metal.cpp.*(.text .text.*)
     */src/engines/Grain.cpp.*(.text .text.*)
+    */src/engines/Live.cpp.*(.text .text.*)
     */src/fx/FxTone.cpp.*(.text .text.*)
     */src/fx/lane/Crush.cpp.*(.text .text.*)
     */src/fx/lane/Amp.cpp.*(.text .text.*)
