@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include <algorithm>
 #include <map>
 #include <string>
 #include <vector>
@@ -313,6 +314,57 @@ void keepsOne() {
     body.at += before;
     ok(plays(body, from, kBar, 0.3f), "from 50 ms before it began");
 }
+// The input's hiss: -63 dB, with some of the mains' hum. A gate over it takes nothing of what is played.
+void hush() {
+    constexpr int kSecs = 9, kAll = kSecs * kRate / kBlock * kBlock, kFrom = 3 * kRate;
+    const auto pluck = [](int i, float peak, float hz) {
+        const float t = (float)(i - kFrom) / kRate;
+        return t < 0.0f ? 0.0f : peak * std::min(t * 200.0f, 1.0f) * expf(-t * 2.0f) * sinf(6.2831853f * hz * t);
+    };
+    for (const bool gated : {false, true})
+        for (const float hz : {41.0f, 330.0f}) {
+            std::vector<int16_t> own(audio::Strip::kOwn), room((size_t)kAll + kBlock);
+            std::vector<float> in((size_t)kAll);
+            audio::Strip strip;
+            strip.init(own.data(), kRate);
+            strip.lend(room.data(), (uint32_t)room.size());
+            strip.stay(true);
+            strip.gate(gated);
+            uint32_t seed = 1;
+            const auto any = [&] { return (float)(int32_t)(seed = seed * 1664525u + 1013904223u) / 2147483648.0f; };
+            for (int i = 0; i < kAll; ++i)
+                in[(size_t)i] = (any() + any() + any()) * 0.0007f +
+                    0.0003f * sinf(6.2831853f * 60.0f * (float)i / kRate) + pluck(i, 0.03f, hz);
+            for (int i = 0; i < kAll; i += kBlock) strip.block(&in[(size_t)i], kBlock, BarNow{}, 0);
+            // its error against the input, and what is left of it, in dB over the samples from a to b seconds
+            const auto db = [&](double a, double b, bool error) {
+                double sum = 0;
+                const int from = (int)(a * kRate), to = (int)(b * kRate);
+                for (int i = from; i < to; ++i) {
+                    const double x = room[(size_t)i] / 32767.0 - (error ? in[(size_t)i] : 0.0f);
+                    sum += x * x;
+                }
+                return 10 * log10(sum / (to - from) + 1e-12);
+            };
+            const std::string at = " (" + std::to_string((int)hz) + " Hz)";
+            if (!gated) {
+                ok(db(0, kSecs, true) < -90, "no gate: all of it" + at);
+                continue;
+            }
+            ok(db(1.5, 2.9, false) < -110, "silence is silent" + at + ": " + std::to_string(db(1.5, 2.9, false)));
+            ok(db(3.0, 3.02, true) < -65,
+               "a soft note keeps its start" + at + ": " + std::to_string(db(3.0, 3.02, true)));
+            ok(db(3.02, 3.9, true) < -90, "and its body" + at + ": " + std::to_string(db(3.02, 3.9, true)));
+            ok(db(3.9, 5.5, true) < -60, "and its tail" + at + ": " + std::to_string(db(3.9, 5.5, true)));
+            ok(db(7.5, 8.9, false) < -110, "and then it's silent again" + at);
+            double jump = 0;   // of the gate's gain alone, where it falls
+            for (int i = 4 * kRate; i < kAll; ++i) {
+                const auto off = [&](int k) { return room[(size_t)k] / 32767.0 - in[(size_t)k]; };
+                jump = std::max(jump, fabs(off(i) - off(i - 1)));
+            }
+            ok(jump < 0.006, "and it falls with no click" + at + ": " + std::to_string(jump));
+        }
+}
 }   // namespace
 
 int main() {
@@ -322,6 +374,7 @@ int main() {
     lending();
     keepsBars();
     keepsOne();
+    hush();
     printf("strip: %d checks, %d failed\n", gChecks, gFail);
     return gFail != 0;
 }
