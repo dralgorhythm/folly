@@ -25,6 +25,7 @@
 #include "app/Roles.h"
 #include "app/SampleLib.h"
 #include "app/MidiExport.h"
+#include "audio/Hearing.h"
 #include "audio/Recorder.h"
 #include "audio/SongExport.h"
 #include "app/Ui.h"

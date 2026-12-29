@@ -2112,6 +2112,7 @@ bool Card::slotInfo(int slot, SlotInfo& out) {
 }
 
 uint32_t Card::songCrc(const Project& pj, const SampleLib& lib, uint32_t* bytes) {
+    checking_ = false;   // a check under way loses its map to the song: it begins again
     const uint32_t n = gCheckMap ? encodeProject(pj, gCheckMap, kSongRoom, &lib) : 0;
     if (bytes) *bytes = n;
     return n ? crc32(gCheckMap, n) : 0;
