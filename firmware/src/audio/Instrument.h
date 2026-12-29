@@ -289,6 +289,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         uint8_t nLocks = 0;
         uint8_t hand = 0;
         uint8_t value = 0;   // NoteEvent::value
+        uint8_t rest = 0;   // unused: whole words are copied by less code
     };
     static_assert(sizeof(EvHead) == 20, "a block copies dozens of these");
     struct Ev : EvHead {
