@@ -97,6 +97,16 @@ static void switchLineIn() {
     else dac.disableLineIn();
 }
 
+void keepListening() {
+    const bool on = instrument.listens();
+    if (on == hearing.on()) return;
+    lineIn.want(audio::LineIn::Strip, on);
+    switchLineIn();
+    const app::AudioHold hold(boardServices());
+    hearing.listen(on ? audio::Hearing::Line : audio::Hearing::Nothing, audio::Hearing::Both);
+    instrument.setStrip(on ? &hearing.strip : nullptr, AudioEngine::kInputLate);
+}
+
 #if DBOY_BOARD_SESSION
 LongestHold longestHold;
 PassLog passLog;

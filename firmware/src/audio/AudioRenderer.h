@@ -16,6 +16,8 @@ class AudioRenderer {
     virtual void beginBlock() {}
     virtual void render(float* left, float* right, int frames) = 0;
     virtual BarNow barNow(int frames) const { return {}; }   // for the block just rendered
+    // In that block, the lane Folly listens to: one side of `frames` samples. Null: none, or silence.
+    virtual const float* heardLane() const { return nullptr; }
 };
 
 #endif

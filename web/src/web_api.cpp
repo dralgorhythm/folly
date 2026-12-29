@@ -445,7 +445,8 @@ struct WebServices : HostServices {
     Project* exportScratch = nullptr;
 
     void makeLine(const SampleLib& samples);
-    void listen(float* left, float* right, int frames, const BarNow& now) {
+    void listen(const audio::Instrument& inst, float* left, float* right, int frames) {
+        const BarNow now = inst.barNow(frames);
         for (int i = 0; i < frames; ++i) {
             const float x = linePos < (int)line.size() ? line[linePos] * lineGain : 0.0f;
             const int32_t v = (int32_t)((x < -1.0f ? -1.0f : x > 1.0f ? 1.0f : x) * 2147483392.0f);
@@ -453,17 +454,30 @@ struct WebServices : HostServices {
             linePos = (linePos + 1) % ((int)line.size() + kLineGap);
         }
         if (lineIn.on()) lineIn.block(rx, frames);
-        if (hearing.on()) hearing.block(lineIn, frames, now, 0);
+        if (hearing.on()) hearing.block(lineIn, inst.heardLane(), frames, now, 0);
         recorder.block(lineIn, left, right, frames, now);
         for (int i = 0; i < frames; ++i) {   // the monitor joins after the instrument's own peak
             monitorPeak[0] = fabsf(left[i]) > monitorPeak[0] ? fabsf(left[i]) : monitorPeak[0];
             monitorPeak[1] = fabsf(right[i]) > monitorPeak[1] ? fabsf(right[i]) : monitorPeak[1];
         }
     }
+    // As the board: the line feeds the strip while a lane plays it
+    void keepListening(audio::Instrument& inst) {
+        const bool on = inst.listens();
+        if (on == hearing.on()) return;
+        lineIn.want(audio::LineIn::Strip, on);
+        if (on && stripRoom.empty()) {
+            stripRoom.resize((size_t)(20 * kSr));
+            hearing.strip.lend(stripRoom.data(), (uint32_t)stripRoom.size());
+        }
+        hearing.listen(on ? audio::Hearing::Line : audio::Hearing::Nothing, audio::Hearing::Both);
+        inst.setStrip(on ? &hearing.strip : nullptr);
+    }
     float monitorPeak[2] = {};
     audio::LineIn lineIn;
     audio::Hearing hearing;
     int16_t stripOwn[audio::Strip::kOwn];
+    std::vector<int16_t> stripRoom;
     audio::Recorder recorder;
     static constexpr int kLineGap = (int)(2 * kSr);
     std::vector<float> line;
@@ -1058,6 +1072,7 @@ EMSCRIPTEN_KEEPALIVE void wb_render(float* left, float* right, int frames) {
     w.hearWaiting();
     w.hot.step(*w.pj, w.alts);
     keepLanesSounding(*w.pj, *w.lib, w.lastHad);
+    w.sv.keepListening(*w.inst);
     if (w.ui->exporting()) {
         memset(left, 0, sizeof(float) * (size_t)frames);
         memset(right, 0, sizeof(float) * (size_t)frames);
@@ -1067,7 +1082,7 @@ EMSCRIPTEN_KEEPALIVE void wb_render(float* left, float* right, int frames) {
     for (int off = 0; off < frames; off += kBlock) {
         w.inst->beginBlock();
         w.inst->render(left + off, right + off, kBlock);
-        w.sv.listen(left + off, right + off, kBlock, w.inst->barNow(kBlock));
+        w.sv.listen(*w.inst, left + off, right + off, kBlock);
         w.samples += kBlock;
     }
 }

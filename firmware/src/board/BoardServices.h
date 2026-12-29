@@ -18,6 +18,7 @@ void beginKits();
 bool nextKit();
 void allKits();   // the rest at once
 void tellLineIn();   // call every pass, after dac.tick()
+void keepListening();   // call every pass: the line input feeds the strip while a lane plays it (Instrument::listens)
 // Card builds only: the longest hold of the audio (app::AudioHold) since last cleared, and its caller.
 struct LongestHold {
     uint32_t cycles = 0;

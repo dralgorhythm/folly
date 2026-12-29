@@ -814,6 +814,12 @@ target_include_directories(told_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firm
 target_link_libraries(told_test PRIVATE fw_dsp)
 target_compile_options(told_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME told COMMAND told_test)
+# ... and a lane heard in place of the line input
+add_executable(hears_test audio/test_hears.cpp ../firmware/src/audio/Hearing.cpp ../firmware/src/audio/Marks.cpp ../firmware/src/audio/Strip.cpp ${_value_srcs})
+target_include_directories(hears_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${FORK_DSP}/include)
+target_link_libraries(hears_test PRIVATE fw_dsp)
+target_compile_options(hears_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME hears COMMAND hears_test)
 add_executable(midi_gear_test app/test_midi_gear.cpp ${_gear_srcs} ../firmware/src/board/SessionParts.cpp ../firmware/src/board/SessionViews.cpp ../firmware/src/board/RandomHands.cpp)
 target_include_directories(midi_gear_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(midi_gear_test PRIVATE fw_dsp)

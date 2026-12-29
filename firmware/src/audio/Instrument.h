@@ -52,7 +52,14 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void setBanks(const WaveBanks* banks);
     // What Folly hears, for engines with kReadsStrip: call after init. Nothing is heard while nobody feeds it.
     // `late`: samples from what the song does to when the strip hears it.
+    // Main loop, the audio held. Null: listens() says no.
     void setStrip(const Strip* strip, int late = 0);
+    // Main loop: some lane plays what Folly hears, so the host must feed the strip. Not while a song is rendered.
+    bool listens() const;
+    // Main loop: which lane the strip is fed from, before its effects, sends and LEVEL. -1: none. A lane that plays the
+    // strip is silence there.
+    void hearLane(int lane) { heardLane_ = (int8_t)lane; }
+    const float* heardLane() const override { return tapped_ ? tap_ : nullptr; }
     void setClockMs(uint32_t (*fn)()) { msFn_ = fn; }
     // `in`: the UART fills it, every block drains it first. `out`: called from the audio interrupt; queues a whole
     // message or returns false, and must always take a note-off while fewer than 64 notes are out (midi/MidiOutRing.h).
@@ -459,6 +466,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint32_t banksSeen_ = 0;
     void hearStrip(int frames);
     void tellFound(uint32_t lanes);
+    void tapLane(int lane, int frames);
+    volatile int8_t heardLane_ = -1;
+    bool tapped_ = false;
     const Strip* strip_ = nullptr;
     uint32_t stripEnd_ = 0, stripAt_ = 0, toldAt_ = 0;
     int late_ = 0;
@@ -544,6 +554,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // With no effect in use the parts sum straight into the output; otherwise each has its own buffers, which the
     // section mixes. The board's block (I2S_BLOCK_SIZE 32): a longer render goes in pieces.
     static constexpr int kFxFrames = 32;
+    float tap_[kFxFrames];   // heardLane()
     fx::FxSection fx_;
     int duckSource_ = 0;   // as of the last syncParts()
     uint32_t duckSound_ = 0;

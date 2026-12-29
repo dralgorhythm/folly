@@ -1,0 +1,155 @@
+// A lane heard in place of the line input (Instrument::hearLane, Hearing::Lane): what of it is on the strip, that
+// nothing off the strip gets back on it, and whose hits its sounds count as.
+#include "LivePlayer.h"
+#include "worlds/Pawnshop.h"
+#include "worlds/Registry.h"
+
+namespace {
+
+int heard = 0;
+// a World that plays every beat, and counts what it is told
+worlds::WorldDesc spy() {
+    worlds::WorldDesc d = worlds::pawnshop::kDesc;
+    d.reset = [](void*, uint32_t, const uint8_t*) {};
+    d.tick = [](void*, const worlds::WorldIn& in, worlds::WorldOut& out) {
+        heard += in.nHeard;
+        if (in.tick % (4 * cap::kTicksPerStep) == 0) out.hits[out.n++] = worlds::WorldHit{0, 120, 64, 0};
+    };
+    d.names = true;
+    return d;
+}
+
+// the loudest sample on the strip from there on
+int most(const audio::Strip& strip, uint32_t from) {
+    int m = 0;
+    for (uint32_t i = from; i != strip.end(); ++i) m = std::max(m, abs(strip.ring()[strip.index(i)]));
+    return m;
+}
+
+// lane 0 plays a kick on every beat
+struct Lanes : Player {
+    explicit Lanes(int hears) {
+        byLane = true;
+        plugged = [](uint32_t) { return 0.0f; };
+        hearing.listen(audio::Hearing::Lane, audio::Hearing::Both);
+        inst->hearLane(hears);
+        pj->sounds[0].mute = 0;
+        for (Ground& g : pj->grounds) {
+            setSource(g.lanes[0], SRC_STEPS);
+            for (int s = 0; s < 16; s += 4) {
+                StepCore& c = stepAt(g, 0, s);
+                setStepOn(c, true);
+                c.vel = 120;
+            }
+        }
+    }
+};
+
+int loudest(int hears, const std::function<void(Lanes&)>& with = [](Lanes&) {}) {
+    Lanes p(hears);
+    with(p);
+    const uint32_t from = p.strip.end();
+    p.play();
+    p.run(2);
+    return most(p.strip, from);
+}
+
+void whatIsHeard() {
+    const int kick = loudest(0);
+    ok(kick > 2000, "a lane is heard: " + std::to_string(kick));
+    ok(loudest(1) == 0, "another lane isn't it");
+    ok(loudest(-1) == 0, "no lane is silence");
+    ok(loudest(0, [](Lanes& p) { p.pj->sounds[0].colour[engines::colour::LEVEL] = 0; }) > kick * 9 / 10,
+       "with its LEVEL down it is still heard");
+    ok(loudest(0, [](Lanes& p) { p.pj->sounds[0].mute = 1; }) == 0, "a muted lane is silent");
+}
+
+// The input is on the strip first, and the LIVE lane plays it. Then the strip hears that lane.
+void nothingGoesRound() {
+    Player p;
+    p.knob(live::PLAYS) = live::ALWAYS;
+    p.knob(live::WHEN) = live::BEAT;   // so it has something to play when the input stops
+    p.run(1.6);
+    const double loud = p.loud(p.out.size() - 4000, 4000);
+    ok(loud > -40, "the LIVE lane sounds: " + std::to_string(loud));
+    p.byLane = true;
+    p.plugged = [](uint32_t) { return 0.0f; };
+    p.hearing.listen(audio::Hearing::Lane, audio::Hearing::Both);
+    p.inst->hearLane(kLane);
+    const uint32_t from = p.strip.end();
+    p.play();
+    p.run(1);
+    const int back = most(p.strip, from);
+    ok(back == 0, "nothing off the strip goes back on it: " + std::to_string(back));
+}
+
+// A World in this slot hears the LIVE lane. How many sounds are told, over two bars of a kick a beat.
+int toldWith(int slot, const std::function<void(Lanes&)>& with) {
+    const worlds::WorldDesc d = spy();
+    worlds::lend(&d);
+    Lanes p(0);
+    for (Ground& g : p.pj->grounds) {
+        g.worlds[slot].type = d.id;
+        g.worlds[slot].hear = kLane;
+        g.worlds[slot].mischief = g.worlds[slot].cycle = 0;
+    }
+    with(p);
+    heard = 0;
+    p.play();
+    p.run(4);
+    return heard;
+}
+void inWorld(Lanes& p, int lane, int slot) {
+    for (Ground& g : p.pj->grounds) intoWorld(g.lanes[lane], slot, 0);
+}
+
+void whoseHits() {
+    const auto plain = [](Lanes&) {};
+    const int all = toldWith(0, plain);
+    ok(all >= 7, "a World is told a lane's sounds: " + std::to_string(all));
+    ok(toldWith(1, plain) == all, "in any slot");
+    // the kick's lane is played by a World in `slot`, or follows one that is
+    const auto played = [](int slot, bool follow) {
+        return [=](Lanes& p) {
+            inWorld(p, follow ? 1 : 0, slot);
+            if (follow) p.pj->sounds[1].mute = 0;
+            if (follow)
+                for (Ground& g : p.pj->grounds) setSource(g.lanes[0], SRC_FOLLOW), g.lanes[0].follow = 1;
+            for (Ground& g : p.pj->grounds) g.worlds[slot].type = worlds::pawnshop::kDesc.id;
+        };
+    };
+    ok(toldWith(0, played(1, false)) == 0, "not those of a lane a later slot plays");
+    ok(toldWith(0, played(0, false)) == 0, "nor of its own");
+    ok(toldWith(1, played(0, false)) >= 7, "a lower slot's, yes");
+    ok(toldWith(1, played(0, true)) >= 7, "and those of a lane that follows it");
+    ok(toldWith(0, played(0, true)) == 0, "nor of one that follows its own");
+}
+
+void onAndOff() {
+    Player p;
+    p.knob(live::PLAYS) = live::ALWAYS;
+    ok(p.inst->listens(), "a LIVE lane wants the input");
+    p.inst->setRendering(true);
+    ok(!p.inst->listens(), "not while a song is rendered");
+    p.inst->setRendering(false);
+    p.run(0.5);
+    p.inst->setStrip(nullptr);
+    p.run(0.1);
+    ok(p.loud(p.out.size() - 2000, 2000) < -150, "without a strip the lane is silent");
+    p.inst->setStrip(&p.strip);
+    p.run(0.2);
+    ok(p.loud(p.out.size() - 2000, 2000) > -40, "and sounds again with it");
+    setEngine(*p.pj, kLane, core::unit::Drum, engines::paramsOf);
+    ok(!p.inst->listens(), "another engine doesn't");
+}
+
+}   // namespace
+
+int main() {
+    whatIsHeard();
+    nothingGoesRound();
+    whoseHits();
+    onAndOff();
+    printf("hears: %d checks, %d failed\n", gChecks, gFail);
+    return gFail ? 1 : 0;
+}
