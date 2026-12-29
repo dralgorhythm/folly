@@ -296,6 +296,8 @@ void putMeta(Out& o, const Project& pj) {
     o.u8(pj.loud);
     o.u8(kStepsNow);
     o.u8(pj.hears);
+    o.u8(pj.lineGain);
+    o.u8(pj.lineSide);
 }
 void getMeta(Cur& c, Project& pj) {
     const int len = c.u8(-1);
@@ -322,6 +324,8 @@ void getMeta(Cur& c, Project& pj) {
     c.in->steps = c.u8(0);
     if (c.in->steps > kStepsNow) c.in->ok = false;   // a later build's steps, unknown here
     pj.hears = (uint8_t)c.u8(0);
+    pj.lineGain = (uint8_t)c.u8(0);
+    pj.lineSide = (uint8_t)c.u8(0);
 }
 // Fills values an effect does not have, so a knob appended later takes its default.
 constexpr int kNoValue = INT16_MIN;

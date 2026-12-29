@@ -344,6 +344,7 @@
     X(NoSamplesOnCard, "NO SAMPLES ON CARD") \
     X(NeedsArpMode, "NEEDS AN ARP MODE") \
     X(NeedsChord, "NEEDS A CHORD") \
+    X(OpenLanePlays, "OPEN LANE PLAYS IT") \
     X(NeedsTwoSides, "NEEDS A STEREO SOUND") \
     X(ArpSplitsStep, "ARP SPLITS THE STEP") \
     X(HitsFirst, "TURN HITS FIRST") \

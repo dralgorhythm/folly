@@ -12,10 +12,9 @@ struct SpreadRoom;
 enum RecFrom : uint8_t { REC_LINE, REC_FOLLY, REC_LANE };   // audio::Recorder::Source, in its order
 struct RecSettings {
     uint8_t source = REC_LINE;   // REC_FOLLY: all that Folly plays; REC_LANE: the one Project::hears names
-    uint8_t channel = 0;
     uint8_t autoCapture = 1;   // 1: a take starts when the input passes the threshold
-    uint8_t gain = 0;   // the line input's: 0..15, 1.5 dB each
     uint8_t monitor = 0;   // 0..127: the line input's share in the outputs
+    uint8_t laneOpen = 0;   // 1: a LIVE lane lets it be heard already, a little late, so MONITOR is silent
     uint8_t stop = 0;
     int8_t thresholdDb = -30;
     uint8_t bars = 2;

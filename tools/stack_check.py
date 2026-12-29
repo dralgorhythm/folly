@@ -26,11 +26,11 @@ ENGINE = r"^engines::.*::"
 ACTS = r"(?!.*\) const)"  # not a const function: drawing calls those, and only asks for a number
 PANEL = "setMode|goBack|selectLane|selectPattern|settle|ensurePage|pressKey|loadSlot|saveSlot|deleteSlot|exportSong|playHand|openSaveMode|browseReselect|refreshSlices"
 # STEP's pointers are the clock's alone: taken for PANEL's, every page would be one ring and the search never end.
-ASKS_NOTHING = r"StepMode::|BrowseMode::(choosing|rest|fix|varyOver|hearVaried)\("
+ASKS_NOTHING = r"StepMode::|BrowseMode::(choosing|rest|fix|varyOver|hearVaried|varyTurn|typeTurn)\("
 QUIET = ["StepHouse.cpp", "StepMode.cpp"]  # these files have to keep that true
-# and these functions, except for what stands here (in CALLS): settle() calls them
+# and these functions, except for what stands here (in CALLS): settle() calls them, or a knob does
 ASKS_ONE = {"BrowseMode::choosing": "", "BrowseMode::rest": "ensurePage", "BrowseMode::fix": "", "BrowseMode::varyOver": "",
-            "BrowseMode::hearVaried": ""}
+            "BrowseMode::hearVaried": "", "BrowseMode::varyTurn": "", "BrowseMode::typeTurn": ""}
 RING = 70  # functions that can call each other round: 56 take 12 s, 94 did not end in nine minutes
 CALLS = [  # (who calls through a pointer, whom it can reach): demangled names, without return types
     (r"^gfx::drawScreen\(", r"^gfx::page::draw\w+\(|^(worlds|views)::.*::(face|frame|scene|draw)\("),

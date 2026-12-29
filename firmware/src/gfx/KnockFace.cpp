@@ -350,12 +350,12 @@ void drawPorch(Canvas& cv, const PorchScene& s) {
 
 namespace {
 constexpr uint32_t kSailMs = 9000;
-constexpr Spot kMoored[] = {{159, 92},  {150, 97}, {146, 93},  {134, 92}, {145, 103}, {132, 104}, {156, 104},
-                            {171, 94},  {125, 99}, {162, 97},  {140, 98}, {181, 105}, {174, 97},  {168, 104},
-                            {109, 93},  {113, 97}, {194, 103}, {121, 94}, {109, 103}, {99, 94},   {87, 94},
-                            {120, 104}, {182, 94}, {101, 98},  {95, 103}, {186, 97},  {90, 98},   {79, 97},
-                            {71, 105},  {60, 104}, {85, 105},  {75, 93},  {63, 93},   {65, 97}};
-static_assert(sizeof(kMoored) / sizeof(kMoored[0]) == app::kThankCount, "a place for each boat");
+constexpr Spot kMoored[] = {
+    {159, 92},  {150, 97}, {146, 93},  {134, 92},  {145, 103}, {132, 104}, {156, 104}, {171, 94},  {125, 99},
+    {162, 97},  {140, 98}, {181, 105}, {174, 97},  {168, 104}, {109, 93},  {113, 97},  {194, 103}, {121, 94},
+    {109, 103}, {99, 94},  {87, 94},   {120, 104}, {182, 94},  {101, 98},  {95, 103},  {186, 97},  {90, 98},
+    {79, 97},   {71, 105}, {60, 104},  {85, 105},  {75, 93},   {63, 93},   {65, 97},   {53, 98},   {199, 97}};
+static_assert(sizeof(kMoored) / sizeof(kMoored[0]) >= app::kThankCount, "a place for each boat");
 
 void boat(Canvas& cv, uint32_t ageMs, const Spot& to, float t, float i) {
     constexpr uint32_t kPaper = 0xf4e8d0, kFold = 0xb0a0b4, kKeel = 0x7c7498;
