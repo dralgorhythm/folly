@@ -28,7 +28,8 @@ void Strip::lend(int16_t* ring, uint32_t frames) {
     peak_ = most_ = 0.0f;
     low_ = lowBefore_ = 1.0f;
     mostFor_ = lowFor_ = quiet_ = 0;
-    frozen_ = false;
+    frozen_ = stays_ = fromStop_ = false;
+    hush_ = rate_;   // the first sound begins one
 }
 
 void Strip::block(const float* x, int frames, const BarNow& now, int late) {
@@ -78,7 +79,7 @@ void Strip::noteLine() {
         const Line &a = line_[nLines_ - 2], &b = line_[nLines_ - 1];
         const uint32_t was = b.at - a.at, is = end_ - b.at;
         if ((is > was ? is - was : was - is) > was / kSameBar) line_[0] = b, nLines_ = 1;
-        else if (!a.loud && !b.loud && end_ - a.at < size_) {
+        else if (!stays_ && !a.loud && !b.loud && end_ - a.at < size_) {
             // over the second quiet bar again. The sounds before keep the numbers of the bars they were played in
             back(is);
             line_[nLines_ - 1].bar = bar_;
@@ -100,6 +101,32 @@ const Strip::Mark* Strip::numbered(int number) const {
     return number > 0 && number <= 127 && ago < nMarks_ ? &mark(ago) : nullptr;
 }
 
+bool Strip::last(bool inBars, bool playing, Last& out) const {
+    out = Last{};
+    if (!heard_) return false;
+    if (inBars && (playing || !fromStop_)) {
+        int end = nLines_ - 1;   // the line where the last bar with sound in it ends
+        while (end > 0 && !line_[end - 1].loud) --end;
+        int n = end < Last::kMost ? end : Last::kMost;
+        while (n > 0 && !holds(line_[end - n].at)) --n;
+        if (n > 0) {
+            for (int i = 0; i <= n; ++i) out.line[i] = line_[end - n + i].at;
+            out.bars = n;
+            // counted back from the end: a rest between them moved the numbers of the bars before it
+            out.firstBar = line_[end - 1].bar - (n - 1);
+            return true;
+        }
+    }
+    if (inBars && playing) return false;
+    uint32_t ago = end_ - soundFrom_ + rate_ / 20;
+    if (ago > held()) ago = held();
+    out.line[0] = end_ - ago;
+    const uint32_t tail = end_ - soundTo_ < rate_ / 2 ? end_ - soundTo_ : rate_ / 2;
+    out.line[1] = soundTo_ + tail;
+    const uint32_t frames = out.line[1] - out.line[0];
+    return frames <= ago && frames > rate_ / 10;
+}
+
 // What of the block was a sound, and the rest while stopped
 void Strip::judge(int frames) {
     const float noise = low_ < lowBefore_ ? low_ : lowBefore_;
@@ -116,11 +143,17 @@ void Strip::judge(int frames) {
     }
     const float over = noise <= kNoiseMost && noise * kOverNoise > kFloor ? noise * kOverNoise : kFloor;
     if (peak_ > over) {
-        quiet_ = 0;
+        if (hush_ >= rate_) {
+            soundFrom_ = end_ - (uint32_t)frames;
+            fromStop_ = !playing_;
+        }
+        soundTo_ = end_;
+        quiet_ = hush_ = 0;
         barLoud_ = heard_ = true;
     } else {
         quiet_ += (uint32_t)frames;
-        if (!playing_ && quiet_ >= 3 * rate_ && held() > 3 * rate_) {   // over the last quiet second again
+        if (hush_ < rate_) hush_ += (uint32_t)frames;
+        if (!playing_ && !stays_ && quiet_ >= 3 * rate_ && held() > 3 * rate_) {   // over the last quiet second again
             quiet_ -= rate_;
             back(rate_);
         }

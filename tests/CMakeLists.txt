@@ -637,7 +637,7 @@ target_include_directories(slot_pages_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/.
 target_link_libraries(slot_pages_test PRIVATE fw_dsp)
 target_compile_options(slot_pages_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME slot_pages COMMAND slot_pages_test)
-add_executable(take_bars_test app/test_take_bars.cpp ${FW}/audio/Recorder.cpp ${_render_srcs})   # REC with BARS: a take from bar line to bar line, heard before it is kept
+add_executable(take_bars_test app/test_take_bars.cpp ${FW}/audio/KeepLast.cpp ${FW}/audio/Strip.cpp ${FW}/audio/Recorder.cpp ${_render_srcs})   # REC with BARS: a take from bar line to bar line, heard before it is kept
 target_include_directories(take_bars_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_link_libraries(take_bars_test PRIVATE fw_dsp)
 target_compile_options(take_bars_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
@@ -772,7 +772,7 @@ add_test(NAME audio COMMAND audio_test)
 get_target_property(_gear_srcs audio_test SOURCES)
 list(REMOVE_ITEM _gear_srcs app/test_audio.cpp)
 # The last seconds heard (audio/Strip.h)
-add_executable(strip_test audio/test_strip.cpp ../firmware/src/audio/Strip.cpp)
+add_executable(strip_test audio/test_strip.cpp ../firmware/src/audio/KeepLast.cpp ../firmware/src/audio/Strip.cpp)
 target_include_directories(strip_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(strip_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME strip COMMAND strip_test)
@@ -1182,7 +1182,7 @@ add_test(NAME movers COMMAND movers_test)
 # The filming tool for the site's lessons and demos (web/film/film.cpp): the browser's instrument (web/src/web_api.cpp) built for this computer. The test
 # plays every script in web/film and films nothing, so a change that breaks a lesson fails here and not on the site.
 include(${CMAKE_CURRENT_SOURCE_DIR}/../web/backdrops.cmake)
-add_executable(film_lessons ../web/film/film.cpp ${_render_srcs} ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/Hearing.cpp ../firmware/src/audio/Marks.cpp ../firmware/src/audio/Strip.cpp ../firmware/src/audio/SongExport.cpp ../firmware/src/audio/WaveBanks.cpp)
+add_executable(film_lessons ../web/film/film.cpp ${_render_srcs} ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/KeepLast.cpp ../firmware/src/audio/Hearing.cpp ../firmware/src/audio/Marks.cpp ../firmware/src/audio/Strip.cpp ../firmware/src/audio/SongExport.cpp ../firmware/src/audio/WaveBanks.cpp)
 target_include_directories(film_lessons PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 # The browser's folders are for film.cpp alone: on the whole target they made it compile its own copy of 138 firmware files (share_firmware_objects)
 set_property(SOURCE ../web/film/film.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
@@ -1193,7 +1193,7 @@ target_compile_options(film_lessons PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME films COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/../web/tools/film.py --check --tool $<TARGET_FILE:film_lessons>)
 
 # What a player makes in the browser is there the next time (web/src/web_api.cpp, wb_kept_next): the same instrument, closed and opened again.
-add_executable(web_keeps_test app/test_web_keeps.cpp ${_render_srcs} ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/Hearing.cpp ../firmware/src/audio/Marks.cpp ../firmware/src/audio/Strip.cpp ../firmware/src/audio/SongExport.cpp ../firmware/src/audio/WaveBanks.cpp)
+add_executable(web_keeps_test app/test_web_keeps.cpp ${_render_srcs} ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/KeepLast.cpp ../firmware/src/audio/Hearing.cpp ../firmware/src/audio/Marks.cpp ../firmware/src/audio/Strip.cpp ../firmware/src/audio/SongExport.cpp ../firmware/src/audio/WaveBanks.cpp)
 target_include_directories(web_keeps_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 set_property(SOURCE app/test_web_keeps.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
     ${CMAKE_CURRENT_SOURCE_DIR}/../web/film/host ${CMAKE_CURRENT_SOURCE_DIR}/../web/src ${CMAKE_CURRENT_BINARY_DIR}/gen)

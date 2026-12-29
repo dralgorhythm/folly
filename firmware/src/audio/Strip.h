@@ -25,6 +25,11 @@ class Strip {
         uint8_t number;   // 1 to 127 and round
         uint8_t band;   // Unknown for its first 30 ms
     };
+    struct Last {   // what was played last, by places: `bars` bars, their lines and the end; or the one sound (0)
+        static constexpr int kMost = 8;
+        uint32_t line[kMost + 1];
+        int bars, firstBar;   // counted as the song counts them now
+    };
     static constexpr int kMarks = 64;
     static constexpr int kLines = 10;   // eight whole bars, and the one that comes in
     static constexpr uint32_t kOwn = 4096;   // frames: enough for the sound of now
@@ -34,6 +39,11 @@ class Strip {
     void lend(int16_t* ring, uint32_t frames);   // null: back to its own
     // Main loop. On: nothing more comes in, and it may be read there.
     void freeze(bool on) { frozen_ = on; }
+    // Main loop. On: no rest, so whoever copies from it has its places stand still
+    void stay(bool on) { stays_ = on; }
+    // Main loop, with the audio held. In bars: the whole bars up to the last one with sound in it, in one row. Else, or
+    // when the last sound came after STOP: from 50 ms before it began until it died away. False: there is nothing.
+    bool last(bool inBars, bool playing, Last& out) const;
     bool blank() const { return !heard_; }   // no sound came in since it was lent
 
     // Audio interrupt. `late`: samples from a bar line to its sound.
@@ -83,7 +93,10 @@ class Strip {
     uint8_t number_ = 0;
     int nLines_ = 0, bar_ = 0, due_ = -1;
     bool playing_ = false, barLoud_ = false;
-    volatile bool heard_ = false;
+    volatile bool heard_ = false, stays_ = false;
+    // the last sound with a second of silence before it
+    uint32_t soundFrom_ = 0, soundTo_ = 0, hush_ = 0;
+    bool fromStop_ = false;
     // the input's own noise: its quietest moment in the last 15 to 30 seconds
     float peak_ = 0.0f, most_ = 0.0f, low_ = 1.0f, lowBefore_ = 1.0f;
     uint32_t mostFor_ = 0, lowFor_ = 0;

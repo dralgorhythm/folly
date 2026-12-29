@@ -73,7 +73,7 @@ struct Services : HostServices {
     }
     int recKeep() override {
         if (recorder.state() != audio::Recorder::Done) return -1;
-        recorder.fromTheTop();
+        recorder.fromTheTop(room.data());
         writing();
         kept.assign(room.begin(), room.begin() + recorder.frames());
         SampleItem& it = lib->items[lib->count];
@@ -362,13 +362,108 @@ void turnedAtItsEnd() {
     int b = 4;
     while (r.state() != audio::Recorder::Done) block(b++);
     while (b % 8 != 4) block(b++);
-    r.fromTheTop();
+    r.fromTheTop(room);
     bool right = true;
     for (int k = 0; k < 16; ++k, ++b) {
         block(b);
         right = right && fabsf(l[kBlock - 1] - (b / 4 % 2 ? 0.25f : 0.5f)) < 0.1f;
     }
     ok(right, "kept at the very end of a round, it goes on from the next bar");
+}
+
+// A take of what was played already: it comes in at the next bar line, in the bar the song is in, and its window moves
+// under it. The recorder alone
+void keptLast() {
+    static audio::LineIn line;
+    constexpr int kBlocks = 64, kBar = kBlocks * kBlock, kTook = 5;   // bars 3 to 7 of the song
+    static int16_t room[1000 + kTook * kBar];
+    const auto level = [](int songBar) { return 0.1f + 0.1f * (float)songBar; };
+    for (const bool turned : {false, true}) {
+        audio::Recorder r;
+        audio::Kept k;
+        k.at = room + 1000;
+        k.bars = kTook;
+        k.firstBar = 3;
+        for (int i = 0; i <= kTook; ++i) k.line[i] = (uint32_t)(i * kBar);
+        for (int i = 0; i < kTook * kBar; ++i) k.at[i] = (int16_t)(level(3 + i / kBar) * 32767.0f);
+        audio::Recorder::Config c;
+        c.source = audio::Recorder::Output;
+        r.begin(kTook * kBar, c, k);
+        ok(r.state() == audio::Recorder::Done && r.bars() == kTook && r.playing() < 0, "it is a finished take");
+        int b = 8 * kBlocks + 20;
+        // the take is `n` bars from bar `first` of the song: does what is heard fit? Once `cut` is over
+        const auto heard = [&](int blocks, int first, int n, bool song) {
+            bool right = true;
+            for (int i = 0; i < blocks; ++i, ++b) {
+                BarNow now;
+                now.playing = true;
+                if (b % kBlocks == 0) now.at = 0, now.bar = b / kBlocks;
+                float l[kBlock], rr[kBlock];
+                for (int j = 0; j < kBlock; ++j) l[j] = rr[j] = 0.05f;
+                r.block(line, l, rr, kBlock, now);
+                const int bar = first + (((b / kBlocks - first) % n) + n) % n;
+                const float want = song ? 0.05f : level(bar);
+                if (b % kBlocks >= 24 && i >= 24) right = right && fabsf(l[31] - want) < 0.01f;
+            }
+            return right;
+        };
+        ok(heard(kBlocks - 20, 3, 5, true), "the song plays on until the bar line");
+        ok(heard(11 * kBlocks + 30, 3, 5, false), "then the take, each bar where the song has it");
+        r.window(3, 2);
+        ok(r.bars() == 2 && r.windowFrom() == 3 && r.frames() == 2 * kBar && heard(5 * kBlocks, 6, 2, false),
+           "BARS on 2: its last two, still in time");
+        r.window(2, 2);
+        ok(heard(5 * kBlocks + 7, 5, 2, false), "a bar earlier");
+        r.window(4, 1);
+        ok(heard(5 * kBlocks + 7, 7, 1, false), "one bar");
+        r.window(0, 5);
+        ok(heard(11 * kBlocks + 7, 3, 5, false), "and all of them again: nothing was lost");
+        r.window(1, 4);
+        ok(heard(9 * kBlocks + 7, 4, 4, false), "four");
+        if (turned) r.window(0, 3);
+        const int first = turned ? 3 : 4, n = turned ? 3 : 4;
+        r.fromTheTop(room);
+        bool whole = r.frames() == (uint32_t)(n * kBar) && r.data() == room;
+        for (int i = 0; i < n; ++i) {
+            const int at = first + ((i - first) % n + n) % n;
+            whole = whole && fabsf((float)room[i * kBar + kBar / 2] / 32767.0f - level(at)) < 0.01f;
+        }
+        ok(whole, "kept, it lies at the beginning of its room, the loop's first bar first");
+        ok(heard(9 * kBlocks, first, n, false), "and goes on as it was");
+    }
+    // moved and kept before it ever came in
+    audio::Recorder r;
+    audio::Kept k;
+    k.at = room;
+    k.bars = kTook;
+    k.firstBar = 3;
+    for (int i = 0; i <= kTook; ++i) k.line[i] = (uint32_t)(i * kBar);
+    for (int i = 0; i < kTook * kBar; ++i) k.at[i] = (int16_t)(level(3 + i / kBar) * 32767.0f);
+    r.begin(kTook * kBar, audio::Recorder::Config(), k);
+    r.window(1, 4);
+    ok(r.playing() < 0, "it waits for the bar line in any window");
+    r.fromTheTop(room);
+    float l[kBlock], rr[kBlock];
+    bool right = true;
+    for (int b = 8 * kBlocks + 5; b < 13 * kBlocks; ++b) {
+        BarNow now;
+        now.playing = true;
+        if (b % kBlocks == 0) now.at = 0, now.bar = b / kBlocks;
+        for (int j = 0; j < kBlock; ++j) l[j] = rr[j] = 0.0f;
+        r.block(line, l, rr, kBlock, now);
+        const float want = b < 9 * kBlocks ? 0.0f : level(4 + b / kBlocks % 4);
+        if (b % kBlocks >= 24) right = right && fabsf(l[31] - want) < 0.01f;
+    }
+    ok(right, "kept while it waits: it still comes in on the line, in its bar");
+    // one sound, in no bars
+    k.bars = 0;
+    k.at = room + 700;
+    k.line[1] = 5000;
+    room[700] = 1234;
+    r.begin(kTook * kBar, audio::Recorder::Config(), k);
+    ok(r.state() == audio::Recorder::Done && !r.bars() && r.frames() == 5000, "one sound is a take without bars");
+    r.fromTheTop(room);
+    ok(r.data() == room && room[0] == 1234, "and is moved down too");
 }
 
 void mapsFull() {
@@ -401,6 +496,7 @@ void mapsFull() {
 
 int main() {
     turnedAtItsEnd();
+    keptLast();
     mapsFull();
     twoBars(100, 0);
     twoBars(127, -400, true);   // far down in the mix
