@@ -481,22 +481,18 @@ DBOY_COLD void EngineLanes::turnOpen(Lane& L, int8_t patch) {
     L.d->open(L.own.v, patchOf(L, L.own));
 }
 
-// Whether a hit turns the open sound; if not, it plays on top. `made`: the patch made for it
-DBOY_COLD bool EngineLanes::turnsOpen(Lane& L, const core::NoteEvent& ev, const int16_t* locked, bool spare,
-                                      int8_t& made) {
-    made = patchFor(L, locked, spare);
-    if (L.d->opens(made < 0 ? L.base.b : locked_[made].p.b) != engines::Open::Moves) return false;
-    turnOpen(L, made);
+// Whether a hit turns the open sound; if not, it plays on top.
+DBOY_COLD bool EngineLanes::turnsOpen(Lane& L, const core::NoteEvent& ev, const int16_t* locked, bool spare) {
+    Slot made;
+    made.patch = patchFor(L, locked, spare);
+    if (L.d->opens(made.patch < 0 ? L.base.b : locked_[made.patch].p.b) != engines::Open::Moves) {
+        unlock(L, made);
+        return false;
+    }
+    turnOpen(L, made.patch);
     endFade(L);
     colour::hit(L.cs, L.cp, (float)ev.vel / 127.0f);
     return true;
-}
-
-DBOY_COLD int32_t EngineLanes::noVoice(Lane& L, int8_t made) {
-    Slot s;
-    s.patch = made;
-    unlock(L, s);
-    return kNoVoice;
 }
 
 DBOY_COLD void EngineLanes::keepOpen(int lane, bool heard, int tonic) {
@@ -533,8 +529,7 @@ __attribute__((noinline)) void EngineLanes::playOpen(Lane& L, float* l, float* r
 int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* locked, bool spare) {
     Lane& L = lanes_[lane];
     if (!L.d) return kNoVoice;
-    int8_t made = -1;
-    if (L.open && !ev.value && turnsOpen(L, ev, locked, spare, made))
+    if (L.open && !ev.value && turnsOpen(L, ev, locked, spare))
         return (int32_t)((uint32_t)kOpenSlot << 24 | (L.own.order & 0xFFFFFFu));
     // a kOneObject engine re-strikes its one slot; at VOICES the first to lose is taken in place
     int n = 0, pick = firstToLose(L, n);
@@ -544,12 +539,12 @@ int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* l
         pick = -1;
         for (int j = 0; j < cap::kLaneVoices && pick < 0; ++j)
             if (!L.slots[j].v) pick = j;
-        if (pick < 0) return noVoice(L, made);
+        if (pick < 0) return kNoVoice;
         void* v = pool_->acquire(&L, pick);
         int own = -1;
         if (!v) {
             v = pool_->victim(&L, own);
-            if (!v) return noVoice(L, made);
+            if (!v) return kNoVoice;
             if (own >= 0) pick = own;
             else pool_->give(v, &L, pick);
         }
@@ -561,8 +556,8 @@ int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* l
         }
     }
     Slot& s = L.slots[pick];
-    if (made < 0 || s.patch != made) unlock(L, s);
-    s.patch = made >= 0 ? made : patchFor(L, locked, spare);
+    unlock(L, s);
+    s.patch = patchFor(L, locked, spare);
     if (s.patch < 0) freshen(L);
     s.held = true;
     s.order = ++order_;
@@ -693,12 +688,13 @@ void EngineLanes::render(int lane, float* l, float* r, int n) {
     const bool mono = (L.d->flags & engines::kMono) != 0;
     memset(bl, 0, sizeof bl);
     if (!mono) memset(br, 0, sizeof br);
+    float* const side = mono ? nullptr : br;
     if (L.slides) slideOn(L);
-    if (L.d->flags & engines::kReadsStrip) playOpen(L, bl, mono ? nullptr : br, n);
-    if (L.voices) renderVoices(L, bl, mono ? nullptr : br, n);
-    if (!(fabsf(bl[n - 1]) < kGone && (mono || fabsf(br[n - 1]) < kGone))) endGone(L, bl, mono ? nullptr : br);
-    colour::level(L.cs, bl, mono ? nullptr : br, n);
-    colour(L, bl, mono ? nullptr : br, l, r, n);
+    if (L.d->flags & engines::kReadsStrip) playOpen(L, bl, side, n);
+    renderVoices(L, bl, side, n);
+    if (!(fabsf(bl[n - 1]) < kGone && (mono || fabsf(br[n - 1]) < kGone))) endGone(L, bl, side);
+    colour::level(L.cs, bl, side, n);
+    colour(L, bl, side, l, r, n);
     L.clock += (uint32_t)n;
 }
 
