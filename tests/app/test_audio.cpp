@@ -4429,6 +4429,7 @@ static void testStemsCoverTheSong() {
     app::rowEventAdd(pj, 1, 0, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 7, 0, 0});
     app::rowEventAdd(pj, 0, 0, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 8, 0, 1});
     ok(stems(app::kRowSong) & 1u << 7, "the song opens a muted lane: it has a stem");
+    pj.sounds[8].mute = 1;
     ok(!(stems(app::kRowSong) & 1u << 8), "a lane closed all through the song has none");
 }
 
@@ -4599,6 +4600,11 @@ static void testChokeLanes(SampleLib* lib) {
     inst.noteOn(n, 0);
     play(40);
     ok(inst.activeVoices(7) == 1 && !inst.activeVoices(9), "a step's own CHOKE names the group it cuts");
+    inst.setOnlyLane(7);
+    hit(8);
+    play(40);
+    ok(!inst.activeVoices(7), "lane 8's stem is cut by lane 9, as the mix is");
+    inst.setOnlyLane(-1);
 }
 
 static void testSongExport(SampleLib* lib) {
