@@ -162,6 +162,20 @@ static void discardTests() {
     ok(m == Toast::RecAgainDrops, "a discard puts the drop question back");
 }
 
+static void eachKeyAsksTests() {
+    FakeRec sv;
+    RecordSession r(sv, sv);
+    bool gone;
+    sv.st.state = REC_DONE;
+    ok(r.drop(gone) == Toast::ClearAgainDrops && !gone && sv.discards == 0, "CLEAR on a finished take asks");
+    ok(r.key(0) == Toast::RecAgainDrops && sv.discards == 0, "REC after it asks for itself");
+    ok(r.drop(gone) == Toast::ClearAgainDrops && !gone, "and CLEAR again");
+    r.forget();
+    ok(r.drop(gone) == Toast::ClearAgainDrops && !gone, "another key or a turn between: it asks again");
+    ok(r.drop(gone) == Toast::None && gone && sv.discards == 1, "twice: the take goes");
+    ok(r.drop(gone) == Toast::None && !gone && sv.discards == 1, "with no take there is nothing to ask");
+}
+
 static void leaveTests() {
     FakeRec sv;
     RecordSession r(sv, sv);
@@ -216,6 +230,7 @@ int main() {
     keepTests();
     keepClearsDropAskTests();
     discardTests();
+    eachKeyAsksTests();
     leaveTests();
     pollTests();
     printf("%d checks, %d failed\n", checks, fails);

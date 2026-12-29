@@ -97,6 +97,7 @@ void RecordMode::hearsMore(int by) {
 }
 
 bool RecordMode::key(Key k) {
+    if (k != Key::Rec && k != Key::Add && k != Key::Clear) p_.recSession().forget();
     switch (k) {
         case Key::Rec: {
             Toast said;
@@ -114,7 +115,11 @@ bool RecordMode::key(Key k) {
         case Key::Mute: return true;   // a slip of the finger must not change the project
         case Key::Clear:
             if (p_.ps.shift) return false;
-            if (p_.recSession().discard()) p_.say(Toast::TakeDropped);
+            {
+                bool dropped;
+                const Toast asks = p_.recSession().drop(dropped);
+                if (dropped || asks != Toast::None) p_.say(dropped ? Toast::TakeDropped : asks);
+            }
             return true;
         default: return false;
     }
@@ -286,6 +291,8 @@ void RecordMode::keepTake(bool toLane) {
             toLane = takesLane(s.lane[k], n, bars, m, mine, landed, muted, last);
         const AudioHold hold(p_.engine());
         toLane = toLane && p_.transport().soundsLanded() == landed && s.write(p_.project(), *m, frames, bars, swing_);
+        Str<40> t;
+        p_.undoing().name(t.add("TAKE ON ").num(s.lanes).add(" LANES").c_str());
     } else if (toLane) toLane = takesLane(li, n, bars, m, 1u << li, landed, muted, last);
     // before the song is kept: a map with no slices is written without its swing
     if (bars && toLane) p_.refreshSlices();

@@ -96,6 +96,9 @@ int main() {
 
     // each knob, with nothing in the input
     p.key(Key::Clear);
+    ok(p.ui->recording().state == REC_DONE, "CLEAR asks before a take goes");
+    p.key(Key::Clear);
+    ok(p.ui->recording().state == REC_IDLE, "again: it is gone");
     p.ui->turn(7, 4), p.ui->turn(7, -4);   // BARS on FREE, or the sound starts nothing and stops nothing
     static const char* const kNames[] = {"HEARS", "GAIN",    "MAKES",     "THRESHOLD",
                                          "INPUT", "MONITOR", "AUTO STOP", "BARS"};

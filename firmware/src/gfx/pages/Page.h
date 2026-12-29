@@ -159,6 +159,7 @@ int textTopFromBaseline(const Font& f, int baseline);
 void caption(Canvas& cv, const char* s);
 void note(Canvas& cv, const char* s);   // top left: what a page adds to the place the footer names; nothing for ""
 void footer(Canvas& cv, const char* s);
+void nothingFrom(Text& t, const Project& pj);   // what LIVE and REC listen to, when nothing came yet
 
 void drawPlay(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawStepMode(Canvas&, const Ui&, const UiFrameState&, uint32_t);

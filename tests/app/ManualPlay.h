@@ -2704,7 +2704,12 @@ void readEngines() {
     r.press("EXCITE");
     r.hold("KNOBS");
     r.is(r.knob("TYPE"), "on EXCITE too");
+    r.turnTo("TYPE", "LIVE");
+    r.wait(400);
+    r.is(r.snd().engine == core::unit::Live, "to the last engine there");
     r.letGo("KNOBS");
+    r.press("UNDO");
+    r.is(!memcmp(r.pj, &locked, sizeof locked), "one UNDO, the whole turn");
     r.press("SOUNDS");
     r.wait(1000);
     r.hold("KNOBS");
@@ -2853,8 +2858,9 @@ void readRecording() {
     r.press("REC");
     r.is(r.sv.recNow.state == REC_ARMED && r.sv.recNow.bars == 2 && r.sv.recAsked.need > 0,
          "it waits for the bar line, two bars of it");
-    r.at("keeps it, {{key:CLEAR}} drops it");
+    r.at("keeps it. {{key:CLEAR}}, pressed twice, drops it");
     r.sv.recNow.state = REC_DONE;
+    r.press("CLEAR");
     r.press("CLEAR");
     r.is(r.sv.recDrops == 1, "dropped");
     r.press("REC");
@@ -2888,6 +2894,7 @@ void readRecording() {
     r.is(r.sv.recNow.from == 1, "earlier");
     r.press("FACE ON");
     r.is(r.sv.recNow.from == 2, "and later");
+    r.press("CLEAR");
     r.press("CLEAR");
     r.is(r.sv.recNow.state == REC_IDLE, "dropped like any take");
     r.at("**Three lanes from one take**");
