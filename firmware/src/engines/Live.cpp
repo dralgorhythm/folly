@@ -490,10 +490,10 @@ float level(const void* voice) {
 }
 DBOY_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    if (P.tune != 0.0f) return 0.85f;
-    return P.when >= HIT1 ? 0.48f
-        : P.reverse       ? 0.58f
-                          : 0.36f;   // a last sound: between one as it is and one that a note turns
+    if (P.tune != 0.0f && !P.reverse && (P.when < HIT1 || P.always)) return 0.85f;   // it searches for its turns
+    return P.tune != 0.0f || P.reverse ? 0.56f
+        : P.when >= HIT1               ? 0.45f   // a last sound: between one as it is and one that a note turns
+                                       : 0.36f;
 }
 void shed(void*, uint16_t) {}
 DBOY_COLD float tail(const void* patch) { return static_cast<const Patch*>(patch)->tail; }
