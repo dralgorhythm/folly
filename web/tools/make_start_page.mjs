@@ -149,7 +149,7 @@ let page = read("web/guide/page.html").replace(/\{\{(\w+)(?::([^}]+))?\}\}/g, (a
 if (process.argv.includes("--before-release")) {
   const swap = (from, to) => { if (page.split(from).length !== 2) wrong.push(`page.html no longer says once: ${from}`); page = page.replace(from, to); };
   swap(">Download and install<", ">How to install<");
-  swap("This is the first release, tried on one device", `Folly ${read("docs/VERSION.txt").trim()} is not out yet. It will be the first release, tried on one device`);
+  swap("Folly has been tried on one device", `Folly ${read("docs/VERSION.txt").trim()} is not out yet. It has been tried on one device`);
 }
 if (!checking && !wrong.length) fs.writeFileSync(path.join(WWW, "index.html"), page);
 for (const w of new Set(wrong)) console.log(`FAILED: start page: ${w}`);

@@ -24,6 +24,7 @@ namespace device {
 extern Dac dac;
 extern audio::Instrument instrument;
 extern app::Transport transport;
+extern audio::LineIn lineIn;
 extern audio::Recorder recorder;
 extern board::Lcd lcd;
 extern app::Project* project;

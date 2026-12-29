@@ -1765,6 +1765,7 @@ struct Kernel {
 
 // A take of one bar that goes round with the song (REC, in bars), in place of the mix
 audio::Recorder* taker;
+audio::LineIn takerLine;
 int takeAt;
 void takeBlock() {
     BarNow now;
@@ -1774,7 +1775,7 @@ void takeBlock() {
         now.bar = takeAt / 64;
     }
     ++takeAt;
-    taker->block(nullptr, outL, outR, kBlock, now);
+    taker->block(takerLine, outL, outR, kBlock, now);
 }
 void takePrepare() {
     static audio::Recorder r;
@@ -1786,6 +1787,23 @@ void takePrepare() {
     r.start(room, sizeof room / sizeof room[0], c);
     takeAt = 0;
     while (r.state() != audio::Recorder::Done) takeBlock();
+}
+
+// REC open on the line input: the meter and MONITOR run, a FREE take fills
+uint32_t lineWords[2 * kBlock];
+void lineBlock() {
+    takerLine.block(lineWords, kBlock);
+    taker->block(takerLine, outL, outR, kBlock);
+}
+void linePrepare() {
+    static audio::Recorder r;
+    static int16_t room[330 * kBlock];
+    taker = &r;
+    for (int i = 0; i < 2 * kBlock; ++i) lineWords[i] = (uint32_t)(i * 77777777);
+    takerLine.want(audio::LineIn::Page, true);
+    r.setListening(true);
+    r.setMonitor(0.5f);
+    r.start(room, sizeof room / sizeof room[0], audio::Recorder::Config{});
 }
 
 const Kernel kKernels[] = {
@@ -2265,6 +2283,7 @@ const Kernel kKernels[] = {
     // last but one: an instrument more than the rows above leave room for
     {"stress.song", songPrepare, songBlock, kSongKitRuns, true, kSongKitFrom},
     {"rec.round", takePrepare, takeBlock},
+    {"rec.line", linePrepare, lineBlock},
 };
 
 // SysTick runs from QEMU's virtual clock; under -icount shift=S an instruction is 2^S ns and the 25 MHz SysTick ticks

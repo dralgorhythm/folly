@@ -35,7 +35,6 @@
 #include "midi/ControlMap.h"
 #include "midi/MidiTypes.h"
 #include "app/Finds.h"
-#include "app/MidiExport.h"
 #include "app/Performers.h"
 #include "app/Sequencer.h"
 
@@ -141,6 +140,7 @@ std::string playApart(const Project& a, const Project& b) {
 
 struct PlayServices : HostServices {
     audio::Instrument* inst = nullptr;
+    audio::LineIn line;
     audio::Recorder recorder;
     std::vector<int16_t> takeRoom = std::vector<int16_t>(12 * 44100);
     std::unique_ptr<audio::SongExport> exporter;
@@ -174,6 +174,7 @@ struct PlayServices : HostServices {
 
     bool recAvailable() override { return true; }
     void recListen(const RecSettings& s, bool on) override {
+        line.want(audio::LineIn::Page, on && s.source == 0);
         recorder.setSource(s.source == 0 ? audio::Recorder::Line : audio::Recorder::Output);
         recorder.setMonitor(on ? s.monitor / 127.0f : 0.0f);
         recorder.setListening(on);
@@ -308,7 +309,7 @@ struct Player {
         if (seed & 1) fillCard(*lib, paths, seed & 4 ? kMaxSamples - lib->count : 2500);
         setSampleLib(lib.get());
         projectFileInit();
-        midiExportInit();
+        slicerInit();
         tp->kit.staged = staged.get();
         tp->songKit.home = home.get();
         tp->song.other = other.get();
@@ -418,7 +419,8 @@ struct Player {
                     fail(t);
                     break;
                 }
-            sv.recorder.block(rx, l, r, kBlock, inst->barNow(kBlock));
+            if (sv.line.on()) sv.line.block(rx, kBlock);
+            sv.recorder.block(sv.line, l, r, kBlock, inst->barNow(kBlock));
             // its room is taken before: nothing may take memory here
             if (heard && heard->size() < heard->capacity()) {
                 uint32_t h = heard->empty() ? 2166136261u : heard->back(), w = 0;
