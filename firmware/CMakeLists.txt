@@ -246,6 +246,9 @@ set(PACKED_BYTES 1097728)   # How much of it is used: docs/PERFORMANCE.md
 if(DBOY_BOARD_SESSION)
     math(EXPR PACKED_BYTES "${PACKED_BYTES} + 32768")   # a card run brings 26 KB of its own; its samples pay, no player's
 endif()
+if(DBOY_LIVE)
+    math(EXPR PACKED_BYTES "${PACKED_BYTES} + 16384")   # its pages; the samples pay
+endif()
 set(_packed ${PLAT}/packed_code.ld ${PLAT}/packed_more.ld ${PLAT}/packed_song.ld ${PLAT}/packed_panel.ld)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_packed})
 # Its files are linked last. The linker keeps an inline function in the first object that has it, so one that code outside the list
