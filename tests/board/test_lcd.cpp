@@ -544,8 +544,45 @@ static void uncovered() {
     ok(p.panel == want, "and open it is the picture itself, with no edge left on it");
 }
 
+// Once signatures() has noted which rows each part of the list reaches, raster() skips the rest: the same picture.
+static void skipping() {
+    gfx::Canvas cv(gArena, sizeof(gArena));
+    std::vector<uint16_t> all((size_t)gfx::kWidth * gfx::kHeight), some = all;
+    std::vector<uint32_t> sig((size_t)board::Lcd::kStrips * board::Lcd::kTilesX);
+    const auto draw = [&](std::vector<uint16_t>& to, int rows) {
+        for (int y = 0; y < gfx::kHeight; y += rows) cv.raster(&to[(size_t)y * gfx::kWidth], y, rows);
+    };
+    const auto note = [&] {
+        cv.signatures(sig.data(), board::Lcd::kTileW, board::Lcd::kStripRows, board::Lcd::kTilesX, board::Lcd::kStrips);
+    };
+    for (const auto& [name, setup] : screenStates()) {
+        Rig r;
+        setup(r);
+        drawScene(cv, name, r);
+        draw(all, gfx::kHeight);
+        note();
+        for (const int rows : {board::Lcd::kStripRows, 27}) {   // a strip of the panel's, and one across two bands
+            draw(some, rows);
+            ok(some == all, name + ": drawn from the parts that reach each " + std::to_string(rows) + " rows");
+        }
+    }
+    // What is drawn after it has not been noted, though the list may be as long as before.
+    cv.begin(0);
+    cv.fill(0, 0, 40, 20, 0xffffff);
+    cv.keepUnder();
+    cv.fill(40, 40, 200, 200, 0xf0c060);
+    note();
+    cv.backToUnder();
+    cv.fill(300, 300, 200, 200, 0x60c0f0);
+    draw(some, board::Lcd::kStripRows);
+    note();
+    draw(all, board::Lcd::kStripRows);
+    ok(some == all && all[(size_t)400 * gfx::kWidth + 400], "an overlay drawn since is there, too");
+}
+
 int main() {
     shippedPresets();
+    skipping();
     anotherWorld();
     uncovered();
     byteStability();
