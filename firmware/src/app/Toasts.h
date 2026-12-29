@@ -91,6 +91,8 @@
     X(Fill, "FILL TO THE BAR") \
     X(Drain, "ENERGY DRAINS TO BAR") \
     X(LaneMuted, "LANE # MUTED") \
+    X(LiveShut, "LIVE IS SHUT: PLAY OR LEFT M OPENS IT") \
+    X(LiveHasNoSteps, "NO STEPS TO PRINT: ON REC, TAKE FOLLY") \
     X(LanesMuted, "# LANES MUTED") \
     X(LaneOn, "LANE # ON") \
     X(LaneStaysMuted, "LANE # STAYS MUTED") \
@@ -431,8 +433,6 @@
     X(PatternLocksFull, "NO ROOM FOR MORE LOCKS") \
     X(PrintWantsAPass, "PRINT KEEPS A WHOLE PASS: PLAY GROUND # ONCE") \
     X(PrintAfterTheBar, "NOT HEARD YET: PRINT AFTER THE BAR LINE") \
-    X(LiveShut, "LIVE IS SHUT: PLAY OR LEFT M OPENS IT") \
-    X(LiveHasNoSteps, "NO STEPS TO PRINT: ON REC, TAKE FOLLY") \
     X(LaneIsMuted, "LANE # IS MUTED: LEFT M UNMUTES IT") \
     X(NotOnSteps, "LANE # PLAYS @: " GLYPH_STEP " HAS ITS PATTERN") \
     X(UndoAgainStops, "RIGHT S AGAIN STOPS AND UNDOES @") \
