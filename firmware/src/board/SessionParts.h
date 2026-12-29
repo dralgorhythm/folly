@@ -34,6 +34,7 @@ class PartTour {
         NewKnobs,
         Saves,
         Opens,
+        Live,
         Random
     };
     // Slots: a lane's own effects (slotLoad()). Twelve: as many effects as a song may run. NewFx: each lane effect on
@@ -43,8 +44,8 @@ class PartTour {
     //   Cables: MIDI OUT cabled into MIDI IN and SYNC OUT into SYNC IN (CableCount.h). Unplugged: nothing in SYNC IN,
     // PULSES IN on FOLLOW, PLAY: Folly must wait. NewKnobs: the eighth knobs. Saves: songs saved and loaded while one
     // plays; a keep comes first, so the card has been written to when PROJECTS opens. Opens: PROJECTS first, before
-    // anything is written, then a save. Random: hands at random (RandomHands.h), a minute a part. Part n has the seed
-    // `first` + n and goes on in the last part's song.
+    // anything is written, then a save. Live: the heaviest songs with all of live input (LoadScenes.h). Random: hands
+    // at random (RandomHands.h), a minute a part. Part n has the seed `first` + n and goes on in the last part's song.
     explicit PartTour(Kind k, int first = 0) : kind_(k), first_(first) {}
     void begin(Kind k, int first = 0) {   // in place
         kind_ = k;

@@ -3,6 +3,7 @@
 #include "board/SessionParts.h"
 #include "board/SessionViews.h"
 
+#include <algorithm>
 #include <map>
 #include <set>
 #include <string>
@@ -90,7 +91,7 @@ struct PartSeen {
     core::UnitId fx;
     int categories = 0, rows = 0;
     std::set<core::UnitId> engines = {};
-    int keys = 0, lit = 0, worlds = 0, running = 0, homes = 0;
+    int keys = 0, lit = 0, worlds = 0, running = 0, homes = 0, live = 0;
 };
 static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
     static Project other;   // as on the board: a song loaded while one plays waits for the bar
@@ -167,7 +168,9 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
                        lit,
                        (int)worldsSeen.size(),
                        running,
-                       homes});
+                       homes,
+                       (int)std::count_if(std::begin(r.pj->sounds), std::end(r.pj->sounds),
+                                          [](const Sound& s) { return s.engine == core::unit::Live; })});
         worldsSeen.clear();
         printf("part %-26s song %-14s place %d, %d lanes on, playing %d, as a song %d | %s\n", t.name(), r.pj->name,
                (int)r.ui->place(), on, r.tp.playing, r.tp.songPlaying, said.substr(0, 300).c_str());
@@ -248,6 +251,16 @@ int main() {
         makeDemo(*r.pj);
         for (const PartSeen& p : playParts(r, board::PartTour::Songs))
             check(p.song == p.name && p.lanesOn == kLanes, p.name + " is the song that plays, every lane on");
+    }
+    {
+        Rig r;
+        makeDemo(*r.pj);
+        const bool has = engines::find(core::unit::Live);
+        for (const PartSeen& p : playParts(r, board::PartTour::Live)) {
+            const bool live = has && p.name.find("LIVE") != std::string::npos;
+            check(p.playing && p.lanesOn == kLanes && p.live == (live ? 2 : 0),
+                  p.name + ": plays, every lane on, " + std::to_string(p.live) + " of them LIVE");
+        }
     }
     for (const auto kind : {board::PartTour::Vending, board::PartTour::Mirror}) {
         Rig r;

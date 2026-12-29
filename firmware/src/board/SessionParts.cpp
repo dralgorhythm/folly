@@ -14,6 +14,7 @@
 #include "engines/Fm.h"
 #include "engines/Modal.h"
 #include "engines/Prism.h"
+#include "board/LoadScenes.h"
 #include "board/SessionViews.h"
 #include "engines/Registry.h"
 #include "engines/String.h"
@@ -241,6 +242,36 @@ constexpr Part kSongs[] = {
     // may take more than others: tools/board_cost.py STARTER_MORE
     {"KITE SEASON", kSongSecs, [](Panel& p) { song(p, "KITE SEASON"); }, fillHalf, 1000},
     {"LEMON SODA", kSongSecs, [](Panel& p) { song(p, "LEMON SODA"); }, fillHalf, 1000},
+};
+// With all of live input: beside the same songs in kSongs, and FULL MIX, PLAIN
+void withLive(Panel& p) {
+    stop(p);
+    makeLiveLanes(p.pj);
+    app::refreshIdle(p.pj);
+    play(p);
+}
+void fullMix(Panel& p) {
+    stop(p);
+    app::makeStressProject(p.pj);
+    fullMixFx(p.pj);
+    app::refreshIdle(p.pj);
+    play(p);
+}
+void live(Panel& p, const char* name) {
+    song(p, name);
+    withLive(p);
+}
+constexpr Part kLive[] = {
+    {"KITE SEASON, LIVE", kSongSecs, [](Panel& p) { live(p, "KITE SEASON"); }, fillHalf, 1000},
+    {"LEMON SODA, LIVE", kSongSecs, [](Panel& p) { live(p, "LEMON SODA"); }, fillHalf, 1000},
+    {"RUSH HOUR, LIVE", kSongSecs, [](Panel& p) { live(p, "RUSH HOUR"); }, fillHalf, 1000},
+    {"FULL MIX, PLAIN", kSongSecs, fullMix, fillHalf, 1000},
+    {"FULL MIX, LIVE", kSongSecs,
+     [](Panel& p) {
+         fullMix(p);
+         withLive(p);
+     },
+     fillHalf, 1000},
 };
 constexpr Part kMoves[] = {
     {"PLATE SIZE", 20, reverbSize<1>, sweepFirst, 80},
@@ -848,7 +879,7 @@ constexpr List kLists[] = {
     DBOY_PARTS(kMirror),   {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kNewFx),
     DBOY_PARTS(kNewWorld), DBOY_PARTS(kNewEngine),       DBOY_PARTS(kKeys),   DBOY_PARTS(kFills),
     DBOY_PARTS(kWorlds),   DBOY_PARTS(kSampleLists),     DBOY_PARTS(kCables), DBOY_PARTS(kUnplugged),
-    DBOY_PARTS(kNewKnobs), DBOY_PARTS(kSaves),           DBOY_PARTS(kOpens)};
+    DBOY_PARTS(kNewKnobs), DBOY_PARTS(kSaves),           DBOY_PARTS(kOpens),  DBOY_PARTS(kLive)};
 
 }   // namespace
 
