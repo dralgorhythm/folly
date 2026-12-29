@@ -57,7 +57,7 @@ void says(Text& t, const Ui& ui, const UiFrameState& f, bool loud) {
         t.add("LANE ").num(ui.project().hears).add(" IS LIVE: TURN HEARS");
     else if (s.source == REC_LANE && !ui.laneHeard(ui.project().hears - 1))
         t.add("LANE ").num(ui.project().hears).add(" IS MUTED");
-    else if (s.source != REC_FOLLY && !f.heard.shelf->count() && !f.heard.bench->heard()) t.add("NOTHING COMES IN YET");
+    else if (s.source != REC_FOLLY && !f.heard.shelf->count() && !f.heard.bench->heard()) nothingFrom(t, ui.project());
 }
 
 void keysOf(Text& t, const Ui& ui, const UiFrameState& f) {
