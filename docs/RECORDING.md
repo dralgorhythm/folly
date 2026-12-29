@@ -2,14 +2,14 @@
 
 How to use it: the manual (Recording). This page is why it behaves as it does.
 
-- CAPTURE on AUTO needs the input over the threshold for several samples, so one tick of noise does not start it. The 50 ms before that moment stay in
+- THRESHOLD, unless it is on BY HAND, needs the input over it for several samples, so one tick of noise does not start it. The 50 ms before that moment stay in
   the take, or the attack would be cut off.
 - **REC** on a finished take asks first: AUTO STOP may have ended the take while you were reaching for the key.
-- PRINT and MUTE do nothing on this page, so a slip of the finger does not change the song.
+- PRINT keeps what was just played. MUTE does nothing on this page, so a slip of the finger does not change the song.
 
 ## In bars
 
-In a take in bars, CAPTURE, THRESHOLD and AUTO STOP have no say. Sound on the line input arrives three blocks after the bar line it was played on, so
+In a take in bars, THRESHOLD and AUTO STOP have no say. Sound on the line input arrives three blocks after the bar line it was played on, so
 the take begins and ends that much later.
 
 SYNC plays a loop from where one of its length comes round (two bars: bar 1, 3, 5 since PLAY). A take that began on another bar is turned to begin
