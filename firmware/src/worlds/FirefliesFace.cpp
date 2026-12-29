@@ -115,6 +115,25 @@ constexpr struct {
 } kReeds[] = {   // art px
     {1, 71, 107, 5}, {1, 67, 107, 10}, {1, 69, 112, 5}, {3, 114, 135, 4}, {4, 162, 133, 4}, {4, 167, 130, 3}};
 
+// Fern and the beaver, off the sheet (tools/art/fireflies.py): one small act at a time, by turns. The
+// cluster over the beaver lights its edge.
+constexpr gfx::Figure kFern{6, 2, 40, 22}, kBeaver{6, 26, 21, 13};
+constexpr int kByBeaver = 1;   // a cluster
+constexpr uint32_t kMoonlit = 0x7886a8;
+void company(gfx::Canvas& c, const gfx::Pets& pets, const gfx::Backdrop& sheet, uint32_t onBeaver) {
+    const auto draw = [&](const gfx::Figure& f, int frame, int x, int foot, uint32_t edge) {
+        c.figure(x * A::kPx, (foot - f.h) * A::kPx, f.w, f.h, sheet, f.x + frame * (f.w + gfx::Pets::kGap), f.y, edge,
+                 0);
+    };
+    const uint32_t fern = pets.turn(0, 2), beaver = pets.turn(1, 2);
+    // up, and two wags
+    draw(kFern, fern >= 2000 ? 0 : 1 + (fern >= 500 && fern / 250 % 2 == 0), 171, 144, kMoonlit);
+    // sits, leans, pushes the stick home twice; then the tail, up and down
+    static constexpr uint8_t kWork[] = {1, 2, 2, 1, 2, 2, 1, 0, 3, 0};
+    constexpr uint32_t kPoseMs = 180;
+    draw(kBeaver, beaver < sizeof kWork * kPoseMs ? kWork[beaver / kPoseMs] : 0, 64, 133, onBeaver);
+}
+
 // new at CYCLE's start, full half way
 void moon(gfx::Canvas& c, uint16_t cycle) {
     constexpr int R = kMoonR / A::kPx;
@@ -143,7 +162,6 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
             if (p[0] < n && p[1] < n)
                 A::dots(c, kHome[p[0]][0], kHome[p[0]][1], kHome[p[1]][0], kHome[p[1]][1], 12, col);
     }
-    if (in.pets) in.pets->draw(c, gfx::pets::kFernLies, in.pets->moves.slow.ms < 1600, 513, 429, 0, 205);
     for (int i = n; i < cap::kWorldChannels; ++i) {
         if (!s.here[i]) continue;
         int x, y;
@@ -163,6 +181,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
         for (const auto& d : kRing)
             c.fill(A::snap(x + d[0]) - A::kPx, A::snap(y + d[1]), 3 * A::kPx, 2 * A::kPx, mineIn(in), 230);
     }
+    uint32_t edge = kMoonlit;
     for (int i = 0; i < n; ++i) {
         int x, y;
         whereIs(s, i, x, y);
@@ -173,9 +192,11 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
             if (r.fly == i && s.here[i] >= kArrive)
                 c.fill(r.x * A::kPx, r.y * A::kPx, A::kPx, r.h * A::kPx, in.lane[i] ? in.lane[i] : kMid, 50 * flash);
         cluster(c, i, x, y, swell, flash, in.lane[i]);
+        if (i == kByBeaver) edge = gfx::mix(in.lane[i] ? in.lane[i] : kMid, kMoonlit, 56 * flash);
         if (flash) reflect(c, x, y, 256 * flash / kFlashSteps, in.lane[i]);
         else if (swell * 4 >= 3 * kSwellSteps) reflect(c, x, y, 64, 0);
     }
+    if (in.pets && in.cast) company(c, *in.pets, *in.cast, edge);
 }
 
 }   // namespace fireflies
