@@ -6,6 +6,7 @@
 
 namespace {
 
+std::vector<int> values;
 int heard = 0, offBeat = 0;   // ticks past its beat, the most
 // a World that plays every beat, and counts what it is told
 worlds::WorldDesc spy() {
@@ -13,6 +14,7 @@ worlds::WorldDesc spy() {
     d.reset = [](void*, uint32_t, const uint8_t*) {};
     d.tick = [](void*, const worlds::WorldIn& in, worlds::WorldOut& out) {
         heard += in.nHeard;
+        for (int i = 0; i < in.nHeard; ++i) values.push_back(in.oldest ? -1 : in.heard[i].value);
         for (int i = 0; i < in.nHeard; ++i)
             offBeat = std::max(offBeat,
                                abs((int)((in.tick - in.ago[i] + 2 * cap::kTicksPerStep) % (4 * cap::kTicksPerStep)) -
@@ -131,6 +133,100 @@ void whoseHits() {
     ok(toldWith(0, played(0, true)) == 0, "nor of one that follows its own");
 }
 
+// A World hears how high a step is, whether it runs ahead of the song or not, and a lane that plays its hits with RANGE
+// 7 plays the same place of the scale again.
+void howHigh() {
+    for (int n = -7; n <= 7; ++n)
+        ok(hitNotch(worlds::heightOf(n), 0, 7) == n, "a height gives its place back: " + std::to_string(n));
+    const std::vector<int> tune = {0, 2, 7, -3};
+    for (const int quantize : {0, 100}) {
+        const auto played = [&](Lanes& p) {
+            p.pj->sounds[0].role = (uint8_t)Role::Lead;
+            for (Ground& g : p.pj->grounds) {
+                g.worlds[0].hear = 0;
+                g.worlds[0].quantize = (uint8_t)quantize;
+                for (int i = 0; i < 4; ++i) setStepNotch(*p.pj, g, 0, 4 * i, tune[(size_t)i]);
+            }
+            values.clear();
+        };
+        toldWith(0, played);
+        ok(values.size() >= 7, "a World hears a lane's steps: " + std::to_string(values.size()));
+        for (size_t i = 0; i < values.size(); ++i)
+            ok(values[i] == worlds::heightOf(tune[i % 4]),
+               "step " + std::to_string(i) + ", QUANTIZE " + std::to_string(quantize) + ": " +
+                   std::to_string(values[i]));
+    }
+}
+
+// What a hand plays is as high as the step that plays the same, and an echo as high as what it follows.
+void sameHeight() {
+    const auto alone = [](Lanes& p) {
+        for (Ground& g : p.pj->grounds) {
+            g.worlds[0].hear = 0;
+            for (StepCore& c : g.steps) setStepOn(c, false);
+        }
+    };
+    for (const Role role : {Role::Kick, Role::Bass, Role::Lead, Role::Chord})
+        for (const int key : {0, 2, 9})
+            for (const int scale : {0, 1, 2})
+                for (const int base : {0, 1}) {
+                    const worlds::WorldDesc d = spy();
+                    worlds::lend(&d);
+                    Lanes p(0);
+                    p.pj->key = (uint8_t)key;
+                    p.pj->scale = (uint8_t)scale;
+                    p.pj->sounds[0].role = (uint8_t)role;
+                    alone(p);
+                    for (Ground& g : p.pj->grounds) {
+                        g.lanes[0].base = (int8_t)base;
+                        g.worlds[0].type = d.id;
+                        g.worlds[0].mischief = g.worlds[0].cycle = 0;
+                    }
+                    p.play();
+                    p.run(0.5);
+                    std::string wrong;
+                    const auto hit = [&](int notch, int want, bool exact = false) {
+                        values.clear();
+                        LiveHit h{0, 100, 0, 0, 0};
+                        h.notch = (int8_t)notch;
+                        h.exact = exact;
+                        p.tp->live.push(h);
+                        p.run(0.3);
+                        const int got = values.empty() ? -1 : values[0];
+                        if (got != worlds::heightOf(want))
+                            wrong += " " + std::to_string(want) + "->" +
+                                (got < 0 ? "none" : std::to_string(hitNotch(got, 0, 7)));
+                    };
+                    hit(kLiveBase, 0);
+                    for (int n = -7; n <= 7; ++n) hit(n, n);
+                    if (role == Role::Lead && scale == 1 && !base)   // MAJOR, on KEYS: in semitones
+                        for (int n = 0; n < 8; ++n) hit(std::vector<int>{0, 2, 4, 5, 7, 9, 11, 12}[(size_t)n], n, true);
+                    ok(wrong.empty(),
+                       "role " + std::to_string((int)role) + " key " + std::to_string(key) + " scale " +
+                           std::to_string(scale) + " BASE " + std::to_string(base) +
+                           ", the lane's own key, then -7 to 7:" + wrong);
+                }
+    const std::vector<int> tune = {0, 2, 7, -3};
+    toldWith(0, [&](Lanes& p) {
+        alone(p);
+        p.pj->sounds[0].role = p.pj->sounds[1].role = (uint8_t)Role::Lead;
+        p.pj->sounds[1].mute = 0;
+        for (Ground& g : p.pj->grounds) {
+            setSource(g.lanes[0], SRC_FOLLOW), g.lanes[0].follow = 1;
+            setSource(g.lanes[1], SRC_STEPS);
+            for (int i = 0; i < 4; ++i)
+                setStepOn(stepAt(g, 1, 4 * i), true), setStepNotch(*p.pj, g, 1, 4 * i, tune[(size_t)i]);
+        }
+        values.clear();
+    });
+    ok(values.size() >= 7, "a World hears an echo: " + std::to_string(values.size()));
+    std::string got;
+    bool same = true;
+    for (size_t i = 0; i < values.size(); ++i)
+        got += " " + std::to_string(values[i]), same = same && values[i] == worlds::heightOf(tune[i % 4]);
+    ok(same, "an echo is as high as its step:" + got);
+}
+
 void onAndOff() {
     Player p;
     p.knob(live::PLAYS) = live::ALWAYS;
@@ -155,6 +251,8 @@ int main() {
     whatIsHeard();
     nothingGoesRound();
     whoseHits();
+    howHigh();
+    sameHeight();
     onAndOff();
     printf("hears: %d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;
