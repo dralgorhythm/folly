@@ -3,6 +3,8 @@
 #include <math.h>
 #include <string.h>
 
+#include "app/MidiExport.h"
+
 namespace app {
 
 static constexpr int kHopsMax = 8192;   // of 5 ms, longer for a sample past 40 s
@@ -12,7 +14,7 @@ static constexpr int kEars = 2;   // how much the wave moves in a hop, and how l
 static constexpr float kLowHz = 200.0f;   // below this a kick is heard under a ringing hat
 static constexpr float kLowShare = 0.6f;   // a rise there counts less: it swells where an attack jumps
 static constexpr int kLeadInUnder = 50;   // 34 dB under the loudest is the room before the sound
-static float* gOnset = nullptr;   // slicerInit; on the SDRAM heap
+static_assert(kHopsMax * sizeof(float) <= kMidiExportRoom);
 
 static void clearSlice(Slice& s, uint32_t start) {
     s.start = start;
@@ -51,10 +53,6 @@ static void dropLeadIn(const int16_t* d, uint32_t n, SliceMap& m) {
     memset(&m.s[--m.count], 0, sizeof(Slice));
 }
 
-void slicerInit() {
-    if (!gOnset) gOnset = new float[kHopsMax];
-}
-
 int detectSlices(const int16_t* d, uint32_t n, uint32_t rate, int sens, int grid, SliceMap& out) {
     const int16_t keepSample = out.sample;
     memset(&out, 0, sizeof(out));
@@ -75,7 +73,6 @@ int detectSlices(const int16_t* d, uint32_t n, uint32_t rate, int sens, int grid
         }
         return out.count;
     }
-    slicerInit();
     uint32_t hop = rate / 200;
     if (hop < 16) hop = 16;
     if (n / hop >= kHopsMax) hop = n / (kHopsMax - 1) + 1;
@@ -83,7 +80,7 @@ int detectSlices(const int16_t* d, uint32_t n, uint32_t rate, int sens, int grid
     if (hops < 8) return 1;
     // Per hop, on a log scale: how much the wave moves (favours the top end) and how loud its low end is. The larger
     // rise counts.
-    float* e = gOnset;
+    float* const e = static_cast<float*>(midiExportRoom());
     const float slow = 6.2832f * kLowHz / (float)rate;
     float once = 0.0f, low = 0.0f;   // two gentle filters in a row
     // Compared with the loudest hop before the last one: an attack spans two hops, and a low note's period is longer

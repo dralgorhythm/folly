@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "HostServices.h"
-#include "app/Slicer.h"
+#include "app/MidiExport.h"
 #include "app/Ui.h"
 #include "audio/Instrument.h"
 #include "audio/Recorder.h"
@@ -103,7 +103,7 @@ struct Player {
 
     explicit Player(int bpm = 100) {
         buildFactorySamples(*lib, store.data(), store.size());
-        slicerInit();
+        midiExportInit();
         makeFactoryProject(0, *pj);
         pj->bpm = (uint16_t)bpm;
         for (Ground& g : pj->grounds) g.bpm = kFollowBpm, g.swing = kFollowSwing;
