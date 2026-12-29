@@ -8,16 +8,25 @@
 #include "engines/Drum.h"
 #include "engines/Fm.h"
 #include "engines/Grain.h"
+#include "engines/Live.h"
 #include "engines/Metal.h"
 #include "engines/Modal.h"
 #include "engines/Prism.h"
 #include "engines/String.h"
 #include "fx/lane/LaneFx.h"
 
+// Not switched on yet (#2390)
+#ifndef DBOY_LIVE
+#define DBOY_LIVE 0
+#endif
+
 namespace engines {
 namespace {
 const EngineDesc* const kRows[] = {
     &drum::kDesc, &metal::kDesc, &fm::kDesc, &modal::kDesc, &string::kDesc, &prism::kDesc, &grain::kDesc, &bow::kDesc,
+#if DBOY_LIVE
+    &live::kDesc,
+#endif
 };   // uniqueness and caps: tests/engines/test_drum.cpp
 constexpr int kRowCount = sizeof(kRows) / sizeof(kRows[0]);
 }   // namespace

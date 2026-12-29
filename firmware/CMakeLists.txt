@@ -211,6 +211,12 @@ foreach(_opt DBOY_RECOVERY_DRILL DBOY_CRASH_DRILL)
     endif()
 endforeach()
 
+# LIVE, the engine that plays what comes in (engines/Live.h, #2390). Staged until the lane that stays open and its page are there.
+option(DBOY_LIVE "LIVE, the engine that plays what comes in (staged: docs/board_checks/live.md)" OFF)
+if(DBOY_LIVE)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_LIVE=1)
+endif()
+
 # SHORTWAVE, the lane effect and its page: docs/board_checks/shortwave.md
 option(DBOY_SHORTWAVE "The lane effect SHORTWAVE and its page" OFF)
 if(DBOY_SHORTWAVE)

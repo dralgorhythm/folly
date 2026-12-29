@@ -7,12 +7,14 @@
 #include <string.h>
 
 #include "app/SampleLib.h"
+#include "audio/Strip.h"
 #include "core/Capacity.h"
 #include "engines/Colour.h"
 #include "engines/Bow.h"
 #include "engines/Drum.h"
 #include "engines/Fm.h"
 #include "engines/Grain.h"
+#include "engines/Live.h"
 #include "engines/Metal.h"
 #include "engines/Modal.h"
 #include "engines/Prism.h"
@@ -33,10 +35,16 @@ float outL[kBlock], outR[kBlock], in[kBlock];
 alignas(16) unsigned char patch[cap::kPatchBytes], voice[cap::kVoiceBytes], arena[engines::string::kArenaBytes];
 int16_t cloud[1 << 16] __attribute__((section(".sdram")));
 app::SampleLib* lib;
+audio::Strip strip;   // cloud, as if it had come in
 uint32_t noise = 22222;
 float next() {
     noise = noise * 1664525u + 1013904223u;
     return (float)(int32_t)noise * (0.25f / 2147483648.0f);
+}
+
+void comesIn() {
+    for (float& x : in) x = next();
+    strip.block(in, kBlock, BarNow{}, 0);
 }
 
 struct Counter {
@@ -61,6 +69,11 @@ unsigned count(const Engine& e) {
     bool alive = false;
     for (int b = 0; b < e.every * e.strikes; ++b) {
         const int at = b % e.every;
+        if (e.d.flags & engines::kReadsStrip) {
+            comesIn();
+            if (at == 0) strip.addMark(strip.end() - 20000);
+            mod.at = strip.end() - kBlock;
+        }
         if (at == 0) {
             core::NoteEvent ev{};
             ev.note = 60;
@@ -86,7 +99,8 @@ unsigned count(const Engine& e) {
 }
 
 void row(const Engine& e, const char* preset, const int16_t* v, const char* what, int n, int rungs) {
-    const engines::HitCtx ctx{kRate, lib, arena};
+    engines::HitCtx ctx{kRate, lib, arena};
+    ctx.strip = &strip;
     if (e.d.init) e.d.init(arena, ctx);
     e.d.compile(v, ctx, patch);
     if (rungs) e.d.shed(patch, (uint16_t)((1u << rungs) - 1));
@@ -176,6 +190,9 @@ int main() {
     sweep({drum::kDesc, 64, 3, 0}, false);
     sweep({grain::kDesc, 384, 1, 128}, false);
     sweep({bow::kDesc, 64, 3, 0}, true);
+    strip.lend(cloud, sizeof cloud / sizeof cloud[0]);
+    for (int b = 0; b < 2048; ++b) comesIn();
+    sweep({live::kDesc, 64, 3, 0}, true);
     for (int i = 0; i < engines::count(); ++i)
         if (!(swept >> i & 1)) printf("uncosted %s\n", engines::at(i)->name);
     colourStages();
