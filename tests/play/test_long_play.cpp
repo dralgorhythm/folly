@@ -35,6 +35,7 @@
 #include "midi/ControlMap.h"
 #include "midi/MidiTypes.h"
 #include "app/Finds.h"
+#include "app/MidiExport.h"
 #include "app/Performers.h"
 #include "app/Sequencer.h"
 
@@ -307,7 +308,7 @@ struct Player {
         if (seed & 1) fillCard(*lib, paths, seed & 4 ? kMaxSamples - lib->count : 2500);
         setSampleLib(lib.get());
         projectFileInit();
-        slicerInit();
+        midiExportInit();
         tp->kit.staged = staged.get();
         tp->songKit.home = home.get();
         tp->song.other = other.get();

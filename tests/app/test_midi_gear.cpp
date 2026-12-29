@@ -15,6 +15,7 @@
 #include "app/Deck.h"
 #include "app/FactoryKits.h"
 #include "app/KitSwap.h"
+#include "app/MidiExport.h"
 #include "app/Model.h"
 #include "app/Row.h"
 #include "app/SampleLib.h"
@@ -2358,7 +2359,7 @@ static void attacked() {
 
 int main() {
     projectFileInit();
-    slicerInit();
+    midiExportInit();
     leading();
     following();
     songFollows();
