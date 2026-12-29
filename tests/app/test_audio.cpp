@@ -3000,56 +3000,72 @@ static void testLaneSlots(SampleLib* lib) {
 
 // CC 102 to 111: a lane's AMP out and in, whichever of its three slots it is in, or where an older song keeps it
 static void testAmpSwitch(SampleLib* lib) {
-    constexpr int kBeat = 44100 / 32 / 2, kInNote = kBeat * 28 / 100;   // blocks, at 120 BPM; the lane's note begins 0.27 of the way through each of these beats
-    const fx::lane::Record amp{core::unit::LaneAmp, {1000, 2, 900, 0, 0, 0, 400, 2, 0, 1}};   // GAIN at OWN: at EVEN it learns its level afresh each time it comes in
-    for (const int lane : {0, 9}) for (int at = 0; at <= cap::kLaneFx; ++at) {
-        InstRig dry(lib), wet(lib), sw(lib);
-        const bool old = at == cap::kLaneFx;
-        for (InstRig* r : {&dry, &wet, &sw}) {
-            for (int l = 0; l < kSounds; ++l) r->pj->sounds[l].mute = l != lane;
-            if (r != &dry && !old) r->pj->sounds[lane].slots.rec[at] = amp;
-            if (r != &dry && old) r->pj->fx.amp[lane][0] = 3, r->pj->fx.amp[lane][1] = 90;
-            r->tp.playing = 1;
-            r->tp.playGen = 1;
+    constexpr int kBeat = 44100 / 32 / 2,
+                  kInNote = kBeat * 28 /
+        100;   // blocks, at 120 BPM; the lane's note begins 0.27 of the way through each of these beats
+    const fx::lane::Record amp{core::unit::LaneAmp,
+                               {1000, 2, 900, 0, 0, 0, 400, 2, 0,
+                                1}};   // GAIN at OWN: at EVEN it learns its level afresh each time it comes in
+    for (const int lane : {0, 9})
+        for (int at = 0; at <= cap::kLaneFx; ++at) {
+            InstRig dry(lib), wet(lib), sw(lib);
+            const bool old = at == cap::kLaneFx;
+            for (InstRig* r : {&dry, &wet, &sw}) {
+                for (int l = 0; l < kSounds; ++l) r->pj->sounds[l].mute = l != lane;
+                if (r != &dry && !old) r->pj->sounds[lane].slots.rec[at] = amp;
+                if (r != &dry && old) r->pj->fx.amp[lane][0] = 3, r->pj->fx.amp[lane][1] = 90;
+                r->tp.playing = 1;
+                r->tp.playGen = 1;
+            }
+            const std::string who = "lane " + std::to_string(lane + 1) +
+                (old ? ", an older song's AMP" : ", slot " + std::to_string(at + 1));
+            const auto send = [&](InstRig& r, int l, uint8_t v) {
+                midi::Control c;
+                if (midi::ControlMap::map({midi::Type::ControlChange, 0, (uint8_t)(midi::ControlMap::kInsertCC + l), v},
+                                          c))
+                    r.inst->insertOn(c.index, c.value != 0);
+            };
+            const auto apart = [&](const InstRig& x, const InstRig& y, int beat, int beats) {
+                double d = 0, e = 0;
+                for (size_t i = (size_t)beat * kBeat * 32, n = i + (size_t)beats * kBeat * 32; i < n; ++i)
+                    d += (x.L[i] - y.L[i]) * (x.L[i] - y.L[i]), e += y.L[i] * y.L[i];
+                return e > 0 ? sqrt(d / e) : -1.0;
+            };
+            const auto steepest = [](const InstRig& r, size_t from, size_t n) {
+                double most = 0;
+                for (size_t i = from; i < from + n; ++i) most = std::max(most, (double)fabsf(r.L[i] - r.L[i - 1]));
+                return most;
+            };
+            // over 40 ms from a switch thrown while the note sounds: no step the sound without it, or the sound with
+            // it, doesn't take
+            const auto clean = [&](size_t from, const char* what) {
+                const double limit = 1.05 * std::max(steepest(wet, from, 1764), steepest(dry, from, 1764)),
+                             got = steepest(sw, from, 1764);
+                ok(limit > 1e-4 && got <= limit,
+                   who + ": " + what + " without a click: " + std::to_string(got) + " a sample, " +
+                       std::to_string(limit) + " beside it");
+            };
+            const auto all = [&](int beats) {
+                for (InstRig* r : {&dry, &wet, &sw}) r->run(beats * kBeat);
+            };
+            all(4);
+            ok(apart(wet, dry, 1, 3) > 0.02, "(" + who + " is heard: " + std::to_string(apart(wet, dry, 1, 3)) + ")");
+            send(sw, lane ? 0 : 9, 0);
+            all(4);
+            ok(apart(sw, wet, 4, 4) == 0.0, who + ": another lane's switch leaves it");
+            for (InstRig* r : {&dry, &wet, &sw}) r->run(kInNote);
+            const size_t out = sw.L.size();
+            send(sw, lane, 0);
+            all(8);
+            clean(out, "out");
+            ok(apart(sw, dry, 12, 4) < 1e-3,
+               who + ": off, the lane plays without it: " + std::to_string(apart(sw, dry, 12, 4)));
+            const size_t in = sw.L.size();
+            send(sw, lane, 127);
+            all(8);
+            clean(in, "in");
+            ok(apart(sw, wet, 20, 4) < 0.01, who + ": on, as it was: " + std::to_string(apart(sw, wet, 20, 4)));
         }
-        const std::string who = "lane " + std::to_string(lane + 1) + (old ? ", an older song's AMP" : ", slot " + std::to_string(at + 1));
-        const auto send = [&](InstRig& r, int l, uint8_t v) {
-            midi::Control c;
-            if (midi::ControlMap::map({midi::Type::ControlChange, 0, (uint8_t)(midi::ControlMap::kInsertCC + l), v}, c)) r.inst->insertOn(c.index, c.value != 0);
-        };
-        const auto apart = [&](const InstRig& x, const InstRig& y, int beat, int beats) {
-            double d = 0, e = 0;
-            for (size_t i = (size_t)beat * kBeat * 32, n = i + (size_t)beats * kBeat * 32; i < n; ++i) d += (x.L[i] - y.L[i]) * (x.L[i] - y.L[i]), e += y.L[i] * y.L[i];
-            return e > 0 ? sqrt(d / e) : -1.0;
-        };
-        const auto steepest = [](const InstRig& r, size_t from, size_t n) {
-            double most = 0;
-            for (size_t i = from; i < from + n; ++i) most = std::max(most, (double)fabsf(r.L[i] - r.L[i - 1]));
-            return most;
-        };
-        // over 40 ms from a switch thrown while the note sounds: no step the sound without it, or the sound with it, doesn't take
-        const auto clean = [&](size_t from, const char* what) {
-            const double limit = 1.05 * std::max(steepest(wet, from, 1764), steepest(dry, from, 1764)), got = steepest(sw, from, 1764);
-            ok(limit > 1e-4 && got <= limit, who + ": " + what + " without a click: " + std::to_string(got) + " a sample, " + std::to_string(limit) + " beside it");
-        };
-        const auto all = [&](int beats) { for (InstRig* r : {&dry, &wet, &sw}) r->run(beats * kBeat); };
-        all(4);
-        ok(apart(wet, dry, 1, 3) > 0.02, "(" + who + " is heard: " + std::to_string(apart(wet, dry, 1, 3)) + ")");
-        send(sw, lane ? 0 : 9, 0);
-        all(4);
-        ok(apart(sw, wet, 4, 4) == 0.0, who + ": another lane's switch leaves it");
-        for (InstRig* r : {&dry, &wet, &sw}) r->run(kInNote);
-        const size_t out = sw.L.size();
-        send(sw, lane, 0);
-        all(8);
-        clean(out, "out");
-        ok(apart(sw, dry, 12, 4) < 1e-3, who + ": off, the lane plays without it: " + std::to_string(apart(sw, dry, 12, 4)));
-        const size_t in = sw.L.size();
-        send(sw, lane, 127);
-        all(8);
-        clean(in, "in");
-        ok(apart(sw, wet, 20, 4) < 0.01, who + ": on, as it was: " + std::to_string(apart(sw, wet, 20, 4)));
-    }
 }
 
 // The effect must hear the lane in the middle, and what comes out is panned, echoes and all.
