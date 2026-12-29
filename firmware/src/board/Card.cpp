@@ -14,6 +14,7 @@
 #include "app/PresetFile.h"
 #include "app/ProjectFile.h"
 #include "app/Toasts.h"
+#include "app/Workroom.h"
 #include "fatfs.h"
 #include "gfx/Canvas.h"
 #include "main.h"
@@ -309,7 +310,7 @@ void ioWav(uint32_t t0, uint32_t frames, bool whole) {   // one pass
 }
 storage::CardCheck gCheck;
 CardSectors gCheckDisk;
-uint8_t* gCheckMap = nullptr;   // taken at start-up: later there may be no room
+uint8_t* gCheckMap = nullptr;   // app/Workroom.h
 uint32_t* gCheckFolders = nullptr;
 uint32_t gCheckMs = 0;
 void checkBegins() {
@@ -1802,7 +1803,8 @@ void listPhrases() {
 
 void Card::allocateOnce() {
     if (gCheckMap) return;
-    gCheckMap = new uint8_t[kClusterMapBytes];
+    static_assert(kClusterMapBytes <= app::kWorkroom);
+    gCheckMap = app::workroom();
     gCheckFolders = new uint32_t[storage::kCardCheckFolders];
     gPhraseRead = new PhraseRead;
     gKeepBytes = new uint8_t[kKeepBytes];

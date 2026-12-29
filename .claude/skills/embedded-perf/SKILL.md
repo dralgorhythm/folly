@@ -15,9 +15,9 @@ How to measure, and how far to trust a number: `docs/PERFORMANCE.md`. The chip, 
 |---|---|---|
 | ITCM | 64 KB | *Code* that misses the 32 KB I-cache in a full mix (note starts, mode changes), picked by `tools/board_cost.py --itcm`. A hot loop gains nothing here. Pick again after an engine lands or leaves |
 | DTCM | 128 KB, no wait, no cache | Hot small *data*: the voices, the lanes' patches (`EngineLanes`), their effects' state (`LaneRack`), **the 16 KB stack**, the LCD strip. A class puts its first object here with `memory/FirstFast.h`. **DMA1/2 and SDMMC2 can't reach it** |
-| AXI SRAM (RAM_D1) | 320 KB, cached | `.data`, `.bss`, the I2S block (not cached), the note queue, PLATE's short lines, `frameArena`; the sound's tables and part of its code (`d1_code.ld`) |
+| AXI SRAM (RAM_D1) | 320 KB, cached | `.data`, `.bss`, the I2S block (not cached), the note queue, PLATE's short lines; the sound's tables and part of its code (`d1_code.ld`) |
 | SRAM1/2 (D2), SRAM4 (D3) | 32 KB, 16 KB | The sound's code (`d2_code.ld`, `d3_code.ld`). D3's first 2 KB are not cached, for I2C transfers. With `DBOY_DEBUG_HOOK` the mailbox has D2 and that code runs from flash |
-| SDRAM | 16 MB, cached | What the pages remember (`.sdram_bss`, the main loop's alone), the heap, the effects' lines, the samples; at its end the texts, tables and code only the main loop uses (`memory/Packed.h`) |
+| SDRAM | 16 MB, cached | What the pages remember (`.sdram_bss`, the main loop's alone), the heap (the picture's list first), the effects' lines, the samples; at its end the texts, tables and code only the main loop uses (`memory/Packed.h`) |
 | Flash | 896 KB, cached, 3 wait states | Everything else an interrupt runs or reads, and the packed form of what start-up unpacks |
 
 - **What an interrupt runs or reads never lies in SDRAM's packed part**, and nothing uses unpacked code or tables before `memory::unpack()`: `tools/pack_image.py` checks.
