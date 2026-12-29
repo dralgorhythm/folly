@@ -151,7 +151,7 @@ KITE SEASON, the dearest, is the one to read.
 
 `live gov`: KITE SEASON, LEMON SODA, RUSH HOUR and the
 full mix with two LIVE lanes, a hit on top of each, SHORTWAVE on one and PAWNSHOP hearing it. No cable: in a card's build LIVE hears the song's first
-lane, with the line input's converter on. `songs` and `live pages` are K23's, for `docs/board_checks/picture-list-in-sdram.md` and to hold `live gov`
+lane, with the line input's converter on. `songs` and `live pages` are K23's, to hold `live gov`
 against. Pass: nothing late in any part. Note `load_max` and `degrade` beside `tools/board_cost.py --live --control --ahead`.
 
 **The limits table.** The next card starts from it, and changes only the rows it has a reason for. A `view` line says its own load, as a `part`
@@ -160,7 +160,7 @@ line does; `pictures_cut` counts the pictures that ended with a rest to come, so
 
 | Where | Pass |
 |---|---|
-| every run | none skipped, no crash; `late_blocks` 0 in the block and on each `part` and `view` line; `late_allocs` 0; `sdram_free_kb` 31 |
+| every run | none skipped, no crash; `late_blocks` 0 in the block and on each `part` and `view` line; `late_allocs` 0; `sdram_free_kb` 14 (31 before LIVE and SPREAD took their room at the start) |
 | every part | `behind_us_max` under 1,451: what it borrowed was paid back, so an `overruns` alone is not heard. `busy_us_max` at most 6,000. `seq_worst`'s `step` at most 125,000 cycles |
 | songs, demo full | `load_max` 80% or less, `governor=0`. Over it on K23 and not late: KITE SEASON, LEMON SODA (80.6). Average no higher than on K17 (its row in the log; on K23 SUNDAY RADIO is 0.7 points over) |
 | `songs`, `twelve effects gov` and `views` beside K23's | no average more than 0.5 points up, no peak more than 2, no page's picture more than 0.3 ms longer |
@@ -278,4 +278,4 @@ percent of a block.
 | 2026-12-29 | main 07786a806 with `DBOY_LIVE` | The card for K25, not played: LIVE's load, and what #2446, #2453 and #2456 moved | **Fail: CARD DOES NOT ANSWER.** ST's cut clock driver (#2453) answered 0 for the card's clock, and the card driver gives up on that (#2477). It started and drew its picture; no run was played, so LIVE, `unpacked` and the samples' room are still to be measured. The emulated start has no card and could not see it |
 | 2026-12-29 | The stock bootloader | An install switched off after 10 to 15 s, in a dark screen | The next start stayed dark for minutes and the file was still in the root. With the power fully off, the card pushed in again and a new start it installed. Whether the cut or the card's seat was the cause is not known |
 | 2026-12-29 | K25, 097581111 | LIVE's load: two LIVE lanes with a hit on top, SHORTWAVE on one, PAWNSHOP hearing it; no cable, LIVE hears the song's first lane | **0 late in all 29 parts and views, no crash, the governor never in.** With LIVE, and the same song without: KITE SEASON 52.8 / 86.7 (45.0 / 85.8), LEMON SODA 53.3 / 91.0 (42.0 / 81.1), RUSH HOUR 44.9 / 86.4 (32.1 / 74.4), the full mix 42.8 / 87.9 (31.9 / 99.4, its fourth block) |
-| 2026-12-29 | K25, 097581111 | The card again (#2477); the start; songs and pages (#2446) | **The card is read at each of three starts,** `card_restarts` 0. `unpacked` 498 ms, two under the limit; `sdram_free_kb` 14; 5,548 B of stack free. Pages within 4% of K23: SCOPE 19.4 ms, MIX 20.6, COLOUR 24.0 at most, on average. Songs within 0.6 points of 1.0.1's K24 on average, so the gain the model promised does not show: SUNDAY RADIO 38.2 / 63.7, TWO WEATHERS 28.5 / 61.0, NIGHT MAP 24.9 / 48.9, FAULT LINE 23.8 / 53.6. It ran over 1.0.1's kits, so RUSH HOUR and SUNDAY RADIO had no SHORTWAVE. A landing holds a pass for up to 638 ms (645 on K24) |
+| 2026-12-29 | K25, 097581111 | The card again (#2477); the start; songs and pages (#2446) | **The card is read at each of three starts,** `card_restarts` 0. `unpacked` 498 ms, two under the limit; `sdram_free_kb` 14; 5,548 B of stack free. Pages within 4% of K23: SCOPE 19.4 ms, MIX 20.6, COLOUR 24.0 at most, on average. Songs within 0.6 points of 1.0.1's K24 on average, so the gain the model promised does not show; the files stay in RAM_D1 for the flash it saves: SUNDAY RADIO 38.2 / 63.7, TWO WEATHERS 28.5 / 61.0, NIGHT MAP 24.9 / 48.9, FAULT LINE 23.8 / 53.6. It ran over 1.0.1's kits, so RUSH HOUR and SUNDAY RADIO had no SHORTWAVE. A landing holds a pass for up to 638 ms (645 on K24) |
