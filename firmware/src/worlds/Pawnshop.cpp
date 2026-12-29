@@ -7,9 +7,12 @@
 // middle's by three quarters); after a bar you played in it halves. A thing that owes n strikes n times a bar, spread
 // from its own place as kSpread says. A shelf has one voice: on a step that several want, the one at home speaks, else
 // they take turns.
-// TERM quiet bars, and all is called in: one stroke, a bar's silence, and every debt is 1 again.
-// Rank: at home 0 (low) or 1, a repeat an even number of 16ths on 1, so that GROUND hears a debt grow; an odd one 2,
-// and 3 of a thing that owes more than six.
+// A lane without names (steps, a Phrase, a World's, keys) sells hits. Their shelf is their height among those heard; a
+// lane of one height, a drum's, fills the shelves in turn. Such a lane may never rest, so its bars all count as quiet,
+// the shop plays over it and the last bar of a term is the one called in, counted from the song's start; it buys only
+// in the first quarter of a term or for an empty shelf, else nothing would grow old enough to owe. TERM quiet bars, and
+// all is called in: one stroke, a bar's silence, and every debt is 1 again. Rank: at home 0 (low) or 1, a repeat an
+// even number of 16ths on 1, so that GROUND hears a debt grow; an odd one 2, and 3 of a thing that owes more than six.
 #include "worlds/Pawnshop.h"
 
 #include <string.h>
@@ -30,6 +33,8 @@ constexpr int kDecide = 12;   // the step it buys on
 constexpr uint8_t kQuiet = 255;
 constexpr int kPolite = 2;   // steps it leaves you
 constexpr uint16_t kOne = 256;
+constexpr int kBuysFor = 4;   // of a term, the part in which it buys hits: 1 / this
+constexpr int kLearns = 16;   // bars, where no term ends
 constexpr uint8_t kPercent[] = {0, 15, 20, 26, 33, 41, 60, 100};   // 26 doubles a debt in three bars, 41 in two
 constexpr uint8_t kTerms[] = {2, 4, 8, 16, 0};
 constexpr uint8_t kShare[kRows] = {115, 192, 255};   // of RATE, in 256ths
@@ -51,20 +56,36 @@ bool from(const State& s, int row, int step) {
     return false;
 }
 
+bool empty(const State& s, int row) {
+    for (const Thing& t : s.on[row])
+        if (t.name) return false;
+    return !s.bought[row].name;
+}
+int shelfOf(State& s, int height, int step) {
+    if (height < s.low) s.low = (uint8_t)height;
+    if (height > s.high) s.high = (uint8_t)height;
+    const int turn = s.turn++;
+    const int row = s.low == s.high ? turn % kRows : (height - s.low) * kRows / (s.high - s.low + 1);
+    if (from(s, row, step))   // no shelf stays empty for want of hits of its height
+        for (int r = 0; r < kRows; ++r)
+            if (empty(s, r)) return r;
+    return row;
+}
 void hear(State& s, const WorldIn& in) {
     for (int i = 0; i < in.nHeard; ++i) {
         const WorldHit& h = in.heard[i];
-        if (!h.vel || !h.value) continue;
+        if (!h.vel || (s.named && !h.value)) continue;
+        const uint8_t name = h.value ? h.value : 1;
         s.since = 0;
-        s.played = 1;
+        s.played = s.named;
         const Tick at = in.tick - (in.ago ? in.ago[i] : 0) + kStep / 2;
         const int step = (int)(at / kStep % kBarSteps);
-        const int row = h.channel < kRows ? h.channel : kRows - 1;
+        const int row = !s.named ? shelfOf(s, name, step) : h.channel < kRows ? h.channel : kRows - 1;
         s.yours[row] = (uint16_t)(s.yours[row] | 1 << step);
         Thing& e = s.eye[row];
         const bool fresh = !from(s, row, step);
         if (e.name && (fresh != !from(s, row, e.step()) ? !fresh : h.vel * 5 < e.vel * 4)) continue;
-        e = Thing{h.value, (uint8_t)(h.vel & 127), (uint8_t)(step >> 3), (uint8_t)(step & 7), 0};
+        e = Thing{name, (uint8_t)(h.vel & 127), (uint8_t)(step >> 3), (uint8_t)(step & 7), 0};
     }
 }
 void forget(State& s, uint8_t oldest) {
@@ -75,11 +96,15 @@ void forget(State& s, uint8_t oldest) {
         if (!alive(s.bought[r].name, oldest)) s.bought[r].name = 0;
     }
 }
-void buy(State& s, int most) {
+// an empty shelf comes first, and `all` false: is all it buys for
+void buy(State& s, int most, bool all) {
     for (; most > 0; --most) {
-        int best = -1;
-        for (int r = 0; r < kRows; ++r)
-            if (s.eye[r].name && (best < 0 || s.eye[r].vel > s.eye[best].vel)) best = r;
+        int best = -1, had = 0;
+        for (int k = 0; k < kRows; ++k) {
+            const int r = s.named ? k : (k + s.turn) % kRows;   // of equals, another shelf's each bar
+            const int want = s.eye[r].vel + (!s.named && empty(s, r) ? 128 : 0);
+            if (s.eye[r].name && want > had && (all || want > 127)) best = r, had = want;
+        }
         if (best < 0) return;
         s.bought[best] = s.eye[best];
         s.bought[best].kind = s.kinds[best]++ & 31;
@@ -110,6 +135,12 @@ void newBar(State& s, const WorldIn& in) {
     if (fresh || !anything(s)) s.age = 0;
     else if (!s.played) s.age = older(s.age);
     s.called = term && !s.played && s.age >= term;
+    if (!s.named && term) {   // in step with the song, so that the silence is the end of its phrase
+        s.age = (uint8_t)(in.tick / kTicksPerBar % (Tick)term);
+        s.called = s.age == term - 1 && anything(s);
+    }
+    // HEARS may have turned: low and high are learnt again
+    if (s.called || (!term && in.tick / kTicksPerBar % kLearns == 0)) s.low = kQuiet, s.high = 0;
     for (int r = 0; r < kRows; ++r)
         for (uint16_t& d : s.owes[r]) {
             uint32_t n = fresh ? kOne : s.played ? d / 2 : d + (d * (uint32_t)(rate * kShare[r]) + 12800) / 25600;
@@ -156,7 +187,7 @@ void step(State& s, const WorldIn& in, WorldOut& out) {
             if (!home || !q) one = i, home = home || !q || s.called;
         }
         if (one < 0) continue;
-        if (s.since < kPolite && !(r == 0 && p % (kBarSteps / 2) == 0)) continue;   // your turn
+        if (s.named && s.since < kPolite && !(r == 0 && p % (kBarSteps / 2) == 0)) continue;   // your turn
         // MISCHIEF: another thing of the shelf speaks in its place
         if ((core::rnd(in.seed, (uint8_t)r, in.tick, kPurposeSwap) & 127) < in.mischief && !s.called) {
             int other = one;
@@ -179,20 +210,27 @@ void reset(void* p, uint32_t, const uint8_t*) {
         for (uint16_t& d : r) d = kOne;
     s.since = kQuiet;
     memset(s.rung, kQuiet, sizeof s.rung);
+    s.low = kQuiet;
 }
 
 void tick(void* st, const WorldIn& in, WorldOut& out) {
     State& s = *static_cast<State*>(st);
     const bool line = in.tick % kStep == 0;
+    if (s.named != (in.oldest != 0)) {   // another kind of lane: a name is no height
+        reset(st, 0, nullptr);
+        s.named = in.oldest != 0;
+    }
     if (line) {
         s.since = older(s.since);
         for (uint8_t& r : s.rung) r = older(r);
     }
-    forget(s, in.oldest);
+    if (s.named) forget(s, in.oldest);
     if (in.tick % kTicksPerBar == 0) newBar(s, in);
     if (in.nHeard && in.heard) hear(s, in);
     if (line) {
-        if (in.tick / kStep % kBarSteps == kDecide) buy(s, stopAt(kBuys, in.knobs[kBuys]));
+        const int term = kTerms[stopAt(kTerm, in.knobs[kTerm])];
+        if (in.tick / kStep % kBarSteps == kDecide)
+            buy(s, stopAt(kBuys, in.knobs[kBuys]), s.named || !term || s.age * kBuysFor < term);
         step(s, in, out);
     }
     // OWED: the highest shelf's dearest; CALLED: how much of the term is gone; YOU: rises as you play
