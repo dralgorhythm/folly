@@ -19,7 +19,10 @@ class Hearing {
         marks.init((float)rate);
     }
     // Main loop. The host wants LineIn for as long as the source is Line (LineIn::Strip)
-    void listen(Source s, Channel c) { channel_ = c, source_ = s; }
+    void listen(Source s, Channel c) {
+        strip.gate(s == Line);
+        channel_ = c, source_ = s;
+    }
     bool on() const { return source_ != Nothing; }
 
     // Audio interrupt, while on(), after the line input had the block. `late`: samples from a bar line to its sound
