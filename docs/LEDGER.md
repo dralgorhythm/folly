@@ -25,7 +25,7 @@ at once (4.3 MB: the one that plays, the next slot's, the waiting song's).
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
 | FLASH | 20480 | 8192 | Keeps a card build linking: `DBOY_BOARD_SESSION` with `DBOY_SEQ_CYCLES` needs 13.6 KB more than a player's build (counted 2026-12-26), and the rest is for a card's new runs (`tools/staged_build.sh` fails under 1 KB). Within 10 KB of the floor, a PR that adds flash trims the same, unless the integrator signs off. |
-| RAM_D1 | 8192 | 30720 | Above the floor lies code of the sound's (`platform/d1_code.ld`), which flash then holds packed, at about half. When something needs the room more, take a file out of that list; RAM_D3's row says what that costs the samples. `app::Sequencer` (29 KB) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM. So are the tables that name each knob, engine, effect and World (`.tables`, 12 KB), which flash holds packed. What pages remember between pictures (27 KB) lies in SDRAM instead (`.sdram_bss`): at most 0.1 ms a picture (modelled, 47 pages) |
+| RAM_D1 | 8192 | 30720 | Above the floor lies code of the sound's (`platform/d1_code.ld`), which flash then holds packed, at about half. When something needs the room more, take a file out of that list; RAM_D3's row says what that costs the samples. `app::Sequencer` (29 KB) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM. So are the tables that name each knob, engine, effect and World (`.tables`, 12 KB), which flash holds packed. What pages remember between pictures (27 KB) lies in SDRAM instead (`.sdram_bss`): at most 0.1 ms a picture (modelled, 47 pages). So does the picture's list (48 KB, `main.cpp`): 0.16 ms (modelled, 65 pages) |
 | DTCMRAM | 8192 | 4096 | `audio::EngineLanes` (21 KB, the patches every sounding voice reads), `fx::lane::LaneRack` (11.6 KB, what the lanes' effects remember) and the 16 KB stack |
 | RAM_D2 | - | - | PRISM's and FM's code (`platform/d2_code.ld`): what they grow by must fit in what is left. In a build with `DBOY_DEBUG_HOOK` the debug mailbox (19.3 KB) instead |
 | RAM_D3 | - | - | its first 2 KB are not cached, for transfers. The rest: the code of COLOUR, TAPE and three Worlds (13.8 of 14 KB, `platform/d3_code.ld`). What is copied on stands 0.7 KB over a step of 16 KB, so taking more than that out of ITCM and RAM_D1 to D3 costs the samples 16 KB, and `tools/sample_room.py` fails |
@@ -282,7 +282,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.replay | 149318 | a card makes every lane repeat its last bar |
 | stress.knobs | 174440 | the stress scene, the song gliding 16 knobs |
 | stress.pedal | 236011 | MORPH sweeping 32 knobs, with no load control |
-| hold.longest | 14094 | the longest the panel holds the sound off |
+| hold.longest | 14625 | the longest the panel holds the sound off |
 | hold.pedal | 12760 | the same for MORPH's pedal |
 | pass.pedal | 85880 | one pass of the main loop while that pedal moves |
 | pass.list | 662618 | working out one picture of PRISM's filter page |

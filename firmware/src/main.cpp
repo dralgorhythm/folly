@@ -111,7 +111,6 @@ uint32_t gLcdPassUs = 4000;
 // A longer picture goes as several of at most about this long (Lcd::pictureUs). Longer than the 33 ms between two, as
 // strips of two pictures make a moving wave look torn.
 constexpr uint32_t kPictureUs = 42000;
-alignas(8) static uint8_t frameArena[gfx::kFrameArenaBytes];   // one frame's display list
 
 // The moon's phase comes from what RAM_D3 powered up with: never cleared, and stepped so a reset shows another moon.
 constexpr int kBootNoiseWords = 4;
@@ -351,7 +350,7 @@ int main() {
         },
     };
     lcd.init(kMeanwhile, sizeof kMeanwhile / sizeof kMeanwhile[0]);
-    static gfx::Canvas frame(frameArena, sizeof(frameArena));
+    static gfx::Canvas frame(new uint8_t[gfx::kFrameArenaBytes], gfx::kFrameArenaBytes);
     canvas = &frame;
     lcd.pictureUs = kPictureUs;
     splashBegin();
