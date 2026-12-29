@@ -8,6 +8,7 @@
 
 #include "app/MidiMap.h"
 #include "app/Sequencer.h"
+#include "app/Workroom.h"
 
 namespace app {
 
@@ -54,7 +55,8 @@ struct Event {
     uint32_t tick;
     uint8_t lane, status, note, vel;
 };
-constexpr int kEvents = 2 * kMidiMostNotes;   // 384 KB, taken once
+constexpr int kEvents = 2 * kMidiMostNotes;
+static_assert(sizeof(Event) * kEvents <= kWorkroom);
 Event* gEvents = nullptr;
 void* gSequencer = nullptr;
 void* gTransport = nullptr;
@@ -212,7 +214,7 @@ bool midiTooManyNotes() { return gTooMany; }
 
 void midiExportInit() {
     if (gEvents) return;
-    gEvents = new Event[kEvents];
+    gEvents = reinterpret_cast<Event*>(workroom());
     gMap = new TempoMap;
     gSequencer = ::operator new(sizeof(Sequencer));
     gTransport = ::operator new(sizeof(Transport));

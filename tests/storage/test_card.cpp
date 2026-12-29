@@ -39,6 +39,7 @@
 #include "main.h"
 #include "memory/SdramHeap.h"
 #include "app/Toasts.h"
+#include "app/Workroom.h"
 #include "gfx/Cast.h"
 
 using namespace app;
@@ -4155,6 +4156,17 @@ static void testCheckInPieces() {
         CHECK(board::card.slotHas(0, *pj, *lib));
         while (piece()) {}
         CHECK(board::card.writeProblem() == nullptr);
+    }
+
+    // The MIDI export writes over the check's memory (app/Workroom.h): its file, opened before, has ended the check.
+    for (int at = 1; at < pieces; at += 7) {
+        sd::restore(base);
+        CHECK(boot());
+        for (int i = 0; i < at; ++i) piece();
+        CHECK(board::card.exportOpen("Export/ROOM", "Song.mid") && !piece());
+        memset(app::workroom(), 0x5A, app::kWorkroom);
+        CHECK(board::card.exportWrite("MThd", 4) && board::card.exportClose(true) && !piece());
+        CHECK(board::card.writeProblem() == nullptr && problems(true) == 0);
     }
 
     sd::restore(base);
