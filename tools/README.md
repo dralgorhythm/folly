@@ -26,4 +26,4 @@ The first lines of every other tool say what it does and how to call it. By name
 | `staged_build.sh`, `boot_check.py` | what waits behind an option that is off; the image started in an emulated core |
 | `prs.py` | one preset file: show, check, make |
 | `long_play.sh` | random play under the sanitizers |
-| `make_*`, `pack_image.py`, `squeeze.cpp`, `release_check.py`, `nemesis_share.py`, `zip_same.sh` | a release: `docs/RELEASE.md` |
+| `make_*`, `pack_image.py`, `squeeze.cpp`, `release_check.py`, `release_notes.py`, `nemesis_share.py`, `zip_same.sh` | a release: `docs/RELEASE.md` |

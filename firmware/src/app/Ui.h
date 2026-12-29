@@ -395,8 +395,11 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool sounding() const;
     bool playsByHand() const;
     void refreshLoops();   // AUTO loops: one search a call, once the knobs have stopped
-    void refreshSlices() override;   // one cut a call
-    bool cutSlices(int lane, int smp, bool asked);
+    void refreshSlices() override { cutNext(0); }   // every cut that waits, now
+    void cutNext(uint32_t atMost);   // one piece of one cut (detectSlices' atMost)
+    void cutSlices(int lane, int smp, bool asked, uint32_t atMost);
+    static constexpr uint32_t kHearFrames = 44100;   // a pass: some 8 ms
+    bool cutting_ = false;   // a search goes on in the next pass
     int browseCount() const { return browseMode_.count(); }
     void browseEmpty(Text& why, Text& todo) const { browseMode_.emptyLine(why, todo); }
     int browseItem(int i) const { return browseMode_.item(i); }
@@ -935,8 +938,9 @@ class Ui : public Panel, public ViewSource, private SongHost {
     static constexpr uint32_t kOldMs = 30000, kOldGoesOnMs = 10000;
     uint32_t oldAt_ = 0;
     bool oldGoesOn_ = false;
-    void markSaved() {
-        undo_.beside.mark = projectMark(clean());
+    void markSaved() { markSaved(clean()); }
+    void markSaved(const Project& song) {
+        undo_.beside.mark = projectMark(song);
         saveMarked_ = true;
         unsaved_ = unsavedDue_ = false;
     }

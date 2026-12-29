@@ -4021,10 +4021,10 @@ void Ui::tick() {
             if ((int32_t)(busyUntil_[i] - now) > 0) busy |= 1u << i;
         }
         refreshIdle(pj_, busy);
-        refreshSlices();
+        cutNext(kHearFrames);
         refreshLoops();
         if (!undo_.away() && !taking()) sampleRests();   // under TEMP and in a take the sample goes home
-    }
+    } else if (cutting_) cutNext(kHearFrames);
 }
 
 // Only for the project's own knobs. What the song, a take or a pedal moves plays on the points it has: a search takes
@@ -4082,7 +4082,8 @@ void Ui::refreshLoops() {
     }
 }
 
-void Ui::refreshSlices() {
+void Ui::cutNext(uint32_t atMost) {
+    cutting_ = false;
     const bool due = sliceCutFor_ >= 0 && (int32_t)(clock_.nowMs() - sliceCutAt_) >= 120;
     bool waiting = false;
     for (int l = 0; l < kLanes; ++l) {
@@ -4097,43 +4098,50 @@ void Ui::refreshSlices() {
             waiting = waiting || asked;
             continue;
         }
-        cutSlices(l, smp, asked);
-        return;
+        cutSlices(l, smp, asked, atMost);
+        if (atMost) return;
     }
+    stopSearch();
     if (due && !waiting) sliceCutFor_ = -1;
 }
 
-bool Ui::cutSlices(int l, int smp, bool asked) {
+void Ui::cutSlices(int l, int smp, bool asked, uint32_t atMost) {
     const SampleItem& it = lib_.items[smp];
     const int16_t* slc = audio::sounds::pagesOf(pj_.sounds[l])[lanePageIndex(PG_SLC)];
     static SliceMap fresh;   // too big for the stack; and audio is held only for the copy
     fresh.sample = (int16_t)smp;
-    if (sliceCutFor_ == smp) sliceCutFor_ = -1;
-    SliceMap* to = sliceMapFor(pj_, smp);
+    SliceMap* const to = sliceMapFor(pj_, smp);
     if (!to) {
+        if (sliceCutFor_ == smp) sliceCutFor_ = -1;
         say(Toast::MostSamplesCut, kSliceMaps);
-        return false;
+        return;
     }
-    const bool clean = !asked && !edited();   // a cut the device makes by itself is not the player's edit
+    const int n = detectSlices(it.data, it.length, it.rate, slc[SLC_SENS],
+                               kSliceGrid[clampi(slc[SLC_GRID], 0, kSliceGridChoices - 1)], fresh, atMost);
+    cutting_ = !n;
+    if (cutting_) return;
+    if (sliceCutFor_ == smp) sliceCutFor_ = -1;
+    // a cut the device makes by itself is not the player's edit
+    const Project* const song = asked ? nullptr : &clean();
+    const bool saved = song && !(saveMarked_ && projectMark(*song) != undo_.beside.mark);
     // taken: REC has just put it there, and says so itself
     const bool had = to->sample == smp, taken = had && !to->count;
     const bool over = !had && to->sample >= 0;
     const int swing = had ? to->s[0].flags >> kSliceSwing : 0;
-    const int n = detectSlices(it.data, it.length, it.rate, slc[SLC_SENS],
-                               kSliceGrid[clampi(slc[SLC_GRID], 0, kSliceGridChoices - 1)], fresh);
     fresh.s[0].flags = (uint8_t)(fresh.s[0].flags | swing << kSliceSwing);
     undo_.follows();   // UNDO of the knob, or of the sample that came in, takes it back
     {
         const AudioHold hold(engine_);
         *to = fresh;
     }
-    if (clean) markSaved();
+    if (saved) {   // a second copy of the song would double what this pass takes
+        if (song != &pj_) card_.draft().slices[to - pj_.slices] = fresh;
+        markSaved(*song);
+    }
     if (!asked) undo_.workedOut(*to, over);
     soundMode_.resetSel();
-    if (taken || l != curLaneIndex()) return true;
+    if (taken || l != curLaneIndex()) return;
     say(Toast::Slices, n, kSliceBeats[clampi(slc[SLC_BEATS], 0, kSliceBeatChoices - 1)]);
-
-    return true;
 }
 
 }   // namespace app

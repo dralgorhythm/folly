@@ -43,7 +43,7 @@ jobs:
         run: python3 tools/ci_changes.py ${{ github.event_name }} | tee -a "$GITHUB_OUTPUT"
       - name: What docs point at, and what waits for the board
         if: steps.map.outputs.parts == '[]'
-        run: python3 tools/doc_refs.py && python3 tools/board_checks.py
+        run: python3 tools/doc_refs.py && python3 tools/board_checks.py && python3 tools/release_notes.py --check
 
   quick:
     name: check_all ${{ matrix.part }}
