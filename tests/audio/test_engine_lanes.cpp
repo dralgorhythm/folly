@@ -243,6 +243,12 @@ int main() {
         const float fade = run(h, 0, 64);
         CHECK(h.sounding(0) == 0 && fade > 0.0f && fade <= rang);
         CHECK(run(h, 0, 4096) < 0.01f * rang);
+        h.start(0, hit(0));
+        run(h, 0, 512);
+        h.endAll(0);
+        h.bind(0, core::kNoUnit, nullptr, nullptr, 1, 1);   // the engine goes while a fade plays
+        run(h, 0, (int)kSr);
+        CHECK(!h.busy(0));
     }
 
     {
