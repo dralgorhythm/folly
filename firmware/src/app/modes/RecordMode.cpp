@@ -30,13 +30,13 @@ bool RecordMode::describe(const Bind& bd, int, Cell& c) const {
     switch (bd.id) {
         case RecSource:
             c.label.add("HEARS");
-            if (rs.source == REC_LANE) c.value.add("LANE ").num(p_.project().hears);
-            else c.value.add(rs.source ? "FOLLY" : "LINE IN");
+            if (const int lane = heardLane()) c.value.add("LANE ").num(lane);
+            else c.value.add(rs.source == REC_FOLLY ? "FOLLY" : "LINE IN");
             return true;
         case RecMakes:
             c.label.add("MAKES");
             c.value.add(rs.three ? "3 LANES" : "ONE LANE");
-            c.idle = !rs.need && !p_.recSession().status().bars;
+            c.idle = p_.recSession().status().state == REC_IDLE ? !rs.need : !barsNow();
             c.dis = barsNow() > Spread::kBarsMost;
             if (c.dis) c.why = Toast::NoRoomForBars;
             return true;
@@ -127,6 +127,8 @@ bool RecordMode::key(Key k) {
         default: return false;
     }
 }
+
+int RecordMode::heardLane() const { return p_.recSession().settings().source == REC_LANE ? p_.project().hears : 0; }
 
 // A lane that plays what comes in as it comes in
 static bool letsHear(const Project& pj, const Transport& tp) {
@@ -253,15 +255,16 @@ __attribute__((noinline)) bool RecordMode::takesLane(int li, int n, int bars, Sl
     return true;
 }
 
-// The take's, or what one would have
+// The take's, or what one would have. 0: not in bars
 int RecordMode::barsNow() const {
     const RecordSession& rec = p_.recSession();
     const RecStatus& st = rec.status();   // idle, it still has the last take's bars
-    return st.state != REC_IDLE && st.bars ? st.bars : kRecBars[rec.settings().bars];
+    return st.state != REC_IDLE ? st.bars : kRecBars[rec.settings().bars];
 }
 
 bool RecordMode::lands(int8_t lane[3], bool& taken) const {
-    return barsNow() <= Spread::kBarsMost && lanesFor(lane, taken);
+    const int bars = barsNow();
+    return bars && bars <= Spread::kBarsMost && lanesFor(lane, taken);
 }
 
 bool RecordMode::lanesFor(int8_t lane[3], bool& taken) const {
