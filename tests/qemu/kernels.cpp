@@ -2242,7 +2242,7 @@ const Kernel kKernels[] = {
      }},
     {"engine.live", [] { livePrepare(engines::live::WHEN, engines::live::BEAT); }, [] { lane.block(); }},
     {"engine.live.tuned", [] { livePrepare(engines::live::TUNE, 70); }, [] { lane.block(); }},
-    // held: the search for where the next head fits, each 1,024 samples
+    // held: with the search for where the next head fits, shared over the blocks before its turn
     {"engine.live.turn", [] { livePrepare(engines::live::TUNE, 70); }, [] { lane.block(), lane.blocks = 1; }, kRuns,
      true},
     {"engine.live.hit", [] { livePrepare(engines::live::WHEN, engines::live::HIT1); }, [] { lane.block(); }},
