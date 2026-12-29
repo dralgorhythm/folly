@@ -191,12 +191,14 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
                                f.turnWay,
                                f.moves,
                                views::backdropOf(so.engine + kCast),
-                               swapOf(f, pages[enginePageOf(page)], so.engine)};
+                               swapOf(f, pages[enginePageOf(page)], so.engine),
+                               f.heard.bench ? &f.heard : nullptr};
             if (const SceneDraw scene = sceneOf(so.engine, pages[enginePageOf(page)])) {
                 if (pos < 0) ui.heardNow(v, nd);
                 inRange(so.engine, v, nd);
                 for (int i = 0; i < nd; ++i) v[i] = (int16_t)travelSeen(defs[i], v[i]);
                 scene(cv, in, kPartHex[ui.part()]);
+                if (f.heard.bench && !f.heard.bench->heard()) note(cv, "NOTHING COMES IN YET");
                 drawNeeds(cv, waits, kPartHex[ui.part()]);
                 return;
             }

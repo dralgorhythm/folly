@@ -5,6 +5,7 @@
 
 #include "core/Id.h"
 #include "engines/Engine.h"
+#include "gfx/Bench.h"
 #include "gfx/Moves.h"
 #include "gfx/Canvas.h"
 
@@ -29,6 +30,7 @@ struct HitFaceIn {
     Moves moves{};
     const Backdrop* cast = nullptr;   // the scene's figures (gfx/Cast.h), or null
     Swap swap{};   // the list knob that changed the picture last
+    const LiveIn* live = nullptr;
     float loopIn = 0.0f;   // the sampler's: how much of START to END plays once, 0..1
 };
 // False: this engine's page has no picture here.

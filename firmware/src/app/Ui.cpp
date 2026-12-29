@@ -482,6 +482,7 @@ void Ui::frame(UiFrameState& f) const {
     chase(f);
     f.plays = tp_.playing || playsByHand();
     f.banks = status_.waveBanks();
+    if (onBench()) benchNow(f.heard, f.tp);
     const bool song = onSong() && songOn();
     const bool house = stepMode_.house();
     const bool wired = onWires();
@@ -500,6 +501,43 @@ void Ui::frame(UiFrameState& f) const {
         if (home ? !playsByItself(l) : li != ps.sel && li != lane().follow) continue;
         const AudioHold hold(engine_);   // the audio interrupt writes the ring; one lane at a time, so no hold is long
         trackOf(*ring, pj_, pattern(), li, !home, f.track[li]);
+    }
+}
+
+bool Ui::onBench() const {
+    if (ps.mode != Mode::Sound || page() < kFaceEngine) return false;
+    const engines::EngineDesc* const d = engines::find(pj_.sounds[ps.sel].engine);
+    return d && d->flags & engines::kReadsStrip;
+}
+
+void Ui::benchNow(gfx::LiveIn& live, const TransportView& tp) const {
+    constexpr int kBar = cap::kStepsPerBar;
+    const audio::Strip* const strip = status_.strip();
+    const HitRing* const ring = status_.hitRing();
+    const LaneHead& l = pattern().lanes[ps.sel];
+    LaneTrack track;
+    int gate = 0;
+    {
+        const AudioHold hold(engine_);
+        bench_.hear(strip);
+        if (const int n = ring ? ring->count(ps.sel) : 0) gate = ring->at(ps.sel, n - 1).gate;
+        if (ring && playsByItself(l)) trackOf(*ring, pj_, pattern(), ps.sel, false, track);
+    }
+    live.bench = &bench_;
+    live.nowMs = clock_.nowMs();
+    live.hitAtMs = tp_.hitAtMs[ps.sel];
+    live.stepMs = 60000.0f / (float)(tp.bpm ? tp.bpm : 120) / (float)cap::kStepsPerBeat;
+    live.gateMs = (float)gate * live.stepMs * (1.0f / 32.0f);   // HitRing's unit
+    live.active = turnEnc_ >= 0 && live.nowMs - turnAt_ < kTurnLitMs ? turnEnc_ : -1;
+    live.shut = !laneHeard(ps.sel);
+    bench_.look(strip, live.nowMs, live.stepMs, tp.playing, tp.through(kBar) * (float)kBar);
+    const int len = l.len ? l.len : 1, bar = tp.shownStep < 0 ? 0 : tp.shownStep / kBar * kBar;
+    for (int i = 0; i < kBar; ++i) {
+        const int s = (bar + i) % len;
+        const bool on = playsByItself(l)
+            ? s * LaneTrack::kPlaces / len < LaneTrack::kPlaces && track.at[s * LaneTrack::kPlaces / len] != 0
+            : stepOn(stepAt(pattern(), ps.sel, s));
+        live.steps |= (uint16_t)(on << i);
     }
 }
 
@@ -3654,6 +3692,7 @@ bool Ui::movesBetweenSteps() const {
     if (onSong() || m == Mode::Save || onChords()) return true;
     if (m == Mode::ProjectM) return projectMode_.sub() == 0 && rowLoaded(slot());
     if (m == Mode::Browse) return true;
+    if (onBench()) return true;
     if (m != Mode::Sound || (p != Place::Excite && p != Place::Body && p != Place::Colour)) return false;
     return clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs || activeVoices(sel()) > 0 || ran_;
 }
@@ -3982,7 +4021,8 @@ void Ui::tick() {
     } else undo_.noneWait();
     const bool resting = ps.mode == Mode::World && played_ && now - playedAt_ < kRestMs;
     const bool runs = resting || moves_.at(now).running;
-    if ((tp_.playing || byHand || runs || ran_) && movesBetweenSteps()) dirty();   // main.cpp's frame limit paces it
+    if (((tp_.playing || byHand || runs || ran_) && movesBetweenSteps()) || onBench())
+        dirty();   // main.cpp's frame limit paces it
     ran_ = runs;
     // +50: a frame more, for the last of it
     if (stepMode_.house() && now - stepMode_.openedAt() < StepMode::kOpenMs + 50) dirty();

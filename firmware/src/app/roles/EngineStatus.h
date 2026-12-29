@@ -5,6 +5,7 @@
 #include "worlds/WorldHost.h"
 
 namespace audio {
+class Strip;
 class WaveBanks;
 }
 
@@ -19,6 +20,7 @@ class EngineStatus {
     virtual float cpuLoad() { return 0.0f; }   // smoothed, 0..1+
     virtual int degradeLevel() { return 0; }   // the ladder's steps applied now
     virtual const HitRing* hitRing() { return nullptr; }   // for PRINT; read under an AudioHold; null: none
+    virtual const audio::Strip* strip() { return nullptr; }   // what Folly hears; null: nobody listens
     // a copy; call under an AudioHold
     virtual bool worldView(int slot, worlds::SlotView& out) {
         (void)slot;
