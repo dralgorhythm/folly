@@ -46,7 +46,7 @@ constexpr Figure kFernLies{206, 40, 16, 8};   // head level, looking up with the
 constexpr Figure kPostie{6, 70, 11, 15};   // a person: standing, two strides, waving twice
 constexpr Figure kTinySuns{246, 40, 13, 7};   // tail down, up
 // Charlie, in rows of kGeckoRow: its head, far to near; its tongue out (half, all the way); its tail thrown up and back
-constexpr Figure kGecko{6, 88, 50, 31};
+constexpr Figure kGecko{6, 86, 50, 31};
 constexpr int kGeckoRow = 6, kGeckoLooks = 5, kGeckoLick = 5, kGeckoTail = 7, kGeckoTails = 5;
 }   // namespace pets
 

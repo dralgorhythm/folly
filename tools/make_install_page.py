@@ -88,7 +88,7 @@ page = """<!doctype html>
 """ % (put, ZIP, VERSION, SOURCE, "\n".join(out))
 PAGE = "web/www/install.html"
 if "--before-release" in sys.argv:
-    offer = page[page.index("    <p>The firmware, every preset"):page.index("  </section>", page.index('id="source"'))]
+    offer = page[page.index("    <p>The download is a zip file."):page.index("  </section>", page.index('id="source"'))]
     wait = f"""    <p id="wait">Folly {VERSION} is not out yet. These are the steps for when it is. Until then, <a href="online.html">play it in your browser</a>.</p>
     <p>Its <a id="source" href="{REPO}">source code</a> is on GitHub.</p>
 """
