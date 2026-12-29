@@ -144,6 +144,10 @@ void Ui::morphTo(int cc) {
         temp_.pedalPress(pj_);
         say(Toast::Morphing);
     }
+    if (!rest && tp_.temp.gliding) {   // the interrupt ends a GLIDE when it sees the hold: only then are homes home
+        if (morphWant_ < 0) morphWant_ = (int8_t)cc;
+        return;
+    }
     if (rest) {
         hand_.pedalRests(taking());
         temp_.pedalRests(pj_, groundNow(), gone);
