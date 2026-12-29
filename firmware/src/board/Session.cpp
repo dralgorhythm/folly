@@ -18,6 +18,7 @@ struct Table {
     const SessionRun* runs;
     int count;
     const char* then = nullptr;
+    const char* home = nullptr;   // every run's folder, when its songs hold what a release may not know
 };
 #define DBOY_TABLE(id, t, ...) {id, t, (int)(sizeof(t) / sizeof(t[0])), ##__VA_ARGS__}
 // The two cables come first, alone, as they go in and out only with the power off. The rest needs nobody, most
@@ -96,7 +97,7 @@ const SessionRun kK25[] = {
 // K21B must come before K21: a name is matched by its start
 const Table kTables[] = {DBOY_TABLE("K21B", kK21B, "PLAY"), DBOY_TABLE("K21", kK21, "K21B"),
                          DBOY_TABLE("K23", kK23, "PLAY"), DBOY_TABLE("K24", kK24, "PLAY"),
-                         DBOY_TABLE("K25", kK25, "PLAY")};
+                         DBOY_TABLE("K25", kK25, "PLAY", kLiveHome)};
 const Table* gTable = kBoardSessions ? &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1] : nullptr;
 bool gPoweredOn = false, gAwaitPower = false, gAgain = false, gActive = false;
 
@@ -184,7 +185,8 @@ void sessionHome() {
     if (!kBoardSessions || !readRunFile(t, sizeof(t))) return;
     const int at = planRun(t, gTable->runs, gTable->count, false).index;
     if (at >= gTable->count) return;
-    if (gTable->runs[at].parts >= SessionParts::Saves) playIn(kHandsHome);
+    if (gTable->home) playIn(gTable->home);
+    else if (gTable->runs[at].parts >= SessionParts::Saves) playIn(kHandsHome);
 }
 
 const SessionRun* sessionBegin(int& index, int& count, bool& done) {
