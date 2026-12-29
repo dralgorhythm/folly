@@ -338,6 +338,11 @@ struct Rig {
     }
     LaneHead& lane(int i) { return pj->grounds[tp.pat].lanes[i]; }
     StepCore& st(int l, int i) { return stepAt(pj->grounds[tp.pat], l, i); }
+    // until a take's bars are read: a page reads some of them a picture
+    void reads() {
+        app::UiFrameState f;
+        for (int i = 0; i < 24; ++i) ui->frame(f);
+    }
     // A step's note as the position its lane counts (app/Spelling.h): set the lane's ROOT and PITCH before its notes
     int notch(int l, int i) { return stepNotch(*pj, pj->grounds[tp.pat], l, st(l, i)); }
     void setNotch(int l, int i, int n) { setStepNotch(*pj, pj->grounds[tp.pat], l, i, n); }
@@ -692,13 +697,13 @@ inline const ScreenStateList& screenStates() {
         {"mod_held", [](Rig& r) { r.ui->keyDown(Key::Amp); r.sv.now += 50; r.ui->tick(); }},
         {"mute_held", [](Rig& r) { r.ui->keyDown(Key::Mute); r.sv.now += 50; r.ui->tick(); }},
         {"rec_waits", [](Rig& r) { r.key(Key::Rec); r.sv.now += 5000; r.ui->tick(); }},
-        {"rec", [](Rig& r) { r.sv.recOn = true; r.shiftKey(Key::Rec); r.key(Key::Rec); static std::vector<int16_t> take(66150); for (size_t i = 0; i < take.size(); ++i) take[i] = (int16_t)(22000.0 * exp(-(double)(i % 22050) / 4000.0) * sin(i * 0.05)); r.sv.recNow.state = app::REC_TAKING; r.sv.recNow.data = take.data(); r.sv.recNow.frames = 66150; r.sv.recNow.peak = 0.5f; r.sv.now += 100; r.ui->tick(); }},
+        {"rec", [](Rig& r) { r.sv.recOn = true; r.shiftKey(Key::Rec); r.key(Key::Rec); static std::vector<int16_t> take(66150); for (size_t i = 0; i < take.size(); ++i) take[i] = (int16_t)(22000.0 * exp(-(double)(i % 22050) / 4000.0) * sin(i * 0.05)); r.sv.recNow.state = app::REC_TAKING; r.sv.recNow.data = take.data(); r.sv.recNow.frames = 66150; r.sv.recNow.peak = 0.5f; r.sv.now += 100; r.ui->tick(); r.reads(); }},
         {"rec_bars_wait", [](Rig& r) { makeDemo(*r.pj); r.sv.recOn = true; r.play(2 * 375); r.shiftKey(Key::Rec); r.sv.now += 100; r.ui->tick(); r.ui->turn(7, 1); r.key(Key::Rec); r.sv.now += 3000; r.ui->tick(); }},
         {"rec_bars", [](Rig& r) {
             makeDemo(*r.pj); r.sv.recOn = true; r.play(2 * 375); r.shiftKey(Key::Rec); r.ui->turn(0, 20); r.sv.now += 100; r.ui->tick(); r.key(Key::Rec);
             static std::vector<int16_t> take(211680);
             for (size_t i = 0; i < take.size(); ++i) take[i] = (int16_t)((i / 26460 % 4 == 2 ? 24000.0 : 14000.0) * exp(-(double)(i % 26460) / 5000.0) * sin((double)i * 0.05));
-            r.sv.recNow.state = app::REC_DONE; r.sv.recNow.data = take.data(); r.sv.recNow.frames = 211680; r.sv.recNow.playing = 130000; r.sv.recNow.peak = 0.5f; r.sv.now += 3000; r.ui->tick(); }},
+            r.sv.recNow.state = app::REC_DONE; r.sv.recNow.data = take.data(); r.sv.recNow.frames = 211680; r.sv.recNow.playing = 130000; r.sv.recNow.peak = 0.5f; r.sv.now += 3000; r.ui->tick(); r.reads(); }},
         {"mix_hold", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); for (int l : {0, 2, 6}) r.ui->layerDown(l); for (int i = 0; i < 10; ++i) r.ui->turn(7, -2); }},
         {"mix_demo", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); }},   // no lane a world plays reads "silent"
         {"mix_names", [](Rig& r) {   // the longest words: each must stay in its own lane's column

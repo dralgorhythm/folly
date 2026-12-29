@@ -28,7 +28,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 SRC, WWW = f"{ROOT}/web/manual", f"{ROOT}/web/www"
 SHOTS = "manual/screens"   # under web/www, one PNG per render_screens state
 NUMBERS = "no one two three four five six seven eight nine ten eleven twelve".split()
-MOST_WORDS = 28675   # on the page and in the PDF, tables and all: what keeps the manual short enough to read
+MOST_WORDS = 29400   # on the page and in the PDF, tables and all: what keeps the manual short enough to read
 NAMELESS = ("LANE UP", "LANE DOWN", "FACE BACK", "FACE ON")   # + - and the arrows do what the page says, so only the cap is shown
 POSITION = {"LEFT": "left", "TOP": "top", "MIDDLE": "middle", "RIGHT": "right"}
 esc = html.escape
@@ -296,6 +296,16 @@ class Manual:
         rows = [[self.inline(c.strip().replace("*", "")) for c in line.strip().strip("|").split("|")] for line in re.search(r"(?:^\|.*\n)+", read(path), re.M).group(0).splitlines()]
         return self.table(rows[0], rows[2:])
 
+    def names(self):
+        """The words other machines use, beside Folly's: a table, and what the page's search knows them by."""
+        rows = []
+        for (section, name), line in self.words.lines.items():
+            if section == "names":
+                self.words.used.add((section, name))
+                ref, words = line.split("|", 1)
+                rows.append(f'<tr id="word-{re.sub("[^a-z0-9]+", "-", name.lower())}"><td class="nm">{esc(name)}</td><td>{esc(words)}</td><td>{self.inline(ref)}</td></tr>')
+        return '<table class="ref"><thead><tr><th>Elsewhere</th><th>In Folly</th><th>Where</th></tr></thead><tbody>' + "".join(rows) + "</tbody></table>"
+
     def install(self, heading):
         """A section of docs/INSTALL.txt, the text that ships in the package."""
         text = read("docs/INSTALL.txt").replace("@VERSION@", VERSION).replace("@FILE@", VERSION.replace(".", "_"))
@@ -396,7 +406,7 @@ class Manual:
         make = {"key": self.key, "knob": self.knob, "n": lambda a: str(self.number(a)), "word": lambda a: NUMBERS[self.number(a)] if self.number(a) < len(NUMBERS) else str(self.number(a)),
                 "list": self.choices, "toast": self.toast, "ref": self.ref, "shot": self.shot, "knobs": self.knobs, "screen": self.screen, "engine": self.engine, "models": self.models,
                 "cards": self.cards, "mdtable": self.mdtable, "install": self.install, "include": lambda a: self.blocks(self.source(a)[1])}
-        whole = {"panel": self.panel, "sheet": self.sheet, "keys": self.key_table, "worlds": self.world_table, "points": self.points, "messages": self.messages, "notices": self.notices,
+        whole = {"panel": self.panel, "sheet": self.sheet, "keys": self.key_table, "worlds": self.world_table, "points": self.points, "messages": self.messages, "notices": self.notices, "names": self.names,
                  "engines": lambda: self.named("engines", self.facts["engines"] + ["SAMPLER"])}
         if arg is None and kind in whole:
             return whole[kind]()

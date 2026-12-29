@@ -26,16 +26,16 @@ export const worlds = {
 };
 
 export const engines = {
-  DRUM: "tone and noise", METAL: "clashing tones", FM: "tone on tone", MODAL: "bars and bells", STRING: "plucked, blown",
-  BOW: "bowed, blown", PRISM: "the big synth", GRAIN: "tiny pieces", SAMPLER: "any recording",
+  DRUM: "drum synth", METAL: "hats, cymbals", FM: "FM synth", MODAL: "bars and bells", STRING: "plucked, blown",
+  BOW: "bowed, blown", PRISM: "virtual analog", GRAIN: "granular", SAMPLER: "any recording",
 };
 export const echoes = { DIGITAL: "clean", PINGPONG: "side to side", TAPE: "wears out", LORES: "rougher", REVERSE: "backwards", PITCH: "climbs or falls" };
 export const rooms = { HALL: "large, smooth", PLATE: "dense, bright", ROOM: "small, close", SPRING: "an old amp", CLOUD: "an octave up" };
 
 // What a lane can hold on FX
 export const laneEffects = {
-  DELAY: "its own echo", ROOM: "a small room", CHORUS: "thickens, or combs", CRUSH: "fewer bits", AMP: "a driven amp",
-  PHASER: "a slow sweep", STUTTER: "repeats bits", RESONATOR: "rings in key", "BAD LINE": "drops out", ICE: "a frozen lake", LAMP: "a turning speaker", CREASE: "folds the sound", SINGER: "gives it a voice",
+  DELAY: "its own echo", ROOM: "a small room", CHORUS: "thickens, or combs", CRUSH: "bitcrusher", AMP: "a driven amp",
+  PHASER: "a slow sweep", STUTTER: "beat repeat", RESONATOR: "rings in key", "BAD LINE": "drops out", ICE: "a frozen lake", LAMP: "rotary speaker", CREASE: "wavefolder", SINGER: "gives it a voice",
 };
 
 // The pages whose eight knobs are on the page: the screen between them, or none (the names are docs/CONTROLS.md's: a face, or a page and its face)
@@ -70,9 +70,9 @@ export const left = {
   KNOBS: ["Knobs", "eight more", plain],
 };
 export const right = {
-  PROJECTS: ["Songs", "", page], SOUNDS: ["Sounds", "", page], HAND: ["Hand", "your cards", page],
+  PROJECTS: ["Songs", "", page], SOUNDS: ["Sounds", "", page], HAND: ["Hand", "cards, macros", page],
   WORLD: ["World", "what plays it", sound], NOTES: ["Notes", "which notes", sound], STEPS: ["Steps", "when it plays", sound],
-  EXCITE: ["Excite", "what strikes it", sound], BODY: ["Body", "what rings", sound], COLOUR: ["Colour", "filter, grit", sound],
+  EXCITE: ["Excite", "sound source", sound], BODY: ["Body", "envelope, filter", sound], COLOUR: ["Colour", "filter, grit", sound],
   MOD: ["Movers", "LFOs", sound], FX: ["Effects", "three a lane", sound], MIX: ["Mix", "its place", sound],
   HOME: ["Home", "the ten lanes", plain], HARMONY: ["Harmony", "key, chords", plain], UNDO: ["Undo", "256 back", plain],
   SHIFT: ["Shift", "all ten lanes", plain],

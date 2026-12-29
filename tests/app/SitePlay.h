@@ -385,11 +385,11 @@ void playOnlineKeys() {
     keysTurnTo(r, "NOTES", KeysAre::Notes);
     r.at("when this lane plays");
     keysTurnTo(r, "STEPS", KeysAre::Steps);
-    r.at("what strikes the sound");
+    r.at("the sound source");
     r.press("EXCITE");
     r.is(r.ui->place() == Place::Excite, "EXCITE");
     r.press("HOME");
-    r.at("what rings");
+    r.at("the envelope, and a filter");
     r.press("BODY");
     r.is(r.ui->place() == Place::Body, "BODY");
     r.press("HOME");
@@ -490,7 +490,7 @@ void playStartKeys() {
     r.hold("KNOBS");
     r.is(r.knob("SWING") && r.knob("PAN") && !r.knob("TEMPO"), "eight more");
     r.letGo("KNOBS");
-    r.at("your cards");
+    r.at("cards, macros");
     cardAndBack(r);
     r.at("what plays it");
     worldHeld(r);
@@ -498,10 +498,10 @@ void playStartKeys() {
     opens(r, "NOTES", "ARP");
     r.at("when it plays");
     opens(r, "STEPS", "HITS");
-    r.at("what strikes it");
+    r.at("sound source");
     r.press("EXCITE");
     r.is(r.ui->place() == Place::Excite, "EXCITE");
-    r.at("what rings");
+    r.at("envelope, filter");
     r.press("BODY");
     r.is(r.ui->place() == Place::Body, "BODY");
     r.at("filter, grit");
