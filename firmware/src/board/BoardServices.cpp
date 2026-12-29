@@ -101,15 +101,20 @@ static void switchLineIn() {
 // A card's runs have no cable: Folly listens to its first lane there, with the converter on all the same.
 constexpr auto kListensTo = kBoardSessions ? audio::Hearing::Lane : audio::Hearing::Line;
 
+// REC heard the line once: Folly goes on hearing it, for recLast
+static bool recHears = false;
+
 void keepListening() {
-    const bool on = instrument.listens();
-    if (on == hearing.on()) return;
+    static bool played = false;   // the instrument has the strip
+    const bool plays = instrument.listens(), on = plays || recHears;
+    if (on == hearing.on() && plays == played) return;
     lineIn.want(audio::LineIn::Strip, on);
     switchLineIn();
     const app::AudioHold hold(boardServices());
-    hearing.listen(on ? kListensTo : audio::Hearing::Nothing, audio::Hearing::Both);
+    if (on != hearing.on()) hearing.listen(on ? kListensTo : audio::Hearing::Nothing, audio::Hearing::Both);
     if (kBoardSessions) instrument.hearLane(on ? 0 : -1);
-    instrument.setStrip(on ? &hearing.strip : nullptr, AudioEngine::kInputLate);
+    instrument.setStrip(plays ? &hearing.strip : nullptr, AudioEngine::kInputLate);
+    played = plays;
 }
 
 #if DBOY_BOARD_SESSION
@@ -159,6 +164,7 @@ class BoardServices : public app::Services {
         const bool line = on && s.source == 0;
         lineIn.want(audio::LineIn::Page, line);
         if (line && engines::find(core::unit::Live)) {   // from the first visit on, for recLast
+            recHears = true;
             hearing.listen(audio::Hearing::Line, (audio::Hearing::Channel)s.channel);
             lineIn.want(audio::LineIn::Strip, true);
         }

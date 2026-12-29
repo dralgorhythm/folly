@@ -394,10 +394,8 @@ struct WebServices : HostServices {
         recorder.setListening(on);
         lineIn.want(audio::LineIn::Page, on && s.source == 0);
         if (on && s.source == 0 && engines::find(core::unit::Live)) {   // from the first visit on, for recLast
-            if (stripRing.empty()) {
-                stripRing.resize(20 * (size_t)kSr);
-                hearing.strip.lend(stripRing.data(), (uint32_t)stripRing.size());
-            }
+            recHears = true;
+            lendStrip();
             hearing.listen(audio::Hearing::Line, (audio::Hearing::Channel)s.channel);
             lineIn.want(audio::LineIn::Strip, true);
         }
@@ -477,16 +475,21 @@ struct WebServices : HostServices {
     }
     // As the board: the line feeds the strip while a lane plays it
     void keepListening(audio::Instrument& inst) {
-        const bool on = inst.listens();
-        if (on == hearing.on()) return;
+        const bool plays = inst.listens(), on = plays || recHears;
+        if (on == hearing.on() && plays == played) return;
         lineIn.want(audio::LineIn::Strip, on);
-        if (on && stripRoom.empty()) {
-            stripRoom.resize((size_t)(20 * kSr));
-            hearing.strip.lend(stripRoom.data(), (uint32_t)stripRoom.size());
-        }
-        hearing.listen(on ? audio::Hearing::Line : audio::Hearing::Nothing, audio::Hearing::Both);
-        inst.setStrip(on ? &hearing.strip : nullptr);
+        if (on) lendStrip();
+        if (on != hearing.on())
+            hearing.listen(on ? audio::Hearing::Line : audio::Hearing::Nothing, audio::Hearing::Both);
+        inst.setStrip(plays ? &hearing.strip : nullptr);
+        played = plays;
     }
+    void lendStrip() {
+        if (!stripRoom.empty()) return;
+        stripRoom.resize((size_t)(20 * kSr));
+        hearing.strip.lend(stripRoom.data(), (uint32_t)stripRoom.size());
+    }
+    bool recHears = false, played = false;   // REC heard the line once; the instrument has the strip
     float monitorPeak[2] = {};
     audio::LineIn lineIn;
     audio::Hearing hearing;
@@ -495,7 +498,7 @@ struct WebServices : HostServices {
     audio::Recorder recorder;
     static constexpr int kLineGap = (int)(2 * kSr);
     std::vector<float> line;
-    std::vector<int16_t> take, stripRing;
+    std::vector<int16_t> take;
     std::deque<std::vector<int16_t>> kept;
     std::map<std::string, const std::vector<int16_t>*> takes;   // by the name of its file
     bool addTake(int number, const int16_t* frames, size_t n);

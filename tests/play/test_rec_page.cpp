@@ -1,7 +1,7 @@
 // REC's page (gfx/pages/Oven.cpp) with the recorder behind it: what comes in, the dot and its bars, a take, every knob,
 // and rest after STOP. REC_FILM=file: every picture, 960 x 540 RGB565.
 //   ctest --test-dir tests/build -R rec_page
-#include "../app/TakeRig.h"
+#include "../app/BarsRig.h"
 #include "LivePlace.h"
 
 namespace {

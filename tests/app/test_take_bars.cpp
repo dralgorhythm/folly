@@ -1,6 +1,6 @@
 // REC with BARS (docs/RECORDING.md): a take keeps the song's bar lines and comes back in time and as loud as it was
 // heard.
-#include "TakeRig.h"
+#include "BarsRig.h"
 
 namespace {
 double loud(const float* x, size_t n) {
