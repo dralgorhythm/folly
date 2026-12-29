@@ -160,6 +160,13 @@ void note(Canvas& cv, const char* s) {
     cv.text(F::kDisplay600_16, 24, 95, s, kCapInk, Align::Left, kLs06);
 }
 
+void nothingFrom(Text& t, const Project& pj) {
+    t.add("NOTHING FROM ");
+    if (pj.hears) t.add("LANE ").num(pj.hears);
+    else t.add("LINE IN");
+    t.add(" YET");
+}
+
 void footer(Canvas& cv, const char* s) {
     const int y = kMainTop + textTopFromBaseline(F::kDisplay600_16, kFootBase);
     cv.fill(16, y - 3, Canvas::measure(F::kDisplay600_16, s) + 16, 25, 0x0c0e18, 170, 6);

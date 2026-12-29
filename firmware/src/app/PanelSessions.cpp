@@ -42,13 +42,11 @@ Toast RecordSession::key(int sampleCount) {
     }
     // AUTO STOP may have ended it unnoticed: the press meant to stop it must not lose it
     if (rec_.state == REC_DONE) {
-        if (!dropAsked_) {
-            dropAsked_ = true;
-            return Toast::RecAgainDrops;
-        }
+        if (!sure(Toast::RecAgainDrops)) return asked_;
         recorder_.recDiscard();
     }
-    dropAsked_ = ofLast_ = false;
+    forget();
+    ofLast_ = false;
     // at REC, not at OK: a take that can't be kept is not recorded at all
     if (sampleCount >= kMaxSamples) return Toast::SampleListFull;
     waits_ = set_.bars;
@@ -63,18 +61,30 @@ Toast RecordSession::key(int sampleCount) {
     return set_.autoCapture ? Toast::WaitingForSound : Toast::Recording;
 }
 
+bool RecordSession::sure(Toast question) {
+    const bool again = asked_ == question;
+    asked_ = again ? Toast::None : question;
+    return again;
+}
+
+Toast RecordSession::drop(bool& dropped) {
+    refresh();
+    dropped = false;
+    if (rec_.state != REC_DONE) return Toast::None;
+    if (!sure(Toast::ClearAgainDrops)) return asked_;
+    dropped = discard();
+    return Toast::None;
+}
+
 Toast RecordSession::last(int sampleCount) {
     refresh();
     if (!recorder_.recHasLast(set_)) return Toast::NothingHeardYet;
     if (sampleCount >= kMaxSamples) return Toast::SampleListFull;
     if (rec_.state == REC_TAKING || rec_.state == REC_DONE) {
-        if (!dropAsked_) {
-            dropAsked_ = true;
-            return Toast::DotAgainDrops;
-        }
+        if (!sure(Toast::DotAgainDrops)) return asked_;
         recorder_.recDiscard();
     } else if (rec_.state == REC_ARMED) recorder_.recStop();
-    dropAsked_ = false;
+    forget();
     ofLast_ = recorder_.recLast(set_);
     refresh();
     seen_ = rec_.state;

@@ -148,6 +148,7 @@ void lineIn() {
     p.ui->turn(7, 3);
     p.run(0.05);
     p.key(Key::Clear);
+    p.key(Key::Clear);
     ok(p.sv.recorder.state() == audio::Recorder::Idle, "dropped");
     p.sv.room.resize(4 * kRate);
     p.key(Key::Rec);
@@ -171,6 +172,7 @@ void lineIn() {
     p.run(0.1);
     ok(p.sv.recorder.state() == audio::Recorder::Done && !p.sv.recorder.bars() && p.said() == "TAKE LOST ITS BARS",
        "the tempo moves: " + p.said());
+    p.key(Key::Clear);
     p.key(Key::Clear);
     p.key(Key::Rec);
     p.key(Key::Lane);
@@ -382,6 +384,7 @@ void theDot() {
     ok(r.bars() == 2 && !r.kept().bars, "has no other bars to go to");
     p.key(Key::SongK);
     ok(r.state() == audio::Recorder::Done, "and UNDO leaves it alone");
+    p.key(Key::Clear);
     p.key(Key::Clear);
 
     p.key(Key::Stop);
