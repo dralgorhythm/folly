@@ -389,8 +389,10 @@ bool Card::beginWrite() {
     }
     tellFreeSpace(report);
     // Here, not at the start: a card that is only read stays as it came.
-    for (const char* d : {"", "PRESETS"}) {
-        const FRESULT r = f_mkdir(*d ? ownPath(d) : gOldHome ? kOldHome : gHome);
+    char folder[96];   // not ownPath's: the caller's own path is in there
+    strcpy(folder, gOldHome ? kOldHome : gHome);
+    for (const char* d : {"", "/PRESETS"}) {
+        const FRESULT r = f_mkdir(strcat(folder, d));
         if (r == FR_DENIED && report.freeClusters == 0) gWhy = app::Toast::CardFull;
         if (r == FR_NO_PATH) gWhy = app::Toast::FolderNameTaken;
         if (r != FR_OK && r != FR_EXIST) return false;

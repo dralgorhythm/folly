@@ -2224,6 +2224,12 @@ static void testPhrases() {
           board::card.readIfPresent("MY FOLLY/MIDI.TXT", text, sizeof text) && strlen(text) == 27);
     CHECK(board::card.writeText("MY FOLLY/MIDI.TXT", "", 0) &&
           board::card.readIfPresent("MY FOLLY/MIDI.TXT", text, sizeof text) && !text[0]);
+    // the first write of a start makes the player's folders on the way: the file must still get its own name
+    baseCard();
+    CHECK(boot() && board::card.writeText(board::ownPath("KNOCK.TXT"), "HEARD\n", 6) &&
+          board::card.readIfPresent("MY FOLLY/KNOCK.TXT", text, sizeof text) && !strcmp(text, "HEARD\n"));
+    CHECK(boot() && board::card.append(board::ownPath("CRASH.TXT"), "a line\n", 7) &&
+          board::card.readIfPresent("MY FOLLY/CRASH.TXT", text, sizeof text) && !strcmp(text, "a line\n"));
     baseCard();
     CHECK(f_mount(&fs, SDPath, 1) == FR_OK && f_mkdir("PHRASES") == FR_OK);
     putFile("PHRASES/A.MID", lead);
