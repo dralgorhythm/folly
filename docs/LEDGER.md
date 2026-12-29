@@ -92,7 +92,7 @@ Aim for about 60 tiles while playing and no idle animation. When a change beats 
 | FX lamp | 210 | LAMP turning once a second |
 | FX crease | 195 | CREASE folding with every hit |
 | FX singer | 183 | SINGER |
-| FX shortwave | 178 | a new vowel with each hit |
+| FX shortwave | 74 | a new vowel with each hit |
 | FX comb | 49 | CHORUS on COMB |
 | FX amp | 124 | AMP |
 | FX empty | 69 | an empty place: the lane's own sound, struck twice a second |

@@ -1,7 +1,7 @@
-# *staged* `DBOY_SHORTWAVE`: the lane effect SHORTWAVE
+# The lane effect SHORTWAVE
 
-**Waits for:** its page (#2400), then a card
+**Waits for:** a card
 
-**Check:** Built with `-DDBOY_SHORTWAVE=ON`. `tools/arm_check.py` counts 14,680 instructions a block for all eleven valves and 10,793 for the lighter way, at `-O2`; its two rows go into `docs/LEDGER.md`, "Kernels", when the option goes. The card's session times it on one lane and on three.
+**Check:** The card's session times it on one lane and on three, and its page.
 
 **Pass:** Its timed units are no more than a fifth over `cost()` (2.6, lighter 1.9), nothing is late, and a voice on LINE IN is understood on ON THE AIR.
