@@ -8,6 +8,7 @@
 #include "app/Toasts.h"
 #include "app/modes/SoundMode.h"
 #include "core/capacity/Voices.h"
+#include "fx/lane/VoiceTune.h"
 
 namespace app {
 
@@ -176,6 +177,13 @@ void SlotPages::tick() {
         rested_ = now;
         p_.dirty();
     }
+    // sung to while PLAY is off, or turned: its page moves, then comes to rest
+    constexpr uint32_t kMovesMs = 1700, kTurnMs = 1500;
+    const uint32_t ms = p_.clock().nowMs();
+    if (record().effect != core::unit::LaneVoiceTune) return;
+    if (p_.status().slotLevel(p_.ps.sel, recordAt(), fx::lane::kTuneHeard) > 0.0f || ms - turnedAt_ < kTurnMs)
+        sungAt_ = ms;
+    if (ms - sungAt_ < kMovesMs) p_.dirty();
 }
 
 void SlotPages::open() {
