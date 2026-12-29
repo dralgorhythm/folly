@@ -3,10 +3,27 @@
 What goes out is two packages from one commit: the zip a player copies to their card, and the website, which offers that zip and the manual.
 Everything up to "Publish" happens on your own machine and can be undone.
 
+## What goes in one
+
+Releases go by milestone, never by date. Each has a GitHub milestone with a goal of one line.
+
+| Number | What is in it | When it ships |
+|---|---|---|
+| 1.0.1 | fixes only | at once for a crash, a lost song or an install that fails; smaller fixes wait for the next release |
+| 1.1 | one headline (a World, an engine or an effect) with its presets and songs, and the fixes since | when its milestone is empty |
+| 2.0 | a change so big that players learn Folly again | when the owner says so |
+
+- **`main` never waits for a release.** What isn't finished moves to the next milestone. If the headline is stuck and fixes wait, they ship as a fix release.
+- **A fix release holds no half-made feature.** It is made from `main` while `main` has only fixes since the last tag. After that, branch from the tag and
+  cherry-pick the fixes, each merged to `main` first.
+- **Songs, kits and presets saved by any release from 1.0 on open in every later one** and play what they played (`docs/STORAGE.md`). The other way is not promised:
+  the notes of each release say that a song saved in it may lose something in an older one.
+- **The way out:** the checks below, an hour's run on the board, then the owner plays it and says go.
+
 ## Before
 
 1. `main` is green, and the board has run a build of it: `docs/BOARD_TESTING.md`. Only options whose log row there says pass are on.
-2. **The version** is `docs/VERSION.txt`. After a change, run `tools/make_install_page.py`.
+2. **The version** is `docs/VERSION.txt`. Change it last, in the pull request the release is made from: until that version is out, a site built from `main` offers no download. After a change, run `tools/make_install_page.py`.
 3. **The manual and its pictures.** In a clean clone they need two host programs and the site's data first:
    ```sh
    cmake -S tests -B tests/build && cmake --build tests/build -j8 --target render_shots film_lessons
