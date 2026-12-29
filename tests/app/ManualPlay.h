@@ -1968,6 +1968,77 @@ void readSource() {
     r.turn("LILT", -8);
     r.is(r.says("LILT") == "40%", "to the left: " + r.says("LILT"));
     r.turnTo("LILT", "OFF");
+
+    const auto pick = [&](int lane) {
+        r.hold("SHIFT");
+        r.lane(lane);
+        r.letGo("SHIFT");
+    };
+    pick(7);
+    for (int l : {7, 8}) {   // two synth lanes, the tune's with steps
+        setEngine(*r.pj, l - 1, core::unit::Prism, engines::paramsOf);
+        setSource(r.ground().lanes[l - 1], SRC_STEPS);
+    }
+    pick(8);
+    r.at("set {{knob:STEPS/PATTERN}} to `FOLLOW LANE`");
+    r.press("HOME");
+    r.press("STEPS");
+    r.turnTo("PATTERN", "FOLLOW LANE");
+    r.turnTo("LANE", "7", -1);
+    r.at("turn {{knob:NOTES/PITCH}} to `IN KEY`");
+    r.pj->scale = 0;
+    r.press("NOTES");
+    r.turnTo("PITCH", "OWN NOTES", -1);
+    r.turnTo("PITCH", "IN KEY");
+    r.is(has(r.says("PITCH"), "SCALE OFF"), "it says so: " + r.says("PITCH"));
+    r.press("HARMONY");
+    r.press("KNOBS");
+    r.turnTo("SCALE", "MAJOR");
+    r.press("NOTES");
+    r.is(r.says("PITCH") == "IN KEY", "and then not: " + r.says("PITCH"));
+    r.at("until both lanes play the same note");
+    // the tune: the scale of A major, a step a note
+    r.pj->key = 9;
+    LaneHead& tune = r.ground().lanes[6];
+    tune.pitch = (uint8_t)Follow::Key;
+    tune.root = 60;
+    tune.base = 0;
+    tune.len = 8;
+    for (int i = 0; i < 8; ++i) {
+        setStepNotch(*r.pj, r.ground(), 6, i, i);
+        setStepOn(stepAt(r.ground(), 6, i), true);
+    }
+    struct Notes : QuietSink {
+        std::vector<int> of[kLanes];
+        int32_t noteOn(const app::NoteStart& n, int) override {
+            of[n.part].push_back(n.pitch);
+            return 0;
+        }
+    };
+    const auto above = [&](int degrees) {   // lane 8 is that many notes of the scale over lane 7, on every note
+        static constexpr int kMajor[] = {0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19};
+        Notes n;
+        Transport tp;
+        tp.playing = true;
+        Sequencer seq(*r.pj, tp, n);
+        seq.setSampleRate(48000);
+        for (int b = 0; b < 400; ++b) seq.process(128, b * 8 / 3);
+        const auto degree = [](int note) {   // counted from A3; -1 off the scale
+            for (int d = 0; d < (int)std::size(kMajor); ++d)
+                if (note == 57 + kMajor[d]) return d;
+            return -1;
+        };
+        bool right = n.of[6].size() >= 8 && n.of[7].size() >= 8;
+        for (int i = 0; right && i < 8; ++i)
+            right = degree(n.of[6][i]) >= 0 && degree(n.of[7][i]) == degree(n.of[6][i]) + degrees;
+        return right;
+    };
+    r.turnTo("ROOT", "C4", r.pj->grounds[r.tp.pat].lanes[7].root > 60 ? -1 : 1);
+    r.is(above(0), "the same notes");
+    r.turn("ROOT", 4);
+    r.is(above(2), "a third up, in the scale");
+    r.turn("ROOT", 3);
+    r.is(above(4), "a fifth up, in the scale");
 }
 
 void readWorlds() {
