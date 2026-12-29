@@ -940,6 +940,7 @@ static void testEngines() {
         {"STUTTER", core::unit::Grain, Role::Perc},   {"GRAVEL", core::unit::Grain, Role::Perc},
         {"CELLO", core::unit::Bow, Role::Lead},       {"GROWL", core::unit::Bow, Role::Bass},
         {"REED", core::unit::Bow, Role::Lead},        {"FLUTE", core::unit::Bow, Role::Lead},
+        {"OPEN", core::unit::Live, Role::Perc},       {"CHOPPED", core::unit::Live, Role::Perc},
     };
     const int n = (int)(sizeof rows / sizeof rows[0]);
     ok(gBuiltins == n, "the built-in presets: the engines' own: " + std::to_string(gBuiltins));
@@ -957,12 +958,11 @@ static void testEngines() {
     ok(!presetExists(kPresetBuiltinFirst + n) && presetIdAt(0) == kPresetBuiltinFirst &&
            presetIdAt(gBuiltins - 1) == kPresetBuiltinFirst + n - 1,
        "with no card, the list is the engines' own");
-    const core::UnitId last = core::unit::Bow;
-    ok(presetEngineCount() == (last == core::kNoUnit ? 7 : 8) && presetEngineAt(0) == core::unit::Prism &&
-           presetEngineAt(1) == core::unit::Drum && presetEngineAt(2) == core::unit::Metal &&
-           presetEngineAt(3) == core::unit::Fm && presetEngineAt(4) == core::unit::Modal &&
-           presetEngineAt(5) == core::unit::String && presetEngineAt(6) == core::unit::Grain &&
-           presetEngineAt(7) == last && presetEngineAt(8) == core::kNoUnit,
+    ok(presetEngineCount() == 9 && presetEngineAt(0) == core::unit::Prism && presetEngineAt(1) == core::unit::Drum &&
+           presetEngineAt(2) == core::unit::Metal && presetEngineAt(3) == core::unit::Fm &&
+           presetEngineAt(4) == core::unit::Modal && presetEngineAt(5) == core::unit::String &&
+           presetEngineAt(6) == core::unit::Grain && presetEngineAt(7) == core::unit::Bow &&
+           presetEngineAt(8) == core::unit::Live && presetEngineAt(9) == core::kNoUnit,
        "the engines the list has presets for, PRISM first (its presets are the card's)");
     ok(strcmp(engineName(core::unit::Drum), "DRUM") == 0 && strcmp(engineName(core::unit::Prism), "PRISM") == 0 &&
            strcmp(engineName(999), "?") == 0,

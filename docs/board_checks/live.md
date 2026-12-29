@@ -1,6 +1,6 @@
 # The engine LIVE, which plays what comes in
 
-**Waits for:** a card
+**Waits for:** a card (K25)
 
 **Check:** Folly's own output or a phone into LINE IN, a LIVE lane with a hit on each beat over a dense song. WHEN on NOW, BEAT AGO and LAST HIT, then TUNE up an octave, then REVERSE
 

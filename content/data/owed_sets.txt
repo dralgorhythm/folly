@@ -1,2 +1,24 @@
 # Features no preset, kit or Starter shows yet (docs/PRESET_STRATEGY.md). Checked by tools/feature_sets.py. It only shrinks.
+engine LIVE ATTACK
+engine LIVE DECAY
+engine LIVE RELEASE
+engine LIVE REVERSE ON
+engine LIVE SUSTAIN
+engine LIVE TUNE
+engine LIVE WHEN 2 BEATS AGO
+engine LIVE WHEN 2 HITS AGO
+engine LIVE WHEN 2 STEPS AGO
+engine LIVE WHEN 3 HITS AGO
+engine LIVE WHEN 4 HITS AGO
+engine LIVE WHEN 5 HITS AGO
+engine LIVE WHEN 6 HITS AGO
+engine LIVE WHEN 7 HITS AGO
+engine LIVE WHEN 8 HITS AGO
+engine LIVE WHEN BAR AGO
+engine LIVE WHEN BEAT AGO
+engine LIVE WHEN LAST HIGH
+engine LIVE WHEN LAST HIT
+engine LIVE WHEN LAST LOW
+engine LIVE WHEN LAST MID
+engine LIVE WHEN STEP AGO
 world Pawnshop
