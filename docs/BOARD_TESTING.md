@@ -149,7 +149,7 @@ KITE SEASON, the dearest, is the one to read.
 
 ### K25: live input's load, by itself
 
-A build with `-DDBOY_LIVE=ON -DDBOY_SHORTWAVE=ON -DDBOY_PAWNSHOP=ON` beside the card's own options. `live gov`: KITE SEASON, LEMON SODA, RUSH HOUR and the
+A build with `-DDBOY_LIVE=ON -DDBOY_PAWNSHOP=ON` beside the card's own options. `live gov`: KITE SEASON, LEMON SODA, RUSH HOUR and the
 full mix with two LIVE lanes, a hit on top of each, SHORTWAVE on one and PAWNSHOP hearing it. No cable: in a card's build LIVE hears the song's first
 lane, with the line input's converter on. `songs` and `live pages` are K23's, for `docs/board_checks/picture-list-in-sdram.md` and to hold `live gov`
 against. Pass: nothing late in any part. Note `load_max` and `degrade` beside `tools/board_cost.py --live --control --ahead`.
