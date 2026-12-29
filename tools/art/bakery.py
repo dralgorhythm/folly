@@ -2,7 +2,7 @@
 """LIVE's place, and REC's: a bakery at dusk, across the street from PAWNSHOP, whose balls hang over the way.
 python3 bakery.py OUT.png CAST.png, then tools/bake_backdrop.py each. gfx/scenes/Bakery.cpp draws the icing, the window's
 cakes and what the bag hangs from. The room: one lamp, a brass rail, a chocolate cake a bar long with a nick a step on its
-board and a line where the icing of a good level ends. The cast: the baker watching the bag near, half way and far, blinking,
+board and a line where the icing of a good level ends, a scale on the counter. The cast: the baker watching the bag near, half way and far, blinking,
 three of the push at the bar line, eyes shut for jam; Fern, looking on and up; jam as it bursts, spreads and lies; the bag
 squeezed (four), held (three), still and lifted.
 """
@@ -40,6 +40,10 @@ def shop():
     L(106, 89, 306, 89, c=EDGE); L(113, 119, 312, 119, c=EDGE); y = FOOT - round(GOOD * UP); L(108 + (y - 89) // 4, y, 305 + (y - 89) // 5, y, c=EDGE)
     R(106, 134, 315, 136, POOL); R(106, 137, 315, 137, GLAZE)
     for q in range(17): x = LEFT + q * STEP; R(x - (q % 4 == 0), 133, x, 134 if q % 4 == 0 else 133, WOOD if q % 4 else CREAM)
+    # the scale: its face and needle are drawn apart
+    d.polygon([(33, 143), (71, 143), (67, 133), (37, 133)], fill=GLAZE); R(32, 142, 72, 143, NIGHT); L(37, 133, 67, 133, c=WOOD)
+    R(50, 100, 54, 106, POOL); d.polygon([(32, 97), (72, 97), (66, 101), (38, 101)], fill=BRASS); L(32, 97, 72, 97, c=CREAM); L(39, 101, 65, 101, c=WOOD)
+    d.ellipse((34, 103, 70, 139), fill=WOOD); d.ellipse((34, 103, 69, 138), outline=BRASS); d.ellipse((37, 106, 67, 136), fill=CREAM)
     p.a = np.array(im); return p
 
 # see-through; the icing's four, light to dark; then the baker's, whose three of the skin are the jam's too (Bakery.cpp turns them); Fern's

@@ -18,6 +18,7 @@
     */src/gfx/Trace.cpp.*(.text .text.*)
     */src/gfx/Bench.cpp.*(.text .text.*)
     */src/gfx/Shelf.cpp.*(.text .text.*)
+    */src/gfx/Tuner.cpp.*(.text .text.*)
     */src/gfx/HitFace.cpp.*(.text .text.*)
     */src/gfx/Frost.cpp.*(.text .text.*)
     */src/gfx/KnockFace.cpp.*(.text .text.*)

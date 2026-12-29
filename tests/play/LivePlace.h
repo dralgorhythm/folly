@@ -14,6 +14,7 @@ struct Mouth {
     double t = 1e9, phase = 0;
     char what = '.';
     bool bows = false;
+    double hz = 220;   // it bows
     uint32_t seed = 1;
     float white() {
         seed = seed * 1664525u + 1013904223u;
@@ -22,7 +23,7 @@ struct Mouth {
     float next() {
         const float x = (float)t, loud = what < 'a' ? 0.8f : 0.4f;
         t += 1.0 / rate;
-        float y = bows ? 0.35f * sinf((float)(phase += 6.2831853 * 220 / rate)) : 0.0f;
+        float y = bows ? 0.35f * sinf((float)(phase += 6.2831853 * hz / rate)) : 0.0f;
         const char c = (char)(what | 32);
         if (x < 0.4f && c == 'b') y += loud * expf(-16 * x) * sinf(6.2832f * (58 * x + 4 * (1 - expf(-35 * x))));
         if (x < 0.4f && c == 'k') y += loud * expf(-26 * x) * sinf(6.2832f * 900 * x) * (0.6f + 0.4f * white());

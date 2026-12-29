@@ -2,6 +2,7 @@
 #include <stdint.h>
 
 #include "gfx/Shelf.h"
+#include "gfx/Tuner.h"
 
 namespace audio {
 class Strip;
@@ -42,6 +43,7 @@ class Bench {
     float sinceLine() const { return lineMs_; }   // ms since the bar began anew, long ago at first
     float sinceHit() const { return hitMs_; }   // ms since a sound began, by its rise
     bool heard() const { return n_ || level_ > 0.0f; }
+    const Tuner& tuner() const { return tuner_; }
     // The `ago`th last sound of a band (-1: of all), as LIVE counts them; -1: none
     int last(int band, int ago) const;
 
@@ -57,6 +59,7 @@ class Bench {
     int n_ = 0, nFresh_ = 0;
     Icing bar_[2] = {};
     Held held_;
+    Tuner tuner_;
     int now_ = 0;
     float step_ = 0.0f, level_ = 0.0f, newestLoud_ = 0.0f, quietMs_ = 1e6f, lineMs_ = 1e6f, hitMs_ = 1e6f;
     uint32_t was_ = 0, seen_ = 0, end_ = 0;

@@ -134,6 +134,7 @@ void sliceOfCake(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     if (in.cast) {
         bag(cv, *in.cast, b, h.stepMs, {});
         people(cv, *in.cast, b, h.stepMs, in.moves);
+        scale(cv, b.tuner(), true);
     }
     // over the bag: of a bar ago both are at one place
     knife(
