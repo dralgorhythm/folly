@@ -299,6 +299,10 @@ class BoardServices : public app::Services {
         const app::AudioHold hold(*this);
         instrument.previewPreset(part, preset);
     }
+    void trySound(int part, const app::Sound& so, const app::FxSettings& fx) override {
+        const app::AudioHold hold(*this);
+        instrument.trySound(part, so, fx);
+    }
     void previewOver() override {
         previewBanks(nullptr);
         const app::AudioHold hold(*this);

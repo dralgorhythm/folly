@@ -277,6 +277,8 @@
     X(SongHasKit, "STOP TO CHANGE SOUNDS") \
     X(ToLane, "@ > LANE #") \
     X(NameNotKept, "@ NOT KEPT") \
+    X(VaryNotKept, "VARY NOT KEPT") \
+    X(VaryKept, "VARY > LANE #") \
     X(NameFound, "@ FOUND") \
     X(VoicesCut, "VOICES CUT TO #") \
     X(LaneNow, "LANE # NOW @") \
