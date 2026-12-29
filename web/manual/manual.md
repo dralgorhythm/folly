@@ -655,7 +655,7 @@ A kit brings its own: try `CONCRETE ROOM`, `VELVET ROPE` and `TIDE TABLE`. `FILT
 - **One lane**: {{key:MIX}}. {{key:FACE ON}} goes on to its `SCOPE` and its `EQ`.
 - **Everything**: {{key:SHIFT}} + {{key:MIX}}, and the stage turns gold. {{key:MIX}} alone brings the lane back.
 - **Several lanes**: hold their lane keys and turn a knob. One {{key:UNDO}} takes them all back.
-- **A closed hat cuts an open one**: hold {{key:KNOBS}}, hold both lane keys and turn `CHOKE` to a group. Of the lanes in one group, only the last one hit sounds.
+- **A closed hat cuts an open one**: hold {{key:KNOBS}}, hold both lane keys and turn {{knob:MIX KNOBS/CHOKE}} to a group. Of the lanes in one group, only the last one hit sounds.
 - **Hear one alone**: hold {{key:MUTE}}, and hold the lane key too (a tap only mutes it), on any page. The same again brings the others back.
 
 {{knobs:MIX/MIX|The lane}}

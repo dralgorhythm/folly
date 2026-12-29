@@ -302,7 +302,6 @@ LOW: Its low notes, more or less.
 HIGH: Its high notes, more or less.
 COMP: Evens out its hits.
 PUMP: How far it steps back when the kick lands.
-CHOKE: Lanes in one group cut each other off, as a closed hat does an open one.
 DELAY: How much goes to the first shared effect.
 REVERB: How much goes to the second shared effect.
 
