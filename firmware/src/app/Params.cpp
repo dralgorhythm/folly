@@ -14,6 +14,7 @@
 #include "engines/Registry.h"
 #include "engines/Fm.h"
 #include "engines/Grain.h"
+#include "engines/Live.h"
 #include "engines/Metal.h"
 #include "engines/Modal.h"
 #include "engines/Prism.h"
@@ -218,6 +219,12 @@ struct EnginePreset {
             bright, length \
         } \
     }
+#define COMES_IN(i) \
+    { \
+        core::unit::Live, Role::Perc, 0, &engines::live::kPresets[i].name, engines::live::kPresets[i].v, 0, { \
+            128, 128 \
+        } \
+    }
 const EnginePreset kEnginePresets[] = {
     // KICK SNARE CLAP TOM
     ROW(drum, Drum, 0, Kick, -110, 65, 86, 7),
@@ -255,8 +262,12 @@ const EnginePreset kEnginePresets[] = {
     ROW(bow, Bow, 1, Bass, -85, 119, 125, 15),
     ROW(bow, Bow, 2, Lead, -195, 134, 154, 15),
     ROW(bow, Bow, 3, Lead, -210, 160, 155, 14),
+    // OPEN CHOPPED: as loud and as bright as what comes in, so the tools above have nothing to measure
+    COMES_IN(0),
+    COMES_IN(1),
 };
 #undef ROW
+#undef COMES_IN
 constexpr int kEngineRows = (int)(sizeof kEnginePresets / sizeof kEnginePresets[0]);
 static_assert(kEngineRows <= kPresetBuiltins, "the built-in block is full");
 
@@ -283,6 +294,7 @@ constexpr Starts kStarts[] = {
     STARTS(String, 1, -75, 3, -65, 3, -225, 0, -280, 3, -155, 3, -20, 1, -105, 0, -125, 0, -130, 2, -235),
     STARTS(Grain, 2, -15, 3, -95, 3, -265, 3, -265, 2, -155, 2, -20, 1, -135, 1, -200, 0, -110, 0, -260),
     STARTS(Bow, 1, -45, 2, -145, 3, -300, 3, -305, 2, -235, 0, -55, 1, -95, 0, -145, 0, -160, 0, -295),
+    Starts(core::unit::Live, {}),
 };
 #undef STARTS
 int prismStartLoud(int row) { return row == 0 ? 18 : row == 1 ? 10 : 16; }   // SAW BASS, PWM PAD and PD KEYS

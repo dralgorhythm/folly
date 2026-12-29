@@ -571,7 +571,7 @@ A take you keep goes to the card, in `Sample/REC`, and the lane becomes a loop, 
 
 With the song stopped, or {{knob:REC/BARS}} on `FREE`, {{key:REC}} waits for the first sound instead, and {{key:REC}} again stops the take. Keep it and it is the lane's sample; the steps stay.
 
-**Keep what you just played**: Folly listens from the moment you open the recorder. {{key:ADD}} takes the last bars you played, without {{key:REC}}. {{knob:REC/BARS}} says how many of them count, and {{key:LEFT}} {{key:RIGHT}} pick which. Then keep or drop it like any take.
+**Keep what you just played**: Folly listens from the moment you open the recorder. {{key:PRINT}} takes the last bars you played, without {{key:REC}}. {{knob:REC/BARS}} says how many of them count, and {{key:FACE BACK}} and {{key:FACE ON}} pick which. Then keep or drop it like any take.
 
 **Three lanes from one take**: tap a beat, take it in bars, and turn {{knob:REC/MAKES}} to `3 LANES`. The low, middle and high sounds go to a lane each, with your rhythm as their steps. The page names the lanes before you press {{key:OK}}.
 

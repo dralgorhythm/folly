@@ -87,6 +87,7 @@ const char* tuned(const EngineDesc& d) {
 }
 
 void one(const EngineDesc& d) {
+    if (d.flags & kReadsStrip) return;   // it plays what comes in: tests/audio/test_live.cpp
     const char* name = tuned(d);
     const int16_t* v = name ? presetValues(d, name) : nullptr;
     if (!v) std::printf("%s: give test_bend.cpp a preset of it with a pitch\n", d.name);

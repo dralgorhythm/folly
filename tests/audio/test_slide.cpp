@@ -142,6 +142,7 @@ int main(int argc, char**) {
         const int n = engines::count();
         for (int k = 0; k < n; ++k) {
             const engines::EngineDesc& d = *engines::at(k);
+            if (d.flags & engines::kReadsStrip) continue;   // it plays what comes in: tests/audio/test_live.cpp
             for (int p = 0; p < d.presets.count; ++p)
                 for (const int by : {7, -12, 24}) {
                     Rig r(d.id, 60, p);
@@ -179,6 +180,7 @@ int main(int argc, char**) {
     int glided = 0;
     for (int k = 0; k < engines::count(); ++k) {
         const engines::EngineDesc& d = *engines::at(k);
+        if (d.flags & engines::kReadsStrip) continue;   // it plays what comes in: tests/audio/test_live.cpp
         bool any = false;
         for (int p = 0; p < d.presets.count; ++p) {
             for (const int by : {7, -24}) {

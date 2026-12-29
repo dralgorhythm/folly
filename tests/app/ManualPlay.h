@@ -2656,6 +2656,32 @@ void readEngines() {
     turns("WOOD");
     r.is(!r.dim("BOX"), "with WOOD up, BOX is there to turn");
     turns("BOX");
+    r.at("for what came in a moment ago");
+    r.press("HOME");
+    on("LIVE");
+    r.press("EXCITE");
+    r.is(r.knob("WHEN"), "WHEN is on its page");
+    turns("WHEN");
+    r.sv.recOn = true;
+    r.with("SHIFT", "REC");
+    r.turnTo("HEARS", "LANE 3");
+    r.is(r.pj->hears == 3, "a lane in place of LINE IN");
+    r.turnTo("HEARS", "LINE IN", -1);
+    r.press("HOME");
+    r.at("pressed while nothing plays shuts an open lane");
+    r.press("STOP");
+    const uint16_t open = 1u << r.ui->sel();
+    r.tp.staysOpen = open;   // (the audio says so: tests/play/test_live_page.cpp)
+    r.press("STOP");
+    r.is(r.tp.shut == open, "shut");
+    r.press("PLAY");
+    r.is(!r.tp.shut, "until PLAY");
+    r.press("STOP");
+    r.press("STOP");
+    r.hold("MUTE");
+    r.lane(r.ui->sel() + 1);
+    r.letGo("MUTE");
+    r.is(!r.tp.shut, "MUTE and the lane too");
 }
 
 void readPrism() {
@@ -2732,7 +2758,7 @@ void readRecording() {
     r.turn("BARS", -1);
     r.turn("BARS", 1);
     r.press("REC");
-    r.is(r.sv.recNow.state == REC_ARMED && r.sv.recNow.bars == 2 && r.sv.recLast.need > 0,
+    r.is(r.sv.recNow.state == REC_ARMED && r.sv.recNow.bars == 2 && r.sv.recAsked.need > 0,
          "it waits for the bar line, two bars of it");
     r.at("keeps it, {{key:CLEAR}} drops it");
     r.sv.recNow.state = REC_DONE;
@@ -2751,11 +2777,42 @@ void readRecording() {
     r.is(r.ui->recSettings().need == 0, "FREE");
     r.press("STOP");
     r.press("REC");
-    r.is(r.sv.recNow.state == REC_ARMED && !r.sv.recLast.need, "stopped, it waits for the first sound");
+    r.is(r.sv.recNow.state == REC_ARMED && !r.sv.recAsked.need, "stopped, it waits for the first sound");
     r.sv.recNow.state = REC_TAKING;
     r.press("REC");
     r.is(r.sv.recNow.state == REC_DONE, "and REC stops it");
     r.press("OK");
+    r.at("**Keep what you just played**");
+    r.press("STOP");
+    r.sv.recPast = 4;
+    r.with("SHIFT", "REC");
+    r.press("PRINT");
+    r.is(r.sv.recNow.state == REC_DONE && r.sv.recNow.bars == 4, "without REC, all it heard on FREE");
+    r.turn("BARS", 2);
+    r.wait(100);
+    r.is(r.sv.recNow.bars == 2 && r.sv.recNow.from == 2, "BARS says how many, the last ones first");
+    r.press("FACE BACK");
+    r.is(r.sv.recNow.from == 1, "earlier");
+    r.press("FACE ON");
+    r.is(r.sv.recNow.from == 2, "and later");
+    r.press("CLEAR");
+    r.is(r.sv.recNow.state == REC_IDLE, "dropped like any take");
+    r.at("**Three lanes from one take**");
+    r.turnTo("MAKES", "3 LANES");
+    r.press("PRINT");
+    r.wait(100);
+    r.is(r.ui->recSettings().three && r.sv.recNow.state == REC_DONE, "three lanes from it");
+    r.press("OK");   // (which lanes, and their steps: tests/play/test_rec_page.cpp)
+    r.is(r.sv.recNow.state == REC_IDLE, "kept");
+    r.press("UNDO");
+    r.at("**Record one lane**");
+    r.turnTo("HEARS", "LANE 3");
+    r.is(r.pj->hears == 3 && r.sv.recAsked.source == REC_LANE, "the lane, and the song keeps it");
+    r.press("PRINT");
+    const uint8_t was = r.sound(2).mute;
+    r.press("OK");
+    r.is(!was && r.sound(2).mute, "kept, and the lane is muted");
+    r.press("UNDO");
     r.at("**Record Folly itself**");
     r.press("HOME");
     for (int i = 0; i < 2; ++i) {
@@ -2768,8 +2825,8 @@ void readRecording() {
         r.is(r.ui->laneHeard(1) && r.ui->laneHeard(0) == (i == 1), i ? "and the others back" : "one lane alone");
     }
     r.with("SHIFT", "REC");
-    r.turn("HEARS", 1);
-    r.is(r.sv.recLast.source == 1, "FOLLY");
+    r.turnTo("HEARS", "FOLLY");
+    r.is(r.sv.recAsked.source == REC_FOLLY && r.pj->hears == 3, "FOLLY, for this take");
     r.at("records your playing");
     r.with("SHIFT", "REC");
     r.press("HOME");

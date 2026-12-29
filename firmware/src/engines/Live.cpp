@@ -543,7 +543,7 @@ const EngineDesc kDesc = {
     sizeof(Voice),
     sizeof(Voice),   // the open one
     kOneObject | kMono | kBends | kReadsStrip,
-    {{"WHEN", kPerHit | kPerBar, {WHEN, kNoParam}, ListenLaw::Steps, 1},
+    {{"WHEN", kPerHit | kPerBar, {WHEN, kNoParam}, ListenLaw::Steps, kTimes - 1},
      {"TUNE", kSmooth | kPerHit | kPerBar, {TUNE, kNoParam}, ListenLaw::Add, 120}},
     init,
     compile,
