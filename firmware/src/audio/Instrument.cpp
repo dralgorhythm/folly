@@ -2000,13 +2000,20 @@ void Instrument::tellHit(int p, const SampleHit& hit, uint32_t at, uint32_t with
              at, within);
 }
 
+static bool playsStrip(uint16_t engine) {
+    const engines::EngineDesc* const d = engines::find(engine);
+    return d && d->flags & engines::kReadsStrip;
+}
+
 void Instrument::startLaneNote(const Ev& e) {
     const int p = e.part;
     Note& n = notes_[p][e.note];
     if (!n.used || n.gen != e.gen) return;
     n.at = e.live ? (uint32_t)clock_ + (uint32_t)e.offset : (uint32_t)e.tick;
-    if (hearsNotes()) tellNote(p, n.midi, n.at, n.live ? kTogether : 0);
-    if (slideNote(p, n)) return;
+    if (!e.value || !playsStrip(type_[p])) {   // else a sound by its number: no note, for an effect or a SLIDE
+        if (hearsNotes()) tellNote(p, n.midi, n.at, n.live ? kTogether : 0);
+        if (slideNote(p, n)) return;
+    }
     trimNotes(p, cap_[p] - 1);
     float vel = e.vel;
     {
@@ -2064,11 +2071,6 @@ void Instrument::endLaneNote(int part, int k, int gen) {
     n.used = false;
     if (n.voice >= 0) lanes_->release(part, (int32_t)(uint32_t)n.group);
     n.voice = -1;
-}
-
-static bool playsStrip(uint16_t engine) {
-    const engines::EngineDesc* const d = engines::find(engine);
-    return d && d->flags & engines::kReadsStrip;
 }
 
 DBOY_COLD void Instrument::setStrip(const Strip* strip, int late) {
