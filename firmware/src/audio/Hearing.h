@@ -5,7 +5,7 @@
 #include "audio/Marks.h"
 #include "audio/Strip.h"
 
-// What Folly listens to all the time: the source, and the strip and the marks made of it. Both hosts call block().
+// What Folly listens to all the time: the source, and the strip and the marks made of it. Both hosts: audio/Turn.h.
 namespace audio {
 
 class Hearing {
@@ -25,9 +25,10 @@ class Hearing {
         channel_ = c, source_ = s;
     }
     bool on() const { return source_ != Nothing; }
+    bool on(Source s) const { return source_ == s; }
 
-    // Audio interrupt, while on(), after the line input had the block. `late`: samples from a bar line to its sound
-    // in the input. `lane`: AudioRenderer::heardLane(), which is never late.
+    // Audio interrupt, while on(), after the line input had the block. `now`: the bar line of the block last rendered.
+    // `late`: samples from there to its sound in this one, 0 for a lane. `lane`: AudioRenderer::heardLane().
     void block(const LineIn& line, const float* lane, int frames, const BarNow& now, int late);
 
     Strip strip;

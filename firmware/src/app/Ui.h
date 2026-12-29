@@ -241,6 +241,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool onBench() const;   // the page shows what Folly hears
     bool recOfLast() const { return recSess_.ofLast(); }
     bool recLands(int8_t lane[3], bool& taken) const { return recordMode_.lands(lane, taken); }
+    int recHeardLane() const { return recordMode_.heardLane(); }
     // the lane HEARS names plays what Folly hears itself, so nothing comes of it
     bool recHearsNone() const { return pj_.hears && !recordMode_.hearsLane(pj_.hears - 1); }
     float recLevel() const { return recSess_.level(); }

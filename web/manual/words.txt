@@ -867,6 +867,7 @@ CLOUD: A wash with an octave shimmering above it.
 
 [messages]
 StopShutsLive:
+LiveHowls:
 RecAgainDrops:
 DotAgainDrops:
 ClearAgainDrops:

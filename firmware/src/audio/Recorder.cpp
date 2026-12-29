@@ -216,6 +216,7 @@ void Recorder::goRound(float* left, float* right, int from, int frames, const Ba
     }
     const bool instead = c_.source == Output && now.playing, aside = turning_;
     const int line = now.playing && now.at >= from && (now.bar - firstBar_) % c_.bars == 0 ? now.at : -1;
+    const float gain = (c_.source == Lane ? laneGain_ : 1.0f) * (1.0f / 32767.0f);
     uint32_t at = playAt_;
     if (!now.playing && at < used_) {
         at = used_;
@@ -227,7 +228,7 @@ void Recorder::goRound(float* left, float* right, int from, int frames, const Ba
             cut_ = true;
         }
         const float v = aside ? (instead ? (left[i] + right[i]) * 0.5f : 0.0f)
-            : at < used_      ? (float)buffer_[at] * (1.0f / 32767.0f)
+            : at < used_      ? (float)buffer_[at] * gain
                               : 0.0f;
         if (cut_ || (aside && !aside_)) {
             jump_ = out_ - v;

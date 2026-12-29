@@ -19,6 +19,7 @@
 #include "app/RowEdit.h"
 #include "app/Slides.h"
 #include "app/modes/Views.h"
+#include "engines/Live.h"
 #include "midi/ControlMap.h"
 #include "app/Deck.h"
 #include "app/FxSettings.h"
@@ -2754,9 +2755,12 @@ void readEngines() {
     turns("WOOD");
     r.is(!r.dim("BOX"), "with WOOD up, BOX is there to turn");
     turns("BOX");
-    r.at("for what came in a moment ago");
+    r.at("you hear it at once, through the lane's colour");
     r.press("HOME");
     on("LIVE");
+    r.is(r.snd().engine == core::unit::Live && r.snd().params[engines::live::PLAYS] == engines::live::ALWAYS,
+         "TYPE opens the input");
+    r.at("for what came in a moment ago");
     r.press("EXCITE");
     r.is(r.knob("WHEN"), "WHEN is on its page");
     turns("WHEN");
