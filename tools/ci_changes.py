@@ -23,7 +23,7 @@ SOUNDS = ["content/engines", "content/kits", "content/packs"]  # and every sound
 CI = [".github/workflows/ci.yml", "tools/ci_changes.py", "tools/ci_apt.sh"]
 # What each costly job builds or reads. "!" drops a path under an earlier entry.
 JOBS = {
-    "arm": ["firmware", "docs/LEDGER.md", "tools/mem_ratchet.py", "tools/mem_owners.py", "tools/qemu_kernels.py", "tools/itcm_cover.py", "tools/boot_check.py", "tools/stack_check.py", "tools/sample_room.py", "tools/pack_image.py", "tools/squeeze.cpp", "tools/staged_build.sh", "tools/gen_itcm.py", "tools/slice_report.py", "tests/qemu",
+    "arm": ["firmware", "docs/LEDGER.md", "tools/mem_ratchet.py", "tools/mem_owners.py", "tools/qemu_kernels.py", "tools/itcm_cover.py", "tools/boot_check.py", "tools/boot_hardware.py", "tools/stack_check.py", "tools/sample_room.py", "tools/pack_image.py", "tools/squeeze.cpp", "tools/staged_build.sh", "tools/gen_itcm.py", "tools/slice_report.py", "tests/qemu",
             # main watches what a song costs (tools/board_cost.py --watch)
             "tools/board_cost.py", "content/kits/card.json", "content/kits/factory.json", "content/deck/cards.json", "content/phrases/factory.json", "content/engines/presets.json"],
     "web": ["web", "firmware/src", "!firmware/src/board", "!firmware/src/codec",
