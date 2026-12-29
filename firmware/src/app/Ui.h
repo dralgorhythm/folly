@@ -863,7 +863,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     MorphHold morph_;
     // a turned knob that TEMP leaves (TEMPO, a step's): names the hold for UNDO
     Str<40> tempStays_;
-    int morphAt_ = 0;   // the pedal, while it holds TEMP
+    int morphAt_ = 0, morphOn_ = 0;   // the pedal, while it holds TEMP, and the Ground it moved
     int groundNow() const { return tp_.pat < kGrounds ? tp_.pat : 0; }
     Wires cablesKept_;   // as the card has it
     uint8_t startsIgnored_ = 0;

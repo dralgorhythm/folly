@@ -3776,6 +3776,7 @@ void Ui::tick() {
         if (temp_.byPedal()) morphTo(morphAt_);
         else say(Toast::KitTookTweak);
     }
+    if (temp_.byPedal() && morphOn_ != groundNow()) morphTo(morphAt_);
     temp_.lateWrites(pj_, groundNow());
     if (holds_.okWaits && clock_.nowMs() - holds_.okAt >= feel::kTogetherMs) okNow();
     songs_.tick();   // must come first: the journal must not look at a song half in

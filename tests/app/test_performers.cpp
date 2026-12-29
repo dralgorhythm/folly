@@ -1422,7 +1422,46 @@ void fourWorldsByHand() {
        "the load taken back, the song before it is as it was:" + differs(*r.pj, *was[0]));
 }
 
+// A pedal held still: a Ground that comes, by the bar line or picked while stopped, stands where the pedal says at
+// once.
+void aGroundUnderAStillPedal() {
+    for (const bool playing : {false, true}) {
+        const std::string who = playing ? "playing: " : "stopped: ";
+        Rig r;
+        makeStressProject(*r.pj);
+        Project& pj = *r.pj;
+        pj.grounds[1] = pj.grounds[2] = pj.grounds[0];
+        for (int g = 0; g < 3; ++g)
+            for (LaneHead& h : pj.grounds[g].lanes) h.rests = (uint8_t)(10 * g);
+        const auto was = copyOf(pj);
+        run(r, 8);
+        r.ui->keyDown(Key::StepK);
+        r.ui->temp().edit(pj, 0, [&] { pj.grounds[0].lanes[2].rests = 80; });
+        r.ui->keyUp(Key::StepK);
+        run(r, 8);
+        r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)midi::ControlMap::kMorphCC, 127});
+        r.ui->midiKnobs();
+        ok(pj.grounds[0].lanes[2].rests == 80, who + "(the pedal holds THIN)");
+        if (playing) key(r, Key::Play);
+        for (int g : {1, 2, 0}) {
+            if (playing) r.tp.nextPat = (int8_t)g;
+            else r.tp.pat = (uint8_t)g;
+            for (int i = 0; i < 4000 && r.tp.pat != g; ++i) run(r, 1);
+            run(r, 8);
+            ok(r.tp.pat == g && pj.grounds[g].lanes[2].rests == 80,
+               who + "Ground " + std::to_string(g + 1) + " comes to THIN " +
+                   std::to_string(pj.grounds[g].lanes[2].rests) + " of 80 under the pedal");
+            ok(pj.grounds[g].lanes[3].rests == 10 * g, who + "and only where the pedal has a knob");
+        }
+        r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)midi::ControlMap::kMorphCC, 0});
+        r.ui->midiKnobs();
+        run(r, 4000);
+        ok(differs(pj, *was).empty(), who + "the pedal at rest: all as it was" + differs(pj, *was));
+    }
+}
+
 int main() {
+    aGroundUnderAStillPedal();
     fourWorlds();
     fourWorldsByHand();
     slotsAreApart();

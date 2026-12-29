@@ -132,6 +132,7 @@ void Ui::morphTo(int cc) {
     const bool rest = cc <= MorphHold::kRest;
     const auto gone = [this](uint32_t off) { morph_.drop(pj_, groundNow(), off); };
     morphAt_ = cc;
+    morphOn_ = groundNow();
     if (!temp_.byPedal()) {
         if (rest || temp_.held()) return;
         if (!morph_.count()) {
