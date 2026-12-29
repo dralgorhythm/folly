@@ -29,9 +29,12 @@
 #include "core/capacity/Kits.h"
 #include "HeapSeal.h"
 #include "ScreenStates.h"
+#include "StripPool.h"
 #include "audio/Instrument.h"
 #include "audio/Recorder.h"
 #include "audio/SongExport.h"
+#include "app/Spread.h"
+#include "engines/Live.h"
 #include "midi/ControlMap.h"
 #include "midi/MidiTypes.h"
 #include "app/Finds.h"
@@ -142,7 +145,6 @@ struct PlayServices : HostServices {
     audio::Instrument* inst = nullptr;
     audio::LineIn line;
     audio::Recorder recorder;
-    std::vector<int16_t> takeRoom = std::vector<int16_t>(12 * 44100);
     std::unique_ptr<audio::SongExport> exporter;
     bool rendering = false;
     NoFiles files;
@@ -173,14 +175,28 @@ struct PlayServices : HostServices {
     void insertOn(int l, bool on) override { inst->insertOn(l, on); }
     void stopAllSound() override { inst->stopAllSound(); }
 
+    // The recorder as BoardServices has it, in the board's memory
+    StripPool pool;
+    std::unique_ptr<SpreadRoom> spreadRoom{new SpreadRoom};
+    std::deque<std::vector<int16_t>> takes;
+    const Transport* tp = nullptr;
+    SampleLib* mine = nullptr;
     bool recAvailable() override { return true; }
     void recListen(const RecSettings& s, bool on) override {
-        line.want(audio::LineIn::Page, on && s.source == 0);
+        line.want(audio::LineIn::Page, on && s.source == REC_LINE);
+        if (on && s.source != REC_FOLLY) pool.pageHears = true;
         recorder.setSource(s.source);
         recorder.setMonitor(on ? s.monitor / 127.0f : 0.0f);
         recorder.setListening(on);
     }
     bool recStart(const RecSettings& s) override {
+        size_t room = 0;
+        int16_t* at = pool.lendTake(room);
+        if ((!s.need || room < s.need) && pool.stripBack()) at = pool.lendTake(room);
+        if (room < (size_t)kRate / 2 || room < s.need) {
+            pool.endTake();
+            return false;
+        }
         audio::Recorder::Config c;
         c.source = s.source;
         c.channel = (uint8_t)inst->lineSide();
@@ -188,11 +204,30 @@ struct PlayServices : HostServices {
         c.threshold = powf(10.0f, s.thresholdDb / 20.0f);
         c.stopSeconds = kRecStops[s.stop < kRecStopChoices ? s.stop : 0];
         c.bars = s.need ? kRecBars[s.bars] : 0;
+        c.late = s.source == REC_LINE ? StripPool::kLate : 0;
         c.rate = (uint32_t)kRate;
-        recorder.start(takeRoom.data(), (uint32_t)takeRoom.size(), c);
+        recorder.start(at, (uint32_t)room, c);
         return true;
     }
-    void recStop() override { recorder.stop(); }
+    bool recHasLast(const RecSettings& s) override {
+        audio::Strip::Last what;
+        return pool.hearing.on() && pool.strip.last(kRecBars[s.bars] != 0, tp->playing, what);
+    }
+    bool recLast(const RecSettings& s) override {
+        audio::Kept k;
+        size_t room = 0;
+        if (!pool.last(kRecBars[s.bars] != 0, tp->playing, k, room)) return false;
+        audio::Recorder::Config c;
+        c.source = inst->hears() < 0 ? audio::Recorder::Line : audio::Recorder::Lane;
+        c.rate = (uint32_t)kRate;
+        recorder.begin((uint32_t)room, c, k);
+        return true;
+    }
+    void recWindow(int from, int bars) override { recorder.window(from, bars); }
+    void recStop() override {
+        recorder.stop();
+        if (recorder.state() == audio::Recorder::Idle) pool.endTake();
+    }
     void recStatus(RecStatus& o) override {
         o.state = (uint8_t)recorder.state();
         o.clipped = recorder.clipped();
@@ -203,15 +238,34 @@ struct PlayServices : HostServices {
         o.data = recorder.data();
         o.bars = (uint8_t)recorder.bars();
         o.playing = recorder.playing();
+        o.took = (uint8_t)recorder.kept().bars;
+        o.from = (uint8_t)recorder.windowFrom();
     }
+    SpreadRoom* recSpread() override { return spreadRoom.get(); }
     int recKeep() override {
+        const HeapOpen files;
         if (recorder.state() != audio::Recorder::Done) return -1;
+        size_t room = 0;
+        recorder.fromTheTop(pool.lendTake(room));
+        int n = -1;
+        if (!saveFails && !pulled && mine->count < kMaxSamples && takes.size() < 40 && recorder.frames()) {
+            takes.emplace_back(recorder.data(), recorder.data() + recorder.frames());
+            n = mine->count++;
+            SampleItem& it = mine->items[n] = SampleItem();
+            snprintf(it.name, sizeof it.name, "REC%04d", (int)takes.size());
+            it.cat = (uint8_t)mine->addCategory("REC");
+            it.length = (uint32_t)takes.back().size();
+            it.rate = (uint32_t)kRate;
+            it.data = takes.back().data();
+        }
         recorder.clear();
-        return saveFails || pulled ? -1 : recNext;
+        pool.endTake();
+        return n;
     }
     void recDiscard() override {
         recorder.stop();
         recorder.clear();
+        pool.endTake();
     }
 
     bool exportStart(int kind, int song) override {
@@ -261,6 +315,32 @@ void laneEffects(Project& pj, uint32_t seed) {
         for (int k = 0; k < d.nParams; ++k)
             r.v[k] = (int16_t)(d.params[k].lo + (int)(rng() % (uint32_t)(d.params[k].hi - d.params[k].lo + 1)));
     }
+}
+
+// LIVE on one to three lanes, a PAWNSHOP that hears one now and then, and what else 1.1 keeps in a song
+void liveLanes(Project& pj, uint32_t seed) {
+    std::mt19937 rng(seed + 4242);
+    const engines::EngineDesc& d = *engines::find(core::unit::Live);
+    for (int n = 1 + (int)(rng() % 3); n > 0; --n) {
+        const int l = (int)(rng() % kLanes);
+        setEngine(pj, l, core::unit::Live, engines::paramsOf);
+        for (int k = 0; k < d.nParams; ++k)
+            if (rng() % 2)
+                pj.sounds[l].params[k] =
+                    (int16_t)(d.params[k].lo + (int)(rng() % (uint32_t)(d.params[k].hi - d.params[k].lo + 1)));
+        if (rng() % 2)
+            for (Ground& g : pj.grounds) {
+                WorldSetup& w = g.worlds[rng() % 2] = WorldSetup{};
+                w.type = core::unit::Pawnshop;
+                w.hear = (uint8_t)(rng() % 3 ? l : rng() % kLanes);
+                for (uint8_t& k : w.knobs) k = (uint8_t)(rng() % 128);
+            }
+    }
+    for (Sound& s : pj.sounds)
+        if (rng() % 3 == 0) chokeOf(s) = (int16_t)(rng() % 5);
+    for (int i = 0; i < pj.rowLen; ++i) pj.row[i].move = (int8_t)((int)(rng() % 15) - 7);
+    pj.hears = (uint8_t)(rng() % 3 ? 0 : rng() % (kLanes + 1));
+    sanitize(pj);
 }
 
 // for Player::doors
@@ -335,8 +415,13 @@ struct Player {
         sv.canKeepPlaying = seed & 2;
         sv.packEvery = 8;
         sv.inst = inst.get();
+        sv.tp = tp.get();
+        sv.mine = lib.get();
+        sv.pool.dice.seed(seed + 9);
+        if (seed % 3) liveLanes(*pj, seed);
         for (int s = 0; s < 3; ++s) {
             makeFactoryProject((int)((seed + (uint32_t)s) % kFactoryProjects), *copy);
+            if (seed % 2) liveLanes(*copy, seed * 3 + (uint32_t)s);
             sv.saveSlot(s, *copy);
         }
         memset(outNotes, 0, sizeof outNotes);
@@ -400,6 +485,10 @@ struct Player {
         if (inst->voicesGone())
             fail(
                 "a lane ended its voices: an engine's sound was no number (EngineLanes::endGone silences it before the output, so it is asked for here)");
+        {
+            const HeapOpen model;
+            sv.pool.listen(*inst, sv.line, sv.rendering, sv.recorder.state() != audio::Recorder::Idle);
+        }
         float l[kBlock], r[kBlock];
         uint32_t rx[2 * kBlock];
         for (int b = 0; b < n; ++b, samples += kBlock) {
@@ -421,7 +510,10 @@ struct Player {
                     break;
                 }
             if (sv.line.on()) sv.line.block(rx, kBlock);
-            sv.recorder.block(sv.line, l, r, kBlock, inst->barNow(kBlock), inst->heardLane());
+            const BarNow now = inst->barNow(kBlock);
+            if (sv.pool.hearing.on()) sv.pool.hearing.block(sv.line, inst->heardLane(), kBlock, now, StripPool::kLate);
+            sv.recorder.block(sv.line, l, r, kBlock, now, inst->heardLane());
+            inst->laneGoesOut(sv.recorder.lanePlaysOn());
             // its room is taken before: nothing may take memory here
             if (heard && heard->size() < heard->capacity()) {
                 uint32_t h = heard->empty() ? 2166136261u : heard->back(), w = 0;
@@ -456,6 +548,7 @@ struct Player {
         }
     }
     void check() {
+        if (tp->song.landed != tp->song.settled) pass(0);   // landed in the last block: the main loop's half is due
         if (const int s = ui->loadedSlot(); s >= kCardSlots || (s < kDemoRow && s != kNoSlot))
             fail("the song is from a row there is not: " + std::to_string(s));
         static Project now;
@@ -562,6 +655,86 @@ struct Player {
     }
     void send(midi::Type t, int ch, int a, int b) { in.push({t, (uint8_t)ch, (uint8_t)a, (uint8_t)b}); }
 
+    // REC's page by its own gestures
+    void records(const Act& x) {
+        std::mt19937 rng((uint32_t)x.a << 16 | x.c);
+        if (ui->mode() != Mode::Record) dots(Key::Rec);
+        if (ui->mode() != Mode::Record) return;
+        if (rng() % 4 && !tp->playing) tap(Key::Play);
+        for (int n = 3 + (int)(rng() % 12); n > 0; --n) {
+            const int before = ui->recording().state;
+            switch (rng() % 14) {
+                case 0: turn(0, (int)(rng() % 7) - 3); break;
+                case 1: turn(2, rng() % 4 ? 1 : -1); break;
+                case 2: turn(7, (int)(rng() % 5) - 2); break;
+                case 3: turn((int)(rng() % 8), (int)(rng() % 9) - 4); break;
+                case 4: tap(Key::Rec); break;
+                case 5: tap(rng() % 2 ? Key::Left : Key::Right); break;
+                case 6: tap(Key::Clear); break;
+                case 7:
+                case 8:
+                case 9:
+                    tap(Key::Add);
+                    reached["KEEP LAST"] += before != REC_DONE && ui->recording().state == REC_DONE;
+                    break;
+                case 10:
+                case 11:
+                    tap(Key::Ok);
+                    reached["a take kept"] += before == REC_DONE && ui->recording().state == REC_IDLE;
+                    if (const char* t = ui->toast(); t && strstr(t, "LANES")) ++reached[std::string("said ") + t];
+                    break;
+                case 12: undoes(rng() % 2); break;
+                default:
+                    if (const uint32_t k = rng() % 6; k < 2) tap(k ? Key::Stop : Key::Play);
+                    else if (k == 2) {
+                        tap(Key::Lane);
+                        dots(Key::Rec);
+                    } else lane((int)(rng() % kLanes), 15);
+            }
+            run((int)(rng() % 3 ? rng() % 200 : rng() % 6000));
+            if (n % 3 == 0) draw();
+        }
+        StripPool& p = sv.pool;
+        reached["the strip lent"] += p.lent;
+        reached["the strip taken back"] += p.taken;
+        reached["the strip became the take"] += p.became;
+        reached["the take copied beside"] += p.beside;
+        p.lent = p.taken = p.became = p.beside = 0;
+    }
+    // VARY's knobs on SOUNDS, while songs land from the wires
+    void varies(const Act& x) {
+        std::mt19937 rng((uint32_t)x.a << 16 | x.c);
+        tap(Key::PartK);
+        for (int n = 4 + (int)(rng() % 10); n > 0; --n) {
+            switch (rng() % 8) {
+                case 0: turn((int)(rng() % 8), (int)(rng() % 9) - 4); break;
+                case 1:
+                case 2:
+                case 3: turn(4 + (int)(rng() % 4), (int)(rng() % 21) - 6); break;
+                case 4: tap(Key::Ok); break;
+                case 5: undoes(rng() % 2); break;
+                case 6: lane((int)(rng() % kLanes), 15); break;
+                default:
+                    if (!tp->playing) {
+                        tap(Key::Play);
+                        break;
+                    }
+                    midi::Control c;
+                    tp->wires.set(Wire::SongChange, 1);
+                    c.what = midi::Ctl::LoadSlot;
+                    c.index = (uint8_t)(rng() % 3);
+                    c.value = 0;
+                    sealed([&] { ui->midiControl(c); });
+                    ++reached["a song by the wire under VARY"];
+            }
+            run((int)(rng() % 3 ? rng() % 200 : rng() % 2500));
+        }
+    }
+    void undoes(bool again) {
+        if (again) press(Key::Shift);
+        tap(Key::SongK);
+        if (again) lift(Key::Shift);
+    }
     void shore(const Act& x) {
         std::mt19937 rng((uint32_t)x.a << 16 | x.c);
         if (tp->playing) tap(Key::Stop);
@@ -698,7 +871,10 @@ struct Player {
             fflush(stdout);
         }
         ++acts;
-        if (kind < 40 && b % 5 == 0) keyboard(x);
+        if (x.what >= 43000 && kind < 144) {
+            if (x.what % 3) records(x);
+            else varies(x);
+        } else if (kind < 40 && b % 5 == 0) keyboard(x);
         else if (kind < 40 && a % 3 && hasDepot()) doors(x);
         else if (kind < 40 && a % 3 && waits) {
             if (b & 1) shore(x);

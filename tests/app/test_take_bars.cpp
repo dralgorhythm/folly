@@ -443,20 +443,22 @@ std::string laneBytes(const Project& pj, int lane) {
     return b;
 }
 
+// A thump, a tock and a hat in turn, `beat` samples apart
+std::function<float()> threeSounds(uint32_t beat) {
+    return [beat, at = 0u, seed = 1u]() mutable {
+        const uint32_t i = at++;
+        const float x = (float)(i % beat) / kRate;
+        seed = seed * 1664525u + 1013904223u;
+        return i / beat % 3 == 0 ? 0.6f * expf(-14 * x) * sinf(6.2832f * 60 * x)
+            : i / beat % 3 == 1  ? 0.6f * expf(-22 * x) * sinf(6.2832f * 900 * x)
+                                 : 0.35f * expf(-45 * x) * (float)(int32_t)seed / 2147483648.0f;
+    };
+}
+
 // Takes of one to eight bars, MAKES on 3 LANES: the page names the lanes that change, and no other does
 void onThreeLanes() {
     Player p(200);
-    constexpr int kStep = kRate * 60 / 200 / 4;
-    uint32_t at = 0, seed = 1;
-    p.plugged = [&] {
-        const uint32_t i = at++;
-        const int kind = (int)(i / (4 * kStep) % 3);
-        const float x = (float)(i % (4 * kStep)) / kRate;
-        seed = seed * 1664525u + 1013904223u;
-        return kind == 0 ? 0.6f * expf(-14 * x) * sinf(6.2832f * 60 * x)
-            : kind == 1  ? 0.6f * expf(-22 * x) * sinf(6.2832f * 900 * x)
-                         : 0.35f * expf(-45 * x) * (float)(int32_t)seed / 2147483648.0f;
-    };
+    p.plugged = threeSounds(kRate * 60 / 200);
     p.openRec(false);
     p.ui->turn(2, 1);
     p.ui->turn(7, 4);
@@ -505,12 +507,68 @@ void onThreeLanes() {
 }
 }   // namespace
 
+// Another song lands anywhere inside KEEP on 3 LANES: nothing of the take is in it, and one UNDO brings the old one
+// back whole, however many of its lanes had the take by then
+void landsInside() {
+    int inside = 0, part = 0;
+    for (int at = 0; at < 100; at += 5) {
+        Player p(200);
+        p.plugged = threeSounds(kRate * 60 / 200);
+        std::unique_ptr<Project> next{new Project}, other{new Project}, was{new Project};
+        makeFactoryProject(1, *next);
+        strcpy(next->name, "NEXT");
+        ok(p.sv.saveSlot(3, *next), "a song to come");
+        p.tp->song.other = other.get();
+        p.tp->wires.set(Wire::SongChange, 1);
+        p.openRec(false);
+        p.ui->turn(2, 1);
+        p.key(Key::Play);
+        while (p.tp->gstep < 33) p.block();
+        midi::Event e{};
+        e.type = midi::Type::ProgramChange;
+        e.data1 = 3;
+        p.ui->midiIn(e);
+        for (int i = 0; i < 2000 && !p.tp->song.waits(); ++i) p.block();
+        p.key(Key::Add);
+        ok(p.ui->recording().state == REC_DONE && p.tp->song.waits(), "a take while a song waits");
+        memcpy((void*)was.get(), p.pj.get(), sizeof *was);
+        static int left;
+        static Player* on;
+        left = at, on = &p;
+        const int before = p.tp->song.landed;
+        p.sv.onHold = [](bool h) {
+            if (h || left-- != 0) return;
+            for (const int l = on->tp->song.landed; on->tp->song.landed == l;) on->sound();
+        };
+        p.ui->keyDown(Key::Ok);
+        p.ui->keyUp(Key::Ok);
+        p.sv.onHold = nullptr;
+        if (p.tp->song.landed == before) break;
+        ++inside;
+        p.run(0.05);
+        const std::string name = "a song lands after hold " + std::to_string(at) + " of KEEP: ";
+        const auto same = [](const Project& a, const Project& b) {
+            for (int l = 0; l < cap::kLanes; ++l)
+                if (laneBytes(a, l) != laneBytes(b, l)) return false;
+            return true;
+        };
+        part += !same(*other, *was);
+        ok(!strcmp(p.pj->name, "NEXT") && same(*p.pj, *next), name + "nothing of the take is in it");
+        p.key(Key::SongK);
+        for (int i = 0; i < 20000 && !strcmp(p.pj->name, "NEXT"); ++i) p.block();
+        p.run(0.05);
+        ok(!strcmp(p.pj->name, was->name) && same(*p.pj, *was), name + "one UNDO brings the old song back whole");
+    }
+    ok(inside > 5 && part > 2,
+       "(landed inside: " + std::to_string(inside) + ", with part of the take in: " + std::to_string(part) + ")");
+}
 int main() {
     turnedAtItsEnd();
     keptLast();
     if (engines::find(core::unit::Live)) theDot();   // its option on: play/take_bars_live_test
     mapsFull();
     onThreeLanes();
+    landsInside();
     twoBars(100, 0);
     twoBars(127, -400, true);   // far down in the mix
     twoBars(100, 0, true, 0);   // SWING goes on moving it
