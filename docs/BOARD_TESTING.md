@@ -154,6 +154,12 @@ full mix with two LIVE lanes, a hit on top of each, SHORTWAVE on one and PAWNSHO
 lane, with the line input's converter on. `songs` and `live pages` are K23's, to hold `live gov`
 against. Pass: nothing late in any part. Note `load_max` and `degrade` beside `tools/board_cost.py --live --control --ahead`.
 
+### K26: 1.1 before its release, played, its answers are in the log below
+
+`by hand` first, with a cable into LINE IN: only there does a card's build hear it (`sessionByHand`). `newest gov` plays what 1.1 brought, a part each:
+its songs, LIVE's page and REC's, takes of four and eight bars kept while the song plays, MOVE, VARY, CHOKE, SHORTWAVE on one lane and on three. Then
+`worlds` and ten minutes of hands (seeds 400 to 409). All of it plays in `_LIVE`; the release follows.
+
 **The limits table.** The next card starts from it, and changes only the rows it has a reason for. A `view` line says its own load, as a `part`
 line does; `pictures_cut` counts the pictures that ended with a rest to come, so the panel showed parts of two; `pass_at` (from K23) says where a pass of
 30 ms or more was.

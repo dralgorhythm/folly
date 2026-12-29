@@ -3312,7 +3312,7 @@ static void testHandsHaveTheirOwnFolder() {
     CHECK(homeAt("K21 next=18") == std::string(board::kHandsHome) + "/");
     CHECK(homeAt("K21 next=3") == std::string(board::kHandsHome) + "/");
     CHECK(homeAt("K16 next=12") == std::string(board::kHandsHome) + "/");
-    for (const char* run : {"K25", "K25 next=1", "K25 next=2"})
+    for (const char* run : {"K25", "K25 next=1", "K25 next=2", "K26", "K26 next=3"})
         CHECK(homeAt(run) == std::string(board::kLiveHome) + "/");
     CHECK(homeAt("K21 next=18") == std::string(board::kHandsHome) + "/");
     app::SlotInfo si;
@@ -4620,6 +4620,7 @@ void testCard() {
     testSessionLeavesARelease({"K23", "PLAY"});
     testSessionLeavesARelease({"K24", "PLAY"});
     testSessionLeavesARelease({"K25", "PLAY"});
+    testSessionLeavesARelease({"K26", "PLAY"});
     testHandsComeAfterTheCables();
     testHandsHaveTheirOwnFolder();
     testDamagedCard();

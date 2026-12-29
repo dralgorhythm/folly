@@ -92,6 +92,8 @@ struct PartSeen {
     int categories = 0, rows = 0;
     std::set<core::UnitId> engines = {};
     int keys = 0, lit = 0, worlds = 0, running = 0, homes = 0, live = 0;
+    bool varied = false;
+    int heard = 0;
 };
 static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
     static Project other;   // as on the board: a song loaded while one plays waits for the bar
@@ -108,6 +110,7 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
     int keys = 0, lit = 0;
     int running = 0, homes = 0;
     std::set<int> categories, rows;
+    bool varied = false;
     std::set<core::UnitId> engines;
     for (int i = 0; i < 1000000 && !t.done(); ++i) {
         if (r.tp.playing) r.play(8);
@@ -116,6 +119,7 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
             r.ui->tick();
         }
         const bool over = t.step(*r.ui, *r.pj, r.tp, r.sv.now);
+        varied |= (r.ui->browse().varied() != 0);
         r.ui->midiKnobs();
         r.ui->settle();
         if (const char* w = r.ui->toast())
@@ -171,6 +175,9 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
                        homes,
                        (int)std::count_if(std::begin(r.pj->sounds), std::end(r.pj->sounds),
                                           [](const Sound& s) { return s.engine == core::unit::Live; })});
+        out.back().heard = r.pj->hears;
+        out.back().varied = varied;
+        varied = false;
         worldsSeen.clear();
         printf("part %-26s song %-14s place %d, %d lanes on, playing %d, as a song %d | %s\n", t.name(), r.pj->name,
                (int)r.ui->place(), on, r.tp.playing, r.tp.songPlaying, said.substr(0, 300).c_str());
@@ -260,6 +267,23 @@ int main() {
             const bool live = has && p.name.find("LIVE") != std::string::npos;
             check(p.playing && p.lanesOn == kLanes && p.live == (live ? 2 : 0),
                   p.name + ": plays, every lane on, " + std::to_string(p.live) + " of them LIVE");
+        }
+    }
+    {
+        Rig r;
+        makeDemo(*r.pj);
+        for (const PartSeen& p : playParts(r, board::PartTour::Newest)) {
+            const auto has = [&](const char* w) { return p.name.find(w) != std::string::npos; };
+            check(p.lanesOn == kLanes, p.name + ": every lane on");
+            check((p.live >= 2) == (has("LIVE") || has("REC") || p.live > 0), p.name + ": LIVE where it says so");
+            if (has("LIVE'S PAGE")) check(p.place == Place::Excite, p.name + ": LIVE's own page");
+            if (has("REC"))
+                check(p.heard == (has("3 LANES") ? 7 : 1),
+                      p.name + ": the lane it says is heard");   // no recorder in this rig
+            if (has("REC, 2")) check(p.toast.find("REC") != std::string::npos, "REC was asked for");
+            if (has("MOVE")) check(p.asSong, "the song plays from its parts");
+            if (has("VARY")) check(p.varied, "VARY turned the sound");
+            if (has("SHORTWAVE")) check(p.fx == core::unit::LaneShortwave, "SHORTWAVE in the first lane");
         }
     }
     for (const auto kind : {board::PartTour::Vending, board::PartTour::Mirror}) {

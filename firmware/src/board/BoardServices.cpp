@@ -111,8 +111,8 @@ void keepListening() {
     if (on == hearing.on() && plays == played && asked == heard && instrument.lineSide() == side) return;
     lineIn.want(audio::LineIn::Strip, on && asked < 0);
     switchLineIn();
-    // a card's runs have no cable: the first lane is heard there, with the converter on all the same
-    const int lane = kBoardSessions && on && asked < 0 ? 0 : asked;
+    // a card's runs have no cable, but a person's: the first lane is heard there, with the converter on all the same
+    const int lane = kBoardSessions && !sessionByHand() && on && asked < 0 ? 0 : asked;
     const app::AudioHold hold(boardServices());
     hearing.listen(!on            ? audio::Hearing::Nothing
                        : lane < 0 ? audio::Hearing::Line

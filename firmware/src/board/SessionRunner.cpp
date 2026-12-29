@@ -165,7 +165,9 @@ static const char* pageName(int place) {
                           (unsigned long)w.path.at[i].lr);
 #endif
     // the cost model's unit x100, with any amp of the scene's
-    if ((gRun->parts == SessionParts::Slots || gRun->parts == SessionParts::Twelve) && blocks && (size_t)n < sizeof(t))
+    if ((gRun->parts == SessionParts::Slots || gRun->parts == SessionParts::Twelve ||
+         gRun->parts == SessionParts::Newest) &&
+        blocks && (size_t)n < sizeof(t))
         n += snprintf(t + n, sizeof(t) - n, " slots_units_x100=%lu",
                       (unsigned long)((instrument.effects().cycles().amp - gS->partSlots) * 100u / blocks /
                                       ((uint64_t)cost::kPlainCycles * I2S_BLOCK_SIZE)));
