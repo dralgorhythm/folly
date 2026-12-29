@@ -20,7 +20,8 @@ with every slice map in use.
 
 **OK** (three bars) makes the lane a plain sampler on SYNC. Its steps, effects, sends and movers are cleared in every Ground, and a card on the table
 lets go of it, so that it plays what went round. The first slice carries the SWING it was played with (`kSliceSwing`), or SWING would move it twice. A
-take of FOLLY mutes the lanes that sounded in it, or the song would play twice. One UNDO brings all of it back.
+take of LINE IN is the bare voice, and its lane gets the VOICE TUNE it was heard through. A take of FOLLY mutes the lanes that
+sounded in it, or the song would play twice. One UNDO brings all of it back.
 
 HEARS is also what LIVE plays: LINE IN or a lane, saved with the song (`Project::hears`). FOLLY is for one take and changes neither. A
 take of a lane goes round in that lane's place, and mutes it when it is kept.
