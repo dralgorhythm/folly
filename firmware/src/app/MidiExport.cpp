@@ -55,12 +55,8 @@ struct Event {
     uint32_t tick;
     uint8_t lane, status, note, vel;
 };
-<<<<<<< HEAD
 constexpr int kEvents = 2 * kMidiMostNotes;
 static_assert(sizeof(Event) * kEvents <= kWorkroom);
-=======
-constexpr int kEvents = 2 * kMidiMostNotes;   // 384 KB, taken once
->>>>>>> origin/main
 Event* gEvents = nullptr;
 void* gSequencer = nullptr;
 void* gTransport = nullptr;
