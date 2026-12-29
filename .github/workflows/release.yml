@@ -14,7 +14,7 @@ on:
         default: true
 permissions:
   contents: read
-concurrency: { group: "release-${{ inputs.practice }}", cancel-in-progress: false }   # a practice that waits for its yes holds up no release
+concurrency: { group: "release-${{ inputs.practice && github.run_id }}", cancel-in-progress: false }   # a practice that waits for its yes holds up no release
 jobs:
   # What would stop the release at its last step, asked first
   ready:
@@ -28,6 +28,7 @@ jobs:
       commit: ${{ steps.what.outputs.commit }}
       version: ${{ steps.what.outputs.version }}
       guarded: ${{ steps.what.outputs.guarded }}
+      same: ${{ steps.what.outputs.same }}
     steps:
       - uses: actions/checkout@v7
       - id: what
@@ -51,13 +52,14 @@ jobs:
           green=$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit/check-runs?check_name=gate&filter=latest" --jq '[.check_runs[].conclusion] | length > 0 and all(. == "success")')
           [ "$green" = true ] || stop "CI is not green on ${commit:0:9}: wait for it, or run the workflow CI on that branch"
           # GitHub lets no workflow tag a commit whose workflows are not main's
-          git diff --quiet "$commit" "$GITHUB_SHA" -- .github/workflows || stop "$REF has other workflows than main: on that branch, git checkout origin/main -- .github/workflows"
+          same=true
+          git diff --quiet "$commit" "$GITHUB_SHA" -- .github/workflows || { same=false; stop "$REF has other workflows than main: on that branch, git checkout origin/main -- .github/workflows"; }
           # an environment that isn't there is made by the first job that names it, with nobody to ask
           if gh api "repos/$GITHUB_REPOSITORY/environments/release" --jq '.protection_rules[].type' 2>/dev/null | grep -qx required_reviewers; then guarded=true
           else guarded=false; stop "the environment 'release' has no required reviewer (docs/RELEASE.md)"; fi
           if [ "$PRACTICE" = true ]; then python3 tools/release_notes.py "$version" --practice > notes.md; else python3 tools/release_notes.py "$version" > notes.md; fi
           where=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$commit" --jq '"\(.ahead_by) commits that main does not have, \(.behind_by) behind it"')
-          printf '%s\n' "commit=$commit" "version=$version" "guarded=$guarded" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "commit=$commit" "version=$version" "guarded=$guarded" "same=$same" >> "$GITHUB_OUTPUT"
           { echo "**Folly $version**, commit [${commit:0:9}]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$commit): $where."; echo
             echo "No runner can play it on a board. Before the yes: the zip from this run installed on one, its row in the log of docs/BOARD_TESTING.md, and the owner has played it."; echo
             echo "Its page will say:"; echo; echo ---; echo; cat notes.md; } >> "$GITHUB_STEP_SUMMARY"
@@ -109,13 +111,14 @@ jobs:
           PRACTICE: ${{ inputs.practice }}
           VERSION: ${{ needs.ready.outputs.version }}
           COMMIT: ${{ needs.ready.outputs.commit }}
+          SAME: ${{ needs.ready.outputs.same }}
         run: |
           # the environment may have lost its reviewer, or been deleted, since `ready` looked
           yes=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/approvals" --jq 'any(.[]; .state == "approved" and any(.environments[]; .name == "release"))')
           [ "$yes" = true ] || { echo "::error::nobody approved this run"; exit 1; }
           sha256sum -c SHA256SUMS
           tag=v$VERSION; title="Folly $VERSION"; at=$COMMIT
-          if [ "$PRACTICE" = true ]; then tag=practice-$GITHUB_RUN_ID; title="Practice of $title"; at=$GITHUB_SHA; fi   # (an old tag's workflows differ from main's)
+          if [ "$PRACTICE" = true ]; then tag=practice-$GITHUB_RUN_ID; title="Practice of $title"; [ "$SAME" = true ] || at=$GITHUB_SHA; fi   # (an old tag's workflows differ from main's)
           releases=repos/$GH_REPO/releases
           # by its number from here on, never by its tag: a draft may share a tag with a release that is out
           out=$(gh api "$releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\" and (.draft | not)) | .id")

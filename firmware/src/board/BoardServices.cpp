@@ -30,8 +30,9 @@ bool CardExport::close(bool keep) {
     if (keep) showBusy(app::Toast::Checking);   // reads all of it back
     return board::card.exportClose(keep);
 }
-// the output block waits its turn and plays, and the input waits for its block to fill
-static constexpr uint8_t kInputLate = (DBOY_AUDIO_AHEAD ? 3 : 2) * I2S_BLOCK_SIZE;
+// the output block waits its turn and plays, the input waits for its block to fill, and the codec takes 24 samples both
+// ways together (measured with a cable from LINE OUT to LINE IN)
+static constexpr uint8_t kInputLate = (DBOY_AUDIO_AHEAD ? 3 : 2) * I2S_BLOCK_SIZE + 24;
 static CardExport cardExport;
 audio::ExportFiles& exportFiles() { return cardExport; }
 
@@ -84,7 +85,20 @@ static void scratchLent() {   // call before using it over many passes
     allPhrases();
 }
 
-static bool lineInOn = false;
+void tellLineIn() {
+    if (!dac.lineOpened) return;
+    dac.lineOpened = false;
+    lineIn.opened(audioEngine.i2sOverruns);
+}
+
+// The converter, as those who want the line input have it
+static void switchLineIn() {
+    static bool runs = false;
+    if (lineIn.on() == runs) return;
+    runs = !runs;
+    if (runs) dac.enableLineIn();
+    else dac.disableLineIn();
+}
 
 #if DBOY_BOARD_SESSION
 LongestHold longestHold;
@@ -131,15 +145,8 @@ class BoardServices : public app::Services {
     bool recAvailable() override { return true; }
     void recListen(const app::RecSettings& s, bool on) override {
         const bool line = on && s.source == 0;
-        // off when not in use: the ADC adds a little hiss
-        if (line && !lineInOn) {
-            dac.enableLineIn();
-            lineInOn = true;
-        }
-        if (!line && lineInOn) {
-            dac.disableLineIn();
-            lineInOn = false;
-        }
+        lineIn.want(audio::LineIn::Page, line);
+        switchLineIn();
         if (line) dac.setLineInGain(s.gain);
         recorder.setSource(s.source == 0 ? audio::Recorder::Line : audio::Recorder::Output);
         recorder.setMonitor(on ? s.monitor / 127.0f : 0.0f);
@@ -147,6 +154,7 @@ class BoardServices : public app::Services {
     }
     bool recStart(const app::RecSettings& s) override {
         dac.finishLineIn();
+        tellLineIn();
         size_t frames = 0;
         int16_t* at = board::card.lendPool(frames);
         if (frames < AUDIO_SAMPLE_RATE / 2 || frames < s.need) {

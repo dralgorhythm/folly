@@ -38,8 +38,7 @@ void AudioEngine::onBlock(int half) {
 #if DBOY_AUDIO_AHEAD
     const uint32_t missed = ahead_.missed;
     if (release_) release_(nextSends_);
-    if (ahead_.handOver(i2s_txBuffer, half, recorder_ && recorder_->hears() ? rx : nullptr, t0))
-        nextSends_ = spareSends_;
+    if (ahead_.handOver(i2s_txBuffer, half, line_ && line_->on() ? rx : nullptr, t0)) nextSends_ = spareSends_;
     NVIC_SetPendingIRQ(kRenderIrq);
 #else
     renderBlock(rx);
@@ -60,6 +59,7 @@ void AudioEngine::onBlock(int half) {
 #endif
 }
 
+static_assert(I2S_BLOCK_SIZE <= audio::LineIn::kMost, "the line input holds a block");
 static_assert(I2S_BLOCK_SIZE % 32 == 0 && I2S_BLOCK_SIZE <= 64,
               "what an effect a lane holds is promised (fx/lane/LaneFx.h, process)");
 
@@ -71,9 +71,10 @@ void AudioEngine::renderBlock(const uint32_t* rx) {
     } else {
         for (int i = 0; i < I2S_BLOCK_SIZE; ++i) left_[i] = right_[i] = 0.0f;
     }
-    if (recorder_)
-        recorder_->block(rx, left_, right_, I2S_BLOCK_SIZE,
-                         renderer_ && recorder_->inBars() ? renderer_->barNow(I2S_BLOCK_SIZE) : BarNow{});
+    if (!recorder_) return;
+    if (line_->on()) line_->block(rx, I2S_BLOCK_SIZE);
+    recorder_->block(*line_, left_, right_, I2S_BLOCK_SIZE,
+                     renderer_ && recorder_->inBars() ? renderer_->barNow(I2S_BLOCK_SIZE) : BarNow{});
 }
 
 void AudioEngine::toCodec(uint32_t* out) const {
