@@ -471,7 +471,7 @@ GAIN: How much to turn the input up.
 MAKES: ONE LANE, or 3 LANES: the low, middle and high sounds of the take on a lane each.
 THRESHOLD: How loud before a take starts by itself. BY HAND: it starts when you say.
 INPUT: Left, right or both.
-MONITOR: How loud you hear the input. Silent while an open LIVE lane plays it.
+MONITOR: How loud you hear the input. Silent under an open LIVE lane.
 AUTO STOP: Ends the take after this much silence.
 BARS: How long a take is while the song plays. FREE: until you stop it.
 

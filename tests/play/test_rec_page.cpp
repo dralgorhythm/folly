@@ -168,7 +168,7 @@ int main() {
     p.tp->staysOpen = 1;   // (the audio says so: tests/audio/test_open_lane.cpp)
     p.run(0.1);
     p.ui->turn(5, 1);
-    ok(p.ui->recSettings().laneOpen && p.said() == "AN OPEN LANE PLAYS IT", "an open lane does it: " + p.said());
+    ok(p.ui->recSettings().laneOpen && p.said() == "OPEN LANE PLAYS IT", "an open lane does it: " + p.said());
     p.pj->sounds[0].mute = 1;
     p.run(0.1);
     ok(!p.ui->recSettings().laneOpen, "a muted one doesn't");

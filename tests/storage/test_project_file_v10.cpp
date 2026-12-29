@@ -245,12 +245,12 @@ static void testOlderIsRefused() {
         ok(load(save(a), b) && !memcmp(a.mixMovers, b.mixMovers, sizeof a.mixMovers), "the mix's own movers are saved");
         a.mixMovers[2] = {};
     }
-    // the last byte but one of META: the mark on a song's steps. Only a lit step under a rhythm meant something else
+    // the last byte but three of META: the mark on a song's steps. Only a lit step under a rhythm meant something else
     // before it
     const auto unmarked = [&] {
         std::vector<uint8_t> o = save(a);
         o[(size_t)findSection(o, kTagMeta) + 12 +
-          (size_t)(o[(size_t)findSection(o, kTagMeta) + 8] | o[(size_t)findSection(o, kTagMeta) + 9] << 8) - 2] = 0;
+          (size_t)(o[(size_t)findSection(o, kTagMeta) + 8] | o[(size_t)findSection(o, kTagMeta) + 9] << 8) - 4] = 0;
         restamp(o);
         return o;
     };
@@ -270,7 +270,7 @@ static void testOlderIsRefused() {
     ++later[(size_t)findSection(later, kTagMeta) + 12 +
             (size_t)(later[(size_t)findSection(later, kTagMeta) + 8] |
                      later[(size_t)findSection(later, kTagMeta) + 9] << 8) -
-            2];
+            4];
     restamp(later);
     ok(!load(later, b), "a mark from a later build, whose steps may mean another thing, is refused");
     memcpy((void*)&b, (const void*)&before, sizeof b);
@@ -1680,7 +1680,7 @@ static void testHears() {
         f[meta + 9] = (uint8_t)((len - less) >> 8);
         restamp(f);
         ok(load(f, b) && !b.lineSide && b.lineGain == (less < 2 ? 15 : 0) && b.hears == (less < 3 ? cap::kLanes : 0),
-           "a song older by " + std::to_string(less) + " has the start values there");
+           ("a song older by " + std::to_string(less) + " has the start values there").c_str());
     }
 }
 
