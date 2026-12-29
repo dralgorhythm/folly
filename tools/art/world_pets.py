@@ -58,10 +58,10 @@ def cast():
     for i, r in enumerate(((LIE, {5: 'P', 6: 'PP'}), (LOOK, {4: 'P', 5: 'PP'}))): text(f'fern lie {i}', 206 + 18 * i, 40, [r[1].get(k, '') + q[len(r[1].get(k, '')):] for k, q in enumerate(r[0])])
     for i, e in enumerate(({5: 'L', 6: 'WW'}, {3: 'W', 4: 'LL'})): text(f'tiny sun {i}', 246 + 15 * i, 40, [e.get(k, '') + r[len(e.get(k, '')):] for k, r in enumerate(NAP)])
     wing = dict(m=LANE, l=LIT, s=SHADE, K=OF['ink'], W=OF['white'], n=OF['glow2'], V=OF['eye'])
-    for i, (name, rows) in enumerate((n, r.split()) for n, wings in birds.FLIERS.items() for r in wings): text(f'{name} {i % 3}', 2 + (birds.WING + 2) * i, 150, rows, wing)
+    for i, (name, rows) in enumerate((n, r.split()) for n, wings in birds.FLIERS.items() for r in wings): text(f'{name} {i % 3}', 2 + (birds.WING + 2) * i, 60, rows, wing)
     # its plain and its lit yellow are the sheet's keys
     of = gecko.tones((OF['rust'], OF['pale'], LANE, LIT), (OF['rust'], OF['fur'], OF['glow2'], OF['white']), OF['deep'], OF['ink'], OF['nose'])
-    for i, s in enumerate(gecko.frames()): x, y = 6 + i % 6 * (gecko.W + 2), 88 + i // 6 * (gecko.H + 2); gecko.lay(p, s, x, y, of); at[f'gecko {i}'] = (x, y, gecko.W, gecko.H)
+    for i, s in enumerate(gecko.frames()): x, y = 6 + i % 6 * (gecko.W + 2), 86 + i // 6 * (gecko.H + 2); gecko.lay(p, s, x, y, of); at[f'gecko {i}'] = (x, y, gecko.W, gecko.H)
     for i, r in enumerate(POSTIE): text(f'postie {i}', 6 + 13 * i, 70, [q.ljust(11, '.') for q in r])
     return p, at
 if __name__ == '__main__':

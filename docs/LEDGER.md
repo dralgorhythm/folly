@@ -113,7 +113,7 @@ Aim for about 60 tiles while playing and no idle animation. When a change beats 
 | BOW hand | 121 | the window next door: she bows with every note |
 | BOW bright | 310 | the same while a hand turns BRIGHT |
 | STRING body | 78 | the washing line while DECAY rings |
-| WORLD fireflies | 31 | the clusters' glows and flashes over a still backdrop |
+| WORLD fireflies | 33 | the clusters' glows and flashes over a still backdrop |
 | WORLD sandpile | 115 | the hopper, the rope and the waves; the release drops it all |
 | SAMPLER sample | 91 | a light where the sample reads, Fern, the surf |
 | SAMPLER loop | 61 | the wave swells, and a light goes round the loop |

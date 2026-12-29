@@ -117,7 +117,7 @@ constexpr struct {
 
 // Fern and the beaver, off the sheet (tools/art/fireflies.py): one small act at a time, by turns. The
 // cluster over the beaver lights its edge.
-constexpr gfx::Figure kFern{6, 2, 40, 22}, kBeaver{6, 26, 21, 13};
+constexpr gfx::Figure kFern{6, 0, 40, 22}, kBeaver{132, 0, 21, 13};
 constexpr int kByBeaver = 1;   // a cluster
 constexpr uint32_t kMoonlit = 0x7886a8;
 void company(gfx::Canvas& c, const gfx::Pets& pets, const gfx::Backdrop& sheet, uint32_t onBeaver) {
@@ -127,7 +127,7 @@ void company(gfx::Canvas& c, const gfx::Pets& pets, const gfx::Backdrop& sheet, 
     };
     const uint32_t fern = pets.turn(0, 2), beaver = pets.turn(1, 2);
     // up, and two wags
-    draw(kFern, fern >= 2000 ? 0 : 1 + (fern >= 500 && fern / 250 % 2 == 0), 171, 144, kMoonlit);
+    draw(kFern, fern >= 2000 ? 0 : 1 + (fern >= 500 && fern / 250 % 2 == 0), 177, 144, kMoonlit);
     // sits, leans, pushes the stick home twice; then the tail, up and down
     static constexpr uint8_t kWork[] = {1, 2, 2, 1, 2, 2, 1, 0, 3, 0};
     constexpr uint32_t kPoseMs = 180;

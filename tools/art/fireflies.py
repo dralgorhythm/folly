@@ -9,7 +9,7 @@ import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
 from pk import *; import birds, cast, pets
 INK, FG, GND, GRASS, REED, SKY0, SKY1, SKY2, SKY3, MIST, CREAM, WAT, WATL, WOOD, WOODL, WARM = range(16)
 PAL = [0x080a14, 0x0e1a24, 0x162a30, 0x24443e, 0x6f8f5e, 0x0a1022, 0x131f3c, 0x20325a, 0x3a5280, 0x6480a2, 0xece6c8, 0x1a3454, 0x4672a0, 0x2e2832, 0x6a5650, 0xf0b060]
-PONDS = ((57, 128, 38, 9), (140, 140, 26, 5.5), (204, 120, 21, 4.5), (267, 135, 38, 9), (112, 117, 10, 3.5))
+PONDS = ((57, 126, 38, 8), (140, 140, 26, 5.5), (204, 120, 21, 4.5), (267, 135, 38, 9), (112, 117, 10, 3.5))
 REEDS = ((71, 107, 5), (67, 107, 10), (69, 112, 5), (114, 135, 4), (162, 133, 4), (167, 130, 3))  # a flash lights these: kReeds
 MOON = 239, 41
 HOUSE = '''
@@ -54,7 +54,7 @@ def willow(p, x, base):  # a leaning trunk, and curtains of leaves with sky betw
     p.m(m, INK); p.m(lit & m, GND); p.m(p.edge(m, 0, 1) & lit, GRASS)
 def pond(p, i):
     cx, cy, rx, ry = PONDS[i]
-    ang = np.arctan2(p.yy - cy, (p.xx - cx) * ry / rx); wob = np.interp(ang, np.linspace(-np.pi, np.pi, 64), 1 + wobble(64, .10, 40 + i))
+    ang = np.arctan2(p.yy - cy, (p.xx - cx) * ry / rx); wob = np.interp(ang, np.linspace(-np.pi, np.pi, 64), 1 + wobble(64, .10 if i else .02, 40 + i))  # the first is even: the dam follows its edge
     return ((p.xx - cx) / rx) ** 2 + ((p.yy - cy) / ry) ** 2 <= wob ** 2
 def water(p, e, seed, cy, ry):
     p.m(e, WAT); R = rng(seed); ys, xs = np.nonzero(e)
@@ -66,25 +66,24 @@ def water(p, e, seed, cy, ry):
             p.m(e & (p.yy == y) & (p.xx >= x0) & (p.xx < x0 + L), SKY3 if R.random() < .6 else WATL)
     p.m(p.edge(e, -1, 0), INK)  # the far bank's shadow
     p.m(p.edge(e, 1, 0), GRASS)  # the near lip
-def dam(p):  # sticks and mud across the pond's near side, its crest level where the beaver stands
-    R = rng(33); x0, x1 = 47, 103; X = np.arange(W); u = np.clip((X - x0) / (x1 - x0), 0, 1)
-    crest = 134 - 1.0 * np.sin(u * math.pi) - 4.5 * np.clip((u - .72) / .28, 0, 1) ** 1.4 - 1.5 * np.clip((.2 - u) / .2, 0, 1); foot = crest + 2 + 7.5 * np.sin(np.clip(u, .04, .96) * math.pi) ** .5
+def dam(p):  # sticks and mud on the first pond's near edge, from bank to bank, its face lower where it is further off
+    cx, cy, rx, ry = PONDS[0]; R = rng(33); x0, x1 = 36, 93; X = np.arange(W); u = np.clip((X - x0) / (x1 - x0), 0, 1)
+    edge = cy + ry * np.sqrt(np.clip(1 - ((X - cx) / rx) ** 2, 0, 1)); crest = np.round(edge) - 1
+    foot = crest + np.round((8.5 - 3.5 * u) * np.clip(np.minimum(u, 1 - u) * 9, .3, 1))
     m = (p.xx >= x0) & (p.xx <= x1) & (p.yy >= crest[None, :]) & (p.yy < foot[None, :])
-    p.m(np.roll(m, 2, 0) & ~m & (p.yy > 134), INK)  # its shadow on the grass
+    p.m(np.roll(m, 2, 0) & ~m & (p.yy > cy + 4), INK)  # its shadow on the grass
     p.m(m, WOOD); p.m(p.edge(m, 1, 0), INK)
-    for k in range(64):  # sticks, laid across each other
-        cx = int(R.integers(x0 + 2, x1 - 2)); y = R.uniform(crest[cx], foot[cx] - 1); L = int(R.integers(5, 11)); s = R.choice([-.45, -.25, .2, .4]); c = (INK, WOODL, WOODL, WOOD)[int(R.integers(0, 4))]
+    for k in range(60):  # sticks, laid across each other
+        x = int(R.integers(x0 + 2, x1 - 2)); y = R.uniform(crest[x] + 1, foot[x] - 1); L = int(R.integers(5, 11)); slope = R.choice([-.45, -.25, .2, .4]); c = (INK, WOODL, WOODL, WOOD)[int(R.integers(0, 4))]
         for d in range(L):
-            xx, yy = cx - L // 2 + d, int(round(y + s * (d - L / 2)))
-            if 0 <= xx < W and crest[min(xx, W - 1)] - 1 <= yy < foot[min(xx, W - 1)]: p.a[yy, xx] = c
-    for x, y, L, s in ((54, 132, 7, -.6), (64, 132, 5, .5), (97, 129, 8, -.7), (101, 129, 5, .4)):  # ends that stick out
-        for d in range(L): p.a[int(round(y + s * d)), x + d] = WOODL if d else WOOD
-        p.a[int(round(y + s * (L - 1))), x + L - 1] = MIST
-    for x in range(x0 + 14, x1 - 12):  # mud patted flat on the crest, and the moon on it
-        p.a[int(math.ceil(crest[x])), x] = WOODL if (x // 5) % 3 else MIST
-    for x, n in ((92, 6), (94, 7), (69, 5)):  # water finds its way through
-        for d in range(n):
-            y = int(crest[x]) + 2 + d; p.a[y, x] = MIST if d % 3 == 0 else WATL
+            xx, yy = x - L // 2 + d, int(round(y + slope * (d - L / 2)))
+            if m[yy, xx]: p.a[yy, xx] = c
+    for x, L, slope in ((42, 6, -.6), (52, 5, .4), (87, 6, -.7), (91, 4, -.3)):  # ends that stick out
+        for d in range(L): p.a[int(round(crest[x] + slope * d)), x + d] = WOODL if d < L - 1 else MIST
+    for x in range(x0 + 3, x1 - 2):  # mud patted flat on the crest, and the moon on it
+        p.a[int(crest[x]), x] = WOODL if (x // 5) % 3 else MIST
+    for x, n in ((57, 6), (86, 5), (88, 5)):  # water finds its way through
+        for d in range(n): p.a[int(crest[x]) + 1 + d, x] = MIST if d % 3 == 0 else WATL
 def paint():
     p = Pic(PAL); X = np.arange(W)
     # sky: level bands, lighter toward the hills
@@ -115,30 +114,36 @@ def paint():
     p.dither(gm & (p.yy >= 144) & (p.yy < 148), FG, 2); p.m(p.yy >= 148, FG); p.dither((p.yy >= 162) & (p.yy < 166), INK, 2); p.m(p.yy >= 166, INK)
     R = rng(8)
     for x0, x1, y in ((206, 250, 113), (216, 262, 115), (232, 258, 117), (244, 300, 122), (176, 200, 128), (182, 226, 130), (196, 222, 132), (98, 130, 124), (108, 150, 126), (20, 44, 113), (6, 26, 116)): p.rect(x0, y, x1, y + 1, GRASS)  # where the moon lies on the grass
-    # the path, from the door to the gate in front
-    way = np.array([(166, 89), (170, 93), (164, 98), (169, 104), (178, 111), (177, 119), (177, 126), (190, 133), (210, 141), (216, 152), (214, 179)], float)
+    # the path, from the door to your feet: wider than Fern is long where Fern lies, and narrower by the same rule all
+    # the way up (its bends lie flatter the further off they are)
+    way = np.array([(166, 89), (168, 92), (171, 94), (168, 97), (164, 100), (164, 104), (169, 109), (172, 114), (172, 121), (179, 129), (190, 137), (200, 144), (212, 152), (227, 163), (244, 179)], float)
     for y in range(89, 180):
-        cx = np.interp(y, way[:, 1], way[:, 0]); w = max(0, (y - 100) / 13); x0, x1 = int(round(cx - w)), int(round(cx + w)) + 1
-        p.a[y, x0:x1] = WOOD
-        if y > 112: p.a[y, x1 - 1] = WOODL
+        cx = np.interp(y, way[:, 1], way[:, 0]); wide = np.interp(y, (89, 98, 108, 114, 144, 179), (1.5, 3, 6, 12, 50, 94)); rough = .02 * wide * math.sin(y * 1.9)
+        x0, x1 = int(round(cx - wide / 2 + rough)), int(round(cx + wide / 2 + rough)); p.a[y, x0:x1] = WOOD
+        if y > 100: p.a[y, x1 - 1] = WOODL
+    R = rng(14)
+    for y in range(116, 166, 2):  # the ground in it, in level flecks that grow toward you
+        cx = np.interp(y, way[:, 1], way[:, 0]); half = np.interp(y, (114, 144, 179), (6, 25, 47)); L = 1 + (y - 108) // 9
+        for c in (GND, WOODL) if y % 4 else (GND,): x = int(cx + R.uniform(-.8, .6) * half); p.rect(x, y, x + L, y + 1, c)
+    p.dither((p.yy >= 158) & (p.yy < 164) & (p.a == WOOD), INK, 2); p.m((p.yy >= 164) & (p.a == WOOD), INK)
     for i in (0, 4, 2, 3, 1): water(p, pond(p, i), 90 + i, *PONDS[i][1::2])
     for y, w, dx in ((129, 6, 1), (131, 3, 3), (133, 5, 0), (135, 2, 3), (136, 3, 0), (139, 2, 2)): p.rect(241 - w // 2 + dx, y, 241 - w // 2 + dx + w, y + 1, CREAM if w > 4 else MIST)  # the moon's path
     # the stream from the dam's foot to the next pond
-    for y, x0, x1 in ((139, 90, 98), (140, 91, 104), (141, 95, 113), (142, 101, 120), (143, 108, 122)): p.rect(x0, y, x1, y + 1, WAT); p.a[y, x0] = INK
-    for x, y, L in ((91, 139, 5), (97, 140, 4), (103, 141, 6), (112, 142, 5)): p.rect(x, y, x + L, y + 1, WATL)
-    p.a[139, 91] = p.a[139, 94] = p.a[139, 69] = MIST
+    for y, x0, x1 in ((136, 86, 93), (137, 87, 98), (138, 90, 106), (139, 96, 115), (140, 103, 120), (141, 110, 121)): p.rect(x0, y, x1, y + 1, WAT); p.a[y, x0] = INK
+    for x, y, L in ((88, 137, 5), (94, 138, 4), (100, 139, 6), (108, 140, 5)): p.rect(x, y, x + L, y + 1, WATL)
+    p.a[136, 87] = p.a[136, 89] = MIST
     willow(p, 116, 114)
     dam(p)
     # what the beaver felled: a gnawed stump, its cut pale
-    for y, x0, x1, c in ((139, 33, 34, CREAM), (140, 32, 35, WOODL), (141, 32, 35, WOODL), (142, 31, 36, WOOD), (143, 31, 36, WOOD), (144, 30, 37, WOOD)): p.rect(x0, y, x1, y + 1, c)
-    p.rect(35, 142, 36, 144, WOODL); p.rect(29, 145, 38, 146, INK); p.a[143, 39] = p.a[144, 41] = p.a[142, 28] = WOODL
+    for y, x0, x1, c in ((136, 23, 24, CREAM), (137, 22, 25, WOODL), (138, 22, 25, WOODL), (139, 21, 26, WOOD), (140, 21, 26, WOOD), (141, 20, 27, WOOD)): p.rect(x0, y, x1, y + 1, c)
+    p.rect(25, 139, 26, 141, WOODL); p.rect(19, 142, 28, 143, INK); p.a[140, 29] = p.a[141, 31] = p.a[139, 18] = WOODL
     # grass in tufts, larger toward you
     R = rng(21)
     for k in range(70):
         y = int(112 + 48 * R.random() ** .8); x = int(R.integers(2, W - 3)); h = 1 + (y - 104) // 14; c = GRASS if y < 150 else SKY1
         if not np.isin(p.a[y - h:y + 1, x - 1:x + 2], (GND, FG)).all(): continue
         p.a[y - h:y + 1, x] = c; p.a[y - h:y - h // 2, x + 2] = p.a[y - h // 2:y + 1, x + 1] = c; p.a[y - h // 2 - 1:y - 1, x - 1] = c
-    p.m(p.ell(190, 143, 21, 1.6), INK)  # under Fern
+    p.m(p.ell(196, 143, 21, 1.6), INK)  # under Fern
     R = rng(3)
     for cx, cy, n in ((22, 128, 6), (165, 138, 3), (186, 118, 4), (225, 119, 4), (230, 131, 4), (302, 134, 7), (103, 116, 3)):  # reeds at the ponds' ends
         for k in range(n):
@@ -213,9 +218,9 @@ def sheet():
     for i, (up, wag) in enumerate(((0, 0), (1, 0), (1, 1))):
         s = pets.fern_lie(False, wag)
         if up: s.over = []; s.put(23, 0, pets.UP, pets.F)
-        x = 6 + 42 * i; pets.stamp(p, s, x, 2, of); moonlit(p.a, x, 2, 40, 22)
+        x = 6 + 42 * i; pets.stamp(p, s, x, 0, of); moonlit(p.a, x, 0, 40, 22)
     key = {k: p.pal.index(hexc(c)) for k, c in BEAVER.items()} | dict(r=cast.LANE)
-    for i, rows in enumerate((SITS, LEANS, PUSHES, SLAPS)): p.text(6 + 23 * i, 26, rows.split(), key)
+    for i, rows in enumerate((SITS, LEANS, PUSHES, SLAPS)): p.text(132 + 23 * i, 0, rows.split(), key)
     return p
 if __name__ == '__main__':
     (sheet() if sys.argv[1] == '--cast' else paint()).save(sys.argv[-1])
