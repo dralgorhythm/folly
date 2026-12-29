@@ -26,7 +26,7 @@ void barsOf(Text& t, int n) {
 bool tooQuiet(const Bench& b) {
     constexpr int kSoft = 70;   // as Icing::of
     const int last = b.icing(1).most();
-    return last > 8 && last < kSoft && b.icing(0).most() < kSoft;
+    return b.goes() && last > 8 && last < kSoft && b.icing(0).most() < kSoft;
 }
 
 void says(Text& t, const Ui& ui, const UiFrameState& f, bool loud) {
@@ -43,7 +43,7 @@ void says(Text& t, const Ui& ui, const UiFrameState& f, bool loud) {
         else t.add("WHAT YOU PLAYED LAST");
     } else if (r.state == REC_DONE) t.add("TAKE DONE: ").fixed((double)r.frames / r.rate, 1).add(" s");
     else if (loud) t.add(s.source != REC_LINE ? "TOO LOUD" : "TOO LOUD: GAIN DOWN");
-    else if (r.state != REC_DONE && s.source == REC_LINE && ui.project().lineGain < 15 && tooQuiet(*f.heard.bench))
+    else if (r.state == REC_IDLE && s.source == REC_LINE && ui.project().lineGain < 15 && tooQuiet(*f.heard.bench))
         t.add("TOO QUIET: GAIN UP");
     else if (r.state == REC_ARMED && !r.bars) t.add("WAITING FOR SOUND");
     else if (r.state == REC_ARMED && !f.tp.playing) t.add("PLAY STARTS IT");
