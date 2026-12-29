@@ -1,4 +1,4 @@
-# Builds the website and puts it on GitHub Pages (docs/RELEASE.md). Started by hand, and only from main.
+# Builds the website and puts it on GitHub Pages (docs/RELEASE.md). Started by hand or by release.yml, and only from main.
 # While docs/VERSION.txt has no release with its install zip, no page offers the download (tools/make_site_zip.sh --before-release).
 name: publish the site
 on:
@@ -7,6 +7,9 @@ on:
       ref:
         description: What to build, a tag or a commit. Empty, main as it is
         default: ""
+  workflow_call:
+    inputs:
+      ref: { type: string, required: true }
 permissions:
   contents: read
 concurrency: { group: site, cancel-in-progress: false }
