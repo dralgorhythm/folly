@@ -193,7 +193,9 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
                                f.moves,
                                views::backdropOf(so.engine + kCast),
                                swapOf(f, pages[enginePageOf(page)], so.engine),
-                               f.heard.bench ? &f.heard : nullptr};
+                               f.heard.bench ? &f.heard : nullptr,
+                               0.0f,
+                               views::backdropOf(so.engine)};
             if (const SceneDraw scene = sceneOf(so.engine, pages[enginePageOf(page)])) {
                 if (pos < 0) ui.heardNow(v, nd);
                 inRange(so.engine, v, nd);

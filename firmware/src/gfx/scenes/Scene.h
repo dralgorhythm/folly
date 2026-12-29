@@ -24,7 +24,7 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // MODAL
 void aquarium(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // FM
 void nextDoor(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // BOW
 void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // GRAIN
-void lampAndBread(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // LIVE
+void sliceOfCake(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // LIVE
 void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // the sampler's SAMPLE
 void beachWave(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // its FILTER
 // the mix's: BITS cuts terraces, RATE blocks (0..1); KEEP LOW holds it up; GRIT MIX is the fire's light

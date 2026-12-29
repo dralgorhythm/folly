@@ -10,8 +10,10 @@
 #include <regex>
 
 #include "../board/FakeLcdBus.h"
+#include "../play/LivePlace.h"
 #include "ScreenStates.h"
 #include "app/Sequencer.h"
+#include "audio/Strip.h"
 #include "board/Lcd.h"
 #include "fx/lane/Shortwave.h"
 
@@ -23,6 +25,37 @@ struct NullSink : app::NoteSink {
     int32_t noteOn(const app::NoteStart&, int) override { return 0; }
     void noteOff(int, int32_t, int) override {}
 };
+
+// Somebody drums with their mouth into the line input, a sound every eighth
+struct Heard {
+    audio::Strip strip;
+    std::vector<int16_t> own = std::vector<int16_t>(audio::Strip::kOwn), ring = std::vector<int16_t>(20 * kRate);
+    Mouth mouth{kRate};
+    double at = 0;
+    void open(Rig& r) {
+        views::setBackdrops(&shelf());
+        strip.init(own.data(), kRate);
+        strip.lend(ring.data(), (uint32_t)ring.size());
+        r.sv.heard = &strip;
+        mouth = Mouth{kRate}, at = 0;
+    }
+    void picture(Rig& r) {
+        constexpr int kBlock = 32;
+        const double eighth = kRate * 30.0 / r.pj->bpm, bar = 8 * eighth;
+        for (int n = 0; n < kRate / kFps; n += kBlock, at += kBlock) {
+            if (fmod(at, eighth) < kBlock) mouth.what = "BtKtbtKB"[(int)(at / eighth) % 8], mouth.t = 0;
+            float x[kBlock];
+            for (float& v : x) v = mouth.next();
+            BarNow now;
+            now.playing = true, now.at = fmod(at, bar) < kBlock ? 0 : -1, now.bar = (int)(at / bar);
+            strip.block(x, kBlock, now, 0);
+        }
+    }
+};
+Heard& heard() {
+    static Heard h;
+    return h;
+}
 
 struct View {
     const char* name;
@@ -537,6 +570,27 @@ const std::vector<View>& budgetViews() {
          [](Rig& r, int f) {
              if (f % 15 == 0) r.ui->turn(1, f / 15 % 6 < 3 ? 1 : -1);
          }},
+        // last: their room takes another's place on the host's shelf
+        {"LIVE excite",
+         [](Rig& r) {
+             heard().open(r);
+             makeSound(r.sound(0), core::unit::Live, engines::paramsOf);
+             for (int i = 0; i < 16; i += 4) setStepOn(r.st(0, i), true), r.st(0, i).vel = 110;
+             r.key(Key::Flt1);
+         },
+         [](Rig& r, int f) {
+             heard().picture(r);
+             r.sv.active[0] = f % 20 < 9;
+         }},
+        {"REC line",
+         [](Rig& r) {
+             heard().open(r);
+             r.sv.recOn = true;
+             r.shiftKey(Key::Rec);
+             r.sv.now += 100;
+             r.ui->tick();
+         },
+         [](Rig& r, int) { heard().picture(r); }},
     };
     return v;
 #endif

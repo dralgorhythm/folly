@@ -4,7 +4,7 @@
 
 #include <vector>
 
-#include "ScreenStates.h"
+#include "../app/ScreenStates.h"
 #include "engines/Live.h"
 
 namespace {

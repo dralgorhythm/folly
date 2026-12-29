@@ -527,7 +527,7 @@ void Ui::benchNow(gfx::LiveIn& live, const TransportView& tp) const {
         bench_.hear(strip);
         if (ps.mode == Mode::Record && (recording().state == REC_IDLE || recording().state == REC_ARMED))
             shelf_.hear(recSettings().source == REC_FOLLY ? nullptr : strip, tp.playing);
-        if (const int n = ring ? ring->count(ps.sel) : 0) gate = ring->at(ps.sel, n - 1).gate;
+        if (const int n = ring ? ring->count(ps.sel) : 0) gate = gateLen(ring->at(ps.sel, n - 1).gate);
         if (ring && playsByItself(l)) trackOf(*ring, pj_, pattern(), ps.sel, false, track);
     }
     live.bench = &bench_;
@@ -560,7 +560,10 @@ void Ui::shelfNow(gfx::LiveIn& live) const {
     }
     const uint32_t span = r.state == REC_TAKING && recSettings().need > r.frames ? recSettings().need : r.frames;
     if (!recOfLast()) shelf_.read(r.data, r.frames, r.rate, span, r.bars);
-    else if (r.took) shelf_.keepLast(r.took);
+    else {
+        if (r.took) shelf_.keepLast(r.took);
+        shelf_.read(status_.strip());
+    }
     if (r.state != REC_DONE || !shelf_.count()) return;
     const int first = recOfLast() ? r.from : 0, places = r.bars ? r.bars : shelf_.count();
     float at = -1.0f;
@@ -571,8 +574,7 @@ void Ui::shelfNow(gfx::LiveIn& live) const {
     }
     const int on = live.place < 0 ? shelfPlace_ : live.place;
     shelfPlace_ = (int8_t)(on < shelf_.count() && on >= first ? on : shelf_.count() - 1);
-    bench_.replay(shelf_[shelfPlace_], live.nowMs, live.stepMs,
-                  at < 0.0f ? -1.0f : (at - floorf(at)) * (float)cap::kStepsPerBar);
+    bench_.replay(shelf_[shelfPlace_], live.nowMs, at < 0.0f ? -1.0f : (at - floorf(at)) * (float)cap::kStepsPerBar);
 }
 
 int Ui::lastVel(int lane, core::Tick* tick) const {
