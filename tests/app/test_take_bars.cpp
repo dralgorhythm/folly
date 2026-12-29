@@ -504,6 +504,48 @@ void onThreeLanes() {
     ok(p.ui->recording().state == REC_IDLE && three(), "2 bars kept, BARS on 2: three lanes");
     p.ui->turn(7, 2);
     ok(kRecBars[p.ui->recSettings().bars] == 8 && !three(), "2 bars kept, BARS to 8: one lane");
+    // a take not in bars goes to one lane, and BARS has no say in it
+    const auto makes = [&] {
+        Cell c[8];
+        p.ui->settle();
+        p.ui->cells(c);
+        return c[2];
+    };
+    ok(!makes().idle && makes().dis, "8 bars to take: MAKES says why not");
+    p.ui->turn(7, -4);
+    p.run(0.05);
+    ok(!kRecBars[p.ui->recSettings().bars] && !three() && makes().idle, "FREE: one lane");
+    p.key(Key::Rec);
+    p.run(0.5);
+    p.key(Key::Rec);
+    ok(p.ui->recording().state == REC_DONE && !p.ui->recording().bars, "a FREE take");
+    for (const int up : {2, 2}) {
+        p.ui->turn(7, up);
+        p.run(0.05);
+        ok(kRecBars[p.ui->recSettings().bars] > 1 && !three() && makes().idle && !makes().dis,
+           "a FREE take, BARS on " + std::to_string(kRecBars[p.ui->recSettings().bars]) + ": one lane, and no reason");
+    }
+}
+
+// Another song lands while a take of a lane runs, and hears LINE IN
+void songWithoutLane() {
+    Player p;
+    p.pj->hears = 3;
+    p.key(Key::Play);
+    p.openRec(false);
+    const auto hears = [&] {
+        Cell c[8];
+        p.ui->settle();
+        p.ui->cells(c);
+        return std::string(c[0].value.c_str());
+    };
+    ok(p.ui->recHeardLane() == 3 && hears() == "LANE 3", "HEARS: " + hears());
+    p.key(Key::Rec);
+    ok(p.until(REC_TAKING, 6.0), "the take runs");
+    p.pj->hears = 0;
+    p.run(0.05);
+    ok(p.ui->recSettings().source == REC_LANE && !p.ui->recHeardLane() && hears() == "LINE IN",
+       "no lane is named: " + hears());
 }
 }   // namespace
 
@@ -569,6 +611,7 @@ int main() {
     mapsFull();
     onThreeLanes();
     landsInside();
+    songWithoutLane();
     twoBars(100, 0);
     twoBars(127, -400, true);   // far down in the mix
     twoBars(100, 0, true, 0);   // SWING goes on moving it

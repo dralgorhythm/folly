@@ -116,10 +116,11 @@ constexpr int kSooner = 192, kShare = kSooner / kLags;   // samples; each kShare
 void search(Voice& v, const audio::Strip& strip, uint32_t now, int upTo) {
     const int16_t* const ring = strip.ring();
     const uint32_t size = strip.size();
-    // what the old head reads may not be in yet, or gone with the room the strip had
-    const int32_t old = (int32_t)(now - v.was), next = old + v.behind,
-                  most = (int32_t)strip.held() - (int32_t)(strip.end() - now) - kApart * kPoints;
-    if (old < 0 || next < 0 || old > most || next + kLook > most) return;
+    // what the old head reads may not be in yet, or gone with the room the strip had; in an export the strip stands
+    // still, and `now` goes on past its end
+    const int32_t old = (int32_t)(now - v.was), next = old + v.behind, past = (int32_t)(now - strip.end()),
+                  most = (int32_t)strip.held() + past - kApart * kPoints, least = past > 0 ? past : 0;
+    if (old < least || next < least || old > most || next + kLook > most) return;
     float was[kPoints];
     uint32_t i = strip.index(v.was - (uint32_t)(kApart * kPoints));
     for (float& w : was) {
