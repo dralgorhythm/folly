@@ -229,6 +229,28 @@ int main() {
         CHECK(pool.endQuiet(0.01f, 100.0f) > 0.0f && h.sounding(2) == 0);
     }
 
+    {   // a voice cut short fades from where it was, under its lane's LEVEL
+        Values low = poly;
+        low.colour[colour::LEVEL] = -240;
+        audio::VoicePool pool;
+        pool.init(cap::kVoices);
+        audio::EngineLanes h;
+        h.init(kSr, &pool, nullptr);
+        h.bind(0, &fake::kDesc, low.engine, low.colour, 1, 1);
+        h.start(0, hit(0));
+        const float rang = run(h, 0, 512);
+        h.endAll(0);
+        const float fade = run(h, 0, 64);
+        CHECK(h.sounding(0) == 0 && fade > 0.0f && fade <= rang);
+        CHECK(run(h, 0, 4096) < 0.01f * rang);
+        h.start(0, hit(0));
+        run(h, 0, 512);
+        h.endAll(0);
+        h.bind(0, core::kNoUnit, nullptr, nullptr, 1, 1);   // the engine goes while a fade plays
+        run(h, 0, (int)kSr);
+        CHECK(!h.busy(0));
+    }
+
     {
         const uint8_t up[4] = {48, 51, 55, 60}, down[3] = {67, 63, 60};
         CHECK(audio::chordKept(up, 4, 1) == 0x8 && audio::chordKept(up, 4, 2) == 0x9 &&
