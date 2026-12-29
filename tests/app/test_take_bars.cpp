@@ -443,20 +443,22 @@ std::string laneBytes(const Project& pj, int lane) {
     return b;
 }
 
+// A thump, a tock and a hat in turn, `beat` samples apart
+std::function<float()> threeSounds(uint32_t beat) {
+    return [beat, at = 0u, seed = 1u]() mutable {
+        const uint32_t i = at++;
+        const float x = (float)(i % beat) / kRate;
+        seed = seed * 1664525u + 1013904223u;
+        return i / beat % 3 == 0 ? 0.6f * expf(-14 * x) * sinf(6.2832f * 60 * x)
+            : i / beat % 3 == 1  ? 0.6f * expf(-22 * x) * sinf(6.2832f * 900 * x)
+                                 : 0.35f * expf(-45 * x) * (float)(int32_t)seed / 2147483648.0f;
+    };
+}
+
 // Takes of one to eight bars, MAKES on 3 LANES: the page names the lanes that change, and no other does
 void onThreeLanes() {
     Player p(200);
-    constexpr int kStep = kRate * 60 / 200 / 4;
-    uint32_t at = 0, seed = 1;
-    p.plugged = [&] {
-        const uint32_t i = at++;
-        const int kind = (int)(i / (4 * kStep) % 3);
-        const float x = (float)(i % (4 * kStep)) / kRate;
-        seed = seed * 1664525u + 1013904223u;
-        return kind == 0 ? 0.6f * expf(-14 * x) * sinf(6.2832f * 60 * x)
-            : kind == 1  ? 0.6f * expf(-22 * x) * sinf(6.2832f * 900 * x)
-                         : 0.35f * expf(-45 * x) * (float)(int32_t)seed / 2147483648.0f;
-    };
+    p.plugged = threeSounds(kRate * 60 / 200);
     p.openRec(false);
     p.ui->turn(2, 1);
     p.ui->turn(7, 4);
@@ -567,6 +569,62 @@ void songWithoutLane() {
     ok(p.ui->recSettings().source == REC_LANE && !p.ui->recHeardLane() && hears() == "LINE IN",
        "no lane is named: " + hears());
 }
+
+// Another song lands anywhere inside KEEP on 3 LANES: nothing of the take is in it, and one UNDO brings the old one
+// back whole, however many of its lanes had the take by then
+void landsInside() {
+    int inside = 0, part = 0;
+    for (int at = 0; at < 100; at += 5) {
+        Player p(200);
+        p.plugged = threeSounds(kRate * 60 / 200);
+        std::unique_ptr<Project> next{new Project}, other{new Project}, was{new Project};
+        makeFactoryProject(1, *next);
+        strcpy(next->name, "NEXT");
+        ok(p.sv.saveSlot(3, *next), "a song to come");
+        p.tp->song.other = other.get();
+        p.tp->wires.set(Wire::SongChange, 1);
+        p.openRec(false);
+        p.ui->turn(2, 1);
+        p.key(Key::Play);
+        while (p.tp->gstep < 33) p.block();
+        midi::Event e{};
+        e.type = midi::Type::ProgramChange;
+        e.data1 = 3;
+        p.ui->midiIn(e);
+        for (int i = 0; i < 2000 && !p.tp->song.waits(); ++i) p.block();
+        p.key(Key::Add);
+        ok(p.ui->recording().state == REC_DONE && p.tp->song.waits(), "a take while a song waits");
+        memcpy((void*)was.get(), p.pj.get(), sizeof *was);
+        static int left;
+        static Player* on;
+        left = at, on = &p;
+        const int before = p.tp->song.landed;
+        p.sv.onHold = [](bool h) {
+            if (h || left-- != 0) return;
+            for (const int l = on->tp->song.landed; on->tp->song.landed == l;) on->sound();
+        };
+        p.ui->keyDown(Key::Ok);
+        p.ui->keyUp(Key::Ok);
+        p.sv.onHold = nullptr;
+        if (p.tp->song.landed == before) break;
+        ++inside;
+        p.run(0.05);
+        const std::string name = "a song lands after hold " + std::to_string(at) + " of KEEP: ";
+        const auto same = [](const Project& a, const Project& b) {
+            for (int l = 0; l < cap::kLanes; ++l)
+                if (laneBytes(a, l) != laneBytes(b, l)) return false;
+            return true;
+        };
+        part += !same(*other, *was);
+        ok(!strcmp(p.pj->name, "NEXT") && same(*p.pj, *next), name + "nothing of the take is in it");
+        p.key(Key::SongK);
+        for (int i = 0; i < 20000 && !strcmp(p.pj->name, "NEXT"); ++i) p.block();
+        p.run(0.05);
+        ok(!strcmp(p.pj->name, was->name) && same(*p.pj, *was), name + "one UNDO brings the old song back whole");
+    }
+    ok(inside > 5 && part > 2,
+       "(landed inside: " + std::to_string(inside) + ", with part of the take in: " + std::to_string(part) + ")");
+}
 }   // namespace
 
 // As loud while a take goes round, and with it kept, as what it is of. `hears`: LINE IN 0, or a lane. `then`: HEARS is
@@ -626,6 +684,38 @@ void asLoud(int level, int trim, int main, int hears, int then, bool three = fal
     ok(what > -50.0 && fabs(round - what) < 1.0, "it goes round as loud as it was");
     ok(fabs(kept - what) < 1.0, "and is as loud when it is kept");
     ok(p.inst->hears() == then - 1 && p.sv.recorder.lane() < 0, "and then Folly hears what HEARS says");
+}
+
+// Somebody sings through VOICE TUNE on a LIVE lane: the take is the bare voice, on a lane with the same VOICE TUNE
+void sungThroughVoiceTune(bool bars, bool onLive, bool ofLane) {
+    enum { kLive = 4, kOther = 2, kSpeed = fx::lane::kOwn + 1 };
+    Player p(120);
+    defaultFx(p.pj->fx);
+    p.pj->hears = ofLane ? 1 : 0;
+    p.ui->startOf(p.pj->sounds[kLive], core::unit::Live);
+    fx::lane::Record tune = {core::unit::LaneVoiceTune, {1000, 0, 1, 640, -20, 2, 500, 600}};
+    p.pj->sounds[kLive].slots.rec[1] = tune;
+    p.pj->sounds[kLive].mute = false;
+    p.inst->watch();
+    p.key(Key::Play);
+    p.ui->layerDown(onLive ? kLive : kOther);
+    p.ui->layerUp(onLive ? kLive : kOther);
+    p.openRec(false);
+    if (!bars) p.ui->turn(7, -9);
+    p.run(0.05);
+    p.key(Key::Rec);
+    if (!bars) p.run(2.0), p.key(Key::Rec);
+    ok(p.until(REC_DONE, 12.0), "a take");
+    p.key(Key::Ok);
+    const int to = onLive ? kLive : kOther;
+    const Sound& s = p.pj->sounds[to];
+    int has = 0, same = 0;
+    for (const fx::lane::Record& r : s.slots.rec)
+        if (r.effect == tune.effect) ++has, same += !memcmp(&r, &tune, sizeof r);
+    ok(s.engine == core::unit::Sampler && has == !ofLane && same == has,
+       std::string(bars ? "in bars" : "FREE") + (onLive ? ", on the LIVE lane" : ", on another lane") +
+           (ofLane ? ": a take of a lane is as that lane was" : ": it has the VOICE TUNE that was heard"));
+    if (!onLive) ok(p.pj->sounds[kLive].engine == core::unit::Live, "and the LIVE lane is as it was");
 }
 
 // What is heard while the take goes round is what is kept, whatever became of its lane or of HEARS before that
@@ -696,6 +786,7 @@ int main() {
     if (engines::find(core::unit::Live)) theDot();   // its option on: play/take_bars_live_test
     mapsFull();
     onThreeLanes();
+    landsInside();
     songWithoutLane();
     overATurnedPhrase();
     twoBars(100, 0);
@@ -703,6 +794,8 @@ int main() {
     twoBars(100, 0, true, 0);   // SWING goes on moving it
     twoBars(100, 0, false, 30, true);   // a card on the table, which lifts
     for (int what = 0; what < 4; ++what) whatIsHeard(what);
+    if (engines::find(core::unit::Live))
+        for (int k = 0; k < 6; ++k) sungThroughVoiceTune(k & 1, k & 2, k >= 4);
     asLoud(0, 0, 100, 1, 1);
     asLoud(-120, 30, 60, 1, 1);
     asLoud(-120, 30, 60, 1, 0);

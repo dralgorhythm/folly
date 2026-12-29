@@ -206,6 +206,28 @@ static void asLoudAsHeard(int whole, Sound& s) {
     if (whole - s.trim > level) level = (int16_t)clampi(whole - s.trim, -600, 60);
 }
 
+// The VOICE TUNE of a lane that plays what comes in: lane `first`'s, or the first one's that is heard. kNoUnit: none
+static fx::lane::Record tuneOfLive(const Project& pj, const Transport& tp, int first) {
+    for (int k = -1; k < cap::kLanes; ++k) {
+        const int l = k < 0 ? first : k;
+        if (pj.sounds[l].engine != core::unit::Live || (k >= 0 && laneMuted(pj, tp, l))) continue;
+        for (const fx::lane::Record& r : pj.sounds[l].slots.rec)
+            if (r.effect == core::unit::LaneVoiceTune) return r;
+    }
+    return {core::kNoUnit, {}};
+}
+
+// The take is the bare voice, so it can be tuned another way later
+static void tunedAsHeard(const fx::lane::Record& tune, Sound& s) {
+    if (tune.effect == core::kNoUnit) return;
+    fx::lane::Record* to = nullptr;
+    for (fx::lane::Record& r : s.slots.rec) {
+        if (r.effect == tune.effect) return;
+        if (r.effect == core::kNoUnit && !to) to = &r;
+    }
+    if (to) *to = tune;
+}
+
 // noinline: a whole Sound must not lie on the stack under what keepTake goes on to (tools/stack_check.py).
 __attribute__((noinline)) static void plainUnder(Sound& s) {
     Sound plain;
@@ -256,6 +278,7 @@ __attribute__((noinline)) bool RecordMode::takesLane(int li, int n, int bars, Sl
                 if (!(mine >> l & 1)) ++muted, last = l;
             }
     }
+    tunedAsHeard(tuned_, s);
     asLoudAsHeard(whole_, s);
     if (bars && mine == 1u << li) {
         p_.pageValue(PG_SLC, SLC_MODE) = SLICE_SYNC;
@@ -308,6 +331,7 @@ void RecordMode::keepTake(bool toLane) {
     p_.recSession().refresh();
     int bars = p_.recSession().status().bars;
     whole_ = (int16_t)wholeOf(p_.project(), p_.recSession().status().lane);
+    const bool ofLine = p_.recSession().status().lane < 0 && !in_;
     if (!p_.recSession().keep(n)) return;
     if (RecSettings& s = p_.recSession().settings(); s.source == REC_FOLLY) {
         s.source = REC_LINE;   // or the lane: pace()
@@ -326,6 +350,7 @@ void RecordMode::keepTake(bool toLane) {
     if (full) bars = 0;   // every slice map is in use: it can't follow the song
     const uint32_t frames = p_.samples().items[n].length;
     SpreadRoom* const apart = m ? toldApart(n, bars) : nullptr;
+    tuned_ = ofLine && !apart ? tuneOfLive(p_.project(), p_.transport(), li) : fx::lane::Record{core::kNoUnit, {}};
     if (apart) {
         const Spread& s = apart->spread;
         uint32_t mine = 0;
