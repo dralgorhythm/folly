@@ -427,9 +427,6 @@ class BoardServices : public app::Services {
         if (!board::card.beginWrite()) return false;
         scratchLent();
         if (kind == app::EXPORT_MIDI) return exporter->start(kind, song);   // the song plays on
-        // The audio interrupt plays silence meanwhile; the main loop renders as fast as it can.
-        audioEngine.setRenderer(nullptr);
-        HAL_Delay(2);
         showBusy(app::Toast::Loading);
         // The render reads nothing midway.
         const auto load = [&] {
@@ -441,6 +438,10 @@ class BoardServices : public app::Services {
         };
         int missing = load();
         if (missing && stripBack()) missing = load();   // the strip had their room
+        if (missing && packSamples()) missing = load();   // sounds no lane plays had it
+        // The audio interrupt plays silence meanwhile; the main loop renders as fast as it can.
+        audioEngine.setRenderer(nullptr);
+        HAL_Delay(2);
         exporter->setMissing(missing);
         if (exporter->start(kind, song)) {
             rendering = true;

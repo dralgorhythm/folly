@@ -14,6 +14,9 @@ bool auditionPump();   // True: it has just ended, well or not
 app::Toast auditionProblem();
 
 bool need(int i);   // False: stop trying for now
+// Lets go of every sample no lane plays, a slot's kit's too; the sampler lanes stop. False: there was none. The
+// interrupt must be rendering.
+bool packSamples();
 void loadNeededSamples();
 void keepLanesSounding();
 // The song that waits for its bar line (or nullptr): its first Ground's samples are read too.
