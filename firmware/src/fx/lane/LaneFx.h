@@ -71,7 +71,8 @@ struct Song {
 //           drum, a sample of unknown note on a FREE lane, or MIDI note 0. They outlive the note, for its tail, and
 //           are forgotten when PLAY starts, a song or kit lands or the lane changes engine
 //   chord   the song's chord now, playing or not: MIDI notes, the root first, in the octave from C3 and up from there,
-//           the rest 0. In the song's key, whatever the lane plays. All 0: the host has none to tell
+//           the rest 0; of a ninth, the first four. In the song's key, whatever the lane plays. All 0: the host has
+//           none to tell
 constexpr float kPlaceBeats = 16.0f;   // four bars of four
 struct Place {
     float beat = 0.0f;
@@ -133,7 +134,7 @@ struct EffectDesc {
     // for its page: how strong part k of the sound is now, about 0 to 1 (RESONATOR's strings); 0 for a k it has no part
     // for
     float (*level)(const void* state, int k) = nullptr;
-    // the governor rests it after the others: without it the lane is another thing (AMP too, by usesAmp)
+    // the governor rests it after the others: without it the lane is another thing
     bool restsLast = false;
 };
 

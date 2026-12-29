@@ -64,6 +64,7 @@
 #include "worlds/Registry.h"
 #include "worlds/Loom.h"
 #include "worlds/Owls.h"
+#include "worlds/Pawnshop.h"
 #include "worlds/Sandpile.h"
 #include "worlds/Switchyard.h"
 #include "worlds/Constellation.h"
@@ -259,6 +260,24 @@ void owlsPrepare() {
     worlds::start(world, &worlds::owls::kDesc, 7, worlds::owls::kPreset[worlds::owls::kParliament].knobs);
     // settle, up to where your turn is over and the answers are made
     for (worldTick = 0; worldTick < 10 * core::kTicksPerBar - kRuns / 2;) owlsTick();
+}
+// dearest: three full shelves that owe the most, over a lane that hits every 16th; the worst tick is a bar line's
+void pawnshopTick() {
+    static int told;
+    const bool step = worldTick % cap::kTicksPerStep == 0;
+    if (step) told = told % worlds::kNames + 1;
+    const worlds::WorldHit found{(uint8_t)(told % worlds::pawnshop::kRows), 90, (uint8_t)told, 0};
+    const uint8_t ago = 0;
+    world.oldest = (uint8_t)((told + worlds::kNames - 60) % worlds::kNames + 1);
+    worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels, step ? &found : nullptr, step, &ago);
+}
+void pawnshopPrepare() {
+    static const uint8_t knobs[cap::kWorldKnobs] = {127, 127, 127, 127};
+    worlds::start(world, &worlds::pawnshop::kDesc, 7, knobs);
+    world.mischief = 64;
+    for (worldTick = 0; worldTick < 5 * core::kTicksPerBar - kRuns / 2;) pawnshopTick();
+    for (auto& row : reinterpret_cast<worlds::pawnshop::State*>(world.state)->owes)
+        for (uint16_t& d : row) d = 16 * 256;
 }
 // dearest: a satin 8, three up, Mischief 64: every pick draws eight thread errors and works out all eight warps' ranks;
 // the worst tick is a pick's 16th
@@ -2055,6 +2074,8 @@ const Kernel kKernels[] = {
     {"world.aftershock", aftershockPrepare, aftershockTick},
     {"world.owls", owlsPrepare, owlsTick},
     {"world.owls.worst", owlsPrepare, owlsTick, kRuns, true},
+    {"world.pawnshop", pawnshopPrepare, pawnshopTick},
+    {"world.pawnshop.worst", pawnshopPrepare, pawnshopTick, kRuns, true},
     {"world.sandpile",
      [] { worldPrepare(&worlds::sandpile::kDesc, worlds::sandpile::kPreset[worlds::sandpile::kScree].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},

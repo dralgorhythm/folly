@@ -200,12 +200,12 @@ int main() {
         x.resize((size_t)(8 * kSr));
         for (size_t i = 0; i < h.size(); ++i) x[(size_t)(3 * kSr) + i] = h[i];
         const float after = db(rms(gap.play(x), 6, 8));
-        const Sound held = tone(8, 220.0f, 0.01f);
-        const float note = db(rms(soft.play(held), 6, 8)) - db(rms(held, 6, 8));
-        printf("     hum and hiss %.0f dB, after a voice %.0f dB; a note held at -43 dB, after 7 s: %+.1f dB\n", quiet,
+        const Sound held = tone(20, 440.0f, 0.01f);   // steady: a lower one dips from block to block
+        const float note = db(rms(soft.play(held), 18, 20)) - db(rms(held, 18, 20));
+        printf("     hum and hiss %.0f dB, after a voice %.0f dB; a note held at -43 dB, after 18 s: %+.1f dB\n", quiet,
                after, note);
         ok(quiet < -90 && after < -90, "a line's hum and hiss sing nothing, nor do they after a voice");
-        ok(note > -6, "a soft note is still sung after seven seconds");
+        ok(note > -6, "a soft note is still sung after eighteen seconds");
     }
     {
         Sound x = tone(2, 440.0f, 0.3f);
@@ -255,6 +255,27 @@ int main() {
         const float block = db(rms(big.play(x), 1, 4)) - db(rms(Lane().play(x), 1, 4));
         printf("     its lighter way %+.1f dB, blocks of 64 %+.1f dB\n", by, block);
         ok(std::fabs(by) < 2 && std::fabs(block) < 0.5f, "its lighter way and the browser's block are as loud");
+    }
+    {   // loud in one band, then soft in another the lighter way, then full again
+        Lane l;
+        l.play(tone(2, 471.0f, 0.5f));
+        l.chain.shed(0, 1);
+        const Sound soft = tone(2, 1582.0f, 0.01f);
+        const float before = db(rms(l.play(soft), 1, 2));
+        l.chain.shed(0, 0);
+        const float back = db(rms(l.play(tone(0.05f, 1582.0f, 0.01f)), 0, 0.04f));
+        printf("     back from the lighter way: %+.1f dB over the soft tone before\n", back - before);
+        ok(back - before < 4, "no band comes back with an old sound");
+    }
+    {
+        Lane l;
+        l.v(kChord) = 1;
+        l.struck = {48};
+        l.play(voice(0.5f));
+        int low = 127;
+        for (int k = 0; k < Place::kNotes; ++k)
+            low = std::min(low, (int)std::lround(l.chain.level(0, kVoiceNotes + k) * 128.0f));
+        ok(low == 36, "one note of the lane's own is sung with the octave under it, and no lower");
     }
     {
         Sound x = voice(4);
