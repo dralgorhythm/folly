@@ -275,7 +275,10 @@ SECTIONS
     */src/gfx/*(.bss .bss.*)
     */src/board/Diag.cpp.*(.bss.*13writeDiagFile*)
     */src/board/Card.cpp.*(.bss.*gCheckE .bss.*7gPlayedE .bss.*19finishPresetReplace* .bss.*11readFolders*
-                           .bss.*11CardPresets9writeFile*)
+                           .bss.*11CardPresets9writeFile* .bss.*7hasLeft*3dir .bss.*13loadBackdrops*3dir
+                           .bss.*11listPhrases*3sub .bss.*11listPhrases*3dir .bss.*9beginKits*3dir)
+    */src/app/Model.cpp.*(.bss.*11sliceMapFor*6played)
+    */src/app/Slicer.cpp.*(.bss.*7gSearch*)
     */src/app/Ui.cpp.*(.bss.*9cutSlices*)
     */ff.c.*(.bss.LfnBuf)
     */src/board/Lcd.cpp.*(.bss._ZN5boardL4gInkE .bss._ZN5boardL7gInkNewE)
