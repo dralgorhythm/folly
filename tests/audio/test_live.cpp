@@ -169,6 +169,9 @@ void tuned() {
             const double level = r.loud(r.now() - 30000, 30000);
             // a hit at 127 is 2.1 dB over one at 100, as every engine's
             ok(level > -12.4 && level < -10.4, "as loud as it came in: " + std::to_string(level));
+            double softest = 0;
+            for (long k = r.now() - 30000; k + 512 <= r.now(); k += 128) softest = std::min(softest, r.loud(k, 512));
+            ok(softest > level - 0.5, "also where the heads change: " + std::to_string(softest));
         }
 }
 
