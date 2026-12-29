@@ -259,6 +259,11 @@ def target(snd, data, src):
     return data["break_target"] if is_break(snd.get("sample") or "") else src.targets[snd["role"]]
 
 
+def hears(snd):
+    """A LIVE sound is as loud as what it hears: nothing, alone on its role's phrase. Its song's level holds it."""
+    return snd.get("sound", "").startswith("LIVE/")
+
+
 def levels(kit, src, errs):
     """[(loudness, peak)] per sound, dry, on its role's phrase."""
     out, err = bench(lines_of(kit, src) + ["level"])
@@ -271,7 +276,7 @@ def check_levels(data, src, errs):
     for k in data["kits"]:
         for i, (s, (loud, peak)) in enumerate(zip(k["sounds"], levels(k, src, errs))):
             t, tag = target(s, data, src), "kit %s sound %d (%s)" % (k["name"], i + 1, s.get("sample") or s.get("sound") or s.get("preset"))
-            if abs(loud - t) > LEVEL_TOL:
+            if abs(loud - t) > LEVEL_TOL and not hears(s):
                 errs.append("%s: loudness %.1f dB, the target is %.1f +-%.0f" % (tag, loud, t, LEVEL_TOL))
             if peak > 0:
                 errs.append("%s: peaks at %+.1f dBFS" % (tag, peak))
@@ -465,6 +470,8 @@ def trim(data, src, errs):
     for _ in range(2):  # again: COLOUR's drive or the clip may answer the level
         for k in data["kits"]:
             for s, (loud, _) in zip(k["sounds"], levels(k, src, errs)):
+                if hears(s):
+                    continue
                 s["level"] = max(TRIM[0], min(TRIM[1], s.get("level", 0) + round((target(s, data, src) - loud) * 10)))
     even(data, src, errs)
 
