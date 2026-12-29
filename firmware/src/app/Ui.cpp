@@ -2863,6 +2863,7 @@ void Ui::undoNow(bool again) {
     for (int i = 0; i < kLanes; ++i) seat[i] = seatOf(pattern().lanes[i]);
     for (int i = 0; i < kSounds; ++i) sample[i] = (int16_t)laneSample(i);
     for (int i = 0; i < kLanes; ++i) phrase[i] = pattern().lanes[i].phrase;
+    const uint32_t mark = undo_.beside.mark;
     {
         const AudioHold hold(engine_);   // the interrupt must see all of it as it was, or as it is
         // something landed since it was compared: next pass
@@ -2915,6 +2916,7 @@ void Ui::undoNow(bool again) {
     ensurePage();
     fixPage();
     if (t.kind == Undo::Kind::Delete) cardSlots_.refresh(t.slot);
+    if (!song) undo_.beside.mark = mark;   // a cut in the gesture may have moved it, and SAVE has since
     songs_.onTape();   // an undo can lead to a slot that has since gone
     undo_.settled();
     finds_.undone(pj_, again);
