@@ -121,7 +121,8 @@ void lampAndBread(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         } else if (back) at = now;
     } else if (thing < 0) at = (float)kEmpty[when - lv::HIT1];
     else {
-        const float lasts = b[thing].lasts >= kLong ? b[thing].lasts : 0.0f, way = fminf(gone * speed, lasts), into = in.sounding ? way : 0.0f;
+        const float lasts = b[thing].lasts >= kLong ? b[thing].lasts : 0.0f, way = fminf(gone * speed, lasts),
+                    into = in.sounding ? way : 0.0f;
         at = b[thing].at + (back ? lasts - into : into);
     }
     at -= floorf(at * (1.0f / 16.0f)) * 16.0f;
@@ -152,9 +153,9 @@ void lampAndBread(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     art(cv, kRailX, kRailY, kWaveCols, kRailY + 1, kRail);
     art(cv, kRailX, kRailY + 1, kWaveCols, kRailY + 2, kDark);
     const uint32_t run = in.moves.runMs % 3300;
-    const Pose pose = in.moves.running && run < 130                          ? Blinks
+    const Pose pose = in.moves.running && run < 130                                     ? Blinks
         : in.moves.slow.ms > 200 && in.moves.slow.ms < 1500 && in.moves.slow.n % 3 == 1 ? Looks
-                                                                             : Rests;
+                                                                                        : Rests;
     if (in.cast) baker(cv, *in.cast, pose);
     if (on > 0.0f) cone(cv, lamp, lane, on);
     if (in.cast) {

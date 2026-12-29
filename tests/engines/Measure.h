@@ -1,6 +1,7 @@
 // What every tests/engines/test_<engine>.cpp shares: checks, the measures kBounds are written in, WAV goldens.
 // Header-only: each test is its own executable.
 #pragma once
+#include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <complex>
@@ -406,10 +407,14 @@ inline void checkDescriptor(const engines::EngineDesc& d) {
     for (int pg = 0; pg < d.nPages; ++pg) {
         const PageDef& page = d.pages[pg];
         const int face = faces[(int)page.group]++;
+        bool again = false;   // the page of another key, whole
+        for (int e = 0; e < pg; ++e)
+            again |=
+                d.pages[e].group != page.group && std::equal(page.knob, page.knob + cap::kPageKnobs, d.pages[e].knob);
         for (uint8_t k : page.knob) {
             CHECK(k == kNoParam || k < d.nParams);
             if (k == kNoParam || k >= d.nParams) continue;
-            ++onPage[k];
+            onPage[k] += !again;
             if (face > 0 && (d.params[k].flags & core::kLive)) {
                 std::printf("DEPTH %s: live %s is on face %d of its key\n", d.name, d.params[k].name, face + 1);
                 ++deep;

@@ -93,7 +93,8 @@ void longLoaf(Canvas& cv, const Bench& bench, const Bench::Thing& t, float lampX
             }
             if (k == 2)   // the shade is its right end, and low down all along
                 for (int i = 0; i < cols; ++i)
-                    lo[i] = (int16_t)((y + 1 - (n - from - i < 4 ? tall(from + i) - 2 : tall(from + i) * 3 / 10)) * kPx);
+                    lo[i] =
+                        (int16_t)((y + 1 - (n - from - i < 4 ? tall(from + i) - 2 : tall(from + i) * 3 / 10)) * kPx);
             if (k == 3)
                 for (int i = 0; i < cols; ++i) lo[i] = (int16_t)(y * kPx);
             cv.columns(x * kPx, lo, hi, gColumns.pick, cols, kTone[bake][3 - k], 0, kPx);
@@ -121,8 +122,7 @@ void fire(Canvas& cv, float level, float dtMs) {
     constexpr float kArch = 0.62f * (float)kOvenHalf;
     static float ph = 0.0f;
     if (level > 0.0f) ph = fmodf(ph + dtMs * 0.0105f, 2.0f * kPi);
-    const float lv = unit(level),
-                tall = (float)(kOvenFoot - kOvenTop) * (0.12f + 0.8f * lv);
+    const float lv = unit(level), tall = (float)(kOvenFoot - kOvenTop) * (0.12f + 0.8f * lv);
     constexpr int kCols = 2 * kOvenHalf - 1;
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     int k = 0;

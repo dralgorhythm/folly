@@ -40,12 +40,27 @@ struct Mouth {
         float y = bows ? 0.35f * sinf((float)(phase += 6.2831853 * 220 / kRate)) : 0.0f;
         const char c = (char)(what | 32);
         if (x < 0.4f && c == 'b') y += loud * expf(-16 * x) * sinf(6.2832f * (58 * x + 4 * (1 - expf(-35 * x))));
-        if (x < 0.4f && c == 'k')
-            y += loud * expf(-26 * x) * sinf(6.2832f * 900 * x) * (0.6f + 0.4f * white());
+        if (x < 0.4f && c == 'k') y += loud * expf(-26 * x) * sinf(6.2832f * 900 * x) * (0.6f + 0.4f * white());
         if (x < 0.4f && c == 't') y += loud * expf(-40 * x) * white();
         return y;
     }
 };
+
+// The host's shelf is full of what a release has: LIVE's room takes the place of another's
+const gfx::BackdropShelf& shelf() {
+    static gfx::BackdropShelf s = testBackdrops();
+    static std::vector<uint8_t> bytes[2];
+    const std::string here = __FILE__, art = here.substr(0, here.rfind('/')) + "/../../content/art/live";
+    for (int i = 0; i < 2; ++i) {
+        std::ifstream file(art + (i ? "_cast.nbd" : ".nbd"), std::ios::binary);
+        bytes[i].assign(std::istreambuf_iterator<char>(file), {});
+        const core::UnitId was = core::unit::Wireless + (i ? gfx::kCast : 0);
+        for (int k = 0; k < s.count; ++k)
+            if (s.world[k] == was && gfx::Backdrop::parse(bytes[i].data(), bytes[i].size(), s.bd[k]))
+                s.world[k] = lv::kDesc.id + (i ? gfx::kCast : 0);
+    }
+    return s;
+}
 
 struct Page {
     Rig r;
@@ -156,6 +171,8 @@ struct Page {
 
 int main() {
     Page p;
+    views::setBackdrops(&shelf());
+    ok(views::backdropOf(lv::kDesc.id) && views::backdropOf(lv::kDesc.id + gfx::kCast), "its room and who is in it");
     p.heard = (double)p.r.sv.now * kRate / 1000;
     p.look();
     p.pass(0.3f);
@@ -181,11 +198,13 @@ int main() {
     p.r.key(Key::Play);
     p.pass(2);
     ok(p.changed == 0, "after STOP it rests");
+    ok(p.most < gfx::kWidth * gfx::kHeight / 13, "a picture changes little");   // or the board holds it over two
 
     // each knob, one after the other from end to end, with nothing playing
     constexpr struct {
         int param, lo, hi, step;
-    } kKnobs[] = {{lv::PLAYS, 0, 1, 1}, {lv::WHEN, 0, lv::kWhens - 1, 1}, {lv::REVERSE, 0, 1, 1}, {lv::TUNE, -240, 240, 60}};
+    } kKnobs[] = {
+        {lv::PLAYS, 0, 1, 1}, {lv::WHEN, 0, lv::kWhens - 1, 1}, {lv::REVERSE, 0, 1, 1}, {lv::TUNE, -240, 240, 60}};
     for (const auto& k : kKnobs) {
         p.knob(lv::PLAYS) = 0, p.knob(lv::WHEN) = lv::LOW, p.knob(lv::REVERSE) = 0, p.knob(lv::TUNE) = 0;
         std::vector<uint16_t> last;
@@ -194,7 +213,8 @@ int main() {
             for (int i = 0; i < 20; ++i) p.picture();
             int moved = 0;   // away from the knobs and the names
             for (size_t i = 92 * gfx::kWidth; i < 440 * gfx::kWidth && !last.empty(); ++i) moved += last[i] != p.px[i];
-            if (!last.empty() && moved < 300) ++fails, printf("FAIL %s to %d moves %d pixels\n", lv::kDesc.params[k.param].name, v, moved);
+            if (!last.empty() && moved < 300)
+                ++fails, printf("FAIL %s to %d moves %d pixels\n", lv::kDesc.params[k.param].name, v, moved);
             last = p.px;
         }
         ++checks;
@@ -208,7 +228,7 @@ int main() {
         return most;
     };
     ok(brightest(4) > 900 && brightest(6) > 900, "a turn of ATTACK or SUSTAIN shows the light");
-    printf("live_page: %d checks, %d failed; %ld pictures, at most %.1f %% of the screen changed in one\n", checks, fails,
-           p.frames, 100.0 * p.most / (gfx::kWidth * gfx::kHeight));
+    printf("live_page: %d checks, %d failed; %ld pictures, at most %.1f %% of the screen changed in one\n", checks,
+           fails, p.frames, 100.0 * p.most / (gfx::kWidth * gfx::kHeight));
     return fails ? 1 : 0;
 }
