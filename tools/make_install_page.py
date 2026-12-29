@@ -88,10 +88,7 @@ if "--before-release" in sys.argv:
     wait = f"""    <p id="wait">Folly {VERSION} is not out yet. These are the steps for when it is. Until then, <a href="online.html">play it in your browser</a>.</p>
     <p>Its <a id="source" href="{REPO}">source code</a> is on GitHub.</p>
 """
-    first = "This is the first release."
-    if page.count(first) != 1:
-        sys.exit(f"FAILED: install page: docs/INSTALL.txt no longer says: {first}")
-    open(sys.argv[sys.argv.index("--before-release") + 1], "w", encoding="utf-8").write(page.replace(offer, wait).replace(first, f"{VERSION} will be the first release."))
+    open(sys.argv[sys.argv.index("--before-release") + 1], "w", encoding="utf-8").write(page.replace(offer, wait))
     sys.exit()
 if "--check" not in sys.argv:
     open(os.path.join(ROOT, PAGE), "w", encoding="utf-8").write(page)

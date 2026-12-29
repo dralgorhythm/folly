@@ -2898,7 +2898,71 @@ static void testCardUnderShow() {
     }
 }
 
+static void pedalTo(Rig& r, int cc) {
+    r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)midi::ControlMap::kMorphCC, (uint8_t)cc});
+    r.ui->midiKnobs();
+}
+
+// MORPH's pedal moves its knobs one by one, each with the audio held for itself: a song that lands between two of them
+// keeps its own sounds, and the hold is over.
+static void testPedalAcross() {
+    constexpr int kKnobs = 12;
+    const auto lay = [&](Rig& r) {
+        r.play(0);
+        r.to(3);
+        r.ui->keyDown(Key::StepK);
+        int got = 0;
+        r.ui->temp().edit(*r.pj, r.tp.pat, [&] {
+            for (int i = 0; i < 8; ++i)
+                for (int l = 0; l < kLanes && got < kKnobs; ++l) {
+                    LearnedSpot s;
+                    const KnobRef knob{KnobRef::Value, (uint8_t)l, (uint8_t)i, r.pj->sounds[l].engine};
+                    if (!knobSpot(*r.pj, r.tp.pat, knob, s) || s.wide != 2 || s.hi - s.lo < 100) continue;
+                    int16_t& v = *(int16_t*)s.at;
+                    v = (int16_t)(v > (s.lo + s.hi) / 2 ? s.lo : s.hi);
+                    ++got;
+                }
+        });
+        r.ui->keyUp(Key::StepK);
+        for (int b = 0; b < 30000 && (tempPending(r.tp.temp) || r.tp.temp.gliding); ++b) r.block();
+        pedalTo(r, 40);
+        r.load(3);
+    };
+    int blocks = 0;
+    {
+        Rig r;
+        lay(r);
+        ok(r.tp.temp.pedal && r.tp.temp.n == kKnobs, "(the pedal has its knobs)");
+        for (const uint8_t was = r.tp.song.landed; blocks < 400000 && r.tp.song.landed == was; ++blocks) r.block();
+    }
+    int inside = 0;
+    for (int at = 0; at < kKnobs + 4; ++at) {
+        Rig r;
+        lay(r);
+        for (int b = 0; b < blocks - 1; ++b) r.block();
+        const uint8_t was = r.tp.song.landed;
+        static int left;
+        static Rig* on;
+        left = at;
+        on = &r;
+        r.sv.onHold = [](bool h) {
+            if (h || left-- != 0) return;
+            on->seq->process(32, on->sv.now);
+        };
+        pedalTo(r, 90);
+        r.sv.onHold = nullptr;
+        if (r.tp.song.landed == was) continue;
+        ++inside;
+        for (int b = 0; b < 40; ++b) r.block();
+        pedalTo(r, 0);
+        for (int b = 0; b < 40; ++b) r.block();
+        ok(r.isNew(), "a song that lands after hold " + std::to_string(at) + " of the pedal's move has none of it");
+    }
+    ok(inside >= kKnobs, "(it landed between the knobs: " + std::to_string(inside) + ")");
+}
+
 int main() {
+    testPedalAcross();
     for (const bool past : {false, true})
         for (const bool card : {false, true}) testKitOfTheNewSong(past, card);
     testCardUnderShow();

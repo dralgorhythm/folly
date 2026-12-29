@@ -545,6 +545,7 @@ int main() {
 #endif
         recoveryService(now);
         dac.tick(now);
+        board::tellLineIn();
         DBOY_PASS_DID("input");
         if (board::card.poll()) cardStartedAgain();
         if (const app::Toast n = board::card.news(); n != app::Toast::None) {
