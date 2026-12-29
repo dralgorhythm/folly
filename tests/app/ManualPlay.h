@@ -2912,9 +2912,11 @@ void readRecording() {
     r.at("**Record one lane**");
     r.turnTo("HEARS", "LANE 3");
     r.is(r.pj->hears == 3 && r.sv.recAsked.source == REC_LANE, "the lane, and the song keeps it");
+    r.sv.recNow.lane = 2;   // as the recorder says
     r.press("PRINT");
     const uint8_t was = r.sound(2).mute;
     r.press("OK");
+    r.sv.recNow.lane = -1;
     r.is(!was && r.sound(2).mute, "kept, and the lane is muted");
     r.press("UNDO");
     r.at("**Record Folly itself**");
